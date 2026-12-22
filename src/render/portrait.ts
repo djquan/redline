@@ -2,11 +2,13 @@ import * as THREE from 'three';
 import type { Look } from '../rules/look';
 import { Actor, type Wardrobe } from './actor';
 
+export type Shot = 'bust' | 'full';
+
 let studio: { renderer: THREE.WebGLRenderer; scene: THREE.Scene; camera: THREE.PerspectiveCamera } | undefined;
 function open() {
   if (studio) return studio;
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
-  renderer.setSize(192, 192, false); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15;
   const scene = new THREE.Scene();
   scene.add(new THREE.HemisphereLight('#cfe0ff', '#3a2a22', 1.5));
   const lamp = new THREE.DirectionalLight('#ffe2bd', 3); lamp.position.set(3, 4, 5);
@@ -17,22 +19,24 @@ function open() {
 const done = new Map<string, Promise<string>>();
 let queue: Promise<unknown> = Promise.resolve();
 
-/** A head-and-shoulders shot of someone, as a data URL. Shots are cached and taken one at a time. */
-export function portrait(look: Look, gear: Wardrobe = {}): Promise<string> {
-  const id = JSON.stringify([look, gear]);
+/** A picture of someone, head and shoulders or head to toe, as a data URL. Shots are cached and taken one at a time. */
+export function portrait(look: Look, gear: Wardrobe = {}, shot: Shot = 'bust'): Promise<string> {
+  const id = JSON.stringify([look, gear, shot]);
   let p = done.get(id);
   if (!p) {
     p = queue.then(async () => {
       const { renderer, scene, camera } = open(), actor = await Actor.create(look, gear);
       scene.add(actor.root); actor.face(0.45, 1, true); actor.tick(0.4);
-      const s = look.scale, beast = ['wolf', 'rat', 'ooze', 'imp'].includes(look.body), y = beast ? actor.height * 0.6 : 1.62 * s;
-      camera.position.set(0, y + 0.25 * s, (beast ? 6.4 : 4.1) * Math.max(0.6, s)); camera.lookAt(0, y, 0);
+      const full = shot === 'full', s = look.scale, ball = ['wolf', 'rat', 'ooze', 'imp'].includes(look.body) ? new THREE.Box3().setFromObject(actor.root).getBoundingSphere(new THREE.Sphere()) : null, y = full ? 1.2 * s + 0.08 : ball ? ball.center.y : 1.62 * s;
+      renderer.setSize(full ? 460 : 192, full ? 560 : 192, false);
+      camera.aspect = full ? 460 / 560 : 1; camera.updateProjectionMatrix();
+      camera.position.set(0, y + 0.25, full ? 7.4 : ball ? ball.radius * 2.9 : 4.1 * Math.max(0.6, s)); camera.lookAt(0, y, 0);
       renderer.render(scene, camera);
       const url = renderer.domElement.toDataURL('image/webp', 0.9);
       actor.dispose();
       return url;
     });
-    queue = p.catch(() => undefined);
+    queue = p.catch(() => done.delete(id));
     done.set(id, p);
   }
   return p;

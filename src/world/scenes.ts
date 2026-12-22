@@ -255,8 +255,8 @@ export function spawnPoints(s: Scene, mark: 'P' | 'F'): Pt[] {
 }
 
 /** Seats bodies on their spawn marks, biggest first, spread out, without overlap. */
-export function seat(s: Scene, mark: 'P' | 'F', spaces: number[], random: () => number): Pt[] {
-  const g = buildGrid(s), taken = new Set<string>(), marks = spawnPoints(s, mark);
+export function seat(s: Scene, mark: 'P' | 'F', spaces: number[], random: () => number, occupied: Pt[] = []): Pt[] {
+  const g = buildGrid(s), taken = new Set(occupied.map(key)), marks = spawnPoints(s, mark);
   const spots: Pt[] = [];
   const cellsOf = (p: Pt, n: number) => Array.from({ length: n * n }, (_, i) => ({ x: p.x + (i % n), y: p.y + Math.floor(i / n) }));
   const center = { x: marks.reduce((t, p) => t + p.x, 0) / marks.length, y: marks.reduce((t, p) => t + p.y, 0) / marks.length };

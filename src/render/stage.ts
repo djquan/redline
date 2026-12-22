@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { Creature } from '../rules/creature';
 import type { Pt } from '../rules/grid';
+import type { Look } from '../rules/look';
 import { type Placed, footprintOf, propDef } from '../world/props';
 import type { Scene, TimeOfDay } from '../world/scenes';
 import { Actor, wardrobeOf } from './actor';
@@ -22,14 +23,15 @@ const INDOOR: Record<string, Mood> = {
 };
 const RIFT: Mood = { sky: '#120a1e', fog: '#1a0f2a', hemi: ['#bba6ec', '#453560', 1.8], sun: ['#b9a0ff', 1.3, [-10, 24, 14]], lamps: 46, exposure: 1.15 };
 
-export type Tint = 'move' | 'far' | 'reach' | 'danger' | 'aid' | 'path' | 'hover';
-const TINTS: Record<Tint, [string, number]> = { move: ['#7fb8ff', 0.2], far: ['#4f79b0', 0.12], reach: ['#ffd27a', 0.26], danger: ['#ff4b4b', 0.36], aid: ['#7be0a0', 0.32], path: ['#cfe4ff', 0.42], hover: ['#ffffff', 0.2] };
+export type Tint = 'move' | 'reach' | 'danger' | 'aid' | 'path' | 'hover';
+const TINTS: Record<Tint, [string, number]> = { move: ['#5fb4ff', 0.24], reach: ['#ffd27a', 0.26], danger: ['#ff4b4b', 0.36], aid: ['#7be0a0', 0.32], path: ['#cfe4ff', 0.42], hover: ['#ffffff', 0.2] };
 
 interface Unit { actor: Actor; ring: THREE.Mesh; proxy: THREE.Mesh; plate: HTMLElement; fill: HTMLElement; space: number; side: 'party' | 'foe' }
 interface Tall { object: THREE.Object3D; materials: THREE.Material[]; x: number; z: number; reach: number; wide: number; opacity: number }
 
+type Body = Pick<Creature, 'id' | 'look' | 'pos' | 'size' | 'side' | 'hp' | 'maxHp' | 'attacks' | 'shield'>;
 export interface StageOptions { quality: 'high' | 'low'; pace: number }
-export interface Pick { cell: Pt | null; unit: string | null; x: number; y: number }
+export interface Aimed { cell: Pt | null; unit: string | null; x: number; y: number }
 
 /** Owns the canvas: camera, lights, props, bodies, highlights. Knows nothing about rules or turns. */
 export class Stage {
@@ -37,8 +39,8 @@ export class Stage {
   readonly overlay = document.createElement('div');
   readonly effects = new Effects();
   readonly units = new Map<string, Unit>();
-  onHover: (p: Pick) => void = () => {};
-  onClick: (p: Pick, button: number) => void = () => {};
+  onHover: (p: Aimed) => void = () => {};
+  onClick: (p: Aimed, button: number) => void = () => {};
 
   private readonly world = new THREE.Scene();
   private readonly camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 260);
@@ -54,6 +56,7 @@ export class Stage {
   private waits: { left: number; done: () => void }[] = [];
   private readonly keys = new Set<string>();
   private readonly timer = new THREE.Timer();
+  private markers: { el: HTMLElement; at: THREE.Vector3 }[] = [];
   private grid?: THREE.LineSegments;
   private stopped = false;
   private generation = 0;
@@ -69,7 +72,7 @@ export class Stage {
     this.world.add(this.set, this.effects.root);
     for (const t of Object.keys(TINTS) as Tint[]) {
       const [color, opacity] = TINTS[t];
-      const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(UNIT * 0.93, UNIT * 0.93).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false }), 600);
+      const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(UNIT * 0.93, UNIT * 0.93).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, toneMapped: false }), 600);
       mesh.count = 0; mesh.frustumCulled = false; mesh.renderOrder = 2;
       this.cells.set(t, mesh); this.world.add(mesh);
     }
@@ -112,7 +115,7 @@ export class Stage {
       b.o.traverse((o) => { if (o.name === 'floating' || o.name === 'flame' || o.name === 'tear') this.movers.push({ o, y: o.name === 'flame' ? o.scale.y : o.position.y, seed: this.movers.length }); });
       if (propDef(b.p.prop).tall && !b.back) this.makeTall(b.o);
     }
-    this.zoom = 10.5;
+    this.zoom = 11.5;
     this.resize();
     this.look({ x: this.bounds.w / 2, y: this.bounds.h / 2 }, true);
   }
@@ -155,17 +158,18 @@ export class Stage {
     this.grid = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.07, depthWrite: false }));
     this.grid.visible = false; this.set.add(this.grid);
   }
-  showGrid(on: boolean) { if (this.grid) this.grid.visible = on; }
+  /** The grid and health bars belong to fights. */
+  tactical(on: boolean) { if (this.grid) this.grid.visible = on; this.overlay.classList.toggle('calm', !on); }
 
   private clear() {
     for (const id of [...this.units.keys()]) this.removeUnit(id);
-    this.set.clear(); this.talls = []; this.flicker = []; this.movers = []; this.paint({});
-    this.overlay.replaceChildren();
+    this.clearMarkers(); this.set.clear(); this.talls = []; this.flicker = []; this.movers = []; this.paint({});
+    this.overlay.replaceChildren(); this.tactical(false);
   }
 
   // ---- units ----
 
-  async addUnit(c: Creature) {
+  async addUnit(c: Body) {
     const mine = this.generation;
     const space = c.size === 'large' ? 2 : 1;
     const actor = await Actor.create(c.look, wardrobeOf(c), space === 2);
@@ -180,6 +184,22 @@ export class Stage {
     this.world.add(actor.root);
     this.setHealth(c.id, c.hp / c.maxHp);
   }
+  /** Someone who isn't part of the fight. */
+  async addFigure(id: string, look: Look, pos: Pt, facing: Pt) {
+    await this.addUnit({ id, look, pos, size: 'medium', side: 'party', hp: 1, maxHp: 1, attacks: [] });
+    const u = this.units.get(id);
+    if (!u) return;
+    u.plate.hidden = true; u.ring.visible = false;
+    const to = cellCenter(facing); u.actor.face(to.x, to.z, true);
+  }
+
+  /** A clickable label pinned over a square. */
+  addMarker(label: string, pos: Pt, height: number, onClick: () => void) {
+    const el = document.createElement('button'); el.className = 'marker'; el.textContent = label; el.addEventListener('click', onClick);
+    this.overlay.append(el); this.markers.push({ el, at: cellCenter(pos, height) });
+  }
+  clearMarkers() { for (const m of this.markers) m.el.remove(); this.markers = []; }
+
   removeUnit(id: string) { const u = this.units.get(id); if (!u) return; u.actor.dispose(); u.plate.remove(); this.units.delete(id); }
   setHealth(id: string, share: number) { const u = this.units.get(id); if (u) { u.fill.style.width = `${share * 100}%`; u.plate.classList.toggle('low', share < 0.35); u.plate.classList.toggle('gone', share <= 0 && u.side === 'foe'); } }
   setActive(id: string | null) { for (const [k, u] of this.units) { const on = k === id; (u.ring.material as THREE.MeshBasicMaterial).opacity = on ? 1 : 0.5; u.ring.userData.active = on; if (!on) u.ring.scale.setScalar(1); } }
@@ -235,6 +255,14 @@ export class Stage {
   look(p: Pt, now = false) { this.goal.set(p.x * UNIT, 0, p.y * UNIT); if (now) this.target.copy(this.goal); }
   lookAtUnit(id: string) { const u = this.units.get(id); if (u) this.goal.copy(u.actor.root.position).setY(0); }
 
+  /** Recenters only when someone has wandered toward the edge or behind a panel. */
+  keepInView(id: string) {
+    const u = this.units.get(id);
+    if (!u) return;
+    const p = this.project(u.actor.root.position.clone()), w = this.host.clientWidth, h = this.host.clientHeight;
+    if (p.x < w * 0.26 || p.x > w * 0.68 || p.y < h * 0.24 || p.y > h * 0.66) this.lookAtUnit(id);
+  }
+
   private bindInput() {
     const el = this.renderer.domElement;
     let drag: { x: number; y: number; moved: boolean } | null = null;
@@ -257,7 +285,7 @@ export class Stage {
     this.goal.z = Math.min(this.bounds.h * UNIT, Math.max(0, this.goal.z - right + down));
   }
 
-  private pick(e: PointerEvent): Pick {
+  private pick(e: PointerEvent): Aimed {
     const r = this.host.getBoundingClientRect();
     const ray = new THREE.Raycaster();
     ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2), this.camera);
@@ -303,6 +331,7 @@ export class Stage {
       const p = this.project(u.actor.root.position.clone().setY(u.actor.height + 0.25));
       u.plate.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px)`;
     }
+    for (const m of this.markers) { const p = this.project(m.at.clone()), half = m.el.offsetWidth / 2 + 14, x = Math.max(half, Math.min(this.host.clientWidth - half, p.x)), y = Math.max(76, Math.min(this.host.clientHeight - 20, p.y)); m.el.classList.toggle('away', x !== p.x || y !== p.y); m.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`; }
     for (const f of this.flicker) f.light.intensity = f.base * (0.93 + Math.sin(t * 7 + f.seed) * 0.04 + Math.sin(t * 17 + f.seed * 3) * 0.03);
     for (const m of this.movers) { if (m.o.name === 'flame') m.o.scale.y = 0.85 + Math.sin(t * 13 + m.seed * 2) * 0.22; else if (m.o.name === 'tear') m.o.scale.set(1 + Math.sin(t * 2.1 + m.seed) * 0.09, 1 + Math.sin(t * 1.3 + m.seed) * 0.03, 1); else { m.o.position.y = m.y + Math.sin(t * 0.8 + m.seed) * 0.22; m.o.rotation.y = t * 0.12 + m.seed; } }
     this.fadeTalls(dt);

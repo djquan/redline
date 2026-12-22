@@ -1,0 +1,11 @@
+# Working on Red Line
+
+- `src/rules` never imports from `render`, `ui`, or `game`. Keep it that way.
+- A rule that needs randomness takes the encounter's `rng`. Never call `Math.random` in a fight, because seeded replays must match.
+- No mocks. Rules get unit tests in `tests/rules`. Anything on screen gets a real browser test in `tests/e2e`.
+- Builder options must do something. If one has no combat effect, mark it narrative in `src/rules/data/options.ts`.
+- Add a scene in `src/world/scenes.ts` as a map and a list of props, then run `npm run cards`.
+- Add a chapter in `src/story`. A chapter only uses the `Director`.
+- Use CC0 assets only, and pin their source in `scripts/build-assets.mjs`.
+- Never copy Paizo names, places, or art. Rules text is under the ORC License. See `NOTICE.md`.
+- Browser tests need the GPU flags in `playwright.config.ts`. Without them Chrome renders on the CPU, and the suite crawls.

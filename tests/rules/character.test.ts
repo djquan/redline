@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'vitest';
 import { type Build, abilityMods, goldSpent, problems, skillPicks, spellPicks, toCreature } from '../../src/rules/character';
 import { SeededRng } from '../../src/rules/core';
-import { ANCESTRIES, BACKGROUNDS, CLASSES } from '../../src/rules/data/options';
+import { readFileSync } from 'node:fs';
+import { ANCESTRIES, BACKGROUNDS, CLASSES, GENERAL_FEATS } from '../../src/rules/data/options';
 import { SPELLS } from '../../src/rules/data/spells';
 import { PREMADES, randomBuild, settle } from '../../src/rules/premades';
 import { implementedSpells } from '../../src/rules/spellcasting';
@@ -100,5 +101,18 @@ describe('content is complete', () => {
   test('every option has a description', () => {
     for (const a of Object.values(ANCESTRIES)) for (const x of [a, ...a.heritages, ...a.feats]) expect(x.desc.length).toBeGreaterThan(10);
     for (const b of Object.values(BACKGROUNDS)) expect(b.feat.desc.length).toBeGreaterThan(10);
+  });
+});
+
+describe('nothing in the builder is quietly broken', () => {
+  const engine = ['actions', 'spellcasting', 'encounter', 'character', 'ai'].map((f) => readFileSync(`src/rules/${f}.ts`, 'utf8')).join('\n');
+  const options = [
+    ...Object.values(ANCESTRIES).flatMap((a) => [...a.heritages, ...a.feats]), ...Object.values(BACKGROUNDS).map((b) => b.feat), ...GENERAL_FEATS,
+    ...Object.values(CLASSES).flatMap((c) => [...c.features, ...c.feats, ...(c.second?.options ?? []), ...c.subclasses.filter((s) => !s.skills && !s.grants && !s.spells && !s.focus && !s.keyAbility)]),
+  ];
+  /** These two live in the caster state and have their own tests. */
+  const viaCaster = ['divine-font', 'drain-bonded-item'];
+  test.each([...new Map(options.filter((x) => !x.narrative && !viaCaster.includes(x.id)).map((x) => [x.id, x.name])).entries()])('%s is read by the engine', (id) => {
+    expect(engine.includes(id.startsWith('canny-') ? 'canny-' : `'${id}'`), `${id} has no effect; implement it or mark it narrative`).toBe(true);
   });
 });

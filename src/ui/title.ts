@@ -1,0 +1,13 @@
+import { h } from './dom';
+
+interface TitleActions { chapter: string | null; story: (fresh: boolean) => void; sandbox: () => void; party: () => void; settings: () => void; credits: () => void }
+
+export function title(a: TitleActions): HTMLElement {
+  const stop = (label: string, note: string, go: () => void) => h('li', {}, h('button', { onclick: go }, h('b', {}, label), h('span', {}, note)));
+  return h('section', { class: 'screen title' },
+    h('h1', {}, h('span', {}, 'Red'), h('span', {}, 'Line')),
+    h('ul', { class: 'route' },
+      a.chapter ? stop('Continue', a.chapter, () => a.story(false)) : null,
+      stop(a.chapter ? 'Start over' : 'Begin the story', 'A bell is ringing with no rope on it', () => a.story(true)),
+      stop('Sandbox', 'Pick a place, pick a fight', a.sandbox), stop('Party', 'Four heroes, yours to build', a.party), stop('Settings', 'Speed, detail, reactions', a.settings), stop('Credits', 'Rules, models, licenses', a.credits)));
+}

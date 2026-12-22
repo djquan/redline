@@ -1,6 +1,6 @@
 import type { DamageType, Skill } from '../core';
 
-export type OnHit = 'grab' | 'knockdown' | 'zombie-rot' | 'imp-venom' | 'filth';
+export type OnHit = 'grab' | 'knockdown' | 'imp-venom';
 export interface MonsterAttack { name: string; bonus: number; dice: string; type: DamageType; traits: string[]; range?: number; reload?: number; extra?: { dice: string; type: DamageType }[]; onHit?: OnHit; model?: string }
 export interface MonsterDef {
   id: string; name: string; level: number; size: 'small' | 'medium' | 'large'; traits: string[]; hp: number; ac: number; fort: number; ref: number; will: number; perception: number; speed: number;

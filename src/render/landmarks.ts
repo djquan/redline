@@ -49,7 +49,6 @@ const BUILDERS: Record<string, (variant: number) => THREE.Group> = {
   kiosk: () => { const g = new THREE.Group(), frame = mat('#4a3325', { metalness: 0.3 }); box(g, 3.4, 1.2, 1.7, 0, 0, 0, frame); box(g, 3.2, 1.6, 1.5, 0, 1.2, 0, new THREE.MeshStandardMaterial({ color: '#a8c4c8', transparent: true, opacity: 0.35, roughness: 0.1 })); box(g, 3.6, 0.25, 1.9, 0, 2.8, 0, frame); const p = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 0.42), sign([{ text: 'STATION MANAGER', size: 40 }], 3.2, 0.42, '#3a281e')); p.position.set(0, 2.55, 0.86); g.add(p); return g; },
   bollard: () => { const g = new THREE.Group(); cyl(g, 0.18, 0.2, 1.1, 0, 0, 0, mat('#23262b', { metalness: 0.5 })); cyl(g, 0.2, 0.2, 0.12, 0, 0.8, 0, mat('#c9c7bf')); return g; },
   slab: () => { const g = new THREE.Group(); const s = mat('#5a5a70'); const a = box(g, 2.6, 0.5, 2, 0, 3.4, 0, s); a.rotation.set(0.2, 0.4, -0.14); const b = box(g, 1.1, 0.4, 0.9, 1.8, 4.7, -0.6, s); b.rotation.set(-0.3, 1, 0.3); g.name = 'floating'; return g; },
-  escalator: () => { const g = new THREE.Group(), metal = mat('#8a8f95', { metalness: 0.6, roughness: 0.4 }); for (let i = 0; i < 12; i++) box(g, 4.8, 0.4, 0.8, 0, i * 0.42, 4 - i * 0.75, metal); return g; },
   train: () => {
     const g = new THREE.Group(), steel = mat('#b9bec4', { metalness: 0.55, roughness: 0.38 }), dark = mat('#1d2026'), brown = mat('#4a3325'), glass = glow('#ffe6b0', 0.75);
     box(g, 48, 0.1, 5.6, 0, -1.7, 0, mat('#26231f'));

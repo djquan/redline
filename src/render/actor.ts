@@ -6,7 +6,7 @@ import { type Beast, type Mood, buildBeast } from './beasts';
 import { buildGear } from './gear';
 
 export interface Wardrobe { main?: string; off?: string; shield?: string }
-export const wardrobeOf = (c: Creature): Wardrobe => {
+export const wardrobeOf = (c: Pick<Creature, 'attacks' | 'shield'>): Wardrobe => {
   const main = c.attacks.find((a) => a.hand === 'main' && a.model)?.model, off = c.attacks.find((a) => a.hand === 'off' && a.model)?.model;
   return { ...(main ? { main } : {}), ...(off ? { off } : {}), ...(c.shield ? { shield: c.shield.id } : {}) };
 };

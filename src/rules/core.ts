@@ -16,11 +16,10 @@ export const SAVE_NAMES: Record<Save, string> = { fort: 'Fortitude', ref: 'Refle
 
 export type DamageType =
   | 'bludgeoning' | 'piercing' | 'slashing' | 'fire' | 'cold' | 'electricity' | 'acid' | 'sonic' | 'force' | 'mental' | 'poison'
-  | 'spirit' | 'vitality' | 'void' | 'bleed' | 'precision';
+  | 'spirit' | 'vitality' | 'void' | 'bleed';
 export const PHYSICAL: readonly DamageType[] = ['bludgeoning', 'piercing', 'slashing'];
 
 export type Rank = 0 | 1 | 2;
-export const RANK_NAMES = ['Untrained', 'Trained', 'Expert'] as const;
 export const proficiency = (rank: Rank, level: number) => (rank === 0 ? 0 : level + rank * 2);
 
 export interface Rng { next(): number }
@@ -64,7 +63,7 @@ export function degreeOf(die: number, total: number, dc: number): Degree {
 }
 
 export type BonusType = 'status' | 'circumstance' | 'item' | 'untyped';
-export type Stat = 'attack' | 'damage' | 'ac' | Save | 'perception' | 'skill' | 'speed' | 'spellDamage';
+export type Stat = 'attack' | 'damage' | 'ac' | Save | 'perception' | 'skill' | 'speed';
 export interface Mod { stat: Stat | Stat[]; type: BonusType; value: number; label: string }
 
 /** Same-type bonuses don't stack, same-type penalties don't stack, untyped always does. */

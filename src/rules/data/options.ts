@@ -60,7 +60,7 @@ export interface Background extends Option { boosts: [Ability, Ability]; skill: 
 const bg = (id: string, name: string, desc: string, boosts: [Ability, Ability], skill: Skill, lore: string, feat: Option): Background => ({ id, name, desc, boosts, skill, lore, feat });
 export const BACKGROUNDS: Record<string, Background> = Object.fromEntries([
   bg('acolyte', 'Acolyte', 'You swept a temple floor until you noticed someone was listening.', ['int', 'wis'], 'religion', 'Scribing', o('student-of-the-canon', 'Student of the Canon', 'You rarely misremember a doctrine.', true)),
-  bg('acrobat', 'Acrobat', 'You earned your supper upside down.', ['str', 'dex'], 'acrobatics', 'Circus', o('steady-balance', 'Steady Balance', 'You treat a success to keep your footing on grease as a critical success.')),
+  bg('acrobat', 'Acrobat', 'You earned your supper upside down.', ['str', 'dex'], 'acrobatics', 'Circus', o('steady-balance', 'Steady Balance', 'You keep your feet on ledges and beams.', true)),
   bg('criminal', 'Criminal', 'You know which windows aren’t latched.', ['dex', 'int'], 'stealth', 'Underworld', o('experienced-smuggler', 'Experienced Smuggler', 'Small hidden things stay hidden.', true)),
   bg('entertainer', 'Entertainer', 'Every room is a stage, including this one.', ['dex', 'cha'], 'performance', 'Theater', o('fascinating-performance', 'Fascinating Performance', 'You can hold a crowd’s attention.', true)),
   bg('farmhand', 'Farmhand', 'You have lifted calves, and then cows.', ['con', 'wis'], 'athletics', 'Farming', o('assurance-athletics', 'Assurance (Athletics)', 'You can take a flat result on Athletics.', true)),

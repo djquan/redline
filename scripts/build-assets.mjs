@@ -37,7 +37,7 @@ const PROPS = {
     'car_sedan', 'car_taxi', 'car_police', 'car_hatchback', 'car_stationwagon', 'streetlight', 'trafficlight_A', 'bench', 'bush', 'dumpster', 'firehydrant',
     'trash_A', 'trash_B', 'box_A', 'watertower',
   ],
-  furniture: ['couch', 'armchair', 'rug_rectangle_A', 'rug_oval_A', 'lamp_standing', 'shelf_B_large_decorated'],
+  furniture: ['armchair', 'rug_rectangle_A', 'rug_oval_A', 'lamp_standing', 'shelf_B_large_decorated'],
   halloween: [
     'arch', 'arch_gate', 'bench', 'bone_A', 'coffin', 'coffin_decorated', 'crypt', 'fence', 'fence_broken', 'fence_pillar', 'grave_A', 'grave_A_destroyed', 'grave_B',
     'gravestone', 'gravemarker_A', 'lantern_standing', 'path_A', 'path_B', 'pillar', 'post_lantern', 'post_skull', 'ribcage', 'shrine_candles', 'skull_candle',

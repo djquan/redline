@@ -1,0 +1,137 @@
+import type { Action, Preview } from '../rules/actions';
+import { CONDITIONS, type Condition, type Creature, alive } from '../rules/creature';
+import type { Encounter, Tone } from '../rules/encounter';
+import { castingsLeft } from '../rules/spellcasting';
+import { SPELLS } from '../rules/data/spells';
+import type { Aimed } from '../render/stage';
+import { face, h, percent, pips, signed } from './dom';
+
+interface Tip { x: number; y: number; title: string; lines: string[] }
+interface TurnControls { hint: string | null; end: () => void; delay: (() => void) | null; confirm: [label: string, go: () => void] | null }
+
+const TABS = [
+  ['attack', 'Attack', ['strike', 'class']], ['magic', 'Magic', ['cantrip', 'spell', 'focus']], ['skill', 'Skills', ['skill']], ['move', 'Move', ['move']], ['gear', 'Gear & Guard', ['defend', 'item']],
+] as const;
+type Tab = (typeof TABS)[number][0];
+
+export function conditionsOf(c: Creature): { label: string; about: string; good: boolean }[] {
+  const out: { label: string; about: string; good: boolean }[] = [];
+  if (c.dying) out.push({ label: `dying ${c.dying}`, about: CONDITIONS.dying, good: false });
+  if (c.wounded) out.push({ label: `wounded ${c.wounded}`, about: CONDITIONS.wounded, good: false });
+  const seen = new Set<string>();
+  for (const e of c.effects) {
+    if (e.id === 'down') { out.push({ label: 'unconscious', about: CONDITIONS.unconscious, good: false }); continue; }
+    const id = e.condition?.id, label = id ? `${id}${['frightened', 'sickened', 'clumsy', 'enfeebled', 'stunned', 'slowed'].includes(id) ? ` ${e.condition!.value}` : ''}` : e.name;
+    if (seen.has(label)) continue;
+    seen.add(label);
+    out.push({ label, about: id ? CONDITIONS[id as Condition] : (SPELLS[e.id]?.desc ?? (e.mods ?? []).map((m) => `${signed(m.value)} ${[m.stat].flat().join(', ')}`).join('; ')), good: !!e.good });
+  }
+  for (const [type, dice] of Object.entries(c.persistent)) out.push({ label: `${dice} ${type}`, about: 'Persistent damage at the end of each turn. A DC 15 flat check ends it.', good: false });
+  if (c.shield?.raised) out.push({ label: 'shield up', about: `+${c.shield.ac} AC`, good: true });
+  return out;
+}
+
+/** Everything on screen during a fight except the stage itself. */
+export class Hud {
+  readonly root = h('div', { class: 'hud', hidden: true });
+  private readonly line = h('ol', { class: 'line', 'aria-label': 'Initiative order' });
+  private readonly roundLabel = h('span', { class: 'round' });
+  private readonly party = h('div', { class: 'party-rail' });
+  private readonly logBox = h('div', { class: 'log', role: 'log', 'aria-label': 'Combat log' });
+  private readonly bar = h('section', { class: 'bar', 'aria-label': 'Actions' });
+  private readonly tipBox = h('div', { class: 'tip', hidden: true });
+  private readonly prompt = h('div', { class: 'prompt', hidden: true });
+  /** Portraits are kept between redraws so they don't flicker. */
+  private readonly faces = new Map<string, HTMLImageElement>();
+  private e?: Encounter;
+  private tab: Tab = 'attack';
+  private hotkeys = new Map<string, () => void>();
+  onLook: (id: string) => void = () => {};
+
+  constructor(onMenu: () => void) {
+    this.root.append(h('header', { class: 'track' }, this.roundLabel, this.line, h('button', { class: 'quiet', onclick: onMenu }, 'Leave fight')), this.party, this.logBox, this.bar, this.prompt, this.tipBox);
+    addEventListener('keydown', (ev) => {
+      if (this.root.hidden || ev.repeat || ev.target instanceof HTMLInputElement) return;
+      const run = this.hotkeys.get(ev.key.toLowerCase());
+      if (run) { ev.preventDefault(); run(); }
+    });
+  }
+
+  private faceOf(place: string, c: Creature) { const id = `${place} ${c.id}`; let f = this.faces.get(id); if (!f) this.faces.set(id, (f = face(c.look, {}, 'bust', place === 'line' ? c.name : ''))); return f; }
+
+  begin(e: Encounter) { this.e = e; this.faces.clear(); this.logBox.replaceChildren(); this.root.hidden = false; this.refresh(); }
+  end() { this.root.hidden = true; this.tip(null); this.hotkeys.clear(); this.prompt.hidden = true; }
+  round(n: number) { this.roundLabel.textContent = `Round ${n}`; this.refresh(); }
+  turn(c: Creature) { this.bar.replaceChildren(h('p', { class: 'waiting' }, c.side === 'foe' ? `${c.name} is acting` : c.name)); this.refresh(); }
+
+  refresh() {
+    const e = this.e;
+    if (!e) return;
+    const stops = e.order.length ? e.order : e.creatures;
+    this.line.replaceChildren(...stops.filter((c) => !c.dead || c.side === 'party').map((c) => h('li', { class: `${c.side}${c === e.active ? ' here' : ''}${alive(c) ? '' : ' down'}`, title: c.name, onclick: () => this.onLook(c.id) }, h('span', { class: 'stop' }, this.faceOf('line', c)), h('b', {}, c.name))));
+    this.party.replaceChildren(...e.creatures.filter((c) => c.side === 'party').map((c) => h('button', { class: `hero${c === e.active ? ' here' : ''}${c.dead ? ' dead' : c.hp ? '' : ' down'}`, onclick: () => this.onLook(c.id) },
+      this.faceOf('rail', c), h('span', { class: 'who' }, h('b', {}, c.name), h('span', { class: 'hp', style: `--hp:${c.hp / c.maxHp}` }, c.dead ? 'Dead' : `${c.hp} / ${c.maxHp}`), h('span', { class: 'tags' }, conditionsOf(c).map((x) => h('i', { class: x.good ? 'good' : 'bad', title: x.about }, x.label)))))));
+  }
+
+  log(text: string, tone: Tone, detail?: string) {
+    this.logBox.append(h('p', { class: tone }, text, detail ? h('small', {}, detail) : null));
+    while (this.logBox.childElementCount > 160) this.logBox.firstElementChild!.remove();
+    this.logBox.scrollTop = this.logBox.scrollHeight;
+  }
+
+  tip(t: Tip | null) {
+    this.tipBox.hidden = !t;
+    if (!t) return;
+    this.tipBox.replaceChildren(h('b', {}, t.title), ...t.lines.map((l) => h('span', {}, l)));
+    this.placeTip(t.x, t.y);
+  }
+  private placeTip(x: number, y: number) {
+    const w = this.tipBox.offsetWidth, tall = this.tipBox.offsetHeight;
+    this.tipBox.style.left = `${Math.min(innerWidth - w - 12, x + 20)}px`; this.tipBox.style.top = `${Math.max(8, Math.min(innerHeight - tall - 12, y - tall - 14))}px`;
+  }
+  creatureTip(c: Creature, at: Aimed, p: Preview | null, why: string | null) {
+    this.tipBox.hidden = false;
+    const odds = p && h('div', { class: 'odds' }, p.kind === 'attack' ? [h('strong', {}, percent(p.odds[0] + p.odds[1])), h('span', {}, `to hit, ${percent(p.odds[0])} critical`)] : [h('strong', {}, percent(p.odds[0] + p.odds[1])), h('span', {}, `to fail, ${percent(p.odds[0])} critically`)]);
+    this.tipBox.replaceChildren(h('b', {}, c.name), h('span', { class: 'hp', style: `--hp:${c.hp / c.maxHp}` }, `${c.hp} / ${c.maxHp}`), odds ?? '',
+      p ? h('span', {}, p.kind === 'attack' ? `${p.title} ${signed(p.bonus)} vs ${p.dc}` : `Their save ${signed(p.bonus)} vs DC ${p.dc}`) : '', ...(p?.notes ?? []).map((n) => h('small', {}, n)), !p && why ? h('em', {}, why) : '', h('span', { class: 'tags' }, conditionsOf(c).map((x) => h('i', { class: x.good ? 'good' : 'bad' }, x.label))));
+    this.placeTip(at.x, at.y);
+  }
+
+  askReaction(c: Creature, name: string, question: string): Promise<boolean> {
+    return new Promise((resolve) => {
+      const answer = (yes: boolean) => { this.prompt.hidden = true; this.hotkeys.delete('y'); this.hotkeys.delete('n'); resolve(yes); };
+      this.prompt.replaceChildren(face(c.look, {}, 'bust', ''), h('div', {}, h('h2', {}, name), h('p', {}, h('b', {}, c.name), ` ${question}`), h('div', { class: 'row' }, h('button', { class: 'primary', onclick: () => answer(true) }, `Use ${name}`, h('kbd', {}, 'Y')), h('button', { onclick: () => answer(false) }, 'Save it', h('kbd', {}, 'N')))));
+      this.prompt.hidden = false;
+      this.hotkeys.set('y', () => answer(true)); this.hotkeys.set('n', () => answer(false));
+    });
+  }
+
+  actions(c: Creature, list: Action[], selected: Action | null, pick: (a: Action | null) => void, controls?: TurnControls) {
+    this.hotkeys.clear();
+    if (!controls) { this.bar.replaceChildren(h('p', { class: 'waiting' }, c.name)); return; }
+    const inTab = (t: Tab) => list.filter((a) => (TABS.find((x) => x[0] === t)![2] as readonly string[]).includes(a.group) && a.id !== 'stride');
+    if (selected) this.tab = TABS.find(([, , groups]) => (groups as readonly string[]).includes(selected.group))![0];
+    if (!inTab(this.tab).length) this.tab = 'attack';
+    const draw = () => {
+      const shown = inTab(this.tab);
+      for (let n = 1; n <= 9; n++) this.hotkeys.delete(String(n));
+      const buttons = shown.map((a, i) => {
+        if (i < 9) this.hotkeys.set(String(i + 1), () => pick(a));
+        const quota = a.spell && c.caster ? castingsLeft(c, SPELLS[a.spell]!) : null;
+        return h('button', { class: `act${a === selected ? ' chosen' : ''}`, disabled: !!a.blocked, 'data-action': a.id, onclick: () => pick(a), onpointerenter: (ev: PointerEvent) => this.tip({ x: ev.clientX, y: ev.clientY - 30, title: a.name, lines: [a.desc, ...(a.blocked ? [a.blocked] : [])] }), onpointerleave: () => this.tip(null) },
+          h('span', { class: 'name' }, a.name), h('span', { class: 'meta' }, a.cost ? pips(a.cost) : h('em', {}, 'free'), a.badge && quota === null ? h('em', {}, a.badge) : null, quota === null ? null : h('em', {}, `×${quota}`), i < 9 ? h('kbd', {}, i + 1) : null));
+      });
+      this.bar.replaceChildren(
+        h('div', { class: 'bar-top' },
+          h('div', { class: 'whose' }, this.faceOf('bar', c), h('div', {}, h('b', {}, c.name), h('span', { class: 'left' }, pips(c.turn.actions, 3), h('i', { class: `react${c.reaction ? ' on' : ''}`, title: c.reaction ? 'Reaction ready' : 'Reaction spent' }, 'R')))),
+          h('nav', { class: 'tabs', role: 'tablist' }, TABS.filter(([id]) => inTab(id).length).map(([id, label]) => h('button', { role: 'tab', 'aria-selected': id === this.tab, onclick: () => { this.tab = id; draw(); } }, label))),
+          h('p', { class: 'hint' }, controls.hint ?? (c.turn.actions ? 'Click a square to move or a foe to strike' : 'No actions left')),
+          h('div', { class: 'row' }, controls.confirm && h('button', { class: 'primary', onclick: controls.confirm[1] }, controls.confirm[0], h('kbd', {}, 'Enter')), selected && h('button', { onclick: () => pick(null) }, 'Cancel', h('kbd', {}, 'Esc')), !selected && controls.delay && h('button', { onclick: controls.delay }, 'Delay'), h('button', { class: 'end', onclick: controls.end }, 'End turn', h('kbd', {}, 'E')))),
+        h('div', { class: 'acts' }, buttons));
+    };
+    draw();
+    this.hotkeys.set('e', controls.end); this.hotkeys.set('escape', () => pick(null));
+    if (controls.confirm) this.hotkeys.set('enter', controls.confirm[1]);
+    this.refresh();
+  }
+}

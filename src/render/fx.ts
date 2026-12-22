@@ -3,7 +3,8 @@ import type { Pt } from '../rules/grid';
 import type { Fx } from '../rules/data/spells';
 import { UNIT } from './ground';
 
-interface Live { object: THREE.Object3D; life: number; age: number; tick: (k: number, age: number) => void }
+type Visual = THREE.Mesh<THREE.BufferGeometry, THREE.Material> | THREE.Points<THREE.BufferGeometry, THREE.Material> | THREE.Sprite;
+interface Live { object: Visual; life: number; age: number; tick: (k: number, age: number) => void }
 
 const softDot = (() => {
   let t: THREE.Texture | undefined;
@@ -24,30 +25,34 @@ export class Effects {
   readonly root = new THREE.Group();
   private live: Live[] = [];
 
-  private add(object: THREE.Object3D, life: number, tick: Live['tick']) { this.root.add(object); this.live.push({ object, life, age: 0, tick }); }
+  private add(object: Visual, life: number, tick: Live['tick']) { this.root.add(object); this.live.push({ object, life, age: 0, tick }); }
 
+  /** Effects may start new ones while ticking, so this builds the next list as it goes. */
   tick(dt: number) {
-    this.live = this.live.filter((l) => {
+    const current = this.live;
+    this.live = [];
+    for (const l of current) {
       l.age += dt;
-      if (l.age >= l.life) { l.object.removeFromParent(); l.object.traverse((o) => { if (o instanceof THREE.Mesh || o instanceof THREE.Points) { o.geometry.dispose(); (o.material as THREE.Material).dispose(); } }); return false; }
-      l.tick(l.age / l.life, l.age);
-      return true;
-    });
+      if (l.age < l.life) { this.live.push(l); l.tick(l.age / l.life, l.age); continue; }
+      l.object.removeFromParent();
+      if (!(l.object instanceof THREE.Sprite)) l.object.geometry.dispose();
+      l.object.material.dispose();
+    }
   }
 
-  private glowMaterial(color: string, opacity = 1) { return new THREE.MeshBasicMaterial({ color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }); }
+  private glowMaterial(color: string, opacity = 1) { return new THREE.MeshBasicMaterial({ color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }); }
 
   sparks(at: THREE.Vector3, color: string, count = 22, speed = 4, size = 0.32, life = 0.7, gravity = 6) {
     const pos = new Float32Array(count * 3), v: THREE.Vector3[] = [];
     for (let i = 0; i < count; i++) { at.toArray(pos, i * 3); v.push(new THREE.Vector3(Math.random() - 0.5, Math.random() * 0.9, Math.random() - 0.5).normalize().multiplyScalar(speed * (0.4 + Math.random() * 0.8))); }
     const geometry = new THREE.BufferGeometry(); geometry.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    const material = new THREE.PointsMaterial({ color, size: size * 22, map: softDot(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: false });
+    const material = new THREE.PointsMaterial({ color, size: size * 22, map: softDot(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, sizeAttenuation: false });
     const points = new THREE.Points(geometry, material); points.frustumCulled = false;
     this.add(points, life, (k, age) => { for (let i = 0; i < count; i++) { pos[i * 3] = at.x + v[i]!.x * age; pos[i * 3 + 1] = Math.max(0.05, at.y + v[i]!.y * age - (gravity * age * age) / 2); pos[i * 3 + 2] = at.z + v[i]!.z * age; } geometry.attributes.position!.needsUpdate = true; material.opacity = 1 - k * k; });
   }
 
   flash(at: THREE.Vector3, color: string, size = 2, life = 0.35) {
-    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: softDot(), color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: softDot(), color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
     s.position.copy(at);
     this.add(s, life, (k) => { s.scale.setScalar(size * (0.5 + k)); s.material.opacity = 1 - k; });
   }
@@ -58,7 +63,7 @@ export class Effects {
   }
 
   bolt(from: THREE.Vector3, to: THREE.Vector3, color: string, life = 0.32) {
-    const core = new THREE.Sprite(new THREE.SpriteMaterial({ map: softDot(), color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); core.scale.setScalar(1.3);
+    const core = new THREE.Sprite(new THREE.SpriteMaterial({ map: softDot(), color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })); core.scale.setScalar(1.3);
     let next = 0;
     this.add(core, life, (k, age) => { core.position.lerpVectors(from, to, k); core.position.y += Math.sin(k * Math.PI) * 0.4; if (age > next) { next = age + 0.03; this.flash(core.position.clone(), color, 0.7, 0.25); } });
   }

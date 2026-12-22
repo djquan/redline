@@ -1,7 +1,6 @@
 import { DEGREE_NAMES, type Degree, type Mod, type Skill, rollDice, signed } from './core';
 import { type Attack, type Creature, alive, condition, has } from './creature';
 import { CONSUMABLES } from './data/gear';
-import { SPELLS } from './data/spells';
 import type { Encounter, Flow, StrikeOptions } from './encounter';
 import { type Pt, type Walk, key } from './grid';
 import { spellActions } from './spellcasting';
@@ -367,4 +366,3 @@ function* throwBomb(e: Encounter, c: Creature, target: Creature, name: string, b
   if (r.degree >= 1) for (const x of e.creatures.filter((q) => q !== target && alive(q) && e.gap(q, target) <= 5)) yield* e.harm(x, [{ amount: bomb.splash, type: bomb.type, label: 'splash' }], c);
 }
 
-export const spellOf = (a: Action) => (a.spell ? SPELLS[a.spell] : undefined);

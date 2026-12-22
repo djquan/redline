@@ -117,7 +117,7 @@ export class Encounter {
   mods(c: Creature, stat: Stat, ctx: { ability?: Ability; skill?: Skill; target?: Creature; traits?: readonly string[]; extra?: Mod[] } = {}) {
     const list: Mod[] = [...(ctx.extra ?? [])];
     const add = (type: Mod['type'], value: number, label: string) => list.push({ stat, type, value, label });
-    const isCheck = stat !== 'damage' && stat !== 'speed' && stat !== 'spellDamage';
+    const isCheck = stat !== 'damage' && stat !== 'speed';
     if (isCheck) {
       add('status', -condition(c, 'frightened'), 'frightened');
       add('status', -condition(c, 'sickened'), 'sickened');
