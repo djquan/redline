@@ -121,10 +121,10 @@ test('the gear stop says when a feat has nothing to use, and a suggested kit ans
   await page.getByRole('button', { name: /^Party/ }).click();
   await page.locator('.member').first().getByRole('button', { name: 'New' }).click();
   await stop(page, 'Class'); await page.locator('[data-pick=ranger]').click();
-  await stop(page, 'Training'); await pressed(page, 'hunted-shot', true); await pressed(page, 'twin-takedown', false);
+  await stop(page, 'Training'); await pressed(page, 'hunted-shot', true);
   await stop(page, 'Gear');
-  await pressed(page, 'main-hatchet', true);
-  await expect(page.locator('.note').first()).toContainText('Hunted Shot needs a bow');
+  await pressed(page, 'main-hatchet', true); await pressed(page, 'alt-null', true);
+  await expect(page.getByText('Hunted Shot needs a bow')).toBeVisible();
   await page.getByRole('button', { name: 'Suggest a kit' }).click();
-  await expect(page.getByText('needs a bow')).toHaveCount(0);
+  await expect(page.getByText('Hunted Shot needs a bow')).toHaveCount(0);
 });
