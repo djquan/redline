@@ -41,6 +41,14 @@ describe('a whole ride', () => {
       expect(new Set(places).size).toBe(STATIONS.length);
     }
   });
+  test('by express has a find at every stop and never an easy fight, and everything else the same', () => {
+    for (const seed of seeds) for (let cleared = 0; cleared < STATIONS.length - 1; cleared++) {
+      const ways = stops({ ...board(party, seed, null, true), cleared }), found = ways.map((s) => (s.reward.kind === 'boon' ? s.reward.id : ''));
+      expect(new Set(found).size).toBe(2);
+      expect(found).not.toContain('');
+      expect(ways.every((s) => s.threat === 'moderate' || s.threat === 'severe')).toBe(true);
+    }
+  });
   test.each([1, 2, 4])('ends with the Motorman, tougher than what he was, and never past what a party of %i can take', (size) => {
     for (const seed of seeds) {
       const stop = stops({ ...board(party.slice(0, size), seed), cleared: STATIONS.length - 1 })[0]!, { foes, goal } = lineup(stop);
@@ -140,6 +148,6 @@ test('a ride adds up every fight, and the logbook names whoever hit hardest', ()
   reckon(run, new Map([['maren', t(3)], ['pip', t(12, 2)], ['brannoch', t(0, 0, 8)]]));
   run.cleared = 2; run.riders[1]!.boons.push('boots');
   expect([scoreOf(run, 'maren'), scoreOf(run, 'pip'), scoreOf(run, 'brannoch'), scoreOf(run, 'ilyrene')]).toEqual([t(13, 1), t(16, 2), t(0, 0, 8), t(0)]);
-  expect(entry(run, '2026-12-22')).toEqual({ on: '2026-12-22', daily: true, cleared: 2, star: 'Pip Underlark', finds: ['boots'] });
+  expect(entry(run, '2026-12-22')).toEqual({ on: '2026-12-22', daily: true, express: false, cleared: 2, star: 'Pip Underlark', finds: ['boots'] });
   expect(entry(board(party, 1), '2026-12-22').star).toBe('');
 });

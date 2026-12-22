@@ -75,6 +75,7 @@ test('leaving a fight on the line is no way out of it, except by giving up the r
 test('tonight’s train offers the same stops again, and a finished ride goes in the logbook', async ({ page }) => {
   await board(page);
   await expect(page.locator('.logbook')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Express' })).toBeDisabled();
   await page.getByRole('button', { name: 'Tonight’s train' }).click();
   const offered = await page.locator('.ticket').allTextContents();
   await page.reload();
@@ -101,4 +102,7 @@ test('tonight’s train offers the same stops again, and a finished ride goes in
   await expect(page.locator('.logbook li')).toHaveCount(1);
   await expect(page.locator('.logbook li')).toContainText('End of the line, tonight’s train');
   await expect(page.locator('.trains')).toContainText('Your best tonight, 6 of 6');
+  await page.getByRole('button', { name: 'Express' }).click();
+  await expect(page.locator('.trains')).toContainText('every stop has a find');
+  await expect(page.locator('.terms strong', { hasText: 'Low' })).toHaveCount(0);
 });

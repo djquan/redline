@@ -28,7 +28,7 @@ import { SCENES, type Scene, type TimeOfDay, buildGrid, seat } from '../world/sc
 import { Battle } from './battle';
 import { Explore } from './explore';
 import { RIDES_KEPT, type Venue, persist, save } from './store';
-import { MOTORMAN, type Rider, type Run, STATIONS, board, clear, dateOf, entry, give, lineup, over, reckon, rider, scoreOf, stops, tonight } from './run';
+import { MOTORMAN, type Rider, type Run, STATIONS, type Train, board, clear, dateOf, entry, give, lineup, over, reckon, rider, scoreOf, stops, tonight, trainOf } from './run';
 import type { Tally } from './tally';
 import { type FightPlan, type SavedFight, Timeline } from './timeline';
 
@@ -250,11 +250,11 @@ export class App {
   // ---- the last train ----
 
   /** The map between fights, or straight back into the fight the page was closed on. */
-  private line(daily = false) {
-    const run = save.run ?? (daily ? tonight(save.party, dateOf(new Date())) : board(save.party, Math.floor(Math.random() * 2 ** 31)));
+  private line(train: Train = 'any') {
+    const run = save.run ?? (train === 'tonight' ? tonight(save.party, dateOf(new Date())) : board(save.party, Math.floor(Math.random() * 2 ** 31), null, train === 'express'));
     if (save.fights.run) { void this.ride(run, run.at!); return; }
     this.show(line(run, {
-      choose: save.run ? null : (x) => this.line(x), rides: save.rides,
+      choose: save.run ? null : (x) => this.line(x), rides: save.rides, finished: save.farthest >= STATIONS.length,
       back: () => void this.home(), ride: (stop) => void this.ride(run, stop), give: (to) => { give(run, to); persist(); this.line(); },
       quit: save.run && (() => void this.ask('Give up the run?', 'The party goes home, and the next run starts from the first stop.', [['stay', 'Keep going'], ['quit', 'Give up']]).then((x) => { if (x === 'quit') { this.disembark(); void this.home(); } })),
     }), true);
@@ -292,7 +292,7 @@ export class App {
       await this.dialogue.say(null, [`${star.name} picks the cap up off the platform, turns it over once, and hangs it on the gatepost.`, 'Behind you the train closes its doors by itself and goes home with nobody aboard. Upstairs, it’s getting light.']);
     }
     const next = await this.ask(winner === 'party' ? 'End of the line' : `Off the train at ${last}`, winner === 'party' ? 'Six stops, and everyone who got on got off. The train goes dark behind you.' : `${run.cleared} of ${STATIONS.length} stops cleared. The next train is always the last one.`, [['again', 'Ride again'], ['home', 'Main menu']], ledger('The whole ride', run.riders.map((r) => ({ look: r.build.look, name: r.build.name, tally: scoreOf(run, r.build.id), note: r.boons.map((b) => BOONS[b]!.name).join(', ') }))));
-    if (next === 'again') this.line(run.day !== null); else await this.home();
+    if (next === 'again') this.line(trainOf(run)); else await this.home();
   }
 
   // ---- story ----

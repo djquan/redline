@@ -27,7 +27,7 @@ const rideable = (r: Run | null | undefined) => !!r && Number.isInteger(r.seed) 
 export function parse(text: string): Save {
   const raw = JSON.parse(text) as Partial<Save> | null, base = fresh();
   if (!raw || typeof raw !== 'object' || !('party' in raw || 'settings' in raw)) throw new Error('Not a Red Line save');
-  const party = list(raw.party).filter(legal).slice(0, 4), entries = list(raw.trail?.entries), run = rideable(raw.run) ? { ...raw.run!, day: raw.run!.day ?? null, scores: raw.run!.scores ?? {}, been: list(raw.run!.been) } : null;
+  const party = list(raw.party).filter(legal).slice(0, 4), entries = list(raw.trail?.entries), run = rideable(raw.run) ? { ...raw.run!, day: raw.run!.day ?? null, scores: raw.run!.scores ?? {}, been: list(raw.run!.been), express: !!raw.run!.express } : null;
   return {
     party: party.length ? party : base.party, roster: list(raw.roster).filter(legal), settings: { ...base.settings, ...raw.settings },
     chapter: typeof raw.chapter === 'string' ? raw.chapter : null, flags: list(raw.flags), trail: { flags: list(raw.trail?.flags), luck: list(raw.trail?.luck), entries }, run,
