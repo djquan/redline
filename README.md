@@ -2,7 +2,7 @@
 
 A party RPG for the browser. It uses the Pathfinder Second Edition (Remaster) rules, a fixed isometric camera, and turn-based fights. Four heroes leave a fantasy world and come out in the Washington, D.C. Metro.
 
-This build has the rules engine, character creation at level 1, a combat sandbox, and a playable opening chapter.
+This build has the rules engine, character creation at level 1, a combat sandbox, a six-stop run, and a playable opening chapter. It works with a mouse or by touch, on phones and foldables.
 
 ## Run it
 
@@ -15,19 +15,26 @@ Open <http://localhost:5180>. Add `?seed=7` to the address to make the dice repe
 
 ## What you can do
 
-- **Story.** Six short chapters with dialogue, skill checks, and three fights. Progress saves at each chapter.
-- **Sandbox.** Pick one of seven scenes, a time of day, and any mix of foes, or roll a fight at a chosen threat. "Walk around" lets you explore first.
+- **Story.** Six short chapters with dialogue, skill checks, and three fights. Passing a check earns that hero a Hero Point for the next fight.
+- **Last Train.** Six stops with one party. Wounds and spent spells carry over. At each stop you choose the easier road, or the harder one with a find that teaches a new trick.
+- **Sandbox.** Pick one of seven scenes, a time of day, a goal, and any mix of foes, or roll a fight at a chosen threat. "Walk around" lets you explore first.
 - **Party.** Six premade heroes, or build your own from six ancestries, thirteen backgrounds, and six classes.
 
-| In a fight | |
-| --- | --- |
-| Move | Click a highlighted square. Blue takes one action, gold takes more |
-| Strike | Click a foe. Hover first to see the odds |
-| Pick an action | Click it, or press 1 to 9 |
-| Cancel | Esc or right-click |
-| Confirm targets | Enter |
-| End turn | E |
-| Camera | Drag, WASD, or arrow keys. Scroll to zoom |
+Everything saves as you go, including the middle of a fight. The save lives in the browser, and Settings can download it as a file.
+
+| In a fight | Mouse and keyboard | Touch |
+| --- | --- | --- |
+| Move | Click a highlighted square. Blue takes one action, gold takes more | Tap the square to see the path, then tap again |
+| Strike | Click a foe. Hover first to see the odds | Tap the foe to see the odds, then tap again |
+| Pick an action | Click it, or press 1 to 9 | Tap it |
+| Take back a move | U | Undo move |
+| Look someone over | Click their portrait | Tap their portrait |
+| Cancel | Esc or right-click | Cancel |
+| Confirm targets | Enter | Confirm targets |
+| End turn | E | End turn |
+| Camera | Drag, WASD, or arrow keys. Scroll to zoom | Drag. Pinch to zoom |
+
+On a foldable, the controls dock to the side when it's open sideways, and move to one half when it's partly folded.
 
 ## How it fits together
 
@@ -36,7 +43,7 @@ flowchart LR
   rules["src/rules<br>pure rules, no graphics"] -->|events and questions| battle["src/game/battle.ts"]
   battle -->|commands| rules
   battle --> stage["src/render<br>three.js stage"]
-  battle --> audio["src/audio<br>synthesized sound"]
+  battle --> audio["src/audio<br>synthesized sound and music"]
   battle --> hud["src/ui<br>HUD and menus"]
   world["src/world<br>scenes as data"] --> rules
   world --> stage

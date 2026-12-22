@@ -7,13 +7,13 @@ import { SCENES } from '../world/scenes';
 import { type Run, STATIONS } from './run';
 import type { SavedFight } from './timeline';
 
-export interface Settings { pace: number; quality: 'high' | 'low'; volume: number; reactions: 'ask' | 'always'; autoEnd: boolean; lessons: boolean }
+export interface Settings { pace: number; quality: 'high' | 'low'; volume: number; music: number; reactions: 'ask' | 'always'; autoEnd: boolean; lessons: boolean }
 /** Where the story is. `flags` are the ones held when the chapter began, because resuming runs the chapter again from there. `luck` names the heroes who came into it owed a Hero Point. */
 export interface Trail { flags: string[]; luck: string[]; entries: Entry[] }
 export interface Save { party: Build[]; roster: Build[]; settings: Settings; chapter: string | null; flags: string[]; trail: Trail; fight: (SavedFight & { from: 'sandbox' | 'story' | 'run' }) | null; run: Run | null; /** Most stations cleared in one run. */ farthest: number; /** Lessons already shown. */ taught: string[] }
 
 const KEY = 'redline.save.v1', SPARE = 'redline.save.broken';
-const fresh = (): Save => ({ party: structuredClone(PREMADES.slice(0, 4)), roster: [], settings: { pace: 1, quality: 'high', volume: 0.6, reactions: 'ask', autoEnd: true, lessons: true }, chapter: null, flags: [], trail: { flags: [], luck: [], entries: [] }, fight: null, run: null, farthest: 0, taught: [] });
+const fresh = (): Save => ({ party: structuredClone(PREMADES.slice(0, 4)), roster: [], settings: { pace: 1, quality: 'high', volume: 0.6, music: 0.5, reactions: 'ask', autoEnd: true, lessons: true }, chapter: null, flags: [], trail: { flags: [], luck: [], entries: [] }, fight: null, run: null, farthest: 0, taught: [] });
 
 const legal = (b: Build) => { try { return problems(b).length === 0; } catch { return false; } };
 const list = <T>(x: T[] | undefined): T[] => (Array.isArray(x) ? x : []);

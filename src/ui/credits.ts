@@ -10,5 +10,7 @@ export function credits(back: () => void): HTMLElement {
     h('h2', {}, 'Models and animation'), h('p', {}, 'KayKit by Kay Lousberg, released under CC0 1.0.'),
     h('h2', {}, 'Type'), h('p', {}, 'Alegreya and Alegreya SC by Juan Pablo del Peral, and Overpass by Delve Withrington, Dave Bailey, and Thomas Jockin, under the SIL Open Font License 1.1.'),
     h('h2', {}, 'Built with'), h('p', {}, 'three.js, under the MIT License.'),
+    h('h2', {}, 'How it was made'), h('p', {}, 'An AI assistant wrote the code, the story, and the music, and laid out the scenes, directed by a person. The models, animation, and type are the human work credited above.'),
+    h('p', {}, h('a', { href: 'licenses.txt', target: '_blank' }, 'Every author and license in full')),
     h('div', { class: 'row' }, h('button', { class: 'primary', onclick: back }, 'Done'))));
 }

@@ -4,15 +4,19 @@ Red Line follows Pathfinder Player Core, GM Core, Monster Core, and NPC Core. Th
 
 ## Covered
 
-Three actions and a reaction, the multiple attack penalty, four degrees of success, typed bonuses, cover, flanking, concealment, reach, difficult terrain, conditions, persistent damage, dying and recovery, shields, spell attacks and saves, areas, focus spells, spellshaping, and XP budgets.
+Three actions and a reaction, the multiple attack penalty, four degrees of success, typed bonuses, cover, flanking, concealment, reach, difficult terrain, conditions, persistent damage, dying and recovery, Hero Points, shields, falling and hazards, spell attacks and saves, areas, focus spells, spellshaping, and XP budgets.
 
 ## Simplified
 
 | Rule | Here | Why |
 | --- | --- | --- |
-| Daily limits | Reset for each fight | No rests or calendar yet |
+| Daily limits | Reset for each fight, except on the Last Train, where they come back at a rest | No calendar yet |
 | Recovery | The story heals everyone after a fight | Same reason |
 | Prepared spells | You choose what you cast, with no separate spellbook | One fewer list at level 1 |
+| Hero Points | One a fight, plus one for each check passed in conversation, to a limit of three. You spend one before the roll, to roll twice and keep the better. Spent on death, it leaves the hero at dying 0 | Stopping to ask after every failed roll would slow each fight down |
+| Pits and drops | A shoved creature makes a Reflex save. On a failure it takes the damage and climbs back to the edge, prone | Nobody has to spend a fight at the bottom of a hole |
+| Morale | The last foe of three or more runs if it's level 1 or lower and has the sense to | The last few rounds were a formality |
+| Leaders and holding out | Some fights end when a leader falls or a round count is reached | Same reason |
 | Ammunition | Not counted | Bookkeeping |
 | Battle Medicine | Once per target per fight, not per day | Follows the daily limit rule |
 | Creature diseases | No effect during a fight | They play out over days |
@@ -20,7 +24,6 @@ Three actions and a reaction, the multiple attack penalty, four degrees of succe
 ## Not in this build
 
 - Levels above 1
-- Hero Points
 - The bard's Counter Performance, critical specialization effects, and the goblin's Goblin Scuttle
 - Ancestries, classes, and feats beyond those in the builder
 

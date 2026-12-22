@@ -149,3 +149,23 @@ test('holding out brings in latecomers', async ({ page }) => {
   expect(await foes()).toEqual([4, 4]);
   await expect(page.locator('.goal')).toHaveText('Hold out 2 rounds');
 });
+
+test('music plays under a fight, and has its own off switch', async ({ page }) => {
+  await open(page, 7, { volume: 1, music: 1 });
+  const loudest = () => page.evaluate(async () => {
+    const { context, score } = window.redline.sound, meter = context!.createAnalyser(), data = new Float32Array(meter.fftSize);
+    score!.gain.connect(meter);
+    let peak = 0;
+    for (let i = 0; i < 100; i++) { await new Promise((r) => setTimeout(r, 20)); meter.getFloatTimeDomainData(data); for (const x of data) peak = Math.max(peak, Math.abs(x)); }
+    return peak;
+  });
+  await page.getByRole('button', { name: /^Sandbox/ }).click();
+  await page.getByRole('button', { name: 'Fight', exact: true }).click();
+  await expect(page.locator('.end:visible')).toBeVisible({ timeout: 60_000 });
+  const peak = await loudest();
+  expect(peak).toBeGreaterThan(0.05);
+  expect(peak).toBeLessThan(1);
+  await page.evaluate(() => window.redline.sound.setMusic(0));
+  await page.waitForTimeout(200);
+  expect(await loudest()).toBe(0);
+});

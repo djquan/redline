@@ -1,7 +1,8 @@
 import { type Settings, exported, persist, restore, save, unsaved } from '../game/store';
+import type { Sound } from '../audio/sound';
 import { h } from './dom';
 
-export function settings(setVolume: (v: number) => void, back: () => void): HTMLElement {
+export function settings(sound: Sound, back: () => void): HTMLElement {
   const root = h('section', { class: 'screen sheet-screen' });
   const row = <K extends keyof Settings>(id: K, label: string, note: string, options: [string, Settings[K]][], after?: () => void) => h('div', { class: 'boost' }, h('h3', {}, label, h('small', {}, note)), h('div', { class: 'chips' }, options.map(([text, value]) => h('button', { class: save.settings[id] === value ? 'on' : '', 'aria-pressed': save.settings[id] === value, onclick: () => { save.settings[id] = value; persist(); if (after) after(); else draw(); } }, text))));
   const file = h('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: () => void load() });
@@ -10,7 +11,8 @@ export function settings(setVolume: (v: number) => void, back: () => void): HTML
   const download = () => { const a = h('a', { href: URL.createObjectURL(new Blob([exported()], { type: 'application/json' })), download: 'red-line-save.json' }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); };
   const draw = () => root.replaceChildren(h('div', { class: 'panel' }, h('h1', {}, 'Settings'),
     row('pace', 'Fight speed', 'How fast everyone moves and swings', [['Relaxed', 0.75], ['Normal', 1], ['Quick', 1.6], ['Blur', 3]]),
-    row('volume', 'Sound', 'Footsteps, steel, spells, and the room itself', [['Off', 0], ['Quiet', 0.25], ['Normal', 0.6], ['Loud', 1]], () => { setVolume(save.settings.volume); draw(); }),
+    row('volume', 'Sound', 'Footsteps, steel, spells, and the room itself', [['Off', 0], ['Quiet', 0.25], ['Normal', 0.6], ['Loud', 1]], () => { sound.setVolume(save.settings.volume); draw(); }),
+    row('music', 'Music', 'It listens to how the fight is going', [['Off', 0], ['Quiet', 0.25], ['Normal', 0.5], ['Loud', 1]], () => { sound.setMusic(save.settings.music); draw(); }),
     row('reactions', 'Reactions', 'Reactive Strike, Shield Block, and the rest', [['Ask me', 'ask'], ['Always use them', 'always']]),
     row('autoEnd', 'End turns', 'When you run out of actions', [['Automatically', true], ['When I say so', false]]),
     row('lessons', 'Lessons', 'A short note the first time something matters', [['On', true], ['Off', false]]),

@@ -1,10 +1,12 @@
 import type { DamageType } from '../rules/core';
+import { type Mood, Music } from './music';
 import type { TimeOfDay } from '../world/scenes';
 
 /** The two things every sound here is made of: a sliding tone and a sweep of filtered noise. */
 class Kit {
   private static hiss = new WeakMap<BaseAudioContext, AudioBuffer>();
-  constructor(readonly ctx: BaseAudioContext, readonly out: AudioNode) {}
+  /** `bend` shifts every pitch, so the same sound twice in a row isn't identical. */
+  constructor(readonly ctx: BaseAudioContext, readonly out: AudioNode, private readonly bend = 1) {}
 
   static noise(ctx: BaseAudioContext) {
     let b = Kit.hiss.get(ctx);
@@ -19,13 +21,13 @@ class Kit {
   }
   tone(from: number, to: number, length: number, gain: number, o: { type?: OscillatorType; delay?: number; attack?: number } = {}) {
     const at = this.ctx.currentTime + (o.delay ?? 0), osc = this.ctx.createOscillator();
-    osc.type = o.type ?? 'sine'; osc.frequency.setValueAtTime(from, at); osc.frequency.exponentialRampToValueAtTime(to, at + length);
+    osc.type = o.type ?? 'sine'; osc.frequency.setValueAtTime(from * this.bend, at); osc.frequency.exponentialRampToValueAtTime(to * this.bend, at + length);
     osc.connect(this.envelope(at, length, gain, o.attack ?? 0.005)); osc.start(at); osc.stop(at + length + 0.02);
   }
   sweep(from: number, to: number, length: number, gain: number, o: { filter?: BiquadFilterType; q?: number; delay?: number; attack?: number } = {}) {
     const at = this.ctx.currentTime + (o.delay ?? 0), src = this.ctx.createBufferSource(), f = this.ctx.createBiquadFilter();
     src.buffer = Kit.noise(this.ctx); f.type = o.filter ?? 'bandpass'; f.Q.value = o.q ?? 1;
-    f.frequency.setValueAtTime(from, at); f.frequency.exponentialRampToValueAtTime(to, at + length);
+    f.frequency.setValueAtTime(from * this.bend, at); f.frequency.exponentialRampToValueAtTime(to * this.bend, at + length);
     src.connect(f).connect(this.envelope(at, length, gain, o.attack ?? 0.004)); src.start(at, Math.random()); src.stop(at + length + 0.02);
   }
 }
@@ -59,6 +61,9 @@ const SOUNDS = {
   lost: (k: Kit) => { for (const [i, f] of [330, 294, 247, 165].entries()) k.tone(f, f * 0.99, i === 3 ? 1.6 : 0.5, 0.17, { type: 'triangle', delay: i * 0.3 }); },
 };
 export type SoundName = keyof typeof SOUNDS;
+/** Sounds heard over and over get a little variety. The ones that carry a tune stay in key. */
+const VARIED = new Set<SoundName>(['step', 'swing', 'shot', 'thud', 'crit', 'miss', 'block', 'fall']);
+const bend = () => 0.9 + Math.random() * 0.2;
 
 /** Room tone: noise through a filter that drifts, plus an optional hum. */
 interface Air { low: number; drift: number; gain: number; hum?: [hz: number, gain: number] }
@@ -71,12 +76,13 @@ const OUTDOORS: Record<TimeOfDay, Air> = { day: { low: 620, drift: 260, gain: 0.
 export class Sound {
   context: AudioContext | null = null;
   master: GainNode | null = null;
-  private kit: Kit | null = null;
+  score: { gain: GainNode; music: Music } | null = null;
+  private mooded: Mood = 'calm';
   private air: { gain: GainNode; stop: () => void } | null = null;
   private place: Air | null = null;
   private volume: number;
 
-  constructor(volume: number) {
+  constructor(volume: number, private loudness: number) {
     this.volume = volume;
     const wake = () => { this.start(); if (this.context?.state === 'suspended') void this.context.resume(); };
     addEventListener('pointerdown', wake); addEventListener('keydown', wake);
@@ -89,13 +95,18 @@ export class Sound {
     this.context = new AudioContext();
     const limiter = this.context.createDynamicsCompressor(); limiter.connect(this.context.destination);
     this.master = this.context.createGain(); this.master.gain.value = this.volume; this.master.connect(limiter);
-    this.kit = new Kit(this.context, this.master);
+    const gain = this.context.createGain(); gain.gain.value = this.loudness; gain.connect(this.master);
+    this.score = { gain, music: new Music(this.context, gain, Kit.noise(this.context), this.mooded) };
+    setInterval(() => { if (this.context?.state === 'running' && this.loudness > 0 && this.volume > 0) this.score!.music.fill(this.context.currentTime + 0.6); }, 200);
     this.breathe();
   }
 
   setVolume(v: number) { this.volume = v; if (this.master) this.master.gain.value = v; }
-  play(name: SoundName) { if (this.kit) SOUNDS[name](this.kit); }
-  hit(type: DamageType, crit: boolean) { if (!this.kit) return; (HITS[type] ?? SOUNDS.thud)(this.kit); if (crit) SOUNDS.crit(this.kit); }
+  setMusic(v: number) { this.loudness = v; if (this.score) this.score.gain.gain.value = v; }
+  mood(m: Mood) { if (m === this.mooded) return; this.mooded = m; this.score?.music.mood(m); }
+  private kit(varied: boolean) { return this.context && this.master && new Kit(this.context, this.master, varied ? bend() : 1); }
+  play(name: SoundName) { const k = this.kit(VARIED.has(name)); if (k) SOUNDS[name](k); }
+  hit(type: DamageType, crit: boolean) { const k = this.kit(true); if (!k) return; (HITS[type] ?? SOUNDS.thud)(k); if (crit) SOUNDS.crit(k); }
 
   scene(id: string, time: TimeOfDay) { this.place = AIR[id] ?? OUTDOORS[time]; this.breathe(); }
 

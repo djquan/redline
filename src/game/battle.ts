@@ -127,7 +127,7 @@ export class Battle {
     switch (ev.t) {
       case 'log': return;
       case 'round': hud.round(ev.round); return stage.wait(0.25);
-      case 'turn': { const c = e.get(ev.id); this.march = null; if (c.side === 'party') sound.play('turn'); stage.setActive(c.id); stage.keepInView(c.id); hud.turn(c); stage.paint({}); return stage.wait(c.side === 'foe' ? 0.45 : 0.15); }
+      case 'turn': { const c = e.get(ev.id); this.march = null; this.score(); if (c.side === 'party') sound.play('turn'); stage.setActive(c.id); stage.keepInView(c.id); hud.turn(c); stage.paint({}); return stage.wait(c.side === 'foe' ? 0.45 : 0.15); }
       case 'step': {
         if (this.walker !== ev.id && ev.kind === 'walk') { this.settle(); this.walker = ev.id; actor(ev.id)?.walk(); }
         if (ev.kind === 'walk') sound.play('step');
@@ -188,9 +188,12 @@ export class Battle {
         void a?.equip(wardrobeOf(c));
         return stage.wait(0.45);
       }
-      case 'over': sound.play(ev.winner === 'party' ? 'won' : 'lost'); for (const c of e.creatures) if (c.side === ev.winner && canAct(c)) actor(c.id)?.once('Cheer'); return stage.wait(1.2);
+      case 'over': this.score(); sound.play(ev.winner === 'party' ? 'won' : 'lost'); for (const c of e.creatures) if (c.side === ev.winner && canAct(c)) actor(c.id)?.once('Cheer'); return stage.wait(1.2);
     }
   }
+
+  /** The music tightens when somebody is down or nearly. */
+  private score() { this.sound.mood(this.e.winner ? 'calm' : this.e.creatures.some((c) => c.side === 'party' && !c.dead && c.hp <= c.maxHp / 4) ? 'danger' : 'fight'); }
 
   private refresh(id: string) { const c = this.e.get(id); this.stage.setHealth(id, c.hp / c.maxHp); this.hud.refresh(); }
 

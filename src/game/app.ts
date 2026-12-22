@@ -41,7 +41,7 @@ function eased(foes: Foes, goal?: Goal): Foes | null {
 /** Owns the stage and decides which screen, scene, or fight is showing. */
 export class App {
   readonly stage: Stage;
-  readonly sound = new Sound(save.settings.volume);
+  readonly sound = new Sound(save.settings.volume, save.settings.music);
   battle: Battle | null = null;
   heroes: Creature[] = [];
   private readonly rng: SeededRng;
@@ -71,7 +71,7 @@ export class App {
   // ---- screens ----
 
   async home() {
-    this.show(title({ chapter: save.chapter ? OPENING.find((c) => c.id === save.chapter)?.title ?? null : null, fight: save.fight?.from === 'sandbox' ? SCENES[save.fight.plan.scene]!.name : null, resume: () => void this.resumeSandbox(), story: (fresh) => void this.story(fresh), line: save.run ? `${STATIONS[save.run.cleared]}, stop ${save.run.cleared + 1} of ${STATIONS.length}` : save.farthest ? `Six stops, one party. Best so far, ${save.farthest}` : 'Six stops, one party, no going back', ride: () => this.line(), sandbox: () => this.sandbox(), party: () => this.party(), settings: () => this.show(settings((v) => this.sound.setVolume(v), () => void this.home())), credits: () => this.show(credits(() => void this.home())) }));
+    this.show(title({ chapter: save.chapter ? OPENING.find((c) => c.id === save.chapter)?.title ?? null : null, fight: save.fight?.from === 'sandbox' ? SCENES[save.fight.plan.scene]!.name : null, resume: () => void this.resumeSandbox(), story: (fresh) => void this.story(fresh), line: save.run ? `${STATIONS[save.run.cleared]}, stop ${save.run.cleared + 1} of ${STATIONS.length}` : save.farthest ? `Six stops, one party. Best so far, ${save.farthest}` : 'Six stops, one party, no going back', ride: () => this.line(), sandbox: () => this.sandbox(), party: () => this.party(), settings: () => this.show(settings(this.sound, () => void this.home())), credits: () => this.show(credits(() => void this.home())) }));
     if (this.scene.id !== 'rift' || !this.heroes.length) {
       await this.load('rift', 'night');
       await this.enter(save.party.map(toCreature));
@@ -107,7 +107,7 @@ export class App {
     this.scene = SCENES[id]!; this.time = time ?? this.scene.times[0]!;
     this.heroes = []; this.met = [];
     this.stage.pause(false);
-    this.sound.scene(id, this.time);
+    this.sound.scene(id, this.time); this.sound.mood('calm');
     await this.stage.load(this.scene, this.time);
   }
   private async enter(who: Creature[]) {
