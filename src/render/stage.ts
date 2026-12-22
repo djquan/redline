@@ -5,7 +5,7 @@ import type { Look } from '../rules/look';
 import { type Placed, footprintOf, propDef } from '../world/props';
 import type { Scene, TimeOfDay } from '../world/scenes';
 import { Actor, wardrobeOf } from './actor';
-import { loadModel } from './assets';
+import { loadModel, release } from './assets';
 import { Effects, cellCenter } from './fx';
 import { UNIT, buildGround } from './ground';
 import { buildLandmark, wallRun } from './landmarks';
@@ -64,6 +64,9 @@ export class Stage {
   private markers: { el: HTMLElement; at: THREE.Vector3 }[] = [];
   private grid?: THREE.LineSegments;
   private stopped = false;
+  private drawn = 0;
+  /** When the player last did something. */
+  private touched = 0;
   private tremor = 0;
   private readonly still = matchMedia('(prefers-reduced-motion: reduce)');
   private generation = 0;
@@ -169,6 +172,8 @@ export class Stage {
   tactical(on: boolean) { if (this.grid) this.grid.visible = on; this.overlay.classList.toggle('calm', !on); }
 
   private clear() {
+    for (const u of this.units.values()) release(u.actor.root);
+    release(this.set);
     for (const id of [...this.units.keys()]) this.removeUnit(id);
     this.clearMarkers(); this.set.clear(); this.talls = []; this.flicker = []; this.movers = []; this.paint({});
     this.overlay.replaceChildren(); this.tactical(false);
@@ -276,6 +281,7 @@ export class Stage {
 
   private bindInput() {
     const el = this.renderer.domElement, fingers = new Map<number, { x: number; y: number }>();
+    for (const kind of ['pointerdown', 'pointermove', 'wheel', 'keydown']) addEventListener(kind, () => { this.touched = performance.now(); }, { passive: true });
     let drag: { x: number; y: number; moved: boolean } | null = null, pinch: { gap: number; zoom: number } | null = null;
     const spread = () => { const [p, q] = [...fingers.values()]; return { gap: Math.hypot(p!.x - q!.x, p!.y - q!.y), x: (p!.x + q!.x) / 2, y: (p!.y + q!.y) / 2 }; };
     el.addEventListener('pointerdown', (e) => {
@@ -363,7 +369,15 @@ export class Stage {
   /** Stops drawing while a full-screen menu covers the canvas. */
   pause(on: boolean) { this.stopped = on; }
 
+  /** Whether anything is happening that needs every frame. Breathing and flickering lamps don't. */
+  private busy() {
+    return this.waits.length > 0 || this.frameWaiters.length > 0 || this.effects.root.children.length > 0 || this.tremor > 0.005 || this.keys.size > 0
+      || this.target.distanceToSquared(this.goal) > 0.0005 || performance.now() - this.touched < 700;
+  }
+
   private frame(now: number) {
+    if (!this.busy() && now - this.drawn < IDLE_FRAME) return;
+    this.drawn = now;
     this.timer.update(now);
     const dt = Math.min(0.1, this.timer.getDelta());
     if (this.stopped) return;
@@ -410,6 +424,8 @@ export class Stage {
 
 }
 
+/** Milliseconds between frames while the player is thinking. Phones get hot otherwise. */
+const IDLE_FRAME = 1000 / 31;
 const PITCH = 0.66;
 const CAMERA_OFFSET = new THREE.Vector3(Math.cos(PITCH) * Math.SQRT1_2, Math.sin(PITCH), Math.cos(PITCH) * Math.SQRT1_2).multiplyScalar(90);
 

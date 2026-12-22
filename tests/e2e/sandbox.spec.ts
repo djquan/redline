@@ -108,3 +108,16 @@ test('the game makes noise, and Off means off', async ({ page }) => {
   await page.waitForTimeout(200);
   expect(await loudest()).toBe(0);
 });
+
+test('changing places doesn’t pile up graphics memory, and thinking doesn’t cost full speed', async ({ page }) => {
+  await open(page);
+  const count = async () => { await page.waitForTimeout(600); return page.evaluate(() => ({ ...window.redline.stage.renderer.info.memory })); };
+  const go = async (id: string) => { await page.evaluate(() => window.redline.sandbox()); await page.locator(`[data-scene=${id}]`).click(); await page.getByRole('button', { name: 'Walk around' }).click(); await expect(page.getByRole('button', { name: 'Back to setup' })).toBeVisible({ timeout: 30_000 }); };
+  await go('metro'); const first = await count();
+  for (const id of ['ruin', 'mall', 'crypt', 'metro']) await go(id);
+  const last = await count();
+  expect(last.geometries).toBeLessThan(first.geometries * 1.1);
+  expect(last.textures).toBeLessThan(first.textures * 1.1);
+  const fps = await page.evaluate(async () => { const { render } = window.redline.stage.renderer.info; await new Promise((r) => setTimeout(r, 1000)); const from = render.frame; await new Promise((r) => setTimeout(r, 2000)); return (render.frame - from) / 2; });
+  expect(fps).toBeLessThan(36);
+});

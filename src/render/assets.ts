@@ -12,6 +12,17 @@ function load(path: string) {
   return p;
 }
 
+/** Frees everything the graphics card holds for a tree. Cached models are safe to pass: they upload again when next drawn. */
+export function release(root: THREE.Object3D) {
+  root.traverse((o) => {
+    if (o instanceof THREE.SkinnedMesh) o.skeleton.dispose();
+    if (o instanceof THREE.DirectionalLight) o.shadow.dispose();
+    if (!(o instanceof THREE.Mesh || o instanceof THREE.LineSegments || o instanceof THREE.Sprite)) return;
+    if (!(o instanceof THREE.Sprite)) o.geometry.dispose();
+    for (const m of [o.material].flat() as THREE.Material[]) { for (const v of Object.values(m)) if (v instanceof THREE.Texture) v.dispose(); m.dispose(); }
+  });
+}
+
 export async function loadModel(path: string): Promise<THREE.Group> {
   const { scene } = await load(path);
   const copy = scene.clone(true);
@@ -53,7 +64,9 @@ function recolor(source: THREE.Texture, look: Look): THREE.Texture {
   return out;
 }
 
+/** Oldest first. Trying on colors in the creator makes a new one every time, so only the recent ones stay. */
 const skins = new Map<string, THREE.MeshStandardMaterial>();
+const MOST_SKINS = 60;
 
 /** A posable copy of a body in someone's colors, bare-handed and bare-headed. */
 export async function loadBody(look: Look): Promise<THREE.Group> {
@@ -65,7 +78,7 @@ export async function loadBody(look: Look): Promise<THREE.Group> {
     const base = o.material as THREE.MeshStandardMaterial;
     const id = `${key}|${base.name}`;
     let m = skins.get(id);
-    if (!m) { m = base.clone(); if (base.map && base.name.toLowerCase() !== 'glow') m.map = recolor(base.map, look); m.roughness = 0.82; m.metalness = 0; skins.set(id, m); }
+    if (!m) { m = base.clone(); if (base.map && base.name.toLowerCase() !== 'glow') m.map = recolor(base.map, look); m.roughness = 0.82; m.metalness = 0; skins.set(id, m); if (skins.size > MOST_SKINS) { const [oldest, gone] = [...skins][0]!; if (gone.map !== base.map) gone.map?.dispose(); gone.dispose(); skins.delete(oldest); } }
     o.material = m;
     o.castShadow = o.receiveShadow = true;
     o.frustumCulled = false;
