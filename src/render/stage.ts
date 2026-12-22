@@ -78,6 +78,7 @@ export class Stage {
   private touched = 0;
   private tremor = 0;
   private readonly slick = new THREE.InstancedMesh(new THREE.PlaneGeometry(UNIT * 1.2, UNIT * 1.2).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: puddleTexture(), transparent: true, depthWrite: false }), SLICK_MOST);
+  private readonly wires = new THREE.Group();
   private readonly still = matchMedia('(prefers-reduced-motion: reduce)');
   private generation = 0;
 
@@ -89,7 +90,7 @@ export class Stage {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     host.append(this.renderer.domElement, this.overlay);
     this.overlay.className = 'stage-overlay';
-    this.world.add(this.set, this.effects.root);
+    this.world.add(this.set, this.effects.root, this.wires);
     for (const t of Object.keys(TINTS) as Tint[]) {
       const [color, opacity] = TINTS[t];
       const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(UNIT * 0.93, UNIT * 0.93).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, toneMapped: false }), 600);
@@ -188,7 +189,7 @@ export class Stage {
     for (const u of this.units.values()) release(u.actor.root);
     release(this.set);
     for (const id of [...this.units.keys()]) this.removeUnit(id);
-    this.clearMarkers(); this.set.clear(); this.talls = []; this.flicker = []; this.movers = []; this.paint({}); this.slicken([]);
+    this.clearMarkers(); this.set.clear(); this.talls = []; this.flicker = []; this.movers = []; this.paint({}); this.slicken([]); this.wire([]);
     this.overlay.replaceChildren(); this.tactical(false);
   }
 
@@ -257,6 +258,27 @@ export class Stage {
     this.slick.count = Math.min(SLICK_MOST, cells.length); this.slick.instanceMatrix.needsUpdate = true;
   }
 
+  /** Lays live cables on the floor: a loose coil, a torn end, and a glow that spits. */
+  wire(cells: Pt[]) {
+    release(this.wires); this.wires.clear();
+    const rubber = new THREE.MeshStandardMaterial({ color: '#1b1d22', roughness: 0.7 }), bare = new THREE.MeshBasicMaterial({ color: '#bdf3ff' });
+    for (const p of cells) {
+      const coil = new THREE.Group();
+      for (const [r, x, z] of [[0.52, 0, 0], [0.4, 0.16, 0.1]] as const) { const loop = new THREE.Mesh(new THREE.TorusGeometry(r, 0.07, 6, 28).rotateX(Math.PI / 2), rubber); loop.position.set(x, 0.08, z); coil.add(loop); }
+      const end = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.75, 6).rotateZ(1), rubber), tip = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 6), bare);
+      end.position.set(-0.3, 0.27, -0.2); tip.position.set(-0.62, 0.48, -0.2);
+      const glow = new THREE.Mesh(new THREE.CircleGeometry(UNIT * 0.48, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#2fc4ff', transparent: true, depthWrite: false }));
+      glow.position.y = 0.04; glow.name = 'glow'; glow.renderOrder = 1;
+      const arcs = new THREE.Group(); arcs.name = 'arcs';
+      for (let k = 0; k < 4; k++) {
+        const points = [0, 1, 2, 3, 4].map((s) => new THREE.Vector3(-0.62 + Math.cos(k * 1.7) * s * 0.24 + (s % 2 ? 0.12 : -0.08), Math.max(0.05, 0.48 + (s % 2 ? 0.3 : 0) - s * 0.12), -0.2 + Math.sin(k * 1.7) * s * 0.24));
+        arcs.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points, false, 'catmullrom', 0), 16, 0.035, 4), bare));
+      }
+      coil.add(end, tip, glow, arcs); coil.position.set((p.x + 0.5) * UNIT, 0, (p.y + 0.5) * UNIT); coil.rotation.y = p.x * 2.4 + p.y;
+      this.wires.add(coil);
+    }
+  }
+
   /** Runs for the far edge and is gone. */
   async flee(id: string) {
     const u = this.units.get(id);
@@ -269,12 +291,12 @@ export class Stage {
   }
 
   /** Over an edge, out of sight, and back up onto it. */
-  async drop(id: string, over: Pt, edge: Pt) {
+  async drop(id: string, over: Pt, edge: Pt, flat: boolean) {
     const u = this.units.get(id);
     if (!u) return;
     await this.glide(id, over, 0.16, false);
     const total = 0.34 / this.pace;
-    for (let t = 0; t < total;) { t += await this.nextFrame(); u.actor.root.position.y = -2.6 * Math.min(1, t / total) ** 2; }
+    for (let t = 0; t < total;) { t += await this.nextFrame(); u.actor.root.position.y = flat ? 0 : -2.6 * Math.min(1, t / total) ** 2; }
     this.shake(0.2);
     await this.wait(0.35);
     u.actor.root.position.y = 0;
@@ -505,6 +527,7 @@ export class Stage {
       if (u.side === 'foe') this.point(u);
     }
     for (const m of this.markers) { const p = this.project(m.at.clone()), half = m.el.offsetWidth / 2 + 14, x = Math.max(half, Math.min(this.host.clientWidth - half, p.x)), y = Math.max(76, Math.min(this.host.clientHeight - 20, p.y)); m.el.classList.toggle('away', x !== p.x || y !== p.y); m.el.style.setProperty('--way', `${Math.atan2(p.y - y, p.x - x).toFixed(2)}rad`); m.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`; }
+    this.wires.children.forEach((w, i) => { const glow = w.getObjectByName('glow') as THREE.Mesh<THREE.BufferGeometry, THREE.Material>; const spit = this.still.matches ? 0 : Math.max(0, Math.sin(t * 5 + i * 2) * Math.sin(t * 13 + i)); glow.material.opacity = 0.4 + spit * 0.4; w.getObjectByName('arcs')!.children.forEach((a, k) => { a.visible = this.still.matches ? k === 0 : Math.floor(t * 11 + i * 3) % 6 === k; }); });
     for (const f of this.flicker) f.light.intensity = f.base * (0.93 + Math.sin(t * 7 + f.seed) * 0.04 + Math.sin(t * 17 + f.seed * 3) * 0.03);
     for (const m of this.movers) { if (m.o.name === 'flame') m.o.scale.y = 0.85 + Math.sin(t * 13 + m.seed * 2) * 0.22; else if (m.o.name === 'tear') m.o.scale.set(1 + Math.sin(t * 2.1 + m.seed) * 0.09, 1 + Math.sin(t * 1.3 + m.seed) * 0.03, 1); else { m.o.position.y = m.y + Math.sin(t * 0.8 + m.seed) * 0.22; m.o.rotation.y = t * 0.12 + m.seed; } }
     this.fadeTalls(dt);

@@ -97,7 +97,7 @@ export class Battle {
     for (const id of [...stage.units.keys()]) if (!here.has(id)) stage.removeUnit(id);
     for (const c of this.e.creatures) { this.tallies.set(c.id, blank()); if (!stage.units.has(c.id)) await stage.addUnit(c); }
     if (this.e.goal.kind === 'leader') stage.crown(this.e.goal.id);
-    hud.begin(this.e); this.wetted = -1; this.wet();
+    hud.begin(this.e); this.wetted = -1; this.wet(); stage.wire(this.e.wires);
     for (const ev of events) this.note(ev);
     for (const c of this.e.creatures) {
       const actor = stage.units.get(c.id)?.actor;
@@ -191,7 +191,7 @@ export class Battle {
       }
       case 'plunge': {
         sound.play('fall');
-        await stage.drop(ev.id, ev.to, ev.edge);
+        await stage.drop(ev.id, ev.to, ev.edge, ev.flat);
         return;
       }
       case 'swing': {

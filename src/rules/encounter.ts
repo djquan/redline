@@ -13,7 +13,7 @@ export type GameEvent =
   | { t: 'turn'; id: string }
   | { t: 'step'; id: string; to: Pt; kind: 'walk' | 'step' | 'forced' | 'crawl' }
   /** Over an edge and back. The body ends where it started. */
-  | { t: 'plunge'; id: string; to: Pt; edge: Pt }
+  | { t: 'plunge'; id: string; to: Pt; edge: Pt; flat: boolean }
   | { t: 'swing'; id: string; target: string; attack: Attack; degree: Degree }
   | { t: 'dodge'; id: string }
   | { t: 'hurt'; id: string; amount: number; type: DamageType; crit: boolean }
@@ -51,6 +51,8 @@ export class Encounter {
   active: Creature | undefined;
   winner: 'party' | 'foe' | undefined;
   grease: { cells: Set<string>; dc: number }[] = [];
+  /** Squares with a live cable in them. */
+  wires: Pt[] = [];
   private taken = new Set<string>();
   readonly goal: Goal;
   /** Foes who haven't turned up yet. */
@@ -656,6 +658,9 @@ export class Encounter {
   /** Whether walking this path risks a fall. */
   slippery(path: Pt[]) { return path.some((p, i) => i > 0 && !!this.slickAt(path[i - 1]!, p)); }
 
+  /** Drops a live cable on a square. Nobody walks there, but anybody can be pushed. */
+  electrify(p: Pt) { this.wires.push(p); Object.assign(this.grid.at(p)!, { blocked: true, hazard: { name: 'the live wire', dice: '2d6', type: 'electricity', dc: 17, falls: 'lands on the live wire', flat: true } }); }
+
   slicken(cells: Pt[], dc: number) {
     this.grease.push({ cells: new Set(cells.map(key)), dc });
     for (const p of cells) this.grid.at(p)!.difficult ??= 'grease';
@@ -693,7 +698,7 @@ export class Encounter {
     const degree = yield* this.save(c, 'ref', hazard.dc, []);
     if (degree >= 2) { yield this.float(c, 'Catches the edge', 'good'); yield this.log(`${c.name} teeters over ${hazard.name} and catches the edge`, 'info'); return; }
     yield this.log(`${c.name} ${hazard.falls}`, 'crit');
-    yield { event: { t: 'plunge', id: c.id, to: { x: edge.x + Math.sign(edge.x - from.x), y: edge.y + Math.sign(edge.y - from.y) }, edge } };
+    yield { event: { t: 'plunge', id: c.id, to: { x: edge.x + Math.sign(edge.x - from.x), y: edge.y + Math.sign(edge.y - from.y) }, edge, flat: !!hazard.flat } };
     yield* this.harm(c, [{ amount: rollDice(this.rng, hazard.dice) * (degree === 0 ? 2 : 1), type: hazard.type }], source);
     if (alive(c)) yield* this.afflict(c, 'prone', 1, c);
   }

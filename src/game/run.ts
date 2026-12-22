@@ -72,7 +72,7 @@ export function lineup(s: Stop): { foes: Cast[]; goal: Goal } {
 /** The ways on from here. */
 export function stops(run: Run): Stop[] {
   const rng = new SeededRng(run.seed + run.cleared * 7919), last = run.cleared === STATIONS.length - 1, taken = new Set(run.riders.flatMap((r) => r.boons));
-  const heroes = run.riders.map(rider), finds = Object.keys(BOONS).filter((id) => !taken.has(id) && heroes.some((c) => BOONS[id]!.fits(c))), scenes = Object.values(SCENES), used = new Set<string>([TERMINUS, ...run.been]), goals: GoalKind[] = ['slay', 'leader', 'hold'], twists: (Twist | null)[] = run.cleared && !last ? ['dark', 'wet', 'busker', null] : [];
+  const heroes = run.riders.map(rider), finds = Object.keys(BOONS).filter((id) => !taken.has(id) && heroes.some((c) => BOONS[id]!.fits(c))), scenes = Object.values(SCENES), used = new Set<string>([TERMINUS, ...run.been]), goals: GoalKind[] = ['slay', 'leader', 'hold'], twists: (Twist | null)[] = run.cleared && !last ? ['dark', 'wet', 'live', 'busker', null] : [];
   const draw = <T>(from: T[], ok: (x: T) => boolean = () => true): T | undefined => { const fits = from.filter(ok); if (!fits.length) return undefined; const x = pick(rng, fits); from.splice(from.indexOf(x), 1); return x; };
   return THREAT[run.cleared]!.slice(last ? 1 : 0).map((usual, hard) => {
     const threat = run.express ? harder(usual) : usual;
@@ -84,7 +84,7 @@ export function stops(run: Run): Stop[] {
     const goal: GoalKind = foes.length < 3 ? 'slay' : draw(goals)!;
     const find = hard || run.express ? draw(finds) : undefined;
     const reward: Reward = find ? { kind: 'boon', id: find } : run.cleared % 2 ? { kind: 'rest' } : { kind: 'supplies' };
-    return { scene: scene.id, time, goal, threat, foes, twist: draw(twists, (t) => t !== 'dark' || (scene.world !== 'rift' && (scene.indoor || time !== 'day'))) ?? null, reward };
+    return { scene: scene.id, time, goal, threat, foes, twist: draw(twists, (t) => (t === 'dark' ? scene.world !== 'rift' && (scene.indoor || time !== 'day') : t !== 'live' || scene.world === 'dc')) ?? null, reward };
   });
 }
 

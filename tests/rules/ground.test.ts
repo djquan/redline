@@ -39,9 +39,9 @@ describe('edges', () => {
     const m = hero('maren'), o = foe('orc-veteran'), e = arena([[m, 5, 5], [o, 6, 5]]);
     m.freeHand = true;
     const notes = () => actionsFor(e, m).find((a) => a.id === 'shove')!.preview!(o).notes.join();
-    expect(notes()).not.toContain('edge');
+    expect(notes()).not.toContain('Into');
     edgeAt(e, 7, 5);
-    expect(notes()).toContain('Over the edge: 2d6 electricity');
+    expect(notes()).toContain('Into the third rail: 2d6 electricity');
   });
   test('nobody walks into one', () => {
     const m = hero('maren'), e = arena([[m, 5, 5], [foe('wolf'), 15, 15]]);

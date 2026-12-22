@@ -6,7 +6,7 @@ export const key = (p: Pt) => `${p.x},${p.y}`;
 
 export type Terrain = 'rubble' | 'undergrowth' | 'water' | 'grease';
 /** Somewhere nobody walks but anybody can be pushed. A Reflex save against `dc` avoids it. */
-export interface Hazard { name: string; dice: string; type: DamageType; dc: number; falls: string }
+export interface Hazard { name: string; dice: string; type: DamageType; dc: number; falls: string; /** Lies on the floor, so there's nothing to drop into. */ flat?: boolean }
 export interface Cell { blocked: boolean; sight: boolean; cover: boolean; difficult?: Terrain; hazard?: Hazard }
 
 /** A square is 5 feet. Bodies occupy `space` squares per side with `pos` at the low corner. */
