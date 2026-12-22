@@ -198,6 +198,6 @@ export function settle(run: Run, id: string) {
 /** What a scene did, in a line. Empty when it did nothing. */
 export function tellOutcome(run: Run): string {
   const { all, by, find } = outcomeOf(run), name = run.riders.find((r) => r.build.id === run.aboard!.by)!.build.name;
-  const say = ({ hp, heroPoints, potions }: Change) => [hp && `${hp > 0 ? 'regains' : 'loses'} up to ${Math.abs(hp)} HP`, heroPoints && `${heroPoints > 0 ? 'gains' : 'loses'} a Hero Point`, potions && `gains ${potions === 1 ? 'a healing potion' : `${potions} healing potions`}`].filter(Boolean).join(' and ');
-  return [all && say(all) && `Everyone ${say(all)}`, all?.spells && 'Every caster gets a spell back', by && `${name} ${say(by)}`, find && run.found && 'You find something worth keeping'].filter(Boolean).map((x) => `${x}.`).join(' ');
+  const say = ({ hp, heroPoints, potions }: Change) => [hp && `${hp > 0 ? 'regains' : 'loses'} up to ${Math.abs(hp)} HP`, heroPoints && (heroPoints > 0 ? `gains ${heroPoints === 1 ? 'a Hero Point' : `${heroPoints} Hero Points`}, up to ${MOST_HERO_POINTS}` : 'loses a Hero Point, if there’s one to lose'), potions && `gains ${potions === 1 ? 'a healing potion' : `${potions} healing potions`}`].filter(Boolean).join(' and ');
+  return [all && say(all) && `Everyone ${say(all)}`, all?.spells && 'Every caster gets a spent spell back', by && `${name} ${say(by)}`, find && run.found && 'You find something worth keeping'].filter(Boolean).map((x) => `${x}.`).join(' ');
 }

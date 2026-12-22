@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { drink } from '../../src/game/aboard';
 import { STATIONS, board, lineup, rider, stops } from '../../src/game/run';
 import { Timeline } from '../../src/game/timeline';
+import { BOONS } from '../../src/rules/boons';
 import { generalFeatBlocked, problems, toCreature } from '../../src/rules/character';
 import { actionsFor } from '../../src/rules/actions';
 import { SeededRng } from '../../src/rules/core';
@@ -24,6 +25,12 @@ describe('Final Spite', () => {
       if (maren.hp < maren.maxHp) hits++;
     }
     expect(hits).toBeGreaterThan(5);
+  });
+  test('is never spent on a friend', () => {
+    for (let seed = 1; seed <= 20; seed++) {
+      const [boss, wight] = spawnGroup(['wight', 'wight']), e = arena([[boss!, 5, 5], [wight!, 5, 6], [hero('maren'), 15, 15]], new SeededRng(seed));
+      expect(drive(e.harm(wight!, [{ amount: 500, type: 'bludgeoning', label: 'test' }], boss!)).events.some((x) => x.t === 'swing')).toBe(false);
+    }
   });
   test('needs somebody in reach', () => expect(kill(1, 12).events.some((x) => x.t === 'swing')).toBe(false));
 });
@@ -79,4 +86,8 @@ test('two arrows for one action say what the second one is worth', () => {
   const shot = actionsFor(e, wren).find((a) => a.id === 'hunted-shot')!, first = shot.preview!(rat!);
   expect(first.also).toMatch(/^Then again at \d+%$/);
   expect(Number(first.also!.match(/\d+/)![0]) / 100).toBeLessThan(first.odds[0] + first.odds[1]);
+});
+
+test('a Track Lantern is only offered to somebody the dark gets in the way of', () => {
+  for (const c of PREMADES.map(toCreature)) expect(BOONS.lantern!.fits(c), c.name).toBe(c.vision === 'normal');
 });

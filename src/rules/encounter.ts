@@ -384,7 +384,7 @@ export class Encounter {
     }
     this.releaseBy(c);
     if (c.side === 'foe') {
-      if (has(c, 'final-spite') && by && this.inReach(c, by, 5)) {
+      if (has(c, 'final-spite') && by && by.side !== c.side && this.inReach(c, by, 5)) {
         yield this.log(`${c.name} strikes once more as it falls`, 'bad');
         c.feats.delete('final-spite');
         yield* this.strike(c, c.attacks[0]!, by, { reaction: true, parting: true });

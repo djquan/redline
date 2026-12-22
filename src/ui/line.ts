@@ -26,11 +26,18 @@ function ticket(s: Stop, ride: () => void) {
     h('span', { class: 'crowd' }, [...tally.values()].map(({ n, name, look }) => h('span', {}, face(look), h('small', {}, n > 1 ? `${n} × ${name}` : name)))), h('span', { class: 'prize' }, h('b', {}, prize), about));
 }
 
+/** Sits where the choices were, so it lets the second half of a double tap go by. */
+function carryOn(go: () => void) {
+  const b = h('button', { class: 'primary', disabled: true, onclick: go }, 'Carry on');
+  setTimeout(() => { b.disabled = false; }, 450);
+  return b;
+}
+
 /** Somebody or something between stations, and then what came of it. */
 function passage(run: Run, a: LineActions) {
   const p = passageOf(run), party = run.riders.map(rider), { way, by, die, passed } = run.aboard!, check = p.ways.find((w) => w.id === way)?.check, gains = way && tellOutcome(run);
   return h('div', { class: 'passage' }, p.look && face(p.look, {}, 'bust', ''), h('div', { class: 'words' }, h('h2', {}, p.title),
-    ...(way ? [check && h('p', { class: 'roll' }, rolled(party.find((c) => c.id === by)!, check, die!, passed!)), h('p', { class: 'told' }, outcomeOf(run).text), gains && h('p', { class: 'gains' }, gains), h('button', { class: 'primary', onclick: a.carryOn }, 'Carry on')]
+    ...(way ? [check && h('p', { class: 'roll' }, rolled(party.find((c) => c.id === by)!, check, die!, passed!)), h('p', { class: 'told' }, outcomeOf(run).text), gains && h('p', { class: 'gains' }, gains), carryOn(a.carryOn)]
       : [h('p', {}, p.lines), h('div', { class: 'choices' }, p.ways.map((w) => { const b = choice(w, party, () => a.settle(w.id), w.pays && 'Costs a healing potion'); b.disabled = !affordable(w, party); return b; }))])));
 }
 
