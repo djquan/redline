@@ -39,6 +39,7 @@ export class Actor {
   readonly height: number;
   private readonly spin = new THREE.Group();
   private mixer?: THREE.AnimationMixer;
+  private low = false;
   private clips?: Map<string, THREE.AnimationClip>;
   private current?: THREE.AnimationAction;
   private beast?: Beast;
@@ -128,7 +129,9 @@ export class Actor {
     return clip.duration / speed;
   }
 
-  rest() { this.fallen = false; this.setMood('idle'); this.start(TWO_HANDED.includes(this.held.main ?? '') ? '2H_Melee_Idle' : 'Idle', false, 0.2); }
+  rest() { this.fallen = false; this.setMood('idle'); this.start(this.low ? 'Lie_Idle' : TWO_HANDED.includes(this.held.main ?? '') ? '2H_Melee_Idle' : 'Idle', false, 0.2); }
+  /** Knocked down but not out. They stay there between clips until they stand. */
+  lie(low: boolean) { if (this.low === low || this.beast) return; this.low = low; if (this.restAt === Infinity && !this.fallen) this.rest(); }
   walk() { this.setMood('walk'); this.start('Running_A', false, 0.12, 1.15); }
   guard() { this.start('Blocking', false, 0.15); }
 
@@ -145,7 +148,7 @@ export class Actor {
   cast(big: boolean): { hit: number; end: number } { this.setMood('attack'); const end = this.start(big ? 'Spellcast_Raise' : 'Spellcast_Shoot', true, 0.15, 1.3); return { hit: end * 0.5, end }; }
   once(clip: 'Hit_A' | 'Dodge_Backward' | 'Block_Hit' | 'Interact' | 'Use_Item' | 'Cheer' | 'Throw'): number { if (this.fallen) return 0; this.setMood(clip === 'Hit_A' ? 'hurt' : 'idle'); return this.start(clip, true, 0.08, clip === 'Cheer' ? 1 : 1.4); }
   fall() { if (this.fallen) return; this.fallen = true; this.setMood('dead'); this.start('Death_A', true, 0.1, 1.3); }
-  getUp(): number { this.fallen = false; this.setMood('idle'); return this.start('Lie_StandUp', true, 0.15, 1.5); }
+  getUp(): number { this.fallen = false; this.low = false; this.setMood('idle'); return this.start('Lie_StandUp', true, 0.15, 1.5); }
 
   dispose() { this.mixer?.stopAllAction(); this.root.traverse((o) => { if (o instanceof THREE.SkinnedMesh) o.skeleton.dispose(); }); this.root.removeFromParent(); }
 }

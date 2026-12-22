@@ -9,10 +9,13 @@ export const GOALS: Record<GoalKind, { name: string; about: string }> = {
   hold: { name: 'Hold out', about: 'Last five rounds. Half of them arrive late.' },
 };
 const HOLD_ROUNDS = 5;
+const byRank = (a: string, b: string) => MONSTERS[b]!.level - MONSTERS[a]!.level || MONSTERS[b]!.hp - MONSTERS[a]!.hp;
+/** Whether one of them stands out enough to be the leader. */
+export const led = (ids: string[]) => { const [first, second] = [...ids].sort(byRank).map((id) => MONSTERS[id]!); return !!first && (!second || (first.level > second.level && first.hp > second.hp)); };
 
 /** Turns a list of foes into a fight with a way to win it. The leader comes first; late arrivals come last. */
 export function arrange(ids: string[], kind: GoalKind): { foes: Cast[]; goal: Goal } {
-  const ranked = [...ids].sort((a, b) => MONSTERS[b]!.level - MONSTERS[a]!.level);
+  const ranked = [...ids].sort(byRank);
   if (kind === 'leader') return { foes: ranked.map((id) => ({ id })), goal: { kind, id: 'foe-0' } };
   if (kind === 'hold') { const first = Math.ceil(ids.length / 2); return { foes: ids.map((id, i) => ({ id, round: i < first ? 1 : 2 + ((i - first) % 3) })), goal: { kind, rounds: HOLD_ROUNDS } }; }
   return { foes: ids.map((id) => ({ id })), goal: { kind } };

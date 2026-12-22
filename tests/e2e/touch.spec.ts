@@ -282,3 +282,46 @@ test.describe('on the cover screen', () => {
     expect((await spot(10, 8)).y).toBeLessThan((await page.locator('.tip').boundingBox())!.y);
   });
 });
+
+test.describe('while a hero acts', () => {
+  test.use({ viewport: { width: 475, height: 660 } });
+  test('the map stays where it is', async ({ page }) => {
+    await startFight(page);
+    await page.getByRole('tab', { name: 'Skills' }).tap();
+    await page.locator('[data-action=demoralize]').tap();
+    await settled(page);
+    await page.evaluate(() => {
+      const w = window as unknown as { seen: number[] }, { stage, battle } = window.redline, hero = battle!.e.active!;
+      w.seen = []; const watch = () => { w.seen.push(stage.screenOf({ x: 8, y: 6 }).y); if (battle!.e.active === hero) requestAnimationFrame(watch); }; watch();
+    });
+    const answers = () => page.evaluate(() => window.redline.battle!.line.answers.length), before = await answers();
+    const foe = await page.evaluate(() => { const { battle, stage } = window.redline, e = battle!.e, f = e.enemies(e.active!)[0]!; f.pos = { x: e.active!.pos.x + 2, y: e.active!.pos.y }; stage.place(f.id, f.pos); return stage.screenOf(f.pos); });
+    await page.touchscreen.tap(foe.x, foe.y - 10);
+    await page.locator('.tip .go').tap();
+    await expect.poll(answers).toBeGreaterThan(before);
+    await expect(page.locator('.end:visible')).toBeVisible({ timeout: 60_000 });
+    const swing = await page.evaluate(() => { const { seen } = window as unknown as { seen: number[] }; return Math.max(...seen) - Math.min(...seen); });
+    expect(swing).toBeLessThan(12);
+  });
+  test('somebody on the ground is offered a way up, and warned what it costs', async ({ page }) => {
+    await startFight(page);
+    await page.evaluate(() => { for (const c of window.redline.battle!.e.creatures) if (c.side === 'party') c.effects.push({ id: 'prone', name: 'prone', source: c.id, condition: { id: 'prone', value: 1 } }); else { c.feats.add('reactive-strike'); c.feats.delete('zombie-slow'); } });
+    const who = () => page.evaluate(() => window.redline.battle!.e.active?.id), first = await who();
+    await page.locator('.end:visible').tap();
+    await expect.poll(async () => (await page.locator('.end:visible').count()) && (await who()) !== first, { timeout: 60_000 }).toBe(true);
+    await page.evaluate(() => { const { battle, stage } = window.redline, e = battle!.e, me = e.active!; for (const c of e.creatures) if (c !== me) { c.pos = { x: 20, y: c.pos.y }; stage.place(c.id, c.pos); } const f = e.enemies(me)[0]!; f.reaction = true; f.pos = { x: me.pos.x - 1, y: me.pos.y }; stage.place(f.id, f.pos); stage.look(me.pos, true); });
+    await settled(page);
+    const spot = await page.evaluate(() => { const { battle, stage } = window.redline, p = battle!.e.active!.pos; return stage.screenOf({ x: p.x + 1, y: p.y + 1 }); });
+    await page.touchscreen.tap(spot.x, spot.y);
+    await expect(page.locator('.tip')).toContainText('is on the ground');
+    await expect(page.locator('.tip')).toContainText('gets a Reactive Strike');
+    await expect(page.locator('.tip .go')).toHaveText('Stand up');
+    await page.getByRole('tab', { name: 'Move' }).tap();
+    const answers = () => page.evaluate(() => window.redline.battle!.line.answers.length), before = await answers();
+    await page.locator('[data-action=stand]').tap();
+    await expect(page.locator('.tip')).toContainText('gets a Reactive Strike');
+    expect(await answers()).toBe(before);
+    await page.locator('.tip .go').tap();
+    await expect.poll(answers).toBeGreaterThan(before);
+  });
+});

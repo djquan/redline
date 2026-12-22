@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest';
+import { drive } from './harness';
 import { decide } from '../../src/rules/ai';
 import { actionsFor, misaimed } from '../../src/rules/actions';
 import { condition } from '../../src/rules/creature';
@@ -156,4 +157,29 @@ test('a healing aura counts the friend who is down', () => {
   expect(caughtIn(e, b, SPELLS.heal!, aura, areaCells(e, b, aura, undefined)).friends).toEqual([b, pip]);
   pip.dead = true;
   expect(caughtIn(e, b, SPELLS.heal!, aura, areaCells(e, b, aura, undefined)).friends).toEqual([b]);
+});
+
+describe('shoving', () => {
+  test('a shield will do in place of a free hand', () => {
+    const m = hero('maren'), o = foe('orc-veteran'), e = arena([[m, 5, 5], [o, 6, 5]]), blocked = () => actionsFor(e, m).find((a) => a.id === 'shove')!.blocked;
+    m.freeHand = false;
+    expect(blocked()).toBeFalsy();
+    delete m.shield;
+    expect(blocked()).toMatch(/shield/);
+  });
+  test('the preview mentions a save where there is one, and a live wire has none', () => {
+    const m = hero('maren'), o = foe('orc-veteran'), e = arena([[m, 5, 5], [o, 6, 5]]), notes = () => actionsFor(e, m).find((a) => a.id === 'shove')!.preview!(o).notes.join();
+    edgeAt(e, 7, 5);
+    expect(notes()).toContain('Reflex save');
+    e.electrify({ x: 7, y: 5 });
+    expect(notes()).toContain('Into the live wire'); expect(notes()).not.toContain('Reflex');
+    o.saves.ref = 50;
+    const { hp } = o; drive(e.push(m, o, 5));
+    expect(o.hp).toBeLessThan(hp);
+  });
+});
+test('damage past the last Hit Point isn’t counted as dealt', () => {
+  const m = hero('maren'), o = foe('giant-rat'), e = arena([[m, 5, 5], [o, 6, 5]]), left = o.hp;
+  const dealt = [...e.harm(o, [{ amount: 99, type: 'slashing' }], m)].flatMap((s) => ('event' in s && s.event.t === 'hurt' ? [s.event.dealt] : []));
+  expect(dealt).toEqual([left]);
 });

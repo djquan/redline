@@ -71,6 +71,8 @@ export class Hud {
   onPick: (c: Creature, at: { x: number; y: number; touch: boolean }) => boolean = () => false;
   /** Told how much of each edge the panels cover, whenever that changes. */
   onLayout: (i: Insets) => void = () => {};
+  /** How tall the bar was with its buttons in it. It keeps that height while a hero acts, so the map stays put. */
+  private tall = '';
   /** Whether the player last used a finger. Fingers get a docked preview and a button instead of a tooltip. */
   get touch() { return this.root.classList.contains('touch'); }
 
@@ -82,6 +84,7 @@ export class Hud {
     this.logBox.addEventListener('click', () => { this.logBox.classList.toggle('open'); this.logBox.scrollTop = this.logBox.scrollHeight; });
     const watch = new ResizeObserver(() => this.measure());
     for (const x of [this.root, this.bar, this.party, this.top, this.logBox, this.lessonBox, this.tipBox]) watch.observe(x);
+    addEventListener('resize', () => { this.tall = this.bar.style.minHeight = ''; });
     addEventListener('keydown', (ev) => {
       if (this.root.hidden || ev.repeat || ev.target instanceof HTMLInputElement) return;
       const run = this.hotkeys.get(ev.key.toLowerCase());
@@ -102,7 +105,7 @@ export class Hud {
   }
   round(n: number) { this.roundLabel.textContent = `Round ${n}`; this.refresh(); }
   /** `hurry` is there while the player can still speed this foe up. */
-  turn(c: Creature, hurry: (() => void) | null = null) { this.tab = c.caster?.cantrips.length ? 'magic' : 'attack'; this.bar.replaceChildren(hurry ? h('button', { class: 'waiting', onclick: hurry }, `${c.name} is acting`, h('small', {}, `${this.touch ? 'Tap' : 'Click'} to hurry them along`)) : h('p', { class: 'waiting' }, c.side === 'foe' ? `${c.name} is acting` : c.name)); this.refresh(); }
+  turn(c: Creature, hurry: (() => void) | null = null) { this.bar.style.minHeight = c.side === 'party' ? this.tall : ''; this.tab = c.caster?.cantrips.length ? 'magic' : 'attack'; this.bar.replaceChildren(hurry ? h('button', { class: 'waiting', onclick: hurry }, `${c.name} is acting`, h('small', {}, `${this.touch ? 'Tap' : 'Click'} to hurry them along`)) : h('p', { class: 'waiting' }, c.side === 'foe' ? `${c.name} is acting` : c.name)); this.refresh(); }
 
   refresh() {
     const e = this.e;
@@ -187,7 +190,8 @@ export class Hud {
   actions(c: Creature, list: Action[], selected: Action | null, pick: (a: Action | null) => void, controls?: TurnControls) {
     this.hotkeys.clear();
     if (selected) { this.card.hidden = true; this.logBox.classList.remove('open'); }
-    if (!controls) { this.bar.replaceChildren(h('p', { class: 'waiting' }, c.name)); return; }
+    this.bar.style.minHeight = '';
+    if (!controls) { this.bar.style.minHeight = this.tall = `${this.bar.offsetHeight}px`; this.bar.replaceChildren(h('p', { class: 'waiting' }, c.name)); return; }
     const inTab = (t: Tab) => list.filter((a) => (TABS.find((x) => x[0] === t)![2] as readonly string[]).includes(a.group));
     if (selected) this.tab = TABS.find(([, , groups]) => (groups as readonly string[]).includes(selected.group))![0];
     if (!inTab(this.tab).length) this.tab = 'attack';

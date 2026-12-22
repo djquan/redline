@@ -16,8 +16,8 @@ export function twist(e: Encounter, kind: Twist) {
   const coming = new Set(e.late.flatMap((x) => e.cells(x.c)).map(key));
   if (kind === 'busker') {
     const clear = (p: Pt) => [-1, 0, 1].every((dx) => [-1, 0, 1].every((dy) => { const q = { x: p.x + dx, y: p.y + dy }; return e.grid.open(q) && !e.occupant(q) && !coming.has(key(q)); }));
-    const all = [...e.creatures, ...e.late.map((x) => x.c)], room = (p: Pt) => Math.min(...all.map((c) => distance(p, c.pos)));
-    const spots = Array.from({ length: e.grid.w * e.grid.h }, (_, i) => ({ x: i % e.grid.w, y: Math.floor(i / e.grid.w) })).filter(clear).sort((a, b) => Math.abs(room(a) - 20) - Math.abs(room(b) - 20));
+    const all = [...e.creatures, ...e.late.map((x) => x.c)], room = (p: Pt) => Math.min(...all.map((c) => distance(p, c.pos))), middle = { x: Math.round(all.reduce((t, c) => t + c.pos.x, 0) / all.length), y: Math.round(all.reduce((t, c) => t + c.pos.y, 0) / all.length) };
+    const spots = Array.from({ length: e.grid.w * e.grid.h }, (_, i) => ({ x: i % e.grid.w, y: Math.floor(i / e.grid.w) })).filter((p) => clear(p) && room(p) >= 10).sort((a, b) => distance(a, middle) - distance(b, middle));
     if (spots[0]) { e.pitch = spots[0]; e.grid.at(spots[0])!.blocked = true; }
     for (const c of all) e.apply(c, { id: 'busker', name: 'A good tune', source: 'busker', good: true, mods: [{ stat: ['attack', 'damage'], type: 'status', value: 1, label: 'busker' }] });
   }

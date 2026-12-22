@@ -14,11 +14,12 @@ Three actions and a reaction, the multiple attack penalty, four degrees of succe
 | Recovery | The story heals everyone after a fight | Same reason |
 | Prepared spells | You choose what you cast, with no separate spellbook | One fewer list at level 1 |
 | Hero Points | One a fight, plus one for each check passed in conversation, to a limit of three. On the Last Train, a stop where nobody goes down earns one each, and so do supplies. You spend one before the roll, to roll twice and keep the better. Spent on death, it leaves the hero at dying 0 | Stopping to ask after every failed roll would slow each fight down |
+| Shoving | A shield will do in place of a free hand | A shield is made for it, and the starting fighter carries one |
 | Pits and drops | A shoved creature makes a Reflex save. On a failure it takes the damage and climbs back to the edge, prone | Nobody has to spend a fight at the bottom of a hole |
 | Morale | The last foe of three or more runs if it's level 1 or lower and has the sense to, except in a Hold out | The last few rounds were a formality |
 | Leaders and holding out | Some fights end when a leader falls or a round count is reached | Same reason |
 | Mercy in round one | Foes prefer a fresh target over a hurt hero who hasn't acted yet | Nobody should drop before their first turn |
-| Twists on the line | Dead lamps, a wet floor (DC 15 Reflex or fall), loose wires (2d6 electricity to anyone shoved onto one), or a busker (+1 to hit and damage for everyone) | Makes each stop play differently |
+| Twists on the line | Dead lamps, a wet floor (DC 15 Reflex or fall), loose wires (2d6 electricity to anyone shoved onto one, no save), or a busker (+1 to hit and damage for everyone) | Makes each stop play differently |
 | Ammunition | Not counted | Bookkeeping |
 | Battle Medicine | Once per target per fight, not per day | Follows the daily limit rule |
 | Creature diseases | No effect during a fight | They play out over days |

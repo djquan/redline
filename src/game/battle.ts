@@ -127,7 +127,7 @@ export class Battle {
       case 'round': this.rounds = ev.round; return;
       case 'turn': this.culprit = null; return;
       case 'swing': case 'cast': this.culprit = ev.id; return;
-      case 'hurt': this.credit(ev.id, 'damage', ev.amount); return;
+      case 'hurt': this.credit(ev.id, 'damage', ev.dealt); return;
       case 'healed': this.credit(ev.id, 'healing', ev.amount); return;
       case 'down': this.credit(ev.id, 'downs', 1); return;
       case 'died': if (this.e.get(ev.id).side === 'foe') this.credit(ev.id, 'downs', 1); return;
@@ -176,7 +176,7 @@ export class Battle {
     const actor = (id: string) => stage.units.get(id)?.actor;
     if (ev.t !== 'step' && ev.t !== 'log') this.settle();
     switch (ev.t) {
-      case 'log': return;
+      case 'log': this.postures(); return;
       case 'round': {
         hud.round(ev.round);
         if (e.goal.kind === 'hold' && ev.round === e.goal.rounds) { hud.log('Last round. Stay up and it’s over', 'good'); sound.play('arrive'); return stage.wait(0.9); }
@@ -254,6 +254,7 @@ export class Battle {
   /** The music tightens when somebody is down or nearly. */
   private score() { this.sound.mood(this.e.winner ? 'calm' : this.e.creatures.some((c) => c.side === 'party' && !c.dead && c.hp <= c.maxHp / 4) ? 'danger' : this.e.pitch ? 'busk' : 'fight'); }
 
+  private postures() { for (const c of this.e.creatures) if (alive(c)) this.stage.units.get(c.id)?.actor.lie(condition(c, 'prone') > 0); }
   private refresh(id: string) { const c = this.e.get(id); this.stage.setHealth(id, c.hp / c.maxHp); this.hud.refresh(); }
 
   // ---- the player's turn ----
@@ -263,7 +264,7 @@ export class Battle {
     const actions = actionsFor(e, c);
     stage.keepInView(c.id);
     if (this.settings.autoEnd && this.undoTo === null && c.turn.actions === 0) return Promise.resolve({ action: 'end' });
-    const stride = actions.find((a) => a.id === 'stride')!;
+    const stride = actions.find((a) => a.id === 'stride')!, stand = actions.find((a) => a.id === 'stand' && !a.blocked);
     if (this.march?.id === c.id) {
       const { to, then } = this.march, legs = stride.blocked ? null : e.journey(c, to, c.turn.actions);
       if (legs) return Promise.resolve({ action: 'stride', target: { point: legs[0]!.path.at(-1)! } });
@@ -318,7 +319,7 @@ export class Battle {
             const near = at && !over && w.get(key(at)), legs = near ? [near] : (at && !over && !a && e.journey(c, at, c.turn.actions)) || [];
             if (legs.length) { groups.path = legs.flatMap((l) => l.path.slice(1)); hud.tip({ x: hover.x, y: hover.y, title: `${legs.reduce((t, l) => t + l.cost, 0)} feet`, lines: legs.length > 1 ? [`${legs.length} actions`] : [], warn: move.id === 'step' ? [] : warn(legs.flatMap((l, i) => (i ? l.path.slice(1) : l.path))) }); }
             else if (!over) hud.tip(null);
-          } else if (!over) hud.tip(null);
+          } else if (!over) hud.tip(at && !a && stand ? { ...hover, title: `${c.name} is on the ground`, lines: ['Standing up takes one action.'], warn: warn() } : null);
           if (!a && over && over !== c) {
             const s = over.side === 'foe' && alive(over) ? bestStrike(over) : undefined, walk = reachFor(over);
             const why = s && s.aim.kind === 'creature' ? (s.blocked ?? s.aim.why(over)) : null;
@@ -379,7 +380,13 @@ export class Battle {
 
       const select = (a: Action | null) => {
         if (a && (a.blocked || idle(a))) return;
-        if (a?.aim.kind === 'none') { commit(a); return; }
+        if (a?.aim.kind === 'none') {
+          const risks = a.provokes && hud.touch && armed !== a.id ? warn() : [];
+          if (!risks.length) { commit(a); return; }
+          armed = a.id;
+          hud.tip({ x: 0, y: 0, title: a.name, lines: [a.desc], warn: risks }); hud.offer(a.name, () => commit(a));
+          return;
+        }
         selected = a && selected?.id === a.id ? null : a;
         chosen = []; armed = null; hover = { ...hover, cell: null, unit: null, named: false };
         controls();
@@ -395,6 +402,7 @@ export class Battle {
         const a = selected;
         if (!a) {
           if (over?.side === 'foe' && alive(over)) { const s = bestStrike(over); const walk = reachFor(over); return walk ? `Move, then ${walk.strike.name}` : s && !s.blocked && s.aim.kind === 'creature' && s.aim.why(over) === null ? s.name : null; }
+          if (cell && !over && stand) return 'Stand up';
           return cell && !over && !stride.blocked && e.journey(c, cell, c.turn.actions) ? 'Move here' : null;
         }
         if (a.aim.kind === 'creature') return over && a.aim.why(over) === null ? a.name : null;
@@ -428,7 +436,8 @@ export class Battle {
             const walk = reachFor(over), s = bestStrike(over);
             if (walk) { this.march = { id: c.id, to: walk.legs.at(-1)!.path.at(-1)!, then: { strike: walk.strike.id, at: over.id } }; commit(stride, { point: walk.legs[0]!.path.at(-1)! }); }
             else if (s && !s.blocked) commit(s, { creatures: [over.id] });
-          } else if (cell && !over && !stride.blocked) {
+          } else if (cell && !over && stand) commit(stand);
+          else if (cell && !over && !stride.blocked) {
             const legs = e.journey(c, cell, c.turn.actions);
             if (!legs) return;
             if (legs.length > 1) this.march = { id: c.id, to: cell };
@@ -444,6 +453,7 @@ export class Battle {
         } else if (cell && (a.aim.kind === 'move' || lands(a, cell))) commit(a, { point: cell });
       };
       select(null);
+      hud.measure(); stage.keepInView(c.id);
     });
   }
 }

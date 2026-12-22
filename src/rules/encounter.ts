@@ -16,7 +16,7 @@ export type GameEvent =
   | { t: 'plunge'; id: string; to: Pt; edge: Pt; flat: boolean }
   | { t: 'swing'; id: string; target: string; attack: Attack; degree: Degree }
   | { t: 'dodge'; id: string }
-  | { t: 'hurt'; id: string; amount: number; type: DamageType; crit: boolean }
+  | { t: 'hurt'; id: string; amount: number; /** Without the part that landed on somebody with nothing left to lose. */ dealt: number; type: DamageType; crit: boolean }
   | { t: 'healed'; id: string; amount: number }
   | { t: 'cast'; id: string; spell: string; targets: string[]; cells: Pt[]; point?: Pt }
   | { t: 'float'; id: string; text: string; tone: Tone }
@@ -356,8 +356,9 @@ export class Encounter {
         yield this.log(`${target.name}’s Shield spell absorbs 5`, 'good');
       }
     }
-    target.hp = Math.max(0, target.hp - total);
-    yield { event: { t: 'hurt', id: target.id, amount: total, type: main, crit: !!o.crit } };
+    const dealt = Math.min(target.hp, total);
+    target.hp -= dealt;
+    yield { event: { t: 'hurt', id: target.id, amount: total, dealt, type: main, crit: !!o.crit } };
     yield this.log(`${target.name} takes ${total} damage`, target.side === 'party' ? 'bad' : 'good', [parts.map((p) => `${p.amount} ${p.label ?? p.type}`).join(' + '), ...notes].join(', '));
     if (total > 0 && target.effects.some((e) => e.id === 'asleep')) { this.drop(target, 'asleep'); yield this.log(`${target.name} wakes up`); }
     if (target.hp === 0) yield* this.fall(target, source, !!o.crit);
@@ -697,8 +698,8 @@ export class Encounter {
 
   /** Nobody stays down there. They haul themselves back to the edge, hurt and on the floor. */
   private *tumbleInto(c: Creature, hazard: Hazard, edge: Pt, from: Pt, source: Creature): Flow {
-    const degree = yield* this.save(c, 'ref', hazard.dc, []);
-    if (degree >= 2) { yield this.float(c, 'Catches the edge', 'good'); yield this.log(`${c.name} teeters over ${hazard.name} and catches the edge`, 'info'); return; }
+    const degree = hazard.flat ? 1 : yield* this.save(c, 'ref', hazard.dc, []);
+    if (degree >= 2) { yield this.float(c, 'Just in time', 'good'); yield this.log(`${c.name} stops just short of ${hazard.name}`, 'info'); return; }
     yield this.log(`${c.name} ${hazard.falls}`, 'crit');
     yield { event: { t: 'plunge', id: c.id, to: { x: edge.x + Math.sign(edge.x - from.x), y: edge.y + Math.sign(edge.y - from.y) }, edge, flat: !!hazard.flat } };
     yield* this.harm(c, [{ amount: rollDice(this.rng, hazard.dice) * (degree === 0 ? 2 : 1), type: hazard.type }], source);

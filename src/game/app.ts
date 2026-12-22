@@ -36,7 +36,9 @@ class Left extends Error {}
 /** What the party is told when a fight is won, depending on what it took to win. */
 const won = ({ goal, creatures }: Encounter) => (goal.kind === 'leader' ? `${creatures.find((c) => c.id === goal.id)!.name} is down, and nobody else wants the job.` : goal.kind === 'hold' ? 'You’re still standing, and they’ve had enough.' : 'Nothing left in here wants to argue.');
 /** Who beat the party, and how near it came. */
-const lost = ({ creatures }: Encounter) => {
+const lost = ({ creatures, goal }: Encounter) => {
+  const leader = goal.kind === 'leader' && creatures.find((c) => c.id === goal.id);
+  if (leader && alive(leader)) return `${leader.name} was still up, with ${leader.hp} of ${leader.maxHp} HP left.`;
   const [last, ...more] = creatures.filter((c) => c.side === 'foe' && alive(c)).sort((a, b) => a.hp - b.hp);
   if (!last) return 'Nobody was left standing on either side.';
   return more.length ? `${more.length + 1} of them were still up. ${last.name} was the nearest to falling, with ${last.hp} HP left.` : `${last.name} was the last one up, with ${last.hp} HP left.`;
@@ -300,6 +302,7 @@ export class App {
     const last = STATIONS[run.cleared]!;
     reckon(run, this.tallies);
     const earned = winner === 'party' && clear(run, this.heroes);
+    const opened = over(run) && save.farthest < STATIONS.length;
     save.farthest = Math.max(save.farthest, run.cleared);
     const done = winner === 'foe' || over(run);
     if (done) this.disembark(); else persist();
@@ -313,7 +316,7 @@ export class App {
       this.stage.removeUnit('foe-0');
       await this.dialogue.say(null, [`He’s gone before the echo is. ${star.name} picks the cap up off the platform, turns it over once, and hangs it on the gatepost.`, 'Behind you the train closes its doors by itself and goes home with nobody aboard.', 'A man with a radio is waiting at the gate. He looks at you, and at the cap, and at the stairs behind him, where something has started to knock. “Okay,” he says. “Is one of you the wizard?”']);
     }
-    const next = await this.ask(winner === 'party' ? 'End of the line' : `Off the train at ${last}`, winner === 'party' ? 'Six stops, and everyone who got on got off. The train goes dark behind you.' : `${this.defeat} ${run.cleared} of ${STATIONS.length} stops cleared. The next train is always the last one.`, [['again', 'Ride again'], ['home', 'Main menu']], ledger('The whole ride', run.riders.map((r) => ({ look: r.build.look, name: r.build.name, tally: scoreOf(run, r.build.id), note: r.boons.map((b) => BOONS[b]!.name).join(', ') }))));
+    const next = await this.ask(winner === 'party' ? 'End of the line' : `Off the train at ${last}`, winner === 'party' ? `Six stops, and everyone who got on got off. The train goes dark behind you.${opened ? ' The express runs for you now: harder stops, and a find at every one.' : ''}` : `${this.defeat} ${run.cleared} of ${STATIONS.length} stops cleared. The next train is always the last one.`, [['again', 'Ride again'], ['home', 'Main menu']], ledger('The whole ride', run.riders.map((r) => ({ look: r.build.look, name: r.build.name, tally: scoreOf(run, r.build.id), note: r.boons.map((b) => BOONS[b]!.name).join(', ') }))));
     if (next === 'again') this.line(trainOf(run)); else await this.home();
   }
 

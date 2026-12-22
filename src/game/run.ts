@@ -6,7 +6,7 @@ import type { Creature } from '../rules/creature';
 import { MONSTERS, type MonsterDef, type Threat, budgetFor, rollEncounter, xpValue } from '../rules/data/monsters';
 import { MONSTER_LOOKS } from '../rules/data/monster-looks';
 import type { Goal } from '../rules/encounter';
-import { type GoalKind, arrange } from '../rules/goals';
+import { type GoalKind, arrange, led } from '../rules/goals';
 import type { Cast } from '../rules/monster';
 import type { Twist } from '../rules/twists';
 import { SCENES, type TimeOfDay } from '../world/scenes';
@@ -16,7 +16,7 @@ export type Reward = { kind: 'boon'; id: string } | { kind: 'rest' } | { kind: '
 export interface Stop { scene: string; time: TimeOfDay; goal: GoalKind; threat: Threat; foes: string[]; twist: Twist | null; reward: Reward }
 export interface Rider { build: Build; state: Partial<Carried>; boons: string[]; }
 /** One trip down the line. Everything about the stops ahead follows from the seed and how far the party has come. */
-export interface Run { seed: number; /** Harder stops, with a find at every one. */ express: boolean; /** Set when this is the one train everybody gets on that date. */ day: string | null; cleared: number; /** Places already fought in. */ been: string[]; riders: Rider[]; /** What each hero has done all ride, by id. */ scores: Record<string, Tally>; /** The stop they are fighting at. */ at: number | null; /** A find nobody has taken yet. */ found: string | null }
+export interface Run { seed: number; /** Harder stops, with a find at every one. */ express: boolean; /** Set when this is the one train everybody gets on that date. */ day: string | null; cleared: number; /** Places already fought in. */ been: string[]; /** What the last stop offered, taken or not. The next one offers something else if it can. */ seen: string[]; riders: Rider[]; /** What each hero has done all ride, by id. */ scores: Record<string, Tally>; /** The stop they are fighting at. */ at: number | null; /** A find nobody has taken yet. */ found: string | null }
 
 /** A line in the logbook. `star` did the most damage, and is empty if nobody did any. */
 export interface Ride { on: string; daily: boolean; express: boolean; cleared: number; star: string; finds: string[] }
@@ -28,7 +28,7 @@ const THREAT: [Threat, Threat][] = [['low', 'moderate'], ['low', 'moderate'], ['
 export type Train = 'any' | 'tonight' | 'express';
 export const trainOf = (run: Run): Train => (run.express ? 'express' : run.day === null ? 'any' : 'tonight');
 const harder = (t: Threat): Threat => (t === 'low' ? 'moderate' : 'severe');
-export const board = (party: Build[], seed: number, day: string | null = null, express = false): Run => ({ seed, day, express, cleared: 0, been: [], riders: party.map((build) => ({ build: structuredClone(build), state: {}, boons: [] })), scores: {}, at: null, found: null });
+export const board = (party: Build[], seed: number, day: string | null = null, express = false): Run => ({ seed, day, express, cleared: 0, been: [], seen: [], riders: party.map((build) => ({ build: structuredClone(build), state: {}, boons: [] })), scores: {}, at: null, found: null });
 /** The date where the player is, as 2026-12-22. */
 export const dateOf = (now: Date) => [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
 export const tonight = (party: Build[], day: string) => board(party, Number(day.replaceAll('-', '')), day);
@@ -74,17 +74,18 @@ export function stops(run: Run): Stop[] {
   const rng = new SeededRng(run.seed + run.cleared * 7919), last = run.cleared === STATIONS.length - 1, taken = new Set(run.riders.flatMap((r) => r.boons));
   const heroes = run.riders.map(rider), finds = Object.keys(BOONS).filter((id) => !taken.has(id) && heroes.some((c) => BOONS[id]!.fits(c))), scenes = Object.values(SCENES), used = new Set<string>([TERMINUS, ...run.been]), goals: GoalKind[] = ['slay', 'leader', 'hold'], twists: (Twist | null)[] = run.cleared && !last ? ['dark', 'wet', 'live', 'busker', null] : [];
   const draw = <T>(from: T[], ok: (x: T) => boolean = () => true): T | undefined => { const fits = from.filter(ok); if (!fits.length) return undefined; const x = pick(rng, fits); from.splice(from.indexOf(x), 1); return x; };
+  const fresh = <T>(from: T[], id: (x: T) => string) => { const news = from.filter((x) => !run.seen.includes(id(x))); return news.length ? news : from; };
   return THREAT[run.cleared]!.slice(last ? 1 : 0).map((usual, hard) => {
     const threat = run.express ? harder(usual) : usual;
-    const scene = last ? SCENES[TERMINUS]! : pick(rng, scenes.filter((s) => !used.has(s.id))), time = pick(rng, scene.times);
+    const scene = last ? SCENES[TERMINUS]! : pick(rng, fresh(scenes.filter((s) => !used.has(s.id)), (s) => s.id)), time = pick(rng, scene.times);
     used.add(scene.id);
     if (last) { const boss = bossFor(run.riders.length); return { scene: scene.id, time, goal: 'leader', threat, foes: [boss.id, ...crew(threat, run.riders.length, boss, rng)], twist: null, reward: { kind: 'end' } }; }
     const pool = Object.values(MONSTERS).filter((m) => scene.world === 'rift' || m.world === 'both' || m.world === scene.world);
     const cost = (m: MonsterDef) => xpValue(m.level, 1), room = budgetFor(threat, run.riders.length) - Math.min(...pool.map(cost)), accompanied = pool.filter((m) => cost(m) <= room);
     const rolled = rollEncounter(accompanied.length ? accompanied : pool, threat, run.riders.length, 1, () => rng.next());
     const foes = rolled.length ? rolled : [pool.reduce((a, b) => (b.level < a.level ? b : a)).id];
-    const goal: GoalKind = foes.length < 3 ? 'slay' : draw(goals)!;
-    const find = hard || run.express ? draw(finds) : undefined;
+    const goal: GoalKind = foes.length < 3 ? 'slay' : draw(goals, (g) => g !== 'leader' || led(foes))!;
+    const find = hard || run.express ? draw(finds, (id) => !run.seen.includes(id)) ?? draw(finds) : undefined;
     const reward: Reward = find ? { kind: 'boon', id: find } : run.cleared % 2 ? { kind: 'rest' } : { kind: 'supplies' };
     return { scene: scene.id, time, goal, threat, foes, twist: draw(twists, (t) => (t === 'dark' ? scene.world !== 'rift' && (scene.indoor || time !== 'day') : t !== 'live' || scene.world === 'dc')) ?? null, reward };
   });
@@ -101,6 +102,7 @@ export function clear(run: Run, heroes: Creature[]): boolean {
     if (reward.kind === 'supplies') { r.state.items = { ...s.items, 'healing-potion': (s.items['healing-potion'] ?? 0) + 1 }; r.state.heroPoints = Math.min(MOST_HERO_POINTS, s.heroPoints + 1); }
     if (clean && r.state.heroPoints! < MOST_HERO_POINTS) { r.state.heroPoints!++; earned = true; }
   });
+  run.seen = stops(run).flatMap((s) => [s.scene, ...(s.reward.kind === 'boon' ? [s.reward.id] : [])]);
   run.been.push(scene); run.cleared++; run.at = null; run.found = reward.kind === 'boon' ? reward.id : null;
   return earned;
 }
