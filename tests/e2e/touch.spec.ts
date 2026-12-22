@@ -20,8 +20,9 @@ const settled = (page: Page) => page.evaluate(async () => {
   for (let was = at(), still = 0; still < 5;) { await new Promise((r) => setTimeout(r, 40)); const now = at(); still = Math.hypot(now.x - was.x, now.y - was.y) < 0.2 ? still + 1 : 0; was = now; }
 });
 
-async function startFight(page: Page) {
-  await enter(page);
+async function startFight(page: Page, settings: Record<string, unknown> = {}) {
+  await open(page, 7, settings);
+  await page.getByRole('button', { name: /^Sandbox/ }).tap();
   await page.getByRole('button', { name: 'Fight', exact: true }).tap();
   await expect(page.locator('.end:visible')).toBeVisible({ timeout: 60_000 });
   await settled(page);
@@ -324,4 +325,22 @@ test.describe('while a hero acts', () => {
     await page.locator('.tip .go').tap();
     await expect.poll(answers).toBeGreaterThan(before);
   });
+});
+
+test('a second swing at the same foe is one tap, and a third has to be asked for', async ({ page }) => {
+  await startFight(page, { lessons: false });
+  const maren = () => page.evaluate(() => window.redline.battle!.e.active?.id === 'maren');
+  for (let i = 0; i < 12 && !(await maren()); i++) { await page.locator('.end:visible').tap(); await page.waitForTimeout(500); await expect(page.locator('.end:visible')).toBeVisible({ timeout: 60_000 }); }
+  expect(await maren()).toBe(true);
+  await page.evaluate(() => { const { battle, stage } = window.redline, e = battle!.e, me = e.active!, f = e.enemies(me)[0]!; me.pos = { x: 8, y: 8 }; f.pos = { x: 9, y: 8 }; f.maxHp = f.hp = 500; for (const c of [me, f]) stage.place(c.id, c.pos); stage.look(me.pos, true); });
+  await settled(page);
+  const at = await page.evaluate(() => window.redline.stage.screenOf({ x: 9, y: 8 })), swings = () => page.evaluate(() => window.redline.battle!.e.active!.turn.attacks);
+  await page.touchscreen.tap(at.x, at.y - 10);
+  await page.locator('.tip .go').tap();
+  await expect.poll(swings).toBe(1);
+  await expect(page.locator('.tip .go')).toHaveText('Longsword', { timeout: 20_000 });
+  await page.locator('.tip .go').tap();
+  await expect.poll(swings).toBe(2);
+  await expect(page.locator('.end:visible')).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator('.tip .go:visible')).toHaveCount(0);
 });

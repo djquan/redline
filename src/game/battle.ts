@@ -36,6 +36,8 @@ export class Battle {
   private walker: string | null = null;
   private abandoned = false;
   private wake?: () => void;
+  /** Who the active hero last swung at this turn. */
+  private aimedAt: string | null = null;
   /** Where a hero is headed when a walk takes more than one action. Getting hurt on the way cancels it. */
   private march: { id: string; to: Pt; then?: { strike: string; at: string } } | null = null;
   /** Who struck or cast last, which is who gets the credit. */
@@ -91,7 +93,7 @@ export class Battle {
   /** Puts the fight, the panels, and everyone on the map where they were after the first `keep` decisions. */
   private async rewind(keep: number, ahead = keep > 0) {
     const { stage, hud, line } = this;
-    this.march = null; this.culprit = null; this.undoTo = null; this.walker = null; this.rounds = 0;
+    this.march = null; this.aimedAt = null; this.culprit = null; this.undoTo = null; this.walker = null; this.rounds = 0;
     const events: GameEvent[] = [];
     line.replay((ev) => events.push(ev), keep, ahead);
     this.tallies.clear();
@@ -186,7 +188,7 @@ export class Battle {
         stage.look({ x: foes.reduce((t, c) => t + c.pos.x, 0) / foes.length + 0.5, y: foes.reduce((t, c) => t + c.pos.y, 0) / foes.length + 0.5 });
         return stage.wait(1.3);
       }
-      case 'turn': { const c = e.get(ev.id); this.march = null; this.score(); hud.shut(); if (c.side === 'party') { sound.play('turn'); buzz(12); } stage.setActive(c.id); if (c.side === 'party') this.face(c); else stage.keepInView(c.id); const hurry = c.side === 'foe' && stage.haste === 1 ? () => { stage.haste = 3; stage.onClick = () => {}; hud.turn(c); } : null; hud.turn(c, hurry); stage.paint({}); stage.onClick = hurry ?? (() => {}); return stage.wait(c.side === 'foe' ? 0.45 : 0.15); }
+      case 'turn': { const c = e.get(ev.id); this.march = null; this.aimedAt = null; this.score(); hud.shut(); if (c.side === 'party') { sound.play('turn'); buzz(12); } stage.setActive(c.id); if (c.side === 'party') this.face(c); else stage.keepInView(c.id); const hurry = c.side === 'foe' && stage.haste === 1 ? () => { stage.haste = 3; stage.onClick = () => {}; hud.turn(c); } : null; hud.turn(c, hurry); stage.paint({}); stage.onClick = hurry ?? (() => {}); return stage.wait(c.side === 'foe' ? 0.45 : 0.15); }
       case 'step': {
         if (this.walker !== ev.id && ev.kind === 'walk') { this.settle(); this.walker = ev.id; actor(ev.id)?.walk(); }
         if (ev.kind === 'walk') sound.play('step');
@@ -269,7 +271,7 @@ export class Battle {
       const { to, then } = this.march, legs = stride.blocked ? null : e.journey(c, to, c.turn.actions);
       if (legs) return Promise.resolve({ action: 'stride', target: { point: legs[0]!.path.at(-1)! } });
       const strike = then && actions.find((a) => a.id === then.strike), target = then && { creatures: [then.at] };
-      if (strike && !strike.blocked && key(c.pos) === key(to) && !condition(c, 'prone') && aimed(e, c, strike, target!)) { this.march = null; return Promise.resolve({ action: strike.id, target: target! }); }
+      if (strike && !strike.blocked && key(c.pos) === key(to) && !condition(c, 'prone') && aimed(e, c, strike, target!)) { this.march = null; this.aimedAt = then!.at; return Promise.resolve({ action: strike.id, target: target! }); }
     }
     this.march = null;
     const far = stride.blocked || c.turn.actions < 2 ? [] : [...e.walks(c, e.speed(c) * c.turn.actions).values()].map((w) => w.path.at(-1)!);
@@ -283,7 +285,7 @@ export class Battle {
       if (lesson) { this.taught.push(lesson); hud.teach({ title: LESSONS[lesson]!.title, text: LESSONS[lesson]!.text(hud.touch) }); }
       const finish = (command: Command | 'undo') => { hud.onPick = () => false; stage.paint({}); hud.tip(null); hud.teach(null); hud.actions(c, [], null, () => {}); resolve(command); };
       this.wake = () => finish({ action: 'end' });
-      const commit = (a: Action, target: ActionTarget = {}) => { if (aimed(e, c, a, target)) finish({ action: a.id, target }); };
+      const commit = (a: Action, target: ActionTarget = {}) => { if (!aimed(e, c, a, target)) return; this.aimedAt = a.id.startsWith('strike:') ? target.creatures![0]! : null; finish({ action: a.id, target }); };
       /** A body can stand in front of another square. Whoever the current action can reach wins, then an open square over a friend. */
       const unitAt = (p: Aimed) => {
         if (p.named) return e.get(p.unit!);
@@ -454,6 +456,9 @@ export class Battle {
       };
       select(null);
       hud.measure(); stage.keepInView(c.id);
+      /** A second swing at the same foe is the usual next move, so it starts lined up. A third rarely lands, so it doesn't. */
+      const again = c.turn.attacks === 1 && !lesson && e.creatures.find((x) => x.id === this.aimedAt);
+      if (hud.touch && again && alive(again) && strikeAt(again)) stage.onClick({ cell: null, unit: again.id, named: true, touch: true, ...stage.screenOf(again.pos) }, 0);
     });
   }
 }
