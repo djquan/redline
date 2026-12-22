@@ -12,8 +12,9 @@ const average = (formula: string) => { const d = parseDice(formula); return (d.c
 /** Damage against a target, counting overkill as waste and a kill as worth a lot. */
 function value(e: Encounter, c: Creature, target: Creature, expected: number): number {
   const share = Math.min(1, expected / target.hp);
+  const head = e.goal.kind === 'leader' && e.goal.id === target.id ? 4 : 0;
   const focus = e.creatures.some((x) => x.side === c.side && x !== c && e.inReach(x, target, 5)) ? 1 : 0;
-  return Math.min(expected, target.hp) + share * 5 + focus;
+  return Math.min(expected, target.hp) + share * 5 + focus + head;
 }
 
 /** Picks the best next action for either side by expected value per action. */

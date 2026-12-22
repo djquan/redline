@@ -233,7 +233,7 @@ export function toCreature(b: Build): Creature {
     bombBonus: mods.dex + proficiency(feats.has('weapon-proficiency') ? (Math.max(1, cls.weapons.martial) as Rank) : cls.weapons.martial, level),
     attacks: weaponAttacks(b, b.hands, mods), ...(b.altHands ? { altAttacks: weaponAttacks(b, b.altHands, mods) } : {}), ...(shield ? { shield } : {}), ...(altShield ? { altShield } : {}),
     freeHand: handsFree(b.hands), feats, immune: [], weak: {}, resist, ...(caster ? { caster } : {}), items: { ...b.items },
-    effects: [], persistent: {}, dying: 0, wounded: 0, dead: false, turn: freshTurn(0), reaction: true, loaded: {}, used: new Set(), acted: false,
+    effects: [], persistent: {}, dying: 0, wounded: 0, dead: false, turn: freshTurn(0), reaction: true, loaded: {}, used: new Set(), acted: false, heroPoints: 1,
   };
 }
 

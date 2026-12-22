@@ -23,6 +23,8 @@ export type GameEvent =
   | { t: 'down'; id: string }
   | { t: 'died'; id: string }
   | { t: 'revived'; id: string }
+  | { t: 'arrive'; id: string }
+  | { t: 'fled'; id: string }
   | { t: 'pose'; id: string; pose: 'block' | 'interact' | 'cheer' | 'taunt' | 'throw' }
   | { t: 'over'; winner: 'party' | 'foe' };
 
@@ -39,6 +41,10 @@ export interface StrikeResult { degree: Degree; parts: DamagePart[]; dealt: numb
 
 export interface Lighting { dim: boolean; lamps: Pt[] }
 
+/** How the party wins. Dropping everyone always works. */
+export type Goal = { kind: 'slay' } | { kind: 'leader'; id: string } | { kind: 'hold'; rounds: number };
+interface Terms { goal?: Goal; late?: { c: Creature; round: number }[] }
+
 export class Encounter {
   round = 0;
   order: Creature[] = [];
@@ -46,8 +52,15 @@ export class Encounter {
   winner: 'party' | 'foe' | undefined;
   grease: { cells: Set<string>; dc: number }[] = [];
   private taken = new Set<string>();
+  readonly goal: Goal;
+  /** Foes who haven't turned up yet. */
+  late: { c: Creature; round: number }[];
+  private readonly opposition: number;
 
-  constructor(readonly grid: Grid, readonly creatures: Creature[], readonly rng: Rng, readonly lighting: Lighting = { dim: false, lamps: [] }) {}
+  constructor(readonly grid: Grid, readonly creatures: Creature[], readonly rng: Rng, readonly lighting: Lighting = { dim: false, lamps: [] }, terms: Terms = {}) {
+    this.goal = terms.goal ?? { kind: 'slay' }; this.late = terms.late ?? [];
+    this.opposition = creatures.filter((c) => c.side === 'foe').length + this.late.length;
+  }
 
   get(id: string): Creature {
     const c = this.creatures.find((x) => x.id === id);
@@ -228,10 +241,13 @@ export class Encounter {
     return { die, total, dc, degree: degreeOf(die, total, dc), detail: `d20 ${die} ${signed(base)}${notes.length ? ` (${notes.join(', ')})` : ''} = ${total} vs ${dc}` };
   }
 
+  /** Uses up a Hero Point the player set aside for the next roll. */
+  inspired(c: Creature): boolean { const on = c.effects.some((e) => e.id === 'inspired'); this.drop(c, 'inspired'); return on; }
+
   /** A skill check, using up Guidance if the target has it. */
   *skillCheck(c: Creature, skill: Skill, dc: number, extra: Mod[] = []): Flow<CheckResult> {
     const m = this.mods(c, 'skill', { skill, extra });
-    const r = this.check(c.skills[skill] + m.total, dc, m.used.map((x) => `${signed(x.value)} ${x.label}`), c.skills[skill]);
+    const r = this.check(c.skills[skill] + m.total, dc, m.used.map((x) => `${signed(x.value)} ${x.label}`), c.skills[skill], this.inspired(c));
     this.drop(c, 'guidance');
     return r;
   }
@@ -249,7 +265,7 @@ export class Encounter {
     }
     const m = this.mods(c, save, { traits, extra });
     const notes = m.used.map((x) => `${signed(x.value)} ${x.label}`);
-    let r = this.check(c.saves[save] + m.total, dc, notes, c.saves[save]);
+    let r = this.check(c.saves[save] + m.total, dc, notes, c.saves[save], this.inspired(c));
     this.drop(c, 'guidance');
     if (r.degree < 2 && has(c, 'halfling-luck') && !c.used.has('halfling-luck') && (yield* this.ask(c, 'Halfling Luck', `${SAVE_NAMES[save]} save failed (${r.total} vs ${dc}). Reroll it?`))) {
       c.used.add('halfling-luck');
@@ -381,6 +397,12 @@ export class Encounter {
 
   private *checkDeath(c: Creature): Flow {
     if (c.dying < (has(c, 'diehard') ? 5 : 4)) return;
+    if (c.heroPoints && (yield* this.ask(c, 'Hero Point', 'is about to die. Spend a Hero Point to hold on?'))) {
+      c.heroPoints = 0; c.dying = 0;
+      yield this.log(`${c.name} refuses to die`, 'crit');
+      yield this.float(c, 'Not today', 'good');
+      return;
+    }
     c.dead = true;
     yield this.log(`${c.name} dies`, 'bad');
     yield { event: { t: 'died', id: c.id } };
@@ -402,10 +424,35 @@ export class Encounter {
     }
   }
 
+  /** Whether the foes are finished: all down, leaderless, or down to one small enough to know better. */
+  private broken(): boolean {
+    const { goal } = this, up = this.creatures.filter((c) => c.side === 'foe' && alive(c));
+    if (goal.kind === 'leader' && !alive(this.get(goal.id))) return true;
+    if (this.late.length) return false;
+    const [last] = up;
+    if (!last) return true;
+    return up.length === 1 && this.opposition >= 3 && last.level <= 1 && !last.traits.includes('mindless') && !isUndead(last) && this.creatures.filter((c) => c.side === 'party' && canAct(c)).length >= 2;
+  }
+
+  /** Brings in whoever is due, on the nearest free ground to where they were headed. */
+  private *arrivals(): Flow {
+    const due = this.late.filter((x) => x.round <= this.round);
+    this.late = this.late.filter((x) => x.round > this.round);
+    for (const { c } of due) {
+      const spots = this.grid.cells.map((_, i) => ({ x: i % this.grid.w, y: Math.floor(i / this.grid.w) })).sort((p, q) => distance(p, c.pos) - distance(q, c.pos));
+      const spot = spots.find((p) => this.cells(c, p).every((q) => this.grid.open(q) && !this.occupant(q)));
+      if (!spot) continue;
+      c.pos = spot;
+      this.creatures.push(c); this.order.push(c);
+      yield { event: { t: 'arrive', id: c.id } };
+      yield this.log(`${c.name} arrives`, 'bad');
+    }
+  }
+
   checkOver() {
     if (this.winner) return;
-    if (!this.creatures.some((c) => c.side === 'foe' && alive(c))) this.winner = 'party';
-    else if (!this.creatures.some((c) => c.side === 'party' && alive(c))) this.winner = 'foe';
+    if (!this.creatures.some((c) => c.side === 'party' && alive(c))) this.winner = 'foe';
+    else if (this.broken()) this.winner = 'party';
   }
 
   // ---- strikes ----
@@ -448,7 +495,7 @@ export class Encounter {
         return miss;
       }
     }
-    const r = this.check(atk.total, dc, atk.notes, atk.base, sure);
+    const r = this.check(atk.total, dc, atk.notes, atk.base, sure || this.inspired(c));
     this.drop(c, 'guidance');
     this.reveal(c);
 
@@ -647,12 +694,14 @@ export class Encounter {
     });
     rolls.sort((a, b) => b.total - a.total || (a.c.side === 'foe' ? -1 : 1));
     this.order = rolls.map((r) => r.c);
-    yield this.log(`Initiative: ${rolls.map((r) => `${r.c.name} ${r.total}`).join(', ')}`, 'turn');
+    yield this.log(`Initiative: ${rolls.map((r) => `${r.c.name} (${r.total})`).join(', ')}`, 'turn');
     this.checkOver();
     while (!this.winner) {
       this.round++;
       this.taken.clear();
+      if (this.goal.kind === 'hold' && this.round > this.goal.rounds) { this.winner = 'party'; break; }
       yield { event: { t: 'round', round: this.round } };
+      yield* this.arrivals();
       for (;;) {
         const next = this.order.find((c) => !this.taken.has(c.id) && !c.dead);
         if (!next || this.winner) break;
@@ -662,6 +711,11 @@ export class Encounter {
       if (this.round >= 60 && !this.winner) this.winner = 'foe';
     }
     this.active = undefined;
+    if (this.winner === 'party') for (const c of this.creatures.filter((x) => x.side === 'foe' && alive(x))) {
+      c.dead = true;
+      yield this.log(`${c.name} ${this.goal.kind === 'hold' ? 'is left behind' : isUndead(c) ? 'comes apart' : 'breaks and runs'}`, 'good');
+      yield { event: { t: 'fled', id: c.id } };
+    }
     yield { event: { t: 'over', winner: this.winner } };
     return this.winner;
   }

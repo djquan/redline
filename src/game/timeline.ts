@@ -1,13 +1,14 @@
 import { type Build, toCreature } from '../rules/character';
+import { type Carried, carry } from '../rules/carry';
 import { SeededRng } from '../rules/core';
 import type { Creature } from '../rules/creature';
-import { type Answer, type Ask, Encounter, type Flow, type GameEvent } from '../rules/encounter';
+import { type Answer, type Ask, Encounter, type Flow, type GameEvent, type Goal } from '../rules/encounter';
 import type { Pt } from '../rules/grid';
-import { spawnGroup } from '../rules/monster';
+import { type Cast, spawnGroup } from '../rules/monster';
 import { SCENES, type TimeOfDay, buildGrid, lightingFor } from '../world/scenes';
 
 /** Everything that decides how a fight starts. */
-export interface FightPlan { scene: string; time: TimeOfDay; seed: number; party: { build: Build; at: Pt }[]; foes: { id: string; at: Pt }[] }
+export interface FightPlan { scene: string; time: TimeOfDay; seed: number; party: { build: Build; at: Pt; state?: Partial<Carried> }[]; foes: (Cast & { at: Pt })[]; goal?: Goal }
 /** A fight in progress. `mark` is where the dice stood at the last decision, which shows whether a replay came out the same. */
 export interface SavedFight { plan: FightPlan; answers: Answer[]; mark: number }
 
@@ -46,10 +47,13 @@ export class Timeline {
     const { plan } = this;
     this.answers.length = keep;
     this.rng = new SeededRng(plan.seed); this.decided = this.mark;
-    const party = plan.party.map((p) => Object.assign(toCreature(p.build), { pos: { ...p.at } }));
-    const foes = spawnGroup(plan.foes.map((f) => f.id)).map((c, i) => Object.assign(c, { pos: { ...plan.foes[i]!.at } }));
+    const party = plan.party.map((p) => Object.assign(carry(toCreature(p.build), p.state ?? {}), { pos: { ...p.at } }));
+    const foes = spawnGroup(plan.foes).map((c, i) => Object.assign(c, { pos: { ...plan.foes[i]!.at } }));
     const scene = SCENES[plan.scene]!;
-    this.e = new Encounter(buildGrid(scene), [...party, ...foes], this.rng, lightingFor(scene, plan.time));
+    const roundOf = (i: number) => plan.foes[i]!.round ?? 1;
+    this.e = new Encounter(buildGrid(scene), [...party, ...foes.filter((_, i) => roundOf(i) <= 1)], this.rng, lightingFor(scene, plan.time), {
+      ...(plan.goal ? { goal: plan.goal } : {}), late: foes.flatMap((c, i) => (roundOf(i) > 1 ? [{ c, round: roundOf(i) }] : [])),
+    });
     this.flow = this.e.run();
     this.advance();
     for (let i = 0; i < keep;) {

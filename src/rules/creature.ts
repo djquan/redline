@@ -49,6 +49,8 @@ export interface Creature {
   caster?: CasterState; items: Record<string, number>; role?: 'brute' | 'skirmisher' | 'archer' | 'caster';
   effects: Effect[]; persistent: Partial<Record<DamageType, string>>; dying: number; wounded: number; dead: boolean;
   turn: TurnState; reaction: boolean; loaded: Record<string, boolean>; used: Set<string>; acted: boolean;
+  /** Spent to roll twice and keep the better one, or to not die. Foes have none. */
+  heroPoints: number;
 }
 
 export interface TurnState {

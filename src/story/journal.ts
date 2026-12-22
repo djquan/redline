@@ -1,16 +1,22 @@
 import type { Creature } from '../rules/creature';
 import type { Pt } from '../rules/grid';
 import type { TimeOfDay } from '../world/scenes';
-import type { Director } from './director';
+import type { Director, Foes } from './director';
 
 export type Entry =
   | { k: 'scene'; id: string; time?: TimeOfDay } | { k: 'say' } | { k: 'fight' } | { k: 'roam'; to: string; at: Pt[] }
   | { k: 'choose'; id: string; passed?: boolean; by?: string };
 
+/** One entry for each check a hero has passed since the last fight, starting with any `carried` in from earlier chapters. */
+export function luckOf(log: Entry[], carried: string[]): string[] {
+  const last = log.findLastIndex((e) => e.k === 'fight');
+  return [...(last < 0 ? carried : []), ...log.slice(last + 1).flatMap((e) => (e.k === 'choose' && e.passed && e.by ? [e.by] : []))];
+}
+
 interface Stagehand {
   heroes(): Creature[];
   /** Puts the scene back the way it was, once the story reaches the part nobody has seen yet. */
-  restore(scene: string, time: TimeOfDay | undefined, at: Pt[] | null): Promise<void>;
+  restore(scene: string, time: TimeOfDay | undefined, at: Pt[] | null, foes: Foes | null): Promise<void>;
   wrote(): void;
 }
 
@@ -19,7 +25,7 @@ interface Stagehand {
  * run the script again: everything already in the journal is answered from it at once, and the rest plays for real.
  */
 export function journaled(d: Director, log: Entry[], hand: Stagehand): Director {
-  let at = 0, stage: { id: string; time?: TimeOfDay | undefined; at: Pt[] | null } | null = null;
+  let at = 0, stage: { id: string; time?: TimeOfDay | undefined; at: Pt[] | null; foes: Foes | null } | null = null;
   const past = <K extends Entry['k']>(k: K): Extract<Entry, { k: K }> | null => {
     const e = log[at];
     if (!e) return null;
@@ -27,12 +33,12 @@ export function journaled(d: Director, log: Entry[], hand: Stagehand): Director 
     at++;
     return e as Extract<Entry, { k: K }>;
   };
-  const live = async () => { if (stage) { const s = stage; stage = null; await hand.restore(s.id, s.time, s.at); } };
+  const live = async () => { if (stage) { const s = stage; stage = null; await hand.restore(s.id, s.time, s.at, s.foes); } };
   const write = (e: Entry) => { log.push(e); at = log.length; hand.wrote(); };
   return {
     ...d,
     async scene(id, time) {
-      if (past('scene')) { stage = { id, time, at: null }; return; }
+      if (past('scene')) { stage = { id, time, at: null, foes: null }; return; }
       stage = null;
       await d.scene(id, time); write({ k: 'scene', id, ...(time ? { time } : {}) });
     },
@@ -53,6 +59,7 @@ export function journaled(d: Director, log: Entry[], hand: Stagehand): Director 
       write({ k: 'roam', to, at: hand.heroes().map((c) => ({ ...c.pos })) });
       return to;
     },
-    async fight(foes) { if (past('fight')) return; await live(); await d.fight(foes); write({ k: 'fight' }); },
+    async meet(foes) { if (stage) stage.foes = foes; else await d.meet(foes); },
+    async fight(foes, goal) { if (past('fight')) { if (stage) stage.foes = null; return; } await live(); await d.fight(foes, goal); write({ k: 'fight' }); },
   };
 }

@@ -49,6 +49,7 @@ const SOUNDS = {
   block: (k: Kit) => { for (const f of [620, 1130, 1790]) k.tone(f, f * 0.98, 0.35, 0.14, { type: 'triangle' }); k.sweep(3000, 1500, 0.05, 0.3); },
   cast: (k: Kit) => { for (const [i, f] of [330, 495, 660].entries()) k.tone(f, f * 1.02, 0.5, 0.1, { delay: i * 0.05, attack: 0.08 }); k.sweep(700, 4200, 0.4, 0.07, { q: 2, attack: 0.2 }); },
   heal: (k: Kit) => { for (const [i, f] of [523, 659, 784, 1047].entries()) k.tone(f, f, 0.5, 0.11, { delay: i * 0.07, attack: 0.02 }); },
+  arrive: (k: Kit) => { k.tone(98, 92, 0.7, 0.4, { type: 'sawtooth', attack: 0.05 }); k.tone(147, 139, 0.7, 0.25, { type: 'sawtooth', attack: 0.05, delay: 0.06 }); },
   fall: (k: Kit) => { k.tone(110, 40, 0.3, 0.6, { delay: 0.12 }); k.sweep(500, 140, 0.25, 0.35, { filter: 'lowpass', delay: 0.12 }); },
   turn: (k: Kit) => { k.tone(587, 587, 0.22, 0.12); k.tone(880, 880, 0.3, 0.1, { delay: 0.09 }); },
   prompt: (k: Kit) => { k.tone(740, 740, 0.14, 0.16, { type: 'triangle' }); k.tone(740, 740, 0.2, 0.16, { type: 'triangle', delay: 0.16 }); },

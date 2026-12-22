@@ -9,6 +9,12 @@ import { face, h, percent, pips, signed } from './dom';
 
 interface Tip { x: number; y: number; title: string; lines: string[]; warn?: string[] }
 interface TurnControls { hint: string | null; end: () => void; undo: (() => void) | null; delay: (() => void) | null; confirm: [label: string, go: () => void] | null }
+const goalText = (e: Encounter): string | null => {
+  const { goal } = e;
+  if (goal.kind === 'leader') return `Stop ${e.get(goal.id).name.replace(/^The /, 'the ')}`;
+  if (goal.kind === 'hold') { const left = goal.rounds - Math.max(1, e.round) + 1; return left > 1 ? `Hold out ${left} rounds` : 'Hold out one more round'; }
+  return null;
+};
 
 const TABS = [
   ['attack', 'Attack', ['strike', 'class']], ['magic', 'Magic', ['cantrip', 'spell', 'focus']], ['skill', 'Skills', ['skill']], ['move', 'Move', ['move']], ['gear', 'Gear & Guard', ['defend', 'item']],
@@ -44,6 +50,7 @@ export class Hud {
   private readonly line = h('ol', { class: 'line', 'aria-label': 'Initiative order' });
   private readonly top = h('header', { class: 'track' });
   private readonly roundLabel = h('span', { class: 'round' });
+  private readonly goal = h('p', { class: 'goal', hidden: true });
   private readonly party = h('div', { class: 'party-rail' });
   private readonly logBox = h('div', { class: 'log', role: 'log', 'aria-label': 'Combat log' });
   private readonly bar = h('section', { class: 'bar', 'aria-label': 'Actions' });
@@ -62,7 +69,7 @@ export class Hud {
   get touch() { return this.root.classList.contains('touch'); }
 
   constructor(onMenu: () => void) {
-    this.top.append(this.roundLabel, this.line, h('button', { class: 'quiet', onclick: onMenu }, 'Leave', h('span', { class: 'wide' }, ' fight')));
+    this.top.append(h('div', { class: 'state' }, this.roundLabel, this.goal), this.line, h('button', { class: 'quiet', onclick: onMenu }, 'Leave', h('span', { class: 'wide' }, ' fight')));
     this.root.append(this.top, this.party, this.logBox, this.bar, this.card, this.prompt, this.tipBox);
     addEventListener('pointerdown', (ev) => this.root.classList.toggle('touch', ev.pointerType === 'touch'), true);
     this.root.classList.toggle('touch', matchMedia('(pointer: coarse)').matches);
@@ -86,8 +93,10 @@ export class Hud {
   refresh() {
     const e = this.e;
     if (!e) return;
+    const goal = goalText(e), leader = e.goal.kind === 'leader' ? e.goal.id : null;
+    this.goal.hidden = !goal; this.goal.textContent = goal;
     const stops = e.order.length ? e.order : e.creatures;
-    this.line.replaceChildren(...stops.filter((c) => !c.dead || c.side === 'party').map((c) => h('li', { class: `${c.side}${c === e.active ? ' here' : ''}${alive(c) ? '' : ' down'}`, title: c.name, onclick: () => this.look(c) }, h('span', { class: 'stop' }, this.faceOf('line', c)), h('b', {}, c.name))));
+    this.line.replaceChildren(...stops.filter((c) => !c.dead || c.side === 'party').map((c) => h('li', { class: `${c.side}${c === e.active ? ' here' : ''}${c.id === leader ? ' leader' : ''}${alive(c) ? '' : ' down'}`, title: c.name, onclick: () => this.look(c) }, h('span', { class: 'stop' }, this.faceOf('line', c)), h('b', {}, c.name))));
     this.party.replaceChildren(...e.creatures.filter((c) => c.side === 'party').map((c) => h('button', { class: `hero${c === e.active ? ' here' : ''}${c.dead ? ' dead' : c.hp ? '' : ' down'}`, onclick: () => this.look(c) },
       this.faceOf('rail', c), h('span', { class: 'who' }, h('b', {}, c.name), h('span', { class: 'hp', style: `--hp:${c.hp / c.maxHp}` }, c.dead ? 'Dead' : `${c.hp} / ${c.maxHp}`), h('span', { class: 'tags' }, conditionsOf(c).map((x) => h('i', { class: x.good ? 'good' : 'bad', title: x.about }, x.label)))))));
   }
@@ -175,6 +184,7 @@ export class Hud {
       this.bar.replaceChildren(
         h('div', { class: 'bar-top' },
           h('div', { class: 'whose' }, this.faceOf('bar', c), h('div', {}, h('b', {}, c.name), h('span', { class: 'left' }, pips(c.turn.actions, 3), h('i', { class: `react${c.reaction ? ' on' : ''}`, title: c.reaction ? 'Reaction ready' : 'Reaction spent' }, 'R')))),
+          h('div', { class: 'luck' }, list.filter((a) => a.group === 'hero').map((a) => h('button', { 'data-action': a.id, title: a.desc, onclick: () => pick(a) }, 'Hero Point', c.heroPoints > 1 && ` ×${c.heroPoints}`))),
           h('nav', { class: 'tabs', role: 'tablist' }, TABS.filter(([id]) => inTab(id).length).map(([id, label]) => h('button', { role: 'tab', 'aria-selected': id === this.tab, onclick: () => { this.tab = id; draw(); } }, label))),
           h('p', { class: 'hint' }, controls.hint ?? (c.turn.actions ? `${this.touch ? 'Tap' : 'Click'} a square to move or a foe to strike` : 'No actions left')),
           h('div', { class: 'row' }, controls.confirm && h('button', { class: 'primary', onclick: controls.confirm[1] }, controls.confirm[0], h('kbd', {}, 'Enter')), selected && h('button', { onclick: () => pick(null) }, 'Cancel', h('kbd', {}, 'Esc')), !selected && controls.undo && h('button', { onclick: controls.undo }, 'Undo move', h('kbd', {}, 'U')), !selected && controls.delay && h('button', { onclick: controls.delay }, 'Delay'), h('button', { class: 'end', onclick: controls.end }, 'End turn', h('kbd', {}, 'E')))),

@@ -176,7 +176,7 @@ function* spellAttack(x: Ctx, t: Creature, parts: DamagePart[]): Flow<Degree> {
   const flat = sure ? 0 : e.flatDc(c, t);
   e.drop(c, 'sure-strike');
   if (flat) { const f = e.check(0, flat); if (f.die < flat) { yield e.log(`${c.name} can’t make out ${t.name}`, 'info', `flat check ${f.die} vs ${flat}`); return 1; } }
-  const r = e.check(c.caster!.attack + m.total, ac.total, m.used.map((q) => `${signed(q.value)} ${q.label}`), c.caster!.attack, sure);
+  const r = e.check(c.caster!.attack + m.total, ac.total, m.used.map((q) => `${signed(q.value)} ${q.label}`), c.caster!.attack, sure || e.inspired(c));
   e.drop(c, 'guidance'); e.reveal(c);
   if (r.degree === 3 && t.immune.includes('critical-hits')) r.degree = 2;
   yield e.log(`${x.spell.name}: ${DEGREE_NAMES[r.degree]} against ${t.name}`, r.degree === 3 ? 'crit' : r.degree === 2 ? 'good' : 'info', r.detail);

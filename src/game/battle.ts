@@ -46,7 +46,7 @@ export class Battle {
     const { stage, hud, line, sound } = this;
     stage.tactical(true);
     hud.onLayout = (i) => stage.setInsets(i);
-    this.rewind(line.answers.length);
+    await this.rewind(line.answers.length);
     let winner: 'party' | 'foe' | null = null;
     while (!this.abandoned) {
       const { step } = line;
@@ -58,7 +58,7 @@ export class Battle {
       if (ask.kind === 'turn') answer = await this.choose(c);
       else { this.undoTo = null; answer = this.settings.reactions === 'always' || (await Promise.race([(sound.play('prompt'), hud.askReaction(c, ask.name, ask.prompt)), this.left()])) === true; }
       if (this.abandoned) break;
-      if (answer === 'undo') { this.rewind(this.undoTo!, true); this.changed(); continue; }
+      if (answer === 'undo') { await this.rewind(this.undoTo!, true); this.changed(); continue; }
       const rolled = line.mark, moving = typeof answer === 'object' && answer.action === 'stride';
       if (!moving) this.undoTo = null; else this.undoTo ??= line.answers.length;
       line.answer(answer);
@@ -72,13 +72,16 @@ export class Battle {
   }
 
   /** Puts the fight, the panels, and everyone on the map where they were after the first `keep` decisions. */
-  private rewind(keep: number, ahead = keep > 0) {
+  private async rewind(keep: number, ahead = keep > 0) {
     const { stage, hud, line } = this;
     this.march = null; this.culprit = null; this.undoTo = null; this.walker = null; this.rounds = 0;
     const events: GameEvent[] = [];
     line.replay((ev) => events.push(ev), keep, ahead);
     this.tallies.clear();
-    for (const c of this.e.creatures) this.tallies.set(c.id, { damage: 0, downs: 0, healing: 0 });
+    const here = new Set(this.e.creatures.map((c) => c.id));
+    for (const id of [...stage.units.keys()]) if (!here.has(id)) stage.removeUnit(id);
+    for (const c of this.e.creatures) { this.tallies.set(c.id, { damage: 0, downs: 0, healing: 0 }); if (!stage.units.has(c.id)) await stage.addUnit(c); }
+    if (this.e.goal.kind === 'leader') stage.crown(this.e.goal.id);
     hud.begin(this.e);
     for (const ev of events) this.note(ev);
     for (const c of this.e.creatures) {
@@ -168,6 +171,15 @@ export class Battle {
       case 'float': stage.float(ev.id, ev.text, ev.tone); this.refresh(ev.id); return stage.wait(0.18);
       case 'down': actor(ev.id)?.fall(); sound.play('fall'); this.refresh(ev.id); return stage.wait(0.6);
       case 'died': actor(ev.id)?.fall(); if (e.get(ev.id).side === 'foe') sound.play('fall'); stage.hideRing(ev.id); this.refresh(ev.id); return stage.wait(0.55);
+      case 'arrive': {
+        const c = e.get(ev.id), near = e.enemies(c)[0];
+        this.tallies.set(c.id, { damage: 0, downs: 0, healing: 0 });
+        await stage.addUnit(c);
+        if (near) { const at = cellCenter(near.pos); actor(c.id)?.face(at.x, at.z, true); }
+        hud.refresh(); sound.play('arrive'); stage.lookAtUnit(c.id); stage.effects.flash(stage.middle(c.id), '#ff5b55', 3, 0.4);
+        return stage.wait(0.7);
+      }
+      case 'fled': stage.hideRing(ev.id); return stage.flee(ev.id);
       case 'revived': { const a = actor(ev.id); this.refresh(ev.id); return stage.wait((a?.getUp() ?? 0) * 0.6); }
       case 'pose': {
         const a = actor(ev.id), c = e.get(ev.id);

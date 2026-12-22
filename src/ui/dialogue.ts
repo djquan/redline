@@ -33,6 +33,6 @@ export class Dialogue {
     this.close();
     if (!picked.check) return { chosen: { id: picked.id } };
     const by = best(picked), die = rollDie(this.rng, 20), total = die + by.skills[picked.check.skill], passed = degreeOf(die, total, picked.check.dc) >= 2;
-    return { chosen: { id: picked.id, passed, by }, note: `${by.name} rolls ${titleCase(picked.check.skill)}: ${die} ${signed(by.skills[picked.check.skill])} = ${total} against ${picked.check.dc}. ${passed ? 'Success.' : 'Failure.'}` };
+    return { chosen: { id: picked.id, passed, by }, note: `${by.name} rolls ${titleCase(picked.check.skill)}: ${die} ${signed(by.skills[picked.check.skill])} = ${total} against ${picked.check.dc}. ${passed ? `Success. ${by.name} gains a Hero Point.` : 'Failure.'}` };
   }
 }

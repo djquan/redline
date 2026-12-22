@@ -58,7 +58,7 @@ describe('a chapter can be put down and picked up', () => {
     let visits = 0, restored = 0;
     const live = (what: string) => { if (seen.length >= stopAt) throw new Error('left'); seen.push(what); };
     const d: Director = {
-      scene: async (s) => live(`scene ${s}`), say: async (_, ...lines) => live(lines[0]!), fight: async (f) => live(`fight ${f.join()}`),
+      scene: async (s) => live(`scene ${s}`), say: async (_, ...lines) => live(lines[0]!), fight: async (f) => live(`fight ${f.length}`), meet: async () => {},
       choose: async (_, line, choices) => { live(line); const c = choices.at(-1)!; return c.check ? { id: c.id, passed: true, by: { id: 'maren', name: 'Maren Holt' } as never } : { id: c.id }; },
       roam: async (spots) => { live(`roam ${spots.length}`); return spots[visits++ % spots.length]!.id; },
       flag: (f) => { flags.add(f); }, has: (f) => flags.has(f),

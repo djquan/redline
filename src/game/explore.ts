@@ -11,7 +11,7 @@ export class Explore {
   private trip = 0;
   private finish: (id: string | null) => void = () => {};
 
-  constructor(private readonly stage: Stage, private readonly grid: Grid, private readonly party: Creature[]) {}
+  constructor(private readonly stage: Stage, private readonly grid: Grid, private readonly party: Creature[], private readonly others: Creature[] = []) {}
 
   /** Lets the player wander until they reach a hotspot. Resolves with its id, or null if they leave. */
   async roam(spots: Hotspot[]): Promise<string | null> {
@@ -35,7 +35,7 @@ export class Explore {
   }
   leave() { this.finish(null); }
 
-  private routes(c: Creature, blocked: ReadonlySet<string> = new Set()) { return reachable({ grid: this.grid, from: c.pos, space: 1, budget: 2000, occupancy: (p) => (blocked.has(key(p)) ? 'block' : this.party.some((x) => x !== c && key(x.pos) === key(p)) ? 'pass' : 'free') }); }
+  private routes(c: Creature, blocked: ReadonlySet<string> = new Set()) { return reachable({ grid: this.grid, from: c.pos, space: 1, budget: 2000, occupancy: (p) => (blocked.has(key(p)) || this.others.some((x) => key(x.pos) === key(p)) ? 'block' : this.party.some((x) => x !== c && key(x.pos) === key(p)) ? 'pass' : 'free') }); }
 
   private async go(to: Pt, spot?: Hotspot) {
     const trip = ++this.trip, [lead, ...rest] = this.party as [Creature, ...Creature[]];

@@ -1,5 +1,6 @@
 import { type Ability, ABILITIES, SKILLS, SKILL_IDS, type Skill } from './core';
 import { type Attack, type Creature, freshTurn } from './creature';
+import type { Look } from './look';
 import { MONSTERS } from './data/monsters';
 import { MONSTER_LOOKS } from './data/monster-looks';
 
@@ -18,14 +19,19 @@ export function spawnMonster(id: string, instance: number, label = ''): Creature
     hp: m.hp, maxHp: m.hp, ac: m.ac, saves: { fort: m.fort, ref: m.ref, will: m.will }, perception: m.perception, initiative: m.perception, speed: m.speed, mods, skills, trained: Object.keys(m.skills) as Skill[],
     vision: m.vision, metal: false, classDc: 14 + m.level, bombBonus: 0, attacks, freeHand: true, feats: new Set(m.feats), immune: m.immune ?? [], weak: m.weak ?? {}, resist: m.resist ?? {}, items: {}, role: m.role,
     ...(m.spells ? { caster: { cantrips: m.spells.ids.filter((x) => ['ignition', 'electric-arc', 'void-warp'].includes(x)), spells: m.spells.ids.filter((x) => !['ignition', 'electric-arc', 'void-warp'].includes(x)), slots: 0, kind: 'prepared' as const, dc: m.spells.dc, attack: m.spells.attack, mod: 4, focus: 0, focusMax: 0, focusSpells: [], spent: [] } } : {}),
-    effects: [], persistent: {}, dying: 0, wounded: 0, dead: false, turn: freshTurn(0), reaction: true, loaded: {}, used: new Set(), acted: false,
+    effects: [], persistent: {}, dying: 0, wounded: 0, dead: false, turn: freshTurn(0), reaction: true, loaded: {}, used: new Set(), acted: false, heroPoints: 0,
   };
 }
 
+/** A foe in a particular fight. It can have a name and a face of its own, and it can turn up late. */
+export interface Cast { id: string; name?: string; look?: Look; round?: number }
+
 /** Numbers duplicates so the log can tell two rats apart. */
-export function spawnGroup(ids: string[]): Creature[] {
-  const seen = new Map<string, number>();
-  return ids.map((id, i) => {
+export function spawnGroup(cast: (string | Cast)[]): Creature[] {
+  const seen = new Map<string, number>(), ids = cast.map((x) => (typeof x === 'string' ? x : x.id));
+  return cast.map((x, i) => {
+    const id = ids[i]!, role = typeof x === 'string' ? undefined : x;
+    if (role?.name) return { ...spawnMonster(id, i), name: role.name, ...(role.look ? { look: role.look } : {}) };
     const n = (seen.get(id) ?? 0) + 1;
     seen.set(id, n);
     return spawnMonster(id, i, ids.filter((x) => x === id).length > 1 ? String(n) : '');

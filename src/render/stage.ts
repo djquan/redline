@@ -231,6 +231,20 @@ export class Stage {
     u.actor.root.position.copy(end);
   }
 
+  /** Marks the one the party came for. */
+  crown(id: string) { const u = this.units.get(id); if (u) (u.ring.material as THREE.MeshBasicMaterial).color.set('#ffc34a'); }
+
+  /** Runs for the far edge and is gone. */
+  async flee(id: string) {
+    const u = this.units.get(id);
+    if (!u) return;
+    const { position } = u.actor.root, to = position.clone().add(new THREE.Vector3(1, 0, -1).multiplyScalar(5)), from = position.clone();
+    u.actor.face(to.x, to.z); u.actor.walk();
+    const total = 0.8 / this.options.pace;
+    for (let t = 0; t < total;) { t += await this.nextFrame(); position.lerpVectors(from, to, t / total); u.actor.root.scale.setScalar(Math.max(0.01, 1 - Math.max(0, t / total - 0.6) * 2.5)); }
+    this.removeUnit(id);
+  }
+
   /** Over an edge, out of sight, and back up onto it. */
   async drop(id: string, over: Pt, edge: Pt) {
     const u = this.units.get(id);

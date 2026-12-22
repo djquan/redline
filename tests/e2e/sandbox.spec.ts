@@ -121,3 +121,31 @@ test('changing places doesn’t pile up graphics memory, and thinking doesn’t 
   const fps = await page.evaluate(async () => { const { render } = window.redline.stage.renderer.info; await new Promise((r) => setTimeout(r, 1000)); const from = render.frame; await new Promise((r) => setTimeout(r, 2000)); return (render.frame - from) / 2; });
   expect(fps).toBeLessThan(36);
 });
+
+test('stopping the leader ends the fight and sends the rest running', async ({ page }) => {
+  await enter(page);
+  await page.locator('[data-scene=mall]').click();
+  await page.locator('[data-goal=leader]').click();
+  await page.getByRole('button', { name: 'Fight', exact: true }).click();
+  await expect(page.locator('.end:visible')).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator('.goal')).toHaveText(/^Stop /);
+  await expect(page.locator('.line .leader')).toHaveCount(1);
+  await page.evaluate(() => { window.redline.battle!.e.get('foe-0').hp = 1; window.redline.battle!.e.get('foe-0').ac = 1; });
+  await playFight(page);
+  await expect(page.locator('.modal h2')).toHaveText('The party stands');
+});
+
+test('holding out brings in latecomers', async ({ page }) => {
+  await enter(page);
+  await page.locator('[data-scene=mall]').click();
+  await page.locator('[data-goal=hold]').click();
+  await page.getByRole('button', { name: 'Fight', exact: true }).click();
+  const end = page.locator('.end:visible'), foes = () => page.evaluate(() => { const { battle, stage } = window.redline; return [battle!.e.creatures, [...stage.units.keys()]].map((l) => l.filter((x) => (typeof x === 'string' ? x : x.id).startsWith('foe-')).length); });
+  await expect(end).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator('.goal')).toHaveText('Hold out 4 rounds');
+  expect(await foes()).toEqual([2, 2]);
+  for (let i = 0; i < 12 && (await page.evaluate(() => window.redline.battle!.e.round)) < 3; i++) { await end.waitFor({ timeout: 60_000 }); await page.keyboard.press('e'); await page.waitForTimeout(100); }
+  await end.waitFor({ timeout: 60_000 });
+  expect(await foes()).toEqual([4, 4]);
+  await expect(page.locator('.goal')).toHaveText('Hold out 2 rounds');
+});

@@ -1,12 +1,15 @@
 import { type Build, toCreature } from '../rules/character';
+import type { Carried } from '../rules/carry';
 import { SeededRng } from '../rules/core';
 import type { Creature } from '../rules/creature';
 import type { Pt } from '../rules/grid';
-import { spawnGroup } from '../rules/monster';
+import type { Goal } from '../rules/encounter';
+import { arrange } from '../rules/goals';
+import { type Cast, spawnGroup } from '../rules/monster';
 import { Sound } from '../audio/sound';
 import { Stage } from '../render/stage';
-import type { Chapter, Director } from '../story/director';
-import { journaled } from '../story/journal';
+import type { Chapter, Director, Foes } from '../story/director';
+import { journaled, luckOf } from '../story/journal';
 import { OPENING } from '../story/opening';
 import { creator } from '../ui/creator';
 import { credits } from '../ui/credits';
@@ -24,6 +27,13 @@ import { type Save, persist, save } from './store';
 import { type FightPlan, Timeline } from './timeline';
 
 class Left extends Error {}
+const punctual = (x: string | Cast) => typeof x === 'string' || (x.round ?? 1) <= 1;
+
+/** The same fight without its last ordinary foe. Null when there is nobody to spare. */
+function eased(foes: Foes, goal?: Goal): Foes | null {
+  const spare = foes.length - 1;
+  return spare < 1 || (goal?.kind === 'leader' && goal.id === `foe-${spare}`) ? null : foes.slice(0, -1);
+}
 
 /** Owns the stage and decides which screen, scene, or fight is showing. */
 export class App {
@@ -41,7 +51,9 @@ export class App {
   private time: TimeOfDay = 'night';
   private report: HTMLElement | null = null;
   private walk: Explore | null = null;
-  private setup: Setup = { scene: 'metro', time: 'night', foes: ['plague-zombie', 'zombie-shambler', 'giant-rat', 'giant-rat'] };
+  /** Foes already standing on the map, waiting for a fight to start. */
+  private met: Creature[] = [];
+  private setup: Setup = { scene: 'metro', time: 'night', foes: ['plague-zombie', 'zombie-shambler', 'giant-rat', 'giant-rat'], goal: 'slay' };
   /** Rejects when the player walks out of the story, which unwinds the chapter that is running. */
   private quit: (() => void) | null = null;
 
@@ -90,7 +102,7 @@ export class App {
 
   private async load(id: string, time?: TimeOfDay) {
     this.scene = SCENES[id]!; this.time = time ?? this.scene.times[0]!;
-    this.heroes = [];
+    this.heroes = []; this.met = [];
     this.stage.pause(false);
     this.sound.scene(id, this.time);
     await this.stage.load(this.scene, this.time);
@@ -113,17 +125,27 @@ export class App {
     await this.add(this.heroes, 'F');
   }
 
+  /** Seats foes on their side of the map. Anyone already standing there stays where they are. */
+  private placed(cast: Foes): Creature[] {
+    const foes = spawnGroup(cast), here = this.met;
+    this.met = [];
+    seat(this.scene, 'F', foes.map((f) => (f.size === 'large' ? 2 : 1)), () => this.rng.next(), this.heroes.map((c) => c.pos)).forEach((p, i) => { foes[i]!.pos = here[i]?.pos ?? p; });
+    return foes;
+  }
+  private async meet(cast: Foes) { this.met = this.placed(cast); await this.add(this.met.filter((_, i) => punctual(cast[i]!)), 'P'); for (const c of this.met) this.stage.hideRing(c.id); }
+
   /** One fight in the current scene, with the party wherever it is standing. */
-  private async fight(foeIds: string[], from: 'sandbox' | 'story'): Promise<'party' | 'foe' | null> {
-    const foes = spawnGroup(foeIds), fighting = new Set([...this.heroes, ...foes].map((c) => c.id));
-    for (const id of [...this.stage.units.keys()]) if (!fighting.has(id) || foes.some((f) => f.id === id)) this.stage.removeUnit(id);
-    seat(this.scene, 'F', foes.map((f) => (f.size === 'large' ? 2 : 1)), () => this.rng.next(), this.heroes.map((c) => c.pos)).forEach((p, i) => { foes[i]!.pos = p; });
-    for (const c of this.heroes) this.stage.showRing(c.id);
+  private async fight(cast: Foes, from: 'sandbox' | 'story', goal?: Goal): Promise<'party' | 'foe' | null> {
+    const waiting = this.met.length > 0, foes = this.placed(cast);
+    if (!waiting) for (const f of foes) this.stage.removeUnit(f.id);
+    const ready = new Set([...this.heroes, ...foes].map((c) => c.id));
+    for (const id of [...this.stage.units.keys()]) if (!ready.has(id)) this.stage.removeUnit(id);
+    for (const c of [...this.heroes, ...foes]) this.stage.showRing(c.id);
     const plan: FightPlan = {
       scene: this.scene.id, time: this.time, seed: Math.floor(this.rng.next() * 2 ** 31),
-      party: this.heroes.map((c) => ({ build: structuredClone(save.party.find((b) => b.id === c.id)!), at: { ...c.pos } })), foes: foes.map((c, i) => ({ id: foeIds[i]!, at: { ...c.pos } })),
+      party: this.heroes.map((c) => ({ build: structuredClone(save.party.find((b) => b.id === c.id)!), at: { ...c.pos }, ...(from === 'story' ? { state: this.earned(c) } : {}) })), foes: foes.map((c, i) => { const x = cast[i]!; return { ...(typeof x === 'string' ? { id: x } : x), at: { ...c.pos } }; }), ...(goal ? { goal } : {}),
     };
-    await this.add(foes, 'P');
+    await this.add(foes.filter((c, i) => !this.stage.units.has(c.id) && punctual(cast[i]!)), 'P');
     return this.play(new Timeline(plan), from);
   }
   /** Plays a fight to the end, saving after every decision so closing the page never loses one. */
@@ -170,19 +192,19 @@ export class App {
   // ---- sandbox ----
 
   private async sandboxFight() {
-    const { scene, time, foes } = this.setup;
+    const { scene, time } = this.setup;
     this.show(null);
     await this.curtain(SCENES[scene]!.place, SCENES[scene]!.name, async () => { await this.load(scene, time); await this.enter(save.party.map(toCreature)); });
-    await this.brawl(foes);
+    await this.brawl();
   }
   private async resumeSandbox() {
-    const saved = save.fight!, { scene, time, foes } = saved.plan;
-    this.setup = { scene, time, foes: foes.map((f) => f.id) };
+    const saved = save.fight!, { scene, time, foes, goal } = saved.plan;
+    this.setup = { scene, time, foes: foes.map((f) => f.id), goal: goal?.kind ?? 'slay' };
     this.show(null);
     await this.curtain(SCENES[scene]!.place, SCENES[scene]!.name, () => this.load(scene, time));
-    await this.brawl(this.setup.foes, () => this.pickUp(saved));
+    await this.brawl(() => this.pickUp(saved));
   }
-  private async brawl(foes: string[], fight = () => this.fight(foes, 'sandbox')) {
+  private async brawl(fight = () => { const { foes, goal } = arrange(this.setup.foes, this.setup.goal); return this.fight(foes, 'sandbox', goal); }) {
     const winner = await fight();
     if (!winner) { this.sandbox(); return; }
     const next = await this.ask(winner === 'party' ? 'The party stands' : 'The party falls', winner === 'party' ? 'Nothing left in here wants to argue.' : 'They fought well. The other side fought better.', [['again', 'Fight it again'], ['setup', 'Change the setup'], ['home', 'Main menu']], this.report);
@@ -197,13 +219,13 @@ export class App {
     this.offerExit('Back to setup', () => walk.leave(), ...(foes.length ? [h('button', { class: 'primary', onclick: () => { fight = true; walk.leave(); } }, 'Start the fight')] : []));
     await walk.roam([]);
     this.exit.hidden = true;
-    if (fight) await this.brawl(foes); else this.sandbox();
+    if (fight) await this.brawl(); else this.sandbox();
   }
 
   // ---- story ----
 
   private async story(fresh: boolean) {
-    if (fresh || !save.chapter) { save.chapter = OPENING[0]!.id; save.flags = []; save.trail = { flags: [], entries: [] }; if (save.fight?.from === 'story') save.fight = null; persist(); }
+    if (fresh || !save.chapter) { save.chapter = OPENING[0]!.id; save.flags = []; save.trail = { flags: [], luck: [], entries: [] }; if (save.fight?.from === 'story') save.fight = null; persist(); }
     this.show(null);
     let left = false;
     const leaving = new Promise<never>((_, no) => { this.quit = () => { left = true; this.walk?.leave(); this.dialogue.close(); no(new Left()); }; });
@@ -212,7 +234,9 @@ export class App {
     try {
       for (let i = Math.max(0, OPENING.findIndex((c) => c.id === save.chapter)); i < OPENING.length; i++) {
         const chapter = OPENING[i]!;
-        if (save.chapter !== chapter.id) { save.chapter = chapter.id; save.trail = { flags: [...save.flags], entries: [] }; persist(); }
+        if (save.chapter !== chapter.id) {
+          save.chapter = chapter.id; save.trail = { flags: [...save.flags], luck: luckOf(save.trail.entries, save.trail.luck), entries: [] }; persist();
+        }
         save.flags = [...save.trail.flags];
         await chapter.play(this.pickedUp(chapter, d));
       }
@@ -233,8 +257,14 @@ export class App {
   private pickedUp(chapter: Chapter, d: Director): Director {
     return journaled(this.titled(chapter, d), save.trail.entries, {
       heroes: () => (this.heroes.length ? this.heroes : save.party.map(toCreature)), wrote: persist,
-      restore: (id, time, at) => this.curtain(chapter.place, chapter.title, async () => { await d.scene(id, time); at?.forEach((p, i) => { const c = this.heroes[i]; if (c) { c.pos = p; this.stage.place(c.id, p); } }); if (at) this.stage.lookAtUnit(this.heroes[0]!.id); }),
+      restore: (id, time, at, foes) => this.curtain(chapter.place, chapter.title, async () => { await d.scene(id, time); at?.forEach((p, i) => { const c = this.heroes[i]; if (c) { c.pos = p; this.stage.place(c.id, p); } }); if (at) this.stage.lookAtUnit(this.heroes[0]!.id); if (foes) await d.meet(foes); }),
     });
+  }
+
+  /** Checks passed in conversation come back as Hero Points in the next fight. The Warden's flasks are extra. */
+  private earned(c: Creature): Partial<Carried> {
+    const luck = luckOf(save.trail.entries, save.trail.luck).filter((id) => id === c.id).length;
+    return { heroPoints: c.heroPoints + luck, ...(save.flags.includes('flasks') ? { items: { ...c.items, 'healing-potion': (c.items['healing-potion'] ?? 0) + 1 } } : {}) };
   }
 
   private director(leaving: Promise<never>, left: () => boolean): Director {
@@ -246,20 +276,24 @@ export class App {
       say: async (who, ...lines) => { const n = note; note = undefined; await orLeave(this.dialogue.say(who, lines, n)); },
       choose: async (who, line, choices) => { const r = await orLeave(this.dialogue.choose(who, line, choices, this.heroes)); note = r.note; return r.chosen; },
       roam: async (spots) => {
-        this.walk = new Explore(this.stage, buildGrid(this.scene), this.heroes);
+        this.walk = new Explore(this.stage, buildGrid(this.scene), this.heroes, this.met);
         const id = await orLeave(this.walk.roam(spots));
         this.walk = null;
         if (id === null) throw new Left();
         return id;
       },
-      fight: async (foes) => {
+      meet: async (foes) => { await orLeave(this.meet(foes)); },
+      fight: async (cast, goal) => {
         const start = this.heroes.map((c) => c.pos);
+        let foes = cast;
         for (;;) {
           this.exit.hidden = true;
-          const saved = save.fight?.from === 'story' ? save.fight : null, winner = await (saved ? this.pickUp(saved) : this.fight(foes, 'story'));
+          const saved = save.fight?.from === 'story' ? save.fight : null, winner = await (saved ? this.pickUp(saved) : this.fight(foes, 'story', goal));
           if (left() || !winner) throw new Left();
           if (winner === 'party') { await this.recover(); exit(); return; }
-          if (await this.ask('The party falls', 'The story isn’t finished with them. Take the fight again from the start.', [['again', 'Try again'], ['leave', 'Main menu']], this.report) === 'leave') throw new Left();
+          const lighter = eased(foes, goal), next = await this.ask('The party falls', 'The story isn’t finished with them. Take the fight again from the start.', [['again', 'Try again'], ...(lighter ? [['ease', 'Try with one fewer foe'] as [string, string]] : []), ['leave', 'Main menu']], this.report);
+          if (next === 'leave') throw new Left();
+          if (next === 'ease') foes = lighter!;
           await this.recover(start);
         }
       },

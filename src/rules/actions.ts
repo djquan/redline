@@ -16,7 +16,7 @@ export type Aim =
   | { kind: 'cone'; length: number }
   | { kind: 'emanation'; radius: number };
 
-export type ActionGroup = 'strike' | 'move' | 'class' | 'cantrip' | 'spell' | 'focus' | 'skill' | 'item' | 'defend';
+export type ActionGroup = 'strike' | 'move' | 'class' | 'cantrip' | 'spell' | 'focus' | 'skill' | 'item' | 'defend' | 'hero';
 export interface Action {
   id: string; name: string; cost: 0 | 1 | 2 | 3; group: ActionGroup; aim: Aim; desc: string; blocked: string | null;
   run: (t: ActionTarget) => Flow; preview?: (target: Creature) => Preview; badge?: string; spell?: string; attack?: Attack;
@@ -159,6 +159,9 @@ export function actionsFor(e: Encounter, c: Creature): Action[] {
   if (stuck) add({ id: 'escape', name: 'Escape', cost: 1, group: 'move', desc: 'Break free with Athletics or Acrobatics. Counts as an attack.', aim: { kind: 'none' }, run: () => escape(e, c) });
   add({ id: 'tumble', name: 'Tumble Through', cost: 1, group: 'move', desc: 'Acrobatics against Reflex to slip through a foe’s space and out the far side.', blocked: immobile || (prone && 'Stand up first'), aim: { kind: 'creature', count: 1, why: (x) => (x.side === c.side || !alive(x) ? 'Not a foe' : tumblePath(e, c, x) ? null : 'No room behind it') }, run: (x) => tumble(e, c, one(x)) });
 
+  if (c.heroPoints > 0 && !c.effects.some((x) => x.id === 'inspired')) add({ id: 'hero-point', name: 'Hero Point', cost: 0, group: 'hero', desc: 'Your next attack, skill check, or save rolls twice and keeps the better one.', aim: { kind: 'none' },
+    run: function* () { c.heroPoints--; e.apply(c, { id: 'inspired', name: 'Hero Point', source: c.id, good: true }); yield e.float(c, 'Hero Point', 'crit'); yield e.log(`${c.name} spends a Hero Point on the next roll`, 'turn'); } });
+
   // ---- skills ----
   const dcOf = (x: Creature, s: 'fort' | 'ref' | 'will') => 10 + x.saves[s] + e.mods(x, s).total;
   const skillPreview = (skill: Skill, dc: (x: Creature) => number, isAttack = false, also: (x: Creature) => string[] = () => []) => (x: Creature): Preview => {
@@ -224,7 +227,7 @@ export function* runCommand(e: Encounter, c: Creature, command: Command): Flow {
   c.turn.actions -= action.cost;
   const followUp = c.turn.followUp;
   if (action.group !== 'defend') e.drop(c, 'cover');
-  if (!['strike', 'defend'].includes(action.group) && !['hide', 'step'].includes(action.id) && !action.spell) e.reveal(c);
+  if (!['strike', 'defend', 'hero'].includes(action.group) && !['hide', 'step'].includes(action.id) && !action.spell) e.reveal(c);
   yield* action.run(command.target ?? {});
   if (c.turn.followUp === followUp) delete c.turn.followUp;
 }
