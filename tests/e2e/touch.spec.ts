@@ -171,3 +171,25 @@ test.describe('lessons', () => {
     await expect(page.locator('.lesson')).toBeHidden();
   });
 });
+
+test('a hurt friend’s card is a target for healing, and says what the spell would restore', async ({ page }) => {
+  await startFight(page);
+  await page.evaluate(() => { const { e } = window.redline.battle!; e.get('maren').hp = 3; for (const c of e.creatures) if (c.side === 'foe') { c.maxHp = c.hp = 500; c.attacks = c.attacks.map((a) => ({ ...a, bonus: -40 })); } });
+  await expect(async () => {
+    const who = await page.evaluate(() => window.redline.battle!.e.active!.id);
+    if (who !== 'brannoch') { await page.keyboard.press('e'); await page.waitForTimeout(300); }
+    expect(who).toBe('brannoch');
+    await expect(page.locator('.end:visible')).toBeVisible();
+  }).toPass({ timeout: 60_000 });
+  await page.evaluate(() => { const { e } = window.redline.battle!, at = e.get('brannoch').pos; e.get('maren').pos = { x: at.x + 1, y: at.y }; });
+  await page.getByRole('tab', { name: 'Magic' }).tap();
+  const aim = async () => { await page.locator('[data-action^="cast:heal"]').nth(1).tap(); await page.locator('.party-rail .hero').first().tap(); };
+  await aim();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.tip')).toBeHidden();
+  await aim();
+  await expect(page.locator('.tip .effect')).toContainText(/Restores/);
+  await expect(page.locator('.dossier')).toBeHidden();
+  await page.locator('.party-rail .hero').first().tap();
+  await expect.poll(() => page.evaluate(() => window.redline.battle!.e.get('maren').hp)).toBeGreaterThan(3);
+});

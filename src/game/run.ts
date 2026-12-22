@@ -3,16 +3,20 @@ import { type Carried, MOST_HERO_POINTS, carried, carry } from '../rules/carry';
 import { type Build, toCreature } from '../rules/character';
 import { type Rng, SeededRng } from '../rules/core';
 import type { Creature } from '../rules/creature';
-import { MONSTERS, type Threat, rollEncounter } from '../rules/data/monsters';
-import type { GoalKind } from '../rules/goals';
+import { MONSTERS, type MonsterDef, type Threat, budgetFor, rollEncounter, xpValue } from '../rules/data/monsters';
+import { MONSTER_LOOKS } from '../rules/data/monster-looks';
+import type { Goal } from '../rules/encounter';
+import { type GoalKind, arrange } from '../rules/goals';
+import type { Cast } from '../rules/monster';
+import type { Twist } from '../rules/twists';
 import { SCENES, type TimeOfDay } from '../world/scenes';
 import { type Tally, blank, plus } from './tally';
 
 export type Reward = { kind: 'boon'; id: string } | { kind: 'rest' } | { kind: 'supplies' } | { kind: 'end' };
-export interface Stop { scene: string; time: TimeOfDay; goal: GoalKind; threat: Threat; foes: string[]; reward: Reward }
+export interface Stop { scene: string; time: TimeOfDay; goal: GoalKind; threat: Threat; foes: string[]; twist: Twist | null; reward: Reward }
 export interface Rider { build: Build; state: Partial<Carried>; boons: string[]; }
 /** One trip down the line. Everything about the stops ahead follows from the seed and how far the party has come. */
-export interface Run { seed: number; /** Set when this is the one train everybody gets on that date. */ day: string | null; cleared: number; riders: Rider[]; /** What each hero has done all ride, by id. */ scores: Record<string, Tally>; /** The stop they are fighting at. */ at: number | null; /** A find nobody has taken yet. */ found: string | null }
+export interface Run { seed: number; /** Set when this is the one train everybody gets on that date. */ day: string | null; cleared: number; /** Places already fought in. */ been: string[]; riders: Rider[]; /** What each hero has done all ride, by id. */ scores: Record<string, Tally>; /** The stop they are fighting at. */ at: number | null; /** A find nobody has taken yet. */ found: string | null }
 
 /** A line in the logbook. `star` did the most damage, and is empty if nobody did any. */
 export interface Ride { on: string; daily: boolean; cleared: number; star: string; finds: string[] }
@@ -21,7 +25,7 @@ export const STATIONS = ['Friendship Heights', 'Tenleytown', 'Van Ness', 'Clevel
 /** The easy way and the hard way, station by station. The last one has no easy way. */
 const THREAT: [Threat, Threat][] = [['low', 'moderate'], ['low', 'moderate'], ['moderate', 'severe'], ['low', 'moderate'], ['moderate', 'severe'], ['severe', 'severe']];
 
-export const board = (party: Build[], seed: number, day: string | null = null): Run => ({ seed, day, cleared: 0, riders: party.map((build) => ({ build: structuredClone(build), state: {}, boons: [] })), scores: {}, at: null, found: null });
+export const board = (party: Build[], seed: number, day: string | null = null): Run => ({ seed, day, cleared: 0, been: [], riders: party.map((build) => ({ build: structuredClone(build), state: {}, boons: [] })), scores: {}, at: null, found: null });
 /** The date where the player is, as 2026-12-22. */
 export const dateOf = (now: Date) => [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
 export const tonight = (party: Build[], day: string) => board(party, Number(day.replaceAll('-', '')), day);
@@ -37,34 +41,59 @@ export function entry(run: Run, on: string): Ride {
 export const rider = (r: Rider): Creature => { const c = toCreature(r.build); for (const b of r.boons) BOONS[b]?.grant(c); return carry(c, r.state); };
 export const over = (run: Run) => run.cleared >= STATIONS.length;
 
+/** Where the line ends, and who has been driving. */
+const TERMINUS = 'metro';
+export const MOTORMAN = { name: 'The Motorman', look: MONSTER_LOOKS.motorman! };
+
 const pick = <T>(rng: Rng, from: readonly T[]): T => from[Math.floor(rng.next() * from.length)]!;
+
+const UNDEAD = Object.values(MONSTERS).filter((m) => m.traits.includes('undead') && m.size !== 'large').sort((a, b) => b.level - a.level);
+/** The strongest thing the Motorman can be without leaving a small party no chance. */
+const bossFor = (size: number) => UNDEAD.find((m) => xpValue(m.level, 1) <= budgetFor('severe', size) * 0.7) ?? UNDEAD.at(-1)!;
+/** Whoever is left on the last train, up to what the threat allows after the boss. */
+function crew(threat: Threat, size: number, boss: MonsterDef, rng: Rng): string[] {
+  const out: string[] = [], pool = UNDEAD.filter((m) => m.level < boss.level);
+  for (let left = budgetFor(threat, size) - xpValue(boss.level, 1); ;) {
+    const fits = pool.filter((m) => xpValue(m.level, 1) <= left);
+    if (!fits.length) return out;
+    const m = pick(rng, fits); out.push(m.id); left -= xpValue(m.level, 1);
+  }
+}
+
+/** Who turns up at a stop, and how it's won. */
+export function lineup(s: Stop): { foes: Cast[]; goal: Goal } {
+  const { foes, goal } = arrange(s.foes, s.goal);
+  return { goal, foes: s.reward.kind === 'end' ? foes.map((f, i) => (i ? f : { ...f, ...MOTORMAN, hp: Math.round(MONSTERS[f.id]!.hp * 1.5) })) : foes };
+}
 
 /** The ways on from here. */
 export function stops(run: Run): Stop[] {
   const rng = new SeededRng(run.seed + run.cleared * 7919), last = run.cleared === STATIONS.length - 1, taken = new Set(run.riders.flatMap((r) => r.boons));
-  const heroes = run.riders.map(rider), scenes = Object.values(SCENES), used = new Set<string>();
+  const heroes = run.riders.map(rider), scenes = Object.values(SCENES), used = new Set<string>([TERMINUS, ...run.been]), goals: GoalKind[] = ['slay', 'leader', 'hold'], twists: (Twist | null)[] = run.cleared && !last ? ['dark', 'wet', 'busker', null] : [];
+  const draw = <T>(from: T[], ok: (x: T) => boolean = () => true): T | undefined => { const fits = from.filter(ok); if (!fits.length) return undefined; const x = pick(rng, fits); from.splice(from.indexOf(x), 1); return x; };
   return THREAT[run.cleared]!.slice(last ? 1 : 0).map((threat, hard) => {
-    const scene = pick(rng, scenes.filter((s) => !used.has(s.id)));
+    const scene = last ? SCENES[TERMINUS]! : pick(rng, scenes.filter((s) => !used.has(s.id))), time = pick(rng, scene.times);
     used.add(scene.id);
+    if (last) { const boss = bossFor(run.riders.length); return { scene: scene.id, time, goal: 'leader', threat, foes: [boss.id, ...crew(threat, run.riders.length, boss, rng)], twist: null, reward: { kind: 'end' } }; }
     const pool = Object.values(MONSTERS).filter((m) => scene.world === 'rift' || m.world === 'both' || m.world === scene.world);
     const rolled = rollEncounter(pool, threat, run.riders.length, 1, () => rng.next()), foes = rolled.length ? rolled : [pool.reduce((a, b) => (b.level < a.level ? b : a)).id];
-    const goal: GoalKind = foes.length < 3 ? 'slay' : last ? 'leader' : pick(rng, ['slay', 'slay', 'leader', 'hold'] as const);
+    const goal: GoalKind = foes.length < 3 ? 'slay' : draw(goals)!;
     const finds = Object.keys(BOONS).filter((id) => !taken.has(id) && heroes.some((c) => BOONS[id]!.fits(c)));
-    const reward: Reward = last ? { kind: 'end' } : hard && finds.length ? { kind: 'boon', id: pick(rng, finds) } : run.cleared % 2 ? { kind: 'rest' } : { kind: 'supplies' };
-    return { scene: scene.id, time: pick(rng, scene.times), goal, threat, foes, reward };
+    const reward: Reward = hard && finds.length ? { kind: 'boon', id: pick(rng, finds) } : run.cleared % 2 ? { kind: 'rest' } : { kind: 'supplies' };
+    return { scene: scene.id, time, goal, threat, foes, twist: draw(twists, (t) => t !== 'dark' || (scene.world !== 'rift' && (scene.indoor || time !== 'day'))) ?? null, reward };
   });
 }
 
 /** After a win: everyone gets up, catches half their breath, and takes what the stop had to offer. */
 export function clear(run: Run, heroes: Creature[]) {
-  const { reward } = stops(run)[run.at!]!;
+  const { reward, scene } = stops(run)[run.at!]!;
   run.riders.forEach((r, i) => {
     const c = heroes[i]!, s = carried(c), dropped = c.dead || c.hp === 0;
     r.state = { ...s, hp: Math.max(1, Math.ceil((s.hp + c.maxHp) / 2)), wounded: s.wounded + (dropped ? 1 : 0), focus: c.caster?.focusMax ?? 0 };
     if (reward.kind === 'rest') r.state = { items: s.items, heroPoints: s.heroPoints };
     if (reward.kind === 'supplies') { r.state.items = { ...s.items, 'healing-potion': (s.items['healing-potion'] ?? 0) + 1 }; r.state.heroPoints = Math.min(MOST_HERO_POINTS, s.heroPoints + 1); }
   });
-  run.cleared++; run.at = null; run.found = reward.kind === 'boon' ? reward.id : null;
+  run.been.push(scene); run.cleared++; run.at = null; run.found = reward.kind === 'boon' ? reward.id : null;
 }
 
 export function give(run: Run, to: number) { run.riders[to]!.boons.push(run.found!); run.found = null; }

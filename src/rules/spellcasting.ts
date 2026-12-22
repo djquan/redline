@@ -1,6 +1,6 @@
-import { type DamageType, DEGREE_NAMES, type Degree, clampDegree, rollDice, signed } from './core';
+import { type DamageType, DEGREE_NAMES, type Degree, averageOf, clampDegree, rollDice, signed } from './core';
 import type { Action, ActionTarget, Aim, Preview } from './actions';
-import { odds } from './actions';
+import { inspired, odds, restores } from './actions';
 import { type Creature, type Expiry, alive, has, isUndead } from './creature';
 import { SPELLS, type Spell, type SpellForm } from './data/spells';
 import type { DamagePart, Encounter, Flow } from './encounter';
@@ -58,7 +58,7 @@ export function spellActions(e: Encounter, c: Creature, pick: Pick): Omit<Action
         id: `cast:${id}:${i}`, name: spell.name + (form.label ? ` (${form.label})` : ''), cost: actions, group: spell.focus ? 'focus' : spell.rank === 0 ? 'cantrip' : 'spell', spell: id,
         aim: aimFor(e, c, form), desc: spell.desc, badge: left === null ? '' : `×${left}`,
         blocked: silenced || (left === 0 ? (spell.focus ? 'No Focus Points' : 'None left') : null) || immune || (actions > c.turn.actions ? `Needs ${actions} action${actions > 1 ? 's' : ''}` : null),
-        ...(spell.defense ? { preview: (x: Creature) => spellPreview(e, c, spell, x) } : {}),
+        ...(spell.defense ? { preview: (x: Creature) => spellPreview(e, c, spell, form, x) } : {}), ...(effectOf(e, c, spell, form)),
         provokes: spell.traits.includes('manipulate'), run: (t) => cast(e, c, spell, form, t, pick),
       });
     }
@@ -67,7 +67,7 @@ export function spellActions(e: Encounter, c: Creature, pick: Pick): Omit<Action
   if (has(c, 'reach-spell')) shapeAction('reach', 'Reach Spell', 'Your next spell this turn has +30 feet of range.');
   if (has(c, 'widen-spell')) shapeAction('widen', 'Widen Spell', 'Your next cone or large burst this turn covers 5 more feet.');
   if (s.bonded && s.spent.length) {
-    for (const id of new Set(s.spent)) out.push({ id: `bond:${id}`, name: `Recover ${SPELLS[id]!.name}`, cost: 0, group: 'class', aim: { kind: 'none' }, desc: 'Drain your bonded item to get this spell back. Once a day.', blocked: null, run: function* () { s.bonded = false; s.spent.splice(s.spent.indexOf(id), 1); yield e.log(`${c.name} drains a bonded item and recovers ${SPELLS[id]!.name}`, 'magic'); } });
+    for (const id of new Set(s.spent)) out.push({ id: `bond:${id}`, name: `Recover ${SPELLS[id]!.name}`, cost: 0, group: 'spell', aim: { kind: 'none' }, desc: 'Drain your bonded item to get this spell back. Once a day.', blocked: null, run: function* () { s.bonded = false; s.spent.splice(s.spent.indexOf(id), 1); yield e.log(`${c.name} drains a bonded item and recovers ${SPELLS[id]!.name}`, 'magic'); } });
   }
   return out;
 }
@@ -86,6 +86,7 @@ function aimFor(e: Encounter, c: Creature, form: SpellForm): Aim {
         if (t.who === 'foe' && (x.side === c.side || !alive(x))) return 'Not a foe';
         if (t.who === 'ally' && x.side !== c.side) return 'Not a friend';
         if (t.who === 'any' && x.side !== c.side && !isUndead(x)) return 'It would heal them';
+        if (t.who === 'any' && !isUndead(x) && x.hp >= x.maxHp) return 'Unhurt';
         if (t.undeadOnly && !isUndead(x)) return 'Undead only';
         if (t.livingOnly && isUndead(x)) return 'Living only';
         if (t.who === 'foe' && c.effects.some((q) => q.id === 'pacified' && q.source === x.id)) return 'You can’t bring yourself to attack them';
@@ -96,14 +97,40 @@ function aimFor(e: Encounter, c: Creature, form: SpellForm): Aim {
   }
 }
 
+/** What a casting rolls for damage against one target. */
+function damageOf(e: Encounter, c: Creature, spell: Spell, form: SpellForm, t: Creature): { dice: string; type: DamageType }[] {
+  switch (spell.id) {
+    case 'ignition': return [{ dice: e.inReach(c, t, 5) ? '2d6' : '2d4', type: 'fire' }];
+    case 'telekinetic-projectile': return [{ dice: '2d6', type: (['bludgeoning', 'piercing', 'slashing'] as const).reduce((a, b) => ((t.weak[b] ?? 0) - (t.resist[b] ?? 0) > (t.weak[a] ?? 0) - (t.resist[a] ?? 0) ? b : a)) }];
+    case 'concordant-choir': return [{ dice: form.actions === 1 ? '1d4' : '2d4', type: 'sonic' }];
+    case 'harm': return [{ dice: has(c, 'harming-hands') ? '1d10' : '1d8', type: 'void' }];
+    case 'heal': return [{ dice: healDie(c), type: 'vitality' }];
+    case 'hand-of-the-apprentice': { const weapon = c.attacks.find((a) => a.melee && a.hand === 'main')!; return [{ dice: `${weapon.dice.replace(/[+-]\d+$/, '')}+${c.caster!.mod}`, type: e.bestType(weapon, t) }]; }
+    default: return spell.damage ?? [];
+  }
+}
+const healDie = (c: Creature) => (has(c, 'healing-hands') ? '1d10' : '1d8');
+
+/** What a casting does when nobody rolls against it. */
+function effectOf(e: Encounter, c: Creature, spell: Spell, form: SpellForm): { effect?: Action['effect'] & {} } {
+  if (spell.id === 'heal') return { effect: () => restores(healDie(c) + (form.actions === 2 ? '+8' : '')) };
+  if (spell.id === 'soothe') return { effect: () => restores('1d10+4') };
+  if (spell.defense || !spell.damage) return {};
+  const shards = spell.id === 'force-barrage' ? form.actions : 1;
+  return { effect: (x: Creature) => { const each = e.soak(x, spell.damage!.map((d) => ({ amount: averageOf(d.dice), type: d.type }))).total; return shards > 1 ? `Never misses. ${shards} shards, about ${Math.round(each)} damage each` : `Never misses. About ${Math.round(each)} damage`; } };
+}
+
 /** For saves, the odds are the target's: critical failure, failure, anything better. */
-function spellPreview(e: Encounter, c: Creature, spell: Spell, x: Creature): Preview {
-  const s = c.caster!;
+function spellPreview(e: Encounter, c: Creature, spell: Spell, form: SpellForm, x: Creature): Preview {
+  const s = c.caster!, dice = damageOf(e, c, spell, form, x);
+  const through = (n: number) => e.soak(x, dice.map((d) => ({ amount: (averageOf(d.dice) + burning(c, d.type)) * n, type: d.type }))).total;
+  const damage: Partial<Preview> = dice.length ? { damage: [through(1), through(2)] } : {};
   if (spell.defense === 'ac') {
     const map = e.mapPenalty(c, { traits: [] });
     const m = e.mods(c, 'attack', { target: x, extra: map ? [{ stat: 'attack', type: 'untyped', value: map, label: 'multiple attacks' }] : [] });
-    const ac = e.ac(x, c);
-    return { title: spell.name, kind: 'attack', bonus: s.attack + m.total, dc: ac.total, notes: [...m.used.map((q) => `${signed(q.value)} ${q.label}`), ...ac.notes.map((n) => `AC ${n}`)], odds: odds(s.attack + m.total, ac.total) };
+    const ac = e.ac(x, c), sure = c.effects.some((q) => q.id === 'sure-strike'), twice = sure || inspired(c), flat = sure ? 0 : e.flatDc(c, x), seen = flat ? (21 - flat) / 20 : 1;
+    const [crit, hit] = odds(s.attack + m.total, ac.total, twice);
+    return { title: spell.name, kind: 'attack', bonus: s.attack + m.total, dc: ac.total, ...damage, notes: [...m.used.map((q) => `${signed(q.value)} ${q.label}`), ...ac.notes.map((n) => `AC ${n}`), ...(twice ? ['rolls twice'] : []), ...(flat ? [`DC ${flat} flat check first`] : [])], odds: [crit * seen, hit * seen, 1 - (crit + hit) * seen] };
   }
   const save = spell.defense!;
   const m = e.mods(x, save, { traits: spell.traits });
@@ -115,7 +142,7 @@ function spellPreview(e: Encounter, c: Creature, spell: Spell, x: Creature): Pre
     const d = clampDegree(base + (die === 20 ? 1 : die === 1 ? -1 : 0) + (spell.traits.includes('incapacitation') && x.level > 2 ? 1 : 0));
     if (d === 0) critFail++; else if (d === 1) fail++;
   }
-  return { title: spell.name, kind: 'save', bonus, dc: s.dc, notes: m.used.map((q) => `${signed(q.value)} ${q.label}`), odds: [critFail / 20, fail / 20, 1 - (critFail + fail) / 20] };
+  return { title: spell.name, kind: 'save', bonus, dc: s.dc, ...damage, notes: m.used.map((q) => `${signed(q.value)} ${q.label}`), odds: [critFail / 20, fail / 20, 1 - (critFail + fail) / 20] };
 }
 
 function* cast(e: Encounter, c: Creature, spell: Spell, form: SpellForm, t: ActionTarget, pick: Pick): Flow {
@@ -146,7 +173,7 @@ type Handler = (x: Ctx) => Flow;
 const untilMyNextTurn = (c: Creature): Expiry => ({ when: 'start', who: c.id, turns: 1 });
 const traitsOf = (x: Ctx) => [...x.spell.traits, 'magical'];
 const burning = (c: Creature, type: DamageType) => (type === 'fire' && has(c, 'burn-it') ? 1 : 0);
-const rollParts = (x: Ctx): DamagePart[] => (x.spell.damage ?? []).map((d) => ({ amount: rollDice(x.e.rng, d.dice) + burning(x.c, d.type), type: d.type }));
+const rollParts = (x: Ctx): DamagePart[] => damageOf(x.e, x.c, x.spell, x.form, x.targets[0] ?? x.c).map((d) => ({ amount: rollDice(x.e.rng, d.dice) + burning(x.c, d.type), type: d.type }));
 const scale = (parts: DamagePart[], by: number) => parts.map((p) => ({ ...p, amount: Math.floor(p.amount * by) }));
 const persist = (t: Creature, type: DamageType, dice: string) => { if (alive(t) && !t.immune.includes(type)) t.persistent[type] ??= dice; };
 
@@ -209,16 +236,12 @@ const EFFECTS: Record<string, Handler> = {
   ignition: function* (x) {
     const t = x.targets[0]!;
     const close = x.e.inReach(x.c, t, 5);
-    const d = yield* spellAttack(x, t, [{ amount: rollDice(x.e.rng, close ? '2d6' : '2d4') + burning(x.c, 'fire'), type: 'fire' }]);
+    const d = yield* spellAttack(x, t, rollParts(x));
     if (d === 3) persist(t, 'fire', `1d${close ? 6 : 4}${burning(x.c, 'fire') ? '+1' : ''}`);
   },
   light: function* (x) { x.e.apply(x.targets[0]!, { id: 'light', name: 'Light', source: x.c.id, good: true }); },
   shield: function* (x) { x.e.apply(x.c, { id: 'shield-spell', name: 'Shield', source: x.c.id, good: true, mods: [{ stat: 'ac', type: 'circumstance', value: 1, label: 'Shield spell' }], expires: untilMyNextTurn(x.c) }); },
-  'telekinetic-projectile': function* (x) {
-    const t = x.targets[0]!;
-    const type = (['bludgeoning', 'piercing', 'slashing'] as const).reduce((a, b) => ((t.weak[b] ?? 0) - (t.resist[b] ?? 0) > (t.weak[a] ?? 0) - (t.resist[a] ?? 0) ? b : a));
-    yield* spellAttack(x, t, [{ amount: rollDice(x.e.rng, '2d6'), type }]);
-  },
+  'telekinetic-projectile': attack(),
   'vitality-lash': basic(function* (x, t, d) { if (d === 0) yield* x.e.afflict(t, 'enfeebled', 1, x.c, untilMyNextTurn(x.c)); }),
   'void-warp': basic(function* (x, t, d) { if (d === 0) yield* x.e.afflict(t, 'enfeebled', 1, x.c, untilMyNextTurn(x.c)); }),
 
@@ -233,7 +256,7 @@ const EFFECTS: Record<string, Handler> = {
     if (d < 2 && !x.e.immuneTo(t, 'mental')) x.e.apply(t, { id: 'commanded', name: 'Commanded', source: x.c.id, note: x.form.label!, expires: { when: 'end', who: t.id, turns: d === 0 ? 3 : 1 } });
   },
   'concordant-choir': function* (x) {
-    const parts: DamagePart[] = [{ amount: rollDice(x.e.rng, x.form.actions === 1 ? '1d4' : '2d4'), type: 'sonic' }];
+    const parts = rollParts(x);
     for (const t of x.targets) { const d = yield* x.e.save(t, 'fort', x.dc, traitsOf(x), x.c); if (d < 3) yield* x.e.harm(t, scale(parts, RESIST_DEGREE[d]), x.c, { crit: d === 0, magical: true }); }
   },
   'dizzying-colors': save(function* (x, t, d) {
@@ -256,12 +279,11 @@ const EFFECTS: Record<string, Handler> = {
     for (const [t, parts] of each) yield* x.e.harm(t, parts, x.c, { magical: true });
   },
   grease: function* (x) {
-    x.e.grease.push({ cells: new Set(x.cells.map(key)), dc: x.dc });
-    for (const p of x.cells) x.e.grid.at(p)!.difficult ??= 'grease';
+    x.e.slicken(x.cells, x.dc);
     for (const t of x.targets) yield* x.e.slip(t, x.dc);
   },
   harm: function* (x) {
-    const parts: DamagePart[] = [{ amount: rollDice(x.e.rng, has(x.c, 'harming-hands') ? '1d10' : '1d8'), type: 'void' }];
+    const parts = rollParts(x);
     for (const t of x.targets) {
       if (isUndead(t)) { if (t.side === x.c.side) yield* mend(x, t, parts[0]!.amount); continue; }
       const d = yield* x.e.save(t, 'fort', x.dc, traitsOf(x), x.c);
@@ -269,7 +291,7 @@ const EFFECTS: Record<string, Handler> = {
     }
   },
   heal: function* (x) {
-    const amount = rollDice(x.e.rng, has(x.c, 'healing-hands') ? '1d10' : '1d8');
+    const amount = rollDice(x.e.rng, healDie(x.c));
     for (const t of x.targets) {
       if (!isUndead(t)) { if (t.side === x.c.side) yield* mend(x, t, amount + (x.form.actions === 2 ? 8 : 0)); continue; }
       const d = yield* x.e.save(t, 'fort', x.dc, traitsOf(x), x.c);
@@ -328,11 +350,7 @@ const EFFECTS: Record<string, Handler> = {
     else x.e.apply(t, { id: 'pacified', name: 'Pacified', source: x.c.id, expires: untilMyNextTurn(x.c) });
     if (d === 0) yield* x.e.afflict(t, 'stunned', 1, x.c);
   }),
-  'hand-of-the-apprentice': function* (x) {
-    const weapon = x.c.attacks.find((a) => a.melee && a.hand === 'main')!;
-    const t = x.targets[0]!;
-    yield* spellAttack(x, t, [{ amount: rollDice(x.e.rng, weapon.dice.replace(/[+-]\d+$/, '')) + x.c.caster!.mod, type: x.e.bestType(weapon, t) }]);
-  },
+  'hand-of-the-apprentice': attack(),
   'healers-blessing': function* (x) { x.e.apply(x.targets[0]!, { id: 'healers-blessing', name: 'Healer’s Blessing', source: x.c.id, good: true }); },
   'fire-ray': attack(function* (x, t, d) { if (d > 0) x.e.apply(t, { id: 'scorched', name: 'Burning ground', source: x.c.id, note: key(t.pos) }); }),
   'weapon-surge': function* (x) { x.e.apply(x.c, { id: 'weapon-surge', name: 'Weapon Surge', source: x.c.id, good: true, expires: untilMyNextTurn(x.c) }); },

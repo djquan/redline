@@ -51,9 +51,28 @@ test('leaving a fight goes back to the setup', async ({ page }) => {
   await page.getByRole('button', { name: 'Fight', exact: true }).click();
   await expect(page.locator('.end')).toBeVisible({ timeout: 60_000 });
   await page.getByRole('button', { name: 'Leave fight' }).click();
-  await page.getByRole('button', { name: 'Leave', exact: true }).click();
+  await page.getByRole('button', { name: 'Save and leave' }).click();
   await expect(page.getByRole('heading', { name: 'Sandbox' })).toBeVisible();
   await expect(page.locator('.hud')).toBeHidden();
+  await page.getByRole('button', { name: 'Main menu' }).click();
+  await page.getByRole('button', { name: /^Back to the fight/ }).click();
+  await expect(page.locator('.end:visible')).toBeVisible({ timeout: 60_000 });
+});
+
+test('starting a fight over puts everyone back where they began, unhurt', async ({ page }) => {
+  await enter(page);
+  await page.getByRole('button', { name: 'Fight', exact: true }).click();
+  await expect(page.locator('.end:visible')).toBeVisible({ timeout: 60_000 });
+  await page.keyboard.press('e');
+  await expect.poll(() => page.evaluate(() => window.redline.battle!.line.answers.length)).toBeGreaterThan(0);
+  await expect(page.locator('.end:visible')).toBeVisible({ timeout: 60_000 });
+  const starts = await page.evaluate(() => window.redline.battle!.line.plan.party.map((p) => p.at));
+  await page.getByRole('button', { name: 'Leave fight' }).click();
+  await page.getByRole('button', { name: 'Start the fight over' }).click();
+  await expect.poll(() => page.evaluate(() => window.redline.battle?.line.answers.length)).toBe(0);
+  await expect(page.locator('.end:visible')).toBeVisible({ timeout: 60_000 });
+  expect(await page.evaluate(() => window.redline.heroes.length)).toBe(4);
+  expect(await page.evaluate(() => window.redline.battle!.line.plan.party.map((p) => p.at))).toEqual(starts);
 });
 
 test('the party walks where you click, then fights from there', async ({ page }) => {
@@ -62,8 +81,8 @@ test('the party walks where you click, then fights from there', async ({ page })
   await page.getByRole('button', { name: 'Walk around' }).click();
   await expect(page.getByRole('button', { name: 'Start the fight' })).toBeVisible({ timeout: 30_000 });
   const from = await page.evaluate(() => ({ ...window.redline.heroes[0]!.pos }));
-  await clickSquare(page, { x: from.x + 3, y: from.y });
-  await expect.poll(() => page.evaluate(() => window.redline.heroes[0]!.pos)).toEqual({ x: from.x + 3, y: from.y });
+  await clickSquare(page, { x: from.x - 3, y: from.y });
+  await expect.poll(() => page.evaluate(() => window.redline.heroes[0]!.pos)).toEqual({ x: from.x - 3, y: from.y });
   await page.getByRole('button', { name: 'Start the fight' }).click();
   await expect(page.locator('.end:visible').first()).toBeVisible({ timeout: 60_000 });
 });
@@ -148,12 +167,12 @@ test('holding out brings in latecomers', async ({ page }) => {
   await page.getByRole('button', { name: 'Fight', exact: true }).click();
   const end = page.locator('.end:visible'), foes = () => page.evaluate(() => { const { battle, stage } = window.redline; return [battle!.e.creatures, [...stage.units.keys()]].map((l) => l.filter((x) => (typeof x === 'string' ? x : x.id).startsWith('foe-')).length); });
   await expect(end).toBeVisible({ timeout: 60_000 });
-  await expect(page.locator('.goal')).toHaveText('Hold out 4 rounds');
+  await expect(page.locator('.goal')).toHaveText('Hold out 5 rounds');
   expect(await foes()).toEqual([2, 2]);
   for (let i = 0; i < 12 && (await page.evaluate(() => window.redline.battle!.e.round)) < 3; i++) { await end.waitFor({ timeout: 60_000 }); await page.keyboard.press('e'); await page.waitForTimeout(100); }
   await end.waitFor({ timeout: 60_000 });
   expect(await foes()).toEqual([4, 4]);
-  await expect(page.locator('.goal')).toHaveText('Hold out 2 rounds');
+  await expect(page.locator('.goal')).toHaveText('Hold out 3 rounds');
 });
 
 test('music plays under a fight, and has its own off switch', async ({ page }) => {

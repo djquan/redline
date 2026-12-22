@@ -28,6 +28,7 @@ function feature(kind: Look['features'][number], look: Look): THREE.Object3D {
   if (kind === 'beard') { put(new THREE.SphereGeometry(0.34, 10, 8), hair, 0, 0.1, 0.33, 0, 0, 0, [1, 1, 0.55]); put(new THREE.ConeGeometry(0.27, 0.62, 8), hair, 0, -0.24, 0.36, Math.PI - 0.12); }
   if (kind === 'tie') { const silk = new THREE.MeshStandardMaterial({ color: look.accent }); put(new THREE.BoxGeometry(0.13, 0.5, 0.04), silk, 0, 0.1, 0.36); put(new THREE.BoxGeometry(0.16, 0.12, 0.06), silk, 0, 0.36, 0.33); }
   if (kind === 'satchel') put(new THREE.BoxGeometry(0.2, 0.4, 0.5), new THREE.MeshStandardMaterial({ color: '#4a2c1a' }), -0.48, -0.25, 0);
+  if (kind === 'cap') { const felt = new THREE.MeshStandardMaterial({ color: look.cloth, roughness: 0.7 }), brass = new THREE.MeshStandardMaterial({ color: look.accent, metalness: 0.6, roughness: 0.35 }); put(new THREE.CylinderGeometry(0.66, 0.56, 0.26, 16), felt, 0, 0.98, 0); put(new THREE.CylinderGeometry(0.575, 0.575, 0.1, 16), brass, 0, 0.83, 0); put(new THREE.CylinderGeometry(0.4, 0.4, 0.05, 16), felt, 0, 0.8, 0.42, 0.2); }
   if (kind === 'glow') put(new THREE.SphereGeometry(0.5, 12, 10), new THREE.MeshBasicMaterial({ color: look.accent, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false }), 0, 0.4, 0, 0, 0, 0, [1.4, 1.4, 1.4]);
   return g;
 }

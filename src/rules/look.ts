@@ -4,7 +4,7 @@ export type BodyModel = 'Knight' | 'Barbarian' | 'Mage' | 'Rogue' | 'Rogue_Hoode
 export interface Look {
   body: BodyModel | 'wolf' | 'rat' | 'ooze' | 'imp';
   skin: string; hair: string; cloth: string; accent: string; scale: number; headgear: boolean; cape: boolean;
-  features: ('ears' | 'goblin-ears' | 'tusks' | 'beard' | 'horns' | 'glow' | 'tie' | 'satchel')[]; tint?: string;
+  features: ('ears' | 'goblin-ears' | 'tusks' | 'beard' | 'horns' | 'glow' | 'tie' | 'satchel' | 'cap')[]; tint?: string;
 }
 
 export const SKINS = ['#f6c9a4', '#e0a878', '#c08552', '#8d5a36', '#5c3a26', '#3d271c'];

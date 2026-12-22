@@ -6,10 +6,11 @@ import type { Creature } from '../rules/creature';
 import { type Answer, type Ask, Encounter, type Flow, type GameEvent, type Goal } from '../rules/encounter';
 import type { Pt } from '../rules/grid';
 import { type Cast, spawnGroup } from '../rules/monster';
+import { type Twist, twist } from '../rules/twists';
 import { SCENES, type TimeOfDay, buildGrid, lightingFor } from '../world/scenes';
 
 /** Everything that decides how a fight starts. */
-export interface FightPlan { scene: string; time: TimeOfDay; seed: number; party: { build: Build; at: Pt; state?: Partial<Carried>; boons?: string[] }[]; foes: (Cast & { at: Pt })[]; goal?: Goal }
+export interface FightPlan { scene: string; time: TimeOfDay; seed: number; party: { build: Build; at: Pt; state?: Partial<Carried>; boons?: string[] }[]; foes: (Cast & { at: Pt })[]; goal?: Goal; twist?: Twist }
 /** A fight in progress. `mark` is where the dice stood at the last decision, which shows whether a replay came out the same. */
 export interface SavedFight { plan: FightPlan; answers: Answer[]; mark: number }
 
@@ -52,9 +53,10 @@ export class Timeline {
     const foes = spawnGroup(plan.foes).map((c, i) => Object.assign(c, { pos: { ...plan.foes[i]!.at } }));
     const scene = SCENES[plan.scene]!;
     const roundOf = (i: number) => plan.foes[i]!.round ?? 1;
-    this.e = new Encounter(buildGrid(scene), [...party, ...foes.filter((_, i) => roundOf(i) <= 1)], this.rng, lightingFor(scene, plan.time), {
+    this.e = new Encounter(buildGrid(scene), [...party, ...foes.filter((_, i) => roundOf(i) <= 1)], this.rng, plan.twist === 'dark' ? { dim: true, lamps: [] } : lightingFor(scene, plan.time), {
       ...(plan.goal ? { goal: plan.goal } : {}), late: foes.flatMap((c, i) => (roundOf(i) > 1 ? [{ c, round: roundOf(i) }] : [])),
     });
+    if (plan.twist) twist(this.e, plan.twist);
     this.flow = this.e.run();
     this.advance();
     for (let i = 0; i < keep;) {

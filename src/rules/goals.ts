@@ -6,9 +6,9 @@ export type GoalKind = Goal['kind'];
 export const GOALS: Record<GoalKind, { name: string; about: string }> = {
   slay: { name: 'Clear them out', about: 'Drop everyone. The last of a big group may run.' },
   leader: { name: 'Stop the leader', about: 'The fight ends when the strongest foe falls.' },
-  hold: { name: 'Hold out', about: 'Last four rounds. Half of them arrive late.' },
+  hold: { name: 'Hold out', about: 'Last five rounds. Half of them arrive late.' },
 };
-const HOLD_ROUNDS = 4;
+const HOLD_ROUNDS = 5;
 
 /** Turns a list of foes into a fight with a way to win it. The leader comes first; late arrivals come last. */
 export function arrange(ids: string[], kind: GoalKind): { foes: Cast[]; goal: Goal } {

@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { actionsFor, odds, strikePreview } from '../../src/rules/actions';
+import { decide } from '../../src/rules/ai';
 import { SeededRng } from '../../src/rules/core';
 import { condition } from '../../src/rules/creature';
 import { LoadedDice, act, arena, d20, drive, foe, hero } from './harness';
@@ -58,6 +59,35 @@ describe('strikes', () => {
       if (result.degree >= 2) landed++;
     }
     expect(landed / 4000).toBeCloseTo(expected, 1);
+  });
+  test('the damage it promises is what hits and criticals really do', () => {
+    const rng = new SeededRng(9), seen: Record<string, [number, number]> = {};
+    for (const [who, target] of [['pip', 'zombie-shambler'], ['maren', 'skeleton-guard'], ['maren', 'orc-scrapper']] as const) for (const kind of ['hit', 'crit'] as const) {
+      let total = 0, n = 0, promised = 0;
+      for (let i = 0; i < 6000; i++) {
+        const c = hero(who), o = foe(target), e = arena([[c, 5, 5], [o, 6, 5]], rng), attack = c.attacks[0]!;
+        o.hp = o.maxHp = 500; o.reaction = false;
+        promised = strikePreview(e, c, attack, o).damage![kind === 'hit' ? 0 : 1];
+        const { result } = drive(e.strike(c, attack, o));
+        if (result.degree === (kind === 'hit' ? 2 : 3)) { total += result.dealt; n++; }
+      }
+      seen[`${who} ${target} ${kind}`] = [promised, total / n];
+    }
+    for (const [what, [promised, real]] of Object.entries(seen)) expect(Math.abs(promised - real), `${what}: promised ${promised}, dealt ${real}`).toBeLessThan(0.75);
+  });
+  test('a Hero Point in hand counts toward the odds', () => {
+    expect(odds(9, 18, true)[2]).toBeCloseTo(0.4 ** 2);
+    const m = hero('maren'), o = foe('orc-veteran'), e = arena([[m, 5, 5], [o, 6, 5]]), before = strikePreview(e, m, m.attacks[0]!, o).odds[2];
+    act(e, m, 'hero-point');
+    expect(strikePreview(e, m, m.attacks[0]!, o).odds[2]).toBeCloseTo(before ** 2);
+  });
+  test('Sudden Charge shows the odds from where the charge ends', () => {
+    const m = hero('maren'), o = foe('orc-veteran'), e = arena([[m, 2, 5], [o, 9, 5]]);
+    m.feats.add('sudden-charge');
+    const charge = actionsFor(e, m).find((a) => a.id === 'sudden-charge')!, p = charge.preview!(o);
+    expect(m.pos).toEqual({ x: 2, y: 5 });
+    m.pos = { x: 8, y: 5 };
+    expect(p.odds).toEqual(strikePreview(e, m, m.attacks[0]!, o).odds);
   });
   test('out of reach, friendly, and fallen targets are refused', () => {
     const m = hero('maren'), p = hero('pip'), o = foe('orc-scrapper');
@@ -308,5 +338,28 @@ describe('spells', () => {
     const e = arena([[w, 5, 5], [o, 7, 5]], new SeededRng(12));
     for (let y = 0; y < 20; y++) Object.assign(e.grid.at({ x: 6, y })!, { blocked: true, sight: true });
     act(e, w, 'cast:breathe-fire:0', { point: { x: 9, y: 5 } }); expect(o.hp).toBe(o.maxHp);
+  });
+});
+
+describe('healing', () => {
+  const heal = (e: ReturnType<typeof arena>, c: ReturnType<typeof hero>, cost: number) => actionsFor(e, c).find((a) => a.spell === 'heal' && a.cost === cost)!;
+  test('says what it restores, and refuses anyone unhurt', () => {
+    const o = hero('brannoch'), m = hero('maren'), e = arena([[o, 5, 5], [m, 6, 5]]), spell = heal(e, o, 2);
+    if (spell.aim.kind !== 'creature') throw new Error('Heal should pick a target');
+    expect(spell.aim.why(m)).toBe('Unhurt');
+    m.hp = 3;
+    expect(spell.aim.why(m)).toBeNull(); expect(spell.effect!(m)).toMatch(/^Restores 1d(8|10)\+8, about 1[23]$/); expect(heal(e, o, 1).effect!(m)).not.toContain('+8');
+  });
+});
+
+describe('the first round', () => {
+  test('foes leave a wounded hero alone until that hero has had a turn', () => {
+    const w = hero('maren'), p = hero('pip'), a = foe('orc-scrapper'), e = arena([[a, 5, 5], [w, 6, 5], [p, 4, 5]]);
+    p.hp = 4;
+    const target = () => decide(e, a).target?.creatures?.[0];
+    e.round = 1;
+    expect(target()).toBe(w.id);
+    p.acted = true;
+    expect(target()).toBe(p.id);
   });
 });

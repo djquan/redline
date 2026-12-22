@@ -16,9 +16,9 @@ export function sheet(b: Build): HTMLElement {
   return h('div', { class: 'sheet' },
     portraitOf(b, 'full'),
     h('h2', {}, b.name || 'Unnamed'), h('p', { class: 'sub' }, `${tagline(b)}, ${sub.name}. ${BACKGROUNDS[b.background]!.name}.`),
-    h('dl', { class: 'vitals' }, row('HP', c.maxHp), row('AC', c.ac), row('Speed', c.speed), row('Perception', signed(c.perception))),
+    h('dl', { class: 'vitals' }, row('HP', c.maxHp), row('AC', c.ac), row('Speed', c.speed), row('To hit', signed(Math.max(...c.attacks.map((a) => a.bonus), c.caster?.attack ?? -Infinity)))),
     h('dl', { class: 'abilities' }, ABILITIES.map((a) => h('div', { title: ABILITY_NAMES[a] }, h('dt', {}, a), h('dd', {}, signed(mods[a]))))),
-    h('dl', { class: 'rows' }, (['fort', 'ref', 'will'] as const).map((s) => row(SAVE_NAMES[s], signed(c.saves[s]))), ...c.attacks.filter((a) => a.hand !== 'body' || c.attacks.length === 1).map((a) => row(a.name, `${signed(a.bonus)}, ${a.dice}`)), c.caster ? row('Spell DC', c.caster.dc) : null),
+    h('dl', { class: 'rows' }, row('Perception', signed(c.perception)), ...(['fort', 'ref', 'will'] as const).map((s) => row(SAVE_NAMES[s], signed(c.saves[s]))), ...c.attacks.filter((a) => a.hand !== 'body' || c.attacks.length === 1).map((a) => row(a.name, `${signed(a.bonus)}, ${a.dice}`)), c.caster ? row('Spell DC', c.caster.dc) : null),
     h('p', { class: 'small' }, h('b', {}, 'Skills '), SKILL_IDS.filter((s) => c.trained.includes(s)).map((s) => `${titleCase(s)} ${signed(c.skills[s])}`).join(', ')),
     c.caster ? h('p', { class: 'small' }, h('b', {}, 'Spells '), [...new Set([...c.caster.spells, ...(c.caster.font ? [c.caster.font.spell] : []), ...c.caster.focusSpells, ...c.caster.cantrips])].map((s) => SPELLS[s]!.name).join(', ')) : null);
 }

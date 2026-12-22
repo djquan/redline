@@ -27,6 +27,13 @@ describe.each(Object.values(SCENES).map((s) => [s.name, s] as const))('%s', (_, 
     const party = spawnPoints(s, 'party');
     expect(party.filter((p) => walks.has(key(p))).length).toBeGreaterThan(party.length / 2);
   });
+  test('the two sides start about a stride and a half apart', () => {
+    const rng = new SeededRng(11), gaps = Array.from({ length: 80 }, () => {
+      const party = seat(s, 'party', [1, 1, 1, 1], () => rng.next()), foes = seat(s, 'foes', [1, 1, 1, 1], () => rng.next(), party);
+      return Math.min(...party.flatMap((p) => foes.map((f) => Math.max(Math.abs(p.x - f.x), Math.abs(p.y - f.y)))));
+    });
+    expect(Math.min(...gaps)).toBeGreaterThanOrEqual(4); expect(gaps.reduce((a, b) => a + b) / gaps.length).toBeLessThan(8.5);
+  });
   test('seating never stacks bodies', () => {
     const rng = new SeededRng(3);
     for (let i = 0; i < 40; i++) {

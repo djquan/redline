@@ -24,6 +24,7 @@ const INDOOR: Record<string, Mood> = {
 const RIFT: Mood = { sky: '#120a1e', fog: '#1a0f2a', hemi: ['#bba6ec', '#453560', 1.8], sun: ['#b9a0ff', 1.3, [-10, 24, 14]], lamps: 46, exposure: 1.15 };
 
 export type Tint = 'move' | 'far' | 'reach' | 'danger' | 'aid' | 'path' | 'hover';
+const SLICK_MOST = 160;
 const TINTS: Record<Tint, [string, number]> = { move: ['#5fb4ff', 0.24], far: ['#ffd27a', 0.17], reach: ['#ffd27a', 0.26], danger: ['#ff4b4b', 0.36], aid: ['#7be0a0', 0.32], path: ['#cfe4ff', 0.42], hover: ['#ffffff', 0.2] };
 
 interface Unit { actor: Actor; ring: THREE.Mesh; proxy: THREE.Mesh; plate: HTMLElement; fill: HTMLElement; pointer: HTMLElement; space: number; side: 'party' | 'foe' }
@@ -31,8 +32,10 @@ interface Tall { object: THREE.Object3D; materials: THREE.Material[]; x: number;
 
 type Body = Pick<Creature, 'id' | 'look' | 'pos' | 'size' | 'side' | 'hp' | 'maxHp' | 'attacks' | 'shield'>;
 export interface StageOptions { quality: 'high' | 'low'; pace: number }
-export interface Insets { top: number; right: number; bottom: number; left: number }
-export interface Aimed { cell: Pt | null; unit: string | null; x: number; y: number; touch: boolean }
+/** `sill` is how high a passing note reaches from the bottom. Arrows stay above it, and the camera ignores it so nothing moves under a finger. */
+export interface Insets { top: number; right: number; bottom: number; left: number; sill?: number }
+/** Where the player is pointing. `named` means they picked the unit by its portrait, so nothing else can be meant. */
+export interface Aimed { cell: Pt | null; unit: string | null; x: number; y: number; touch: boolean; named?: boolean }
 
 /** Owns the canvas: camera, lights, props, bodies, highlights. Knows nothing about rules or turns. */
 export class Stage {
@@ -73,6 +76,7 @@ export class Stage {
   /** When the player last did something. */
   private touched = 0;
   private tremor = 0;
+  private readonly slick = new THREE.InstancedMesh(new THREE.PlaneGeometry(UNIT * 1.2, UNIT * 1.2).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: puddleTexture(), transparent: true, depthWrite: false }), SLICK_MOST);
   private readonly still = matchMedia('(prefers-reduced-motion: reduce)');
   private generation = 0;
 
@@ -91,6 +95,7 @@ export class Stage {
       mesh.count = 0; mesh.frustumCulled = false; mesh.renderOrder = 2;
       this.cells.set(t, mesh); this.world.add(mesh);
     }
+    this.slick.count = 0; this.slick.frustumCulled = false; this.slick.renderOrder = 1; this.world.add(this.slick);
     this.bindInput();
     new ResizeObserver(() => this.resize()).observe(host);
     this.resize();
@@ -99,21 +104,23 @@ export class Stage {
 
   // ---- scene ----
 
-  async load(scene: Scene, time: TimeOfDay) {
+  /** `dark` puts the lamps out. */
+  async load(scene: Scene, time: TimeOfDay, dark = false) {
     const mine = ++this.generation;
     this.clear();
     this.bounds = { w: scene.map[0]!.length, h: scene.map.length };
     const mood = scene.world === 'rift' ? RIFT : scene.indoor ? INDOOR[scene.id]! : OUTDOOR[time];
     this.world.background = new THREE.Color(mood.sky);
     this.renderer.toneMappingExposure = mood.exposure;
-    this.set.add(new THREE.HemisphereLight(...mood.hemi));
+    const sky = new THREE.HemisphereLight(...mood.hemi); this.set.add(sky);
     const sun = new THREE.DirectionalLight(mood.sun[0], mood.sun[1]);
     const cx = this.bounds.w * UNIT / 2, cz = this.bounds.h * UNIT / 2;
     sun.position.set(cx + mood.sun[2][0], mood.sun[2][1], cz + mood.sun[2][2]); sun.target.position.set(cx, 0, cz);
+    if (dark) { sky.intensity *= 0.5; sun.intensity *= 0.35; sun.color.lerp(new THREE.Color('#7f9bd8'), 0.6); }
     sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.05;
     const s = Math.max(cx, cz) * 1.25; Object.assign(sun.shadow.camera, { left: -s, right: s, top: s, bottom: -s, near: 1, far: 90 });
     this.set.add(sun, sun.target);
-    if (mood.lamps) for (const [i, l] of scene.lamps.entries()) {
+    if (mood.lamps && !dark) for (const [i, l] of scene.lamps.entries()) {
       const light = new THREE.PointLight(l.color, mood.lamps * l.power, 15, 1.7);
       light.position.set(l.x * UNIT, l.height, l.y * UNIT); this.set.add(light);
       this.flicker.push({ light, base: light.intensity, seed: i * 1.7 });
@@ -180,7 +187,7 @@ export class Stage {
     for (const u of this.units.values()) release(u.actor.root);
     release(this.set);
     for (const id of [...this.units.keys()]) this.removeUnit(id);
-    this.clearMarkers(); this.set.clear(); this.talls = []; this.flicker = []; this.movers = []; this.paint({});
+    this.clearMarkers(); this.set.clear(); this.talls = []; this.flicker = []; this.movers = []; this.paint({}); this.slicken([]);
     this.overlay.replaceChildren(); this.tactical(false);
   }
 
@@ -239,7 +246,14 @@ export class Stage {
   }
 
   /** Marks the one the party came for. */
-  crown(id: string) { const u = this.units.get(id); if (u) (u.ring.material as THREE.MeshBasicMaterial).color.set('#ffc34a'); }
+  crown(id: string) { const u = this.units.get(id); if (u) { (u.ring.material as THREE.MeshBasicMaterial).color.set('#ffc34a'); u.pointer.classList.add('leader'); } }
+
+  /** Shows which ground is slippery. */
+  slicken(cells: Pt[]) {
+    const m = new THREE.Matrix4();
+    cells.slice(0, SLICK_MOST).forEach((p, i) => { m.setPosition((p.x + 0.5) * UNIT, 0.035, (p.y + 0.5) * UNIT); this.slick.setMatrixAt(i, m); });
+    this.slick.count = Math.min(SLICK_MOST, cells.length); this.slick.instanceMatrix.needsUpdate = true;
+  }
 
   /** Runs for the far edge and is gone. */
   async flee(id: string) {
@@ -311,7 +325,7 @@ export class Stage {
   keepInView(id: string) {
     const u = this.units.get(id);
     if (!u) return;
-    const p = this.project(u.actor.root.position.clone()), i = this.insets, w = this.host.clientWidth - i.left - i.right, h = this.host.clientHeight - i.top - i.bottom;
+    const p = this.project(u.actor.root.position.clone()), i = this.insets, w = this.host.clientWidth - i.left - i.right, h = this.host.clientHeight - i.top - Math.max(i.bottom, i.sill ?? 0);
     const x = (p.x - i.left) / w, y = (p.y - i.top) / h;
     if (x < 0.2 || x > 0.8 || y < 0.2 || y > 0.85) this.lookAtUnit(id);
   }
@@ -456,7 +470,7 @@ export class Stage {
 
   /** An arrow at the edge of the map toward a foe who isn't on it. */
   private point(u: Unit) {
-    const p = this.project(u.actor.root.position.clone().setY(0.8)), i = this.insets, left = i.left + 26, right = this.host.clientWidth - i.right - 26, top = i.top + 62, bottom = this.host.clientHeight - i.bottom - 26;
+    const p = this.project(u.actor.root.position.clone().setY(0.8)), i = this.insets, left = i.left + 26, right = this.host.clientWidth - i.right - 26, top = i.top + 62, bottom = this.host.clientHeight - Math.max(i.bottom, i.sill ?? 0) - 26;
     const x = Math.max(left, Math.min(right, p.x)), y = Math.max(top, Math.min(bottom, p.y)), away = Math.hypot(p.x - x, p.y - y) > 20;
     u.pointer.hidden = !away || !u.ring.visible || u.plate.classList.contains('gone');
     if (away) u.pointer.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -50%) rotate(${Math.atan2(p.y - y, p.x - x).toFixed(2)}rad)`;
@@ -481,6 +495,16 @@ const PITCH = 0.66;
 const CAMERA_OFFSET = new THREE.Vector3(Math.cos(PITCH) * Math.SQRT1_2, Math.sin(PITCH), Math.cos(PITCH) * Math.SQRT1_2).multiplyScalar(90);
 
 let halo: THREE.Texture | undefined;
+/** A shiny spill, in gray and white so it can't be mistaken for a square to move to. */
+function puddleTexture() {
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d')!, pool = g.createRadialGradient(64, 64, 10, 64, 64, 62);
+  pool.addColorStop(0, '#e6eef250'); pool.addColorStop(0.78, '#d3dde240'); pool.addColorStop(0.9, '#ffffff70'); pool.addColorStop(1, '#ffffff00');
+  g.fillStyle = pool; g.fillRect(0, 0, 128, 128);
+  g.strokeStyle = '#ffffffd0'; g.lineWidth = 4; g.lineCap = 'round';
+  for (const [x, y, r] of [[52, 58, 26], [78, 80, 18]] as const) { g.beginPath(); g.arc(x, y, r, Math.PI * 1.05, Math.PI * 1.55); g.stroke(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
 function haloTexture() {
   if (halo) return halo;
   const c = document.createElement('canvas'); c.width = c.height = 128;

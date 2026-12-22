@@ -4,15 +4,16 @@ import type { Carried } from '../rules/carry';
 import { SeededRng } from '../rules/core';
 import type { Creature } from '../rules/creature';
 import type { Pt } from '../rules/grid';
-import type { Goal } from '../rules/encounter';
+import type { Encounter, Goal } from '../rules/encounter';
 import { arrange } from '../rules/goals';
+import { TWISTS, type Twist } from '../rules/twists';
 import { type Cast, spawnGroup } from '../rules/monster';
 import { Sound } from '../audio/sound';
 import { Stage } from '../render/stage';
 import type { Chapter, Director, Foes } from '../story/director';
 import { journaled, luckOf } from '../story/journal';
 import { OPENING } from '../story/opening';
-import { line } from '../ui/line';
+import { REWARDS, line } from '../ui/line';
 import { creator } from '../ui/creator';
 import { credits } from '../ui/credits';
 import { Dialogue } from '../ui/dialogue';
@@ -27,11 +28,13 @@ import { SCENES, type Scene, type TimeOfDay, buildGrid, seat } from '../world/sc
 import { Battle } from './battle';
 import { Explore } from './explore';
 import { RIDES_KEPT, type Venue, persist, save } from './store';
-import { type Rider, type Run, STATIONS, board, clear, dateOf, entry, give, over, reckon, rider, scoreOf, stops, tonight } from './run';
+import { MOTORMAN, type Rider, type Run, STATIONS, board, clear, dateOf, entry, give, lineup, over, reckon, rider, scoreOf, stops, tonight } from './run';
 import type { Tally } from './tally';
 import { type FightPlan, type SavedFight, Timeline } from './timeline';
 
 class Left extends Error {}
+/** What the party is told when a fight is won, depending on what it took to win. */
+const won = ({ goal, creatures }: Encounter) => (goal.kind === 'leader' ? `${creatures.find((c) => c.id === goal.id)!.name} is down, and nobody else wants the job.` : goal.kind === 'hold' ? 'You’re still standing, and whatever is left of them has seen enough.' : 'Nothing left in here wants to argue.');
 const punctual = (x: string | Cast) => typeof x === 'string' || (x.round ?? 1) <= 1;
 
 /** The same fight without its last ordinary foe. Null when there is nobody to spare. */
@@ -55,6 +58,9 @@ export class App {
   private scene: Scene = SCENES.rift!;
   private time: TimeOfDay = 'night';
   private report: HTMLElement | null = null;
+  private victory = '';
+  /** Whether the fight on screen should begin again once it stops. */
+  private again = false;
   /** What each hero did in the last fight. */
   private tallies = new Map<string, Tally>();
   private walk: Explore | null = null;
@@ -112,15 +118,17 @@ export class App {
 
   // ---- places and people ----
 
-  private async load(id: string, time?: TimeOfDay) {
+  private async load(id: string, time?: TimeOfDay, dark = false) {
     this.scene = SCENES[id]!; this.time = time ?? this.scene.times[0]!;
     this.heroes = []; this.met = [];
     this.stage.pause(false);
     this.sound.scene(id, this.time); this.sound.mood('calm');
-    await this.stage.load(this.scene, this.time);
+    await this.stage.load(this.scene, this.time, dark);
   }
   private async enter(who: Creature[]) {
-    seat(this.scene, 'party', who.map(() => 1), () => this.rng.next()).forEach((p, i) => { who[i]!.pos = p; });
+    const [foes] = seat(this.scene, 'foes', [1], () => 0.5), gap = (p: Pt) => Math.hypot(p.x - foes!.x, p.y - foes!.y), sturdy = (c: Creature) => c.maxHp + c.ac * 2;
+    const spots = seat(this.scene, 'party', who.map(() => 1), () => this.rng.next()).sort((a, b) => gap(a) - gap(b));
+    [...who].sort((a, b) => sturdy(b) - sturdy(a)).forEach((c, i) => { c.pos = spots[i]!; });
     this.heroes = who;
     await this.add(who, 'foes');
   }
@@ -148,7 +156,7 @@ export class App {
   private async meet(cast: Foes) { this.met = this.placed(cast); await this.add(this.met.filter((_, i) => punctual(cast[i]!)), 'party'); for (const c of this.met) this.stage.hideRing(c.id); this.stage.survey(this.met[0]!.pos); }
 
   /** One fight in the current scene, with the party wherever it is standing. */
-  private async fight(cast: Foes, from: Venue, goal?: Goal, crew: Rider[] = save.party.map((build) => ({ build, state: {}, boons: [] }))): Promise<'party' | 'foe' | null> {
+  private async fight(cast: Foes, from: Venue, goal?: Goal, crew: Rider[] = save.party.map((build) => ({ build, state: {}, boons: [] })), twist: Twist | null = null): Promise<'party' | 'foe' | null> {
     const waiting = this.met.length > 0, foes = this.placed(cast);
     if (!waiting) for (const f of foes) this.stage.removeUnit(f.id);
     const ready = new Set([...this.heroes, ...foes].map((c) => c.id));
@@ -156,18 +164,19 @@ export class App {
     for (const c of [...this.heroes, ...foes]) this.stage.showRing(c.id);
     const plan: FightPlan = {
       scene: this.scene.id, time: this.time, seed: Math.floor(this.rng.next() * 2 ** 31),
-      party: this.heroes.map((c) => { const r = crew.find((x) => x.build.id === c.id)!; return { ...structuredClone(r), at: { ...c.pos } }; }), foes: foes.map((c, i) => { const x = cast[i]!; return { ...(typeof x === 'string' ? { id: x } : x), at: { ...c.pos } }; }), ...(goal ? { goal } : {}),
+      party: this.heroes.map((c) => { const r = crew.find((x) => x.build.id === c.id)!; return { ...structuredClone(r), at: { ...c.pos } }; }), foes: foes.map((c, i) => { const x = cast[i]!; return { ...(typeof x === 'string' ? { id: x } : x), at: { ...c.pos } }; }), ...(goal ? { goal } : {}), ...(twist ? { twist } : {}),
     };
     await this.add(foes.filter((c, i) => !this.stage.units.has(c.id) && punctual(cast[i]!)), 'party');
     return this.play(new Timeline(plan), from);
   }
-  /** Plays a fight to the end, saving after every decision so closing the page never loses one. */
+  /** Plays a fight to the end, saving after every decision so closing the page never loses one. A fight the player walks out of stays saved. */
   private async play(line: Timeline, from: Venue): Promise<'party' | 'foe' | null> {
     const keep = () => { save.fights[from] = line.save(); persist(); };
     keep();
     this.battle = new Battle(this.stage, this.hud, line, save.settings, this.sound, save.taught, keep);
     const winner = await this.battle.run();
-    delete save.fights[from]; persist();
+    if (this.again) { this.again = false; return this.play(new Timeline({ ...line.plan, seed: Math.floor(this.rng.next() * 2 ** 31) }), from); }
+    if (winner) { delete save.fights[from]; persist(); this.victory = won(line.e); }
     this.heroes = line.heroes;
     this.report = winner && this.scorecard(this.battle); this.tallies = this.battle.tallies;
     this.battle = null;
@@ -187,7 +196,13 @@ export class App {
   }
 
   private async askToLeave() {
-    if (await this.ask('Leave the fight?', 'You’ll lose this fight’s progress. Closing the page doesn’t, so you can stop any time.', [['stay', 'Keep fighting'], ['go', 'Leave']]) === 'go') { this.quit?.(); this.battle?.abandon(); }
+    const riding = !!save.run && this.battle?.line.plan === save.fights.run?.plan;
+    const x = await this.ask('Leave the fight?', 'It’s saved after every move, so it will be here when you come back.', [['stay', 'Keep fighting'], ['go', 'Save and leave'], riding ? ['quit', 'Give up the run'] : ['again', 'Start the fight over']]);
+    if (x === 'stay') return;
+    if (x === 'again') this.again = true;
+    if (x === 'go') this.quit?.();
+    if (x === 'quit') this.disembark();
+    this.battle?.abandon();
   }
 
   private offerExit(label: string, go: () => void, ...more: HTMLElement[]) { this.exit.replaceChildren(h('button', { onclick: go }, label), ...more); this.exit.hidden = false; }
@@ -217,7 +232,7 @@ export class App {
   private async brawl(fight = () => { const { foes, goal } = arrange(this.setup.foes, this.setup.goal); return this.fight(foes, 'sandbox', goal); }) {
     const winner = await fight();
     if (!winner) { this.sandbox(); return; }
-    const next = await this.ask(winner === 'party' ? 'The party stands' : 'The party falls', winner === 'party' ? 'Nothing left in here wants to argue.' : 'They fought well. The other side fought better.', [['again', 'Fight it again'], ['setup', 'Change the setup'], ['home', 'Main menu']], this.report);
+    const next = await this.ask(winner === 'party' ? 'The party stands' : 'The party falls', winner === 'party' ? this.victory : 'They fought well. The other side fought better.', [['again', 'Fight it again'], ['setup', 'Change the setup'], ['home', 'Main menu']], this.report);
     if (next === 'again') await this.sandboxFight(); else if (next === 'setup') this.sandbox(); else await this.home();
   }
   private async wander() {
@@ -241,24 +256,41 @@ export class App {
     this.show(line(run, {
       choose: save.run ? null : (x) => this.line(x), rides: save.rides,
       back: () => void this.home(), ride: (stop) => void this.ride(run, stop), give: (to) => { give(run, to); persist(); this.line(); },
-      quit: save.run && (() => void this.ask('Give up the run?', 'The party goes home, and the next run starts from the first stop.', [['stay', 'Keep going'], ['quit', 'Give up']]).then((x) => { if (x === 'quit') { save.run = null; persist(); void this.home(); } })),
+      quit: save.run && (() => void this.ask('Give up the run?', 'The party goes home, and the next run starts from the first stop.', [['stay', 'Keep going'], ['quit', 'Give up']]).then((x) => { if (x === 'quit') { this.disembark(); void this.home(); } })),
     }), true);
   }
+  /** Ends the ride and writes it in the logbook. */
+  private disembark() {
+    const run = save.run!;
+    save.run = null; delete save.fights.run;
+    save.rides = [entry(run, run.day ?? dateOf(new Date())), ...save.rides].slice(0, RIDES_KEPT);
+    persist();
+  }
   private async ride(run: Run, at: number) {
-    const saved = save.fights.run, stop = stops(run)[at]!, scene = SCENES[stop.scene]!;
+    const saved = save.fights.run, stop = stops(run)[at]!, scene = SCENES[saved?.plan.scene ?? stop.scene]!;
     run.at = at; save.run = run;
     this.show(null);
-    await this.curtain(STATIONS[run.cleared]!, scene.name, async () => { await this.load(stop.scene, stop.time); if (!saved) await this.enter(run.riders.map(rider)); });
-    const { foes, goal } = arrange(stop.foes, stop.goal), winner = await (saved ? this.pickUp(saved, 'run') : this.fight(foes, 'run', goal, run.riders));
-    if (!winner) { this.line(); return; }
+    const { foes, goal } = lineup(stop), twist = saved ? saved.plan.twist ?? null : stop.twist, final = stop.reward.kind === 'end';
+    await this.curtain(`${STATIONS[run.cleared]!}${twist ? `. ${TWISTS[twist].name}` : ''}`, scene.name, async () => { await this.load(scene.id, saved?.plan.time ?? stop.time, twist === 'dark'); if (!saved) await this.enter(run.riders.map(rider)); });
+    if (final && !saved) {
+      await this.meet(foes);
+      await this.dialogue.say(MOTORMAN, ['Tickets, please.', 'No? Five stops I’ve carried you, and not one of you asked who was driving.', 'This train has never once gone back empty. Take your seats.']);
+    }
+    const winner = await (saved ? this.pickUp(saved, 'run') : this.fight(foes, 'run', goal, run.riders, twist));
+    if (!winner) { if (save.run) await this.home(); else this.line(); return; }
     const last = STATIONS[run.cleared]!;
     reckon(run, this.tallies);
     if (winner === 'party') clear(run, this.heroes);
     save.farthest = Math.max(save.farthest, run.cleared);
     const done = winner === 'foe' || over(run);
-    if (done) { save.run = null; save.rides = [entry(run, run.day ?? dateOf(new Date())), ...save.rides].slice(0, RIDES_KEPT); }
-    persist();
-    if (!done) { await this.ask('The party stands', 'The doors are holding for you.', [['on', 'Back aboard']], this.report); this.line(); return; }
+    if (done) this.disembark(); else persist();
+    const { reward } = stop;
+    if (!done) { await this.ask('The party stands', reward.kind === 'boon' ? `${this.victory} There’s something on the bench worth keeping.` : `${this.victory} ${REWARDS[reward.kind][2]}`, [['on', 'Back aboard']], this.report); this.line(); return; }
+    if (winner === 'party') {
+      const star = this.heroes.reduce((a, b) => (scoreOf(run, b.id).damage > scoreOf(run, a.id).damage ? b : a));
+      await this.dialogue.say(MOTORMAN, ['Well. End of the line, then.', 'Somebody has to drive it back.']);
+      await this.dialogue.say(null, [`${star.name} picks the cap up off the platform, turns it over once, and hangs it on the gatepost.`, 'Behind you the train closes its doors by itself and goes home with nobody aboard. Upstairs, it’s getting light.']);
+    }
     const next = await this.ask(winner === 'party' ? 'End of the line' : `Off the train at ${last}`, winner === 'party' ? 'Six stops, and everyone who got on got off. The train goes dark behind you.' : `${run.cleared} of ${STATIONS.length} stops cleared. The next train is always the last one.`, [['again', 'Ride again'], ['home', 'Main menu']], ledger('The whole ride', run.riders.map((r) => ({ look: r.build.look, name: r.build.name, tally: scoreOf(run, r.build.id), note: r.boons.map((b) => BOONS[b]!.name).join(', ') }))));
     if (next === 'again') this.line(run.day !== null); else await this.home();
   }

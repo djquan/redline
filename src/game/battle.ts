@@ -38,6 +38,7 @@ export class Battle {
   private culprit: string | null = null;
   readonly tallies = new Map<string, Tally>();
   rounds = 0;
+  private wetted = 0;
   /** How many decisions to keep if the player takes back the move they just made. Null once it can't be undone. */
   private undoTo: number | null = null;
   /** Where the dice stood when that move was made. */
@@ -46,6 +47,9 @@ export class Battle {
   /** `changed` runs after every decision, so the fight can be saved. */
   constructor(private readonly stage: Stage, private readonly hud: Hud, readonly line: Timeline, private readonly settings: Settings, private readonly sound: Sound, private readonly taught: string[], private readonly changed: () => void) {}
   get e() { return this.line.e; }
+
+  /** Keeps the slippery ground on the map in step with the rules. */
+  private wet() { const { grease } = this.e; if (grease.length === this.wetted) return; this.wetted = grease.length; this.stage.slicken(grease.flatMap((g) => [...g.cells].map((k) => { const [x, y] = k.split(',').map(Number); return { x: x!, y: y! }; }))); }
 
   /** Ends the fight early. `run` then resolves with null. */
   abandon() { this.abandoned = true; this.wake?.(); }
@@ -59,7 +63,7 @@ export class Battle {
     while (!this.abandoned) {
       const { step } = line;
       if ('winner' in step) { winner = step.winner; break; }
-      if ('event' in step) { this.note(step.event); await this.show(step.event); line.proceed(); continue; }
+      if ('event' in step) { this.note(step.event); await this.show(step.event); line.proceed(); this.wet(); continue; }
       this.settle(); stage.haste = 1;
       const { ask } = step, c = this.e.get(ask.id);
       if (line.mark !== this.undoMark) this.undoTo = null;
@@ -90,7 +94,7 @@ export class Battle {
     for (const id of [...stage.units.keys()]) if (!here.has(id)) stage.removeUnit(id);
     for (const c of this.e.creatures) { this.tallies.set(c.id, blank()); if (!stage.units.has(c.id)) await stage.addUnit(c); }
     if (this.e.goal.kind === 'leader') stage.crown(this.e.goal.id);
-    hud.begin(this.e);
+    hud.begin(this.e); this.wetted = -1; this.wet();
     for (const ev of events) this.note(ev);
     for (const c of this.e.creatures) {
       const actor = stage.units.get(c.id)?.actor;
@@ -167,7 +171,7 @@ export class Battle {
       case 'dodge': actor(ev.id)?.once('Dodge_Backward'); sound.play('miss'); stage.float(ev.id, 'Miss', 'info'); return stage.wait(0.4);
       case 'hurt': {
         const at = stage.middle(ev.id);
-        if (this.march?.id === ev.id) this.march = null;
+        if (this.march?.id === ev.id) { if (key(e.get(ev.id).pos) !== key(this.march.to)) hud.log(`${e.get(ev.id).name} stops, hurt, short of where they were headed`, 'bad'); this.march = null; stage.float(ev.id, 'Stopped', 'bad'); }
         if (ev.amount > 0) { sound.hit(ev.type, ev.crit); stage.shake(ev.crit ? 0.34 : Math.min(0.16, ev.amount / 90)); actor(ev.id)?.once('Hit_A'); stage.effects.sparks(at, DAMAGE_COLOR[ev.type], ev.crit ? 34 : 18, ev.crit ? 6 : 4); if (ev.crit) { stage.effects.flash(at, '#ffffff', 3.4, 0.25); stage.hold(0.09); } if (ev.crit) buzz(35, 40, 60); else if (e.get(ev.id).side === 'party') buzz(30); }
         stage.float(ev.id, ev.amount ? `${ev.amount}${ev.crit ? '!' : ''}` : 'No damage', ev.crit ? 'crit' : ev.amount ? 'hurt' : 'info');
         this.refresh(ev.id);
@@ -216,7 +220,7 @@ export class Battle {
     const { stage, hud, e } = this;
     const actions = actionsFor(e, c);
     stage.keepInView(c.id);
-    if (this.settings.autoEnd && this.undoTo === null && c.turn.actions === 0 && !actions.some((a) => a.cost === 0 && !a.blocked && a.group !== 'hero')) return Promise.resolve({ action: 'end' });
+    if (this.settings.autoEnd && this.undoTo === null && c.turn.actions === 0) return Promise.resolve({ action: 'end' });
     const stride = actions.find((a) => a.id === 'stride')!;
     if (this.march?.id === c.id && !stride.blocked) {
       const legs = e.journey(c, this.march.to, c.turn.actions);
@@ -232,11 +236,12 @@ export class Battle {
       let selected: Action | null = null, chosen: string[] = [], hover: Aimed = { cell: null, unit: null, x: 0, y: 0, touch: false }, armed: string | null = null;
       const lesson = this.settings.lessons ? lessonFor(e, c, this.taught) : null;
       if (lesson) { this.taught.push(lesson); hud.teach({ title: LESSONS[lesson]!.title, text: LESSONS[lesson]!.text(hud.touch) }); }
-      const finish = (command: Command | 'undo') => { stage.paint({}); hud.tip(null); hud.teach(null); hud.actions(c, [], null, () => {}); resolve(command); };
+      const finish = (command: Command | 'undo') => { hud.onPick = () => false; stage.paint({}); hud.tip(null); hud.teach(null); hud.actions(c, [], null, () => {}); resolve(command); };
       this.wake = () => finish({ action: 'end' });
       const commit = (a: Action, target: ActionTarget = {}) => { if (aimed(e, c, a, target)) finish({ action: a.id, target }); };
       /** A body can stand in front of another square. Whoever the current action can reach wins, then an open square over a friend. */
       const unitAt = (p: Aimed) => {
+        if (p.named) return e.get(p.unit!);
         const reach = selected?.aim;
         if (p.touch && armed) { const again = stage.nearest(p, 34, (x) => x === armed); if (again) return e.get(again); }
         if (p.touch && reach?.kind === 'creature') { const id = stage.nearest(p, 48, (x) => { const t = e.creatures.find((y) => y.id === x); return !!t && reach.why(t) === null; }); if (id) return e.get(id); }
@@ -267,14 +272,14 @@ export class Battle {
           if (!a && over && over !== c) {
             const s = over.side === 'foe' && alive(over) ? bestStrike(over) : undefined;
             const why = s && s.aim.kind === 'creature' ? (s.blocked ?? s.aim.why(over)) : null;
-            hud.creatureTip(over, hover, s && !why ? s.preview!(over) : null, why, s?.provokes && !why ? warn() : []);
+            hud.creatureTip(over, hover, { preview: s && !why ? s.preview!(over) : null, why, warn: s?.provokes && !why ? warn() : [] });
             groups.danger = s && !why ? e.cells(over) : [];
           }
         } else if (a.aim.kind === 'creature') {
           const aim = a.aim, legal = e.creatures.filter((x) => aim.why(x) === null);
           groups[a.group === 'item' || (a.spell && SPELLS[a.spell]!.beneficial) || a.id === 'battle-medicine' ? 'aid' : 'reach'] = legal.flatMap((x) => e.cells(x));
           groups.danger = chosen.flatMap((id) => e.cells(e.get(id)));
-          if (over) hud.creatureTip(over, hover, aim.why(over) === null ? (a.preview?.(over) ?? null) : null, aim.why(over), a.provokes ? warn() : []); else hud.tip(null);
+          if (over) { const why = aim.why(over), rolled = over.side !== c.side && a.preview; hud.creatureTip(over, hover, { preview: !why && rolled ? rolled(over) : null, effect: !why && !rolled ? a.effect?.(over) : undefined, why, warn: a.provokes ? warn() : [] }); } else hud.tip(null);
         } else if (a.aim.kind !== 'none') {
           const point = a.aim.kind === 'emanation' ? c.pos : at ?? undefined, ok = point && aimed(e, c, a, { point });
           const cells = ok ? areaCells(e, c, a.aim, point) : [];
@@ -309,7 +314,7 @@ export class Battle {
         if (a && (a.blocked || idle(a))) return;
         if (a?.aim.kind === 'none') { commit(a); return; }
         selected = a && selected?.id === a.id ? null : a;
-        chosen = []; armed = null; hover = { ...hover, cell: null, unit: null };
+        chosen = []; armed = null; hover = { ...hover, cell: null, unit: null, named: false };
         controls();
         repaint();
         if (selected && hud.touch) hud.tip({ x: 0, y: 0, title: selected.name, lines: [selected.desc], warn: selected.provokes ? warn() : [] });
@@ -327,6 +332,7 @@ export class Battle {
         return p.cell && aimed(e, c, a, { point: p.cell }) ? a.name : null;
       };
 
+      hud.onPick = (x, at) => { if (selected?.aim.kind !== 'creature') return false; stage.onClick({ ...at, cell: null, unit: x.id, named: true }, 0); return true; };
       stage.onHover = (p) => { hover = p; repaint(); };
       stage.onClick = (p, button) => {
         hover = p;

@@ -1,10 +1,10 @@
 import { describe, expect, test } from 'vitest';
-import { STATIONS, board, clear, dateOf, entry, give, over, reckon, rider, scoreOf, stops, tonight } from '../../src/game/run';
+import { MOTORMAN, STATIONS, board, clear, dateOf, entry, give, lineup, over, reckon, rider, scoreOf, stops, tonight } from '../../src/game/run';
 import { Timeline } from '../../src/game/timeline';
 import { actionsFor } from '../../src/rules/actions';
 import { BOONS } from '../../src/rules/boons';
 import { MOST_HERO_POINTS } from '../../src/rules/carry';
-import { MONSTERS } from '../../src/rules/data/monsters';
+import { MONSTERS, threatOf, xpValue } from '../../src/rules/data/monsters';
 import { PREMADES } from '../../src/rules/premades';
 import { SCENES } from '../../src/world/scenes';
 import { arena, foe } from './harness';
@@ -21,6 +21,33 @@ describe('the stops', () => {
       expect(new Set(ways.map((s) => s.scene)).size).toBe(ways.length);
       for (const s of ways) { expect(s.foes.length).toBeGreaterThan(0); expect(s.foes.every((f) => MONSTERS[f])).toBe(true); expect(SCENES[s.scene]!.times).toContain(s.time); expect(s.reward.kind === 'end').toBe(last); }
       if (!last) expect(ways[1]!.reward.kind).toBe('boon');
+    }
+  });
+});
+
+describe('a whole ride', () => {
+  test.each([1, 2, 4])('never repeats a place, and gives the two ways on different goals and twists, for a party of %i', (size) => {
+    for (const seed of seeds) {
+      const run = board(party.slice(0, size), seed), places: string[] = [];
+      while (!over(run)) {
+        const ways = stops(run), [a, b] = ways;
+        for (const s of ways) if (s.twist === 'dark') expect(SCENES[s.scene]!.indoor || s.time !== 'day').toBe(true);
+        if (b && a!.foes.length > 2 && b.foes.length > 2) expect(a!.goal).not.toBe(b.goal);
+        if (b && a!.twist) expect(a!.twist).not.toBe(b.twist);
+        if (!run.cleared) expect(ways.every((s) => s.twist === null)).toBe(true);
+        run.at = seed % ways.length; places.push(ways[run.at]!.scene);
+        clear(run, run.riders.map(rider)); run.found = null;
+      }
+      expect(new Set(places).size).toBe(STATIONS.length);
+    }
+  });
+  test.each([1, 2, 4])('ends with the Motorman, tougher than what he was, and never past what a party of %i can take', (size) => {
+    for (const seed of seeds) {
+      const stop = stops({ ...board(party.slice(0, size), seed), cleared: STATIONS.length - 1 })[0]!, { foes, goal } = lineup(stop);
+      expect(foes[0]).toMatchObject(MOTORMAN);
+      expect(foes[0]!.hp).toBeGreaterThan(MONSTERS[foes[0]!.id]!.hp);
+      expect(goal).toEqual({ kind: 'leader', id: 'foe-0' });
+      expect(threatOf(foes.reduce((t, f) => t + xpValue(MONSTERS[f.id]!.level, 1), 0), size)).toMatch(/moderate|severe/);
     }
   });
 });

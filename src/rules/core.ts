@@ -48,12 +48,15 @@ export function parseDice(formula: string): Dice {
   return { count: 0, faces: 0, bonus: flat };
 }
 
-export function rollDice(rng: Rng, formula: string): number {
-  const d = parseDice(formula);
+export const averageDice = (d: Dice) => (d.count * (d.faces + 1)) / 2 + d.bonus;
+export const averageOf = (formula: string) => averageDice(parseDice(formula));
+
+export function rollParsed(rng: Rng, d: Dice): number {
   let total = d.bonus;
   for (let i = 0; i < d.count; i++) total += rollDie(rng, d.faces);
   return total;
 }
+export const rollDice = (rng: Rng, formula: string) => rollParsed(rng, parseDice(formula));
 
 export type Degree = 0 | 1 | 2 | 3;
 export const DEGREE_NAMES = ['critical failure', 'failure', 'success', 'critical success'] as const;

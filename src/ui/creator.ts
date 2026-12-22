@@ -46,7 +46,7 @@ export function creator(start: Build | null, done: (b: Build | null) => void): H
     Class: () => {
       const c = CLASSES[b.cls]!;
       return [
-        group('Class', '', ...Object.values(CLASSES).map((x) => card(x, { on: x.id === b.cls, key: x.id, meta: `${x.hp} HP a level`, pick: () => set((n) => { n.cls = x.id; n.keyAbility = x.keys[0]!; n.subclass = ''; n.classFeats = []; }, { regear: true, restyle: true }) }))),
+        group('Class', '', ...Object.values(CLASSES).map((x) => card(x, { on: x.id === b.cls, key: x.id, meta: `${x.hp} HP a level`, pick: () => set((n) => { n.cls = x.id; n.keyAbility = x.keys[0]!; n.subclass = ''; n.classFeats = []; n.ancestryBoosts = []; n.freeBoosts = []; n.backgroundBoosts = [n.keyAbility, n.keyAbility]; }, { regear: true, restyle: true }) }))),
         group('You start with', '', ...c.features.map((x) => h('div', { class: 'card fixed' }, h('b', {}, x.name), h('span', {}, x.desc)))),
         one(c.subclassLabel, c.subclasses, b.subclass, (n, id) => { n.subclass = id; }), c.second ? one(c.second.label, c.second.options, b.second, (n, id) => { n.second = id; }) : null,
         b.cls === 'cleric' ? one('Deity', Object.values(DEITIES), b.deity, (n, id) => { n.deity = id; }) : null,

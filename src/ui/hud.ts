@@ -10,6 +10,8 @@ import { conditionWords, traitWords } from './words';
 
 interface Tip { x: number; y: number; title: string; lines: string[]; warn?: string[] }
 interface TurnControls { hint: string | null; end: () => void; undo: (() => void) | null; delay: (() => void) | null; confirm: [label: string, go: (() => void) | null] | null; idle: (a: Action) => string | null }
+/** Kept clear under the action on small screens, because a preview will land there after the first tap. */
+const NOTE_ROOM = 84;
 const goalText = (e: Encounter): string | null => {
   const { goal } = e;
   if (goal.kind === 'leader') return `Stop ${e.get(goal.id).name.replace(/^The /, 'the ')}`;
@@ -65,6 +67,8 @@ export class Hud {
   private tab: Tab = 'attack';
   private hotkeys = new Map<string, () => void>();
   onLook: (id: string) => void = () => {};
+  /** Offers a portrait as a target. Returns false when nobody is being picked, and then it opens their card. */
+  onPick: (c: Creature, at: { x: number; y: number; touch: boolean }) => boolean = () => false;
   /** Told how much of each edge the panels cover, whenever that changes. */
   onLayout: (i: Insets) => void = () => {};
   /** Whether the player last used a finger. Fingers get a docked preview and a button instead of a tooltip. */
@@ -77,7 +81,7 @@ export class Hud {
     this.root.classList.toggle('touch', matchMedia('(pointer: coarse)').matches);
     this.logBox.addEventListener('click', () => { this.logBox.classList.toggle('open'); this.logBox.scrollTop = this.logBox.scrollHeight; });
     const watch = new ResizeObserver(() => this.measure());
-    for (const x of [this.root, this.bar, this.party, this.top]) watch.observe(x);
+    for (const x of [this.root, this.bar, this.party, this.top, this.logBox, this.lessonBox, this.tipBox]) watch.observe(x);
     addEventListener('keydown', (ev) => {
       if (this.root.hidden || ev.repeat || ev.target instanceof HTMLInputElement) return;
       const run = this.hotkeys.get(ev.key.toLowerCase());
@@ -104,13 +108,14 @@ export class Hud {
     const goal = goalText(e), leader = e.goal.kind === 'leader' ? e.goal.id : null;
     this.goal.hidden = !goal; this.goal.textContent = goal;
     const stops = e.order.length ? e.order : e.creatures;
-    this.line.replaceChildren(...stops.filter((c) => !c.dead || c.side === 'party').map((c) => h('li', { class: `${c.side}${c === e.active ? ' here' : ''}${c.id === leader ? ' leader' : ''}${alive(c) ? '' : ' down'}`, title: c.name, onclick: () => this.look(c) }, h('span', { class: 'stop' }, this.faceOf('line', c)), h('b', {}, c.name))));
-    this.party.replaceChildren(...e.creatures.filter((c) => c.side === 'party').map((c) => h('button', { class: `hero${c === e.active ? ' here' : ''}${c.dead ? ' dead' : c.hp ? '' : ' down'}`, 'data-more': conditionsOf(c).length > 1 ? `+${conditionsOf(c).length - 1}` : null, onclick: () => this.look(c) },
+    this.line.replaceChildren(...stops.filter((c) => !c.dead || c.side === 'party').map((c) => h('li', { class: `${c.side}${c === e.active ? ' here' : ''}${c.id === leader ? ' leader' : ''}${alive(c) ? '' : ' down'}`, title: c.name, onclick: (ev: MouseEvent) => this.look(c, ev) }, h('span', { class: 'stop' }, this.faceOf('line', c)), h('b', {}, c.name))));
+    this.party.replaceChildren(...e.creatures.filter((c) => c.side === 'party').map((c) => h('button', { class: `hero${c === e.active ? ' here' : ''}${c.dead ? ' dead' : c.hp ? '' : ' down'}`, 'data-more': conditionsOf(c).length > 1 ? `+${conditionsOf(c).length - 1}` : null, onclick: (ev: MouseEvent) => this.look(c, ev) },
       this.faceOf('rail', c), h('span', { class: 'who' }, h('b', {}, c.name), h('span', { class: 'hp', style: `--hp:${c.hp / c.maxHp}` }, c.dead ? 'Dead' : `${c.hp} / ${c.maxHp}`), h('span', { class: 'tags' }, conditionsOf(c).map((x) => h('i', { class: x.good ? 'good' : 'bad', title: x.about }, x.label)))))));
   }
 
   /** Shows where someone is and everything worth knowing about them. Asking twice puts it away. */
-  private look(c: Creature) {
+  private look(c: Creature, ev: MouseEvent) {
+    if (this.onPick(c, { x: ev.clientX, y: ev.clientY, touch: this.touch })) return;
     this.onLook(c.id);
     if (!this.card.hidden && this.card.dataset.id === c.id) { this.card.hidden = true; return; }
     const row = (label: string, value: string | number) => h('div', {}, h('dt', {}, label), h('dd', {}, value));
@@ -139,7 +144,8 @@ export class Hud {
     const bar = this.bar.getBoundingClientRect(), party = this.party.getBoundingClientRect(), top = this.top.getBoundingClientRect(), css = getComputedStyle(this.root);
     this.root.style.setProperty('--lift', `${innerHeight - bar.top}px`);
     const side = css.getPropertyValue('--dock').trim() === 'right', strip = css.getPropertyValue('--party').trim() === 'strip';
-    this.onLayout({ top: strip ? party.bottom : top.bottom - 20, left: strip ? 0 : party.right, right: side ? innerWidth - bar.left : 0, bottom: side ? 0 : innerHeight - bar.top });
+    const log = this.logBox.getBoundingClientRect(), notes = [this.lessonBox, ...(this.touch ? [this.tipBox] : [])].map((x) => x.getBoundingClientRect()).filter((r) => r.height);
+    this.onLayout({ top: !strip ? top.bottom - 20 : side || this.logBox.classList.contains('open') || !log.height ? party.bottom : log.bottom, left: strip ? 0 : party.right, right: side ? innerWidth - bar.left : 0, bottom: (side ? 0 : innerHeight - bar.top) + (strip && this.touch ? NOTE_ROOM : 0), sill: Math.max(0, ...notes.map((r) => innerHeight - r.top)) });
   }
 
   /** Puts a button on the docked preview that does what a second tap would. */
@@ -157,11 +163,13 @@ export class Hud {
     const w = this.tipBox.offsetWidth, tall = this.tipBox.offsetHeight;
     this.tipBox.style.setProperty('--x', `${Math.min(innerWidth - w - 12, x + 20)}px`); this.tipBox.style.setProperty('--y', `${Math.max(8, Math.min(innerHeight - tall - 12, y - tall - 14))}px`);
   }
-  creatureTip(c: Creature, at: Aimed, p: Preview | null, why: string | null, warn: string[] = []) {
+  creatureTip(c: Creature, at: Aimed, { preview: p, effect, why, warn }: { preview: Preview | null; effect?: string | undefined; why: string | null; warn: string[] }) {
     this.tipBox.hidden = false;
     const odds = p && h('div', { class: 'odds' }, p.kind === 'attack' ? [h('strong', {}, percent(p.odds[0] + p.odds[1])), h('span', {}, `to hit, ${percent(p.odds[0])} critical`)] : [h('strong', {}, percent(p.odds[0] + p.odds[1])), h('span', {}, `to fail, ${percent(p.odds[0])} critically`)]);
-    this.tipBox.replaceChildren(h('b', {}, c.name), h('span', { class: 'hp', style: `--hp:${c.hp / c.maxHp}` }, `${c.hp} / ${c.maxHp}`), odds ?? '',
-      p ? h('span', {}, p.kind === 'attack' ? `${p.title} ${signed(p.bonus)} vs ${p.dc}` : `Their save ${signed(p.bonus)} vs DC ${p.dc}`) : '', ...(p?.notes ?? []).map((n) => h('small', {}, n)), !p && why ? h('em', {}, why) : '', ...warn.map((l) => h('em', {}, l)), c.side === 'foe' ? h('small', { class: 'traits' }, traitsOf(c).join('. ')) : '', h('span', { class: 'tags' }, conditionsOf(c).map((x) => h('i', { class: x.good ? 'good' : 'bad' }, x.label))));
+    const [hit, crit] = (p?.damage ?? []).map(Math.round);
+    this.tipBox.replaceChildren(h('b', {}, c.name), h('span', { class: 'hp', style: `--hp:${c.hp / c.maxHp}` }, `${c.hp} / ${c.maxHp}`), odds ?? '', effect ? h('span', { class: 'effect' }, effect) : '',
+      hit === undefined ? '' : h('span', { class: 'effect' }, !crit ? 'No damage gets through' : p!.kind === 'attack' ? `About ${hit} damage, ${crit} on a critical` : `About ${hit} damage if they fail, half if they don’t`),
+      p ? h('small', {}, [p.kind === 'attack' ? `${p.title} ${signed(p.bonus)} vs ${p.dc}` : `Their save ${signed(p.bonus)} vs DC ${p.dc}`, ...(p.notes ?? [])].join(', ')) : '', !p && why ? h('em', {}, why) : '', ...warn.map((l) => h('em', {}, l)), c.side === 'foe' ? h('small', { class: 'traits' }, traitsOf(c).join('. ')) : '', h('span', { class: 'tags' }, conditionsOf(c).map((x) => h('i', { class: x.good ? 'good' : 'bad' }, x.label))));
     this.placeTip(at.x, at.y);
   }
 
@@ -176,6 +184,7 @@ export class Hud {
 
   actions(c: Creature, list: Action[], selected: Action | null, pick: (a: Action | null) => void, controls?: TurnControls) {
     this.hotkeys.clear();
+    if (selected) this.card.hidden = true;
     if (!controls) { this.bar.replaceChildren(h('p', { class: 'waiting' }, c.name)); return; }
     const inTab = (t: Tab) => list.filter((a) => (TABS.find((x) => x[0] === t)![2] as readonly string[]).includes(a.group) && a.id !== 'stride');
     if (selected) this.tab = TABS.find(([, , groups]) => (groups as readonly string[]).includes(selected.group))![0];

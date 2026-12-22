@@ -23,15 +23,15 @@ export function spawnMonster(id: string, instance: number, label = ''): Creature
   };
 }
 
-/** A foe in a particular fight. It can have a name and a face of its own, and it can turn up late. */
-export interface Cast { id: string; name?: string; look?: Look; round?: number }
+/** A foe in a particular fight. It can have a name, a face, and Hit Points of its own, and it can turn up late. */
+export interface Cast { id: string; name?: string; look?: Look; hp?: number; round?: number }
 
 /** Numbers duplicates so the log can tell two rats apart. */
 export function spawnGroup(cast: (string | Cast)[]): Creature[] {
   const seen = new Map<string, number>(), ids = cast.map((x) => (typeof x === 'string' ? x : x.id));
   return cast.map((x, i) => {
     const id = ids[i]!, role = typeof x === 'string' ? undefined : x;
-    if (role?.name) return { ...spawnMonster(id, i), name: role.name, ...(role.look ? { look: role.look } : {}) };
+    if (role?.name) return { ...spawnMonster(id, i), name: role.name, ...(role.look ? { look: role.look } : {}), ...(role.hp ? { hp: role.hp, maxHp: role.hp } : {}) };
     const n = (seen.get(id) ?? 0) + 1;
     seen.set(id, n);
     return spawnMonster(id, i, ids.filter((x) => x === id).length > 1 ? String(n) : '');

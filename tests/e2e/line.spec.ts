@@ -40,14 +40,36 @@ test('giving up asks first, then starts again from the first stop', async ({ pag
   await expect(page.getByRole('button', { name: 'Give up' })).toHaveCount(0);
   await page.locator('.ticket').first().click();
   await expect(page.locator('.end:visible')).toBeVisible(riding);
-  await page.getByRole('button', { name: 'Leave fight' }).click();
-  await page.getByRole('button', { name: 'Leave', exact: true }).click();
+  await softenFoes(page);
+  await playFight(page);
+  await page.getByRole('button', { name: 'Back aboard' }).click();
   await page.getByRole('button', { name: 'Give up' }).click();
   await page.getByRole('button', { name: 'Keep going' }).click();
-  await expect(page.locator('.ticket')).toHaveCount(2);
+  await expect(page.locator('.map .past')).toHaveCount(1);
   await page.getByRole('button', { name: 'Give up' }).first().click();
   await page.locator('.modal').getByRole('button', { name: 'Give up' }).click();
-  await expect(page.getByRole('button', { name: /^Last Train.*Six stops/ })).toBeVisible();
+  await page.getByRole('button', { name: /^Last Train/ }).click();
+  await expect(page.locator('.map .past')).toHaveCount(0);
+  await expect(page.locator('.logbook li')).toHaveCount(1);
+});
+
+test('leaving a fight on the line is no way out of it, except by giving up the run', async ({ page }) => {
+  await board(page);
+  await page.locator('.ticket').first().click();
+  await expect(page.locator('.end:visible')).toBeVisible(riding);
+  await page.keyboard.press('e');
+  await expect.poll(() => page.evaluate(() => window.redline.battle!.line.answers.length)).toBeGreaterThan(0);
+  await expect(page.locator('.end:visible')).toBeVisible(riding);
+  const answers = () => page.evaluate(() => window.redline.battle!.line.answers.length), before = await answers();
+  await page.getByRole('button', { name: 'Leave fight' }).click();
+  await page.getByRole('button', { name: 'Save and leave' }).click();
+  await page.getByRole('button', { name: /^Last Train/ }).click();
+  await expect(page.locator('.end:visible')).toBeVisible(riding);
+  expect(await answers()).toBe(before);
+  await page.getByRole('button', { name: 'Leave fight' }).click();
+  await page.getByRole('button', { name: 'Give up the run' }).click();
+  await expect(page.locator('.map .past')).toHaveCount(0);
+  await expect(page.locator('.logbook li')).toHaveCount(1);
 });
 
 test('tonight’s train offers the same stops again, and a finished ride goes in the logbook', async ({ page }) => {
@@ -66,9 +88,12 @@ test('tonight’s train offers the same stops again, and a finished ride goes in
   await page.reload();
   await page.getByRole('button', { name: /^Last Train.*stop 6 of 6/ }).click();
   await page.locator('.ticket').click();
+  await expect(page.locator('.dialogue')).toContainText('Tickets, please.', riding);
+  for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Continue' }).click();
   await expect(page.locator('.end:visible')).toBeVisible(riding);
   await softenFoes(page);
   await playFight(page);
+  for (let i = 0; i < 4; i++) await page.getByRole('button', { name: 'Continue' }).click();
   await expect(page.locator('.modal h2')).toHaveText('End of the line');
   await expect(page.locator('.scorecard tr', { hasText: 'Maren' })).toContainText('Express Boots');
   expect(Number(await page.locator('.scorecard tr', { hasText: 'Maren' }).locator('td').first().textContent())).toBeGreaterThanOrEqual(40);

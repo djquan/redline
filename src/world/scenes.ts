@@ -30,7 +30,7 @@ export const SCENES: Record<string, Scene> = {
   tavern: {
     id: 'tavern', name: 'The Copper Kettle', place: 'Tollgate, the old world', world: 'old', ground: 'planks', walls: 'plaster', indoor: true, times: ['night'],
     blurb: 'Low beams, long tables, and plenty to hide behind. Bar fights are a local tradition.',
-    starts: { party: [[2, 9, 4, 4]], foes: [[12, 3, 5, 4]] },
+    starts: { party: [[3, 7, 4, 4]], foes: [[11, 3, 5, 4]] },
     map: [
       '....................',
       '....................',
@@ -57,7 +57,7 @@ export const SCENES: Record<string, Scene> = {
   ruin: {
     id: 'ruin', name: 'Thornwood Ruin', place: 'North of Tollgate, the old world', world: 'old', ground: 'forest', indoor: false, times: ['day', 'dusk', 'night'],
     blurb: 'A watchpost the forest took back. Broken walls for cover, undergrowth that slows everyone down.',
-    starts: { party: [[2, 12, 5, 4]], foes: [[13, 4, 5, 4]] },
+    starts: { party: [[4, 11, 5, 4]], foes: [[12, 5, 5, 4]] },
     map: [
       '..""...............""...',
       '.""................."...',
@@ -89,7 +89,7 @@ export const SCENES: Record<string, Scene> = {
   crypt: {
     id: 'crypt', name: 'The Toll-House Crypt', place: 'Under Thornwood, the old world', world: 'old', ground: 'flagstone', walls: 'stone', indoor: true, dark: true, times: ['night'],
     blurb: 'Dark between the candles. Bring someone who can see, or someone who can cast Light.',
-    starts: { party: [[8, 12, 6, 3]], foes: [[8, 2, 6, 3]] },
+    starts: { party: [[8, 11, 6, 3]], foes: [[8, 3, 6, 3]] },
     map: [
       '......................',
       '......................',
@@ -119,7 +119,7 @@ export const SCENES: Record<string, Scene> = {
   metro: {
     id: 'metro', name: 'Farragut North', place: 'Red Line, Washington, D.C.', world: 'dc', ground: 'metro', indoor: true, times: ['night'],
     blurb: 'The last train has been sitting here for an hour. Nobody has come out of it. Not as such.',
-    starts: { party: [[1, 9, 5, 4]], foes: [[13, 5, 6, 4]] },
+    starts: { party: [[3, 8, 5, 4]], foes: [[13, 5, 5, 5]] },
     map: [
       'xxxxxxxxxxxxxxxxxxxxxxxx',
       'xxxxxxxxxxxxxxxxxxxxxxxx',
@@ -150,7 +150,7 @@ export const SCENES: Record<string, Scene> = {
   mall: {
     id: 'mall', name: 'The National Mall', place: 'Washington, D.C.', world: 'dc', ground: 'mall', indoor: false, times: ['day', 'dusk', 'night'],
     blurb: 'Open lawns, a long pool, and nowhere to hide. Archers love it here.',
-    starts: { party: [[3, 12, 5, 4]], foes: [[13, 11, 5, 4], [10, 1, 5, 2]] },
+    starts: { party: [[4, 11, 5, 4]], foes: [[13, 11, 5, 4], [10, 2, 5, 2]] },
     map: [
       '.......................=..',
       '.......................=..',
@@ -182,7 +182,7 @@ export const SCENES: Record<string, Scene> = {
   georgetown: {
     id: 'georgetown', name: 'M Street, Georgetown', place: 'Washington, D.C.', world: 'dc', ground: 'street', indoor: false, times: ['day', 'dusk', 'night'],
     blurb: 'Parked cars, brick sidewalks, and somebody already broke the cupcake shop window.',
-    starts: { party: [[3, 11, 5, 3]], foes: [[13, 1, 5, 2], [14, 5, 5, 4]] },
+    starts: { party: [[5, 10, 5, 3]], foes: [[13, 2, 4, 2], [14, 5, 4, 4]] },
     map: [
       '..........................',
       '..........................',
@@ -211,7 +211,7 @@ export const SCENES: Record<string, Scene> = {
   rift: {
     id: 'rift', name: 'The Overlap', place: 'Neither here nor there', world: 'rift', ground: 'rift', indoor: false, times: ['night'],
     blurb: 'Half of it is a crypt and half of it is a taxi stand. The middle is an argument.',
-    starts: { party: [[4, 11, 5, 4]], foes: [[14, 4, 5, 4]] },
+    starts: { party: [[6, 10, 5, 4]], foes: [[14, 4, 5, 4]] },
     map: [
       '.............===========',
       '.............===========',

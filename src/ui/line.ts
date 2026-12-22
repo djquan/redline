@@ -1,27 +1,30 @@
-import { type Ride, type Rider, type Run, STATIONS, type Stop, over, rider, stops } from '../game/run';
+import { type Ride, type Rider, type Run, STATIONS, type Stop, lineup, over, rider, stops } from '../game/run';
 import { BOONS } from '../rules/boons';
 import { MONSTERS } from '../rules/data/monsters';
 import { GOALS } from '../rules/goals';
+import { TWISTS } from '../rules/twists';
 import { spawnMonster } from '../rules/monster';
 import { SCENES } from '../world/scenes';
+import type { Look } from '../rules/look';
 import { face, h } from './dom';
 import { titleCase } from './sheet';
 
 interface LineActions { /** Picks which train to board. Null once the party is on one. */ choose: ((daily: boolean) => void) | null; rides: Ride[]; back: () => void; quit: (() => void) | null; ride: (stop: number) => void; give: (rider: number) => void }
 
-const REWARDS = { rest: ['A quiet platform', 'Everyone back to full health, spells included.'], supplies: ['A vending machine', 'A healing potion and a Hero Point each.'], end: ['End of the line', 'There’s nothing past this one.'] } as const;
+/** Each reward's name, what the ticket promises, and what the party is told on getting it. */
+export const REWARDS = { rest: ['A quiet platform', 'Everyone back to full health, spells included.', 'It’s quiet enough to sleep. Everyone is back to full health, spells included.'], supplies: ['A vending machine', 'A healing potion and a Hero Point each.', 'The vending machine still works. A healing potion and a Hero Point each.'], end: ['The Motorman', 'Beat him and it’s over.', ''] } as const;
 
 const rewardOf = ({ reward }: Stop) => (reward.kind === 'boon' ? [BOONS[reward.id]!.name, BOONS[reward.id]!.text] : REWARDS[reward.kind]);
 
 function ticket(s: Stop, ride: () => void) {
-  const tally = new Map<string, number>(), [prize, about] = rewardOf(s);
-  for (const id of s.foes) tally.set(id, (tally.get(id) ?? 0) + 1);
-  return h('button', { class: 'ticket', onclick: ride }, h('img', { src: `scenes/${s.scene}.webp`, alt: '' }), h('b', {}, SCENES[s.scene]!.name), h('span', { class: 'terms', 'data-threat': s.threat }, h('strong', {}, titleCase(s.threat)), ` ${GOALS[s.goal].name}`),
-    h('span', { class: 'crowd' }, [...tally].map(([id, n]) => h('span', { title: MONSTERS[id]!.name }, face(spawnMonster(id, 0).look), n > 1 && `×${n}`))), h('span', { class: 'prize' }, h('b', {}, prize), about));
+  const tally = new Map<string, { n: number; look: Look; name: string }>(), [prize, about] = rewardOf(s);
+  for (const f of lineup(s).foes) { const name = f.name ?? MONSTERS[f.id]!.name, seen = tally.get(name); if (seen) seen.n++; else tally.set(name, { n: 1, name, look: f.look ?? spawnMonster(f.id, 0).look }); }
+  return h('button', { class: 'ticket', onclick: ride }, h('img', { src: `scenes/${s.scene}.webp`, alt: '' }), h('b', {}, SCENES[s.scene]!.name), h('span', { class: 'terms', 'data-threat': s.threat }, h('strong', {}, titleCase(s.threat)), ` ${GOALS[s.goal].name}`), s.twist && h('span', { class: 'twist' }, h('b', {}, TWISTS[s.twist].name), TWISTS[s.twist].about),
+    h('span', { class: 'crowd' }, [...tally.values()].map(({ n, name, look }) => h('span', { title: name }, face(look), n > 1 && `×${n}`))), h('span', { class: 'prize' }, h('b', {}, prize), about));
 }
 
 function seatOf(r: Rider, offer?: { id: string; best: boolean; go: () => void }) {
-  const c = rider(r), can = !offer || BOONS[offer.id]!.fits(c), slots = c.caster && (c.caster.spells.length || c.caster.slots) ? (c.caster.kind === 'prepared' ? c.caster.spells.length - c.caster.spent.length : c.caster.slots) : null;
+  const c = rider(r), can = !offer || BOONS[offer.id]!.fits(c), k = c.caster, slots = k && (k.spells.length || k.slots || k.font) ? (k.kind === 'prepared' ? k.spells.length - k.spent.length : k.slots) + (k.font?.left ?? 0) : null;
   return h('article', { class: 'seat' }, face(c.look), h('div', {}, h('b', {}, c.name), h('div', { class: 'hp', style: `--hp:${c.hp / c.maxHp}` }, `${c.hp} / ${c.maxHp}`),
     h('small', {}, [`${c.heroPoints} Hero Point${c.heroPoints === 1 ? '' : 's'}`, slots !== null && `${slots} spell${slots === 1 ? '' : 's'} left`, c.wounded > 0 && `wounded ${c.wounded}`].filter(Boolean).join(', ')),
     r.boons.length > 0 && h('small', { class: 'found' }, r.boons.map((b) => BOONS[b]!.name).join(', ')), offer?.best && h('small', { class: 'found' }, 'Gets the most from it'), offer && h('button', { class: offer.best ? 'primary' : '', disabled: !can, onclick: offer.go }, can ? 'Take it' : 'No use to them')));

@@ -1,5 +1,5 @@
 import {
-  type Ability, type DamageType, DEGREE_NAMES, type Degree, type Mod, PHYSICAL, type Rng, SAVE_NAMES, SKILLS, type Save, type Skill, type Stat, clampDegree, degreeOf, parseDice, rollDice, rollDie, signed, stack,
+  type Ability, type DamageType, DEGREE_NAMES, type Degree, type Dice, type Mod, PHYSICAL, type Rng, SAVE_NAMES, SKILLS, type Save, type Skill, type Stat, averageDice, clampDegree, degreeOf, parseDice, rollDice, rollDie, rollParsed, signed, stack,
 } from './core';
 import { type Attack, type Condition, type Creature, type Effect, type Expiry, alive, canAct, condition, freshTurn, has, isOffGuard, isUndead } from './creature';
 import { type Grid, type Hazard, type Pt, type Terrain, type Walk, distance, footprint, key, opposite, reachable } from './grid';
@@ -306,8 +306,8 @@ export class Encounter {
 
   // ---- damage and healing ----
 
-  *harm(target: Creature, parts: DamagePart[], source: Creature | undefined, o: { crit?: boolean; strike?: boolean; magical?: boolean } = {}): Flow<number> {
-    if (!alive(target)) return 0;
+  /** What gets through a target's immunities, weaknesses, and resistances. */
+  soak(target: Creature, parts: DamagePart[]): { total: number; main: DamageType; notes: string[]; types: DamageType[] } {
     const byType = new Map<DamageType, number>();
     for (const p of parts) byType.set(p.type, (byType.get(p.type) ?? 0) + Math.max(0, p.amount));
     let total = 0, main: DamageType = parts[0]?.type ?? 'bludgeoning', mainAmount = -1;
@@ -325,8 +325,14 @@ export class Encounter {
       total += amount;
       if (amount > mainAmount) { main = type; mainAmount = amount; }
     }
-    total = Math.max(0, total);
-    const physical = [...byType.keys()].some((t) => PHYSICAL.includes(t));
+    return { total, main, notes, types: [...byType.keys()] };
+  }
+
+  *harm(target: Creature, parts: DamagePart[], source: Creature | undefined, o: { crit?: boolean; strike?: boolean; magical?: boolean } = {}): Flow<number> {
+    if (!alive(target)) return 0;
+    const { total: soaked, main, notes, types } = this.soak(target, parts);
+    let total = soaked;
+    const physical = types.some((t) => PHYSICAL.includes(t));
     if (total > 0 && this.canReact(target)) {
       const shield = target.shield;
       const magic = target.effects.find((e) => e.id === 'shield-spell');
@@ -551,13 +557,11 @@ export class Encounter {
     return options.reduce((a, b) => (worth(b) > worth(a) ? b : a));
   }
 
-  private strikeDamage(c: Creature, attack: Attack, target: Creature, crit: boolean, offGuard: boolean, extraDie: boolean, surge: boolean): DamagePart[] {
+  /** Every die a hit would roll, the weapon's own first. `once` marks dice a critical adds and doesn't double. */
+  private hitDice(c: Creature, attack: Attack, target: Creature, crit: boolean, offGuard: boolean, extraDie: boolean, surge: boolean): { dice: Dice; type: DamageType; label?: string; once?: boolean }[] {
     const d = parseDice(attack.dice);
     const runic = c.effects.some((e) => e.id === 'runic-weapon') && attack.hand !== 'body';
     const count = d.count + (extraDie ? 1 : 0) + (runic ? 1 : 0);
-    const roll = (formula: string) => rollDice(this.rng, formula);
-    let base = d.bonus;
-    for (let i = 0; i < count; i++) base += rollDie(this.rng, d.faces);
     const extra: Mod[] = [];
     const push = (type: Mod['type'], value: number, label: string) => extra.push({ stat: 'damage', type, value, label });
     if (attack.traits.includes('forceful')) {
@@ -568,21 +572,31 @@ export class Encounter {
     if (has(c, 'mountain-strategy') && target.traits.some((t) => ['giant', 'goblin', 'orc'].includes(t))) push('circumstance', 1, 'mountain strategy');
     const m = this.mods(c, 'damage', { ability: attack.ability === 'dex' && attack.range ? 'dex' : 'str', extra, target });
     const type = this.bestType(attack, target);
-    const double = crit ? 2 : 1;
-    const parts: DamagePart[] = [{ amount: Math.max(1, base + m.total) * double, type }];
-    const precise = !target.immune.includes('precision');
-    const precision = (formula: string, label: string) => { if (precise) parts.push({ amount: roll(formula) * double, type, label }); };
+    const out: ReturnType<Encounter['hitDice']> = [{ dice: { count, faces: d.faces, bonus: d.bonus + m.total }, type }];
+    const add = (dice: string, kind: DamageType, label?: string, once = false) => out.push({ dice: parseDice(dice), type: kind, ...(label ? { label } : {}), once });
+    const precision = (dice: string, label: string) => { if (!target.immune.includes('precision')) add(dice, type, label); };
     const sneaky = attack.range !== undefined || attack.traits.includes('agile') || attack.traits.includes('finesse') || (has(c, 'ruffian') && d.faces <= 8);
     if (offGuard && has(c, 'sneak-attack') && sneaky) precision('1d6', 'sneak attack');
     if (offGuard && attack.traits.includes('backstabber')) precision('1', 'backstabber');
-    if (has(c, 'precision') && !c.turn.free.has('precision') && target.effects.some((e) => e.id === 'prey' && e.source === c.id)) { c.turn.free.add('precision'); precision('1d8', 'hunter’s edge'); }
-    if (has(c, 'pack-attack') && this.creatures.filter((x) => x !== c && x.side === c.side && alive(x) && this.inReach(x, target, 5)).length >= 2) parts.push({ amount: roll('1d4') * double, type, label: 'pack attack' });
-    for (const x of attack.extra ?? []) parts.push({ amount: roll(x.dice) * double, type: x.type });
-    if (surge) parts.push({ amount: roll('1d6') * double, type: 'spirit' });
-    if (isUndead(target) && c.effects.some((e) => e.id === 'infused')) parts.push({ amount: roll('1d4') * double, type: 'vitality' });
+    if (has(c, 'precision') && !c.turn.free.has('precision') && target.effects.some((e) => e.id === 'prey' && e.source === c.id)) precision('1d8', 'hunter’s edge');
+    if (has(c, 'pack-attack') && this.creatures.filter((x) => x !== c && x.side === c.side && alive(x) && this.inReach(x, target, 5)).length >= 2) add('1d4', type, 'pack attack');
+    for (const x of attack.extra ?? []) add(x.dice, x.type);
+    if (surge) add('1d6', 'spirit');
+    if (isUndead(target) && c.effects.some((e) => e.id === 'infused')) add('1d4', 'vitality');
     const deadly = attack.traits.find((t) => t.startsWith('deadly-d'));
-    if (crit && deadly) parts.push({ amount: roll(`1${deadly.slice(7)}`), type, label: 'deadly' });
-    return parts;
+    if (crit && deadly) add(`1${deadly.slice(7)}`, type, 'deadly', true);
+    return out;
+  }
+  private strikeDamage(c: Creature, attack: Attack, target: Creature, crit: boolean, offGuard: boolean, extraDie: boolean, surge: boolean): DamagePart[] {
+    const dice = this.hitDice(c, attack, target, crit, offGuard, extraDie, surge);
+    if (dice.some((x) => x.label === 'hunter’s edge')) c.turn.free.add('precision');
+    return dice.map(({ dice: d, type, label, once }, i) => ({ amount: Math.max(i ? 0 : 1, rollParsed(this.rng, d)) * (crit && !once ? 2 : 1), type, ...(label ? { label } : {}) }));
+  }
+  /** Average damage from a hit and from a critical, after resistances. */
+  expected(c: Creature, attack: Attack, target: Creature, o: StrikeOptions = {}): [hit: number, crit: number] {
+    const surge = attack.hand !== 'body' && c.effects.some((e) => e.id === 'weapon-surge'), offGuard = o.offGuard || this.offGuardReason(target, c, attack) !== null;
+    const of = (crit: boolean) => this.soak(target, this.hitDice(c, attack, target, crit, offGuard, !!o.extraDie, surge).map((x) => ({ amount: averageDice(x.dice) * (crit && !x.once ? 2 : 1), type: x.type }))).total;
+    return [of(false), of(!target.immune.includes('critical-hits'))];
   }
 
   reveal(c: Creature) { this.drop(c, 'hidden'); }
@@ -637,9 +651,14 @@ export class Encounter {
     }
   }
 
+  slicken(cells: Pt[], dc: number) {
+    this.grease.push({ cells: new Set(cells.map(key)), dc });
+    for (const p of cells) this.grid.at(p)!.difficult ??= 'grease';
+  }
+
   *slip(c: Creature, dc: number): Flow {
     const degree = yield* this.save(c, 'ref', dc, ['magical']);
-    if (degree < 2) { yield* this.afflict(c, 'prone', 1, c); yield this.log(`${c.name} slips on the grease`, 'info'); }
+    if (degree < 2) { yield* this.afflict(c, 'prone', 1, c); yield this.log(`${c.name} slips and goes down`, 'info'); }
   }
 
   /** Pushes straight away from the source until something solid stops it. */

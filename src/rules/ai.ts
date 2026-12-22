@@ -1,4 +1,4 @@
-import { parseDice } from './core';
+import { averageOf as average, parseDice } from './core';
 import { type Action, type ActionTarget, type Command, actionsFor, aimed, approach } from './actions';
 import { type Creature, alive, condition, has, isUndead } from './creature';
 import { SPELLS } from './data/spells';
@@ -7,14 +7,13 @@ import { type Pt, burst, cone, distance, key } from './grid';
 
 interface Option { command: Command; score: number }
 
-const average = (formula: string) => { const d = parseDice(formula); return (d.count * (d.faces + 1)) / 2 + d.bonus; };
-
-/** Damage against a target, counting overkill as waste and a kill as worth a lot. */
+/** Damage against a target, counting overkill as waste and a kill as worth a lot. Foes hold off a hero who is already hurt until that hero has had a turn, so nobody drops before they get to play. */
 function value(e: Encounter, c: Creature, target: Creature, expected: number): number {
   const share = Math.min(1, expected / target.hp);
   const head = e.goal.kind === 'leader' && e.goal.id === target.id ? 4 : 0;
   const focus = e.creatures.some((x) => x.side === c.side && x !== c && e.inReach(x, target, 5)) ? 1 : 0;
-  return Math.min(expected, target.hp) + share * 5 + focus + head;
+  const spare = c.side === 'foe' && e.round === 1 && !target.acted && target.hp < target.maxHp ? 0.3 : 1;
+  return (Math.min(expected, target.hp) + share * 5 + focus + head) * spare;
 }
 
 /** Picks the best next action for either side by expected value per action. */

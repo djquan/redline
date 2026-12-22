@@ -17,6 +17,8 @@ Three actions and a reaction, the multiple attack penalty, four degrees of succe
 | Pits and drops | A shoved creature makes a Reflex save. On a failure it takes the damage and climbs back to the edge, prone | Nobody has to spend a fight at the bottom of a hole |
 | Morale | The last foe of three or more runs if it's level 1 or lower and has the sense to | The last few rounds were a formality |
 | Leaders and holding out | Some fights end when a leader falls or a round count is reached | Same reason |
+| Mercy in round one | Foes prefer a fresh target over a hurt hero who hasn't acted yet | Nobody should drop before their first turn |
+| Twists on the line | Dead lamps, a wet floor (DC 15 Reflex or fall), or a busker (+1 to hit and damage for everyone) | Makes each stop play differently |
 | Ammunition | Not counted | Bookkeeping |
 | Battle Medicine | Once per target per fight, not per day | Follows the daily limit rule |
 | Creature diseases | No effect during a fight | They play out over days |

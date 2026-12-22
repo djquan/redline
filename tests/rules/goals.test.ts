@@ -58,6 +58,15 @@ describe('goals', () => {
 describe('arranging a fight', () => {
   const ids = ['giant-rat', 'plague-zombie', 'giant-rat'];
   test('the leader is the strongest, and is the one to stop', () => { const { foes, goal } = arrange(ids, 'leader'); expect(foes[0]!.id).toBe('plague-zombie'); expect(goal).toEqual({ kind: 'leader', id: 'foe-0' }); });
+  test('standing around for the whole of “Hold out” costs the party dearly', () => {
+    let lost = 0;
+    for (let seed = 1; seed <= 12; seed++) {
+      const { foes, goal } = arrange(['orc-scrapper', 'orc-scrapper', 'goblin-warrior', 'goblin-warrior'], 'hold'), t = new Timeline({ ...plan(foes, goal, seed), party: plan(foes).party.map((p, i) => ({ ...p, at: { x: 8 + (i % 2), y: 10 + (i >> 1) } })) });
+      play(t, true);
+      lost += t.heroes.reduce((sum, c) => sum + 1 - c.hp / c.maxHp, 0) / 4;
+    }
+    expect(lost / 12).toBeGreaterThan(0.5);
+  });
   test('somebody is always there from the start', () => { for (const n of [1, 2, 5, 10]) { const { foes } = arrange(Array.from({ length: n }, () => 'giant-rat'), 'hold'); expect(foes).toHaveLength(n); expect(foes[0]!.round).toBe(1); expect(foes.every((f) => f.round! <= 3)).toBe(true); } });
 });
 

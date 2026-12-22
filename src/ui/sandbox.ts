@@ -1,5 +1,5 @@
 import { MONSTERS, THREATS, type Threat, budgetFor, rollEncounter, threatOf, xpValue } from '../rules/data/monsters';
-import { GOALS, type GoalKind } from '../rules/goals';
+import { GOALS, type GoalKind, arrange } from '../rules/goals';
 import { spawnMonster } from '../rules/monster';
 import { SCENES, type TimeOfDay } from '../world/scenes';
 import { face, h } from './dom';
@@ -28,7 +28,7 @@ export function sandbox(start: Setup, size: number, a: SandboxActions): HTMLElem
         h('section', {}, h('h3', {}, 'Who’s waiting'), h('div', { class: 'threat', 'data-threat': threat }, h('b', {}, s.foes.length ? titleCase(threat) : 'Nobody'), h('span', {}, `${xp} XP for a party of ${size}`), h('div', { class: 'meter' }, h('i', { style: `width:${Math.min(100, (xp / most) * 100)}%` }), THREATS.map((t) => h('u', { style: `left:${(budgetFor(t, size) / most) * 100}%`, title: titleCase(t) })))),
           h('ul', { class: 'foes' }, [...tally].map(([id, n]) => h('li', {}, face(spawnMonster(id, 0).look), h('span', {}, MONSTERS[id]!.name, n > 1 ? h('em', {}, ` ×${n}`) : null), h('button', { 'aria-label': `Remove ${MONSTERS[id]!.name}`, onclick: () => change(() => { s.foes.splice(s.foes.indexOf(id), 1); }) }, '−')))),
           h('h3', {}, 'Roll a fight'), h('div', { class: 'chips' }, THREATS.map((t) => h('button', { 'data-roll': t, onclick: () => change(() => roll(t)) }, titleCase(t)))),
-          h('h3', {}, 'How it’s won'), h('div', { class: 'chips' }, (Object.keys(GOALS) as GoalKind[]).map((g) => h('button', { 'data-goal': g, class: g === s.goal ? 'on' : '', 'aria-pressed': g === s.goal, onclick: () => change(() => { s.goal = g; }) }, GOALS[g].name))), h('p', { class: 'note' }, GOALS[s.goal].about)),
+          h('h3', {}, 'How it’s won', h('small', {}, s.goal === 'leader' && s.foes.length ? `The fight ends when the ${MONSTERS[arrange(s.foes, 'leader').foes[0]!.id]!.name} falls.` : GOALS[s.goal].about)), h('div', { class: 'chips' }, (Object.keys(GOALS) as GoalKind[]).map((g) => h('button', { 'data-goal': g, class: g === s.goal ? 'on' : '', 'aria-pressed': g === s.goal, onclick: () => change(() => { s.goal = g; }) }, GOALS[g].name)))),
         h('section', {}, h('h3', {}, 'Add a foe', h('small', {}, `Up to ${MOST_FOES}`)), h('div', { class: 'menagerie' }, Object.values(MONSTERS).sort((x, y) => x.level - y.level).map((m) => h('button', { class: 'critter', 'data-foe': m.id, disabled: s.foes.length >= MOST_FOES, onclick: () => change(() => { s.foes.push(m.id); }) }, face(spawnMonster(m.id, 0).look), h('b', {}, m.name, h('em', {}, `Level ${m.level < 0 ? `−${-m.level}` : m.level}, ${m.role}`)), h('span', {}, m.desc)))))));
   };
   draw();
