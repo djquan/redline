@@ -95,7 +95,8 @@ export class Hud {
     if (lesson) this.lessonBox.replaceChildren(h('b', {}, lesson.title), h('p', {}, lesson.text), h('button', { onclick: () => this.teach(null) }, 'Got it'));
   }
   round(n: number) { this.roundLabel.textContent = `Round ${n}`; this.refresh(); }
-  turn(c: Creature) { this.tab = c.caster?.cantrips.length ? 'magic' : 'attack'; this.bar.replaceChildren(h('p', { class: 'waiting' }, c.side === 'foe' ? `${c.name} is acting` : c.name)); this.refresh(); }
+  /** `hurry` is there while the player can still speed this foe up. */
+  turn(c: Creature, hurry: (() => void) | null = null) { this.tab = c.caster?.cantrips.length ? 'magic' : 'attack'; this.bar.replaceChildren(hurry ? h('button', { class: 'waiting', onclick: hurry }, `${c.name} is acting`, h('small', {}, `${this.touch ? 'Tap' : 'Click'} to hurry them along`)) : h('p', { class: 'waiting' }, c.side === 'foe' ? `${c.name} is acting` : c.name)); this.refresh(); }
 
   refresh() {
     const e = this.e;

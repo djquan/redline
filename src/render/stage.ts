@@ -50,6 +50,8 @@ export class Stage {
   private readonly target = new THREE.Vector3();
   private readonly goal = new THREE.Vector3();
   private frozen = 0;
+  /** Above 1 while the player is hurrying the foes along. */
+  haste = 1;
   private zoom = 11.5;
   /** A zoom the camera is easing toward, until it arrives or the player zooms by hand. */
   private zoomTo: number | null = null;
@@ -230,7 +232,7 @@ export class Stage {
     if (!u) return;
     const from = u.actor.root.position.clone(), end = cellCenter(to, 0, u.space);
     if (turn) u.actor.face(end.x, end.z);
-    const total = seconds / this.options.pace;
+    const total = seconds / this.pace;
     let t = 0;
     while (t < total) { t += await this.nextFrame(); u.actor.root.position.lerpVectors(from, end, Math.min(1, t / total)); }
     u.actor.root.position.copy(end);
@@ -245,7 +247,7 @@ export class Stage {
     if (!u) return;
     const { position } = u.actor.root, to = position.clone().add(new THREE.Vector3(1, 0, -1).multiplyScalar(5)), from = position.clone();
     u.actor.face(to.x, to.z); u.actor.walk();
-    const total = 0.8 / this.options.pace;
+    const total = 0.8 / this.pace;
     for (let t = 0; t < total;) { t += await this.nextFrame(); position.lerpVectors(from, to, t / total); u.actor.root.scale.setScalar(Math.max(0.01, 1 - Math.max(0, t / total - 0.6) * 2.5)); }
     this.removeUnit(id);
   }
@@ -255,7 +257,7 @@ export class Stage {
     const u = this.units.get(id);
     if (!u) return;
     await this.glide(id, over, 0.16, false);
-    const total = 0.34 / this.options.pace;
+    const total = 0.34 / this.pace;
     for (let t = 0; t < total;) { t += await this.nextFrame(); u.actor.root.position.y = -2.6 * Math.min(1, t / total) ** 2; }
     this.shake(0.2);
     await this.wait(0.35);
@@ -265,10 +267,11 @@ export class Stage {
 
   // ---- time ----
 
+  private get pace() { return this.options.pace * this.haste; }
   private frameWaiters: ((dt: number) => void)[] = [];
   private nextFrame() { return new Promise<number>((r) => this.frameWaiters.push(r)); }
   /** Waits on the stage clock, scaled by the player's pace setting. */
-  wait(seconds: number) { return new Promise<void>((done) => { if (seconds <= 0) done(); else this.waits.push({ left: seconds / this.options.pace, done }); }); }
+  wait(seconds: number) { return new Promise<void>((done) => { if (seconds <= 0) done(); else this.waits.push({ left: seconds, done }); }); }
 
   // ---- highlights, text, camera ----
 
@@ -290,7 +293,7 @@ export class Stage {
     const stacked = this.overlay.querySelectorAll(`.float[data-for="${id}"]`).length;
     el.dataset.for = id; el.style.left = `${at.x}px`; el.style.top = `${at.y - stacked * 20}px`;
     this.overlay.append(el);
-    setTimeout(() => el.remove(), 1500 / Math.min(3, this.options.pace));
+    setTimeout(() => el.remove(), 1500 / Math.min(3, this.pace));
   }
 
   project(v: THREE.Vector3): { x: number; y: number } { const p = v.project(this.camera), r = this.host.getBoundingClientRect(); return { x: ((p.x + 1) / 2) * r.width, y: ((1 - p.y) / 2) * r.height }; }
@@ -404,7 +407,7 @@ export class Stage {
   pause(on: boolean) { this.stopped = on; }
 
   /** Freezes everyone for a moment, so a heavy blow lands. */
-  hold(seconds: number) { if (!this.still.matches) this.frozen = seconds / this.options.pace; }
+  hold(seconds: number) { if (!this.still.matches) this.frozen = seconds / this.pace; }
 
   /** Whether anything is happening that needs every frame. Breathing and flickering lamps don't. */
   private busy() {
@@ -422,7 +425,7 @@ export class Stage {
     const t = this.timer.getElapsed();
     const waiters = this.frameWaiters; this.frameWaiters = [];
     for (const w of waiters) w(dt);
-    this.waits = this.waits.filter((w) => { w.left -= dt; if (w.left > 0) return true; w.done(); return false; });
+    this.waits = this.waits.filter((w) => { w.left -= dt * this.pace; if (w.left > 0) return true; w.done(); return false; });
 
     const k = 14 * dt * (this.host.clientHeight / 26), on = (...x: string[]) => x.some((q) => this.keys.has(q));
     const dx = (on('d', 'arrowright') ? 1 : 0) - (on('a', 'arrowleft') ? 1 : 0), dy = (on('s', 'arrowdown') ? 1 : 0) - (on('w', 'arrowup') ? 1 : 0);
@@ -437,7 +440,7 @@ export class Stage {
     this.camera.updateMatrixWorld();
 
     for (const u of this.units.values()) {
-      u.actor.tick(dt * Math.min(4, this.options.pace));
+      u.actor.tick(dt * Math.min(4, this.pace));
       if (u.ring.userData.active) u.ring.scale.setScalar(1.08 + Math.sin(t * 4) * 0.06);
       const p = this.project(u.actor.root.position.clone().setY(u.actor.height + 0.25));
       u.plate.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px)`;
@@ -447,7 +450,7 @@ export class Stage {
     for (const f of this.flicker) f.light.intensity = f.base * (0.93 + Math.sin(t * 7 + f.seed) * 0.04 + Math.sin(t * 17 + f.seed * 3) * 0.03);
     for (const m of this.movers) { if (m.o.name === 'flame') m.o.scale.y = 0.85 + Math.sin(t * 13 + m.seed * 2) * 0.22; else if (m.o.name === 'tear') m.o.scale.set(1 + Math.sin(t * 2.1 + m.seed) * 0.09, 1 + Math.sin(t * 1.3 + m.seed) * 0.03, 1); else { m.o.position.y = m.y + Math.sin(t * 0.8 + m.seed) * 0.22; m.o.rotation.y = t * 0.12 + m.seed; } }
     this.fadeTalls(dt);
-    this.effects.tick(dt * this.options.pace);
+    this.effects.tick(dt * this.pace);
     this.renderer.render(this.world, this.camera);
   }
 

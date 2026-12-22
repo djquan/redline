@@ -129,6 +129,7 @@ kbd { font: 700 11px/1 var(--sign); color: var(--muted); margin-left: 8px; }
 .log .good { color: #b2ebbb; } .log .bad { color: #ffb0a4; } .log .crit { color: #ffd257; font-weight: 700; } .log .magic { color: #d9c0ff; }
 .bar { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); width: min(1080px, calc(100vw - 28px)); background: var(--panel); border: 1px solid var(--edge); border-radius: 6px; padding: 12px 14px; }
 .waiting { font: 700 15px var(--sign); text-align: center; color: var(--muted); }
+button.waiting { width: 100%; background: none; border-color: transparent; } .waiting small { display: block; margin-top: 5px; font: 400 13px var(--sign); }
 .bar-top { display: flex; align-items: center; gap: 16px; }
 .whose { display: flex; gap: 10px; align-items: center; }
 .whose .face { width: 40px; height: 40px; border-radius: 3px; }

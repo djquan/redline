@@ -60,7 +60,7 @@ export class Battle {
       const { step } = line;
       if ('winner' in step) { winner = step.winner; break; }
       if ('event' in step) { this.note(step.event); await this.show(step.event); line.proceed(); continue; }
-      this.settle();
+      this.settle(); stage.haste = 1;
       const { ask } = step, c = this.e.get(ask.id);
       if (line.mark !== this.undoMark) this.undoTo = null;
       let answer: Answer | 'undo';
@@ -75,7 +75,7 @@ export class Battle {
     }
     this.settle();
     stage.paint({}); stage.tactical(false); stage.setActive(null); hud.end(); stage.setInsets({ top: 0, right: 0, bottom: 0, left: 0 });
-    stage.onClick = () => {}; stage.onHover = () => {};
+    stage.onClick = () => {}; stage.onHover = () => {}; stage.haste = 1;
     return winner;
   }
 
@@ -140,7 +140,7 @@ export class Battle {
         stage.look({ x: foes.reduce((t, c) => t + c.pos.x, 0) / foes.length + 0.5, y: foes.reduce((t, c) => t + c.pos.y, 0) / foes.length + 0.5 });
         return stage.wait(1.3);
       }
-      case 'turn': { const c = e.get(ev.id); this.march = null; this.score(); if (c.side === 'party') { sound.play('turn'); buzz(12); } stage.setActive(c.id); stage.keepInView(c.id); hud.turn(c); stage.paint({}); return stage.wait(c.side === 'foe' ? 0.45 : 0.15); }
+      case 'turn': { const c = e.get(ev.id); this.march = null; this.score(); if (c.side === 'party') { sound.play('turn'); buzz(12); } stage.setActive(c.id); stage.keepInView(c.id); const hurry = c.side === 'foe' && stage.haste === 1 ? () => { stage.haste = 3; stage.onClick = () => {}; hud.turn(c); } : null; hud.turn(c, hurry); stage.paint({}); stage.onClick = hurry ?? (() => {}); return stage.wait(c.side === 'foe' ? 0.45 : 0.15); }
       case 'step': {
         if (this.walker !== ev.id && ev.kind === 'walk') { this.settle(); this.walker = ev.id; actor(ev.id)?.walk(); }
         if (ev.kind === 'walk') sound.play('step');

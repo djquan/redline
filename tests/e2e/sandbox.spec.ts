@@ -175,3 +175,17 @@ test('music plays under a fight, and has its own off switch', async ({ page }) =
   await page.waitForTimeout(200);
   expect(await loudest()).toBe(0);
 });
+
+test('a tap hurries the foes, and the player’s own turn goes back to normal speed', async ({ page }) => {
+  await open(page, 7, { pace: 0.75 });
+  await page.getByRole('button', { name: /^Sandbox/ }).click();
+  await page.getByRole('button', { name: 'Fight', exact: true }).click();
+  const end = page.locator('.end:visible'), waiting = page.locator('button.waiting'), haste = () => page.evaluate(() => window.redline.stage.haste);
+  for (let i = 0; i < 6 && !(await waiting.count()); i++) { await end.or(waiting).first().waitFor({ timeout: 60_000 }); if (await end.count()) await page.keyboard.press('e'); await page.waitForTimeout(150); }
+  expect(await haste()).toBe(1);
+  await waiting.click();
+  expect(await haste()).toBe(3);
+  await expect(waiting).toHaveCount(0);
+  await expect(end).toBeVisible({ timeout: 60_000 });
+  expect(await haste()).toBe(1);
+});
