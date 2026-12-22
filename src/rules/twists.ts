@@ -6,15 +6,16 @@ export const TWISTS: Record<Twist, { name: string; about: string }> = {
   dark: { name: 'Lights out', about: 'The lamps are dead. Without better than human eyes, one attack in five goes wide.' },
   wet: { name: 'Wet floor', about: 'Slick patches. Reflex save or fall when you step onto one.' },
   live: { name: 'Loose wires', about: 'Live cables on the floor. Shove somebody onto one for 2d6 electricity, and mind where you stand.' },
-  busker: { name: 'Somebody’s busking', about: '+1 to hit and damage for everyone, both sides.' },
+  busker: { name: 'Somebody’s busking', about: '+1 to hit and damage for everyone, both sides. It doesn’t add to an anthem or Bless.' },
 };
 
 const PUDDLES = 6, SLICK = 15, WIRES = 5;
 
 /** Sets a twist up before anybody moves. The dark is handled by the lighting the encounter is given. */
 export function twist(e: Encounter, kind: Twist) {
+  const coming = new Set(e.late.flatMap((x) => e.cells(x.c)).map(key));
   if (kind === 'busker') {
-    const clear = (p: Pt) => [-1, 0, 1].every((dx) => [-1, 0, 1].every((dy) => { const q = { x: p.x + dx, y: p.y + dy }; return e.grid.open(q) && !e.occupant(q) && !e.late.some((x) => key(x.c.pos) === key(q)); }));
+    const clear = (p: Pt) => [-1, 0, 1].every((dx) => [-1, 0, 1].every((dy) => { const q = { x: p.x + dx, y: p.y + dy }; return e.grid.open(q) && !e.occupant(q) && !coming.has(key(q)); }));
     const all = [...e.creatures, ...e.late.map((x) => x.c)], room = (p: Pt) => Math.min(...all.map((c) => distance(p, c.pos)));
     const spots = Array.from({ length: e.grid.w * e.grid.h }, (_, i) => ({ x: i % e.grid.w, y: Math.floor(i / e.grid.w) })).filter(clear).sort((a, b) => Math.abs(room(a) - 20) - Math.abs(room(b) - 20));
     if (spots[0]) { e.pitch = spots[0]; e.grid.at(spots[0])!.blocked = true; }
@@ -26,7 +27,7 @@ export function twist(e: Encounter, kind: Twist) {
   for (let i = 0, tries = 0; i < (kind === 'wet' ? PUDDLES : WIRES) && tries < 80; tries++) {
     const along = 0.15 + e.rng.next() * 0.7, at = { x: Math.round(a.x + (b.x - a.x) * along + (e.rng.next() - 0.5) * 9), y: Math.round(a.y + (b.y - a.y) * along + (e.rng.next() - 0.5) * 9) };
     if (kind === 'live') {
-      const around = [-1, 0, 1].flatMap((dx) => [-1, 0, 1].map((dy) => ({ x: at.x + dx, y: at.y + dy }))), coming = new Set(e.late.map((x) => key(x.c.pos)));
+      const around = [-1, 0, 1].flatMap((dx) => [-1, 0, 1].map((dy) => ({ x: at.x + dx, y: at.y + dy })));
       if (around.every((p) => e.grid.open(p) && !e.occupant(p) && !coming.has(key(p)))) { e.electrify(at); i++; }
       continue;
     }

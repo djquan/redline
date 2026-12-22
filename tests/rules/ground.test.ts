@@ -149,3 +149,11 @@ describe('aiming an area spell', () => {
     expect(caughtIn(e, w, SPELLS.heal!, aura, around).friends).toEqual([w, pip]);
   });
 });
+
+test('a healing aura counts the friend who is down', () => {
+  const b = hero('brannoch'), pip = hero('pip'), e = arena([[b, 5, 5], [pip, 7, 5]]), aura = { kind: 'emanation', radius: 30 } as const;
+  pip.hp = 0;
+  expect(caughtIn(e, b, SPELLS.heal!, aura, areaCells(e, b, aura, undefined)).friends).toEqual([b, pip]);
+  pip.dead = true;
+  expect(caughtIn(e, b, SPELLS.heal!, aura, areaCells(e, b, aura, undefined)).friends).toEqual([b]);
+});

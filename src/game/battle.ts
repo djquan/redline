@@ -347,15 +347,15 @@ export class Battle {
               return p ? `${x.name}, ${percent(p.odds[0] + p.odds[1])} to fail${hurt ? `, ~${hurt} damage` : ''}` : x.name;
             };
             const names = (xs: Creature[]) => xs.map((x) => (a.effect && x.side === c.side ? `${x.name} (${x.hp} of ${x.maxHp})` : x.name)).join(', ');
-            const eased = a.effect ? friends.filter((x) => x.hp < x.maxHp) : friends, burned = foes.filter((x) => a.preview?.(x).damage?.[0]);
-            if (kind) hud.tip({ ...here, title: a.name, lines: [a.effect ? `${a.effect(c)} each` : a.desc, eased.length ? names(eased) : 'Nobody here is hurt', ...(burned.length ? [`Burns ${names(burned)}`] : [])] });
+            const eased = a.effect ? friends.filter((x) => x.hp < x.maxHp) : friends;
+            if (kind) hud.tip({ ...here, title: a.name, lines: [a.effect ? `${a.effect(c)} each` : a.desc, eased.length ? names(eased) : 'Nobody here is hurt', ...(a.effect && foes.length ? [`Burns ${names(foes)}`] : [])] });
             else hud.tip({ ...here, title: foes.length ? `${foes.length} foe${foes.length > 1 ? 's' : ''} caught` : 'No foes caught', lines: foes.map(said), warn: friends.map((x) => `Hits ${said(x)}`) });
           }
         }
         stage.paint({ ...groups, danger: [...(groups.danger ?? []), ...alarm] });
       };
 
-      const splash = (a: Action, point: Pt) => { const cells = areaCells(e, c, a.aim, point); return { cells, ...caughtIn(e, c, SPELLS[a.spell!]!, a.aim, cells) }; };
+      const splash = (a: Action, point: Pt) => { const cells = areaCells(e, c, a.aim, point); const { foes, friends } = caughtIn(e, c, SPELLS[a.spell!]!, a.aim, cells); return { cells, friends, foes: foes.filter((x) => a.preview?.(x).damage?.[0] !== 0) }; };
       /** Whether an area spell has anything to do there. Damage with no foe in it only hurts friends. */
       const lands = (a: Action, point: Pt) => aimed(e, c, a, { point }) && (!SPELLS[a.spell!]!.damage || splash(a, point).foes.length > 0);
 

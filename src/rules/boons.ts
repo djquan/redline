@@ -26,6 +26,6 @@ export const BOONS: Record<string, Boon> = {
   scratcher: feat('halfling-luck', 'Scratch-Off Ticket', 'Once a fight, reroll a saving throw you just failed.', (c) => -(c.saves.fort + c.saves.ref + c.saves.will)),
   punch: feat('exacting-strike', 'Ticket Punch', 'Exacting Strike: a follow-up that costs you no accuracy if it misses.', swing, melee),
   shoulder: feat('tumble-behind', 'Sharp Elbows', 'Tumble Through a foe and it’s off-guard to your next attack.', (c) => c.skills.acrobatics),
-  blindspot: feat('sneak-attack', 'Blind Spot Mirror', '1d6 extra damage to off-guard foes, with light or ranged weapons.', (c) => Math.max(...c.attacks.filter(sly).map((a) => a.bonus)), (c) => c.attacks.some(sly)),
+  blindspot: feat('sneak-attack', 'Blind Spot Mirror', '1d6 extra damage to off-guard foes, with agile, finesse, or ranged weapons.', (c) => Math.max(...c.attacks.filter(sly).map((a) => a.bonus)), (c) => c.attacks.some(sly)),
   overhead: feat('reach-spell', 'Overhead Wire', 'Reach Spell: one action, and your next spell reaches 30 feet further.', (c) => c.caster!.cantrips.length + c.caster!.spells.length, (c) => !!c.caster),
 };

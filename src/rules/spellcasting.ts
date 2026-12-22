@@ -49,9 +49,9 @@ export function areaReach(e: Encounter, c: Creature, aim: Aim): Pt[] {
 
 /** Who an area spell would touch. Auras that only bother foes leave friends out. */
 export function caughtIn(e: Encounter, c: Creature, spell: Spell, aim: Aim, cells: Pt[]): { foes: Creature[]; friends: Creature[] } {
-  const inside = new Set(cells.map(key)), hit = e.creatures.filter((x) => alive(x) && x !== c && e.cells(x).some((p) => inside.has(key(p))));
+  const inside = new Set(cells.map(key)), hit = e.creatures.filter((x) => (spell.beneficial ? !x.dead : alive(x)) && x !== c && e.cells(x).some((p) => inside.has(key(p))));
   const spares = aim.kind === 'emanation' && !spell.damage && !spell.beneficial;
-  return { foes: hit.filter((x) => x.side !== c.side), friends: spares ? [] : [...(spell.beneficial ? [c] : []), ...hit.filter((x) => x.side === c.side)] };
+  return { foes: hit.filter((x) => alive(x) && x.side !== c.side), friends: spares ? [] : [...(spell.beneficial ? [c] : []), ...hit.filter((x) => x.side === c.side)] };
 }
 
 export function spellActions(e: Encounter, c: Creature, pick: Pick): Omit<Action, never>[] {

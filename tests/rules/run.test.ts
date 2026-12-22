@@ -57,6 +57,9 @@ describe('a whole ride', () => {
     expect(after((c) => { c.hp = 1; })).toEqual([true, Array(4).fill(bonus + 1)]);
     expect(after((c) => { c.hp = 0; })).toEqual([false, Array(4).fill(bonus)]);
     expect(after((c) => { c.wounded = 1; })).toEqual([false, Array(4).fill(bonus)]);
+    const run = { ...board(party, 5), at: 1 }, full = run.riders.map((r) => Object.assign(rider(r), { heroPoints: 3 }));
+    expect(clear(run, full)).toBe(false);
+    expect(run.riders.map((r) => r.state.heroPoints)).toEqual([3, 3, 3, 3]);
   });
   test('a Safety Vest helps whoever is already hurt', () => {
     const run = board(party, 5);

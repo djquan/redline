@@ -55,3 +55,30 @@ test('tapping the words moves a conversation on, one line at a time', async ({ p
   await page.getByRole('button', { name: 'Continue' }).click(); await expect(line).not.toHaveText(again.at(-1)!); again.push(await line.textContent());
   expect(said).toEqual(again);
 });
+
+test('going back again puts away the question the last one asked, and still works after a reload', async ({ page }) => {
+  await enter(page);
+  await page.getByRole('button', { name: 'Fight', exact: true }).click();
+  await expect(page.locator('.end:visible')).toBeVisible(fighting);
+  await page.goBack();
+  await expect(page.getByText('Leave the fight?')).toBeVisible();
+  await page.goBack();
+  await expect(page.getByText('Leave the fight?')).toHaveCount(0);
+  await expect(page.locator('.end:visible')).toBeVisible();
+  await page.reload();
+  await page.getByRole('button', { name: /Back to the fight/ }).click();
+  await expect(page.locator('.end:visible')).toBeVisible(fighting);
+  await page.goBack();
+  await expect(page.getByText('Leave the fight?')).toBeVisible();
+  await page.goForward();
+  await expect(page.getByText('Leave the fight?')).toBeVisible();
+});
+
+test('going back from the title leaves, however much was tapped on the way', async ({ page }) => {
+  await page.goto('about:blank');
+  await enter(page);
+  await page.goBack();
+  await expect(page.getByRole('button', { name: /Begin the story/ })).toBeVisible();
+  await page.evaluate(() => { setTimeout(() => history.back(), 50); });
+  await expect.poll(() => page.url()).toBe('about:blank');
+});

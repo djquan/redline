@@ -1,17 +1,22 @@
 /** Whatever the back gesture should press: the last button on screen marked as the way out. */
 const wayOut = () => [...document.querySelectorAll<HTMLElement>('[data-back]')].filter((b) => b.checkVisibility()).at(-1);
 
+/** How many times in a row Back works without a tap in between. */
+const SPARES = 4;
+
 /**
- * Makes the phone's back gesture mean "back" in the game rather than closing it. One spare history entry stands between
- * the game and the page before it. Going back uses that entry up, and the next tap puts it back.
+ * Makes the phone's back gesture mean "back" in the game rather than closing it. Spare history entries stand between
+ * the game and the page before it, each numbered so a reload knows where it is. Going back uses one up, and the next tap
+ * tops them up. It has to be a tap: Chrome skips entries a page adds by itself.
  */
 export function handleBack() {
-  let spare = false;
-  addEventListener('click', (ev) => { if (ev.isTrusted && !spare) { history.pushState(null, ''); spare = true; } }, true);
-  addEventListener('popstate', () => {
-    if (!spare) return;
-    spare = false;
+  let at = (history.state as number | null) ?? 0;
+  addEventListener('click', (ev) => { if (ev.isTrusted) while (at < SPARES) history.pushState(++at, ''); }, true);
+  addEventListener('popstate', (ev) => {
+    const was = at;
+    at = (ev.state as number | null) ?? 0;
+    if (at > was) return;
     const out = wayOut();
-    if (out) out.click(); else history.back();
+    if (out) out.click(); else history.go(-at || -1);
   });
 }
