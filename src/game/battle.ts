@@ -131,6 +131,11 @@ export class Battle {
         if (e.get(ev.id).side === 'foe') stage.keepInView(ev.id);
         return;
       }
+      case 'plunge': {
+        sound.play('fall');
+        await stage.drop(ev.id, ev.to, ev.edge);
+        return;
+      }
       case 'swing': {
         const from = stage.middle(ev.id), to = stage.middle(ev.target), a = actor(ev.id);
         if (!a) return;
@@ -209,7 +214,11 @@ export class Battle {
       };
       const bestStrike = (x: Creature) => strikes.find((a) => !a.blocked && a.aim.kind === 'creature' && a.aim.why(x) === null) ?? strikes[0];
 
+      /** Names whoever would get a free swing, and marks them on the map. */
+      const warn = (path?: Pt[]) => { const by = e.threats(c, path); alarm = by.flatMap((x) => e.cells(x)); return by.map((x) => `${x.name} gets a Reactive Strike`); };
+      let alarm: Pt[] = [];
       const repaint = () => {
+        alarm = [];
         const groups: Partial<Record<Tint, Pt[]>> = {}, over = unitAt(hover), at = hover.cell;
         const a = selected;
         if (at) groups.hover = [at];
@@ -220,20 +229,20 @@ export class Battle {
             groups.move = [...w.values()].map((x) => x.path.at(-1)!);
             if (!a) groups.far = far.filter((p) => !w.has(key(p)));
             const near = at && !over && w.get(key(at)), legs = near ? [near] : (at && !over && !a && e.journey(c, at, c.turn.actions)) || [];
-            if (legs.length) { groups.path = legs.flatMap((l) => l.path.slice(1)); hud.tip({ x: hover.x, y: hover.y, title: `${legs.reduce((t, l) => t + l.cost, 0)} feet`, lines: legs.length > 1 ? [`${legs.length} actions`] : [] }); }
+            if (legs.length) { groups.path = legs.flatMap((l) => l.path.slice(1)); hud.tip({ x: hover.x, y: hover.y, title: `${legs.reduce((t, l) => t + l.cost, 0)} feet`, lines: legs.length > 1 ? [`${legs.length} actions`] : [], warn: move.id === 'step' ? [] : warn(legs.flatMap((l, i) => (i ? l.path.slice(1) : l.path))) }); }
             else if (!over) hud.tip(null);
           } else if (!over) hud.tip(null);
           if (!a && over && over !== c) {
             const s = over.side === 'foe' && alive(over) ? bestStrike(over) : undefined;
             const why = s && s.aim.kind === 'creature' ? (s.blocked ?? s.aim.why(over)) : null;
-            hud.creatureTip(over, hover, s && !why ? s.preview!(over) : null, why);
+            hud.creatureTip(over, hover, s && !why ? s.preview!(over) : null, why, s?.provokes && !why ? warn() : []);
             groups.danger = s && !why ? e.cells(over) : [];
           }
         } else if (a.aim.kind === 'creature') {
           const aim = a.aim, legal = e.creatures.filter((x) => aim.why(x) === null);
           groups[a.group === 'item' || (a.spell && SPELLS[a.spell]!.beneficial) || a.id === 'battle-medicine' ? 'aid' : 'reach'] = legal.flatMap((x) => e.cells(x));
           groups.danger = chosen.flatMap((id) => e.cells(e.get(id)));
-          if (over) hud.creatureTip(over, hover, aim.why(over) === null ? (a.preview?.(over) ?? null) : null, aim.why(over)); else hud.tip(null);
+          if (over) hud.creatureTip(over, hover, aim.why(over) === null ? (a.preview?.(over) ?? null) : null, aim.why(over), a.provokes ? warn() : []); else hud.tip(null);
         } else if (a.aim.kind !== 'none') {
           const point = a.aim.kind === 'emanation' ? c.pos : at ?? undefined, ok = point && aimed(e, c, a, { point });
           const cells = ok ? areaCells(e, c, a.aim, point) : [];
@@ -243,7 +252,7 @@ export class Battle {
           const friends = hit.filter((x) => x.side === c.side).length;
           hud.tip(ok ? { x: hover.x, y: hover.y, title: `${hit.length} caught`, lines: [...(friends && !kind ? [`Including ${friends} friend${friends > 1 ? 's' : ''}`] : []), ...hit.filter((x) => x.side === 'foe').map((x) => x.name)] } : at ? { x: hover.x, y: hover.y, title: 'Out of range', lines: [] } : null);
         }
-        stage.paint(groups);
+        stage.paint({ ...groups, danger: [...(groups.danger ?? []), ...alarm] });
       };
 
       const select = (a: Action | null) => {
@@ -257,7 +266,7 @@ export class Battle {
           end: () => finish({ action: 'end' }), undo: this.undoTo !== null ? () => finish('undo') : null, delay: c.turn.actions === 3 ? () => finish({ action: 'delay' }) : null, confirm: multi ? ['Confirm targets', () => { if (selected && chosen.length) commit(selected, { creatures: chosen }); }] : selected?.aim.kind === 'emanation' ? [`Use ${selected.name}`, () => { if (selected) commit(selected); }] : null,
         });
         repaint();
-        if (selected && hud.touch) hud.tip({ x: 0, y: 0, title: selected.name, lines: [selected.desc] });
+        if (selected && hud.touch) hud.tip({ x: 0, y: 0, title: selected.name, lines: [selected.desc], warn: selected.provokes ? warn() : [] });
       };
 
       /** What a tap on this spot would do, or null when it would do nothing. */

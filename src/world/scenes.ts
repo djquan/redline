@@ -1,4 +1,4 @@
-import { type Pt, type Terrain, Grid, key } from '../rules/grid';
+import { type Hazard, type Pt, type Terrain, Grid, key } from '../rules/grid';
 import type { Lighting } from '../rules/encounter';
 import { type Placed, type PropId, footprintOf, propDef } from './props';
 
@@ -10,6 +10,8 @@ export interface Scene {
   id: string; name: string; place: string; world: 'old' | 'dc' | 'rift'; blurb: string;
   ground: Ground; walls?: 'stone' | 'plaster'; indoor: boolean; dark?: boolean; times: TimeOfDay[];
   map: string[]; props: Placed[]; lamps: Lamp[]; backdrop?: Placed[];
+  /** What waits below the squares marked x. */
+  drop?: Hazard;
 }
 
 const at = (prop: PropId, x: number, y: number, turn: 0 | 1 | 2 | 3 = 0, o: Partial<Placed> = {}): Placed => ({ prop, x, y, turn, ...o });
@@ -18,7 +20,7 @@ const lamp = (x: number, y: number, color = '#ffb866', height = 2.6, power = 1):
 /**
  * Map legend. P and F are where the party and its enemies start.
  *   .  floor      =  second surface (path, road, carpet)    -  third surface (curb, platform edge)
- *   ,  rubble     "  undergrowth     ~  shallow water       x  a drop nobody can cross    #  solid wall
+ *   ,  rubble     "  undergrowth     ~  shallow water       x  a drop, only by accident   #  solid wall
  */
 export const SCENES: Record<string, Scene> = {
   tavern: {
@@ -88,8 +90,8 @@ export const SCENES: Record<string, Scene> = {
       '........FFFFFF........',
       '.........====.........',
       '..........==..........',
-      '..........==..........',
-      '....,.....==..........',
+      '........xx==xx........',
+      '....,...xx==xx........',
       '...,,.....==......,...',
       '..........==.....,,...',
       '..........==..........',
@@ -101,8 +103,9 @@ export const SCENES: Record<string, Scene> = {
     ],
     props: [
       at('pillar-carved', 6, 4), at('pillar-carved', 15, 4), at('pillar', 6, 8), at('pillar', 15, 8), at('pillar', 6, 12), at('pillar', 15, 12), at('coffin-dressed', 2, 2), at('coffin', 2, 5), at('coffin', 19, 2), at('coffin-dressed', 19, 5), at('coffin', 2, 10), at('coffin', 19, 11), at('shrine', 10, 0), at('shrine', 11, 0),
-      at('candles', 7, 5), at('candles', 14, 5), at('skull-candle', 8, 9), at('skull-candle', 13, 9), at('grave-broken', 4, 14), at('headstone', 17, 14), at('bones', 5, 7), at('ribcage', 17, 6), at('chest-gold', 0, 0), at('coins', 1, 0), at('rubble', 17, 10),
+      at('candles', 7, 5), at('candles', 14, 5), at('skull-candle', 8, 9), at('skull-candle', 13, 9), at('grave-broken', 4, 14), at('headstone', 17, 14), at('bones', 5, 7), at('ribcage', 17, 6), at('chest-gold', 0, 0), at('coins', 1, 0), at('rubble', 17, 10), at('pit', 8, 6), at('pit', 12, 6),
     ],
+    drop: { name: 'the open grave', dice: '2d6', type: 'bludgeoning', dc: 17, falls: 'drops into the open grave' },
     lamps: [lamp(11, 1, '#8fe0c0', 2.2, 1.2), lamp(7.5, 5.5, '#ffb866', 1.3, 0.8), lamp(14.5, 5.5, '#ffb866', 1.3, 0.8), lamp(8.5, 9.5, '#ffb866', 1.3, 0.8), lamp(13.5, 9.5, '#ffb866', 1.3, 0.8)],
   },
 
@@ -131,6 +134,7 @@ export const SCENES: Record<string, Scene> = {
     props: [
       at('train', 0, 0), at('pylon', 5, 6), at('pylon', 12, 6), at('pylon', 19, 9), at('pylon', 12, 11), at('granite-bench', 7, 8), at('granite-bench', 14, 9), at('granite-bench', 8, 12), at('kiosk', 22, 11), at('faregate', 5, 10), at('trash', 10, 7), at('litter', 15, 6), at('litter', 6, 5), at('cardboard-box', 10, 10), at('cardboard-box', 17, 12), at('trash', 18, 11), at('granite-bench', 15, 12),
     ],
+    drop: { name: 'the third rail', dice: '3d6', type: 'electricity', dc: 17, falls: 'lands on the third rail' },
     lamps: [lamp(3, 8, '#ffe2b8', 4.5, 1.1), lamp(10, 6, '#ffe2b8', 4.5, 1.1), lamp(17, 8, '#ffe2b8', 4.5, 1.1), lamp(12, 12, '#ffe2b8', 4.5, 0.9), lamp(22, 6, '#ff3b4f', 2, 0.8)],
     backdrop: [at('vault', 0, -1)],
   },
@@ -220,6 +224,7 @@ export const SCENES: Record<string, Scene> = {
       at('rift', 13, 9), at('pillar-carved', 3, 2), at('pillar', 7, 5), at('coffin', 1, 7), at('wall-broken', 5, 1), at('wall-cracked', 8, 8, 1), at('rubble', 6, 10), at('candles', 4, 3), at('headstone', 2, 10), at('taxi', 14, 3, 0), at('sedan', 20, 7, 1, { tint: '#6b7f94' }), at('streetlight', 17, 6), at('streetlight', 12, 13), at('barrier', 17, 11), at('dumpster', 14, 14),
       at('cardboard-box', 19, 13), at('pylon', 11, 6), at('hydrant', 21, 10), at('slab', 9, 1), at('bones', 5, 7), at('lantern', 6, 3), at('grave', 0, 4), at('trash', 15, 7),
     ],
+    drop: { name: 'the tear', dice: '3d6', type: 'force', dc: 18, falls: 'falls through the tear and comes back out of it' },
     lamps: [lamp(14, 9.5, '#c05cff', 3, 2.4), lamp(17.5, 6.5, '#ffd9a0', 4.4), lamp(12.5, 13.5, '#ffd9a0', 4.4), lamp(4.5, 3.5, '#ffb866', 1.4), lamp(6, 3, '#ffb866', 1.2, 0.8)],
   },
 };
@@ -231,18 +236,19 @@ export function buildGrid(s: Scene): Grid {
   s.map.forEach((row, y) => [...row].forEach((ch, x) => {
     const c = g.at({ x, y })!;
     if (ch === '#') { c.blocked = true; c.sight = true; }
-    if (ch === 'x') c.blocked = true;
+    if (ch === 'x') { c.blocked = true; if (s.drop) c.hazard = s.drop; }
     const t = TERRAIN[ch];
     if (t) c.difficult = t;
   }));
   for (const p of s.props) {
-    const kind = propDef(p.prop).kind;
+    const { kind, hazard } = propDef(p.prop);
     if (kind === 'deco') continue;
     const [w, h] = footprintOf(p);
     for (let y = p.y; y < p.y + h; y++) for (let x = p.x; x < p.x + w; x++) {
       const c = g.at({ x, y });
       if (!c) throw new Error(`${s.id}: ${p.prop} at ${p.x},${p.y} hangs off the map`);
       c.blocked = true;
+      if (hazard) c.hazard = hazard; else delete c.hazard;
       if (kind === 'solid') c.sight = true; else c.cover = true;
     }
   }

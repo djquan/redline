@@ -231,6 +231,19 @@ export class Stage {
     u.actor.root.position.copy(end);
   }
 
+  /** Over an edge, out of sight, and back up onto it. */
+  async drop(id: string, over: Pt, edge: Pt) {
+    const u = this.units.get(id);
+    if (!u) return;
+    await this.glide(id, over, 0.16, false);
+    const total = 0.34 / this.options.pace;
+    for (let t = 0; t < total;) { t += await this.nextFrame(); u.actor.root.position.y = -2.6 * Math.min(1, t / total) ** 2; }
+    this.shake(0.2);
+    await this.wait(0.35);
+    u.actor.root.position.y = 0;
+    this.place(id, edge);
+  }
+
   // ---- time ----
 
   private frameWaiters: ((dt: number) => void)[] = [];

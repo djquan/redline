@@ -61,6 +61,22 @@ export const MONSTERS: Record<string, MonsterDef> = Object.fromEntries(([
     attacks: [atk('Fist', 11, '1d12+5', 'bludgeoning', 'reach unarmed')], feats: ['zombie-slow'], vision: 'darkvision', role: 'brute', world: 'both', body: 'zombie-brute', desc: 'Seventy Hit Points of bad news.' },
 ] satisfies MonsterDef[]).map((m) => [m.id, m]));
 
+/** What a foe's special abilities do, in the words the player sees. */
+export const FOE_TRAITS: Record<string, [name: string, text: string]> = {
+  'reactive-strike': ['Reactive Strike', 'Once a round, strikes someone in reach who moves, shoots, casts, or stands up. Step to get away safely.'],
+  'pack-attack': ['Pack Attack', '+1d4 damage when two of its friends are next to the target.'],
+  'sneak-attack': ['Sneak Attack', '+1d6 damage to anyone off-guard.'],
+  'orc-ferocity': ['Ferocity', 'The first time it would drop, it stays up at 1 Hit Point.'],
+  'zombie-slow': ['Slow', 'Two actions a turn, and no reactions.'],
+  stench: ['Stench', 'Start a turn within 10 feet and make a Fortitude save, or be sickened.'],
+  'final-spite': ['Final Spite', 'Strikes whoever drops it, if they’re next to it.'],
+  'filth-wave': ['Filth Wave', 'Once a fight, soaks everyone within 20 feet and slows their footing.'],
+  'fanatical-frenzy': ['Fanatical Frenzy', 'Once hurt, it can gain +1 to hit and +2 damage.'],
+  'fiendish-healing': ['Fiendish Healing', 'Spends an action to regain 1d6 Hit Points.'],
+  'burn-it': ['Burn It', 'Its fire hurts a little more.'],
+};
+export const ON_HIT: Record<OnHit, string> = { grab: 'can follow a hit with a grab', knockdown: 'can follow a hit with a knockdown', 'imp-venom': 'poisons on a hit' };
+
 const XP_BY_GAP: Record<number, number> = { [-4]: 10, [-3]: 15, [-2]: 20, [-1]: 30, 0: 40, 1: 60, 2: 80, 3: 120, 4: 160 };
 export const THREATS = ['trivial', 'low', 'moderate', 'severe', 'extreme'] as const;
 export type Threat = (typeof THREATS)[number];

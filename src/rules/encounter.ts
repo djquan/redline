@@ -2,7 +2,7 @@ import {
   type Ability, type DamageType, DEGREE_NAMES, type Degree, type Mod, PHYSICAL, type Rng, SAVE_NAMES, SKILLS, type Save, type Skill, type Stat, clampDegree, degreeOf, parseDice, rollDice, rollDie, signed, stack,
 } from './core';
 import { type Attack, type Condition, type Creature, type Effect, type Expiry, alive, canAct, condition, freshTurn, has, isOffGuard, isUndead } from './creature';
-import { type Grid, type Pt, type Terrain, type Walk, distance, footprint, key, opposite, reachable } from './grid';
+import { type Grid, type Hazard, type Pt, type Terrain, type Walk, distance, footprint, key, opposite, reachable } from './grid';
 import { type Command, runCommand } from './actions';
 import { decide } from './ai';
 
@@ -12,6 +12,8 @@ export type GameEvent =
   | { t: 'round'; round: number }
   | { t: 'turn'; id: string }
   | { t: 'step'; id: string; to: Pt; kind: 'walk' | 'step' | 'forced' | 'crawl' }
+  /** Over an edge and back. The body ends where it started. */
+  | { t: 'plunge'; id: string; to: Pt; edge: Pt }
   | { t: 'swing'; id: string; target: string; attack: Attack; degree: Degree }
   | { t: 'dodge'; id: string }
   | { t: 'hurt'; id: string; amount: number; type: DamageType; crit: boolean }
@@ -538,12 +540,22 @@ export class Encounter {
 
   reveal(c: Creature) { this.drop(c, 'hidden'); }
 
+  /** The attack a foe would make if `c` let its guard down at `at`, if it can. */
+  private riposte(foe: Creature, c: Creature, at = c.pos): Attack | undefined {
+    if (!has(foe, 'reactive-strike') || !this.canReact(foe) || foe.effects.some((e) => e.id === 'pacified' && e.source === c.id)) return undefined;
+    return foe.attacks.filter((a) => a.melee && this.inReach(c, foe, a.reach, at)).sort((a, b) => b.bonus - a.bonus || parseDice(b.dice).faces - parseDice(a.dice).faces)[0];
+  }
+  /** Who would get a Reactive Strike if `c` walked this path, or did something careless where it stands. */
+  threats(c: Creature, path: Pt[] = []): Creature[] {
+    const exposed = path.length > 1 ? path.slice(0, -1) : [c.pos];
+    return this.enemies(c).filter((foe) => exposed.some((p) => this.riposte(foe, c, p)));
+  }
+
   /** Offers every enemy whose reach covers `c` a Reactive Strike. Returns true if the action is lost: disrupted by a critical hit, or the actor went down. */
   *provoke(c: Creature, what: string, manipulate = false): Flow<boolean> {
     for (const foe of this.enemies(c)) {
-      if (!has(foe, 'reactive-strike') || !this.canReact(foe) || !alive(c)) continue;
-      const attack = foe.attacks.filter((a) => a.melee && this.inReach(foe, c, a.reach)).sort((a, b) => b.bonus - a.bonus || parseDice(b.dice).faces - parseDice(a.dice).faces)[0];
-      if (!attack || foe.effects.some((e) => e.id === 'pacified' && e.source === c.id)) continue;
+      const attack = alive(c) && this.riposte(foe, c);
+      if (!attack) continue;
       if (!(yield* this.ask(foe, 'Reactive Strike', `${c.name} ${what} within reach. Strike with your ${attack.name}?`))) continue;
       foe.reaction = false;
       yield this.log(`${foe.name} reacts`, 'turn');
@@ -585,15 +597,34 @@ export class Encounter {
 
   /** Pushes straight away from the source until something solid stops it. */
   *push(source: Creature, c: Creature, feet: number): Flow {
+    const { path, hazard } = this.shoved(source, c, feet);
+    yield* this.walk(c, path, { forced: true });
+    if (hazard && alive(c)) yield* this.tumbleInto(c, hazard, path.at(-1)!, path.length > 1 ? path.at(-2)! : source.pos, source);
+  }
+
+  /** Where a push would send someone, and what they would fall into at the end of it. */
+  shoved(source: Creature, c: Creature, feet: number): { path: Pt[]; hazard?: Hazard } {
     const dx = Math.sign(c.pos.x - source.pos.x), dy = Math.sign(c.pos.y - source.pos.y);
     const path = [c.pos];
     for (let i = 0; i < feet / 5; i++) {
       const last = path.at(-1)!;
-      const next = { x: last.x + dx, y: last.y + dy };
-      if (!this.cells(c, next).every((p) => this.grid.open(p) && !this.occupant(p, c))) break;
-      path.push(next);
+      const next = this.cells(c, { x: last.x + dx, y: last.y + dy });
+      const hazard = next.map((p) => this.grid.at(p)?.hazard).find((x) => x);
+      if (hazard) return { path, hazard };
+      if (!next.every((p) => this.grid.open(p) && !this.occupant(p, c))) break;
+      path.push(next[0]!);
     }
-    yield* this.walk(c, path, { forced: true });
+    return { path };
+  }
+
+  /** Nobody stays down there. They haul themselves back to the edge, hurt and on the floor. */
+  private *tumbleInto(c: Creature, hazard: Hazard, edge: Pt, from: Pt, source: Creature): Flow {
+    const degree = yield* this.save(c, 'ref', hazard.dc, []);
+    if (degree >= 2) { yield this.float(c, 'Catches the edge', 'good'); yield this.log(`${c.name} teeters over ${hazard.name} and catches the edge`, 'info'); return; }
+    yield this.log(`${c.name} ${hazard.falls}`, 'crit');
+    yield { event: { t: 'plunge', id: c.id, to: { x: edge.x + Math.sign(edge.x - from.x), y: edge.y + Math.sign(edge.y - from.y) }, edge } };
+    yield* this.harm(c, [{ amount: rollDice(this.rng, hazard.dice) * (degree === 0 ? 2 : 1), type: hazard.type }], source);
+    if (alive(c)) yield* this.afflict(c, 'prone', 1, c);
   }
 
   *demoralize(c: Creature, target: Creature, extra: Mod[] = []): Flow {

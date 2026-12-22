@@ -1,9 +1,11 @@
+import type { Hazard } from '../rules/grid';
+
 /**
  * What a prop does to the squares under it.
  * solid: blocks movement and sight. low: blocks movement, gives cover. post: a thin blocker with cover. deco: walk right over it.
  */
 export type PropKind = 'solid' | 'low' | 'post' | 'deco';
-export interface PropDef { model?: string; build?: string; foot: [w: number, h: number]; kind: PropKind; scale?: number; tall?: boolean; lift?: number; turn?: number }
+export interface PropDef { model?: string; build?: string; foot: [w: number, h: number]; kind: PropKind; scale?: number; tall?: boolean; lift?: number; turn?: number; hazard?: Hazard }
 
 const m = (model: string, w: number, h: number, kind: PropKind, o: Partial<PropDef> = {}): PropDef => ({ model, foot: [w, h], kind, ...o });
 const b = (build: string, w: number, h: number, kind: PropKind, o: Partial<PropDef> = {}): PropDef => ({ build, foot: [w, h], kind, ...o });
@@ -25,8 +27,8 @@ export const PROPS = {
   streetlight: m('city/streetlight', 1, 1, 'post', { scale: CITY }), 'traffic-light': m('city/trafficlight_A', 1, 1, 'post', { scale: CITY }), 'park-bench': m('city/bench', 1, 1, 'low', { scale: CITY }), bush: m('city/bush', 1, 1, 'low', { scale: 6 }), dumpster: m('city/dumpster', 2, 1, 'low', { scale: CITY }), hydrant: m('city/firehydrant', 1, 1, 'post', { scale: CITY }), trash: m('city/trash_A', 1, 1, 'deco', { scale: CITY }), litter: m('city/trash_B', 1, 1, 'deco', { scale: CITY }), 'cardboard-box': m('city/box_A', 1, 1, 'low', { scale: CITY }),
   'tower-b': m('city/building_E_withoutBase', 6, 4, 'solid', { scale: 6 }), 'tower-c': m('city/building_H_withoutBase', 6, 4, 'solid', { scale: 6 }),
 
-  bar: b('bar', 6, 1, 'low'), hearth: b('hearth', 2, 1, 'solid'), pylon: b('pylon', 1, 1, 'solid', { tall: true }), 'granite-bench': b('granite-bench', 2, 1, 'low'), faregate: b('faregate', 1, 1, 'low'), train: b('train', 24, 3, 'solid'), vault: b('vault', 1, 1, 'deco'),
-  obelisk: b('obelisk', 3, 3, 'solid'), rowhouse: b('rowhouse', 4, 3, 'solid'), rift: b('rift', 1, 1, 'deco'), memorial: b('memorial', 12, 6, 'solid'), plinth: b('plinth', 1, 1, 'low'), kiosk: b('kiosk', 2, 1, 'solid', { tall: true }), slab: b('slab', 3, 2, 'deco'), bollard: b('bollard', 1, 1, 'post'),
+  bar: b('bar', 6, 1, 'low'), hearth: b('hearth', 2, 1, 'solid', { hazard: { name: 'the fire', dice: '2d6', type: 'fire', dc: 17, falls: 'goes into the fire' } }), pylon: b('pylon', 1, 1, 'solid', { tall: true }), 'granite-bench': b('granite-bench', 2, 1, 'low'), faregate: b('faregate', 1, 1, 'low'), train: b('train', 24, 3, 'solid'), vault: b('vault', 1, 1, 'deco'),
+  obelisk: b('obelisk', 3, 3, 'solid'), rowhouse: b('rowhouse', 4, 3, 'solid'), rift: b('rift', 1, 1, 'deco'), memorial: b('memorial', 12, 6, 'solid'), plinth: b('plinth', 1, 1, 'low'), kiosk: b('kiosk', 2, 1, 'solid', { tall: true }), slab: b('slab', 3, 2, 'deco'), pit: b('pit', 2, 2, 'deco'), bollard: b('bollard', 1, 1, 'post'),
 } satisfies Record<string, PropDef>;
 export type PropId = keyof typeof PROPS;
 export const propDef = (id: PropId): PropDef => PROPS[id];

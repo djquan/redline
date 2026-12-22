@@ -26,6 +26,8 @@ export function decide(e: Encounter, c: Creature): Command {
   };
   if (!foes.length) return { action: 'end' };
   const find = (id: string) => actions.find((a) => a.id === id);
+  const plan = maneuver(e, c, foes, find);
+  if (plan) return plan;
 
   for (const a of actions) {
     if (a.id === 'follow-up') { consider(a, 9); continue; }
@@ -72,6 +74,44 @@ export function decide(e: Encounter, c: Creature): Command {
   }
   if (best && best.score > 0.8) return best.command;
   return { action: 'end' };
+}
+
+/** What someone with a brain does before swinging: use the ground, the numbers, and the reach. */
+function maneuver(e: Encounter, c: Creature, foes: Creature[], find: (id: string) => Action | undefined): Command | null {
+  if (c.traits.includes('mindless')) return null;
+  const { actions, attacks } = c.turn;
+  const likely = (a: Action | undefined, least: number, want: (f: Creature) => boolean) => {
+    if (!a || a.aim.kind !== 'creature') return null;
+    const { why } = a.aim;
+    const [pick] = foes.filter((f) => !why(f) && want(f)).map((f) => ({ f, odds: a.preview!(f).odds })).filter((x) => x.odds[0] + x.odds[1] >= least).sort((p, q) => q.odds[0] + q.odds[1] - p.odds[0] - p.odds[1]);
+    return pick ? { action: a.id, target: { creatures: [pick.f.id] } } : null;
+  };
+  const push = likely(find('shove'), 0.4, (f) => !!e.shoved(c, f, 5).hazard);
+  if (push) return push;
+  if (attacks === 0 && actions >= 2 && c.attacks.some((a) => a.traits.includes('trip'))) {
+    const trip = likely(find('trip'), 0.4, (f) => !condition(f, 'prone'));
+    if (trip) return trip;
+  }
+
+  const step = find('step');
+  if (step?.aim.kind !== 'move') return null;
+  const spots = [...step.aim.walks().values()].filter((w) => w.cost > 0).map((w) => w.path.at(-1)!);
+  const crowding = foes.filter((f) => e.gap(c, f) <= 5);
+  if (c.side === 'foe' && (c.role === 'archer' || c.role === 'caster') && actions === 3 && crowding.length) {
+    const clear = spots.find((p) => foes.every((f) => e.gap(c, f, p) > 5) && foes.some((f) => e.sees(c, f, p)));
+    if (clear) return { action: step.id, target: { point: clear } };
+  }
+  const blade = c.attacks.find((a) => a.melee && (a.hand === 'main' || c.side === 'foe'));
+  if (blade && attacks === 0 && actions >= 2) for (const f of crowding) {
+    if (e.offGuardReason(f, c, blade)) continue;
+    const was = c.pos;
+    const flanks = (p: Pt) => { c.pos = p; const yes = e.flanked(f, c, blade.reach); c.pos = was; return yes; };
+    const near = spots.find(flanks);
+    if (near) return { action: step.id, target: { point: near } };
+    const around = [...e.walks(c, e.speed(c)).values()].filter((w) => w.cost > 0 && flanks(w.path.at(-1)!) && !e.threats(c, w.path).length).sort((p, q) => p.cost - q.cost)[0];
+    if (around) return { action: 'stride', target: { point: around.path.at(-1)! } };
+  }
+  return null;
 }
 
 function nearest(e: Encounter, c: Creature, xs: Creature[]) { return xs.reduce<Creature | undefined>((a, b) => (!a || e.gap(c, b) < e.gap(c, a) ? b : a), undefined); }

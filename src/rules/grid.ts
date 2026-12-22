@@ -1,9 +1,13 @@
+import type { DamageType } from './core';
+
 export interface Pt { x: number; y: number }
 export const same = (a: Pt, b: Pt) => a.x === b.x && a.y === b.y;
 export const key = (p: Pt) => `${p.x},${p.y}`;
 
 export type Terrain = 'rubble' | 'undergrowth' | 'water' | 'grease';
-export interface Cell { blocked: boolean; sight: boolean; cover: boolean; difficult?: Terrain }
+/** Somewhere nobody walks but anybody can be pushed. A Reflex save against `dc` avoids it. */
+export interface Hazard { name: string; dice: string; type: DamageType; dc: number; falls: string }
+export interface Cell { blocked: boolean; sight: boolean; cover: boolean; difficult?: Terrain; hazard?: Hazard }
 
 /** A square is 5 feet. Bodies occupy `space` squares per side with `pos` at the low corner. */
 export class Grid {

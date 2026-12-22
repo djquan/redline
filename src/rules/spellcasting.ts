@@ -59,7 +59,7 @@ export function spellActions(e: Encounter, c: Creature, pick: Pick): Omit<Action
         aim: aimFor(e, c, form), desc: spell.desc, badge: left === null ? '' : `×${left}`,
         blocked: silenced || (left === 0 ? (spell.focus ? 'No Focus Points' : 'None left') : null) || immune || (actions > c.turn.actions ? `Needs ${actions} action${actions > 1 ? 's' : ''}` : null),
         ...(spell.defense ? { preview: (x: Creature) => spellPreview(e, c, spell, x) } : {}),
-        run: (t) => cast(e, c, spell, form, t, pick),
+        provokes: spell.traits.includes('manipulate'), run: (t) => cast(e, c, spell, form, t, pick),
       });
     }
   }

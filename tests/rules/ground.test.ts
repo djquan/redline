@@ -1,0 +1,122 @@
+import { describe, expect, test } from 'vitest';
+import { decide } from '../../src/rules/ai';
+import { actionsFor } from '../../src/rules/actions';
+import { condition } from '../../src/rules/creature';
+import { MONSTERS, FOE_TRAITS } from '../../src/rules/data/monsters';
+import { SeededRng } from '../../src/rules/core';
+import { type Hazard, key } from '../../src/rules/grid';
+import { SCENES, buildGrid } from '../../src/world/scenes';
+import { LoadedDice, act, arena, d20, foe, hero } from './harness';
+
+const rail: Hazard = { name: 'the third rail', dice: '2d6', type: 'electricity', dc: 17, falls: 'lands on the third rail' };
+const edgeAt = (e: ReturnType<typeof arena>, x: number, y: number) => Object.assign(e.grid.at({ x, y })!, { blocked: true, hazard: rail });
+
+describe('edges', () => {
+  test('a shove over the edge hurts, floors, and leaves them at the brink', () => {
+    const m = hero('maren'), o = foe('orc-veteran');
+    const e = arena([[m, 5, 5], [o, 6, 5]], new LoadedDice([d20(18), d20(2), [4, 6], [3, 6]]));
+    edgeAt(e, 7, 5); m.freeHand = true;
+    const hp = o.hp, { events } = act(e, m, 'shove', { creatures: [o.id] });
+    expect(o.hp).toBe(hp - 7); expect(condition(o, 'prone')).toBe(1); expect(o.pos).toEqual({ x: 6, y: 5 });
+    expect(events.find((x) => x.t === 'plunge')).toMatchObject({ to: { x: 7, y: 5 }, edge: { x: 6, y: 5 } });
+  });
+  test('a good Reflex save catches the edge', () => {
+    const m = hero('maren'), o = foe('orc-veteran');
+    const e = arena([[m, 5, 5], [o, 6, 5]], new LoadedDice([d20(18), d20(15)]));
+    edgeAt(e, 7, 5); m.freeHand = true;
+    const hp = o.hp;
+    act(e, m, 'shove', { creatures: [o.id] });
+    expect(o.hp).toBe(hp); expect(condition(o, 'prone')).toBe(0);
+  });
+  test('a wall stops a shove without any of that', () => {
+    const m = hero('maren'), o = foe('orc-veteran');
+    const e = arena([[m, 5, 5], [o, 6, 5]], new LoadedDice([d20(18)]));
+    e.grid.at({ x: 7, y: 5 })!.blocked = true; m.freeHand = true;
+    act(e, m, 'shove', { creatures: [o.id] });
+    expect(o.pos).toEqual({ x: 6, y: 5 }); expect(condition(o, 'prone')).toBe(0);
+  });
+  test('the preview says so before you commit', () => {
+    const m = hero('maren'), o = foe('orc-veteran'), e = arena([[m, 5, 5], [o, 6, 5]]);
+    m.freeHand = true;
+    const notes = () => actionsFor(e, m).find((a) => a.id === 'shove')!.preview!(o).notes.join();
+    expect(notes()).not.toContain('edge');
+    edgeAt(e, 7, 5);
+    expect(notes()).toContain('Over the edge: 2d6 electricity');
+  });
+  test('nobody walks into one', () => {
+    const m = hero('maren'), e = arena([[m, 5, 5], [foe('wolf'), 15, 15]]);
+    edgeAt(e, 6, 5);
+    expect(e.walks(m, 25).has('6,5')).toBe(false);
+  });
+  test.each(['tavern', 'crypt', 'metro', 'rift'])('%s has somewhere to push people, next to open floor', (id) => {
+    const g = buildGrid(SCENES[id]!);
+    const reachable = g.cells.some((c, i) => c.hazard && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => g.open({ x: (i % g.w) + dx!, y: Math.floor(i / g.w) + dy! })));
+    expect(reachable).toBe(true);
+  });
+});
+
+describe('warnings', () => {
+  test('the warning names exactly the foes who then react', () => {
+    let warned = 0;
+    for (let seed = 1; seed <= 200; seed++) {
+      const rng = new SeededRng(seed), at = () => 3 + Math.floor(rng.next() * 9);
+      const m = hero('maren'), foes = [foe('orc-veteran', 0), foe('skeletal-champion', 1), foe('wolf', 2)], spots = new Set<string>();
+      const place = () => { for (;;) { const p = { x: at(), y: at() }; if (!spots.has(key(p))) { spots.add(key(p)); return p; } } };
+      const e = arena([m, ...foes].map((c) => { const p = place(); return [c, p.x, p.y]; }), rng);
+      m.hp = m.maxHp = 999;
+      const walks = [...e.walks(m, 25).values()].filter((w) => w.cost > 0), w = walks[Math.floor(rng.next() * walks.length)];
+      if (!w) continue;
+      const said = e.threats(m, w.path).map((x) => x.id).sort();
+      act(e, m, 'stride', { point: w.path.at(-1)! }, () => false);
+      expect(foes.filter((f) => !f.reaction).map((f) => f.id).sort()).toEqual(said);
+      if (said.length) warned++;
+    }
+    expect(warned).toBeGreaterThan(30);
+  });
+  test('stepping is safe', () => {
+    const m = hero('maren'), o = foe('orc-veteran'), e = arena([[m, 5, 5], [o, 6, 5]]);
+    act(e, m, 'step', { point: { x: 4, y: 5 } });
+    expect(o.reaction).toBe(true);
+  });
+  test('every foe ability has an explanation', () => {
+    for (const m of Object.values(MONSTERS)) for (const f of m.feats) expect(FOE_TRAITS[f], `${m.id} ${f}`).toBeDefined();
+  });
+});
+
+describe('foes fight like themselves', () => {
+  const turn = (e: ReturnType<typeof arena>, c: ReturnType<typeof foe>) => { e.active = c; return decide(e, c); };
+  test('a commando hooks a leg first', () => {
+    const o = foe('goblin-commando'), e = arena([[o, 5, 5], [hero('ilyrene'), 6, 5]]);
+    expect(turn(e, o).action).toBe('trip');
+  });
+  test('a bruiser with an edge behind you uses it', () => {
+    const o = foe('ruffian-foe'), e = arena([[o, 5, 5], [hero('ilyrene'), 6, 5]]);
+    expect(turn(e, o).action).not.toBe('shove');
+    edgeAt(e, 7, 5);
+    expect(turn(e, o).action).toBe('shove');
+  });
+  test.each([['steps', 6, 4, 'step'], ['circles', 5, 5, 'stride']])('a wolf %s around to flank', (_, x, y, how) => {
+    const a = foe('wolf', 0), b = foe('wolf', 1), m = hero('pip'), e = arena([[a, x, y], [b, 5, 6], [m, 6, 5]]);
+    const c = turn(e, a);
+    expect(c.action).toBe(how);
+    act(e, a, how, c.target);
+    expect(e.flanked(m, a, 5)).toBe(true);
+  });
+  test('but not past a sword that is waiting for it', () => {
+    const a = foe('wolf', 0), e = arena([[a, 5, 5], [foe('wolf', 1), 5, 6], [hero('maren'), 6, 5]]);
+    expect(turn(e, a).action).toMatch(/^strike/);
+  });
+  test('an archer backs off before shooting', () => {
+    const o = foe('archer-sentry'), m = hero('maren'), e = arena([[o, 5, 5], [m, 6, 5]]);
+    const c = turn(e, o);
+    expect(c.action).toBe('step');
+    act(e, o, 'step', c.target);
+    expect(e.gap(o, m)).toBeGreaterThan(5);
+    expect(turn(e, o).action).toBe('strike:m1');
+  });
+  test('the dead have no plan', () => {
+    const z = foe('zombie-shambler'), e = arena([[z, 5, 5], [hero('ilyrene'), 6, 5]]);
+    edgeAt(e, 7, 5);
+    expect(turn(e, z).action).toMatch(/^strike/);
+  });
+});

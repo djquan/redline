@@ -14,7 +14,7 @@ export function spawnMonster(id: string, instance: number, label = ''): Creature
     ...(a.onHit ? { onHit: a.onHit } : {}), ...(a.model ? { model: a.model } : {}), ...(a.traits.includes('volley-30') ? { volley: 30 } : {}),
   }));
   return {
-    id: `foe-${instance}`, name: label ? `${m.name} ${label}` : m.name, side: 'foe', level: m.level, size: m.size, traits: m.traits, look: MONSTER_LOOKS[m.body]!, portraitKey: m.body, pos: { x: 0, y: 0 },
+    id: `foe-${instance}`, name: label ? `${m.name} ${label}` : m.name, side: 'foe', level: m.level, size: m.size, traits: m.traits, look: MONSTER_LOOKS[m.body]!, portraitKey: m.body, about: m.desc, pos: { x: 0, y: 0 },
     hp: m.hp, maxHp: m.hp, ac: m.ac, saves: { fort: m.fort, ref: m.ref, will: m.will }, perception: m.perception, initiative: m.perception, speed: m.speed, mods, skills, trained: Object.keys(m.skills) as Skill[],
     vision: m.vision, metal: false, classDc: 14 + m.level, bombBonus: 0, attacks, freeHand: true, feats: new Set(m.feats), immune: m.immune ?? [], weak: m.weak ?? {}, resist: m.resist ?? {}, items: {}, role: m.role,
     ...(m.spells ? { caster: { cantrips: m.spells.ids.filter((x) => ['ignition', 'electric-arc', 'void-warp'].includes(x)), spells: m.spells.ids.filter((x) => !['ignition', 'electric-arc', 'void-warp'].includes(x)), slots: 0, kind: 'prepared' as const, dc: m.spells.dc, attack: m.spells.attack, mod: 4, focus: 0, focusMax: 0, focusSpells: [], spent: [] } } : {}),

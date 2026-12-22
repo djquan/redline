@@ -1,12 +1,13 @@
 import type { Action, Preview } from '../rules/actions';
 import { CONDITIONS, type Condition, type Creature, alive } from '../rules/creature';
 import type { Encounter, Tone } from '../rules/encounter';
+import { FOE_TRAITS, ON_HIT } from '../rules/data/monsters';
 import { castingsLeft } from '../rules/spellcasting';
 import { SPELLS } from '../rules/data/spells';
 import type { Aimed, Insets } from '../render/stage';
 import { face, h, percent, pips, signed } from './dom';
 
-interface Tip { x: number; y: number; title: string; lines: string[] }
+interface Tip { x: number; y: number; title: string; lines: string[]; warn?: string[] }
 interface TurnControls { hint: string | null; end: () => void; undo: (() => void) | null; delay: (() => void) | null; confirm: [label: string, go: () => void] | null }
 
 const TABS = [
@@ -31,6 +32,12 @@ export function conditionsOf(c: Creature): { label: string; about: string; good:
   return out;
 }
 
+const list = (x: Partial<Record<string, number>>) => Object.entries(x).map(([k, v]) => `${k} ${v}`).join(', ');
+/** What hurts a foe, what doesn't, and whether it can punish you. */
+export function traitsOf(c: Creature): string[] {
+  return [Object.keys(c.weak).length && `Weak to ${list(c.weak)}`, Object.keys(c.resist).length && `Resists ${list(c.resist)}`, c.feats.has('reactive-strike') && (c.reaction ? 'Reactive Strike ready' : 'Reactive Strike spent')].filter((x) => typeof x === 'string');
+}
+
 /** Everything on screen during a fight except the stage itself. */
 export class Hud {
   readonly root = h('div', { class: 'hud', hidden: true });
@@ -42,6 +49,7 @@ export class Hud {
   private readonly bar = h('section', { class: 'bar', 'aria-label': 'Actions' });
   private readonly tipBox = h('div', { class: 'tip', hidden: true });
   private readonly prompt = h('div', { class: 'prompt', hidden: true });
+  private readonly card = h('aside', { class: 'dossier', hidden: true, onclick: () => { this.card.hidden = true; } });
   /** Portraits are kept between redraws so they don't flicker. */
   private readonly faces = new Map<string, HTMLImageElement>();
   private e?: Encounter;
@@ -55,7 +63,7 @@ export class Hud {
 
   constructor(onMenu: () => void) {
     this.top.append(this.roundLabel, this.line, h('button', { class: 'quiet', onclick: onMenu }, 'Leave', h('span', { class: 'wide' }, ' fight')));
-    this.root.append(this.top, this.party, this.logBox, this.bar, this.prompt, this.tipBox);
+    this.root.append(this.top, this.party, this.logBox, this.bar, this.card, this.prompt, this.tipBox);
     addEventListener('pointerdown', (ev) => this.root.classList.toggle('touch', ev.pointerType === 'touch'), true);
     this.root.classList.toggle('touch', matchMedia('(pointer: coarse)').matches);
     this.logBox.addEventListener('click', () => { this.logBox.classList.toggle('open'); this.logBox.scrollTop = this.logBox.scrollHeight; });
@@ -71,7 +79,7 @@ export class Hud {
   private faceOf(place: string, c: Creature) { const id = `${place} ${c.id}`; let f = this.faces.get(id); if (!f) this.faces.set(id, (f = face(c.look, {}, 'bust', place === 'line' ? c.name : ''))); return f; }
 
   begin(e: Encounter) { this.e = e; this.faces.clear(); this.logBox.replaceChildren(); this.root.hidden = false; this.refresh(); this.measure(); }
-  end() { this.root.hidden = true; this.tip(null); this.hotkeys.clear(); this.prompt.hidden = true; }
+  end() { this.root.hidden = true; this.card.hidden = true; this.tip(null); this.hotkeys.clear(); this.prompt.hidden = true; }
   round(n: number) { this.roundLabel.textContent = `Round ${n}`; this.refresh(); }
   turn(c: Creature) { this.bar.replaceChildren(h('p', { class: 'waiting' }, c.side === 'foe' ? `${c.name} is acting` : c.name)); this.refresh(); }
 
@@ -79,9 +87,27 @@ export class Hud {
     const e = this.e;
     if (!e) return;
     const stops = e.order.length ? e.order : e.creatures;
-    this.line.replaceChildren(...stops.filter((c) => !c.dead || c.side === 'party').map((c) => h('li', { class: `${c.side}${c === e.active ? ' here' : ''}${alive(c) ? '' : ' down'}`, title: c.name, onclick: () => this.onLook(c.id) }, h('span', { class: 'stop' }, this.faceOf('line', c)), h('b', {}, c.name))));
-    this.party.replaceChildren(...e.creatures.filter((c) => c.side === 'party').map((c) => h('button', { class: `hero${c === e.active ? ' here' : ''}${c.dead ? ' dead' : c.hp ? '' : ' down'}`, onclick: () => this.onLook(c.id) },
+    this.line.replaceChildren(...stops.filter((c) => !c.dead || c.side === 'party').map((c) => h('li', { class: `${c.side}${c === e.active ? ' here' : ''}${alive(c) ? '' : ' down'}`, title: c.name, onclick: () => this.look(c) }, h('span', { class: 'stop' }, this.faceOf('line', c)), h('b', {}, c.name))));
+    this.party.replaceChildren(...e.creatures.filter((c) => c.side === 'party').map((c) => h('button', { class: `hero${c === e.active ? ' here' : ''}${c.dead ? ' dead' : c.hp ? '' : ' down'}`, onclick: () => this.look(c) },
       this.faceOf('rail', c), h('span', { class: 'who' }, h('b', {}, c.name), h('span', { class: 'hp', style: `--hp:${c.hp / c.maxHp}` }, c.dead ? 'Dead' : `${c.hp} / ${c.maxHp}`), h('span', { class: 'tags' }, conditionsOf(c).map((x) => h('i', { class: x.good ? 'good' : 'bad', title: x.about }, x.label)))))));
+  }
+
+  /** Shows where someone is and everything worth knowing about them. Asking twice puts it away. */
+  private look(c: Creature) {
+    this.onLook(c.id);
+    if (!this.card.hidden && this.card.dataset.id === c.id) { this.card.hidden = true; return; }
+    const row = (label: string, value: string | number) => h('div', {}, h('dt', {}, label), h('dd', {}, value));
+    const abilities = c.side === 'foe' ? [...c.feats].flatMap((f) => (FOE_TRAITS[f] ? [FOE_TRAITS[f]] : [])) : [];
+    this.card.dataset.id = c.id;
+    this.card.replaceChildren(
+      h('header', {}, this.faceOf('card', c), h('div', {}, h('h2', {}, c.name), h('p', {}, c.about ?? `Level ${c.level}`), h('span', { class: 'hp', style: `--hp:${c.hp / c.maxHp}` }, `${c.hp} / ${c.maxHp}`)), h('button', { class: 'quiet', 'aria-label': 'Close' }, '✕')),
+      h('dl', { class: 'vitals' }, row('AC', c.ac), row('Fortitude', signed(c.saves.fort)), row('Reflex', signed(c.saves.ref)), row('Will', signed(c.saves.will))),
+      c.side === 'foe' && traitsOf(c).length ? h('p', { class: 'traits' }, traitsOf(c).join('. ')) : '',
+      ...c.attacks.map((a) => h('p', {}, h('b', {}, a.name), ` ${signed(a.bonus)}, ${a.dice} ${a.type}${a.range ? `, ${a.range} feet` : a.reach > 5 ? ', 10-foot reach' : ''}${a.onHit ? `, ${ON_HIT[a.onHit]}` : ''}`)),
+      c.caster && c.side === 'foe' ? h('p', {}, h('b', {}, 'Spells'), ` ${[...c.caster.cantrips, ...c.caster.spells].map((s) => SPELLS[s]!.name).join(', ')}, DC ${c.caster.dc}`) : '',
+      ...abilities.map(([name, text]) => h('p', {}, h('b', {}, name), ` ${text}`)),
+      ...conditionsOf(c).map((x) => h('p', { class: x.good ? 'good' : 'bad' }, h('b', {}, x.label), ` ${x.about}`)));
+    this.card.hidden = false;
   }
 
   log(text: string, tone: Tone, detail?: string) {
@@ -107,18 +133,18 @@ export class Hud {
   tip(t: Tip | null) {
     this.tipBox.hidden = !t;
     if (!t) return;
-    this.tipBox.replaceChildren(h('b', {}, t.title), ...t.lines.map((l) => h('span', {}, l)));
+    this.tipBox.replaceChildren(h('b', {}, t.title), ...t.lines.map((l) => h('span', {}, l)), ...(t.warn ?? []).map((l) => h('em', {}, l)));
     this.placeTip(t.x, t.y);
   }
   private placeTip(x: number, y: number) {
     const w = this.tipBox.offsetWidth, tall = this.tipBox.offsetHeight;
     this.tipBox.style.setProperty('--x', `${Math.min(innerWidth - w - 12, x + 20)}px`); this.tipBox.style.setProperty('--y', `${Math.max(8, Math.min(innerHeight - tall - 12, y - tall - 14))}px`);
   }
-  creatureTip(c: Creature, at: Aimed, p: Preview | null, why: string | null) {
+  creatureTip(c: Creature, at: Aimed, p: Preview | null, why: string | null, warn: string[] = []) {
     this.tipBox.hidden = false;
     const odds = p && h('div', { class: 'odds' }, p.kind === 'attack' ? [h('strong', {}, percent(p.odds[0] + p.odds[1])), h('span', {}, `to hit, ${percent(p.odds[0])} critical`)] : [h('strong', {}, percent(p.odds[0] + p.odds[1])), h('span', {}, `to fail, ${percent(p.odds[0])} critically`)]);
     this.tipBox.replaceChildren(h('b', {}, c.name), h('span', { class: 'hp', style: `--hp:${c.hp / c.maxHp}` }, `${c.hp} / ${c.maxHp}`), odds ?? '',
-      p ? h('span', {}, p.kind === 'attack' ? `${p.title} ${signed(p.bonus)} vs ${p.dc}` : `Their save ${signed(p.bonus)} vs DC ${p.dc}`) : '', ...(p?.notes ?? []).map((n) => h('small', {}, n)), !p && why ? h('em', {}, why) : '', h('span', { class: 'tags' }, conditionsOf(c).map((x) => h('i', { class: x.good ? 'good' : 'bad' }, x.label))));
+      p ? h('span', {}, p.kind === 'attack' ? `${p.title} ${signed(p.bonus)} vs ${p.dc}` : `Their save ${signed(p.bonus)} vs DC ${p.dc}`) : '', ...(p?.notes ?? []).map((n) => h('small', {}, n)), !p && why ? h('em', {}, why) : '', ...warn.map((l) => h('em', {}, l)), c.side === 'foe' ? h('small', { class: 'traits' }, traitsOf(c).join('. ')) : '', h('span', { class: 'tags' }, conditionsOf(c).map((x) => h('i', { class: x.good ? 'good' : 'bad' }, x.label))));
     this.placeTip(at.x, at.y);
   }
 

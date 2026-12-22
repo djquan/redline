@@ -148,6 +148,10 @@ kbd { font: 700 11px/1 var(--sign); color: var(--muted); margin-left: 8px; }
 .prompt { position: absolute; left: 50%; bottom: 200px; transform: translateX(-50%); width: min(520px, 92vw); display: flex; gap: 18px; padding: 18px; background: var(--panel); border: 2px solid var(--gold); border-radius: 6px; }
 .prompt .face { width: 84px; height: 84px; border-radius: 4px; } .prompt p { margin: 6px 0 14px; font: 400 15px/1.35 var(--sign); }
 
+.dossier { position: absolute; right: 18px; top: 118px; z-index: 4; width: min(370px, calc(100vw - 16px)); max-height: calc(100vh - 150px); overflow-y: auto; display: grid; gap: 9px; padding: 16px; background: var(--panel); border: 1px solid var(--edge); border-radius: 6px; font: 400 14px/1.4 var(--sign); pointer-events: auto; cursor: pointer; }
+.dossier header { display: grid; grid-template-columns: 72px 1fr auto; gap: 14px; align-items: start; } .dossier header .face { width: 72px; height: 72px; border-radius: 4px; } .dossier header p { font: 400 15px/1.3 var(--tale); margin: 4px 0 8px; } .dossier header .quiet { padding: 4px 8px; font-size: 18px; }
+.dossier .bad b { color: var(--bad); } .dossier .good b { color: var(--good); } .traits { color: var(--gold) !important; } .traits:empty { display: none; }
+
 /* Conversation */
 .dialogue { position: absolute; left: 50%; bottom: 28px; transform: translateX(-50%); width: min(860px, 94vw); display: flex; gap: 24px; padding: 24px 28px; background: #1d2029f5; border: 1px solid var(--edge); border-radius: 6px; font-size: 20px; }
 .dialogue .face { width: 132px; height: 132px; border-radius: 4px; flex: none; }
@@ -271,6 +275,7 @@ kbd { font: 700 11px/1 var(--sign); color: var(--muted); margin-left: 8px; }
   .bar-top { flex-wrap: wrap; gap: 6px 10px; } .tabs { order: 3; flex: 1 0 100%; overflow-x: auto; scrollbar-width: none; } .tabs button { flex: 1; padding-inline: 8px; } .bar-top > .row { margin-left: auto; }
   .acts { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); margin-top: 6px; max-height: 128px; } .act { min-height: 54px; }
   .log { left: 8px; right: 8px; width: auto; top: calc(118px + var(--sat)); max-height: 34px; padding: 7px 10px; overflow: hidden; font-size: 13px; } .log p { margin: 0 0 6px; } .log:not(.open) small { display: none; } .log:not(.open) p:not(:last-child) { display: none; } .log:not(.open) p { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .log.open { max-height: 42vh; overflow-y: auto; }
+  .dossier { right: 8px; top: calc(60px + var(--sat)); max-height: 60vh; }
   .prompt { bottom: auto; top: 50%; transform: translate(-50%, -50%); }
 }
 
