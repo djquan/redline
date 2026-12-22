@@ -76,7 +76,7 @@ kbd { font: 700 11px/1 var(--sign); color: var(--muted); margin-left: 8px; }
 .modal { position: absolute; inset: 0; display: grid; place-items: center; background: #0a0b0f9e; }
 .modal .panel { width: min(460px, 92vw); display: grid; gap: 14px; }
 .modal .row { margin-top: 8px; }
-.scorecard table { width: 100%; border-collapse: collapse; margin-top: 8px; font: 400 14px var(--sign); }
+.scorecard th + th { padding-left: 10px; } .scorecard table { width: 100%; border-collapse: collapse; margin-top: 8px; font: 400 14px var(--sign); }
 .scorecard th { text-align: left; font-weight: 700; } .scorecard thead th { font-weight: 400; color: var(--muted); }
 .scorecard td, .scorecard thead th:not(:first-child) { text-align: right; } .scorecard td, .scorecard th { padding: 5px 0; border-bottom: 1px solid var(--edge); }
 .scorecard tbody th { display: flex; align-items: center; } .scorecard th small { display: block; font: 400 12.5px/1.25 var(--sign); color: var(--gold); }
