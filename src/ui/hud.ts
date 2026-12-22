@@ -141,7 +141,7 @@ export class Hud {
   }
 
   /** The stylesheet decides where the bar docks and says so in `--dock`. */
-  private measure() {
+  measure() {
     if (this.root.hidden) return;
     const bar = this.bar.getBoundingClientRect(), party = this.party.getBoundingClientRect(), top = this.top.getBoundingClientRect(), css = getComputedStyle(this.root);
     this.root.style.setProperty('--lift', `${innerHeight - bar.top}px`);

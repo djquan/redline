@@ -261,3 +261,24 @@ test('poking the busker does nothing to them or to the fight', async ({ page }) 
   await page.getByRole('tab', { name: 'Move' }).tap();
   await expect(page.locator('[data-action=stride]')).toBeEnabled();
 });
+
+test.describe('on the cover screen', () => {
+  test.use({ viewport: { width: 475, height: 660 } });
+  test('aiming a cone keeps everyone in it clear of the panel', async ({ page }) => {
+    await startFight(page);
+    const wizard = () => page.evaluate(() => window.redline.battle!.e.active?.id === 'ilyrene');
+    for (let i = 0; i < 12 && !(await wizard()); i++) { await page.locator('.end:visible').tap(); await page.waitForTimeout(500); await expect(page.locator('.end:visible')).toBeVisible({ timeout: 60_000 }); }
+    expect(await wizard()).toBe(true);
+    await page.evaluate(() => { const { battle, stage } = window.redline, { e } = battle!, me = e.active!, foe = e.enemies(me)[0]!; me.pos = { x: 8, y: 6 }; foe.pos = { x: 10, y: 8 }; for (const c of [me, foe]) stage.place(c.id, c.pos); stage.look(me.pos, true); });
+    await settled(page);
+    await page.getByRole('tab', { name: 'Magic' }).tap();
+    await page.locator('[data-action="cast:breathe-fire:0"]').tap();
+    const spot = (x: number, y: number) => page.evaluate((p) => window.redline.stage.screenOf(p), { x, y });
+    await settled(page);
+    const at = await spot(9, 7);
+    await page.touchscreen.tap(at.x, at.y);
+    await expect(page.locator('.tip .go')).toHaveText('Breathe Fire');
+    await settled(page);
+    expect((await spot(10, 8)).y).toBeLessThan((await page.locator('.tip').boundingBox())!.y);
+  });
+});

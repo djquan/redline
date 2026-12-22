@@ -385,7 +385,10 @@ export class Battle {
         controls();
         repaint();
         if (selected && hud.touch && selected.aim.kind !== 'emanation') hud.tip({ x: 0, y: 0, title: selected.name, lines: [selected.desc], warn: selected.provokes ? warn() : [] });
+        if (selected?.aim.kind === 'cone' || selected?.aim.kind === 'burst') { const near = new Set(areaReach(e, c, selected.aim).map(key)); clearOf(e.enemies(c).filter((x) => near.has(key(x.pos)))); }
       };
+      /** The docked panel sits over the map, and whoever is being aimed at has to stay where a finger can get to them. */
+      const clearOf = (foes: Creature[]) => { if (hud.touch && foes.length) { hud.measure(); stage.uncover([c.pos, ...foes.map((x) => x.pos)]); } };
 
       /** What a tap on this spot would do, or null when it would do nothing. */
       const verb = ({ over, cell }: Meant): string | null => {
@@ -412,6 +415,7 @@ export class Battle {
             armed = does ? spot : null;
             repaint();
             hud.offer(does, () => act(meant));
+            if (does && cell && (selected?.aim.kind === 'burst' || selected?.aim.kind === 'cone')) clearOf(splash(selected, cell).foes);
             return;
           }
         }

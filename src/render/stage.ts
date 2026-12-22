@@ -378,6 +378,13 @@ export class Stage {
     const gap = this.across(b.clone().sub(a)), lean = (d: number, most: number) => Math.max(-most, Math.min(most, d / 2));
     this.goal.copy(a).setY(0); this.pan(lean(gap.x, room.x), lean(gap.y, room.y));
   }
+  /** Slides the map just far enough that no panel or note covers these squares. If they can't all fit, the ones furthest up win. */
+  uncover(cells: Pt[]) {
+    if (!cells.length) return;
+    const i = this.insets, ys = cells.map((p) => this.screenOf(p).y), half = this.host.clientHeight / (this.zoom * 2) * UNIT * 0.6;
+    const hidden = Math.max(...ys) + half - (this.host.clientHeight - Math.max(i.bottom, i.sill ?? 0)), spare = Math.min(...ys) - half - i.top;
+    if (hidden > 0 && spare > 0) this.pan(0, Math.min(hidden, spare));
+  }
   /** How far someone can stand from the middle of the uncovered map, in pixels, before they count as off to the side. */
   private room() {
     const i = this.insets;
