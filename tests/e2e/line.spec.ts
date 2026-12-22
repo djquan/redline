@@ -143,8 +143,14 @@ test('a potion can be drunk between stops, and a find is on its owner’s card i
   await page.reload();
   await page.getByRole('button', { name: /^Last Train/ }).click();
   const hp = page.locator('.seat .hp').first(), before = parseInt((await hp.textContent())!);
-  await page.getByRole('button', { name: 'Drink a potion' }).click();
-  await expect(page.getByRole('button', { name: 'Drink a potion' })).toHaveCount(0);
+  await page.setViewportSize({ width: 475, height: 660 });
+  const potion = page.getByRole('button', { name: 'Drink a potion' }), scrolled = () => page.locator('.line-screen').evaluate((x) => x.scrollTop);
+  await potion.scrollIntoViewIfNeeded();
+  const was = await scrolled();
+  expect(was).toBeGreaterThan(0);
+  await potion.click();
+  await expect(potion).toHaveCount(0);
+  expect(Math.abs((await scrolled()) - was)).toBeLessThan(80);
   const after = parseInt((await hp.textContent())!);
   expect(after).toBeGreaterThan(before);
   await page.reload();

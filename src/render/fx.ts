@@ -57,15 +57,15 @@ export class Effects {
     this.add(s, life, (k) => { s.scale.setScalar(size * (0.5 + k)); s.material.opacity = 1 - k; });
   }
 
-  /** Three lit cars and a headlight, half there, crossing the whole map. */
+  /** Three lit cars and a headlight, crossing the whole map. */
   express(row: number, rows: number, width: number, life = 1.1) {
     const deep = rows * UNIT, z = (row + rows / 2) * UNIT, length = 13, span = width * UNIT;
-    const car = (geometry: THREE.BufferGeometry, color: string, opacity: number, behind: number, y: number) => {
-      const m = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false }));
+    const car = (geometry: THREE.BufferGeometry, color: string, behind: number, y: number) => {
+      const m = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color }));
       this.add(m, life, (k) => { m.position.set(-length + k * (span + length * 5) - behind, y, z); });
     };
-    for (let i = 0; i < 3; i++) { car(new THREE.BoxGeometry(length - 0.6, 3.2, deep * 0.8), '#39455c', 0.62, i * length, 1.7); car(new THREE.BoxGeometry(length - 2, 0.9, deep * 0.84), '#ffd98a', 0.85, i * length, 2.2); car(new THREE.BoxGeometry(length - 0.6, 0.35, deep * 0.86), '#ff3b52', 0.9, i * length, 1.2); }
-    car(new THREE.SphereGeometry(0.7, 12, 8), '#ffffff', 1, -length / 2, 1.2);
+    for (let i = 0; i < 3; i++) { car(new THREE.BoxGeometry(length - 0.6, 3.2, deep * 0.8), '#39455c', i * length, 1.7); car(new THREE.BoxGeometry(length - 2, 0.9, deep * 0.84), '#ffd98a', i * length, 2.2); car(new THREE.BoxGeometry(length - 0.6, 0.35, deep * 0.86), '#ff3b52', i * length, 1.2); }
+    car(new THREE.SphereGeometry(0.7, 12, 8), '#ffffff', -length / 2, 1.2);
   }
 
   ring(at: THREE.Vector3, color: string, radius: number, life = 0.7) {

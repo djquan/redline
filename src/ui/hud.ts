@@ -1,5 +1,5 @@
 import type { Action, Preview } from '../rules/actions';
-import { CONDITIONS, type Condition, type Creature, alive } from '../rules/creature';
+import { CONDITIONS, type Condition, type Creature, alive, has } from '../rules/creature';
 import type { Encounter, Tone } from '../rules/encounter';
 import { FOE_TRAITS, ON_HIT } from '../rules/data/monsters';
 import { castingsLeft } from '../rules/spellcasting';
@@ -13,7 +13,8 @@ interface TurnControls { hint: string | null; end: () => void; undo: (() => void
 /** Kept clear under the action on small screens, because a preview will land there after the first tap. */
 const NOTE_ROOM = 84;
 const goalText = (e: Encounter): string | null => {
-  const { goal } = e;
+  const { goal } = e, driver = e.express !== null && e.creatures.find((c) => has(c, 'conducts'));
+  if (driver) return `Train due on ${driver.name.replace(/^The /, 'the ')}’s turn`;
   if (goal.kind === 'leader') return `Stop ${e.get(goal.id).name.replace(/^The /, 'the ')}`;
   if (goal.kind === 'hold') { const left = goal.rounds - Math.max(1, e.round) + 1; return left > 1 ? `Hold out ${left} rounds` : 'Hold out one more round'; }
   return null;

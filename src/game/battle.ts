@@ -128,7 +128,8 @@ export class Battle {
       case 'log': this.hud.log(ev.text, ev.tone, ev.detail); return;
       case 'round': this.rounds = ev.round; return;
       case 'turn': this.culprit = null; return;
-      case 'swing': case 'cast': this.culprit = ev.id; return;
+      case 'swing': if (!ev.parting) this.culprit = ev.id; return;
+      case 'cast': this.culprit = ev.id; return;
       case 'hurt': this.credit(ev.id, 'damage', ev.dealt); return;
       case 'healed': this.credit(ev.id, 'healing', ev.amount); return;
       case 'down': this.credit(ev.id, 'downs', 1); return;
@@ -242,7 +243,7 @@ export class Battle {
         return stage.wait(0.7);
       }
       case 'called': {
-        this.lit(ev.row); sound.play('doors'); stage.say(ev.id, 'Stand clear. Doors closing.');
+        this.lit(ev.row); hud.refresh(); sound.play('doors'); stage.say(ev.id, 'Stand clear. Doors closing.');
         for (const c of e.creatures) if (c.side === 'party' && alive(c) && e.inLane(c)) stage.float(c.id, 'In its way', 'bad');
         stage.look({ x: e.enemies(e.get(ev.id))[0]?.pos.x ?? e.grid.w / 2, y: ev.row + 1.5 });
         return stage.wait(1.4);
@@ -252,7 +253,7 @@ export class Battle {
         sound.play('express'); buzz(40, 30, 160);
         stage.effects.express(ev.row, LANE, e.grid.w);
         await stage.wait(0.45); stage.shake(0.3); await stage.wait(0.35);
-        this.lit(null);
+        this.lit(null); hud.refresh();
         return;
       }
       case 'fled': stage.hideRing(ev.id); return stage.flee(ev.id);

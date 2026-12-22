@@ -20,7 +20,7 @@ describe('Final Spite', () => {
     let hits = 0;
     for (let seed = 1; seed <= 40; seed++) {
       const { maren, wight, events } = kill(seed, 6);
-      expect(events.filter((x) => x.t === 'swing')).toHaveLength(1);
+      expect(events.flatMap((x) => (x.t === 'swing' ? [x.parting] : []))).toEqual([true]);
       expect([wight.hp, wight.dead]).toEqual([0, true]);
       if (maren.hp < maren.maxHp) hits++;
     }

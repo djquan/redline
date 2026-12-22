@@ -167,10 +167,12 @@ function apply(r: Rider, change: Change) {
   r.state = carried(c);
 }
 
-/** A potion between fights, from whoever has the most to spare, their own first. */
+/** Whose potion somebody would drink between fights: their own first, then whoever has the most to spare. */
+export const flaskFor = (party: Creature[], to: Creature) => (to.hp >= to.maxHp ? undefined : to.items['healing-potion'] ? to : payer(party));
+
 export function drink(run: Run, to: number) {
-  const party = run.riders.map(rider), from = party[to]!.items['healing-potion'] ? party[to]! : payer(party);
-  if (!from || party[to]!.hp >= party[to]!.maxHp) return;
+  const party = run.riders.map(rider), from = flaskFor(party, party[to]!);
+  if (!from) return;
   const left = party.reduce((t, c) => t + (c.items['healing-potion'] ?? 0), 0);
   apply(run.riders.find((r) => r.build.id === from.id)!, { potions: -1 });
   apply(run.riders[to]!, { hp: rollDice(new SeededRng(run.seed + run.cleared * 104729 + left), CONSUMABLES['healing-potion']!.heal!) });

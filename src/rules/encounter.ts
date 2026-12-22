@@ -14,7 +14,7 @@ export type GameEvent =
   | { t: 'step'; id: string; to: Pt; kind: 'walk' | 'step' | 'forced' | 'crawl' }
   /** Over an edge and back. The body ends where it started. */
   | { t: 'plunge'; id: string; to: Pt; edge: Pt; flat: boolean }
-  | { t: 'swing'; id: string; target: string; attack: Attack; degree: Degree }
+  | { t: 'swing'; id: string; target: string; attack: Attack; degree: Degree; /** Swung by somebody already falling. */ parting?: boolean }
   | { t: 'dodge'; id: string }
   | { t: 'hurt'; id: string; amount: number; /** Without the part that landed on somebody with nothing left to lose. */ dealt: number; type: DamageType; crit: boolean }
   | { t: 'healed'; id: string; amount: number }
@@ -508,7 +508,7 @@ export class Encounter {
     if (flat) {
       const f = rollDie(this.rng, 20);
       if (f < flat) {
-        yield { event: { t: 'swing', id: c.id, target: target.id, attack, degree: 1 } };
+        yield { event: { t: 'swing', id: c.id, target: target.id, attack, degree: 1, parting: !!o.parting } };
         yield this.log(`${c.name} can’t make out ${target.name} and misses`, 'info', `flat check ${f} vs ${flat}`);
         this.reveal(c); this.drop(c, 'guidance');
         return miss;
@@ -526,7 +526,7 @@ export class Encounter {
       }
     }
     if (r.degree === 3 && target.immune.includes('critical-hits')) r.degree = 2;
-    yield { event: { t: 'swing', id: c.id, target: target.id, attack, degree: r.degree } };
+    yield { event: { t: 'swing', id: c.id, target: target.id, attack, degree: r.degree, parting: !!o.parting } };
     const verb = ['fumbles against', 'misses', 'hits', 'critically hits'][r.degree]!;
     yield this.log(`${c.name} ${verb} ${target.name} with ${o.label ?? attack.name}`, r.degree === 3 ? 'crit' : r.degree === 2 ? (c.side === 'party' ? 'good' : 'bad') : 'info', `${r.detail}${ac.notes.length ? ` [AC ${ac.notes.join(', ')}]` : ''}`);
 
@@ -845,7 +845,7 @@ export class Encounter {
     this.express = scores.length ? scores.reduce((a, b) => (b.n > a.n ? b : a)).row : null;
     if (this.express === null) return;
     yield { event: { t: 'called', id: c.id, row: this.express } };
-    yield this.log(`${c.name} calls an express down the lit lane. It comes on their next turn`, 'bad');
+    yield this.log(`${c.name} calls an express down the lit lane. It arrives on the next turn ${c.name} takes`, 'bad');
   }
   private *runThrough(c: Creature): Flow {
     const hit = this.creatures.filter((x) => alive(x) && this.inLane(x)), row = this.express!, rolled = rollDice(this.rng, '2d8');

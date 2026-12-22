@@ -278,7 +278,7 @@ export class App {
     if (save.fights.run) { void this.ride(run, run.at!); return; }
     this.show(line(run, {
       choose: save.run ? null : (x) => this.line(x), rides: save.rides, finished: save.farthest >= STATIONS.length,
-      back: () => void this.home(), ride: (stop) => void this.ride(run, stop), drink: (to) => { drink(run, to); persist(); this.line(); }, give: (to) => { give(run, to); persist(); this.line(); }, settle: (way) => { settle(run, way); save.run = run; persist(); this.line(); }, carryOn: () => { run.aboard = null; persist(); this.line(); },
+      back: () => void this.home(), ride: (stop) => void this.ride(run, stop), drink: (to) => { const { scrollTop } = this.screen.firstElementChild!; drink(run, to); persist(); this.line(); this.screen.firstElementChild!.scrollTop = scrollTop; }, give: (to) => { give(run, to); persist(); this.line(); }, settle: (way) => { settle(run, way); save.run = run; persist(); this.line(); }, carryOn: () => { run.aboard = null; persist(); this.line(); },
       quit: save.run && (() => void this.sure('Give up the run?', 'The party goes home, and the next run starts from the first stop.', 'Give up').then((yes) => { if (yes) { this.disembark(); void this.home(); } })),
     }), true);
   }
