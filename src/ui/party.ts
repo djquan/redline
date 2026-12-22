@@ -1,6 +1,6 @@
 import { save } from '../game/store';
 import { type Build, toCreature } from '../rules/character';
-import { PREMADES, randomBuild } from '../rules/premades';
+import { PREMADES, newId, randomBuild } from '../rules/premades';
 import { h, signed } from './dom';
 import { portraitOf, tagline } from './sheet';
 
@@ -27,7 +27,7 @@ export function party(a: PartyActions): HTMLElement {
   };
 
   const draw = () => root.replaceChildren(
-    h('header', { class: 'head' }, h('h1', {}, 'The party'), h('div', { class: 'row' }, h('button', { onclick: () => { save.party = [0, 1, 2, 3].map(() => randomBuild(crypto.randomUUID())); a.changed(); draw(); } }, 'Four strangers'), h('button', { onclick: () => { save.party = structuredClone(PREMADES.slice(0, 4)); a.changed(); draw(); } }, 'Original four'), h('button', { class: 'primary', onclick: a.back }, 'Done'))),
+    h('header', { class: 'head' }, h('h1', {}, 'The party'), h('div', { class: 'row' }, h('button', { onclick: () => { save.party = [0, 1, 2, 3].map(() => randomBuild(newId())); a.changed(); draw(); } }, 'Four strangers'), h('button', { onclick: () => { save.party = structuredClone(PREMADES.slice(0, 4)); a.changed(); draw(); } }, 'Original four'), h('button', { class: 'primary', onclick: a.back }, 'Done'))),
     h('div', { class: 'members' }, [0, 1, 2, 3].map((i) => (i <= save.party.length ? slot(save.party[i], i) : null))), ...(picking === null ? [] : [bench()]));
   draw();
   return root;

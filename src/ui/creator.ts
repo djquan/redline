@@ -4,7 +4,7 @@ import { ARMORS, CONSUMABLES, SHIELDS, STARTING_GOLD, WEAPONS } from '../rules/d
 import { ANCESTRIES, BACKGROUNDS, CLASSES, DEITIES, GENERAL_FEATS, type Option } from '../rules/data/options';
 import { SPELLS, type Spell, spellsFor } from '../rules/data/spells';
 import { type BodyModel, CLOTHS, HAIRS, type Look } from '../rules/look';
-import { SCALE_FOR, outfit, randomBuild, randomName, restyle, settle, skinsFor } from '../rules/premades';
+import { SCALE_FOR, newId, outfit, randomBuild, randomName, restyle, settle, skinsFor } from '../rules/premades';
 import { h, present, signed } from './dom';
 import { sheet, titleCase } from './sheet';
 
@@ -13,7 +13,7 @@ type Stop = (typeof STOPS)[number];
 
 /** Character creation. Each stop on the line edits one part of a build, and the build is always kept legal. */
 export function creator(start: Build | null, done: (b: Build | null) => void): HTMLElement {
-  let b = structuredClone(start ?? randomBuild(crypto.randomUUID())), stop: Stop = 'Ancestry';
+  let b = structuredClone(start ?? randomBuild(newId())), stop: Stop = 'Ancestry';
   const root = h('section', { class: 'screen creator' }), body = h('div', { class: 'stop-body' }), side = h('aside', { class: 'side' }), line = h('nav', { class: 'stations', 'aria-label': 'Creation steps' }), foot = h('footer', { class: 'foot' });
   root.append(line, body, side, foot);
 

@@ -143,6 +143,9 @@ export function restyle(b: Build): Build {
   return { ...b, look: { ...b.look, body: BODY_FOR[b.cls]!, scale: SCALE_FOR[b.ancestry]!, features: FEATURES_FOR[b.ancestry]!, headgear: b.cls === 'wizard', cape: ['wizard', 'cleric'].includes(b.cls), skin: skinsFor(b.ancestry).includes(b.look.skin) ? b.look.skin : skinsFor(b.ancestry)[1]! } };
 }
 
+/** `crypto.randomUUID` only exists on HTTPS and localhost, and this has to work on a home network. */
+export const newId = () => `hero-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+
 export function randomBuild(id: string, r: Random = Math.random, fixed: Partial<Pick<Build, 'cls' | 'ancestry'>> = {}): Build {
   const ancestry = fixed.ancestry ?? pick(r, Object.keys(ANCESTRIES));
   const cls = fixed.cls ?? pick(r, Object.keys(CLASSES));
