@@ -1,6 +1,6 @@
 import { type DamageType, DEGREE_NAMES, type Degree, averageOf, clampDegree, rollDice, signed } from './core';
 import type { Action, ActionTarget, Aim, Preview } from './actions';
-import { inspired, odds, restores } from './actions';
+import { inspired, misaimed, odds, restores } from './actions';
 import { type Creature, type Expiry, alive, has, isUndead } from './creature';
 import { SPELLS, type Spell, type SpellForm } from './data/spells';
 import type { DamagePart, Encounter, Flow } from './encounter';
@@ -38,6 +38,20 @@ export function areaCells(e: Encounter, c: Creature, aim: Aim, point: Pt | undef
   if (aim.kind === 'cone' && point) cells = cone(c.pos, point, aim.length);
   if (aim.kind === 'emanation') cells = burst(c.pos, aim.radius === 5 ? 7.5 : aim.radius);
   return cells.filter((p) => e.grid.inside(p) && !e.grid.at(p)!.sight && e.grid.sees(from, p));
+}
+
+/** Everywhere an area spell could land from here. */
+export function areaReach(e: Encounter, c: Creature, aim: Aim): Pt[] {
+  const n = aim.kind === 'burst' ? aim.range / 5 : aim.kind === 'cone' ? 1 : 0, span = Array.from({ length: 2 * n + 1 }, (_, i) => i - n);
+  const points = span.flatMap((dy) => span.map((dx) => ({ x: c.pos.x + dx, y: c.pos.y + dy }))).filter((p) => misaimed(e, c, aim, p) === null);
+  return aim.kind === 'cone' ? [...new Map(points.flatMap((p) => areaCells(e, c, aim, p)).map((p) => [key(p), p])).values()] : points;
+}
+
+/** Who an area spell would touch. Auras that only bother foes leave friends out. */
+export function caughtIn(e: Encounter, c: Creature, spell: Spell, aim: Aim, cells: Pt[]): { foes: Creature[]; friends: Creature[] } {
+  const inside = new Set(cells.map(key)), hit = e.creatures.filter((x) => alive(x) && x !== c && e.cells(x).some((p) => inside.has(key(p))));
+  const spares = aim.kind === 'emanation' && !spell.damage && !spell.beneficial;
+  return { foes: hit.filter((x) => x.side !== c.side), friends: spares ? [] : [...(spell.beneficial ? [c] : []), ...hit.filter((x) => x.side === c.side)] };
 }
 
 export function spellActions(e: Encounter, c: Creature, pick: Pick): Omit<Action, never>[] {
@@ -130,7 +144,7 @@ function spellPreview(e: Encounter, c: Creature, spell: Spell, form: SpellForm, 
     const m = e.mods(c, 'attack', { target: x, extra: map ? [{ stat: 'attack', type: 'untyped', value: map, label: 'multiple attacks' }] : [] });
     const ac = e.ac(x, c), sure = c.effects.some((q) => q.id === 'sure-strike'), twice = sure || inspired(c), flat = sure ? 0 : e.flatDc(c, x), seen = flat ? (21 - flat) / 20 : 1;
     const [crit, hit] = odds(s.attack + m.total, ac.total, twice);
-    return { title: spell.name, kind: 'attack', bonus: s.attack + m.total, dc: ac.total, ...damage, notes: [...m.used.map((q) => `${signed(q.value)} ${q.label}`), ...ac.notes.map((n) => `AC ${n}`), ...(twice ? ['rolls twice'] : []), ...(flat ? [`DC ${flat} flat check first`] : [])], odds: [crit * seen, hit * seen, 1 - (crit + hit) * seen] };
+    return { title: spell.name, kind: 'attack', bonus: s.attack + m.total, dc: ac.total, ...damage, notes: [...m.used.map((q) => `${signed(q.value)} ${q.label}`), ...ac.notes.map((n) => `AC ${n}`), ...(twice ? ['rolls twice'] : []), ...(flat ? [`hard to see, so ${(flat - 1) * 5}% go wide`] : [])], odds: [crit * seen, hit * seen, 1 - (crit + hit) * seen] };
   }
   const save = spell.defense!;
   const m = e.mods(x, save, { traits: spell.traits });

@@ -22,7 +22,7 @@ export function settings(sound: Sound, back: () => void): HTMLElement {
     h('div', { class: 'chips' }, h('button', { disabled: !save.taught.length, onclick: () => { save.taught.length = 0; persist(); draw(); } }, 'Show them all again')),
     row('quality', 'Detail', 'Simple turns off shadows and draws fewer pixels. Changing it reloads the page', [['Full', 'high'], ['Simple', 'low']], () => location.reload()),
     h('div', { class: 'boost' }, h('h3', {}, 'Your save', h('small', {}, 'It lives in this browser. A file moves it to another one')), h('div', { class: 'chips' }, h('button', { onclick: download }, 'Download a copy'), h('button', { onclick: () => file.click() }, 'Load a copy'), file), told),
-    h('div', { class: 'row done' }, h('button', { class: 'primary', onclick: back }, 'Done'))));
+    h('div', { class: 'row done' }, h('button', { class: 'primary', 'data-back': true, onclick: back }, 'Done'))));
   draw();
   return root;
 }

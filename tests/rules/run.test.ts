@@ -22,6 +22,7 @@ describe('the stops', () => {
       expect(new Set(ways.map((s) => s.scene)).size).toBe(ways.length);
       for (const s of ways) { expect(s.foes.length).toBeGreaterThan(0); expect(s.foes.every((f) => MONSTERS[f])).toBe(true); expect(SCENES[s.scene]!.times).toContain(s.time); expect(s.reward.kind === 'end').toBe(last); }
       if (!last) expect(ways[1]!.reward.kind).toBe('boon');
+      if (size === 4) for (const w of ways) expect(w.foes.length, `${seed} at ${at}`).toBeGreaterThan(1);
     }
   });
 });

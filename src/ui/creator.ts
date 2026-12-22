@@ -1,5 +1,5 @@
 import { type Build, armorRank, classFeatBlocked, classFeatSlots, generalFeatSlots, goldSpent, grantedSkills, keyOptions, problems, skillPicks, spellPicks, toCreature, weaponRank } from '../rules/character';
-import { ABILITIES, ABILITY_NAMES, type Ability, SKILLS, SKILL_IDS, type Skill } from '../rules/core';
+import { ABILITIES, ABILITY_NAMES, type Ability, SKILLS, SKILL_IDS, SKILL_USES, type Skill } from '../rules/core';
 import { ARMORS, CONSUMABLES, SHIELDS, STARTING_GOLD, WEAPONS } from '../rules/data/gear';
 import { ANCESTRIES, BACKGROUNDS, CLASSES, DEITIES, GENERAL_FEATS, type Option } from '../rules/data/options';
 import { SPELLS, type Spell, spellsFor } from '../rules/data/spells';
@@ -12,8 +12,9 @@ const STOPS = ['Class', 'Ancestry', 'Background', 'Abilities', 'Training', 'Magi
 type Stop = (typeof STOPS)[number];
 
 /** Character creation. Each stop on the line edits one part of a build, and the build is always kept legal. */
-export function creator(start: Build | null, done: (b: Build | null) => void): HTMLElement {
+export function creator(start: Build | null, done: (b: Build | null, changed: boolean) => void): HTMLElement {
   let b = structuredClone(start ?? randomBuild(newId())), stop: Stop = 'Class';
+  const first = JSON.stringify(b);
   const root = h('section', { class: 'screen creator' }), body = h('div', { class: 'stop-body' }), side = h('aside', { class: 'side' }), line = h('nav', { class: 'stations', 'aria-label': 'Creation steps' }), foot = h('footer', { class: 'foot' });
   root.append(line, body, side, foot);
 
@@ -53,9 +54,9 @@ export function creator(start: Build | null, done: (b: Build | null) => void): H
       return [
         group('Class', '', ...Object.values(CLASSES).map((x) => card(x, { on: x.id === b.cls, key: x.id, meta: `${x.hp} HP a level`, pick: () => set((n) => { n.cls = x.id; n.keyAbility = x.keys[0]!; n.subclass = ''; n.classFeats = []; n.ancestryBoosts = []; n.freeBoosts = []; n.backgroundBoosts = [n.keyAbility, n.keyAbility]; }, { regear: true, restyle: true }) }))),
         group('You start with', '', ...c.features.map((x) => h('div', { class: 'card fixed' }, h('b', {}, x.name), h('span', {}, x.desc)))),
-        one(c.subclassLabel, c.subclasses, b.subclass, (n, id) => { n.subclass = id; }), c.second ? one(c.second.label, c.second.options, b.second, (n, id) => { n.second = id; }) : null,
+        one(c.subclassLabel, c.subclasses.map((x) => ({ ...x, desc: [x.desc, ...(x.focus ?? []).map((id) => `${SPELLS[id]!.name}: ${SPELLS[id]!.desc}`)].join(' ') })), b.subclass, (n, id) => { n.subclass = id; }), c.second ? one(c.second.label, c.second.options, b.second, (n, id) => { n.second = id; }) : null,
         b.cls === 'cleric' ? one('Deity', Object.values(DEITIES), b.deity, (n, id) => { n.deity = id; }) : null,
-        b.cls === 'cleric' ? group('Divine font', 'Four extra castings', ...DEITIES[b.deity!]!.fonts.map((x) => card({ name: titleCase(x), desc: x === 'heal' ? 'Restore the living, or burn the undead.' : 'Drain the living.' }, { on: b.font === x, pick: () => set((n) => { n.font = x; }) }))) : null,
+        b.cls === 'cleric' ? group('Divine font', 'Four extra castings', ...DEITIES[b.deity!]!.fonts.map((x) => card({ name: titleCase(x), desc: x === 'heal' ? 'Restore the living, or burn the undead.' : 'Drain the living. It does nothing to the undead, and you’ll meet a lot of them.' }, { on: b.font === x, pick: () => set((n) => { n.font = x; }) }))) : null,
         b.subclass === 'cloistered' ? one('Domain', DEITIES[b.deity!]!.domains.map((d) => ({ ...d, desc: SPELLS[d.spell]!.desc })), b.domain, (n, id) => { n.domain = id; }) : null,
       ];
     },
@@ -64,7 +65,7 @@ export function creator(start: Build | null, done: (b: Build | null) => void): H
       const chips = (title: string, note: string, on: (x: Ability) => boolean, ok: (x: Ability) => boolean, pick: (x: Ability) => void) => h('div', { class: 'boost' }, h('h3', {}, title, h('small', {}, note)), h('div', { class: 'chips' }, ABILITIES.map((x) => h('button', { class: on(x) ? 'on' : '', 'aria-pressed': on(x), disabled: !ok(x), onclick: () => pick(x) }, ABILITY_NAMES[x]))));
       return [
         h('dl', { class: 'big-abilities' }, ABILITIES.map((x) => h('div', { class: x === b.keyAbility ? 'key' : '' }, h('dt', {}, ABILITY_NAMES[x]), h('dd', {}, signed(mods[x]))))),
-        a.boosts.length || a.flaw ? h('p', { class: 'note' }, `${a.name}s get ${a.boosts.map((x) => ABILITY_NAMES[x]).join(' and ')}${a.flaw ? `, and a penalty to ${ABILITY_NAMES[a.flaw]}` : ''}.`) : null,
+        a.boosts.length || a.flaw ? h('p', { class: 'note' }, `${a.name.replace(/f$/, 've')}s get ${a.boosts.map((x) => ABILITY_NAMES[x]).join(' and ')}${a.flaw ? `, and a penalty to ${ABILITY_NAMES[a.flaw]}` : ''}.`) : null,
         chips('Class', 'Your key ability', (x) => b.keyAbility === x, (x) => keyOptions(b).includes(x), (x) => set((n) => { n.keyAbility = x; })),
         chips('Ancestry', counter(a.free), (x) => b.ancestryBoosts.includes(x), (x) => !a.boosts.includes(x), (x) => set((n) => { n.ancestryBoosts = several(n.ancestryBoosts, x, a.free); })),
         chips('Background', `${bg.name}: one of two`, (x) => b.backgroundBoosts[0] === x, (x) => bg.boosts.includes(x), (x) => set((n) => { n.backgroundBoosts = [x, n.backgroundBoosts[1]]; })),
@@ -75,7 +76,7 @@ export function creator(start: Build | null, done: (b: Build | null) => void): H
     Training: () => {
       const c = CLASSES[b.cls]!, granted = grantedSkills(b), picks = skillPicks(b), sheetNow = toCreature(b);
       return [
-        group('Skills', counter(picks, b.skills.length), ...SKILL_IDS.map((s: Skill) => card({ name: titleCase(s), desc: ABILITY_NAMES[SKILLS[s]] }, { on: b.skills.includes(s) || granted.includes(s), key: s, meta: signed(sheetNow.skills[s]), blocked: granted.includes(s) ? 'Already trained' : null, pick: () => set((n) => { n.skills = several(n.skills, s, picks); }, loose) }))),
+        group('Skills', counter(picks, b.skills.length), ...SKILL_IDS.map((s: Skill) => card({ name: titleCase(s), desc: `${SKILL_USES[s] ?? 'No effect in this version.'} ${ABILITY_NAMES[SKILLS[s]]}.` }, { on: b.skills.includes(s) || granted.includes(s), key: s, meta: signed(sheetNow.skills[s]), blocked: granted.includes(s) ? 'Already trained' : null, pick: () => set((n) => { n.skills = several(n.skills, s, picks); }, loose) }))),
         classFeatSlots(b) ? group(`${c.name} feat${classFeatSlots(b) > 1 ? 's' : ''}`, counter(classFeatSlots(b), b.classFeats.length), ...c.feats.map((x) => card(x, { on: b.classFeats.includes(x.id), key: x.id, blocked: classFeatBlocked(b, x), pick: () => set((n) => { n.classFeats = several(n.classFeats, x.id, classFeatSlots(n)); }, loose) }))) : null,
         generalFeatSlots(b) ? group('General feats', counter(generalFeatSlots(b), b.generalFeats.length), ...GENERAL_FEATS.map((x) => card(x, { on: b.generalFeats.includes(x.id), key: x.id, pick: () => set((n) => { n.generalFeats = several(n.generalFeats, x.id, generalFeatSlots(n)); }, loose) }))) : null,
       ];
@@ -92,7 +93,7 @@ export function creator(start: Build | null, done: (b: Build | null) => void): H
     Gear: () => {
       const spent = goldSpent(b), left = Math.round((STARTING_GOLD - spent) * 10) / 10, rank = ['Untrained', '', 'Expert'];
       const usable = <T extends { id: string }>(xs: T[], rankOf: (x: T) => number, held: string | undefined) => xs.filter((x) => everything || rankOf(x) > 0 || x.id === held);
-      const weaponCards = (slot: 'main' | 'off') => usable(Object.values(WEAPONS), (w) => weaponRank(b, w), b.hands[slot]).filter((w) => (!w.ancestry || w.ancestry === b.ancestry) && (slot === 'main' || (w.hands === 1 && w.category !== 'unarmed'))).map((w) => card({ name: w.name, desc: `1d${w.die} ${w.type}${w.range ? `, ${w.range} ft` : ''}. ${w.traits.map((x) => x.replace(/-d?(\d+)$/, ' $1')).join(', ')}` }, { on: b.hands[slot] === w.id, key: `${slot}-${w.id}`, meta: [rank[weaponRank(b, w)], w.price ? `${w.price} gp` : ''].filter(Boolean).join(', '), pick: () => set((n) => { if (slot === 'main') { n.hands = { main: w.id, ...(w.hands === 1 && n.hands.off ? { off: n.hands.off } : {}) }; } else if (n.hands.off === w.id) delete n.hands.off; else n.hands.off = w.id; }, loose) }));
+      const weaponCards = (slot: 'main' | 'off') => usable(Object.values(WEAPONS), (w) => weaponRank(b, w), b.hands[slot]).filter((w) => (!w.ancestry || w.ancestry === b.ancestry) && (slot === 'main' || (w.hands === 1 && w.category !== 'unarmed'))).map((w) => card({ name: w.name, desc: `1d${w.die} ${w.type}${w.range ? `, ${w.range} ft` : ''}. ${w.traits.map((x) => x.replace(/^versatile-([bps])$/, (_, t: string) => `or ${{ b: 'bludgeoning', p: 'piercing', s: 'slashing' }[t]}`).replace(/-d?(\d+)$/, ' $1')).join(', ')}` }, { on: b.hands[slot] === w.id, key: `${slot}-${w.id}`, meta: [rank[weaponRank(b, w)], w.price ? `${w.price} gp` : ''].filter(Boolean).join(', '), pick: () => set((n) => { if (slot === 'main') { n.hands = { main: w.id, ...(w.hands === 1 && n.hands.off ? { off: n.hands.off } : {}) }; } else if (n.hands.off === w.id) delete n.hands.off; else n.hands.off = w.id; }, loose) }));
       const twoHanded = WEAPONS[b.hands.main]!.hands === 2;
       return [
         h('p', { class: `purse${left < 0 ? ' over' : ''}` }, h('b', {}, `${left} gp left`), ` of ${STARTING_GOLD}`, h('button', { onclick: () => { b = outfit(b); draw(); } }, 'Suggest a kit'), h('button', { 'aria-pressed': everything, onclick: () => { everything = !everything; draw(); } }, everything ? 'Only what they’re trained in' : 'Show everything')),
@@ -128,10 +129,10 @@ export function creator(start: Build | null, done: (b: Build | null) => void): H
     side.onclick = () => side.classList.toggle('open');
     const on = stops(), at = on.indexOf(stop);
     foot.replaceChildren(...present(
-      h('button', { onclick: () => done(null) }, 'Discard'), h('button', { onclick: () => { before ??= b; become(randomBuild(b.id)); } }, 'Surprise me'), before ? h('button', { onclick: () => { const was = before!; before = null; become(was); } }, `Back to ${before.name}`) : null,
+      h('button', { 'data-back': at === 0, onclick: () => done(null, JSON.stringify(b) !== first) }, 'Discard'), h('button', { onclick: () => { before ??= b; become(randomBuild(b.id)); } }, 'Surprise me'), before ? h('button', { onclick: () => { const was = before!; before = null; become(was); } }, `Back to ${before.name}`) : null,
       h('p', { class: 'wrong', role: 'status' }, wrong[0] ?? ''),
-      at > 0 ? h('button', { onclick: () => go(on[at - 1]!) }, 'Back') : null, at < on.length - 1 ? h('button', { class: 'primary', onclick: () => go(on[at + 1]!) }, `Next: ${on[at + 1]}`) : null,
-      h('button', { class: at === on.length - 1 ? 'primary' : '', disabled: wrong.length > 0, onclick: () => done(b) }, 'Join the party'),
+      at > 0 ? h('button', { 'data-back': true, onclick: () => go(on[at - 1]!) }, 'Back') : null, at < on.length - 1 ? h('button', { class: 'primary', onclick: () => go(on[at + 1]!) }, `Next: ${on[at + 1]}`) : null,
+      h('button', { class: at === on.length - 1 ? 'primary' : '', disabled: wrong.length > 0, onclick: () => done(b, true) }, 'Join the party'),
     ));
   };
   const go = (s: Stop) => { stop = s; body.scrollTop = 0; draw(); };

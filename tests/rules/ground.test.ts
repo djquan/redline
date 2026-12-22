@@ -1,10 +1,12 @@
 import { describe, expect, test } from 'vitest';
 import { decide } from '../../src/rules/ai';
-import { actionsFor } from '../../src/rules/actions';
+import { actionsFor, misaimed } from '../../src/rules/actions';
 import { condition } from '../../src/rules/creature';
 import { MONSTERS, FOE_TRAITS } from '../../src/rules/data/monsters';
 import { SeededRng } from '../../src/rules/core';
 import { type Hazard, key } from '../../src/rules/grid';
+import { SPELLS } from '../../src/rules/data/spells';
+import { areaCells, areaReach, caughtIn } from '../../src/rules/spellcasting';
 import { SCENES, buildGrid } from '../../src/world/scenes';
 import { LoadedDice, act, arena, d20, foe, hero } from './harness';
 
@@ -118,5 +120,32 @@ describe('foes fight like themselves', () => {
     const z = foe('zombie-shambler'), e = arena([[z, 5, 5], [hero('ilyrene'), 6, 5]]);
     edgeAt(e, 7, 5);
     expect(turn(e, z).action).toMatch(/^strike/);
+  });
+});
+
+describe('aiming an area spell', () => {
+  const setup = () => { const w = hero('ilyrene'), pip = hero('pip'), o = foe('orc-scrapper'), e = arena([[w, 5, 5], [pip, 7, 5], [o, 8, 5]]); return { w, pip, o, e, act: (id: string) => actionsFor(e, w).find((a) => a.id === `cast:${id}:0`)! }; };
+  test('says whether it’s too far or something is in the way', () => {
+    const { w, e } = setup(), aim = { kind: 'burst', range: 30, radius: 5 } as const;
+    expect(misaimed(e, w, aim, { x: 12, y: 5 })).toBe('Out of range');
+    expect(misaimed(e, w, aim, { x: 5, y: 9 })).toBeNull();
+    Object.assign(e.grid.at({ x: 5, y: 7 })!, { blocked: true, sight: true });
+    expect(misaimed(e, w, aim, { x: 5, y: 9 })).toBe('Something’s in the way');
+  });
+  test('the marked range is exactly where it can be put', () => {
+    const { w, e } = setup(), aim = { kind: 'burst', range: 30, radius: 5 } as const, marked = new Set(areaReach(e, w, aim).map(key));
+    for (let y = 0; y < 20; y++) for (let x = 0; x < 20; x++) expect(marked.has(key({ x, y }))).toBe(misaimed(e, w, aim, { x, y }) === null);
+  });
+  test('a cone’s range is every square one of its directions covers', () => {
+    const { w, e } = setup(), aim = { kind: 'cone', length: 15 } as const, marked = new Set(areaReach(e, w, aim).map(key));
+    for (const at of [{ x: 9, y: 5 }, { x: 1, y: 1 }]) for (const p of areaCells(e, w, aim, at)) expect(marked.has(key(p))).toBe(true);
+    expect(marked.has(key(w.pos))).toBe(false);
+  });
+  test('names friends in the blast, and leaves them out of an aura that only bothers foes', () => {
+    const { w, pip, o, e, act } = setup(), breath = act('breathe-fire'), cells = areaCells(e, w, breath.aim, { x: 9, y: 5 });
+    expect(caughtIn(e, w, SPELLS['breathe-fire']!, breath.aim, cells)).toEqual({ foes: [o], friends: [pip] });
+    const aura = { kind: 'emanation', radius: 15 } as const, around = areaCells(e, w, aura, undefined);
+    expect(caughtIn(e, w, SPELLS.bane!, aura, around).friends).toEqual([]);
+    expect(caughtIn(e, w, SPELLS.heal!, aura, around).friends).toEqual([w, pip]);
   });
 });

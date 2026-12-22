@@ -244,3 +244,20 @@ test('a hurt friend’s card is a target for healing, and says what the spell wo
   await page.locator('.party-rail .hero').first().tap();
   await expect.poll(() => page.evaluate(() => window.redline.battle!.e.get('maren').hp)).toBeGreaterThan(3);
 });
+
+test('poking the busker does nothing to them or to the fight', async ({ page }) => {
+  await startFight(page);
+  await page.evaluate(() => { const k = 'redline.save.v1', s = JSON.parse(localStorage.getItem(k)!); s.fights.sandbox.plan.twist = 'busker'; s.fights.sandbox.answers = []; localStorage.setItem(k, JSON.stringify(s)); });
+  await page.reload();
+  await page.getByRole('button', { name: /Back to the fight/ }).tap();
+  await expect(page.locator('.end:visible')).toBeVisible({ timeout: 60_000 });
+  await page.evaluate(() => { const { battle, stage } = window.redline; stage.look(battle!.e.pitch!, true); });
+  await page.waitForTimeout(1200);
+  const at = await page.evaluate(() => { const { battle, stage } = window.redline; return stage.screenOf(battle!.e.pitch!); });
+  const answers = () => page.evaluate(() => window.redline.battle!.line.answers.length), before = await answers();
+  await page.touchscreen.tap(at.x, at.y - 12);
+  await page.touchscreen.tap(at.x, at.y - 12);
+  expect(await answers()).toBe(before);
+  await page.getByRole('tab', { name: 'Move' }).tap();
+  await expect(page.locator('[data-action=stride]')).toBeEnabled();
+});

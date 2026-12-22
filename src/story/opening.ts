@@ -45,7 +45,7 @@ export const OPENING: Chapter[] = [
           if (c.passed) { d.flag('vane-truth'); await d.say(VANE, 'Six of mine went down. Two came up. They’d been gone an afternoon, and they swore it was a month.', 'One of them won’t stop saying two words. I had them written down in case they were a spell. “Doors closing.”'); }
           else if (c.passed === false) await d.say(VANE, 'I’ve told you what I’m paying you to know.');
           d.flag('flasks');
-          await d.say(null, 'She counts out twenty-five, twice, and pushes one flask across the table for each of you.');
+          await d.say(null, 'She counts out twenty-five and pushes it across the table, with a flask for each of you.');
           await d.say(VANE, 'Half now. The other half when it stops. The flasks are from my own stores, so drink them, don’t save them.');
           await d.say(VANE, 'North road. Keep the lanterns on your left. If you hear a chime, don’t answer it.');
           briefed = true;
@@ -89,7 +89,7 @@ export const OPENING: Chapter[] = [
     async play(d) {
       await d.scene('rift');
       await d.say(null, 'The crypt ends in a straight line. Past the line, the floor is black and smooth and has yellow paint on it. A yellow carriage stands there with no horse, and no sign it ever expected one.', 'Behind you, the stair to Thornwood is already the wrong size.');
-      const spots = [{ id: 'taxi', label: 'The horseless carriage', at: { x: 14, y: 5 } }, { id: 'tear', label: 'Step through', at: { x: 12, y: 11 } }];
+      const spots = [{ id: 'taxi', label: 'The horseless carriage', at: { x: 14, y: 5 } }, { id: 'tear', label: 'Step through', at: { x: 13, y: 11 } }];
       for (;;) {
         const s = await d.roam(d.has('taxi') ? spots.slice(1) : spots);
         if (s === 'tear') break;
@@ -114,7 +114,7 @@ export const OPENING: Chapter[] = [
       else await d.say(DENISE, 'Washington, D.C. The Red Line. It’s Tuesday. Any of that helping?', 'The 8:47 came in with its doors open and the people on it got off dead. I mean that they got off.');
       await d.say(DENISE, 'Oh no. They heard us. Okay. The gate upstairs is down, and I can get it open, but it’s a crank, and the crank is slow. Keep them off me.');
       await d.say(null, 'She’s through the door marked STAFF ONLY before you can answer. Behind it, something heavy starts to turn.');
-      await d.fight(COMMUTERS, { kind: 'hold', rounds: 4 });
+      await d.fight(COMMUTERS, { kind: 'hold', rounds: 5 });
       await d.say(DENISE, 'Gate’s up! Go, go, go. Nineteen years I’ve been telling people not to hold the doors.', d.has('denise-trusts') ? 'You’re coming up with me. Escalator’s out, obviously. There’s something over the Mall you need to see, and I’d rather not see it by myself again.' : 'Escalator’s out. It was out before this. Come on, there’s something up there you should see.');
     },
   },
@@ -131,8 +131,13 @@ export const OPENING: Chapter[] = [
       await d.say(DENISE, d.has('knows-map') ? 'You said there’s a map with the stops on it. There are ninety-eight stations in this system. How many bells have you people got?' : 'Every hour it’s a little more here. So are you, I guess. How many of those towers have you people got?');
       await d.say(null, 'The bell rings. All over the city, doors open.');
       await d.meet(ANSWERING);
-      await d.say(null, 'One of them opens in the middle of the lawn, with no wall around it. The man who steps out wears a coat ninety years out of fashion and carries a ring of keys. He pulls the door shut behind him, out of habit.');
+      await d.say(null, 'One of them opens in the middle of the lawn, with no wall around it. What steps out wears a hat and coat ninety years out of fashion, with only bones to hang them on. He carries a ring of keys. A guard follows him through in what’s left of a uniform, and he pulls the door shut behind them both, out of habit.');
       await d.say(KEEPER, 'Bridge, road, or rail, it’s one toll. Fifty silver.');
+      const acolyte = d.worships('tollkeeper');
+      if (acolyte) {
+        await d.say(null, `He looks longest at ${acolyte}, and at the coin on the cord around their neck.`);
+        await d.say(KEEPER, 'One of mine. Then you know I can’t make exceptions.');
+      }
       const c = await d.choose(KEEPER, 'Each.', [{ id: 'half', text: 'We’ve got twenty-five.' }, { id: 'rite', text: 'Your shift ended ninety years ago. Go home.', check: { skill: 'religion', dc: 15 } }, ...(d.has('knows-map') ? [{ id: 'map', text: 'You’re at the wrong end. Your line starts at Shady Grove.' }] : [])]);
       const short = c.id === 'map' || c.passed;
       if (c.id === 'map') await d.say(null, 'He takes out a folded sheet of colored lines and frowns at it. Somewhere under the grass, a door that was opening thinks better of it.');
@@ -143,6 +148,7 @@ export const OPENING: Chapter[] = [
       await d.fight(short ? ANSWERING.slice(0, -1) : ANSWERING, { kind: 'leader', id: 'foe-0' });
       await d.look({ x: 9, y: -4 }, 1.6);
       await d.say(null, 'The keys hit the grass and the coat comes down after them, empty. The hour turns over, and nothing rings.', 'The tower is still there. It has stopped getting clearer, and it hasn’t started going away.');
+      if (acolyte) await d.say(null, `${acolyte} takes one key off the ring before the grass can have it. Somebody has to stand at the crossing.`);
       await d.say(DENISE, d.has('denise-trusts') ? 'I had you down as a convention. I’m sorry about that.' : 'So it is a real sword.');
       await d.say(null, 'The radio on her shoulder, silent since 8:47, clears its throat. “Farragut North, this is Fort Totten. We’ve got a door open down here and something coming up the stairs. Does anybody have, and I know how this sounds, a wizard?”', 'She holds the radio out to you.');
     },

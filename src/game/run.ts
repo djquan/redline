@@ -21,7 +21,7 @@ export interface Run { seed: number; /** Harder stops, with a find at every one.
 /** A line in the logbook. `star` did the most damage, and is empty if nobody did any. */
 export interface Ride { on: string; daily: boolean; express: boolean; cleared: number; star: string; finds: string[] }
 
-export const STATIONS = ['Friendship Heights', 'Tenleytown', 'Van Ness', 'Cleveland Park', 'Woodley Park', 'Dupont Circle'];
+export const STATIONS = ['Gallery Place', 'Judiciary Square', 'Union Station', 'Rhode Island Avenue', 'Brookland', 'Fort Totten'];
 /** The easy way and the hard way, station by station. The last one has no easy way. */
 const THREAT: [Threat, Threat][] = [['low', 'moderate'], ['low', 'moderate'], ['moderate', 'severe'], ['low', 'moderate'], ['moderate', 'severe'], ['severe', 'severe']];
 
@@ -80,7 +80,9 @@ export function stops(run: Run): Stop[] {
     used.add(scene.id);
     if (last) { const boss = bossFor(run.riders.length); return { scene: scene.id, time, goal: 'leader', threat, foes: [boss.id, ...crew(threat, run.riders.length, boss, rng)], twist: null, reward: { kind: 'end' } }; }
     const pool = Object.values(MONSTERS).filter((m) => scene.world === 'rift' || m.world === 'both' || m.world === scene.world);
-    const rolled = rollEncounter(pool, threat, run.riders.length, 1, () => rng.next()), foes = rolled.length ? rolled : [pool.reduce((a, b) => (b.level < a.level ? b : a)).id];
+    const cost = (m: MonsterDef) => xpValue(m.level, 1), room = budgetFor(threat, run.riders.length) - Math.min(...pool.map(cost)), accompanied = pool.filter((m) => cost(m) <= room);
+    const rolled = rollEncounter(accompanied.length ? accompanied : pool, threat, run.riders.length, 1, () => rng.next());
+    const foes = rolled.length ? rolled : [pool.reduce((a, b) => (b.level < a.level ? b : a)).id];
     const goal: GoalKind = foes.length < 3 ? 'slay' : draw(goals)!;
     const find = hard || run.express ? draw(finds) : undefined;
     const reward: Reward = find ? { kind: 'boon', id: find } : run.cleared % 2 ? { kind: 'rest' } : { kind: 'supplies' };

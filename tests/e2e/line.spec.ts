@@ -100,7 +100,7 @@ test('tonight’s train offers the same stops again, and a finished ride goes in
   await expect(page.locator('.end:visible')).toBeVisible(riding);
   await softenFoes(page);
   await playFight(page);
-  for (let i = 0; i < 4; i++) await page.getByRole('button', { name: 'Continue' }).click();
+  for (let i = 0; i < 5; i++) await page.getByRole('button', { name: 'Continue' }).click();
   await expect(page.locator('.modal h2')).toHaveText('End of the line');
   await expect(page.locator('.scorecard tr', { hasText: 'Maren' })).toContainText('Express Boots');
   expect(Number(await page.locator('.scorecard tr', { hasText: 'Maren' }).locator('td').first().textContent())).toBeGreaterThanOrEqual(40);

@@ -1,5 +1,5 @@
 import { type Build, classFeatSlots, generalFeatSlots, goldSpent, grantedSkills, keyOptions, problems, skillPicks, spellPicks, weaponRank, armorRank, classFeatBlocked } from './character';
-import { ABILITIES, type Ability, SKILL_IDS, type Skill } from './core';
+import { ABILITIES, type Ability, SKILL_IDS, SKILL_USES, type Skill } from './core';
 import { ARMORS, STARTING_GOLD, WEAPONS } from './data/gear';
 import { ANCESTRIES, BACKGROUNDS, CLASSES, DEITIES, GENERAL_FEATS } from './data/options';
 import { spellsFor } from './data/spells';
@@ -91,7 +91,7 @@ export function settle(b: Build, r: Random = Math.random): Build {
   if (!anc.heritages.some((x) => x.id === n.heritage)) n.heritage = pick(r, anc.heritages).id;
   if (!anc.feats.some((x) => x.id === n.ancestryFeat)) n.ancestryFeat = pick(r, anc.feats).id;
   if (!cls.subclasses.some((x) => x.id === n.subclass)) n.subclass = pick(r, cls.subclasses).id;
-  if (!cls.second) delete n.second; else if (!cls.second.options.some((x) => x.id === n.second)) n.second = pick(r, cls.second.options).id;
+  if (!cls.second) delete n.second; else if (!cls.second.options.some((x) => x.id === n.second)) n.second = cls.second.options[0]!.id;
   if (!keyOptions(n).includes(n.keyAbility)) n.keyAbility = keyOptions(n)[0]!;
   const favored: Ability[] = [n.keyAbility, ...(['dex', 'con', 'wis', 'str', 'cha', 'int'] as Ability[]).filter((a) => a !== n.keyAbility)];
   const topUp = (xs: Ability[], ok: (a: Ability) => boolean, count: number) => { const kept = [...new Set(xs)].filter(ok).slice(0, count); return [...kept, ...favored.filter((a) => ok(a) && !kept.includes(a)).slice(0, count - kept.length)]; };
@@ -109,7 +109,7 @@ export function settle(b: Build, r: Random = Math.random): Build {
 
   n.generalFeats = keep(n.generalFeats, (x) => GENERAL_FEATS.some((g) => g.id === x) && !cls.features.some((f) => f.id === x) && !(x.startsWith('canny') && cls.saves[x.slice(6) as 'fort'] === 2), generalFeatSlots(n), GENERAL_FEATS.map((x) => x.id));
   const granted = new Set(grantedSkills(n));
-  n.skills = keep<Skill>(n.skills, (s) => !granted.has(s), skillPicks(n), SKILL_IDS);
+  for (const from of [SKILL_IDS.filter((s) => SKILL_USES[s]), SKILL_IDS]) n.skills = keep<Skill>(n.skills, (s) => !granted.has(s), skillPicks(n), from);
   n.classFeats = keep(n.classFeats, (x) => { const f = cls.feats.find((q) => q.id === x); return !!f && !classFeatBlocked(n, f); }, classFeatSlots(n), cls.feats.map((x) => x.id));
 
   const picks = spellPicks(n);

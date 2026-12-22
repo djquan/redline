@@ -28,7 +28,7 @@ async function read(pick: 'first' | 'last', passed: boolean) {
       return spots[visits++ % spots.length]!.id;
     },
     look: async () => {}, meet: async (foes) => { met = foes; }, fight: async (foes, goal) => { if (foes.some((f) => !met.some((m) => JSON.stringify(m) === JSON.stringify(f)))) problems.push(`${scene} fights someone nobody saw`); fights.push({ scene, time, foes, goal }); },
-    flag: (id) => { flags.add(id); }, has: (id) => flags.has(id),
+    flag: (id) => { flags.add(id); }, has: (id) => flags.has(id), worships: () => null,
   };
   for (const chapter of OPENING) await chapter.play(director);
   return { fights, scenes, problems };
@@ -71,4 +71,9 @@ describe('the opening', () => {
     process.stdout.write(`${JSON.stringify(rates)}\n`);
     for (const r of rates) { expect(r.rate, r.scene).toBeGreaterThan(0.85); expect(r.beginner, r.scene).toBeGreaterThan(0.4); }
   }, 120_000);
+
+  test('holding the platform takes more than standing there', async () => {
+    const { fights } = await read('first', false);
+    expect(winRate(fights[2]!, 60, () => ({ action: 'end' }))).toBeLessThan(0.3);
+  }, 60_000);
 });

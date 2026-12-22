@@ -1,4 +1,4 @@
-export type Mood = 'calm' | 'fight' | 'danger';
+export type Mood = 'calm' | 'fight' | 'busk' | 'danger';
 
 const TEMPO = 92, STEP = 60 / TEMPO / 4, STEPS_IN_BAR = 16;
 /** Four bars in D minor, as semitones above D: the bass note, then the chord. */
@@ -6,7 +6,7 @@ const BARS = [[0, 3, 7], [-4, 0, 3], [-7, 0, 5], [-5, -1, 2]] as const;
 /** Two bars of tune on sixteenth notes, answered by the next two. Numbers are semitones above D. */
 const TUNE: Record<number, number> = { 0: 12, 6: 15, 8: 14, 14: 10, 16: 12, 22: 7, 32: 12, 38: 15, 40: 17, 46: 15, 48: 14, 56: 11 };
 const LAYERS: Record<Mood, { pad: number; tune: number; pulse: number; drums: number; alarm: number }> = {
-  calm: { pad: 1, tune: 0.8, pulse: 0, drums: 0, alarm: 0 }, fight: { pad: 0.7, tune: 0.35, pulse: 1, drums: 1, alarm: 0 }, danger: { pad: 0.5, tune: 0, pulse: 1, drums: 1, alarm: 1 },
+  calm: { pad: 1, tune: 0.8, pulse: 0, drums: 0, alarm: 0 }, fight: { pad: 0.7, tune: 0.35, pulse: 1, drums: 1, alarm: 0 }, busk: { pad: 0.4, tune: 1, pulse: 0.7, drums: 1, alarm: 0 }, danger: { pad: 0.5, tune: 0, pulse: 1, drums: 1, alarm: 1 },
 };
 type Layer = keyof (typeof LAYERS)['calm'];
 const D2 = 73.42, hz = (semitones: number) => D2 * 2 ** (semitones / 12);

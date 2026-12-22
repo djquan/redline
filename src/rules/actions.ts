@@ -50,7 +50,7 @@ export function strikePreview(e: Encounter, c: Creature, attack: Attack, target:
   const sure = c.effects.some((x) => x.id === 'sure-strike'), twice = sure || inspired(c), flat = sure ? 0 : e.flatDc(c, target);
   const [crit, hit] = odds(b.total, ac.total, twice);
   const seen = flat ? (21 - flat) / 20 : 1;
-  return { title: attack.name, kind: 'attack', bonus: b.total, dc: ac.total, notes: [...b.notes, ...ac.notes.map((n) => `AC ${n}`), ...(twice ? ['rolls twice'] : []), ...(flat ? [`DC ${flat} flat check first`] : [])], damage: e.expected(c, attack, target, o), odds: [crit * seen, hit * seen, 1 - (crit + hit) * seen] };
+  return { title: attack.name, kind: 'attack', bonus: b.total, dc: ac.total, notes: [...b.notes, ...ac.notes.map((n) => `AC ${n}`), ...(twice ? ['rolls twice'] : []), ...(flat ? [`hard to see, so ${(flat - 1) * 5}% go wide`] : [])], damage: e.expected(c, attack, target, o), odds: [crit * seen, hit * seen, 1 - (crit + hit) * seen] };
 }
 
 export function strikeBlocked(e: Encounter, c: Creature, attack: Attack, target: Creature): string | null {
@@ -243,14 +243,21 @@ export function* runCommand(e: Encounter, c: Creature, command: Command): Flow {
   if (c.turn.followUp === followUp) delete c.turn.followUp;
 }
 
+/** Why an area can't be put there, or null when it can. */
+export function misaimed(e: Encounter, c: Creature, aim: Aim, p: Pt): string | null {
+  if (aim.kind === 'cone') return key(p) === key(c.pos) ? 'Pick a direction' : null;
+  if (aim.kind !== 'burst') return null;
+  if (!e.grid.inside(p) || Math.max(Math.abs(p.x - c.pos.x), Math.abs(p.y - c.pos.y)) * 5 > aim.range) return 'Out of range';
+  return e.grid.sees(c.pos, p) ? null : 'Something’s in the way';
+}
+
 /** Whether a target is legal. The UI and the AI both go through this. */
 export function aimed(e: Encounter, c: Creature, a: Action, t: ActionTarget): boolean {
   switch (a.aim.kind) {
     case 'none': case 'emanation': return true;
     case 'move': return !!t.point && a.aim.walks().has(key(t.point)) && key(t.point) !== key(c.pos);
     case 'creature': { const aim = a.aim; return !!t.creatures?.length && t.creatures.length <= aim.count && t.creatures.every((id) => aim.why(e.get(id)) === null); }
-    case 'burst': { const p = t.point; return !!p && e.grid.inside(p) && Math.max(Math.abs(p.x - c.pos.x), Math.abs(p.y - c.pos.y)) * 5 <= a.aim.range && e.grid.sees(c.pos, p); }
-    case 'cone': return !!t.point && key(t.point) !== key(c.pos);
+    case 'burst': case 'cone': return !!t.point && misaimed(e, c, a.aim, t.point) === null;
   }
 }
 

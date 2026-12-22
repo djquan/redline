@@ -10,6 +10,12 @@ export const SKILLS = {
 } as const satisfies Record<string, Ability>;
 export type Skill = keyof typeof SKILLS;
 export const SKILL_IDS = Object.keys(SKILLS) as Skill[];
+/** What each skill is good for in this game. One that isn't listed does nothing yet. */
+export const SKILL_USES: Partial<Record<Skill, string>> = {
+  acrobatics: 'Tumble past foes, and slip out of a grab.', athletics: 'Trip, Shove, and Grapple.', deception: 'Feint in a fight, and bluff in the story.', diplomacy: 'Talk people round in the story.',
+  intimidation: 'Frighten foes, and lean on people in the story.', medicine: 'Battle Medicine, and tending people in the story.', nature: 'Comes up in the story.', occultism: 'Comes up in the story.',
+  performance: 'Keeps a maestro’s song going.', religion: 'Comes up in the story.', society: 'Comes up in the story.', stealth: 'Hide behind cover, then strike.',
+};
 
 export type Save = 'fort' | 'ref' | 'will';
 export const SAVE_NAMES: Record<Save, string> = { fort: 'Fortitude', ref: 'Reflex', will: 'Will' };

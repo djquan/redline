@@ -15,12 +15,12 @@ export class Dialogue {
   private show(who: Speaker | null, line: string, controls: HTMLElement[], note?: string) {
     this.root.className = `dialogue${who ? '' : ' narration'}`;
     this.root.replaceChildren(...(who?.look ? [face(who.look, {}, 'bust', who.name)] : []), h('div', { class: 'words' }, who && h('h2', {}, who.name), note && h('p', { class: 'roll' }, note), h('p', {}, line), h('div', { class: 'choices' }, controls)));
-    this.root.hidden = false;
+    this.root.hidden = false; this.root.onclick = null;
     controls[0]?.focus({ preventScroll: true });
   }
 
   async say(who: Speaker | null, lines: string[], note?: string) {
-    for (const [i, line] of lines.entries()) await new Promise<void>((r) => this.show(who, line, [h('button', { class: 'next', onclick: () => r() }, 'Continue')], i ? undefined : note));
+    for (const [i, line] of lines.entries()) await new Promise<void>((r) => { this.show(who, line, [h('button', { class: 'next' }, 'Continue')], i ? undefined : note); this.root.onclick = () => r(); });
     this.close();
   }
 

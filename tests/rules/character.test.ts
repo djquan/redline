@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { type Build, abilityMods, goldSpent, problems, skillPicks, spellPicks, toCreature } from '../../src/rules/character';
-import { SeededRng } from '../../src/rules/core';
+import { SKILL_USES, SeededRng } from '../../src/rules/core';
 import { readFileSync } from 'node:fs';
 import { ANCESTRIES, BACKGROUNDS, CLASSES, GENERAL_FEATS } from '../../src/rules/data/options';
 import { SPELLS } from '../../src/rules/data/spells';
@@ -124,3 +124,14 @@ test('strangers never share a class or a name', () => {
     expect([new Set(four.map((b) => b.cls)).size, new Set(four.map((b) => b.name)).size, four.flatMap(problems)]).toEqual([4, 4, []]);
   }
 });
+
+test('gaps are filled with skills that do something, and a skill the player chose stays', () => {
+  for (const b of PREMADES) {
+    const fresh = settle({ ...b, skills: [] });
+    expect(fresh.skills.filter((s) => !SKILL_USES[s]), b.name).toEqual([]);
+    const chosen = settle({ ...b, cls: 'fighter', subclass: '', background: 'gladiator', skills: ['thievery'] });
+    expect(chosen.skills).toContain('thievery');
+  }
+});
+
+test('a new wizard starts with a thesis that costs nothing', () => { expect(settle({ ...PREMADES[0]!, cls: 'wizard', second: '' }).second).toBe('experimental-spellshaping'); });

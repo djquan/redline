@@ -1,19 +1,21 @@
 import * as THREE from 'three';
-import { type Action, type ActionTarget, type Command, type Sortie, actionsFor, aimed, sortie } from '../rules/actions';
+import { type Action, type ActionTarget, type Command, type Sortie, actionsFor, aimed, misaimed, sortie } from '../rules/actions';
 import type { DamageType } from '../rules/core';
 import { type Creature, alive, canAct, condition } from '../rules/creature';
 import { SPELLS } from '../rules/data/spells';
 import type { Answer, GameEvent } from '../rules/encounter';
 import { type Pt, type Walk, key } from '../rules/grid';
-import { areaCells } from '../rules/spellcasting';
+import { areaCells, areaReach, caughtIn } from '../rules/spellcasting';
 import { cellCenter } from '../render/fx';
 import type { Aimed, Stage, Tint } from '../render/stage';
 import { wardrobeOf } from '../render/actor';
 import { type Tally, blank } from './tally';
+import { percent } from '../ui/dom';
 import type { Hud } from '../ui/hud';
 import { buzz } from '../ui/phone';
 import type { Sound } from '../audio/sound';
 import { Barks, type Cue } from './barks';
+import { BUSKER } from './busker';
 import { LESSONS, lessonFor } from './lessons';
 import type { Settings } from './store';
 import type { Timeline } from './timeline';
@@ -94,7 +96,9 @@ export class Battle {
     line.replay((ev) => events.push(ev), keep, ahead);
     this.tallies.clear();
     const here = new Set(this.e.creatures.map((c) => c.id));
-    for (const id of [...stage.units.keys()]) if (!here.has(id)) stage.removeUnit(id);
+    const { pitch } = this.e;
+    for (const id of [...stage.units.keys()]) if (!here.has(id) && id !== BUSKER.id) stage.removeUnit(id);
+    if (pitch && !stage.units.has(BUSKER.id)) await stage.addFigure(BUSKER.id, BUSKER.look, pitch, this.e.creatures[0]!.pos);
     for (const c of this.e.creatures) { this.tallies.set(c.id, blank()); if (!stage.units.has(c.id)) await stage.addUnit(c); }
     if (this.e.goal.kind === 'leader') stage.crown(this.e.goal.id);
     hud.begin(this.e); this.wetted = -1; this.wet(); stage.wire(this.e.wires);
@@ -176,6 +180,7 @@ export class Battle {
       case 'round': {
         hud.round(ev.round);
         if (e.goal.kind === 'hold' && ev.round === e.goal.rounds) { hud.log('Last round. Stay up and it’s over', 'good'); sound.play('arrive'); return stage.wait(0.9); }
+        if (e.pitch) stage.say(BUSKER.id, BUSKER.patter[(ev.round - 1) % BUSKER.patter.length]!);
         if (ev.round > 1) return stage.wait(0.25);
         const foes = e.creatures.filter((c) => c.side === 'foe');
         stage.look({ x: foes.reduce((t, c) => t + c.pos.x, 0) / foes.length + 0.5, y: foes.reduce((t, c) => t + c.pos.y, 0) / foes.length + 0.5 });
@@ -247,7 +252,7 @@ export class Battle {
   }
 
   /** The music tightens when somebody is down or nearly. */
-  private score() { this.sound.mood(this.e.winner ? 'calm' : this.e.creatures.some((c) => c.side === 'party' && !c.dead && c.hp <= c.maxHp / 4) ? 'danger' : 'fight'); }
+  private score() { this.sound.mood(this.e.winner ? 'calm' : this.e.creatures.some((c) => c.side === 'party' && !c.dead && c.hp <= c.maxHp / 4) ? 'danger' : this.e.pitch ? 'busk' : 'fight'); }
 
   private refresh(id: string) { const c = this.e.get(id); this.stage.setHealth(id, c.hp / c.maxHp); this.hud.refresh(); }
 
@@ -285,7 +290,7 @@ export class Battle {
         if (reach && reach.kind !== 'creature') return undefined;
         if (p.touch && armed) { const again = stage.nearest(p, 34, (x) => x === armed); if (again) return e.get(again); }
         if (p.touch && reach?.kind === 'creature') { const id = stage.nearest(p, 48, (x) => { const t = e.creatures.find((y) => y.id === x); return !!t && reach.why(t) === null; }); if (id) return e.get(id); }
-        const under = [p.unit ? e.get(p.unit) : undefined, p.cell ? e.occupant(p.cell) : undefined].filter((x) => x !== undefined), aim = selected?.aim;
+        const under = [e.creatures.find((x) => x.id === p.unit), p.cell ? e.occupant(p.cell) : undefined].filter((x) => x !== undefined), aim = selected?.aim;
         if (!aim && p.cell && !e.occupant(p.cell) && under[0]?.side === c.side && !stride.blocked && e.journey(c, p.cell, c.turn.actions)) return undefined;
         if (!aim && p.touch && p.cell && !e.occupant(p.cell) && under[0] && !strikeAt(under[0]) && stage.behind(p, p.cell, under[0].id) && !stride.blocked && e.journey(c, p.cell, c.turn.actions)) return undefined;
         return under.find((x) => (aim?.kind === 'creature' ? aim.why(x) === null : !aim && x.side === 'foe' && alive(x))) ?? under[0];
@@ -330,16 +335,29 @@ export class Battle {
           groups.danger = chosen.flatMap((id) => e.cells(e.get(id)));
           if (over) { const why = aim.why(over), rolled = over.side !== c.side && a.preview; hud.creatureTip(over, hover, { preview: !why && rolled ? rolled(over) : null, effect: !why && !rolled ? a.effect?.(over) : undefined, why, warn: a.provokes ? warn() : [] }); } else hud.tip(null);
         } else if (a.aim.kind !== 'none') {
-          const point = a.aim.kind === 'emanation' ? c.pos : at ?? undefined, ok = point && aimed(e, c, a, { point });
-          const cells = ok ? areaCells(e, c, a.aim, point) : [];
-          const kind = SPELLS[a.spell ?? '']?.beneficial;
-          groups[kind ? 'aid' : 'danger'] = cells;
-          const caught = new Set(cells.map(key)), hit = e.creatures.filter((x) => x !== c && alive(x) && e.cells(x).some((p) => caught.has(key(p))));
-          const friends = hit.filter((x) => x.side === c.side).length;
-          hud.tip(ok ? { x: hover.x, y: hover.y, title: `${hit.length} caught`, lines: [...(friends && !kind ? [`Including ${friends} friend${friends > 1 ? 's' : ''}`] : []), ...hit.filter((x) => x.side === 'foe').map((x) => x.name)] } : at ? { x: hover.x, y: hover.y, title: 'Out of range', lines: [] } : null);
+          const point = a.aim.kind === 'emanation' ? c.pos : at, why = point && misaimed(e, c, a.aim, point), here = { x: hover.x, y: hover.y };
+          groups.reach = areaReach(e, c, a.aim);
+          if (!point) hud.tip(null);
+          else if (why) hud.tip({ ...here, title: why, lines: [] });
+          else {
+            const { cells, foes, friends } = splash(a, point), kind = SPELLS[a.spell!]!.beneficial;
+            groups[kind ? 'aid' : 'danger'] = cells;
+            const said = (x: Creature) => {
+              const p = a.preview?.(x), hurt = p?.damage && Math.round(p.damage[0]);
+              return p ? `${x.name}, ${percent(p.odds[0] + p.odds[1])} to fail${hurt ? `, ~${hurt} damage` : ''}` : x.name;
+            };
+            const names = (xs: Creature[]) => xs.map((x) => (a.effect && x.side === c.side ? `${x.name} (${x.hp} of ${x.maxHp})` : x.name)).join(', ');
+            const eased = a.effect ? friends.filter((x) => x.hp < x.maxHp) : friends, burned = foes.filter((x) => a.preview?.(x).damage?.[0]);
+            if (kind) hud.tip({ ...here, title: a.name, lines: [a.effect ? `${a.effect(c)} each` : a.desc, eased.length ? names(eased) : 'Nobody here is hurt', ...(burned.length ? [`Burns ${names(burned)}`] : [])] });
+            else hud.tip({ ...here, title: foes.length ? `${foes.length} foe${foes.length > 1 ? 's' : ''} caught` : 'No foes caught', lines: foes.map(said), warn: friends.map((x) => `Hits ${said(x)}`) });
+          }
         }
         stage.paint({ ...groups, danger: [...(groups.danger ?? []), ...alarm] });
       };
+
+      const splash = (a: Action, point: Pt) => { const cells = areaCells(e, c, a.aim, point); return { cells, ...caughtIn(e, c, SPELLS[a.spell!]!, a.aim, cells) }; };
+      /** Whether an area spell has anything to do there. Damage with no foe in it only hurts friends. */
+      const lands = (a: Action, point: Pt) => aimed(e, c, a, { point }) && (!SPELLS[a.spell!]!.damage || splash(a, point).foes.length > 0);
 
       const idles = new Map<string, string | null>();
       const idle = (a: Action) => {
@@ -366,7 +384,7 @@ export class Battle {
         chosen = []; armed = null; hover = { ...hover, cell: null, unit: null, named: false };
         controls();
         repaint();
-        if (selected && hud.touch) hud.tip({ x: 0, y: 0, title: selected.name, lines: [selected.desc], warn: selected.provokes ? warn() : [] });
+        if (selected && hud.touch && selected.aim.kind !== 'emanation') hud.tip({ x: 0, y: 0, title: selected.name, lines: [selected.desc], warn: selected.provokes ? warn() : [] });
       };
 
       /** What a tap on this spot would do, or null when it would do nothing. */
@@ -378,7 +396,7 @@ export class Battle {
         }
         if (a.aim.kind === 'creature') return over && a.aim.why(over) === null ? a.name : null;
         if (a.aim.kind === 'move') return cell && walks(a).has(key(cell)) ? a.name : null;
-        return cell && aimed(e, c, a, { point: cell }) ? a.name : null;
+        return cell && lands(a, cell) ? a.name : null;
       };
 
       hud.onPick = (x, at) => { if (selected?.aim.kind !== 'creature') return false; stage.onClick({ ...at, cell: null, unit: x.id, named: true }, 0); return true; };
@@ -419,7 +437,7 @@ export class Battle {
           if (a.aim.count === 1) { commit(a, { creatures: [over.id] }); return; }
           chosen = chosen.includes(over.id) ? chosen.filter((x) => x !== over.id) : [...chosen, over.id];
           if (chosen.length === a.aim.count) commit(a, { creatures: chosen }); else { controls(); repaint(); }
-        } else if (cell) commit(a, { point: cell });
+        } else if (cell && (a.aim.kind === 'move' || lands(a, cell))) commit(a, { point: cell });
       };
       select(null);
     });

@@ -53,6 +53,8 @@ export class Encounter {
   grease: { cells: Set<string>; dc: number }[] = [];
   /** Squares with a live cable in them. */
   wires: Pt[] = [];
+  /** Where the busker is standing, if there is one. */
+  pitch: Pt | null = null;
   private taken = new Set<string>();
   readonly goal: Goal;
   /** Foes who haven't turned up yet. */
@@ -422,7 +424,7 @@ export class Encounter {
     const before = target.hp;
     target.hp = Math.min(target.maxHp, target.hp + amount);
     yield { event: { t: 'healed', id: target.id, amount: target.hp - before } };
-    yield this.log(`${target.name} regains ${target.hp - before} HP`, 'good', label);
+    if (target.hp > before) yield this.log(`${target.name} regains ${target.hp - before} HP`, 'good', label);
     if (before === 0 && target.hp > 0) {
       if (target.dying > 0) target.wounded++;
       target.dying = 0;

@@ -46,6 +46,14 @@ test('a busker cheers on both sides, late arrivals included', () => {
   expect(new Timeline(plan(3)).e.creatures.some(tune)).toBe(false);
 });
 
+test('the busker stands clear of everyone and never closes off the way', () => {
+  for (const seed of seeds) {
+    const { e } = new Timeline(plan(seed, 'busker', true)), at = e.pitch!, count = (x: Timeline['e']) => x.walks(x.get(human.id), 600).size;
+    for (const c of [...e.creatures, ...e.late.map((x) => x.c)]) expect(Math.max(Math.abs(at.x - c.pos.x), Math.abs(at.y - c.pos.y))).toBeGreaterThan(1);
+    expect(count(e)).toBe(count(new Timeline(plan(seed, undefined, true)).e) - 1);
+  }
+});
+
 test('with the lights out, a human misses more and a wolf doesn’t mind', () => {
   const check = (twist: FightPlan['twist'], from: string, to: string) => { const { e } = new Timeline(plan(3, twist)); return e.flatDc(e.get(from), e.get(to)); };
   expect([check(undefined, human.id, 'foe-0'), check('dark', human.id, 'foe-0'), check('dark', 'foe-0', human.id)]).toEqual([0, 5, 0]);

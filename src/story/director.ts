@@ -26,6 +26,8 @@ export interface Director {
   fight(foes: Foes, goal?: Goal): Promise<void>;
   flag(id: string): void;
   has(id: string): boolean;
+  /** The name of a cleric in the party who serves this god. */
+  worships(deity: string): string | null;
 }
 
 export interface Chapter { id: string; title: string; place: string; play(d: Director): Promise<void> }

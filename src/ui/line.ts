@@ -19,7 +19,7 @@ const rewardOf = ({ reward }: Stop) => (reward.kind === 'boon' ? [BOONS[reward.i
 function ticket(s: Stop, ride: () => void) {
   const tally = new Map<string, { n: number; look: Look; name: string }>(), [prize, about] = rewardOf(s);
   for (const f of lineup(s).foes) { const name = f.name ?? MONSTERS[f.id]!.name, seen = tally.get(name); if (seen) seen.n++; else tally.set(name, { n: 1, name, look: f.look ?? spawnMonster(f.id, 0).look }); }
-  return h('button', { class: 'ticket', onclick: ride }, h('img', { src: `scenes/${s.scene}.webp`, alt: '' }), h('b', {}, SCENES[s.scene]!.name), h('span', { class: 'terms', 'data-threat': s.threat }, h('strong', {}, titleCase(s.threat)), ` ${GOALS[s.goal].name}`), s.twist && h('span', { class: 'twist' }, h('b', {}, TWISTS[s.twist].name), TWISTS[s.twist].about),
+  return h('button', { class: 'ticket', onclick: ride }, h('img', { src: `scenes/${s.scene}.webp`, alt: '' }), h('b', {}, s.reward.kind === 'end' ? STATIONS.at(-1)! : SCENES[s.scene]!.name), h('span', { class: 'terms', 'data-threat': s.threat }, h('strong', {}, titleCase(s.threat)), ` ${GOALS[s.goal].name}`), s.twist && h('span', { class: 'twist' }, h('b', {}, TWISTS[s.twist].name), TWISTS[s.twist].about),
     h('span', { class: 'crowd' }, [...tally.values()].map(({ n, name, look }) => h('span', {}, face(look), h('small', {}, n > 1 ? `${n} × ${name}` : name)))), h('span', { class: 'prize' }, h('b', {}, prize), about));
 }
 
@@ -41,7 +41,7 @@ export function line(run: Run, a: LineActions): HTMLElement {
   const best = found ? run.riders.map((r, i) => ({ i, c: rider(r) })).filter(({ c }) => found.fits(c)).sort((x, y) => found.suits(y.c) - found.suits(x.c))[0]?.i : undefined;
   const tries = a.rides.filter((r) => r.daily && r.on === run.day);
   return h('section', { class: 'screen line-screen' },
-    h('header', { class: 'head' }, h('h1', {}, 'Last Train'), h('div', { class: 'row' }, a.quit && h('button', { onclick: a.quit }, 'Give up'), h('button', { onclick: a.back }, 'Menu'))),
+    h('header', { class: 'head' }, h('h1', {}, 'Last Train'), h('div', { class: 'row' }, a.quit && h('button', { onclick: a.quit }, 'Give up'), h('button', { 'data-back': true, onclick: a.back }, 'Menu'))),
     h('ol', { class: 'map' }, STATIONS.map((s, i) => h('li', { class: i < run.cleared ? 'past' : i === run.cleared ? 'here' : '', ...(i === run.cleared ? { 'aria-current': 'step' } : {}) }, s))),
     found ? h('div', { class: 'find' }, h('h2', {}, found.name), h('p', {}, found.text, ' Who carries it?')) : h('p', { class: 'lede' }, over(run) ? '' : `Stop ${run.cleared + 1} of ${STATIONS.length}, ${here}. Wounds and spent spells ride along, and each win gives back half the health you’re missing. Finish with nobody down and everyone gets a Hero Point.`),
     a.choose && h('div', { class: 'trains' }, h('div', { class: 'chips' }, ([['Any train', 'any'], ['Tonight’s train', 'tonight'], ['Express', 'express']] as const).map(([name, x]) => h('button', { class: train === x ? 'on' : '', 'aria-pressed': train === x, disabled: x === 'express' && !a.finished, onclick: () => a.choose!(x) }, name))),

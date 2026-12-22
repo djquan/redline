@@ -68,7 +68,7 @@ describe('a chapter can be put down and picked up', () => {
       scene: async (s) => live(`scene ${s}`), say: async (_, ...lines) => live(lines[0]!), fight: async (f) => live(`fight ${f.length}`), meet: async () => {}, look: async (at, wide) => { views.push([at, wide]); },
       choose: async (_, line, choices) => { live(line); const c = choices.at(-1)!; return c.check ? { id: c.id, passed: true, by: { id: 'maren', name: 'Maren Holt' } as never } : { id: c.id }; },
       roam: async (spots) => { live(`roam ${spots.length}`); return spots[visits++ % spots.length]!.id; },
-      flag: (f) => { flags.add(f); }, has: (f) => flags.has(f),
+      flag: (f) => { flags.add(f); }, has: (f) => flags.has(f), worships: () => null,
     };
     const party = [{ id: 'maren', name: 'Maren Holt', pos: { x: 1, y: 1 } }] as never;
     try { await OPENING.find((c) => c.id === id)!.play(journaled(d, log, { heroes: () => party, restore: async () => { restored++; }, wrote: () => {} })); } catch (e) { if ((e as Error).message !== 'left') throw e; }

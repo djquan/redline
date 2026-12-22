@@ -1,5 +1,5 @@
 import type { Encounter } from './encounter';
-import { type Pt, key } from './grid';
+import { type Pt, distance, key } from './grid';
 
 export type Twist = 'dark' | 'wet' | 'live' | 'busker';
 export const TWISTS: Record<Twist, { name: string; about: string }> = {
@@ -13,7 +13,13 @@ const PUDDLES = 6, SLICK = 15, WIRES = 5;
 
 /** Sets a twist up before anybody moves. The dark is handled by the lighting the encounter is given. */
 export function twist(e: Encounter, kind: Twist) {
-  if (kind === 'busker') for (const c of [...e.creatures, ...e.late.map((x) => x.c)]) e.apply(c, { id: 'busker', name: 'A good tune', source: 'busker', good: true, mods: [{ stat: ['attack', 'damage'], type: 'status', value: 1, label: 'busker' }] });
+  if (kind === 'busker') {
+    const clear = (p: Pt) => [-1, 0, 1].every((dx) => [-1, 0, 1].every((dy) => { const q = { x: p.x + dx, y: p.y + dy }; return e.grid.open(q) && !e.occupant(q) && !e.late.some((x) => key(x.c.pos) === key(q)); }));
+    const all = [...e.creatures, ...e.late.map((x) => x.c)], room = (p: Pt) => Math.min(...all.map((c) => distance(p, c.pos)));
+    const spots = Array.from({ length: e.grid.w * e.grid.h }, (_, i) => ({ x: i % e.grid.w, y: Math.floor(i / e.grid.w) })).filter(clear).sort((a, b) => Math.abs(room(a) - 20) - Math.abs(room(b) - 20));
+    if (spots[0]) { e.pitch = spots[0]; e.grid.at(spots[0])!.blocked = true; }
+    for (const c of all) e.apply(c, { id: 'busker', name: 'A good tune', source: 'busker', good: true, mods: [{ stat: ['attack', 'damage'], type: 'status', value: 1, label: 'busker' }] });
+  }
   if (kind !== 'wet' && kind !== 'live') return;
   const centre = (side: 'party' | 'foe'): Pt => { const all = e.creatures.filter((c) => c.side === side); return { x: all.reduce((t, c) => t + c.pos.x, 0) / all.length, y: all.reduce((t, c) => t + c.pos.y, 0) / all.length }; };
   const a = centre('party'), b = centre('foe'), taken = new Set<string>();

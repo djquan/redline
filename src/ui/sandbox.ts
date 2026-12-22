@@ -21,7 +21,7 @@ export function sandbox(start: Setup, size: number, a: SandboxActions): HTMLElem
     const tally = new Map<string, number>();
     for (const id of s.foes) tally.set(id, (tally.get(id) ?? 0) + 1);
     root.replaceChildren(
-      h('header', { class: 'head' }, h('h1', {}, 'Sandbox'), h('div', { class: 'row' }, h('button', { onclick: a.back }, 'Main menu'), h('button', { onclick: a.party }, 'Party'), h('button', { disabled: !size, onclick: () => a.wander(s) }, 'Walk around'), h('button', { class: 'primary', disabled: !s.foes.length || !size, onclick: () => a.fight(s) }, 'Fight'))),
+      h('header', { class: 'head' }, h('h1', {}, 'Sandbox'), h('div', { class: 'row' }, h('button', { 'data-back': true, onclick: a.back }, 'Main menu'), h('button', { onclick: a.party }, 'Party'), h('button', { disabled: !size, onclick: () => a.wander(s) }, 'Walk around'), h('button', { class: 'primary', disabled: !s.foes.length || !size, onclick: () => a.fight(s) }, 'Fight'))),
       h('div', { class: 'places' }, Object.values(SCENES).map((x) => h('button', { class: `place${x.id === s.scene ? ' on' : ''}`, 'data-scene': x.id, 'aria-pressed': x.id === s.scene, onclick: () => change(() => { if (SCENES[s.scene]!.times.length === 1 || !x.times.includes(s.time)) s.time = x.times[0]!; s.scene = x.id; }) }, h('img', { src: `scenes/${x.id}.webp`, alt: '' }), h('b', {}, x.name), h('span', {}, x.place)))),
       h('div', { class: 'about' }, h('p', {}, SCENES[s.scene]!.blurb), SCENES[s.scene]!.times.length > 1 && h('div', { class: 'chips' }, SCENES[s.scene]!.times.map((t) => h('button', { class: t === s.time ? 'on' : '', 'aria-pressed': t === s.time, onclick: () => change(() => { s.time = t; }) }, titleCase(t))))),
       h('div', { class: 'builder' },

@@ -135,7 +135,7 @@ export const CLASSES: Record<string, ClassDef> = {
       { ...o('battle-magic', 'School of Battle Magic', 'An extra Force Barrage each day, and the Force Bolt focus spell.'), spells: ['force-barrage'], focus: ['force-bolt'] },
       { ...o('mentalism', 'School of Mentalism', 'An extra Dizzying Colors each day, and the Charming Push focus spell.'), spells: ['dizzying-colors'], focus: ['charming-push'] },
       { ...o('unified', 'School of Unified Theory', 'No curriculum spell, but a bonus wizard feat and the Hand of the Apprentice focus spell.'), focus: ['hand-of-the-apprentice'] }],
-    second: { label: 'Arcane thesis', options: [o('experimental-spellshaping', 'Experimental Spellshaping', 'You gain Reach Spell.'), o('spell-blending', 'Spell Blending', 'You trade one 1st-rank slot for two more cantrips.')] },
+    second: { label: 'Arcane thesis', options: [o('experimental-spellshaping', 'Experimental Spellshaping', 'Reach Spell: spend one more action and a spell carries 30 feet further.'), o('spell-blending', 'Spell Blending', 'Two more cantrips, which never run out, for one less prepared spell each day.')] },
     features: [o('drain-bonded-item', 'Drain Bonded Item', 'Once a day, free action: recover a spell you already cast.')],
     feats: [REACH_SPELL, WIDEN_SPELL],
   },
@@ -169,6 +169,6 @@ const DOMAINS = {
 export const DEITIES: Record<string, Deity> = {
   ashanel: { ...o('ashanel', 'Ashanel, the Open Hand', 'Keeper of thresholds and sickbeds. Turns nobody away, and remembers who did.'), fonts: ['heal'], weapon: 'staff', domains: [DOMAINS.healing, DOMAINS.moon] },
   korrin: { ...o('korrin', 'Korrin, the Banked Fire', 'A smith god who teaches that patience and anger are the same heat.'), fonts: ['heal', 'harm'], weapon: 'mace', domains: [DOMAINS.fire, DOMAINS.zeal] },
-  tollkeeper: { ...o('tollkeeper', 'The Tollkeeper', 'Stands at the last crossing. Takes one coin, and never the wrong person.'), fonts: ['harm', 'heal'], weapon: 'spear', domains: [DOMAINS.moon, DOMAINS.zeal] },
+  tollkeeper: { ...o('tollkeeper', 'The Tollkeeper', 'Stands at the last crossing. Takes one coin, and never the wrong person.'), fonts: ['heal', 'harm'], weapon: 'spear', domains: [DOMAINS.moon, DOMAINS.zeal] },
   ysolde: { ...o('ysolde', 'Ysolde Thrice-Crowned', 'A mortal queen who refused to stay dead until the war was won.'), fonts: ['heal', 'harm'], weapon: 'longsword', domains: [DOMAINS.zeal, DOMAINS.healing] },
 };
