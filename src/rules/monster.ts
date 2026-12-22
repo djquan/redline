@@ -1,0 +1,33 @@
+import { type Ability, ABILITIES, SKILLS, SKILL_IDS, type Skill } from './core';
+import { type Attack, type Creature, freshTurn } from './creature';
+import { MONSTERS } from './data/monsters';
+import { MONSTER_LOOKS } from './data/monster-looks';
+
+export function spawnMonster(id: string, instance: number, label = ''): Creature {
+  const m = MONSTERS[id];
+  if (!m) throw new Error(`Unknown monster ${id}`);
+  const mods = Object.fromEntries(ABILITIES.map((a, i) => [a, m.abil[i]])) as Record<Ability, number>;
+  const skills = Object.fromEntries(SKILL_IDS.map((s) => [s, m.skills[s] ?? mods[SKILLS[s]]])) as Record<Skill, number>;
+  const attacks = m.attacks.map((a, i): Attack => ({
+    id: `m${i}`, name: a.name, bonus: a.bonus, dice: a.dice, type: a.type, traits: a.traits, melee: !a.range, reach: a.traits.includes('reach') ? 10 : 5,
+    ability: a.traits.includes('finesse') || a.range ? 'dex' : 'str', hand: 'main', ...(a.range ? { range: a.range } : {}), ...(a.reload ? { reload: a.reload } : {}), ...(a.extra ? { extra: a.extra } : {}),
+    ...(a.onHit ? { onHit: a.onHit } : {}), ...(a.model ? { model: a.model } : {}), ...(a.traits.includes('volley-30') ? { volley: 30 } : {}),
+  }));
+  return {
+    id: `foe-${instance}`, name: label ? `${m.name} ${label}` : m.name, side: 'foe', level: m.level, size: m.size, traits: m.traits, look: MONSTER_LOOKS[m.body]!, portraitKey: m.body, pos: { x: 0, y: 0 },
+    hp: m.hp, maxHp: m.hp, ac: m.ac, saves: { fort: m.fort, ref: m.ref, will: m.will }, perception: m.perception, initiative: m.perception, speed: m.speed, mods, skills, trained: Object.keys(m.skills) as Skill[],
+    vision: m.vision, metal: false, classDc: 14 + m.level, bombBonus: 0, attacks, freeHand: true, feats: new Set(m.feats), immune: m.immune ?? [], weak: m.weak ?? {}, resist: m.resist ?? {}, items: {}, role: m.role,
+    ...(m.spells ? { caster: { cantrips: m.spells.ids.filter((x) => ['ignition', 'electric-arc', 'void-warp'].includes(x)), spells: m.spells.ids.filter((x) => !['ignition', 'electric-arc', 'void-warp'].includes(x)), slots: 0, kind: 'prepared' as const, dc: m.spells.dc, attack: m.spells.attack, mod: 4, focus: 0, focusMax: 0, focusSpells: [], spent: [] } } : {}),
+    effects: [], persistent: {}, dying: 0, wounded: 0, dead: false, turn: freshTurn(0), reaction: true, loaded: {}, used: new Set(), acted: false,
+  };
+}
+
+/** Numbers duplicates so the log can tell two rats apart. */
+export function spawnGroup(ids: string[]): Creature[] {
+  const seen = new Map<string, number>();
+  return ids.map((id, i) => {
+    const n = (seen.get(id) ?? 0) + 1;
+    seen.set(id, n);
+    return spawnMonster(id, i, ids.filter((x) => x === id).length > 1 ? String(n) : '');
+  });
+}

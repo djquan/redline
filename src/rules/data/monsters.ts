@@ -1,0 +1,92 @@
+import type { DamageType, Skill } from '../core';
+
+export type OnHit = 'grab' | 'knockdown' | 'zombie-rot' | 'imp-venom' | 'filth';
+export interface MonsterAttack { name: string; bonus: number; dice: string; type: DamageType; traits: string[]; range?: number; reload?: number; extra?: { dice: string; type: DamageType }[]; onHit?: OnHit; model?: string }
+export interface MonsterDef {
+  id: string; name: string; level: number; size: 'small' | 'medium' | 'large'; traits: string[]; hp: number; ac: number; fort: number; ref: number; will: number; perception: number; speed: number;
+  abil: [number, number, number, number, number, number]; skills: Partial<Record<Skill, number>>; attacks: MonsterAttack[]; feats: string[];
+  immune?: string[]; weak?: Partial<Record<DamageType, number>>; resist?: Partial<Record<DamageType | 'all', number>>; vision: 'normal' | 'low-light' | 'darkvision';
+  spells?: { ids: string[]; dc: number; attack: number }; role: 'brute' | 'skirmisher' | 'archer' | 'caster'; world: 'old' | 'dc' | 'both'; body: string; desc: string;
+}
+
+const atk = (name: string, bonus: number, dice: string, type: DamageType, traits = '', extra: Partial<MonsterAttack> = {}): MonsterAttack => ({ name, bonus, dice, type, traits: traits ? traits.split(' ') : [], ...extra });
+const UNDEAD = ['death-effects', 'disease', 'paralyzed', 'poison', 'unconscious', 'bleed'];
+const BONES = { cold: 5, electricity: 5, fire: 5, piercing: 5, slashing: 5 };
+
+/** Stat blocks follow Pathfinder Monster Core and NPC Core. "Reskins" keep the numbers and change the story. */
+export const MONSTERS: Record<string, MonsterDef> = Object.fromEntries(([
+  { id: 'goblin-warrior', name: 'Goblin Warrior', level: -1, size: 'small', traits: ['goblin', 'humanoid'], hp: 6, ac: 16, fort: 5, ref: 7, will: 3, perception: 2, speed: 25, abil: [0, 3, 1, 0, -1, 1], skills: { acrobatics: 5, athletics: 2, stealth: 5 },
+    attacks: [atk('Dogslicer', 7, '1d6', 'slashing', 'agile backstabber finesse', { model: 'shortsword' }), atk('Shortbow', 7, '1d6', 'piercing', 'deadly-d10', { range: 60, reload: 0, model: 'bow' })], feats: [], vision: 'darkvision', role: 'skirmisher', world: 'old', body: 'goblin', desc: 'Small, sharp, and numerous.' },
+  { id: 'goblin-commando', name: 'Goblin Commando', level: 1, size: 'small', traits: ['goblin', 'humanoid'], hp: 18, ac: 17, fort: 7, ref: 8, will: 5, perception: 5, speed: 25, abil: [3, 3, 2, -1, 0, 2], skills: { acrobatics: 6, athletics: 6, intimidation: 5, stealth: 6 },
+    attacks: [atk('Horsechopper', 8, '1d8+3', 'slashing', 'reach trip versatile-p', { model: 'glaive' }), atk('Shortbow', 8, '1d6', 'piercing', 'deadly-d10', { range: 60, reload: 0, model: 'bow' })], feats: [], vision: 'darkvision', role: 'brute', world: 'old', body: 'goblin-elite', desc: 'Reach, a hook, and a plan.' },
+  { id: 'goblin-pyro', name: 'Goblin Pyro', level: 1, size: 'small', traits: ['goblin', 'humanoid'], hp: 15, ac: 17, fort: 5, ref: 9, will: 4, perception: 4, speed: 25, abil: [0, 4, 2, 0, -1, 3], skills: { acrobatics: 7, stealth: 7 },
+    attacks: [atk('Fist', 7, '1d4', 'bludgeoning', 'agile finesse unarmed')], feats: ['burn-it'], vision: 'darkvision', role: 'caster', spells: { ids: ['ignition', 'breathe-fire', 'grease'], dc: 17, attack: 9 }, world: 'old', body: 'goblin-caster', desc: 'Has never once regretted a fire.' },
+  { id: 'orc-scrapper', name: 'Orc Scrapper', level: 0, size: 'medium', traits: ['humanoid', 'orc'], hp: 18, ac: 14, fort: 5, ref: 4, will: 2, perception: 5, speed: 25, abil: [3, 2, 2, 0, 1, 0], skills: { athletics: 5, intimidation: 2 },
+    attacks: [atk('Knuckle Dagger', 7, '1d6+3', 'piercing', 'agile disarm', { model: 'dagger' }), atk('Javelin', 4, '1d6+3', 'piercing', 'thrown-30', { range: 30, model: 'spear' })], feats: ['orc-ferocity'], vision: 'darkvision', role: 'brute', world: 'old', body: 'orc', desc: 'Doesn’t go down the first time.' },
+  { id: 'orc-veteran', name: 'Orc Veteran', level: 1, size: 'medium', traits: ['humanoid', 'orc'], hp: 23, ac: 18, fort: 8, ref: 7, will: 4, perception: 6, speed: 25, abil: [4, 2, 3, -1, 1, 0], skills: { athletics: 7, intimidation: 4 },
+    attacks: [atk('Necksplitter', 7, '1d8+4', 'slashing', 'forceful sweep', { model: 'axe' }), atk('Javelin', 5, '1d6+4', 'piercing', 'thrown-30', { range: 30, model: 'spear' })], feats: ['orc-ferocity', 'reactive-strike'], vision: 'darkvision', role: 'brute', world: 'old', body: 'orc-elite', desc: 'Punishes careless footwork.' },
+  { id: 'skeleton-guard', name: 'Skeleton Guard', level: -1, size: 'medium', traits: ['mindless', 'skeleton', 'undead', 'unholy'], hp: 4, ac: 16, fort: 2, ref: 8, will: 2, perception: 2, speed: 25, abil: [2, 4, 0, -5, 0, 0], skills: { acrobatics: 6, athletics: 3 }, immune: UNDEAD, resist: BONES,
+    attacks: [atk('Scimitar', 6, '1d6+2', 'slashing', 'forceful sweep', { model: 'bone-blade' }), atk('Shortbow', 6, '1d6', 'piercing', 'deadly-d10', { range: 60, reload: 0, model: 'bow' })], feats: [], vision: 'darkvision', role: 'skirmisher', world: 'both', body: 'skeleton', desc: 'Four Hit Points and no fear. Use a hammer.' },
+  { id: 'skeletal-champion', name: 'Skeletal Champion', level: 2, size: 'medium', traits: ['skeleton', 'undead', 'unholy'], hp: 25, ac: 19, fort: 5, ref: 10, will: 6, perception: 8, speed: 25, abil: [4, 4, 1, -1, 2, 1], skills: { acrobatics: 8, athletics: 8, intimidation: 7 }, immune: UNDEAD, resist: BONES,
+    attacks: [atk('Longsword', 10, '1d8+4', 'slashing', 'versatile-p', { model: 'bone-blade' }), atk('Claw', 10, '1d6+4', 'slashing', 'agile unarmed')], feats: ['reactive-strike'], vision: 'darkvision', role: 'brute', world: 'both', body: 'skeleton-champion', desc: 'Remembers how to fight, and little else.' },
+  { id: 'zombie-shambler', name: 'Zombie Shambler', level: -1, size: 'medium', traits: ['mindless', 'undead', 'unholy', 'zombie'], hp: 20, ac: 12, fort: 6, ref: 0, will: 2, perception: 0, speed: 25, abil: [3, -2, 2, -5, 0, -2], skills: { athletics: 7 }, immune: UNDEAD, weak: { vitality: 5, slashing: 5 },
+    attacks: [atk('Fist', 7, '1d6+3', 'bludgeoning', 'unarmed', { onHit: 'grab' }), atk('Jaws', 7, '1d8+3', 'piercing', 'unarmed')], feats: ['zombie-slow'], vision: 'darkvision', role: 'brute', world: 'both', body: 'zombie', desc: 'Slow. There is always another one.' },
+  { id: 'plague-zombie', name: 'Rush-Hour Dead', level: 1, size: 'medium', traits: ['mindless', 'undead', 'unholy', 'zombie'], hp: 50, ac: 13, fort: 6, ref: 3, will: 4, perception: 3, speed: 25, abil: [4, -2, 3, -5, 0, -2], skills: { athletics: 9 }, immune: UNDEAD, weak: { vitality: 10, slashing: 10 },
+    attacks: [atk('Fist', 9, '1d8+4', 'bludgeoning', 'unarmed', { onHit: 'grab' }), atk('Jaws', 9, '1d12+4', 'piercing', 'unarmed')], feats: ['zombie-slow'], vision: 'darkvision', role: 'brute', world: 'dc', body: 'commuter', desc: 'Still waiting for the train. Plague Zombie statistics.' },
+  { id: 'ghoul-stalker', name: 'Ghoul Stalker', level: 1, size: 'medium', traits: ['ghoul', 'undead', 'unholy'], hp: 16, ac: 17, fort: 4, ref: 9, will: 5, perception: 7, speed: 25, abil: [1, 4, 1, 1, 2, 2], skills: { acrobatics: 7, athletics: 8, stealth: 7 }, immune: UNDEAD,
+    attacks: [atk('Jaws', 9, '1d8+1', 'piercing', 'finesse unarmed'), atk('Claw', 9, '1d6+1', 'slashing', 'agile finesse unarmed', { onHit: 'grab' })], feats: ['stench'], vision: 'darkvision', role: 'skirmisher', world: 'both', body: 'ghoul', desc: 'You smell it before you see it. Fortitude DC 14 or sickened.' },
+  { id: 'wight', name: 'Barrow Wight', level: 3, size: 'medium', traits: ['undead', 'unholy', 'wight'], hp: 40, ac: 18, fort: 11, ref: 6, will: 10, perception: 10, speed: 25, abil: [4, 1, 4, 0, 3, 2], skills: { athletics: 10, intimidation: 9, stealth: 8 }, immune: UNDEAD,
+    attacks: [atk('Grave Blade', 12, '1d4+6', 'piercing', 'agile finesse versatile-s', { model: 'bone-blade' }), atk('Claw', 12, '1d4+6', 'slashing', 'agile unarmed')], feats: ['final-spite'], vision: 'darkvision', role: 'brute', world: 'old', body: 'wight', desc: 'Hates you personally. Strikes once more as it falls.' },
+  { id: 'giant-rat', name: 'Giant Rat', level: -1, size: 'small', traits: ['animal'], hp: 8, ac: 15, fort: 6, ref: 7, will: 3, perception: 5, speed: 30, abil: [1, 3, 2, -4, 1, -3], skills: { acrobatics: 5, athletics: 2, stealth: 5 },
+    attacks: [atk('Jaws', 7, '1d6+1', 'piercing', 'agile finesse unarmed')], feats: [], vision: 'low-light', role: 'skirmisher', world: 'both', body: 'rat', desc: 'In one world, a dungeon staple. In the other, a commuter.' },
+  { id: 'wolf', name: 'Wolf', level: 1, size: 'medium', traits: ['animal'], hp: 24, ac: 15, fort: 6, ref: 9, will: 5, perception: 7, speed: 35, abil: [2, 4, 1, -4, 2, -2], skills: { acrobatics: 7, athletics: 6, stealth: 7 },
+    attacks: [atk('Jaws', 9, '1d6+2', 'piercing', 'unarmed', { onHit: 'knockdown' })], feats: ['pack-attack'], vision: 'low-light', role: 'skirmisher', world: 'both', body: 'wolf', desc: 'Never alone, and better for it.' },
+  { id: 'sewer-ooze', name: 'Sewer Ooze', level: 1, size: 'medium', traits: ['mindless', 'ooze'], hp: 40, ac: 8, fort: 9, ref: 1, will: 3, perception: 3, speed: 10, abil: [2, -5, 4, -5, 0, -5], skills: { stealth: 1 }, immune: ['acid', 'critical-hits', 'precision', 'unconscious', 'visual', 'bleed', 'mental'],
+    attacks: [atk('Pseudopod', 9, '1d6+1', 'bludgeoning', 'unarmed', { extra: [{ dice: '1d4', type: 'acid' }] })], feats: ['filth-wave'], vision: 'darkvision', role: 'brute', world: 'both', body: 'ooze', desc: 'Slow and unbothered. Can’t be critically hit.' },
+  { id: 'imp', name: 'Imp', level: 1, size: 'small', traits: ['fiend', 'unholy'], hp: 15, ac: 17, fort: 5, ref: 9, will: 7, perception: 7, speed: 40, abil: [-1, 4, 0, 1, 2, 2], skills: { acrobatics: 7, arcana: 6, deception: 7, religion: 5 }, resist: { poison: 3 },
+    attacks: [atk('Stinger', 9, '1d4-1', 'piercing', 'agile finesse', { onHit: 'imp-venom' })], feats: ['fiendish-healing'], vision: 'darkvision', role: 'skirmisher', world: 'both', body: 'imp', desc: 'Has read the contract. You haven’t.' },
+  { id: 'cultist', name: 'Riftbound Cultist', level: 1, size: 'medium', traits: ['human', 'humanoid'], hp: 20, ac: 17, fort: 7, ref: 8, will: 4, perception: 4, speed: 25, abil: [4, 3, 2, 1, -1, 0], skills: { deception: 3, intimidation: 3, occultism: 4, stealth: 6 },
+    attacks: [atk('Dagger', 7, '1d4+4', 'piercing', 'agile versatile-s', { model: 'dagger' }), atk('Thrown Dagger', 6, '1d4+4', 'piercing', 'agile thrown-10', { range: 10, model: 'dagger' })], feats: ['fanatical-frenzy'], vision: 'normal', role: 'skirmisher', world: 'both', body: 'cultist', desc: 'Hurt one and it hits harder.' },
+  { id: 'rift-adept', name: 'Rift Adept', level: 2, size: 'medium', traits: ['human', 'humanoid'], hp: 24, ac: 16, fort: 5, ref: 7, will: 10, perception: 7, speed: 25, abil: [0, 2, 1, 4, 2, 1], skills: { arcana: 8, occultism: 8, deception: 5 },
+    attacks: [atk('Staff', 6, '1d4', 'bludgeoning', '', { model: 'staff' })], feats: [], vision: 'normal', role: 'caster', spells: { ids: ['electric-arc', 'void-warp', 'force-barrage', 'fear', 'enfeeble'], dc: 18, attack: 10 }, world: 'both', body: 'adept', desc: 'Opened the door. Original stat block.' },
+  { id: 'bandit', name: 'Looter', level: 2, size: 'medium', traits: ['human', 'humanoid'], hp: 30, ac: 19, fort: 7, ref: 9, will: 6, perception: 6, speed: 25, abil: [3, 3, 1, 0, 2, 1], skills: { athletics: 6, deception: 5, intimidation: 6, stealth: 8 },
+    attacks: [atk('Machete', 9, '1d6+5', 'slashing', 'deadly-d8 sweep', { model: 'sword' }), atk('Sling', 9, '1d6+3', 'bludgeoning', '', { range: 50, reload: 1 })], feats: [], vision: 'normal', role: 'skirmisher', world: 'dc', body: 'looter', desc: 'Took the end of the world as an opportunity. Bandit statistics.' },
+  { id: 'ruffian-foe', name: 'Turnstile Bruiser', level: 2, size: 'medium', traits: ['human', 'humanoid'], hp: 30, ac: 18, fort: 9, ref: 8, will: 6, perception: 8, speed: 25, abil: [3, 2, 3, -1, 2, 0], skills: { athletics: 7, intimidation: 6, stealth: 6 },
+    attacks: [atk('Club', 9, '1d6+5', 'bludgeoning', '', { model: 'club' }), atk('Fist', 9, '1d4+5', 'bludgeoning', 'agile unarmed')], feats: ['reactive-strike', 'sneak-attack'], vision: 'normal', role: 'brute', world: 'dc', body: 'bruiser', desc: 'Collects a toll. Ruffian statistics.' },
+  { id: 'archer-sentry', name: 'Rooftop Archer', level: 2, size: 'medium', traits: ['human', 'humanoid'], hp: 30, ac: 17, fort: 7, ref: 10, will: 7, perception: 11, speed: 25, abil: [2, 4, 1, 0, 3, 0], skills: { acrobatics: 8, athletics: 6, intimidation: 4 },
+    attacks: [atk('Shortsword', 10, '1d6+4', 'piercing', 'agile finesse versatile-s', { model: 'shortsword' }), atk('Longbow', 10, '1d8+3', 'piercing', 'deadly-d10 volley-30', { range: 100, reload: 0, model: 'bow' })], feats: [], vision: 'normal', role: 'archer', world: 'both', body: 'archer', desc: 'Prefers you over there. Archer Sentry statistics.' },
+  { id: 'skeletal-giant', name: 'Skeletal Giant', level: 3, size: 'large', traits: ['mindless', 'skeleton', 'undead', 'unholy', 'giant'], hp: 50, ac: 17, fort: 8, ref: 8, will: 7, perception: 7, speed: 30, abil: [5, 1, 3, -5, 0, 2], skills: { athletics: 12, intimidation: 9 }, immune: UNDEAD, resist: BONES,
+    attacks: [atk('Glaive', 12, '1d8+7', 'slashing', 'deadly-d8 forceful reach', { model: 'glaive' }), atk('Horns', 12, '1d10+5', 'piercing', 'agile')], feats: [], vision: 'darkvision', role: 'brute', world: 'both', body: 'skeleton-giant', desc: 'Large. Ten feet of reach, and it uses all of it.' },
+  { id: 'zombie-brute', name: 'Zombie Brute', level: 2, size: 'large', traits: ['mindless', 'undead', 'unholy', 'zombie'], hp: 70, ac: 15, fort: 10, ref: 3, will: 6, perception: 4, speed: 25, abil: [5, -3, 4, -5, 0, -2], skills: { athletics: 11 }, immune: UNDEAD, weak: { vitality: 10, slashing: 10 },
+    attacks: [atk('Fist', 11, '1d12+5', 'bludgeoning', 'reach unarmed')], feats: ['zombie-slow'], vision: 'darkvision', role: 'brute', world: 'both', body: 'zombie-brute', desc: 'Seventy Hit Points of bad news.' },
+] satisfies MonsterDef[]).map((m) => [m.id, m]));
+
+const XP_BY_GAP: Record<number, number> = { [-4]: 10, [-3]: 15, [-2]: 20, [-1]: 30, 0: 40, 1: 60, 2: 80, 3: 120, 4: 160 };
+export const THREATS = ['trivial', 'low', 'moderate', 'severe', 'extreme'] as const;
+export type Threat = (typeof THREATS)[number];
+const BUDGET: Record<Threat, [base: number, perCharacter: number]> = { trivial: [40, 10], low: [60, 20], moderate: [80, 20], severe: [120, 30], extreme: [160, 40] };
+
+export const xpValue = (monsterLevel: number, partyLevel: number) => {
+  const gap = monsterLevel - partyLevel;
+  if (gap < -4) return 0;
+  return XP_BY_GAP[Math.min(4, gap)]!;
+};
+export const budgetFor = (threat: Threat, partySize: number) => BUDGET[threat][0] + (partySize - 4) * BUDGET[threat][1];
+export function threatOf(xp: number, partySize: number): Threat | 'beyond extreme' {
+  if (xp > budgetFor('extreme', partySize)) return 'beyond extreme';
+  return THREATS.find((t) => xp <= budgetFor(t, partySize)) ?? 'extreme';
+}
+
+/** Fills a budget at random from a pool, never overshooting it. */
+export function rollEncounter(pool: MonsterDef[], threat: Threat, partySize: number, partyLevel: number, random: () => number): string[] {
+  let left = budgetFor(threat, partySize);
+  const picks: string[] = [];
+  while (picks.length < 10) {
+    const fits = pool.filter((m) => xpValue(m.level, partyLevel) <= left);
+    if (!fits.length) break;
+    const pick = fits[Math.floor(random() * fits.length)]!;
+    picks.push(pick.id);
+    left -= xpValue(pick.level, partyLevel);
+  }
+  return picks;
+}

@@ -1,0 +1,13 @@
+export type BodyModel = 'Knight' | 'Barbarian' | 'Mage' | 'Rogue' | 'Rogue_Hooded' | 'Skeleton_Minion' | 'Skeleton_Warrior' | 'Skeleton_Mage' | 'Skeleton_Rogue';
+
+/** Everything the renderer needs to draw someone. Colors are CSS hex. */
+export interface Look {
+  body: BodyModel | 'wolf' | 'rat' | 'ooze' | 'imp';
+  skin: string; hair: string; cloth: string; accent: string; scale: number; headgear: boolean; cape: boolean;
+  features: ('ears' | 'goblin-ears' | 'tusks' | 'beard' | 'horns' | 'glow' | 'tie' | 'satchel')[]; tint?: string;
+}
+
+export const SKINS = ['#f6c9a4', '#e0a878', '#c08552', '#8d5a36', '#5c3a26', '#3d271c'];
+export const GREENS = ['#8fb35a', '#6f9a4c', '#5b7d57', '#7e8f6a', '#a3a86a', '#6c7f86'];
+export const HAIRS = ['#1d1a1c', '#4a2f22', '#8a4b28', '#c98a3e', '#e8d6a8', '#b9bcc4', '#7a2436', '#2f5d62'];
+export const CLOTHS = ['#7a1f2b', '#a8452c', '#b98a2f', '#4d6b3a', '#2d6a68', '#35568a', '#4b3b78', '#3c4048', '#8a8f98'];

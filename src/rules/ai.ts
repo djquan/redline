@@ -1,0 +1,163 @@
+import { parseDice } from './core';
+import { type Action, type ActionTarget, type Command, actionsFor, aimed, approach } from './actions';
+import { type Creature, alive, condition, has, isUndead } from './creature';
+import { SPELLS } from './data/spells';
+import type { Encounter } from './encounter';
+import { type Pt, burst, cone, distance, key } from './grid';
+
+interface Option { command: Command; score: number }
+
+const average = (formula: string) => { const d = parseDice(formula); return (d.count * (d.faces + 1)) / 2 + d.bonus; };
+
+/** Damage against a target, counting overkill as waste and a kill as worth a lot. */
+function value(e: Encounter, c: Creature, target: Creature, expected: number): number {
+  const share = Math.min(1, expected / target.hp);
+  const focus = e.creatures.some((x) => x.side === c.side && x !== c && e.inReach(x, target, 5)) ? 1 : 0;
+  return Math.min(expected, target.hp) + share * 5 + focus;
+}
+
+/** Picks the best next action for either side by expected value per action. */
+export function decide(e: Encounter, c: Creature): Command {
+  const actions = actionsFor(e, c).filter((a) => !a.blocked);
+  const foes = e.enemies(c);
+  const options: Option[] = [];
+  const consider = (a: Action, score: number, target?: ActionTarget) => {
+    if (score > 0 && (!target || aimed(e, c, a, target))) options.push({ command: { action: a.id, ...(target ? { target } : {}) }, score: score / Math.max(1, a.cost) });
+  };
+  if (!foes.length) return { action: 'end' };
+  const find = (id: string) => actions.find((a) => a.id === id);
+
+  for (const a of actions) {
+    if (a.id === 'follow-up') { consider(a, 9); continue; }
+    if (a.id === 'stand') { consider(a, 7); continue; }
+    if (a.id === 'escape') { consider(a, c.attacks.some((x) => x.melee && foes.some((f) => e.inReach(c, f, x.reach))) ? 2 : 6); continue; }
+    if (a.id === 'frenzy') { consider(a, 8); continue; }
+    if (a.id === 'filth-wave') { consider(a, foes.filter((f) => e.gap(c, f) <= 20).length * 3); continue; }
+    if (a.id === 'fiendish-healing') { consider(a, c.hp < c.maxHp * 0.6 ? 4 : 0); continue; }
+    if (a.id === 'hunt-prey') { const f = nearest(e, c, foes.filter((x) => e.sees(c, x))); if (f && !foes.some((x) => x.effects.some((q) => q.id === 'prey' && q.source === c.id))) consider(a, 6.5, { creatures: [f.id] }); continue; }
+    if (a.id === 'raise-shield') { consider(a, foes.some((f) => e.gap(c, f) <= 30) ? 2.4 : 0); continue; }
+    if (a.id === 'battle-medicine' || a.id === 'item:healing-potion' || a.id === 'item:elixir-of-life') { for (const x of [c, ...e.allies(c)]) if (x.hp < x.maxHp * 0.45) consider(a, x.hp === 0 ? 14 : 6, { creatures: [x.id] }); continue; }
+    if (a.id === 'demoralize') { for (const f of foes) if (!condition(f, 'frightened')) { const p = a.aim.kind === 'creature' && !a.aim.why(f) ? a.preview!(f) : null; if (p && c.skills.intimidation > 3) consider(a, (p.odds[0] * 2 + p.odds[1]) * 3.4, { creatures: [f.id] }); } continue; }
+    if (a.attack && a.aim.kind === 'creature' && a.preview) {
+      const dice = average(a.attack.dice) + (a.id === 'vicious-swing' ? (parseDice(a.attack.dice).faces + 1) / 2 : 0) + (a.attack.extra ?? []).reduce((s, x) => s + average(x.dice), 0);
+      const pair = ['double-slice', 'twin-feint', 'twin-takedown', 'hunted-shot'].includes(a.id) ? 1.75 : 1;
+      for (const f of foes) {
+        if (a.aim.why(f)) continue;
+        const [crit, hit] = a.preview(f).odds;
+        const sneak = has(c, 'sneak-attack') && e.offGuardReason(f, c, a.attack) ? 3.5 : 0;
+        const type = e.bestType(a.attack, f);
+        const per = Math.max(0, dice + sneak + (f.weak[type] ?? 0) - (f.resist[type] ?? 0));
+        const risky = a.attack.range && foes.some((x) => has(x, 'reactive-strike') && x.reaction && e.inReach(x, c, 5)) ? 0.6 : 1;
+        consider(a, value(e, c, f, per * (hit + crit * 2) * pair) * risky, { creatures: [f.id] });
+      }
+      continue;
+    }
+    if (a.id.startsWith('item:') && a.preview) { for (const f of foes) if (!a.aim || (a.aim.kind === 'creature' && !a.aim.why(f))) { const [crit, hit] = a.preview(f).odds; consider(a, value(e, c, f, 5.5 * (hit + crit * 2) + 1), { creatures: [f.id] }); } continue; }
+    if (a.spell) scoreSpell(e, c, a, foes, consider);
+  }
+
+  const best = options.sort((p, q) => q.score - p.score)[0];
+  const attackReady = options.some((o) => /^(strike|cast|double|twin|hunted|vicious)/.test(o.command.action));
+  const charge = find('sudden-charge');
+  if (!attackReady && charge && charge.aim.kind === 'creature') {
+    const f = foes.find((x) => charge.aim.kind === 'creature' && !charge.aim.why(x));
+    if (f) return { action: charge.id, target: { creatures: [f.id] } };
+  }
+  const stride = find('stride');
+  const wantsMelee = c.attacks.some((a) => a.melee && a.hand === 'main') && c.role !== 'archer' && c.role !== 'caster' && !(c.caster && c.side === 'party' && c.caster.cantrips.length > 2);
+  const engaged = foes.some((f) => c.attacks.some((a) => a.melee && a.hand !== 'body' ? e.inReach(c, f, a.reach) : a.melee && c.side === 'foe' && e.inReach(c, f, a.reach)));
+  if (stride && (!attackReady || (wantsMelee && !engaged && c.turn.attacks === 0 && c.turn.actions >= 2))) {
+    const to = advance(e, c, foes, wantsMelee);
+    if (to) return { action: 'stride', target: { point: to } };
+  }
+  if (best && best.score > 0.8) return best.command;
+  return { action: 'end' };
+}
+
+function nearest(e: Encounter, c: Creature, xs: Creature[]) { return xs.reduce<Creature | undefined>((a, b) => (!a || e.gap(c, b) < e.gap(c, a) ? b : a), undefined); }
+
+function advance(e: Encounter, c: Creature, foes: Creature[], melee: boolean): Pt | null {
+  const speed = e.speed(c);
+  const reach = Math.max(5, ...c.attacks.filter((a) => a.melee).map((a) => a.reach));
+  const near = foes.map((f) => ({ f, w: approach(e, c, f, reach, speed) })).filter((x) => x.w && x.w.cost > 0).sort((a, b) => a.w!.cost - b.w!.cost + (a.f.hp - b.f.hp) / 4)[0];
+  if (melee && near?.w) return near.w.path.at(-1)!;
+  const walks = e.walks(c, speed);
+  if (!melee) {
+    let best: Pt | null = null, score = -Infinity;
+    for (const w of walks.values()) {
+      const p = w.path.at(-1)!;
+      const visible = foes.filter((f) => e.sees(c, f, p));
+      const range = c.caster ? 30 : 60;
+      const usable = visible.filter((f) => e.gap(c, f, p) <= range).length;
+      const crowd = foes.filter((f) => e.gap(c, f, p) <= 10).length;
+      const closest = Math.min(...foes.map((f) => e.gap(c, f, p)));
+      const s = (usable ? 20 : -closest / 5) - crowd * 6 - w.cost / 20;
+      if (s > score) { score = s; best = p; }
+    }
+    return best && key(best) !== key(c.pos) ? best : null;
+  }
+  let route: Pt[] | undefined, cost = Infinity;
+  for (const f of foes) { const w = approach(e, c, f, reach, 600); if (w && w.cost > 0 && w.cost < cost) { cost = w.cost; route = w.path; } }
+  if (route) for (let i = route.length - 1; i > 0; i--) if (walks.has(key(route[i]!))) return route[i]!;
+  const goal = nearest(e, c, foes)!;
+  let best: Pt | null = null, d = e.gap(c, goal);
+  for (const w of walks.values()) { const p = w.path.at(-1)!; const g = e.gap(c, goal, p); if (g < d) { d = g; best = p; } }
+  return best;
+}
+
+function scoreSpell(e: Encounter, c: Creature, a: Action, foes: Creature[], consider: (a: Action, score: number, t?: ActionTarget) => void) {
+  const spell = SPELLS[a.spell!]!;
+  const allies = e.allies(c);
+  const scarce = spell.rank === 1 && c.side === 'party' ? 0.85 : 1;
+  const damage = (f: Creature) => {
+    if (!spell.damage) return 0;
+    if ((spell.traits.includes('void') && isUndead(f)) || (spell.traits.includes('mental') && e.immuneTo(f, 'mental'))) return 0;
+    const raw = spell.damage.reduce((s, d) => s + (f.immune.includes(d.type) ? 0 : Math.max(0, average(d.dice) + (f.weak[d.type] ?? 0) - (f.resist[d.type] ?? 0))), 0);
+    if (!a.preview) return raw;
+    const [crit, hit, rest] = a.preview(f).odds;
+    return raw * (crit * 2 + hit + (spell.defense === 'ac' ? 0 : rest * 0.4));
+  };
+  const debuff: Record<string, number> = { fear: 7, enfeeble: 5, 'dizzying-colors': 7, sleep: 7, command: 5, bane: 3, 'charming-push': 3, 'phantom-pain': 3, grease: 5, daze: 0.5 };
+  const worth = (f: Creature) => {
+    let v = damage(f) > 0 ? value(e, c, f, damage(f)) : 0;
+    const bonus = debuff[spell.id];
+    if (bonus && a.preview && !e.immuneTo(f, 'mental') && !(spell.id === 'fear' && condition(f, 'frightened')) && !(spell.id === 'enfeeble' && condition(f, 'enfeebled')) && !(spell.id === 'grease' && condition(f, 'prone')) && !condition(f, 'unconscious')) { const [crit, hit, rest] = a.preview(f).odds; v += bonus * (crit * 1.5 + hit + rest * 0.25); }
+    return v;
+  };
+  const area = (cells: Pt[]) => {
+    const set = new Set(cells.map(key));
+    const caught = e.creatures.filter((x) => x !== c && alive(x) && e.cells(x).some((p) => set.has(key(p))));
+    return caught.reduce((s, x) => s + (x.side === c.side ? -2 * Math.max(2, damage(x)) : worth(x)), 0);
+  };
+
+  if (spell.id === 'heal') {
+    const hurt = [c, ...allies].filter((x) => x.hp < x.maxHp * 0.5);
+    if (a.cost === 3) { consider(a, hurt.length >= 3 ? hurt.length * 7 : 0); return; }
+    for (const x of hurt) consider(a, (x.hp === 0 ? 17 : 9) * (a.cost === 2 ? 2 : 0.8), { creatures: [x.id] });
+    for (const f of foes.filter(isUndead)) if (a.cost === 2) consider(a, worth(f) * 0.7, { creatures: [f.id] });
+    return;
+  }
+  if (spell.id === 'soothe') { for (const x of [c, ...allies]) if (x.hp < x.maxHp * 0.45) consider(a, x.hp === 0 ? 30 : 16, { creatures: [x.id] }); return; }
+  if (spell.id === 'courageous-anthem') { consider(a, c.effects.some((x) => x.id === 'anthem') ? 0 : 1.2 * allies.filter(alive).length + 2); return; }
+  if (spell.id === 'shield') { consider(a, !c.effects.some((x) => x.id === 'shield-spell') && foes.some((f) => e.gap(c, f) <= 30) ? 1.8 : 0); return; }
+  if (spell.id === 'bless') { consider(a, e.round <= 2 && !c.effects.some((x) => x.id === 'bless') ? 3 * allies.filter((x) => alive(x) && e.gap(c, x) <= 15).length : 0); return; }
+  if (spell.id === 'mystic-armor') { consider(a, e.round === 1 && has(c, 'unarmored') ? 5 : 0); return; }
+  if (spell.id === 'runic-weapon') { for (const x of allies) if (alive(x) && !x.caster && !x.effects.some((q) => q.id === 'runic-weapon')) consider(a, 16, { creatures: [x.id] }); return; }
+  if (spell.beneficial) return;
+
+  switch (a.aim.kind) {
+    case 'creature': {
+      const aim = a.aim;
+      const ranked = foes.filter((f) => !aim.why(f)).map((f) => ({ f, v: worth(f) })).sort((p, q) => q.v - p.v);
+      if (!ranked.length) return;
+      const chosen = spell.id === 'force-barrage' ? ranked.slice(0, 1) : ranked.slice(0, aim.count);
+      const shards = spell.id === 'force-barrage' ? a.cost : 1;
+      consider(a, chosen.reduce((s, x) => s + (shards > 1 ? value(e, c, x.f, 3.5 * shards) : x.v), 0) * scarce, { creatures: chosen.map((x) => x.f.id) });
+      return;
+    }
+    case 'burst': { const aim = a.aim; for (const f of foes) if (distance(c.pos, f.pos) <= aim.range) consider(a, area(burst(f.pos, aim.radius)) * scarce, { point: f.pos }); return; }
+    case 'cone': { const aim = a.aim; for (const f of foes) if (e.gap(c, f) <= aim.length) consider(a, area(cone(c.pos, f.pos, aim.length)) * scarce, { point: f.pos }); return; }
+    case 'emanation': consider(a, area(burst(c.pos, a.aim.radius)) * scarce); return;
+    default: return;
+  }
+}
