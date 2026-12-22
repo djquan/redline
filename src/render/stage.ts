@@ -62,6 +62,7 @@ export class Stage {
   private insets: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
   /** Where the camera's center sits on screen, in pixels from the middle. Eases toward the middle of the uncovered part. */
   private readonly shift = { x: 0, y: 0 };
+  private bubble: { el: HTMLElement; id: string } | null = null;
   private bounds = { w: 20, h: 16 };
   private talls: Tall[] = [];
   private flicker: { light: THREE.PointLight; base: number; seed: number }[] = [];
@@ -312,14 +313,19 @@ export class Stage {
 
   /** Words over somebody's head, kept on the uncovered part of the map. */
   say(id: string, text: string) {
-    const u = this.units.get(id);
-    if (!u) return;
-    const el = document.createElement('div'), at = this.project(u.actor.root.position.clone().setY(u.actor.height + 0.5)), i = this.insets;
+    if (!this.units.has(id)) return;
+    const el = document.createElement('div');
     el.className = 'bubble'; el.textContent = text;
-    this.overlay.querySelector('.bubble')?.remove(); this.overlay.append(el);
-    const half = el.offsetWidth / 2 + 8;
+    this.bubble?.el.remove(); this.overlay.append(el);
+    const bubble = { el, id }; this.bubble = bubble; this.follow();
+    setTimeout(() => { el.remove(); if (this.bubble === bubble) this.bubble = null; }, 1200 + text.length * 45);
+  }
+  /** Keeps what somebody is saying over their head while either of them moves. */
+  private follow() {
+    const u = this.bubble && this.units.get(this.bubble.id);
+    if (!this.bubble || !u) return;
+    const { el } = this.bubble, at = this.project(u.actor.root.position.clone().setY(u.actor.height + 0.5)), i = this.insets, half = el.offsetWidth / 2 + 8;
     el.style.left = `${Math.max(i.left + half, Math.min(this.host.clientWidth - i.right - half, at.x))}px`; el.style.top = `${Math.max(i.top + el.offsetHeight + 8, at.y - 14)}px`;
-    setTimeout(() => el.remove(), 1200 + text.length * 45);
   }
 
   project(v: THREE.Vector3): { x: number; y: number } { const p = v.project(this.camera), r = this.host.getBoundingClientRect(); return { x: ((p.x + 1) / 2) * r.width, y: ((1 - p.y) / 2) * r.height }; }
@@ -337,9 +343,27 @@ export class Stage {
   keepInView(id: string) {
     const u = this.units.get(id);
     if (!u) return;
-    const p = this.project(u.actor.root.position.clone()), i = this.insets, w = this.host.clientWidth - i.left - i.right, h = this.host.clientHeight - i.top - Math.max(i.bottom, i.sill ?? 0);
-    const x = (p.x - i.left) / w, y = (p.y - i.top) / h;
-    if (x < 0.2 || x > 0.8 || y < 0.2 || y > 0.85) this.lookAtUnit(id);
+    const { x, y } = this.across(u.actor.root.position.clone().sub(this.goal)), room = this.room();
+    if (Math.abs(x) > room.x || y < -room.y || y > room.y * 1.15) this.lookAtUnit(id);
+  }
+  /** Shows two people at once, or as much of the way to the second as keeps the first on screen. */
+  showBoth(id: string, other: string) {
+    const a = this.units.get(id)?.actor.root.position, b = this.units.get(other)?.actor.root.position;
+    if (!a || !b) return;
+    const room = this.room(), fits = (p: THREE.Vector3) => { const { x, y } = this.across(p.clone().sub(this.goal)); return Math.abs(x) <= room.x && Math.abs(y) <= room.y; };
+    if (fits(a) && fits(b)) return;
+    const gap = this.across(b.clone().sub(a)), lean = (d: number, most: number) => Math.max(-most, Math.min(most, d / 2));
+    this.goal.copy(a).setY(0); this.pan(lean(gap.x, room.x), lean(gap.y, room.y));
+  }
+  /** How far someone can stand from the middle of the uncovered map, in pixels, before they count as off to the side. */
+  private room() {
+    const i = this.insets;
+    return { x: (this.host.clientWidth - i.left - i.right) * 0.3, y: (this.host.clientHeight - i.top - Math.max(i.bottom, i.sill ?? 0)) * 0.3 };
+  }
+  /** A distance along the ground, in pixels across and down the screen. The opposite of `pan`. */
+  private across(d: THREE.Vector3) {
+    const k = this.host.clientHeight / (this.zoom * 2);
+    return { x: (d.x - d.z) * Math.SQRT1_2 * k, y: (d.x + d.z) * Math.SQRT1_2 * Math.sin(PITCH) * k };
   }
 
   private bindInput() {
@@ -386,6 +410,12 @@ export class Stage {
       if (d < gap) { gap = d; best = id; }
     }
     return best;
+  }
+
+  /** Whether a point on screen is closer to the middle of a square than to the body standing in front of it. */
+  behind(at: { x: number; y: number }, cell: Pt, id: string) {
+    const p = this.screenOf(cell), q = this.project(this.middle(id));
+    return Math.hypot(p.x - at.x, p.y - at.y) < Math.hypot(q.x - at.x, q.y - at.y);
   }
 
   private setZoom(z: number) { this.zoomTo = null; this.zoom = Math.min(26, Math.max(6, z)); this.frameCamera(); }
@@ -464,6 +494,7 @@ export class Stage {
     this.camera.lookAt(this.target);
     if (this.tremor > 0.005) { this.camera.position.x += Math.sin(t * 71) * this.tremor; this.camera.position.y += Math.sin(t * 93) * this.tremor; this.tremor *= Math.exp(-dt * 9); }
     this.camera.updateMatrixWorld();
+    this.follow();
 
     for (const u of this.units.values()) {
       u.actor.tick(dt * Math.min(4, this.pace));

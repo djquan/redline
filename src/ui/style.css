@@ -325,14 +325,22 @@ button.waiting { width: 100%; background: none; border-color: transparent; } .wa
   .acts { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); margin-top: 6px; max-height: 146px; } .act { min-height: 54px; }
   .log { left: 8px; right: 8px; width: auto; top: calc(118px + var(--sat)); max-height: 34px; padding: 7px 10px; overflow: hidden; font-size: 13px; } .log p { margin: 0 0 6px; } .log:not(.open) small { display: none; } .log:not(.open) p:not(:last-child) { display: none; } .log:not(.open) p { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .log.open { max-height: 42vh; overflow-y: auto; }
   .dossier { right: 8px; top: calc(60px + var(--sat)); max-height: 60vh; }
-  .prompt { bottom: auto; top: 50%; transform: translate(-50%, -50%); }
+  .prompt { bottom: calc(8px + var(--sab)); gap: 12px; padding: 12px; } .prompt .face { width: 56px; height: 56px; } .prompt h2 { font-size: 20px; } .prompt p { margin: 2px 0 8px; } .prompt small { color: var(--muted); }
+}
+
+/* Controls in a column of their own, whichever way the screen got one */
+@media (max-height: 720px) and (min-width: 561px) and (max-width: 1100px) and (orientation: landscape), (horizontal-viewport-segments: 2) {
+  .bar { display: grid; gap: 6px 8px; grid-template: 'whose luck' auto 'tabs tabs' auto 'hint hint' auto 'acts acts' minmax(0, 1fr) 'row row' auto / 1fr auto; } .bar > .waiting { grid-area: 1 / 1 / -1 / -1; }
+  .bar-top { display: contents; } .whose { grid-area: whose; } .luck { grid-area: luck; } .tabs { grid-area: tabs; } .hint { grid-area: hint; } .acts { grid-area: acts; max-height: none; align-content: start; margin: 0; }
+  .bar-top > .row { grid-area: row; margin: 0; flex-wrap: wrap; } .bar-top .confirm { flex: 1 0 100% !important; } .bar-top > .row button { flex: 1; min-height: 52px; }
+  .prompt { left: auto; right: 8px; transform: none; width: calc(var(--side) - 16px); }
 }
 
 /* Fight, docked on the right: a phone on its side */
 @media (max-height: 720px) and (min-width: 561px) and (max-width: 1100px) and (orientation: landscape) {
   .hud { --dock: right; --side: min(320px, 44vw); }
   .track { right: var(--side); } .party-rail { right: calc(var(--side) + 8px); top: calc(56px + var(--sat)); } .log { right: calc(var(--side) + 8px); top: auto; bottom: 8px; }
-  .bar { left: auto; top: 0; width: var(--side); border-width: 0 0 0 1px; padding-right: calc(10px + var(--sar)); display: flex; flex-direction: column; } .bar-top { display: contents; } .bar-top .tabs { flex: none; } .bar-top > .row { order: 9; margin: 0; flex-wrap: wrap; } .bar-top .confirm { flex: 1 0 100% !important; } .bar-top > .row button { flex: 1; min-height: 52px; } .acts { flex: 1; max-height: none; align-content: start; }
+  .bar { left: auto; top: 0; width: var(--side); border-width: 0 0 0 1px; padding-right: calc(10px + var(--sar)); }
   .touch .tip, .lesson { left: calc((100vw - var(--side)) / 2); bottom: 50px; width: min(380px, calc(100vw - var(--side) - 20px)); }
 }
 
@@ -349,7 +357,7 @@ button.waiting { width: 100%; background: none; border-color: transparent; } .wa
 @media (horizontal-viewport-segments: 2) {
   .hud { --dock: right; --side: calc(100vw - env(viewport-segment-left 1 0)); }
   .track { right: var(--side); } .party-rail { right: calc(var(--side) + 8px); } .log { right: calc(var(--side) + 8px); }
-  .bar { left: env(viewport-segment-left 1 0); top: 0; bottom: 0; width: auto; transform: none; display: flex; flex-direction: column; } .bar-top { display: contents; } .bar-top .tabs { flex: none; } .bar-top > .row { order: 9; margin: 0; flex-wrap: wrap; } .bar-top .confirm { flex: 1 0 100% !important; } .bar-top > .row button { flex: 1; min-height: 52px; } .acts { flex: 1; max-height: none; align-content: start; }
+  .bar { left: env(viewport-segment-left 1 0); top: 0; bottom: 0; width: auto; transform: none; }
   .touch .tip, .lesson { left: calc(env(viewport-segment-width 0 0) / 2); bottom: 12px; width: calc(env(viewport-segment-width 0 0) - 24px); }
   .dialogue { left: env(viewport-segment-left 1 0); right: 0; bottom: 0; width: auto; transform: none; }
 }

@@ -59,23 +59,28 @@ export interface WalkRules {
   /** Can pass through a square, stop there, or neither. */
   occupancy(p: Pt): 'free' | 'pass' | 'block';
   ignore?: ReadonlySet<Terrain>;
+  /** Ground worth going around when that costs nothing. */
+  risky?: (from: Pt, to: Pt) => boolean;
   /** Diagonals already used this turn, so the 5-10-5 count carries across moves. */
   parity?: number;
 }
 
 /** Every square a body can reach, with the cheapest path to it. Keys are `key(pt)`. */
 export function reachable(r: WalkRules): Map<string, Walk> {
-  interface Node { p: Pt; parity: number; cost: number; prev?: Node }
+  interface Node { p: Pt; parity: number; cost: number; risk: number; prev?: Node }
+  /** Feet first, then risks, which never add up to a whole foot. */
+  const weigh = (cost: number, risk: number) => cost + risk / 1000;
   const best = new Map<string, number>();
   const done = new Map<string, Node>();
-  const buckets: Node[][] = [[{ p: r.from, parity: (r.parity ?? 0) % 2, cost: 0 }]];
+  const buckets: Node[][] = [[{ p: r.from, parity: (r.parity ?? 0) % 2, cost: 0, risk: 0 }]];
   const fits = (p: Pt) => footprint(p, r.space).every((c) => r.grid.open(c));
   for (let b = 0; b < buckets.length; b++) {
     for (const node of buckets[b] ?? []) {
       const nodeKey = `${key(node.p)}|${node.parity}`;
-      if ((best.get(nodeKey) ?? Infinity) < node.cost) continue;
+      if ((best.get(nodeKey) ?? Infinity) < weigh(node.cost, node.risk)) continue;
       const k = key(node.p);
-      if (!done.has(k)) done.set(k, node);
+      const known = done.get(k);
+      if (!known || weigh(node.cost, node.risk) < weigh(known.cost, known.risk)) done.set(k, node);
       for (const [dx, dy] of DIRS) {
         const p = { x: node.p.x + dx, y: node.p.y + dy };
         if (!fits(p)) continue;
@@ -88,9 +93,10 @@ export function reachable(r: WalkRules): Map<string, Walk> {
         if (cost > r.budget) continue;
         const parity = diagonal ? 1 - node.parity : node.parity;
         const pk = `${key(p)}|${parity}`;
-        if (cost >= (best.get(pk) ?? Infinity)) continue;
-        best.set(pk, cost);
-        (buckets[cost / 5] ??= []).push({ p, parity, cost, prev: node });
+        const risk = node.risk + (r.risky?.(node.p, p) ? 1 : 0);
+        if (weigh(cost, risk) >= (best.get(pk) ?? Infinity)) continue;
+        best.set(pk, weigh(cost, risk));
+        (buckets[cost / 5] ??= []).push({ p, parity, cost, risk, prev: node });
       }
     }
   }

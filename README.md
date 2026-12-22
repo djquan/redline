@@ -26,6 +26,7 @@ Everything saves as you go, including the middle of a fight. The save lives in t
 | --- | --- | --- |
 | Move | Click a highlighted square. Blue takes one action, gold takes more | Tap the square to see the path, then tap again |
 | Strike | Click a foe. Hover first to see the odds | Tap the foe to see the odds, then tap again |
+| Walk up and strike | Click a foe out of reach. It takes the flank if it can | Tap the foe, then the red button |
 | Pick an action | Click it, or press 1 to 9 | Tap it |
 | Take back a move | U | Undo |
 | Look someone over | Click their portrait | Tap their portrait |

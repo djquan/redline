@@ -100,4 +100,9 @@ export function clear(run: Run, heroes: Creature[]) {
   run.been.push(scene); run.cleared++; run.at = null; run.found = reward.kind === 'boon' ? reward.id : null;
 }
 
-export function give(run: Run, to: number) { run.riders[to]!.boons.push(run.found!); run.found = null; }
+/** Hands over the find. Extra Hit Points arrive already healed. */
+export function give(run: Run, to: number) {
+  const r = run.riders[to]!, was = rider(r).maxHp;
+  r.boons.push(run.found!); run.found = null;
+  if (r.state.hp !== undefined) r.state.hp += rider(r).maxHp - was;
+}

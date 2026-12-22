@@ -91,7 +91,7 @@ export class Encounter {
     if (has(c, 'rock-runner')) ignore.add('rubble');
     if (has(c, 'wildwood-halfling')) ignore.add('undergrowth');
     return reachable({
-      grid: this.grid, from, space: this.space(c), budget, ignore, parity,
+      grid: this.grid, from, space: this.space(c), budget, ignore, parity, risky: (a, b) => !!this.slickAt(a, b),
       occupancy: (p) => { const o = this.occupant(p, c); return !o ? 'free' : o.side === c.side || !alive(o) ? 'pass' : 'block'; },
     });
   }
@@ -403,7 +403,7 @@ export class Encounter {
 
   private *checkDeath(c: Creature): Flow {
     if (c.dying < (has(c, 'diehard') ? 5 : 4)) return;
-    if (c.heroPoints && (yield* this.ask(c, 'Hero Point', 'is about to die. Spend a Hero Point to hold on?'))) {
+    if (c.heroPoints && (yield* this.ask(c, 'Hero Point', `${c.name} is about to die. Spend a Hero Point to hold on?`))) {
       c.heroPoints = 0; c.dying = 0;
       yield this.log(`${c.name} refuses to die`, 'crit');
       yield this.float(c, 'Not today', 'good');
@@ -437,7 +437,7 @@ export class Encounter {
     if (this.late.length) return false;
     const [last] = up;
     if (!last) return true;
-    return up.length === 1 && this.opposition >= 3 && last.level <= 1 && !last.traits.includes('mindless') && !isUndead(last) && this.creatures.filter((c) => c.side === 'party' && canAct(c)).length >= 2;
+    return goal.kind !== 'hold' && up.length === 1 && this.opposition >= 3 && last.level <= 1 && !last.traits.includes('mindless') && !isUndead(last) && this.creatures.filter((c) => c.side === 'party' && canAct(c)).length >= 2;
   }
 
   /** Brings in whoever is due, on the nearest free ground to where they were headed. */
@@ -642,7 +642,7 @@ export class Encounter {
       c.pos = to;
       if (from.x !== to.x && from.y !== to.y) c.turn.diagonal++;
       yield { event: { t: 'step', id: c.id, to, kind: o.forced ? 'forced' : o.step ? 'step' : 'walk' } };
-      const slick = this.grease.find((g) => g.cells.has(key(to)) && !g.cells.has(key(from)));
+      const slick = this.slickAt(from, to);
       if (slick && !o.step && !condition(c, 'prone')) {
         const occupied = this.occupant(to, c);
         yield* this.slip(c, slick.dc);
@@ -650,6 +650,11 @@ export class Encounter {
       }
     }
   }
+
+  /** The slippery patch someone would step onto between these two squares. */
+  private slickAt(from: Pt, to: Pt) { return this.grease.find((g) => g.cells.has(key(to)) && !g.cells.has(key(from))); }
+  /** Whether walking this path risks a fall. */
+  slippery(path: Pt[]) { return path.some((p, i) => i > 0 && !!this.slickAt(path[i - 1]!, p)); }
 
   slicken(cells: Pt[], dc: number) {
     this.grease.push({ cells: new Set(cells.map(key)), dc });

@@ -37,6 +37,42 @@ test('every class can be finished without touching a second choice', async ({ pa
   }
 });
 
+test('a surprise can be taken back', async ({ page }) => {
+  await open(page);
+  await page.getByRole('button', { name: /^Party/ }).click();
+  await page.locator('[data-hero=maren]').getByRole('button', { name: 'Edit' }).click();
+  for (let i = 0; i < 2; i++) await page.getByRole('button', { name: 'Surprise me' }).click();
+  await expect(page.locator('.sheet h2')).not.toHaveText('Maren Holt');
+  await page.getByRole('button', { name: 'Back to Maren Holt' }).click();
+  await expect(page.locator('.sheet h2')).toHaveText('Maren Holt');
+  await expect(page.getByRole('button', { name: /^Back to/ })).toHaveCount(0);
+});
+
+test('a spell can be put back, and nothing else is picked in its place', async ({ page }) => {
+  await open(page);
+  await page.getByRole('button', { name: /^Party/ }).click();
+  await page.locator('[data-hero=ilyrene]').getByRole('button', { name: 'Edit' }).click();
+  await stop(page, 'Magic');
+  const cantrips = page.locator('.group', { hasText: 'Cantrips' }), on = cantrips.locator('.card.on'), before = await on.count();
+  await on.first().click();
+  await expect(on).toHaveCount(before - 1);
+  await expect(cantrips).toContainText('Pick 1 more');
+  await expect(page.getByRole('button', { name: 'Join the party' })).toBeDisabled();
+  await cantrips.locator('.card:not(.on)').last().click();
+  await expect(on).toHaveCount(before);
+  await expect(page.getByRole('button', { name: 'Join the party' })).toBeEnabled();
+});
+
+test('gear starts with what the hero can use', async ({ page }) => {
+  await open(page);
+  await page.getByRole('button', { name: /^Party/ }).click();
+  await page.locator('[data-hero=ilyrene]').getByRole('button', { name: 'Edit' }).click();
+  await stop(page, 'Gear');
+  await expect(page.locator('[data-pick=main-greatsword]')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Show everything' }).click();
+  await expect(page.locator('[data-pick=main-greatsword]')).toContainText('Untrained');
+});
+
 test('spending more gold than you have blocks the hero, and a suggested kit fixes it', async ({ page }) => {
   await open(page);
   await page.getByRole('button', { name: /^Party/ }).click();

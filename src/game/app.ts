@@ -92,7 +92,12 @@ export class App {
       await this.enter(save.party.map(toCreature));
     }
   }
-  sandbox() { this.show(sandbox(this.setup, save.party.length, { back: () => void this.home(), party: () => this.party(() => this.sandbox()), fight: (s) => { this.setup = s; void this.sandboxFight(); }, wander: (s) => { this.setup = s; void this.wander(); } })); }
+  sandbox() { this.show(sandbox(this.setup, save.party.length, { back: () => void this.home(), party: () => this.party(() => this.sandbox()), fight: (s) => { this.setup = s; void this.replacing().then((yes) => { if (yes) void this.sandboxFight(); }); }, wander: (s) => { this.setup = s; void this.replacing().then((yes) => { if (yes) void this.wander(); }); } })); }
+  /** A new sandbox fight takes the place of a saved one. */
+  private async replacing() {
+    const saved = save.fights.sandbox;
+    return !saved || this.sure('You left a fight unfinished', `${SCENES[saved.plan.scene]!.name} is still saved. Starting another replaces it.`, 'Start a new one');
+  }
   party(back: () => void = () => void this.home()) {
     const edit = (slot: number, b: Build | null) => this.show(creator(b, (made) => {
       if (made) { save.party[slot] = made; save.roster = [...save.roster.filter((x) => x.id !== made.id), made]; persist(); this.heroes = []; }
@@ -115,6 +120,9 @@ export class App {
       box.querySelector('button')!.focus();
     });
   }
+
+  /** Asks before anything that can't be taken back. */
+  private async sure(heading: string, text: string, go: string) { return (await this.ask(heading, text, [['stay', 'Never mind'], ['go', go]])) === 'go'; }
 
   // ---- places and people ----
 
@@ -201,7 +209,7 @@ export class App {
     if (x === 'stay') return;
     if (x === 'again') this.again = true;
     if (x === 'go') this.quit?.();
-    if (x === 'quit') this.disembark();
+    if (x === 'quit') { if (!(await this.sure('Give up the run?', 'The party goes home, and the next run starts from the first stop.', 'Give up'))) return; this.disembark(); }
     this.battle?.abandon();
   }
 
@@ -256,7 +264,7 @@ export class App {
     this.show(line(run, {
       choose: save.run ? null : (x) => this.line(x), rides: save.rides, finished: save.farthest >= STATIONS.length,
       back: () => void this.home(), ride: (stop) => void this.ride(run, stop), give: (to) => { give(run, to); persist(); this.line(); },
-      quit: save.run && (() => void this.ask('Give up the run?', 'The party goes home, and the next run starts from the first stop.', [['stay', 'Keep going'], ['quit', 'Give up']]).then((x) => { if (x === 'quit') { this.disembark(); void this.home(); } })),
+      quit: save.run && (() => void this.sure('Give up the run?', 'The party goes home, and the next run starts from the first stop.', 'Give up').then((yes) => { if (yes) { this.disembark(); void this.home(); } })),
     }), true);
   }
   /** Ends the ride and writes it in the logbook. */
@@ -287,9 +295,12 @@ export class App {
     const { reward } = stop;
     if (!done) { await this.ask('The party stands', reward.kind === 'boon' ? `${this.victory} There’s something on the bench worth keeping.` : `${this.victory} ${REWARDS[reward.kind][2]}`, [['on', 'Back aboard']], this.report); this.line(); return; }
     if (winner === 'party') {
-      const star = this.heroes.reduce((a, b) => (scoreOf(run, b.id).damage > scoreOf(run, a.id).damage ? b : a));
+      for (const c of this.heroes) if (!c.hp) this.stage.units.get(c.id)?.actor.getUp();
+      this.stage.units.get('foe-0')?.actor.getUp();
+      const star = this.heroes.filter((c) => c.hp > 0).reduce((a, b) => (scoreOf(run, b.id).damage > scoreOf(run, a.id).damage ? b : a));
       await this.dialogue.say(MOTORMAN, ['Well. End of the line, then.', 'Somebody has to drive it back.']);
-      await this.dialogue.say(null, [`${star.name} picks the cap up off the platform, turns it over once, and hangs it on the gatepost.`, 'Behind you the train closes its doors by itself and goes home with nobody aboard. Upstairs, it’s getting light.']);
+      this.stage.removeUnit('foe-0');
+      await this.dialogue.say(null, [`He’s gone before the echo is. ${star.name} picks the cap up off the platform, turns it over once, and hangs it on the gatepost.`, 'Behind you the train closes its doors by itself and goes home with nobody aboard. Upstairs, it’s getting light.']);
     }
     const next = await this.ask(winner === 'party' ? 'End of the line' : `Off the train at ${last}`, winner === 'party' ? 'Six stops, and everyone who got on got off. The train goes dark behind you.' : `${run.cleared} of ${STATIONS.length} stops cleared. The next train is always the last one.`, [['again', 'Ride again'], ['home', 'Main menu']], ledger('The whole ride', run.riders.map((r) => ({ look: r.build.look, name: r.build.name, tally: scoreOf(run, r.build.id), note: r.boons.map((b) => BOONS[b]!.name).join(', ') }))));
     if (next === 'again') this.line(trainOf(run)); else await this.home();
@@ -298,6 +309,7 @@ export class App {
   // ---- story ----
 
   private async story(fresh: boolean) {
+    if (fresh && OPENING.some((c) => c.id === save.chapter) && !(await this.sure('Start the story over?', 'You’ll lose your place in it.', 'Start over'))) return;
     if (fresh || !save.chapter) { save.chapter = OPENING[0]!.id; save.flags = []; save.trail = { flags: [], luck: [], entries: [] }; delete save.fights.story; persist(); }
     this.show(null);
     let left = false;
@@ -314,7 +326,8 @@ export class App {
         await chapter.play(this.pickedUp(chapter, d));
       }
       save.chapter = null; persist();
-      await this.ask('End of the line, for now', 'The opening stops here. Your party is saved, and the sandbox has every place you passed through.', [['home', 'Main menu']]);
+      const next = await this.ask('End of the line, for now', 'The opening stops here, and the radio is still talking. There’s one more train tonight, and Fort Totten is on the way.', [['ride', 'Catch the Last Train'], ['home', 'Main menu']]);
+      if (next === 'ride') { this.quit = null; this.exit.hidden = true; this.line(); return; }
     } catch (e) { if (!(e instanceof Left)) throw e; }
     this.quit = null;
     this.exit.hidden = true;

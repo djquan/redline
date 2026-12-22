@@ -8,7 +8,7 @@ const look = (o: Partial<Look> & Pick<Look, 'body'>): Look => ({ skin: SKINS[1]!
 const HOB = { name: 'Hob Arden', look: look({ body: 'Rogue', skin: SKINS[1]!, hair: HAIRS[2]!, cloth: CLOTHS[2]!, accent: CLOTHS[1]!, features: ['beard'], scale: 0.98 }) };
 const VANE = { name: 'Warden Vane', look: look({ body: 'Knight', skin: SKINS[4]!, hair: HAIRS[5]!, cloth: CLOTHS[5]!, accent: CLOTHS[2]!, cape: true }) };
 const DENISE = { name: 'Denise Okafor', look: look({ body: 'Rogue', skin: SKINS[4]!, hair: HAIRS[0]!, cloth: '#2a3a5e', accent: '#bf0d3e', features: ['satchel'] }) };
-const PROPHET: Speaker = { name: 'The Conductor', look: look({ body: 'Mage', skin: SKINS[0]!, cloth: '#38215a', accent: '#c23b8a', headgear: true, cape: true, features: ['glow'] }) };
+const PROPHET: Speaker = { name: 'The Conductor', look: look({ body: 'Rogue_Hooded', skin: SKINS[0]!, cloth: '#7a1428', accent: '#e8c15a', cape: true, features: ['glow'] }) };
 
 /** The Conductor comes first, because he is the one to stop. */
 const CONGREGATION: Cast[] = [{ id: 'rift-adept', name: PROPHET.name, look: PROPHET.look! }, { id: 'cultist' }, { id: 'skeleton-guard' }, { id: 'skeleton-guard' }];
@@ -72,7 +72,7 @@ export const OPENING: Chapter[] = [
     async play(d) {
       await d.scene('crypt');
       await d.meet(CONGREGATION);
-      await d.say(null, 'Robed figures ring the altar. One stands apart in a tall hat, reading aloud from a folded sheet of colored lines.');
+      await d.say(null, 'Robed figures ring the altar. One stands apart in a red hood, reading aloud from a folded sheet of colored lines.');
       await d.say(PROPHET, '“Glenmont. Wheaton. Forest Glen.” Say them back to me. The names are the road, and the road is nearly here.');
       const c = await d.choose(PROPHET, 'Ah. Passengers.', [{ id: 'what', text: 'What is on that sheet?', check: { skill: 'occultism', dc: 15 } }, ...(d.has('vane-truth') ? [{ id: 'doors', text: '“Doors closing.”' }] : []), { id: 'stop', text: 'Read one more name and you’ll finish it through your teeth.' }]);
       const shaken = c.id === 'doors' || c.passed;
@@ -113,6 +113,7 @@ export const OPENING: Chapter[] = [
       if (c.passed) { d.flag('denise-trusts'); await d.say(DENISE, 'Okay. Okay. Denise. I run this station.', 'The 8:47 came in with its doors already open. The people on it got off like it was any other night. They just weren’t breathing. They’ve been waiting for a train ever since, and they get real upset if you’re in the way.'); }
       else await d.say(DENISE, 'Washington, D.C. The Red Line. It’s Tuesday. Any of that helping?', 'The 8:47 came in with its doors open and the people on it got off dead. I mean that they got off.');
       await d.say(DENISE, 'Oh no. They heard us. Okay. The gate upstairs is down, and I can get it open, but it’s a crank, and the crank is slow. Keep them off me.');
+      await d.say(null, 'She’s through the door marked STAFF ONLY before you can answer. Behind it, something heavy starts to turn.');
       await d.fight(COMMUTERS, { kind: 'hold', rounds: 4 });
       await d.say(DENISE, 'Gate’s up! Go, go, go. Nineteen years I’ve been telling people not to hold the doors.', d.has('denise-trusts') ? 'You’re coming up with me. Escalator’s out, obviously. There’s something over the Mall you need to see, and I’d rather not see it by myself again.' : 'Escalator’s out. It was out before this. Come on, there’s something up there you should see.');
     },
@@ -121,6 +122,7 @@ export const OPENING: Chapter[] = [
     id: 'mall', title: 'Aboveground', place: 'The National Mall',
     async play(d) {
       await d.scene('mall', 'dusk');
+      await d.look({ x: 3, y: 1 }, 1.25);
       await d.say(null, 'Sky, at last, and the right color. A lawn you could drill an army on. A white needle of stone, taller than anything in Tollgate, standing on its own reflection.');
       await d.roam([{ id: 'denise', label: DENISE.name, at: { x: 10, y: 10 }, look: DENISE.look, facing: { x: 4, y: 14 } }]);
       await d.look({ x: 9, y: -4 }, 1.6);

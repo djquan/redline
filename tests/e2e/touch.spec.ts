@@ -100,6 +100,57 @@ test.describe('on the cover screen', () => {
     await expect.poll(answers).toBeGreaterThan(before);
   });
 
+  /** Puts one foe where the hero can walk up and hit it but not hit it yet, and says where that is on screen. */
+  const outOfReach = (page: Page) => page.evaluate(async () => {
+    const { battle, stage } = window.redline, e = battle!.e, me = e.active!, foe = e.enemies(me)[0]!;
+    const spot = [...e.walks(me, e.speed(me)).values()].map((w) => w.path.at(-1)!).filter((p) => !e.occupant(p) && e.gap(me, foe, me.pos) > 0 && Math.max(Math.abs(p.x - me.pos.x), Math.abs(p.y - me.pos.y)) === 3)[0]!;
+    foe.pos = spot; stage.place(foe.id, spot); stage.look(spot, true);
+    await new Promise((r) => setTimeout(r, 600));
+    const p = stage.screenOf(spot);
+    return { id: foe.id, me: me.id, x: p.x, y: p.y - 12 };
+  });
+
+  test('tapping a foe out of reach walks up and strikes it', async ({ page }) => {
+    await startFight(page);
+    const at = await outOfReach(page);
+    await page.touchscreen.tap(at.x, at.y);
+    await expect(page.locator('.tip .go')).toContainText('Move, then');
+    await expect(page.locator('.tip .odds')).toBeVisible();
+    await expect(page.locator('.tip')).toContainText('feet first');
+    await page.locator('.tip .go').tap();
+    await expect.poll(() => page.evaluate(() => window.redline.battle!.line.answers.filter((a) => typeof a === 'object').map((a) => (a as { action: string }).action.split(':')[0]))).toEqual(['stride', 'strike']);
+  });
+
+  test('the red button does what it says after the map has moved', async ({ page }) => {
+    await startFight(page);
+    const at = await outOfReach(page), name = await page.evaluate((id) => window.redline.battle!.e.get(id).name, at.id);
+    await page.touchscreen.tap(at.x, at.y);
+    await expect(page.locator('.tip > b')).toHaveText(name);
+    await page.evaluate(async () => { const { stage, battle } = window.redline; stage.look(battle!.e.creatures.find((c) => c.side === 'party' && c !== battle!.e.active)!.pos, true); await new Promise((r) => setTimeout(r, 300)); });
+    await page.locator('.tip .go').tap();
+    await expect.poll(() => page.evaluate(() => { const a = window.redline.battle!.line.answers.find((x) => typeof x === 'object' && x.action.startsWith('strike')); return typeof a === 'object' ? a.target?.creatures : null; })).toEqual([at.id]);
+  });
+
+  test('the square hidden behind a foe can be picked with Stride', async ({ page }) => {
+    await startFight(page);
+    const at = await page.evaluate(async () => {
+      const { battle, stage } = window.redline, e = battle!.e, me = e.active!, foe = e.enemies(me)[0]!;
+      const reach = new Set([...e.walks(me, e.speed(me)).values()].map((w) => w.path.at(-1)!).map((p) => `${p.x},${p.y}`));
+      const spot = [...reach].map((k) => k.split(',').map(Number) as [number, number]).map(([x, y]) => ({ x, y })).find((p) => !e.occupant(p) && !e.occupant({ x: p.x - 1, y: p.y - 1 }) && reach.has(`${p.x - 1},${p.y - 1}`) && Math.max(Math.abs(p.x - me.pos.x), Math.abs(p.y - me.pos.y)) === 2)!;
+      foe.pos = spot; stage.place(foe.id, spot); stage.look(spot, true);
+      await new Promise((r) => setTimeout(r, 600));
+      const cell = { x: spot.x - 1, y: spot.y - 1 }, p = stage.screenOf(cell);
+      return { cell, id: me.id, x: p.x, y: p.y, open: !!e.journey(me, cell, 1) };
+    });
+    expect(at.open).toBe(true);
+    await page.getByRole('tab', { name: 'Move' }).tap();
+    await page.locator('[data-action=stride]').tap();
+    await page.touchscreen.tap(at.x, at.y);
+    await expect(page.locator('.tip .go')).toHaveText('Stride');
+    await page.locator('.tip .go').tap();
+    await expect.poll(() => where(page, at.id)).toEqual(at.cell);
+  });
+
   test('every open square in reach answers a tap, even behind a friend', async ({ page }) => {
     await startFight(page);
     const squares = await openSquares(page), deaf = [];

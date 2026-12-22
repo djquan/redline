@@ -54,10 +54,10 @@ describe('a fight can be put down and picked up', () => {
 describe('a chapter can be put down and picked up', () => {
   test('the camera goes back to what the story was showing', async () => {
     const log: Entry[] = [], { seen, views } = await play('mall', log, new Set());
-    expect(views).toHaveLength(2);
+    expect(views).toHaveLength(3);
     const at = seen.findIndex((l) => l.startsWith('That’s the Monument')), part: Entry[] = [];
     await play('mall', part, new Set(), at);
-    expect((await play('mall', part, new Set())).views).toEqual(views);
+    expect((await play('mall', part, new Set())).views).toEqual(views.slice(1));
   });
   /** Plays a chapter, leaving after `stopAt` live moments, and returns what the player saw. */
   const play = async (id: string, log: Entry[], flags: Set<string>, stopAt = Infinity) => {

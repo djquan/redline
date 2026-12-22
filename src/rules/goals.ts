@@ -14,6 +14,6 @@ const HOLD_ROUNDS = 5;
 export function arrange(ids: string[], kind: GoalKind): { foes: Cast[]; goal: Goal } {
   const ranked = [...ids].sort((a, b) => MONSTERS[b]!.level - MONSTERS[a]!.level);
   if (kind === 'leader') return { foes: ranked.map((id) => ({ id })), goal: { kind, id: 'foe-0' } };
-  if (kind === 'hold') { const first = Math.ceil(ids.length / 2); return { foes: ids.map((id, i) => ({ id, round: i < first ? 1 : 2 + ((i - first) % 2) })), goal: { kind, rounds: HOLD_ROUNDS } }; }
+  if (kind === 'hold') { const first = Math.ceil(ids.length / 2); return { foes: ids.map((id, i) => ({ id, round: i < first ? 1 : 2 + ((i - first) % 3) })), goal: { kind, rounds: HOLD_ROUNDS } }; }
   return { foes: ids.map((id) => ({ id })), goal: { kind } };
 }

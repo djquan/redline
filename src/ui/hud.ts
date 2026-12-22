@@ -92,6 +92,8 @@ export class Hud {
   private faceOf(place: string, c: Creature) { const id = `${place} ${c.id}`; let f = this.faces.get(id); if (!f) this.faces.set(id, (f = face(c.look, {}, 'bust', place === 'line' ? c.name : ''))); return f; }
 
   begin(e: Encounter) { this.e = e; this.faces.clear(); this.logBox.replaceChildren(); this.root.hidden = false; this.refresh(); this.measure(); }
+  /** Puts away whatever the player was reading. */
+  shut() { this.card.hidden = true; }
   end() { this.root.hidden = true; this.card.hidden = true; this.tip(null); this.teach(null); this.hotkeys.clear(); this.prompt.hidden = true; }
   /** A short note above the action bar. It stays until the player acts or puts it away. */
   teach(lesson: { title: string; text: string } | null) {
@@ -145,7 +147,7 @@ export class Hud {
     this.root.style.setProperty('--lift', `${innerHeight - bar.top}px`);
     const side = css.getPropertyValue('--dock').trim() === 'right', strip = css.getPropertyValue('--party').trim() === 'strip';
     const log = this.logBox.getBoundingClientRect(), notes = [this.lessonBox, ...(this.touch ? [this.tipBox] : [])].map((x) => x.getBoundingClientRect()).filter((r) => r.height);
-    this.onLayout({ top: !strip ? top.bottom - 20 : side || this.logBox.classList.contains('open') || !log.height ? party.bottom : log.bottom, left: strip ? 0 : party.right, right: side ? innerWidth - bar.left : 0, bottom: (side ? 0 : innerHeight - bar.top) + (strip && this.touch ? NOTE_ROOM : 0), sill: Math.max(0, ...notes.map((r) => innerHeight - r.top)) });
+    this.onLayout({ top: !strip ? top.bottom - 20 : side || this.logBox.classList.contains('open') || !log.height ? party.bottom : log.bottom, left: strip ? 0 : party.right, right: side ? innerWidth - bar.left : 0, bottom: side ? 0 : Math.max(innerHeight - bar.top + (strip && this.touch ? NOTE_ROOM : 0), strip && !this.prompt.hidden ? innerHeight - this.prompt.getBoundingClientRect().top : 0), sill: Math.max(0, ...notes.map((r) => innerHeight - r.top)) });
   }
 
   /** Puts a button on the docked preview that does what a second tap would. */
@@ -175,9 +177,9 @@ export class Hud {
 
   askReaction(c: Creature, name: string, question: string): Promise<boolean> {
     return new Promise((resolve) => {
-      const answer = (yes: boolean) => { this.prompt.hidden = true; this.hotkeys.delete('y'); this.hotkeys.delete('n'); resolve(yes); };
-      this.prompt.replaceChildren(face(c.look, {}, 'bust', ''), h('div', {}, h('h2', {}, name), h('p', {}, h('b', {}, c.name), ` ${question}`), h('div', { class: 'row' }, h('button', { class: 'primary', onclick: () => answer(true) }, `Use ${name}`, h('kbd', {}, 'Y')), h('button', { onclick: () => answer(false) }, 'Save it', h('kbd', {}, 'N')))));
-      this.prompt.hidden = false;
+      const answer = (yes: boolean) => { this.prompt.hidden = true; this.measure(); this.hotkeys.delete('y'); this.hotkeys.delete('n'); resolve(yes); };
+      this.prompt.replaceChildren(face(c.look, {}, 'bust', ''), h('div', {}, h('small', {}, c.name), h('h2', {}, name), h('p', {}, question), h('div', { class: 'row' }, h('button', { class: 'primary', onclick: () => answer(true) }, `Use ${name}`, h('kbd', {}, 'Y')), h('button', { onclick: () => answer(false) }, 'Save it', h('kbd', {}, 'N')))));
+      this.prompt.hidden = false; this.measure();
       this.hotkeys.set('y', () => answer(true)); this.hotkeys.set('n', () => answer(false));
     });
   }
@@ -186,7 +188,7 @@ export class Hud {
     this.hotkeys.clear();
     if (selected) this.card.hidden = true;
     if (!controls) { this.bar.replaceChildren(h('p', { class: 'waiting' }, c.name)); return; }
-    const inTab = (t: Tab) => list.filter((a) => (TABS.find((x) => x[0] === t)![2] as readonly string[]).includes(a.group) && a.id !== 'stride');
+    const inTab = (t: Tab) => list.filter((a) => (TABS.find((x) => x[0] === t)![2] as readonly string[]).includes(a.group));
     if (selected) this.tab = TABS.find(([, , groups]) => (groups as readonly string[]).includes(selected.group))![0];
     if (!inTab(this.tab).length) this.tab = 'attack';
     const draw = () => {

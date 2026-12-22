@@ -271,6 +271,24 @@ export function approach(e: Encounter, c: Creature, target: Creature, reach: num
   return best;
 }
 
+/** A Strike that takes a walk first: the Strides to get there, and the odds from where they end. */
+export interface Sortie { strike: Action; legs: Walk[]; preview: Preview }
+export function sortie(e: Encounter, c: Creature, target: Creature): Sortie | null {
+  const actions = actionsFor(e, c), strides = c.turn.actions - 1;
+  if (strides < 1 || actions.find((a) => a.id === 'stride')?.blocked !== null) return null;
+  for (const strike of actions) {
+    if (!strike.id.startsWith('strike:') || strike.blocked || !strike.attack?.melee) continue;
+    const to = approach(e, c, target, strike.attack.reach, e.speed(c) * strides)?.path.at(-1), legs = to && e.journey(c, to, strides);
+    if (!legs) continue;
+    const was = c.pos;
+    c.pos = to;
+    const legal = strike.aim.kind === 'creature' && strike.aim.why(target) === null, preview = legal ? strike.preview!(target) : null;
+    c.pos = was;
+    if (preview) return { strike, legs, preview };
+  }
+  return null;
+}
+
 const attackMap = (e: Encounter, c: Creature, target: Creature | undefined): Mod[] => {
   const map = e.mapPenalty(c, { traits: [] }, target);
   c.turn.attacks++;

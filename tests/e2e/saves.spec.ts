@@ -49,6 +49,32 @@ for (const [name, text] of Object.entries({
   });
 }
 
+test('starting over asks first, and only when there is something to lose', async ({ page }) => {
+  await open(page);
+  await page.evaluate((k) => { const s = JSON.parse(localStorage.getItem(k)!); s.chapter = 'crypt'; localStorage.setItem(k, JSON.stringify(s)); }, KEY);
+  await page.reload();
+  const chapter = () => page.evaluate((k) => JSON.parse(localStorage.getItem(k)!).chapter, KEY);
+  await page.getByRole('button', { name: /^Start over/ }).click();
+  await page.getByRole('button', { name: 'Never mind' }).click();
+  expect(await chapter()).toBe('crypt');
+  await page.getByRole('button', { name: /^Start over/ }).click();
+  await page.locator('.modal').getByRole('button', { name: 'Start over' }).click();
+  await expect.poll(chapter).toBe('kettle');
+});
+
+test('a new sandbox fight says when it would replace a saved one', async ({ page }) => {
+  await open(page);
+  await page.getByRole('button', { name: /^Sandbox/ }).click();
+  await page.getByRole('button', { name: 'Fight', exact: true }).click();
+  await expect(page.locator('.end:visible')).toBeVisible(fighting);
+  await page.getByRole('button', { name: 'Leave fight' }).click();
+  await page.getByRole('button', { name: 'Save and leave' }).click();
+  await page.getByRole('button', { name: 'Fight', exact: true }).click();
+  await expect(page.locator('.modal')).toContainText('unfinished');
+  await page.getByRole('button', { name: 'Never mind' }).click();
+  expect(await page.evaluate((k) => !!JSON.parse(localStorage.getItem(k)!).fights.sandbox, KEY)).toBe(true);
+});
+
 test('a save moves to another browser as a file, and a wrong file changes nothing', async ({ page, browser }) => {
   await open(page);
   await page.evaluate((k) => { const s = JSON.parse(localStorage.getItem(k)!); s.settings.pace = 1.6; localStorage.setItem(k, JSON.stringify(s)); }, KEY);

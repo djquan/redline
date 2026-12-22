@@ -49,6 +49,13 @@ describe('a whole ride', () => {
       expect(ways.every((s) => s.threat === 'moderate' || s.threat === 'severe')).toBe(true);
     }
   });
+  test('a Safety Vest helps whoever is already hurt', () => {
+    const run = board(party, 5);
+    run.riders[0]!.state = { hp: 7 }; run.found = 'vest';
+    give(run, 0);
+    const c = rider(run.riders[0]!);
+    expect([c.hp, c.maxHp]).toEqual([13, rider({ ...run.riders[0]!, boons: [] }).maxHp + 6]);
+  });
   test.each([1, 2, 4])('ends with the Motorman, tougher than what he was, and never past what a party of %i can take', (size) => {
     for (const seed of seeds) {
       const stop = stops({ ...board(party.slice(0, size), seed), cleared: STATIONS.length - 1 })[0]!, { foes, goal } = lineup(stop);

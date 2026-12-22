@@ -44,7 +44,7 @@ test('giving up asks first, then starts again from the first stop', async ({ pag
   await playFight(page);
   await page.getByRole('button', { name: 'Back aboard' }).click();
   await page.getByRole('button', { name: 'Give up' }).click();
-  await page.getByRole('button', { name: 'Keep going' }).click();
+  await page.getByRole('button', { name: 'Never mind' }).click();
   await expect(page.locator('.map .past')).toHaveCount(1);
   await page.getByRole('button', { name: 'Give up' }).first().click();
   await page.locator('.modal').getByRole('button', { name: 'Give up' }).click();
@@ -68,6 +68,11 @@ test('leaving a fight on the line is no way out of it, except by giving up the r
   expect(await answers()).toBe(before);
   await page.getByRole('button', { name: 'Leave fight' }).click();
   await page.getByRole('button', { name: 'Give up the run' }).click();
+  await page.getByRole('button', { name: 'Never mind' }).click();
+  await expect(page.locator('.end:visible')).toBeVisible();
+  await page.getByRole('button', { name: 'Leave fight' }).click();
+  await page.getByRole('button', { name: 'Give up the run' }).click();
+  await page.locator('.modal').getByRole('button', { name: 'Give up', exact: true }).click();
   await expect(page.locator('.map .past')).toHaveCount(0);
   await expect(page.locator('.logbook li')).toHaveCount(1);
 });
@@ -75,7 +80,7 @@ test('leaving a fight on the line is no way out of it, except by giving up the r
 test('tonight’s train offers the same stops again, and a finished ride goes in the logbook', async ({ page }) => {
   await board(page);
   await expect(page.locator('.logbook')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Express' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Express', exact: true })).toBeDisabled();
   await page.getByRole('button', { name: 'Tonight’s train' }).click();
   const offered = await page.locator('.ticket').allTextContents();
   await page.reload();
@@ -102,7 +107,7 @@ test('tonight’s train offers the same stops again, and a finished ride goes in
   await expect(page.locator('.logbook li')).toHaveCount(1);
   await expect(page.locator('.logbook li')).toContainText('End of the line, tonight’s train');
   await expect(page.locator('.trains')).toContainText('Your best tonight, 6 of 6');
-  await page.getByRole('button', { name: 'Express' }).click();
+  await page.getByRole('button', { name: 'Express', exact: true }).click();
   await expect(page.locator('.trains')).toContainText('every stop has a find');
   await expect(page.locator('.terms strong', { hasText: 'Low' })).toHaveCount(0);
 });

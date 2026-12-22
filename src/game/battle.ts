@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { type Action, type ActionTarget, type Command, actionsFor, aimed } from '../rules/actions';
+import { type Action, type ActionTarget, type Command, type Sortie, actionsFor, aimed, sortie } from '../rules/actions';
 import type { DamageType } from '../rules/core';
 import { type Creature, alive, canAct } from '../rules/creature';
 import { SPELLS } from '../rules/data/spells';
@@ -18,7 +18,8 @@ import { LESSONS, lessonFor } from './lessons';
 import type { Settings } from './store';
 import type { Timeline } from './timeline';
 
-/** What each hero did, for the end of the fight. */
+/** What a tap was on, settled when it lands so nothing can slide underneath it later. */
+interface Meant { over: Creature | undefined; cell: Pt | null }
 
 const DAMAGE_COLOR: Record<DamageType, string> = {
   bludgeoning: '#e8dcc4', piercing: '#e8dcc4', slashing: '#ff8a7a', fire: '#ff8a3c', cold: '#9fe0ff', electricity: '#a8c8ff', acid: '#b6e04a', sonic: '#d9a8ff', force: '#9fb0ff', mental: '#ff9ad0', poison: '#8ed45a', vitality: '#ffe9a0', void: '#9a6aff', spirit: '#fff2c0', bleed: '#d8304a',
@@ -34,7 +35,7 @@ export class Battle {
   private abandoned = false;
   private wake?: () => void;
   /** Where a hero is headed when a walk takes more than one action. Getting hurt on the way cancels it. */
-  private march: { id: string; to: Pt } | null = null;
+  private march: { id: string; to: Pt; then?: { strike: string; at: string } } | null = null;
   /** Who struck or cast last, which is who gets the credit. */
   private culprit: string | null = null;
   readonly tallies = new Map<string, Tally>();
@@ -57,7 +58,7 @@ export class Battle {
   abandon() { this.abandoned = true; this.wake?.(); }
 
   async run(): Promise<'party' | 'foe' | null> {
-    const { stage, hud, line, sound } = this;
+    const { stage, hud, line } = this;
     stage.tactical(true);
     hud.onLayout = (i) => stage.setInsets(i);
     await this.rewind(line.answers.length);
@@ -71,7 +72,7 @@ export class Battle {
       if (line.mark !== this.undoMark) this.undoTo = null;
       let answer: Answer | 'undo';
       if (ask.kind === 'turn') answer = await this.choose(c);
-      else { this.undoTo = null; answer = this.settings.reactions === 'always' || (await Promise.race([(sound.play('prompt'), hud.askReaction(c, ask.name, ask.prompt)), this.left()])) === true; }
+      else { this.undoTo = null; answer = this.settings.reactions === 'always' || (await Promise.race([this.offerReaction(c, ask.name, ask.prompt), this.left()])) === true; }
       if (this.abandoned) break;
       if (answer === 'undo') { await this.rewind(this.undoTo!, true); this.changed(); continue; }
       const soft = typeof answer === 'object' && ['stride', 'step', 'hero-point'].includes(answer.action);
@@ -130,6 +131,19 @@ export class Battle {
     }
   }
 
+  private offerReaction(c: Creature, name: string, prompt: string) {
+    this.sound.play('prompt');
+    const answer = this.hud.askReaction(c, name, prompt);
+    this.stage.showBoth(c.id, this.e.active?.id ?? c.id);
+    return answer;
+  }
+
+  /** Starts a turn on the hero and whoever is closest to them. */
+  private face(c: Creature) {
+    const { e } = this, foe = e.enemies(c).sort((a, b) => e.gap(c, a) - e.gap(c, b))[0];
+    this.stage.showBoth(c.id, foe?.id ?? c.id);
+  }
+
   private speak(id: string | null, cue: Cue) {
     const c = id && this.e.creatures.find((x) => x.id === id), hero = this.line.plan.party.find((p) => p.build.id === id);
     if (!c || !hero || !canAct(c)) return;
@@ -166,7 +180,7 @@ export class Battle {
         stage.look({ x: foes.reduce((t, c) => t + c.pos.x, 0) / foes.length + 0.5, y: foes.reduce((t, c) => t + c.pos.y, 0) / foes.length + 0.5 });
         return stage.wait(1.3);
       }
-      case 'turn': { const c = e.get(ev.id); this.march = null; this.score(); if (c.side === 'party') { sound.play('turn'); buzz(12); } stage.setActive(c.id); stage.keepInView(c.id); const hurry = c.side === 'foe' && stage.haste === 1 ? () => { stage.haste = 3; stage.onClick = () => {}; hud.turn(c); } : null; hud.turn(c, hurry); stage.paint({}); stage.onClick = hurry ?? (() => {}); return stage.wait(c.side === 'foe' ? 0.45 : 0.15); }
+      case 'turn': { const c = e.get(ev.id); this.march = null; this.score(); hud.shut(); if (c.side === 'party') { sound.play('turn'); buzz(12); } stage.setActive(c.id); if (c.side === 'party') this.face(c); else stage.keepInView(c.id); const hurry = c.side === 'foe' && stage.haste === 1 ? () => { stage.haste = 3; stage.onClick = () => {}; hud.turn(c); } : null; hud.turn(c, hurry); stage.paint({}); stage.onClick = hurry ?? (() => {}); return stage.wait(c.side === 'foe' ? 0.45 : 0.15); }
       case 'step': {
         if (this.walker !== ev.id && ev.kind === 'walk') { this.settle(); this.walker = ev.id; actor(ev.id)?.walk(); }
         if (ev.kind === 'walk') sound.play('step');
@@ -244,9 +258,11 @@ export class Battle {
     stage.keepInView(c.id);
     if (this.settings.autoEnd && this.undoTo === null && c.turn.actions === 0) return Promise.resolve({ action: 'end' });
     const stride = actions.find((a) => a.id === 'stride')!;
-    if (this.march?.id === c.id && !stride.blocked) {
-      const legs = e.journey(c, this.march.to, c.turn.actions);
+    if (this.march?.id === c.id) {
+      const { to, then } = this.march, legs = stride.blocked ? null : e.journey(c, to, c.turn.actions);
       if (legs) return Promise.resolve({ action: 'stride', target: { point: legs[0]!.path.at(-1)! } });
+      const strike = then && actions.find((a) => a.id === then.strike), target = then && { creatures: [then.at] };
+      if (strike && !strike.blocked && key(c.pos) === key(to) && aimed(e, c, strike, target!)) { this.march = null; return Promise.resolve({ action: strike.id, target: target! }); }
     }
     this.march = null;
     const far = stride.blocked || c.turn.actions < 2 ? [] : [...e.walks(c, e.speed(c) * c.turn.actions).values()].map((w) => w.path.at(-1)!);
@@ -265,16 +281,22 @@ export class Battle {
       const unitAt = (p: Aimed) => {
         if (p.named) return e.get(p.unit!);
         const reach = selected?.aim;
+        if (reach && reach.kind !== 'creature') return undefined;
         if (p.touch && armed) { const again = stage.nearest(p, 34, (x) => x === armed); if (again) return e.get(again); }
         if (p.touch && reach?.kind === 'creature') { const id = stage.nearest(p, 48, (x) => { const t = e.creatures.find((y) => y.id === x); return !!t && reach.why(t) === null; }); if (id) return e.get(id); }
         const under = [p.unit ? e.get(p.unit) : undefined, p.cell ? e.occupant(p.cell) : undefined].filter((x) => x !== undefined), aim = selected?.aim;
         if (!aim && p.cell && !e.occupant(p.cell) && under[0]?.side === c.side && !stride.blocked && e.journey(c, p.cell, c.turn.actions)) return undefined;
+        if (!aim && p.touch && p.cell && !e.occupant(p.cell) && under[0] && !strikeAt(under[0]) && stage.behind(p, p.cell, under[0].id) && !stride.blocked && e.journey(c, p.cell, c.turn.actions)) return undefined;
         return under.find((x) => (aim?.kind === 'creature' ? aim.why(x) === null : !aim && x.side === 'foe' && alive(x))) ?? under[0];
       };
-      const bestStrike = (x: Creature) => strikes.find((a) => !a.blocked && a.aim.kind === 'creature' && a.aim.why(x) === null) ?? strikes[0];
+      const strikeAt = (x: Creature) => strikes.find((a) => !a.blocked && a.aim.kind === 'creature' && a.aim.why(x) === null);
+      const sorties = new Map<string, Sortie | null>();
+      /** The walk and Strike a foe out of reach would take, when there's time for both. */
+      const reachFor = (x: Creature) => { if (!sorties.has(x.id)) sorties.set(x.id, x.side === 'foe' && alive(x) && !strikeAt(x) ? sortie(e, c, x) : null); return sorties.get(x.id)!; };
+      const bestStrike = (x: Creature) => strikeAt(x) ?? strikes[0];
 
       /** Names whoever would get a free swing, and marks them on the map. */
-      const warn = (path?: Pt[]) => { const by = e.threats(c, path); alarm = by.flatMap((x) => e.cells(x)); return by.map((x) => `${x.name} gets a Reactive Strike`); };
+      const warn = (path?: Pt[]) => { const by = e.threats(c, path); alarm = by.flatMap((x) => e.cells(x)); return [...by.map((x) => `${x.name} gets a Reactive Strike`), ...(path && e.slippery(path) ? ['Wet floor. They could slip and fall'] : [])]; };
       let alarm: Pt[] = [];
       const repaint = () => {
         alarm = [];
@@ -292,10 +314,14 @@ export class Battle {
             else if (!over) hud.tip(null);
           } else if (!over) hud.tip(null);
           if (!a && over && over !== c) {
-            const s = over.side === 'foe' && alive(over) ? bestStrike(over) : undefined;
+            const s = over.side === 'foe' && alive(over) ? bestStrike(over) : undefined, walk = reachFor(over);
             const why = s && s.aim.kind === 'creature' ? (s.blocked ?? s.aim.why(over)) : null;
-            hud.creatureTip(over, hover, { preview: s && !why ? s.preview!(over) : null, why, warn: s?.provokes && !why ? warn() : [] });
-            groups.danger = s && !why ? e.cells(over) : [];
+            const route = walk?.legs.flatMap((l, i) => (i ? l.path.slice(1) : l.path));
+            if (walk && route) {
+              groups.path = route.slice(1);
+              hud.creatureTip(over, hover, { preview: walk.preview, effect: `${walk.legs.reduce((t, l) => t + l.cost, 0)} feet first, ${walk.legs.length + 1} actions in all`, why: null, warn: warn(route) });
+            } else hud.creatureTip(over, hover, { preview: s && !why ? s.preview!(over) : null, why, warn: s?.provokes && !why ? warn() : [] });
+            groups.danger = walk || (s && !why) ? e.cells(over) : [];
           }
         } else if (a.aim.kind === 'creature') {
           const aim = a.aim, legal = e.creatures.filter((x) => aim.why(x) === null);
@@ -343,15 +369,15 @@ export class Battle {
       };
 
       /** What a tap on this spot would do, or null when it would do nothing. */
-      const verb = (p: Aimed): string | null => {
-        const over = unitAt(p), a = selected;
+      const verb = ({ over, cell }: Meant): string | null => {
+        const a = selected;
         if (!a) {
-          if (over?.side === 'foe' && alive(over)) { const s = bestStrike(over); return s && !s.blocked && s.aim.kind === 'creature' && s.aim.why(over) === null ? s.name : null; }
-          return p.cell && !stride.blocked && e.journey(c, p.cell, c.turn.actions) ? 'Move here' : null;
+          if (over?.side === 'foe' && alive(over)) { const s = bestStrike(over); const walk = reachFor(over); return walk ? `Move, then ${walk.strike.name}` : s && !s.blocked && s.aim.kind === 'creature' && s.aim.why(over) === null ? s.name : null; }
+          return cell && !over && !stride.blocked && e.journey(c, cell, c.turn.actions) ? 'Move here' : null;
         }
         if (a.aim.kind === 'creature') return over && a.aim.why(over) === null ? a.name : null;
-        if (a.aim.kind === 'move') return p.cell && walks(a).has(key(p.cell)) ? a.name : null;
-        return p.cell && aimed(e, c, a, { point: p.cell }) ? a.name : null;
+        if (a.aim.kind === 'move') return cell && walks(a).has(key(cell)) ? a.name : null;
+        return cell && aimed(e, c, a, { point: cell }) ? a.name : null;
       };
 
       hud.onPick = (x, at) => { if (selected?.aim.kind !== 'creature') return false; stage.onClick({ ...at, cell: null, unit: x.id, named: true }, 0); return true; };
@@ -359,26 +385,30 @@ export class Battle {
       stage.onClick = (p, button) => {
         hover = p;
         if (button === 2) { select(null); return; }
+        const meant: Meant = { over: unitAt(p), cell: p.cell };
         const many = selected?.aim.kind === 'creature' && selected.aim.count > 1;
         if (p.touch && !many && selected?.aim.kind !== 'emanation') {
-          const over = unitAt(p), spot = over ? over.id : p.cell ? key(p.cell) : null, does = verb(p);
+          const { over, cell } = meant, spot = over ? over.id : cell ? key(cell) : null, does = verb(meant);
           if (spot === null || spot !== armed || !does) {
             armed = does ? spot : null;
             repaint();
-            hud.offer(does, () => act(p));
+            hud.offer(does, () => act(meant));
             return;
           }
         }
-        act(p);
+        act(meant);
       };
-      const act = (p: Aimed) => {
-        const over = unitAt(p), a = selected;
+      const act = ({ over, cell }: Meant) => {
+        const a = selected;
         if (!a) {
-          if (over?.side === 'foe' && alive(over)) { const s = bestStrike(over); if (s && !s.blocked) commit(s, { creatures: [over.id] }); }
-          else if (p.cell && !stride.blocked) {
-            const legs = e.journey(c, p.cell, c.turn.actions);
+          if (over?.side === 'foe' && alive(over)) {
+            const walk = reachFor(over), s = bestStrike(over);
+            if (walk) { this.march = { id: c.id, to: walk.legs.at(-1)!.path.at(-1)!, then: { strike: walk.strike.id, at: over.id } }; commit(stride, { point: walk.legs[0]!.path.at(-1)! }); }
+            else if (s && !s.blocked) commit(s, { creatures: [over.id] });
+          } else if (cell && !over && !stride.blocked) {
+            const legs = e.journey(c, cell, c.turn.actions);
             if (!legs) return;
-            if (legs.length > 1) this.march = { id: c.id, to: p.cell };
+            if (legs.length > 1) this.march = { id: c.id, to: cell };
             commit(stride, { point: legs[0]!.path.at(-1)! });
           }
           return;
@@ -388,7 +418,7 @@ export class Battle {
           if (a.aim.count === 1) { commit(a, { creatures: [over.id] }); return; }
           chosen = chosen.includes(over.id) ? chosen.filter((x) => x !== over.id) : [...chosen, over.id];
           if (chosen.length === a.aim.count) commit(a, { creatures: chosen }); else { controls(); repaint(); }
-        } else if (p.cell) commit(a, { point: p.cell });
+        } else if (cell) commit(a, { point: cell });
       };
       select(null);
     });

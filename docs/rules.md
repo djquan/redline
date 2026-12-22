@@ -15,7 +15,7 @@ Three actions and a reaction, the multiple attack penalty, four degrees of succe
 | Prepared spells | You choose what you cast, with no separate spellbook | One fewer list at level 1 |
 | Hero Points | One a fight, plus one for each check passed in conversation, to a limit of three. You spend one before the roll, to roll twice and keep the better. Spent on death, it leaves the hero at dying 0 | Stopping to ask after every failed roll would slow each fight down |
 | Pits and drops | A shoved creature makes a Reflex save. On a failure it takes the damage and climbs back to the edge, prone | Nobody has to spend a fight at the bottom of a hole |
-| Morale | The last foe of three or more runs if it's level 1 or lower and has the sense to | The last few rounds were a formality |
+| Morale | The last foe of three or more runs if it's level 1 or lower and has the sense to, except in a Hold out | The last few rounds were a formality |
 | Leaders and holding out | Some fights end when a leader falls or a round count is reached | Same reason |
 | Mercy in round one | Foes prefer a fresh target over a hurt hero who hasn't acted yet | Nobody should drop before their first turn |
 | Twists on the line | Dead lamps, a wet floor (DC 15 Reflex or fall), or a busker (+1 to hit and damage for everyone) | Makes each stop play differently |

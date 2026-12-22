@@ -5,7 +5,7 @@ import { actionsFor } from '../../src/rules/actions';
 import { MOST_HERO_POINTS, carried, carry } from '../../src/rules/carry';
 import { toCreature } from '../../src/rules/character';
 import { type Creature, alive } from '../../src/rules/creature';
-import type { Encounter } from '../../src/rules/encounter';
+import type { Encounter, Goal } from '../../src/rules/encounter';
 import { key } from '../../src/rules/grid';
 import { spawnGroup } from '../../src/rules/monster';
 import { PREMADES } from '../../src/rules/premades';
@@ -43,6 +43,11 @@ describe('goals', () => {
     expect(play(t, true, (e) => { latest = Math.max(latest, e.round); if (e.round <= 2) expect(e.winner).toBeUndefined(); })).toBe('party');
     expect(latest).toBe(3);
   });
+  test('a last living foe doesn’t cut a hold short, though it would run from any other fight', () => {
+    const over = (goal: Goal) => { const e = new Timeline(plan([{ id: 'goblin-warrior' }, { id: 'goblin-warrior' }, { id: 'goblin-warrior' }], goal)).e; for (const c of e.creatures.filter((x) => x.side === 'foe').slice(1)) { c.hp = 0; c.dead = true; } e.checkOver(); return e.winner; };
+    expect(over({ kind: 'slay' })).toBe('party');
+    expect(over({ kind: 'hold', rounds: 5 })).toBeFalsy();
+  });
   test('holding isn’t won while more are still on their way', () => {
     const t = new Timeline(plan([{ id: 'giant-rat' }, { id: 'giant-rat', round: 3 }], { kind: 'hold', rounds: 5 }));
     kill(t.e, t.e.get('foe-0'));
@@ -67,7 +72,7 @@ describe('arranging a fight', () => {
     }
     expect(lost / 12).toBeGreaterThan(0.5);
   });
-  test('somebody is always there from the start', () => { for (const n of [1, 2, 5, 10]) { const { foes } = arrange(Array.from({ length: n }, () => 'giant-rat'), 'hold'); expect(foes).toHaveLength(n); expect(foes[0]!.round).toBe(1); expect(foes.every((f) => f.round! <= 3)).toBe(true); } });
+  test('somebody is always there from the start', () => { for (const n of [1, 2, 5, 10]) { const { foes } = arrange(Array.from({ length: n }, () => 'giant-rat'), 'hold'); expect(foes).toHaveLength(n); expect(foes[0]!.round).toBe(1); expect(foes.every((f) => f.round! <= 4)).toBe(true); } });
 });
 
 describe('reinforcements', () => {
