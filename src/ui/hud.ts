@@ -7,7 +7,7 @@ import type { Aimed, Insets } from '../render/stage';
 import { face, h, percent, pips, signed } from './dom';
 
 interface Tip { x: number; y: number; title: string; lines: string[] }
-interface TurnControls { hint: string | null; end: () => void; delay: (() => void) | null; confirm: [label: string, go: () => void] | null }
+interface TurnControls { hint: string | null; end: () => void; undo: (() => void) | null; delay: (() => void) | null; confirm: [label: string, go: () => void] | null }
 
 const TABS = [
   ['attack', 'Attack', ['strike', 'class']], ['magic', 'Magic', ['cantrip', 'spell', 'focus']], ['skill', 'Skills', ['skill']], ['move', 'Move', ['move']], ['gear', 'Gear & Guard', ['defend', 'item']],
@@ -151,11 +151,11 @@ export class Hud {
           h('div', { class: 'whose' }, this.faceOf('bar', c), h('div', {}, h('b', {}, c.name), h('span', { class: 'left' }, pips(c.turn.actions, 3), h('i', { class: `react${c.reaction ? ' on' : ''}`, title: c.reaction ? 'Reaction ready' : 'Reaction spent' }, 'R')))),
           h('nav', { class: 'tabs', role: 'tablist' }, TABS.filter(([id]) => inTab(id).length).map(([id, label]) => h('button', { role: 'tab', 'aria-selected': id === this.tab, onclick: () => { this.tab = id; draw(); } }, label))),
           h('p', { class: 'hint' }, controls.hint ?? (c.turn.actions ? `${this.touch ? 'Tap' : 'Click'} a square to move or a foe to strike` : 'No actions left')),
-          h('div', { class: 'row' }, controls.confirm && h('button', { class: 'primary', onclick: controls.confirm[1] }, controls.confirm[0], h('kbd', {}, 'Enter')), selected && h('button', { onclick: () => pick(null) }, 'Cancel', h('kbd', {}, 'Esc')), !selected && controls.delay && h('button', { onclick: controls.delay }, 'Delay'), h('button', { class: 'end', onclick: controls.end }, 'End turn', h('kbd', {}, 'E')))),
+          h('div', { class: 'row' }, controls.confirm && h('button', { class: 'primary', onclick: controls.confirm[1] }, controls.confirm[0], h('kbd', {}, 'Enter')), selected && h('button', { onclick: () => pick(null) }, 'Cancel', h('kbd', {}, 'Esc')), !selected && controls.undo && h('button', { onclick: controls.undo }, 'Undo move', h('kbd', {}, 'U')), !selected && controls.delay && h('button', { onclick: controls.delay }, 'Delay'), h('button', { class: 'end', onclick: controls.end }, 'End turn', h('kbd', {}, 'E')))),
         h('div', { class: 'acts' }, buttons));
     };
     draw();
-    this.hotkeys.set('e', controls.end); this.hotkeys.set('escape', () => pick(null));
+    this.hotkeys.set('e', controls.end); if (controls.undo) this.hotkeys.set('u', controls.undo); this.hotkeys.set('escape', () => pick(null));
     if (controls.confirm) this.hotkeys.set('enter', controls.confirm[1]);
     this.refresh();
   }

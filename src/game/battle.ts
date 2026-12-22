@@ -3,7 +3,7 @@ import { type Action, type ActionTarget, type Command, actionsFor, aimed } from 
 import type { DamageType } from '../rules/core';
 import { type Creature, alive, canAct } from '../rules/creature';
 import { SPELLS } from '../rules/data/spells';
-import type { Answer, Encounter, GameEvent } from '../rules/encounter';
+import type { Answer, GameEvent } from '../rules/encounter';
 import { type Pt, type Walk, key } from '../rules/grid';
 import { areaCells } from '../rules/spellcasting';
 import { cellCenter } from '../render/fx';
@@ -12,6 +12,7 @@ import { wardrobeOf } from '../render/actor';
 import type { Hud } from '../ui/hud';
 import type { Sound } from '../audio/sound';
 import type { Settings } from './store';
+import type { Timeline } from './timeline';
 
 /** What each hero did, for the end of the fight. */
 export interface Tally { damage: number; downs: number; healing: number }
@@ -31,41 +32,85 @@ export class Battle {
   private culprit: string | null = null;
   readonly tallies = new Map<string, Tally>();
   rounds = 0;
+  /** How many decisions to keep if the player takes back the move they just made. Null once it can't be undone. */
+  private undoTo: number | null = null;
 
-  constructor(private readonly stage: Stage, private readonly hud: Hud, readonly e: Encounter, private readonly settings: Settings, private readonly sound: Sound) {
-    for (const c of e.creatures) this.tallies.set(c.id, { damage: 0, downs: 0, healing: 0 });
-  }
+  /** `changed` runs after every decision, so the fight can be saved. */
+  constructor(private readonly stage: Stage, private readonly hud: Hud, readonly line: Timeline, private readonly settings: Settings, private readonly sound: Sound, private readonly changed: () => void) {}
+  get e() { return this.line.e; }
 
   /** Ends the fight early. `run` then resolves with null. */
   abandon() { this.abandoned = true; this.wake?.(); }
 
   async run(): Promise<'party' | 'foe' | null> {
-    const { stage, hud, e, sound } = this;
+    const { stage, hud, line, sound } = this;
     stage.tactical(true);
-    hud.begin(e);
     hud.onLayout = (i) => stage.setInsets(i);
-    const flow = e.run();
-    let step = flow.next();
-    while (!step.done && !this.abandoned) {
-      let answer: Answer;
-      if ('event' in step.value) await this.show(step.value.event);
-      else {
-        this.settle();
-        const { ask } = step.value, c = e.get(ask.id);
-        if (ask.kind === 'turn') answer = await this.choose(c);
-        else answer = this.settings.reactions === 'always' || (await Promise.race([(sound.play('prompt'), hud.askReaction(c, ask.name, ask.prompt)), this.left()])) === true;
-      }
-      step = flow.next(answer);
+    this.rewind(line.answers.length);
+    let winner: 'party' | 'foe' | null = null;
+    while (!this.abandoned) {
+      const { step } = line;
+      if ('winner' in step) { winner = step.winner; break; }
+      if ('event' in step) { this.note(step.event); await this.show(step.event); line.proceed(); continue; }
+      this.settle();
+      const { ask } = step, c = this.e.get(ask.id);
+      let answer: Answer | 'undo';
+      if (ask.kind === 'turn') answer = await this.choose(c);
+      else { this.undoTo = null; answer = this.settings.reactions === 'always' || (await Promise.race([(sound.play('prompt'), hud.askReaction(c, ask.name, ask.prompt)), this.left()])) === true; }
+      if (this.abandoned) break;
+      if (answer === 'undo') { this.rewind(this.undoTo!, true); this.changed(); continue; }
+      const rolled = line.mark, moving = typeof answer === 'object' && answer.action === 'stride';
+      if (!moving) this.undoTo = null; else this.undoTo ??= line.answers.length;
+      line.answer(answer);
+      if (line.mark !== rolled) this.undoTo = null;
+      this.changed();
     }
     this.settle();
     stage.paint({}); stage.tactical(false); stage.setActive(null); hud.end(); stage.setInsets({ top: 0, right: 0, bottom: 0, left: 0 });
     stage.onClick = () => {}; stage.onHover = () => {};
-    return this.abandoned || !step.done ? null : step.value;
+    return winner;
+  }
+
+  /** Puts the fight, the panels, and everyone on the map where they were after the first `keep` decisions. */
+  private rewind(keep: number, ahead = keep > 0) {
+    const { stage, hud, line } = this;
+    this.march = null; this.culprit = null; this.undoTo = null; this.walker = null; this.rounds = 0;
+    const events: GameEvent[] = [];
+    line.replay((ev) => events.push(ev), keep, ahead);
+    this.tallies.clear();
+    for (const c of this.e.creatures) this.tallies.set(c.id, { damage: 0, downs: 0, healing: 0 });
+    hud.begin(this.e);
+    for (const ev of events) this.note(ev);
+    for (const c of this.e.creatures) {
+      const actor = stage.units.get(c.id)?.actor;
+      stage.place(c.id, c.pos); stage.setHealth(c.id, c.hp / c.maxHp);
+      if (!alive(c)) actor?.fall(); else actor?.rest();
+      if (c.dead) stage.hideRing(c.id);
+      void actor?.equip(wardrobeOf(c));
+    }
+    const { active } = this.e;
+    if (active) { stage.setActive(active.id); hud.turn(active); }
+    hud.round(this.rounds);
   }
 
   private credit(target: string, what: keyof Tally, n: number) {
     const by = this.culprit && this.e.get(this.culprit), rival = by && by.side !== this.e.get(target).side;
     if (by && (what === 'healing' ? !rival : rival)) this.tallies.get(by.id)![what] += n;
+  }
+
+  /** Keeps the books: the log, the round, and who did what. Runs for replayed events too. */
+  private note(ev: GameEvent) {
+    switch (ev.t) {
+      case 'log': this.hud.log(ev.text, ev.tone, ev.detail); return;
+      case 'round': this.rounds = ev.round; return;
+      case 'turn': this.culprit = null; return;
+      case 'swing': case 'cast': this.culprit = ev.id; return;
+      case 'hurt': this.credit(ev.id, 'damage', ev.amount); return;
+      case 'healed': this.credit(ev.id, 'healing', ev.amount); return;
+      case 'down': this.credit(ev.id, 'downs', 1); return;
+      case 'died': if (this.e.get(ev.id).side === 'foe') this.credit(ev.id, 'downs', 1); return;
+      default: return;
+    }
   }
 
   private left() { return new Promise<undefined>((r) => { this.wake = () => r(undefined); if (this.abandoned) r(undefined); }); }
@@ -76,9 +121,9 @@ export class Battle {
     const actor = (id: string) => stage.units.get(id)?.actor;
     if (ev.t !== 'step' && ev.t !== 'log') this.settle();
     switch (ev.t) {
-      case 'log': hud.log(ev.text, ev.tone, ev.detail); return;
-      case 'round': this.rounds = ev.round; hud.round(ev.round); return stage.wait(0.25);
-      case 'turn': { const c = e.get(ev.id); this.march = null; this.culprit = null; if (c.side === 'party') sound.play('turn'); stage.setActive(c.id); stage.keepInView(c.id); hud.turn(c); stage.paint({}); return stage.wait(c.side === 'foe' ? 0.45 : 0.15); }
+      case 'log': return;
+      case 'round': hud.round(ev.round); return stage.wait(0.25);
+      case 'turn': { const c = e.get(ev.id); this.march = null; if (c.side === 'party') sound.play('turn'); stage.setActive(c.id); stage.keepInView(c.id); hud.turn(c); stage.paint({}); return stage.wait(c.side === 'foe' ? 0.45 : 0.15); }
       case 'step': {
         if (this.walker !== ev.id && ev.kind === 'walk') { this.settle(); this.walker = ev.id; actor(ev.id)?.walk(); }
         if (ev.kind === 'walk') sound.play('step');
@@ -89,7 +134,6 @@ export class Battle {
       case 'swing': {
         const from = stage.middle(ev.id), to = stage.middle(ev.target), a = actor(ev.id);
         if (!a) return;
-        this.culprit = ev.id;
         a.face(to.x, to.z); actor(ev.target)?.face(from.x, from.z);
         const { hit } = a.swing(ev.attack);
         if (!ev.attack.range) sound.play('swing');
@@ -102,24 +146,23 @@ export class Battle {
       case 'hurt': {
         const at = stage.middle(ev.id);
         if (this.march?.id === ev.id) this.march = null;
-        this.credit(ev.id, 'damage', ev.amount);
         if (ev.amount > 0) { sound.hit(ev.type, ev.crit); stage.shake(ev.crit ? 0.34 : Math.min(0.16, ev.amount / 90)); actor(ev.id)?.once('Hit_A'); stage.effects.sparks(at, DAMAGE_COLOR[ev.type], ev.crit ? 34 : 18, ev.crit ? 6 : 4); if (ev.crit) stage.effects.flash(at, '#ffffff', 3.4, 0.25); }
         stage.float(ev.id, ev.amount ? `${ev.amount}${ev.crit ? '!' : ''}` : 'No damage', ev.crit ? 'crit' : ev.amount ? 'hurt' : 'info');
         this.refresh(ev.id);
         return stage.wait(0.42);
       }
-      case 'healed': sound.play('heal'); this.credit(ev.id, 'healing', ev.amount); stage.effects.sparks(stage.middle(ev.id).setY(0.4), '#a8f0b8', 20, 1.8, 0.3, 1, -2.5); stage.float(ev.id, `+${ev.amount}`, 'heal'); this.refresh(ev.id); return stage.wait(0.45);
+      case 'healed': sound.play('heal'); stage.effects.sparks(stage.middle(ev.id).setY(0.4), '#a8f0b8', 20, 1.8, 0.3, 1, -2.5); stage.float(ev.id, `+${ev.amount}`, 'heal'); this.refresh(ev.id); return stage.wait(0.45);
       case 'cast': {
         const a = actor(ev.id), spell = SPELLS[ev.spell]!, from = stage.middle(ev.id), targets = ev.targets.map((t) => stage.middle(t)), point = ev.point && ev.cells.length ? cellCenter(ev.point, 0.4) : undefined;
         const look = point ?? targets.find((t) => t.distanceTo(from) > 0.5);
         if (a && look) a.face(look.x, look.z);
-        this.culprit = ev.id; sound.play('cast');
+        sound.play('cast');
         await stage.wait(a?.cast(spell.fx.shape === 'burst' || spell.fx.shape === 'aura').hit ?? 0);
         return stage.wait(stage.effects.spell(spell.fx, from, targets, ev.cells, point));
       }
       case 'float': stage.float(ev.id, ev.text, ev.tone); this.refresh(ev.id); return stage.wait(0.18);
-      case 'down': actor(ev.id)?.fall(); sound.play('fall'); this.credit(ev.id, 'downs', 1); this.refresh(ev.id); return stage.wait(0.6);
-      case 'died': actor(ev.id)?.fall(); if (e.get(ev.id).side === 'foe') { sound.play('fall'); this.credit(ev.id, 'downs', 1); } stage.hideRing(ev.id); this.refresh(ev.id); return stage.wait(0.55);
+      case 'down': actor(ev.id)?.fall(); sound.play('fall'); this.refresh(ev.id); return stage.wait(0.6);
+      case 'died': actor(ev.id)?.fall(); if (e.get(ev.id).side === 'foe') sound.play('fall'); stage.hideRing(ev.id); this.refresh(ev.id); return stage.wait(0.55);
       case 'revived': { const a = actor(ev.id); this.refresh(ev.id); return stage.wait((a?.getUp() ?? 0) * 0.6); }
       case 'pose': {
         const a = actor(ev.id), c = e.get(ev.id);
@@ -135,11 +178,11 @@ export class Battle {
 
   // ---- the player's turn ----
 
-  private choose(c: Creature): Promise<Command> {
+  private choose(c: Creature): Promise<Command | 'undo'> {
     const { stage, hud, e } = this;
     const actions = actionsFor(e, c);
     stage.keepInView(c.id);
-    if (this.settings.autoEnd && c.turn.actions === 0 && !actions.some((a) => a.cost === 0 && !a.blocked)) return Promise.resolve({ action: 'end' });
+    if (this.settings.autoEnd && this.undoTo === null && c.turn.actions === 0 && !actions.some((a) => a.cost === 0 && !a.blocked)) return Promise.resolve({ action: 'end' });
     const stride = actions.find((a) => a.id === 'stride')!;
     if (this.march?.id === c.id && !stride.blocked) {
       const legs = e.journey(c, this.march.to, c.turn.actions);
@@ -153,7 +196,7 @@ export class Battle {
 
     return new Promise((resolve) => {
       let selected: Action | null = null, chosen: string[] = [], hover: Aimed = { cell: null, unit: null, x: 0, y: 0, touch: false }, armed: string | null = null;
-      const finish = (command: Command) => { stage.paint({}); hud.tip(null); hud.actions(c, [], null, () => {}); resolve(command); };
+      const finish = (command: Command | 'undo') => { stage.paint({}); hud.tip(null); hud.actions(c, [], null, () => {}); resolve(command); };
       this.wake = () => finish({ action: 'end' });
       const commit = (a: Action, target: ActionTarget = {}) => { if (aimed(e, c, a, target)) finish({ action: a.id, target }); };
       /** A body can stand in front of another square. Whoever the current action can reach wins, then an open square over a friend. */
@@ -211,7 +254,7 @@ export class Battle {
         const multi = selected?.aim.kind === 'creature' && selected.aim.count > 1 ? selected.aim.count : 0;
         hud.actions(c, actions, selected, select, {
           hint: !selected ? null : selected.aim.kind === 'creature' ? (multi ? `Pick up to ${multi} targets, then confirm` : 'Pick a target') : selected.aim.kind === 'move' ? 'Pick a square' : selected.aim.kind === 'emanation' ? 'Everyone in the marked area' : 'Pick where to aim',
-          end: () => finish({ action: 'end' }), delay: c.turn.actions === 3 ? () => finish({ action: 'delay' }) : null, confirm: multi ? ['Confirm targets', () => { if (selected && chosen.length) commit(selected, { creatures: chosen }); }] : selected?.aim.kind === 'emanation' ? [`Use ${selected.name}`, () => { if (selected) commit(selected); }] : null,
+          end: () => finish({ action: 'end' }), undo: this.undoTo !== null ? () => finish('undo') : null, delay: c.turn.actions === 3 ? () => finish({ action: 'delay' }) : null, confirm: multi ? ['Confirm targets', () => { if (selected && chosen.length) commit(selected, { creatures: chosen }); }] : selected?.aim.kind === 'emanation' ? [`Use ${selected.name}`, () => { if (selected) commit(selected); }] : null,
         });
         repaint();
         if (selected && hud.touch) hud.tip({ x: 0, y: 0, title: selected.name, lines: [selected.desc] });

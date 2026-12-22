@@ -26,6 +26,8 @@ export interface Rng { next(): number }
 
 export class SeededRng implements Rng {
   constructor(private state: number) {}
+  /** Two generators with the same mark roll the same numbers from here on. */
+  get mark() { return this.state; }
   next() {
     this.state = (this.state + 0x6d2b79f5) | 0;
     let t = Math.imul(this.state ^ (this.state >>> 15), 1 | this.state);
