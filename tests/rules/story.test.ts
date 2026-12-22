@@ -26,7 +26,7 @@ async function read(pick: 'first' | 'last', passed: boolean) {
       for (const s of spots) if (!grid.cells.some((_, i) => { const p = { x: i % grid.w, y: Math.floor(i / grid.w) }; return grid.open(p) && Math.max(Math.abs(p.x - s.at.x), Math.abs(p.y - s.at.y)) <= 1; })) problems.push(`nobody can reach ${s.id} in ${scene}`);
       return spots[visits++ % spots.length]!.id;
     },
-    meet: async (foes) => { met = foes; }, fight: async (foes, goal) => { if (foes.some((f) => !met.some((m) => JSON.stringify(m) === JSON.stringify(f)))) problems.push(`${scene} fights someone nobody saw`); fights.push({ scene, time, foes, goal }); },
+    look: async () => {}, meet: async (foes) => { met = foes; }, fight: async (foes, goal) => { if (foes.some((f) => !met.some((m) => JSON.stringify(m) === JSON.stringify(f)))) problems.push(`${scene} fights someone nobody saw`); fights.push({ scene, time, foes, goal }); },
     flag: (id) => { flags.add(id); }, has: (id) => flags.has(id),
   };
   for (const chapter of OPENING) await chapter.play(director);
@@ -39,6 +39,7 @@ const beginner: Player = (e, c) => {
   const actions = actionsFor(e, c).filter((a) => !a.blocked), up = actions.find((a) => a.id === 'stand');
   if (up) return { action: up.id };
   const { goal } = e, foes = e.enemies(c).sort((a, b) => (goal.kind === 'leader' ? Number(b.id === goal.id) - Number(a.id === goal.id) : 0) || e.gap(c, a) - e.gap(c, b));
+  if (!foes[0]) return { action: 'end' };
   for (const f of foes) { const hit = actions.find((a) => a.id.startsWith('strike:') && a.aim.kind === 'creature' && !a.aim.why(f)); if (hit) return { action: hit.id, target: { creatures: [f.id] } }; }
   const walks = [...e.walks(c, e.speed(c)).values()].filter((w) => w.cost > 0), near = walks.sort((a, b) => e.gap(c, foes[0]!, a.path.at(-1)!) - e.gap(c, foes[0]!, b.path.at(-1)!))[0];
   return near && actions.some((a) => a.id === 'stride') ? { action: 'stride', target: { point: near.path.at(-1)! } } : { action: 'end' };
@@ -47,7 +48,7 @@ const beginner: Player = (e, c) => {
 function winRate(f: Fight, runs: number, play: Player = decide) {
   let wins = 0;
   for (let i = 0; i < runs; i++) {
-    const rng = new SeededRng(i * 31 + 5), s = SCENES[f.scene]!, party = PREMADES.slice(0, 4), at = seat(s, 'P', party.map(() => 1), () => rng.next()), spots = seat(s, 'F', f.foes.map(() => 1), () => rng.next(), at);
+    const rng = new SeededRng(i * 31 + 5), s = SCENES[f.scene]!, party = PREMADES.slice(0, 4), at = seat(s, 'party', party.map(() => 1), () => rng.next()), spots = seat(s, 'foes', f.foes.map(() => 1), () => rng.next(), at);
     const t = new Timeline({ scene: f.scene, time: f.time, seed: i * 31 + 5, party: party.map((build, k) => ({ build, at: at[k]! })), foes: f.foes.map((x, k) => ({ ...(typeof x === 'string' ? { id: x } : x), at: spots[k]! })), ...(f.goal ? { goal: f.goal } : {}) });
     while (!('winner' in t.step)) { if ('event' in t.step) t.proceed(); else { const { ask } = t.step; t.answer(ask.kind === 'turn' ? play(t.e, t.e.get(ask.id)) : true); } }
     if (t.step.winner === 'party') wins++;

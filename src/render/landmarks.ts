@@ -90,6 +90,12 @@ const BUILDERS: Record<string, (variant: number) => THREE.Group> = {
     for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2, x = Math.cos(a) * 3.7, z = Math.sin(a) * 3.7; cyl(g, 0.04, 0.04, 2.6, x, 0, z, mat('#cfd2d6')); box(g, 0.8, 0.5, 0.04, x + 0.4, 2, z, mat(i % 2 ? '#a8323c' : '#e9e6df')); }
     return g;
   },
+  'ghost-tower': () => {
+    const g = new THREE.Group(), stone = new THREE.MeshStandardMaterial({ color: '#9fb4e8', emissive: '#6f86d8', emissiveIntensity: 0.55, transparent: true, opacity: 0.42, depthWrite: false }), bell = new THREE.MeshStandardMaterial({ color: '#ffe2a0', emissive: '#ffc860', emissiveIntensity: 0.8, transparent: true, opacity: 0.7 });
+    box(g, 5.2, 9, 4, 0, 0, 0, stone); for (const x of [-2, 2]) box(g, 1.2, 5.4, 3.4, x, 9, 0, stone); box(g, 5.6, 1.1, 4.2, 0, 14.4, 0, stone); cyl(g, 0.05, 3.4, 3.6, 0, 15.5, 0, stone, 4).rotation.y = Math.PI / 4;
+    cyl(g, 0.35, 1, 1.7, 0, 11.6, 0, bell); cyl(g, 1, 1.25, 0.35, 0, 11.3, 0, bell);
+    g.traverse((o) => { o.castShadow = false; }); g.name = 'floating'; return g;
+  },
   memorial: () => { const g = new THREE.Group(), marble = mat('#e4ddcd'); box(g, 26, 1, 14, 0, 0, 0, marble); box(g, 24, 1, 12, 0, 1, 0, marble); for (let i = 0; i < 9; i++) cyl(g, 0.55, 0.65, 6.4, -10 + i * 2.5, 2, 5, marble); box(g, 21, 6.4, 8, 0, 2, 0, mat('#b8ad98')); box(g, 23.5, 1.4, 12, 0, 8.4, 0, marble); box(g, 20, 1.6, 9, 0, 9.8, 0, marble); return g; },
   rowhouse: (v) => {
     const g = new THREE.Group(), r = new SeededRng(v * 31 + 5), wall = mat(['#8c4a3c', '#c9b48a', '#5f7486', '#a85a48', '#d8d2c4', '#6f7f66', '#7a3b3b'][v % 7]!), trim = mat('#ece6d8'), dark = mat('#23262b');

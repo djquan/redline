@@ -4,7 +4,7 @@ import { SeededRng } from '../../src/rules/core';
 import { readFileSync } from 'node:fs';
 import { ANCESTRIES, BACKGROUNDS, CLASSES, GENERAL_FEATS } from '../../src/rules/data/options';
 import { SPELLS } from '../../src/rules/data/spells';
-import { PREMADES, randomBuild, settle } from '../../src/rules/premades';
+import { PREMADES, randomBuild, randomParty, settle } from '../../src/rules/premades';
 import { implementedSpells } from '../../src/rules/spellcasting';
 
 const premade = (id: string): Build => structuredClone(PREMADES.find((p) => p.id === id)!);
@@ -115,4 +115,12 @@ describe('nothing in the builder is quietly broken', () => {
   test.each([...new Map(options.filter((x) => !x.narrative && !viaCaster.includes(x.id)).map((x) => [x.id, x.name])).entries()])('%s is read by the engine', (id) => {
     expect(engine.includes(id.startsWith('canny-') ? 'canny-' : `'${id}'`), `${id} has no effect; implement it or mark it narrative`).toBe(true);
   });
+});
+
+test('strangers never share a class or a name', () => {
+  const rng = new SeededRng(11);
+  for (let i = 0; i < 200; i++) {
+    const four = randomParty(() => rng.next());
+    expect([new Set(four.map((b) => b.cls)).size, new Set(four.map((b) => b.name)).size, four.flatMap(problems)]).toEqual([4, 4, []]);
+  }
 });

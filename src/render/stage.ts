@@ -26,7 +26,7 @@ const RIFT: Mood = { sky: '#120a1e', fog: '#1a0f2a', hemi: ['#bba6ec', '#453560'
 export type Tint = 'move' | 'far' | 'reach' | 'danger' | 'aid' | 'path' | 'hover';
 const TINTS: Record<Tint, [string, number]> = { move: ['#5fb4ff', 0.24], far: ['#ffd27a', 0.17], reach: ['#ffd27a', 0.26], danger: ['#ff4b4b', 0.36], aid: ['#7be0a0', 0.32], path: ['#cfe4ff', 0.42], hover: ['#ffffff', 0.2] };
 
-interface Unit { actor: Actor; ring: THREE.Mesh; proxy: THREE.Mesh; plate: HTMLElement; fill: HTMLElement; space: number; side: 'party' | 'foe' }
+interface Unit { actor: Actor; ring: THREE.Mesh; proxy: THREE.Mesh; plate: HTMLElement; fill: HTMLElement; pointer: HTMLElement; space: number; side: 'party' | 'foe' }
 interface Tall { object: THREE.Object3D; materials: THREE.Material[]; x: number; z: number; reach: number; wide: number; opacity: number }
 
 type Body = Pick<Creature, 'id' | 'look' | 'pos' | 'size' | 'side' | 'hp' | 'maxHp' | 'attacks' | 'shield'>;
@@ -43,13 +43,15 @@ export class Stage {
   onHover: (p: Aimed) => void = () => {};
   onClick: (p: Aimed, button: number) => void = () => {};
 
-  private readonly world = new THREE.Scene();
+  readonly world = new THREE.Scene();
   private readonly camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 260);
   private readonly set = new THREE.Group();
   private readonly cells = new Map<Tint, THREE.InstancedMesh>();
   private readonly target = new THREE.Vector3();
   private readonly goal = new THREE.Vector3();
   private zoom = 11.5;
+  /** A zoom the camera is easing toward, until it arrives or the player zooms by hand. */
+  private zoomTo: number | null = null;
   private rested = 11.5;
   private insets: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
   /** Where the camera's center sits on screen, in pixels from the middle. Eases toward the middle of the uncovered part. */
@@ -125,7 +127,7 @@ export class Stage {
       b.o.traverse((o) => { if (o.name === 'floating' || o.name === 'flame' || o.name === 'tear') this.movers.push({ o, y: o.name === 'flame' ? o.scale.y : o.position.y, seed: this.movers.length }); });
       if (propDef(b.p.prop).tall && !b.back) this.makeTall(b.o);
     }
-    this.zoom = this.rested = this.restZoom();
+    this.zoom = this.rested = this.restZoom(); this.zoomTo = null;
     this.resize();
     this.look({ x: this.bounds.w / 2, y: this.bounds.h / 2 }, true);
   }
@@ -191,8 +193,10 @@ export class Stage {
     const ring = new THREE.Mesh(new THREE.RingGeometry(0.74 * space, 0.86 * space, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.55, depthWrite: false }));
     ring.position.y = 0.05; ring.renderOrder = 3; actor.root.add(ring);
     const proxy = new THREE.Mesh(new THREE.CylinderGeometry(0.75 * space, 0.75 * space, actor.height, 8), new THREE.MeshBasicMaterial({ visible: false })); proxy.position.y = actor.height / 2; proxy.userData.unit = c.id; actor.root.add(proxy);
-    const plate = document.createElement('div'); plate.className = `plate ${c.side}`; const fill = document.createElement('i'); plate.append(fill); this.overlay.append(plate);
-    this.units.set(c.id, { actor, ring, proxy, plate, fill, space, side: c.side });
+    const plate = document.createElement('div'); plate.className = `plate ${c.side}`; const fill = document.createElement('i'); plate.append(fill);
+    const pointer = document.createElement('button'); pointer.className = 'pointer'; pointer.setAttribute('aria-label', 'Show the foe off-screen'); pointer.hidden = true; pointer.addEventListener('click', () => this.lookAtUnit(c.id));
+    this.overlay.append(plate, pointer);
+    this.units.set(c.id, { actor, ring, proxy, plate, fill, pointer, space, side: c.side });
     this.world.add(actor.root);
     this.setHealth(c.id, c.hp / c.maxHp);
   }
@@ -212,7 +216,7 @@ export class Stage {
   }
   clearMarkers() { for (const m of this.markers) m.el.remove(); this.markers = []; }
 
-  removeUnit(id: string) { const u = this.units.get(id); if (!u) return; u.actor.dispose(); u.plate.remove(); this.units.delete(id); }
+  removeUnit(id: string) { const u = this.units.get(id); if (!u) return; u.actor.dispose(); u.plate.remove(); u.pointer.remove(); this.units.delete(id); }
   setHealth(id: string, share: number) { const u = this.units.get(id); if (u) { u.fill.style.width = `${share * 100}%`; u.plate.classList.toggle('low', share < 0.35); u.plate.classList.toggle('gone', share <= 0 && u.side === 'foe'); } }
   setActive(id: string | null) { for (const [k, u] of this.units) { const on = k === id; (u.ring.material as THREE.MeshBasicMaterial).opacity = on ? 1 : 0.5; u.ring.userData.active = on; if (!on) u.ring.scale.setScalar(1); } }
   hideRing(id: string) { const u = this.units.get(id); if (u) { u.ring.visible = false; } }
@@ -295,6 +299,8 @@ export class Stage {
   shake(strength: number) { if (!this.still.matches) this.tremor = Math.max(this.tremor, strength); }
 
   look(p: Pt, now = false) { this.goal.set(p.x * UNIT, 0, p.y * UNIT); if (now) this.target.copy(this.goal); }
+  /** Turns the camera to something the story is talking about. `wide` above 1 pulls back to fit more in. */
+  survey(p: Pt, wide = 1) { this.look(p); this.zoomTo = this.rested * wide; }
   lookAtUnit(id: string) { const u = this.units.get(id); if (u) this.goal.copy(u.actor.root.position).setY(0); }
 
   /** Recenters only when someone has wandered toward the edge or behind a panel. */
@@ -352,7 +358,7 @@ export class Stage {
     return best;
   }
 
-  private setZoom(z: number) { this.zoom = Math.min(26, Math.max(6, z)); this.frameCamera(); }
+  private setZoom(z: number) { this.zoomTo = null; this.zoom = Math.min(26, Math.max(6, z)); this.frameCamera(); }
   /** Narrow screens start further out, so a turn's worth of movement still fits across them. */
   private restZoom() { return 11.5 * Math.min(1.5, Math.max(1, Math.sqrt(1.15 / (this.host.clientWidth / Math.max(1, this.host.clientHeight))))); }
 
@@ -419,6 +425,7 @@ export class Stage {
     this.target.lerp(this.goal, 1 - Math.exp(-dt * 7));
     const want = { x: (this.insets.left - this.insets.right) / 2, y: (this.insets.top - this.insets.bottom) / 2 }, ease = 1 - Math.exp(-dt * 7);
     if (Math.abs(want.x - this.shift.x) + Math.abs(want.y - this.shift.y) > 0.5) { this.shift.x += (want.x - this.shift.x) * ease; this.shift.y += (want.y - this.shift.y) * ease; this.frameCamera(); }
+    if (this.zoomTo !== null) { this.zoom += (this.zoomTo - this.zoom) * (1 - Math.exp(-dt * 3)); if (Math.abs(this.zoom - this.zoomTo) < 0.02) this.zoomTo = null; this.frameCamera(); }
     this.camera.position.copy(this.target).add(CAMERA_OFFSET);
     this.camera.lookAt(this.target);
     if (this.tremor > 0.005) { this.camera.position.x += Math.sin(t * 71) * this.tremor; this.camera.position.y += Math.sin(t * 93) * this.tremor; this.tremor *= Math.exp(-dt * 9); }
@@ -429,13 +436,22 @@ export class Stage {
       if (u.ring.userData.active) u.ring.scale.setScalar(1.08 + Math.sin(t * 4) * 0.06);
       const p = this.project(u.actor.root.position.clone().setY(u.actor.height + 0.25));
       u.plate.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px)`;
+      if (u.side === 'foe') this.point(u);
     }
-    for (const m of this.markers) { const p = this.project(m.at.clone()), half = m.el.offsetWidth / 2 + 14, x = Math.max(half, Math.min(this.host.clientWidth - half, p.x)), y = Math.max(76, Math.min(this.host.clientHeight - 20, p.y)); m.el.classList.toggle('away', x !== p.x || y !== p.y); m.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`; }
+    for (const m of this.markers) { const p = this.project(m.at.clone()), half = m.el.offsetWidth / 2 + 14, x = Math.max(half, Math.min(this.host.clientWidth - half, p.x)), y = Math.max(76, Math.min(this.host.clientHeight - 20, p.y)); m.el.classList.toggle('away', x !== p.x || y !== p.y); m.el.style.setProperty('--way', `${Math.atan2(p.y - y, p.x - x).toFixed(2)}rad`); m.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`; }
     for (const f of this.flicker) f.light.intensity = f.base * (0.93 + Math.sin(t * 7 + f.seed) * 0.04 + Math.sin(t * 17 + f.seed * 3) * 0.03);
     for (const m of this.movers) { if (m.o.name === 'flame') m.o.scale.y = 0.85 + Math.sin(t * 13 + m.seed * 2) * 0.22; else if (m.o.name === 'tear') m.o.scale.set(1 + Math.sin(t * 2.1 + m.seed) * 0.09, 1 + Math.sin(t * 1.3 + m.seed) * 0.03, 1); else { m.o.position.y = m.y + Math.sin(t * 0.8 + m.seed) * 0.22; m.o.rotation.y = t * 0.12 + m.seed; } }
     this.fadeTalls(dt);
     this.effects.tick(dt * this.options.pace);
     this.renderer.render(this.world, this.camera);
+  }
+
+  /** An arrow at the edge of the map toward a foe who isn't on it. */
+  private point(u: Unit) {
+    const p = this.project(u.actor.root.position.clone().setY(0.8)), i = this.insets, left = i.left + 26, right = this.host.clientWidth - i.right - 26, top = i.top + 62, bottom = this.host.clientHeight - i.bottom - 26;
+    const x = Math.max(left, Math.min(right, p.x)), y = Math.max(top, Math.min(bottom, p.y)), away = Math.hypot(p.x - x, p.y - y) > 20;
+    u.pointer.hidden = !away || !u.ring.visible || u.plate.classList.contains('gone');
+    if (away) u.pointer.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -50%) rotate(${Math.atan2(p.y - y, p.x - x).toFixed(2)}rad)`;
   }
 
   /** Anything tall that stands between the camera and a body goes glassy. */

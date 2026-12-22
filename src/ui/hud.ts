@@ -6,9 +6,10 @@ import { castingsLeft } from '../rules/spellcasting';
 import { SPELLS } from '../rules/data/spells';
 import type { Aimed, Insets } from '../render/stage';
 import { face, h, percent, pips, signed } from './dom';
+import { conditionWords, traitWords } from './words';
 
 interface Tip { x: number; y: number; title: string; lines: string[]; warn?: string[] }
-interface TurnControls { hint: string | null; end: () => void; undo: (() => void) | null; delay: (() => void) | null; confirm: [label: string, go: () => void] | null }
+interface TurnControls { hint: string | null; end: () => void; undo: (() => void) | null; delay: (() => void) | null; confirm: [label: string, go: (() => void) | null] | null; idle: (a: Action) => string | null }
 const goalText = (e: Encounter): string | null => {
   const { goal } = e;
   if (goal.kind === 'leader') return `Stop ${e.get(goal.id).name.replace(/^The /, 'the ')}`;
@@ -17,7 +18,7 @@ const goalText = (e: Encounter): string | null => {
 };
 
 const TABS = [
-  ['attack', 'Attack', ['strike', 'class']], ['magic', 'Magic', ['cantrip', 'spell', 'focus']], ['skill', 'Skills', ['skill']], ['move', 'Move', ['move']], ['gear', 'Gear & Guard', ['defend', 'item']],
+  ['attack', 'Attack', ['strike', 'class']], ['magic', 'Magic', ['cantrip', 'spell', 'focus']], ['skill', 'Skills', ['skill']], ['move', 'Move', ['move']], ['gear', 'Gear', ['defend', 'item']],
 ] as const;
 type Tab = (typeof TABS)[number][0];
 
@@ -35,7 +36,7 @@ export function conditionsOf(c: Creature): { label: string; about: string; good:
   }
   for (const [type, dice] of Object.entries(c.persistent)) out.push({ label: `${dice} ${type}`, about: 'Persistent damage at the end of each turn. A DC 15 flat check ends it.', good: false });
   if (c.shield?.raised) out.push({ label: 'shield up', about: `+${c.shield.ac} AC`, good: true });
-  return out;
+  return out.sort((a, b) => +a.good - +b.good);
 }
 
 const list = (x: Partial<Record<string, number>>) => Object.entries(x).map(([k, v]) => `${k} ${v}`).join(', ');
@@ -94,7 +95,7 @@ export class Hud {
     if (lesson) this.lessonBox.replaceChildren(h('b', {}, lesson.title), h('p', {}, lesson.text), h('button', { onclick: () => this.teach(null) }, 'Got it'));
   }
   round(n: number) { this.roundLabel.textContent = `Round ${n}`; this.refresh(); }
-  turn(c: Creature) { this.bar.replaceChildren(h('p', { class: 'waiting' }, c.side === 'foe' ? `${c.name} is acting` : c.name)); this.refresh(); }
+  turn(c: Creature) { this.tab = c.caster?.cantrips.length ? 'magic' : 'attack'; this.bar.replaceChildren(h('p', { class: 'waiting' }, c.side === 'foe' ? `${c.name} is acting` : c.name)); this.refresh(); }
 
   refresh() {
     const e = this.e;
@@ -103,7 +104,7 @@ export class Hud {
     this.goal.hidden = !goal; this.goal.textContent = goal;
     const stops = e.order.length ? e.order : e.creatures;
     this.line.replaceChildren(...stops.filter((c) => !c.dead || c.side === 'party').map((c) => h('li', { class: `${c.side}${c === e.active ? ' here' : ''}${c.id === leader ? ' leader' : ''}${alive(c) ? '' : ' down'}`, title: c.name, onclick: () => this.look(c) }, h('span', { class: 'stop' }, this.faceOf('line', c)), h('b', {}, c.name))));
-    this.party.replaceChildren(...e.creatures.filter((c) => c.side === 'party').map((c) => h('button', { class: `hero${c === e.active ? ' here' : ''}${c.dead ? ' dead' : c.hp ? '' : ' down'}`, onclick: () => this.look(c) },
+    this.party.replaceChildren(...e.creatures.filter((c) => c.side === 'party').map((c) => h('button', { class: `hero${c === e.active ? ' here' : ''}${c.dead ? ' dead' : c.hp ? '' : ' down'}`, 'data-more': conditionsOf(c).length > 1 ? `+${conditionsOf(c).length - 1}` : null, onclick: () => this.look(c) },
       this.faceOf('rail', c), h('span', { class: 'who' }, h('b', {}, c.name), h('span', { class: 'hp', style: `--hp:${c.hp / c.maxHp}` }, c.dead ? 'Dead' : `${c.hp} / ${c.maxHp}`), h('span', { class: 'tags' }, conditionsOf(c).map((x) => h('i', { class: x.good ? 'good' : 'bad', title: x.about }, x.label)))))));
   }
 
@@ -179,26 +180,40 @@ export class Hud {
     if (selected) this.tab = TABS.find(([, , groups]) => (groups as readonly string[]).includes(selected.group))![0];
     if (!inTab(this.tab).length) this.tab = 'attack';
     const draw = () => {
-      const shown = inTab(this.tab);
+      const shown = inTab(this.tab), was = this.bar.querySelector('.acts')?.scrollTop ?? 0;
       for (let n = 1; n <= 9; n++) this.hotkeys.delete(String(n));
-      const buttons = shown.map((a, i) => {
+      const explain = (a: Action, x: number, y: number) => {
+        const why = a.blocked ?? controls.idle(a);
+        this.tip({ x, y, title: a.name, lines: [a.desc, ...(a.attack && a.id.startsWith('strike:') ? traitWords(a.attack) : conditionWords(a.desc))], warn: why ? [why] : [] });
+      };
+      const use = (a: Action, ev: MouseEvent) => { if (a.blocked || controls.idle(a)) explain(a, ev.clientX, ev.clientY - 30); else pick(a); };
+      const button = (a: Action, look: string, ...inside: (Node | null)[]) => {
+        const i = shown.indexOf(a);
         if (i < 9) this.hotkeys.set(String(i + 1), () => pick(a));
-        const quota = a.spell && c.caster ? castingsLeft(c, SPELLS[a.spell]!) : null;
-        return h('button', { class: `act${a === selected ? ' chosen' : ''}`, disabled: !!a.blocked, 'data-action': a.id, onclick: () => pick(a), onpointerenter: (ev: PointerEvent) => this.tip({ x: ev.clientX, y: ev.clientY - 30, title: a.name, lines: [a.desc, ...(a.blocked ? [a.blocked] : [])] }), onpointerleave: () => this.tip(null) },
-          h('span', { class: 'name' }, a.name), h('span', { class: 'meta' }, a.cost ? pips(a.cost) : h('em', {}, 'free'), a.badge && quota === null ? h('em', {}, a.badge) : null, quota === null ? null : h('em', {}, `×${quota}`), i < 9 ? h('kbd', {}, i + 1) : null));
+        return h('button', { class: `${look}${a === selected ? ' chosen' : ''}${controls.idle(a) ? ' idle' : ''}`, 'aria-disabled': a.blocked ? 'true' : null, 'data-action': a.id, onclick: (ev: MouseEvent) => use(a, ev), onpointerenter: (ev: PointerEvent) => { if (ev.pointerType !== 'touch') explain(a, ev.clientX, ev.clientY - 30); }, onpointerleave: (ev: PointerEvent) => { if (ev.pointerType !== 'touch') this.tip(null); } },
+          ...inside, i < 9 ? h('kbd', {}, i + 1) : null);
+      };
+      const left = (a: Action) => (a.spell && c.caster ? castingsLeft(c, SPELLS[a.spell]!) : null);
+      const count = (a: Action) => { const n = left(a), text = n === null ? a.badge : `×${n}`; return text ? h('em', {}, text) : null; };
+      const formsOf = (a: Action) => (a.spell ? shown.filter((x) => x.spell === a.spell) : [a]);
+      const buttons = shown.filter((a) => formsOf(a)[0] === a).map((a) => {
+        const forms = formsOf(a);
+        if (forms.length === 1) return button(a, 'act', h('span', { class: 'name' }, a.name), h('span', { class: 'meta' }, a.cost ? pips(a.cost) : h('em', {}, 'free'), count(a)));
+        return h('div', { class: 'act forms' }, h('span', { class: 'name' }, SPELLS[a.spell!]!.name, count(a)), h('div', {}, forms.map((x) => button(x, 'form', pips(x.cost), SPELLS[x.spell!]!.name === x.name ? null : h('span', {}, x.name.slice(SPELLS[x.spell!]!.name.length + 2, -1))))));
       });
       this.bar.replaceChildren(
         h('div', { class: 'bar-top' },
-          h('div', { class: 'whose' }, this.faceOf('bar', c), h('div', {}, h('b', {}, c.name), h('span', { class: 'left' }, pips(c.turn.actions, 3), h('i', { class: `react${c.reaction ? ' on' : ''}`, title: c.reaction ? 'Reaction ready' : 'Reaction spent' }, 'R')))),
-          h('div', { class: 'luck' }, list.filter((a) => a.group === 'hero').map((a) => h('button', { 'data-action': a.id, title: a.desc, onclick: () => pick(a) }, 'Hero Point', c.heroPoints > 1 && ` ×${c.heroPoints}`))),
+          h('div', { class: 'whose' }, this.faceOf('bar', c), h('div', {}, h('b', {}, c.name), h('span', { class: 'left' }, pips(c.turn.actions, 3), h('i', { class: `react${c.reaction ? ' on' : ''}`, title: c.reaction ? 'Reaction ready' : 'Reaction spent', onclick: (ev: MouseEvent) => this.tip({ x: ev.clientX, y: ev.clientY - 30, title: c.reaction ? 'Reaction ready' : 'Reaction spent', lines: ['One quick response between your turns, like blocking with a shield or swinging at someone who walks away. The game asks when there’s a chance.'] }) }, 'R')))),
+          h('div', { class: 'luck' }, list.filter((a) => a.group === 'hero').map((a) => h('button', { 'data-action': a.id, title: a.desc, onclick: () => { if (!this.touch) { pick(a); return; } this.tip({ x: 0, y: 0, title: a.name, lines: [a.desc] }); this.offer('Use it', () => pick(a)); } }, 'Hero Point', c.heroPoints > 1 && ` ×${c.heroPoints}`))),
           h('nav', { class: 'tabs', role: 'tablist' }, TABS.filter(([id]) => inTab(id).length).map(([id, label]) => h('button', { role: 'tab', 'aria-selected': id === this.tab, onclick: () => { this.tab = id; draw(); } }, label))),
           h('p', { class: 'hint' }, controls.hint ?? (c.turn.actions ? `${this.touch ? 'Tap' : 'Click'} a square to move or a foe to strike` : 'No actions left')),
-          h('div', { class: 'row' }, controls.confirm && h('button', { class: 'primary', onclick: controls.confirm[1] }, controls.confirm[0], h('kbd', {}, 'Enter')), selected && h('button', { onclick: () => pick(null) }, 'Cancel', h('kbd', {}, 'Esc')), !selected && controls.undo && h('button', { onclick: controls.undo }, 'Undo move', h('kbd', {}, 'U')), !selected && controls.delay && h('button', { onclick: controls.delay }, 'Delay'), h('button', { class: 'end', onclick: controls.end }, 'End turn', h('kbd', {}, 'E')))),
+          h('div', { class: 'row' }, controls.confirm && h('button', { class: 'primary confirm', disabled: !controls.confirm[1], onclick: controls.confirm[1] }, controls.confirm[0], h('kbd', {}, 'Enter')), selected && h('button', { onclick: () => pick(null) }, 'Cancel', h('kbd', {}, 'Esc')), !selected && controls.undo && h('button', { onclick: controls.undo }, 'Undo', h('kbd', {}, 'U')), !selected && controls.delay && h('button', { onclick: controls.delay }, 'Delay'), h('button', { class: 'end', onclick: controls.end }, 'End turn', h('kbd', {}, 'E')))),
         h('div', { class: 'acts' }, buttons));
+      this.bar.querySelector('.acts')!.scrollTop = was;
     };
     draw();
     this.hotkeys.set('e', controls.end); if (controls.undo) this.hotkeys.set('u', controls.undo); this.hotkeys.set('escape', () => pick(null));
-    if (controls.confirm) this.hotkeys.set('enter', controls.confirm[1]);
+    if (controls.confirm?.[1]) this.hotkeys.set('enter', controls.confirm[1]);
     this.refresh();
   }
 }

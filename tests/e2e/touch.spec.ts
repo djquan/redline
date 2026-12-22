@@ -11,7 +11,7 @@ const lost = (page: Page, within: string) => page.evaluate((q) => [...document.q
   const r = b.getBoundingClientRect();
   if (!r.width) return false;
   const x = r.left + r.width / 2, y = r.top + r.height / 2, top = document.elementFromPoint(x, y);
-  return x < 0 || y < 0 || x > innerWidth || y > innerHeight || !(top && (b.contains(top) || top.contains(b)));
+  return x < 0 || y < 0 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1 || !(top && (b.contains(top) || top.contains(b)));
 }).map((b) => b.textContent), within);
 
 /** Waits for the camera to stop gliding, so a square is still where it was measured. */
@@ -69,6 +69,28 @@ test.describe('on the cover screen', () => {
     await expect(page.locator('.tip .go')).toBeVisible();
     await page.touchscreen.tap(goal.at.x, goal.at.y);
     await expect.poll(() => where(page, goal.id)).toEqual(goal.cell);
+  });
+
+  test('in a crowd, the second tap still means the foe that was picked', async ({ page }) => {
+    await startFight(page);
+    const spots = await page.evaluate(() => {
+      const { battle, stage } = window.redline, e = battle!.e, me = e.active!, foe = e.enemies(me)[0]!, friend = e.creatures.find((c) => c.side === me.side && c !== me)!;
+      const free = (p: { x: number; y: number }) => e.grid.open(p) && !e.creatures.some((c) => c.pos.x === p.x && c.pos.y === p.y);
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+        const f = { x: me.pos.x + dx, y: me.pos.y + dy }, a = { x: f.x + dx, y: f.y + dy };
+        if (!free(f) || !free(a)) continue;
+        foe.pos = f; friend.pos = a; stage.place(foe.id, f); stage.place(friend.id, a);
+        const p = stage.screenOf(f), q = stage.screenOf(a);
+        return { foe: { x: p.x, y: p.y - 12 }, between: { x: p.x + (q.x - p.x) * 0.7, y: p.y - 12 + (q.y - p.y) * 0.7 } };
+      }
+      throw new Error('No room beside the hero');
+    });
+    const answers = () => page.evaluate(() => window.redline.battle!.line.answers.length), before = await answers();
+    await page.touchscreen.tap(spots.foe.x, spots.foe.y);
+    await expect(page.locator('.tip .odds')).toBeVisible();
+    expect(await answers()).toBe(before);
+    await page.touchscreen.tap(spots.between.x, spots.between.y);
+    await expect.poll(answers).toBeGreaterThan(before);
   });
 
   test('every open square in reach answers a tap, even behind a friend', async ({ page }) => {

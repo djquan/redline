@@ -25,7 +25,7 @@ interface Stagehand {
  * run the script again: everything already in the journal is answered from it at once, and the rest plays for real.
  */
 export function journaled(d: Director, log: Entry[], hand: Stagehand): Director {
-  let at = 0, stage: { id: string; time?: TimeOfDay | undefined; at: Pt[] | null; foes: Foes | null } | null = null;
+  let at = 0, stage: { id: string; time?: TimeOfDay | undefined; at: Pt[] | null; foes: Foes | null; view?: [Pt, number | undefined] } | null = null;
   const past = <K extends Entry['k']>(k: K): Extract<Entry, { k: K }> | null => {
     const e = log[at];
     if (!e) return null;
@@ -33,7 +33,7 @@ export function journaled(d: Director, log: Entry[], hand: Stagehand): Director 
     at++;
     return e as Extract<Entry, { k: K }>;
   };
-  const live = async () => { if (stage) { const s = stage; stage = null; await hand.restore(s.id, s.time, s.at, s.foes); } };
+  const live = async () => { if (stage) { const s = stage; stage = null; await hand.restore(s.id, s.time, s.at, s.foes); if (s.view) await d.look(...s.view); } };
   const write = (e: Entry) => { log.push(e); at = log.length; hand.wrote(); };
   return {
     ...d,
@@ -53,12 +53,13 @@ export function journaled(d: Director, log: Entry[], hand: Stagehand): Director 
     },
     async roam(spots) {
       const e = past('roam');
-      if (e) { if (stage) stage.at = e.at; return e.to; }
+      if (e) { if (stage) { stage.at = e.at; delete stage.view; } return e.to; }
       await live();
       const to = await d.roam(spots);
       write({ k: 'roam', to, at: hand.heroes().map((c) => ({ ...c.pos })) });
       return to;
     },
+    async look(at, wide) { if (stage) stage.view = [at, wide]; else await d.look(at, wide); },
     async meet(foes) { if (stage) stage.foes = foes; else await d.meet(foes); },
     async fight(foes, goal) { if (past('fight')) { if (stage) stage.foes = null; return; } await live(); await d.fight(foes, goal); write({ k: 'fight' }); },
   };

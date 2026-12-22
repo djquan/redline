@@ -46,12 +46,12 @@ async function act(page: Page) {
   if (board.acts >= 2 && (await magic.count())) {
     await magic.click();
     for (const id of ATTACK_SPELLS) {
-      const spell = page.locator(`.act[data-action^="cast:${id}:"]:enabled`).first();
+      const spell = page.locator(`.act[data-action^="cast:${id}:"]:not([aria-disabled])`).first();
       if (!(await spell.count())) continue;
       await spell.click();
       const at = await reveal(page, board.foe);
       await page.mouse.move(at.x, at.y);
-      if (await page.locator('.tip .odds').count()) { await page.mouse.click(at.x, at.y); const confirm = page.getByRole('button', { name: /Confirm targets/ }); if (await confirm.count()) await page.keyboard.press('Enter'); return; }
+      if (await page.locator('.tip .odds').count()) { await page.mouse.click(at.x, at.y); const confirm = page.getByRole('button', { name: /^Cast at/ }); if (await confirm.count()) await page.keyboard.press('Enter'); return; }
       await page.keyboard.press('Escape');
     }
   }

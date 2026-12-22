@@ -64,6 +64,11 @@ export class App {
     this.stage = new Stage(host, save.settings);
     this.dialogue = new Dialogue(this.rng);
     this.hud.onLook = (id) => this.stage.lookAtUnit(id);
+    new ResizeObserver(() => {
+      if (this.battle) return;
+      const r = this.dialogue.root.getBoundingClientRect(), side = r.left > innerWidth / 3;
+      this.stage.setInsets({ top: 0, left: 0, right: r.width && side ? innerWidth - r.left : 0, bottom: r.width && !side ? innerHeight - r.top : 0 });
+    }).observe(this.dialogue.root);
     ui.append(this.hud.root, this.exit, this.dialogue.root, this.screen, this.veil);
   }
 
@@ -110,32 +115,33 @@ export class App {
     await this.stage.load(this.scene, this.time);
   }
   private async enter(who: Creature[]) {
-    seat(this.scene, 'P', who.map(() => 1), () => this.rng.next()).forEach((p, i) => { who[i]!.pos = p; });
+    seat(this.scene, 'party', who.map(() => 1), () => this.rng.next()).forEach((p, i) => { who[i]!.pos = p; });
     this.heroes = who;
-    await this.add(who, 'F');
+    await this.add(who, 'foes');
   }
-  private async add(who: Creature[], toward: 'P' | 'F') {
+  private async add(who: Creature[], toward: 'party' | 'foes') {
     const [look] = seat(this.scene, toward, [1], () => 0.5);
     await Promise.all(who.map((c) => this.stage.addUnit(c)));
     for (const c of who) this.stage.units.get(c.id)?.actor.face((look!.x + 0.5) * 2, (look!.y + 0.5) * 2, true);
   }
   /** Everyone gets their Hit Points, spells, and lives back. */
   private async recover(at?: Pt[]) {
-    const spots = at ?? this.heroes.map((c) => c.pos), spare = seat(this.scene, 'P', save.party.map(() => 1), () => this.rng.next(), spots);
+    const spots = at ?? this.heroes.map((c) => c.pos), spare = seat(this.scene, 'party', save.party.map(() => 1), () => this.rng.next(), spots);
     for (const c of this.heroes) this.stage.removeUnit(c.id);
     this.heroes = save.party.map(toCreature);
     this.heroes.forEach((c, i) => { c.pos = spots[i] ?? spare[i]!; });
-    await this.add(this.heroes, 'F');
+    await this.add(this.heroes, 'foes');
   }
 
   /** Seats foes on their side of the map. Anyone already standing there stays where they are. */
   private placed(cast: Foes): Creature[] {
     const foes = spawnGroup(cast), here = this.met;
     this.met = [];
-    seat(this.scene, 'F', foes.map((f) => (f.size === 'large' ? 2 : 1)), () => this.rng.next(), this.heroes.map((c) => c.pos)).forEach((p, i) => { foes[i]!.pos = here[i]?.pos ?? p; });
+    seat(this.scene, 'foes', foes.map((f) => (f.size === 'large' ? 2 : 1)), () => this.rng.next(), this.heroes.map((c) => c.pos)).forEach((p, i) => { foes[i]!.pos = here[i]?.pos ?? p; });
     return foes;
   }
-  private async meet(cast: Foes) { this.met = this.placed(cast); await this.add(this.met.filter((_, i) => punctual(cast[i]!)), 'P'); for (const c of this.met) this.stage.hideRing(c.id); }
+  private async meet(cast: Foes) { this.met = this.placed(cast); await this.add(this.met.filter((_, i) => punctual(cast[i]!)), 'party'); for (const c of this.met) this.stage.hideRing(c.id); this.lookOver(this.met.filter((_, i) => punctual(cast[i]!))); }
+  private lookOver(who: Creature[]) { if (who.length) this.stage.look({ x: who.reduce((t, c) => t + c.pos.x, 0) / who.length + 0.5, y: who.reduce((t, c) => t + c.pos.y, 0) / who.length + 0.5 }); }
 
   /** One fight in the current scene, with the party wherever it is standing. */
   private async fight(cast: Foes, from: Venue, goal?: Goal, crew: Rider[] = save.party.map((build) => ({ build, state: {}, boons: [] }))): Promise<'party' | 'foe' | null> {
@@ -148,7 +154,7 @@ export class App {
       scene: this.scene.id, time: this.time, seed: Math.floor(this.rng.next() * 2 ** 31),
       party: this.heroes.map((c) => { const r = crew.find((x) => x.build.id === c.id)!; return { ...structuredClone(r), at: { ...c.pos } }; }), foes: foes.map((c, i) => { const x = cast[i]!; return { ...(typeof x === 'string' ? { id: x } : x), at: { ...c.pos } }; }), ...(goal ? { goal } : {}),
     };
-    await this.add(foes.filter((c, i) => !this.stage.units.has(c.id) && punctual(cast[i]!)), 'P');
+    await this.add(foes.filter((c, i) => !this.stage.units.has(c.id) && punctual(cast[i]!)), 'party');
     return this.play(new Timeline(plan), from);
   }
   /** Plays a fight to the end, saving after every decision so closing the page never loses one. */
@@ -168,13 +174,13 @@ export class App {
     const line = Timeline.resume(saved);
     for (const id of [...this.stage.units.keys()]) this.stage.removeUnit(id);
     this.heroes = line.heroes; this.met = [];
-    await this.add(this.heroes, 'F'); await this.add(line.e.creatures.filter((c) => c.side === 'foe'), 'P');
+    await this.add(this.heroes, 'foes'); await this.add(line.e.creatures.filter((c) => c.side === 'foe'), 'party');
     return this.play(line, from);
   }
 
   private scorecard(b: Battle): HTMLElement {
     const heroes = b.e.creatures.filter((c) => c.side === 'party');
-    return h('div', { class: 'scorecard' }, h('p', { class: 'sub' }, `${b.rounds} round${b.rounds === 1 ? '' : 's'}`), h('table', {}, h('thead', {}, h('tr', {}, ['', 'Damage', 'Downed', 'Healed'].map((x) => h('th', {}, x)))),
+    return h('div', { class: 'scorecard' }, h('p', { class: 'sub' }, `${b.rounds} round${b.rounds === 1 ? '' : 's'}`), h('table', {}, h('thead', {}, h('tr', {}, ['', 'Damage', 'Foes dropped', 'Healed'].map((x) => h('th', {}, x)))),
       h('tbody', {}, heroes.map((c) => { const t = b.tallies.get(c.id)!; return h('tr', {}, h('th', {}, face(c.look), c.name), h('td', {}, t.damage), h('td', {}, t.downs), h('td', {}, t.healing)); }))));
   }
 
@@ -313,6 +319,7 @@ export class App {
         if (id === null) throw new Left();
         return id;
       },
+      look: async (at, wide) => { this.stage.survey(at, wide); },
       meet: async (foes) => { await orLeave(this.meet(foes)); },
       fight: async (cast, goal) => {
         const start = this.heroes.map((c) => c.pos);

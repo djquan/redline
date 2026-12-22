@@ -9,8 +9,8 @@ import type { Director } from '../../src/story/director';
 import { OPENING } from '../../src/story/opening';
 
 const plan = (scene: string, seed: number, foes = ['plague-zombie', 'cultist', 'giant-rat', 'rift-adept']): FightPlan => {
-  const rng = new SeededRng(seed), s = SCENES[scene]!, party = PREMADES.slice(0, 4), at = seat(s, 'P', party.map(() => 1), () => rng.next());
-  return { scene, time: s.times[0]!, seed, party: party.map((build, i) => ({ build, at: at[i]! })), foes: seat(s, 'F', foes.map(() => 1), () => rng.next(), at).map((p, i) => ({ id: foes[i]!, at: p })) };
+  const rng = new SeededRng(seed), s = SCENES[scene]!, party = PREMADES.slice(0, 4), at = seat(s, 'party', party.map(() => 1), () => rng.next());
+  return { scene, time: s.times[0]!, seed, party: party.map((build, i) => ({ build, at: at[i]! })), foes: seat(s, 'foes', foes.map(() => 1), () => rng.next(), at).map((p, i) => ({ id: foes[i]!, at: p })) };
 };
 /** Every fact about a fight that a player could notice. */
 const facts = (t: Timeline) => JSON.stringify({ round: t.e.round, active: t.e.active?.id, mark: t.mark, step: t.step, who: t.e.creatures }, (_, v: unknown) => (v instanceof Set ? [...v] : v));
@@ -52,20 +52,27 @@ describe('a fight can be put down and picked up', () => {
 });
 
 describe('a chapter can be put down and picked up', () => {
+  test('the camera goes back to what the story was showing', async () => {
+    const log: Entry[] = [], { seen, views } = await play('mall', log, new Set());
+    expect(views).toHaveLength(1);
+    const at = seen.findIndex((l) => l.startsWith('That’s the Monument')), part: Entry[] = [];
+    await play('mall', part, new Set(), at);
+    expect((await play('mall', part, new Set())).views).toEqual(views);
+  });
   /** Plays a chapter, leaving after `stopAt` live moments, and returns what the player saw. */
   const play = async (id: string, log: Entry[], flags: Set<string>, stopAt = Infinity) => {
-    const seen: string[] = [];
+    const seen: string[] = [], views: unknown[] = [];
     let visits = 0, restored = 0;
     const live = (what: string) => { if (seen.length >= stopAt) throw new Error('left'); seen.push(what); };
     const d: Director = {
-      scene: async (s) => live(`scene ${s}`), say: async (_, ...lines) => live(lines[0]!), fight: async (f) => live(`fight ${f.length}`), meet: async () => {},
+      scene: async (s) => live(`scene ${s}`), say: async (_, ...lines) => live(lines[0]!), fight: async (f) => live(`fight ${f.length}`), meet: async () => {}, look: async (at, wide) => { views.push([at, wide]); },
       choose: async (_, line, choices) => { live(line); const c = choices.at(-1)!; return c.check ? { id: c.id, passed: true, by: { id: 'maren', name: 'Maren Holt' } as never } : { id: c.id }; },
       roam: async (spots) => { live(`roam ${spots.length}`); return spots[visits++ % spots.length]!.id; },
       flag: (f) => { flags.add(f); }, has: (f) => flags.has(f),
     };
     const party = [{ id: 'maren', name: 'Maren Holt', pos: { x: 1, y: 1 } }] as never;
     try { await OPENING.find((c) => c.id === id)!.play(journaled(d, log, { heroes: () => party, restore: async () => { restored++; }, wrote: () => {} })); } catch (e) { if ((e as Error).message !== 'left') throw e; }
-    return { seen, restored };
+    return { seen, restored, views };
   };
   test.each(OPENING.map((c) => c.id))('%s never repeats or skips a line', async (id) => {
     const log: Entry[] = [], { seen: whole } = await play(id, log, new Set());

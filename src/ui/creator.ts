@@ -8,12 +8,12 @@ import { SCALE_FOR, newId, outfit, randomBuild, randomName, restyle, settle, ski
 import { h, present, signed } from './dom';
 import { sheet, titleCase } from './sheet';
 
-const STOPS = ['Ancestry', 'Background', 'Class', 'Abilities', 'Training', 'Magic', 'Gear', 'Appearance'] as const;
+const STOPS = ['Class', 'Ancestry', 'Background', 'Abilities', 'Training', 'Magic', 'Gear', 'Appearance'] as const;
 type Stop = (typeof STOPS)[number];
 
 /** Character creation. Each stop on the line edits one part of a build, and the build is always kept legal. */
 export function creator(start: Build | null, done: (b: Build | null) => void): HTMLElement {
-  let b = structuredClone(start ?? randomBuild(newId())), stop: Stop = 'Ancestry';
+  let b = structuredClone(start ?? randomBuild(newId())), stop: Stop = 'Class';
   const root = h('section', { class: 'screen creator' }), body = h('div', { class: 'stop-body' }), side = h('aside', { class: 'side' }), line = h('nav', { class: 'stations', 'aria-label': 'Creation steps' }), foot = h('footer', { class: 'foot' });
   root.append(line, body, side, foot);
 
@@ -76,8 +76,7 @@ export function creator(start: Build | null, done: (b: Build | null) => void): H
       ];
     },
     Magic: () => {
-      const caster = CLASSES[b.cls]!.caster;
-      if (!caster) return [h('p', { class: 'note' }, `${CLASSES[b.cls]!.name}s don’t cast spells. Next stop.`)];
+      const caster = CLASSES[b.cls]!.caster!;
       const picks = spellPicks(b), cost = (x: Spell) => [...new Set(x.forms.map((f) => f.actions))].join('–') + (x.forms.at(-1)!.actions > 1 ? ' actions' : ' action');
       const prepared = caster.kind === 'prepared';
       return [
@@ -114,21 +113,22 @@ export function creator(start: Build | null, done: (b: Build | null) => void): H
     },
   };
 
+  const stops = () => STOPS.filter((s) => s !== 'Magic' || CLASSES[b.cls]!.caster);
   const drawSide = () => {
     const wrong = problems(b);
     side.replaceChildren(sheet(b));
     side.onclick = () => side.classList.toggle('open');
-    const at = STOPS.indexOf(stop);
+    const on = stops(), at = on.indexOf(stop);
     foot.replaceChildren(...present(
-      h('button', { onclick: () => done(null) }, 'Discard'), h('button', { onclick: () => { b = randomBuild(b.id); draw(); } }, 'Surprise me'),
+      h('button', { onclick: () => done(null) }, 'Discard'), h('button', { onclick: () => { b = randomBuild(b.id); if (!stops().includes(stop)) stop = 'Gear'; draw(); } }, 'Surprise me'),
       h('p', { class: 'wrong', role: 'status' }, wrong[0] ?? ''),
-      at > 0 ? h('button', { onclick: () => go(STOPS[at - 1]!) }, 'Back') : null, at < STOPS.length - 1 ? h('button', { class: 'primary', onclick: () => go(STOPS[at + 1]!) }, `Next: ${STOPS[at + 1]}`) : null,
-      h('button', { class: at === STOPS.length - 1 ? 'primary' : '', disabled: wrong.length > 0, onclick: () => done(b) }, 'Join the party'),
+      at > 0 ? h('button', { onclick: () => go(on[at - 1]!) }, 'Back') : null, at < on.length - 1 ? h('button', { class: 'primary', onclick: () => go(on[at + 1]!) }, `Next: ${on[at + 1]}`) : null,
+      h('button', { class: at === on.length - 1 ? 'primary' : '', disabled: wrong.length > 0, onclick: () => done(b) }, 'Join the party'),
     ));
   };
   const go = (s: Stop) => { stop = s; body.scrollTop = 0; draw(); };
   const draw = () => {
-    line.replaceChildren(...STOPS.map((s) => h('button', { class: s === stop ? 'here' : STOPS.indexOf(s) < STOPS.indexOf(stop) ? 'past' : '', 'aria-current': s === stop ? 'step' : undefined, onclick: () => go(s) }, h('span', {}, s))));
+    line.replaceChildren(...stops().map((s) => h('button', { class: s === stop ? 'here' : STOPS.indexOf(s) < STOPS.indexOf(stop) ? 'past' : '', 'aria-current': s === stop ? 'step' : undefined, onclick: () => go(s) }, h('span', {}, s))));
     body.replaceChildren(...present(...views[stop]()));
     drawSide();
   };

@@ -31,6 +31,8 @@ test('reactions ask first when the player wants them to', async ({ page }) => {
   await open(page, 3, { reactions: 'ask' });
   await page.getByRole('button', { name: /^Sandbox/ }).click();
   await page.getByRole('button', { name: 'Fight', exact: true }).click();
+  await expect(page.locator('.end:visible')).toBeVisible({ timeout: 60_000 });
+  await page.evaluate(() => { for (const c of window.redline.battle!.e.creatures) if (c.side === 'party') c.feats.add('nimble-dodge'); });
   const prompt = page.locator('.prompt'), end = page.locator('.end:visible, .modal:visible').first();
   for (let i = 0; i < 40; i++) {
     await prompt.or(end).first().waitFor({ timeout: 60_000 }).catch(() => {});
@@ -111,13 +113,17 @@ test('the game makes noise, and Off means off', async ({ page }) => {
 
 test('changing places doesn’t pile up graphics memory, and thinking doesn’t cost full speed', async ({ page }) => {
   await open(page);
-  const count = async () => { await page.waitForTimeout(600); return page.evaluate(() => ({ ...window.redline.stage.renderer.info.memory })); };
+  /** The graphics card only holds what the camera has seen, so the honest limit is what the place contains. */
+  const held = async () => { await page.waitForTimeout(600); return page.evaluate(() => { const { stage } = window.redline, there = new Set<string>(); stage.world.traverse((o) => { if ('geometry' in o) there.add((o.geometry as { uuid: string }).uuid); }); return { ...stage.renderer.info.memory, there: there.size }; }); };
   const go = async (id: string) => { await page.evaluate(() => window.redline.sandbox()); await page.locator(`[data-scene=${id}]`).click(); await page.getByRole('button', { name: 'Walk around' }).click(); await expect(page.getByRole('button', { name: 'Back to setup' })).toBeVisible({ timeout: 30_000 }); };
-  await go('metro'); const first = await count();
-  for (const id of ['ruin', 'mall', 'crypt', 'metro']) await go(id);
-  const last = await count();
-  expect(last.geometries).toBeLessThan(first.geometries * 1.1);
-  expect(last.textures).toBeLessThan(first.textures * 1.1);
+  const textures: number[] = [];
+  for (const id of ['ruin', 'metro', 'mall', 'crypt', 'ruin', 'metro', 'mall', 'crypt', 'ruin']) {
+    await go(id);
+    const now = await held();
+    expect(now.geometries, id).toBeLessThanOrEqual(now.there);
+    if (id === 'ruin') textures.push(now.textures);
+  }
+  expect(textures.at(-1)).toBeLessThan(textures[0]! * 1.1);
   const fps = await page.evaluate(async () => { const { render } = window.redline.stage.renderer.info; await new Promise((r) => setTimeout(r, 1000)); const from = render.frame; await new Promise((r) => setTimeout(r, 2000)); return (render.frame - from) / 2; });
   expect(fps).toBeLessThan(36);
 });

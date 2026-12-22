@@ -160,3 +160,14 @@ export function randomBuild(id: string, r: Random = Math.random, fixed: Partial<
   return built;
 }
 
+/** Four people who would plausibly have met: no two share a class or a name. */
+export function randomParty(r: Random = Math.random): Build[] {
+  const classes = Object.keys(CLASSES), out: Build[] = [];
+  while (out.length < 4) {
+    const cls = classes.splice(Math.floor(r() * classes.length), 1)[0]!;
+    let b = randomBuild(newId(), r, { cls });
+    while (out.some((x) => x.name === b.name)) b = randomBuild(newId(), r, { cls });
+    out.push(b);
+  }
+  return out;
+}

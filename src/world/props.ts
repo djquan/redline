@@ -28,7 +28,7 @@ export const PROPS = {
   'tower-b': m('city/building_E_withoutBase', 6, 4, 'solid', { scale: 6 }), 'tower-c': m('city/building_H_withoutBase', 6, 4, 'solid', { scale: 6 }),
 
   bar: b('bar', 6, 1, 'low'), hearth: b('hearth', 2, 1, 'solid', { hazard: { name: 'the fire', dice: '2d6', type: 'fire', dc: 17, falls: 'goes into the fire' } }), pylon: b('pylon', 1, 1, 'solid', { tall: true }), 'granite-bench': b('granite-bench', 2, 1, 'low'), faregate: b('faregate', 1, 1, 'low'), train: b('train', 24, 3, 'solid'), vault: b('vault', 1, 1, 'deco'),
-  obelisk: b('obelisk', 3, 3, 'solid'), rowhouse: b('rowhouse', 4, 3, 'solid'), rift: b('rift', 1, 1, 'deco'), memorial: b('memorial', 12, 6, 'solid'), plinth: b('plinth', 1, 1, 'low'), kiosk: b('kiosk', 2, 1, 'solid', { tall: true }), slab: b('slab', 3, 2, 'deco'), pit: b('pit', 2, 2, 'deco'), bollard: b('bollard', 1, 1, 'post'),
+  obelisk: b('obelisk', 3, 3, 'solid'), 'ghost-tower': b('ghost-tower', 2, 2, 'deco'), rowhouse: b('rowhouse', 4, 3, 'solid'), rift: b('rift', 1, 1, 'deco'), memorial: b('memorial', 12, 6, 'solid'), plinth: b('plinth', 1, 1, 'low'), kiosk: b('kiosk', 2, 1, 'solid', { tall: true }), slab: b('slab', 3, 2, 'deco'), pit: b('pit', 2, 2, 'deco'), bollard: b('bollard', 1, 1, 'post'),
 } satisfies Record<string, PropDef>;
 export type PropId = keyof typeof PROPS;
 export const propDef = (id: PropId): PropDef => PROPS[id];

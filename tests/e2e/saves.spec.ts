@@ -25,7 +25,7 @@ test('a move can be taken back, and an attack can’t', async ({ page }) => {
   await page.getByRole('button', { name: 'Fight', exact: true }).click();
   await expect(page.locator('.end:visible')).toBeVisible(fighting);
   const me = () => page.evaluate(() => { const c = window.redline.battle!.e.active!; return { id: c.id, pos: { ...c.pos }, actions: c.turn.actions }; });
-  const before = await me(), undo = page.getByRole('button', { name: /Undo move/ });
+  const before = await me(), undo = page.getByRole('button', { name: /^Undo/ });
   await expect(undo).toHaveCount(0);
   const goal = await page.evaluate(() => { const { battle, stage } = window.redline, e = battle!.e, w = [...e.walks(e.active!, 10).values()].find((x) => x.path.length === 2)!; stage.look(w.path[1]!, true); return new Promise<{ x: number; y: number }>((r) => setTimeout(() => r(stage.screenOf(w.path[1]!)), 150)); });
   await page.mouse.click(goal.x, goal.y);
@@ -108,7 +108,7 @@ test('a move that got somebody hit can’t be taken back', async ({ page }) => {
   await page.mouse.click(goal.x, goal.y);
   await expect.poll(() => page.evaluate(() => window.redline.battle!.e.get('foe-0').reaction)).toBe(false);
   await expect(page.locator('.end:visible')).toBeVisible(fighting);
-  await expect(page.getByRole('button', { name: /Undo move/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Undo/ })).toHaveCount(0);
 });
 
 test('a sandbox fight doesn’t cost you the one you left on the train', async ({ page }) => {

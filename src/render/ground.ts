@@ -99,8 +99,7 @@ export function buildGround(s: Scene): THREE.Group {
   const g = canvas.getContext('2d')!;
   g.translate(-left * PX, -top * PX);
   const rng = new SeededRng(s.name.length * 97 + w);
-  const surface = s.map.map((row) => [...row].map((ch, x) => { if (ch !== 'P' && ch !== 'F') return ch; for (let d = 1; ; d++) for (const n of [row[x - d], row[x + d]]) if (n && n !== 'P' && n !== 'F') return n; }));
-  const charAt = (x: number, y: number) => surface[Math.min(h - 1, Math.max(0, y))]![Math.min(w - 1, Math.max(0, x))]!;
+  const charAt = (x: number, y: number) => s.map[Math.min(h - 1, Math.max(0, y))]![Math.min(w - 1, Math.max(0, x))]!;
   const holes: [number, number][] = [];
   for (let y = Math.floor(top); y < bottom; y++) for (let x = Math.floor(left); x < right; x++) {
     const ch = charAt(x, y);
@@ -108,7 +107,7 @@ export function buildGround(s: Scene): THREE.Group {
     PAINT[s.ground](g, x * PX, y * PX, ch, rng);
     TERRAIN_PAINT[ch]?.(g, x * PX, y * PX, ch, rng);
   }
-  if (s.ground === 'forest') surface.forEach((row, y) => row.forEach((ch, x) => { if (ch === '=') trodden(g, x * PX, y * PX, rng); }));
+  if (s.ground === 'forest') s.map.forEach((row, y) => [...row].forEach((ch, x) => { if (ch === '=') trodden(g, x * PX, y * PX, rng); }));
   markings(s, g, w);
   for (let i = 0; i < 34; i++) { const x = (left + rng.next() * (right - left)) * PX, y = (top + rng.next() * (bottom - top)) * PX, rad = PX * (1 + rng.next() * 2.4); const grad = g.createRadialGradient(x, y, 0, x, y, rad); grad.addColorStop(0, rng.next() < 0.6 ? '#0000002a' : '#ffffff10'); grad.addColorStop(1, '#00000000'); g.fillStyle = grad; g.fillRect(x - rad, y - rad, rad * 2, rad * 2); }
   for (const [x, y] of holes) g.clearRect(x * PX - 0.5, y * PX - 0.5, PX + 1, PX + 1);

@@ -76,7 +76,7 @@ describe('whole fights', () => {
     for (let seed = 1; seed <= 350; seed++) {
       const rng = new SeededRng(seed * 13), scene = scenes[seed % scenes.length]!, { foes, goal } = arrange(rollEncounter(Object.values(MONSTERS), (['low', 'moderate', 'severe'] as const)[seed % 3]!, 4, 1, () => rng.next()), kinds[seed % kinds.length]!);
       const party = Array.from({ length: 4 }, (_, i) => { const build = randomBuild(`p${i}`, () => rng.next()), fit = Object.keys(BOONS).filter((b) => BOONS[b]!.fits(toCreature(build))); return { build, boons: [fit[Math.floor(rng.next() * fit.length)]!], state: { heroPoints: seed % 4 } }; });
-      const at = seat(scene, 'P', party.map(() => 1), () => rng.next()), spots = seat(scene, 'F', foes.map((f) => (MONSTERS[f.id]!.size === 'large' ? 2 : 1)), () => rng.next(), at);
+      const at = seat(scene, 'party', party.map(() => 1), () => rng.next()), spots = seat(scene, 'foes', foes.map((f) => (MONSTERS[f.id]!.size === 'large' ? 2 : 1)), () => rng.next(), at);
       const t = new Timeline({ scene: scene.id, time: scene.times[seed % scene.times.length]!, seed, party: party.map((p, i) => ({ ...p, at: at[i]! })), foes: foes.map((f, i) => ({ ...f, at: spots[i]! })), goal });
       for (let n = 0; !('winner' in t.step); n++) {
         if (n > 20000) throw new Error('Fight never ends');

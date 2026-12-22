@@ -91,3 +91,9 @@ describe('finds', () => {
     expect([c!.hp, c!.wounded, c!.speed, c!.maxHp]).toEqual([7, 1, plain.speed + 10, plain.maxHp + 6]);
   });
 });
+
+describe('who gets the most from a find', () => {
+  const best = (id: string) => { const b = BOONS[id]!; return board(party, 1).riders.map(rider).filter(b.fits).sort((x, y) => b.suits(y) - b.suits(x))[0]?.id; };
+  test.each([['maul', 'maren'], ['vest', 'ilyrene'], ['transfer', 'ilyrene'], ['boots', 'brannoch'], ['kit', 'pip']])('%s goes to %s', (id, who) => { expect(best(id)).toBe(who); });
+  test('every find ranks everyone it fits', () => { for (const b of Object.values(BOONS)) for (const c of board(party, 1).riders.map(rider).filter(b.fits)) expect(Number.isFinite(b.suits(c)), `${b.name} for ${c.name}`).toBe(true); });
+});

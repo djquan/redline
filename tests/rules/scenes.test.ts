@@ -20,17 +20,17 @@ describe.each(Object.values(SCENES).map((s) => [s.name, s] as const))('%s', (_, 
       for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const k = key({ x: p.x + x, y: p.y + y }); expect(taken.get(k)?.prop, `${p.prop} at ${k}`).toBeUndefined(); taken.set(k, p); }
     }
   });
-  test('there is room for four heroes and ten foes', () => { expect(spawnPoints(s, 'P').length).toBeGreaterThanOrEqual(8); expect(spawnPoints(s, 'F').length).toBeGreaterThanOrEqual(8); });
+  test('there is room for four heroes and ten foes', () => { expect(spawnPoints(s, 'party').length).toBeGreaterThanOrEqual(8); expect(spawnPoints(s, 'foes').length).toBeGreaterThanOrEqual(8); });
   test.each([1, 2])('a body %i squares wide can cross the map', (space) => {
-    const [from] = seat(s, 'F', [space], () => 0.5);
+    const [from] = seat(s, 'foes', [space], () => 0.5);
     const walks = reachable({ grid: buildGrid(s), from: from!, space, budget: 2000, occupancy: () => 'free' });
-    const party = spawnPoints(s, 'P');
+    const party = spawnPoints(s, 'party');
     expect(party.filter((p) => walks.has(key(p))).length).toBeGreaterThan(party.length / 2);
   });
   test('seating never stacks bodies', () => {
     const rng = new SeededRng(3);
     for (let i = 0; i < 40; i++) {
-      const spots = seat(s, 'F', [1, 2, 1, 1, 2, 1, 1, 1, 1, 1], () => rng.next()), g = buildGrid(s), used = new Set<string>();
+      const spots = seat(s, 'foes', [1, 2, 1, 1, 2, 1, 1, 1, 1, 1], () => rng.next()), g = buildGrid(s), used = new Set<string>();
       spots.forEach((p, n) => { const size = n === 1 || n === 4 ? 2 : 1; for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) { const q = { x: p.x + x, y: p.y + y }; expect(g.open(q)).toBe(true); expect(used.has(key(q))).toBe(false); used.add(key(q)); } });
     }
   });

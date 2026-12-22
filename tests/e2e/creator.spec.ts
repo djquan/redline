@@ -6,7 +6,7 @@ test('builds a dwarf cleric by hand, and the hero survives a reload', async ({ p
   await open(page);
   await page.getByRole('button', { name: /^Party/ }).click();
   await page.locator('.member').first().getByRole('button', { name: 'New' }).click();
-  await page.locator('[data-pick=dwarf]').click();
+  await stop(page, 'Ancestry'); await page.locator('[data-pick=dwarf]').click();
   await expect(page.locator('.sheet .sub')).toContainText('Dwarf');
   await page.locator('[data-pick=forge-dwarf], [data-pick=rock-dwarf]').first().click();
   await stop(page, 'Background'); await page.locator('[data-pick=field-medic]').click();
@@ -64,4 +64,16 @@ test('the party swaps, dismisses, and refills', async ({ page }) => {
   await expect(page.locator('.member.empty')).toHaveCount(0);
   await page.getByRole('button', { name: 'Four strangers' }).click();
   await expect(page.locator('.member:not(.empty)')).toHaveCount(4);
+  expect(new Set(await page.locator('.member .sub').allTextContents()).size).toBe(4);
+  await page.getByRole('button', { name: 'Put them back' }).click();
+  await expect(page.locator('[data-hero=fizzwick]')).toBeVisible();
+});
+
+test('someone who can’t cast has no magic stop', async ({ page }) => {
+  await open(page);
+  await page.getByRole('button', { name: /^Party/ }).click();
+  await page.locator('[data-hero=maren]').getByRole('button', { name: 'Edit' }).click();
+  await expect(page.locator('.stations button')).toHaveCount(7);
+  await page.locator('[data-pick=wizard]').click();
+  await expect(page.locator('.stations button')).toHaveCount(8);
 });

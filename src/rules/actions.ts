@@ -88,7 +88,7 @@ export function actionsFor(e: Encounter, c: Creature): Action[] {
     const map = e.mapPenalty(c, a);
     add({
       id: `strike:${a.id}`, name: a.name, cost: 1, group: 'strike', attack: a, badge: map ? signed(map) : '', aim: { kind: 'creature', count: 1, why: (x) => strikeBlocked(e, c, a, x) },
-      desc: `${signed(a.bonus)} to hit, ${a.dice} ${a.type}${a.range ? `, range ${a.range} feet` : a.reach > 5 ? ', 10-foot reach' : ''}${a.traits.length ? `. ${a.traits.map((x) => x.replace(/-d?(\d+)$/, ' $1')).join(', ')}` : ''}`,
+      desc: `${signed(a.bonus)} to hit, ${a.dice} ${a.type}${a.range ? `, range ${a.range} feet` : a.reach > 5 ? ', 10-foot reach' : ''}`,
       blocked: !RELOADED(c, a) && 'Not loaded', preview: (x) => strikePreview(e, c, a, x), provokes: !!a.range, run: function* (x) { yield* e.strike(c, a, one(x)); },
     });
     if (!RELOADED(c, a)) add({ id: `reload:${a.id}`, name: `Reload ${a.name}`, cost: 1, group: 'strike', aim: { kind: 'none' }, desc: 'Ready another shot.', provokes: true, run: function* () { if (yield* e.provoke(c, 'reloads', true)) return; c.loaded[a.id] = true; yield { event: { t: 'pose', id: c.id, pose: 'interact' } }; } });
@@ -212,7 +212,7 @@ export function actionsFor(e: Encounter, c: Creature): Action[] {
   }
 
   if (c.caster) for (const a of spellActions(e, c, pick)) add(a);
-  if (has(c, 'filth-wave') && !c.used.has('filth-wave')) add({ id: 'filth-wave', name: 'Filth Wave', cost: 2, group: 'class', desc: 'A 20-foot wave of filth. 1d4 bludgeoning, basic Reflex DC 17, and slowed footing.', aim: { kind: 'emanation', radius: 20 }, run: function* () {
+  if (has(c, 'filth-wave') && !c.used.has('filth-wave')) add({ id: 'filth-wave', name: 'Filth Wave', cost: 2, group: 'class', desc: 'A 20-foot wave of filth. 1d4 bludgeoning, half on a DC 17 Reflex save, and slowed footing.', aim: { kind: 'emanation', radius: 20 }, run: function* () {
     c.used.add('filth-wave');
     for (const x of e.enemies(c).filter((q) => e.gap(c, q) <= 20)) { const d = yield* e.save(x, 'ref', 17, []); if (d < 3) yield* e.harm(x, [{ amount: Math.floor(rollDice(e.rng, '1d4') * [2, 1, 0.5][d]!), type: 'bludgeoning' }], c); if (d < 2) e.apply(x, { id: 'filthy', name: 'Filthy', source: c.id, mods: [{ stat: 'speed', type: 'circumstance', value: -5, label: 'filth' }], expires: { when: 'end', who: x.id, turns: 2 } }); }
   } });

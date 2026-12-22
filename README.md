@@ -27,10 +27,10 @@ Everything saves as you go, including the middle of a fight. The save lives in t
 | Move | Click a highlighted square. Blue takes one action, gold takes more | Tap the square to see the path, then tap again |
 | Strike | Click a foe. Hover first to see the odds | Tap the foe to see the odds, then tap again |
 | Pick an action | Click it, or press 1 to 9 | Tap it |
-| Take back a move | U | Undo move |
+| Take back a move | U | Undo |
 | Look someone over | Click their portrait | Tap their portrait |
 | Cancel | Esc or right-click | Cancel |
-| Confirm targets | Enter | Confirm targets |
+| Confirm several targets | Enter | Cast at 2 targets |
 | End turn | E | End turn |
 | Camera | Drag, WASD, or arrow keys. Scroll to zoom | Drag. Pinch to zoom |
 

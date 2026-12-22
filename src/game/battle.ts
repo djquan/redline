@@ -22,6 +22,10 @@ const DAMAGE_COLOR: Record<DamageType, string> = {
   bludgeoning: '#e8dcc4', piercing: '#e8dcc4', slashing: '#ff8a7a', fire: '#ff8a3c', cold: '#9fe0ff', electricity: '#a8c8ff', acid: '#b6e04a', sonic: '#d9a8ff', force: '#9fb0ff', mental: '#ff9ad0', poison: '#8ed45a', vitality: '#ffe9a0', void: '#9a6aff', spirit: '#fff2c0', bleed: '#d8304a',
 };
 
+/** Reasons that only mean "that one is on the wrong side". */
+const BESIDE_THE_POINT = new Set(['Friendly', 'Not a foe', 'Not a friend', 'Not prey', 'Already down']);
+const NOBODY: Record<string, string> = { 'Out of reach': 'Nobody is close enough. Move next to them first.', 'Out of range': 'Nobody is in range. Move closer first.', 'Too far': 'Nobody is in range. Move closer first.', 'No line of sight': 'Nobody is in sight.', Unhurt: 'Nobody close by is hurt.' };
+
 /** Runs one encounter: shows what the rules engine reports and brings back what the player decides. */
 export class Battle {
   private walker: string | null = null;
@@ -63,8 +67,8 @@ export class Battle {
       else { this.undoTo = null; answer = this.settings.reactions === 'always' || (await Promise.race([(sound.play('prompt'), hud.askReaction(c, ask.name, ask.prompt)), this.left()])) === true; }
       if (this.abandoned) break;
       if (answer === 'undo') { await this.rewind(this.undoTo!, true); this.changed(); continue; }
-      const moving = typeof answer === 'object' && answer.action === 'stride';
-      if (!moving) this.undoTo = null; else { this.undoTo ??= line.answers.length; this.undoMark = line.mark; }
+      const soft = typeof answer === 'object' && ['stride', 'step', 'hero-point'].includes(answer.action);
+      if (!soft) this.undoTo = null; else { this.undoTo ??= line.answers.length; this.undoMark = line.mark; }
       line.answer(answer);
       this.changed();
     }
@@ -128,7 +132,13 @@ export class Battle {
     if (ev.t !== 'step' && ev.t !== 'log') this.settle();
     switch (ev.t) {
       case 'log': return;
-      case 'round': hud.round(ev.round); return stage.wait(0.25);
+      case 'round': {
+        hud.round(ev.round);
+        if (ev.round > 1) return stage.wait(0.25);
+        const foes = e.creatures.filter((c) => c.side === 'foe');
+        stage.look({ x: foes.reduce((t, c) => t + c.pos.x, 0) / foes.length + 0.5, y: foes.reduce((t, c) => t + c.pos.y, 0) / foes.length + 0.5 });
+        return stage.wait(1.3);
+      }
       case 'turn': { const c = e.get(ev.id); this.march = null; this.score(); if (c.side === 'party') sound.play('turn'); stage.setActive(c.id); stage.keepInView(c.id); hud.turn(c); stage.paint({}); return stage.wait(c.side === 'foe' ? 0.45 : 0.15); }
       case 'step': {
         if (this.walker !== ev.id && ev.kind === 'walk') { this.settle(); this.walker = ev.id; actor(ev.id)?.walk(); }
@@ -227,6 +237,7 @@ export class Battle {
       /** A body can stand in front of another square. Whoever the current action can reach wins, then an open square over a friend. */
       const unitAt = (p: Aimed) => {
         const reach = selected?.aim;
+        if (p.touch && armed) { const again = stage.nearest(p, 34, (x) => x === armed); if (again) return e.get(again); }
         if (p.touch && reach?.kind === 'creature') { const id = stage.nearest(p, 48, (x) => { const t = e.creatures.find((y) => y.id === x); return !!t && reach.why(t) === null; }); if (id) return e.get(id); }
         const under = [p.unit ? e.get(p.unit) : undefined, p.cell ? e.occupant(p.cell) : undefined].filter((x) => x !== undefined), aim = selected?.aim;
         if (!aim && p.cell && !e.occupant(p.cell) && under[0]?.side === c.side && !stride.blocked && e.journey(c, p.cell, c.turn.actions)) return undefined;
@@ -275,16 +286,30 @@ export class Battle {
         stage.paint({ ...groups, danger: [...(groups.danger ?? []), ...alarm] });
       };
 
+      const idles = new Map<string, string | null>();
+      const idle = (a: Action) => {
+        if (!idles.has(a.id)) {
+          const why = a.aim.kind === 'creature' ? e.creatures.filter((x) => !x.dead).sort((x, y) => e.gap(c, x) - e.gap(c, y)).map(a.aim.why) : [null];
+          idles.set(a.id, why.includes(null) ? null : (NOBODY[why.find((x) => x && !BESIDE_THE_POINT.has(x)) ?? ''] ?? why.find((x) => x && !BESIDE_THE_POINT.has(x)) ?? 'There’s nobody to use it on.'));
+        }
+        return idles.get(a.id)!;
+      };
+      const confirm = (a: Action | null): [string, (() => void) | null] | null => {
+        if (a?.aim.kind === 'emanation') return [`Use ${a.name}`, () => commit(a)];
+        if (a?.aim.kind !== 'creature' || a.aim.count < 2) return null;
+        return chosen.length ? [`Cast at ${chosen.length} target${chosen.length > 1 ? 's' : ''}`, () => commit(a, { creatures: chosen })] : ['Pick a target', null];
+      };
+      const controls = () => hud.actions(c, actions, selected, select, {
+        hint: !selected ? null : selected.aim.kind === 'creature' ? (selected.aim.count > 1 ? `Pick up to ${selected.aim.count} targets, then confirm` : 'Pick a target') : selected.aim.kind === 'move' ? 'Pick a square' : selected.aim.kind === 'emanation' ? 'Everyone in the marked area' : 'Pick where to aim',
+        end: () => finish({ action: 'end' }), undo: this.undoTo !== null ? () => finish('undo') : null, delay: c.turn.actions === 3 ? () => finish({ action: 'delay' }) : null, confirm: confirm(selected), idle,
+      });
+
       const select = (a: Action | null) => {
-        if (a?.blocked) return;
+        if (a && (a.blocked || idle(a))) return;
         if (a?.aim.kind === 'none') { commit(a); return; }
         selected = a && selected?.id === a.id ? null : a;
         chosen = []; armed = null; hover = { ...hover, cell: null, unit: null };
-        const multi = selected?.aim.kind === 'creature' && selected.aim.count > 1 ? selected.aim.count : 0;
-        hud.actions(c, actions, selected, select, {
-          hint: !selected ? null : selected.aim.kind === 'creature' ? (multi ? `Pick up to ${multi} targets, then confirm` : 'Pick a target') : selected.aim.kind === 'move' ? 'Pick a square' : selected.aim.kind === 'emanation' ? 'Everyone in the marked area' : 'Pick where to aim',
-          end: () => finish({ action: 'end' }), undo: this.undoTo !== null ? () => finish('undo') : null, delay: c.turn.actions === 3 ? () => finish({ action: 'delay' }) : null, confirm: multi ? ['Confirm targets', () => { if (selected && chosen.length) commit(selected, { creatures: chosen }); }] : selected?.aim.kind === 'emanation' ? [`Use ${selected.name}`, () => { if (selected) commit(selected); }] : null,
-        });
+        controls();
         repaint();
         if (selected && hud.touch) hud.tip({ x: 0, y: 0, title: selected.name, lines: [selected.desc], warn: selected.provokes ? warn() : [] });
       };
@@ -333,7 +358,7 @@ export class Battle {
           if (!over || a.aim.why(over) !== null) return;
           if (a.aim.count === 1) { commit(a, { creatures: [over.id] }); return; }
           chosen = chosen.includes(over.id) ? chosen.filter((x) => x !== over.id) : [...chosen, over.id];
-          if (chosen.length === a.aim.count) commit(a, { creatures: chosen }); else repaint();
+          if (chosen.length === a.aim.count) commit(a, { creatures: chosen }); else { controls(); repaint(); }
         } else if (p.cell) commit(a, { point: p.cell });
       };
       select(null);

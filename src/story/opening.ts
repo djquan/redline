@@ -4,14 +4,14 @@ import type { Chapter, Speaker } from './director';
 
 const look = (o: Partial<Look> & Pick<Look, 'body'>): Look => ({ skin: SKINS[1]!, hair: HAIRS[1]!, cloth: CLOTHS[7]!, accent: CLOTHS[8]!, scale: 1, headgear: false, cape: false, features: [], ...o });
 
-const HOB = { name: 'Hob Arden', look: look({ body: 'Rogue', skin: SKINS[1]!, hair: HAIRS[5]!, cloth: CLOTHS[2]!, accent: CLOTHS[1]!, features: ['beard'], scale: 0.98 }) };
-const VANE = { name: 'Warden Vane', look: look({ body: 'Knight', skin: SKINS[3]!, hair: HAIRS[0]!, cloth: CLOTHS[7]!, accent: CLOTHS[6]!, cape: true }) };
+const HOB = { name: 'Hob Arden', look: look({ body: 'Rogue', skin: SKINS[1]!, hair: HAIRS[2]!, cloth: CLOTHS[2]!, accent: CLOTHS[1]!, features: ['beard'], scale: 0.98 }) };
+const VANE = { name: 'Warden Vane', look: look({ body: 'Knight', skin: SKINS[4]!, hair: HAIRS[5]!, cloth: CLOTHS[5]!, accent: CLOTHS[2]!, cape: true }) };
 const DENISE = { name: 'Denise Okafor', look: look({ body: 'Rogue', skin: SKINS[4]!, hair: HAIRS[0]!, cloth: '#2a3a5e', accent: '#bf0d3e', features: ['satchel'] }) };
 const PROPHET: Speaker = { name: 'The Conductor', look: look({ body: 'Mage', skin: SKINS[0]!, cloth: '#38215a', accent: '#c23b8a', headgear: true, cape: true, features: ['glow'] }) };
 
 /** The Conductor comes first, because he is the one to stop. */
 const CONGREGATION: Cast[] = [{ id: 'rift-adept', name: PROPHET.name, look: PROPHET.look! }, { id: 'cultist' }, { id: 'skeleton-guard' }, { id: 'skeleton-guard' }];
-const COMMUTERS: Cast[] = [{ id: 'plague-zombie' }, { id: 'giant-rat' }, { id: 'giant-rat' }, { id: 'zombie-shambler', round: 2 }, { id: 'zombie-shambler', round: 3 }];
+const COMMUTERS: Cast[] = [{ id: 'plague-zombie' }, { id: 'zombie-shambler' }, { id: 'giant-rat', round: 2 }, { id: 'giant-rat', round: 2 }, { id: 'zombie-shambler', round: 3 }];
 
 export const OPENING: Chapter[] = [
   {
@@ -102,7 +102,7 @@ export const OPENING: Chapter[] = [
     async play(d) {
       await d.scene('metro');
       await d.meet(COMMUTERS);
-      await d.say(null, 'A river with a roof on it. The ceiling is one long stone vault, coffered like a temple’s, and the lights in the floor don’t gutter.', 'There are people at the far end of the platform. They stand very still, all facing the same way, like people waiting.');
+      await d.say(null, 'A river with a roof on it. The ceiling is one long stone vault, coffered like a temple’s, and the lights in the floor don’t gutter.', 'Two people stand further down the platform. They’re very still, both facing the same way, like people waiting.');
       await d.roam([{ id: 'denise', label: 'A woman with a radio', at: { x: 9, y: 10 }, look: DENISE.look, facing: { x: 3, y: 11 } }]);
       await d.say(DENISE, 'Station’s closed. Station is extremely closed. If you’re with a convention, the convention is over.');
       const c = await d.choose(DENISE, 'Is that a real sword?', [{ id: 'yes', text: 'It is. Where are we?' }, { id: 'calm', text: 'You’ve been alone down here a while. Tell us what happened.', check: { skill: 'diplomacy', dc: 14 } }, { id: 'heal', text: 'You’re bleeding. Sit down.', check: { skill: 'medicine', dc: 14 } }]);
@@ -119,6 +119,7 @@ export const OPENING: Chapter[] = [
       await d.scene('mall', 'dusk');
       await d.say(null, 'Sky, at last, and the right color. A lawn you could drill an army on. A white needle of stone, taller than anything in Tollgate, standing on its own reflection.');
       await d.roam([{ id: 'denise', label: DENISE.name, at: { x: 10, y: 10 }, look: DENISE.look, facing: { x: 4, y: 14 } }]);
+      await d.look({ x: 9, y: -4 }, 1.6);
       await d.say(DENISE, 'That’s the Monument. That’s supposed to be there.', 'The bell tower next to it isn’t.');
       await d.say(null, 'It hangs in the dusk over the far trees, faint as breath on glass, one arch and no rope. Thornwood. While you watch, it gets a little less faint.');
       await d.say(DENISE, d.has('knows-map') ? 'You said there’s a map with the stops on it. There are ninety-eight stations in this system. How many bells have you people got?' : 'Every hour it’s a little more here. So are you, I guess. How many of those towers have you people got?');

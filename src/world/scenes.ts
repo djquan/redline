@@ -6,9 +6,13 @@ export type TimeOfDay = 'day' | 'dusk' | 'night';
 export type Ground = 'planks' | 'forest' | 'flagstone' | 'metro' | 'mall' | 'street' | 'rift';
 export interface Lamp { x: number; y: number; height: number; color: string; power: number }
 
+type Area = [x: number, y: number, w: number, h: number];
+
 export interface Scene {
   id: string; name: string; place: string; world: 'old' | 'dc' | 'rift'; blurb: string;
   ground: Ground; walls?: 'stone' | 'plaster'; indoor: boolean; dark?: boolean; times: TimeOfDay[];
+  /** Where each side stands at the start, as [x, y, width, height]. Squares something blocks are skipped. */
+  starts: { party: Area[]; foes: Area[] };
   map: string[]; props: Placed[]; lamps: Lamp[]; backdrop?: Placed[];
   /** What waits below the squares marked x. */
   drop?: Hazard;
@@ -18,7 +22,7 @@ const at = (prop: PropId, x: number, y: number, turn: 0 | 1 | 2 | 3 = 0, o: Part
 const lamp = (x: number, y: number, color = '#ffb866', height = 2.6, power = 1): Lamp => ({ x, y, height, color, power });
 
 /**
- * Map legend. P and F are where the party and its enemies start.
+ * Map legend.
  *   .  floor      =  second surface (path, road, carpet)    -  third surface (curb, platform edge)
  *   ,  rubble     "  undergrowth     ~  shallow water       x  a drop, only by accident   #  solid wall
  */
@@ -26,20 +30,21 @@ export const SCENES: Record<string, Scene> = {
   tavern: {
     id: 'tavern', name: 'The Copper Kettle', place: 'Tollgate, the old world', world: 'old', ground: 'planks', walls: 'plaster', indoor: true, times: ['night'],
     blurb: 'Low beams, long tables, and plenty to hide behind. Bar fights are a local tradition.',
+    starts: { party: [[2, 9, 4, 4]], foes: [[12, 3, 5, 4]] },
     map: [
       '....................',
       '....................',
       '....................',
-      '................FF..',
-      '...............FFFF.',
-      '..............FFFFF.',
-      '..............FFFF..',
       '....................',
       '....................',
-      '..PP................',
-      '.PPPP...............',
-      '.PPPP...............',
-      '..PP................',
+      '....................',
+      '....................',
+      '....................',
+      '....................',
+      '....................',
+      '....................',
+      '....................',
+      '....................',
       '....................',
     ],
     props: [
@@ -52,12 +57,13 @@ export const SCENES: Record<string, Scene> = {
   ruin: {
     id: 'ruin', name: 'Thornwood Ruin', place: 'North of Tollgate, the old world', world: 'old', ground: 'forest', indoor: false, times: ['day', 'dusk', 'night'],
     blurb: 'A watchpost the forest took back. Broken walls for cover, undergrowth that slows everyone down.',
+    starts: { party: [[2, 12, 5, 4]], foes: [[13, 4, 5, 4]] },
     map: [
       '..""...............""...',
-      '.""..............FF."...',
-      '................FFFF....',
-      '...............FFFFF....',
-      '.......,,......FFFF.....',
+      '.""................."...',
+      '........................',
+      '........................',
+      '.......,,...............',
       '......,,..........."....',
       '..."............"""""...',
       '..""".........==""""....',
@@ -66,10 +72,10 @@ export const SCENES: Record<string, Scene> = {
       '........===.......,,....',
       '......===...............',
       '...====.......""""......',
-      '.PPP=........"""""......',
-      '.PPPP.........""".....""',
-      '.PPPP.................""',
-      '..PP..............."....',
+      '...==........"""""......',
+      '..............""".....""',
+      '......................""',
+      '..................."....',
       '........................',
     ],
     props: [
@@ -83,11 +89,12 @@ export const SCENES: Record<string, Scene> = {
   crypt: {
     id: 'crypt', name: 'The Toll-House Crypt', place: 'Under Thornwood, the old world', world: 'old', ground: 'flagstone', walls: 'stone', indoor: true, dark: true, times: ['night'],
     blurb: 'Dark between the candles. Bring someone who can see, or someone who can cast Light.',
+    starts: { party: [[8, 12, 6, 3]], foes: [[8, 2, 6, 3]] },
     map: [
       '......................',
-      '.........FFFF.........',
-      '........FFFFFF........',
-      '........FFFFFF........',
+      '......................',
+      '......................',
+      '......................',
       '.........====.........',
       '..........==..........',
       '........xx==xx........',
@@ -97,9 +104,9 @@ export const SCENES: Record<string, Scene> = {
       '..........==..........',
       '..........==..........',
       '..........==..........',
-      '.........PPPP.........',
-      '........PPPPPP........',
-      '.........PPPP.........',
+      '......................',
+      '......................',
+      '......................',
     ],
     props: [
       at('pillar-carved', 6, 4), at('pillar-carved', 15, 4), at('pillar', 6, 8), at('pillar', 15, 8), at('pillar', 6, 12), at('pillar', 15, 12), at('coffin-dressed', 2, 2), at('coffin', 2, 5), at('coffin', 19, 2), at('coffin-dressed', 19, 5), at('coffin', 2, 10), at('coffin', 19, 11), at('shrine', 10, 0), at('shrine', 11, 0),
@@ -112,21 +119,22 @@ export const SCENES: Record<string, Scene> = {
   metro: {
     id: 'metro', name: 'Farragut North', place: 'Red Line, Washington, D.C.', world: 'dc', ground: 'metro', indoor: true, times: ['night'],
     blurb: 'The last train has been sitting here for an hour. Nobody has come out of it. Not as such.',
+    starts: { party: [[1, 9, 5, 4]], foes: [[13, 5, 6, 4]] },
     map: [
       'xxxxxxxxxxxxxxxxxxxxxxxx',
       'xxxxxxxxxxxxxxxxxxxxxxxx',
       'xxxxxxxxxxxxxxxxxxxxxxxx',
       '------------------------',
-      '.................FFF....',
-      '................FFFFF...',
-      '................FFFFFF..',
-      '.................FFFF...',
       '........................',
       '........................',
-      '.PP.....................',
-      'PPPP....................',
-      'PPPP....................',
-      '.PP.....................',
+      '........................',
+      '........................',
+      '........................',
+      '........................',
+      '........................',
+      '........................',
+      '........................',
+      '........................',
       '------------------------',
       'xxxxxxxxxxxxxxxxxxxxxxxx',
       'xxxxxxxxxxxxxxxxxxxxxxxx',
@@ -142,10 +150,11 @@ export const SCENES: Record<string, Scene> = {
   mall: {
     id: 'mall', name: 'The National Mall', place: 'Washington, D.C.', world: 'dc', ground: 'mall', indoor: false, times: ['day', 'dusk', 'night'],
     blurb: 'Open lawns, a long pool, and nowhere to hide. Archers love it here.',
+    starts: { party: [[3, 12, 5, 4]], foes: [[13, 11, 5, 4], [10, 1, 5, 2]] },
     map: [
       '.......................=..',
-      '..............FFF......=..',
-      '.............FFFFF.....=..',
+      '.......................=..',
+      '.......................=..',
       '==========================',
       '--------------------------',
       '~~~~~~~~~~~~~~~~~~~~~~~~~~',
@@ -153,13 +162,13 @@ export const SCENES: Record<string, Scene> = {
       '~~~~~~~~~~~~~~~~~~~~~~~~~~',
       '--------------------------',
       '==========================',
-      '....................FFF...',
-      '...................FFFFF..',
-      '...................FFFFF..',
-      '..PPP...............FFF...',
-      '.PPPPP....................',
-      '.PPPPP....................',
-      '..PPP.....................',
+      '..........................',
+      '..........................',
+      '..........................',
+      '..........................',
+      '..........................',
+      '..........................',
+      '..........................',
       '..........................',
     ],
     props: [
@@ -167,28 +176,29 @@ export const SCENES: Record<string, Scene> = {
       at('obelisk', 8, 0), at('bush', 6, 1), at('pine-gold-small', 4, 1), at('trash', 6, 11), at('dumpster', 15, 12), at('cardboard-box', 10, 16), at('wall-stub', 14, 10), at('rubble', 8, 14),
     ],
     lamps: [lamp(3.5, 3.5, '#ffd9a0', 4.4), lamp(12.5, 3.5, '#ffd9a0', 4.4), lamp(20.5, 3.5, '#ffd9a0', 4.4), lamp(9.5, 9.5, '#ffd9a0', 4.4), lamp(18.5, 9.5, '#ffd9a0', 4.4)],
-    backdrop: [at('memorial', -11, 1, 1), at('pine-gold', 0, -3), at('pine-gold', 4, -4), at('pine-gold', 17, -4), at('pine-gold', 22, -3), at('pine-gold', -3, 13)],
+    backdrop: [at('ghost-tower', 12, -5), at('memorial', -11, 1, 1), at('pine-gold', 0, -3), at('pine-gold', 4, -4), at('pine-gold', 17, -4), at('pine-gold', 22, -3), at('pine-gold', -3, 13)],
   },
 
   georgetown: {
     id: 'georgetown', name: 'M Street, Georgetown', place: 'Washington, D.C.', world: 'dc', ground: 'street', indoor: false, times: ['day', 'dusk', 'night'],
     blurb: 'Parked cars, brick sidewalks, and somebody already broke the cupcake shop window.',
+    starts: { party: [[3, 11, 5, 3]], foes: [[13, 1, 5, 2], [14, 5, 5, 4]] },
     map: [
       '..........................',
-      '...............FFF........',
-      '..............FFFFF.......',
+      '..........................',
+      '..........................',
       '--------------------------',
       '==========================',
-      '====================FF====',
-      '===================FFFF===',
-      '===================FFFF===',
-      '====================FF====',
+      '==========================',
+      '==========================',
+      '==========================',
+      '==========================',
       '==========================',
       '--------------------------',
       '..........................',
-      '..PPP.....................',
-      '.PPPPP....................',
-      '..PPP.....................',
+      '..........................',
+      '..........................',
+      '..........................',
       '..........................',
     ],
     props: [
@@ -201,12 +211,13 @@ export const SCENES: Record<string, Scene> = {
   rift: {
     id: 'rift', name: 'The Overlap', place: 'Neither here nor there', world: 'rift', ground: 'rift', indoor: false, times: ['night'],
     blurb: 'Half of it is a crypt and half of it is a taxi stand. The middle is an argument.',
+    starts: { party: [[4, 11, 5, 4]], foes: [[14, 4, 5, 4]] },
     map: [
       '.............===========',
-      '.............======FF===',
-      '............======FFFF==',
-      '............======FFFFF=',
-      '...........========FFF==',
+      '.............===========',
+      '............============',
+      '............============',
+      '...........=============',
       '....,......=============',
       '...,,.....==============',
       '..........==============',
@@ -214,10 +225,10 @@ export const SCENES: Record<string, Scene> = {
       '........====xxxx========',
       '........=====xx=========',
       '.......================,',
-      '..PPP..===============,,',
-      '.PPPPP================,=',
-      '.PPPPP================..',
-      '..PPP=================..',
+      '.......===============,,',
+      '....==================,=',
+      '....==================..',
+      '....==================..',
       '.....=================..',
     ],
     props: [
@@ -255,14 +266,14 @@ export function buildGrid(s: Scene): Grid {
   return g;
 }
 
-export function spawnPoints(s: Scene, mark: 'P' | 'F'): Pt[] {
+export function spawnPoints(s: Scene, side: keyof Scene['starts']): Pt[] {
   const g = buildGrid(s);
-  return s.map.flatMap((row, y) => [...row].flatMap((ch, x) => (ch === mark && g.open({ x, y }) ? [{ x, y }] : [])));
+  return s.starts[side].flatMap(([x, y, w, h]) => Array.from({ length: w * h }, (_, i) => ({ x: x + (i % w), y: y + Math.floor(i / w) }))).filter((p) => g.open(p));
 }
 
 /** Seats bodies on their spawn marks, biggest first, spread out, without overlap. */
-export function seat(s: Scene, mark: 'P' | 'F', spaces: number[], random: () => number, occupied: Pt[] = []): Pt[] {
-  const g = buildGrid(s), taken = new Set(occupied.map(key)), marks = spawnPoints(s, mark);
+export function seat(s: Scene, side: keyof Scene['starts'], spaces: number[], random: () => number, occupied: Pt[] = []): Pt[] {
+  const g = buildGrid(s), taken = new Set(occupied.map(key)), marks = spawnPoints(s, side);
   const spots: Pt[] = [];
   const cellsOf = (p: Pt, n: number) => Array.from({ length: n * n }, (_, i) => ({ x: p.x + (i % n), y: p.y + Math.floor(i / n) }));
   const center = { x: marks.reduce((t, p) => t + p.x, 0) / marks.length, y: marks.reduce((t, p) => t + p.y, 0) / marks.length };

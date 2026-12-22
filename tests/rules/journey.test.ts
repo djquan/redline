@@ -25,7 +25,7 @@ describe('walks longer than one Stride', () => {
   /** The hover text promises a number of actions, so walking it for real has to cost exactly that. */
   test.each(Object.keys(SCENES))('what the preview promises in %s is what the walk costs', (id) => {
     const s = SCENES[id]!, probe = hero('maren'), e = new Encounter(buildGrid(s), [probe], new SeededRng(1));
-    const home = seat(s, 'P', [1], () => 0.3)[0]!;
+    const home = seat(s, 'party', [1], () => 0.3)[0]!;
     probe.pos = home;
     const goals = [...e.walks(probe, e.speed(probe) * 3).values()].map((w) => w.path.at(-1)!).filter((p) => key(p) !== key(home)).filter((_, i) => i % 5 === 0);
     let long = 0;
