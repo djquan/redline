@@ -1,8 +1,9 @@
 import { BOONS } from '../rules/boons';
 import { MOST_HERO_POINTS, carried } from '../rules/carry';
 import { toCreature } from '../rules/character';
-import { SeededRng, degreeOf, rollDie } from '../rules/core';
+import { SeededRng, degreeOf, rollDice, rollDie } from '../rules/core';
 import type { Creature } from '../rules/creature';
+import { CONSUMABLES } from '../rules/data/gear';
 import { MONSTER_LOOKS } from '../rules/data/monster-looks';
 import { CLOTHS, HAIRS, type Look, SKINS } from '../rules/look';
 import type { Choice } from '../story/director';
@@ -164,6 +165,15 @@ function apply(r: Rider, change: Change) {
   if (change.potions) c.items['healing-potion'] = (c.items['healing-potion'] ?? 0) + change.potions;
   for (let i = 0; k && i < (change.spells ?? 0); i++) if (k.spent.length) k.spent.pop(); else if (k.slots < full.caster!.slots) k.slots++; else if (k.font && k.font.left < full.caster!.font!.left) k.font.left++;
   r.state = carried(c);
+}
+
+/** A potion between fights, from whoever has the most to spare, their own first. */
+export function drink(run: Run, to: number) {
+  const party = run.riders.map(rider), from = party[to]!.items['healing-potion'] ? party[to]! : payer(party);
+  if (!from || party[to]!.hp >= party[to]!.maxHp) return;
+  const left = party.reduce((t, c) => t + (c.items['healing-potion'] ?? 0), 0);
+  apply(run.riders.find((r) => r.build.id === from.id)!, { potions: -1 });
+  apply(run.riders[to]!, { hp: rollDice(new SeededRng(run.seed + run.cleared * 104729 + left), CONSUMABLES['healing-potion']!.heal!) });
 }
 
 /** Settles a scene. The roll follows from the ride's seed, so leaving and coming back doesn't change it. */

@@ -1,0 +1,82 @@
+import { describe, expect, test } from 'vitest';
+import { drink } from '../../src/game/aboard';
+import { STATIONS, board, lineup, rider, stops } from '../../src/game/run';
+import { Timeline } from '../../src/game/timeline';
+import { generalFeatBlocked, problems, toCreature } from '../../src/rules/character';
+import { actionsFor } from '../../src/rules/actions';
+import { SeededRng } from '../../src/rules/core';
+import { FOE_TRAITS } from '../../src/rules/data/monsters';
+import { spawnGroup } from '../../src/rules/monster';
+import { PREMADES, idleFeats, outfit, randomBuild, settle } from '../../src/rules/premades';
+import { act, arena, drive, foe, hero } from './harness';
+
+describe('Final Spite', () => {
+  const kill = (seed: number, y: number) => {
+    const [maren, wight] = [hero('maren'), foe('wight')], e = arena([[maren, 5, 5], [wight, 5, y]], new SeededRng(seed));
+    return { maren, wight, events: drive(e.harm(wight, [{ amount: 500, type: 'slashing', label: 'test' }], maren), () => false).events };
+  };
+  test('lands a real blow on whoever is next to it, and it still dies', () => {
+    let hits = 0;
+    for (let seed = 1; seed <= 40; seed++) {
+      const { maren, wight, events } = kill(seed, 6);
+      expect(events.filter((x) => x.t === 'swing')).toHaveLength(1);
+      expect([wight.hp, wight.dead]).toEqual([0, true]);
+      if (maren.hp < maren.maxHp) hits++;
+    }
+    expect(hits).toBeGreaterThan(5);
+  });
+  test('needs somebody in reach', () => expect(kill(1, 12).events.some((x) => x.t === 'swing')).toBe(false));
+});
+
+test('hunting prey leaves a waiting Hero Point alone', () => {
+  const grukka = hero('grukka'), rat = foe('giant-rat'), e = arena([[grukka, 5, 5], [rat, 9, 5]]);
+  grukka.feats.add('monster-hunter');
+  e.apply(grukka, { id: 'inspired', name: 'Hero Point', source: grukka.id, good: true });
+  act(e, grukka, 'hunt-prey', { creatures: [rat.id] });
+  expect(grukka.effects.some((x) => x.id === 'inspired')).toBe(true);
+});
+
+test('the express line’s Motorman calls the next train as soon as one has gone', () => {
+  const run = board(PREMADES.slice(0, 4), 3, null, true); run.cleared = STATIONS.length - 1;
+  const boss = lineup(stops(run)[0]!, true).foes[0]!, local = lineup(stops(run)[0]!).foes[0]!;
+  expect([boss.feats, local.feats]).toEqual([['conducts', 'nonstop'], ['conducts']]);
+  for (const f of boss.feats!) expect(FOE_TRAITS[f]).toBeTruthy();
+  const t = new Timeline({ scene: 'metro', time: 'night', seed: 4, party: PREMADES.slice(0, 4).map((build, i) => ({ build, at: { x: 1 + i, y: 12 } })), foes: [{ ...boss, hp: 500, at: { x: 21, y: 5 } }] }), kinds: string[] = [];
+  while (!('winner' in t.step) && kinds.length < 5) { if ('ask' in t.step) { t.answer(t.step.ask.kind === 'turn' ? { action: 'end' } : false); continue; } if (['called', 'express'].includes(t.step.event.t)) kinds.push(t.step.event.t); t.proceed(); }
+  expect(kinds).toEqual(['called', 'express', 'called', 'express', 'called']);
+});
+
+describe('kits follow the feats', () => {
+  const ranger = { ...PREMADES.find((p) => p.cls === 'ranger')!, classFeats: ['hunted-shot'] };
+  test('a suggested kit has a bow in it for somebody who learned Hunted Shot', () => {
+    expect(idleFeats({ ...ranger, hands: { main: 'hatchet', off: 'hatchet' }, altHands: undefined } as typeof ranger)).toEqual([{ id: 'hunted-shot', needs: 'a bow' }]);
+    expect(idleFeats(outfit(ranger))).toEqual([]);
+  });
+  test('nobody is handed a general feat their class already covers', () => {
+    const rng = new SeededRng(8);
+    expect(generalFeatBlocked(ranger, 'weapon-proficiency')).toBeTruthy();
+    expect(generalFeatBlocked(PREMADES.find((p) => p.cls === 'wizard')!, 'weapon-proficiency')).toBeNull();
+    for (let i = 0; i < 300; i++) { const b = settle(randomBuild(`x${i}`, () => rng.next()), () => rng.next()); expect(problems(b)).toEqual([]); for (const f of b.generalFeats) expect(generalFeatBlocked(b, f), `${b.cls} ${f}`).toBeNull(); }
+  });
+  test.each(PREMADES.map((p) => [p.id, p] as const))('%s can use every class feat they come with', (_, p) => expect(idleFeats(p)).toEqual([]));
+});
+
+test('a potion on the train heals whoever drinks it, once, the same way every time', () => {
+  const run = board(PREMADES.slice(0, 4), 5);
+  run.riders.forEach((r, i) => { r.state = { hp: i === 1 ? 3 : 99, items: { 'healing-potion': i === 0 ? 1 : 0 } }; });
+  const again = structuredClone(run), full = structuredClone(run);
+  drink(full, 0); expect(full).toEqual(run);
+  drink(run, 1); drink(again, 1);
+  expect(run).toEqual(again);
+  expect(rider(run.riders[1]!).hp).toBeGreaterThan(3); expect(rider(run.riders[1]!).hp).toBeLessThanOrEqual(11);
+  expect(rider(run.riders[0]!).items['healing-potion']).toBe(0);
+  const after = structuredClone(run); drink(run, 1); expect(run).toEqual(after);
+});
+
+test('two arrows for one action say what the second one is worth', () => {
+  const wren = toCreature(outfit({ ...PREMADES.find((p) => p.cls === 'ranger')!, classFeats: ['hunted-shot'] })), [rat] = spawnGroup(['giant-rat']), e = arena([[wren, 5, 5], [rat!, 9, 5]]);
+  act(e, wren, 'hunt-prey', { creatures: [rat!.id] });
+  const shot = actionsFor(e, wren).find((a) => a.id === 'hunted-shot')!, first = shot.preview!(rat!);
+  expect(first.also).toMatch(/^Then again at \d+%$/);
+  expect(Number(first.also!.match(/\d+/)![0]) / 100).toBeLessThan(first.odds[0] + first.odds[1]);
+});

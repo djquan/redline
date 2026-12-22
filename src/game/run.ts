@@ -42,7 +42,7 @@ export function entry(run: Run, on: string): Ride {
   const hurt = (r: Rider) => scoreOf(run, r.build.id).damage, top = run.riders.reduce((a, b) => (hurt(b) > hurt(a) ? b : a));
   return { on, daily: run.day !== null, express: run.express, challenge: run.challenge, cleared: run.cleared, star: hurt(top) ? top.build.name : '', finds: run.riders.flatMap((r) => r.boons) };
 }
-export const rider = (r: Rider): Creature => { const c = toCreature(r.build); for (const b of r.boons) BOONS[b]?.grant(c); return carry(c, r.state); };
+export const rider = (r: Rider): Creature => { const c = toCreature(r.build); for (const b of r.boons) BOONS[b]?.grant(c); if (r.boons.length) c.finds = r.boons.flatMap((b) => BOONS[b] ?? []).map(({ name, text }) => ({ name, text })); return carry(c, r.state); };
 export const over = (run: Run) => run.cleared >= STATIONS.length;
 
 /** Where the line ends, and who has been driving. */
@@ -64,10 +64,10 @@ function crew(threat: Threat, size: number, boss: MonsterDef, rng: Rng): string[
   }
 }
 
-/** Who turns up at a stop, and how it's won. */
-export function lineup(s: Stop): { foes: Cast[]; goal: Goal } {
+/** Who turns up at a stop, and how it's won. On the express, the Motorman's trains don't stop coming. */
+export function lineup(s: Stop, express = false): { foes: Cast[]; goal: Goal } {
   const { foes, goal } = arrange(s.foes, s.goal);
-  return { goal, foes: s.reward.kind === 'end' ? foes.map((f, i) => (i ? f : { ...f, ...MOTORMAN, hp: Math.round(MONSTERS[f.id]!.hp * 1.5) })) : foes };
+  return { goal, foes: s.reward.kind === 'end' ? foes.map((f, i) => (i ? f : { ...f, ...MOTORMAN, feats: [...MOTORMAN.feats, ...(express ? ['nonstop'] : [])], hp: Math.round(MONSTERS[f.id]!.hp * 1.5) })) : foes };
 }
 
 /** The ways on from here. */

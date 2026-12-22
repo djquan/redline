@@ -1,5 +1,6 @@
-import { type Build, classFeatSlots, generalFeatSlots, goldSpent, grantedSkills, keyOptions, problems, skillPicks, spellPicks, weaponRank, armorRank, classFeatBlocked } from './character';
+import { type Build, classFeatSlots, generalFeatSlots, goldSpent, grantedSkills, keyOptions, problems, skillPicks, spellPicks, weaponRank, armorRank, classFeatBlocked, generalFeatBlocked, toCreature } from './character';
 import { ABILITIES, type Ability, SKILL_IDS, type Skill } from './core';
+import type { Attack } from './creature';
 import { ARMORS, STARTING_GOLD, WEAPONS } from './data/gear';
 import { ANCESTRIES, BACKGROUNDS, CLASSES, DEITIES, GENERAL_FEATS } from './data/options';
 import { spellsFor } from './data/spells';
@@ -71,7 +72,7 @@ export function defaultHands(b: Build): Build['hands'] {
     case 'fighter': return b.keyAbility === 'dex' ? { main: 'rapier', off: 'buckler' } : { main: 'longsword', off: 'steel-shield' };
     case 'rogue': return { main: 'shortsword', off: 'dagger' };
     case 'cleric': return b.subclass === 'warpriest' ? { main: 'mace', off: 'wooden-shield' } : { main: 'staff' };
-    case 'ranger': return strong ? { main: 'hatchet', off: 'hatchet' } : { main: 'shortbow' };
+    case 'ranger': return (b.classFeats.includes('hunted-shot') ? b.classFeats.includes('twin-takedown') && strong : strong || b.classFeats.includes('twin-takedown')) ? { main: 'hatchet', off: 'hatchet' } : { main: 'shortbow' };
     case 'bard': return { main: 'rapier' };
     default: return { main: 'staff' };
   }
@@ -107,7 +108,7 @@ export function settle(b: Build, r: Random = Math.random): Build {
     if (n.subclass !== 'cloistered') delete n.domain; else if (!deity.domains.some((d) => d.id === n.domain)) n.domain = deity.domains[0]!.id;
   } else { delete n.deity; delete n.font; delete n.domain; }
 
-  n.generalFeats = keep(n.generalFeats, (x) => GENERAL_FEATS.some((g) => g.id === x) && !cls.features.some((f) => f.id === x) && !(x.startsWith('canny') && cls.saves[x.slice(6) as 'fort'] === 2), generalFeatSlots(n), GENERAL_FEATS.map((x) => x.id));
+  n.generalFeats = keep(n.generalFeats, (x) => GENERAL_FEATS.some((g) => g.id === x) && !generalFeatBlocked(n, x), generalFeatSlots(n), GENERAL_FEATS.map((x) => x.id));
   const granted = new Set(grantedSkills(n));
   n.skills = keep<Skill>(n.skills, (s) => !granted.has(s), skillPicks(n), SKILL_IDS);
   n.classFeats = keep(n.classFeats, (x) => { const f = cls.feats.find((q) => q.id === x); return !!f && !classFeatBlocked(n, f); }, classFeatSlots(n), cls.feats.map((x) => x.id));
@@ -121,6 +122,17 @@ export function settle(b: Build, r: Random = Math.random): Build {
   const keptSpells = n.spells.filter((x) => spells.includes(x)).slice(0, picks.spells);
   n.spells = [...keptSpells, ...sample(r, spells.filter((x) => !keptSpells.includes(x)), picks.spells - keptSpells.length)];
   return n;
+}
+
+/** Class feats this kit gives no use for, and what each is missing. */
+export function idleFeats(b: Build): { id: string; needs: string }[] {
+  const c = toCreature(b), sets = [c.attacks, c.altAttacks ?? []], blades = (xs: Attack[]) => xs.filter((a) => a.melee && (a.hand === 'main' || a.hand === 'off')).length;
+  const bow = sets.some((xs) => xs.some((a) => a.range && !a.reload && a.hand === 'main' && !a.traits.some((t) => t.startsWith('thrown')))), pair = sets.some((xs) => blades(xs) > 1), blade = sets.some((xs) => blades(xs) > 0);
+  const has: Record<string, [boolean, string]> = {
+    'hunted-shot': [bow, 'a bow'], 'twin-takedown': [pair, 'a melee weapon in each hand'], 'double-slice': [pair, 'a melee weapon in each hand'], 'twin-feint': [pair, 'a melee weapon in each hand'],
+    'reactive-shield': [!!(c.shield ?? c.altShield), 'a shield'], 'sudden-charge': [blade, 'a melee weapon'], 'vicious-swing': [blade, 'a melee weapon'], 'exacting-strike': [blade, 'a melee weapon'], 'snagging-strike': [blade && !b.hands.off && c.freeHand, 'a one-handed weapon and an empty hand'],
+  };
+  return b.classFeats.flatMap((id) => (has[id] && !has[id][0] ? [{ id, needs: has[id][1] }] : []));
 }
 
 /** Starter gear a class can actually use. Called when the class changes. */

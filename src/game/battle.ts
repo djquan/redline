@@ -351,7 +351,7 @@ export class Battle {
           const aim = a.aim, legal = e.creatures.filter((x) => aim.why(x) === null);
           groups[a.group === 'item' || (a.spell && SPELLS[a.spell]!.beneficial) || a.id === 'battle-medicine' ? 'aid' : 'reach'] = legal.flatMap((x) => e.cells(x));
           groups.danger = chosen.flatMap((id) => e.cells(e.get(id)));
-          if (over) { const why = aim.why(over), rolled = over.side !== c.side && a.preview; hud.creatureTip(over, hover, { preview: !why && rolled ? rolled(over) : null, effect: !why && !rolled ? a.effect?.(over) : undefined, why, warn: a.provokes ? warn() : [] }); } else hud.tip(null);
+          if (over) { const why = aim.why(over), rolled = over.side !== c.side && a.preview; hud.creatureTip(over, hover, { preview: !why && rolled ? rolled(over) : null, effect: !why && !rolled ? a.effect?.(over) : undefined, why, warn: why ? [] : a.route ? warn(a.route(over) ?? undefined) : a.provokes ? warn() : [] }); } else hud.tip(null);
         } else if (a.aim.kind !== 'none') {
           const point = a.aim.kind === 'emanation' ? c.pos : at, why = point && misaimed(e, c, a.aim, point), here = { x: hover.x, y: hover.y };
           groups.reach = areaReach(e, c, a.aim);

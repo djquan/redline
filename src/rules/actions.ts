@@ -1,4 +1,4 @@
-import { averageOf, DEGREE_NAMES, type Degree, type Mod, type Skill, rollDice, signed } from './core';
+import { averageOf, DEGREE_NAMES, type Degree, type Mod, SAVE_NAMES, type Skill, rollDice, signed } from './core';
 import { type Attack, type Creature, alive, condition, has } from './creature';
 import { CONSUMABLES } from './data/gear';
 import type { Encounter, Flow, StrikeOptions } from './encounter';
@@ -22,11 +22,13 @@ export interface Action {
   run: (t: ActionTarget) => Flow; preview?: (target: Creature) => Preview; badge?: string; spell?: string; attack?: Attack;
   /** What it does to somebody when there is nothing to roll against them. */
   effect?: (target: Creature) => string;
+  /** The ground it covers on the way to somebody. */
+  route?: (target: Creature) => Pt[] | null;
   /** Drops the user's guard, so foes with Reactive Strike get a swing. */
   provokes?: boolean;
 }
 /** `damage` is the average from a hit and from a critical, or from a failed save and a critical failure. */
-export interface Preview { title: string; bonus: number; dc: number; notes: string[]; damage?: [number, number]; odds: [crit: number, hit: number, miss: number]; kind: 'attack' | 'save' }
+export interface Preview { title: string; bonus: number; dc: number; notes: string[]; damage?: [number, number]; odds: [crit: number, hit: number, miss: number]; kind: 'attack' | 'save'; /** What else comes with it. */ also?: string }
 
 /** Chance of each outcome on a d20, as fractions: critical success, success, anything worse. `twice` keeps the better of two rolls. */
 export function odds(bonus: number, dc: number, twice = false): [number, number, number] {
@@ -113,13 +115,14 @@ export function actionsFor(e: Encounter, c: Creature): Action[] {
       yield e.log(`${c.name} marks ${target.name} as prey`, 'turn');
       if (has(c, 'monster-hunter')) {
         const skill: Skill = target.traits.includes('undead') ? 'religion' : target.traits.some((q) => ['humanoid'].includes(q)) ? 'society' : target.traits.includes('animal') ? 'nature' : 'occultism';
-        const r = yield* e.skillCheck(c, skill, 14 + Math.max(0, target.level));
-        yield e.log(`${c.name} recalls something about ${target.name}: ${DEGREE_NAMES[r.degree]}`, r.degree >= 2 ? 'good' : 'info', r.detail);
+        const r = yield* e.skillCheck(c, skill, 14 + Math.max(0, target.level), [], true), weakest = (['fort', 'ref', 'will'] as const).reduce((a, b) => (target.saves[b] < target.saves[a] ? b : a));
+        yield e.log(r.degree >= 2 ? `${c.name} knows ${target.name}: ${SAVE_NAMES[weakest]} is its worst save` : `${c.name} can’t place ${target.name}`, r.degree >= 2 ? 'good' : 'info', r.detail);
+        if (r.degree >= 2) yield e.float(target, r.degree === 3 ? 'Weakness spotted' : `Weak ${SAVE_NAMES[weakest]}`, 'good');
         if (r.degree === 3) for (const ally of [c, ...e.allies(c)]) e.apply(ally, { id: 'guidance', name: 'Weakness spotted', source: c.id, good: true, mods: [{ stat: 'attack', type: 'circumstance', value: 1, label: 'monster hunter' }] });
       }
     } });
   if (has(c, 'sudden-charge')) add({ id: 'sudden-charge', name: 'Sudden Charge', cost: 2, group: 'class', desc: 'Stride up to twice your Speed to a foe and Strike it.', blocked: flourish || (stuck && 'You can’t move') || (prone && 'Stand up first') || (!main && 'Needs a melee weapon'),
-    aim: { kind: 'creature', count: 1, why: (x) => (x.side === c.side || !alive(x) ? 'Not a foe' : approach(e, c, x, main?.reach ?? 5, e.speed(c) * 2) ? null : 'Too far') },
+    aim: { kind: 'creature', count: 1, why: (x) => (x.side === c.side || !alive(x) ? 'Not a foe' : approach(e, c, x, main?.reach ?? 5, e.speed(c) * 2) ? null : 'Too far') }, route: (x) => approach(e, c, x, main?.reach ?? 5, e.speed(c) * 2)?.path ?? null,
     ...(main ? { preview: (x: Creature) => { const w = approach(e, c, x, main.reach, e.speed(c) * 2)!, was = c.pos; c.pos = w.path.at(-1)!; const p = strikePreview(e, c, main, x); c.pos = was; return p; } } : {}),
     run: function* (x) { t.flourish = true; const target = one(x); const w = approach(e, c, target, main!.reach, e.speed(c) * 2); if (w) yield* e.walk(c, w.path); if (e.inReach(c, target, main!.reach)) yield* e.strike(c, main!, target); } });
   if (has(c, 'vicious-swing') && main) add({ id: 'vicious-swing', name: 'Vicious Swing', cost: 2, group: 'class', attack: main, desc: 'A melee Strike with an extra weapon die. Counts as two attacks.', blocked: flourish, aim: { kind: 'creature', count: 1, why: foeInReach(main.reach) }, preview: (x) => strikePreview(e, c, main, x, { extraDie: true }),
@@ -136,7 +139,7 @@ export function actionsFor(e: Encounter, c: Creature): Action[] {
     const weapons = o.ranged ? (bow ? [bow, bow] : null) : main && off ? [main, off] : null;
     add({ id, name, cost, group: 'class', desc, blocked: (o.flourish && flourish) || (!weapons && (o.ranged ? 'Needs a bow' : 'Needs a melee weapon in each hand')),
       aim: { kind: 'creature', count: 1, why: (x) => (o.prey && !isPrey(x) ? 'Hunt it first' : weapons ? (strikeBlocked(e, c, weapons[0]!, x) ?? strikeBlocked(e, c, weapons[1]!, x)) : 'No weapons') },
-      provokes: !!o.ranged, ...(weapons ? { attack: weapons[0]!, preview: (x: Creature) => strikePreview(e, c, weapons[0]!, x) } : {}),
+      provokes: !!o.ranged, ...(weapons ? { attack: weapons[0]!, preview: (x: Creature) => { const [crit, hit] = strikePreview(e, c, weapons[1]!, x, { map: e.mapPenalty(c, weapons[1]!, x, t.attacks + 1), ...o.opts(1, weapons[1]!) }).odds; return { ...strikePreview(e, c, weapons[0]!, x), also: `Then ${weapons[1] === weapons[0] ? 'again' : weapons[1]!.name} at ${Math.round((crit + hit) * 100)}%` }; } } : {}),
       run: function* (x) {
         if (o.flourish) t.flourish = true;
         const target = one(x);
@@ -167,7 +170,7 @@ export function actionsFor(e: Encounter, c: Creature): Action[] {
     add({ id: 'stand', name: 'Stand', cost: 1, group: 'move', desc: 'Get up. This provokes reactions.', provokes: true, blocked: immobile, aim: { kind: 'none' }, run: function* () { yield* e.provoke(c, 'stands up'); if (alive(c)) { e.drop(c, 'prone'); yield { event: { t: 'revived', id: c.id } }; } } });
   }
   if (stuck) add({ id: 'escape', name: 'Escape', cost: 1, group: 'move', desc: 'Break free with Athletics or Acrobatics. Counts as an attack.', aim: { kind: 'none' }, run: () => escape(e, c) });
-  add({ id: 'tumble', name: 'Tumble Through', cost: 1, group: 'move', desc: 'Acrobatics against Reflex to slip through a foe’s space and out the far side.', blocked: immobile || (prone && 'Stand up first'), aim: { kind: 'creature', count: 1, why: (x) => (x.side === c.side || !alive(x) ? 'Not a foe' : tumblePath(e, c, x) ? null : 'No room behind it') }, run: (x) => tumble(e, c, one(x)) });
+  add({ id: 'tumble', name: 'Tumble Through', cost: 1, group: 'move', desc: 'Acrobatics against Reflex to slip through a foe’s space and out the far side.', blocked: immobile || (prone && 'Stand up first'), aim: { kind: 'creature', count: 1, why: (x) => (x.side === c.side || !alive(x) ? 'Not a foe' : tumblePath(e, c, x) ? null : 'No room behind it') }, route: (x) => tumblePath(e, c, x), effect: (x) => `${Math.round((([crit, hit]) => crit + hit)(odds(c.skills.acrobatics + e.mods(c, 'skill', { skill: 'acrobatics' }).total, 10 + x.saves.ref + e.mods(x, 'ref').total, inspired(c))) * 100)}% to get past${has(c, 'tumble-behind') ? ', and then it’s off-guard to your next attack' : ''}`, run: (x) => tumble(e, c, one(x)) });
 
   if (c.heroPoints > 0 && !c.effects.some((x) => x.id === 'inspired')) add({ id: 'hero-point', name: 'Hero Point', cost: 0, group: 'hero', desc: 'Your next attack, skill check, or save rolls twice and keeps the better one.', aim: { kind: 'none' },
     run: function* () { c.heroPoints--; e.apply(c, { id: 'inspired', name: 'Hero Point', source: c.id, good: true }); yield e.float(c, 'Hero Point', 'crit'); yield e.log(`${c.name} spends a Hero Point on the next roll`, 'turn'); } });

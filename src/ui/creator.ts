@@ -1,10 +1,10 @@
-import { type Build, armorRank, classFeatBlocked, classFeatSlots, generalFeatSlots, goldSpent, grantedSkills, keyOptions, problems, skillPicks, spellPicks, toCreature, weaponRank } from '../rules/character';
+import { type Build, armorRank, classFeatBlocked, classFeatSlots, generalFeatBlocked, generalFeatSlots, goldSpent, grantedSkills, keyOptions, problems, skillPicks, spellPicks, toCreature, weaponRank } from '../rules/character';
 import { ABILITIES, ABILITY_NAMES, type Ability, SKILLS, SKILL_IDS, SKILL_USES, type Skill } from '../rules/core';
 import { ARMORS, CONSUMABLES, SHIELDS, STARTING_GOLD, WEAPONS } from '../rules/data/gear';
 import { ANCESTRIES, BACKGROUNDS, CLASSES, DEITIES, GENERAL_FEATS, type Option } from '../rules/data/options';
 import { SPELLS, type Spell, spellsFor } from '../rules/data/spells';
 import { type BodyModel, CLOTHS, HAIRS, type Look } from '../rules/look';
-import { SCALE_FOR, newId, outfit, randomBuild, randomName, restyle, settle, skinsFor } from '../rules/premades';
+import { SCALE_FOR, idleFeats, newId, outfit, randomBuild, randomName, restyle, settle, skinsFor } from '../rules/premades';
 import { h, present, signed } from './dom';
 import { sheet, titleCase } from './sheet';
 
@@ -78,7 +78,7 @@ export function creator(start: Build | null, done: (b: Build | null, changed: bo
       return [
         group('Skills', counter(picks, b.skills.length), ...SKILL_IDS.map((s: Skill) => card({ name: titleCase(s), desc: `${SKILL_USES[s]} ${ABILITY_NAMES[SKILLS[s]]}.` }, { on: b.skills.includes(s) || granted.includes(s), key: s, meta: signed(sheetNow.skills[s]), blocked: granted.includes(s) ? 'Already trained' : null, pick: () => set((n) => { n.skills = several(n.skills, s, picks); }, loose) }))),
         classFeatSlots(b) ? group(`${c.name} feat${classFeatSlots(b) > 1 ? 's' : ''}`, counter(classFeatSlots(b), b.classFeats.length), ...c.feats.map((x) => card(x, { on: b.classFeats.includes(x.id), key: x.id, blocked: classFeatBlocked(b, x), pick: () => set((n) => { n.classFeats = several(n.classFeats, x.id, classFeatSlots(n)); }, loose) }))) : null,
-        generalFeatSlots(b) ? group('General feats', counter(generalFeatSlots(b), b.generalFeats.length), ...GENERAL_FEATS.map((x) => card(x, { on: b.generalFeats.includes(x.id), key: x.id, pick: () => set((n) => { n.generalFeats = several(n.generalFeats, x.id, generalFeatSlots(n)); }, loose) }))) : null,
+        generalFeatSlots(b) ? group('General feats', counter(generalFeatSlots(b), b.generalFeats.length), ...GENERAL_FEATS.map((x) => card(x, { on: b.generalFeats.includes(x.id), key: x.id, blocked: generalFeatBlocked(b, x.id), pick: () => set((n) => { n.generalFeats = several(n.generalFeats, x.id, generalFeatSlots(n)); }, loose) }))) : null,
       ];
     },
     Magic: () => {
@@ -96,6 +96,7 @@ export function creator(start: Build | null, done: (b: Build | null, changed: bo
       const weaponCards = (slot: 'main' | 'off') => usable(Object.values(WEAPONS), (w) => weaponRank(b, w), b.hands[slot]).filter((w) => (!w.ancestry || w.ancestry === b.ancestry) && (slot === 'main' || (w.hands === 1 && w.category !== 'unarmed'))).map((w) => card({ name: w.name, desc: `1d${w.die} ${w.type}${w.range ? `, ${w.range} ft` : ''}. ${w.traits.map((x) => x.replace(/^versatile-([bps])$/, (_, t: string) => `or ${{ b: 'bludgeoning', p: 'piercing', s: 'slashing' }[t]}`).replace(/-d?(\d+)$/, ' $1')).join(', ')}` }, { on: b.hands[slot] === w.id, key: `${slot}-${w.id}`, meta: [rank[weaponRank(b, w)], w.price ? `${w.price} gp` : ''].filter(Boolean).join(', '), pick: () => set((n) => { if (slot === 'main') { n.hands = { main: w.id, ...(w.hands === 1 && n.hands.off ? { off: n.hands.off } : {}) }; } else if (n.hands.off === w.id) delete n.hands.off; else n.hands.off = w.id; }, loose) }));
       const twoHanded = WEAPONS[b.hands.main]!.hands === 2;
       return [
+        ...idleFeats(b).map((x) => h('p', { class: 'note' }, `${CLASSES[b.cls]!.feats.find((f) => f.id === x.id)!.name} needs ${x.needs}, and this kit doesn’t have one.`)),
         h('p', { class: `purse${left < 0 ? ' over' : ''}` }, h('b', {}, `${left} gp left`), ` of ${STARTING_GOLD}`, h('button', { onclick: () => { b = outfit(b); draw(); } }, 'Suggest a kit'), h('button', { 'aria-pressed': everything, onclick: () => { everything = !everything; draw(); } }, everything ? 'Only what they’re trained in' : 'Show everything')),
         group('Main hand', '', ...weaponCards('main')),
         twoHanded ? h('p', { class: 'note' }, `${WEAPONS[b.hands.main]!.name} takes both hands.`) : group('Off hand', 'A shield, a second weapon, or nothing', ...Object.values(SHIELDS).map((s) => card({ name: s.name, desc: `+${s.ac} AC when raised. Hardness ${s.hardness}, ${s.hp} HP.` }, { on: b.hands.off === s.id, key: `off-${s.id}`, meta: `${s.price} gp`, pick: () => set((n) => { if (n.hands.off === s.id) delete n.hands.off; else n.hands.off = s.id; }, loose) })), ...weaponCards('off')),

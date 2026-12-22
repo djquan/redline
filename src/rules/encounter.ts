@@ -39,7 +39,7 @@ export type Flow<T = void> = Generator<Step, T, Answer>;
 
 export interface DamagePart { amount: number; type: DamageType; label?: string }
 export interface CheckResult { die: number; total: number; dc: number; degree: Degree; detail: string }
-export interface StrikeOptions { map?: number; extraDie?: boolean; offGuard?: boolean; bonus?: Mod[]; countAs?: number; keepMapOnMiss?: boolean; reaction?: boolean; hold?: boolean; label?: string }
+export interface StrikeOptions { map?: number; extraDie?: boolean; offGuard?: boolean; bonus?: Mod[]; countAs?: number; keepMapOnMiss?: boolean; reaction?: boolean; /** Swung by somebody already falling. */ parting?: boolean; hold?: boolean; label?: string }
 export interface StrikeResult { degree: Degree; parts: DamagePart[]; dealt: number }
 
 export interface Lighting { dim: boolean; lamps: Pt[] }
@@ -256,11 +256,11 @@ export class Encounter {
   /** Uses up a Hero Point the player set aside for the next roll. */
   inspired(c: Creature): boolean { const on = c.effects.some((e) => e.id === 'inspired'); this.drop(c, 'inspired'); return on; }
 
-  /** A skill check, using up Guidance if the target has it. */
-  *skillCheck(c: Creature, skill: Skill, dc: number, extra: Mod[] = []): Flow<CheckResult> {
+  /** A skill check, using up Guidance if the target has it. An `aside` is one the player didn't choose to roll, so it leaves their Hero Point alone. */
+  *skillCheck(c: Creature, skill: Skill, dc: number, extra: Mod[] = [], aside = false): Flow<CheckResult> {
     const m = this.mods(c, 'skill', { skill, extra });
-    const r = this.check(c.skills[skill] + m.total, dc, m.used.map((x) => `${signed(x.value)} ${x.label}`), c.skills[skill], this.inspired(c));
-    this.drop(c, 'guidance');
+    const r = this.check(c.skills[skill] + m.total, dc, m.used.map((x) => `${signed(x.value)} ${x.label}`), c.skills[skill], !aside && this.inspired(c));
+    if (!aside) this.drop(c, 'guidance');
     return r;
   }
 
@@ -271,7 +271,7 @@ export class Encounter {
     if (has(c, 'well-versed') && traits.some((t) => ['auditory', 'illusion', 'linguistic', 'sonic', 'visual'].includes(t))) push(1, 'well-versed');
     if (save === 'ref' && source && this.cover(source, c) === 2) push(2, 'cover');
     if (save === 'ref' && traits.includes('metal-bane')) push(-1, 'metal armor');
-    if (has(c, 'ancient-blooded-dwarf') && traits.includes('magical') && this.canReact(c) && (yield* this.ask(c, 'Call on Ancient Blood', `+1 to this ${SAVE_NAMES[save]} save?`))) {
+    if (has(c, 'ancient-blooded-dwarf') && traits.includes('magical') && this.canReact(c) && (yield* this.ask(c, 'Call on Ancient Blood', `+1 to this ${SAVE_NAMES[save]} save? It uses up your reaction.`))) {
       c.reaction = false;
       push(1, 'ancient blood');
     }
@@ -378,8 +378,8 @@ export class Encounter {
       c.used.add('orc-ferocity');
       c.hp = 1;
       c.wounded++;
-      yield this.log(`${c.name} refuses to go down`, 'crit');
-      yield this.float(c, 'Ferocity!', 'crit');
+      yield this.log(`${c.name} refuses to go down, wounded ${c.wounded}`, 'crit');
+      yield this.float(c, 'Still up!', 'crit');
       return;
     }
     this.releaseBy(c);
@@ -387,7 +387,7 @@ export class Encounter {
       if (has(c, 'final-spite') && by && this.inReach(c, by, 5)) {
         yield this.log(`${c.name} strikes once more as it falls`, 'bad');
         c.feats.delete('final-spite');
-        yield* this.strike(c, c.attacks[0]!, by, { reaction: true });
+        yield* this.strike(c, c.attacks[0]!, by, { reaction: true, parting: true });
       }
       c.dead = true;
       yield this.log(`${c.name} is destroyed`, 'crit');
@@ -416,7 +416,7 @@ export class Encounter {
 
   private *checkDeath(c: Creature): Flow {
     if (c.dying < (has(c, 'diehard') ? 5 : 4)) return;
-    if (c.heroPoints && (yield* this.ask(c, 'Hero Point', `${c.name} is about to die. Spend a Hero Point to hold on?`))) {
+    if (c.heroPoints && (yield* this.ask(c, 'Hero Point', `${c.name} is about to die. ${c.heroPoints > 1 ? `Spend all ${c.heroPoints} Hero Points` : 'Spend your last Hero Point'} to hold on?`))) {
       c.heroPoints = 0; c.dying = 0;
       yield this.log(`${c.name} refuses to die`, 'crit');
       yield this.float(c, 'Not today', 'good');
@@ -478,7 +478,7 @@ export class Encounter {
 
   *strike(c: Creature, attack: Attack, target: Creature, o: StrikeOptions = {}): Flow<StrikeResult> {
     const miss: StrikeResult = { degree: 1, parts: [], dealt: 0 };
-    if (!alive(target) || !canAct(c)) return miss;
+    if (!alive(target) || (!canAct(c) && !o.parting)) return miss;
     if (attack.range && !o.reaction) {
       yield* this.provoke(c, 'shoots');
       if (!canAct(c)) return miss;
@@ -833,18 +833,22 @@ export class Encounter {
 
   /** One turn the lane lights up, the next the train comes. Everybody gets a turn in between to stand clear. */
   private *conduct(c: Creature): Flow {
-    if (this.express === null) {
-      const heroes = this.enemies(c), open = (y: number) => Array.from({ length: this.grid.w }, (_, x) => ({ x, y })).filter((p) => this.grid.open(p)).length * 2 >= this.grid.w;
-      const rows = Array.from({ length: this.grid.h - LANE + 1 }, (_, y) => y).filter((y) => Array.from({ length: LANE }, (_, i) => y + i).every(open));
-      const caught = (row: number) => { this.express = row; return heroes.filter((x) => this.inLane(x)).length; };
-      const scores = rows.map((row) => ({ row, n: caught(row) }));
-      this.express = scores.length ? scores.reduce((a, b) => (b.n > a.n ? b : a)).row : null;
-      if (this.express === null) return;
-      yield { event: { t: 'called', id: c.id, row: this.express } };
-      yield this.log(`${c.name} calls an express down the lit lane. It comes on their next turn`, 'bad');
-      return;
-    }
-    const hit = this.creatures.filter((x) => alive(x) && this.inLane(x)), row = this.express, rolled = rollDice(this.rng, '2d8');
+    const due = this.express !== null;
+    if (due) yield* this.runThrough(c);
+    if (!due || (has(c, 'nonstop') && !this.winner)) yield* this.callExpress(c);
+  }
+  private *callExpress(c: Creature): Flow {
+    const heroes = this.enemies(c), open = (y: number) => Array.from({ length: this.grid.w }, (_, x) => ({ x, y })).filter((p) => this.grid.open(p)).length * 2 >= this.grid.w;
+    const rows = Array.from({ length: this.grid.h - LANE + 1 }, (_, y) => y).filter((y) => Array.from({ length: LANE }, (_, i) => y + i).every(open));
+    const caught = (row: number) => { this.express = row; return heroes.filter((x) => this.inLane(x)).length; };
+    const scores = rows.map((row) => ({ row, n: caught(row) }));
+    this.express = scores.length ? scores.reduce((a, b) => (b.n > a.n ? b : a)).row : null;
+    if (this.express === null) return;
+    yield { event: { t: 'called', id: c.id, row: this.express } };
+    yield this.log(`${c.name} calls an express down the lit lane. It comes on their next turn`, 'bad');
+  }
+  private *runThrough(c: Creature): Flow {
+    const hit = this.creatures.filter((x) => alive(x) && this.inLane(x)), row = this.express!, rolled = rollDice(this.rng, '2d8');
     yield { event: { t: 'express', row } };
     yield this.log(hit.length ? 'The express comes through, and the pillars don’t slow it down' : 'The express comes through, and nobody is standing in its way', hit.length ? 'bad' : 'good');
     this.express = null;

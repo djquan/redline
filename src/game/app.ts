@@ -31,7 +31,7 @@ import { RIDES_KEPT, type Venue } from './saved';
 import { persist, save } from './store';
 import { MOTORMAN, type Rider, type Run, STATIONS, type Train, board, clear, dateOf, entry, give, lineup, over, reckon, rider, scoreOf, stops, tonight, trainOf } from './run';
 import type { Tally } from './tally';
-import { settle } from './aboard';
+import { drink, settle } from './aboard';
 import { type FightPlan, type SavedFight, Timeline } from './timeline';
 
 class Left extends Error {}
@@ -278,7 +278,7 @@ export class App {
     if (save.fights.run) { void this.ride(run, run.at!); return; }
     this.show(line(run, {
       choose: save.run ? null : (x) => this.line(x), rides: save.rides, finished: save.farthest >= STATIONS.length,
-      back: () => void this.home(), ride: (stop) => void this.ride(run, stop), give: (to) => { give(run, to); persist(); this.line(); }, settle: (way) => { settle(run, way); save.run = run; persist(); this.line(); }, carryOn: () => { run.aboard = null; persist(); this.line(); },
+      back: () => void this.home(), ride: (stop) => void this.ride(run, stop), drink: (to) => { drink(run, to); persist(); this.line(); }, give: (to) => { give(run, to); persist(); this.line(); }, settle: (way) => { settle(run, way); save.run = run; persist(); this.line(); }, carryOn: () => { run.aboard = null; persist(); this.line(); },
       quit: save.run && (() => void this.sure('Give up the run?', 'The party goes home, and the next run starts from the first stop.', 'Give up').then((yes) => { if (yes) { this.disembark(); void this.home(); } })),
     }), true);
   }
@@ -293,7 +293,7 @@ export class App {
     const saved = save.fights.run, stop = stops(run)[at]!, scene = SCENES[saved?.plan.scene ?? stop.scene]!;
     run.at = at; save.run = run;
     this.show(null);
-    const { foes, goal } = lineup(stop), twist = saved ? saved.plan.twist ?? null : stop.twist, final = stop.reward.kind === 'end';
+    const { foes, goal } = lineup(stop, run.express), twist = saved ? saved.plan.twist ?? null : stop.twist, final = stop.reward.kind === 'end';
     await this.curtain(`${STATIONS[run.cleared]!}${twist ? `. ${TWISTS[twist].name}` : ''}`, final ? 'The end of the line' : scene.name, async () => { await this.load(scene.id, saved?.plan.time ?? stop.time, twist === 'dark'); if (!saved) await this.enter(run.riders.map(rider)); });
     if (final && !saved) {
       await this.meet(foes);
@@ -310,6 +310,7 @@ export class App {
     if (done) this.disembark(); else persist();
     const { reward } = stop;
     if (!done) { await this.ask('The party stands', (reward.kind === 'boon' ? `${this.victory} There’s something on the bench worth keeping.` : `${this.victory} ${REWARDS[reward.kind][2]}`) + (earned ? ' Nobody went down, and that’s worth a Hero Point to anyone with room for one.' : ''), [['on', 'Back aboard']], this.report); this.line(); return; }
+    if (final && winner === 'foe') await this.dialogue.say(MOTORMAN, ['Mind the gap.', 'Somebody has to ride back with me. Might as well be you.']);
     if (winner === 'party') {
       for (const c of this.heroes) if (!c.hp) this.stage.units.get(c.id)?.actor.getUp();
       this.stage.units.get('foe-0')?.actor.getUp();

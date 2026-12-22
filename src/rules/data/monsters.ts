@@ -63,6 +63,8 @@ export const MONSTERS: Record<string, MonsterDef> = Object.fromEntries(([
 
 /** What a foe's special abilities do, in the words the player sees. */
 export const FOE_TRAITS: Record<string, [name: string, text: string]> = {
+  conducts: ['Stand Clear', 'Lights up a lane, and on its next turn a train comes down it. Anyone still in the lane takes 2d8, or half with a Reflex save.'],
+  nonstop: ['Non-Stop Service', 'As soon as one train has gone through, it calls the next.'],
   'reactive-strike': ['Reactive Strike', 'Once a round, strikes someone in reach who moves, shoots, casts, or stands up. Step to get away safely.'],
   'pack-attack': ['Pack Attack', '+1d4 damage when two of its friends are next to the target.'],
   'sneak-attack': ['Sneak Attack', '+1d6 damage to anyone off-guard.'],

@@ -12,7 +12,7 @@ import { choice, rolled } from './dialogue';
 import { face, h } from './dom';
 import { titleCase } from './sheet';
 
-interface LineActions { /** Picks which train to board. Null once the party is on one. */ choose: ((train: Train) => void) | null; /** Whether the party has ever reached the end, which opens the express. */ finished: boolean; rides: Ride[]; back: () => void; quit: (() => void) | null; settle: (way: string) => void; carryOn: () => void; ride: (stop: number) => void; give: (rider: number) => void }
+interface LineActions { /** Picks which train to board. Null once the party is on one. */ choose: ((train: Train) => void) | null; /** Whether the party has ever reached the end, which opens the express. */ finished: boolean; rides: Ride[]; back: () => void; quit: (() => void) | null; settle: (way: string) => void; carryOn: () => void; ride: (stop: number) => void; give: (rider: number) => void; drink: (rider: number) => void }
 
 /** Each reward's name, what the ticket promises, and what the party is told on getting it. */
 export const REWARDS = { rest: ['A quiet platform', 'Everyone back to full health, spells included.', 'It’s quiet enough to sleep. Everyone is back to full health, spells included.'], supplies: ['A vending machine', 'A healing potion and a Hero Point each.', 'The vending machine still works. A healing potion and a Hero Point each.'], end: ['The Motorman', 'Beat him and it’s over.', ''] } as const;
@@ -34,11 +34,11 @@ function passage(run: Run, a: LineActions) {
       : [h('p', {}, p.lines), h('div', { class: 'choices' }, p.ways.map((w) => { const b = choice(w, party, () => a.settle(w.id), w.pays && 'Costs a healing potion'); b.disabled = !affordable(w, party); return b; }))])));
 }
 
-function seatOf(r: Rider, offer?: { id: string; best: boolean; go: () => void }) {
+function seatOf(r: Rider, offer?: { id: string; best: boolean; go: () => void }, drink?: () => void) {
   const c = rider(r), can = !offer || BOONS[offer.id]!.fits(c), k = c.caster, slots = k && (k.spells.length || k.slots || k.font) ? (k.kind === 'prepared' ? k.spells.length - k.spent.length : k.slots) + (k.font?.left ?? 0) : null, potions = c.items['healing-potion'] ?? 0;
   return h('article', { class: 'seat' }, face(c.look), h('div', {}, h('b', {}, c.name), h('div', { class: 'hp', style: `--hp:${c.hp / c.maxHp}` }, `${c.hp} / ${c.maxHp}`),
     h('small', {}, [`${c.heroPoints} of ${MOST_HERO_POINTS} Hero Points`, slots !== null && `${slots} spell${slots === 1 ? '' : 's'} left`, potions > 0 && `${potions} potion${potions === 1 ? '' : 's'}`, c.wounded > 0 && `wounded ${c.wounded}`].filter(Boolean).join(', ')),
-    r.boons.length > 0 && h('small', { class: 'found' }, r.boons.map((b) => BOONS[b]!.name).join(', ')), offer?.best && h('small', { class: 'found' }, 'Gets the most from it'), offer && h('button', { class: offer.best ? 'primary' : '', disabled: !can, onclick: offer.go }, can ? 'Take it' : 'No use to them')));
+    r.boons.length > 0 && h('small', { class: 'found' }, r.boons.map((b) => BOONS[b]!.name).join(', ')), offer?.best && h('small', { class: 'found' }, 'Gets the most from it'), offer && h('button', { class: offer.best ? 'primary' : '', disabled: !can, onclick: offer.go }, can ? 'Take it' : 'No use to them'), drink && c.hp < c.maxHp && h('button', { onclick: drink }, 'Drink a potion')));
 }
 
 const dated = (on: string) => new Date(`${on}T12:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
@@ -50,6 +50,7 @@ const logbook = (rides: Ride[]) => h('div', { class: 'logbook' }, h('h2', {}, 'L
 export function line(run: Run, a: LineActions): HTMLElement {
   const train = trainOf(run), here = STATIONS[run.cleared], found = run.found && run.aboard?.way === undefined && BOONS[run.found]!, meeting = !!run.aboard && !found;
   const best = found ? run.riders.map((r, i) => ({ i, c: rider(r) })).filter(({ c }) => found.fits(c)).sort((x, y) => found.suits(y.c) - found.suits(x.c))[0]?.i : undefined;
+  const flasks = run.riders.some((r) => rider(r).items['healing-potion']);
   const tries = a.rides.filter((r) => r.daily && r.on === run.day);
   return h('section', { class: 'screen line-screen' },
     h('header', { class: 'head' }, h('h1', {}, 'Last Train'), h('div', { class: 'row' }, a.quit && h('button', { onclick: a.quit }, 'Give up'), h('button', { 'data-back': true, onclick: a.back }, 'Menu'))),
@@ -59,6 +60,6 @@ export function line(run: Run, a: LineActions): HTMLElement {
       run.challenge === 'normal' ? null : h('small', {}, `Difficulty: ${CHALLENGES[run.challenge].name}`), h('small', {}, train === 'express' ? 'Every stop is a step harder, and every stop has a find' : run.day === null ? `Different stops every time${a.finished ? '' : '. Reach the end once to ride the express'}` : `${dated(run.day)}. The same stops until midnight, then a new line${tries.length ? `. Your best tonight, ${Math.max(...tries.map((r) => r.cleared))} of ${STATIONS.length}` : ''}`)),
     found ? null : h('div', { class: 'shape' }, run.riders.map((r) => { const c = rider(r); return h('span', {}, face(c.look), h('span', { class: 'hp', style: `--hp:${c.hp / c.maxHp}` }, `${c.hp} / ${c.maxHp}`)); })),
     found || meeting ? null : h('div', { class: 'tickets' }, stops(run).map((s, i) => ticket(s, () => a.ride(i)))),
-    h('div', { class: 'seats' }, run.riders.map((r, i) => seatOf(r, found ? { id: run.found!, best: i === best, go: () => a.give(i) } : undefined))),
+    h('div', { class: 'seats' }, run.riders.map((r, i) => seatOf(r, found ? { id: run.found!, best: i === best, go: () => a.give(i) } : undefined, !found && flasks ? () => a.drink(i) : undefined))),
     a.choose && a.rides.length > 0 && logbook(a.rides));
 }

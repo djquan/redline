@@ -44,6 +44,11 @@ export function classFeatSlots(b: Build): number {
   return Math.min(owed, cls.feats.filter((f) => !classFeatBlocked(b, f)).length);
 }
 
+/** Why a general feat would do nothing for this hero. */
+export function generalFeatBlocked(b: Build, id: string): string | null {
+  const cls = CLASSES[b.cls]!;
+  return cls.features.some((f) => f.id === id) || (id === 'weapon-proficiency' && cls.weapons.martial > 0) || (id.startsWith('canny') && cls.saves[id.slice(6) as Save] === 2) ? 'Your class already has this' : null;
+}
 export function classFeatBlocked(b: Build, feat: ClassFeat): string | null {
   if (feat.needs === 'font-heal' && b.font !== 'heal') return 'Needs a healing font';
   if (feat.needs === 'font-harm' && b.font !== 'harm') return 'Needs a harmful font';

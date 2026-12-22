@@ -125,3 +125,33 @@ test('tonight’s train offers the same stops again, and a finished ride goes in
   await expect(page.locator('.ticket')).toHaveCount(2);
   await expect(page.locator('.terms strong', { hasText: 'Low' })).toHaveCount(0);
 });
+
+test('a potion can be drunk between stops, and a find is on its owner’s card in the fight', async ({ page }) => {
+  await board(page);
+  await page.locator('.ticket').first().click();
+  await expect(page.locator('.end:visible')).toBeVisible(riding);
+  await softenFoes(page);
+  await playFight(page);
+  await page.getByRole('button', { name: 'Back aboard' }).click();
+  await page.evaluate(() => {
+    const key = 'redline.save.v1', save = JSON.parse(localStorage.getItem(key)!);
+    save.run.aboard = null; save.run.found = null;
+    save.run.riders.forEach((r: { state: object; boons: string[] }, i: number) => { r.state = { ...r.state, hp: i ? 99 : 2, items: { 'healing-potion': i ? 0 : 1 } }; });
+    save.run.riders[0].boons = ['vest'];
+    localStorage.setItem(key, JSON.stringify(save));
+  });
+  await page.reload();
+  await page.getByRole('button', { name: /^Last Train/ }).click();
+  const hp = page.locator('.seat .hp').first(), before = parseInt((await hp.textContent())!);
+  await page.getByRole('button', { name: 'Drink a potion' }).click();
+  await expect(page.getByRole('button', { name: 'Drink a potion' })).toHaveCount(0);
+  const after = parseInt((await hp.textContent())!);
+  expect(after).toBeGreaterThan(before);
+  await page.reload();
+  await page.getByRole('button', { name: /^Last Train/ }).click();
+  expect(parseInt((await hp.textContent())!)).toBe(after);
+  await page.locator('.ticket').first().click();
+  await expect(page.locator('.end:visible')).toBeVisible(riding);
+  await page.locator('.party .hero, .hero').first().click();
+  await expect(page.getByText('+6 Hit Points.')).toBeVisible();
+});

@@ -1,6 +1,8 @@
 import { expect, open, test } from './play';
 
 const stop = (page: import('@playwright/test').Page, name: string) => page.locator('.stations').getByRole('button', { name }).click();
+/** Picks are random to start with, so this only clicks when it has to. */
+const pressed = async (page: import('@playwright/test').Page, id: string, on: boolean) => { const card = page.locator(`[data-pick=${id}]`); if ((await card.getAttribute('aria-pressed')) !== String(on)) await card.click(); };
 
 test('builds a dwarf cleric by hand, and the hero survives a reload', async ({ page }) => {
   await open(page);
@@ -14,7 +16,7 @@ test('builds a dwarf cleric by hand, and the hero survives a reload', async ({ p
   await expect(page.locator('[data-pick=korrin]')).toHaveAttribute('aria-pressed', 'true');
   await stop(page, 'Abilities');
   await expect(page.locator('.big-abilities .key')).toContainText('Wisdom');
-  await stop(page, 'Magic'); await page.locator('[data-pick=bless]').click();
+  await stop(page, 'Magic'); await pressed(page, 'bless', true);
   await expect(page.locator('.sheet')).toContainText('Bless');
   await stop(page, 'Appearance');
   await page.getByLabel('Name', { exact: true }).fill('Oda Coalwright');
@@ -112,4 +114,17 @@ test('someone who can’t cast has no magic stop', async ({ page }) => {
   await expect(page.locator('.stations button')).toHaveCount(7);
   await page.locator('[data-pick=wizard]').click();
   await expect(page.locator('.stations button')).toHaveCount(8);
+});
+
+test('the gear stop says when a feat has nothing to use, and a suggested kit answers it', async ({ page }) => {
+  await open(page);
+  await page.getByRole('button', { name: /^Party/ }).click();
+  await page.locator('.member').first().getByRole('button', { name: 'New' }).click();
+  await stop(page, 'Class'); await page.locator('[data-pick=ranger]').click();
+  await stop(page, 'Training'); await pressed(page, 'hunted-shot', true); await pressed(page, 'twin-takedown', false);
+  await stop(page, 'Gear');
+  await pressed(page, 'main-hatchet', true);
+  await expect(page.locator('.note').first()).toContainText('Hunted Shot needs a bow');
+  await page.getByRole('button', { name: 'Suggest a kit' }).click();
+  await expect(page.getByText('needs a bow')).toHaveCount(0);
 });

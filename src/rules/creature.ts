@@ -44,7 +44,7 @@ export interface Creature {
   id: string; name: string; side: 'party' | 'foe'; level: number; size: 'small' | 'medium' | 'large'; traits: string[]; look: Look; portraitKey: string; about?: string;
   pos: Pt; hp: number; maxHp: number; ac: number; saves: Record<Save, number>; perception: number; initiative: number; speed: number; mods: Record<Ability, number>;
   skills: Record<Skill, number>; trained: Skill[]; vision: 'normal' | 'low-light' | 'darkvision'; metal: boolean; classDc: number; bombBonus: number;
-  attacks: Attack[]; altAttacks?: Attack[]; altShield?: HeldShield; shield?: HeldShield; freeHand: boolean; feats: Set<string>;
+  attacks: Attack[]; altAttacks?: Attack[]; altShield?: HeldShield; shield?: HeldShield; freeHand: boolean; feats: Set<string>; /** Things picked up on the train. */ finds?: { name: string; text: string }[];
   immune: string[]; weak: Partial<Record<DamageType, number>>; resist: Partial<Record<DamageType | 'all', number>>;
   caster?: CasterState; items: Record<string, number>; role?: 'brute' | 'skirmisher' | 'archer' | 'caster';
   effects: Effect[]; persistent: Partial<Record<DamageType, string>>; dying: number; wounded: number; dead: boolean;
