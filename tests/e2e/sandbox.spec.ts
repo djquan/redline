@@ -104,7 +104,7 @@ test('the game makes noise, and Off means off', async ({ page }) => {
   });
   await page.getByRole('button', { name: /^Settings/ }).click();
   expect(await loudest()).toBeGreaterThan(0.05);
-  await page.getByRole('button', { name: 'Off', exact: true }).click();
+  await page.locator('.boost', { hasText: 'Footsteps' }).getByRole('button', { name: 'Off' }).click();
   await page.waitForTimeout(200);
   expect(await loudest()).toBe(0);
 });

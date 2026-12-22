@@ -11,6 +11,7 @@ import type { Aimed, Stage, Tint } from '../render/stage';
 import { wardrobeOf } from '../render/actor';
 import type { Hud } from '../ui/hud';
 import type { Sound } from '../audio/sound';
+import { LESSONS, lessonFor } from './lessons';
 import type { Settings } from './store';
 import type { Timeline } from './timeline';
 
@@ -36,7 +37,7 @@ export class Battle {
   private undoTo: number | null = null;
 
   /** `changed` runs after every decision, so the fight can be saved. */
-  constructor(private readonly stage: Stage, private readonly hud: Hud, readonly line: Timeline, private readonly settings: Settings, private readonly sound: Sound, private readonly changed: () => void) {}
+  constructor(private readonly stage: Stage, private readonly hud: Hud, readonly line: Timeline, private readonly settings: Settings, private readonly sound: Sound, private readonly taught: string[], private readonly changed: () => void) {}
   get e() { return this.line.e; }
 
   /** Ends the fight early. `run` then resolves with null. */
@@ -213,7 +214,9 @@ export class Battle {
 
     return new Promise((resolve) => {
       let selected: Action | null = null, chosen: string[] = [], hover: Aimed = { cell: null, unit: null, x: 0, y: 0, touch: false }, armed: string | null = null;
-      const finish = (command: Command | 'undo') => { stage.paint({}); hud.tip(null); hud.actions(c, [], null, () => {}); resolve(command); };
+      const lesson = this.settings.lessons ? lessonFor(e, c, this.taught) : null;
+      if (lesson) { this.taught.push(lesson); hud.teach({ title: LESSONS[lesson]!.title, text: LESSONS[lesson]!.text(hud.touch) }); }
+      const finish = (command: Command | 'undo') => { stage.paint({}); hud.tip(null); hud.teach(null); hud.actions(c, [], null, () => {}); resolve(command); };
       this.wake = () => finish({ action: 'end' });
       const commit = (a: Action, target: ActionTarget = {}) => { if (aimed(e, c, a, target)) finish({ action: a.id, target }); };
       /** A body can stand in front of another square. Whoever the current action can reach wins, then an open square over a friend. */

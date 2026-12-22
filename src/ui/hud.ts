@@ -55,6 +55,7 @@ export class Hud {
   private readonly logBox = h('div', { class: 'log', role: 'log', 'aria-label': 'Combat log' });
   private readonly bar = h('section', { class: 'bar', 'aria-label': 'Actions' });
   private readonly tipBox = h('div', { class: 'tip', hidden: true });
+  private readonly lessonBox = h('aside', { class: 'lesson', hidden: true });
   private readonly prompt = h('div', { class: 'prompt', hidden: true });
   private readonly card = h('aside', { class: 'dossier', hidden: true, onclick: () => { this.card.hidden = true; } });
   /** Portraits are kept between redraws so they don't flicker. */
@@ -70,7 +71,7 @@ export class Hud {
 
   constructor(onMenu: () => void) {
     this.top.append(h('div', { class: 'state' }, this.roundLabel, this.goal), this.line, h('button', { class: 'quiet', onclick: onMenu }, 'Leave', h('span', { class: 'wide' }, ' fight')));
-    this.root.append(this.top, this.party, this.logBox, this.bar, this.card, this.prompt, this.tipBox);
+    this.root.append(this.top, this.party, this.logBox, this.bar, this.card, this.prompt, this.tipBox, this.lessonBox);
     addEventListener('pointerdown', (ev) => this.root.classList.toggle('touch', ev.pointerType === 'touch'), true);
     this.root.classList.toggle('touch', matchMedia('(pointer: coarse)').matches);
     this.logBox.addEventListener('click', () => { this.logBox.classList.toggle('open'); this.logBox.scrollTop = this.logBox.scrollHeight; });
@@ -86,7 +87,12 @@ export class Hud {
   private faceOf(place: string, c: Creature) { const id = `${place} ${c.id}`; let f = this.faces.get(id); if (!f) this.faces.set(id, (f = face(c.look, {}, 'bust', place === 'line' ? c.name : ''))); return f; }
 
   begin(e: Encounter) { this.e = e; this.faces.clear(); this.logBox.replaceChildren(); this.root.hidden = false; this.refresh(); this.measure(); }
-  end() { this.root.hidden = true; this.card.hidden = true; this.tip(null); this.hotkeys.clear(); this.prompt.hidden = true; }
+  end() { this.root.hidden = true; this.card.hidden = true; this.tip(null); this.teach(null); this.hotkeys.clear(); this.prompt.hidden = true; }
+  /** A short note above the action bar. It stays until the player acts or puts it away. */
+  teach(lesson: { title: string; text: string } | null) {
+    this.lessonBox.hidden = !lesson;
+    if (lesson) this.lessonBox.replaceChildren(h('b', {}, lesson.title), h('p', {}, lesson.text), h('button', { onclick: () => this.teach(null) }, 'Got it'));
+  }
   round(n: number) { this.roundLabel.textContent = `Round ${n}`; this.refresh(); }
   turn(c: Creature) { this.bar.replaceChildren(h('p', { class: 'waiting' }, c.side === 'foe' ? `${c.name} is acting` : c.name)); this.refresh(); }
 

@@ -115,3 +115,30 @@ test.describe('on the cover screen', () => {
     expect(seen.hero).toBeLessThan(466);
   });
 });
+
+test.describe('lessons', () => {
+  test.use({ viewport: { width: 475, height: 660 } });
+  test('the first turn explains itself, once', async ({ page }) => {
+    await startFight(page);
+    const lesson = page.locator('.lesson');
+    await expect(lesson).toContainText('Tap a square');
+    expect(await lost(page, '.lesson')).toEqual([]);
+    const goal = await openSquare(page);
+    await page.touchscreen.tap(goal.at.x, goal.at.y);
+    await expect(lesson).toBeHidden();
+    await page.locator('.tip .go').tap();
+    await expect(page.locator('.end:visible')).toBeVisible();
+    await expect(page.locator('.lesson:visible', { hasText: 'Tap a square' })).toHaveCount(0);
+  });
+  test('can be turned off', async ({ page }) => {
+    await enter(page);
+    await page.getByRole('button', { name: 'Main menu' }).tap();
+    await page.getByRole('button', { name: /^Settings/ }).tap();
+    await page.locator('.boost', { hasText: 'Lessons' }).getByRole('button', { name: 'Off' }).tap();
+    await page.getByRole('button', { name: 'Done' }).tap();
+    await page.getByRole('button', { name: /^Sandbox/ }).tap();
+    await page.getByRole('button', { name: 'Fight', exact: true }).tap();
+    await expect(page.locator('.end:visible')).toBeVisible({ timeout: 60_000 });
+    await expect(page.locator('.lesson')).toBeHidden();
+  });
+});

@@ -155,7 +155,7 @@ export class App {
   private async play(line: Timeline, from: Venue): Promise<'party' | 'foe' | null> {
     const keep = () => { save.fight = { ...line.save(), from }; persist(); };
     keep();
-    this.battle = new Battle(this.stage, this.hud, line, save.settings, this.sound, keep);
+    this.battle = new Battle(this.stage, this.hud, line, save.settings, this.sound, save.taught, keep);
     const winner = await this.battle.run();
     save.fight = null; persist();
     this.heroes = line.heroes;

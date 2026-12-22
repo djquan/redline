@@ -151,6 +151,7 @@ kbd { font: 700 11px/1 var(--sign); color: var(--muted); margin-left: 8px; }
 .prompt { position: absolute; left: 50%; bottom: 200px; transform: translateX(-50%); width: min(520px, 92vw); display: flex; gap: 18px; padding: 18px; background: var(--panel); border: 2px solid var(--gold); border-radius: 6px; }
 .prompt .face { width: 84px; height: 84px; border-radius: 4px; } .prompt p { margin: 6px 0 14px; font: 400 15px/1.35 var(--sign); }
 
+.lesson { position: fixed; z-index: 4; display: grid; grid-template-columns: 1fr auto; gap: 5px 14px; align-items: center; padding: 11px 13px; background: #2b2618f5; border: 1px solid var(--gold); border-radius: 4px; font: 400 13.5px/1.35 var(--sign); } .lesson b { font-size: 15px; color: var(--gold); } .lesson p { grid-column: 1; } .lesson button { grid-area: 1 / 2 / span 2; } .touch .tip:not([hidden]) ~ .lesson { display: none; }
 .dossier { position: absolute; right: 18px; top: 118px; z-index: 4; width: min(370px, calc(100vw - 16px)); max-height: calc(100vh - 150px); overflow-y: auto; display: grid; gap: 9px; padding: 16px; background: var(--panel); border: 1px solid var(--edge); border-radius: 6px; font: 400 14px/1.4 var(--sign); pointer-events: auto; cursor: pointer; }
 .dossier header { display: grid; grid-template-columns: 72px 1fr auto; gap: 14px; align-items: start; } .dossier header .face { width: 72px; height: 72px; border-radius: 4px; } .dossier header p { font: 400 15px/1.3 var(--tale); margin: 4px 0 8px; } .dossier header .quiet { padding: 4px 8px; font-size: 18px; }
 .dossier .bad b { color: var(--bad); } .dossier .good b { color: var(--good); } .traits { color: var(--gold) !important; } .traits:empty { display: none; }
@@ -250,7 +251,7 @@ kbd { font: 700 11px/1 var(--sign); color: var(--muted); margin-left: 8px; }
 
 /* Fingers: bigger targets, no keyboard hints, and the preview docks above the bar with a button on it */
 .touch kbd { display: none; }
-.touch .tip { left: 50%; top: auto; bottom: calc(var(--lift, 200px) + 10px); transform: translateX(-50%); width: min(440px, calc(100vw - 20px)); max-width: none; }
+.touch .tip, .lesson { left: 50%; top: auto; bottom: calc(var(--lift, 200px) + 10px); transform: translateX(-50%); width: min(440px, calc(100vw - 20px)); max-width: none; }
 .touch .tip:has(.go) { padding-right: 150px; min-height: 66px; align-content: center; }
 .go { position: absolute; right: 8px; top: 8px; bottom: 8px; width: 132px; font-size: 16px; line-height: 1.1; white-space: normal; }
 @media (pointer: coarse) {
@@ -305,7 +306,7 @@ kbd { font: 700 11px/1 var(--sign); color: var(--muted); margin-left: 8px; }
   .hud { --dock: right; --side: min(320px, 44vw); }
   .track { right: var(--side); } .party-rail { right: calc(var(--side) + 8px); top: calc(56px + var(--sat)); } .log { right: calc(var(--side) + 8px); top: auto; bottom: 8px; }
   .bar { left: auto; top: 0; width: var(--side); border-width: 0 0 0 1px; padding-right: calc(10px + var(--sar)); display: flex; flex-direction: column; } .bar-top { display: contents; } .bar-top .tabs { flex: none; } .bar-top > .row { order: 9; margin: 0; } .bar-top > .row button { flex: 1; min-height: 52px; } .acts { flex: 1; max-height: none; align-content: start; }
-  .touch .tip { left: calc((100vw - var(--side)) / 2); bottom: 50px; width: min(380px, calc(100vw - var(--side) - 20px)); }
+  .touch .tip, .lesson { left: calc((100vw - var(--side)) / 2); bottom: 50px; width: min(380px, calc(100vw - var(--side) - 20px)); }
 }
 
 @media (max-height: 700px) and (min-width: 561px) { .title { justify-content: center; padding-block: 16px; } .title h1 { font-size: clamp(64px, 17vh, 110px); position: absolute; right: 40px; top: 40px; } .route button { padding-block: 9px; } }
@@ -314,14 +315,14 @@ kbd { font: 700 11px/1 var(--sign); color: var(--muted); margin-left: 8px; }
 
 /* A foldable half open. The hinge splits the page, so controls take one half and the map keeps the other. */
 @media (vertical-viewport-segments: 2) {
-  .bar { top: env(viewport-segment-top 0 1); bottom: 0; } .acts { max-height: none; } .touch .tip { bottom: calc(100vh - env(viewport-segment-bottom 0 0) + 8px); }
+  .bar { top: env(viewport-segment-top 0 1); bottom: 0; } .acts { max-height: none; } .touch .tip, .lesson { bottom: calc(100vh - env(viewport-segment-bottom 0 0) + 8px); }
   .dialogue { top: env(viewport-segment-top 0 1); bottom: 0; max-height: none; }
 }
 @media (horizontal-viewport-segments: 2) {
   .hud { --dock: right; --side: calc(100vw - env(viewport-segment-left 1 0)); }
   .track { right: var(--side); } .party-rail { right: calc(var(--side) + 8px); } .log { right: calc(var(--side) + 8px); }
   .bar { left: env(viewport-segment-left 1 0); top: 0; bottom: 0; width: auto; transform: none; display: flex; flex-direction: column; } .bar-top { display: contents; } .bar-top .tabs { flex: none; } .bar-top > .row { order: 9; margin: 0; } .bar-top > .row button { flex: 1; min-height: 52px; } .acts { flex: 1; max-height: none; align-content: start; }
-  .touch .tip { left: calc(env(viewport-segment-width 0 0) / 2); bottom: 12px; width: calc(env(viewport-segment-width 0 0) - 24px); }
+  .touch .tip, .lesson { left: calc(env(viewport-segment-width 0 0) / 2); bottom: 12px; width: calc(env(viewport-segment-width 0 0) - 24px); }
   .dialogue { left: env(viewport-segment-left 1 0); right: 0; bottom: 0; width: auto; transform: none; }
 }
 @media (prefers-reduced-motion: reduce) { .float { animation-timing-function: steps(1, end); } }

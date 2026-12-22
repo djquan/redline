@@ -13,6 +13,8 @@ export function settings(setVolume: (v: number) => void, back: () => void): HTML
     row('volume', 'Sound', 'Footsteps, steel, spells, and the room itself', [['Off', 0], ['Quiet', 0.25], ['Normal', 0.6], ['Loud', 1]], () => { setVolume(save.settings.volume); draw(); }),
     row('reactions', 'Reactions', 'Reactive Strike, Shield Block, and the rest', [['Ask me', 'ask'], ['Always use them', 'always']]),
     row('autoEnd', 'End turns', 'When you run out of actions', [['Automatically', true], ['When I say so', false]]),
+    row('lessons', 'Lessons', 'A short note the first time something matters', [['On', true], ['Off', false]]),
+    h('div', { class: 'chips' }, h('button', { disabled: !save.taught.length, onclick: () => { save.taught.length = 0; persist(); draw(); } }, 'Show them all again')),
     row('quality', 'Detail', 'Simple turns off shadows and draws fewer pixels. Changing it reloads the page', [['Full', 'high'], ['Simple', 'low']], () => location.reload()),
     h('div', { class: 'boost' }, h('h3', {}, 'Your save', h('small', {}, 'It lives in this browser. A file moves it to another one')), h('div', { class: 'chips' }, h('button', { onclick: download }, 'Download a copy'), h('button', { onclick: () => file.click() }, 'Load a copy'), file), told),
     h('div', { class: 'row' }, h('button', { class: 'primary', onclick: back }, 'Done'))));

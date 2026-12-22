@@ -1,0 +1,24 @@
+import { actionsFor } from '../rules/actions';
+import { type Creature, alive, has } from '../rules/creature';
+import type { Encounter } from '../rules/encounter';
+
+/** One thing worth knowing, shown the first time it matters and never again. */
+interface Lesson { title: string; text: (touch: boolean) => string; when: (e: Encounter, c: Creature) => boolean }
+
+const armed = (e: Encounter, c: Creature) => actionsFor(e, c).filter((a) => a.id.startsWith('strike:') && !a.blocked && a.attack?.melee);
+const inReach = (e: Encounter, c: Creature) => { const strikes = armed(e, c); return e.enemies(c).filter((x) => strikes.some((a) => a.aim.kind === 'creature' && a.aim.why(x) === null)); };
+
+/** Most urgent first. Only one is shown at a time. */
+export const LESSONS: Record<string, Lesson> = {
+  move: { title: 'Three actions a turn', text: (touch) => (touch ? 'Tap a square to see the way there, then tap it again to go. Moving, striking, and most tricks cost one action each.' : 'Click a square to walk there. Moving, striking, and most tricks cost one action each.'), when: () => true },
+  goal: { title: 'You don’t have to drop everyone', text: () => 'The goal is under the round number. Reach it and the fight is over, whoever is still standing.', when: (e) => e.goal.kind !== 'slay' },
+  dying: { title: 'Somebody is down', text: () => 'A fallen hero has a few turns before they die. Any healing gets them back up, even one point of it.', when: (e, c) => e.allies(c).some((x) => x.dying > 0) },
+  strike: { title: 'A foe in reach', text: (touch) => `${touch ? 'Tap' : 'Point at'} a foe to see your odds. Beating their Armor Class by 10 is a critical hit, for double damage.`, when: (e, c) => c.turn.attacks === 0 && inReach(e, c).length > 0 },
+  flank: { title: 'Get on both sides', text: () => 'Stand directly across a foe from a friend and it’s flanked: 2 off its Armor Class for both of you.', when: (e, c) => c.turn.actions > 1 && c.attacks.some((a) => a.melee && a.hand === 'main') && e.enemies(c).some((x) => e.allies(c).some((y) => y !== c && alive(y) && e.gap(x, y) <= 5)) && !inReach(e, c).some((x) => e.offGuardReason(x, c, { melee: true, reach: 5 }) === 'flanked') },
+  again: { title: 'The second swing is worse', text: () => 'Each extra attack in a turn is 5 harder to land, or 4 with an agile weapon. Often it’s better to move, raise a shield, or scare someone.', when: (_, c) => c.turn.attacks === 1 && c.turn.actions > 0 },
+  shield: { title: 'One action left?', text: () => 'Raise a Shield, under Gear & Guard, makes you 2 harder to hit until your next turn.', when: (_, c) => c.turn.actions === 1 && !!c.shield && !c.shield.raised && c.shield.hp > 0 },
+  reactive: { title: 'Someone is watching you', text: () => 'A foe next to you may have a Reactive Strike: a free swing if you walk away, shoot, or cast. Step, under Move, gets you clear.', when: (e, c) => e.enemies(c).some((x) => has(x, 'reactive-strike') && e.inReach(x, c, 5)) },
+  hero: { title: 'You have a Hero Point', text: () => 'It rolls your next check twice and keeps the better one, for free. Kept back, it can stop a hero from dying.', when: (e, c) => c.heroPoints > 0 && e.round >= 2 },
+};
+
+export const lessonFor = (e: Encounter, c: Creature, taught: readonly string[]): string | null => Object.keys(LESSONS).find((id) => !taught.includes(id) && LESSONS[id]!.when(e, c)) ?? null;
