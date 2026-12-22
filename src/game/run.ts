@@ -88,16 +88,18 @@ export function stops(run: Run): Stop[] {
   });
 }
 
-/** After a win: everyone gets up, catches half their breath, and takes what the stop had to offer. */
-export function clear(run: Run, heroes: Creature[]) {
-  const { reward, scene } = stops(run)[run.at!]!;
+/** After a win: everyone gets up, catches half their breath, and takes what the stop had to offer. Returns whether nobody went down, which is worth a Hero Point each. */
+export function clear(run: Run, heroes: Creature[]): boolean {
+  const { reward, scene } = stops(run)[run.at!]!, clean = run.riders.every((r, i) => { const c = heroes[i]!; return !c.dead && c.hp > 0 && c.wounded <= (r.state.wounded ?? 0); });
   run.riders.forEach((r, i) => {
     const c = heroes[i]!, s = carried(c), dropped = c.dead || c.hp === 0;
     r.state = { ...s, hp: Math.max(1, Math.ceil((s.hp + c.maxHp) / 2)), wounded: s.wounded + (dropped ? 1 : 0), focus: c.caster?.focusMax ?? 0 };
     if (reward.kind === 'rest') r.state = { items: s.items, heroPoints: s.heroPoints };
     if (reward.kind === 'supplies') { r.state.items = { ...s.items, 'healing-potion': (s.items['healing-potion'] ?? 0) + 1 }; r.state.heroPoints = Math.min(MOST_HERO_POINTS, s.heroPoints + 1); }
+    if (clean) r.state.heroPoints = Math.min(MOST_HERO_POINTS, r.state.heroPoints! + 1);
   });
   run.been.push(scene); run.cleared++; run.at = null; run.found = reward.kind === 'boon' ? reward.id : null;
+  return clean;
 }
 
 /** Hands over the find. Extra Hit Points arrive already healed. */

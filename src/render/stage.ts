@@ -203,6 +203,7 @@ export class Stage {
     const color = c.side === 'party' ? '#7fd6ff' : '#ff5b55';
     const ring = new THREE.Mesh(new THREE.RingGeometry(0.74 * space, 0.86 * space, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.55, depthWrite: false }));
     ring.position.y = 0.05; ring.renderOrder = 3; actor.root.add(ring);
+    const through = new THREE.Mesh(ring.geometry, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.45, depthTest: false, depthWrite: false })); through.renderOrder = 4; through.visible = false; ring.add(through);
     const proxy = new THREE.Mesh(new THREE.CylinderGeometry(0.75 * space, 0.75 * space, actor.height, 8), new THREE.MeshBasicMaterial({ visible: false })); proxy.position.y = actor.height / 2; proxy.userData.unit = c.id; actor.root.add(proxy);
     const plate = document.createElement('div'); plate.className = `plate ${c.side}`; const fill = document.createElement('i'); plate.append(fill);
     const pointer = document.createElement('button'); pointer.className = 'pointer'; pointer.setAttribute('aria-label', 'Show the foe off-screen'); pointer.hidden = true; pointer.addEventListener('click', () => this.lookAtUnit(c.id));
@@ -229,7 +230,7 @@ export class Stage {
 
   removeUnit(id: string) { const u = this.units.get(id); if (!u) return; u.actor.dispose(); u.plate.remove(); u.pointer.remove(); this.units.delete(id); }
   setHealth(id: string, share: number) { const u = this.units.get(id); if (u) { u.fill.style.width = `${share * 100}%`; u.plate.classList.toggle('low', share < 0.35); u.plate.classList.toggle('gone', share <= 0 && u.side === 'foe'); } }
-  setActive(id: string | null) { for (const [k, u] of this.units) { const on = k === id; (u.ring.material as THREE.MeshBasicMaterial).opacity = on ? 1 : 0.5; u.ring.userData.active = on; if (!on) u.ring.scale.setScalar(1); } }
+  setActive(id: string | null) { for (const [k, u] of this.units) { const on = k === id; (u.ring.material as THREE.MeshBasicMaterial).opacity = on ? 1 : 0.5; u.ring.userData.active = on; u.ring.children[0]!.visible = on && u.side === 'party'; if (!on) u.ring.scale.setScalar(1); } }
   hideRing(id: string) { const u = this.units.get(id); if (u) { u.ring.visible = false; } }
   showRing(id: string) { const u = this.units.get(id); if (u) { u.ring.visible = true; } }
   middle(id: string): THREE.Vector3 { const u = this.units.get(id); return u ? u.actor.root.position.clone().setY(u.actor.height * 0.55) : new THREE.Vector3(); }

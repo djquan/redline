@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest';
+import type { Creature } from '../../src/rules/creature';
 import { MOTORMAN, STATIONS, board, clear, dateOf, entry, give, lineup, over, reckon, rider, scoreOf, stops, tonight } from '../../src/game/run';
 import { Timeline } from '../../src/game/timeline';
 import { actionsFor } from '../../src/rules/actions';
@@ -48,6 +49,13 @@ describe('a whole ride', () => {
       expect(found).not.toContain('');
       expect(ways.every((s) => s.threat === 'moderate' || s.threat === 'severe')).toBe(true);
     }
+  });
+  test('a stop where nobody goes down is worth a Hero Point, and one where somebody does isn’t', () => {
+    const after = (hurt: (c: Creature) => void) => { const run = { ...board(party, 5), at: 1 }, heroes = run.riders.map(rider); hurt(heroes[2]!); return [clear(run, heroes), run.riders.map((r, i) => r.state.heroPoints! - heroes[i]!.heroPoints)]; };
+    const bonus = stops(board(party, 5))[1]!.reward.kind === 'supplies' ? 1 : 0;
+    expect(after((c) => { c.hp = 1; })).toEqual([true, Array(4).fill(bonus + 1)]);
+    expect(after((c) => { c.hp = 0; })).toEqual([false, Array(4).fill(bonus)]);
+    expect(after((c) => { c.wounded = 1; })).toEqual([false, Array(4).fill(bonus)]);
   });
   test('a Safety Vest helps whoever is already hurt', () => {
     const run = board(party, 5);
