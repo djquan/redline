@@ -13,6 +13,7 @@ import { type Tally, blank } from './tally';
 import type { Hud } from '../ui/hud';
 import { buzz } from '../ui/phone';
 import type { Sound } from '../audio/sound';
+import { Barks, type Cue } from './barks';
 import { LESSONS, lessonFor } from './lessons';
 import type { Settings } from './store';
 import type { Timeline } from './timeline';
@@ -39,6 +40,7 @@ export class Battle {
   readonly tallies = new Map<string, Tally>();
   rounds = 0;
   private wetted = 0;
+  private readonly barks = new Barks();
   /** How many decisions to keep if the player takes back the move they just made. Null once it can't be undone. */
   private undoTo: number | null = null;
   /** Where the dice stood when that move was made. */
@@ -63,7 +65,7 @@ export class Battle {
     while (!this.abandoned) {
       const { step } = line;
       if ('winner' in step) { winner = step.winner; break; }
-      if ('event' in step) { this.note(step.event); await this.show(step.event); line.proceed(); this.wet(); continue; }
+      if ('event' in step) { this.note(step.event); this.remark(step.event); await this.show(step.event); line.proceed(); this.wet(); continue; }
       this.settle(); stage.haste = 1;
       const { ask } = step, c = this.e.get(ask.id);
       if (line.mark !== this.undoMark) this.undoTo = null;
@@ -125,6 +127,26 @@ export class Battle {
       case 'down': this.credit(ev.id, 'downs', 1); return;
       case 'died': if (this.e.get(ev.id).side === 'foe') this.credit(ev.id, 'downs', 1); return;
       default: return;
+    }
+  }
+
+  private speak(id: string | null, cue: Cue) {
+    const c = id && this.e.creatures.find((x) => x.id === id), hero = this.line.plan.party.find((p) => p.build.id === id);
+    if (!c || !hero || !canAct(c)) return;
+    const text = this.barks.hero(hero.build.cls, cue, this.rounds);
+    if (text) this.stage.say(c.id, text);
+  }
+  /** What happened, as something to remark on. */
+  private remark(ev: GameEvent) {
+    const { e } = this, party = (id: string) => e.get(id).side === 'party';
+    if (ev.t === 'hurt' && party(ev.id)) { const c = e.get(ev.id); if (c.hp > 0 && c.hp <= c.maxHp / 4) this.speak(ev.id, 'low'); }
+    else if (ev.t === 'hurt' && ev.crit) this.speak(this.culprit, 'crit');
+    else if (ev.t === 'died' && !party(ev.id)) this.speak(this.culprit, 'drop');
+    else if (ev.t === 'revived' && party(ev.id)) this.speak(ev.id, 'up');
+    else if (ev.t === 'down' && party(ev.id)) {
+      const by = this.line.plan.foes[Number(this.culprit?.replace('foe-', ''))], gloat = by && Math.random() < 0.5 ? this.barks.foe(by.id, this.rounds) : null;
+      if (gloat) this.stage.say(this.culprit!, gloat);
+      else { const friend = e.allies(e.get(ev.id)).filter(canAct).sort((a, b) => e.gap(a, e.get(ev.id)) - e.gap(b, e.get(ev.id)))[0]; if (friend) this.speak(friend.id, 'friend'); }
     }
   }
 

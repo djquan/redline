@@ -310,6 +310,18 @@ export class Stage {
     setTimeout(() => el.remove(), 1500 / Math.min(3, this.pace));
   }
 
+  /** Words over somebody's head, kept on the uncovered part of the map. */
+  say(id: string, text: string) {
+    const u = this.units.get(id);
+    if (!u) return;
+    const el = document.createElement('div'), at = this.project(u.actor.root.position.clone().setY(u.actor.height + 0.5)), i = this.insets;
+    el.className = 'bubble'; el.textContent = text;
+    this.overlay.querySelector('.bubble')?.remove(); this.overlay.append(el);
+    const half = el.offsetWidth / 2 + 8;
+    el.style.left = `${Math.max(i.left + half, Math.min(this.host.clientWidth - i.right - half, at.x))}px`; el.style.top = `${Math.max(i.top + el.offsetHeight + 8, at.y - 14)}px`;
+    setTimeout(() => el.remove(), 1200 + text.length * 45);
+  }
+
   project(v: THREE.Vector3): { x: number; y: number } { const p = v.project(this.camera), r = this.host.getBoundingClientRect(); return { x: ((p.x + 1) / 2) * r.width, y: ((1 - p.y) / 2) * r.height }; }
   screenOf(p: Pt) { return this.project(cellCenter(p)); }
 
