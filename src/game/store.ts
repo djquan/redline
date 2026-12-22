@@ -1,21 +1,25 @@
 import { type Build, problems } from '../rules/character';
 import { MONSTERS } from '../rules/data/monsters';
+import { BOONS } from '../rules/boons';
 import { PREMADES } from '../rules/premades';
 import type { Entry } from '../story/journal';
 import { SCENES } from '../world/scenes';
+import { type Run, STATIONS } from './run';
 import type { SavedFight } from './timeline';
 
 export interface Settings { pace: number; quality: 'high' | 'low'; volume: number; reactions: 'ask' | 'always'; autoEnd: boolean }
 /** Where the story is. `flags` are the ones held when the chapter began, because resuming runs the chapter again from there. `luck` names the heroes who came into it owed a Hero Point. */
 export interface Trail { flags: string[]; luck: string[]; entries: Entry[] }
-export interface Save { party: Build[]; roster: Build[]; settings: Settings; chapter: string | null; flags: string[]; trail: Trail; fight: (SavedFight & { from: 'sandbox' | 'story' }) | null }
+export interface Save { party: Build[]; roster: Build[]; settings: Settings; chapter: string | null; flags: string[]; trail: Trail; fight: (SavedFight & { from: 'sandbox' | 'story' | 'run' }) | null; run: Run | null; /** Most stations cleared in one run. */ farthest: number }
 
 const KEY = 'redline.save.v1', SPARE = 'redline.save.broken';
-const fresh = (): Save => ({ party: structuredClone(PREMADES.slice(0, 4)), roster: [], settings: { pace: 1, quality: 'high', volume: 0.6, reactions: 'ask', autoEnd: true }, chapter: null, flags: [], trail: { flags: [], luck: [], entries: [] }, fight: null });
+const fresh = (): Save => ({ party: structuredClone(PREMADES.slice(0, 4)), roster: [], settings: { pace: 1, quality: 'high', volume: 0.6, reactions: 'ask', autoEnd: true }, chapter: null, flags: [], trail: { flags: [], luck: [], entries: [] }, fight: null, run: null, farthest: 0 });
 
 const legal = (b: Build) => { try { return problems(b).length === 0; } catch { return false; } };
 const list = <T>(x: T[] | undefined): T[] => (Array.isArray(x) ? x : []);
 const playable = (f: Save['fight'] | undefined) => !!f && Array.isArray(f.answers) && !!SCENES[f.plan?.scene] && list(f.plan.foes).length > 0 && f.plan.foes.every((x) => MONSTERS[x.id]) && list(f.plan.party).length > 0 && f.plan.party.every((p) => legal(p.build));
+
+const rideable = (r: Run | null | undefined) => !!r && Number.isInteger(r.seed) && r.cleared >= 0 && r.cleared < STATIONS.length && list(r.riders).length > 0 && r.riders.every((x) => legal(x.build) && x.state && list(x.boons).every((b) => BOONS[b])) && (!r.found || !!BOONS[r.found]);
 
 /** Reads a save, dropping any part that no longer makes sense rather than refusing the whole thing. Throws if it isn't a save at all. */
 export function parse(text: string): Save {
@@ -25,6 +29,7 @@ export function parse(text: string): Save {
   return {
     party: party.length ? party : base.party, roster: list(raw.roster).filter(legal), settings: { ...base.settings, ...raw.settings },
     chapter: typeof raw.chapter === 'string' ? raw.chapter : null, flags: list(raw.flags), trail: { flags: list(raw.trail?.flags), luck: list(raw.trail?.luck), entries }, fight: playable(raw.fight) ? raw.fight! : null,
+    run: rideable(raw.run) ? raw.run! : null, farthest: Number(raw.farthest) || 0,
   };
 }
 

@@ -1,5 +1,6 @@
-import { type Build, toCreature } from '../rules/character';
-import { type Carried, carry } from '../rules/carry';
+import type { Build } from '../rules/character';
+import type { Carried } from '../rules/carry';
+import { rider } from './run';
 import { SeededRng } from '../rules/core';
 import type { Creature } from '../rules/creature';
 import { type Answer, type Ask, Encounter, type Flow, type GameEvent, type Goal } from '../rules/encounter';
@@ -8,7 +9,7 @@ import { type Cast, spawnGroup } from '../rules/monster';
 import { SCENES, type TimeOfDay, buildGrid, lightingFor } from '../world/scenes';
 
 /** Everything that decides how a fight starts. */
-export interface FightPlan { scene: string; time: TimeOfDay; seed: number; party: { build: Build; at: Pt; state?: Partial<Carried> }[]; foes: (Cast & { at: Pt })[]; goal?: Goal }
+export interface FightPlan { scene: string; time: TimeOfDay; seed: number; party: { build: Build; at: Pt; state?: Partial<Carried>; boons?: string[] }[]; foes: (Cast & { at: Pt })[]; goal?: Goal }
 /** A fight in progress. `mark` is where the dice stood at the last decision, which shows whether a replay came out the same. */
 export interface SavedFight { plan: FightPlan; answers: Answer[]; mark: number }
 
@@ -47,7 +48,7 @@ export class Timeline {
     const { plan } = this;
     this.answers.length = keep;
     this.rng = new SeededRng(plan.seed); this.decided = this.mark;
-    const party = plan.party.map((p) => Object.assign(carry(toCreature(p.build), p.state ?? {}), { pos: { ...p.at } }));
+    const party = plan.party.map((p) => Object.assign(rider({ build: p.build, state: p.state ?? {}, boons: p.boons ?? [] }), { pos: { ...p.at } }));
     const foes = spawnGroup(plan.foes).map((c, i) => Object.assign(c, { pos: { ...plan.foes[i]!.at } }));
     const scene = SCENES[plan.scene]!;
     const roundOf = (i: number) => plan.foes[i]!.round ?? 1;

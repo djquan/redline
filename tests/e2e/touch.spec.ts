@@ -38,6 +38,13 @@ const where = (page: Page, id: string) => page.evaluate((x) => window.redline.ba
 for (const [name, [width, height]] of Object.entries(SCREENS)) {
   test.describe(name, () => {
     test.use({ viewport: { width, height } });
+    test('every way in fits on the title screen', async ({ page }) => {
+      await startFight(page);
+      await page.evaluate(() => { const k = 'redline.save.v1', s = JSON.parse(localStorage.getItem(k)!); s.chapter = 'crypt'; localStorage.setItem(k, JSON.stringify(s)); });
+      await page.reload();
+      await expect(page.locator('.route button')).toHaveCount(8);
+      expect(await lost(page, '.route')).toEqual([]);
+    });
     test('every fight control is reachable, and a tap previews before it commits', async ({ page }) => {
       await startFight(page);
       expect(await lost(page, '.bar .row')).toEqual([]);

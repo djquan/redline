@@ -1,0 +1,93 @@
+import { describe, expect, test } from 'vitest';
+import { STATIONS, board, clear, give, over, rider, stops } from '../../src/game/run';
+import { Timeline } from '../../src/game/timeline';
+import { actionsFor } from '../../src/rules/actions';
+import { BOONS } from '../../src/rules/boons';
+import { MOST_HERO_POINTS } from '../../src/rules/carry';
+import { MONSTERS } from '../../src/rules/data/monsters';
+import { PREMADES } from '../../src/rules/premades';
+import { SCENES } from '../../src/world/scenes';
+import { arena, foe } from './harness';
+
+const party = PREMADES.slice(0, 4), seeds = Array.from({ length: 60 }, (_, i) => i * 977 + 1);
+const fresh = (seed = 5) => board(party, seed);
+
+describe('the stops', () => {
+  test('are the same however many times you look', () => { const run = fresh(); expect(stops(JSON.parse(JSON.stringify(run)) as typeof run)).toEqual(stops(run)); });
+  test('are always playable, differ from each other, and end with one', () => {
+    for (const seed of seeds) for (let at = 0; at < STATIONS.length; at++) {
+      const run = { ...fresh(seed), cleared: at }, ways = stops(run), last = at === STATIONS.length - 1;
+      expect(ways).toHaveLength(last ? 1 : 2);
+      expect(new Set(ways.map((s) => s.scene)).size).toBe(ways.length);
+      for (const s of ways) { expect(s.foes.length).toBeGreaterThan(0); expect(s.foes.every((f) => MONSTERS[f])).toBe(true); expect(SCENES[s.scene]!.times).toContain(s.time); expect(s.reward.kind === 'end').toBe(last); }
+      if (!last) expect(ways[1]!.reward.kind).toBe('boon');
+    }
+  });
+});
+
+describe('clearing a stop', () => {
+  /** A run standing at a stop whose reward is `kind`, with the heroes as they came out of the fight. */
+  const at = (kind: string) => {
+    for (const seed of seeds) for (let cleared = 0; cleared < STATIONS.length; cleared++) { const run = { ...fresh(seed), cleared }, i = stops(run).findIndex((s) => s.reward.kind === kind); if (i >= 0) { run.at = i; return { run, heroes: run.riders.map(rider) }; } }
+    throw new Error(`No stop offers ${kind}`);
+  };
+  test('gives back half of what’s missing, and leaves the fallen wounded', () => {
+    const { run, heroes } = at('boon'), [a, b, c] = heroes;
+    a!.hp = 1; b!.hp = 0; c!.hp = 0; c!.dead = true;
+    clear(run, heroes);
+    const after = run.riders.map(rider);
+    expect(after[0]!.hp).toBe(Math.ceil((1 + a!.maxHp) / 2));
+    expect(after.map((x) => x.wounded)).toEqual([0, 1, 1, 0]);
+    expect(after.every((x) => x.hp > 0 && !x.dead)).toBe(true);
+  });
+  test('keeps spent spells spent until a rest', () => {
+    const spend = (kind: string) => { const { run, heroes } = at(kind), i = heroes.findIndex((c) => c.caster?.spells.length), k = heroes[i]!.caster!; k.spent = [k.spells[0]!]; k.slots = 0; clear(run, heroes); return rider(run.riders[i]!).caster!.spent.length; };
+    expect([spend('supplies'), spend('rest')]).toEqual([1, 0]);
+  });
+  test('a rest mends everything but hands out nothing', () => {
+    const { run, heroes } = at('rest');
+    for (const c of heroes) { c.hp = 1; c.wounded = 2; c.heroPoints = 0; }
+    clear(run, heroes);
+    for (const c of run.riders.map(rider)) expect([c.hp, c.wounded, c.heroPoints]).toEqual([c.maxHp, 0, 0]);
+  });
+  test('supplies stop at the Hero Point limit', () => {
+    const { run, heroes } = at('supplies'), potions = heroes.map((c) => c.items['healing-potion'] ?? 0);
+    heroes[0]!.heroPoints = MOST_HERO_POINTS;
+    clear(run, heroes);
+    const after = run.riders.map(rider);
+    expect(after[0]!.heroPoints).toBe(MOST_HERO_POINTS);
+    expect(after.map((c) => c.items['healing-potion'] ?? 0)).toEqual(potions.map((n) => n + 1));
+  });
+  test('a find goes to one hero, once, and isn’t offered again', () => {
+    const { run, heroes } = at('boon'), left = STATIONS.length - 1 - run.cleared;
+    clear(run, heroes);
+    const id = run.found!, to = run.riders.findIndex((r) => BOONS[id]!.fits(rider(r)));
+    expect(to).toBeGreaterThanOrEqual(0);
+    give(run, to);
+    expect([run.found, run.riders[to]!.boons]).toEqual([null, [id]]);
+    if (left > 0) expect(stops(run).some((s) => s.reward.kind === 'boon' && s.reward.id === id)).toBe(false);
+  });
+  test('six of them finish the line', () => {
+    const run = fresh();
+    for (let i = 0; i < STATIONS.length; i++) { expect(over(run)).toBe(false); run.at = 0; clear(run, run.riders.map(rider)); if (run.found) give(run, 0); }
+    expect(over(run)).toBe(true);
+  });
+});
+
+describe('finds', () => {
+  test.each(Object.keys(BOONS))('%s changes a hero it fits, and only then', (id) => {
+    const all = PREMADES.map((build) => ({ build, state: {}, boons: [] as string[] })), fitting = all.filter((r) => BOONS[id]!.fits(rider(r)));
+    expect(fitting.length).toBeGreaterThan(0);
+    const show = (r: (typeof all)[number]) => JSON.stringify(rider(r), (_, v: unknown) => (v instanceof Set ? [...v] : v));
+    for (const r of fitting) expect(show({ ...r, boons: [id] })).not.toBe(show(r));
+  });
+  test('a taught trick turns up among the actions', () => {
+    const pupil = PREMADES.map((build) => rider({ build, state: {}, boons: [] })).find((c) => BOONS.dash!.fits(c))!;
+    BOONS.dash!.grant(pupil);
+    expect(actionsFor(arena([[pupil, 5, 5], [foe('giant-rat'), 9, 9]]), pupil).some((a) => a.id === 'sudden-charge')).toBe(true);
+  });
+  test('ride into the fight, along with wounds', () => {
+    const build = party[0]!, t = new Timeline({ scene: 'mall', time: 'day', seed: 1, party: [{ build, at: { x: 3, y: 3 }, state: { hp: 7, wounded: 1 }, boons: ['boots', 'vest'] }], foes: [{ id: 'giant-rat', at: { x: 9, y: 9 } }] }), [c] = t.heroes, plain = rider({ build, state: {}, boons: [] });
+    expect([c!.hp, c!.wounded, c!.speed, c!.maxHp]).toEqual([7, 1, plain.speed + 10, plain.maxHp + 6]);
+  });
+});
