@@ -31,13 +31,13 @@ function spend(c: Creature, spell: Spell) {
   s.spent.push(spell.id);
 }
 
-function areaCells(e: Encounter, c: Creature, form: SpellForm, point: Pt | undefined, widen: boolean): Pt[] {
-  const t = form.target;
-  let cells: Pt[] = [];
-  if (t.kind === 'burst' && point) cells = burst(point, t.radius + (widen && t.radius >= 10 ? 5 : 0)).filter((p) => e.grid.sees(point, p));
-  if (t.kind === 'cone' && point) cells = cone(c.pos, point, t.length + (widen ? 5 : 0)).filter((p) => e.grid.sees(c.pos, p));
-  if (t.kind === 'emanation') cells = burst(c.pos, t.radius === 5 ? 7.5 : t.radius).filter((p) => e.grid.sees(c.pos, p));
-  return cells.filter((p) => e.grid.inside(p) && !e.grid.at(p)!.sight);
+/** The squares an area covers, clipped by walls. */
+export function areaCells(e: Encounter, c: Creature, aim: Aim, point: Pt | undefined): Pt[] {
+  let cells: Pt[] = [], from = c.pos;
+  if (aim.kind === 'burst' && point) { from = point; cells = burst(point, aim.radius); }
+  if (aim.kind === 'cone' && point) cells = cone(c.pos, point, aim.length);
+  if (aim.kind === 'emanation') cells = burst(c.pos, aim.radius === 5 ? 7.5 : aim.radius);
+  return cells.filter((p) => e.grid.inside(p) && !e.grid.at(p)!.sight && e.grid.sees(from, p));
 }
 
 export function spellActions(e: Encounter, c: Creature, pick: Pick): Omit<Action, never>[] {
@@ -50,14 +50,13 @@ export function spellActions(e: Encounter, c: Creature, pick: Pick): Omit<Action
     const spell = SPELLS[id]!;
     const left = castingsLeft(c, spell);
     for (const [i, form] of spell.forms.entries()) {
-      const reach = shape === 'reach' ? 30 : 0;
       const immune = (spell.id === 'shield' && c.used.has('shield-spell') && 'Spent for this encounter') || (spell.id === 'sure-strike' && c.used.has('sure-strike') && 'Once per encounter') ||
         (spell.id === 'hand-of-the-apprentice' && !c.attacks.some((a) => a.melee && a.hand === 'main') && 'Needs a melee weapon') || (spell.id === 'mystic-armor' && c.effects.some((x) => x.id === 'mystic-armor') && 'Already active') ||
         (spell.id === 'lingering-composition' && c.turn.lingering !== undefined && 'Ready');
       const actions = form.actions;
       out.push({
         id: `cast:${id}:${i}`, name: spell.name + (form.label ? ` (${form.label})` : ''), cost: actions, group: spell.focus ? 'focus' : spell.rank === 0 ? 'cantrip' : 'spell', spell: id,
-        aim: aimFor(e, c, form, reach, shape === 'widen'), desc: spell.desc, badge: left === null ? '' : `×${left}`,
+        aim: aimFor(e, c, form), desc: spell.desc, badge: left === null ? '' : `×${left}`,
         blocked: silenced || (left === 0 ? (spell.focus ? 'No Focus Points' : 'None left') : null) || immune || (actions > c.turn.actions ? `Needs ${actions} action${actions > 1 ? 's' : ''}` : null),
         ...(spell.defense ? { preview: (x: Creature) => spellPreview(e, c, spell, x) } : {}),
         run: (t) => cast(e, c, spell, form, t, pick),
@@ -73,7 +72,8 @@ export function spellActions(e: Encounter, c: Creature, pick: Pick): Omit<Action
   return out;
 }
 
-function aimFor(e: Encounter, c: Creature, form: SpellForm, reach: number, widen: boolean): Aim {
+function aimFor(e: Encounter, c: Creature, form: SpellForm): Aim {
+  const reach = c.turn.shape === 'reach' ? 30 : 0, widen = c.turn.shape === 'widen';
   const t = form.target;
   switch (t.kind) {
     case 'self': return { kind: 'none' };
@@ -120,7 +120,7 @@ function spellPreview(e: Encounter, c: Creature, spell: Spell, x: Creature): Pre
 
 function* cast(e: Encounter, c: Creature, spell: Spell, form: SpellForm, t: ActionTarget, pick: Pick): Flow {
   const s = c.caster!;
-  const widen = c.turn.shape === 'widen';
+  const aim = aimFor(e, c, form);
   delete c.turn.shape;
   spend(c, spell);
   if (spell.traits.includes('manipulate') && (yield* e.provoke(c, 'casts a spell', true))) return;
@@ -129,7 +129,7 @@ function* cast(e: Encounter, c: Creature, spell: Spell, form: SpellForm, t: Acti
     const flat = e.check(0, 5);
     if (flat.die < 5) { yield e.log(`${c.name} is held and loses the spell`, 'bad', `flat check ${flat.die} vs 5`); return; }
   }
-  const cells = areaCells(e, c, form, t.point, widen);
+  const cells = areaCells(e, c, aim, t.point);
   const inArea = new Set(cells.map(key));
   const caught = cells.length ? e.creatures.filter((x) => alive(x) && x !== c && e.cells(x).some((p) => inArea.has(key(p)))) : [];
   let targets = cells.length ? caught : pick(t.creatures);

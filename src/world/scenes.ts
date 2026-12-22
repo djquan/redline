@@ -1,0 +1,275 @@
+import { type Pt, type Terrain, Grid, key } from '../rules/grid';
+import type { Lighting } from '../rules/encounter';
+import { type Placed, type PropId, footprintOf, propDef } from './props';
+
+export type TimeOfDay = 'day' | 'dusk' | 'night';
+export type Ground = 'planks' | 'forest' | 'flagstone' | 'metro' | 'mall' | 'street' | 'rift';
+export interface Lamp { x: number; y: number; height: number; color: string; power: number }
+
+export interface Scene {
+  id: string; name: string; place: string; world: 'old' | 'dc' | 'rift'; blurb: string;
+  ground: Ground; walls?: 'stone' | 'plaster'; indoor: boolean; dark?: boolean; times: TimeOfDay[];
+  map: string[]; props: Placed[]; lamps: Lamp[]; backdrop?: Placed[];
+}
+
+const at = (prop: PropId, x: number, y: number, turn: 0 | 1 | 2 | 3 = 0, o: Partial<Placed> = {}): Placed => ({ prop, x, y, turn, ...o });
+const lamp = (x: number, y: number, color = '#ffb866', height = 2.6, power = 1): Lamp => ({ x, y, height, color, power });
+
+/**
+ * Map legend. P and F are where the party and its enemies start.
+ *   .  floor      =  second surface (path, road, carpet)    -  third surface (curb, platform edge)
+ *   ,  rubble     "  undergrowth     ~  shallow water       x  a drop nobody can cross    #  solid wall
+ */
+export const SCENES: Record<string, Scene> = {
+  tavern: {
+    id: 'tavern', name: 'The Copper Kettle', place: 'Tollgate, the old world', world: 'old', ground: 'planks', walls: 'plaster', indoor: true, times: ['night'],
+    blurb: 'Low beams, long tables, and plenty to hide behind. Bar fights are a local tradition.',
+    map: [
+      '....................',
+      '....................',
+      '....................',
+      '................FF..',
+      '...............FFFF.',
+      '..............FFFFF.',
+      '..............FFFF..',
+      '....................',
+      '....................',
+      '..PP................',
+      '.PPPP...............',
+      '.PPPP...............',
+      '..PP................',
+      '....................',
+    ],
+    props: [
+      at('bar', 5, 2), at('kegs', 5, 0), at('barrel-stack', 8, 0), at('keg', 10, 0), at('shelves', 12, 0), at('hearth', 0, 5, 1), at('table-long', 5, 6), at('table-long', 9, 5), at('table-long', 9, 9), at('table', 13, 9), at('table', 5, 11), at('table-bare', 16, 9, 1),
+      at('stool', 6, 3), at('stool', 8, 3), at('stool', 10, 3), at('chair', 4, 6, 1), at('chair', 6, 7, 3), at('chair', 8, 5, 1), at('chair', 10, 10, 3), at('chair', 12, 9, 1), at('barrel', 19, 0), at('barrel', 18, 0), at('crates', 19, 12), at('barrel', 0, 13), at('rug', 2, 7), at('box', 19, 13), at('stool', 7, 11),
+    ],
+    lamps: [lamp(1, 5.5, '#ff8a3c', 1.4, 1.6), lamp(8, 2, '#ffc27a', 3.4), lamp(9.5, 7.5, '#ffb866', 3.6), lamp(15, 6, '#ffb866', 3.6), lamp(4, 11, '#ffb866', 3.4)],
+  },
+
+  ruin: {
+    id: 'ruin', name: 'Thornwood Ruin', place: 'North of Tollgate, the old world', world: 'old', ground: 'forest', indoor: false, times: ['day', 'dusk', 'night'],
+    blurb: 'A watchpost the forest took back. Broken walls for cover, undergrowth that slows everyone down.',
+    map: [
+      '..""...............""...',
+      '.""..............FF."...',
+      '................FFFF....',
+      '...............FFFFF....',
+      '.......,,......FFFF.....',
+      '......,,..........."....',
+      '..."............"""""...',
+      '..""".........==""""....',
+      '............===.........',
+      '..........===......,....',
+      '........===.......,,....',
+      '......===...............',
+      '...====.......""""......',
+      '.PPP=........"""""......',
+      '.PPPP.........""".....""',
+      '.PPPP.................""',
+      '..PP..............."....',
+      '........................',
+    ],
+    props: [
+      at('wall-broken', 8, 3), at('wall-cracked', 10, 3), at('wall-window', 12, 5, 1), at('wall-stub', 8, 4, 1), at('rubble', 9, 7), at('rubble', 13, 11, 1), at('pillar', 17, 7), at('pillar', 6, 8), at('arch', 11, 9, 0), at('pine', 1, 4), at('pine-gold', 4, 1), at('pine-small', 21, 5), at('pine', 22, 12), at('pine-gold-small', 9, 15),
+      at('dead-tree', 17, 13), at('pine', 13, 0), at('pine-gold', 0, 10), at('pine-small', 6, 16), at('box', 14, 6), at('barrel', 11, 5), at('chest', 10, 5), at('skull-post', 14, 3), at('lantern-post', 7, 12), at('bones', 16, 5), at('lantern', 11, 7),
+    ],
+    lamps: [lamp(7.5, 12.5, '#ffb866', 3), lamp(11, 7, '#ffb866', 1.2, 0.8), lamp(16, 4, '#ff8a3c', 1.4)],
+    backdrop: [at('pine', -3, 2), at('pine-gold', -4, 7), at('pine', -3, 12), at('pine-gold', 2, -4), at('pine', 7, -3), at('pine', 11, -5), at('pine-gold', 17, -3), at('pine', 21, -4), at('pine-small', -2, 16), at('pine-gold-small', 24, -2)],
+  },
+
+  crypt: {
+    id: 'crypt', name: 'The Toll-House Crypt', place: 'Under Thornwood, the old world', world: 'old', ground: 'flagstone', walls: 'stone', indoor: true, dark: true, times: ['night'],
+    blurb: 'Dark between the candles. Bring someone who can see, or someone who can cast Light.',
+    map: [
+      '......................',
+      '.........FFFF.........',
+      '........FFFFFF........',
+      '........FFFFFF........',
+      '.........====.........',
+      '..........==..........',
+      '..........==..........',
+      '....,.....==..........',
+      '...,,.....==......,...',
+      '..........==.....,,...',
+      '..........==..........',
+      '..........==..........',
+      '..........==..........',
+      '.........PPPP.........',
+      '........PPPPPP........',
+      '.........PPPP.........',
+    ],
+    props: [
+      at('pillar-carved', 6, 4), at('pillar-carved', 15, 4), at('pillar', 6, 8), at('pillar', 15, 8), at('pillar', 6, 12), at('pillar', 15, 12), at('coffin-dressed', 2, 2), at('coffin', 2, 5), at('coffin', 19, 2), at('coffin-dressed', 19, 5), at('coffin', 2, 10), at('coffin', 19, 11), at('shrine', 10, 0), at('shrine', 11, 0),
+      at('candles', 7, 5), at('candles', 14, 5), at('skull-candle', 8, 9), at('skull-candle', 13, 9), at('grave-broken', 4, 14), at('headstone', 17, 14), at('bones', 5, 7), at('ribcage', 17, 6), at('chest-gold', 0, 0), at('coins', 1, 0), at('rubble', 17, 10),
+    ],
+    lamps: [lamp(11, 1, '#8fe0c0', 2.2, 1.2), lamp(7.5, 5.5, '#ffb866', 1.3, 0.8), lamp(14.5, 5.5, '#ffb866', 1.3, 0.8), lamp(8.5, 9.5, '#ffb866', 1.3, 0.8), lamp(13.5, 9.5, '#ffb866', 1.3, 0.8)],
+  },
+
+  metro: {
+    id: 'metro', name: 'Farragut North', place: 'Red Line, Washington, D.C.', world: 'dc', ground: 'metro', indoor: true, times: ['night'],
+    blurb: 'The last train has been sitting here for an hour. Nobody has come out of it. Not as such.',
+    map: [
+      'xxxxxxxxxxxxxxxxxxxxxxxx',
+      'xxxxxxxxxxxxxxxxxxxxxxxx',
+      'xxxxxxxxxxxxxxxxxxxxxxxx',
+      '------------------------',
+      '.................FFF....',
+      '................FFFFF...',
+      '................FFFFFF..',
+      '.................FFFF...',
+      '........................',
+      '........................',
+      '.PP.....................',
+      'PPPP....................',
+      'PPPP....................',
+      '.PP.....................',
+      '------------------------',
+      'xxxxxxxxxxxxxxxxxxxxxxxx',
+      'xxxxxxxxxxxxxxxxxxxxxxxx',
+    ],
+    props: [
+      at('train', 0, 0), at('pylon', 5, 6), at('pylon', 12, 6), at('pylon', 19, 9), at('pylon', 12, 11), at('granite-bench', 7, 8), at('granite-bench', 14, 9), at('granite-bench', 8, 12), at('kiosk', 22, 11), at('faregate', 5, 10), at('trash', 10, 7), at('litter', 15, 6), at('litter', 6, 5), at('cardboard-box', 10, 10), at('cardboard-box', 17, 12), at('trash', 18, 11), at('granite-bench', 15, 12),
+    ],
+    lamps: [lamp(3, 8, '#ffe2b8', 4.5, 1.1), lamp(10, 6, '#ffe2b8', 4.5, 1.1), lamp(17, 8, '#ffe2b8', 4.5, 1.1), lamp(12, 12, '#ffe2b8', 4.5, 0.9), lamp(22, 6, '#ff3b4f', 2, 0.8)],
+    backdrop: [at('vault', 0, -1)],
+  },
+
+  mall: {
+    id: 'mall', name: 'The National Mall', place: 'Washington, D.C.', world: 'dc', ground: 'mall', indoor: false, times: ['day', 'dusk', 'night'],
+    blurb: 'Open lawns, a long pool, and nowhere to hide. Archers love it here.',
+    map: [
+      '.......................=..',
+      '..............FFF......=..',
+      '.............FFFFF.....=..',
+      '==========================',
+      '--------------------------',
+      '~~~~~~~~~~~~~~~~~~~~~~~~~~',
+      '~~~~~~~~~~~~~~~~~~~~~~~~~~',
+      '~~~~~~~~~~~~~~~~~~~~~~~~~~',
+      '--------------------------',
+      '==========================',
+      '....................FFF...',
+      '...................FFFFF..',
+      '...................FFFFF..',
+      '..PPP...............FFF...',
+      '.PPPPP....................',
+      '.PPPPP....................',
+      '..PPP.....................',
+      '..........................',
+    ],
+    props: [
+      at('park-bench', 5, 9), at('park-bench', 14, 9), at('streetlight', 3, 3), at('streetlight', 12, 3), at('streetlight', 20, 3), at('streetlight', 9, 9), at('streetlight', 18, 9), at('pine-gold-small', 9, 12), at('bush', 12, 14), at('bush', 13, 14), at('pine-gold-small', 16, 15), at('plinth', 11, 11), at('sedan', 23, 15, 1, { tint: '#2b2f38' }),
+      at('obelisk', 8, 0), at('bush', 6, 1), at('pine-gold-small', 4, 1), at('trash', 6, 11), at('dumpster', 15, 12), at('cardboard-box', 10, 16), at('wall-stub', 14, 10), at('rubble', 8, 14),
+    ],
+    lamps: [lamp(3.5, 3.5, '#ffd9a0', 4.4), lamp(12.5, 3.5, '#ffd9a0', 4.4), lamp(20.5, 3.5, '#ffd9a0', 4.4), lamp(9.5, 9.5, '#ffd9a0', 4.4), lamp(18.5, 9.5, '#ffd9a0', 4.4)],
+    backdrop: [at('memorial', -11, 1, 1), at('pine-gold', 0, -3), at('pine-gold', 4, -4), at('pine-gold', 17, -4), at('pine-gold', 22, -3), at('pine-gold', -3, 13)],
+  },
+
+  georgetown: {
+    id: 'georgetown', name: 'M Street, Georgetown', place: 'Washington, D.C.', world: 'dc', ground: 'street', indoor: false, times: ['day', 'dusk', 'night'],
+    blurb: 'Parked cars, brick sidewalks, and somebody already broke the cupcake shop window.',
+    map: [
+      '..........................',
+      '...............FFF........',
+      '..............FFFFF.......',
+      '--------------------------',
+      '==========================',
+      '====================FF====',
+      '===================FFFF===',
+      '===================FFFF===',
+      '====================FF====',
+      '==========================',
+      '--------------------------',
+      '..........................',
+      '..PPP.....................',
+      '.PPPPP....................',
+      '..PPP.....................',
+      '..........................',
+    ],
+    props: [
+      at('taxi', 8, 4, 1), at('sedan', 4, 4, 1, { tint: '#5a6b7c' }), at('police', 13, 6, 0), at('hatchback', 15, 9, 1), at('wagon', 7, 9, 1), at('streetlight', 6, 3), at('streetlight', 12, 3), at('streetlight', 19, 3), at('streetlight', 4, 10), at('streetlight', 11, 10), at('streetlight', 18, 10), at('hydrant', 9, 11), at('dumpster', 20, 13), at('trash', 19, 14), at('trash', 22, 12), at('traffic-light', 24, 3), at('park-bench', 13, 12), at('cardboard-box', 16, 13), at('cardboard-box', 17, 13), at('bush', 8, 1), at('bush', 21, 1), at('litter', 11, 6), at('bollard', 2, 10), at('bollard', 14, 3), at('bush', 8, 14),
+    ],
+    lamps: [lamp(6.5, 3.5, '#ffd9a0', 4.4), lamp(12.5, 3.5, '#ffd9a0', 4.4), lamp(19.5, 3.5, '#ffd9a0', 4.4), lamp(4.5, 10.5, '#ffd9a0', 4.4), lamp(11.5, 10.5, '#ffd9a0', 4.4), lamp(18.5, 10.5, '#ffd9a0', 4.4)],
+    backdrop: [0, 1, 2, 3, 4, 5, 6].map((i) => at('rowhouse', i * 4 - 1, -3, 0, { variant: i })),
+  },
+
+  rift: {
+    id: 'rift', name: 'The Overlap', place: 'Neither here nor there', world: 'rift', ground: 'rift', indoor: false, times: ['night'],
+    blurb: 'Half of it is a crypt and half of it is a taxi stand. The middle is an argument.',
+    map: [
+      '.............===========',
+      '.............======FF===',
+      '............======FFFF==',
+      '............======FFFFF=',
+      '...........========FFF==',
+      '....,......=============',
+      '...,,.....==============',
+      '..........==============',
+      '.........====xx=========',
+      '........====xxxx========',
+      '........=====xx=========',
+      '.......================,',
+      '..PPP..===============,,',
+      '.PPPPP================,=',
+      '.PPPPP================..',
+      '..PPP=================..',
+      '.....=================..',
+    ],
+    props: [
+      at('rift', 13, 9), at('pillar-carved', 3, 2), at('pillar', 7, 5), at('coffin', 1, 7), at('wall-broken', 5, 1), at('wall-cracked', 8, 8, 1), at('rubble', 6, 10), at('candles', 4, 3), at('headstone', 2, 10), at('taxi', 14, 3, 0), at('sedan', 20, 7, 1, { tint: '#6b7f94' }), at('streetlight', 17, 6), at('streetlight', 12, 13), at('barrier', 17, 11), at('dumpster', 14, 14),
+      at('cardboard-box', 19, 13), at('pylon', 11, 6), at('hydrant', 21, 10), at('slab', 9, 1), at('bones', 5, 7), at('lantern', 6, 3), at('grave', 0, 4), at('trash', 15, 7),
+    ],
+    lamps: [lamp(14, 9.5, '#c05cff', 3, 2.4), lamp(17.5, 6.5, '#ffd9a0', 4.4), lamp(12.5, 13.5, '#ffd9a0', 4.4), lamp(4.5, 3.5, '#ffb866', 1.4), lamp(6, 3, '#ffb866', 1.2, 0.8)],
+  },
+};
+
+const TERRAIN: Record<string, Terrain> = { ',': 'rubble', '"': 'undergrowth', '~': 'water' };
+
+export function buildGrid(s: Scene): Grid {
+  const g = new Grid(s.map[0]!.length, s.map.length);
+  s.map.forEach((row, y) => [...row].forEach((ch, x) => {
+    const c = g.at({ x, y })!;
+    if (ch === '#') { c.blocked = true; c.sight = true; }
+    if (ch === 'x') c.blocked = true;
+    const t = TERRAIN[ch];
+    if (t) c.difficult = t;
+  }));
+  for (const p of s.props) {
+    const kind = propDef(p.prop).kind;
+    if (kind === 'deco') continue;
+    const [w, h] = footprintOf(p);
+    for (let y = p.y; y < p.y + h; y++) for (let x = p.x; x < p.x + w; x++) {
+      const c = g.at({ x, y });
+      if (!c) throw new Error(`${s.id}: ${p.prop} at ${p.x},${p.y} hangs off the map`);
+      c.blocked = true;
+      if (kind === 'solid') c.sight = true; else c.cover = true;
+    }
+  }
+  return g;
+}
+
+export function spawnPoints(s: Scene, mark: 'P' | 'F'): Pt[] {
+  const g = buildGrid(s);
+  return s.map.flatMap((row, y) => [...row].flatMap((ch, x) => (ch === mark && g.open({ x, y }) ? [{ x, y }] : [])));
+}
+
+/** Seats bodies on their spawn marks, biggest first, spread out, without overlap. */
+export function seat(s: Scene, mark: 'P' | 'F', spaces: number[], random: () => number): Pt[] {
+  const g = buildGrid(s), taken = new Set<string>(), marks = spawnPoints(s, mark);
+  const spots: Pt[] = [];
+  const cellsOf = (p: Pt, n: number) => Array.from({ length: n * n }, (_, i) => ({ x: p.x + (i % n), y: p.y + Math.floor(i / n) }));
+  const center = { x: marks.reduce((t, p) => t + p.x, 0) / marks.length, y: marks.reduce((t, p) => t + p.y, 0) / marks.length };
+  const nearby = g.cells.map((_, i) => ({ x: i % g.w, y: Math.floor(i / g.w) })).sort((a, b) => Math.hypot(a.x - center.x, a.y - center.y) - Math.hypot(b.x - center.x, b.y - center.y));
+  const order = spaces.map((n, i) => ({ n, i })).sort((a, b) => b.n - a.n);
+  const shuffled = marks.map((p) => ({ p, r: random() })).sort((a, b) => a.r - b.r).map((x) => x.p);
+  for (const { n, i } of order) {
+    const spot = [...shuffled, ...nearby].find((p) => cellsOf(p, n).every((c) => g.open(c) && !taken.has(key(c))));
+    if (!spot) throw new Error(`${s.id} has no room`);
+    for (const c of cellsOf(spot, n)) taken.add(key(c));
+    spots[i] = spot;
+  }
+  return spots;
+}
+
+export const lightingFor = (s: Scene, time: TimeOfDay): Lighting => ({ dim: !!s.dark || (!s.indoor && time === 'night'), lamps: s.lamps.map((l) => ({ x: Math.floor(l.x), y: Math.floor(l.y) })) });

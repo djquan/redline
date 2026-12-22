@@ -1,0 +1,38 @@
+import * as THREE from 'three';
+import { loadModel } from './assets';
+
+const FILES: Record<string, [path: string, scale?: number]> = {
+  sword: ['sword_1handed'], shortsword: ['sword_1handed', 0.75], greatsword: ['sword_2handed'], axe: ['axe_1handed'], greataxe: ['axe_2handed'], dagger: ['dagger'], staff: ['staff'], crossbow: ['crossbow_2handed'], wand: ['wand'],
+  buckler: ['shield_round', 0.65], 'wooden-shield': ['shield_round'], 'steel-shield': ['shield_badge', 1.1],
+};
+const wood = new THREE.MeshStandardMaterial({ color: '#6b4629', roughness: 0.8 });
+const steel = new THREE.MeshStandardMaterial({ color: '#aeb4bd', roughness: 0.35, metalness: 0.6 });
+const bone = new THREE.MeshStandardMaterial({ color: '#d9d2bd', roughness: 0.8 });
+const gold = new THREE.MeshStandardMaterial({ color: '#c79a3a', roughness: 0.4, metalness: 0.6 });
+
+type Part = [geometry: THREE.BufferGeometry, material: THREE.Material, y: number, rx?: number, x?: number];
+const rod = (r: number, h: number) => new THREE.CylinderGeometry(r, r, h, 8);
+/** Weapons without a CC0 model. Grips sit at the origin and blades point up, like the kit's. */
+const SHAPES: Record<string, () => Part[]> = {
+  club: () => [[new THREE.CylinderGeometry(0.15, 0.07, 1.3, 8), wood, 0.4]],
+  mace: () => [[rod(0.05, 1.1), wood, 0.3], [new THREE.IcosahedronGeometry(0.2, 0), steel, 0.95]],
+  hammer: () => [[rod(0.05, 1.2), wood, 0.35], [new THREE.BoxGeometry(0.62, 0.28, 0.28), steel, 0.95]],
+  maul: () => [[rod(0.06, 2), wood, 0.5], [new THREE.BoxGeometry(0.9, 0.42, 0.42), steel, 1.5]],
+  spear: () => [[rod(0.045, 2.5), wood, 0.4], [new THREE.ConeGeometry(0.11, 0.42, 6), steel, 1.85]],
+  glaive: () => [[rod(0.05, 2.3), wood, 0.3], [new THREE.BoxGeometry(0.22, 0.95, 0.05), steel, 1.85]],
+  rapier: () => [[rod(0.03, 1.5), steel, 0.85], [new THREE.TorusGeometry(0.13, 0.03, 6, 12), gold, 0.12, Math.PI / 2], [rod(0.04, 0.3), wood, -0.05]],
+  'bone-blade': () => [[new THREE.CylinderGeometry(0.03, 0.11, 1.4, 5), bone, 0.6]],
+  bow: () => [[new THREE.TorusGeometry(0.85, 0.04, 6, 18, Math.PI * 0.9), wood, 0, 0], [rod(0.008, 1.68), bone, 0, 0, 0.13]],
+  bomb: () => [[new THREE.SphereGeometry(0.16, 10, 8), new THREE.MeshStandardMaterial({ color: '#d5672a', emissive: '#d5672a', emissiveIntensity: 0.5 }), 0]],
+};
+
+export async function buildGear(model: string): Promise<THREE.Object3D | null> {
+  const file = FILES[model];
+  if (file) { const g = await loadModel(`adventurers/${file[0]}`); g.scale.setScalar(file[1] ?? 1); return g; }
+  const parts = SHAPES[model]?.();
+  if (!parts) return null;
+  const g = new THREE.Group();
+  for (const [geometry, material, y, rx = 0, x = 0] of parts) { const m = new THREE.Mesh(geometry, material); m.position.set(x, y, 0); m.rotation.x = rx; m.castShadow = true; g.add(m); }
+  if (model === 'bow') { g.rotation.z = -Math.PI * 0.45; const outer = new THREE.Group(); outer.add(g); return outer; }
+  return g;
+}

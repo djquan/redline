@@ -1,0 +1,40 @@
+/**
+ * What a prop does to the squares under it.
+ * solid: blocks movement and sight. low: blocks movement, gives cover. post: a thin blocker with cover. deco: walk right over it.
+ */
+export type PropKind = 'solid' | 'low' | 'post' | 'deco';
+export interface PropDef { model?: string; build?: string; foot: [w: number, h: number]; kind: PropKind; scale?: number; tall?: boolean; lift?: number; turn?: number }
+
+const m = (model: string, w: number, h: number, kind: PropKind, o: Partial<PropDef> = {}): PropDef => ({ model, foot: [w, h], kind, ...o });
+const b = (build: string, w: number, h: number, kind: PropKind, o: Partial<PropDef> = {}): PropDef => ({ build, foot: [w, h], kind, ...o });
+const CITY = 5;
+
+export const PROPS = {
+  barrel: m('dungeon/barrel_large', 1, 1, 'low'), 'barrel-stack': m('dungeon/barrel_small_stack', 1, 1, 'low'), keg: m('dungeon/keg', 1, 1, 'low'), kegs: m('dungeon/keg_decorated', 2, 1, 'low'),
+  box: m('dungeon/box_large', 1, 1, 'low'), crates: m('dungeon/crates_stacked', 1, 1, 'low', { scale: 0.9 }), 'table-long': m('dungeon/table_long_decorated_A', 1, 2, 'low'), 'table-bare': m('dungeon/table_long', 1, 2, 'low'),
+  table: m('dungeon/table_medium_decorated_A', 1, 1, 'low'), chair: m('dungeon/chair', 1, 1, 'deco'), stool: m('dungeon/stool', 1, 1, 'deco'), pillar: m('dungeon/pillar', 1, 1, 'solid', { tall: true }), 'pillar-carved': m('dungeon/pillar_decorated', 1, 1, 'solid', { tall: true }),
+  chest: m('dungeon/chest', 1, 1, 'low'), 'chest-gold': m('dungeon/chest_gold', 1, 1, 'low'), shelves: m('dungeon/shelves', 1, 1, 'low'), rubble: m('dungeon/rubble_half', 2, 1, 'low', { scale: 0.62 }), 'rubble-heap': m('dungeon/rubble_large', 3, 1, 'low', { scale: 0.7 }),
+  barrier: m('dungeon/barrier', 2, 1, 'low'), candles: m('dungeon/candle_triple', 1, 1, 'deco'), coins: m('dungeon/coin_stack_large', 1, 1, 'deco', { scale: 0.7 }), bed: m('dungeon/bed_decorated', 1, 2, 'low', { scale: 0.8 }), trunk: m('dungeon/trunk_large_A', 1, 1, 'low'),
+  'wall-broken': m('dungeon/wall_broken', 2, 1, 'solid', { tall: true }), 'wall-cracked': m('dungeon/wall_cracked', 2, 1, 'solid', { tall: true }), 'wall-window': m('dungeon/wall_archedwindow_open', 2, 1, 'solid', { tall: true }), 'wall-stub': m('dungeon/wall_half', 1, 1, 'solid', { tall: true }),
+  couch: m('furniture/couch', 2, 1, 'low'), armchair: m('furniture/armchair', 1, 1, 'low'), rug: m('furniture/rug_rectangle_A', 2, 1, 'deco', { scale: 1.3 }), 'rug-oval': m('furniture/rug_oval_A', 2, 1, 'deco', { scale: 1.4 }), lamp: m('furniture/lamp_standing', 1, 1, 'post', { scale: 1.2 }),
+  arch: m('halloween/arch', 2, 1, 'deco', { tall: true }), bench: m('halloween/bench', 1, 1, 'low'), bones: m('halloween/bone_A', 1, 1, 'deco'), ribcage: m('halloween/ribcage', 1, 1, 'deco'), coffin: m('halloween/coffin', 1, 2, 'low', { scale: 0.85 }), 'coffin-dressed': m('halloween/coffin_decorated', 1, 2, 'low', { scale: 0.85 }),
+  crypt: m('halloween/crypt', 3, 4, 'solid', { tall: true }), fence: m('halloween/fence', 2, 1, 'low'), 'fence-broken': m('halloween/fence_broken', 2, 1, 'deco'), grave: m('halloween/grave_A', 1, 1, 'low'), 'grave-broken': m('halloween/grave_A_destroyed', 1, 1, 'low'), headstone: m('halloween/gravestone', 1, 1, 'low'),
+  'lantern-post': m('halloween/post_lantern', 1, 1, 'post'), lantern: m('halloween/lantern_standing', 1, 1, 'deco'), shrine: m('halloween/shrine_candles', 1, 1, 'low'), 'skull-candle': m('halloween/skull_candle', 1, 1, 'deco'), 'skull-post': m('halloween/post_skull', 1, 1, 'post'),
+  'dead-tree': m('halloween/tree_dead_large', 1, 1, 'post', { tall: true }), pine: m('halloween/tree_pine_orange_large', 1, 1, 'post', { tall: true }), 'pine-small': m('halloween/tree_pine_orange_medium', 1, 1, 'post', { tall: true }), 'pine-gold': m('halloween/tree_pine_yellow_large', 1, 1, 'post', { tall: true }), 'pine-gold-small': m('halloween/tree_pine_yellow_medium', 1, 1, 'post', { tall: true }),
+  sedan: m('city/car_sedan', 1, 2, 'low', { scale: CITY }), taxi: m('city/car_taxi', 1, 2, 'low', { scale: CITY }), police: m('city/car_police', 1, 2, 'low', { scale: CITY }), hatchback: m('city/car_hatchback', 1, 2, 'low', { scale: CITY }), wagon: m('city/car_stationwagon', 1, 2, 'low', { scale: CITY }),
+  streetlight: m('city/streetlight', 1, 1, 'post', { scale: CITY }), 'traffic-light': m('city/trafficlight_A', 1, 1, 'post', { scale: CITY }), 'park-bench': m('city/bench', 1, 1, 'low', { scale: CITY }), bush: m('city/bush', 1, 1, 'low', { scale: 6 }), dumpster: m('city/dumpster', 2, 1, 'low', { scale: CITY }), hydrant: m('city/firehydrant', 1, 1, 'post', { scale: CITY }), trash: m('city/trash_A', 1, 1, 'deco', { scale: CITY }), litter: m('city/trash_B', 1, 1, 'deco', { scale: CITY }), 'cardboard-box': m('city/box_A', 1, 1, 'low', { scale: CITY }),
+  'tower-a': m('city/building_C_withoutBase', 4, 4, 'solid', { scale: 6 }), 'tower-b': m('city/building_E_withoutBase', 6, 4, 'solid', { scale: 6 }), 'tower-c': m('city/building_H_withoutBase', 6, 4, 'solid', { scale: 6 }),
+
+  bar: b('bar', 6, 1, 'low'), hearth: b('hearth', 2, 1, 'solid'), pylon: b('pylon', 1, 1, 'solid', { tall: true }), 'granite-bench': b('granite-bench', 2, 1, 'low'), faregate: b('faregate', 1, 1, 'low'), escalator: b('escalator', 3, 5, 'solid', { tall: true }), train: b('train', 24, 3, 'solid'), vault: b('vault', 1, 1, 'deco'),
+  obelisk: b('obelisk', 3, 3, 'solid'), rowhouse: b('rowhouse', 4, 3, 'solid'), rift: b('rift', 1, 1, 'deco'), memorial: b('memorial', 12, 6, 'solid'), plinth: b('plinth', 1, 1, 'low'), kiosk: b('kiosk', 2, 1, 'solid', { tall: true }), slab: b('slab', 3, 2, 'deco'), bollard: b('bollard', 1, 1, 'post'),
+} satisfies Record<string, PropDef>;
+export type PropId = keyof typeof PROPS;
+export const propDef = (id: PropId): PropDef => PROPS[id];
+
+/** `x`, `y` is the low corner in squares. `turn` is quarter turns, which swap the footprint. */
+export interface Placed { prop: PropId; x: number; y: number; turn?: 0 | 1 | 2 | 3; scale?: number; tint?: string; variant?: number }
+
+export function footprintOf(p: Placed): [number, number] {
+  const [w, h] = propDef(p.prop).foot;
+  return (p.turn ?? 0) % 2 ? [h, w] : [w, h];
+}
