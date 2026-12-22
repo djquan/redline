@@ -1,4 +1,4 @@
-import { enter, expect, open, test } from './play';
+import { enter, expect, open, playFight, test } from './play';
 
 const KEY = 'redline.save.v1';
 const fighting = { timeout: 60_000 };
@@ -65,4 +65,27 @@ test('a save moves to another browser as a file, and a wrong file changes nothin
   await other.getByRole('button', { name: /^Settings/ }).click();
   await expect(other.getByRole('button', { name: 'Quick' })).toHaveAttribute('aria-pressed', 'true');
   await other.context().close();
+});
+
+test('closing the page in a story fight comes back to that fight, and winning it carries the story on', async ({ page }) => {
+  await open(page);
+  await page.evaluate((k) => { const s = JSON.parse(localStorage.getItem(k)!); s.chapter = 'crypt'; localStorage.setItem(k, JSON.stringify(s)); }, KEY);
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).click();
+  const end = page.locator('.end:visible'), talk = page.locator('.dialogue:visible');
+  const toFight = async () => { for (let i = 0; i < 20; i++) { await end.or(talk).first().waitFor(fighting); if (await end.count()) return; await page.locator('.dialogue .choices button').last().click(); await page.waitForTimeout(60); } throw new Error('No fight'); };
+  await toFight();
+  await expect(page.locator('.goal')).toHaveText('Stop the Conductor');
+  await page.keyboard.press('e');
+  await expect.poll(() => page.evaluate(() => window.redline.battle!.line.answers.length)).toBeGreaterThan(0);
+  await expect(end).toBeVisible(fighting);
+  const facts = () => page.evaluate(() => { const { e } = window.redline.battle!; return [e.round, e.active!.id, ...e.creatures.map((c) => [c.name, c.hp, c.pos.x, c.pos.y])]; });
+  const before = await facts();
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).click();
+  await expect(end).toBeVisible(fighting);
+  expect(await facts()).toEqual(before);
+  await page.evaluate(() => { const c = window.redline.battle!.e.get('foe-0'); c.hp = 1; c.ac = 1; });
+  await playFight(page);
+  await expect(talk).toContainText('The Conductor falls', fighting);
 });
