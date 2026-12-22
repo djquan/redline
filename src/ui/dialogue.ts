@@ -1,9 +1,20 @@
 import type { Creature } from '../rules/creature';
 import { type Rng, degreeOf, rollDie } from '../rules/core';
 import { odds } from '../rules/actions';
+import { bestAt } from '../game/aboard';
 import type { Choice, Chosen, Speaker } from '../story/director';
 import { face, h, percent, signed } from './dom';
 import { titleCase } from './sheet';
+
+/** A thing to say or do, with who would roll for it and how likely it is to work. */
+export function choice(c: Choice, party: Creature[], go: () => void, cost = ''): HTMLButtonElement {
+  const by = c.check && bestAt(c, party), bonus = by ? by.skills[c.check!.skill] : 0, [crit, hit] = by ? odds(bonus, c.check!.dc) : [0, 0];
+  const terms = by ? `${titleCase(c.check!.skill)}, ${by.name} ${signed(bonus)}, ${percent(crit + hit)}` : cost;
+  return h('button', { 'data-choice': c.id, onclick: go }, terms && h('em', {}, terms), h('span', {}, c.text));
+}
+
+/** How a roll went, with the arithmetic. */
+export const rolled = (by: Creature, { skill, dc }: NonNullable<Choice['check']>, die: number, passed: boolean) => `${by.name} rolls ${titleCase(skill)}: ${die} ${signed(by.skills[skill])} = ${die + by.skills[skill]} against ${dc}. ${passed ? 'Success' : 'Failure'}.`;
 
 /** The conversation panel. Skill checks go to whoever in the party is best at them. */
 export class Dialogue {
@@ -25,14 +36,10 @@ export class Dialogue {
   }
 
   async choose(who: Speaker | null, line: string, choices: Choice[], party: Creature[]): Promise<{ chosen: Chosen; note?: string }> {
-    const best = (c: Choice) => party.reduce((a, b) => (b.skills[c.check!.skill] > a.skills[c.check!.skill] ? b : a));
-    const picked = await new Promise<Choice>((r) => this.show(who, line, choices.map((c) => {
-      const by = c.check && best(c), bonus = by ? by.skills[c.check!.skill] : 0, [crit, hit] = by ? odds(bonus, c.check!.dc) : [0, 0];
-      return h('button', { 'data-choice': c.id, onclick: () => r(c) }, by && h('em', {}, `${titleCase(c.check!.skill)}, ${by.name} ${signed(bonus)}, ${percent(crit + hit)}`), h('span', {}, c.text));
-    })));
+    const picked = await new Promise<Choice>((r) => this.show(who, line, choices.map((c) => choice(c, party, () => r(c)))));
     this.close();
     if (!picked.check) return { chosen: { id: picked.id } };
-    const by = best(picked), die = rollDie(this.rng, 20), total = die + by.skills[picked.check.skill], passed = degreeOf(die, total, picked.check.dc) >= 2;
-    return { chosen: { id: picked.id, passed, by }, note: `${by.name} rolls ${titleCase(picked.check.skill)}: ${die} ${signed(by.skills[picked.check.skill])} = ${total} against ${picked.check.dc}. ${passed ? `Success. ${by.name} gains a Hero Point.` : 'Failure.'}` };
+    const by = bestAt(picked, party), die = rollDie(this.rng, 20), passed = degreeOf(die, die + by.skills[picked.check.skill], picked.check.dc) >= 2;
+    return { chosen: { id: picked.id, passed, by }, note: `${rolled(by, picked.check, die, passed)}${passed ? ` ${by.name} gains a Hero Point.` : ''}` };
   }
 }

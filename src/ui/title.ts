@@ -12,5 +12,5 @@ export function title(a: TitleActions): HTMLElement {
       a.chapter ? stop('Continue', a.chapter, () => a.story(false)) : null,
       stop(a.chapter ? 'Start over' : 'Begin the story', 'A bell is ringing with no rope on it', () => a.story(true)),
       stop('Last Train', a.line, a.ride),
-      stop('Sandbox', 'Pick a place, pick a fight', a.sandbox), stop('Party', 'Four heroes, yours to build', a.party), stop('Settings', 'Speed, detail, reactions', a.settings), stop('Credits', 'Rules, models, licenses', a.credits)));
+      stop('Sandbox', 'Pick a place, pick a fight', a.sandbox), stop('Party', 'Four heroes, yours to build', a.party), stop('Settings', 'Difficulty, speed, sound', a.settings), stop('Credits', 'Rules, models, licenses', a.credits)));
 }

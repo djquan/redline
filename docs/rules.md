@@ -20,6 +20,7 @@ Three actions and a reaction, the multiple attack penalty, four degrees of succe
 | Leaders and holding out | Some fights end when a leader falls or a round count is reached | Same reason |
 | Mercy in round one | Foes prefer a fresh target over a hurt hero who hasn't acted yet | Nobody should drop before their first turn |
 | Twists on the line | Dead lamps, a wet floor (DC 15 Reflex or fall), loose wires (2d6 electricity to anyone shoved onto one, no save), or a busker (+1 to hit and damage for everyone) | Makes each stop play differently |
+| Difficulty | Gentle and Merciless move every foe’s AC, saves, DCs, Perception, and accuracy by 1 and its Hit Points by a quarter. By the book changes nothing | The published weak and elite adjustments swing a level 1 fight too far |
 | Ammunition | Not counted | Bookkeeping |
 | Battle Medicine | Once per target per fight, not per day | Follows the daily limit rule |
 | Creature diseases | No effect during a fight | They play out over days |

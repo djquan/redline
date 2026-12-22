@@ -79,6 +79,8 @@ export class Stage {
   private tremor = 0;
   private readonly slick = new THREE.InstancedMesh(new THREE.PlaneGeometry(UNIT * 1.2, UNIT * 1.2).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: puddleTexture(), transparent: true, depthWrite: false }), SLICK_MOST);
   private readonly wires = new THREE.Group();
+  private readonly track = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ff3b52', transparent: true, depthWrite: false }));
+  private readonly rails = [-0.5, 0.5].map((z) => { const r = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.07).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ff5b6e', transparent: true, depthWrite: false, toneMapped: false })); r.position.set(0, 0.03, z); r.renderOrder = 3; return r; });
   private readonly still = matchMedia('(prefers-reduced-motion: reduce)');
   private generation = 0;
 
@@ -90,7 +92,8 @@ export class Stage {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     host.append(this.renderer.domElement, this.overlay);
     this.overlay.className = 'stage-overlay';
-    this.world.add(this.set, this.effects.root, this.wires);
+    this.track.renderOrder = 1; this.track.visible = false; this.track.add(...this.rails);
+    this.world.add(this.set, this.effects.root, this.wires, this.track);
     for (const t of Object.keys(TINTS) as Tint[]) {
       const [color, opacity] = TINTS[t];
       const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(UNIT * 0.93, UNIT * 0.93).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, toneMapped: false }), 600);
@@ -189,7 +192,7 @@ export class Stage {
     for (const u of this.units.values()) release(u.actor.root);
     release(this.set);
     for (const id of [...this.units.keys()]) this.removeUnit(id);
-    this.clearMarkers(); this.set.clear(); this.talls = []; this.flicker = []; this.movers = []; this.paint({}); this.slicken([]); this.wire([]);
+    this.clearMarkers(); this.set.clear(); this.talls = []; this.flicker = []; this.movers = []; this.paint({}); this.slicken([]); this.wire([]); this.track.visible = false;
     this.overlay.replaceChildren(); this.tactical(false);
   }
 
@@ -277,6 +280,13 @@ export class Stage {
       coil.add(end, tip, glow, arcs); coil.position.set((p.x + 0.5) * UNIT, 0, (p.y + 0.5) * UNIT); coil.rotation.y = p.x * 2.4 + p.y;
       this.wires.add(coil);
     }
+  }
+
+  /** Lights the lane an express is about to come down, or puts it out. */
+  light(row: number | null, rows: number, width: number) {
+    this.track.visible = row !== null;
+    if (row === null) return;
+    this.track.scale.set(width * UNIT, 1, rows * UNIT); this.track.position.set((width * UNIT) / 2, 0.042, (row + rows / 2) * UNIT);
   }
 
   /** Runs for the far edge and is gone. */
@@ -535,6 +545,7 @@ export class Stage {
     }
     for (const m of this.markers) { const p = this.project(m.at.clone()), half = m.el.offsetWidth / 2 + 14, x = Math.max(half, Math.min(this.host.clientWidth - half, p.x)), y = Math.max(76, Math.min(this.host.clientHeight - 20, p.y)); m.el.classList.toggle('away', x !== p.x || y !== p.y); m.el.style.setProperty('--way', `${Math.atan2(p.y - y, p.x - x).toFixed(2)}rad`); m.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`; }
     this.wires.children.forEach((w, i) => { const glow = w.getObjectByName('glow') as THREE.Mesh<THREE.BufferGeometry, THREE.Material>; const spit = this.still.matches ? 0 : Math.max(0, Math.sin(t * 5 + i * 2) * Math.sin(t * 13 + i)); glow.material.opacity = 0.4 + spit * 0.4; w.getObjectByName('arcs')!.children.forEach((a, k) => { a.visible = this.still.matches ? k === 0 : Math.floor(t * 11 + i * 3) % 6 === k; }); });
+    if (!this.still.matches) this.track.material.opacity = 0.28 + Math.sin(t * 5) * 0.1;
     for (const f of this.flicker) f.light.intensity = f.base * (0.93 + Math.sin(t * 7 + f.seed) * 0.04 + Math.sin(t * 17 + f.seed * 3) * 0.03);
     for (const m of this.movers) { if (m.o.name === 'flame') m.o.scale.y = 0.85 + Math.sin(t * 13 + m.seed * 2) * 0.22; else if (m.o.name === 'tear') m.o.scale.set(1 + Math.sin(t * 2.1 + m.seed) * 0.09, 1 + Math.sin(t * 1.3 + m.seed) * 0.03, 1); else { m.o.position.y = m.y + Math.sin(t * 0.8 + m.seed) * 0.22; m.o.rotation.y = t * 0.12 + m.seed; } }
     this.fadeTalls(dt);

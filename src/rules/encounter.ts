@@ -25,6 +25,9 @@ export type GameEvent =
   | { t: 'revived'; id: string }
   | { t: 'arrive'; id: string }
   | { t: 'fled'; id: string }
+  /** A train is called down a lane, and then it comes. */
+  | { t: 'called'; id: string; row: number }
+  | { t: 'express'; row: number }
   | { t: 'pose'; id: string; pose: 'block' | 'interact' | 'cheer' | 'taunt' | 'throw' }
   | { t: 'over'; winner: 'party' | 'foe' };
 
@@ -45,6 +48,9 @@ export interface Lighting { dim: boolean; lamps: Pt[] }
 export type Goal = { kind: 'slay' } | { kind: 'leader'; id: string } | { kind: 'hold'; rounds: number };
 interface Terms { goal?: Goal; late?: { c: Creature; round: number }[] }
 
+/** How many rows an express takes up. */
+export const LANE = 3;
+
 export class Encounter {
   round = 0;
   order: Creature[] = [];
@@ -53,6 +59,8 @@ export class Encounter {
   grease: { cells: Set<string>; dc: number }[] = [];
   /** Squares with a live cable in them. */
   wires: Pt[] = [];
+  /** The top row of the lane an express is about to come down. */
+  express: number | null = null;
   /** Where the busker is standing, if there is one. */
   pitch: Pt | null = null;
   private taken = new Set<string>();
@@ -641,7 +649,7 @@ export class Encounter {
     for (let i = 1; i < path.length; i++) {
       if (!o.step && !o.forced) {
         yield* this.provoke(c, i === 1 ? 'moves' : 'moves on');
-        if (!canAct(c) || condition(c, 'grabbed')) return;
+        if (!canAct(c) || condition(c, 'grabbed')) { yield* this.backOut(c, path.slice(0, i)); return; }
       }
       const from = c.pos, to = path[i]!;
       c.pos = to;
@@ -654,6 +662,15 @@ export class Encounter {
         if (condition(c, 'prone') && !occupied) return;
       }
     }
+  }
+
+  /** Somebody stopped halfway through a friend's square ends up in the last one they had to themselves. */
+  private *backOut(c: Creature, path: Pt[]): Flow {
+    if (c.dead) return;
+    const to = path.reverse().find((p) => !this.cells(c, p).some((q) => this.occupant(q, c)));
+    if (!to || key(to) === key(c.pos)) return;
+    c.pos = to;
+    yield { event: { t: 'step', id: c.id, to, kind: 'forced' } };
   }
 
   /** The slippery patch someone would step onto between these two squares. */
@@ -773,6 +790,7 @@ export class Encounter {
       if (r.degree >= 2) { this.drop(c, 'asleep'); yield this.log(`${c.name} jolts awake`, 'info', r.detail); }
     }
     if (!canAct(c)) { yield* this.endTurn(c); return true; }
+    if (has(c, 'conducts')) { yield* this.conduct(c); if (this.winner) return true; }
 
     const stunned = condition(c, 'stunned');
     const lost = Math.min(3, stunned);
@@ -807,6 +825,34 @@ export class Encounter {
     }
     if (!c.dead && !this.winner) yield* this.endTurn(c);
     return true;
+  }
+
+  /** Whether somebody standing at `at` is in the way of the express. */
+  inLane(c: Creature, at = c.pos) { return this.express !== null && !has(c, 'conducts') && this.cells(c, at).some((p) => p.y >= this.express! && p.y < this.express! + LANE); }
+  lane(): Pt[] { return this.express === null ? [] : Array.from({ length: LANE * this.grid.w }, (_, i) => ({ x: i % this.grid.w, y: this.express! + Math.floor(i / this.grid.w) })); }
+
+  /** One turn the lane lights up, the next the train comes. Everybody gets a turn in between to stand clear. */
+  private *conduct(c: Creature): Flow {
+    if (this.express === null) {
+      const heroes = this.enemies(c), open = (y: number) => Array.from({ length: this.grid.w }, (_, x) => ({ x, y })).filter((p) => this.grid.open(p)).length * 2 >= this.grid.w;
+      const rows = Array.from({ length: this.grid.h - LANE + 1 }, (_, y) => y).filter((y) => Array.from({ length: LANE }, (_, i) => y + i).every(open));
+      const caught = (row: number) => { this.express = row; return heroes.filter((x) => this.inLane(x)).length; };
+      const scores = rows.map((row) => ({ row, n: caught(row) }));
+      this.express = scores.length ? scores.reduce((a, b) => (b.n > a.n ? b : a)).row : null;
+      if (this.express === null) return;
+      yield { event: { t: 'called', id: c.id, row: this.express } };
+      yield this.log(`${c.name} calls an express down the lit lane. It comes on their next turn`, 'bad');
+      return;
+    }
+    const hit = this.creatures.filter((x) => alive(x) && this.inLane(x)), row = this.express, rolled = rollDice(this.rng, '2d8');
+    yield { event: { t: 'express', row } };
+    yield this.log(hit.length ? 'The express comes through, and the pillars don’t slow it down' : 'The express comes through, and nobody is standing in its way', hit.length ? 'bad' : 'good');
+    this.express = null;
+    for (const x of hit) {
+      const degree = yield* this.save(x, 'ref', c.classDc, []);
+      yield* this.harm(x, [{ amount: Math.floor(rolled * [2, 1, 0.5, 0][degree]!), type: 'bludgeoning', label: 'the express' }], c);
+    }
+    this.checkOver();
   }
 
   private *compelled(c: Creature): Flow {

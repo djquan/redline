@@ -10,11 +10,12 @@ export const SKILLS = {
 } as const satisfies Record<string, Ability>;
 export type Skill = keyof typeof SKILLS;
 export const SKILL_IDS = Object.keys(SKILLS) as Skill[];
-/** What each skill is good for in this game. One that isn't listed does nothing yet. */
-export const SKILL_USES: Partial<Record<Skill, string>> = {
-  acrobatics: 'Tumble past foes, and slip out of a grab.', athletics: 'Trip, Shove, and Grapple.', deception: 'Feint in a fight, and bluff in the story.', diplomacy: 'Talk people round in the story.',
-  intimidation: 'Frighten foes, and lean on people in the story.', medicine: 'Battle Medicine, and tending people in the story.', nature: 'Comes up in the story.', occultism: 'Comes up in the story.',
-  performance: 'Keeps a maestro’s song going.', religion: 'Comes up in the story.', society: 'Comes up in the story.', stealth: 'Hide behind cover, then strike.',
+/** What each skill is good for in this game. */
+export const SKILL_USES: Record<Skill, string> = {
+  acrobatics: 'Tumble past foes, slip out of a grab, and squeeze under trains.', arcana: 'Read and finish magic on the train.', athletics: 'Trip, Shove, Grapple, and take doors off.', crafting: 'Mend things on the train.',
+  deception: 'Feint in a fight, and bluff in the story and on the train.', diplomacy: 'Talk people round in the story and on the train.', intimidation: 'Frighten foes, and lean on people in the story.', medicine: 'Battle Medicine, and tending people between fights.',
+  nature: 'Comes up in the story and on the train.', occultism: 'Comes up in the story and on the train.', performance: 'Keeps a maestro’s song going, and wins over an audience.', religion: 'Comes up in the story and on the train.',
+  society: 'Comes up in the story and on the train.', stealth: 'Hide behind cover, then strike.', survival: 'Follow a trail on the train.', thievery: 'Locks and card games on the train.',
 };
 
 export type Save = 'fort' | 'ref' | 'will';

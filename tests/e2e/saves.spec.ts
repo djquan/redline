@@ -156,6 +156,7 @@ test('a move that got somebody hit can’t be taken back', async ({ page }) => {
 test('a sandbox fight doesn’t cost you the one you left on the train', async ({ page }) => {
   await open(page);
   await page.getByRole('button', { name: /^Last Train/ }).click();
+  await page.getByRole('button', { name: 'Leave it' }).click();
   await page.locator('.ticket').first().click();
   await expect(page.locator('.end:visible')).toBeVisible(fighting);
   const plan = () => page.evaluate((k) => JSON.parse(localStorage.getItem(k)!).fights.run.plan.seed as number, KEY), before = await plan();
@@ -164,4 +165,21 @@ test('a sandbox fight doesn’t cost you the one you left on the train', async (
   await page.getByRole('button', { name: 'Fight', exact: true }).click();
   await expect(page.locator('.end:visible')).toBeVisible(fighting);
   expect(await plan()).toBe(before);
+});
+
+test('difficulty changes the next fight and leaves one already going alone', async ({ page }) => {
+  await open(page);
+  const pick = async (name: string) => { await page.getByRole('button', { name: /^Settings/ }).click(); await page.getByRole('button', { name, exact: true }).click(); await page.getByRole('button', { name: 'Done' }).click(); };
+  const fight = async () => { await page.getByRole('button', { name: /^Sandbox/ }).click(); await page.getByRole('button', { name: 'Fight', exact: true }).click(); await expect(page.locator('.end:visible')).toBeVisible(fighting); };
+  const health = () => page.evaluate(() => window.redline.battle!.e.creatures.filter((c) => c.side === 'foe').map((c) => c.maxHp));
+  await fight();
+  const book = await health();
+  await page.reload();
+  await pick('Merciless');
+  await page.getByRole('button', { name: /^Back to the fight/ }).click();
+  await expect(page.locator('.end:visible')).toBeVisible(fighting);
+  expect(await health()).toEqual(book);
+  await page.getByRole('button', { name: 'Leave fight' }).click();
+  await page.getByRole('button', { name: 'Start the fight over' }).click();
+  await expect.poll(health, { timeout: 30_000 }).toEqual(book.map((hp) => Math.round(hp * 1.25)));
 });

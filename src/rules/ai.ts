@@ -19,8 +19,18 @@ function value(e: Encounter, c: Creature, target: Creature, expected: number): n
   return (Math.min(expected, target.hp) + share * 5 + focus + head) * (spared(e, c, target) ? MERCY : 1);
 }
 
-/** Picks the best next action for either side by expected value per action. */
+/** The best next action for either side, unless it would leave them standing in front of a train. */
 export function decide(e: Encounter, c: Creature): Command {
+  const command = choose(e, c), actions = actionsFor(e, c), stride = actions.find((a) => a.id === 'stride' && !a.blocked);
+  if (e.express === null || c.traits.includes('mindless')) return command;
+  const left = command.action === 'end' ? 0 : c.turn.actions - (actions.find((a) => a.id === command.action)?.cost ?? 0), moves = command.action === 'stride' || command.action === 'step';
+  if (left > 0 || !e.inLane(c, (moves && command.target?.point) || c.pos)) return command;
+  const out = stride && [...e.walks(c, e.speed(c)).values()].filter((w) => w.cost > 0 && !e.inLane(c, w.path.at(-1)!)).sort((p, q) => p.cost - q.cost)[0];
+  return e.inLane(c) ? (out ? { action: 'stride', target: { point: out.path.at(-1)! } } : command) : { action: 'end' };
+}
+
+/** Picks by expected value per action. */
+function choose(e: Encounter, c: Creature): Command {
   const actions = actionsFor(e, c).filter((a) => !a.blocked);
   const foes = e.enemies(c);
   const options: Option[] = [];

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { type Build, abilityMods, goldSpent, problems, skillPicks, spellPicks, toCreature } from '../../src/rules/character';
-import { SKILL_USES, SeededRng } from '../../src/rules/core';
+import { SeededRng } from '../../src/rules/core';
 import { readFileSync } from 'node:fs';
 import { ANCESTRIES, BACKGROUNDS, CLASSES, GENERAL_FEATS } from '../../src/rules/data/options';
 import { SPELLS } from '../../src/rules/data/spells';
@@ -125,10 +125,8 @@ test('strangers never share a class or a name', () => {
   }
 });
 
-test('gaps are filled with skills that do something, and a skill the player chose stays', () => {
+test('a skill the player chose stays when the class changes', () => {
   for (const b of PREMADES) {
-    const fresh = settle({ ...b, skills: [] });
-    expect(fresh.skills.filter((s) => !SKILL_USES[s]), b.name).toEqual([]);
     const chosen = settle({ ...b, cls: 'fighter', subclass: '', background: 'gladiator', skills: ['thievery'] });
     expect(chosen.skills).toContain('thievery');
   }

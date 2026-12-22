@@ -3,7 +3,7 @@ import { type Action, type ActionTarget, type Command, type Sortie, actionsFor, 
 import type { DamageType } from '../rules/core';
 import { type Creature, alive, canAct, condition } from '../rules/creature';
 import { SPELLS } from '../rules/data/spells';
-import type { Answer, GameEvent } from '../rules/encounter';
+import { type Answer, type GameEvent, LANE } from '../rules/encounter';
 import { type Pt, type Walk, key } from '../rules/grid';
 import { areaCells, areaReach, caughtIn } from '../rules/spellcasting';
 import { cellCenter } from '../render/fx';
@@ -17,7 +17,7 @@ import type { Sound } from '../audio/sound';
 import { Barks, type Cue } from './barks';
 import { BUSKER } from './busker';
 import { LESSONS, lessonFor } from './lessons';
-import type { Settings } from './store';
+import type { Settings } from './saved';
 import type { Timeline } from './timeline';
 
 /** What a tap was on, settled when it lands so nothing can slide underneath it later. */
@@ -103,7 +103,7 @@ export class Battle {
     if (pitch && !stage.units.has(BUSKER.id)) await stage.addFigure(BUSKER.id, BUSKER.look, pitch, this.e.creatures[0]!.pos);
     for (const c of this.e.creatures) { this.tallies.set(c.id, blank()); if (!stage.units.has(c.id)) await stage.addUnit(c); }
     if (this.e.goal.kind === 'leader') stage.crown(this.e.goal.id);
-    hud.begin(this.e); this.wetted = -1; this.wet(); stage.wire(this.e.wires);
+    hud.begin(this.e); this.wetted = -1; this.wet(); stage.wire(this.e.wires); this.lit(this.e.express);
     for (const ev of events) this.note(ev);
     for (const c of this.e.creatures) {
       const actor = stage.units.get(c.id)?.actor;
@@ -188,7 +188,7 @@ export class Battle {
         stage.look({ x: foes.reduce((t, c) => t + c.pos.x, 0) / foes.length + 0.5, y: foes.reduce((t, c) => t + c.pos.y, 0) / foes.length + 0.5 });
         return stage.wait(1.3);
       }
-      case 'turn': { const c = e.get(ev.id); this.march = null; this.aimedAt = null; this.score(); hud.shut(); if (c.side === 'party') { sound.play('turn'); buzz(12); } stage.setActive(c.id); if (c.side === 'party') this.face(c); else stage.keepInView(c.id); const hurry = c.side === 'foe' && stage.haste === 1 ? () => { stage.haste = 3; stage.onClick = () => {}; hud.turn(c); } : null; hud.turn(c, hurry); stage.paint({}); stage.onClick = hurry ?? (() => {}); return stage.wait(c.side === 'foe' ? 0.45 : 0.15); }
+      case 'turn': { const c = e.get(ev.id); this.march = null; this.aimedAt = null; this.score(); hud.shut(); if (c.side === 'party') { sound.play('turn'); buzz(12); } stage.setActive(c.id); if (c.side === 'party') { this.face(c); if (alive(c) && e.inLane(c)) stage.float(c.id, 'In its way', 'bad'); } else stage.keepInView(c.id); const hurry = c.side === 'foe' && stage.haste === 1 ? () => { stage.haste = 3; stage.onClick = () => {}; hud.turn(c); } : null; hud.turn(c, hurry); stage.paint({}); stage.onClick = hurry ?? (() => {}); return stage.wait(c.side === 'foe' ? 0.45 : 0.15); }
       case 'step': {
         if (this.walker !== ev.id && ev.kind === 'walk') { this.settle(); this.walker = ev.id; actor(ev.id)?.walk(); }
         if (ev.kind === 'walk') sound.play('step');
@@ -241,6 +241,20 @@ export class Battle {
         hud.refresh(); sound.play('arrive'); stage.lookAtUnit(c.id); stage.effects.flash(stage.middle(c.id), '#ff5b55', 3, 0.4);
         return stage.wait(0.7);
       }
+      case 'called': {
+        this.lit(ev.row); sound.play('doors'); stage.say(ev.id, 'Stand clear. Doors closing.');
+        for (const c of e.creatures) if (c.side === 'party' && alive(c) && e.inLane(c)) stage.float(c.id, 'In its way', 'bad');
+        stage.look({ x: e.enemies(e.get(ev.id))[0]?.pos.x ?? e.grid.w / 2, y: ev.row + 1.5 });
+        return stage.wait(1.4);
+      }
+      case 'express': {
+        stage.look({ x: e.enemies(e.get(e.active!.id))[0]?.pos.x ?? e.grid.w / 2, y: ev.row + 1.5 });
+        sound.play('express'); buzz(40, 30, 160);
+        stage.effects.express(ev.row, LANE, e.grid.w);
+        await stage.wait(0.45); stage.shake(0.3); await stage.wait(0.35);
+        this.lit(null);
+        return;
+      }
       case 'fled': stage.hideRing(ev.id); return stage.flee(ev.id);
       case 'revived': { const a = actor(ev.id); this.refresh(ev.id); return stage.wait((a?.getUp() ?? 0) * 0.6); }
       case 'pose': {
@@ -256,6 +270,7 @@ export class Battle {
   /** The music tightens when somebody is down or nearly. */
   private score() { this.sound.mood(this.e.winner ? 'calm' : this.e.creatures.some((c) => c.side === 'party' && !c.dead && c.hp <= c.maxHp / 4) ? 'danger' : this.e.pitch ? 'busk' : 'fight'); }
 
+  private lit(row: number | null) { this.stage.light(row, LANE, this.e.grid.w); }
   private postures() { for (const c of this.e.creatures) if (alive(c)) this.stage.units.get(c.id)?.actor.lie(condition(c, 'prone') > 0); }
   private refresh(id: string) { const c = this.e.get(id); this.stage.setHealth(id, c.hp / c.maxHp); this.hud.refresh(); }
 
@@ -305,7 +320,7 @@ export class Battle {
       const bestStrike = (x: Creature) => strikeAt(x) ?? strikes[0];
 
       /** Names whoever would get a free swing, and marks them on the map. */
-      const warn = (path?: Pt[]) => { const by = e.threats(c, path); alarm = by.flatMap((x) => e.cells(x)); return [...by.map((x) => `${x.name} gets a Reactive Strike`), ...(path && e.slippery(path) ? ['Wet floor. They could slip and fall'] : [])]; };
+      const warn = (path?: Pt[]) => { const by = e.threats(c, path); alarm = by.flatMap((x) => e.cells(x)); return [...by.map((x) => `${x.name} gets a Reactive Strike`), ...(path && e.slippery(path) ? ['Wet floor. They could slip and fall'] : []), ...(path && e.inLane(c, path.at(-1)) ? ['The express is coming through here'] : [])]; };
       let alarm: Pt[] = [];
       const repaint = () => {
         alarm = [];

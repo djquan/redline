@@ -1,5 +1,6 @@
 import { parseDice } from './core';
 import type { Creature } from './creature';
+import { SPELLS, type Spell } from './data/spells';
 
 /** Something a hero picks up partway down the line. Most of them teach a new trick rather than add a number. */
 export interface Boon { name: string; text: string; fits: (c: Creature) => boolean; /** Higher for whoever gets the most out of it. */ suits: (c: Creature) => number; grant: (c: Creature) => void }
@@ -7,6 +8,8 @@ const melee = (c: Creature) => c.attacks.some((a) => a.melee && a.hand === 'main
 const swing = (c: Creature) => Math.max(...c.attacks.filter((a) => a.melee && a.hand === 'main').map((a) => a.bonus + parseDice(a.dice).faces / 2));
 const sly = (a: Creature['attacks'][number]) => a.hand !== 'body' && (a.range !== undefined || a.traits.includes('agile') || a.traits.includes('finesse'));
 const feat = (id: string, name: string, text: string, suits: Boon['suits'], also: (c: Creature) => boolean = () => true): Boon => ({ name, text, suits, fits: (c) => !c.feats.has(id) && also(c), grant: (c) => { c.feats.add(id); } });
+
+const casts = (ok: (s: Spell) => boolean) => (c: Creature) => !!c.caster && [...c.caster.spells, ...c.caster.cantrips, ...(c.caster.font ? [c.caster.font.spell] : [])].some((id) => ok(SPELLS[id]!));
 
 const KIT_MEDICINE = 7;
 
@@ -28,4 +31,9 @@ export const BOONS: Record<string, Boon> = {
   shoulder: feat('tumble-behind', 'Sharp Elbows', 'Tumble Through a foe and it’s off-guard to your next attack.', (c) => c.skills.acrobatics),
   blindspot: feat('sneak-attack', 'Blind Spot Mirror', '1d6 extra damage to off-guard foes, with agile, finesse, or ranged weapons.', (c) => Math.max(...c.attacks.filter(sly).map((a) => a.bonus)), (c) => c.attacks.some(sly)),
   overhead: feat('reach-spell', 'Overhead Wire', 'Reach Spell: one action, and your next spell reaches 30 feet further.', (c) => c.caster!.cantrips.length + c.caster!.spells.length, (c) => !!c.caster),
+  badge: { name: 'Transit Authority Badge', text: '+1 to every saving throw.', fits: () => true, suits: (c) => -(c.saves.fort + c.saves.ref + c.saves.will), grant: (c) => { for (const s of ['fort', 'ref', 'will'] as const) c.saves[s]++; } },
+  lantern: { name: 'Track Lantern', text: 'Darkvision: you never miss for want of light.', fits: (c) => c.vision !== 'darkvision', suits: (c) => (c.vision === 'normal' ? 10 : 0) + Math.max(...c.attacks.map((a) => a.bonus)), grant: (c) => { c.vision = 'darkvision'; } },
+  umbrella: feat('snagging-strike', 'Lost Umbrella', 'Snagging Strike: a hit that leaves the foe off-guard to you, if you have a hand free.', swing, (c) => melee(c) && c.freeHand),
+  gloves: feat('healing-hands', 'Night Nurse’s Gloves', 'Heal spells roll d10s instead of d8s.', (c) => c.caster!.dc, casts((s) => s.id === 'heal')),
+  exits: feat('widen-spell', 'Emergency Exit Map', 'Widen Spell: one action, and your next cone or large burst covers 5 more feet.', (c) => c.caster!.dc, casts((s) => s.forms.some(({ target: t }) => t.kind === 'cone' || (t.kind === 'burst' && t.radius >= 10)))),
 };

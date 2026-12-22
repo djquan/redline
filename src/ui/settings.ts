@@ -1,4 +1,6 @@
-import { type Settings, exported, persist, restore, save, unsaved } from '../game/store';
+import type { Settings } from '../game/saved';
+import { exported, persist, restore, save, unsaved } from '../game/store';
+import { CHALLENGES, type Challenge } from '../rules/monster';
 import type { Sound } from '../audio/sound';
 import { h } from './dom';
 import { buzz, canBuzz, canFill, fill } from './phone';
@@ -16,6 +18,7 @@ export function settings(sound: Sound, back: () => void): HTMLElement {
     row('music', 'Music', 'It listens to how the fight is going', [['Off', 0], ['Quiet', 0.25], ['Normal', 0.5], ['Loud', 1]], () => { sound.setMusic(save.settings.music); draw(); }),
     canBuzz() ? row('buzz', 'Vibration', 'A tap when it’s your turn, a jolt when it hurts', [['On', true], ['Off', false]], () => { buzz(30); draw(); }) : '',
     canFill() ? h('div', { class: 'boost' }, h('h3', {}, 'Screen', h('small', {}, 'Full screen hides the browser’s own bars')), h('div', { class: 'chips' }, h('button', { onclick: () => void fill() }, 'Full screen on or off'))) : '',
+    row('challenge', 'Difficulty', 'How tough and how accurate foes are, starting with the next fight or the next ride', (Object.keys(CHALLENGES) as Challenge[]).map((c) => [CHALLENGES[c].name, c])),
     row('reactions', 'Reactions', 'Reactive Strike, Shield Block, and the rest', [['Ask me', 'ask'], ['Always use them', 'always']]),
     row('autoEnd', 'End turns', 'When you run out of actions', [['Automatically', true], ['When I say so', false]]),
     row('lessons', 'Lessons', 'A short note the first time something matters', [['On', true], ['Off', false]]),

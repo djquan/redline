@@ -1,7 +1,7 @@
 import { expect, open, playFight, test } from './play';
 
 const riding = { timeout: 60_000 };
-const board = async (page: import('@playwright/test').Page) => { await open(page); await page.getByRole('button', { name: /^Last Train/ }).click(); await expect(page.locator('.ticket')).toHaveCount(2); };
+const board = async (page: import('@playwright/test').Page) => { await open(page); await page.getByRole('button', { name: /^Last Train/ }).click(); await page.getByRole('button', { name: 'Leave it' }).click(); await expect(page.locator('.ticket')).toHaveCount(2); };
 const softenFoes = (page: import('@playwright/test').Page) => page.evaluate(() => { const { e } = window.redline.battle!; for (const c of [...e.creatures, ...e.late.map((x) => x.c)]) if (c.side === 'foe') { c.hp = 1; c.ac = 1; } });
 
 test('a stop is ridden, won, and leaves its mark on the next', async ({ page }) => {
@@ -15,6 +15,14 @@ test('a stop is ridden, won, and leaves its mark on the next', async ({ page }) 
   await page.getByRole('button', { name: 'Take it' }).first().click();
   await expect(page.locator('.seat .found')).toHaveCount(1);
   await expect(page.locator('.map .past')).toHaveCount(1);
+  await expect(page.locator('.ticket')).toHaveCount(0);
+  await page.locator('.passage .choices button').last().click();
+  const told = await page.locator('.passage .told').textContent();
+  await page.reload();
+  await page.getByRole('button', { name: /^Last Train.*stop 2 of 6/ }).click();
+  await expect(page.locator('.passage .told')).toHaveText(told!);
+  await page.getByRole('button', { name: 'Carry on' }).click();
+  await expect(page.locator('.ticket')).toHaveCount(2);
   await page.reload();
   await page.getByRole('button', { name: /^Last Train.*stop 2 of 6/ }).click();
   await expect(page.locator('.seat .found')).toHaveCount(1);
@@ -37,7 +45,6 @@ test('closing the page in the middle of a stop goes back into the same fight', a
 
 test('giving up asks first, then starts again from the first stop', async ({ page }) => {
   await board(page);
-  await expect(page.getByRole('button', { name: 'Give up' })).toHaveCount(0);
   await page.locator('.ticket').first().click();
   await expect(page.locator('.end:visible')).toBeVisible(riding);
   await softenFoes(page);
@@ -79,19 +86,23 @@ test('leaving a fight on the line is no way out of it, except by giving up the r
 });
 
 test('tonight’s train offers the same stops again, and a finished ride goes in the logbook', async ({ page }) => {
-  await board(page);
+  await open(page);
+  await page.getByRole('button', { name: /^Last Train/ }).click();
   await expect(page.locator('.logbook')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Express', exact: true })).toBeDisabled();
   await page.getByRole('button', { name: 'Tonight’s train' }).click();
-  const offered = await page.locator('.ticket').allTextContents();
+  const offered = await page.locator('.passage .choices').textContent();
   await page.reload();
   await page.getByRole('button', { name: /^Last Train/ }).click();
   await page.getByRole('button', { name: 'Tonight’s train' }).click();
-  expect(await page.locator('.ticket').allTextContents()).toEqual(offered);
+  expect(await page.locator('.passage .choices').textContent()).toBe(offered);
+  await page.locator('.passage .choices button').first().click();
+  await page.getByRole('button', { name: 'Take it' }).first().click();
+  await expect(page.locator('.seat .found')).toHaveCount(1);
 
   await page.locator('.ticket').first().click();
   await expect(page.locator('.end:visible')).toBeVisible(riding);
-  await page.evaluate(() => { const k = 'redline.save.v1', s = JSON.parse(localStorage.getItem(k)!); s.run.cleared = 5; s.run.at = null; delete s.fights.run; s.run.scores = { maren: { damage: 40, downs: 3, healing: 0 } }; s.run.riders[0].boons = ['boots']; localStorage.setItem(k, JSON.stringify(s)); });
+  await page.evaluate(() => { const k = 'redline.save.v1', s = JSON.parse(localStorage.getItem(k)!); s.run.cleared = 5; s.run.aboard = null; s.run.at = null; delete s.fights.run; s.run.scores = { maren: { damage: 40, downs: 3, healing: 0 } }; s.run.riders[0].boons = ['boots']; localStorage.setItem(k, JSON.stringify(s)); });
   await page.reload();
   await page.getByRole('button', { name: /^Last Train.*stop 6 of 6/ }).click();
   await page.locator('.ticket').click();
@@ -110,5 +121,7 @@ test('tonight’s train offers the same stops again, and a finished ride goes in
   await expect(page.locator('.trains')).toContainText('Your best tonight, 6 of 6');
   await page.getByRole('button', { name: 'Express', exact: true }).click();
   await expect(page.locator('.trains')).toContainText('every stop has a find');
+  await page.getByRole('button', { name: 'Leave it' }).click();
+  await expect(page.locator('.ticket')).toHaveCount(2);
   await expect(page.locator('.terms strong', { hasText: 'Low' })).toHaveCount(0);
 });

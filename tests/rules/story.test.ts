@@ -1,3 +1,4 @@
+import type { Challenge } from '../../src/rules/monster';
 import { describe, expect, test } from 'vitest';
 import { type Command, actionsFor } from '../../src/rules/actions';
 import { decide } from '../../src/rules/ai';
@@ -46,11 +47,11 @@ const beginner: Player = (e, c) => {
   return near && actions.some((a) => a.id === 'stride') ? { action: 'stride', target: { point: near.path.at(-1)! } } : { action: 'end' };
 };
 
-function winRate(f: Fight, runs: number, play: Player = decide) {
+function winRate(f: Fight, runs: number, play: Player = decide, challenge: Challenge = 'normal') {
   let wins = 0;
   for (let i = 0; i < runs; i++) {
     const rng = new SeededRng(i * 31 + 5), s = SCENES[f.scene]!, party = PREMADES.slice(0, 4), at = seat(s, 'party', party.map(() => 1), () => rng.next()), spots = seat(s, 'foes', f.foes.map((x) => (MONSTERS[typeof x === 'string' ? x : x.id]!.size === 'large' ? 2 : 1)), () => rng.next(), at);
-    const t = new Timeline({ scene: f.scene, time: f.time, seed: i * 31 + 5, party: party.map((build, k) => ({ build, at: at[k]! })), foes: f.foes.map((x, k) => ({ ...(typeof x === 'string' ? { id: x } : x), at: spots[k]! })), ...(f.goal ? { goal: f.goal } : {}) });
+    const t = new Timeline({ scene: f.scene, time: f.time, seed: i * 31 + 5, challenge, party: party.map((build, k) => ({ build, at: at[k]! })), foes: f.foes.map((x, k) => ({ ...(typeof x === 'string' ? { id: x } : x), at: spots[k]! })), ...(f.goal ? { goal: f.goal } : {}) });
     while (!('winner' in t.step)) { if ('event' in t.step) t.proceed(); else { const { ask } = t.step; t.answer(ask.kind === 'turn' ? play(t.e, t.e.get(ask.id)) : true); } }
     if (t.step.winner === 'party') wins++;
   }
@@ -70,6 +71,13 @@ describe('the opening', () => {
     const rates = fights.map((f) => ({ scene: f.scene, rate: winRate(f, 60), beginner: winRate(f, 60, beginner) }));
     process.stdout.write(`${JSON.stringify(rates)}\n`);
     for (const r of rates) { expect(r.rate, r.scene).toBeGreaterThan(0.85); expect(r.beginner, r.scene).toBeGreaterThan(0.4); }
+  }, 120_000);
+
+  test('Gentle gets a beginner through nearly every time, and Merciless is harder than the book but fair', async () => {
+    const { fights } = await read('first', false);
+    const rates = fights.map((f) => ({ scene: f.scene, gentle: winRate(f, 60, beginner, 'easy'), merciless: winRate(f, 60, decide, 'hard'), book: winRate(f, 60) }));
+    process.stdout.write(`${JSON.stringify(rates)}\n`);
+    for (const r of rates) { expect(r.gentle, r.scene).toBeGreaterThan(0.85); expect(r.merciless, r.scene).toBeGreaterThan(0.4); expect(r.merciless, r.scene).toBeLessThanOrEqual(r.book); }
   }, 120_000);
 
   test('holding the platform takes more than standing there', async () => {

@@ -7,19 +7,20 @@ import { MONSTERS, type MonsterDef, type Threat, budgetFor, rollEncounter, xpVal
 import { MONSTER_LOOKS } from '../rules/data/monster-looks';
 import type { Goal } from '../rules/encounter';
 import { type GoalKind, arrange, led } from '../rules/goals';
-import type { Cast } from '../rules/monster';
+import type { Cast, Challenge } from '../rules/monster';
 import type { Twist } from '../rules/twists';
 import { SCENES, type TimeOfDay } from '../world/scenes';
+import type { Aboard } from './aboard';
 import { type Tally, blank, plus } from './tally';
 
 export type Reward = { kind: 'boon'; id: string } | { kind: 'rest' } | { kind: 'supplies' } | { kind: 'end' };
 export interface Stop { scene: string; time: TimeOfDay; goal: GoalKind; threat: Threat; foes: string[]; twist: Twist | null; reward: Reward }
 export interface Rider { build: Build; state: Partial<Carried>; boons: string[]; }
 /** One trip down the line. Everything about the stops ahead follows from the seed and how far the party has come. */
-export interface Run { seed: number; /** Harder stops, with a find at every one. */ express: boolean; /** Set when this is the one train everybody gets on that date. */ day: string | null; cleared: number; /** Places already fought in. */ been: string[]; /** What the last stop offered, taken or not. The next one offers something else if it can. */ seen: string[]; riders: Rider[]; /** What each hero has done all ride, by id. */ scores: Record<string, Tally>; /** The stop they are fighting at. */ at: number | null; /** A find nobody has taken yet. */ found: string | null }
+export interface Run { seed: number; /** Harder stops, with a find at every one. */ express: boolean; /** The difficulty it left with. */ challenge: Challenge; /** Set when this is the one train everybody gets on that date. */ day: string | null; cleared: number; /** Places already fought in. */ been: string[]; /** What the last stop offered, taken or not. The next one offers something else if it can. */ seen: string[]; riders: Rider[]; /** A scene between stations that isn't over. */ aboard: Aboard | null; /** What each hero has done all ride, by id. */ scores: Record<string, Tally>; /** The stop they are fighting at. */ at: number | null; /** A find nobody has taken yet. */ found: string | null }
 
 /** A line in the logbook. `star` did the most damage, and is empty if nobody did any. */
-export interface Ride { on: string; daily: boolean; express: boolean; cleared: number; star: string; finds: string[] }
+export interface Ride { on: string; daily: boolean; express: boolean; challenge: Challenge; cleared: number; star: string; finds: string[] }
 
 export const STATIONS = ['Gallery Place', 'Judiciary Square', 'Union Station', 'Rhode Island Avenue', 'Brookland', 'Fort Totten'];
 /** The easy way and the hard way, station by station. The last one has no easy way. */
@@ -28,10 +29,10 @@ const THREAT: [Threat, Threat][] = [['low', 'moderate'], ['low', 'moderate'], ['
 export type Train = 'any' | 'tonight' | 'express';
 export const trainOf = (run: Run): Train => (run.express ? 'express' : run.day === null ? 'any' : 'tonight');
 const harder = (t: Threat): Threat => (t === 'low' ? 'moderate' : 'severe');
-export const board = (party: Build[], seed: number, day: string | null = null, express = false): Run => ({ seed, day, express, cleared: 0, been: [], seen: [], riders: party.map((build) => ({ build: structuredClone(build), state: {}, boons: [] })), scores: {}, at: null, found: null });
+export const board = (party: Build[], seed: number, day: string | null = null, express = false, challenge: Challenge = 'normal'): Run => ({ seed, day, express, challenge, cleared: 0, been: [], seen: [], aboard: {}, riders: party.map((build) => ({ build: structuredClone(build), state: {}, boons: [] })), scores: {}, at: null, found: null });
 /** The date where the player is, as 2026-12-22. */
 export const dateOf = (now: Date) => [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
-export const tonight = (party: Build[], day: string) => board(party, Number(day.replaceAll('-', '')), day);
+export const tonight = (party: Build[], day: string, challenge?: Challenge) => board(party, Number(day.replaceAll('-', '')), day, false, challenge);
 export const scoreOf = (run: Run, id: string) => run.scores[id] ?? blank();
 /** Adds one fight's doings to the ride's, hero by hero. */
 export function reckon(run: Run, done: Map<string, Tally>) {
@@ -39,14 +40,14 @@ export function reckon(run: Run, done: Map<string, Tally>) {
 }
 export function entry(run: Run, on: string): Ride {
   const hurt = (r: Rider) => scoreOf(run, r.build.id).damage, top = run.riders.reduce((a, b) => (hurt(b) > hurt(a) ? b : a));
-  return { on, daily: run.day !== null, express: run.express, cleared: run.cleared, star: hurt(top) ? top.build.name : '', finds: run.riders.flatMap((r) => r.boons) };
+  return { on, daily: run.day !== null, express: run.express, challenge: run.challenge, cleared: run.cleared, star: hurt(top) ? top.build.name : '', finds: run.riders.flatMap((r) => r.boons) };
 }
 export const rider = (r: Rider): Creature => { const c = toCreature(r.build); for (const b of r.boons) BOONS[b]?.grant(c); return carry(c, r.state); };
 export const over = (run: Run) => run.cleared >= STATIONS.length;
 
 /** Where the line ends, and who has been driving. */
 const TERMINUS = 'metro';
-export const MOTORMAN = { name: 'The Motorman', look: MONSTER_LOOKS.motorman! };
+export const MOTORMAN = { name: 'The Motorman', look: MONSTER_LOOKS.motorman!, feats: ['conducts'] };
 
 const pick = <T>(rng: Rng, from: readonly T[]): T => from[Math.floor(rng.next() * from.length)]!;
 
@@ -104,6 +105,7 @@ export function clear(run: Run, heroes: Creature[]): boolean {
   });
   run.seen = stops(run).flatMap((s) => [s.scene, ...(s.reward.kind === 'boon' ? [s.reward.id] : [])]);
   run.been.push(scene); run.cleared++; run.at = null; run.found = reward.kind === 'boon' ? reward.id : null;
+  run.aboard = run.cleared % 2 && !over(run) ? {} : null;
   return earned;
 }
 

@@ -57,6 +57,7 @@ const SOUNDS = {
   prompt: (k: Kit) => { k.tone(740, 740, 0.14, 0.16, { type: 'triangle' }); k.tone(740, 740, 0.2, 0.16, { type: 'triangle', delay: 0.16 }); },
   click: (k: Kit) => k.tone(520, 340, 0.045, 0.1, { type: 'triangle' }),
   doors: (k: Kit) => { for (const [f, delay] of [[659, 0], [523, 0.42]] as const) { k.tone(f, f, 0.95, 0.2, { delay, attack: 0.01 }); k.tone(f * 2, f * 2, 0.6, 0.05, { delay, attack: 0.01 }); } },
+  express: (k: Kit) => { for (const f of [311, 392]) k.tone(f, f * 0.94, 1.1, 0.16, { type: 'sawtooth', attack: 0.05 }); k.tone(62, 38, 1.4, 0.7, { attack: 0.1 }); k.sweep(260, 2200, 1.1, 0.6, { q: 0.7, attack: 0.35 }); },
   won: (k: Kit) => { for (const [i, f] of [392, 523, 659, 784].entries()) k.tone(f, f, i === 3 ? 1.2 : 0.3, 0.17, { type: 'triangle', delay: i * 0.14 }); },
   lost: (k: Kit) => { for (const [i, f] of [330, 294, 247, 165].entries()) k.tone(f, f * 0.99, i === 3 ? 1.6 : 0.5, 0.17, { type: 'triangle', delay: i * 0.3 }); },
 };

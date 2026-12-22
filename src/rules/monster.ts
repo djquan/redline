@@ -23,15 +23,30 @@ export function spawnMonster(id: string, instance: number, label = ''): Creature
   };
 }
 
-/** A foe in a particular fight. It can have a name, a face, and Hit Points of its own, and it can turn up late. */
-export interface Cast { id: string; name?: string; look?: Look; hp?: number; round?: number }
+/** The difficulty setting. `step` is what it does to a foe's numbers. */
+export const CHALLENGES = { easy: { name: 'Gentle', step: -1 }, normal: { name: 'By the book', step: 0 }, hard: { name: 'Merciless', step: 1 } };
+export type Challenge = keyof typeof CHALLENGES;
+/** Makes a foe a touch better or worse at everything, with a quarter more or less health. */
+export function toughen(c: Creature, challenge: Challenge = 'normal'): Creature {
+  const by = CHALLENGES[challenge].step;
+  if (!by) return c;
+  c.maxHp = c.hp = Math.max(1, Math.round(c.maxHp * (1 + by / 4)));
+  c.ac += by; c.classDc += by; c.perception += by;
+  for (const s of ['fort', 'ref', 'will'] as const) c.saves[s] += by;
+  for (const a of c.attacks) a.bonus += by;
+  if (c.caster) { c.caster.dc += by; c.caster.attack += by; }
+  return c;
+}
+
+/** A foe in a particular fight. It can have a name, a face, tricks, and Hit Points of its own, and it can turn up late. */
+export interface Cast { id: string; name?: string; look?: Look; hp?: number; feats?: string[]; round?: number }
 
 /** Numbers duplicates so the log can tell two rats apart. */
 export function spawnGroup(cast: (string | Cast)[]): Creature[] {
   const seen = new Map<string, number>(), ids = cast.map((x) => (typeof x === 'string' ? x : x.id));
   return cast.map((x, i) => {
     const id = ids[i]!, role = typeof x === 'string' ? undefined : x;
-    if (role?.name) return { ...spawnMonster(id, i), name: role.name, ...(role.look ? { look: role.look } : {}), ...(role.hp ? { hp: role.hp, maxHp: role.hp } : {}) };
+    if (role?.name) return { ...spawnMonster(id, i), name: role.name, ...(role.look ? { look: role.look } : {}), ...(role.hp ? { hp: role.hp, maxHp: role.hp } : {}), ...(role.feats ? { feats: new Set([...(MONSTERS[id]!.feats), ...role.feats]) } : {}) };
     const n = (seen.get(id) ?? 0) + 1;
     seen.set(id, n);
     return spawnMonster(id, i, ids.filter((x) => x === id).length > 1 ? String(n) : '');
