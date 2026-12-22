@@ -196,6 +196,7 @@ export class App {
     for (const id of [...this.stage.units.keys()]) this.stage.removeUnit(id);
     this.heroes = line.heroes; this.met = [];
     await this.add(this.heroes, 'foes'); await this.add(line.e.creatures.filter((c) => c.side === 'foe'), 'party');
+    if (saved.answers.length && !line.answers.length) await this.ask('This fight starts over', 'The game has been updated since you left, and the fight no longer adds up. Everyone is back where they began.', [['on', 'Fight']]);
     return this.play(line, from);
   }
 

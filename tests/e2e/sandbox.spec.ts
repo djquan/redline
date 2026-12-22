@@ -175,6 +175,9 @@ test('holding out brings in latecomers', async ({ page }) => {
   await end.waitFor({ timeout: 60_000 });
   expect(await foes()).toEqual([4, 4]);
   await expect(page.locator('.goal')).toHaveText('Hold out 3 rounds');
+  for (let i = 0; i < 12 && (await page.evaluate(() => window.redline.battle!.e.round)) < 5; i++) { await page.evaluate(() => { for (const c of window.redline.battle!.e.creatures) if (c.side === 'party') c.hp = c.maxHp = 500; }); await end.waitFor({ timeout: 60_000 }); await page.keyboard.press('e'); await page.waitForTimeout(100); }
+  await expect(page.locator('.goal')).toHaveText('Hold out one more round');
+  await expect(page.locator('.log')).toContainText('Last round. Stay up and it’s over');
 });
 
 test('music plays under a fight, and has its own off switch', async ({ page }) => {

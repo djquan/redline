@@ -20,6 +20,22 @@ test('closing the page in the middle of a fight loses nothing', async ({ page })
   expect(drawn).toEqual([]);
 });
 
+test('a saved fight that no longer adds up says so, and starts over', async ({ page }) => {
+  await enter(page);
+  await page.getByRole('button', { name: 'Fight', exact: true }).click();
+  await expect(page.locator('.end:visible')).toBeVisible(fighting);
+  await page.keyboard.press('e');
+  await expect.poll(() => page.evaluate(() => window.redline.battle!.line.answers.length)).toBeGreaterThan(0);
+  await expect(page.locator('.end:visible')).toBeVisible(fighting);
+  await page.evaluate((k) => { const s = JSON.parse(localStorage.getItem(k)!); s.fights.sandbox.mark = 1; localStorage.setItem(k, JSON.stringify(s)); }, KEY);
+  await page.reload();
+  await page.getByRole('button', { name: /Back to the fight/ }).click();
+  await expect(page.getByText('This fight starts over')).toBeVisible(fighting);
+  await page.locator('.modal').getByRole('button', { name: 'Fight' }).click();
+  await expect(page.locator('.end:visible')).toBeVisible(fighting);
+  expect(await page.evaluate(() => window.redline.battle!.line.answers.length)).toBe(0);
+});
+
 test('a move can be taken back, and an attack can’t', async ({ page }) => {
   await enter(page);
   await page.getByRole('button', { name: 'Fight', exact: true }).click();

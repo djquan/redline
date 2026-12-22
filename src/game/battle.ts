@@ -175,6 +175,7 @@ export class Battle {
       case 'log': return;
       case 'round': {
         hud.round(ev.round);
+        if (e.goal.kind === 'hold' && ev.round === e.goal.rounds) { hud.log('Last round. Stay up and it’s over', 'good'); sound.play('arrive'); return stage.wait(0.9); }
         if (ev.round > 1) return stage.wait(0.25);
         const foes = e.creatures.filter((c) => c.side === 'foe');
         stage.look({ x: foes.reduce((t, c) => t + c.pos.x, 0) / foes.length + 0.5, y: foes.reduce((t, c) => t + c.pos.y, 0) / foes.length + 0.5 });
