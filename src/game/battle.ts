@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { type Action, type ActionTarget, type Command, type Sortie, actionsFor, aimed, sortie } from '../rules/actions';
 import type { DamageType } from '../rules/core';
-import { type Creature, alive, canAct } from '../rules/creature';
+import { type Creature, alive, canAct, condition } from '../rules/creature';
 import { SPELLS } from '../rules/data/spells';
 import type { Answer, GameEvent } from '../rules/encounter';
 import { type Pt, type Walk, key } from '../rules/grid';
@@ -103,7 +103,7 @@ export class Battle {
       const actor = stage.units.get(c.id)?.actor;
       stage.place(c.id, c.pos); stage.setHealth(c.id, c.hp / c.maxHp);
       if (!alive(c)) actor?.fall(); else actor?.rest();
-      if (c.dead) stage.hideRing(c.id);
+      if (c.dead) stage.hideRing(c.id); else stage.showRing(c.id);
       void actor?.equip(wardrobeOf(c));
     }
     const { active } = this.e;
@@ -207,7 +207,7 @@ export class Battle {
       case 'dodge': actor(ev.id)?.once('Dodge_Backward'); sound.play('miss'); stage.float(ev.id, 'Miss', 'info'); return stage.wait(0.4);
       case 'hurt': {
         const at = stage.middle(ev.id);
-        if (this.march?.id === ev.id) { if (key(e.get(ev.id).pos) !== key(this.march.to)) hud.log(`${e.get(ev.id).name} stops, hurt, short of where they were headed`, 'bad'); this.march = null; stage.float(ev.id, 'Stopped', 'bad'); }
+        if (this.march?.id === ev.id) { if (key(e.get(ev.id).pos) !== key(this.march.to)) { hud.log(`${e.get(ev.id).name} stops, hurt, short of where they were headed`, 'bad'); stage.float(ev.id, 'Stopped', 'bad'); } this.march = null; }
         if (ev.amount > 0) { sound.hit(ev.type, ev.crit); stage.shake(ev.crit ? 0.34 : Math.min(0.16, ev.amount / 90)); actor(ev.id)?.once('Hit_A'); stage.effects.sparks(at, DAMAGE_COLOR[ev.type], ev.crit ? 34 : 18, ev.crit ? 6 : 4); if (ev.crit) { stage.effects.flash(at, '#ffffff', 3.4, 0.25); stage.hold(0.09); } if (ev.crit) buzz(35, 40, 60); else if (e.get(ev.id).side === 'party') buzz(30); }
         stage.float(ev.id, ev.amount ? `${ev.amount}${ev.crit ? '!' : ''}` : 'No damage', ev.crit ? 'crit' : ev.amount ? 'hurt' : 'info');
         this.refresh(ev.id);
@@ -262,7 +262,7 @@ export class Battle {
       const { to, then } = this.march, legs = stride.blocked ? null : e.journey(c, to, c.turn.actions);
       if (legs) return Promise.resolve({ action: 'stride', target: { point: legs[0]!.path.at(-1)! } });
       const strike = then && actions.find((a) => a.id === then.strike), target = then && { creatures: [then.at] };
-      if (strike && !strike.blocked && key(c.pos) === key(to) && aimed(e, c, strike, target!)) { this.march = null; return Promise.resolve({ action: strike.id, target: target! }); }
+      if (strike && !strike.blocked && key(c.pos) === key(to) && !condition(c, 'prone') && aimed(e, c, strike, target!)) { this.march = null; return Promise.resolve({ action: strike.id, target: target! }); }
     }
     this.march = null;
     const far = stride.blocked || c.turn.actions < 2 ? [] : [...e.walks(c, e.speed(c) * c.turn.actions).values()].map((w) => w.path.at(-1)!);

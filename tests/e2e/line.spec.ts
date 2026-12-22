@@ -73,6 +73,7 @@ test('leaving a fight on the line is no way out of it, except by giving up the r
   await page.getByRole('button', { name: 'Leave fight' }).click();
   await page.getByRole('button', { name: 'Give up the run' }).click();
   await page.locator('.modal').getByRole('button', { name: 'Give up', exact: true }).click();
+  await page.getByRole('button', { name: /^Last Train/ }).click();
   await expect(page.locator('.map .past')).toHaveCount(0);
   await expect(page.locator('.logbook li')).toHaveCount(1);
 });

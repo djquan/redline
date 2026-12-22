@@ -86,4 +86,11 @@ describe('a chapter can be put down and picked up', () => {
       expect(rest.restored).toBe(whole[cut]!.startsWith('scene') ? 0 : 1);
     }
   });
+  test.each(OPENING.map((c) => c.id))('%s keeps its place in a save from before a line was added or cut', async (id) => {
+    const log: Entry[] = [], { seen: whole } = await play(id, log, new Set()), beats = log.filter((e) => e.k !== 'say');
+    expect((await play(id, [...beats, { k: 'say' }], new Set())).seen.filter((s) => /^(fight|scene|roam)/.test(s))).toEqual([]);
+    const padded = log.flatMap((e): Entry[] => (e.k === 'say' ? [e, e] : [e]));
+    expect(whole.length).toBeGreaterThan(5);
+    expect((await play(id, padded, new Set())).seen.filter((s) => /^(fight|scene|roam)/.test(s))).toEqual([]);
+  });
 });

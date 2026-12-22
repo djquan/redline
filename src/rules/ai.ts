@@ -7,13 +7,16 @@ import { type Pt, burst, cone, distance, key } from './grid';
 
 interface Option { command: Command; score: number }
 
-/** Damage against a target, counting overkill as waste and a kill as worth a lot. Foes hold off a hero who is already hurt until that hero has had a turn, so nobody drops before they get to play. */
+const MERCY = 0.3, WORTHWHILE = 0.8;
+/** Foes would rather hit someone else than a hero who is already hurt and hasn't had a turn, so nobody drops before they get to play. */
+const spared = (e: Encounter, c: Creature, target: Creature) => c.side === 'foe' && e.round === 1 && !target.acted && target.hp < target.maxHp;
+
+/** Damage against a target, counting overkill as waste and a kill as worth a lot. */
 function value(e: Encounter, c: Creature, target: Creature, expected: number): number {
   const share = Math.min(1, expected / target.hp);
   const head = e.goal.kind === 'leader' && e.goal.id === target.id ? 4 : 0;
   const focus = e.creatures.some((x) => x.side === c.side && x !== c && e.inReach(x, target, 5)) ? 1 : 0;
-  const spare = c.side === 'foe' && e.round === 1 && !target.acted && target.hp < target.maxHp ? 0.3 : 1;
-  return (Math.min(expected, target.hp) + share * 5 + focus + head) * spare;
+  return (Math.min(expected, target.hp) + share * 5 + focus + head) * (spared(e, c, target) ? MERCY : 1);
 }
 
 /** Picks the best next action for either side by expected value per action. */
@@ -72,7 +75,8 @@ export function decide(e: Encounter, c: Creature): Command {
     const to = advance(e, c, foes, wantsMelee);
     if (to) return { action: 'stride', target: { point: to } };
   }
-  if (best && best.score > 0.8) return best.command;
+  const reluctant = best?.command.target?.creatures?.some((id) => spared(e, c, e.get(id)));
+  if (best && best.score > WORTHWHILE * (reluctant ? MERCY : 1)) return best.command;
   return { action: 'end' };
 }
 

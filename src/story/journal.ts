@@ -23,10 +23,12 @@ interface Stagehand {
 /**
  * Wraps a director so a chapter can pick up partway. Chapters are plain scripts, so the only way to a given line is to
  * run the script again: everything already in the journal is answered from it at once, and the rest plays for real.
+ * Lines carry nothing the story depends on, so a save still fits after a line is added or cut.
  */
 export function journaled(d: Director, log: Entry[], hand: Stagehand): Director {
   let at = 0, stage: { id: string; time?: TimeOfDay | undefined; at: Pt[] | null; foes: Foes | null; view?: [Pt, number | undefined] } | null = null;
   const past = <K extends Entry['k']>(k: K): Extract<Entry, { k: K }> | null => {
+    if (k !== 'say') while (log[at]?.k === 'say') at++;
     const e = log[at];
     if (!e) return null;
     if (e.k !== k) { log.length = at; return null; }
@@ -42,7 +44,7 @@ export function journaled(d: Director, log: Entry[], hand: Stagehand): Director 
       stage = null;
       await d.scene(id, time); write({ k: 'scene', id, ...(time ? { time } : {}) });
     },
-    async say(who, ...lines) { if (past('say')) return; await live(); await d.say(who, ...lines); write({ k: 'say' }); },
+    async say(who, ...lines) { if (at < log.length) { if (log[at]!.k === 'say') at++; return; } await live(); await d.say(who, ...lines); write({ k: 'say' }); },
     async choose(who, line, choices) {
       const e = past('choose');
       if (e && choices.some((c) => c.id === e.id)) { const by = hand.heroes().find((c) => c.id === e.by) ?? hand.heroes()[0]; return { id: e.id, ...(e.passed === undefined ? {} : { passed: e.passed, by: by! }) }; }

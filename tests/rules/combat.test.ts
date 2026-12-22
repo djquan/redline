@@ -3,6 +3,7 @@ import { actionsFor, odds, strikePreview } from '../../src/rules/actions';
 import { decide } from '../../src/rules/ai';
 import { SeededRng } from '../../src/rules/core';
 import { condition } from '../../src/rules/creature';
+import { MONSTERS } from '../../src/rules/data/monsters';
 import { LoadedDice, act, arena, d20, drive, foe, hero } from './harness';
 
 const blocked = (e: ReturnType<typeof arena>, c: ReturnType<typeof hero>, id: string) => actionsFor(e, c).find((a) => a.id === id)?.blocked;
@@ -361,5 +362,10 @@ describe('the first round', () => {
     expect(target()).toBe(w.id);
     p.acted = true;
     expect(target()).toBe(p.id);
+  });
+  test.each(Object.keys(MONSTERS))('%s still fights when everyone in reach is already hurt', (id) => {
+    const w = hero('maren'), a = foe(id), e = arena([[a, 5, 5], [w, a.size === 'large' ? 7 : 6, 5]]);
+    w.hp--; e.round = 1;
+    expect(decide(e, a).action).not.toBe('end');
   });
 });

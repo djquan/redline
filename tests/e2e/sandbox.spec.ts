@@ -67,12 +67,14 @@ test('starting a fight over puts everyone back where they began, unhurt', async 
   await expect.poll(() => page.evaluate(() => window.redline.battle!.line.answers.length)).toBeGreaterThan(0);
   await expect(page.locator('.end:visible')).toBeVisible({ timeout: 60_000 });
   const starts = await page.evaluate(() => window.redline.battle!.line.plan.party.map((p) => p.at));
+  await page.evaluate(() => window.redline.stage.hideRing('foe-0'));
   await page.getByRole('button', { name: 'Leave fight' }).click();
   await page.getByRole('button', { name: 'Start the fight over' }).click();
   await expect.poll(() => page.evaluate(() => window.redline.battle?.line.answers.length)).toBe(0);
   await expect(page.locator('.end:visible')).toBeVisible({ timeout: 60_000 });
   expect(await page.evaluate(() => window.redline.heroes.length)).toBe(4);
   expect(await page.evaluate(() => window.redline.battle!.line.plan.party.map((p) => p.at))).toEqual(starts);
+  expect(await page.evaluate(() => window.redline.stage.units.get('foe-0')!.ring.visible)).toBe(true);
 });
 
 test('the party walks where you click, then fights from there', async ({ page }) => {

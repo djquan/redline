@@ -34,7 +34,7 @@ import { type FightPlan, type SavedFight, Timeline } from './timeline';
 
 class Left extends Error {}
 /** What the party is told when a fight is won, depending on what it took to win. */
-const won = ({ goal, creatures }: Encounter) => (goal.kind === 'leader' ? `${creatures.find((c) => c.id === goal.id)!.name} is down, and nobody else wants the job.` : goal.kind === 'hold' ? 'You’re still standing, and whatever is left of them has seen enough.' : 'Nothing left in here wants to argue.');
+const won = ({ goal, creatures }: Encounter) => (goal.kind === 'leader' ? `${creatures.find((c) => c.id === goal.id)!.name} is down, and nobody else wants the job.` : goal.kind === 'hold' ? 'You’re still standing, and they’ve had enough.' : 'Nothing left in here wants to argue.');
 const punctual = (x: string | Cast) => typeof x === 'string' || (x.round ?? 1) <= 1;
 
 /** The same fight without its last ordinary foe. Null when there is nobody to spare. */
@@ -204,13 +204,13 @@ export class App {
   }
 
   private async askToLeave() {
-    const riding = !!save.run && this.battle?.line.plan === save.fights.run?.plan;
+    const { battle } = this, riding = !!save.run && battle?.line.plan === save.fights.run?.plan;
     const x = await this.ask('Leave the fight?', 'It’s saved after every move, so it will be here when you come back.', [['stay', 'Keep fighting'], ['go', 'Save and leave'], riding ? ['quit', 'Give up the run'] : ['again', 'Start the fight over']]);
-    if (x === 'stay') return;
+    if (x === 'stay' || !battle || this.battle !== battle) return;
     if (x === 'again') this.again = true;
     if (x === 'go') this.quit?.();
-    if (x === 'quit') { if (!(await this.sure('Give up the run?', 'The party goes home, and the next run starts from the first stop.', 'Give up'))) return; this.disembark(); }
-    this.battle?.abandon();
+    if (x === 'quit') { if (!(await this.sure('Give up the run?', 'The party goes home, and the next run starts from the first stop.', 'Give up')) || this.battle !== battle) return; this.disembark(); }
+    battle.abandon();
   }
 
   private offerExit(label: string, go: () => void, ...more: HTMLElement[]) { this.exit.replaceChildren(h('button', { onclick: go }, label), ...more); this.exit.hidden = false; }
@@ -285,7 +285,7 @@ export class App {
       await this.dialogue.say(MOTORMAN, ['Tickets, please.', 'No? Five stops I’ve carried you, and not one of you asked who was driving.', 'This train has never once gone back empty. Take your seats.']);
     }
     const winner = await (saved ? this.pickUp(saved, 'run') : this.fight(foes, 'run', goal, run.riders, twist));
-    if (!winner) { if (save.run) await this.home(); else this.line(); return; }
+    if (!winner) { await this.home(); return; }
     const last = STATIONS[run.cleared]!;
     reckon(run, this.tallies);
     const clean = winner === 'party' && clear(run, this.heroes);
