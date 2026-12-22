@@ -13,8 +13,8 @@ test('the opening plays from the tavern to the Mall', async ({ page }) => {
       if (await page.getByRole('heading', { name: 'End of the line, for now' }).count()) break;
       await page.getByRole('button', { name: 'Try again' }).click();
     } else if (await page.locator('.end:visible').count()) await playFight(page);
-    else if (await page.locator('.dialogue:visible').count()) await page.locator('.dialogue .choices button').first().click();
-    else await page.locator('.marker').last().evaluate((m: HTMLElement) => m.click());
+    else if (await page.locator('.dialogue:visible').count()) await page.evaluate(() => document.querySelector<HTMLElement>('.dialogue:not([hidden]) .choices button')?.click());
+    else await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.marker')].at(-1)?.click());
     await page.waitForTimeout(30);
   }
   expect([...seen]).toEqual(['tavern', 'ruin', 'crypt', 'rift', 'metro', 'mall']);

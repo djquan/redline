@@ -6,6 +6,7 @@ import { SeededRng } from '../../src/rules/core';
 import type { Creature } from '../../src/rules/creature';
 import type { Encounter, Goal } from '../../src/rules/encounter';
 import { Timeline } from '../../src/game/timeline';
+import { MONSTERS } from '../../src/rules/data/monsters';
 import { PREMADES } from '../../src/rules/premades';
 import type { Director, Foes } from '../../src/story/director';
 import { OPENING } from '../../src/story/opening';
@@ -48,7 +49,7 @@ const beginner: Player = (e, c) => {
 function winRate(f: Fight, runs: number, play: Player = decide) {
   let wins = 0;
   for (let i = 0; i < runs; i++) {
-    const rng = new SeededRng(i * 31 + 5), s = SCENES[f.scene]!, party = PREMADES.slice(0, 4), at = seat(s, 'party', party.map(() => 1), () => rng.next()), spots = seat(s, 'foes', f.foes.map(() => 1), () => rng.next(), at);
+    const rng = new SeededRng(i * 31 + 5), s = SCENES[f.scene]!, party = PREMADES.slice(0, 4), at = seat(s, 'party', party.map(() => 1), () => rng.next()), spots = seat(s, 'foes', f.foes.map((x) => (MONSTERS[typeof x === 'string' ? x : x.id]!.size === 'large' ? 2 : 1)), () => rng.next(), at);
     const t = new Timeline({ scene: f.scene, time: f.time, seed: i * 31 + 5, party: party.map((build, k) => ({ build, at: at[k]! })), foes: f.foes.map((x, k) => ({ ...(typeof x === 'string' ? { id: x } : x), at: spots[k]! })), ...(f.goal ? { goal: f.goal } : {}) });
     while (!('winner' in t.step)) { if ('event' in t.step) t.proceed(); else { const { ask } = t.step; t.answer(ask.kind === 'turn' ? play(t.e, t.e.get(ask.id)) : true); } }
     if (t.step.winner === 'party') wins++;
@@ -61,7 +62,7 @@ describe('the opening', () => {
     const { scenes, fights, problems } = await read(pick, passed);
     expect(problems).toEqual([]);
     expect(scenes).toEqual(['tavern', 'ruin', 'crypt', 'rift', 'metro', 'mall']);
-    expect(fights).toHaveLength(3);
+    expect(fights).toHaveLength(4);
   });
 
   test('every fight is winnable by the original four, even played by the computer', async () => {

@@ -1,6 +1,7 @@
 import { type Settings, exported, persist, restore, save, unsaved } from '../game/store';
 import type { Sound } from '../audio/sound';
 import { h } from './dom';
+import { buzz, canBuzz, canFill, fill } from './phone';
 
 export function settings(sound: Sound, back: () => void): HTMLElement {
   const root = h('section', { class: 'screen sheet-screen' });
@@ -13,6 +14,8 @@ export function settings(sound: Sound, back: () => void): HTMLElement {
     row('pace', 'Fight speed', 'How fast everyone moves and swings', [['Relaxed', 0.75], ['Normal', 1], ['Quick', 1.6], ['Blur', 3]]),
     row('volume', 'Sound', 'Footsteps, steel, spells, and the room itself', [['Off', 0], ['Quiet', 0.25], ['Normal', 0.6], ['Loud', 1]], () => { sound.setVolume(save.settings.volume); draw(); }),
     row('music', 'Music', 'It listens to how the fight is going', [['Off', 0], ['Quiet', 0.25], ['Normal', 0.5], ['Loud', 1]], () => { sound.setMusic(save.settings.music); draw(); }),
+    canBuzz() ? row('buzz', 'Vibration', 'A tap when it’s your turn, a jolt when it hurts', [['On', true], ['Off', false]], () => { buzz(30); draw(); }) : '',
+    canFill() ? h('div', { class: 'boost' }, h('h3', {}, 'Screen', h('small', {}, 'Full screen hides the browser’s own bars')), h('div', { class: 'chips' }, h('button', { onclick: () => void fill() }, 'Full screen on or off'))) : '',
     row('reactions', 'Reactions', 'Reactive Strike, Shield Block, and the rest', [['Ask me', 'ask'], ['Always use them', 'always']]),
     row('autoEnd', 'End turns', 'When you run out of actions', [['Automatically', true], ['When I say so', false]]),
     row('lessons', 'Lessons', 'A short note the first time something matters', [['On', true], ['Off', false]]),

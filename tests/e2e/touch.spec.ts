@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { enter, expect, test } from './play';
+import { enter, expect, open, test } from './play';
 
 /** Viewports in CSS pixels, browser bars already taken off. A Fold's width changes with its display size setting, so both ends are here. */
 const SCREENS = { 'cover, small text': [475, 660], 'cover, large text': [412, 570], 'cover on its side': [751, 390], 'unfolded upright': [704, 850], 'unfolded on its side': [933, 610], phone: [390, 660] } as const;
@@ -69,6 +69,13 @@ test.describe('on the cover screen', () => {
     await expect(page.locator('.tip .go')).toBeVisible();
     await page.touchscreen.tap(goal.at.x, goal.at.y);
     await expect.poll(() => where(page, goal.id)).toEqual(goal.cell);
+  });
+
+  test('full screen hides the browser, and gives it back', async ({ page }) => {
+    await open(page);
+    const full = page.getByRole('button', { name: 'Full screen' }), filled = () => page.evaluate(() => !!document.fullscreenElement);
+    await full.tap(); await expect.poll(filled).toBe(true);
+    await full.tap(); await expect.poll(filled).toBe(false);
   });
 
   test('in a crowd, the second tap still means the foe that was picked', async ({ page }) => {

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { STATIONS, board, clear, give, over, rider, stops } from '../../src/game/run';
+import { STATIONS, board, clear, dateOf, entry, give, over, reckon, rider, scoreOf, stops, tonight } from '../../src/game/run';
 import { Timeline } from '../../src/game/timeline';
 import { actionsFor } from '../../src/rules/actions';
 import { BOONS } from '../../src/rules/boons';
@@ -96,4 +96,23 @@ describe('who gets the most from a find', () => {
   const best = (id: string) => { const b = BOONS[id]!; return board(party, 1).riders.map(rider).filter(b.fits).sort((x, y) => b.suits(y) - b.suits(x))[0]?.id; };
   test.each([['maul', 'maren'], ['vest', 'ilyrene'], ['transfer', 'ilyrene'], ['boots', 'brannoch'], ['kit', 'pip']])('%s goes to %s', (id, who) => { expect(best(id)).toBe(who); });
   test('every find ranks everyone it fits', () => { for (const b of Object.values(BOONS)) for (const c of board(party, 1).riders.map(rider).filter(b.fits)) expect(Number.isFinite(b.suits(c)), `${b.name} for ${c.name}`).toBe(true); });
+});
+
+describe('tonight’s train', () => {
+  test('is the same for everyone on a date, and different the next', () => {
+    const at = (day: string) => STATIONS.map((_, cleared) => stops({ ...tonight(party, day), cleared }));
+    expect(at('2026-12-22')).toEqual(at('2026-12-22'));
+    expect(at('2026-12-22')).not.toEqual(at('2026-12-23'));
+  });
+  test('goes by the date where the player is', () => { expect(dateOf(new Date(2026, 0, 5, 23, 59))).toBe('2026-01-05'); expect(dateOf(new Date(2026, 0, 6, 0, 1))).toBe('2026-01-06'); });
+});
+
+test('a ride adds up every fight, and the logbook names whoever hit hardest', () => {
+  const run = tonight(party, '2026-12-22'), t = (damage: number, downs = 0, healing = 0) => ({ damage, downs, healing });
+  reckon(run, new Map([['maren', t(10, 1)], ['pip', t(4)], ['foe-0', t(99)]]));
+  reckon(run, new Map([['maren', t(3)], ['pip', t(12, 2)], ['brannoch', t(0, 0, 8)]]));
+  run.cleared = 2; run.riders[1]!.boons.push('boots');
+  expect([scoreOf(run, 'maren'), scoreOf(run, 'pip'), scoreOf(run, 'brannoch'), scoreOf(run, 'ilyrene')]).toEqual([t(13, 1), t(16, 2), t(0, 0, 8), t(0)]);
+  expect(entry(run, '2026-12-22')).toEqual({ on: '2026-12-22', daily: true, cleared: 2, star: 'Pip Underlark', finds: ['boots'] });
+  expect(entry(board(party, 1), '2026-12-22').star).toBe('');
 });

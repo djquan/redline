@@ -15,8 +15,8 @@ Open <http://localhost:5180>. Add `?seed=7` to the address to make the dice repe
 
 ## What you can do
 
-- **Story.** Six short chapters with dialogue, skill checks, and three fights. Passing a check earns that hero a Hero Point for the next fight.
-- **Last Train.** Six stops with one party. Wounds and spent spells carry over. At each stop you choose the easier road, or the harder one with a find that teaches a new trick.
+- **Story.** Six short chapters with dialogue, skill checks, and four fights, ending with one on the Mall. Passing a check earns that hero a Hero Point for the next fight.
+- **Last Train.** Six stops with one party. Wounds and spent spells carry over. At each stop you choose the easier road, or the harder one with a find that teaches a new trick. Tonight’s train offers the same stops all day, and a logbook keeps your last twelve rides.
 - **Sandbox.** Pick one of seven scenes, a time of day, a goal, and any mix of foes, or roll a fight at a chosen threat. "Walk around" lets you explore first.
 - **Party.** Six premade heroes, or build your own from six ancestries, thirteen backgrounds, and six classes.
 

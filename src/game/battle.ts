@@ -9,14 +9,15 @@ import { areaCells } from '../rules/spellcasting';
 import { cellCenter } from '../render/fx';
 import type { Aimed, Stage, Tint } from '../render/stage';
 import { wardrobeOf } from '../render/actor';
+import { type Tally, blank } from './tally';
 import type { Hud } from '../ui/hud';
+import { buzz } from '../ui/phone';
 import type { Sound } from '../audio/sound';
 import { LESSONS, lessonFor } from './lessons';
 import type { Settings } from './store';
 import type { Timeline } from './timeline';
 
 /** What each hero did, for the end of the fight. */
-export interface Tally { damage: number; downs: number; healing: number }
 
 const DAMAGE_COLOR: Record<DamageType, string> = {
   bludgeoning: '#e8dcc4', piercing: '#e8dcc4', slashing: '#ff8a7a', fire: '#ff8a3c', cold: '#9fe0ff', electricity: '#a8c8ff', acid: '#b6e04a', sonic: '#d9a8ff', force: '#9fb0ff', mental: '#ff9ad0', poison: '#8ed45a', vitality: '#ffe9a0', void: '#9a6aff', spirit: '#fff2c0', bleed: '#d8304a',
@@ -87,7 +88,7 @@ export class Battle {
     this.tallies.clear();
     const here = new Set(this.e.creatures.map((c) => c.id));
     for (const id of [...stage.units.keys()]) if (!here.has(id)) stage.removeUnit(id);
-    for (const c of this.e.creatures) { this.tallies.set(c.id, { damage: 0, downs: 0, healing: 0 }); if (!stage.units.has(c.id)) await stage.addUnit(c); }
+    for (const c of this.e.creatures) { this.tallies.set(c.id, blank()); if (!stage.units.has(c.id)) await stage.addUnit(c); }
     if (this.e.goal.kind === 'leader') stage.crown(this.e.goal.id);
     hud.begin(this.e);
     for (const ev of events) this.note(ev);
@@ -139,7 +140,7 @@ export class Battle {
         stage.look({ x: foes.reduce((t, c) => t + c.pos.x, 0) / foes.length + 0.5, y: foes.reduce((t, c) => t + c.pos.y, 0) / foes.length + 0.5 });
         return stage.wait(1.3);
       }
-      case 'turn': { const c = e.get(ev.id); this.march = null; this.score(); if (c.side === 'party') sound.play('turn'); stage.setActive(c.id); stage.keepInView(c.id); hud.turn(c); stage.paint({}); return stage.wait(c.side === 'foe' ? 0.45 : 0.15); }
+      case 'turn': { const c = e.get(ev.id); this.march = null; this.score(); if (c.side === 'party') { sound.play('turn'); buzz(12); } stage.setActive(c.id); stage.keepInView(c.id); hud.turn(c); stage.paint({}); return stage.wait(c.side === 'foe' ? 0.45 : 0.15); }
       case 'step': {
         if (this.walker !== ev.id && ev.kind === 'walk') { this.settle(); this.walker = ev.id; actor(ev.id)?.walk(); }
         if (ev.kind === 'walk') sound.play('step');
@@ -167,7 +168,7 @@ export class Battle {
       case 'hurt': {
         const at = stage.middle(ev.id);
         if (this.march?.id === ev.id) this.march = null;
-        if (ev.amount > 0) { sound.hit(ev.type, ev.crit); stage.shake(ev.crit ? 0.34 : Math.min(0.16, ev.amount / 90)); actor(ev.id)?.once('Hit_A'); stage.effects.sparks(at, DAMAGE_COLOR[ev.type], ev.crit ? 34 : 18, ev.crit ? 6 : 4); if (ev.crit) stage.effects.flash(at, '#ffffff', 3.4, 0.25); }
+        if (ev.amount > 0) { sound.hit(ev.type, ev.crit); stage.shake(ev.crit ? 0.34 : Math.min(0.16, ev.amount / 90)); actor(ev.id)?.once('Hit_A'); stage.effects.sparks(at, DAMAGE_COLOR[ev.type], ev.crit ? 34 : 18, ev.crit ? 6 : 4); if (ev.crit) { stage.effects.flash(at, '#ffffff', 3.4, 0.25); stage.hold(0.09); } if (ev.crit) buzz(35, 40, 60); else if (e.get(ev.id).side === 'party') buzz(30); }
         stage.float(ev.id, ev.amount ? `${ev.amount}${ev.crit ? '!' : ''}` : 'No damage', ev.crit ? 'crit' : ev.amount ? 'hurt' : 'info');
         this.refresh(ev.id);
         return stage.wait(0.42);
@@ -186,7 +187,7 @@ export class Battle {
       case 'died': actor(ev.id)?.fall(); if (e.get(ev.id).side === 'foe') sound.play('fall'); stage.hideRing(ev.id); this.refresh(ev.id); return stage.wait(0.55);
       case 'arrive': {
         const c = e.get(ev.id), near = e.enemies(c)[0];
-        this.tallies.set(c.id, { damage: 0, downs: 0, healing: 0 });
+        this.tallies.set(c.id, blank());
         await stage.addUnit(c);
         if (near) { const at = cellCenter(near.pos); actor(c.id)?.face(at.x, at.z, true); }
         hud.refresh(); sound.play('arrive'); stage.lookAtUnit(c.id); stage.effects.flash(stage.middle(c.id), '#ff5b55', 3, 0.4);
@@ -200,7 +201,7 @@ export class Battle {
         void a?.equip(wardrobeOf(c));
         return stage.wait(0.45);
       }
-      case 'over': this.score(); sound.play(ev.winner === 'party' ? 'won' : 'lost'); for (const c of e.creatures) if (c.side === ev.winner && canAct(c)) actor(c.id)?.once('Cheer'); return stage.wait(1.2);
+      case 'over': this.score(); sound.play(ev.winner === 'party' ? 'won' : 'lost'); buzz(...(ev.winner === 'party' ? [20, 60, 20, 60, 90] : [220])); for (const c of e.creatures) if (c.side === ev.winner && canAct(c)) actor(c.id)?.once('Cheer'); return stage.wait(1.2);
     }
   }
 

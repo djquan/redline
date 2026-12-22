@@ -1,4 +1,4 @@
-import { type Rider, type Run, STATIONS, type Stop, over, rider, stops } from '../game/run';
+import { type Ride, type Rider, type Run, STATIONS, type Stop, over, rider, stops } from '../game/run';
 import { BOONS } from '../rules/boons';
 import { MONSTERS } from '../rules/data/monsters';
 import { GOALS } from '../rules/goals';
@@ -7,7 +7,7 @@ import { SCENES } from '../world/scenes';
 import { face, h } from './dom';
 import { titleCase } from './sheet';
 
-interface LineActions { back: () => void; quit: (() => void) | null; ride: (stop: number) => void; give: (rider: number) => void }
+interface LineActions { /** Picks which train to board. Null once the party is on one. */ choose: ((daily: boolean) => void) | null; rides: Ride[]; back: () => void; quit: (() => void) | null; ride: (stop: number) => void; give: (rider: number) => void }
 
 const REWARDS = { rest: ['A quiet platform', 'Everyone back to full health, spells included.'], supplies: ['A vending machine', 'A healing potion and a Hero Point each.'], end: ['End of the line', 'There’s nothing past this one.'] } as const;
 
@@ -27,14 +27,23 @@ function seatOf(r: Rider, offer?: { id: string; best: boolean; go: () => void })
     r.boons.length > 0 && h('small', { class: 'found' }, r.boons.map((b) => BOONS[b]!.name).join(', ')), offer?.best && h('small', { class: 'found' }, 'Gets the most from it'), offer && h('button', { class: offer.best ? 'primary' : '', disabled: !can, onclick: offer.go }, can ? 'Take it' : 'No use to them')));
 }
 
+const dated = (on: string) => new Date(`${on}T12:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+const logbook = (rides: Ride[]) => h('div', { class: 'logbook' }, h('h2', {}, 'Logbook'), h('ol', {}, rides.map((r) => h('li', { class: r.cleared === STATIONS.length ? 'whole' : '' },
+  h('b', {}, dated(r.on)), h('span', { class: 'dots', role: 'img', 'aria-label': `${r.cleared} of ${STATIONS.length} stops` }, STATIONS.map((_, i) => h('i', { class: i < r.cleared ? 'on' : '' }))),
+  h('span', {}, r.cleared === STATIONS.length ? 'End of the line' : `Off at ${STATIONS[r.cleared]}`, r.daily && ', tonight’s train'), h('small', {}, [r.star && `${r.star} hit hardest`, r.finds.length > 0 && `Found ${r.finds.map((f) => BOONS[f]?.name).filter(Boolean).join(', ')}`].filter(Boolean).join('. '))))));
+
 /** The map between fights: where the party is, what shape they're in, and the ways on. */
 export function line(run: Run, a: LineActions): HTMLElement {
   const here = STATIONS[run.cleared], found = run.found && BOONS[run.found]!;
   const best = found ? run.riders.map((r, i) => ({ i, c: rider(r) })).filter(({ c }) => found.fits(c)).sort((x, y) => found.suits(y.c) - found.suits(x.c))[0]?.i : undefined;
+  const tries = a.rides.filter((r) => r.daily && r.on === run.day);
   return h('section', { class: 'screen line-screen' },
     h('header', { class: 'head' }, h('h1', {}, 'Last Train'), h('div', { class: 'row' }, a.quit && h('button', { onclick: a.quit }, 'Give up'), h('button', { onclick: a.back }, 'Menu'))),
     h('ol', { class: 'map' }, STATIONS.map((s, i) => h('li', { class: i < run.cleared ? 'past' : i === run.cleared ? 'here' : '', ...(i === run.cleared ? { 'aria-current': 'step' } : {}) }, s))),
     found ? h('div', { class: 'find' }, h('h2', {}, found.name), h('p', {}, found.text, ' Who carries it?')) : h('p', { class: 'lede' }, over(run) ? '' : `Stop ${run.cleared + 1} of ${STATIONS.length}, ${here}. Wounds and spent spells ride along, and each win gives back half the health you’re missing.`),
+    a.choose && h('div', { class: 'trains' }, h('div', { class: 'chips' }, ([['Any train', false], ['Tonight’s train', true]] as const).map(([name, daily]) => h('button', { class: (run.day !== null) === daily ? 'on' : '', 'aria-pressed': (run.day !== null) === daily, onclick: () => a.choose!(daily) }, name))),
+      h('small', {}, run.day === null ? 'Different stops every time' : `${dated(run.day)}. The same stops until midnight, then a new line${tries.length ? `. Your best tonight, ${Math.max(...tries.map((r) => r.cleared))} of ${STATIONS.length}` : ''}`)),
     found ? null : h('div', { class: 'tickets' }, stops(run).map((s, i) => ticket(s, () => a.ride(i)))),
-    h('div', { class: 'seats' }, run.riders.map((r, i) => seatOf(r, run.found ? { id: run.found, best: i === best, go: () => a.give(i) } : undefined))));
+    h('div', { class: 'seats' }, run.riders.map((r, i) => seatOf(r, run.found ? { id: run.found, best: i === best, go: () => a.give(i) } : undefined))),
+    a.choose && a.rides.length > 0 && logbook(a.rides));
 }

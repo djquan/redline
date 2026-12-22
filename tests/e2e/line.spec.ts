@@ -49,3 +49,31 @@ test('giving up asks first, then starts again from the first stop', async ({ pag
   await page.locator('.modal').getByRole('button', { name: 'Give up' }).click();
   await expect(page.getByRole('button', { name: /^Last Train.*Six stops/ })).toBeVisible();
 });
+
+test('tonight’s train offers the same stops again, and a finished ride goes in the logbook', async ({ page }) => {
+  await board(page);
+  await expect(page.locator('.logbook')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Tonight’s train' }).click();
+  const offered = await page.locator('.ticket').allTextContents();
+  await page.reload();
+  await page.getByRole('button', { name: /^Last Train/ }).click();
+  await page.getByRole('button', { name: 'Tonight’s train' }).click();
+  expect(await page.locator('.ticket').allTextContents()).toEqual(offered);
+
+  await page.locator('.ticket').first().click();
+  await expect(page.locator('.end:visible')).toBeVisible(riding);
+  await page.evaluate(() => { const k = 'redline.save.v1', s = JSON.parse(localStorage.getItem(k)!); s.run.cleared = 5; s.run.at = null; delete s.fights.run; s.run.scores = { maren: { damage: 40, downs: 3, healing: 0 } }; s.run.riders[0].boons = ['boots']; localStorage.setItem(k, JSON.stringify(s)); });
+  await page.reload();
+  await page.getByRole('button', { name: /^Last Train.*stop 6 of 6/ }).click();
+  await page.locator('.ticket').click();
+  await expect(page.locator('.end:visible')).toBeVisible(riding);
+  await softenFoes(page);
+  await playFight(page);
+  await expect(page.locator('.modal h2')).toHaveText('End of the line');
+  await expect(page.locator('.scorecard tr', { hasText: 'Maren' })).toContainText('Express Boots');
+  expect(Number(await page.locator('.scorecard tr', { hasText: 'Maren' }).locator('td').first().textContent())).toBeGreaterThanOrEqual(40);
+  await page.getByRole('button', { name: 'Ride again' }).click();
+  await expect(page.locator('.logbook li')).toHaveCount(1);
+  await expect(page.locator('.logbook li')).toContainText('End of the line, tonight’s train');
+  await expect(page.locator('.trains')).toContainText('Your best tonight, 6 of 6');
+});

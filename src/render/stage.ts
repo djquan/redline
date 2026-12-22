@@ -49,6 +49,7 @@ export class Stage {
   private readonly cells = new Map<Tint, THREE.InstancedMesh>();
   private readonly target = new THREE.Vector3();
   private readonly goal = new THREE.Vector3();
+  private frozen = 0;
   private zoom = 11.5;
   /** A zoom the camera is easing toward, until it arrives or the player zooms by hand. */
   private zoomTo: number | null = null;
@@ -402,9 +403,12 @@ export class Stage {
   /** Stops drawing while a full-screen menu covers the canvas. */
   pause(on: boolean) { this.stopped = on; }
 
+  /** Freezes everyone for a moment, so a heavy blow lands. */
+  hold(seconds: number) { if (!this.still.matches) this.frozen = seconds / this.options.pace; }
+
   /** Whether anything is happening that needs every frame. Breathing and flickering lamps don't. */
   private busy() {
-    return this.waits.length > 0 || this.frameWaiters.length > 0 || this.effects.root.children.length > 0 || this.tremor > 0.005 || this.keys.size > 0
+    return this.frozen > 0 || this.waits.length > 0 || this.frameWaiters.length > 0 || this.effects.root.children.length > 0 || this.tremor > 0.005 || this.keys.size > 0
       || this.target.distanceToSquared(this.goal) > 0.0005 || performance.now() - this.touched < 700;
   }
 
@@ -412,7 +416,8 @@ export class Stage {
     if (!this.busy() && now - this.drawn < IDLE_FRAME) return;
     this.drawn = now;
     this.timer.update(now);
-    const dt = Math.min(0.1, this.timer.getDelta());
+    const passed = Math.min(0.1, this.timer.getDelta()), dt = this.frozen > 0 ? 0 : passed;
+    this.frozen = Math.max(0, this.frozen - passed);
     if (this.stopped) return;
     const t = this.timer.getElapsed();
     const waiters = this.frameWaiters; this.frameWaiters = [];

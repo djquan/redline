@@ -1,4 +1,5 @@
 import { CLOTHS, HAIRS, type Look, SKINS } from '../rules/look';
+import { MONSTER_LOOKS } from '../rules/data/monster-looks';
 import type { Cast } from '../rules/monster';
 import type { Chapter, Speaker } from './director';
 
@@ -12,6 +13,9 @@ const PROPHET: Speaker = { name: 'The Conductor', look: look({ body: 'Mage', ski
 /** The Conductor comes first, because he is the one to stop. */
 const CONGREGATION: Cast[] = [{ id: 'rift-adept', name: PROPHET.name, look: PROPHET.look! }, { id: 'cultist' }, { id: 'skeleton-guard' }, { id: 'skeleton-guard' }];
 const COMMUTERS: Cast[] = [{ id: 'plague-zombie' }, { id: 'zombie-shambler' }, { id: 'giant-rat', round: 2 }, { id: 'giant-rat', round: 2 }, { id: 'zombie-shambler', round: 3 }];
+/** One more answers each time the bell rings. */
+const KEEPER = { name: 'The Tollkeeper', look: MONSTER_LOOKS.wight! };
+const ANSWERING: Cast[] = [{ id: 'wight', name: KEEPER.name }, { id: 'skeleton-guard' }, { id: 'skeleton-guard', round: 2 }, { id: 'skeleton-guard', round: 3 }];
 
 export const OPENING: Chapter[] = [
   {
@@ -124,6 +128,21 @@ export const OPENING: Chapter[] = [
       await d.say(null, 'It hangs in the dusk over the far trees, faint as breath on glass, one arch and no rope. Thornwood. While you watch, it gets a little less faint.');
       await d.say(DENISE, d.has('knows-map') ? 'You said there’s a map with the stops on it. There are ninety-eight stations in this system. How many bells have you people got?' : 'Every hour it’s a little more here. So are you, I guess. How many of those towers have you people got?');
       await d.say(null, 'The bell rings. All over the city, doors open.');
+      await d.meet(ANSWERING);
+      await d.say(null, 'One of them opens in the middle of the lawn, with no wall around it. The man who steps out wears a coat ninety years out of fashion and carries a ring of keys. He pulls the door shut behind him, out of habit.');
+      await d.say(KEEPER, 'Bridge, road, or rail, it’s one toll. Fifty silver.');
+      const c = await d.choose(KEEPER, 'Each.', [{ id: 'half', text: 'We’ve got twenty-five.' }, { id: 'rite', text: 'Your shift ended ninety years ago. Go home.', check: { skill: 'religion', dc: 15 } }, ...(d.has('knows-map') ? [{ id: 'map', text: 'You’re at the wrong end. Your line starts at Shady Grove.' }] : [])]);
+      const short = c.id === 'map' || c.passed;
+      if (c.id === 'map') await d.say(null, 'He takes out a folded sheet of colored lines and frowns at it. Somewhere under the grass, a door that was opening thinks better of it.');
+      else if (c.passed) await d.say(KEEPER, 'Ninety. Is it.', 'Nobody came to relieve me.');
+      else if (c.passed === false) await d.say(KEEPER, 'I’ll go when I’m relieved.');
+      else await d.say(KEEPER, 'Then you may go halfway.');
+      await d.say(null, 'He lifts the keys and the bell answers. Every time it rings, somebody else comes up to help him collect. Stop him, and it stops.');
+      await d.fight(short ? ANSWERING.slice(0, -1) : ANSWERING, { kind: 'leader', id: 'foe-0' });
+      await d.look({ x: 9, y: -4 }, 1.6);
+      await d.say(null, 'The keys hit the grass and the coat comes down after them, empty. The hour turns over, and nothing rings.', 'The tower is still there. It has stopped getting clearer, and it hasn’t started going away.');
+      await d.say(DENISE, d.has('denise-trusts') ? 'I had you down as a convention. I’m sorry about that.' : 'So it is a real sword.');
+      await d.say(null, 'The radio on her shoulder, silent since 8:47, clears its throat. “Farragut North, this is Fort Totten. We’ve got a door open down here and something coming up the stairs. Does anybody have, and I know how this sounds, a wizard?”', 'She holds the radio out to you.');
     },
   },
 ];
