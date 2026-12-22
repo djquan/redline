@@ -4,13 +4,14 @@ import type { Creature } from '../rules/creature';
 import { Encounter } from '../rules/encounter';
 import type { Pt } from '../rules/grid';
 import { spawnGroup } from '../rules/monster';
+import { Sound } from '../audio/sound';
 import { Stage } from '../render/stage';
 import type { Chapter, Director } from '../story/director';
 import { OPENING } from '../story/opening';
 import { creator } from '../ui/creator';
 import { credits } from '../ui/credits';
 import { Dialogue } from '../ui/dialogue';
-import { h } from '../ui/dom';
+import { face, h } from '../ui/dom';
 import { Hud } from '../ui/hud';
 import { party } from '../ui/party';
 import { type Setup, sandbox } from '../ui/sandbox';
@@ -26,6 +27,7 @@ class Left extends Error {}
 /** Owns the stage and decides which screen, scene, or fight is showing. */
 export class App {
   readonly stage: Stage;
+  readonly sound = new Sound(save.settings.volume);
   battle: Battle | null = null;
   heroes: Creature[] = [];
   private readonly rng: SeededRng;
@@ -36,6 +38,7 @@ export class App {
   private readonly exit = h('div', { class: 'exit', hidden: true });
   private scene: Scene = SCENES.rift!;
   private time: TimeOfDay = 'night';
+  private report: HTMLElement | null = null;
   private walk: Explore | null = null;
   private setup: Setup = { scene: 'metro', time: 'night', foes: ['plague-zombie', 'zombie-shambler', 'giant-rat', 'giant-rat'] };
   /** Rejects when the player walks out of the story, which unwinds the chapter that is running. */
@@ -52,7 +55,7 @@ export class App {
   // ---- screens ----
 
   async home() {
-    this.show(title({ chapter: save.chapter ? OPENING.find((c) => c.id === save.chapter)?.title ?? null : null, story: (fresh) => void this.story(fresh), sandbox: () => this.sandbox(), party: () => this.party(), settings: () => this.show(settings(() => void this.home())), credits: () => this.show(credits(() => void this.home())) }));
+    this.show(title({ chapter: save.chapter ? OPENING.find((c) => c.id === save.chapter)?.title ?? null : null, story: (fresh) => void this.story(fresh), sandbox: () => this.sandbox(), party: () => this.party(), settings: () => this.show(settings((v) => this.sound.setVolume(v), () => void this.home())), credits: () => this.show(credits(() => void this.home())) }));
     if (this.scene.id !== 'rift' || !this.heroes.length) {
       await this.load('rift', 'night');
       await this.enter(save.party.map(toCreature));
@@ -74,9 +77,9 @@ export class App {
   }
 
   /** A question over the middle of the screen. */
-  private ask(heading: string, text: string, answers: [string, string][]): Promise<string> {
+  private ask(heading: string, text: string, answers: [string, string][], extra: HTMLElement | null = null): Promise<string> {
     return new Promise((resolve) => {
-      const box = h('div', { class: 'modal', role: 'dialog', 'aria-label': heading }, h('div', { class: 'panel' }, h('h2', {}, heading), h('p', {}, text), h('div', { class: 'row' }, answers.map(([id, label], i) => h('button', { class: i ? '' : 'primary', 'data-answer': id, onclick: () => { box.remove(); resolve(id); } }, label)))));
+      const box = h('div', { class: 'modal', role: 'dialog', 'aria-label': heading }, h('div', { class: 'panel' }, h('h2', {}, heading), h('p', {}, text), extra, h('div', { class: 'row' }, answers.map(([id, label], i) => h('button', { class: i ? '' : 'primary', 'data-answer': id, onclick: () => { box.remove(); resolve(id); } }, label)))));
       this.screen.append(box);
       box.querySelector('button')!.focus();
     });
@@ -88,6 +91,7 @@ export class App {
     this.scene = SCENES[id]!; this.time = time ?? this.scene.times[0]!;
     this.heroes = [];
     this.stage.pause(false);
+    this.sound.scene(id, this.time);
     await this.stage.load(this.scene, this.time);
   }
   private async enter(who: Creature[]) {
@@ -115,10 +119,17 @@ export class App {
     seat(this.scene, 'F', foes.map((f) => (f.size === 'large' ? 2 : 1)), () => this.rng.next(), this.heroes.map((c) => c.pos)).forEach((p, i) => { foes[i]!.pos = p; });
     for (const c of this.heroes) this.stage.showRing(c.id);
     await this.add(foes, 'P');
-    this.battle = new Battle(this.stage, this.hud, new Encounter(buildGrid(this.scene), [...this.heroes, ...foes], this.rng, lightingFor(this.scene, this.time)), save.settings);
+    this.battle = new Battle(this.stage, this.hud, new Encounter(buildGrid(this.scene), [...this.heroes, ...foes], this.rng, lightingFor(this.scene, this.time)), save.settings, this.sound);
     const winner = await this.battle.run();
+    this.report = winner && this.scorecard(this.battle);
     this.battle = null;
     return winner;
+  }
+
+  private scorecard(b: Battle): HTMLElement {
+    const heroes = b.e.creatures.filter((c) => c.side === 'party');
+    return h('div', { class: 'scorecard' }, h('p', { class: 'sub' }, `${b.rounds} round${b.rounds === 1 ? '' : 's'}`), h('table', {}, h('thead', {}, h('tr', {}, ['', 'Damage', 'Downed', 'Healed'].map((x) => h('th', {}, x)))),
+      h('tbody', {}, heroes.map((c) => { const t = b.tallies.get(c.id)!; return h('tr', {}, h('th', {}, face(c.look), c.name), h('td', {}, t.damage), h('td', {}, t.downs), h('td', {}, t.healing)); }))));
   }
 
   private async askToLeave() {
@@ -130,6 +141,7 @@ export class App {
   private async curtain(over: string, line: string, during: () => Promise<void>) {
     this.veil.replaceChildren(h('p', {}, over), h('h1', {}, line));
     this.veil.hidden = false;
+    this.sound.play('doors');
     await Promise.all([during(), new Promise((r) => setTimeout(r, 900))]);
     this.veil.hidden = true;
   }
@@ -145,7 +157,7 @@ export class App {
   private async brawl(foes: string[]) {
     const winner = await this.fight(foes);
     if (!winner) { this.sandbox(); return; }
-    const next = await this.ask(winner === 'party' ? 'The party stands' : 'The party falls', winner === 'party' ? 'Nothing left in here wants to argue.' : 'They fought well. The other side fought better.', [['again', 'Fight it again'], ['setup', 'Change the setup'], ['home', 'Main menu']]);
+    const next = await this.ask(winner === 'party' ? 'The party stands' : 'The party falls', winner === 'party' ? 'Nothing left in here wants to argue.' : 'They fought well. The other side fought better.', [['again', 'Fight it again'], ['setup', 'Change the setup'], ['home', 'Main menu']], this.report);
     if (next === 'again') await this.sandboxFight(); else if (next === 'setup') this.sandbox(); else await this.home();
   }
   private async wander() {
@@ -210,7 +222,7 @@ export class App {
           const winner = await this.fight(foes);
           if (left() || !winner) throw new Left();
           if (winner === 'party') { await this.recover(); exit(); return; }
-          if (await this.ask('The party falls', 'The story isn’t finished with them. Take the fight again from the start.', [['again', 'Try again'], ['leave', 'Main menu']]) === 'leave') throw new Left();
+          if (await this.ask('The party falls', 'The story isn’t finished with them. Take the fight again from the start.', [['again', 'Try again'], ['leave', 'Main menu']], this.report) === 'leave') throw new Left();
           await this.recover(start);
         }
       },

@@ -67,6 +67,10 @@ kbd { font: 700 11px/1 var(--sign); color: var(--muted); margin-left: 8px; }
 .modal { position: absolute; inset: 0; display: grid; place-items: center; background: #0a0b0f9e; }
 .modal .panel { width: min(460px, 92vw); display: grid; gap: 14px; }
 .modal .row { margin-top: 8px; }
+.scorecard table { width: 100%; border-collapse: collapse; margin-top: 8px; font: 400 14px var(--sign); }
+.scorecard th { text-align: left; font-weight: 700; } .scorecard thead th { font-weight: 400; color: var(--muted); }
+.scorecard td, .scorecard thead th:not(:first-child) { text-align: right; } .scorecard td, .scorecard th { padding: 5px 0; border-bottom: 1px solid var(--edge); }
+.scorecard .face { width: 30px; height: 30px; border-radius: 3px; display: inline-block; vertical-align: middle; margin-right: 10px; }
 .veil { position: absolute; inset: 0; background: var(--ink); display: grid; align-content: center; justify-items: start; gap: 10px; padding-left: 12vw; border-left: 14px solid var(--red); }
 .veil p { font: 700 16px var(--sign); color: var(--muted); }
 .veil h1 { font-size: clamp(40px, 7vw, 88px); }

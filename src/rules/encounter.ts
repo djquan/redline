@@ -71,14 +71,32 @@ export class Encounter {
 
   occupant(p: Pt, except?: Creature) { return this.creatures.find((c) => c !== except && !c.dead && this.cells(c).some((q) => q.x === p.x && q.y === p.y)); }
 
-  walks(c: Creature, budget: number): Map<string, Walk> {
+  walks(c: Creature, budget: number, from = c.pos, parity = c.turn.diagonal): Map<string, Walk> {
     const ignore = new Set<Terrain>();
     if (has(c, 'rock-runner')) ignore.add('rubble');
     if (has(c, 'wildwood-halfling')) ignore.add('undergrowth');
     return reachable({
-      grid: this.grid, from: c.pos, space: this.space(c), budget, ignore, parity: c.turn.diagonal,
+      grid: this.grid, from, space: this.space(c), budget, ignore, parity,
       occupancy: (p) => { const o = this.occupant(p, c); return !o ? 'free' : o.side === c.side || !alive(o) ? 'pass' : 'block'; },
     });
+  }
+
+  /** Splits a long walk into Strides, each ending somewhere legal. Null when it takes more than `most`. */
+  journey(c: Creature, to: Pt, most: number): Walk[] | null {
+    const speed = this.speed(c), whole = this.walks(c, speed * most).get(key(to));
+    if (!whole || whole.path.length < 2) return null;
+    const legs: Walk[] = [];
+    let at = 0, parity = c.turn.diagonal;
+    while (at < whole.path.length - 1) {
+      const near = this.walks(c, speed, whole.path[at]!, parity);
+      let next = whole.path.length - 1;
+      while (next > at && !near.has(key(whole.path[next]!))) next--;
+      if (next === at || legs.length === most) return null;
+      const leg = near.get(key(whole.path[next]!))!;
+      parity += leg.path.filter((p, i) => i > 0 && p.x !== leg.path[i - 1]!.x && p.y !== leg.path[i - 1]!.y).length;
+      legs.push(leg); at = next;
+    }
+    return legs;
   }
 
   speed(c: Creature) { return Math.max(5, c.speed + this.mods(c, 'speed').total); }

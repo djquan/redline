@@ -19,6 +19,9 @@ test('a whole fight plays out with the mouse and keyboard', async ({ page }) => 
   await page.getByRole('button', { name: 'Fight', exact: true }).click();
   await playFight(page);
   await expect(page.locator('.modal h2')).toHaveText(/The party (stands|falls)/);
+  await expect(page.locator('.scorecard tbody tr')).toHaveCount(4);
+  const damage = await page.locator('.scorecard tbody tr td:nth-of-type(1)').allInnerTexts();
+  expect(damage.reduce((t, x) => t + Number(x), 0)).toBeGreaterThan(0);
   await expect.poll(() => page.evaluate(() => window.redline.stage.effects.root.children.length), { message: 'every effect cleans up after itself' }).toBe(0);
   await page.getByRole('button', { name: 'Fight it again' }).click();
   await expect(page.locator('.end')).toBeVisible({ timeout: 60_000 });
@@ -70,4 +73,39 @@ test('the foe list stops at ten and empties again', async ({ page }) => {
   await expect(page.locator('[data-foe=giant-rat]')).toBeDisabled();
   while (await page.locator('.foes button').count()) await page.locator('.foes button').first().click();
   await expect(page.getByRole('button', { name: 'Fight', exact: true })).toBeDisabled();
+});
+
+test('one click walks two actions, and says so first', async ({ page }) => {
+  await enter(page);
+  await page.locator('[data-scene=mall]').click();
+  await page.getByRole('button', { name: 'Fight', exact: true }).click();
+  await expect(page.locator('.end:visible').first()).toBeVisible({ timeout: 60_000 });
+  const goal = await page.evaluate(() => {
+    const e = window.redline.battle!.e, me = e.active!;
+    for (const w of [...e.walks(me, e.speed(me) * 2).values()].reverse()) { const to = w.path.at(-1)!; if (e.journey(me, to, 3)?.length === 2) return { to, id: me.id }; }
+    throw new Error('Nowhere two actions away');
+  });
+  await page.evaluate((p) => { window.redline.stage.look(p, true); return new Promise((r) => setTimeout(r, 100)); }, goal.to);
+  const at = await page.evaluate((p) => window.redline.stage.screenOf(p), goal.to);
+  await page.mouse.move(at.x, at.y);
+  await expect(page.locator('.tip')).toContainText('2 actions');
+  await page.mouse.click(at.x, at.y);
+  await expect.poll(() => page.evaluate((id) => { const c = window.redline.battle!.e.get(id); return { pos: c.pos, actions: c.turn.actions }; }, goal.id)).toEqual({ pos: goal.to, actions: 1 });
+});
+
+test('the game makes noise, and Off means off', async ({ page }) => {
+  await open(page, 7, { volume: 1 });
+  /** Loudest sample the player would hear over half a second of clicking. */
+  const loudest = () => page.evaluate(async () => {
+    const { context, master } = window.redline.sound, meter = context!.createAnalyser(), data = new Float32Array(meter.fftSize);
+    master!.connect(meter);
+    let peak = 0;
+    for (let i = 0; i < 25; i++) { if (i % 8 === 0) window.redline.sound.play('thud'); await new Promise((r) => setTimeout(r, 20)); meter.getFloatTimeDomainData(data); for (const x of data) peak = Math.max(peak, Math.abs(x)); }
+    return peak;
+  });
+  await page.getByRole('button', { name: /^Settings/ }).click();
+  expect(await loudest()).toBeGreaterThan(0.05);
+  await page.getByRole('button', { name: 'Off', exact: true }).click();
+  await page.waitForTimeout(200);
+  expect(await loudest()).toBe(0);
 });

@@ -1,0 +1,114 @@
+import type { DamageType } from '../rules/core';
+import type { TimeOfDay } from '../world/scenes';
+
+/** The two things every sound here is made of: a sliding tone and a sweep of filtered noise. */
+class Kit {
+  private static hiss = new WeakMap<BaseAudioContext, AudioBuffer>();
+  constructor(readonly ctx: BaseAudioContext, readonly out: AudioNode) {}
+
+  static noise(ctx: BaseAudioContext) {
+    let b = Kit.hiss.get(ctx);
+    if (!b) { b = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate); const d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; Kit.hiss.set(ctx, b); }
+    return b;
+  }
+  private envelope(at: number, length: number, gain: number, attack: number) {
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(gain, at + attack); g.gain.exponentialRampToValueAtTime(0.0001, at + length);
+    g.connect(this.out);
+    return g;
+  }
+  tone(from: number, to: number, length: number, gain: number, o: { type?: OscillatorType; delay?: number; attack?: number } = {}) {
+    const at = this.ctx.currentTime + (o.delay ?? 0), osc = this.ctx.createOscillator();
+    osc.type = o.type ?? 'sine'; osc.frequency.setValueAtTime(from, at); osc.frequency.exponentialRampToValueAtTime(to, at + length);
+    osc.connect(this.envelope(at, length, gain, o.attack ?? 0.005)); osc.start(at); osc.stop(at + length + 0.02);
+  }
+  sweep(from: number, to: number, length: number, gain: number, o: { filter?: BiquadFilterType; q?: number; delay?: number; attack?: number } = {}) {
+    const at = this.ctx.currentTime + (o.delay ?? 0), src = this.ctx.createBufferSource(), f = this.ctx.createBiquadFilter();
+    src.buffer = Kit.noise(this.ctx); f.type = o.filter ?? 'bandpass'; f.Q.value = o.q ?? 1;
+    f.frequency.setValueAtTime(from, at); f.frequency.exponentialRampToValueAtTime(to, at + length);
+    src.connect(f).connect(this.envelope(at, length, gain, o.attack ?? 0.004)); src.start(at, Math.random()); src.stop(at + length + 0.02);
+  }
+}
+
+const HITS: Partial<Record<DamageType, (k: Kit) => void>> = {
+  slashing: (k) => { k.sweep(4200, 1200, 0.14, 0.5, { q: 1.5 }); k.tone(190, 80, 0.13, 0.4); },
+  piercing: (k) => { k.sweep(3000, 900, 0.07, 0.5, { q: 2 }); k.tone(240, 90, 0.1, 0.4); },
+  fire: (k) => k.sweep(1600, 300, 0.45, 0.6, { filter: 'lowpass' }),
+  cold: (k) => { for (const [i, f] of [2100, 2800, 3500].entries()) k.tone(f, f * 0.94, 0.3, 0.12, { delay: i * 0.03 }); },
+  electricity: (k) => { for (let i = 0; i < 4; i++) k.sweep(5200, 1800, 0.05, 0.5, { delay: i * 0.045, q: 3 }); },
+  void: (k) => k.tone(130, 45, 0.5, 0.5, { type: 'triangle' }),
+};
+
+const SOUNDS = {
+  step: (k: Kit) => { k.sweep(1100, 380, 0.07, 0.3, { filter: 'lowpass' }); k.tone(120, 70, 0.05, 0.1); },
+  swing: (k: Kit) => k.sweep(500, 1700, 0.19, 0.75, { q: 0.9, attack: 0.07 }),
+  shot: (k: Kit) => { k.tone(420, 130, 0.09, 0.3, { type: 'triangle' }); k.sweep(1500, 3000, 0.16, 0.16, { delay: 0.02 }); },
+  thud: (k: Kit) => { k.tone(150, 55, 0.16, 0.65); k.sweep(900, 250, 0.08, 0.35, { filter: 'lowpass' }); },
+  crit: (k: Kit) => { k.tone(95, 34, 0.5, 0.8); k.sweep(2600, 300, 0.3, 0.5, { filter: 'lowpass' }); k.tone(880, 860, 0.45, 0.12, { type: 'triangle' }); },
+  miss: (k: Kit) => k.sweep(1300, 600, 0.17, 0.5, { q: 0.9, attack: 0.05 }),
+  block: (k: Kit) => { for (const f of [620, 1130, 1790]) k.tone(f, f * 0.98, 0.35, 0.14, { type: 'triangle' }); k.sweep(3000, 1500, 0.05, 0.3); },
+  cast: (k: Kit) => { for (const [i, f] of [330, 495, 660].entries()) k.tone(f, f * 1.02, 0.5, 0.1, { delay: i * 0.05, attack: 0.08 }); k.sweep(700, 4200, 0.4, 0.07, { q: 2, attack: 0.2 }); },
+  heal: (k: Kit) => { for (const [i, f] of [523, 659, 784, 1047].entries()) k.tone(f, f, 0.5, 0.11, { delay: i * 0.07, attack: 0.02 }); },
+  fall: (k: Kit) => { k.tone(110, 40, 0.3, 0.6, { delay: 0.12 }); k.sweep(500, 140, 0.25, 0.35, { filter: 'lowpass', delay: 0.12 }); },
+  turn: (k: Kit) => { k.tone(587, 587, 0.22, 0.12); k.tone(880, 880, 0.3, 0.1, { delay: 0.09 }); },
+  prompt: (k: Kit) => { k.tone(740, 740, 0.14, 0.16, { type: 'triangle' }); k.tone(740, 740, 0.2, 0.16, { type: 'triangle', delay: 0.16 }); },
+  click: (k: Kit) => k.tone(520, 340, 0.045, 0.1, { type: 'triangle' }),
+  doors: (k: Kit) => { for (const [f, delay] of [[659, 0], [523, 0.42]] as const) { k.tone(f, f, 0.95, 0.2, { delay, attack: 0.01 }); k.tone(f * 2, f * 2, 0.6, 0.05, { delay, attack: 0.01 }); } },
+  won: (k: Kit) => { for (const [i, f] of [392, 523, 659, 784].entries()) k.tone(f, f, i === 3 ? 1.2 : 0.3, 0.17, { type: 'triangle', delay: i * 0.14 }); },
+  lost: (k: Kit) => { for (const [i, f] of [330, 294, 247, 165].entries()) k.tone(f, f * 0.99, i === 3 ? 1.6 : 0.5, 0.17, { type: 'triangle', delay: i * 0.3 }); },
+};
+export type SoundName = keyof typeof SOUNDS;
+
+/** Room tone: noise through a filter that drifts, plus an optional hum. */
+interface Air { low: number; drift: number; gain: number; hum?: [hz: number, gain: number] }
+const AIR: Record<string, Air> = {
+  tavern: { low: 420, drift: 160, gain: 0.05 }, crypt: { low: 190, drift: 70, gain: 0.09, hum: [55, 0.035] }, metro: { low: 260, drift: 60, gain: 0.07, hum: [120, 0.018] }, rift: { low: 320, drift: 210, gain: 0.07, hum: [73, 0.05] },
+};
+const OUTDOORS: Record<TimeOfDay, Air> = { day: { low: 620, drift: 260, gain: 0.05 }, dusk: { low: 480, drift: 220, gain: 0.05 }, night: { low: 340, drift: 180, gain: 0.05 } };
+
+/** Every sound in the game is synthesized. Browsers keep audio off until the first click or key press. */
+export class Sound {
+  context: AudioContext | null = null;
+  master: GainNode | null = null;
+  private kit: Kit | null = null;
+  private air: { gain: GainNode; stop: () => void } | null = null;
+  private place: Air | null = null;
+  private volume: number;
+
+  constructor(volume: number) {
+    this.volume = volume;
+    const wake = () => { this.start(); if (this.context?.state === 'suspended') void this.context.resume(); };
+    addEventListener('pointerdown', wake); addEventListener('keydown', wake);
+    addEventListener('click', (e) => { if ((e.target as Element).closest?.('button')) this.play('click'); });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) void this.context?.suspend(); else void this.context?.resume(); });
+  }
+
+  private start() {
+    if (this.context) return;
+    this.context = new AudioContext();
+    const limiter = this.context.createDynamicsCompressor(); limiter.connect(this.context.destination);
+    this.master = this.context.createGain(); this.master.gain.value = this.volume; this.master.connect(limiter);
+    this.kit = new Kit(this.context, this.master);
+    this.breathe();
+  }
+
+  setVolume(v: number) { this.volume = v; if (this.master) this.master.gain.value = v; }
+  play(name: SoundName) { if (this.kit) SOUNDS[name](this.kit); }
+  hit(type: DamageType, crit: boolean) { if (!this.kit) return; (HITS[type] ?? SOUNDS.thud)(this.kit); if (crit) SOUNDS.crit(this.kit); }
+
+  scene(id: string, time: TimeOfDay) { this.place = AIR[id] ?? OUTDOORS[time]; this.breathe(); }
+
+  private breathe() {
+    if (!this.context || !this.master || !this.place) return;
+    const c = this.context, a = this.place, old = this.air;
+    if (old) { old.gain.gain.linearRampToValueAtTime(0, c.currentTime + 0.8); setTimeout(old.stop, 900); }
+    const gain = c.createGain(); gain.gain.setValueAtTime(0, c.currentTime); gain.gain.linearRampToValueAtTime(1, c.currentTime + 1.5); gain.connect(this.master);
+    const src = c.createBufferSource(), f = c.createBiquadFilter(), level = c.createGain(), lfo = c.createOscillator(), depth = c.createGain();
+    src.buffer = Kit.noise(c); src.loop = true; f.type = 'lowpass'; f.frequency.value = a.low; level.gain.value = a.gain; lfo.frequency.value = 0.09; depth.gain.value = a.drift;
+    lfo.connect(depth).connect(f.frequency); src.connect(f).connect(level).connect(gain);
+    const running: AudioScheduledSourceNode[] = [src, lfo];
+    if (a.hum) { const o = c.createOscillator(), g = c.createGain(); o.frequency.value = a.hum[0]; g.gain.value = a.hum[1]; o.connect(g).connect(gain); running.push(o); }
+    for (const n of running) n.start();
+    this.air = { gain, stop: () => { for (const n of running) n.stop(); gain.disconnect(); } };
+  }
+}

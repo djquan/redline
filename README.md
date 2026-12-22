@@ -21,7 +21,7 @@ Open <http://localhost:5180>. Add `?seed=7` to the address to make the dice repe
 
 | In a fight | |
 | --- | --- |
-| Move | Click a highlighted square |
+| Move | Click a highlighted square. Blue takes one action, gold takes more |
 | Strike | Click a foe. Hover first to see the odds |
 | Pick an action | Click it, or press 1 to 9 |
 | Cancel | Esc or right-click |
@@ -36,6 +36,7 @@ flowchart LR
   rules["src/rules<br>pure rules, no graphics"] -->|events and questions| battle["src/game/battle.ts"]
   battle -->|commands| rules
   battle --> stage["src/render<br>three.js stage"]
+  battle --> audio["src/audio<br>synthesized sound"]
   battle --> hud["src/ui<br>HUD and menus"]
   world["src/world<br>scenes as data"] --> rules
   world --> stage

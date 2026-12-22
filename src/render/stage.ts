@@ -23,8 +23,8 @@ const INDOOR: Record<string, Mood> = {
 };
 const RIFT: Mood = { sky: '#120a1e', fog: '#1a0f2a', hemi: ['#bba6ec', '#453560', 1.8], sun: ['#b9a0ff', 1.3, [-10, 24, 14]], lamps: 46, exposure: 1.15 };
 
-export type Tint = 'move' | 'reach' | 'danger' | 'aid' | 'path' | 'hover';
-const TINTS: Record<Tint, [string, number]> = { move: ['#5fb4ff', 0.24], reach: ['#ffd27a', 0.26], danger: ['#ff4b4b', 0.36], aid: ['#7be0a0', 0.32], path: ['#cfe4ff', 0.42], hover: ['#ffffff', 0.2] };
+export type Tint = 'move' | 'far' | 'reach' | 'danger' | 'aid' | 'path' | 'hover';
+const TINTS: Record<Tint, [string, number]> = { move: ['#5fb4ff', 0.24], far: ['#ffd27a', 0.17], reach: ['#ffd27a', 0.26], danger: ['#ff4b4b', 0.36], aid: ['#7be0a0', 0.32], path: ['#cfe4ff', 0.42], hover: ['#ffffff', 0.2] };
 
 interface Unit { actor: Actor; ring: THREE.Mesh; proxy: THREE.Mesh; plate: HTMLElement; fill: HTMLElement; space: number; side: 'party' | 'foe' }
 interface Tall { object: THREE.Object3D; materials: THREE.Material[]; x: number; z: number; reach: number; wide: number; opacity: number }
@@ -59,6 +59,8 @@ export class Stage {
   private markers: { el: HTMLElement; at: THREE.Vector3 }[] = [];
   private grid?: THREE.LineSegments;
   private stopped = false;
+  private tremor = 0;
+  private readonly still = matchMedia('(prefers-reduced-motion: reduce)');
   private generation = 0;
 
   constructor(private readonly host: HTMLElement, readonly options: StageOptions) {
@@ -252,6 +254,9 @@ export class Stage {
   project(v: THREE.Vector3): { x: number; y: number } { const p = v.project(this.camera), r = this.host.getBoundingClientRect(); return { x: ((p.x + 1) / 2) * r.width, y: ((1 - p.y) / 2) * r.height }; }
   screenOf(p: Pt) { return this.project(cellCenter(p)); }
 
+  /** Jolts the camera. Strength is in world units. */
+  shake(strength: number) { if (!this.still.matches) this.tremor = Math.max(this.tremor, strength); }
+
   look(p: Pt, now = false) { this.goal.set(p.x * UNIT, 0, p.y * UNIT); if (now) this.target.copy(this.goal); }
   lookAtUnit(id: string) { const u = this.units.get(id); if (u) this.goal.copy(u.actor.root.position).setY(0); }
 
@@ -323,6 +328,7 @@ export class Stage {
     this.target.lerp(this.goal, 1 - Math.exp(-dt * 7));
     this.camera.position.copy(this.target).add(CAMERA_OFFSET);
     this.camera.lookAt(this.target);
+    if (this.tremor > 0.005) { this.camera.position.x += Math.sin(t * 71) * this.tremor; this.camera.position.y += Math.sin(t * 93) * this.tremor; this.tremor *= Math.exp(-dt * 9); }
     this.camera.updateMatrixWorld();
 
     for (const u of this.units.values()) {

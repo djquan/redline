@@ -1,11 +1,11 @@
 import { type Build, problems } from '../rules/character';
 import { PREMADES } from '../rules/premades';
 
-export interface Settings { pace: number; quality: 'high' | 'low'; reactions: 'ask' | 'always'; autoEnd: boolean }
+export interface Settings { pace: number; quality: 'high' | 'low'; volume: number; reactions: 'ask' | 'always'; autoEnd: boolean }
 export interface Save { party: Build[]; roster: Build[]; settings: Settings; chapter: string | null; flags: string[] }
 
 const KEY = 'redline.save.v1';
-const fresh = (): Save => ({ party: structuredClone(PREMADES.slice(0, 4)), roster: [], settings: { pace: 1, quality: 'high', reactions: 'ask', autoEnd: true }, chapter: null, flags: [] });
+const fresh = (): Save => ({ party: structuredClone(PREMADES.slice(0, 4)), roster: [], settings: { pace: 1, quality: 'high', volume: 0.6, reactions: 'ask', autoEnd: true }, chapter: null, flags: [] });
 
 const legal = (b: Build) => { try { return problems(b).length === 0; } catch { return false; } };
 
