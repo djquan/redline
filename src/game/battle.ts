@@ -35,6 +35,8 @@ export class Battle {
   rounds = 0;
   /** How many decisions to keep if the player takes back the move they just made. Null once it can't be undone. */
   private undoTo: number | null = null;
+  /** Where the dice stood when that move was made. */
+  private undoMark = 0;
 
   /** `changed` runs after every decision, so the fight can be saved. */
   constructor(private readonly stage: Stage, private readonly hud: Hud, readonly line: Timeline, private readonly settings: Settings, private readonly sound: Sound, private readonly taught: string[], private readonly changed: () => void) {}
@@ -55,15 +57,15 @@ export class Battle {
       if ('event' in step) { this.note(step.event); await this.show(step.event); line.proceed(); continue; }
       this.settle();
       const { ask } = step, c = this.e.get(ask.id);
+      if (line.mark !== this.undoMark) this.undoTo = null;
       let answer: Answer | 'undo';
       if (ask.kind === 'turn') answer = await this.choose(c);
       else { this.undoTo = null; answer = this.settings.reactions === 'always' || (await Promise.race([(sound.play('prompt'), hud.askReaction(c, ask.name, ask.prompt)), this.left()])) === true; }
       if (this.abandoned) break;
       if (answer === 'undo') { await this.rewind(this.undoTo!, true); this.changed(); continue; }
-      const rolled = line.mark, moving = typeof answer === 'object' && answer.action === 'stride';
-      if (!moving) this.undoTo = null; else this.undoTo ??= line.answers.length;
+      const moving = typeof answer === 'object' && answer.action === 'stride';
+      if (!moving) this.undoTo = null; else { this.undoTo ??= line.answers.length; this.undoMark = line.mark; }
       line.answer(answer);
-      if (line.mark !== rolled) this.undoTo = null;
       this.changed();
     }
     this.settle();
@@ -203,7 +205,7 @@ export class Battle {
     const { stage, hud, e } = this;
     const actions = actionsFor(e, c);
     stage.keepInView(c.id);
-    if (this.settings.autoEnd && this.undoTo === null && c.turn.actions === 0 && !actions.some((a) => a.cost === 0 && !a.blocked)) return Promise.resolve({ action: 'end' });
+    if (this.settings.autoEnd && this.undoTo === null && c.turn.actions === 0 && !actions.some((a) => a.cost === 0 && !a.blocked && a.group !== 'hero')) return Promise.resolve({ action: 'end' });
     const stride = actions.find((a) => a.id === 'stride')!;
     if (this.march?.id === c.id && !stride.blocked) {
       const legs = e.journey(c, this.march.to, c.turn.actions);

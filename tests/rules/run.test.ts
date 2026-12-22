@@ -14,9 +14,9 @@ const fresh = (seed = 5) => board(party, seed);
 
 describe('the stops', () => {
   test('are the same however many times you look', () => { const run = fresh(); expect(stops(JSON.parse(JSON.stringify(run)) as typeof run)).toEqual(stops(run)); });
-  test('are always playable, differ from each other, and end with one', () => {
+  test.each([1, 2, 4])('are always playable, differ from each other, and end with one, for a party of %i', (size) => {
     for (const seed of seeds) for (let at = 0; at < STATIONS.length; at++) {
-      const run = { ...fresh(seed), cleared: at }, ways = stops(run), last = at === STATIONS.length - 1;
+      const run = { ...board(party.slice(0, size), seed), cleared: at }, ways = stops(run), last = at === STATIONS.length - 1;
       expect(ways).toHaveLength(last ? 1 : 2);
       expect(new Set(ways.map((s) => s.scene)).size).toBe(ways.length);
       for (const s of ways) { expect(s.foes.length).toBeGreaterThan(0); expect(s.foes.every((f) => MONSTERS[f])).toBe(true); expect(SCENES[s.scene]!.times).toContain(s.time); expect(s.reward.kind === 'end').toBe(last); }

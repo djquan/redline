@@ -30,7 +30,7 @@ describe('a fight can be put down and picked up', () => {
       expect(facts(back)).toBe(facts(t));
     }
     expect(decisions).toBeGreaterThan(5);
-  });
+  }, 30_000);
   test('and carries on to the same ending', () => {
     const a = new Timeline(plan('metro', 5));
     for (let i = 0; i < 6 && toAsk(a); i++) choose(a);

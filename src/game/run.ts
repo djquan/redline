@@ -31,7 +31,7 @@ export function stops(run: Run): Stop[] {
     const scene = pick(rng, scenes.filter((s) => !used.has(s.id)));
     used.add(scene.id);
     const pool = Object.values(MONSTERS).filter((m) => scene.world === 'rift' || m.world === 'both' || m.world === scene.world);
-    const foes = rollEncounter(pool, threat, run.riders.length, 1, () => rng.next());
+    const rolled = rollEncounter(pool, threat, run.riders.length, 1, () => rng.next()), foes = rolled.length ? rolled : [pool.reduce((a, b) => (b.level < a.level ? b : a)).id];
     const goal: GoalKind = foes.length < 3 ? 'slay' : last ? 'leader' : pick(rng, ['slay', 'slay', 'leader', 'hold'] as const);
     const finds = Object.keys(BOONS).filter((id) => !taken.has(id) && heroes.some((c) => BOONS[id]!.fits(c)));
     const reward: Reward = last ? { kind: 'end' } : hard && finds.length ? { kind: 'boon', id: pick(rng, finds) } : run.cleared % 2 ? { kind: 'rest' } : { kind: 'supplies' };

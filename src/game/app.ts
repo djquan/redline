@@ -24,11 +24,10 @@ import { title } from '../ui/title';
 import { SCENES, type Scene, type TimeOfDay, buildGrid, seat } from '../world/scenes';
 import { Battle } from './battle';
 import { Explore } from './explore';
-import { type Save, persist, save } from './store';
-import { type Rider, STATIONS, board, clear, give, over, rider, stops } from './run';
-import { type FightPlan, Timeline } from './timeline';
+import { type Venue, persist, save } from './store';
+import { type Rider, type Run, STATIONS, board, clear, give, over, rider, stops } from './run';
+import { type FightPlan, type SavedFight, Timeline } from './timeline';
 
-type Venue = Exclude<Save['fight'], null>['from'];
 class Left extends Error {}
 const punctual = (x: string | Cast) => typeof x === 'string' || (x.round ?? 1) <= 1;
 
@@ -71,7 +70,7 @@ export class App {
   // ---- screens ----
 
   async home() {
-    this.show(title({ chapter: save.chapter ? OPENING.find((c) => c.id === save.chapter)?.title ?? null : null, fight: save.fight?.from === 'sandbox' ? SCENES[save.fight.plan.scene]!.name : null, resume: () => void this.resumeSandbox(), story: (fresh) => void this.story(fresh), line: save.run ? `${STATIONS[save.run.cleared]}, stop ${save.run.cleared + 1} of ${STATIONS.length}` : save.farthest ? `Six stops, one party. Best so far, ${save.farthest}` : 'Six stops, one party, no going back', ride: () => this.line(), sandbox: () => this.sandbox(), party: () => this.party(), settings: () => this.show(settings(this.sound, () => void this.home())), credits: () => this.show(credits(() => void this.home())) }));
+    this.show(title({ chapter: save.chapter ? OPENING.find((c) => c.id === save.chapter)?.title ?? null : null, fight: save.fights.sandbox ? SCENES[save.fights.sandbox.plan.scene]!.name : null, resume: () => void this.resumeSandbox(), story: (fresh) => void this.story(fresh), line: save.run ? `${STATIONS[save.run.cleared]}, stop ${save.run.cleared + 1} of ${STATIONS.length}` : save.farthest ? `Six stops, one party. Best so far, ${save.farthest}` : 'Six stops, one party, no going back', ride: () => this.line(), sandbox: () => this.sandbox(), party: () => this.party(), settings: () => this.show(settings(this.sound, () => void this.home())), credits: () => this.show(credits(() => void this.home())) }));
     if (this.scene.id !== 'rift' || !this.heroes.length) {
       await this.load('rift', 'night');
       await this.enter(save.party.map(toCreature));
@@ -122,9 +121,10 @@ export class App {
   }
   /** Everyone gets their Hit Points, spells, and lives back. */
   private async recover(at?: Pt[]) {
-    const spots = at ?? this.heroes.map((c) => c.pos);
+    const spots = at ?? this.heroes.map((c) => c.pos), spare = seat(this.scene, 'P', save.party.map(() => 1), () => this.rng.next(), spots);
+    for (const c of this.heroes) this.stage.removeUnit(c.id);
     this.heroes = save.party.map(toCreature);
-    this.heroes.forEach((c, i) => { c.pos = spots[i]!; this.stage.removeUnit(c.id); });
+    this.heroes.forEach((c, i) => { c.pos = spots[i] ?? spare[i]!; });
     await this.add(this.heroes, 'F');
   }
 
@@ -153,23 +153,23 @@ export class App {
   }
   /** Plays a fight to the end, saving after every decision so closing the page never loses one. */
   private async play(line: Timeline, from: Venue): Promise<'party' | 'foe' | null> {
-    const keep = () => { save.fight = { ...line.save(), from }; persist(); };
+    const keep = () => { save.fights[from] = line.save(); persist(); };
     keep();
     this.battle = new Battle(this.stage, this.hud, line, save.settings, this.sound, save.taught, keep);
     const winner = await this.battle.run();
-    save.fight = null; persist();
+    delete save.fights[from]; persist();
     this.heroes = line.heroes;
     this.report = winner && this.scorecard(this.battle);
     this.battle = null;
     return winner;
   }
   /** Rebuilds a saved fight on the current stage, whatever was standing there. */
-  private async pickUp(saved: Exclude<Save['fight'], null>): Promise<'party' | 'foe' | null> {
+  private async pickUp(saved: SavedFight, from: Venue): Promise<'party' | 'foe' | null> {
     const line = Timeline.resume(saved);
     for (const id of [...this.stage.units.keys()]) this.stage.removeUnit(id);
-    this.heroes = line.heroes;
+    this.heroes = line.heroes; this.met = [];
     await this.add(this.heroes, 'F'); await this.add(line.e.creatures.filter((c) => c.side === 'foe'), 'P');
-    return this.play(line, saved.from);
+    return this.play(line, from);
   }
 
   private scorecard(b: Battle): HTMLElement {
@@ -188,8 +188,7 @@ export class App {
     this.veil.replaceChildren(h('p', {}, over), h('h1', {}, line));
     this.veil.hidden = false;
     this.sound.play('doors');
-    await Promise.all([during(), new Promise((r) => setTimeout(r, 900))]);
-    this.veil.hidden = true;
+    try { await Promise.all([during(), new Promise((r) => setTimeout(r, 900))]); } finally { this.veil.hidden = true; }
   }
 
   // ---- sandbox ----
@@ -201,11 +200,11 @@ export class App {
     await this.brawl();
   }
   private async resumeSandbox() {
-    const saved = save.fight!, { scene, time, foes, goal } = saved.plan;
+    const saved = save.fights.sandbox!, { scene, time, foes, goal } = saved.plan;
     this.setup = { scene, time, foes: foes.map((f) => f.id), goal: goal?.kind ?? 'slay' };
     this.show(null);
     await this.curtain(SCENES[scene]!.place, SCENES[scene]!.name, () => this.load(scene, time));
-    await this.brawl(() => this.pickUp(saved));
+    await this.brawl(() => this.pickUp(saved, 'sandbox'));
   }
   private async brawl(fight = () => { const { foes, goal } = arrange(this.setup.foes, this.setup.goal); return this.fight(foes, 'sandbox', goal); }) {
     const winner = await fight();
@@ -229,20 +228,19 @@ export class App {
 
   /** The map between fights, or straight back into the fight the page was closed on. */
   private line() {
-    if (save.run && save.fight?.from === 'run') { void this.ride(save.run.at!); return; }
-    if (!save.run) { save.run = board(save.party, Math.floor(Math.random() * 2 ** 31)); persist(); }
-    const { run } = save;
+    const run = save.run ?? board(save.party, Math.floor(Math.random() * 2 ** 31));
+    if (save.fights.run) { void this.ride(run, run.at!); return; }
     this.show(line(run, {
-      back: () => void this.home(), ride: (stop) => void this.ride(stop), give: (to) => { give(run, to); persist(); this.line(); },
-      quit: () => void this.ask('Give up the run?', 'The party goes home, and the next run starts from the first stop.', [['stay', 'Keep going'], ['quit', 'Give up']]).then((x) => { if (x === 'quit') { save.run = null; persist(); void this.home(); } }),
+      back: () => void this.home(), ride: (stop) => void this.ride(run, stop), give: (to) => { give(run, to); persist(); this.line(); },
+      quit: save.run && (() => void this.ask('Give up the run?', 'The party goes home, and the next run starts from the first stop.', [['stay', 'Keep going'], ['quit', 'Give up']]).then((x) => { if (x === 'quit') { save.run = null; persist(); void this.home(); } })),
     }), true);
   }
-  private async ride(at: number) {
-    const run = save.run!, saved = save.fight?.from === 'run' ? save.fight : null, stop = stops(run)[at]!, scene = SCENES[stop.scene]!;
-    run.at = at;
+  private async ride(run: Run, at: number) {
+    const saved = save.fights.run, stop = stops(run)[at]!, scene = SCENES[stop.scene]!;
+    run.at = at; save.run = run;
     this.show(null);
     await this.curtain(STATIONS[run.cleared]!, scene.name, async () => { await this.load(stop.scene, stop.time); if (!saved) await this.enter(run.riders.map(rider)); });
-    const { foes, goal } = arrange(stop.foes, stop.goal), winner = await (saved ? this.pickUp(saved) : this.fight(foes, 'run', goal, run.riders));
+    const { foes, goal } = arrange(stop.foes, stop.goal), winner = await (saved ? this.pickUp(saved, 'run') : this.fight(foes, 'run', goal, run.riders));
     if (!winner) { this.line(); return; }
     const last = STATIONS[run.cleared]!;
     if (winner === 'party') clear(run, this.heroes);
@@ -258,7 +256,7 @@ export class App {
   // ---- story ----
 
   private async story(fresh: boolean) {
-    if (fresh || !save.chapter) { save.chapter = OPENING[0]!.id; save.flags = []; save.trail = { flags: [], luck: [], entries: [] }; if (save.fight?.from === 'story') save.fight = null; persist(); }
+    if (fresh || !save.chapter) { save.chapter = OPENING[0]!.id; save.flags = []; save.trail = { flags: [], luck: [], entries: [] }; delete save.fights.story; persist(); }
     this.show(null);
     let left = false;
     const leaving = new Promise<never>((_, no) => { this.quit = () => { left = true; this.walk?.leave(); this.dialogue.close(); no(new Left()); }; });
@@ -321,7 +319,7 @@ export class App {
         let foes = cast;
         for (;;) {
           this.exit.hidden = true;
-          const saved = save.fight?.from === 'story' ? save.fight : null, winner = await (saved ? this.pickUp(saved) : this.fight(foes, 'story', goal, this.heroes.map((c) => ({ build: save.party.find((b) => b.id === c.id)!, state: this.earned(c), boons: [] }))));
+          const saved = save.fights.story, winner = await (saved ? this.pickUp(saved, 'story') : this.fight(foes, 'story', goal, this.heroes.map((c) => ({ build: save.party.find((b) => b.id === c.id)!, state: this.earned(c), boons: [] }))));
           if (left() || !winner) throw new Left();
           if (winner === 'party') { await this.recover(); exit(); return; }
           const lighter = eased(foes, goal), next = await this.ask('The party falls', 'The story isn’t finished with them. Take the fight again from the start.', [['again', 'Try again'], ...(lighter ? [['ease', 'Try with one fewer foe'] as [string, string]] : []), ['leave', 'Main menu']], this.report);

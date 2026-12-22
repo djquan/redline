@@ -7,7 +7,7 @@ import { SCENES } from '../world/scenes';
 import { face, h } from './dom';
 import { titleCase } from './sheet';
 
-interface LineActions { back: () => void; quit: () => void; ride: (stop: number) => void; give: (rider: number) => void }
+interface LineActions { back: () => void; quit: (() => void) | null; ride: (stop: number) => void; give: (rider: number) => void }
 
 const REWARDS = { rest: ['A quiet platform', 'Everyone back to full health, spells included.'], supplies: ['A vending machine', 'A healing potion and a Hero Point each.'], end: ['End of the line', 'There’s nothing past this one.'] } as const;
 
@@ -31,7 +31,7 @@ function seatOf(r: Rider, offer?: { id: string; go: () => void }) {
 export function line(run: Run, a: LineActions): HTMLElement {
   const here = STATIONS[run.cleared], found = run.found && BOONS[run.found]!;
   return h('section', { class: 'screen line-screen' },
-    h('header', { class: 'head' }, h('h1', {}, 'Last Train'), h('div', { class: 'row' }, h('button', { onclick: a.quit }, 'Give up'), h('button', { onclick: a.back }, 'Main menu'))),
+    h('header', { class: 'head' }, h('h1', {}, 'Last Train'), h('div', { class: 'row' }, a.quit && h('button', { onclick: a.quit }, 'Give up'), h('button', { onclick: a.back }, 'Main menu'))),
     h('ol', { class: 'map' }, STATIONS.map((s, i) => h('li', { class: i < run.cleared ? 'past' : i === run.cleared ? 'here' : '', ...(i === run.cleared ? { 'aria-current': 'step' } : {}) }, s))),
     found ? h('div', { class: 'find' }, h('h2', {}, found.name), h('p', {}, found.text, ' Who carries it?')) : h('p', { class: 'lede' }, over(run) ? '' : `Next stop, ${here}. Wounds and spent spells ride along, and each win gives back half the health you’re missing.`),
     found ? null : h('div', { class: 'tickets' }, stops(run).map((s, i) => ticket(s, () => a.ride(i)))),

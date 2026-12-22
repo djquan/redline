@@ -37,6 +37,11 @@ test('closing the page in the middle of a stop goes back into the same fight', a
 
 test('giving up asks first, then starts again from the first stop', async ({ page }) => {
   await board(page);
+  await expect(page.getByRole('button', { name: 'Give up' })).toHaveCount(0);
+  await page.locator('.ticket').first().click();
+  await expect(page.locator('.end:visible')).toBeVisible(riding);
+  await page.getByRole('button', { name: 'Leave fight' }).click();
+  await page.getByRole('button', { name: 'Leave', exact: true }).click();
   await page.getByRole('button', { name: 'Give up' }).click();
   await page.getByRole('button', { name: 'Keep going' }).click();
   await expect(page.locator('.ticket')).toHaveCount(2);

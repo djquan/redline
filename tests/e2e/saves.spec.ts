@@ -37,7 +37,7 @@ test('a move can be taken back, and an attack can’t', async ({ page }) => {
 });
 
 for (const [name, text] of Object.entries({
-  'half a file': '{"party":[{"id"', 'the wrong kind of file': '[1,2,3]', 'nonsense inside': JSON.stringify({ party: 'four', roster: 7, settings: null, chapter: 'atlantis', flags: {}, trail: 3, fight: { plan: { scene: 'atlantis' }, answers: [] } }),
+  'half a file': '{"party":[{"id"', 'the wrong kind of file': '[1,2,3]', 'nonsense inside': JSON.stringify({ party: 'four', roster: 7, settings: null, chapter: 'atlantis', flags: {}, trail: 3, fights: { story: { plan: { scene: 'atlantis' }, answers: [] }, run: 9 }, run: { seed: 1 } }),
 })) {
   test(`a save with ${name} still opens, and the story still runs`, async ({ page }) => {
     await open(page);
@@ -88,4 +88,38 @@ test('closing the page in a story fight comes back to that fight, and winning it
   await page.evaluate(() => { const c = window.redline.battle!.e.get('foe-0'); c.hp = 1; c.ac = 1; });
   await playFight(page);
   await expect(talk).toContainText('The Conductor falls', fighting);
+});
+
+test('a move that got somebody hit can’t be taken back', async ({ page }) => {
+  await enter(page);
+  await page.locator('[data-scene=mall]').click();
+  while (await page.locator('.foes button').count()) await page.locator('.foes button').first().click();
+  await page.locator('[data-foe=skeletal-champion]').click();
+  await page.getByRole('button', { name: 'Fight', exact: true }).click();
+  await expect(page.locator('.end:visible')).toBeVisible(fighting);
+  const goal = await page.evaluate(() => {
+    const { battle, stage } = window.redline, e = battle!.e, me = e.active!, foe = e.get('foe-0');
+    foe.pos = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([x, y]) => ({ x: me.pos.x + x!, y: me.pos.y + y! })).find((p) => e.grid.open(p) && !e.occupant(p))!; foe.reaction = true; foe.acted = true;
+    const w = [...e.walks(me, 15).values()].find((x) => e.threats(me, x.path).length && x.path.length > 2)!, to = w.path.at(-1)!;
+    stage.look(to, true); return new Promise<{ x: number; y: number }>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(stage.screenOf(to)))));
+  });
+  await page.mouse.move(goal.x, goal.y);
+  await expect(page.locator('.tip')).toContainText('Reactive Strike');
+  await page.mouse.click(goal.x, goal.y);
+  await expect.poll(() => page.evaluate(() => window.redline.battle!.e.get('foe-0').reaction)).toBe(false);
+  await expect(page.locator('.end:visible')).toBeVisible(fighting);
+  await expect(page.getByRole('button', { name: /Undo move/ })).toHaveCount(0);
+});
+
+test('a sandbox fight doesn’t cost you the one you left on the train', async ({ page }) => {
+  await open(page);
+  await page.getByRole('button', { name: /^Last Train/ }).click();
+  await page.locator('.ticket').first().click();
+  await expect(page.locator('.end:visible')).toBeVisible(fighting);
+  const plan = () => page.evaluate((k) => JSON.parse(localStorage.getItem(k)!).fights.run.plan.seed as number, KEY), before = await plan();
+  await page.reload();
+  await page.getByRole('button', { name: /^Sandbox/ }).click();
+  await page.getByRole('button', { name: 'Fight', exact: true }).click();
+  await expect(page.locator('.end:visible')).toBeVisible(fighting);
+  expect(await plan()).toBe(before);
 });
