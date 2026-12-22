@@ -22,6 +22,7 @@ export async function open(page: Page, seed = 7, settings: Record<string, unknow
   await expect(page.getByRole('button', { name: /Begin the story/ })).toBeVisible();
   await page.waitForFunction(() => window.redline.heroes.length > 0);
 }
+export const enter = async (page: Page) => { await open(page); await page.getByRole('button', { name: /^Sandbox/ }).click(); };
 
 interface Spot { x: number; y: number }
 

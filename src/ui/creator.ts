@@ -117,6 +117,7 @@ export function creator(start: Build | null, done: (b: Build | null) => void): H
   const drawSide = () => {
     const wrong = problems(b);
     side.replaceChildren(sheet(b));
+    side.onclick = () => side.classList.toggle('open');
     const at = STOPS.indexOf(stop);
     foot.replaceChildren(...present(
       h('button', { onclick: () => done(null) }, 'Discard'), h('button', { onclick: () => { b = randomBuild(b.id); draw(); } }, 'Surprise me'),

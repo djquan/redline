@@ -1,0 +1,105 @@
+import type { Page } from '@playwright/test';
+import { enter, expect, test } from './play';
+
+/** Viewports in CSS pixels, browser bars already taken off. A Fold's width changes with its display size setting, so both ends are here. */
+const SCREENS = { 'cover, small text': [475, 660], 'cover, large text': [412, 570], 'cover on its side': [751, 390], 'unfolded upright': [704, 850], 'unfolded on its side': [933, 610], phone: [390, 660] } as const;
+
+test.use({ hasTouch: true, isMobile: true });
+
+/** Buttons a finger could not reach, either off the screen or under something else. */
+const lost = (page: Page, within: string) => page.evaluate((q) => [...document.querySelectorAll<HTMLElement>(`${q} button:not(:disabled)`)].filter((b) => {
+  const r = b.getBoundingClientRect();
+  if (!r.width) return false;
+  const x = r.left + r.width / 2, y = r.top + r.height / 2, top = document.elementFromPoint(x, y);
+  return x < 0 || y < 0 || x > innerWidth || y > innerHeight || !(top && (b.contains(top) || top.contains(b)));
+}).map((b) => b.textContent), within);
+
+/** Waits for the camera to stop gliding, so a square is still where it was measured. */
+const settled = (page: Page) => page.evaluate(async () => {
+  const at = () => { const { battle, stage } = window.redline; return stage.screenOf(battle!.e.active!.pos); };
+  for (let was = at(), still = 0; still < 5;) { await new Promise((r) => setTimeout(r, 40)); const now = at(); still = Math.hypot(now.x - was.x, now.y - was.y) < 0.2 ? still + 1 : 0; was = now; }
+});
+
+async function startFight(page: Page) {
+  await enter(page);
+  await page.getByRole('button', { name: 'Fight', exact: true }).tap();
+  await expect(page.locator('.end:visible')).toBeVisible({ timeout: 60_000 });
+  await settled(page);
+}
+/** Squares the active hero can reach, clear of every panel by more than a fingertip. */
+const openSquares = (page: Page) => page.evaluate(() => {
+  const { battle, stage } = window.redline, e = battle!.e, me = e.active!, bare = (x: number, y: number) => document.elementFromPoint(x, y)?.tagName === 'CANVAS';
+  return [...e.walks(me, e.speed(me)).values()].reverse().filter((w) => w.path.length > 1).map((w) => ({ cell: w.path.at(-1)!, at: stage.screenOf(w.path.at(-1)!), id: me.id }))
+    .filter(({ at: { x, y } }) => [[0, 0], [24, 0], [-24, 0], [0, 24], [0, -24]].every(([dx, dy]) => bare(x + dx!, y + dy!)));
+});
+const openSquare = async (page: Page) => { const [first] = await openSquares(page); if (!first) throw new Error('Every reachable square is covered'); return first; };
+const where = (page: Page, id: string) => page.evaluate((x) => window.redline.battle!.e.get(x).pos, id);
+
+for (const [name, [width, height]] of Object.entries(SCREENS)) {
+  test.describe(name, () => {
+    test.use({ viewport: { width, height } });
+    test('every fight control is reachable, and a tap previews before it commits', async ({ page }) => {
+      await startFight(page);
+      expect(await lost(page, '.bar .row')).toEqual([]);
+      const goal = await openSquare(page), start = await where(page, goal.id);
+      await page.touchscreen.tap(goal.at.x, goal.at.y);
+      await expect(page.locator('.tip .go')).toHaveText('Move here');
+      expect(await where(page, goal.id)).toEqual(start);
+      expect(await lost(page, '.tip')).toEqual([]);
+      await page.locator('.tip .go').tap();
+      await expect.poll(() => where(page, goal.id)).toEqual(goal.cell);
+    });
+  });
+}
+
+test.describe('on the cover screen', () => {
+  test.use({ viewport: { width: 475, height: 660 } });
+
+  test('a second tap on the same square also commits', async ({ page }) => {
+    await startFight(page);
+    const goal = await openSquare(page);
+    await page.touchscreen.tap(goal.at.x, goal.at.y);
+    await expect(page.locator('.tip .go')).toBeVisible();
+    await page.touchscreen.tap(goal.at.x, goal.at.y);
+    await expect.poll(() => where(page, goal.id)).toEqual(goal.cell);
+  });
+
+  test('every open square in reach answers a tap, even behind a friend', async ({ page }) => {
+    await startFight(page);
+    const squares = await openSquares(page), deaf = [];
+    expect(squares.length).toBeGreaterThan(12);
+    for (const s of squares) { await page.touchscreen.tap(s.at.x, s.at.y); if ((await page.locator('.tip .go').textContent({ timeout: 500 }).catch(() => null)) !== 'Move here') deaf.push(s.cell); }
+    expect(deaf).toEqual([]);
+  });
+
+  test('unfolding in the middle of a fight keeps the fight and the hero in view', async ({ page }) => {
+    await startFight(page);
+    const before = await page.evaluate(() => window.redline.battle!.e.active!.id);
+    await page.setViewportSize({ width: 933, height: 610 });
+    await settled(page);
+    const seen = await page.evaluate(() => { const { battle, stage } = window.redline, at = stage.screenOf(battle!.e.active!.pos), c = document.querySelector('canvas')!; return { id: battle!.e.active!.id, canvas: [c.clientWidth, c.clientHeight], under: document.elementFromPoint(at.x, at.y)?.tagName }; });
+    expect(seen).toEqual({ id: before, canvas: [933, 610], under: 'CANVAS' });
+  });
+
+  test('two fingers zoom without spending an action', async ({ page }) => {
+    await startFight(page);
+    const read = () => page.evaluate(() => { const { battle, stage } = window.redline, p = battle!.e.active!.pos, a = stage.screenOf(p), b = stage.screenOf({ x: p.x + 1, y: p.y }); return { square: Math.hypot(a.x - b.x, a.y - b.y), actions: battle!.e.active!.turn.actions }; });
+    const before = await read(), cdp = await page.context().newCDPSession(page), fingers = (gap: number) => [{ x: 237 - gap, y: 300, id: 0 }, { x: 237 + gap, y: 300, id: 1 }];
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: fingers(40) });
+    for (const gap of [50, 60, 70, 80]) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: fingers(gap) });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    const after = await read();
+    expect(after.square / before.square).toBeGreaterThan(1.5);
+    expect(after.actions).toBe(before.actions);
+  });
+
+  test('half folded, the controls and the map keep to their own halves', async ({ page }) => {
+    await startFight(page);
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Emulation.setDeviceMetricsOverride', { width: 704, height: 932, deviceScaleFactor: 1, mobile: true, displayFeature: { orientation: 'horizontal', offset: 466, maskLength: 0 } });
+    await settled(page);
+    const seen = await page.evaluate(() => ({ bar: document.querySelector('.bar')!.getBoundingClientRect().top, hero: window.redline.stage.screenOf(window.redline.battle!.e.active!.pos).y }));
+    expect(seen.bar).toBeGreaterThanOrEqual(466);
+    expect(seen.hero).toBeLessThan(466);
+  });
+});

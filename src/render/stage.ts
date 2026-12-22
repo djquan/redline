@@ -31,7 +31,8 @@ interface Tall { object: THREE.Object3D; materials: THREE.Material[]; x: number;
 
 type Body = Pick<Creature, 'id' | 'look' | 'pos' | 'size' | 'side' | 'hp' | 'maxHp' | 'attacks' | 'shield'>;
 export interface StageOptions { quality: 'high' | 'low'; pace: number }
-export interface Aimed { cell: Pt | null; unit: string | null; x: number; y: number }
+export interface Insets { top: number; right: number; bottom: number; left: number }
+export interface Aimed { cell: Pt | null; unit: string | null; x: number; y: number; touch: boolean }
 
 /** Owns the canvas: camera, lights, props, bodies, highlights. Knows nothing about rules or turns. */
 export class Stage {
@@ -48,7 +49,11 @@ export class Stage {
   private readonly cells = new Map<Tint, THREE.InstancedMesh>();
   private readonly target = new THREE.Vector3();
   private readonly goal = new THREE.Vector3();
-  private zoom = 13;
+  private zoom = 11.5;
+  private rested = 11.5;
+  private insets: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
+  /** Where the camera's center sits on screen, in pixels from the middle. Eases toward the middle of the uncovered part. */
+  private readonly shift = { x: 0, y: 0 };
   private bounds = { w: 20, h: 16 };
   private talls: Tall[] = [];
   private flicker: { light: THREE.PointLight; base: number; seed: number }[] = [];
@@ -117,7 +122,7 @@ export class Stage {
       b.o.traverse((o) => { if (o.name === 'floating' || o.name === 'flame' || o.name === 'tear') this.movers.push({ o, y: o.name === 'flame' ? o.scale.y : o.position.y, seed: this.movers.length }); });
       if (propDef(b.p.prop).tall && !b.back) this.makeTall(b.o);
     }
-    this.zoom = 11.5;
+    this.zoom = this.rested = this.restZoom();
     this.resize();
     this.look({ x: this.bounds.w / 2, y: this.bounds.h / 2 }, true);
   }
@@ -264,25 +269,59 @@ export class Stage {
   keepInView(id: string) {
     const u = this.units.get(id);
     if (!u) return;
-    const p = this.project(u.actor.root.position.clone()), w = this.host.clientWidth, h = this.host.clientHeight;
-    if (p.x < w * 0.26 || p.x > w * 0.68 || p.y < h * 0.24 || p.y > h * 0.66) this.lookAtUnit(id);
+    const p = this.project(u.actor.root.position.clone()), i = this.insets, w = this.host.clientWidth - i.left - i.right, h = this.host.clientHeight - i.top - i.bottom;
+    const x = (p.x - i.left) / w, y = (p.y - i.top) / h;
+    if (x < 0.2 || x > 0.8 || y < 0.2 || y > 0.85) this.lookAtUnit(id);
   }
 
   private bindInput() {
-    const el = this.renderer.domElement;
-    let drag: { x: number; y: number; moved: boolean } | null = null;
-    el.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY, moved: false }; });
-    addEventListener('pointermove', (e) => {
-      if (drag && e.buttons && (drag.moved || Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 7)) { drag.moved = true; this.pan(-(e.clientX - drag.x), -(e.clientY - drag.y)); this.target.copy(this.goal); drag.x = e.clientX; drag.y = e.clientY; }
-      else if (e.target === el) this.onHover(this.pick(e));
+    const el = this.renderer.domElement, fingers = new Map<number, { x: number; y: number }>();
+    let drag: { x: number; y: number; moved: boolean } | null = null, pinch: { gap: number; zoom: number } | null = null;
+    const spread = () => { const [p, q] = [...fingers.values()]; return { gap: Math.hypot(p!.x - q!.x, p!.y - q!.y), x: (p!.x + q!.x) / 2, y: (p!.y + q!.y) / 2 }; };
+    el.addEventListener('pointerdown', (e) => {
+      fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (fingers.size === 1) drag = { x: e.clientX, y: e.clientY, moved: false };
+      else if (fingers.size === 2) { const s = spread(); pinch = { gap: s.gap, zoom: this.zoom }; drag = { x: s.x, y: s.y, moved: true }; }
     });
-    addEventListener('pointerup', (e) => { if (drag && !drag.moved && e.target === el) this.onClick(this.pick(e), e.button); drag = null; });
+    addEventListener('pointermove', (e) => {
+      if (fingers.has(e.pointerId)) fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      const at = pinch && fingers.size === 2 ? spread() : { x: e.clientX, y: e.clientY, gap: 0 };
+      if (pinch && at.gap) this.setZoom(pinch.zoom * (pinch.gap / at.gap));
+      if (drag && fingers.size && (drag.moved || Math.hypot(at.x - drag.x, at.y - drag.y) > (e.pointerType === 'touch' ? 12 : 7))) { drag.moved = true; this.pan(-(at.x - drag.x), -(at.y - drag.y)); this.target.copy(this.goal); drag.x = at.x; drag.y = at.y; }
+      else if (e.target === el && e.pointerType !== 'touch') this.onHover(this.pick(e));
+    });
+    const lift = (e: PointerEvent, tap: boolean) => {
+      if (!fingers.delete(e.pointerId)) return;
+      if (tap && drag && !drag.moved) this.onClick(this.pick(e), e.button);
+      pinch = null;
+      const left = [...fingers.values()][0];
+      drag = left ? { ...left, moved: true } : null;
+    };
+    addEventListener('pointerup', (e) => lift(e, e.target === el));
+    addEventListener('pointercancel', (e) => lift(e, false));
+    /** Otherwise the browser follows a tap with a click, which lands on whatever the tap just opened. */
+    el.addEventListener('touchend', (e) => { if (e.cancelable) e.preventDefault(); });
     el.addEventListener('contextmenu', (e) => e.preventDefault());
-    el.addEventListener('wheel', (e) => { e.preventDefault(); this.zoom = Math.min(20, Math.max(6, this.zoom * (1 + Math.sign(e.deltaY) * 0.09))); this.resize(); }, { passive: false });
+    el.addEventListener('wheel', (e) => { e.preventDefault(); this.setZoom(this.zoom * (1 + Math.sign(e.deltaY) * 0.09)); }, { passive: false });
     addEventListener('keydown', (e) => { if (!(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)) this.keys.add(e.key.toLowerCase()); });
     addEventListener('keyup', (e) => this.keys.delete(e.key.toLowerCase()));
-    addEventListener('blur', () => this.keys.clear());
+    addEventListener('blur', () => { this.keys.clear(); fingers.clear(); drag = null; pinch = null; });
   }
+
+  /** The creature drawn closest to a point on screen, for fingers that land just beside one. */
+  nearest(at: { x: number; y: number }, within: number, ok: (id: string) => boolean): string | null {
+    let best: string | null = null, gap = within;
+    for (const [id, u] of this.units) {
+      if (!ok(id)) continue;
+      const p = this.project(u.actor.root.position.clone().setY(u.actor.root.position.y + 1)), d = Math.hypot(p.x - at.x, p.y - at.y);
+      if (d < gap) { gap = d; best = id; }
+    }
+    return best;
+  }
+
+  private setZoom(z: number) { this.zoom = Math.min(26, Math.max(6, z)); this.frameCamera(); }
+  /** Narrow screens start further out, so a turn's worth of movement still fits across them. */
+  private restZoom() { return 11.5 * Math.min(1.5, Math.max(1, Math.sqrt(1.15 / (this.host.clientWidth / Math.max(1, this.host.clientHeight))))); }
 
   private pan(dx: number, dy: number) {
     const k = (this.zoom * 2) / this.host.clientHeight, right = dx * k * Math.SQRT1_2, down = (dy * k * Math.SQRT1_2) / Math.sin(PITCH);
@@ -298,13 +337,24 @@ export class Stage {
     const ground = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), new THREE.Vector3());
     const cell = ground ? { x: Math.floor(ground.x / UNIT), y: Math.floor(ground.z / UNIT) } : null;
     const inside = cell && cell.x >= 0 && cell.y >= 0 && cell.x < this.bounds.w && cell.y < this.bounds.h;
-    return { cell: inside ? cell : null, unit: (hit?.object.userData.unit as string | undefined) ?? null, x: e.clientX, y: e.clientY };
+    return { cell: inside ? cell : null, unit: (hit?.object.userData.unit as string | undefined) ?? null, x: e.clientX, y: e.clientY, touch: e.pointerType === 'touch' };
   }
 
+  /** Pixels at each edge that panels cover. The camera centers on what is left. */
+  setInsets(i: Insets) { this.insets = i; }
+
+  /** Runs on every size change, including a phone being unfolded, which can also change the pixel density. */
   private resize() {
-    const w = Math.max(1, this.host.clientWidth), h = Math.max(1, this.host.clientHeight);
-    this.renderer.setSize(w, h, false);
-    Object.assign(this.camera, { left: (-this.zoom * w) / h, right: (this.zoom * w) / h, top: this.zoom, bottom: -this.zoom });
+    const rest = this.restZoom();
+    this.zoom *= rest / this.rested; this.rested = rest;
+    this.renderer.setPixelRatio(this.options.quality === 'high' ? Math.min(2, devicePixelRatio) : 0.75);
+    this.renderer.setSize(Math.max(1, this.host.clientWidth), Math.max(1, this.host.clientHeight), false);
+    this.frameCamera();
+  }
+  private frameCamera() {
+    const w = Math.max(1, this.host.clientWidth), h = Math.max(1, this.host.clientHeight), unit = (2 * this.zoom) / h;
+    const dx = this.shift.x * unit, dy = this.shift.y * unit;
+    Object.assign(this.camera, { left: (-this.zoom * w) / h - dx, right: (this.zoom * w) / h - dx, top: this.zoom + dy, bottom: -this.zoom + dy });
     this.camera.updateProjectionMatrix();
   }
 
@@ -326,6 +376,8 @@ export class Stage {
     const dx = (on('d', 'arrowright') ? 1 : 0) - (on('a', 'arrowleft') ? 1 : 0), dy = (on('s', 'arrowdown') ? 1 : 0) - (on('w', 'arrowup') ? 1 : 0);
     if (dx || dy) this.pan(dx * k, dy * k);
     this.target.lerp(this.goal, 1 - Math.exp(-dt * 7));
+    const want = { x: (this.insets.left - this.insets.right) / 2, y: (this.insets.top - this.insets.bottom) / 2 }, ease = 1 - Math.exp(-dt * 7);
+    if (Math.abs(want.x - this.shift.x) + Math.abs(want.y - this.shift.y) > 0.5) { this.shift.x += (want.x - this.shift.x) * ease; this.shift.y += (want.y - this.shift.y) * ease; this.frameCamera(); }
     this.camera.position.copy(this.target).add(CAMERA_OFFSET);
     this.camera.lookAt(this.target);
     if (this.tremor > 0.005) { this.camera.position.x += Math.sin(t * 71) * this.tremor; this.camera.position.y += Math.sin(t * 93) * this.tremor; this.tremor *= Math.exp(-dt * 9); }

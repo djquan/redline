@@ -1,6 +1,5 @@
-import { clickSquare, expect, open, playFight, test } from './play';
+import { enter, clickSquare, expect, open, playFight, test } from './play';
 
-const enter = async (page: import('@playwright/test').Page) => { await open(page); await page.getByRole('button', { name: /^Sandbox/ }).click(); };
 
 for (const scene of ['tavern', 'ruin', 'crypt', 'metro', 'mall', 'georgetown', 'rift']) {
   test(`a fight starts in ${scene}`, async ({ page }) => {

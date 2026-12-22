@@ -3,7 +3,7 @@ import { CONDITIONS, type Condition, type Creature, alive } from '../rules/creat
 import type { Encounter, Tone } from '../rules/encounter';
 import { castingsLeft } from '../rules/spellcasting';
 import { SPELLS } from '../rules/data/spells';
-import type { Aimed } from '../render/stage';
+import type { Aimed, Insets } from '../render/stage';
 import { face, h, percent, pips, signed } from './dom';
 
 interface Tip { x: number; y: number; title: string; lines: string[] }
@@ -35,6 +35,7 @@ export function conditionsOf(c: Creature): { label: string; about: string; good:
 export class Hud {
   readonly root = h('div', { class: 'hud', hidden: true });
   private readonly line = h('ol', { class: 'line', 'aria-label': 'Initiative order' });
+  private readonly top = h('header', { class: 'track' });
   private readonly roundLabel = h('span', { class: 'round' });
   private readonly party = h('div', { class: 'party-rail' });
   private readonly logBox = h('div', { class: 'log', role: 'log', 'aria-label': 'Combat log' });
@@ -47,9 +48,19 @@ export class Hud {
   private tab: Tab = 'attack';
   private hotkeys = new Map<string, () => void>();
   onLook: (id: string) => void = () => {};
+  /** Told how much of each edge the panels cover, whenever that changes. */
+  onLayout: (i: Insets) => void = () => {};
+  /** Whether the player last used a finger. Fingers get a docked preview and a button instead of a tooltip. */
+  get touch() { return this.root.classList.contains('touch'); }
 
   constructor(onMenu: () => void) {
-    this.root.append(h('header', { class: 'track' }, this.roundLabel, this.line, h('button', { class: 'quiet', onclick: onMenu }, 'Leave fight')), this.party, this.logBox, this.bar, this.prompt, this.tipBox);
+    this.top.append(this.roundLabel, this.line, h('button', { class: 'quiet', onclick: onMenu }, 'Leave', h('span', { class: 'wide' }, ' fight')));
+    this.root.append(this.top, this.party, this.logBox, this.bar, this.prompt, this.tipBox);
+    addEventListener('pointerdown', (ev) => this.root.classList.toggle('touch', ev.pointerType === 'touch'), true);
+    this.root.classList.toggle('touch', matchMedia('(pointer: coarse)').matches);
+    this.logBox.addEventListener('click', () => { this.logBox.classList.toggle('open'); this.logBox.scrollTop = this.logBox.scrollHeight; });
+    const watch = new ResizeObserver(() => this.measure());
+    for (const x of [this.root, this.bar, this.party, this.top]) watch.observe(x);
     addEventListener('keydown', (ev) => {
       if (this.root.hidden || ev.repeat || ev.target instanceof HTMLInputElement) return;
       const run = this.hotkeys.get(ev.key.toLowerCase());
@@ -59,7 +70,7 @@ export class Hud {
 
   private faceOf(place: string, c: Creature) { const id = `${place} ${c.id}`; let f = this.faces.get(id); if (!f) this.faces.set(id, (f = face(c.look, {}, 'bust', place === 'line' ? c.name : ''))); return f; }
 
-  begin(e: Encounter) { this.e = e; this.faces.clear(); this.logBox.replaceChildren(); this.root.hidden = false; this.refresh(); }
+  begin(e: Encounter) { this.e = e; this.faces.clear(); this.logBox.replaceChildren(); this.root.hidden = false; this.refresh(); this.measure(); }
   end() { this.root.hidden = true; this.tip(null); this.hotkeys.clear(); this.prompt.hidden = true; }
   round(n: number) { this.roundLabel.textContent = `Round ${n}`; this.refresh(); }
   turn(c: Creature) { this.bar.replaceChildren(h('p', { class: 'waiting' }, c.side === 'foe' ? `${c.name} is acting` : c.name)); this.refresh(); }
@@ -79,6 +90,20 @@ export class Hud {
     this.logBox.scrollTop = this.logBox.scrollHeight;
   }
 
+  /** The stylesheet decides where the bar docks and says so in `--dock`. */
+  private measure() {
+    if (this.root.hidden) return;
+    const bar = this.bar.getBoundingClientRect(), party = this.party.getBoundingClientRect(), top = this.top.getBoundingClientRect(), css = getComputedStyle(this.root);
+    this.root.style.setProperty('--lift', `${innerHeight - bar.top}px`);
+    const side = css.getPropertyValue('--dock').trim() === 'right', strip = css.getPropertyValue('--party').trim() === 'strip';
+    this.onLayout({ top: strip ? party.bottom : top.bottom - 20, left: strip ? 0 : party.right, right: side ? innerWidth - bar.left : 0, bottom: side ? 0 : innerHeight - bar.top });
+  }
+
+  /** Puts a button on the docked preview that does what a second tap would. */
+  offer(label: string | null, go: () => void) {
+    if (label && !this.tipBox.hidden) this.tipBox.append(h('button', { class: 'primary go', onclick: go }, label));
+  }
+
   tip(t: Tip | null) {
     this.tipBox.hidden = !t;
     if (!t) return;
@@ -87,7 +112,7 @@ export class Hud {
   }
   private placeTip(x: number, y: number) {
     const w = this.tipBox.offsetWidth, tall = this.tipBox.offsetHeight;
-    this.tipBox.style.left = `${Math.min(innerWidth - w - 12, x + 20)}px`; this.tipBox.style.top = `${Math.max(8, Math.min(innerHeight - tall - 12, y - tall - 14))}px`;
+    this.tipBox.style.setProperty('--x', `${Math.min(innerWidth - w - 12, x + 20)}px`); this.tipBox.style.setProperty('--y', `${Math.max(8, Math.min(innerHeight - tall - 12, y - tall - 14))}px`);
   }
   creatureTip(c: Creature, at: Aimed, p: Preview | null, why: string | null) {
     this.tipBox.hidden = false;
@@ -125,7 +150,7 @@ export class Hud {
         h('div', { class: 'bar-top' },
           h('div', { class: 'whose' }, this.faceOf('bar', c), h('div', {}, h('b', {}, c.name), h('span', { class: 'left' }, pips(c.turn.actions, 3), h('i', { class: `react${c.reaction ? ' on' : ''}`, title: c.reaction ? 'Reaction ready' : 'Reaction spent' }, 'R')))),
           h('nav', { class: 'tabs', role: 'tablist' }, TABS.filter(([id]) => inTab(id).length).map(([id, label]) => h('button', { role: 'tab', 'aria-selected': id === this.tab, onclick: () => { this.tab = id; draw(); } }, label))),
-          h('p', { class: 'hint' }, controls.hint ?? (c.turn.actions ? 'Click a square to move or a foe to strike' : 'No actions left')),
+          h('p', { class: 'hint' }, controls.hint ?? (c.turn.actions ? `${this.touch ? 'Tap' : 'Click'} a square to move or a foe to strike` : 'No actions left')),
           h('div', { class: 'row' }, controls.confirm && h('button', { class: 'primary', onclick: controls.confirm[1] }, controls.confirm[0], h('kbd', {}, 'Enter')), selected && h('button', { onclick: () => pick(null) }, 'Cancel', h('kbd', {}, 'Esc')), !selected && controls.delay && h('button', { onclick: controls.delay }, 'Delay'), h('button', { class: 'end', onclick: controls.end }, 'End turn', h('kbd', {}, 'E')))),
         h('div', { class: 'acts' }, buttons));
     };

@@ -43,6 +43,7 @@ export class Battle {
     const { stage, hud, e, sound } = this;
     stage.tactical(true);
     hud.begin(e);
+    hud.onLayout = (i) => stage.setInsets(i);
     const flow = e.run();
     let step = flow.next();
     while (!step.done && !this.abandoned) {
@@ -57,7 +58,7 @@ export class Battle {
       step = flow.next(answer);
     }
     this.settle();
-    stage.paint({}); stage.tactical(false); stage.setActive(null); hud.end();
+    stage.paint({}); stage.tactical(false); stage.setActive(null); hud.end(); stage.setInsets({ top: 0, right: 0, bottom: 0, left: 0 });
     stage.onClick = () => {}; stage.onHover = () => {};
     return this.abandoned || !step.done ? null : step.value;
   }
@@ -151,13 +152,16 @@ export class Battle {
     const walks = (a: Action) => { let w = walksFor.get(a.id); if (!w) walksFor.set(a.id, (w = a.aim.kind === 'move' ? a.aim.walks() : new Map())); return w; };
 
     return new Promise((resolve) => {
-      let selected: Action | null = null, chosen: string[] = [], hover: Aimed = { cell: null, unit: null, x: 0, y: 0 };
+      let selected: Action | null = null, chosen: string[] = [], hover: Aimed = { cell: null, unit: null, x: 0, y: 0, touch: false }, armed: string | null = null;
       const finish = (command: Command) => { stage.paint({}); hud.tip(null); hud.actions(c, [], null, () => {}); resolve(command); };
       this.wake = () => finish({ action: 'end' });
       const commit = (a: Action, target: ActionTarget = {}) => { if (aimed(e, c, a, target)) finish({ action: a.id, target }); };
-      /** A body can stand in front of someone else's square, so whoever the current action can reach wins. */
+      /** A body can stand in front of another square. Whoever the current action can reach wins, then an open square over a friend. */
       const unitAt = (p: Aimed) => {
+        const reach = selected?.aim;
+        if (p.touch && reach?.kind === 'creature') { const id = stage.nearest(p, 48, (x) => { const t = e.creatures.find((y) => y.id === x); return !!t && reach.why(t) === null; }); if (id) return e.get(id); }
         const under = [p.unit ? e.get(p.unit) : undefined, p.cell ? e.occupant(p.cell) : undefined].filter((x) => x !== undefined), aim = selected?.aim;
+        if (!aim && p.cell && !e.occupant(p.cell) && under[0]?.side === c.side && !stride.blocked && e.journey(c, p.cell, c.turn.actions)) return undefined;
         return under.find((x) => (aim?.kind === 'creature' ? aim.why(x) === null : !aim && x.side === 'foe' && alive(x))) ?? under[0];
       };
       const bestStrike = (x: Creature) => strikes.find((a) => !a.blocked && a.aim.kind === 'creature' && a.aim.why(x) === null) ?? strikes[0];
@@ -203,19 +207,45 @@ export class Battle {
         if (a?.blocked) return;
         if (a?.aim.kind === 'none') { commit(a); return; }
         selected = a && selected?.id === a.id ? null : a;
-        chosen = [];
+        chosen = []; armed = null; hover = { ...hover, cell: null, unit: null };
         const multi = selected?.aim.kind === 'creature' && selected.aim.count > 1 ? selected.aim.count : 0;
         hud.actions(c, actions, selected, select, {
           hint: !selected ? null : selected.aim.kind === 'creature' ? (multi ? `Pick up to ${multi} targets, then confirm` : 'Pick a target') : selected.aim.kind === 'move' ? 'Pick a square' : selected.aim.kind === 'emanation' ? 'Everyone in the marked area' : 'Pick where to aim',
           end: () => finish({ action: 'end' }), delay: c.turn.actions === 3 ? () => finish({ action: 'delay' }) : null, confirm: multi ? ['Confirm targets', () => { if (selected && chosen.length) commit(selected, { creatures: chosen }); }] : selected?.aim.kind === 'emanation' ? [`Use ${selected.name}`, () => { if (selected) commit(selected); }] : null,
         });
         repaint();
+        if (selected && hud.touch) hud.tip({ x: 0, y: 0, title: selected.name, lines: [selected.desc] });
+      };
+
+      /** What a tap on this spot would do, or null when it would do nothing. */
+      const verb = (p: Aimed): string | null => {
+        const over = unitAt(p), a = selected;
+        if (!a) {
+          if (over?.side === 'foe' && alive(over)) { const s = bestStrike(over); return s && !s.blocked && s.aim.kind === 'creature' && s.aim.why(over) === null ? s.name : null; }
+          return p.cell && !stride.blocked && e.journey(c, p.cell, c.turn.actions) ? 'Move here' : null;
+        }
+        if (a.aim.kind === 'creature') return over && a.aim.why(over) === null ? a.name : null;
+        if (a.aim.kind === 'move') return p.cell && walks(a).has(key(p.cell)) ? a.name : null;
+        return p.cell && aimed(e, c, a, { point: p.cell }) ? a.name : null;
       };
 
       stage.onHover = (p) => { hover = p; repaint(); };
       stage.onClick = (p, button) => {
         hover = p;
         if (button === 2) { select(null); return; }
+        const many = selected?.aim.kind === 'creature' && selected.aim.count > 1;
+        if (p.touch && !many && selected?.aim.kind !== 'emanation') {
+          const over = unitAt(p), spot = over ? over.id : p.cell ? key(p.cell) : null, does = verb(p);
+          if (spot === null || spot !== armed || !does) {
+            armed = does ? spot : null;
+            repaint();
+            hud.offer(does, () => act(p));
+            return;
+          }
+        }
+        act(p);
+      };
+      const act = (p: Aimed) => {
         const over = unitAt(p), a = selected;
         if (!a) {
           if (over?.side === 'foe' && alive(over)) { const s = bestStrike(over); if (s && !s.blocked) commit(s, { creatures: [over.id] }); }
@@ -232,8 +262,7 @@ export class Battle {
           if (a.aim.count === 1) { commit(a, { creatures: [over.id] }); return; }
           chosen = chosen.includes(over.id) ? chosen.filter((x) => x !== over.id) : [...chosen, over.id];
           if (chosen.length === a.aim.count) commit(a, { creatures: chosen }); else repaint();
-        } else if (a.aim.kind === 'emanation') commit(a);
-        else if (p.cell) commit(a, { point: p.cell });
+        } else if (p.cell) commit(a, { point: p.cell });
       };
       select(null);
     });

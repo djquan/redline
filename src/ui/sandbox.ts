@@ -12,7 +12,7 @@ const MOST_FOES = 10;
 export function sandbox(start: Setup, size: number, a: SandboxActions): HTMLElement {
   const s = structuredClone(start), root = h('section', { class: 'screen sandbox' });
   const worldOf = (id: string) => SCENES[id]!.world;
-  const change = (f: () => void) => { const at = root.querySelector('.menagerie')?.scrollTop ?? 0; f(); draw(); const m = root.querySelector('.menagerie'); if (m) m.scrollTop = at; };
+  const change = (f: () => void) => { const spots = ['.menagerie', '.places'].map((q) => [q, root.querySelector(q)] as const).map(([q, x]) => [q, x?.scrollTop ?? 0, x?.scrollLeft ?? 0] as const); f(); draw(); for (const [q, top, left] of spots) root.querySelector(q)?.scrollTo(left, top); };
   const roll = (threat: Threat) => { const world = worldOf(s.scene); s.foes = rollEncounter(Object.values(MONSTERS).filter((m) => world === 'rift' || m.world === 'both' || m.world === world), threat, size, 1, Math.random); };
 
   const draw = () => {
@@ -30,5 +30,6 @@ export function sandbox(start: Setup, size: number, a: SandboxActions): HTMLElem
         h('section', {}, h('h3', {}, 'Add a foe', h('small', {}, `Up to ${MOST_FOES}`)), h('div', { class: 'menagerie' }, Object.values(MONSTERS).sort((x, y) => x.level - y.level).map((m) => h('button', { class: 'critter', 'data-foe': m.id, disabled: s.foes.length >= MOST_FOES, onclick: () => change(() => { s.foes.push(m.id); }) }, face(spawnMonster(m.id, 0).look), h('b', {}, m.name, h('em', {}, `Level ${m.level < 0 ? `−${-m.level}` : m.level}, ${m.role}`)), h('span', {}, m.desc)))))));
   };
   draw();
+  requestAnimationFrame(() => root.querySelector('.place.on')?.scrollIntoView({ inline: 'center', block: 'nearest' }));
   return root;
 }
