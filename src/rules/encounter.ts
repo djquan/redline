@@ -267,7 +267,7 @@ export class Encounter {
     const notes = m.used.map((x) => `${signed(x.value)} ${x.label}`);
     let r = this.check(c.saves[save] + m.total, dc, notes, c.saves[save], this.inspired(c));
     this.drop(c, 'guidance');
-    if (r.degree < 2 && has(c, 'halfling-luck') && !c.used.has('halfling-luck') && (yield* this.ask(c, 'Halfling Luck', `${SAVE_NAMES[save]} save failed (${r.total} vs ${dc}). Reroll it?`))) {
+    if (r.degree < 2 && has(c, 'halfling-luck') && !c.used.has('halfling-luck') && (yield* this.ask(c, 'Second chance', `${SAVE_NAMES[save]} save failed (${r.total} vs ${dc}). Reroll it?`))) {
       c.used.add('halfling-luck');
       r = this.check(c.saves[save] + m.total, dc, notes, c.saves[save]);
     }

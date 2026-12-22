@@ -5,6 +5,7 @@ import type { Creature } from './creature';
 export interface Boon { name: string; text: string; fits: (c: Creature) => boolean; /** Higher for whoever gets the most out of it. */ suits: (c: Creature) => number; grant: (c: Creature) => void }
 const melee = (c: Creature) => c.attacks.some((a) => a.melee && a.hand === 'main');
 const swing = (c: Creature) => Math.max(...c.attacks.filter((a) => a.melee && a.hand === 'main').map((a) => a.bonus + parseDice(a.dice).faces / 2));
+const sly = (a: Creature['attacks'][number]) => a.hand !== 'body' && (a.range !== undefined || a.traits.includes('agile') || a.traits.includes('finesse'));
 const feat = (id: string, name: string, text: string, suits: Boon['suits'], also: (c: Creature) => boolean = () => true): Boon => ({ name, text, suits, fits: (c) => !c.feats.has(id) && also(c), grant: (c) => { c.feats.add(id); } });
 
 const KIT_MEDICINE = 7;
@@ -21,4 +22,10 @@ export const BOONS: Record<string, Boon> = {
   spark: { name: 'Live Wire', text: 'Weapon Strikes deal 1d4 extra electricity damage.', fits: melee, suits: swing, grant: (c) => { for (const a of [...c.attacks, ...(c.altAttacks ?? [])]) a.extra = [...(a.extra ?? []), { dice: '1d4', type: 'electricity' }]; } },
   vest: { name: 'Safety Vest', text: '+6 Hit Points.', fits: () => true, suits: (c) => -c.maxHp, grant: (c) => { c.maxHp += 6; c.hp += 6; } },
   transfer: { name: 'Transfer Slip', text: '+1 spell DC, so spells are harder to resist.', fits: (c) => !!c.caster && c.caster.spells.length > 0, suits: (c) => c.caster!.spells.length, grant: (c) => { c.caster!.dc++; } },
+  deadman: feat('orc-ferocity', 'Dead Man’s Handle', 'Once a fight, stay up at 1 HP when a blow would drop you.', (c) => -c.maxHp),
+  scratcher: feat('halfling-luck', 'Scratch-Off Ticket', 'Once a fight, reroll a saving throw you just failed.', (c) => -(c.saves.fort + c.saves.ref + c.saves.will)),
+  punch: feat('exacting-strike', 'Ticket Punch', 'Exacting Strike: a follow-up that costs you no accuracy if it misses.', swing, melee),
+  shoulder: feat('tumble-behind', 'Sharp Elbows', 'Tumble Through a foe and it’s off-guard to your next attack.', (c) => c.skills.acrobatics),
+  blindspot: feat('sneak-attack', 'Blind Spot Mirror', '1d6 extra damage to off-guard foes, with light or ranged weapons.', (c) => Math.max(...c.attacks.filter(sly).map((a) => a.bonus)), (c) => c.attacks.some(sly)),
+  overhead: feat('reach-spell', 'Overhead Wire', 'Reach Spell: one action, and your next spell reaches 30 feet further.', (c) => c.caster!.cantrips.length + c.caster!.spells.length, (c) => !!c.caster),
 };

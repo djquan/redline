@@ -8,7 +8,7 @@ import { MOST_HERO_POINTS } from '../../src/rules/carry';
 import { MONSTERS, threatOf, xpValue } from '../../src/rules/data/monsters';
 import { PREMADES } from '../../src/rules/premades';
 import { SCENES } from '../../src/world/scenes';
-import { arena, foe } from './harness';
+import { arena, drive, foe } from './harness';
 
 const party = PREMADES.slice(0, 4), seeds = Array.from({ length: 60 }, (_, i) => i * 977 + 1);
 const fresh = (seed = 5) => board(party, seed);
@@ -135,6 +135,17 @@ describe('finds', () => {
     const pupil = PREMADES.map((build) => rider({ build, state: {}, boons: [] })).find((c) => BOONS.dash!.fits(c))!;
     BOONS.dash!.grant(pupil);
     expect(actionsFor(arena([[pupil, 5, 5], [foe('giant-rat'), 9, 9]]), pupil).some((a) => a.id === 'sudden-charge')).toBe(true);
+  });
+  test('a Dead Man’s Handle keeps a hero up once a fight', () => {
+    const c = rider({ build: party[0]!, state: {}, boons: ['deadman'] }), e = arena([[c, 5, 5], [foe('giant-rat'), 9, 9]]), hurt = () => drive(e.harm(c, [{ amount: c.hp + 1, type: 'slashing', label: 'test' }], undefined));
+    hurt(); expect(c.hp).toBe(1);
+    hurt(); expect(c.hp).toBe(0);
+  });
+  test('a Blind Spot Mirror pays off with a light weapon, against somebody off-guard', () => {
+    const c = PREMADES.map((build) => rider({ build, state: {}, boons: [] })).find((x) => BOONS.blindspot!.fits(x))!, rat = foe('giant-rat'), e = arena([[c, 5, 5], [rat, 6, 5]]), light = c.attacks.find((a) => a.traits.includes('agile') || a.traits.includes('finesse') || a.range)!;
+    const hit = (offGuard: boolean) => e.expected(c, light, rat, { offGuard })[0], [square, open] = [hit(false), hit(true)];
+    BOONS.blindspot!.grant(c);
+    expect([hit(false) - square, hit(true) - open]).toEqual([0, 3.5]);
   });
   test('ride into the fight, along with wounds', () => {
     const build = party[0]!, t = new Timeline({ scene: 'mall', time: 'day', seed: 1, party: [{ build, at: { x: 3, y: 3 }, state: { hp: 7, wounded: 1 }, boons: ['boots', 'vest'] }], foes: [{ id: 'giant-rat', at: { x: 9, y: 9 } }] }), [c] = t.heroes, plain = rider({ build, state: {}, boons: [] });
