@@ -168,12 +168,13 @@ test('a named foe keeps its name and face, and the numbering of the others', () 
 });
 
 test('whoever leads outranks and outlasts everyone else', () => {
-  for (let seed = 1; seed < 200; seed++) for (let at = 0; at < STATIONS.length - 1; at++) for (const s of stops({ ...board(PREMADES.slice(0, 4), seed), cleared: at })) {
+  for (let seed = 1; seed < 200; seed++) for (let at = 0; at < STATIONS.length - 1; at++) for (const size of [3, 4]) for (const express of [false, true]) for (const s of stops({ ...board(PREMADES.slice(0, size), seed), express, cleared: at })) {
     if (s.goal !== 'leader') continue;
     const [first, ...rest] = arrange(s.foes, 'leader').foes.map((f) => MONSTERS[f.id]!);
     for (const r of rest) { expect(first!.level).toBeGreaterThan(r.level); expect(first!.hp).toBeGreaterThan(r.hp); }
   }
   expect(led(['giant-rat', 'zombie-shambler'])).toBe(false);
+  expect(led(['orc-scrapper', 'zombie-shambler', 'cultist'])).toBe(false);
 });
 
 test('a stop offers new places and a new find when it can', () => {

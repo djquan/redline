@@ -307,7 +307,7 @@ export class App {
     const done = winner === 'foe' || over(run);
     if (done) this.disembark(); else persist();
     const { reward } = stop;
-    if (!done) { await this.ask('The party stands', (reward.kind === 'boon' ? `${this.victory} There’s something on the bench worth keeping.` : `${this.victory} ${REWARDS[reward.kind][2]}`) + (earned ? ' Nobody went down, and that’s worth a Hero Point each.' : ''), [['on', 'Back aboard']], this.report); this.line(); return; }
+    if (!done) { await this.ask('The party stands', (reward.kind === 'boon' ? `${this.victory} There’s something on the bench worth keeping.` : `${this.victory} ${REWARDS[reward.kind][2]}`) + (earned ? ' Nobody went down, and that’s worth a Hero Point to anyone with room for one.' : ''), [['on', 'Back aboard']], this.report); this.line(); return; }
     if (winner === 'party') {
       for (const c of this.heroes) if (!c.hp) this.stage.units.get(c.id)?.actor.getUp();
       this.stage.units.get('foe-0')?.actor.getUp();
