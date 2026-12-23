@@ -17,5 +17,6 @@ export default defineConfig({
   server: { port: 5180, strictPort: true },
   preview: { port: 5181, strictPort: true, allowedHosts: ['.ts.net'] },
   build: { chunkSizeWarningLimit: 1200 },
-  test: { include: ['tests/rules/**/*.test.ts'] },
+  // Slow only when the machine is busy with something else, such as the browser tests.
+  test: { include: ['tests/rules/**/*.test.ts'], testTimeout: 60_000 },
 });

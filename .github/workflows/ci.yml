@@ -1,0 +1,23 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# The browser tests need one fixed port.
+concurrency: ci
+
+jobs:
+  test:
+    runs-on: [self-hosted, fw13]
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - run: npm ci
+      - run: npm test
+      - run: npx playwright test --fully-parallel --workers=5 --forbid-only
