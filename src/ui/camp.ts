@@ -15,7 +15,7 @@ export function feeling(w: World, m: Mate): string {
   if (standing === 'gone') return 'Gone';
   if (heart === 'together') return 'Yours';
   const plain = w.devoted(m) ? 'Would hold a door for you' : w.trusts(m) ? 'Trusts you' : regard > 0 ? 'Warming to you' : w.fedUp(m) ? 'Has had enough' : regard < 0 ? 'Doubts you' : 'Making up their mind';
-  return heart === 'spark' ? `${plain}, and maybe more` : heart === 'over' ? `${plain}. It’s over` : plain;
+  return heart === 'spark' ? `${plain}, and maybe more` : heart === 'over' ? `Once yours. ${plain}` : plain;
 }
 
 const card = (w: World, m: Mate, ...more: (HTMLElement | null)[]) => [portraitOf(buildOf(m)), h('b', {}, buildOf(m).name), h('span', {}, tagline(buildOf(m))), h('span', { class: 'feeling' }, feeling(w, m)), w.ours(m) && h('span', { class: 'signature' }, `${SIGNATURES[m]!.name}${w.trusts(m) ? '' : ', once they trust you'}`), ...more];
@@ -74,14 +74,17 @@ function three(): Build[] {
   return out;
 }
 
+/** The strangers on offer stay the same until you ask for others, so looking at the builder doesn't lose the one you liked. */
+let strangers: Build[] | null = null;
+
 /** Choosing who you are. The six companions aren't on offer, because you'll meet them. */
 export function protagonist(roster: Build[], a: { back: () => void; make: () => void; begin: (b: Build) => void }): HTMLElement {
   const root = h('section', { class: 'screen party-screen' }), own = roster.filter((b) => !MATES.includes(b.id as Mate));
-  let strangers = three();
-  const one = (b: Build) => { const c = toCreature(b); return h('article', { class: 'member', 'data-hero': b.id }, portraitOf(b, 'full'), h('h2', {}, b.name), h('p', { class: 'sub' }, tagline(b)), h('p', { class: 'bio' }, b.bio || `${c.maxHp} HP, AC ${c.ac}`), h('div', { class: 'row' }, h('button', { class: 'primary', onclick: () => a.begin(b) }, `Be ${b.name.split(' ')[0]}`))); };
-  const draw = () => root.replaceChildren(h('header', { class: 'head' }, h('h1', {}, 'Who are you?'), h('div', { class: 'row' }, h('button', { onclick: () => { strangers = three(); draw(); } }, 'Other strangers'), h('button', { 'data-back': true, onclick: a.back }, 'Back'))),
+  const offered = strangers ??= three();
+  const one = (b: Build) => { const c = toCreature(b); return h('article', { class: 'member', 'data-hero': b.id }, portraitOf(b, 'full'), h('h2', {}, b.name), h('p', { class: 'sub' }, tagline(b)), h('p', { class: 'bio' }, b.bio || `${c.maxHp} HP, AC ${c.ac}`), h('div', { class: 'row' }, h('button', { class: 'primary', onclick: () => { strangers = null; a.begin(b); } }, `Be ${b.name.split(' ')[0]}`))); };
+  const draw = () => root.replaceChildren(h('header', { class: 'head' }, h('h1', {}, 'Who are you?'), h('div', { class: 'row' }, h('button', { onclick: () => { offered.splice(0, 3, ...three()); draw(); } }, 'Other strangers'), h('button', { 'data-back': true, onclick: a.back }, 'Back'))),
     h('p', { class: 'note' }, 'You make one person. The rest you’ll meet on the way, and they’ll have opinions.'),
-    h('div', { class: 'members' }, h('article', { class: 'member empty' }, h('p', {}, 'Somebody of your own'), h('button', { class: 'primary', onclick: a.make }, 'Create a hero')), own.map(one), strangers.map(one)));
+    h('div', { class: 'members' }, h('article', { class: 'member empty' }, h('p', {}, 'Somebody of your own'), h('button', { class: 'primary', onclick: a.make }, 'Create a hero')), own.map(one), offered.map(one)));
   draw();
   return root;
 }

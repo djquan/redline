@@ -1,0 +1,203 @@
+import type { Answer } from '../rules/encounter';
+import type { Entry } from '../story/journal';
+import type { Trail } from './saved';
+import type { SavedFight } from './timeline';
+
+/** Which build of the game wrote a note. Two different builds could disagree about a fight. */
+declare const __BUILD__: string;
+
+/** Everything people at the same table tell each other. The host runs the story, and anybody can answer for the heroes they hold. */
+export type Note =
+  | { t: 'hello'; who: string; name: string; build: string }
+  | { t: 'here' | 'gone'; who: string }
+  | { t: 'tale'; chapter: string | null; trail: Trail }
+  | ({ t: 'beat'; n: number } & Beat)
+  | { t: 'fight'; f: number; saved: SavedFight; before: Entry[] }
+  | { t: 'answer'; f: number; at: number; a: Answer }
+  | { t: 'lean'; n: number; id: string; who: string };
+
+/** One decision, the pages turned on the way to it, and how the dice went. Everybody turns their own pages, so `before` is only for catching up. */
+export interface Beat { e: Entry; before: Entry[]; note?: string | undefined }
+export const beatsOf = (entries: Entry[]) => split(entries).beats;
+/** Pages turned since the latest decision. */
+export const sinceLast = (entries: Entry[]) => split(entries).before;
+function split(entries: Entry[]) {
+  const beats: Beat[] = [];
+  let before: Entry[] = [];
+  for (const e of entries) if (e.k === 'say' || e.k === 'scene') before.push(e); else { beats.push({ e, before }); before = []; }
+  return { beats, before };
+}
+/** Everything a story needs to pick itself up where the host is: after the latest decision, or in the fight that is on. */
+export const caughtUp = ({ beats, bouts }: Pick<Telling, 'beats' | 'bouts'>) => [...beats.flatMap((b) => [...b.before, b.e]), ...(bouts.findLast((b) => b.n === beats.length)?.before ?? [])];
+export interface Player { who: string; name: string; here: boolean; build: string }
+
+/** One go at a fight. `n` is the decision the story is waiting on while it's fought. */
+export interface Bout { f: number; n: number; before: Entry[]; saved: SavedFight; answers: Answer[] }
+/** One chapter as the host is telling it. A null chapter is the end. */
+export interface Telling { chapter: string | null; trail: Trail; beats: Beat[]; bouts: Bout[] }
+
+/**
+ * Who is playing and what they have decided, worked out from the notes in the order the relay put them in.
+ * Finished chapters stay, because somebody who reads slowly may still be in one.
+ */
+export class Ledger {
+  players: Player[] = [];
+  tellings: Telling[] = [];
+  leans = new Map<string, string>();
+  /** Whoever has a connection open. Saying hello isn't enough, because a page can close before it ever listens. */
+  private readonly present = new Set<string>();
+
+  apply(x: Note) {
+    const now = this.now;
+    switch (x.t) {
+      case 'hello': { const p = this.players.find((q) => q.who === x.who); if (p) Object.assign(p, { name: x.name, build: x.build }); else { this.players = this.players.filter((q, i) => !i || q.here || q.name !== x.name); this.players.push({ who: x.who, name: x.name, build: x.build, here: this.present.has(x.who) }); } return; }
+      case 'here': case 'gone': { if (x.t === 'here') this.present.add(x.who); else this.present.delete(x.who); const p = this.players.find((q) => q.who === x.who); if (p) p.here = x.t === 'here'; return; }
+      case 'tale': {
+        const beats = beatsOf(x.trail.entries), same = now?.chapter === x.chapter && beats.length >= now.beats.length && JSON.stringify(now.trail.tale) === JSON.stringify(x.trail.tale);
+        if (same) now.beats.push(...beats.slice(now.beats.length)); else this.tellings.push({ chapter: x.chapter, trail: x.trail, beats, bouts: [] });
+        this.leans.clear(); return;
+      }
+      case 'beat': if (now?.beats.length === x.n) { now.beats.push({ e: x.e, before: x.before, note: x.note }); this.leans.clear(); } return;
+      case 'fight': if (now && !now.bouts.some((b) => b.f === x.f)) now.bouts.push({ f: x.f, n: now.beats.length, before: x.before, saved: x.saved, answers: [...x.saved.answers] }); return;
+      case 'answer': { const b = now?.bouts.at(-1); if (b?.f === x.f && b.answers.length === x.at) b.answers.push(x.a); return; }
+      case 'lean': if (now?.beats.length === x.n) this.leans.set(x.who, x.id); return;
+    }
+  }
+
+  get now(): Telling | undefined { return this.tellings.at(-1); }
+  get host(): Player | undefined { return this.players[0]; }
+  /** The party is dealt out in turn to whoever is here, starting with the host. */
+  holder(hero: number): Player | undefined { const here = this.players.filter((p) => p.here); return here[hero % (here.length || 1)] ?? this.host; }
+}
+
+export interface Pass { code: string; me: string }
+const CHECK_IN = 15_000, QUIET = 50_000;
+const POCKET = 'redline.table';
+/** The table this tab was at, so a reload sits back down in the same chair. */
+export const pocketed = (): (Pass & { host: boolean }) | null => JSON.parse(sessionStorage.getItem(POCKET) ?? 'null');
+
+/** Works without a secure page, which randomUUID doesn't. */
+const someone = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, '0')).join('');
+
+/** A place at a table, kept in step with everybody else's. */
+export class Table {
+  readonly ledger = new Ledger();
+  /** Called after every note, once the ledger has it. */
+  onNote: (x: Note) => void = () => {};
+  /** Called if the table is gone, because the host closed it or the relay restarted. */
+  onLost: () => void = () => {};
+  /** Called when the connection drops and when it's back. */
+  onLink: (up: boolean) => void = () => {};
+  private feed!: EventSource;
+  private heard = -1;
+  /** Whether everything said before we sat down has arrived. */
+  ready = false;
+  private pulse = Date.now();
+  private readonly watch = setInterval(() => this.checkIn(), CHECK_IN);
+  private readonly waiting = new Set<() => void>();
+  private outbox: Promise<unknown> = Promise.resolve();
+  private left = false;
+
+  private constructor(readonly code: string, readonly me: string, readonly host: boolean, private readonly name: string) {
+    sessionStorage.setItem(POCKET, JSON.stringify({ code, me, host }));
+    this.listen();
+  }
+
+  private listen() {
+    this.feed = new EventSource(`/table/${this.code}?who=${this.me}&after=${this.heard}`);
+    this.pulse = Date.now();
+    this.feed.addEventListener('pulse', () => { this.pulse = Date.now(); });
+    this.feed.onopen = () => { this.onLink(true); this.send({ t: 'hello', who: this.me, name: this.name, build: __BUILD__ }); };
+    this.feed.onmessage = (ev) => {
+      if (Number(ev.lastEventId) <= this.heard) return;
+      this.heard = Number(ev.lastEventId);
+      const x = JSON.parse(ev.data as string) as Note;
+      this.ledger.apply(x); this.onNote(x);
+      this.stir();
+    };
+    this.feed.addEventListener('ready', () => { this.ready = true; this.stir(); });
+    this.feed.onerror = () => { this.onLink(false); if (this.feed.readyState === EventSource.CLOSED) void this.relisten(); };
+  }
+  private stir() { for (const w of [...this.waiting]) w(); }
+  /** Says we're still here, and starts again if the relay has gone quiet. A phone that changes networks is never told its connection died. */
+  private checkIn() {
+    void fetch(`/table/${this.code}?who=${this.me}`, { method: 'PUT' }).catch(() => {});
+    if (this.feed.readyState === EventSource.CLOSED || Date.now() - this.pulse < QUIET) return;
+    this.feed.close(); this.onLink(false); this.listen();
+  }
+  /** A dropped connection comes back by itself, but a refused one doesn't. Either the relay is restarting or the table is gone. */
+  private async relisten() {
+    while (!this.left) {
+      await new Promise((r) => setTimeout(r, 1000));
+      const res = await fetch(`/table/${this.code}`, { method: 'HEAD' }).catch(() => null);
+      if (this.left) return;
+      if (res?.status === 404) return this.lose();
+      if (res && res.status < 500) return this.listen();
+    }
+  }
+  private lose() { if (this.left) return; this.leave(); this.onLost(); }
+
+  static async open(name: string): Promise<Table> {
+    const res = await fetch('/table', { method: 'POST' });
+    if (res.status !== 201) throw new Error('No relay');
+    return new Table(((await res.json()) as { code: string }).code, someone(), true, name);
+  }
+  /** Sits down at somebody's table, or back down at your own. Null if there is no such table. */
+  static async join(code: string, name: string): Promise<Table | null> {
+    const was = pocketed(), back = was?.code === code ? was : null, me = back?.me ?? someone();
+    const res = await fetch(`/table/${encodeURIComponent(code)}`, { method: 'POST', body: JSON.stringify({ t: 'hello', who: me, name, build: __BUILD__ }) });
+    return res.ok ? new Table(code, me, back?.host ?? false, name) : null;
+  }
+  /** Gets up. When the host does, the table goes with them. */
+  leave() {
+    if (this.host && !this.left) void fetch(`/table/${this.code}`, { method: 'DELETE', keepalive: true }).catch(() => {});
+    this.left = true; clearInterval(this.watch); sessionStorage.removeItem(POCKET); this.feed.close(); this.waiting.clear();
+  }
+
+  /** Sends notes one at a time, so they arrive in the order they were written, and keeps trying through a bad connection. */
+  send(x: Note) {
+    const body = JSON.stringify(x);
+    this.outbox = this.outbox.then(async () => {
+      while (!this.left) {
+        const res = await fetch(`/table/${this.code}`, { method: 'POST', body }).catch(() => null);
+        if (res?.ok) return;
+        if (res && (res.status < 500 || res.status === 507)) return this.lose();
+        await new Promise((r) => setTimeout(r, 1000));
+      }
+    });
+  }
+  /** Waits until `find` has something to say. */
+  until<T>(find: () => T | undefined): Promise<T> {
+    return new Promise((resolve) => {
+      const look = () => { const x = find(); if (x === undefined) return; this.waiting.delete(look); resolve(x); };
+      this.waiting.add(look); look();
+    });
+  }
+
+  get others() { return this.ledger.players.filter((p) => p.who !== this.me); }
+  get lead() { return this.ledger.host?.name ?? 'The host'; }
+  get same() { return this.ledger.players.every((p) => !p.here || p.build === __BUILD__); }
+
+  // ---- fights ----
+  /** Puts a fight on the table, and resolves once everybody's copy of the notes has it. */
+  async deal(saved: SavedFight, before: Entry[]): Promise<Seats> {
+    const f = Date.now();
+    this.send({ t: 'fight', f, saved, before });
+    return this.seats(await this.until(() => this.ledger.now?.bouts.find((b) => b.f === f)));
+  }
+  seats({ f, answers }: Bout): Seats {
+    const { ledger } = this;
+    return {
+      holds: (hero) => ledger.holder(hero)?.who === this.me, holder: (hero) => ledger.holder(hero)?.name ?? '',
+      answer: (at, a) => this.send({ t: 'answer', f, at, a }), answered: (at) => answers[at], until: (find) => this.until(find),
+    };
+  }
+}
+/** What a fight needs to know about who is playing whom. Heroes go by their place in the party. */
+export interface Seats {
+  holds(hero: number): boolean;
+  holder(hero: number): string;
+  answer(at: number, a: Answer): void;
+  answered(at: number): Answer | undefined;
+  until<T>(find: () => T | undefined): Promise<T>;
+}

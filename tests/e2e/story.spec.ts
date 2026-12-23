@@ -109,3 +109,16 @@ test.describe('every local stop can be visited, and brings you back', () => {
 test.describe('every chapter opens', () => {
   for (const c of STORY) test(c.title, async ({ page }) => { await openStory(page, c.id); await expect(page.locator('.dialogue')).toBeVisible(slow); });
 });
+
+test('looking at the hero builder doesn’t lose the strangers on offer', async ({ page }) => {
+  await open(page);
+  await page.getByRole('button', { name: /Begin the story/ }).click();
+  const names = () => page.locator('.member[data-hero] h2').allInnerTexts();
+  const offered = await names();
+  expect(offered).toHaveLength(3);
+  await page.getByRole('button', { name: 'Create a hero' }).click();
+  await page.getByRole('button', { name: 'Discard' }).click();
+  expect(await names()).toEqual(offered);
+  await page.getByRole('button', { name: 'Other strangers' }).click();
+  expect(await names()).not.toEqual(offered);
+});

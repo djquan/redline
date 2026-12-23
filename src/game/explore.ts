@@ -9,6 +9,7 @@ export interface Hotspot { id: string; label: string; at: Pt; look?: Look; facin
 /** Free movement outside a fight. The first hero leads and the rest keep up. */
 export class Explore {
   private trip = 0;
+  private over = false;
   private finish: (id: string | null) => void = () => {};
 
   constructor(private readonly stage: Stage, private readonly grid: Grid, private readonly party: Creature[], private readonly others: Pick<Creature, 'pos'>[] = []) {}
@@ -27,13 +28,13 @@ export class Explore {
     const blocked = new Set(spots.filter((s) => s.look).map((s) => key(s.at)));
     stage.onHover = (p) => { const w = p.cell && this.routes(this.party[0]!, blocked).get(key(p.cell)); stage.paint({ hover: w && p.cell ? [p.cell] : [] }); };
     stage.onClick = (p) => { const spot = spots.find((s) => !s.done && (p.unit === s.id || (p.cell && s.look && key(p.cell) === key(s.at)))); if (spot) void this.go(spot.at, spot); else if (p.cell && !blocked.has(key(p.cell))) void this.go(p.cell); };
-    const id = await new Promise<string | null>((r) => { this.finish = r; });
+    const id = await new Promise<string | null>((r) => { this.finish = r; if (this.over) r(null); });
     this.trip++;
     stage.onClick = () => {}; stage.onHover = () => {}; stage.paint({}); stage.clearMarkers();
     for (const c of this.party) stage.units.get(c.id)?.actor.rest();
     return id;
   }
-  leave() { this.finish(null); }
+  leave() { this.over = true; this.finish(null); }
 
   private routes(c: Creature, blocked: ReadonlySet<string> = new Set()) { return reachable({ grid: this.grid, from: c.pos, space: 1, budget: 2000, occupancy: (p) => (blocked.has(key(p)) || this.others.some((x) => key(x.pos) === key(p)) ? 'block' : this.party.some((x) => x !== c && key(x.pos) === key(p)) ? 'pass' : 'free') }); }
 

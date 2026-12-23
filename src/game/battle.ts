@@ -18,6 +18,7 @@ import { Barks, type Cue } from './barks';
 import { BUSKER } from './busker';
 import { LESSONS, lessonFor } from './lessons';
 import type { Settings } from './saved';
+import type { Seats } from './table';
 import type { Timeline } from './timeline';
 
 /** What a tap was on, settled when it lands so nothing can slide underneath it later. */
@@ -35,7 +36,7 @@ const NOBODY: Record<string, string> = { 'Out of reach': 'Nobody is close enough
 export class Battle {
   private walker: string | null = null;
   private abandoned = false;
-  private wake?: () => void;
+  private wake: (() => void) | undefined;
   /** Who the active hero last swung at this turn. */
   private aimedAt: string | null = null;
   /** Where a hero is headed when a walk takes more than one action. Getting hurt on the way cancels it. */
@@ -52,7 +53,7 @@ export class Battle {
   private undoMark = 0;
 
   /** `changed` runs after every decision, so the fight can be saved. */
-  constructor(private readonly stage: Stage, private readonly hud: Hud, readonly line: Timeline, private readonly settings: Settings, private readonly sound: Sound, private readonly taught: string[], private readonly changed: () => void) {}
+  constructor(private readonly stage: Stage, private readonly hud: Hud, readonly line: Timeline, private readonly settings: Settings, private readonly sound: Sound, private readonly taught: string[], private readonly changed: () => void, private readonly seats: Seats | null = null) {}
   get e() { return this.line.e; }
 
   /** Keeps the slippery ground on the map in step with the rules. */
@@ -72,6 +73,8 @@ export class Battle {
     stage.tactical(true);
     hud.onLayout = (i) => stage.setInsets(i);
     await this.rewind(line.answers.length);
+    const { seats } = this, mine = seats && line.plan.party.filter((_, i) => seats.holds(i)).map((p) => p.build.name);
+    if (mine) hud.teach({ title: 'You’re playing', text: mine.length ? `${mine.join(' and ')}. Your friends have the rest.` : 'Nobody this time. There are more of you than heroes.' });
     let winner: 'party' | 'foe' | null = null;
     while (!this.abandoned) {
       const { step } = line;
@@ -81,8 +84,10 @@ export class Battle {
       const { ask } = step, c = this.e.get(ask.id);
       if (line.mark !== this.undoMark) this.undoTo = null;
       let answer: Answer | 'undo';
-      if (ask.kind === 'turn') answer = await this.choose(c);
-      else { this.undoTo = null; answer = this.settings.reactions === 'always' || (await Promise.race([this.offerReaction(c, ask.name, ask.prompt), this.left()])) === true; }
+      const decide = async () => (ask.kind === 'turn' ? this.choose(c) : this.settings.reactions === 'always' || (await Promise.race([this.offerReaction(c, ask.name, ask.prompt), this.left()])) === true);
+      if (ask.kind !== 'turn') this.undoTo = null;
+      if (this.seats) { const shared = await this.together(c, this.seats, decide); if (shared === null) break; line.answer(shared); this.changed(); continue; }
+      answer = await decide();
       if (this.abandoned) break;
       if (answer === 'undo') { await this.rewind(this.undoTo!, true); this.changed(); continue; }
       const soft = typeof answer === 'object' && ['stride', 'step', 'hero-point'].includes(answer.action);
@@ -94,6 +99,25 @@ export class Battle {
     stage.paint({}); stage.tactical(false); stage.setActive(null); hud.end(); stage.setInsets({ top: 0, right: 0, bottom: 0, left: 0 });
     stage.onClick = () => {}; stage.onHover = () => {}; stage.haste = 1;
     return winner;
+  }
+
+  /**
+   * One decision at a shared table. Whoever holds this hero makes it, and it counts once it comes back round to
+   * everybody, so two people can never act on different fights. If they leave, the host picks the hero up mid-turn.
+   */
+  private async together(c: Creature, seats: Seats, decide: () => Promise<Answer | 'undo'>): Promise<Answer | null> {
+    const at = this.line.answers.length, hero = this.line.plan.party.findIndex((p) => p.build.id === c.id), said = () => seats.answered(at);
+    while (!this.abandoned && said() === undefined) {
+      const mine = seats.holds(hero);
+      let live = true;
+      this.wake = undefined;
+      if (mine) void decide().then((a) => { if (live && !this.abandoned && a !== 'undo') { live = false; seats.answer(at, a); } });
+      else { this.stage.keepInView(c.id); this.hud.waiting(c, seats.holder(hero)); }
+      const drop = this.wake as (() => void) | undefined;
+      await Promise.race([seats.until(() => (said() !== undefined || seats.holds(hero) !== mine ? true : undefined)), this.left()]);
+      if (live) { live = false; drop?.(); this.hud.hush(); }
+    }
+    return this.abandoned ? null : said()!;
   }
 
   /** Puts the fight, the panels, and everyone on the map where they were after the first `keep` decisions. */

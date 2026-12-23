@@ -9,9 +9,9 @@ import './ui/style.css';
 import { App } from './game/app';
 import { handleBack } from './ui/back';
 
-const seed = Number(new URLSearchParams(location.search).get('seed')) || Math.floor(Math.random() * 2 ** 31);
+const params = new URLSearchParams(location.search), seed = Number(params.get('seed')) || Math.floor(Math.random() * 2 ** 31);
 const app = new App(document.querySelector('#stage')!, document.querySelector('#ui')!, seed);
 /** Lets the browser tests find where on screen a square or a creature is. */
 Object.assign(window, { redline: app });
 handleBack();
-void app.home();
+void app.start(params.get('join')?.toUpperCase() ?? null);

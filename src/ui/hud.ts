@@ -191,6 +191,11 @@ export class Hud {
     });
   }
 
+  /** Puts an unanswered question away. */
+  hush() { if (this.prompt.hidden) return; this.prompt.hidden = true; this.measure(); this.hotkeys.delete('y'); this.hotkeys.delete('n'); }
+  /** Somebody else is playing this hero. */
+  waiting(c: Creature, player: string) { this.actions(c, [], null, () => {}); this.bar.replaceChildren(h('p', { class: 'waiting' }, `${c.name}. ${player} is deciding.`)); }
+
   actions(c: Creature, list: Action[], selected: Action | null, pick: (a: Action | null) => void, controls?: TurnControls) {
     this.hotkeys.clear();
     if (selected) { this.card.hidden = true; this.logBox.classList.remove('open'); }

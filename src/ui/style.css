@@ -387,3 +387,8 @@ button.waiting { width: 100%; background: none; border-color: transparent; } .wa
 .growth section { margin: 14px 0; } .growth section header { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; } .growth .face { width: 44px; height: 44px; border-radius: 4px; } .growth h3 { margin: 0; } .growth header span { font: 400 14px var(--tale); color: var(--muted); }
 .talents { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; } .talents button { display: grid; gap: 4px; align-content: start; text-align: left; } .talents span { font: 400 14px/1.35 var(--tale); color: var(--muted); } .talents [aria-checked='true'] { border-color: var(--gold); background: #33302a; }
 @media (max-height: 480px) { .dialogue { bottom: calc(6px + var(--sab)); width: min(1100px, 96vw); max-height: calc(100vh - 12px); padding: 12px 14px; font-size: 16px; } .dialogue .face { width: 56px; height: 56px; } .choices:has(button:nth-child(3)) { grid-template-columns: 1fr 1fr; } .choices button { font-size: 15px; padding: 8px 12px; } }
+
+/* Playing together */
+.company { position: absolute; top: 74px; right: 18px; margin: 0; padding: 5px 10px; background: var(--panel); border: 1px solid var(--edge); border-radius: 4px; font: 700 13px var(--sign); pointer-events: none; }
+.together .panel { width: min(560px, 100%); display: grid; gap: 14px; } .together .row input { flex: 1; min-width: 0; } .together .code { font: 900 40px/1 var(--sign); letter-spacing: 0.14em; margin: 0; }
+.choices .lean { color: var(--good); } .choices .picked { border-color: var(--gold); opacity: 1; }

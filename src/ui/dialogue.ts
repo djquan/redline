@@ -38,6 +38,27 @@ export class Dialogue {
     this.close();
   }
 
+  /** Somebody else is choosing. Tapping an option only tells them what you'd do. */
+  follow(who: Speaker | null, line: string, choices: Choice[], party: Creature[], before: string | undefined, news: string[], lead: string, lean: (id: string) => void) {
+    this.show(who, line, [...choices.map((c) => choice(c, party, () => lean(c.id))), h('p', { class: 'note' }, `${lead} is choosing. Tap one to say what you’d do.`)], before, news);
+  }
+  /** Marks each option with whoever would pick it. */
+  leaning(by: [name: string, id: string][]) {
+    for (const b of this.root.querySelectorAll<HTMLElement>('[data-choice]')) {
+      const names = by.filter(([, id]) => id === b.dataset.choice).map(([n]) => n);
+      b.querySelector('.lean')?.remove();
+      if (names.length) b.append(h('em', { class: 'lean' }, `${names.join(' and ')} would do this`));
+    }
+  }
+  /** Shows what was picked for long enough to read it. */
+  async settle(id: string) {
+    for (const b of this.root.querySelectorAll<HTMLButtonElement>('[data-choice]')) { b.disabled = b.dataset.choice !== id; b.classList.toggle('picked', b.dataset.choice === id); }
+    await new Promise((r) => setTimeout(r, 1300));
+    this.close();
+  }
+  /** Something is happening on somebody else's screen. */
+  wait(line: string) { this.show(null, line, []); }
+
   async choose(who: Speaker | null, line: string, choices: Choice[], party: Creature[], before?: string, news: string[] = []): Promise<{ chosen: Chosen; note?: string }> {
     const picked = await new Promise<Choice>((r) => this.show(who, line, choices.map((c) => choice(c, party, () => r(c))), before, news));
     this.close();

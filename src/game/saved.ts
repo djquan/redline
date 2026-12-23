@@ -14,10 +14,10 @@ export interface Settings { pace: number; quality: 'high' | 'low'; volume: numbe
 /** Where the story is. `tale` is the world as it was when the chapter began, because resuming runs the chapter again from there. `luck` names the heroes who came into it owed a Hero Point. */
 export interface Trail { tale: Tale | null; luck: string[]; entries: Entry[] }
 export type Venue = 'sandbox' | 'story' | 'run';
-export interface Save { party: Build[]; roster: Build[]; settings: Settings; chapter: string | null; tale: Tale | null; trail: Trail; /** Every way the story has ended so far. */ endings: string[]; /** The fight in progress in each part of the game. */ fights: Partial<Record<Venue, SavedFight>>; run: Run | null; /** Most stations cleared in one run. */ farthest: number; /** Finished rides, newest first. */ rides: Ride[]; /** Lessons already shown. */ taught: string[] }
+export interface Save { /** What friends at the same table see. */ name: string; party: Build[]; roster: Build[]; settings: Settings; chapter: string | null; tale: Tale | null; trail: Trail; /** Every way the story has ended so far. */ endings: string[]; /** The fight in progress in each part of the game. */ fights: Partial<Record<Venue, SavedFight>>; run: Run | null; /** Most stations cleared in one run. */ farthest: number; /** Finished rides, newest first. */ rides: Ride[]; /** Lessons already shown. */ taught: string[] }
 
 export const RIDES_KEPT = 12;
-export const fresh = (): Save => ({ party: structuredClone(PREMADES.slice(0, 4)), roster: [], settings: { pace: 1, quality: 'high', volume: 0.6, music: 0.5, reactions: 'ask', autoEnd: true, lessons: true, buzz: true, challenge: 'normal' }, chapter: null, tale: null, trail: { tale: null, luck: [], entries: [] }, endings: [], fights: {}, run: null, farthest: 0, rides: [], taught: [] });
+export const fresh = (): Save => ({ name: '', party: structuredClone(PREMADES.slice(0, 4)), roster: [], settings: { pace: 1, quality: 'high', volume: 0.6, music: 0.5, reactions: 'ask', autoEnd: true, lessons: true, buzz: true, challenge: 'normal' }, chapter: null, tale: null, trail: { tale: null, luck: [], entries: [] }, endings: [], fights: {}, run: null, farthest: 0, rides: [], taught: [] });
 
 const legal = (b: Build) => { try { return problems(b).length === 0; } catch { return false; } };
 /** Saves from before the story had a world of its own start it over. */
@@ -35,7 +35,7 @@ export function parse(text: string): Save {
   if (!raw || typeof raw !== 'object' || !('party' in raw || 'settings' in raw)) throw new Error('Not a Red Line save');
   const party = list(raw.party).filter(legal).slice(0, 4), entries = list(raw.trail?.entries), tale = told(raw.trail?.tale) && told(raw.tale), run = rideable(raw.run) ? { ...raw.run!, day: raw.run!.day ?? null, scores: raw.run!.scores ?? {}, been: list(raw.run!.been), seen: list(raw.run!.seen), aboard: staged(raw.run!) ? raw.run!.aboard! : null, express: !!raw.run!.express, challenge: raw.run!.challenge ?? 'normal' } : null;
   return {
-    party: party.length ? party : base.party, roster: list(raw.roster).filter(legal), settings: { ...base.settings, ...raw.settings },
+    name: typeof raw.name === 'string' ? raw.name.slice(0, 24) : '', party: party.length ? party : base.party, roster: list(raw.roster).filter(legal), settings: { ...base.settings, ...raw.settings },
     chapter: tale && typeof raw.chapter === 'string' ? raw.chapter : null, tale, trail: { tale: tale && raw.trail!.tale, luck: list(raw.trail?.luck), entries: tale ? entries : [] }, endings: list(raw.endings), run,
     fights: Object.fromEntries((['sandbox', 'story', 'run'] as const).flatMap((v) => { const f = raw.fights?.[v]; return playable(f) && (v !== 'run' || run) && (v !== 'story' || tale) ? [[v, f]] : []; })), farthest: Number(raw.farthest) || 0, rides: list(raw.rides).filter((r) => typeof r?.on === 'string' && typeof r.star === 'string' && r.cleared >= 0 && Array.isArray(r.finds)).map((r) => ({ ...r, challenge: r.challenge ?? 'normal' })).slice(0, RIDES_KEPT), taught: list(raw.taught),
   };

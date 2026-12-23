@@ -43,8 +43,19 @@ for (const [name, [width, height]] of Object.entries(SCREENS)) {
       await startFight(page);
       await page.evaluate((t) => { const k = 'redline.save.v1', s = JSON.parse(localStorage.getItem(k)!); Object.assign(s, { chapter: 'crypt', tale: t, trail: { tale: t, luck: [], entries: [] } }); localStorage.setItem(k, JSON.stringify(s)); }, tale(['maren']));
       await page.reload();
-      await expect(page.locator('.route button')).toHaveCount(8);
+      await expect(page.locator('.route button')).toHaveCount(9);
       expect(await lost(page, '.route')).toEqual([]);
+    });
+    test('opening a table works by touch', async ({ page }) => {
+      await open(page);
+      await page.getByRole('button', { name: /^Play together/ }).tap();
+      const all = async () => { for (const b of await page.locator('.together button').all()) { await b.scrollIntoViewIfNeeded(); await b.tap({ trial: true }); } expect(await page.evaluate(() => document.querySelector('.together')!.scrollWidth <= innerWidth)).toBe(true); };
+      await all();
+      await page.getByRole('button', { name: 'Open a table' }).tap();
+      await expect(page.locator('.code')).toHaveText(/^[A-Z]{6}$/);
+      await all();
+      await page.getByRole('button', { name: 'Close the table' }).tap();
+      await expect(page.getByRole('button', { name: 'Open a table' })).toBeVisible();
     });
     test('a whole evening at camp works by touch', async ({ page }) => {
       const ends = { timeout: 60_000 }, talk = page.locator('.dialogue:visible');
@@ -239,14 +250,15 @@ test.describe('on the cover screen', () => {
       const reach = new Set([...e.walks(me, e.speed(me)).values()].map((w) => w.path.at(-1)!).map((p) => `${p.x},${p.y}`));
       const spot = [...reach].map((k) => k.split(',').map(Number) as [number, number]).map(([x, y]) => ({ x, y })).find((p) => !e.occupant(p) && !e.occupant({ x: p.x - 1, y: p.y - 1 }) && reach.has(`${p.x - 1},${p.y - 1}`) && Math.max(Math.abs(p.x - me.pos.x), Math.abs(p.y - me.pos.y)) === 2)!;
       foe.pos = spot; stage.place(foe.id, spot); stage.look(spot, true);
-      await new Promise((r) => setTimeout(r, 600));
-      const cell = { x: spot.x - 1, y: spot.y - 1 }, p = stage.screenOf(cell);
-      return { cell, id: me.id, x: p.x, y: p.y, open: !!e.journey(me, cell, 1) };
+      const cell = { x: spot.x - 1, y: spot.y - 1 };
+      return { cell, id: me.id, open: !!e.journey(me, cell, 1) };
     });
     expect(at.open).toBe(true);
     await page.getByRole('tab', { name: 'Move' }).tap();
     await page.locator('[data-action=stride]').tap();
-    await page.touchscreen.tap(at.x, at.y);
+    await settled(page);
+    const spot = await page.evaluate((c) => window.redline.stage.screenOf(c), at.cell);
+    await page.touchscreen.tap(spot.x, spot.y);
     await expect(page.locator('.tip .go')).toHaveText('Stride');
     await page.locator('.tip .go').tap();
     await expect.poll(() => where(page, at.id)).toEqual(at.cell);

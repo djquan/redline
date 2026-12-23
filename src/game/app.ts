@@ -26,11 +26,13 @@ import { party } from '../ui/party';
 import { type Setup, sandbox } from '../ui/sandbox';
 import { settings } from '../ui/settings';
 import { title } from '../ui/title';
+import { together } from '../ui/together';
 import { SCENES, type Scene, type TimeOfDay, buildGrid, seat } from '../world/scenes';
 import { Battle } from './battle';
-import { Explore } from './explore';
+import { Explore, type Hotspot } from './explore';
 import { RIDES_KEPT, type Venue } from './saved';
-import { persist, save } from './store';
+import { lend, persist, reclaim, save } from './store';
+import { type Beat, type Bout, type Note, type Telling, type Seats, Table, beatsOf, caughtUp, pocketed, sinceLast } from './table';
 import { MOTORMAN, type Rider, type Run, STATIONS, type Train, board, clear, dateOf, entry, give, lineup, over, reckon, rider, scoreOf, stops, tonight, trainOf } from './run';
 import type { Tally } from './tally';
 import { drink, settle } from './aboard';
@@ -80,12 +82,18 @@ export class App {
   /** What each hero did in the last fight. */
   private tallies = new Map<string, Tally>();
   private walk: Explore | null = null;
+  private spots: Hotspot[] = [];
+  /** How the last choice's roll went, for whoever is following along. */
+  private rolled: string | undefined;
   /** Foes already standing on the map, waiting for a fight to start. */
   private met: Creature[] = [];
   private facing: Cast[] = [];
   /** The story as it stands, while one is being told. */
   private world: World | null = null;
   private setup: Setup = { scene: 'metro', time: 'night', foes: ['plague-zombie', 'zombie-shambler', 'giant-rat', 'giant-rat'], goal: 'slay' };
+  /** The table this player is at, when they aren't playing alone. */
+  private table: Table | null = null;
+  private readonly company = h('p', { class: 'company', hidden: true });
   /** Rejects when the player walks out of the story, which unwinds the chapter that is running. */
   private quit: (() => void) | null = null;
 
@@ -99,18 +107,74 @@ export class App {
       const r = this.dialogue.root.getBoundingClientRect(), side = r.left > innerWidth / 3;
       this.stage.setInsets({ top: 0, left: 0, right: r.width && side ? innerWidth - r.left : 0, bottom: r.width && !side ? innerHeight - r.top : 0 });
     }).observe(this.dialogue.root);
-    ui.append(this.hud.root, this.exit, this.dialogue.root, this.screen, this.veil);
+    ui.append(this.hud.root, this.exit, this.company, this.dialogue.root, this.screen, this.veil);
   }
 
   // ---- screens ----
 
   async home() {
-    this.show(title({ chapter: save.chapter ? STORY.find((c) => c.id === save.chapter)?.title ?? null : null, endings: save.endings.length, fight: save.fights.sandbox ? SCENES[save.fights.sandbox.plan.scene]!.name : null, resume: () => void this.resumeSandbox(), story: (fresh) => void (fresh ? this.begin() : this.story()), line: save.run ? `${STATIONS[save.run.cleared]}, stop ${save.run.cleared + 1} of ${STATIONS.length}` : save.farthest ? `Six stops, one party. Best so far, ${save.farthest}` : 'Six stops, one party, no going back', ride: () => this.line(), sandbox: () => this.sandbox(), party: () => this.party(), settings: () => this.show(settings(this.sound, () => void this.home())), credits: () => this.show(credits(() => void this.home())) }));
+    this.show(title({ chapter: save.chapter ? STORY.find((c) => c.id === save.chapter)?.title ?? null : null, endings: save.endings.length, fight: save.fights.sandbox ? SCENES[save.fights.sandbox.plan.scene]!.name : null, resume: () => void this.resumeSandbox(), story: (fresh) => void (fresh ? this.begin() : this.story()), line: save.run ? `${STATIONS[save.run.cleared]}, stop ${save.run.cleared + 1} of ${STATIONS.length}` : save.farthest ? `Six stops, one party. Best so far, ${save.farthest}` : 'Six stops, one party, no going back', together: () => this.together(), ride: () => this.line(), sandbox: () => this.sandbox(), party: () => this.party(), settings: () => this.show(settings(this.sound, () => void this.home())), credits: () => this.show(credits(() => void this.home())) }));
     if (this.scene.id !== 'rift' || !this.heroes.length) {
       await this.load('rift', 'night');
       await this.enter(save.party.map(toCreature));
     }
   }
+  /** Starts the game where this tab left it: at a table, on the way to one, or at the front door. */
+  async start(code: string | null) {
+    const was = pocketed();
+    if (was && (was.host || was.code === code || !code)) {
+      const back = await Table.join(was.code, save.name).catch(() => null);
+      if (back) { this.sit(back); if (!back.host) { await this.sitIn(back); return; } }
+    }
+    const home = this.home();
+    if (code && !this.table) this.together(code);
+    await home;
+  }
+  private together(code = '') {
+    const { table } = this;
+    const named = (name: string) => { save.name = name; persist(); };
+    this.show(together({
+      name: save.name, code, table, chapter: save.chapter ? STORY.find((c) => c.id === save.chapter)?.title ?? null : null,
+      open: async (name) => { named(name); const made = await Table.open(name).catch(() => null); if (!made) return 'This copy of the game can’t open a table right now.'; this.sit(made); if (this.screen.querySelector('.together')) this.together(); return null; },
+      join: async (at, name) => {
+        named(name);
+        const found = await Table.join(at, name).catch(() => null);
+        if (!found) return 'There’s no table with that code. Codes stop working when the host has been gone for half a day.';
+        this.sit(found); void this.sitIn(found); return null;
+      },
+      play: () => void (save.chapter ? this.story() : this.begin()), stop: () => { this.rise(); this.together(); }, back: () => void this.home(),
+    }), true);
+  }
+  private sit(table: Table) {
+    this.table = table;
+    this.seated();
+    table.onNote = (x) => this.heard(x);
+    table.onLost = () => void this.ask('The table is gone', table.host ? 'The server it was on has restarted. Your story is saved up to your last move, and you can open another table.' : `${table.lead} closed it, or the server it was on restarted. Your own story is where you left it.`, [['on', 'Main menu']]).then(() => location.assign('/'));
+    table.onLink = (up) => { if (up) this.seated(); else { this.company.textContent = 'Lost the connection. Trying again.'; this.company.hidden = false; } };
+  }
+  private rise() { this.table?.leave(); this.table = null; this.company.hidden = true; }
+  /** Shows what everybody at the table would pick, including anybody who got to this choice first. */
+  private leaning() {
+    if (!this.table) return;
+    const { leans, players } = this.table.ledger;
+    this.dialogue.leaning([...leans].map(([who, id]) => [players.find((p) => p.who === who)?.name ?? '', id]));
+  }
+  /** Somebody else at the table did something. */
+  private heard(x: Note) {
+    const table = this.table!, { ledger } = table, name = (who: string) => ledger.players.find((p) => p.who === who)?.name ?? '';
+    const was = this.company.textContent;
+    this.seated();
+    if (this.company.textContent !== was && this.screen.querySelector('.together button:enabled')) this.together();
+    if (x.t === 'lean') this.leaning();
+    if (x.t === 'lean' && this.walk && x.who !== table.me) this.company.textContent = `${name(x.who)} wants to go to ${this.spots.find((s) => s.id === x.id)?.label ?? 'something'}`;
+  }
+  /** Says who else is here. */
+  private seated() {
+    const table = this.table!, { others } = table;
+    this.company.textContent = others.length ? `With ${others.map((p) => (p.here ? p.name : `${p.name}, who’s stepped away`)).join(' and ')}` : `Table ${table.code}`;
+    this.company.hidden = !!this.battle;
+  }
+
   sandbox() { this.show(sandbox(this.setup, save.party.length, { back: () => void this.home(), party: () => this.party(() => this.sandbox()), fight: (s) => { this.setup = s; void this.replacing().then((yes) => { if (yes) void this.sandboxFight(); }); }, wander: (s) => { this.setup = s; void this.replacing().then((yes) => { if (yes) void this.wander(); }); } })); }
   /** A new sandbox fight takes the place of a saved one. */
   private async replacing() {
@@ -224,26 +288,32 @@ export class App {
     return this.play(new Timeline(plan), from);
   }
   /** Plays a fight to the end, saving after every decision so closing the page never loses one. A fight the player walks out of stays saved. */
-  private async play(line: Timeline, from: Venue): Promise<'party' | 'foe' | null> {
+  private async play(line: Timeline, from: Venue, at: Seats | null = null): Promise<'party' | 'foe' | null> {
     const keep = () => { save.fights[from] = line.save(); persist(); };
     keep();
-    this.battle = new Battle(this.stage, this.hud, line, save.settings, this.sound, save.taught, keep);
+    const seats = at ?? (from === 'story' && this.table ? await this.table.deal(line.save(), sinceLast(save.trail.entries)) : null);
+    this.battle = new Battle(this.stage, this.hud, line, save.settings, this.sound, save.taught, keep, seats);
+    this.company.hidden = true;
     const winner = await this.battle.run();
     if (this.again) { this.again = false; return this.play(new Timeline({ ...line.plan, seed: Math.floor(this.rng.next() * 2 ** 31), challenge: save.settings.challenge }), from); }
     if (winner) { if (from !== 'story') { delete save.fights[from]; persist(); } this.fought = line; this.outcome = (winner === 'party' ? won : lost)(line.e); }
     this.heroes = line.heroes;
     this.report = winner && this.scorecard(this.battle); this.tallies = this.battle.tallies;
     this.battle = null;
+    this.company.hidden = !this.table;
     return winner;
   }
   /** Rebuilds a saved fight on the current stage, whatever was standing there. */
   private async pickUp(saved: SavedFight, from: Venue): Promise<'party' | 'foe' | null> {
     const line = Timeline.resume(saved);
+    await this.restage(line);
+    if (saved.answers.length && !line.answers.length) await this.ask('This fight starts over', 'The game has been updated since you left, and the fight no longer adds up. Everyone is back where they began.', [['on', 'Fight']]);
+    return this.play(line, from);
+  }
+  private async restage(line: Timeline) {
     for (const id of [...this.stage.units.keys()]) this.stage.removeUnit(id);
     this.heroes = line.heroes; this.met = []; this.figures.clear();
     await this.add(this.heroes, 'foes'); await this.add(line.e.creatures.filter((c) => !isHero(c)), 'party');
-    if (saved.answers.length && !line.answers.length) await this.ask('This fight starts over', 'The game has been updated since you left, and the fight no longer adds up. Everyone is back where they began.', [['on', 'Fight']]);
-    return this.play(line, from);
   }
 
   private scorecard(b: Battle): HTMLElement {
@@ -251,6 +321,7 @@ export class App {
   }
 
   private async askToLeave() {
+    if (this.table && !this.table.host) { if (await this.sure('Leave the table?', 'Your heroes go to the host, and the code still works if you want to come back.', 'Leave')) { this.quit?.(); this.battle?.abandon(); } return; }
     const { battle } = this, riding = !!save.run && battle?.line.plan === save.fights.run?.plan;
     const x = await this.ask('Leave the fight?', 'It’s saved after every move, so it will be here when you come back.', [['stay', 'Keep fighting'], ['go', 'Save and leave'], riding ? ['quit', 'Give up the run'] : ['again', 'Start the fight over']]);
     if (x === 'stay' || !battle || this.battle !== battle) return;
@@ -386,8 +457,10 @@ export class App {
         }
         save.tale = structuredClone(save.trail.tale);
         this.world = new World(save.tale!);
+        this.table?.send({ t: 'tale', chapter: chapter.id, trail: save.trail });
         await chapter.play(this.pickedUp(chapter, d), this.world);
       }
+      this.table?.send({ t: 'tale', chapter: null, trail: save.trail });
       const { ending } = save.tale!;
       if (ending && !save.endings.includes(ending)) save.endings.push(ending);
       save.chapter = null; persist();
@@ -409,7 +482,7 @@ export class App {
   private pickedUp(chapter: Chapter, d: Director): Director {
     return journaled(this.titled(chapter, d), save.trail.entries, {
       hero: (id) => this.heroes.find((c) => c.id === id) ?? toCreature(this.world!.party().find((b) => b.id === id) ?? this.world!.you),
-      spots: () => this.heroes.map((c) => ({ ...c.pos })), wrote: () => { if (save.trail.entries.at(-1)?.k === 'fight') delete save.fights.story; persist(); },
+      spots: () => this.heroes.map((c) => ({ ...c.pos })), wrote: () => { const { entries } = save.trail, e = entries.at(-1)!; if (e.k === 'fight') delete save.fights.story; persist(); const beats = beatsOf(entries), b = beats.at(-1); if (this.table?.host && b?.e === e) this.table.send({ t: 'beat', n: beats.length - 1, ...b, ...(e.k === 'choose' && this.rolled ? { note: this.rolled } : {}) }); },
       restore: ({ id, time, alone, at, foes, crowd }: Staged) => this.curtain(chapter.place, chapter.title, async () => {
         this.world!.hear();
         await d.scene(id, time, alone);
@@ -427,16 +500,16 @@ export class App {
     return { heroPoints: c.heroPoints + luck, ...(this.world!.has('flasks') ? { items: { ...c.items, 'healing-potion': (c.items['healing-potion'] ?? 0) + 1 } } : {}) };
   }
 
-  private director(leaving: Promise<never>, left: () => boolean): Director {
+  private director(leaving: Promise<never>, left: () => boolean, following: { table: Table; telling: Telling } | null = null): Director {
     const orLeave = <T>(p: Promise<T>) => Promise.race([p, leaving]);
     let note: string | undefined;
     const noted = () => { const n = note; note = undefined; return n; };
     const over = (box: (done: () => void) => HTMLElement) => new Promise<void>((done) => { const el = box(() => { el.remove(); done(); }); this.screen.append(el); });
     const exit = () => this.offerExit('Leave story', () => this.quit?.(), h('button', { onclick: () => void over((done) => reckoning(this.world!, done)) }, 'The story so far'));
-    return {
+    const mine: Director = {
       scene: async (id, time, alone) => { await orLeave(this.load(id, time)); const all = this.crew().map(rider); await orLeave(this.enter(alone ? all.slice(0, 1) : all)); this.stage.lookAtUnit(this.heroes[0]!.id); exit(); },
       say: async (who, ...lines) => { await orLeave(this.dialogue.say(who, lines, noted(), this.world!.hear())); },
-      choose: async (who, line, choices) => { const r = await orLeave(this.dialogue.choose(who, line, choices, this.heroes, noted(), this.world!.hear())); note = r.note; return r.chosen; },
+      choose: async (who, line, choices) => { const picking = this.dialogue.choose(who, line, choices, this.heroes, noted(), this.world!.hear()); this.leaning(); const r = await orLeave(picking); note = this.rolled = r.note; return r.chosen; },
       gather: () => orLeave(this.gather()),
       grow: async () => { let picks: Record<string, string> = {}; await orLeave(over((done) => growth(this.world!, (chosen) => { picks = chosen; done(); }))); return picks; },
       muster: async () => { let who: Mate[] = []; await orLeave(over((done) => muster(this.world!, (chosen) => { who = chosen; done(); }))); return who; },
@@ -445,6 +518,7 @@ export class App {
         this.walk = new Explore(this.stage, buildGrid(this.scene), this.heroes, [...this.met, ...[...this.figures].filter(([id]) => id.startsWith('extra-')).map(([, pos]) => ({ pos }))]);
         const heard = [noted(), ...this.world!.hear()].flatMap((x) => x ?? []), word = h('ul', { class: 'news word', role: 'status' }, heard.map((x) => h('li', {}, x)));
         if (heard.length) this.screen.append(word);
+        this.spots = spots;
         const walking = this.walk.roam(spots);
         for (const s of spots) if (s.look) this.figures.set(s.id, s.at);
         const id = await orLeave(walking);
@@ -483,5 +557,97 @@ export class App {
         }
       },
     };
+    if (!following) return mine;
+
+    const { table, telling } = following, nth = () => beatsOf(save.trail.entries).length;
+    /** The host's next decision, or nothing ever again if they have gone off and started something else. */
+    const next = <T>(find: () => T | undefined) => orLeave(table.until<T | 'moved'>(() => find() ?? (table.ledger.now === telling ? undefined : 'moved'))).then((x) => { if (x === 'moved') throw new Left(); return x as T; });
+    const beat = async <K extends Beat['e']['k']>(k: K, n = nth()) => { const b = await next(() => telling.beats[n]); if (b.e.k !== k) throw new Left(); return b as Beat & { e: Extract<Beat['e'], { k: K }> }; };
+    const lean = (id: string) => table.send({ t: 'lean', n: nth(), id, who: table.me });
+    const waiting = async <T>(line: string, p: Promise<T>) => { this.dialogue.wait(line); try { return await p; } finally { this.dialogue.close(); } };
+    return {
+      ...mine,
+      choose: async (who, line, choices) => {
+        this.dialogue.follow(who, line, choices, this.heroes, noted(), this.world!.hear(), table.lead, lean);
+        this.leaning();
+        const { e, note: roll } = await beat('choose');
+        await orLeave(this.dialogue.settle(e.id));
+        note = roll;
+        return { id: e.id, ...(e.passed === undefined ? {} : { passed: e.passed, by: this.heroes.find((c) => c.id === e.by)! }) };
+      },
+      roam: async (spots) => {
+        const told = beat('roam');
+        let over = false;
+        const stop = () => { over = true; this.walk?.leave(); };
+        void told.then(stop, stop);
+        while (!over) { const id = await mine.roam(spots).catch((err: unknown) => { if (over) return null; throw err; }); if (id && !over) lean(id); }
+        const { e } = await told;
+        e.at.forEach((p, i) => { const c = this.heroes[i]; if (c) { c.pos = p; this.stage.place(c.id, p); } });
+        return e.to;
+      },
+      grow: async () => (await waiting(`${table.lead} is choosing what everybody learned.`, beat('grow'))).e.picks,
+      muster: async () => (await waiting(`${table.lead} is choosing who comes along.`, beat('muster'))).e.who,
+      fight: async () => {
+        const n = nth();
+        let seen = 0;
+        await this.gather();
+        for (;;) {
+          this.offerExit('Leave the table', () => this.quit?.());
+          const x = await waiting(`${table.lead} is getting ready.`, next<Bout | Beat>(() => { const b = telling.bouts.filter((y) => y.n === n).at(-1); return b && b.f !== seen ? b : telling.beats[n]; }));
+          if ('e' in x) { const { e } = await beat('fight', n); await this.recover(); exit(); return { falls: e.falls, fallen: e.fallen, living: e.living }; }
+          if (!table.same) await this.mismatched();
+          seen = x.f;
+          this.exit.hidden = true;
+          const line = new Timeline(x.saved.plan, [...x.answers]);
+          await this.restage(line);
+          const dropped = () => telling.bouts.filter((y) => y.n === n).at(-1)!.f !== x.f || (table.ledger.now !== telling && !telling.beats[n]);
+          void table.until(() => (dropped() ? true : undefined)).then(() => { if (this.battle?.line === line) this.battle.abandon(); });
+          await this.play(line, 'story', table.seats(x));
+          if (left()) throw new Left();
+        }
+      },
+    };
+  }
+
+  /** Two different builds could play the same fight two ways, so nobody goes on until they match. */
+  private async mismatched(): Promise<never> {
+    const x = await this.ask('Different copies of the game', 'You and your friend have different versions open, and a fight could go two ways at once. Reload this page. If you see this again, your friend needs to reload theirs.', [['reload', 'Reload'], ['leave', 'Leave the table']]);
+    if (x === 'reload') { location.reload(); await new Promise(() => {}); }
+    this.quit?.();
+    throw new Left();
+  }
+
+  /** Follows somebody else's story, chapter by chapter, until it ends or the player gets up. */
+  private async sitIn(table: Table) {
+    this.show(null);
+    lend();
+    let left = false, last: Telling | undefined, fresh = true;
+    try {
+      for (;;) {
+        const leaving = new Promise<never>((_, no) => { this.quit = () => { left = true; this.walk?.leave(); this.dialogue.close(); no(new Left()); }; });
+        leaving.catch(() => {});
+        this.offerExit('Leave the table', () => this.quit?.());
+        const { tellings } = table.ledger, after = () => (last && !fresh ? tellings[tellings.indexOf(last) + 1] : tellings.at(-1));
+        this.dialogue.wait(last ? `Waiting for ${table.lead} to go on.` : 'You’ve got a chair. The story starts when your friend starts it.');
+        const telling = await Promise.race([table.until(() => { const t = after(); return !table.ready || t === last ? undefined : t; }), leaving]);
+        this.dialogue.close();
+        if (!table.same) await this.mismatched();
+        const chapter = STORY.find((c) => c.id === telling.chapter);
+        if (!chapter) break;
+        const { trail } = telling;
+        save.trail = structuredClone({ ...trail, entries: fresh ? caughtUp(telling) : trail.entries });
+        save.chapter = chapter.id; save.tale = structuredClone(trail.tale);
+        this.world = new World(save.tale!);
+        last = telling; fresh = false;
+        try { await chapter.play(this.pickedUp(chapter, this.director(leaving, () => left, { table, telling })), this.world); } catch (e) { if (!(e instanceof Left) || left) throw e; fresh = true; }
+      }
+      const ending = save.tale?.ending;
+      reclaim();
+      if (ending && !save.endings.includes(ending)) { save.endings.push(ending); persist(); }
+      await this.ask('End of the line', `That was one way it could go. You’ve seen ${save.endings.length} of ${ENDINGS}.`, [['home', 'Main menu']]);
+    } catch (e) { if (!(e instanceof Left)) throw e; } finally { reclaim(); }
+    this.quit = null; this.world = null; this.exit.hidden = true;
+    this.rise();
+    await this.home();
   }
 }
