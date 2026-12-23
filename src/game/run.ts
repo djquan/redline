@@ -73,7 +73,7 @@ export function lineup(s: Stop, express = false): { foes: Cast[]; goal: Goal } {
 /** The ways on from here. */
 export function stops(run: Run): Stop[] {
   const rng = new SeededRng(run.seed + run.cleared * 7919), last = run.cleared === STATIONS.length - 1, taken = new Set(run.riders.flatMap((r) => r.boons));
-  const heroes = run.riders.map(rider), finds = Object.keys(BOONS).filter((id) => !taken.has(id) && heroes.some((c) => BOONS[id]!.fits(c))), scenes = Object.values(SCENES), used = new Set<string>([TERMINUS, ...run.been]), goals: GoalKind[] = ['slay', 'leader', 'hold'], twists: (Twist | null)[] = run.cleared && !last ? ['dark', 'wet', 'live', 'busker', null] : [];
+  const heroes = run.riders.map(rider), finds = Object.keys(BOONS).filter((id) => !taken.has(id) && heroes.some((c) => BOONS[id]!.fits(c))), scenes = Object.values(SCENES), used = new Set<string>([TERMINUS, ...run.been]), goals: GoalKind[] = ['slay', 'leader', 'hold'], twists: (Twist | null)[] = run.cleared && !last ? ['dark', 'wet', 'oil', 'live', 'busker', null] : [];
   const draw = <T>(from: T[], ok: (x: T) => boolean = () => true): T | undefined => { const fits = from.filter(ok); if (!fits.length) return undefined; const x = pick(rng, fits); from.splice(from.indexOf(x), 1); return x; };
   const fresh = <T>(from: T[], id: (x: T) => string) => { const news = from.filter((x) => !run.seen.includes(id(x))); return news.length ? news : from; };
   return THREAT[run.cleared]!.slice(last ? 1 : 0).map((usual, hard) => {

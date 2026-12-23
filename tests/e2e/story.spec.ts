@@ -61,6 +61,26 @@ test('friends can turn on you, and the fight is with them', async ({ page }) => 
   expect(sides).toMatchObject({ 'Tam Ashby': 'party', 'Maren Holt': 'foe' });
 });
 
+test('a fight won just as the tab dies stays won', async ({ page }) => {
+  test.setTimeout(400_000);
+  await openStory(page, 'thornwood', tale(['maren', 'brannoch', 'pip']), 7, { challenge: 'easy' });
+  const fighting = async () => (await page.locator('.end:visible').count()) > 0;
+  await tell(page, [/north road/], fighting);
+  await page.evaluate(() => {
+    const put = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (k, v) { if (JSON.parse(v).fights?.story) sessionStorage.last = v; if (k !== 'last') put.call(this, k, v); };
+  });
+  await playFight(page);
+  const entries = (await saved(page) as unknown as { trail: { entries: { k: string }[] } }).trail.entries;
+  expect(entries.some((e) => e.k === 'fight')).toBe(true);
+  await page.evaluate(() => localStorage.setItem('redline.save.v1', sessionStorage.last));
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).click();
+  await page.locator('.dialogue:visible, .marker:visible, .end:visible').first().waitFor(slow);
+  expect(await fighting()).toBe(false);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('redline.save.v1')!).fights.story)).toBeUndefined();
+});
+
 test.describe('every chapter opens', () => {
   for (const c of STORY) test(c.title, async ({ page }) => { await openStory(page, c.id); await expect(page.locator('.dialogue')).toBeVisible(slow); });
 });

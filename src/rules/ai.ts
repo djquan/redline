@@ -19,14 +19,15 @@ function value(e: Encounter, c: Creature, target: Creature, expected: number): n
   return (Math.min(expected, target.hp) + share * 5 + focus + head) * (spared(e, c, target) ? MERCY : 1);
 }
 
-/** The best next action for either side, unless it would leave them standing in front of a train. */
+/** The best next action for either side, unless it would leave them standing in front of a train or in a fire. */
 export function decide(e: Encounter, c: Creature): Command {
   const command = choose(e, c), actions = actionsFor(e, c), stride = actions.find((a) => a.id === 'stride' && !a.blocked);
-  if (e.express === null || c.traits.includes('mindless')) return command;
+  if (c.traits.includes('mindless')) return command;
+  const unsafe = (at?: Pt) => e.inLane(c, at) || e.burning(c, at);
   const left = command.action === 'end' ? 0 : c.turn.actions - (actions.find((a) => a.id === command.action)?.cost ?? 0), moves = command.action === 'stride' || command.action === 'step';
-  if (left > 0 || !e.inLane(c, (moves && command.target?.point) || c.pos)) return command;
-  const out = stride && [...e.walks(c, e.speed(c)).values()].filter((w) => w.cost > 0 && !e.inLane(c, w.path.at(-1)!)).sort((p, q) => p.cost - q.cost)[0];
-  return e.inLane(c) ? (out ? { action: 'stride', target: { point: out.path.at(-1)! } } : command) : { action: 'end' };
+  if (left > 0 || !unsafe((moves && command.target?.point) || c.pos)) return command;
+  const out = stride && [...e.walks(c, e.speed(c)).values()].filter((w) => w.cost > 0 && !unsafe(w.path.at(-1)!)).sort((p, q) => p.cost - q.cost)[0];
+  return unsafe() ? (out ? { action: 'stride', target: { point: out.path.at(-1)! } } : command) : { action: 'end' };
 }
 
 /** Picks by expected value per action. */
@@ -171,9 +172,11 @@ function scoreSpell(e: Encounter, c: Creature, a: Action, foes: Creature[], cons
     const [crit, hit, rest] = a.preview(f).odds;
     return raw * (crit * 2 + hit + (spell.defense === 'ac' ? 0 : rest * 0.4));
   };
+  /** What the floor does to everybody else, friends counting against it. */
+  const spread = (f: Creature) => [...new Set(spell.damage?.map((d) => d.type))].flatMap((type) => e.stirs(f, type).caught).reduce((s, x) => s + (x.side === c.side ? -5 : 3), 0);
   const debuff: Record<string, number> = { fear: 7, enfeeble: 5, 'dizzying-colors': 7, sleep: 7, command: 5, bane: 3, 'charming-push': 3, 'phantom-pain': 3, grease: 5, daze: 0.5 };
   const worth = (f: Creature) => {
-    let v = damage(f) > 0 ? value(e, c, f, damage(f)) : 0;
+    let v = damage(f) > 0 ? value(e, c, f, damage(f)) + spread(f) : 0;
     const bonus = debuff[spell.id];
     if (bonus && a.preview && !e.immuneTo(f, 'mental') && !(spell.id === 'fear' && condition(f, 'frightened')) && !(spell.id === 'enfeeble' && condition(f, 'enfeebled')) && !(spell.id === 'grease' && condition(f, 'prone')) && !condition(f, 'unconscious')) { const [crit, hit, rest] = a.preview(f).odds; v += bonus * (crit * 1.5 + hit + rest * 0.25); }
     return v;

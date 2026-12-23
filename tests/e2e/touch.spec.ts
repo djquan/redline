@@ -55,6 +55,13 @@ for (const [name, [width, height]] of Object.entries(SCREENS)) {
       await through();
       await page.locator('.marker').first().waitFor(ends);
       expect(await page.locator('.marker').count()).toBe(8);
+      const visit = async (who: string) => { await page.evaluate((w) => [...document.querySelectorAll<HTMLElement>('.marker')].find((m) => m.textContent!.includes(w))!.click(), who); await talk.waitFor(ends); await through(); };
+      await visit('Pip');
+      await visit('carriage');
+      await expect(page.locator('.word')).toContainText('You: ');
+      await expect(page.locator('.word')).toBeInViewport({ ratio: 1 });
+      await expect(page.locator('.marker', { hasText: 'Pip' })).toHaveCount(0);
+      expect(await page.evaluate(() => window.redline.stage.units.has('pip'))).toBe(true);
       await page.getByRole('button', { name: 'The story so far' }).tap();
       expect(await lost(page, '.story-so-far .head')).toEqual([]);
       await expect(page.locator('.story-so-far [data-mate]')).toHaveCount(6);
@@ -65,6 +72,8 @@ for (const [name, [width, height]] of Object.entries(SCREENS)) {
       const growth = page.getByRole('dialog', { name: 'Next level' });
       await growth.waitFor(ends);
       await expect(growth.locator('section')).toHaveCount(7);
+      await page.goBack();
+      await expect(growth).toBeVisible();
       const learn = growth.locator('[data-grow=maren] [role=radio]').nth(1);
       await learn.scrollIntoViewIfNeeded(); await learn.tap();
       await expect(learn).toHaveAttribute('aria-checked', 'true');

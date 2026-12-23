@@ -1,6 +1,6 @@
 import type { Cast } from '../rules/monster';
 import type { Chapter, Director, Speaker } from './director';
-import { DENISE, HOB, KEEPER, RAY, VANE, VOICE, as, battle, chorus, crowd, only } from './people';
+import { CAROL, DENISE, DREG, HOB, KEEPER, RAY, VANE, VOICE, as, battle, chorus, crowd, only, spoken } from './people';
 import { MATES, type Mate, type World, buildOf, firstName } from './world';
 
 const COMMUTERS: Cast[] = [{ id: 'plague-zombie' }, { id: 'zombie-shambler' }, { id: 'giant-rat', round: 2 }, { id: 'giant-rat', round: 2 }, { id: 'zombie-shambler', round: 3 }];
@@ -10,7 +10,6 @@ const LAST_CAR: Cast[] = [{ id: 'ruffian-foe', name: RAY.name, look: RAY.look, g
 const ANSWERING: Cast[] = [{ id: 'wight', name: KEEPER.name, hp: 35 }, { id: 'skeleton-guard' }, { id: 'skeleton-guard', round: 2 }, { id: 'skeleton-guard', round: 3 }];
 const WARDENS: Cast[] = [{ id: 'archer-sentry', name: VANE.name, look: VANE.look, hp: 19 }, { id: 'cultist', name: 'Warden Coyle', hp: 16, look: { ...VANE.look, cape: false } }, { id: 'cultist', name: 'Warden Tam', hp: 12, look: { ...VANE.look, cape: false, skin: '#e0a878' } }];
 const WATCH: Cast[] = [{ id: 'ruffian-foe', name: 'Neighborhood watch captain' }, { id: 'archer-sentry', name: VANE.name, look: VANE.look, guest: true }, { id: 'bandit' }, { id: 'cultist', name: 'A man with a golf club', look: RAY.look }];
-const CAROL: Speaker = { name: 'Carol Whitlock' };
 
 export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
   farragut: {
@@ -33,18 +32,18 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
       else await d.say(DENISE, 'Washington, D.C. The Red Line. It’s Tuesday. Any of that helping?');
       await d.say(DENISE, 'The 8:47 came in with its doors already open. The people on it got off like it was any other night. They just weren’t breathing. They’ve been waiting for a train ever since, and they get real upset if you’re in the way.');
       await d.say(null, 'She looks at you a moment longer than at the others, the way you look at somebody you’ve seen every weekday and never spoken to.');
-      await d.say(DENISE, 'Oh no. They heard us. Okay. The gate upstairs is down, and I can get it open, but it’s a crank, and the crank is slow. Keep them off me.');
-      await battle(d, w, COMMUTERS, { kind: 'hold', rounds: 5 });
+      await d.say(DENISE, 'Oh no. They heard us. Okay. The gate upstairs is down, and I can get it open, but it’s a crank, and the crank is slow. Keep them off me. And mind the puddles. I put in a ticket about that pipe in October.');
+      await battle(d, w, COMMUTERS, { kind: 'hold', rounds: 6 }, 'wet');
       await d.say(DENISE, 'Gate’s up! Go, go, go. Nineteen years I’ve been telling people not to hold the doors.');
       await d.say(null, 'Somebody bangs on glass. Not the slow way the dead do it. In the last car, behind a jammed door, there are four faces, and all of them are breathing.');
       const go = await d.choose(RAY, 'Hey! HEY! There’s more of them coming up the tunnel and this door is STUCK!', [
         { id: 'back', text: 'Go back for them.' }, { id: 'leave', text: 'The gate’s open now. It won’t be in five minutes. Go.' },
-        ...only(w.has('cause'), { id: 'seats', text: 'Four people, already aboard. Walk away, and don’t look for a better reason than the real one.', why: 'Fill the train', tone: 'blood' as const }),
+        ...only(w.has('cause'), { id: 'seats', text: 'Four people, already aboard. Leave them there. It’s four fewer to find.', why: 'Fill the train', tone: 'blood' as const }),
       ]);
       if (go.id === 'back') {
         w.judged({ maren: 2, brannoch: 1, pip: 1, fizzwick: 1, grukka: 1 });
         await d.say(null, 'The door takes three of you and a crowbar. The biggest of them climbs out last, with a fire axe, and turns round to face the tunnel.');
-        await d.say(RAY, 'Ray Castellano. I drive this thing. I’d like it known that it was running fine when I got on.');
+        await d.say(RAY, 'Ray Castellano. I drive this thing. It was running fine when I got on.');
         await d.meet(LAST_CAR);
         const r = await battle(d, w, LAST_CAR, { kind: 'hold', rounds: 4, guard: 'foe-0' });
         if (!r.fallen.includes(RAY.name)) { w.flag('riders-saved'); w.flag('denise-trusts'); w.did('You went back for four strangers in the last car, and got them all out.'); await d.say(DENISE, 'You went back. People don’t go back. I’ve got nineteen years of footage of people not going back.'); }
@@ -76,13 +75,13 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
       await d.say(null, 'He goes along the line of you, counting with one finger. When he gets to you, he doesn’t count. He looks in the book.');
       w.flag('know-dead');
       await d.say(KEEPER, `${w.you.name}. The 8:47. Boarded asleep, boarded alone. You’ve paid. You paid when you got on.`, 'You’re not supposed to have got off.');
-      await chorus(d, w, { grukka: 'Clean boots.', pip: 'I was going to say. I was. I had it all worked out how I’d say it.', maren: 'Say that again. Slowly. Who’s dead?', brannoch: 'Oh, my friend. Give me your hand. No, give it here.', fizzwick: 'I had “doomed” as a PLACEHOLDER.', ilyrene: 'That’s consistent. I’m so sorry. That’s consistent with everything.' }, 3);
+      await chorus(d, w, { brannoch: 'Oh, my friend. Give me your hand. No, give it here.', maren: 'Say that again. Slowly. Who’s dead?', pip: 'I was going to say. I was. I had it all worked out how I’d say it.', grukka: 'Clean boots.', ilyrene: 'That’s consistent. I’m so sorry. That’s consistent with everything.', fizzwick: 'I had “doomed” as a PLACEHOLDER.' }, 1);
       if (w.tale.falls) await d.say(KEEPER, w.tale.falls === 1 ? 'It says here that you’ve died once since, and been put back. That’s untidy.' : `It says here that you’ve died ${w.tale.falls} times since, and been put back. That’s very untidy.`);
-      const feel = await d.choose(null, 'You put two fingers to your neck. You leave them there for some time.', [{ id: 'joke', text: 'That explains the ale.' }, { id: 'no', text: 'I remember my mother’s kitchen. I remember all of it.' }, { id: 'so', text: 'And yet here I am. What’s the fare?' }]);
+      const feel = await d.choose(null, 'You put two fingers to your neck. You leave them there.', [{ id: 'joke', text: 'That explains the ale.' }, { id: 'no', text: 'I remember my mother’s kitchen. I remember all of it.' }, { id: 'so', text: 'And yet here I am. What’s the fare?' }]);
       await d.say(KEEPER, feel.id === 'no' ? 'Yes. You’d have to have had one, to lose it.' : feel.id === 'joke' ? 'They usually ask me whether it hurt.' : 'For you, nothing. For them, fifty.');
       const pip = w.along('pip') && w.bond('pip').regard >= 1 && !w.has('badge-used');
       const c = await d.choose(KEEPER, 'Well?', [
-        { id: 'half', text: `We’ve got ${w.tale.silver}.` }, { id: 'rite', text: 'Your shift ended ninety years ago. Go home.', check: { skill: 'religion', dc: acolyte ? 11 : 15 } },
+        { id: 'half', text: w.tale.silver > 0 ? `We’ve got ${w.tale.silver}, and we’re all crossing. Take it or don’t.` : 'We’ve got nothing. We’re crossing anyway.' }, { id: 'rite', text: 'Your shift ended ninety years ago. Go home.', check: { skill: 'religion', dc: acolyte ? 11 : 15 } },
         ...only(pip, { id: 'badge', text: 'Pip? You’ve gone a funny color.', why: 'Pip is holding something behind his back' }),
         ...only(w.has('knows-map'), { id: 'map', text: 'You’re at the wrong end. Your line starts at Shady Grove.', why: 'You read the map' }),
         ...only(w.beside.length > 0, { id: 'one', text: 'I won’t pay for them all. Take one, and let the rest by.', tone: 'blood' as const }),
@@ -103,6 +102,8 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
           w.bury(m); w.part(m, 'dead'); w.board(1); w.did(`You paid the toll with ${firstName(m)}.`);
           for (const x of w.mates) w.regard(x, w.along(x) ? -4 : -3);
           await d.gather();
+          await chorus(d, w, { maren: 'I’ve given that order. I never pointed.', pip: 'Which of us were you going to say second?', brannoch: 'You’ll tell me why. Not now. I’d not hear it.', ilyrene: 'One seat. I notice that I’ve already subtracted it.', fizzwick: 'I had a rhyme for that name. I’ve got it right here. What do I do with it?', grukka: 'You don’t feed the pack to the river. You turn round.' });
+          await d.say(DENISE, 'That was your friend. That was your friend, and you did it like exact change.');
         }
       } else {
         const short = c.id === 'map' || !!c.passed;
@@ -111,7 +112,8 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
         else await d.say(KEEPER, c.passed === false ? 'I’ll go when I’m relieved.' : 'Then you may go part of the way.');
         await toll(d, w, short ? ANSWERING.slice(0, -1) : ANSWERING);
       }
-      await d.say(DENISE, w.has('denise-trusts') ? 'You can be dead. That’s fine. I’ve had worse on the Orange Line.' : 'So it is a real sword. And you’re... okay. Okay.');
+      if (w.along('ilyrene')) { await d.say(DENISE, 'He said ninety years. This line opened in seventy-six.'); await d.say(as('ilyrene'), 'Yes. Time leaks. I have a chapter on it.'); }
+      if (c.id !== 'one') await d.say(DENISE, w.has('denise-trusts') ? 'You can be dead. That’s fine. I’ve had worse on the Orange Line.' : 'So it is a real sword. And you’re... okay. Okay.');
       await d.say(null, 'The radio on her shoulder, silent since 8:47, clears its throat. “Anybody. This is Georgetown. There’s a door open on M Street, and there’s a whole TOWN coming out of it.”');
       await d.say(DENISE, 'I’ll get my people under cover. You look like you need to sit down. Do you people have somewhere you sit down?');
     },
@@ -120,21 +122,27 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
     id: 'street', title: 'M Street', place: 'Georgetown, Washington, D.C.',
     async play(d, w) {
       await d.scene('georgetown', 'dusk');
-      await d.crowd([...crowd(8, [3, 10, 9, 3], { x: 8, y: 6 }), ...crowd(9, [9, 1, 9, 3], { x: 9, y: 8 })]);
+      await d.crowd([...crowd(8, [3, 10, 9, 3], { x: 8, y: 6 }), ...crowd(9, [9, 1, 9, 3], { x: 9, y: 8 }), { at: { x: 10, y: 8 }, facing: { x: 10, y: 2 }, look: HOB.look }, { at: { x: 11, y: 4 }, facing: { x: 10, y: 10 }, look: CAROL.look }]);
+      await d.look({ x: 10, y: 6 }, 1.25);
       const cause = () => w.has('cause');
       await d.say(null, 'Tollgate has come to Georgetown. All of it. There are chickens on the hood of a police car. Hob Arden is standing in front of a cupcake shop with a barrel under one arm, holding a door open for people who don’t know what kind of door it is.');
       await d.say(HOB, 'You! You’re alive! Well. You look well. The whole hill went soft, and there was a street behind the stables. Vane brought us through. She’s been very calm. I don’t like how calm she’s been.');
       await d.say(null, 'Across the road there’s a second crowd, with flashlights and garden tools. A woman in a quilted vest is holding a laminated sign.');
       await d.say(CAROL, 'This is a residential permit zone.');
+      const nettle = w.has('goblin-friends') && !w.dead('nettle');
+      if (nettle) await d.say({ name: 'Nettle', look: DREG.look }, 'Oi! It’s you! This road’s got BEANS in it! And look, this carriage had four shiny hats on its feet, and nobody was even wearing them! Two silver each!');
       await d.meet(WARDENS);
       await d.say(null, 'Warden Vane has lined her people up along the curb with their bows strung. She isn’t looking at the houses. She’s counting the people in front of them, under her breath, and she stops when she gets to nineteen.');
       await d.say(VANE, 'I wondered if you’d come. You found out what it wants. So did I, a month ago.', w.has('vane-truth') ? 'I sent six down. I told you that. I didn’t tell you that I knew what I was paying.' : 'I sent six of mine down those stairs, and I knew what I was paying. It wasn’t enough, and it kept ringing.');
+      w.earn(25);
+      await d.say(VANE, 'Three came up out of that ruin, and my watchman only knew two of them. I paid an orc to find the third. And you walked up to my table, and I gave you a flask.', 'That’s the other half of your fifty. It hasn’t stopped. But I said.');
       await d.say(VANE, 'It’ll take my town, a street at a time, until somebody fills it. Those people over there aren’t mine. I’m sorry for them. I’ve done all my being sorry.');
       await chorus(d, w, { maren: 'I know that voice. That’s what I sounded like.', brannoch: 'There’s a wee girl over there with a rake.', grukka: 'She’s hunting a pen of sheep, and she wants me to call it hunting.', pip: 'That lady’s only got a sign. She’s going up against longbows with a sign.', ilyrene: 'It’s the same sum. She’s only drawn a line around who counts.' });
+      if (nettle) await d.say({ name: 'Nettle', look: DREG.look }, 'You can’t shoot THEM! They fought for OUR stairs! You can shoot them, but then YOU’VE got to do the stairs!');
       const c = await d.choose(VANE, 'You can help, or you can stand aside. I’d take it as a kindness if you did one of them quickly.', [
         { id: 'expose', text: 'Tell her Wardens what happened to the six.', check: { skill: 'intimidation', dc: w.has('vane-truth') ? 12 : 16 } },
-        { id: 'talk', text: 'You counted to nineteen. Count again, and look at them this time.', check: { skill: 'diplomacy', dc: 16 } },
-        ...only(w.has('keys'), { id: 'keys', text: 'Hold up the Tollkeeper’s keys. “The old road’s open. Nobody has to pay for it.”', why: 'You relieved him' }),
+        { id: 'talk', text: 'You counted to nineteen. Count again, and look at them this time.', check: { skill: 'diplomacy', dc: nettle ? 14 : 16 } },
+        ...only(w.has('keys'), { id: 'keys', text: 'Hold up the Tollkeeper’s keys. “The old road’s open. Nobody has to pay for it.”', why: w.dead('keeper') ? 'You took them off him' : 'You relieved him' }),
         { id: 'stop', text: 'You’ll have to go through us.', tone: 'blood' }, { id: 'aside', text: 'Stand aside.' },
         ...only(cause(), { id: 'help', text: 'She’s right. Help her finish it.', why: 'Fill the train', tone: 'blood' as const }),
       ]);
@@ -145,7 +153,7 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
         await d.say(HOB, 'I’ll tell you what’s happening. I’ve got a barrel here.');
         await d.say(CAROL, 'Is that a home brew? Do you have a... oh, never mind. Never mind. I’ll get some glasses.');
       } else if (c.id === 'aside') {
-        w.board(6); w.flag('street-blood'); w.judged({ maren: -4, brannoch: -3, pip: -3, fizzwick: -2, grukka: -2, ilyrene: -1 }); w.did('You stood aside on M Street.');
+        w.board(6); w.flag('street-blood'); w.flag('stood-aside'); w.judged({ maren: -4, brannoch: -3, pip: -3, fizzwick: -2, grukka: -2, ilyrene: -1 }); w.did('You stood aside on M Street.');
         await d.say(null, 'It’s quick. The first volley goes high, because two of the archers are crying. The second one doesn’t.', 'Then somebody drives a police car into the line, and after that there’s nobody who’s only on one side of it.');
         await d.say(VANE, 'Six. That’s all that stood still for it. It’s still ringing.');
       } else if (c.id === 'help') {
@@ -153,25 +161,45 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
         await battle(d, w, WATCH, { kind: 'leader', id: 'foe-0' });
         w.flag('street-blood'); w.did('You fought beside Vane on M Street, to fill the train.');
         await d.say(null, 'The sign is lying in the road. Its owner is sitting on the curb behind it, unhurt, with her hands in her lap. There are others in the doorways. They’ve stopped running. There’s nowhere they haven’t tried.');
-        const left = w.seats - 1;
-        if (left > 0) {
-          const more = await d.choose(VOICE, `${w.seats} empty seats. One is held.`, [
-            { id: 'all', text: `${left === 1 ? 'One more' : `${left} more`}. Do it yourself, and learn every name first.`, tone: 'blood' }, { id: 'enough', text: 'That’s enough. That’s enough for tonight.' },
+        if (!w.full) {
+          const left = w.seats - 1, more = await d.choose(VOICE, `${w.seats} empty seats. One is held.`, [
+            { id: 'all', text: `${spoken(left)} more. Do it yourself, and learn every name first.`, tone: 'blood' }, { id: 'enough', text: 'That’s enough. That’s enough for tonight.' },
           ]);
-          if (more.id === 'all') { w.board(left); w.flag('street-names'); w.did('You learned their names before you did it.'); await d.say(null, 'It takes until after dark. You ask each of them, and you say it back, and you don’t hurry. Carol Whitlock is the last. She tells you that she’s lived on this street for forty years, and that she was never once late with anything.', 'Nobody will ever tell you that it was right. The voice reads the names out after you, every one, and gets them all correct.'); }
+          if (more.id === 'all') await byName(d, w);
         }
       } else {
         if (c.passed === false) await d.say(VANE, 'You’re very good. I wish you’d come a month ago.');
-        await battle(d, w, WARDENS, { kind: 'leader', id: 'foe-0' });
+        await d.say(null, 'Somebody’s first arrow goes through the tank of a parked car. What runs out of it finds its way downhill, across the street, between you and them.');
+        await battle(d, w, WARDENS, { kind: 'leader', id: 'foe-0' }, 'oil');
         w.bury('vane'); w.judged({ maren: 1, pip: 1, grukka: 1 }); w.did('You killed Warden Vane on M Street, and the street lived.');
         await d.say(null, 'The last of the Wardens puts his bow down in the road, and then doesn’t seem to know what his hands are for. A woman in a quilted vest crosses the street and gives him a bottle of water.');
         await d.say(HOB, 'She pulled this town through three winters. I want somebody to know that. I’m not saying it changes it.');
       }
-      if (cause() || w.has('street-blood')) await mutiny(d, w);
+      await mutiny(d, w);
       await d.say(null, w.has('street-blood') ? 'Down the hill a chime sounds, two notes. People on both sides of the street flinch, the same way, at the same time.' : 'Down the hill a chime sounds, two notes. On the pylon at the corner, new letters are arriving one at a time. LAST TRAIN.');
     },
   },
 };
+
+/** The last seats on M Street. You ask the first few to their faces. */
+async function byName(d: Director, w: World) {
+  const ASKED: { who: Speaker; before: string; line: string; yes: string; then: string; no: string }[] = [
+    { who: { name: 'A Warden, sitting down', look: { ...VANE.look, cape: false } }, before: 'He’s young, and he’s put his bow in the gutter.', line: 'Aldis Marsh. I let go first. Before she said. I’d like somebody to write that down.', yes: '“Aldis Marsh.” Say it back to him, and do it.', then: 'He nods when you say it, as if you’d spelled it right.', no: 'Leave him with it.' },
+    { who: CAROL, before: 'She has put the sign across her knees, face up, so you can read it.', line: 'I’m seventy-eight, and I’ve had the letter from the hospital. So ask me properly.', yes: 'Ask her properly.', then: 'She thinks about it for exactly as long as it deserves. “Whitlock with an H,” she says. “I was never once late with anything.”', no: '“No, ma’am. Go inside.”' },
+    { who: { name: 'The woman with the girl', look: { ...DENISE.look, cloth: '#7a4d8f' } }, before: 'The girl with the rake is behind her, held there by one hand. She talks quietly, so the girl won’t hear.', line: 'Rosa. My sister’s coming for her at six. Can it wait until six?', yes: 'Wait until six.', then: 'You sit on the curb and wait with them. The girl shows you how the rake works. The sister is early.', no: 'Take the girl’s hand, and put it in hers, and walk away from both of them.' },
+  ];
+  let spared = 0, asked = false;
+  for (const x of ASKED) {
+    if (w.seats - 1 - spared <= 0) break;
+    await d.say(null, x.before);
+    const c = await d.choose(x.who, x.line, [{ id: 'yes', text: x.yes, tone: 'blood' }, { id: 'no', text: x.no }]);
+    if (c.id === 'yes') { asked = true; w.board(1); await d.say(null, x.then); } else spared++;
+  }
+  const rest = w.seats - 1 - spared;
+  if (rest > 0) { asked = true; w.board(rest); await d.say(null, 'It takes until after dark. You ask each of them, and you say it back, and you don’t hurry.'); }
+  if (asked) { w.flag('street-names'); w.did('You learned their names before you did it.'); await d.say(null, 'Nobody will ever tell you that it was right. The voice reads the names out after you, every one, and gets them all correct.'); }
+  if (spared) { w.did(`You let ${spared === 1 ? 'one of them' : `${spared} of them`} go, on M Street.`); await d.say(VOICE, `${w.seats} empty seats. One is held.`); }
+}
 
 async function toll(d: Director, w: World, cast: Cast[]) {
   await d.say(null, 'He lifts the keys and the bell answers. Every time it rings, somebody else comes up to help him collect. Stop him, and it stops.');
@@ -181,24 +209,50 @@ async function toll(d: Director, w: World, cast: Cast[]) {
   if (w.along('pip')) { w.flag('keys'); await d.say(as('pip'), 'I’ve got the keys. I didn’t take them. They were on the ground. It’s different.'); }
 }
 
-/** Companions who can't go along with it say so, and you decide what that costs. */
-async function mutiny(d: Director, w: World) {
-  const won: Partial<Record<Mate, boolean>> = { maren: w.has('maren-sum'), brannoch: w.has('brannoch-sum'), ilyrene: w.has('ily-sum') || w.bond('ilyrene').regard >= 0, grukka: w.bond('grukka').regard >= 2 };
-  const love = w.beside.find((m) => m === w.sweetheart), against = w.has('street-blood') ? MATES.filter((m) => w.along(m) && !won[m] && m !== love) : [];
-  if (love && w.has('street-blood')) await d.say(as(love), 'I’m not leaving. Don’t thank me for it. I can’t stop you, and I can’t stand to think of you doing it by yourself.');
+/** She said she'd be quick, and you said you'd want it to be her. */
+async function oath(d: Director, w: World) {
+  const who = as('grukka');
+  w.unflag('grukka-oath');
+  await d.say(null, 'Grukka has got round in front of you. You didn’t see her do it. She’s got the small hatchet, the one she cooks with.');
+  const c = await d.choose(who, 'You asked me for something, by the fire. I said I’d be quick.', [{ id: 'still', text: 'Stand still.' }, { id: 'wait', text: 'Not yet. Let me finish it, and then you can.' }, { id: 'try', text: '“Try.”', tone: 'blood' }]);
+  if (c.id === 'still') {
+    w.fell(1); w.did('You stood still for Grukka, and it didn’t take.');
+    await d.say(null, 'She’s quick.', 'It’s a little while ago, and you’re on your feet, and she’s looking at the hatchet.');
+    await d.say(who, 'It didn’t take. I did it right, and it didn’t take.');
+    await d.say(null, 'She sits down where she is. She won’t try again, and she won’t get up and come with you, and she doesn’t look at your boots.');
+    w.part('grukka', 'gone'); await d.gather();
+  } else if (c.id === 'wait') { w.flag('grukka-waits'); await d.say(who, 'All right. I’ll walk behind you, then. So we both know where I am.'); }
+  else await turnOn(d, w, ['grukka']);
+}
+
+async function turnOn(d: Director, w: World, against: Mate[]) {
+  w.muster(w.beside.filter((m) => !against.includes(m)));
+  await d.gather();
+  const { fallen } = await battle(d, w, against.map((m) => ({ id: m, build: w.grown(buildOf(m)) })));
+  for (const m of against) { const died = fallen.includes(buildOf(m).name); if (died) w.bury(m); w.part(m, died ? 'dead' : 'gone'); w.did(died ? `You killed ${firstName(m)}.` : `${firstName(m)} got away from you.`); }
+  await d.say(null, 'It’s very quiet. Somebody’s bag has come open on the ground, and it’s all other people’s things: a doorknob, a red thread, a page with a word crossed out.');
+  await d.gather();
+}
+
+/** Companions who can't go along with it say so, and you decide what that costs. Loving you doesn't change what they saw. */
+export async function mutiny(d: Director, w: World, platform = false) {
+  if (!platform && !w.has('street-blood')) return;
+  if (w.along('grukka') && w.has('grukka-oath')) await oath(d, w);
+  const won: Partial<Record<Mate, boolean>> = { maren: w.has('maren-sum'), brannoch: w.has('brannoch-sum'), ilyrene: w.has('ily-sum') || w.bond('ilyrene').regard >= 0, grukka: w.has('grukka-waits') || w.bond('grukka').regard >= 2 };
+  const love = w.beside.find((m) => m === w.sweetheart), against = MATES.filter((m) => w.along(m) && !won[m] && !w.has(`witness-${m}`));
+  if (love && won[love]) await d.say(as(love), 'I’m not leaving. Don’t thank me for it. I looked at the same sum you did, and I can’t stand to think of you doing it by yourself.');
   if (!against.length) return;
   await d.say(null, `${against.map(firstName).join(' and ')} ${against.length > 1 ? 'have' : 'has'} stopped walking.`);
   const LINES: Record<Mate, string> = {
-    maren: 'I dropped a gate because there was no time. You had time.', brannoch: 'Hessa wouldn’t sit in a seat you’d got her that way. And I’d not ask her to.', grukka: 'That wasn’t a hunt.',
+    maren: platform ? 'You’ve got that look. I had it. Mine lasted four seconds. You’ve had all week.' : 'I dropped a gate because there was no time. You had time.', brannoch: 'Hessa wouldn’t sit in a seat you’d got her that way. And I’d not ask her to.', grukka: 'This isn’t a hunt.',
     pip: 'I take things. I know what taking looks like. I’ve never taken anything somebody couldn’t get another of.', fizzwick: 'I can’t rhyme this. I’ve tried. I don’t want to be able to.', ilyrene: 'I said it checked. I never said to do it.',
   };
-  for (const m of against) await d.say(as(m), LINES[m]);
-  const c = await d.choose(as(against[0]!), 'We’re going home. Are you going to stop us?', [{ id: 'go', text: 'No. Go home.' }, { id: 'why', text: 'Forty-one thousand people. Tell me the number that would be enough for you.', check: { skill: 'diplomacy', dc: 17 } }, { id: 'stop', text: 'There are still seats.', tone: 'blood' }]);
-  if (c.passed) { for (const m of against) w.regard(m, -1); await d.say(as(against[0]!), 'I don’t know. That’s the truth, I don’t know. I’ll come as far as the platform. Somebody ought to see it.'); return; }
-  if (c.id === 'stop') {
-    const { fallen } = await battle(d, w, against.map((m) => ({ id: m, build: w.grown(buildOf(m)) })));
-    for (const m of against) { const died = fallen.includes(buildOf(m).name); if (died) w.bury(m); w.part(m, died ? 'dead' : 'gone'); w.did(died ? `You killed ${firstName(m)}.` : `${firstName(m)} got away from you.`); }
-    await d.say(null, 'It’s very quiet. Somebody’s bag has come open in the road, and it’s all other people’s things: a doorknob, a red thread, a page with a word crossed out.');
-  } else { for (const m of against) { w.part(m, 'gone'); w.did(`${firstName(m)} walked away on M Street.`); } await d.say(null, 'They go up the hill. None of them looks back, and you can see them deciding not to.'); }
+  for (const m of against) await d.say(as(m), m === love ? 'I’d have held any door in the world for you. That’s how I know what this is.' : LINES[m]);
+  const lead = love && against.includes(love) ? love : against[0]!;
+  const c = await d.choose(as(lead), 'We’re going home. Are you going to stop us?', [{ id: 'go', text: 'No. Go home.' }, { id: 'why', text: 'Forty-one thousand people. Tell me the number that would be enough for you.', check: { skill: 'diplomacy', dc: 17 } }, { id: 'stop', text: 'There are still seats.', tone: 'blood' }]);
+  if (c.passed) { for (const m of against) { w.regard(m, -1); w.flag(`witness-${m}`); } await d.say(as(lead), 'I don’t know. That’s the truth, I don’t know. I’ll stay, then. Somebody ought to see it.'); return; }
+  if (c.id === 'stop') { await turnOn(d, w, against); return; }
+  for (const m of against) { w.part(m, 'gone'); w.did(`${firstName(m)} walked away from you ${platform ? 'at Farragut North' : 'on M Street'}.`); }
+  await d.say(null, `They go up the ${platform ? 'stairs' : 'hill'}. None of them looks back, and you can see them deciding not to.`);
   await d.gather();
 }

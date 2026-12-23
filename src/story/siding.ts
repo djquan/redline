@@ -3,8 +3,8 @@ import { toCreature } from '../rules/character';
 import type { Hotspot } from '../game/explore';
 import type { Chapter, Director } from './director';
 import { FIRESIDE, lastNight } from './fireside';
-import { ready } from './hearts';
-import { VELL, VOICE, as, chorus, only } from './people';
+import { passedOver, ready } from './hearts';
+import { VELL, VOICE, as, chorus, only, spoken } from './people';
 import { MATES, type Mate, type World, firstName } from './world';
 
 const SPOTS: Record<Mate, Pick<Hotspot, 'at' | 'facing'>> = {
@@ -15,7 +15,7 @@ const SPOTS: Record<Mate, Pick<Hotspot, 'at' | 'facing'>> = {
 const LATE: Partial<Record<Mate, string>> = {
   maren: 'Before you ask, nobody sent me. I finished my drink, and the chair across from me had a shield in it, and I thought, well, that’s no way to live. I followed the lanterns.',
   brannoch: 'You left before I’d finished with the broth. Hob’s got the lad. I walked through a wall to get here, and I’m not a young dwarf, so I’d be obliged if nobody sent me home.',
-  grukka: 'I said that I’d be going where you were going. I was very quiet about it.',
+  grukka: 'You’ll not have noticed me. I’ve been behind you since the tavern. I was very quiet about it.',
   pip: 'Oh, good, you made it! I’ve been here for ages. I know a way in through the third step. I’d have told you, only you’d gone.',
 };
 const TAXI = 25;
@@ -36,15 +36,14 @@ async function taxi(d: Director, w: World, night: number) {
   w.find(w.you.id, pick.id, BOONS[pick.id]!.name);
 }
 
-const CASE = ['There are forty-one thousand passengers aboard. The longest has been standing for ninety years.', 'This train runs through to the end of the line when all seats are taken. At the end of the line, everyone may leave the train.'];
-
 /** The voice makes its case, and you say whether you'll take it up. */
 async function voice(d: Director, w: World, night: number) {
   if (night === 0) {
     await d.say(null, 'Everyone else sleeps. You lie down, and shut your eyes, and wait, and after a while you understand that nothing is going to happen.');
     await d.say(VOICE, 'This train is holding. We apologize for the inconvenience.');
     await d.say(null, 'It’s a pleasant voice, from slightly above you. Nobody else stirs.');
-    if (!w.has('seats')) { w.flag('seats'); await d.say(VOICE, ...CASE); } else await d.say(VOICE, 'Mister Vell was correct in all particulars.');
+    const { aboard } = w.tale;
+    await d.say(VOICE, 'Mister Vell was correct in all particulars. When every seat is taken, this train runs through to the end of the line, and everyone may leave it.', `Passengers who die near the line are seated at once. ${aboard === 0 ? 'Nobody has' : aboard === 1 ? 'One has' : `${aboard} have`} boarded since you arrived.`);
   }
   if (night === 1) {
     await d.say(VOICE, 'You were asleep when you boarded. You had a seat. You got up.');
@@ -52,23 +51,31 @@ async function voice(d: Director, w: World, night: number) {
     await d.say(VOICE, 'One of the empty seats is yours. It’s being held for you. There is no hurry.');
   }
   if (night === 2) await d.say(VOICE, `This is the last train. There ${w.seats === 1 ? 'is one empty seat' : `are ${w.seats} empty seats`}.`);
-  const cause = w.has('cause');
+  const cause = w.has('cause'), needed = w.seats - Number(w.has('own-seat'));
   const c = await d.choose(VOICE, night === 0 ? 'Do you have a question about your trip?' : cause ? 'Will you still be assisting us?' : 'Would you like to assist?', [
     { id: 'lie', text: 'How do I know you’re telling the truth?' },
-    ...only(!cause, { id: 'yes', text: w.has('seats') ? 'Nineteen people so that forty-one thousand can sit down. I’ll do it.' : 'I’ll do it.', why: 'Fill the train', tone: 'blood' as const }),
+    ...only(!cause && needed > 0, { id: 'yes', text: `${spoken(needed)} ${needed === 1 ? 'person' : 'people'}, so that forty-one thousand can sit down. I’ll do it.`, why: 'Fill the train', tone: 'blood' as const }),
     ...only(cause, { id: 'out', text: 'No. I’m finished with this. Find another way.' }), ...only(cause, { id: 'still', text: 'I said I would.' }), ...only(!cause, { id: 'no', text: 'I’ll find another way to let them off.' }),
   ]);
   if (c.id === 'lie') await d.say(VOICE, 'I give the time, the destination, and which side the doors will open. I have never been asked to do anything else.', 'I would like them to get home. I say it every night.');
   if (c.id === 'yes') { w.flag('cause'); w.did('You agreed to fill the train.'); await d.say(VOICE, 'Thank you.', 'Please choose carefully. I have to say each name.'); }
   if (c.id === 'no') await d.say(VOICE, 'We hope you do. Doors are closing.');
   if (c.id === 'still') await d.say(VOICE, 'Yes. You did.');
-  if (c.id === 'out') { w.tale.flags = w.tale.flags.filter((f) => f !== 'cause'); w.did('You turned back from filling the train.'); await d.say(VOICE, 'I understand. A lot of people get off here.'); }
+  if (c.id === 'out') { w.unflag('cause'); w.did('You turned back from filling the train.'); await d.say(VOICE, 'I understand. A lot of people get off here.'); }
 }
 
+const LEFT: Record<Mate, string> = {
+  maren: 'Maren’s gone. The shield is still here. It’s propped up in your place by the fire, so that nobody will sit in it.',
+  brannoch: 'Brannoch’s gone. There’s one cup by the fire. It’s been washed.',
+  grukka: 'Grukka’s gone, and for once she’s left tracks. She wanted you to see which way.',
+  pip: 'Pip’s gone. Everything he ever took from you is laid out on a cloth. It’s more than you thought.',
+  fizzwick: 'Fizzwick’s gone. There’s a page under a stone. It says “Verse nine,” and under that, “no.”',
+  ilyrene: 'Ilyrene’s gone. She’s left her workings, with your name crossed out of them.',
+};
 /** Whoever has had enough of you goes. */
 async function partings(d: Director, w: World) {
   for (const m of MATES.filter((x) => w.fedUp(x))) {
-    await d.say(null, `${firstName(m)}’s things are gone from beside the fire. The blanket has been folded.`);
+    await d.say(null, LEFT[m]);
     w.part(m, 'gone'); w.did(`${firstName(m)} left you.`);
   }
 }
@@ -78,26 +85,39 @@ async function camp(d: Director, w: World, night: 0 | 1 | 2, title: string, late
   await d.say(null, title);
   for (const m of late) await d.say(as(m), LATE[m]!);
   await partings(d, w);
+  if (night === 1 && w.sparks.includes('pip') && w.sparks.includes('ilyrene')) { await d.say(as('pip'), 'Can I ask you something? Did you get told you were funny, too?'); await d.say(as('ilyrene'), 'I was told I was right. At some length. I see. This is a survey.'); }
   const talked = new Set<string>();
   for (;;) {
     const spot = await d.roam([
-      ...w.mates.filter((m) => !talked.has(m)).map((m) => ({ id: m, label: firstName(m), look: as(m).look, ...SPOTS[m] })),
-      ...(w.has('vell-spared') && !w.dead('vell') && !talked.has('vell') ? [{ id: 'vell', label: 'Osric Vell', at: { x: 17, y: 11 }, look: VELL.look, facing: { x: 9, y: 7 } }] : []),
+      ...w.mates.map((m) => ({ id: m, label: firstName(m), look: as(m).look, ...SPOTS[m], done: talked.has(m) })),
+      ...(w.has('vell-spared') && !w.dead('vell') ? [{ id: 'vell', done: talked.has('vell'), label: 'Osric Vell', at: { x: 17, y: 11 }, look: VELL.look, facing: { x: 9, y: 7 } }] : []),
       ...(w.has(`taxi-${night}`) || talked.has('taxi') ? [] : [{ id: 'taxi', label: 'The horseless carriage', at: { x: 17, y: 6 } }]), { id: 'rest', label: 'Lie down', at: { x: 5, y: 7 } },
     ]);
     if (spot === 'rest') break;
     talked.add(spot);
     if (spot === 'taxi') await taxi(d, w, night);
     else if (spot === 'vell') await vell(d, w, night);
-    else if (night === 2 && ready(w, spot as Mate)) await lastNight(d, w, spot as Mate);
-    else await FIRESIDE[spot as Mate][night](d, w);
+    else {
+      const m = spot as Mate;
+      await passedOver(d, w, m);
+      await (night === 2 && ready(w, m) ? lastNight(d, w, m) : FIRESIDE[m][night](d, w));
+    }
   }
   await voice(d, w, night);
 }
 
 async function vell(d: Director, w: World, night: number) {
   if (night === 0) { await d.say({ ...VELL, name: 'Osric Vell' }, 'Do you know what the hardest part was? It wasn’t the nineteen. It was that I started seeing everyone as a number between one and nineteen. The baker. Children. I’d catch myself.', w.has('cause') ? 'Look out for that. When it stops bothering you, stop.' : 'I’m glad you made me put it down. I’m not certain that I should be.'); return; }
-  if (night === 1) { await d.say({ ...VELL, name: 'Osric Vell' }, 'So you’re one of theirs. I was reading names at a wall for nine years, and one of them had walked past me up the stairs.', 'What’s it like? No. Don’t tell me. I’ll know soon enough, I’m seventy-one.'); return; }
+  if (night === 1) { await d.say({ ...VELL, name: 'Osric Vell' }, 'So you’re one of theirs. I was reading names at a wall for nine years, and one of them had walked past me up the stairs.', 'What’s it like? No. Don’t tell me. I’ll know soon enough, I’m seventy-one.');
+    if (!w.ours('ilyrene')) return;
+    await d.say(null, 'Ilyrene has come up on the other side of him. She’s holding her notebook shut with both hands.');
+    await d.say({ ...VELL, name: 'Osric Vell' }, 'I signed the letter, Ilyrene. The one that said “premature.” I’d read your thesis twice by then.');
+    await d.say(as('ilyrene'), 'You were already using it.');
+    const c = await d.choose({ ...VELL, name: 'Osric Vell' }, 'Yes.', [{ id: 'aloud', text: 'Say it properly, then. Whose work was it?' }, { id: 'leave', text: 'Leave it, both of you. Not tonight.' }]);
+    if (c.id === 'aloud') { w.regard('ilyrene', 2); await d.say({ ...VELL, name: 'Osric Vell' }, 'It was hers. The road, the names, the count. All I ever added was the nineteen.'); await d.say(as('ilyrene'), 'Thank you. I’m going to go and stand over there and be furious for a while. It’s much better than the other thing.'); }
+    else { w.regard('ilyrene', -1); await d.say(as('ilyrene'), 'No. Quite. It’s only been eleven years.'); }
+    return;
+  }
   await d.say({ ...VELL, name: 'Osric Vell' }, 'I’ve had an idea, and I don’t care for it. A train needs somebody to drive it. The one who does it now was never asked.');
   const c = await d.choose({ ...VELL, name: 'Osric Vell' }, 'If he were relieved, the line could let them off a few at a time. It would take a good while. It would take somebody with nowhere better to be.', [{ id: 'yes', text: 'Would you do it?' }, { id: 'no', text: 'You’ve done enough with trains.' }]);
   if (c.id === 'yes') { w.flag('vell-relief'); await d.say({ ...VELL, name: 'Osric Vell' }, 'I’d like to hear the names again. All of them, this time, and have them answer.'); } else await d.say({ ...VELL, name: 'Osric Vell' }, 'Yes. That’s fair.');
@@ -133,6 +153,7 @@ export const SIDING: Record<'first' | 'second' | 'third', Chapter> = {
     async play(d, w) {
       await camp(d, w, 2, 'It’s the same fire. There are fewer trees than there were, and more platform.');
       for (const m of w.mates.filter((x) => w.trusts(x))) w.find(m, KEEPSAKES[m], BOONS[KEEPSAKES[m]]!.name);
+      if (!w.has('hands') && w.ours('ilyrene')) { w.flag('hands'); await d.say(as('ilyrene'), 'One thing, before we go. The line only carries people nobody is holding on to. If somebody puts a hand in the door, and means it, it can’t close. It’ll want more than one hand. It’s a heavy door.'); }
       await away(d, w, w.mates.length ? 'You hear it a long way off. Everyone stands up at the same time, and nobody has said anything.' : 'You hear it a long way off. You stand up. The fire goes out on its own.');
     },
   },

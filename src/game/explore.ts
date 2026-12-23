@@ -4,7 +4,7 @@ import type { Look } from '../rules/look';
 import type { Stage } from '../render/stage';
 
 /** Something in the scene worth walking up to. */
-export interface Hotspot { id: string; label: string; at: Pt; look?: Look; facing?: Pt }
+export interface Hotspot { id: string; label: string; at: Pt; look?: Look; facing?: Pt; /** Still standing there, with nothing left to say. */ done?: boolean }
 
 /** Free movement outside a fight. The first hero leads and the rest keep up. */
 export class Explore {
@@ -19,14 +19,14 @@ export class Explore {
     stage.clearMarkers();
     for (const s of spots) {
       if (s.look && !stage.units.has(s.id)) await stage.addFigure(s.id, s.look, s.at, s.facing ?? this.party[0]!.pos);
-      stage.addMarker(s.label, s.at, s.look ? 3 : 1.6, () => void this.go(s.at, s));
+      if (!s.done) stage.addMarker(s.label, s.at, s.look ? 3 : 1.6, () => void this.go(s.at, s));
     }
     for (const c of this.party) stage.hideRing(c.id);
     stage.showRing(this.party[0]!.id);
     stage.lookAtUnit(this.party[0]!.id);
     const blocked = new Set(spots.filter((s) => s.look).map((s) => key(s.at)));
     stage.onHover = (p) => { const w = p.cell && this.routes(this.party[0]!, blocked).get(key(p.cell)); stage.paint({ hover: w && p.cell ? [p.cell] : [] }); };
-    stage.onClick = (p) => { const spot = spots.find((s) => p.unit === s.id || (p.cell && s.look && key(p.cell) === key(s.at))); if (spot) void this.go(spot.at, spot); else if (p.cell) void this.go(p.cell); };
+    stage.onClick = (p) => { const spot = spots.find((s) => !s.done && (p.unit === s.id || (p.cell && s.look && key(p.cell) === key(s.at)))); if (spot) void this.go(spot.at, spot); else if (p.cell && !blocked.has(key(p.cell))) void this.go(p.cell); };
     const id = await new Promise<string | null>((r) => { this.finish = r; });
     this.trip++;
     stage.onClick = () => {}; stage.onHover = () => {}; stage.paint({}); stage.clearMarkers();

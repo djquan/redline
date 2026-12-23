@@ -1,4 +1,4 @@
-import { averageOf, DEGREE_NAMES, type Degree, type Mod, SAVE_NAMES, type Skill, rollDice, signed } from './core';
+import { averageOf, type DamageType, DEGREE_NAMES, type Degree, type Mod, SAVE_NAMES, type Skill, rollDice, signed } from './core';
 import { type Attack, type Creature, alive, condition, has } from './creature';
 import { CONSUMABLES } from './data/gear';
 import type { Encounter, Flow, StrikeOptions } from './encounter';
@@ -45,6 +45,16 @@ export function odds(bonus: number, dc: number, twice = false): [number, number,
 }
 
 export const inspired = (c: Creature) => c.effects.some((x) => x.id === 'inspired');
+
+/** What the floor adds when this kind of damage lands on somebody standing in a spill. */
+export function aftermath(e: Encounter, target: Creature, types: DamageType[]): Pick<Preview, 'also'> {
+  const says = (type: DamageType) => {
+    const { spills, caught } = e.stirs(target, type), names = caught.filter((x) => x !== target).map((x) => x.name).join(', ');
+    return spills.length ? [`Lights the oil${names ? `, and burns ${names} too` : ' under them'}`] : names ? [`The water carries half of it to ${names}`] : [];
+  };
+  const also = [...new Set(types)].flatMap(says).join('. ');
+  return also ? { also } : {};
+}
 
 export function strikePreview(e: Encounter, c: Creature, attack: Attack, target: Creature, o: StrikeOptions = {}): Preview {
   const b = e.attackBonus(c, attack, target, o);
@@ -222,7 +232,7 @@ export function actionsFor(e: Encounter, c: Creature): Action[] {
     const item = CONSUMABLES[id]!;
     add({ id: `item:${id}`, name: item.name, cost: 1, group: 'item', badge: `×${n}`, desc: item.desc, provokes: !item.bomb,
       aim: item.bomb ? { kind: 'creature', count: 1, why: (x) => (x.side === c.side || !alive(x) ? 'Not a foe' : e.gap(c, x) > 40 ? 'Out of range' : e.sees(c, x) ? null : 'No line of sight') } : { kind: 'creature', count: 1, why: (x) => (x.side !== c.side || x.dead ? 'Not a friend' : x.hp >= x.maxHp ? 'Unhurt' : x === c || e.inReach(c, x, 5) ? null : 'Out of reach') },
-      ...(item.bomb ? { preview: (x: Creature) => ({ ...strikePreview(e, c, bombAttack(c, item.name), x), damage: bombDamage(e, x, item.bomb!) }) } : {}),
+      ...(item.bomb ? { preview: (x: Creature) => ({ ...strikePreview(e, c, bombAttack(c, item.name), x), damage: bombDamage(e, x, item.bomb!), ...aftermath(e, x, [item.bomb!.type]) }) } : {}),
       ...(item.heal ? { effect: () => restores(item.heal!) } : {}),
       run: function* (x) {
         c.items[id]!--;

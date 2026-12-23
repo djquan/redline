@@ -8,7 +8,7 @@ import type { Encounter } from '../../src/rules/encounter';
 import { type Cast, type Challenge, fit, spawnGroup } from '../../src/rules/monster';
 import { PREMADES } from '../../src/rules/premades';
 import { Timeline } from '../../src/game/timeline';
-import { ENDINGS } from '../../src/story/finale';
+import { ENDINGS, hands } from '../../src/story/finale';
 import { SEATS, World, buildOf, newTale } from '../../src/story/world';
 import { SCENES, seat } from '../../src/world/scenes';
 import { type Fight, type Lean, cruel, flirty, kind, read } from './reader';
@@ -36,7 +36,20 @@ describe('the story', () => {
   }, 120_000);
 
   test('nobody fills the train without being told what it is for', async () => {
-    for (const r of await every(150, cruel)) if (r.tale.aboard >= SEATS) expect(r.tale.flags).toContain('cause');
+    const full = (await every(150, cruel)).filter((r) => new World(r.tale).full);
+    expect(full.length).toBeGreaterThan(20);
+    for (const { tale } of full) { expect(tale.flags).toContain('cause'); expect(['nonstop', 'exchange', 'relieved']).toContain(tale.ending); }
+  }, 60_000);
+
+  test('a ruthless hero who sticks with it gets what they paid for', async () => {
+    const stuck = (await every(150, cruel)).filter((r) => r.tale.flags.includes('cause'));
+    expect(stuck.filter((r) => new World(r.tale).full).length / stuck.length).toBeGreaterThan(0.8);
+  }, 60_000);
+
+  test('a lie about the bridge costs you a hand on the door', async () => {
+    const lied = (await Promise.all(LEANS.map(([, lean, luck]) => every(150, lean, luck)))).flat().filter((r) => r.tale.flags.includes('bridge-lied'));
+    expect(lied.length).toBeGreaterThan(0);
+    for (const { tale } of lied) { const w = new World(structuredClone(tale)), before = hands(w); w.unflag('bridge-lied'); w.bond('brannoch').regard = 5; if (w.ours('brannoch')) expect(hands(w)).toBe(before + 1); }
   }, 60_000);
 
   test('putting it down and picking it up again changes nothing', async () => {
@@ -53,6 +66,8 @@ describe('companions', () => {
   const world = () => { const w = new World(newTale(PREMADES[0]!)); for (const m of ['maren', 'pip', 'grukka', 'brannoch'] as const) w.join(m); return w; };
   test('three come along and the rest wait at camp', () => { const w = world(); expect(w.beside).toHaveLength(3); expect(w.bond('brannoch').standing).toBe('camp'); w.muster(['brannoch']); expect(w.beside).toEqual(['brannoch']); expect(w.mates).toHaveLength(4); });
   test('only the ones who were there have an opinion', () => { const w = world(); w.judged({ maren: -2, brannoch: -2 }); expect(w.bond('maren').regard).toBe(-2); expect(w.bond('brannoch').regard).toBe(0); });
+  test('somebody you’ve just met remembers it once they join', () => { const w = world(); w.regard('ilyrene', 2); expect(w.hear().join()).not.toContain('Ilyrene'); expect(w.trusts('ilyrene')).toBe(false); w.join('ilyrene'); w.regard('ilyrene', 1); expect(w.trusts('ilyrene')).toBe(true); });
+  test('the last seat is yours, however many die', () => { const w = world(); w.board(30); expect(w.seats).toBe(1); expect(w.full).toBe(true); w.board(1); expect(w.tale.aboard).toBe(SEATS - 1); });
   test('somebody who has had enough says so before they go', () => { const w = world(); w.regard('pip', -4); expect(w.fedUp('pip')).toBe(true); expect(w.ours('pip')).toBe(true); });
   test('the dead stay out of the party, and out of love', () => { const w = world(); w.heart('pip', 'together'); w.part('pip', 'dead'); expect(w.sweetheart).toBeNull(); expect(w.party().map((b) => b.id)).not.toContain('pip'); w.muster(['pip', 'maren']); expect(w.beside).toEqual(['maren']); });
 });
@@ -77,7 +92,7 @@ function winRate(f: Fight, party: Build[], runs: number, play: Player = decide, 
     const rng = new SeededRng(i * 31 + 5), s = SCENES[f.scene]!, taken: { x: number; y: number }[] = [];
     const put = (side: 'party' | 'foes', sizes: number[]) => { const at = seat(s, side, sizes, () => rng.next(), taken); taken.push(...at); return at; };
     const at = put('party', party.map(() => 1)), bodies = spawnGroup(foes), spots = bodies.map((b) => put(b.side === 'party' ? 'party' : 'foes', [b.size === 'large' ? 2 : 1])[0]!);
-    const t = new Timeline({ scene: f.scene, time: f.time, seed: i * 31 + 5, challenge, party: party.map((build, k) => ({ build: w.grown(build), at: at[k]! })), foes: foes.map((x, k) => ({ ...x, at: spots[k]! })), ...(f.goal ? { goal: f.goal } : {}) });
+    const t = new Timeline({ scene: f.scene, time: f.time, seed: i * 31 + 5, challenge, party: party.map((build, k) => ({ build: w.grown(build), at: at[k]! })), foes: foes.map((x, k) => ({ ...x, at: spots[k]! })), ...(f.goal ? { goal: f.goal } : {}), ...(f.twist ? { twist: f.twist } : {}) });
     while (!('winner' in t.step)) { if ('event' in t.step) t.proceed(); else { const { ask } = t.step; t.answer(ask.kind === 'turn' ? play(t.e, t.e.get(ask.id)) : true); } }
     if (t.step.winner === 'party') wins++;
   }

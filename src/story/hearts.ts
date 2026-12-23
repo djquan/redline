@@ -4,9 +4,9 @@ import { type Mate, type World, firstName } from './world';
 
 /** Offered when somebody might say yes. Flirting never costs you anything but nerve. */
 export const flirt = (w: World, m: Mate, text: string): Choice[] => only(w.ours(m) && w.bond(m).heart === 'none' && w.bond(m).regard >= 0, { id: 'flirt', text, tone: 'flirt' });
-export const spark = (w: World, m: Mate) => { w.heart(m, 'spark'); w.regard(m, 2); };
+export const spark = (w: World, m: Mate) => { w.heart(m, 'spark'); w.regard(m, 1); };
 /** Whether tonight could be the night: something has already started, and nothing since has spoiled it. */
-export const ready = (w: World, m: Mate) => w.bond(m).heart === 'spark' && w.bond(m).regard >= 2;
+export const ready = (w: World, m: Mate) => w.bond(m).heart === 'spark' && w.bond(m).regard >= 3;
 
 const HURT: Record<Mate, string> = {
   maren: 'I’ve held worse positions than this. Go on. I’d rather hear it standing up.',
@@ -16,6 +16,17 @@ const HURT: Record<Mate, string> = {
   fizzwick: 'I’ll have to change the bridge. The whole bridge was about you.',
   ilyrene: 'I had a hypothesis about us. I see that I should have asked for more data.',
 };
+
+/** What somebody you'd been flirting with says the first time you sit down with them after choosing someone else. */
+const PASSED_OVER: Record<Mate, string> = {
+  maren: 'I heard. It’s fine. I’d only undone the one buckle.',
+  brannoch: 'I’m glad for you. I am. I’d got as far as finding the second cup, that’s all, and it’s a good cup.',
+  grukka: 'You’ve got somebody else’s smoke on you. Good. You were cold.',
+  pip: 'I heard laughing. I’m glad. I’m practicing being glad.',
+  fizzwick: 'I’d a whole verse about your eyes. It’s all right. I’ve changed it to a horse.',
+  ilyrene: 'I’d started a page about you. I’ve used the back of it for something else.',
+};
+export async function passedOver(d: Director, w: World, m: Mate) { if (w.has(`passed-over-${m}`)) { w.unflag(`passed-over-${m}`); await d.say(as(m), PASSED_OVER[m]); } }
 
 /** Two people become one. If there was already somebody, they get told first, or this stops here. Says whether it happened. */
 export async function together(d: Director, w: World, m: Mate): Promise<boolean> {
@@ -27,7 +38,7 @@ export async function together(d: Director, w: World, m: Mate): Promise<boolean>
     if (c.id === 'stop') { w.heart(m, 'over'); w.regard(before, 1); await d.say(as(m), 'No. You’re right. I’d think less of you, and I’d hate that more.'); return false; }
     w.heart(before, 'over'); w.regard(before, -4); await d.say(as(before), HURT[before]); w.did(`You left ${firstName(before)} for ${firstName(m)}.`);
   }
-  for (const other of w.sparks) if (other !== m) w.heart(other, 'over');
+  for (const other of w.sparks) if (other !== m) { w.heart(other, 'over'); w.flag(`passed-over-${other}`); }
   w.heart(m, 'together'); w.regard(m, 2); w.did(`You and ${firstName(m)}.`);
   return true;
 }

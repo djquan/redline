@@ -2,7 +2,7 @@ import {
   type Ability, type DamageType, DEGREE_NAMES, type Degree, type Dice, type Mod, PHYSICAL, type Rng, SAVE_NAMES, SKILLS, type Save, type Skill, type Stat, averageDice, clampDegree, degreeOf, parseDice, rollDice, rollDie, rollParsed, signed, stack,
 } from './core';
 import { type Attack, type Condition, type Creature, type Effect, type Expiry, alive, canAct, condition, freshTurn, has, isHero, isOffGuard, isUndead } from './creature';
-import { type Grid, type Hazard, type Pt, type Terrain, type Walk, distance, footprint, key, opposite, reachable } from './grid';
+import { type Grid, type Hazard, type Pt, type Terrain, type Walk, distance, footprint, key, opposite, reachable, unkey } from './grid';
 import { type Command, runCommand } from './actions';
 import { decide } from './ai';
 
@@ -28,6 +28,10 @@ export type GameEvent =
   /** A train is called down a lane, and then it comes. */
   | { t: 'called'; id: string; row: number }
   | { t: 'express'; row: number }
+  /** Oil catching fire. */
+  | { t: 'blaze'; cells: Pt[] }
+  /** Lightning running through water. */
+  | { t: 'spread'; from: string; to: string[] }
   | { t: 'pose'; id: string; pose: 'block' | 'interact' | 'cheer' | 'taunt' | 'throw' }
   | { t: 'over'; winner: 'party' | 'foe' };
 
@@ -48,6 +52,11 @@ export interface Lighting { dim: boolean; lamps: Pt[] }
 export type Goal = { kind: 'slay' } | { kind: 'leader'; id: string } | { kind: 'hold'; rounds: number; /** Somebody who has to live through it too. */ guard?: string };
 interface Terms { goal?: Goal; late?: { c: Creature; round: number }[] }
 
+/** Something spilled. Water carries lightning, and oil burns. */
+export interface Spill { kind: 'water' | 'oil'; cells: ReadonlySet<string>; dc: number; /** The last round it burns in, once it's alight. */ until?: number }
+/** How far lightning runs through water, in feet, and how long oil burns. */
+const CARRY = 15, BURNS = 2, BLAZE = '1d6';
+
 /** How many rows an express takes up. */
 export const LANE = 3;
 
@@ -56,7 +65,7 @@ export class Encounter {
   order: Creature[] = [];
   active: Creature | undefined;
   winner: 'party' | 'foe' | undefined;
-  grease: { cells: Set<string>; dc: number }[] = [];
+  spills: Spill[] = [];
   /** Squares with a live cable in them. */
   wires: Pt[] = [];
   /** The top row of the lane an express is about to come down. */
@@ -103,7 +112,7 @@ export class Encounter {
     if (has(c, 'rock-runner')) ignore.add('rubble');
     if (has(c, 'wildwood-halfling')) ignore.add('undergrowth');
     return reachable({
-      grid: this.grid, from, space: this.space(c), budget, ignore, parity, risky: (a, b) => !!this.slickAt(a, b),
+      grid: this.grid, from, space: this.space(c), budget, ignore, parity, risky: (a, b) => !!this.slickAt(a, b) || this.burning(c, b),
       occupancy: (p) => { const o = this.occupant(p, c); return !o ? 'free' : o.side === c.side || !alive(o) ? 'pass' : 'block'; },
     });
   }
@@ -371,6 +380,7 @@ export class Encounter {
     yield this.log(`${target.name} takes ${total} damage`, target.side === 'party' ? 'bad' : 'good', [parts.map((p) => `${p.amount} ${p.label ?? p.type}`).join(' + '), ...notes].join(', '));
     if (total > 0 && target.effects.some((e) => e.id === 'asleep')) { this.drop(target, 'asleep'); yield this.log(`${target.name} wakes up`); }
     if (target.hp === 0) yield* this.fall(target, source, !!o.crit);
+    if (source) for (const p of parts) if (p.amount > 0) yield* this.stir(target, p);
     return total;
   }
 
@@ -666,6 +676,10 @@ export class Encounter {
       c.pos = to;
       if (from.x !== to.x && from.y !== to.y) c.turn.diagonal++;
       yield { event: { t: 'step', id: c.id, to, kind: o.forced ? 'forced' : o.step ? 'step' : 'walk' } };
+      if (this.burning(c) && !this.burning(c, from)) {
+        yield* this.scorch(c);
+        if (!canAct(c)) { yield* this.backOut(c, path.slice(0, i + 1)); return; }
+      }
       const slick = this.slickAt(from, to);
       if (slick && !o.step && !condition(c, 'prone')) {
         const occupied = this.occupant(to, c);
@@ -685,17 +699,58 @@ export class Encounter {
   }
 
   /** The slippery patch someone would step onto between these two squares. */
-  private slickAt(from: Pt, to: Pt) { return this.grease.find((g) => g.cells.has(key(to)) && !g.cells.has(key(from))); }
+  private slickAt(from: Pt, to: Pt) { return this.spills.find((s) => !s.until && s.cells.has(key(to)) && !s.cells.has(key(from))); }
   /** Whether walking this path risks a fall. */
   slippery(path: Pt[]) { return path.some((p, i) => i > 0 && !!this.slickAt(path[i - 1]!, p)); }
 
   /** Drops a live cable on a square. Nobody walks there, but anybody can be pushed. */
   electrify(p: Pt) { this.wires.push(p); Object.assign(this.grid.at(p)!, { blocked: true, hazard: { name: 'the live wire', dice: '2d6', type: 'electricity', dc: 17, falls: 'lands on the live wire', flat: true } }); }
 
-  slicken(cells: Pt[], dc: number) {
-    this.grease.push({ cells: new Set(cells.map(key)), dc });
-    for (const p of cells) this.grid.at(p)!.difficult ??= 'grease';
+  slicken(cells: Pt[], dc: number, kind: Spill['kind']) { this.spills.push({ kind, cells: new Set(cells.map(key)), dc }); }
+
+  /** Whether somebody standing at `at` is standing in fire. */
+  burning(c: Creature, at = c.pos) { return this.spills.some((s) => s.until && this.cells(c, at).some((p) => s.cells.has(key(p)))); }
+  private wading(c: Creature) { return this.cells(c).some((p) => this.grid.at(p)?.difficult === 'water' || this.spills.some((s) => s.kind === 'water' && s.cells.has(key(p)))); }
+
+  /** What the floor would do if this kind of damage landed on somebody, and to whom. */
+  stirs(target: Creature, type: DamageType): { spills: Spill[]; caught: Creature[] } {
+    if (type === 'electricity' && this.wading(target)) return { spills: [], caught: this.creatures.filter((x) => x !== target && alive(x) && this.wading(x) && this.gap(x, target) <= CARRY) };
+    const spills = type === 'fire' ? this.oilAt(this.cells(target)) : [];
+    return { spills, caught: this.creatures.filter((x) => alive(x) && this.cells(x).some((p) => spills.some((s) => s.cells.has(key(p))))) };
   }
+
+  /** Unlit oil on these squares, and any that touches it. */
+  private oilAt(cells: Pt[]): Spill[] {
+    const near = cells.map(key), found: Spill[] = [], unlit = this.spills.filter((s) => s.kind === 'oil' && !s.until);
+    for (let more = unlit.filter((s) => near.some((k) => s.cells.has(k))); more.length;) {
+      found.push(...more);
+      const edge = new Set(more.flatMap((s) => [...s.cells].map(unkey)).flatMap((p) => [-1, 0, 1].flatMap((dx) => [-1, 0, 1].map((dy) => key({ x: p.x + dx, y: p.y + dy })))));
+      more = unlit.filter((s) => !found.includes(s) && [...s.cells].some((k) => edge.has(k)));
+    }
+    return found;
+  }
+
+  private *stir(target: Creature, part: DamagePart): Flow {
+    const { spills, caught } = this.stirs(target, part.type);
+    if (spills.length) return yield* this.ignite(this.cells(target));
+    const amount = Math.floor(part.amount / 2);
+    if (!caught.length || !amount) return;
+    yield { event: { t: 'spread', from: target.id, to: caught.map((x) => x.id) } };
+    yield this.log('The water carries it', 'magic');
+    for (const x of caught) yield* this.harm(x, [{ amount, type: 'electricity', label: 'through the water' }], undefined);
+  }
+
+  /** Sets light to any oil on these squares. */
+  *ignite(cells: Pt[]): Flow {
+    const spills = this.oilAt(cells);
+    if (!spills.length) return;
+    for (const s of spills) s.until = this.round + BURNS - 1;
+    yield { event: { t: 'blaze', cells: spills.flatMap((s) => [...s.cells].map(unkey)) } };
+    yield this.log('The oil goes up', 'magic');
+    for (const c of this.creatures) if (this.burning(c)) yield* this.scorch(c);
+  }
+
+  private *scorch(c: Creature): Flow { yield* this.harm(c, [{ amount: rollDice(this.rng, BLAZE), type: 'fire', label: 'burning oil' }], undefined); }
 
   *slip(c: Creature, dc: number): Flow {
     const degree = yield* this.save(c, 'ref', dc, ['magical']);
@@ -759,6 +814,7 @@ export class Encounter {
     while (!this.winner) {
       this.round++;
       this.taken.clear();
+      this.spills = this.spills.filter((s) => !s.until || s.until >= this.round);
       if (this.goal.kind === 'hold' && this.round > this.goal.rounds) { this.winner = 'party'; break; }
       yield { event: { t: 'round', round: this.round } };
       yield* this.arrivals();
@@ -913,6 +969,7 @@ export class Encounter {
       this.drop(c, 'scorched');
       if (burning.note === key(c.pos)) yield* this.harm(c, [{ amount: rollDice(this.rng, '1d6'), type: 'fire', label: 'burning ground' }], undefined);
     }
+    if (this.burning(c)) yield* this.scorch(c);
     const ease = has(c, 'dwarven-doughtiness') ? 2 : 1;
     c.effects = c.effects.flatMap((e) => (e.condition?.id !== 'frightened' ? [e] : e.condition.value > ease ? [{ ...e, condition: { ...e.condition, value: e.condition.value - ease } }] : []));
     this.expire(c, 'end');

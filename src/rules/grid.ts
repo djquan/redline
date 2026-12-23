@@ -3,8 +3,9 @@ import type { DamageType } from './core';
 export interface Pt { x: number; y: number }
 export const same = (a: Pt, b: Pt) => a.x === b.x && a.y === b.y;
 export const key = (p: Pt) => `${p.x},${p.y}`;
+export const unkey = (k: string): Pt => { const [x, y] = k.split(',').map(Number); return { x: x!, y: y! }; };
 
-export type Terrain = 'rubble' | 'undergrowth' | 'water' | 'grease';
+export type Terrain = 'rubble' | 'undergrowth' | 'water';
 /** Somewhere nobody walks but anybody can be pushed. A Reflex save against `dc` avoids it. */
 export interface Hazard { name: string; dice: string; type: DamageType; dc: number; falls: string; /** Lies on the floor, so there's nothing to drop into. */ flat?: boolean }
 export interface Cell { blocked: boolean; sight: boolean; cover: boolean; difficult?: Terrain; hazard?: Hazard }
@@ -88,7 +89,7 @@ export function reachable(r: WalkRules): Map<string, Walk> {
         if (diagonal && (!fits({ x: node.p.x + dx, y: node.p.y }) || !fits({ x: node.p.x, y: node.p.y + dy }))) continue;
         const occ = footprint(p, r.space).map((c) => r.occupancy(c));
         if (occ.includes('block')) continue;
-        const terrain = footprint(p, r.space).some((c) => { const d = r.grid.at(c)?.difficult; return d && d !== 'grease' && !r.ignore?.has(d); });
+        const terrain = footprint(p, r.space).some((c) => { const d = r.grid.at(c)?.difficult; return d && !r.ignore?.has(d); });
         const cost = node.cost + (diagonal && node.parity === 1 ? 10 : 5) + (terrain ? 5 : 0);
         if (cost > r.budget) continue;
         const parity = diagonal ? 1 - node.parity : node.parity;

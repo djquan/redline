@@ -231,7 +231,7 @@ export class App {
     this.battle = new Battle(this.stage, this.hud, line, save.settings, this.sound, save.taught, keep);
     const winner = await this.battle.run();
     if (this.again) { this.again = false; return this.play(new Timeline({ ...line.plan, seed: Math.floor(this.rng.next() * 2 ** 31), challenge: save.settings.challenge }), from); }
-    if (winner) { delete save.fights[from]; persist(); this.fought = line; this.victory = won(line.e); this.defeat = lost(line.e); }
+    if (winner) { if (from !== 'story') { delete save.fights[from]; persist(); } this.fought = line; this.victory = won(line.e); this.defeat = lost(line.e); }
     this.heroes = line.heroes;
     this.report = winner && this.scorecard(this.battle); this.tallies = this.battle.tallies;
     this.battle = null;
@@ -410,7 +410,7 @@ export class App {
   private pickedUp(chapter: Chapter, d: Director): Director {
     return journaled(this.titled(chapter, d), save.trail.entries, {
       hero: (id) => this.heroes.find((c) => c.id === id) ?? toCreature(this.world!.party().find((b) => b.id === id) ?? this.world!.you),
-      spots: () => this.heroes.map((c) => ({ ...c.pos })), wrote: persist,
+      spots: () => this.heroes.map((c) => ({ ...c.pos })), wrote: () => { if (save.trail.entries.at(-1)?.k === 'fight') delete save.fights.story; persist(); },
       restore: ({ id, time, alone, at, foes, crowd }: Staged) => this.curtain(chapter.place, chapter.title, async () => {
         this.world!.hear();
         await d.scene(id, time, alone);
@@ -444,9 +444,12 @@ export class App {
       roam: async (spots) => {
         for (const id of [...this.figures.keys()]) if (!id.startsWith('extra-') && !spots.some((s) => s.id === id && s.look)) { this.stage.removeUnit(id); this.figures.delete(id); }
         this.walk = new Explore(this.stage, buildGrid(this.scene), this.heroes, [...this.met, ...[...this.figures].filter(([id]) => id.startsWith('extra-')).map(([, pos]) => ({ pos }))]);
+        const heard = [noted(), ...this.world!.hear()].flatMap((x) => x ?? []), word = h('ul', { class: 'news word', role: 'status' }, heard.map((x) => h('li', {}, x)));
+        if (heard.length) this.screen.append(word);
         const walking = this.walk.roam(spots);
         for (const s of spots) if (s.look) this.figures.set(s.id, s.at);
         const id = await orLeave(walking);
+        word.remove();
         this.walk = null;
         if (id === null) throw new Left();
         return id;
@@ -457,14 +460,14 @@ export class App {
       },
       look: async (at, wide) => { this.stage.survey(at, wide); },
       meet: async (cast) => { await orLeave(this.meet(fit(cast, this.heroes.length, this.world!.tale.level))); },
-      fight: async (cast, goal): Promise<Fought> => {
+      fight: async (cast, goal, twist): Promise<Fought> => {
         await this.gather();
         const start = this.heroes.map((c) => c.pos);
         let foes = fit(cast, this.heroes.length, this.world!.tale.level), falls = 0;
         if (this.met.length && !foes.every((f, i) => JSON.stringify(f) === JSON.stringify(this.facing[i]))) await this.meet(foes);
         for (;;) {
           this.exit.hidden = true;
-          const saved = save.fights.story, crew = this.crew(), winner = await (saved ? this.pickUp(saved, 'story') : this.fight(foes, 'story', goal, this.heroes.map((c) => ({ ...crew.find((r) => r.build.id === c.id)!, state: this.earned(c) }))));
+          const saved = save.fights.story, crew = this.crew(), winner = await (saved ? this.pickUp(saved, 'story') : this.fight(foes, 'story', goal, this.heroes.map((c) => ({ ...crew.find((r) => r.build.id === c.id)!, state: this.earned(c) })), twist));
           if (left() || !winner) throw new Left();
           if (winner === 'party') {
             const { e, plan } = this.fought!, dead = e.creatures.filter((c) => !isHero(c) && c.hp <= 0), named = (c: Creature) => { const x = plan.foes[Number(c.id.slice(4))]!; return x.name ?? x.build?.name; };
@@ -473,6 +476,7 @@ export class App {
           }
           falls++;
           const lighter = eased(foes, goal), next = await this.ask('The party falls', `${this.defeat} Then it’s a little while ago, and you’re on your feet, and nobody else seems to find that strange.`, [['again', 'Try again'], ...(lighter ? [['ease', 'Try with one fewer foe'] as [string, string]] : []), ...(save.settings.challenge === 'easy' ? [] : [['gentle', 'Play on Gentle'] as [string, string]]), ['leave', 'Main menu']], this.report);
+          delete save.fights.story; persist();
           if (next === 'leave') throw new Left();
           if (next === 'ease') foes = lighter!;
           if (next === 'gentle') { save.settings.challenge = 'easy'; persist(); }

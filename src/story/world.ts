@@ -16,7 +16,7 @@ export interface Tale { you: Build; bonds: Record<Mate, Bond>; flags: string[]; 
 export const ALONG = 3;
 const REGARD = { trusts: 3, devoted: 6, leaves: -4 };
 const LIMIT = 10;
-/** Empty seats when the story begins. The train runs through once they are all taken. */
+/** Empty seats when the story begins. One is yours, and the train runs through once the rest are taken. */
 export const SEATS = 19;
 
 export const buildOf = (m: Mate): Build => PREMADES.find((b) => b.id === m)!;
@@ -35,6 +35,7 @@ export class World {
 
   // ---- facts ----
   flag(id: string) { if (!this.has(id)) this.tale.flags.push(id); }
+  unflag(id: string) { this.tale.flags = this.tale.flags.filter((f) => f !== id); }
   has(id: string) { return this.tale.flags.includes(id); }
   /** Whether this is the first time anyone asked. */
   once(id: string) { const first = !this.has(id); this.flag(id); return first; }
@@ -57,7 +58,7 @@ export class World {
   find(who: string, boon: string, name: string) {
     const held = (this.tale.finds[who] ??= []);
     if (held.includes(boon)) return;
-    held.push(boon); this.tell(`${this.party().find((b) => b.id === who)?.name ?? 'You'}: ${name}.`);
+    held.push(boon); this.tell(`${this.mates.map(buildOf).find((b) => b.id === who)?.name ?? 'You'}: ${name}.`);
   }
 
   // ---- the dead ----
@@ -67,11 +68,12 @@ export class World {
   /** The living who just died take their seats. The count means nothing to you until somebody explains it. */
   board(people: number) {
     if (!people || this.full) return;
-    this.tale.aboard += people;
-    if (this.has('seats')) this.tell(this.full ? 'Every seat is taken.' : `${this.seats} empty seat${this.seats === 1 ? '' : 's'}.`);
+    this.tale.aboard = Math.min(SEATS - 1, this.tale.aboard + people);
+    if (this.has('seats')) this.tell(!this.full ? `${this.seats} empty seats.` : this.has('own-seat') ? 'Every seat is taken but yours.' : 'One empty seat.');
   }
-  get seats() { return Math.max(0, SEATS - this.tale.aboard); }
-  get full() { return this.seats === 0; }
+  get seats() { return SEATS - this.tale.aboard; }
+  /** Nobody is standing but you. */
+  get full() { return this.seats === 1; }
   /** Going down and getting up again. */
   fell(times: number) { this.tale.falls += times; }
 
@@ -103,12 +105,12 @@ export class World {
   muster(who: Mate[]) { for (const m of this.mates) this.bond(m).standing = who.slice(0, ALONG).includes(m) ? 'along' : 'camp'; }
   part(m: Mate, how: 'gone' | 'dead') { const b = this.bond(m); b.standing = how; if (b.heart !== 'none') b.heart = 'over'; this.tell(`${firstName(m)} is ${how}.`); }
 
-  /** A companion's opinion of you moves. Only the ones who could have seen it, unless you say it to their face. */
+  /** A companion's opinion of you moves. Somebody you've only just met keeps it to themselves. */
   regard(m: Mate, by: number) {
-    if (!this.ours(m) || !by) return;
     const b = this.bond(m);
+    if (!by || b.standing === 'gone' || b.standing === 'dead') return;
     b.regard = Math.max(-LIMIT, Math.min(LIMIT, b.regard + by));
-    this.tell(`${firstName(m)} ${by > 0 ? 'approves' : 'disapproves'}${Math.abs(by) > 1 ? ' strongly' : ''}.`);
+    if (this.ours(m)) this.tell(`${firstName(m)} ${by > 0 ? 'approves' : 'disapproves'}${Math.abs(by) > 1 ? ' strongly' : ''}.`);
   }
   /** Everyone beside you takes a view of what you just did. */
   judged(views: Partial<Record<Mate, number>>) { for (const m of this.beside) this.regard(m, views[m] ?? 0); }

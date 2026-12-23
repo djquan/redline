@@ -21,7 +21,7 @@ export const fresh = (): Save => ({ party: structuredClone(PREMADES.slice(0, 4))
 
 const legal = (b: Build) => { try { return problems(b).length === 0; } catch { return false; } };
 /** Saves from before the story had a world of its own start it over. */
-const told = (t: Tale | null | undefined) => (t && legal(t.you) && MATES.every((m) => t.bonds?.[m]) && t.level > 0 && t.learned ? t : null);
+const told = (t: Tale | null | undefined) => (t && legal(t.you) && MATES.every((m) => t.bonds?.[m]) && t.level > 0 && t.learned && t.finds && [t.flags, t.slain, t.deeds].every(Array.isArray) ? t : null);
 const list = <T>(x: T[] | undefined): T[] => (Array.isArray(x) ? x : []);
 const playable = (f: SavedFight | undefined) => !!f && Array.isArray(f.answers) && !!SCENES[f.plan?.scene] && list(f.plan.foes).length > 0 && f.plan.foes.every((x) => (x.build ? legal(x.build) : MONSTERS[x.id])) && list(f.plan.party).length > 0 && f.plan.party.every((p) => legal(p.build));
 

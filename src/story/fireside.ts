@@ -4,6 +4,14 @@ import { as, only } from './people';
 import { type Mate, type World, firstName } from './world';
 
 type Talk = (d: Director, w: World) => Promise<void>;
+/** Somebody asks you to put the cause down, and you can. */
+async function plea(d: Director, w: World, m: Mate, line: string, stay: string) {
+  if (!w.has('cause')) return;
+  const c = await d.choose(as(m), line, [{ id: 'quit', text: 'No. You’re right. I’m finished with it.' }, { id: 'go', text: 'I’ve given my word to forty-one thousand people.' }]);
+  if (c.id === 'quit') { w.unflag('cause'); w.regard(m, 3); w.did(`${firstName(m)} talked you out of filling the train.`); await d.say(as(m), 'Oh, thank goodness. I’d no idea what I was going to do next.'); }
+  else { w.regard(m, -1); await d.say(as(m), stay); }
+}
+
 /** What each companion wants to talk about, on each of the three nights. */
 export const FIRESIDE: Record<Mate, [Talk, Talk, Talk]> = {
   maren: [
@@ -33,13 +41,13 @@ export const FIRESIDE: Record<Mate, [Talk, Talk, Talk]> = {
         w.regard('maren', 1); await d.say(who, 'I know. I’ve known for a week. I wanted somebody to order me to.');
         if (w.ours('brannoch')) await confession(d, w); else await d.say(who, 'When I see him again, then. If I do.');
       }
-      if (c.id === 'keep') { w.flag('bridge-kept'); w.regard('maren', -1); await d.say(who, 'That’s kind. I don’t think it’s right, but it’s kind.'); }
+      if (c.id === 'keep') { w.regard('maren', -1); await d.say(who, 'That’s kind. I don’t think it’s right, but it’s kind.'); }
       if (c.id === 'sum') {
         w.flag('maren-sum'); await d.say(null, 'She looks at you for a long time.');
         await d.say(who, 'It was right. I’d do it again. I’ve never slept through a night since, and I’d do it again.', 'Thirty-one of those forty-one thousand are mine. If you’re going to do this, you do it where I can see you, and you carry them. You don’t get to do it and then sleep.');
       }
       if (c.id === 'hold') {
-        w.flag('bridge-kept'); await d.say(null, 'She stands very straight for about as long as it takes to breathe in. Then she doesn’t.');
+        await d.say(null, 'She stands very straight for about as long as it takes to breathe in. Then she doesn’t.');
         if (await together(d, w, 'maren')) await d.say(null, 'It’s the fourth buckle that sticks. You find that out later, by the light that’s left in the coals, with her laughing at you quietly so as not to wake the others. She sleeps through the night. You lie awake and guard it.');
       }
     },
@@ -59,22 +67,22 @@ export const FIRESIDE: Record<Mate, [Talk, Talk, Talk]> = {
     async (d, w) => {
       const who = as('brannoch');
       await d.say(null, 'Brannoch has built the fire twice. It was fine the first time.');
-      const c = await d.choose(who, 'Awake, he said. All of them, all that time, standing up. She had bad knees, Hessa.', [
+      const c = await d.choose(who, 'Awake, the elf tells me. All of them, all that time, standing up. My wife’s one, if she’s anywhere. Hessa. She had bad knees.', [
         { id: 'tell', text: 'Tell me about her.' }, { id: 'maybe', text: 'You don’t know that she’s on it.' }, ...flirt(w, 'brannoch', 'You’re a good man, Brannoch. She’d want somebody to notice.'),
       ]);
       if (c.id === 'tell') { w.regard('brannoch', 2); await d.say(who, 'She sang while she worked, and she couldn’t. Not a note. There was a goat used to leave the yard.', 'She wore a red scarf so I’d find her in a crowd. I’m not tall, you see. I’d just look for the red.'); w.flag('scarf'); }
       if (c.id === 'maybe') await d.say(who, 'No. I don’t. I’ve been a man of faith forty years, so I’ve some practice with that.');
-      if (c.id === 'flirt') { spark(w, 'brannoch'); await d.say(null, 'He looks at the fire for some time.'); await d.say(who, 'I’d forgotten what that sounds like. Give me a day or two. I’m out of practice, and I’ll want to do it properly.'); }
+      if (c.id === 'flirt') { spark(w, 'brannoch'); await d.say(null, 'He looks at the fire for some time.'); await d.say(who, 'I’d forgotten what that sounds like. Give me a little while. I’m out of practice, and I’ll want to do it properly.'); }
     },
     async (d, w) => {
       const who = as('brannoch');
       if (w.has('bridge-told')) { await d.say(who, 'I’ve nothing to say about bridges tonight. Pass me that log.'); return; }
-      await d.say(who, 'That Keeper had thirty years of names on him, and I could hear them rattle. I asked Korrin was she there. First time in my life the coals said nothing at all.');
+      await d.say(who, 'That Keeper had a book with every name in it, they say. I’d have given my hands to see one page. I asked Korrin was she there. First time in my life the coals said nothing at all.');
       const c = await d.choose(who, 'Tell me straight. Is that sum right? Nineteen, and she can sit down?', [
         ...only(w.has('bridge'), { id: 'bridge', text: 'There’s something about the bridge you should hear.', why: 'Maren’s secret' }),
-        { id: 'right', text: 'It’s right. That’s what is so terrible about it.' }, { id: 'no', text: 'It’s right, and she’d never forgive you.' }, ...only(ready(w, 'brannoch'), { id: 'cup', text: 'Pour him a cup, and pour yourself one, and sit close.', tone: 'flirt' }),
+        { id: 'right', text: 'It’s right. That’s what is so terrible about it.' }, { id: 'no', text: 'It’s right, and she’d never forgive you.' }, ...only(ready(w, 'brannoch') && w.bond('brannoch').regard >= 5, { id: 'cup', text: 'Pour him a cup, and pour yourself one, and sit close.', tone: 'flirt' }),
       ]);
-      if (c.id === 'bridge') { w.regard('maren', -4); w.flag('told-on-maren'); await d.say(null, 'You tell him. He listens to all of it with his hands on his knees.'); await confession(d, w, true); }
+      if (c.id === 'bridge') { w.regard('maren', -4); await d.say(null, 'You tell him. He listens to all of it with his hands on his knees.'); await confession(d, w, true); }
       if (c.id === 'right') { w.flag('brannoch-sum'); w.regard('brannoch', 1); await d.say(who, 'Aye. I thought so. I’d ask you to pick them carefully, that’s all. And I’d ask you to let me say the words for each one.'); }
       if (c.id === 'no') { w.regard('brannoch', 1); await d.say(who, 'Hah. No. She’d get up off her seat and give it to one of them.', 'All right. All right. Then we find another way, and quick. Her knees.'); }
       if (c.id === 'cup') { await d.say(who, 'I told her about you. I tell her everything. I think she’d have liked you, and I think she’d have said I was slow.'); if (await together(d, w, 'brannoch')) await d.say(null, 'He’s warm as a forge and shy as a boy. In the morning there are two cups set out, and he’s pretending that they were always two.'); }
@@ -104,13 +112,12 @@ export const FIRESIDE: Record<Mate, [Talk, Talk, Talk]> = {
       const who = as('grukka');
       await d.say(null, 'She drops a purse in your lap. It’s got the Wardens’ stamp on it.');
       await d.say(who, 'Vane’s money. Two came up out of that ruin, she said, only her watchman swore he counted three. Find the third. Bring it back or put it down.', 'I had you the first night. Prints come up the stair, down the road, in at the tavern door. They get fainter all the way, and then there you are with clean boots.');
-      const c = await d.choose(who, w.has('know-dead') ? 'So now you know what you are, and I know. Question is what I do about the job.' : 'You came out of there with the other two. You don’t remember, do you?', [
+      const c = await d.choose(who, 'So now you know what you are, and I know. Question is what I do about the job.', [
         { id: 'job', text: 'You could have done it any night this week.' }, { id: 'offer', text: 'If I turn into something, I’d want it to be you.' },
         ...only(ready(w, 'grukka'), { id: 'kiss', text: 'Then I’m caught. What do you do with things you catch?', tone: 'flirt' }),
       ]);
-      w.flag('know-third');
       if (c.id === 'job') { w.regard('grukka', 1); await d.say(who, 'I could. I kept thinking I’d just see what you did next.'); }
-      if (c.id === 'offer') { w.regard('grukka', 2); await d.say(who, 'That’s the best thing anyone’s asked me. All right. If you go bad, I’ll be quick, and I’ll be sorry.'); }
+      if (c.id === 'offer') { w.flag('grukka-oath'); w.regard('grukka', 2); await d.say(who, 'That’s the best thing anyone’s asked me. All right. If you go bad, I’ll be quick, and I’ll be sorry.'); }
       if (c.id === 'kiss') { await d.say(who, 'Depends. Some I let go. Some I follow for a while, because I like how they move.'); if (await together(d, w, 'grukka')) await d.say(null, 'She throws the purse over the edge of the world without looking to see where it lands. Much later she puts her ear against your chest, listens, frowns, and moves it an inch to the left, as if she might only have the wrong spot.'); }
       else await d.say(null, 'She takes the purse back, weighs it, and drops it in the fire. Coins don’t burn. She seems to feel it’s the thought that counts.');
     },
@@ -145,6 +152,7 @@ export const FIRESIDE: Record<Mate, [Talk, Talk, Talk]> = {
       if (c.id === 'no') { w.regard('pip', 2); await d.say(who, 'Oh. That’s not. I’d prepared for the other one.'); }
       if (c.id === 'yes') { w.regard('pip', -1); await d.say(who, 'Yes. I did that. I kept thinking there’d be a nice moment for it.'); }
       if (c.id === 'keep') { if (await together(d, w, 'pip')) await d.say(null, 'He laughs, and it goes wrong halfway, and you’re holding him. Nobody has ever trusted him with anything on purpose. Late that night he turns out his pockets, every one, into your hands, and then he hasn’t got anything left to hide behind.'); }
+      await plea(d, w, 'pip', 'One more. That list of yours. Everything I ever took, somebody could get another. Name me one you’re going to take where that’s true, and I’ll shut up.', 'No. I didn’t think you’d have one.');
     },
     async (d, w) => {
       const who = as('pip');
@@ -188,6 +196,7 @@ export const FIRESIDE: Record<Mate, [Talk, Talk, Talk]> = {
       if (c.id === 'keep') { w.regard('fizzwick', 2); await d.say(who, 'On cue! I’ve waited my whole life for somebody to give me a cue.'); }
       if (c.id === 'burn') { w.regard('fizzwick', -1); await d.say(who, 'You can’t forget a tune. You can only be rude to it.'); }
       if (c.id === 'play') { if (await together(d, w, 'fizzwick')) await d.say(null, 'He plays it with no sound at all, and you watch his fingers, and that’s how you learn it. He talks in his sleep, of course. It’s mostly your name, trying out different rhymes.'); }
+      await plea(d, w, 'fizzwick', 'I’ll sing about the nineteen, if you do it. But I’ll sing it with them in it, every one, by name. Do you still want it sung?', 'Right. I’ll need a longer tune.');
     },
     async (d, w) => {
       const who = as('fizzwick');
@@ -211,8 +220,8 @@ export const FIRESIDE: Record<Mate, [Talk, Talk, Talk]> = {
     },
     async (d, w) => {
       const who = as('ilyrene');
-      await d.say(who, 'I have to correct something. I let you think that Osric found the names. He found my thesis.', 'I read them first. Eleven years ago, in a lecture hall, to show it was safe. A door opened about this wide. There were people behind it, standing up. One of them asked me if this was her stop.');
-      w.flag('ily-truth');
+      await d.say(who, 'I have to correct something. The Conductor’s names. They were mine. He got them out of my thesis.', 'I read them first. Eleven years ago, in a lecture hall, to show it was safe. A door opened about this wide. There were people behind it, standing up. One of them asked me if this was her stop.');
+     
       const c = await d.choose(who, 'I shut it. I said it was a trick of the light. I’ve told that story as the day I was proved right.', [
         { id: 'now', text: 'You were frightened. What will you do now you’re not?' }, { id: 'blame', text: 'Then every one of these doors is yours.' },
         ...only(w.has('cause'), { id: 'finish', text: 'Then help me get her to her stop.', why: 'The nineteen seats' }), ...only(ready(w, 'ilyrene'), { id: 'near', text: 'Take her hand and count the fingers. “Five. I checked.”', tone: 'flirt' }),

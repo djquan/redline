@@ -1,6 +1,6 @@
 import { type DamageType, DEGREE_NAMES, type Degree, averageOf, boosted, clampDegree, rollDice, signed } from './core';
 import type { Action, ActionTarget, Aim, Preview } from './actions';
-import { inspired, misaimed, odds, restores } from './actions';
+import { aftermath, inspired, misaimed, odds, restores } from './actions';
 import { type Creature, type Expiry, alive, condition, has, isUndead } from './creature';
 import { SPELLS, type Spell, type SpellForm } from './data/spells';
 import type { DamagePart, Encounter, Flow } from './encounter';
@@ -145,13 +145,14 @@ function effectOf(e: Encounter, c: Creature, spell: Spell, form: SpellForm): { e
 function spellPreview(e: Encounter, c: Creature, spell: Spell, form: SpellForm, x: Creature): Preview {
   const s = c.caster!, dice = damageOf(e, c, spell, form, x);
   const through = (n: number) => e.soak(x, dice.map((d) => ({ amount: (averageOf(d.dice) + burning(c, d.type)) * n, type: d.type }))).total;
+  const stirred = aftermath(e, x, dice.map((d) => d.type));
   const damage: Partial<Preview> = dice.length ? { damage: [through(1), through(2)] } : {};
   if (spell.defense === 'ac') {
     const map = e.mapPenalty(c, { traits: [] });
     const m = e.mods(c, 'attack', { target: x, extra: map ? [{ stat: 'attack', type: 'untyped', value: map, label: 'multiple attacks' }] : [] });
     const ac = e.ac(x, c), sure = c.effects.some((q) => q.id === 'sure-strike'), twice = sure || inspired(c), flat = sure ? 0 : e.flatDc(c, x), seen = flat ? (21 - flat) / 20 : 1;
     const [crit, hit] = odds(s.attack + m.total, ac.total, twice);
-    return { title: spell.name, kind: 'attack', bonus: s.attack + m.total, dc: ac.total, ...damage, notes: [...m.used.map((q) => `${signed(q.value)} ${q.label}`), ...ac.notes.map((n) => `AC ${n}`), ...(twice ? ['rolls twice'] : []), ...(flat ? [`hard to see, so ${(flat - 1) * 5}% go wide`] : [])], odds: [crit * seen, hit * seen, 1 - (crit + hit) * seen] };
+    return { title: spell.name, kind: 'attack', bonus: s.attack + m.total, dc: ac.total, ...damage, notes: [...m.used.map((q) => `${signed(q.value)} ${q.label}`), ...ac.notes.map((n) => `AC ${n}`), ...(twice ? ['rolls twice'] : []), ...(flat ? [`hard to see, so ${(flat - 1) * 5}% go wide`] : [])], odds: [crit * seen, hit * seen, 1 - (crit + hit) * seen], ...stirred };
   }
   const save = spell.defense!;
   const m = e.mods(x, save, { traits: spell.traits });
@@ -163,7 +164,7 @@ function spellPreview(e: Encounter, c: Creature, spell: Spell, form: SpellForm, 
     const d = clampDegree(base + (die === 20 ? 1 : die === 1 ? -1 : 0) + (spell.traits.includes('incapacitation') && x.level > 2 ? 1 : 0));
     if (d === 0) critFail++; else if (d === 1) fail++;
   }
-  return { title: spell.name, kind: 'save', bonus, dc: s.dc, ...damage, notes: m.used.map((q) => `${signed(q.value)} ${q.label}`), odds: [critFail / 20, fail / 20, 1 - (critFail + fail) / 20] };
+  return { title: spell.name, kind: 'save', bonus, dc: s.dc, ...damage, notes: m.used.map((q) => `${signed(q.value)} ${q.label}`), odds: [critFail / 20, fail / 20, 1 - (critFail + fail) / 20], ...stirred };
 }
 
 function* cast(e: Encounter, c: Creature, spell: Spell, form: SpellForm, t: ActionTarget, pick: Pick): Flow {
@@ -186,6 +187,7 @@ function* cast(e: Encounter, c: Creature, spell: Spell, form: SpellForm, t: Acti
   yield { event: { t: 'cast', id: c.id, spell: spell.id, targets: targets.map((x) => x.id), cells, ...(t.point ? { point: t.point } : {}) } };
   yield e.log(`${c.name} casts ${spell.name}`, 'magic');
   yield* EFFECTS[spell.id]!({ e, c, spell, form, targets, cells, dc: s.dc, point: t.point });
+  if (spell.traits.includes('fire')) yield* e.ignite(cells);
 }
 
 interface Ctx { e: Encounter; c: Creature; spell: Spell; form: SpellForm; targets: Creature[]; cells: Pt[]; dc: number; point: Pt | undefined }
@@ -308,7 +310,7 @@ const EFFECTS: Record<string, Handler> = {
     for (const [t, parts] of each) yield* x.e.harm(t, parts, x.c, { magical: true });
   },
   grease: function* (x) {
-    x.e.slicken(x.cells, x.dc);
+    x.e.slicken(x.cells, x.dc, 'oil');
     for (const t of x.targets) yield* x.e.slip(t, x.dc);
   },
   harm: function* (x) {

@@ -19,10 +19,18 @@ export function feeling(w: World, m: Mate): string {
 
 const card = (w: World, m: Mate, ...more: (HTMLElement | null)[]) => [portraitOf(buildOf(m)), h('b', {}, buildOf(m).name), h('span', {}, tagline(buildOf(m))), h('span', { class: 'feeling' }, feeling(w, m)), ...more];
 
+/** Draws a screen again without losing the reader's place in it. `mark` is the attribute that tells its buttons apart. */
+function redraw(root: HTMLElement, mark: string, ...content: HTMLElement[]) {
+  const at = (document.activeElement as HTMLElement | null)?.closest(`[${mark}]`), path = at && root.contains(at) ? [at.closest('[data-grow]')?.getAttribute('data-grow'), at.getAttribute(mark)] : null, top = root.firstElementChild?.scrollTop ?? 0;
+  root.replaceChildren(...content);
+  root.firstElementChild!.scrollTop = top;
+  if (path) root.querySelector<HTMLElement>(`${path[0] ? `[data-grow="${path[0]}"] ` : ''}[${mark}="${path[1]}"]`)?.focus({ preventScroll: true });
+}
+
 /** Who comes along and who waits. */
 export function muster(w: World, done: (who: Mate[]) => void): HTMLElement {
   const root = h('div', { class: 'modal bench', role: 'dialog', 'aria-label': 'Who’s coming with you?' }), chosen = new Set<Mate>(w.beside);
-  const draw = () => root.replaceChildren(h('div', { class: 'panel' }, h('h2', {}, 'Who’s coming with you?'), h('p', {}, w.mates.length ? `Up to ${ALONG}. Whoever stays keeps the fire going, and hears about it later.` : 'There’s nobody left to ask.'),
+  const draw = () => redraw(root, 'data-mate', h('div', { class: 'panel' }, h('h2', {}, 'Who’s coming with you?'), h('p', {}, w.mates.length ? `Up to ${ALONG}. Whoever stays keeps the fire going, and hears about it later.` : 'There’s nobody left to ask.'),
     h('div', { class: 'bench-row' }, w.mates.map((m) => h('div', { class: 'benched' }, h('button', { 'data-mate': m, 'aria-pressed': String(chosen.has(m)), disabled: !chosen.has(m) && chosen.size >= ALONG, onclick: () => { if (!chosen.delete(m)) chosen.add(m); draw(); } }, ...card(w, m))))),
     h('div', { class: 'row' }, h('button', { class: 'primary', onclick: () => { root.remove(); done([...chosen]); } }, chosen.size ? `Go with ${chosen.size}` : 'Go alone'))));
   draw();
@@ -34,10 +42,10 @@ export function growth(w: World, done: (picks: Record<string, string>) => void):
   const root = h('div', { class: 'modal bench', role: 'dialog', 'aria-label': 'Next level' }), level = w.tale.level + 1;
   const people = [w.you, ...w.mates.map(buildOf)].map((b) => ({ b, offers: w.offers(b) })).filter((x) => x.offers.length), picks: Record<string, string> = Object.fromEntries(people.map(({ b, offers }) => [b.id, offers[0]!.id]));
   const caster = people.some(({ b }) => toCreature(b).caster?.spells.length);
-  const draw = () => root.replaceChildren(h('div', { class: 'panel growth' }, h('h2', {}, `Level ${level}`),
+  const draw = () => redraw(root, 'data-talent', h('div', { class: 'panel growth' }, h('h2', {}, `Level ${level}`),
     h('p', {}, `Everyone is tougher and a point better at everything they do well.${caster ? ' Casters can cast one more spell.' : ''}${level === 3 ? ' Spells roll one more die, and everyone’s best skill goes up by 2 more.' : ''} Each of you has picked something up.`),
     people.map(({ b, offers }) => h('section', { 'data-grow': b.id }, h('header', {}, portraitOf(b), h('h3', {}, b.name), h('span', {}, tagline(b))),
-      h('div', { class: 'talents', role: 'radiogroup', 'aria-label': `What ${b.name} learned` }, offers.map((t) => h('button', { role: 'radio', 'aria-checked': String(picks[b.id] === t.id), 'data-talent': t.id, onclick: () => { picks[b.id] = t.id; const top = root.firstElementChild!.scrollTop; draw(); root.firstElementChild!.scrollTop = top; } }, h('b', {}, t.name), h('span', {}, t.text)))))),
+      h('div', { class: 'talents', role: 'radiogroup', 'aria-label': `What ${b.name} learned` }, offers.map((t) => h('button', { role: 'radio', 'aria-checked': String(picks[b.id] === t.id), 'data-talent': t.id, onclick: () => { picks[b.id] = t.id; draw(); } }, h('b', {}, t.name), h('span', {}, t.text)))))),
     h('div', { class: 'row' }, h('button', { class: 'primary', onclick: () => { root.remove(); done(picks); } }, 'That’s everyone'))));
   draw();
   return root;

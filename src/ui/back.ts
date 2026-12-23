@@ -1,5 +1,7 @@
 /** Whatever the back gesture should press: the last button on screen marked as the way out. */
 const wayOut = () => [...document.querySelectorAll<HTMLElement>('[data-back]')].filter((b) => b.checkVisibility()).at(-1);
+/** A question on top of everything else that has to be answered first. */
+const unanswered = () => { const top = [...document.querySelectorAll<HTMLElement>('.modal')].filter((m) => m.checkVisibility()).at(-1); return !!top && !top.querySelector('[data-back]'); };
 
 /** How many times in a row Back works without a tap in between. */
 const SPARES = 4;
@@ -15,7 +17,7 @@ export function handleBack() {
   addEventListener('popstate', (ev) => {
     const was = at;
     at = (ev.state as number | null) ?? 0;
-    if (at > was) return;
+    if (at > was || unanswered()) return;
     const out = wayOut();
     if (out) out.click(); else history.go(-at || -1);
   });

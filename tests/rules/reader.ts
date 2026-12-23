@@ -1,3 +1,4 @@
+import type { Twist } from '../../src/rules/twists';
 import { toCreature } from '../../src/rules/character';
 import { type Rng, SeededRng } from '../../src/rules/core';
 import type { Goal } from '../../src/rules/encounter';
@@ -10,7 +11,7 @@ import { STORY } from '../../src/story/story';
 import { MATES, type Mate, World, buildOf, newTale } from '../../src/story/world';
 import { SCENES, type TimeOfDay, buildGrid } from '../../src/world/scenes';
 
-export interface Fight { chapter: string; scene: string; time: TimeOfDay; foes: Cast[]; goal: Goal | undefined; level: number }
+export interface Fight { chapter: string; scene: string; time: TimeOfDay; foes: Cast[]; goal: Goal | undefined; twist: Twist | undefined; level: number }
 /** What a reader leans towards. Anything the lean has no view on is decided at random. */
 export type Lean = (choices: Choice[], w: World) => string | undefined;
 export const kind: Lean = (cs) => cs.find((c) => ['back', 'keys', 'badge', 'talk', 'tell', 'hold', 'sorry', 'come', 'share'].includes(c.id) && !c.tone)?.id;
@@ -52,16 +53,18 @@ export async function read(seed: number, o: { lean?: Lean; luck?: number; quit?:
         beat();
         const grid = buildGrid(SCENES[scene]!), near = (s: { x: number; y: number }) => grid.cells.some((_, i) => { const p = { x: i % grid.w, y: Math.floor(i / grid.w) }; return grid.open(p) && Math.max(Math.abs(p.x - s.x), Math.abs(p.y - s.y)) <= 1; });
         for (const s of spots) { if (!near(s.at)) wrong(`nobody can reach ${s.label}`); if (s.look && !grid.open(s.at)) wrong(`${s.label} is standing in something`); }
-        return spots[Math.floor(roll() * spots.length)]!.id;
+        const open = spots.filter((s) => !s.done);
+        return open[Math.floor(roll() * open.length)]!.id;
       },
       look: async () => {}, crowd: async () => {}, gather: async () => {}, meet: async (foes) => { met = foes; },
-      fight: async (foes, goal) => {
+      fight: async (foes, goal, twist) => {
         beat();
         if (foes.some((f) => !met.some((m) => m.name === f.name && m.id === f.id)) && !foes.some((f) => f.build)) wrong(`${scene} fights someone nobody saw`);
+        if (foes.some((f) => f.build && world.along(f.build.id as Mate))) wrong('somebody fights beside themself');
         const guests = foes.flatMap((f, i) => (f.guest ? [i] : []));
         if (foes[0]!.guest && goal?.kind === 'leader') wrong('the leader is a friend');
         if (goal?.kind === 'hold' && goal.guard && !guests.includes(Number(goal.guard.slice(4)))) wrong('nobody to guard');
-        fights.push({ chapter: chapter.id, scene, time, foes, goal, level: world.tale.level }); met = [];
+        fights.push({ chapter: chapter.id, scene, time, foes, goal, twist, level: world.tale.level }); met = [];
         const fallen = foes.filter((f, i) => (goal?.kind === 'leader' && i === 0) || (!(goal?.kind === 'hold' && goal.guard === `foe-${i}`) && roll() < (f.guest ? 0.4 : 0.8)));
         return { falls: Math.floor(roll() * 3), fallen: fallen.flatMap((f) => f.name ?? f.build?.name ?? []), living: fallen.filter((f) => f.build || (MONSTERS[f.id]!.traits.includes('humanoid') && !MONSTERS[f.id]!.traits.includes('undead'))).length };
       },

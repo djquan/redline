@@ -77,7 +77,9 @@ export class Stage {
   /** When the player last did something. */
   private touched = 0;
   private tremor = 0;
-  private readonly slick = new THREE.InstancedMesh(new THREE.PlaneGeometry(UNIT * 1.2, UNIT * 1.2).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: puddleTexture(), transparent: true, depthWrite: false }), SLICK_MOST);
+  private readonly water = pools(puddleTexture('#e6eef250', '#d3dde240', '#ffffff70', '#ffffffd0'));
+  private readonly oil = pools(puddleTexture('#120d08d8', '#1c130ad0', '#5a3a1690', '#f0b45ae0'));
+  private readonly fires = new THREE.Group();
   private readonly wires = new THREE.Group();
   private readonly track = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ff3b52', transparent: true, depthWrite: false }));
   private readonly rails = [-0.5, 0.5].map((z) => { const r = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.07).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ff5b6e', transparent: true, depthWrite: false, toneMapped: false })); r.position.set(0, 0.03, z); r.renderOrder = 3; return r; });
@@ -100,7 +102,7 @@ export class Stage {
       mesh.count = 0; mesh.frustumCulled = false; mesh.renderOrder = 2;
       this.cells.set(t, mesh); this.world.add(mesh);
     }
-    this.slick.count = 0; this.slick.frustumCulled = false; this.slick.renderOrder = 1; this.world.add(this.slick);
+    this.world.add(this.water, this.oil, this.fires);
     this.bindInput();
     new ResizeObserver(() => this.resize()).observe(host);
     this.resize();
@@ -192,7 +194,7 @@ export class Stage {
     for (const u of this.units.values()) release(u.actor.root);
     release(this.set);
     for (const id of [...this.units.keys()]) this.removeUnit(id);
-    this.clearMarkers(); this.set.clear(); this.talls = []; this.flicker = []; this.movers = []; this.paint({}); this.slicken([]); this.wire([]); this.track.visible = false;
+    this.clearMarkers(); this.set.clear(); this.talls = []; this.flicker = []; this.movers = []; this.paint({}); this.slicken([], []); this.burn([]); this.wire([]); this.track.visible = false;
     this.overlay.replaceChildren(); this.tactical(false);
   }
 
@@ -255,10 +257,26 @@ export class Stage {
   crown(id: string) { const u = this.units.get(id); if (u) { (u.ring.material as THREE.MeshBasicMaterial).color.set('#ffc34a'); u.pointer.classList.add('leader'); } }
 
   /** Shows which ground is slippery. */
-  slicken(cells: Pt[]) {
+  slicken(water: Pt[], oil: Pt[]) {
     const m = new THREE.Matrix4();
-    cells.slice(0, SLICK_MOST).forEach((p, i) => { m.setPosition((p.x + 0.5) * UNIT, 0.035, (p.y + 0.5) * UNIT); this.slick.setMatrixAt(i, m); });
-    this.slick.count = Math.min(SLICK_MOST, cells.length); this.slick.instanceMatrix.needsUpdate = true;
+    for (const [mesh, cells] of [[this.water, water], [this.oil, oil]] as const) {
+      cells.slice(0, SLICK_MOST).forEach((p, i) => { m.setPosition((p.x + 0.5) * UNIT, 0.035, (p.y + 0.5) * UNIT); mesh.setMatrixAt(i, m); });
+      mesh.count = Math.min(SLICK_MOST, cells.length); mesh.instanceMatrix.needsUpdate = true;
+    }
+  }
+
+  /** Sets these squares on fire, and puts everything else out. */
+  burn(cells: Pt[]) {
+    release(this.fires); this.fires.clear();
+    const [glow, outer, inner] = ['#ff5a1a', '#ff8a2a', '#ffd060'].map((color, i) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity: [0.5, 0.75, 0.8][i]!, depthWrite: false, blending: i ? THREE.AdditiveBlending : THREE.NormalBlending }));
+    for (const p of cells) {
+      const bed = new THREE.Mesh(new THREE.PlaneGeometry(UNIT, UNIT).rotateX(-Math.PI / 2), glow);
+      bed.position.set((p.x + 0.5) * UNIT, 0.04, (p.y + 0.5) * UNIT); this.fires.add(bed);
+      for (let i = 0; i < 4; i++) {
+        const r = Math.sin(p.x * 12.9 + p.y * 78.2 + i * 37.7) * 0.5 + 0.5, tongue = new THREE.Mesh(new THREE.ConeGeometry(0.24 + r * 0.16, 0.8 + r * 0.8, 7).translate(0, 0.4 + r * 0.4, 0), i % 2 ? inner : outer);
+        tongue.position.set((p.x + 0.28 + (i % 2) * 0.44) * UNIT, 0.04, (p.y + 0.28 + (i >> 1) * 0.44) * UNIT); tongue.name = 'tongue'; this.fires.add(tongue);
+      }
+    }
   }
 
   /** Lays live cables on the floor: a loose coil, a torn end, and a glow that spits. */
@@ -545,6 +563,7 @@ export class Stage {
     }
     for (const m of this.markers) { const p = this.project(m.at.clone()), half = m.el.offsetWidth / 2 + 14, x = Math.max(half, Math.min(this.host.clientWidth - half, p.x)), y = Math.max(76, Math.min(this.host.clientHeight - 20, p.y)); m.el.classList.toggle('away', x !== p.x || y !== p.y); m.el.style.setProperty('--way', `${Math.atan2(p.y - y, p.x - x).toFixed(2)}rad`); m.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`; }
     this.wires.children.forEach((w, i) => { const glow = w.getObjectByName('glow') as THREE.Mesh<THREE.BufferGeometry, THREE.Material>; const spit = this.still.matches ? 0 : Math.max(0, Math.sin(t * 5 + i * 2) * Math.sin(t * 13 + i)); glow.material.opacity = 0.4 + spit * 0.4; w.getObjectByName('arcs')!.children.forEach((a, k) => { a.visible = this.still.matches ? k === 0 : Math.floor(t * 11 + i * 3) % 6 === k; }); });
+    if (!this.still.matches) this.fires.children.forEach((f, i) => { if (f.name === 'tongue') f.scale.y = 0.8 + Math.sin(t * 11 + i * 1.9) * 0.3; });
     if (!this.still.matches) this.track.material.opacity = 0.28 + Math.sin(t * 5) * 0.1;
     for (const f of this.flicker) f.light.intensity = f.base * (0.93 + Math.sin(t * 7 + f.seed) * 0.04 + Math.sin(t * 17 + f.seed * 3) * 0.03);
     for (const m of this.movers) { if (m.o.name === 'flame') m.o.scale.y = 0.85 + Math.sin(t * 13 + m.seed * 2) * 0.22; else if (m.o.name === 'tear') m.o.scale.set(1 + Math.sin(t * 2.1 + m.seed) * 0.09, 1 + Math.sin(t * 1.3 + m.seed) * 0.03, 1); else { m.o.position.y = m.y + Math.sin(t * 0.8 + m.seed) * 0.22; m.o.rotation.y = t * 0.12 + m.seed; } }
@@ -580,13 +599,18 @@ const PITCH = 0.66;
 const CAMERA_OFFSET = new THREE.Vector3(Math.cos(PITCH) * Math.SQRT1_2, Math.sin(PITCH), Math.cos(PITCH) * Math.SQRT1_2).multiplyScalar(90);
 
 let halo: THREE.Texture | undefined;
-/** A shiny spill, in gray and white so it can't be mistaken for a square to move to. */
-function puddleTexture() {
+const pools = (map: THREE.Texture) => {
+  const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(UNIT * 1.2, UNIT * 1.2).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false }), SLICK_MOST);
+  mesh.count = 0; mesh.frustumCulled = false; mesh.renderOrder = 1;
+  return mesh;
+};
+/** A shiny spill. Neither kind looks like a square to move to. */
+function puddleTexture(middle: string, body: string, edge: string, shine: string) {
   const c = document.createElement('canvas'); c.width = c.height = 128;
   const g = c.getContext('2d')!, pool = g.createRadialGradient(64, 64, 10, 64, 64, 62);
-  pool.addColorStop(0, '#e6eef250'); pool.addColorStop(0.78, '#d3dde240'); pool.addColorStop(0.9, '#ffffff70'); pool.addColorStop(1, '#ffffff00');
+  pool.addColorStop(0, middle); pool.addColorStop(0.78, body); pool.addColorStop(0.9, edge); pool.addColorStop(1, `${edge.slice(0, 7)}00`);
   g.fillStyle = pool; g.fillRect(0, 0, 128, 128);
-  g.strokeStyle = '#ffffffd0'; g.lineWidth = 4; g.lineCap = 'round';
+  g.strokeStyle = shine; g.lineWidth = 4; g.lineCap = 'round';
   for (const [x, y, r] of [[52, 58, 26], [78, 80, 18]] as const) { g.beginPath(); g.arc(x, y, r, Math.PI * 1.05, Math.PI * 1.55); g.stroke(); }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }

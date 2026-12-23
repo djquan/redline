@@ -1,3 +1,4 @@
+import type { Twist } from '../rules/twists';
 import type { Creature } from '../rules/creature';
 import type { Skill } from '../rules/core';
 import type { Pt } from '../rules/grid';
@@ -34,7 +35,7 @@ export interface Director {
   /** Fills in the crowd. They leave when a fight starts. */
   crowd(people: Bystander[]): Promise<void>;
   /** The cast is written for four heroes and shrinks to fit fewer. */
-  fight(foes: Cast[], goal?: Goal): Promise<Fought>;
+  fight(foes: Cast[], goal?: Goal, twist?: Twist): Promise<Fought>;
   /** Brings the people on the map in line with who is in the party now. */
   gather(): Promise<void>;
   /** Everyone is about to go up a level. The player picks what they learn, by who. */

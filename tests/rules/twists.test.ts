@@ -1,9 +1,12 @@
-import { expect, test } from 'vitest';
+import { describe, expect, test } from 'vitest';
 import { type FightPlan, Timeline } from '../../src/game/timeline';
 import type { Creature } from '../../src/rules/creature';
 import { key } from '../../src/rules/grid';
 import { PREMADES } from '../../src/rules/premades';
-import { drive } from './harness';
+import { act, arena, drive, foe, hero } from './harness';
+import { actionsFor } from '../../src/rules/actions';
+import { decide } from '../../src/rules/ai';
+import type { GameEvent } from '../../src/rules/encounter';
 import { SCENES, buildGrid } from '../../src/world/scenes';
 
 const seeds = Array.from({ length: 20 }, (_, i) => i * 31 + 1), human = PREMADES.find((b) => b.ancestry === 'human')!;
@@ -15,11 +18,11 @@ const plan = (seed: number, twist?: FightPlan['twist'], late = false): FightPlan
 test('a wet floor lies between the sides, never under anyone or in a wall, and is the same every time', () => {
   const dry = buildGrid(SCENES.georgetown!);
   for (const seed of seeds) {
-    const { e } = new Timeline(plan(seed, 'wet')), cells = e.grease.flatMap((g) => [...g.cells]);
+    const { e } = new Timeline(plan(seed, 'wet')), cells = e.spills.flatMap((g) => [...g.cells]);
     expect(cells.length).toBeGreaterThan(4);
     for (const c of e.creatures) expect(cells).not.toContain(key(c.pos));
     for (const k of cells) { const [x, y] = k.split(',').map(Number); expect(dry.open({ x: x!, y: y! })).toBe(true); }
-    expect(new Timeline(plan(seed, 'wet')).e.grease).toEqual(e.grease);
+    expect(new Timeline(plan(seed, 'wet')).e.spills).toEqual(e.spills);
   }
 });
 
@@ -57,4 +60,57 @@ test('the busker stands clear of everyone and never closes off the way', () => {
 test('with the lights out, a human misses more and a wolf doesn’t mind', () => {
   const check = (twist: FightPlan['twist'], from: string, to: string) => { const { e } = new Timeline(plan(3, twist)); return e.flatDc(e.get(from), e.get(to)); };
   expect([check(undefined, human.id, 'foe-0'), check('dark', human.id, 'foe-0'), check('dark', 'foe-0', human.id)]).toEqual([0, 5, 0]);
+});
+
+describe('what’s on the floor', () => {
+  const oil = (x: number, y: number) => [{ x, y }, { x: x + 1, y }, { x, y: y + 1 }, { x: x + 1, y: y + 1 }];
+  const burnt = (events: GameEvent[]) => events.flatMap((ev) => (ev.t === 'hurt' && ev.type === 'fire' ? [ev.id] : []));
+
+  test('a spark lights the oil under somebody, everyone else in it, and any oil touching it', () => {
+    const m = hero('maren'), a = foe('wolf', 0), b = foe('wolf', 1), far = foe('wolf', 2), e = arena([[m, 1, 1], [a, 5, 5], [b, 8, 6], [far, 14, 14]]);
+    e.slicken(oil(5, 5), 15, 'oil'); e.slicken(oil(7, 5), 15, 'oil'); e.slicken(oil(14, 14), 15, 'oil');
+    expect(e.stirs(a, 'fire').caught).toEqual([a, b]);
+    const { events } = drive(e.harm(a, [{ amount: 1, type: 'fire' }], m));
+    expect(burnt(events)).toEqual([a.id, a.id, b.id]);
+    expect([e.burning(a), e.burning(b), e.burning(far)]).toEqual([true, true, false]);
+  });
+
+  test('burning oil hurts whoever walks in, once, and is no longer slippery', () => {
+    const m = hero('maren'), w = foe('wolf'), e = arena([[m, 2, 5], [w, 15, 15]]);
+    e.slicken(oil(4, 5), 15, 'oil'); drive(e.ignite([{ x: 4, y: 5 }]));
+    const path = [2, 3, 4, 5, 6].map((x) => ({ x, y: 5 }));
+    expect(e.slippery(path)).toBe(false);
+    expect(burnt(drive(e.walk(m, path)).events)).toEqual([m.id]);
+    expect(m.pos).toEqual({ x: 6, y: 5 });
+  });
+
+  test('water carries half the lightning to everyone else standing in it nearby, and doesn’t burn', () => {
+    const m = hero('maren'), a = foe('wolf', 0), wet = foe('wolf', 1), dry = foe('wolf', 2), far = foe('wolf', 3), e = arena([[m, 1, 1], [a, 5, 5], [wet, 7, 5], [dry, 5, 7], [far, 15, 5]]);
+    e.slicken(oil(5, 5), 15, 'water'); e.slicken(oil(7, 5), 15, 'water'); e.slicken(oil(15, 5), 15, 'water');
+    const { events } = drive(e.harm(a, [{ amount: 9, type: 'electricity' }], m));
+    expect(events.flatMap((ev) => (ev.t === 'hurt' ? [[ev.id, ev.amount]] : []))).toEqual([[a.id, 9], [wet.id, 4]]);
+    drive(e.harm(a, [{ amount: 1, type: 'fire' }], m));
+    expect(e.burning(a)).toBe(false);
+  });
+
+  test('a fire spell across empty oil lights it, and nobody sensible stops there', () => {
+    const ily = hero('ilyrene'), w = foe('wolf'), e = arena([[ily, 5, 5], [w, 9, 5]]);
+    e.slicken(oil(7, 5), 15, 'oil');
+    const breath = actionsFor(e, ily).find((a) => a.spell === 'breathe-fire')!;
+    act(e, ily, breath.id, { point: { x: 8, y: 5 } });
+    expect(e.burning(w, { x: 8, y: 5 })).toBe(true);
+    w.pos = { x: 8, y: 5 }; w.turn.actions = 1; e.active = w;
+    const next = decide(e, w);
+    expect(next.action).toBe('stride');
+    expect(e.burning(w, next.target!.point!)).toBe(false);
+  });
+
+  test('oil burns out after two rounds of a real fight', () => {
+    const t = new Timeline(plan(4, 'oil')), seen = new Set<number>();
+    drive(t.e.ignite(t.e.spills.map((s) => { const [x, y] = [...s.cells][0]!.split(',').map(Number); return { x: x!, y: y! }; })));
+    expect(t.e.spills.every((s) => s.until)).toBe(true);
+    while (!('winner' in t.step) && t.e.round < 4) { if (t.e.spills.length) seen.add(t.e.round); if ('event' in t.step) t.proceed(); else t.answer(t.step.ask.kind === 'turn' ? { action: 'end' } : false); }
+    expect(t.e.spills).toEqual([]);
+    expect(Math.max(...seen)).toBeLessThan(3);
+  });
 });

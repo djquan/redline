@@ -3,8 +3,8 @@ import { type Action, type ActionTarget, type Command, type Sortie, actionsFor, 
 import type { DamageType } from '../rules/core';
 import { type Creature, alive, canAct, condition, isHero } from '../rules/creature';
 import { SPELLS } from '../rules/data/spells';
-import { type Answer, type GameEvent, LANE } from '../rules/encounter';
-import { type Pt, type Walk, key } from '../rules/grid';
+import { type Answer, type GameEvent, LANE, type Spill } from '../rules/encounter';
+import { type Pt, type Walk, key, unkey } from '../rules/grid';
 import { areaCells, areaReach, caughtIn } from '../rules/spellcasting';
 import { cellCenter } from '../render/fx';
 import type { Aimed, Stage, Tint } from '../render/stage';
@@ -44,7 +44,7 @@ export class Battle {
   private culprit: string | null = null;
   readonly tallies = new Map<string, Tally>();
   rounds = 0;
-  private wetted = 0;
+  private wetted: string | null = null;
   private readonly barks = new Barks();
   /** How many decisions to keep if the player takes back the move they just made. Null once it can't be undone. */
   private undoTo: number | null = null;
@@ -56,7 +56,13 @@ export class Battle {
   get e() { return this.line.e; }
 
   /** Keeps the slippery ground on the map in step with the rules. */
-  private wet() { const { grease } = this.e; if (grease.length === this.wetted) return; this.wetted = grease.length; this.stage.slicken(grease.flatMap((g) => [...g.cells].map((k) => { const [x, y] = k.split(',').map(Number); return { x: x!, y: y! }; }))); }
+  private wet() {
+    const { spills } = this.e, now = spills.map((s) => `${[...s.cells][0]} ${s.kind} ${s.until ?? ''}`).join('|');
+    if (now === this.wetted) return;
+    this.wetted = now;
+    const lying = (ok: (s: Spill) => boolean) => spills.filter(ok).flatMap((s) => [...s.cells].map(unkey));
+    this.stage.slicken(lying((s) => s.kind === 'water'), lying((s) => s.kind === 'oil' && !s.until)); this.stage.burn(lying((s) => !!s.until));
+  }
 
   /** Ends the fight early. `run` then resolves with null. */
   abandon() { this.abandoned = true; this.wake?.(); }
@@ -103,7 +109,7 @@ export class Battle {
     if (pitch && !stage.units.has(BUSKER.id)) await stage.addFigure(BUSKER.id, BUSKER.look, pitch, this.e.creatures[0]!.pos);
     for (const c of this.e.creatures) { this.tallies.set(c.id, blank()); if (!stage.units.has(c.id)) await stage.addUnit(c); }
     if (this.e.goal.kind === 'leader') stage.crown(this.e.goal.id);
-    hud.begin(this.e); this.wetted = -1; this.wet(); stage.wire(this.e.wires); this.lit(this.e.express);
+    hud.begin(this.e); this.wetted = null; this.wet(); stage.wire(this.e.wires); this.lit(this.e.express);
     for (const ev of events) this.note(ev);
     for (const c of this.e.creatures) {
       const actor = stage.units.get(c.id)?.actor;
@@ -248,6 +254,16 @@ export class Battle {
         stage.look({ x: e.enemies(e.get(ev.id))[0]?.pos.x ?? e.grid.w / 2, y: ev.row + 1.5 });
         return stage.wait(1.4);
       }
+      case 'blaze': {
+        this.wet(); sound.hit('fire', false); buzz(30);
+        for (const p of ev.cells) stage.effects.sparks(cellCenter(p, 0.5), '#ff9a3c', 9, 3, 0.45, 0.7, -2);
+        return stage.wait(0.45);
+      }
+      case 'spread': {
+        const from = stage.middle(ev.from); sound.hit('electricity', false);
+        for (const id of ev.to) stage.effects.lightning([from, from.clone().setY(0.15), stage.middle(id).setY(0.15), stage.middle(id)], '#8fd0ff');
+        return stage.wait(0.35);
+      }
       case 'express': {
         stage.look({ x: e.enemies(e.get(e.active!.id))[0]?.pos.x ?? e.grid.w / 2, y: ev.row + 1.5 });
         sound.play('express'); buzz(40, 30, 160);
@@ -321,7 +337,7 @@ export class Battle {
       const bestStrike = (x: Creature) => strikeAt(x) ?? strikes[0];
 
       /** Names whoever would get a free swing, and marks them on the map. */
-      const warn = (path?: Pt[]) => { const by = e.threats(c, path); alarm = by.flatMap((x) => e.cells(x)); return [...by.map((x) => `${x.name} gets a Reactive Strike`), ...(path && e.slippery(path) ? ['Wet floor. They could slip and fall'] : []), ...(path && e.inLane(c, path.at(-1)) ? ['The express is coming through here'] : [])]; };
+      const warn = (path?: Pt[]) => { const by = e.threats(c, path); alarm = by.flatMap((x) => e.cells(x)); return [...by.map((x) => `${x.name} gets a Reactive Strike`), ...(path && e.slippery(path) ? ['Slick floor. They could slip and fall'] : []), ...(path?.some((p, i) => i > 0 && e.burning(c, p)) ? ['That’s on fire'] : []), ...(path && e.inLane(c, path.at(-1)) ? ['The express is coming through here'] : [])]; };
       let alarm: Pt[] = [];
       const repaint = () => {
         alarm = [];

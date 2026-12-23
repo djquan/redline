@@ -71,11 +71,11 @@ export function journaled(d: Director, log: Entry[], hand: Stagehand): Director 
     async look(at, wide) { if (stage) stage.view = [at, wide]; else await d.look(at, wide); },
     async meet(foes) { if (stage) stage.foes = foes; else await d.meet(foes); },
     async crowd(people) { if (stage) stage.crowd = people; else await d.crowd(people); },
-    async fight(foes, goal) {
+    async fight(foes, goal, twist) {
       const e = past('fight');
       if (e) { if (stage) stage.foes = stage.crowd = null; return { falls: e.falls, fallen: e.fallen, living: e.living }; }
       await live();
-      const r = await d.fight(foes, goal);
+      const r = await d.fight(foes, goal, twist);
       write({ k: 'fight', ...r });
       return r;
     },

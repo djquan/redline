@@ -35,7 +35,7 @@ describe('walking near a wet floor', () => {
   test('goes around when that’s no longer, and says so when it can’t', () => {
     for (const wet of [{ x: 4, y: 5 }, { x: 4, y: 6 }]) {
       const m = hero('maren'), e = arena([[m, 2, 5], [foe('wolf'), 15, 15]]);
-      e.slicken([wet], 15);
+      e.slicken([wet], 15, 'water');
       const across = e.walks(m, 25).get('6,6')!, onto = e.walks(m, 25).get(key(wet))!;
       expect(across.cost).toBe(20);
       expect(e.slippery(across.path)).toBe(false);

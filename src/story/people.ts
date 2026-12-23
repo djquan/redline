@@ -1,3 +1,4 @@
+import type { Twist } from '../rules/twists';
 import { CLOTHS, HAIRS, type Look, SKINS } from '../rules/look';
 import { MONSTER_LOOKS } from '../rules/data/monster-looks';
 import { SeededRng } from '../rules/core';
@@ -18,6 +19,7 @@ export const KEEPER: Person = { name: 'The Tollkeeper', look: MONSTER_LOOKS.wigh
 export const MOTORMAN: Person = { name: 'The Motorman', look: MONSTER_LOOKS.motorman! };
 export const HESSA: Person = { name: 'Hessa Emberhand', look: look({ body: 'Rogue', skin: '#a9b0b8', hair: HAIRS[2]!, cloth: CLOTHS[1]!, scale: 0.82, features: ['glow'] }) };
 export const RAY: Person = { name: 'Ray Castellano', look: look({ body: 'Barbarian', skin: SKINS[1]!, hair: HAIRS[5]!, cloth: '#2f3540', accent: '#d8b13a' }) };
+export const CAROL: Person = { name: 'Carol Whitlock', look: look({ body: 'Mage', skin: SKINS[0]!, hair: HAIRS[5]!, cloth: '#4f6b5a', accent: '#e8e0cc', scale: 0.94 }) };
 export const DREG: Person = { name: 'Dreg', look: MONSTER_LOOKS.goblin! };
 /** A crowd that always looks the same, so it's the same people when you come back. The dead are gray, and shine a little. */
 export function crowd(people: number, [x0, y0, w, h]: [number, number, number, number], facing: Pt, dead = false): Bystander[] {
@@ -34,8 +36,8 @@ export const as = (m: Mate): Person => { const { name, look: l } = buildOf(m); r
 const REMEMBERED: Record<string, string> = { [VANE.name]: 'vane', [DENISE.name]: 'denise', [VELL.name]: 'vell', [KEEPER.name]: 'keeper', [RAY.name]: 'ray', [DREG.name]: 'dreg', Nettle: 'nettle' };
 
 /** A fight, and everything the world learns from it. */
-export async function battle(d: Director, w: World, foes: Cast[], goal?: Goal): Promise<Fought> {
-  const r = await d.fight(foes, goal);
+export async function battle(d: Director, w: World, foes: Cast[], goal?: Goal, twist?: Twist): Promise<Fought> {
+  const r = await d.fight(foes, goal, twist);
   for (const name of r.fallen) if (REMEMBERED[name]) w.bury(REMEMBERED[name]);
   w.fell(r.falls); w.board(r.living);
   return r;
@@ -45,6 +47,10 @@ export async function battle(d: Director, w: World, foes: Cast[], goal?: Goal): 
 export async function chorus(d: Director, w: World, lines: Partial<Record<Mate, string>>, most = 2) {
   for (const m of (Object.keys(lines) as Mate[]).filter((x) => w.along(x)).slice(0, most)) await d.say(as(m), lines[m]!);
 }
+
+const NUMBERS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
+/** A count of people, as somebody would say it at the start of a sentence. */
+export const spoken = (n: number) => NUMBERS[n]!;
 
 /** An option that is only there for some people. */
 export const only = (yes: boolean, c: Choice): Choice[] => (yes ? [c] : []);
