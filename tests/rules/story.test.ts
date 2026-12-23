@@ -52,6 +52,26 @@ describe('the story', () => {
     for (const { tale } of lied) { const w = new World(structuredClone(tale)), before = hands(w); w.unflag('bridge-lied'); w.bond('brannoch').regard = 5; if (w.ours('brannoch')) expect(hands(w)).toBe(before + 1); }
   }, 60_000);
 
+  test('what you did at a local stop comes back later, and only if you did it', async () => {
+    const all = (await Promise.all(LEANS.map(([, lean, luck]) => every(150, lean, luck)))).flat();
+    const LATER: [string, RegExp][] = [
+      ['crown', /very small crown on the shelf/], ['aldis', /put me under the gate|shoved me under the gate|had it welded open/], ['hessa-met', /drank the other cup/], ['hessa-forgave', /my girl from the gate|You shouted, then/], ['maren-saw', /two of us under it/],
+      ['vreka-park', /They’ve got a bench|sits on a bench in Rock Creek Park/], ['vreka-home', /sitting in the old man’s chair/], ['abernathy', /says Mrs. Abernathy/], ['linnet', /empty for eleven years/], ['alighted', /ought to come back and help/],
+    ];
+    for (const [flag, line] of LATER) {
+      const did = all.filter((r) => r.tale.flags.includes(flag)), heard = all.filter((r) => r.lines.some((l) => line.test(l)));
+      expect(heard.length, `${flag} comes back`).toBeGreaterThan(0);
+      expect(heard.filter((r) => !did.includes(r)), `${flag} out of nowhere`).toEqual([]);
+    }
+    expect(Math.max(...all.map((r) => r.fights.filter((f) => f.chapter === 'local').length))).toBe(2);
+  }, 60_000);
+
+  test('the man who got off comes back to hold the door', () => {
+    const w = new World(newTale(PREMADES[0]!)), before = hands(w);
+    w.flag('alighted');
+    expect(hands(w)).toBe(before + 1);
+  });
+
   test('putting it down and picking it up again changes nothing', async () => {
     for (let seed = 1; seed <= 60; seed++) {
       const whole = await read(seed), broken = await read(seed, { quit: 0.15 });

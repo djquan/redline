@@ -62,7 +62,8 @@ You build one hero. The six premade heroes are companions, each with a secret, a
 5. **Farragut North.** Denise, and four people still alive in the last car.
 6. **The Mall.** The Tollkeeper takes silver, a relief, a fight, or one of your friends. He won't take yours. You've paid.
 7. **The Siding.** Second camp. The truth about you, and about the bridge. Level 3.
-8. **M Street.** Two crowds, one street, and whatever you did to the people who could have calmed them.
-9. **The Siding.** Third camp, and the last night. Level 4.
-10. **The Last Train.** Denise works out where she knows you from. The Motorman is driving.
-11. **The doors.** Hessa knows Maren's voice, and Brannoch asks how long you've known. Then: who runs the line, whether the worlds part, and how many hands are on the door.
+8. **Local Service.** The train makes local stops, at places where somebody was left behind. You get two of up to four: the bridge the night the gate fell, the coronation, the river where Grukka stopped looking, and the lecture where Ilyrene opened a door. What happened there can't be changed, but you may turn out to have been part of it. Nobody who dies there takes a seat. The stops you skip have a cost.
+9. **M Street.** Two crowds, one street, and whatever you did to the people who could have calmed them.
+10. **The Siding.** Third camp, and the last night. Level 4.
+11. **The Last Train.** Denise works out where she knows you from. The Motorman is driving.
+12. **The doors.** Hessa knows Maren's voice, and Brannoch asks how long you've known. Then: who runs the line, whether the worlds part, and how many hands are on the door.

@@ -39,7 +39,7 @@ const ASIDES: Partial<Record<Mate, (d: Director, w: World) => Promise<void>>> = 
     const c = await d.choose(who, 'Six went down, and he came up with one other. They were gone an afternoon, by our reckoning, and he’s got a month of beard.', [
       { id: 'treat', text: 'Let me look at him.', check: { skill: 'medicine', dc: 14 } }, { id: 'pray', text: 'Has praying helped?' }, ...only(w.is('cleric'), { id: 'share', text: 'Kneel and take the other hand.', why: 'You serve too' }),
     ]);
-    if (c.passed) { w.regard('brannoch', 1); w.flag('beard'); await d.say(null, `${c.by!.name} looks him over. No wound, no fever. His pupils are wide open, like a man who has been a long time in the dark. There’s a groove worn in his palm, the kind you get from holding on to a rail.`); }
+    if (c.passed) { w.regard('brannoch', 1); await d.say(null, `${c.by!.name} looks him over. No wound, no fever. His pupils are wide open, like a man who has been a long time in the dark. There’s a groove worn in his palm, the kind you get from holding on to a rail.`); }
     else if (c.passed === false) await d.say(null, 'He’s in one piece. That’s as much as you can swear to.');
     if (c.id === 'pray') await d.say(who, 'Korrin? He says keep the spoon moving. He’s a practical god.');
     if (c.id === 'share') await d.say(who, 'Ah. You’ve done this before. Good. It’s mostly being here, isn’t it.');

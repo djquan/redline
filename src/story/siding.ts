@@ -145,7 +145,8 @@ export const SIDING: Record<'first' | 'second' | 'third', Chapter> = {
     id: 'siding-2', title: 'What You Are', place: 'Between stops',
     async play(d, w) {
       await camp(d, w, 1, 'The fire’s still going. It burns the same three logs. You’ve been told tonight that you’re dead, and everybody is being very careful about where they put their cups down.');
-      await away(d, w, 'In the morning the pylon has a name on it. GEORGETOWN. Denise’s map says there isn’t a station at Georgetown.');
+      w.grow(await d.grow());
+      await d.say(null, 'In the morning the pylon has a name on it. GEORGETOWN. Denise’s map says there isn’t a station at Georgetown.');
     },
   },
   third: {

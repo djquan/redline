@@ -85,6 +85,7 @@ function trodden(g: Ctx, x: number, y: number, r: SeededRng) {
 function markings(s: Scene, g: Ctx, w: number) {
   const line = (x0: number, y0: number, x1: number, y1: number, color: string, width: number, dash: number[] = []) => { g.strokeStyle = color; g.lineWidth = width; g.setLineDash(dash); g.beginPath(); g.moveTo(x0 * PX, y0 * PX); g.lineTo(x1 * PX, y1 * PX); g.stroke(); g.setLineDash([]); };
   if (s.id === 'georgetown') { line(-MARGIN, 7, w + MARGIN, 7, '#c9a23a', 5, [PX * 1.2, PX * 0.8]); line(-MARGIN, 4.1, w + MARGIN, 4.1, '#c9c7bf', 3); line(-MARGIN, 9.9, w + MARGIN, 9.9, '#c9c7bf', 3); }
+  if (s.id === 'hall') { g.fillStyle = '#7a1428'; g.fillRect(9.6 * PX, 2 * PX, 1.9 * PX, 13 * PX); g.fillStyle = '#c9973f'; for (const x of [9.6, 11.4]) g.fillRect(x * PX, 2 * PX, 6, 13 * PX); }
   if (s.id === 'rift') for (let i = 0; i < 6; i++) line(17 + i * 1.1, 15.2, 17 + i * 1.1, 17, '#cfcdc4', 26);
   if (s.id === 'metro') for (const y of [3.18, 14.82]) for (let x = 0.5; x < w; x++) { g.fillStyle = '#ffe9c2'; g.beginPath(); g.arc(x * PX, y * PX, 5, 0, 7); g.fill(); g.fillStyle = '#ffe9c222'; g.beginPath(); g.arc(x * PX, y * PX, 13, 0, 7); g.fill(); }
 }

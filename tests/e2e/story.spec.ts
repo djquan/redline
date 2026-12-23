@@ -1,5 +1,6 @@
 import { type Page, expect } from '@playwright/test';
 import { STORY } from '../../src/story/story';
+import type { Mate } from '../../src/story/world';
 import { begin, open, openStory, playFight, saved, tale, test } from './play';
 
 const slow = { timeout: 60_000 };
@@ -71,14 +72,24 @@ test('a fight won just as the tab dies stays won', async ({ page }) => {
     Storage.prototype.setItem = function (k, v) { if (JSON.parse(v).fights?.story) sessionStorage.last = v; if (k !== 'last') put.call(this, k, v); };
   });
   await playFight(page);
-  const entries = (await saved(page) as unknown as { trail: { entries: { k: string }[] } }).trail.entries;
-  expect(entries.some((e) => e.k === 'fight')).toBe(true);
+  expect((await saved(page)).trail.entries.some((e) => e.k === 'fight')).toBe(true);
   await page.evaluate(() => localStorage.setItem('redline.save.v1', sessionStorage.last));
   await page.reload();
   await page.getByRole('button', { name: /^Continue/ }).click();
   await page.locator('.dialogue:visible, .marker:visible, .end:visible').first().waitFor(slow);
   expect(await fighting()).toBe(false);
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('redline.save.v1')!).fights.story)).toBeUndefined();
+});
+
+test.describe('every local stop can be visited, and brings you back', () => {
+  const STOPS: [string, Mate[], RegExp[]][] = [['Tollgate Bridge', ['maren', 'pip', 'grukka', 'brannoch'], [/Pip can wait/, /Buy them a minute/]], ['Coronation', ['pip', 'fizzwick'], [/Go down there, Pip/, /Get in their way/]], ['Two Rivers', ['grukka', 'maren'], [/Look, Grukka/]], ['Lecture Hall B', ['ilyrene', 'maren'], [/Hold it open/]]];
+  for (const [name, mates, wants] of STOPS) test(name, async ({ page }) => {
+    test.setTimeout(400_000);
+    await openStory(page, 'local', tale(mates, (w) => { w.flag('seats'); w.tale.level = 3; }), 7, { challenge: 'easy' });
+    await tell(page, [new RegExp(name), ...wants], async () => (await saved(page)).trail.entries.filter((e) => e.k === 'scene').length > 2);
+    const { entries } = (await saved(page)).trail;
+    expect(entries.filter((e) => e.k === 'fight')).toHaveLength(1);
+  });
 });
 
 test.describe('every chapter opens', () => {

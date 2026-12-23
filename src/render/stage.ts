@@ -18,6 +18,8 @@ const OUTDOOR: Record<TimeOfDay, Mood> = {
 };
 const INDOOR: Record<string, Mood> = {
   tavern: { sky: '#120c09', fog: '#120c09', hemi: ['#ffe2bf', '#5e3f2b', 1.35], sun: ['#ffd2a0', 1.2, [8, 24, 14]], lamps: 34, exposure: 1.1 },
+  hall: { sky: '#120a0a', fog: '#120a0a', hemi: ['#ffe6c4', '#5c3a34', 1.45], sun: ['#ffd9a0', 1.3, [8, 24, 14]], lamps: 34, exposure: 1.1 },
+  lecture: { sky: '#0c0d14', fog: '#0c0d14', hemi: ['#c9cfe8', '#4c3b33', 1.35], sun: ['#aebfe8', 0.9, [8, 24, 14]], lamps: 34, exposure: 1.12 },
   crypt: { sky: '#07090d', fog: '#07090d', hemi: ['#a3b6dc', '#363d50', 1.5], sun: ['#8fa8d8', 0.75, [8, 24, 12]], lamps: 40, exposure: 1.2 },
   metro: { sky: '#0f0d0c', fog: '#0f0d0c', hemi: ['#ffeeda', '#6e5344', 1.6], sun: ['#ffe4bf', 1.3, [7, 26, 16]], lamps: 30, exposure: 1.08 },
 };

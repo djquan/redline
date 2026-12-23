@@ -1,6 +1,7 @@
 import type { Cast } from '../rules/monster';
 import type { Chapter, Director, Speaker } from './director';
 import { CAROL, DENISE, DREG, HOB, KEEPER, RAY, VANE, VOICE, as, battle, chorus, crowd, only, spoken } from './people';
+import { ALDIS } from './local';
 import { MATES, type Mate, type World, buildOf, firstName } from './world';
 
 const COMMUTERS: Cast[] = [{ id: 'plague-zombie' }, { id: 'zombie-shambler' }, { id: 'giant-rat', round: 2 }, { id: 'giant-rat', round: 2 }, { id: 'zombie-shambler', round: 3 }];
@@ -175,6 +176,7 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
         await d.say(null, 'The last of the Wardens puts his bow down in the road, and then doesn’t seem to know what his hands are for. A woman in a quilted vest crosses the street and gives him a bottle of water.');
         await d.say(HOB, 'She pulled this town through three winters. I want somebody to know that. I’m not saying it changes it.');
       }
+      if (w.has('aldis') && !w.has('street-blood')) { await d.say(null, 'One of the Wardens is staring at you. He’s about eighteen. He’s got his bow in one hand and he’s forgotten it.'); await d.say(ALDIS, 'It’s you. It’s YOU. You shoved me under the gate. You haven’t got a day older. I always said that it was an angel, and people said, what sort of angel shoves you?'); }
       await mutiny(d, w);
       await d.say(null, w.has('street-blood') ? 'Down the hill a chime sounds, two notes. People on both sides of the street flinch, the same way, at the same time.' : 'Down the hill a chime sounds, two notes. On the pylon at the corner, new letters are arriving one at a time. LAST TRAIN.');
     },
@@ -184,7 +186,7 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
 /** The last seats on M Street. You ask the first few to their faces. */
 async function byName(d: Director, w: World) {
   const ASKED: { who: Speaker; before: string; line: string; yes: string; then: string; no: string }[] = [
-    { who: { name: 'A Warden, sitting down', look: { ...VANE.look, cape: false } }, before: 'He’s young, and he’s put his bow in the gutter.', line: 'Aldis Marsh. I let go first. Before she said. I’d like somebody to write that down.', yes: '“Aldis Marsh.” Say it back to him, and do it.', then: 'He nods when you say it, as if you’d spelled it right.', no: 'Leave him with it.' },
+    { who: ALDIS, before: w.has('aldis') ? 'He’s eighteen or so, and he’s put his bow in the gutter. He looks up, and he knows you.' : 'He’s young, and he’s put his bow in the gutter.', line: w.has('aldis') ? 'You put me under the gate. I’ve thought about your face for five years. I thought, whoever that was, they wanted me to have the rest of it.' : 'Aldis Marsh. I let go first. Before she said. I’d like somebody to write that down.', yes: '“Aldis Marsh.” Say it back to him, and do it.', then: w.has('aldis') ? 'He doesn’t shut his eyes. “Was it for this?” he says. You don’t know. You’ll never know.' : 'He nods when you say it, as if you’d spelled it right.', no: 'Leave him with it.' },
     { who: CAROL, before: 'She has put the sign across her knees, face up, so you can read it.', line: 'I’m seventy-eight, and I’ve had the letter from the hospital. So ask me properly.', yes: 'Ask her properly.', then: 'She thinks about it for exactly as long as it deserves. “Whitlock with an H,” she says. “I was never once late with anything.”', no: '“No, ma’am. Go inside.”' },
     { who: { name: 'The woman with the girl', look: { ...DENISE.look, cloth: '#7a4d8f' } }, before: 'The girl with the rake is behind her, held there by one hand. She talks quietly, so the girl won’t hear.', line: 'Rosa. My sister’s coming for her at six. Can it wait until six?', yes: 'Wait until six.', then: 'You sit on the curb and wait with them. The girl shows you how the rake works. The sister is early.', no: 'Take the girl’s hand, and put it in hers, and walk away from both of them.' },
   ];
@@ -193,7 +195,7 @@ async function byName(d: Director, w: World) {
     if (w.seats - 1 - spared <= 0) break;
     await d.say(null, x.before);
     const c = await d.choose(x.who, x.line, [{ id: 'yes', text: x.yes, tone: 'blood' }, { id: 'no', text: x.no }]);
-    if (c.id === 'yes') { asked = true; w.board(1); await d.say(null, x.then); } else spared++;
+    if (c.id === 'yes') { if (x.who === ALDIS) w.flag('aldis-dead'); asked = true; w.board(1); await d.say(null, x.then); } else spared++;
   }
   const rest = w.seats - 1 - spared;
   if (rest > 0) { asked = true; w.board(rest); await d.say(null, 'It takes until after dark. You ask each of them, and you say it back, and you don’t hurry.'); }

@@ -5,7 +5,7 @@ import { type Mate, type World, firstName } from './world';
 
 type Talk = (d: Director, w: World) => Promise<void>;
 /** Somebody asks you to put the cause down, and you can. */
-async function plea(d: Director, w: World, m: Mate, line: string, stay: string) {
+export async function plea(d: Director, w: World, m: Mate, line: string, stay: string) {
   if (!w.has('cause')) return;
   const c = await d.choose(as(m), line, [{ id: 'quit', text: 'No. You’re right. I’m finished with it.' }, { id: 'go', text: 'I’ve given my word to forty-one thousand people.' }]);
   if (c.id === 'quit') { w.unflag('cause'); w.regard(m, 3); w.did(`${firstName(m)} talked you out of filling the train.`); await d.say(as(m), 'Oh, thank goodness. I’d no idea what I was going to do next.'); }
@@ -59,6 +59,8 @@ export const FIRESIDE: Record<Mate, [Talk, Talk, Talk]> = {
         w.regard('maren', 1); await d.say(who, c.id === 'order' ? 'No. Ask me for something else.' : 'Good. I’d hate to have to come out and get you. I would, though.');
         return;
       }
+      if (w.has('hessa-forgave')) await d.say(who, 'I slept. Four hours. I’d forgotten that you dream. It was about soup.');
+      else if (w.has('maren-saw')) await d.say(who, 'It isn’t any lighter. But there were two of us under it. I’ve been thinking about that.');
       await d.say(who, w.trusts('maren') ? 'I’ll be on your left tomorrow. Don’t look round to check. I’ll be there.' : 'I’ll do my job tomorrow. I always do my job.');
     },
   ],
@@ -89,6 +91,13 @@ export const FIRESIDE: Record<Mate, [Talk, Talk, Talk]> = {
     },
     async (d, w) => {
       const who = as('brannoch'), love = w.bond('brannoch').heart === 'together';
+      if (w.has('hessa-met')) {
+        await d.say(null, 'He has two cups out. He’s drinking from the second one.');
+        const c = await d.choose(who, 'It’s cold. She said it would be. I had my goodbye, on that bridge, and it was a good one. You’d think that would do me. I find I’d like another.', [{ id: 'go', text: 'If she’s aboard tomorrow, go to her.' }, { id: 'keep', text: 'You’ve had more than most people get.' }]);
+        w.regard('brannoch', c.id === 'go' ? 2 : -1);
+        await d.say(who, c.id === 'go' ? 'I will. I’ll be quick about it. No, I won’t.' : 'Aye. That’s true. It’s a hard sort of true.');
+        return;
+      }
       await d.say(null, 'He’s turning something over in his hands. A strip of red wool, folded small enough to carry for five years.');
       if (love) await d.say(who, 'If she’s aboard tomorrow, I’ll go to her. You know that. I’d not be worth having if I didn’t.');
       const c = await d.choose(who, love ? 'And then I’ll come back to you, if I’m let. Can you stand that?' : 'If I see her, I don’t know that I’ll be much use to you after.', [{ id: 'go', text: love ? 'Go to her. I’ll keep your cup warm.' : 'Then be no use. Go to her.' }, { id: 'need', text: 'I need you with me tomorrow, not with her.' }]);
@@ -143,7 +152,6 @@ export const FIRESIDE: Record<Mate, [Talk, Talk, Talk]> = {
     async (d, w) => {
       const who = as('pip');
       if (w.bond('pip').regard < 1) { await d.say(null, 'He sees you coming, goes to say something, and folds a small stiff card back into his pocket.'); await d.say(who, 'Nothing. It’ll keep.'); return; }
-      w.flag('ticket');
       await d.say(who, 'I’ve got to give you something, and I want you to know I tried to give it back four times.');
       await d.say(null, 'It’s a ticket. Farragut North to Thornwood. 8:47. One way. On the back, in handwriting you’d know anywhere, because it’s yours, it says DON’T FALL ASLEEP.');
       await d.say(who, 'It was in your pocket that first night. I’ve picked a lot of pockets and I’ve never had one be cold inside.');

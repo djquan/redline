@@ -286,6 +286,69 @@ export const SCENES: Record<string, Scene> = {
     drop: { name: 'the dark between stops', dice: '3d6', type: 'force', dc: 17, falls: 'goes out through the doors, and comes back in through the other side' },
     lamps: [lamp(3, 6, '#ffe2b8', 3.6, 1.1), lamp(9, 6, '#ffe2b8', 3.6, 1.1), lamp(15, 6, '#ffe2b8', 3.6, 1.1), lamp(21, 6, '#ff3b4f', 2.4, 1.1)],
   },
+
+  bridge: {
+    id: 'bridge', name: 'Tollgate Bridge', place: 'The old world, five years ago', world: 'old', ground: 'flagstone', indoor: false, times: ['night'],
+    blurb: 'One way in, one way over, and a long way down on both sides.',
+    starts: { party: [[4, 4, 5, 5]], foes: [[14, 4, 5, 5]] },
+    map: [
+      'xxxxxxxxxxxxxxxxxxxxxxxxxx', 'xxxxxxxxxxxxxxxxxxxxxxxxxx', 'xxxxxxxxxxxxxxxxxxxxxxxxxx',
+      '==........................', '==............,...........', '===...........,,..........', '===................,......', '==................,,......', '==........................', '==........................',
+      'xxxxxxxxxxxxxxxxxxxxxxxxxx', 'xxxxxxxxxxxxxxxxxxxxxxxxxx', 'xxxxxxxxxxxxxxxxxxxxxxxxxx',
+    ],
+    props: [
+      at('wall-cracked', 1, 3, 1), at('wall-broken', 1, 8, 1), at('arch', 1, 6, 1), at('lantern-post', 3, 3), at('lantern-post', 3, 9), at('barrier', 9, 3), at('barrier', 11, 9), at('crates', 10, 6), at('barrel', 12, 4), at('trunk', 13, 7), at('lantern-post', 17, 3), at('lantern-post', 17, 9), at('rubble', 20, 4), at('box', 22, 8), at('coins', 11, 7), at('chair', 8, 8, 1),
+    ],
+    drop: { name: 'the river', dice: '2d6', type: 'cold', dc: 17, falls: 'goes over the side, and climbs out of the river a good while later' },
+    lamps: [lamp(3.5, 3.5, '#ffb866', 2.6, 1.3), lamp(3.5, 9.5, '#ffb866', 2.6, 1.3), lamp(17.5, 3.5, '#ffb866', 2.6), lamp(17.5, 9.5, '#ffb866', 2.6), lamp(10.5, 6.5, '#ffb866', 3.4, 0.9), lamp(24, 6.5, '#ff5a2c', 2.4, 2)],
+  },
+
+  hall: {
+    id: 'hall', name: 'The Coronation', place: 'The old capital, four years ago', world: 'old', ground: 'planks', walls: 'stone', indoor: true, times: ['night'],
+    blurb: 'Swans on the tables, trumpets on the balcony, and one very small crown.',
+    starts: { party: [[3, 9, 5, 4]], foes: [[13, 5, 5, 4]] },
+    map: [
+      '......................', '......................', '......................', '......................', '......................', '......................', '......................', '......................',
+      '......................', '......................', '......................', '......................', '......................', '......................', '......................',
+    ],
+    props: [
+      at('armchair', 10, 1), at('plinth', 12, 1), at('chest-gold', 8, 1), at('candles', 9, 2), at('candles', 12, 2), at('pillar-carved', 5, 3), at('pillar-carved', 16, 3), at('pillar-carved', 5, 7), at('pillar-carved', 16, 9), at('table-long', 7, 5), at('table-long', 7, 8), at('table-long', 12, 5), at('table-long', 12, 9), at('chair', 6, 5, 1), at('chair', 8, 9, 3), at('chair', 13, 6, 3),
+      at('stool', 11, 9), at('kegs', 1, 1), at('barrel-stack', 3, 1), at('shelves', 19, 0), at('table', 19, 6), at('chair', 18, 6, 1), at('table', 2, 6), at('rug', 10, 12), at('box', 20, 13), at('crates', 0, 13),
+    ],
+    lamps: [lamp(10.5, 2, '#ffd27a', 3.6, 1.8), lamp(7.5, 6.5, '#ffb866', 3.2), lamp(12.5, 7, '#ffb866', 3.2), lamp(3, 10, '#ffb866', 3.2), lamp(18, 11, '#ffb866', 3.2)],
+  },
+
+  creek: {
+    id: 'creek', name: 'Two Rivers', place: 'Rock Creek Park, and somewhere colder', world: 'rift', ground: 'forest', indoor: false, times: ['dusk', 'night'],
+    blurb: 'There’s a park bench on this side. On the other side there isn’t anything that anybody built.',
+    starts: { party: [[8, 11, 6, 4]], foes: [[8, 2, 6, 3]] },
+    map: [
+      '..""..............""....', '..."...............""...', '.......................,', '....,,..................', '.....,.........."".....,', '................""......', '........................',
+      '~~~~~~~~~~~~~~~~~~~~~~~~', '~~~~~~~~~~~~~~~~~~~~~~~~',
+      '........................', '..""....................', '........................', '==......................', '=====...........======..', '..=====================.', '.....==================='
+    ],
+    props: [
+      at('pine', 2, 2), at('pine-gold', 5, 0), at('dead-tree', 16, 1), at('pine', 20, 4), at('pine-small', 14, 0), at('pine-gold', 0, 5), at('dead-tree', 23, 1), at('rubble', 13, 5), at('bones', 10, 1), at('skull-post', 18, 5), at('pine-small', 6, 5),
+      at('park-bench', 6, 12), at('streetlight', 5, 11), at('trash', 7, 13), at('streetlight', 18, 12), at('pine-gold', 21, 10), at('pine-small', 1, 9), at('bush', 15, 11), at('bush', 11, 10), at('hydrant', 20, 12),
+    ],
+    lamps: [lamp(5.5, 11.5, '#ffd9a0', 4.4), lamp(18.5, 12.5, '#ffd9a0', 4.4), lamp(10, 2, '#7fb4ff', 3, 0.9)],
+    backdrop: [at('pine', -3, 2), at('pine-gold', -4, 6), at('pine', 3, -3), at('pine', 9, -4), at('pine-gold', 14, -3), at('pine', 20, -4), at('pine-small', 25, 4), at('pine-gold', -3, 12)],
+  },
+
+  lecture: {
+    id: 'lecture', name: 'Lecture Hall B', place: 'The academy, eleven years ago', world: 'old', ground: 'planks', walls: 'plaster', indoor: true, times: ['night'],
+    blurb: 'Rain on the windows, chalk in the air, and a door in the wall where the blackboard was.',
+    starts: { party: [[4, 9, 6, 4]], foes: [[8, 1, 6, 3]] },
+    map: [
+      '....................', '....................', '....................', '....................', '....................', '....................', '....................',
+      '....................', '....................', '....................', '....................', '....................', '....................', '....................',
+    ],
+    props: [
+      at('rift', 10, 0), at('table-bare', 13, 2, 1), at('shelves', 1, 0), at('shelves', 2, 0), at('shelves', 17, 0), at('candles', 7, 1), at('bench', 4, 6), at('bench', 6, 6), at('bench', 8, 6), at('bench', 12, 6), at('bench', 14, 6), at('bench', 16, 6), at('bench', 3, 8), at('bench', 5, 8), at('bench', 13, 8), at('bench', 15, 8), at('bench', 17, 8),
+      at('lamp', 0, 4), at('lamp', 19, 4), at('chair', 15, 1, 3), at('trunk', 18, 12), at('box', 0, 13), at('armchair', 1, 11), at('barrel', 19, 13),
+    ],
+    lamps: [lamp(10.5, 1, '#c05cff', 2.4, 1.8), lamp(0.5, 4.5, '#ffb866', 2.6, 1.2), lamp(19.5, 4.5, '#ffb866', 2.6, 1.2), lamp(9.5, 9, '#ffc98a', 4)],
+  },
 };
 
 const TERRAIN: Record<string, Terrain> = { ',': 'rubble', '"': 'undergrowth', '~': 'water' };
