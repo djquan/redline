@@ -5,7 +5,7 @@ import { mutiny } from './city';
 import { DENISE, DREG, HESSA, HOB, MOTORMAN, RAY, VANE, VELL, VOICE, as, battle, chorus, crowd, only, spoken } from './people';
 import { MATES, type Mate, type World, firstName } from './world';
 
-const LAST_CREW: Cast[] = [{ id: 'wight', ...DRIVER, hp: 28 }, { id: 'skeleton-guard' }, { id: 'zombie-shambler', round: 2 }, { id: 'zombie-shambler', round: 3 }];
+const LAST_CREW: Cast[] = [{ id: 'wight', ...DRIVER, feats: [...DRIVER.feats, 'timetable'], hp: 20 }, { id: 'skeleton-guard' }, { id: 'zombie-shambler', round: 3 }];
 const PLATFORM: Cast[] = [{ id: 'ruffian-foe', name: DENISE.name, look: DENISE.look, hp: 27 }, { id: 'cultist', hp: 13, name: 'Somebody’s father', look: VANE.look }, { id: 'cultist', hp: 13, name: 'A nurse, still in scrubs', look: { ...DENISE.look, cloth: '#3f8f8a' } }];
 const MARCUS: Speaker = { name: 'Marcus Okafor', look: { ...DENISE.look, hair: '#17130f', cloth: '#8a8f99', features: ['glow'] } };
 const ghost = (who: Required<Speaker>): Speaker => ({ name: who.name, look: { ...who.look, features: [...who.look.features, 'glow'] } });
@@ -24,7 +24,8 @@ export const LAST_TRAIN: Chapter = {
     await d.crowd(crowd(14, [9, 9, 12, 5], { x: 6, y: 9 }));
     await d.look({ x: 11, y: 10 }, 1.2);
     await d.say(null, 'The same platform. The lights at the edge are blinking, all of them together, the way they do when something’s coming.', 'There are people here now. Forty or fifty, with blankets and dogs. Denise has brought them down, because it’s the only place in the city where the lights are on.');
-    await d.say(DENISE, `I heard about M Street. It was on the radio. ${w.has('street-names') ? 'They said there was somebody walking around asking people their names.' : w.has('stood-aside') ? 'They said somebody just stood there. I keep hoping they meant somebody else.' : w.has('street-blood') ? 'They said there were two of them doing it. They said one of them came up out of my station.' : w.dead('vane') ? 'They said it’s over. They said the lady in charge is lying in the road, and nobody will let anybody move her.' : 'Somebody was singing. I figured that had to be you people.'}`);
+    await d.say(DENISE, `I heard about M Street. It was on the radio. ${w.has('street-names') ? 'They said there was somebody walking around asking people their names.' : w.has('stood-aside') ? 'They said somebody just stood there. I keep hoping they meant somebody else.' : w.has('street-blood') ? 'They said there were two of them doing it. They said one of them came up out of my station.' : w.dead('vane') ? 'They said it’s over. They said the lady in charge is lying in the road, and nobody will let anybody move her.' : w.ours('fizzwick') ? 'They said nobody got shot, and there was singing. I figured that had to be you people.' : 'They said somebody talked a whole army into putting its bows down, and then they all had a beer. I figured that had to be you people.'}`);
+    if (MATES.some((m) => w.has(`paid-${m}`))) await d.say(DENISE, 'There’s a kid down here keeps asking what happened to your friend. I told her they went on ahead. You want to tell her something different, you go and do it.');
     if (w.has('denise-trusts')) await placed(d, w);
     if (!w.has('hands')) { w.flag('hands'); await d.say(DENISE, 'You want to know why I yell about the doors? Because it works. One hand, I can close on. Four, I’ve got to call somebody. It’s a heavy door, but it’s only a door.'); }
     if (w.has('riders-saved')) await d.say(RAY, 'That’s my train. That is not my schedule.');
@@ -46,10 +47,10 @@ export const LAST_TRAIN: Chapter = {
     ]);
     const eased = (c.id === 'keys' && !keeper) || !!c.passed;
     if (c.id === 'keys' && keeper) await d.say(MOTORMAN, 'That isn’t the same.');
-    if (eased) { await d.say(MOTORMAN, c.id === 'keys' ? 'Relieved. He got relieved. They said that was going to happen.' : c.id === 'tired' ? 'Sit down. There aren’t any... no. There are nineteen. I’ve never been allowed one.' : 'It says... it says “stand clear.” It says it over and over. I’d always taken that for the rule.'); await d.say(null, 'His hands are shaking. They go to the lever anyway, all by themselves, as they have every night since before you were born.'); await d.say(MOTORMAN, 'I can’t stop it. I don’t know how to stop. You’ll have to make me.'); }
+    if (eased) { await d.say(MOTORMAN, c.id === 'keys' ? 'Relieved. He got relieved. They said that was going to happen.' : c.id === 'tired' ? 'Sit down. There aren’t any... no. There are nineteen. I’ve never been allowed one.' : 'It says... it says “stand clear.” It says it over and over. I’d always taken that for the rule.'); await d.say(null, 'His hands are shaking. They go to the lever anyway, all by themselves, as they have every night since before you were born.'); await d.say(MOTORMAN, 'I can’t stop it. I don’t know how to stop. You’ll have to make me. I won’t get up twice, if you do.'); }
     else if (c.id !== 'badge') await d.say(MOTORMAN, 'It’s leaving. It always leaves. Stand clear of the doors.');
     if (c.id === 'badge') { w.did('You told the Motorman that it was his turn.'); await d.say(null, 'He looks down at it for so long that the lights start to dim. He puts one finger on it, to see if it comes off.'); await d.say(MOTORMAN, 'They said somebody would bring it. They said, any night now. I’d stopped looking at people’s hands.'); await d.say(null, 'Behind him, the skeleton with the ticket punch sits down on the step, and the two passengers holding the rail let go of it.'); }
-    else await battle(d, w, eased ? LAST_CREW.slice(0, -1) : LAST_CREW, { kind: 'leader', id: 'foe-0' });
+    else await battle(d, w, eased ? [{ ...LAST_CREW[0]!, feats: DRIVER.feats }, ...LAST_CREW.slice(1)] : LAST_CREW, { kind: 'leader', id: 'foe-0' });
     await d.say(null, 'The Motorman sits down on the edge of the platform with his cap in his lap. He looks at his hands, which have stopped.');
     await d.say(MOTORMAN, 'It’ll go again in a minute, with me or without me. Go on and look, if you’re going to. They’ll be so glad to have somebody to talk to.');
     await d.roam([{ id: 'board', label: 'Step aboard', at: { x: 12, y: 4 } }]);
@@ -95,6 +96,7 @@ async function fillIt(d: Director, w: World) {
 /** Anybody riding whom you or your friends would know. */
 async function faces(d: Director, w: World) {
   if (w.along('brannoch')) {
+    w.flag('goodbye');
     await d.say(null, 'There’s a flash of red halfway down the car. Brannoch makes a sound you’ve never heard anyone make, and people who have been standing for ninety years move aside to let him by.');
     if (w.has('hessa-met')) { await d.say(HESSA, 'Twice in a week! You’ll wear me out. And you’ve found your coat.'); await d.say(as('brannoch'), 'I drank the other cup. It was cold.'); }
     else { await d.say(HESSA, 'You’ve got thin. Who’s been feeding you? You’ve been feeding yourself.'); await d.say(as('brannoch'), 'I’ve saved up a few things to tell you.'); }
@@ -164,6 +166,12 @@ export const DOORS: Chapter = {
   },
 };
 
+/** How each of them keeps you from leaving with the dead. */
+const STAY: Record<Mate, string> = {
+  maren: 'says “No,” in the voice that used to move a whole gatehouse, and nothing in you dares', brannoch: 'is telling you about the goat, from the beginning, and it would be rude to go before the end',
+  grukka: 'doesn’t say a word, and doesn’t let go, and she’s never once lost hold of anything she meant to keep', pip: 'he’s the best there is at not giving things back',
+  fizzwick: 'is talking, and talking, and doesn’t stop for long enough to let you leave', ilyrene: 'is counting your fingers out loud, and every time she gets to five she starts again',
+};
 const LOVE: Record<Mate, string> = {
   maren: 'I said I wouldn’t drop it with you on the wrong side. I meant it. Whatever you’re about to do, I’m standing here.', brannoch: 'I’ve said goodbye once today already, and I found out that it can be done. Don’t you dare make me good at it.',
   grukka: 'I can hear your heart. I’ve been listening for it for days. Don’t you waste it.', pip: 'I’ve got your sleeve. I did say. You didn’t feel it, did you?',
@@ -210,7 +218,7 @@ const ENDS: Record<End, Chapter['play']> = {
     await d.say(VOICE, 'This is the end of the line. All passengers must leave the train.', 'I’ve always wanted to say that.');
     await d.say(null, 'Then there isn’t a train. There are tracks with nothing on them. In the sky over the Mall there’s only sky. Whatever was on the wrong side when the music stopped will have to make the best of where it is.');
     const love = w.sweetheart, kept = love || w.trusts('fizzwick');
-    await d.say(null, kept ? `You were a passenger, so you ought to go with them. You can feel yourself starting to. But ${firstName(love ?? 'fizzwick')} has got hold of your sleeve, and is talking, and talking, and doesn’t stop for long enough to let you leave.` : 'You were a passenger. You feel it on the last note, a kind of loosening. It isn’t bad. It’s like remembering that you left the door unlocked, and then that it doesn’t matter.');
+    await d.say(null, kept ? `You were a passenger, so you ought to go with them. You can feel yourself starting to. But ${firstName(love ?? 'fizzwick')} has got hold of your sleeve, and ${STAY[love ?? 'fizzwick']}.` : 'You were a passenger. You feel it on the last note, a kind of loosening. It isn’t bad. It’s like remembering that you left the door unlocked, and then that it doesn’t matter.');
   },
   async dean(d) {
     await d.say({ ...VELL, name: 'Osric Vell' }, 'I’ll want the lights up. I can’t lecture in the dark.');
@@ -243,7 +251,7 @@ async function epilogue(d: Director, w: World, end: End) {
   else if (m('maren') === 'gone') told.push('Maren went back to the bridge. She had the gate taken off its hinges, and she stands there at night with a lamp.');
   else if (m('maren') !== 'unmet') told.push(w.has('bridge-told') ? 'Maren had thirty-one names cut into the bridge, and her own at the bottom, as the one who gave the order. She sleeps now. Mostly.' : 'Maren got another medal for it. She keeps it in the same drawer as the first one, face down.');
   if (m('brannoch') === 'dead') told.push('The forge at Tollgate is cold. There’s a red scarf tied to the door, and it isn’t ever the same one.');
-  else if (m('brannoch') !== 'unmet') told.push(m('brannoch') === 'gone' ? 'Brannoch Emberhand still lays out two cups. The Warden who came back drinks from the second one, and last week he said a third word.' : end === 'dark' ? 'Brannoch goes down to the tunnel on feast days and talks to the wall. He tells it about the goat.' : love === 'brannoch' ? 'Brannoch still lays out two cups. They’re both in use.' : 'Brannoch only lays out the one cup now. He says she told him to. He says she was quite firm.');
+  else if (m('brannoch') !== 'unmet') told.push(m('brannoch') === 'gone' ? 'Brannoch Emberhand still lays out two cups. The Warden who came back drinks from the second one, and last week he said a third word.' : end === 'dark' ? 'Brannoch goes down to the tunnel on feast days and talks to the wall. He tells it about the goat.' : love === 'brannoch' ? 'Brannoch still lays out two cups. They’re both in use.' : w.has('goodbye') || w.has('hessa-met') ? 'Brannoch only lays out the one cup now. He says she told him to. He says she was quite firm.' : 'Brannoch still lays out two cups. He heard that she was on that train. He says he’d only have held everybody up.');
   if (m('grukka') === 'dead') told.push(w.has('vreka-park') ? 'There’s an orc with one good leg who sits on a bench in Rock Creek Park. She’s keeping the other half of it for her sister. Nobody has liked to tell her.' : 'Grukka’s people sent somebody down to ask how she died. They were told that it was quick. They could tell it was a lie from the footprints.');
   else if (m('grukka') === 'gone') told.push('Nobody has seen Grukka. That’s how you know that she’s fine.');
   else if (m('grukka') !== 'unmet') told.push(w.has('vreka-home') ? 'Grukka went home to see her sister, who’s sitting in the old man’s chair. There isn’t a list. They’re hungry sometimes. They’re all hungry together.' : end === 'dark' ? 'Grukka went home the long way, on foot. She says that the woods are quieter than they were.' : w.has('vreka-park') ? 'Grukka and her sister hunt in a place called Rock Creek Park. They’ve got a bench. Nobody else sits on it, and nobody has ever had to be told.' : `Grukka hunts in a place called Rock Creek Park, and has views about the deer.${gone ? ' She says there are no tracks like yours anywhere, and she always looks.' : ''}`);

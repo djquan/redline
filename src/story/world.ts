@@ -103,7 +103,8 @@ export class World {
     this.tale.level++;
   }
 
-  join(m: Mate) { this.bond(m).standing = this.beside.length < ALONG ? 'along' : 'camp'; this.tell(`${firstName(m)} ${this.along(m) ? 'joins you' : 'will wait for you at camp'}.`); }
+  /** Somebody new, beside you if there's room. */
+  join(m: Mate) { this.bond(m).standing = this.beside.length < ALONG ? 'along' : 'camp'; if (this.along(m)) this.tell(`${firstName(m)} joins you.`); }
   muster(who: Mate[]) { for (const m of this.mates) this.bond(m).standing = who.slice(0, ALONG).includes(m) ? 'along' : 'camp'; }
   part(m: Mate, how: 'gone' | 'dead') { const b = this.bond(m); b.standing = how; if (b.heart !== 'none') b.heart = 'over'; this.tell(`${firstName(m)} is ${how}.`); }
 

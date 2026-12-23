@@ -32,7 +32,39 @@ describe('Final Spite', () => {
       expect(drive(e.harm(wight!, [{ amount: 500, type: 'bludgeoning', label: 'test' }], boss!)).events.some((x) => x.t === 'swing')).toBe(false);
     }
   });
+  test('beats the party even when it takes the last hero with it', () => {
+    const outcomes = new Set<string>();
+    for (let seed = 1; seed <= 200; seed++) {
+      const [maren, wight] = [hero('maren'), foe('wight')], e = arena([[maren, 5, 5], [wight, 5, 6]], new SeededRng(seed));
+      Object.assign(maren, { hp: 1, wounded: 3, heroPoints: 0 });
+      drive(e.harm(wight, [{ amount: 500, type: 'slashing', label: 'test' }], maren), () => false);
+      expect(e.winner).toBe('party');
+      outcomes.add(maren.dead ? 'fell' : 'stood');
+    }
+    expect(outcomes).toEqual(new Set(['fell', 'stood']));
+  });
   test('needs somebody in reach', () => expect(kill(1, 12).events.some((x) => x.t === 'swing')).toBe(false));
+});
+
+describe('It Always Leaves', () => {
+  const floor = (feats: string[]) => {
+    const maren = hero('maren'), [boss] = spawnGroup([{ id: 'wight', name: 'The Motorman', hp: 28, feats }]), e = arena([[maren, 5, 5], [boss!, 12, 5]], new SeededRng(3));
+    Object.assign(e, { goal: { kind: 'leader', id: boss!.id } });
+    drive(e.afflict(boss!, 'frightened', 2, maren));
+    const drop = () => drive(e.harm(boss!, [{ amount: 500, type: 'slashing', label: 'test' }], maren), () => false);
+    return { e, boss: boss!, drop };
+  };
+  test('gets the Motorman up once at half, clear-headed, with the trains running closer together', () => {
+    const { e, boss, drop } = floor(['conducts', 'timetable']);
+    drop();
+    expect([boss.hp, boss.dead, e.winner]).toEqual([14, false, undefined]);
+    expect(boss.effects).toEqual([]);
+    expect(boss.feats.has('nonstop')).toBe(true);
+    drop();
+    expect([boss.dead, e.winner]).toEqual([true, 'party']);
+  });
+  test('is gone once he has been talked round', () => { const { e, drop } = floor(['conducts']); drop(); expect(e.winner).toBe('party'); });
+  test('is explained to the player', () => expect(FOE_TRAITS.timetable).toBeTruthy());
 });
 
 test('hunting prey leaves a waiting Hero Point alone', () => {

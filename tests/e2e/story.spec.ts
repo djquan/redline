@@ -55,6 +55,20 @@ test('somebody who joins in the tavern walks out of it with you', async ({ page 
   expect(await page.evaluate(() => [window.redline.heroes.map((c) => c.id).at(-1), window.redline.heroes.length, window.redline.stage.units.has('maren')])).toEqual(['maren', 2, true]);
 });
 
+test('a fourth friend means choosing who waits at camp', async ({ page }) => {
+  await openStory(page, STORY[0]!.id, tale(['maren', 'brannoch', 'grukka']));
+  const bench = page.getByRole('dialog', { name: 'Who’s coming with you?' });
+  await tell(page, [/under a table/, /Keep it\./, /You’re hired/], async () => (await bench.count()) > 0);
+  await expect(bench.locator('[aria-pressed=true]')).toHaveCount(3);
+  await bench.locator('[data-mate=grukka]').click();
+  await bench.locator('[data-mate=pip]').click();
+  await bench.getByRole('button', { name: 'Go with 3' }).click();
+  await expect(page.locator('.dialogue')).toContainText('In front!', slow);
+  await expect(page.locator('.dialogue')).toContainText('Grukka will wait for you at camp.');
+  await tell(page, [], async () => (await page.locator('.marker:visible').count()) > 0);
+  expect(await page.evaluate(() => window.redline.heroes.map((c) => c.id))).toEqual(['you', 'maren', 'brannoch', 'pip']);
+});
+
 test('friends can turn on you, and the fight is with them', async ({ page }) => {
   await openStory(page, 'street', tale(['maren', 'pip', 'fizzwick'], (w) => { w.flag('seats'); w.flag('cause'); }));
   await tell(page, [/Stand aside/, /still seats/], async () => (await page.locator('.end:visible').count()) > 0);

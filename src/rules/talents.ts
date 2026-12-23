@@ -39,8 +39,9 @@ export function talentsFor(b: Build, boons: string[] = []): Talent[] {
   const general = GENERAL_FEATS.filter((f) => !useless(f.id)).map((f) => ({ id: f.id, name: f.name, text: f.desc }));
   if (level === 3) return [...(trainedSkills(b).includes('medicine') && !has('battle-medicine') ? [BATTLE_MEDICINE] : []), ...general];
   const own = LEARNABLE.filter((t) => t.level <= level && t.classes.includes(b.cls) && !has(t.id) && (t.fits?.(c) ?? true)).sort((x, y) => y.level - x.level);
-  const first = cls.feats.filter((f) => !has(f.id) && (!f.needs || f.needs === `font-${b.font}`) && !idleFeats({ ...b, classFeats: [f.id] }).length);
-  const offers = [...own.map(({ id, name, text }) => ({ id, name, text })), ...first.map((f) => ({ id: f.id, name: f.name, text: f.desc }))];
+  const other = (id: string) => idleFeats({ ...b, altHands: undefined, classFeats: [id] })[0]?.needs;
+  const first = cls.feats.filter((f) => !has(f.id) && (!f.needs || f.needs === `font-${b.font}`) && !idleFeats({ ...b, classFeats: [f.id] }).length).sort((x, y) => Number(!!other(x.id)) - Number(!!other(y.id)));
+  const offers = [...own.map(({ id, name, text }) => ({ id, name, text })), ...first.map((f) => ({ id: f.id, name: f.name, text: other(f.id) ? `${f.desc} Needs ${other(f.id)}, so swap weapons first.` : f.desc }))];
   return [...offers, ...general.slice(0, Math.max(0, CHOICES - offers.length))];
 }
 

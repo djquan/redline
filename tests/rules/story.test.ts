@@ -66,6 +66,25 @@ describe('the story', () => {
     expect(Math.max(...all.map((r) => r.fights.filter((f) => f.chapter === 'local').length))).toBe(2);
   }, 60_000);
 
+  test('paying with a friend leaves a gap at the fire, and the street remembers who you spared', async () => {
+    const all = (await Promise.all(LEANS.map(([, lean, luck]) => every(150, lean, luck)))).flat(), says = (r: (typeof all)[0], line: RegExp) => r.lines.some((l) => line.test(l));
+    const gaps = /lying face down by the fire|put out two cups, from habit|how she did it|checking their pockets|asked him for that|top page says “Method,”/;
+    const paid = all.filter((r) => r.tale.flags.some((f) => f.startsWith('paid-')));
+    expect(paid.length).toBeGreaterThan(0);
+    expect(all.filter((r) => says(r, gaps)).length).toBe(paid.length);
+    expect(paid.every((r) => says(r, gaps) && says(r, /what happened to your friend/))).toBe(true);
+    for (const [line, flag] of [[/and he put it down\. I’ve only had a month/, 'vell-spared'], [/I had four, too\./, 'riders-saved']] as const) {
+      const heard = all.filter((r) => says(r, line));
+      expect(heard.length, flag).toBeGreaterThan(0);
+      for (const r of heard) { expect(r.tale.flags).toContain(flag); expect(r.tale.flags).toContain('street-peace'); }
+    }
+  }, 60_000);
+
+  test('somebody you passed over can still turn your head, and it costs you the one you chose', async () => {
+    const all = (await Promise.all(LEANS.map(([, lean, luck]) => every(150, lean, luck)))).flat();
+    expect(all.some((r) => r.lines.some((l) => l.includes('Neither of you says the name.')) && r.tale.deeds.some((x) => /^You left \w+ for \w+\.$/.test(x)))).toBe(true);
+  }, 60_000);
+
   test('the man who got off comes back to hold the door', () => {
     const w = new World(newTale(PREMADES[0]!)), before = hands(w);
     w.flag('alighted');

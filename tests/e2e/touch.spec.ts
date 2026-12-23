@@ -55,6 +55,8 @@ for (const [name, [width, height]] of Object.entries(SCREENS)) {
       await through();
       await page.locator('.marker').first().waitFor(ends);
       expect(await page.locator('.marker').count()).toBe(8);
+      const boxes = await page.locator('.marker').evaluateAll((els) => els.map((e) => { const { left, right, top, bottom } = e.getBoundingClientRect(); return { left, right, top, bottom, name: e.textContent }; }));
+      expect(boxes.flatMap((a, i) => boxes.slice(i + 1).flatMap((b) => (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom ? [`${a.name} over ${b.name}`] : [])))).toEqual([]);
       const visit = async (who: string) => { await page.evaluate((w) => [...document.querySelectorAll<HTMLElement>('.marker')].find((m) => m.textContent!.includes(w))!.click(), who); await talk.waitFor(ends); await through(); };
       await visit('Pip');
       await visit('carriage');
@@ -67,6 +69,8 @@ for (const [name, [width, height]] of Object.entries(SCREENS)) {
       await expect(page.locator('.story-so-far [data-mate]')).toHaveCount(6);
       await page.getByRole('button', { name: 'Close' }).tap();
       await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.marker')].at(-1)!.click());
+      await expect(talk).toContainText('Some of the others are still up', ends);
+      await talk.locator('.choices button', { hasText: 'Lie down' }).tap();
       await talk.waitFor(ends);
       await through();
       const growth = page.getByRole('dialog', { name: 'Next level' });

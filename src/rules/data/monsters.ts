@@ -65,6 +65,7 @@ export const MONSTERS: Record<string, MonsterDef> = Object.fromEntries(([
 export const FOE_TRAITS: Record<string, [name: string, text: string]> = {
   conducts: ['Stand Clear', 'Lights up a lane, and on its next turn a train comes down it. Anyone still in the lane takes 2d8. A Reflex save halves it, a critical success avoids it, and a critical failure doubles it.'],
   nonstop: ['Non-Stop Service', 'As soon as one train has gone through, it calls the next.'],
+  timetable: ['It Always Leaves', 'The first time it would drop, it gets up at half its Hit Points, shakes off what was done to it, and runs its trains without a gap.'],
   'reactive-strike': ['Reactive Strike', 'Once a round, strikes someone in reach who moves, shoots, casts, or stands up. Step to get away safely.'],
   'pack-attack': ['Pack Attack', '+1d4 damage when two of its friends are next to the target.'],
   'sneak-attack': ['Sneak Attack', '+1d6 damage to anyone off-guard.'],

@@ -80,20 +80,45 @@ async function partings(d: Director, w: World) {
   }
 }
 
+const EMPTY: Record<Mate, string> = {
+  maren: 'There’s a shield lying face down by the fire. Nobody wants to be the one who picks it up.', brannoch: 'Somebody has put out two cups, from habit, and there’s nobody left whose habit it was.',
+  grukka: 'There’s a stew on. It’s burnt. None of you knows how she did it.', pip: 'Everybody still has everything they came with. People keep checking their pockets, and looking sorry.',
+  fizzwick: 'It’s quiet. You’d all asked him for that, at one time or another.', ilyrene: 'Her notes are stacked under a stone. The top page says “Method,” and there’s a coffee ring on it, still wet.',
+};
+/** The others have had time to think about what they saw. */
+async function shadow(d: Director, w: World, night: number) {
+  const paid = MATES.find((m) => w.has(`paid-${m}`));
+  if (night === 1 && paid) {
+    await d.say(null, EMPTY[paid]);
+    await chorus(d, w, { maren: 'I’ll take first watch. I’ll take all of them. I want to know where you are.', brannoch: `I said a few words for ${firstName(paid)}. I’d have liked to have had something to bury.`, pip: 'I’m sleeping over there. It isn’t personal. It’s a bit personal.', grukka: 'I’ve hidden the food. You’ll get yours. I’ll be handing it to you.', fizzwick: 'I’m not singing tonight. Don’t ask me.', ilyrene: 'I’ve been trying to work out what I’d have needed to be worth, for you to point at somebody else.' });
+  }
+  if (night === 2 && (w.has('street-names') || w.has('stood-aside') || w.has('street-blood'))) await chorus(d, w, w.has('street-names')
+    ? { maren: 'You asked them their names. I never did that. I don’t know if it’s better.', brannoch: 'I’ve been saying them over. I’ve got as far as Rosa, and I keep having to start again.', grukka: 'You looked at every one. Good. If you’d looked away, I’d have gone.', pip: 'She showed you how the rake works. I keep thinking about that rake.', fizzwick: 'Whitlock with an H. I’ve put the H in.', ilyrene: 'We’re very close to the number. I’d like somebody to stop me finding that satisfying.' }
+    : w.has('stood-aside') ? { maren: 'You had your sword on. You stood there with your sword on.', brannoch: 'I went back down after and closed their eyes. Somebody should have.', grukka: 'You don’t watch a thing like that. You’re in it or you stop it.', pip: 'I’d have liked you to do something. I don’t even mind what.', fizzwick: 'There’s no part in the song for somebody who just stood there. I’ve looked.', ilyrene: 'It’s a curious position, isn’t it. Not wanting to have an opinion.' }
+      : { maren: 'I keep hearing her tell the captain to get behind the car.', brannoch: 'I’ve washed my hammer three times.', grukka: 'We hunted people who’d nowhere to go. I’ll carry it. I won’t call it anything else.', pip: 'It was a golf club. He came at us with a golf club.', fizzwick: 'I’ve tried it in a major key. It’s worse.', ilyrene: 'The figures are improving. Listen to me. The figures.' });
+}
+
 async function camp(d: Director, w: World, night: 0 | 1 | 2, title: string, late: readonly Mate[] = []) {
   await d.scene('siding', 'night', true);
   await d.say(null, title);
   for (const m of late) await d.say(as(m), LATE[m]!);
   await partings(d, w);
+  await shadow(d, w, night);
   if (night === 1 && w.sparks.includes('pip') && w.sparks.includes('ilyrene')) { await d.say(as('pip'), 'Can I ask you something? Did you get told you were funny, too?'); await d.say(as('ilyrene'), 'I was told I was right. At some length. I see. This is a survey.'); }
   const talked = new Set<string>();
   for (;;) {
     const spot = await d.roam([
       ...w.mates.map((m) => ({ id: m, label: firstName(m), look: as(m).look, ...SPOTS[m], done: talked.has(m) })),
       ...(w.has('vell-spared') && !w.dead('vell') ? [{ id: 'vell', done: talked.has('vell'), label: 'Osric Vell', at: { x: 17, y: 11 }, look: VELL.look, facing: { x: 9, y: 7 } }] : []),
-      ...(w.has(`taxi-${night}`) || talked.has('taxi') ? [] : [{ id: 'taxi', label: 'The horseless carriage', at: { x: 17, y: 6 } }]), { id: 'rest', label: 'Lie down', at: { x: 5, y: 7 } },
+      ...(w.has(`taxi-${night}`) || talked.has('taxi') ? [] : [{ id: 'taxi', label: 'The horseless carriage', at: { x: 17, y: 6 } }]), { id: 'rest', label: 'Lie down', at: { x: 2, y: 8 } },
     ]);
-    if (spot === 'rest') break;
+    if (spot === 'rest') {
+      const waiting = w.mates.filter((m) => !talked.has(m));
+      if (!waiting.length) break;
+      const c = await d.choose(null, `${waiting.length === 1 ? `${firstName(waiting[0]!)} is` : waiting.length === 2 ? `${waiting.map(firstName).join(' and ')} are` : 'Some of the others are'} still up, and it’s a long way to morning.`, [{ id: 'stay', text: 'Sit up a while longer.' }, { id: 'sleep', text: 'Lie down.' }]);
+      if (c.id === 'sleep') break;
+      continue;
+    }
     talked.add(spot);
     if (spot === 'taxi') await taxi(d, w, night);
     else if (spot === 'vell') await vell(d, w, night);
@@ -154,6 +179,7 @@ export const SIDING: Record<'first' | 'second' | 'third', Chapter> = {
     async play(d, w) {
       await camp(d, w, 2, 'It’s the same fire. There are fewer trees than there were, and more platform.');
       for (const m of w.mates.filter((x) => w.trusts(x))) w.find(m, KEEPSAKES[m], BOONS[KEEPSAKES[m]]!.name);
+      if (w.mates.some((x) => w.trusts(x))) await d.say(null, 'In the morning some of them have hold of a thing they didn’t have last night, and won’t say where it was. The line keeps what people leave. Tonight it seems to be giving some of it back.');
       if (!w.has('hands') && w.ours('ilyrene')) { w.flag('hands'); await d.say(as('ilyrene'), 'One thing, before we go. The line only carries people nobody is holding on to. If somebody puts a hand in the door, and means it, it can’t close. It’ll want more than one hand. It’s a heavy door.'); }
       await away(d, w, w.mates.length ? 'You hear it a long way off. Everyone stands up at the same time, and nobody has said anything.' : 'You hear it a long way off. You stand up. The fire goes out on its own.');
     },

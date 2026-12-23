@@ -57,6 +57,12 @@ describe('what there is to learn', () => {
       }
     }
   });
+  test('a feat for the bow on your back comes after the ones for what’s in your hands, and says so', () => {
+    const offers = talentsFor({ ...build('grukka'), level: 3 }), shot = offers.findIndex((t) => t.id === 'hunted-shot');
+    expect(shot).toBeGreaterThan(0);
+    expect(offers[shot]!.text).toContain('Needs a bow, so swap weapons first.');
+    expect(offers.slice(0, shot).some((t) => t.text.includes('swap weapons'))).toBe(false);
+  });
   test('a companion who joins late has kept pace, and keeps what was picked for them', () => {
     const w = new World(newTale(build('ilyrene'))); w.join('maren');
     const pick = w.offers(buildOf('maren'))[1]!.id;

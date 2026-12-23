@@ -393,6 +393,15 @@ export class Encounter {
       yield this.float(c, 'Still up!', 'crit');
       return;
     }
+    if (has(c, 'timetable') && !c.used.has('timetable')) {
+      c.used.add('timetable');
+      c.hp = Math.ceil(c.maxHp / 2);
+      c.feats.add('nonstop');
+      c.effects = c.effects.filter((e) => e.good);
+      yield this.log(`${c.name} gets up, straightens the cap, and looks at the watch`, 'bad');
+      yield this.float(c, 'Still on time', 'crit');
+      return;
+    }
     this.releaseBy(c);
     if (!isHero(c)) {
       if (has(c, 'final-spite') && by && by.side !== c.side && this.inReach(c, by, 5)) {
@@ -483,11 +492,13 @@ export class Encounter {
     }
   }
 
+  /** A foe that takes the last hero down with it has still lost. */
   checkOver() {
     if (this.winner) return;
     const { goal } = this;
-    if (!this.creatures.some((c) => isHero(c) && alive(c)) || (goal.kind === 'hold' && goal.guard && !alive(this.get(goal.guard)))) this.winner = 'foe';
+    if (goal.kind === 'hold' && goal.guard && !alive(this.get(goal.guard))) this.winner = 'foe';
     else if (this.broken()) this.winner = 'party';
+    else if (!this.creatures.some((c) => isHero(c) && alive(c))) this.winner = 'foe';
   }
 
   // ---- strikes ----

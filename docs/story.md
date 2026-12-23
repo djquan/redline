@@ -29,7 +29,7 @@ Anybody living who dies near the line takes one, whoever killed them and why. Un
 
 ## You and six others
 
-You build one hero. The six premade heroes are companions, each with a secret, and up to three come along at a time. The rest wait at the Siding, the camp between stops.
+You build one hero. The six premade heroes are companions, each with a secret, and up to three come along at a time. A fourth opens the choice of who waits. The rest wait at the Siding, the camp between stops.
 
 | Who | Joins | What they aren't saying |
 | --- | --- | --- |
@@ -45,8 +45,9 @@ You build one hero. The six premade heroes are companions, each with a secret, a
 `World` in `src/story/world.ts` holds all of it, and nothing else does.
 
 - **Regard**, for each companion. High enough and they hold the doors. Low enough and they leave, or come for you.
-- **Heart**, for each companion: nothing, a spark, together, or over. Love scenes fade to black.
+- **Heart**, for each companion: nothing, a spark, together, or over. Love scenes fade to black. Whoever you passed over may be asked again at the last camp, and that ends what you had.
 - **Standing**: not met, along, at camp, gone, or dead. Dead is dead.
+- **Losses.** At the next camp the others talk about a friend you paid the toll with, and about how M Street went.
 - **Slain**: everyone with a name you killed. A chapter has to work without them.
 - **Seats**: how many of the nineteen are still empty.
 - **Cause**: whether you have agreed to fill the train.
@@ -63,7 +64,7 @@ You build one hero. The six premade heroes are companions, each with a secret, a
 6. **The Mall.** The Tollkeeper takes silver, a relief, a fight, or one of your friends. He won't take yours. You've paid.
 7. **The Siding.** Second camp. The truth about you, and about the bridge. Level 3.
 8. **Local Service.** The train makes local stops, at places where somebody was left behind. You get two of up to four: the bridge the night the gate fell, the coronation, the river where Grukka stopped looking, and the lecture where Ilyrene opened a door. What happened there can't be changed, but you may turn out to have been part of it. Nobody who dies there takes a seat. The stops you skip have a cost.
-9. **M Street.** Two crowds, one street, and whatever you did to the people who could have calmed them.
+9. **M Street.** Two crowds, one street, and whatever you did to the people who could have calmed them. Talking works in two steps. Saving the Dean or the riders gives you an answer to the second, and failing it still sends the warden home.
 10. **The Siding.** Third camp, and the last night. Level 4.
 11. **The Last Train.** Denise works out where she knows you from. The Motorman is driving.
 12. **The doors.** Hessa knows Maren's voice, and Brannoch asks how long you've known. Then: who runs the line, whether the worlds part, and how many hands are on the door.

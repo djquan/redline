@@ -26,7 +26,15 @@ const PASSED_OVER: Record<Mate, string> = {
   fizzwick: 'I’d a whole verse about your eyes. It’s all right. I’ve changed it to a horse.',
   ilyrene: 'I’d started a page about you. I’ve used the back of it for something else.',
 };
-export async function passedOver(d: Director, w: World, m: Mate) { if (w.has(`passed-over-${m}`)) { w.unflag(`passed-over-${m}`); await d.say(as(m), PASSED_OVER[m]); } }
+export async function passedOver(d: Director, w: World, m: Mate) {
+  if (!w.has(`passed-over-${m}`)) return;
+  w.unflag(`passed-over-${m}`);
+  if (w.bond(m).regard < 3 || !w.sweetheart) { await d.say(as(m), PASSED_OVER[m]); return; }
+  const c = await d.choose(as(m), PASSED_OVER[m], [{ id: 'sorry', text: 'I should have told you myself. I’m sorry.' }, { id: 'flirt', text: 'What if I chose too fast?', tone: 'flirt' }]);
+  if (c.id === 'sorry') { w.regard(m, 1); return; }
+  w.heart(m, 'spark');
+  await d.say(null, `${firstName(m)} looks past you, across the fire, to where ${firstName(w.sweetheart)} is pretending to be busy with a strap. Neither of you says the name.`);
+}
 
 /** Two people become one. If there was already somebody, they get told first, or this stops here. Says whether it happened. */
 export async function together(d: Director, w: World, m: Mate): Promise<boolean> {

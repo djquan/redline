@@ -6,7 +6,7 @@ import type { Pt } from '../rules/grid';
 import type { Goal } from '../rules/encounter';
 import type { Cast } from '../rules/monster';
 import type { Bystander, Choice, Director, Fought, Speaker } from './director';
-import { type Mate, type World, buildOf } from './world';
+import { type Mate, type World, buildOf, firstName } from './world';
 
 const look = (o: Partial<Look> & Pick<Look, 'body'>): Look => ({ skin: SKINS[1]!, hair: HAIRS[1]!, cloth: CLOTHS[7]!, accent: CLOTHS[8]!, scale: 1, headgear: false, cape: false, features: [], ...o });
 type Person = Required<Speaker>;
@@ -46,6 +46,15 @@ export async function battle(d: Director, w: World, foes: Cast[], goal?: Goal, t
 /** Whoever is beside you has something to say, up to `most` of them, in the order given. */
 export async function chorus(d: Director, w: World, lines: Partial<Record<Mate, string>>, most = 2) {
   for (const m of (Object.keys(lines) as Mate[]).filter((x) => w.along(x)).slice(0, most)) await d.say(as(m), lines[m]!);
+}
+
+/** Somebody new. If there isn't room for them beside you, you say who waits at camp. */
+export async function recruit(d: Director, w: World, m: Mate) {
+  w.join(m);
+  if (w.along(m)) return;
+  w.muster(await d.muster());
+  w.tell(`${w.mates.filter((x) => !w.along(x)).map(firstName).join(' and ')} will wait for you at camp.`);
+  await d.gather();
 }
 
 const NUMBERS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];

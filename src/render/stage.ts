@@ -234,6 +234,21 @@ export class Stage {
     const el = document.createElement('button'); el.className = 'marker'; el.textContent = label; el.addEventListener('click', onClick);
     this.overlay.append(el); this.markers.push({ el, at: cellCenter(pos, height) });
   }
+  /** Keeps every label on screen and off the others, moving the farther one up. */
+  private pin() {
+    const { clientWidth: w, clientHeight: h } = this.host, placed: { x: number; y: number; half: number; tall: number }[] = [];
+    const spots = this.markers.map(({ el, at }) => {
+      const p = this.project(at.clone()), half = el.offsetWidth / 2 + 14, x = Math.max(half, Math.min(w - half, p.x)), y = Math.max(76, Math.min(h - 20, p.y));
+      return { el, p, x, y, half, tall: el.offsetHeight + 6, away: x !== p.x || y !== p.y };
+    }).sort((a, b) => b.y - a.y);
+    for (const s of spots) {
+      for (let hit; (hit = placed.find((o) => Math.abs(o.x - s.x) < o.half + s.half - 24 && s.y > o.y - o.tall && s.y - s.tall < o.y));) s.y = hit.y - hit.tall;
+      placed.push(s);
+      s.el.classList.toggle('away', s.away);
+      s.el.style.setProperty('--way', `${Math.atan2(s.p.y - s.y, s.p.x - s.x).toFixed(2)}rad`);
+      s.el.style.transform = `translate(${s.x.toFixed(1)}px, ${s.y.toFixed(1)}px) translate(-50%, -100%)`;
+    }
+  }
   clearMarkers() { for (const m of this.markers) m.el.remove(); this.markers = []; }
 
   removeUnit(id: string) { const u = this.units.get(id); if (!u) return; u.actor.dispose(); u.plate.remove(); u.pointer.remove(); this.units.delete(id); }
@@ -563,7 +578,7 @@ export class Stage {
       u.plate.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px)`;
       if (u.side === 'foe') this.point(u);
     }
-    for (const m of this.markers) { const p = this.project(m.at.clone()), half = m.el.offsetWidth / 2 + 14, x = Math.max(half, Math.min(this.host.clientWidth - half, p.x)), y = Math.max(76, Math.min(this.host.clientHeight - 20, p.y)); m.el.classList.toggle('away', x !== p.x || y !== p.y); m.el.style.setProperty('--way', `${Math.atan2(p.y - y, p.x - x).toFixed(2)}rad`); m.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`; }
+    this.pin();
     this.wires.children.forEach((w, i) => { const glow = w.getObjectByName('glow') as THREE.Mesh<THREE.BufferGeometry, THREE.Material>; const spit = this.still.matches ? 0 : Math.max(0, Math.sin(t * 5 + i * 2) * Math.sin(t * 13 + i)); glow.material.opacity = 0.4 + spit * 0.4; w.getObjectByName('arcs')!.children.forEach((a, k) => { a.visible = this.still.matches ? k === 0 : Math.floor(t * 11 + i * 3) % 6 === k; }); });
     if (!this.still.matches) this.fires.children.forEach((f, i) => { if (f.name === 'tongue') f.scale.y = 0.8 + Math.sin(t * 11 + i * 1.9) * 0.3; });
     if (!this.still.matches) this.track.material.opacity = 0.28 + Math.sin(t * 5) * 0.1;

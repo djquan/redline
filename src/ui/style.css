@@ -181,6 +181,11 @@ button.waiting { width: 100%; background: none; border-color: transparent; } .wa
 .choices em { font: 700 13px var(--sign); color: var(--gold); }
 .choices .next { justify-self: end; font: 700 14px/1 var(--sign); }
 
+/* A panel with more to read below fades out at the bottom until you get there. */
+@property --more { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@keyframes more { 0%, 90% { --more: 56px; } 100% { --more: 0px; } }
+.dialogue { mask-image: linear-gradient(#000 calc(100% - var(--more)), #0003); animation: more linear; animation-timeline: scroll(self); }
+
 /* Party */
 .party-screen { padding: 28px 36px; overflow: auto; display: flex; flex-direction: column; gap: 22px; }
 .members { display: grid; grid-template-columns: repeat(4, minmax(210px, 1fr)); gap: 16px; }
