@@ -69,6 +69,7 @@ const bend = () => 0.9 + Math.random() * 0.2;
 /** Room tone: noise through a filter that drifts, plus an optional hum. */
 interface Air { low: number; drift: number; gain: number; hum?: [hz: number, gain: number] }
 const AIR: Record<string, Air> = {
+  siding: { low: 300, drift: 190, gain: 0.05, hum: [98, 0.02] }, carriage: { low: 210, drift: 90, gain: 0.08, hum: [60, 0.045] },
   tavern: { low: 420, drift: 160, gain: 0.05 }, crypt: { low: 190, drift: 70, gain: 0.09, hum: [55, 0.035] }, metro: { low: 260, drift: 60, gain: 0.07, hum: [120, 0.018] }, rift: { low: 320, drift: 210, gain: 0.07, hum: [73, 0.05] },
 };
 const OUTDOORS: Record<TimeOfDay, Air> = { day: { low: 620, drift: 260, gain: 0.05 }, dusk: { low: 480, drift: 220, gain: 0.05 }, night: { low: 340, drift: 180, gain: 0.05 } };

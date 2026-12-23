@@ -1,0 +1,50 @@
+import { CLOTHS, HAIRS, type Look, SKINS } from '../rules/look';
+import { MONSTER_LOOKS } from '../rules/data/monster-looks';
+import { SeededRng } from '../rules/core';
+import type { Pt } from '../rules/grid';
+import type { Goal } from '../rules/encounter';
+import type { Cast } from '../rules/monster';
+import type { Bystander, Choice, Director, Fought, Speaker } from './director';
+import { type Mate, type World, buildOf } from './world';
+
+const look = (o: Partial<Look> & Pick<Look, 'body'>): Look => ({ skin: SKINS[1]!, hair: HAIRS[1]!, cloth: CLOTHS[7]!, accent: CLOTHS[8]!, scale: 1, headgear: false, cape: false, features: [], ...o });
+type Person = Required<Speaker>;
+
+export const HOB: Person = { name: 'Hob Arden', look: look({ body: 'Rogue', skin: SKINS[1]!, hair: HAIRS[2]!, cloth: CLOTHS[2]!, accent: CLOTHS[1]!, features: ['beard'], scale: 0.98 }) };
+export const VANE: Person = { name: 'Warden Vane', look: look({ body: 'Knight', skin: SKINS[4]!, hair: HAIRS[5]!, cloth: CLOTHS[5]!, accent: CLOTHS[2]!, cape: true }) };
+export const DENISE: Person = { name: 'Denise Okafor', look: look({ body: 'Rogue', skin: SKINS[4]!, hair: HAIRS[0]!, cloth: '#2a3a5e', accent: '#bf0d3e', features: ['satchel'] }) };
+export const VELL: Person = { name: 'The Conductor', look: look({ body: 'Rogue_Hooded', skin: SKINS[0]!, cloth: '#7a1428', accent: '#e8c15a', cape: true, features: ['glow'] }) };
+export const KEEPER: Person = { name: 'The Tollkeeper', look: MONSTER_LOOKS.wight! };
+export const MOTORMAN: Person = { name: 'The Motorman', look: MONSTER_LOOKS.motorman! };
+export const HESSA: Person = { name: 'Hessa Emberhand', look: look({ body: 'Rogue', skin: '#a9b0b8', hair: HAIRS[2]!, cloth: CLOTHS[1]!, scale: 0.82, features: ['glow'] }) };
+export const RAY: Person = { name: 'Ray Castellano', look: look({ body: 'Barbarian', skin: SKINS[1]!, hair: HAIRS[5]!, cloth: '#2f3540', accent: '#d8b13a' }) };
+export const DREG: Person = { name: 'Dreg', look: MONSTER_LOOKS.goblin! };
+/** A crowd that always looks the same, so it's the same people when you come back. The dead are gray, and shine a little. */
+export function crowd(people: number, [x0, y0, w, h]: [number, number, number, number], facing: Pt, dead = false): Bystander[] {
+  const rng = new SeededRng(people * 31 + x0), any = <T>(from: readonly T[]) => from[Math.floor(rng.next() * from.length)]!, spots = Array.from({ length: w * h }, (_, i) => ({ x: x0 + (i % w), y: y0 + Math.floor(i / w), r: rng.next() }));
+  return spots.sort((a, b) => a.r - b.r).slice(0, people).map(({ x, y }) => ({ at: { x, y }, facing, look: look({ body: any(['Rogue', 'Barbarian', 'Mage', 'Rogue_Hooded']), skin: dead ? '#a9b0b8' : any(SKINS.slice(0, 6)), hair: any(HAIRS), cloth: dead ? any(['#5f6875', '#6b6478', '#59706f']) : any(CLOTHS), scale: 0.88 + rng.next() * 0.2, features: dead ? ['glow'] : [] }) }));
+}
+
+/** The line itself. Only you hear it. */
+export const VOICE: Speaker = { name: 'The voice overhead' };
+
+export const as = (m: Mate): Person => { const { name, look: l } = buildOf(m); return { name, look: l }; };
+
+/** People whose deaths matter later, by the name they fight under. */
+const REMEMBERED: Record<string, string> = { [VANE.name]: 'vane', [DENISE.name]: 'denise', [VELL.name]: 'vell', [KEEPER.name]: 'keeper', [RAY.name]: 'ray', [DREG.name]: 'dreg', Nettle: 'nettle' };
+
+/** A fight, and everything the world learns from it. */
+export async function battle(d: Director, w: World, foes: Cast[], goal?: Goal): Promise<Fought> {
+  const r = await d.fight(foes, goal);
+  for (const name of r.fallen) if (REMEMBERED[name]) w.bury(REMEMBERED[name]);
+  w.fell(r.falls); w.board(r.living);
+  return r;
+}
+
+/** Whoever is beside you has something to say, up to `most` of them, in the order given. */
+export async function chorus(d: Director, w: World, lines: Partial<Record<Mate, string>>, most = 2) {
+  for (const m of (Object.keys(lines) as Mate[]).filter((x) => w.along(x)).slice(0, most)) await d.say(as(m), lines[m]!);
+}
+
+/** An option that is only there for some people. */
+export const only = (yes: boolean, c: Choice): Choice[] => (yes ? [c] : []);

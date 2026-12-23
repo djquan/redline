@@ -6,11 +6,13 @@ import type { Choice, Chosen, Speaker } from '../story/director';
 import { face, h, percent, signed } from './dom';
 import { titleCase } from './sheet';
 
+const TONES = { flirt: 'Flirt', blood: 'No taking this back' };
 /** A thing to say or do, with who would roll for it and how likely it is to work. */
 export function choice(c: Choice, party: Creature[], go: () => void, cost = ''): HTMLButtonElement {
   const by = c.check && bestAt(c, party), bonus = by ? by.skills[c.check!.skill] : 0, [crit, hit] = by ? odds(bonus, c.check!.dc) : [0, 0];
   const terms = by ? `${titleCase(c.check!.skill)}, ${by.name} ${signed(bonus)}, ${percent(crit + hit)}` : cost;
-  return h('button', { 'data-choice': c.id, onclick: go }, terms && h('em', {}, terms), h('span', {}, c.text));
+  const marks = [c.why, c.tone && TONES[c.tone], terms].filter(Boolean).join('. ');
+  return h('button', { 'data-choice': c.id, class: c.tone ?? '', onclick: go }, marks && h('em', {}, marks), h('span', {}, c.text));
 }
 
 /** How a roll went, with the arithmetic. */
@@ -23,20 +25,20 @@ export class Dialogue {
 
   close() { this.root.hidden = true; }
 
-  private show(who: Speaker | null, line: string, controls: HTMLElement[], note?: string) {
+  private show(who: Speaker | null, line: string, controls: HTMLElement[], note?: string, news: string[] = []) {
     this.root.className = `dialogue${who ? '' : ' narration'}`;
-    this.root.replaceChildren(...(who?.look ? [face(who.look, {}, 'bust', who.name)] : []), h('div', { class: 'words' }, who && h('h2', {}, who.name), note && h('p', { class: 'roll' }, note), h('p', {}, line), h('div', { class: 'choices' }, controls)));
+    this.root.replaceChildren(...(who?.look ? [face(who.look, {}, 'bust', who.name)] : []), h('div', { class: 'words' }, who && h('h2', {}, who.name), note && h('p', { class: 'roll' }, note), news.length > 0 && h('ul', { class: 'news' }, news.map((x) => h('li', {}, x))), h('p', {}, line), h('div', { class: 'choices' }, controls)));
     this.root.hidden = false; this.root.onclick = null;
     controls[0]?.focus({ preventScroll: true });
   }
 
-  async say(who: Speaker | null, lines: string[], note?: string) {
-    for (const [i, line] of lines.entries()) await new Promise<void>((r) => { this.show(who, line, [h('button', { class: 'next' }, 'Continue')], i ? undefined : note); this.root.onclick = () => r(); });
+  async say(who: Speaker | null, lines: string[], note?: string, news: string[] = []) {
+    for (const [i, line] of lines.entries()) await new Promise<void>((r) => { this.show(who, line, [h('button', { class: 'next' }, 'Continue')], i ? undefined : note, i ? [] : news); this.root.onclick = () => r(); });
     this.close();
   }
 
-  async choose(who: Speaker | null, line: string, choices: Choice[], party: Creature[]): Promise<{ chosen: Chosen; note?: string }> {
-    const picked = await new Promise<Choice>((r) => this.show(who, line, choices.map((c) => choice(c, party, () => r(c)))));
+  async choose(who: Speaker | null, line: string, choices: Choice[], party: Creature[], before?: string, news: string[] = []): Promise<{ chosen: Chosen; note?: string }> {
+    const picked = await new Promise<Choice>((r) => this.show(who, line, choices.map((c) => choice(c, party, () => r(c))), before, news));
     this.close();
     if (!picked.check) return { chosen: { id: picked.id } };
     const by = bestAt(picked, party), die = rollDie(this.rng, 20), passed = degreeOf(die, die + by.skills[picked.check.skill], picked.check.dc) >= 2;

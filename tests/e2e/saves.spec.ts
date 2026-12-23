@@ -1,4 +1,4 @@
-import { enter, expect, open, playFight, test } from './play';
+import { begin, enter, expect, open, openStory, playFight, saved, test } from './play';
 
 const KEY = 'redline.save.v1';
 const fighting = { timeout: 60_000 };
@@ -59,23 +59,32 @@ for (const [name, text] of Object.entries({
     await open(page);
     await page.evaluate(([k, t]) => localStorage.setItem(k!, t!), [KEY, text]);
     await page.reload();
-    await page.getByRole('button', { name: /Begin the story|Continue/ }).click();
+    await begin(page);
     await expect(page.getByRole('button', { name: 'Continue' })).toBeVisible({ timeout: 20_000 });
-    expect(await page.evaluate(() => window.redline.heroes.length)).toBe(4);
+    expect(await page.evaluate(() => window.redline.heroes.length)).toBe(1);
   });
 }
 
-test('starting over asks first, and only when there is something to lose', async ({ page }) => {
-  await open(page);
-  await page.evaluate((k) => { const s = JSON.parse(localStorage.getItem(k)!); s.chapter = 'crypt'; localStorage.setItem(k, JSON.stringify(s)); }, KEY);
-  await page.reload();
-  const chapter = () => page.evaluate((k) => JSON.parse(localStorage.getItem(k)!).chapter, KEY);
+test('starting over asks first, and nothing is lost until somebody new sets out', async ({ page }) => {
+  await openStory(page, 'crypt');
+  await page.getByRole('button', { name: 'Leave story' }).click();
+  const chapter = async () => (await saved(page)).chapter;
   await page.getByRole('button', { name: /^Start over/ }).click();
   await page.getByRole('button', { name: 'Never mind' }).click();
   expect(await chapter()).toBe('crypt');
   await page.getByRole('button', { name: /^Start over/ }).click();
   await page.locator('.modal').getByRole('button', { name: 'Start over' }).click();
+  expect(await chapter()).toBe('crypt');
+  await page.locator('.member[data-hero] button').first().click();
   await expect.poll(chapter).toBe('kettle');
+});
+
+test('a story saved before it had a world of its own starts again from the beginning', async ({ page }) => {
+  await open(page);
+  await page.evaluate((k) => { const s = JSON.parse(localStorage.getItem(k)!); s.chapter = 'mall'; s.flags = ['phone']; s.trail = { flags: ['phone'], luck: [], entries: [{ k: 'say' }] }; localStorage.setItem(k, JSON.stringify(s)); }, KEY);
+  await page.reload();
+  await expect(page.getByRole('button', { name: /Begin the story/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Continue/ })).toHaveCount(0);
 });
 
 test('a new sandbox fight says when it would replace a saved one', async ({ page }) => {
@@ -110,10 +119,7 @@ test('a save moves to another browser as a file, and a wrong file changes nothin
 });
 
 test('closing the page in a story fight comes back to that fight, and winning it carries the story on', async ({ page }) => {
-  await open(page);
-  await page.evaluate((k) => { const s = JSON.parse(localStorage.getItem(k)!); s.chapter = 'crypt'; localStorage.setItem(k, JSON.stringify(s)); }, KEY);
-  await page.reload();
-  await page.getByRole('button', { name: /^Continue/ }).click();
+  await openStory(page, 'crypt');
   const end = page.locator('.end:visible'), talk = page.locator('.dialogue:visible');
   const toFight = async () => { for (let i = 0; i < 20; i++) { await end.or(talk).first().waitFor(fighting); if (await end.count()) return; await page.locator('.dialogue .choices button').last().click(); await page.waitForTimeout(60); } throw new Error('No fight'); };
   await toFight();

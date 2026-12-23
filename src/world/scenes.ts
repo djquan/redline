@@ -238,6 +238,54 @@ export const SCENES: Record<string, Scene> = {
     drop: { name: 'the tear', dice: '3d6', type: 'force', dc: 18, falls: 'falls through the tear and comes back out of it' },
     lamps: [lamp(14, 9.5, '#c05cff', 3, 2.4), lamp(17.5, 6.5, '#ffd9a0', 4.4), lamp(12.5, 13.5, '#ffd9a0', 4.4), lamp(4.5, 3.5, '#ffb866', 1.4), lamp(6, 3, '#ffb866', 1.2, 0.8)],
   },
+
+  siding: {
+    id: 'siding', name: 'The Siding', place: 'Between stops', world: 'rift', ground: 'forest', indoor: false, times: ['night'],
+    blurb: 'Where the line keeps what it hasn’t found a use for. Somebody left the fire going.',
+    starts: { party: [[4, 8, 5, 4]], foes: [[13, 3, 5, 4]] },
+    map: [
+      '."".................."".',
+      '."....................".',
+      '........................',
+      '........................',
+      '...........====.........',
+      '........========........',
+      '.......=========........',
+      '......==========........',
+      '.......========.........',
+      '........======..........',
+      '..........==............',
+      '........................',
+      '."....................".',
+      '."".................."".',
+      '------------------------',
+      'xxxxxxxxxxxxxxxxxxxxxxxx',
+      'xxxxxxxxxxxxxxxxxxxxxxxx',
+    ],
+    props: [
+      at('candles', 9, 7), at('lantern', 8, 6), at('lantern', 11, 8), at('bench', 7, 7, 1), at('bench', 10, 5), at('bench', 11, 9), at('taxi', 18, 5), at('pylon', 20, 11), at('wall-broken', 1, 3), at('granite-bench', 15, 12), at('bed', 4, 8), at('bed', 2, 7), at('trunk', 3, 10), at('streetlight', 16, 3),
+      at('dead-tree', 0, 6), at('pine', 5, 1), at('pine-small', 9, 1), at('dead-tree', 14, 1), at('pine', 21, 3), at('crates', 13, 11), at('lantern-post', 6, 12), at('rubble', 21, 8),
+    ],
+    drop: { name: 'the gap', dice: '3d6', type: 'force', dc: 17, falls: 'falls off the edge of the platform, and back onto it' },
+    lamps: [lamp(9.5, 7.5, '#ff8a3c', 1.2, 2.6), lamp(18.5, 6.5, '#ffd24a', 1.8, 1.2), lamp(16.5, 3.5, '#ffd9a0', 4.4), lamp(6.5, 12.5, '#ffb866', 2.2)],
+  },
+
+  carriage: {
+    id: 'carriage', name: 'The Last Car', place: 'The 8:47, not in service', world: 'rift', ground: 'metro', indoor: false, times: ['night'],
+    blurb: 'Standing room only for ninety years. The windows show whatever you were hoping not to see.',
+    starts: { party: [[2, 4, 5, 5]], foes: [[13, 4, 5, 5]] },
+    map: [
+      'xxxxxxxxxxxxxxxxxxxxxxxx', 'xxxxxxxxxxxxxxxxxxxxxxxx', 'xxxxxxxxxxxxxxxxxxxxxxxx',
+      '------------------------', '........................', '........................', '........................', '........................', '........................', '------------------------',
+      'xxxxxxxxxxxxxxxxxxxxxxxx', 'xxxxxxxxxxxxxxxxxxxxxxxx', 'xxxxxxxxxxxxxxxxxxxxxxxx',
+    ],
+    props: [
+      at('granite-bench', 1, 3), at('granite-bench', 5, 3), at('granite-bench', 11, 3), at('granite-bench', 15, 3), at('granite-bench', 20, 3), at('granite-bench', 3, 9), at('granite-bench', 8, 9), at('granite-bench', 13, 9), at('granite-bench', 18, 9),
+      at('bollard', 4, 6), at('bollard', 10, 6), at('bollard', 16, 6), at('litter', 7, 7), at('litter', 14, 5), at('candles', 21, 7),
+    ],
+    drop: { name: 'the dark between stops', dice: '3d6', type: 'force', dc: 17, falls: 'goes out through the doors, and comes back in through the other side' },
+    lamps: [lamp(3, 6, '#ffe2b8', 3.6, 1.1), lamp(9, 6, '#ffe2b8', 3.6, 1.1), lamp(15, 6, '#ffe2b8', 3.6, 1.1), lamp(21, 6, '#ff3b4f', 2.4, 1.1)],
+  },
 };
 
 const TERRAIN: Record<string, Terrain> = { ',': 'rubble', '"': 'undergrowth', '~': 'water' };

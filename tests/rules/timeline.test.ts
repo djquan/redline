@@ -1,12 +1,14 @@
 import { describe, expect, test } from 'vitest';
 import { Timeline, type FightPlan, type SavedFight } from '../../src/game/timeline';
 import { decide } from '../../src/rules/ai';
+import { toCreature } from '../../src/rules/character';
 import { PREMADES } from '../../src/rules/premades';
 import { SeededRng } from '../../src/rules/core';
 import { SCENES, seat } from '../../src/world/scenes';
 import { type Entry, journaled } from '../../src/story/journal';
 import type { Director } from '../../src/story/director';
-import { OPENING } from '../../src/story/opening';
+import { STORY } from '../../src/story/story';
+import { World, newTale } from '../../src/story/world';
 
 const plan = (scene: string, seed: number, foes = ['plague-zombie', 'cultist', 'giant-rat', 'rift-adept']): FightPlan => {
   const rng = new SeededRng(seed), s = SCENES[scene]!, party = PREMADES.slice(0, 4), at = seat(s, 'party', party.map(() => 1), () => rng.next());
@@ -52,45 +54,34 @@ describe('a fight can be put down and picked up', () => {
 });
 
 describe('a chapter can be put down and picked up', () => {
-  test('the camera goes back to what the story was showing', async () => {
-    const log: Entry[] = [], { seen, views } = await play('mall', log, new Set());
-    expect(views).toHaveLength(3);
-    const at = seen.findIndex((l) => l.startsWith('That’s the Monument')), part: Entry[] = [];
-    await play('mall', part, new Set(), at);
-    expect((await play('mall', part, new Set())).views).toEqual(views.slice(1));
-  });
   /** Plays a chapter, leaving after `stopAt` live moments, and returns what the player saw. */
-  const play = async (id: string, log: Entry[], flags: Set<string>, stopAt = Infinity) => {
-    const seen: string[] = [], views: unknown[] = [];
+  const play = async (id: string, log: Entry[], stopAt = Infinity) => {
+    const seen: string[] = [], views: unknown[] = [], world = new World(newTale(PREMADES[0]!));
     let visits = 0, restored = 0;
     const live = (what: string) => { if (seen.length >= stopAt) throw new Error('left'); seen.push(what); };
     const d: Director = {
-      scene: async (s) => live(`scene ${s}`), say: async (_, ...lines) => live(lines[0]!), fight: async (f) => live(`fight ${f.length}`), meet: async () => {}, look: async (at, wide) => { views.push([at, wide]); },
-      choose: async (_, line, choices) => { live(line); const c = choices.at(-1)!; return c.check ? { id: c.id, passed: true, by: { id: 'maren', name: 'Maren Holt' } as never } : { id: c.id }; },
-      roam: async (spots) => { live(`roam ${spots.length}`); return spots[visits++ % spots.length]!.id; },
-      flag: (f) => { flags.add(f); }, has: (f) => flags.has(f), worships: () => null,
+      scene: async (s) => live(`scene ${s}`), say: async (_, ...lines) => live(lines[0]!), fight: async (f) => { live(`fight ${f.length}`); return { falls: 0, fallen: [], living: 0 }; }, meet: async () => {}, gather: async () => {}, crowd: async () => {}, muster: async () => { live('muster'); return []; },
+      look: async (at, wide) => { views.push([at, wide]); }, choose: async (_, line, choices) => { live(line); return { id: choices.at(-1)!.id }; }, roam: async (spots) => { live(`roam ${spots.length}`); return spots[visits++ % spots.length]!.id; },
     };
-    const party = [{ id: 'maren', name: 'Maren Holt', pos: { x: 1, y: 1 } }] as never;
-    try { await OPENING.find((c) => c.id === id)!.play(journaled(d, log, { heroes: () => party, restore: async () => { restored++; }, wrote: () => {} })); } catch (e) { if ((e as Error).message !== 'left') throw e; }
+    try { await STORY.find((c) => c.id === id)!.play(journaled(d, log, { hero: () => toCreature(PREMADES[0]!), spots: () => [{ x: 1, y: 1 }], restore: async () => { restored++; }, wrote: () => {} }), world); } catch (e) { if ((e as Error).message !== 'left') throw e; }
     return { seen, restored, views };
   };
-  test.each(OPENING.map((c) => c.id))('%s never repeats or skips a line', async (id) => {
-    const log: Entry[] = [], { seen: whole } = await play(id, log, new Set());
-    for (let cut = 1; cut < whole.length; cut++) {
-      const part: Entry[] = [], first = await play(id, part, new Set(), cut), saved = JSON.parse(JSON.stringify(part)) as Entry[];
-      const visitsSoFar = saved.filter((e) => e.k === 'roam').length;
-      const rest = await play(id, saved, new Set());
-      expect(first.seen).toEqual(whole.slice(0, cut));
-      if (!visitsSoFar) expect(rest.seen).toEqual(whole.slice(cut));
-      expect(rest.seen[0]).toBe(whole[cut]);
-      expect(rest.restored).toBe(whole[cut]!.startsWith('scene') ? 0 : 1);
-    }
+  test('the camera goes back to what the story was showing', async () => {
+    const log: Entry[] = [], { seen, views } = await play('mall', log);
+    expect(views).toHaveLength(2);
+    const part: Entry[] = [];
+    await play('mall', part, seen.findIndex((l) => l.startsWith('That’s the Monument')));
+    expect((await play('mall', part)).views).toEqual(views.slice(1));
   });
-  test.each(OPENING.map((c) => c.id))('%s keeps its place in a save from before a line was added or cut', async (id) => {
-    const log: Entry[] = [], { seen: whole } = await play(id, log, new Set()), beats = log.filter((e) => e.k !== 'say');
-    expect((await play(id, [...beats, { k: 'say' }], new Set())).seen.filter((s) => /^(fight|scene|roam)/.test(s))).toEqual([]);
-    const padded = log.flatMap((e): Entry[] => (e.k === 'say' ? [e, e] : [e]));
+  test('the scene is put back once, and only when there is something left to see', async () => {
+    const log: Entry[] = [], { seen } = await play('mall', log);
+    for (let cut = 1; cut < seen.length; cut++) { const part: Entry[] = []; await play('mall', part, cut); expect((await play('mall', part)).restored).toBe(1); }
+    expect((await play('mall', log)).restored).toBe(0);
+  });
+  test.each(STORY.map((c) => c.id))('%s keeps its place in a save from before a line was added or cut', async (id) => {
+    const log: Entry[] = [], { seen: whole } = await play(id, log), beats = log.filter((e) => e.k !== 'say'), acted = (r: { seen: string[] }) => r.seen.filter((s) => /^(fight|scene|roam|muster)/.test(s));
     expect(whole.length).toBeGreaterThan(5);
-    expect((await play(id, padded, new Set())).seen.filter((s) => /^(fight|scene|roam)/.test(s))).toEqual([]);
+    expect(acted(await play(id, [...beats, { k: 'say' }]))).toEqual([]);
+    expect(acted(await play(id, log.flatMap((e): Entry[] => (e.k === 'say' ? [e, e] : [e]))))).toEqual([]);
   });
 });

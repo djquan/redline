@@ -1,7 +1,7 @@
 import {
   type Ability, type DamageType, DEGREE_NAMES, type Degree, type Dice, type Mod, PHYSICAL, type Rng, SAVE_NAMES, SKILLS, type Save, type Skill, type Stat, averageDice, clampDegree, degreeOf, parseDice, rollDice, rollDie, rollParsed, signed, stack,
 } from './core';
-import { type Attack, type Condition, type Creature, type Effect, type Expiry, alive, canAct, condition, freshTurn, has, isOffGuard, isUndead } from './creature';
+import { type Attack, type Condition, type Creature, type Effect, type Expiry, alive, canAct, condition, freshTurn, has, isHero, isOffGuard, isUndead } from './creature';
 import { type Grid, type Hazard, type Pt, type Terrain, type Walk, distance, footprint, key, opposite, reachable } from './grid';
 import { type Command, runCommand } from './actions';
 import { decide } from './ai';
@@ -45,7 +45,7 @@ export interface StrikeResult { degree: Degree; parts: DamagePart[]; dealt: numb
 export interface Lighting { dim: boolean; lamps: Pt[] }
 
 /** How the party wins. Dropping everyone always works. */
-export type Goal = { kind: 'slay' } | { kind: 'leader'; id: string } | { kind: 'hold'; rounds: number };
+export type Goal = { kind: 'slay' } | { kind: 'leader'; id: string } | { kind: 'hold'; rounds: number; /** Somebody who has to live through it too. */ guard?: string };
 interface Terms { goal?: Goal; late?: { c: Creature; round: number }[] }
 
 /** How many rows an express takes up. */
@@ -240,7 +240,7 @@ export class Encounter {
   float(c: Creature, text: string, tone: Tone = 'info'): Step { return { event: { t: 'float', id: c.id, text, tone } }; }
 
   *ask(c: Creature, name: string, prompt: string): Flow<boolean> {
-    if (c.side === 'foe') return true;
+    if (!isHero(c)) return true;
     return (yield { ask: { kind: 'reaction', id: c.id, name, prompt } }) === true;
   }
 
@@ -383,14 +383,14 @@ export class Encounter {
       return;
     }
     this.releaseBy(c);
-    if (c.side === 'foe') {
+    if (!isHero(c)) {
       if (has(c, 'final-spite') && by && by.side !== c.side && this.inReach(c, by, 5)) {
         yield this.log(`${c.name} strikes once more as it falls`, 'bad');
         c.feats.delete('final-spite');
         yield* this.strike(c, c.attacks[0]!, by, { reaction: true, parting: true });
       }
       c.dead = true;
-      yield this.log(`${c.name} is destroyed`, 'crit');
+      yield this.log(`${c.name} ${isUndead(c) ? 'is destroyed' : 'is dead'}`, c.guest ? 'bad' : 'crit');
       yield { event: { t: 'died', id: c.id } };
       if (by && has(by, 'youre-next') && this.canReact(by)) {
         const next = this.enemies(by).filter((x) => this.gap(by, x) <= 60 && this.sees(by, x)).sort((p, q) => this.gap(by, p) - this.gap(by, q))[0];
@@ -408,6 +408,10 @@ export class Encounter {
         this.order = this.order.filter((x) => x !== c);
         this.order.splice(this.order.indexOf(this.active), 0, c);
         this.taken.add(c.id);
+      }
+      for (const x of this.allies(c)) if (x.sworn === c.id && canAct(x) && this.apply(x, { id: 'sworn', name: `For ${c.name}`, source: c.id, good: true, mods: [{ stat: 'attack', type: 'status', value: 1, label: 'sworn' }, { stat: 'damage', type: 'status', value: 2, label: 'sworn' }] })) {
+        yield this.log(`${x.name} sees ${c.name} fall, and stops being careful`, 'crit');
+        yield this.float(x, `For ${c.name.split(' ')[0]}`, 'crit');
       }
       yield* this.checkDeath(c);
     }
@@ -470,7 +474,8 @@ export class Encounter {
 
   checkOver() {
     if (this.winner) return;
-    if (!this.creatures.some((c) => c.side === 'party' && alive(c))) this.winner = 'foe';
+    const { goal } = this;
+    if (!this.creatures.some((c) => isHero(c) && alive(c)) || (goal.kind === 'hold' && goal.guard && !alive(this.get(goal.guard)))) this.winner = 'foe';
     else if (this.broken()) this.winner = 'party';
   }
 
@@ -808,7 +813,7 @@ export class Encounter {
 
     let fuse = 0;
     while (c.turn.actions >= 0 && canAct(c) && !this.winner && fuse++ < 40) {
-      const answer = c.side === 'foe' ? decide(this, c) : yield { ask: { kind: 'turn', id: c.id } };
+      const answer = !isHero(c) ? decide(this, c) : yield { ask: { kind: 'turn', id: c.id } };
       const command = typeof answer === 'object' ? answer : { action: 'end' };
       if (command.action === 'end') break;
       if (command.action === 'delay') {
@@ -821,7 +826,7 @@ export class Encounter {
         return false;
       }
       yield* runCommand(this, c, command);
-      if (c.side === 'foe' && c.turn.actions <= 0) break;
+      if (!isHero(c) && c.turn.actions <= 0) break;
     }
     if (!c.dead && !this.winner) yield* this.endTurn(c);
     return true;

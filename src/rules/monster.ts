@@ -1,5 +1,7 @@
 import { type Ability, ABILITIES, SKILLS, SKILL_IDS, type Skill } from './core';
 import { type Attack, type Creature, freshTurn } from './creature';
+import { type Build, toCreature } from './character';
+import type { Pt } from './grid';
 import type { Look } from './look';
 import { MONSTERS } from './data/monsters';
 import { MONSTER_LOOKS } from './data/monster-looks';
@@ -38,17 +40,33 @@ export function toughen(c: Creature, challenge: Challenge = 'normal'): Creature 
   return c;
 }
 
-/** A foe in a particular fight. It can have a name, a face, tricks, and Hit Points of its own, and it can turn up late. */
-export interface Cast { id: string; name?: string; look?: Look; hp?: number; feats?: string[]; round?: number }
+/** Somebody else in a particular fight. They can have a name, a face, tricks, and Hit Points of their own, and they can turn up late. With a `build` they fight as that hero would, and `id` is only what to call the part. A `guest` is on your side. */
+export interface Cast { id: string; build?: Build; guest?: boolean; name?: string; look?: Look; hp?: number; feats?: string[]; round?: number; /** Where they are standing, if it matters. */ at?: Pt }
+
+/** Party size every story fight is written for. */
+const FULL = 4;
+/** The same fight for a smaller party: fewer hangers-on, then weaker foes. Guests stay, and so does whoever is listed first, who is the leader if there is one and tires sooner the fewer of you there are. */
+export function fit(cast: Cast[], heroes: number): Cast[] {
+  let missing = Math.max(0, FULL - heroes);
+  const kept = [...cast];
+  for (let i = cast.length - 1; i > 0 && missing > 0 && kept.filter((x) => !x.guest).length > 1; i--) if (!cast[i]!.guest) { kept.splice(i, 1); missing--; }
+  const short = Math.max(0, FULL - heroes);
+  return kept.map((x, i) => { const less = missing * 0.2 + (i ? 0 : short * short * 0.045); return x.guest || !less ? x : { ...x, hp: Math.max(1, Math.round((x.hp ?? spawnGroup([x])[0]!.maxHp) * (1 - Math.min(0.75, less)))) }; });
+}
 
 /** Numbers duplicates so the log can tell two rats apart. */
 export function spawnGroup(cast: (string | Cast)[]): Creature[] {
   const seen = new Map<string, number>(), ids = cast.map((x) => (typeof x === 'string' ? x : x.id));
   return cast.map((x, i) => {
+    const c = one(x, i);
+    return typeof x !== 'string' && x.guest ? { ...c, side: 'party', guest: true } : c;
+  });
+  function one(x: string | Cast, i: number): Creature {
     const id = ids[i]!, role = typeof x === 'string' ? undefined : x;
+    if (role?.build) return { ...toCreature(role.build), id: `foe-${i}`, side: 'foe', heroPoints: 0, ...(role.hp ? { hp: role.hp, maxHp: role.hp } : {}) };
     if (role?.name) return { ...spawnMonster(id, i), name: role.name, ...(role.look ? { look: role.look } : {}), ...(role.hp ? { hp: role.hp, maxHp: role.hp } : {}), ...(role.feats ? { feats: new Set([...(MONSTERS[id]!.feats), ...role.feats]) } : {}) };
     const n = (seen.get(id) ?? 0) + 1;
     seen.set(id, n);
     return spawnMonster(id, i, ids.filter((x) => x === id).length > 1 ? String(n) : '');
-  });
+  }
 }

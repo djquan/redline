@@ -1,5 +1,8 @@
 import { type Page, expect, test as base } from '@playwright/test';
 import type { App } from '../../src/game/app';
+import { SeededRng } from '../../src/rules/core';
+import { randomBuild } from '../../src/rules/premades';
+import { type Mate, type Tale, World, newTale } from '../../src/story/world';
 
 declare global { interface Window { redline: App } }
 
@@ -23,6 +26,27 @@ export async function open(page: Page, seed = 7, settings: Record<string, unknow
   await page.waitForFunction(() => window.redline.heroes.length > 0);
 }
 export const enter = async (page: Page) => { await open(page); await page.getByRole('button', { name: /^Sandbox/ }).click(); };
+
+/** Starts a new story as the first stranger on offer. */
+export async function begin(page: Page) {
+  await page.getByRole('button', { name: /Begin the story/ }).click();
+  await page.locator('.member[data-hero] button').first().click();
+}
+/** A story with these companions, told by somebody the test always knows. */
+export function tale(mates: Mate[], shape: (w: World) => void = () => {}): Tale {
+  const rng = new SeededRng(5), w = new World(newTale({ ...randomBuild('you', () => rng.next(), { cls: 'fighter', ancestry: 'human' }), name: 'Tam Ashby' }));
+  for (const m of mates) w.join(m);
+  shape(w);
+  return w.tale;
+}
+/** Opens the story at the start of a chapter. */
+export async function openStory(page: Page, chapter: string, told = tale(['maren', 'brannoch', 'pip']), seed = 7, settings: Record<string, unknown> = {}) {
+  await open(page, seed, settings);
+  await page.evaluate(([c, t]) => { const k = 'redline.save.v1', s = JSON.parse(localStorage.getItem(k)!); localStorage.setItem(k, JSON.stringify({ ...s, chapter: c, tale: t, trail: { tale: t, luck: [], entries: [] } })); }, [chapter, told] as const);
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).click();
+}
+export const saved = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('redline.save.v1')!) as { chapter: string | null; tale: Tale; endings: string[] });
 
 interface Spot { x: number; y: number }
 

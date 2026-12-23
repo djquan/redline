@@ -1,5 +1,5 @@
 import type { Action, Preview } from '../rules/actions';
-import { CONDITIONS, type Condition, type Creature, alive, has } from '../rules/creature';
+import { CONDITIONS, type Condition, type Creature, alive, has, isHero } from '../rules/creature';
 import type { Encounter, Tone } from '../rules/encounter';
 import { FOE_TRAITS, ON_HIT } from '../rules/data/monsters';
 import { castingsLeft } from '../rules/spellcasting';
@@ -16,7 +16,7 @@ const goalText = (e: Encounter): string | null => {
   const { goal } = e, driver = e.express !== null && e.creatures.find((c) => has(c, 'conducts'));
   if (driver) return `Train due on ${driver.name.replace(/^The /, 'the ')}’s turn`;
   if (goal.kind === 'leader') return `Stop ${e.get(goal.id).name.replace(/^The /, 'the ')}`;
-  if (goal.kind === 'hold') { const left = goal.rounds - Math.max(1, e.round) + 1; return left > 1 ? `Hold out ${left} rounds` : 'Hold out one more round'; }
+  if (goal.kind === 'hold') { const left = goal.rounds - Math.max(1, e.round) + 1, who = goal.guard ? `Keep ${e.get(goal.guard).name} alive` : 'Hold out'; return `${who} ${left > 1 ? `${left} rounds` : 'one more round'}`; }
   return null;
 };
 
@@ -108,7 +108,7 @@ export class Hud {
   }
   round(n: number) { this.roundLabel.textContent = `Round ${n}`; this.refresh(); }
   /** `hurry` is there while the player can still speed this foe up. */
-  turn(c: Creature, hurry: (() => void) | null = null) { this.settling = Infinity; this.bar.style.minHeight = c.side === 'party' ? this.tall : ''; this.tab = c.caster?.cantrips.length ? 'magic' : 'attack'; this.bar.replaceChildren(hurry ? h('button', { class: 'waiting', onclick: hurry }, `${c.name} is acting`, h('small', {}, `${this.touch ? 'Tap' : 'Click'} to hurry them along`)) : h('p', { class: 'waiting' }, c.side === 'foe' ? `${c.name} is acting` : c.name)); this.refresh(); }
+  turn(c: Creature, hurry: (() => void) | null = null) { this.settling = Infinity; this.bar.style.minHeight = isHero(c) ? this.tall : ''; this.tab = c.caster?.cantrips.length ? 'magic' : 'attack'; this.bar.replaceChildren(hurry ? h('button', { class: 'waiting', onclick: hurry }, `${c.name} is acting`, h('small', {}, `${this.touch ? 'Tap' : 'Click'} to hurry them along`)) : h('p', { class: 'waiting' }, isHero(c) ? c.name : `${c.name} is acting`)); this.refresh(); }
 
   refresh() {
     const e = this.e;
@@ -116,8 +116,8 @@ export class Hud {
     const goal = goalText(e), leader = e.goal.kind === 'leader' ? e.goal.id : null;
     this.goal.hidden = !goal; this.goal.textContent = goal;
     const stops = e.order.length ? e.order : e.creatures;
-    this.line.replaceChildren(...stops.filter((c) => !c.dead || c.side === 'party').map((c) => h('li', { class: `${c.side}${c === e.active ? ' here' : ''}${c.id === leader ? ' leader' : ''}${alive(c) ? '' : ' down'}`, title: c.name, onclick: (ev: MouseEvent) => this.look(c, ev) }, h('span', { class: 'stop' }, this.faceOf('line', c)), h('b', {}, c.name))));
-    this.party.replaceChildren(...e.creatures.filter((c) => c.side === 'party').map((c) => h('button', { class: `hero${c === e.active ? ' here' : ''}${c.dead ? ' dead' : c.hp ? '' : ' down'}`, 'data-more': conditionsOf(c).length > 1 ? `+${conditionsOf(c).length - 1}` : null, onclick: (ev: MouseEvent) => this.look(c, ev) },
+    this.line.replaceChildren(...stops.filter((c) => !c.dead || isHero(c)).map((c) => h('li', { class: `${c.side}${c === e.active ? ' here' : ''}${c.id === leader ? ' leader' : ''}${alive(c) ? '' : ' down'}`, title: c.name, onclick: (ev: MouseEvent) => this.look(c, ev) }, h('span', { class: 'stop' }, this.faceOf('line', c)), h('b', {}, c.name))));
+    this.party.replaceChildren(...e.creatures.filter(isHero).map((c) => h('button', { class: `hero${c === e.active ? ' here' : ''}${c.dead ? ' dead' : c.hp ? '' : ' down'}`, 'data-more': conditionsOf(c).length > 1 ? `+${conditionsOf(c).length - 1}` : null, onclick: (ev: MouseEvent) => this.look(c, ev) },
       this.faceOf('rail', c), h('span', { class: 'who' }, h('b', {}, c.name), h('span', { class: 'hp', style: `--hp:${c.hp / c.maxHp}` }, c.dead ? 'Dead' : `${c.hp} / ${c.maxHp}`), h('span', { class: 'tags' }, conditionsOf(c).map((x) => h('i', { class: x.good ? 'good' : 'bad', title: x.about }, x.label)))))));
   }
 

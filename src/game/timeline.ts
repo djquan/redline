@@ -2,7 +2,7 @@ import type { Build } from '../rules/character';
 import type { Carried } from '../rules/carry';
 import { rider } from './run';
 import { SeededRng } from '../rules/core';
-import type { Creature } from '../rules/creature';
+import { type Creature, isHero } from '../rules/creature';
 import { type Answer, type Ask, Encounter, type Flow, type GameEvent, type Goal } from '../rules/encounter';
 import type { Pt } from '../rules/grid';
 import { type Cast, type Challenge, spawnGroup, toughen } from '../rules/monster';
@@ -10,7 +10,7 @@ import { type Twist, twist } from '../rules/twists';
 import { SCENES, type TimeOfDay, buildGrid, lightingFor } from '../world/scenes';
 
 /** Everything that decides how a fight starts. */
-export interface FightPlan { scene: string; time: TimeOfDay; seed: number; party: { build: Build; at: Pt; state?: Partial<Carried>; boons?: string[] }[]; foes: (Cast & { at: Pt })[]; goal?: Goal; twist?: Twist; challenge?: Challenge }
+export interface FightPlan { scene: string; time: TimeOfDay; seed: number; party: { build: Build; at: Pt; state?: Partial<Carried>; boons?: string[]; sworn?: string }[]; foes: (Cast & { at: Pt })[]; goal?: Goal; twist?: Twist; challenge?: Challenge }
 /** A fight in progress. `mark` is where the dice stood at the last decision, which shows whether a replay came out the same. */
 export interface SavedFight { plan: FightPlan; answers: Answer[]; mark: number }
 
@@ -37,7 +37,7 @@ export class Timeline {
 
   get mark() { return this.rng.mark; }
   get step(): Step { return this.next; }
-  get heroes(): Creature[] { return this.e.creatures.filter((c) => c.side === 'party'); }
+  get heroes(): Creature[] { return this.e.creatures.filter(isHero); }
   save(): SavedFight { return { plan: this.plan, answers: this.answers, mark: this.decided }; }
 
   answer(a: Answer) { this.answers.push(a); this.decided = this.mark; this.advance(a); }
@@ -49,8 +49,8 @@ export class Timeline {
     const { plan } = this;
     this.answers.length = keep;
     this.rng = new SeededRng(plan.seed); this.decided = this.mark;
-    const party = plan.party.map((p) => Object.assign(rider({ build: p.build, state: p.state ?? {}, boons: p.boons ?? [] }), { pos: { ...p.at } }));
-    const foes = spawnGroup(plan.foes).map((c, i) => Object.assign(toughen(c, plan.challenge), { pos: { ...plan.foes[i]!.at } }));
+    const party = plan.party.map((p) => Object.assign(rider({ build: p.build, state: p.state ?? {}, boons: p.boons ?? [] }), { pos: { ...p.at } }, p.sworn ? { sworn: p.sworn } : {}));
+    const foes = spawnGroup(plan.foes).map((c, i) => Object.assign(c.guest ? c : toughen(c, plan.challenge), { pos: { ...plan.foes[i]!.at } }));
     const scene = SCENES[plan.scene]!;
     const roundOf = (i: number) => plan.foes[i]!.round ?? 1;
     this.e = new Encounter(buildGrid(scene), [...party, ...foes.filter((_, i) => roundOf(i) <= 1)], this.rng, plan.twist === 'dark' ? { dim: true, lamps: [] } : lightingFor(scene, plan.time), {

@@ -146,7 +146,7 @@ describe('Hero Points', () => {
   test('come from checks passed since the last fight', () => {
     const passed = (by: string) => ({ k: 'choose', id: 'x', passed: true, by }) as const;
     expect(luckOf([passed('maren'), { k: 'say' }], ['pip'])).toEqual(['pip', 'maren']);
-    expect(luckOf([passed('maren'), { k: 'fight' }, passed('pip'), { k: 'choose', id: 'y', passed: false, by: 'maren' }], ['pip'])).toEqual(['pip']);
+    expect(luckOf([passed('maren'), { k: 'fight', falls: 0, fallen: [], living: 0 }, passed('pip'), { k: 'choose', id: 'y', passed: false, by: 'maren' }], ['pip'])).toEqual(['pip']);
   });
 });
 

@@ -51,6 +51,10 @@ export interface Creature {
   turn: TurnState; reaction: boolean; loaded: Record<string, boolean>; used: Set<string>; acted: boolean;
   /** Spent to roll twice and keep the better one, or to not die. Foes have none. */
   heroPoints: number;
+  /** Fights on the party's side and thinks for itself. Falls for good, like a foe. */
+  guest?: boolean;
+  /** Whoever this hero would do anything for. */
+  sworn?: string;
 }
 
 export interface TurnState {
@@ -71,6 +75,8 @@ export function condition(c: Creature, id: Condition): number {
 export const has = (c: Creature, feat: string) => c.feats.has(feat);
 export const alive = (c: Creature) => !c.dead && c.hp > 0;
 export const canAct = (c: Creature) => alive(c) && !condition(c, 'unconscious');
+/** Somebody the player controls. */
+export const isHero = (c: Creature) => c.side === 'party' && !c.guest;
 export const isUndead = (c: Creature) => c.traits.includes('undead');
 
 export function isOffGuard(c: Creature): boolean {

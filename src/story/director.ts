@@ -6,28 +6,39 @@ import type { Cast } from '../rules/monster';
 import type { Look } from '../rules/look';
 import type { Hotspot } from '../game/explore';
 import type { TimeOfDay } from '../world/scenes';
+import type { Mate, World } from './world';
 
-export type Foes = (string | Cast)[];
 export interface Speaker { name: string; look?: Look }
-export interface Choice { id: string; text: string; check?: { skill: Skill; dc: number } }
+/** `flirt` and `blood` are marked on screen, so nobody starts a romance or a killing by accident. */
+export type Tone = 'flirt' | 'blood';
+export interface Choice { id: string; text: string; check?: { skill: Skill; dc: number }; tone?: Tone; /** Why this one is on offer at all, such as your background or a friend. */ why?: string }
 /** `passed` is set only when the choice called for a roll. */
 export interface Chosen { id: string; passed?: boolean; by?: Creature }
+/** How a won fight went. `falls` counts the times the party lost first, `fallen` names everyone with a name who died, on either side, and `living` counts everyone who died and was alive to begin with, not counting beasts. */
+export interface Fought { falls: number; fallen: string[]; living: number }
+
+/** Somebody who is only standing there. */
+export interface Bystander { look: Look; at: Pt; facing: Pt }
 
 /** What a chapter can do. The game supplies this, so chapters read like a script. */
 export interface Director {
-  scene(id: string, time?: TimeOfDay): Promise<void>;
+  /** `alone` leaves the companions to be placed by hand, for camp. */
+  scene(id: string, time?: TimeOfDay, alone?: boolean): Promise<void>;
   say(who: Speaker | null, ...lines: string[]): Promise<void>;
   choose(who: Speaker | null, line: string, choices: Choice[]): Promise<Chosen>;
   roam(spots: Hotspot[]): Promise<string>;
   /** Turns the camera to what the next line is about. `wide` above 1 pulls back to fit more in. */
   look(at: Pt, wide?: number): Promise<void>;
   /** Puts foes on the map before the talking starts. The next fight finds them there. */
-  meet(foes: Foes): Promise<void>;
-  fight(foes: Foes, goal?: Goal): Promise<void>;
-  flag(id: string): void;
-  has(id: string): boolean;
-  /** The name of a cleric in the party who serves this god. */
-  worships(deity: string): string | null;
+  meet(foes: Cast[]): Promise<void>;
+  /** Fills in the crowd. They leave when a fight starts. */
+  crowd(people: Bystander[]): Promise<void>;
+  /** The cast is written for four heroes and shrinks to fit fewer. */
+  fight(foes: Cast[], goal?: Goal): Promise<Fought>;
+  /** Brings the people on the map in line with who is in the party now. */
+  gather(): Promise<void>;
+  /** The player picks who comes along. */
+  muster(): Promise<Mate[]>;
 }
 
-export interface Chapter { id: string; title: string; place: string; play(d: Director): Promise<void> }
+export interface Chapter { id: string; title: string; place: string; play(d: Director, w: World): Promise<void> }

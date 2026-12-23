@@ -1,0 +1,88 @@
+import { toCreature } from '../../src/rules/character';
+import { type Rng, SeededRng } from '../../src/rules/core';
+import type { Goal } from '../../src/rules/encounter';
+import type { Cast } from '../../src/rules/monster';
+import { MONSTERS } from '../../src/rules/data/monsters';
+import { PREMADES, randomBuild } from '../../src/rules/premades';
+import type { Choice, Director } from '../../src/story/director';
+import { type Entry, journaled } from '../../src/story/journal';
+import { STORY } from '../../src/story/story';
+import { MATES, type Mate, World, buildOf, newTale } from '../../src/story/world';
+import { SCENES, type TimeOfDay, buildGrid } from '../../src/world/scenes';
+
+export interface Fight { chapter: string; scene: string; time: TimeOfDay; foes: Cast[]; goal: Goal | undefined }
+/** What a reader leans towards. Anything the lean has no view on is decided at random. */
+export type Lean = (choices: Choice[], w: World) => string | undefined;
+export const kind: Lean = (cs) => cs.find((c) => ['back', 'keys', 'badge', 'talk', 'tell', 'hold', 'sorry', 'come', 'share'].includes(c.id) && !c.tone)?.id;
+export const cruel: Lean = (cs) => cs.find((c) => ['yes', 'still'].includes(c.id) && cs.some((x) => x.id === 'lie'))?.id ?? cs.find((c) => ['help', 'read', 'all', 'do', 'seats'].includes(c.id))?.id;
+export const flirty: Lean = (cs) => cs.find((c) => c.tone === 'flirt')?.id;
+
+const NAMES = new Map(PREMADES.map((b) => [b.name, b.id as Mate]));
+class Left extends Error {}
+
+/** Reads the whole story one random way, noting everything that isn't right. With `quit`, it puts the book down that often and picks it up again. */
+export async function read(seed: number, o: { lean?: Lean; luck?: number; quit?: number } = {}) {
+  const rng: Rng = new SeededRng(seed), quits: Rng = new SeededRng(seed + 1), luck = o.luck ?? 0.6;
+  const problems: string[] = [], fights: Fight[] = [], lines: string[] = [], roll = () => rng.next();
+  let tale = newTale(randomBuild('you', roll));
+  for (const chapter of STORY) {
+    let world = new World(tale), met: Cast[] = [], scene = '', time: TimeOfDay = 'night';
+    const log: Entry[] = [], start = structuredClone(tale);
+    const wrong = (what: string) => problems.push(`${chapter.id}: ${what}`);
+    const clean = (l: string) => { if (!l.trim() || /undefined|\[object|NaN|null/.test(l)) wrong(l); };
+    const beat = () => { if (o.quit && quits.next() < o.quit) throw new Left(); };
+    const speaks = (who: Parameters<Director['say']>[0]) => {
+      const m = who && NAMES.get(who.name);
+      if (!m || who.look?.features.includes('glow')) return;
+      const { standing } = world.bond(m);
+      if (standing === 'dead' || standing === 'gone') wrong(`${who.name} speaks while ${standing}`);
+      if (standing === 'camp' && scene !== 'siding' && scene !== 'tavern') wrong(`${who.name} speaks from camp`);
+    };
+    const enter = (id: string, t?: TimeOfDay) => { scene = id; time = t ?? SCENES[id]!.times[0]!; met = []; if (!SCENES[id]!.times.includes(time)) wrong(`${id} has no ${time}`); };
+    const director: Director = {
+      scene: async (id, t) => { beat(); enter(id, t); },
+      say: async (who, ...said) => { beat(); speaks(who); said.forEach(clean); lines.push(...said); world.hear().forEach(clean); },
+      choose: async (who, line, choices) => {
+        beat(); speaks(who); clean(line); for (const c of choices) { clean(c.text); if (c.why) clean(c.why); }
+        if (!choices.length || new Set(choices.map((c) => c.id)).size !== choices.length) wrong(`bad choices for ${line}`);
+        const want = o.lean?.(choices, world), c = choices.find((x) => x.id === want) ?? choices[Math.floor(roll() * choices.length)]!;
+        return c.check ? { id: c.id, passed: roll() < luck, by: toCreature(world.you) } : { id: c.id };
+      },
+      roam: async (spots) => {
+        beat();
+        const grid = buildGrid(SCENES[scene]!), near = (s: { x: number; y: number }) => grid.cells.some((_, i) => { const p = { x: i % grid.w, y: Math.floor(i / grid.w) }; return grid.open(p) && Math.max(Math.abs(p.x - s.x), Math.abs(p.y - s.y)) <= 1; });
+        for (const s of spots) { if (!near(s.at)) wrong(`nobody can reach ${s.label}`); if (s.look && !grid.open(s.at)) wrong(`${s.label} is standing in something`); }
+        return spots[Math.floor(roll() * spots.length)]!.id;
+      },
+      look: async () => {}, crowd: async () => {}, gather: async () => {}, meet: async (foes) => { met = foes; },
+      fight: async (foes, goal) => {
+        beat();
+        if (foes.some((f) => !met.some((m) => m.name === f.name && m.id === f.id)) && !foes.some((f) => f.build)) wrong(`${scene} fights someone nobody saw`);
+        const guests = foes.flatMap((f, i) => (f.guest ? [i] : []));
+        if (foes[0]!.guest && goal?.kind === 'leader') wrong('the leader is a friend');
+        if (goal?.kind === 'hold' && goal.guard && !guests.includes(Number(goal.guard.slice(4)))) wrong('nobody to guard');
+        fights.push({ chapter: chapter.id, scene, time, foes, goal }); met = [];
+        const fallen = foes.filter((f, i) => (goal?.kind === 'leader' && i === 0) || (!(goal?.kind === 'hold' && goal.guard === `foe-${i}`) && roll() < (f.guest ? 0.4 : 0.8)));
+        return { falls: Math.floor(roll() * 3), fallen: fallen.flatMap((f) => f.name ?? f.build?.name ?? []), living: fallen.filter((f) => f.build || (MONSTERS[f.id]!.traits.includes('humanoid') && !MONSTERS[f.id]!.traits.includes('undead'))).length };
+      },
+      muster: async () => { beat(); return world.mates.filter(() => roll() < 0.7).slice(0, 3); },
+    };
+    for (;;) {
+      try {
+        await chapter.play(journaled(director, log, { hero: () => toCreature(world.you), spots: () => [], restore: async (s) => { enter(s.id, s.time); if (s.foes) met = s.foes; world.hear(); }, wrote: () => {} }), world);
+        break;
+      } catch (e) {
+        if (!(e instanceof Left)) throw e;
+        log.splice(0, log.length, ...(JSON.parse(JSON.stringify(log)) as Entry[]));
+        world = new World(structuredClone(start));
+      }
+    }
+    ({ tale } = world);
+    if (world.beside.length > 3) wrong('too many along');
+    if (tale.silver < 0) wrong('spent silver nobody had');
+    if (MATES.filter((m) => tale.bonds[m].heart === 'together').length > 1) wrong('together with two people');
+    for (const m of MATES) if (tale.bonds[m].standing === 'dead' !== tale.slain.includes(m)) wrong(`${buildOf(m).name} is only half dead`);
+  }
+  if (!tale.ending) problems.push('no ending');
+  return { tale, problems, fights, lines };
+}

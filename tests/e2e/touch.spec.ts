@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { enter, expect, open, test } from './play';
+import { begin, enter, expect, open, openStory, tale, test } from './play';
 
 /** Viewports in CSS pixels, browser bars already taken off. A Fold's width changes with its display size setting, so both ends are here. */
 const SCREENS = { 'cover, small text': [475, 660], 'cover, large text': [412, 570], 'cover on its side': [751, 390], 'unfolded upright': [704, 850], 'unfolded on its side': [933, 610], phone: [390, 660] } as const;
@@ -41,10 +41,47 @@ for (const [name, [width, height]] of Object.entries(SCREENS)) {
     test.use({ viewport: { width, height } });
     test('every way in fits on the title screen', async ({ page }) => {
       await startFight(page);
-      await page.evaluate(() => { const k = 'redline.save.v1', s = JSON.parse(localStorage.getItem(k)!); s.chapter = 'crypt'; localStorage.setItem(k, JSON.stringify(s)); });
+      await page.evaluate((t) => { const k = 'redline.save.v1', s = JSON.parse(localStorage.getItem(k)!); Object.assign(s, { chapter: 'crypt', tale: t, trail: { tale: t, luck: [], entries: [] } }); localStorage.setItem(k, JSON.stringify(s)); }, tale(['maren']));
       await page.reload();
       await expect(page.locator('.route button')).toHaveCount(8);
       expect(await lost(page, '.route')).toEqual([]);
+    });
+    test('a whole evening at camp works by touch', async ({ page }) => {
+      const ends = { timeout: 60_000 }, talk = page.locator('.dialogue:visible');
+      await openStory(page, 'siding', tale(['maren', 'brannoch', 'pip', 'grukka', 'fizzwick', 'ilyrene'], (w) => { w.earn(60); w.flag('seats'); }));
+      await talk.waitFor(ends);
+      expect(await lost(page, '.dialogue')).toEqual([]);
+      const through = async () => { while (await talk.count()) { expect(await lost(page, '.dialogue')).toEqual([]); await talk.locator('.choices button').first().tap(); await page.waitForTimeout(80); } };
+      await through();
+      await page.locator('.marker').first().waitFor(ends);
+      expect(await page.locator('.marker').count()).toBe(8);
+      await page.getByRole('button', { name: 'The story so far' }).tap();
+      expect(await lost(page, '.story-so-far .head')).toEqual([]);
+      await expect(page.locator('.story-so-far [data-mate]')).toHaveCount(6);
+      await page.getByRole('button', { name: 'Close' }).tap();
+      await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.marker')].at(-1)!.click());
+      await talk.waitFor(ends);
+      await through();
+      const bench = page.getByRole('dialog', { name: 'Who’s coming with you?' });
+      await bench.waitFor(ends);
+      await bench.locator('[data-mate=maren]').tap();
+      await bench.locator('[data-mate=ilyrene]').scrollIntoViewIfNeeded();
+      await bench.locator('[data-mate=ilyrene]').tap();
+      await expect(bench.locator('[aria-pressed=true]')).toHaveCount(3);
+      await expect(bench.locator('[data-mate=grukka]')).toBeDisabled();
+      const go = bench.getByRole('button', { name: 'Go with 3' });
+      await go.scrollIntoViewIfNeeded(); await go.tap();
+      await talk.waitFor(ends);
+      expect(await page.evaluate(() => window.redline.heroes.map((c) => c.id))).toEqual(['you', 'brannoch', 'pip', 'ilyrene']);
+    });
+    test('choosing who to be fits', async ({ page }) => {
+      await open(page);
+      await page.getByRole('button', { name: /Begin the story/ }).tap();
+      await expect(page.locator('.member')).toHaveCount(4);
+      expect(await lost(page, '.party-screen .head')).toEqual([]);
+      await page.goBack();
+      await begin(page);
+      await expect(page.locator('.dialogue')).toContainText('Copper Kettle', { timeout: 60_000 });
     });
     test('every fight control is reachable, and a tap previews before it commits', async ({ page }) => {
       await startFight(page);

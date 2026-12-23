@@ -30,7 +30,7 @@ const TINTS: Record<Tint, [string, number]> = { move: ['#5fb4ff', 0.24], far: ['
 interface Unit { actor: Actor; ring: THREE.Mesh; proxy: THREE.Mesh; plate: HTMLElement; fill: HTMLElement; pointer: HTMLElement; space: number; side: 'party' | 'foe' }
 interface Tall { object: THREE.Object3D; materials: THREE.Material[]; x: number; z: number; reach: number; wide: number; opacity: number }
 
-type Body = Pick<Creature, 'id' | 'look' | 'pos' | 'size' | 'side' | 'hp' | 'maxHp' | 'attacks' | 'shield'>;
+type Body = Pick<Creature, 'id' | 'look' | 'pos' | 'size' | 'side' | 'hp' | 'maxHp' | 'attacks' | 'shield' | 'guest'>;
 export interface StageOptions { quality: 'high' | 'low'; pace: number }
 /** `sill` is how high a passing note reaches from the bottom. Arrows stay above it, and the camera ignores it so nothing moves under a finger. */
 export interface Insets { top: number; right: number; bottom: number; left: number; sill?: number }
@@ -204,7 +204,7 @@ export class Stage {
     const actor = await Actor.create(c.look, wardrobeOf(c), space === 2);
     if (mine !== this.generation) return;
     actor.root.position.copy(cellCenter(c.pos, 0, space));
-    const color = c.side === 'party' ? '#7fd6ff' : '#ff5b55';
+    const color = c.guest ? '#9be08a' : c.side === 'party' ? '#7fd6ff' : '#ff5b55';
     const ring = new THREE.Mesh(new THREE.RingGeometry(0.74 * space, 0.86 * space, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.55, depthWrite: false }));
     ring.position.y = 0.05; ring.renderOrder = 3; actor.root.add(ring);
     const through = new THREE.Mesh(ring.geometry, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.45, depthTest: false, depthWrite: false })); through.renderOrder = 4; through.visible = false; ring.add(through);

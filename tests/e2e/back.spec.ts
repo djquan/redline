@@ -1,4 +1,4 @@
-import { enter, expect, open, test } from './play';
+import { begin, enter, expect, open, test } from './play';
 
 const fighting = { timeout: 60_000 };
 
@@ -43,13 +43,13 @@ test('going back in a fight puts the spell away first, then asks about leaving',
 
 test('tapping the words moves a conversation on, one line at a time', async ({ page }) => {
   await open(page);
-  await page.getByRole('button', { name: /Begin the story/ }).click();
+  await begin(page);
   const line = page.locator('.dialogue .words > p').last();
   await line.waitFor(fighting);
   const said = [await line.textContent()];
   await line.click(); await expect(line).not.toHaveText(said.at(-1)!); said.push(await line.textContent());
   await open(page);
-  await page.getByRole('button', { name: /Begin the story/ }).click();
+  await begin(page);
   await line.waitFor(fighting);
   const again = [await line.textContent()];
   await page.getByRole('button', { name: 'Continue' }).click(); await expect(line).not.toHaveText(again.at(-1)!); again.push(await line.textContent());

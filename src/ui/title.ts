@@ -1,7 +1,7 @@
 import { h } from './dom';
 import { canFill, fill } from './phone';
 
-interface TitleActions { fight: string | null; resume: () => void; chapter: string | null; story: (fresh: boolean) => void; sandbox: () => void; line: string; ride: () => void; party: () => void; settings: () => void; credits: () => void }
+interface TitleActions { fight: string | null; resume: () => void; chapter: string | null; endings: number; story: (fresh: boolean) => void; sandbox: () => void; line: string; ride: () => void; party: () => void; settings: () => void; credits: () => void }
 
 export function title(a: TitleActions): HTMLElement {
   const stop = (label: string, note: string, go: () => void) => h('li', {}, h('button', { onclick: go }, h('b', {}, label), h('span', {}, note)));
@@ -10,7 +10,7 @@ export function title(a: TitleActions): HTMLElement {
     h('ul', { class: 'route' },
       a.fight ? stop('Back to the fight', a.fight, a.resume) : null,
       a.chapter ? stop('Continue', a.chapter, () => a.story(false)) : null,
-      stop(a.chapter ? 'Start over' : 'Begin the story', 'A bell is ringing with no rope on it', () => a.story(true)),
+      stop(a.chapter ? 'Start over' : 'Begin the story', a.endings ? `Endings seen: ${a.endings}` : 'A bell is ringing with no rope on it', () => a.story(true)),
       stop('Last Train', a.line, a.ride),
       stop('Sandbox', 'Pick a place, pick a fight', a.sandbox), stop('Party', 'Four heroes, yours to build', a.party), stop('Settings', 'Difficulty, speed, sound', a.settings), stop('Credits', 'Rules, models, licenses', a.credits)));
 }

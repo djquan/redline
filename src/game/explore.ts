@@ -11,7 +11,7 @@ export class Explore {
   private trip = 0;
   private finish: (id: string | null) => void = () => {};
 
-  constructor(private readonly stage: Stage, private readonly grid: Grid, private readonly party: Creature[], private readonly others: Creature[] = []) {}
+  constructor(private readonly stage: Stage, private readonly grid: Grid, private readonly party: Creature[], private readonly others: Pick<Creature, 'pos'>[] = []) {}
 
   /** Lets the player wander until they reach a hotspot. Resolves with its id, or null if they leave. */
   async roam(spots: Hotspot[]): Promise<string | null> {

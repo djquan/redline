@@ -1,33 +1,66 @@
-import { expect, open, playFight, test } from './play';
+import { type Page, expect } from '@playwright/test';
+import { STORY } from '../../src/story/story';
+import { begin, open, openStory, playFight, saved, tale, test } from './play';
 
-test('the opening plays from the tavern to the Mall', async ({ page }) => {
-  test.setTimeout(900_000);
-  await open(page, 11);
-  await page.getByRole('button', { name: /Begin the story/ }).click();
-  const seen = new Set<string>();
-  for (let i = 0; i < 400; i++) {
-    const waiting = page.locator('.dialogue:visible, .marker:visible, .end:visible, .modal:visible').first();
-    await waiting.waitFor({ timeout: 60_000 });
-    seen.add(await page.evaluate(() => (window.redline as unknown as { scene: { id: string } }).scene.id));
-    if (await page.locator('.modal').count()) {
-      if (await page.getByRole('heading', { name: 'End of the line, for now' }).count()) break;
-      await page.getByRole('button', { name: 'Try again' }).click();
-    } else if (await page.locator('.end:visible').count()) await playFight(page);
-    else if (await page.locator('.dialogue:visible').count()) await page.evaluate(() => document.querySelector<HTMLElement>('.dialogue:not([hidden]) .choices button')?.click());
-    else await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.marker')].at(-1)?.click());
+const slow = { timeout: 60_000 };
+/** Answers whatever the story asks, until `done`. Choices and places are picked by the text they carry, or else the last one on offer. */
+async function tell(page: Page, wants: RegExp[], done: () => Promise<boolean>) {
+  for (let i = 0; i < 900; i++) {
+    await page.locator('.dialogue:visible, .marker:visible, .end:visible, .modal:visible').first().waitFor(slow);
+    if (await done()) return;
+    if (await page.locator('.bench').count()) await page.locator('.bench .primary').click();
+    else if (await page.locator('.modal').count()) await page.locator('.modal [data-answer]').first().click();
+    else if (await page.locator('.end:visible').count()) await playFight(page);
+    else await page.evaluate((res) => {
+      const talk = document.querySelector('.dialogue:not([hidden])'), all = [...(talk ?? document).querySelectorAll<HTMLElement>(talk ? '.choices button' : '.marker')];
+      const want = res.map((r) => all.find((b) => new RegExp(r).test(b.textContent ?? ''))).find(Boolean);
+      (want ?? all.at(-1))?.click();
+    }, wants.map((r) => r.source));
     await page.waitForTimeout(30);
   }
-  expect([...seen]).toEqual(['tavern', 'ruin', 'crypt', 'rift', 'metro', 'mall']);
+  throw new Error('The story never got there');
+}
+const over = (page: Page) => async () => (await page.getByRole('heading', { name: 'End of the line' }).count()) > 0;
+
+test('the whole story plays from the tavern to an ending', async ({ page }) => {
+  test.setTimeout(1_200_000);
+  await open(page, 11, { challenge: 'easy' });
+  await begin(page);
+  await tell(page, [/Take the north road/, /soldier drinking|dwarf by the fire|orc watching/, /taken\./, /Think about it on the way|Come with us|walk with us/, /^Warden Vane/, /Go back for them/, /Lie down/], over(page));
+  const { tale: told, chapter, endings } = await saved(page);
+  expect(chapter).toBeNull();
+  expect(endings).toEqual([told.ending]);
+  expect(told.deeds.length).toBeGreaterThan(3);
   await page.getByRole('button', { name: 'Main menu' }).click();
-  await expect(page.getByRole('button', { name: /Begin the story/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Begin the story.*Endings seen: 1/s })).toBeVisible();
 });
 
-test('the story picks up at the chapter where you left it', async ({ page }) => {
-  await open(page);
-  await page.getByRole('button', { name: /Begin the story/ }).click();
-  await page.getByRole('button', { name: 'Continue' }).waitFor({ timeout: 60_000 });
+test('the story picks up where you left it, with the people you had', async ({ page }) => {
+  await openStory(page, 'siding', tale(['maren', 'pip', 'grukka', 'fizzwick']));
+  await expect(page.locator('.dialogue')).toContainText('forest floor', slow);
   await page.getByRole('button', { name: 'Leave story' }).click();
-  await expect(page.getByRole('button', { name: /Continue.*The Bell at Thornwood/ })).toBeVisible();
-  await page.getByRole('button', { name: /Continue/ }).click();
-  await expect(page.locator('.dialogue')).toContainText('Copper Kettle', { timeout: 60_000 });
+  await expect(page.getByRole('button', { name: /Continue.*The Siding/s })).toBeVisible();
+  await page.getByRole('button', { name: /^Continue/ }).click();
+  await expect(page.locator('.dialogue')).toContainText('forest floor', slow);
+  await page.getByRole('button', { name: 'The story so far' }).click();
+  await expect(page.locator('.story-so-far [data-mate]')).toHaveCount(5);
+  await expect(page.locator('.story-so-far [data-mate=maren]')).toContainText('Making up their mind');
+});
+
+test('somebody who joins in the tavern walks out of it with you', async ({ page }) => {
+  await open(page);
+  await begin(page);
+  await tell(page, [/soldier drinking/, /taken\./], async () => (await saved(page)).tale.bonds.maren.standing === 'along' && (await page.locator('.marker:visible').count()) > 0);
+  expect(await page.evaluate(() => [window.redline.heroes.map((c) => c.id).at(-1), window.redline.heroes.length, window.redline.stage.units.has('maren')])).toEqual(['maren', 2, true]);
+});
+
+test('friends can turn on you, and the fight is with them', async ({ page }) => {
+  await openStory(page, 'street', tale(['maren', 'pip', 'fizzwick'], (w) => { w.flag('seats'); w.flag('cause'); }));
+  await tell(page, [/Stand aside/, /still seats/], async () => (await page.locator('.end:visible').count()) > 0);
+  const sides = await page.evaluate(() => Object.fromEntries(window.redline.battle!.e.creatures.map((c) => [c.name, c.side])));
+  expect(sides).toMatchObject({ 'Tam Ashby': 'party', 'Maren Holt': 'foe' });
+});
+
+test.describe('every chapter opens', () => {
+  for (const c of STORY) test(c.title, async ({ page }) => { await openStory(page, c.id); await expect(page.locator('.dialogue')).toBeVisible(slow); });
 });

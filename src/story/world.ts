@@ -1,0 +1,106 @@
+import { type Build, trainedSkills } from '../rules/character';
+import { PREMADES } from '../rules/premades';
+
+export const MATES = ['maren', 'brannoch', 'grukka', 'pip', 'fizzwick', 'ilyrene'] as const;
+export type Mate = (typeof MATES)[number];
+export type Standing = 'unmet' | 'along' | 'camp' | 'gone' | 'dead';
+export type Heart = 'none' | 'spark' | 'together' | 'over';
+export interface Bond { standing: Standing; regard: number; heart: Heart }
+
+/** Everything the story remembers. Plain data, so a save is a copy of it. */
+export interface Tale { you: Build; bonds: Record<Mate, Bond>; flags: string[]; slain: string[]; /** Living people who died near the line since you got off it. */ aboard: number; silver: number; falls: number; finds: Record<string, string[]>; /** What you did that people will remember, oldest first. */ deeds: string[]; ending: string | null }
+
+/** Companions who go with you at once. */
+export const ALONG = 3;
+const REGARD = { trusts: 3, devoted: 6, leaves: -4 };
+const LIMIT = 10;
+/** Empty seats when the story begins. The train runs through once they are all taken. */
+export const SEATS = 19;
+
+export const buildOf = (m: Mate): Build => PREMADES.find((b) => b.id === m)!;
+export const firstName = (m: Mate) => buildOf(m).name.split(' ')[0]!;
+
+export const newTale = (you: Build): Tale => ({
+  you: structuredClone(you), bonds: Object.fromEntries(MATES.map((m) => [m, { standing: 'unmet', regard: 0, heart: 'none' }])) as Record<Mate, Bond>,
+  flags: [], slain: [], aboard: 0, silver: 0, falls: 0, finds: {}, deeds: [], ending: null,
+});
+
+/** Reads and changes a tale. Scripts run again from the start of a chapter when a save is resumed, so nothing here may roll dice or look at a clock. */
+export class World {
+  /** What just changed, in words, for the next line on screen to show. */
+  private news: string[] = [];
+  constructor(readonly tale: Tale) {}
+
+  // ---- facts ----
+  flag(id: string) { if (!this.has(id)) this.tale.flags.push(id); }
+  has(id: string) { return this.tale.flags.includes(id); }
+  /** Whether this is the first time anyone asked. */
+  once(id: string) { const first = !this.has(id); this.flag(id); return first; }
+  did(deed: string) { this.tale.deeds.push(deed); }
+  end(id: string) { this.tale.ending = id; }
+  tell(news: string) { this.news.push(news); }
+  hear(): string[] { return this.news.splice(0); }
+
+  // ---- you ----
+  get you() { return this.tale.you; }
+  /** Your given name, the way people use it. */
+  get name() { return this.you.name.split(' ')[0]!; }
+  is(what: string) { const { ancestry, cls, background, deity } = this.you; return [ancestry, cls, background, deity].includes(what); }
+  knows(skill: string) { return trainedSkills(this.you).some((s) => s === skill); }
+  /** The name of whoever here serves this god. */
+  worships(deity: string): string | null { return this.party().find((b) => b.cls === 'cleric' && b.deity === deity)?.name ?? null; }
+
+  // ---- money and finds ----
+  earn(silver: number) { this.tale.silver += silver; this.tell(silver < 0 ? `You pay ${-silver} silver.` : `You gain ${silver} silver.`); }
+  find(who: string, boon: string, name: string) {
+    const held = (this.tale.finds[who] ??= []);
+    if (held.includes(boon)) return;
+    held.push(boon); this.tell(`${this.party().find((b) => b.id === who)?.name ?? 'You'}: ${name}.`);
+  }
+
+  // ---- the dead ----
+  /** Somebody with a name is dead. */
+  bury(who: string) { if (!this.dead(who)) this.tale.slain.push(who); }
+  dead(who: string) { return this.tale.slain.includes(who); }
+  /** The living who just died take their seats. The count means nothing to you until somebody explains it. */
+  board(people: number) {
+    if (!people || this.full) return;
+    this.tale.aboard += people;
+    if (this.has('seats')) this.tell(this.full ? 'Every seat is taken.' : `${this.seats} empty seat${this.seats === 1 ? '' : 's'}.`);
+  }
+  get seats() { return Math.max(0, SEATS - this.tale.aboard); }
+  get full() { return this.seats === 0; }
+  /** Going down and getting up again. */
+  fell(times: number) { this.tale.falls += times; }
+
+  // ---- companions ----
+  bond(m: Mate) { return this.tale.bonds[m]; }
+  along(m: Mate) { return this.bond(m).standing === 'along'; }
+  /** Still one of yours, wherever they are. */
+  ours(m: Mate) { return this.along(m) || this.bond(m).standing === 'camp'; }
+  get mates() { return MATES.filter((m) => this.ours(m)); }
+  get beside() { return MATES.filter((m) => this.along(m)); }
+  party(): Build[] { return [this.you, ...this.beside.map(buildOf)]; }
+
+  join(m: Mate) { this.bond(m).standing = this.beside.length < ALONG ? 'along' : 'camp'; this.tell(`${firstName(m)} ${this.along(m) ? 'joins you' : 'will wait for you at camp'}.`); }
+  muster(who: Mate[]) { for (const m of this.mates) this.bond(m).standing = who.slice(0, ALONG).includes(m) ? 'along' : 'camp'; }
+  part(m: Mate, how: 'gone' | 'dead') { const b = this.bond(m); b.standing = how; if (b.heart !== 'none') b.heart = 'over'; this.tell(`${firstName(m)} is ${how}.`); }
+
+  /** A companion's opinion of you moves. Only the ones who could have seen it, unless you say it to their face. */
+  regard(m: Mate, by: number) {
+    if (!this.ours(m) || !by) return;
+    const b = this.bond(m);
+    b.regard = Math.max(-LIMIT, Math.min(LIMIT, b.regard + by));
+    this.tell(`${firstName(m)} ${by > 0 ? 'approves' : 'disapproves'}${Math.abs(by) > 1 ? ' strongly' : ''}.`);
+  }
+  /** Everyone beside you takes a view of what you just did. */
+  judged(views: Partial<Record<Mate, number>>) { for (const m of this.beside) this.regard(m, views[m] ?? 0); }
+  trusts(m: Mate) { return this.ours(m) && this.bond(m).regard >= REGARD.trusts; }
+  devoted(m: Mate) { return this.ours(m) && this.bond(m).regard >= REGARD.devoted; }
+  fedUp(m: Mate) { return this.ours(m) && this.bond(m).regard <= REGARD.leaves; }
+
+  // ---- hearts ----
+  heart(m: Mate, to: Heart) { this.bond(m).heart = to; }
+  get sweetheart(): Mate | null { return this.mates.find((m) => this.bond(m).heart === 'together') ?? null; }
+  get sparks() { return this.mates.filter((m) => this.bond(m).heart === 'spark'); }
+}

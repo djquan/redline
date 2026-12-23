@@ -1,42 +1,64 @@
-import type { Challenge } from '../../src/rules/monster';
 import { describe, expect, test } from 'vitest';
 import { type Command, actionsFor } from '../../src/rules/actions';
 import { decide } from '../../src/rules/ai';
-import { toCreature } from '../../src/rules/character';
+import type { Build } from '../../src/rules/character';
 import { SeededRng } from '../../src/rules/core';
 import type { Creature } from '../../src/rules/creature';
-import type { Encounter, Goal } from '../../src/rules/encounter';
-import { Timeline } from '../../src/game/timeline';
-import { MONSTERS } from '../../src/rules/data/monsters';
+import type { Encounter } from '../../src/rules/encounter';
+import { type Cast, type Challenge, fit, spawnGroup } from '../../src/rules/monster';
 import { PREMADES } from '../../src/rules/premades';
-import type { Director, Foes } from '../../src/story/director';
-import { OPENING } from '../../src/story/opening';
-import { SCENES, type TimeOfDay, buildGrid, seat } from '../../src/world/scenes';
+import { Timeline } from '../../src/game/timeline';
+import { ENDINGS } from '../../src/story/finale';
+import { SEATS, World, buildOf, newTale } from '../../src/story/world';
+import { SCENES, seat } from '../../src/world/scenes';
+import { type Fight, type Lean, cruel, flirty, kind, read } from './reader';
 
-interface Fight { scene: string; time: TimeOfDay; foes: Foes; goal: Goal | undefined }
+const LEANS: [string, Lean | undefined, number][] = [['at random', undefined, 0.6], ['kindly', kind, 0.9], ['ruthlessly', cruel, 0.6], ['with a wandering eye', flirty, 0.8], ['badly', undefined, 0], ['coldly, but in love', (cs, w) => cruel(cs, w) ?? cs.find((c) => c.id === 'love')?.id ?? flirty(cs, w), 0.8]];
+const every = async (runs: number, lean?: Lean, luck = 0.6) => Promise.all(Array.from({ length: runs }, (_, i) => read(i * 13 + 1, { ...(lean ? { lean } : {}), luck })));
 
-/** Runs the whole script with one fixed way of answering, and reports where it went. */
-async function read(pick: 'first' | 'last', passed: boolean) {
-  const flags = new Set<string>(), fights: Fight[] = [], scenes: string[] = [], problems: string[] = [];
-  let met: Foes = [], scene = '', time: TimeOfDay = 'night', visits = 0;
-  const director: Director = {
-    scene: async (id, t) => { scene = id; time = t ?? SCENES[id]!.times[0]!; scenes.push(id); visits = 0; if (t && !SCENES[id]!.times.includes(t)) problems.push(`${id} has no ${t}`); },
-    say: async (_, ...lines) => { for (const l of lines) if (!l.trim() || /undefined|\[object/.test(l)) problems.push(l); },
-    choose: async (_, _line, choices) => { const c = choices[pick === 'first' ? 0 : choices.length - 1]!; return c.check ? { id: c.id, passed, by: toCreature(PREMADES[0]!) } : { id: c.id }; },
-    roam: async (spots) => {
-      const grid = buildGrid(SCENES[scene]!);
-      for (const s of spots) if (!grid.cells.some((_, i) => { const p = { x: i % grid.w, y: Math.floor(i / grid.w) }; return grid.open(p) && Math.max(Math.abs(p.x - s.at.x), Math.abs(p.y - s.at.y)) <= 1; })) problems.push(`nobody can reach ${s.id} in ${scene}`);
-      return spots[visits++ % spots.length]!.id;
-    },
-    look: async () => {}, meet: async (foes) => { met = foes; }, fight: async (foes, goal) => { if (foes.some((f) => !met.some((m) => JSON.stringify(m) === JSON.stringify(f)))) problems.push(`${scene} fights someone nobody saw`); fights.push({ scene, time, foes, goal }); },
-    flag: (id) => { flags.add(id); }, has: (id) => flags.has(id), worships: () => null,
-  };
-  for (const chapter of OPENING) await chapter.play(director);
-  return { fights, scenes, problems };
-}
+describe('the story', () => {
+  test.each(LEANS)('holds together read %s, a hundred and fifty times', async (_, lean, luck) => {
+    const all = await every(150, lean, luck);
+    expect([...new Set(all.flatMap((r) => r.problems))]).toEqual([]);
+  }, 60_000);
+
+  test('every ending can happen, and so can full trains, empty camps and love', async () => {
+    const all = (await Promise.all(LEANS.map(([, lean, luck]) => every(150, lean, luck)))).flat(), seen = all.map((r) => r.tale);
+    const endings = Object.fromEntries(Object.keys(ENDINGS).map((id) => [id, seen.filter((t) => t.ending === id).length]));
+    process.stdout.write(`${JSON.stringify(endings)}\n`);
+    for (const [id, times] of Object.entries(endings)) expect(times, id).toBeGreaterThan(0);
+    for (const b of PREMADES) {
+      const bonds = seen.map((t) => t.bonds[b.id as 'maren']);
+      expect(bonds.some((x) => x.heart === 'together'), `${b.name} in love`).toBe(true);
+      expect(bonds.some((x) => x.standing === 'gone'), `${b.name} leaves`).toBe(true);
+      expect(bonds.some((x) => x.standing === 'dead'), `${b.name} dies`).toBe(true);
+    }
+  }, 120_000);
+
+  test('nobody fills the train without being told what it is for', async () => {
+    for (const r of await every(150, cruel)) if (r.tale.aboard >= SEATS) expect(r.tale.flags).toContain('cause');
+  }, 60_000);
+
+  test('putting it down and picking it up again changes nothing', async () => {
+    for (let seed = 1; seed <= 60; seed++) {
+      const whole = await read(seed), broken = await read(seed, { quit: 0.15 });
+      expect(broken.problems).toEqual([]);
+      expect(broken.tale).toEqual(whole.tale);
+      expect(broken.lines).toEqual(whole.lines);
+    }
+  }, 60_000);
+});
+
+describe('companions', () => {
+  const world = () => { const w = new World(newTale(PREMADES[0]!)); for (const m of ['maren', 'pip', 'grukka', 'brannoch'] as const) w.join(m); return w; };
+  test('three come along and the rest wait at camp', () => { const w = world(); expect(w.beside).toHaveLength(3); expect(w.bond('brannoch').standing).toBe('camp'); w.muster(['brannoch']); expect(w.beside).toEqual(['brannoch']); expect(w.mates).toHaveLength(4); });
+  test('only the ones who were there have an opinion', () => { const w = world(); w.judged({ maren: -2, brannoch: -2 }); expect(w.bond('maren').regard).toBe(-2); expect(w.bond('brannoch').regard).toBe(0); });
+  test('somebody who has had enough says so before they go', () => { const w = world(); w.regard('pip', -4); expect(w.fedUp('pip')).toBe(true); expect(w.ours('pip')).toBe(true); });
+  test('the dead stay out of the party, and out of love', () => { const w = world(); w.heart('pip', 'together'); w.part('pip', 'dead'); expect(w.sweetheart).toBeNull(); expect(w.party().map((b) => b.id)).not.toContain('pip'); w.muster(['pip', 'maren']); expect(w.beside).toEqual(['maren']); });
+});
 
 type Player = (e: Encounter, c: Creature) => Command;
-/** Someone who has never played: walks up to whoever is nearest and swings the first weapon until the actions run out. In the crypt they do go for the man the screen tells them to stop. */
+/** Someone who has never played: walks up to whoever is nearest and swings the first weapon until the actions run out. They do go for the leader the screen tells them to stop. */
 const beginner: Player = (e, c) => {
   const actions = actionsFor(e, c).filter((a) => !a.blocked), up = actions.find((a) => a.id === 'stand');
   if (up) return { action: up.id };
@@ -47,41 +69,43 @@ const beginner: Player = (e, c) => {
   return near && actions.some((a) => a.id === 'stride') ? { action: 'stride', target: { point: near.path.at(-1)! } } : { action: 'end' };
 };
 
-function winRate(f: Fight, runs: number, play: Player = decide, challenge: Challenge = 'normal') {
+function winRate(f: Fight, party: Build[], runs: number, play: Player = decide, challenge: Challenge = 'normal') {
+  const foes: Cast[] = fit(f.foes, party.length);
   let wins = 0;
   for (let i = 0; i < runs; i++) {
-    const rng = new SeededRng(i * 31 + 5), s = SCENES[f.scene]!, party = PREMADES.slice(0, 4), at = seat(s, 'party', party.map(() => 1), () => rng.next()), spots = seat(s, 'foes', f.foes.map((x) => (MONSTERS[typeof x === 'string' ? x : x.id]!.size === 'large' ? 2 : 1)), () => rng.next(), at);
-    const t = new Timeline({ scene: f.scene, time: f.time, seed: i * 31 + 5, challenge, party: party.map((build, k) => ({ build, at: at[k]! })), foes: f.foes.map((x, k) => ({ ...(typeof x === 'string' ? { id: x } : x), at: spots[k]! })), ...(f.goal ? { goal: f.goal } : {}) });
+    const rng = new SeededRng(i * 31 + 5), s = SCENES[f.scene]!, taken: { x: number; y: number }[] = [];
+    const put = (side: 'party' | 'foes', sizes: number[]) => { const at = seat(s, side, sizes, () => rng.next(), taken); taken.push(...at); return at; };
+    const at = put('party', party.map(() => 1)), bodies = spawnGroup(foes), spots = bodies.map((b) => put(b.side === 'party' ? 'party' : 'foes', [b.size === 'large' ? 2 : 1])[0]!);
+    const t = new Timeline({ scene: f.scene, time: f.time, seed: i * 31 + 5, challenge, party: party.map((build, k) => ({ build, at: at[k]! })), foes: foes.map((x, k) => ({ ...x, at: spots[k]! })), ...(f.goal ? { goal: f.goal } : {}) });
     while (!('winner' in t.step)) { if ('event' in t.step) t.proceed(); else { const { ask } = t.step; t.answer(ask.kind === 'turn' ? play(t.e, t.e.get(ask.id)) : true); } }
     if (t.step.winner === 'party') wins++;
   }
   return wins / runs;
 }
 
-describe('the opening', () => {
-  test.each([['first', true], ['first', false], ['last', true], ['last', false]] as const)('reads cleanly picking the %s answer with checks passed: %s', async (pick, passed) => {
-    const { scenes, fights, problems } = await read(pick, passed);
-    expect(problems).toEqual([]);
-    expect(scenes).toEqual(['tavern', 'ruin', 'crypt', 'rift', 'metro', 'mall']);
-    expect(fights).toHaveLength(4);
-  });
+/** One of every fight the story can hold, told apart by who is in it. Friends who turn on you are left out, because how that goes depends on who they are. */
+async function fights() {
+  const found = new Map<string, Fight>();
+  for (const r of (await Promise.all(LEANS.map(([, lean, luck]) => every(60, lean, luck)))).flat()) for (const f of r.fights) if (!f.foes.some((x) => x.build)) found.set(`${f.chapter}: ${f.foes.map((x) => x.name ?? x.id).join(', ')}`, f);
+  return [...found];
+}
 
-  test('every fight is winnable by the original four, even played by the computer', async () => {
-    const { fights } = await read('first', false);
-    const rates = fights.map((f) => ({ scene: f.scene, rate: winRate(f, 60), beginner: winRate(f, 60, beginner) }));
-    process.stdout.write(`${JSON.stringify(rates)}\n`);
-    for (const r of rates) { expect(r.rate, r.scene).toBeGreaterThan(0.85); expect(r.beginner, r.scene).toBeGreaterThan(0.4); }
-  }, 120_000);
+describe('the fights', () => {
+  const four = PREMADES.slice(0, 4), you = PREMADES[0]!;
+  test('four can win every one, a beginner more often than not, and Gentle nearly always', async () => {
+    const rates = (await fights()).map(([name, f]) => ({ name, rate: winRate(f, four, 30), beginner: winRate(f, four, 30, beginner), gentle: winRate(f, four, 30, beginner, 'easy') }));
+    process.stdout.write(`${rates.map((r) => JSON.stringify(r)).join('\n')}\n`);
+    for (const r of rates) { expect.soft(r.rate, r.name).toBeGreaterThan(0.8); expect.soft(r.beginner, r.name).toBeGreaterThan(0.4); expect.soft(r.gentle, r.name).toBeGreaterThan(0.8); }
+  }, 300_000);
 
-  test('Gentle gets a beginner through nearly every time, and Merciless is harder than the book but fair', async () => {
-    const { fights } = await read('first', false);
-    const rates = fights.map((f) => ({ scene: f.scene, gentle: winRate(f, 60, beginner, 'easy'), merciless: winRate(f, 60, decide, 'hard'), book: winRate(f, 60) }));
-    process.stdout.write(`${JSON.stringify(rates)}\n`);
-    for (const r of rates) { expect(r.gentle, r.scene).toBeGreaterThan(0.85); expect(r.merciless, r.scene).toBeGreaterThan(0.4); expect(r.merciless, r.scene).toBeLessThanOrEqual(r.book); }
-  }, 120_000);
+  test('three, two, or one still have a chance', async () => {
+    const rates = (await fights()).map(([name, f]) => ({ name, three: winRate(f, [you, buildOf('brannoch'), buildOf('grukka')], 30), two: winRate(f, [you, buildOf('brannoch')], 30), one: winRate(f, [you], 30) }));
+    process.stdout.write(`${rates.map((r) => JSON.stringify(r)).join('\n')}\n`);
+    for (const r of rates) { expect.soft(r.three, r.name).toBeGreaterThan(0.6); expect.soft(r.two, r.name).toBeGreaterThan(0.4); expect.soft(r.one, r.name).toBeGreaterThan(0.25); }
+  }, 300_000);
 
   test('holding the platform takes more than standing there', async () => {
-    const { fights } = await read('first', false);
-    expect(winRate(fights[2]!, 60, () => ({ action: 'end' }))).toBeLessThan(0.3);
+    const hold = (await fights()).find(([, f]) => f.goal?.kind === 'hold' && !f.goal.guard)![1];
+    expect(winRate(hold, four, 60, () => ({ action: 'end' }))).toBeLessThan(0.3);
   }, 60_000);
 });

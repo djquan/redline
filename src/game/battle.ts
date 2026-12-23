@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { type Action, type ActionTarget, type Command, type Sortie, actionsFor, aimed, misaimed, sortie } from '../rules/actions';
 import type { DamageType } from '../rules/core';
-import { type Creature, alive, canAct, condition } from '../rules/creature';
+import { type Creature, alive, canAct, condition, isHero } from '../rules/creature';
 import { SPELLS } from '../rules/data/spells';
 import { type Answer, type GameEvent, LANE } from '../rules/encounter';
 import { type Pt, type Walk, key } from '../rules/grid';
@@ -189,7 +189,7 @@ export class Battle {
         stage.look({ x: foes.reduce((t, c) => t + c.pos.x, 0) / foes.length + 0.5, y: foes.reduce((t, c) => t + c.pos.y, 0) / foes.length + 0.5 });
         return stage.wait(1.3);
       }
-      case 'turn': { const c = e.get(ev.id); this.march = null; this.aimedAt = null; this.score(); hud.shut(); if (c.side === 'party') { sound.play('turn'); buzz(12); } stage.setActive(c.id); if (c.side === 'party') { this.face(c); if (alive(c) && e.inLane(c)) stage.float(c.id, 'In its way', 'bad'); } else stage.keepInView(c.id); const hurry = c.side === 'foe' && stage.haste === 1 ? () => { stage.haste = 3; stage.onClick = () => {}; hud.turn(c); } : null; hud.turn(c, hurry); stage.paint({}); stage.onClick = hurry ?? (() => {}); return stage.wait(c.side === 'foe' ? 0.45 : 0.15); }
+      case 'turn': { const c = e.get(ev.id); this.march = null; this.aimedAt = null; this.score(); hud.shut(); if (isHero(c)) { sound.play('turn'); buzz(12); } stage.setActive(c.id); if (isHero(c)) { this.face(c); if (alive(c) && e.inLane(c)) stage.float(c.id, 'In its way', 'bad'); } else stage.keepInView(c.id); const hurry = !isHero(c) && stage.haste === 1 ? () => { stage.haste = 3; stage.onClick = () => {}; hud.turn(c); } : null; hud.turn(c, hurry); stage.paint({}); stage.onClick = hurry ?? (() => {}); return stage.wait(isHero(c) ? 0.15 : 0.45); }
       case 'step': {
         if (this.walker !== ev.id && ev.kind === 'walk') { this.settle(); this.walker = ev.id; actor(ev.id)?.walk(); }
         if (ev.kind === 'walk') sound.play('step');
@@ -269,7 +269,7 @@ export class Battle {
   }
 
   /** The music tightens when somebody is down or nearly. */
-  private score() { this.sound.mood(this.e.winner ? 'calm' : this.e.creatures.some((c) => c.side === 'party' && !c.dead && c.hp <= c.maxHp / 4) ? 'danger' : this.e.pitch ? 'busk' : 'fight'); }
+  private score() { this.sound.mood(this.e.winner ? 'calm' : this.e.creatures.some((c) => isHero(c) && !c.dead && c.hp <= c.maxHp / 4) ? 'danger' : this.e.pitch ? 'busk' : 'fight'); }
 
   private lit(row: number | null) { this.stage.light(row, LANE, this.e.grid.w); }
   private postures() { for (const c of this.e.creatures) if (alive(c)) this.stage.units.get(c.id)?.actor.lie(condition(c, 'prone') > 0); }
