@@ -2,22 +2,62 @@ name: ci
 
 on:
   push:
-    branches: [main]
+    branches: [main, ci]
 
 permissions:
   contents: read
 
-# The browser tests need one fixed port.
-concurrency: ci
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  test:
-    runs-on: [self-hosted, fw13]
-    timeout-minutes: 30
+  rules:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           persist-credentials: false
       - run: npm ci
       - run: npm test
-      - run: npx playwright test --fully-parallel --workers=5 --forbid-only
+
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5, 6]
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - run: npm ci
+      - run: npx playwright test --fully-parallel --forbid-only --shard=${{ matrix.part }}/6
+
+  # Named after the commit. Only main moves latest.
+  images:
+    needs: [rules]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    env:
+      GAME: ghcr.io/${{ github.repository }}
+      RELAY: ghcr.io/${{ github.repository }}-relay
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - run: npm ci
+      - run: npm run build
+      - run: docker build --target game --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" -t "$GAME:$GITHUB_SHA" .
+      - run: docker build --target relay --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" -t "$RELAY:$GITHUB_SHA" .
+      - run: echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+        env:
+          TOKEN: ${{ github.token }}
+      - run: for image in "$GAME" "$RELAY"; do docker push -q "$image:$GITHUB_SHA"; done
+      - if: github.ref == 'refs/heads/main'
+        run: for image in "$GAME" "$RELAY"; do docker tag "$image:$GITHUB_SHA" "$image:latest"; docker push -q "$image:latest"; done
