@@ -27,10 +27,12 @@ import { type Setup, sandbox } from '../ui/sandbox';
 import { settings } from '../ui/settings';
 import { title } from '../ui/title';
 import { together } from '../ui/together';
+import { jot, notebook, offerNotes, write } from '../ui/notes';
 import { SCENES, type Scene, type TimeOfDay, buildGrid, seat } from '../world/scenes';
 import { Battle } from './battle';
 import { Explore, type Hotspot } from './explore';
 import { RIDES_KEPT, type Venue } from './saved';
+import type { Setting } from './notes';
 import { lend, persist, reclaim, save } from './store';
 import { type Beat, type Bout, type Note, type Telling, type Seats, Table, beatsOf, caughtUp, pocketed, sinceLast } from './table';
 import { MOTORMAN, type Rider, type Run, STATIONS, type Train, board, clear, dateOf, entry, give, lineup, over, reckon, rider, scoreOf, stops, tonight, trainOf } from './run';
@@ -63,7 +65,7 @@ export class App {
   battle: Battle | null = null;
   heroes: Creature[] = [];
   private readonly rng: SeededRng;
-  private readonly hud = new Hud(() => void this.askToLeave());
+  private readonly hud = new Hud(() => void this.askToLeave(), jot(() => this.note()));
   private readonly dialogue: Dialogue;
   private readonly screen = h('div', { class: 'screens' });
   private readonly veil = h('div', { class: 'veil', hidden: true });
@@ -81,6 +83,7 @@ export class App {
   private again = false;
   /** What each hero did in the last fight. */
   private tallies = new Map<string, Tally>();
+  private venue: Venue = 'sandbox';
   private walk: Explore | null = null;
   private spots: Hotspot[] = [];
   /** How the last choice's roll went, for whoever is following along. */
@@ -91,6 +94,8 @@ export class App {
   /** The story as it stands, while one is being told. */
   private world: World | null = null;
   private setup: Setup = { scene: 'metro', time: 'night', foes: ['plague-zombie', 'zombie-shambler', 'giant-rat', 'giant-rat'], goal: 'slay' };
+  /** What the player picked lately, for a note to remember. */
+  private picks: string[] = [];
   /** The table this player is at, when they aren't playing alone. */
   private table: Table | null = null;
   private readonly company = h('p', { class: 'company', hidden: true });
@@ -107,13 +112,14 @@ export class App {
       const r = this.dialogue.root.getBoundingClientRect(), side = r.left > innerWidth / 3;
       this.stage.setInsets({ top: 0, left: 0, right: r.width && side ? innerWidth - r.left : 0, bottom: r.width && !side ? innerHeight - r.top : 0 });
     }).observe(this.dialogue.root);
-    ui.append(this.hud.root, this.exit, this.company, this.dialogue.root, this.screen, this.veil);
+    ui.append(this.hud.root, this.exit, this.company, this.dialogue.root, this.screen, this.veil, h('div', { class: 'over' }, jot(() => this.note())));
+    offerNotes();
   }
 
   // ---- screens ----
 
   async home() {
-    this.show(title({ chapter: save.chapter ? STORY.find((c) => c.id === save.chapter)?.title ?? null : null, endings: save.endings.length, fight: save.fights.sandbox ? SCENES[save.fights.sandbox.plan.scene]!.name : null, resume: () => void this.resumeSandbox(), story: (fresh) => void (fresh ? this.begin() : this.story()), line: save.run ? `${STATIONS[save.run.cleared]}, stop ${save.run.cleared + 1} of ${STATIONS.length}` : save.farthest ? `Six stops, one party. Best so far, ${save.farthest}` : 'Six stops, one party, no going back', together: () => this.together(), ride: () => this.line(), sandbox: () => this.sandbox(), party: () => this.party(), settings: () => this.show(settings(this.sound, () => void this.home())), credits: () => this.show(credits(() => void this.home())) }));
+    this.show(title({ chapter: save.chapter ? STORY.find((c) => c.id === save.chapter)?.title ?? null : null, endings: save.endings.length, fight: save.fights.sandbox ? SCENES[save.fights.sandbox.plan.scene]!.name : null, resume: () => void this.resumeSandbox(), story: (fresh) => void (fresh ? this.begin() : this.story()), line: save.run ? `${STATIONS[save.run.cleared]}, stop ${save.run.cleared + 1} of ${STATIONS.length}` : save.farthest ? `Six stops, one party. Best so far, ${save.farthest}` : 'Six stops, one party, no going back', together: () => this.together(), notes: () => this.notebook(), ride: () => this.line(), sandbox: () => this.sandbox(), party: () => this.party(), settings: () => this.show(settings(this.sound, () => void this.home())), credits: () => this.show(credits(() => void this.home())) }));
     if (this.scene.id !== 'rift' || !this.heroes.length) {
       await this.load('rift', 'night');
       await this.enter(save.party.map(toCreature));
@@ -205,6 +211,18 @@ export class App {
     });
   }
 
+  // ---- notes ----
+
+  private note(done?: () => void) { write(this.screen.parentElement!, this.here(), done); }
+  private notebook() { this.show(notebook({ begin: (done) => this.note(done), sure: (...x) => this.sure(...x), back: () => void this.home() }), true); }
+  /** Where the player is and what's going on, for a note to remember. */
+  private here(): Setting {
+    const { battle, world } = this, e = battle?.e, chapter = world && STORY.find((c) => c.id === save.chapter), place = this.scene.name;
+    const where = chapter ? `${chapter.title}, ${chapter.place}` : battle ? `${this.venue === 'run' ? 'Last Train' : 'Sandbox'}, ${place}` : this.walk ? `Sandbox, ${place}` : 'Outside the story';
+    const doing = e ? `Round ${e.round}${e.active ? `, ${e.active.name}’s turn` : ''}. Still up: ${e.creatures.filter(alive).map((c) => `${c.name} ${c.hp}/${c.maxHp}`).join(', ')}` : this.dialogue.said;
+    return { where, doing, picks: chapter ? [...this.picks] : [], party: world || battle ? this.heroes.map((c) => c.name) : [], moment: { chapter: chapter?.id ?? null, trail: chapter ? structuredClone(save.trail) : null, fight: battle ? structuredClone(battle.line.save()) : null } };
+  }
+
   /** Asks before anything that can't be taken back. */
   private async sure(heading: string, text: string, go: string) { return (await this.ask(heading, text, [['stay', 'Never mind'], ['go', go]])) === 'go'; }
 
@@ -289,6 +307,7 @@ export class App {
   }
   /** Plays a fight to the end, saving after every decision so closing the page never loses one. A fight the player walks out of stays saved. */
   private async play(line: Timeline, from: Venue, at: Seats | null = null): Promise<'party' | 'foe' | null> {
+    this.venue = from;
     const keep = () => { save.fights[from] = line.save(); persist(); };
     keep();
     const seats = at ?? (from === 'story' && this.table ? await this.table.deal(line.save(), sinceLast(save.trail.entries)) : null);
@@ -331,7 +350,7 @@ export class App {
     battle.abandon();
   }
 
-  private offerExit(label: string, go: () => void, ...more: HTMLElement[]) { this.exit.replaceChildren(h('button', { 'data-back': true, onclick: go }, label), ...more); this.exit.hidden = false; }
+  private offerExit(label: string, go: () => void, ...more: HTMLElement[]) { this.exit.replaceChildren(h('button', { 'data-back': true, onclick: go }, label), ...more, jot(() => this.note())); this.exit.hidden = false; }
 
   private async curtain(over: string, line: string, during: () => Promise<void>) {
     this.veil.replaceChildren(h('p', {}, over), h('h1', {}, line));
@@ -431,7 +450,7 @@ export class App {
   /** Somebody new sets out. */
   private async begin() {
     if (STORY.some((c) => c.id === save.chapter) && !(await this.sure('Start the story over?', 'You’ll lose your place in it.', 'Start over'))) return;
-    const begin = (you: Build) => { save.chapter = STORY[0]!.id; save.tale = newTale(you); save.trail = { tale: structuredClone(save.tale), luck: [], entries: [] }; delete save.fights.story; persist(); void this.story(); };
+    const begin = (you: Build) => { this.picks = []; save.chapter = STORY[0]!.id; save.tale = newTale(you); save.trail = { tale: structuredClone(save.tale), luck: [], entries: [] }; delete save.fights.story; persist(); void this.story(); };
     const choose = () => this.show(protagonist(save.roster, {
       back: () => void this.home(), begin,
       make: () => this.show(creator(null, async (made, changed) => {
@@ -475,7 +494,10 @@ export class App {
 
   /** Each chapter's first scene arrives under its title. */
   private titled(chapter: Chapter, d: Director): Director {
-    return { ...d, scene: (id, time, alone) => this.curtain(chapter.place, chapter.title, () => d.scene(id, time, alone)) };
+    return {
+      ...d, scene: (id, time, alone) => this.curtain(chapter.place, chapter.title, () => d.scene(id, time, alone)),
+      choose: async (who, line, choices) => { const r = await d.choose(who, line, choices); this.picks = [...this.picks, choices.find((c) => c.id === r.id)!.text].slice(-5); return r; },
+    };
   }
 
   /** Skips what the player has already seen of a chapter they left partway. */

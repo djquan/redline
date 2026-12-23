@@ -3,6 +3,7 @@ import { exported, persist, restore, save, unsaved } from '../game/store';
 import { CHALLENGES, type Challenge } from '../rules/monster';
 import type { Sound } from '../audio/sound';
 import { h } from './dom';
+import { offerNotes } from './notes';
 import { buzz, canBuzz, canFill, fill } from './phone';
 
 export function settings(sound: Sound, back: () => void): HTMLElement {
@@ -23,6 +24,7 @@ export function settings(sound: Sound, back: () => void): HTMLElement {
     row('autoEnd', 'End turns', 'When you run out of actions', [['Automatically', true], ['When I say so', false]]),
     row('lessons', 'Lessons', 'A short note the first time something matters', [['On', true], ['Off', false]]),
     h('div', { class: 'chips' }, h('button', { disabled: !save.taught.length, onclick: () => { save.taught.length = 0; persist(); draw(); } }, 'Show them all again')),
+    row('notes', 'Notes', 'A button for writing something down as you play. Each note remembers where you were, and stays in this browser', [['On', true], ['Off', false]], () => { offerNotes(); draw(); }),
     row('quality', 'Detail', 'Simple turns off shadows and draws fewer pixels. Changing it reloads the page', [['Full', 'high'], ['Simple', 'low']], () => location.reload()),
     h('div', { class: 'boost' }, h('h3', {}, 'Your save', h('small', {}, 'It lives in this browser. A file moves it to another one')), h('div', { class: 'chips' }, h('button', { onclick: download }, 'Download a copy'), h('button', { onclick: () => file.click() }, 'Load a copy'), file), told),
     h('div', { class: 'row done' }, h('button', { class: 'primary', 'data-back': true, onclick: back }, 'Done'))));

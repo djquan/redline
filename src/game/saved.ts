@@ -10,14 +10,14 @@ import type { Challenge } from '../rules/monster';
 import { type Ride, type Run, STATIONS } from './run';
 import type { SavedFight } from './timeline';
 
-export interface Settings { pace: number; quality: 'high' | 'low'; volume: number; music: number; reactions: 'ask' | 'always'; autoEnd: boolean; lessons: boolean; buzz: boolean; challenge: Challenge }
+export interface Settings { pace: number; quality: 'high' | 'low'; volume: number; music: number; reactions: 'ask' | 'always'; autoEnd: boolean; lessons: boolean; buzz: boolean; /** Whether the player can write notes as they go. */ notes: boolean; challenge: Challenge }
 /** Where the story is. `tale` is the world as it was when the chapter began, because resuming runs the chapter again from there. `luck` names the heroes who came into it owed a Hero Point. */
 export interface Trail { tale: Tale | null; luck: string[]; entries: Entry[] }
 export type Venue = 'sandbox' | 'story' | 'run';
 export interface Save { /** What friends at the same table see. */ name: string; party: Build[]; roster: Build[]; settings: Settings; chapter: string | null; tale: Tale | null; trail: Trail; /** Every way the story has ended so far. */ endings: string[]; /** The fight in progress in each part of the game. */ fights: Partial<Record<Venue, SavedFight>>; run: Run | null; /** Most stations cleared in one run. */ farthest: number; /** Finished rides, newest first. */ rides: Ride[]; /** Lessons already shown. */ taught: string[] }
 
 export const RIDES_KEPT = 12;
-export const fresh = (): Save => ({ name: '', party: structuredClone(PREMADES.slice(0, 4)), roster: [], settings: { pace: 1, quality: 'high', volume: 0.6, music: 0.5, reactions: 'ask', autoEnd: true, lessons: true, buzz: true, challenge: 'normal' }, chapter: null, tale: null, trail: { tale: null, luck: [], entries: [] }, endings: [], fights: {}, run: null, farthest: 0, rides: [], taught: [] });
+export const fresh = (): Save => ({ name: '', party: structuredClone(PREMADES.slice(0, 4)), roster: [], settings: { pace: 1, quality: 'high', volume: 0.6, music: 0.5, reactions: 'ask', autoEnd: true, lessons: true, buzz: true, notes: false, challenge: 'normal' }, chapter: null, tale: null, trail: { tale: null, luck: [], entries: [] }, endings: [], fights: {}, run: null, farthest: 0, rides: [], taught: [] });
 
 const legal = (b: Build) => { try { return problems(b).length === 0; } catch { return false; } };
 /** Saves from before the story had a world of its own start it over. */

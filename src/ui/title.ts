@@ -1,12 +1,12 @@
 import { h } from './dom';
 import { canFill, fill } from './phone';
 
-interface TitleActions { fight: string | null; resume: () => void; chapter: string | null; endings: number; story: (fresh: boolean) => void; sandbox: () => void; line: string; ride: () => void; together: () => void; party: () => void; settings: () => void; credits: () => void }
+interface TitleActions { fight: string | null; resume: () => void; chapter: string | null; endings: number; story: (fresh: boolean) => void; sandbox: () => void; line: string; ride: () => void; together: () => void; party: () => void; settings: () => void; credits: () => void; notes: () => void }
 
 export function title(a: TitleActions): HTMLElement {
   const stop = (label: string, note: string, go: () => void) => h('li', {}, h('button', { onclick: go }, h('b', {}, label), h('span', {}, note)));
   return h('section', { class: 'screen title' },
-    h('h1', {}, h('span', {}, 'Red'), h('span', {}, 'Line')), canFill() && h('button', { class: 'fill', onclick: () => void fill() }, 'Full screen'),
+    h('h1', {}, h('span', {}, 'Red'), h('span', {}, 'Line')), h('div', { class: 'row corner' }, h('button', { class: 'jot', onclick: a.notes }, 'Notes'), canFill() && h('button', { onclick: () => void fill() }, 'Full screen')),
     h('ul', { class: 'route' },
       a.fight ? stop('Back to the fight', a.fight, a.resume) : null,
       a.chapter ? stop('Continue', a.chapter, () => a.story(false)) : null,

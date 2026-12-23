@@ -23,6 +23,8 @@ export class Dialogue {
   readonly root = h('section', { class: 'dialogue', hidden: true, 'aria-live': 'polite' });
   constructor(private readonly rng: Rng) {}
 
+  /** What is being said, in one line. Empty when nobody is talking. */
+  get said() { return this.root.hidden ? '' : [this.root.querySelector('h2')?.textContent, this.root.querySelector('.words > p:not(.roll)')?.textContent].filter(Boolean).join(': '); }
   close() { this.root.hidden = true; }
 
   private show(who: Speaker | null, line: string, controls: HTMLElement[], note?: string, news: string[] = []) {

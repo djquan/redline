@@ -79,8 +79,8 @@ export class Hud {
   /** Whether the player last used a finger. Fingers get a docked preview and a button instead of a tooltip. */
   get touch() { return this.root.classList.contains('touch'); }
 
-  constructor(onMenu: () => void) {
-    this.top.append(h('div', { class: 'state' }, this.roundLabel, this.goal), this.line, h('button', { class: 'quiet', 'data-back': true, onclick: onMenu }, 'Leave', h('span', { class: 'wide' }, ' fight')));
+  constructor(onMenu: () => void, note: HTMLElement) {
+    this.top.append(h('div', { class: 'state' }, this.roundLabel, this.goal), this.line, h('div', { class: 'aside' }, note, h('button', { class: 'quiet', 'data-back': true, onclick: onMenu }, 'Leave', h('span', { class: 'wide' }, ' fight'))));
     this.root.append(this.top, this.party, this.logBox, this.bar, this.card, this.prompt, this.tipBox, this.lessonBox);
     addEventListener('pointerdown', (ev) => this.root.classList.toggle('touch', ev.pointerType === 'touch'), true);
     this.root.classList.toggle('touch', matchMedia('(pointer: coarse)').matches);
@@ -89,7 +89,7 @@ export class Hud {
     for (const x of [this.root, this.bar, this.party, this.top, this.logBox, this.lessonBox, this.tipBox]) watch.observe(x);
     addEventListener('resize', () => { this.tall = this.bar.style.minHeight = ''; });
     addEventListener('keydown', (ev) => {
-      if (this.root.hidden || ev.repeat || ev.target instanceof HTMLInputElement) return;
+      if (this.root.hidden || ev.repeat || ev.target instanceof HTMLInputElement || ev.target instanceof HTMLTextAreaElement) return;
       const run = this.hotkeys.get(ev.key.toLowerCase());
       if (run) { ev.preventDefault(); run(); }
     });

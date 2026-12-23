@@ -46,6 +46,25 @@ for (const [name, [width, height]] of Object.entries(SCREENS)) {
       await expect(page.locator('.route button')).toHaveCount(9);
       expect(await lost(page, '.route')).toEqual([]);
     });
+    test('notes can be reached and written by touch, wherever you are', async ({ page }) => {
+      await openStory(page, 'crypt', tale(['maren', 'brannoch', 'pip']), 7, { notes: true });
+      const talk = page.locator('.dialogue:visible'), pad = page.locator('.pad'), jot = page.locator('.jot:visible');
+      const write = async (words: string, button = jot) => { await expect(button).toHaveCount(1); await button.tap(); await pad.locator('textarea').fill(words); expect(await lost(page, '.pad')).toEqual([]); await pad.getByRole('button', { name: 'Keep it' }).tap(); await expect(pad).toHaveCount(0); };
+      await talk.waitFor({ timeout: 60_000 });
+      expect(await lost(page, '.exit')).toEqual([]);
+      await write('while talking');
+      while (!(await page.locator('.end:visible').count())) { const fight = page.locator('[data-choice=fight]:visible'); await (await fight.count() ? fight : page.locator('.dialogue:visible .choices button').first()).tap({ timeout: 2000 }).catch(() => {}); await page.waitForTimeout(80); }
+      expect(await lost(page, '.track .aside')).toEqual([]);
+      await write('while fighting');
+      await page.locator('.track').getByRole('button', { name: /^Leave/ }).tap();
+      await write('over a question', page.locator('.over .jot:visible'));
+      await page.getByRole('button', { name: 'Save and leave' }).tap();
+      await expect(page.locator('.route button').first()).toBeVisible();
+      expect(await lost(page, '.title')).toEqual([]);
+      await page.getByRole('button', { name: 'Notes', exact: true }).tap();
+      await expect(page.locator('.notes li')).toHaveCount(3);
+      expect(await page.evaluate(() => document.querySelector('.notebook')!.scrollWidth <= innerWidth)).toBe(true);
+    });
     test('opening a table works by touch', async ({ page }) => {
       await open(page);
       await page.getByRole('button', { name: /^Play together/ }).tap();
