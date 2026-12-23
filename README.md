@@ -1,8 +1,8 @@
 # Red Line
 
-A party RPG for the browser. It uses the Pathfinder Second Edition (Remaster) rules, a fixed isometric camera, and turn-based fights. Four heroes leave a fantasy world and come out in the Washington, D.C. Metro.
+A party RPG for the browser. It uses the Pathfinder Second Edition (Remaster) rules, a fixed isometric camera, and turn-based fights. You make one person, meet the rest, and all of you leave a fantasy world and come out in the Washington, D.C. Metro.
 
-This build has the rules engine, character creation at level 1, a combat sandbox, a six-stop run, and a playable opening chapter. It works with a mouse or by touch, on phones and foldables.
+This build has the rules engine, character creation, a complete story, a combat sandbox, and a six-stop run. It works with a mouse or by touch, on phones and foldables.
 
 ## Run it
 
@@ -15,7 +15,7 @@ Open <http://localhost:5180>. Add `?seed=7` to the address to make the dice repe
 
 ## What you can do
 
-- **Story.** Six short chapters with dialogue, skill checks, and four fights, ending with one on the Mall. Passing a check earns that hero a Hero Point for the next fight.
+- **Story.** Eleven chapters and eight endings. You build one hero and meet six written companions, who have opinions about what you do, secrets they'd rather keep, and room for a romance. Three come along and the rest wait at camp, where everyone also goes up a level and picks something to learn. You can refuse a fight, start one, or lose a friend for good. Filling the train is a full path of its own. Passing a check earns a Hero Point for the next fight.
 - **Last Train.** Six stops with one party. Wounds and spent spells carry over. At each stop you choose the easier road, or the harder one with a find that teaches a new trick. Finish with nobody down and everyone gets a Hero Point. No place comes up twice in a ride, some stops have dead lamps, a wet floor, or live cables to shove people onto, and the Motorman is waiting at the last one, calling trains down lanes you have to get out of. A ride starts with a pick from the lost property box, and between some stops you meet somebody and choose what to do about them. Potions can be drunk on the way. Finishing a ride opens the express, which is harder and has a find at every stop. Tonight’s train offers the same stops all day, and a logbook keeps your last twelve rides.
 - **Difficulty.** Gentle, By the book, or Merciless, in Settings. It applies from the next fight or ride.
 - **Sandbox.** Pick one of seven scenes, a time of day, a goal, and any mix of foes, or roll a fight at a chosen threat. "Walk around" lets you explore first.

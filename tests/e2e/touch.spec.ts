@@ -62,6 +62,14 @@ for (const [name, [width, height]] of Object.entries(SCREENS)) {
       await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.marker')].at(-1)!.click());
       await talk.waitFor(ends);
       await through();
+      const growth = page.getByRole('dialog', { name: 'Next level' });
+      await growth.waitFor(ends);
+      await expect(growth.locator('section')).toHaveCount(7);
+      const learn = growth.locator('[data-grow=maren] [role=radio]').nth(1);
+      await learn.scrollIntoViewIfNeeded(); await learn.tap();
+      await expect(learn).toHaveAttribute('aria-checked', 'true');
+      const learned = await learn.locator('b').innerText(), all = growth.getByRole('button', { name: 'That’s everyone' });
+      await all.scrollIntoViewIfNeeded(); await all.tap();
       const bench = page.getByRole('dialog', { name: 'Who’s coming with you?' });
       await bench.waitFor(ends);
       await bench.locator('[data-mate=maren]').tap();
@@ -73,6 +81,9 @@ for (const [name, [width, height]] of Object.entries(SCREENS)) {
       await go.scrollIntoViewIfNeeded(); await go.tap();
       await talk.waitFor(ends);
       expect(await page.evaluate(() => window.redline.heroes.map((c) => c.id))).toEqual(['you', 'brannoch', 'pip', 'ilyrene']);
+      await page.getByRole('button', { name: 'The story so far' }).tap();
+      await expect(page.locator('.story-so-far')).toContainText('Level 2');
+      await expect(page.locator('.story-so-far')).toContainText(`${learned}, Maren Holt.`);
     });
     test('choosing who to be fits', async ({ page }) => {
       await open(page);
@@ -264,13 +275,14 @@ test.describe('lessons', () => {
 test('a hurt friend’s card is a target for healing, and says what the spell would restore', async ({ page }) => {
   await startFight(page);
   await page.evaluate(() => { const { e } = window.redline.battle!; e.get('maren').hp = 3; for (const c of e.creatures) if (c.side === 'foe') { c.maxHp = c.hp = 500; c.attacks = c.attacks.map((a) => ({ ...a, bonus: -40 })); } });
+  await page.keyboard.press('e');
   await expect(async () => {
     const who = await page.evaluate(() => window.redline.battle!.e.active!.id);
     if (who !== 'brannoch') { await page.keyboard.press('e'); await page.waitForTimeout(300); }
     expect(who).toBe('brannoch');
     await expect(page.locator('.end:visible')).toBeVisible();
   }).toPass({ timeout: 60_000 });
-  await page.evaluate(() => { const { e } = window.redline.battle!, at = e.get('brannoch').pos; e.get('maren').pos = { x: at.x + 1, y: at.y }; });
+  await page.evaluate(() => { const { e } = window.redline.battle!; e.get('maren').pos = [...e.walks(e.get('brannoch'), 5).values()].find((w) => w.cost > 0)!.path.at(-1)!; });
   await page.getByRole('tab', { name: 'Magic' }).tap();
   const aim = async () => { await page.locator('[data-action^="cast:heal"]').nth(1).tap(); await page.locator('.party-rail .hero').first().tap(); };
   await aim();

@@ -1,7 +1,7 @@
-import { type DamageType, DEGREE_NAMES, type Degree, averageOf, clampDegree, rollDice, signed } from './core';
+import { type DamageType, DEGREE_NAMES, type Degree, averageOf, boosted, clampDegree, rollDice, signed } from './core';
 import type { Action, ActionTarget, Aim, Preview } from './actions';
 import { inspired, misaimed, odds, restores } from './actions';
-import { type Creature, type Expiry, alive, has, isUndead } from './creature';
+import { type Creature, type Expiry, alive, condition, has, isUndead } from './creature';
 import { SPELLS, type Spell, type SpellForm } from './data/spells';
 import type { DamagePart, Encounter, Flow } from './encounter';
 import { type Pt, burst, cone, key } from './grid';
@@ -26,6 +26,7 @@ function spend(c: Creature, spell: Spell) {
   const s = c.caster!;
   if (spell.rank === 0) return;
   if (spell.focus) { s.focus--; return; }
+  if (has(c, 'overflow') && !c.used.has('overflow')) { c.used.add('overflow'); return; }
   if (s.font?.spell === spell.id && s.font.left > 0) { s.font.left--; return; }
   if (s.kind === 'spontaneous' && !free(c)) { s.slots--; return; }
   s.spent.push(spell.id);
@@ -111,8 +112,13 @@ function aimFor(e: Encounter, c: Creature, form: SpellForm): Aim {
   }
 }
 
+/** From this level a caster's spells all roll one more die. */
+const HEIGHTENED = 3;
+const heightened = (c: Creature, dice: string) => (c.level >= HEIGHTENED ? boosted(dice, { dice: 1 }) : dice);
+
 /** What a casting rolls for damage against one target. */
-function damageOf(e: Encounter, c: Creature, spell: Spell, form: SpellForm, t: Creature): { dice: string; type: DamageType }[] {
+const damageOf = (e: Encounter, c: Creature, spell: Spell, form: SpellForm, t: Creature) => baseDamage(e, c, spell, form, t).map((d, i) => (i || spell.id === 'heal' ? d : { ...d, dice: heightened(c, d.dice) }));
+function baseDamage(e: Encounter, c: Creature, spell: Spell, form: SpellForm, t: Creature): { dice: string; type: DamageType }[] {
   switch (spell.id) {
     case 'ignition': return [{ dice: e.inReach(c, t, 5) ? '2d6' : '2d4', type: 'fire' }];
     case 'telekinetic-projectile': return [{ dice: '2d6', type: (['bludgeoning', 'piercing', 'slashing'] as const).reduce((a, b) => ((t.weak[b] ?? 0) - (t.resist[b] ?? 0) > (t.weak[a] ?? 0) - (t.resist[a] ?? 0) ? b : a)) }];
@@ -123,15 +129,16 @@ function damageOf(e: Encounter, c: Creature, spell: Spell, form: SpellForm, t: C
     default: return spell.damage ?? [];
   }
 }
-const healDie = (c: Creature) => (has(c, 'healing-hands') ? '1d10' : '1d8');
+const healDie = (c: Creature) => heightened(c, has(c, 'healing-hands') ? '1d10' : '1d8');
+const soothing = (c: Creature) => heightened(c, '1d10+4');
 
 /** What a casting does when nobody rolls against it. */
 function effectOf(e: Encounter, c: Creature, spell: Spell, form: SpellForm): { effect?: Action['effect'] & {} } {
   if (spell.id === 'heal') return { effect: () => restores(healDie(c) + (form.actions === 2 ? '+8' : '')) };
-  if (spell.id === 'soothe') return { effect: () => restores('1d10+4') };
+  if (spell.id === 'soothe') return { effect: () => restores(soothing(c)) };
   if (spell.defense || !spell.damage) return {};
   const shards = spell.id === 'force-barrage' ? form.actions : 1;
-  return { effect: (x: Creature) => { const each = e.soak(x, spell.damage!.map((d) => ({ amount: averageOf(d.dice), type: d.type }))).total; return shards > 1 ? `Never misses. ${shards} shards, about ${Math.round(each)} damage each` : `Never misses. About ${Math.round(each)} damage`; } };
+  return { effect: (x: Creature) => { const each = e.soak(x, damageOf(e, c, spell, form, x).map((d) => ({ amount: averageOf(d.dice), type: d.type }))).total; return shards > 1 ? `Never misses. ${shards} shards, about ${Math.round(each)} damage each` : `Never misses. About ${Math.round(each)} damage`; } };
 }
 
 /** For saves, the odds are the target's: critical failure, failure, anything better. */
@@ -191,6 +198,12 @@ const rollParts = (x: Ctx): DamagePart[] => damageOf(x.e, x.c, x.spell, x.form, 
 const scale = (parts: DamagePart[], by: number) => parts.map((p) => ({ ...p, amount: Math.floor(p.amount * by) }));
 const persist = (t: Creature, type: DamageType, dice: string) => { if (alive(t) && !t.immune.includes(type)) t.persistent[type] ??= dice; };
 
+/** What it does to a crowd to watch that happen to somebody. */
+function* showstopper({ e, c }: Ctx, t: Creature): Flow {
+  if (!has(c, 'showstopper') || t.side === c.side) return;
+  for (const x of e.enemies(c)) if (x !== t && e.gap(x, t) <= 10 && !condition(x, 'frightened')) yield* e.afflict(x, 'frightened', 1, c);
+}
+
 /** One damage roll, one basic save each, then whatever `after` adds. */
 const basic = (after?: (x: Ctx, t: Creature, degree: Degree) => Flow): Handler => function* (x) {
   const parts = rollParts(x);
@@ -199,6 +212,7 @@ const basic = (after?: (x: Ctx, t: Creature, degree: Degree) => Flow): Handler =
     const degree = yield* x.e.save(t, x.spell.defense as 'fort' | 'ref' | 'will', x.dc, traitsOf(x), x.c);
     if (degree < 3) yield* x.e.harm(t, scale(parts, RESIST_DEGREE[degree]), x.c, { crit: degree === 0, magical: true });
     if (after && alive(t)) yield* after(x, t, degree);
+    if (degree === 0) yield* showstopper(x, t);
   }
 };
 
@@ -223,6 +237,7 @@ function* spellAttack(x: Ctx, t: Creature, parts: DamagePart[]): Flow<Degree> {
   yield e.log(`${x.spell.name}: ${DEGREE_NAMES[r.degree]} against ${t.name}`, r.degree === 3 ? 'crit' : r.degree === 2 ? 'good' : 'info', r.detail);
   if (r.degree < 2) yield { event: { t: 'dodge', id: t.id } };
   else yield* e.harm(t, scale(parts, r.degree === 3 ? 2 : 1), c, { crit: r.degree === 3, magical: true });
+  if (r.degree === 3) yield* showstopper(x, t);
   return r.degree;
 }
 const attack = (after?: (x: Ctx, t: Creature, degree: Degree) => Flow): Handler => function* (x) {
@@ -305,9 +320,14 @@ const EFFECTS: Record<string, Handler> = {
     }
   },
   heal: function* (x) {
-    const amount = rollDice(x.e.rng, healDie(x.c));
+    const amount = rollDice(x.e.rng, healDie(x.c)), [only] = x.targets;
     for (const t of x.targets) {
-      if (!isUndead(t)) { if (t.side === x.c.side) yield* mend(x, t, amount + (x.form.actions === 2 ? 8 : 0)); continue; }
+      if (!isUndead(t)) {
+        const mended = amount + (x.form.actions === 2 ? 8 : 0);
+        if (t.side === x.c.side) yield* mend(x, t, mended);
+        if (x.targets.length === 1 && only !== x.c && t.side === x.c.side && has(x.c, 'shared-light')) yield* x.e.heal(x.c, Math.floor(mended / 2), 'Shared Light');
+        continue;
+      }
       const d = yield* x.e.save(t, 'fort', x.dc, traitsOf(x), x.c);
       if (d < 3) yield* x.e.harm(t, scale([{ amount, type: 'vitality' }], RESIST_DEGREE[d]), x.c, { crit: d === 0, magical: true });
     }
@@ -331,7 +351,7 @@ const EFFECTS: Record<string, Handler> = {
   }),
   soothe: function* (x) {
     const t = x.targets[0]!;
-    yield* mend(x, t, rollDice(x.e.rng, '1d10+4'));
+    yield* mend(x, t, rollDice(x.e.rng, soothing(x.c)));
     x.e.apply(t, { id: 'mind-warded', name: 'Soothed', source: x.c.id, good: true, mods: [{ stat: ['fort', 'ref', 'will'], type: 'status', value: 2, label: 'soothe' }] });
   },
   'sure-strike': function* (x) { x.c.used.add('sure-strike'); x.e.apply(x.c, { id: 'sure-strike', name: 'Sure Strike', source: x.c.id, good: true, expires: { when: 'end', who: x.c.id, turns: 1 } }); },
@@ -349,7 +369,7 @@ const EFFECTS: Record<string, Handler> = {
     delete x.c.turn.lingering;
     x.c.used.delete('anthem-extended');
     for (const t of x.targets.filter((q) => q.side === x.c.side)) x.e.apply(t, { id: 'anthem', name: 'Courageous Anthem', source: x.c.id, good: true, expires: { when: 'start', who: x.c.id, turns },
-      mods: [{ stat: ['attack', 'damage', 'will'], type: 'status', value: 1, label: 'anthem' }] });
+      mods: [{ stat: ['attack', 'damage', 'will'], type: 'status', value: 1, label: 'anthem' }, ...(has(x.c, 'rallying-anthem') ? [{ stat: 'ac' as const, type: 'status' as const, value: 1, label: 'anthem' }] : [])] });
   },
   'lingering-composition': function* (x) {
     const r = yield* x.e.skillCheck(x.c, 'performance', 15);

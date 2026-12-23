@@ -70,13 +70,14 @@ const beginner: Player = (e, c) => {
 };
 
 function winRate(f: Fight, party: Build[], runs: number, play: Player = decide, challenge: Challenge = 'normal') {
-  const foes: Cast[] = fit(f.foes, party.length);
+  const foes: Cast[] = fit(f.foes, party.length, f.level), w = new World(newTale(party[0]!));
+  for (let i = 1; i < f.level; i++) w.grow({});
   let wins = 0;
   for (let i = 0; i < runs; i++) {
     const rng = new SeededRng(i * 31 + 5), s = SCENES[f.scene]!, taken: { x: number; y: number }[] = [];
     const put = (side: 'party' | 'foes', sizes: number[]) => { const at = seat(s, side, sizes, () => rng.next(), taken); taken.push(...at); return at; };
     const at = put('party', party.map(() => 1)), bodies = spawnGroup(foes), spots = bodies.map((b) => put(b.side === 'party' ? 'party' : 'foes', [b.size === 'large' ? 2 : 1])[0]!);
-    const t = new Timeline({ scene: f.scene, time: f.time, seed: i * 31 + 5, challenge, party: party.map((build, k) => ({ build, at: at[k]! })), foes: foes.map((x, k) => ({ ...x, at: spots[k]! })), ...(f.goal ? { goal: f.goal } : {}) });
+    const t = new Timeline({ scene: f.scene, time: f.time, seed: i * 31 + 5, challenge, party: party.map((build, k) => ({ build: w.grown(build), at: at[k]! })), foes: foes.map((x, k) => ({ ...x, at: spots[k]! })), ...(f.goal ? { goal: f.goal } : {}) });
     while (!('winner' in t.step)) { if ('event' in t.step) t.proceed(); else { const { ask } = t.step; t.answer(ask.kind === 'turn' ? play(t.e, t.e.get(ask.id)) : true); } }
     if (t.step.winner === 'party') wins++;
   }

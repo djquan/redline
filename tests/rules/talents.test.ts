@@ -1,0 +1,134 @@
+import { describe, expect, test } from 'vitest';
+import { actionsFor } from '../../src/rules/actions';
+import { type Build, toCreature } from '../../src/rules/character';
+import { averageOf, boosted } from '../../src/rules/core';
+import { type Creature, condition } from '../../src/rules/creature';
+import { fit, spawnGroup } from '../../src/rules/monster';
+import { PREMADES, randomBuild } from '../../src/rules/premades';
+import { TOP_LEVEL, talent, talentsFor } from '../../src/rules/talents';
+import { World, buildOf, newTale } from '../../src/story/world';
+import { SeededRng } from '../../src/rules/core';
+import { LoadedDice, act, arena, d20, foe } from './harness';
+
+const build = (id: string) => PREMADES.find((b) => b.id === id)!;
+const knowing = (id: string, talents: string[], level = 2) => toCreature({ ...build(id), level, learned: talents });
+const tough = (n = 0): Creature => Object.assign(foe('goblin-warrior', n), { hp: 200, maxHp: 200, saves: { fort: 0, ref: 0, will: 0 }, ac: 15 });
+const strike = (c: Creature) => c.attacks.find((a) => a.melee && a.hand === 'main')!;
+
+describe('levels', () => {
+  test('each one adds a class’s worth of Hit Points and a point to everything trained', () => {
+    for (const b of PREMADES) {
+      const [one, two, three] = [1, 2, 3].map((level) => toCreature({ ...b, level }));
+      expect(two!.maxHp - one!.maxHp, b.name).toBeGreaterThan(5);
+      expect(three!.maxHp - two!.maxHp).toBe(two!.maxHp - one!.maxHp);
+      expect(strike(two!).bonus).toBe(strike(one!).bonus + 1);
+      expect(two!.ac).toBe(one!.ac + 1);
+      expect(two!.saves.will).toBe(one!.saves.will + 1);
+      if (one!.caster?.spells.length) expect(two!.caster!.dc).toBe(one!.caster.dc + 1);
+    }
+  });
+  test('casters get a spell more each time, and roll a die more from third', () => {
+    expect(toCreature({ ...build('ilyrene'), level: 2 }).caster!.spells.length).toBe(toCreature(build('ilyrene')).caster!.spells.length + 1);
+    expect(toCreature({ ...build('fizzwick'), level: 3 }).caster!.slots).toBe(toCreature(build('fizzwick')).caster!.slots + 2);
+    const healed = (level: number) => { const c = knowing('brannoch', [], level), pal = Object.assign(knowing('maren', []), { hp: 1, maxHp: 200 }); act(arena([[c, 5, 5], [pal, 6, 5]], new LoadedDice([[8, 8], [8, 8]].map(([a, b]) => [a!, b!] as [number, number]))), c, 'cast:heal:1', { creatures: [pal.id] }); return pal.hp - 1; };
+    expect(healed(3)).toBeGreaterThan(healed(2));
+  });
+  test('dice can be added to', () => { expect(boosted('1d8+3', { flat: 2 })).toBe('1d8+5'); expect(boosted('1d6-1', { dice: 1 })).toBe('2d6-1'); expect(boosted('1d4-2', { flat: 2 })).toBe('1d4'); });
+  test('foes keep pace, and the ones on your side do too', () => {
+    const cast = [{ id: 'wolf' }, { id: 'archer-sentry', guest: true }], [wolf, friend] = spawnGroup(fit(cast, 4, 3)), [pup, was] = spawnGroup(fit(cast, 4));
+    expect(wolf!.level).toBe(pup!.level + 2); expect(wolf!.maxHp).toBeGreaterThan(pup!.maxHp); expect(friend!.ac).toBe(was!.ac + 2);
+    expect(averageOf(wolf!.attacks[0]!.dice)).toBe(averageOf(pup!.attacks[0]!.dice) + 4);
+  });
+});
+
+describe('what there is to learn', () => {
+  test('everybody has a choice at every level, and every choice does something', () => {
+    const rng = new SeededRng(7), roll = () => rng.next();
+    for (let i = 0; i < 300; i++) {
+      let b: Build = { ...randomBuild('x', roll), level: 1, learned: [] };
+      while (b.level! < TOP_LEVEL) {
+        const offers = talentsFor(b), before = toCreature(b);
+        expect(offers.length, `${b.cls} at ${b.level! + 1}`).toBeGreaterThan(2);
+        expect(new Set(offers.map((t) => t.id)).size).toBe(offers.length);
+        for (const t of offers) { expect(before.feats.has(t.id), t.id).toBe(false); expect(talent(t.id).text).toBe(t.text); }
+        const pick = offers[Math.floor(roll() * offers.length)]!;
+        b = { ...b, level: b.level! + 1, learned: [...b.learned!, pick.id] };
+        expect(toCreature(b).feats.has(pick.id)).toBe(true);
+      }
+    }
+  });
+  test('a companion who joins late has kept pace, and keeps what was picked for them', () => {
+    const w = new World(newTale(build('ilyrene'))); w.join('maren');
+    const pick = w.offers(buildOf('maren'))[1]!.id;
+    w.grow({ maren: pick });
+    expect(w.grown(buildOf('maren')).learned).toEqual([pick]);
+    w.grow({}); w.join('pip');
+    expect(w.party().map((b) => [b.level, b.learned!.length])).toEqual([[3, 2], [3, 2], [3, 2]]);
+    const pip = w.grown(buildOf('pip')).learned!;
+    w.grow({});
+    expect(w.grown(buildOf('pip')).learned!.slice(0, 2)).toEqual(pip);
+    w.grow({}); expect(w.tale.level).toBe(TOP_LEVEL);
+  });
+});
+
+describe('talents in a fight', () => {
+  test('Intimidating Strike frightens on a hit, and more on a critical', () => {
+    for (const [die, fear] of [[12, 1], [20, 2], [2, 0]] as const) {
+      const c = knowing('maren', ['intimidating-strike']), t = tough(), e = arena([[c, 5, 5], [t, 6, 5]], new LoadedDice([d20(die), [3, 6], [3, 6], [3, 6], [3, 6]]));
+      act(e, c, 'intimidating-strike', { creatures: [t.id] });
+      expect(condition(t, 'frightened')).toBe(fear); expect(c.turn.actions).toBe(1);
+    }
+  });
+  test('Lunge reaches further than a Strike', () => {
+    const c = knowing('maren', ['lunge']), t = tough(), e = arena([[c, 5, 5], [t, 7, 5]]), find = (id: string) => actionsFor(e, c).find((a) => a.id === id)!, why = (id: string) => { const { aim } = find(id); return aim.kind === 'creature' ? aim.why(t) : 'wrong'; };
+    expect(why(`strike:${strike(c).id}`)).toBe('Out of reach'); expect(why('lunge')).toBeNull();
+  });
+  test('Swipe takes both at the same penalty', () => {
+    const c = knowing('maren', ['swipe'], 4), a = tough(0), b = tough(1), e = arena([[c, 5, 5], [a, 6, 5], [b, 6, 6]], new LoadedDice([d20(12), [3, 6], d20(12), [3, 6]]));
+    act(e, c, 'swipe', { creatures: [a.id, b.id] });
+    expect([a.hp, b.hp].every((hp) => hp < 200)).toBe(true); expect(c.turn.attacks).toBe(2);
+  });
+  test('Brutal Beating frightens on a critical only', () => {
+    for (const [die, fear] of [[20, 1], [11, 0]] as const) { const c = knowing('pip', ['brutal-beating']), t = tough(), e = arena([[c, 5, 5], [t, 6, 5]], new LoadedDice([d20(die), ...Array.from({ length: 6 }, () => [2, 6] as [number, number])])); act(e, c, `strike:${strike(c).id}`, { creatures: [t.id] }); expect(condition(t, 'frightened')).toBe(fear); }
+  });
+  test('Mobility slips past a Reactive Strike on a short walk, not a long one', () => {
+    const c = knowing('pip', ['mobility']), t = Object.assign(tough(), { feats: new Set(['reactive-strike']) }), e = arena([[t, 6, 5], [c, 5, 5]]), path = (n: number) => Array.from({ length: n + 1 }, (_, i) => ({ x: 5 - i, y: 5 }));
+    expect(e.threats(c, path(2))).toHaveLength(0); expect(e.threats(c, path(4))).toHaveLength(1);
+    c.feats.delete('mobility'); expect(e.threats(c, path(2))).toHaveLength(1);
+  });
+  test('Dread Striker finds the gap in somebody frightened', () => {
+    const c = knowing('pip', ['dread-striker'], 4), t = tough(), e = arena([[c, 5, 5], [t, 6, 5]]);
+    expect(e.offGuardReason(t, c)).toBeNull();
+    e.apply(t, { id: 'fear', name: 'Fear', source: c.id, condition: { id: 'frightened', value: 1 } }); expect(e.offGuardReason(t, c)).toBe('afraid of you');
+  });
+  test('Disrupt Prey answers only the prey', () => {
+    const c = knowing('grukka', ['disrupt-prey'], 4), t = tough(), e = arena([[c, 5, 5], [t, 6, 5]]), path = [{ x: 6, y: 5 }, { x: 7, y: 5 }];
+    expect(e.threats(t, path)).toHaveLength(0); act(e, c, 'hunt-prey', { creatures: [t.id] }); expect(e.threats(t, path)).toHaveLength(1);
+  });
+  test('Hunter’s Aim adds 2 to a shot at your prey', () => {
+    const c = toCreature({ ...build('grukka'), hands: { main: 'longbow' }, level: 2, learned: ['hunters-aim'] }), t = tough(), e = arena([[c, 5, 5], [t, 13, 5]]), aimed = () => actionsFor(e, c).find((a) => a.id === 'hunters-aim')!, shot = () => actionsFor(e, c).find((a) => a.attack?.range && a.id.startsWith('strike:'))!;
+    const { aim } = aimed(); expect(aim.kind === 'creature' && aim.why(t)).toBe('Hunt it first');
+    act(e, c, 'hunt-prey', { creatures: [t.id] });
+    expect(aimed().preview!(t).bonus).toBe(shot().preview!(t).bonus! + 2);
+  });
+  test('Shared Light gives half back', () => {
+    const c = Object.assign(knowing('brannoch', ['shared-light']), { hp: 1 }), pal = Object.assign(knowing('maren', []), { hp: 1, maxHp: 200 });
+    act(arena([[c, 5, 5], [pal, 6, 5]]), c, 'cast:heal:1', { creatures: [pal.id] });
+    expect(c.hp - 1).toBe(Math.floor((pal.hp - 1) / 2));
+  });
+  test('Overflow makes the first spell free, and only the first', () => {
+    const c = knowing('fizzwick', ['overflow']), pal = Object.assign(knowing('maren', []), { hp: 1, maxHp: 200 }), e = arena([[c, 5, 5], [pal, 6, 5]]), slots = c.caster!.slots;
+    act(e, c, 'cast:soothe:0', { creatures: [pal.id] }); expect(c.caster!.slots).toBe(slots);
+    c.turn.actions = 3; act(e, c, 'cast:soothe:0', { creatures: [pal.id] }); expect(c.caster!.slots).toBe(slots - 1);
+  });
+  test('Rallying Anthem raises everyone’s AC', () => {
+    const c = knowing('fizzwick', ['rallying-anthem']), pal = knowing('maren', []), e = arena([[c, 5, 5], [pal, 6, 5]]), was = e.ac(pal).total;
+    act(e, c, 'cast:courageous-anthem:0'); expect(e.ac(pal).total).toBe(was + 1);
+  });
+  test('Showstopper frightens whoever is standing near the worst of it', () => {
+    const c = knowing('ilyrene', ['showstopper'], 4); c.caster!.cantrips.push('ignition');
+    const a = tough(0), near = tough(1), far = tough(2), e = arena([[c, 5, 5], [a, 8, 5], [near, 9, 5], [far, 15, 5]], new LoadedDice([[1, 4], [1, 4], [1, 4], d20(20), [1, 4]]));
+    act(e, c, 'cast:ignition:0', { creatures: [a.id] });
+    expect([near, far].map((x) => condition(x, 'frightened'))).toEqual([1, 0]);
+  });
+});

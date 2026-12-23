@@ -1,4 +1,6 @@
 import { type Build, trainedSkills } from '../rules/character';
+import { TOP_LEVEL, talentsFor } from '../rules/talents';
+import { BOONS } from '../rules/boons';
 import { PREMADES } from '../rules/premades';
 
 export const MATES = ['maren', 'brannoch', 'grukka', 'pip', 'fizzwick', 'ilyrene'] as const;
@@ -8,7 +10,7 @@ export type Heart = 'none' | 'spark' | 'together' | 'over';
 export interface Bond { standing: Standing; regard: number; heart: Heart }
 
 /** Everything the story remembers. Plain data, so a save is a copy of it. */
-export interface Tale { you: Build; bonds: Record<Mate, Bond>; flags: string[]; slain: string[]; /** Living people who died near the line since you got off it. */ aboard: number; silver: number; falls: number; finds: Record<string, string[]>; /** What you did that people will remember, oldest first. */ deeds: string[]; ending: string | null }
+export interface Tale { you: Build; bonds: Record<Mate, Bond>; flags: string[]; slain: string[]; /** Living people who died near the line since you got off it. */ aboard: number; silver: number; falls: number; /** The level of everyone with you, and what each of them learned on the way there. */ level: number; learned: Record<string, string[]>; finds: Record<string, string[]>; /** What you did that people will remember, oldest first. */ deeds: string[]; ending: string | null }
 
 /** Companions who go with you at once. */
 export const ALONG = 3;
@@ -22,7 +24,7 @@ export const firstName = (m: Mate) => buildOf(m).name.split(' ')[0]!;
 
 export const newTale = (you: Build): Tale => ({
   you: structuredClone(you), bonds: Object.fromEntries(MATES.map((m) => [m, { standing: 'unmet', regard: 0, heart: 'none' }])) as Record<Mate, Bond>,
-  flags: [], slain: [], aboard: 0, silver: 0, falls: 0, finds: {}, deeds: [], ending: null,
+  flags: [], slain: [], aboard: 0, silver: 0, falls: 0, level: 1, learned: {}, finds: {}, deeds: [], ending: null,
 });
 
 /** Reads and changes a tale. Scripts run again from the start of a chapter when a save is resumed, so nothing here may roll dice or look at a clock. */
@@ -80,7 +82,22 @@ export class World {
   ours(m: Mate) { return this.along(m) || this.bond(m).standing === 'camp'; }
   get mates() { return MATES.filter((m) => this.ours(m)); }
   get beside() { return MATES.filter((m) => this.along(m)); }
-  party(): Build[] { return [this.you, ...this.beside.map(buildOf)]; }
+  party(): Build[] { return [this.you, ...this.beside.map(buildOf)].map((b) => this.grown(b)); }
+  /** Somebody as they are by now. Whoever joined late has kept pace without you. */
+  grown(b: Build): Build {
+    const { level, learned } = this.tale, out: Build = { ...b, level: 1, learned: [] };
+    for (let i = 0; i + 1 < level; i++) { const id = learned[b.id]?.[i] || talentsFor(out, this.finds(b))[0]?.id; out.level = i + 2; if (id) out.learned!.push(id); }
+    return out;
+  }
+  private finds(b: Build) { return (this.tale.finds[b.id] ?? []).flatMap((x) => BOONS[x]!.teaches ?? []); }
+  /** What somebody could learn next. */
+  offers(b: Build) { return talentsFor(this.grown(b), this.finds(b)); }
+  /** Everyone goes up a level. `picks` says who chose what. */
+  grow(picks: Record<string, string>) {
+    if (this.tale.level >= TOP_LEVEL) return;
+    for (const b of [this.you, ...this.mates.map(buildOf)]) (this.tale.learned[b.id] ??= Array.from({ length: this.tale.level - 1 }, (_, i) => this.grown(b).learned![i] ?? '')).push(picks[b.id] ?? this.offers(b)[0]?.id ?? '');
+    this.tale.level++;
+  }
 
   join(m: Mate) { this.bond(m).standing = this.beside.length < ALONG ? 'along' : 'camp'; this.tell(`${firstName(m)} ${this.along(m) ? 'joins you' : 'will wait for you at camp'}.`); }
   muster(who: Mate[]) { for (const m of this.mates) this.bond(m).standing = who.slice(0, ALONG).includes(m) ? 'along' : 'camp'; }

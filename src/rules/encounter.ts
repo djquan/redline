@@ -154,6 +154,7 @@ export class Encounter {
     if (attack?.melee && this.flanked(target, attacker, attack.reach)) return 'flanked';
     if (this.hiddenFrom(attacker, target)) return 'attacker hidden';
     if (has(attacker, 'surprise-attack') && this.round === 1 && !target.acted) return 'surprise attack';
+    if (has(attacker, 'dread-striker') && condition(target, 'frightened')) return 'afraid of you';
     if (attack?.melee && target.effects.some((e) => e.id === 'feinted' && (e.source === attacker.id || e.note === 'everyone'))) return 'feint';
     if (target.effects.some((e) => e.id === 'snagged' && e.source === attacker.id) || target.effects.some((e) => e.id === 'tumbled' && e.source === attacker.id)) return 'off balance';
     return null;
@@ -544,6 +545,7 @@ export class Encounter {
     const parts = this.strikeDamage(c, attack, target, r.degree === 3, offGuard, !!o.extraDie, surge);
     if (o.hold) return { degree: r.degree, parts, dealt: 0 };
     const dealt = yield* this.land(c, attack, target, parts, r.degree === 3);
+    if (r.degree === 3 && attack.melee && has(c, 'brutal-beating') && alive(target)) yield* this.afflict(target, 'frightened', 1, c);
     return { degree: r.degree, parts, dealt };
   }
 
@@ -621,11 +623,14 @@ export class Encounter {
 
   /** The attack a foe would make if `c` let its guard down at `at`, if it can. */
   private riposte(foe: Creature, c: Creature, at = c.pos): Attack | undefined {
-    if (!has(foe, 'reactive-strike') || !this.canReact(foe) || foe.effects.some((e) => e.id === 'pacified' && e.source === c.id)) return undefined;
+    if (!(has(foe, 'reactive-strike') || (has(foe, 'disrupt-prey') && c.effects.some((e) => e.id === 'prey' && e.source === foe.id))) || !this.canReact(foe) || foe.effects.some((e) => e.id === 'pacified' && e.source === c.id)) return undefined;
     return foe.attacks.filter((a) => a.melee && this.inReach(c, foe, a.reach, at)).sort((a, b) => b.bonus - a.bonus || parseDice(b.dice).faces - parseDice(a.dice).faces)[0];
   }
+  /** Whether this walk is short enough for somebody light on their feet to make without drawing a blow. */
+  private slipsBy(c: Creature, path: Pt[]) { return has(c, 'mobility') && path.length > 1 && (path.length - 1) * 10 <= this.speed(c); }
   /** Who would get a Reactive Strike if `c` walked this path, or did something careless where it stands. */
   threats(c: Creature, path: Pt[] = []): Creature[] {
+    if (this.slipsBy(c, path)) return [];
     const exposed = path.length > 1 ? path.slice(0, -1) : [c.pos];
     return this.enemies(c).filter((foe) => exposed.some((p) => this.riposte(foe, c, p)));
   }
@@ -651,9 +656,10 @@ export class Encounter {
     this.releaseBy(c);
     this.drop(c, 'cover');
     if (!o.step && !o.forced) this.reveal(c);
+    const slips = this.slipsBy(c, path);
     for (let i = 1; i < path.length; i++) {
       if (!o.step && !o.forced) {
-        yield* this.provoke(c, i === 1 ? 'moves' : 'moves on');
+        if (!slips) yield* this.provoke(c, i === 1 ? 'moves' : 'moves on');
         if (!canAct(c) || condition(c, 'grabbed')) { yield* this.backOut(c, path.slice(0, i)); return; }
       }
       const from = c.pos, to = path[i]!;

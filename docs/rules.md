@@ -21,13 +21,18 @@ Three actions and a reaction, the multiple attack penalty, four degrees of succe
 | Mercy in round one | Foes prefer a fresh target over a hurt hero who hasn't acted yet | Nobody should drop before their first turn |
 | Twists on the line | Dead lamps, a wet floor (DC 15 Reflex or fall), loose wires (2d6 electricity to anyone shoved onto one, no save), or a busker (+1 to hit and damage for everyone) | Makes each stop play differently |
 | Difficulty | Gentle and Merciless move every foe’s AC, saves, DCs, Perception, and accuracy by 1 and its Hit Points by a quarter. By the book changes nothing | The published weak and elite adjustments swing a level 1 fight too far |
+| Levels | The story goes up to level 4, one level at each camp. The sandbox and the Last Train stay at level 1 | Three camps, three levels |
+| Getting better | A new level adds Hit Points and proficiency, and one talent: a class talent at 2 and 4, a general feat at 3. Skill feats and later class features aren't there. From level 3 each hero's best skill is up by 2 more | One choice each, on a phone |
+| Higher spells | A caster gets one more spell to cast each level, and from level 3 every spell rolls one more die. There are no rank 2 spells | Same list, less to read |
+| Foes in the story | A foe gains 1 to its numbers, 2 damage, and a quarter of its Hit Points for each level the heroes have past the first | The fights are written once |
+| House talents | Shared Light, Overflow, and Showstopper are original. Rallying Anthem is folded into Courageous Anthem | Casters had little to pick from |
 | Ammunition | Not counted | Bookkeeping |
 | Battle Medicine | Once per target per fight, not per day | Follows the daily limit rule |
 | Creature diseases | No effect during a fight | They play out over days |
 
 ## Not in this build
 
-- Levels above 1
+- Levels above 4, and rank 2 spells
 - The bard's Counter Performance, critical specialization effects, and the goblin's Goblin Scuttle
 - Ancestries, classes, and feats beyond those in the builder
 

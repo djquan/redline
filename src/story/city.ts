@@ -7,7 +7,7 @@ const COMMUTERS: Cast[] = [{ id: 'plague-zombie' }, { id: 'zombie-shambler' }, {
 /** Ray comes first, because he is the one to keep alive. */
 const LAST_CAR: Cast[] = [{ id: 'ruffian-foe', name: RAY.name, look: RAY.look, guest: true }, { id: 'zombie-shambler' }, { id: 'giant-rat' }, { id: 'zombie-shambler', round: 2 }, { id: 'zombie-shambler', round: 3 }];
 /** One more answers each time the bell rings. */
-const ANSWERING: Cast[] = [{ id: 'wight', name: KEEPER.name }, { id: 'skeleton-guard' }, { id: 'skeleton-guard', round: 2 }, { id: 'skeleton-guard', round: 3 }];
+const ANSWERING: Cast[] = [{ id: 'wight', name: KEEPER.name, hp: 35 }, { id: 'skeleton-guard' }, { id: 'skeleton-guard', round: 2 }, { id: 'skeleton-guard', round: 3 }];
 const WARDENS: Cast[] = [{ id: 'archer-sentry', name: VANE.name, look: VANE.look, hp: 19 }, { id: 'cultist', name: 'Warden Coyle', hp: 16, look: { ...VANE.look, cape: false } }, { id: 'cultist', name: 'Warden Tam', hp: 12, look: { ...VANE.look, cape: false, skin: '#e0a878' } }];
 const WATCH: Cast[] = [{ id: 'ruffian-foe', name: 'Neighborhood watch captain' }, { id: 'archer-sentry', name: VANE.name, look: VANE.look, guest: true }, { id: 'bandit' }, { id: 'cultist', name: 'A man with a golf club', look: RAY.look }];
 const CAROL: Speaker = { name: 'Carol Whitlock' };
@@ -196,7 +196,7 @@ async function mutiny(d: Director, w: World) {
   const c = await d.choose(as(against[0]!), 'We’re going home. Are you going to stop us?', [{ id: 'go', text: 'No. Go home.' }, { id: 'why', text: 'Forty-one thousand people. Tell me the number that would be enough for you.', check: { skill: 'diplomacy', dc: 17 } }, { id: 'stop', text: 'There are still seats.', tone: 'blood' }]);
   if (c.passed) { for (const m of against) w.regard(m, -1); await d.say(as(against[0]!), 'I don’t know. That’s the truth, I don’t know. I’ll come as far as the platform. Somebody ought to see it.'); return; }
   if (c.id === 'stop') {
-    const { fallen } = await battle(d, w, against.map((m) => ({ id: m, build: buildOf(m) })));
+    const { fallen } = await battle(d, w, against.map((m) => ({ id: m, build: w.grown(buildOf(m)) })));
     for (const m of against) { const died = fallen.includes(buildOf(m).name); if (died) w.bury(m); w.part(m, died ? 'dead' : 'gone'); w.did(died ? `You killed ${firstName(m)}.` : `${firstName(m)} got away from you.`); }
     await d.say(null, 'It’s very quiet. Somebody’s bag has come open in the road, and it’s all other people’s things: a doorknob, a red thread, a page with a word crossed out.');
   } else { for (const m of against) { w.part(m, 'gone'); w.did(`${firstName(m)} walked away on M Street.`); } await d.say(null, 'They go up the hill. None of them looks back, and you can see them deciding not to.'); }

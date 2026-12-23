@@ -3,6 +3,7 @@ import { toCreature } from '../rules/character';
 import { PREMADES, randomBuild, newId } from '../rules/premades';
 import type { Build } from '../rules/character';
 import { BOONS } from '../rules/boons';
+import { talent } from '../rules/talents';
 import { h } from './dom';
 import { portraitOf, tagline } from './sheet';
 
@@ -28,13 +29,29 @@ export function muster(w: World, done: (who: Mate[]) => void): HTMLElement {
   return root;
 }
 
+/** What everyone learned on the way here. Each of them has a first choice already, so one tap is enough. */
+export function growth(w: World, done: (picks: Record<string, string>) => void): HTMLElement {
+  const root = h('div', { class: 'modal bench', role: 'dialog', 'aria-label': 'Next level' }), level = w.tale.level + 1;
+  const people = [w.you, ...w.mates.map(buildOf)].map((b) => ({ b, offers: w.offers(b) })).filter((x) => x.offers.length), picks: Record<string, string> = Object.fromEntries(people.map(({ b, offers }) => [b.id, offers[0]!.id]));
+  const caster = people.some(({ b }) => toCreature(b).caster?.spells.length);
+  const draw = () => root.replaceChildren(h('div', { class: 'panel growth' }, h('h2', {}, `Level ${level}`),
+    h('p', {}, `Everyone is tougher and a point better at everything they do well.${caster ? ' Casters can cast one more spell.' : ''}${level === 3 ? ' Spells roll one more die, and everyone’s best skill goes up by 2 more.' : ''} Each of you has picked something up.`),
+    people.map(({ b, offers }) => h('section', { 'data-grow': b.id }, h('header', {}, portraitOf(b), h('h3', {}, b.name), h('span', {}, tagline(b))),
+      h('div', { class: 'talents', role: 'radiogroup', 'aria-label': `What ${b.name} learned` }, offers.map((t) => h('button', { role: 'radio', 'aria-checked': String(picks[b.id] === t.id), 'data-talent': t.id, onclick: () => { picks[b.id] = t.id; const top = root.firstElementChild!.scrollTop; draw(); root.firstElementChild!.scrollTop = top; } }, h('b', {}, t.name), h('span', {}, t.text)))))),
+    h('div', { class: 'row' }, h('button', { class: 'primary', onclick: () => { root.remove(); done(picks); } }, 'That’s everyone'))));
+  draw();
+  return root;
+}
+
 /** The story so far: who is with you, and what you'll be remembered for. */
 export function reckoning(w: World, back: () => void): HTMLElement {
   const known = MATES.filter((m) => w.bond(m).standing !== 'unmet'), { tale } = w;
+  const learned = [w.you, ...w.mates.map(buildOf)].flatMap((b) => w.grown(b).learned!.map((id) => ({ who: b.name, ...talent(id) })));
   const kept = Object.entries(tale.finds).flatMap(([who, ids]) => ids.map((id) => ({ who: who === tale.you.id ? tale.you.name : PREMADES.find((b) => b.id === who)?.name ?? '', ...BOONS[id]! })));
   return h('div', { class: 'modal bench', role: 'dialog', 'aria-label': 'The story so far' }, h('div', { class: 'panel story-so-far' }, h('header', { class: 'head' }, h('h2', {}, 'The story so far'), h('button', { 'data-back': true, onclick: back }, 'Close')),
-    h('p', { class: 'note' }, [`${tale.silver} silver`, ...(w.has('seats') ? [w.full ? 'every seat taken' : `${w.seats} empty seats`] : [])].join(', ')),
+    h('p', { class: 'note' }, [`Level ${tale.level}`, `${tale.silver} silver`, ...(w.has('seats') ? [w.full ? 'every seat taken' : `${w.seats} empty seats`] : [])].join(', ')),
     known.length > 0 && h('div', { class: 'bench-row' }, known.map((m) => h('div', { class: 'benched' }, h('div', { class: 'mate', 'data-mate': m }, ...card(w, m))))),
+    learned.length > 0 && h('ul', { class: 'deeds' }, learned.map((x) => h('li', {}, h('b', {}, `${x.name}, ${x.who}. `), x.text))),
     kept.length > 0 && h('ul', { class: 'deeds' }, kept.map((x) => h('li', {}, h('b', {}, `${x.name}, ${x.who}. `), x.text))),
     tale.deeds.length > 0 && h('ol', { class: 'deeds' }, tale.deeds.map((x) => h('li', {}, x)))));
 }

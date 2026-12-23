@@ -6,7 +6,7 @@ import type { Bystander, Director, Fought } from './director';
 import type { Mate } from './world';
 
 export type Entry =
-  | { k: 'scene'; id: string } | { k: 'say' } | ({ k: 'fight' } & Fought) | { k: 'muster'; who: Mate[] } | { k: 'roam'; to: string; at: Pt[] }
+  | { k: 'scene'; id: string } | { k: 'say' } | ({ k: 'fight' } & Fought) | { k: 'muster'; who: Mate[] } | { k: 'grow'; picks: Record<string, string> } | { k: 'roam'; to: string; at: Pt[] }
   | { k: 'choose'; id: string; passed?: boolean; by?: string };
 
 /** One entry for each check a hero has passed since the last fight, starting with any `carried` in from earlier chapters. */
@@ -80,6 +80,7 @@ export function journaled(d: Director, log: Entry[], hand: Stagehand): Director 
       return r;
     },
     async gather() { if (!stage) await d.gather(); },
+    async grow() { const e = past('grow'); if (e) return e.picks; await live(); const picks = await d.grow(); write({ k: 'grow', picks }); return picks; },
     async muster() { const e = past('muster'); if (e) return e.who; await live(); const who = await d.muster(); write({ k: 'muster', who }); return who; },
   };
 }

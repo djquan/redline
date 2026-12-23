@@ -5,7 +5,7 @@ import { DENISE, DREG, HESSA, HOB, MOTORMAN, RAY, VANE, VELL, VOICE, as, battle,
 import { MATES, type Mate, type World, firstName } from './world';
 
 const LAST_CREW: Cast[] = [{ id: 'wight', ...DRIVER, hp: 28 }, { id: 'skeleton-guard' }, { id: 'zombie-shambler', round: 2 }, { id: 'zombie-shambler', round: 3 }];
-const PLATFORM: Cast[] = [{ id: 'ruffian-foe', name: DENISE.name, look: DENISE.look }, { id: 'cultist', hp: 14, name: 'Somebody’s father', look: VANE.look }, { id: 'cultist', hp: 14, name: 'A nurse, still in scrubs', look: { ...DENISE.look, cloth: '#3f8f8a' } }];
+const PLATFORM: Cast[] = [{ id: 'ruffian-foe', name: DENISE.name, look: DENISE.look, hp: 27 }, { id: 'cultist', hp: 13, name: 'Somebody’s father', look: VANE.look }, { id: 'cultist', hp: 13, name: 'A nurse, still in scrubs', look: { ...DENISE.look, cloth: '#3f8f8a' } }];
 const MARCUS: Speaker = { name: 'Marcus Okafor', look: { ...DENISE.look, hair: '#17130f', cloth: '#8a8f99', features: ['glow'] } };
 const ghost = (who: Required<Speaker>): Speaker => ({ name: who.name, look: { ...who.look, features: [...who.look.features, 'glow'] } });
 

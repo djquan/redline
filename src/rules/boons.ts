@@ -3,11 +3,11 @@ import type { Creature } from './creature';
 import { SPELLS, type Spell } from './data/spells';
 
 /** Something a hero picks up partway down the line. Most of them teach a new trick rather than add a number. */
-export interface Boon { name: string; text: string; fits: (c: Creature) => boolean; /** Higher for whoever gets the most out of it. */ suits: (c: Creature) => number; grant: (c: Creature) => void }
+export interface Boon { name: string; text: string; fits: (c: Creature) => boolean; /** Higher for whoever gets the most out of it. */ suits: (c: Creature) => number; grant: (c: Creature) => void; /** The feat it teaches, if that is all it does. */ teaches?: string }
 const melee = (c: Creature) => c.attacks.some((a) => a.melee && a.hand === 'main');
 const swing = (c: Creature) => Math.max(...c.attacks.filter((a) => a.melee && a.hand === 'main').map((a) => a.bonus + parseDice(a.dice).faces / 2));
 const sly = (a: Creature['attacks'][number]) => a.hand !== 'body' && (a.range !== undefined || a.traits.includes('agile') || a.traits.includes('finesse'));
-const feat = (id: string, name: string, text: string, suits: Boon['suits'], also: (c: Creature) => boolean = () => true): Boon => ({ name, text, suits, fits: (c) => !c.feats.has(id) && also(c), grant: (c) => { c.feats.add(id); } });
+const feat = (id: string, name: string, text: string, suits: Boon['suits'], also: (c: Creature) => boolean = () => true): Boon => ({ name, text, suits, teaches: id, fits: (c) => !c.feats.has(id) && also(c), grant: (c) => { c.feats.add(id); } });
 
 const casts = (ok: (s: Spell) => boolean) => (c: Creature) => !!c.caster && [...c.caster.spells, ...c.caster.cantrips, ...(c.caster.font ? [c.caster.font.spell] : [])].some((id) => ok(SPELLS[id]!));
 

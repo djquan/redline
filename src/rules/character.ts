@@ -13,6 +13,8 @@ export interface Build {
   id: string; name: string; ancestry: string; heritage: string; ancestryFeat: string; generalFeats: string[]; background: string; cls: string; subclass: string; second?: string;
   classFeats: string[]; keyAbility: Ability; ancestryBoosts: Ability[]; backgroundBoosts: [Ability, Ability]; freeBoosts: Ability[];
   skills: Skill[]; deity?: string; font?: 'heal' | 'harm'; domain?: string; cantrips: string[]; spells: string[];
+  /** Set once a hero has grown past first level, with whatever they picked up on the way. */
+  level?: number; learned?: string[];
   armor: string; hands: Hands; altHands?: Hands; items: Record<string, number>; look: Look; bio: string;
 }
 
@@ -27,7 +29,7 @@ export function abilityMods(b: Build): Record<Ability, number> {
 export function featSet(b: Build): Set<string> {
   const cls = CLASSES[b.cls]!;
   const sub = cls.subclasses.find((x) => x.id === b.subclass);
-  const feats = new Set([b.heritage, b.ancestryFeat, b.subclass, ...b.generalFeats, ...b.classFeats, ...(sub?.grants ?? []), ...cls.features.map((x) => x.id), BACKGROUNDS[b.background]!.feat.id]);
+  const feats = new Set([b.heritage, b.ancestryFeat, b.subclass, ...b.generalFeats, ...b.classFeats, ...(b.learned ?? []), ...(sub?.grants ?? []), ...cls.features.map((x) => x.id), BACKGROUNDS[b.background]!.feat.id]);
   if (b.second) feats.add(b.second);
   if (ARMORS[b.armor]?.category === 'unarmored') feats.add('unarmored');
   if (b.second === 'experimental-spellshaping') feats.add('reach-spell');
@@ -170,7 +172,7 @@ function weaponAttacks(b: Build, hands: Hands, mods: Record<Ability, number>): A
   const feats = featSet(b);
   const out: Attack[] = [];
   const add = (w: Weapon, hand: Attack['hand'], empty: boolean) => {
-    const prof = proficiency(weaponRank(b, w), 1);
+    const prof = proficiency(weaponRank(b, w), b.level ?? 1);
     const twoHand = w.traits.find((t) => t.startsWith('two-hand-d'));
     let die = twoHand && empty ? +twoHand.slice(10) : w.die;
     if (b.subclass === 'warpriest' && DEITIES[b.deity ?? '']?.weapon === w.id && w.category === 'simple') die = dieStep(die);
@@ -202,8 +204,11 @@ function shieldFrom(hands?: Hands): HeldShield | undefined {
 }
 const handsFree = (h: Hands) => (h.main === 'fist' || (WEAPONS[h.main]?.hands === 1 && !h.off)) || h.off === 'buckler';
 
+/** From this level a hero's best skill is better still. */
+const EXPERT = 3;
+
 export function toCreature(b: Build): Creature {
-  const level = 1;
+  const level = b.level ?? 1;
   const mods = abilityMods(b);
   const feats = featSet(b);
   const cls = CLASSES[b.cls]!;
@@ -216,6 +221,8 @@ export function toCreature(b: Build): Creature {
     const ability = SKILLS[s];
     return [s, mods[ability] + (trained.includes(s) ? proficiency(1, level) : 0) + (ability === 'str' || ability === 'dex' ? checkPenalty : 0)];
   })) as Record<Skill, number>;
+
+  if (level >= EXPERT) { const best = trained.reduce((x, y) => (skills[y] > skills[x] ? y : x)); skills[best] += 2; }
 
   const saveRank = (s: Save): Rank => (feats.has(`canny-${s}`) || (s === 'fort' && b.subclass === 'warpriest') ? 2 : cls.saves[s]);
   const save = (s: Save, a: Ability) => mods[a] + proficiency(saveRank(s), level);
@@ -249,13 +256,14 @@ function casterState(b: Build, mods: Record<Ability, number>, feats: Set<string>
   if (!c) {
     if (!feats.has('otherworldly-magic')) return undefined;
     const mod = mods.cha;
-    return { cantrips: ['electric-arc'], spells: [], slots: 0, kind: 'prepared', dc: 10 + mod + 3, attack: mod + 3, mod, focus: 0, focusMax: 0, focusSpells: [], spent: [] };
+    return { cantrips: ['electric-arc'], spells: [], slots: 0, kind: 'prepared', dc: 10 + mod + proficiency(1, b.level ?? 1), attack: mod + proficiency(1, b.level ?? 1), mod, focus: 0, focusMax: 0, focusSpells: [], spent: [] };
   }
   const mod = mods[c.ability];
-  const prof = proficiency(1, 1);
+  const level = b.level ?? 1, more = level - 1, prof = proficiency(1, level);
   const cantrips = [...b.cantrips, ...(b.cls === 'bard' ? ['courageous-anthem'] : [])];
   if (feats.has('otherworldly-magic') && !cantrips.includes('electric-arc')) cantrips.push('electric-arc');
   const spells = [...b.spells, ...(sub?.spells ?? [])];
+  if (c.kind === 'prepared' && spells.length) spells.push(...Array.from({ length: more }, (_, i) => spells[i % spells.length]!));
   const focusSpells = [...(sub?.focus ?? [])];
   if (b.subclass === 'cloistered') {
     const domain = DEITIES[b.deity ?? '']?.domains.find((d) => d.id === b.domain);
@@ -263,7 +271,7 @@ function casterState(b: Build, mods: Record<Ability, number>, feats: Set<string>
   }
   const focusMax = focusSpells.length ? 1 : 0;
   return {
-    cantrips, spells, slots: c.kind === 'spontaneous' ? c.slots : 0, kind: c.kind, dc: 10 + mod + prof, attack: mod + prof, mod, focus: focusMax, focusMax, focusSpells, spent: [],
+    cantrips, spells, slots: c.kind === 'spontaneous' ? c.slots + more : 0, kind: c.kind, dc: 10 + mod + prof, attack: mod + prof, mod, focus: focusMax, focusMax, focusSpells, spent: [],
     ...(b.font && b.cls === 'cleric' ? { font: { spell: b.font, left: 4 } } : {}), ...(b.cls === 'wizard' ? { bonded: true } : {}),
   };
 }

@@ -16,7 +16,7 @@ import { ENDINGS, STORY } from '../story/story';
 import { type Mate, World, newTale } from '../story/world';
 import { REWARDS, line } from '../ui/line';
 import { creator } from '../ui/creator';
-import { muster, protagonist, reckoning } from '../ui/camp';
+import { growth, muster, protagonist, reckoning } from '../ui/camp';
 import { credits } from '../ui/credits';
 import { Dialogue } from '../ui/dialogue';
 import { h } from '../ui/dom';
@@ -439,6 +439,7 @@ export class App {
       say: async (who, ...lines) => { await orLeave(this.dialogue.say(who, lines, noted(), this.world!.hear())); },
       choose: async (who, line, choices) => { const r = await orLeave(this.dialogue.choose(who, line, choices, this.heroes, noted(), this.world!.hear())); note = r.note; return r.chosen; },
       gather: () => orLeave(this.gather()),
+      grow: async () => { let picks: Record<string, string> = {}; await orLeave(over((done) => growth(this.world!, (chosen) => { picks = chosen; done(); }))); return picks; },
       muster: async () => { let who: Mate[] = []; await orLeave(over((done) => muster(this.world!, (chosen) => { who = chosen; done(); }))); return who; },
       roam: async (spots) => {
         for (const id of [...this.figures.keys()]) if (!id.startsWith('extra-') && !spots.some((s) => s.id === id && s.look)) { this.stage.removeUnit(id); this.figures.delete(id); }
@@ -455,11 +456,11 @@ export class App {
         for (const [i, { look, at, facing }] of people.entries()) if (free(at)) { await orLeave(this.stage.addFigure(`extra-${i}`, look, at, facing)); this.figures.set(`extra-${i}`, at); }
       },
       look: async (at, wide) => { this.stage.survey(at, wide); },
-      meet: async (cast) => { await orLeave(this.meet(fit(cast, this.heroes.length))); },
+      meet: async (cast) => { await orLeave(this.meet(fit(cast, this.heroes.length, this.world!.tale.level))); },
       fight: async (cast, goal): Promise<Fought> => {
         await this.gather();
         const start = this.heroes.map((c) => c.pos);
-        let foes = fit(cast, this.heroes.length), falls = 0;
+        let foes = fit(cast, this.heroes.length, this.world!.tale.level), falls = 0;
         if (this.met.length && !foes.every((f, i) => JSON.stringify(f) === JSON.stringify(this.facing[i]))) await this.meet(foes);
         for (;;) {
           this.exit.hidden = true;

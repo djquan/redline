@@ -50,6 +50,7 @@ You build one hero. The six premade heroes are companions, each with a secret, a
 - **Slain**: everyone with a name you killed. A chapter has to work without them.
 - **Seats**: how many of the nineteen are still empty.
 - **Cause**: whether you have agreed to fill the train.
+- **Level**, and what each person learned at each camp.
 - **Flags**, silver, and finds.
 
 ## Stops
@@ -57,10 +58,11 @@ You build one hero. The six premade heroes are companions, each with a secret, a
 1. **The Copper Kettle.** Meet the town. Anyone in it can be killed.
 2. **Thornwood.** Goblins, a bell with no rope, and Fizzwick.
 3. **The crypt.** The Conductor, who was Ilyrene's dean.
-4. **The Siding.** First camp.
+4. **The Siding.** First camp. Level 2.
 5. **Farragut North.** Denise, and four people still alive in the last car.
 6. **The Mall.** The Tollkeeper takes silver, a relief, a fight, or one of your friends. He won't take yours. You've paid.
-7. **The Siding.** Second camp. The truth about you, and about the bridge.
+7. **The Siding.** Second camp. The truth about you, and about the bridge. Level 3.
 8. **M Street.** Two crowds, one street, and whatever you did to the people who could have calmed them.
-9. **The Last Train.** The dead you know are aboard. The Motorman is driving.
-10. **The doors.** Who runs the line, whether the worlds part, and how many hands are on the door.
+9. **The Siding.** Third camp, and the last night. Level 4.
+10. **The Last Train.** The dead you know are aboard. The Motorman is driving.
+11. **The doors.** Who runs the line, whether the worlds part, and how many hands are on the door.

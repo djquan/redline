@@ -10,7 +10,7 @@ import { STORY } from '../../src/story/story';
 import { MATES, type Mate, World, buildOf, newTale } from '../../src/story/world';
 import { SCENES, type TimeOfDay, buildGrid } from '../../src/world/scenes';
 
-export interface Fight { chapter: string; scene: string; time: TimeOfDay; foes: Cast[]; goal: Goal | undefined }
+export interface Fight { chapter: string; scene: string; time: TimeOfDay; foes: Cast[]; goal: Goal | undefined; level: number }
 /** What a reader leans towards. Anything the lean has no view on is decided at random. */
 export type Lean = (choices: Choice[], w: World) => string | undefined;
 export const kind: Lean = (cs) => cs.find((c) => ['back', 'keys', 'badge', 'talk', 'tell', 'hold', 'sorry', 'come', 'share'].includes(c.id) && !c.tone)?.id;
@@ -61,10 +61,11 @@ export async function read(seed: number, o: { lean?: Lean; luck?: number; quit?:
         const guests = foes.flatMap((f, i) => (f.guest ? [i] : []));
         if (foes[0]!.guest && goal?.kind === 'leader') wrong('the leader is a friend');
         if (goal?.kind === 'hold' && goal.guard && !guests.includes(Number(goal.guard.slice(4)))) wrong('nobody to guard');
-        fights.push({ chapter: chapter.id, scene, time, foes, goal }); met = [];
+        fights.push({ chapter: chapter.id, scene, time, foes, goal, level: world.tale.level }); met = [];
         const fallen = foes.filter((f, i) => (goal?.kind === 'leader' && i === 0) || (!(goal?.kind === 'hold' && goal.guard === `foe-${i}`) && roll() < (f.guest ? 0.4 : 0.8)));
         return { falls: Math.floor(roll() * 3), fallen: fallen.flatMap((f) => f.name ?? f.build?.name ?? []), living: fallen.filter((f) => f.build || (MONSTERS[f.id]!.traits.includes('humanoid') && !MONSTERS[f.id]!.traits.includes('undead'))).length };
       },
+      grow: async () => { beat(); return Object.fromEntries([world.you, ...world.mates.map(buildOf)].flatMap((b) => { const offers = world.offers(b); if (offers.length < 2) wrong(`${b.name} has nothing to choose`); return offers.length ? [[b.id, offers[Math.floor(roll() * offers.length)]!.id]] : []; })); },
       muster: async () => { beat(); return world.mates.filter(() => roll() < 0.7).slice(0, 3); },
     };
     for (;;) {

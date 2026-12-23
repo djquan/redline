@@ -25,7 +25,7 @@ const FOUND = [['token', 'boots', 'vest'], ['badge', 'spark', 'scratcher'], ['de
 export const KEEPSAKES: Record<Mate, string> = { maren: 'deadman', brannoch: 'vest', grukka: 'spark', pip: 'shoulder', fizzwick: 'token', ilyrene: 'transfer' };
 
 async function taxi(d: Director, w: World, night: number) {
-  const you = toCreature(w.you), fits = FOUND[night]!.filter((id) => BOONS[id]!.fits(you) && !(w.tale.finds[w.you.id] ?? []).includes(id));
+  const you = toCreature(w.grown(w.you)), fits = FOUND[night]!.filter((id) => BOONS[id]!.fits(you) && !(w.tale.finds[w.you.id] ?? []).includes(id));
   if (w.tale.silver < TAXI) { await d.say(null, 'The box inside is still counting. You haven’t got enough silver to interest it.'); return; }
   const pay = await d.choose(null, w.once('taxi') ? 'A yellow carriage with no horse. The small box inside it is counting upward in red numerals. $214.75. $215.00. There’s a slot under it about the size of a coin.' : 'The taxi has kept its engine running for you. The slot is waiting.', [{ id: 'pay', text: `Feed it ${TAXI} silver.` }, ...only(!w.has('carrot'), { id: 'carrot', text: 'Offer it a carrot.', check: { skill: 'nature', dc: 13 } }), { id: 'no', text: 'Leave it to its counting.' }]);
   if (pay.id === 'carrot') { w.flag('carrot'); await d.say(null, pay.passed ? 'The carrot is accepted, somewhere under the hood. The box goes down by a quarter. You both pretend that didn’t happen.' : 'It looks at the carrot. The box reads $215.25.'); return; }
@@ -104,6 +104,7 @@ async function vell(d: Director, w: World, night: number) {
 }
 
 async function away(d: Director, w: World, line: string) {
+  w.grow(await d.grow());
   w.muster(await d.muster());
   await d.gather();
   await d.say(null, line);

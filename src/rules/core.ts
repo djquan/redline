@@ -55,6 +55,12 @@ export function parseDice(formula: string): Dice {
   return { count: 0, faces: 0, bonus: flat };
 }
 
+/** The same dice with more of them, or with more added on. */
+export function boosted(formula: string, by: { dice?: number; flat?: number }): string {
+  const d = parseDice(formula), count = d.count + (by.dice ?? 0), bonus = d.bonus + (by.flat ?? 0);
+  return count ? `${count}d${d.faces}${bonus > 0 ? '+' : ''}${bonus || ''}` : String(bonus);
+}
+
 export const averageDice = (d: Dice) => (d.count * (d.faces + 1)) / 2 + d.bonus;
 export const averageOf = (formula: string) => averageDice(parseDice(formula));
 

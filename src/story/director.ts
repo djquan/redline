@@ -37,6 +37,8 @@ export interface Director {
   fight(foes: Cast[], goal?: Goal): Promise<Fought>;
   /** Brings the people on the map in line with who is in the party now. */
   gather(): Promise<void>;
+  /** Everyone is about to go up a level. The player picks what they learn, by who. */
+  grow(): Promise<Record<string, string>>;
   /** The player picks who comes along. */
   muster(): Promise<Mate[]>;
 }
