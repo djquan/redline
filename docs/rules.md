@@ -27,6 +27,7 @@ Three actions and a reaction, the multiple attack penalty, four degrees of succe
 | Higher spells | A caster gets one more spell to cast each level, and from level 3 every spell rolls one more die. There are no rank 2 spells | Same list, less to read |
 | Foes in the story | A foe gains 1 to its numbers, 2 damage, and a quarter of its Hit Points for each level the heroes have past the first | The fights are written once |
 | House talents | Shared Light, Overflow, and Showstopper are original. Rallying Anthem is folded into Courageous Anthem | Casters had little to pick from |
+| Signatures | Each companion has one original move, once a fight. It unlocks when they trust you, and is free once they're devoted (`src/rules/signatures.ts`) | Trust should matter before the last chapter |
 | Ammunition | Not counted | Bookkeeping |
 | Battle Medicine | Once per target per fight, not per day | Follows the daily limit rule |
 | Creature diseases | No effect during a fight | They play out over days |

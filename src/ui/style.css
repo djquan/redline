@@ -368,7 +368,15 @@ button.waiting { width: 100%; background: none; border-color: transparent; } .wa
 .news { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 14px; font: 700 13px var(--sign); color: var(--muted); }
 .word { position: absolute; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: max-content; max-width: min(520px, calc(100vw - 24px)); padding: 9px 14px; background: var(--panel); border: 1px solid var(--edge); border-radius: 6px; color: var(--bone); pointer-events: none; }
 .choices .flirt em { color: #ff9ac0; } .choices .blood em { color: #ff8a7a; } .choices .blood { border-color: #7a2a2a; }
+.benched .signature { font: 12px/1.3 var(--sign); opacity: 0.8; text-align: center; }
 .benched .feeling { font: 700 12px/1.3 var(--sign); color: var(--gold); text-align: center; } .benched [aria-pressed='true'] { border-color: var(--gold); background: #33302a; } .benched .mate { display: grid; justify-items: center; gap: 6px; width: 136px; text-align: center; }
+.bench .panel { --pad: 28px; padding: var(--pad); } .bench .row:last-child { position: sticky; bottom: calc(-1 * var(--pad)); margin: 12px calc(-1 * var(--pad)) calc(-1 * var(--pad)); padding: 10px var(--pad); background: var(--panel); border-top: 1px solid var(--edge); }
+@media (max-width: 760px), (max-height: 640px) {
+  .bench .panel { --pad: 16px; }
+  .bench-row:has([data-mate]) { display: grid; grid-template-columns: repeat(auto-fit, minmax(168px, 1fr)); gap: 8px; }
+  .benched > [data-mate]:first-child { grid-template-columns: 44px 1fr; align-content: center; justify-items: start; gap: 2px 8px; width: auto; min-height: 88px; padding: 8px; text-align: left; }
+  .benched [data-mate] > * { grid-column: 2; margin: 0; padding: 0; text-align: left; } .benched [data-mate] .face { grid-column: 1; grid-row: 1 / 5; width: 44px; height: 44px; }
+}
 .deeds { margin: 12px 0 0; padding-left: 22px; display: grid; gap: 6px; font: 400 16px/1.4 var(--tale); }
 
 .growth section { margin: 14px 0; } .growth section header { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; } .growth .face { width: 44px; height: 44px; border-radius: 4px; } .growth h3 { margin: 0; } .growth header span { font: 400 14px var(--tale); color: var(--muted); }

@@ -136,6 +136,45 @@ test.describe('on the cover screen', () => {
     await full.tap(); await expect.poll(filled).toBe(false);
   });
 
+  for (const [what, option, reply] of [['the answer to a question', 'Come back how', 'a river with a roof on it'], ['a roll', 'Study the thing', 'rolls Society']] as const) test(`tapping a choice shows ${what}, and waits`, async ({ page }) => {
+    const talk = page.locator('.dialogue:visible'), pick = talk.locator('.choices button', { hasText: option });
+    await open(page);
+    await begin(page);
+    await talk.waitFor({ timeout: 60_000 });
+    while (await talk.count()) { await talk.getByRole('button').first().tap(); await page.waitForTimeout(80); }
+    await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.marker')].find((m) => m.textContent!.includes('Hob'))!.click());
+    await talk.waitFor({ timeout: 60_000 });
+    while (!(await pick.count())) { await talk.getByRole('button').first().tap(); await page.waitForTimeout(80); }
+    await pick.tap();
+    await page.waitForTimeout(400);
+    await expect(talk).toContainText(reply);
+  });
+
+  test('somebody who trusts you has a move of their own', async ({ page }) => {
+    test.setTimeout(240_000);
+    await openStory(page, 'local', tale(['maren', 'pip'], (w) => { w.flag('seats'); w.tale.level = 3; w.regard('pip', 3); w.hear(); }), 7, { challenge: 'easy' });
+    const next = page.locator('.dialogue:visible, .end:visible').first(), wants = [/Tollgate Bridge/, /Buy them a minute/];
+    for (;;) {
+      await next.waitFor({ timeout: 60_000 });
+      if (await page.locator('.end:visible').count()) {
+        if (await page.evaluate(() => window.redline.battle!.e.active!.id === 'pip')) break;
+        await page.locator('.end:visible').tap(); await page.waitForTimeout(300); continue;
+      }
+      const buttons = page.locator('.dialogue .choices button'), want = buttons.filter({ hasText: wants[0]! }).or(buttons.filter({ hasText: wants[1]! }));
+      await ((await want.count()) ? want.first() : buttons.first()).tap();
+    }
+    const spots = () => page.evaluate(() => ['pip', 'maren'].map((id) => ({ ...window.redline.battle!.e.get(id).pos }))), before = await spots();
+    await page.locator('[data-action=signature]').tap();
+    const at = await page.evaluate(() => { const { stage, battle } = window.redline, { pos } = battle!.e.get('maren'); stage.look(pos, true); return new Promise<{ x: number; y: number }>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(stage.screenOf(pos))))); });
+    await page.touchscreen.tap(at.x, at.y - 10);
+    await expect(page.locator('.tip')).toContainText('You swap squares');
+    expect(await lost(page, '.tip')).toEqual([]);
+    if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
+    await page.locator('.tip .go').tap();
+    await expect.poll(spots).toEqual([before[1], before[0]]);
+    await expect(page.locator('[data-action=signature]')).toHaveAttribute('aria-disabled', 'true');
+  });
+
   test('in a crowd, the second tap still means the foe that was picked', async ({ page }) => {
     await startFight(page);
     const spots = await page.evaluate(() => {

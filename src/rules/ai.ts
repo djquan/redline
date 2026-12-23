@@ -4,6 +4,7 @@ import { type Creature, alive, condition, has, isUndead } from './creature';
 import { SPELLS } from './data/spells';
 import type { Encounter } from './encounter';
 import { type Pt, burst, cone, distance, key } from './grid';
+import { SIGNATURES } from './signatures';
 
 interface Option { command: Command; score: number }
 
@@ -51,6 +52,7 @@ function choose(e: Encounter, c: Creature): Command {
     if (a.id === 'filth-wave') { consider(a, foes.filter((f) => e.gap(c, f) <= 20).length * 3); continue; }
     if (a.id === 'fiendish-healing') { consider(a, c.hp < c.maxHp * 0.6 ? 4 : 0); continue; }
     if (a.id === 'hunt-prey') { const f = nearest(e, c, foes.filter((x) => e.sees(c, x))); if (f && !foes.some((x) => x.effects.some((q) => q.id === 'prey' && q.source === c.id))) consider(a, 6.5, { creatures: [f.id] }); continue; }
+    if (a.id === 'signature') { const { aim } = a, { worth } = SIGNATURES[c.id]!; if (aim.kind === 'creature') { for (const x of e.creatures) if (!aim.why(x)) consider(a, worth(e, c, x), { creatures: [x.id] }); } else consider(a, worth(e, c, c)); continue; }
     if (a.id === 'raise-shield') { consider(a, foes.some((f) => e.gap(c, f) <= 30) ? 2.4 : 0); continue; }
     if (a.id === 'battle-medicine' || a.id === 'item:healing-potion' || a.id === 'item:elixir-of-life') { for (const x of [c, ...e.allies(c)]) if (x.hp < x.maxHp * 0.45) consider(a, x.hp === 0 ? 14 : 6, { creatures: [x.id] }); continue; }
     if (a.id === 'demoralize') { for (const f of foes) if (!condition(f, 'frightened')) { const p = a.aim.kind === 'creature' && !a.aim.why(f) ? a.preview!(f) : null; if (p && c.skills.intimidation > 3) consider(a, (p.odds[0] * 2 + p.odds[1]) * 3.4, { creatures: [f.id] }); } continue; }

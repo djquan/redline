@@ -8,7 +8,7 @@ import { SCENES, seat } from '../../src/world/scenes';
 import { type Entry, journaled } from '../../src/story/journal';
 import type { Director } from '../../src/story/director';
 import { STORY } from '../../src/story/story';
-import { World, newTale } from '../../src/story/world';
+import { MATES, World, newTale } from '../../src/story/world';
 
 const plan = (scene: string, seed: number, foes = ['plague-zombie', 'cultist', 'giant-rat', 'rift-adept']): FightPlan => {
   const rng = new SeededRng(seed), s = SCENES[scene]!, party = PREMADES.slice(0, 4), at = seat(s, 'party', party.map(() => 1), () => rng.next());
@@ -56,12 +56,13 @@ describe('a fight can be put down and picked up', () => {
 describe('a chapter can be put down and picked up', () => {
   /** Plays a chapter, leaving after `stopAt` live moments, and returns what the player saw. */
   const play = async (id: string, log: Entry[], stopAt = Infinity) => {
-    const seen: string[] = [], views: unknown[] = [], world = new World(newTale(PREMADES[0]!));
+    const seen: string[] = [], views: unknown[] = [], world = new World(newTale(PREMADES[0]!)), local = id === 'local';
+    if (local) for (const m of MATES) world.join(m);
     let visits = 0, restored = 0;
     const live = (what: string) => { if (seen.length >= stopAt) throw new Error('left'); seen.push(what); };
     const d: Director = {
       scene: async (s) => live(`scene ${s}`), say: async (_, ...lines) => live(lines[0]!), fight: async (f) => { live(`fight ${f.length}`); return { falls: 0, fallen: [], living: 0 }; }, meet: async () => {}, gather: async () => {}, crowd: async () => {}, grow: async () => ({}), muster: async () => { live('muster'); return []; },
-      look: async (at, wide) => { views.push([at, wide]); }, choose: async (_, line, choices) => { live(line); return { id: choices.at(-1)!.id }; }, roam: async (spots) => { live(`roam ${spots.length}`); return spots[visits++ % spots.length]!.id; },
+      look: async (at, wide) => { views.push([at, wide]); }, choose: async (_, line, choices) => { live(line); return { id: choices.at(local ? 0 : -1)!.id }; }, roam: async (spots) => { live(`roam ${spots.length}`); return spots[visits++ % spots.length]!.id; },
     };
     try { await STORY.find((c) => c.id === id)!.play(journaled(d, log, { hero: () => toCreature(PREMADES[0]!), spots: () => [{ x: 1, y: 1 }], restore: async () => { restored++; }, wrote: () => {} }), world); } catch (e) { if ((e as Error).message !== 'left') throw e; }
     return { seen, restored, views };

@@ -77,7 +77,8 @@ describe('strikes', () => {
     for (const [what, [promised, real]] of Object.entries(seen)) expect(Math.abs(promised - real), `${what}: promised ${promised}, dealt ${real}`).toBeLessThan(0.75);
   });
   test('a Hero Point in hand counts toward the odds', () => {
-    expect(odds(9, 18, true)[2]).toBeCloseTo(0.4 ** 2);
+    expect(odds(9, 18, 1)[2]).toBeCloseTo(0.4 ** 2);
+    expect(odds(9, 18, -1)[2]).toBeCloseTo(1 - 0.6 ** 2);
     const m = hero('maren'), o = foe('orc-veteran'), e = arena([[m, 5, 5], [o, 6, 5]]), before = strikePreview(e, m, m.attacks[0]!, o).odds[2];
     act(e, m, 'hero-point');
     expect(strikePreview(e, m, m.attacks[0]!, o).odds[2]).toBeCloseTo(before ** 2);

@@ -1,7 +1,7 @@
 import { type DamageType, DEGREE_NAMES, type Degree, averageOf, boosted, clampDegree, rollDice, signed } from './core';
 import type { Action, ActionTarget, Aim, Preview } from './actions';
-import { aftermath, inspired, misaimed, odds, restores } from './actions';
-import { type Creature, type Expiry, alive, condition, has, isUndead } from './creature';
+import { aftermath, luckNote, misaimed, odds, restores } from './actions';
+import { type Creature, type Expiry, alive, condition, fortune, has, isUndead } from './creature';
 import { SPELLS, type Spell, type SpellForm } from './data/spells';
 import type { DamagePart, Encounter, Flow } from './encounter';
 import { type Pt, burst, cone, key } from './grid';
@@ -150,21 +150,23 @@ function spellPreview(e: Encounter, c: Creature, spell: Spell, form: SpellForm, 
   if (spell.defense === 'ac') {
     const map = e.mapPenalty(c, { traits: [] });
     const m = e.mods(c, 'attack', { target: x, extra: map ? [{ stat: 'attack', type: 'untyped', value: map, label: 'multiple attacks' }] : [] });
-    const ac = e.ac(x, c), sure = c.effects.some((q) => q.id === 'sure-strike'), twice = sure || inspired(c), flat = sure ? 0 : e.flatDc(c, x), seen = flat ? (21 - flat) / 20 : 1;
-    const [crit, hit] = odds(s.attack + m.total, ac.total, twice);
-    return { title: spell.name, kind: 'attack', bonus: s.attack + m.total, dc: ac.total, ...damage, notes: [...m.used.map((q) => `${signed(q.value)} ${q.label}`), ...ac.notes.map((n) => `AC ${n}`), ...(twice ? ['rolls twice'] : []), ...(flat ? [`hard to see, so ${(flat - 1) * 5}% go wide`] : [])], odds: [crit * seen, hit * seen, 1 - (crit + hit) * seen], ...stirred };
+    const ac = e.ac(x, c), sure = c.effects.some((q) => q.id === 'sure-strike'), luck = fortune(c, sure), flat = sure ? 0 : e.flatDc(c, x), seen = flat ? (21 - flat) / 20 : 1;
+    const [crit, hit] = odds(s.attack + m.total, ac.total, luck);
+    return { title: spell.name, kind: 'attack', bonus: s.attack + m.total, dc: ac.total, ...damage, notes: [...m.used.map((q) => `${signed(q.value)} ${q.label}`), ...ac.notes.map((n) => `AC ${n}`), ...luckNote(luck), ...(flat ? [`hard to see, so ${(flat - 1) * 5}% go wide`] : [])], odds: [crit * seen, hit * seen, 1 - (crit + hit) * seen], ...stirred };
   }
   const save = spell.defense!;
   const m = e.mods(x, save, { traits: spell.traits });
   const bonus = x.saves[save] + m.total;
+  const luck = fortune(x), rolls = luck ? 400 : 20;
   let critFail = 0, fail = 0;
   for (let die = 1; die <= 20; die++) {
+    const ways = luck ? 2 * (luck > 0 ? die : 21 - die) - 1 : 1;
     const total = die + bonus;
     const base = total >= s.dc + 10 ? 3 : total >= s.dc ? 2 : total <= s.dc - 10 ? 0 : 1;
     const d = clampDegree(base + (die === 20 ? 1 : die === 1 ? -1 : 0) + (spell.traits.includes('incapacitation') && x.level > 2 ? 1 : 0));
-    if (d === 0) critFail++; else if (d === 1) fail++;
+    if (d === 0) critFail += ways; else if (d === 1) fail += ways;
   }
-  return { title: spell.name, kind: 'save', bonus, dc: s.dc, ...damage, notes: m.used.map((q) => `${signed(q.value)} ${q.label}`), odds: [critFail / 20, fail / 20, 1 - (critFail + fail) / 20], ...stirred };
+  return { title: spell.name, kind: 'save', bonus, dc: s.dc, ...damage, notes: [...m.used.map((q) => `${signed(q.value)} ${q.label}`), ...luckNote(luck)], odds: [critFail / rolls, fail / rolls, 1 - (critFail + fail) / rolls], ...stirred };
 }
 
 function* cast(e: Encounter, c: Creature, spell: Spell, form: SpellForm, t: ActionTarget, pick: Pick): Flow {
@@ -233,7 +235,7 @@ function* spellAttack(x: Ctx, t: Creature, parts: DamagePart[]): Flow<Degree> {
   const flat = sure ? 0 : e.flatDc(c, t);
   e.drop(c, 'sure-strike');
   if (flat) { const f = e.check(0, flat); if (f.die < flat) { yield e.log(`${c.name} can’t make out ${t.name}`, 'info', `flat check ${f.die} vs ${flat}`); return 1; } }
-  const r = e.check(c.caster!.attack + m.total, ac.total, m.used.map((q) => `${signed(q.value)} ${q.label}`), c.caster!.attack, sure || e.inspired(c));
+  const r = e.check(c.caster!.attack + m.total, ac.total, m.used.map((q) => `${signed(q.value)} ${q.label}`), c.caster!.attack, e.luck(c, sure));
   e.drop(c, 'guidance'); e.reveal(c);
   if (r.degree === 3 && t.immune.includes('critical-hits')) r.degree = 2;
   yield e.log(`${x.spell.name}: ${DEGREE_NAMES[r.degree]} against ${t.name}`, r.degree === 3 ? 'crit' : r.degree === 2 ? 'good' : 'info', r.detail);

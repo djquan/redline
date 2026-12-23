@@ -35,7 +35,7 @@ export function conditionsOf(c: Creature): { label: string; about: string; good:
     const id = e.condition?.id, label = id ? `${id}${['frightened', 'sickened', 'clumsy', 'enfeebled', 'stunned', 'slowed'].includes(id) ? ` ${e.condition!.value}` : ''}` : e.name;
     if (seen.has(label)) continue;
     seen.add(label);
-    out.push({ label, about: id ? CONDITIONS[id as Condition] : (SPELLS[e.id]?.desc ?? (e.mods ?? []).map((m) => `${signed(m.value)} ${[m.stat].flat().join(', ')}`).join('; ')), good: !!e.good });
+    out.push({ label, about: id ? CONDITIONS[id as Condition] : (e.about ?? SPELLS[e.id]?.desc ?? (e.mods ?? []).map((m) => `${signed(m.value)} ${[m.stat].flat().join(', ')}`).join('; ')), good: !!e.good });
   }
   for (const [type, dice] of Object.entries(c.persistent)) out.push({ label: `${dice} ${type}`, about: 'Persistent damage at the end of each turn. A DC 15 flat check ends it.', good: false });
   if (c.shield?.raised) out.push({ label: 'shield up', about: `+${c.shield.ac} AC`, good: true });
@@ -223,7 +223,7 @@ export class Hud {
       });
       this.bar.replaceChildren(
         h('div', { class: 'bar-top' },
-          h('div', { class: 'whose' }, this.faceOf('bar', c), h('div', {}, h('b', {}, c.name), h('span', { class: 'left' }, pips(c.turn.actions, 3), h('i', { class: `react${c.reaction ? ' on' : ''}`, title: c.reaction ? 'Reaction ready' : 'Reaction spent', onclick: (ev: MouseEvent) => this.tip({ x: ev.clientX, y: ev.clientY - 30, title: c.reaction ? 'Reaction ready' : 'Reaction spent', lines: ['One quick response between your turns, like blocking with a shield or swinging at someone who walks away. The game asks when there’s a chance.'] }) }, 'R')))),
+          h('div', { class: 'whose' }, this.faceOf('bar', c), h('div', {}, h('b', {}, c.name), h('span', { class: 'left' }, pips(c.turn.actions, Math.max(3, c.turn.actions)), h('i', { class: `react${c.reaction ? ' on' : ''}`, title: c.reaction ? 'Reaction ready' : 'Reaction spent', onclick: (ev: MouseEvent) => this.tip({ x: ev.clientX, y: ev.clientY - 30, title: c.reaction ? 'Reaction ready' : 'Reaction spent', lines: ['One quick response between your turns, like blocking with a shield or swinging at someone who walks away. The game asks when there’s a chance.'] }) }, 'R')))),
           h('div', { class: 'luck' }, !selected && list.filter((a) => a.group === 'hero').map((a) => h('button', { 'data-action': a.id, title: a.desc, onclick: () => { if (!this.touch) { pick(a); return; } this.tip({ x: 0, y: 0, title: a.name, lines: [a.desc] }); this.offer('Use it', () => pick(a)); } }, 'Hero Point', c.heroPoints > 1 && ` ×${c.heroPoints}`))),
           h('nav', { class: 'tabs', role: 'tablist' }, TABS.filter(([id]) => inTab(id).length).map(([id, label]) => h('button', { role: 'tab', 'aria-selected': id === this.tab, onclick: () => { this.tab = id; draw(); } }, label))),
           h('p', { class: 'hint' }, controls.hint ?? (c.turn.actions ? `${this.touch ? 'Tap' : 'Click'} a square to move or a foe to strike` : 'No actions left')),

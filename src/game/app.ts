@@ -2,7 +2,7 @@ import { type Build, toCreature } from '../rules/character';
 import { BOONS } from '../rules/boons';
 import type { Carried } from '../rules/carry';
 import { SeededRng } from '../rules/core';
-import { type Creature, alive, isHero, isUndead } from '../rules/creature';
+import { type Creature, type Ties, alive, isHero, isUndead } from '../rules/creature';
 import type { Pt } from '../rules/grid';
 import type { Encounter, Goal } from '../rules/encounter';
 import { arrange } from '../rules/goals';
@@ -174,9 +174,9 @@ export class App {
     await this.add(this.heroes, 'foes');
   }
   /** The story's party, with whatever they have picked up. */
-  private crew(): (Rider & { sworn?: string })[] {
+  private crew(): (Rider & Ties)[] {
     const w = this.world!, love = w.sweetheart, you = w.you.id;
-    return w.party().map((build) => { const sworn = love && w.along(love) ? (build.id === you ? love : build.id === love ? you : null) : null; return { build, state: {}, boons: w.tale.finds[build.id] ?? [], ...(sworn ? { sworn } : {}) }; });
+    return w.party().map((build) => { const sworn = love && w.along(love) ? (build.id === you ? love : build.id === love ? you : null) : null, bond = w.tie(build.id); return { build, state: {}, boons: w.tale.finds[build.id] ?? [], ...(sworn && { sworn }), ...(bond && { bond }) }; });
   }
   /** Brings the people on the map in line with the party. Somebody who was standing there already joins from where they are. */
   private async gather() {
@@ -210,7 +210,7 @@ export class App {
   }
 
   /** One fight in the current scene, with the party wherever it is standing. */
-  private async fight(cast: Cast[], from: Venue, goal?: Goal, crew: (Rider & { sworn?: string })[] = save.party.map((build) => ({ build, state: {}, boons: [] })), twist: Twist | null = null): Promise<'party' | 'foe' | null> {
+  private async fight(cast: Cast[], from: Venue, goal?: Goal, crew: (Rider & Ties)[] = save.party.map((build) => ({ build, state: {}, boons: [] })), twist: Twist | null = null): Promise<'party' | 'foe' | null> {
     const waiting = this.met.length > 0, foes = this.placed(cast);
     if (!waiting) for (const f of foes) this.stage.removeUnit(f.id);
     const ready = new Set([...this.heroes, ...foes].map((c) => c.id));

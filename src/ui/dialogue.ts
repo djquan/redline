@@ -32,8 +32,9 @@ export class Dialogue {
     controls[0]?.focus({ preventScroll: true });
   }
 
+  /** The click that picked the last answer is still on its way up when this opens, so only a later one moves on. */
   async say(who: Speaker | null, lines: string[], note?: string, news: string[] = []) {
-    for (const [i, line] of lines.entries()) await new Promise<void>((r) => { this.show(who, line, [h('button', { class: 'next' }, 'Continue')], i ? undefined : note, i ? [] : news); this.root.onclick = () => r(); });
+    for (const [i, line] of lines.entries()) await new Promise<void>((r) => { this.show(who, line, [h('button', { class: 'next' }, 'Continue')], i ? undefined : note, i ? [] : news); const opened = performance.now(); this.root.onclick = (ev) => { if (ev.timeStamp > opened) r(); }; });
     this.close();
   }
 

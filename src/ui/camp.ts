@@ -3,6 +3,7 @@ import { toCreature } from '../rules/character';
 import { PREMADES, randomBuild, newId } from '../rules/premades';
 import type { Build } from '../rules/character';
 import { BOONS } from '../rules/boons';
+import { SIGNATURES } from '../rules/signatures';
 import { talent } from '../rules/talents';
 import { h } from './dom';
 import { portraitOf, tagline } from './sheet';
@@ -17,7 +18,7 @@ export function feeling(w: World, m: Mate): string {
   return heart === 'spark' ? `${plain}, and maybe more` : heart === 'over' ? `${plain}. It’s over` : plain;
 }
 
-const card = (w: World, m: Mate, ...more: (HTMLElement | null)[]) => [portraitOf(buildOf(m)), h('b', {}, buildOf(m).name), h('span', {}, tagline(buildOf(m))), h('span', { class: 'feeling' }, feeling(w, m)), ...more];
+const card = (w: World, m: Mate, ...more: (HTMLElement | null)[]) => [portraitOf(buildOf(m)), h('b', {}, buildOf(m).name), h('span', {}, tagline(buildOf(m))), h('span', { class: 'feeling' }, feeling(w, m)), w.ours(m) && h('span', { class: 'signature' }, `${SIGNATURES[m]!.name}${w.trusts(m) ? '' : ', once they trust you'}`), ...more];
 
 /** Draws a screen again without losing the reader's place in it. `mark` is the attribute that tells its buttons apart. */
 function redraw(root: HTMLElement, mark: string, ...content: HTMLElement[]) {
@@ -55,10 +56,12 @@ export function growth(w: World, done: (picks: Record<string, string>) => void):
 export function reckoning(w: World, back: () => void): HTMLElement {
   const known = MATES.filter((m) => w.bond(m).standing !== 'unmet'), { tale } = w;
   const learned = [w.you, ...w.mates.map(buildOf)].flatMap((b) => w.grown(b).learned!.map((id) => ({ who: b.name, ...talent(id) })));
+  const signed = w.mates.filter((m) => w.trusts(m)).map((m) => ({ who: buildOf(m).name, ...SIGNATURES[m]! }));
   const kept = Object.entries(tale.finds).flatMap(([who, ids]) => ids.map((id) => ({ who: who === tale.you.id ? tale.you.name : PREMADES.find((b) => b.id === who)?.name ?? '', ...BOONS[id]! })));
   return h('div', { class: 'modal bench', role: 'dialog', 'aria-label': 'The story so far' }, h('div', { class: 'panel story-so-far' }, h('header', { class: 'head' }, h('h2', {}, 'The story so far'), h('button', { 'data-back': true, onclick: back }, 'Close')),
     h('p', { class: 'note' }, [`Level ${tale.level}`, `${tale.silver} silver`, ...(w.has('seats') ? [w.full ? 'every seat taken' : `${w.seats} empty seats`] : [])].join(', ')),
     known.length > 0 && h('div', { class: 'bench-row' }, known.map((m) => h('div', { class: 'benched' }, h('div', { class: 'mate', 'data-mate': m }, ...card(w, m))))),
+    signed.length > 0 && h('ul', { class: 'deeds' }, signed.map((x) => h('li', {}, h('b', {}, `${x.name}, ${x.who}. `), x.text, ' Once a fight.'))),
     learned.length > 0 && h('ul', { class: 'deeds' }, learned.map((x) => h('li', {}, h('b', {}, `${x.name}, ${x.who}. `), x.text))),
     kept.length > 0 && h('ul', { class: 'deeds' }, kept.map((x) => h('li', {}, h('b', {}, `${x.name}, ${x.who}. `), x.text))),
     tale.deeds.length > 0 && h('ol', { class: 'deeds' }, tale.deeds.map((x) => h('li', {}, x)))));

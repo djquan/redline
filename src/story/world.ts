@@ -1,7 +1,9 @@
 import { type Build, trainedSkills } from '../rules/character';
+import type { Ties } from '../rules/creature';
 import { TOP_LEVEL, talentsFor } from '../rules/talents';
 import { BOONS } from '../rules/boons';
 import { PREMADES } from '../rules/premades';
+import { SIGNATURES } from '../rules/signatures';
 
 export const MATES = ['maren', 'brannoch', 'grukka', 'pip', 'fizzwick', 'ilyrene'] as const;
 export type Mate = (typeof MATES)[number];
@@ -109,13 +111,19 @@ export class World {
   regard(m: Mate, by: number) {
     const b = this.bond(m);
     if (!by || b.standing === 'gone' || b.standing === 'dead') return;
+    const was = this.tie(m);
     b.regard = Math.max(-LIMIT, Math.min(LIMIT, b.regard + by));
-    if (this.ours(m)) this.tell(`${firstName(m)} ${by > 0 ? 'approves' : 'disapproves'}${Math.abs(by) > 1 ? ' strongly' : ''}.`);
+    if (!this.ours(m)) return;
+    this.tell(`${firstName(m)} ${by > 0 ? 'approves' : 'disapproves'}${Math.abs(by) > 1 ? ' strongly' : ''}.`);
+    const now = this.tie(m);
+    if (by > 0 && now !== was) this.tell(now === 'devoted' ? `${firstName(m)} would do anything for you. ${SIGNATURES[m]!.name} is free.` : `${firstName(m)} trusts you, and will use ${SIGNATURES[m]!.name} in a fight.`);
   }
   /** Everyone beside you takes a view of what you just did. */
   judged(views: Partial<Record<Mate, number>>) { for (const m of this.beside) this.regard(m, views[m] ?? 0); }
   trusts(m: Mate) { return this.ours(m) && this.bond(m).regard >= REGARD.trusts; }
   devoted(m: Mate) { return this.ours(m) && this.bond(m).regard >= REGARD.devoted; }
+  /** How somebody in the party stands with you, in a fight. */
+  tie(id: string): Ties['bond'] { const m = MATES.find((x) => x === id); return m && (this.devoted(m) ? 'devoted' : this.trusts(m) ? 'trusting' : undefined); }
   fedUp(m: Mate) { return this.ours(m) && this.bond(m).regard <= REGARD.leaves; }
 
   // ---- hearts ----

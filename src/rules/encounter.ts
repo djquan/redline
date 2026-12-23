@@ -1,7 +1,7 @@
 import {
   type Ability, type DamageType, DEGREE_NAMES, type Degree, type Dice, type Mod, PHYSICAL, type Rng, SAVE_NAMES, SKILLS, type Save, type Skill, type Stat, averageDice, clampDegree, degreeOf, parseDice, rollDice, rollDie, rollParsed, signed, stack,
 } from './core';
-import { type Attack, type Condition, type Creature, type Effect, type Expiry, alive, canAct, condition, freshTurn, has, isHero, isOffGuard, isUndead } from './creature';
+import { type Attack, type Condition, type Creature, type Effect, type Expiry, alive, canAct, condition, fortune, freshTurn, has, isHero, isOffGuard, isUndead } from './creature';
 import { type Grid, type Hazard, type Pt, type Terrain, type Walk, distance, footprint, key, opposite, reachable, unkey } from './grid';
 import { type Command, runCommand } from './actions';
 import { decide } from './ai';
@@ -256,20 +256,20 @@ export class Encounter {
 
   canReact(c: Creature) { return c.reaction && canAct(c) && !condition(c, 'stunned') && !condition(c, 'fleeing') && !has(c, 'zombie-slow') && !c.effects.some((e) => e.id === 'commanded'); }
 
-  check(bonus: number, dc: number, notes: string[] = [], base = bonus, twice = false): CheckResult {
+  check(bonus: number, dc: number, notes: string[] = [], base = bonus, luck = 0): CheckResult {
     let die = rollDie(this.rng, 20);
-    if (twice) die = Math.max(die, rollDie(this.rng, 20));
+    if (luck) die = (luck > 0 ? Math.max : Math.min)(die, rollDie(this.rng, 20));
     const total = die + bonus;
     return { die, total, dc, degree: degreeOf(die, total, dc), detail: `d20 ${die} ${signed(base)}${notes.length ? ` (${notes.join(', ')})` : ''} = ${total} vs ${dc}` };
   }
 
-  /** Uses up a Hero Point the player set aside for the next roll. */
-  inspired(c: Creature): boolean { const on = c.effects.some((e) => e.id === 'inspired'); this.drop(c, 'inspired'); return on; }
+  /** Uses up whatever is waiting to bend the next roll: 1 keeps the better of two, -1 the worse. A `sure` roll leaves a Hero Point for later. */
+  luck(c: Creature, sure = false): number { const n = fortune(c, sure); if (!sure) this.drop(c, 'inspired'); this.drop(c, 'foretold'); return n; }
 
   /** A skill check, using up Guidance if the target has it. An `aside` is one the player didn't choose to roll, so it leaves their Hero Point alone. */
   *skillCheck(c: Creature, skill: Skill, dc: number, extra: Mod[] = [], aside = false): Flow<CheckResult> {
     const m = this.mods(c, 'skill', { skill, extra });
-    const r = this.check(c.skills[skill] + m.total, dc, m.used.map((x) => `${signed(x.value)} ${x.label}`), c.skills[skill], !aside && this.inspired(c));
+    const r = this.check(c.skills[skill] + m.total, dc, m.used.map((x) => `${signed(x.value)} ${x.label}`), c.skills[skill], aside ? 0 : this.luck(c));
     if (!aside) this.drop(c, 'guidance');
     return r;
   }
@@ -287,7 +287,7 @@ export class Encounter {
     }
     const m = this.mods(c, save, { traits, extra });
     const notes = m.used.map((x) => `${signed(x.value)} ${x.label}`);
-    let r = this.check(c.saves[save] + m.total, dc, notes, c.saves[save], this.inspired(c));
+    let r = this.check(c.saves[save] + m.total, dc, notes, c.saves[save], this.luck(c));
     this.drop(c, 'guidance');
     if (r.degree < 2 && has(c, 'halfling-luck') && !c.used.has('halfling-luck') && (yield* this.ask(c, 'Second chance', `${SAVE_NAMES[save]} save failed (${r.total} vs ${dc}). Reroll it?`))) {
       c.used.add('halfling-luck');
@@ -530,7 +530,7 @@ export class Encounter {
         return miss;
       }
     }
-    const r = this.check(atk.total, dc, atk.notes, atk.base, sure || this.inspired(c));
+    const r = this.check(atk.total, dc, atk.notes, atk.base, this.luck(c, sure));
     this.drop(c, 'guidance');
     this.reveal(c);
 
@@ -757,6 +757,16 @@ export class Encounter {
     if (degree < 2) { yield* this.afflict(c, 'prone', 1, c); yield this.log(`${c.name} slips and goes down`, 'info'); }
   }
 
+  /** Two people trade squares. Nobody gets a swing at them, and whatever is burning over there burns. */
+  *swap(a: Creature, b: Creature): Flow {
+    for (const x of [a, b]) { this.releaseBy(x); this.drop(x, 'grabbed'); this.drop(x, 'cover'); }
+    const was = [this.burning(a), this.burning(b)];
+    [a.pos, b.pos] = [b.pos, a.pos];
+    for (const x of [a, b]) yield { event: { t: 'step', id: x.id, to: x.pos, kind: 'forced' } };
+    yield this.log(`${a.name} and ${b.name} change places`, 'turn');
+    for (const [i, x] of [a, b].entries()) if (!was[i] && alive(x) && this.burning(x)) yield* this.scorch(x);
+  }
+
   /** Pushes straight away from the source until something solid stops it. */
   *push(source: Creature, c: Creature, feet: number): Flow {
     const { path, hazard } = this.shoved(source, c, feet);
@@ -865,7 +875,8 @@ export class Encounter {
       c.effects = c.effects.flatMap((e) => (e.condition?.id !== 'stunned' ? [e] : e.condition.value > lost ? [{ ...e, condition: { id: 'stunned' as const, value: e.condition.value - lost } }] : []));
       yield this.log(`${c.name} is stunned and loses ${lost} action${lost > 1 ? 's' : ''}`, 'bad');
     }
-    c.turn.actions = Math.max(0, 3 - Math.max(lost, condition(c, 'slowed'), has(c, 'zombie-slow') ? 1 : 0));
+    c.turn.actions = Math.max(0, 3 - Math.max(lost, condition(c, 'slowed'), has(c, 'zombie-slow') ? 1 : 0)) + (c.effects.some((e) => e.id === 'encore') ? 1 : 0);
+    this.drop(c, 'encore');
 
     for (const foe of this.enemies(c)) if (has(foe, 'stench') && this.gap(foe, c) <= 10 && !isUndead(c) && !c.used.has('stench')) {
       c.used.add('stench');

@@ -26,7 +26,7 @@ export type Condition = keyof typeof CONDITIONS;
 
 /** Lasts until the start or end of `who`'s turn, `turns` turns from now. No expiry means the whole encounter. */
 export interface Expiry { when: 'start' | 'end'; who: string; turns: number }
-export interface Effect { id: string; name: string; source: string; mods?: Mod[]; condition?: { id: Condition; value: number }; expires?: Expiry; note?: string; good?: boolean }
+export interface Effect { id: string; name: string; source: string; mods?: Mod[]; condition?: { id: Condition; value: number }; expires?: Expiry; note?: string; good?: boolean; /** What it does, for the player, when its numbers don't say. */ about?: string }
 
 export interface Attack {
   id: string; name: string; bonus: number; dice: string; type: DamageType; traits: string[]; melee: boolean; reach: number; range?: number; reload?: number; ability: Ability;
@@ -40,7 +40,15 @@ export interface CasterState {
 
 export interface HeldShield { id: string; name: string; ac: number; hardness: number; hp: number; maxHp: number; raised: boolean }
 
-export interface Creature {
+/** What somebody in the party is to the others. */
+export interface Ties {
+  /** Whoever this hero would do anything for. */
+  sworn?: string;
+  /** How far a companion trusts the hero they follow. It unlocks their signature, and devotion makes it free. */
+  bond?: 'trusting' | 'devoted';
+}
+
+export interface Creature extends Ties {
   id: string; name: string; side: 'party' | 'foe'; level: number; size: 'small' | 'medium' | 'large'; traits: string[]; look: Look; portraitKey: string; about?: string;
   pos: Pt; hp: number; maxHp: number; ac: number; saves: Record<Save, number>; perception: number; initiative: number; speed: number; mods: Record<Ability, number>;
   skills: Record<Skill, number>; trained: Skill[]; vision: 'normal' | 'low-light' | 'darkvision'; metal: boolean; classDc: number; bombBonus: number;
@@ -53,8 +61,6 @@ export interface Creature {
   heroPoints: number;
   /** Fights on the party's side and thinks for itself. Falls for good, like a foe. */
   guest?: boolean;
-  /** Whoever this hero would do anything for. */
-  sworn?: string;
 }
 
 export interface TurnState {
@@ -73,6 +79,8 @@ export function condition(c: Creature, id: Condition): number {
 }
 
 export const has = (c: Creature, feat: string) => c.feats.has(feat);
+/** What's waiting to bend their next roll: 1 for the better of two, -1 for the worse, and 0 when it cancels out. */
+export const fortune = (c: Creature, sure = false) => Number(sure || c.effects.some((e) => e.id === 'inspired')) - Number(c.effects.some((e) => e.id === 'foretold'));
 export const alive = (c: Creature) => !c.dead && c.hp > 0;
 export const canAct = (c: Creature) => alive(c) && !condition(c, 'unconscious');
 /** Somebody the player controls. */
