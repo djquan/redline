@@ -5,6 +5,7 @@ import type { Encounter, Flow, StrikeOptions } from './encounter';
 import { type Pt, type Walk, distance, key, unkey } from './grid';
 import { courierActions } from './courier';
 import { changePlaces, speakName } from './reflection';
+import { crossfire } from './crossfire';
 import { watch } from './watch';
 import { pullClear } from './rescue';
 import { SIGNATURES } from './signatures';
@@ -176,7 +177,7 @@ export function actionsFor(e: Encounter, c: Creature): Action[] {
     const weapons = o.ranged ? (bow && !bow.reload ? [bow, bow] : null) : main && off ? [main, off] : null;
     add({ id, name, cost, group: 'class', desc, blocked: (o.flourish && flourish) || (!weapons && (o.ranged ? 'Needs a bow' : 'Needs a melee weapon in each hand')),
       aim: { kind: 'creature', count: 1, why: (x) => (o.prey && !isPrey(x) ? 'Hunt it first' : weapons ? (strikeBlocked(e, c, weapons[0]!, x) ?? strikeBlocked(e, c, weapons[1]!, x)) : 'No weapons') },
-      provokes: !!o.ranged, ...(weapons ? { attack: weapons[0]!, preview: (x: Creature) => { const [crit, hit] = strikePreview(e, c, weapons[1]!, x, { map: e.mapPenalty(c, weapons[1]!, x, t.attacks + 1), ...o.opts(1, weapons[1]!) }).odds; return { ...strikePreview(e, c, weapons[0]!, x), also: `Then ${weapons[1] === weapons[0] ? 'again' : weapons[1]!.name} at ${Math.round((crit + hit) * 100)}%` }; } } : {}),
+      provokes: !!o.ranged, ...(weapons ? { attack: weapons[0]!, preview: (x: Creature) => { const [crit, hit] = strikePreview(e, c, weapons[1]!, x, { map: e.mapPenalty(c, weapons[1]!, x, t.attacks + 1), ...o.opts(1, weapons[1]!), followThrough: true }).odds; return { ...strikePreview(e, c, weapons[0]!, x), also: `Then ${weapons[1] === weapons[0] ? 'again' : weapons[1]!.name} at ${Math.round((crit + hit) * 100)}%` }; } } : {}),
       run: function* (x) {
         if (o.flourish) t.flourish = true;
         const target = one(x);
@@ -364,6 +365,7 @@ export function actionsFor(e: Encounter, c: Creature): Action[] {
   } });
   if (has(c, 'fanatical-frenzy') && c.hp < c.maxHp && !c.effects.some((x) => x.id === 'frenzy')) add({ id: 'frenzy', name: 'Fanatical Frenzy', cost: 1, group: 'class', desc: '+1 to hit and +2 damage.', aim: { kind: 'none' }, run: function* () { e.apply(c, { id: 'frenzy', name: 'Frenzy', source: c.id, good: true, mods: [{ stat: 'attack', type: 'status', value: 1, label: 'frenzy' }, { stat: 'damage', type: 'status', value: 2, label: 'frenzy' }] }); yield e.float(c, 'Frenzy!', 'crit'); yield e.log(`${c.name} flies into a frenzy`, 'bad'); } });
   if (has(c, 'fiendish-healing') && c.hp < c.maxHp && !t.free.has('fiendish-healing')) add({ id: 'fiendish-healing', name: 'Fiendish Healing', cost: 1, group: 'class', desc: 'Regain 1d6 HP.', aim: { kind: 'none' }, run: function* () { t.free.add('fiendish-healing'); yield* e.heal(c, rollDice(e.rng, '1d6'), 'Fiendish Healing', c); } });
+  if (isHero(c) && e.allies(c).some(isHero)) add(crossfire(e, c));
   return out;
 }
 

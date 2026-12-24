@@ -309,12 +309,13 @@ export class Hud {
       const { aim } = a;
       return aim.kind === 'creature' && this.e!.creatures.some(x => x.hp * 2 <= x.maxHp && !aim.why(x));
     });
+    const signalShot = c.turn.attacks >= 2 ? list.find(a => a.id === 'crossfire' && !a.blocked && !controls.idle(a)) : undefined;
     const bonus = momentum(c)?.momentum;
     const pass = list.find(a => a.id === 'relay' && !a.blocked && !controls.idle(a));
     const parcel = list.find(a => a.id === 'emergency-parcel' && !a.blocked && !controls.idle(a));
     const runHint = bonus ? `+${bonus} on hit${pass ? ' · Attack → Relay' : ''}${parcel ? ' · Parcel heals' : ''}`
       : has(c, 'running-start') && c.turn.actions && !c.turn.free.has('running-start') ? `Move ${runUp(c)} squares at once for Momentum` : null;
-    const cue = (tab: Tab) => tab === 'attack' ? parcel ?? pass : tab === 'skill' ? greeting ?? aid : tab === 'move' ? rescue : tab === 'gear' ? signal ?? card ?? remedy : undefined;
+    const cue = (tab: Tab) => tab === 'attack' ? parcel ?? pass ?? signalShot : tab === 'skill' ? greeting ?? aid : tab === 'move' ? rescue : tab === 'gear' ? signal ?? card ?? remedy : undefined;
     const inTab = (t: Tab) => list.filter((a) => (TABS.find((x) => x[0] === t)![2] as readonly string[]).includes(a.group));
     if (selected) this.tab = TABS.find(([, , groups]) => (groups as readonly string[]).includes(selected.group))![0];
     if (!inTab(this.tab).length) this.tab = 'attack';
@@ -330,7 +331,7 @@ export class Hud {
         const i = shown.indexOf(a);
         if (i < 9) this.hotkeys.set(String(i + 1), () => pick(a));
         const label = a.variant && `${SPELLS[a.spell!]!.name}, ${a.variant}, ${a.cost} action${a.cost === 1 ? '' : 's'}`;
-        return h('button', { 'aria-label': label, class: `${look}${a === greeting || a === aid || a === rescue || a === remedy || a === signal || a === card || a === parcel || a === pass ? ' suggested' : ''}${a === selected ? ' chosen' : ''}${controls.idle(a) ? ' idle' : ''}`, 'aria-disabled': a.blocked ? 'true' : null, 'data-action': a.id, onclick: (ev: MouseEvent) => use(a, ev), onpointerenter: (ev: PointerEvent) => { if (ev.pointerType !== 'touch') explain(a, ev.clientX, ev.clientY - 30); }, onpointerleave: (ev: PointerEvent) => { if (ev.pointerType !== 'touch') this.tip(null); } },
+        return h('button', { 'aria-label': label, class: `${look}${a === greeting || a === aid || a === rescue || a === remedy || a === signal || a === card || a === parcel || a === pass || a === signalShot ? ' suggested' : ''}${a === selected ? ' chosen' : ''}${controls.idle(a) ? ' idle' : ''}`, 'aria-disabled': a.blocked ? 'true' : null, 'data-action': a.id, onclick: (ev: MouseEvent) => use(a, ev), onpointerenter: (ev: PointerEvent) => { if (ev.pointerType !== 'touch') explain(a, ev.clientX, ev.clientY - 30); }, onpointerleave: (ev: PointerEvent) => { if (ev.pointerType !== 'touch') this.tip(null); } },
           ...inside, i < 9 ? h('kbd', {}, i + 1) : null);
       };
       const left = (a: Action) => (a.spell && c.caster ? castingsLeft(c, SPELLS[a.spell]!) : null);

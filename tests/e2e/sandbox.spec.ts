@@ -255,7 +255,7 @@ test('Night School keeps the opening through a reload and a rematch', async ({ p
   await page.reload();
   await page.getByRole('button', { name: /^Sandbox/ }).click();
   await page.getByRole('button', { name: 'Practice' }).click();
-  await expect(page.locator('.syllabus')).toContainText('1 of 6 cleared');
+  await expect(page.locator('.syllabus')).toContainText('1 of 7 cleared');
 });
 
 test('two green lamps win a Sandbox fight even with the whole opposition alive', async ({ page }) => {
@@ -277,7 +277,7 @@ test('a bloodless mail run earns a permanent star and offers the challenge again
   await lightSignals(page);
   await expect(page.locator('.modal')).toContainText('Extra credit! The night shift waves you through.');
   await page.getByRole('button', { name: 'Choose another drill' }).click();
-  await expect(page.locator('.report')).toContainText('★ 1 of 6');
+  await expect(page.locator('.report')).toContainText('★ 1 of 7');
   await page.reload();
   await page.getByRole('button', { name: /^Sandbox/ }).click();
   await page.getByRole('button', { name: 'Practice' }).click();

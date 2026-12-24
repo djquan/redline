@@ -1,4 +1,5 @@
 import { MONSTER_LOOKS } from '../rules/data/monster-looks';
+import { isHero } from '../rules/creature';
 import type { Build } from '../rules/character';
 import type { Encounter, GameEvent, Goal } from '../rules/encounter';
 import { type Cast, type Challenge, CHALLENGES, fit } from '../rules/monster';
@@ -98,6 +99,22 @@ export const DRILLS: Drill[] = [
     tip: 'Get out of the lit lane. Use Pull Clear under Move to rescue a friend. Give the card under Gear from beside the driver while a train is due.',
     opening: [[1, 6], [3, 8], [3, 9], [2, 6]],
     cast: [at('skeleton-guard', 16, 7, { name: 'The Motorman', look: MONSTER_LOOKS.motorman!, feats: ['conducts', 'nonstop', 'retirement'], hp: 26 }), at('skeleton-guard', 13, 8), at('zombie-shambler', 15, 7)],
+    goal: { kind: 'leader', id: 'foe-0' },
+  },
+  {
+    id: 'crossfire', name: 'Both sides of the story', scene: 'studio', seed: 13,
+    extra: 'Land a +3 Crossfire hit. Solo, finish at full health.',
+    note: '“Did you hear it?” Lou asks. “You both came in on exactly the same beat.”',
+    earns: (e, ev) => {
+      if (ev.t === 'swing') return ev.crossfire === 3 && ev.degree >= 2;
+      if (ev.t !== 'over') return false;
+      const heroes = e.creatures.filter(isHero);
+      return heroes.length === 1 && heroes[0]!.hp === heroes[0]!.maxHp;
+    },
+    brief: 'A heckler has got into the studio. Get him away from the microphone before he reads the shipping forecast.',
+    tip: 'Choose Crossfire under Attack. Call out the heckler, end your turn and Strike with a teammate opposite you. A bow works too.',
+    opening: [[7, 7], [9, 7], [8, 6], [8, 8]],
+    cast: [at('ruffian-foe', 8, 7, { name: 'The heckler', hp: 30 }), at('giant-rat', 13, 8), at('giant-rat', 15, 7)],
     goal: { kind: 'leader', id: 'foe-0' },
   },
 ];

@@ -1034,7 +1034,7 @@ test('give the retirement card by touch, keep the Motorman alive and record the 
 
 test.describe('Night School', () => {
   test.use({ viewport: { width: 412, height: 570 } });
-  for (const id of ['cellar', 'parcel', 'river', 'lamps', 'oil', 'express']) {
+  for (const id of DRILLS.map(d => d.id)) {
     test('open and replay ' + id + ' without losing the Sandbox draft', async ({ page }) => {
       await enter(page);
       const tap = (name: string) => page.getByRole('button', { name, exact: true }).tap();
@@ -1061,7 +1061,7 @@ test.describe('Night School', () => {
       await tap('Save and leave');
       await expect(page.locator('[data-scene=mall]')).toHaveAttribute('aria-pressed', 'true');
       await tap('Practice');
-      await expect(page.locator('.syllabus')).toContainText('0 of 6 cleared');
+      await expect(page.locator('.syllabus')).toContainText(`0 of ${DRILLS.length} cleared`);
       await page.locator('[data-drill=cellar]').tap();
       await tap('Never mind');
       await tap('Back to setup');
@@ -2123,4 +2123,30 @@ test.describe('Below the Dial', () => {
     await expect(card).toHaveAttribute('aria-pressed', 'true');
     await expect.poll(() => card.locator('img').evaluate((x: HTMLImageElement) => x.naturalWidth)).toBeGreaterThan(0);
   });
+});
+
+test('call Crossfire, reload, then let Pip take the opposite angle on a folded screen', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 570 });
+  await open(page, 33, { lessons: false, reduceMotion: true });
+  await page.getByRole('button', { name: /^Sandbox/ }).tap();
+  await page.getByRole('button', { name: 'Practice', exact: true }).tap();
+  await page.locator('[data-drill=crossfire]').tap();
+  await expect(page.locator('.whose')).toContainText('Maren');
+  await page.locator('[data-action=crossfire]').tap();
+  const target = page.getByRole('button', { name: 'The heckler', exact: true });
+  await target.tap();
+  await expect(page.locator('.tip')).toContainText('+3');
+  await expect(page.locator('.tip')).toContainText('Pip');
+  await page.locator('.tip .go').tap();
+  await expect(page.locator('.whose [aria-label="2 actions"]')).toBeVisible();
+  await page.reload();
+  await page.getByRole('button', { name: /Back to the fight/ }).tap();
+  await page.locator('.end:visible').tap();
+  await expect(page.locator('.whose')).toContainText('Pip');
+  await page.locator('[data-action="strike:main:shortsword"]').tap();
+  await target.tap();
+  await expect(page.locator('.tip')).toContainText('+3 Crossfire');
+  await expect(page.locator('.tip .go')).toBeInViewport({ ratio: 1 });
+  await page.locator('.tip .go').tap();
+  await expect.poll(() => page.evaluate(() => window.redline.battle?.line.credit)).toBe(true);
 });

@@ -157,3 +157,27 @@ test('wins and extra credit remember their best difficulties independently', () 
     expect(() => importSave(text)).toThrow();
   }
 });
+
+test('the studio opens with a real Crossfire angle and earns its star after a saved signal', () => {
+  const d = DRILLS.find(x => x.id === 'crossfire')!;
+  const t = new Timeline(drillPlan(d, PREMADES.slice(0, 4), 'normal'));
+  const ready = (line: Timeline) => { while ('event' in line.step) line.proceed(); };
+  ready(t);
+  const target = { creatures: ['foe-0'] };
+  expect(t.e.active!.id).toBe('maren');
+  t.answer({ action: 'crossfire', target });
+  ready(t);
+  expect(t.credit).toBe(false);
+  const again = Timeline.resume(structuredClone(t.save()));
+  for (const line of [t, again]) {
+    ready(line);
+    line.answer({ action: 'end' });
+    ready(line);
+    expect(line.e.active!.id).toBe('pip');
+    line.answer({ action: 'strike:main:shortsword', target });
+    ready(line);
+    expect(line.credit).toBe(true);
+    expect(line.e.get('foe-0').effects.some(e => e.id === 'crossfire')).toBe(false);
+  }
+  expect(again.save()).toEqual(t.save());
+});

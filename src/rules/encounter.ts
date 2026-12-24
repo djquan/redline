@@ -4,6 +4,7 @@ import {
 import { type Attack, type Condition, type Creature, type Effect, type Expiry, alive, deathAt, recoveryDC, canAct, condition, fortune, freshTurn, has, isHero, isOffGuard, isUndead } from './creature';
 import { type Grid, type Hazard, type Pt, type Terrain, type Walk, distance, footprint, key, opposite, reachable, unkey } from './grid';
 import { type Command, runCommand } from './actions';
+import { crossfireBonus } from './crossfire';
 import { intercept } from './watch';
 import { delivery, momentum, parcel, runUp } from './courier';
 import { type Signal, signalSites } from './signals';
@@ -20,7 +21,7 @@ export type GameEvent =
   | { t: 'step'; id: string; to: Pt; kind: 'walk' | 'step' | 'forced' | 'crawl' }
   /** Over an edge and back. The body ends where it started. */
   | { t: 'plunge'; id: string; to: Pt; edge: Pt; flat: boolean }
-  | { t: 'swing'; id: string; target: string; attack: Attack; degree: Degree; /** Swung by somebody already falling. */ parting?: boolean }
+  | { t: 'swing'; id: string; target: string; attack: Attack; degree: Degree; crossfire?: number; /** Swung by somebody already falling. */ parting?: boolean }
   | { t: 'dodge'; id: string }
   | { t: 'hurt'; source?: string; id: string; amount: number; /** Without the part that landed on somebody with nothing left to lose. */ dealt: number; type: DamageType; crit: boolean }
   | { t: 'healed'; source?: string; id: string; amount: number }
@@ -49,7 +50,7 @@ export type Flow<T = void> = Generator<Step, T, Answer>;
 
 export interface DamagePart { amount: number; type: DamageType; label?: string }
 export interface CheckResult { die: number; total: number; dc: number; degree: Degree; detail: string }
-export interface StrikeOptions { runUp?: number; map?: number; extraDie?: boolean; offGuard?: boolean; bonus?: Mod[]; countAs?: number; keepMapOnMiss?: boolean; reaction?: boolean; /** Swung by somebody already falling. */ parting?: boolean; hold?: boolean; label?: string }
+export interface StrikeOptions { /** Preview of the second blow in a pair. */ followThrough?: boolean; runUp?: number; map?: number; extraDie?: boolean; offGuard?: boolean; bonus?: Mod[]; countAs?: number; keepMapOnMiss?: boolean; reaction?: boolean; /** Swung by somebody already falling. */ parting?: boolean; hold?: boolean; label?: string }
 export interface StrikeResult { degree: Degree; parts: DamagePart[]; dealt: number }
 
 export interface Lighting { dim: boolean; lamps: Pt[] }
@@ -254,6 +255,8 @@ export class Encounter {
   attackBonus(c: Creature, attack: Attack, target: Creature, o: StrikeOptions = {}) {
     const extra: Mod[] = [...(o.bonus ?? [])];
     const push = (type: Mod['type'], value: number, label: string) => extra.push({ stat: 'attack', type, value, label });
+    const signal = !o.followThrough && crossfireBonus(this, c, target);
+    if (signal) push('circumstance', signal, 'Crossfire');
     if (attack.traits.includes('sweep') && c.turn.struck.some((id) => id !== target.id)) push('circumstance', 1, 'sweep');
     const prey = target.effects.some((e) => e.id === 'prey' && e.source === c.id);
     if (attack.range) {
@@ -463,6 +466,7 @@ export class Encounter {
       return;
     }
     this.releaseBy(c);
+    for (const foe of this.enemies(c)) this.drop(foe, 'crossfire', c.id);
     if (!isHero(c)) {
       if (has(c, 'final-spite') && by && by.side !== c.side && this.inReach(c, by, 5)) {
         yield this.log(`${c.name} strikes once more as it falls`, 'bad');
@@ -595,6 +599,8 @@ export class Encounter {
     }
     if (attack.reload) c.loaded[attack.id] = false;
     this.drop(c, 'sure-strike'); this.drop(c, 'weapon-surge');
+    const crossfire = crossfireBonus(this, c, target);
+    if (crossfire) this.drop(target, 'crossfire');
     for (const id of ['feinted', 'tumbled']) for (const e of target.effects.filter((x) => x.id === id && x.source === c.id && x.note === 'next')) target.effects.splice(target.effects.indexOf(e), 1);
 
     if (flat) {
@@ -618,7 +624,7 @@ export class Encounter {
       }
     }
     if (r.degree === 3 && target.immune.includes('critical-hits')) r.degree = 2;
-    yield { event: { t: 'swing', id: c.id, target: target.id, attack, degree: r.degree, parting: !!o.parting } };
+    yield { event: { t: 'swing', id: c.id, target: target.id, attack, degree: r.degree, ...(crossfire && { crossfire }), parting: !!o.parting } };
     const verb = ['fumbles against', 'misses', 'hits', 'critically hits'][r.degree]!;
     yield this.log(`${c.name} ${verb} ${target.name} with ${o.label ?? attack.name}`, r.degree === 3 ? 'crit' : r.degree === 2 ? (c.side === 'party' ? 'good' : 'bad') : 'info', `${r.detail}${ac.notes.length ? ` [AC ${ac.notes.join(', ')}]` : ''}`);
 
