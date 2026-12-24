@@ -112,7 +112,7 @@ export const DRILLS: Drill[] = [
       return heroes.length === 1 && heroes[0]!.hp === heroes[0]!.maxHp;
     },
     brief: 'A heckler has got into the studio. Get him away from the microphone before he reads the shipping forecast.',
-    tip: 'Choose Crossfire under Attack. Call out the heckler, end your turn and Strike with a teammate opposite you. A bow works too.',
+    tip: 'Choose Crossfire under Attack. Call out the heckler, end your turn and Strike with a teammate opposite you. Green squares show the +3 angle when you move. A bow works too.',
     opening: [[7, 7], [9, 7], [8, 6], [8, 8]],
     cast: [at('ruffian-foe', 8, 7, { name: 'The heckler', hp: 30 }), at('giant-rat', 13, 8), at('giant-rat', 15, 7)],
     goal: { kind: 'leader', id: 'foe-0' },

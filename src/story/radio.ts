@@ -14,6 +14,7 @@ interface Call {
   alternatives: [string, string];
   line: string;
   air: string;
+  after: string;
 }
 
 /** Each dispatch pairs a detail the caller knows with something only the station has. */
@@ -26,6 +27,7 @@ export const CALLS: Record<End, Call> = {
     answer: 'Fox.', alternatives: ['Hare.', 'Wren.'],
     line: 'It fits. I could tell because the hand took mine and we walked all the way to school.',
     air: 'We read out the drawer names. People turned up with their right gloves on, waving. I’ve got it down to a hundred and six.',
+    after: 'Dot’s school photograph came in today. A hundred and six left hands tucked inside a hundred and six right ones. The photographer had to stand on a tram.',
   },
   nonstop: {
     caller: 'Mr Saye, laundry',
@@ -35,6 +37,7 @@ export const CALLS: Record<End, Call> = {
     answer: 'The third week.', alternatives: ['The first week.', 'The second week.'],
     line: 'Mr Tuesday came round for his coat. Wanted to know how the curtains came out. He’d been on the other bank, catching them.',
     air: 'Eighteen people turned up. Nineteen coats. Gentlemen, we are gaining on it.',
+    after: 'Mr Tuesday has taken the spare coat. He’s sewn it to his own at the cuffs. He says next wash day the river can have a go at pulling him in.',
   },
   exchange: {
     caller: 'Kit, pigeon post',
@@ -44,6 +47,7 @@ export const CALLS: Record<End, Call> = {
     answer: 'Sixpence.', alternatives: ['Duchess.', 'King.'],
     line: 'Here’s the rest. “If I say yes you’ll wait. If I say no you’ll know I’m lying. Have a very good life and tell me all about it afterwards.”',
     air: 'We asked the whole line to look for her. Now every pigeon in town is carrying little twists of paper. Some people have a terrible lot to say afterwards.',
+    after: 'Sixpence came back with a whole roll of paper round her middle. Kit unwound it down the platform. It was a very good life. It took twenty minutes to read.',
   },
   relieved: {
     caller: 'Bea, retired driver',
@@ -53,6 +57,7 @@ export const CALLS: Record<End, Call> = {
     answer: 'Pane six.', alternatives: ['Pane four.', 'Pane five.'],
     line: 'I went along for the first trip. I kept reaching for the window. They put a cup of tea in my hand to give it something to do.',
     air: 'Twenty-seven drivers rang in with the same trouble. We had a little meeting. Have you ever seen a whole railway shut its windows at once?',
+    after: 'The drivers sent me a photograph. Twenty-seven cups on twenty-seven windowsills. In the last pane, very faint, you can see who’s taking the picture.',
   },
   terminus: {
     caller: 'An, dental hygienist',
@@ -62,6 +67,7 @@ export const CALLS: Record<End, Call> = {
     answer: 'The flat one.', alternatives: ['The small one.', 'The long one.'],
     line: 'Thank you for the gloves. The farmer paid double. He was the first man here to have a toothache and then not have one and still have the tooth.',
     air: 'We gave out the address. Three dentists and a woman with a drill came through the barley. I’m going to be able to take Wednesdays off.',
+    after: 'On Wednesdays An takes the drill apart and puts it back together. She says it’s a pleasure to work on something that can’t feel it.',
   },
   dean: {
     caller: 'Sela, home from school',
@@ -71,6 +77,7 @@ export const CALLS: Record<End, Call> = {
     answer: 'The green guide.', alternatives: ['The blue atlas.', 'The red book.'],
     line: 'I got back in time for Thursday’s lecture. He asked me to say my village again, very slowly. He wanted to come to tea.',
     air: 'They heard us all the way past the river. The library has thirty-seven new branches. The professor goes round on a bicycle.',
+    after: 'Somebody’s put a little brass bell over the river. Ring twice and the professor will pedal out with a book. Ring once and he’ll bring his own cup.',
   },
   seated: {
     caller: 'Len, weather desk',
@@ -80,6 +87,7 @@ export const CALLS: Record<End, Call> = {
     answer: 'An umbrella.', alternatives: ['A sunshade.', 'A sledge.'],
     line: 'I had the umbrella up here in the car. It makes quite a good little roof. I’ve been waiting a long time to hear the rain on something.',
     air: 'They all opened their umbrellas. I looked down the carriage and it was a street, with shops and a bus going by. We missed the first edition.',
+    after: 'Len found the shop again. It sells umbrellas. I asked how business was. He said they’d had nothing but fine weather since we got the roof on.',
   },
   dark: {
     caller: 'Vic, maintenance',
@@ -89,6 +97,7 @@ export const CALLS: Record<End, Call> = {
     answer: 'Take the steps.', alternatives: ['Stay put.', 'Turn back.'],
     line: 'There’s a kitchen at the top of the steps. I’m doing the crossword from this side tonight. You can leave the light off.',
     air: 'We put the code out. The whole dark line lit up in little bits. Two short and a long. Everybody got a turn at bringing somebody up.',
+    after: 'Vic’s finished the crossword. One down was five letters, a way out of a dark place. He had STEPS. The woman in the kitchen had LIGHT. They’ve sent both in.',
   },
   forward: {
     caller: 'June, room seven',
@@ -98,6 +107,7 @@ export const CALLS: Record<End, Call> = {
     answer: 'The side of the pencil.', alternatives: ['The rubber.', 'The blue ink.'],
     line: 'I put paper over it first this time. You came up too. I’ve folded it so the two of you can see each other.',
     air: 'We told the other classes how. The lists all fit end to end. We’ve had to go out the window and along the fence and the big children hold it up where the gate is.',
+    after: 'June’s class took the list down for winter. They folded the names in pairs so nobody would have to spend the holidays looking at a blank piece of paper.',
   },
 };
 

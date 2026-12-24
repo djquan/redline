@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
 import { actionsFor, strikePreview } from '../../src/rules/actions';
+import { crossfireBonus } from '../../src/rules/crossfire';
 import { type Creature } from '../../src/rules/creature';
 import { type Encounter } from '../../src/rules/encounter';
 import { act, arena, d20, drive, foe, hero, LoadedDice } from './harness';
@@ -87,4 +88,15 @@ test('no solo, guest or foe signal, no friendly or distant target, no benefit fr
   ally.guest = true;
   expect(action(e, ally)).toBeUndefined();
   expect(action(e, caller)).toBeUndefined();
+});
+
+test('an angle preview uses the proposed square without moving anyone or consuming the call', () => {
+  const { caller, ally, enemy, e, call, rng } = opening();
+  call();
+  expect(crossfireBonus(e, ally, enemy, { x: 4, y: 5 })).toBe(1);
+  expect(crossfireBonus(e, ally, enemy, { x: 10, y: 5 })).toBe(3);
+  expect(crossfireBonus(e, caller, enemy, { x: 11, y: 5 })).toBe(0);
+  expect(ally.pos).toEqual({ x: 7, y: 5 });
+  expect(marked(enemy)).toBe(true);
+  expect(rng.left).toBe(3);
 });

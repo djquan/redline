@@ -75,14 +75,14 @@ export function strikePreview(e: Encounter, c: Creature, attack: Attack, target:
   return { title: attack.name, kind: 'attack', bonus: b.total, dc: ac.total, notes: [...b.notes, ...ac.notes.map((n) => `AC ${n}`), ...luckNote(luck), ...(flat ? [`hard to see, so ${(flat - 1) * 5}% go wide`] : [])], damage: e.expected(c, attack, target, o), odds: [crit * seen, hit * seen, 1 - (crit + hit) * seen] };
 }
 
-export function strikeBlocked(e: Encounter, c: Creature, attack: Attack, target: Creature): string | null {
+export function strikeBlocked(e: Encounter, c: Creature, attack: Attack, target: Creature, at = c.pos): string | null {
   if (target.side === c.side) return 'Friendly';
   if (!alive(target)) return 'Already down';
   if (c.effects.some((x) => x.id === 'pacified' && x.source === target.id)) return 'You can’t bring yourself to attack them';
-  if (attack.melee) return e.inReach(c, target, attack.reach) ? null : 'Out of reach';
-  if (!e.sees(c, target)) return 'No line of sight';
+  if (attack.melee) return e.inReach(c, target, attack.reach, at) ? null : 'Out of reach';
+  if (!e.sees(c, target, at)) return 'No line of sight';
   const max = attack.range! * (attack.traits.some((t) => t.startsWith('thrown')) ? 2 : 4);
-  return e.gap(c, target) > max ? 'Out of range' : null;
+  return e.gap(c, target, at) > max ? 'Out of range' : null;
 }
 
 export const restores = (formula: string) => `Restores ${formula}, about ${Math.round(averageOf(formula))}`;

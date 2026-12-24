@@ -1,7 +1,8 @@
 import * as THREE from 'three';
-import { type Action, type ActionTarget, type Command, type Sortie, actionsFor, aimed, misaimed, sortie } from '../rules/actions';
+import { type Action, type ActionTarget, type Command, type Sortie, actionsFor, aimed, misaimed, sortie, strikeBlocked } from '../rules/actions';
 import type { DamageType } from '../rules/core';
 import { type Creature, alive, canAct, condition, isHero } from '../rules/creature';
+import { crossfireBonus } from '../rules/crossfire';
 import { SPELLS } from '../rules/data/spells';
 import { type Answer, type GameEvent, LANE, type Spill } from '../rules/encounter';
 import { type Pt, type Walk, key, unkey } from '../rules/grid';
@@ -348,10 +349,35 @@ export class Battle {
       if (strike && !strike.blocked && key(c.pos) === key(to) && !condition(c, 'prone') && aimed(e, c, strike, target!)) { this.march = null; this.aimedAt = then!.at; return Promise.resolve({ action: strike.id, target: target! }); }
     }
     this.march = null;
-    const far = stride.blocked || c.turn.actions < 2 ? [] : [...e.walks(c, e.speed(c) * c.turn.actions).values()].map((w) => w.path.at(-1)!);
     const strikes = actions.filter((a) => a.id.startsWith('strike:'));
     const walksFor = new Map<string, Map<string, Walk>>();
     const walks = (a: Action) => { let w = walksFor.get(a.id); if (!w) walksFor.set(a.id, (w = a.aim.kind === 'move' ? a.aim.walks() : new Map())); return w; };
+
+    const far = stride.blocked || c.turn.actions < 2 ? [] : [...e.walks(c, e.speed(c) * c.turn.actions).values()]
+      .map(w => w.path.at(-1)!).filter(p => !walks(stride).has(key(p)));
+    const marked = c.turn.actions < 2 ? [] : e.enemies(c).filter(foe => crossfireBonus(e, c, foe));
+    // The board is fixed until a command is committed. Work out each route's angle only once.
+    const destinations = new Map<string, { move: Pt[]; aid: Pt[]; angles: Map<string, string[]> }>();
+    const routes = (move: Action) => {
+      const prior = destinations.get(move.id);
+      if (prior) return prior;
+      const plain: Pt[] = [], green: Pt[] = [], angles = new Map<string, string[]>();
+      for (const [id, walk] of walks(move)) {
+        const at = walk.path.at(-1)!;
+        let best = 0;
+        for (const foe of marked) {
+          if (!strikes.some(a => !a.blocked && a.attack && !strikeBlocked(e, c, a.attack, foe, at))) continue;
+          const bonus = crossfireBonus(e, c, foe, at);
+          best = Math.max(best, bonus);
+          if (!angles.has(id)) angles.set(id, []);
+          angles.get(id)!.push(`+${bonus} Crossfire against ${foe.name}`);
+        }
+        (best === 3 ? green : plain).push(at);
+      }
+      const painted = { move: plain, aid: green, angles };
+      destinations.set(move.id, painted);
+      return painted;
+    };
 
     return new Promise((resolve) => {
       let selected: Action | null = null, chosen: string[] = [], hover: Aimed = { cell: null, unit: null, x: 0, y: 0, touch: false }, armed: string | null = null;
@@ -398,14 +424,16 @@ export class Battle {
           const move = a ?? stride;
           if (!move.blocked) {
             const w = walks(move);
-            groups.move = [...w.values()].map((x) => x.path.at(-1)!);
-            if (!a) groups.far = far.filter((p) => !w.has(key(p)));
+            const tiles = routes(move);
+            groups.move = tiles.move;
+            groups.aid = tiles.aid;
+            if (!a) groups.far = far;
             const near = at && !over && w.get(key(at)), legs = near ? [near] : (at && !over && !a && e.journey(c, at, c.turn.actions)) || [];
             if (legs.length) {
               groups.path = legs.flatMap(l => l.path.slice(1));
               const path = [c.pos, ...groups.path];
               hud.tip({ x: hover.x, y: hover.y, title: `${legs.reduce((t, l) => t + l.cost, 0)} feet`,
-                lines: legs.length > 1 ? [`${legs.length} actions`] : [], warn: warn(path, move.aim.kind === 'move' && move.aim.safe) });
+                lines: legs.length > 1 ? [`${legs.length} actions`] : tiles.angles.get(key(at!)) ?? [], warn: warn(path, move.aim.kind === 'move' && move.aim.safe) });
             }
             else if (!over) hud.tip(null);
           } else if (!over) hud.tip(at && !a && stand ? { ...hover, title: `${c.name} is on the ground`, lines: ['Standing up takes one action.'], warn: warn() } : null);
@@ -506,7 +534,7 @@ export class Battle {
         return chosen.length ? [`Cast at ${chosen.length} target${chosen.length > 1 ? 's' : ''}`, () => commit(a, { creatures: chosen })] : ['Pick a target', null];
       };
       const controls = () => hud.actions(c, actions, selected, select, {
-        hint: !selected ? null : selected.aim.kind === 'creature' ? (selected.aim.count > 1 ? `Pick up to ${selected.aim.count} targets, then confirm` : 'Pick a target') : selected.aim.kind === 'track' ? 'Pick the middle row of the new lane' : selected.aim.kind === 'oil' ? 'Pick oil within 15 feet' : selected.aim.kind === 'move' ? 'Pick a square' : selected.aim.kind === 'emanation' ? 'Everyone in the marked area' : 'Pick where to aim',
+        hint: !selected ? null : selected.aim.kind === 'creature' ? (selected.aim.count > 1 ? `Pick up to ${selected.aim.count} targets, then confirm` : 'Pick a target') : selected.aim.kind === 'track' ? 'Pick the middle row of the new lane' : selected.aim.kind === 'oil' ? 'Pick oil within 15 feet' : selected.aim.kind === 'move' ? (!selected.blocked && routes(selected).aid.length ? 'Green squares give +3 Crossfire' : 'Pick a square') : selected.aim.kind === 'emanation' ? 'Everyone in the marked area' : 'Pick where to aim',
         end: () => finish({ action: 'end' }), undo: this.undoTo !== null ? () => finish('undo') : null, delay: e.canDelay(c) ? () => finish({ action: 'delay' }) : null, confirm: confirm(selected), idle,
       });
 

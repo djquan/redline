@@ -581,6 +581,9 @@ dialog.import .row, dialog.graphics-recovery .row { margin-top: 12px; flex-wrap:
 .sorting ol { display: grid; gap: 6px; }
 .sorting button { width: 100%; min-height: 50px; text-align: left; display: flex; align-items: center; gap: 12px; line-height: 1.15; }
 .sorting button span { color: var(--gold); font-variant-numeric: tabular-nums; }
+.sorting button[data-letter] small { display: block; margin-top: 3px; color: #d3bc91; font-size: 12px; font-weight: 400; }
+.after-hours { margin-top: 18px; padding: 12px 15px; background: #fbf2d9; border-left: 3px solid #8b253e; }
+.depot .after-hours p { margin-top: 6px; font-style: italic; }
 .sorting button[data-letter=sealed] { background: var(--panel); color: #bbbcca; border-style: dashed; font-weight: 400; }
 .sorting button[data-letter=sealed] span { color: var(--muted); }
 .sorting button[aria-pressed=true] { border-color: var(--gold); box-shadow: inset 4px 0 var(--gold); color: #fff; }

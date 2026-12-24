@@ -5,17 +5,17 @@ import { opposite } from './grid';
 
 const description = 'Call out a foe within 30 feet. Another hero gets +1 to their next Strike against it, or +3 from the opposite side. Ends after one attempt or when your next turn starts.';
 
-function across(e: Encounter, caller: Creature, ally: Creature, foe: Creature) {
-  return e.cells(caller).some(a => e.cells(ally).some(b => opposite(a, b, foe.pos, e.space(foe))));
+function across(e: Encounter, caller: Creature, ally: Creature, foe: Creature, at = ally.pos) {
+  return e.cells(caller).some(a => e.cells(ally, at).some(b => opposite(a, b, foe.pos, e.space(foe))));
 }
 
 /** Read the angle at attack time. Walking to a better square can improve a pending signal. */
-export function crossfireBonus(e: Encounter, attacker: Creature, target: Creature) {
+export function crossfireBonus(e: Encounter, attacker: Creature, target: Creature, at = attacker.pos) {
   const mark = target.effects.find(x => x.id === 'crossfire');
   if (!mark || mark.source === attacker.id || !isHero(attacker)) return 0;
   const caller = e.get(mark.source);
   if (!alive(caller)) return 0;
-  return across(e, caller, attacker, target) ? 3 : 1;
+  return across(e, caller, attacker, target, at) ? 3 : 1;
 }
 
 export function crossfire(e: Encounter, c: Creature): Action {

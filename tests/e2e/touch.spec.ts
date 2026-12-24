@@ -1125,6 +1125,8 @@ test.describe('Dead Letters', () => {
       await expect(mail).toContainText('side of the pencil');
     } else {
       await page.getByRole('button', { name: 'Clue for sealed letter 9' }).tap();
+      await expect(page.getByRole('button', { name: 'Clue for sealed letter 9' })).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.locator('.sorting [aria-pressed=true]')).toHaveCount(1);
       await expect(mail).toContainText('Eckington Yard');
       await expect(mail).not.toContainText('No Return Address');
     }
@@ -2311,7 +2313,7 @@ test('divert the express by touch, check for friendly fire and keep the new trac
 test.describe('Bell Street', () => {
   test.use({ viewport: { width: 412, height: 570 } });
   for (const [origin, bill, door] of [['partner', 'paid', 'front'], ['lodger', 'favor', 'back-stair'], ['thief', 'table', 'front']] as const) {
-    test(`the ${origin} can answer Bea by touch, settle with ${bill} and keep one key`, async ({ page }) => {
+    test(`the ${origin} can answer Bess by touch, settle with ${bill} and keep one key`, async ({ page }) => {
       test.setTimeout(90_000);
       const start = tale(['pip'], w => { w.earn(15); w.regard('pip', 4); });
       await openStory(page, 'siding', start);
@@ -2322,7 +2324,7 @@ test.describe('Bell Street', () => {
       const after = (await saved(page)).tale;
       expect(after.flags).toContain('bell-' + origin);
       await openStory(page, 'siding-2', after);
-      await reach(page, '.marker:has-text("Bea’s reply")');
+      await reach(page, '.marker:has-text("Bess’s reply")');
       await reach(page, '[data-choice=' + bill + ']');
       await expect.poll(async () => (await saved(page)).trail.entries).toContainEqual({ k: 'choose', id: bill });
       await page.reload();
@@ -2382,4 +2384,71 @@ test.describe('Bell Street', () => {
     if (front) expect(await page.evaluate(() => window.redline.battle!.e.get('pip').effects.map(x => x.id))).toContain('open-house');
     else expect(await page.evaluate(() => window.redline.battle!.e.get('grukka').pos)).toEqual({ x: 3, y: 4 });
   });
+});
+
+test('compare a Crossfire angle before moving and see the same bonus after the Step', async ({ page }) => {
+  await page.setViewportSize({ width: 475, height: 660 });
+  const drill = DRILLS.find(d => d.id === 'crossfire')!;
+  const plan = drillPlan(drill, ['maren', 'pip', 'brannoch', 'grukka'].map(id => PREMADES.find(p => p.id === id)!), 'normal');
+  plan.party[1]!.at = { x: 10, y: 7 };
+  await open(page, 33, { reduceMotion: true, lessons: false });
+  await page.evaluate(fight => {
+    const k = 'redline.save.v1', s = JSON.parse(localStorage.getItem(k)!);
+    localStorage.setItem(k, JSON.stringify({ ...s, fights: { sandbox: fight } }));
+  }, new Timeline(plan).save());
+  await page.reload();
+  await page.getByRole('button', { name: /Back to the fight/ }).tap();
+  await expect(page.locator('.whose')).toContainText('Maren');
+  await page.locator('[data-action=crossfire]').tap();
+  const target = page.getByRole('button', { name: 'The heckler', exact: true });
+  await target.tap();
+  await page.locator('.tip .go').tap();
+  await page.locator('.end:visible').tap();
+  await expect(page.locator('.whose')).toContainText('Pip');
+  await page.getByRole('tab', { name: 'Move' }).tap();
+  await page.locator('[data-action=step]').tap();
+  const p = await page.evaluate(async () => {
+    const { stage } = window.redline;
+    const at = { x: 9, y: 7 };
+    stage.look(at, true);
+    await new Promise(requestAnimationFrame);
+    await new Promise(requestAnimationFrame);
+    return stage.screenOf(at);
+  });
+  await page.touchscreen.tap(p.x, p.y);
+  await expect(page.locator('.tip')).toContainText('+3 Crossfire against The heckler');
+  await page.locator('.tip .go').tap();
+  await page.getByRole('tab', { name: 'Attack' }).tap();
+  await page.locator('[data-action="strike:main:shortsword"]').tap();
+  await target.tap();
+  await expect(page.locator('.tip')).toContainText('+3 Crossfire');
+});
+
+test('the sorting office stamps replies and pairs both channels into a final note', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 570 });
+  await open(page, 17, { largeText: true });
+  await page.evaluate(() => {
+    const k = 'redline.save.v1', s = JSON.parse(localStorage.getItem(k)!);
+    localStorage.setItem(k, JSON.stringify({ ...s, endings: ['open', 'dark', 'dean'], post: { open: 'Otto', dark: 'Anne', dean: 'Gill' },
+      replies: { open: { line: 'Penny', air: 'Roy' }, dark: { air: 'Leah' } } }));
+  });
+  await page.reload();
+  await page.getByRole('button', { name: 'Dead Letters' }).tap();
+  await expect(page.locator('.post-office')).toContainText('3 of 18 replies');
+  await expect(page.locator('[data-letter=open]')).toContainText('Both replies');
+  await expect(page.locator('[data-letter=dark]')).toContainText('On air');
+  await expect(page.locator('[data-letter=dean]')).toContainText('Unanswered');
+  await page.locator('[data-letter=dark]').tap();
+  await expect(page.locator('.reply-slip')).toContainText('private call');
+  await expect(page.locator('.after-hours')).toHaveCount(0);
+  await page.locator('[data-letter=open]').tap();
+  await expect(page.locator('.after-hours')).toContainText('left hands');
+  await expect(page.locator('.reply-slip')).toContainText('Private call · Penny');
+  await expect(page.locator('.reply-slip')).toContainText('On air · Roy');
+  const clue = page.getByRole('button', { name: 'Clue for sealed letter 9' });
+  await clue.tap();
+  await expect(clue).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.after-hours')).toHaveCount(0);
+  await expect(page.locator('[data-carry]')).toHaveCount(0);
+  expect(await page.locator('.depot').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
 });
