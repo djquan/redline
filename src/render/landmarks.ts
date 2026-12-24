@@ -3,12 +3,14 @@ import { SeededRng } from '../rules/core';
 import { UNIT } from './ground';
 
 import { batchSolids, box, cyl, glow, mat, sign } from './solids';
+import { controlRoom, mixingDesk } from './studio';
 import { glassClock } from './glass';
 import { handrail, lastCar, velvetSeat } from './carriage';
 import { mailCar, mailCart, mailClock } from './yard';
 import { nightWindow, cabinets, payphone, parcel } from './window';
 
 const BUILDERS: Record<string, (variant: number) => THREE.Group> = {
+  'control-room': controlRoom, 'mixing-desk': mixingDesk,
   'glass-clock': glassClock,
   'last-car': lastCar, 'velvet-seat': velvetSeat, handrail,
   'mail-car': mailCar, 'mail-cart': mailCart, 'mail-clock': mailClock,

@@ -412,6 +412,28 @@ export const SCENES: Record<string, Scene> = {
     lamps: [lamp(5, 3), lamp(10, 2, '#ffb262', 3.8, 2), lamp(17, 4), lamp(20, 8), lamp(3, 11), lamp(11, 10, '#a6ccff', 4, 1.2)],
   },
 
+  studio: {
+    id: 'studio', name: 'Studio B', place: 'The night desk, Washington, D.C.', world: 'dc', ground: 'carpet',
+    sideTrip: true, indoor: true, times: ['night'],
+    blurb: 'A window on a city that hasn’t been built yet. An open microphone. The mixing desk makes good cover.',
+    starts: { party: [[3, 7, 4, 4]], foes: [[12, 3, 5, 6]] },
+    map: [
+      '....................', '....................', '......========......', '......========......',
+      '......========......', '......========......', '....============....', '....============....',
+      '....============....', '----............----', '....................', '....................',
+      '....................', '....................',
+    ],
+    props: [
+      at('control-room', 5, 0), at('drawers', 1, 0), at('drawers', 16, 0),
+      at('armchair', 2, 3), at('lamp', 1, 3), at('armchair', 4, 3), at('payphone', 3, 2),
+      at('mixing-desk', 8, 5), at('chair', 9, 4), at('chair', 10, 4),
+      at('trunk', 16, 2), at('trunk', 17, 2), at('lamp', 18, 2), at('box', 16, 4),
+      at('granite-bench', 9, 10), at('armchair', 14, 11), at('lamp', 15, 11), at('parcel', 17, 11),
+      at('box', 2, 11), at('trunk', 3, 12), at('lamp', 4, 12), at('cardboard-box', 6, 12),
+    ],
+    lamps: [lamp(9.5, 5, '#ffc186', 3.8, 1.8), lamp(10, 1.9, '#f5315b', 4, 1.4), lamp(2, 3), lamp(17.5, 2), lamp(14.8, 11.6, '#aabfff', 3), lamp(4, 12)],
+  },
+
   window: {
     id: 'window', name: 'The Night Window', place: 'Lost property, somewhere under M Street', world: 'dc',
     sideTrip: true, indoor: true, ground: 'office', times: ['night'],

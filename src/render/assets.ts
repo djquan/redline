@@ -18,10 +18,12 @@ function load(path: string) {
   return p;
 }
 
-/** Frees everything the graphics card holds for a tree. Cached models are safe to pass: they upload again when next drawn. */
-export function release(root: THREE.Object3D) {
+// Model clones share buffers and materials. A single actor may leave while others still use them.
+const cachedMeshes = new WeakSet<THREE.Object3D>();
+export function release(root: THREE.Object3D, keepModels = false) {
   root.traverse((o) => {
     if (o instanceof THREE.SkinnedMesh) o.skeleton.dispose();
+    if (keepModels && cachedMeshes.has(o)) return;
     if (o instanceof THREE.DirectionalLight) o.shadow.dispose();
     if (!(o instanceof THREE.Mesh || o instanceof THREE.LineSegments || o instanceof THREE.Points || o instanceof THREE.Sprite)) return;
     if (!(o instanceof THREE.Sprite)) o.geometry.dispose();
@@ -32,7 +34,7 @@ export function release(root: THREE.Object3D) {
 export async function loadModel(path: string): Promise<THREE.Group> {
   const { scene } = await load(path);
   const copy = scene.clone(true);
-  copy.traverse((o) => { if (o instanceof THREE.Mesh) o.castShadow = o.receiveShadow = true; });
+  copy.traverse((o) => { if (o instanceof THREE.Mesh) { cachedMeshes.add(o); o.castShadow = o.receiveShadow = true; } });
   return copy;
 }
 
@@ -84,6 +86,7 @@ export async function loadBody(look: Look): Promise<THREE.Group> {
   const key = [look.body, look.skin, look.hair, look.cloth, look.accent].join();
   body.traverse((o) => {
     if (!(o instanceof THREE.Mesh)) return;
+    cachedMeshes.add(o);
     const base = o.material as THREE.MeshStandardMaterial;
     const id = `${key}|${base.name}`;
     let m = skins.get(id);

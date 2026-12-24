@@ -27,6 +27,7 @@ export const PROPS = {
   streetlight: m('city/streetlight', 1, 1, 'post', { scale: CITY }), 'traffic-light': m('city/trafficlight_A', 1, 1, 'post', { scale: CITY }), 'park-bench': m('city/bench', 1, 1, 'low', { scale: CITY }), bush: m('city/bush', 1, 1, 'low', { scale: 6 }), dumpster: m('city/dumpster', 2, 1, 'low', { scale: CITY }), hydrant: m('city/firehydrant', 1, 1, 'post', { scale: CITY }), trash: m('city/trash_A', 1, 1, 'deco', { scale: CITY }), litter: m('city/trash_B', 1, 1, 'deco', { scale: CITY }), 'cardboard-box': m('city/box_A', 1, 1, 'low', { scale: CITY }),
   'tower-b': m('city/building_E_withoutBase', 6, 4, 'solid', { scale: 6 }), 'tower-c': m('city/building_H_withoutBase', 6, 4, 'solid', { scale: 6 }),
 
+  'control-room': b('control-room', 10, 1, 'solid', { tall: true }), 'mixing-desk': b('mixing-desk', 4, 1, 'low'),
   'glass-clock': b('glass-clock', 17, 1, 'deco'),
   'last-car': b('last-car', 36, 1, 'deco'), 'velvet-seat': b('velvet-seat', 2, 1, 'low'), handrail: b('handrail', 1, 1, 'post', { tall: true }),
   'mail-car': b('mail-car', 10, 2, 'solid', { tall: true }), 'mail-cart': b('mail-cart', 2, 1, 'low'), 'mail-clock': b('mail-clock', 1, 1, 'post', { tall: true }),

@@ -22,6 +22,7 @@ const OUTDOOR: Record<TimeOfDay, Mood> = {
 const INDOOR: Record<string, Mood> = {
   tavern: { sky: '#120c09', fog: '#120c09', hemi: ['#ffe2bf', '#5e3f2b', 1.35], sun: ['#ffd2a0', 1.2, [8, 24, 14]], lamps: 34, exposure: 1.1 },
   hall: { sky: '#120a0a', fog: '#120a0a', hemi: ['#ffe6c4', '#5c3a34', 1.45], sun: ['#ffd9a0', 1.3, [8, 24, 14]], lamps: 34, exposure: 1.1 },
+  studio: { sky: '#100d1c', fog: '#191025', hemi: ['#e1d0ff', '#64352c', 1.5], sun: ['#cde4ff', 1.15, [14, 22, 11]], lamps: 38, exposure: 1.15 },
   window: { sky: '#0a1118', fog: '#0e1c21', hemi: ['#c0e6e6', '#655140', 1.35], sun: ['#cde9ff', 1.15, [12, 24, 11]], lamps: 38, exposure: 1.12 },
   lecture: { sky: '#0c0d14', fog: '#0c0d14', hemi: ['#c9cfe8', '#4c3b33', 1.35], sun: ['#aebfe8', 0.9, [8, 24, 14]], lamps: 34, exposure: 1.12 },
   crypt: { sky: '#07090d', fog: '#07090d', hemi: ['#a3b6dc', '#363d50', 1.5], sun: ['#8fa8d8', 0.75, [8, 24, 12]], lamps: 40, exposure: 1.2 },
@@ -49,6 +50,7 @@ export class Stage {
   readonly overlay = document.createElement('div');
   readonly effects = new Effects();
   readonly units = new Map<string, Unit>();
+  private readonly arriving = new Map<string, symbol>();
   onHover: (p: Aimed) => void = () => {};
   onClick: (p: Aimed, button: number) => void = () => {};
 
@@ -123,7 +125,7 @@ export class Stage {
     const mine = ++this.generation;
     this.clear();
     this.bounds = { w: scene.map[0]!.length, h: scene.map.length };
-    const mood = scene.world === 'rift' ? RIFT : scene.indoor ? INDOOR[scene.id]! : OUTDOOR[time];
+    const mood = scene.world === 'rift' ? RIFT : scene.indoor ? INDOOR[scene.id] ?? OUTDOOR.night : OUTDOOR[time];
     this.world.background = new THREE.Color(mood.sky);
     this.renderer.toneMappingExposure = mood.exposure;
     const sky = new THREE.HemisphereLight(...mood.hemi); this.set.add(sky);
@@ -209,7 +211,7 @@ export class Stage {
   private clear() {
     this.windows = null;
     this.showSignals([]);
-    for (const u of this.units.values()) release(u.actor.root);
+    this.arriving.clear();
     release(this.set);
     for (const id of [...this.units.keys()]) this.removeUnit(id);
     this.returnTo = undefined;
@@ -220,10 +222,13 @@ export class Stage {
   // ---- units ----
 
   async addUnit(c: Body) {
-    const mine = this.generation;
+    // Waves reuse foe ids. A slow model must never replace a later arrival or outlive its scene.
+    const mine = Symbol();
+    this.arriving.set(c.id, mine);
     const space = c.size === 'large' ? 2 : 1;
     const actor = await Actor.create(c.look, wardrobeOf(c), space === 2);
-    if (mine !== this.generation) return;
+    if (this.arriving.get(c.id) !== mine) { actor.dispose(); return; }
+    this.removeUnit(c.id);
     actor.root.position.copy(cellCenter(c.pos, 0, space));
     const color = c.guest ? '#9be08a' : c.side === 'party' ? '#7fd6ff' : '#ff5b55';
     const ring = new THREE.Mesh(new THREE.RingGeometry(0.74 * space, 0.86 * space, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.55, depthWrite: false }));
@@ -236,11 +241,11 @@ export class Stage {
     this.units.set(c.id, { actor, ring, proxy, plate, fill, pointer, range, space, side: c.side });
     this.world.add(actor.root);
     this.setHealth(c.id, c.hp / c.maxHp);
+    return this.units.get(c.id);
   }
   /** Someone who isn't part of the fight. */
   async addFigure(id: string, look: Look, pos: Pt, facing: Pt) {
-    await this.addUnit({ id, name: id, look, pos, size: 'medium', side: 'party', hp: 1, maxHp: 1, attacks: [] });
-    const u = this.units.get(id);
+    const u = await this.addUnit({ id, name: id, look, pos, size: 'medium', side: 'party', hp: 1, maxHp: 1, attacks: [] });
     if (!u) return;
     u.plate.hidden = true; u.ring.visible = false;
     const to = cellCenter(facing); u.actor.face(to.x, to.z, true);
@@ -272,7 +277,12 @@ export class Stage {
   }
   clearMarkers() { for (const m of this.markers) m.el.remove(); this.markers = []; }
 
-  removeUnit(id: string) { const u = this.units.get(id); if (!u) return; u.actor.dispose(); u.plate.remove(); u.pointer.remove(); this.units.delete(id); }
+  removeUnit(id: string) {
+    this.arriving.delete(id);
+    const u = this.units.get(id);
+    if (!u) return;
+    u.actor.dispose(); u.plate.remove(); u.pointer.remove(); this.units.delete(id);
+  }
   setHealth(id: string, share: number) { const u = this.units.get(id); if (u) { u.fill.style.width = `${share * 100}%`; u.plate.classList.toggle('low', share < 0.35); u.plate.classList.toggle('gone', share <= 0 && u.side === 'foe'); } }
   private returnTo?: Unit;
   setActive(id: string | null) {

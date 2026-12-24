@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Attack, Creature } from '../rules/creature';
 import type { Look } from '../rules/look';
-import { loadBody, loadClips } from './assets';
+import { loadBody, loadClips, release } from './assets';
 import { type Beast, type Mood, buildBeast } from './beasts';
 import { buildGear } from './gear';
 
@@ -91,7 +91,7 @@ export class Actor {
     const bow = gear.main === 'bow';
     const [r, l] = await Promise.all([gear.main && !bow ? buildGear(gear.main) : null, bow ? buildGear('bow') : gear.off ? buildGear(gear.off) : gear.shield ? buildGear(gear.shield) : null]);
     for (const [hand, thing] of [[this.hands.r, r], [this.hands.l, l]] as const) {
-      hand?.children.filter((c) => c.userData.gear).forEach((c) => hand.remove(c));
+      hand?.children.filter((c) => c.userData.gear).forEach((c) => { release(c, true); hand.remove(c); });
       if (thing && hand) { thing.userData.gear = true; hand.add(thing); }
     }
     if (!this.fallen) this.rest();
@@ -152,5 +152,5 @@ export class Actor {
   fall() { if (this.fallen) return; this.fallen = true; this.setMood('dead'); this.start('Death_A', true, 0.1, 1.3); }
   getUp(): number { this.fallen = false; this.low = false; this.setMood('idle'); return this.start('Lie_StandUp', true, 0.15, 1.5); }
 
-  dispose() { this.mixer?.stopAllAction(); this.root.traverse((o) => { if (o instanceof THREE.SkinnedMesh) o.skeleton.dispose(); }); this.root.removeFromParent(); }
+  dispose() { this.mixer?.stopAllAction(); release(this.root, true); this.root.removeFromParent(); }
 }
