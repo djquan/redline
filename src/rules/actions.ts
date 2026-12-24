@@ -18,6 +18,7 @@ export type Aim =
   | { kind: 'none' }
   | { kind: 'move'; walks: () => Map<string, Walk> }
   | { kind: 'creature'; count: number; why: (c: Creature) => string | null }
+  | { kind: 'track'; targets: Pt[] }
   | { kind: 'oil'; targets: Pt[] }
   | { kind: 'burst'; range: number; radius: number }
   | { kind: 'cone'; length: number }
@@ -301,6 +302,22 @@ export function actionsFor(e: Encounter, c: Creature): Action[] {
     if (other) add(speakName(e, c, other));
     if (has(c, 'change-places')) add(changePlaces(e, c));
   }
+  if (isHero(c) && e.express !== null && !e.switched) {
+    const targets = e.switchTargets();
+    add({
+      id: 'switch-track', name: 'Throw the switch', group: 'item', cost: 2,
+      desc: 'Once a fight, from the lit lane, divert the express. Pick the middle of a new lane three rows wide. Friends and foes can both be hit.',
+      blocked: !e.inLane(c) ? 'Stand in the lit lane' : !targets.length && 'No other track',
+      aim: { kind: 'track', targets },
+      run: function* ({ point }) {
+        const row = point!.y - 1;
+        e.express = row;
+        e.switched = true;
+        yield { event: { t: 'routed', id: c.id, row } };
+        yield e.log(`${c.name} diverts the express. It will still arrive on the driver’s next turn.`, 'turn');
+      },
+    });
+  }
   const driver = isHero(c) && e.retiringDriver;
   if (driver) add({
     id: 'give-card', group: 'item', cost: 2, name: 'Give the card',
@@ -393,6 +410,7 @@ export function* runCommand(e: Encounter, c: Creature, command: Command): Flow {
 
 /** Why an area can't be put there, or null when it can. */
 export function misaimed(e: Encounter, c: Creature, aim: Aim, p: Pt): string | null {
+  if (aim.kind === 'track') return aim.targets.some(t => t.x === p.x && t.y === p.y) ? null : 'Pick a highlighted square away from the lit lane';
   if (aim.kind === 'oil') return aim.targets.some(t => key(p) === key(t)) ? null : 'Pick unlit oil within 15 feet';
   if (aim.kind === 'cone') return key(p) === key(c.pos) ? 'Pick a direction' : null;
   if (aim.kind !== 'burst') return null;
@@ -414,7 +432,7 @@ export function aimed(e: Encounter, c: Creature, a: Action, t: ActionTarget): bo
         return target && aim.why(target) === null;
       });
     }
-    case 'oil': case 'burst': case 'cone': return !!t.point && misaimed(e, c, a.aim, t.point) === null;
+    case 'track': case 'oil': case 'burst': case 'cone': return !!t.point && misaimed(e, c, a.aim, t.point) === null;
   }
 }
 

@@ -34,6 +34,7 @@ export type GameEvent =
   | { t: 'fled'; id: string }
   /** A train is called down a lane, and then it comes. */
   | { t: 'called'; id: string; row: number }
+  | { t: 'routed'; id: string; row: number }
   | { t: 'express'; row: number }
   /** Oil catching fire. */
   | { t: 'blaze'; cells: Pt[] }
@@ -87,6 +88,8 @@ export class Encounter {
   lastFall?: Fall;
   /** The top row of the lane an express is about to come down. */
   express: number | null = null;
+  /** The emergency switch works once for the entire party. */
+  switched = false;
   /** Where the busker is standing, if there is one. */
   pitch: Pt | null = null;
   private taken = new Set<string>();
@@ -1026,8 +1029,31 @@ export class Encounter {
   }
 
   /** Whether somebody standing at `at` is in the way of the express. */
-  inLane(c: Creature, at = c.pos) { return this.express !== null && !has(c, 'conducts') && this.cells(c, at).some((p) => p.y >= this.express! && p.y < this.express! + LANE); }
-  lane(): Pt[] { return this.express === null ? [] : Array.from({ length: LANE * this.grid.w }, (_, i) => ({ x: i % this.grid.w, y: this.express! + Math.floor(i / this.grid.w) })); }
+  inLane(c: Creature, at = c.pos, row = this.express) {
+    return row !== null && !has(c, 'conducts') && this.cells(c, at).some(p => p.y >= row && p.y < row + LANE);
+  }
+  lane(row = this.express): Pt[] {
+    return row === null ? [] : Array.from({ length: LANE * this.grid.w }, (_, i) => ({ x: i % this.grid.w, y: row + Math.floor(i / this.grid.w) }));
+  }
+  trackAt(row: number) {
+    return { cells: this.lane(row), caught: this.creatures.filter(c => alive(c) && this.inLane(c, c.pos, row)) };
+  }
+
+  /** The driver and the points share a gauge. At least half of each row must be open floor. */
+  private trackRows() {
+    const open = Array.from({ length: this.grid.h }, (_, y) => {
+      let count = 0;
+      for (let x = 0; x < this.grid.w; x++) if (this.grid.open({ x, y })) count++;
+      return count * 2 >= this.grid.w;
+    });
+    return Array.from({ length: this.grid.h - LANE + 1 }, (_, y) => y).filter(y => open.slice(y, y + LANE).every(Boolean));
+  }
+  switchTargets(): Pt[] {
+    const row = this.express;
+    if (row === null || this.switched) return [];
+    return this.trackRows().filter(y => Math.abs(y - row) >= LANE).flatMap(y =>
+      Array.from({ length: this.grid.w }, (_, x) => ({ x, y: y + Math.floor(LANE / 2) })).filter(p => this.grid.open(p)));
+  }
 
   /** One turn the lane lights up, the next the train comes. Everybody gets a turn in between to stand clear. */
   private *conduct(c: Creature): Flow {
@@ -1036,17 +1062,15 @@ export class Encounter {
     if (!due || (has(c, 'nonstop') && !this.winner)) yield* this.callExpress(c);
   }
   private *callExpress(c: Creature): Flow {
-    const heroes = this.enemies(c), open = (y: number) => Array.from({ length: this.grid.w }, (_, x) => ({ x, y })).filter((p) => this.grid.open(p)).length * 2 >= this.grid.w;
-    const rows = Array.from({ length: this.grid.h - LANE + 1 }, (_, y) => y).filter((y) => Array.from({ length: LANE }, (_, i) => y + i).every(open));
-    const caught = (row: number) => { this.express = row; return heroes.filter((x) => this.inLane(x)).length; };
-    const scores = rows.map((row) => ({ row, n: caught(row) }));
+    const heroes = this.enemies(c);
+    const scores = this.trackRows().map(row => ({ row, n: heroes.filter(x => this.inLane(x, x.pos, row)).length }));
     this.express = scores.length ? scores.reduce((a, b) => (b.n > a.n ? b : a)).row : null;
     if (this.express === null) return;
     yield { event: { t: 'called', id: c.id, row: this.express } };
     yield this.log(`${c.name} calls an express down the lit lane. It arrives on the next turn ${c.name} takes`, 'bad');
   }
   private *runThrough(c: Creature): Flow {
-    const hit = this.creatures.filter((x) => alive(x) && this.inLane(x)), row = this.express!, rolled = rollDice(this.rng, '2d8');
+    const row = this.express!, hit = this.trackAt(row).caught, rolled = rollDice(this.rng, '2d8');
     yield { event: { t: 'express', row } };
     yield this.log(hit.length ? 'The express comes through, and the pillars don’t slow it down' : 'The express comes through, and nobody is standing in its way', hit.length ? 'bad' : 'good');
     this.express = null;

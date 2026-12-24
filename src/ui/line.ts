@@ -22,7 +22,7 @@ interface LineActions { invite: (id: Guest) => void; rebook: (ride: Ride) => voi
 /** Each reward's name, what the ticket promises, and what the party is told on getting it. */
 export const REWARDS = { rest: ['A quiet platform', 'Everyone back to full health, spells included.', 'It’s quiet enough to sleep. Everyone is back to full health, spells included.'], supplies: ['A vending machine', 'A healing potion and a Hero Point each.', 'The vending machine still works. A healing potion and a Hero Point each.'], end: ['The Motorman', 'Beat him and it’s over.', ''] } as const;
 
-const rewardOf = ({ reward }: Stop) => (reward.kind === 'boon' ? [BOONS[reward.id]!.name, BOONS[reward.id]!.text] : REWARDS[reward.kind]);
+const rewardOf = ({ reward, cardReady }: Stop) => cardReady ? ['The Motorman', 'Beat him or give him the signed card when a train is due.'] : (reward.kind === 'boon' ? [BOONS[reward.id]!.name, BOONS[reward.id]!.text] : REWARDS[reward.kind]);
 
 function ticket(s: Stop, ride: () => void) {
   if (s.doubles) return h('button', { class: 'mirror-ticket', onclick: ride },

@@ -279,6 +279,13 @@ export class Battle {
         hud.refresh(); sound.play('arrive'); stage.lookAtUnit(c.id); stage.effects.flash(stage.middle(c.id), '#ff5b55', 3, 0.4);
         return stage.wait(0.7);
       }
+      case 'routed': {
+        this.lit(ev.row); hud.refresh();
+        stage.say(ev.id, 'Changing tracks!');
+        for (const x of e.trackAt(ev.row).caught) stage.float(x.id, 'In its way', 'bad');
+        stage.look({ x: e.get(ev.id).pos.x, y: ev.row + 1 });
+        return stage.wait(0.8);
+      }
       case 'called': {
         this.lit(ev.row); hud.refresh(); sound.play('doors'); stage.say(ev.id, 'Stand clear. Doors closing.');
         for (const c of e.creatures) if (c.side === 'party' && alive(c) && e.inLane(c)) stage.float(c.id, 'In its way', 'bad');
@@ -410,9 +417,18 @@ export class Battle {
           if (over) { const why = aim.why(over), rolled = (over.side !== c.side || a.group === 'skill') && a.preview; hud.creatureTip(over, hover, { preview: !why && rolled ? rolled(over) : null, effect: !why && !rolled ? a.effect?.(over) : undefined, why, warn: why ? [] : a.route ? warn(a.route(over) ?? undefined) : a.provokes ? warn() : [] }); } else hud.tip(null);
         } else if (a.aim.kind !== 'none') {
           const point = a.aim.kind === 'emanation' ? c.pos : at, why = point && misaimed(e, c, a.aim, point), here = { x: hover.x, y: hover.y };
-          groups.reach = a.aim.kind === 'oil' ? a.aim.targets : areaReach(e, c, a.aim);
+          groups.reach = a.aim.kind === 'oil' || a.aim.kind === 'track' ? a.aim.targets : areaReach(e, c, a.aim);
           if (!point) hud.tip(null);
           else if (why) hud.tip({ ...here, title: why, lines: [] });
+          else if (a.aim.kind === 'track') {
+            const { cells, caught } = e.trackAt(point.y - 1);
+            groups.danger = cells;
+            const foes = caught.filter(x => x.side !== c.side), friends = caught.filter(x => x.side === c.side);
+            hud.tip({ ...here, title: 'New express lane', lines: [
+              foes.length ? 'In its path · ' + foes.map(x => x.name).join(', ') : 'No foes in its path',
+              '2d8 damage, Reflex save. Arrives on the driver’s next turn.',
+            ], warn: friends.map(x => `Also threatens ${x.name}`) });
+          }
           else {
             const { cells, foes, friends, fire } = splash(a, point);
             const kind = a.spell ? SPELLS[a.spell]!.beneficial : a.id === 'signature';
@@ -477,7 +493,7 @@ export class Battle {
         return chosen.length ? [`Cast at ${chosen.length} target${chosen.length > 1 ? 's' : ''}`, () => commit(a, { creatures: chosen })] : ['Pick a target', null];
       };
       const controls = () => hud.actions(c, actions, selected, select, {
-        hint: !selected ? null : selected.aim.kind === 'creature' ? (selected.aim.count > 1 ? `Pick up to ${selected.aim.count} targets, then confirm` : 'Pick a target') : selected.aim.kind === 'oil' ? 'Pick oil within 15 feet' : selected.aim.kind === 'move' ? 'Pick a square' : selected.aim.kind === 'emanation' ? 'Everyone in the marked area' : 'Pick where to aim',
+        hint: !selected ? null : selected.aim.kind === 'creature' ? (selected.aim.count > 1 ? `Pick up to ${selected.aim.count} targets, then confirm` : 'Pick a target') : selected.aim.kind === 'track' ? 'Pick the middle row of the new lane' : selected.aim.kind === 'oil' ? 'Pick oil within 15 feet' : selected.aim.kind === 'move' ? 'Pick a square' : selected.aim.kind === 'emanation' ? 'Everyone in the marked area' : 'Pick where to aim',
         end: () => finish({ action: 'end' }), undo: this.undoTo !== null ? () => finish('undo') : null, delay: e.canDelay(c) ? () => finish({ action: 'delay' }) : null, confirm: confirm(selected), idle,
       });
 
@@ -526,7 +542,7 @@ export class Battle {
         const meant: Meant = { over: unitAt(p), cell: p.cell };
         const many = selected?.aim.kind === 'creature' && selected.aim.count > 1;
         if (p.touch && !many && selected?.aim.kind !== 'emanation') {
-          const { over, cell } = meant, spot = cell && selected?.aim.kind === 'oil' ? key(cell) : over ? over.id : cell ? key(cell) : null, does = proposal(meant);
+          const { over, cell } = meant, spot = cell && (selected?.aim.kind === 'oil' || selected?.aim.kind === 'track') ? key(cell) : over ? over.id : cell ? key(cell) : null, does = proposal(meant);
           if (spot === null || spot !== armed || !does) {
             armed = does ? spot : null;
             repaint();

@@ -2,13 +2,13 @@ import { describe, expect, test } from 'vitest';
 import { lost } from '../../src/game/outcome';
 import { type FightPlan, Timeline } from '../../src/game/timeline';
 import { decide } from '../../src/rules/ai';
-import type { Command } from '../../src/rules/actions';
+import { actionsFor, type Command } from '../../src/rules/actions';
 import { alive } from '../../src/rules/creature';
 import { type Encounter, type GameEvent, LANE } from '../../src/rules/encounter';
 import { SeededRng } from '../../src/rules/core';
 import { PREMADES } from '../../src/rules/premades';
 import { spawnGroup } from '../../src/rules/monster';
-import { arena, drive, hero } from './harness';
+import { act, arena, drive, hero } from './harness';
 
 /** The boss a long way from the party, so nothing but the train reaches anybody. */
 const plan = (seed: number, rows = [6, 6, 7, 11]): FightPlan => ({
@@ -109,4 +109,83 @@ test('a loss to the express identifies the last rider and gives a way out of the
   expect(message).toContain('marked lane');
   expect(message).not.toContain('Motorman dropped');
   expect(play(resumed)).toBe(message);
+});
+
+describe('throwing the points', () => {
+  const station = () => {
+    const [driver, guard] = spawnGroup([{ id: 'wight', name: 'The Motorman', feats: ['conducts'] }, 'zombie-shambler']);
+    const m = hero('maren'), p = hero('pip');
+    const e = arena([[m, 5, 5], [p, 5, 6], [driver!, 8, 11], [guard!, 9, 11]]);
+    const action = () => actionsFor(e, m).find(x => x.id === 'switch-track');
+    return { e, m, p, driver: driver!, guard: guard!, action };
+  };
+
+  test('only a hero in the lit lane can spend two actions to redirect one train for the whole party', () => {
+    const { e, m, p, action } = station();
+    expect(action()).toBeUndefined();
+    e.express = 11;
+    expect(action()?.blocked).toBeTruthy();
+    act(e, m, 'switch-track', { point: { x: 2, y: 6 } });
+    expect(m.turn.actions).toBe(3);
+    e.express = 5;
+    expect(action()?.blocked).toBeNull();
+    m.turn.actions = 1;
+    act(e, m, 'switch-track', { point: { x: 2, y: 11 } });
+    expect(e.express).toBe(5);
+    m.turn.actions = 3;
+    const { events } = act(e, m, 'switch-track', { point: { x: 2, y: 11 } });
+    expect(events.some(ev => ev.t === 'routed')).toBe(true);
+    expect([m.turn.actions, e.express, e.switched]).toEqual([1, 10, true]);
+    e.express = 5;
+    act(e, p, 'switch-track', { point: { x: 2, y: 11 } });
+    expect(e.express).toBe(5);
+  });
+
+  test('bad points and overlapping lanes do not spend a charge, and a preview never moves the real train', () => {
+    const { e, m, p, guard, driver } = station();
+    e.express = 5;
+    for (const [x, y] of [[0, 0], [5, 4], [7, 8], [3, 20], [-1, 12], [6, 11.5], [3.5, 12]] as const) {
+      act(e, m, 'switch-track', { point: { x, y } });
+      expect([m.turn.actions, e.express, e.switched]).toEqual([3, 5, false]);
+    }
+    p.pos.y = 11;
+    expect(e.trackAt(10).caught).toEqual([p, guard]);
+    expect(e.trackAt(10).caught).not.toContain(driver);
+    expect(e.trackAt(10).cells).toHaveLength(e.grid.w * LANE);
+    expect(e.express).toBe(5);
+  });
+
+  test('an actual redirected train arrives on schedule after a save and rewind', () => {
+    const t = new Timeline(plan(9));
+    for (let i = 0; i < 500 && !('winner' in t.step); i++) {
+      if ('event' in t.step) { t.proceed(); continue; }
+      const { ask } = t.step;
+      if (ask.kind === 'turn' && t.e.express !== null && t.e.inLane(t.e.get(ask.id))) break;
+      t.answer(ask.kind === 'turn' ? { action: 'end' } : false);
+    }
+    const old = t.e.express, mark = t.mark, n = t.answers.length;
+    const command = { action: 'switch-track', target: { point: { x: 4, y: 11 } } };
+    t.answer(command);
+    while ('event' in t.step) t.proceed();
+    expect(t.e.express).toBe(10);
+    expect(t.mark).toBe(mark);
+    const copy = Timeline.resume(structuredClone(t.save()));
+    expect(copy.e.switched).toBe(true);
+    t.replay(() => {}, n, true);
+    expect(t.e.express).toBe(old);
+    expect(t.e.switched).toBe(false);
+    t.answer(command);
+    for (const line of [t, copy]) {
+      const rows = [];
+      for (let i = 0; i < 300 && !('winner' in line.step); i++) {
+        if ('ask' in line.step) line.answer(line.step.ask.kind === 'turn' ? { action: 'end' } : false);
+        else {
+          if (line.step.event.t === 'express') { rows.push(line.step.event.row); break; }
+          line.proceed();
+        }
+      }
+      expect(rows).toEqual([10]);
+    }
+    expect(t.mark).toBe(copy.mark);
+  });
 });

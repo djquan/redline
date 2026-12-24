@@ -96,7 +96,7 @@ export const DRILLS: Drill[] = [
     note: 'He reads every name twice. Then he asks which train goes to the ballpark.',
     earns: (e, ev) => ev.t === 'over' && e.retired,
     brief: 'The night driver calls a train every turn. Take him down or hand him the retirement card.',
-    tip: 'Get out of the lit lane. Use Pull Clear under Move to rescue a friend. Give the card under Gear from beside the driver while a train is due.',
+    tip: 'Get out of the lit lane, or use Throw the switch under Gear to divert one train. Give the card under Gear from beside the driver while a train is due.',
     opening: [[1, 6], [3, 8], [3, 9], [2, 6]],
     cast: [at('skeleton-guard', 16, 7, { name: 'The Motorman', look: MONSTER_LOOKS.motorman!, feats: ['conducts', 'nonstop', 'retirement'], hp: 26 }), at('skeleton-guard', 13, 8), at('zombie-shambler', 15, 7)],
     goal: { kind: 'leader', id: 'foe-0' },

@@ -918,12 +918,12 @@ test('tapping an object itself works as well as its label', async ({ page }) => 
   await expect(page.locator('.dialogue:visible')).toContainText('dented red tin', { timeout: 8000 });
 });
 
-function trainDue() {
+function trainDue(redirect = false) {
   const t = new Timeline({
     scene: 'metro', time: 'night', seed: 9,
     party: ['maren', 'ilyrene', 'pip', 'brannoch'].map((id, i) => ({
-      build: PREMADES.find(b => b.id === id)!, at: { x: Math.min(i + 1, 3), y: [6, 6, 8, 9][i]! },
-      state: id === 'brannoch' ? { hp: 3, items: { 'healing-potion': 1 } } : {},
+      build: PREMADES.find(b => b.id === id)!, at: { x: Math.min(i + 1, 3), y: (redirect ? [6, 6, 11, 7] : [6, 6, 8, 9])[i]! },
+      state: !redirect && id === 'brannoch' ? { hp: 3, items: { 'healing-potion': 1 } } : {},
     })),
     foes: [{ id: 'wight', name: 'The Motorman', hp: 500, feats: ['conducts'], at: { x: 21, y: 5 } }],
   });
@@ -2248,4 +2248,58 @@ test.describe('travelling companions', () => {
     await expect(lunch).toHaveAttribute('aria-disabled', 'true');
     expect(await page.evaluate(() => window.redline.battle!.e.get('pip').hp)).toBeGreaterThan(1);
   });
+});
+
+test('divert the express by touch, check for friendly fire and keep the new track after a reload', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 570 });
+  await open(page, 7, { lessons: false, reduceMotion: true });
+  await page.evaluate(fight => {
+    const k = 'redline.save.v1', s = JSON.parse(localStorage.getItem(k)!);
+    localStorage.setItem(k, JSON.stringify({ ...s, fights: { sandbox: fight } }));
+  }, trainDue(true));
+  const resume = async () => {
+    await page.reload();
+    await page.getByRole('button', { name: /Back to the fight/ }).tap();
+    await expect(page.locator('.whose')).toContainText('Brannoch');
+  };
+  await resume();
+  const gear = page.getByRole('tab', { name: 'Gear' }), points = page.locator('[data-action=switch-track]');
+  await expect(gear).toHaveAttribute('title', 'Throw the switch');
+  await gear.tap();
+  await points.tap();
+  const choose = async (y: number) => {
+    const pt = await page.evaluate(async y => {
+      const { stage } = window.redline;
+      const at = { x: 4, y };
+      stage.look(at, true);
+      // The camera recenters as the action list folds away.
+      let before;
+      do {
+        before = stage.screenOf(at).y;
+        await new Promise(requestAnimationFrame);
+        await new Promise(requestAnimationFrame);
+      } while (Math.abs(before - stage.screenOf(at).y) > 0.25);
+      return stage.screenOf(at);
+    }, y);
+    await page.touchscreen.tap(pt.x, pt.y);
+  };
+  await choose(11);
+  const tip = page.locator('.tip');
+  await expect(tip).toContainText('Also threatens Pip');
+  await expect(tip).toContainText('2 actions · 1 left');
+  const lane = () => page.evaluate(() => window.redline.battle!.e.express);
+  expect(await lane()).toBe(5);
+  await choose(9);
+  await expect(tip).toContainText('New express lane');
+  await expect(tip).not.toContainText('Pip');
+  await expect(tip.locator('.go')).toBeInViewport({ ratio: 1 });
+  await tip.locator('.go').tap();
+  await expect.poll(lane).toBe(8);
+  await expect(page.locator('.whose [aria-label="1 action"]')).toBeVisible();
+  await resume();
+  expect(await lane()).toBe(8);
+  await gear.tap();
+  await expect(points).toHaveCount(0);
+  await expect(page.locator('.party-rail .in-lane')).toHaveCount(0);
+  await expect(page.locator('.train-due')).toContainText('Train due');
 });

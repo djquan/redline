@@ -445,6 +445,9 @@ button.waiting { width: 100%; background: none; border-color: transparent; } .wa
   .lesson { bottom: calc(var(--lift, 200px) + 5px); }
 }
 
+/* Leave the map open for comparing tracks before committing to one. */
+.hud.touch .bar:has([data-action="switch-track"].chosen) :is(.acts, .more-actions, .tabs, .luck) { display: none; }
+
 /* Direct strike previews take the place of the action list, leaving the target on the map. */
 @media (max-width: 540px), (min-width: 700px) and (max-width: 1100px) and (max-height: 720px) and (orientation: landscape) {
   .hud.touch:has(.tip:not([hidden]) > .hp ~ .commit .cancel-preview) .bar :is(.acts, .more-actions, .tabs, .luck, .row, .hint) { visibility: hidden; }
