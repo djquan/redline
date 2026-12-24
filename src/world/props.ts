@@ -27,6 +27,11 @@ export const PROPS = {
   streetlight: m('city/streetlight', 1, 1, 'post', { scale: CITY }), 'traffic-light': m('city/trafficlight_A', 1, 1, 'post', { scale: CITY }), 'park-bench': m('city/bench', 1, 1, 'low', { scale: CITY }), bush: m('city/bush', 1, 1, 'low', { scale: 6 }), dumpster: m('city/dumpster', 2, 1, 'low', { scale: CITY }), hydrant: m('city/firehydrant', 1, 1, 'post', { scale: CITY }), trash: m('city/trash_A', 1, 1, 'deco', { scale: CITY }), litter: m('city/trash_B', 1, 1, 'deco', { scale: CITY }), 'cardboard-box': m('city/box_A', 1, 1, 'low', { scale: CITY }),
   'tower-b': m('city/building_E_withoutBase', 6, 4, 'solid', { scale: 6 }), 'tower-c': m('city/building_H_withoutBase', 6, 4, 'solid', { scale: 6 }),
 
+  'glass-clock': b('glass-clock', 17, 1, 'deco'),
+  'last-car': b('last-car', 36, 1, 'deco'), 'velvet-seat': b('velvet-seat', 2, 1, 'low'), handrail: b('handrail', 1, 1, 'post', { tall: true }),
+  'mail-car': b('mail-car', 10, 2, 'solid', { tall: true }), 'mail-cart': b('mail-cart', 2, 1, 'low'), 'mail-clock': b('mail-clock', 1, 1, 'post', { tall: true }),
+  drawers: b('drawers', 3, 1, 'solid', { tall: true }), 'night-window': b('night-window', 4, 1, 'low'),
+  parcel: b('parcel', 1, 1, 'low'), payphone: b('payphone', 1, 1, 'post', { tall: true }),
   bar: b('bar', 6, 1, 'low'), hearth: b('hearth', 2, 1, 'solid', { hazard: { name: 'the fire', dice: '2d6', type: 'fire', dc: 17, falls: 'goes into the fire' } }), pylon: b('pylon', 1, 1, 'solid', { tall: true }), 'granite-bench': b('granite-bench', 2, 1, 'low'), faregate: b('faregate', 1, 1, 'low'), train: b('train', 24, 3, 'solid'), vault: b('vault', 1, 1, 'deco'),
   obelisk: b('obelisk', 3, 3, 'solid'), 'ghost-tower': b('ghost-tower', 2, 2, 'deco'), rowhouse: b('rowhouse', 4, 3, 'solid'), rift: b('rift', 1, 1, 'deco'), memorial: b('memorial', 12, 6, 'solid'), plinth: b('plinth', 1, 1, 'low'), kiosk: b('kiosk', 2, 1, 'solid', { tall: true }), slab: b('slab', 3, 2, 'deco'), pit: b('pit', 2, 2, 'deco'), bollard: b('bollard', 1, 1, 'post'),
 } satisfies Record<string, PropDef>;

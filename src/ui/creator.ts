@@ -30,7 +30,7 @@ export function creator(start: Build | null, done: (b: Build | null, changed: bo
   interface CardOptions { on: boolean; pick: () => void; blocked?: string | null; meta?: string | undefined; key?: string }
   const card = (x: Pick<Option, 'name' | 'desc' | 'narrative'>, o: CardOptions) => h('button', { class: `card${o.on ? ' on' : ''}`, 'aria-pressed': o.on, disabled: !!o.blocked, 'data-pick': o.key, onclick: o.pick }, h('b', {}, x.name, o.meta && h('em', {}, o.meta)), h('span', {}, x.desc), x.narrative && h('i', {}, 'No effect in this version'), o.blocked && h('i', {}, o.blocked));
   const group = (title: string, note: string, ...cards: (HTMLElement | null)[]) => h('section', { class: 'group' }, h('h3', {}, title, note && h('small', {}, note)), h('div', { class: 'cards' }, cards));
-  const one = (title: string, options: Option[], value: string | undefined, choose: (n: Build, id: string) => void, note = '') => group(title, note, ...options.map((x) => card(x, { on: value === x.id, key: x.id, pick: () => set((n) => choose(n, x.id)) })));
+  const one = (title: string, options: Option[], value: string | undefined, choose: (n: Build, id: string) => void, note = '') => group(title, note, ...options.map((x) => card(x, { on: value === x.id, key: x.id, pick: () => value !== x.id && set((n) => choose(n, x.id)) })));
   /** One more casting while there's room. With none left, takes this spell's castings away, or swaps out the oldest. */
   const restock = (have: string[], id: string, max: number) => (have.length < max ? [...have, id] : have.includes(id) ? have.filter((x) => x !== id) : [...have, id].slice(-max));
   /** Adds a pick or takes it away. A full hand swaps out the oldest. */
@@ -44,19 +44,19 @@ export function creator(start: Build | null, done: (b: Build | null, changed: bo
     Ancestry: () => {
       const a = ANCESTRIES[b.ancestry]!;
       return [
-        group('Ancestry', '', ...Object.values(ANCESTRIES).map((x) => card(x, { on: x.id === b.ancestry, key: x.id, meta: `${x.hp} HP, ${x.speed} ft`, pick: () => set((n) => { n.ancestry = x.id; n.look.skin = skinsFor(x.id)[1]!; n.name = randomName(x.id); }, { restyle: true }) }))),
+        group('Ancestry', 'Changing ancestry replaces your heritage, ancestry feat and appearance details.', ...Object.values(ANCESTRIES).map((x) => card(x, { on: x.id === b.ancestry, key: x.id, meta: `${x.hp} HP, ${x.speed} ft`, pick: () => x.id !== b.ancestry && set((n) => { n.ancestry = x.id; n.look.skin = skinsFor(x.id)[1]!; }, { restyle: true }) }))),
         one('Heritage', a.heritages, b.heritage, (n, id) => { n.heritage = id; }), one('Ancestry feat', a.feats, b.ancestryFeat, (n, id) => { n.ancestryFeat = id; }),
       ];
     },
-    Background: () => [group('Background', 'Trains a skill and grants a feat', ...Object.values(BACKGROUNDS).map((x) => card({ name: x.name, desc: `${x.desc} Trained in ${titleCase(x.skill)}. ${x.feat.name}: ${x.feat.desc}` }, { on: x.id === b.background, key: x.id, meta: x.boosts.join(' or '), pick: () => set((n) => { n.background = x.id; }) })))],
+    Background: () => [group('Background', 'Trains a skill and grants a feat', ...Object.values(BACKGROUNDS).map((x) => card({ name: x.name, desc: `${x.desc} Trained in ${titleCase(x.skill)}. ${x.feat.name}: ${x.feat.desc}` }, { on: x.id === b.background, key: x.id, meta: x.boosts.join(' or '), pick: () => x.id !== b.background && set((n) => { n.background = x.id; }) })))],
     Class: () => {
       const c = CLASSES[b.cls]!;
       return [
-        group('Class', '', ...Object.values(CLASSES).map((x) => card(x, { on: x.id === b.cls, key: x.id, meta: `${x.hp} HP a level`, pick: () => set((n) => { n.cls = x.id; n.keyAbility = x.keys[0]!; n.subclass = ''; n.classFeats = []; n.ancestryBoosts = []; n.freeBoosts = []; n.backgroundBoosts = [n.keyAbility, n.keyAbility]; }, { regear: true, restyle: true }) }))),
+        group('Class', 'Changing class replaces your kit, class feats and ability boosts.', ...Object.values(CLASSES).map((x) => card(x, { on: x.id === b.cls, key: x.id, meta: `${x.hp} HP a level`, pick: () => x.id !== b.cls && set((n) => { n.cls = x.id; n.keyAbility = x.keys[0]!; n.subclass = ''; n.classFeats = []; n.ancestryBoosts = []; n.freeBoosts = []; n.backgroundBoosts = [n.keyAbility, n.keyAbility]; }, { regear: true, restyle: true }) }))),
         group('You start with', '', ...c.features.map((x) => h('div', { class: 'card fixed' }, h('b', {}, x.name), h('span', {}, x.desc)))),
         one(c.subclassLabel, c.subclasses.map((x) => ({ ...x, desc: [x.desc, ...(x.focus ?? []).map((id) => `${SPELLS[id]!.name}: ${SPELLS[id]!.desc}`)].join(' ') })), b.subclass, (n, id) => { n.subclass = id; }), c.second ? one(c.second.label, c.second.options, b.second, (n, id) => { n.second = id; }) : null,
         b.cls === 'cleric' ? one('Deity', Object.values(DEITIES), b.deity, (n, id) => { n.deity = id; }) : null,
-        b.cls === 'cleric' ? group('Divine font', 'Four extra castings', ...DEITIES[b.deity!]!.fonts.map((x) => card({ name: titleCase(x), desc: x === 'heal' ? 'Restore the living, or burn the undead.' : 'Drain the living. It does nothing to the undead, and you’ll meet a lot of them.' }, { on: b.font === x, pick: () => set((n) => { n.font = x; }) }))) : null,
+        b.cls === 'cleric' ? group('Divine font', 'Four extra castings', ...DEITIES[b.deity!]!.fonts.map((x) => card({ name: titleCase(x), desc: x === 'heal' ? 'Restore the living, or burn the undead.' : 'Drain the living. It does nothing to the undead, and you’ll meet a lot of them.' }, { on: b.font === x, pick: () => x !== b.font && set((n) => { n.font = x; }) }))) : null,
         b.subclass === 'cloistered' ? one('Domain', DEITIES[b.deity!]!.domains.map((d) => ({ ...d, desc: SPELLS[d.spell]!.desc })), b.domain, (n, id) => { n.domain = id; }) : null,
       ];
     },
@@ -66,10 +66,10 @@ export function creator(start: Build | null, done: (b: Build | null, changed: bo
       return [
         h('dl', { class: 'big-abilities' }, ABILITIES.map((x) => h('div', { class: x === b.keyAbility ? 'key' : '' }, h('dt', {}, ABILITY_NAMES[x]), h('dd', {}, signed(mods[x]))))),
         a.boosts.length || a.flaw ? h('p', { class: 'note' }, `${a.name.replace(/f$/, 've')}s get ${a.boosts.map((x) => ABILITY_NAMES[x]).join(' and ')}${a.flaw ? `, and a penalty to ${ABILITY_NAMES[a.flaw]}` : ''}.`) : null,
-        chips('Class', 'Your key ability', (x) => b.keyAbility === x, (x) => keyOptions(b).includes(x), (x) => set((n) => { n.keyAbility = x; })),
+        chips('Class', 'Your key ability', (x) => b.keyAbility === x, (x) => keyOptions(b).includes(x), (x) => x !== b.keyAbility && set((n) => { n.keyAbility = x; })),
         chips('Ancestry', counter(a.free), (x) => b.ancestryBoosts.includes(x), (x) => !a.boosts.includes(x), (x) => set((n) => { n.ancestryBoosts = several(n.ancestryBoosts, x, a.free); })),
-        chips('Background', `${bg.name}: one of two`, (x) => b.backgroundBoosts[0] === x, (x) => bg.boosts.includes(x), (x) => set((n) => { n.backgroundBoosts = [x, n.backgroundBoosts[1]]; })),
-        chips('Background, free', 'Any other', (x) => b.backgroundBoosts[1] === x, (x) => b.backgroundBoosts[0] !== x, (x) => set((n) => { n.backgroundBoosts = [n.backgroundBoosts[0], x]; })),
+        chips('Background', `${bg.name}: one of two`, (x) => b.backgroundBoosts[0] === x, (x) => bg.boosts.includes(x), (x) => x !== b.backgroundBoosts[0] && set((n) => { n.backgroundBoosts = [x, n.backgroundBoosts[1]]; })),
+        chips('Background, free', 'Any other', (x) => b.backgroundBoosts[1] === x, (x) => b.backgroundBoosts[0] !== x, (x) => x !== b.backgroundBoosts[1] && set((n) => { n.backgroundBoosts = [n.backgroundBoosts[0], x]; })),
         chips('Free boosts', 'Four different', (x) => b.freeBoosts.includes(x), () => true, (x) => set((n) => { n.freeBoosts = several(n.freeBoosts, x, 4); })),
       ];
     },
@@ -138,7 +138,7 @@ export function creator(start: Build | null, done: (b: Build | null, changed: bo
   };
   const go = (s: Stop) => { stop = s; body.scrollTop = 0; draw(); };
   const draw = () => {
-    line.replaceChildren(...stops().map((s) => h('button', { class: s === stop ? 'here' : STOPS.indexOf(s) < STOPS.indexOf(stop) ? 'past' : '', 'aria-current': s === stop ? 'step' : undefined, onclick: () => go(s) }, h('span', {}, s))));
+    line.replaceChildren(...stops().map((s) => h('button', { class: s === stop ? 'here' : STOPS.indexOf(s) < STOPS.indexOf(stop) ? 'past' : '', 'aria-label': s, 'aria-current': s === stop ? 'step' : undefined, onclick: () => go(s) }, h('span', {}, s))));
     body.replaceChildren(...present(...views[stop]()));
     drawSide();
   };

@@ -1,0 +1,50 @@
+import { alive, isHero } from '../rules/creature';
+import type { Encounter } from '../rules/encounter';
+
+export function won({ goal, creatures, retired, signaled, reunited }: Encounter) {
+  if (reunited) return '“That’s what they called me too.” Your double presses half a ticket into your hand. Two trains leave the platform, one going each way.';
+  if (creatures.some(c => c.echoOf)) return 'The clock starts up again. The glass is full of empty seats. There’s half a ticket under your shoe.';
+  if (signaled) return 'Two green signals. The way is clear, and you’re through.';
+  if (retired) return 'The Motorman has made his last run.';
+  if (goal.kind === 'leader') {
+    const leader = creatures.find(c => c.id === goal.id);
+    if (leader) return `${leader.name} is down, and nobody else wants the job.`;
+  }
+  return goal.kind === 'hold' ? 'You’re still standing, and they’ve had enough.' : 'Nothing left in here wants to argue.';
+}
+
+/** The objective can fail even when the last visible foe is down. */
+function defeat({ creatures, goal, signals }: Encounter) {
+  if (goal.kind === 'signal' && signals.length) return `${signals.some(s => s.lit) ? 'One signal was still dark.' : 'Neither signal was lit.'} Stand beside a gold lamp and pick Light signal under Gear.`;
+  if (goal.kind === 'hold' && goal.guard) {
+    const guard = creatures.find(c => c.id === goal.guard);
+    if (guard && !alive(guard)) return `${guard.name} fell before help arrived.`;
+  }
+  const leader = goal.kind === 'leader' && creatures.find(c => c.id === goal.id);
+  if (leader && alive(leader)) return `${leader.name} was still up, with ${leader.hp} of ${leader.maxHp} HP left.`;
+  const [last, ...more] = creatures.filter(c => c.side === 'foe' && alive(c)).sort((a, b) => a.hp - b.hp);
+  if (!last) return 'The party fell before the next reinforcements arrived.';
+  return more.length ? `${more.length + 1} of them were still up. ${last.name} was the nearest to falling, with ${last.hp} HP left.` : `${last.name} was the last one up, with ${last.hp} HP left.`;
+}
+
+function turningPoint(e: Encounter) {
+  const fall = e.lastFall;
+  if (!fall || alive(e.get(fall.id))) return;
+  const { name } = e.get(fall.id), { round, attacker, cause, damage, crit } = fall;
+  const when = `Round ${round}. `;
+  if (cause === 'express') return when + `The express caught ${name} for ${damage} damage. Leave the marked lane before the driver’s next turn.`;
+  if (cause === 'oil') return when + `Burning oil dropped ${name} for ${damage} damage. Stay off the flames for two rounds.`;
+  if (cause === 'reaction') return when + `${attacker} dropped ${name} with a reaction for ${damage} damage. Step away before running or casting.`;
+  if (cause === 'parting') return when + `${attacker} dropped ${name} with a parting blow for ${damage} damage. Finish that foe from a distance.`;
+  if (attacker) return when + `${attacker} dropped ${name}${crit ? ' with a critical hit' : ''} for ${damage} damage.`;
+  return when + `${name} fell after taking ${damage} damage.`;
+}
+
+export function lost(e: Encounter) {
+  const bottles = e.creatures.filter(isHero).reduce((n, c) => n + (c.items['healing-potion'] ?? 0), 0);
+  const final = turningPoint(e);
+  const hint = bottles && !e.lastFall?.cause && e.goal.kind !== 'signal'
+    ? `You had ${bottles} healing potion${bottles === 1 ? '' : 's'} left. Under Gear, spend one action to heal yourself or an adjacent friend.`
+    : '';
+  return [defeat(e), final, hint].filter(Boolean).join(' ');
+}

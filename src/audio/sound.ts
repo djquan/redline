@@ -1,6 +1,9 @@
-import type { DamageType } from '../rules/core';
+import { type DamageType, SeededRng } from '../rules/core';
 import { type Mood, Music } from './music';
 import type { TimeOfDay } from '../world/scenes';
+
+// Cosmetic variation has its own stream and never advances the dice.
+const variation = new SeededRng(1234);
 
 /** The two things every sound here is made of: a sliding tone and a sweep of filtered noise. */
 class Kit {
@@ -10,7 +13,7 @@ class Kit {
 
   static noise(ctx: BaseAudioContext) {
     let b = Kit.hiss.get(ctx);
-    if (!b) { b = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate); const d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; Kit.hiss.set(ctx, b); }
+    if (!b) { b = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate); const d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = variation.next() * 2 - 1; Kit.hiss.set(ctx, b); }
     return b;
   }
   private envelope(at: number, length: number, gain: number, attack: number) {
@@ -28,7 +31,7 @@ class Kit {
     const at = this.ctx.currentTime + (o.delay ?? 0), src = this.ctx.createBufferSource(), f = this.ctx.createBiquadFilter();
     src.buffer = Kit.noise(this.ctx); f.type = o.filter ?? 'bandpass'; f.Q.value = o.q ?? 1;
     f.frequency.setValueAtTime(from * this.bend, at); f.frequency.exponentialRampToValueAtTime(to * this.bend, at + length);
-    src.connect(f).connect(this.envelope(at, length, gain, o.attack ?? 0.004)); src.start(at, Math.random()); src.stop(at + length + 0.02);
+    src.connect(f).connect(this.envelope(at, length, gain, o.attack ?? 0.004)); src.start(at, variation.next()); src.stop(at + length + 0.02);
   }
 }
 
@@ -64,7 +67,7 @@ const SOUNDS = {
 export type SoundName = keyof typeof SOUNDS;
 /** Sounds heard over and over get a little variety. The ones that carry a tune stay in key. */
 const VARIED = new Set<SoundName>(['step', 'swing', 'shot', 'thud', 'crit', 'miss', 'block', 'fall']);
-const bend = () => 0.9 + Math.random() * 0.2;
+const bend = () => 0.9 + variation.next() * 0.2;
 
 /** Room tone: noise through a filter that drifts, plus an optional hum. */
 interface Air { low: number; drift: number; gain: number; hum?: [hz: number, gain: number] }

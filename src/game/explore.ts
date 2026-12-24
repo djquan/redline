@@ -1,14 +1,18 @@
 import type { Creature } from '../rules/creature';
-import { type Grid, type Pt, distance, key, reachable } from '../rules/grid';
+import { type Grid, type Pt, type Walk, distance, key, reachable } from '../rules/grid';
 import type { Look } from '../rules/look';
 import type { Stage } from '../render/stage';
 
 /** Something in the scene worth walking up to. */
-export interface Hotspot { id: string; label: string; at: Pt; look?: Look; facing?: Pt; /** Still standing there, with nothing left to say. */ done?: boolean }
+export interface Hotspot { id: string; label: string; at: Pt; purpose?: 'lead' | 'exit'; height?: number; look?: Look; facing?: Pt; /** Still standing there, with nothing left to say. */ done?: boolean }
 
 /** Free movement outside a fight. The first hero leads and the rest keep up. */
 export class Explore {
   private trip = 0;
+  private markers = new Map<Hotspot, HTMLButtonElement>();
+  private destination?: Hotspot;
+  private blocked = new Set<string>();
+  private preview: Map<string, Walk> | null = null;
   private over = false;
   private finish: (id: string | null) => void = () => {};
 
@@ -18,16 +22,34 @@ export class Explore {
   async roam(spots: Hotspot[]): Promise<string | null> {
     const { stage } = this;
     stage.clearMarkers();
+    this.markers.clear();
+    this.destination = undefined;
+    this.preview = null;
+    this.blocked = new Set([...this.others.map(c => key(c.pos)), ...spots.filter(s => s.look).map(s => key(s.at))]);
     for (const s of spots) {
       if (s.look && !stage.units.has(s.id)) await stage.addFigure(s.id, s.look, s.at, s.facing ?? this.party[0]!.pos);
-      if (!s.done) stage.addMarker(s.label, s.at, s.look ? 3 : 1.6, () => void this.go(s.at, s));
+      if (s.done) continue;
+      const el = stage.addMarker(s.label, s.at, s.height ?? (s.look ? 3 : 1.6), () => void this.go(s.at, s));
+      if (s.purpose) {
+        el.dataset.purpose = s.purpose;
+        el.setAttribute('aria-description', s.purpose === 'exit' ? 'Continue to the next scene' : 'Current lead');
+      }
+      this.markers.set(s, el);
     }
     for (const c of this.party) stage.hideRing(c.id);
     stage.showRing(this.party[0]!.id);
     stage.lookAtUnit(this.party[0]!.id);
-    const blocked = new Set(spots.filter((s) => s.look).map((s) => key(s.at)));
-    stage.onHover = (p) => { const w = p.cell && this.routes(this.party[0]!, blocked).get(key(p.cell)); stage.paint({ hover: w && p.cell ? [p.cell] : [] }); };
-    stage.onClick = (p) => { const spot = spots.find((s) => !s.done && (p.unit === s.id || (p.cell && s.look && key(p.cell) === key(s.at)))); if (spot) void this.go(spot.at, spot); else if (p.cell && !blocked.has(key(p.cell))) void this.go(p.cell); };
+    const spotAt = (unit: string | null, cell: Pt | null) => spots.find(s => !s.done && (unit === s.id || (cell && key(cell) === key(s.at))));
+    stage.onHover = ({ cell, unit }) => {
+      const spot = spotAt(unit, cell), to = spot?.at ?? cell;
+      const w = to && this.routeTo(to, spot);
+      stage.paint(w ? { path: w.path.slice(1, -1), hover: w.path.slice(-1) } : {});
+    };
+    stage.onClick = ({ cell, unit }) => {
+      const spot = spotAt(unit, cell);
+      if (spot) void this.go(spot.at, spot);
+      else if (cell && !this.blocked.has(key(cell))) void this.go(cell);
+    };
     const id = await new Promise<string | null>((r) => { this.finish = r; if (this.over) r(null); });
     this.trip++;
     stage.onClick = () => {}; stage.onHover = () => {}; stage.paint({}); stage.clearMarkers();
@@ -36,17 +58,36 @@ export class Explore {
   }
   leave() { this.over = true; this.finish(null); }
 
-  private routes(c: Creature, blocked: ReadonlySet<string> = new Set()) { return reachable({ grid: this.grid, from: c.pos, space: 1, budget: 2000, occupancy: (p) => (blocked.has(key(p)) || this.others.some((x) => key(x.pos) === key(p)) ? 'block' : this.party.some((x) => x !== c && key(x.pos) === key(p)) ? 'pass' : 'free') }); }
+  private routes(c: Creature) {
+    const friends = new Set(this.party.filter(x => x !== c).map(x => key(x.pos)));
+    return reachable({ grid: this.grid, from: c.pos, space: 1, budget: 2000,
+      occupancy: p => this.blocked.has(key(p)) ? 'block' : friends.has(key(p)) ? 'pass' : 'free' });
+  }
+
+  /** The board is static between steps. Hover and click use the same legal destinations. */
+  private routeTo(to: Pt, spot?: Hotspot): Walk | undefined {
+    const walks = this.preview ??= this.routes(this.party[0]!);
+    const direct = walks.get(key(to));
+    if (direct || !spot) return direct;
+    let nearest: Walk | undefined;
+    for (const w of walks.values()) {
+      if ((!nearest || w.cost < nearest.cost) && distance(w.path.at(-1)!, to) <= 5) nearest = w;
+    }
+    return nearest;
+  }
 
   private async go(to: Pt, spot?: Hotspot) {
+    const goal = this.routeTo(to, spot);
+    if (!goal || (spot && spot === this.destination)) return;
+    if (this.destination) this.markers.get(this.destination)?.removeAttribute('aria-current');
+    this.destination = spot;
+    if (spot) this.markers.get(spot)?.setAttribute('aria-current', 'location');
     const trip = ++this.trip, [lead, ...rest] = this.party as [Creature, ...Creature[]];
-    const walks = this.routes(lead, spot?.look ? new Set([key(spot.at)]) : undefined);
-    const goal = [...walks.entries()].map(([k, w]) => ({ k, w, d: distance(w.path.at(-1)!, to) })).filter((x) => x.d <= (spot ? 5 : 0)).sort((a, b) => a.d - b.d || a.w.cost - b.w.cost)[0];
-    if (!goal) return;
-    const taken = new Set([goal.k]);
-    const trips = [this.walk(lead, goal.w.path, trip, 0)];
+    this.stage.paint({});
+    const taken = new Set([key(goal.path.at(-1)!)]);
+    const trips = [this.walk(lead, goal.path, trip, 0)];
     for (const [i, c] of rest.entries()) {
-      const near = [...this.routes(c).values()].filter((w) => { const p = w.path.at(-1)!, d = distance(p, goal.w.path.at(-1)!); return d >= 5 && d <= 15 && !taken.has(key(p)); }).sort((a, b) => a.cost - b.cost)[0];
+      const near = [...this.routes(c).values()].filter((w) => { const p = w.path.at(-1)!, d = distance(p, goal.path.at(-1)!); return d >= 5 && d <= 15 && !taken.has(key(p)); }).sort((a, b) => a.cost - b.cost)[0];
       if (near) { taken.add(key(near.path.at(-1)!)); trips.push(this.walk(c, near.path, trip, 0.12 * (i + 1))); }
     }
     await trips[0];
@@ -63,8 +104,12 @@ export class Explore {
     for (const p of path.slice(1)) {
       if (trip !== this.trip) return;
       c.pos = p;
+      this.preview = null;
       await this.stage.glide(c.id, p, 0.2);
-      if (c === this.party[0]) this.stage.lookAtUnit(c.id);
+      if (c === this.party[0]) {
+        if (this.stage.reduced) this.stage.keepInView(c.id);
+        else this.stage.lookAtUnit(c.id);
+      }
     }
     if (trip === this.trip) actor.rest();
   }

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { Creature } from '../../src/rules/creature';
-import { MOTORMAN, STATIONS, board, clear, dateOf, entry, give, lineup, over, reckon, rider, scoreOf, stops, tonight } from '../../src/game/run';
+import { MOTORMAN, STATIONS, board, clear, dateOf, entry, finishStop, give, lineup, over, reckon, rider, scoreOf, stops, tonight } from '../../src/game/run';
 import { Timeline } from '../../src/game/timeline';
 import { actionsFor } from '../../src/rules/actions';
 import { BOONS } from '../../src/rules/boons';
@@ -159,7 +159,7 @@ describe('finds', () => {
 
 describe('who gets the most from a find', () => {
   const best = (id: string) => { const b = BOONS[id]!; return board(party, 1).riders.map(rider).filter(b.fits).sort((x, y) => b.suits(y) - b.suits(x))[0]?.id; };
-  test.each([['maul', 'maren'], ['vest', 'ilyrene'], ['transfer', 'ilyrene'], ['boots', 'brannoch'], ['kit', 'pip']])('%s goes to %s', (id, who) => { expect(best(id)).toBe(who); });
+  test.each([['maul', 'maren'], ['vest', 'ilyrene'], ['transfer', 'ilyrene'], ['boots', 'brannoch'], ['kit', 'ilyrene']])('%s goes to %s', (id, who) => { expect(best(id)).toBe(who); });
   test('every find ranks everyone it fits', () => { for (const b of Object.values(BOONS)) for (const c of board(party, 1).riders.map(rider).filter(b.fits)) expect(Number.isFinite(b.suits(c)), `${b.name} for ${c.name}`).toBe(true); });
 });
 
@@ -180,4 +180,34 @@ test('a ride adds up every fight, and the logbook names whoever hit hardest', ()
   expect([scoreOf(run, 'maren'), scoreOf(run, 'pip'), scoreOf(run, 'brannoch'), scoreOf(run, 'ilyrene')]).toEqual([t(13, 1), t(16, 2), t(0, 0, 8), t(0)]);
   expect(entry(run, '2026-12-22')).toEqual({ on: '2026-12-22', daily: true, express: false, challenge: 'normal', cleared: 2, star: 'Pip Underlark', finds: ['boots'] });
   expect(entry(board(party, 1), '2026-12-22').star).toBe('');
+});
+
+test.each([1, 2, 3, 4])('every ticket rates the enemies aboard for %i riders', (size) => {
+  for (const seed of seeds.slice(0, 16)) for (const express of [false, true]) for (let cleared = 0; cleared < STATIONS.length; cleared++) {
+    const options = stops({ ...board(party.slice(0, size), seed, null, express), cleared });
+    for (const stop of options) {
+      const xp = stop.foes.reduce((sum, id) => sum + xpValue(MONSTERS[id]!.level, 1), 0);
+      expect(stop.threat, JSON.stringify({ size, seed, cleared, express, xp })).toBe(threatOf(xp, size));
+      if (size >= 3 && cleared < 5) {
+        const harder = stop === options[1], high = cleared === 2 || cleared === 4;
+        const expected = high && (harder || express) || express && harder ? 'severe' : high || harder || express ? 'moderate' : 'low';
+        expect(stop.threat).toBe(expected);
+      }
+    }
+  }
+});
+
+test('the ending chooses a standing rider, independently of the logbook leader', () => {
+  const run = fresh(), heroes = run.riders.map(rider);
+  run.cleared = STATIONS.length;
+  run.scores[heroes[0]!.id] = { damage: 20, healing: 0, downs: 0 };
+  run.scores[heroes[2]!.id] = { damage: 15, healing: 0, downs: 0 };
+  heroes[0]!.hp = 0;
+  expect(finishStop(run, heroes, 'party', 5)).toEqual({ done: true, opened: true, farthest: 6, star: heroes[2]!.name });
+  expect(entry(run, '2026-01-01').star).toBe(heroes[0]!.name);
+  for (const c of heroes) c.hp = 0;
+  expect(finishStop(run, heroes, 'party', 6)).toEqual({ done: true, opened: false, farthest: 6, star: null });
+  run.cleared = 2;
+  expect(finishStop(run, heroes, 'foe', 4)).toEqual({ done: true, opened: false, farthest: 4, star: null });
+  expect(finishStop(run, heroes, 'party', 0)).toEqual({ done: false, opened: false, farthest: 2, star: null });
 });

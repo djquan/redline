@@ -1,5 +1,7 @@
+import { actionsFor, aimed } from '../rules/actions';
 import type { Build } from '../rules/character';
 import type { Carried } from '../rules/carry';
+import { DRILLS } from './drills';
 import { rider } from './run';
 import { SeededRng } from '../rules/core';
 import { type Creature, type Ties, isHero } from '../rules/creature';
@@ -10,9 +12,9 @@ import { type Twist, twist } from '../rules/twists';
 import { SCENES, type TimeOfDay, buildGrid, lightingFor } from '../world/scenes';
 
 /** Everything that decides how a fight starts. */
-export interface FightPlan { scene: string; time: TimeOfDay; seed: number; party: ({ build: Build; at: Pt; state?: Partial<Carried>; boons?: string[] } & Ties)[]; foes: (Cast & { at: Pt })[]; goal?: Goal; twist?: Twist; challenge?: Challenge }
+export interface FightPlan { drill?: string; oilTrail?: Pt[]; storyKey?: string; scene: string; time: TimeOfDay; seed: number; party: ({ build: Build; at: Pt; single?: true; state?: Partial<Carried>; boons?: string[] } & Ties)[]; foes: (Cast & { at: Pt })[]; goal?: Goal; twist?: Twist; challenge?: Challenge }
 /** A fight in progress. `mark` is where the dice stood at the last decision, which shows whether a replay came out the same. */
-export interface SavedFight { plan: FightPlan; answers: Answer[]; mark: number }
+export interface SavedFight { plan: FightPlan; answers: Answer[]; mark: number; replay?: { version: number; steps: string[] } }
 
 export type Step = { ask: Ask } | { event: GameEvent } | { winner: 'party' | 'foe' };
 
@@ -26,45 +28,85 @@ export class Timeline {
   private rng!: SeededRng;
   private next!: Step;
   private decided = 0;
+  private readonly steps: string[] = [];
+  private valid = true;
+  readonly drill?: typeof DRILLS[number];
+  credit = false;
 
-  constructor(readonly plan: FightPlan, readonly answers: Answer[] = []) { this.replay(); }
+  constructor(readonly plan: FightPlan, readonly answers: Answer[] = []) {
+    if (plan.drill) this.drill = DRILLS.find(d => d.id === plan.drill);
+    this.replay();
+  }
 
   static resume(saved: SavedFight, seen?: (ev: GameEvent) => void): Timeline {
+    const restart = () => new Timeline(saved.plan);
+    const record = saved.replay;
+    if (record && (record.version !== 1 || !Array.isArray(record.steps) || record.steps.length !== saved.answers.length)) return restart();
     const t = new Timeline(saved.plan, structuredClone(saved.answers));
+    if (!t.valid || t.decided !== saved.mark || (record && t.steps.some((step, i) => step !== record.steps[i]))) return restart();
     if (seen) t.replay(seen);
-    return t.decided === saved.mark ? t : new Timeline(saved.plan);
+    return t;
   }
 
   get mark() { return this.rng.mark; }
   get step(): Step { return this.next; }
   get heroes(): Creature[] { return this.e.creatures.filter(isHero); }
-  save(): SavedFight { return { plan: this.plan, answers: this.answers, mark: this.decided }; }
+  save(): SavedFight { return { plan: this.plan, answers: this.answers, mark: this.decided, replay: { version: 1, steps: this.steps } }; }
 
-  answer(a: Answer) { this.answers.push(a); this.decided = this.mark; this.advance(a); }
+  answer(a: Answer) { this.answers.push(a); this.apply(a); }
+  /** Check at the first yield after a decision, even when the page closes mid-animation. */
+  private apply(a: Answer) {
+    if (!('ask' in this.next)) throw new Error('No pending decision');
+    const { ask } = this.next, c = this.e.get(ask.id);
+    this.decided = this.mark;
+    this.advance(a);
+    this.steps.push(JSON.stringify([ask.id, ask.kind === 'turn' ? 'turn' : ask.name, a, this.mark, this.e.round, c.pos, c.hp, c.turn.actions]));
+  }
+
+  private accepts(ask: Ask, a: Answer) {
+    if (ask.kind === 'reaction') return typeof a === 'boolean';
+    if (!a || typeof a !== 'object') return false;
+    const c = this.e.get(ask.id);
+    if (a.action === 'end') return true;
+    if (a.action === 'delay') return this.e.canDelay(c);
+    const action = actionsFor(this.e, c).find(x => x.id === a.action);
+    const ids = a.target?.creatures, p = a.target?.point;
+    if (ids && (!Array.isArray(ids) || ids.some(id => !this.e.creatures.some(x => x.id === id)))) return false;
+    if (p && !(Number.isInteger(p.x) && Number.isInteger(p.y))) return false;
+    return action && !action.blocked && aimed(this.e, c, action, a.target ?? {});
+  }
+
   /** Moves past an event. */
   proceed() { this.advance(); }
 
   /** Rebuilds the fight, forgetting every decision after the first `keep`. `ahead` runs on to the next decision. */
   replay(seen: (ev: GameEvent) => void = () => {}, keep = this.answers.length, ahead = keep > 0) {
     const { plan } = this;
-    this.answers.length = keep;
+    this.credit = false;
+    this.answers.length = keep; this.steps.length = 0; this.valid = true;
     this.rng = new SeededRng(plan.seed); this.decided = this.mark;
-    const party = plan.party.map((p) => Object.assign(rider({ build: p.build, state: p.state ?? {}, boons: p.boons ?? [] }), { pos: { ...p.at } }, p.sworn && { sworn: p.sworn }, p.bond && { bond: p.bond }));
+    const party = plan.party.map((p) => Object.assign(rider({ ...p, state: p.state ?? {}, boons: p.boons ?? [] }), { pos: { ...p.at } }, p.sworn && { sworn: p.sworn }, p.bond && { bond: p.bond }, p.teacher && { teacher: p.teacher }));
     const foes = spawnGroup(plan.foes).map((c, i) => Object.assign(c.guest ? c : toughen(c, plan.challenge), { pos: { ...plan.foes[i]!.at } }));
     const scene = SCENES[plan.scene]!;
     const roundOf = (i: number) => plan.foes[i]!.round ?? 1;
     this.e = new Encounter(buildGrid(scene), [...party, ...foes.filter((_, i) => roundOf(i) <= 1)], this.rng, plan.twist === 'dark' ? { dim: true, lamps: [] } : lightingFor(scene, plan.time), {
       ...(plan.goal ? { goal: plan.goal } : {}), late: foes.flatMap((c, i) => (roundOf(i) > 1 ? [{ c, round: roundOf(i) }] : [])),
     });
-    if (plan.twist) twist(this.e, plan.twist);
+    if (plan.twist) twist(this.e, plan.twist, plan.oilTrail);
     this.flow = this.e.run();
     this.advance();
     for (let i = 0; i < keep;) {
-      if ('winner' in this.next) return;
-      if ('event' in this.next) { seen(this.next.event); this.advance(); } else { this.decided = this.mark; this.advance(this.answers[i++]); }
+      if ('event' in this.next) { seen(this.next.event); this.advance(); continue; }
+      const answer = this.answers[i++];
+      if ('winner' in this.next || !this.accepts(this.next.ask, answer)) { this.valid = false; return; }
+      this.apply(answer);
     }
     while (ahead && 'event' in this.next) { seen(this.next.event); this.advance(); }
   }
 
-  private advance(a?: Answer) { const s = this.flow.next(a); this.next = s.done ? { winner: s.value } : s.value; }
+  private advance(a?: Answer) {
+    const s = this.flow.next(a);
+    this.next = s.done ? { winner: s.value } : s.value;
+    if (this.drill && 'event' in this.next) this.credit ||= this.drill.earns(this.e, this.next.event);
+  }
 }

@@ -16,6 +16,7 @@ function open() {
   return (studio = { renderer, scene, camera: new THREE.PerspectiveCamera(26, 1, 0.1, 50) });
 }
 
+const MAX_PORTRAITS = 96;
 const done = new Map<string, Promise<string>>();
 let queue: Promise<unknown> = Promise.resolve();
 
@@ -23,20 +24,24 @@ let queue: Promise<unknown> = Promise.resolve();
 export function portrait(look: Look, gear: Wardrobe = {}, shot: Shot = 'bust'): Promise<string> {
   const id = JSON.stringify([look, gear, shot]);
   let p = done.get(id);
-  if (!p) {
+  if (p) {
+    done.delete(id);
+    done.set(id, p);
+  } else {
     p = queue.then(async () => {
       const { renderer, scene, camera } = open(), actor = await Actor.create(look, gear);
-      scene.add(actor.root); actor.face(0.45, 1, true); actor.tick(0.4);
-      const full = shot === 'full', s = look.scale, ball = ['wolf', 'rat', 'ooze', 'imp'].includes(look.body) ? new THREE.Box3().setFromObject(actor.root).getBoundingSphere(new THREE.Sphere()) : null, y = full ? 1.2 * s + 0.08 : ball ? ball.center.y : 1.62 * s;
-      renderer.setSize(full ? 460 : 192, full ? 560 : 192, false);
-      camera.aspect = full ? 460 / 560 : 1; camera.updateProjectionMatrix();
-      camera.position.set(0, y + 0.25, full ? 7.4 : ball ? ball.radius * 2.9 : 4.1 * Math.max(0.6, s)); camera.lookAt(0, y, 0);
-      renderer.render(scene, camera);
-      const url = renderer.domElement.toDataURL('image/webp', 0.9);
-      actor.dispose();
-      return url;
+      try {
+        scene.add(actor.root); actor.face(0.45, 1, true); actor.tick(0.4);
+        const full = shot === 'full', s = look.scale, ball = ['wolf', 'rat', 'ooze', 'imp'].includes(look.body) ? new THREE.Box3().setFromObject(actor.root).getBoundingSphere(new THREE.Sphere()) : null, y = full ? 1.2 * s + 0.08 : ball ? ball.center.y : 1.62 * s;
+        renderer.setSize(full ? 460 : 192, full ? 560 : 192, false);
+        camera.aspect = full ? 460 / 560 : 1; camera.updateProjectionMatrix();
+        camera.position.set(0, y + 0.25, full ? 7.4 : ball ? ball.radius * 2.9 : 4.1 * Math.max(0.6, s)); camera.lookAt(0, y, 0);
+        renderer.render(scene, camera);
+        return renderer.domElement.toDataURL('image/webp', 0.9);
+      } finally { actor.dispose(); }
     });
-    queue = p.catch(() => done.delete(id));
+    queue = p.catch(() => { if (done.get(id) === p) done.delete(id); });
+    if (done.size >= MAX_PORTRAITS) done.delete(done.keys().next().value!);
     done.set(id, p);
   }
   return p;

@@ -6,6 +6,14 @@ Red Line follows Pathfinder Player Core, GM Core, Monster Core, and NPC Core. Th
 
 Three actions and a reaction, the multiple attack penalty, four degrees of success, typed bonuses, cover, flanking, concealment, reach, difficult terrain, conditions, persistent damage, dying and recovery, Hero Points, shields, falling and hazards, spell attacks and saves, areas, focus spells, spellshaping, and XP budgets.
 
+## Red Line actions
+
+- **Courier.** A voluntary run in one move earns Momentum once per turn. Back Streets requires two squares for 1d6. Post Road requires three for 1d8. Spend the die on the next Strike that hits, pass it with Relay, or use Emergency Parcel if trained. A recipient cannot pass the die on again.
+- **Protection.** Keep Watch costs an action. Spend a reaction to Strike a foe that closes on the person you chose, if the weapon can reach. The current attack penalty still applies. Guard Ally prepares a shield block for an adjacent ally. A single blow can only be blocked once.
+- **Rescue.** Pull Clear moves a companion out of danger. First Aid can stabilize a dying friend. Healing can bring them back into the fight. Getting up still costs an action.
+- **Last Train.** Solo riders stay on their feet until their first turn and can recover a casting after a win. Manual formations use legal party marks and leave the other side’s draws alone. A detour at Union Station offers a peaceful way past your doubles. Speak your name beside your own double for two actions. Three staff signatures unlock a different two-action finish beside the driver while a train is due.
+- **Training.** A trusted friend at camp can lend one signature to the protagonist. It costs one action even if the teacher would use it for free. Only one lesson is active at a time.
+
 ## Simplified
 
 | Rule | Here | Why |

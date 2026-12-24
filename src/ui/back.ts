@@ -14,6 +14,15 @@ const SPARES = 4;
 export function handleBack() {
   let at = (history.state as number | null) ?? 0;
   addEventListener('click', (ev) => { if (ev.isTrusted) while (at < SPARES) history.pushState(++at, ''); }, true);
+  // Native dialogs and the battle map have their own Escape behavior.
+  addEventListener('keydown', ev => {
+    if (ev.key !== 'Escape' || ev.defaultPrevented || ev.repeat || ev.isComposing || document.querySelector('dialog[open]')) return;
+    const out = wayOut();
+    if (out?.closest('.screen:not(.title)') && !unanswered()) {
+      ev.preventDefault();
+      out.click();
+    }
+  });
   addEventListener('popstate', (ev) => {
     const was = at;
     at = (ev.state as number | null) ?? 0;

@@ -85,6 +85,7 @@ const ASIDES: Partial<Record<Mate, (d: Director, w: World) => Promise<void>>> = 
 export const TOLLGATE: Chapter[] = [
   {
     id: 'kettle', title: 'The Bell at Thornwood', place: 'Tollgate',
+    lead: (w) => w.has('briefed') ? 'Take the north road when you’re ready to leave.' : 'Ask Warden Vane about the notice on the door.',
     async play(d, w) {
       await d.scene('tavern');
       await d.say(null, 'The Copper Kettle, an hour past closing. Nobody has gone home, because going home means walking past the north road.', 'You’ve been in Tollgate three nights. You couldn’t say what you did with the first two.', 'You came in for the notice on the door. It says WORK, and under that, in different handwriting, PLEASE.');
@@ -92,7 +93,7 @@ export const TOLLGATE: Chapter[] = [
       for (;;) {
         const briefed = w.has('briefed');
         const people = (Object.keys(BAR) as Mate[]).filter((m) => w.bond(m).standing === 'unmet').map((m) => ({ ...BAR[m]!, done: talked.has(m) }));
-        const spot = await d.roam([{ id: 'hob', label: HOB.name, at: { x: 9, y: 1 }, look: HOB.look, facing: { x: 9, y: 6 } }, { id: 'vane', label: VANE.name, at: { x: 15, y: 5 }, look: VANE.look, facing: { x: 5, y: 9 } }, ...people, ...(briefed ? [{ id: 'road', label: 'Take the north road', at: { x: 18, y: 3 } }] : [])]);
+        const spot = await d.roam([{ id: 'hob', label: HOB.name, at: { x: 9, y: 1 }, look: HOB.look, facing: { x: 9, y: 6 } }, { id: 'vane', label: VANE.name, ...(!briefed && { purpose: 'lead' as const }), at: { x: 15, y: 5 }, look: VANE.look, facing: { x: 5, y: 9 } }, ...people, ...(briefed ? [{ id: 'road', label: 'Take the north road', purpose: 'exit' as const, at: { x: 18, y: 3 } }] : [])]);
         if (ASIDES[spot as Mate]) { talked.add(spot); await ASIDES[spot as Mate]!(d, w); await d.gather(); continue; }
         if (spot === 'road') {
           if (w.beside.length) return;
@@ -186,7 +187,7 @@ export const TOLLGATE: Chapter[] = [
       await d.say(null, friends ? 'Nettle’s glowing slab goes in your pack. She wants it looked after.' : 'You pick up what they were fighting over. A slab of black glass that lights when you touch it. 8:47. NO SERVICE.', 'There’s writing on it, under the numbers, in letters you can read and a hand you can’t. “Train’s being weird. Save me a plate.”');
       await d.say(null, 'Under the arch, the stair goes down. Warm air comes up it, and a sound like a very large animal clearing its throat.');
       await d.gather();
-      await d.roam([{ id: 'down', label: 'Go down', at: { x: 10, y: 9 } }]);
+      await d.roam([{ id: 'down', label: 'Go down', purpose: 'exit', at: { x: 10, y: 9 } }]);
     },
   },
   {

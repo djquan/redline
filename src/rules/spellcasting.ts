@@ -55,6 +55,21 @@ export function caughtIn(e: Encounter, c: Creature, spell: Spell, aim: Aim, cell
   return { foes: hit.filter((x) => alive(x) && x.side !== c.side), friends: spares ? [] : [...(spell.beneficial ? [c] : []), ...hit.filter((x) => x.side === c.side)] };
 }
 
+function castingChoice(c: Creature, spell: Spell, form: SpellForm): string {
+  if (form.label) return form.label;
+  const t = form.target;
+  if (t.kind === 'emanation') return 'All';
+  if (t.kind === 'burst') return 'Burst';
+  if (t.kind === 'creature') {
+    if (spell.id === 'force-barrage') return form.actions === 1 ? '1 shard' : form.actions + ' shards';
+    if (spell.id === 'infuse-vitality') return form.actions === 1 ? '1 ally' : form.actions + ' allies';
+    if (spell.id === 'concordant-choir') return '1 foe';
+    const range = t.range + (c.turn.shape === 'reach' ? 30 : 0);
+    return range === 5 ? 'Touch' : range + ' ft';
+  }
+  return spell.name;
+}
+
 export function spellActions(e: Encounter, c: Creature, pick: Pick): Omit<Action, never>[] {
   const s = c.caster!;
   const ids = [...new Set([...s.cantrips, ...(s.font ? [s.font.spell] : []), ...s.spells, ...s.focusSpells])];
@@ -71,6 +86,7 @@ export function spellActions(e: Encounter, c: Creature, pick: Pick): Omit<Action
       const actions = form.actions;
       out.push({
         id: `cast:${id}:${i}`, name: spell.name + (form.label ? ` (${form.label})` : ''), cost: actions, group: spell.focus ? 'focus' : spell.rank === 0 ? 'cantrip' : 'spell', spell: id,
+        ...(spell.forms.length > 1 && { variant: castingChoice(c, spell, form) }),
         aim: aimFor(e, c, form), desc: spell.desc, badge: left === null ? '' : `×${left}`,
         blocked: silenced || (left === 0 ? (spell.focus ? 'No Focus Points' : 'None left') : null) || immune || (actions > c.turn.actions ? `Needs ${actions} action${actions > 1 ? 's' : ''}` : null),
         ...(spell.defense ? { preview: (x: Creature) => spellPreview(e, c, spell, form, x) } : {}), ...(effectOf(e, c, spell, form)),
@@ -251,7 +267,7 @@ const attack = (after?: (x: Ctx, t: Creature, degree: Degree) => Flow): Handler 
   if (after && alive(t)) yield* after(x, t, degree);
 };
 
-function* mend(x: Ctx, t: Creature, amount: number): Flow { yield* x.e.heal(t, amount + (x.spell.id === 'heal' && t.effects.some((q) => q.id === 'healers-blessing') ? 2 : 0), x.spell.name); }
+function* mend(x: Ctx, t: Creature, amount: number): Flow { yield* x.e.heal(t, amount + (x.spell.id === 'heal' && t.effects.some((q) => q.id === 'healers-blessing') ? 2 : 0), x.spell.name, x.c); }
 
 const EFFECTS: Record<string, Handler> = {
   'caustic-blast': basic(function* (_, t, d) { if (d === 0) persist(t, 'acid', '1'); }),
@@ -329,7 +345,7 @@ const EFFECTS: Record<string, Handler> = {
       if (!isUndead(t)) {
         const mended = amount + (x.form.actions === 2 ? 8 : 0);
         if (t.side === x.c.side) yield* mend(x, t, mended);
-        if (x.targets.length === 1 && only !== x.c && t.side === x.c.side && has(x.c, 'shared-light')) yield* x.e.heal(x.c, Math.floor(mended / 2), 'Shared Light');
+        if (x.targets.length === 1 && only !== x.c && t.side === x.c.side && has(x.c, 'shared-light')) yield* x.e.heal(x.c, Math.floor(mended / 2), 'Shared Light', x.c);
         continue;
       }
       const d = yield* x.e.save(t, 'fort', x.dc, traitsOf(x), x.c);

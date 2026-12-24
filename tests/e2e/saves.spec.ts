@@ -112,6 +112,7 @@ test('a save moves to another browser as a file, and a wrong file changes nothin
   await other.locator('input[type=file]').setInputFiles({ name: 'cat.json', mimeType: 'application/json', buffer: Buffer.from('{"cat":true}') });
   await expect(other.getByRole('status')).toContainText('Nothing was changed');
   await other.locator('input[type=file]').setInputFiles(path);
+  await other.getByRole('button', { name: 'Replace save' }).click();
   await expect(other.getByRole('button', { name: /Begin the story/ })).toBeVisible();
   await other.getByRole('button', { name: /^Settings/ }).click();
   await expect(other.getByRole('button', { name: 'Quick' })).toHaveAttribute('aria-pressed', 'true');
@@ -189,3 +190,81 @@ test('difficulty changes the next fight and leaves one already going alone', asy
   await page.getByRole('button', { name: 'Start the fight over' }).click();
   await expect.poll(health, { timeout: 30_000 }).toEqual(book.map((hp) => Math.round(hp * 1.25)));
 });
+
+test('a stale tab cannot overwrite a story by changing speed', async ({ page }) => {
+  await open(page);
+  const stale = await page.context().newPage();
+  await stale.goto('/');
+  await stale.getByRole('button', { name: /^Settings/ }).click();
+  await begin(page);
+  await expect(page.locator('.dialogue')).toBeVisible(fighting);
+  expect((await saved(page)).chapter).toBe('kettle');
+  await stale.getByRole('button', { name: 'Quick', exact: true }).click();
+  expect((await saved(page)).chapter).toBe('kettle');
+  await expect(stale.getByRole('alert')).toContainText('another tab');
+  await stale.getByRole('button', { name: 'Reload saved game' }).click();
+  await expect(stale.getByRole('button', { name: /^Continue/ })).toBeVisible();
+});
+
+test('a preferences file cannot replace progress', async ({ page }) => {
+  await open(page);
+  await begin(page);
+  await expect(page.locator('.dialogue')).toBeVisible(fighting);
+  await page.getByRole('button', { name: 'Leave story' }).click();
+  await page.getByRole('button', { name: /^Settings/ }).click();
+  await page.locator('input[type=file]').setInputFiles({ name: 'settings.json', mimeType: 'application/json', buffer: Buffer.from('{"settings":{}}') });
+  await expect(page.getByRole('status')).toContainText('Nothing was changed');
+  expect((await saved(page)).chapter).toBe('kettle');
+});
+
+test('a choice between stops finishes saving before another ticket can be taken', async ({ page, context }) => {
+  await open(page);
+  await page.getByRole('button', { name: /^Last Train/ }).click();
+  const earlier = await context.newPage();
+  await earlier.goto('/');
+  await earlier.evaluate(key => new Promise<void>(ready => {
+    void navigator.locks.request(key, () => {
+      ready();
+      return new Promise<void>(resolve => addEventListener('pagehide', () => resolve(), { once: true }));
+    });
+  }), KEY);
+  await page.getByRole('button', { name: 'Leave it' }).click();
+  await expect(page.locator('.line-screen')).toHaveAttribute('aria-busy', 'true');
+  await expect(page.locator('.ticket')).toHaveCount(0);
+  await earlier.close();
+  await expect(page.locator('.ticket')).toHaveCount(2);
+  await page.reload();
+  await page.getByRole('button', { name: /^Last Train/ }).click();
+  await expect(page.locator('.ticket')).toHaveCount(2);
+});
+
+for (const conflict of [false, true]) {
+  test(conflict ? 'a queued turn cannot replace progress made in a second tab on reload' : 'reloading while the save lock is busy keeps the last tap', async ({ page, context }) => {
+    await enter(page);
+    await page.getByRole('button', { name: 'Fight', exact: true }).click();
+    await expect(page.locator('.end:visible')).toBeVisible(fighting);
+    const other = await context.newPage();
+    await other.goto('/');
+    await other.evaluate(key => new Promise<void>(ready => {
+      void navigator.locks.request(key, () => {
+        ready();
+        return new Promise<void>(resolve => addEventListener('pagehide', () => resolve(), { once: true }));
+      });
+    }), KEY);
+    await page.keyboard.press('e');
+    await expect.poll(() => page.evaluate(() => window.redline.battle?.line.answers.length)).toBeGreaterThan(0);
+    if (conflict) await other.evaluate(key => {
+      const s = JSON.parse(localStorage.getItem(key)!);
+      localStorage.setItem(key, JSON.stringify({ ...s, name: 'The other player' }));
+    }, KEY);
+    await page.reload();
+    await other.close();
+    await page.getByRole('button', { name: /Back to the fight/ }).click();
+    await expect(page.locator('.end:visible')).toBeVisible(fighting);
+    const count = await page.evaluate(() => window.redline.battle!.line.answers.length);
+    if (conflict) {
+      expect(count).toBe(0);
+      expect(await page.evaluate(key => JSON.parse(localStorage.getItem(key)!).name, KEY)).toBe('The other player');
+    } else expect(count).toBeGreaterThan(0);
+  });
+}

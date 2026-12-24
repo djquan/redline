@@ -1,0 +1,124 @@
+import { expect, test } from 'vitest';
+import { actionsFor, sortie } from '../../src/rules/actions';
+import { problems, toCreature } from '../../src/rules/character';
+import { SeededRng } from '../../src/rules/core';
+import { freshTurn } from '../../src/rules/creature';
+import { CLASSES } from '../../src/rules/data/options';
+import { outfit, randomBuild, restyle, settle } from '../../src/rules/premades';
+import { act, arena, drive, foe, hero } from './harness';
+
+function courier(route = 'post-road') {
+  const rng = new SeededRng(22);
+  const b = randomBuild('runner', () => rng.next(), { ancestry: 'human', cls: 'courier' });
+  return restyle(outfit(settle({ ...b, subclass: route, classFeats: ['emergency-parcel'] }, () => rng.next())));
+}
+
+const path = (x: number, n: number) => Array.from({ length: n + 1 }, (_, i) => ({ x: x + i, y: 5 }));
+const charged = (c: ReturnType<typeof toCreature>) => c.effects.some(x => x.id === 'momentum');
+
+test('a courier is legal, with a satchel and a melee weapon', () => {
+  expect(CLASSES.courier).toBeDefined();
+  const b = courier();
+  expect(problems(b)).toEqual([]);
+  expect(b.look.features).toContain('satchel');
+  expect(toCreature(b).attacks[0]!.melee).toBe(true);
+});
+
+test.each([['post-road', 3, 4.5], ['back-streets', 2, 3.5]] as const)('the %s route previews the same bonus that a stride earns', (route, n, damage) => {
+  const c = toCreature(courier(route)), w = foe('wolf'), e = arena([[c, 3, 5], [w, 4 + n, 5]]);
+  const before = e.expected(c, c.attacks[0]!, w)[0];
+  const predicted = sortie(e, c, w)!.preview.damage![0];
+  expect(predicted - before).toBe(damage);
+  expect(charged(c)).toBe(false);
+  drive(e.walk(c, path(3, n)));
+  expect(charged(c)).toBe(true);
+  expect(e.expected(c, c.attacks[0]!, w)[0]).toBe(predicted);
+  const result = drive(e.strike(c, c.attacks[0]!, w));
+  expect(result.result.degree).toBeGreaterThanOrEqual(2);
+  expect(charged(c)).toBe(false);
+  drive(e.walk(c, path(3 + n, n)));
+  expect(charged(c)).toBe(false);
+});
+
+test('being flung, taking short walks or missing cannot spend or grant a delivery', () => {
+  const c = toCreature(courier()), w = foe('wolf'), e = arena([[c, 1, 5], [w, 11, 5]]);
+  drive(e.walk(c, path(1, 3), { forced: true }));
+  drive(e.walk(c, path(4, 2)));
+  drive(e.walk(c, path(6, 1)));
+  expect(charged(c)).toBe(false);
+  drive(e.walk(c, path(7, 3)));
+  w.ac = 80;
+  drive(e.strike(c, c.attacks[0]!, w));
+  expect(charged(c)).toBe(true);
+});
+
+test('a courier can give the die to an adjacent friend who can spend it on one hit', () => {
+  const c = toCreature(courier()), m = hero('maren'), w = foe('wolf'), e = arena([[c, 1, 5], [m, 5, 5], [w, 6, 5]]);
+  const actHere = () => act(e, c, 'relay', { creatures: [m.id] });
+  actHere();
+  expect(charged(m)).toBe(false);
+  drive(e.walk(c, path(1, 3)));
+  const before = e.expected(m, m.attacks[0]!, w)[0];
+  actHere();
+  expect([charged(c), charged(m), c.turn.actions]).toEqual([false, true, 3]);
+  expect(e.expected(m, m.attacks[0]!, w)[0] - before).toBe(4.5);
+  drive(e.strike(m, m.attacks[0]!, w));
+  expect(charged(m)).toBe(false);
+});
+
+test('the emergency parcel can wake a friend and cannot be reused after a new run-up', () => {
+  const c = toCreature(courier()), pip = hero('pip'), e = arena([[c, 1, 5], [pip, 5, 5], [foe('wolf'), 12, 4]]);
+  pip.hp = 0; pip.dying = 1;
+  drive(e.walk(c, path(1, 3)));
+  act(e, c, 'emergency-parcel', { creatures: [pip.id] });
+  expect(pip.hp).toBeGreaterThan(0);
+  expect(pip.dying).toBe(0);
+  expect(charged(c)).toBe(false);
+  expect(c.turn.actions).toBe(2);
+  c.turn = freshTurn();
+  drive(e.walk(c, path(4, 3)));
+  expect(charged(c)).toBe(true);
+  expect(actionsFor(e, c).find(a => a.id === 'emergency-parcel' && !a.blocked)).toBeUndefined();
+});
+
+test('Long Throw goes twenty feet, never allows a chain and Second Wind pays out once', () => {
+  const c = toCreature({ ...courier(), level: 4, learned: ['long-throw', 'second-wind'] });
+  const next = toCreature({ ...courier(), id: 'second' }), far = hero('maren');
+  const e = arena([[c, 1, 5], [next, 8, 5], [far, 9, 5], [foe('wolf'), 12, 5]]);
+  c.hp = 1;
+  drive(e.walk(c, path(1, 3)));
+  act(e, c, 'relay', { creatures: [far.id] });
+  expect([charged(far), charged(c), c.hp]).toEqual([false, true, 1]);
+  act(e, c, 'relay', { creatures: [next.id] });
+  expect(charged(next)).toBe(true);
+  expect(c.hp).toBeGreaterThan(1);
+  const recovered = c.hp;
+  act(e, next, 'relay', { creatures: [far.id] });
+  expect([charged(next), charged(far)]).toEqual([true, false]);
+  c.turn = freshTurn();
+  drive(e.walk(c, path(4, 3)));
+  act(e, c, 'relay', { creatures: [next.id] });
+  expect(charged(c)).toBe(true);
+  act(e, c, 'relay', { creatures: [far.id] });
+  expect(charged(far)).toBe(true);
+  expect(c.hp).toBe(recovered);
+});
+
+test('a spare delivery expires at the end of the recipient’s turn, even if unused', () => {
+  const c = toCreature(courier()), m = hero('maren'), wolf = foe('wolf');
+  c.initiative = 90; m.initiative = 50;
+  const e = arena([[c, 1, 5], [m, 5, 5], [wolf, 17, 15]]);
+  e.round = 0;
+  const flow = e.run();
+  let s = flow.next();
+  const next = () => { while (!s.done && 'event' in s.value) s = flow.next(); };
+  next();
+  expect(e.active).toBe(c);
+  s = flow.next({ action: 'stride', target: { point: { x: 4, y: 5 } } }); next();
+  s = flow.next({ action: 'relay', target: { creatures: [m.id] } }); next();
+  s = flow.next({ action: 'end' }); next();
+  expect(e.active).toBe(m);
+  expect(charged(m)).toBe(true);
+  s = flow.next({ action: 'end' }); next();
+  expect(charged(m)).toBe(false);
+});

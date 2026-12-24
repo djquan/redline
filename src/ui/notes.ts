@@ -9,17 +9,17 @@ export const offerNotes = () => { document.body.classList.toggle('noting', save.
 let draft = '';
 
 /** Somewhere to type, over whatever is going on. `done` says whether anything was kept. */
-function pad(heading: string, about: string, start: string, keep: (text: string) => boolean, done: (kept: boolean) => void, unsaid: (text: string) => void = () => {}): HTMLElement {
+function pad(heading: string, about: string, start: string, keep: (text: string) => boolean, done: (kept: boolean) => void, unsaid: (text: string) => void = () => {}): HTMLDialogElement {
   const words = h('textarea', { value: start, rows: 4, maxLength: 4000, placeholder: 'Anything at all', 'aria-label': 'Your note', oninput: () => { ok.disabled = !words.value.trim(); unsaid(words.value); } });
-  const told = h('p', { class: 'note', role: 'status' }), close = (kept: boolean) => { root.remove(); done(kept); };
+  const told = h('p', { class: 'note', role: 'status' }), close = (kept: boolean) => { root.close(); root.remove(); done(kept); };
   const store = () => { const text = words.value.trim(); if (!text) return; if (keep(text)) close(true); else told.textContent = 'This browser has no room left. Download your notes and delete a few, then try again.'; };
   const ok = h('button', { class: 'primary', disabled: !start.trim(), onclick: store }, 'Keep it');
   // Keys typed here are never moves in the fight underneath.
-  const root = h('div', { class: 'modal pad', role: 'dialog', 'aria-label': heading, tabIndex: -1, onkeydown: (ev: KeyboardEvent) => { ev.stopPropagation(); if (ev.key === 'Escape') close(false); if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) store(); } },
+  const root = h('dialog', { class: 'modal pad', 'aria-label': heading, oncancel: (ev: Event) => { ev.preventDefault(); close(false); }, onkeydown: (ev: KeyboardEvent) => { ev.stopPropagation(); if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) store(); } },
     h('div', { class: 'panel' }, h('h2', {}, heading), h('p', { class: 'note' }, about), words, told, h('div', { class: 'row' }, ok, h('button', { 'data-back': true, onclick: () => close(false) }, 'Not now'))));
   return root;
 }
-const open = (over: HTMLElement, el: HTMLElement) => { over.append(el); el.querySelector('textarea')!.focus(); };
+const open = (over: HTMLElement, el: HTMLDialogElement) => { over.append(el); el.showModal(); };
 
 /** A button that starts a note about this moment. It is always there, and only shows while notes are on. */
 export const jot = (begin: () => void) => h('button', { class: 'jot', 'aria-label': 'Write a note', onclick: begin }, 'Note');

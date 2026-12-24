@@ -6,8 +6,8 @@ import { expect, open, openStory, playFight, tale, test } from './play';
 
 const slow = { timeout: 60_000 };
 /** The host has a story going and a table open, and a friend has sat down at it. */
-async function sitDown(host: Page, browser: Browser, chapter: string, mates: Parameters<typeof tale>[0] = ['maren', 'brannoch', 'pip']) {
-  await openStory(host, chapter, tale(mates));
+async function sitDown(host: Page, browser: Browser, chapter: string, mates: Parameters<typeof tale>[0] = ['maren', 'brannoch', 'pip'], shape?: Parameters<typeof tale>[1]) {
+  await openStory(host, chapter, tale(mates, shape));
   await host.reload();
   await host.getByRole('button', { name: /^Play together/ }).click();
   await host.getByLabel('Your name').fill('Ann');
@@ -69,12 +69,17 @@ test('if a friend leaves mid-turn the host takes over, and they can come straigh
   const { friend, code } = await sitDown(host, browser, 'crypt');
   await pages(host, asked(host));
   await host.locator('[data-choice=fight]').click();
-  await Promise.all([pages(host, fighting(host)), pages(friend, async () => (await fighting(friend)()) || (await friend.locator('[data-choice]:visible').count()) > 0)]);
+  await Promise.all([pages(host, fighting(host)), pages(friend, fighting(friend))]);
   const holder = () => host.locator('.bar .waiting', { hasText: 'Bob is deciding' });
   for (let i = 0; i < 40 && !(await holder().count()); i++) { if (await host.locator('.end:visible').count()) await host.keyboard.press('e'); await host.waitForTimeout(250); }
   await expect(holder()).toBeVisible(slow);
+  const owned = (page: Page) => page.locator('.party-rail .controller');
+  await expect(owned(host)).toHaveText(['You', 'Bob', 'You', 'Bob']);
+  await expect(owned(friend)).toHaveText(['Ann', 'You', 'Ann', 'You']);
   await friend.close();
   await expect(host.locator('.end:visible')).toBeVisible(slow);
+  await expect(owned(host)).toHaveText(['You', 'You · Bob away', 'You', 'You · Bob away']);
+  await expect(host.locator('.whose')).toContainText('Covering for Bob');
   const back = await (await browser.newContext()).newPage();
   await open(back, 9);
   await back.goto(`/?join=${code}`);
@@ -86,8 +91,39 @@ test('if a friend leaves mid-turn the host takes over, and they can come straigh
   await expect(holder()).toBeVisible(slow);
   await expect(host.locator('.end:visible')).toHaveCount(0);
   await expect(back.locator('.end:visible')).toBeVisible(slow);
+  await expect(owned(host)).toHaveText(['You', 'Bob', 'You', 'Bob']);
+  await expect(owned(back)).toHaveText(['Ann', 'You', 'Ann', 'You']);
   await back.keyboard.press('e');
   await expect.poll(async () => (await at(host)) > 0 && (await at(back)) - (await at(host)), slow).toBe(0);
+});
+
+test('the third player keeps their heroes while a friend is away, and a missing host pauses all decisions', async ({ page: host, browser }) => {
+  test.setTimeout(150_000);
+  const { friend, code, errors } = await sitDown(host, browser, 'crypt');
+  const third = await browser.newPage();
+  try {
+    await open(third);
+    await third.goto('/?join=' + code);
+    await third.getByLabel('Your name').fill('Cat');
+    await third.getByRole('button', { name: 'Sit down' }).click();
+    await expect(host.locator('.company')).toContainText('Cat');
+    await pages(host, asked(host));
+    await host.locator('[data-choice=fight]').click();
+    await Promise.all([host, friend, third].map(p => pages(p, fighting(p))));
+    const roles = third.locator('.party-rail .controller');
+    await expect(roles).toHaveText(['Ann', 'Bob', 'You', 'Ann'], slow);
+    await friend.close();
+    await expect(roles).toHaveText(['Ann', 'Ann · Bob away', 'You', 'Ann'], slow);
+    await host.goto('about:blank');
+    await expect(third.locator('.bar .waiting')).toContainText('host is away', slow);
+    await expect(third.locator('.end:visible')).toHaveCount(0);
+    await host.goto('/?seed=7');
+    await host.getByRole('button', { name: /^Continue/ }).click();
+    await expect.poll(fighting(host), slow).toBe(true);
+    await expect(roles).toHaveText(['Ann', 'You', 'Ann', 'You'], slow);
+    await expect(third.locator('.bar')).not.toContainText('host is away');
+    expect(errors).toEqual([]);
+  } finally { await third.close(); }
 });
 
 test('when the host walks out and starts over, a friend in the middle of a fight comes along', async ({ page: host, browser }) => {
@@ -134,7 +170,7 @@ test('sitting at somebody’s table leaves your own story where it was', async (
 
 test('camp, levels and the next chapter come along too', async ({ page: host, browser }) => {
   test.setTimeout(300_000);
-  const { friend, errors } = await sitDown(host, browser, 'siding', ['maren', 'pip', 'grukka', 'brannoch']);
+  const { friend, errors } = await sitDown(host, browser, 'siding', ['maren', 'pip', 'grukka', 'brannoch'], w => w.regard('maren', 4));
   const marked = (page: Page) => async () => (await page.locator('.marker').count()) > 0;
   const tap = (page: Page, who: string) => page.evaluate((w) => [...document.querySelectorAll<HTMLElement>('.marker')].find((m) => m.textContent!.includes(w))!.click(), who);
   await Promise.all([pages(host, marked(host)), pages(friend, marked(friend))]);
@@ -151,6 +187,7 @@ test('camp, levels and the next chapter come along too', async ({ page: host, br
   await host.getByRole('button', { name: 'That’s everyone' }).click();
   await host.locator('[data-mate=maren]').click();
   if (await host.locator('[data-mate=grukka][aria-pressed=false]').count()) await host.locator('[data-mate=grukka]').click();
+  await host.locator('[data-slot=lesson-maren]').click();
   await host.locator('.bench .primary').click();
   const farragut = (page: Page) => async () => page.evaluate(() => window.redline.stage.units.size > 0 && (window.redline as unknown as { scene: { id: string } }).scene.id === 'metro');
   await Promise.all([pages(host, farragut(host)), pages(friend, farragut(friend))]);
@@ -159,6 +196,7 @@ test('camp, levels and the next chapter come along too', async ({ page: host, br
   expect(await party(host)).not.toContain('maren');
   await friend.getByRole('button', { name: 'The story so far' }).click();
   await expect(friend.locator('.story-so-far')).toContainText(`${learned}, Maren Holt.`);
+  await expect(friend.locator('.story-so-far .learned')).toContainText('Maren taught you Hold the Gate');
   expect(errors).toEqual([]);
 });
 
@@ -223,4 +261,63 @@ test('a code nobody is using says so', async ({ browser }) => {
   await page.getByLabel('Table code').fill('zzzzzz');
   await page.getByRole('button', { name: 'Sit down' }).click();
   await expect(page.getByRole('status')).toContainText('no table with that code');
+});
+
+test('a damaged table bookmark does not strand the player on reload', async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => sessionStorage.setItem('redline.table', '{'));
+  await page.reload();
+  await expect(page.getByRole('button', { name: /^Play together/ })).toBeVisible();
+});
+
+test('a full table gives a capacity message when joining', async ({ browser, request }) => {
+  const page = await browser.newPage();
+  const { code } = await (await request.post('/table')).json();
+  try {
+    const path = '/table/' + code;
+    const body = JSON.stringify({ t: 'hello', who: 'reader', name: 'Bob', build: 'old' });
+    for (let i = 0; i < 8; i++) {
+      const response = await request.post(path, { data: JSON.stringify({ t: 'hello', who: 'reader', name: 'Bob', build: 'old' + 'x'.repeat(524288 - body.length) }) });
+      expect(response.status()).toBe(204);
+    }
+    await open(page);
+    await page.getByRole('button', { name: /^Play together/ }).click();
+    await page.getByPlaceholder('Code').fill(code);
+    await page.getByRole('button', { name: 'Sit down' }).click();
+    await expect(page.getByRole('status')).toContainText('table is full');
+  } finally { await page.close(); await request.delete('/table/' + code); }
+});
+
+test('after a closed table, a returning host gets the chapter and keeps their last move', async ({ context, request }) => {
+  const page = await context.newPage();
+  await openStory(page, 'crypt');
+  await page.reload();
+  await page.getByRole('button', { name: /^Play together/ }).click();
+  await page.getByRole('button', { name: 'Open a table' }).click();
+  const code = await page.locator('.code').innerText();
+  await page.getByRole('button', { name: /^Continue/ }).click();
+  await pages(page, asked(page));
+  await page.locator('[data-choice=fight]').click();
+  await pages(page, fighting(page));
+  await expect(page.locator('.end:visible')).toBeEnabled(slow);
+  await page.keyboard.press('e');
+  const answers = () => page.evaluate(() => JSON.parse(localStorage.getItem('redline.save.v1')!).fights.story.answers.length);
+  await expect.poll(answers).toBeGreaterThan(0);
+  const count = await answers();
+  await page.goto('about:blank');
+  await request.delete('/table/' + code);
+  const closed = page.waitForResponse('/table/' + code);
+  await page.goto('/?seed=7');
+  expect((await closed).status()).toBe(404);
+  const notice = page.getByRole('status');
+  await expect(notice).toContainText('closed');
+  await expect(notice).toContainText('last saved move');
+  await expect(notice).toContainText('Doors Opening');
+  expect(await page.evaluate(() => sessionStorage.getItem('redline.table'))).toBeNull();
+  await page.getByRole('button', { name: 'Main menu' }).click();
+  expect(await answers()).toBe(count);
+  await page.getByRole('button', { name: /^Continue/ }).click();
+  await expect.poll(fighting(page), slow).toBe(true);
+  await expect.poll(() => page.evaluate(() => window.redline.battle!.line.answers.length)).toBeGreaterThanOrEqual(count);
+  expect(await page.pageErrors()).toEqual([]);
 });

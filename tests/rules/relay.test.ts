@@ -2,7 +2,7 @@ import { type Server, createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { relay } from '../../server/relay';
-import { Ledger, type Note, caughtUp } from '../../src/game/table';
+import { Ledger, type Note, caughtUp, readNote } from '../../src/game/table';
 import { PREMADES } from '../../src/rules/premades';
 import { newTale } from '../../src/story/world';
 
@@ -84,7 +84,7 @@ describe('the relay', () => {
     expect((await fetch(`${at}/table/${code}`)).status).toBe(400);
     expect((await fetch(`${at}/table`)).status).toBe(405);
     expect((await fetch(`${at}/elsewhere`)).status).toBe(404);
-    expect((await fetch(`${at}/table/${code}`, { method: 'HEAD' })).status).toBe(400);
+    expect((await fetch(`${at}/table/${code}`, { method: 'HEAD' })).status).toBe(204);
     expect((await fetch(`${at}/table/ZZZZZZ`, { method: 'HEAD' })).status).toBe(404);
   });
 });
@@ -111,6 +111,31 @@ describe('the ledger', () => {
   test('somebody whose page closed before it ever listened holds nobody', () => {
     const l = after(here('ann'), hello('ann'), hello('bob'));
     expect([0, 1, 2, 3].map((i) => l.holder(i)!.who)).toEqual(['ann', 'ann', 'ann', 'ann']);
+  });
+  test('a third rider keeps their hero when another player drops or returns on a fresh page', () => {
+    const l = after(here('ann'), hello('ann'), hello('bob'), here('bob'), hello('cat'), here('cat'),
+      { t: 'tale', chapter: 'crypt', trail }, { t: 'fight', f: 1, saved, before: [] });
+    const held = () => [0, 1, 2, 3].map(i => l.holder(i)!.who);
+    expect(held()).toEqual(['ann', 'bob', 'cat', 'ann']);
+    l.apply({ t: 'gone', who: 'bob' });
+    expect(held()).toEqual(['ann', 'ann', 'cat', 'ann']);
+    expect(l.owner(1)?.name).toBe('bob');
+    l.apply({ t: 'hello', who: 'bob2', name: 'bob', build: '1' });
+    expect(held()).toEqual(['ann', 'ann', 'cat', 'ann']);
+    l.apply(here('bob2'));
+    expect(held()).toEqual(['ann', 'bob2', 'cat', 'ann']);
+    l.apply({ t: 'gone', who: 'bob2' });
+    l.apply({ t: 'fight', f: 2, saved, before: [] });
+    expect(held()).toEqual(['ann', 'cat', 'ann', 'cat']);
+  });
+  test('a late arrival can play, but a hello without a connection never takes a hero', () => {
+    const l = after(here('ann'), hello('ann'), hello('bob'),
+      { t: 'tale', chapter: 'crypt', trail }, { t: 'fight', f: 1, saved, before: [] });
+    expect(l.owner(1)?.name).toBe('ann');
+    l.apply(here('bob'));
+    expect(l.owner(1)?.name).toBe('bob');
+    l.apply({ t: 'gone', who: 'ann' });
+    expect(l.holder(0)?.name).toBe('ann');
   });
   test('counts only the first answer to each question', () => {
     const l = after({ t: 'tale', chapter: 'crypt', trail }, { t: 'fight', f: 1, saved, before: [{ k: 'say' }] });
@@ -154,4 +179,10 @@ describe('the ledger', () => {
     l.apply(roam('road')); expect(l.leans.size).toBe(0);
     l.apply({ t: 'lean', n: 0, id: 'bar', who: 'bob' }); expect(l.leans.size).toBe(0);
   });
+});
+
+test('malformed table messages are ignored before they can advance the story', () => {
+  for (const x of ['{', 'null', '{}', '{"t":"tale"}', '{"t":"beat","n":1}', '{"t":"beat","n":0,"before":[],"e":{"k":"roam","to":"hall","at":[null]}}', '{"t":"fight","saved":{}}', '{"t":"answer","at":2,"a":null}'])
+    expect(readNote(x)).toBeNull();
+  expect(readNote('{"t":"gone","who":"ann"}')).toEqual({ t: 'gone', who: 'ann' });
 });

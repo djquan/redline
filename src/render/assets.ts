@@ -8,7 +8,13 @@ const cache = new Map<string, Promise<{ scene: THREE.Group; animations: THREE.An
 
 function load(path: string) {
   let p = cache.get(path);
-  if (!p) cache.set(path, (p = loader.loadAsync(`${import.meta.env.BASE_URL}models/${path}.glb`)));
+  if (!p) {
+    p = loader.loadAsync(`${import.meta.env.BASE_URL}models/${path}.glb`).catch(error => {
+      cache.delete(path);
+      throw error;
+    });
+    cache.set(path, p);
+  }
   return p;
 }
 
@@ -17,7 +23,7 @@ export function release(root: THREE.Object3D) {
   root.traverse((o) => {
     if (o instanceof THREE.SkinnedMesh) o.skeleton.dispose();
     if (o instanceof THREE.DirectionalLight) o.shadow.dispose();
-    if (!(o instanceof THREE.Mesh || o instanceof THREE.LineSegments || o instanceof THREE.Sprite)) return;
+    if (!(o instanceof THREE.Mesh || o instanceof THREE.LineSegments || o instanceof THREE.Points || o instanceof THREE.Sprite)) return;
     if (!(o instanceof THREE.Sprite)) o.geometry.dispose();
     for (const m of [o.material].flat() as THREE.Material[]) { for (const v of Object.values(m)) if (v instanceof THREE.Texture) v.dispose(); m.dispose(); }
   });
@@ -30,8 +36,11 @@ export async function loadModel(path: string): Promise<THREE.Group> {
   return copy;
 }
 
-let clips: Promise<Map<string, THREE.AnimationClip>> | undefined;
-export const loadClips = () => (clips ??= load('anims').then((g) => new Map(g.animations.map((a) => [a.name, a]))));
+let clips: Map<string, THREE.AnimationClip> | undefined;
+export async function loadClips() {
+  if (!clips) clips = new Map((await load('anims')).animations.map(a => [a.name, a]));
+  return clips;
+}
 
 const COLS = 8, ROWS = 4;
 type Slot = 'skin' | 'hair' | 'cloth' | 'accent';

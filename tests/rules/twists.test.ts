@@ -4,7 +4,7 @@ import type { Creature } from '../../src/rules/creature';
 import { key } from '../../src/rules/grid';
 import { PREMADES } from '../../src/rules/premades';
 import { act, arena, drive, foe, hero } from './harness';
-import { actionsFor } from '../../src/rules/actions';
+import { actionsFor, runCommand } from '../../src/rules/actions';
 import { decide } from '../../src/rules/ai';
 import type { GameEvent } from '../../src/rules/encounter';
 import { SCENES, buildGrid } from '../../src/world/scenes';
@@ -75,6 +75,31 @@ describe('what’s on the floor', () => {
     expect([e.burning(a), e.burning(b), e.burning(far)]).toEqual([true, true, false]);
   });
 
+  test('lighting a second patch does not burn someone in the first again', () => {
+    const maren = hero('maren'), enemy = foe('wolf'), e = arena([[maren, 3, 4], [enemy, 10, 6]]);
+    e.slicken(oil(3, 4), 15, 'oil'); e.slicken(oil(10, 6), 15, 'oil');
+    expect(burnt(drive(e.ignite([maren.pos])).events)).toEqual([maren.id]);
+    const before = maren.hp;
+    expect(burnt(drive(e.ignite([enemy.pos])).events)).toEqual([enemy.id]);
+    expect(maren.hp).toBe(before);
+    expect(e.burning(maren)).toBe(true);
+  });
+
+  test('a hero with no fire spells can light a connected spill but cannot light it twice or reach across the room', () => {
+    const m = hero('maren'), enemy = foe('wolf'), pip = hero('pip'), e = arena([[m, 2, 5], [enemy, 6, 6], [pip, 8, 6]]);
+    e.slicken(oil(5, 5), 15, 'oil'); e.slicken(oil(7, 5), 15, 'oil');
+    e.slicken(oil(12, 5), 15, 'oil'); e.slicken(oil(3, 4), 15, 'water');
+    const before = m.turn.actions;
+    for (const point of [{ x: 12, y: 5 }, { x: 3, y: 4 }, { x: 2, y: 2 }]) drive(runCommand(e, m, { action: 'match', target: { point } }));
+    expect(m.turn.actions).toBe(before);
+    const point = { x: 5, y: 5 };
+    const fire = drive(runCommand(e, m, { action: 'match', target: { point } }));
+    expect(burnt(fire.events)).toEqual([enemy.id, pip.id]);
+    drive(runCommand(e, m, { action: 'match', target: { point } }));
+    expect(m.turn.actions).toBe(before - 1);
+    expect(e.burning(enemy, { x: 12, y: 5 })).toBe(false);
+  });
+
   test('burning oil hurts whoever walks in, once, and is no longer slippery', () => {
     const m = hero('maren'), w = foe('wolf'), e = arena([[m, 2, 5], [w, 15, 15]]);
     e.slicken(oil(4, 5), 15, 'oil'); drive(e.ignite([{ x: 4, y: 5 }]));
@@ -113,4 +138,22 @@ describe('what’s on the floor', () => {
     expect(t.e.spills).toEqual([]);
     expect(Math.max(...seen)).toBeLessThan(3);
   });
+});
+
+test('burn estimates account for resistance, weakness and immunity without rolling the dice', () => {
+  const s = foe('skeletal-champion'), wolf = foe('wolf', 1), e = arena([[hero('pip'), 5, 6], [s, 7, 6], [wolf, 7, 7]]);
+  expect(e.burnRange(s)).toEqual([0, 1]);
+  expect(e.burnRange(wolf)).toEqual([1, 6]);
+  wolf.weak = { fire: 3 };
+  expect(e.burnRange(wolf)).toEqual([4, 9]);
+  wolf.immune = ['fire'];
+  expect(e.burnRange(wolf)).toEqual([0, 0]);
+});
+
+test('an automated hero uses a clean fuse but never chooses to burn a friend with a match', () => {
+  const m = hero('maren'), pip = hero('pip'), w = foe('wolf'), e = arena([[m, 2, 8], [pip, 3, 7], [w, 10, 8]]);
+  e.slicken(Array.from({ length: 6 }, (_, i) => ({ x: i + 5, y: 8 })), 15, 'oil');
+  expect(decide(e, m)).toEqual({ action: 'match', target: { point: { x: 5, y: 8 } } });
+  pip.pos = { x: 6, y: 8 };
+  expect(decide(e, m).action).not.toBe('match');
 });

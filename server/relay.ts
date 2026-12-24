@@ -73,6 +73,7 @@ export function relay({ grace, pulse, silent } = TIMES) {
     if (!pathname.startsWith('/table/')) return next();
     const room = rooms.get(CODE.exec(pathname)?.[1] ?? '');
     if (!room) return reply(res, 404);
+    if (req.method === 'HEAD') return reply(res, room.size >= FULL ? 507 : 204);
     if (req.method === 'POST') return void write(req, res, room).catch(() => res.destroy());
     const who = searchParams.get('who');
     if (req.method === 'DELETE') { rooms.delete(pathname.slice(-6)); reply(res, 204); for (const r of room.readers.keys()) r.end(); return; }

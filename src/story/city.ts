@@ -130,6 +130,13 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
       await d.say(HOB, 'You! You’re alive! Well. You look well. The whole hill went soft, and there was a street behind the stables. Vane brought us through. She’s been very calm. I don’t like how calm she’s been.');
       await d.say(null, 'Across the road there’s a second crowd, with flashlights and garden tools. A woman in a quilted vest is holding a laminated sign.');
       await d.say(CAROL, 'This is a residential permit zone.');
+      if (w.has('minute-returned')) {
+        await d.say(null, 'You know the voice. So does the rest of the street. Somebody at the back says, “Carol, the children.”');
+        await d.say(CAROL, 'I’ve just had a call from my husband. He’s dead. So I take it you’ve come a long way. I’ve got six beds on my phone tree already. How many more?');
+      } else if (w.has('minute-kept')) {
+        await d.say(null, 'The woman’s looking at your pocket. You put a hand over it to quiet the ticking.');
+        await d.say(CAROL, 'I used to be able to hear that thing from the other end of the house.');
+      }
       const nettle = w.has('goblin-friends') && !w.dead('nettle');
       if (nettle) await d.say({ name: 'Nettle', look: DREG.look }, 'Oi! It’s you! This road’s got BEANS in it! And look, this carriage had four shiny hats on its feet, and nobody was even wearing them! Two silver each!');
       await d.meet(WARDENS);
@@ -141,13 +148,18 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
       await chorus(d, w, { maren: 'I know that voice. That’s what I sounded like.', brannoch: 'There’s a wee girl over there with a rake.', grukka: 'She’s hunting a pen of sheep, and she wants me to call it hunting.', pip: 'That lady’s only got a sign. She’s going up against longbows with a sign.', ilyrene: 'It’s the same sum. She’s only drawn a line around who counts.' });
       if (nettle) await d.say({ name: 'Nettle', look: DREG.look }, 'You can’t shoot THEM! They fought for OUR stairs! You can shoot them, but then YOU’VE got to do the stairs!');
       const c = await d.choose(VANE, 'You can help, or you can stand aside. I’d take it as a kindness if you did one of them quickly.', [
+        ...only(w.has('minute-returned'), { id: 'neighbors', text: '“Carol, start with the children. Vane, send two of yours with each family.”', why: 'Arthur’s call' }),
         { id: 'expose', text: 'Tell her Wardens what happened to the six.', check: { skill: 'intimidation', dc: w.has('vane-truth') ? 12 : 16 } },
         { id: 'talk', text: 'You counted to nineteen. Count again, and look at them this time.', check: { skill: 'diplomacy', dc: nettle ? 14 : 16 } },
         ...only(w.has('keys'), { id: 'keys', text: 'Hold up the Tollkeeper’s keys. “The old road’s open. Nobody has to pay for it.”', why: w.dead('keeper') ? 'You took them off him' : 'You relieved him' }),
         { id: 'stop', text: 'You’ll have to go through us.', tone: 'blood' }, { id: 'aside', text: 'Stand aside.' },
         ...only(cause(), { id: 'help', text: 'She’s right. Help her finish it.', why: 'Fill the train', tone: 'blood' as const }),
       ]);
-      const swayed = c.id === 'keys' || (!!c.passed && (await persuade(d, w, c.id)));
+      if (c.id === 'neighbors') {
+        await d.say(CAROL, 'I’ve got four on O Street if they don’t mind a dog. You with the bow, take the little one’s hand. Where’s your coat?');
+        await d.say(null, 'Somebody gives him a coat. By the time Vane finds her voice, half her archers have gone up the hill carrying children.');
+      }
+      const swayed = c.id === 'neighbors' || c.id === 'keys' || (!!c.passed && (await persuade(d, w, c.id)));
       if (swayed) {
         w.flag('street-peace'); w.judged({ maren: 2, brannoch: 2, pip: 1, fizzwick: 1, grukka: 1, ilyrene: 1 }); w.did('Nobody died on M Street.');
         await d.say(null, c.id === 'keys' ? 'The keys ring, just once, in the cold air. Every head on both sides of the street turns to look, as if they’d each heard their own front door.' : 'She takes the arrow off the string. It’s a small sound, and the whole street hears it.');
@@ -251,9 +263,19 @@ async function oath(d: Director, w: World) {
 }
 
 async function turnOn(d: Director, w: World, against: Mate[]) {
-  w.muster(w.beside.filter((m) => !against.includes(m)));
+  w.muster(w.beside.filter((m) => !against.includes(m)), w.teacher);
   await d.gather();
-  const { fallen } = await battle(d, w, against.map((m) => ({ id: m, build: w.grown(buildOf(m)) })));
+  const cast = against.map((m) => ({ id: m, build: w.grown(buildOf(m)) }));
+  await d.meet(cast);
+  const { fallen, living, falls, yielded } = await d.fight(cast, undefined, undefined, 'let-go');
+  w.fell(falls); w.board(living);
+  if (yielded) {
+    for (const m of against) { w.part(m, 'gone'); w.did(`You let ${firstName(m)} go after the fight.`); }
+    await d.say(null, 'It’s a little while ago. You see the first blow coming again. This time you stand aside.');
+    await d.say(null, `“I was hoping you’d do that,” says ${firstName(against[0]!)}. It takes you a moment to realize the shaking hands are theirs.`);
+    await d.gather();
+    return;
+  }
   for (const m of against) { const died = fallen.includes(buildOf(m).name); if (died) w.bury(m); w.part(m, died ? 'dead' : 'gone'); w.did(died ? `You killed ${firstName(m)}.` : `${firstName(m)} got away from you.`); }
   await d.say(null, 'It’s very quiet. Somebody’s bag has come open on the ground, and it’s all other people’s things: a doorknob, a red thread, a page with a word crossed out.');
   await d.gather();

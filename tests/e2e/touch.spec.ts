@@ -1,5 +1,12 @@
+import { positions } from '../../src/game/formation';
+import { SCENES } from '../../src/world/scenes';
+import { DRILLS, drillPlan } from '../../src/game/drills';
+import { board, clear, lineup, rider, stops } from '../../src/game/run';
+import { Timeline } from '../../src/game/timeline';
+import { SeededRng } from '../../src/rules/core';
+import { PREMADES, randomBuild, outfit, restyle, settle } from '../../src/rules/premades';
 import type { Page } from '@playwright/test';
-import { begin, enter, expect, open, openStory, tale, test } from './play';
+import { begin, enter, expect, open, openStory, saved, tale, test } from './play';
 
 /** Viewports in CSS pixels, browser bars already taken off. A Fold's width changes with its display size setting, so both ends are here. */
 const SCREENS = { 'cover, small text': [475, 660], 'cover, large text': [412, 570], 'cover on its side': [751, 390], 'unfolded upright': [704, 850], 'unfolded on its side': [933, 610], phone: [390, 660] } as const;
@@ -132,6 +139,7 @@ for (const [name, [width, height]] of Object.entries(SCREENS)) {
       await open(page);
       await page.getByRole('button', { name: /Begin the story/ }).tap();
       await expect(page.locator('.member')).toHaveCount(4);
+      await expect(page.locator('.member .opening')).toHaveCount(3);
       expect(await lost(page, '.party-screen .head')).toEqual([]);
       await page.goBack();
       await begin(page);
@@ -143,6 +151,7 @@ for (const [name, [width, height]] of Object.entries(SCREENS)) {
       const goal = await openSquare(page), start = await where(page, goal.id);
       await page.touchscreen.tap(goal.at.x, goal.at.y);
       await expect(page.locator('.tip .go')).toHaveText('Move here');
+      await expect(page.locator('.tip .budget')).toHaveText('1 action · 2 left');
       expect(await where(page, goal.id)).toEqual(start);
       expect(await lost(page, '.tip')).toEqual([]);
       await page.locator('.tip .go').tap();
@@ -154,11 +163,13 @@ for (const [name, [width, height]] of Object.entries(SCREENS)) {
 test.describe('on the cover screen', () => {
   test.use({ viewport: { width: 475, height: 660 } });
 
-  test('a second tap on the same square also commits', async ({ page }) => {
+  for (const width of [344, 412, 475]) test(`a second tap on the same square also commits at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: width === 412 ? 570 : 660 });
     await startFight(page);
     const goal = await openSquare(page);
     await page.touchscreen.tap(goal.at.x, goal.at.y);
     await expect(page.locator('.tip .go')).toBeVisible();
+    expect(await page.evaluate(p => document.elementFromPoint(p.x, p.y)?.tagName, goal.at)).toBe('CANVAS');
     await page.touchscreen.tap(goal.at.x, goal.at.y);
     await expect.poll(() => where(page, goal.id)).toEqual(goal.cell);
   });
@@ -248,6 +259,26 @@ test.describe('on the cover screen', () => {
     await expect(page.locator('.tip .go')).toContainText('Move, then');
     await expect(page.locator('.tip .odds')).toBeVisible();
     await expect(page.locator('.tip')).toContainText('feet first');
+    expect(await page.evaluate(p => document.elementFromPoint(p.x, p.y)?.tagName, at)).toBe('CANVAS');
+    await expect(page.locator('.tip .budget')).toHaveText('2 actions · 1 left');
+    for (const [width, height] of [[344, 660], [412, 570], [475, 660], [751, 390]] as const) {
+      await page.setViewportSize({ width, height });
+      const overlap = await page.locator('.tip').evaluate(el => {
+        const controls = el.querySelector('.commit')!.getBoundingClientRect();
+        return [...el.children].filter(c => !c.matches('.commit') && c.getBoundingClientRect().right > controls.left).map(x => x.textContent);
+      });
+      expect(overlap).toEqual([]);
+    }
+    await expect(page.locator('.tip .budget')).toBeVisible();
+    expect(await lost(page, '.tip')).toEqual([]);
+    await page.getByRole('button', { name: 'Cancel preview' }).tap();
+    await expect(page.locator('.tip')).not.toBeVisible();
+    expect(await page.evaluate(() => window.redline.battle!.line.answers)).toEqual([]);
+    await page.setViewportSize({ width: 475, height: 660 });
+    await settled(page);
+    const aim = await page.evaluate(id => window.redline.stage.screenOf(window.redline.battle!.e.get(id).pos), at.id);
+    await page.touchscreen.tap(aim.x, aim.y - 12);
+    await expect(page.locator('.tip .go')).toContainText('Move, then');
     await page.locator('.tip .go').tap();
     await expect.poll(() => page.evaluate(() => window.redline.battle!.line.answers.filter((a) => typeof a === 'object').map((a) => (a as { action: string }).action.split(':')[0]))).toEqual(['stride', 'strike']);
   });
@@ -334,6 +365,8 @@ test.describe('lessons', () => {
     await startFight(page);
     const lesson = page.locator('.lesson');
     await expect(lesson).toContainText('Tap a square');
+    await expect(lesson).toContainText('reaction');
+    await expect(lesson).toContainText('diamond');
     expect(await lost(page, '.lesson')).toEqual([]);
     const goal = await openSquare(page);
     await page.touchscreen.tap(goal.at.x, goal.at.y);
@@ -411,6 +444,7 @@ test.describe('on the cover screen', () => {
     const at = await spot(9, 7);
     await page.touchscreen.tap(at.x, at.y);
     await expect(page.locator('.tip .go')).toHaveText('Breathe Fire');
+    await expect(page.locator('.tip .budget')).toHaveText('2 actions · 1 left');
     await settled(page);
     expect((await spot(10, 8)).y).toBeLessThan((await page.locator('.tip').boundingBox())!.y);
   });
@@ -475,4 +509,1511 @@ test('a second swing at the same foe is one tap, and a third has to be asked for
   await expect.poll(swings).toBe(2);
   await expect(page.locator('.end:visible')).toBeVisible({ timeout: 20_000 });
   await expect(page.locator('.tip .go:visible')).toHaveCount(0);
+});
+
+test.describe('protect saved progress on the cover screen', () => {
+  test.use({ viewport: { width: 390, height: 660 } });
+
+  test('an import can be backed up, cancelled and confirmed by touch', async ({ page }) => {
+    await open(page);
+    await page.getByRole('button', { name: /^Settings/ }).tap();
+    const load = page.locator('input[type=file]');
+    await load.setInputFiles('docs/audit/motorman-before.json');
+    const dialog = page.getByRole('dialog', { name: 'Replace your save?' });
+    await expect(dialog).toContainText('stop 6');
+    const [backup] = await Promise.all([page.waitForEvent('download'), dialog.getByText('Download current save').tap()]);
+    expect(backup.suggestedFilename()).toBe('red-line-save.json');
+    await dialog.getByText('Cancel').tap();
+    await expect(dialog).toHaveCount(0);
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('redline.save.v1')!).run)).toBeFalsy();
+    await load.setInputFiles('docs/audit/motorman-before.json');
+    await dialog.getByText('Replace save', { exact: true }).tap();
+    await expect(page.getByRole('button', { name: /^Last Train.*stop 6/ })).toBeVisible();
+    expect(await page.evaluate(() => !!localStorage.getItem('redline.save.previous'))).toBe(true);
+  });
+
+  test('a full browser warns immediately, allows export and retries the save', async ({ page }) => {
+    await open(page);
+    await page.getByRole('button', { name: /^Settings/ }).tap();
+    await page.evaluate(() => {
+      for (let size = 4_000_000; size; size = Math.floor(size / 2)) {
+        try { for (let i = 0; ; i++) localStorage.setItem('fill-' + size + '-' + i, 'x'.repeat(size)); }
+        catch { /* Fill the remaining space with smaller entries. */ }
+      }
+    });
+    await page.getByText('Quick', { exact: true }).tap();
+    const warning = page.getByRole('alert');
+    await expect(warning).toContainText('couldn’t save');
+    const [file] = await Promise.all([page.waitForEvent('download'), warning.getByText('Download unsaved game').tap()]);
+    expect(file.suggestedFilename()).toBe('red-line-save.json');
+    await page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('fill-')).forEach(k => localStorage.removeItem(k)));
+    await warning.getByText('Retry saving').tap();
+    await expect(warning).toBeHidden();
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('redline.save.v1')!).settings.pace)).toBe(1.6);
+  });
+});
+
+test.describe('keeping edits and context on the cover', () => {
+  test.use({ viewport: { width: 475, height: 660 } });
+
+  test('party visits keep the Sandbox draft and update its budget', async ({ page }) => {
+    await enter(page);
+    await page.locator('[data-scene=tavern]').tap();
+    await page.locator('[data-goal=hold]').tap();
+    await page.locator('[data-foe=giant-rat]').tap();
+    const scroll = () => page.locator('.sandbox, .menagerie, .places').evaluateAll(xs => xs.map(x => [x.scrollTop, x.scrollLeft]));
+    await page.locator('.menagerie').evaluate(x => x.scrollTop = 150);
+    const before = await scroll();
+    await page.getByRole('button', { name: 'Party', exact: true }).tap();
+    await page.getByRole('button', { name: 'Dismiss' }).last().tap();
+    await page.getByRole('button', { name: 'Done' }).tap();
+    await expect(page.locator('.place.on')).toContainText('Copper Kettle');
+    await expect(page.locator('[data-goal=hold]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('.foes')).toContainText('Giant Rat ×3');
+    await expect(page.locator('.threat')).toContainText('party of 3');
+    await expect.poll(scroll).toEqual(before);
+    await page.getByRole('button', { name: 'Party', exact: true }).tap();
+    await page.goBack();
+    await expect(page.locator('.foes')).toContainText('Giant Rat ×3');
+  });
+
+  test('choosing again keeps a typed name and gear, and Forget has an undo', async ({ page }) => {
+    await open(page);
+    await page.getByRole('button', { name: /^Party/ }).tap();
+    await page.locator('[data-hero=maren]').getByRole('button', { name: 'Edit' }).tap();
+    const stop = (name: string) => page.locator('.stations').getByRole('button', { name, exact: true }).tap();
+    await stop('Appearance');
+    await page.getByLabel('Name', { exact: true }).fill('Tollgate');
+    await stop('Gear');
+    await page.locator('[data-pick=main-dagger]').tap();
+    await stop('Ancestry');
+    await page.locator('[data-pick=human]').tap();
+    await expect(page.locator('.sheet h2')).toHaveText('Tollgate');
+    await page.locator('[data-pick=dwarf]').tap();
+    await expect(page.locator('.sheet h2')).toHaveText('Tollgate');
+    await stop('Class');
+    await page.locator('[data-pick=fighter]').tap();
+    await stop('Gear');
+    await expect(page.locator('[data-pick=main-dagger]')).toHaveAttribute('aria-pressed', 'true');
+    await page.getByRole('button', { name: 'Join the party' }).tap();
+    await page.locator('[data-hero=maren]').getByRole('button', { name: 'Dismiss' }).tap();
+    await page.getByRole('button', { name: 'Choose a hero' }).tap();
+    await page.getByRole('button', { name: 'Forget', exact: true }).tap();
+    await expect(page.locator('[data-pick=maren]')).toContainText('Maren Holt');
+    await page.getByRole('button', { name: /Undo.*Tollgate/ }).tap();
+    await page.locator('[data-pick=maren]').tap();
+    await expect(page.locator('[data-hero=maren]')).toContainText('Tollgate');
+  });
+
+  test('the chair reply and recruitment survive a reload in the recap and notes', async ({ page }) => {
+    await open(page, 7, { notes: true });
+    await begin(page);
+    for (let i = 0; i < 3; i++) await page.locator('.dialogue .next').tap();
+    await page.getByRole('button', { name: /soldier drinking/ }).tap();
+    await page.locator('.dialogue .next').tap();
+    await page.locator('[data-choice=drink]').tap();
+    await expect(page.locator('.dialogue')).toContainText('Maren approves');
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+    await expect(page.locator('.dialogue')).toContainText('got a shield', { timeout: 30000 });
+    await page.getByRole('button', { name: 'The story so far' }).tap();
+    const recap = page.locator('.story-so-far');
+    await expect(recap).toContainText('chair was taken');
+    await expect(recap).toContainText('got a shield');
+    await expect(recap).toContainText('Maren joins you.');
+    await expect(recap).toContainText('Maren approves.');
+    await expect(recap).toContainText('Warden Vane');
+    await expect(recap.locator('[data-mate=maren]')).toHaveCount(1);
+    await recap.getByRole('button', { name: 'Close' }).tap();
+    await page.locator('.exit .jot').tap();
+    await page.getByLabel('Your note').fill('The chair');
+    await page.getByRole('button', { name: 'Keep it' }).tap();
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('redline.notes.v1')!)[0].picks)).toEqual(['I was about to ask if that chair was taken.']);
+  });
+
+  test('notes distinguish a Sandbox walk from the train platform', async ({ page }) => {
+    await open(page, 7, { notes: true });
+    const write = async (words: string) => {
+      await page.locator('.jot:visible').tap({ timeout: 10000 });
+      await page.getByLabel('Your note').fill(words);
+      await page.getByRole('button', { name: 'Keep it' }).tap();
+    };
+    await page.getByRole('button', { name: /^Sandbox/ }).tap();
+    await page.getByRole('button', { name: 'Walk around' }).tap();
+    await page.getByRole('button', { name: 'Start the fight' }).waitFor();
+    await write('Here');
+    const notes = () => page.evaluate(() => JSON.parse(localStorage.getItem('redline.notes.v1')!));
+    expect((await notes())[0]).toMatchObject({ where: 'Sandbox, Farragut North', doing: 'Walking around' });
+    await page.getByRole('button', { name: 'Back to setup' }).tap();
+    await page.getByRole('button', { name: 'Main menu' }).tap();
+    await page.getByRole('button', { name: /^Last Train/ }).tap();
+    await page.getByRole('button', { name: 'Leave it' }).tap();
+    await write('There');
+    expect((await notes())[1]).toMatchObject({ where: 'Last Train, Gallery Place', doing: 'Choosing a ticket' });
+  });
+});
+
+test.describe('solo encounters', () => {
+  test.use({ viewport: { width: 412, height: 570 } });
+  test('solo rolls explain unavailable tiers and tickets rate the actual fight', async ({ page }) => {
+    await open(page);
+    await page.getByRole('button', { name: /^Party/ }).tap();
+    for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Dismiss' }).last().tap();
+    await page.getByRole('button', { name: 'Done' }).tap();
+    await page.getByRole('button', { name: /^Sandbox/ }).tap();
+    await expect(page.locator('[data-roll=low]')).toBeDisabled();
+    await expect(page.locator('[data-roll=trivial]')).toBeDisabled();
+    await expect(page.locator('[data-roll=severe]')).toBeDisabled();
+    await expect(page.locator('.builder')).toContainText('Moderate is the easiest');
+    await page.locator('[data-scene]').first().tap();
+    await expect(page.locator('[data-roll=severe]')).toBeEnabled();
+    await page.locator('[data-roll=severe]').tap();
+    await expect(page.locator('.threat b')).toHaveText('Severe');
+    await page.locator('[data-roll=moderate]').tap();
+    await expect(page.locator('.threat b')).toHaveText('Moderate');
+    await expect(page.getByRole('button', { name: 'Fight', exact: true })).toBeEnabled();
+    await page.getByRole('button', { name: 'Main menu' }).tap();
+    await page.getByRole('button', { name: /^Last Train/ }).tap();
+    await page.getByRole('button', { name: 'Leave it' }).tap();
+    await expect(page.locator('.terms strong')).toHaveText(['Moderate', 'Moderate']);
+    await expect(page.locator('.ticket .prize').first()).toContainText('vending machine');
+  });
+});
+
+test.describe('an older ticket', () => {
+  test.use({ viewport: { width: 412, height: 570 } });
+  test('a rider can leave an unusable find behind and finish choosing a stop', async ({ page }) => {
+    await open(page);
+    await page.getByRole('button', { name: /^Last Train/ }).tap();
+    await page.getByRole('button', { name: 'Leave it' }).tap();
+    await expect(page.locator('.ticket')).toHaveCount(2);
+    await page.evaluate(() => {
+      const key = 'redline.save.v1', s = JSON.parse(localStorage.getItem(key)!);
+      s.run.riders = [s.run.riders[1]];
+      s.run.found = 'kit';
+      localStorage.setItem(key, JSON.stringify(s));
+    });
+    await page.reload();
+    await page.getByRole('button', { name: /^Last Train/ }).tap();
+    await expect(page.locator('.find')).toContainText('First Aid Kit');
+    await page.getByRole('button', { name: 'Leave it', exact: true }).tap({ timeout: 5000 });
+    await expect(page.locator('.ticket')).toHaveCount(2);
+    await expect(page.locator('.seat .found')).toHaveCount(0);
+    await page.reload();
+    await page.getByRole('button', { name: /^Last Train/ }).tap();
+    await expect(page.locator('.ticket')).toHaveCount(2);
+  });
+});
+
+test.describe('the field medic', () => {
+  test.use({ viewport: { width: 412, height: 570 } });
+  test('Brannoch can put away his shield and tend a wound by touch', async ({ page }) => {
+    await startFight(page);
+    await expect(page.locator('.whose')).toContainText('Brannoch');
+    await page.evaluate(() => { window.redline.battle!.e.active!.hp -= 4; });
+    await page.getByRole('tab', { name: 'Gear' }).tap();
+    await page.locator('[data-action=swap]').tap({ timeout: 5000 });
+    await expect.poll(() => page.evaluate(() => window.redline.battle!.e.active!.freeHand)).toBe(true);
+    await page.getByRole('tab', { name: 'Skills' }).tap();
+    await page.locator('[data-action=battle-medicine]').tap();
+    await expect(page.locator('.tip')).toContainText('Battle Medicine');
+    await page.locator('.party-rail .hero').nth(2).tap();
+    await page.locator('.tip .go').tap();
+    await expect.poll(() => page.evaluate(() => window.redline.battle!.e.get('brannoch').used.has('battle-medicine'))).toBe(true);
+  });
+});
+
+test('a lost graphics context offers a touch recovery without losing the save', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 660 });
+  await open(page, 7, { quality: 'high' });
+  await begin(page);
+  await expect(page.locator('.dialogue')).toBeVisible();
+  await page.evaluate(() => {
+    const context = window.redline.stage.renderer.getContext();
+    const loss = context.getExtension('WEBGL_lose_context');
+    if (!loss) throw Error('This Chrome cannot exercise WebGL context recovery');
+    loss.loseContext();
+  });
+  const recovery = page.getByRole('dialog', { name: 'Graphics interrupted' });
+  await expect(recovery).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(recovery).toBeVisible();
+  const copy = page.waitForEvent('download');
+  await recovery.getByRole('button', { name: 'Download a copy' }).tap();
+  expect((await copy).suggestedFilename()).toBe('red-line-save.json');
+  await Promise.all([
+    page.waitForEvent('domcontentloaded'),
+    recovery.getByText('Reload with simple graphics').tap(),
+  ]);
+  await expect(page.getByRole('button', { name: /^Continue/ })).toBeVisible();
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('redline.save.v1')!).settings.quality)).toBe('low');
+});
+
+test('narrow battle controls show all vitals and leave room for actions across resizes', async ({ page }) => {
+  await page.setViewportSize({ width: 344, height: 882 });
+  await startFight(page);
+  const collisions = () => page.evaluate(() => {
+    const spill = [...document.querySelectorAll<HTMLElement>('.party-rail .hp, .whose b, .left, .hero')].filter(el => {
+      const r = el.getBoundingClientRect();
+      return !r.width || r.right > innerWidth || el.scrollWidth > el.clientWidth + 1;
+    }).map(el => el.textContent);
+    const actions = document.querySelector('.left')!.getBoundingClientRect();
+    for (const next of document.querySelectorAll('.luck button, .bar-top .row button')) {
+      const r = next.getBoundingClientRect();
+      if (actions.right > r.left && actions.bottom > r.top && actions.top < r.bottom) spill.push(next.textContent);
+    }
+    return spill;
+  });
+  for (const [width, height] of [[344, 882], [360, 800], [882, 344], [704, 850], [344, 882]] as const) {
+    await page.setViewportSize({ width, height });
+    await expect.poll(collisions).toEqual([]);
+    expect(await lost(page, '.party-rail')).toEqual([]);
+  }
+  await page.getByRole('button', { name: 'Reaction ready' }).tap();
+  await expect(page.locator('.tip')).toContainText('One quick response');
+  await page.locator('.luck button').tap();
+  await expect(page.locator('.tip .budget')).toContainText('0 actions');
+  await page.getByRole('button', { name: 'Use it' }).tap();
+  // The bar disappears during the Hero Point animation, then returns without the spent point.
+  await expect(page.locator('.bar:not(:has(.luck button)) .left')).toBeVisible();
+  await expect.poll(collisions).toEqual([]);
+  const log = page.getByRole('button', { name: 'Combat log' });
+  await expect(log).toBeVisible();
+  await log.tap();
+  await expect(log).toHaveAttribute('aria-expanded', 'true');
+  await log.press('Enter');
+  await expect(log).toHaveAttribute('aria-expanded', 'false');
+  await page.locator('.line button').first().tap();
+  await expect(page.locator('.dossier h2')).toHaveText('Brannoch Emberhand');
+  await page.getByRole('button', { name: 'Close', exact: true }).tap();
+  await settled(page);
+  const pointer = page.locator('.pointer:visible').first();
+  expect(await lost(page, '.stage-overlay')).toEqual([]);
+  await expect(pointer).toHaveAccessibleName(/Show (Giant Rat|Rush-Hour Dead|Zombie Shambler)/);
+  await pointer.tap({ timeout: 5000 });
+});
+
+test.describe('the Night Window', () => {
+  test.use({ viewport: { width: 412, height: 570 } });
+  test('find the clues, sign the claim and call M Street by touch', async ({ page }) => {
+    test.setTimeout(120_000);
+    await openStory(page, 'window', tale([]));
+    const talk = page.locator('.dialogue:visible');
+    const tap = async (text: string) => talk.getByRole('button', { name: new RegExp(text) }).tap();
+    await tap('Continue');
+    await tap('Look around');
+    for (const [label, clue] of [['Red lunch tin', 'Two rings'], ['Blue telephone', '10¢'], ['Drawer W', 'DESCRIPTION']] as const) {
+      await page.locator('.marker', { hasText: label }).tap();
+      await expect(talk).toContainText(clue);
+      await tap('Continue');
+      await expect(page.locator('.marker', { hasText: label })).toHaveCount(0);
+    }
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+    await expect(page.locator('.marker')).toHaveCount(1);
+    await page.locator('.marker', { hasText: 'Ring for service' }).tap();
+    for (let i = 0; i < 5; i++) await tap('Continue');
+    await tap('Sign for Carol');
+    await tap('her signature');
+    await expect(talk).toContainText('part-time work');
+    for (let i = 0; i < 3; i++) await tap('Continue');
+    await expect(talk).toContainText('Carol Whitlock');
+  });
+
+  test('Carol can take the children off M Street without a fight', async ({ page }) => {
+    await openStory(page, 'street', tale([], w => w.flag('minute-returned')));
+    const talk = page.locator('.dialogue:visible');
+    await expect(talk).toBeVisible();
+    const next = talk.getByRole('button', { name: 'Continue' });
+    const call = talk.getByRole('button', { name: /Carol, start with the children/ });
+    for (let i = 0; i < 20; i++) {
+      await next.or(call).waitFor();
+      if (await call.isVisible()) break;
+      await next.tap();
+    }
+    await call.tap();
+    await expect(talk).toContainText('O Street');
+  });
+
+  test('the borrowed minute can be wound and replayed from Gear', async ({ page }) => {
+    await startFight(page);
+    await page.evaluate(() => {
+      const k = 'redline.save.v1', s = JSON.parse(localStorage.getItem(k)!);
+      const hero = s.fights.sandbox.plan.party.find((r: { build: { id: string } }) => r.build.id === 'brannoch');
+      hero.boons = ['minute'];
+      localStorage.setItem(k, JSON.stringify(s));
+    });
+    const resume = async () => {
+      await page.reload();
+      await page.getByRole('button', { name: /Back to the fight/ }).tap();
+      await expect(page.locator('.whose')).toContainText('Brannoch');
+    };
+    await resume();
+    const gear = page.getByRole('tab', { name: 'Gear' });
+    const status = () => page.evaluate(() => {
+      const b = window.redline.battle!.e.get('brannoch');
+      return [b.turn.actions, b.heroPoints, b.used.has('borrowed-minute')];
+    });
+    for (const actions of [2, 1]) {
+      await gear.tap();
+      await page.locator('[data-action=swap]').tap();
+      await expect.poll(status).toEqual([actions, 1, false]);
+    }
+    await gear.tap();
+    await page.locator('[data-action=borrowed-minute]').tap();
+    await expect.poll(status).toEqual([2, 0, true]);
+    await resume();
+    expect(await status()).toEqual([2, 0, true]);
+  });
+});
+
+test('a defeated hero can let their friends go alive and keep that choice after reload', async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.setViewportSize({ width: 412, height: 570 });
+  await openStory(page, 'street', tale(['maren', 'pip'], w => w.flag('seats')), 11, { challenge: 'hard' });
+  const talk = page.locator('.dialogue:visible');
+  const next = async () => {
+    const choices = talk.locator('[data-choice=aside], [data-choice=stop]');
+    const stand = talk.locator('[data-choice=aside]');
+    await (await stand.count() ? stand : await choices.count() ? choices.first() : talk.locator('.choices button').first()).tap();
+  };
+  for (let i = 0; i < 35; i++) {
+    await page.locator('.dialogue:visible, .end:visible, .modal:visible').first().waitFor();
+    if (await page.locator('.modal:visible').count()) break;
+    if (await talk.count()) await next();
+    else { await page.locator('.end:visible').tap(); await page.waitForTimeout(400); }
+  }
+  await page.getByRole('button', { name: 'Let them go alive' }).tap({ timeout: 10_000 });
+  await expect(talk).toContainText('stand aside');
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(talk).toContainText('stand aside');
+  await next();
+  await next();
+  await expect(talk).toContainText('Down the hill');
+  const { tale: t } = await saved(page);
+  expect(t.bonds.maren.standing).toBe('gone');
+  expect(t.bonds.pip.standing).toBe('gone');
+  expect(t.slain).toEqual([]);
+  expect(t.falls).toBe(1);
+  expect(t.aboard).toBe(6);
+});
+
+test('tapping an object itself works as well as its label', async ({ page }) => {
+  await page.setViewportSize({ width: 704, height: 850 });
+  await openStory(page, 'window', tale([]));
+  await page.getByRole('button', { name: 'Continue', exact: true }).tap();
+  await page.getByRole('button', { name: /Look around/ }).tap();
+  await expect(page.locator('.marker')).toHaveCount(4);
+  const at = await page.evaluate(async () => {
+    const { stage } = window.redline, tin = { x: 5, y: 6 };
+    stage.look(tin, true);
+    await new Promise(r => setTimeout(r, 700));
+    return stage.screenOf(tin);
+  });
+  expect(await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.tagName, at)).toBe('CANVAS');
+  await page.touchscreen.tap(at.x, at.y);
+  await expect(page.locator('.dialogue:visible')).toContainText('dented red tin', { timeout: 8000 });
+});
+
+function trainDue() {
+  const t = new Timeline({
+    scene: 'metro', time: 'night', seed: 9,
+    party: ['maren', 'ilyrene', 'pip', 'brannoch'].map((id, i) => ({
+      build: PREMADES.find(b => b.id === id)!, at: { x: Math.min(i + 1, 3), y: [6, 6, 8, 9][i]! },
+      state: id === 'brannoch' ? { hp: 3, items: { 'healing-potion': 1 } } : {},
+    })),
+    foes: [{ id: 'wight', name: 'The Motorman', hp: 500, feats: ['conducts'], at: { x: 21, y: 5 } }],
+  });
+  while (!('winner' in t.step) && t.e.round <= 3) {
+    if ('event' in t.step) { t.proceed(); continue; }
+    const ask = t.step.ask;
+    if (t.e.express !== null && ask.kind === 'turn' && ask.id === 'brannoch') return t.save();
+    t.answer(ask.kind === 'turn' ? { action: 'end' } : false);
+  }
+  throw new Error('No train called');
+}
+
+test('the Move and Gear tabs point to a rescue and a potion while the express is due', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 570 });
+  await open(page);
+  await page.evaluate(fight => {
+    const k = 'redline.save.v1', s = JSON.parse(localStorage.getItem(k)!);
+    s.fights = { sandbox: fight };
+    localStorage.setItem(k, JSON.stringify(s));
+  }, trainDue());
+  const resume = async () => {
+    await page.reload();
+    await page.getByRole('button', { name: /Back to the fight/ }).tap();
+    await expect(page.locator('.whose')).toContainText('Brannoch');
+  };
+  await resume();
+  const pip = page.locator('.party-rail .hero', { hasText: 'Pip' });
+  const move = page.getByRole('tab', { name: 'Move' }), gear = page.getByRole('tab', { name: 'Gear' });
+  await expect(pip).toHaveClass(/in-lane/);
+  await expect(move).toHaveAttribute('title', /Pull Clear/);
+  await expect(gear).toHaveAttribute('title', /Healing Potion/);
+  await move.tap();
+  await page.locator('[data-action=pull-clear]').tap();
+  await pip.tap();
+  await expect(page.locator('.tip')).toContainText('to safety');
+  await page.locator('.tip .go').tap();
+  await expect(pip).not.toHaveClass(/in-lane/);
+  await expect(move).not.toHaveAttribute('title', /Pull Clear/);
+  await gear.tap();
+  await page.locator('[data-action="item:healing-potion"]').tap();
+  await page.locator('.party-rail .here').tap();
+  await page.locator('.tip .go').tap();
+  await expect(gear).not.toHaveAttribute('title', /Healing Potion/);
+  await expect.poll(() => page.evaluate(() => window.redline.battle!.e.get('brannoch').hp)).toBeGreaterThan(3);
+  await resume();
+  await expect(pip).not.toHaveClass(/in-lane/);
+  expect(await page.evaluate(() => window.redline.battle!.e.get('brannoch').turn.actions)).toBe(1);
+});
+
+test('the retirement card marks a single tappable ticket on the cover screen', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 570 });
+  await open(page);
+  const run = board(PREMADES.slice(0, 4), 32, null, false, 'easy');
+  run.cleared = 1;
+  run.aboard = null;
+  const signer = stops(run).find(s => s.signer)!.signer!;
+  await page.evaluate(r => {
+    const k = 'redline.save.v1', s = JSON.parse(localStorage.getItem(k)!);
+    s.run = r;
+    localStorage.setItem(k, JSON.stringify(s));
+  }, run);
+  await page.reload();
+  await page.getByRole('button', { name: /^Last Train/ }).tap();
+  await expect(page.locator('.retirement')).toContainText('0 of 3 signed');
+  await expect(page.locator('.signer')).toHaveText('Signature · ' + signer.name);
+  await page.locator('.ticket', { has: page.locator('.signer') }).tap();
+  await expect(page.locator('.end:visible')).toBeVisible();
+  await expect(page.locator('.end')).toBeEnabled();
+});
+
+test('give the retirement card by touch, keep the Motorman alive and record the ending once', async ({ page }) => {
+  await page.setViewportSize({ width: 704, height: 850 });
+  await open(page);
+  const run = board([PREMADES[0]!], 9, null, false, 'easy');
+  run.cleared = 5;
+  run.signatures = [1, 2, 4];
+  run.aboard = null;
+  const { goal, foes } = lineup(stops(run)[0]!);
+  const t = new Timeline({ scene: 'metro', time: 'night', seed: 7, challenge: 'easy', goal,
+    party: [{ build: run.riders[0]!.build, at: { x: 3, y: 6 } }],
+    foes: [{ ...foes[0]!, at: { x: 4, y: 6 } }] });
+  while (!('winner' in t.step)) {
+    if ('event' in t.step) { t.proceed(); continue; }
+    if (t.step.ask.kind === 'turn' && t.e.express !== null) break;
+    t.answer(t.step.ask.kind === 'turn' ? { action: 'end' } : true);
+  }
+  run.at = 0;
+  await page.evaluate(({ run, fight }) => {
+    const k = 'redline.save.v1', s = JSON.parse(localStorage.getItem(k)!);
+    s.run = run; s.fights = { run: fight };
+    localStorage.setItem(k, JSON.stringify(s));
+  }, { run, fight: t.save() });
+  await page.reload();
+  await page.getByRole('button', { name: /^Last Train/ }).tap();
+  const gear = page.getByRole('tab', { name: 'Gear' });
+  await expect(gear).toHaveAttribute('title', 'Give the card');
+  await gear.tap();
+  await page.locator('[data-action=give-card]').tap();
+  await page.getByRole('button', { name: 'The Motorman', exact: true }).tap();
+  await expect(page.locator('.tip')).toContainText('He retires');
+  await page.locator('.tip .go').tap();
+  await expect(page.locator('.dialogue')).toContainText('forgotten');
+  for (let i = 0; i < 4; i++) await page.getByRole('button', { name: 'Continue' }).tap();
+  await expect(page.locator('.modal')).toContainText('including the driver');
+  await page.reload();
+  await page.getByRole('button', { name: /^Last Train/ }).tap();
+  await expect(page.locator('.logbook li')).toHaveCount(1);
+  await expect(page.locator('.logbook li')).toContainText('Motorman retired');
+});
+
+test.describe('Night School', () => {
+  test.use({ viewport: { width: 412, height: 570 } });
+  for (const id of ['cellar', 'parcel', 'river', 'lamps', 'oil', 'express']) {
+    test('open and replay ' + id + ' without losing the Sandbox draft', async ({ page }) => {
+      await enter(page);
+      const tap = (name: string) => page.getByRole('button', { name, exact: true }).tap();
+      await page.locator('[data-scene=mall]').tap();
+      await tap('Practice');
+      await expect(page.getByRole('heading', { name: 'Night School' })).toBeVisible();
+      await expect(page.locator('[data-drill=' + id + ']')).toContainText('For a star');
+      await page.locator('[data-drill=' + id + ']').tap();
+      const ready = () => expect(page.locator('.end:visible')).toBeVisible({ timeout: 60_000 });
+      await ready();
+      const savedPlan = () => page.evaluate(() => window.redline.battle!.line.plan);
+      const plan = await savedPlan();
+      expect(plan.drill).toBe(id);
+      await page.locator('.end').tap();
+      await expect.poll(() => page.evaluate(() => window.redline.battle!.line.answers.length)).toBeGreaterThan(0);
+      await ready();
+      await page.locator('.track').getByRole('button', { name: /^Leave/ }).tap();
+      await expect(page.locator('.modal')).toContainText(DRILLS.find(d => d.id === id)!.extra);
+      await tap('Retry same opening');
+      await expect.poll(() => page.evaluate(() => window.redline.battle?.line.answers.length)).toBe(0);
+      await ready();
+      expect(await savedPlan()).toEqual(plan);
+      await page.locator('.track').getByRole('button', { name: /^Leave/ }).tap();
+      await tap('Save and leave');
+      await expect(page.locator('[data-scene=mall]')).toHaveAttribute('aria-pressed', 'true');
+      await tap('Practice');
+      await expect(page.locator('.syllabus')).toContainText('0 of 6 cleared');
+      await page.locator('[data-drill=cellar]').tap();
+      await tap('Never mind');
+      await tap('Back to setup');
+      await expect(page.locator('[data-scene=mall]')).toHaveAttribute('aria-pressed', 'true');
+    });
+  }
+});
+
+test('the three Heal buttons explain their reach and cost on the cover screen', async ({ page }) => {
+  await page.setViewportSize({ width: 344, height: 570 });
+  await startFight(page);
+  await page.getByRole('tab', { name: 'Magic' }).tap();
+  const forms = page.locator('[data-action^="cast:heal:"]');
+  for (const [i, name] of ['Touch', '30 ft', 'All'].entries()) {
+    const form = forms.nth(i);
+    await expect(form).toHaveText(new RegExp(name));
+    await expect(form).toHaveAccessibleName(new RegExp('Heal.*' + name + '.*' + (i + 1) + ' action'));
+    await form.scrollIntoViewIfNeeded();
+    expect(await form.evaluate(b => b.scrollWidth <= b.clientWidth + 1)).toBe(true);
+  }
+  await expect(page.locator('.forms', { has: forms.first() })).toContainText('+8 HP');
+});
+
+test.describe('Dead Letters', () => {
+  test.use({ viewport: { width: 412, height: 570 } });
+  async function advance(page: Page, until: string, select = true) {
+    const next = page.locator('.dialogue:visible button', { hasText: 'Continue' });
+    const target = page.getByRole('button', { name: new RegExp(until) });
+    for (let i = 0; i < 70; i++) {
+      await next.or(target).first().waitFor();
+      if (await target.isVisible()) { if (select) await target.tap(); return; }
+      await next.tap();
+    }
+    throw new Error('Never reached ' + until);
+  }
+
+  for (const send of [true, false]) test(`a hand for the last car, ${send ? 'sign the tag' : 'keep your name'}`, async ({ page }) => {
+    const start = tale(['maren', 'brannoch', 'pip'], w => {
+      for (const key of ['minute-returned', 'night-mail', 'sent-knight', 'hands']) w.flag(key);
+      for (const m of w.mates) w.regard(m, 4);
+      w.bond('brannoch').heart = 'together';
+    });
+    await openStory(page, 'doors', start, 7, { largeText: true });
+    await advance(page, 'Ask Rita');
+    await advance(page, 'Send me', false);
+    const post = page.locator('[data-choice=post]');
+    await expect(post).toContainText('Even Brannoch');
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+    await expect(post).toBeVisible();
+    await page.locator(send ? '[data-choice=post]' : '[data-choice=stay-here]').tap();
+    await advance(page, 'Read your letter');
+    const mail = page.locator('.depot article');
+    await expect(mail).toContainText('To Tam Ashby');
+    await expect(mail).toContainText(send ? 'No Return Address' : 'Hold the Door');
+    expect((await saved(page)).endings).toEqual([send ? 'forward' : 'open']);
+    if (send) {
+      await page.locator('[data-letter="forward"]').tap();
+      await expect(mail).toContainText('side of the pencil');
+    } else {
+      await page.getByRole('button', { name: 'Clue for sealed letter 9' }).tap();
+      await expect(mail).toContainText('Eckington Yard');
+      await expect(mail).not.toContainText('No Return Address');
+    }
+  });
+  test('the final choice posts a letter, other envelopes are sealed and a reload keeps the name', async ({ page }) => {
+    await openStory(page, 'doors', tale([]));
+    await advance(page, 'Tear out the lever');
+    await advance(page, 'Read your letter');
+    const paper = page.locator('.depot article');
+    await expect(paper).toContainText('To Tam Ashby');
+    await expect(paper).toContainText('Maintenance, night crew');
+    await expect(page.locator('.depot')).not.toContainText('The Dean’s Lecture');
+    await expect(page.locator('.depot')).not.toContainText('Osric Vell');
+    await page.getByRole('button', { name: 'Clue for sealed letter 6' }).tap();
+    await expect(paper).toContainText('Osric Vell');
+    await expect(paper).not.toContainText('visiting faculty');
+    await page.getByRole('button', { name: 'Lights Out' }).tap();
+    await expect(paper).toContainText('NIGHTLIGHT');
+    await page.getByRole('button', { name: 'Main menu' }).tap();
+    await page.reload();
+    await page.getByRole('button', { name: 'Dead Letters' }).tap();
+    await expect(paper).toContainText('To Tam Ashby');
+    expect((await saved(page)).endings).toEqual(['dark']);
+  });
+
+  test('the collection fits folded and unfolded and an older save can read all eight letters', async ({ page }) => {
+    await open(page, 7, { notes: true });
+    const names = ['nonstop', 'exchange', 'relieved', 'open', 'terminus', 'dean', 'seated', 'dark'];
+    await page.evaluate(endings => {
+      const k = 'redline.save.v1', s = JSON.parse(localStorage.getItem(k)!);
+      localStorage.setItem(k, JSON.stringify({ ...s, endings }));
+    }, names);
+    await page.reload();
+    for (const [width, height] of Object.values(SCREENS)) {
+      await page.setViewportSize({ width, height });
+      await expect(page.getByRole('button', { name: 'Dead Letters' })).toBeInViewport();
+      expect(await lost(page, '.title')).toEqual([]);
+    }
+    await page.getByRole('button', { name: 'Dead Letters' }).tap();
+    for (const id of names) {
+      await page.locator('[data-letter=' + id + ']').tap();
+      await expect(page.locator('.depot article')).toHaveAttribute('data-open', id);
+      await expect(page.locator('.depot article')).toContainText('To the passenger');
+    }
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('button', { name: 'Dead Letters' })).toBeVisible();
+  });
+});
+
+test('find a signal, move next to it and turn it green with Gear on a foldable', async ({ page }) => {
+  await page.setViewportSize({ width: 704, height: 850 });
+  await enter(page);
+  await page.locator('[data-goal=signal]').tap();
+  await page.getByRole('button', { name: 'Fight', exact: true }).tap();
+  await expect(page.locator('.end:visible')).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator('.lesson')).toContainText('Two green lights');
+  await page.getByRole('button', { name: 'Got it' }).tap();
+  const find = page.getByRole('button', { name: 'Find a signal, 0 of 2 lit' });
+  await find.tap();
+  await settled(page);
+  const from = await page.evaluate(() => window.redline.stage.screenOf(window.redline.battle!.e.signals[0]!.at));
+  await find.tap();
+  await settled(page);
+  const later = await page.evaluate(() => window.redline.stage.screenOf(window.redline.battle!.e.signals[0]!.at));
+  expect(Math.hypot(from.x - later.x, from.y - later.y)).toBeGreaterThan(40);
+  await find.tap();
+  await settled(page);
+  const at = await page.evaluate(() => {
+    const { stage, battle } = window.redline, e = battle!.e, c = e.active!;
+    const walk = [...e.walks(c, e.speed(c)).values()].filter(w => e.nearbySignal(w.path.at(-1)!) === e.signals[0]).sort((a,b) => a.cost - b.cost)[0];
+    return walk && stage.screenOf(walk.path.at(-1)!);
+  });
+  expect(at).toBeTruthy();
+  await page.getByRole('tab', { name: 'Move' }).tap();
+  await page.locator('[data-action=stride]').tap();
+  await page.touchscreen.tap(at!.x, at!.y);
+  await page.locator('.tip .go').tap({ timeout: 4000 });
+  const gear = page.getByRole('tab', { name: 'Gear' });
+  await expect(gear).toHaveAttribute('title', 'Light signal');
+  await gear.tap();
+  await page.locator('[data-action=light-signal]').tap();
+  await expect(page.locator('.find-signal')).toContainText('1/2 lit');
+  await page.reload();
+  await page.getByRole('button', { name: /^Back to the fight/ }).tap();
+  await expect(page.locator('.find-signal')).toContainText('1/2 lit');
+  expect(await page.evaluate(() => window.redline.battle!.e.signals.map(s => s.lit))).toEqual([true, false]);
+});
+
+for (const [route, reply, result] of [['countersign', 'send-on', 'five legs'], ['show-receipt', 'send-knight', 'stamp for the extra weight'], ['show-receipt', 'send-button', 'when I was seven'], ['walk-away', '', 'starts tapping']] as const) {
+  test(`Eckington Yard by touch · ${reply || route}`, async ({ page }) => {
+    test.setTimeout(90_000);
+    await page.setViewportSize({ width: 412, height: 570 });
+    const told = tale(['maren', 'brannoch', 'ilyrene', 'grukka', 'pip'], w => w.flag('minute-returned'));
+    if (route === 'countersign') told.you = deliveryHero();
+    await openStory(page, 'local', told);
+    const talk = page.locator('.dialogue:visible');
+    const pick = async (id: string) => {
+      const target = talk.locator(`[data-choice="${id}"]`);
+      for (let i = 0; i < 14; i++) {
+        const next = talk.locator('button.next');
+        await next.or(target).first().waitFor();
+        if (await target.count()) { await target.tap(); return; }
+        await next.tap();
+      }
+      throw new Error(`Could not reach ${id}`);
+    };
+    await pick('yard');
+    await pick(route);
+    if (reply) await pick(reply);
+    await expect(talk).toContainText(result);
+  });
+}
+
+test('all nine camp destinations stay clear of the menu while folding and the exit shows where you are walking', async ({ page }) => {
+  test.setTimeout(110_000);
+  await page.setViewportSize({ width: 568, height: 320 });
+  await openStory(page, 'siding', tale(['maren', 'brannoch', 'pip', 'grukka', 'fizzwick', 'ilyrene'], w => w.flag('vell-spared')), 7, { pace: 1 });
+  const talk = page.locator('.dialogue:visible');
+  await talk.waitFor();
+  while (await talk.count()) { await talk.locator('button').first().tap(); await page.waitForTimeout(80); }
+  await expect(page.locator('.marker')).toHaveCount(9);
+  for (const [width, height] of [[568, 320], [320, 470], [751, 390], [412, 570], [704, 850]] as const) {
+    await page.setViewportSize({ width, height });
+    await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    const obscured = await page.locator('.marker').evaluateAll(ms => ms.flatMap(m => {
+      const r = m.getBoundingClientRect();
+      for (const x of [r.left + 6, r.right - 6]) for (const y of [r.top + 6, r.bottom - 6]) {
+        if (document.elementFromPoint(x, y)?.closest('.marker') !== m) return [m.textContent];
+      }
+      return [];
+    }));
+    expect.soft(obscured, String(width)).toEqual([]);
+  }
+  const rest = page.locator('.marker', { hasText: 'Lie down' });
+  await expect(rest).toHaveAttribute('data-purpose', 'exit');
+  await rest.tap();
+  await expect(rest).toHaveAttribute('aria-current', 'location');
+  await expect(talk).toContainText('still up');
+});
+
+test('the journal lists the people who would help at the doors, including the night mail', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 570 });
+  await openStory(page, 'siding-3', tale(['maren', 'pip', 'grukka', 'fizzwick'], w => {
+    w.regard('maren', 4); w.flag('riders-saved'); w.flag('denise-trusts'); w.flag('night-mail');
+    w.flag('hands'); w.flag('song'); w.flag('seats'); w.flag('vell-relief'); w.flag('vell-spared');
+  }));
+  await page.getByRole('button', { name: 'The story so far' }).tap();
+  const notes = page.getByRole('region', { name: 'At the doors' });
+  await expect(notes).toContainText('Maren, Denise, Ray, Rita Bell');
+  await expect(notes).toContainText('Bring Fizzwick');
+  await expect(notes).toContainText('Vell');
+  expect(await notes.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await page.getByRole('button', { name: 'Close' }).tap();
+  await expect(page.locator('.dialogue')).toBeVisible();
+});
+
+test('Guard Ally survives a reload, asks the shield bearer and dents the right shield', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 570 });
+  await open(page, 3, { reactions: 'ask' });
+  const fight = new Timeline({
+    scene: 'metro', time: 'night', seed: 3,
+    party: ['maren', 'pip'].map((id, i) => ({ build: PREMADES.find(b => b.id === id)!, at: { x: 4 + i, y: 6 } })),
+    foes: [{ id: 'orc-scrapper', at: { x: 6, y: 6 } }],
+  });
+  await page.evaluate(f => {
+    const k = 'redline.save.v1', s = JSON.parse(localStorage.getItem(k)!);
+    s.fights = { sandbox: f };
+    localStorage.setItem(k, JSON.stringify(s));
+  }, fight.save());
+  const resume = async () => {
+    await page.reload();
+    await page.getByRole('button', { name: /Back to the fight/ }).tap();
+    await expect(page.locator('.whose')).toContainText('Maren');
+  };
+  await resume();
+  await page.getByRole('tab', { name: 'Gear' }).tap();
+  await page.locator('[data-action=guard-ally]').tap();
+  await page.locator('.party-rail .hero', { hasText: 'Pip' }).tap();
+  await page.locator('.tip .go').tap();
+  const guard = page.locator('.party-rail .hero', { hasText: 'Maren' });
+  await expect(guard).toHaveAccessibleName(/Guarding Pip/);
+  await resume();
+  await expect(guard).toHaveAccessibleName(/Guarding Pip/);
+  await page.locator('.end').tap();
+  const block = page.getByRole('button', { name: /Use Guard Ally/ });
+  await expect(block).toBeInViewport({ ratio: 1 });
+  await expect(page.getByText(/Block 5 of 6 damage to Pip/)).toBeVisible();
+  await block.tap();
+  await expect.poll(() => page.evaluate(() => window.redline.battle?.e.get('maren').shield?.hp)).toBe(19);
+  await expect(guard).not.toHaveAccessibleName(/Guarding Pip/);
+});
+
+test('a fallen friend shows the actual recovery check and First Aid leaves them stable after reload', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 570 });
+  await open(page, 12);
+  const fight = new Timeline({
+    scene: 'metro', time: 'night', seed: 12,
+    party: [
+      { build: PREMADES.find(b => b.id === 'ilyrene')!, at: { x: 4, y: 6 }, state: { items: {} } },
+      { build: PREMADES.find(b => b.id === 'maren')!, at: { x: 5, y: 6 }, state: { hp: 1 } },
+    ],
+    foes: [{ id: 'orc-scrapper', at: { x: 6, y: 6 } }],
+  });
+  await page.evaluate(f => {
+    const k = 'redline.save.v1', s = JSON.parse(localStorage.getItem(k)!);
+    s.fights = { sandbox: f };
+    localStorage.setItem(k, JSON.stringify(s));
+  }, fight.save());
+  const resume = async () => {
+    await page.reload();
+    await page.getByRole('button', { name: /Back to the fight/ }).tap();
+    await expect(page.locator('.whose')).toContainText('Ilyrene');
+  };
+  await resume();
+  const patient = page.locator('.party-rail .hero', { hasText: 'Maren' }), note = page.locator('.dossier .triage');
+  await patient.tap();
+  await expect(note).toContainText('Dying 1 of 4 · Recovery DC 10 · Toughness');
+  await expect(note).toContainText('Skills → First Aid');
+  await note.tap();
+  const skills = page.getByRole('tab', { name: 'Skills' });
+  await expect(skills).toHaveAttribute('title', 'First Aid');
+  await skills.tap();
+  await page.locator('[data-action=first-aid]').tap();
+  await patient.tap();
+  await expect(page.locator('.tip')).toContainText('Critical failure increases dying');
+  await page.locator('.tip .go').tap();
+  await expect(patient).toHaveAccessibleName(/wounded 1/);
+  await resume();
+  await patient.tap();
+  await expect(note).toContainText('Stable · Unconscious');
+  await expect(note).not.toContainText('First Aid');
+});
+
+test('large story type and reduced camera motion survive reload and rotation', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 570 });
+  await open(page, 7);
+  const choose = async (name: string) => {
+    const button = page.getByRole('button', { name, exact: true });
+    await button.tap();
+    await expect(button).toHaveAttribute('aria-pressed', 'true');
+    await expect(button).toBeFocused();
+  };
+  await page.getByRole('button', { name: /^Settings/ }).tap();
+  await choose('Larger');
+  await choose('Reduced');
+  await page.reload();
+  await expect(page.locator('html')).toHaveClass(/large-text/);
+  await expect(page.locator('html')).toHaveClass(/reduce-motion/);
+  await begin(page);
+  const talk = page.locator('.dialogue:visible');
+  await expect(talk).toContainText('Copper Kettle');
+  for (const [width, height] of [[412, 570], [751, 390], [704, 850]] as const) {
+    await page.setViewportSize({ width, height });
+    expect(await talk.evaluate(el => Number.parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(21);
+    expect(await talk.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  }
+  for (let i = 0; i < 3; i++) await talk.locator('.next').tap();
+  const marker = page.locator('.marker[data-purpose=lead]');
+  await marker.tap();
+  await expect(talk).toContainText('Warden Vane');
+  await page.reload();
+  await page.getByRole('button', { name: /^Settings/ }).tap();
+  await choose('Standard');
+  await choose('System');
+  await expect(page.locator('html')).not.toHaveClass(/large-text|reduce-motion/);
+});
+
+test.describe('Last Fare at the Siding', () => {
+  async function reach(page: Page, selector: string) {
+    const next = page.locator('.dialogue:visible .next'), target = page.locator(selector);
+    for (let i = 0; i < 16; i++) {
+      await next.or(target).first().waitFor({ timeout: 12_000 });
+      if (await target.isVisible()) { await target.tap(); return; }
+      await next.tap();
+    }
+    throw new Error('Never reached ' + selector);
+  }
+
+  test('lose a hand, try again and spend the winnings without leaving the cab', async ({ page }) => {
+    await page.setViewportSize({ width: 412, height: 570 });
+    await openStory(page, 'siding', tale(['maren', 'pip'], w => { w.earn(15); }));
+    await reach(page, '.marker:has-text("horseless")');
+    await reach(page, '[data-choice=meter]');
+    await reach(page, '[data-choice=coin-1]');
+    await expect(page.locator('.dialogue')).toContainText('cab plays 5');
+    await reach(page, '[data-choice=replay]');
+    await expect(page.locator('.fare-coin')).toHaveCount(5);
+    await reach(page, '[data-choice=tip-please]');
+    await expect(page.locator('.suggested')).toHaveText('3Hint');
+    await reach(page, '[data-choice=coin-3]');
+    await reach(page, '[data-choice=coin-2]');
+    await reach(page, '[data-choice=pay]');
+    await reach(page, '[data-choice=vest]');
+    await page.locator('.marker:visible').first().waitFor();
+    await expect(page.getByRole('button', { name: /horseless/ })).toHaveCount(0);
+    await page.getByRole('button', { name: 'The story so far' }).tap();
+    await expect(page.locator('body')).toContainText('grey mare');
+  });
+
+  test('the last hand fits, remembers every coin and pays Miss May once', async ({ page }) => {
+    await page.setViewportSize({ width: 412, height: 570 });
+    await openStory(page, 'siding-3', tale([], w => {
+      for (const id of ['meter', 'fare-0', 'fare-1']) w.flag(id);
+    }), 41, { largeText: true });
+    await reach(page, '.marker:has-text("horseless")');
+    await reach(page, '[data-choice=meter]');
+    const meter = page.locator('.cab-meter');
+    await expect(meter).toContainText('Fare left 15');
+    for (const [width, height] of [[344, 580], [412, 570], [751, 390], [704, 850]] as const) {
+      await page.setViewportSize({ width, height });
+      expect(await page.locator('.fare-game').evaluate(x => x.scrollWidth <= x.clientWidth)).toBe(true);
+      expect(await lost(page, '.fare-game')).toEqual([]);
+    }
+    await reach(page, '[data-choice=coin-5]');
+    await expect(meter).toContainText('You 5 · Cab 1');
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+    await expect(meter).toContainText('You 5 · Cab 1');
+    await expect(page.locator('[data-choice=coin-5]')).toHaveCount(0);
+    await reach(page, '[data-choice=coin-4]');
+    await reach(page, '[data-choice=coin-3]');
+    await reach(page, '[data-choice=no]');
+    await page.locator('.marker:visible').first().waitFor();
+    await page.getByRole('button', { name: 'The story so far' }).tap();
+    await expect(page.locator('body')).toContainText('first break');
+  });
+
+  test('you can walk away with the original fare and no claim on the prize', async ({ page }) => {
+    await page.setViewportSize({ width: 751, height: 390 });
+    await openStory(page, 'siding-2', tale([], w => { w.earn(20); }));
+    await reach(page, '.marker:has-text("horseless")');
+    await reach(page, '[data-choice=meter]');
+    await reach(page, '[data-choice=put-away]');
+    await expect(page.locator('[data-choice=no]')).toContainText('20 of 25');
+    await expect(page.locator('[data-choice=pay]')).toHaveCount(0);
+  });
+});
+
+for (const [id, kind] of [['maren', 'match'], ['ilyrene', 'spell']] as const) {
+  test(`ignite empty oil by touch with a ${kind} and see it burning after a reload`, async ({ page }) => {
+    await page.setViewportSize({ width: 704, height: 850 });
+    await open(page, 21, { lessons: false, reduceMotion: true });
+    const drill = DRILLS.find(d => d.id === 'oil')!;
+    const savedFight = new Timeline(drillPlan(drill, [PREMADES.find(b => b.id === id)!], 'normal')).save();
+    await page.evaluate(f => {
+      const k = 'redline.save.v1', s = JSON.parse(localStorage.getItem(k)!);
+      localStorage.setItem(k, JSON.stringify({ ...s, fights: { sandbox: f } }));
+    }, savedFight);
+    const resume = async () => {
+      await page.reload();
+      await page.getByRole('button', { name: /Back to the fight/ }).tap();
+      await page.locator('.end:visible').waitFor();
+    };
+    await resume();
+    await page.getByRole('tab', { name: kind === 'match' ? 'Gear' : 'Magic' }).tap();
+    await page.locator(kind === 'match' ? '[data-action=match]' : '[data-action^="cast:breathe-fire:"]').tap();
+    const point = { x: 8, y: 6 };
+    const at = await page.evaluate(async p => {
+      window.redline.stage.look(p, true);
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      return window.redline.stage.screenOf(p);
+    }, point);
+    await page.touchscreen.tap(at.x, at.y);
+    await expect(page.locator('.tip')).toContainText('Oil burns for two rounds');
+    await expect(page.locator('.tip')).toContainText('Burns Captain Wick for 1–6');
+    const burning = () => page.evaluate(at => {
+      const e = window.redline.battle!.e;
+      return e.burning(e.active!, at);
+    }, point);
+    expect(await burning()).toBe(false);
+    await page.locator('.tip .go').tap();
+    await expect.poll(burning).toBe(true);
+    await page.locator('.end:visible').waitFor();
+    await resume();
+    expect(await burning()).toBe(true);
+    expect(await page.evaluate(() => window.redline.battle!.e.active!.turn.actions)).toBe(kind === 'match' ? 2 : 1);
+  });
+}
+
+function deliveryHero() {
+  const rng = new SeededRng(22), roll = () => rng.next();
+  const b = randomBuild('you', roll, { ancestry: 'human', cls: 'courier' });
+  return restyle(outfit(settle({ ...b, name: 'Nona Bell', subclass: 'post-road', classFeats: ['emergency-parcel'] }, roll)));
+}
+
+test('create a Courier, choose a route and open the story with a satchel', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 570 });
+  await open(page);
+  await page.getByRole('button', { name: /Begin the story/ }).tap();
+  await page.getByRole('button', { name: 'Create a hero' }).tap();
+  await page.locator('[data-pick=courier]').tap();
+  await expect(page.locator('.stop-body')).toContainText('Running Start');
+  await page.locator('[data-pick=post-road]').tap();
+  await page.locator('[data-pick=back-streets]').tap();
+  await page.locator('.stations').getByRole('button', { name: 'Training' }).tap();
+  const feat = page.locator('[data-pick=emergency-parcel]');
+  if (await feat.getAttribute('aria-pressed') !== 'true') await feat.tap();
+  await page.getByRole('button', { name: 'Join the party' }).tap();
+  await page.locator('.dialogue:visible').waitFor();
+  const { tale: { you } } = await saved(page);
+  expect([you.cls, you.subclass]).toEqual(['courier', 'back-streets']);
+  expect(you.classFeats).toContain('emergency-parcel');
+  expect(you.look.features).toContain('satchel');
+});
+
+for (const action of ['relay', 'emergency-parcel']) {
+  test(`Courier can run, use ${action} and reload on the same turn`, async ({ page }) => {
+    await page.setViewportSize({ width: 412, height: 570 });
+    await open(page, 3, { lessons: false, reduceMotion: true });
+    const t = new Timeline({
+      scene: 'metro', time: 'night', seed: 3,
+      party: [
+        { build: deliveryHero(), at: { x: 2, y: 8 } },
+        { build: PREMADES.find(b => b.id === 'maren')!, at: { x: 6, y: 8 }, state: { hp: 3 } },
+      ],
+      foes: [{ id: 'wolf', at: { x: 14, y: 8 } }],
+    });
+    while ('event' in t.step) t.proceed();
+    expect(t.e.active?.id).toBe('you');
+    await page.evaluate(f => {
+      const k = 'redline.save.v1', s = JSON.parse(localStorage.getItem(k)!);
+      localStorage.setItem(k, JSON.stringify({ ...s, fights: { sandbox: f } }));
+    }, t.save());
+    const resume = async () => {
+      await page.reload();
+      await page.getByRole('button', { name: /Back to the fight/ }).tap();
+      await expect(page.locator('.whose')).toContainText('Nona Bell');
+    };
+    await resume();
+    await expect(page.locator('.whose .running')).toHaveText('Run 3');
+    await expect(page.locator('.bar .hint')).toContainText('Move 3 squares');
+    const at = await page.evaluate(async () => {
+      const p = { x: 5, y: 8 }, stage = window.redline.stage;
+      stage.look(p, true);
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      return stage.screenOf(p);
+    });
+    await page.touchscreen.tap(at.x, at.y);
+    await expect(page.locator('.tip .go')).toContainText('Move here');
+    await page.locator('.tip .go').tap();
+    await expect(page.locator('.whose .running')).toBeVisible();
+    await expect(page.locator('.whose .running')).toHaveText('+1d8');
+    await expect(page.locator('.bar .hint')).toContainText('+1d8');
+    await page.getByRole('tab', { name: 'Attack' }).tap();
+    await page.locator(`[data-action="${action}"]`).tap();
+    await page.locator('.party-rail .hero', { hasText: 'Maren' }).tap();
+    await expect(page.locator('.tip')).toContainText('1d8');
+    await page.locator('.tip .go').tap();
+    const result = () => page.evaluate(() => {
+      const e = window.redline.battle!.e, m = e.get('maren');
+      return { actions: e.active!.turn.actions, hp: m.hp, held: m.effects.some(x => x.id === 'momentum'), spent: !e.get('you').effects.some(x => x.id === 'momentum') };
+    });
+    await expect.poll(async () => (await result()).spent).toBe(true);
+    await page.locator('.end:visible').waitFor();
+    const after = await result();
+    expect(after.actions).toBe(action === 'relay' ? 2 : 1);
+    expect(after.held).toBe(action === 'relay');
+    expect(after.hp > 3).toBe(action === 'emergency-parcel');
+    await resume();
+    expect(await result()).toEqual(after);
+  });
+}
+
+for (const take of [true, false]) {
+  test(`Keep Watch follows Pip across a reload and Grukka can ${take ? 'intercept' : 'save her reaction'}`, async ({ page }) => {
+    await page.setViewportSize({ width: 412, height: 570 });
+    await open(page, 1, { lessons: false, reactions: 'ask' });
+    const fight = new Timeline({
+      scene: 'metro', time: 'night', seed: 1,
+      party: ['grukka', 'pip'].map((id, i) => ({ build: PREMADES.find(b => b.id === id)!, at: { x: 3 + i, y: 7 } })),
+      foes: [{ id: 'wolf', at: { x: 8, y: 7 } }],
+    });
+    await page.evaluate(f => {
+      const k = 'redline.save.v1', s = JSON.parse(localStorage.getItem(k)!);
+      localStorage.setItem(k, JSON.stringify({ ...s, fights: { sandbox: f } }));
+    }, fight.save());
+    const resume = async () => {
+      await page.reload();
+      await page.getByRole('button', { name: /Back to the fight/ }).tap();
+    };
+    await resume();
+    await page.getByRole('tab', { name: 'Gear' }).tap();
+    await page.locator('[data-action=swap]').tap();
+    await page.locator('.whose [aria-label="2 actions"]').waitFor();
+    await page.getByRole('tab', { name: 'Attack' }).tap();
+    await expect(page.locator('.acts')).toContainText('Shortbow');
+    await page.locator('[data-action=watch]').tap();
+    await page.locator('.party-rail .hero', { hasText: 'Pip' }).tap();
+    await expect(page.locator('.tip')).toContainText('Shortbow');
+    await page.locator('.tip .go').tap();
+    const guard = page.locator('.party-rail .hero', { hasText: 'Grukka' });
+    await expect(guard).toHaveAccessibleName(/Watching Pip/);
+    await page.locator('.end').tap();
+    const prompt = page.locator('.prompt');
+    await expect(prompt).toContainText('Wolf closes on Pip');
+    await resume();
+    await expect(prompt).toContainText('Wolf closes on Pip');
+    await expect(guard).toHaveAccessibleName(/Watching Pip/);
+    const response = prompt.getByRole('button', { name: take ? /Use Keep Watch/ : /Save it/ });
+    await expect(response).toBeInViewport({ ratio: 1 });
+    await response.tap();
+    await expect(page.locator('.whose')).toContainText(take ? 'Pip' : 'Grukka');
+    const state = () => page.evaluate(() => {
+      const e = window.redline.battle!.e;
+      return [e.get('grukka').reaction, e.get('foe-0').hp, e.get('pip').hp > 0];
+    });
+    expect(await state()).toEqual([!take, take ? 9 : fight.e.get('foe-0').hp, take]);
+    const after = await state();
+    await resume();
+    await expect(page.locator('.whose')).toContainText(take ? 'Pip' : 'Grukka');
+    expect(await state()).toEqual(after);
+  });
+}
+
+test('Platform Zero is a third ticket and a greeting survives a reload on the cover', async ({ page }) => {
+  test.setTimeout(80_000);
+  await page.setViewportSize({ width: 412, height: 570 });
+  await open(page, 72);
+  const run = board([PREMADES[0]!], 9, null, false, 'easy');
+  run.cleared = 2;
+  run.aboard = null;
+  run.signatures = [1];
+  await page.evaluate(run => {
+    const k = 'redline.save.v1', s = JSON.parse(localStorage.getItem(k)!);
+    localStorage.setItem(k, JSON.stringify({ ...s, run }));
+  }, run);
+  await page.reload();
+  const boardAgain = page.getByRole('button', { name: /^Last Train/ });
+  await boardAgain.tap();
+  await expect(page.locator('.ticket')).toHaveCount(2);
+  const ticket = page.getByRole('button', { name: /^Platform Zero/ });
+  await expect(ticket).toContainText('No signature');
+  await ticket.tap();
+  await expect(page.locator('.dialogue')).toContainText('reflection');
+  const next = page.getByRole('button', { name: 'Continue' });
+  await next.tap();
+  await next.tap();
+  await expect(page.locator('.dialogue')).toContainText('The other Maren Holt');
+  await next.tap();
+  const end = page.locator('.end:visible');
+  await expect(end).toBeEnabled();
+  await page.reload();
+  await boardAgain.tap();
+  await expect(end).toBeEnabled();
+  await expect(page.locator('.goal')).toContainText('Speak your name');
+  const skills = page.getByRole('tab', { name: 'Skills' });
+  if (!await skills.getAttribute('title')) {
+    await end.tap();
+    await expect(end).toBeEnabled();
+  }
+  await expect(skills).toHaveAttribute('title', 'Speak your name');
+  await skills.tap();
+  await page.locator('[data-action=speak-name]').tap();
+  await page.getByRole('button', { name: 'The other Maren Holt', exact: true }).tap();
+  await expect(page.locator('.tip')).toContainText('fight ends here');
+  await page.locator('.tip .go').tap();
+  await expect(page.locator('.modal')).toContainText('Two trains');
+  await page.getByRole('button', { name: 'Back aboard' }).tap();
+  await expect(page.locator('.find')).toContainText('Half a Ticket');
+  await page.getByRole('button', { name: 'Take it' }).tap();
+  await expect(page.locator('.find')).toHaveCount(0);
+  const state = await page.evaluate(() => JSON.parse(localStorage.getItem('redline.save.v1')!).run);
+  expect(state).toMatchObject({ other: 'Maren Holt', cleared: 3, signatures: [1], found: null, riders: [{ boons: ['half-ticket'] }] });
+  await expect(ticket).toHaveCount(0);
+});
+
+test('Change Places trades squares, survives reload and cannot be spent again', async ({ page }) => {
+  await page.setViewportSize({ width: 704, height: 850 });
+  await open(page);
+  const run = board([PREMADES[0]!], 9, null, false, 'easy');
+  run.cleared = 3;
+  run.riders[0]!.boons.push('half-ticket');
+  run.other = 'Maren Holt';
+  run.been = ['yard', 'carriage', 'glass'];
+  run.aboard = null;
+  run.at = 0;
+  const a = { x: 4, y: 6 }, b = { x: 7, y: 6 };
+  const t = new Timeline({ scene: 'carriage', time: 'night', seed: 7, challenge: 'easy',
+    party: [{ ...run.riders[0]!, at: a }], foes: [{ id: 'zombie-shambler', name: 'Straphanger', at: b }] });
+  while ('event' in t.step) t.proceed();
+  await page.evaluate(({ run, fight }) => {
+    const k = 'redline.save.v1', s = JSON.parse(localStorage.getItem(k)!);
+    localStorage.setItem(k, JSON.stringify({ ...s, run, fights: { run: fight } }));
+  }, { run, fight: t.save() });
+  const gear = page.getByRole('tab', { name: 'Gear' });
+  const action = page.locator('[data-action=change-places]');
+  const positions = () => page.evaluate(() => ['maren', 'foe-0'].map(id => window.redline.battle!.e.get(id).pos));
+  for (const repeat of [false, true]) {
+    await page.reload();
+    await page.getByRole('button', { name: /^Last Train/ }).tap();
+    await gear.tap();
+    if (!repeat) {
+      expect(await positions()).toEqual([a, b]);
+      await action.tap();
+      await page.getByRole('button', { name: 'Straphanger', exact: true }).tap();
+      await expect(page.locator('.tip')).toContainText('Trade squares');
+      await page.locator('.tip .go').tap();
+    }
+    await expect(action).toHaveAttribute('aria-disabled', 'true');
+    expect(await positions()).toEqual([b, a]);
+  }
+});
+
+test('edge arrows identify foes at 344px and return to the same hero without acting', async ({ page }) => {
+  await page.setViewportSize({ width: 344, height: 882 });
+  await startFight(page);
+  const who = () => page.evaluate(() => {
+    const { stage, battle } = window.redline, e = battle!.e, c = e.active!;
+    return { name: c.name, actions: c.turn.actions, at: stage.screenOf(c.pos) };
+  });
+  const before = await who();
+  const cues = await page.evaluate(() => {
+    const { stage, battle } = window.redline, e = battle!.e;
+    return e.enemies(e.active!).flatMap(c => {
+      const p = stage.units.get(c.id)!.pointer;
+      return p.hidden ? [] : [{ label: p.getAttribute('aria-label'), text: p.innerText, name: c.name, feet: e.gap(e.active!, c) }];
+    });
+  });
+  expect(cues.length).toBeGreaterThanOrEqual(2);
+  expect(new Set(cues.map(c => c.text)).size).toBe(cues.length);
+  for (const cue of cues) {
+    expect(cue.label).toContain(cue.name);
+    expect(cue.label).toContain(cue.feet + ' feet');
+    expect(cue.text).toContain(cue.feet + '′');
+  }
+  for (const cue of cues.slice(0, 2)) {
+    await page.getByRole('button', { name: cue.label!, exact: true }).tap();
+    await settled(page);
+    const back = page.getByRole('button', { name: 'Return to ' + before.name });
+    await expect(back).toBeVisible();
+    expect(await lost(page, '.stage-overlay')).toEqual([]);
+    const there = await page.evaluate(name => {
+      const { stage, battle } = window.redline;
+      return stage.screenOf(battle!.e.creatures.find(c => c.name === name)!.pos);
+    }, cue.name);
+    expect(there.x).toBeGreaterThan(80);
+    expect(there.x).toBeLessThan(264);
+    await back.tap();
+    await settled(page);
+    await expect(back).toBeHidden();
+    const after = await who();
+    expect(after.actions).toBe(before.actions);
+    expect(after.name).toBe(before.name);
+    expect(Math.abs(after.at.x - 172)).toBeLessThan(18);
+  }
+});
+
+test('a short cover leaves a strip of usable map under the log during the first lesson', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 570 });
+  await startFight(page);
+  const room = await page.evaluate(() => {
+    const bottom = document.querySelector('.log')!.getBoundingClientRect().bottom;
+    const top = document.querySelector('.lesson')!.getBoundingClientRect().top;
+    return top - bottom;
+  });
+  expect(room).toBeGreaterThan(60);
+  await page.getByRole('button', { name: 'Got it' }).tap();
+  await settled(page);
+  expect(await page.locator('.pointer:visible').count()).toBeGreaterThanOrEqual(2);
+  expect(await lost(page, '.stage-overlay')).toEqual([]);
+});
+
+test('a returning guest whose table closed can get back to their own chapter by touch', async ({ context, browser }) => {
+  const page = await context.newPage();
+  await page.setViewportSize({ width: 412, height: 570 });
+  await openStory(page, 'crypt');
+  const host = await browser.newPage();
+  try {
+    await open(host);
+    await host.getByRole('button', { name: /^Play together/ }).click();
+    await host.getByRole('button', { name: 'Open a table' }).click();
+    const code = await host.locator('.code').innerText();
+    await page.goto('/?join=' + code);
+    await page.getByLabel('Your name').fill('Kit');
+    await page.getByRole('button', { name: 'Sit down' }).tap();
+    await expect(page.locator('.dialogue')).toContainText('You’ve got a chair');
+    await page.goto('about:blank');
+    await host.getByRole('button', { name: 'Close the table' }).click();
+    await expect(host.getByRole('button', { name: 'Open a table' })).toBeVisible();
+    const closed = page.waitForResponse('/table/' + code);
+    await page.goto('/?join=' + code);
+    expect((await closed).status()).toBe(404);
+    await expect(page.getByRole('status')).toContainText('Your own story');
+    await page.getByRole('button', { name: 'Main menu' }).tap();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+    await expect(page.locator('.dialogue')).toBeVisible();
+    expect((await saved(page)).chapter).toBe('crypt');
+    expect(await page.pageErrors()).toEqual([]);
+  } finally { await host.close(); }
+});
+
+test('assign the front rank, preview both tickets and play the saved formation on the cover', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 570 });
+  await open(page);
+  const run = board(PREMADES.slice(0, 4), 14);
+  run.aboard = null;
+  await page.evaluate(run => {
+    const k = 'redline.save.v1', s = JSON.parse(localStorage.getItem(k)!);
+    localStorage.setItem(k, JSON.stringify({ ...s, run }));
+  }, run);
+  await page.reload();
+  const ride = page.getByRole('button', { name: /^Last Train/ });
+  await ride.tap();
+  const plan = page.getByRole('button', { name: /^Formation/ });
+  await expect(plan).toContainText('Automatic');
+  await plan.tap();
+  const draft = page.getByRole('dialog', { name: 'Marching order' });
+  const style = (name: string) => draft.getByRole('button', { name, exact: true });
+  const maps = draft.locator('canvas');
+  await expect(maps).toHaveCount(2);
+  const overview = await maps.first().boundingBox();
+  await draft.getByRole('button', { name: /^Enlarge/ }).first().tap();
+  await expect(draft.locator('canvas:visible')).toHaveCount(1);
+  const detail = await maps.first().boundingBox();
+  expect(detail!.width).toBeGreaterThan(overview!.width * 1.6);
+  const clearOfControls = async () => {
+    const map = await draft.locator('canvas:visible').boundingBox();
+    const row = await draft.locator('.panel > .row').boundingBox();
+    const panel = await draft.locator('.panel').boundingBox();
+    expect(map!.y).toBeGreaterThanOrEqual(panel!.y);
+    expect(map!.y + map!.height).toBeLessThanOrEqual(row!.y);
+  };
+  await clearOfControls();
+  await expect(draft).toContainText(/Cover|Rough ground|Hazard/);
+  await draft.getByRole('button', { name: /^Shrink/ }).tap();
+  await style('Close ranks').tap();
+  await expect(maps).toHaveCount(2);
+  const tight = await maps.first().evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL());
+  await style('Spread out').tap();
+  for (const [width, height] of [[412, 570], [751, 390], [344, 570], [568, 320], [704, 850], [933, 610]] as const) {
+    await page.setViewportSize({ width, height });
+    await draft.getByRole('button', { name: /^Enlarge/ }).last().tap();
+    await clearOfControls();
+    if (width === 412 || width === 704) {
+      await page.setViewportSize(width === 412 ? { width: 568, height: 320 } : { width: 933, height: 610 });
+      await expect(async () => clearOfControls()).toPass({ timeout: 3_000 });
+    }
+    await draft.getByRole('button', { name: /^Shrink/ }).tap();
+  }
+  await page.setViewportSize({ width: 412, height: 570 });
+  expect(await maps.first().evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL())).not.toBe(tight);
+  await draft.getByRole('button', { name: /Ilyrene Vash/ }).tap();
+  await draft.getByRole('button', { name: /Maren Holt/ }).tap();
+  await expect(draft.locator('.march button').first()).toContainText('Ilyrene');
+  expect(await draft.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await style('Set formation').tap();
+  await expect(plan).toContainText('Ilyrene');
+  await page.reload();
+  await ride.tap();
+  await expect(plan).toContainText('Spread out');
+  await plan.tap();
+  await style('Automatic').tap();
+  await style('Cancel').tap();
+  await expect(plan).toContainText('Ilyrene');
+  await plan.tap();
+  await style('Automatic').press('Enter');
+  await expect(style('Automatic')).toBeFocused();
+  await style('Set formation').press('Enter');
+  await expect(plan).toContainText('Automatic');
+  await expect(plan).toBeFocused();
+  await plan.press('Enter');
+  await draft.getByRole('button', { name: /Ilyrene Vash/ }).press('Enter');
+  await draft.getByRole('button', { name: /Maren Holt/ }).press('Enter');
+  await expect(style('Close ranks')).toHaveAttribute('aria-pressed', 'true');
+  await style('Spread out').press('Enter');
+  await style('Set formation').press('Enter');
+  await expect(plan).toContainText('Ilyrene');
+  await page.locator('.ticket').first().tap();
+  await expect(page.locator('.end:visible')).toBeEnabled({ timeout: 45_000 });
+  const opening = await page.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem('redline.save.v1')!);
+    return { formation: s.run.formation, scene: s.fights.run.plan.scene, party: s.fights.run.plan.party };
+  });
+  expect(opening.party.map((p: { build: { id: string } }) => p.build.id)).toEqual(run.riders.map(r => r.build.id));
+  const at = positions(SCENES[opening.scene]!, opening.formation);
+  for (const p of opening.party) expect(p.at).toEqual(at[opening.formation.order.indexOf(p.build.id)]);
+});
+
+test('a stop shows what went into recovery and who is offering the next potion', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 570 });
+  await open(page);
+  const run = board(PREMADES.slice(0, 4), 112);
+  run.riders[0]!.state.items = { 'healing-potion': 1 };
+  const party = run.riders.map(rider);
+  const lead = party[0]!;
+  lead.hp = 0;
+  lead.items['healing-potion'] = 0;
+  const cleric = party[2]!.caster!;
+  cleric.font!.left--;
+  run.at = 0;
+  clear(run, party);
+  run.aboard = null;
+  await page.evaluate(run => {
+    const k = 'redline.save.v1', s = JSON.parse(localStorage.getItem(k)!);
+    localStorage.setItem(k, JSON.stringify({ ...s, run }));
+  }, run);
+  await page.reload();
+  await page.getByRole('button', { name: /^Last Train/ }).tap();
+  const seat = page.locator('.seat').first(), last = seat.locator('.recovery');
+  await expect(last).toContainText('21 → 0 HP');
+  await expect(last).toContainText('11 HP back');
+  await expect(last).toContainText('1 potion used');
+  await expect(last).toContainText('1 potion found');
+  await expect(last).toContainText('+1 wound');
+  await expect(page.locator('.seat').nth(2).locator('.recovery')).toContainText('1 spell spent');
+  await seat.getByRole('button', { name: /Drink a potion/ }).tap();
+  await expect(seat.locator('.hp')).not.toHaveText('11 / 21');
+  await expect(last).toContainText('11 HP back');
+  await expect(seat.getByRole('button', { name: /Drink Ilyrene’s potion/ })).toBeVisible();
+  await seat.getByRole('button', { name: /Drink Ilyrene’s potion/ }).tap();
+  await expect(page.locator('.seat').nth(3)).toContainText('2 potions');
+});
+
+test('a trusted friend teaches a move at the Siding and it survives camp and combat reloads', async ({ page }) => {
+  test.setTimeout(135_000);
+  await page.setViewportSize({ width: 412, height: 570 });
+  await openStory(page, 'siding-3', tale(['maren', 'brannoch', 'pip', 'grukka', 'fizzwick', 'ilyrene'], w => {
+    w.tale.level = 2;
+    w.regard('maren', 6);
+    w.regard('pip', 3);
+    w.regard('grukka', 2);
+  }), 17, { challenge: 'easy' });
+  const through = async (selector: string) => {
+    const target = page.locator(selector), next = page.locator('.dialogue:visible .choices button');
+    for (let i = 0; i < 50; i++) {
+      await target.or(next).first().waitFor({ timeout: 18_000 });
+      if (await target.count()) return;
+      const leave = next.filter({ hasText: /Lie down|find another way|isn’t leaving/ });
+      await (await leave.count() ? leave : next).first().tap();
+    }
+    throw new Error('Could not reach ' + selector);
+  };
+  await through('.marker:visible');
+  await page.getByRole('button', { name: 'Lie down' }).tap();
+  await through('.growth');
+  await page.getByRole('button', { name: 'That’s everyone' }).tap();
+  const bench = page.locator('.bench');
+  const who = (m: string) => bench.locator(`button[data-mate="${m}"]`);
+  const lesson = (m: string) => bench.locator(`button[data-slot="lesson-${m}"]`);
+  await expect(lesson('grukka')).toHaveCount(0);
+  await expect(lesson('maren')).toHaveCount(0);
+  await who('maren').tap();
+  await who('pip').tap();
+  await lesson('pip').tap();
+  await expect(lesson('pip')).toHaveAttribute('aria-pressed', 'true');
+  await lesson('maren').tap();
+  await expect(lesson('pip')).toHaveAttribute('aria-pressed', 'false');
+  await expect(bench.locator('.learned')).toContainText('Hold the Gate');
+  await who('maren').tap();
+  await expect(bench.locator('.learned')).toHaveCount(0);
+  await who('maren').tap();
+  await who('pip').tap();
+  await who('grukka').tap();
+  await lesson('maren').tap();
+  await page.setViewportSize({ width: 704, height: 850 });
+  await expect(lesson('maren')).toHaveAttribute('aria-pressed', 'true');
+  await page.setViewportSize({ width: 1160, height: 820 });
+  await expect.poll(() => lost(page, '.bench .lessons')).toEqual([]);
+  await page.setViewportSize({ width: 412, height: 570 });
+  await bench.getByRole('button', { name: 'Go with 3' }).tap();
+  await expect(page.locator('.dialogue')).toContainText('shoulder under mine');
+  const choice = (await saved(page)).trail.entries.findLast(x => x.k === 'muster');
+  expect(choice).toMatchObject({ teacher: 'maren', who: ['brannoch', 'pip', 'grukka'] });
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.dialogue')).toContainText('shoulder under mine', { timeout: 15_000 });
+  await page.getByRole('button', { name: 'The story so far' }).tap();
+  await expect(page.locator('.story-so-far .learned')).toContainText('Maren taught you Hold the Gate');
+  await page.getByRole('button', { name: 'Close' }).tap();
+  await through('.end:visible');
+  const turn = page.locator('.end:visible');
+  for (let i = 0; i < 5; i++) {
+    await turn.waitFor({ timeout: 30_000 });
+    if (await page.evaluate(() => window.redline.battle!.e.active?.id === 'you')) break;
+    await turn.tap();
+    await page.waitForTimeout(200);
+  }
+  const learned = page.locator('[data-action=signature]');
+  await expect(learned).toContainText('Hold the Gate');
+  const actions = () => page.evaluate(() => window.redline.battle!.e.get('you').turn.actions);
+  const before = await actions();
+  await learned.tap();
+  await expect(page.locator('.tip')).toContainText('Tam Ashby');
+  await expect(page.locator('.tip')).not.toContainText('No foes caught');
+  const confirm = page.getByRole('button', { name: 'Use Hold the Gate' });
+  await expect(confirm).toHaveAttribute('aria-description', `1 action · ${before - 1} left`);
+  await confirm.tap();
+  await expect.poll(actions).toBe(before - 1);
+  await expect(learned).toHaveAttribute('aria-disabled', 'true');
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(learned).toHaveAttribute('aria-disabled', 'true', { timeout: 30_000 });
+  expect(await actions()).toBe(before - 1);
 });

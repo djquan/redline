@@ -3,7 +3,7 @@ import type { Creature } from './creature';
 import { SPELLS, type Spell } from './data/spells';
 
 /** Something a hero picks up partway down the line. Most of them teach a new trick rather than add a number. */
-export interface Boon { name: string; text: string; fits: (c: Creature) => boolean; /** Higher for whoever gets the most out of it. */ suits: (c: Creature) => number; grant: (c: Creature) => void; /** The feat it teaches, if that is all it does. */ teaches?: string }
+export interface Boon { storyOnly?: boolean; name: string; text: string; fits: (c: Creature) => boolean; /** Higher for whoever gets the most out of it. */ suits: (c: Creature) => number; grant: (c: Creature) => void; /** The feat it teaches, if that is all it does. */ teaches?: string }
 const melee = (c: Creature) => c.attacks.some((a) => a.melee && a.hand === 'main');
 const swing = (c: Creature) => Math.max(...c.attacks.filter((a) => a.melee && a.hand === 'main').map((a) => a.bonus + parseDice(a.dice).faces / 2));
 const sly = (a: Creature['attacks'][number]) => a.hand !== 'body' && (a.range !== undefined || a.traits.includes('agile') || a.traits.includes('finesse'));
@@ -14,12 +14,15 @@ const casts = (ok: (s: Spell) => boolean) => (c: Creature) => !!c.caster && [...
 const KIT_MEDICINE = 7;
 
 export const BOONS: Record<string, Boon> = {
+  'half-ticket': { ...feat('change-places', 'Half a Ticket', 'Change Places under Gear. Once a fight, trade squares with a Small or Medium foe within 20 feet for one action.', c => -c.speed), storyOnly: true },
+  reins: { name: 'Miss May’s Bell', text: '+2 to initiative and +5 feet of Speed.', storyOnly: true, fits: () => true, suits: () => 0, grant: c => { c.initiative += 2; c.speed += 5; } },
+  minute: { ...feat('borrowed-minute', 'A Minute to Spare', 'Once a fight, wind the watch under Gear with one action left. Spend a Hero Point to get a second action.', () => 0), storyOnly: true },
   whistle: feat('reactive-strike', 'Station Master’s Whistle', 'Reactive Strike: hit a foe in reach who moves, shoots, or casts.', swing, melee),
   boots: { name: 'Express Boots', text: '+10 feet of Speed.', fits: () => true, suits: (c) => -c.speed, grant: (c) => { c.speed += 10; } },
   dash: feat('sudden-charge', 'Rush Hour', 'Sudden Charge: two Strides and a Strike for two actions.', swing, melee),
   coat: feat('nimble-dodge', 'Turnstile Coat', 'Nimble Dodge: +2 AC against one attack, as a reaction.', (c) => -c.ac),
   maul: feat('vicious-swing', 'Third Rail Spike', 'Vicious Swing: two actions for a Strike with an extra weapon die.', swing, melee),
-  kit: { name: 'Conductor’s First Aid Kit', text: `Battle Medicine: patch up a friend mid-fight, with Medicine at least +${KIT_MEDICINE}.`, fits: (c) => !c.feats.has('battle-medicine'), suits: (c) => c.skills.medicine, grant: (c) => { c.feats.add('battle-medicine'); c.skills.medicine = Math.max(c.skills.medicine, KIT_MEDICINE); } },
+  kit: { name: 'Conductor’s First Aid Kit', text: `Battle Medicine: patch up a friend mid-fight with a free hand and at least +${KIT_MEDICINE} Medicine.`, fits: (c) => !c.feats.has('battle-medicine') && (c.freeHand || !!c.altFreeHand), suits: (c) => c.skills.medicine, grant: (c) => { c.feats.add('battle-medicine'); c.skills.medicine = Math.max(c.skills.medicine, KIT_MEDICINE); } },
   sneer: feat('youre-next', 'Rider’s Glare', 'You’re Next: drop a foe and Demoralize another as a reaction.', (c) => c.skills.intimidation),
   token: { name: 'Lucky Token', text: '+1 to hit with weapons and spells.', fits: () => true, suits: (c) => Math.max(...c.attacks.map((a) => a.bonus)), grant: (c) => { for (const a of [...c.attacks, ...(c.altAttacks ?? [])]) a.bonus++; if (c.caster) c.caster.attack++; } },
   spark: { name: 'Live Wire', text: 'Strikes deal 1d4 extra electricity damage.', fits: () => true, suits: (c) => Math.max(...c.attacks.map((a) => a.bonus)) - (c.caster ? 5 : 0), grant: (c) => { for (const a of [...c.attacks, ...(c.altAttacks ?? [])]) a.extra = [...(a.extra ?? []), { dice: '1d4', type: 'electricity' }]; } },
@@ -37,3 +40,6 @@ export const BOONS: Record<string, Boon> = {
   gloves: feat('healing-hands', 'Night Nurse’s Gloves', 'Heal spells roll d10s instead of d8s.', (c) => c.caster!.dc, casts((s) => s.id === 'heal')),
   exits: feat('widen-spell', 'Emergency Exit Map', 'Widen Spell: one action, and your next cone or large burst covers 5 more feet.', (c) => c.caster!.dc, casts((s) => s.forms.some(({ target: t }) => t.kind === 'cone' || (t.kind === 'burst' && t.radius >= 10)))),
 };
+
+/** Only these finds are dealt on a ride. Their order is part of the seed. */
+export const FINDS = Object.keys(BOONS).filter(id => !BOONS[id]!.storyOnly);

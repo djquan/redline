@@ -24,7 +24,7 @@ export const PREMADES: Build[] = [
   {
     id: 'brannoch', name: 'Brannoch Emberhand', bio: 'A smith who heard a voice in the coals and argued with it until they were friends.', ancestry: 'dwarf', heritage: 'ancient-blooded-dwarf', ancestryFeat: 'dwarven-weapon-familiarity', generalFeats: [],
     background: 'field-medic', cls: 'cleric', subclass: 'warpriest', classFeats: [], keyAbility: 'wis', ancestryBoosts: ['str'], backgroundBoosts: ['wis', 'str'], freeBoosts: ['wis', 'str', 'con', 'dex'], deity: 'korrin', font: 'heal',
-    skills: ['athletics', 'crafting'], cantrips: ['divine-lance', 'guidance', 'shield', 'vitality-lash', 'light'], spells: ['bless', 'runic-weapon'], armor: 'scale', hands: { main: 'warhammer', off: 'steel-shield' }, items: { 'healing-potion': 1 },
+    skills: ['athletics', 'crafting'], cantrips: ['divine-lance', 'guidance', 'shield', 'vitality-lash', 'light'], spells: ['bless', 'runic-weapon'], armor: 'scale', hands: { main: 'warhammer', off: 'steel-shield' }, altHands: { main: 'fist' }, items: { 'healing-potion': 1 },
     look: look('Barbarian', { skin: SKINS[1]!, hair: HAIRS[2]!, cloth: CLOTHS[1]!, accent: CLOTHS[2]!, scale: 0.84, features: ['beard'] }),
   },
   {
@@ -47,7 +47,7 @@ export const PREMADES: Build[] = [
   },
 ];
 
-const BODY_FOR: Record<string, Look['body']> = { fighter: 'Knight', rogue: 'Rogue', cleric: 'Knight', wizard: 'Mage', ranger: 'Rogue_Hooded', bard: 'Rogue' };
+const BODY_FOR: Record<string, Look['body']> = { fighter: 'Knight', rogue: 'Rogue', cleric: 'Knight', wizard: 'Mage', ranger: 'Rogue_Hooded', bard: 'Rogue', courier: 'Rogue_Hooded' };
 export const FEATURES_FOR: Record<string, Look['features']> = { human: [], elf: ['ears'], dwarf: ['beard'], halfling: [], goblin: ['goblin-ears'], orc: ['tusks'] };
 export const SCALE_FOR: Record<string, number> = { human: 1, elf: 1.03, dwarf: 0.84, halfling: 0.76, goblin: 0.74, orc: 1.06 };
 export const skinsFor = (ancestry: string) => (ancestry === 'goblin' || ancestry === 'orc' ? GREENS : SKINS);
@@ -70,6 +70,7 @@ export function defaultHands(b: Build): Build['hands'] {
   const strong = b.keyAbility === 'str' || b.freeBoosts.includes('str');
   switch (b.cls) {
     case 'fighter': return b.keyAbility === 'dex' ? { main: 'rapier', off: 'buckler' } : { main: 'longsword', off: 'steel-shield' };
+    case 'courier': return { main: b.keyAbility === 'str' ? 'longsword' : 'rapier' };
     case 'rogue': return { main: 'shortsword', off: 'dagger' };
     case 'cleric': return b.subclass === 'warpriest' ? { main: 'mace', off: 'wooden-shield' } : { main: 'staff' };
     case 'ranger': return (b.classFeats.includes('hunted-shot') ? b.classFeats.includes('twin-takedown') && strong : strong || b.classFeats.includes('twin-takedown')) ? { main: 'hatchet', off: 'hatchet' } : { main: 'shortbow' };
@@ -128,9 +129,10 @@ export function settle(b: Build, r: Random = Math.random): Build {
 export function idleFeats(b: Build): { id: string; needs: string }[] {
   const c = toCreature(b), sets = [c.attacks, c.altAttacks ?? []], blades = (xs: Attack[]) => xs.filter((a) => a.melee && (a.hand === 'main' || a.hand === 'off')).length;
   const bow = sets.some((xs) => xs.some((a) => a.range && !a.reload && a.hand === 'main' && !a.traits.some((t) => t.startsWith('thrown')))), pair = sets.some((xs) => blades(xs) > 1), blade = sets.some((xs) => blades(xs) > 0);
+  const snag = sets.some((xs, i) => (i ? c.altFreeHand : c.freeHand) && xs.some(a => a.melee && a.hand === 'main'));
   const has: Record<string, [boolean, string]> = {
     'hunted-shot': [bow, 'a bow'], 'twin-takedown': [pair, 'a melee weapon in each hand'], 'double-slice': [pair, 'a melee weapon in each hand'], 'twin-feint': [pair, 'a melee weapon in each hand'],
-    'reactive-shield': [!!(c.shield ?? c.altShield), 'a shield'], 'sudden-charge': [blade, 'a melee weapon'], 'vicious-swing': [blade, 'a melee weapon'], 'exacting-strike': [blade, 'a melee weapon'], 'snagging-strike': [blade && !b.hands.off && c.freeHand, 'a one-handed weapon and an empty hand'],
+    'reactive-shield': [!!(c.shield ?? c.altShield), 'a shield'], 'sudden-charge': [blade, 'a melee weapon'], 'vicious-swing': [blade, 'a melee weapon'], 'exacting-strike': [blade, 'a melee weapon'], 'snagging-strike': [snag, 'a one-handed weapon and a free hand'],
   };
   return b.classFeats.flatMap((id) => (has[id] && !has[id][0] ? [{ id, needs: has[id][1] }] : []));
 }
@@ -152,7 +154,7 @@ export function outfit(b: Build): Build {
 }
 
 export function restyle(b: Build): Build {
-  return { ...b, look: { ...b.look, body: BODY_FOR[b.cls]!, scale: SCALE_FOR[b.ancestry]!, features: FEATURES_FOR[b.ancestry]!, headgear: b.cls === 'wizard', cape: ['wizard', 'cleric'].includes(b.cls), skin: skinsFor(b.ancestry).includes(b.look.skin) ? b.look.skin : skinsFor(b.ancestry)[1]! } };
+  return { ...b, look: { ...b.look, body: BODY_FOR[b.cls]!, scale: SCALE_FOR[b.ancestry]!, features: b.cls === 'courier' ? [...FEATURES_FOR[b.ancestry]!, 'satchel'] : FEATURES_FOR[b.ancestry]!, headgear: b.cls === 'wizard', cape: ['wizard', 'cleric'].includes(b.cls), skin: skinsFor(b.ancestry).includes(b.look.skin) ? b.look.skin : skinsFor(b.ancestry)[1]! } };
 }
 
 /** `crypto.randomUUID` only exists on HTTPS and localhost, and this has to work on a home network. */

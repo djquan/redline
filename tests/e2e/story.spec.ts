@@ -1,7 +1,7 @@
 import { type Page, expect } from '@playwright/test';
 import { STORY } from '../../src/story/story';
 import type { Mate } from '../../src/story/world';
-import { begin, open, openStory, playFight, saved, tale, test } from './play';
+import { begin, lightSignals, open, openStory, playFight, saved, tale, test } from './play';
 
 const slow = { timeout: 60_000 };
 /** Answers whatever the story asks, until `done`. Choices and places are picked by the text they carry, or else the last one on offer. */
@@ -121,4 +121,44 @@ test('looking at the hero builder doesn’t lose the strangers on offer', async 
   expect(await names()).toEqual(offered);
   await page.getByRole('button', { name: 'Other strangers' }).click();
   expect(await names()).not.toEqual(offered);
+});
+
+test('the night shift comes out of the drawers and the call survives a reload', async ({ page }) => {
+  test.setTimeout(240_000);
+  await openStory(page, 'window', tale(['maren', 'brannoch', 'pip'], w => { w.grow({}); w.grow({}); }), 19, { challenge: 'easy' });
+  await tell(page, [/Look around/, /Ring for service/, /Break the lock/], async () => await page.locator('.end:visible').count() > 0);
+  expect(await page.evaluate(() => window.redline.battle!.e.goal)).toMatchObject({ kind: 'hold', rounds: 3 });
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).click();
+  await tell(page, [], async () => (await saved(page)).chapter === 'local');
+  const { tale: t } = await saved(page);
+  expect(t.flags).toContain('minute-returned');
+  expect(t.deeds.filter(d => d.includes('Arthur'))).toHaveLength(1);
+  expect(t.aboard).toBe(0);
+});
+
+test('a watch claimed at the Night Window is kept by the protagonist alone', async ({ page }) => {
+  await openStory(page, 'window');
+  await tell(page, [/Look around/, /Ring for service/, /Claim the watch/], async () => (await saved(page)).chapter === 'local');
+  const { tale: t } = await saved(page);
+  expect(t.flags).toContain('minute-kept');
+  expect(t.flags).not.toContain('minute-returned');
+  expect(t.finds).toEqual({ you: ['minute'] });
+});
+
+test('the whole shift gets home and Rita remembers after reloading at the letter', async ({ page }) => {
+  test.setTimeout(180_000);
+  await openStory(page, 'local', tale(['maren', 'pip', 'grukka'], w => { w.flag('riders-saved'); w.tale.level = 3; }), 7, { challenge: 'easy' });
+  await tell(page, [/Eckington Yard/, /Cross the tracks/], async () => !!(await page.locator('.end:visible').count()));
+  await lightSignals(page);
+  await expect(page.locator('.dialogue')).toContainText('used to do pianos');
+  const fight = (await saved(page)).trail.entries.find(e => e.k === 'fight');
+  expect(fight).toMatchObject({ fallen: [], living: 0, falls: 0 });
+  await tell(page, [], async () => !!(await page.locator('[data-choice=send-on]').count()));
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).click();
+  await page.locator('[data-choice=send-on]').click();
+  await expect(page.locator('.dialogue')).toContainText('five legs');
+  await tell(page, [/None of them/], async () => (await saved(page)).chapter !== 'local');
+  expect((await saved(page)).tale.flags).toEqual(expect.arrayContaining(['sent-on', 'night-mail']));
 });

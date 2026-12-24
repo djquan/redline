@@ -105,7 +105,7 @@ describe('content is complete', () => {
 });
 
 describe('nothing in the builder is quietly broken', () => {
-  const engine = ['actions', 'spellcasting', 'encounter', 'character', 'ai'].map((f) => readFileSync(`src/rules/${f}.ts`, 'utf8')).join('\n');
+  const engine = ['actions', 'spellcasting', 'encounter', 'character', 'ai', 'courier'].map((f) => readFileSync(`src/rules/${f}.ts`, 'utf8')).join('\n');
   const options = [
     ...Object.values(ANCESTRIES).flatMap((a) => [...a.heritages, ...a.feats]), ...Object.values(BACKGROUNDS).map((b) => b.feat), ...GENERAL_FEATS,
     ...Object.values(CLASSES).flatMap((c) => [...c.features, ...c.feats, ...(c.second?.options ?? []), ...c.subclasses.filter((s) => !s.skills && !s.grants && !s.spells && !s.focus && !s.keyAbility)]),

@@ -90,22 +90,39 @@ export const xpValue = (monsterLevel: number, partyLevel: number) => {
   if (gap < -4) return 0;
   return XP_BY_GAP[Math.min(4, gap)]!;
 };
-export const budgetFor = (threat: Threat, partySize: number) => BUDGET[threat][0] + (partySize - 4) * BUDGET[threat][1];
+export function budgetFor(threat: Threat, partySize: number) {
+  // Below three heroes the flat Low adjustment would reach or fall below Trivial.
+  if (threat === 'low' && partySize < 3) return 15 * partySize;
+  return BUDGET[threat][0] + (partySize - 4) * BUDGET[threat][1];
+}
 export function threatOf(xp: number, partySize: number): Threat | 'beyond extreme' {
   if (xp > budgetFor('extreme', partySize)) return 'beyond extreme';
   return THREATS.find((t) => xp <= budgetFor(t, partySize)) ?? 'extreme';
 }
 
-/** Fills a budget at random from a pool, never overshooting it. */
+/** An available roll must be able to finish in the requested tier with at most ten foes. */
+export function encounterRoll(pool: MonsterDef[], threat: Threat, partySize: number, partyLevel: number) {
+  const budget = budgetFor(threat, partySize), cost = (m: MonsterDef) => xpValue(m.level, partyLevel);
+  const costs = [...new Set(pool.map(cost))].filter(n => n > 0);
+  const reachable = (xp: number, slots: number): boolean => xp <= budget &&
+    (threatOf(xp, partySize) === threat || (slots > 0 && costs.some(n => reachable(xp + n, slots - 1))));
+  const options = (xp: number, slots: number) => pool.filter(m => cost(m) > 0 && reachable(xp + cost(m), slots - 1));
+  const first = options(0, 10);
+  if (!first.length) return;
+  return (random: () => number) => {
+    const picks: string[] = [];
+    let xp = 0, fits = first;
+    while (fits.length) {
+      const pick = fits[Math.floor(random() * fits.length)]!;
+      picks.push(pick.id);
+      xp += cost(pick);
+      if (picks.length === 10) break;
+      fits = options(xp, 10 - picks.length);
+    }
+    return picks;
+  };
+}
+
 export function rollEncounter(pool: MonsterDef[], threat: Threat, partySize: number, partyLevel: number, random: () => number): string[] {
-  let left = budgetFor(threat, partySize);
-  const picks: string[] = [];
-  while (picks.length < 10) {
-    const fits = pool.filter((m) => xpValue(m.level, partyLevel) <= left);
-    if (!fits.length) break;
-    const pick = fits[Math.floor(random() * fits.length)]!;
-    picks.push(pick.id);
-    left -= xpValue(pick.level, partyLevel);
-  }
-  return picks;
+  return encounterRoll(pool, threat, partySize, partyLevel)?.(random) ?? [];
 }

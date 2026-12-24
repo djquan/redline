@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { SeededRng } from '../rules/core';
 import type { Pt } from '../rules/grid';
 import type { Fx } from '../rules/data/spells';
 import { UNIT } from './ground';
@@ -24,6 +25,8 @@ export const cellCenter = (p: Pt, y = 0, space = 1) => new THREE.Vector3((p.x + 
 export class Effects {
   readonly root = new THREE.Group();
   private live: Live[] = [];
+  private rng = new SeededRng(0);
+  seed(seed: number) { this.rng = new SeededRng(seed); }
 
   private add(object: Visual, life: number, tick: Live['tick']) { this.root.add(object); this.live.push({ object, life, age: 0, tick }); }
 
@@ -44,7 +47,7 @@ export class Effects {
 
   sparks(at: THREE.Vector3, color: string, count = 22, speed = 4, size = 0.32, life = 0.7, gravity = 6) {
     const pos = new Float32Array(count * 3), v: THREE.Vector3[] = [];
-    for (let i = 0; i < count; i++) { at.toArray(pos, i * 3); v.push(new THREE.Vector3(Math.random() - 0.5, Math.random() * 0.9, Math.random() - 0.5).normalize().multiplyScalar(speed * (0.4 + Math.random() * 0.8))); }
+    for (let i = 0; i < count; i++) { at.toArray(pos, i * 3); v.push(new THREE.Vector3(this.rng.next() - 0.5, this.rng.next() * 0.9, this.rng.next() - 0.5).normalize().multiplyScalar(speed * (0.4 + this.rng.next() * 0.8))); }
     const geometry = new THREE.BufferGeometry(); geometry.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     const material = new THREE.PointsMaterial({ color, size: size * 22, map: softDot(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, sizeAttenuation: false });
     const points = new THREE.Points(geometry, material); points.frustumCulled = false;
@@ -87,9 +90,9 @@ export class Effects {
 
   lightning(points: THREE.Vector3[], color: string, life = 0.4) {
     for (let s = 1; s < points.length; s++) for (const width of [0.05, 0.14]) {
-      const a = points[s - 1]!, b = points[s]!, path = Array.from({ length: 11 }, (_, i) => a.clone().lerp(b, i / 10).add(i && i < 10 ? new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(0.7) : new THREE.Vector3()));
+      const a = points[s - 1]!, b = points[s]!, path = Array.from({ length: 11 }, (_, i) => a.clone().lerp(b, i / 10).add(i && i < 10 ? new THREE.Vector3(this.rng.next() - 0.5, this.rng.next() - 0.5, this.rng.next() - 0.5).multiplyScalar(0.7) : new THREE.Vector3()));
       const m = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(path, false, 'catmullrom', 0), 24, width, 4), this.glowMaterial(width < 0.1 ? '#ffffff' : color, width < 0.1 ? 1 : 0.5));
-      this.add(m, life, (k) => { m.visible = Math.random() > k * 0.7; });
+      this.add(m, life, (k) => { m.visible = Math.cos(k * 41) > k * 1.4 - 1; });
     }
   }
 

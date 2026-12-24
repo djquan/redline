@@ -10,7 +10,15 @@ test('a stop is ridden, won, and leaves its mark on the next', async ({ page }) 
   await expect(page.locator('.end:visible')).toBeVisible(riding);
   await softenFoes(page);
   await playFight(page);
+  const recovered = page.locator('.scorecard tbody small');
+  await expect(recovered).toHaveCount(4);
+  const hp = (await recovered.allTextContents()).map(line => line.match(/(\d+ \/ \d+) HP/)?.[1]);
   await page.getByRole('button', { name: 'Back aboard' }).click();
+  await expect(page.locator('.seat .hp')).toHaveText(hp.map(value => value ?? 'Missing HP'));
+  const changes = page.locator('.seat .recovery');
+  await expect(changes).toHaveCount(4);
+  const before = await changes.allTextContents();
+  expect(before.every(line => line.startsWith('Last stop'))).toBe(true);
   await expect(page.locator('.find')).toContainText('Who carries it?');
   await page.getByRole('button', { name: 'Take it' }).first().click();
   await expect(page.locator('.seat .found')).toHaveCount(1);
@@ -21,6 +29,7 @@ test('a stop is ridden, won, and leaves its mark on the next', async ({ page }) 
   await page.reload();
   await page.getByRole('button', { name: /^Last Train.*stop 2 of 6/ }).click();
   await expect(page.locator('.passage .told')).toHaveText(told!);
+  await expect(changes).toHaveText(before);
   await page.getByRole('button', { name: 'Carry on' }).click();
   await expect(page.locator('.ticket')).toHaveCount(2);
   await page.reload();
@@ -160,4 +169,24 @@ test('a potion can be drunk between stops, and a find is on its owner’s card i
   await expect(page.locator('.end:visible')).toBeVisible(riding);
   await page.locator('.party .hero, .hero').first().click();
   await expect(page.getByText('+6 Hit Points.')).toBeVisible();
+});
+
+test('the last hero falls with the Motorman and reaches the ledger once', async ({ page }) => {
+  await open(page);
+  await page.getByRole('button', { name: /^Settings/ }).click();
+  await page.locator('input[type=file]').setInputFiles('docs/audit/motorman-before.json');
+  await page.getByRole('button', { name: 'Replace save', exact: true }).click();
+  await page.getByRole('button', { name: /^Last Train.*stop 6/ }).click();
+  await expect(page.locator('.end:visible')).toBeVisible(riding);
+  await page.getByRole('tab', { name: 'Attack' }).click();
+  await page.locator('[data-action="strike:main:staff"]').click();
+  await page.locator('.line .leader').click();
+  await expect(page.locator('.dialogue')).toContainText('End of the line', { timeout: 10000 });
+  for (let i = 0; i < 5; i++) await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(page.locator('.modal h2')).toHaveText('End of the line');
+  await page.getByRole('button', { name: 'Main menu' }).click();
+  await page.reload();
+  await page.getByRole('button', { name: /^Last Train/ }).click();
+  await expect(page.locator('.logbook li')).toHaveCount(1);
+  await expect(page.getByRole('button', { name: 'Express', exact: true })).toBeEnabled();
 });

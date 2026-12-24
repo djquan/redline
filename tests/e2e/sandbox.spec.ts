@@ -1,4 +1,4 @@
-import { enter, clickSquare, expect, open, playFight, test } from './play';
+import { enter, clickSquare, lightSignals, expect, open, playFight, test } from './play';
 
 
 for (const scene of ['tavern', 'ruin', 'crypt', 'metro', 'mall', 'georgetown', 'rift']) {
@@ -212,4 +212,76 @@ test('a tap hurries the foes, and the player’s own turn goes back to normal sp
   await expect(waiting).toHaveCount(0);
   await expect(end).toBeVisible({ timeout: 60_000 });
   expect(await haste()).toBe(1);
+});
+
+test('the defeat screen explains what to do with potions left in the pack', async ({ page }) => {
+  await enter(page);
+  for (let i = 0; i < 3; i++) await page.locator('[data-foe=wight]').click();
+  await page.getByRole('button', { name: 'Fight', exact: true }).click();
+  const turn = page.locator('.end:visible, .modal:visible').first();
+  for (let i = 0; i < 100; i++) {
+    await turn.waitFor({ timeout: 30_000 });
+    if (await page.locator('.modal:visible').count()) break;
+    await page.locator('.end:visible').click();
+  }
+  await expect(page.locator('.modal h2')).toHaveText('The party falls');
+  await expect(page.locator('.modal')).toContainText('Under Gear, spend one action');
+  await expect(page.locator('.modal')).toContainText(/Round \d+\. .+ dropped .+ for \d+ damage/);
+});
+
+test('Night School keeps the opening through a reload and a rematch', async ({ page }) => {
+  await enter(page);
+  await page.getByRole('button', { name: 'Practice' }).click();
+  await page.locator('[data-drill=cellar]').click();
+  const opening = async () => {
+    await expect(page.locator('.end:visible')).toBeVisible({ timeout: 60_000 });
+    return page.evaluate(() => {
+      const b = window.redline.battle!;
+      return { plan: b.line.plan, mark: b.line.mark, who: b.e.active!.id, positions: b.e.creatures.map(c => [c.id, c.pos, c.hp]) };
+    });
+  };
+  const initial = await opening();
+  expect(initial.plan.drill).toBe('cellar');
+  await page.reload();
+  await page.getByRole('button', { name: /^Back to the fight/ }).click();
+  expect(await opening()).toEqual(initial);
+  await playFight(page);
+  await expect(page.locator('.modal')).toContainText(/Extra credit|For a star/);
+  await page.getByRole('button', { name: 'Retry same opening' }).click();
+  expect(await opening()).toEqual(initial);
+  await playFight(page);
+  await page.getByRole('button', { name: 'Choose another drill' }).click();
+  await expect(page.locator('[data-drill=cellar]')).toContainText('Cleared · By the book');
+  await page.reload();
+  await page.getByRole('button', { name: /^Sandbox/ }).click();
+  await page.getByRole('button', { name: 'Practice' }).click();
+  await expect(page.locator('.syllabus')).toContainText('1 of 6 cleared');
+});
+
+test('two green lamps win a Sandbox fight even with the whole opposition alive', async ({ page }) => {
+  await enter(page);
+  await page.locator('[data-scene=metro]').click();
+  await page.locator('[data-goal=signal]').click();
+  await expect(page.locator('.builder')).toContainText('both gold signals');
+  await page.getByRole('button', { name: 'Fight', exact: true }).click();
+  await lightSignals(page);
+  await expect(page.locator('.modal')).toContainText('Two green signals');
+  expect(await page.locator('.scorecard tbody tr td:nth-of-type(1)').allInnerTexts()).toEqual(['0', '0', '0', '0']);
+});
+
+test('a bloodless mail run earns a permanent star and offers the challenge again', async ({ page }) => {
+  await enter(page);
+  await page.getByRole('button', { name: 'Practice' }).click();
+  const card = page.locator('[data-drill=lamps]');
+  await card.click();
+  await lightSignals(page);
+  await expect(page.locator('.modal')).toContainText('Extra credit! The night shift waves you through.');
+  await page.getByRole('button', { name: 'Choose another drill' }).click();
+  await expect(page.locator('.report')).toContainText('★ 1 of 6');
+  await page.reload();
+  await page.getByRole('button', { name: /^Sandbox/ }).click();
+  await page.getByRole('button', { name: 'Practice' }).click();
+  await expect(card.locator('.star')).toHaveText('★ By the book');
+  await expect(card).toContainText('Light both lamps without dropping an enemy.');
+  await expect(page.locator('.marks .star')).toHaveCount(1);
 });

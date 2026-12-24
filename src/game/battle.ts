@@ -41,12 +41,10 @@ export class Battle {
   private aimedAt: string | null = null;
   /** Where a hero is headed when a walk takes more than one action. Getting hurt on the way cancels it. */
   private march: { id: string; to: Pt; then?: { strike: string; at: string } } | null = null;
-  /** Who struck or cast last, which is who gets the credit. */
-  private culprit: string | null = null;
   readonly tallies = new Map<string, Tally>();
   rounds = 0;
   private wetted: string | null = null;
-  private readonly barks = new Barks();
+  private barks!: Barks;
   /** How many decisions to keep if the player takes back the move they just made. Null once it can't be undone. */
   private undoTo: number | null = null;
   /** Where the dice stood when that move was made. */
@@ -73,8 +71,8 @@ export class Battle {
     stage.tactical(true);
     hud.onLayout = (i) => stage.setInsets(i);
     await this.rewind(line.answers.length);
-    const { seats } = this, mine = seats && line.plan.party.filter((_, i) => seats.holds(i)).map((p) => p.build.name);
-    if (mine) hud.teach({ title: 'You’re playing', text: mine.length ? `${mine.join(' and ')}. Your friends have the rest.` : 'Nobody this time. There are more of you than heroes.' });
+    const { seats } = this;
+    if (seats && !line.plan.party.some((_, i) => seats.holds(i))) hud.teach({ title: 'Watching the fight', text: 'Everyone has a player. You can inspect any portrait to see who’s playing.' });
     let winner: 'party' | 'foe' | null = null;
     while (!this.abandoned) {
       const { step } = line;
@@ -82,6 +80,7 @@ export class Battle {
       if ('event' in step) { this.note(step.event); this.remark(step.event); await this.show(step.event); line.proceed(); this.wet(); continue; }
       this.settle(); stage.haste = 1;
       const { ask } = step, c = this.e.get(ask.id);
+      if (ask.kind === 'turn') for (const x of this.e.enemies(c)) stage.units.get(x.id)?.range(this.e.gap(c, x));
       if (line.mark !== this.undoMark) this.undoTo = null;
       let answer: Answer | 'undo';
       const decide = async () => (ask.kind === 'turn' ? this.choose(c) : this.settings.reactions === 'always' || (await Promise.race([this.offerReaction(c, ask.name, ask.prompt), this.left()])) === true);
@@ -96,7 +95,7 @@ export class Battle {
       this.changed();
     }
     this.settle();
-    stage.paint({}); stage.tactical(false); stage.setActive(null); hud.end(); stage.setInsets({ top: 0, right: 0, bottom: 0, left: 0 });
+    stage.paint({}); stage.tactical(false); stage.showSignals([]); stage.setActive(null); hud.end(); stage.setInsets({ top: 0, right: 0, bottom: 0, left: 0 });
     stage.onClick = () => {}; stage.onHover = () => {}; stage.haste = 1;
     return winner;
   }
@@ -108,13 +107,13 @@ export class Battle {
   private async together(c: Creature, seats: Seats, decide: () => Promise<Answer | 'undo'>): Promise<Answer | null> {
     const at = this.line.answers.length, hero = this.line.plan.party.findIndex((p) => p.build.id === c.id), said = () => seats.answered(at);
     while (!this.abandoned && said() === undefined) {
-      const mine = seats.holds(hero);
+      const mine = seats.holds(hero), paused = seats.paused, holder = seats.holder(hero);
       let live = true;
       this.wake = undefined;
       if (mine) void decide().then((a) => { if (live && !this.abandoned && a !== 'undo') { live = false; seats.answer(at, a); } });
-      else { this.stage.keepInView(c.id); this.hud.waiting(c, seats.holder(hero)); }
+      else { this.stage.keepInView(c.id); this.hud.waiting(c, holder, paused); }
       const drop = this.wake as (() => void) | undefined;
-      await Promise.race([seats.until(() => (said() !== undefined || seats.holds(hero) !== mine ? true : undefined)), this.left()]);
+      await Promise.race([seats.until(() => (said() !== undefined || seats.holds(hero) !== mine || seats.paused !== paused || seats.holder(hero) !== holder ? true : undefined)), this.left()]);
       if (live) { live = false; drop?.(); this.hud.hush(); }
     }
     return this.abandoned ? null : said()!;
@@ -123,9 +122,13 @@ export class Battle {
   /** Puts the fight, the panels, and everyone on the map where they were after the first `keep` decisions. */
   private async rewind(keep: number, ahead = keep > 0) {
     const { stage, hud, line } = this;
-    this.march = null; this.aimedAt = null; this.culprit = null; this.undoTo = null; this.walker = null; this.rounds = 0;
+    this.march = null; this.aimedAt = null; this.barks = new Barks(line.plan.seed); stage.effects.seed(line.plan.seed); this.undoTo = null; this.walker = null; this.rounds = 0;
     const events: GameEvent[] = [];
-    line.replay((ev) => events.push(ev), keep, ahead);
+    line.replay((ev) => {
+      events.push(ev);
+      if (ev.t === 'round') this.rounds = ev.round;
+      this.remark(ev, false);
+    }, keep, ahead);
     this.tallies.clear();
     const here = new Set(this.e.creatures.map((c) => c.id));
     const { pitch } = this.e;
@@ -133,7 +136,14 @@ export class Battle {
     if (pitch && !stage.units.has(BUSKER.id)) await stage.addFigure(BUSKER.id, BUSKER.look, pitch, this.e.creatures[0]!.pos);
     for (const c of this.e.creatures) { this.tallies.set(c.id, blank()); if (!stage.units.has(c.id)) await stage.addUnit(c); }
     if (this.e.goal.kind === 'leader') stage.crown(this.e.goal.id);
-    hud.begin(this.e); this.wetted = null; this.wet(); stage.wire(this.e.wires); this.lit(this.e.express);
+    stage.showSignals(this.e.signals);
+    const { seats } = this;
+    hud.begin(this.e, seats ? id => {
+      const i = line.plan.party.findIndex(p => p.build.id === id);
+      if (i < 0) return;
+      return { mine: seats.holds(i), by: seats.holder(i), away: seats.covering(i) };
+    } : undefined);
+    this.wetted = null; this.wet(); stage.wire(this.e.wires); this.lit(this.e.express);
     for (const ev of events) this.note(ev);
     for (const c of this.e.creatures) {
       const actor = stage.units.get(c.id)?.actor;
@@ -147,8 +157,8 @@ export class Battle {
     hud.round(this.rounds);
   }
 
-  private credit(target: string, what: keyof Tally, n: number) {
-    const by = this.culprit && this.e.get(this.culprit), rival = by && by.side !== this.e.get(target).side;
+  private credit(source: string | undefined, target: string, what: keyof Tally, n: number) {
+    const by = source && this.e.get(source), rival = by && by.side !== this.e.get(target).side;
     if (by && (what === 'healing' ? !rival : rival)) this.tallies.get(by.id)![what] += n;
   }
 
@@ -157,13 +167,10 @@ export class Battle {
     switch (ev.t) {
       case 'log': this.hud.log(ev.text, ev.tone, ev.detail); return;
       case 'round': this.rounds = ev.round; return;
-      case 'turn': this.culprit = null; return;
-      case 'swing': if (!ev.parting) this.culprit = ev.id; return;
-      case 'cast': this.culprit = ev.id; return;
-      case 'hurt': this.credit(ev.id, 'damage', ev.dealt); return;
-      case 'healed': this.credit(ev.id, 'healing', ev.amount); return;
-      case 'down': this.credit(ev.id, 'downs', 1); return;
-      case 'died': if (this.e.get(ev.id).side === 'foe') this.credit(ev.id, 'downs', 1); return;
+      case 'hurt': this.credit(ev.source, ev.id, 'damage', ev.dealt); return;
+      case 'healed': this.credit(ev.source, ev.id, 'healing', ev.amount); return;
+      case 'down': this.credit(ev.source, ev.id, 'downs', 1); return;
+      case 'died': if (this.e.get(ev.id).side === 'foe') this.credit(ev.source, ev.id, 'downs', 1); return;
       default: return;
     }
   }
@@ -181,23 +188,23 @@ export class Battle {
     this.stage.showBoth(c.id, foe?.id ?? c.id);
   }
 
-  private speak(id: string | null, cue: Cue) {
+  private speak(id: string | undefined, cue: Cue, audible: boolean) {
     const c = id && this.e.creatures.find((x) => x.id === id), hero = this.line.plan.party.find((p) => p.build.id === id);
     if (!c || !hero || !canAct(c)) return;
     const text = this.barks.hero(hero.build.cls, cue, this.rounds);
-    if (text) this.stage.say(c.id, text);
+    if (audible && text) this.stage.say(c.id, text);
   }
   /** What happened, as something to remark on. */
-  private remark(ev: GameEvent) {
+  private remark(ev: GameEvent, audible = true) {
     const { e } = this, party = (id: string) => e.get(id).side === 'party';
-    if (ev.t === 'hurt' && party(ev.id)) { const c = e.get(ev.id); if (c.hp > 0 && c.hp <= c.maxHp / 4) this.speak(ev.id, 'low'); }
-    else if (ev.t === 'hurt' && ev.crit) this.speak(this.culprit, 'crit');
-    else if (ev.t === 'died' && !party(ev.id)) this.speak(this.culprit, 'drop');
-    else if (ev.t === 'revived' && party(ev.id)) this.speak(ev.id, 'up');
+    if (ev.t === 'hurt' && party(ev.id)) { const c = e.get(ev.id); if (c.hp > 0 && c.hp <= c.maxHp / 4) this.speak(ev.id, 'low', audible); }
+    else if (ev.t === 'hurt' && ev.crit) this.speak(ev.source, 'crit', audible);
+    else if (ev.t === 'died' && !party(ev.id)) this.speak(ev.source, 'drop', audible);
+    else if (ev.t === 'revived' && party(ev.id)) this.speak(ev.id, 'up', audible);
     else if (ev.t === 'down' && party(ev.id)) {
-      const by = this.line.plan.foes[Number(this.culprit?.replace('foe-', ''))], gloat = by && Math.random() < 0.5 ? this.barks.foe(by.id, this.rounds) : null;
-      if (gloat) this.stage.say(this.culprit!, gloat);
-      else { const friend = e.allies(e.get(ev.id)).filter(canAct).sort((a, b) => e.gap(a, e.get(ev.id)) - e.gap(b, e.get(ev.id)))[0]; if (friend) this.speak(friend.id, 'friend'); }
+      const by = this.line.plan.foes[Number(ev.source?.replace('foe-', ''))], gloat = by && this.barks.gloat(by.id, this.rounds);
+      if (gloat) { if (audible) this.stage.say(ev.source!, gloat); }
+      else { const friend = e.allies(e.get(ev.id)).filter(canAct).sort((a, b) => e.gap(a, e.get(ev.id)) - e.gap(b, e.get(ev.id)))[0]; if (friend) this.speak(friend.id, 'friend', audible); }
     }
   }
 
@@ -299,6 +306,7 @@ export class Battle {
       case 'fled': stage.hideRing(ev.id); return stage.flee(ev.id);
       case 'revived': { const a = actor(ev.id); this.refresh(ev.id); return stage.wait((a?.getUp() ?? 0) * 0.6); }
       case 'pose': {
+        if (ev.pose === 'interact' && e.signals.length) stage.showSignals(e.signals);
         const a = actor(ev.id), c = e.get(ev.id);
         if (ev.pose === 'block') { a?.guard(); sound.play('block'); } else a?.once(ev.pose === 'throw' ? 'Throw' : ev.pose === 'interact' ? 'Interact' : 'Cheer');
         void a?.equip(wardrobeOf(c));
@@ -321,7 +329,10 @@ export class Battle {
     const { stage, hud, e } = this;
     const actions = actionsFor(e, c);
     stage.keepInView(c.id);
-    if (this.settings.autoEnd && this.undoTo === null && c.turn.actions === 0) return Promise.resolve({ action: 'end' });
+    if (this.settings.autoEnd && this.undoTo === null && c.turn.actions === 0) {
+      const relay = actions.find(a => a.id === 'relay' && !a.blocked)?.aim;
+      if (relay?.kind !== 'creature' || !e.creatures.some(x => !relay.why(x))) return Promise.resolve({ action: 'end' });
+    }
     const stride = actions.find((a) => a.id === 'stride')!, stand = actions.find((a) => a.id === 'stand' && !a.blocked);
     if (this.march?.id === c.id) {
       const { to, then } = this.march, legs = stride.blocked ? null : e.journey(c, to, c.turn.actions);
@@ -338,7 +349,7 @@ export class Battle {
     return new Promise((resolve) => {
       let selected: Action | null = null, chosen: string[] = [], hover: Aimed = { cell: null, unit: null, x: 0, y: 0, touch: false }, armed: string | null = null;
       const lesson = this.settings.lessons ? lessonFor(e, c, this.taught) : null;
-      if (lesson) { this.taught.push(lesson); hud.teach({ title: LESSONS[lesson]!.title, text: LESSONS[lesson]!.text(hud.touch) }); }
+      if (lesson) { this.taught.push(lesson); hud.teach({ title: LESSONS[lesson]!.title, text: LESSONS[lesson]!.text(hud.touch, actions) }); }
       const finish = (command: Command | 'undo') => { hud.onPick = () => false; stage.paint({}); hud.tip(null); hud.teach(null); hud.actions(c, [], null, () => {}); resolve(command); };
       this.wake = () => finish({ action: 'end' });
       const commit = (a: Action, target: ActionTarget = {}) => { if (!aimed(e, c, a, target)) return; this.aimedAt = a.id.startsWith('strike:') ? target.creatures![0]! : null; finish({ action: a.id, target }); };
@@ -390,17 +401,22 @@ export class Battle {
           }
         } else if (a.aim.kind === 'creature') {
           const aim = a.aim, legal = e.creatures.filter((x) => aim.why(x) === null);
-          groups[a.group === 'item' || (a.spell && SPELLS[a.spell]!.beneficial) || a.id === 'battle-medicine' ? 'aid' : 'reach'] = legal.flatMap((x) => e.cells(x));
+          groups[a.group === 'item' || (a.spell && SPELLS[a.spell]!.beneficial) || a.id === 'battle-medicine' || a.id === 'watch' || a.id === 'guard-ally' || a.id === 'relay' || a.id === 'emergency-parcel' || a.destination ? 'aid' : 'reach'] = legal.flatMap((x) => e.cells(x));
+          if (over && a.destination && legal.includes(over)) {
+            const to = a.destination(over);
+            if (to) groups.hover = [to];
+          }
           groups.danger = chosen.flatMap((id) => e.cells(e.get(id)));
-          if (over) { const why = aim.why(over), rolled = over.side !== c.side && a.preview; hud.creatureTip(over, hover, { preview: !why && rolled ? rolled(over) : null, effect: !why && !rolled ? a.effect?.(over) : undefined, why, warn: why ? [] : a.route ? warn(a.route(over) ?? undefined) : a.provokes ? warn() : [] }); } else hud.tip(null);
+          if (over) { const why = aim.why(over), rolled = (over.side !== c.side || a.group === 'skill') && a.preview; hud.creatureTip(over, hover, { preview: !why && rolled ? rolled(over) : null, effect: !why && !rolled ? a.effect?.(over) : undefined, why, warn: why ? [] : a.route ? warn(a.route(over) ?? undefined) : a.provokes ? warn() : [] }); } else hud.tip(null);
         } else if (a.aim.kind !== 'none') {
           const point = a.aim.kind === 'emanation' ? c.pos : at, why = point && misaimed(e, c, a.aim, point), here = { x: hover.x, y: hover.y };
-          groups.reach = areaReach(e, c, a.aim);
+          groups.reach = a.aim.kind === 'oil' ? a.aim.targets : areaReach(e, c, a.aim);
           if (!point) hud.tip(null);
           else if (why) hud.tip({ ...here, title: why, lines: [] });
           else {
-            const { cells, foes, friends } = splash(a, point), kind = SPELLS[a.spell!]!.beneficial;
-            groups[kind ? 'aid' : 'danger'] = cells;
+            const { cells, foes, friends, fire } = splash(a, point);
+            const kind = a.spell ? SPELLS[a.spell]!.beneficial : a.id === 'signature';
+            groups[kind ? 'aid' : 'danger'] = fire ? [...cells, ...fire.cells] : cells;
             const said = (x: Creature) => {
               const p = a.preview?.(x), hurt = p?.damage && Math.round(p.damage[0]);
               return p ? `${x.name}, ${percent(p.odds[0] + p.odds[1])} to fail${hurt ? `, ~${hurt} damage` : ''}` : x.name;
@@ -408,15 +424,44 @@ export class Battle {
             const names = (xs: Creature[]) => xs.map((x) => (a.effect && x.side === c.side ? `${x.name} (${x.hp} of ${x.maxHp})` : x.name)).join(', ');
             const eased = a.effect ? friends.filter((x) => x.hp < x.maxHp) : friends;
             if (kind) hud.tip({ ...here, title: a.name, lines: [a.effect ? `${a.effect(c)} each` : a.desc, eased.length ? names(eased) : 'Nobody here is hurt', ...(a.effect && foes.length ? [`Burns ${names(foes)}`] : [])] });
-            else hud.tip({ ...here, title: foes.length ? `${foes.length} foe${foes.length > 1 ? 's' : ''} caught` : 'No foes caught', lines: foes.map(said), warn: friends.map((x) => `Hits ${said(x)}`) });
+            else {
+              const lines = foes.map(said), risks = friends.map(x => `Hits ${said(x)}`);
+              if (fire?.cells.length) {
+                lines.push('Oil burns for two rounds');
+                for (const x of fire.caught) {
+                  const [low, high] = e.burnRange(x);
+                  const effect = high ? `Burns ${x.name} for ${low}–${high}` : `${x.name} takes no fire damage`;
+                  (high && x.side === c.side ? risks : lines).push(effect);
+                }
+              }
+              if (a.provokes) risks.push(...warn());
+              hud.tip({ ...here, title: a.aim.kind === 'oil' ? a.name : foes.length ? `${foes.length} foe${foes.length > 1 ? 's' : ''} caught` : 'No foes caught', lines, warn: risks });
+            }
           }
         }
         stage.paint({ ...groups, danger: [...(groups.danger ?? []), ...alarm] });
       };
 
-      const splash = (a: Action, point: Pt) => { const cells = areaCells(e, c, a.aim, point); const { foes, friends } = caughtIn(e, c, SPELLS[a.spell!]!, a.aim, cells); return { cells, friends, foes: foes.filter((x) => a.preview?.(x).damage?.[0] !== 0) }; };
-      /** Whether an area spell has anything to do there. Damage with no foe in it only hurts friends. */
-      const lands = (a: Action, point: Pt) => aimed(e, c, a, { point }) && (!SPELLS[a.spell!]!.damage || splash(a, point).foes.length > 0);
+      const splash = (a: Action, point: Pt) => {
+        if (a.aim.kind === 'oil') return { cells: [point], fire: e.flash([point]), foes: [], friends: [] };
+        // Nonmagical emanations use distance, including around cover, just like their effects.
+        if (!a.spell && a.aim.kind === 'emanation') {
+          const { radius } = a.aim;
+          const protects = a.id === 'signature';
+          const caught = (protects ? [c, ...e.allies(c)] : e.enemies(c)).filter(x => e.gap(c, x) <= radius);
+          return { cells: caught.flatMap(x => e.cells(x)), friends: protects ? caught : [], foes: protects ? [] : caught, fire: null };
+        }
+        const spell = SPELLS[a.spell!]!, cells = areaCells(e, c, a.aim, point);
+        const { foes, friends } = caughtIn(e, c, spell, a.aim, cells);
+        const fire = spell.traits.includes('fire') && e.spills.length ? e.flash(cells) : null;
+        return { cells, friends, fire, foes: foes.filter(x => a.preview?.(x).damage?.[0] !== 0) };
+      };
+      const lands = (a: Action, point: Pt) => {
+        if (!aimed(e, c, a, { point })) return false;
+        if (!a.spell || !SPELLS[a.spell]!.damage) return true;
+        const { foes, fire } = splash(a, point);
+        return foes.length > 0 || !!fire?.cells.length;
+      };
 
       const idles = new Map<string, string | null>();
       const idle = (a: Action) => {
@@ -432,8 +477,8 @@ export class Battle {
         return chosen.length ? [`Cast at ${chosen.length} target${chosen.length > 1 ? 's' : ''}`, () => commit(a, { creatures: chosen })] : ['Pick a target', null];
       };
       const controls = () => hud.actions(c, actions, selected, select, {
-        hint: !selected ? null : selected.aim.kind === 'creature' ? (selected.aim.count > 1 ? `Pick up to ${selected.aim.count} targets, then confirm` : 'Pick a target') : selected.aim.kind === 'move' ? 'Pick a square' : selected.aim.kind === 'emanation' ? 'Everyone in the marked area' : 'Pick where to aim',
-        end: () => finish({ action: 'end' }), undo: this.undoTo !== null ? () => finish('undo') : null, delay: c.turn.actions === 3 ? () => finish({ action: 'delay' }) : null, confirm: confirm(selected), idle,
+        hint: !selected ? null : selected.aim.kind === 'creature' ? (selected.aim.count > 1 ? `Pick up to ${selected.aim.count} targets, then confirm` : 'Pick a target') : selected.aim.kind === 'oil' ? 'Pick oil within 15 feet' : selected.aim.kind === 'move' ? 'Pick a square' : selected.aim.kind === 'emanation' ? 'Everyone in the marked area' : 'Pick where to aim',
+        end: () => finish({ action: 'end' }), undo: this.undoTo !== null ? () => finish('undo') : null, delay: e.canDelay(c) ? () => finish({ action: 'delay' }) : null, confirm: confirm(selected), idle,
       });
 
       const select = (a: Action | null) => {
@@ -442,7 +487,7 @@ export class Battle {
           const risks = a.provokes && hud.touch && armed !== a.id ? warn() : [];
           if (!risks.length) { commit(a); return; }
           armed = a.id;
-          hud.tip({ x: 0, y: 0, title: a.name, lines: [a.desc], warn: risks }); hud.offer(a.name, () => commit(a));
+          hud.tip({ x: 0, y: 0, title: a.name, lines: [a.desc], warn: risks }); hud.offer(a.name, a.cost, c.turn.actions, () => commit(a), () => select(null));
           return;
         }
         selected = a && selected?.id === a.id ? null : a;
@@ -455,17 +500,22 @@ export class Battle {
       /** The docked panel sits over the map, and whoever is being aimed at has to stay where a finger can get to them. */
       const clearOf = (foes: Creature[]) => { if (hud.touch && foes.length) { hud.measure(); stage.uncover([c.pos, ...foes.map((x) => x.pos)]); } };
 
-      /** What a tap on this spot would do, or null when it would do nothing. */
-      const verb = ({ over, cell }: Meant): string | null => {
+      /** Price the entire route before a finger commits its first step. */
+      const proposal = ({ over, cell }: Meant) => {
         const a = selected;
         if (!a) {
-          if (over?.side === 'foe' && alive(over)) { const s = bestStrike(over); const walk = reachFor(over); return walk ? `Move, then ${walk.strike.name}` : s && !s.blocked && s.aim.kind === 'creature' && s.aim.why(over) === null ? s.name : null; }
-          if (cell && !over && stand) return 'Stand up';
-          return cell && !over && !stride.blocked && e.journey(c, cell, c.turn.actions) ? 'Move here' : null;
+          if (over?.side === 'foe' && alive(over)) {
+            const walk = reachFor(over);
+            if (walk) return { name: `Move, then ${walk.strike.name}`, cost: walk.legs.length + walk.strike.cost };
+            return strikeAt(over) ?? null;
+          }
+          if (cell && !over && stand) return { name: 'Stand up', cost: stand.cost };
+          const legs = cell && !over && !stride.blocked && e.journey(c, cell, c.turn.actions);
+          return legs ? { name: 'Move here', cost: legs.length } : null;
         }
-        if (a.aim.kind === 'creature') return over && a.aim.why(over) === null ? a.name : null;
-        if (a.aim.kind === 'move') return cell && walks(a).has(key(cell)) ? a.name : null;
-        return cell && lands(a, cell) ? a.name : null;
+        if (a.aim.kind === 'creature') return over && a.aim.why(over) === null ? a : null;
+        if (a.aim.kind === 'move') return cell && walks(a).has(key(cell)) ? a : null;
+        return cell && lands(a, cell) ? a : null;
       };
 
       hud.onPick = (x, at) => { if (selected?.aim.kind !== 'creature') return false; stage.onClick({ ...at, cell: null, unit: x.id, named: true }, 0); return true; };
@@ -476,11 +526,11 @@ export class Battle {
         const meant: Meant = { over: unitAt(p), cell: p.cell };
         const many = selected?.aim.kind === 'creature' && selected.aim.count > 1;
         if (p.touch && !many && selected?.aim.kind !== 'emanation') {
-          const { over, cell } = meant, spot = over ? over.id : cell ? key(cell) : null, does = verb(meant);
+          const { over, cell } = meant, spot = cell && selected?.aim.kind === 'oil' ? key(cell) : over ? over.id : cell ? key(cell) : null, does = proposal(meant);
           if (spot === null || spot !== armed || !does) {
             armed = does ? spot : null;
             repaint();
-            hud.offer(does, () => act(meant));
+            if (does) hud.offer(does.name, does.cost, c.turn.actions, () => act(meant), selected ? undefined : () => select(null));
             if (does && cell && (selected?.aim.kind === 'burst' || selected?.aim.kind === 'cone')) clearOf(splash(selected, cell).foes);
             return;
           }

@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest';
+import { lost } from '../../src/game/outcome';
 import { type FightPlan, Timeline } from '../../src/game/timeline';
 import { decide } from '../../src/rules/ai';
 import type { Command } from '../../src/rules/actions';
@@ -88,4 +89,24 @@ test('a hero dropped halfway through a friend’s square falls back to one of th
     return;
   }
   throw new Error('Nobody was ever dropped in the square');
+});
+
+test('a loss to the express identifies the last rider and gives a way out of the lane, also after resuming', () => {
+  const opening = plan(7);
+  opening.party = [{ ...opening.party[0]!, state: { hp: 1 } }];
+  const play = (start: Timeline) => {
+    while (!('winner' in start.step)) {
+      if ('ask' in start.step) start.answer(start.step.ask.kind === 'turn' ? { action: 'end' } : false);
+      else start.proceed();
+    }
+    return lost(start.e);
+  };
+  const run = new Timeline(opening);
+  while (!('ask' in run.step)) run.proceed();
+  const resumed = Timeline.resume(structuredClone(run.save()));
+  const message = play(run);
+  expect(message).toContain('The express caught Maren Holt');
+  expect(message).toContain('marked lane');
+  expect(message).not.toContain('Motorman dropped');
+  expect(play(resumed)).toBe(message);
 });

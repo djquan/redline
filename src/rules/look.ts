@@ -1,4 +1,5 @@
-export type BodyModel = 'Knight' | 'Barbarian' | 'Mage' | 'Rogue' | 'Rogue_Hooded' | 'Skeleton_Minion' | 'Skeleton_Warrior' | 'Skeleton_Mage' | 'Skeleton_Rogue';
+export const BODY_MODELS = ['Knight', 'Barbarian', 'Mage', 'Rogue', 'Rogue_Hooded', 'Skeleton_Minion', 'Skeleton_Warrior', 'Skeleton_Mage', 'Skeleton_Rogue'] as const;
+export type BodyModel = (typeof BODY_MODELS)[number];
 
 /** Everything the renderer needs to draw someone. Colors are CSS hex. */
 export interface Look {

@@ -1,0 +1,81 @@
+import type { Cast } from '../rules/monster';
+import type { Director } from './director';
+import { DENISE, RAY, chorus, only } from './people';
+import type { World } from './world';
+
+export const RITA = { name: 'Rita Bell', look: { ...DENISE.look, cloth: '#204148', hair: '#c2b5aa', accent: '#ca8a36' } };
+// Give every sorter a name so the fight record can tell us whether the whole shift got back.
+const SORTERS: Cast[] = [
+  { id: 'ruffian-foe', name: 'Mr. Louis', hp: 16, look: { ...RAY.look, cloth: '#204148' } },
+  { id: 'archer-sentry', name: 'Miss Tilly', hp: 13, look: { ...DENISE.look, cloth: '#204148' } },
+  { id: 'cultist', name: 'Eddie from Parcel Post', hp: 8, round: 2 },
+  { id: 'cultist', name: 'The new man', hp: 8, round: 2 },
+];
+
+export async function nightMail(d: Director, w: World) {
+  await d.scene('yard', 'night');
+  await d.crowd([{ look: RITA.look, at: { x: 9, y: 4 }, facing: { x: 8, y: 6 } }]);
+  await d.look({ x: 9, y: 3 }, 1.35);
+  await d.say(null, 'NIGHT MAIL. A red coach, very fine and very old, steaming at the joints. A woman in a green coat is trying to get a letter into the slot in its side. It keeps spitting it back.');
+  await d.say(RITA, `Are you ${w.you.name}? Oh, good. Would you mind sitting down? It’s addressed to the occupant of your seat.`);
+  await d.say(null, 'You sit on the edge of a cart. The envelope goes quite still.');
+  await d.say(RITA, 'Now I can take it off the car. I need two green lamps for that. Our boys see anybody cross the line before the green and they do their level best to kill them.', 'They’ve been sorting mail since 1912. They’re very good at the first part of an instruction.');
+  const c = await d.choose(RITA, 'I’d take it kindly if you could get all of them back to me. I’m short as it is.', [
+    { id: 'flags', text: 'Cross the tracks. Light both signals.', why: 'Keep the sorters alive and Rita can help you later' },
+    { id: 'whistle', text: 'Give the clear signal yourself. Two long notes on the whistle.', check: { skill: 'performance', dc: 19 } },
+    ...only(w.is('courier'), { id: 'countersign', text: '“Write out the order to stand down. Send it registered.”', why: 'Courier' }),
+    ...only(w.has('minute-returned'), { id: 'show-receipt', text: 'Get Arthur on the yard phone. He knows how to give two rings.', why: 'The Night Window' }),
+    { id: 'walk-away', text: 'Let the mail go by.' },
+  ]);
+  if (c.id === 'walk-away') {
+    await d.say(null, 'As soon as you stand up, the corner of the envelope starts tapping on the cart.');
+    return;
+  }
+  let all = true;
+  if (c.id === 'countersign') {
+    await d.say(null, 'You fold the order in four, show them the red edge of your bag and wait. A very young man comes across the line to sign for it.', 'He reads it, goes back, gets the others. Four signatures, two green lamps. The young man comes back for a receipt for the receipt.');
+    await d.say(RITA, 'First day. Every day since he started.');
+    w.did('You signed for the night shift.');
+  } else if (c.id === 'show-receipt') await d.say(null, 'Arthur doesn’t even ask why. Two rings. The lamps change. All down the track men take out their watches and give them a shake.');
+  else if (c.passed) await d.say(RITA, 'Lord, you sound just like the old Baltimore train. Even got the little wheeze at the end.');
+  else {
+    if (c.id === 'whistle') await d.say(RITA, 'That’s “livestock loose upon the line.” They’ll be out with the ropes. Run!');
+    await d.meet(SORTERS);
+    await d.say(RITA, 'Find the two gold lamps. Get up close and use the switch in your gear. Two greens and everybody goes home.');
+    const r = await d.fight(SORTERS, { kind: 'signal' });
+    w.fell(r.falls);
+    all = r.fallen.length === 0;
+  }
+  if (all) {
+    w.flag('night-mail'); w.did('Rita Bell owes you a hand at the doors.');
+    await d.say(RITA, 'That’s the lot. If you ever need a hand with a heavy door, you come and get me. I used to do pianos.');
+  } else {
+    w.did('The night mail got through short-handed.');
+    await d.say(RITA, 'I’ll have to go with the car. I can still do the route myself if I don’t take my lunch.');
+  }
+  await d.say(null, 'The stamp’s upside down. There’s a very good drawing of a horse on the back. Inside, in pencil, with room for a reply at the bottom.',
+    '“Dear Person Sitting Next to My Dad,\nWould you ask him what I do about the horse? I know where it goes but I lost it. We only have one set. He has the white ones with him.\nYours truly,\nNell, Room 7.”');
+  await d.say(RITA, 'Enclosed, one chessboard. Folded. Good lord, look at the creases on that.');
+  await chorus(d, w, {
+    pip: 'A button. I played for a year with a button. It was a bishop, though.',
+    maren: 'Mine used to let me win. Then one day he asked if I’d let him. Best day of my life.',
+    grukka: 'I know this game. You’re allowed to go over the top of people if you’ve got a horse.',
+    ilyrene: 'She’s got him in three. I hope he knows.',
+  }, 1);
+  const reply = await d.choose(null, 'There’s purple ink on the white squares. Somebody’s been answering her.', [
+    { id: 'send-on', text: 'Forward it to the next seat. Give her father his move.' },
+    { id: 'send-knight', text: 'Send Nell the little brass horse off the mail cart.', why: 'Rita offers you a screwdriver' },
+    { id: 'send-button', text: 'Sew a button to the paper. “A horse is whatever you say it is.”' },
+  ]);
+  if (reply.id === 'send-on') {
+    w.flag('sent-on'); w.did('You left Nell’s father to make his own move.');
+    await d.say(null, 'You write NEXT SEAT in the space for the address. On the paper, in purple ink, a very bad drawing of a horse takes shape. It’s got five legs.');
+  } else if (reply.id === 'send-knight') {
+    w.flag('sent-knight'); w.did('You sent Nell a brass knight.');
+    await d.say(null, 'Rita makes you buy a stamp for the extra weight. She takes a button.');
+  } else {
+    w.flag('sent-button'); w.did('You gave Nell a horse with four holes in it.');
+    await d.say(RITA, 'You know, I wish somebody’d told me that when I was seven.');
+  }
+  await d.say(null, 'Rita puts it in the slot. For a moment you hear the sound of a whole room of children moving their chairs.');
+}

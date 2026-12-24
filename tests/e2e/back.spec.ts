@@ -82,3 +82,14 @@ test('going back from the title leaves, however much was tapped on the way', asy
   await page.evaluate(() => { setTimeout(() => history.back(), 50); });
   await expect.poll(() => page.url()).toBe('about:blank');
 });
+
+test('Escape backs out of practice without dismissing the Sandbox behind it', async ({ page }) => {
+  await enter(page);
+  await page.getByRole('button', { name: 'Practice' }).click();
+  await page.keyboard.down('Escape');
+  await page.keyboard.down('Escape');
+  await expect(page.getByRole('heading', { name: 'Sandbox' })).toBeVisible();
+  await page.keyboard.up('Escape');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: /Begin the story/ })).toBeVisible();
+});

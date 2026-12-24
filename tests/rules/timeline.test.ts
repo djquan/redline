@@ -61,12 +61,20 @@ describe('a chapter can be put down and picked up', () => {
     let visits = 0, restored = 0;
     const live = (what: string) => { if (seen.length >= stopAt) throw new Error('left'); seen.push(what); };
     const d: Director = {
-      scene: async (s) => live(`scene ${s}`), say: async (_, ...lines) => live(lines[0]!), fight: async (f) => { live(`fight ${f.length}`); return { falls: 0, fallen: [], living: 0 }; }, meet: async () => {}, gather: async () => {}, crowd: async () => {}, grow: async () => ({}), muster: async () => { live('muster'); return []; },
-      look: async (at, wide) => { views.push([at, wide]); }, choose: async (_, line, choices) => { live(line); return { id: choices.at(local ? 0 : -1)!.id }; }, roam: async (spots) => { live(`roam ${spots.length}`); return spots[visits++ % spots.length]!.id; },
+      scene: async (s) => live(`scene ${s}`), say: async (_, ...lines) => live(lines[0]!), fight: async (f) => { live(`fight ${f.length}`); return { falls: 0, fallen: [], living: 0 }; }, meet: async () => {}, gather: async () => {}, crowd: async () => {}, grow: async () => ({}), muster: async () => { live('muster'); return { who: [] }; },
+      look: async (at, wide) => { views.push([at, wide]); }, choose: async (_, line, choices) => { live(line); return { id: choices.at(local || id === 'window' ? 0 : -1)!.id }; }, roam: async (spots) => { live(`roam ${spots.length}`); return spots[visits++ % spots.length]!.id; },
     };
     try { await STORY.find((c) => c.id === id)!.play(journaled(d, log, { hero: () => toCreature(PREMADES[0]!), spots: () => [{ x: 1, y: 1 }], restore: async () => { restored++; }, wrote: () => {} }), world); } catch (e) { if ((e as Error).message !== 'left') throw e; }
     return { seen, restored, views };
   };
+  test('a fight result from a different cast cannot skip the new encounter', async () => {
+    const log: Entry[] = [];
+    await play('mall', log);
+    const old = log.find(e => e.k === 'fight')!;
+    old.encounter = 'different cast';
+    expect((await play('mall', log)).seen.some(line => line.startsWith('fight '))).toBe(true);
+    expect(log).not.toContain(old);
+  });
   test('the camera goes back to what the story was showing', async () => {
     const log: Entry[] = [], { seen, views } = await play('mall', log);
     expect(views).toHaveLength(2);
@@ -85,4 +93,24 @@ describe('a chapter can be put down and picked up', () => {
     expect(acted(await play(id, [...beats, { k: 'say' }]))).toEqual([]);
     expect(acted(await play(id, log.flatMap((e): Entry[] => (e.k === 'say' ? [e, e] : [e]))))).toEqual([]);
   });
+});
+
+test('an obsolete action, different target or wrong prompt cannot silently change a replay', () => {
+  const t = new Timeline(plan('metro', 7, ['giant-rat']));
+  expect(toAsk(t)?.kind).toBe('turn');
+  const c = t.e.active!, walks = [...t.e.walks(c, t.e.speed(c)).values()].filter(w => w.path.length > 1);
+  t.answer({ action: 'stride', target: { point: walks.at(-1)!.path.at(-1)! } });
+  for (const answer of [{ action: 'retired' }, { action: 'stride', target: { point: { x: -1, y: 0 } } }, true, { action: 'stride', target: { point: walks[0]!.path.at(-1)! } }]) {
+    const save = stored(t);
+    save.answers[0] = answer;
+    expect(Timeline.resume(save).answers).toEqual([]);
+  }
+});
+
+test('a replay must consume every answer before victory', () => {
+  const t = new Timeline(plan('metro', 7, ['giant-rat']));
+  while (toAsk(t)) choose(t);
+  const save = stored(t);
+  save.answers.push({ action: 'end' });
+  expect(Timeline.resume(save).answers).toEqual([]);
 });

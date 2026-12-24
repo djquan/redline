@@ -19,3 +19,11 @@ export function carry(c: Creature, s: Partial<Carried>): Creature {
   if (caster) { caster.spent = [...(s.spent ?? caster.spent)]; caster.slots = s.slots ?? caster.slots; caster.focus = s.focus ?? caster.focus; if (caster.font) caster.font.left = s.font ?? caster.font.left; }
   return c;
 }
+
+/** Return one casting, starting with the last prepared spell spent. */
+export function restoreSpell(s: Carried, full: Creature['caster']) {
+  if (!full) return;
+  if (s.spent.length) s.spent.pop();
+  else if (s.slots < full.slots) s.slots++;
+  else if (full.font && s.font < full.font.left) s.font++;
+}

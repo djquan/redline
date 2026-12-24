@@ -106,3 +106,29 @@ export async function playFight(page: Page, most = 400) {
   }
   throw new Error('The fight never ended');
 }
+
+/** Use only Stride and Light signal until the fight gives way to the next screen. */
+export async function lightSignals(page: Page) {
+  const ready = page.locator('.end:visible, .modal:visible, .dialogue:visible').first();
+  for (let i = 0; i < 30; i++) {
+    await ready.waitFor({ timeout: 30_000 });
+    if (await page.locator('.modal:visible, .dialogue:visible').count()) return;
+    const turn = await page.evaluate(() => {
+      const b = window.redline.battle!, e = b.e, c = e.active!;
+      const unlit = e.signals.filter(s => !s.lit);
+      const gap = (p: {x:number; y:number}) => Math.min(...unlit.map(s => Math.hypot(p.x - s.at.x, p.y - s.at.y)));
+      const steps = [...e.walks(c, e.speed(c)).values()].map(w => w.path.at(-1)!).sort((a,b) => gap(a) - gap(b));
+      return { can: !!e.nearbySignal(c.pos), step: steps[0], moves: b.line.answers.length, left: c.turn.actions };
+    });
+    if (turn.can && turn.left) {
+      await page.getByRole('tab', { name: 'Gear' }).click();
+      await page.locator('[data-action=light-signal]').click();
+    } else if (turn.left && turn.step) {
+      await page.getByRole('tab', { name: 'Move' }).click();
+      await page.locator('[data-action=stride]').click();
+      await clickSquare(page, turn.step);
+    } else await page.keyboard.press('e');
+    await expect.poll(() => page.evaluate(() => window.redline.battle?.line.answers.length ?? 500)).toBeGreaterThan(turn.moves);
+  }
+  throw new Error('The crew never saw the green lights');
+}

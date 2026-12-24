@@ -370,3 +370,16 @@ describe('the first round', () => {
     expect(decide(e, a).action).not.toBe('end');
   });
 });
+
+test('a first-action potion, a lethal blow and a hazard identify their own sources', () => {
+  const giver = hero('maren'), ally = hero('pip'), target = foe('giant-rat');
+  const e = arena([[giver, 3, 3], [ally, 4, 3], [target, 6, 3]]);
+  ally.hp -= 5;
+  const potion = act(e, giver, 'item:healing-potion', { creatures: [ally.id] });
+  expect(potion.events.find(x => x.t === 'healed')).toMatchObject({ source: giver.id, id: ally.id, amount: ally.hp - (ally.maxHp - 5) });
+  const hit = drive(e.harm(target, [{ amount: 100, type: 'force' }], ally));
+  expect(hit.events.find(x => x.t === 'hurt')).toMatchObject({ source: ally.id, dealt: target.maxHp });
+  expect(hit.events.find(x => x.t === 'died')).toMatchObject({ source: ally.id });
+  const hazard = drive(e.harm(giver, [{ amount: 1, type: 'fire' }], undefined));
+  expect(hazard.events.find(x => x.t === 'hurt')?.source).toBeUndefined();
+});

@@ -25,3 +25,11 @@ test('some foes gloat and the mindless ones don’t', () => {
   expect(talkers).toContain('goblin-warrior');
   for (const id of ['giant-rat', 'wolf', 'sewer-ooze', 'skeleton-guard']) expect(talkers).not.toContain(id);
 });
+
+test('combat remarks repeat for the same seed, including the choice to gloat', () => {
+  function listen() {
+    const lines = new Barks(33);
+    return CUES.flatMap((cue, i) => [lines.hero('fighter', cue, i * 2 + 1), lines.gloat('wight', i * 2 + 2)]);
+  }
+  expect(listen()).toEqual(listen());
+});

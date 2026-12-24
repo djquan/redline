@@ -33,7 +33,7 @@ test('every class can be finished without touching a second choice', async ({ pa
   await page.getByRole('button', { name: /^Party/ }).click();
   await page.locator('.member').first().getByRole('button', { name: 'New' }).click();
   await stop(page, 'Class');
-  for (const cls of ['fighter', 'rogue', 'cleric', 'wizard', 'ranger', 'bard']) {
+  for (const cls of ['fighter', 'rogue', 'cleric', 'wizard', 'ranger', 'bard', 'courier']) {
     await page.locator(`[data-pick=${cls}]`).click();
     await expect(page.getByRole('button', { name: 'Join the party' })).toBeEnabled();
   }

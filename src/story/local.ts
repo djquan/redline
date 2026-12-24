@@ -1,8 +1,9 @@
 import type { Goal } from '../rules/encounter';
 import type { Cast } from '../rules/monster';
 import type { Bystander, Chapter, Director, Speaker } from './director';
+import { nightMail } from './yard';
 import { plea } from './fireside';
-import { DENISE, HESSA, RAY, VANE, VELL, VOICE, as, chorus, crowd, only } from './people';
+import { DENISE, HESSA, RAY, VANE, VELL, VOICE, as, chorus, setOut, crowd, only } from './people';
 import { type Mate, type World, firstName } from './world';
 
 const RAIDERS: Cast[] = [{ id: 'orc-veteran', name: 'A raider with a torch' }, { id: 'orc-scrapper' }, { id: 'orc-scrapper', round: 2 }, { id: 'orc-scrapper', round: 2 }, { id: 'orc-scrapper', round: 3 }];
@@ -272,6 +273,7 @@ const LECTURE: Stop = {
   },
 };
 
+const MAIL: Stop = { id: 'yard', name: 'Eckington Yard', whose: [], play: nightMail, async missed() {} };
 const STOPS = [BRIDGE, CORONATION, CREEK, LECTURE];
 /** How many times the doors open before Georgetown. */
 const TIMES = 2;
@@ -279,9 +281,9 @@ const TIMES = 2;
 /** Sees to it that whoever's stop this is gets off with you. */
 async function bring(d: Director, w: World, stop: Stop) {
   for (const m of stop.whose.filter((x) => w.ours(x) && !w.along(x))) {
-    if (w.beside.length < 3) { w.muster([...w.beside, m]); continue; }
+    if (w.beside.length < 3) { w.muster([...w.beside, m], w.teacher); continue; }
     const c = await d.choose(as(m), 'That one’s mine. I’d like to be there, if somebody will give up their place.', w.beside.filter((x) => !stop.whose.includes(x)).map((x) => ({ id: x, text: `${firstName(x)} can wait here.` })));
-    w.muster([...w.beside.filter((x) => x !== c.id), m]);
+    w.muster([...w.beside.filter((x) => x !== c.id), m], w.teacher);
   }
   await d.gather();
 }
@@ -292,13 +294,13 @@ export const LOCAL: Chapter = {
   async play(d, w) {
     const left = STOPS.filter((s) => s.whose.some((m) => w.ours(m)));
     await d.scene('siding', 'night');
-    if (!left.length) { await d.say(VOICE, 'There are no local stops on this trip.', 'Most people have one.'); return; }
+    if (!left.length || w.has('minute-returned') || w.has('riders-saved')) left.push(MAIL);
     await d.say(null, `GEORGETOWN isn’t the only thing on the pylon. Under it, smaller, ${left.length === 1 ? 'another name is' : 'other names are'} coming up through the brown paint, the way frost comes up on a window.`);
     await d.say(VOICE, `This train is making local stops. The doors will open ${Math.min(TIMES, left.length) === 1 ? 'once' : 'twice'}.`);
     let asked = false;
     for (let times = Math.min(TIMES, left.length); times > 0;) {
       const c = await d.choose(VOICE, asked || times < TIMES ? 'Which stop, please?' : 'These are places where somebody was left behind. Which stop, please?', [
-        ...left.map((s) => ({ id: s.id, text: `${s.name}.`, why: s.whose.filter((m) => w.ours(m)).map(firstName).join(' and ') })),
+        ...left.map((s) => ({ id: s.id, text: `${s.name}.`, why: s === MAIL ? 'A letter addressed to your seat' : s.whose.filter((m) => w.ours(m)).map(firstName).join(' and ') })),
         ...only(!asked, { id: 'rules', text: 'Can I change what happened there?' }), { id: 'skip', text: 'None of them. Georgetown.' },
       ]);
       if (c.id === 'skip') break;
@@ -311,7 +313,7 @@ export const LOCAL: Chapter = {
       if (times) await d.say(null, 'The fire’s still going. Nobody has been away for any time at all. One name has gone from the pylon.');
     }
     for (const s of left) if (s.whose.some((m) => w.ours(m))) await s.missed(d, w);
-    w.muster(await d.muster());
+    await setOut(d, w);
     await d.gather();
     await d.say(VOICE, 'This train is now running express. Next stop, Georgetown.');
   },

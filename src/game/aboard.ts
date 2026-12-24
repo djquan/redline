@@ -1,5 +1,5 @@
-import { BOONS } from '../rules/boons';
-import { MOST_HERO_POINTS, carried } from '../rules/carry';
+import { BOONS, FINDS } from '../rules/boons';
+import { MOST_HERO_POINTS, carried, restoreSpell } from '../rules/carry';
 import { toCreature } from '../rules/character';
 import { SeededRng, degreeOf, rollDice, rollDie } from '../rules/core';
 import type { Creature } from '../rules/creature';
@@ -136,7 +136,7 @@ export interface Aboard { way?: string; die?: number; passed?: boolean; by?: str
 
 /** Every ride starts with a choice of finds. */
 function lostProperty(run: Run): Passage {
-  const rng = new SeededRng(run.seed ^ 0x1057), party = run.riders.map(rider), box = Object.keys(BOONS).filter((b) => party.some((c) => BOONS[b]!.fits(c)));
+  const rng = new SeededRng(run.seed ^ 0x1057), party = run.riders.map(rider), box = FINDS.filter((b) => party.some((c) => BOONS[b]!.fits(c)));
   const three = Array.from({ length: 3 }, () => box.splice(Math.floor(rng.next() * box.length), 1)[0]!);
   return {
     id: 'box', title: 'Lost property', brisk: true, lines: 'There’s a cardboard box on the platform, marked LOST PROPERTY. Somebody has added PLEASE TAKE ONE, and somebody else has underlined ONE.',
@@ -159,12 +159,16 @@ export const affordable = (way: Way, party: Creature[]) => !way.pays || !!payer(
 export const outcomeOf = (run: Run): Outcome => { const { way, passed } = run.aboard!, w = passageOf(run).ways.find((x) => x.id === way)!; return passed === false ? w.lost! : w.won; };
 
 function apply(r: Rider, change: Change) {
-  const c = rider(r), full = toCreature(r.build), k = c.caster;
+  const c = rider(r);
   if (change.hp) c.hp = Math.max(1, Math.min(c.maxHp, c.hp + change.hp));
   if (change.heroPoints) c.heroPoints = Math.max(0, Math.min(MOST_HERO_POINTS, c.heroPoints + change.heroPoints));
   if (change.potions) c.items['healing-potion'] = (c.items['healing-potion'] ?? 0) + change.potions;
-  for (let i = 0; k && i < (change.spells ?? 0); i++) if (k.spent.length) k.spent.pop(); else if (k.slots < full.caster!.slots) k.slots++; else if (k.font && k.font.left < full.caster!.font!.left) k.font.left++;
-  r.state = carried(c);
+  const state = carried(c);
+  if (change.spells) {
+    const full = toCreature(r.build).caster;
+    for (let i = 0; i < change.spells; i++) restoreSpell(state, full);
+  }
+  r.state = state;
 }
 
 /** Whose potion somebody would drink between fights: their own first, then whoever has the most to spare. */
@@ -191,7 +195,7 @@ export function settle(run: Run, id: string) {
   if (own) apply(payee, own);
   if (typeof find === 'string') run.found = find;
   else if (find) {
-    const taken = new Set(run.riders.flatMap((r) => r.boons)), fits = Object.keys(BOONS).filter((b) => !taken.has(b) && party.some((c) => BOONS[b]!.fits(c)));
+    const taken = new Set(run.riders.flatMap((r) => r.boons)), fits = FINDS.filter((b) => !taken.has(b) && party.some((c) => BOONS[b]!.fits(c)));
     run.found = fits[Math.floor(rng.next() * fits.length)] ?? null;
   }
   if (passageOf(run).brisk) run.aboard = null;

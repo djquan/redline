@@ -1,10 +1,16 @@
 import {
   type Ability, type DamageType, DEGREE_NAMES, type Degree, type Dice, type Mod, PHYSICAL, type Rng, SAVE_NAMES, SKILLS, type Save, type Skill, type Stat, averageDice, clampDegree, degreeOf, parseDice, rollDice, rollDie, rollParsed, signed, stack,
 } from './core';
-import { type Attack, type Condition, type Creature, type Effect, type Expiry, alive, canAct, condition, fortune, freshTurn, has, isHero, isOffGuard, isUndead } from './creature';
+import { type Attack, type Condition, type Creature, type Effect, type Expiry, alive, deathAt, recoveryDC, canAct, condition, fortune, freshTurn, has, isHero, isOffGuard, isUndead } from './creature';
 import { type Grid, type Hazard, type Pt, type Terrain, type Walk, distance, footprint, key, opposite, reachable, unkey } from './grid';
 import { type Command, runCommand } from './actions';
+import { intercept } from './watch';
+import { delivery, momentum, parcel, runUp } from './courier';
+import { type Signal, signalSites } from './signals';
 import { decide } from './ai';
+
+type Cause = 'express' | 'oil' | 'reaction' | 'parting';
+interface Fall { id: string; round: number; damage: number; crit: boolean; attacker?: string; cause?: Cause }
 
 export type Tone = 'info' | 'good' | 'bad' | 'crit' | 'turn' | 'magic';
 export type GameEvent =
@@ -16,12 +22,12 @@ export type GameEvent =
   | { t: 'plunge'; id: string; to: Pt; edge: Pt; flat: boolean }
   | { t: 'swing'; id: string; target: string; attack: Attack; degree: Degree; /** Swung by somebody already falling. */ parting?: boolean }
   | { t: 'dodge'; id: string }
-  | { t: 'hurt'; id: string; amount: number; /** Without the part that landed on somebody with nothing left to lose. */ dealt: number; type: DamageType; crit: boolean }
-  | { t: 'healed'; id: string; amount: number }
+  | { t: 'hurt'; source?: string; id: string; amount: number; /** Without the part that landed on somebody with nothing left to lose. */ dealt: number; type: DamageType; crit: boolean }
+  | { t: 'healed'; source?: string; id: string; amount: number }
   | { t: 'cast'; id: string; spell: string; targets: string[]; cells: Pt[]; point?: Pt }
   | { t: 'float'; id: string; text: string; tone: Tone }
-  | { t: 'down'; id: string }
-  | { t: 'died'; id: string }
+  | { t: 'down'; source?: string; id: string }
+  | { t: 'died'; source?: string; id: string }
   | { t: 'revived'; id: string }
   | { t: 'arrive'; id: string }
   | { t: 'fled'; id: string }
@@ -43,19 +49,19 @@ export type Flow<T = void> = Generator<Step, T, Answer>;
 
 export interface DamagePart { amount: number; type: DamageType; label?: string }
 export interface CheckResult { die: number; total: number; dc: number; degree: Degree; detail: string }
-export interface StrikeOptions { map?: number; extraDie?: boolean; offGuard?: boolean; bonus?: Mod[]; countAs?: number; keepMapOnMiss?: boolean; reaction?: boolean; /** Swung by somebody already falling. */ parting?: boolean; hold?: boolean; label?: string }
+export interface StrikeOptions { runUp?: number; map?: number; extraDie?: boolean; offGuard?: boolean; bonus?: Mod[]; countAs?: number; keepMapOnMiss?: boolean; reaction?: boolean; /** Swung by somebody already falling. */ parting?: boolean; hold?: boolean; label?: string }
 export interface StrikeResult { degree: Degree; parts: DamagePart[]; dealt: number }
 
 export interface Lighting { dim: boolean; lamps: Pt[] }
 
 /** How the party wins. Dropping everyone always works. */
-export type Goal = { kind: 'slay' } | { kind: 'leader'; id: string } | { kind: 'hold'; rounds: number; /** Somebody who has to live through it too. */ guard?: string };
+export type Goal = { kind: 'signal' } | { kind: 'slay' } | { kind: 'leader'; id: string } | { kind: 'hold'; rounds: number; /** Somebody who has to live through it too. */ guard?: string };
 interface Terms { goal?: Goal; late?: { c: Creature; round: number }[] }
 
 /** Something spilled. Water carries lightning, and oil burns. */
 export interface Spill { kind: 'water' | 'oil'; cells: ReadonlySet<string>; dc: number; /** The last round it burns in, once it's alight. */ until?: number }
 /** How far lightning runs through water, in feet, and how long oil burns. */
-const CARRY = 15, BURNS = 2, BLAZE = '1d6';
+const CARRY = 15, BURNS = 2, BLAZE = 6;
 
 /** How many rows an express takes up. */
 export const LANE = 3;
@@ -65,21 +71,38 @@ export class Encounter {
   order: Creature[] = [];
   active: Creature | undefined;
   winner: 'party' | 'foe' | undefined;
+  /** The driver accepted his card and stood down alive. */
+  retired = false;
+  reunited?: string;
+  get retiringDriver() {
+    if (this.goal.kind !== 'leader') return undefined;
+    const driver = this.get(this.goal.id);
+    return has(driver, 'retirement') && has(driver, 'conducts') && alive(driver) ? driver : undefined;
+  }
   spills: Spill[] = [];
   /** Squares with a live cable in them. */
   wires: Pt[] = [];
+  /** Rebuilt from the same damage events when a fight resumes. */
+  lastFall?: Fall;
   /** The top row of the lane an express is about to come down. */
   express: number | null = null;
   /** Where the busker is standing, if there is one. */
   pitch: Pt | null = null;
   private taken = new Set<string>();
+  private delayed = new Set<string>();
   readonly goal: Goal;
+  readonly signals: Signal[];
+  get signaled() { return this.signals.length > 0 && this.signals.every(s => s.lit); }
+  nearbySignal(at: Pt) {
+    return this.signals.find(s => !s.lit && distance(at, s.at) <= 5 && this.grid.sees(at, s.at));
+  }
   /** Foes who haven't turned up yet. */
   late: { c: Creature; round: number }[];
   private readonly opposition: number;
 
   constructor(readonly grid: Grid, readonly creatures: Creature[], readonly rng: Rng, readonly lighting: Lighting = { dim: false, lamps: [] }, terms: Terms = {}) {
     this.goal = terms.goal ?? { kind: 'slay' }; this.late = terms.late ?? [];
+    this.signals = this.goal.kind === 'signal' ? signalSites(grid, [...creatures, ...this.late.map(l => l.c)]) : [];
     this.opposition = creatures.filter((c) => c.side === 'foe').length + this.late.length;
   }
 
@@ -138,6 +161,7 @@ export class Encounter {
   speed(c: Creature) { return Math.max(5, c.speed + this.mods(c, 'speed').total); }
 
   isLit(p: Pt): boolean {
+    if (this.signals.some(s => s.lit && distance(s.at, p) <= 20)) return true;
     if (!this.lighting.dim || this.lighting.lamps.some((l) => distance(l, p) <= 20)) return true;
     return this.creatures.some((c) => c.effects.some((e) => e.id === 'light') && distance(c.pos, p) <= 20);
   }
@@ -199,6 +223,7 @@ export class Encounter {
   ac(target: Creature, attacker?: Creature, attack?: { melee: boolean; reach: number }, forceOffGuard = false): { total: number; notes: string[] } {
     const extra: Mod[] = [];
     const reason = forceOffGuard ? 'off-guard' : attacker ? this.offGuardReason(target, attacker, attack) : isOffGuard(target) ? 'off-guard' : null;
+    if (this.round === 1 && !target.acted && has(target, 'first-watch')) extra.push({ stat: 'ac', type: 'circumstance', value: 1, label: 'First Watch' });
     if (reason) extra.push({ stat: 'ac', type: 'circumstance', value: -2, label: reason });
     if (target.shield?.raised && target.shield.hp * 2 > target.shield.maxHp) extra.push({ stat: 'ac', type: 'circumstance', value: target.shield.ac, label: 'shield' });
     if (attacker) {
@@ -254,6 +279,12 @@ export class Encounter {
     return (yield { ask: { kind: 'reaction', id: c.id, name, prompt } }) === true;
   }
 
+  spendReaction(c: Creature) {
+    c.reaction = false;
+    this.drop(c, 'watch');
+    this.drop(c, 'guard-ally');
+  }
+
   canReact(c: Creature) { return c.reaction && canAct(c) && !condition(c, 'stunned') && !condition(c, 'fleeing') && !has(c, 'zombie-slow') && !c.effects.some((e) => e.id === 'commanded'); }
 
   check(bonus: number, dc: number, notes: string[] = [], base = bonus, luck = 0): CheckResult {
@@ -282,7 +313,7 @@ export class Encounter {
     if (save === 'ref' && source && this.cover(source, c) === 2) push(2, 'cover');
     if (save === 'ref' && traits.includes('metal-bane')) push(-1, 'metal armor');
     if (has(c, 'ancient-blooded-dwarf') && traits.includes('magical') && this.canReact(c) && (yield* this.ask(c, 'Call on Ancient Blood', `+1 to this ${SAVE_NAMES[save]} save? It uses up your reaction.`))) {
-      c.reaction = false;
+      this.spendReaction(c);
       push(1, 'ancient blood');
     }
     const m = this.mods(c, save, { traits, extra });
@@ -350,7 +381,18 @@ export class Encounter {
     return { total, main, notes, types: [...byType.keys()] };
   }
 
-  *harm(target: Creature, parts: DamagePart[], source: Creature | undefined, o: { crit?: boolean; strike?: boolean; magical?: boolean } = {}): Flow<number> {
+  private *block(bearer: Creature, damage: number): Flow<number> {
+    const shield = bearer.shield!, blocked = Math.min(shield.hardness, damage), left = damage - blocked;
+    this.spendReaction(bearer);
+    shield.hp = Math.max(0, shield.hp - left);
+    const broken = shield.hp * 2 <= shield.maxHp;
+    if (broken) shield.raised = false;
+    yield { event: { t: 'pose', id: bearer.id, pose: 'block' } };
+    yield this.log(`${bearer.name} blocks ${blocked} with the ${shield.name.toLowerCase()}${shield.hp === 0 ? ', which shatters' : broken ? ', which breaks' : ''}`, 'good');
+    return left;
+  }
+
+  *harm(target: Creature, parts: DamagePart[], source: Creature | undefined, o: { crit?: boolean; strike?: boolean; magical?: boolean; cause?: Cause } = {}): Flow<number> {
     if (!alive(target)) return 0;
     const { total: soaked, main, notes, types } = this.soak(target, parts);
     let total = soaked;
@@ -360,26 +402,44 @@ export class Encounter {
       const magic = target.effects.find((e) => e.id === 'shield-spell');
       if (o.strike && physical && has(target, 'shield-block') && shield?.raised && shield.hp > 0 &&
         (yield* this.ask(target, 'Shield Block', `${total} damage incoming. Block ${Math.min(total, shield.hardness)} with your ${shield.name}? (${shield.hp} HP left on it)`))) {
-        target.reaction = false;
-        total = Math.max(0, total - shield.hardness);
-        shield.hp = Math.max(0, shield.hp - total);
-        yield { event: { t: 'pose', id: target.id, pose: 'block' } };
-        yield this.log(`${target.name} blocks ${shield.hardness} with the ${shield.name.toLowerCase()}${shield.hp === 0 ? ', which shatters' : shield.hp * 2 <= shield.maxHp ? ', which is broken' : ''}`, 'good');
-        if (shield.hp * 2 <= shield.maxHp) shield.raised = false;
+        total = yield* this.block(target, total);
       } else if (magic && ((o.strike && physical) || o.magical) && (yield* this.ask(target, 'Shield Block', `${total} damage incoming. Spend your Shield spell to block ${Math.min(5, total)}?`))) {
-        target.reaction = false;
+        this.spendReaction(target);
         this.drop(target, 'shield-spell');
         target.used.add('shield-spell');
         total = Math.max(0, total - 5);
         yield this.log(`${target.name}’s Shield spell absorbs 5`, 'good');
       }
     }
+    // A strike gets one block. The target has first refusal, then any adjacent guards in party order.
+    if (o.strike && physical && total > 0 && total === soaked) {
+      for (const guard of this.allies(target)) {
+        const shield = guard.shield;
+        if (!shield || shield.hp * 2 <= shield.maxHp || !guard.effects.some(x => x.id === 'guard-ally' && x.note === target.id)) continue;
+        if (!this.canReact(guard) || !this.inReach(guard, target, 5)) continue;
+        const stopped = Math.min(total, shield.hardness);
+        if (yield* this.ask(guard, 'Guard Ally', `Block ${stopped} of ${total} damage to ${target.name}? Your ${shield.name} takes ${total - stopped} damage (${shield.hp} HP left).`)) {
+          total = yield* this.block(guard, total);
+          break;
+        }
+      }
+    }
+    if (has(target, 'single-fare') && !target.used.has('single-fare') && target.hp > 0 && total >= target.hp) {
+      total = target.hp - 1;
+      yield this.log(`${target.name} holds on at 1 HP. A single fare guarantees a first turn.`, 'good');
+      yield this.float(target, 'Single fare', 'good');
+    }
     const dealt = Math.min(target.hp, total);
     target.hp -= dealt;
-    yield { event: { t: 'hurt', id: target.id, amount: total, dealt, type: main, crit: !!o.crit } };
+    yield { event: { t: 'hurt', source: source?.id, id: target.id, amount: total, dealt, type: main, crit: !!o.crit } };
     yield this.log(`${target.name} takes ${total} damage`, target.side === 'party' ? 'bad' : 'good', [parts.map((p) => `${p.amount} ${p.label ?? p.type}`).join(' + '), ...notes].join(', '));
     if (total > 0 && target.effects.some((e) => e.id === 'asleep')) { this.drop(target, 'asleep'); yield this.log(`${target.name} wakes up`); }
-    if (target.hp === 0) yield* this.fall(target, source, !!o.crit);
+    if (target.hp === 0) {
+      yield* this.fall(target, source, !!o.crit);
+      if (target.side === 'party' && !alive(target)) {
+        this.lastFall = { id: target.id, round: this.round, damage: total, crit: !!o.crit && !!o.strike, attacker: source?.name, cause: o.cause };
+      }
+    }
     if (source) for (const p of parts) if (p.amount > 0) yield* this.stir(target, p);
     return total;
   }
@@ -411,10 +471,10 @@ export class Encounter {
       }
       c.dead = true;
       yield this.log(`${c.name} ${isUndead(c) ? 'is destroyed' : 'is dead'}`, c.guest ? 'bad' : 'crit');
-      yield { event: { t: 'died', id: c.id } };
+      yield { event: { t: 'died', source: by?.id, id: c.id } };
       if (by && has(by, 'youre-next') && this.canReact(by)) {
         const next = this.enemies(by).filter((x) => this.gap(by, x) <= 60 && this.sees(by, x)).sort((p, q) => this.gap(by, p) - this.gap(by, q))[0];
-        if (next && (yield* this.ask(by, 'You’re Next', `Demoralize ${next.name} at +2?`))) { by.reaction = false; yield* this.demoralize(by, next, [{ stat: 'skill', type: 'circumstance', value: 2, label: 'You’re Next' }]); }
+        if (next && (yield* this.ask(by, 'You’re Next', `Demoralize ${next.name} at +2?`))) { this.spendReaction(by); yield* this.demoralize(by, next, [{ stat: 'skill', type: 'circumstance', value: 2, label: 'You’re Next' }]); }
       }
     } else {
       c.dying = 1 + c.wounded + (crit ? 1 : 0);
@@ -423,7 +483,7 @@ export class Encounter {
       c.effects.push({ id: 'prone', name: 'prone', source: c.id, condition: { id: 'prone', value: 1 } });
       if (c.shield) c.shield.raised = false;
       yield this.log(`${c.name} is down, dying ${c.dying}`, 'bad');
-      yield { event: { t: 'down', id: c.id } };
+      yield { event: { t: 'down', source: by?.id, id: c.id } };
       if (this.active && this.active !== c) {
         this.order = this.order.filter((x) => x !== c);
         this.order.splice(this.order.indexOf(this.active), 0, c);
@@ -433,13 +493,13 @@ export class Encounter {
         yield this.log(`${x.name} sees ${c.name} fall, and stops being careful`, 'crit');
         yield this.float(x, `For ${c.name.split(' ')[0]}`, 'crit');
       }
-      yield* this.checkDeath(c);
+      yield* this.checkDeath(c, by);
     }
     this.checkOver();
   }
 
-  private *checkDeath(c: Creature): Flow {
-    if (c.dying < (has(c, 'diehard') ? 5 : 4)) return;
+  private *checkDeath(c: Creature, by?: Creature): Flow {
+    if (c.dying < deathAt(c)) return;
     if (c.heroPoints && (yield* this.ask(c, 'Hero Point', `${c.name} is about to die. ${c.heroPoints > 1 ? `Spend all ${c.heroPoints} Hero Points` : 'Spend your last Hero Point'} to hold on?`))) {
       c.heroPoints = 0; c.dying = 0;
       yield this.log(`${c.name} refuses to die`, 'crit');
@@ -448,15 +508,20 @@ export class Encounter {
     }
     c.dead = true;
     yield this.log(`${c.name} dies`, 'bad');
-    yield { event: { t: 'died', id: c.id } };
+    yield { event: { t: 'died', source: by?.id, id: c.id } };
     this.checkOver();
   }
 
-  *heal(target: Creature, amount: number, label = ''): Flow {
+  *heal(target: Creature, amount: number, label = '', source?: Creature): Flow {
     if (target.dead) return;
     const before = target.hp;
+    if (amount > 0 && before < target.maxHp && has(target, 'second-helping') && !target.used.has('second-helping')) {
+      target.used.add('second-helping');
+      amount += 4;
+      label = [label, 'Second Helping +4'].filter(Boolean).join(' · ');
+    }
     target.hp = Math.min(target.maxHp, target.hp + amount);
-    yield { event: { t: 'healed', id: target.id, amount: target.hp - before } };
+    yield { event: { t: 'healed', source: source?.id, id: target.id, amount: target.hp - before } };
     if (target.hp > before) yield this.log(`${target.name} regains ${target.hp - before} HP`, 'good', label);
     if (before === 0 && target.hp > 0) {
       if (target.dying > 0) target.wounded++;
@@ -519,7 +584,7 @@ export class Encounter {
     const offGuard = o.offGuard || this.offGuardReason(target, c, attack) !== null;
 
     let dodge = 0;
-    if (has(target, 'nimble-dodge') && this.canReact(target) && (yield* this.ask(target, 'Nimble Dodge', `${c.name} attacks you with ${attack.name}. +2 AC?`))) { target.reaction = false; dodge = 2; }
+    if (has(target, 'nimble-dodge') && this.canReact(target) && (yield* this.ask(target, 'Nimble Dodge', `${c.name} attacks you with ${attack.name}. +2 AC?`))) { this.spendReaction(target); dodge = 2; }
     const ac = this.ac(target, c, attack, o.offGuard);
     let dc = ac.total + dodge;
 
@@ -549,7 +614,7 @@ export class Encounter {
       const without = r.degree;
       const raised = degreeOf(r.die, r.total, dc + target.shield.ac);
       if (raised < without && (yield* this.ask(target, 'Reactive Shield', `${c.name} is about to ${without === 3 ? 'critically ' : ''}hit. Snap your shield up?`))) {
-        target.reaction = false; target.shield.raised = true; dc += target.shield.ac; r.degree = raised; r.dc = dc;
+        this.spendReaction(target); target.shield.raised = true; dc += target.shield.ac; r.degree = raised; r.dc = dc;
       }
     }
     if (r.degree === 3 && target.immune.includes('critical-hits')) r.degree = 2;
@@ -565,14 +630,14 @@ export class Encounter {
 
     const parts = this.strikeDamage(c, attack, target, r.degree === 3, offGuard, !!o.extraDie, surge);
     if (o.hold) return { degree: r.degree, parts, dealt: 0 };
-    const dealt = yield* this.land(c, attack, target, parts, r.degree === 3);
+    const dealt = yield* this.land(c, attack, target, parts, r.degree === 3, o.parting ? 'parting' : o.reaction ? 'reaction' : undefined);
     if (r.degree === 3 && attack.melee && has(c, 'brutal-beating') && alive(target)) yield* this.afflict(target, 'frightened', 1, c);
     return { degree: r.degree, parts, dealt };
   }
 
   /** Applies a hit's damage and whatever rides on it. Paired strikes combine before landing. */
-  *land(c: Creature, attack: Attack, target: Creature, parts: DamagePart[], crit: boolean): Flow<number> {
-    const dealt = yield* this.harm(target, parts, c, { crit, strike: true });
+  *land(c: Creature, attack: Attack, target: Creature, parts: DamagePart[], crit: boolean, cause?: Cause): Flow<number> {
+    const dealt = yield* this.harm(target, parts, c, { crit, strike: true, cause });
     if (dealt > 0) {
       const anthem = c.effects.find((e) => e.id === 'anthem' && e.source === c.id);
       if (has(c, 'martial-performance') && anthem && !c.used.has('anthem-extended')) {
@@ -599,7 +664,7 @@ export class Encounter {
   }
 
   /** Every die a hit would roll, the weapon's own first. `once` marks dice a critical adds and doesn't double. */
-  private hitDice(c: Creature, attack: Attack, target: Creature, crit: boolean, offGuard: boolean, extraDie: boolean, surge: boolean): { dice: Dice; type: DamageType; label?: string; once?: boolean }[] {
+  private hitDice(c: Creature, attack: Attack, target: Creature, crit: boolean, offGuard: boolean, extraDie: boolean, surge: boolean, squares = 0): { dice: Dice; type: DamageType; label?: string; once?: boolean }[] {
     const d = parseDice(attack.dice);
     const runic = c.effects.some((e) => e.id === 'runic-weapon') && attack.hand !== 'body';
     const count = d.count + (extraDie ? 1 : 0) + (runic ? 1 : 0);
@@ -620,6 +685,8 @@ export class Encounter {
     if (offGuard && has(c, 'sneak-attack') && sneaky) precision('1d6', 'sneak attack');
     if (offGuard && attack.traits.includes('backstabber')) precision('1', 'backstabber');
     if (has(c, 'precision') && !c.turn.free.has('precision') && target.effects.some((e) => e.id === 'prey' && e.source === c.id)) precision('1d8', 'hunter’s edge');
+    const bonus = delivery(c, squares);
+    if (bonus) add(bonus, type, 'momentum');
     if (has(c, 'pack-attack') && this.creatures.filter((x) => x !== c && x.side === c.side && alive(x) && this.inReach(x, target, 5)).length >= 2) add('1d4', type, 'pack attack');
     for (const x of attack.extra ?? []) add(x.dice, x.type);
     if (surge) add('1d6', 'spirit');
@@ -630,13 +697,14 @@ export class Encounter {
   }
   private strikeDamage(c: Creature, attack: Attack, target: Creature, crit: boolean, offGuard: boolean, extraDie: boolean, surge: boolean): DamagePart[] {
     const dice = this.hitDice(c, attack, target, crit, offGuard, extraDie, surge);
+    if (dice.some(x => x.label === 'momentum')) this.drop(c, 'momentum');
     if (dice.some((x) => x.label === 'hunter’s edge')) c.turn.free.add('precision');
     return dice.map(({ dice: d, type, label, once }, i) => ({ amount: Math.max(i ? 0 : 1, rollParsed(this.rng, d)) * (crit && !once ? 2 : 1), type, ...(label ? { label } : {}) }));
   }
   /** Average damage from a hit and from a critical, after resistances. */
   expected(c: Creature, attack: Attack, target: Creature, o: StrikeOptions = {}): [hit: number, crit: number] {
     const surge = attack.hand !== 'body' && c.effects.some((e) => e.id === 'weapon-surge'), offGuard = o.offGuard || this.offGuardReason(target, c, attack) !== null;
-    const of = (crit: boolean) => this.soak(target, this.hitDice(c, attack, target, crit, offGuard, !!o.extraDie, surge).map((x) => ({ amount: averageDice(x.dice) * (crit && !x.once ? 2 : 1), type: x.type }))).total;
+    const of = (crit: boolean) => this.soak(target, this.hitDice(c, attack, target, crit, offGuard, !!o.extraDie, surge, o.runUp).map((x) => ({ amount: averageDice(x.dice) * (crit && !x.once ? 2 : 1), type: x.type }))).total;
     return [of(false), of(!target.immune.includes('critical-hits'))];
   }
 
@@ -662,7 +730,7 @@ export class Encounter {
       const attack = alive(c) && this.riposte(foe, c);
       if (!attack) continue;
       if (!(yield* this.ask(foe, 'Reactive Strike', `${c.name} ${what} within reach. Strike with your ${attack.name}?`))) continue;
-      foe.reaction = false;
+      this.spendReaction(foe);
       yield this.log(`${foe.name} reacts`, 'turn');
       const r = yield* this.strike(foe, attack, c, { reaction: true });
       if (manipulate && r.degree === 3) { yield this.log(`${c.name}’s action is disrupted`, 'crit'); return true; }
@@ -678,6 +746,7 @@ export class Encounter {
     this.drop(c, 'cover');
     if (!o.step && !o.forced) this.reveal(c);
     const slips = this.slipsBy(c, path);
+    const watchers = o.step || o.forced || slips ? [] : this.creatures.filter(x => x.side !== c.side && x.effects.some(f => f.id === 'watch'));
     for (let i = 1; i < path.length; i++) {
       if (!o.step && !o.forced) {
         if (!slips) yield* this.provoke(c, i === 1 ? 'moves' : 'moves on');
@@ -687,6 +756,19 @@ export class Encounter {
       c.pos = to;
       if (from.x !== to.x && from.y !== to.y) c.turn.diagonal++;
       yield { event: { t: 'step', id: c.id, to, kind: o.forced ? 'forced' : o.step ? 'step' : 'walk' } };
+      if (!o.forced && !o.step && c === this.active && has(c, 'running-start') && i === runUp(c) && !momentum(c)) {
+        const dice = delivery(c, i);
+        if (dice) {
+          c.turn.free.add('running-start');
+          this.apply(c, parcel(c, c, dice));
+          yield this.float(c, 'Momentum', 'good');
+          yield this.log(`${c.name} builds Momentum. +${dice} on the next hit or Relay it.`, 'good');
+        }
+      }
+      for (const watcher of watchers) {
+        yield* intercept(this, watcher, c, from);
+        if (!canAct(c)) { yield* this.backOut(c, path.slice(0, i + 1)); return; }
+      }
       if (this.burning(c) && !this.burning(c, from)) {
         yield* this.scorch(c);
         if (!canAct(c)) { yield* this.backOut(c, path.slice(0, i + 1)); return; }
@@ -726,19 +808,20 @@ export class Encounter {
   /** What the floor would do if this kind of damage landed on somebody, and to whom. */
   stirs(target: Creature, type: DamageType): { spills: Spill[]; caught: Creature[] } {
     if (type === 'electricity' && this.wading(target)) return { spills: [], caught: this.creatures.filter((x) => x !== target && alive(x) && this.wading(x) && this.gap(x, target) <= CARRY) };
-    const spills = type === 'fire' ? this.oilAt(this.cells(target)) : [];
-    return { spills, caught: this.creatures.filter((x) => alive(x) && this.cells(x).some((p) => spills.some((s) => s.cells.has(key(p))))) };
+    return type === 'fire' ? this.flash(this.cells(target)) : { spills: [], caught: [] };
   }
 
   /** Unlit oil on these squares, and any that touches it. */
-  private oilAt(cells: Pt[]): Spill[] {
+  flash(cells: Pt[]) {
     const near = cells.map(key), found: Spill[] = [], unlit = this.spills.filter((s) => s.kind === 'oil' && !s.until);
     for (let more = unlit.filter((s) => near.some((k) => s.cells.has(k))); more.length;) {
       found.push(...more);
       const edge = new Set(more.flatMap((s) => [...s.cells].map(unkey)).flatMap((p) => [-1, 0, 1].flatMap((dx) => [-1, 0, 1].map((dy) => key({ x: p.x + dx, y: p.y + dy })))));
       more = unlit.filter((s) => !found.includes(s) && [...s.cells].some((k) => edge.has(k)));
     }
-    return found;
+    const area = new Set(found.flatMap(s => [...s.cells]));
+    const caught = area.size ? this.creatures.filter(x => !x.dead && this.cells(x).some(p => area.has(key(p)))) : [];
+    return { spills: found, caught, cells: [...area].map(unkey) };
   }
 
   private *stir(target: Creature, part: DamagePart): Flow {
@@ -753,15 +836,20 @@ export class Encounter {
 
   /** Sets light to any oil on these squares. */
   *ignite(cells: Pt[]): Flow {
-    const spills = this.oilAt(cells);
+    const { spills, caught, cells: lit } = this.flash(cells);
     if (!spills.length) return;
     for (const s of spills) s.until = this.round + BURNS - 1;
-    yield { event: { t: 'blaze', cells: spills.flatMap((s) => [...s.cells].map(unkey)) } };
+    yield { event: { t: 'blaze', cells: lit } };
     yield this.log('The oil goes up', 'magic');
-    for (const c of this.creatures) if (this.burning(c)) yield* this.scorch(c);
+    for (const c of caught) if (!c.dead) yield* this.scorch(c);
   }
 
-  private *scorch(c: Creature): Flow { yield* this.harm(c, [{ amount: rollDice(this.rng, BLAZE), type: 'fire', label: 'burning oil' }], undefined); }
+  burnRange(c: Creature): [number, number] {
+    const damage = (amount: number) => this.soak(c, [{ amount, type: 'fire', label: 'burning oil' }]).total;
+    return [damage(1), damage(BLAZE)];
+  }
+
+  private *scorch(c: Creature): Flow { yield* this.harm(c, [{ amount: rollDie(this.rng, BLAZE), type: 'fire', label: 'burning oil' }], undefined, { cause: 'oil' }); }
 
   *slip(c: Creature, dc: number): Flow {
     const degree = yield* this.save(c, 'ref', dc, ['magical']);
@@ -835,6 +923,7 @@ export class Encounter {
     while (!this.winner) {
       this.round++;
       this.taken.clear();
+      this.delayed.clear();
       this.spills = this.spills.filter((s) => !s.until || s.until >= this.round);
       if (this.goal.kind === 'hold' && this.round > this.goal.rounds) { this.winner = 'party'; break; }
       yield { event: { t: 'round', round: this.round } };
@@ -849,8 +938,9 @@ export class Encounter {
     }
     this.active = undefined;
     if (this.winner === 'party') for (const c of this.creatures.filter((x) => x.side === 'foe' && alive(x))) {
+      if (this.reunited || (this.retired && c === this.retiringDriver)) continue;
       c.dead = true;
-      yield this.log(`${c.name} ${this.goal.kind === 'hold' ? 'is left behind' : isUndead(c) ? 'comes apart' : 'breaks and runs'}`, 'good');
+      yield this.log(`${c.name} ${this.retired ? 'steps off at Fort Totten' : this.signaled ? 'loses the trail' : this.goal.kind === 'hold' ? 'is left behind' : isUndead(c) ? 'comes apart' : 'breaks and runs'}`, 'good');
       yield { event: { t: 'fled', id: c.id } };
     }
     yield { event: { t: 'over', winner: this.winner } };
@@ -865,9 +955,18 @@ export class Encounter {
     });
   }
 
+  private waitingAfter(c: Creature) {
+    return this.order.find(x => x !== c && !this.taken.has(x.id) && !x.dead);
+  }
+
+  canDelay(c: Creature) {
+    return this.active === c && c.turn.actions === 3 && !this.delayed.has(c.id) && !!this.waitingAfter(c);
+  }
+
   /** Returns false when the creature delayed and still has its turn coming. */
   private *turn(c: Creature): Flow<boolean> {
     yield { event: { t: 'turn', id: c.id } };
+    if (this.delayed.has(c.id)) return yield* this.actions(c);
     this.expire(c, 'start');
     if (c.shield) c.shield.raised = false;
     c.reaction = true;
@@ -894,16 +993,20 @@ export class Encounter {
       if ((yield* this.save(c, 'fort', 14, ['olfactory'])) < 2) yield* this.afflict(c, 'sickened', 1, foe);
     }
     yield* this.compelled(c);
+    return yield* this.actions(c);
+  }
 
+  private *actions(c: Creature): Flow<boolean> {
     let fuse = 0;
     while (c.turn.actions >= 0 && canAct(c) && !this.winner && fuse++ < 40) {
+      if (has(c, 'single-fare')) c.used.add('single-fare');
       const answer = !isHero(c) ? decide(this, c) : yield { ask: { kind: 'turn', id: c.id } };
       const command = typeof answer === 'object' ? answer : { action: 'end' };
       if (command.action === 'end') break;
       if (command.action === 'delay') {
-        const waiting = this.order.filter((x) => x !== c && !this.taken.has(x.id) && !x.dead);
-        const after = waiting[0];
-        if (c.turn.actions < 3 || !after) continue;
+        if (!this.canDelay(c)) continue;
+        const after = this.waitingAfter(c)!;
+        this.delayed.add(c.id);
         this.order = this.order.filter((x) => x !== c);
         this.order.splice(this.order.indexOf(after) + 1, 0, c);
         yield this.log(`${c.name} waits for ${after.name}`, 'info');
@@ -943,7 +1046,7 @@ export class Encounter {
     this.express = null;
     for (const x of hit) {
       const degree = yield* this.save(x, 'ref', c.classDc, []);
-      yield* this.harm(x, [{ amount: Math.floor(rolled * [2, 1, 0.5, 0][degree]!), type: 'bludgeoning', label: 'the express' }], c);
+      yield* this.harm(x, [{ amount: Math.floor(rolled * [2, 1, 0.5, 0][degree]!), type: 'bludgeoning', label: 'the express' }], c, { cause: 'express' });
     }
     this.checkOver();
   }
@@ -971,8 +1074,24 @@ export class Encounter {
     if (best) yield* this.walk(c, best.path);
   }
 
+  *firstAid(rescuer: Creature, patient: Creature): Flow {
+    if (yield* this.provoke(rescuer, 'tends a wound', true)) return;
+    yield { event: { t: 'pose', id: rescuer.id, pose: 'interact' } };
+    const check = yield* this.skillCheck(rescuer, 'medicine', 5 + recoveryDC(patient));
+    if (check.degree >= 2) {
+      patient.dying = 0;
+      patient.wounded++;
+      yield this.log(`${rescuer.name} stabilizes ${patient.name}. Healing will wake them.`, 'good', check.detail);
+      yield this.float(patient, 'Stable', 'good');
+    } else if (check.degree === 0) {
+      patient.dying++;
+      yield this.log(`${rescuer.name} makes it worse. ${patient.name} is dying ${patient.dying}.`, 'bad', check.detail);
+      yield* this.checkDeath(patient, rescuer);
+    } else yield this.log(`${rescuer.name} can’t stop the bleeding`, 'bad', check.detail);
+  }
+
   private *recovery(c: Creature): Flow {
-    const r = this.check(0, 10 + c.dying - (has(c, 'toughness') ? 1 : 0));
+    const r = this.check(0, recoveryDC(c));
     c.dying = Math.max(0, c.dying + [2, 1, -1, -2][r.degree]!);
     if (c.dying === 0) { c.wounded++; yield this.log(`${c.name} stabilizes`, 'good', r.detail); }
     else { yield this.log(`${c.name} is ${r.degree >= 2 ? 'hanging on' : 'slipping'}, dying ${c.dying}`, r.degree >= 2 ? 'good' : 'bad', r.detail); yield* this.checkDeath(c); }

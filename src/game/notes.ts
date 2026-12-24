@@ -28,13 +28,13 @@ export const asText = (notes: Note[]) => ['Red Line notes', ...notes.map((n) => 
 /** The same, followed by everything needed to get back to each moment. */
 export const asFile = (notes: Note[]) => `${asText(notes)}\n\n\nThe rest is for the game, so a moment can be looked at again.\n${JSON.stringify(notes)}\n`;
 
-/** Kept away from the save, so neither can use up the other's room or be lost with it. */
+/** A failed write leaves all the earlier notes and their snapshots intact. */
 export const notes = {
-  all: () => readNotes(localStorage.getItem(KEY)),
-  /** False if the browser has no room, even without the moments. */
+  all(): Note[] {
+    try { return readNotes(localStorage.getItem(KEY)); } catch { return []; }
+  },
   store(list: Note[]): boolean {
-    for (const kept of [list, list.map(({ moment: _, ...n }) => n)]) try { localStorage.setItem(KEY, JSON.stringify(kept)); return true; } catch { /* Try again with less. */ }
-    return false;
+    try { localStorage.setItem(KEY, JSON.stringify(list)); return true; } catch { return false; }
   },
   add(text: string, setting: Setting) { return notes.store([...notes.all(), { ...setting, at: Date.now(), text, build: __BUILD__, screen: `${innerWidth} by ${innerHeight}` }]); },
   change(at: number, text: string) { return notes.store(notes.all().map((n) => (n.at === at ? { ...n, text } : n))); },

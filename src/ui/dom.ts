@@ -9,7 +9,7 @@ type Props = Record<string, unknown>;
 export function h<K extends keyof HTMLElementTagNameMap>(tag: K, props: Props = {}, ...children: Child[]): HTMLElementTagNameMap[K] {
   const el = document.createElement(tag);
   for (const [k, v] of Object.entries(props)) {
-    if (v === undefined || v === null || v === false) continue;
+    if (v === undefined || v === null || (v === false && !k.startsWith('aria-'))) continue;
     if (k.startsWith('on') && typeof v === 'function') el.addEventListener(k.slice(2), v as EventListener);
     else if (k === 'class' || k === 'role' || k === 'style' || k === 'for' || k.startsWith('data-') || k.startsWith('aria-')) el.setAttribute(k, String(v));
     else Object.assign(el, { [k]: v });

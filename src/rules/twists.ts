@@ -13,7 +13,7 @@ export const TWISTS: Record<Twist, { name: string; about: string }> = {
 const PUDDLES = 6, SLICK = 15, WIRES = 5;
 
 /** Sets a twist up before anybody moves. The dark is handled by the lighting the encounter is given. */
-export function twist(e: Encounter, kind: Twist) {
+export function twist(e: Encounter, kind: Twist, oilTrail?: Pt[]) {
   const coming = new Set(e.late.flatMap((x) => e.cells(x.c)).map(key));
   if (kind === 'busker') {
     const clear = (p: Pt) => [-1, 0, 1].every((dx) => [-1, 0, 1].every((dy) => { const q = { x: p.x + dx, y: p.y + dy }; return e.grid.open(q) && !e.occupant(q) && !coming.has(key(q)); }));
@@ -36,5 +36,9 @@ export function twist(e: Encounter, kind: Twist) {
     if (!cells.every((p) => e.grid.inside(p) && e.grid.open(p) && !e.grid.at(p)!.difficult && !e.occupant(p) && !taken.has(key(p)))) continue;
     for (const p of cells) taken.add(key(p));
     e.slicken(cells, SLICK, kind === 'oil' ? 'oil' : 'water'); i++;
+  }
+  if (kind === 'oil' && oilTrail) {
+    const trail = oilTrail.filter(p => e.grid.open(p) && !taken.has(key(p)));
+    if (trail.length) e.slicken(trail, SLICK, 'oil');
   }
 }

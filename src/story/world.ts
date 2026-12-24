@@ -12,7 +12,7 @@ export type Heart = 'none' | 'spark' | 'together' | 'over';
 export interface Bond { standing: Standing; regard: number; heart: Heart }
 
 /** Everything the story remembers. Plain data, so a save is a copy of it. */
-export interface Tale { you: Build; bonds: Record<Mate, Bond>; flags: string[]; slain: string[]; /** Living people who died near the line since you got off it. */ aboard: number; silver: number; falls: number; /** The level of everyone with you, and what each of them learned on the way there. */ level: number; learned: Record<string, string[]>; finds: Record<string, string[]>; /** What you did that people will remember, oldest first. */ deeds: string[]; ending: string | null }
+export interface Tale { teacher?: Mate; you: Build; bonds: Record<Mate, Bond>; flags: string[]; slain: string[]; /** Living people who died near the line since you got off it. */ aboard: number; silver: number; falls: number; /** The level of everyone with you, and what each of them learned on the way there. */ level: number; learned: Record<string, string[]>; finds: Record<string, string[]>; /** What you did that people will remember, oldest first. */ deeds: string[]; ending: string | null }
 
 /** Companions who go with you at once. */
 export const ALONG = 3;
@@ -33,6 +33,8 @@ export const newTale = (you: Build): Tale => ({
 export class World {
   /** What just changed, in words, for the next line on screen to show. */
   private news: string[] = [];
+  /** The last notices, including those reconstructed when a chapter resumes. */
+  readonly recent: string[] = [];
   constructor(readonly tale: Tale) {}
 
   // ---- facts ----
@@ -43,7 +45,11 @@ export class World {
   once(id: string) { const first = !this.has(id); this.flag(id); return first; }
   did(deed: string) { this.tale.deeds.push(deed); }
   end(id: string) { this.tale.ending = id; }
-  tell(news: string) { this.news.push(news); }
+  tell(news: string) {
+    this.news.push(news);
+    this.recent.push(news);
+    if (this.recent.length > 3) this.recent.shift();
+  }
   hear(): string[] { return this.news.splice(0); }
 
   // ---- you ----
@@ -105,8 +111,17 @@ export class World {
 
   /** Somebody new, beside you if there's room. */
   join(m: Mate) { this.bond(m).standing = this.beside.length < ALONG ? 'along' : 'camp'; if (this.along(m)) this.tell(`${firstName(m)} joins you.`); }
-  muster(who: Mate[]) { for (const m of this.mates) this.bond(m).standing = who.slice(0, ALONG).includes(m) ? 'along' : 'camp'; }
-  part(m: Mate, how: 'gone' | 'dead') { const b = this.bond(m); b.standing = how; if (b.heart !== 'none') b.heart = 'over'; this.tell(`${firstName(m)} is ${how}.`); }
+  /** A lesson belongs to the friend keeping the fire. It ends when they rejoin or withdraw their trust. */
+  get teacher() {
+    const m = this.tale.teacher;
+    return m && this.bond(m).standing === 'camp' && this.trusts(m) ? m : undefined;
+  }
+  muster(who: Mate[], teacher?: Mate) {
+    for (const m of this.mates) this.bond(m).standing = who.slice(0, ALONG).includes(m) ? 'along' : 'camp';
+    if (teacher && !this.along(teacher) && this.trusts(teacher)) this.tale.teacher = teacher;
+    else delete this.tale.teacher;
+  }
+  part(m: Mate, how: 'gone' | 'dead') { if (this.teacher === m) delete this.tale.teacher; const b = this.bond(m); b.standing = how; if (b.heart !== 'none') b.heart = 'over'; this.tell(`${firstName(m)} is ${how}.`); }
 
   /** A companion's opinion of you moves. Somebody you've only just met keeps it to themselves. */
   regard(m: Mate, by: number) {
@@ -114,6 +129,7 @@ export class World {
     if (!by || b.standing === 'gone' || b.standing === 'dead') return;
     const was = this.tie(m);
     b.regard = Math.max(-LIMIT, Math.min(LIMIT, b.regard + by));
+    if (this.tale.teacher === m && !this.trusts(m)) delete this.tale.teacher;
     if (!this.ours(m)) return;
     this.tell(`${firstName(m)} ${by > 0 ? 'approves' : 'disapproves'}${Math.abs(by) > 1 ? ' strongly' : ''}.`);
     const now = this.tie(m);

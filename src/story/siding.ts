@@ -2,9 +2,10 @@ import { BOONS } from '../rules/boons';
 import { toCreature } from '../rules/character';
 import type { Hotspot } from '../game/explore';
 import type { Chapter, Director } from './director';
+import { lastFare } from './meter';
 import { FIRESIDE, lastNight } from './fireside';
 import { passedOver, ready } from './hearts';
-import { VELL, VOICE, as, chorus, only, spoken } from './people';
+import { VELL, VOICE, as, chorus, setOut, only, spoken } from './people';
 import { MATES, type Mate, type World, firstName } from './world';
 
 const SPOTS: Record<Mate, Pick<Hotspot, 'at' | 'facing'>> = {
@@ -24,10 +25,24 @@ const FOUND = [['token', 'boots', 'vest'], ['badge', 'spark', 'scratcher'], ['de
 /** What each companion picks up once they've decided to stay. */
 export const KEEPSAKES: Record<Mate, string> = { maren: 'deadman', brannoch: 'vest', grukka: 'spark', pip: 'shoulder', fizzwick: 'token', ilyrene: 'transfer' };
 
-async function taxi(d: Director, w: World, night: number) {
+async function taxi(d: Director, w: World, night: 0 | 1 | 2) {
   const you = toCreature(w.grown(w.you)), fits = FOUND[night]!.filter((id) => BOONS[id]!.fits(you) && !(w.tale.finds[w.you.id] ?? []).includes(id));
-  if (w.tale.silver < TAXI) { await d.say(null, 'The box inside is still counting. You haven’t got enough silver to interest it.'); return; }
-  const pay = await d.choose(null, w.once('taxi') ? 'A yellow carriage with no horse. The small box inside it is counting upward in red numerals. $214.75. $215.00. There’s a slot under it about the size of a coin.' : 'The taxi has kept its engine running for you. The slot is waiting.', [{ id: 'pay', text: `Feed it ${TAXI} silver.` }, ...only(!w.has('carrot'), { id: 'carrot', text: 'Offer it a carrot.', check: { skill: 'nature', dc: 13 } }), { id: 'no', text: 'Leave it to its counting.' }]);
+  const first = w.once('taxi');
+  let offer = !w.has(`fare-${night}`);
+  const menu = () => d.choose(null, first && offer
+    ? 'No horse. A slot for silver. Inside, little red numbers tick up. $214.75. $215.00.'
+    : 'The taxi has kept its engine running for you. The slot is waiting.', [
+    ...only(fits.length > 0 && w.tale.silver >= TAXI, { id: 'pay', text: `Pay ${TAXI} of your ${w.tale.silver} silver for a find.` }),
+    ...only(offer, { id: 'meter', text: 'Play Last Fare for free. Win 10 silver.' }),
+    ...only(!w.has('carrot'), { id: 'carrot', text: 'Offer it a carrot.', check: { skill: 'nature' as const, dc: 13 } }),
+    { id: 'no', text: 'Leave it to its counting.', ...(w.tale.silver < TAXI && { why: `You have ${w.tale.silver} of ${TAXI} silver for a find` }) },
+  ]);
+  let pay = await menu();
+  if (pay.id === 'meter') {
+    await lastFare(d, w, night);
+    offer = false;
+    pay = await menu();
+  }
   if (pay.id === 'carrot') { w.flag('carrot'); await d.say(null, pay.passed ? 'The carrot is accepted, somewhere under the hood. The box goes down by a quarter. You both pretend that didn’t happen.' : 'It looks at the carrot. The box reads $215.25.'); return; }
   if (pay.id === 'no') return;
   w.earn(-TAXI); w.flag(`taxi-${night}`);
@@ -110,7 +125,7 @@ async function camp(d: Director, w: World, night: 0 | 1 | 2, title: string, late
     const spot = await d.roam([
       ...w.mates.map((m) => ({ id: m, label: firstName(m), look: as(m).look, ...SPOTS[m], done: talked.has(m) })),
       ...(w.has('vell-spared') && !w.dead('vell') ? [{ id: 'vell', done: talked.has('vell'), label: 'Osric Vell', at: { x: 17, y: 11 }, look: VELL.look, facing: { x: 9, y: 7 } }] : []),
-      ...(w.has(`taxi-${night}`) || talked.has('taxi') ? [] : [{ id: 'taxi', label: 'The horseless carriage', at: { x: 17, y: 6 } }]), { id: 'rest', label: 'Lie down', at: { x: 2, y: 8 } },
+      ...(w.has(`taxi-${night}`) || talked.has('taxi') ? [] : [{ id: 'taxi', label: 'The horseless carriage', at: { x: 17, y: 6 } }]), { id: 'rest', label: 'Lie down', purpose: 'exit', at: { x: 2, y: 8 } },
     ]);
     if (spot === 'rest') {
       const waiting = w.mates.filter((m) => !talked.has(m));
@@ -150,7 +165,7 @@ async function vell(d: Director, w: World, night: number) {
 
 async function away(d: Director, w: World, line: string) {
   w.grow(await d.grow());
-  w.muster(await d.muster());
+  await setOut(d, w);
   await d.gather();
   await d.say(null, line);
 }

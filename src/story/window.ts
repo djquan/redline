@@ -1,0 +1,111 @@
+import { BOONS } from '../rules/boons';
+import type { Cast } from '../rules/monster';
+import type { Chapter, Director } from './director';
+import { CAROL, HOB, as, battle, chorus, only } from './people';
+import type { World } from './world';
+
+export const ARTHUR = { name: 'Arthur Whitlock', look: { ...HOB.look, hair: '#c6c2b8', cloth: '#30575f', accent: '#d39c54' } };
+const CLERKS: Cast[] = [
+  { id: 'skeletal-champion', name: 'The Night Auditor' },
+  { id: 'skeleton-guard', name: 'Original' }, { id: 'skeleton-guard', name: 'Duplicate' },
+  { id: 'skeleton-guard', name: 'Triplicate', round: 2 },
+];
+const COUNTER = { x: 9, y: 5 }, PHONE = { x: 14, y: 8 };
+const evidence = [
+  { id: 'tin', label: 'Red lunch tin', height: 2.3, at: { x: 5, y: 6 },
+    line: 'A dented red tin. Under the lid, in green ink, “A. Whitlock. Night shift. Two rings when you get in, please. I don’t care how late. C.”' },
+  { id: 'phone', label: 'Blue telephone', height: 3.8, at: PHONE,
+    line: 'LOCAL CALLS. 10¢. Below that, somebody has scratched a little triumph into the paint. “They can’t charge you if nobody picks up.”' },
+  { id: 'file', label: 'Drawer W', height: 3.8, at: { x: 10, y: 0 },
+    line: 'WHITLOCK, Carol. M Street. Missing since 8:46 p.m. Under DESCRIPTION she’s put, “One minute. He said he’d be one minute.” Under VALUE she’s worn through the paper.' },
+];
+
+async function office(d: Director, w: World) {
+  const seen = new Set<string>();
+  for (;;) {
+    const id = await d.roam([
+      ...evidence.filter(s => !seen.has(s.id)),
+      { id: 'bell', label: 'Ring for service', purpose: 'lead', height: 5.4, at: COUNTER },
+    ]);
+    const clue = evidence.find(s => s.id === id);
+    if (!clue) break;
+    seen.add(id);
+    await d.look(clue.at);
+    await d.say(null, clue.line);
+    if (id === 'phone' && w.along('pip')) await d.say(as('pip'), 'I like this country.');
+  }
+  await d.look(COUNTER);
+  await d.say(ARTHUR, 'That’s my wife’s claim. I told her I’d call back in a minute. Had to go see about a fellow on the tracks.', 'Well. I did see about him. He’s all right.');
+  await d.say(null, 'He sets a watch on the counter. Its second hand goes round once, backwards. A pink slip comes out of the till.');
+  await d.say(ARTHUR, 'I can put her through for that long. Trouble is, I work here. I can’t sign for it myself. It needs somebody who knows us both. Or after thirty days anybody can take it.', 'It’s been eleven years. I put it out in the morning and buy it back at closing.');
+  await chorus(d, w, {
+    grukka: 'Eleven years. How much are they paying you?',
+    brannoch: 'My wife used to bang on the pipe when I was down the mine. You could hear her through a mile of rock.',
+    ilyrene: 'Eleven years is quite a long time to be nearly ready.',
+  }, 1);
+  const c = await d.choose(ARTHUR, 'Would you like to have a go?', [
+    { id: 'return', text: 'Sign for Carol. Try to prove you know the Whitlocks.', why: seen.has('tin') ? 'The note in the lunch tin' : 'No roll' },
+    { id: 'jimmy', text: 'Free the line with a bent paper clip.', check: { skill: 'thievery', dc: 18 } },
+    { id: 'break', text: 'Break the lock. Hold off the night shift while he calls.', why: 'Survive three rounds' },
+    { id: 'pocket', text: 'Claim the watch for yourself. Arthur won’t get his call.', why: BOONS.minute!.text },
+    { id: 'leave', text: 'Leave the watch on the counter.' },
+  ]);
+  if (c.id === 'leave') return;
+  if (c.id === 'pocket') {
+    w.find(w.you.id, 'minute', BOONS.minute!.name);
+    w.flag('minute-kept'); w.did('You kept the minute Arthur owed his wife.');
+    w.judged({ pip: -1, brannoch: -1, ilyrene: -1 });
+    await d.say(ARTHUR, 'Right. It gains a bit. There’s a little screw on the back.');
+    await d.say(null, 'He takes the money out of his top pocket and counts it again. He puts it in his other pocket.');
+    return;
+  }
+  let connected = c.passed;
+  if (c.id === 'return') {
+    const proof = await d.choose(ARTHUR, 'Here’s the question. How did I let her know I’d got in safe, back when a call cost us ten cents?', [
+      { id: 'coin', text: 'Call her collect.' },
+      { id: 'two-rings', text: 'Let it ring twice and hang up.' },
+      { id: 'neighbor', text: 'Borrow the station master’s phone.' },
+      ...only(seen.has('file'), { id: 'receipt', text: 'You’ve got her signature on the claim and yours on eleven years of receipts. That’s both of you.', why: 'Drawer W' }),
+    ]);
+    connected = proof.id === 'two-rings' || proof.id === 'receipt';
+    if (proof.id === 'receipt') await d.say(ARTHUR, 'Well, I’ll be. Would you be interested in some part-time work?');
+  }
+  if (!connected && c.id !== 'break') {
+    const next = await d.choose(ARTHUR, c.id === 'return' ? 'No. Two rings. Never cost us a dime.' : 'I’m afraid you’ve made that a very expensive paper clip.', [
+      { id: 'break', text: 'Break the lock. Buy Arthur three rounds to make his call.' },
+      { id: 'leave', text: 'Leave it for somebody else.' },
+    ]);
+    if (next.id === 'leave') return;
+  }
+  if (!connected) {
+    await d.meet(CLERKS);
+    await d.say(null, 'The lock gives. A drawer slides open. The first thing out of it is a little green eyeshade.');
+    await d.say(ARTHUR, 'You’ve got to keep them busy for three rounds. I’ll do the rest.');
+    await battle(d, w, CLERKS, { kind: 'hold', rounds: 3 });
+  }
+  await d.look(PHONE);
+  await d.say(null, 'Arthur dials. He lets it ring twice and hangs up.', 'Before he can get his hand off the receiver it rings back.');
+  await d.say(CAROL, 'You absolute son of a bitch. Are you in safe?');
+  await d.say(ARTHUR, 'Yes, love.');
+  await d.say(CAROL, 'Good. Now listen. I’ve had the kitchen done.');
+  await d.say(null, 'She gets all the way round the kitchen, including what they did about that awful corner by the stove. He asks about the price. She lies. He knows.', 'There are nine seconds left. They spend them laughing.');
+  w.flag('minute-returned'); w.did('You put Arthur Whitlock through to Carol on M Street.');
+  w.judged({ pip: 1, brannoch: 1, ilyrene: 1 });
+  await d.say(ARTHUR, 'I did that kitchen.');
+}
+
+export const WINDOW: Chapter = {
+  id: 'window', title: 'The Night Window', place: 'Lost property, under M Street',
+  lead: () => 'Look for the owner of a missing minute. Ring the brass bell when you’re ready.',
+  async play(d, w) {
+    await d.scene('window', 'night');
+    await d.crowd([{ at: { x: 9, y: 4 }, look: ARTHUR.look, facing: { x: 9, y: 6 } }]);
+    await d.look(COUNTER, 1.3);
+    await d.say(null, 'LOST PROPERTY. The clock above the counter says 8:46. Beside the bell is a watch on a string, with a little card that says ONE MINUTE, UNCLAIMED.');
+    const c = await d.choose(null, 'Your train’s still here. A man in a green waistcoat is trying to wind the watch with a pair of pliers.', [
+      { id: 'investigate', text: 'Look around. Find out who lost a minute.', why: 'Optional stop' },
+      { id: 'pass-window', text: 'Get back on the train.' },
+    ]);
+    if (c.id === 'investigate') await office(d, w);
+  },
+};

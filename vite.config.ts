@@ -16,7 +16,11 @@ export default defineConfig({
   define: { __BUILD__: JSON.stringify(Date.now().toString(36)) },
   server: { port: 5180, strictPort: true },
   preview: { port: 5181, strictPort: true, allowedHosts: ['.ts.net'] },
-  build: { chunkSizeWarningLimit: 1200 },
+  // Keep the renderer cacheable across releases that change only the game.
+  build: {
+    chunkSizeWarningLimit: 1200,
+    rolldownOptions: { output: { codeSplitting: { groups: [{ name: 'three', test: /node_modules[\\/]three[\\/]/ }] } } },
+  },
   // Only stops a test that hangs. The box that builds the game needs six minutes for the slowest one.
   test: { include: ['tests/rules/**/*.test.ts'], testTimeout: 900_000 },
 });

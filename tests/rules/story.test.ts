@@ -13,7 +13,9 @@ import { SEATS, World, buildOf, newTale } from '../../src/story/world';
 import { SCENES, seat } from '../../src/world/scenes';
 import { type Fight, type Lean, cruel, flirty, kind, read } from './reader';
 
-const LEANS: [string, Lean | undefined, number][] = [['at random', undefined, 0.6], ['kindly', kind, 0.9], ['ruthlessly', cruel, 0.6], ['with a wandering eye', flirty, 0.8], ['badly', undefined, 0], ['coldly, but in love', (cs, w) => cruel(cs, w) ?? cs.find((c) => c.id === 'love')?.id ?? flirty(cs, w), 0.8]];
+const post: Lean = (cs, w) =>
+  ['investigate', 'return', 'two-rings', 'yard', 'show-receipt', 'forward', 'post'].find(id => cs.some(c => c.id === id)) ?? kind(cs, w);
+const LEANS: [string, Lean | undefined, number][] = [['at random', undefined, 0.6], ['kindly', kind, 0.9], ['ruthlessly', cruel, 0.6], ['with a wandering eye', flirty, 0.8], ['badly', undefined, 0], ['following the mail', post, 0.7], ['coldly, but in love', (cs, w) => cruel(cs, w) ?? cs.find((c) => c.id === 'love')?.id ?? flirty(cs, w), 0.8]];
 const every = async (runs: number, lean?: Lean, luck = 0.6) => Promise.all(Array.from({ length: runs }, (_, i) => read(i * 13 + 1, { ...(lean ? { lean } : {}), luck })));
 
 describe('the story', () => {

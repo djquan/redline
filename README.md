@@ -15,13 +15,14 @@ Open <http://localhost:5180>. Add `?seed=7` to the address to make the dice repe
 
 ## What you can do
 
-- **Story.** Eleven chapters and eight endings. You build one hero and meet six written companions, who have opinions about what you do, secrets they'd rather keep, and room for a romance. Three come along and the rest wait at camp, where everyone also goes up a level and picks something to learn. You can refuse a fight, start one, or lose a friend for good. Filling the train is a full path of its own. Passing a check earns a Hero Point for the next fight.
-- **Last Train.** Six stops with one party. Wounds and spent spells carry over. At each stop you choose the easier road, or the harder one with a find that teaches a new trick. Finish with nobody down and everyone gets a Hero Point. No place comes up twice in a ride, some stops have dead lamps, a wet floor, or live cables to shove people onto, and the Motorman is waiting at the last one, calling trains down lanes you have to get out of. A ride starts with a pick from the lost property box, and between some stops you meet somebody and choose what to do about them. Potions can be drunk on the way. Finishing a ride opens the express, which is harder and has a find at every stop. Tonight’s train offers the same stops all day, and a logbook keeps your last twelve rides.
-- **Play together.** Open a table and send a friend the link. They see your story, tell you what they would choose, and play half the party in every fight. If they drop out, you take their heroes until they're back.
+- **Story.** Start as one hero. Six companions have opinions about your choices, secrets of their own and room for a romance. Bring up to three. When a trusted friend stays behind, they can teach you their signature move. The story spans thirteen chapters, including an optional investigation at the Night Window.
+- **Dead Letters.** Each of the nine endings delivers a letter to the first hero to reach it. After your first ending, open the other envelopes for optional clues.
+- **Last Train.** Take your Party through six stops. Wounds, spent spells and supplies carry over. Set a formation, compare the tickets and stop at Union Station for a very unusual connection. Three signatures on a retirement card can get the driver home alive. Finish a ride to unlock the express. Tonight’s train offers the same stops until local midnight. The logbook keeps twelve rides.
+- **Play together.** Open a table and send friends the link. They can suggest answers and control heroes in your story. The host covers absent players, and guests wait if the host disconnects.
 - **Notes.** Turn them on in Settings to get a Note button wherever you are. Each note remembers the place, the line or fight, your party, and your latest choices. They stay in your browser, apart from the save, until you download, send, or copy them.
-- **Difficulty.** Gentle, By the book, or Merciless, in Settings. It applies from the next fight or ride.
-- **Sandbox.** Pick one of thirteen scenes, a time of day, a goal, and any mix of foes, or roll a fight at a chosen threat. "Walk around" lets you explore first.
-- **Party.** Six premade heroes, or build your own from six ancestries, thirteen backgrounds, and six classes.
+- **Settings.** Choose Gentle, By the book or Merciless for the next fight or ride. Increase reading size or reduce motion independently.
+- **Sandbox.** Pick from sixteen scenes, change the light and choose an objective. Choose foes or roll a fight at a given threat. Walk around the scene before you fight, or open Night School for six repeatable tactical drills. Each has an optional star. Your report card keeps the highest difficulty you cleared and the highest difficulty you earned the star on.
+- **Party.** Use the six premade heroes or build your own from six ancestries, thirteen backgrounds and seven classes. Try a Courier to turn a running start into a harder hit, a pass to a friend or an emergency delivery.
 
 Everything saves as you go, including the middle of a fight. The save lives in the browser, and Settings can download it as a file.
 
@@ -29,7 +30,7 @@ Everything saves as you go, including the middle of a fight. The save lives in t
 | --- | --- | --- |
 | Move | Click a highlighted square. Blue takes one action, gold takes more | Tap the square to see the path, then tap again |
 | Strike | Click a foe. Hover first to see the odds | Tap the foe to see the odds, then tap again |
-| Walk up and strike | Click a foe out of reach. It takes the flank if it can | Tap the foe, then the red button |
+| Walk up and strike | Click a foe out of reach. It takes the flank if it can | Tap the foe, check the action cost and confirm or cancel |
 | Pick an action | Click it, or press 1 to 9 | Tap it |
 | Take back a move | U | Undo |
 | Look someone over | Click their portrait | Tap their portrait |
@@ -61,8 +62,8 @@ flowchart LR
 
 The host's story is already a list of decisions, and a fight is a seed plus answers. So nobody sends the state of the game. Each player runs all of it, and follows one ordered list of notes kept by a small relay (`server/relay.ts`). `src/game/table.ts` turns the list into who holds which hero and what has been decided. A hero's turn counts once it comes back from the relay, so two screens can't disagree. `npm run dev` and `vite preview` both serve the relay.
 
-- The host makes every choice that lasts: what to say, where to go, who comes along, and what they learn. Friends tap an option to say what they'd do.
-- In a fight, heroes are dealt out in turn to whoever is here. If somebody drops, their heroes go to the others until they're back.
+- The host makes every choice that lasts, including where to go, who comes along, and what they learn. Friends tap an option to say what they'd do.
+- In a fight, heroes are dealt out in turn to whoever is here. If somebody drops, the host covers their heroes. Players who stay keep their seats.
 - There's no undo at a table.
 - A friend's own story is set aside while they sit at yours. An ending you reach together counts for both of you.
 - Everybody needs the same build. The game says so if they differ.
@@ -79,4 +80,4 @@ The host's story is already a list of decisions, and a fight is a seed plus answ
 | `npm run assets` | Rebuilds the models from their pinned sources |
 | `npm run cards` | Re-photographs the scenes for the sandbox menu |
 
-Rules coverage and simplifications are in [docs/rules.md](docs/rules.md). Licenses are in [NOTICE.md](NOTICE.md).
+The [playtest report](docs/playtest/README.md) covers new routes, balance trials and performance measurements. Rules coverage and simplifications are in [docs/rules.md](docs/rules.md). Licenses are in [NOTICE.md](NOTICE.md).

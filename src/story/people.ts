@@ -1,3 +1,4 @@
+import { SIGNATURES } from '../rules/signatures';
 import type { Twist } from '../rules/twists';
 import { CLOTHS, HAIRS, type Look, SKINS } from '../rules/look';
 import { MONSTER_LOOKS } from '../rules/data/monster-looks';
@@ -48,11 +49,31 @@ export async function chorus(d: Director, w: World, lines: Partial<Record<Mate, 
   for (const m of (Object.keys(lines) as Mate[]).filter((x) => w.along(x)).slice(0, most)) await d.say(as(m), lines[m]!);
 }
 
+const LESSONS: Record<Mate, string> = {
+  maren: 'Stand where I was. Get your shoulder under mine. Now I’m going to take a step away. There. You’ve got the weight of it.',
+  brannoch: 'Take both cups. See the little line on the inside of that one? That’s where you stop pouring for your friend. The rest is for you. Promise me.',
+  grukka: 'Look at my feet. Tell me which way I’m going. Good. Now put your foot there. You can take it off mine now.',
+  pip: 'The trick is to be very interested in where they’re standing. People will go a long way to see what they’ve been standing on.',
+  fizzwick: 'As soon as they’re done, shout for more. Don’t wait to find out if it was good. You only get the one little moment, and it goes.',
+  ilyrene: 'Do the calculation in pencil. Leave the answer blank. Quite often the universe will lean over your shoulder and put it in. Rub it out.',
+};
+
+/** At most one friend can leave a move with you. Replaying the choice also replays the farewell. */
+export async function setOut(d: Director, w: World) {
+  const was = w.teacher, { who, teacher } = await d.muster();
+  w.muster(who, teacher);
+  const m = w.teacher;
+  if (m && m !== was) {
+    w.tell(`${firstName(m)} taught you ${SIGNATURES[m]!.name}. Look under Attack.`);
+    await d.say(as(m), LESSONS[m]);
+  }
+}
+
 /** Somebody new. If there isn't room for them beside you, you say who waits at camp. */
 export async function recruit(d: Director, w: World, m: Mate) {
   w.join(m);
   if (w.along(m)) return;
-  w.muster(await d.muster());
+  await setOut(d, w);
   w.tell(`${w.mates.filter((x) => !w.along(x)).map(firstName).join(' and ')} will wait for you at camp.`);
   await d.gather();
 }

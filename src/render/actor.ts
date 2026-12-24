@@ -45,7 +45,7 @@ export class Actor {
   private beast?: Beast;
   private mood: Mood = 'idle';
   private moodAt = 0;
-  private time = Math.random() * 10;
+  private time: number;
   private hands: { r?: THREE.Object3D; l?: THREE.Object3D } = {};
   private held: Wardrobe = {};
   private heading = 0;
@@ -53,6 +53,8 @@ export class Actor {
   private restAt = Infinity;
 
   private constructor(readonly look: Look, readonly large: boolean) {
+    // Stable idle phase for this appearance, independent of loading order.
+    this.time = [...JSON.stringify(look)].reduce((n, ch) => (n * 31 + ch.charCodeAt(0)) % 1000, 0) / 100;
     this.root.add(this.spin);
     this.spin.scale.setScalar(look.scale);
     this.height = (look.body === 'rat' ? 0.9 : look.body === 'wolf' || look.body === 'ooze' ? 1.5 : 2.25) * look.scale;

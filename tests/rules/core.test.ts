@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { SeededRng, degreeOf, parseDice, rollDice, stack } from '../../src/rules/core';
 import { Grid, burst, cone, distance, key, opposite, reachable } from '../../src/rules/grid';
-import { budgetFor, MONSTERS, rollEncounter, threatOf, xpValue } from '../../src/rules/data/monsters';
+import { budgetFor, MONSTERS, rollEncounter, THREATS, threatOf, xpValue } from '../../src/rules/data/monsters';
 
 describe('degrees of success', () => {
   test.each([
@@ -97,4 +97,20 @@ describe('encounter budgets', () => {
       expect(ids.length).toBeGreaterThan(0); expect(xp).toBeLessThanOrEqual(120);
     }
   });
+});
+
+test.each([1, 2, 3, 4])('rolls only attainable encounter tiers for %i heroes in each world', (size) => {
+  const rng = new SeededRng(61);
+  for (const world of ['old', 'dc', 'rift']) {
+    const pool = Object.values(MONSTERS).filter(m => world === 'rift' || m.world === world || m.world === 'both');
+    for (const tier of THREATS) for (let n = 0; n < 30; n++) {
+      const ids = rollEncounter(pool, tier, size, 1, () => rng.next());
+      const tooCheap = size === 1 && (tier === 'trivial' || tier === 'low');
+      const needsThirty = (size === 1 && tier === 'severe') || (size === 2 && tier === 'low');
+      if (tooCheap || (world === 'dc' && needsThirty)) { expect(ids).toEqual([]); continue; }
+      expect(ids.length).toBeGreaterThan(0);
+      const xp = ids.reduce((sum, id) => sum + xpValue(MONSTERS[id]!.level, 1), 0);
+      expect(threatOf(xp, size), JSON.stringify({ world, tier, ids, size, xp })).toBe(tier);
+    }
+  }
 });

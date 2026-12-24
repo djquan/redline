@@ -26,7 +26,7 @@ export type Condition = keyof typeof CONDITIONS;
 
 /** Lasts until the start or end of `who`'s turn, `turns` turns from now. No expiry means the whole encounter. */
 export interface Expiry { when: 'start' | 'end'; who: string; turns: number }
-export interface Effect { id: string; name: string; source: string; mods?: Mod[]; condition?: { id: Condition; value: number }; expires?: Expiry; note?: string; good?: boolean; /** What it does, for the player, when its numbers don't say. */ about?: string }
+export interface Effect { momentum?: string; id: string; name: string; source: string; mods?: Mod[]; condition?: { id: Condition; value: number }; expires?: Expiry; note?: string; good?: boolean; /** What it does, for the player, when its numbers don't say. */ about?: string }
 
 export interface Attack {
   id: string; name: string; bonus: number; dice: string; type: DamageType; traits: string[]; melee: boolean; reach: number; range?: number; reload?: number; ability: Ability;
@@ -42,6 +42,8 @@ export interface HeldShield { id: string; name: string; ac: number; hardness: nu
 
 /** What somebody in the party is to the others. */
 export interface Ties {
+  /** The hero knows this companion’s signature while the companion waits behind. */
+  teacher?: string;
   /** Whoever this hero would do anything for. */
   sworn?: string;
   /** How far a companion trusts the hero they follow. It unlocks their signature, and devotion makes it free. */
@@ -52,7 +54,7 @@ export interface Creature extends Ties {
   id: string; name: string; side: 'party' | 'foe'; level: number; size: 'small' | 'medium' | 'large'; traits: string[]; look: Look; portraitKey: string; about?: string;
   pos: Pt; hp: number; maxHp: number; ac: number; saves: Record<Save, number>; perception: number; initiative: number; speed: number; mods: Record<Ability, number>;
   skills: Record<Skill, number>; trained: Skill[]; vision: 'normal' | 'low-light' | 'darkvision'; metal: boolean; classDc: number; bombBonus: number;
-  attacks: Attack[]; altAttacks?: Attack[]; altShield?: HeldShield; shield?: HeldShield; freeHand: boolean; feats: Set<string>; /** Things picked up on the train. */ finds?: { name: string; text: string }[];
+  attacks: Attack[]; altAttacks?: Attack[]; altShield?: HeldShield; shield?: HeldShield; freeHand: boolean; altFreeHand?: boolean; feats: Set<string>; /** Things picked up on the train. */ finds?: { name: string; text: string }[];
   immune: string[]; weak: Partial<Record<DamageType, number>>; resist: Partial<Record<DamageType | 'all', number>>;
   caster?: CasterState; items: Record<string, number>; role?: 'brute' | 'skirmisher' | 'archer' | 'caster';
   effects: Effect[]; persistent: Partial<Record<DamageType, string>>; dying: number; wounded: number; dead: boolean;
@@ -61,6 +63,8 @@ export interface Creature extends Ties {
   heroPoints: number;
   /** Fights on the party's side and thinks for itself. Falls for good, like a foe. */
   guest?: boolean;
+  /** The rider on the other side of the glass. */
+  echoOf?: string;
 }
 
 export interface TurnState {
@@ -81,6 +85,8 @@ export function condition(c: Creature, id: Condition): number {
 export const has = (c: Creature, feat: string) => c.feats.has(feat);
 /** What's waiting to bend their next roll: 1 for the better of two, -1 for the worse, and 0 when it cancels out. */
 export const fortune = (c: Creature, sure = false) => Number(sure || c.effects.some((e) => e.id === 'inspired')) - Number(c.effects.some((e) => e.id === 'foretold'));
+export const deathAt = (c: Creature) => has(c, 'diehard') ? 5 : 4;
+export const recoveryDC = (c: Creature) => 10 + c.dying - (has(c, 'toughness') ? 1 : 0);
 export const alive = (c: Creature) => !c.dead && c.hp > 0;
 export const canAct = (c: Creature) => alive(c) && !condition(c, 'unconscious');
 /** Somebody the player controls. */

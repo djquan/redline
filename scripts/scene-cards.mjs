@@ -12,7 +12,9 @@ await page.goto('http://localhost:5182/?seed=1');
 await page.addStyleTag({ content: '#ui, .stage-overlay { display: none !important; }' });
 await page.waitForFunction(() => window.redline.heroes.length > 0);
 const ids = await page.evaluate(async () => Object.keys((await import('/src/world/scenes.ts')).SCENES));
-for (const id of ids) {
+const selected = process.argv.slice(2);
+for (const id of selected) if (!ids.includes(id)) throw new Error(`Unknown scene ${id}`);
+for (const id of selected.length ? selected : ids) {
   await page.evaluate(async (scene) => {
     const { SCENES } = await import('/src/world/scenes.ts');
     await window.redline.stage.load(SCENES[scene], SCENES[scene].times[0]);

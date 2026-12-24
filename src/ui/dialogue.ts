@@ -2,7 +2,7 @@ import type { Creature } from '../rules/creature';
 import { type Rng, degreeOf, rollDie } from '../rules/core';
 import { odds } from '../rules/actions';
 import { bestAt } from '../game/aboard';
-import type { Choice, Chosen, Speaker } from '../story/director';
+import type { Choice, Chosen, Prompt, Speaker } from '../story/director';
 import { face, h, percent, signed } from './dom';
 import { titleCase } from './sheet';
 
@@ -12,6 +12,10 @@ export function choice(c: Choice, party: Creature[], go: () => void, cost = ''):
   const by = c.check && bestAt(c, party), bonus = by ? by.skills[c.check!.skill] : 0, [crit, hit] = by ? odds(bonus, c.check!.dc) : [0, 0];
   const terms = by ? `${titleCase(c.check!.skill)}, ${by.name} ${signed(bonus)}, ${percent(crit + hit)}` : cost;
   const marks = [c.why, c.tone && TONES[c.tone], terms].filter(Boolean).join('. ');
+  if (c.coin) return h('button', {
+    'data-choice': c.id, 'aria-label': [c.text, c.why].filter(Boolean).join(' · '),
+    class: c.why ? 'fare-coin suggested' : 'fare-coin', onclick: go,
+  }, h('b', {}, String(c.coin)), c.why && h('em', {}, c.why));
   return h('button', { 'data-choice': c.id, class: c.tone ?? '', onclick: go }, marks && h('em', {}, marks), h('span', {}, c.text));
 }
 
@@ -27,9 +31,13 @@ export class Dialogue {
   get said() { return this.root.hidden ? '' : [this.root.querySelector('h2')?.textContent, this.root.querySelector('.words > p:not(.roll)')?.textContent].filter(Boolean).join(': '); }
   close() { this.root.hidden = true; }
 
-  private show(who: Speaker | null, line: string, controls: HTMLElement[], note?: string, news: string[] = []) {
-    this.root.className = `dialogue${who ? '' : ' narration'}`;
-    this.root.replaceChildren(...(who?.look ? [face(who.look, {}, 'bust', who.name)] : []), h('div', { class: 'words' }, who && h('h2', {}, who.name), note && h('p', { class: 'roll' }, note), news.length > 0 && h('ul', { class: 'news' }, news.map((x) => h('li', {}, x))), h('p', {}, line), h('div', { class: 'choices' }, controls)));
+  private show(who: Prompt | null, line: string, controls: HTMLElement[], note?: string, news: string[] = []) {
+    const meter = who?.meter;
+    this.root.className = `dialogue${who ? '' : ' narration'}${meter ? ' fare-game' : ''}`;
+    const dial = meter && h('div', { class: 'cab-meter' },
+      h('h2', {}, who.name), h('span', {}, 'Fare left ', h('b', {}, String(meter.due))),
+      h('small', {}, meter.paid.map((n, i) => `${i % 2 ? 'Cab' : 'You'} ${n}`).join(' · ') || 'You go first'));
+    this.root.replaceChildren(...(who?.look ? [face(who.look, {}, 'bust', who.name)] : []), h('div', { class: 'words' }, dial ?? (who && h('h2', {}, who.name)), note && h('p', { class: 'roll' }, note), news.length > 0 && h('ul', { class: 'news' }, news.map((x) => h('li', {}, x))), h('p', {}, line), h('div', { class: 'choices' }, controls)));
     this.root.hidden = false; this.root.onclick = null;
     controls[0]?.focus({ preventScroll: true });
   }
@@ -41,7 +49,7 @@ export class Dialogue {
   }
 
   /** Somebody else is choosing. Tapping an option only tells them what you'd do. */
-  follow(who: Speaker | null, line: string, choices: Choice[], party: Creature[], before: string | undefined, news: string[], lead: string, lean: (id: string) => void) {
+  follow(who: Prompt | null, line: string, choices: Choice[], party: Creature[], before: string | undefined, news: string[], lead: string, lean: (id: string) => void) {
     this.show(who, line, [...choices.map((c) => choice(c, party, () => lean(c.id))), h('p', { class: 'note' }, `${lead} is choosing. Tap one to say what you’d do.`)], before, news);
   }
   /** Marks each option with whoever would pick it. */
@@ -61,7 +69,7 @@ export class Dialogue {
   /** Something is happening on somebody else's screen. */
   wait(line: string) { this.show(null, line, []); }
 
-  async choose(who: Speaker | null, line: string, choices: Choice[], party: Creature[], before?: string, news: string[] = []): Promise<{ chosen: Chosen; note?: string }> {
+  async choose(who: Prompt | null, line: string, choices: Choice[], party: Creature[], before?: string, news: string[] = []): Promise<{ chosen: Chosen; note?: string }> {
     const picked = await new Promise<Choice>((r) => this.show(who, line, choices.map((c) => choice(c, party, () => r(c))), before, news));
     this.close();
     if (!picked.check) return { chosen: { id: picked.id } };

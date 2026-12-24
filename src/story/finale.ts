@@ -1,6 +1,9 @@
 import type { Cast } from '../rules/monster';
 import { MOTORMAN as DRIVER } from '../game/run';
 import type { Chapter, Director, Speaker } from './director';
+import { RITA } from './yard';
+import { ARTHUR } from './window';
+import { HEAVY, canForward, hands, willing } from './doors';
 import { mutiny } from './city';
 import { DENISE, DREG, HESSA, HOB, MOTORMAN, RAY, VANE, VELL, VOICE, as, battle, chorus, crowd, only, spoken } from './people';
 import { MATES, type Mate, type World, firstName } from './world';
@@ -10,12 +13,7 @@ const PLATFORM: Cast[] = [{ id: 'ruffian-foe', name: DENISE.name, look: DENISE.l
 const MARCUS: Speaker = { name: 'Marcus Okafor', look: { ...DENISE.look, hair: '#17130f', cloth: '#8a8f99', features: ['glow'] } };
 const ghost = (who: Required<Speaker>): Speaker => ({ name: who.name, look: { ...who.look, features: [...who.look.features, 'glow'] } });
 
-/** Companions who would put a hand next to yours. Somebody waiting to put you down isn't one of them. */
-const helpers = (w: World) => MATES.filter((m) => (w.trusts(m) || w.bond(m).heart === 'together') && !(m === 'grukka' && w.has('grukka-waits')) && !(m === 'brannoch' && w.has('bridge-lied')));
-/** How many people will hold a door for you, and mean it. */
-export const hands = (w: World) => helpers(w).length + Number(w.has('denise-trusts') && !w.dead('denise')) + Number(w.has('riders-saved')) + Number(w.has('street-peace')) + Number(w.has('alighted'));
-/** It is a heavy door. */
-export const HEAVY = 4;
+export { HEAVY, hands };
 
 export const LAST_TRAIN: Chapter = {
   id: 'last-train', title: 'The Last Train', place: 'Farragut North',
@@ -153,12 +151,13 @@ export const DOORS: Chapter = {
       { id: 'drive', text: 'Give the Motorman the seat, and take his cap.' },
     ] : [
       ...only(door, { id: 'hold', text: 'Put your hand in the door. “Everybody off.”', why: 'Enough people would put theirs next to it' }),
+      ...only(canForward(w), { id: 'forward', text: 'Ask Rita if you can get a hand to the last car, too.', why: 'Hear the price before you decide' }),
       ...only(!door && held > 0, { id: 'try', text: 'Put your hand in the door, and hope somebody else does.', why: `${held} would. It’s a heavy door` }),
       ...only(w.has('song') && w.along('fizzwick'), { id: 'song', text: 'Fizzwick. Now. Play them the end of it.', why: 'The tune with two notes' }),
       ...only(w.has('vell-relief') && !w.dead('vell'), { id: 'vell', text: 'Give Osric Vell the cap.', why: 'He offered' }),
       { id: 'drive', text: 'Take the Motorman’s cap. You’ll let them off a few at a time, for years, and you won’t be getting off.' }, { id: 'sit', text: 'Take your own seat, and go round with them.' }, { id: 'break', text: 'Tear out the lever. Both worlds are safe, and the dead stay where they are.', tone: 'blood' },
     ]);
-    const id = w.full ? (last.id === 'sit' ? 'nonstop' : last.id === 'love' ? 'exchange' : 'relieved') : ({ hold: 'open', try: 'relieved', song: 'terminus', vell: 'dean', drive: 'relieved', sit: 'seated', break: 'dark' } as const)[last.id as 'hold']!;
+    const id = last.id === 'forward' ? await lastDelivery(d, w) : w.full ? (last.id === 'sit' ? 'nonstop' : last.id === 'love' ? 'exchange' : 'relieved') : ({ hold: 'open', try: 'relieved', song: 'terminus', vell: 'dean', drive: 'relieved', sit: 'seated', break: 'dark' } as const)[last.id as 'hold']!;
     if (last.id === 'try') { await d.say(null, `The doors close on your wrist, and stop. ${held === 1 ? 'A second hand comes' : 'Other hands come'} in beside yours, and pull. For a moment there’s a gap you could get a child through. You get eleven children through it. Then it’s shutting again, slowly, and it’s not enough.`); await d.say(MOTORMAN, 'It was closer than anyone’s ever come. There’s a way to do it from the front, you know. A few at a time. It’s slow. It needs somebody who’d mind if they got it wrong.'); }
     w.end(id);
     await ENDS[id](d, w);
@@ -178,9 +177,29 @@ const LOVE: Record<Mate, string> = {
   fizzwick: 'It’s the third ending. I want the third ending. Please could we have the boring one?', ilyrene: 'I’ve one result. I need more. I need about sixty years of them.',
 };
 
-type End = 'nonstop' | 'exchange' | 'relieved' | 'open' | 'terminus' | 'dean' | 'seated' | 'dark';
+type End = 'nonstop' | 'exchange' | 'relieved' | 'open' | 'terminus' | 'dean' | 'seated' | 'dark' | 'forward';
 /** Every way it can finish, and what it's called afterward. */
-export const ENDINGS: Record<End, string> = { nonstop: 'Non-stop', exchange: 'One in, one out', relieved: 'Relieved of Duty', open: 'Hold the Door', terminus: 'End of the Line', dean: 'The Dean’s Lecture', seated: 'Please Remain Seated', dark: 'Lights Out' };
+export const ENDINGS: Record<End, string> = { nonstop: 'Non-stop', exchange: 'One in, one out', relieved: 'Relieved of Duty', open: 'Hold the Door', terminus: 'End of the Line', dean: 'The Dean’s Lecture', seated: 'Please Remain Seated', dark: 'Lights Out', forward: 'No Return Address' };
+
+async function lastDelivery(d: Director, w: World): Promise<'forward' | 'open'> {
+  await d.say(RITA, 'There’s nine hundred of them back there. All with a hand on the glass. Can’t get a purchase from the inside.', 'I could send you round to the platform side. Have to put you through as unclaimed. I’ll get Arthur.');
+  await d.say(null, 'Somewhere in the lining of her coat a telephone rings twice.');
+  await d.say(ARTHUR, 'Hello again. Do you remember signing for Carol? Well. It’s that, the other way round. We’d have to lose you.', 'You’d know everybody. Nobody would know you. You can’t sign the memory of a person back in.');
+  const love = w.sweetheart;
+  const c = await d.choose(RITA, 'I have to cross out the return address. Every place you’ve ever had one.', [
+    { id: 'post', text: 'Send me. Get all nine hundred out.', why: love ? `Everyone forgets you. Even ${firstName(love)}` : 'Everyone you know will forget you' },
+    { id: 'stay-here', text: 'Stay here and hold this door together.', why: 'The last car will keep going' },
+  ]);
+  return c.id === 'post' ? 'forward' : 'open';
+}
+
+async function holdTogether(d: Director, w: World) {
+  const all = willing(w).map(person => person.arrival ?? person.name);
+  await d.say(null, 'The doors close on your wrist, and stop.');
+  await d.say(null, `${all[0]}’s hand comes in next to yours. ${all.slice(1).map(n => `Then ${n}.`).join(' ')} Somebody’s swearing. Somebody’s singing. There are more hands on that door than there’s door.`);
+  if (!w.dead('denise')) await d.say(DENISE, 'Nineteen years! Nineteen YEARS I’ve been telling people not to do this! PULL!');
+  await d.say(VOICE, 'Please do not... Please...', 'Oh.', 'Doors opening. On the left. And on the right. Doors opening. Doors opening.');
+}
 
 const ENDS: Record<End, Chapter['play']> = {
   async nonstop(d, w) {
@@ -205,12 +224,21 @@ const ENDS: Record<End, Chapter['play']> = {
     if (love) await d.say(null, `At Farragut North, every night at 8:47, ${firstName(love)} is on the platform. You get ninety seconds. You both get very good at ninety seconds.`);
   },
   async open(d, w) {
-    const who = helpers(w).map(firstName), others = [w.has('denise-trusts') && !w.dead('denise') ? 'Denise' : '', w.has('riders-saved') ? 'Ray' : '', w.has('street-peace') ? 'Hob Arden, and a woman in a quilted vest' : '', w.has('alighted') ? 'An old man in a wet hat, who got off eleven years ago, and thought that he ought to come back and help' : ''].filter(Boolean), all = [...who, ...others];
-    await d.say(null, 'The doors close on your wrist, and stop.');
-    await d.say(null, `${all[0]}’s hand comes in next to yours. ${all.slice(1).map((n, i) => (i ? `Then ${n}.` : `${n}.`)).join(' ')} Somebody’s swearing. Somebody’s singing. There are more hands on that door than there’s door.`);
-    if (!w.dead('denise')) await d.say(DENISE, 'Nineteen years! Nineteen YEARS I’ve been telling people not to do this! PULL!');
-    await d.say(VOICE, 'Please do not... Please...', 'Oh.', 'Doors opening. On the left. And on the right. Doors opening. Doors opening.');
+    await holdTogether(d, w);
     await d.say(null, 'They open all the way along. At every stop, in both worlds, all at once. Out of ninety-eight stations and one bell tower, forty-one thousand people walk up the stairs and into the evening, and stand there with their faces turned up, because it’s raining, and they’d missed it.', 'All but the last car. Nobody was holding that one. You hear it go, nine hundred people, still standing, with their hands flat on the glass.', 'Most of the others are gone by the time the sun’s up, the way that breath goes off a window. They aren’t taken. They finish looking, and they go.', 'You’re standing on the platform with a sore wrist. It hurts. It takes you a minute to see what that means. There are nine or ten hands still holding on to you, and nobody’s in any hurry to let go.');
+  },
+  async forward(d, w) {
+    await holdTogether(d, w);
+    await d.say(null, 'Out of ninety-eight stations and one bell tower they come, holding their hands out to feel the rain. All but the last car. It’s going by quite fast.', 'Rita hooks a length of string round your coat button. She pulls it tight with her teeth.');
+    await d.say(RITA, `Goodbye, ${w.name}. Hold still, please.`);
+    await d.scene('yard', 'night', true);
+    await d.look({ x: 9, y: 3 }, 1.4);
+    await d.say(null, 'There’s the red coach. You’re on the other side of the glass. A man with a white chess piece in his fist is showing you how to work the catch.', 'You put your thumb on the little brass tongue. He puts his on the other side. Between the two of you it’s nothing.');
+    await d.say(VOICE, 'Please have your tickets ready for inspection.', 'Is anybody there?');
+    await d.say(null, 'Some of them go straight away. Some turn back for their things. One walks a little way, comes back, gets on again and gets off again, just because he can.', 'You find the tag hanging off your coat. There are nine hundred signatures on the back. On the front, in a very good hand, somebody’s put FOUND.');
+    await d.crowd([{ look: RITA.look, at: { x: 9, y: 4 }, facing: { x: 8, y: 6 } }]);
+    await d.look({ x: 9, y: 4 }, 1.4);
+    await d.say(RITA, 'Hello, dear. Are you looking for somebody?');
   },
   async terminus(d, w) {
     await d.say(as('fizzwick'), 'Two notes everybody knows. Here’s the rest.');
@@ -242,7 +270,7 @@ const ENDS: Record<End, Chapter['play']> = {
 async function epilogue(d: Director, w: World, end: End) {
   await d.scene('tavern');
   await d.crowd(crowd(9, [9, 4, 9, 7], { x: 5, y: 8 }));
-  const bard = w.ours('fizzwick') && end !== 'exchange', teller: Speaker | null = bard ? as('fizzwick') : null, gone = end === 'nonstop' || end === 'seated' || (end === 'terminus' && !w.sweetheart && !w.trusts('fizzwick')), joined = end === 'open';
+  const bard = w.ours('fizzwick') && end !== 'exchange', teller: Speaker | null = bard ? as('fizzwick') : null, gone = end === 'nonstop' || end === 'seated' || (end === 'terminus' && !w.sweetheart && !w.trusts('fizzwick')), joined = end === 'open' || end === 'forward';
   await d.say(null, 'The Copper Kettle, an hour past closing. Nobody has gone home, because nobody wants to be the first.');
   await d.say(teller, bard ? 'This is the last verse. It’s got everybody in it. Shut up, Hob.' : 'Somebody ought to say what happened to them all.');
   const m = (x: Mate) => w.bond(x).standing, love = w.sweetheart, evil = w.has('street-blood') || w.has('platform-blood');
@@ -251,7 +279,7 @@ async function epilogue(d: Director, w: World, end: End) {
   else if (m('maren') === 'gone') told.push('Maren went back to the bridge. She had the gate taken off its hinges, and she stands there at night with a lamp.');
   else if (m('maren') !== 'unmet') told.push(w.has('bridge-told') ? 'Maren had thirty-one names cut into the bridge, and her own at the bottom, as the one who gave the order. She sleeps now. Mostly.' : 'Maren got another medal for it. She keeps it in the same drawer as the first one, face down.');
   if (m('brannoch') === 'dead') told.push('The forge at Tollgate is cold. There’s a red scarf tied to the door, and it isn’t ever the same one.');
-  else if (m('brannoch') !== 'unmet') told.push(m('brannoch') === 'gone' ? 'Brannoch Emberhand still lays out two cups. The Warden who came back drinks from the second one, and last week he said a third word.' : end === 'dark' ? 'Brannoch goes down to the tunnel on feast days and talks to the wall. He tells it about the goat.' : love === 'brannoch' ? 'Brannoch still lays out two cups. They’re both in use.' : w.has('goodbye') || w.has('hessa-met') ? 'Brannoch only lays out the one cup now. He says she told him to. He says she was quite firm.' : 'Brannoch still lays out two cups. He heard that she was on that train. He says he’d only have held everybody up.');
+  else if (m('brannoch') !== 'unmet') told.push(m('brannoch') === 'gone' ? 'Brannoch Emberhand still lays out two cups. The Warden who came back drinks from the second one, and last week he said a third word.' : end === 'dark' ? 'Brannoch goes down to the tunnel on feast days and talks to the wall. He tells it about the goat.' : love === 'brannoch' && end !== 'forward' ? 'Brannoch still lays out two cups. They’re both in use.' : w.has('goodbye') || w.has('hessa-met') ? 'Brannoch only lays out the one cup now. He says she told him to. He says she was quite firm.' : 'Brannoch still lays out two cups. He heard that she was on that train. He says he’d only have held everybody up.');
   if (m('grukka') === 'dead') told.push(w.has('vreka-park') ? 'There’s an orc with one good leg who sits on a bench in Rock Creek Park. She’s keeping the other half of it for her sister. Nobody has liked to tell her.' : 'Grukka’s people sent somebody down to ask how she died. They were told that it was quick. They could tell it was a lie from the footprints.');
   else if (m('grukka') === 'gone') told.push('Nobody has seen Grukka. That’s how you know that she’s fine.');
   else if (m('grukka') !== 'unmet') told.push(w.has('vreka-home') ? 'Grukka went home to see her sister, who’s sitting in the old man’s chair. There isn’t a list. They’re hungry sometimes. They’re all hungry together.' : end === 'dark' ? 'Grukka went home the long way, on foot. She says that the woods are quieter than they were.' : w.has('vreka-park') ? 'Grukka and her sister hunt in a place called Rock Creek Park. They’ve got a bench. Nobody else sits on it, and nobody has ever had to be told.' : `Grukka hunts in a place called Rock Creek Park, and has views about the deer.${gone ? ' She says there are no tracks like yours anywhere, and she always looks.' : ''}`);
@@ -263,17 +291,34 @@ async function epilogue(d: Director, w: World, end: End) {
   if (!bard && m('fizzwick') !== 'unmet') told.push(m('fizzwick') === 'dead' ? 'There’s a tune the goblins hum at Thornwood, with a hole in it where somebody’s name would go.' : m('fizzwick') === 'gone' ? 'There’s a ballad about all this. You’re in it. You wouldn’t like it. It’s fair.' : 'Fizzwick has written the ballad. There’s one verse he won’t sing.');
   if (bard && w.has('clan-slain')) told.push('There’s a verse about my cousins. I don’t sing it loud. I sing it every time.');
   told.push(w.dead('denise') ? 'Farragut North is closed. Every night at 8:47 somebody leaves a plate of food on the platform, with foil over it.' : w.has('marcus') && end !== 'dark' ? 'Denise Okafor heated up the plate. Her brother couldn’t eat it, but he sat with her the whole time, and complained about the salt.' : end === 'dark' || end === 'terminus' ? 'Denise Okafor still opens up Farragut North every morning. There isn’t a train. People come and sit on the bench, and she doesn’t move them along.' : 'Denise Okafor runs Farragut North. She lets people hold the doors now. Not for long. But she lets them.');
+  if (w.has('may-free')) told.push('There’s a cab rank out by the east gate now. One of the cabs takes its lunch in a nosebag. The rest are quite jealous of Miss May. She gets an hour.');
   if (w.has('crown')) told.push('There’s a very small crown on the shelf behind Hob’s bar. He says he doesn’t know whose it is. A boy of thirteen came in once, and looked at it, and bought a lemonade.');
   if (w.has('aldis') && !w.has('aldis-dead')) told.push('Aldis Marsh has the keeping of Tollgate’s gate. He’s had it welded open.');
   if (w.has('goblin-friends') && !w.dead('nettle')) told.push('Nettle has a stall on M Street. She sells shiny hats for the feet of carriages, and she’ll tell you what time it is, for a silver. It’s always 8:47.');
   told.push(w.dead('vane') ? 'Warden Vane is buried on the hill, beside four empty graves. Somebody keeps all five of them tidy.' : w.has('street-peace') ? 'Vane gave up her cloak. She goes round the families of the four, one at a time, and tells them. It’s the seventh winter she’s got people through, and it’s the hardest.' : 'Vane is still Warden. Tollgate is safe, and it’s fed, and when she comes into the Kettle, people remember that they have to be somewhere.');
-  if (!evil && !joined && end !== 'terminus' && end !== 'dark') told.push('M Street’s got a stable on it. The permit took nine months. Carol Whitlock argued the case herself.');
+  if (w.has('sent-on')) told.push('In a second-grade classroom in Eckington, Nell pins a purple horse to the wall. She gives it a sixth leg. She says the one at the back looked lonely.');
+  if (w.has('sent-knight')) told.push('In a second-grade classroom in Eckington, a brass horse stands on a folded board. Every Thursday Nell polishes it with the corner of her shirt. Every Friday it moves.');
+  if (w.has('sent-button')) told.push('In a second-grade classroom in Eckington, Nell teaches the others to play chess. By Christmas the coats in the cloakroom are held shut with string.');
+  if (w.has('minute-returned')) told.push('The night window’s shut. Somebody has slid a photograph under the glass. A kitchen, all done over in yellow. On the back, in green ink, “You were right about the corner.”');
+  if (w.has('minute-kept')) told.push('They found a little pile of coins on the counter at Lost Property. Enough to buy a minute, every day, for eleven years.');
+  if (!evil && !joined && end !== 'terminus' && end !== 'dark' && !w.has('street-names')) told.push('M Street’s got a stable on it. The permit took nine months. Carol Whitlock argued the case herself.');
   if (joined) told.push('The two towns are one town now, more or less, and there’s a lot of paperwork. You can get a cupcake in Tollgate. You can get a sword on M Street. Nobody on either side is entirely happy, and there’s dancing on Tuesdays.');
   for (const line of told) await d.say(teller, line);
   const alone = !w.mates.length;
-  if (joined) await d.say(teller, 'There’s still the last car. Nine hundred. Every night at 8:47 some of us go down and hold the door for whoever’s left. We got eleven last Tuesday.');
+  if (end === 'open') await d.say(teller, 'There’s still the last car. Nine hundred. Every night at 8:47 some of us go down and hold the door for whoever’s left. We got eleven last Tuesday.');
   if (evil && w.full) await d.say(teller, 'I’ve been asked if it was right. Forty-one thousand got to sit down. Nineteen didn’t get to stand up. I’ve sung it both ways, and people cry at the same place.');
-  if (gone) await d.say(HOB, alone ? 'That one? Sat just there. Never touched the ale.' : 'I still pour one out for them. Every night. In the morning, I’ll swear to you, it’s down by about an inch.');
+  if (end === 'forward') {
+    await d.say(null, 'They’ve got to the bit about the doors. Somebody asks who put their hand in first. Everybody has a different answer. None of them is yours.');
+    await d.say(HOB, 'Evening. You’ll have to share a table. What do they call you?');
+    await d.say(null, `You tell him. He shouts it down the room. “Budge up a bit for ${w.name}.”`);
+    if (love) {
+      await d.say(null, `${firstName(love)} makes room. You know exactly how much room there’ll be.`);
+      await d.say(as(love), 'I’m sorry, I’ve been staring. Were you going to stay the night?');
+      await d.say(null, 'You say you thought you might. You ask their name. You let them tell you.');
+    } else {
+      await d.say(null, 'Somebody slides an ale down to you. It’s awful. You drink it all, and you tell them a story they haven’t heard.');
+    }
+  } else if (gone) await d.say(HOB, alone ? 'That one? Sat just there. Never touched the ale.' : 'I still pour one out for them. Every night. In the morning, I’ll swear to you, it’s down by about an inch.');
   else if (end === 'relieved') await d.say(HOB, 'If you’re ever on a late train, and it’s raining, and there’s a voice that sounds as if it’d really like you to get home, well. Say good evening. It’s only polite.');
   else if (end === 'exchange') await d.say(null, 'You sit by the door. You drink the ale. It’s terrible, and you can taste all of it. Nobody has ever been so alive.');
   else {

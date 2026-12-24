@@ -94,6 +94,9 @@ export interface ClassDef extends Option {
 const weapons = (unarmed: Rank, simple: Rank, martial: Rank, advanced: Rank = 0) => ({ unarmed, simple, martial, advanced });
 const armor = (light: Rank, medium: Rank, heavy: Rank) => ({ unarmored: 1 as Rank, light, medium, heavy });
 const f = (id: string, name: string, desc: string, extra: Partial<ClassFeat> = {}): ClassFeat => ({ id, name, desc, ...extra });
+const SUDDEN_CHARGE = f('sudden-charge', 'Sudden Charge', '2 actions: Stride twice, then make a melee Strike.');
+const NIMBLE_DODGE = f('nimble-dodge', 'Nimble Dodge', 'Reaction: +2 AC against an attack that targets you.');
+const TUMBLE_BEHIND = f('tumble-behind', 'Tumble Behind', 'After you Tumble Through a foe’s space, it’s off-guard to your next attack.');
 const REACH_SPELL = f('reach-spell', 'Reach Spell', 'Spend 1 more action to add 30 feet to a spell’s range.');
 const WIDEN_SPELL = f('widen-spell', 'Widen Spell', 'Spend 1 more action to widen a cone by 5 feet, or a burst of 10 feet or more by 5 feet.');
 
@@ -103,7 +106,7 @@ export const CLASSES: Record<string, ClassDef> = {
     skills: [], freeSkills: 3, subclassLabel: 'Trained skill', subclasses: [{ ...o('fighter-acrobatics', 'Acrobatics', 'Start trained in Acrobatics.'), skills: ['acrobatics'] }, { ...o('fighter-athletics', 'Athletics', 'Start trained in Athletics.'), skills: ['athletics'] }],
     desc: 'The best with weapons, full stop. Fighters hit more often than anyone else and punish enemies who move carelessly.', featAtFirst: true,
     features: [o('reactive-strike', 'Reactive Strike', 'Reaction: Strike a foe in reach that moves, casts with its hands, or shoots.'), o('shield-block', 'Shield Block', 'Reaction: your raised shield absorbs damage up to its Hardness.')],
-    feats: [f('sudden-charge', 'Sudden Charge', '2 actions: Stride twice, then make a melee Strike.'), f('vicious-swing', 'Vicious Swing', '2 actions: a melee Strike with an extra weapon die. Counts as two attacks.'),
+    feats: [SUDDEN_CHARGE, f('vicious-swing', 'Vicious Swing', '2 actions: a melee Strike with an extra weapon die. Counts as two attacks.'),
       f('double-slice', 'Double Slice', '2 actions: Strike once with each of two weapons at the same attack penalty.'), f('exacting-strike', 'Exacting Strike', 'A follow-up Strike that doesn’t raise your attack penalty if it misses.'),
       f('snagging-strike', 'Snagging Strike', 'With a hand free, a Strike that leaves the target off-guard until your next turn.'), f('point-blank-stance', 'Point Blank Stance', 'A stance: +2 damage at close range, and no volley penalty.'), f('reactive-shield', 'Reactive Shield', 'Reaction: raise your shield after seeing that you’d be hit.')],
   },
@@ -116,8 +119,8 @@ export const CLASSES: Record<string, ClassDef> = {
       { ...o('ruffian', 'Ruffian', 'Sneak attack with heavier weapons, wear medium armor, and use Strength as your key attribute if you like.'), skills: ['intimidation'], keyAbility: 'str' },
       { ...o('scoundrel', 'Scoundrel', 'Your Feints leave foes off-guard for longer. You can use Charisma as your key attribute.'), skills: ['deception', 'diplomacy'], keyAbility: 'cha' }],
     features: [o('sneak-attack', 'Sneak Attack', '+1d6 precision damage to off-guard foes with agile, finesse, or ranged attacks.'), o('surprise-attack', 'Surprise Attack', 'In round one, foes that haven’t acted yet are off-guard to you.')],
-    feats: [f('nimble-dodge', 'Nimble Dodge', 'Reaction: +2 AC against an attack that targets you.'), f('twin-feint', 'Twin Feint', '2 actions: Strike with each of two weapons. The target is off-guard to the second.'),
-      f('youre-next', 'You’re Next', 'Reaction: when you drop a foe, Demoralize another at +2.', { needsSkill: 'intimidation' }), f('tumble-behind', 'Tumble Behind', 'After you Tumble Through a foe’s space, it’s off-guard to your next attack.')],
+    feats: [NIMBLE_DODGE, f('twin-feint', 'Twin Feint', '2 actions: Strike with each of two weapons. The target is off-guard to the second.'),
+      f('youre-next', 'You’re Next', 'Reaction: when you drop a foe, Demoralize another at +2.', { needsSkill: 'intimidation' }), TUMBLE_BEHIND],
   },
   cleric: {
     id: 'cleric', name: 'Cleric', hp: 8, keys: ['wis'], perception: 1, saves: { fort: 1, ref: 1, will: 2 }, weapons: weapons(1, 1, 0), armor: armor(0, 0, 0),
@@ -157,6 +160,25 @@ export const CLASSES: Record<string, ClassDef> = {
       { ...o('enigma', 'Enigma', 'You know a little about everything. You also know Sure Strike.'), grants: ['bardic-lore'], spells: ['sure-strike'] }],
     features: [o('courageous-anthem', 'Courageous Anthem', '1 action: +1 to attacks, damage, and saves against fear for the whole party.')],
     feats: [REACH_SPELL, f('well-versed', 'Well-Versed', '+1 to saves against auditory, illusion, linguistic, sonic, and visual effects.')],
+  },
+  courier: {
+    id: 'courier', name: 'Courier', hp: 8, keys: ['dex', 'str'], perception: 2, saves: { fort: 2, ref: 2, will: 1 }, weapons: weapons(1, 1, 1), armor: armor(1, 0, 0),
+    skills: ['acrobatics'], freeSkills: 5, subclassLabel: 'Route', featAtFirst: true,
+    desc: 'Run a message through a fight. Build Momentum, then hit harder or hand the bonus to a friend.',
+    subclasses: [
+      { ...o('back-streets', 'Back Streets', 'Two squares in one move earn +1d6 damage. Start trained in Stealth.'), skills: ['stealth'] },
+      { ...o('post-road', 'Post Road', 'Three squares in one move earn +1d8 damage. Start trained in Athletics.'), skills: ['athletics'] },
+    ],
+    features: [
+      o('running-start', 'Running Start', 'Once per turn, run far enough in one move to earn Momentum. Your next Strike that hits this turn spends it for extra damage.'),
+      o('relay', 'Relay', 'For free, give your Momentum to an adjacent ally instead. It lasts through the end of their next turn.'),
+    ],
+    feats: [
+      f('emergency-parcel', 'Emergency Parcel', 'Once a fight, spend one action and Momentum to heal yourself or an adjacent friend for 1d8 plus your level.'),
+      NIMBLE_DODGE,
+      SUDDEN_CHARGE,
+      TUMBLE_BEHIND,
+    ],
   },
 };
 

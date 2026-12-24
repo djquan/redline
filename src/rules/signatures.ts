@@ -36,7 +36,7 @@ export const SIGNATURES: Record<string, Signature> = {
     aim: at((e, c, x) => (x.side !== c.side || x === c || x.dead ? 'Not a friend' : seen(30)(e, c, x))),
     effect: () => `Both of you get back ${POUR} HP`,
     worth: (_, c, x) => Math.min(8, x.maxHp - x.hp) + Math.min(8, c.maxHp - c.hp) + (x.hp === 0 ? 10 : 0) - 6,
-    *run(e, c, x) { yield { event: { t: 'pose', id: c.id, pose: 'cheer' } }; for (const y of [x, c]) yield* e.heal(y, rollDice(e.rng, POUR)); },
+    *run(e, c, x) { yield { event: { t: 'pose', id: c.id, pose: 'cheer' } }; for (const y of [x, c]) yield* e.heal(y, rollDice(e.rng, POUR), 'Two Cups', c); },
   },
   grukka: {
     name: 'Nobody Gets Away', text: 'A foe within 60 feet is off-guard to everyone until your next turn.',

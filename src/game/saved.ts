@@ -1,4 +1,6 @@
-import { type Build, problems } from '../rules/character';
+import { type Build, type Hands, problems } from '../rules/character';
+import type { Carried } from '../rules/carry';
+import { TWISTS } from '../rules/twists';
 import { MONSTERS } from '../rules/data/monsters';
 import { BOONS } from '../rules/boons';
 import { PREMADES } from '../rules/premades';
@@ -6,37 +8,152 @@ import type { Entry } from '../story/journal';
 import { MATES, type Tale } from '../story/world';
 import { SCENES } from '../world/scenes';
 import { passageOf } from './aboard';
-import type { Challenge } from '../rules/monster';
-import { type Ride, type Run, STATIONS } from './run';
-import type { SavedFight } from './timeline';
+import { ARMORS, WEAPONS, SHIELDS, CONSUMABLES } from '../rules/data/gear';
+import { DRILLS, type Marks } from './drills';
+import { validSignatures } from './retirement';
+import { type Post, isEnding } from '../story/letters';
+import { STORY } from '../story/story';
+import { CHALLENGES, type Challenge } from '../rules/monster';
+import { UNION, type Ride, type Run, STATIONS } from './run';
+import { BODY_MODELS } from '../rules/look';
+import { type SavedFight, Timeline } from './timeline';
 
-export interface Settings { pace: number; quality: 'high' | 'low'; volume: number; music: number; reactions: 'ask' | 'always'; autoEnd: boolean; lessons: boolean; buzz: boolean; /** Whether the player can write notes as they go. */ notes: boolean; challenge: Challenge }
+export interface Settings { largeText: boolean; reduceMotion: boolean; pace: number; quality: 'high' | 'low'; volume: number; music: number; reactions: 'ask' | 'always'; autoEnd: boolean; lessons: boolean; buzz: boolean; /** Whether the player can write notes as they go. */ notes: boolean; challenge: Challenge }
 /** Where the story is. `tale` is the world as it was when the chapter began, because resuming runs the chapter again from there. `luck` names the heroes who came into it owed a Hero Point. */
 export interface Trail { tale: Tale | null; luck: string[]; entries: Entry[] }
 export type Venue = 'sandbox' | 'story' | 'run';
-export interface Save { /** What friends at the same table see. */ name: string; party: Build[]; roster: Build[]; settings: Settings; chapter: string | null; tale: Tale | null; trail: Trail; /** Every way the story has ended so far. */ endings: string[]; /** The fight in progress in each part of the game. */ fights: Partial<Record<Venue, SavedFight>>; run: Run | null; /** Most stations cleared in one run. */ farthest: number; /** Finished rides, newest first. */ rides: Ride[]; /** Lessons already shown. */ taught: string[] }
+export interface Save extends Post { marks: Marks; /** What friends at the same table see. */ name: string; party: Build[]; roster: Build[]; settings: Settings; chapter: string | null; tale: Tale | null; trail: Trail; /** The fight in progress in each part of the game. */ fights: Partial<Record<Venue, SavedFight>>; run: Run | null; /** Most stations cleared in one run. */ farthest: number; /** Finished rides, newest first. */ rides: Ride[]; /** Lessons already shown. */ taught: string[] }
 
 export const RIDES_KEPT = 12;
-export const fresh = (): Save => ({ name: '', party: structuredClone(PREMADES.slice(0, 4)), roster: [], settings: { pace: 1, quality: 'high', volume: 0.6, music: 0.5, reactions: 'ask', autoEnd: true, lessons: true, buzz: true, notes: false, challenge: 'normal' }, chapter: null, tale: null, trail: { tale: null, luck: [], entries: [] }, endings: [], fights: {}, run: null, farthest: 0, rides: [], taught: [] });
+export const fresh = (): Save => ({ marks: {}, name: '', party: structuredClone(PREMADES.slice(0, 4)), roster: [], settings: { largeText: false, reduceMotion: false, pace: 1, quality: 'high', volume: 0.6, music: 0.5, reactions: 'ask', autoEnd: true, lessons: true, buzz: true, notes: false, challenge: 'normal' }, chapter: null, tale: null, trail: { tale: null, luck: [], entries: [] }, endings: [], post: {}, fights: {}, run: null, farthest: 0, rides: [], taught: [] });
 
-const legal = (b: Build) => { try { return problems(b).length === 0; } catch { return false; } };
+const strings = (a: unknown): a is string[] => Array.isArray(a) && a.every(x => typeof x === 'string');
+const count = (x: number) => Number.isSafeInteger(x) && x >= 0;
+const record = (x: unknown) => !!x && typeof x === 'object' && !Array.isArray(x);
+const inventory = (items: Carried['items']) => record(items) && Object.entries(items).every(([id, n]) => Object.hasOwn(CONSUMABLES, id) && count(n));
+const carried = (s: Partial<Carried>) => record(s) && (s.spent === undefined || strings(s.spent)) &&
+  (s.items === undefined || inventory(s.items)) && [s.hp, s.wounded, s.heroPoints, s.shield, s.slots, s.font, s.focus].every(n => n === undefined || count(n));
+
+export function validEntry(e: Entry) {
+  switch (e?.k) {
+    case 'say': return true;
+    case 'scene': return Object.hasOwn(SCENES, e.id);
+    case 'choose': return typeof e.id === 'string' && (e.passed === undefined || (typeof e.passed === 'boolean' && typeof e.by === 'string'));
+    case 'fight': return count(e.falls) && strings(e.fallen) && count(e.living)
+      && (e.yielded === undefined || (e.yielded === true && e.falls > 0 && !e.fallen.length && !e.living));
+    case 'muster': return strings(e.who) && e.who.every(id => MATES.includes(id)) &&
+      (e.teacher === undefined || (MATES.includes(e.teacher) && !e.who.includes(e.teacher)));
+    case 'grow': return record(e.picks) && strings(Object.values(e.picks));
+    case 'roam': return typeof e.to === 'string' && Array.isArray(e.at) && e.at.every(p => p && count(p.x) && count(p.y));
+    default: return false;
+  }
+}
+
+const known = (h: Hands) => Object.hasOwn(WEAPONS, h.main) && (!h.off || Object.hasOwn(WEAPONS, h.off) || Object.hasOwn(SHIELDS, h.off));
+const unique = (ids: string[]) => new Set(ids).size === ids.length;
+const legal = (b: Build) => {
+  try {
+    return typeof b.id === 'string' && !!b.id && typeof b.name === 'string' && [...BODY_MODELS, 'wolf', 'rat', 'ooze', 'imp'].includes(b.look?.body) &&
+      strings(b.look.features) && Number.isFinite(b.look.scale) && b.look.scale > 0 &&
+      Object.hasOwn(ARMORS, b.armor) && known(b.hands) && (!b.altHands || known(b.altHands)) &&
+      inventory(b.items) && !problems(b).length;
+  } catch { return false; }
+};
 /** Saves from before the story had a world of its own start it over. */
-const told = (t: Tale | null | undefined) => (t && legal(t.you) && MATES.every((m) => t.bonds?.[m]) && t.level > 0 && t.learned && t.finds && [t.flags, t.slain, t.deeds].every(Array.isArray) ? t : null);
+const told = (t: Tale | null | undefined) => (t && legal(t.you) && (t.teacher === undefined || MATES.includes(t.teacher)) && MATES.every((m) => t.bonds?.[m]) && t.level > 0 && t.learned && t.finds && [t.flags, t.slain, t.deeds].every(Array.isArray) ? t : null);
 const list = <T>(x: T[] | undefined): T[] => (Array.isArray(x) ? x : []);
-const playable = (f: SavedFight | undefined) => !!f && Array.isArray(f.answers) && !!SCENES[f.plan?.scene] && list(f.plan.foes).length > 0 && f.plan.foes.every((x) => (x.build ? legal(x.build) : MONSTERS[x.id])) && list(f.plan.party).length > 0 && f.plan.party.every((p) => legal(p.build));
+export function playable(f: SavedFight | undefined) {
+  const plan = f?.plan, scene = plan && SCENES[plan.scene];
+  if (!f || !plan || !scene?.map || !Number.isInteger(plan.seed) || !Number.isInteger(f.mark) ||
+      !Array.isArray(f.answers) || !f.answers.every(a => typeof a === 'boolean' || (a && typeof a.action === 'string'))) return false;
+  if (!['day', 'dusk', 'night'].includes(plan.time) || (plan.twist !== undefined && !Object.hasOwn(TWISTS, plan.twist))) return false;
+  if (f.replay !== undefined && (!f.replay || !strings(f.replay.steps) || f.replay.steps.length !== f.answers.length)) return false;
+  if (plan.drill !== undefined && !DRILLS.some(d => d.id === plan.drill && d.scene === plan.scene)) return false;
+  if (!list(plan.party).length || !list(plan.foes).length || (plan.challenge !== undefined && !Object.hasOwn(CHALLENGES, plan.challenge))) return false;
+  const inside = (p: { x: number; y: number }) => p && count(p.x) && count(p.y) && p.y < scene.map.length && p.x < scene.map[p.y]!.length;
+  if (plan.oilTrail !== undefined && (plan.twist !== 'oil' || !Array.isArray(plan.oilTrail) ||
+      plan.oilTrail.length > scene.map.length * scene.map[0]!.length || !plan.oilTrail.every(inside))) return false;
+  return plan.party.every(p => legal(p?.build) && (p.teacher === undefined || MATES.some(m => m === p.teacher)) && (p.single === undefined || (p.single === true && plan.party.length === 1)) && (p.state === undefined || carried(p.state)) && (!p.boons || (Array.isArray(p.boons) && p.boons.every(b => Object.hasOwn(BOONS, b))))) &&
+    unique(plan.party.map(p => p.build.id)) && plan.foes.every(x => x && (x.build ? legal(x.build) : Object.hasOwn(MONSTERS, x.id))) &&
+    [...plan.party, ...plan.foes].every(({ at }) => inside(at));
+}
 
-const rideable = (r: Run | null | undefined) => !!r && Number.isInteger(r.seed) && r.cleared >= 0 && r.cleared < STATIONS.length && list(r.riders).length > 0 && r.riders.every((x) => legal(x.build) && x.state && list(x.boons).every((b) => BOONS[b])) && (!r.found || !!BOONS[r.found]);
+function recoveredRun(r: Run | null | undefined): Run | null {
+  if (!r || !validSignatures(r.signatures, r.cleared) || !Number.isInteger(r.seed) || !Number.isInteger(r.cleared) || r.cleared < 0 || r.cleared >= STATIONS.length ||
+      !list(r.riders).length || r.riders.length > 4 || (r.found && !Object.hasOwn(BOONS, r.found)) ||
+      (r.at != null && (!Number.isInteger(r.at) || r.at < 0 || r.at > (r.cleared === STATIONS.length - 1 ? 0 : r.cleared === UNION ? 2 : 1)))) return null;
+  if (!r.riders.every(x => legal(x?.build) && (x.single === undefined || (x.single === true && r.riders.length === 1)) && carried(x.state) && list(x.boons).every(b => Object.hasOwn(BOONS, b))) ||
+      !unique(r.riders.map(x => x.build.id)) ||
+      (r.other !== undefined && (r.cleared <= UNION || !r.riders.some(x => x.build.name === r.other)))) return null;
+  if (r.last !== undefined && (!r.cleared || !Array.isArray(r.last) || r.last.length !== r.riders.length ||
+      !r.last.every(x => x && [x.hp, x.left, x.healed, x.spells, x.restored, x.used, x.found].every(count) &&
+        [x.wounds, x.shield, x.points].every(Number.isSafeInteger)))) return null;
+  const plan = r.formation;
+  if (plan !== undefined && (!plan || !['close', 'spread'].includes(plan.spacing) || !strings(plan.order) ||
+      plan.order.length !== r.riders.length || !r.riders.every(rider => plan.order.includes(rider.build.id)))) return null;
+  const run = { ...r, at: r.at ?? null, day: r.day ?? null, scores: r.scores ?? {}, been: list(r.been), seen: list(r.seen),
+    riders: r.riders.map(x => ({ ...x, boons: list(x.boons) })), express: !!r.express,
+    challenge: Object.hasOwn(CHALLENGES, r.challenge) ? r.challenge : 'normal' };
+  return { ...run, aboard: staged(run) ? run.aboard : null };
+}
 
 const staged = (r: Run) => !!r.aboard && (r.aboard.way === undefined || (passageOf(r).ways.some((w) => w.id === r.aboard!.way) && r.riders.some((x) => x.build.id === r.aboard!.by)));
 
 /** Reads a save, dropping any part that no longer makes sense rather than refusing the whole thing. Throws if it isn't a save at all. */
-export function parse(text: string): Save {
+export function parse(text: string, importing = false): Save {
   const raw = JSON.parse(text) as Partial<Save> | null, base = fresh();
   if (!raw || typeof raw !== 'object' || !('party' in raw || 'settings' in raw)) throw new Error('Not a Red Line save');
-  const party = list(raw.party).filter(legal).slice(0, 4), entries = list(raw.trail?.entries), tale = told(raw.trail?.tale) && told(raw.tale), run = rideable(raw.run) ? { ...raw.run!, day: raw.run!.day ?? null, scores: raw.run!.scores ?? {}, been: list(raw.run!.been), seen: list(raw.run!.seen), aboard: staged(raw.run!) ? raw.run!.aboard! : null, express: !!raw.run!.express, challenge: raw.run!.challenge ?? 'normal' } : null;
-  return {
+  const log = list(raw.trail?.entries), broken = log.findIndex(e => !validEntry(e));
+  const entries = broken === -1 ? log : log.slice(0, broken);
+  const party = list(raw.party).filter(legal).slice(0, 4), tale = told(raw.trail?.tale) && told(raw.tale), run = recoveredRun(raw.run);
+  const endings = [...new Set(list(raw.endings).filter(isEnding))];
+  const post = Object.fromEntries(endings.flatMap(id => {
+    const name = raw.post?.[id];
+    return typeof name === 'string' && name.trim() ? [[id, name]] : [];
+  }));
+  const marks: Marks = {};
+  for (const { id } of DRILLS) {
+    const m = raw.marks?.[id];
+    if (!m || typeof m.clear !== 'string' || !Object.hasOwn(CHALLENGES, m.clear)) continue;
+    if (m.credit === undefined) marks[id] = { clear: m.clear };
+    else if (typeof m.credit === 'string' && Object.hasOwn(CHALLENGES, m.credit) && CHALLENGES[m.credit].step <= CHALLENGES[m.clear].step)
+      marks[id] = { clear: m.clear, credit: m.credit };
+  }
+  const result: Save = {
+    marks,
     name: typeof raw.name === 'string' ? raw.name.slice(0, 24) : '', party: party.length ? party : base.party, roster: list(raw.roster).filter(legal), settings: { ...base.settings, ...raw.settings },
-    chapter: tale && typeof raw.chapter === 'string' ? raw.chapter : null, tale, trail: { tale: tale && raw.trail!.tale, luck: list(raw.trail?.luck), entries: tale ? entries : [] }, endings: list(raw.endings), run,
-    fights: Object.fromEntries((['sandbox', 'story', 'run'] as const).flatMap((v) => { const f = raw.fights?.[v]; return playable(f) && (v !== 'run' || run) && (v !== 'story' || tale) ? [[v, f]] : []; })), farthest: Number(raw.farthest) || 0, rides: list(raw.rides).filter((r) => typeof r?.on === 'string' && typeof r.star === 'string' && r.cleared >= 0 && Array.isArray(r.finds)).map((r) => ({ ...r, challenge: r.challenge ?? 'normal' })).slice(0, RIDES_KEPT), taught: list(raw.taught),
+    chapter: tale && typeof raw.chapter === 'string' ? raw.chapter : null, tale, trail: { tale: tale && raw.trail!.tale, luck: list(raw.trail?.luck), entries: tale ? entries : [] }, endings, post, run,
+    fights: Object.fromEntries((['sandbox', 'story', 'run'] as const).flatMap((v) => { const f = raw.fights?.[v]; return playable(f) && (v !== 'run' || run) && (v !== 'story' || (tale && broken === -1)) ? [[v, f]] : []; })), farthest: Number(raw.farthest) || 0, rides: list(raw.rides).filter((r) => typeof r?.on === 'string' && typeof r.star === 'string' && (r.other === undefined || typeof r.other === 'string') && count(r.cleared) && r.cleared <= STATIONS.length && (r.retired === undefined || (r.retired === true && r.cleared === STATIONS.length)) && strings(r.finds) && r.finds.every(id => Object.hasOwn(BOONS, id))).map((r) => ({ ...r, challenge: r.challenge ?? 'normal' })).slice(0, RIDES_KEPT), taught: list(raw.taught),
   };
+  const settings = result.settings;
+  for (const k of ['volume', 'music'] as const) if (!Number.isFinite(settings[k]) || settings[k] < 0 || settings[k] > 1) settings[k] = base.settings[k];
+  if (!Number.isFinite(settings.pace) || settings.pace <= 0) settings.pace = base.settings.pace;
+  if (!Object.hasOwn(CHALLENGES, settings.challenge)) settings.challenge = 'normal';
+  if (!['high', 'low'].includes(settings.quality)) settings.quality = base.settings.quality;
+  if (!['ask', 'always'].includes(settings.reactions)) settings.reactions = base.settings.reactions;
+  for (const k of ['autoEnd', 'lessons', 'buzz', 'notes', 'largeText', 'reduceMotion'] as const) if (typeof settings[k] !== 'boolean') settings[k] = base.settings[k];
+  if (importing) {
+    // Earlier exports predate the reading controls. Only missing values can use the defaults.
+    const supplied = { largeText: false, reduceMotion: false, ...raw.settings };
+    const complete = Object.keys(base).every(k => k === 'post' || k === 'marks' || Object.hasOwn(raw, k));
+    if (!complete || ('format' in raw && raw.format !== FORMAT) || !Array.isArray(raw.party) || !raw.party.length ||
+        raw.party.length !== party.length || !unique(party.map(b => b.id)) || !Array.isArray(raw.roster) || raw.roster.length !== result.roster.length ||
+        !record(raw.settings) || (Object.keys(base.settings) as (keyof Settings)[]).some(k => supplied[k] !== settings[k]) ||
+        !raw.trail || !Array.isArray(raw.trail.entries) || broken !== -1 || !strings(raw.trail.luck) || !strings(raw.endings) || endings.length !== raw.endings.length || !strings(raw.taught) ||
+        (raw.marks !== undefined && (!record(raw.marks) || Object.keys(marks).length !== Object.keys(raw.marks).length)) ||
+        (raw.post !== undefined && (!record(raw.post) || Object.keys(post).length !== Object.keys(raw.post).length)) ||
+        !Array.isArray(raw.rides) || raw.rides.length !== result.rides.length || (raw.tale && !tale) ||
+        (raw.chapter !== null && (!tale || !STORY.some(c => c.id === raw.chapter))) ||
+        (raw.run !== null && (!run || run.challenge !== raw.run?.challenge || !raw.run.riders.every(x => Array.isArray(x.boons)) || (raw.run.aboard && !run.aboard))) ||
+        !raw.fights || !record(raw.fights) || Object.keys(raw.fights).length !== Object.keys(result.fights).length ||
+        (result.fights.run && (run?.at == null || result.fights.run.plan.party.map(p => p.build.id).join() !== run.riders.map(x => x.build.id).join())))
+      throw new Error('Incomplete or incompatible Red Line save');
+    for (const f of Object.values(result.fights)) {
+      if (Timeline.resume(f).answers.length !== f.answers.length) throw new Error('Incompatible turn history');
+    }
+  }
+  return result;
 }
+
+export const FORMAT = 'redline/save/1';
+export const importSave = (text: string) => parse(text, true);

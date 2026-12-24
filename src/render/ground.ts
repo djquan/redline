@@ -50,6 +50,63 @@ const PAINT: Record<Scene['ground'], Painter> = {
   planks: (g, x, y, _, r) => { for (let i = 0; i < 4; i++) { const h = PX / 4; g.fillStyle = '#2f1d13'; g.fillRect(x, y + i * h, PX, h); g.fillStyle = jitter('#6b4629', r, 0.035); g.fillRect(x, y + i * h + 1, PX, h - 2); if (r.next() < 0.3) { g.fillStyle = '#2f1d13'; g.fillRect(x + r.next() * PX, y + i * h, 2, h); } } },
   forest: grass('#56683a', ['#67794a', '#475730', '#86783f', '#94582f']),
   flagstone: (g, x, y, ch, r) => (ch === '=' ? flags(g, x, y, '#5a5f68', '#23262c', r) : flags(g, x, y, '#454a54', '#1b1e24', r)),
+  yard: (g, x, y, ch, r) => {
+    if (ch === '=') {
+      g.fillStyle = '#413d40'; g.fillRect(x, y, PX, PX);
+      speckle(g, x, y, ['#838086', '#141313'], 80, 4, r);
+      for (let n = 0; n < 3; n++) tile(g, x + n * PX / 3, y + 2, 12, PX - 4, jitter('#664739', r), '#302925');
+      for (const off of [9, PX - 13]) {
+        g.fillStyle = '#1a1d23'; g.fillRect(x, y + off, PX, 7);
+        g.fillStyle = '#a3a4a7'; g.fillRect(x, y + off, PX, 3);
+      }
+      return;
+    }
+    tile(g, x, y, PX, PX, jitter('#6a6765', r), '#444446');
+    if (ch === '-') {
+      g.fillStyle = '#c59141'; g.fillRect(x, y + 21, PX, 12);
+      g.fillStyle = '#242323';
+      for (let i = 0; i < 2; i++) {
+        const a = x + i * PX / 2, b = y + 21;
+        g.beginPath(); g.moveTo(a, b); g.lineTo(a + 12, b); g.lineTo(a + 24, b + 12); g.lineTo(a + 12, b + 12); g.fill();
+      }
+    }
+    speckle(g, x, y, ['#b7ac99', '#393532'], 32, 1.5, r);
+  },
+  office: (g, x, y, ch, r) => {
+    const alt = (x + y) % (PX * 2) === 0;
+    const floor = ch === '=' ? (alt ? '#394645' : '#3d504f') : (alt ? '#75877d' : '#68796f');
+    tile(g, x, y, PX, PX, jitter(floor, r), '#39443f');
+    speckle(g, x, y, ['#bec4a6', '#262c2a'], 45, 1.6, r);
+    if (ch === '-') {
+      g.fillStyle = '#dfae4b'; g.fillRect(x, y + PX - 6, PX, 5);
+      g.fillStyle = '#362f29'; g.fillRect(x, y + PX - 9, PX, 3);
+    }
+  },
+  glass: (g, x, y, ch, r) => {
+    const floor = ch === '=' ? '#2a354f' : ch === '-' ? '#956a48' : (x + y) % (PX * 2) ? '#596485' : '#555c7c';
+    tile(g, x, y, PX, PX, jitter(floor, r, 0.035), '#252839');
+    g.save();
+    g.translate(x + PX / 2, y + PX / 2);
+    g.rotate(Math.PI / 4);
+    if (ch !== '.') {
+      g.fillStyle = ch === '-' ? '#fdd599' : '#8cadcf';
+      g.fillRect(-6, -6, 12, 12);
+      g.fillStyle = '#2c3045';
+      g.fillRect(-3, -3, 6, 6);
+    }
+    g.restore();
+  },
+  carpet: (g, x, y, ch, r) => {
+    if (ch === '-') {
+      for (let i = 0; i < 4; i++) tile(g, x, y + i * PX / 4, PX, PX / 4, jitter('#956246', r, 0.06), '#603c30');
+      return;
+    }
+    tile(g, x, y, PX, PX, jitter('#3e676a', r), '#344f55');
+    speckle(g, x, y, ['#5e7b7d', '#264344'], 120, 1.5, r);
+    g.fillStyle = '#8f9d8b';
+    g.save(); g.translate(x + PX / 2, y + PX / 2); g.rotate(Math.PI / 4);
+    g.fillRect(-2, -2, 4, 4); g.restore();
+  },
   metro: (g, x, y, ch, r) => {
     if (ch !== '-') return hexes(g, x, y, '#8d5a45', '#4c2f27', r);
     g.fillStyle = '#9a968e'; g.fillRect(x, y, PX, PX); speckle(g, x, y, ['#b3afa6', '#7f7b74'], 22, 2, r);
@@ -84,6 +141,15 @@ function trodden(g: Ctx, x: number, y: number, r: SeededRng) {
 /** Lines and marks that cross many squares. */
 function markings(s: Scene, g: Ctx, w: number) {
   const line = (x0: number, y0: number, x1: number, y1: number, color: string, width: number, dash: number[] = []) => { g.strokeStyle = color; g.lineWidth = width; g.setLineDash(dash); g.beginPath(); g.moveTo(x0 * PX, y0 * PX); g.lineTo(x1 * PX, y1 * PX); g.stroke(); g.setLineDash([]); };
+  if (s.id === 'glass') {
+    for (const r of [2.35, 2.43, 2.58]) {
+      g.strokeStyle = '#deb680'; g.lineWidth = r === 2.58 ? 5 : 2;
+      if (r === 2.58) g.setLineDash([3, Math.PI * r * PX / 30 - 3]);
+      g.beginPath(); g.arc(8.5 * PX, 6.5 * PX, r * PX, 0, Math.PI * 2); g.stroke(); g.setLineDash([]);
+    }
+    for (const y of [5, 6, 7, 8]) line(1, y, 16, y, '#c7a77f', 2);
+  }
+  if (s.id === 'carriage') for (const y of [4.04, 4.16, 8.84, 8.96]) line(-MARGIN, y, w + MARGIN, y, '#c39854', 2);
   if (s.id === 'georgetown') { line(-MARGIN, 7, w + MARGIN, 7, '#c9a23a', 5, [PX * 1.2, PX * 0.8]); line(-MARGIN, 4.1, w + MARGIN, 4.1, '#c9c7bf', 3); line(-MARGIN, 9.9, w + MARGIN, 9.9, '#c9c7bf', 3); }
   if (s.id === 'hall') { g.fillStyle = '#7a1428'; g.fillRect(9.6 * PX, 2 * PX, 1.9 * PX, 13 * PX); g.fillStyle = '#c9973f'; for (const x of [9.6, 11.4]) g.fillRect(x * PX, 2 * PX, 6, 13 * PX); }
   if (s.id === 'rift') for (let i = 0; i < 6; i++) line(17 + i * 1.1, 15.2, 17 + i * 1.1, 17, '#cfcdc4', 26);
@@ -120,7 +186,7 @@ export function buildGround(s: Scene): THREE.Group {
 
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
-  const wet = s.ground === 'metro' || s.ground === 'street' || s.ground === 'rift';
+  const wet = s.ground === 'glass' || s.ground === 'yard' || s.ground === 'metro' || s.ground === 'street' || s.ground === 'rift';
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry((right - left) * UNIT, (bottom - top) * UNIT), new THREE.MeshStandardMaterial({ map, transparent: true, roughness: wet ? 0.72 : 0.95, metalness: 0 }));
   mesh.rotation.x = -Math.PI / 2;
   mesh.position.set(((left + right) / 2) * UNIT, 0, ((top + bottom) / 2) * UNIT);

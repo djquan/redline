@@ -1,0 +1,79 @@
+import { expect, test } from 'vitest';
+import { newTale } from '../../src/story/world';
+import { board, stops } from '../../src/game/run';
+import { fresh, parse, importSave } from '../../src/game/saved';
+import { readFileSync } from 'node:fs';
+
+const legacy = readFileSync('docs/audit/motorman-before.json', 'utf8');
+
+test('a complete previous export can still be imported', () => {
+  expect(importSave(legacy).fights.run?.answers).toHaveLength(33);
+  expect(importSave(JSON.stringify(fresh()))).toEqual(fresh());
+});
+
+test('local recovery never returns a rider without a boon list', () => {
+  const s = fresh();
+  s.run = board(s.party, 1);
+  const text = JSON.stringify(s, (key, value) => key === 'boons' ? undefined : value);
+  const loaded = parse(text);
+  expect(loaded.run).toBeTruthy();
+  expect(stops(loaded.run!)).toHaveLength(2);
+  expect(() => importSave(text)).toThrow();
+});
+
+test.each(['settings', 'duplicate', 'index', 'position', 'gear', 'format', 'challenge', 'answers'])('refuse a broken export (%s)', kind => {
+  const s = parse(legacy);
+  if (kind === 'duplicate') s.party[1] = s.party[0]!;
+  if (kind === 'index') s.run!.at = 1;
+  if (kind === 'position') s.fights.run!.plan.party[0]!.at.x = -10;
+  if (kind === 'gear') s.party[0]!.hands.main = 'missing';
+  if (kind === 'answers') s.fights.run!.answers = [undefined];
+  const raw = kind === 'settings' ? { settings: {} } : kind === 'format' ? { ...s, format: 'unknown' } : kind === 'challenge' ? { ...s, settings: { ...s.settings, challenge: 'missing' } } : s;
+  expect(() => importSave(JSON.stringify(raw))).toThrow();
+});
+
+test.each(['journal', 'replay', 'volume', 'spent', 'ride', 'run challenge', 'fights'])('malformed %s cannot replace a complete save', kind => {
+  const s = parse(legacy);
+  if (kind === 'replay') Object.assign(s.fights.run!, { replay: { version: 1 } });
+  if (kind === 'journal') Object.assign(s.trail, { entries: [null] });
+  if (kind === 'spent') Object.assign(s.run!.riders[0]!.state, { spent: {} });
+  if (kind === 'volume') Object.assign(s.settings, { volume: {} });
+  if (kind === 'ride') Object.assign(s, { rides: [{ on: '2026-12-20', star: '', cleared: 2, finds: ['retired'] }] });
+  if (kind === 'run challenge') Object.assign(s.run!, { challenge: 'retired' });
+  if (kind === 'fights') Object.assign(s, { fights: [] });
+  expect(() => importSave(JSON.stringify(s))).toThrow();
+});
+
+test('import rejects incompatible replays and looks without an available model', () => {
+  const s = parse(legacy);
+  const save = () => importSave(JSON.stringify(s));
+  Object.assign(s.party[0]!.look, { body: 'missing' });
+  expect(save).toThrow();
+  s.party = fresh().party;
+  s.fights.run!.answers[0] = { action: 'removed' };
+  expect(save).toThrow();
+});
+
+test('the story can remember letting companions go after a defeat, but only as a real surrender', () => {
+  const s = fresh();
+  s.chapter = 'street';
+  s.tale = s.trail.tale = newTale({ ...s.party[0]!, id: 'you' });
+  const entry = { k: 'fight' as const, falls: 1, fallen: [], living: 0, yielded: true as const };
+  s.trail.entries.push(entry);
+  expect(importSave(JSON.stringify(s)).trail.entries).toEqual([entry]);
+  for (const invalid of [{ yielded: 'no' }, { falls: 0 }, { fallen: ['Maren Holt'] }, { living: 1 }]) {
+    expect(() => importSave(JSON.stringify({ ...s, trail: { ...s.trail, entries: [{ ...entry, ...invalid }] } }))).toThrow();
+  }
+});
+
+test('reading preferences travel with a save without invalidating older exports', () => {
+  const old = importSave(legacy);
+  expect(old.settings).toMatchObject({ largeText: false, reduceMotion: false });
+  old.settings.largeText = old.settings.reduceMotion = true;
+  expect(importSave(JSON.stringify(old)).settings).toEqual(old.settings);
+  for (const k of ['largeText', 'reduceMotion'] as const) {
+    const text = JSON.stringify({ ...old, settings: { ...old.settings, [k]: 'yes' } });
+    expect(parse(text).settings[k]).toBe(false);
+    expect(() => importSave(text)).toThrow();
+  }
+});

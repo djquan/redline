@@ -32,7 +32,7 @@ describe('Final Spite', () => {
       expect(drive(e.harm(wight!, [{ amount: 500, type: 'bludgeoning', label: 'test' }], boss!)).events.some((x) => x.t === 'swing')).toBe(false);
     }
   });
-  test('beats the party even when it takes the last hero with it', () => {
+  test('still loses when it takes the last hero with it', () => {
     const outcomes = new Set<string>();
     for (let seed = 1; seed <= 200; seed++) {
       const [maren, wight] = [hero('maren'), foe('wight')], e = arena([[maren, 5, 5], [wight, 5, 6]], new SeededRng(seed));

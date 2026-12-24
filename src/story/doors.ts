@@ -1,0 +1,38 @@
+import { MATES, type World, firstName } from './world';
+
+export const HEAVY = 4;
+
+/** A promise is worth one hand, even if the person who made it brings friends. */
+export function willing(w: World): { name: string; arrival?: string }[] {
+  const friends = MATES.filter(m =>
+    (w.trusts(m) || w.bond(m).heart === 'together') &&
+    !(m === 'grukka' && w.has('grukka-waits')) && !(m === 'brannoch' && w.has('bridge-lied')));
+  return [
+    ...friends.map(m => ({ name: firstName(m) })),
+    ...(w.has('denise-trusts') && !w.dead('denise') ? [{ name: 'Denise' }] : []),
+    ...(w.has('riders-saved') ? [{ name: 'Ray' }] : []),
+    ...(w.has('street-peace') ? [{ name: 'Hob Arden', arrival: 'Hob Arden, and a woman in a quilted vest' }] : []),
+    ...(w.has('alighted') ? [{ name: 'The man in the wet hat', arrival: 'An old man in a wet hat, who got off eleven years ago, and thought that he ought to come back and help' }] : []),
+    ...(w.has('night-mail') ? [{ name: 'Rita Bell', arrival: 'Rita Bell, who used to do pianos' }] : []),
+  ];
+}
+
+export const hands = (w: World) => willing(w).length;
+
+export const canForward = (w: World) =>
+  !w.full && w.has('minute-returned') && w.has('night-mail') && hands(w) >= HEAVY;
+
+/** Keep the journal at the same point in the story as the rider. */
+export function doorNotes(w: World) {
+  if (w.full) return w.has('seats') && w.has('hands') ? ['There’s only your seat left. The train will run straight through.'] : [];
+  const notes: string[] = [];
+  if (w.has('hands')) {
+    const names = willing(w).map(x => x.name);
+    notes.push(names.length ? `${names.length} willing to help. ${names.join(', ')}.` : 'Nobody has promised to help yet.');
+    notes.push(names.length >= HEAVY ? 'Enough hands to hold a door.' : 'It takes four hands to hold a door. Talk to people at the fire.');
+  }
+  if (canForward(w)) notes.push('Arthur can ring through to the last car. Ask Rita what it costs to send a hand.');
+  if (w.has('song') && w.ours('fizzwick')) notes.push(w.along('fizzwick') ? 'Fizzwick is here. He knows how the tune ends.' : 'Bring Fizzwick if you want to hear the end of the tune.');
+  if (w.has('vell-relief') && !w.dead('vell')) notes.push('Osric Vell offered to take the Motorman’s place.');
+  return notes;
+}

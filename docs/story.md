@@ -25,7 +25,7 @@ Anybody living who dies near the line takes one, whoever killed them and why. Un
 - Companions argue it on the merits. Brannoch would do it for Hessa. Ilyrene checks the sum. Grukka cares who is on the list. Maren, Pip and Denise won't have it, and may have to be fought. Pip and Fizzwick each get one chance to talk you out of it. Being in love with you doesn't change what anybody saw.
 - Warden Vane worked it out before you did. The six she sent down were a payment.
 
-**Refusing** has a price too, and the game says so. Hold the doors and the last car, nine hundred people, still leaves with nobody holding it. Otherwise the dead keep riding, or somebody takes a post they can never leave.
+**Refusing** has a price too. Four willing hands can hold the doors for everyone except the nine hundred passengers in the last car. There is a way to reach them. It costs the person doing it every address they ever had.
 
 ## You and six others
 
@@ -52,6 +52,8 @@ You build one hero. The six premade heroes are companions, each with a secret, a
 - **Seats**: how many of the nineteen are still empty.
 - **Cause**: whether you have agreed to fill the train.
 - **Level**, and what each person learned at each camp.
+- **Teacher.** At a party choice, one trusted friend who stays at camp can teach the hero their signature. It costs the student one action, once per fight. Changing teachers, losing trust or bringing the teacher back ends the lesson.
+- **Letters.** Each ending remembers the first recipient across stories. A guest earns the same ending in their own collection.
 - **Flags**, silver, and finds.
 
 ## Stops
@@ -59,12 +61,13 @@ You build one hero. The six premade heroes are companions, each with a secret, a
 1. **The Copper Kettle.** Meet the town, and pick who comes.
 2. **Thornwood.** Goblins, a bell with no rope, and Fizzwick.
 3. **The crypt.** The Conductor, who was Ilyrene's dean.
-4. **The Siding.** First camp. Level 2.
+4. **The Siding.** First camp. Level 2. The taxi plays one free game of Last Fare each night, worth ten silver if you win.
 5. **Farragut North.** Denise, and four people still alive in the last car.
 6. **The Mall.** The Tollkeeper takes silver, a relief, a fight, or one of your friends. He won't take yours. You've paid.
 7. **The Siding.** Second camp. The truth about you, and about the bridge. Level 3.
-8. **Local Service.** The train makes local stops, at places where somebody was left behind. You get two of up to four: the bridge the night the gate fell, the coronation, the river where Grukka stopped looking, and the lecture where Ilyrene opened a door. What happened there can't be changed, but you may turn out to have been part of it. Nobody who dies there takes a seat. The stops you skip have a cost.
-9. **M Street.** Two crowds, one street, and whatever you did to the people who could have calmed them. Talking works in two steps. Saving the Dean or the riders gives you an answer to the second, and failing it still sends the warden home.
-10. **The Siding.** Third camp, and the last night. Level 4.
-11. **The Last Train.** Denise works out where she knows you from. The Motorman is driving.
-12. **The doors.** Hessa knows Maren's voice, and Brannoch asks how long you've known. Then: who runs the line, whether the worlds part, and how many hands are on the door.
+8. **The Night Window.** Look for a lost minute under M Street, or get straight back on the train. Read Drawer W and the note in the lunch tin, try the telephone, then ring for Arthur. He can call Carol if you free the line, solve his question or buy him three rounds against the night shift. Keep the watch and he loses the call.
+9. **Local Service.** The train can make up to two stops. The bridge, coronation, river and lecture depend on who came with you. Returning Arthur’s minute, saving the riders or having no other local stops opens Eckington Yard. There you can get Rita’s shift home with two green lamps or another way through. Your choice of what to send on changes Nell’s story. Nobody who dies at a local stop takes a seat.
+10. **M Street.** Two crowds, one street, and whatever you did to the people who could have calmed them. Talking works in two steps. Saving the Dean or the riders gives you an answer to the second, and failing it still sends the warden home.
+11. **The Siding.** Third camp, and the last night. Level 4.
+12. **The Last Train.** Denise works out where she knows you from. The Motorman is driving.
+13. **The doors.** Hessa knows Maren's voice, and Brannoch asks how long you've known. Decide who runs the line and whether the worlds part. With space aboard, four hands, Arthur’s call and Rita’s promise, you can ask Rita to send you to the far side of the doors. Confirm to reach No Return Address, or decline to keep your name.

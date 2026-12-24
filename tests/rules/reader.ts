@@ -22,10 +22,10 @@ const NAMES = new Map(PREMADES.map((b) => [b.name, b.id as Mate]));
 class Left extends Error {}
 
 /** Reads the whole story one random way, noting everything that isn't right. With `quit`, it puts the book down that often and picks it up again. */
-export async function read(seed: number, o: { lean?: Lean; luck?: number; quit?: number } = {}) {
+export async function read(seed: number, o: { cls?: string; lean?: Lean; visit?: (ids: string[]) => string | undefined; luck?: number; quit?: number } = {}) {
   const rng: Rng = new SeededRng(seed), quits: Rng = new SeededRng(seed + 1), luck = o.luck ?? 0.6;
   const problems: string[] = [], fights: Fight[] = [], lines: string[] = [], roll = () => rng.next();
-  let tale = newTale(randomBuild('you', roll));
+  let tale = newTale(randomBuild('you', roll, o.cls ? { cls: o.cls } : {}));
   for (const chapter of STORY) {
     let world = new World(tale), met: Cast[] = [], scene = '', time: TimeOfDay = 'night';
     const log: Entry[] = [], start = structuredClone(tale);
@@ -54,7 +54,8 @@ export async function read(seed: number, o: { lean?: Lean; luck?: number; quit?:
         const grid = buildGrid(SCENES[scene]!), near = (s: { x: number; y: number }) => grid.cells.some((_, i) => { const p = { x: i % grid.w, y: Math.floor(i / grid.w) }; return grid.open(p) && Math.max(Math.abs(p.x - s.x), Math.abs(p.y - s.y)) <= 1; });
         for (const s of spots) { if (!near(s.at)) wrong(`nobody can reach ${s.label}`); if (s.look && !grid.open(s.at)) wrong(`${s.label} is standing in something`); }
         const open = spots.filter((s) => !s.done);
-        return open[Math.floor(roll() * open.length)]!.id;
+        const want = o.visit?.(open.map(s => s.id));
+        return open.find(s => s.id === want)?.id ?? open[Math.floor(roll() * open.length)]!.id;
       },
       look: async () => {}, crowd: async () => {}, gather: async () => {}, meet: async (foes) => { met = foes; },
       fight: async (foes, goal, twist) => {
@@ -69,7 +70,7 @@ export async function read(seed: number, o: { lean?: Lean; luck?: number; quit?:
         return { falls: Math.floor(roll() * 3), fallen: fallen.flatMap((f) => f.name ?? f.build?.name ?? []), living: fallen.filter((f) => f.build || (MONSTERS[f.id]!.traits.includes('humanoid') && !MONSTERS[f.id]!.traits.includes('undead'))).length };
       },
       grow: async () => { beat(); return Object.fromEntries([world.you, ...world.mates.map(buildOf)].flatMap((b) => { const offers = world.offers(b); if (offers.length < 2) wrong(`${b.name} has nothing to choose`); return offers.length ? [[b.id, offers[Math.floor(roll() * offers.length)]!.id]] : []; })); },
-      muster: async () => { beat(); return world.mates.filter(() => roll() < 0.7).slice(0, 3); },
+      muster: async () => { beat(); return { who: world.mates.filter(() => roll() < 0.7).slice(0, 3) }; },
     };
     for (;;) {
       try {

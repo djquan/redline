@@ -11,6 +11,10 @@ export const TOP_LEVEL = 4;
 /** Everybody gets at least this many to pick from. */
 const CHOICES = 3;
 const BATTLE_MEDICINE: Talent = { id: 'battle-medicine', name: 'Battle Medicine', text: 'One action: patch up somebody next to you, once each per fight.' };
+const RESERVE: Talent[] = [
+  { id: 'first-watch', name: 'First Watch', text: '+1 circumstance bonus to AC until the end of your first turn in round one.' },
+  { id: 'second-helping', name: 'Second Helping', text: 'Regain 4 extra HP the first time you recover health in a fight.' },
+];
 const CASTERS = ['cleric', 'wizard', 'bard'];
 const melee = (c: Creature) => c.attacks.some((a) => a.melee && a.hand === 'main');
 const bow = (c: Creature) => c.attacks.some((a) => a.range && a.hand === 'main' && !a.traits.some((t) => t.startsWith('thrown')));
@@ -20,7 +24,9 @@ const LEARNABLE: Learnable[] = [
   { id: 'lunge', name: 'Lunge', text: 'One action: a melee Strike that reaches 5 feet further.', level: 2, classes: ['fighter'], fits: melee },
   { id: 'swipe', name: 'Swipe', text: 'Two actions: one swing at two foes within reach, both at your best.', level: 4, classes: ['fighter'], fits: melee },
   { id: 'brutal-beating', name: 'Brutal Beating', text: 'Your critical melee hits frighten the target.', level: 2, classes: ['rogue'], fits: melee },
-  { id: 'mobility', name: 'Mobility', text: 'Moving up to half your Speed never draws a Reactive Strike.', level: 2, classes: ['rogue'] },
+  { id: 'mobility', name: 'Mobility', text: 'Moving up to half your Speed never draws a Reactive Strike.', level: 2, classes: ['rogue', 'courier'] },
+  { id: 'long-throw', name: 'Long Throw', text: 'You can Relay to a friend you see within 20 feet.', level: 2, classes: ['courier'] },
+  { id: 'second-wind', name: 'Second Wind', text: 'When you Relay, heal yourself for 1d6. Once per fight.', level: 4, classes: ['courier'] },
   { id: 'dread-striker', name: 'Dread Striker', text: 'Frightened foes are off-guard to you.', level: 4, classes: ['rogue'] },
   { id: 'hunters-aim', name: 'Hunter’s Aim', text: 'Two actions: a shot at your prey with +2 to hit.', level: 2, classes: ['ranger'], fits: bow },
   { id: 'disrupt-prey', name: 'Disrupt Prey', text: 'Reactive Strike, but only against your prey.', level: 4, classes: ['ranger'], fits: melee },
@@ -37,6 +43,7 @@ export function talentsFor(b: Build, boons: string[] = []): Talent[] {
   const level = levelOf(b) + 1, c = toCreature(b), cls = CLASSES[b.cls]!, known = featSet(b), has = (id: string) => known.has(id) || boons.includes(id);
   const useless = (id: string) => has(id) || id.endsWith('-proficiency') || (id === 'shield-block' && !(c.shield ?? c.altShield)) || (id.startsWith('canny-') && cls.saves[id.slice(6) as 'fort'] === 2);
   const general = GENERAL_FEATS.filter((f) => !useless(f.id)).map((f) => ({ id: f.id, name: f.name, text: f.desc }));
+  if (general.length < CHOICES) general.push(...RESERVE.filter(t => !has(t.id)));
   if (level === 3) return [...(trainedSkills(b).includes('medicine') && !has('battle-medicine') ? [BATTLE_MEDICINE] : []), ...general];
   const own = LEARNABLE.filter((t) => t.level <= level && t.classes.includes(b.cls) && !has(t.id) && (t.fits?.(c) ?? true)).sort((x, y) => y.level - x.level);
   const other = (id: string) => idleFeats({ ...b, altHands: undefined, classFeats: [id] })[0]?.needs;
@@ -46,5 +53,5 @@ export function talentsFor(b: Build, boons: string[] = []): Talent[] {
 }
 
 const NAMES = new Map<string, Talent>([...Object.values(CLASSES).flatMap((c) => c.feats), ...GENERAL_FEATS].map((f) => [f.id, { id: f.id, name: f.name, text: f.desc }] as const).concat(LEARNABLE.map((t) => [t.id, t] as const)));
-NAMES.set(BATTLE_MEDICINE.id, BATTLE_MEDICINE);
+for (const t of [BATTLE_MEDICINE, ...RESERVE]) NAMES.set(t.id, t);
 export const talent = (id: string): Talent => NAMES.get(id)!;

@@ -1,3 +1,5 @@
+import { SeededRng } from '../rules/core';
+
 export type Cue = 'crit' | 'drop' | 'low' | 'friend' | 'up';
 type Lines = Partial<Record<Cue, string[]>>;
 
@@ -23,6 +25,10 @@ const HEROES: Record<string, Lines> = {
     crit: ['Right where it lives.', 'Told you to run.', 'Clean.'], drop: ['Trail ends here.', 'Had it coming.', 'Quarry down.'],
     low: ['It’s mostly mine. Mostly.', 'Now I’m annoyed.'], friend: ['Up! We don’t leave ours.', 'I’ll track what did that. It’s close.'], up: ['Bad place to sleep.', 'I smelled rain.'],
   },
+  courier: {
+    crit: ['Sign here.', 'Right on time.', 'That was the express.'], drop: ['Delivered.', 'No forwarding address.', 'Next house.'],
+    low: ['Just round the corner.', 'I’m going to be late.'], friend: ['Wait for me!', 'I’ve got a letter here for you.'], up: ['Long way home.', 'Still on the clock.'],
+  },
   bard: {
     crit: ['That’s going in the ballad!', 'Did everybody see that? Nobody look away again.', 'And THAT is the chorus!'], drop: ['Tough crowd.', 'No encores!', 'He’ll be in verse six. Briefly.'],
     low: ['I’m too famous for this.', 'Verse nine is about running away.'], friend: ['No sad songs! I don’t know any!', 'Get up, I’ve rhymed your name already!'], up: ['Did they miss me?', 'And the crowd goes mild!'],
@@ -40,7 +46,10 @@ const FOES: Record<string, string[]> = {
 export class Barks {
   private readonly said = new Set<string>();
   private spoke = 0;
-  constructor(private readonly random: () => number = Math.random) {}
+  private readonly rng: SeededRng;
+  constructor(seed = 1) { this.rng = new SeededRng(seed ^ 0x761ca); }
+
+  gloat(id: string, round: number) { return this.rng.next() < 0.5 ? this.foe(id, round) : null; }
 
   hero(cls: string, cue: Cue, round: number) { return this.say(HEROES[cls]?.[cue], round, cue === 'friend'); }
   foe(id: string, round: number) { return this.say(FOES[id], round); }
@@ -48,7 +57,7 @@ export class Barks {
   private say(lines: string[] | undefined, round: number, always = false): string | null {
     const fresh = (lines ?? []).filter((x) => !this.said.has(x));
     if (!fresh.length || (this.spoke === round && !always)) return null;
-    const line = fresh[Math.floor(this.random() * fresh.length)]!;
+    const line = fresh[Math.floor(this.rng.next() * fresh.length)]!;
     this.said.add(line); this.spoke = round;
     return line;
   }

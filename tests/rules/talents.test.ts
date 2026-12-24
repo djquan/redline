@@ -8,7 +8,7 @@ import { PREMADES, randomBuild } from '../../src/rules/premades';
 import { TOP_LEVEL, talent, talentsFor } from '../../src/rules/talents';
 import { World, buildOf, newTale } from '../../src/story/world';
 import { SeededRng } from '../../src/rules/core';
-import { LoadedDice, act, arena, d20, foe } from './harness';
+import { LoadedDice, act, arena, d20, drive, foe } from './harness';
 
 const build = (id: string) => PREMADES.find((b) => b.id === id)!;
 const knowing = (id: string, talents: string[], level = 2) => toCreature({ ...build(id), level, learned: talents });
@@ -78,6 +78,27 @@ describe('what there is to learn', () => {
 });
 
 describe('talents in a fight', () => {
+  test('even a human who spent two general feats has three useful choices left', () => {
+    const b = { ...build('grukka'), ancestry: 'human', heritage: 'versatile-human', ancestryFeat: 'general-training', generalFeats: ['fleet', 'toughness'], learned: ['incredible-initiative'], level: 2 };
+    const offers = talentsFor(b);
+    expect(offers.length).toBeGreaterThanOrEqual(3);
+    expect(offers.map(t => t.id)).toContain('first-watch');
+    const c = toCreature({ ...b, learned: [...b.learned, 'first-watch'] });
+    const e = arena([[c, 5, 5], [tough(), 6, 5]]);
+    e.round = 1;
+    expect(e.ac(c).total).toBe(c.ac + 1);
+    c.acted = true;
+    expect(e.ac(c).total).toBe(c.ac);
+  });
+  test('Second Helping boosts the first effective heal, even a rescue, and no more', () => {
+    const c = knowing('grukka', ['second-helping'], 4), e = arena([[c, 5, 5]]);
+    drive(e.heal(c, 10));
+    c.hp = 0; c.dying = 2;
+    drive(e.heal(c, 2));
+    expect([c.hp, c.dying]).toEqual([6, 0]);
+    drive(e.heal(c, 2));
+    expect(c.hp).toBe(8);
+  });
   test('Intimidating Strike frightens on a hit, and more on a critical', () => {
     for (const [die, fear] of [[12, 1], [20, 2], [2, 0]] as const) {
       const c = knowing('maren', ['intimidating-strike']), t = tough(), e = arena([[c, 5, 5], [t, 6, 5]], new LoadedDice([d20(die), [3, 6], [3, 6], [3, 6], [3, 6]]));
@@ -137,4 +158,21 @@ describe('talents in a fight', () => {
     act(e, c, 'cast:ignition:0', { creatures: [a.id] });
     expect([near, far].map((x) => condition(x, 'frightened'))).toEqual([1, 0]);
   });
+});
+
+test.each([[1, 10], [2, 17], [3, 30], [4, 40]])('scales named and unnamed foes before growth for %i heroes', (heroes, base) => {
+  for (const level of [1, 2, 3]) for (const name of [undefined, 'The captain']) {
+    const [boss, guest] = spawnGroup(fit([{ id: 'wight', name }, { id: 'wolf', guest: true }], heroes, level));
+    const hp = Math.round(base * (1 + (level - 1) / 4));
+    expect(boss).toMatchObject({ hp, maxHp: hp });
+    expect(guest).toMatchObject({ side: 'party', hp: spawnGroup(fit([{ id: 'wolf' }], 4, level))[0]!.hp });
+  }
+});
+
+test('each unnamed duplicate keeps its own overrides', () => {
+  const [first, second] = spawnGroup([{ id: 'giant-rat', hp: 1, feats: ['stench'] }, { id: 'giant-rat', hp: 2 }]);
+  expect(first).toMatchObject({ hp: 1, maxHp: 1, name: 'Giant Rat 1' });
+  expect(second).toMatchObject({ hp: 2, maxHp: 2, name: 'Giant Rat 2' });
+  expect(first!.feats.has('stench')).toBe(true);
+  expect(second!.feats.has('stench')).toBe(false);
 });

@@ -3,7 +3,7 @@ import type { Lighting } from '../rules/encounter';
 import { type Placed, type PropId, footprintOf, propDef } from './props';
 
 export type TimeOfDay = 'day' | 'dusk' | 'night';
-export type Ground = 'planks' | 'forest' | 'flagstone' | 'metro' | 'mall' | 'street' | 'rift';
+export type Ground = 'glass' | 'carpet' | 'planks' | 'forest' | 'flagstone' | 'metro' | 'mall' | 'street' | 'rift' | 'office' | 'yard';
 export interface Lamp { x: number; y: number; height: number; color: string; power: number }
 
 type Area = [x: number, y: number, w: number, h: number];
@@ -14,6 +14,8 @@ export interface Scene {
   /** Where each side stands at the start, as [x, y, width, height]. Squares something blocks are skipped. */
   starts: { party: Area[]; foes: Area[] };
   map: string[]; props: Placed[]; lamps: Lamp[]; backdrop?: Placed[];
+  /** A detour, still available for practice but outside the seeded ticket rotation. */
+  sideTrip?: boolean;
   /** What waits below the squares marked x. */
   drop?: Hazard;
 }
@@ -270,8 +272,36 @@ export const SCENES: Record<string, Scene> = {
     lamps: [lamp(9.5, 7.5, '#ff8a3c', 1.2, 2.6), lamp(18.5, 6.5, '#ffd24a', 1.8, 1.2), lamp(16.5, 3.5, '#ffd9a0', 4.4), lamp(6.5, 12.5, '#ffb866', 2.2)],
   },
 
+  glass: {
+    id: 'glass', name: 'Platform Zero', place: 'The other Union Station', world: 'rift', ground: 'glass', sideTrip: true, indoor: false, times: ['night'],
+    blurb: 'The minute hands go in opposite directions. At a quarter to nine they meet.',
+    starts: { party: [[3, 4, 3, 5]], foes: [[11, 4, 3, 5]] },
+    map: [
+      'xxxxxxxxxxxxxxxxx',
+      'xxx-----------xxx',
+      'xx.......=.....xx',
+      'x........=......x',
+      'x.......=.......x',
+      'x=======-=======x',
+      'x.......-.......x',
+      'x=======-=======x',
+      'x.......=.......x',
+      'x......=........x',
+      'xx.....=.......xx',
+      'xxx-----------xxx',
+      'xxxxxxxxxxxxxxxxx',
+    ],
+    props: [
+      at('granite-bench', 3, 3), at('granite-bench', 12, 3), at('granite-bench', 3, 9), at('granite-bench', 12, 9),
+      at('plinth', 7, 3), at('plinth', 9, 9), at('plinth', 15, 6), at('plinth', 1, 6),
+    ],
+    backdrop: [at('glass-clock', 0, 0)],
+    drop: { name: 'the second sky', dice: '2d6', type: 'force', dc: 16, falls: 'falls into the second sky and lands back on the platform' },
+    lamps: [lamp(8, 3, '#86d6ff', 4, 1.75), lamp(8, 9, '#ffca85', 3.5, 1.4), lamp(3, 6, '#ffb567'), lamp(13, 6, '#c8b3ff')],
+  },
+
   carriage: {
-    id: 'carriage', name: 'The Last Car', place: 'The 8:47, not in service', world: 'rift', ground: 'metro', indoor: false, times: ['night'],
+    id: 'carriage', name: 'The Last Car', place: 'The 8:47, not in service', world: 'rift', ground: 'carpet', indoor: false, times: ['night'],
     blurb: 'Standing room only for ninety years. The windows show whatever you were hoping not to see.',
     starts: { party: [[2, 4, 5, 5]], foes: [[13, 4, 5, 5]] },
     map: [
@@ -280,9 +310,10 @@ export const SCENES: Record<string, Scene> = {
       'xxxxxxxxxxxxxxxxxxxxxxxx', 'xxxxxxxxxxxxxxxxxxxxxxxx', 'xxxxxxxxxxxxxxxxxxxxxxxx',
     ],
     props: [
-      at('granite-bench', 1, 3), at('granite-bench', 5, 3), at('granite-bench', 11, 3), at('granite-bench', 15, 3), at('granite-bench', 20, 3), at('granite-bench', 3, 9), at('granite-bench', 8, 9), at('granite-bench', 13, 9), at('granite-bench', 18, 9),
-      at('bollard', 4, 6), at('bollard', 10, 6), at('bollard', 16, 6), at('litter', 7, 7), at('litter', 14, 5), at('candles', 21, 7),
+      at('velvet-seat', 1, 3), at('velvet-seat', 5, 3), at('velvet-seat', 11, 3), at('velvet-seat', 15, 3), at('velvet-seat', 20, 3), at('velvet-seat', 3, 9, 2), at('velvet-seat', 8, 9, 2), at('velvet-seat', 13, 9, 2), at('velvet-seat', 18, 9, 2),
+      at('handrail', 4, 6), at('handrail', 10, 6), at('handrail', 16, 6), at('litter', 7, 7), at('litter', 14, 5), at('candles', 21, 7),
     ],
+    backdrop: [at('last-car', -6, 2)],
     drop: { name: 'the dark between stops', dice: '3d6', type: 'force', dc: 17, falls: 'goes out through the doors, and comes back in through the other side' },
     lamps: [lamp(3, 6, '#ffe2b8', 3.6, 1.1), lamp(9, 6, '#ffe2b8', 3.6, 1.1), lamp(15, 6, '#ffe2b8', 3.6, 1.1), lamp(21, 6, '#ff3b4f', 2.4, 1.1)],
   },
@@ -349,6 +380,60 @@ export const SCENES: Record<string, Scene> = {
     ],
     lamps: [lamp(10.5, 1, '#c05cff', 2.4, 1.8), lamp(0.5, 4.5, '#ffb866', 2.6, 1.2), lamp(19.5, 4.5, '#ffb866', 2.6, 1.2), lamp(9.5, 9, '#ffc98a', 4)],
   },
+  yard: {
+    id: 'yard', name: 'Eckington Yard', place: 'The night mail, Washington, D.C.', world: 'dc',
+    ground: 'yard', indoor: false, times: ['night', 'dusk'], sideTrip: true,
+    blurb: 'A mail car under steam. Keep the sacks between you and the sorters, or cut straight across the rails.',
+    starts: { party: [[3, 7, 5, 4]], foes: [[13, 4, 5, 5]] },
+    map: [
+      '......................',
+      '======================',
+      '----------------------',
+      '......................',
+      '......................',
+      '......................',
+      '----------------------',
+      '======================',
+      '----------------------',
+      '......................',
+      '......................',
+      '......................',
+      '......................',
+      '......................',
+    ],
+    props: [
+      at('mail-car', 5, 0), at('mail-clock', 4, 2), at('crates', 1, 1), at('box', 3, 1),
+      at('mail-cart', 7, 3), at('mail-cart', 11, 5), at('crates', 16, 1), at('streetlight', 17, 3),
+      at('mail-cart', 19, 4, 1), at('barrel', 20, 5), at('cardboard-box', 18, 5),
+      at('mail-cart', 2, 6), at('mail-cart', 8, 9, 1), at('cardboard-box', 9, 10),
+      at('crates', 1, 11), at('box', 2, 11), at('streetlight', 2, 12), at('mail-cart', 15, 10),
+      at('bollard', 13, 12), at('bollard', 16, 12), at('crates', 20, 10), at('mail-clock', 20, 8),
+    ],
+    lamps: [lamp(5, 3), lamp(10, 2, '#ffb262', 3.8, 2), lamp(17, 4), lamp(20, 8), lamp(3, 11), lamp(11, 10, '#a6ccff', 4, 1.2)],
+  },
+
+  window: {
+    id: 'window', name: 'The Night Window', place: 'Lost property, somewhere under M Street', world: 'dc',
+    sideTrip: true, indoor: true, ground: 'office', times: ['night'],
+    blurb: 'A little brass bell. Three hundred drawers. Everything that goes missing on the train comes through here.',
+    starts: { party: [[3, 8, 4, 4]], foes: [[11, 2, 5, 5]] },
+    map: [
+      '....................', '....................', '....................', '....................',
+      '....................', '....................', '......----------....', '....................',
+      '....................', '....=============...', '....=============...', '....................',
+      '....................', '....................',
+    ],
+    props: [
+      ...[1, 4, 7, 10, 13, 16].map((x, i) => at('drawers', x, 0, 0, { variant: 1 + i * 30 })),
+      ...[1, 4, 7, 10].map((y, i) => at('drawers', 0, y, 3, { variant: 181 + i * 30 })),
+      at('night-window', 8, 5), at('trunk', 4, 3), at('cardboard-box', 4, 4), at('lantern', 2, 1),
+      at('chair', 9, 3), at('chair', 10, 3), at('parcel', 5, 6), at('payphone', 14, 8),
+      at('granite-bench', 8, 11), at('trunk', 17, 3), at('kiosk', 17, 5), at('cardboard-box', 17, 9),
+      at('armchair', 2, 12), at('lamp', 1, 12), at('box', 16, 12), at('trunk', 17, 12), at('lamp', 18, 12),
+    ],
+    lamps: [lamp(9.8, 6.5, '#ffe6a0', 3.1, 1.6), lamp(14.3, 8.6, '#9ee7ff', 2.9, 1.15),
+      lamp(5.5, 6.6, '#fca352', 2, 1.25), lamp(2.4, 1.5, '#ffb566', 2.5), lamp(16.5, 2.4, '#b7d8c8', 3.8)],
+  },
 };
 
 const TERRAIN: Record<string, Terrain> = { ',': 'rubble', '"': 'undergrowth', '~': 'water' };
@@ -377,14 +462,13 @@ export function buildGrid(s: Scene): Grid {
   return g;
 }
 
-export function spawnPoints(s: Scene, side: keyof Scene['starts']): Pt[] {
-  const g = buildGrid(s);
+export function spawnPoints(s: Scene, side: keyof Scene['starts'], g = buildGrid(s)): Pt[] {
   return s.starts[side].flatMap(([x, y, w, h]) => Array.from({ length: w * h }, (_, i) => ({ x: x + (i % w), y: y + Math.floor(i / w) }))).filter((p) => g.open(p));
 }
 
 /** Seats bodies on their spawn marks, biggest first, spread out, without overlap. */
-export function seat(s: Scene, side: keyof Scene['starts'], spaces: number[], random: () => number, occupied: Pt[] = []): Pt[] {
-  const g = buildGrid(s), taken = new Set(occupied.map(key)), marks = spawnPoints(s, side);
+export function seat(s: Scene, side: keyof Scene['starts'], spaces: number[], random: () => number, occupied: Pt[] = [], preferred: Pt[] = []): Pt[] {
+  const g = buildGrid(s), taken = new Set(occupied.map(key)), marks = spawnPoints(s, side, g);
   const spots: Pt[] = [];
   const cellsOf = (p: Pt, n: number) => Array.from({ length: n * n }, (_, i) => ({ x: p.x + (i % n), y: p.y + Math.floor(i / n) }));
   const center = { x: marks.reduce((t, p) => t + p.x, 0) / marks.length, y: marks.reduce((t, p) => t + p.y, 0) / marks.length };
@@ -392,7 +476,8 @@ export function seat(s: Scene, side: keyof Scene['starts'], spaces: number[], ra
   const order = spaces.map((n, i) => ({ n, i })).sort((a, b) => b.n - a.n);
   const shuffled = marks.map((p) => ({ p, r: random() })).sort((a, b) => a.r - b.r).map((x) => x.p);
   for (const { n, i } of order) {
-    const spot = [...shuffled, ...nearby].find((p) => cellsOf(p, n).every((c) => g.open(c) && !taken.has(key(c))));
+    // Draw the same marks even with a plan so changing formation never rerolls the opposition.
+    const spot = [...preferred, ...shuffled, ...nearby].find((p) => cellsOf(p, n).every((c) => g.open(c) && !taken.has(key(c))));
     if (!spot) throw new Error(`${s.id} has no room`);
     for (const c of cellsOf(spot, n)) taken.add(key(c));
     spots[i] = spot;

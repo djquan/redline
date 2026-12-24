@@ -2,38 +2,17 @@ import * as THREE from 'three';
 import { SeededRng } from '../rules/core';
 import { UNIT } from './ground';
 
-const mat = (color: string, o: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.85, ...o });
-const glow = (color: string, power = 1) => new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: power, roughness: 0.6 });
-
-function box(g: THREE.Object3D, w: number, h: number, d: number, x: number, y: number, z: number, m: THREE.Material): THREE.Mesh {
-  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
-  mesh.position.set(x, y + h / 2, z);
-  mesh.castShadow = mesh.receiveShadow = true;
-  g.add(mesh);
-  return mesh;
-}
-function cyl(g: THREE.Object3D, r0: number, r1: number, h: number, x: number, y: number, z: number, m: THREE.Material, seg = 14): THREE.Mesh {
-  const mesh = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, h, seg), m);
-  mesh.position.set(x, y + h / 2, z);
-  mesh.castShadow = mesh.receiveShadow = true;
-  g.add(mesh);
-  return mesh;
-}
-
-export function sign(lines: { text: string; size: number; color?: string; weight?: number }[], w: number, h: number, bg: string, dots: string[] = []): THREE.MeshStandardMaterial {
-  const c = document.createElement('canvas');
-  c.width = 512; c.height = Math.round((512 * h) / w);
-  const g = c.getContext('2d')!;
-  g.fillStyle = bg; g.fillRect(0, 0, c.width, c.height);
-  let y = c.height * 0.12;
-  for (const l of lines) { g.fillStyle = l.color ?? '#f4f1ea'; g.font = `${l.weight ?? 700} ${l.size}px Overpass, sans-serif`; g.textBaseline = 'top'; g.fillText(l.text, 34, y); y += l.size * 1.2; }
-  dots.forEach((d, i) => { g.fillStyle = d; g.beginPath(); g.arc(c.width - 60 - i * 70, c.height - 50, 26, 0, 7); g.fill(); });
-  const map = new THREE.CanvasTexture(c);
-  map.colorSpace = THREE.SRGBColorSpace;
-  return new THREE.MeshStandardMaterial({ map, emissiveMap: map, emissive: '#ffffff', emissiveIntensity: 0.55, roughness: 0.6 });
-}
+import { batchSolids, box, cyl, glow, mat, sign } from './solids';
+import { glassClock } from './glass';
+import { handrail, lastCar, velvetSeat } from './carriage';
+import { mailCar, mailCart, mailClock } from './yard';
+import { nightWindow, cabinets, payphone, parcel } from './window';
 
 const BUILDERS: Record<string, (variant: number) => THREE.Group> = {
+  'glass-clock': glassClock,
+  'last-car': lastCar, 'velvet-seat': velvetSeat, handrail,
+  'mail-car': mailCar, 'mail-cart': mailCart, 'mail-clock': mailClock,
+  'night-window': nightWindow, drawers: cabinets, payphone, parcel,
   bar: () => { const g = new THREE.Group(), wood = mat('#4a2c1a'), top = mat('#7b4c2a', { roughness: 0.5 }); box(g, 11.6, 1.05, 1.2, 0, 0, 0, wood); box(g, 12, 0.16, 1.6, 0, 1.05, 0, top); for (let i = -5; i <= 5; i++) box(g, 0.12, 0.8, 0.08, i * 1.05, 0.12, 0.62, top); [-4, -1.2, 2.4, 3.1, 4.6].forEach((x, i) => cyl(g, 0.13, 0.13, 0.42, x, 1.21, 0.1 * (i % 3), mat(['#b98a2f', '#3f6b52', '#b98a2f', '#7a3b2e', '#8a8f98'][i]!, { metalness: 0.3, roughness: 0.4 }))); return g; },
   hearth: () => { const g = new THREE.Group(), stone = mat('#6c6660'); box(g, 0.9, 2.2, 1.6, -1.5, 0, 0, stone); box(g, 0.9, 2.2, 1.6, 1.5, 0, 0, stone); box(g, 4.2, 0.5, 1.8, 0, 2.2, 0, mat('#57514c')); box(g, 2.6, 2.4, 1.2, 0, 2.7, -0.2, stone); box(g, 2.2, 0.16, 1.4, 0, 0, 0, mat('#2a2522')); const fire = cyl(g, 0.05, 0.55, 1.1, 0, 0.2, 0, glow('#ff8a2a', 2.2), 7); fire.castShadow = false; fire.name = 'flame'; const f2 = cyl(g, 0.03, 0.32, 0.8, 0.35, 0.2, 0.15, glow('#ffd060', 2.4), 6); f2.castShadow = false; f2.name = 'flame'; return g; },
   pylon: (v) => {
@@ -122,7 +101,7 @@ const BUILDERS: Record<string, (variant: number) => THREE.Group> = {
 export function buildLandmark(id: string, variant = 0): THREE.Group {
   const make = BUILDERS[id];
   if (!make) throw new Error(`No landmark ${id}`);
-  return make(variant);
+  return batchSolids(make(variant));
 }
 
 /** The far two walls of an indoor scene. The near two stay open so the camera can see in. */

@@ -98,3 +98,22 @@ test('when the browser is full, a note says so and keeps your words', async ({ p
   await expect(pad(page).getByRole('status')).toContainText('no room left');
   await expect(pad(page).getByLabel('Your note')).toHaveValue('No room for this');
 });
+
+test('storage pressure cannot silently remove earlier note snapshots', async ({ page }) => {
+  await open(page, 7, { notes: true });
+  await page.getByRole('button', { name: 'Notes', exact: true }).click();
+  await page.getByRole('button', { name: 'Write a note' }).click(); await page.keyboard.type('First'); await page.keyboard.press('Control+Enter');
+  await page.evaluate(() => {
+    const key = 'redline.notes.v1', notes = JSON.parse(localStorage.getItem(key)!);
+    notes[0].moment.extra = 'm'.repeat(8192);
+    localStorage.setItem(key, JSON.stringify(notes));
+    for (let size = 4_000_000; size; size = Math.floor(size / 2)) {
+      try { for (let i = 0; ; i++) localStorage.setItem('fill-' + size + '-' + i, 'x'.repeat(size)); } catch { /* Full */ }
+    }
+  });
+  await page.getByRole('button', { name: 'Write a note' }).click();
+  await page.keyboard.type('Second');
+  await page.keyboard.press('Control+Enter');
+  await expect(pad(page).getByRole('status')).toContainText('no room left');
+  expect((await stored(page))[0]?.moment).toBeTruthy();
+});
