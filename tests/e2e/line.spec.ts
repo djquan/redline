@@ -190,3 +190,29 @@ test('the last hero falls with the Motorman and reaches the ledger once', async 
   await expect(page.locator('.logbook li')).toHaveCount(1);
   await expect(page.getByRole('button', { name: 'Express', exact: true })).toBeEnabled();
 });
+
+test('a practice victory over the driver writes no ride and unlocks no express', async ({ page }) => {
+  await open(page);
+  await page.getByRole('button', { name: /^Settings/ }).click();
+  await page.locator('input[type=file]').setInputFiles('docs/audit/motorman-before.json');
+  await page.getByRole('button', { name: 'Replace save', exact: true }).click();
+  await page.getByRole('button', { name: /^Last Train.*stop 6/ }).waitFor();
+  await page.evaluate(() => {
+    const k = 'redline.save.v1', s = JSON.parse(localStorage.getItem(k)!);
+    const fight = s.fights.run;
+    fight.plan.rehearsal = true;
+    localStorage.setItem(k, JSON.stringify({ ...s, fights: { sandbox: fight }, run: null, rides: [], farthest: 5 }));
+  });
+  await page.reload();
+  await page.getByRole('button', { name: /Back to the fight/ }).click();
+  await page.getByRole('tab', { name: 'Attack' }).click();
+  await page.locator('[data-action="strike:main:staff"]').click();
+  await page.locator('.line .leader').click();
+  await expect(page.locator('.modal h2')).toHaveText('Practice · The party stands');
+  await page.locator('.modal [data-answer=home]').click();
+  await page.reload();
+  await page.getByRole('button', { name: /^Last Train/ }).click();
+  await expect(page.locator('.logbook li')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Express', exact: true })).toBeDisabled();
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('redline.save.v1')!).farthest)).toBe(5);
+});

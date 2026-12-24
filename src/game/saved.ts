@@ -70,6 +70,7 @@ export function playable(f: SavedFight | undefined) {
       !Array.isArray(f.answers) || !f.answers.every(a => typeof a === 'boolean' || (a && typeof a.action === 'string'))) return false;
   if (!['day', 'dusk', 'night'].includes(plan.time) || (plan.twist !== undefined && !Object.hasOwn(TWISTS, plan.twist))) return false;
   if (f.replay !== undefined && (!f.replay || !strings(f.replay.steps) || f.replay.steps.length !== f.answers.length)) return false;
+  if (plan.rehearsal !== undefined && (plan.rehearsal !== true || plan.drill !== undefined || plan.storyKey !== undefined)) return false;
   if (plan.drill !== undefined && !DRILLS.some(d => d.id === plan.drill && d.scene === plan.scene)) return false;
   if (!list(plan.party).length || !list(plan.foes).length || (plan.challenge !== undefined && !Object.hasOwn(CHALLENGES, plan.challenge))) return false;
   const inside = (p: { x: number; y: number }) => p && count(p.x) && count(p.y) && p.y < scene.map.length && p.x < scene.map[p.y]!.length;
@@ -140,7 +141,7 @@ export function parse(text: string, importing = false): Save {
     marks,
     name: typeof raw.name === 'string' ? raw.name.slice(0, 24) : '', party: party.length ? party : base.party, roster: list(raw.roster).filter(legal), settings: { ...base.settings, ...raw.settings },
     chapter: tale && typeof raw.chapter === 'string' ? raw.chapter : null, tale, trail: { tale: tale && raw.trail!.tale, luck: list(raw.trail?.luck), entries: tale ? entries : [] }, endings, post, replies, run,
-    fights: Object.fromEntries((['sandbox', 'story', 'run'] as const).flatMap((v) => { const f = raw.fights?.[v]; return playable(f) && (v !== 'run' || run) && (v !== 'story' || (tale && broken === -1)) ? [[v, f]] : []; })), farthest: Number(raw.farthest) || 0, rides: list(raw.rides).filter((r) => typeof r?.on === 'string' && typeof r.star === 'string' && validPassenger(r.passenger, r.cleared) &&
+    fights: Object.fromEntries((['sandbox', 'story', 'run'] as const).flatMap((v) => { const f = raw.fights?.[v]; return playable(f) && (!f?.plan.rehearsal || v === 'sandbox') && (v !== 'run' || run) && (v !== 'story' || (tale && broken === -1)) ? [[v, f]] : []; })), farthest: Number(raw.farthest) || 0, rides: list(raw.rides).filter((r) => typeof r?.on === 'string' && typeof r.star === 'string' && validPassenger(r.passenger, r.cleared) &&
       (r.seed === undefined || (Number.isSafeInteger(r.seed) && typeof r.daily === 'boolean' && typeof r.express === 'boolean' && !(r.daily && r.express))) &&
       (r.challenge === undefined || (typeof r.challenge === 'string' && Object.hasOwn(CHALLENGES, r.challenge))) && (r.other === undefined || typeof r.other === 'string') && count(r.cleared) && r.cleared <= STATIONS.length && (r.retired === undefined || (r.retired === true && r.cleared === STATIONS.length)) && strings(r.finds) && r.finds.every(id => Object.hasOwn(BOONS, id))).map((r) => ({ ...r, challenge: r.challenge ?? 'normal' })).slice(0, RIDES_KEPT), taught: list(raw.taught),
   };

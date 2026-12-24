@@ -12,7 +12,7 @@ import { type Twist, twist } from '../rules/twists';
 import { SCENES, type TimeOfDay, buildGrid, lightingFor } from '../world/scenes';
 
 /** Everything that decides how a fight starts. */
-export interface FightPlan { drill?: string; oilTrail?: Pt[]; storyKey?: string; scene: string; time: TimeOfDay; seed: number; party: ({ build: Build; at: Pt; single?: true; state?: Partial<Carried>; boons?: string[] } & Ties)[]; foes: (Cast & { at: Pt })[]; goal?: Goal; twist?: Twist; challenge?: Challenge }
+export interface FightPlan { rehearsal?: true; drill?: string; oilTrail?: Pt[]; storyKey?: string; scene: string; time: TimeOfDay; seed: number; party: ({ build: Build; at: Pt; single?: true; state?: Partial<Carried>; boons?: string[] } & Ties)[]; foes: (Cast & { at: Pt })[]; goal?: Goal; twist?: Twist; challenge?: Challenge }
 /** A fight in progress. `mark` is where the dice stood at the last decision, which shows whether a replay came out the same. */
 export interface SavedFight { plan: FightPlan; answers: Answer[]; mark: number; replay?: { version: number; steps: string[] } }
 

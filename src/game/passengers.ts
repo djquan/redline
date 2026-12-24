@@ -18,6 +18,7 @@ interface Seatmate {
   answers: [Pair, Pair, Pair];
   /** At the terminus, all three decisions leave a trace. */
   ending: [Pair, Pair, Pair];
+  parting: string;
 }
 
 export const PASSENGERS: Record<Guest, Seatmate> = {
@@ -45,6 +46,7 @@ export const PASSENGERS: Record<Guest, Seatmate> = {
       ['It takes three tries and the back of the conductor’s head. Ida slips the spare racing band onto your finger.', 'Sixpence picks out every green pea. When she leaves there’s a little silver ring on your palm.'],
       ['The congregation is thirty-seven people, a dog, and the official photographer, who has a camera but no film.', 'A hand appears under the blind with a slice of cake on a napkin.'],
     ],
+    parting: 'Sixpence won’t get back in the basket. Ida lets her walk you to the stairs.',
     ending: [
       ['Ida and Hal sit hip to hip.', 'Hal buys Ida lunch at the all-night counter.'],
       ['Their paper plane is in the town museum.', 'They leave a dish of peas on the windowsill.'],
@@ -75,6 +77,7 @@ export const PASSENGERS: Record<Guest, Seatmate> = {
       ['Half the car signs up. Mae hands you a roll of linen. “You’ll need that for the practical.”', 'There’s a soft little shower of silver. Mae winds her old wraps round your fists. One, two, tuck.'],
       ['Lou has everybody ducking on the bell. “I taught her that,” says Mae, ducking.', 'You get in one good punch. Mae assures you it was a good one several times while you’re coming round.'],
     ],
+    parting: 'Mae taps your gloves. “Now you know which hand to watch.”',
     ending: [
       ['Mae frames the pads with your dents in them.', 'Mae never laces up her own gloves again.'],
       ['The gym fills twice a week.', 'There’s a tin by the ring for anyone short on rent.'],
@@ -105,6 +108,7 @@ export const PASSENGERS: Record<Guest, Seatmate> = {
       ['Someone adds a potato. Someone else has a chicken. Tomas gives you the top tier of his lunch tin and says it stays hot forever.', 'Someone knows a trick involving a hot brick and a towel. Tomas demonstrates it with a tin of stew and gives it to you to keep.'],
       ['“Good foot traffic,” says Tomas, looking up the escalator. “Bit of a climb for a cart.” You take an end.', 'He hangs a small brass bell on the handle. An order comes in before he can put it down.'],
     ],
+    parting: 'Tomas wraps the heel of the loaf in paper. “For the way back.”',
     ending: [
       ['The soup is still a little thin.', 'The boy paints a sunrise on the cart.'],
       ['Everybody gets the same bowlful.', 'The menu is a yard long.'],

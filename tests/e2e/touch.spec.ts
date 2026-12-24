@@ -2452,3 +2452,63 @@ test('the sorting office stamps replies and pairs both channels into a final not
   await expect(page.locator('[data-carry]')).toHaveCount(0);
   expect(await page.locator('.depot').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
 });
+
+test('practice a lost Last Train fight without replacing another save or changing the logbook', async ({ page }) => {
+  test.setTimeout(100_000);
+  await page.setViewportSize({ width: 412, height: 570 });
+  await open(page, 5, { lessons: false, reduceMotion: true, reactions: 'always' });
+  const run = board([PREMADES[0]!], 9, null, false, 'normal');
+  run.cleared = 5;
+  run.at = 0;
+  run.aboard = null;
+  run.passenger = { id: 'pigeon', replies: [0, 1, 0] };
+  const { goal, foes } = lineup(stops(run)[0]!);
+  const t = new Timeline({ scene: 'metro', time: 'night', seed: 7, challenge: 'normal', goal,
+    party: [{ build: run.riders[0]!.build, state: { hp: 1 }, boons: ['band'], at: { x: 3, y: 6 } }],
+    foes: [{ ...foes[0]!, at: { x: 4, y: 6 } }] });
+  const old = new Timeline(drillPlan(DRILLS[0]!, [PREMADES[0]!], 'easy')).save();
+  await page.evaluate(({ run, fight, old }) => {
+    const k = 'redline.save.v1', s = JSON.parse(localStorage.getItem(k)!);
+    localStorage.setItem(k, JSON.stringify({ ...s, run, fights: { run: fight, sandbox: old } }));
+  }, { run, fight: t.save(), old });
+  const read = () => page.evaluate(() => JSON.parse(localStorage.getItem('redline.save.v1')!));
+  await page.reload();
+  await page.getByRole('button', { name: /^Last Train/ }).tap();
+  async function lose() {
+    const next = page.locator('.dialogue:visible .next'), end = page.locator('.end:visible');
+    for (let i = 0; i < 30; i++) {
+      await page.locator('.end:visible,.dialogue:visible .next,.modal:visible').first().waitFor();
+      if (await page.locator('.modal:visible').count()) return;
+      if (await next.count()) await next.tap();
+      else await end.tap();
+    }
+    throw new Error('The driver never reached the rider');
+  }
+  await lose();
+  const modal = page.locator('.modal');
+  await expect(modal).toContainText('Off the train at Fort Totten');
+  await expect(modal).toContainText('Sixpence');
+  const before = await read();
+  expect(before.rides).toHaveLength(1);
+  expect(before.run).toBeNull();
+  await modal.locator('[data-answer=practice]').tap();
+  await modal.locator('[data-answer=stay]').tap();
+  expect((await read()).fights.sandbox).toEqual(old);
+  await modal.locator('[data-answer=practice]').tap();
+  await modal.locator('[data-answer=go]').tap();
+  await expect(page.locator('.end:visible')).toBeVisible({ timeout: 15_000 });
+  expect((await read()).fights.sandbox.plan).toEqual({ ...t.plan, rehearsal: true });
+  await page.reload();
+  await page.getByRole('button', { name: /Back to the fight/ }).tap();
+  await lose();
+  await expect(modal).toContainText('Practice');
+  await modal.locator('[data-answer=same]').tap();
+  await expect(page.locator('.end:visible')).toBeVisible();
+  await lose();
+  await modal.locator('[data-answer=home]').tap();
+  const after = await read();
+  expect(after.rides).toEqual(before.rides);
+  expect(after.farthest).toBe(before.farthest);
+  expect(after.run).toBeNull();
+  expect(after.fights.sandbox).toBeUndefined();
+});

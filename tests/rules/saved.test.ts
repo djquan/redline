@@ -77,3 +77,22 @@ test('reading preferences travel with a save without invalidating older exports'
     expect(() => importSave(text)).toThrow();
   }
 });
+
+test('a replay of a missed stop can be exported only as Sandbox practice', () => {
+  const s = parse(legacy);
+  const practice = structuredClone(s.fights.run!);
+  practice.plan.rehearsal = true;
+  s.fights.sandbox = practice;
+  const save = () => importSave(JSON.stringify(s));
+  expect(save().fights.sandbox).toEqual(practice);
+  for (const invalid of [{ rehearsal: 1 }, { storyKey: 'kettle' }, { drill: 'crossfire' }]) {
+    s.fights.sandbox = { ...practice, plan: { ...practice.plan, ...invalid } } as typeof practice;
+    expect(save).toThrow();
+  }
+  s.fights.sandbox = practice;
+  s.fights.run = practice;
+  expect(save).toThrow();
+  const recovered = parse(JSON.stringify(s));
+  expect(recovered.fights.run).toBeUndefined();
+  expect(recovered.fights.sandbox).toEqual(practice);
+});

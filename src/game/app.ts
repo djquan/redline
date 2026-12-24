@@ -386,7 +386,7 @@ export class App {
     const winner = await this.battle.run();
     if (this.again) {
       this.again = false;
-      const restart = new Timeline(line.plan.drill ? line.plan : { ...line.plan, seed: Math.floor(this.rng.next() * 2 ** 31), challenge: save.settings.challenge });
+      const restart = new Timeline(line.plan.drill || line.plan.rehearsal ? line.plan : { ...line.plan, seed: Math.floor(this.rng.next() * 2 ** 31), challenge: save.settings.challenge });
       await this.restage(restart);
       return this.play(restart, from);
     }
@@ -433,8 +433,8 @@ export class App {
     if (this.table && !this.table.host) { if (await this.sure('Leave the table?', 'Your heroes go to the host, and the code still works if you want to come back.', 'Leave')) { this.quit?.(); this.battle?.abandon(); } return; }
     const { battle } = this, riding = !!save.run && battle?.line.plan === save.fights.run?.plan;
     const drill = battle?.line.drill;
-    const reminder = drill ? `${drill.name}. ${drill.tip} ${battle.line.credit ? 'Win now to keep your star.' : 'For a star · ' + drill.extra}` : 'It’s saved after every move, so it will be here when you come back.';
-    const x = await this.ask('Leave the fight?', reminder, [['stay', 'Keep fighting'], ['go', 'Save and leave'], riding ? ['quit', 'Give up the run'] : ['again', battle?.line.plan.drill ? 'Retry same opening' : 'Start the fight over']]);
+    const reminder = battle?.line.plan.rehearsal ? 'Last Train practice. Your ride is already in the logbook. The Sandbox saves this fight after every move.' : drill ? `${drill.name}. ${drill.tip} ${battle.line.credit ? 'Win now to keep your star.' : 'For a star · ' + drill.extra}` : 'It’s saved after every move, so it will be here when you come back.';
+    const x = await this.ask('Leave the fight?', reminder, [['stay', 'Keep fighting'], ['go', 'Save and leave'], riding ? ['quit', 'Give up the run'] : ['again', drill || battle?.line.plan.rehearsal ? 'Retry same opening' : 'Start the fight over']]);
     if (x === 'stay' || !battle || this.battle !== battle) return;
     if (x === 'again') this.again = true;
     if (x === 'go') this.quit?.();
@@ -476,7 +476,7 @@ export class App {
   }
   private async resumeSandbox() {
     const saved = save.fights.sandbox!, { scene, time, foes, goal } = saved.plan;
-    if (!saved.plan.drill) this.setup = { scene, time, foes: foes.map((f) => f.id), goal: goal?.kind ?? 'slay' };
+    if (!saved.plan.drill && !saved.plan.rehearsal) this.setup = { scene, time, foes: foes.map((f) => f.id), goal: goal?.kind ?? 'slay' };
     this.show(null);
     await this.curtain(SCENES[scene]!.place, SCENES[scene]!.name, () => this.load(scene, time));
     await this.brawl(() => this.pickUp(saved, 'sandbox'));
@@ -485,10 +485,13 @@ export class App {
     let winner = await fight();
     while (winner) {
       const { plan } = this.fought!;
-      const options: [string, string][] = plan.drill
+      const options: [string, string][] = plan.rehearsal
+        ? [['same', 'Retry same opening']]
+        : plan.drill
         ? [['same', 'Retry same opening'], ['drills', 'Choose another drill']]
         : [['again', 'Fight it again'], ['same', 'Retry same opening']];
-      const next = await this.ask(winner === 'party' ? 'The party stands' : 'The party falls', this.outcome, [...options, ['setup', 'Change the setup'], ['home', 'Main menu']], this.scorecard());
+      const title = winner === 'party' ? 'The party stands' : 'The party falls';
+      const next = await this.ask(plan.rehearsal ? 'Practice · ' + title : title, this.outcome, [...options, ['setup', 'Change the setup'], ['home', 'Main menu']], this.scorecard());;
       if (next === 'again') return this.sandboxFight();
       if (next === 'drills') return this.practice();
       if (next === 'home') return this.home();
@@ -608,8 +611,25 @@ export class App {
       const { name } = PASSENGERS[run.passenger.id];
       await this.dialogue.say(null, [`At Fort Totten, one last look back at ${name}.`, farewell(run.passenger)]);
     }
-    const next = await this.ask(winner === 'party' ? 'End of the line' : `Off the train at ${last}`, winner === 'party' ? `${retired ? 'Six stops. Everyone got off, including the driver.' : 'Six stops, and everyone who got on got off. The train goes dark behind you.'}${opened ? ' The express runs for you now: harder stops, and a find at every one.' : ''}` : `${this.outcome} ${run.cleared} of ${STATIONS.length} stops cleared. The next train is always the last one.`, [['again', 'Ride again'], ['home', 'Main menu']], ledger('The whole ride', run.riders.map((r) => ({ look: r.build.look, name: r.build.name, tally: scoreOf(run, r.build.id), note: r.boons.map((b) => BOONS[b]!.name).join(', ') }))));
-    if (next === 'again') this.line(trainOf(run)); else await this.home();
+    const victory = winner === 'party';
+    const heading = victory ? 'End of the line' : `Off the train at ${last}`;
+    const note = victory
+      ? (retired ? 'Six stops. Everyone got off, including the driver.' : 'Six stops, and everyone who got on got off. The train goes dark behind you.') + (opened ? ' The express runs for you now: harder stops, and a find at every one.' : '')
+      : `${this.outcome} ${run.cleared} of ${STATIONS.length} stops cleared. ${run.passenger ? PASSENGERS[run.passenger.id].parting : 'The next train is always the last one.'}`;
+    const options: [string, string][] = [['again', 'Ride again']];
+    if (!victory) options.push(['practice', 'Practice this stop in Sandbox']);
+    options.push(['home', 'Main menu']);
+    const scores = ledger('The whole ride', run.riders.map(r => ({ look: r.build.look, name: r.build.name, tally: scoreOf(run, r.build.id), note: r.boons.map(b => BOONS[b]!.name).join(', ') })));
+    for (;;) {
+      const next = await this.ask(heading, note, options, scores);
+      if (next === 'again') return this.line(trainOf(run));
+      if (next !== 'practice') return this.home();
+      if (!await this.replacing()) continue;
+      // The logbook is settled. Only the opening travels to the Sandbox, never the ride.
+      const plan: FightPlan = { ...structuredClone(this.fought!.plan), rehearsal: true };
+      await this.curtain('Sandbox practice', last, () => this.load(plan.scene, plan.time, plan.twist === 'dark'));
+      return this.brawl(() => this.fromOpening(plan));
+    }
   }
 
   // ---- story ----
