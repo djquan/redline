@@ -27,7 +27,14 @@ test('a saved fight that no longer adds up says so, and starts over', async ({ p
   await page.keyboard.press('e');
   await expect.poll(() => page.evaluate(() => window.redline.battle!.line.answers.length)).toBeGreaterThan(0);
   await expect(page.locator('.end:visible')).toBeVisible(fighting);
-  await page.evaluate((k) => { const s = JSON.parse(localStorage.getItem(k)!); s.fights.sandbox.mark = 1; localStorage.setItem(k, JSON.stringify(s)); }, KEY);
+  // The next turn can appear before the previous turn's Web Lock has committed.
+  await page.evaluate(k => navigator.locks.request(k, () => {
+    const s = JSON.parse(localStorage.getItem(k)!);
+    const fight = s.fights.sandbox;
+    if (!fight.answers.length) throw new Error('Expected a completed decision before damaging its replay');
+    fight.mark = fight.mark === 1 ? 2 : 1;
+    localStorage.setItem(k, JSON.stringify(s));
+  }), KEY);
   await page.reload();
   await page.getByRole('button', { name: /Back to the fight/ }).click();
   await expect(page.getByText('This fight starts over')).toBeVisible(fighting);

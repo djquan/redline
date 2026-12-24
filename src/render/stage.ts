@@ -258,7 +258,7 @@ export class Stage {
     return el;
   }
 
-  private pin() {
+  positionMarkers() {
     if (!this.markers.length) return;
     const bounds = this.host.getBoundingClientRect();
     const spots = this.markers.map(({ el, at }) => {
@@ -625,7 +625,7 @@ export class Stage {
       u.plate.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px)`;
       if (u.side === 'foe') this.point(u, arrows, bounds);
     }
-    this.pin();
+    this.positionMarkers();
     this.wires.children.forEach((w, i) => { const glow = w.getObjectByName('glow') as THREE.Mesh<THREE.BufferGeometry, THREE.Material>; const spit = this.reduced ? 0 : Math.max(0, Math.sin(t * 5 + i * 2) * Math.sin(t * 13 + i)); glow.material.opacity = 0.4 + spit * 0.4; w.getObjectByName('arcs')!.children.forEach((a, k) => { a.visible = this.reduced ? k === 0 : Math.floor(t * 11 + i * 3) % 6 === k; }); });
     if (!this.reduced) this.fires.children.forEach((f, i) => { if (f.name === 'tongue') f.scale.y = 0.8 + Math.sin(t * 11 + i * 1.9) * 0.3; });
     if (!this.reduced) this.track.material.opacity = 0.28 + Math.sin(t * 5) * 0.1;

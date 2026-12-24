@@ -93,7 +93,8 @@ for (const [name, [width, height]] of Object.entries(SCREENS)) {
       const through = async () => { while (await talk.count()) { expect(await lost(page, '.dialogue')).toEqual([]); await talk.locator('.choices button').first().tap(); await page.waitForTimeout(80); } };
       await through();
       await page.locator('.marker').first().waitFor(ends);
-      expect(await page.locator('.marker').count()).toBe(8);
+      await expect(page.locator('.marker')).toHaveCount(9);
+      await expect(page.locator('.marker', { hasText: 'Your trunk' })).toBeVisible();
       const boxes = await page.locator('.marker').evaluateAll((els) => els.map((e) => { const { left, right, top, bottom } = e.getBoundingClientRect(); return { left, right, top, bottom, name: e.textContent }; }));
       expect(boxes.flatMap((a, i) => boxes.slice(i + 1).flatMap((b) => (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom ? [`${a.name} over ${b.name}`] : [])))).toEqual([]);
       const visit = async (who: string) => { await page.evaluate((w) => [...document.querySelectorAll<HTMLElement>('.marker')].find((m) => m.textContent!.includes(w))!.click(), who); await talk.waitFor(ends); await through(); };
@@ -1194,14 +1195,15 @@ test('find a signal, move next to it and turn it green with Gear on a foldable',
   expect(Math.hypot(from.x - later.x, from.y - later.y)).toBeGreaterThan(40);
   await find.tap();
   await settled(page);
+  await page.getByRole('tab', { name: 'Move' }).tap();
+  await page.locator('[data-action=stride]').tap();
+  await settled(page);
   const at = await page.evaluate(() => {
     const { stage, battle } = window.redline, e = battle!.e, c = e.active!;
     const walk = [...e.walks(c, e.speed(c)).values()].filter(w => e.nearbySignal(w.path.at(-1)!) === e.signals[0]).sort((a,b) => a.cost - b.cost)[0];
     return walk && stage.screenOf(walk.path.at(-1)!);
   });
   expect(at).toBeTruthy();
-  await page.getByRole('tab', { name: 'Move' }).tap();
-  await page.locator('[data-action=stride]').tap();
   await page.touchscreen.tap(at!.x, at!.y);
   await page.locator('.tip .go').tap({ timeout: 4000 });
   const gear = page.getByRole('tab', { name: 'Gear' });

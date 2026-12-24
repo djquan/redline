@@ -28,6 +28,9 @@ export class Explore {
     this.blocked = new Set([...this.others.map(c => key(c.pos)), ...spots.filter(s => s.look).map(s => key(s.at))]);
     for (const s of spots) {
       if (s.look && !stage.units.has(s.id)) await stage.addFigure(s.id, s.look, s.at, s.facing ?? this.party[0]!.pos);
+    }
+    // Publish all destinations together, already positioned for the first tap.
+    for (const s of spots) {
       if (s.done) continue;
       const el = stage.addMarker(s.label, s.at, s.height ?? (s.look ? 3 : 1.6), () => void this.go(s.at, s));
       if (s.purpose) {
@@ -36,6 +39,7 @@ export class Explore {
       }
       this.markers.set(s, el);
     }
+    stage.positionMarkers();
     for (const c of this.party) stage.hideRing(c.id);
     stage.showRing(this.party[0]!.id);
     stage.lookAtUnit(this.party[0]!.id);
