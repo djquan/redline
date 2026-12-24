@@ -2017,3 +2017,110 @@ test('a trusted friend teaches a move at the Siding and it survives camp and com
   await expect(learned).toHaveAttribute('aria-disabled', 'true', { timeout: 30_000 });
   expect(await actions()).toBe(before - 1);
 });
+
+test.describe('Below the Dial', () => {
+  test.use({ viewport: { width: 412, height: 570 } });
+
+  async function tapThrough(page: Page, target: string) {
+    const next = page.locator('.dialogue:visible .next'), button = page.locator(target);
+    for (let i = 0; i < 25; i++) {
+      await next.or(button).first().waitFor({ timeout: 15_000 });
+      if (await button.isVisible()) { await button.tap(); return; }
+      await next.tap();
+    }
+    throw new Error('Never reached ' + target);
+  }
+
+  async function visit(page: Page) {
+    await openStory(page, 'siding-2', tale([], w => {
+      w.tale.letter = { id: 'dark', to: 'Fran' };
+      w.tale.level = 2;
+      w.flag('radio-invited');
+    }), 32, { largeText: true, reduceMotion: true, challenge: 'easy' });
+    await tapThrough(page, '.marker:has-text("Lie down")');
+    await tapThrough(page, '[data-choice=no]');
+    await tapThrough(page, '.bench .primary');
+    await tapThrough(page, '.marker:has-text("Open microphone")');
+    await expect(page.locator('[data-choice=match]')).toHaveCount(0);
+  }
+
+  test('only an opened letter starts a return trip, and backing out preserves the current adventure', async ({ page }) => {
+    await openStory(page, 'doors', tale([]));
+    await page.getByRole('button', { name: 'Leave story' }).tap();
+    await page.evaluate(() => {
+      const k = 'redline.save.v1', s = JSON.parse(localStorage.getItem(k)!);
+      localStorage.setItem(k, JSON.stringify({ ...s, endings: ['open'], post: { open: 'Fran' } }));
+    });
+    await page.reload();
+    await page.getByRole('button', { name: 'Dead Letters' }).tap();
+    await page.getByRole('button', { name: 'Clue for sealed letter 1', exact: true }).tap();
+    await expect(page.locator('[data-carry]')).toHaveCount(0);
+    await page.locator('[data-letter=open]').tap();
+    const start = page.locator('[data-carry=open]');
+    await start.tap();
+    await page.locator('[data-answer=stay]').tap();
+    await start.tap();
+    await page.locator('[data-answer=go]').tap();
+    await page.getByRole('button', { name: 'Back', exact: true }).tap();
+    expect((await saved(page)).chapter).toBe('doors');
+    await start.tap();
+    await page.locator('[data-answer=go]').tap();
+    await page.locator('.member[data-hero] button').first().tap();
+    await expect(page.locator('.dialogue')).toContainText('Copper Kettle');
+    expect((await saved(page)).tale.letter).toEqual({ id: 'open', to: 'Fran' });
+    await page.getByRole('button', { name: 'The story so far' }).tap();
+    await expect(page.getByRole('region', { name: 'Below the Dial' })).toContainText('Fran');
+  });
+
+  test('read both clues, resume at the microphone, recover from a wrong answer and promise a hand', async ({ page }) => {
+    await visit(page);
+    await page.locator('[data-choice=listen]').tap();
+    await expect(page.locator('.marker')).toHaveCount(3);
+    expect(await lost(page, '.stage-overlay')).toEqual([]);
+    await tapThrough(page, '.marker:has-text("Blue telephone")');
+    await expect(page.locator('.dialogue')).toContainText('Two short flashes');
+    await tapThrough(page, '.marker:has-text("Dispatch case")');
+    await expect(page.locator('.dialogue')).toContainText('take the steps');
+    await tapThrough(page, '.marker:has-text("Open microphone")');
+    await page.locator('[data-choice=match]').tap();
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+    await page.locator('[data-choice=guess-0]').tap();
+    await tapThrough(page, '.marker:has-text("Open microphone")');
+    await page.locator('[data-choice=match]').tap();
+    await page.locator('[data-choice=answer]').tap();
+    await tapThrough(page, '.dialogue:has-text("when you come to those doors") .next');
+    await expect.poll(async () => (await saved(page)).tale.flags).toContain('radio-air');
+  });
+
+  test('a private call still introduces the caller and gives a keepsake', async ({ page }) => {
+    await visit(page);
+    await page.locator('[data-choice=private]').tap();
+    await expect(page.locator('.dialogue')).toContainText('Vic, maintenance');
+    await tapThrough(page, '.dialogue:has-text("hear trouble") .next');
+    await expect.poll(async () => (await saved(page)).tale.flags).toContain('radio-line');
+    const { tale: end } = await saved(page);
+    expect(end.finds[end.you.id]).toContain('earpiece');
+  });
+
+  test('defend the studio from static and resume in the same room', async ({ page }) => {
+    await visit(page);
+    await page.setViewportSize({ width: 751, height: 390 });
+    await page.locator('[data-choice=defend]').tap();
+    await tapThrough(page, '.dialogue:has-text("Give me three rounds") .next');
+    await expect(page.locator('.end:visible')).toBeVisible();
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+    await expect(page.locator('.end:visible')).toBeVisible();
+    expect(await page.evaluate(() => window.redline.battle!.e.goal)).toMatchObject({ kind: 'hold', rounds: 3 });
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('redline.save.v1')!).fights.story.plan.scene)).toBe('studio');
+  });
+
+  test('Studio B is also selectable for a Sandbox fight', async ({ page }) => {
+    await enter(page);
+    const card = page.locator('[data-scene=studio]');
+    await card.tap();
+    await expect(card).toHaveAttribute('aria-pressed', 'true');
+    await expect.poll(() => card.locator('img').evaluate((x: HTMLImageElement) => x.naturalWidth)).toBeGreaterThan(0);
+  });
+});

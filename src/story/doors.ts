@@ -13,6 +13,7 @@ export function willing(w: World): { name: string; arrival?: string }[] {
     ...(w.has('riders-saved') ? [{ name: 'Ray' }] : []),
     ...(w.has('street-peace') ? [{ name: 'Hob Arden', arrival: 'Hob Arden, and a woman in a quilted vest' }] : []),
     ...(w.has('alighted') ? [{ name: 'The man in the wet hat', arrival: 'An old man in a wet hat, who got off eleven years ago, and thought that he ought to come back and help' }] : []),
+    ...(w.has('radio-air') ? [{ name: 'Lou Finch', arrival: 'Lou Finch, with one hand still on the fader' }] : []),
     ...(w.has('night-mail') ? [{ name: 'Rita Bell', arrival: 'Rita Bell, who used to do pianos' }] : []),
   ];
 }

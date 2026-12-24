@@ -1,3 +1,4 @@
+import { radioNotes } from '../story/radio';
 import type { Muster } from '../story/director';
 import { type Mate, ALONG, MATES, type World, buildOf, firstName } from '../story/world';
 import { doorNotes } from '../story/doors';
@@ -89,7 +90,7 @@ export function growth(w: World, done: (picks: Record<string, string>) => void):
 
 /** The story so far: who is with you, and what you'll be remembered for. */
 export function reckoning(w: World, back: () => void, recent: { choice?: string; reply: string; lead?: string }): HTMLElement {
-  const notes = doorNotes(w);
+  const notes = doorNotes(w), radio = radioNotes(w);
   const known = MATES.filter((m) => w.bond(m).standing !== 'unmet'), { tale } = w;
   const learned = [w.you, ...w.mates.map(buildOf)].flatMap((b) => w.grown(b).learned!.map((id) => ({ who: b.name, ...talent(id) })));
   const signed = w.mates.filter((m) => w.trusts(m)).map((m) => ({ who: buildOf(m).name, ...SIGNATURES[m]! }));
@@ -101,6 +102,8 @@ export function reckoning(w: World, back: () => void, recent: { choice?: string;
     recent.choice && h('p', {}, `You chose “${recent.choice}”`),
     recent.reply && h('p', {}, recent.reply),
     w.recent.length > 0 && h('p', { class: 'note' }, w.recent.join(' ')),
+    radio.length > 0 && h('section', { class: 'door-notes', 'aria-label': 'Below the Dial' },
+      h('h3', {}, 'Below the Dial'), radio.map(line => h('p', {}, line))),
     notes.length > 0 && h('section', { class: 'door-notes', 'aria-label': 'At the doors' },
       h('h3', {}, 'At the doors'), notes.map(line => h('p', {}, line))),
     known.length > 0 && h('div', { class: 'bench-row' }, known.map((m) => h('div', { class: 'benched' }, h('div', { class: 'mate', 'data-mate': m }, ...card(w, m))))),

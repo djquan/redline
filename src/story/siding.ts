@@ -1,3 +1,4 @@
+import { invitation, studio } from './radio';
 import { BOONS } from '../rules/boons';
 import { toCreature } from '../rules/character';
 import type { Hotspot } from '../game/explore';
@@ -177,6 +178,7 @@ export const SIDING: Record<'first' | 'second' | 'third', Chapter> = {
       const late = (['maren', 'brannoch', 'grukka', 'pip'] as const).filter((m) => w.bond(m).standing === 'unmet');
       for (const m of late) w.bond(m).standing = 'camp';
       await camp(d, w, 0, 'Past the doors there isn’t a city yet. There’s forest floor, and a strip of yellow paint, and a brown pylon with nothing to say. Somebody has left a fire burning in a brazier. Somebody has left a taxi.', late);
+      await invitation(d, w);
       await chorus(d, w, { grukka: 'You didn’t sleep.', pip: 'Did you sleep? You didn’t sleep. I notice who sleeps, it’s professional.', maren: 'You were up all night. Next time, wake me. We’ll split it.' }, 1);
       await away(d, w, 'The chime again. Two notes. The far edge of the forest slides open on a bright, tiled room.');
     },
@@ -186,6 +188,7 @@ export const SIDING: Record<'first' | 'second' | 'third', Chapter> = {
     async play(d, w) {
       await camp(d, w, 1, 'The fire’s still going. It burns the same three logs. You’ve been told tonight that you’re dead, and everybody is being very careful about where they put their cups down.');
       w.grow(await d.grow());
+      await studio(d, w);
       await d.say(null, 'In the morning the pylon has a name on it. GEORGETOWN. Denise’s map says there isn’t a station at Georgetown.');
     },
   },

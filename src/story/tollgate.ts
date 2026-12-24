@@ -89,6 +89,10 @@ export const TOLLGATE: Chapter[] = [
     async play(d, w) {
       await d.scene('tavern');
       await d.say(null, 'The Copper Kettle, an hour past closing. Nobody has gone home, because going home means walking past the north road.', 'You’ve been in Tollgate three nights. You couldn’t say what you did with the first two.', 'You came in for the notice on the door. It says WORK, and under that, in different handwriting, PLEASE.');
+      if (w.tale.letter) {
+        await d.say(HOB, `That envelope you’re carrying. It says “${w.tale.letter.to}” on the front and “if undelivered, try the taxi” on the back. I’ve looked it up. It’s a sort of carriage.`);
+        w.did(`You brought a letter for ${w.tale.letter.to} to Tollgate.`);
+      }
       const talked = new Set<string>();
       for (;;) {
         const briefed = w.has('briefed');

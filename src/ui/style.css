@@ -588,6 +588,10 @@ dialog.import .row, dialog.graphics-recovery .row { margin-top: 12px; flex-wrap:
 .depot article p { margin-top: 18px; }
 .depot article .address { font-weight: 700; }
 .depot article footer { text-align: right; margin-top: 24px; font: 700 19px var(--caps); }
+.reply-slip { border-top: 1px dashed #97785e; padding-top: 16px; margin-top: 24px; }
+.reply-slip p { font-size: 18px; }
+.reply-slip button { margin-top: 14px; background: #8b253e; color: #fff; border-color: #6a1f30; justify-content: center; }
+.reply-slip button:hover { background: #671931; }
 .postmark { float: right; color: #922943; border: 2px solid currentColor; border-radius: 50%; width: 80px; height: 80px; margin: 0 0 10px 12px; display: grid; text-align: center; align-content: center; font: 700 15px/1.2 var(--caps); transform: rotate(12deg); }
 .postmark b { margin: 4px 6px 0; padding-top: 4px; border-top: 1px solid; }
 @media (max-width: 720px) {

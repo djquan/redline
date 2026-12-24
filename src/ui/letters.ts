@@ -1,9 +1,10 @@
+import { CALLS } from '../story/radio';
 import { ENDINGS } from '../story/finale';
-import { LETTERS, type Post, isEnding } from '../story/letters';
+import { CHANNELS, LETTERS, type CarriedLetter, type Post, isEnding } from '../story/letters';
 import { h } from './dom';
 
 /** The outsides of unclaimed envelopes don't give away an ending. */
-export function letters(book: Post, back: () => void, addressed?: string | null) {
+export function letters(book: Post, back: () => void, addressed: string | null | undefined, carry: (letter: CarriedLetter) => void) {
   const ids = Object.keys(LETTERS).filter(isEnding);
   const paper = h('article', { 'aria-live': 'polite', tabIndex: -1 });
   const box = h('ol', { 'aria-label': 'Pigeonholes' });
@@ -22,6 +23,16 @@ export function letters(book: Post, back: () => void, addressed?: string | null)
       seen ? h('p', { class: 'address' }, 'To ', book.post[id] ?? 'the passenger') : '',
       ...(seen ? mail.body : [mail.clue]).map(text => h('p', {}, text)),
       seen ? h('footer', {}, mail.from) : '');
+    if (!seen) return;
+    const slips = book.replies[id];
+    const card = h('section', { class: 'reply-slip' }, h('small', {}, 'Below the Dial · Studio B'));
+    for (const channel of CHANNELS) {
+      const hero = slips?.[channel];
+      if (hero) card.append(h('p', {}, h('b', {}, `${channel === 'line' ? 'Private call' : 'On air'} · ${hero}`), h('br'), CALLS[id][channel]));
+    }
+    card.append(h('p', {}, 'Start a new story with this letter. On your second night at the Siding, answer in private or go on the air.'),
+      h('button', { 'data-carry': id, onclick: () => carry({ id, to: book.post[id] ?? 'the passenger' }) }, 'Bring this letter into a new story'));
+    paper.append(card);
   }
   for (const [i, id] of ids.entries()) {
     const seen = book.endings.includes(id);

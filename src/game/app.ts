@@ -13,7 +13,7 @@ import { Sound } from '../audio/sound';
 import { Stage } from '../render/stage';
 import type { Chapter, Director, Fought } from '../story/director';
 import { type Stage as Staged, encounterKey, journaled, luckOf } from '../story/journal';
-import { markEnding } from '../story/letters';
+import { type CarriedLetter, markEnding } from '../story/letters';
 import { letters } from '../ui/letters';
 import { ENDINGS, STORY } from '../story/story';
 import type { Muster } from '../story/director';
@@ -124,7 +124,7 @@ export class App {
   // ---- screens ----
 
   private mail(id?: string | null) {
-    this.show(letters(save, () => void this.home(), id));
+    this.show(letters(save, () => void this.home(), id, letter => void this.begin(letter)));
   }
   async home() {
     this.show(title({ chapter: save.chapter ? STORY.find((c) => c.id === save.chapter)?.title ?? null : null, endings: save.endings.length, letters: () => this.mail(), fight: save.fights.sandbox ? SCENES[save.fights.sandbox.plan.scene]!.name : null, resume: () => void this.resumeSandbox(), story: (fresh) => void (fresh ? this.begin() : this.story()), line: save.run ? `${STATIONS[save.run.cleared]}, stop ${save.run.cleared + 1} of ${STATIONS.length}` : save.farthest ? `Six stops, one party. Best so far, ${save.farthest}` : 'Six stops, one party, no going back', together: () => this.together(), notes: () => this.notebook(), ride: () => this.line(), sandbox: () => this.sandbox(), party: () => this.party(), settings: () => this.show(settings(this.sound, () => void this.home())), credits: () => this.show(credits(() => void this.home())) }));
@@ -608,11 +608,11 @@ export class App {
   // ---- story ----
 
   /** Somebody new sets out. */
-  private async begin() {
+  private async begin(letter?: CarriedLetter) {
     if (STORY.some((c) => c.id === save.chapter) && !(await this.sure('Start the story over?', 'You’ll lose your place in it.', 'Start over'))) return;
-    const begin = (you: Build) => { save.chapter = STORY[0]!.id; save.tale = newTale(you); save.trail = { tale: structuredClone(save.tale), luck: [], entries: [] }; delete save.fights.story; persist(); void this.story(); };
+    const begin = (you: Build) => { save.chapter = STORY[0]!.id; save.tale = newTale(you, letter); save.trail = { tale: structuredClone(save.tale), luck: [], entries: [] }; delete save.fights.story; persist(); void this.story(); };
     const choose = () => this.show(protagonist(save.roster, {
-      back: () => void this.home(), begin,
+      back: () => letter ? this.mail(letter.id) : void this.home(), begin,
       make: () => this.show(creator(null, async (made, changed) => {
         if (!made && changed && !(await this.sure('Throw this hero’s changes away?', 'Nothing you changed here has been saved.', 'Discard'))) return;
         if (!made) { choose(); return; }

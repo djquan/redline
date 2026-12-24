@@ -22,10 +22,10 @@ const NAMES = new Map(PREMADES.map((b) => [b.name, b.id as Mate]));
 class Left extends Error {}
 
 /** Reads the whole story one random way, noting everything that isn't right. With `quit`, it puts the book down that often and picks it up again. */
-export async function read(seed: number, o: { cls?: string; lean?: Lean; visit?: (ids: string[]) => string | undefined; luck?: number; quit?: number } = {}) {
+export async function read(seed: number, o: { letter?: Parameters<typeof newTale>[1]; cls?: string; lean?: Lean; visit?: (ids: string[]) => string | undefined; luck?: number; quit?: number } = {}) {
   const rng: Rng = new SeededRng(seed), quits: Rng = new SeededRng(seed + 1), luck = o.luck ?? 0.6;
   const problems: string[] = [], fights: Fight[] = [], lines: string[] = [], roll = () => rng.next();
-  let tale = newTale(randomBuild('you', roll, o.cls ? { cls: o.cls } : {}));
+  let tale = newTale(randomBuild('you', roll, o.cls ? { cls: o.cls } : {}), o.letter);
   for (const chapter of STORY) {
     let world = new World(tale), met: Cast[] = [], scene = '', time: TimeOfDay = 'night';
     const log: Entry[] = [], start = structuredClone(tale);

@@ -14,6 +14,7 @@ const casts = (ok: (s: Spell) => boolean) => (c: Creature) => !!c.caster && [...
 const KIT_MEDICINE = 7;
 
 export const BOONS: Record<string, Boon> = {
+  earpiece: { name: 'Lou’s Earpiece', text: '+2 to initiative and +1 to Will saves.', storyOnly: true, fits: () => true, suits: () => 0, grant: c => { c.initiative += 2; c.saves.will++; } },
   'half-ticket': { ...feat('change-places', 'Half a Ticket', 'Change Places under Gear. Once a fight, trade squares with a Small or Medium foe within 20 feet for one action.', c => -c.speed), storyOnly: true },
   reins: { name: 'Miss May’s Bell', text: '+2 to initiative and +5 feet of Speed.', storyOnly: true, fits: () => true, suits: () => 0, grant: c => { c.initiative += 2; c.speed += 5; } },
   minute: { ...feat('borrowed-minute', 'A Minute to Spare', 'Once a fight, wind the watch under Gear with one action left. Spend a Hero Point to get a second action.', () => 0), storyOnly: true },

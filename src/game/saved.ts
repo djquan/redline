@@ -11,7 +11,7 @@ import { passageOf } from './aboard';
 import { ARMORS, WEAPONS, SHIELDS, CONSUMABLES } from '../rules/data/gear';
 import { DRILLS, type Marks } from './drills';
 import { validSignatures } from './retirement';
-import { type Post, isEnding } from '../story/letters';
+import { CHANNELS, type Post, isEnding } from '../story/letters';
 import { STORY } from '../story/story';
 import { CHALLENGES, type Challenge } from '../rules/monster';
 import { UNION, type Ride, type Run, STATIONS } from './run';
@@ -25,7 +25,7 @@ export type Venue = 'sandbox' | 'story' | 'run';
 export interface Save extends Post { marks: Marks; /** What friends at the same table see. */ name: string; party: Build[]; roster: Build[]; settings: Settings; chapter: string | null; tale: Tale | null; trail: Trail; /** The fight in progress in each part of the game. */ fights: Partial<Record<Venue, SavedFight>>; run: Run | null; /** Most stations cleared in one run. */ farthest: number; /** Finished rides, newest first. */ rides: Ride[]; /** Lessons already shown. */ taught: string[] }
 
 export const RIDES_KEPT = 12;
-export const fresh = (): Save => ({ marks: {}, name: '', party: structuredClone(PREMADES.slice(0, 4)), roster: [], settings: { largeText: false, reduceMotion: false, pace: 1, quality: 'high', volume: 0.6, music: 0.5, reactions: 'ask', autoEnd: true, lessons: true, buzz: true, notes: false, challenge: 'normal' }, chapter: null, tale: null, trail: { tale: null, luck: [], entries: [] }, endings: [], post: {}, fights: {}, run: null, farthest: 0, rides: [], taught: [] });
+export const fresh = (): Save => ({ marks: {}, name: '', party: structuredClone(PREMADES.slice(0, 4)), roster: [], settings: { largeText: false, reduceMotion: false, pace: 1, quality: 'high', volume: 0.6, music: 0.5, reactions: 'ask', autoEnd: true, lessons: true, buzz: true, notes: false, challenge: 'normal' }, chapter: null, tale: null, trail: { tale: null, luck: [], entries: [] }, endings: [], post: {}, replies: {}, fights: {}, run: null, farthest: 0, rides: [], taught: [] });
 
 const strings = (a: unknown): a is string[] => Array.isArray(a) && a.every(x => typeof x === 'string');
 const count = (x: number) => Number.isSafeInteger(x) && x >= 0;
@@ -60,7 +60,8 @@ const legal = (b: Build) => {
   } catch { return false; }
 };
 /** Saves from before the story had a world of its own start it over. */
-const told = (t: Tale | null | undefined) => (t && legal(t.you) && (t.teacher === undefined || MATES.includes(t.teacher)) && MATES.every((m) => t.bonds?.[m]) && t.level > 0 && t.learned && t.finds && [t.flags, t.slain, t.deeds].every(Array.isArray) ? t : null);
+const validName = (name: unknown): name is string => typeof name === 'string' && !!name.trim();
+const told = (t: Tale | null | undefined) => (t && legal(t.you) && (t.letter === undefined || (isEnding(t.letter?.id) && validName(t.letter.to))) && (t.teacher === undefined || MATES.includes(t.teacher)) && MATES.every((m) => t.bonds?.[m]) && t.level > 0 && t.learned && t.finds && [t.flags, t.slain, t.deeds].every(Array.isArray) ? t : null);
 const list = <T>(x: T[] | undefined): T[] => (Array.isArray(x) ? x : []);
 export function playable(f: SavedFight | undefined) {
   const plan = f?.plan, scene = plan && SCENES[plan.scene];
@@ -111,6 +112,15 @@ export function parse(text: string, importing = false): Save {
     const name = raw.post?.[id];
     return typeof name === 'string' && name.trim() ? [[id, name]] : [];
   }));
+  const replies: Post['replies'] = {};
+  let invalidReply = raw.replies !== undefined && !record(raw.replies);
+  for (const [id, slip] of Object.entries(raw.replies ?? {})) {
+    if (!isEnding(id) || !endings.includes(id) || !record(slip)) { invalidReply = true; continue; }
+    for (const c of CHANNELS) {
+      if (validName(slip[c])) (replies[id] ??= {})[c] = slip[c];
+    }
+    if (!replies[id] || Object.keys(replies[id]).length !== Object.keys(slip).length) invalidReply = true;
+  }
   const marks: Marks = {};
   for (const { id } of DRILLS) {
     const m = raw.marks?.[id];
@@ -122,7 +132,7 @@ export function parse(text: string, importing = false): Save {
   const result: Save = {
     marks,
     name: typeof raw.name === 'string' ? raw.name.slice(0, 24) : '', party: party.length ? party : base.party, roster: list(raw.roster).filter(legal), settings: { ...base.settings, ...raw.settings },
-    chapter: tale && typeof raw.chapter === 'string' ? raw.chapter : null, tale, trail: { tale: tale && raw.trail!.tale, luck: list(raw.trail?.luck), entries: tale ? entries : [] }, endings, post, run,
+    chapter: tale && typeof raw.chapter === 'string' ? raw.chapter : null, tale, trail: { tale: tale && raw.trail!.tale, luck: list(raw.trail?.luck), entries: tale ? entries : [] }, endings, post, replies, run,
     fights: Object.fromEntries((['sandbox', 'story', 'run'] as const).flatMap((v) => { const f = raw.fights?.[v]; return playable(f) && (v !== 'run' || run) && (v !== 'story' || (tale && broken === -1)) ? [[v, f]] : []; })), farthest: Number(raw.farthest) || 0, rides: list(raw.rides).filter((r) => typeof r?.on === 'string' && typeof r.star === 'string' && (r.other === undefined || typeof r.other === 'string') && count(r.cleared) && r.cleared <= STATIONS.length && (r.retired === undefined || (r.retired === true && r.cleared === STATIONS.length)) && strings(r.finds) && r.finds.every(id => Object.hasOwn(BOONS, id))).map((r) => ({ ...r, challenge: r.challenge ?? 'normal' })).slice(0, RIDES_KEPT), taught: list(raw.taught),
   };
   const settings = result.settings;
@@ -135,8 +145,8 @@ export function parse(text: string, importing = false): Save {
   if (importing) {
     // Earlier exports predate the reading controls. Only missing values can use the defaults.
     const supplied = { largeText: false, reduceMotion: false, ...raw.settings };
-    const complete = Object.keys(base).every(k => k === 'post' || k === 'marks' || Object.hasOwn(raw, k));
-    if (!complete || ('format' in raw && raw.format !== FORMAT) || !Array.isArray(raw.party) || !raw.party.length ||
+    const complete = Object.keys(base).every(k => k === 'post' || k === 'replies' || k === 'marks' || Object.hasOwn(raw, k));
+    if (!complete || invalidReply || ('format' in raw && raw.format !== FORMAT) || !Array.isArray(raw.party) || !raw.party.length ||
         raw.party.length !== party.length || !unique(party.map(b => b.id)) || !Array.isArray(raw.roster) || raw.roster.length !== result.roster.length ||
         !record(raw.settings) || (Object.keys(base.settings) as (keyof Settings)[]).some(k => supplied[k] !== settings[k]) ||
         !raw.trail || !Array.isArray(raw.trail.entries) || broken !== -1 || !strings(raw.trail.luck) || !strings(raw.endings) || endings.length !== raw.endings.length || !strings(raw.taught) ||

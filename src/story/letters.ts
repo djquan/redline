@@ -1,14 +1,27 @@
 import { ENDINGS } from './finale';
 import type { Tale } from './world';
 
-type End = keyof typeof ENDINGS;
+export type End = keyof typeof ENDINGS;
 export const isEnding = (key: unknown): key is End => typeof key === 'string' && Object.hasOwn(ENDINGS, key);
-export interface Post { endings: string[]; post: Partial<Record<End, string>> }
+export interface CarriedLetter { id: End; to: string }
+export const CHANNELS = ['line', 'air'] as const;
+export type Channel = typeof CHANNELS[number];
+export interface Post {
+  endings: string[];
+  post: Partial<Record<End, string>>;
+  replies: Partial<Record<End, Partial<Record<Channel, string>>>>;
+}
 
 /** One envelope per ending, addressed to the first person to get there. */
 export function markEnding(book: Post, tale: Tale) {
   const id = tale.ending;
-  if (!isEnding(id) || book.endings.includes(id)) return;
+  if (!isEnding(id)) return;
+  const letter = tale.letter;
+  if (letter && book.endings.includes(letter.id)) {
+    const channel = CHANNELS.find(c => tale.flags.includes('radio-' + c));
+    if (channel) (book.replies[letter.id] ??= {})[channel] ??= tale.you.name;
+  }
+  if (book.endings.includes(id)) return;
   book.endings.push(id);
   book.post[id] = tale.you.name;
 }

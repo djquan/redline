@@ -1,3 +1,4 @@
+import type { CarriedLetter } from './letters';
 import { type Build, trainedSkills } from '../rules/character';
 import type { Ties } from '../rules/creature';
 import { TOP_LEVEL, talentsFor } from '../rules/talents';
@@ -12,7 +13,7 @@ export type Heart = 'none' | 'spark' | 'together' | 'over';
 export interface Bond { standing: Standing; regard: number; heart: Heart }
 
 /** Everything the story remembers. Plain data, so a save is a copy of it. */
-export interface Tale { teacher?: Mate; you: Build; bonds: Record<Mate, Bond>; flags: string[]; slain: string[]; /** Living people who died near the line since you got off it. */ aboard: number; silver: number; falls: number; /** The level of everyone with you, and what each of them learned on the way there. */ level: number; learned: Record<string, string[]>; finds: Record<string, string[]>; /** What you did that people will remember, oldest first. */ deeds: string[]; ending: string | null }
+export interface Tale { letter?: CarriedLetter; teacher?: Mate; you: Build; bonds: Record<Mate, Bond>; flags: string[]; slain: string[]; /** Living people who died near the line since you got off it. */ aboard: number; silver: number; falls: number; /** The level of everyone with you, and what each of them learned on the way there. */ level: number; learned: Record<string, string[]>; finds: Record<string, string[]>; /** What you did that people will remember, oldest first. */ deeds: string[]; ending: string | null }
 
 /** Companions who go with you at once. */
 export const ALONG = 3;
@@ -24,7 +25,8 @@ export const SEATS = 19;
 export const buildOf = (m: Mate): Build => PREMADES.find((b) => b.id === m)!;
 export const firstName = (m: Mate) => buildOf(m).name.split(' ')[0]!;
 
-export const newTale = (you: Build): Tale => ({
+export const newTale = (you: Build, letter?: CarriedLetter): Tale => ({
+  ...(letter && { letter: { ...letter } }),
   you: structuredClone(you), bonds: Object.fromEntries(MATES.map((m) => [m, { standing: 'unmet', regard: 0, heart: 'none' }])) as Record<Mate, Bond>,
   flags: [], slain: [], aboard: 0, silver: 0, falls: 0, level: 1, learned: {}, finds: {}, deeds: [], ending: null,
 });

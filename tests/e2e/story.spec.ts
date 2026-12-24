@@ -162,3 +162,29 @@ test('the whole shift gets home and Rita remembers after reloading at the letter
   await tell(page, [/None of them/], async () => (await saved(page)).chapter !== 'local');
   expect((await saved(page)).tale.flags).toEqual(expect.arrayContaining(['sent-on', 'night-mail']));
 });
+
+test('finish another adventure with the same ending and return to the signed reply after a reload', async ({ page }) => {
+  const start = tale([], w => {
+    w.tale.letter = { id: 'dark', to: 'Fran' };
+    w.flag('radio-line');
+  });
+  await openStory(page, 'doors', start);
+  await page.getByRole('button', { name: 'Leave story' }).click();
+  await page.evaluate(() => {
+    const k = 'redline.save.v1', s = JSON.parse(localStorage.getItem(k)!);
+    localStorage.setItem(k, JSON.stringify({ ...s, endings: ['dark'], post: { dark: 'Fran' } }));
+  });
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).click();
+  await tell(page, [/Tear out the lever/], async () => (await page.locator('.dialogue').textContent())?.includes('care of Tam Ashby') ?? false);
+  await expect(page.locator('.dialogue')).toContainText('Fran');
+  await tell(page, [], over(page));
+  await page.getByRole('button', { name: 'Read your letter' }).click();
+  await expect(page.locator('.reply-slip')).toContainText('Private call · Tam Ashby');
+  await page.reload();
+  await page.getByRole('button', { name: 'Dead Letters' }).click();
+  await expect(page.locator('.depot .address')).toContainText('Fran');
+  await expect(page.locator('.reply-slip')).toContainText('kitchen at the top of the steps');
+  await expect(page.locator('.reply-slip')).not.toContainText('On air');
+  expect((await saved(page)).endings).toEqual(['dark']);
+});
