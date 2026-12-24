@@ -1,7 +1,9 @@
+import { invite } from '../../src/game/passengers';
+import { settle as settlePassage } from '../../src/game/aboard';
 import { positions } from '../../src/game/formation';
 import { SCENES } from '../../src/world/scenes';
 import { DRILLS, drillPlan } from '../../src/game/drills';
-import { board, clear, lineup, rider, stops } from '../../src/game/run';
+import { board, clear, entry, give, lineup, rider, stops } from '../../src/game/run';
 import { Timeline } from '../../src/game/timeline';
 import { SeededRng } from '../../src/rules/core';
 import { PREMADES, randomBuild, outfit, restyle, settle } from '../../src/rules/premades';
@@ -2149,4 +2151,101 @@ test('call Crossfire, reload, then let Pip take the opposite angle on a folded s
   await expect(page.locator('.tip .go')).toBeInViewport({ ratio: 1 });
   await page.locator('.tip .go').tap();
   await expect.poll(() => page.evaluate(() => window.redline.battle?.line.credit)).toBe(true);
+});
+
+test.describe('travelling companions', () => {
+  test.use({ viewport: { width: 412, height: 570 } });
+
+  for (const [id, name] of [['pigeon', 'Ida and Sixpence'], ['corner', 'Mae Quick'], ['supper', 'Tomas Vale']]) {
+    test(`give up the first find for ${name} and keep the same tickets across a reload`, async ({ page }) => {
+      await open(page, 33, { largeText: true });
+      const line = page.getByRole('button', { name: /^Last Train/ });
+      await line.tap();
+      await page.locator('.companions summary').tap();
+      const guest = page.locator('[data-passenger=' + id + ']');
+      await expect(guest).toContainText(name!);
+      await guest.tap();
+      await expect(page.locator('.seatmate')).toContainText(name!);
+      await expect(page.locator('.companions')).toHaveCount(0);
+      const before = await page.locator('.ticket').allTextContents();
+      expect(before).toHaveLength(2);
+      await page.reload();
+      await line.tap();
+      await expect(page.locator('.seatmate')).toContainText('0 of 3 conversations');
+      await expect(page.locator('.ticket')).toHaveText(before);
+      expect(await page.locator('.line-screen').evaluate(x => x.scrollWidth <= x.clientWidth)).toBe(true);
+    });
+  }
+
+  test('a meal, a gift and a return ticket survive result screens and the logbook', async ({ page }) => {
+    const run = board(PREMADES.slice(0, 4), 812, null, false, 'hard');
+    invite(run, 'supper');
+    for (let i = 0; i < 3; i++) {
+      run.at = 0; clear(run, run.riders.map(rider));
+      if (run.found) give(run, null);
+      if (!i) { settlePassage(run, 'right'); run.aboard = null; }
+    }
+    const previous = { ...structuredClone(run), cleared: 6, passenger: { id: 'supper' as const, replies: [0, 1, 1] as [0, 1, 1] } };
+    await open(page);
+    await page.evaluate(state => {
+      const key = 'redline.save.v1', save = JSON.parse(localStorage.getItem(key)!);
+      localStorage.setItem(key, JSON.stringify({ ...save, ...state }));
+    }, { run, rides: [entry(previous, '2026-12-12')] });
+    const resume = async () => {
+      await page.reload();
+      await page.getByRole('button', { name: /^Last Train/ }).tap();
+    };
+    await resume();
+    await expect(page.locator('.passage')).toContainText('empty bowls');
+    await page.locator('[data-choice=left]').tap();
+    await expect(page.locator('.told')).toContainText('a potato');
+    await resume();
+    await expect(page.locator('.told')).toContainText('a potato');
+    await page.getByRole('button', { name: 'Carry on' }).tap();
+    await expect(page.locator('.find')).toContainText('Tomas’s Lunch Tin');
+    await page.locator('.seat button').first().tap();
+    await expect(page.locator('.seatmate')).toContainText('2 of 3');
+    await page.getByRole('button', { name: 'Give up' }).tap();
+    await page.locator('[data-answer=go]').tap();
+    await page.getByRole('button', { name: /^Last Train/ }).tap();
+    await expect(page.locator('.logbook')).toContainText('The menu is a yard long');
+    await expect(page.locator('.logbook')).toContainText('2 of 3 conversations');
+    await page.locator('[data-rebook="1"]').tap();
+    await expect(page.getByRole('status').filter({ hasText: 'Return ticket' })).toContainText('Dec');
+    await page.locator('.companions summary').tap();
+    await page.locator('[data-passenger=corner]').tap();
+    await expect(page.locator('.seatmate')).toContainText('Mae Quick');
+    expect(await page.evaluate(() => {
+      const { run } = JSON.parse(localStorage.getItem('redline.save.v1')!);
+      return [run.seed, run.challenge, run.cleared, run.riders[0].boons];
+    })).toEqual([812, 'hard', 0, []]);
+  });
+
+  test('pass a hot supper to an injured friend, then reload without refilling it', async ({ page }) => {
+    await open(page, 7, { lessons: false });
+    const t = new Timeline({
+      scene: 'metro', time: 'night', seed: 1,
+      party: ['grukka', 'pip'].map((id, i) => ({ build: PREMADES.find(b => b.id === id)!, at: { x: 3 + i, y: 7 }, ...(i ? { state: { hp: 1 } } : { boons: ['tiffin'] }) })),
+      foes: [{ id: 'wolf', at: { x: 8, y: 7 } }],
+    });
+    await page.evaluate(f => {
+      const k = 'redline.save.v1', s = JSON.parse(localStorage.getItem(k)!);
+      localStorage.setItem(k, JSON.stringify({ ...s, fights: { sandbox: f } }));
+    }, t.save());
+    const resume = async () => {
+      await page.reload();
+      await page.getByRole('button', { name: /Back to the fight/ }).tap();
+      await page.getByRole('tab', { name: 'Gear' }).tap();
+    };
+    await resume();
+    const lunch = page.locator('[data-action=share-supper]');
+    await lunch.tap();
+    await page.locator('.party-rail .hero', { hasText: 'Pip' }).tap();
+    await expect(page.locator('.tip')).toContainText('1d8+5');
+    await page.locator('.tip .go').tap();
+    await expect(lunch).toHaveAttribute('aria-disabled', 'true');
+    await resume();
+    await expect(lunch).toHaveAttribute('aria-disabled', 'true');
+    expect(await page.evaluate(() => window.redline.battle!.e.get('pip').hp)).toBeGreaterThan(1);
+  });
 });

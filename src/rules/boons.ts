@@ -14,6 +14,11 @@ const casts = (ok: (s: Spell) => boolean) => (c: Creature) => !!c.caster && [...
 const KIT_MEDICINE = 7;
 
 export const BOONS: Record<string, Boon> = {
+  band: { name: 'Sixpence’s Band', text: 'Roll twice and keep the better die on your first Strike or spell attack each fight.', storyOnly: true, fits: () => true, suits: c => c.initiative,
+    grant: c => { c.effects.push({ id: 'sure-strike', source: c.id, name: 'Sixpence’s Band', good: true, about: 'Roll the next attack twice and ignore concealment.' }); } },
+  wraps: { name: 'Mae’s Wraps', text: 'Resist 2 bludgeoning, piercing and slashing damage.', storyOnly: true, fits: () => true, suits: c => -c.ac,
+    grant: c => { for (const t of ['bludgeoning', 'piercing', 'slashing'] as const) c.resist[t] = Math.max(2, c.resist[t] ?? 0); } },
+  tiffin: { ...feat('share-supper', 'Tomas’s Lunch Tin', 'Share Supper under Gear. Once a fight, heal yourself or an adjacent ally for 1d8+5 HP.', c => c.speed), storyOnly: true },
   earpiece: { name: 'Lou’s Earpiece', text: '+2 to initiative and +1 to Will saves.', storyOnly: true, fits: () => true, suits: () => 0, grant: c => { c.initiative += 2; c.saves.will++; } },
   'half-ticket': { ...feat('change-places', 'Half a Ticket', 'Change Places under Gear. Once a fight, trade squares with a Small or Medium foe within 20 feet for one action.', c => -c.speed), storyOnly: true },
   reins: { name: 'Miss May’s Bell', text: '+2 to initiative and +5 feet of Speed.', storyOnly: true, fits: () => true, suits: () => 0, grant: c => { c.initiative += 2; c.speed += 5; } },

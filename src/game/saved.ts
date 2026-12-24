@@ -1,3 +1,4 @@
+import { validPassenger } from './passengers';
 import { type Build, type Hands, problems } from '../rules/character';
 import type { Carried } from '../rules/carry';
 import { TWISTS } from '../rules/twists';
@@ -80,7 +81,7 @@ export function playable(f: SavedFight | undefined) {
 }
 
 function recoveredRun(r: Run | null | undefined): Run | null {
-  if (!r || !validSignatures(r.signatures, r.cleared) || !Number.isInteger(r.seed) || !Number.isInteger(r.cleared) || r.cleared < 0 || r.cleared >= STATIONS.length ||
+  if (!r || !validPassenger(r.passenger, r.cleared) || !validSignatures(r.signatures, r.cleared) || !Number.isInteger(r.seed) || !Number.isInteger(r.cleared) || r.cleared < 0 || r.cleared >= STATIONS.length ||
       !list(r.riders).length || r.riders.length > 4 || (r.found && !Object.hasOwn(BOONS, r.found)) ||
       (r.at != null && (!Number.isInteger(r.at) || r.at < 0 || r.at > (r.cleared === STATIONS.length - 1 ? 0 : r.cleared === UNION ? 2 : 1)))) return null;
   if (!r.riders.every(x => legal(x?.build) && (x.single === undefined || (x.single === true && r.riders.length === 1)) && carried(x.state) && list(x.boons).every(b => Object.hasOwn(BOONS, b))) ||
@@ -89,6 +90,12 @@ function recoveredRun(r: Run | null | undefined): Run | null {
   if (r.last !== undefined && (!r.cleared || !Array.isArray(r.last) || r.last.length !== r.riders.length ||
       !r.last.every(x => x && [x.hp, x.left, x.healed, x.spells, x.restored, x.used, x.found].every(count) &&
         [x.wounds, x.shield, x.points].every(Number.isSafeInteger)))) return null;
+  if (r.passenger) {
+    const pending = r.aboard && !r.aboard.way;
+    if (r.aboard && r.cleared % 2 !== 1) return null;
+    if (r.passenger.replies.length !== (pending ? Math.floor(r.cleared / 2) : Math.ceil(r.cleared / 2))) return null;
+    if (r.aboard?.way && r.aboard.way !== (r.passenger.replies.at(-1) ? 'right' : 'left')) return null;
+  }
   const plan = r.formation;
   if (plan !== undefined && (!plan || !['close', 'spread'].includes(plan.spacing) || !strings(plan.order) ||
       plan.order.length !== r.riders.length || !r.riders.every(rider => plan.order.includes(rider.build.id)))) return null;
@@ -133,7 +140,9 @@ export function parse(text: string, importing = false): Save {
     marks,
     name: typeof raw.name === 'string' ? raw.name.slice(0, 24) : '', party: party.length ? party : base.party, roster: list(raw.roster).filter(legal), settings: { ...base.settings, ...raw.settings },
     chapter: tale && typeof raw.chapter === 'string' ? raw.chapter : null, tale, trail: { tale: tale && raw.trail!.tale, luck: list(raw.trail?.luck), entries: tale ? entries : [] }, endings, post, replies, run,
-    fights: Object.fromEntries((['sandbox', 'story', 'run'] as const).flatMap((v) => { const f = raw.fights?.[v]; return playable(f) && (v !== 'run' || run) && (v !== 'story' || (tale && broken === -1)) ? [[v, f]] : []; })), farthest: Number(raw.farthest) || 0, rides: list(raw.rides).filter((r) => typeof r?.on === 'string' && typeof r.star === 'string' && (r.other === undefined || typeof r.other === 'string') && count(r.cleared) && r.cleared <= STATIONS.length && (r.retired === undefined || (r.retired === true && r.cleared === STATIONS.length)) && strings(r.finds) && r.finds.every(id => Object.hasOwn(BOONS, id))).map((r) => ({ ...r, challenge: r.challenge ?? 'normal' })).slice(0, RIDES_KEPT), taught: list(raw.taught),
+    fights: Object.fromEntries((['sandbox', 'story', 'run'] as const).flatMap((v) => { const f = raw.fights?.[v]; return playable(f) && (v !== 'run' || run) && (v !== 'story' || (tale && broken === -1)) ? [[v, f]] : []; })), farthest: Number(raw.farthest) || 0, rides: list(raw.rides).filter((r) => typeof r?.on === 'string' && typeof r.star === 'string' && validPassenger(r.passenger, r.cleared) &&
+      (r.seed === undefined || (Number.isSafeInteger(r.seed) && typeof r.daily === 'boolean' && typeof r.express === 'boolean' && !(r.daily && r.express))) &&
+      (r.challenge === undefined || (typeof r.challenge === 'string' && Object.hasOwn(CHALLENGES, r.challenge))) && (r.other === undefined || typeof r.other === 'string') && count(r.cleared) && r.cleared <= STATIONS.length && (r.retired === undefined || (r.retired === true && r.cleared === STATIONS.length)) && strings(r.finds) && r.finds.every(id => Object.hasOwn(BOONS, id))).map((r) => ({ ...r, challenge: r.challenge ?? 'normal' })).slice(0, RIDES_KEPT), taught: list(raw.taught),
   };
   const settings = result.settings;
   for (const k of ['volume', 'music'] as const) if (!Number.isFinite(settings[k]) || settings[k] < 0 || settings[k] > 1) settings[k] = base.settings[k];

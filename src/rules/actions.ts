@@ -343,6 +343,17 @@ export function actionsFor(e: Encounter, c: Creature): Action[] {
     yield { event: { t: 'pose', id: c.id, pose: 'interact' } };
     yield e.log(`${c.name} switches weapons`, 'info');
   } });
+  if (has(c, 'share-supper')) add({
+    id: 'share-supper', name: 'Share Supper', cost: 1, group: 'item', desc: 'Once a fight, heal yourself or a friend beside you for 1d8+5 HP. Does not draw reactions.',
+    blocked: c.used.has('share-supper') && 'Already served this fight',
+    aim: { kind: 'creature', count: 1, why: x => x.side !== c.side || x.dead ? 'Choose a living ally' : x.hp === x.maxHp ? 'At full health' : e.inReach(c, x, 5) ? null : 'Out of reach' },
+    effect: () => restores('1d8+5'),
+    run: function* (x) {
+      c.used.add('share-supper');
+      yield { event: { t: 'pose', id: c.id, pose: 'interact' } };
+      yield* e.heal(one(x), rollDice(e.rng, '1d8+5'), 'Share Supper', c);
+    },
+  });
   for (const [id, n] of Object.entries(c.items)) if (n > 0) {
     const item = CONSUMABLES[id]!;
     add({ id: `item:${id}`, name: item.name, cost: 1, group: 'item', badge: `×${n}`, desc: item.desc, provokes: !item.bomb,

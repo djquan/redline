@@ -1,3 +1,4 @@
+import { conversation } from './passengers';
 import { BOONS, FINDS } from '../rules/boons';
 import { MOST_HERO_POINTS, carried, restoreSpell } from '../rules/carry';
 import { toCreature } from '../rules/character';
@@ -147,6 +148,7 @@ function lostProperty(run: Run): Passage {
 /** Which scene is playing. A ride never sees the same one twice. */
 export function passageOf(run: Run): Passage {
   if (!run.cleared) return lostProperty(run);
+  if (run.passenger && run.cleared % 2) return conversation(run.passenger, run.cleared);
   const rng = new SeededRng(run.seed ^ 0x5eed), deck = [...PASSAGES];
   for (let i = deck.length - 1; i > 0; i--) { const j = Math.floor(rng.next() * (i + 1)); [deck[i], deck[j]] = [deck[j]!, deck[i]!]; }
   return deck[run.cleared % deck.length]!;
@@ -184,7 +186,10 @@ export function drink(run: Run, to: number) {
 
 /** Settles a scene. The roll follows from the ride's seed, so leaving and coming back doesn't change it. */
 export function settle(run: Run, id: string) {
-  const index = passageOf(run).ways.findIndex((x) => x.id === id), way = passageOf(run).ways[index]!, party = run.riders.map(rider), rng = new SeededRng(run.seed + run.cleared * 7919 + index + 1);
+  if (!run.aboard || run.aboard.way || run.found) return;
+  const p = passageOf(run), index = p.ways.findIndex(x => x.id === id), way = p.ways[index];
+  if (!way) return;
+  const party = run.riders.map(rider), rng = new SeededRng(run.seed + run.cleared * 7919 + index + 1);
   if (!affordable(way, party)) return;
   const by = way.check ? bestAt(way, party) : way.pays ? payer(party)! : party.reduce((a, b) => (b.hp / b.maxHp < a.hp / a.maxHp ? b : a));
   const die = way.check ? rollDie(rng, 20) : 0;
@@ -198,7 +203,8 @@ export function settle(run: Run, id: string) {
     const taken = new Set(run.riders.flatMap((r) => r.boons)), fits = FINDS.filter((b) => !taken.has(b) && party.some((c) => BOONS[b]!.fits(c)));
     run.found = fits[Math.floor(rng.next() * fits.length)] ?? null;
   }
-  if (passageOf(run).brisk) run.aboard = null;
+  if (run.passenger) run.passenger.replies.push(index ? 1 : 0);
+  if (p.brisk) run.aboard = null;
 }
 
 /** What a scene did, in a line. Empty when it did nothing. */

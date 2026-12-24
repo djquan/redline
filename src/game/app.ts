@@ -42,8 +42,9 @@ import { RIDES_KEPT, type Venue } from './saved';
 import type { Setting } from './notes';
 import { lend, persist, reclaim, save } from './store';
 import { type Beat, type Bout, type Note, type Telling, type Seats, Table, beatsOf, caughtUp, forgetTable, pocketed, sinceLast } from './table';
-import { MOTORMAN, type Rider, type Run, STATIONS, type Train, board, clear, dateOf, entry, finishStop, give, lineup, reckon, rider, scoreOf, departures, tonight, trainOf } from './run';
+import { MOTORMAN, type Ride, reboard, type Rider, type Run, STATIONS, type Train, board, clear, dateOf, entry, finishStop, give, lineup, reckon, rider, scoreOf, departures, tonight, trainOf } from './run';
 import type { Tally } from './tally';
+import { invite, farewell, PASSENGERS } from './passengers';
 import { drink, passageOf, settle } from './aboard';
 import { type FightPlan, type SavedFight, Timeline } from './timeline';
 
@@ -513,10 +514,12 @@ export class App {
   // ---- the last train ----
 
   /** The map between fights, or straight back into the fight the page was closed on. */
-  private line(train: Train = 'any') {
-    const run = save.run ?? (train === 'tonight' ? tonight(save.party, dateOf(new Date()), save.settings.challenge) : board(save.party, Math.floor(Math.random() * 2 ** 31), null, train === 'express', save.settings.challenge));
+  private line(train: Train = 'any', returning?: Ride) {
+    const run = save.run ?? (returning && reboard(returning, save.party)) ?? (train === 'tonight' ? tonight(save.party, dateOf(new Date()), save.settings.challenge) : board(save.party, Math.floor(Math.random() * 2 ** 31), null, train === 'express', save.settings.challenge));
     if (save.fights.run) { void this.ride(run, run.at!); return; }
     this.show(line(run, {
+      returning, rebook: ride => this.line('any', ride),
+      invite: id => { invite(run, id); save.run = run; void this.savePlatform(); },
       note: () => this.note(undefined, run),
       choose: save.run ? null : (x) => this.line(x), rides: save.rides, finished: save.farthest >= STATIONS.length,
       back: () => void this.home(), ride: (stop) => void this.ride(run, stop),
@@ -600,6 +603,10 @@ export class App {
         this.stage.removeUnit('foe-0');
         await this.dialogue.say(null, [star ? `He’s gone before the echo is. ${star} picks the cap up off the platform, turns it over once, and hangs it on the gatepost.` : 'When you come to, he’s gone. His cap is hanging on the gatepost. Nobody remembers putting it there.', 'Behind you the train closes its doors by itself and goes home with nobody aboard.', 'A man with a radio is waiting at the gate. He looks at you, and at the cap, and at the stairs behind him, where something has started to knock. “Okay,” he says. “Is one of you the wizard?”']);
       }
+    }
+    if (run.passenger && winner === 'party') {
+      const { name } = PASSENGERS[run.passenger.id];
+      await this.dialogue.say(null, [`At Fort Totten, one last look back at ${name}.`, farewell(run.passenger)]);
     }
     const next = await this.ask(winner === 'party' ? 'End of the line' : `Off the train at ${last}`, winner === 'party' ? `${retired ? 'Six stops. Everyone got off, including the driver.' : 'Six stops, and everyone who got on got off. The train goes dark behind you.'}${opened ? ' The express runs for you now: harder stops, and a find at every one.' : ''}` : `${this.outcome} ${run.cleared} of ${STATIONS.length} stops cleared. The next train is always the last one.`, [['again', 'Ride again'], ['home', 'Main menu']], ledger('The whole ride', run.riders.map((r) => ({ look: r.build.look, name: r.build.name, tally: scoreOf(run, r.build.id), note: r.boons.map((b) => BOONS[b]!.name).join(', ') }))));
     if (next === 'again') this.line(trainOf(run)); else await this.home();

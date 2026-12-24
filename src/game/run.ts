@@ -1,3 +1,4 @@
+import type { Passenger } from './passengers';
 import { BOONS, FINDS } from '../rules/boons';
 import { type Carried, MOST_HERO_POINTS, carried, carry, restoreSpell } from '../rules/carry';
 import { type Build, toCreature } from '../rules/character';
@@ -44,6 +45,7 @@ function recovery(before: Creature, end: Creature, after: Creature): Recovery {
 
 /** One trip down the line. Everything about the stops ahead follows from the seed and how far the party has come. */
 export interface Run {
+  passenger?: Passenger;
   formation?: Formation;
   /** Last win, in rider order, before gifts and decisions on board. */
   last?: Recovery[];
@@ -54,7 +56,7 @@ export interface Run {
   seed: number; /** Harder stops, with a find at every one. */ express: boolean; /** The difficulty it left with. */ challenge: Challenge; /** Set when this is the one train everybody gets on that date. */ day: string | null; cleared: number; /** Places already fought in. */ been: string[]; /** What the last stop offered, taken or not. The next one offers something else if it can. */ seen: string[]; riders: Rider[]; /** A scene between stations that isn't over. */ aboard: Aboard | null; /** What each hero has done all ride, by id. */ scores: Record<string, Tally>; /** The stop they are fighting at. */ at: number | null; /** A find nobody has taken yet. */ found: string | null }
 
 /** A line in the logbook. `star` did the most damage, and is empty if nobody did any. */
-export interface Ride { other?: string; retired?: boolean; on: string; daily: boolean; express: boolean; challenge: Challenge; cleared: number; star: string; finds: string[] }
+export interface Ride { seed?: number; passenger?: Passenger; other?: string; retired?: boolean; on: string; daily: boolean; express: boolean; challenge: Challenge; cleared: number; star: string; finds: string[] }
 
 export const STATIONS = ['Gallery Place', 'Judiciary Square', 'Union Station', 'Rhode Island Avenue', 'Brookland', 'Fort Totten'];
 /** The easy way and the hard way, station by station. The last one has no easy way. */
@@ -74,8 +76,13 @@ export function reckon(run: Run, done: Map<string, Tally>) {
 }
 export function entry(run: Run, on: string, retired = false): Ride {
   const hurt = (r: Rider) => scoreOf(run, r.build.id).damage, top = run.riders.reduce((a, b) => (hurt(b) > hurt(a) ? b : a));
-  return { ...(run.other && { other: run.other }), ...(retired && { retired }), on, daily: run.day !== null, express: run.express, challenge: run.challenge, cleared: run.cleared, star: hurt(top) ? top.build.name : '', finds: run.riders.flatMap((r) => r.boons) };
+  return { seed: run.seed, ...(run.passenger && { passenger: structuredClone(run.passenger) }), ...(run.other && { other: run.other }), ...(retired && { retired }), on, daily: run.day !== null, express: run.express, challenge: run.challenge, cleared: run.cleared, star: hurt(top) ? top.build.name : '', finds: run.riders.flatMap((r) => r.boons) };
 }
+export function reboard(ride: Ride, party: Build[]): Run | undefined {
+  if (ride.seed === undefined) return;
+  return board(party, ride.seed, ride.daily ? ride.on : null, ride.express, ride.challenge);
+}
+
 export function rider(r: Rider): Creature {
   const c = toCreature(r.build);
   if (r.single) c.feats.add('single-fare');

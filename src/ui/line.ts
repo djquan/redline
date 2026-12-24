@@ -1,3 +1,4 @@
+import { PASSENGERS, type Guest, type Passenger, farewell, guests } from '../game/passengers';
 import { affordable, flaskFor, outcomeOf, passageOf, tellOutcome } from '../game/aboard';
 import { type Recovery, castings, type Ride, type Rider, type Run, STATIONS, type Stop, type Train, lineup, over, rider, departures, trainOf } from '../game/run';
 import { STAFF, REQUIRED } from '../game/retirement';
@@ -16,7 +17,7 @@ import { marchingOrder } from './formation';
 import { jot } from './notes';
 import { titleCase } from './sheet';
 
-interface LineActions { formation: () => void; note: () => void; /** Picks which train to board. Null once the party is on one. */ choose: ((train: Train) => void) | null; /** Whether the party has ever reached the end, which opens the express. */ finished: boolean; rides: Ride[]; back: () => void; quit: (() => void) | null; settle: (way: string) => void; carryOn: () => void; ride: (stop: number) => void; give: (rider: number | null) => void; drink: (rider: number) => void }
+interface LineActions { invite: (id: Guest) => void; rebook: (ride: Ride) => void; returning?: Ride; formation: () => void; note: () => void; /** Picks which train to board. Null once the party is on one. */ choose: ((train: Train) => void) | null; /** Whether the party has ever reached the end, which opens the express. */ finished: boolean; rides: Ride[]; back: () => void; quit: (() => void) | null; settle: (way: string) => void; carryOn: () => void; ride: (stop: number) => void; give: (rider: number | null) => void; drink: (rider: number) => void }
 
 /** Each reward's name, what the ticket promises, and what the party is told on getting it. */
 export const REWARDS = { rest: ['A quiet platform', 'Everyone back to full health, spells included.', 'It’s quiet enough to sleep. Everyone is back to full health, spells included.'], supplies: ['A vending machine', 'A healing potion and a Hero Point each.', 'The vending machine still works. A healing potion and a Hero Point each.'], end: ['The Motorman', 'Beat him and it’s over.', ''] } as const;
@@ -74,9 +75,37 @@ function seatOf(r: Rider, last: Recovery | undefined, offer?: { id: string; best
 }
 
 const dated = (on: string) => new Date(`${on}T12:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-const logbook = (rides: Ride[]) => h('div', { class: 'logbook' }, h('h2', {}, 'Logbook'), h('ol', {}, rides.map((r) => h('li', { class: r.cleared === STATIONS.length ? 'whole' : '' },
-  h('b', {}, dated(r.on)), h('span', { class: 'dots', role: 'img', 'aria-label': `${r.cleared} of ${STATIONS.length} stops` }, STATIONS.map((_, i) => h('i', { class: i < r.cleared ? 'on' : '' }))),
-  h('span', {}, r.cleared === STATIONS.length ? 'End of the line' : `Off at ${STATIONS[r.cleared]}`, r.daily && ', tonight’s train', r.express && ', by express', r.challenge !== 'normal' && `, ${CHALLENGES[r.challenge].name.toLowerCase()}`), h('small', {}, [r.retired && 'The Motorman retired', r.other && `${r.other} answered on Platform Zero`, r.star && `${r.star} hit hardest`, r.finds.length > 0 && `Found ${r.finds.map((f) => BOONS[f]?.name).filter(Boolean).join(', ')}`].filter(Boolean).join('. '))))));
+function company(a: LineActions) {
+  return h('details', { class: 'companions' },
+    h('summary', {}, 'Or give up the find for a travelling companion'),
+    h('p', {}, 'Share three conversations on the way to Fort Totten. At Union Station, choose who keeps their gift.'),
+    h('div', {}, guests.map(id => {
+      const p = PASSENGERS[id], gift = BOONS[p.gift]!;
+      return h('button', { 'data-passenger': id, onclick: () => a.invite(id) },
+        face(p.look), h('strong', {}, p.name), h('span', {}, p.pitch), h('small', {}, gift.name, '. ', gift.text));
+    })));
+}
+
+function companyStatus(p: Passenger) {
+  const guest = PASSENGERS[p.id], next = ['Gallery Place', 'Union Station', 'Brookland'][p.replies.length];
+  return h('aside', { class: 'seatmate', 'aria-label': 'Travelling companion' }, face(guest.look),
+    h('div', {}, h('b', {}, guest.name), h('p', {}, next ? `Talk after ${next}. ${p.replies.length} of 3 conversations.` : 'One more stop. See them home at Fort Totten.')));
+}
+
+function logbook(a: LineActions) {
+  return h('div', { class: 'logbook' }, h('h2', {}, 'Logbook'), h('ol', {}, a.rides.map((r, i) => {
+    const home = r.cleared === STATIONS.length;
+    const notes = [r.retired && 'The Motorman retired', r.other && `${r.other} answered on Platform Zero`, r.star && `${r.star} hit hardest`,
+      r.finds.length > 0 && `Found ${r.finds.map(f => BOONS[f]?.name).filter(Boolean).join(', ')}`];
+    return h('li', { class: home ? 'whole' : '' },
+      h('b', {}, dated(r.on)),
+      h('span', { class: 'dots', role: 'img', 'aria-label': `${r.cleared} of ${STATIONS.length} stops` }, STATIONS.map((_, n) => h('i', { class: n < r.cleared ? 'on' : '' }))),
+      h('span', {}, home ? 'End of the line' : `Off at ${STATIONS[r.cleared]}`, r.daily && ', tonight’s train', r.express && ', by express', r.challenge !== 'normal' && `, ${CHALLENGES[r.challenge].name.toLowerCase()}`),
+      h('small', {}, notes.filter(Boolean).join('. ')),
+      r.passenger && h('small', { class: 'souvenir' }, h('b', {}, PASSENGERS[r.passenger.id].name), ' · ', home ? farewell(r.passenger) : `${r.passenger.replies.length} of 3 conversations`),
+      r.seed !== undefined && (!r.express || a.finished) && h('button', { 'data-rebook': i, onclick: () => a.rebook(r), 'aria-label': `Repeat route ${i + 1}, ${dated(r.on)}` }, 'Repeat route'));
+  })));
+}
 
 function retirementCard(run: Run) {
   const ink = run.signatures;
@@ -104,8 +133,11 @@ export function line(run: Run, a: LineActions): HTMLElement {
     h('header', { class: 'head' }, h('h1', {}, 'Last Train'), h('div', { class: 'row' }, jot(a.note), a.quit && h('button', { onclick: a.quit }, 'Give up'), h('button', { 'data-back': true, onclick: a.back }, 'Menu'))),
     h('ol', { class: 'map' }, STATIONS.map((s, i) => h('li', { class: i < run.cleared ? 'past' : i === run.cleared ? 'here' : '', ...(i === run.cleared ? { 'aria-current': 'step' } : {}) }, s))),
     run.challenge === 'normal' || over(run) ? null : h('p', { class: 'grade' }, `Difficulty: ${CHALLENGES[run.challenge].name}`),
+    a.returning && h('p', { class: 'returning', role: 'status' }, `Return ticket · ${dated(a.returning.on)} · ${CHALLENGES[run.challenge].name}. Same route with your current party. Choices and combat rolls can change.`),
     found ? h('div', { class: 'find' }, h('h2', {}, found.name), h('p', {}, found.text, best === undefined ? ' Nobody aboard can use it.' : ' Who carries it?'),
       best === undefined && h('button', { onclick: () => a.give(null) }, 'Leave it')) : meeting ? passage(run, a) : h('p', { class: 'lede' }, over(run) ? '' : `Stop ${run.cleared + 1} of ${STATIONS.length}, ${here}. ${run.cleared ? 'Each' : 'Wounds and spent spells ride along. Each'} win gives back half the health you’re missing, and a Hero Point each if nobody goes down.`),
+    meeting && !run.cleared && company(a),
+    !meeting && run.passenger && companyStatus(run.passenger),
     a.choose && h('div', { class: 'trains' }, h('div', { class: 'chips' }, ([['Any train', 'any'], ['Tonight’s train', 'tonight'], ['Express', 'express']] as const).map(([name, x]) => h('button', { class: train === x ? 'on' : '', 'aria-pressed': train === x, disabled: x === 'express' && !a.finished, onclick: () => a.choose!(x) }, name))),
       h('small', {}, train === 'express' ? 'Tougher fights, and every stop has a find until the Motorman. He calls a train every turn.' : run.day === null ? `Different stops every time${a.finished ? '' : '. Reach the end once to ride the express'}` : `${dated(run.day)}. The same stops until midnight, then a new line${tries.length ? `. Your best tonight, ${Math.max(...tries.map((r) => r.cleared))} of ${STATIONS.length}` : ''}`)),
     found ? null : h('div', { class: 'shape' }, run.riders.map((r) => { const c = rider(r); return h('span', {}, face(c.look), h('span', { class: 'hp', style: `--hp:${c.hp / c.maxHp}` }, `${c.hp} / ${c.maxHp}`)); })),
@@ -114,5 +146,5 @@ export function line(run: Run, a: LineActions): HTMLElement {
       h('b', {}, 'Formation'), h('span', {}, marchingOrder(run))),
     found || meeting ? null : h('div', { class: 'tickets' }, departures(run).map((s, i) => ticket(s, () => a.ride(i)))),
     h('div', { class: 'seats' }, run.riders.map((r, i) => seatOf(r, run.last?.[i], found ? { id: run.found!, best: i === best, go: () => a.give(i) } : undefined, flaskOf(i)))),
-    a.choose && a.rides.length > 0 && logbook(a.rides));
+    a.choose && a.rides.length > 0 && logbook(a));
 }
