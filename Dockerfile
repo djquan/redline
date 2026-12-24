@@ -3,8 +3,8 @@ WORKDIR /src
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY . .
-# The box is slow and busy with other things, so fewer tests run at once and each may take longer.
-RUN npm test -- --maxWorkers=3 --testTimeout=120000
+# The box gives a build three processors.
+RUN npm test -- --maxWorkers=3
 RUN npm run build
 
 FROM node:24-alpine AS relay

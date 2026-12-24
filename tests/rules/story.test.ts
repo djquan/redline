@@ -20,7 +20,7 @@ describe('the story', () => {
   test.each(LEANS)('holds together read %s, a hundred and fifty times', async (_, lean, luck) => {
     const all = await every(150, lean, luck);
     expect([...new Set(all.flatMap((r) => r.problems))]).toEqual([]);
-  }, 60_000);
+  });
 
   test('every ending can happen, and so can full trains, empty camps and love', async () => {
     const all = (await Promise.all(LEANS.map(([, lean, luck]) => every(150, lean, luck)))).flat(), seen = all.map((r) => r.tale);
@@ -33,24 +33,24 @@ describe('the story', () => {
       expect(bonds.some((x) => x.standing === 'gone'), `${b.name} leaves`).toBe(true);
       expect(bonds.some((x) => x.standing === 'dead'), `${b.name} dies`).toBe(true);
     }
-  }, 120_000);
+  });
 
   test('nobody fills the train without being told what it is for', async () => {
     const full = (await every(150, cruel)).filter((r) => new World(r.tale).full);
     expect(full.length).toBeGreaterThan(20);
     for (const { tale } of full) { expect(tale.flags).toContain('cause'); expect(['nonstop', 'exchange', 'relieved']).toContain(tale.ending); }
-  }, 60_000);
+  });
 
   test('a ruthless hero who sticks with it gets what they paid for', async () => {
     const stuck = (await every(150, cruel)).filter((r) => r.tale.flags.includes('cause'));
     expect(stuck.filter((r) => new World(r.tale).full).length / stuck.length).toBeGreaterThan(0.8);
-  }, 60_000);
+  });
 
   test('a lie about the bridge costs you a hand on the door', async () => {
     const lied = (await Promise.all(LEANS.map(([, lean, luck]) => every(150, lean, luck)))).flat().filter((r) => r.tale.flags.includes('bridge-lied'));
     expect(lied.length).toBeGreaterThan(0);
     for (const { tale } of lied) { const w = new World(structuredClone(tale)), before = hands(w); w.unflag('bridge-lied'); w.bond('brannoch').regard = 5; if (w.ours('brannoch')) expect(hands(w)).toBe(before + 1); }
-  }, 60_000);
+  });
 
   test('what you did at a local stop comes back later, and only if you did it', async () => {
     const all = (await Promise.all(LEANS.map(([, lean, luck]) => every(150, lean, luck)))).flat();
@@ -64,7 +64,7 @@ describe('the story', () => {
       expect(heard.filter((r) => !did.includes(r)), `${flag} out of nowhere`).toEqual([]);
     }
     expect(Math.max(...all.map((r) => r.fights.filter((f) => f.chapter === 'local').length))).toBe(2);
-  }, 60_000);
+  });
 
   test('paying with a friend leaves a gap at the fire, and the street remembers who you spared', async () => {
     const all = (await Promise.all(LEANS.map(([, lean, luck]) => every(150, lean, luck)))).flat(), says = (r: (typeof all)[0], line: RegExp) => r.lines.some((l) => line.test(l));
@@ -78,12 +78,12 @@ describe('the story', () => {
       expect(heard.length, flag).toBeGreaterThan(0);
       for (const r of heard) { expect(r.tale.flags).toContain(flag); expect(r.tale.flags).toContain('street-peace'); }
     }
-  }, 60_000);
+  });
 
   test('somebody you passed over can still turn your head, and it costs you the one you chose', async () => {
     const all = (await Promise.all(LEANS.map(([, lean, luck]) => every(150, lean, luck)))).flat();
     expect(all.some((r) => r.lines.some((l) => l.includes('Neither of you says the name.')) && r.tale.deeds.some((x) => /^You left \w+ for \w+\.$/.test(x)))).toBe(true);
-  }, 60_000);
+  });
 
   test('the man who got off comes back to hold the door', () => {
     const w = new World(newTale(PREMADES[0]!)), before = hands(w);
@@ -98,7 +98,7 @@ describe('the story', () => {
       expect(broken.tale).toEqual(whole.tale);
       expect(broken.lines).toEqual(whole.lines);
     }
-  }, 60_000);
+  });
 });
 
 describe('companions', () => {
@@ -151,16 +151,16 @@ describe('the fights', () => {
     const rates = (await fights()).map(([name, f]) => ({ name, rate: winRate(f, four, 30), beginner: winRate(f, four, 30, beginner), gentle: winRate(f, four, 30, beginner, 'easy') }));
     process.stdout.write(`${rates.map((r) => JSON.stringify(r)).join('\n')}\n`);
     for (const r of rates) { expect.soft(r.rate, r.name).toBeGreaterThan(0.8); expect.soft(r.beginner, r.name).toBeGreaterThan(0.4); expect.soft(r.gentle, r.name).toBeGreaterThan(0.8); }
-  }, 300_000);
+  });
 
   test('three, two, or one still have a chance', async () => {
     const rates = (await fights()).map(([name, f]) => ({ name, three: winRate(f, [you, buildOf('brannoch'), buildOf('grukka')], 30), two: winRate(f, [you, buildOf('brannoch')], 30), one: winRate(f, [you], 30) }));
     process.stdout.write(`${rates.map((r) => JSON.stringify(r)).join('\n')}\n`);
     for (const r of rates) { expect.soft(r.three, r.name).toBeGreaterThan(0.6); expect.soft(r.two, r.name).toBeGreaterThan(0.4); expect.soft(r.one, r.name).toBeGreaterThan(0.25); }
-  }, 300_000);
+  });
 
   test('holding the platform takes more than standing there', async () => {
     const hold = (await fights()).find(([, f]) => f.goal?.kind === 'hold' && !f.goal.guard)![1];
     expect(winRate(hold, four, 60, () => ({ action: 'end' }))).toBeLessThan(0.3);
-  }, 60_000);
+  });
 });

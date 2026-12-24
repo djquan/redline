@@ -17,5 +17,6 @@ export default defineConfig({
   server: { port: 5180, strictPort: true },
   preview: { port: 5181, strictPort: true, allowedHosts: ['.ts.net'] },
   build: { chunkSizeWarningLimit: 1200 },
-  test: { include: ['tests/rules/**/*.test.ts'] },
+  // Only stops a test that hangs. The box that builds the game needs six minutes for the slowest one.
+  test: { include: ['tests/rules/**/*.test.ts'], testTimeout: 900_000 },
 });

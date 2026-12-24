@@ -69,7 +69,7 @@ describe('whole fights', () => {
     expect(used.size).toBe(Object.keys(MONSTERS).length);
     expect(capped).toBeLessThanOrEqual(6);
     expect(cast.size).toBeGreaterThan(18);
-  }, 120_000);
+  });
 
   test('350 fights with goals, latecomers, finds, and hazards in the real scenes do too', () => {
     const scenes = Object.values(SCENES), kinds = Object.keys(GOALS) as GoalKind[], seen = new Set<string>();
@@ -85,7 +85,7 @@ describe('whole fights', () => {
       expect(t.e.creatures.some((c) => c.side !== t.e.winner && alive(c))).toBe(false);
     }
     for (const what of ['arrive', 'fled', 'plunge']) expect(seen).toContain(what);
-  }, 120_000);
+  });
 
   test('the same seed replays the same fight', () => {
     const play = () => {
@@ -112,7 +112,7 @@ describe('whole fights', () => {
     const low = rate('low'), extreme = rate('extreme');
     console.log(`Autoplay win rate: low ${low.toFixed(2)}, extreme ${extreme.toFixed(2)}`);
     expect(low).toBeGreaterThan(0.85); expect(extreme).toBeLessThan(low - 0.2);
-  }, 60_000);
+  });
 });
 
 describe('every ability runs', () => {

@@ -116,4 +116,4 @@ test('the computer finds a use for each of them, sooner or later', () => {
     }
     expect(used, id).toBeGreaterThan(0);
   }
-}, 60_000);
+});

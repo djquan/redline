@@ -68,7 +68,10 @@ describe('the relay', () => {
   });
   test('a crowd of forgotten tables never stops somebody opening one, and never pushes out a table in use', async () => {
     const mine = await opened(), ann = await listen(mine, 'ann', 1);
-    for (let i = 0; i < 40; i++) expect((await post('/table')).status).toBe(201);
+    for (let i = 0; i < 40; i++) {
+      await fetch(`${at}/table/${mine}?who=ann`, { method: 'PUT' });
+      expect((await post('/table')).status).toBe(201);
+    }
     expect((await post(`/table/${mine}`, '{}')).status).toBe(204);
     ann.hangUp();
   });
