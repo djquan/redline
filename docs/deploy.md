@@ -2,10 +2,11 @@
 
 The game runs on the Unraid box as two containers: static files, and the relay that lets friends play together. It is at <https://unraid.taild6e7b.ts.net:8447> (tailnet only). [deploy/compose.yaml](../deploy/compose.yaml) is the stack; the box keeps its copy in the Compose Manager project `redline`. Saves are in each browser, tied to the address.
 
-To ship a commit, from a clean checkout of it with the tests passing:
+The image builds the game and runs `npm test` itself, so it only needs Docker. The browser tests are not part of it; run `npm run e2e` before pushing.
+
+To ship a commit, from a clean checkout of it:
 
 ```sh
-npm run build
 sha=$(git rev-parse --short HEAD)
 docker build --target game -t redline:$sha .
 docker build --target relay -t redline-relay:$sha .

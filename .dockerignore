@@ -1,4 +1,14 @@
 *
-!dist
+!package.json
+!package-lock.json
+!tsconfig.json
+!vite.config.ts
+!playwright.config.ts
+!index.html
+!NOTICE.md
+!docs/KAYKIT-LICENSE.txt
 !deploy/nginx.conf
+!public
 !server
+!src
+!tests
