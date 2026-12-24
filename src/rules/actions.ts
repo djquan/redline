@@ -16,7 +16,7 @@ export interface Command { action: string; target?: ActionTarget }
 
 export type Aim =
   | { kind: 'none' }
-  | { kind: 'move'; walks: () => Map<string, Walk> }
+  | { kind: 'move'; safe?: boolean; walks: () => Map<string, Walk> }
   | { kind: 'creature'; count: number; why: (c: Creature) => string | null }
   | { kind: 'track'; targets: Pt[] }
   | { kind: 'oil'; targets: Pt[] }
@@ -204,7 +204,18 @@ export function actionsFor(e: Encounter, c: Creature): Action[] {
   // ---- movement ----
   const immobile = stuck && 'You’re held in place';
   add({ id: 'stride', name: 'Stride', cost: 1, group: 'move', desc: `Move up to ${e.speed(c)} feet.`, blocked: immobile || (prone && 'Stand up first'), aim: { kind: 'move', walks: () => e.walks(c, e.speed(c)) }, run: function* (x) { const w = e.walks(c, e.speed(c)).get(key(x.point!)); if (w) yield* e.walk(c, w.path); } });
-  add({ id: 'step', name: 'Step', cost: 1, group: 'move', desc: 'Move 5 feet without provoking reactions.', blocked: immobile || (prone && 'Stand up first'), aim: { kind: 'move', walks: () => e.walks(c, 5) }, run: function* (x) { const w = e.walks(c, 5).get(key(x.point!)); if (w) yield* e.walk(c, w.path, { step: true }); } });
+  add({ id: 'step', name: 'Step', cost: 1, group: 'move', desc: 'Move 5 feet without provoking reactions.', blocked: immobile || (prone && 'Stand up first'), aim: { kind: 'move', safe: true, walks: () => e.walks(c, 5) }, run: function* (x) { const w = e.walks(c, 5).get(key(x.point!)); if (w) yield* e.walk(c, w.path, { step: true }); } });
+  if (has(c, 'out-the-back')) add({
+    id: 'out-the-back', name: 'Out the Back', group: 'move', cost: 1, desc: 'Once a fight, move up to 15 feet without provoking reactions.',
+    blocked: immobile || (prone && 'Stand up first') || (c.used.has('out-the-back') && 'Used this fight'),
+    aim: { kind: 'move', safe: true, walks: () => e.walks(c, 15) },
+    run: function* ({ point }) {
+      const route = e.walks(c, 15).get(key(point!))!;
+      c.used.add('out-the-back');
+      yield e.log(`${c.name} slips out the back`, 'turn');
+      yield* e.walk(c, route.path, { step: true });
+    },
+  });
   if (prone) {
     add({ id: 'stand', name: 'Stand', cost: 1, group: 'move', desc: 'Get up. This provokes reactions.', provokes: true, blocked: immobile, aim: { kind: 'none' }, run: function* () { yield* e.provoke(c, 'stands up'); if (alive(c)) { e.drop(c, 'prone'); yield { event: { t: 'revived', id: c.id } }; } } });
   }
@@ -360,6 +371,21 @@ export function actionsFor(e: Encounter, c: Creature): Action[] {
     yield { event: { t: 'pose', id: c.id, pose: 'interact' } };
     yield e.log(`${c.name} switches weapons`, 'info');
   } });
+  if (has(c, 'open-house')) add({
+    id: 'open-house', name: 'Open House', cost: 1, group: 'item', desc: 'Once a fight, shelter yourself or an ally within 30 feet. +2 status to AC and saves until your next turn.',
+    blocked: c.used.has('open-house') && 'Used this fight',
+    aim: { kind: 'creature', count: 1, why: x => x.side !== c.side || x.dead ? 'Choose a living ally' : e.gap(c, x) > 30 ? 'Out of range' : x !== c && !e.sees(c, x) ? 'No line of sight' : null },
+    effect: () => '+2 status to AC and saves until your next turn.',
+    run: function* (x) {
+      const friend = one(x);
+      c.used.add('open-house');
+      e.apply(friend, { id: 'open-house', name: 'Open House', source: c.id, good: true,
+        mods: [{ stat: ['ac', 'fort', 'ref', 'will'], type: 'status', value: 2, label: 'Open House' }],
+        expires: { when: 'start', who: c.id, turns: 1 } });
+      yield e.float(friend, 'Open House', 'good');
+      yield e.log(`${friend.name} is under the protection of Bell Street`, 'turn');
+    },
+  });
   if (has(c, 'share-supper')) add({
     id: 'share-supper', name: 'Share Supper', cost: 1, group: 'item', desc: 'Once a fight, heal yourself or a friend beside you for 1d8+5 HP. Does not draw reactions.',
     blocked: c.used.has('share-supper') && 'Already served this fight',

@@ -1,3 +1,4 @@
+import { bellStreet } from './bell-street';
 import { postscript } from './radio';
 import type { Cast } from '../rules/monster';
 import { MOTORMAN as DRIVER } from '../game/run';
@@ -274,6 +275,7 @@ async function epilogue(d: Director, w: World, end: End) {
   const bard = w.ours('fizzwick') && end !== 'exchange', teller: Speaker | null = bard ? as('fizzwick') : null, gone = end === 'nonstop' || end === 'seated' || (end === 'terminus' && !w.sweetheart && !w.trusts('fizzwick')), joined = end === 'open' || end === 'forward';
   await d.say(null, 'The Copper Kettle, an hour past closing. Nobody has gone home, because nobody wants to be the first.');
   await postscript(d, w);
+  await bellStreet(d, w);
   await d.say(teller, bard ? 'This is the last verse. It’s got everybody in it. Shut up, Hob.' : 'Somebody ought to say what happened to them all.');
   const m = (x: Mate) => w.bond(x).standing, love = w.sweetheart, evil = w.has('street-blood') || w.has('platform-blood');
   const told: string[] = [];

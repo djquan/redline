@@ -1238,14 +1238,14 @@ for (const [route, reply, result] of [['countersign', 'send-on', 'five legs'], [
   });
 }
 
-test('all nine camp destinations stay clear of the menu while folding and the exit shows where you are walking', async ({ page }) => {
+test('all ten camp destinations stay clear of the menu while folding and the exit shows where you are walking', async ({ page }) => {
   test.setTimeout(110_000);
   await page.setViewportSize({ width: 568, height: 320 });
   await openStory(page, 'siding', tale(['maren', 'brannoch', 'pip', 'grukka', 'fizzwick', 'ilyrene'], w => w.flag('vell-spared')), 7, { pace: 1 });
   const talk = page.locator('.dialogue:visible');
   await talk.waitFor();
   while (await talk.count()) { await talk.locator('button').first().tap(); await page.waitForTimeout(80); }
-  await expect(page.locator('.marker')).toHaveCount(9);
+  await expect(page.locator('.marker')).toHaveCount(10);
   for (const [width, height] of [[568, 320], [320, 470], [751, 390], [412, 570], [704, 850]] as const) {
     await page.setViewportSize({ width, height });
     await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
@@ -1392,17 +1392,17 @@ test('large story type and reduced camera motion survive reload and rotation', a
   await expect(page.locator('html')).not.toHaveClass(/large-text|reduce-motion/);
 });
 
-test.describe('Last Fare at the Siding', () => {
-  async function reach(page: Page, selector: string) {
-    const next = page.locator('.dialogue:visible .next'), target = page.locator(selector);
-    for (let i = 0; i < 16; i++) {
-      await next.or(target).first().waitFor({ timeout: 12_000 });
-      if (await target.isVisible()) { await target.tap(); return; }
-      await next.tap();
-    }
-    throw new Error('Never reached ' + selector);
+async function reach(page: Page, selector: string) {
+  const next = page.locator('.dialogue:visible .next'), target = page.locator(selector);
+  for (let i = 0; i < 16; i++) {
+    await next.or(target).first().waitFor({ timeout: 12_000 });
+    if (await target.isVisible()) { await target.tap(); return; }
+    await next.tap();
   }
+  throw new Error('Never reached ' + selector);
+}
 
+test.describe('Last Fare at the Siding', () => {
   test('lose a hand, try again and spend the winnings without leaving the cab', async ({ page }) => {
     await page.setViewportSize({ width: 412, height: 570 });
     await openStory(page, 'siding', tale(['maren', 'pip'], w => { w.earn(15); }));
@@ -2302,4 +2302,84 @@ test('divert the express by touch, check for friendly fire and keep the new trac
   await expect(points).toHaveCount(0);
   await expect(page.locator('.party-rail .in-lane')).toHaveCount(0);
   await expect(page.locator('.train-due')).toContainText('Train due');
+  await page.getByRole('tab', { name: 'Move' }).tap();
+  await page.locator('[data-action=step]').tap();
+  await choose(8);
+  await expect(tip).toContainText('The express is coming through here');
+});
+
+test.describe('Bell Street', () => {
+  test.use({ viewport: { width: 412, height: 570 } });
+  for (const [origin, bill, door] of [['partner', 'paid', 'front'], ['lodger', 'favor', 'back-stair'], ['thief', 'table', 'front']] as const) {
+    test(`the ${origin} can answer Bea by touch, settle with ${bill} and keep one key`, async ({ page }) => {
+      test.setTimeout(90_000);
+      const start = tale(['pip'], w => { w.earn(15); w.regard('pip', 4); });
+      await openStory(page, 'siding', start);
+      await reach(page, '.marker:has-text("Your trunk")');
+      await reach(page, '[data-choice=' + origin + ']');
+      await reach(page, '.marker:has-text("Lie down")');
+      await expect(page.locator('[data-choice=sleep]')).toBeVisible();
+      const after = (await saved(page)).tale;
+      expect(after.flags).toContain('bell-' + origin);
+      await openStory(page, 'siding-2', after);
+      await reach(page, '.marker:has-text("Bea’s reply")');
+      await reach(page, '[data-choice=' + bill + ']');
+      await expect.poll(async () => (await saved(page)).trail.entries).toContainEqual({ k: 'choose', id: bill });
+      await page.reload();
+      await page.getByRole('button', { name: /^Continue/ }).tap();
+      await reach(page, '.marker:has-text("Lie down")');
+      await expect(page.locator('[data-choice=sleep]')).toBeVisible();
+      const paid = (await saved(page)).tale;
+      expect(paid.silver).toBe(bill === 'paid' ? 0 : 15);
+      expect(paid.deeds.filter(x => x.includes('Bell Street'))).toHaveLength(2);
+      await openStory(page, 'siding-3', paid);
+      await reach(page, '.marker:has-text("Two keys")');
+      await reach(page, '[data-choice=' + door + ']');
+      await reach(page, '.marker:has-text("Lie down")');
+      await expect(page.locator('[data-choice=sleep]')).toBeVisible();
+      expect((await saved(page)).tale.finds.you).toEqual([door + '-key']);
+    });
+  }
+
+  for (const front of [true, false]) test(`use ${front ? 'Open House' : 'Out the Back'} in combat and reload`, async ({ page }) => {
+    await open(page, 7, { lessons: false, reduceMotion: true });
+    const t = new Timeline({
+      scene: 'metro', time: 'night', seed: 1,
+      party: ['grukka', 'pip'].map((id, i) => ({ build: PREMADES.find(b => b.id === id)!, at: { x: 3 + i, y: 7 }, boons: i ? [] : [front ? 'front-key' : 'back-stair-key'] })),
+      foes: [{ id: 'wolf', at: { x: 8, y: 7 } }],
+    });
+    await page.evaluate(f => {
+      const k = 'redline.save.v1', s = JSON.parse(localStorage.getItem(k)!);
+      localStorage.setItem(k, JSON.stringify({ ...s, fights: { sandbox: f } }));
+    }, t.save());
+    const resume = async () => {
+      await page.reload();
+      await page.getByRole('button', { name: /Back to the fight/ }).tap();
+      await page.getByRole('tab', { name: front ? 'Gear' : 'Move' }).tap();
+    };
+    const key = page.locator(front ? '[data-action=open-house]' : '[data-action=out-the-back]');
+    await resume();
+    await key.tap();
+    if (front) {
+      await page.locator('.party-rail .hero', { hasText: 'Pip' }).tap();
+      await expect(page.locator('.tip')).toContainText('+2 status');
+    } else {
+      const p = await page.evaluate(async () => {
+        const { stage } = window.redline;
+        const at = { x: 3, y: 4 };
+        stage.look(at, true);
+        await new Promise(requestAnimationFrame);
+        await new Promise(requestAnimationFrame);
+        return stage.screenOf(at);
+      });
+      await page.touchscreen.tap(p.x, p.y);
+      await expect(page.locator('.tip')).toContainText('15 feet');
+    }
+    await page.locator('.tip .go').tap();
+    await expect(key).toHaveAttribute('aria-disabled', 'true');
+    await resume();
+    await expect(key).toHaveAttribute('aria-disabled', 'true');
+    if (front) expect(await page.evaluate(() => window.redline.battle!.e.get('pip').effects.map(x => x.id))).toContain('open-house');
+    else expect(await page.evaluate(() => window.redline.battle!.e.get('grukka').pos)).toEqual({ x: 3, y: 4 });
+  });
 });

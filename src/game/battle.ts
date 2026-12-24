@@ -89,7 +89,7 @@ export class Battle {
       answer = await decide();
       if (this.abandoned) break;
       if (answer === 'undo') { await this.rewind(this.undoTo!, true); this.changed(); continue; }
-      const soft = typeof answer === 'object' && ['stride', 'step', 'hero-point'].includes(answer.action);
+      const soft = typeof answer === 'object' && ['stride', 'step', 'out-the-back', 'hero-point'].includes(answer.action);
       if (!soft) this.undoTo = null; else { this.undoTo ??= line.answers.length; this.undoMark = line.mark; }
       line.answer(answer);
       this.changed();
@@ -379,7 +379,15 @@ export class Battle {
       const bestStrike = (x: Creature) => strikeAt(x) ?? strikes[0];
 
       /** Names whoever would get a free swing, and marks them on the map. */
-      const warn = (path?: Pt[]) => { const by = e.threats(c, path); alarm = by.flatMap((x) => e.cells(x)); return [...by.map((x) => `${x.name} gets a Reactive Strike`), ...(path && e.slippery(path) ? ['Slick floor. They could slip and fall'] : []), ...(path?.some((p, i) => i > 0 && e.burning(c, p)) ? ['That’s on fire'] : []), ...(path && e.inLane(c, path.at(-1)) ? ['The express is coming through here'] : [])]; };
+      const warn = (path?: Pt[], step = false) => {
+        const by = step ? [] : e.threats(c, path);
+        alarm = by.flatMap(x => e.cells(x));
+        const risks = by.map(x => `${x.name} gets a Reactive Strike`);
+        if (!step && path && e.slippery(path)) risks.push('Slick floor. They could slip and fall');
+        if (path?.some((p, i) => i > 0 && e.burning(c, p))) risks.push('That’s on fire');
+        if (path && e.inLane(c, path.at(-1))) risks.push('The express is coming through here');
+        return risks;
+      };
       let alarm: Pt[] = [];
       const repaint = () => {
         alarm = [];
@@ -393,7 +401,12 @@ export class Battle {
             groups.move = [...w.values()].map((x) => x.path.at(-1)!);
             if (!a) groups.far = far.filter((p) => !w.has(key(p)));
             const near = at && !over && w.get(key(at)), legs = near ? [near] : (at && !over && !a && e.journey(c, at, c.turn.actions)) || [];
-            if (legs.length) { groups.path = legs.flatMap((l) => l.path.slice(1)); hud.tip({ x: hover.x, y: hover.y, title: `${legs.reduce((t, l) => t + l.cost, 0)} feet`, lines: legs.length > 1 ? [`${legs.length} actions`] : [], warn: move.id === 'step' ? [] : warn(legs.flatMap((l, i) => (i ? l.path.slice(1) : l.path))) }); }
+            if (legs.length) {
+              groups.path = legs.flatMap(l => l.path.slice(1));
+              const path = [c.pos, ...groups.path];
+              hud.tip({ x: hover.x, y: hover.y, title: `${legs.reduce((t, l) => t + l.cost, 0)} feet`,
+                lines: legs.length > 1 ? [`${legs.length} actions`] : [], warn: warn(path, move.aim.kind === 'move' && move.aim.safe) });
+            }
             else if (!over) hud.tip(null);
           } else if (!over) hud.tip(at && !a && stand ? { ...hover, title: `${c.name} is on the ground`, lines: ['Standing up takes one action.'], warn: warn() } : null);
           if (!a && over && over !== c) {

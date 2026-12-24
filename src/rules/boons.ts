@@ -14,6 +14,8 @@ const casts = (ok: (s: Spell) => boolean) => (c: Creature) => !!c.caster && [...
 const KIT_MEDICINE = 7;
 
 export const BOONS: Record<string, Boon> = {
+  'front-key': { ...feat('open-house', 'Front Door Key', 'Open House under Gear. Once a fight, give yourself or an ally within 30 feet +2 status to AC and saves until your next turn.', () => 0), storyOnly: true },
+  'back-stair-key': { ...feat('out-the-back', 'Back Stair Key', 'Out the Back under Move. Once a fight, move up to 15 feet without provoking reactions.', () => 0), storyOnly: true },
   band: { name: 'Sixpence’s Band', text: 'Roll twice and keep the better die on your first Strike or spell attack each fight.', storyOnly: true, fits: () => true, suits: c => c.initiative,
     grant: c => { c.effects.push({ id: 'sure-strike', source: c.id, name: 'Sixpence’s Band', good: true, about: 'Roll the next attack twice and ignore concealment.' }); } },
   wraps: { name: 'Mae’s Wraps', text: 'Resist 2 bludgeoning, piercing and slashing damage.', storyOnly: true, fits: () => true, suits: c => -c.ac,

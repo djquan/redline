@@ -1,3 +1,4 @@
+import { trunk, trunkLabel } from './bell-street';
 import { invitation, studio } from './radio';
 import { BOONS } from '../rules/boons';
 import { toCreature } from '../rules/character';
@@ -123,7 +124,9 @@ async function camp(d: Director, w: World, night: 0 | 1 | 2, title: string, late
   if (night === 1 && w.sparks.includes('pip') && w.sparks.includes('ilyrene')) { await d.say(as('pip'), 'Can I ask you something? Did you get told you were funny, too?'); await d.say(as('ilyrene'), 'I was told I was right. At some length. I see. This is a survey.'); }
   const talked = new Set<string>();
   for (;;) {
+    const label = !talked.has('trunk') && trunkLabel(w, night);
     const spot = await d.roam([
+      ...(label ? [{ id: 'trunk', label, at: { x: 3, y: 10 } }] : []),
       ...w.mates.map((m) => ({ id: m, label: firstName(m), look: as(m).look, ...SPOTS[m], done: talked.has(m) })),
       ...(w.has('vell-spared') && !w.dead('vell') ? [{ id: 'vell', done: talked.has('vell'), label: 'Osric Vell', at: { x: 17, y: 11 }, look: VELL.look, facing: { x: 9, y: 7 } }] : []),
       ...(w.has(`taxi-${night}`) || talked.has('taxi') ? [] : [{ id: 'taxi', label: 'The horseless carriage', at: { x: 17, y: 6 } }]), { id: 'rest', label: 'Lie down', purpose: 'exit', at: { x: 2, y: 8 } },
@@ -136,7 +139,8 @@ async function camp(d: Director, w: World, night: 0 | 1 | 2, title: string, late
       continue;
     }
     talked.add(spot);
-    if (spot === 'taxi') await taxi(d, w, night);
+    if (spot === 'trunk') await trunk(d, w, night);
+    else if (spot === 'taxi') await taxi(d, w, night);
     else if (spot === 'vell') await vell(d, w, night);
     else {
       const m = spot as Mate;
