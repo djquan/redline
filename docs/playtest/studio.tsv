@@ -1,0 +1,13 @@
+party size	difficulty	trials per strategy	simple wins	tactical wins
+4	normal	500	467	500
+4	hard	500	428	491
+4	easy	500	489	500
+1	normal	500	356	365
+1	hard	500	284	291
+1	easy	500	420	442
+2	normal	500	440	464
+2	hard	500	373	419
+2	easy	500	472	481
+3	normal	500	481	500
+3	hard	500	463	493
+3	easy	500	495	500

@@ -1,5 +1,7 @@
 # Red Line playtest
 
+[Second five-hour playtest](second.md) covers Bell Street, Below the Dial, Crossfire, and Last Train practice.
+
 24 December 2026, 04:27–09:27 UTC. This pass started from the [audit fixes](../audit/follow-up.md). The [playtest log](checks.tsv) records the reason for each change, the experiment and the result, including failed attempts. The [original plan](plan.md) is here too.
 
 ## Where to start

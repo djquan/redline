@@ -1,0 +1,37 @@
+mode	pass	seed	hero or passenger	class or difficulty	letter carried	result	party defeats	story choices
+Story	opening	11	Isolt Marrow	bard		open	0	none
+Story	opening	73	Karg Ninefingers	courier		exchange	1	none
+Story	fresh profile	11	Urzha	cleric		open	0	none
+Story	fresh profile	14	Dagna Coalhand	rogue	open	dean	0	radio-line
+Story	radio	11	Bess Merrow	fighter	open	open	0	radio-air
+Story	radio	41	Isolt Marrow	wizard	terminus	terminus	0	radio-line
+Story	radio	14	Vex	ranger	dean	dean	0	radio-air
+Story	radio	73	Hulda Ironbraid	courier	exchange	exchange	1	radio-air
+Story	radio	39	Vex	rogue	nonstop	nonstop	0	radio-line
+Story	radio	21	Torvek	rogue	seated	seated	0	radio-air
+Story	radio	188	Dagna Coalhand	rogue	relieved	relieved	0	radio-air
+Story	radio	68	Tobin Ash	cleric	dark	dark	0	radio-line
+Story	radio	11	Serah Quill	rogue	forward	open	0	radio-air
+Story	Bell Street	11	Serah Quill	courier	open	open	0	bell-partner, bell-paid, radio-air, bell-front
+Story	Bell Street	41	Isolt Marrow	fighter	terminus	terminus	0	bell-thief, bell-table, radio-line, bell-back-stair
+Story	Bell Street	14	Wenna Crane	courier	dean	dean	0	bell-lodger, bell-favor, radio-air, bell-front
+Last Train	baseline	742	corner	easy		6/6	0	right, left, right
+Last Train	baseline	1057	supper	easy		5/6	1	left, right, left
+Last Train	baseline	112	pigeon	easy		6/6	0	right, left, right
+Last Train	baseline	384	pigeon	normal		2/6	1	left
+Last Train	baseline	82	corner	normal		4/6	1	right, left
+Last Train	baseline	1919	supper	normal		6/6	0	left, right, left
+Last Train	frequent calls	742	corner	easy		5/6	1	right, left, right
+Last Train	frequent calls	1057	supper	easy		6/6	0	left, right, left
+Last Train	frequent calls	112	pigeon	easy		6/6	0	right, left, right
+Last Train	frequent calls	384	pigeon	normal		2/6	1	left
+Last Train	frequent calls	82	corner	normal		4/6	1	right, left
+Last Train	frequent calls	1919	supper	normal		5/6	1	left, right, left
+Last Train	selective calls	742	corner	easy		6/6	0	right, left, right
+Last Train	selective calls	1057	supper	easy		6/6	0	left, right, left
+Last Train	selective calls	112	pigeon	easy		6/6	0	right, left, right
+Last Train	selective calls	384	pigeon	normal		5/6	1	left, right, left
+Last Train	selective calls	82	corner	normal		4/6	1	right, left
+Last Train	selective calls	1919	supper	normal		5/6	1	left, right, left
+Last Train	close ranks, potions, Two Rivers	82	corner	normal		6/6	0	right, left, right
+Last Train	Two Rivers only	82	corner	normal		5/6	1	right, left, right
