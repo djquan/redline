@@ -131,7 +131,7 @@ test('closing the page in a story fight comes back to that fight, and winning it
   const end = page.locator('.end:visible'), talk = page.locator('.dialogue:visible');
   const toFight = async () => { for (let i = 0; i < 20; i++) { await end.or(talk).first().waitFor(fighting); if (await end.count()) return; await page.locator('.dialogue .choices button').last().click(); await page.waitForTimeout(60); } throw new Error('No fight'); };
   await toFight();
-  await expect(page.locator('.goal')).toHaveText('Stop the Conductor');
+  await expect(page.locator('.goal')).toHaveText('Defeat the Conductor');
   await page.keyboard.press('e');
   await expect.poll(() => page.evaluate(() => window.redline.battle!.line.answers.length)).toBeGreaterThan(0);
   await expect(end).toBeVisible(fighting);

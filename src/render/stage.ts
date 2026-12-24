@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { Creature } from '../rules/creature';
-import type { Pt } from '../rules/grid';
+import { type Pt, same } from '../rules/grid';
 import type { Look } from '../rules/look';
 import { type Placed, footprintOf, propDef } from '../world/props';
 import type { Scene, TimeOfDay } from '../world/scenes';
@@ -78,6 +78,7 @@ export class Stage {
   private waits: { left: number; done: () => void }[] = [];
   private readonly keys = new Set<string>();
   private readonly timer = new THREE.Timer();
+  private chests: { at: Pt; body: THREE.Object3D; lid: THREE.Object3D }[] = [];
   private markers: { el: HTMLElement; at: THREE.Vector3 }[] = [];
   private grid?: THREE.LineSegments;
   private stopped = false;
@@ -150,6 +151,10 @@ export class Stage {
     for (const b of built) {
       if (b instanceof THREE.Group) { this.set.add(b); continue; }
       this.set.add(b.o);
+      if (b.p.prop === 'chest') {
+        const lid = b.o.getObjectByName('chest_lid');
+        if (lid) this.chests.push({ at: { x: b.p.x, y: b.p.y }, body: b.o, lid });
+      }
       const view = b.o.getObjectByName('city-lights');
       if (view instanceof THREE.Mesh && view.material instanceof THREE.MeshBasicMaterial) this.windows = view.material.map;
       b.o.traverse((o) => { if (o.name === 'floating' || o.name === 'flame' || o.name === 'tear') this.movers.push({ o, y: o.name === 'flame' ? o.scale.y : o.position.y, seed: this.movers.length }); });
@@ -215,7 +220,7 @@ export class Stage {
     release(this.set);
     for (const id of [...this.units.keys()]) this.removeUnit(id);
     this.returnTo = undefined;
-    this.clearMarkers(); this.set.clear(); this.talls = []; this.flicker = []; this.movers = []; this.paint({}); this.slicken([], []); this.burn([]); this.wire([]); this.track.visible = false;
+    this.clearMarkers(); this.chests = []; this.set.clear(); this.talls = []; this.flicker = []; this.movers = []; this.paint({}); this.slicken([], []); this.burn([]); this.wire([]); this.track.visible = false;
     this.overlay.replaceChildren(); this.tactical(false);
   }
 
@@ -249,6 +254,11 @@ export class Stage {
     if (!u) return;
     u.plate.hidden = true; u.ring.visible = false;
     const to = cellCenter(facing); u.actor.face(to.x, to.z, true);
+  }
+
+  openChest(at: Pt) {
+    const chest = this.chests.find(c => same(c.at, at));
+    if (chest) chest.lid.rotation.x = -Math.PI * 0.6;
   }
 
   /** A clickable label pinned over a square. */
@@ -309,7 +319,16 @@ export class Stage {
   }
 
   /** Marks the one the party came for. */
-  crown(id: string) { const u = this.units.get(id); if (u) { (u.ring.material as THREE.MeshBasicMaterial).color.set('#ffc34a'); u.pointer.classList.add('leader'); } }
+  crown(id: string, name: string) {
+    const u = this.units.get(id);
+    if (!u) return;
+    (u.ring.material as THREE.MeshBasicMaterial).color.set('#ffc34a');
+    u.pointer.classList.add('leader');
+    const label = document.createElement('span');
+    label.className = 'target-name';
+    label.textContent = name;
+    u.plate.replaceChildren(u.fill, label);
+  }
 
   /** Shows which ground is slippery. */
   slicken(water: Pt[], oil: Pt[]) {
@@ -445,7 +464,18 @@ export class Stage {
   look(p: Pt, now = false) { this.goal.set(p.x * UNIT, 0, p.y * UNIT); if (now) this.target.copy(this.goal); }
   /** Turns the camera to something the story is talking about. `wide` above 1 pulls back to fit more in. */
   survey(p: Pt, wide = 1) { this.look(p); this.zoomTo = this.rested * wide; }
-  lookAtUnit(id: string) { const u = this.units.get(id); if (u) this.goal.copy(u.actor.root.position).setY(0); }
+  lookAtUnit(id: string) {
+    const u = this.units.get(id);
+    if (!u) return;
+    this.goal.copy(u.actor.root.position).setY(0);
+    if (u.pointer.classList.contains('leader')) {
+      // On a short screen, centering the feet can put the name behind the combat log.
+      const height = this.host.clientHeight;
+      const above = (height - this.insets.top - this.insets.bottom) / 2;
+      const plate = (u.actor.height + 0.25) * Math.cos(PITCH) * height / (2 * this.zoom);
+      if (above < plate + 32) this.pan(0, above - plate - 32);
+    }
+  }
 
   /** Recenters only when someone has wandered toward the edge or behind a panel. */
   keepInView(id: string) {
@@ -548,6 +578,11 @@ export class Stage {
     const ray = new THREE.Raycaster();
     ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2), this.camera);
     const hit = ray.intersectObjects([...this.units.values()].filter((u) => u.proxy.visible).map((u) => u.proxy), false)[0];
+    // A tap on the lid projects onto the ground behind the chest.
+    if (this.markers.length) {
+      const chest = this.chests.find(c => !c.lid.rotation.x && ray.intersectObject(c.body).length);
+      if (chest) return { cell: chest.at, unit: null, x: e.clientX, y: e.clientY, touch: e.pointerType === 'touch' };
+    }
     const ground = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), new THREE.Vector3());
     const cell = ground ? { x: Math.floor(ground.x / UNIT), y: Math.floor(ground.z / UNIT) } : null;
     const inside = cell && cell.x >= 0 && cell.y >= 0 && cell.x < this.bounds.w && cell.y < this.bounds.h;

@@ -3,7 +3,7 @@ import { type Creature, alive, has } from '../rules/creature';
 import type { Encounter } from '../rules/encounter';
 
 /** One thing worth knowing, shown the first time it matters and never again. */
-interface Lesson { title: string; text: (touch: boolean, actions: readonly Action[]) => string; when: (e: Encounter, c: Creature) => boolean }
+interface Lesson { title: string; text: (touch: boolean, actions: readonly Action[], e: Encounter) => string; when: (e: Encounter, c: Creature) => boolean }
 
 const armed = (e: Encounter, c: Creature) => actionsFor(e, c).filter((a) => a.id.startsWith('strike:') && !a.blocked && a.attack?.melee);
 const inReach = (e: Encounter, c: Creature) => { const strikes = armed(e, c); return e.enemies(c).filter((x) => strikes.some((a) => a.aim.kind === 'creature' && a.aim.why(x) === null)); };
@@ -15,6 +15,15 @@ export const LESSONS: Record<string, Lesson> = {
     text: () => 'Use Find to see each gold lamp. Stand on or beside it, then use Light signal under Gear. Turn both green or defeat every foe.',
     when: e => e.signals.length > 0,
   },
+  leader: {
+    title: 'Defeat the leader to win',
+    text: (touch, _, e) => {
+      if (e.goal.kind !== 'leader') return '';
+      const name = e.get(e.goal.id).name.replace(/^The /, 'the ');
+      return `Bring ${name} to 0 HP to win. You can ignore the other enemies. ${touch ? 'Tap' : 'Click'} “Defeat ${name}” to center the map on the leader.`;
+    },
+    when: e => e.goal.kind === 'leader' && !e.retiringDriver,
+  },
   move: {
     title: 'Three actions a turn',
     text: (touch, actions) => {
@@ -25,7 +34,16 @@ export const LESSONS: Record<string, Lesson> = {
     },
     when: () => true,
   },
-  goal: { title: 'You don’t have to drop everyone', text: () => 'The goal is under the round number. Reach it and the fight is over, whoever is still standing.', when: (e) => e.goal.kind !== 'slay' },
+  hold: {
+    title: 'Hold your ground',
+    text: (_, __, e) => {
+      const goal = e.goal;
+      if (goal.kind !== 'hold') return '';
+      const guard = goal.guard ? ` Keep ${e.get(goal.guard).name} alive too.` : '';
+      return `Survive through round ${goal.rounds} to win, even if enemies remain.${guard}`;
+    },
+    when: e => e.goal.kind === 'hold',
+  },
   oil: { title: 'That’s oil on the floor', text: () => 'It’s slippery, and any fire sets it alight, from a spell, bomb or a match under Gear. It burns for two rounds. Lure them onto it.', when: (e) => e.spills.some((s) => s.kind === 'oil' && !s.until) },
   water: { title: 'The floor is wet', text: () => 'Puddles are slippery, and lightning jumps through them to anyone else standing in water nearby, friend or foe.', when: (e) => e.spills.some((s) => s.kind === 'water') },
   dying: { title: 'Somebody is down', text: () => 'A fallen hero has a few turns before they die. Any healing gets them back up, even one point of it.', when: (e, c) => e.allies(c).some((x) => x.dying > 0) },

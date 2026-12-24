@@ -136,7 +136,7 @@ export class Battle {
     for (const id of [...stage.units.keys()]) if (!here.has(id) && id !== BUSKER.id) stage.removeUnit(id);
     if (pitch && !stage.units.has(BUSKER.id)) await stage.addFigure(BUSKER.id, BUSKER.look, pitch, this.e.creatures[0]!.pos);
     for (const c of this.e.creatures) { this.tallies.set(c.id, blank()); if (!stage.units.has(c.id)) await stage.addUnit(c); }
-    if (this.e.goal.kind === 'leader') stage.crown(this.e.goal.id);
+    if (this.e.goal.kind === 'leader') stage.crown(this.e.goal.id, this.e.get(this.e.goal.id).name);
     stage.showSignals(this.e.signals);
     const { seats } = this;
     hud.begin(this.e, seats ? id => {
@@ -382,7 +382,7 @@ export class Battle {
     return new Promise((resolve) => {
       let selected: Action | null = null, chosen: string[] = [], hover: Aimed = { cell: null, unit: null, x: 0, y: 0, touch: false }, armed: string | null = null;
       const lesson = this.settings.lessons ? lessonFor(e, c, this.taught) : null;
-      if (lesson) { this.taught.push(lesson); hud.teach({ title: LESSONS[lesson]!.title, text: LESSONS[lesson]!.text(hud.touch, actions) }); }
+      if (lesson) { this.taught.push(lesson); hud.teach({ title: LESSONS[lesson]!.title, text: LESSONS[lesson]!.text(hud.touch, actions, e) }); }
       const finish = (command: Command | 'undo') => { hud.onPick = () => false; stage.paint({}); hud.tip(null); hud.teach(null); hud.actions(c, [], null, () => {}); resolve(command); };
       this.wake = () => finish({ action: 'end' });
       const commit = (a: Action, target: ActionTarget = {}) => { if (!aimed(e, c, a, target)) return; this.aimedAt = a.id.startsWith('strike:') ? target.creatures![0]! : null; finish({ action: a.id, target }); };

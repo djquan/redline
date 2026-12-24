@@ -9,7 +9,7 @@ import type { Aimed, Insets } from '../render/stage';
 import { face, h, percent, pips, signed } from './dom';
 import { momentum, runUp } from '../rules/courier';
 import { triage } from './triage';
-import { conditionWords, traitWords } from './words';
+import { conditionWords, pairedCopy, traitWords } from './words';
 
 interface Controller { mine: boolean; by: string; away: string | undefined }
 type ControllerOf = (id: string) => Controller | undefined;
@@ -28,7 +28,7 @@ const goalText = (e: Encounter): string | null => {
   if (e.signals.length) return e.signaled ? 'Line clear' : 'Find a signal';
   if (e.creatures.some(x => x.echoOf && alive(x))) return 'Skills · Speak your name beside your double';
   if (e.retiringDriver) return 'Stop the Motorman or give him the card';
-  if (goal.kind === 'leader') return `Stop ${e.get(goal.id).name.replace(/^The /, 'the ')}`;
+  if (goal.kind === 'leader') return `Defeat ${e.get(goal.id).name.replace(/^The /, 'the ')}`;
   if (goal.kind === 'hold') { const left = goal.rounds - Math.max(1, e.round) + 1, who = goal.guard ? `Keep ${e.get(goal.guard).name} alive` : 'Hold out'; return `${who} ${left > 1 ? `${left} rounds` : 'one more round'}`; }
   return null;
 };
@@ -137,6 +137,9 @@ export class Hud {
     if (!e) return;
     const goal = goalText(e), leader = e.goal.kind === 'leader' ? e.goal.id : null;
     this.goal.hidden = !goal; this.goal.textContent = goal;
+    if (leader && goal && !e.retiringDriver) {
+      this.goal.replaceChildren(h('button', { class: 'find-leader', title: 'Show on the map', onclick: () => this.onLook(leader) }, goal));
+    }
     if (e.signals.length && !e.signaled) {
       const unlit = e.signals.filter(s => !s.lit);
       this.goal.replaceChildren(h('button', {
@@ -179,7 +182,7 @@ export class Hud {
       triage(this.e!, c) ?? '',
       h('dl', { class: 'vitals' }, row('AC', c.ac), row('Fortitude', signed(c.saves.fort)), row('Reflex', signed(c.saves.ref)), row('Will', signed(c.saves.will))),
       c.side === 'foe' && traitsOf(c).length ? h('p', { class: 'traits' }, traitsOf(c).join('. ')) : '',
-      ...c.attacks.map((a) => h('p', {}, h('b', {}, a.name), ` ${signed(a.bonus)}, ${a.dice} ${a.type}${a.range ? `, ${a.range} feet` : a.reach > 5 ? ', 10-foot reach' : ''}${a.onHit ? `, ${ON_HIT[a.onHit]}` : ''}`)),
+      ...c.attacks.filter(a => !pairedCopy(a, c.attacks)).map((a) => h('p', {}, h('b', {}, a.name), ` ${signed(a.bonus)}, ${a.dice} ${a.type}${a.range ? `, ${a.range} feet` : a.reach > 5 ? ', 10-foot reach' : ''}${a.onHit ? `, ${ON_HIT[a.onHit]}` : ''}`)),
       c.caster && c.side === 'foe' ? h('p', {}, h('b', {}, 'Spells'), ` ${[...c.caster.cantrips, ...c.caster.spells].map((s) => SPELLS[s]!.name).join(', ')}, DC ${c.caster.dc}`) : '',
       ...abilities.map(([name, text]) => h('p', {}, h('b', {}, name), ` ${text}`)),
       ...(c.finds ?? []).map((f) => h('p', {}, h('b', {}, f.name), ` ${f.text}`)),
@@ -299,6 +302,7 @@ export class Hud {
     if (selected) { this.card.hidden = true; this.expandLog(false); }
     this.bar.style.minHeight = '';
     if (!controls) { this.bar.style.minHeight = this.tall = `${this.bar.offsetHeight}px`; this.bar.replaceChildren(h('p', { class: 'waiting' }, c.name)); return; }
+    list = list.filter(a => !a.id.startsWith('strike:') || !a.attack || !pairedCopy(a.attack, c.attacks));
     const aid = list.find(a => a.id === 'first-aid' && !a.blocked && !controls.idle(a));
     const rescue = list.find(a => a.id === 'pull-clear' && !a.blocked && !controls.idle(a));
     const points = list.find(a => a.id === 'switch-track' && !a.blocked);

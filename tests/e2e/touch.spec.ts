@@ -8,7 +8,7 @@ import { Timeline } from '../../src/game/timeline';
 import { SeededRng } from '../../src/rules/core';
 import { PREMADES, randomBuild, outfit, restyle, settle } from '../../src/rules/premades';
 import type { Page } from '@playwright/test';
-import { begin, enter, expect, open, openStory, saved, tale, test } from './play';
+import { begin, enter, expect, open, openStory, playFight, saved, tale, test } from './play';
 
 /** Viewports in CSS pixels, browser bars already taken off. A Fold's width changes with its display size setting, so both ends are here. */
 const SCREENS = { 'cover, small text': [475, 660], 'cover, large text': [412, 570], 'cover on its side': [751, 390], 'unfolded upright': [704, 850], 'unfolded on its side': [933, 610], phone: [390, 660] } as const;
@@ -2513,4 +2513,134 @@ test('practice a lost Last Train fight without replacing another save or changin
   expect(after.farthest).toBe(before.farthest);
   expect(after.run).toBeNull();
   expect(after.fights.sandbox).toBeUndefined();
+});
+
+test('changing direction lets companions already in place stop running', async ({ page }) => {
+  await page.setViewportSize({ width: 704, height: 850 });
+  await open(page, 7, { pace: 1 });
+  await page.getByRole('button', { name: /^Sandbox/ }).tap();
+  await page.locator('[data-scene=ruin]').tap();
+  await page.getByRole('button', { name: 'Walk around' }).tap();
+  await expect(page.getByRole('button', { name: 'Back to setup' })).toBeVisible();
+  const moods = await page.evaluate(async () => {
+    const { stage, heroes } = window.redline;
+    heroes.forEach((c, i) => { c.pos = { x: 3, y: 1 + i }; stage.place(c.id, c.pos); });
+    const go = (x: number, y: number) => stage.onClick({ cell: { x, y }, x: 0, y: 0, unit: null, touch: true }, 0);
+    const animations = () => heroes.map(c => Reflect.get(stage.units.get(c.id)!.actor, 'mood'));
+    go(16, 2);
+    await stage.wait(0.45);
+    const running = animations();
+    go(5, 1);
+    await stage.wait(1.5);
+    return { running, stopped: animations() };
+  });
+  expect(moods.running.slice(1)).toContain('walk');
+  expect(moods.stopped).toEqual(['idle', 'idle', 'idle', 'idle']);
+});
+
+test('the Conductor encounter explains the stakes and identifies the target on a folded screen', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 570 });
+  await openStory(page, 'crypt');
+  await expect(page.locator('.dialogue')).toContainText('Osric Vell', { timeout: 20000 });
+  await reach(page, '[data-choice=fight]');
+  await reach(page, '.lesson:has-text("Bring the Conductor to 0 HP") button');
+  await expect(page.locator('.goal')).toHaveText('Defeat the Conductor');
+  await page.locator('.goal button').tap();
+  await expect(page.locator('.plate .target-name')).toHaveText('The Conductor');
+  await expect.poll(() => page.evaluate(() => {
+    const label = document.querySelector('.plate .target-name')!.getBoundingClientRect();
+    return Math.abs(label.x + label.width / 2 - innerWidth / 2) < 2 && label.top > document.querySelector('.log')!.getBoundingClientRect().bottom;
+  })).toBe(true);
+  expect(await lost(page, '.goal')).toEqual([]);
+});
+
+test('Thornwood spoils and the chest survive Continue without paying twice', async ({ page }) => {
+  test.setTimeout(240_000);
+  await page.setViewportSize({ width: 933, height: 610 });
+  await openStory(page, 'thornwood', tale(['maren', 'brannoch']), 7, { challenge: 'easy', lessons: false });
+  await reach(page, '[data-choice=fight]');
+  await page.locator('.dialogue .next').tap();
+  await page.locator('.end:visible').waitFor({ timeout: 30000 });
+  await playFight(page);
+  await expect(page.locator('.dialogue .news')).toContainText('Battle loot');
+  await reach(page, '[data-choice=sorry]');
+  const chest = page.getByRole('button', { name: 'Open chest' });
+  await reach(page, '.marker:has-text("Open chest")');
+  await expect(page.locator('.dialogue')).toContainText('Express Boots');
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.dialogue')).toContainText('+10 feet of Speed', { timeout: 20000 });
+  expect(await page.evaluate(() => window.redline.stage.world.getObjectByName('chest_lid')!.rotation.x)).toBeLessThan(-1);
+  await page.locator('.dialogue .next').tap();
+  const down = page.getByRole('button', { name: 'Go down' });
+  await expect(down).toBeVisible();
+  const after = (await saved(page)).tale;
+  const fight = (await saved(page)).trail.entries.find(e => e.k === 'fight')!;
+  expect(fight.defeated).toBeGreaterThan(0);
+  expect(after.silver).toBe(3 * fight.defeated!);
+  expect(after.finds.you).toEqual(['boots']);
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(down).toBeVisible({ timeout: 20000 });
+  await expect(chest).toHaveCount(0);
+  expect(await page.evaluate(() => window.redline.stage.world.getObjectByName('chest_lid')!.rotation.x)).toBeLessThan(-1);
+  await down.tap();
+  await expect.poll(async () => (await saved(page)).chapter).toBe('crypt');
+  expect((await saved(page)).tale).toMatchObject({ silver: after.silver, finds: after.finds });
+});
+
+test('Grukka has one swing, one throw, and a separate two-weapon move', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 570 });
+  await open(page, 1, { lessons: false });
+  const fight = new Timeline({
+    scene: 'metro', time: 'night', seed: 1,
+    party: ['grukka', 'pip'].map((id, i) => ({ build: PREMADES.find(b => b.id === id)!, at: { x: 3 + i, y: 7 } })),
+    foes: [{ id: 'wolf', at: { x: 3, y: 6 } }],
+  });
+  await page.evaluate(f => {
+    const k = 'redline.save.v1', s = JSON.parse(localStorage.getItem(k)!);
+    localStorage.setItem(k, JSON.stringify({ ...s, fights: { sandbox: f } }));
+  }, fight.save());
+  await page.reload();
+  await page.getByRole('button', { name: /Back to the fight/ }).tap();
+  const hatchets = page.locator('.acts [data-action^="strike:"][data-action*="hatchet"]');
+  await expect(hatchets.locator('.name')).toHaveText(['Hatchet', 'Throw hatchet']);
+  await expect(page.locator('[data-action=twin-takedown]')).toBeVisible();
+  await hatchets.first().tap();
+  await expect(hatchets.first()).toHaveClass(/chosen/);
+  await hatchets.last().tap();
+  await expect(hatchets.last()).toHaveClass(/chosen/);
+  await page.locator('.line .foe button').first().tap();
+  await expect(page.locator('.tip .go')).toContainText('Throw hatchet');
+  await page.locator('.tip .go').tap();
+  await expect.poll(() => page.evaluate(() => window.redline.battle!.line.answers)).toContainEqual(expect.objectContaining({ action: 'strike:main:hatchet:thrown' }));
+});
+
+test('a pre-loot save can open the Thornwood chest by tapping its lid', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 570 });
+  await open(page);
+  await page.evaluate(t => {
+    const k = 'redline.save.v1', s = JSON.parse(localStorage.getItem(k)!);
+    const entries = [
+      { k: 'scene', id: 'ruin' }, { k: 'choose', id: 'fight' },
+      { k: 'fight', falls: 0, fallen: ['Dreg', 'Nettle'], living: 2 },
+      { k: 'choose', id: 'sorry' }, { k: 'say' }, { k: 'say' }, { k: 'say' },
+    ];
+    localStorage.setItem(k, JSON.stringify({ ...s, chapter: 'thornwood', tale: t, trail: { tale: t, luck: [], entries } }));
+  }, tale(['maren', 'brannoch']));
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.marker:has-text("Open chest")')).toBeVisible({ timeout: 20000 });
+  const at = await page.evaluate(async () => {
+    const { stage } = window.redline;
+    stage.look({ x: 10, y: 5 }, true);
+    await stage.wait(2);
+    const lid = stage.world.getObjectByName('chest_lid')!;
+    return stage.project(lid.localToWorld(lid.position.clone().set(0, 0.5, 0.55)));
+  });
+  await page.touchscreen.tap(at.x, at.y);
+  await expect(page.locator('.dialogue')).toContainText('Express Boots');
+  await page.locator('.dialogue .next').tap();
+  await expect(page.locator('.marker:has-text("Go down")')).toBeVisible();
+  expect((await saved(page)).tale.silver).toBe(5);
 });

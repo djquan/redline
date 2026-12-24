@@ -8,6 +8,10 @@ export type Entry =
   | { k: 'scene'; id: string } | { k: 'say' } | ({ k: 'fight'; encounter?: string } & Fought) | ({ k: 'muster' } & Muster) | { k: 'grow'; picks: Record<string, string> } | { k: 'roam'; to: string; at: Pt[] }
   | { k: 'choose'; id: string; passed?: boolean; by?: string };
 
+export function fightResult({ k: _kind, encounter: _key, ...result }: Extract<Entry, { k: 'fight' }>): Fought {
+  return result;
+}
+
 /** One entry for each check a hero has passed since the last fight, starting with any `carried` in from earlier chapters. */
 export function luckOf(log: Entry[], carried: string[]): string[] {
   const last = log.findLastIndex((e) => e.k === 'fight');
@@ -18,13 +22,14 @@ export function encounterKey(...[foes, goal, twist]: Parameters<Director['fight'
   return JSON.stringify([foes.map(f => [f.id, f.build?.id, f.name, f.guest, f.round]), goal, twist]);
 }
 
-export interface Stage { id: string; time?: TimeOfDay | undefined; alone?: boolean | undefined; at: Pt[] | null; foes: Cast[] | null; crowd: Bystander[] | null; view?: [Pt, number | undefined] }
+export interface Stage { id: string; opened?: Pt[]; time?: TimeOfDay | undefined; alone?: boolean | undefined; at: Pt[] | null; foes: Cast[] | null; crowd: Bystander[] | null; view?: [Pt, number | undefined] }
 interface Stagehand {
   hero(id: string | undefined): Creature;
   /** Where everyone is standing. */
   spots(): Pt[];
   /** Puts the scene back the way it was, once the story reaches the part nobody has seen yet. */
   restore(stage: Stage): Promise<void>;
+  openChest?(at: Pt): void;
   wrote(): void | Promise<void>;
   invalidated?(): void;
 }
@@ -68,10 +73,20 @@ export function journaled(d: Director, log: Entry[], hand: Stagehand): Director 
     },
     async roam(spots) {
       const e = past('roam');
-      if (e && spots.some((s) => s.id === e.to)) { if (stage) { stage.at = e.at; delete stage.view; } return e.to; }
+      const spot = e && spots.find(s => s.id === e.to);
+      if (e && spot) {
+        if (stage) {
+          stage.at = e.at;
+          delete stage.view;
+          if (spot.chest) (stage.opened ??= []).push(spot.at);
+        }
+        return e.to;
+      }
       if (e) { at--; invalidate(); }
       await live();
       const to = await d.roam(spots);
+      const chest = spots.find(s => s.chest && s.id === to);
+      if (chest) hand.openChest?.(chest.at);
       await write({ k: 'roam', to, at: hand.spots() });
       return to;
     },
@@ -82,7 +97,7 @@ export function journaled(d: Director, log: Entry[], hand: Stagehand): Director 
       const encounter = encounterKey(foes, goal, twist);
       const e = past('fight');
       if (e && e.encounter !== undefined && e.encounter !== encounter) { at--; invalidate(); }
-      else if (e) { if (stage) stage.foes = stage.crowd = null; return { falls: e.falls, fallen: e.fallen, living: e.living, ...(e.yielded && { yielded: true }) }; }
+      else if (e) { if (stage) stage.foes = stage.crowd = null; return fightResult(e); }
       await live();
       const r = await d.fight(foes, goal, twist, defeat);
       await write({ k: 'fight', encounter, ...r });

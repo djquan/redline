@@ -24,7 +24,7 @@ export const ALDIS: Required<Speaker> = { name: 'Aldis Marsh', look: { ...VANE.l
 const stand = (who: Required<Speaker>, x: number, y: number, facing: Bystander['facing']): Bystander => ({ look: who.look, at: { x, y }, facing });
 
 /** What happened at a local stop has already happened, so nobody who dies there takes a seat. */
-async function skirmish(d: Director, w: World, foes: Cast[], goal: Goal) { w.fell((await d.fight(foes, goal)).falls); }
+async function skirmish(d: Director, w: World, foes: Cast[], goal: Goal) { w.afterFight(await d.fight(foes, goal)); }
 
 interface Stop { id: string; name: string; whose: Mate[]; play(d: Director, w: World): Promise<void>; /** What it costs to let it go by. */ missed(d: Director, w: World): Promise<void> }
 

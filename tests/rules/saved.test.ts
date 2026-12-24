@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { newTale } from '../../src/story/world';
 import { board, stops } from '../../src/game/run';
-import { fresh, parse, importSave } from '../../src/game/saved';
+import { fresh, parse, importSave, validEntry } from '../../src/game/saved';
 import { readFileSync } from 'node:fs';
 
 const legacy = readFileSync('docs/audit/motorman-before.json', 'utf8');
@@ -95,4 +95,12 @@ test('a replay of a missed stop can be exported only as Sandbox practice', () =>
   const recovered = parse(JSON.stringify(s));
   expect(recovered.fights.run).toBeUndefined();
   expect(recovered.fights.sandbox).toEqual(practice);
+});
+
+test('fight journals accept old victories and reject impossible loot counts', () => {
+  const entry = { k: 'fight' as const, falls: 1, living: 0, fallen: [] };
+  expect(validEntry(entry)).toBe(true);
+  expect(validEntry({ ...entry, defeated: 3 })).toBe(true);
+  for (const defeated of [-1, 0.5, Infinity]) expect(validEntry({ ...entry, defeated })).toBe(false);
+  expect(validEntry({ ...entry, defeated: 1, yielded: true })).toBe(false);
 });

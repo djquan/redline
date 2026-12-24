@@ -43,7 +43,7 @@ export async function nightMail(d: Director, w: World) {
     await d.meet(SORTERS);
     await d.say(RITA, 'Find the two gold lamps. Get up close and use the switch in your gear. Two greens and everybody goes home.');
     const r = await d.fight(SORTERS, { kind: 'signal' });
-    w.fell(r.falls);
+    w.afterFight(r);
     all = r.fallen.length === 0;
   }
   if (all) {

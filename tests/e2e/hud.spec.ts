@@ -123,12 +123,14 @@ test('the train warning keeps the objective visible and identifies exposed rider
     if (await page.evaluate(() => window.redline.battle!.e.express !== null)) break;
     await ending.click();
   }
-  await expect(page.locator('.goal')).toHaveText('Stop the Motorman');
+  await expect(page.locator('.goal')).toHaveText('Defeat the Motorman');
   await expect(page.locator('.train-due')).toContainText('Motorman');
   await expect(page.locator('.party-rail .in-lane').first()).toBeVisible();
-  await page.setViewportSize({ width: 344, height: 882 });
-  await expect(page.locator('.train-due')).toBeInViewport();
-  expect(await page.evaluate(() => document.querySelector('.state')!.getBoundingClientRect().bottom <= document.querySelector('.party-rail')!.getBoundingClientRect().top)).toBe(true);
+  for (const [width, height] of [[344, 882], [751, 390]] as const) {
+    await page.setViewportSize({ width, height });
+    await expect(page.locator('.train-due')).toBeInViewport();
+    expect(await page.evaluate(() => document.querySelector('.state')!.getBoundingClientRect().bottom <= document.querySelector('.party-rail')!.getBoundingClientRect().top)).toBe(true);
+  }
 });
 
 test('closing a note returns to the leave question without dismissing it', async ({ page }) => {

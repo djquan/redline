@@ -25,7 +25,17 @@ describe('the story', () => {
   });
 
   test('every ending can happen, and so can full trains, empty camps and love', async () => {
-    const all = (await Promise.all(LEANS.map(([, lean, luck]) => every(150, lean, luck)))).flat(), seen = all.map((r) => r.tale);
+    const all = (await Promise.all(LEANS.map(([, lean, luck]) => every(150, lean, luck)))).flat();
+    // Spare Vell, keep him alive through the crypt, then accept his offer at camp.
+    const lecture = await read(2, {
+      luck: 1,
+      visit: ids => ids.find(id => id === 'vell'),
+      lean: (cs, w) => ['vell', 'stop', 'ask', 'yes'].find(id => cs.some(c => c.id === id)) ?? kind(cs, w),
+    });
+    expect(lecture.problems).toEqual([]);
+    expect(lecture.tale.flags).toContain('vell-relief');
+    expect(lecture.tale.ending).toBe('dean');
+    const seen = [...all, lecture].map(r => r.tale);
     const endings = Object.fromEntries(Object.keys(ENDINGS).map((id) => [id, seen.filter((t) => t.ending === id).length]));
     process.stdout.write(`${JSON.stringify(endings)}\n`);
     for (const [id, times] of Object.entries(endings)) expect(times, id).toBeGreaterThan(0);
@@ -165,4 +175,25 @@ describe('the fights', () => {
     const hold = (await fights()).find(([, f]) => f.goal?.kind === 'hold' && !f.goal.guard)![1];
     expect(winRate(hold, four, 60, () => ({ action: 'end' }))).toBeLessThan(0.3);
   });
+});
+
+test('Thornwood has a separate, optional find after the fight, even across interruptions', async () => {
+  const visit = (ids: string[]) => ids.includes('chest') ? 'chest' : undefined;
+  const opened = await read(11, { visit, quit: 0.4 });
+  expect(opened.tale.finds.you).toContain('boots');
+  expect(opened.tale.deeds.filter(s => s.includes('Thornwood chest'))).toHaveLength(1);
+  const skipped = await read(11, { visit: ids => ids.includes('down') ? 'down' : undefined });
+  expect(skipped.tale.flags).not.toContain('thornwood-chest');
+});
+
+test('loot counts hostiles independently of allied deaths, failed attempts and empty victories', () => {
+  const w = new World(newTale(PREMADES[0]!));
+  w.afterFight({ falls: 2, defeated: 2, living: 1, fallen: ['Friendly guard'] });
+  expect(w.tale.silver).toBe(6);
+  expect(w.tale.falls).toBe(2);
+  expect(w.hear()).toEqual(['Battle loot · +6 silver']);
+  w.afterFight({ falls: 0, defeated: 0, living: 1, fallen: ['Friendly guard'] });
+  w.afterFight({ falls: 1, yielded: true, living: 0, fallen: [] });
+  expect(w.tale.silver).toBe(6);
+  expect(w.hear()).toEqual([]);
 });

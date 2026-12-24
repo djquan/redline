@@ -89,6 +89,12 @@ export const restores = (formula: string) => `Restores ${formula}, about ${Math.
 
 const RELOADED = (c: Creature, a: Attack) => !a.reload || c.loaded[a.id] !== false;
 
+function weaponSet(attacks: Attack[]) {
+  const names = attacks.filter(a => a.hand !== 'body' && !a.id.endsWith(':thrown')).map(a => a.name);
+  if (names.length === 2 && names[0] === names[1]) return `${names[0]} ×2`;
+  return names.join(' and ') || 'bare hands';
+}
+
 export function actionsFor(e: Encounter, c: Creature): Action[] {
   const out: Action[] = [];
   const t = c.turn;
@@ -118,7 +124,7 @@ export function actionsFor(e: Encounter, c: Creature): Action[] {
   for (const a of c.attacks) {
     const map = e.mapPenalty(c, a);
     add({
-      id: `strike:${a.id}`, name: a.name, cost: 1, group: 'strike', attack: a, badge: map ? signed(map) : '', aim: { kind: 'creature', count: 1, why: (x) => strikeBlocked(e, c, a, x) },
+      id: `strike:${a.id}`, name: a.id.endsWith(':thrown') ? `Throw ${a.name.replace(' (thrown)', '').toLowerCase()}` : a.name, cost: 1, group: 'strike', attack: a, badge: map ? signed(map) : '', aim: { kind: 'creature', count: 1, why: (x) => strikeBlocked(e, c, a, x) },
       desc: `${signed(a.bonus)} to hit, ${a.dice} ${a.type}${a.range ? `, range ${a.range} feet` : a.reach > 5 ? ', 10-foot reach' : ''}`,
       blocked: !RELOADED(c, a) && 'Not loaded', preview: (x) => strikePreview(e, c, a, x), provokes: !!a.range, run: function* (x) { yield* e.strike(c, a, one(x)); },
     });
@@ -359,7 +365,7 @@ export function actionsFor(e: Encounter, c: Creature): Action[] {
     },
   });
 
-  if (c.altAttacks) add({ id: 'swap', name: 'Swap Weapons', cost: 1, group: 'item', desc: `Switch to ${c.altAttacks.filter((a) => a.hand !== 'body').map((a) => a.name).join(' and ') || 'bare hands'}.`, provokes: true, aim: { kind: 'none' }, run: function* () {
+  if (c.altAttacks) add({ id: 'swap', name: 'Swap Weapons', cost: 1, group: 'item', desc: `Switch to ${weaponSet(c.altAttacks)}.`, provokes: true, aim: { kind: 'none' }, run: function* () {
     if (yield* e.provoke(c, 'swaps weapons', true)) return;
     e.drop(c, 'guard-ally');
     e.drop(c, 'watch');

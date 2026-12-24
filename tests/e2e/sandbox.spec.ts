@@ -155,7 +155,7 @@ test('stopping the leader ends the fight and sends the rest running', async ({ p
   await page.locator('[data-goal=leader]').click();
   await page.getByRole('button', { name: 'Fight', exact: true }).click();
   await expect(page.locator('.end:visible')).toBeVisible({ timeout: 60_000 });
-  await expect(page.locator('.goal')).toHaveText(/^Stop /);
+  await expect(page.locator('.goal')).toHaveText(/^Defeat /);
   await expect(page.locator('.line .leader')).toHaveCount(1);
   await page.evaluate(() => { window.redline.battle!.e.get('foe-0').hp = 1; window.redline.battle!.e.get('foe-0').ac = 1; });
   await playFight(page);

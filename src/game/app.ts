@@ -12,7 +12,7 @@ import { type Cast, fit, spawnGroup } from '../rules/monster';
 import { Sound } from '../audio/sound';
 import { Stage } from '../render/stage';
 import type { Chapter, Director, Fought } from '../story/director';
-import { type Stage as Staged, encounterKey, journaled, luckOf } from '../story/journal';
+import { type Stage as Staged, encounterKey, fightResult, journaled, luckOf } from '../story/journal';
 import { type CarriedLetter, markEnding } from '../story/letters';
 import { letters } from '../ui/letters';
 import { ENDINGS, STORY } from '../story/story';
@@ -696,6 +696,7 @@ export class App {
       hero: (id) => this.heroes.find((c) => c.id === id) ?? toCreature(this.world!.party().find((b) => b.id === id) ?? this.world!.you),
       invalidated: () => { delete save.fights.story; persist(); },
       spots: () => this.heroes.map(c => ({ ...c.pos })),
+      openChest: at => this.stage.openChest(at),
       wrote: async () => {
         const { entries } = save.trail, e = entries.at(-1)!;
         if (e.k === 'fight') delete save.fights.story;
@@ -706,9 +707,10 @@ export class App {
         }
         await pending;
       },
-      restore: ({ id, time, alone, at, foes, crowd }: Staged) => this.curtain(chapter.place, chapter.title, async () => {
+      restore: ({ id, time, alone, at, foes, crowd, opened }: Staged) => this.curtain(chapter.place, chapter.title, async () => {
         this.world!.hear();
         await d.scene(id, time, alone);
+        for (const p of opened ?? []) this.stage.openChest(p);
         if (crowd) await d.crowd(crowd);
         at?.forEach((p, i) => { const c = this.heroes[i]; if (c) { c.pos = p; this.stage.place(c.id, p); } });
         if (at) this.stage.lookAtUnit(this.heroes[0]!.id);
@@ -792,7 +794,7 @@ export class App {
           if (winner === 'party') {
             const { e, plan } = this.fought!, dead = e.creatures.filter((c) => !isHero(c) && c.hp <= 0), named = (c: Creature) => { const x = plan.foes[Number(c.id.slice(4))]!; return x.name ?? x.build?.name; };
             await this.recover(); exit();
-            return { falls, fallen: dead.flatMap((c) => named(c) ?? []), living: dead.filter((c) => c.traits.includes('humanoid') && !isUndead(c)).length };
+            return { falls, defeated: dead.filter(c => c.side === 'foe').length, fallen: dead.flatMap((c) => named(c) ?? []), living: dead.filter((c) => c.traits.includes('humanoid') && !isUndead(c)).length };
           }
           falls++;
           const lighter = eased(foes, goal), next = await this.ask('The party falls', `${this.outcome} Then it’s a little while ago, and you’re on your feet, and nobody else seems to find that strange.`, [['again', 'Try again'], ...(defeat === 'let-go' ? [['yield', 'Let them go alive'] as [string, string]] : []), ...(lighter ? [['ease', 'Try with one fewer foe'] as [string, string]] : []), ...(save.settings.challenge === 'easy' ? [] : [['gentle', 'Play on Gentle'] as [string, string]]), ['leave', 'Main menu']], this.scorecard());
@@ -851,7 +853,7 @@ export class App {
             const { e } = await beat('fight', n);
             if (e.yielded) for (const c of this.fought?.e.creatures ?? []) if (!isHero(c)) this.stage.removeUnit(c.id);
             await this.recover(); exit();
-            return { falls: e.falls, fallen: e.fallen, living: e.living, ...(e.yielded && { yielded: true }) };
+            return fightResult(e);
           }
           if (!table.same) await this.mismatched();
           seen = x.f;

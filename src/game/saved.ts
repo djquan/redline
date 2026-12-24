@@ -41,7 +41,8 @@ export function validEntry(e: Entry) {
     case 'scene': return Object.hasOwn(SCENES, e.id);
     case 'choose': return typeof e.id === 'string' && (e.passed === undefined || (typeof e.passed === 'boolean' && typeof e.by === 'string'));
     case 'fight': return count(e.falls) && strings(e.fallen) && count(e.living)
-      && (e.yielded === undefined || (e.yielded === true && e.falls > 0 && !e.fallen.length && !e.living));
+      && (e.defeated === undefined || count(e.defeated))
+      && (e.yielded === undefined || (e.yielded === true && e.falls > 0 && !e.fallen.length && !e.living && !e.defeated));
     case 'muster': return strings(e.who) && e.who.every(id => MATES.includes(id)) &&
       (e.teacher === undefined || (MATES.includes(e.teacher) && !e.who.includes(e.teacher)));
     case 'grow': return record(e.picks) && strings(Object.values(e.picks));

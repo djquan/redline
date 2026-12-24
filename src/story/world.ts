@@ -1,3 +1,4 @@
+import type { Fought } from './director';
 import type { CarriedLetter } from './letters';
 import { type Build, trainedSkills } from '../rules/character';
 import type { Ties } from '../rules/creature';
@@ -84,6 +85,16 @@ export class World {
   get seats() { return SEATS - this.tale.aboard; }
   /** Nobody is standing but you. */
   get full() { return this.seats === 1; }
+  /** Older journals recorded victories without a body count. Give those a single purse. */
+  afterFight({ falls, defeated, yielded }: Fought) {
+    this.fell(falls);
+    if (yielded || defeated === 0) return;
+    const silver = defeated === undefined ? 5 : 3 * defeated;
+    this.tale.silver += silver;
+    const text = `Battle loot · +${silver} silver`;
+    this.tell(text);
+    this.did(text);
+  }
   /** Going down and getting up again. */
   fell(times: number) { this.tale.falls += times; }
 

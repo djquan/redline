@@ -267,8 +267,9 @@ async function turnOn(d: Director, w: World, against: Mate[]) {
   await d.gather();
   const cast = against.map((m) => ({ id: m, build: w.grown(buildOf(m)) }));
   await d.meet(cast);
-  const { fallen, living, falls, yielded } = await d.fight(cast, undefined, undefined, 'let-go');
-  w.fell(falls); w.board(living);
+  const result = await d.fight(cast, undefined, undefined, 'let-go');
+  const { fallen, living, yielded } = result;
+  w.afterFight(result); w.board(living);
   if (yielded) {
     for (const m of against) { w.part(m, 'gone'); w.did(`You let ${firstName(m)} go after the fight.`); }
     await d.say(null, 'It’s a little while ago. You see the first blow coming again. This time you stand aside.');

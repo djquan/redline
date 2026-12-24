@@ -1,3 +1,4 @@
+import { BOONS } from '../rules/boons';
 import type { Cast } from '../rules/monster';
 import type { Hotspot } from '../game/explore';
 import type { Chapter, Director } from './director';
@@ -191,7 +192,16 @@ export const TOLLGATE: Chapter[] = [
       await d.say(null, friends ? 'Nettle’s glowing slab goes in your pack. She wants it looked after.' : 'You pick up what they were fighting over. A slab of black glass that lights when you touch it. 8:47. NO SERVICE.', 'There’s writing on it, under the numbers, in letters you can read and a hand you can’t. “Train’s being weird. Save me a plate.”');
       await d.say(null, 'Under the arch, the stair goes down. Warm air comes up it, and a sound like a very large animal clearing its throat.');
       await d.gather();
-      await d.roam([{ id: 'down', label: 'Go down', purpose: 'exit', at: { x: 10, y: 9 } }]);
+      const down: Hotspot = { id: 'down', label: 'Go down', purpose: 'exit', at: { x: 10, y: 9 } };
+      const chest: Hotspot = { id: 'chest', label: 'Open chest', chest: true, at: { x: 10, y: 5 } };
+      if (await d.roam([down, chest]) === 'chest') {
+        w.flag('thornwood-chest');
+        const boots = BOONS.boots!;
+        w.find(w.you.id, 'boots', boots.name);
+        w.did(`You found ${boots.name} in the Thornwood chest.`);
+        await d.say(null, `A pair of boots, still warm. There’s a note tucked in the left one. “If the bell rings twice, run.” You lace them up. ${boots.text}`);
+        await d.roam([down]);
+      }
     },
   },
   {
@@ -200,19 +210,19 @@ export const TOLLGATE: Chapter[] = [
       const ily = as('ilyrene');
       await d.scene('crypt');
       await d.meet(CONGREGATION);
-      await d.say(null, 'Robed figures ring the altar. One stands apart in a red hood, reading aloud from a folded sheet of colored lines.');
+      await d.say(null, 'The bell rings overhead. “Osric Vell,” whispers an elf beside you. “Red hood, by the altar. He calls himself the Conductor now.” He reads a name from a folded sheet. A skeleton stands up.');
       await d.say(VELL, '“Glenmont. Wheaton. Forest Glen.” Say them back to me. The names are the road, and the road is nearly here.');
-      await d.say(null, 'An elf in a very good hat is sitting on a coffin near the back with a notebook on her knee. She isn’t saying them back. She’s marking his pronunciation.');
-      await d.say(ily, 'It’s WHEE-ton. I’ve told him twice. Oh, hello. I’m not with them. I’m correcting them.');
+      await d.say(null, 'The elf tips back a very good hat and shows you a page of tally marks. “There’s a train full of trapped souls. He thinks they’ll go free when every seat is taken. Each time someone dies here, that’s one more seat filled.”');
+      await d.say(ily, 'It’s WHEE-ton, Osric. I’ve told him twice. He taught me to read nine languages and he won’t listen to me about one vowel.');
       let heard = false, map = false;
       for (;;) {
         const c = await d.choose(VELL, heard ? 'You have heard it, and you are still standing there. Most people sit down.' : 'Ah. Passengers.', [
-          ...only(!heard, { id: 'ask', text: 'What are you doing down here?' }),
+          ...only(!heard, { id: 'ask', text: 'Why are you trying to fill this train?' }),
           ...only(!map, { id: 'what', text: 'What is on that sheet?', check: { skill: 'occultism', dc: 15 } }),
           ...only(heard, { id: 'help', text: 'Nineteen for forty-one thousand. Then let’s finish it.', why: 'Take up his cause' }),
           ...only(heard, { id: 'stop', text: 'Put the sheet down. There has to be another way to stop a train.', check: { skill: 'diplomacy', dc: map ? 13 : 16 } }),
           ...only(w.has('vane-truth'), { id: 'doors', text: '“Doors closing.”', why: 'Something Vane told you' }),
-          { id: 'fight', text: heard ? 'You don’t get to choose who dies for it.' : 'Read one more name and you’ll finish it through your teeth.', tone: 'blood' },
+          { id: 'fight', text: heard ? 'You don’t get to choose who dies for it.' : 'Attack the Conductor before he can read another name.', tone: 'blood' },
         ]);
         if (c.id === 'ask') {
           heard = true; w.flag('seats');
@@ -259,7 +269,7 @@ export const TOLLGATE: Chapter[] = [
         if (shaken) await d.say(null, 'His finger stops on the page. One of the skeletons behind him folds up quietly, like a chair.');
         if (c.passed === false) await d.say(VELL, 'I looked for one for nine years. I’m so tired of people having just thought of it.');
         await d.say(VELL, 'Stand clear, please.');
-        await d.say(null, 'The dead here move when he reads. If he stops, so do they. Nine years of lamp oil has run down off the altar and across the floor, and nobody has ever come to clean it up.');
+        await d.say(null, 'The Conductor raises his voice. The skeletons draw their swords. “Get the man in the red hood!” the elf calls. “When he stops reading, they stop moving. Mind the lamp oil!”');
         await battle(d, w, shaken ? CONGREGATION.slice(0, -1) : CONGREGATION, { kind: 'leader', id: 'foe-0' }, 'oil');
         w.bury('vell'); w.did('You killed the Conductor under Thornwood.');
         await d.say(null, 'The Conductor falls against the altar, and the last name comes out as a breath. “Farragut North.”');

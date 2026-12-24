@@ -40,7 +40,7 @@ const REMEMBERED: Record<string, string> = { [VANE.name]: 'vane', [DENISE.name]:
 export async function battle(d: Director, w: World, foes: Cast[], goal?: Goal, twist?: Twist): Promise<Fought> {
   const r = await d.fight(foes, goal, twist);
   for (const name of r.fallen) if (REMEMBERED[name]) w.bury(REMEMBERED[name]);
-  w.fell(r.falls); w.board(r.living);
+  w.afterFight(r); w.board(r.living);
   return r;
 }
 

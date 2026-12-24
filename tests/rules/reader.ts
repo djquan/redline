@@ -67,7 +67,7 @@ export async function read(seed: number, o: { letter?: Parameters<typeof newTale
         if (goal?.kind === 'hold' && goal.guard && !guests.includes(Number(goal.guard.slice(4)))) wrong('nobody to guard');
         fights.push({ chapter: chapter.id, scene, time, foes, goal, twist, level: world.tale.level }); met = [];
         const fallen = foes.filter((f, i) => (goal?.kind === 'leader' && i === 0) || (!(goal?.kind === 'hold' && goal.guard === `foe-${i}`) && roll() < (f.guest ? 0.4 : 0.8)));
-        return { falls: Math.floor(roll() * 3), fallen: fallen.flatMap((f) => f.name ?? f.build?.name ?? []), living: fallen.filter((f) => f.build || (MONSTERS[f.id]!.traits.includes('humanoid') && !MONSTERS[f.id]!.traits.includes('undead'))).length };
+        return { falls: Math.floor(roll() * 3), defeated: fallen.filter(f => !f.guest).length, fallen: fallen.flatMap((f) => f.name ?? f.build?.name ?? []), living: fallen.filter((f) => f.build || (MONSTERS[f.id]!.traits.includes('humanoid') && !MONSTERS[f.id]!.traits.includes('undead'))).length };
       },
       grow: async () => { beat(); return Object.fromEntries([world.you, ...world.mates.map(buildOf)].flatMap((b) => { const offers = world.offers(b); if (offers.length < 2) wrong(`${b.name} has nothing to choose`); return offers.length ? [[b.id, offers[Math.floor(roll() * offers.length)]!.id]] : []; })); },
       muster: async () => { beat(); return { who: world.mates.filter(() => roll() < 0.7).slice(0, 3) }; },

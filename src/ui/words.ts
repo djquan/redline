@@ -1,6 +1,17 @@
 import type { Attack } from '../rules/creature';
 import { CONDITIONS } from '../rules/creature';
 
+// Paired weapons still have separate attack IDs for Twin Takedown and saved commands.
+// Only hide the second button when both hands make the same strike.
+export function pairedCopy(a: Attack, attacks: Attack[]) {
+  if (a.hand !== 'off' || a.reload) return false;
+  const id = a.id.replace(/^off:/, 'main:');
+  const main = attacks.find(m => m.id === id && m.hand === 'main');
+  if (!main) return false;
+  const stats = ({ id: _id, hand: _hand, ...rest }: Attack) => rest;
+  return JSON.stringify(stats(main)) === JSON.stringify(stats(a));
+}
+
 /** Weapon traits that change what the player should do, and how. */
 const TRAITS: Record<string, string> = {
   agile: 'later swings lose 4, not 5', finesse: 'uses Dexterity if it’s better', forceful: 'later hits hurt more', sweep: 'better against a second foe', backstabber: 'hurts more when the foe is off-guard',
