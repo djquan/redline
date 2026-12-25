@@ -4718,3 +4718,41 @@ test('walking straight to Denise lets the paper boat go and preserves Pip’s ro
   await expect(page.locator('[data-choice=ferry]')).toHaveCount(0);
   expect((await saved(page)).tale.flags).not.toContain('paper-boat');
 });
+
+test('an offline scene change waits for the connection and resumes the same story once', async ({ context }) => {
+  // Inspect the browser’s expected disconnections as well as any unexpected errors.
+  const page = await context.newPage();
+  const errors: string[] = [];
+  page.on('pageerror', e => errors.push(e.message));
+  page.on('console', m => { if (m.type() === 'error') errors.push(m.text() + ' ' + m.location().url); });
+  await page.setViewportSize({ width: 412, height: 570 });
+  await openStory(page, 'crypt', tale(['grukka']));
+  await expect(page.locator('.dialogue')).toContainText('Osric Vell');
+  await page.reload();
+  const resume = page.getByRole('button', { name: /^Continue/ });
+  await expect(resume).toBeVisible();
+  await page.waitForFunction(() => window.redline.stage.units.size >= 4);
+  const before = await saved(page);
+  await context.setOffline(true);
+  try {
+    await page.waitForFunction(() => !navigator.onLine, null, { timeout: 6000 });
+    await resume.tap();
+    const waiting = page.getByRole('dialog', { name: 'Scene paused' });
+    await expect(waiting).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(waiting).toHaveCount(1);
+    await expect(waiting).toBeVisible();
+    await waiting.getByRole('button', { name: 'Try again' }).tap();
+    await expect(waiting).toContainText('offline');
+    expect((await saved(page)).trail).toEqual(before.trail);
+  } finally {
+    await context.setOffline(false);
+  }
+  await expect(page.getByRole('dialog', { name: 'Scene paused' })).toHaveCount(0);
+  await expect(page.locator('.dialogue')).toContainText('Osric Vell', { timeout: 20000 });
+  await reach(page, '[data-choice=ask]');
+  await expect(page.locator('.speaker-name')).toHaveCount(1);
+  expect((await saved(page)).chapter).toBe('crypt');
+  expect(errors.length).toBeGreaterThan(0);
+  for (const message of errors) expect(message).toMatch(/^Failed to load resource: net::ERR_INTERNET_DISCONNECTED .*\/models\/.*\.glb$/);
+});

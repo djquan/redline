@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
+import { download } from './download';
 import type { BodyModel, Look } from '../rules/look';
 
 const loader = new GLTFLoader();
@@ -9,7 +10,7 @@ const cache = new Map<string, Promise<{ scene: THREE.Group; animations: THREE.An
 function load(path: string) {
   let p = cache.get(path);
   if (!p) {
-    p = loader.loadAsync(`${import.meta.env.BASE_URL}models/${path}.glb`).catch(error => {
+    p = download(() => loader.loadAsync(`${import.meta.env.BASE_URL}models/${path}.glb`)).catch(error => {
       cache.delete(path);
       throw error;
     });

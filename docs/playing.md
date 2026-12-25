@@ -119,6 +119,8 @@ The host makes lasting choices. Guests can suggest dialogue answers and control 
 
 ## Saves and notes
 
+If **Scene paused** appears during a download, reconnect and the game will retry automatically. Use **Try again** if the connection is back but the scene is still waiting. You can stay on the page.
+
 The game saves automatically in this browser, including decisions made during combat. Changing browsers, devices, hostnames or ports can put you in a different save. Keep using the same address to continue.
 
 - **Back up** with **Settings → Download a copy**. To move the game, open **Settings → Load a copy** at the destination. Check the hero and chapter, Last Train stop, party and Lost Property count in the preview. Choose **Replace save**. This replaces the whole local save. Download the old one first to keep both.

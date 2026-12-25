@@ -45,3 +45,10 @@ All six stamps appeared across 200 seeded chest draws. Each of the 21 returnable
 * At the reflecting pool try the star first. The boat points out the bell. Light the bell, leave and return. The lit lamp and the position of the boat should survive. Check the gull’s reflection, the punched pass and the empty bank when Denise takes over.
 * With no Pip in the party, present the pass. Nobody fights or dies, the wallet stays put and the Tollkeeper keeps the keys. At the Kettle, look for Hob’s new deliveries. On a different run, leave the boat to the wind and hand back Pip’s badge.
 * The two orders of pickup, a wrong lamp, a resumed crossing and the toll were played at 412 × 570 and 751 × 390. The portrait run uses reduced motion. A separate campaign test interrupts the story repeatedly and follows the pass into the epilogue.
+
+## Interrupted downloads
+
+One of 351 browser cases stalled. Chrome reported a network change while downloading a model and left the crypt waiting. Both altar decisions passed when repeated. Taking Chrome offline reproduced a second interruption while the title screen was still dressing the party.
+
+* Disconnect during the first title download. The game must show one pause notice. Reconnect and check for one party and an active menu. Three cold starts recovered in Chrome.
+* Disconnect after the title loads, tap Continue, dismiss with Escape and try again while offline. The chapter log must stay unchanged. Reconnect without reloading. The original speaker must finish loading and accept a choice exactly once.
