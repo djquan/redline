@@ -1,5 +1,6 @@
 import { invite } from '../../src/game/passengers';
-import { settle as settlePassage } from '../../src/game/aboard';
+import { fresh } from '../../src/game/saved';
+import { passageOf, settle as settlePassage } from '../../src/game/aboard';
 import { positions } from '../../src/game/formation';
 import { SCENES } from '../../src/world/scenes';
 import { DRILLS, drillPlan } from '../../src/game/drills';
@@ -156,6 +157,8 @@ for (const [name, [width, height]] of Object.entries(SCREENS)) {
       const go = bench.getByRole('button', { name: 'Go with 3' });
       await go.scrollIntoViewIfNeeded(); await go.tap();
       await talk.waitFor(ends);
+      await expect(talk).toContainText('Farragut North');
+      expect(await page.evaluate(() => window.redline.stage.world.getObjectByName('departures')?.userData.lines)).toEqual(['FARRAGUT NORTH']);
       expect(await page.evaluate(() => window.redline.heroes.map((c) => c.id))).toEqual(['you', 'brannoch', 'pip', 'ilyrene']);
       await page.getByRole('button', { name: 'The story so far' }).tap();
       await expect(page.locator('.story-so-far')).toContainText('Level 2');
@@ -540,6 +543,33 @@ test('a second swing at the same foe is one tap, and a third has to be asked for
 test.describe('protect saved progress on the cover screen', () => {
   test.use({ viewport: { width: 390, height: 660 } });
 
+  test('a transferred save identifies the story hero, the platform and the album before replacing anything', async ({ page }) => {
+    await open(page);
+    const before = await saved(page);
+    const run = board(PREMADES.slice(0, 4), 714);
+    invite(run, 'nightshift');
+    run.at = 0;
+    clear(run, run.riders.map(rider));
+    const told = tale(['pip']);
+    const copy = { ...fresh(), run, chapter: 'farragut', tale: told, trail: { tale: told, luck: [], entries: [] }, album: ['vest', 'boots'] };
+    await page.getByRole('button', { name: /^Settings/ }).tap();
+    await page.locator('input[type=file]').setInputFiles({
+      name: 'red-line-save.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(copy)),
+    });
+    const dialog = page.getByRole('dialog', { name: 'Replace your save?' });
+    await expect(dialog).toContainText('Tam Ashby');
+    await expect(dialog).toContainText('Farragut North');
+    await expect(dialog).toContainText('After Gallery Place, next stop 2 of 6');
+    await expect(dialog).toContainText('2 finds');
+    expect(await lost(page, 'dialog.import')).toEqual([]);
+    expect(await saved(page)).toEqual(before);
+    await dialog.getByRole('button', { name: 'Replace save' }).tap();
+    await expect(page.getByRole('button', { name: /^Continue/ })).toContainText('Farragut North');
+    await page.getByRole('button', { name: /^Last Train/ }).tap();
+    await expect(page.locator('.map .here')).toHaveText('Gallery Place');
+    await expect(page.locator('.passage')).toContainText('Rosa Peña');
+  });
+
   test('an import can be backed up, cancelled and confirmed by touch', async ({ page }) => {
     await open(page);
     await page.getByRole('button', { name: /^Settings/ }).tap();
@@ -650,6 +680,19 @@ test.describe('keeping edits and context on the cover', () => {
     await expect(recap).toContainText('Maren approves.');
     await expect(recap).toContainText('Warden Vane');
     await expect(recap.locator('[data-mate=maren]')).toHaveCount(1);
+    await recap.locator('.chapter-log summary').tap();
+    const log = recap.getByRole('list', { name: 'Earlier dialogue' });
+    await expect(log).toContainText('Copper Kettle');
+    const filter = recap.getByLabel('Show dialogue');
+    await filter.selectOption('choices');
+    await expect(log.locator('li')).toHaveCount(1);
+    await expect(log).toContainText('chair was taken');
+    await expect(log).not.toContainText('Copper Kettle');
+    await filter.selectOption('Maren Holt');
+    await expect(log).toContainText('Maren Holt');
+    await expect(log).not.toContainText('got a shield');
+    await filter.selectOption('all');
+    await expect(log).toContainText('Copper Kettle');
     await recap.getByRole('button', { name: 'Close' }).tap();
     await page.locator('.exit .jot').tap();
     await page.getByLabel('Your note').fill('The chair');
@@ -704,6 +747,34 @@ test.describe('solo encounters', () => {
     await expect(page.locator('.terms strong')).toHaveText(['Moderate', 'Moderate']);
     await expect(page.locator('.ticket .prize').first()).toContainText('vending machine');
   });
+});
+
+test('lost property and tickets show who can use a find before you commit', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 570 });
+  await open(page);
+  const run = board(PREMADES.slice(0, 4), 6300600);
+  await page.evaluate(r => {
+    const k = 'redline.save.v1', s = JSON.parse(localStorage.getItem(k)!);
+    localStorage.setItem(k, JSON.stringify({ ...s, run: r }));
+  }, run);
+  await page.reload();
+  await page.getByRole('button', { name: /^Last Train/ }).tap();
+  const gloves = page.locator('.passage [data-choice=gloves]');
+  await expect(gloves).toContainText('Brannoch');
+  await expect(gloves).not.toContainText('Maren');
+  await expect(page.locator('.passage [data-choice=boots]')).toContainText('Anyone');
+  await expect(page.locator('.passage .find-art')).toHaveCount(3);
+  expect(await page.evaluate(() => document.querySelector('.line-screen')!.scrollWidth <= innerWidth)).toBe(true);
+  await gloves.tap();
+  await expect(page.locator('.find')).toContainText('Night Nurse’s Gloves');
+  await expect(page.locator('.seat button:enabled')).toHaveCount(1);
+  const healer = page.locator('.seat', { hasText: 'Brannoch' });
+  await healer.getByRole('button', { name: 'Take it' }).tap();
+  await expect(healer.locator('.found')).toContainText('Night Nurse’s Gloves');
+  await expect(page.locator('.ticket .prize .wearers')).toHaveCount(1);
+  await page.setViewportSize({ width: 751, height: 390 });
+  await expect(page.locator('.ticket .prize .wearers')).toHaveText(/Anyone|Can use|Only/);
+  expect(await page.evaluate(() => document.querySelector('.line-screen')!.scrollWidth <= innerWidth)).toBe(true);
 });
 
 test.describe('an older ticket', () => {
@@ -821,6 +892,21 @@ test('narrow battle controls show all vitals and leave room for actions across r
 
 test.describe('the Night Window', () => {
   test.use({ viewport: { width: 412, height: 570 } });
+  const onCounter = (page: Page) => page.evaluate(() => window.redline.stage.world.getObjectByName('unclaimed-minute')?.visible);
+
+  test('taking the watch clears the counter, including on Continue', async ({ page }) => {
+    await openStory(page, 'window', tale([]));
+    await reach(page, '[data-choice=investigate]');
+    await page.locator('.marker', { hasText: 'Ring for service' }).tap();
+    expect(await onCounter(page)).toBe(true);
+    await reach(page, '[data-choice=pocket]');
+    await expect(page.locator('.dialogue')).toContainText('little screw');
+    expect(await onCounter(page)).toBe(false);
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+    await expect(page.locator('.dialogue')).toContainText('little screw');
+    expect(await onCounter(page)).toBe(false);
+  });
   test('find the clues, sign the claim and call M Street by touch', async ({ page }) => {
     test.setTimeout(120_000);
     await openStory(page, 'window', tale([]));
@@ -828,9 +914,21 @@ test.describe('the Night Window', () => {
     const tap = async (text: string) => talk.getByRole('button', { name: new RegExp(text) }).tap();
     await tap('Continue');
     await tap('Look around');
+    const props = await page.evaluate(() => {
+      const set = window.redline.stage.world;
+      return ['drawer-w', 'unclaimed-minute', 'suitcase', 'payphone'].filter(name => !!set.getObjectByName(name));
+    });
+    expect(props).toHaveLength(4);
     for (const [label, clue] of [['Red lunch tin', 'Two rings'], ['Blue telephone', '10¢'], ['Drawer W', 'DESCRIPTION']] as const) {
       await page.locator('.marker', { hasText: label }).tap();
       await expect(talk).toContainText(clue);
+      if (label === 'Blue telephone') {
+        await expect.poll(() => page.evaluate(() => {
+          const phone = window.redline.stage.world.getObjectByName('payphone')!;
+          const body = phone.children.find(o => 'material' in o);
+          return body && 'material' in body ? (body.material as { opacity: number }).opacity : 0;
+        })).toBeGreaterThan(0.95);
+      }
       await tap('Continue');
       await expect(page.locator('.marker', { hasText: label })).toHaveCount(0);
     }
@@ -844,6 +942,7 @@ test.describe('the Night Window', () => {
     await expect(talk).toContainText('part-time work');
     for (let i = 0; i < 3; i++) await tap('Continue');
     await expect(talk).toContainText('Carol Whitlock');
+    expect(await onCounter(page)).toBe(false);
   });
 
   test('Carol can take the children off M Street without a fight', async ({ page }) => {
@@ -893,6 +992,36 @@ test.describe('the Night Window', () => {
   });
 });
 
+test('Grukka leaves her shared gear behind without a bounty or random drop', async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.setViewportSize({ width: 751, height: 570 });
+  await openStory(page, 'street', tale(['grukka', 'maren', 'brannoch'], w => {
+    for (const f of ['seats', 'grukka-oath', 'maren-sum', 'brannoch-sum']) w.flag(f);
+    w.tale.level = 4;
+    w.tale.pack = [{ id: 'vest', source: 'Battle' }];
+    w.tale.equipped = { vest: 'grukka' };
+  }), 19, { challenge: 'easy', lessons: false });
+  await reach(page, '[data-choice=aside]');
+  await reach(page, '[data-choice=try]');
+  await page.locator('.end:visible').waitFor({ timeout: 30_000 });
+  const before = (await saved(page)).tale.silver;
+  await playFight(page);
+  const talk = page.locator('.dialogue:visible');
+  await expect(talk).toContainText('Grukka’s little hatchet');
+  await expect(talk).toContainText('Safety Vest returned to the pack');
+  await expect(talk).not.toContainText('Battle loot');
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(talk).toContainText('Grukka’s little hatchet');
+  await talk.locator('.next').tap();
+  await expect(talk).toContainText('Down the hill');
+  const { tale: after } = await saved(page);
+  expect(after.silver).toBe(before);
+  expect(after.equipped).toEqual({});
+  expect(after.pack?.map(f => f.id)).toEqual(['vest']);
+  expect(after.bonds.grukka.standing).toBe('dead');
+});
+
 test('a defeated hero can let their friends go alive and keep that choice after reload', async ({ page }) => {
   test.setTimeout(180_000);
   await page.setViewportSize({ width: 412, height: 570 });
@@ -909,6 +1038,7 @@ test('a defeated hero can let their friends go alive and keep that choice after 
     if (await talk.count()) await next();
     else { await page.locator('.end:visible').tap(); await page.waitForTimeout(400); }
   }
+  await expect(page.locator('.modal')).toContainText('continue without them');
   await page.getByRole('button', { name: 'Let them go alive' }).tap({ timeout: 10_000 });
   await expect(talk).toContainText('stand aside');
   await page.reload();
@@ -1044,14 +1174,33 @@ test('give the retirement card by touch, keep the Motorman alive and record the 
   await page.getByRole('button', { name: /^Last Train/ }).tap();
   const gear = page.getByRole('tab', { name: 'Gear' });
   await expect(gear).toHaveAttribute('title', 'Give the card');
+  for (const [width, height] of [[412, 570], [751, 390], [704, 850]] as const) {
+    await page.setViewportSize({ width, height });
+    await expect(page.locator('.train-due')).toBeVisible();
+    await expect.poll(() => page.evaluate(() => {
+      const box = (q: string) => document.querySelector(q)!.getBoundingClientRect();
+      return box('.party-rail').top >= box('.track').bottom &&
+        (box('.log').height === 0 || box('.log').top >= box('.party-rail').bottom);
+    })).toBe(true);
+  }
+  await page.getByRole('button', { name: 'Stop the Motorman or give him the card' }).tap();
   await gear.tap();
   await page.locator('[data-action=give-card]').tap();
   await page.getByRole('button', { name: 'The Motorman', exact: true }).tap();
   await expect(page.locator('.tip')).toContainText('He retires');
   await page.locator('.tip .go').tap();
   await expect(page.locator('.dialogue')).toContainText('forgotten');
-  for (let i = 0; i < 4; i++) await page.getByRole('button', { name: 'Continue' }).tap();
+  await expect(page.locator('.speaker-name')).toHaveText('The Motorman');
+  expect(await page.evaluate(() => window.redline.stage.world.getObjectByName('express-warning')?.visible)).toBe(false);
+  await page.getByRole('button', { name: 'Continue' }).tap();
+  await expect(page.locator('.dialogue')).toContainText('choir');
+  for (let i = 0; i < 2; i++) await page.getByRole('button', { name: 'Continue' }).tap();
+  await expect(page.locator('.dialogue')).toContainText('watches his train');
+  expect(await page.evaluate(() => window.redline.stage.units.has('foe-0'))).toBe(true);
+  await page.getByRole('button', { name: 'Continue' }).tap();
   await expect(page.locator('.modal')).toContainText('including the driver');
+  expect(await page.evaluate(() => window.redline.stage.units.has('foe-0'))).toBe(false);
+  expect(await page.evaluate(() => ['driver-cap', 'train-cars'].map(id => window.redline.stage.world.getObjectByName(id)?.visible))).toEqual([false, false]);
   await page.reload();
   await page.getByRole('button', { name: /^Last Train/ }).tap();
   await expect(page.locator('.logbook li')).toHaveCount(1);
@@ -1129,16 +1278,36 @@ test.describe('Dead Letters', () => {
       for (const key of ['minute-returned', 'night-mail', 'sent-knight', 'hands']) w.flag(key);
       for (const m of w.mates) w.regard(m, 4);
       w.bond('brannoch').heart = 'together';
+      if (!send) w.flag('crown');
     });
     await openStory(page, 'doors', start, 7, { largeText: true });
     await advance(page, 'Ask Rita');
+    await expect(page.locator('.speaker-name')).toHaveText('Rita Bell');
     await advance(page, 'Send me', false);
     const post = page.locator('[data-choice=post]');
     await expect(post).toContainText('Even Brannoch');
     await page.reload();
     await page.getByRole('button', { name: /^Continue/ }).tap();
     await expect(post).toBeVisible();
+    await expect(page.locator('.speaker-name')).toHaveText('Rita Bell');
     await page.locator(send ? '[data-choice=post]' : '[data-choice=stay-here]').tap();
+    await page.locator('.dialogue .next').tap();
+    await page.locator('.dialogue .next').tap();
+    await expect(page.locator('.speaker-name')).toHaveText('Denise Okafor');
+    const doorway = () => page.evaluate(() => {
+      const { world } = window.redline.stage;
+      return world.getObjectByName('doors-right')!.position.x - world.getObjectByName('doors-left')!.position.x;
+    });
+    expect(await doorway()).toBe(0);
+    for (let move = 0; move < 3; move++) await page.locator('.dialogue .next').tap();
+    await expect(page.locator('.dialogue')).toContainText('Doors opening');
+    expect(await doorway()).toBeGreaterThan(3);
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+    await expect(page.locator('.dialogue')).toContainText('Doors opening');
+    expect(await doorway()).toBeGreaterThan(3);
+    await reach(page, '.dialogue:has-text("Copper Kettle") .next');
+    expect(await page.evaluate(() => window.redline.stage.world.getObjectByName('little-crown')!.visible)).toBe(!send);
     await advance(page, 'Read your letter');
     const mail = page.locator('.depot article');
     await expect(mail).toContainText('To Tam Ashby');
@@ -1258,12 +1427,72 @@ for (const [route, reply, result] of [['countersign', 'send-on', 'five legs'], [
       }
       throw new Error(`Could not reach ${id}`);
     };
+    const yard = () => page.evaluate(() => {
+      const { world, units } = window.redline.stage;
+      return { gold: world.getObjectsByProperty('name', 'signal-gold').length,
+        green: world.getObjectsByProperty('name', 'signal-green').length,
+        people: [...units.keys()].filter(id => id.startsWith('extra-')).length };
+    });
+    await expect(talk).toContainText('GEORGETOWN');
+    const board = () => page.evaluate(() => {
+      const sign = window.redline.stage.world.getObjectByName('departures')!;
+      const p = window.redline.stage.project(sign.getWorldPosition(sign.position.clone()));
+      return { text: sign.userData.lines, visible: document.elementFromPoint(p.x, p.y)?.tagName };
+    });
+    await expect.poll(board).toMatchObject({ text: expect.arrayContaining(['GEORGETOWN', 'Eckington Yard']), visible: 'CANVAS' });
     await pick('yard');
+    await expect(talk).toContainText('NIGHT MAIL');
+    expect(await yard()).toEqual({ gold: 2, green: 0, people: 5 });
     await pick(route);
     if (reply) await pick(reply);
     await expect(talk).toContainText(result);
+    if (reply) expect(await yard()).toEqual({ gold: 0, green: 2, people: 5 });
+    if (reply === 'send-button') {
+      await reach(page, '.dialogue:has-text("One name has gone") .next');
+      await page.reload();
+      await page.getByRole('button', { name: /^Continue/ }).tap();
+      await expect(page.locator('[data-choice=bridge]')).toBeVisible();
+      expect((await board()).text).toContain('Tollgate Bridge');
+      expect((await board()).text).not.toContain('Eckington Yard');
+    }
   });
 }
+
+test('the same fire is visible on all three nights at the Siding', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 570 });
+  for (const chapter of ['siding', 'siding-2', 'siding-3']) {
+    await openStory(page, chapter, tale(['brannoch']));
+    await expect(page.locator('.dialogue:visible')).toContainText(/fire/i);
+    await expect.poll(() => page.evaluate(() => {
+      const { stage } = window.redline;
+      const hearth = stage.world.getObjectByName('camp-brazier');
+      if (!hearth?.getObjectByName('flame')) return false;
+      const { x, y } = stage.screenOf({ x: 9, y: 7 });
+      return document.elementFromPoint(x, y)?.tagName === 'CANVAS';
+    }), { timeout: 3500 }).toBe(true);
+    await reach(page, '.marker:has-text("Brannoch")');
+    if (chapter !== 'siding-2') await page.locator('.dialogue .next').tap();
+    await expect(page.locator('.speaker-name')).toContainText('Brannoch');
+  }
+});
+
+test('a friend who has walked out is absent from the farewell, even after reloading', async ({ page }) => {
+  await page.setViewportSize({ width: 704, height: 850 });
+  await openStory(page, 'siding-2', tale(['brannoch', 'maren'], w => w.regard('maren', -5)));
+  await page.locator('.dialogue .next').tap();
+  const check = async () => {
+    await expect(page.locator('.dialogue')).toContainText('Maren’s gone');
+    const campers = await page.evaluate(() => [...window.redline.stage.units.keys()]);
+    expect(campers).toContain('brannoch');
+    expect(campers).not.toContain('maren');
+  };
+  await check();
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await check();
+  await reach(page, '.marker:has-text("Brannoch")');
+  await expect(page.locator('.speaker-name')).toContainText('Brannoch');
+});
 
 test('all ten camp destinations stay clear of the menu while folding and the exit shows where you are walking', async ({ page }) => {
   test.setTimeout(110_000);
@@ -1430,10 +1659,49 @@ async function reach(page: Page, selector: string) {
 }
 
 test.describe('Last Fare at the Siding', () => {
+  test('browse without paying, resume at the taxi and buy exactly one personal keepsake', async ({ page }) => {
+    await page.setViewportSize({ width: 412, height: 570 });
+    await openStory(page, 'siding', tale(['pip'], w => w.earn(46)));
+    await reach(page, '.marker:has-text("horseless")');
+    await reach(page, '[data-choice=pay]');
+    await reach(page, '[data-choice=back]');
+    await expect(page.locator('[data-choice=pay]')).toContainText('46');
+    await reach(page, '[data-choice=pay]');
+    await reach(page, '.dialogue:has-text("back door") .next');
+    await expect(page.locator('[data-choice=vest]')).toBeVisible();
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+    await page.locator('[data-choice=vest]').tap();
+    await page.locator('.marker:visible').first().waitFor();
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+    await page.locator('.marker:visible').first().waitFor();
+    await page.locator('.open-pack').tap();
+    await expect(page.locator('.pack .head')).toContainText('21 silver');
+    await page.locator('.pack-views').getByText('Equipped').tap();
+    await expect(page.locator('.pack-items .pack-info')).toHaveCount(1);
+    await expect(page.locator('.pack-items')).toContainText('Safety Vest');
+    await expect(page.locator('.pack-items')).toContainText('Taxi');
+    await expect(page.locator('.pack-items')).toContainText('Always active');
+    await expect(page.locator('.pack-items')).toContainText('0/2 shared');
+    await page.locator('.pack [data-back]').tap();
+    await page.locator('.marker:has-text("Lie down")').tap();
+    await expect(page.locator('.dialogue')).toBeVisible();
+    const after = (await saved(page)).tale;
+    expect(after.silver).toBe(21);
+    expect(after.finds.you).toEqual(['vest']);
+    expect(after.deeds.filter(s => s.includes('Safety Vest'))).toHaveLength(1);
+  });
+
   test('lose a hand, try again and spend the winnings without leaving the cab', async ({ page }) => {
     await page.setViewportSize({ width: 412, height: 570 });
     await openStory(page, 'siding', tale(['maren', 'pip'], w => { w.earn(15); }));
     await reach(page, '.marker:has-text("horseless")');
+    await expect(page.locator('[data-choice=meter]')).toBeVisible();
+    await expect.poll(() => page.evaluate(() => {
+      const p = window.redline.stage.screenOf({ x: 18, y: 5 });
+      return document.elementFromPoint(p.x, p.y)?.tagName;
+    })).toBe('CANVAS');
     await reach(page, '[data-choice=meter]');
     await reach(page, '[data-choice=coin-1]');
     await expect(page.locator('.dialogue')).toContainText('cab plays 5');
@@ -1690,6 +1958,7 @@ test('Platform Zero is a third ticket and a greeting survives a reload on the co
   await next.tap();
   await next.tap();
   await expect(page.locator('.dialogue')).toContainText('The other Maren Holt');
+  await expect(page.locator('.speaker-name')).toHaveText('The other Maren Holt');
   await next.tap();
   const end = page.locator('.end:visible');
   await expect(end).toBeEnabled();
@@ -1752,6 +2021,42 @@ test('Change Places trades squares, survives reload and cannot be spent again', 
     }
     await expect(action).toHaveAttribute('aria-disabled', 'true');
     expect(await positions()).toEqual([b, a]);
+  }
+});
+
+test('off-screen foe names stay put when enemies line up on the same edge', async ({ page }) => {
+  await page.setViewportSize({ width: 1266, height: 940 });
+  await startFight(page);
+  const samples = await page.evaluate(async () => {
+    const { stage, battle } = window.redline, e = battle!.e;
+    // Two squares along the same isometric diagonal project to the same height.
+    const foes = e.enemies(e.active!);
+    stage.setInsets({ left: 0, right: 0, top: 0, bottom: 0 });
+    stage.hideRing(e.active!.id);
+    for (const foe of foes.slice(2)) stage.hideRing(foe.id);
+    const labels = foes.slice(0, 2).map((foe, i) => {
+      stage.place(foe.id, { x: 15 + i, y: 5 - i });
+      return stage.units.get(foe.id)!.pointer;
+    });
+    stage.look({ x: 4, y: 16 }, true);
+    await new Promise(r => setTimeout(r, 1100));
+    const frames: number[][] = [];
+    for (let i = 0; i < 32; i++) {
+      // The last fraction of a pixel of camera travel must not swap the nearest free slots.
+      stage.look({ x: 4 + i * 0.0005, y: 16 }, true);
+      await new Promise(requestAnimationFrame);
+      frames.push(labels.map(label => label.getBoundingClientRect().top));
+    }
+    return frames.slice(2);
+  });
+  expect(samples[0]).toHaveLength(2);
+  for (const [a, b] of samples) {
+    expect(Math.min(a!, b!)).toBeGreaterThan(0);
+    expect(Math.abs(a! - b!)).toBeGreaterThanOrEqual(44);
+  }
+  for (const i of [0, 1]) {
+    const positions = samples.map(frame => frame[i]!);
+    expect(Math.max(...positions) - Math.min(...positions)).toBeLessThanOrEqual(1);
   }
 });
 
@@ -2069,8 +2374,19 @@ test.describe('Below the Dial', () => {
     await tapThrough(page, '.marker:has-text("Lie down")');
     await tapThrough(page, '[data-choice=no]');
     await tapThrough(page, '.bench .primary');
+    await expect(page.locator('.dialogue')).toContainText('Back at the taxi');
+    await expect.poll(() => page.evaluate(() => {
+      const { stage } = window.redline;
+      const radio = stage.world.getObjectByName('taxi-radio');
+      if (!radio?.visible) return false;
+      const p = stage.project(radio.position.clone());
+      return document.elementFromPoint(p.x, p.y)?.tagName === 'CANVAS';
+    })).toBe(true);
     await tapThrough(page, '.marker:has-text("Open microphone")');
+    expect(await page.evaluate(() => window.redline.stage.world.getObjectByName('on-air')?.visible)).toBe(true);
     await expect(page.locator('[data-choice=match]')).toHaveCount(0);
+    await expect(page.locator('.speaker-name')).toHaveText('Lou Finch');
+    await expect(page.locator('.speaker-name')).toBeInViewport();
   }
 
   test('only an opened letter starts a return trip, and backing out preserves the current adventure', async ({ page }) => {
@@ -2108,12 +2424,19 @@ test.describe('Below the Dial', () => {
     expect(await lost(page, '.stage-overlay')).toEqual([]);
     await tapThrough(page, '.marker:has-text("Blue telephone")');
     await expect(page.locator('.dialogue')).toContainText('Two short flashes');
+    await expect(page.locator('.dialogue h2')).toContainText('on the phone');
+    await expect(page.locator('.speaker-name')).toHaveCount(0);
     await tapThrough(page, '.marker:has-text("Dispatch case")');
     await expect(page.locator('.dialogue')).toContainText('take the steps');
     await tapThrough(page, '.marker:has-text("Open microphone")');
     await page.locator('[data-choice=match]').tap();
     await page.reload();
     await page.getByRole('button', { name: /^Continue/ }).tap();
+    await page.getByRole('button', { name: 'The story so far' }).tap();
+    const log = page.getByRole('region', { name: 'Below the Dial' });
+    await expect(log).toContainText('Two short flashes');
+    await expect(log).toContainText('take the steps');
+    await page.getByRole('button', { name: 'Close', exact: true }).tap();
     await page.locator('[data-choice=guess-0]').tap();
     await tapThrough(page, '.marker:has-text("Open microphone")');
     await page.locator('[data-choice=match]').tap();
@@ -2122,10 +2445,34 @@ test.describe('Below the Dial', () => {
     await expect.poll(async () => (await saved(page)).tale.flags).toContain('radio-air');
   });
 
+  test('Lou and her name both fit between the story controls and a long choice', async ({ page }) => {
+    await visit(page);
+    for (const [width, height] of [[412, 570], [751, 390], [344, 882]] as const) {
+      await page.setViewportSize({ width, height });
+      await expect.poll(() => page.evaluate(() => {
+        const { stage } = window.redline;
+        const actor = stage.units.get('extra-0')!.actor;
+        const head = stage.project(actor.root.position.clone().setY(actor.height));
+        const name = document.querySelector('.speaker-name')!.getBoundingClientRect();
+        const panel = document.querySelector('.dialogue')!.getBoundingClientRect();
+        return name.bottom < head.y && head.y < panel.top &&
+          [name.left + 4, name.right - 4].every(x => document.elementFromPoint(x, name.top + name.height / 2)?.tagName === 'CANVAS');
+      })).toBe(true);
+    }
+  });
+
   test('a private call still introduces the caller and gives a keepsake', async ({ page }) => {
     await visit(page);
     await page.locator('[data-choice=private]').tap();
     await expect(page.locator('.dialogue')).toContainText('Vic, maintenance');
+    await page.locator('.dialogue .next').tap();
+    await expect(page.locator('.dialogue')).toContainText('Take the steps.');
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+    await expect(page.locator('.dialogue')).toContainText('PRIVATE');
+    expect(await page.evaluate(() => window.redline.stage.world.getObjectByName('on-air')?.visible)).toBe(false);
+    await page.locator('.dialogue .next').tap();
+    await expect(page.locator('.dialogue')).toContainText('breakfast');
     await tapThrough(page, '.dialogue:has-text("hear trouble") .next');
     await expect.poll(async () => (await saved(page)).tale.flags).toContain('radio-line');
     const { tale: end } = await saved(page);
@@ -2180,10 +2527,100 @@ test('call Crossfire, reload, then let Pip take the opposite angle on a folded s
   await expect.poll(() => page.evaluate(() => window.redline.battle?.line.credit)).toBe(true);
 });
 
+test.describe('named finds at Union Station', () => {
+  test.use({ viewport: { width: 412, height: 570 } });
+  for (const [seed, id, name, gift, answer] of [
+    [15, 'vest', 'Della Moss', 'Della’s Thermos', 'return'],
+    [1, 'maul', 'Frank Calder', 'Frank’s Spare Coil', 'keep'],
+    [3, 'token', 'Cleo Park', 'Cleo’s Compass', 'return'],
+  ] as const) {
+    test(`${name} recognizes the tag and remembers the ${answer} choice`, async ({ page }) => {
+      await open(page, 7, { largeText: true });
+      const run = board(PREMADES.slice(0, 4), seed);
+      const resume = async (ride?: typeof run) => {
+        if (ride) await page.evaluate(run => {
+          const key = 'redline.save.v1', save = JSON.parse(localStorage.getItem(key)!);
+          localStorage.setItem(key, JSON.stringify({ ...save, run }));
+        }, ride);
+        await page.reload();
+        await page.getByRole('button', { name: /^Last Train/ }).tap();
+      };
+      await resume(run);
+      const tagged = page.locator('.claim', { has: page.locator('.name-tag') });
+      await expect(tagged).toHaveAttribute('data-choice', id);
+      await expect(tagged).toContainText(name);
+      await tagged.tap();
+      await page.locator('.seat button:enabled').first().tap();
+      await expect(page.locator('.claim-note')).toContainText('Union Station');
+      const underway: typeof run = await page.evaluate(() => JSON.parse(localStorage.getItem('redline.save.v1')!).run);
+      for (let i = 0; i < 2; i++) {
+        underway.at = 0;
+        clear(underway, underway.riders.map(rider));
+        underway.aboard = null;
+      }
+      await resume(underway);
+      const offer = page.locator('.exchange');
+      await expect(offer).toContainText(name);
+      await expect(offer).toContainText(gift);
+      if (id === 'vest') await expect(offer).toContainText('27/27 → 21/21 HP');
+      await expect(offer.locator('.find-art')).toHaveCount(2);
+      const tickets = await page.locator('.tickets button').allTextContents();
+      expect(tickets).toHaveLength(3);
+      for (const width of [412, 751]) {
+        await page.setViewportSize({ width, height: width === 412 ? 570 : 390 });
+        expect(await offer.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+      }
+      await page.locator('[data-claim=' + answer + ']').tap();
+      const status = offer.getByRole('status');
+      await expect(status).toContainText(answer === 'return' ? gift : 'kept');
+      const message = await status.innerText();
+      await resume();
+      await expect(status).toHaveText(message);
+      await expect(offer.locator('button')).toHaveCount(0);
+      await expect(page.locator('.tickets button')).toHaveText(tickets);
+      await page.getByRole('button', { name: 'Give up' }).tap();
+      await page.locator('[data-answer=go]').tap();
+      await page.getByRole('button', { name: /^Last Train/ }).tap();
+      await expect(page.locator('.logbook .souvenir')).toContainText(name);
+      await page.locator('[data-rebook="0"]').tap();
+      await expect(tagged).toHaveAttribute('data-choice', id);
+      await expect(page.locator('.exchange')).toHaveCount(0);
+    });
+  }
+});
+
 test.describe('travelling companions', () => {
   test.use({ viewport: { width: 412, height: 570 } });
 
-  for (const [id, name] of [['pigeon', 'Ida and Sixpence'], ['corner', 'Mae Quick'], ['supper', 'Tomas Vale']]) {
+  test('a supper conversation previews full pockets and reports the actual recovery once', async ({ page }) => {
+    const run = board(PREMADES.slice(0, 4), 812);
+    invite(run, 'supper');
+    run.at = 0;
+    clear(run, run.riders.map(rider));
+    run.riders.forEach(r => { r.state.heroPoints = 3; });
+    run.riders[1]!.state.hp! -= 2;
+    await open(page);
+    await page.evaluate(run => {
+      const key = 'redline.save.v1', save = JSON.parse(localStorage.getItem(key)!);
+      localStorage.setItem(key, JSON.stringify({ ...save, run }));
+    }, run);
+    const resume = async () => {
+      await page.reload();
+      await page.getByRole('button', { name: /^Last Train/ }).tap();
+    };
+    await resume();
+    await expect(page.locator('[data-choice=left]')).toContainText('Everyone already has 3 Hero Points');
+    await expect(page.locator('[data-choice=right]')).toContainText('Pip Underlark recovers 2 HP');
+    await page.locator('[data-choice=right]').tap();
+    const gains = page.locator('.passage .gains');
+    await expect(gains).toHaveText('Pip Underlark recovered 2 HP.');
+    await resume();
+    await expect(gains).toHaveText('Pip Underlark recovered 2 HP.');
+    await page.getByRole('button', { name: 'Carry on' }).tap();
+    await expect(page.locator('.seatmate')).toContainText('1 of 3 conversations');
+  });
+
+  for (const [id, name] of [['pigeon', 'Ida and Sixpence'], ['corner', 'Mae Quick'], ['supper', 'Tomas Vale'], ['nightshift', 'Rosa Peña']]) {
     test(`give up the first find for ${name} and keep the same tickets across a reload`, async ({ page }) => {
       await open(page, 33, { largeText: true });
       const line = page.getByRole('button', { name: /^Last Train/ });
@@ -2200,6 +2637,71 @@ test.describe('travelling companions', () => {
       await line.tap();
       await expect(page.locator('.seatmate')).toContainText('0 of 3 conversations');
       await expect(page.locator('.ticket')).toHaveText(before);
+      expect(await page.locator('.line-screen').evaluate(x => x.scrollWidth <= x.clientWidth)).toBe(true);
+    });
+  }
+
+  for (const [width, height] of [[412, 570], [751, 390]] as const) {
+    test(`a finished ride opens a second story and remembers the first one at ${width}`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await open(page, 273, { largeText: true });
+      const original = board(PREMADES.slice(0, 4), 87);
+      invite(original, 'supper');
+      for (let stop = 0; stop < 6; stop++) {
+        original.at = 0;
+        clear(original, original.riders.map(rider));
+        if (original.found) give(original, null);
+        if (original.aboard) {
+          settlePassage(original, 'right');
+          original.aboard = null;
+          if (original.found) give(original, 0);
+        }
+      }
+      const resume = async () => {
+        await page.reload();
+        await page.getByRole('button', { name: /^Last Train/ }).tap();
+      };
+      await page.evaluate(ride => {
+        const k = 'redline.save.v1';
+        localStorage.setItem(k, JSON.stringify({ ...JSON.parse(localStorage.getItem(k)!), rides: [ride] }));
+      }, entry(original, '2026-12-25'));
+      await resume();
+      await page.getByRole('button', { name: 'Tonight’s train' }).tap();
+      await page.locator('.companions summary').tap();
+      await expect(page.locator('[data-sequel]')).toHaveCount(0);
+      await page.getByRole('button', { name: 'Any train' }).tap();
+      await page.locator('.companions summary').tap();
+      const next = page.locator('[data-sequel=supper]');
+      await expect(next).toContainText('A Table for One');
+      await expect(page.locator('[data-card=supper]')).toContainText('extra stop for seconds');
+      await next.tap();
+      await resume();
+      await expect(page.locator('.seatmate')).toContainText('A Table for One');
+      const run: typeof original = await page.evaluate(() => JSON.parse(localStorage.getItem('redline.save.v1')!).run);
+      expect(run.passenger?.previous).toEqual([1, 1, 1]);
+      for (let stop = 0; stop < 3; stop++) {
+        run.at = 0;
+        clear(run, run.riders.map(rider));
+        if (run.found) give(run, null);
+        if (!stop) { settlePassage(run, 'left'); run.aboard = null; }
+      }
+      await page.evaluate(run => {
+        const k = 'redline.save.v1';
+        localStorage.setItem(k, JSON.stringify({ ...JSON.parse(localStorage.getItem(k)!), run }));
+      }, run);
+      await resume();
+      await expect(page.locator('.map [aria-current]')).toHaveText('Union Station');
+      await page.locator('.passage .conversation-book summary').tap();
+      await expect(page.locator('.conversation-book')).toContainText('sunrise');
+      await page.locator('[data-choice=right]').tap();
+      await expect(page.locator('.gains')).toContainText('Everyone received 1 potion');
+      await resume();
+      await expect(page.locator('.told')).toContainText('coffee cups');
+      await page.getByRole('button', { name: 'Carry on' }).tap();
+      await expect(page.locator('.map [aria-current]')).toHaveText('Rhode Island Avenue');
+      await page.locator('.seatmate .conversation-book summary').tap();
+      await expect(page.locator('.conversation-book')).toContainText('Union Station');
+      await expect(page.locator('.conversation-book')).toContainText('coffee cups');
       expect(await page.locator('.line-screen').evaluate(x => x.scrollWidth <= x.clientWidth)).toBe(true);
     });
   }
@@ -2230,6 +2732,7 @@ test.describe('travelling companions', () => {
     await expect(page.locator('.told')).toContainText('a potato');
     await page.getByRole('button', { name: 'Carry on' }).tap();
     await expect(page.locator('.find')).toContainText('Tomas’s Lunch Tin');
+    await expect(page.locator('.map [aria-current]')).toHaveText('Union Station');
     await page.locator('.seat button').first().tap();
     await expect(page.locator('.seatmate')).toContainText('2 of 3');
     await page.getByRole('button', { name: 'Give up' }).tap();
@@ -2246,6 +2749,40 @@ test.describe('travelling companions', () => {
       const { run } = JSON.parse(localStorage.getItem('redline.save.v1')!);
       return [run.seed, run.challenge, run.cleared, run.riders[0].boons];
     })).toEqual([812, 'hard', 0, []]);
+  });
+
+  test('lend an action over the radio and keep the pending call through a reload', async ({ page }) => {
+    await open(page, 7, { lessons: false });
+    const t = new Timeline({
+      scene: 'metro', time: 'night', seed: 1,
+      party: ['grukka', 'pip'].map((id, i) => ({ build: PREMADES.find(b => b.id === id)!, at: { x: 3 + i, y: 7 }, boons: i ? [] : ['radio'] })),
+      foes: [{ id: 'wolf', at: { x: 21, y: 7 } }],
+    });
+    await page.evaluate(f => {
+      const k = 'redline.save.v1', s = JSON.parse(localStorage.getItem(k)!);
+      localStorage.setItem(k, JSON.stringify({ ...s, fights: { sandbox: f } }));
+    }, t.save());
+    const resume = async () => {
+      await page.reload();
+      await page.getByRole('button', { name: /Back to the fight/ }).tap();
+      await page.getByRole('tab', { name: 'Gear' }).tap();
+    };
+    await resume();
+    const radio = page.locator('[data-action=call-ahead]');
+    await radio.tap();
+    await page.locator('.party-rail .hero', { hasText: 'Pip' }).tap();
+    await expect(page.locator('.tip')).toContainText('+1 action next turn');
+    await page.locator('.tip .go').tap();
+    await expect(radio).toHaveAttribute('aria-disabled', 'true');
+    await resume();
+    await expect(radio).toHaveAttribute('aria-disabled', 'true');
+    const turn = () => page.evaluate(() => {
+      const e = window.redline.battle!.e;
+      return { active: e.active?.id, actions: e.active?.turn.actions, waiting: e.get('pip').effects.some(x => x.id === 'encore') };
+    });
+    expect(await turn()).toEqual({ active: 'grukka', actions: 2, waiting: true });
+    await page.locator('.end:visible').tap();
+    await expect.poll(turn).toEqual({ active: 'pip', actions: 4, waiting: false });
   });
 
   test('pass a hot supper to an injured friend, then reload without refilling it', async ({ page }) => {
@@ -2287,7 +2824,8 @@ test('divert the express by touch, check for friendly fire and keep the new trac
   const resume = async () => {
     await page.reload();
     await page.getByRole('button', { name: /Back to the fight/ }).tap();
-    await expect(page.locator('.whose')).toContainText('Brannoch');
+    // On the first restore the Motorman finishes his turn before the action bar appears.
+    await expect(page.locator('.whose')).toContainText('Brannoch', { timeout: 15_000 });
   };
   await resume();
   const gear = page.getByRole('tab', { name: 'Gear' }), points = page.locator('[data-action=switch-track]');
@@ -2337,6 +2875,35 @@ test('divert the express by touch, check for friendly fire and keep the new trac
 
 test.describe('Bell Street', () => {
   test.use({ viewport: { width: 412, height: 570 } });
+  test('tap the trunk lid, resume inside it and carry the Bell Street key back to camp', async ({ page }) => {
+    await openStory(page, 'siding', tale(['pip', 'brannoch', 'grukka', 'maren']));
+    await page.locator('.dialogue:has-text("brazier") .next').tap();
+    await expect(page.locator('.marker:has-text("Your trunk")')).toBeVisible();
+    const tap = await page.evaluate(async () => {
+      const { stage } = window.redline;
+      stage.look({ x: 3, y: 10 }, true);
+      await stage.wait(2);
+      const lid = stage.world.getObjectByName('chest_lid')!;
+      return stage.project(lid.localToWorld(lid.position.clone().set(0, 0.18, 0.52)));
+    });
+    await page.touchscreen.tap(tap.x, tap.y);
+    const lid = () => page.evaluate(() => window.redline.stage.world.getObjectByName('chest_lid')!.rotation.x);
+    await expect(page.locator('.dialogue')).toContainText('brass key');
+    expect(await lid()).toBeLessThan(-1);
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+    await expect(page.locator('.dialogue')).toContainText('brass key');
+    expect(await lid()).toBeLessThan(-1);
+    await reach(page, '[data-choice=lodger]');
+    await reach(page, '.dialogue:has-text("thumbprint") .next');
+    await expect(page.locator('.marker:has-text("Lie down")')).toBeVisible();
+    expect(await lid()).toBe(0);
+    await page.getByRole('button', { name: 'Pack', exact: true }).tap();
+    await expect(page.locator('.pack-items')).toContainText('Bell Street key');
+    await expect(page.locator('.pack-items')).toContainText('small bed');
+    expect((await saved(page)).tale.silver).toBe(0);
+  });
+
   for (const [origin, bill, door] of [['partner', 'paid', 'front'], ['lodger', 'favor', 'back-stair'], ['thief', 'table', 'front']] as const) {
     test(`the ${origin} can answer Bess by touch, settle with ${bill} and keep one key`, async ({ page }) => {
       test.setTimeout(90_000);
@@ -2504,8 +3071,11 @@ test('practice a lost Last Train fight without replacing another save or changin
     for (let i = 0; i < 30; i++) {
       await page.locator('.end:visible,.dialogue:visible .next,.modal:visible').first().waitFor();
       if (await page.locator('.modal:visible').count()) return;
-      if (await next.count()) await next.tap();
-      else await end.tap();
+      if (await next.count()) {
+        await expect(page.locator('.speaker-name')).toHaveText('The Motorman');
+        expect(await page.evaluate(() => [...window.redline.stage.units.values()].some(u => u.ring.visible))).toBe(false);
+        await next.tap();
+      } else await end.tap();
     }
     throw new Error('The driver never reached the rider');
   }
@@ -2561,6 +3131,43 @@ test('changing direction lets companions already in place stop running', async (
   expect(moods.stopped).toEqual(['idle', 'idle', 'idle', 'idle']);
 });
 
+for (const answer of ['read', 'not']) test(`three people wait by the altar, survive Continue and remember the decision (${answer})`, async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 412, height: 570 });
+  await openStory(page, 'crypt', tale(['maren']));
+  await reach(page, '[data-choice=ask]');
+  await reach(page, '[data-choice=help]');
+  await reach(page, '.dialogue:has-text("I’m Ede") .next');
+  await expect(page.locator('.speaker-name')).toHaveText('Ede');
+  await page.locator('.dialogue .next').tap();
+  const choice = page.locator('[data-choice=' + answer + ']');
+  await expect(choice).toBeVisible();
+  const count = () => page.evaluate(() => {
+    const stage = window.redline.stage;
+    const top = document.querySelector('.dialogue')!.getBoundingClientRect().top;
+    return ['Tomas', 'Ede', 'Lisbet'].filter(name => {
+      const unit = stage.units.get('extra-' + name);
+      if (!unit?.actor.root.visible) return false;
+      const p = unit.actor.root.position.clone();
+      p.y += unit.actor.height * 0.6;
+      const { x, y } = stage.project(p);
+      return x > 8 && x < innerWidth - 8 && y > 48 && y < top;
+    }).length;
+  });
+  await expect.poll(count).toBe(3);
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(choice).toBeVisible();
+  await expect.poll(count).toBe(3);
+  await choice.tap();
+  await page.locator('.dialogue .next').tap();
+  await expect.poll(count).toBe(0);
+  const read = answer === 'read';
+  await openStory(page, 'doors', tale([], w => w.flag(read ? 'names-read' : 'names-spared')));
+  if (!read) await reach(page, '[data-choice=sit]');
+  await reach(page, read ? '.dialogue:has-text("You said our names together") .next' : '.dialogue:has-text("all three on one tab") .next');
+});
+
 test('the Conductor encounter explains the stakes and identifies the target on a folded screen', async ({ page }) => {
   await page.setViewportSize({ width: 412, height: 570 });
   await openStory(page, 'crypt');
@@ -2575,6 +3182,107 @@ test('the Conductor encounter explains the stakes and identifies the target on a
     return Math.abs(label.x + label.width / 2 - innerWidth / 2) < 2 && label.top > document.querySelector('.log')!.getBoundingClientRect().bottom;
   })).toBe(true);
   expect(await lost(page, '.goal')).toEqual([]);
+});
+
+test('a hero can equip, transfer and stow a find, inspect the sheet and resume with gear', async ({ page }) => {
+  await page.setViewportSize({ width: 344, height: 882 });
+  await openStory(page, 'thornwood', tale(['maren'], w => {
+    w.tale.pack = [{ id: 'vest', source: 'Battle' }, { id: 'badge', source: 'Thornwood chest' }];
+  }));
+  const openPack = page.getByRole('button', { name: 'Pack', exact: true });
+  await openPack.tap();
+  const panel = page.getByRole('dialog', { name: 'Party inventory' });
+  const click = (name: string) => panel.getByRole('button', { name, exact: true }).tap();
+  await click('Equip Safety Vest');
+  await click('Equipped');
+  await expect(panel.locator('[data-find=vest]')).toBeVisible();
+  await expect(panel.locator('[data-find=badge]')).toHaveCount(0);
+  await click('Gear');
+  await expect(panel.locator('.pack-items')).toContainText('Supplies for each fight');
+  await click('All');
+  await click('Character sheet');
+  await expect(panel.locator('.pack-profile')).toContainText('Safety Vest');
+  await click('Maren Holt');
+  await click('Inventory');
+  await click('Transfer Safety Vest');
+  await expect(panel.locator('[data-find=vest]')).toContainText('Equipped · Maren Holt');
+  await click('Close');
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await openPack.tap();
+  await expect(panel.locator('[data-find=vest]')).toContainText('Equipped · Maren Holt');
+  await click('Maren Holt');
+  await click('Stow Safety Vest');
+  await expect(panel.locator('[data-find=vest]')).toContainText('In the pack');
+  for (const [width, height] of [[344, 882], [751, 390], [933, 610], [1266, 730]] as const) {
+    await page.setViewportSize({ width, height });
+    expect(await panel.evaluate(p => [...p.querySelectorAll('.panel, .pack-body, section')].every(s => s.scrollWidth <= s.clientWidth + 1))).toBe(true);
+    await expect(panel.getByRole('button', { name: 'Close' })).toBeInViewport();
+  }
+  await click('Close');
+});
+
+for (const [chapter, id, name] of [['thornwood', 'fizzwick', 'Dreg, take it OUT'], ['crypt', 'ilyrene', 'It’s WHEE-ton']] as const) {
+  test(`${chapter} shows the speaker on the map before the first choice`, async ({ page }) => {
+    await page.setViewportSize({ width: 412, height: 740 });
+    await openStory(page, chapter);
+    const dialogue = page.locator('.dialogue:visible');
+    for (let i = 0; i < 6; i++) {
+      await dialogue.waitFor();
+      if ((await dialogue.innerText()).includes(name)) break;
+      await dialogue.locator('.next').tap();
+    }
+    await expect(dialogue).toContainText(name);
+    await expect.poll(() => page.evaluate(id => {
+      const stage = window.redline.stage, unit = stage.units.get(id);
+      if (!unit || !unit.actor.root.visible || !unit.plate.hidden) return false;
+      const p = stage.project(stage.middle(id));
+      return p.x > 40 && p.x < innerWidth - 40 && p.y > 60 && p.y < document.querySelector('.dialogue')!.getBoundingClientRect().top;
+    }, id)).toBe(true);
+  });
+}
+
+test('the crypt fare chest opens once and its slip matches Drawer W at the Night Window', async ({ page }) => {
+  test.setTimeout(170_000);
+  await page.setViewportSize({ width: 704, height: 850 });
+  await openStory(page, 'crypt', tale(['maren', 'brannoch']), 7, { challenge: 'easy', lessons: false });
+  await reach(page, '[data-choice=fight]');
+  await reach(page, '.dialogue:has-text("Mind the lamp oil") .next');
+  await page.locator('.end:visible').waitFor({ timeout: 30_000 });
+  await playFight(page);
+  await reach(page, '.dialogue:has-text("The far wall opens") .next');
+  const cryptOpen = () => page.evaluate(() => {
+    const wall = window.redline.stage.world;
+    return wall.getObjectByName('crypt-gap')?.visible && wall.getObjectByName('crypt-right')!.position.x > 2.8;
+  });
+  expect(await cryptOpen()).toBe(true);
+  expect(await page.evaluate(() => [...window.redline.stage.units].some(([id, u]) => id.startsWith('foe-') && u.ring.visible))).toBe(false);
+  await reach(page, '.marker:has-text("Open fare chest")');
+  await expect(page.locator('.dialogue')).toContainText('Drawer W');
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.dialogue')).toContainText('Drawer W');
+  expect(await cryptOpen()).toBe(true);
+  expect(await page.evaluate(() => window.redline.stage.world.getObjectByName('chest_gold_lid')?.rotation.x)).toBeLessThan(-1);
+  await page.locator('.dialogue .next').tap();
+  await expect(page.locator('.marker')).toHaveCount(1);
+  const after = await saved(page);
+  const fight = after.trail.entries.find(e => e.k === 'fight')!;
+  expect(fight.loot?.chest).toBeTruthy();
+  expect(after.tale.pack?.filter(f => f.source === 'Crypt chest').map(f => f.id)).toEqual([fight.loot!.chest]);
+  await page.locator('.open-pack').tap();
+  await expect(page.locator('.pack-items')).toContainText('Crypt chest');
+  await expect(page.locator('.story-items')).toContainText('Drawer W');
+  await page.locator('.pack [data-back]').tap();
+  await page.locator('.marker:has-text("Through the doors")').tap();
+  await expect.poll(async () => (await saved(page)).chapter, { timeout: 15_000 }).toBe('siding');
+  const carried = (await saved(page)).tale;
+  await openStory(page, 'window', carried);
+  await reach(page, '[data-choice=investigate]');
+  await reach(page, '.marker:has-text("Drawer W")');
+  await expect(page.locator('.dialogue')).toContainText('torn edge');
+  await page.locator('.open-pack').tap();
+  await expect(page.locator('.story-items')).toContainText('Carol Whitlock');
 });
 
 test('Thornwood spoils and the chest survive Continue without paying twice', async ({ page }) => {
@@ -2602,10 +3310,20 @@ test('Thornwood spoils and the chest survive Continue without paying twice', asy
   expect(fight.defeated).toBeGreaterThan(0);
   expect(after.silver).toBe(3 * fight.defeated!);
   expect(after.finds.you).toEqual(['boots']);
+  expect(after.pack?.filter(f => f.source === 'Battle').map(f => f.id)).toEqual(fight.loot!.drops);
+  expect(after.pack?.filter(f => f.source === 'Thornwood chest').map(f => f.id)).toEqual([fight.loot!.chest]);
+  expect(after.pack!.length).toBeGreaterThanOrEqual(2);
   await page.reload();
   await page.getByRole('button', { name: /^Continue/ }).tap();
   await expect(down).toBeVisible({ timeout: 20000 });
   await expect(chest).toHaveCount(0);
+  expect((await saved(page)).tale.pack).toEqual(after.pack);
+  await page.locator('.open-pack').tap();
+  await expect(page.locator('.pack-items')).toContainText('Thornwood Ruin');
+  await page.locator('.pack').getByRole('button', { name: 'Story', exact: true }).tap();
+  await expect(page.locator('.story-items')).toContainText('If the bell rings twice, run.');
+  await expect(page.locator('.pack-item')).toHaveCount(0);
+  await page.locator('.pack [data-back]').tap();
   expect(await page.evaluate(() => window.redline.stage.world.getObjectByName('chest_lid')!.rotation.x)).toBeLessThan(-1);
   await down.tap();
   await expect.poll(async () => (await saved(page)).chapter).toBe('crypt');
@@ -2719,4 +3437,848 @@ test('@cloud a private invitation works by touch, only the host can close it, an
   await page.getByRole('button', { name: 'Main menu' }).tap();
   await page.getByRole('button', { name: /^Begin the story/ }).tap();
   await expect(page.locator('.member[data-hero]').first()).toBeVisible();
+});
+
+test('Denise stays at the gate through the briefing, a saved fight and the rescue', async ({ page }) => {
+  test.setTimeout(300_000);
+  await page.setViewportSize({ width: 704, height: 850 });
+  await openStory(page, 'farragut', tale(['maren', 'brannoch', 'pip'], w => w.grow({})), 7, { challenge: 'easy', lessons: false });
+  await reach(page, '.marker:has-text("woman with a radio")');
+  await expect(page.locator('.dialogue h2')).toHaveText('Denise Okafor');
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.dialogue h2')).toHaveText('Denise Okafor', { timeout: 30_000 });
+  await expect(page.locator('.speaker-name')).toHaveText('Denise Okafor');
+  await reach(page, '[data-choice=yes]');
+  await reach(page, '.dialogue:has-text("six rounds") .next');
+  const goal = page.locator('.goal button');
+  const atGate = async () => {
+    await expect(page.locator('.end:visible')).toBeVisible({ timeout: 60_000 });
+    await expect(goal).toContainText('Denise');
+    await goal.tap();
+    await settled(page);
+    await expect(page.locator('.target-name')).toHaveText('Denise Okafor');
+    await expect(page.locator('.target-name')).toBeInViewport();
+    return page.evaluate(() => {
+      const { stage, battle } = window.redline;
+      const guard = battle!.e.creatures.find(c => c.name === 'Denise Okafor')!;
+      const p = stage.screenOf(guard.pos);
+      return { at: guard.pos, onMap: stage.units.has(guard.id), visible: document.elementFromPoint(p.x, p.y)?.tagName, guest: guard.guest };
+    });
+  };
+  const gate = () => page.evaluate(() => window.redline.stage.world.getObjectByName('gate-arm')!.rotation.z);
+  const before = await atGate();
+  expect(await gate()).toBe(0);
+  await page.evaluate(() => window.redline.stage.look({ x: 23, y: 2 }, true));
+  const backToGate = page.locator('.pointer.leader');
+  await expect(backToGate).toBeVisible();
+  await expect(backToGate).toHaveAccessibleName(/Denise/);
+  await backToGate.tap();
+  await expect(backToGate).toBeHidden();
+  await expect(page.locator('.target-name')).toBeInViewport();
+  expect(before).toMatchObject({ guest: true, visible: 'CANVAS', onMap: true });
+  expect(Math.max(Math.abs(before.at.x - 5), Math.abs(before.at.y - 10))).toBe(1);
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  expect(await atGate()).toEqual(before);
+  await playFight(page);
+  await expect(page.locator('.speaker-name')).toHaveText('Denise Okafor');
+  await expect(page.locator('.dialogue')).toContainText('Gate’s up');
+  expect(await gate()).toBeCloseTo(Math.PI / 2);
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.dialogue')).toContainText('Gate’s up', { timeout: 30_000 });
+  expect(await gate()).toBeCloseTo(Math.PI / 2);
+  await page.locator('.dialogue .next').tap();
+  await page.locator('.dialogue .next').tap();
+  await expect(page.locator('.speaker-name')).toHaveText('Ray Castellano');
+  await page.locator('[data-choice=leave]').tap();
+  await page.locator('.dialogue .next').tap();
+  await page.locator('.dialogue .next').tap();
+  await expect(page.locator('.speaker-name')).toHaveText('Denise Okafor');
+});
+
+test('Thornwood glass is in the pack and Denise identifies the message without spoiling it first', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 570 });
+  await openStory(page, 'farragut', tale(['maren', 'brannoch', 'grukka', 'pip', 'fizzwick', 'ilyrene'], w => w.flag('phone')));
+  const pack = page.getByRole('button', { name: 'Pack', exact: true });
+  const items = page.locator('.story-items');
+  const close = page.locator('.pack [data-back]');
+  await pack.tap();
+  await expect(items).toContainText('Black glass from Thornwood');
+  await expect(items).not.toContainText('Marcus');
+  expect(await page.locator('.pack .panel').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await close.tap();
+  await reach(page, '.marker:has-text("woman with a radio")');
+  await reach(page, '[data-choice=phone]');
+  await expect(page.locator('.dialogue')).toContainText('She reads the glass');
+  await pack.tap();
+  await expect(items).not.toContainText('Marcus');
+  await close.tap();
+  await page.locator('.dialogue .next').tap();
+  await expect(page.locator('.dialogue')).toContainText('Marcus');
+  await pack.tap();
+  await expect(items).toContainText('Denise’s phone');
+  await expect(items).toContainText('Marcus');
+  await close.tap();
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await pack.tap();
+  await expect(items).toContainText('Marcus');
+});
+
+test('the Tollkeeper pins the badge on you and the Motorman takes it in exchange for safe passage', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 740 });
+  await openStory(page, 'mall', tale(['pip'], w => w.regard('pip', 2)));
+  await reach(page, '.marker:has-text("Denise")');
+  await reach(page, '[data-choice=so]');
+  await reach(page, '[data-choice=badge]');
+  await reach(page, '.dialogue:has-text("ring of keys") .next');
+  await expect(page.locator('.speaker-name')).toHaveText('Denise Okafor');
+  expect(await page.evaluate(() => window.redline.stage.units.has('foe-0'))).toBe(false);
+  const received = (await saved(page)).tale;
+  await openStory(page, 'last-train', received);
+  await page.locator('.open-pack').tap();
+  await expect(page.locator('.story-items')).toContainText('Tin relief badge');
+  await expect(page.locator('.story-items')).toContainText('The Tollkeeper’s keys');
+  await page.locator('.pack [data-back]').tap();
+  await reach(page, '[data-choice=badge]');
+  await expect(page.locator('.dialogue')).toContainText('to see if it comes off');
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await page.locator('.open-pack').tap();
+  await expect(page.locator('.story-items')).not.toContainText('Tin relief badge');
+  await expect(page.locator('.story-items')).toContainText('The Tollkeeper’s keys');
+  await page.locator('.pack [data-back]').tap();
+  await reach(page, '.dialogue:has-text("They’ve stopped shaking") .next');
+  await expect(page.locator('.speaker-name')).toHaveText('The Motorman');
+  const platform = await page.evaluate(() => [...window.redline.stage.units.keys()]);
+  expect(platform).toEqual(expect.arrayContaining(['extra-driver', 'extra-violet']));
+  expect(platform).not.toContain('foe-0');
+  await reach(page, '.marker:has-text("Step aboard")');
+  await expect.poll(async () => (await saved(page)).chapter).toBe('doors');
+});
+
+test('Farragut volunteers leave only after their names are read and the Reeds meet on board', async ({ page }) => {
+  await page.setViewportSize({ width: 704, height: 850 });
+  await openStory(page, 'last-train', tale([], w => { w.flag('cause'); w.flag('denise-owes'); w.board(5); }), 7, { pace: 5 });
+  const platform = () => page.evaluate(() => {
+    const stage = window.redline.stage, cars = stage.world.getObjectByName('train-cars')!;
+    return { violet: stage.units.has('extra-violet'), train: cars.visible, x: cars.position.x,
+      crowded: cars.getObjectByName('crowded-windows')!.visible, open: cars.getObjectByName('train-right')!.position.x > 0.9 };
+  });
+  const line = page.locator('.dialogue'), next = line.locator('.next');
+  const resume = async () => {
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+    await next.waitFor();
+  };
+  await reach(page, '[data-choice=tell]');
+  await next.tap();
+  await expect(page.locator('.speaker-name')).toHaveText('Violet Reed');
+  expect(await platform()).toMatchObject({ violet: true, train: false });
+  await next.tap();
+  await next.tap();
+  await expect(line).toContainText('Thirteen people');
+  await expect(line.locator('[data-choice=stop]')).toContainText('Nobody here has to die');
+  await line.locator('[data-choice=read]').tap();
+  await expect(line).toContainText('radio repeats');
+  await resume();
+  await expect(line).toContainText('radio repeats');
+  expect(await platform()).toMatchObject({ violet: false, train: false });
+  await next.tap();
+  await next.tap();
+  await expect(line).toContainText('8:47 comes in');
+  expect(await platform()).toEqual({ violet: false, train: true, x: 0, crowded: true, open: false });
+  await next.tap();
+  await expect(line).toContainText('The doors open');
+  await resume();
+  expect(await platform()).toMatchObject({ train: true, x: 0, crowded: true, open: true });
+  expect(await page.evaluate(() => {
+    const actor = window.redline.stage.units.get('foe-0')!.actor;
+    return [actor.root.visible, actor.root.position.x, actor.root.position.z];
+  })).toEqual([true, 29, 9]);
+  await reach(page, '.dialogue:has-text("I did get up") .next');
+  await expect(page.locator('.speaker-name')).toHaveText('Violet Reed');
+  await expect(line).toContainText('open it again');
+});
+
+for (const [seed, answer] of [[24, 'Back away'], [7, 'Fold the list']] as const) {
+  test('asking for a single volunteer still lets you stop · ' + answer, async ({ page }) => {
+    await page.setViewportSize({ width: 412, height: 570 });
+    await openStory(page, 'last-train', tale([], w => { w.flag('cause'); w.flag('denise-owes'); w.board(17); }), seed, { pace: 5 });
+    await reach(page, '[data-choice=tell]');
+    if (seed === 7) {
+      await reach(page, '.dialogue:has-text("finish the row") .next');
+      await expect(page.locator('[data-choice=read]')).toContainText('Read Violet’s name.');
+    } else await expect(page.locator('[data-choice=do]')).toContainText('Fight Denise');
+    await expect(page.locator('[data-choice=stop]')).toContainText(answer);
+    await page.locator('[data-choice=stop]').tap();
+    await expect(page.locator('.dialogue')).toContainText('I understand');
+    await reach(page, '[data-choice=tired]');
+    expect(await page.evaluate(() => window.redline.stage.units.has('extra-violet'))).toBe(true);
+  });
+}
+
+test('saved riders are at the return platform and lost riders are in the last car', async ({ page }) => {
+  await page.setViewportSize({ width: 751, height: 390 });
+  await openStory(page, 'last-train', tale([], w => w.flag('riders-saved')));
+  const speaker = page.locator('.speaker-name');
+  const next = page.locator('.dialogue .next');
+  const find = async (name: string) => {
+    for (let i = 0; i < 12; i++) {
+      await next.waitFor();
+      if ((await page.locator('.dialogue h2').allTextContents()).includes(name)) break;
+      await next.tap();
+    }
+    await expect(speaker).toHaveText(name);
+    await expect(speaker).toBeInViewport();
+  };
+  await find('Denise Okafor');
+  await find('Ray Castellano');
+  await openStory(page, 'doors', tale([], w => { w.flag('marcus'); w.flag('riders-lost'); w.bury('dreg'); }));
+  await find('Marcus Okafor');
+  await find('Ray Castellano');
+  await find('Dreg');
+});
+
+for (const route of ['linnet', 'answer', 'hold'] as const) {
+  test(`the passenger appears when the blackboard opens in Lecture Hall B · ${route}`, async ({ page }) => {
+    test.setTimeout(130_000);
+    await page.setViewportSize({ width: 704, height: 850 });
+    await openStory(page, 'local', tale(['ilyrene', 'maren', 'brannoch'], w => { w.tale.level = 3; }), 7, { challenge: 'easy' });
+    await reach(page, '[data-choice=lecture]');
+    const state = () => page.evaluate(() => {
+      const { stage } = window.redline;
+      return {
+        open: stage.world.getObjectByName('lecture-gap')?.visible,
+        passenger: [...stage.units.keys()].includes('abernathy'),
+      };
+    });
+    const talk = page.locator('.dialogue:visible'), speaker = page.locator('.speaker-name');
+    await expect(talk).toContainText('Rain on tall windows');
+    expect(await state()).toEqual({ open: false, passenger: false });
+    await reach(page, '.dialogue:has-text("blackboard opens") .next');
+    await expect(speaker).toHaveText('A woman in a drenched coat');
+    expect(await state()).toEqual({ open: true, passenger: true });
+    if (route === 'answer') {
+      await page.reload();
+      await page.getByRole('button', { name: /^Continue/ }).tap();
+      await expect(speaker).toHaveText('A woman in a drenched coat');
+      expect(await state()).toEqual({ open: true, passenger: true });
+    }
+    await reach(page, '[data-choice=' + route + ']');
+    if (route === 'linnet') {
+      await expect(talk).toContainText('banister');
+      await talk.locator('.next').tap();
+      await expect(speaker).toHaveText('Ilyrene Vash');
+      expect(await page.evaluate(() => window.redline.stage.units.get('ilyrene')?.actor.root.position.x)).toBe(33);
+      return;
+    }
+    if (route === 'hold') {
+      await reach(page, '.dialogue:has-text("riding on the outside") .next');
+      await playFight(page);
+      await expect(talk).toContainText('wet hat');
+      expect(await state()).toEqual({ open: true, passenger: true });
+    }
+    await reach(page, '.dialogue:has-text("Where do you get off") .next');
+    await expect(speaker).toHaveText('Mrs. Abernathy');
+    await expect(talk).toContainText('Van Ness');
+    expect(await state()).toEqual({ open: true, passenger: true });
+  });
+}
+
+test('the last car remembers Ilyrene’s passenger and who came back to help', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 570 });
+  const speaker = page.locator('.speaker-name');
+  const riders = () => page.evaluate(() => [...window.redline.stage.units.keys()]);
+  await openStory(page, 'doors', tale(['ilyrene', 'pip', 'grukka'], w => {
+    w.muster(['ilyrene']);
+    w.regard('pip', 5);
+    w.flag('abernathy');
+    w.flag('alighted');
+  }));
+  await reach(page, '.dialogue:has-text("paper cup") .next');
+  const check = async () => {
+    await expect(speaker).toHaveText('Mrs. Abernathy');
+    await expect(speaker).toBeInViewport();
+    await expect(page.locator('.dialogue')).toContainText('There’s that hat');
+    const cast = await riders();
+    expect(cast).toEqual(expect.arrayContaining(['abernathy', 'wet-hat', 'pip', 'ilyrene']));
+    expect(cast).not.toContain('grukka');
+    await expect.poll(() => page.evaluate(() => {
+      const units = window.redline.stage.units;
+      const l = units.get('ilyrene')!.actor.root, r = units.get('abernathy')!.actor.root;
+      return l.position.distanceTo(r.position) < 2.1 && Math.sin(l.children[0]!.rotation.y) > 0.95 && Math.sin(r.children[0]!.rotation.y) < -0.95;
+    })).toBe(true);
+  };
+  await check();
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await check();
+  await page.locator('.dialogue .next').tap();
+  await expect(speaker).toHaveText('Ilyrene Vash');
+  await expect(page.locator('.dialogue')).toContainText('I said I’d know you');
+
+  await openStory(page, 'doors', tale(['ilyrene']));
+  await reach(page, '.dialogue:has-text("paper cup") .next');
+  await expect(speaker).toHaveText('A woman in a drenched coat');
+  await expect(page.locator('.dialogue')).toContainText('Is this my stop?');
+  expect(await riders()).not.toContain('wet-hat');
+});
+
+test('the Kettle keeps an empty place for the new operator, even after Continue', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 570 });
+  await openStory(page, 'doors', tale(['maren', 'pip']));
+  await reach(page, '[data-choice=drive]');
+  await reach(page, '.dialogue:has-text("Copper Kettle") .next');
+  const check = async () => {
+    await expect(page.locator('.dialogue')).toBeVisible();
+    const guests = await page.evaluate(() => [...window.redline.stage.units.keys()]);
+    expect(guests).not.toContain('you');
+    expect(guests).toContain('maren');
+    expect(guests).toContain('pip');
+  };
+  await check();
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await check();
+  await reach(page, '.dialogue:has-text("good evening") .next');
+  await expect(page.locator('.dialogue')).toContainText('Relieved of Duty');
+});
+
+test('Pip refuses to steal the crown for you, and the pack records your theft once', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 570 });
+  await openStory(page, 'local', tale(['pip', 'fizzwick'], w => { w.tale.level = 3; }));
+  await reach(page, '[data-choice=hall]');
+  await reach(page, '[data-choice=crown]');
+  const talk = page.locator('.dialogue:visible');
+  await expect(talk.locator('.roll')).toContainText('Tam Ashby rolls Thievery');
+  await expect(talk).toContainText('purse of sixty silver');
+  const check = async () => {
+    expect(await page.evaluate(() => window.redline.stage.world.getObjectByName('little-crown')!.visible)).toBe(false);
+    await page.getByRole('button', { name: 'Pack', exact: true }).tap();
+    await expect(page.locator('.pack .head')).toContainText('60 silver');
+    await expect(page.locator('.pack-items')).toContainText('The boy’s crown');
+  };
+  await check();
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(talk).toContainText('purse of sixty silver');
+  await check();
+});
+
+test('the Coronation shows the crown, the boy and both ages of Pip through an interrupted goodbye', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 570 });
+  await openStory(page, 'local', tale(['pip', 'fizzwick'], w => { w.tale.level = 3; }));
+  await reach(page, '[data-choice=hall]');
+  const talk = page.locator('.dialogue:visible');
+  await expect(talk).toContainText('Trumpets');
+  const display = () => page.evaluate(() => {
+    const { stage } = window.redline;
+    const position = (id: string) => stage.units.get(id)?.actor.root.position;
+    return {
+      crown: stage.world.getObjectByName('little-crown')?.visible,
+      boy: !!position('young-king'),
+      balcony: (position('young-pip')?.y ?? 0) > 2,
+      table: (position('young-fizzwick')?.y ?? 0) > 1,
+      aisle: position('pip')?.x === 21 && position('pip')?.z === 13,
+    };
+  });
+  const court = { boy: true, balcony: true, table: true };
+  expect(await display()).toEqual({ ...court, crown: true, aisle: false });
+  await reach(page, '[data-choice=send]');
+  await expect(talk).toContainText('carpet');
+  expect(await display()).toEqual({ ...court, crown: true, aisle: true });
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(talk).toContainText('carpet');
+  expect(await display()).toEqual({ ...court, crown: true, aisle: true });
+  await talk.locator('.next').tap();
+  await expect(page.locator('.speaker-name')).toHaveText('The goblin on the table');
+  await reach(page, '.dialogue:has-text("empty plinth") .next');
+  await expect(page.locator('[data-choice=let]')).toBeVisible();
+  expect(await display()).toEqual({ ...court, crown: false, aisle: true });
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('[data-choice=let]')).toBeVisible();
+  expect(await display()).toEqual({ ...court, crown: false, aisle: true });
+});
+
+test('Hob and the patrons are in the Kettle before he reads your envelope', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 570 });
+  await openStory(page, 'kettle', tale([], w => { w.tale.letter = { id: 'open', to: 'Fran' }; }));
+  const patrons = async () => page.evaluate(() => [...window.redline.stage.units.keys()].sort());
+  const guests = ['brannoch', 'grukka', 'hob', 'maren', 'pip', 'vane', 'you'];
+  await expect(page.locator('.dialogue')).toContainText('Copper Kettle');
+  expect(await patrons()).toEqual(guests);
+  for (let i = 0; i < 3; i++) await page.locator('.dialogue .next').tap();
+  const hob = page.locator('.speaker-name');
+  await expect(hob).toHaveText('Hob Arden');
+  await expect(page.locator('.dialogue')).toContainText('Fran');
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(hob).toHaveText('Hob Arden');
+  expect(await patrons()).toEqual(guests);
+  await reach(page, '.marker:has-text("Hob Arden")');
+  await expect(hob).toHaveText('Hob Arden');
+  expect(await patrons()).toEqual(guests);
+});
+
+test('leaving and returning to a conversation at the Kettle keeps the speaker at their table', async ({ page }) => {
+  await page.setViewportSize({ width: 475, height: 660 });
+  await openStory(page, 'kettle', tale([]));
+  await reach(page, '.marker:has-text("soldier drinking")');
+  await page.locator('.dialogue .next').tap();
+  const speaker = page.locator('.speaker-name');
+  await expect(speaker).toHaveText('Maren Holt');
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(speaker).toHaveText('Maren Holt', { timeout: 20_000 });
+  expect(await page.evaluate(() => window.redline.stage.units.has('maren'))).toBe(true);
+});
+
+test('M Street shows the Thornwood ally who recognizes the party, only when she survived', async ({ page }) => {
+  await page.setViewportSize({ width: 704, height: 850 });
+  for (const alive of [true, false]) {
+    await openStory(page, 'street', tale([], w => { w.flag('goblin-friends'); if (!alive) w.bury('nettle'); }));
+    const speaker = page.locator('.speaker-name');
+    const next = page.locator('.dialogue .next');
+    await next.tap();
+    await expect(speaker).toHaveText('Hob Arden');
+    await next.tap();
+    await next.tap();
+    await expect(speaker).toHaveText('Carol Whitlock');
+    await next.tap();
+    if (alive) {
+      await expect(speaker).toHaveText('Nettle');
+      await expect(speaker).toBeInViewport();
+      await next.tap();
+    }
+    await expect(page.locator('.dialogue')).toContainText('lined her people up');
+  }
+});
+
+test('the pack recommends a healer for the gloves and the sheet matches the next fight', async ({ page }) => {
+  await page.setViewportSize({ width: 933, height: 610 });
+  await openStory(page, 'crypt', tale(['brannoch', 'maren'], w => {
+    w.tale.pack = [{ id: 'gloves', source: 'Battle' }, { id: 'vest', source: 'Battle' }];
+  }), 7, { lessons: false });
+  await page.locator('.open-pack').tap();
+  const panel = page.locator('.pack');
+  await expect(panel.locator('[data-find=gloves]')).toContainText('Brannoch');
+  const health = panel.locator('.pack-profile .vitals dd').first();
+  const base = Number(await health.innerText());
+  await panel.getByRole('button', { name: 'Equip Safety Vest' }).tap();
+  await expect(health).toHaveText(String(base + 6));
+  await panel.getByRole('button', { name: 'Brannoch Emberhand' }).tap();
+  await panel.getByRole('button', { name: 'Equip Night Nurse’s Gloves' }).tap();
+  await panel.locator('[data-back]').tap();
+  await reach(page, '[data-choice=fight]');
+  await reach(page, '.end:visible');
+  expect(await page.evaluate(() => {
+    const e = window.redline.battle!.e;
+    return [e.get('you').maxHp, e.get('brannoch').feats.has('healing-hands')];
+  })).toEqual([base + 6, true]);
+});
+
+for (const [width, height] of [SCREENS['cover, large text'], SCREENS['unfolded upright']]) {
+  test(`the Lost Property album requests an old find and the rider can inspect it at ${width}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await open(page, 17, { largeText: true });
+    const past = board(PREMADES.slice(0, 4), 4);
+    past.riders[0]!.boons = ['vest', 'tiffin', 'whistle'];
+    past.cleared = 3;
+    await page.evaluate(ride => {
+      const k = 'redline.save.v1', s = JSON.parse(localStorage.getItem(k)!);
+      delete s.album;
+      s.rides = [ride];
+      localStorage.setItem(k, JSON.stringify(s));
+    }, entry(past, '2026-12-23'));
+    const platform = async () => {
+      await page.reload();
+      await page.getByRole('button', { name: /^Last Train/ }).tap();
+    };
+    await platform();
+    const cover = page.locator('.album summary');
+    await expect(cover).toContainText('3 /');
+    await page.getByRole('button', { name: 'Tonight’s train' }).tap();
+    await cover.tap();
+    await expect(page.locator('.album')).toContainText('keep their own opening');
+    await expect(page.locator('[data-request]')).toHaveCount(0);
+    await page.locator('[data-rebook]').tap();
+    await cover.tap();
+    await expect(page.locator('[data-request]')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Any train' }).tap();
+    await cover.tap();
+    await expect(page.locator('[data-keepsake=tiffin]')).toContainText('Share the ride with Tomas Vale');
+    await expect(page.locator('[data-request=tiffin]')).toHaveCount(0);
+    await expect(page.locator('[data-keepsake=vest]')).toContainText('Della Moss');
+    await expect(page.locator('[data-keepsake=vest] .name-tag')).toHaveCSS('color', 'rgb(64, 33, 42)');
+    expect(await page.locator('.line-screen').evaluate(x => x.scrollWidth <= x.clientWidth)).toBe(true);
+    await page.locator('[data-request=vest]').tap();
+    await expect(page.locator('.find')).toContainText('Safety Vest');
+    await platform();
+    await expect(page.locator('.companions, .album')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Take it' }).first().tap();
+    await expect(page.locator('.claim-note')).toContainText('Della Moss');
+    await page.locator('.carried summary').tap();
+    await expect(page.locator('.carried .find-preview')).toContainText('+6 Hit Points.');
+    await expect(page.locator('.carried .find-art')).toBeVisible();
+    expect(await page.locator('.line-screen').evaluate(x => x.scrollWidth <= x.clientWidth)).toBe(true);
+    await page.locator('.carried summary').tap();
+    await expect(page.locator('.carried .find-preview')).toBeHidden();
+  });
+}
+
+test('pairing finds in the pack previews a bonus, updates the sheet and carries through a resumed fight', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 570 });
+  await openStory(page, 'crypt', tale(['brannoch', 'maren'], w => {
+    w.tale.pack = [{ id: 'badge', source: 'Battle' }, { id: 'sneer', source: 'Battle' }];
+  }), 75, { lessons: false, largeText: true });
+  await page.locator('.open-pack').tap();
+  const pack = page.locator('.pack');
+  const tap = async (name: string) => pack.getByRole('button', { name, exact: true }).tap();
+  await tap('Equip Transit Authority Badge');
+  await expect(pack.locator('[data-find=sneer]')).toContainText('Night Watch + Transit Authority Badge');
+  await tap('Equip Rider’s Glare');
+  await expect(pack.locator('.pack-items > .set-effect')).toContainText('Night Watch active');
+  await tap('Character sheet');
+  await expect(pack.locator('.pack-profile .set-effect')).toContainText('+1 Armor Class');
+  await tap('Inventory');
+  await tap('Stow Rider’s Glare');
+  await expect(pack.locator('.pack-items > .set-effect')).toHaveCount(0);
+  await tap('Equip Rider’s Glare');
+  await tap('Close');
+  await reach(page, '[data-choice=fight]');
+  await reach(page, '.end:visible');
+  const active = () => page.evaluate(() => window.redline.battle!.e.get('you').finds?.map(f => f.name));
+  expect(await active()).toContain('Night Watch · Set bonus');
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await page.locator('.end:visible').waitFor();
+  expect(await active()).toContain('Night Watch · Set bonus');
+});
+
+test('assigning a matching find and trading away a set update both rider and trade preview', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 570 });
+  await open(page);
+  const run = board(PREMADES.slice(0, 2), 71);
+  run.cleared = 2;
+  run.aboard = null;
+  run.riders[0]!.boons = ['token', 'boots'];
+  run.claim = { item: 'token' };
+  run.found = 'deadman';
+  await page.evaluate(run => {
+    const k = 'redline.save.v1', s = JSON.parse(localStorage.getItem(k)!);
+    localStorage.setItem(k, JSON.stringify({ ...s, run }));
+  }, run);
+  await page.reload();
+  await page.getByRole('button', { name: /^Last Train/ }).tap();
+  const seat = page.locator('.seat').first();
+  await expect(seat).toContainText('Complete Last Chance');
+  await seat.getByRole('button', { name: 'Take it' }).tap();
+  const trade = page.locator('[data-claim=return]');
+  await expect(trade).toContainText('Lose Last Chance');
+  await expect(trade).toContainText('Gain Express Service');
+  await expect(seat).toContainText('Last Chance active');
+  await trade.tap();
+  await expect(seat).toContainText('Express Service active');
+  await expect(seat).not.toContainText('Last Chance active');
+  await seat.locator('.carried summary').tap();
+  await expect(seat.locator('.carried .find-preview')).toHaveCount(3);
+  expect(await page.locator('.line-screen').evaluate(x => x.scrollWidth <= x.clientWidth)).toBe(true);
+});
+
+for (const [width, height] of [[412, 570], [933, 610]] as const) {
+  test('put a find to use on the train and keep it after reloading at ' + width, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    const run = board(PREMADES.slice(0, 4), 1);
+    run.cleared = 1;
+    while (passageOf(run).id !== 'inspector') run.seed++;
+    run.riders[1]!.boons.push('badge');
+    run.riders[2]!.boons.push('punch');
+    await open(page);
+    await page.evaluate(run => {
+      const key = 'redline.save.v1';
+      localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key)!), run }));
+    }, run);
+    const resume = async () => {
+      await page.reload();
+      await page.getByRole('button', { name: /^Last Train/ }).tap();
+    };
+    await resume();
+    const options = page.locator('.improvise');
+    await expect(options).toHaveCount(2);
+    await expect(options.locator('svg')).toHaveCount(2);
+    await expect(options.first()).toContainText('Pip Underlark · Transit Authority Badge');
+    const tool = page.locator('[data-choice=use-punch]');
+    await expect(tool).toContainText('A new find · Keep the item');
+    await tool.tap();
+    await expect(page.locator('.told')).toContainText('going dancing');
+    const gains = page.locator('.gains'), result = await gains.innerText();
+    expect(result).toContain('You found ');
+    await resume();
+    await expect(gains).toHaveText(result);
+    await expect(options).toHaveCount(0);
+    await page.getByRole('button', { name: 'Carry on' }).tap();
+    await expect(page.locator('.find')).toContainText(result.slice('You found '.length, -1));
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('redline.save.v1')!).run.riders[2].boons)).toEqual(['punch']);
+  });
+}
+
+test('the final muster explains who can play the rest of the tune before you leave', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 570 });
+  await openStory(page, 'siding-3', tale(['maren', 'brannoch', 'pip', 'fizzwick'], w => {
+    w.tale.level = 3;
+    w.flag('song');
+  }));
+  await reach(page, '.marker:has-text("Lie down")');
+  await reach(page, '[data-choice=sleep]');
+  await reach(page, '[data-choice=no]');
+  await reach(page, '.growth .primary');
+  const ready = page.locator('.last-call'), bard = page.locator('.bench [data-mate=fizzwick]');
+  await expect(ready).toContainText('Bring him along');
+  await page.locator('.bench [data-mate=maren]').tap();
+  await bard.tap();
+  await expect(ready).toContainText('finish the tune');
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(ready).toContainText('Bring him along');
+  await page.locator('.bench [data-mate=maren]').tap();
+  await bard.tap();
+  await page.getByRole('button', { name: 'Go with 3' }).tap();
+  await expect.poll(async () => (await saved(page)).trail.entries.findLast(e => e.k === 'muster')).toMatchObject({ who: ['brannoch', 'pip', 'fizzwick'] });
+  await expect(page.locator('.dialogue')).toContainText('8:47. Last train.');
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.dialogue')).toContainText('8:47. Last train.');
+  await expect.poll(() => page.evaluate(() => {
+    const { stage } = window.redline;
+    const board = stage.world.getObjectByName('departures')!;
+    const p = stage.project(board.getWorldPosition(board.position.clone()));
+    return { lines: board.userData.lines, visible: document.elementFromPoint(p.x, p.y)?.tagName };
+  })).toEqual({ lines: ['FARRAGUT NORTH', '8:47   LAST TRAIN'], visible: 'CANVAS' });
+});
+
+test('Fizzwick remembers being asked to forget and answers the door signal', async ({ page }) => {
+  await page.setViewportSize({ width: 751, height: 390 });
+  await openStory(page, 'doors', tale(['fizzwick'], w => { w.flag('song'); w.flag('song-forgotten'); }), 7, { music: 0.5, volume: 0.6 });
+  await reach(page, '[data-choice=song]');
+  await expect(page.locator('.dialogue')).toContainText('You asked me to forget it');
+  await expect(page.locator('.speaker-name')).toHaveText('Fizzwick the Loud');
+  await page.locator('.dialogue .next').tap();
+  await expect(page.locator('.dialogue')).toContainText('four more notes');
+  await page.locator('.dialogue .next').tap();
+  await expect(page.locator('.dialogue')).toContainText('All passengers must leave');
+});
+
+test('read back a line mid-speech without revealing the next line or the road not taken', async ({ page }) => {
+  await page.setViewportSize({ width: 344, height: 580 });
+  await open(page, 122, { largeText: true });
+  await begin(page);
+  const recap = page.locator('.story-so-far');
+  const read = async () => {
+    await page.getByRole('button', { name: 'The story so far' }).tap();
+    await recap.locator('.chapter-log summary').tap();
+    await expect(recap.locator('.chapter-log li').first()).toBeVisible();
+    expect(await recap.evaluate(x => x.scrollWidth <= x.clientWidth + 1)).toBe(true);
+  };
+  const log = recap.getByRole('list', { name: 'Earlier dialogue' });
+  await page.locator('.dialogue .next').tap();
+  await read();
+  await expect(log).toContainText('Copper Kettle');
+  await expect(recap).not.toContainText('different handwriting');
+  await recap.getByRole('button', { name: 'Close' }).tap();
+  await reach(page, '.marker:has-text("soldier drinking")');
+  await reach(page, '[data-choice=drink]');
+  await expect(page.locator('.dialogue')).toContainText('got a shield');
+  await read();
+  await expect(recap).not.toContainText('That was funny');
+  await expect(log).not.toContainText('Then what was it?');
+  await recap.getByRole('button', { name: 'Close' }).tap();
+  await page.locator('.dialogue .next').tap();
+  await read();
+  await expect(log.locator('li').first()).toContainText('got a shield');
+  await expect(log.locator('li').first()).toContainText('Maren Holt');
+  await expect(log).not.toContainText('That was funny');
+  await expect(recap).toContainText('That was funny');
+});
+
+test('an investigation changes the journal prompt and records the result of the actual check', async ({ page }) => {
+  await page.setViewportSize({ width: 751, height: 390 });
+  await openStory(page, 'farragut', tale(['maren', 'pip']));
+  await reach(page, '.marker:has-text("woman with a radio")');
+  await reach(page, '[data-choice=heal]');
+  await expect(page.locator('.dialogue .roll')).toBeVisible();
+  const success = (await page.locator('.dialogue .roll').innerText()).includes('Success');
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await page.getByRole('button', { name: 'The story so far' }).tap();
+  const recap = page.locator('.story-so-far');
+  await expect(recap).toContainText('the only way upstairs');
+  await recap.locator('.chapter-log summary').tap();
+  await recap.getByLabel('Show dialogue').selectOption('choices');
+  const log = recap.getByRole('list', { name: 'Earlier dialogue' });
+  await expect(log).toContainText('You’re bleeding. Sit down.');
+  await expect(log).toContainText(success ? 'succeeded.' : 'failed.');
+  await expect(log).not.toContainText('Where are we?');
+});
+
+for (const [width, height] of [SCREENS['cover, large text'], SCREENS['unfolded upright']]) {
+  test(`a two-feat kit supplies the missing sidearm without dropping the other feat at ${width}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await open(page);
+    await page.getByRole('button', { name: /^Party/ }).tap();
+    await page.locator('[data-hero=maren]').getByRole('button', { name: 'Edit' }).tap();
+    const stop = (name: string) => page.locator('.stations').getByRole('button', { name, exact: true }).tap();
+    const option = (id: string) => page.locator(`[data-pick="${id}"]`);
+    await stop('Ancestry');
+    await option('natural-ambition').tap();
+    for (const [cls, first, second, alt] of [
+      ['fighter', 'double-slice', 'reactive-shield', 'alt-sword-buckler'],
+      ['ranger', 'twin-takedown', 'hunted-shot', 'alt-shortbow'],
+    ] as const) {
+      await stop('Class');
+      await option(cls).tap();
+      await stop('Training');
+      // Changing class fills both feat slots. Start with empty slots so the replacement order is known.
+      const feats = page.locator('.group').filter({ has: option(first) });
+      const picked = feats.locator('[aria-pressed=true]');
+      const count = await picked.count();
+      for (let i = 0; i < count; i++) await picked.first().tap();
+      await option(first).tap();
+      await option(second).tap();
+      await expect(picked).toHaveCount(2);
+      await expect(feats.locator('h3')).toContainText('replaces ' + (cls === 'fighter' ? 'Double Slice' : 'Twin Takedown'));
+      await stop('Gear');
+      await page.getByRole('button', { name: 'Suggest a kit' }).tap();
+      await expect(option(alt)).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.locator('.stop-body .note')).toHaveCount(0);
+      await option('alt-null').tap();
+      await expect(page.locator('.stop-body .note')).toContainText(/needs a (bow|shield)/);
+      await option(alt).tap();
+      await expect(page.locator('.stop-body .note')).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'Join the party' })).toBeEnabled();
+    }
+  });
+}
+
+for (const [width, height, reward] of [[412, 570, 'print'], [933, 610, 'picture']] as const) {
+  test(`Biscuit's collar leaves the bench and comes back on the dog at ${width}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    const party = tale(['maren', 'pip', 'grukka']);
+    await openStory(page, 'farragut', party, 18, { pace: 5 });
+    const bench = () => page.evaluate(() => window.redline.stage.world.getObjectByName('lost-collar')?.visible);
+    const reload = async () => {
+      await page.reload();
+      await page.getByRole('button', { name: /^Continue/ }).tap();
+      await page.locator('.dialogue .next').waitFor();
+    };
+    await page.locator('.dialogue .next').tap();
+    await page.locator('.dialogue .next').tap();
+    expect(await bench()).toBe(true);
+    await page.locator('.marker:has-text("Red collar")').tap();
+    await expect(page.locator('.dialogue')).toContainText('BISCUIT');
+    await reload();
+    expect(await bench()).toBe(false);
+    await page.locator('.dialogue .next').tap();
+    await expect(page.locator('.marker:has-text("Red collar")')).toHaveCount(0);
+    await page.locator('.open-pack').tap();
+    await expect(page.locator('.story-items')).toContainText('Red collar');
+    await page.locator('.pack [data-back]').tap();
+    await page.locator('.marker:has-text("woman with a radio")').tap();
+    await expect(page.locator('.speaker-name')).toHaveText('Denise Okafor');
+    const savedParty = (await saved(page)).tale!;
+    await openStory(page, 'last-train', savedParty, 18, { pace: 5 });
+    const dog = () => page.evaluate(() => {
+      const stage = window.redline.stage;
+      return { boy: stage.units.get('extra-milo')?.actor.root.visible,
+        dog: stage.units.get('extra-biscuit')?.actor.root.visible,
+        collar: !!stage.units.get('extra-biscuit')?.actor.root.getObjectByName('biscuit-collar') };
+    });
+    await page.locator('.dialogue .next').waitFor();
+    expect(await dog()).toEqual({ boy: true, dog: true, collar: false });
+    await reach(page, '[data-choice=' + reward + ']');
+    await reload();
+    expect(await dog()).toEqual({ boy: true, dog: true, collar: true });
+    await page.locator('.open-pack').tap();
+    const items = page.locator('.story-items');
+    await expect(items).not.toContainText('Red collar');
+    await expect(items).toContainText(reward === 'print' ? 'Paw print' : 'Milo’s drawing');
+    await expect(items.locator('svg.find-art')).toHaveCount(1);
+  });
+}
+
+for (const [width, height] of [SCREENS['cover, large text'], SCREENS['unfolded on its side']]) {
+  test(`two signatures open one crew locker, even after changing formation and reloading at ${width}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await open(page, 17, { largeText: true });
+    const run = board(PREMADES.slice(0, 4), 41, null, false, 'easy');
+    run.signatures = [1, 3];
+    run.cleared = 5;
+    run.aboard = null;
+    run.riders[0]!.boons = ['boots'];
+    await page.evaluate(r => {
+      const key = 'redline.save.v1';
+      localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key)!), run: r }));
+    }, run);
+    const resume = async () => {
+      await page.reload();
+      await page.getByRole('button', { name: /^Last Train/ }).tap();
+    };
+    await resume();
+    const locker = page.locator('.crew-locker'), offers = locker.locator('button');
+    await locker.locator('summary').tap();
+    await expect(offers).toHaveCount(2);
+    await expect(offers.first()).toContainText('Completes Express Service');
+    const text = await offers.allTextContents();
+    await resume();
+    await locker.locator('summary').tap();
+    await expect(offers).toHaveText(text);
+    const item = await offers.first().locator('.find-preview b').innerText();
+    expect(await locker.evaluate(e => e.scrollWidth <= e.clientWidth + 1)).toBe(true);
+    await offers.first().tap();
+    await expect(locker).toHaveCount(0);
+    await expect(page.locator('.crew-receipt')).toContainText(item);
+    await page.locator('.plan-order').tap();
+    await page.getByRole('button', { name: 'Set formation' }).tap();
+    await resume();
+    await expect(page.locator('.crew-receipt')).toContainText(item);
+    await expect(locker).toHaveCount(0);
+    await expect(page.locator('.seat').first()).toContainText('Express Service active');
+    await expect(page.locator('.ticket')).toContainText('lit tracks');
+    await expect(page.locator('.retirement')).toContainText('2 of 3 signed');
+  });
+}
+
+test('the exchanged seat leaves the hero on the platform after the train departs, even on reload', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 570 });
+  await openStory(page, 'doors', tale(['maren', 'pip'], w => {
+    w.flag('cause'); w.board(18); w.heart('maren', 'together');
+  }), 7, { pace: 3 });
+  await reach(page, '[data-choice=love]');
+  const next = page.locator('.dialogue .next');
+  await next.tap();
+  await expect(page.locator('.speaker-name')).toHaveText('Maren Holt');
+  await next.tap();
+  await expect(page.locator('.dialogue')).toContainText('fourth buckle');
+  const platform = () => page.evaluate(() => {
+    const stage = window.redline.stage;
+    return { train: stage.world.getObjectByName('train-cars')?.visible,
+      hero: stage.units.get('you')?.actor.root.visible,
+      pip: stage.units.get('pip')?.actor.root.visible, maren: stage.units.has('maren') };
+  });
+  expect(await platform()).toEqual({ train: true, hero: true, pip: true, maren: false });
+  await next.tap();
+  await expect(page.locator('.dialogue')).toContainText('heart is beating');
+  expect(await platform()).toEqual({ train: false, hero: true, pip: true, maren: false });
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.dialogue')).toContainText('heart is beating');
+  expect(await platform()).toEqual({ train: false, hero: true, pip: true, maren: false });
+  await next.tap();
+  await expect(page.locator('.dialogue')).toContainText('The Copper Kettle');
+  expect((await saved(page)).tale.bonds.maren.standing).toBe('dead');
+  expect(await page.evaluate(() => window.redline.stage.units.has('maren'))).toBe(false);
 });

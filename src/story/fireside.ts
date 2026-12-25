@@ -153,6 +153,7 @@ export const FIRESIDE: Record<Mate, [Talk, Talk, Talk]> = {
       const who = as('pip');
       if (w.bond('pip').regard < 1) { await d.say(null, 'He sees you coming, goes to say something, and folds a small stiff card back into his pocket.'); await d.say(who, 'Nothing. It’ll keep.'); return; }
       await d.say(who, 'I’ve got to give you something, and I want you to know I tried to give it back four times.');
+      w.flag('ticket');
       await d.say(null, 'It’s a ticket. Farragut North to Thornwood. 8:47. One way. On the back, in handwriting you’d know anywhere, because it’s yours, it says DON’T FALL ASLEEP.');
       await d.say(who, 'It was in your pocket that first night. I’ve picked a lot of pockets and I’ve never had one be cold inside.');
       if (!w.has('badge-used')) { w.flag('badge'); await d.say(who, 'While I’m being good. This, too. I took it off a nail in the toll-house when I was nine. It says RELIEF on it.', 'I thought it was treasure. I think it was somebody’s turn.'); }
@@ -202,7 +203,7 @@ export const FIRESIDE: Record<Mate, [Talk, Talk, Talk]> = {
         ...only(ready(w, 'fizzwick'), { id: 'play', text: 'Play it to me, very quietly, with your hand over the strings.', tone: 'flirt' }),
       ]);
       if (c.id === 'keep') { w.regard('fizzwick', 2); await d.say(who, 'On cue! I’ve waited my whole life for somebody to give me a cue.'); }
-      if (c.id === 'burn') { w.regard('fizzwick', -1); await d.say(who, 'You can’t forget a tune. You can only be rude to it.'); }
+      if (c.id === 'burn') { w.flag('song-forgotten'); w.regard('fizzwick', -1); await d.say(who, 'You can’t forget a tune. You can only be rude to it.'); }
       if (c.id === 'play') { if (await together(d, w, 'fizzwick')) await d.say(null, 'He plays it with no sound at all, and you watch his fingers, and that’s how you learn it. He talks in his sleep, of course. It’s mostly your name, trying out different rhymes.'); }
       await plea(d, w, 'fizzwick', 'I’ll sing about the nineteen, if you do it. But I’ll sing it with them in it, every one, by name. Do you still want it sung?', 'Right. I’ll need a longer tune.');
     },

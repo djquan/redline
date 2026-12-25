@@ -25,6 +25,28 @@ export function cabinets(first: number) {
   const front = new THREE.Mesh(new THREE.PlaneGeometry(5.8, 3.4), new THREE.MeshStandardMaterial({ map }));
   front.position.set(0, 1.92, 0.74); front.receiveShadow = true; g.add(front);
   box(g, 6, 0.14, 1.6, 0, 3.7, 0, mat('#995d37'));
+  if (first === 91) {
+    const drawer = box(g, 0.94, 0.62, 0.36, -1.52, 2.3, 0.91, mat('#995d37'));
+    drawer.name = 'drawer-w';
+    box(g, 0.78, 0.42, 0.025, -1.52, 2.46, 1.1, sign([{ text: 'W', size: 228, color: '#312016' }], 0.78, 0.42, '#ffda8e'));
+    box(g, 0.39, 0.06, 0.12, -1.52, 2.35, 1.14, mat('#e2b75a'));
+  }
+  return g;
+}
+
+/** Unclaimed luggage and studio equipment cases have a different silhouette from loot. */
+export function suitcase(variant: number) {
+  const g = new THREE.Group(), trim = mat('#342729'), fabric = mat(['#477174', '#884744', '#876a38'][variant % 3]!);
+  g.name = 'suitcase';
+  for (const x of [-0.45, 0.45]) {
+    box(g, 0.18, 0.2, 0.24, x, 0, 0, trim);
+    box(g, 0.055, 0.53, 0.07, x * 0.58, 1.6, -0.22, trim);
+  }
+  box(g, 1.28, 1.52, 0.72, 0, 0.16, 0, fabric);
+  box(g, 1.01, 0.76, 0.12, 0, 0.36, 0.4, fabric);
+  box(g, 1.04, 0.05, 0.14, 0, 1.04, 0.4, trim);
+  box(g, 0.66, 0.11, 0.12, 0, 2.11, -0.22, trim);
+  box(g, 0.27, 0.43, 0.04, 0.29, 1.34, 0.39, mat('#f9dfab')).rotation.z = -0.22;
   return g;
 }
 
@@ -51,6 +73,17 @@ export function nightWindow() {
   }
   cyl(g, 0.16, 0.29, 0.2, -1.6, 1.34, 0.36, brass);
   cyl(g, 0.055, 0.055, 0.1, -1.6, 1.54, 0.36, brass);
+  // The watch and its claim card sit beside the bell.
+  const watch = new THREE.Group();
+  watch.name = 'unclaimed-minute';
+  watch.position.set(-0.52, 1.34, 0.22);
+  g.add(watch);
+  cyl(watch, 0.35, 0.35, 0.11, 0, 0, 0, brass, 20);
+  cyl(watch, 0.29, 0.29, 0.02, 0, 0.11, 0, glow('#fff3cd', 0.32), 20);
+  box(watch, 0.22, 0.02, 0.035, -0.1, 0.13, -0.01, enamel);
+  box(watch, 0.04, 0.02, 0.17, 0, 0.13, -0.08, enamel);
+  box(watch, 0.56, 0.025, 0.035, 0.6, 0.025, 0, brass);
+  box(watch, 1.25, 0.045, 0.68, 1.48, 0, 0, mat('#ffb4b5')).rotation.y = -0.12;
   box(g, 1.02, 0.06, 0.64, 2.3, 1.34, 0.18, mat('#f1d3a3')).rotation.y = 0.17;
   return g;
 }
@@ -67,14 +100,15 @@ export function parcel() {
 }
 
 export function payphone() {
-  const g = new THREE.Group(), navy = mat('#243649'), red = mat('#c32d26'), black = mat('#11151b');
+  const g = new THREE.Group(), navy = mat('#21568c'), handset = mat('#3198dd'), black = mat('#11151b');
+  g.name = 'payphone';
   box(g, 1.55, 0.21, 1.4, 0, 0, 0, navy);
   box(g, 0.38, 2.2, 0.38, 0, 0.2, -0.43, navy);
   box(g, 1.66, 2, 0.5, 0, 1.6, -0.38, navy);
   box(g, 1.38, 1.32, 0.24, 0, 1.72, -0.05, mat('#acb6ac'));
   box(g, 0.38, 0.52, 0.05, 0.28, 2.16, 0.1, black);
-  box(g, 0.16, 0.84, 0.15, -0.36, 2, 0.22, red);
-  for (const y of [1.96, 2.7]) box(g, 0.31, 0.23, 0.3, -0.36, y, 0.17, red);
+  box(g, 0.16, 0.84, 0.15, -0.36, 2, 0.22, handset);
+  for (const y of [1.96, 2.7]) box(g, 0.31, 0.23, 0.3, -0.36, y, 0.17, handset);
   box(g, 1.71, 0.43, 0.86, 0, 3.19, -0.17, sign([{ text: 'PHONE', size: 116 }], 1.71, 0.43, '#22527d'));
   return g;
 }

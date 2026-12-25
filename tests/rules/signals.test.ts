@@ -16,6 +16,12 @@ const opening = () => {
   return { e, a, b, monster };
 };
 
+test('the switches a traveller saw before the fight stay on the same squares', () => {
+  const sites = [{ x: 5, y: 4 }, { x: 8, y: 7 }] as const;
+  const e = new Encounter(new Grid(17, 10), [hero('maren'), foe('giant-rat')], new SeededRng(5), { dim: true, lamps: [] }, { goal: { kind: 'signal', sites } });
+  expect(e.signals).toEqual(sites.map(at => ({ at, lit: false })));
+});
+
 test('two people can light the way out without landing a blow', () => {
   const { e, a, b, monster } = opening();
   expect(arrange(['giant-rat'], 'signal').goal).toEqual({ kind: 'signal' });

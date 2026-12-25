@@ -67,8 +67,8 @@ describe('the story', () => {
   test('what you did at a local stop comes back later, and only if you did it', async () => {
     const all = (await Promise.all(LEANS.map(([, lean, luck]) => every(150, lean, luck)))).flat();
     const LATER: [string, RegExp][] = [
-      ['crown', /very small crown on the shelf/], ['aldis', /put me under the gate|shoved me under the gate|had it welded open/], ['hessa-met', /drank the other cup/], ['hessa-forgave', /my girl from the gate|You shouted, then/], ['maren-saw', /two of us under it/],
-      ['vreka-park', /They’ve got a bench|sits on a bench in Rock Creek Park/], ['vreka-home', /sitting in the old man’s chair/], ['abernathy', /says Mrs. Abernathy/], ['linnet', /empty for eleven years/], ['alighted', /ought to come back and help/],
+      ['crown', /very small crown on Hob’s bar/], ['aldis', /put me under the gate|shoved me under the gate|had it welded open/], ['hessa-met', /drank the other cup/], ['hessa-forgave', /my girl from the gate|You shouted, then/], ['maren-saw', /two of us under it/],
+      ['vreka-park', /They’ve got a bench|sits on a bench in Rock Creek Park/], ['vreka-home', /sitting in the old man’s chair/], ['abernathy', /There’s that hat! Is this it, dear/], ['linnet', /empty for eleven years/], ['alighted', /ought to come back and help/],
     ];
     for (const [flag, line] of LATER) {
       const did = all.filter((r) => r.tale.flags.includes(flag)), heard = all.filter((r) => r.lines.some((l) => line.test(l)));
@@ -172,7 +172,13 @@ describe('the fights', () => {
   });
 
   test('holding the platform takes more than standing there', async () => {
-    const hold = (await fights()).find(([, f]) => f.goal?.kind === 'hold' && !f.goal.guard)![1];
+    const hold = (await fights()).find(([, f]) => f.chapter === 'farragut' && f.goal?.kind === 'hold' && f.goal.rounds === 6)![1];
+    expect(hold.goal).toEqual({ kind: 'hold', rounds: 6, guard: 'foe-1' });
+    for (const size of [1, 2, 3, 4]) {
+      const guard = spawnGroup(fit(hold.foes, size, hold.level))[1]!;
+      expect(guard).toMatchObject({ name: 'Denise Okafor', guest: true, attacks: [], speed: 0 });
+      expect(guard.duty).toContain('crank');
+    }
     expect(winRate(hold, four, 60, () => ({ action: 'end' }))).toBeLessThan(0.3);
   });
 });

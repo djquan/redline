@@ -29,7 +29,7 @@ const goalText = (e: Encounter): string | null => {
   if (e.creatures.some(x => x.echoOf && alive(x))) return 'Skills · Speak your name beside your double';
   if (e.retiringDriver) return 'Stop the Motorman or give him the card';
   if (goal.kind === 'leader') return `Defeat ${e.get(goal.id).name.replace(/^The /, 'the ')}`;
-  if (goal.kind === 'hold') { const left = goal.rounds - Math.max(1, e.round) + 1, who = goal.guard ? `Keep ${e.get(goal.guard).name} alive` : 'Hold out'; return `${who} ${left > 1 ? `${left} rounds` : 'one more round'}`; }
+  if (goal.kind === 'hold') { const left = goal.rounds - Math.max(1, e.round) + 1, who = goal.guard ? `Protect ${e.get(goal.guard).name.split(' ')[0]} ·` : 'Hold out'; return `${who} ${left > 1 ? `${left} rounds` : 'one more round'}`; }
   return null;
 };
 
@@ -102,7 +102,7 @@ export class Hud {
   get touch() { return this.root.classList.contains('touch'); }
 
   constructor(onMenu: () => void, note: HTMLElement) {
-    this.top.append(h('div', { class: 'state' }, this.roundLabel, this.goal, this.train), this.line, h('div', { class: 'aside' }, note, h('button', { class: 'quiet', 'data-back': true, onclick: onMenu }, 'Leave', h('span', { class: 'wide' }, ' fight'))));
+    this.top.append(h('div', { class: 'state' }, this.roundLabel, this.goal, this.train), this.line, h('div', { class: 'aside' }, note, h('button', { class: 'quiet', 'data-back': true, 'aria-label': 'Leave fight', onclick: onMenu }, 'Leave', h('span', { class: 'wide' }, ' fight'))));
     this.root.append(this.top, this.party, this.logBox, this.bar, this.card, this.prompt, this.tipBox, this.lessonBox);
     addEventListener('pointerdown', (ev) => this.root.classList.toggle('touch', ev.pointerType === 'touch'), true);
     this.root.classList.toggle('touch', matchMedia('(pointer: coarse)').matches);
@@ -135,9 +135,9 @@ export class Hud {
   refresh() {
     const e = this.e;
     if (!e) return;
-    const goal = goalText(e), leader = e.goal.kind === 'leader' ? e.goal.id : null;
+    const goal = goalText(e), leader = e.goal.kind === 'leader' ? e.goal.id : e.goal.kind === 'hold' ? e.goal.guard : null;
     this.goal.hidden = !goal; this.goal.textContent = goal;
-    if (leader && goal && !e.retiringDriver) {
+    if (leader && goal) {
       this.goal.replaceChildren(h('button', { class: 'find-leader', title: 'Show on the map', onclick: () => this.onLook(leader) }, goal));
     }
     if (e.signals.length && !e.signaled) {
@@ -212,7 +212,10 @@ export class Hud {
   measure() {
     if (this.root.hidden) return;
     this.scrollCue();
-    const bar = this.bar.getBoundingClientRect(), party = this.party.getBoundingClientRect(), top = this.top.getBoundingClientRect(), css = getComputedStyle(this.root);
+    const top = this.top.getBoundingClientRect();
+    // A wrapped objective and the train warning can occupy the same turn.
+    this.root.style.setProperty('--track-height', `${Math.ceil(top.bottom)}px`);
+    const bar = this.bar.getBoundingClientRect(), party = this.party.getBoundingClientRect(), css = getComputedStyle(this.root);
     this.root.style.setProperty('--lift', `${innerHeight - bar.top}px`);
     const side = css.getPropertyValue('--dock').trim() === 'right', strip = css.getPropertyValue('--party').trim() === 'strip';
     const log = this.logBox.getBoundingClientRect(), notes = [this.lessonBox, ...(this.touch ? [this.tipBox] : [])].map((x) => x.getBoundingClientRect()).filter((r) => r.height);

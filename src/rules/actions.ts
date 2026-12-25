@@ -352,6 +352,23 @@ export function actionsFor(e: Encounter, c: Creature): Action[] {
     },
   });
 
+  if (has(c, 'call-ahead')) add({
+    id: 'call-ahead', name: 'Call Ahead', cost: 1, group: 'item',
+    desc: 'Once a fight. Save this action for your next turn or give it to an ally on theirs. The radio works through walls.',
+    blocked: c.used.has('call-ahead') && 'Used this fight',
+    aim: { kind: 'creature', count: 1, why: x => x.side !== c.side || !alive(x) ? 'Choose yourself or a standing ally'
+      : x.effects.some(effect => effect.id === 'encore') ? 'Already has an extra action waiting' : null },
+    effect: () => '+1 action next turn',
+    run: function* (x) {
+      const friend = one(x);
+      c.used.add('call-ahead');
+      yield { event: { t: 'pose', id: c.id, pose: 'interact' } };
+      e.apply(friend, { id: 'encore', name: 'Call Ahead', about: 'One extra action next turn.', source: c.id, good: true });
+      yield e.log(`${c.name} calls ahead on channel four. ${friend.name} gets an extra action next turn.`, 'good');
+      yield e.float(friend, '+1 next turn', 'good');
+    },
+  });
+
   if (has(c, 'borrowed-minute')) add({
     id: 'borrowed-minute', name: 'Wind the watch', cost: 0, group: 'item', aim: { kind: 'none' },
     desc: 'Once a fight, with one action left, spend a Hero Point to gain an action.',

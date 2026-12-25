@@ -1,3 +1,5 @@
+import { claimant, taggedFind } from './claims';
+import { improvise } from './improvise';
 import { conversation } from './passengers';
 import { BOONS, FINDS } from '../rules/boons';
 import { MOST_HERO_POINTS, carried, restoreSpell } from '../rules/carry';
@@ -8,14 +10,14 @@ import { CONSUMABLES } from '../rules/data/gear';
 import { MONSTER_LOOKS } from '../rules/data/monster-looks';
 import { CLOTHS, HAIRS, type Look, SKINS } from '../rules/look';
 import type { Choice } from '../story/director';
-import { type Rider, type Run, rider } from './run';
+import { type Rider, type Run, castings, rider } from './run';
 
 /** What a hero gains or loses. Nobody drops below 1 HP or goes over a limit. */
 interface Change { hp?: number; heroPoints?: number; potions?: number; /** Spells back. */ spells?: number }
 /** `by` is whoever rolled, or whoever paid, or else the most hurt. */
 interface Outcome { text: string; all?: Change; by?: Change; /** Something to keep, picked by the seed unless it's named. */ find?: true | string }
 /** A choice either rolls, costs a potion, or simply happens. */
-interface Way extends Choice { pays?: 'potion'; won: Outcome; lost?: Outcome }
+interface Way extends Choice { tool?: { item: string; holder: string }; tagged?: boolean; pays?: 'potion'; won: Outcome; lost?: Outcome }
 export interface Passage { id: string; title: string; look?: Look; lines: string; ways: Way[]; /** Nothing to read afterward. */ brisk?: true }
 
 const look = (o: Partial<Look> & Pick<Look, 'body'>): Look => ({ skin: SKINS[1]!, hair: HAIRS[1]!, cloth: CLOTHS[7]!, accent: CLOTHS[8]!, scale: 1, headgear: false, cape: false, features: [], ...o });
@@ -133,15 +135,25 @@ export const PASSAGES: Passage[] = [
 ];
 
 /** The scene between stations: not answered yet, or answered and waiting to be read. */
-export interface Aboard { way?: string; die?: number; passed?: boolean; by?: string }
+export interface Aboard {
+  way?: string; die?: number; passed?: boolean; by?: string;
+  /** Actual changes in seat order, frozen before anyone can drink or take the find. */
+  changes?: Required<Change>[];
+}
+
+export function validChanges(changes: Aboard['changes'], seats: number) {
+  return changes === undefined || (Array.isArray(changes) && changes.length === seats &&
+    changes.every(c => c && [c.hp, c.heroPoints, c.potions, c.spells].every(Number.isSafeInteger)));
+}
 
 /** Every ride starts with a choice of finds. */
 function lostProperty(run: Run): Passage {
   const rng = new SeededRng(run.seed ^ 0x1057), party = run.riders.map(rider), box = FINDS.filter((b) => party.some((c) => BOONS[b]!.fits(c)));
   const three = Array.from({ length: 3 }, () => box.splice(Math.floor(rng.next() * box.length), 1)[0]!);
+  const tag = taggedFind(run.seed, three);
   return {
     id: 'box', title: 'Lost property', brisk: true, lines: 'There’s a cardboard box on the platform, marked LOST PROPERTY. Somebody has added PLEASE TAKE ONE, and somebody else has underlined ONE.',
-    ways: [...three.map((id): Way => ({ id, text: `${BOONS[id]!.name}. ${BOONS[id]!.text}`, won: { text: '', find: id } })), { id: 'none', text: 'Leave it. Somebody might come back for it.', won: { text: '' } }],
+    ways: [...three.map((id): Way => ({ id, tagged: tag === id, text: `${BOONS[id]!.name}. ${BOONS[id]!.text}`, won: { text: '', find: id } })), { id: 'none', text: 'Leave it. Somebody might come back for it.', won: { text: '' } }],
   };
 }
 
@@ -151,12 +163,44 @@ export function passageOf(run: Run): Passage {
   if (run.passenger && run.cleared % 2) return conversation(run.passenger, run.cleared);
   const rng = new SeededRng(run.seed ^ 0x5eed), deck = [...PASSAGES];
   for (let i = deck.length - 1; i > 0; i--) { const j = Math.floor(rng.next() * (i + 1)); [deck[i], deck[j]] = [deck[j]!, deck[i]!]; }
-  return deck[run.cleared % deck.length]!;
+  return improvise(deck[run.cleared % deck.length]!, run.riders);
 }
 
-export const bestAt = (way: Choice, party: Creature[]) => party.reduce((a, b) => (b.skills[way.check!.skill] > a.skills[way.check!.skill] ? b : a));
-const payer = (party: Creature[]) => party.filter((c) => c.items['healing-potion']).sort((a, b) => b.items['healing-potion']! - a.items['healing-potion']!)[0];
+/** A personal choice names its actor. Otherwise the most skilled party member rolls. */
+export function bestAt(way: Choice, party: Creature[]) {
+  const { skill, by } = way.check!;
+  return party.find(c => c.id === by) ?? party.reduce((a, b) => b.skills[skill] > a.skills[skill] ? b : a);
+}
+export const payer = (party: Creature[]) => party.filter((c) => c.items['healing-potion']).sort((a, b) => b.items['healing-potion']! - a.items['healing-potion']!)[0];
 export const affordable = (way: Way, party: Creature[]) => !way.pays || !!payer(party);
+
+/** Show the terms for a sure thing without giving away the result of a roll. */
+export function termsOf(way: Way, party: Creature[]) {
+  if (way.pays) {
+    const from = payer(party);
+    return from ? `Costs 1 of ${from.name}’s potions` : 'You need a healing potion';
+  }
+  if (!way.why) return;
+  if (way.tool) {
+    if (way.won.find) return 'A new find';
+    if (way.won.by?.potions) return '+1 potion';
+    if (way.won.all?.spells) return party.some(c => c.caster) ? 'Recover up to one spent spell per caster' : 'No caster in the party';
+  }
+  const { hp, heroPoints } = way.won.all ?? {};
+  if (hp) {
+    const injured = party.filter(c => c.hp < c.maxHp);
+    if (!injured.length) return 'Everyone is already at full health';
+    const [only] = injured;
+    if (only && injured.length === 1) return `${only.name} recovers ${Math.min(hp, only.maxHp - only.hp)} HP`;
+    return `${injured.length} riders can recover up to ${hp} HP each`;
+  }
+  if (heroPoints) {
+    const room = party.filter(c => c.heroPoints < MOST_HERO_POINTS);
+    if (!room.length) return `Everyone already has ${MOST_HERO_POINTS} Hero Points`;
+    if (room.length < party.length) return room.map(c => c.name).join(' and ') + (room.length === 1 ? ' gains' : ' gain') + ' a Hero Point';
+  }
+  return way.tool ? 'A Hero Point each' : way.why;
+}
 
 export const outcomeOf = (run: Run): Outcome => { const { way, passed } = run.aboard!, w = passageOf(run).ways.find((x) => x.id === way)!; return passed === false ? w.lost! : w.won; };
 
@@ -171,6 +215,19 @@ function apply(r: Rider, change: Change) {
     for (let i = 0; i < change.spells; i++) restoreSpell(state, full);
   }
   r.state = state;
+}
+
+/** On a regular departure the clerk will take one flask in exchange for a familiar find. */
+export function requestFind(run: Run, album: string[], id: string): boolean {
+  if (run.day !== null || run.express || run.at !== null || run.cleared || !run.aboard || run.aboard.way ||
+      run.found || run.passenger || run.claim || !FINDS.includes(id) || !album.includes(id)) return false;
+  const party = run.riders.map(rider), from = payer(party);
+  if (!from || !party.some(c => BOONS[id]!.fits(c))) return false;
+  apply(run.riders[party.indexOf(from)]!, { potions: -1 });
+  run.aboard = null;
+  run.found = id;
+  if (claimant(id)) run.claim = { item: id };
+  return true;
 }
 
 /** Whose potion somebody would drink between fights: their own first, then whoever has the most to spare. */
@@ -191,25 +248,56 @@ export function settle(run: Run, id: string) {
   if (!way) return;
   const party = run.riders.map(rider), rng = new SeededRng(run.seed + run.cleared * 7919 + index + 1);
   if (!affordable(way, party)) return;
-  const by = way.check ? bestAt(way, party) : way.pays ? payer(party)! : party.reduce((a, b) => (b.hp / b.maxHp < a.hp / a.maxHp ? b : a));
+  const by = way.tool ? party.find(c => c.id === way.tool!.holder)!
+    : way.check ? bestAt(way, party)
+    : way.pays ? payer(party)!
+    : party.reduce((a, b) => (b.hp / b.maxHp < a.hp / a.maxHp ? b : a));
   const die = way.check ? rollDie(rng, 20) : 0;
   run.aboard = { way: id, by: by.id, ...(way.check ? { die, passed: degreeOf(die, die + by.skills[way.check.skill], way.check.dc) >= 2 } : {}) };
   const { all, by: own, find } = outcomeOf(run), payee = run.riders.find((r) => r.build.id === by.id)!;
   if (way.pays) apply(payee, { potions: -1 });
   if (all) for (const r of run.riders) apply(r, all);
   if (own) apply(payee, own);
+  if (all || own || way.pays) run.aboard.changes = run.riders.map((seat, i) => {
+    const before = party[i]!, after = rider(seat);
+    return {
+      hp: after.hp - before.hp, heroPoints: after.heroPoints - before.heroPoints,
+      potions: (after.items['healing-potion'] ?? 0) - (before.items['healing-potion'] ?? 0),
+      spells: castings(after) - castings(before),
+    };
+  });
+  if (way.tagged) run.claim = { item: id };
   if (typeof find === 'string') run.found = find;
   else if (find) {
-    const taken = new Set(run.riders.flatMap((r) => r.boons)), fits = FINDS.filter((b) => !taken.has(b) && party.some((c) => BOONS[b]!.fits(c)));
+    const taken = new Set(run.riders.flatMap((r) => r.boons)), fits = FINDS.filter((b) => b !== run.claim?.item && !taken.has(b) && party.some((c) => BOONS[b]!.fits(c)));
     run.found = fits[Math.floor(rng.next() * fits.length)] ?? null;
   }
   if (run.passenger) run.passenger.replies.push(index ? 1 : 0);
   if (p.brisk) run.aboard = null;
 }
 
-/** What a scene did, in a line. Empty when it did nothing. */
+/** What the party actually got, including the cost. Older saves lack a receipt. */
 export function tellOutcome(run: Run): string {
-  const { all, by, find } = outcomeOf(run), name = run.riders.find((r) => r.build.id === run.aboard!.by)!.build.name;
-  const say = ({ hp, heroPoints, potions }: Change) => [hp && `${hp > 0 ? 'regains' : 'loses'} up to ${Math.abs(hp)} HP`, heroPoints && (heroPoints > 0 ? `gains ${heroPoints === 1 ? 'a Hero Point' : `${heroPoints} Hero Points`}, up to ${MOST_HERO_POINTS}` : 'loses a Hero Point, if there’s one to lose'), potions && `gains ${potions === 1 ? 'a healing potion' : `${potions} healing potions`}`].filter(Boolean).join(' and ');
-  return [all && say(all) && `Everyone ${say(all)}`, all?.spells && 'Every caster gets a spent spell back', by && `${name} ${say(by)}`, find && run.found && 'You find something worth keeping'].filter(Boolean).map((x) => `${x}.`).join(' ');
+  const { all, by, find } = outcomeOf(run), { changes } = run.aboard!;
+  const lines: string[] = [];
+  if (changes) {
+    const report = (key: keyof Change, gain: string, loss: string, unit: string, capped?: string) => {
+      const first = changes[0]![key], same = changes.every(d => d[key] === first);
+      if (same && !first && capped && (all?.[key] || by?.[key])) lines.push(capped);
+      for (const [i, d] of changes.entries()) {
+        const n = d[key];
+        if (!n || (same && i)) continue;
+        const who = same && changes.length > 1 ? 'Everyone' : run.riders[i]!.build.name;
+        const plural = Math.abs(n) !== 1 && unit !== 'HP' ? 's' : '';
+        lines.push(`${who} ${n > 0 ? gain : loss} ${Math.abs(n)} ${unit}${plural}`);
+      }
+    };
+    report('potions', 'received', 'spent', 'potion');
+    report('hp', 'recovered', 'lost', 'HP', (all?.hp ?? by?.hp ?? 0) > 0 ? 'Everyone was already at full health' : 'No HP lost');
+    report('spells', 'recovered', 'spent', 'spell', 'No spent spells to recover');
+    const cap = by?.heroPoints ? 'No change in Hero Points' : `Everyone already had ${MOST_HERO_POINTS} Hero Points`;
+    report('heroPoints', 'gained', 'lost', 'Hero Point', cap);
+  }
+  if (find && run.found) lines.push('You found ' + BOONS[run.found]!.name);
+  return lines.map(line => line + '.').join(' ');
 }

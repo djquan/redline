@@ -4,7 +4,7 @@ import type { Chapter, Director } from './director';
 import { CAROL, HOB, as, battle, chorus, only } from './people';
 import type { World } from './world';
 
-export const ARTHUR = { name: 'Arthur Whitlock', look: { ...HOB.look, hair: '#c6c2b8', cloth: '#30575f', accent: '#d39c54' } };
+export const ARTHUR = { name: 'Arthur Whitlock', look: { ...HOB.look, hair: '#c6c2b8', cloth: '#306045', accent: '#d39c54' } };
 const CLERKS: Cast[] = [
   { id: 'skeletal-champion', name: 'The Night Auditor' },
   { id: 'skeleton-guard', name: 'Original' }, { id: 'skeleton-guard', name: 'Duplicate' },
@@ -30,13 +30,19 @@ async function office(d: Director, w: World) {
     const clue = evidence.find(s => s.id === id);
     if (!clue) break;
     seen.add(id);
-    await d.look(clue.at);
-    await d.say(null, clue.line);
+    await d.look({ x: clue.at.x + (id === 'file' ? 1.5 : 0.5), y: clue.at.y + 0.5 }, 0.55);
+    const match = id === 'file' && w.has('claim-slip');
+    if (match) {
+      w.flag('claim-matched');
+      w.did('The pink slip from the crypt matches Carol Whitlock’s claim.');
+    }
+    await d.say(null, match ? 'The torn edge of the pink slip fits the page exactly. ' + clue.line : clue.line);
     if (id === 'phone' && w.along('pip')) await d.say(as('pip'), 'I like this country.');
+    await d.look(clue.at);
   }
   await d.look(COUNTER);
   await d.say(ARTHUR, 'That’s my wife’s claim. I told her I’d call back in a minute. Had to go see about a fellow on the tracks.', 'Well. I did see about him. He’s all right.');
-  await d.say(null, 'He sets a watch on the counter. Its second hand goes round once, backwards. A pink slip comes out of the till.');
+  await d.say(null, 'He taps the watch beside the bell. Its second hand goes round once, backwards. He turns the pink slip over and offers you a pen.');
   await d.say(ARTHUR, 'I can put her through for that long. Trouble is, I work here. I can’t sign for it myself. It needs somebody who knows us both. Or after thirty days anybody can take it.', 'It’s been eleven years. I put it out in the morning and buy it back at closing.');
   await chorus(d, w, {
     grukka: 'Eleven years. How much are they paying you?',
@@ -52,6 +58,7 @@ async function office(d: Director, w: World) {
   ]);
   if (c.id === 'leave') return;
   if (c.id === 'pocket') {
+    await d.showObject('unclaimed-minute', false);
     w.find(w.you.id, 'minute', BOONS.minute!.name);
     w.flag('minute-kept'); w.did('You kept the minute Arthur owed his wife.');
     w.judged({ pip: -1, brannoch: -1, ilyrene: -1 });
@@ -83,11 +90,13 @@ async function office(d: Director, w: World) {
     await d.say(ARTHUR, 'You’ve got to keep them busy for three rounds. I’ll do the rest.');
     await battle(d, w, CLERKS, { kind: 'hold', rounds: 3 });
   }
-  await d.look(PHONE);
-  await d.say(null, 'Arthur dials. He lets it ring twice and hangs up.', 'Before he can get his hand off the receiver it rings back.');
-  await d.say(CAROL, 'You absolute son of a bitch. Are you in safe?');
+  await d.showObject('unclaimed-minute', false);
+  await d.crowd([{ ...ARTHUR, at: { x: 13, y: 8 }, facing: PHONE }]);
+  await d.look({ x: PHONE.x + 0.5, y: PHONE.y + 0.5 }, 0.65);
+  await d.say(null, 'Arthur takes the watch to the phone and dials. He lets it ring twice and hangs up.', 'Before he can get his hand off the receiver it rings back.');
+  await d.say({ ...CAROL, name: 'Carol Whitlock · on the phone' }, 'You absolute son of a bitch. Are you in safe?');
   await d.say(ARTHUR, 'Yes, love.');
-  await d.say(CAROL, 'Good. Now listen. I’ve had the kitchen done.');
+  await d.say({ ...CAROL, name: 'Carol Whitlock · on the phone' }, 'Good. Now listen. I’ve had the kitchen done.');
   await d.say(null, 'She gets all the way round the kitchen, including what they did about that awful corner by the stove. He asks about the price. She lies. He knows.', 'There are nine seconds left. They spend them laughing.');
   w.flag('minute-returned'); w.did('You put Arthur Whitlock through to Carol on M Street.');
   w.judged({ pip: 1, brannoch: 1, ilyrene: 1 });
@@ -96,11 +105,14 @@ async function office(d: Director, w: World) {
 
 export const WINDOW: Chapter = {
   id: 'window', title: 'The Night Window', place: 'Lost property, under M Street',
-  lead: () => 'Look for the owner of a missing minute. Ring the brass bell when you’re ready.',
+  lead: (w, _, exploring) => w.has('minute-returned') || w.has('minute-kept') ? 'The claim is settled.'
+    : !exploring ? 'Find out who lost the minute on the counter.'
+    : w.has('claim-slip') && !w.has('claim-matched') ? 'Check the torn slip from the crypt against Drawer W.'
+    : 'Look for the owner of a missing minute. Ring the brass bell when you’re ready.',
   async play(d, w) {
     await d.scene('window', 'night');
-    await d.crowd([{ at: { x: 9, y: 4 }, look: ARTHUR.look, facing: { x: 9, y: 6 } }]);
-    await d.look(COUNTER, 1.3);
+    await d.crowd([{ at: { x: 9, y: 4 }, ...ARTHUR, facing: { x: 9, y: 6 } }]);
+    await d.look({ x: 9.8, y: 5.5 }, 0.8);
     await d.say(null, 'LOST PROPERTY. The clock above the counter says 8:46. Beside the bell is a watch on a string, with a little card that says ONE MINUTE, UNCLAIMED.');
     const c = await d.choose(null, 'Your train’s still here. A man in a green waistcoat is trying to wind the watch with a pair of pliers.', [
       { id: 'investigate', text: 'Look around. Find out who lost a minute.', why: 'Optional stop' },

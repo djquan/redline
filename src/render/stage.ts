@@ -5,13 +5,16 @@ import type { Look } from '../rules/look';
 import { type Placed, footprintOf, propDef } from '../world/props';
 import type { Scene, TimeOfDay } from '../world/scenes';
 import { arrangeMarkers, edgeButton } from './markers';
+import { cryptDoors } from './crypt';
+import { redCollar } from './beasts';
+import { taxiRadio } from './studio';
 import { Actor, wardrobeOf } from './actor';
 import { loadModel, release } from './assets';
 import { Effects, cellCenter } from './fx';
 import type { Signal } from '../rules/signals';
 import { lantern } from './signals';
 import { UNIT, buildGround } from './ground';
-import { buildLandmark, wallRun } from './landmarks';
+import { buildLandmark, departureBoard, wallRun } from './landmarks';
 
 interface Mood { sky: string; fog: string; hemi: [string, string, number]; sun: [string, number, [number, number, number]]; lamps: number; exposure: number }
 const OUTDOOR: Record<TimeOfDay, Mood> = {
@@ -37,7 +40,7 @@ const TINTS: Record<Tint, [string, number]> = { move: ['#5fb4ff', 0.24], far: ['
 interface Unit { actor: Actor; ring: THREE.Mesh; proxy: THREE.Mesh; plate: HTMLElement; fill: HTMLElement; pointer: HTMLElement; range: (feet?: number) => void; space: number; side: 'party' | 'foe' }
 interface Tall { object: THREE.Object3D; materials: THREE.Material[]; x: number; z: number; reach: number; wide: number; opacity: number }
 
-type Body = Pick<Creature, 'id' | 'name' | 'look' | 'pos' | 'size' | 'side' | 'hp' | 'maxHp' | 'attacks' | 'shield' | 'guest'>;
+type Body = Pick<Creature, 'id' | 'name' | 'look' | 'pos' | 'size' | 'side' | 'hp' | 'maxHp' | 'attacks' | 'shield' | 'guest' | 'duty'>;
 export interface StageOptions { reduceMotion?: boolean; quality: 'high' | 'low'; pace: number }
 /** `sill` is how high a passing note reaches from the bottom. Arrows stay above it, and the camera ignores it so nothing moves under a finger. */
 export interface Insets { top: number; right: number; bottom: number; left: number; sill?: number; covered?: number }
@@ -73,6 +76,7 @@ export class Stage {
   private bubble: { el: HTMLElement; id: string } | null = null;
   private bounds = { w: 20, h: 16 };
   private talls: Tall[] = [];
+  private featured?: Tall;
   private flicker: { light: THREE.PointLight; base: number; seed: number }[] = [];
   private movers: { o: THREE.Object3D; y: number; seed: number }[] = [];
   private waits: { left: number; done: () => void }[] = [];
@@ -97,6 +101,7 @@ export class Stage {
   private generation = 0;
 
   constructor(private readonly host: HTMLElement, readonly options: StageOptions) {
+    this.track.name = 'express-warning';
     this.renderer = new THREE.WebGLRenderer({ antialias: options.quality === 'high', powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(options.quality === 'high' ? Math.min(2, devicePixelRatio) : 0.75);
     this.renderer.shadowMap.enabled = options.quality === 'high';
@@ -151,8 +156,21 @@ export class Stage {
     for (const b of built) {
       if (b instanceof THREE.Group) { this.set.add(b); continue; }
       this.set.add(b.o);
-      if (b.p.prop === 'chest') {
-        const lid = b.o.getObjectByName('chest_lid');
+      if (scene.id === 'metro' && b.p.prop === 'granite-bench' && b.p.x === 7) {
+        const collar = redCollar();
+        collar.name = 'lost-collar';
+        collar.visible = false;
+        collar.rotation.x = -Math.PI / 2;
+        collar.position.set(0.75, 1.02, 0);
+        b.o.add(collar);
+      }
+      if (scene.id === 'siding' && b.p.prop === 'taxi') {
+        const radio = taxiRadio();
+        radio.position.add(b.o.position);
+        this.set.add(radio);
+      }
+      if (b.p.prop === 'chest' || b.p.prop === 'chest-gold' || b.p.prop === 'bell-trunk') {
+        const lid = b.o.getObjectByName(b.p.prop === 'chest-gold' ? 'chest_gold_lid' : 'chest_lid');
         if (lid) this.chests.push({ at: { x: b.p.x, y: b.p.y }, body: b.o, lid });
       }
       const view = b.o.getObjectByName('city-lights');
@@ -169,7 +187,7 @@ export class Stage {
 
   private async build(p: Placed): Promise<THREE.Object3D> {
     const def = propDef(p.prop), [w, h] = footprintOf(p);
-    const o = def.model ? await loadModel(def.model) : buildLandmark(def.build!, p.variant ?? p.x);
+    const o = def.model ? await loadModel(def.model) : buildLandmark(def.build!, p.variant ?? (p.prop === 'pylon' ? 0 : p.x));
     o.scale.setScalar((def.scale ?? 1) * (p.scale ?? 1));
     o.rotation.y = -(p.turn ?? 0) * (Math.PI / 2);
     o.position.set((p.x + w / 2) * UNIT, def.lift ?? 0, (p.y + h / 2) * UNIT);
@@ -182,7 +200,8 @@ export class Stage {
     const banners = scene.walls === 'plaster' ? ['banner_red', 'banner_green'] : ['banner_blue', 'banner_patternA_red'];
     let i = 0;
     for (const [length, horizontal] of [[this.bounds.w, true], [this.bounds.h, false]] as const) for (const at of wallRun(length, horizontal)) {
-      const wall = await loadModel(`dungeon/${kinds[i % kinds.length]}`);
+      const wall = scene.id === 'crypt' && horizontal && at.x === this.bounds.w * UNIT / 2
+        ? cryptDoors() : await loadModel(`dungeon/${kinds[i % kinds.length]}`);
       wall.position.set(at.x, 0, at.z); wall.rotation.y = at.turn; g.add(wall);
       if (i % 4 === 0) { const b = await loadModel(`dungeon/${banners[(i / 4) % banners.length]}`); b.position.set(at.x + (horizontal ? 0 : 0.62), 0.6, at.z + (horizontal ? 0.62 : 0)); b.rotation.y = at.turn; g.add(b); }
       i++;
@@ -206,7 +225,41 @@ export class Stage {
     this.grid.visible = false; this.set.add(this.grid);
   }
   /** The grid and health bars belong to fights. */
-  tactical(on: boolean) { if (this.grid) this.grid.visible = on; this.overlay.classList.toggle('calm', !on); }
+  tactical(on: boolean) {
+    if (this.grid) this.grid.visible = on;
+    if (!on) this.track.visible = false;
+    this.overlay.classList.toggle('calm', !on);
+  }
+
+  /** Brake on the way in, accelerate on the way out. The track stays in place. */
+  async moveTrain(arriving: boolean) {
+    const cars = this.set.getObjectByName('train-cars');
+    if (!cars || cars.visible === arriving) return;
+    cars.position.x = arriving ? 52 : 0;
+    cars.visible = true;
+    await this.transition(!this.reduced, 2.5, t => {
+      cars.position.x = arriving ? 52 * (1 - t) ** 2 : -52 * t * t;
+    });
+    cars.visible = arriving;
+  }
+
+  async trainDoors(open: boolean, animate: boolean) {
+    const left = this.set.getObjectByName('train-left'), right = this.set.getObjectByName('train-right');
+    if (!left || !right) return;
+    const from = right.position.x, to = open ? 0.93 : 0;
+    await this.transition(animate, 0.75, t => {
+      right.position.x = from + (to - from) * t;
+      left.position.x = -right.position.x;
+    });
+  }
+
+  departures(destination: string, stops: string[] = []) {
+    const post = this.set.getObjectByName('station-pylon');
+    if (!post) return;
+    const old = post.getObjectByName('departures');
+    if (old) { release(old); post.remove(old); }
+    post.add(departureBoard(destination, stops));
+  }
 
   showSignals(lamps: readonly Signal[]) {
     if (this.signals.children.length) { release(this.signals); this.signals.clear(); }
@@ -226,12 +279,12 @@ export class Stage {
 
   // ---- units ----
 
-  async addUnit(c: Body) {
+  async addUnit(c: Body, wardrobe = wardrobeOf(c)) {
     // Waves reuse foe ids. A slow model must never replace a later arrival or outlive its scene.
     const mine = Symbol();
     this.arriving.set(c.id, mine);
     const space = c.size === 'large' ? 2 : 1;
-    const actor = await Actor.create(c.look, wardrobeOf(c), space === 2);
+    const actor = await Actor.create(c.look, wardrobe, space === 2);
     if (this.arriving.get(c.id) !== mine) { actor.dispose(); return; }
     this.removeUnit(c.id);
     actor.root.position.copy(cellCenter(c.pos, 0, space));
@@ -241,7 +294,7 @@ export class Stage {
     const through = new THREE.Mesh(ring.geometry, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.45, depthTest: false, depthWrite: false })); through.renderOrder = 4; through.visible = false; ring.add(through);
     const proxy = new THREE.Mesh(new THREE.CylinderGeometry(0.75 * space, 0.75 * space, actor.height, 8), new THREE.MeshBasicMaterial({ visible: false })); proxy.position.y = actor.height / 2; proxy.userData.unit = c.id; actor.root.add(proxy);
     const plate = document.createElement('div'); plate.className = `plate ${c.side}`; const fill = document.createElement('i'); plate.append(fill);
-    const { button: pointer, range } = edgeButton(c.name, c.side === 'party', () => this.lookAtUnit(c.id));
+    const { button: pointer, range } = edgeButton(c.name, c.side === 'party' && !c.duty, () => this.lookAtUnit(c.id));
     this.overlay.append(plate, pointer);
     this.units.set(c.id, { actor, ring, proxy, plate, fill, pointer, range, space, side: c.side });
     this.world.add(actor.root);
@@ -249,16 +302,75 @@ export class Stage {
     return this.units.get(c.id);
   }
   /** Someone who isn't part of the fight. */
-  async addFigure(id: string, look: Look, pos: Pt, facing: Pt) {
+  async addFigure(id: string, look: Look, pos: Pt, facing: Pt, lift = 0) {
     const u = await this.addUnit({ id, name: id, look, pos, size: 'medium', side: 'party', hp: 1, maxHp: 1, attacks: [] });
     if (!u) return;
+    u.actor.root.position.y = lift;
     u.plate.hidden = true; u.ring.visible = false;
     const to = cellCenter(facing); u.actor.face(to.x, to.z, true);
   }
 
-  openChest(at: Pt) {
+  showObject(name: string, visible: boolean) {
+    const item = this.set.getObjectByName(name);
+    if (item) item.visible = visible;
+  }
+
+  async lid(at: Pt, open: boolean, animate: boolean) {
     const chest = this.chests.find(c => same(c.at, at));
-    if (chest) chest.lid.rotation.x = -Math.PI * 0.6;
+    if (!chest) return;
+    const from = chest.lid.rotation.x, to = open ? -Math.PI * 0.6 : 0;
+    await this.transition(animate, 0.4, t => { chest.lid.rotation.x = from + t * (to - from); });
+  }
+
+  async openExit(animate: boolean) {
+    const left = this.set.getObjectByName('doors-left'), right = this.set.getObjectByName('doors-right');
+    const light = this.set.getObjectByName('gate-light'), arm = this.set.getObjectByName('gate-arm');
+    if (light instanceof THREE.Mesh && light.material instanceof THREE.MeshStandardMaterial) {
+      light.material.color.set('#42ef9c'); light.material.emissive.copy(light.material.color);
+    }
+    const crypt = this.set.getObjectByName('crypt-gap');
+    if (crypt) {
+      const a = this.set.getObjectByName('crypt-left')!, b = this.set.getObjectByName('crypt-right')!;
+      crypt.visible = true;
+      await this.transition(animate, 1.4, t => {
+        a.position.z = b.position.z = 0.42 + Math.min(0.55, t * 3);
+        a.position.x = -(1 + Math.max(0, t - 0.2) * 2.4);
+        b.position.x = -a.position.x;
+      });
+      return;
+    }
+    const gap = this.set.getObjectByName('lecture-gap');
+    if (gap) {
+      const a = this.set.getObjectByName('chalk-left')!, b = this.set.getObjectByName('chalk-right')!;
+      gap.visible = true;
+      await this.transition(animate, 0.85, t => {
+        a.position.x = -(2.1 + t * 1.65);
+        b.position.x = -a.position.x;
+      });
+      return;
+    }
+    if (!arm && !left) return;
+    const lightOnFloor = this.set.getObjectsByProperty('name', 'platform-light');
+    const move = (t: number) => {
+      if (arm) arm.rotation.z = Math.PI / 2 * t;
+      if (left && right) {
+        left.position.x = -1.65 * t;
+        right.position.x = 1.65 * t;
+        for (const beam of lightOnFloor) { beam.visible = t > 0; beam.scale.x = t; }
+        // Pull clear of the frame before sliding along the carriage.
+        left.position.z = right.position.z = Math.min(0.3, t * 3);
+      }
+    };
+    await this.transition(animate, arm ? 0.65 : 1.1, move);
+  }
+
+  private async transition(animate: boolean, duration: number, move: (fraction: number) => void) {
+    if (animate && !this.reduced) {
+      for (let t = 0; t < 1;) {
+        t = Math.min(1, t + await this.nextFrame() * this.pace / duration);
+        move(t * t * (3 - 2 * t));
+      }
+    } else move(1);
   }
 
   /** A clickable label pinned over a square. */
@@ -439,19 +551,37 @@ export class Stage {
   }
 
   /** Words over somebody's head, kept on the uncovered part of the map. */
-  say(id: string, text: string) {
+  say(id: string, text: string, speaker = false) {
     if (!this.units.has(id)) return;
     const el = document.createElement('div');
     el.className = 'bubble'; el.textContent = text;
     this.bubble?.el.remove(); this.overlay.append(el);
     const bubble = { el, id }; this.bubble = bubble; this.follow();
-    setTimeout(() => { el.remove(); if (this.bubble === bubble) this.bubble = null; }, 1200 + text.length * 45);
+    if (speaker) el.classList.add('speaker-name');
+    else setTimeout(() => { el.remove(); if (this.bubble === bubble) this.bubble = null; }, 1200 + text.length * 45);
+  }
+  /** Turn the people in a conversation toward each other without moving their feet. */
+  converse(speaker: string, listener: string, name: string) {
+    const talker = this.units.get(speaker)?.actor, other = this.units.get(listener)?.actor;
+    if (!talker) return;
+    if (other && other !== talker) {
+      const a = talker.root.position, b = other.root.position;
+      talker.face(b.x, b.z);
+      other.face(a.x, a.z);
+    }
+    this.lookAtUnit(speaker);
+    this.goal.y = talker.root.position.y;
+    this.say(speaker, name, true);
+  }
+  clearSpeaker() {
+    if (!this.bubble?.el.classList.contains('speaker-name')) return;
+    this.bubble.el.remove(); this.bubble = null;
   }
   /** Keeps what somebody is saying over their head while either of them moves. */
   private follow() {
     const u = this.bubble && this.units.get(this.bubble.id);
     if (!this.bubble || !u) return;
-    const { el } = this.bubble, at = this.project(u.actor.root.position.clone().setY(u.actor.height + 0.5)), i = this.insets, half = el.offsetWidth / 2 + 8;
+    const { el } = this.bubble, at = this.project(u.actor.root.position.clone().setY(u.actor.root.position.y + u.actor.height + 0.5)), i = this.insets, half = el.offsetWidth / 2 + 8;
     el.style.left = `${Math.max(i.left + half, Math.min(this.host.clientWidth - i.right - half, at.x))}px`; el.style.top = `${Math.max(i.top + el.offsetHeight + 8, at.y - 14)}px`;
   }
 
@@ -461,10 +591,16 @@ export class Stage {
   /** Jolts the camera. Strength is in world units. */
   shake(strength: number) { if (!this.reduced) this.tremor = Math.max(this.tremor, strength); }
 
-  look(p: Pt, now = false) { this.goal.set(p.x * UNIT, 0, p.y * UNIT); if (now) this.target.copy(this.goal); }
+  look(p: Pt, now = false) { this.featured = undefined; this.goal.set(p.x * UNIT, 0, p.y * UNIT); if (now) this.target.copy(this.goal); }
   /** Turns the camera to something the story is talking about. `wide` above 1 pulls back to fit more in. */
-  survey(p: Pt, wide = 1) { this.look(p); this.zoomTo = this.rested * wide; }
+  survey(p: Pt, wide = 1) {
+    this.look(p);
+    this.zoomTo = this.rested * wide;
+    // A close-up should keep its subject solid even when a hero stands behind it.
+    if (wide < 1) this.featured = this.talls.find(t => t.x === this.goal.x && t.z === this.goal.z);
+  }
   lookAtUnit(id: string) {
+    this.featured = undefined;
     const u = this.units.get(id);
     if (!u) return;
     this.goal.copy(u.actor.root.position).setY(0);
@@ -640,6 +776,16 @@ export class Stage {
     if (instant) this.tremor = 0;
     this.target.lerp(this.goal, ease);
     const want = { x: (this.insets.left - this.insets.right) / 2, y: (this.insets.top - this.insets.bottom) / 2 };
+    // Leave room for the speaker’s face and name even when the choices fill most of the screen.
+    if (this.bubble?.el.classList.contains('speaker-name')) {
+      const actor = this.units.get(this.bubble.id)?.actor;
+      if (actor) {
+        const room = this.host.clientHeight - this.insets.top - this.insets.bottom;
+        const head = (actor.height + 0.5) * Math.cos(PITCH) * this.host.clientHeight / (2 * this.zoom);
+        const above = this.bubble.el.offsetHeight + head + 22;
+        want.y += Math.max(0, Math.min(room - 10, above) - room / 2);
+      }
+    }
     if (Math.abs(want.x - this.shift.x) + Math.abs(want.y - this.shift.y) > 0.5) { this.shift.x += (want.x - this.shift.x) * ease; this.shift.y += (want.y - this.shift.y) * ease; this.frameCamera(); }
     if (this.zoomTo !== null) { this.zoom += (this.zoomTo - this.zoom) * (instant ? 1 : 1 - Math.exp(-dt * 3)); if (Math.abs(this.zoom - this.zoomTo) < 0.02) this.zoomTo = null; this.frameCamera(); }
     this.camera.position.copy(this.target).add(CAMERA_OFFSET);
@@ -658,7 +804,7 @@ export class Stage {
       if (!bounds || u.plate.hidden) continue;
       const p = this.project(u.actor.root.position.clone().setY(u.actor.height + 0.25), bounds);
       u.plate.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px)`;
-      if (u.side === 'foe') this.point(u, arrows, bounds);
+      if (u !== this.returnTo && (u.side === 'foe' || u.pointer.classList.contains('leader'))) this.point(u, arrows, bounds);
     }
     this.positionMarkers();
     this.wires.children.forEach((w, i) => { const glow = w.getObjectByName('glow') as THREE.Mesh<THREE.BufferGeometry, THREE.Material>; const spit = this.reduced ? 0 : Math.max(0, Math.sin(t * 5 + i * 2) * Math.sin(t * 13 + i)); glow.material.opacity = 0.4 + spit * 0.4; w.getObjectByName('arcs')!.children.forEach((a, k) => { a.visible = this.reduced ? k === 0 : Math.floor(t * 11 + i * 3) % 6 === k; }); });
@@ -687,7 +833,9 @@ export class Stage {
     // Keep the full 44px tap area clear of neighboring arrows, even when enemies line up.
     const vertical = x === left || x === right;
     const choices = [{ x, y }, ...arrows.flatMap(a => vertical ? [{ x, y: a.y - 45 }, { x, y: a.y + 45 }] : [{ x: a.x - 45, y }, { x: a.x + 45, y }])];
-    const distance = (q: Pt) => Math.abs(q.x - x) + Math.abs(q.y - y);
+    // Equal slots can differ by a floating-point rounding error as the camera settles.
+    // Rank at the same precision as the rendered transform so ties keep insertion order.
+    const distance = (q: Pt) => Math.round((Math.abs(q.x - x) + Math.abs(q.y - y)) * 10);
     const at = choices.sort((a, b) => distance(a) - distance(b)).find(q =>
       q.x >= left && q.x <= right && q.y >= top && q.y <= bottom &&
       arrows.every(a => Math.abs(a.x - q.x) >= 44 || Math.abs(a.y - q.y) >= 44));
@@ -703,7 +851,7 @@ export class Stage {
   private fadeTalls(dt: number) {
     for (const p of this.talls) {
       const hiding = [...this.units.values()].some((u) => { const dx = p.x - u.actor.root.position.x, dz = p.z - u.actor.root.position.z, along = (dx + dz) * Math.SQRT1_2, across = Math.abs(dx - dz) * Math.SQRT1_2; return along > 0.2 && along < p.reach && across < p.wide; });
-      const want = hiding ? 0.28 : 1;
+      const want = hiding && p !== this.featured ? 0.28 : 1;
       if (Math.abs(p.opacity - want) < 0.01) continue;
       p.opacity += (want - p.opacity) * Math.min(1, dt * 8);
       for (const m of p.materials) { m.opacity = p.opacity; m.depthWrite = p.opacity > 0.6; }

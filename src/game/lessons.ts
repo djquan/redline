@@ -36,11 +36,14 @@ export const LESSONS: Record<string, Lesson> = {
   },
   hold: {
     title: 'Hold your ground',
-    text: (_, __, e) => {
+    text: (touch, _, e) => {
       const goal = e.goal;
       if (goal.kind !== 'hold') return '';
-      const guard = goal.guard ? ` Keep ${e.get(goal.guard).name} alive too.` : '';
-      return `Survive through round ${goal.rounds} to win, even if enemies remain.${guard}`;
+      if (goal.guard) {
+        const guard = e.get(goal.guard);
+        return `Keep ${guard.name} alive through round ${goal.rounds} or defeat every wave first. ${touch ? 'Tap' : 'Click'} “Protect ${guard.name.split(' ')[0]}” to find them.`;
+      }
+      return `Survive through round ${goal.rounds} to win, even if enemies remain.`;
     },
     when: e => e.goal.kind === 'hold',
   },

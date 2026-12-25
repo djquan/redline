@@ -18,11 +18,13 @@ test('the mail train stands on the back track, clear of the postmaster and the s
 });
 
 test('a courier can deliver the order to stop without hurting the night shift', async () => {
-  const want = ['yard', 'countersign', 'send-on', 'skip'];
+  // Rescuing Ray opens Eckington Yard regardless of who joined the party.
+  const want = ['yard', 'countersign', 'send-on', 'skip', 'back'];
   const { tale, fights, lines, problems } = await read(74, {
     cls: 'courier', quit: 0.3, lean: cs => want.find(id => cs.some(c => c.id === id)),
   });
   expect(problems).toEqual([]);
+  expect(tale.flags).toContain('riders-saved');
   expect(tale.flags).toContain('night-mail');
   expect(lines.join(' ')).toContain('a receipt for the receipt');
   expect(fights.some(f => f.scene === 'yard')).toBe(false);

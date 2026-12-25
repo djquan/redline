@@ -1,4 +1,6 @@
+import { activeSets } from '../rules/sets';
 import type { Passenger } from './passengers';
+import { claimant, type Answer, type Claim } from './claims';
 import { BOONS, FINDS } from '../rules/boons';
 import { type Carried, MOST_HERO_POINTS, carried, carry, restoreSpell } from '../rules/carry';
 import { type Build, toCreature } from '../rules/character';
@@ -11,6 +13,7 @@ import { type GoalKind, arrange, led } from '../rules/goals';
 import type { Cast, Challenge } from '../rules/monster';
 import type { Twist } from '../rules/twists';
 import { SCENES, type TimeOfDay } from '../world/scenes';
+import type { Loan } from './locker';
 import type { Formation } from './formation';
 import type { Aboard } from './aboard';
 import { REQUIRED, type Signer, signerAt } from './retirement';
@@ -45,6 +48,8 @@ function recovery(before: Creature, end: Creature, after: Creature): Recovery {
 
 /** One trip down the line. Everything about the stops ahead follows from the seed and how far the party has come. */
 export interface Run {
+  locker?: Loan;
+  claim?: Claim;
   passenger?: Passenger;
   formation?: Formation;
   /** Last win, in rider order, before gifts and decisions on board. */
@@ -56,7 +61,7 @@ export interface Run {
   seed: number; /** Harder stops, with a find at every one. */ express: boolean; /** The difficulty it left with. */ challenge: Challenge; /** Set when this is the one train everybody gets on that date. */ day: string | null; cleared: number; /** Places already fought in. */ been: string[]; /** What the last stop offered, taken or not. The next one offers something else if it can. */ seen: string[]; riders: Rider[]; /** A scene between stations that isn't over. */ aboard: Aboard | null; /** What each hero has done all ride, by id. */ scores: Record<string, Tally>; /** The stop they are fighting at. */ at: number | null; /** A find nobody has taken yet. */ found: string | null }
 
 /** A line in the logbook. `star` did the most damage, and is empty if nobody did any. */
-export interface Ride { seed?: number; passenger?: Passenger; other?: string; retired?: boolean; on: string; daily: boolean; express: boolean; challenge: Challenge; cleared: number; star: string; finds: string[] }
+export interface Ride { claim?: Claim; seed?: number; passenger?: Passenger; other?: string; retired?: boolean; on: string; daily: boolean; express: boolean; challenge: Challenge; cleared: number; star: string; finds: string[] }
 
 export const STATIONS = ['Gallery Place', 'Judiciary Square', 'Union Station', 'Rhode Island Avenue', 'Brookland', 'Fort Totten'];
 /** The easy way and the hard way, station by station. The last one has no easy way. */
@@ -76,20 +81,38 @@ export function reckon(run: Run, done: Map<string, Tally>) {
 }
 export function entry(run: Run, on: string, retired = false): Ride {
   const hurt = (r: Rider) => scoreOf(run, r.build.id).damage, top = run.riders.reduce((a, b) => (hurt(b) > hurt(a) ? b : a));
-  return { seed: run.seed, ...(run.passenger && { passenger: structuredClone(run.passenger) }), ...(run.other && { other: run.other }), ...(retired && { retired }), on, daily: run.day !== null, express: run.express, challenge: run.challenge, cleared: run.cleared, star: hurt(top) ? top.build.name : '', finds: run.riders.flatMap((r) => r.boons) };
+  return { seed: run.seed, ...(run.claim?.answer && { claim: { ...run.claim } }), ...(run.passenger && { passenger: structuredClone(run.passenger) }), ...(run.other && { other: run.other }), ...(retired && { retired }), on, daily: run.day !== null, express: run.express, challenge: run.challenge, cleared: run.cleared, star: hurt(top) ? top.build.name : '', finds: run.riders.flatMap((r) => r.boons) };
 }
 export function reboard(ride: Ride, party: Build[]): Run | undefined {
   if (ride.seed === undefined) return;
   return board(party, ride.seed, ride.daily ? ride.on : null, ride.express, ride.challenge);
 }
 
-export function rider(r: Rider): Creature {
+export const rider = (r: Rider) => prepareRider(r, true);
+
+/** A fight already underway in an older save keeps its original equipment effects. */
+export function prepareRider(r: Rider, sets: boolean): Creature {
   const c = toCreature(r.build);
   if (r.single) c.feats.add('single-fare');
   for (const b of r.boons) BOONS[b]?.grant(c);
-  if (r.boons.length) c.finds = r.boons.flatMap(b => BOONS[b] ?? []).map(({ name, text }) => ({ name, text }));
+  if (r.boons.length) {
+    c.finds = r.boons.flatMap(b => BOONS[b] ?? []).map(({ name, text }) => ({ name, text }));
+    if (sets) for (const set of activeSets(r.boons)) {
+      set.grant(c);
+      c.finds.push({ name: set.name + ' · Set bonus', text: set.text });
+    }
+  }
   return carry(c, r.state);
 }
+/** Conversations and a find from a cleared stop belong to that platform until the next tickets appear. */
+export const platformIndex = (run: Run) => run.cleared > 0 && (run.aboard || run.found) ? run.cleared - 1 : run.cleared;
+
+export function resumeLabel(run: Run) {
+  const here = platformIndex(run);
+  const location = here < run.cleared ? `After ${STATIONS[here]}, next` : `${STATIONS[here]},`;
+  return `${location} stop ${run.cleared + 1} of ${STATIONS.length}`;
+}
+
 export const over = (run: Run) => run.cleared >= STATIONS.length;
 
 /** Decide the ending after posting rewards. The logbook counts everybody, even riders who fell. */
@@ -141,6 +164,7 @@ export function lineup(s: Stop, express = false): { foes: Cast[]; goal: Goal } {
 /** The ways on from here. */
 export function stops(run: Run): Stop[] {
   const rng = new SeededRng(run.seed + run.cleared * 7919), last = run.cleared === STATIONS.length - 1, taken = new Set(run.riders.flatMap((r) => r.boons));
+  if (run.claim) taken.add(run.claim.item);
   const heroes = run.riders.map(rider), finds = FINDS.filter((id) => !taken.has(id) && heroes.some((c) => BOONS[id]!.fits(c))), scenes = Object.values(SCENES).filter(s => !s.sideTrip), used = new Set<string>([TERMINUS, ...run.been]), goals: GoalKind[] = ['slay', 'leader', 'hold'], twists: (Twist | null)[] = run.cleared && !last ? ['dark', 'wet', 'oil', 'live', 'busker', null] : [];
   const rating = (foes: string[]) => threatOf(foes.reduce((sum, id) => sum + xpValue(MONSTERS[id]!.level, 1), 0), heroes.length);
   const draw = <T>(from: T[], ok: (x: T) => boolean = () => true): T | undefined => { const fits = from.filter(ok); if (!fits.length) return undefined; const x = pick(rng, fits); from.splice(from.indexOf(x), 1); return x; };
@@ -189,12 +213,14 @@ export function clear(run: Run, heroes: Creature[], reunited?: string): boolean 
     const before = rider(r), c = heroes[i]!, s = carried(c), dropped = c.dead || c.hp === 0;
     if (r.single && c.caster && reward.kind !== 'rest') restoreSpell(s, toCreature(r.build).caster);
     r.state = { ...s, hp: Math.max(1, Math.ceil((s.hp + c.maxHp) / 2)), wounded: s.wounded + (dropped ? 1 : 0), focus: c.caster?.focusMax ?? 0 };
+    if (c.feats.has('hot-tea')) r.state.hp = Math.min(c.maxHp, r.state.hp! + 4);
     if (reward.kind === 'rest') r.state = { items: s.items, heroPoints: s.heroPoints };
     if (reward.kind === 'supplies') { r.state.items = { ...s.items, 'healing-potion': (s.items['healing-potion'] ?? 0) + 1 }; r.state.heroPoints = Math.min(MOST_HERO_POINTS, s.heroPoints + 1); }
     if (clean && r.state.heroPoints! < MOST_HERO_POINTS) { r.state.heroPoints!++; earned = true; }
     return recovery(before, c, rider(r));
   });
   if (signer) run.signatures!.push(run.cleared);
+  if (run.cleared === UNION && !run.claim?.answer) delete run.claim;
   const other = reunited && heroes.find(h => h.id === reunited);
   if (scene === 'glass' && other) run.other = other.name;
   run.seen = options.filter(s => !s.doubles).flatMap((s) => [s.scene, ...(s.reward.kind === 'boon' ? [s.reward.id] : [])]);
@@ -205,8 +231,32 @@ export function clear(run: Run, heroes: Creature[], reunited?: string): boolean 
 
 /** Hands over the find. Extra Hit Points arrive already healed. */
 export function give(run: Run, to: number | null) {
-  if (to === null) { run.found = null; return; }
-  const r = run.riders[to]!, was = rider(r).maxHp;
-  r.boons.push(run.found!); run.found = null;
+  const id = run.found;
+  if (!id) return;
+  if (to === null) {
+    if (run.claim?.item === id) delete run.claim;
+    run.found = null;
+    return;
+  }
+  const r = run.riders[to];
+  if (!r || r.boons.includes(id)) return;
+  const hero = rider(r);
+  if (!BOONS[id]?.fits(hero)) return;
+  const was = hero.maxHp;
+  r.boons.push(id); run.found = null;
   if (r.state.hp !== undefined) r.state.hp += rider(r).maxHp - was;
+}
+
+/** The owner waits at Union. Boarding without answering leaves the find where it was. */
+export function answerClaim(run: Run, answer: Answer) {
+  const { claim } = run;
+  if (!claim || claim.answer || run.cleared !== UNION || run.at !== null || run.found || run.aboard) return;
+  const holder = run.riders.find(r => r.boons.includes(claim.item));
+  const owner = claimant(claim.item);
+  if (!holder || !owner) return;
+  if (answer === 'return') {
+    holder.boons[holder.boons.indexOf(claim.item)] = owner.gift;
+    holder.state.hp = rider(holder).hp;
+  }
+  claim.answer = answer;
 }

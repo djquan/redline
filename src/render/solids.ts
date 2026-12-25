@@ -25,7 +25,7 @@ export function sign(lines: { text: string; size: number; color?: string; weight
   const g = c.getContext('2d')!;
   g.fillStyle = bg; g.fillRect(0, 0, c.width, c.height);
   let y = c.height * 0.12;
-  for (const l of lines) { g.fillStyle = l.color ?? '#f4f1ea'; g.font = `${l.weight ?? 700} ${l.size}px Overpass, sans-serif`; g.textBaseline = 'top'; g.fillText(l.text, 34, y); y += l.size * 1.2; }
+  for (const l of lines) { g.fillStyle = l.color ?? '#f4f1ea'; g.font = `${l.weight ?? 700} ${l.size}px Overpass, sans-serif`; g.textBaseline = 'top'; g.fillText(l.text, 34, y, c.width - 68 - (dots.length ? dots.length * 70 : 0)); y += l.size * 1.2; }
   dots.forEach((d, i) => { g.fillStyle = d; g.beginPath(); g.arc(c.width - 60 - i * 70, c.height - 50, 26, 0, 7); g.fill(); });
   const map = new THREE.CanvasTexture(c);
   map.colorSpace = THREE.SRGBColorSpace;

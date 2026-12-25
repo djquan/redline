@@ -4,6 +4,7 @@ import { toCreature } from '../../src/rules/character';
 import { willing } from '../../src/story/doors';
 import { isEnding, LETTERS } from '../../src/story/letters';
 import { World } from '../../src/story/world';
+import { CALLS } from '../../src/story/radio';
 import { read } from './reader';
 
 const ends = Object.keys(LETTERS).filter(isEnding);
@@ -18,6 +19,7 @@ for (const [i, id] of ends.entries()) {
       expect(problems).toEqual([]);
       expect(lines.some(l => l.includes('North Star'))).toBe(true);
       expect(tale.deeds.some(d => d.includes('Studio B'))).toBe(true);
+      expect(lines.some(line => line.includes(CALLS[id].private))).toBe(mode === 'private');
       expect(tale.flags.filter(f => f === 'radio-air' || f === 'radio-line')).toEqual([mode === 'private' ? 'radio-line' : 'radio-air']);
       expect(willing(new World(tale)).some(x => x.name === 'Lou Finch')).toBe(mode !== 'private');
       expect(tale.finds[tale.you.id]?.includes('earpiece') ?? false).toBe(mode === 'private');

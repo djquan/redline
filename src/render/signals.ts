@@ -6,6 +6,7 @@ import { box, cyl, mat } from './solids';
 /** A railway lantern sits on a corner so the square itself stays walkable. */
 export function lantern({ at, lit }: Signal) {
   const group = new THREE.Group();
+  group.name = lit ? 'signal-green' : 'signal-gold';
   group.position.copy(cellCenter(at));
   const iron = mat('#26313e'), trim = mat('#e6cca2');
   const light = new THREE.MeshBasicMaterial({ color: lit ? '#5affb4' : '#ffc342', toneMapped: false });

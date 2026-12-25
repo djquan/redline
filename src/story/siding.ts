@@ -1,4 +1,4 @@
-import { trunk, trunkLabel } from './bell-street';
+import { TRUNK, trunk, trunkLabel } from './bell-street';
 import { invitation, studio } from './radio';
 import { BOONS } from '../rules/boons';
 import { toCreature } from '../rules/character';
@@ -10,10 +10,12 @@ import { passedOver, ready } from './hearts';
 import { VELL, VOICE, as, chorus, setOut, only, spoken } from './people';
 import { MATES, type Mate, type World, firstName } from './world';
 
-const SPOTS: Record<Mate, Pick<Hotspot, 'at' | 'facing'>> = {
+const SPOTS: Record<Mate, Required<Pick<Hotspot, 'at' | 'facing'>>> = {
   maren: { at: { x: 3, y: 4 }, facing: { x: 8, y: 7 } }, brannoch: { at: { x: 9, y: 5 }, facing: { x: 9, y: 7 } }, grukka: { at: { x: 6, y: 10 }, facing: { x: 9, y: 7 } },
   pip: { at: { x: 13, y: 9 }, facing: { x: 9, y: 7 } }, fizzwick: { at: { x: 12, y: 6 }, facing: { x: 9, y: 7 } }, ilyrene: { at: { x: 16, y: 5 }, facing: { x: 18, y: 5 } },
 };
+export const campers = (w: World) => w.mates.map(m => ({ id: m, ...as(m), ...SPOTS[m] }));
+
 /** What the people you didn't ask have to say for themselves. */
 const LATE: Partial<Record<Mate, string>> = {
   maren: 'Before you ask, nobody sent me. I finished my drink, and the chair across from me had a shield in it, and I thought, well, that’s no way to live. I followed the lanterns.',
@@ -28,29 +30,39 @@ const FOUND = [['token', 'boots', 'vest'], ['badge', 'spark', 'scratcher'], ['de
 export const KEEPSAKES: Record<Mate, string> = { maren: 'deadman', brannoch: 'vest', grukka: 'spark', pip: 'shoulder', fizzwick: 'token', ilyrene: 'transfer' };
 
 async function taxi(d: Director, w: World, night: 0 | 1 | 2) {
-  const you = toCreature(w.grown(w.you)), fits = FOUND[night]!.filter((id) => BOONS[id]!.fits(you) && !(w.tale.finds[w.you.id] ?? []).includes(id));
+  await d.look({ x: 18.5, y: 6 }, 0.86);
+  const you = toCreature(w.grown(w.you)), fits = FOUND[night]!.filter((id) => BOONS[id]!.fits(you) && !(w.tale.finds[w.you.id] ?? []).includes(id) && !w.tale.pack?.some(f => f.id === id));
   const first = w.once('taxi');
   let offer = !w.has(`fare-${night}`);
-  const menu = () => d.choose(null, first && offer
+  let greeting = first && offer
     ? 'No horse. A slot for silver. Inside, little red numbers tick up. $214.75. $215.00.'
-    : 'The taxi has kept its engine running for you. The slot is waiting.', [
-    ...only(fits.length > 0 && w.tale.silver >= TAXI, { id: 'pay', text: `Pay ${TAXI} of your ${w.tale.silver} silver for a find.` }),
-    ...only(offer, { id: 'meter', text: 'Play Last Fare for free. Win 10 silver.' }),
-    ...only(!w.has('carrot'), { id: 'carrot', text: 'Offer it a carrot.', check: { skill: 'nature' as const, dc: 13 } }),
-    { id: 'no', text: 'Leave it to its counting.', ...(w.tale.silver < TAXI && { why: `You have ${w.tale.silver} of ${TAXI} silver for a find` }) },
-  ]);
-  let pay = await menu();
-  if (pay.id === 'meter') {
-    await lastFare(d, w, night);
-    offer = false;
-    pay = await menu();
+    : 'The taxi has kept its engine running for you. The slot is waiting.';
+  for (;;) {
+    const pay = await d.choose(null, greeting, [
+      ...only(fits.length > 0 && w.tale.silver >= TAXI, { id: 'pay', text: `Browse keepsakes. ${TAXI} silver each. You have ${w.tale.silver}.` }),
+      ...only(offer, { id: 'meter', text: 'Play Last Fare for free. Win 10 silver.' }),
+      ...only(!w.has('carrot'), { id: 'carrot', text: 'Offer it a carrot.', check: { skill: 'nature' as const, dc: 13 } }),
+      { id: 'no', text: 'Leave it to its counting.', ...(w.tale.silver < TAXI && { why: `You have ${w.tale.silver} of ${TAXI} silver for a keepsake` }) },
+    ]);
+    greeting = 'The meter ticks over. The back seat is still warm.';
+    if (pay.id === 'meter') {
+      await lastFare(d, w, night);
+      offer = false;
+      continue;
+    }
+    if (pay.id === 'carrot') { w.flag('carrot'); await d.say(null, pay.passed ? 'The carrot is accepted, somewhere under the hood. The box goes down by a quarter. You both pretend that didn’t happen.' : 'It looks at the carrot. The box reads $215.25.'); return; }
+    if (pay.id === 'no') return;
+    await d.say(null, 'The back door swings open by itself. The seat is covered in things that people have left behind. It seems to be offering.');
+    const pick = await d.choose(null, `Choose one for ${TAXI} silver. A keepsake stays with you and takes no pack slot.`, [
+      ...fits.map((id) => ({ id, text: `${BOONS[id]!.name}. ${BOONS[id]!.text}` })),
+      { id: 'back', text: 'Close the door. Keep your silver.' },
+    ]);
+    if (pick.id === 'back') continue;
+    w.earn(-TAXI); w.flag(`taxi-${night}`); w.flag(`bought-${pick.id}`);
+    w.find(w.you.id, pick.id, BOONS[pick.id]!.name);
+    w.did(`You bought ${BOONS[pick.id]!.name} from the taxi for ${TAXI} silver.`);
+    return;
   }
-  if (pay.id === 'carrot') { w.flag('carrot'); await d.say(null, pay.passed ? 'The carrot is accepted, somewhere under the hood. The box goes down by a quarter. You both pretend that didn’t happen.' : 'It looks at the carrot. The box reads $215.25.'); return; }
-  if (pay.id === 'no') return;
-  w.earn(-TAXI); w.flag(`taxi-${night}`);
-  await d.say(null, 'The back door swings open by itself. The seat is covered in things that people have left behind. It seems to be offering.');
-  const pick = await d.choose(null, 'You can carry one.', fits.map((id) => ({ id, text: `${BOONS[id]!.name}. ${BOONS[id]!.text}` })));
-  w.find(w.you.id, pick.id, BOONS[pick.id]!.name);
 }
 
 /** The voice makes its case, and you say whether you'll take it up. */
@@ -116,7 +128,10 @@ async function shadow(d: Director, w: World, night: number) {
 }
 
 async function camp(d: Director, w: World, night: 0 | 1 | 2, title: string, late: readonly Mate[] = []) {
-  await d.scene('siding', 'night', true);
+  await d.scene('siding', 'night', 'solo');
+  await d.crowd(campers(w).filter(({ id }) => !w.fedUp(id)));
+  if (night === 2) await d.departures('LAST TRAIN');
+  await d.look({ x: 9.5, y: 7.5 }, 0.83);
   await d.say(null, title);
   for (const m of late) await d.say(as(m), LATE[m]!);
   await partings(d, w);
@@ -126,7 +141,7 @@ async function camp(d: Director, w: World, night: 0 | 1 | 2, title: string, late
   for (;;) {
     const label = !talked.has('trunk') && trunkLabel(w, night);
     const spot = await d.roam([
-      ...(label ? [{ id: 'trunk', label, at: { x: 3, y: 10 } }] : []),
+      ...(label ? [{ id: 'trunk', label, at: TRUNK }] : []),
       ...w.mates.map((m) => ({ id: m, label: firstName(m), look: as(m).look, ...SPOTS[m], done: talked.has(m) })),
       ...(w.has('vell-spared') && !w.dead('vell') ? [{ id: 'vell', done: talked.has('vell'), label: 'Osric Vell', at: { x: 17, y: 11 }, look: VELL.look, facing: { x: 9, y: 7 } }] : []),
       ...(w.has(`taxi-${night}`) || talked.has('taxi') ? [] : [{ id: 'taxi', label: 'The horseless carriage', at: { x: 17, y: 6 } }]), { id: 'rest', label: 'Lie down', purpose: 'exit', at: { x: 2, y: 8 } },
@@ -168,42 +183,55 @@ async function vell(d: Director, w: World, night: number) {
   if (c.id === 'yes') { w.flag('vell-relief'); await d.say({ ...VELL, name: 'Osric Vell' }, 'I’d like to hear the names again. All of them, this time, and have them answer.'); } else await d.say({ ...VELL, name: 'Osric Vell' }, 'Yes. That’s fair.');
 }
 
-async function away(d: Director, w: World, line: string) {
+async function away(d: Director, w: World, lastNight: boolean) {
   w.grow(await d.grow());
   await setOut(d, w);
   await d.gather();
-  await d.say(null, line);
+  await d.look({ x: 19.5, y: 10.5 }, 0.75);
+  await d.chime(false);
+  await d.departures('FARRAGUT NORTH', lastNight ? ['8:47   LAST TRAIN'] : []);
+  await d.say(null, lastNight
+    ? 'Two notes. You know the way to Farragut North by now. It’s the small print you stand there reading. 8:47. Last train.'
+    : 'Two notes, just like the doors in the crypt. The brown post has a name on it now. Farragut North.');
+}
+
+function campLead(_: World, scene: string, exploring: boolean) {
+  if (!exploring) return '';
+  if (scene === 'studio') return 'Go to the microphone to answer the caller. You can check the phone and case as often as you like.';
+  return 'Talk to your companions, check your trunk or visit the taxi. Lie down when you’re ready to leave camp.';
 }
 
 export const SIDING: Record<'first' | 'second' | 'third', Chapter> = {
   first: {
-    id: 'siding', title: 'The Siding', place: 'Between stops',
+    id: 'siding', title: 'The Siding', place: 'Between stops', lead: campLead,
     async play(d, w) {
       const late = (['maren', 'brannoch', 'grukka', 'pip'] as const).filter((m) => w.bond(m).standing === 'unmet');
       for (const m of late) w.bond(m).standing = 'camp';
       await camp(d, w, 0, 'Past the doors there isn’t a city yet. There’s forest floor, and a strip of yellow paint, and a brown pylon with nothing to say. Somebody has left a fire burning in a brazier. Somebody has left a taxi.', late);
       await invitation(d, w);
       await chorus(d, w, { grukka: 'You didn’t sleep.', pip: 'Did you sleep? You didn’t sleep. I notice who sleeps, it’s professional.', maren: 'You were up all night. Next time, wake me. We’ll split it.' }, 1);
-      await away(d, w, 'The chime again. Two notes. The far edge of the forest slides open on a bright, tiled room.');
+      await away(d, w, false);
     },
   },
   second: {
-    id: 'siding-2', title: 'What You Are', place: 'Between stops',
+    id: 'siding-2', title: 'What You Are', place: 'Between stops', lead: campLead,
     async play(d, w) {
       await camp(d, w, 1, 'The fire’s still going. It burns the same three logs. You’ve been told tonight that you’re dead, and everybody is being very careful about where they put their cups down.');
       w.grow(await d.grow());
       await studio(d, w);
+      await d.departures('GEORGETOWN');
+      await d.look({ x: 19.5, y: 10.5 }, 0.75);
       await d.say(null, 'In the morning the pylon has a name on it. GEORGETOWN. Denise’s map says there isn’t a station at Georgetown.');
     },
   },
   third: {
-    id: 'siding-3', title: 'The Last Night', place: 'Between stops',
+    id: 'siding-3', title: 'The Last Night', place: 'Between stops', lead: campLead,
     async play(d, w) {
       await camp(d, w, 2, 'It’s the same fire. There are fewer trees than there were, and more platform.');
       for (const m of w.mates.filter((x) => w.trusts(x))) w.find(m, KEEPSAKES[m], BOONS[KEEPSAKES[m]]!.name);
       if (w.mates.some((x) => w.trusts(x))) await d.say(null, 'In the morning some of them have hold of a thing they didn’t have last night, and won’t say where it was. The line keeps what people leave. Tonight it seems to be giving some of it back.');
       if (!w.has('hands') && w.ours('ilyrene')) { w.flag('hands'); await d.say(as('ilyrene'), 'One thing, before we go. The line only carries people nobody is holding on to. If somebody puts a hand in the door, and means it, it can’t close. It’ll want more than one hand. It’s a heavy door.'); }
-      await away(d, w, w.mates.length ? 'You hear it a long way off. Everyone stands up at the same time, and nobody has said anything.' : 'You hear it a long way off. You stand up. The fire goes out on its own.');
+      await away(d, w, true);
     },
   },
 };

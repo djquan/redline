@@ -3,45 +3,180 @@ import { SeededRng } from '../rules/core';
 import { UNIT } from './ground';
 
 import { batchSolids, box, cyl, glow, mat, sign } from './solids';
+import { blackboard, stairRail } from './lecture';
+import { banquet, gallery, littleCrown, pedestal } from './coronation';
 import { controlRoom, mixingDesk } from './studio';
 import { glassClock } from './glass';
 import { handrail, lastCar, velvetSeat } from './carriage';
 import { mailCar, mailCart, mailClock } from './yard';
-import { nightWindow, cabinets, payphone, parcel } from './window';
+import { nightWindow, cabinets, payphone, parcel, suitcase } from './window';
+
+/** The local destinations appear only after the party learns about them. */
+export function departureBoard(destination: string, stops: string[]) {
+  const frame = new THREE.Group();
+  frame.name = 'departures';
+  frame.userData.lines = [destination, ...stops];
+  const width = 5.2, height = 1.25 + stops.length * 0.68;
+  const text = sign([{ text: destination, color: '#ffcf79', size: 65 },
+    ...stops.map(text => ({ text, size: 46 }))], width, height, '#211a17');
+  const iron = mat('#352329'), brass = mat('#d2a968', { metalness: 0.36 });
+  box(frame, width + 0.24, height + 0.24, 0.34, 0, -height / 2 - 0.12, -0.12, iron);
+  box(frame, width + 0.18, 0.08, 0.28, 0, height / 2 + 0.08, 0, brass);
+  for (const side of [-1, 1]) {
+    box(frame, 0.2, height + 0.34, 0.36, side * (width / 2 + 0.09), -height / 2 - 0.16, 0, iron);
+    for (const y of [-height / 2, height / 2]) box(frame, 0.09, 0.09, 0.06, side * (width / 2 + 0.09), y - 0.04, 0.19, brass);
+  }
+  box(frame, width, 0.06, 0.1, 0, height / 2 - 0.13, 0.08, glow('#c41c44', 1.3));
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(width, height), text);
+  face.position.z = 0.09;
+  frame.add(face);
+  frame.position.set(0.65, 3.55, 0.65);
+  frame.rotation.order = 'YXZ';
+  frame.rotation.set(-0.22, Math.PI / 4, 0);
+  return frame;
+}
+
+function bellTrunk() {
+  const g = new THREE.Group(), lid = new THREE.Group();
+  const wood = mat('#21514f'), brass = mat('#d69c47'), oak = mat('#70381f'), paper = mat('#ffebc6');
+  box(g, 1.78, 0.42, 1.16, 0, 0, 0, oak);
+  for (const side of [-1, 1]) {
+    box(g, 1.8, 0.74, 0.1, 0, 0, 0.53 * side, wood);
+    box(g, 0.1, 0.74, 1, 0.85 * side, 0, 0, wood);
+    box(g, 0.11, 0.74, 1.2, 0.62 * side, 0, 0, brass);
+    box(lid, 0.11, 0.24, 1.2, 0.62 * side, -0.01, 0.58, brass);
+  }
+  box(g, 0.23, 0.21, 0.06, 0, 0.52, 0.6, brass);
+  // A letter and the bakery key sit just below the rim.
+  box(g, 1.03, 0.04, 0.74, 0, 0.44, 0, paper).rotation.y = 0.13;
+  const key = mat('#cf8124');
+  const bow = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.04, 6, 10), key);
+  bow.position.set(-0.25, 0.53, 0); bow.rotation.x = Math.PI / 2;
+  g.add(bow);
+  box(g, 0.5, 0.07, 0.08, 0.1, 0.49, 0, key);
+  box(g, 0.09, 0.07, 0.16, 0.29, 0.49, 0.08, key);
+  lid.name = 'chest_lid';
+  lid.position.set(0, 0.74, -0.58);
+  box(lid, 1.8, 0.22, 1.16, 0, 0, 0.58, wood);
+  box(lid, 0.15, 0.28, 0.07, 0, -0.08, 1.19, brass);
+  box(lid, 1.06, 0.03, 0.78, 0, -0.03, 0.58, paper);
+  g.add(lid);
+  batchSolids(lid);
+  return g;
+}
+
+function brazier() {
+  const g = new THREE.Group();
+  g.name = 'camp-brazier';
+  const iron = mat('#302931'), rim = mat('#995636'), bark = mat('#48221b');
+  for (const x of [-0.38, 0.38]) for (const z of [-0.38, 0.38]) {
+    const leg = box(g, 0.12, 0.44, 0.12, x, 0, z, iron);
+    leg.rotation.set(-z * 0.65, 0, x * 0.65);
+  }
+  cyl(g, 0.78, 0.46, 0.42, 0, 0.24, 0, iron, 10);
+  cyl(g, 0.82, 0.82, 0.09, 0, 0.64, 0, rim, 10);
+  cyl(g, 0.72, 0.72, 0.04, 0, 0.73, 0, glow('#ed410d'), 10);
+  // The same three logs are still burning when the party returns.
+  for (const z of [-0.24, 0.24]) box(g, 1.25, 0.19, 0.22, 0, 0.76, z, bark);
+  box(g, 0.24, 0.2, 1.3, 0.12, 0.94, 0, bark).rotation.y = 0.4;
+  const orange = glow('#ff761a', 1.6), gold = glow('#ffd95a', 2);
+  for (const [x, z, h] of [[-0.34, 0, 0.72], [0, -0.14, 1.16], [0.36, 0, 0.58], [0, 0.26, 0.8]] as const) {
+    const flame = cyl(g, 0, 0.26, h, x, 0.85, z, z > 0 ? gold : orange, 6);
+    flame.rotation.z = -0.18;
+    flame.castShadow = false;
+    flame.name = 'flame';
+  }
+  return g;
+}
 
 const BUILDERS: Record<string, (variant: number) => THREE.Group> = {
   'control-room': controlRoom, 'mixing-desk': mixingDesk,
   'glass-clock': glassClock,
   'last-car': lastCar, 'velvet-seat': velvetSeat, handrail,
   'mail-car': mailCar, 'mail-cart': mailCart, 'mail-clock': mailClock,
-  'night-window': nightWindow, drawers: cabinets, payphone, parcel,
-  bar: () => { const g = new THREE.Group(), wood = mat('#4a2c1a'), top = mat('#7b4c2a', { roughness: 0.5 }); box(g, 11.6, 1.05, 1.2, 0, 0, 0, wood); box(g, 12, 0.16, 1.6, 0, 1.05, 0, top); for (let i = -5; i <= 5; i++) box(g, 0.12, 0.8, 0.08, i * 1.05, 0.12, 0.62, top); [-4, -1.2, 2.4, 3.1, 4.6].forEach((x, i) => cyl(g, 0.13, 0.13, 0.42, x, 1.21, 0.1 * (i % 3), mat(['#b98a2f', '#3f6b52', '#b98a2f', '#7a3b2e', '#8a8f98'][i]!, { metalness: 0.3, roughness: 0.4 }))); return g; },
+  'night-window': nightWindow, drawers: cabinets, payphone, parcel, suitcase,
+  bar: () => { const g = new THREE.Group(), wood = mat('#4a2c1a'), top = mat('#7b4c2a', { roughness: 0.5 }); box(g, 11.6, 1.05, 1.2, 0, 0, 0, wood); box(g, 12, 0.16, 1.6, 0, 1.05, 0, top); for (let i = -5; i <= 5; i++) box(g, 0.12, 0.8, 0.08, i * 1.05, 0.12, 0.62, top); [-4, -1.2, 2.4, 3.1, 4.6].forEach((x, i) => cyl(g, 0.13, 0.13, 0.42, x, 1.21, 0.1 * (i % 3), mat(['#b98a2f', '#3f6b52', '#b98a2f', '#7a3b2e', '#8a8f98'][i]!, { metalness: 0.3, roughness: 0.4 })));
+    const crown = littleCrown(); crown.position.set(0.6, 1.21, 0); crown.visible = false; g.add(crown);
+    return g;
+  },
+  banquet, gallery, pedestal, blackboard, stairRail,
+  'bell-trunk': bellTrunk,
+  brazier,
   hearth: () => { const g = new THREE.Group(), stone = mat('#6c6660'); box(g, 0.9, 2.2, 1.6, -1.5, 0, 0, stone); box(g, 0.9, 2.2, 1.6, 1.5, 0, 0, stone); box(g, 4.2, 0.5, 1.8, 0, 2.2, 0, mat('#57514c')); box(g, 2.6, 2.4, 1.2, 0, 2.7, -0.2, stone); box(g, 2.2, 0.16, 1.4, 0, 0, 0, mat('#2a2522')); const fire = cyl(g, 0.05, 0.55, 1.1, 0, 0.2, 0, glow('#ff8a2a', 2.2), 7); fire.castShadow = false; fire.name = 'flame'; const f2 = cyl(g, 0.03, 0.32, 0.8, 0.35, 0.2, 0.15, glow('#ffd060', 2.4), 6); f2.castShadow = false; f2.name = 'flame'; return g; },
   pylon: (v) => {
     const g = new THREE.Group(), bronze = mat('#4a3325', { metalness: 0.35, roughness: 0.55 });
     box(g, 0.95, 4.4, 0.95, 0, 0, 0, bronze);
-    const face = sign([{ text: ['FARRAGUT', 'GALLERY', 'METRO'][v % 3]!, size: 58 }, { text: ['NORTH', 'PLACE', 'CENTER'][v % 3]!, size: 58 }, { text: 'Red Line', size: 44, weight: 400 }], 0.9, 1.5, '#3a281e', ['#bf0d3e']);
+    g.name = 'station-pylon';
+    const lines = v === 0 ? ['FARRAGUT', 'NORTH'] : v === 1 ? ['GEORGETOWN'] : v === 3 ? ['FORT', 'TOTTEN'] : [];
+    const face = sign(lines.length ? [...lines.map(text => ({ text, size: 58 })), { text: 'Red Line', size: 44, weight: 400 }] : [], 0.9, 1.5, '#3a281e', lines.length ? ['#bf0d3e'] : []);
     for (const [x, z, ry] of [[0, 0.481, 0], [0.481, 0, Math.PI / 2]] as const) { const p = new THREE.Mesh(new THREE.PlaneGeometry(0.88, 1.47), face); p.position.set(x, 2.9, z); p.rotation.y = ry; g.add(p); }
     box(g, 0.8, 0.12, 0.8, 0, 4.4, 0, glow('#ffe2b8', 1.6)); return g;
   },
   'granite-bench': () => { const g = new THREE.Group(), s = mat('#8f8b84', { roughness: 0.5 }); box(g, 3.5, 0.7, 1.1, 0, 0.2, 0, s); box(g, 3.1, 0.22, 0.8, 0, 0, 0, mat('#5c5954')); return g; },
   plinth: () => { const g = new THREE.Group(), s = mat('#c9c5ba'); box(g, 1.5, 0.3, 1.5, 0, 0, 0, s); box(g, 1.1, 1.3, 1.1, 0, 0.3, 0, s); box(g, 1.3, 0.16, 1.3, 0, 1.6, 0, s); return g; },
-  faregate: () => { const g = new THREE.Group(), s = mat('#9ea3a8', { metalness: 0.6, roughness: 0.35 }); box(g, 0.7, 1.3, 1.8, 0, 0, 0, s); box(g, 0.5, 0.06, 0.5, 0, 1.3, 0.4, glow('#ff3b4f', 1.4)); box(g, 1, 0.7, 0.1, 0.5, 0.45, 0, mat('#c23b2e')); return g; },
+  faregate: () => {
+    const g = new THREE.Group(), steel = mat('#9ea3a8', { metalness: 0.6, roughness: 0.35 });
+    box(g, 0.7, 1.3, 1.8, 0, 0, 0, steel);
+    box(g, 0.5, 0.06, 0.5, 0, 1.3, 0.4, glow('#ff3b4f', 1.4)).name = 'gate-light';
+    const cap = new THREE.Group();
+    cap.name = 'driver-cap'; cap.visible = false; cap.position.set(0, 1.3, -0.35); g.add(cap);
+    cyl(cap, 0.53, 0.42, 0.27, 0, 0.07, 0, mat('#202940'), 12);
+    cyl(cap, 0.43, 0.44, 0.08, 0, 0, 0, mat('#deb252'), 12);
+    cyl(cap, 0.38, 0.38, 0.055, 0, 0, 0.29, mat('#141521'), 12);
+    box(cap, 0.14, 0.14, 0.05, 0, 0.12, 0.47, mat('#edc679'));
+    const arm = new THREE.Group();
+    arm.name = 'gate-arm'; arm.position.set(0.34, 0.98, 0); g.add(arm);
+    box(arm, 1.16, 0.28, 0.14, 0.58, -0.14, 0, mat('#c23b2e'));
+    for (const x of [0.3, 0.84]) box(arm, 0.23, 0.29, 0.15, x, -0.145, 0, mat('#f6ebd4'));
+    const handle = mat('#322934');
+    cyl(g, 0.14, 0.14, 0.22, 0, 0.68, 0.96, steel).rotation.x = Math.PI / 2;
+    box(g, 0.38, 0.08, 0.09, 0.15, 0.75, 1.07, handle);
+    cyl(g, 0.075, 0.075, 0.26, 0.31, 0.66, 1.19, handle).rotation.x = Math.PI / 2;
+    return g;
+  },
   kiosk: () => { const g = new THREE.Group(), frame = mat('#4a3325', { metalness: 0.3 }); box(g, 3.4, 1.2, 1.7, 0, 0, 0, frame); box(g, 3.2, 1.6, 1.5, 0, 1.2, 0, new THREE.MeshStandardMaterial({ color: '#a8c4c8', transparent: true, opacity: 0.35, roughness: 0.1 })); box(g, 3.6, 0.25, 1.9, 0, 2.8, 0, frame); const p = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 0.42), sign([{ text: 'STATION MANAGER', size: 40 }], 3.2, 0.42, '#3a281e')); p.position.set(0, 2.55, 0.86); g.add(p); return g; },
   bollard: () => { const g = new THREE.Group(); cyl(g, 0.18, 0.2, 1.1, 0, 0, 0, mat('#23262b', { metalness: 0.5 })); cyl(g, 0.2, 0.2, 0.12, 0, 0.8, 0, mat('#c9c7bf')); return g; },
   pit: () => { const g = new THREE.Group(), side = mat('#3c3833'), rim = mat('#77706a'); for (const [w, d, x, z] of [[4, 0.1, 0, -2], [0.1, 4, -2, 0], [4, 0.1, 0, 2], [0.1, 4, 2, 0]] as const) box(g, w, 1.9, d, x, -1.9, z, side); box(g, 4, 0.1, 4, 0, -2, 0, mat('#14110f')); for (const z of [-2.05, 2.05]) box(g, 4.3, 0.12, 0.22, 0, 0, z, rim); for (const x of [-2.05, 2.05]) box(g, 0.22, 0.12, 4.3, x, 0, 0, rim); return g; },
   slab: () => { const g = new THREE.Group(); const s = mat('#5a5a70'); const a = box(g, 2.6, 0.5, 2, 0, 3.4, 0, s); a.rotation.set(0.2, 0.4, -0.14); const b = box(g, 1.1, 0.4, 0.9, 1.8, 4.7, -0.6, s); b.rotation.set(-0.3, 1, 0.3); g.name = 'floating'; return g; },
-  train: () => {
-    const g = new THREE.Group(), steel = mat('#b9bec4', { metalness: 0.55, roughness: 0.38 }), dark = mat('#1d2026'), brown = mat('#4a3325'), glass = glow('#ffe6b0', 0.75);
-    box(g, 48, 0.1, 5.6, 0, -1.7, 0, mat('#26231f'));
-    for (const z of [-0.4, 1.8]) box(g, 48, 0.16, 0.16, 0, -1.6, z, mat('#8f949b', { metalness: 0.8, roughness: 0.3 }));
+  train: (variant) => {
+    const tracks = new THREE.Group(), g = new THREE.Group();
+    g.name = 'train-cars'; tracks.add(g);
+    const riders = new THREE.Group(), shadow = mat('#443439');
+    riders.name = 'crowded-windows';
+    const left = new THREE.Group(), right = new THREE.Group();
+    left.name = 'train-left'; right.name = 'train-right';
+    const door = mat('#9ca1a7', { metalness: 0.5 }), sill = glow('#efb85c', 0.45);
+    const steel = mat('#b9bec4', { metalness: 0.55, roughness: 0.38 }), dark = mat('#1d2026'), brown = mat('#4a3325'), glass = glow('#ffe6b0', 0.75);
+    box(tracks, 48, 0.1, 5.6, 0, -1.7, 0, mat('#26231f'));
+    for (const z of [-0.4, 1.8]) box(tracks, 48, 0.16, 0.16, 0, -1.6, z, mat('#8f949b', { metalness: 0.8, roughness: 0.3 }));
     for (let c = 0; c < 2; c++) {
       const x = -12.3 + c * 24.4;
       box(g, 23.6, 3.5, 3.8, x, -1.1, 0.6, steel); box(g, 23.6, 0.9, 3.84, x, 0.55, 0.6, brown); box(g, 23, 0.3, 3.2, x, 2.4, 0.6, mat('#8d9298')); box(g, 23, 0.7, 3.2, x, -1.6, 0.6, dark);
-      for (let i = 0; i < 9; i++) { const wx = x - 10.2 + i * 2.55; if (i % 4 === 1) { box(g, 1.9, 2.6, 0.06, wx, -0.4, 2.51, mat('#9ca1a7', { metalness: 0.5 })); box(g, 0.62, 1.2, 0.08, wx - 0.45, 0.65, 2.53, glass); box(g, 0.62, 1.2, 0.08, wx + 0.45, 0.65, 2.53, glass); } else box(g, 2, 0.86, 0.08, wx, 0.57, 2.5, glass); }
-      const dest = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 0.42), sign([{ text: 'RD  GLENMONT', size: 46, color: '#ff9b3d' }], 2.8, 0.42, '#0e0d0c')); dest.position.set(x + 3, 1.85, 2.56); g.add(dest);
+      for (let i = 0; i < 9; i++) {
+        const wx = x - 10.2 + i * 2.55;
+        if (i % 4 === 1) {
+          box(g, 1.9, 2.6, 0.04, wx, -0.4, 2.55, dark);
+          box(g, 1.86, 0.1, 0.06, wx, -0.39, 2.57, sill);
+          for (const [panel, dx] of [[left, -0.48], [right, 0.48]] as const) {
+            box(panel, 0.92, 2.6, 0.05, wx + dx, -0.4, 2.65, door);
+            box(panel, 0.62, 1.2, 0.04, wx + dx, 0.65, 2.69, glass);
+          }
+          continue;
+        }
+        box(g, 2, 0.86, 0.08, wx, 0.57, 2.5, glass);
+        for (let j = -1; j <= 1; j++) {
+          const head = wx + j * 0.62 + 0.05 * Math.sin(i + 2 * j + c);
+          const height = 0.29 + 0.1 * Math.cos(3 * i + j * 4 + c);
+          cyl(riders, 0.14, 0.29, height, head, 0.57, 2.56, shadow, 8).scale.z = 0.15;
+          cyl(riders, 0.19, 0.19, 0.07, head, 0.68 + height, 2.57, shadow, 10).rotation.x = Math.PI / 2;
+        }
+      }
+      const dest = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 0.42), sign([{ text: variant === 3 ? 'RD  FORT TOTTEN' : 'RD  GLENMONT', size: 46, color: '#ff9b3d' }], 2.8, 0.42, '#0e0d0c')); dest.position.set(x + 3, 1.85, 2.56); g.add(dest);
     }
-    return g;
+    riders.visible = false;
+    for (const part of [riders, left, right]) { batchSolids(part); g.add(part); }
+    batchSolids(g);
+    return tracks;
   },
   vault: () => {
     const g = new THREE.Group(), concrete = mat('#8f8a80', { roughness: 0.95, side: THREE.DoubleSide }), deep = mat('#5b574f', { side: THREE.DoubleSide });

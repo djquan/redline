@@ -22,6 +22,7 @@ function value(e: Encounter, c: Creature, target: Creature, expected: number): n
 
 /** The best next action for either side, unless it would leave them standing in front of a train or in a fire. */
 export function decide(e: Encounter, c: Creature): Command {
+  if (c.duty) return { action: 'end' };
   const command = choose(e, c), actions = actionsFor(e, c), stride = actions.find((a) => a.id === 'stride' && !a.blocked);
   if (c.traits.includes('mindless')) return command;
   const unsafe = (at?: Pt) => e.inLane(c, at) || e.burning(c, at);

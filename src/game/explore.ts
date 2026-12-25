@@ -4,7 +4,7 @@ import type { Look } from '../rules/look';
 import type { Stage } from '../render/stage';
 
 /** Something in the scene worth walking up to. */
-export interface Hotspot { id: string; label: string; at: Pt; purpose?: 'lead' | 'exit'; chest?: boolean; height?: number; look?: Look; facing?: Pt; /** Still standing there, with nothing left to say. */ done?: boolean }
+export interface Hotspot { id: string; actor?: string; label: string; at: Pt; purpose?: 'lead' | 'exit'; height?: number; look?: Look; facing?: Pt; /** Still standing there, with nothing left to say. */ done?: boolean }
 
 /** Free movement outside a fight. The first hero leads and the rest keep up. */
 export class Explore {
@@ -44,7 +44,7 @@ export class Explore {
     for (const c of this.party) stage.hideRing(c.id);
     stage.showRing(this.party[0]!.id);
     stage.lookAtUnit(this.party[0]!.id);
-    const spotAt = (unit: string | null, cell: Pt | null) => spots.find(s => !s.done && (unit === s.id || (cell && key(cell) === key(s.at))));
+    const spotAt = (unit: string | null, cell: Pt | null) => spots.find(s => !s.done && (unit === (s.actor ?? s.id) || (cell && key(cell) === key(s.at))));
     stage.onHover = ({ cell, unit }) => {
       const spot = spotAt(unit, cell), to = spot?.at ?? cell;
       const w = to && this.routeTo(to, spot);
@@ -67,6 +67,16 @@ export class Explore {
     const friends = new Set(this.party.filter(x => x !== c).map(x => key(x.pos)));
     return reachable({ grid: this.grid, from: c.pos, space: 1, budget: 2000,
       occupancy: p => this.blocked.has(key(p)) ? 'block' : friends.has(key(p)) ? 'pass' : 'free' });
+  }
+
+  /** A scripted walk uses the same obstacles and pace as exploration. */
+  async follow(through: Pt[]) {
+    this.blocked = new Set(this.others.map(c => key(c.pos)));
+    const lead = this.party[0]!;
+    for (const to of through) {
+      const route = this.routes(lead).get(key(to));
+      if (route) await this.walk(lead, route.path, this.trip, 0);
+    }
   }
 
   /** The board is static between steps. Hover and click use the same legal destinations. */

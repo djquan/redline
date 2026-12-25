@@ -32,11 +32,25 @@ Story victories award **three silver per defeated enemy**. The game counts oppos
 ## Last Train and story equipment
 
 - **Recovery between stops.** After a win, riders recover half their missing HP rounded up and regain focus. A rider down at the finish gains another wound before any rest. A rest resets health, wounds and casting resources while preserving carried items and Hero Points. Supplies add a healing potion and a Hero Point per rider. A clean win can earn another Hero Point, up to three.
-- **Passenger rewards.** Give up Lost Property for a companion. After stops one and five you can choose party healing or a Hero Point each. After stop three the passenger gives a keepsake to one rider. This choice is separate from the ticket reward.
+- **Passenger rewards.** Trade the opening find for a companion. At Gallery Place and Brookland, choose up to 5 HP or one Hero Point for each rider. At Union Station the passenger gives one rider a keepsake. On a return trip you can take a healing potion for each rider instead. The ticket still pays its own reward.
+- **Lost property.** A pink tag identifies an owner. At Union Station, trading replaces that item on the same rider. Using an item in a teal dialogue choice lets you keep it. The album remembers finds after at least one cleared stop, including items traded away.
+- **Signatures.** Two signatures open the crew locker at Fort Totten. Pick one of the offers. The locker favors items that complete a set. Three signatures let a hero give the card to the adjacent Motorman for two actions while a train is due.
+- **Equipment sets.** Put two different pieces of a set on one hero. Personal keepsakes count. Each bonus applies once, even with more than two pieces.
+
+| Set | Bonus |
+| --- | --- |
+| Night Watch | +1 Armor Class |
+| Express Service | +5 feet of Speed and +1 to Reflex saves |
+| House Call | Recover 2 extra HP whenever healed in combat |
+| Line Crew | Strikes deal 1 extra electricity damage |
+| Last Chance | The first critical failure on a save each fight becomes a failure |
+
+### Actions from equipment and the map
+
 - **Throw the switch.** Once per fight, a hero standing in the lit lane can spend two actions under Gear to divert a coming express. Choose the center of a three-row lane. Allies and enemies can both be hit. The train still arrives on the driver’s next turn.
 - **Bell Street.** The Front Door Key grants **Gear → Open House** once per fight. The hero or an ally within 30 feet gains +2 status to AC and saves until the hero’s next turn. The Back Stair Key grants **Move → Out the Back**, up to 15 feet without provoking reactions once per fight. Floor hazards still apply.
 
-See the [ride rules](../src/game/run.ts), [passenger conversations](../src/game/passengers.ts) and [equipment effects](../src/rules/boons.ts).
+See the [ride rules](../src/game/run.ts), [passenger conversations](../src/game/passengers.ts), [return trips](../src/game/returnTrips.ts), [equipment effects](../src/rules/boons.ts) and [set membership](../src/rules/sets.ts).
 
 ## Simplified
 

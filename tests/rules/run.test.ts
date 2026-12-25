@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { Creature } from '../../src/rules/creature';
-import { MOTORMAN, STATIONS, board, clear, dateOf, entry, finishStop, give, lineup, over, reckon, rider, scoreOf, stops, tonight } from '../../src/game/run';
+import { MOTORMAN, STATIONS, board, clear, dateOf, entry, finishStop, give, lineup, over, platformIndex, resumeLabel, reckon, rider, scoreOf, stops, tonight } from '../../src/game/run';
 import { Timeline } from '../../src/game/timeline';
 import { actionsFor } from '../../src/rules/actions';
 import { BOONS } from '../../src/rules/boons';
@@ -12,6 +12,21 @@ import { arena, drive, foe } from './harness';
 
 const party = PREMADES.slice(0, 4), seeds = Array.from({ length: 60 }, (_, i) => i * 977 + 1);
 const fresh = (seed = 5) => board(party, seed);
+
+test('a find waits for an eligible rider, then a second tap cannot award it again', () => {
+  const run = fresh();
+  run.found = 'gloves';
+  const healer = run.riders.findIndex(r => BOONS.gloves!.fits(rider(r)));
+  expect(healer).toBeGreaterThan(0);
+  give(run, 0);
+  give(run, -1);
+  expect(run.found).toBe('gloves');
+  expect(run.riders[0]!.boons).toEqual([]);
+  give(run, healer);
+  give(run, healer);
+  expect(run.found).toBeNull();
+  expect(run.riders[healer]!.boons).toEqual(['gloves']);
+});
 
 describe('the stops', () => {
   test('are the same however many times you look', () => { const run = fresh(); expect(stops(JSON.parse(JSON.stringify(run)) as typeof run)).toEqual(stops(run)); });
@@ -210,4 +225,17 @@ test('the ending chooses a standing rider, independently of the logbook leader',
   run.cleared = 2;
   expect(finishStop(run, heroes, 'foe', 4)).toEqual({ done: true, opened: false, farthest: 4, star: null });
   expect(finishStop(run, heroes, 'party', 0)).toEqual({ done: false, opened: false, farthest: 2, star: null });
+});
+
+test('passengers and loot stay at the stop they came from until ticket selection', () => {
+  const run = board(PREMADES.slice(0, 4), 33);
+  expect(platformIndex(run)).toBe(0);
+  run.cleared = 3;
+  expect(resumeLabel(run)).toBe('After Union Station, next stop 4 of 6');
+  expect(STATIONS[platformIndex(run)]).toBe('Union Station');
+  run.aboard = null;
+  run.found = 'vest';
+  expect(STATIONS[platformIndex(run)]).toBe('Union Station');
+  give(run, 0);
+  expect(STATIONS[platformIndex(run)]).toBe('Rhode Island Avenue');
 });

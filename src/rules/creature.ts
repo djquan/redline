@@ -63,6 +63,8 @@ export interface Creature extends Ties {
   heroPoints: number;
   /** Fights on the party's side and thinks for itself. Falls for good, like a foe. */
   guest?: boolean;
+  /** A civilian spends their turn at a fixed post while the party defends them. */
+  duty?: string;
   /** The rider on the other side of the glass. */
   echoOf?: string;
 }

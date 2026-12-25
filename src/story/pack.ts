@@ -1,0 +1,119 @@
+import { activeSets } from '../rules/sets';
+import { BOONS, FINDS } from '../rules/boons';
+import { toCreature, type Build } from '../rules/character';
+import type { Rng } from '../rules/core';
+import { SCENES } from '../world/scenes';
+import type { Tale } from './world';
+
+export const SLOTS = 2;
+export type Find = { id: string; source: 'Battle' | 'Thornwood chest' | 'Crypt chest'; scene?: string };
+export interface Spoils { drops: string[]; chest?: string; scene?: string }
+
+export const carriesBadge = (t: Tale) => !t.flags.includes('motorman-badge') &&
+  (t.flags.includes('badge') || t.flags.includes('badge-used'));
+
+/** These descriptions only reveal what the party has learned so far. */
+export function storyItems(tale: Tale) {
+  const has = (key: string) => tale.flags.includes(key);
+  const items: { icon: string; name: string; text: string }[] = [];
+  if (has('red-collar')) items.push({ icon: 'collar', name: 'Red collar', text: 'BISCUIT. “If lost, find Milo. Reward.” You found it on a bench at Farragut North.' });
+  if (has('biscuit-print')) items.push({ icon: 'paw', name: 'Paw print', text: 'One paw in purple ink on a station receipt. Milo has signed as a witness.' });
+  if (has('biscuit-picture')) items.push({ icon: 'portrait', name: 'Milo’s drawing', text: 'You, on the back of a timetable. Biscuit comes up to your shoulder. She has all the medals.' });
+  if (has('phone')) items.push(has('marcus')
+    ? { icon: 'phone', name: 'Denise’s phone', text: 'Marcus sent the message at 8:47. His sister Denise saved him a plate.' }
+    : { icon: 'phone', name: 'Black glass from Thornwood', text: '8:47 · NO SERVICE. “Train’s being weird. Save me a plate.”' });
+  if (has('keys')) items.push({ icon: 'ring', name: 'The Tollkeeper’s keys', text: has('badge-used')
+    ? 'He pressed the ring into your hand when Pip returned the tin badge.'
+    : 'Pip picked them up on the Mall. He insists that’s different from stealing.' });
+  if (carriesBadge(tale)) items.push({ icon: 'relief', name: 'Tin relief badge', text: has('badge-used')
+    ? 'The Tollkeeper pinned this on you before he walked into the pool. It says RELIEF.'
+    : 'Pip took this off a nail in the toll-house when he was nine. It says RELIEF.' });
+  if (!has('bell-front') && !has('bell-back-stair')) {
+    const memory = has('bell-lodger') ? 'Bess gave you the small bed above the bakery.'
+      : has('bell-partner') ? 'You paid for the oven. Half the bakery was yours.'
+      : has('bell-thief') ? 'Bess gave you a key after the second broken window.' : '';
+    if (memory) {
+      const news = has('bell-paid') ? 'Bess owes you 15 silver for the rent.'
+        : has('bell-table') ? 'You sold the table. Bess rolls dough on the front door now.'
+        : has('bell-favor') ? 'A friend helped Bess keep the table.'
+        : 'Check the trunk at your next camp for her reply.';
+      items.push({ icon: 'bakery', name: 'Bell Street key', text: `${memory} ${news}` });
+    }
+  }
+  if (has('crown') && !has('crown-at-kettle')) items.push({ icon: 'crown', name: 'The boy’s crown', text: 'Stolen at the Coronation. Fizzwick served eight months for it, four years before you took it.' });
+  if (has('claim-slip')) items.push({ icon: 'claim', name: 'Torn claim slip', text: has('minute-returned')
+    ? 'One minute, returned to Carol Whitlock. Arthur made his call.'
+    : has('claim-matched') ? 'The torn edge fits Carol Whitlock’s claim. Arthur promised to call her back in a minute.'
+    : '8:46 · Lost Property · Drawer W. The other half is missing.' });
+  if (has('ticket')) items.push({ icon: 'fare', name: 'One-way ticket', text: 'Farragut North to Thornwood · 8:47. On the back, in your handwriting, DON’T FALL ASLEEP.' });
+  if (has('thornwood-chest')) items.push({ icon: 'note', name: 'Note from the left boot', text: '“If the bell rings twice, run.”' });
+  if (tale.letter) items.push({ icon: 'mail', name: `Letter for ${tale.letter.to}`, text: has('radio-air') || has('radio-line')
+    ? 'Answered at Studio B. The reply will be filed in Dead Letters at the end of the journey.'
+    : has('radio-invited') ? 'Lou Finch has a caller waiting for you in Studio B.' : '“If undelivered, try the taxi.”' });
+  return items;
+}
+
+// Express Boots and the personal keepsakes have their own scenes.
+const pool = FINDS.filter(id => id !== 'boots');
+const rare = new Set(['spark', 'token', 'whistle', 'deadman', 'scratcher', 'blindspot']);
+export const quality = (id: string) => rare.has(id) ? 'Rare' : 'Uncommon';
+const known = (id: string) => pool.includes(id);
+const validScene = (id?: string) => id === undefined || (typeof id === 'string' && Object.hasOwn(SCENES, id));
+export const validSpoils = (s: Spoils) => Array.isArray(s?.drops) && validScene(s.scene) && s.drops.length <= 2 && s.drops.every(known)
+  && (s.chest === undefined || (known(s.chest) && !s.drops.includes(s.chest))) && new Set(s.drops).size === s.drops.length;
+
+export function validPack(t: Tale) {
+  const { pack = [], equipped = {} } = t;
+  return Array.isArray(pack) && pack.length <= pool.length && pack.every(f => known(f?.id) && validScene(f.scene) && (f.source === 'Battle' || f.source === 'Thornwood chest' || f.source === 'Crypt chest'))
+    && new Set(pack.map(f => f.id)).size === pack.length && !!equipped && typeof equipped === 'object' && !Array.isArray(equipped)
+    && Object.entries(equipped).every(([id, who]) => known(id) && typeof who === 'string' && (who === t.you.id || Object.hasOwn(t.bonds, who))
+      && Object.values(equipped).filter(v => v === who).length <= SLOTS);
+}
+
+/** Draw once when a fight ends. The journal keeps the item IDs, including the still-closed chest. */
+export function spoils(rng: Rng, tale: Tale, party: Build[], defeated: number, chest: boolean): Spoils {
+  const owned = new Set([...Object.values(tale.finds).flat(), ...(tale.pack ?? []).map(f => f.id)]);
+  const heroes = party.map(b => toCreature(b));
+  const available = pool.filter(id => !owned.has(id) && heroes.some(c => BOONS[id]!.fits(c)));
+  function draw(chance: number) {
+    const special = rng.next() < chance;
+    const tier = available.filter(id => rare.has(id) === special);
+    const choices = tier.length ? tier : available;
+    const pick = choices[Math.floor(rng.next() * choices.length)];
+    if (pick) available.splice(available.indexOf(pick), 1);
+    return pick;
+  }
+  const bonus = chest ? draw(0.65) : undefined;
+  const drops: string[] = [];
+  for (let n = 0; n < defeated && drops.length < 2 && available.length; n++) {
+    if (n && rng.next() >= 0.2) continue;
+    const id = draw(0.2);
+    if (id) drops.push(id);
+  }
+  return { drops, ...(bonus && { chest: bonus }) };
+}
+
+/** Only owned, compatible items can change a hero. A learned talent can supersede a find. */
+export function gear(t: Tale, b: Build) {
+  const fixed = t.finds[b.id] ?? [], c = toCreature(b);
+  for (const id of fixed) BOONS[id]!.grant(c);
+  const worn: string[] = [];
+  for (const { id } of t.pack ?? []) {
+    if (t.equipped?.[id] !== b.id || fixed.includes(id) || !BOONS[id]!.fits(c) || worn.length >= SLOTS) continue;
+    worn.push(id);
+    BOONS[id]!.grant(c);
+  }
+  const sets = activeSets([...fixed, ...worn]);
+  for (const set of sets) set.grant(c);
+  return { c, fixed, worn, sets };
+}
+
+export function equip(t: Tale, b: Build, id: string) {
+  if (!t.pack?.some(f => f.id === id)) return false;
+  const equipped = t.equipped ??= {};
+  if (equipped[id] === b.id) { delete equipped[id]; return true; }
+  const { c, fixed } = gear(t, b);
+  if (fixed.includes(id) || !BOONS[id]!.fits(c) || Object.values(equipped).filter(v => v === b.id).length >= SLOTS) return false;
+  equipped[id] = b.id;
+  return true;
+}

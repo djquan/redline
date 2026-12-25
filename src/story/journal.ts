@@ -1,8 +1,11 @@
+import type { Mate } from './world';
+import type { Hotspot } from '../game/explore';
 import type { Creature } from '../rules/creature';
-import type { Pt } from '../rules/grid';
+import { same, type Pt } from '../rules/grid';
+import type { Signal } from '../rules/signals';
 import type { Cast } from '../rules/monster';
 import type { TimeOfDay } from '../world/scenes';
-import type { Bystander, Director, Fought, Muster } from './director';
+import type { Arrival, Bystander, Director, Fought, Muster, StoryObject } from './director';
 
 export type Entry =
   | { k: 'scene'; id: string } | { k: 'say' } | ({ k: 'fight'; encounter?: string } & Fought) | ({ k: 'muster' } & Muster) | { k: 'grow'; picks: Record<string, string> } | { k: 'roam'; to: string; at: Pt[] }
@@ -19,17 +22,31 @@ export function luckOf(log: Entry[], carried: string[]): string[] {
 }
 
 export function encounterKey(...[foes, goal, twist]: Parameters<Director['fight']>) {
-  return JSON.stringify([foes.map(f => [f.id, f.build?.id, f.name, f.guest, f.round]), goal, twist]);
+  return JSON.stringify([foes.map(f => [f.id, f.build?.id, f.name, f.guest, f.round]), goal?.kind === 'signal' ? { kind: 'signal' } : goal, twist]);
 }
 
-export interface Stage { id: string; opened?: Pt[]; time?: TimeOfDay | undefined; alone?: boolean | undefined; at: Pt[] | null; foes: Cast[] | null; crowd: Bystander[] | null; view?: [Pt, number | undefined] }
+export interface Stage {
+  id: string;
+  objects?: Map<StoryObject, boolean>;
+  moved?: Map<Mate, Pt>;
+  exitOpen?: boolean;
+  signals?: Signal[];
+  departures?: [string, string[]];
+  spots?: Hotspot[];
+  opened?: Pt[];
+  time?: TimeOfDay | undefined;
+  arrival?: Arrival | undefined;
+  at: Pt[] | null;
+  foes: Cast[] | null;
+  crowd: Bystander[] | null;
+  view?: [Pt, number | undefined];
+}
 interface Stagehand {
   hero(id: string | undefined): Creature;
   /** Where everyone is standing. */
   spots(): Pt[];
   /** Puts the scene back the way it was, once the story reaches the part nobody has seen yet. */
   restore(stage: Stage): Promise<void>;
-  openChest?(at: Pt): void;
   wrote(): void | Promise<void>;
   invalidated?(): void;
 }
@@ -54,12 +71,12 @@ export function journaled(d: Director, log: Entry[], hand: Stagehand): Director 
   const live = async () => { if (stage) { const s = stage; stage = null; await hand.restore(s); if (s.view) await d.look(...s.view); } };
   const write = (e: Entry) => { log.push(e); at = log.length; return hand.wrote(); };
   return {
-    async scene(id, time, alone) {
+    async scene(id, time, arrival) {
       const scene = past('scene');
       if (scene && scene.id !== id) { at--; invalidate(); }
-      else if (scene) { stage = { id, time, alone, at: null, foes: null, crowd: null }; return; }
+      else if (scene) { stage = { id, time, arrival, at: null, foes: null, crowd: null }; return; }
       stage = null;
-      await d.scene(id, time, alone); await write({ k: 'scene', id });
+      await d.scene(id, time, arrival); await write({ k: 'scene', id });
     },
     async say(who, ...lines) { if (at < log.length) { if (log[at]!.k === 'say') at++; return; } await live(); await d.say(who, ...lines); await write({ k: 'say' }); },
     async choose(who, line, choices) {
@@ -77,27 +94,54 @@ export function journaled(d: Director, log: Entry[], hand: Stagehand): Director 
       if (e && spot) {
         if (stage) {
           stage.at = e.at;
+          stage.spots = spots.filter(s => s.look);
           delete stage.view;
-          if (spot.chest) (stage.opened ??= []).push(spot.at);
         }
         return e.to;
       }
       if (e) { at--; invalidate(); }
       await live();
       const to = await d.roam(spots);
-      const chest = spots.find(s => s.chest && s.id === to);
-      if (chest) hand.openChest?.(chest.at);
       await write({ k: 'roam', to, at: hand.spots() });
       return to;
     },
     async look(at, wide) { if (stage) stage.view = [at, wide]; else await d.look(at, wide); },
     async meet(foes) { if (stage) stage.foes = foes; else await d.meet(foes); },
+    async walk(who, through) {
+      if (!stage) return d.walk(who, through);
+      const end = through.at(-1);
+      if (end) (stage.moved ??= new Map()).set(who, end);
+    },
+    async showObject(item, visible, animate) {
+      if (stage) (stage.objects ??= new Map()).set(item, visible);
+      else await d.showObject(item, visible, animate);
+    },
+    async lid(at, open) {
+      if (!stage) return d.lid(at, open);
+      stage.opened = (stage.opened ?? []).filter(p => !same(p, at));
+      if (open) stage.opened.push(at);
+    },
+    async chime(complete) {
+      if (at < log.length) return;
+      await live();
+      await d.chime(complete);
+    },
+    async openExit() { if (stage) stage.exitOpen = true; else await d.openExit(); },
+    async signals(lamps) { if (stage) stage.signals = lamps; else await d.signals(lamps); },
+    async departures(destination, stops = []) {
+      if (stage) stage.departures = [destination, stops];
+      else await d.departures(destination, stops);
+    },
     async crowd(people) { if (stage) stage.crowd = people; else await d.crowd(people); },
     async fight(foes, goal, twist, defeat) {
       const encounter = encounterKey(foes, goal, twist);
       const e = past('fight');
-      if (e && e.encounter !== undefined && e.encounter !== encounter) { at--; invalidate(); }
-      else if (e) { if (stage) stage.foes = stage.crowd = null; return fightResult(e); }
+      // Older Farragut victories already opened the gate, before the operator had a turn.
+      const prior = goal?.kind === 'hold' && goal.guard && foes.some(f => f.duty)
+        ? encounterKey(foes.filter(f => !f.duty), { kind: 'hold', rounds: goal.rounds }, twist)
+        : undefined;
+      if (e && e.encounter !== undefined && e.encounter !== encounter && e.encounter !== prior) { at--; invalidate(); }
+      else if (e) { if (stage) { stage.foes = stage.crowd = null; delete stage.spots; } return fightResult(e); }
       await live();
       const r = await d.fight(foes, goal, twist, defeat);
       await write({ k: 'fight', encounter, ...r });

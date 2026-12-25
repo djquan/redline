@@ -1,40 +1,71 @@
 import { bellStreet } from './bell-street';
-import { postscript } from './radio';
+import { LOU, postscript } from './radio';
 import type { Cast } from '../rules/monster';
 import { MOTORMAN as DRIVER } from '../game/run';
 import type { Chapter, Director, Speaker } from './director';
+import { carriesBadge } from './pack';
 import { RITA } from './yard';
 import { ARTHUR } from './window';
 import { HEAVY, canForward, hands, willing } from './doors';
 import { mutiny } from './city';
-import { DENISE, DREG, HESSA, HOB, MOTORMAN, RAY, VANE, VELL, VOICE, as, battle, chorus, crowd, only, spoken } from './people';
+import { ABERNATHY, DENISE, DREG, EDE, HESSA, HOB, MOTORMAN, RAY, VANE, VELL, VOICE, VOLUNTEERS, WET_HAT, as, battle, chorus, crowd, only, spoken } from './people';
 import { MATES, type Mate, type World, firstName } from './world';
 
-const LAST_CREW: Cast[] = [{ id: 'wight', ...DRIVER, feats: [...DRIVER.feats, 'timetable'], hp: 20 }, { id: 'skeleton-guard' }, { id: 'zombie-shambler', round: 3 }];
-const PLATFORM: Cast[] = [{ id: 'ruffian-foe', name: DENISE.name, look: DENISE.look, hp: 27 }, { id: 'cultist', hp: 13, name: 'Somebody’s father', look: VANE.look }, { id: 'cultist', hp: 13, name: 'A nurse, still in scrubs', look: { ...DENISE.look, cloth: '#3f8f8a' } }];
-const MARCUS: Speaker = { name: 'Marcus Okafor', look: { ...DENISE.look, hair: '#17130f', cloth: '#8a8f99', features: ['glow'] } };
-const ghost = (who: Required<Speaker>): Speaker => ({ name: who.name, look: { ...who.look, features: [...who.look.features, 'glow'] } });
+const LAST_CREW: Cast[] = [{ id: 'wight', ...DRIVER, at: { x: 14, y: 4 }, feats: [...DRIVER.feats, 'timetable'], hp: 20 }, { id: 'skeleton-guard' }, { id: 'zombie-shambler', round: 3 }];
+const MILO: Required<Speaker> = { name: 'Milo', look: { ...RAY.look, body: 'Rogue', hair: '#432d27', cloth: '#efaa38', scale: 0.72, features: [] } };
+const NURSE: Required<Speaker> = { name: 'A nurse, still in scrubs', look: { ...DENISE.look, cloth: '#3f8f8a' } };
+const PLATFORM: Cast[] = [{ id: 'ruffian-foe', name: DENISE.name, look: DENISE.look, hp: 27 }, { id: 'cultist', hp: 13, name: 'Somebody’s father', look: VANE.look }, { id: 'cultist', hp: 13, ...NURSE }];
+const MARCUS: Required<Speaker> = { name: 'Marcus Okafor', look: { ...DENISE.look, hair: '#17130f', cloth: '#8a8f99', features: ['glow'] } };
+const VIOLET: Required<Speaker> = { name: 'Violet Reed', look: { ...DENISE.look, hair: '#dad7ca', cloth: '#8c4471', accent: '#efa745', scale: 0.94 } };
+const LEN: Required<Speaker> = { name: 'Len Reed', look: { ...RAY.look, hair: '#d6cdc3', cloth: '#435f67', features: ['beard'] } };
+const ghost = (who: Required<Speaker>): Required<Speaker> => ({ name: who.name, look: { ...who.look, features: [...who.look.features, 'glow'] } });
 
 export { HEAVY, hands };
 
+function platform(w: World, boarded = 0) {
+  const facing = { x: 6, y: 9 };
+  const dog: Required<Speaker> = { name: 'Biscuit', look: { ...MILO.look, body: 'wolf', scale: 0.81, tint: '#d69b58',
+    features: w.has('biscuit-print') || w.has('biscuit-picture') ? ['floppy-ears', 'collar'] : ['floppy-ears'] } };
+  return [
+    { ...DENISE, at: { x: 8, y: 10 }, facing },
+    ...(w.has('riders-saved') ? [{ ...RAY, at: { x: 9, y: 7 }, facing }] : []),
+    { ...MILO, id: 'extra-milo', at: { x: 11, y: 7 }, facing: { x: 11, y: 8 } },
+    { ...dog, id: 'extra-biscuit', at: { x: 11, y: 8 }, facing: { x: 10, y: 9 } },
+    { ...NURSE, id: 'extra-nurse', at: { x: 12, y: 9 }, facing: { x: 11, y: 10 } },
+    ...(boarded ? [] : [{ ...VIOLET, id: 'extra-violet', at: { x: 10, y: 8 }, facing }]),
+    ...crowd(21, [9, 9, 12, 5], facing).slice(Math.max(0, boarded - 1)),
+  ];
+}
+
 export const LAST_TRAIN: Chapter = {
   id: 'last-train', title: 'The Last Train', place: 'Farragut North',
+  lead: () => 'The 8:47 is your way back to the last car.',
   async play(d, w) {
     await d.scene('metro');
-    await d.crowd(crowd(14, [9, 9, 12, 5], { x: 6, y: 9 }));
+    await d.showObject('train-cars', false, false);
+    await d.openExit();
+    await d.crowd(platform(w));
     await d.look({ x: 11, y: 10 }, 1.2);
-    await d.say(null, 'The same platform. The lights at the edge are blinking, all of them together, the way they do when something’s coming.', 'There are people here now. Forty or fifty, with blankets and dogs. Denise has brought them down, because it’s the only place in the city where the lights are on.');
+    await d.say(null, 'The same platform. The lights at the edge are blinking, all of them together, the way they do when something’s coming.', 'There are people here now. Forty or fifty. A boy in a yellow coat has a dog on a piece of string. Denise has brought them down, because it’s the only place in the city where the lights are on.');
+    if (w.has('red-collar')) await biscuit(d, w);
     await d.say(DENISE, `I heard about M Street. It was on the radio. ${w.has('street-names') ? 'They said there was somebody walking around asking people their names.' : w.has('stood-aside') ? 'They said somebody just stood there. I keep hoping they meant somebody else.' : w.has('street-blood') ? 'They said there were two of them doing it. They said one of them came up out of my station.' : w.dead('vane') ? 'They said it’s over. They said the lady in charge is lying in the road, and nobody will let anybody move her.' : w.ours('fizzwick') ? 'They said nobody got shot, and there was singing. I figured that had to be you people.' : 'They said somebody talked a whole army into putting its bows down, and then they all had a beer. I figured that had to be you people.'}`);
     if (MATES.some((m) => w.has(`paid-${m}`))) await d.say(DENISE, 'There’s a kid down here keeps asking what happened to your friend. I told her they went on ahead. You want to tell her something different, you go and do it.');
     if (w.has('denise-trusts')) await placed(d, w);
     if (!w.has('hands')) { w.flag('hands'); await d.say(DENISE, 'You want to know why I yell about the doors? Because it works. One hand, I can close on. Four, I’ve got to call somebody. It’s a heavy door, but it’s only a door.'); }
-    if (w.has('riders-saved')) await d.say(RAY, 'That’s my train. That is not my schedule.');
     if (w.has('cause') && !w.full) await fillIt(d, w);
-    await d.say(null, 'The 8:47 comes in without a sound. The windows are lit, and in every window there are people standing, shoulder to shoulder, looking out. They’ve looked out at this platform thirty-two thousand times.', 'The doors open. A man in a navy cap steps down, checks his watch, and looks along the platform until he finds you.');
-    await d.meet(LAST_CREW);
+    await d.look({ x: 10, y: 2 }, 0.86);
+    await d.showObject('crowded-windows', true);
+    await d.showObject('train-cars', true);
+    if (w.has('riders-saved') && !w.has('platform-blood')) await d.say(RAY, 'That’s my train. That is not my schedule.');
+    await d.look({ x: 10, y: 2 }, 0.86);
+    await d.say(null, 'The 8:47 comes in without a sound. The windows are lit, and in every window there are people standing, shoulder to shoulder, looking out. They’ve looked out at this platform thirty-two thousand times.');
+    await d.showObject('train-doors', true);
+    await d.meet(w.full ? LAST_CREW.slice(0, 1) : LAST_CREW);
+    await d.look({ x: 14, y: 4 }, 0.78);
+    await d.say(null, 'The doors open. A man in a navy cap steps down, checks his watch, and looks along the platform until he finds you.');
     await d.say(MOTORMAN, w.full ? 'All seats taken but one. Ninety years. I’d started to think that I’d made up the end of the line.' : 'You’re late. You’re the only one who’s ever got off. I’ve had to write it up every night.');
     if (w.full) {
-      await d.say(null, 'He takes off the cap and holds it against his chest. Behind him, one after another, the dead move back from the doors to let you through.');
+      await d.say(null, 'He touches two fingers to the brim of his cap. Behind him, one after another, the dead move back from the doors to let you through.');
       await d.say(VOICE, 'Please board. This train will not be stopping.');
       return;
     }
@@ -42,18 +73,21 @@ export const LAST_TRAIN: Chapter = {
     const keeper = w.dead('keeper');
     const c = await d.choose(MOTORMAN, 'Step aboard, please. The rest of you, stand clear. It’s nothing personal, it’s a schedule.', [
       ...only(w.has('keys'), { id: 'keys', text: keeper ? 'Show him the Tollkeeper’s keys. “Your friend’s stopped. I stopped him.”' : 'Show him the Tollkeeper’s keys. “Your friend’s gone home. He was relieved.”', why: 'You have the keys' }),
-      ...only(w.has('badge'), { id: 'badge', text: 'Pin the tin badge on him. “RELIEF. It’s your turn.”', why: 'Pip took it off a nail when he was nine' }),
+      ...only(carriesBadge(w.tale), { id: 'badge', text: 'Pin the tin badge on him. “RELIEF. It’s your turn.”', why: w.has('badge-used') ? 'The Tollkeeper pinned it on you' : 'Pip took it off a nail when he was nine' }),
       { id: 'tired', text: 'When did you last sit down?', check: { skill: 'diplomacy', dc: 16 } }, { id: 'rules', text: 'Where in the rules does it say you can’t stop?', check: { skill: 'society', dc: 16 } }, { id: 'no', text: 'I’m not getting on, and it isn’t leaving.', tone: 'blood' },
     ]);
     const eased = (c.id === 'keys' && !keeper) || !!c.passed;
     if (c.id === 'keys' && keeper) await d.say(MOTORMAN, 'That isn’t the same.');
-    if (eased) { await d.say(MOTORMAN, c.id === 'keys' ? 'Relieved. He got relieved. They said that was going to happen.' : c.id === 'tired' ? 'Sit down. There aren’t any... no. There are nineteen. I’ve never been allowed one.' : 'It says... it says “stand clear.” It says it over and over. I’d always taken that for the rule.'); await d.say(null, 'His hands are shaking. They go to the lever anyway, all by themselves, as they have every night since before you were born.'); await d.say(MOTORMAN, 'I can’t stop it. I don’t know how to stop. You’ll have to make me. I won’t get up twice, if you do.'); }
+    if (eased) { await d.say(MOTORMAN, c.id === 'keys' ? 'Relieved. He got relieved. They said that was going to happen.' : c.id === 'tired' ? `Sit down? There aren’t any… no. There are ${spoken(w.seats).toLowerCase()}. I’ve never been allowed one.` : 'It says... it says “stand clear.” It says it over and over. I’d always taken that for the rule.'); await d.say(null, 'His hands are shaking. They go to the lever anyway, all by themselves, as they have every night since before you were born.'); await d.say(MOTORMAN, 'I can’t stop it. I don’t know how to stop. You’ll have to make me. I won’t get up twice, if you do.'); }
     else if (c.id !== 'badge') await d.say(MOTORMAN, 'It’s leaving. It always leaves. Stand clear of the doors.');
-    if (c.id === 'badge') { w.did('You told the Motorman that it was his turn.'); await d.say(null, 'He looks down at it for so long that the lights start to dim. He puts one finger on it, to see if it comes off.'); await d.say(MOTORMAN, 'They said somebody would bring it. They said, any night now. I’d stopped looking at people’s hands.'); await d.say(null, 'Behind him, the skeleton with the ticket punch sits down on the step, and the two passengers holding the rail let go of it.'); }
+    if (c.id === 'badge') { w.flag('motorman-badge'); w.did('You told the Motorman that it was his turn.'); await d.say(null, 'He looks down at it for so long that the lights start to dim. He puts one finger on it, to see if it comes off.'); await d.say(MOTORMAN, 'They said somebody would bring it. They said, any night now. I’d stopped looking at people’s hands.'); await d.say(null, 'Behind him, the skeleton with the ticket punch sits down on the step, and the two passengers holding the rail let go of it.'); }
     else await battle(d, w, eased ? [{ ...LAST_CREW[0]!, feats: DRIVER.feats }, ...LAST_CREW.slice(1)] : LAST_CREW, { kind: 'leader', id: 'foe-0' });
-    await d.say(null, 'The Motorman sits down on the edge of the platform with his cap in his lap. He looks at his hands, which have stopped.');
+    await d.meet([]);
+    await d.crowd([...platform(w), { ...MOTORMAN, id: 'extra-driver', at: { x: 13, y: 5 }, facing: { x: 9, y: 7 } }]);
+    await d.look({ x: 13, y: 5 }, 0.8);
+    await d.say(null, 'The Motorman steps aside. He looks at his hands. They’ve stopped shaking.');
     await d.say(MOTORMAN, 'It’ll go again in a minute, with me or without me. Go on and look, if you’re going to. They’ll be so glad to have somebody to talk to.');
-    await d.roam([{ id: 'board', label: 'Step aboard', at: { x: 12, y: 4 } }]);
+    await d.roam([{ id: 'board', label: 'Step aboard', at: { x: 14, y: 4 } }]);
   },
 };
 
@@ -67,22 +101,65 @@ async function placed(d: Director, w: World) {
   if (c.id === 'cost') { w.flag('denise-owes'); await d.say(DENISE, 'Don’t. Don’t you put that on me. It’s on me already.'); }
 }
 
+async function biscuit(d: Director, w: World) {
+  await d.look({ x: 11.5, y: 8 }, 0.6);
+  await d.say(null, 'The brass tag jingles in your pack. The dog tips her head sideways. You try it again. So does she.');
+  const reward = await d.choose(MILO, 'That’s hers! I’m Milo. You saw the bit about the reward, right? I’ve got a pen and her paw will fit on the ink pad.', [
+    { id: 'print', text: 'I’d love her autograph.' }, { id: 'picture', text: 'Could you draw us together instead?' },
+  ]);
+  w.unflag('red-collar');
+  w.flag('biscuit-' + reward.id);
+  await d.crowd(platform(w));
+  await d.look({ x: 11.5, y: 8 }, 0.6);
+  w.did('You gave Biscuit her collar back. Milo paid the reward.');
+  if (reward.id === 'print') {
+    await d.say(null, 'Milo snaps the red collar shut. Biscuit signs a receipt, the bench and the front of Milo’s coat. You keep the receipt.');
+    await d.say(MILO, 'She does a whole lot of autographs. Mostly on the kitchen floor.');
+  } else {
+    await d.say(null, 'Milo fastens the collar and takes a long look at the two of you. In the drawing, Biscuit is the size of a pony. She’s wearing three medals.');
+    await d.say(MILO, 'One for coming when I call. The other two are for when she starts doing it again.');
+  }
+}
+
 async function fillIt(d: Director, w: World) {
   const need = w.seats - 1;
   await d.say(VOICE, `${w.seats} empty seats. One is held. There are enough people on this platform.`);
-  await d.say(null, 'A boy with a dog on a string is asleep against the pylon. A nurse is handing round a flask. Denise is standing next to you, and she’s stopped talking. She’s watching you count.');
+  await d.say(null, w.has('biscuit-print') || w.has('biscuit-picture')
+    ? 'Milo is showing the nurse how to get Biscuit to give him her paw. Denise has stopped talking. She’s watching you count.'
+    : 'A boy in a yellow coat winds the string around his wrist. His dog watches the nurse. Denise has stopped talking. She’s watching you count.');
   const c = await d.choose(DENISE, 'Hey. What are you doing? What’s that you’re doing with your lips?', [
     { id: 'tell', text: 'Tell her all of it. The seats, the sum, the forty-one thousand. Ask who’d be willing.', check: { skill: 'diplomacy', dc: w.has('denise-owes') ? 12 : w.has('marcus') ? 14 : 18 } },
-    { id: 'do', text: `${spoken(need)} more. Then nobody has to stand there ever again.`, tone: 'blood' }, { id: 'stop', text: 'Nothing. I’ve stopped.' },
+    { id: 'do', text: `${spoken(need)} more. I’m taking them with me.`, why: 'Fight Denise and force the last passengers aboard', tone: 'blood' }, { id: 'stop', text: 'Nothing. I’ve stopped.' },
   ]);
-  if (c.id === 'stop') { w.unflag('cause'); w.did('You stopped counting, on the platform, with the train coming in.'); await d.say(VOICE, 'I understand.'); return; }
+  const stop = async () => {
+    w.unflag('cause');
+    w.did('You stopped counting on the platform, with the train coming in.');
+    await d.say(VOICE, 'I understand.');
+  };
+  if (c.id === 'stop') return stop();
   if (c.passed) {
-    w.board(need); w.flag('volunteers'); w.did('You told them the truth, and enough of them said yes.');
-    await d.say(null, 'She makes you say it twice. Then she makes you say it to everybody, up on the bench, with her holding the radio so it carries.', 'It’s quiet for a long time. The first one to stand up is a woman of ninety with a stick. “My husband’s on that,” she says. After her it’s an old man, and then a sick one, and then somebody who won’t say why.');
+    await d.say(null, 'Denise makes you say it twice. Then she holds up the radio so the whole platform can hear.');
+    await d.say(VIOLET, 'Violet Reed. My husband’s on that train. Len. We had a row over who was going to get up and shut the window.', 'He went to work without a word. I’d like to finish the row.');
+    const read = await d.choose(null, need === 1 ? 'Violet gives you her name. Reading it aloud will end her life and put her on the train.'
+      : `${spoken(need)} people give you their names. Violet’s is first. Everyone on this list will die when you read it aloud.`, [
+      { id: 'read', text: need === 1 ? 'Read Violet’s name.' : `Read all ${need} names.`, tone: 'blood' },
+      { id: 'stop', text: 'Fold the list. Nobody here has to die.' },
+    ]);
+    if (read.id === 'stop') return stop();
+    w.board(need); w.flag('volunteers'); w.did(need === 1 ? 'Violet Reed asked you to send her to Len.' : `Violet Reed and ${need - 1} ${need === 2 ? 'other passenger' : 'others'} volunteered at Farragut North.`);
+    await d.crowd(platform(w, need));
+    await d.look({ x: 10.5, y: 8.5 }, 0.74);
+    await d.say(null, 'The radio repeats each name after you. When you look up, Violet’s gone. Denise keeps the button down until the static stops.');
     await d.say(DENISE, 'I’m not telling you it’s okay. I’m telling you that you asked. Nobody ever asks.');
     return;
   }
-  if (c.passed === false) await d.say(DENISE, 'No. No. I’ve got forty-six people down here, and I told every one of them that they were safe. You don’t get one. You don’t get the dog.');
+  if (c.passed === false) {
+    const refuse = await d.choose(DENISE, 'No. I’ve got forty-six people down here, and I told every one of them they were safe. You don’t get one. You don’t get the dog.', [
+      { id: 'stop', text: 'Back away. Leave everyone here alive.' },
+      { id: 'do', text: 'Fight Denise and force the last passengers aboard.', tone: 'blood' },
+    ]);
+    if (refuse.id === 'stop') return stop();
+  }
   await mutiny(d, w, true);
   await d.meet(PLATFORM);
   if (w.has('riders-lost')) await d.say(DENISE, 'I had a key to that car door, and I let you leave them. That’s mine. I’m not doing it twice.');
@@ -95,22 +172,34 @@ async function fillIt(d: Director, w: World) {
 }
 /** Anybody riding whom you or your friends would know. */
 async function faces(d: Director, w: World) {
+  if (w.has('volunteers')) {
+    await d.say({ ...ghost(LEN), to: VIOLET }, 'I did get up and close it, Vi. Before I left.');
+    await d.say({ ...ghost(VIOLET), to: LEN }, 'I know. I had to get up and open it again.');
+    await d.say(null, 'They’re holding hands in the gap between the seats.');
+  }
+  if (w.has('names-read')) {
+    await d.say(null, 'Three people by the window. Tomas from the crypt is halfway through a story. You’ve never heard his voice before.');
+    await d.say(ghost(EDE), 'You said our names together. Thank you. We came through holding hands.');
+  }
   if (w.along('brannoch')) {
     w.flag('goodbye');
     await d.say(null, 'There’s a flash of red halfway down the car. Brannoch makes a sound you’ve never heard anyone make, and people who have been standing for ninety years move aside to let him by.');
-    if (w.has('hessa-met')) { await d.say(HESSA, 'Twice in a week! You’ll wear me out. And you’ve found your coat.'); await d.say(as('brannoch'), 'I drank the other cup. It was cold.'); }
-    else { await d.say(HESSA, 'You’ve got thin. Who’s been feeding you? You’ve been feeding yourself.'); await d.say(as('brannoch'), 'I’ve saved up a few things to tell you.'); }
-    if (w.along('maren')) { if (w.has('bridge-forgiven')) { await d.say(HESSA, w.has('hessa-forgave') ? 'And there’s my girl from the gate. You shouted, then. Good. Come here. The child was called Wren. I had hold of her the whole time. She wasn’t frightened, because I told her a very long lie about a goat.' : 'And you’re the voice from the gate. Come here. The child was called Wren. I had hold of her the whole time. She wasn’t frightened, because I told her a very long lie about a goat.'); await d.say(null, 'Maren gets down on one knee, because that’s how tall Hessa is, and stays there for a while with her forehead against a dead woman’s hand.'); } else await theVoice(d, w); }
+    await d.walk('brannoch', [{ x: 8, y: 5 }]);
+    const bran = as('brannoch');
+    await d.say({ ...HESSA, to: bran }, w.has('hessa-met') ? 'Twice in a week! You’ll wear me out. And you’ve found your coat.' : 'You’ve got thin. Who’s been feeding you? You’ve been feeding yourself.');
+    await d.say({ ...bran, to: HESSA }, w.has('hessa-met') ? 'I drank the other cup. It was cold.' : 'I’ve saved up a few things to tell you.');
+    if (w.along('maren')) { if (w.has('bridge-forgiven')) { await d.walk('maren', [{ x: 8, y: 6 }]); await d.say({ ...HESSA, to: as('maren') }, w.has('hessa-forgave') ? 'And there’s my girl from the gate. You shouted, then. Good. Come here. The child was called Wren. I had hold of her the whole time. She wasn’t frightened, because I told her a very long lie about a goat.' : 'And you’re the voice from the gate. Come here. The child was called Wren. I had hold of her the whole time. She wasn’t frightened, because I told her a very long lie about a goat.'); await d.say(null, 'Maren gets down on one knee, because that’s how tall Hessa is, and stays there for a while with her forehead against a dead woman’s hand.'); } else await theVoice(d, w); }
   } else if (w.along('maren') && w.has('hessa-forgave')) await d.say(HESSA, 'You shouted, then. Good. I’d have been cross. If you see my husband, tell him to drink the other cup.');
   else if (w.has('scarf') || w.bond('brannoch').standing !== 'unmet') await d.say(HESSA, w.dead('brannoch') ? 'My husband’s here somewhere. I can hear him apologizing to people.' : 'If you meet a smith who can’t stop talking, tell him the goat came back.');
   if (w.has('marcus')) await d.say(MARCUS, w.dead('denise') ? 'Is my sister with you? She said she’d save me a plate. She’s... oh. She’s right behind you. Neecy, what are you doing here?' : 'Is my sister out there? Tell her I’m sorry I’m late. Tell her it wasn’t me this time.');
   if (w.has('riders-lost')) await d.say(ghost(RAY), 'Door still sticks. Tell Denise it’s not her fault about the key. It’s a bit her fault.', ...(w.has('cause') ? ['You had a reason. The guy next to me would like to hear it. I said you’d come by.'] : []));
   if (w.along('ilyrene')) {
-    if (w.has('abernathy')) { await d.say(null, 'Halfway down the car, a woman in a drenched coat waves. “There’s that hat,” says Mrs. Abernathy. “Is this it, dear?”'); await d.say(as('ilyrene'), w.full ? 'This is it. All the way through. You can see to the dog.' : 'Nearly. I said I’d know you.'); }
-    else {
-      await d.say(null, 'A woman in a drenched coat puts her hand on Ilyrene’s arm. “Excuse me,” she says. “Is this my stop?”');
-      await d.say(as('ilyrene'), w.full ? 'Yes. I’m eleven years late. Yes, it is.' : 'Not yet. I shut the door on you, once. I’m not going to do it again.');
-    }
+    await d.walk('ilyrene', [{ x: 8, y: 7 }]);
+    const mage = as('ilyrene'), met = w.has('abernathy');
+    await d.say({ ...ABERNATHY, name: met ? 'Mrs. Abernathy' : ABERNATHY.name, to: mage }, met ? 'There’s that hat! Is this it, dear?' : 'Excuse me. Is this my stop?');
+    await d.say({ ...mage, to: ABERNATHY }, met
+      ? w.full ? 'This is it. All the way through. You can see to the dog.' : 'Nearly. I said I’d know you.'
+      : w.full ? 'Yes. I’m eleven years late. Yes, it is.' : 'Not yet. I shut the door on you, once. I’m not going to do it again.');
   }
   if (w.dead('dreg')) await d.say(ghost(DREG), w.ours('fizzwick') ? 'Fizz! FIZZ! It WASN’T an egg! You were right!' : 'It wasn’t an egg.');
   if (w.dead('vell')) await d.say(ghost(VELL), 'I had the names right, but not the order. It’s alphabetical by who missed them. Isn’t that extraordinary?');
@@ -134,14 +223,49 @@ async function theVoice(d: Director, w: World) {
     else await d.say(as('brannoch'), 'Aye. You should. I’ll be angry about it on Thursday.');
   }
   w.flag('bridge-told');
-  await d.say(HESSA, 'I’d a child in my arms, Bran, and I counted the same as she did. Be angry on your own time. I’ve got about a minute.');
+  await d.say({ ...HESSA, to: as('brannoch') }, 'I’d a child in my arms, Bran, and I counted the same as she did. Be angry on your own time. I’ve got about a minute.');
 }
 
 export const DOORS: Chapter = {
   id: 'doors', title: 'Doors Closing', place: 'The 8:47',
+  lead: w => w.tale.ending ? '' : 'Decide what happens to the people on the 8:47.',
   async play(d, w) {
     await d.scene('carriage');
-    await d.crowd(crowd(28, [7, 4, 12, 5], { x: 4, y: 6 }, true));
+    const facing = { x: 4, y: 6 };
+    // Leave the first stretch of aisle clear for the two reunions.
+    const waiting = [
+      ...(w.along('ilyrene') ? [{ ...ABERNATHY, id: 'abernathy', at: { x: 9, y: 7 }, facing }] : []),
+      ...(w.has('scarf') || w.bond('brannoch').standing !== 'unmet' || w.has('hessa-forgave') ? [{ ...HESSA, at: { x: 9, y: 5 }, facing }] : []),
+    ];
+    const familiar = [
+      ...(w.has('volunteers') ? [ghost(VIOLET), ghost(LEN)] : []),
+      ...(w.has('names-read') ? VOLUNTEERS.map(ghost) : []),
+      ...(w.has('marcus') ? [MARCUS] : []),
+      ...(w.has('riders-lost') ? [ghost(RAY)] : []),
+      ...(w.dead('denise') ? [ghost(DENISE)] : []),
+      ...(w.dead('dreg') ? [ghost(DREG)] : []),
+      ...(w.dead('vell') ? [ghost(VELL)] : []),
+      ...(w.dead('vane') ? [ghost(VANE)] : []),
+      ...MATES.filter(m => w.dead(m)).map(m => ghost(as(m))),
+    ];
+    // Living helpers wait by the doors. The dead are already in the car.
+    const helpers = [
+      ...(!w.dead('denise') ? [DENISE] : []),
+      ...(w.has('night-mail') ? [RITA] : []),
+      ...(w.has('riders-saved') ? [RAY] : []),
+      ...(w.has('street-peace') ? [HOB] : []),
+      ...(w.has('radio-air') ? [LOU] : []),
+      ...(w.has('vell-relief') && !w.dead('vell') ? [VELL] : []),
+      MOTORMAN,
+      ...(w.has('alighted') ? [{ ...WET_HAT, id: 'wet-hat' }] : []),
+      ...willing(w).flatMap(({ mate }) => mate && !w.along(mate) ? [{ ...as(mate), id: mate }] : []),
+    ];
+    await d.crowd([
+      ...helpers.map((who, i) => ({ ...who, at: { x: 6 + Math.floor(i / 2), y: i % 2 ? 8 : 4 }, facing })),
+      ...waiting,
+      ...familiar.map((who, i) => ({ ...who, at: { x: 11 + i % 10, y: i < 10 ? 5 : 7 }, facing })),
+      ...crowd(28 - familiar.length - waiting.length, [10, 4, 12, 5], facing, true),
+    ]);
     await d.look({ x: 9, y: 6 }, 1.25);
     await d.say(null, 'It smells like rain on coats. The car goes back a long way, farther than a car should, and it’s full, and every face in it has turned to you.', w.full ? 'There’s one empty seat. There’s a paper cup beside it, still warm.' : 'Here and there, among all those people standing, there are empty seats. Nobody has sat in them. Nobody has even put a bag down. One has a paper cup beside it, still warm.');
     await faces(d, w);
@@ -186,7 +310,7 @@ export const ENDINGS: Record<End, string> = { nonstop: 'Non-stop', exchange: 'On
 async function lastDelivery(d: Director, w: World): Promise<'forward' | 'open'> {
   await d.say(RITA, 'There’s nine hundred of them back there. All with a hand on the glass. Can’t get a purchase from the inside.', 'I could send you round to the platform side. Have to put you through as unclaimed. I’ll get Arthur.');
   await d.say(null, 'Somewhere in the lining of her coat a telephone rings twice.');
-  await d.say(ARTHUR, 'Hello again. Do you remember signing for Carol? Well. It’s that, the other way round. We’d have to lose you.', 'You’d know everybody. Nobody would know you. You can’t sign the memory of a person back in.');
+  await d.say({ ...ARTHUR, name: 'Arthur Whitlock · on the phone' }, 'Hello again. Do you remember signing for Carol? Well. It’s that, the other way round. We’d have to lose you.', 'You’d know everybody. Nobody would know you. You can’t sign the memory of a person back in.');
   const love = w.sweetheart;
   const c = await d.choose(RITA, 'I have to cross out the return address. Every place you’ve ever had one.', [
     { id: 'post', text: 'Send me. Get all nine hundred out.', why: love ? `Everyone forgets you. Even ${firstName(love)}` : 'Everyone you know will forget you' },
@@ -200,7 +324,10 @@ async function holdTogether(d: Director, w: World) {
   await d.say(null, 'The doors close on your wrist, and stop.');
   await d.say(null, `${all[0]}’s hand comes in next to yours. ${all.slice(1).map(n => `Then ${n}.`).join(' ')} Somebody’s swearing. Somebody’s singing. There are more hands on that door than there’s door.`);
   if (!w.dead('denise')) await d.say(DENISE, 'Nineteen years! Nineteen YEARS I’ve been telling people not to do this! PULL!');
-  await d.say(VOICE, 'Please do not... Please...', 'Oh.', 'Doors opening. On the left. And on the right. Doors opening. Doors opening.');
+  await d.say(VOICE, 'Please do not... Please...', 'Oh.');
+  await d.look({ x: 7, y: 4 }, 1.15);
+  await d.openExit();
+  await d.say(VOICE, 'Doors opening. On the left. And on the right. Doors opening. Doors opening.');
 }
 
 const ENDS: Record<End, Chapter['play']> = {
@@ -216,7 +343,25 @@ const ENDS: Record<End, Chapter['play']> = {
     await d.say(null, `You don’t say anything. You don’t have to. ${who} looks at the seat, and at you, and waits for you to say you didn’t mean it.`);
     await d.say(as(love), { maren: 'It’s a post. I’ve held worse. Go on, get off. Get OFF, before I think about it.', brannoch: 'Hessa’s here. I’ll have company. Oh, love. You might have asked.', grukka: 'So that’s the end of the trail. Huh. It was me.', pip: 'The one time. The one time I’d have given it to you.', fizzwick: 'I didn’t write this one.', ilyrene: 'I did say that you’d changed the answer.' }[love]);
     w.bury(love); w.part(love, 'dead');
-    await d.say(null, 'You’re on the platform when the train goes. Your heart is beating. It’s very loud. You’ll be able to hear it, you find, for the rest of your life.');
+    await d.scene('metro', 'night', 'none');
+    await d.openExit();
+    await d.showObject('crowded-windows', true);
+    const facing = { x: 14, y: 2 };
+    await d.crowd([
+      { id: w.you.id, name: w.you.name, look: w.you.look, at: { x: 14, y: 4 }, facing },
+      ...w.beside.map((m, i) => ({ id: m, ...as(m), at: { x: i ? 16 : 12, y: 5 }, facing })),
+    ]);
+    await d.look({ x: 14.5, y: 4 }, 0.78);
+    await d.say(null, {
+      maren: 'On the platform you find your fingers working at a strap that isn’t there. The fourth buckle. You learned how to open it in the dark.',
+      brannoch: 'You step down to the platform. For a second you can smell the coffee. In the morning you’ll set out the second cup.',
+      grukka: 'There are two sets of wet footprints on the platform. You put a foot in one of hers. It fits.',
+      pip: 'On the platform you put a hand in your pocket. For once there’s nothing in it that you didn’t put there yourself.',
+      fizzwick: 'You stand on the platform waiting for the rhyme. You know it’s a bad one. You want to hear it anyway.',
+      ilyrene: 'The glass is misting over. With one finger you write the number one. You stand there until you can’t see it.',
+    }[love]);
+    await d.showObject('train-cars', false);
+    await d.say(null, 'The train goes. Your heart is beating. It’s very loud. You’ll be able to hear it, you find, for the rest of your life.');
   },
   async relieved(d, w) {
     await d.say(null, 'The cap fits. It would. The Motorman watches you set it straight, and starts to say something, and instead just gets into a seat, any seat, and puts his face in his hands.');
@@ -233,7 +378,7 @@ const ENDS: Record<End, Chapter['play']> = {
     await holdTogether(d, w);
     await d.say(null, 'Out of ninety-eight stations and one bell tower they come, holding their hands out to feel the rain. All but the last car. It’s going by quite fast.', 'Rita hooks a length of string round your coat button. She pulls it tight with her teeth.');
     await d.say(RITA, `Goodbye, ${w.name}. Hold still, please.`);
-    await d.scene('yard', 'night', true);
+    await d.scene('yard', 'night', 'solo');
     await d.look({ x: 9, y: 3 }, 1.4);
     await d.say(null, 'There’s the red coach. You’re on the other side of the glass. A man with a white chess piece in his fist is showing you how to work the catch.', 'You put your thumb on the little brass tongue. He puts his on the other side. Between the two of you it’s nothing.');
     await d.say(VOICE, 'Please have your tickets ready for inspection.', 'Is anybody there?');
@@ -243,8 +388,10 @@ const ENDS: Record<End, Chapter['play']> = {
     await d.say(RITA, 'Hello, dear. Are you looking for somebody?');
   },
   async terminus(d, w) {
-    await d.say(as('fizzwick'), 'Two notes everybody knows. Here’s the rest.');
+    await d.say(as('fizzwick'), w.has('song-forgotten') ? 'You asked me to forget it. I tried. Listen.' : w.sweetheart === 'fizzwick' ? 'You know this bit. Give me the nod when you want the whole train to hear it.' : 'Two notes everybody knows. Here’s the rest.');
+    await d.chime(true);
     await d.say(null, 'It isn’t a long tune. It only ever needed four more notes. All the way down the car, people who have been hearing the first two for ninety years lift their heads, and on the last one, every single one of them breathes out.');
+    await d.openExit();
     await d.say(VOICE, 'This is the end of the line. All passengers must leave the train.', 'I’ve always wanted to say that.');
     await d.say(null, 'Then there isn’t a train. There are tracks with nothing on them. In the sky over the Mall there’s only sky. Whatever was on the wrong side when the music stopped will have to make the best of where it is.');
     const love = w.sweetheart, kept = love || w.trusts('fizzwick');
@@ -270,10 +417,28 @@ const ENDS: Record<End, Chapter['play']> = {
 
 /** What became of everyone, sung by Fizzwick if he's still speaking to you. */
 async function epilogue(d: Director, w: World, end: End) {
-  await d.scene('tavern');
-  await d.crowd(crowd(9, [9, 4, 9, 7], { x: 5, y: 8 }));
-  const bard = w.ours('fizzwick') && end !== 'exchange', teller: Speaker | null = bard ? as('fizzwick') : null, gone = end === 'nonstop' || end === 'seated' || (end === 'terminus' && !w.sweetheart && !w.trusts('fizzwick')), joined = end === 'open' || end === 'forward';
+  const gone = end === 'nonstop' || end === 'seated' || (end === 'terminus' && !w.sweetheart && !w.trusts('fizzwick'));
+  const joined = end === 'open' || end === 'forward';
+  const bard = w.ours('fizzwick') && end !== 'exchange', teller: Speaker | null = bard ? as('fizzwick') : null;
+  const absent = gone || end === 'relieved';
+  await d.scene('tavern', 'night', absent ? 'none' : 'party');
+  if (w.has('crown')) { await d.showObject('little-crown', true); w.flag('crown-at-kettle'); }
+  await d.crowd([
+    { ...HOB, at: { x: 9, y: 1 }, facing: { x: 9, y: 6 } },
+    ...w.mates.filter(m => absent || !w.along(m)).map((m, i) => ({
+      id: m, ...as(m), at: { x: i % 2 ? 8 : 10, y: 4 + Math.floor(i / 2) }, facing: { x: 5, y: 8 },
+    })),
+    ...(w.has('names-spared') ? VOLUNTEERS.map((person, i) => ({
+      ...person, at: { x: 12 + i, y: 6 }, facing: { x: 12, y: 7 },
+    })) : []),
+    ...crowd(w.has('names-spared') ? 6 : 9, [9, 4, 9, 7], { x: 5, y: 8 }),
+  ]);
+  if (absent) await d.look({ x: 7, y: 6 });
   await d.say(null, 'The Copper Kettle, an hour past closing. Nobody has gone home, because nobody wants to be the first.');
+  if (w.has('names-spared')) {
+    await d.say(null, 'There’s a cough at the end of the bar. Tomas, from the crypt. On either side of him, the two sisters.');
+    await d.say(EDE, 'Hob wanted our names. We let him put all three on one tab. I think he’s starting to regret it.');
+  }
   await postscript(d, w);
   await bellStreet(d, w);
   await d.say(teller, bard ? 'This is the last verse. It’s got everybody in it. Shut up, Hob.' : 'Somebody ought to say what happened to them all.');
@@ -296,10 +461,11 @@ async function epilogue(d: Director, w: World, end: End) {
   if (bard && w.has('clan-slain')) told.push('There’s a verse about my cousins. I don’t sing it loud. I sing it every time.');
   told.push(w.dead('denise') ? 'Farragut North is closed. Every night at 8:47 somebody leaves a plate of food on the platform, with foil over it.' : w.has('marcus') && end !== 'dark' ? 'Denise Okafor heated up the plate. Her brother couldn’t eat it, but he sat with her the whole time, and complained about the salt.' : end === 'dark' || end === 'terminus' ? 'Denise Okafor still opens up Farragut North every morning. There isn’t a train. People come and sit on the bench, and she doesn’t move them along.' : 'Denise Okafor runs Farragut North. She lets people hold the doors now. Not for long. But she lets them.');
   if (w.has('may-free')) told.push('There’s a cab rank out by the east gate now. One of the cabs takes its lunch in a nosebag. The rest are quite jealous of Miss May. She gets an hour.');
-  if (w.has('crown')) told.push('There’s a very small crown on the shelf behind Hob’s bar. He says he doesn’t know whose it is. A boy of thirteen came in once, and looked at it, and bought a lemonade.');
   if (w.has('aldis') && !w.has('aldis-dead')) told.push('Aldis Marsh has the keeping of Tollgate’s gate. He’s had it welded open.');
   if (w.has('goblin-friends') && !w.dead('nettle')) told.push('Nettle has a stall on M Street. She sells shiny hats for the feet of carriages, and she’ll tell you what time it is, for a silver. It’s always 8:47.');
   told.push(w.dead('vane') ? 'Warden Vane is buried on the hill, beside four empty graves. Somebody keeps all five of them tidy.' : w.has('street-peace') ? 'Vane gave up her cloak. She goes round the families of the four, one at a time, and tells them. It’s the seventh winter she’s got people through, and it’s the hardest.' : 'Vane is still Warden. Tollgate is safe, and it’s fed, and when she comes into the Kettle, people remember that they have to be somewhere.');
+  if (w.has('biscuit-print')) told.push('At Farragut North you can still see a purple paw on the bench. They’ve put a little brass plaque under it. BISCUIT, LOCAL ARTIST.');
+  if (w.has('biscuit-picture')) told.push('Milo draws everybody at the station. When he runs out of paper the nurse finds him a box of old maps. Every single one has a dog on it.');
   if (w.has('sent-on')) told.push('In a second-grade classroom in Eckington, Nell pins a purple horse to the wall. She gives it a sixth leg. She says the one at the back looked lonely.');
   if (w.has('sent-knight')) told.push('In a second-grade classroom in Eckington, a brass horse stands on a folded board. Every Thursday Nell polishes it with the corner of her shirt. Every Friday it moves.');
   if (w.has('sent-button')) told.push('In a second-grade classroom in Eckington, Nell teaches the others to play chess. By Christmas the coats in the cloakroom are held shut with string.');
@@ -308,6 +474,10 @@ async function epilogue(d: Director, w: World, end: End) {
   if (!evil && !joined && end !== 'terminus' && end !== 'dark' && !w.has('street-names')) told.push('M Street’s got a stable on it. The permit took nine months. Carol Whitlock argued the case herself.');
   if (joined) told.push('The two towns are one town now, more or less, and there’s a lot of paperwork. You can get a cupcake in Tollgate. You can get a sword on M Street. Nobody on either side is entirely happy, and there’s dancing on Tuesdays.');
   for (const line of told) await d.say(teller, line);
+  if (w.has('crown')) {
+    await d.look({ x: 8.3, y: 2.5 }, 0.65);
+    await d.say(null, 'There’s a very small crown on Hob’s bar. He says he doesn’t know whose it is. A boy of thirteen came in once, and looked at it, and bought a lemonade.');
+  }
   const alone = !w.mates.length;
   if (end === 'open') await d.say(teller, 'There’s still the last car. Nine hundred. Every night at 8:47 some of us go down and hold the door for whoever’s left. We got eleven last Tuesday.');
   if (evil && w.full) await d.say(teller, 'I’ve been asked if it was right. Forty-one thousand got to sit down. Nineteen didn’t get to stand up. I’ve sung it both ways, and people cry at the same place.');

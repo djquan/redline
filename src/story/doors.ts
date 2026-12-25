@@ -1,14 +1,14 @@
-import { MATES, type World, firstName } from './world';
+import { MATES, type Mate, type World, firstName } from './world';
 
 export const HEAVY = 4;
 
 /** A promise is worth one hand, even if the person who made it brings friends. */
-export function willing(w: World): { name: string; arrival?: string }[] {
+export function willing(w: World): { name: string; arrival?: string; mate?: Mate }[] {
   const friends = MATES.filter(m =>
     (w.trusts(m) || w.bond(m).heart === 'together') &&
     !(m === 'grukka' && w.has('grukka-waits')) && !(m === 'brannoch' && w.has('bridge-lied')));
   return [
-    ...friends.map(m => ({ name: firstName(m) })),
+    ...friends.map(m => ({ name: firstName(m), mate: m })),
     ...(w.has('denise-trusts') && !w.dead('denise') ? [{ name: 'Denise' }] : []),
     ...(w.has('riders-saved') ? [{ name: 'Ray' }] : []),
     ...(w.has('street-peace') ? [{ name: 'Hob Arden', arrival: 'Hob Arden, and a woman in a quilted vest' }] : []),

@@ -5,17 +5,23 @@ import type { World } from './world';
 
 export const RITA = { name: 'Rita Bell', look: { ...DENISE.look, cloth: '#204148', hair: '#c2b5aa', accent: '#ca8a36' } };
 // Give every sorter a name so the fight record can tell us whether the whole shift got back.
-const SORTERS: Cast[] = [
+const SORTERS = [
   { id: 'ruffian-foe', name: 'Mr. Louis', hp: 16, look: { ...RAY.look, cloth: '#204148' } },
   { id: 'archer-sentry', name: 'Miss Tilly', hp: 13, look: { ...DENISE.look, cloth: '#204148' } },
-  { id: 'cultist', name: 'Eddie from Parcel Post', hp: 8, round: 2 },
-  { id: 'cultist', name: 'The new man', hp: 8, round: 2 },
-];
+  { id: 'cultist', name: 'Eddie from Parcel Post', hp: 8, round: 2, look: { ...RAY.look, cloth: '#263c47', hair: '#805535' } },
+  { id: 'cultist', name: 'The new man', hp: 8, round: 2, look: { ...RAY.look, cloth: '#36554b', hair: '#151917' } },
+] satisfies Cast[];
+const sites = [{ x: 8, y: 5 }, { x: 12, y: 9 }] as const;
+const rita = { ...RITA, at: { x: 9, y: 4 }, facing: { x: 8, y: 6 } };
+const shift = SORTERS.map(({ name, look }, i) => ({
+  name, look, at: { x: 12 + i, y: i % 2 ? 5 : 4 }, facing: rita.at,
+}));
 
 export async function nightMail(d: Director, w: World) {
   await d.scene('yard', 'night');
-  await d.crowd([{ look: RITA.look, at: { x: 9, y: 4 }, facing: { x: 8, y: 6 } }]);
-  await d.look({ x: 9, y: 3 }, 1.35);
+  await d.crowd([rita, ...shift]);
+  await d.signals(sites.map(at => ({ at, lit: false })));
+  await d.look({ x: 10, y: 5 }, 1.35);
   await d.say(null, 'NIGHT MAIL. A red coach, very fine and very old, steaming at the joints. A woman in a green coat is trying to get a letter into the slot in its side. It keeps spitting it back.');
   await d.say(RITA, `Are you ${w.you.name}? Oh, good. Would you mind sitting down? It’s addressed to the occupant of your seat.`);
   await d.say(null, 'You sit on the edge of a cart. The envelope goes quite still.');
@@ -32,6 +38,11 @@ export async function nightMail(d: Director, w: World) {
     return;
   }
   let all = true;
+  const clear = async () => {
+    await d.look({ x: 11, y: 6 }, 1.35);
+    await d.signals(sites.map(at => ({ at, lit: true })));
+  };
+  if (c.id === 'countersign' || c.id === 'show-receipt' || c.passed) await clear();
   if (c.id === 'countersign') {
     await d.say(null, 'You fold the order in four, show them the red edge of your bag and wait. A very young man comes across the line to sign for it.', 'He reads it, goes back, gets the others. Four signatures, two green lamps. The young man comes back for a receipt for the receipt.');
     await d.say(RITA, 'First day. Every day since he started.');
@@ -40,10 +51,13 @@ export async function nightMail(d: Director, w: World) {
   else if (c.passed) await d.say(RITA, 'Lord, you sound just like the old Baltimore train. Even got the little wheeze at the end.');
   else {
     if (c.id === 'whistle') await d.say(RITA, 'That’s “livestock loose upon the line.” They’ll be out with the ropes. Run!');
+    await d.crowd([rita]);
     await d.meet(SORTERS);
     await d.say(RITA, 'Find the two gold lamps. Get up close and use the switch in your gear. Two greens and everybody goes home.');
-    const r = await d.fight(SORTERS, { kind: 'signal' });
+    const r = await d.fight(SORTERS, { kind: 'signal', sites });
     w.afterFight(r);
+    await d.crowd([rita, ...shift.filter(worker => !r.fallen.includes(worker.name))]);
+    await clear();
     all = r.fallen.length === 0;
   }
   if (all) {

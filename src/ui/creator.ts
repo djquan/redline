@@ -35,7 +35,7 @@ export function creator(start: Build | null, done: (b: Build | null, changed: bo
   const restock = (have: string[], id: string, max: number) => (have.length < max ? [...have, id] : have.includes(id) ? have.filter((x) => x !== id) : [...have, id].slice(-max));
   /** Adds a pick or takes it away. A full hand swaps out the oldest. */
   const several = <T extends string>(have: T[], id: T, max: number): T[] => (have.includes(id) ? have.filter((x) => x !== id) : [...have, id].slice(-max));
-  const counter = (max: number, have = max) => (have < max ? `Pick ${max - have} more` : `Pick ${max}. A new pick replaces your oldest`);
+  const counter = (max: number, have = max, oldest = 'your oldest') => (have < max ? `Pick ${max - have} more` : `Pick ${max}. A new pick replaces ${oldest}`);
   /** Leaves an edit exactly as made. Otherwise gaps are filled in for the player. */
   const loose = { loose: true };
   let everything = false;
@@ -77,8 +77,8 @@ export function creator(start: Build | null, done: (b: Build | null, changed: bo
       const c = CLASSES[b.cls]!, granted = grantedSkills(b), picks = skillPicks(b), sheetNow = toCreature(b);
       return [
         group('Skills', counter(picks, b.skills.length), ...SKILL_IDS.map((s: Skill) => card({ name: titleCase(s), desc: `${SKILL_USES[s]} ${ABILITY_NAMES[SKILLS[s]]}.` }, { on: b.skills.includes(s) || granted.includes(s), key: s, meta: signed(sheetNow.skills[s]), blocked: granted.includes(s) ? 'Already trained' : null, pick: () => set((n) => { n.skills = several(n.skills, s, picks); }, loose) }))),
-        classFeatSlots(b) ? group(`${c.name} feat${classFeatSlots(b) > 1 ? 's' : ''}`, counter(classFeatSlots(b), b.classFeats.length), ...c.feats.map((x) => card(x, { on: b.classFeats.includes(x.id), key: x.id, blocked: classFeatBlocked(b, x), pick: () => set((n) => { n.classFeats = several(n.classFeats, x.id, classFeatSlots(n)); }, loose) }))) : null,
-        generalFeatSlots(b) ? group('General feats', counter(generalFeatSlots(b), b.generalFeats.length), ...GENERAL_FEATS.map((x) => card(x, { on: b.generalFeats.includes(x.id), key: x.id, blocked: generalFeatBlocked(b, x.id), pick: () => set((n) => { n.generalFeats = several(n.generalFeats, x.id, generalFeatSlots(n)); }, loose) }))) : null,
+        classFeatSlots(b) ? group(`${c.name} feat${classFeatSlots(b) > 1 ? 's' : ''}`, counter(classFeatSlots(b), b.classFeats.length, c.feats.find(f => f.id === b.classFeats[0])?.name), ...c.feats.map((x) => card(x, { on: b.classFeats.includes(x.id), key: x.id, blocked: classFeatBlocked(b, x), pick: () => set((n) => { n.classFeats = several(n.classFeats, x.id, classFeatSlots(n)); }, loose) }))) : null,
+        generalFeatSlots(b) ? group('General feats', counter(generalFeatSlots(b), b.generalFeats.length, GENERAL_FEATS.find(f => f.id === b.generalFeats[0])?.name), ...GENERAL_FEATS.map((x) => card(x, { on: b.generalFeats.includes(x.id), key: x.id, blocked: generalFeatBlocked(b, x.id), pick: () => set((n) => { n.generalFeats = several(n.generalFeats, x.id, generalFeatSlots(n)); }, loose) }))) : null,
       ];
     },
     Magic: () => {
@@ -94,6 +94,7 @@ export function creator(start: Build | null, done: (b: Build | null, changed: bo
       const spent = goldSpent(b), left = Math.round((STARTING_GOLD - spent) * 10) / 10, rank = ['Untrained', '', 'Expert'];
       const usable = <T extends { id: string }>(xs: T[], rankOf: (x: T) => number, held: string | undefined) => xs.filter((x) => everything || rankOf(x) > 0 || x.id === held);
       const weaponCards = (slot: 'main' | 'off') => usable(Object.values(WEAPONS), (w) => weaponRank(b, w), b.hands[slot]).filter((w) => (!w.ancestry || w.ancestry === b.ancestry) && (slot === 'main' || (w.hands === 1 && w.category !== 'unarmed'))).map((w) => card({ name: w.name, desc: `1d${w.die} ${w.type}${w.range ? `, ${w.range} ft` : ''}. ${w.traits.map((x) => x.replace(/^versatile-([bps])$/, (_, t: string) => `or ${{ b: 'bludgeoning', p: 'piercing', s: 'slashing' }[t]}`).replace(/-d?(\d+)$/, ' $1')).join(', ')}` }, { on: b.hands[slot] === w.id, key: `${slot}-${w.id}`, meta: [rank[weaponRank(b, w)], w.price ? `${w.price} gp` : ''].filter(Boolean).join(', '), pick: () => set((n) => { if (slot === 'main') { n.hands = { main: w.id, ...(w.hands === 1 && n.hands.off ? { off: n.hands.off } : {}) }; } else if (n.hands.off === w.id) delete n.hands.off; else n.hands.off = w.id; }, loose) }));
+      const sidearms = usable(['shortbow', 'crossbow', 'shortsword', 'mace', 'dagger', 'greatsword', 'longbow'].map(id => WEAPONS[id]!), w => weaponRank(b, w), b.altHands?.main);
       const twoHanded = WEAPONS[b.hands.main]!.hands === 2;
       return [
         ...idleFeats(b).map((x) => h('p', { class: 'note' }, `${CLASSES[b.cls]!.feats.find((f) => f.id === x.id)!.name} needs ${x.needs}, and this kit doesn’t have one.`)),
@@ -101,7 +102,17 @@ export function creator(start: Build | null, done: (b: Build | null, changed: bo
         group('Main hand', '', ...weaponCards('main')),
         twoHanded ? h('p', { class: 'note' }, `${WEAPONS[b.hands.main]!.name} takes both hands.`) : group('Off hand', 'A shield, a second weapon, or nothing', ...Object.values(SHIELDS).map((s) => card({ name: s.name, desc: `+${s.ac} AC when raised. Hardness ${s.hardness}, ${s.hp} HP.` }, { on: b.hands.off === s.id, key: `off-${s.id}`, meta: `${s.price} gp`, pick: () => set((n) => { if (n.hands.off === s.id) delete n.hands.off; else n.hands.off = s.id; }, loose) })), ...weaponCards('off')),
         group('Armor', '', ...usable(Object.values(ARMORS), (a) => armorRank(b, a.category), b.armor).map((a) => card({ name: a.name, desc: `+${a.ac} AC, Dexterity up to +${a.dexCap}.${a.check ? ` ${a.check} to checks` : ''}${a.speed ? `, ${a.speed} feet` : ''}${a.check ? ` below Strength +${a.str}.` : ''}` }, { on: b.armor === a.id, key: a.id, meta: [rank[armorRank(b, a.category)], a.category, `${a.price} gp`].filter(Boolean).join(', '), pick: () => set((n) => { n.armor = a.id; }, loose) }))),
-        group('Sidearm', 'Swapping costs an action in a fight', ...[null, 'shortbow', 'crossbow', 'shortsword', 'mace', 'dagger', 'greatsword', 'longbow'].map((id) => card(id ? { name: WEAPONS[id]!.name, desc: `1d${WEAPONS[id]!.die} ${WEAPONS[id]!.type}` } : { name: 'None', desc: 'Travel light.' }, { on: (b.altHands?.main ?? null) === id, key: `alt-${id}`, meta: id ? `${WEAPONS[id]!.price} gp` : '', pick: () => set((n) => { if (id) n.altHands = { main: id }; else delete n.altHands; }, loose) }))),
+        group('Sidearm', 'Choose Gear → Swap Weapons in a fight. It costs one action.',
+          card({ name: 'None', desc: 'Travel light.' }, { on: !b.altHands, key: 'alt-null', pick: () => set(n => { delete n.altHands; }, loose) }),
+          sidearms.includes(WEAPONS.shortsword!) ? card({ name: 'Shortsword and buckler', desc: 'A blade and a shield. Leaves one hand free.' }, {
+            key: 'alt-sword-buckler', meta: `${WEAPONS.shortsword!.price + SHIELDS.buckler!.price} gp`,
+            on: b.altHands?.main === 'shortsword' && b.altHands.off === 'buckler',
+            pick: () => set(n => { n.altHands = { main: 'shortsword', off: 'buckler' }; }, loose),
+          }) : null,
+          ...sidearms.map(w => card({ name: w.name, desc: `1d${w.die} ${w.type}` }, {
+            on: b.altHands?.main === w.id && !b.altHands.off, key: `alt-${w.id}`, meta: `${w.price} gp`,
+            pick: () => set(n => { n.altHands = { main: w.id }; }, loose),
+          }))),
         group('Pack', '', ...Object.values(CONSUMABLES).map((x) => h('div', { class: 'card fixed' }, h('b', {}, x.name, h('em', {}, `${x.price} gp`)), h('span', {}, x.desc), h('div', { class: 'stepper' }, h('button', { 'aria-label': `Fewer ${x.name}`, disabled: !b.items[x.id], onclick: () => set((n) => { n.items[x.id] = (n.items[x.id] ?? 0) - 1; if (!n.items[x.id]) delete n.items[x.id]; }, loose) }, '−'), h('output', {}, b.items[x.id] ?? 0), h('button', { 'aria-label': `More ${x.name}`, onclick: () => set((n) => { n.items[x.id] = (n.items[x.id] ?? 0) + 1; }, loose) }, '+'))))),
       ];
     },

@@ -11,8 +11,8 @@ export const tagline = (b: Build) => `${ANCESTRIES[b.ancestry]!.name} ${CLASSES[
 export const portraitOf = (b: Build, shot: 'bust' | 'full' = 'bust') => face(b.look, shot === 'full' ? wardrobeOf(toCreature(b)) : {}, shot, b.name);
 
 /** The numbers a build produces, in the order a player looks for them. */
-export function sheet(b: Build): HTMLElement {
-  const c = toCreature(b), mods = abilityMods(b), sub = CLASSES[b.cls]!.subclasses.find((x) => x.id === b.subclass)!;
+export function sheet(b: Build, c = toCreature(b)): HTMLElement {
+  const mods = abilityMods(b), sub = CLASSES[b.cls]!.subclasses.find((x) => x.id === b.subclass)!;
   const row = (label: string, value: string | number) => h('div', {}, h('dt', {}, label), h('dd', {}, value));
   return h('div', { class: 'sheet' },
     portraitOf(b, 'full'),

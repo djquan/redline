@@ -1,4 +1,6 @@
 import { type Settings, importSave } from '../game/saved';
+import { resumeLabel } from '../game/run';
+import { STORY } from '../story/story';
 import { exported, persist, restore, save, issue, watchStorage } from '../game/store';
 import { CHALLENGES, type Challenge } from '../rules/monster';
 import type { Sound } from '../audio/sound';
@@ -46,6 +48,8 @@ export function settings(sound: Sound, back: () => void): HTMLElement {
     file.value = '';
     try {
       const next = importSave(await selected.text());
+      const chapter = STORY.find(c => c.id === next.chapter);
+      const finds = next.album.length;
       const replace = h('button', { onclick: async () => {
         replace.disabled = true;
         if (await restore(next)) location.reload();
@@ -54,9 +58,11 @@ export function settings(sound: Sound, back: () => void): HTMLElement {
       const cancel = h('button', { 'data-back': true, onclick: () => modal.close() }, 'Cancel');
       const modal = h('dialog', { class: 'panel import', 'aria-label': 'Replace your save?', onclose: () => modal.remove() },
         h('h2', {}, 'Replace your save?'),
-        h('p', {}, next.party.map(b => b.name).join(', ')),
-        h('p', {}, next.chapter ? 'Story in progress at ' + next.chapter : 'No active story',
-          next.run ? ' · Last Train stop ' + (next.run.cleared + 1) : ' · No active ride'),
+        h('dl', {},
+          h('dt', {}, 'Story'), h('dd', {}, chapter && next.tale ? `${next.tale.you.name} · ${chapter.title}` : 'No active story'),
+          h('dt', {}, 'Last Train'), h('dd', {}, next.run ? resumeLabel(next.run) : 'No active ride'),
+          h('dt', {}, 'Party'), h('dd', {}, next.party.map(b => b.name).join(', ')),
+          h('dt', {}, 'Lost Property'), h('dd', {}, finds === 1 ? '1 find' : `${finds} finds`)),
         h('p', {}, 'This replaces the whole game in this browser. Download your current save first if you want to keep it.'),
         h('div', { class: 'row' }, cancel, h('button', { onclick: downloadSave }, 'Download current save'), replace));
       root.append(modal); modal.showModal(); cancel.focus();

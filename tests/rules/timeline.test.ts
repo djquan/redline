@@ -5,7 +5,7 @@ import { toCreature } from '../../src/rules/character';
 import { PREMADES } from '../../src/rules/premades';
 import { SeededRng } from '../../src/rules/core';
 import { SCENES, seat } from '../../src/world/scenes';
-import { type Entry, journaled } from '../../src/story/journal';
+import { type Entry, encounterKey, journaled } from '../../src/story/journal';
 import type { Director } from '../../src/story/director';
 import { STORY } from '../../src/story/story';
 import { MATES, World, newTale } from '../../src/story/world';
@@ -72,12 +72,28 @@ describe('a chapter can be put down and picked up', () => {
     let visits = 0, restored = 0;
     const live = (what: string) => { if (seen.length >= stopAt) throw new Error('left'); seen.push(what); };
     const d: Director = {
-      scene: async (s) => live(`scene ${s}`), say: async (_, ...lines) => live(lines[0]!), fight: async (f) => { live(`fight ${f.length}`); return { falls: 0, fallen: [], living: 0 }; }, meet: async () => {}, gather: async () => {}, crowd: async () => {}, grow: async () => ({}), muster: async () => { live('muster'); return { who: [] }; },
+      scene: async (s) => live(`scene ${s}`), say: async (_, ...lines) => live(lines[0]!), fight: async (f) => { live(`fight ${f.length}`); return { falls: 0, fallen: [], living: 0 }; }, meet: async () => {}, gather: async () => {}, walk: async () => live('walk'), chime: async full => live(full ? 'song' : 'chime'), showObject: async item => live(item), lid: async () => live('lid'), openExit: async () => live('exit'), signals: async () => live('signals'), departures: async () => live('departures'), crowd: async () => {}, grow: async () => ({}), muster: async () => { live('muster'); return { who: [] }; },
       look: async (at, wide) => { views.push([at, wide]); }, choose: async (_, line, choices) => { live(line); return { id: choices.at(local || id === 'window' ? 0 : -1)!.id }; }, roam: async (spots) => { live(`roam ${spots.length}`); return spots[visits++ % spots.length]!.id; },
     };
     try { await STORY.find((c) => c.id === id)!.play(journaled(d, log, { hero: () => toCreature(PREMADES[0]!), spots: () => [{ x: 1, y: 1 }], restore: async () => { restored++; }, wrote: () => {} }), world); } catch (e) { if ((e as Error).message !== 'left') throw e; }
     return { seen, restored, views };
   };
+  test('returning after an old platform win keeps the gate open without repeating the fight', async () => {
+    const log: Entry[] = [];
+    await play('farragut', log);
+    const index = log.findIndex(e => e.k === 'fight');
+    const win = log[index]!;
+    if (win.k !== 'fight') throw new Error('No platform battle');
+    win.encounter = encounterKey([
+      { id: 'plague-zombie' }, { id: 'zombie-shambler' }, { id: 'giant-rat', round: 2 },
+      { id: 'giant-rat', round: 2 }, { id: 'zombie-shambler', round: 3 },
+    ], { kind: 'hold', rounds: 6 }, 'wet');
+    log.length = index + 1;
+    const { seen } = await play('farragut', log);
+    expect(seen[0]).toContain('Gate’s up');
+    expect(seen.some(s => s.startsWith('fight '))).toBe(false);
+  });
+
   test('a fight result from a different cast cannot skip the new encounter', async () => {
     const log: Entry[] = [];
     await play('mall', log);

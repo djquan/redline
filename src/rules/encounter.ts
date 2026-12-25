@@ -57,7 +57,7 @@ export interface StrikeResult { degree: Degree; parts: DamagePart[]; dealt: numb
 export interface Lighting { dim: boolean; lamps: Pt[] }
 
 /** How the party wins. Dropping everyone always works. */
-export type Goal = { kind: 'signal' } | { kind: 'slay' } | { kind: 'leader'; id: string } | { kind: 'hold'; rounds: number; /** Somebody who has to live through it too. */ guard?: string };
+export type Goal = { kind: 'signal'; sites?: readonly [Pt, Pt] } | { kind: 'slay' } | { kind: 'leader'; id: string } | { kind: 'hold'; rounds: number; /** Somebody who has to live through it too. */ guard?: string };
 interface Terms { goal?: Goal; late?: { c: Creature; round: number }[] }
 
 /** Something spilled. Water carries lightning, and oil burns. */
@@ -106,7 +106,8 @@ export class Encounter {
 
   constructor(readonly grid: Grid, readonly creatures: Creature[], readonly rng: Rng, readonly lighting: Lighting = { dim: false, lamps: [] }, terms: Terms = {}) {
     this.goal = terms.goal ?? { kind: 'slay' }; this.late = terms.late ?? [];
-    this.signals = this.goal.kind === 'signal' ? signalSites(grid, [...creatures, ...this.late.map(l => l.c)]) : [];
+    this.signals = this.goal.kind !== 'signal' ? [] : this.goal.sites?.map(at => ({ at, lit: false }))
+      ?? signalSites(grid, [...creatures, ...this.late.map(l => l.c)]);
     this.opposition = creatures.filter((c) => c.side === 'foe').length + this.late.length;
   }
 
@@ -334,6 +335,11 @@ export class Encounter {
     const resolute = (has(c, 'gutsy-halfling') || has(c, 'forlorn')) && traits.includes('emotion');
     if (degree === 2 && (resolute || (has(c, 'haughty-obstinacy') && traits.includes('control')))) degree = 3;
     if (traits.includes('incapacitation') && c.level > 2) degree = clampDegree(degree + 1);
+    if (degree === 0 && has(c, 'last-chance') && !c.used.has('last-chance')) {
+      c.used.add('last-chance');
+      degree = 1;
+      yield this.log(`${c.name} uses Last Chance. The critical failure becomes a failure.`, 'good');
+    }
     yield this.log(`${c.name}: ${SAVE_NAMES[save]} save, ${DEGREE_NAMES[degree]}`, degree >= 2 === (c.side === 'party') ? 'good' : 'bad', r.detail);
     yield this.float(c, ['Crit fail', 'Failed save', 'Saved', 'Crit save'][degree]!, degree >= 2 ? 'good' : 'bad');
     return degree;
@@ -430,6 +436,13 @@ export class Encounter {
         }
       }
     }
+    if (total > 0 && has(target, 'spare-coil') && !target.used.has('spare-coil')) {
+      const blocked = Math.min(5, total);
+      target.used.add('spare-coil');
+      total -= blocked;
+      yield this.log(`Frank’s Spare Coil absorbs ${blocked} damage for ${target.name}.`, 'good');
+      yield this.float(target, `Coil −${blocked}`, 'good');
+    }
     if (has(target, 'single-fare') && !target.used.has('single-fare') && target.hp > 0 && total >= target.hp) {
       total = target.hp - 1;
       yield this.log(`${target.name} holds on at 1 HP. A single fare guarantees a first turn.`, 'good');
@@ -522,6 +535,10 @@ export class Encounter {
   *heal(target: Creature, amount: number, label = '', source?: Creature): Flow {
     if (target.dead) return;
     const before = target.hp;
+    if (amount > 0 && before < target.maxHp && has(target, 'house-call')) {
+      amount += 2;
+      label = [label, 'House Call +2'].filter(Boolean).join(' · ');
+    }
     if (amount > 0 && before < target.maxHp && has(target, 'second-helping') && !target.used.has('second-helping')) {
       target.used.add('second-helping');
       amount += 4;

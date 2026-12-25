@@ -3,6 +3,8 @@ import type { Director } from './director';
 import { as } from './people';
 import { firstName, type Mate, type World } from './world';
 
+export const TRUNK = { x: 3, y: 10 };
+const showTrunk = (d: Director) => d.look({ x: TRUNK.x + 0.5, y: TRUNK.y + 0.5 }, 0.55);
 const RENT = 15;
 const BESS = { name: 'Bess Sedge, in pencil' };
 const memories: Record<string, string> = {
@@ -49,7 +51,7 @@ async function remember(d: Director, w: World) {
     { id: 'lodger', text: 'I slept upstairs. She never charged me.' },
     { id: 'partner', text: 'Half the shop was mine. I bought the oven.' },
     { id: 'thief', text: 'I broke in twice. She was sick of replacing the glass.' },
-    { id: 'shut', text: 'I’d rather leave it shut.' },
+    { id: 'shut', text: 'Put the key back. Close the trunk.' },
   ]);
   if (choice.id === 'shut') return;
   w.flag('bell-' + choice.id);
@@ -77,6 +79,7 @@ async function rent(d: Director, w: World) {
     await d.say(BESS, 'I’m writing down that this is a loan. I want you to come and collect it.');
   } else if (pick.id === 'favor' && friend) {
     await d.say(as(friend), favors[friend]);
+    await showTrunk(d);
     await d.say(BESS, `Tell ${firstName(friend)} there’s a pie here with their name on it. I mean that literally. I’ve done the lettering.`);
   } else await d.say(BESS, 'I’ve got two trestles. And if the landlord comes looking for a way in, I’ll tell him he’s standing on it.');
   w.did(pick.id === 'table' ? 'You sold the big table on Bell Street. Bess is using the door.' : 'You kept the big table on Bell Street. Bess has one more thing to ask.');
@@ -99,9 +102,15 @@ async function keys(d: Director, w: World) {
 
 /** A missed second night can be caught up at the last camp. */
 export async function trunk(d: Director, w: World, night: number) {
-  if (!origin(w)) return remember(d, w);
-  if (!rentSettled(w)) await rent(d, w);
-  if (night === 2) await keys(d, w);
+  await showTrunk(d);
+  await d.lid(TRUNK, true);
+  if (!origin(w)) await remember(d, w);
+  else {
+    if (!rentSettled(w)) await rent(d, w);
+    if (night === 2) await keys(d, w);
+  }
+  await d.lid(TRUNK, false);
+  await d.look(TRUNK);
 }
 
 export async function bellStreet(d: Director, w: World) {

@@ -7,6 +7,7 @@ The measurements, screenshots and test counts below describe the builds used in 
 | [Original audit](../audit/README.md) and [follow-up](../audit/follow-up.md) | Save recovery, encounter outcomes, controls and regression tests |
 | [First playtest](#first-playtest) | The Night Window, formation balance, performance, teaching combat and co-op |
 | [Second playtest](second.md) | Bell Street, Below the Dial, passengers, Crossfire, the express switch and practice rematches |
+| [Continuity and replayability](continuity.md) | Visible speakers, campaign choices, returning passengers, equipment and the last stop |
 
 ## After the second playtest
 

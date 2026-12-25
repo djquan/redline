@@ -152,6 +152,8 @@ test('the whole shift gets home and Rita remembers after reloading at the letter
   await tell(page, [/Eckington Yard/, /Cross the tracks/], async () => !!(await page.locator('.end:visible').count()));
   await lightSignals(page);
   await expect(page.locator('.dialogue')).toContainText('used to do pianos');
+  const green = () => page.evaluate(() => window.redline.stage.world.getObjectsByProperty('name', 'signal-green').length);
+  expect(await green()).toBe(2);
   const fight = (await saved(page)).trail.entries.find(e => e.k === 'fight');
   expect(fight).toMatchObject({ fallen: [], living: 0, falls: 0 });
   await tell(page, [], async () => !!(await page.locator('[data-choice=send-on]').count()));
@@ -159,6 +161,7 @@ test('the whole shift gets home and Rita remembers after reloading at the letter
   await page.getByRole('button', { name: /^Continue/ }).click();
   await page.locator('[data-choice=send-on]').click();
   await expect(page.locator('.dialogue')).toContainText('five legs');
+  expect(await green()).toBe(2);
   await tell(page, [/None of them/], async () => (await saved(page)).chapter !== 'local');
   expect((await saved(page)).tale.flags).toEqual(expect.arrayContaining(['sent-on', 'night-mail']));
 });

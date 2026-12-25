@@ -1,4 +1,5 @@
 import { radioNotes } from '../story/radio';
+import { type Exchange, transcript } from './recap';
 import type { Muster } from '../story/director';
 import { type Mate, ALONG, MATES, type World, buildOf, firstName } from '../story/world';
 import { doorNotes } from '../story/doors';
@@ -9,7 +10,7 @@ import { BOONS } from '../rules/boons';
 import type { Creature } from '../rules/creature';
 import { SPELLS } from '../rules/data/spells';
 import { SIGNATURES } from '../rules/signatures';
-import { talent } from '../rules/talents';
+import { talent, TOP_LEVEL } from '../rules/talents';
 import { h } from './dom';
 import { portraitOf, tagline } from './sheet';
 
@@ -40,6 +41,7 @@ export function muster(w: World, done: (choice: Muster) => void): HTMLElement {
   let teacher = w.teacher;
   const draw = () => {
     const waiting = w.mates.filter(m => !chosen.has(m) && w.trusts(m));
+    const lastCall = w.tale.level === TOP_LEVEL && w.ours('fizzwick') && w.has('song') && !w.full;
     const lessons = waiting.length > 0 && h('section', { class: 'lessons', 'aria-label': 'Learn from a friend' },
       h('h3', {}, 'One thing before you go'),
       h('p', {}, 'Borrow one move while its owner stays at camp. Look under Attack. One action, once a fight.'),
@@ -64,6 +66,9 @@ export function muster(w: World, done: (choice: Muster) => void): HTMLElement {
             draw();
           },
         }, ...card(w, m))))),
+      lastCall && h('p', { class: 'last-call', role: 'status' }, chosen.has('fizzwick')
+        ? 'Fizzwick’s coming. You can ask him to finish the tune on the train.'
+        : 'Fizzwick knows how the tune ends. Bring him along if you want him to play it on the train.'),
       lessons,
       h('div', { class: 'row' }, h('button', {
         class: 'primary', onclick: () => { root.remove(); done({ who: [...chosen], ...(teacher && { teacher }) }); },
@@ -89,7 +94,7 @@ export function growth(w: World, done: (picks: Record<string, string>) => void):
 }
 
 /** The story so far: who is with you, and what you'll be remembered for. */
-export function reckoning(w: World, back: () => void, recent: { choice?: string; reply: string; lead?: string }): HTMLElement {
+export function reckoning(w: World, back: () => void, recent: { choice?: string; reply: string; lead?: string; chapter?: string; history: Exchange[] }): HTMLElement {
   const notes = doorNotes(w), radio = radioNotes(w);
   const known = MATES.filter((m) => w.bond(m).standing !== 'unmet'), { tale } = w;
   const learned = [w.you, ...w.mates.map(buildOf)].flatMap((b) => w.grown(b).learned!.map((id) => ({ who: b.name, ...talent(id) })));
@@ -98,10 +103,12 @@ export function reckoning(w: World, back: () => void, recent: { choice?: string;
   return h('div', { class: 'modal bench', role: 'dialog', 'aria-label': 'The story so far' }, h('div', { class: 'panel story-so-far' }, h('header', { class: 'head' }, h('h2', {}, 'The story so far'), h('button', { 'data-back': true, onclick: back }, 'Close')),
     h('p', { class: 'note' }, [`Level ${tale.level}`, `${tale.silver} silver`, ...(w.has('seats') ? [w.full ? 'every seat taken' : `${w.seats} empty seats`] : [])].join(', ')),
     w.teacher && h('p', { class: 'learned' }, `${firstName(w.teacher)} taught you ${SIGNATURES[w.teacher]!.name}. Under Attack while they stay at camp.`),
+    recent.chapter && h('h3', {}, recent.chapter),
     recent.lead && h('p', {}, h('b', {}, recent.lead)),
     recent.choice && h('p', {}, `You chose “${recent.choice}”`),
     recent.reply && h('p', {}, recent.reply),
     w.recent.length > 0 && h('p', { class: 'note' }, w.recent.join(' ')),
+    transcript(recent.history),
     radio.length > 0 && h('section', { class: 'door-notes', 'aria-label': 'Below the Dial' },
       h('h3', {}, 'Below the Dial'), radio.map(line => h('p', {}, line))),
     notes.length > 0 && h('section', { class: 'door-notes', 'aria-label': 'At the doors' },

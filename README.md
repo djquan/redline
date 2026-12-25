@@ -34,7 +34,7 @@ You can bring three of six companions into the field. A friend who stays behind 
 | --- | --- |
 | [![At Thornwood, choose whether to attack, negotiate or scare off the goblins](docs/images/thornwood.jpg)](docs/images/thornwood.jpg) | [![Denise asks about a sword at Farragut North, with Diplomacy and Medicine checks available](docs/images/farragut.jpg)](docs/images/farragut.jpg) |
 
-The story spans 13 chapters and nine endings. Each ending leaves a letter addressed to the first hero who reached it. Bring that letter into another story to hear from someone waiting on the radio at Studio B.
+Open **The story so far** to check your next lead, find something a companion said or review your choices in the current chapter. The story spans 13 chapters and nine endings. Each ending leaves a letter addressed to the first hero who reached it. Bring that letter into another story to hear from someone waiting on the radio at Studio B.
 
 ## Three actions, one reaction
 
@@ -51,7 +51,7 @@ In the crypt, select **Defeat the Conductor** to center the camera on the target
 | [![At the Siding, the party can talk by the fire, check the trunk or visit the taxi](docs/images/siding.jpg)](docs/images/siding.jpg) | [![A party exploring a lit train carriage before a Sandbox fight](docs/images/carriage.jpg)](docs/images/carriage.jpg) |
 | Open **Your trunk** before sleeping on the first night. A baker on Bell Street remembers you. | In Sandbox, choose **Walk around** to scout the map before starting a fight. |
 
-**Last Train** is a separate run from Gallery Place to Fort Totten. Wounds, spent spells and supplies carry over. Pick a passenger, set your formation and look for signatures on a retirement card. After a loss, you can practice the exact stop in Sandbox. [See how rides and rematches work](docs/playing.md#last-train).
+**Last Train** is a separate run from Gallery Place to Fort Totten. Wounds, spent spells and supplies carry over. Travel with one of four passengers, return a stranger’s lost property or collect signatures on a retirement card. Gear can open up new choices between stops. Bring a passenger to Fort Totten and their next trip starts with the choices you made together. After a loss, you can practice the exact stop in Sandbox. [See how rides and rematches work](docs/playing.md#last-train).
 
 ## Saves and multiplayer
 

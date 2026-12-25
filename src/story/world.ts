@@ -1,3 +1,4 @@
+import { gear, type Find } from './pack';
 import type { Fought } from './director';
 import type { CarriedLetter } from './letters';
 import { type Build, trainedSkills } from '../rules/character';
@@ -14,7 +15,7 @@ export type Heart = 'none' | 'spark' | 'together' | 'over';
 export interface Bond { standing: Standing; regard: number; heart: Heart }
 
 /** Everything the story remembers. Plain data, so a save is a copy of it. */
-export interface Tale { letter?: CarriedLetter; teacher?: Mate; you: Build; bonds: Record<Mate, Bond>; flags: string[]; slain: string[]; /** Living people who died near the line since you got off it. */ aboard: number; silver: number; falls: number; /** The level of everyone with you, and what each of them learned on the way there. */ level: number; learned: Record<string, string[]>; finds: Record<string, string[]>; /** What you did that people will remember, oldest first. */ deeds: string[]; ending: string | null }
+export interface Tale { pack?: Find[]; equipped?: Record<string, string>; letter?: CarriedLetter; teacher?: Mate; you: Build; bonds: Record<Mate, Bond>; flags: string[]; slain: string[]; /** Living people who died near the line since you got off it. */ aboard: number; silver: number; falls: number; /** The level of everyone with you, and what each of them learned on the way there. */ level: number; learned: Record<string, string[]>; finds: Record<string, string[]>; /** What you did that people will remember, oldest first. */ deeds: string[]; ending: string | null }
 
 /** Companions who go with you at once. */
 export const ALONG = 3;
@@ -70,6 +71,27 @@ export class World {
     const held = (this.tale.finds[who] ??= []);
     if (held.includes(boon)) return;
     held.push(boon); this.tell(`${this.mates.map(buildOf).find((b) => b.id === who)?.name ?? 'You'}: ${name}.`);
+    if (this.tale.equipped?.[boon] === who) this.stow(boon);
+  }
+
+  private stow(id: string) {
+    delete this.tale.equipped?.[id];
+    if (this.tale.pack?.some(f => f.id === id)) this.tell(`${BOONS[id]!.name} returned to the pack.`);
+  }
+
+  private chest?: { id: string; source: 'Thornwood chest' | 'Crypt chest' };
+  private stash(id: string, source: Find['source'], scene?: string) {
+    const pack = this.tale.pack ??= [];
+    if (pack.some(f => f.id === id)) return;
+    pack.push({ id, source, ...(scene && { scene }) });
+    this.tell(`${BOONS[id]!.name} · Equip in Pack`);
+  }
+  openChest() {
+    if (!this.chest) return;
+    const { id, source } = this.chest;
+    this.chest = undefined;
+    this.stash(id, source);
+    return BOONS[id];
   }
 
   // ---- the dead ----
@@ -86,14 +108,16 @@ export class World {
   /** Nobody is standing but you. */
   get full() { return this.seats === 1; }
   /** Older journals recorded victories without a body count. Give those a single purse. */
-  afterFight({ falls, defeated, yielded }: Fought) {
+  afterFight({ falls, defeated, yielded, loot }: Fought) {
+    this.chest = loot?.chest ? { id: loot.chest, source: loot.scene === 'crypt' ? 'Crypt chest' : 'Thornwood chest' } : undefined;
     this.fell(falls);
     if (yielded || defeated === 0) return;
     const silver = defeated === undefined ? 5 : 3 * defeated;
     this.tale.silver += silver;
     const text = `Battle loot · +${silver} silver`;
     this.tell(text);
-    this.did(text);
+    this.did([text, ...(loot?.drops ?? []).map(id => BOONS[id]!.name)].join(' · '));
+    for (const id of loot?.drops ?? []) this.stash(id, 'Battle', loot?.scene);
   }
   /** Going down and getting up again. */
   fell(times: number) { this.tale.falls += times; }
@@ -118,8 +142,19 @@ export class World {
   /** Everyone goes up a level. `picks` says who chose what. */
   grow(picks: Record<string, string>) {
     if (this.tale.level >= TOP_LEVEL) return;
-    for (const b of [this.you, ...this.mates.map(buildOf)]) (this.tale.learned[b.id] ??= Array.from({ length: this.tale.level - 1 }, (_, i) => this.grown(b).learned![i] ?? '')).push(picks[b.id] ?? this.offers(b)[0]?.id ?? '');
+    const heroes = [this.you, ...this.mates.map(buildOf)];
+    for (const b of heroes) {
+      const learned = this.tale.learned[b.id] ??= Array.from({ length: this.tale.level - 1 }, (_, i) => this.grown(b).learned![i] ?? '');
+      learned.push(picks[b.id] ?? this.offers(b)[0]?.id ?? '');
+    }
     this.tale.level++;
+    // The journal may already contain assignments for finds earned later in the chapter.
+    for (const b of heroes) {
+      const shared = this.tale.pack?.filter(f => this.tale.equipped?.[f.id] === b.id);
+      if (!shared?.length) continue;
+      const { worn } = gear(this.tale, this.grown(b));
+      for (const { id } of shared) if (!worn.includes(id)) this.stow(id);
+    }
   }
 
   /** Somebody new, beside you if there's room. */
@@ -134,7 +169,14 @@ export class World {
     if (teacher && !this.along(teacher) && this.trusts(teacher)) this.tale.teacher = teacher;
     else delete this.tale.teacher;
   }
-  part(m: Mate, how: 'gone' | 'dead') { if (this.teacher === m) delete this.tale.teacher; const b = this.bond(m); b.standing = how; if (b.heart !== 'none') b.heart = 'over'; this.tell(`${firstName(m)} is ${how}.`); }
+  part(m: Mate, how: 'gone' | 'dead') {
+    if (this.teacher === m) delete this.tale.teacher;
+    const b = this.bond(m);
+    b.standing = how;
+    if (b.heart !== 'none') b.heart = 'over';
+    this.tell(`${firstName(m)} is ${how}.`);
+    for (const [id, owner] of Object.entries(this.tale.equipped ?? {})) if (owner === m) this.stow(id);
+  }
 
   /** A companion's opinion of you moves. Somebody you've only just met keeps it to themselves. */
   regard(m: Mate, by: number) {

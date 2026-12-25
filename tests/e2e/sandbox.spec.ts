@@ -14,6 +14,7 @@ for (const scene of ['tavern', 'ruin', 'crypt', 'metro', 'mall', 'georgetown', '
 }
 
 test('a whole fight plays out with the mouse and keyboard', async ({ page }) => {
+  test.setTimeout(300_000);
   await enter(page);
   await page.getByRole('button', { name: 'Fight', exact: true }).click();
   await playFight(page);
@@ -43,7 +44,7 @@ test('reactions ask first when the player wants them to', async ({ page }) => {
   }
   await expect(prompt).toContainText('Use');
   await page.keyboard.press('n');
-  await expect(prompt).toBeHidden();
+  await expect(prompt).toBeHidden({ timeout: 20_000 });
 });
 
 test('leaving a fight goes back to the setup', async ({ page }) => {

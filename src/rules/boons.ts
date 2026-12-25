@@ -14,6 +14,11 @@ const casts = (ok: (s: Spell) => boolean) => (c: Creature) => !!c.caster && [...
 const KIT_MEDICINE = 7;
 
 export const BOONS: Record<string, Boon> = {
+  radio: { ...feat('call-ahead', 'Rosa’s Pocket Radio', 'Call Ahead under Gear. Once a fight, spend one action to give yourself or an ally one extra action next turn.', c => c.speed), storyOnly: true },
+  thermos: { ...feat('hot-tea', 'Della’s Thermos', 'After each win, recover an extra 4 HP, up to full health.', c => c.maxHp), storyOnly: true },
+  coil: { ...feat('spare-coil', 'Frank’s Spare Coil', 'Absorb up to 5 damage the first time you would take damage each fight.', c => -c.ac), storyOnly: true },
+  compass: { name: 'Cleo’s Compass', text: '+3 initiative. Move through rubble and undergrowth at full speed.', storyOnly: true, fits: () => true, suits: c => -c.speed,
+    grant: c => { c.initiative += 3; c.feats.add('rock-runner'); c.feats.add('wildwood-halfling'); } },
   'front-key': { ...feat('open-house', 'Front Door Key', 'Open House under Gear. Once a fight, give yourself or an ally within 30 feet +2 status to AC and saves until your next turn.', () => 0), storyOnly: true },
   'back-stair-key': { ...feat('out-the-back', 'Back Stair Key', 'Out the Back under Move. Once a fight, move up to 15 feet without provoking reactions.', () => 0), storyOnly: true },
   band: { name: 'Sixpence’s Band', text: 'Roll twice and keep the better die on your first Strike or spell attack each fight.', storyOnly: true, fits: () => true, suits: c => c.initiative,

@@ -57,7 +57,25 @@ export async function read(seed: number, o: { letter?: Parameters<typeof newTale
         const want = o.visit?.(open.map(s => s.id));
         return open.find(s => s.id === want)?.id ?? open[Math.floor(roll() * open.length)]!.id;
       },
-      look: async () => {}, crowd: async () => {}, gather: async () => {}, meet: async (foes) => { met = foes; },
+      walk: async (who, through) => {
+        const grid = buildGrid(SCENES[scene]!);
+        if (!world.along(who) || !through.every(p => grid.open(p))) wrong('impossible walk');
+      },
+      chime: async complete => {
+        if (complete ? scene !== 'carriage' || !world.along('fizzwick') : !['crypt', 'siding', 'georgetown'].includes(scene)) wrong('the wrong chime');
+      },
+      showObject: async item => {
+        if (item === 'taxi-radio' && scene !== 'siding') wrong('no taxi here');
+        if (item === 'on-air' && scene !== 'studio') wrong('no studio here');
+        if (item === 'little-crown' && scene !== 'tavern' && scene !== 'hall') wrong('no crown here');
+        if ((item === 'train-cars' || item === 'train-doors' || item === 'crowded-windows') && scene !== 'metro') wrong('no train here');
+        if (item === 'unclaimed-minute' && scene !== 'window') wrong('no watch here');
+      },
+      lid: async at => {
+        const prop = SCENES[scene]!.props.find(p => p.x === at.x && p.y === at.y);
+        if (!prop || !['chest', 'chest-gold', 'bell-trunk'].includes(prop.prop)) wrong('no lid here');
+      },
+      look: async () => {}, openExit: async () => { if (scene !== 'metro' && scene !== 'crypt' && scene !== 'carriage' && scene !== 'lecture') wrong('no exit here'); }, signals: async () => { if (scene !== 'yard') wrong('no signals here'); }, departures: async () => { if (scene !== 'siding' && scene !== 'georgetown') wrong('no pylon here'); }, crowd: async () => {}, gather: async () => {}, meet: async (foes) => { met = foes; },
       fight: async (foes, goal, twist) => {
         beat();
         if (foes.some((f) => !met.some((m) => m.name === f.name && m.id === f.id)) && !foes.some((f) => f.build)) wrong(`${scene} fights someone nobody saw`);

@@ -9,11 +9,30 @@ Choose **Begin the story**. Pick one of the three strangers, choose **Other stra
 ![The opening hero selection with a halfling courier, a goblin fighter and a human cleric](images/heroes.jpg)
 
 1. **Ask around the Copper Kettle.** Choose a label to walk over and talk. Warden Vane explains the job. Ask the other patrons to come along before taking the north road. A full field party is you and three friends.
-2. **At Thornwood, hear the goblins out or take the initiative.** Your choice changes who fights alongside you. Once you can walk around again, check **Open chest** before **Go down**. The Express Boots give your hero ten extra feet of Speed.
-3. **In the crypt, decide what to do about the Conductor.** You can ask why he’s reading names. If you fight him, select the objective to find the man in the red hood. Dropping him ends the fight.
-4. **At the Siding, talk before you sleep.** Look for **Your trunk** on the first night. Visit the taxi to spend silver or play Last Fare. When choosing who travels, a trusted friend who stays at camp can lend you a move.
+2. **At Thornwood, hear the goblins out or take the initiative.** Your choice changes who fights alongside you. Choose **Open chest** before **Go down**. Your hero puts on the Express Boots for ten extra feet of Speed. Check the lining for another find.
+3. **In the crypt, decide what to do about the Conductor.** You can ask why he’s reading names. If you fight him, select the objective to find the man in the red hood. Dropping him ends the fight. Before you go through the doors, **Open fare chest** for a find and a torn claim slip. Look for **Drawer W** at Lost Property later on.
+4. **At the Siding, talk before you sleep.** Tap **Your trunk** or its lid. If you write back, check the trunk again when you return. You can browse the taxi’s keepsakes before spending 25 silver, or play Last Fare for free. A trusted friend who stays at camp can lend you a move.
+5. **At Farragut North, protect Denise at the gate.** Before you approach her, look for a red collar on a bench. You’ll get another chance to visit the station later. Select **Protect Denise** to center the camera on her. Keep her alive through round six or clear all the waves sooner. Once the gate opens, you decide whether to turn back for the people in the last car.
 
-**The story so far** keeps track of your companions, choices and leads. Winning a story fight pays three silver for each enemy reduced to zero HP. The total appears as **Battle loot**. Foes left standing when an objective ends the fight earn no silver. A chest is a separate find.
+When a choice calls for a skill check, look for the name beside the odds. Usually the party member with the best chance steps up. Some choices are yours alone.
+
+On **Training**, when your class or general feat slots are full, the heading tells you which feat a new pick will replace. To keep it, deselect another feat first. On **Gear**, **Suggest a kit** takes your class feats into account. A ranger with both Twin Takedown and Hunted Shot gets two hatchets and a shortbow. Switch between them in combat with **Gear → Swap Weapons** for one action.
+
+## Your party and its pack
+
+Open **Pack** between fights and select a portrait. On a small screen, switch between **Inventory** and **Character sheet**. The sheet includes the effects of the hero’s equipped finds. **The story so far** keeps track of your companions, choices and leads. Open **Read back this chapter** to catch a missed line. Filter by speaker or choose **Your choices** to see your answers and the results of skill checks, most recent first.
+
+- **Battle loot** goes straight into the pack. Each enemy reduced to zero HP earns three silver on victory. Defeat at least one foe and you can also find up to two random items, while there are still new ones your party can use. Completing an objective leaves surviving foes free to go. Fights against former companions give no loot.
+- **Equip** gives a find to the selected hero. Each hero can wear two. Choose a different portrait and **Transfer** to move an item, or **Stow** to free up a slot. In multiplayer, the host assigns gear.
+- **Match two different pieces** from the same set on one hero. Keepsakes count without taking up slots. In both Story and Last Train, each set grants its bonus once per hero. For example, Express Boots and a Turnstile Coat give an extra five feet of Speed and +1 to Reflex saves on top of their usual effects.
+- **Personal keepsakes** stay with their owner and use no slots. If a new keepsake or talent gives you a benefit you already get from shared gear, the gear returns to the pack and frees up its slot.
+- **Story items** update as you discover what they mean. You can show them to people in conversation without equipping them.
+
+## A letter for your next hero
+
+After your first ending, open **Dead Letters** on the main menu. Each ending leaves a letter for the first hero who reached it. A sealed letter offers a clue. Choose **Bring this letter into a new story** to have a different hero answer it.
+
+Listen to the radio on the taxi at the Siding. On your second night, visit Studio B. The blue telephone and dispatch case each hold part of the answer. If you lose track of a clue, check **The story so far**. You can take the call in private, solve it on air, or defend the studio while Lou reads. Finish the story to file your reply. Answer the same letter both privately and on air across two journeys to read Lou’s last note.
 
 ## Reading a turn
 
@@ -60,13 +79,20 @@ Undo is unavailable in multiplayer and after a roll or reaction commits the move
 
 ## Last Train
 
-Take the party you built from Gallery Place to Fort Totten. A ride lasts up to six stops. At Lost Property, take a find or give it up for a travelling companion. Choose Ida and Sixpence, Mae Quick or Tomas Vale to hear a different story between stops.
+Take the party you built from Gallery Place to Fort Totten. A ride lasts up to six stops. At Lost Property, take a find or give it up for a travelling companion. Choose Ida and Sixpence, Mae Quick, Tomas Vale or Rosa Peña to hear a different story between stops. Each has eight possible farewells on the first trip. Rosa’s Pocket Radio lets you lend an action to a teammate or save one for your next turn. Look for **Call Ahead** under **Gear**.
 
 ![The six-stop route and opening Lost Property choice, with an option to invite a passenger](images/last-train.jpg)
 
 - **Before boarding**, choose Any train for a new route or Tonight’s train for a route based on the local date. Winning a ride unlocks Express, which has tougher fights and more finds.
-- **Between stops**, compare rewards and threats. Use Formation to place a party of two or more. Check wounds, potions and spent spells before taking a harder ticket. Look for a third option at Union Station.
-- **At marked stops**, a win earns a signature. Three signatures complete the retirement card. At Fort Totten, stand beside the Motorman while a train is due and spend two actions on **Gear → Give the card** to send him home alive.
+- **Bring a companion to Fort Totten** to unlock a second story. On Any train or Express, open the travelling companions list and look under **Postcards from Fort Totten**. Their next story picks up where you left off. At Union Station, choose their gift or a healing potion for every rider. Check **Earlier conversations** to see what you promised. You can still choose **First meetings** for a different first trip.
+- **If a find has a pink name tag**, bring it to Union Station. Its owner offers a trade before you board. Compare both items on the same rider. You can keep yours, accept the trade or walk past. The logbook remembers your answer.
+- **Between stops**, look for a teal reply with an item on it. A rider can use a find to solve a problem without rolling. You keep the item. Try showing the fare inspector a badge or using the curved handle of an umbrella to reach through a slot.
+- **To inspect gear**, select a find on a rider’s card between stops. Each item shows what it does and how to use it.
+- **To start with a favorite find**, open the Lost Property album on a fresh **Any train** ride. Request an item in place of the opening box or a companion. The clerk takes one healing potion from the rider shown. Personal gifts still come from their owners.
+- **To fill the album**, clear at least one stop. When the ride ends, even in defeat, the album keeps the finds you carried and anything you traded away. Older saves start with what the logbook can recover. Tonight’s train, Express and Repeat route keep their normal openings.
+- **Between stops**, compare rewards and threats. Use Formation to place a party of two or more. Check wounds, potions and spent spells before taking a harder ticket. The text below each conversation shows what the riders gained or spent. Look for a third ticket at Union Station.
+- **At marked stops**, a win earns a signature. Two signatures open the **Crew locker** before the last fight. Choose one free item for the rider shown. Look for a piece that completes a set. Taking gear leaves every signature on the card.
+- **At Fort Totten**, the express crosses the lit tracks on the Motorman’s next turn. Get off those tracks before then. Defeating him ends the fight. With three signatures you have another option. Stand beside him while a train is due and spend two actions on **Gear → Give the card** to send him home alive.
 - **After a loss**, choose **Practice this stop in Sandbox** for the same fight with the original resources and positions. Practice cannot unlock Express or add another ride to the logbook.
 - **For a new attempt**, the logbook keeps the last twelve rides. **Repeat route** starts a recorded route from the beginning with your current party and the original difficulty. Older entries without a route seed lack this option.
 
@@ -86,7 +112,7 @@ The host makes lasting choices. Guests can suggest dialogue answers and control 
 
 The game saves automatically in this browser, including decisions made during combat. Changing browsers, devices, hostnames or ports can put you in a different save. Keep using the same address to continue.
 
-- **Back up** with **Settings → Download a copy**. To move the game, open **Settings → Load a copy** at the destination, inspect the preview and choose **Replace save**. This replaces the whole local save. Download the old one first to keep both.
+- **Back up** with **Settings → Download a copy**. To move the game, open **Settings → Load a copy** at the destination. Check the hero and chapter, Last Train stop, party and Lost Property count in the preview. Choose **Replace save**. This replaces the whole local save. Download the old one first to keep both.
 - **If two tabs disagree**, download the unsaved game before reloading the newer version. Keep one active tab per save.
 - **Notes** are separate from the save. Enable them under Settings. They record context such as your party, location and recent choices. Review them before copying, sending or downloading them.
 - **For a more comfortable screen**, adjust Reading size, Motion and Fight speed. Simple detail reduces graphics load and reloads the page. Difficulty changes apply to the next fight. A Last Train ride keeps the difficulty it started with.

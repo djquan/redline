@@ -16,12 +16,19 @@ export const HOB: Person = { name: 'Hob Arden', look: look({ body: 'Rogue', skin
 export const VANE: Person = { name: 'Warden Vane', look: look({ body: 'Knight', skin: SKINS[4]!, hair: HAIRS[5]!, cloth: CLOTHS[5]!, accent: CLOTHS[2]!, cape: true }) };
 export const DENISE: Person = { name: 'Denise Okafor', look: look({ body: 'Rogue', skin: SKINS[4]!, hair: HAIRS[0]!, cloth: '#2a3a5e', accent: '#bf0d3e', features: ['satchel'] }) };
 export const VELL: Person = { name: 'The Conductor', look: look({ body: 'Rogue_Hooded', skin: SKINS[0]!, cloth: '#7a1428', accent: '#e8c15a', cape: true, features: ['glow'] }) };
+export const TOMAS: Person = { name: 'Tomas', look: look({ body: 'Mage', hair: '#e9e1cd', features: ['beard'], cloth: '#377770', accent: '#e4ba7c' }) };
+export const EDE: Person = { name: 'Ede', look: look({ body: 'Rogue', skin: SKINS[3]!, hair: '#4b2920', cloth: '#c47433', accent: '#efd099', features: ['satchel'] }) };
+export const LISBET: Person = { name: 'Lisbet', look: look({ body: 'Rogue', skin: SKINS[3]!, hair: '#522c20', cloth: '#665694', accent: '#efd099', scale: 0.94 }) };
+export const VOLUNTEERS = [TOMAS, EDE, LISBET];
 export const KEEPER: Person = { name: 'The Tollkeeper', look: MONSTER_LOOKS.wight! };
 export const MOTORMAN: Person = { name: 'The Motorman', look: MONSTER_LOOKS.motorman! };
 export const HESSA: Person = { name: 'Hessa Emberhand', look: look({ body: 'Rogue', skin: '#a9b0b8', hair: HAIRS[2]!, cloth: CLOTHS[1]!, scale: 0.82, features: ['glow'] }) };
+export const ABERNATHY: Person = { name: 'A woman in a drenched coat', look: { ...HESSA.look, scale: 1, hair: '#b9bcc4', cloth: '#5f6875' } };
+export const WET_HAT: Person = { name: 'A man in a wet hat', look: { ...HESSA.look, hair: '#d1d2cd', cloth: '#594960', headgear: true, scale: 0.96 } };
 export const RAY: Person = { name: 'Ray Castellano', look: look({ body: 'Barbarian', skin: SKINS[1]!, hair: HAIRS[5]!, cloth: '#2f3540', accent: '#d8b13a' }) };
 export const CAROL: Person = { name: 'Carol Whitlock', look: look({ body: 'Mage', skin: SKINS[0]!, hair: HAIRS[5]!, cloth: '#4f6b5a', accent: '#e8e0cc', scale: 0.94 }) };
 export const DREG: Person = { name: 'Dreg', look: MONSTER_LOOKS.goblin! };
+export const NETTLE: Person = { name: 'Nettle', look: { ...DREG.look, cloth: '#336969', hair: '#ad5023', accent: '#ffba58' } };
 /** A crowd that always looks the same, so it's the same people when you come back. The dead are gray, and shine a little. */
 export function crowd(people: number, [x0, y0, w, h]: [number, number, number, number], facing: Pt, dead = false): Bystander[] {
   const rng = new SeededRng(people * 31 + x0), any = <T>(from: readonly T[]) => from[Math.floor(rng.next() * from.length)]!, spots = Array.from({ length: w * h }, (_, i) => ({ x: x0 + (i % w), y: y0 + Math.floor(i / w), r: rng.next() }));
@@ -70,12 +77,14 @@ export async function setOut(d: Director, w: World) {
 }
 
 /** Somebody new. If there isn't room for them beside you, you say who waits at camp. */
-export async function recruit(d: Director, w: World, m: Mate) {
+export async function recruit(d: Director, w: World, m: Mate, regroup = false) {
   w.join(m);
-  if (w.along(m)) return;
-  await setOut(d, w);
-  w.tell(`${w.mates.filter((x) => !w.along(x)).map(firstName).join(' and ')} will wait for you at camp.`);
-  await d.gather();
+  const full = !w.along(m);
+  if (full) {
+    await setOut(d, w);
+    w.tell(`${w.mates.filter((x) => !w.along(x)).map(firstName).join(' and ')} will wait for you at camp.`);
+  }
+  if (full || regroup) await d.gather();
 }
 
 const NUMBERS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];

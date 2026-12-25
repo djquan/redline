@@ -1,16 +1,22 @@
 import type { Look } from '../rules/look';
 import type { Passage } from './aboard';
 import type { Run } from './run';
+import { returnTrip } from './returnTrips';
+import { BOONS } from '../rules/boons';
 
-export type Guest = 'pigeon' | 'corner' | 'supper';
-export interface Passenger { id: Guest; replies: (0 | 1)[] }
+export type Guest = 'pigeon' | 'corner' | 'supper' | 'nightshift';
+type Replies = (0 | 1)[];
+export interface Passenger { id: Guest; replies: Replies; previous?: Replies }
 type Pair = [string, string];
 
-interface Seatmate {
+interface Seatmate extends Story {
   name: string;
   pitch: string;
   look: Look;
   gift: string;
+}
+
+export interface Story {
   first: string;
   second: Pair;
   last: Pair;
@@ -22,6 +28,37 @@ interface Seatmate {
 }
 
 export const PASSENGERS: Record<Guest, Seatmate> = {
+  nightshift: {
+    name: 'Rosa Peña',
+    pitch: 'Rosa fixes the radios on the night shift. One of them has picked up her daughter, aged six. Her daughter turns thirty on Friday.',
+    look: { body: 'Rogue', skin: '#ac6a4e', hair: '#393446', cloth: '#365977', accent: '#f5bd4c', scale: 0.94, headgear: false, cape: false, features: ['cap', 'satchel'] },
+    gift: 'radio',
+    first: '“Base to Mama. Are you there? Over.” Rosa nearly drops the handset. “Luz used to call me from bed on a pair of walkie-talkies. We lived right over the tracks.” A small, patient cough comes through.',
+    second: [
+      '“Did the moon get home?” Luz asks. Rosa covers the microphone. “I used to tell her the moon rode the train after work. We never got to the last page. She’d fall asleep.”',
+      'Three clicks come back, then a sleepy giggle. “She thinks I’m the moon,” Rosa whispers. “I told her it rode the train home every morning. She’d stay up to hear it go by.”',
+    ],
+    last: [
+      '“Mama, what if the moon misses its stop?” Before Rosa can answer, a grown woman cuts in. “Oh, I remember this one.” Two voices, twenty-four years apart, wait for the end of the story.',
+      'You hear a child breathing in her sleep. Then a woman says, “Mama? That’s the sound I’ve been trying to get my little girl to make all night.” It’s Luz, grown up. Her baby is wide awake.',
+    ],
+    questions: [
+      ['Hand Rosa the microphone. “She’s waiting.”', 'Tap the talk button three times, like a knock.'],
+      ['Tell her the moon always sits by the window.', 'Rock the microphone against the glass. Let her hear the wheels.'],
+      ['Let grown-up Luz finish the story.', 'Give the last line to Rosa.'],
+    ],
+    answers: [
+      ['“I’m here, mi vida. Over.” She has to take her glasses off and dry them. “That’s my girl. She never did get the hang of good night.”', '“She used to do that on the wall when she wanted me to come in.” Rosa knocks back, softer this time.'],
+      ['“So that’s why it follows us!” The girl sounds pleased. Rosa clips a spare radio to your belt. “Channel four. You can get a call through a little early on that one.”', 'The train takes the curve slowly. Rosa turns the volume down and hands you her spare set. “Channel four. If somebody needs a second, you can lend them one.”'],
+      ['“The moon gets off one stop early. It likes the walk.” Rosa grins. “That’s your ending?” “It is now.”', '“The driver leaves the door open. Just in case.” Somewhere along the line a baby gives a great, luxurious yawn.'],
+    ],
+    parting: 'Rosa holds the button down while you find your feet. “Take your time. I’ve got you.”',
+    ending: [
+      ['Luz has kept the little yellow walkie-talkie.', 'Three taps on the kitchen wall still mean come in.'],
+      ['There’s a paper moon in the nursery window.', 'The baby sleeps best on the train.'],
+      ['Luz walks the last stop home with her mother.', 'Rosa gets a key to the flat. The chain stays off on nights she works.'],
+    ],
+  },
   pigeon: {
     name: 'Ida and Sixpence',
     pitch: 'A racing pigeon has been bringing Ida letters from a man sitting in the same car.',
@@ -58,7 +95,7 @@ export const PASSENGERS: Record<Guest, Seatmate> = {
     pitch: 'Her hands are taped for the last bout of her career. Her opponent is her daughter.',
     look: { body: 'Barbarian', skin: '#82442f', hair: '#39201a', cloth: '#983745', accent: '#e4cba7', scale: 1, headgear: false, cape: false, features: [] },
     gift: 'wraps',
-    first: 'Mae Quick has been asleep standing up. When the bell goes she throws a beautiful left at a hanging strap. “I trained the girl myself. What if I win?”',
+    first: 'Mae Quick has been asleep standing up. When the bell goes she throws a beautiful left at a hanging strap. “I’m fighting my daughter tonight. I trained her myself. What if I win?”',
     second: [
       'You’ve held your hands up for her to hit since Gallery Place. Now a young woman at the far end of the car is copying every move you make. “That’s my Lou,” says Mae.',
       'Mae has got one glove off. Her daughter is standing in the doorway wearing two. “Has she told you,” the girl asks, “that it’s for the rent?”',
@@ -118,35 +155,46 @@ export const PASSENGERS: Record<Guest, Seatmate> = {
 };
 
 export const guests = Object.keys(PASSENGERS).filter((id): id is Guest => Object.hasOwn(PASSENGERS, id));
-export function invite(run: Run, id: Guest) {
+export function invite(run: Run, id: Guest, prior?: Passenger) {
   if (run.cleared || run.passenger || !run.aboard || run.aboard.way || run.found || run.at !== null) return;
-  run.passenger = { id, replies: [] };
+  if (prior && (prior.id !== id || prior.previous || !completeTrip(prior) || run.day !== null)) return;
+  run.passenger = { id, replies: [], ...(prior && { previous: [...prior.replies] }) };
   run.aboard = null;
 }
 
+export const storyOf = (p: Passenger) => p.previous ? returnTrip(p) : PASSENGERS[p.id];
+
 /** Only refer to earlier answers so a reloaded choice still has its original question. */
 export function conversation(passenger: Passenger, cleared: number): Passage {
-  const { id, replies } = passenger, guest = PASSENGERS[id];
+  const { id, replies } = passenger, guest = PASSENGERS[id], story = storyOf(passenger);
   const chapter = (cleared - 1) / 2;
-  const lines = chapter === 0 ? guest.first : chapter === 1 ? guest.second[replies[0]!] : guest.last[replies[1]!];
+  const lines = chapter === 0 ? story.first : chapter === 1 ? story.second[replies[0]!] : story.last[replies[1]!];
   return {
     id: id + '-' + chapter, title: guest.name, look: guest.look, lines,
-    ways: guest.questions[chapter]!.map((text, i) => {
-      const reward = chapter === 1 ? { find: guest.gift } : i ? { all: { hp: 5 } } : { all: { heroPoints: 1 } };
-      const why = chapter === 1 ? 'A keepsake for one rider' : i ? 'Everyone heals up to 5 HP' : 'Everyone gains a Hero Point';
-      return { id: i ? 'right' : 'left', text, why, won: { text: guest.answers[chapter]![i]!, ...reward } };
+    ways: story.questions[chapter]!.map((text, i) => {
+      const choice = { id: i ? 'right' : 'left', text };
+      const answer = story.answers[chapter]![i]!;
+      if (chapter === 1) {
+        if (passenger.previous && i) return { ...choice, why: 'One healing potion for each rider', won: { text: answer, all: { potions: 1 } } };
+        return { ...choice, why: BOONS[guest.gift]!.name + ' for one rider', won: { text: answer, find: guest.gift } };
+      }
+      return i ? { ...choice, why: 'Everyone heals up to 5 HP', won: { text: answer, all: { hp: 5 } } }
+        : { ...choice, why: 'Everyone gains a Hero Point', won: { text: answer, all: { heroPoints: 1 } } };
     }),
   };
 }
 
-export function farewell({ id, replies }: Passenger) {
-  const guest = PASSENGERS[id];
-  return replies.map((choice, i) => guest.ending[i]![choice]).join(' ');
+export function farewell(p: Passenger) {
+  const story = storyOf(p);
+  return p.replies.map((choice, i) => story.ending[i]![choice]).join(' ');
 }
+
+const replies = (value: unknown): value is Replies => Array.isArray(value) && value.every(x => x === 0 || x === 1);
+export const completeTrip = (p: Passenger) => !!p && validPassenger(p, 6);
 
 export function validPassenger(p: Passenger | undefined, cleared: number) {
   if (p === undefined) return true;
   return !!p && typeof p.id === 'string' && Object.hasOwn(PASSENGERS, p.id) &&
-    Array.isArray(p.replies) && p.replies.every(x => x === 0 || x === 1) &&
+    replies(p.replies) && (p.previous === undefined || (replies(p.previous) && p.previous.length === 3)) &&
     p.replies.length >= Math.floor(cleared / 2) && p.replies.length <= Math.min(3, Math.ceil(cleared / 2));
 }

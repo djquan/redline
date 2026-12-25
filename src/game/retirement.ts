@@ -2,10 +2,10 @@ import { SeededRng } from '../rules/core';
 
 /** One signature at each of the four middle stations. The order follows the calendar on a daily ride. */
 export const STAFF = [
-  { name: 'Lou, the night cleaner', line: 'Lou signs with a marker from her apron. “I’m still finding sunflower seeds in that cab. Just so he knows.”' },
-  { name: 'Sol, the shoeshine man', line: 'Sol gets a thumbprint on the card. He makes a second one beside it and draws in two sets of ears.' },
-  { name: 'Ruth at the newspaper stand', line: 'Ruth writes, “The Orioles won.” She says he always had to leave before the ninth.' },
-  { name: 'The Brookland choir', line: 'The choir passes the pen down the row. The last soprano writes her name very small, just over the fold.' },
+  { name: 'Lou, the night cleaner', memory: 'Lou still finding sunflower seeds in the cab?', line: 'Lou signs with a marker from her apron. “I’m still finding sunflower seeds in that cab. Just so he knows.”' },
+  { name: 'Sol, the shoeshine man', memory: 'Two cats. Sol draws them on my receipt every Friday.', line: 'Sol gets a thumbprint on the card. He makes a second one beside it and draws in two sets of ears.' },
+  { name: 'Ruth at the newspaper stand', memory: 'Ruth wrote down the score for me? Don’t tell me. I’ve got the ninth on tape.', line: 'Ruth writes, “The Orioles won.” She says he always had to leave before the ninth.' },
+  { name: 'The Brookland choir', memory: 'Is that the Brookland choir? All those voices only count for one, I’m afraid.', line: 'The choir passes the pen down the row. The last soprano writes her name very small, just over the fold.' },
 ];
 export type Signer = (typeof STAFF)[number];
 export const REQUIRED = 3;

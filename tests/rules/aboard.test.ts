@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'vitest';
-import { PASSAGES, affordable, outcomeOf, passageOf, settle, tellOutcome } from '../../src/game/aboard';
+import { PASSAGES, affordable, bestAt, outcomeOf, passageOf, settle, tellOutcome } from '../../src/game/aboard';
 import { type Run, STATIONS, board, clear, give, rider, stops } from '../../src/game/run';
 import { parse } from '../../src/game/saved';
-import { BOONS } from '../../src/rules/boons';
+import { BOONS, FINDS } from '../../src/rules/boons';
 import { MOST_HERO_POINTS } from '../../src/rules/carry';
 import { SKILL_IDS } from '../../src/rules/core';
 import { PREMADES } from '../../src/rules/premades';
@@ -11,7 +11,52 @@ const at = (seed: number, cleared = 1, size = 4): Run => ({ ...board(PREMADES.sl
 /** Every scene, way and result, each found by riding until it comes up. */
 const rides = Array.from({ length: 600 }, (_, seed) => seed);
 
+test('a personal check uses the named hero even when someone else is more skilled', () => {
+  const party = at(1, 1, 2).riders.map(rider);
+  const theft = { id: 'crown', text: 'Take the crown.', check: { skill: 'thievery' as const, dc: 16 } };
+  expect(bestAt(theft, party).id).toBe('pip');
+  expect(bestAt({ ...theft, check: { ...theft.check, by: 'maren' } }, party.reverse()).id).toBe('maren');
+});
+
 describe('between stations', () => {
+  test('every ordinary find can open a new way through a scene without changing the original rolls', () => {
+    const offered = new Set<string>();
+    for (const p of PASSAGES) {
+      const seed = rides.find(s => passageOf(at(s)).id === p.id)!;
+      const uses: string[] = [];
+      for (const item of [...FINDS, 'thermos', 'compass', 'coil', 'half-ticket']) {
+        const run = at(seed);
+        const build = PREMADES.find(b => BOONS[item]!.fits(rider({ build: b, state: {}, boons: [] })))!;
+        expect(build, item).toBeDefined();
+        run.riders = board([build], seed).riders;
+        const holder = run.riders[0]!;
+        holder.boons.push(item);
+        const choices = passageOf(run).ways;
+        expect(choices.slice(0, p.ways.length)).toEqual(p.ways);
+        const way = choices.find(w => w.id === 'use-' + item);
+        if (!way) continue;
+        uses.push(item);
+        offered.add(item);
+        const empty = at(seed);
+        settle(empty, way.id);
+        expect(empty.aboard).toEqual({});
+        expect(way.why).toContain(holder.build.name);
+        expect(way.why).toContain(BOONS[item]!.name);
+        settle(run, way.id);
+        expect(run.aboard?.by).toBe(holder.build.id);
+        expect(run.aboard?.die).toBeUndefined();
+        expect(holder.boons).toEqual([item]);
+        const saved = JSON.stringify({ party: PREMADES.slice(0, 4), run });
+        const back = parse(saved).run!;
+        expect(outcomeOf(back)).toEqual(way.won);
+        expect(tellOutcome(back)).toBe(tellOutcome(run));
+        settle(back, way.id);
+        expect(back).toEqual(run);
+      }
+      expect(uses.length, p.id).toBeGreaterThanOrEqual(2);
+    }
+    expect([...offered].sort()).toEqual([...FINDS, 'thermos', 'compass', 'coil', 'half-ticket'].sort());
+  });
   test('a scene follows the first, third and fifth stops, never the same one twice in a ride', () => {
     for (const seed of rides.slice(0, 60)) {
       const run = board(PREMADES.slice(0, 4), seed), met: string[] = [];
@@ -33,8 +78,9 @@ describe('between stations', () => {
       expect([empty.found, empty.aboard]).toEqual([null, null]);
       settle(run, offered[1]!);
       expect([run.found, run.aboard]).toEqual([offered[1], null]);
-      give(run, 0);
-      expect(run.riders[0]!.boons).toEqual([offered[1]]);
+      const recipient = run.riders.findIndex(r => BOONS[offered[1]!]!.fits(rider(r)));
+      give(run, recipient);
+      expect(run.riders[recipient]!.boons).toEqual([offered[1]]);
     }
   });
   test('every scene turns up, and has a way through that asks for nothing', () => {
@@ -76,6 +122,34 @@ describe('between stations', () => {
     run.riders.forEach((r, i) => { r.state = { items: { 'healing-potion': i } }; });
     settle(run, 'drink');
     expect(run.riders.map((r) => r.state.items!['healing-potion'] ?? 0)).toEqual([0, 1, 2, 2]);
+    expect(tellOutcome(run)).toContain('Ilyrene Vash spent 1 potion');
+    expect(tellOutcome(run)).toContain('Everyone was already at full health');
+  });
+  test('a receipt names the actual find and payer, even after the screen is reloaded', () => {
+    const run = at(rides.find((s) => passageOf(at(s)).id === 'inspector')!);
+    run.riders.forEach((r, i) => { r.state = { items: { 'healing-potion': i === 1 ? 1 : 0 } }; });
+    settle(run, 'pay');
+    const message = tellOutcome(run);
+    expect(message).toContain('Pip Underlark spent 1 potion');
+    expect(message).toContain(BOONS[run.found!]!.name);
+    expect(tellOutcome(parse(JSON.stringify({ party: PREMADES.slice(0, 4), run })).run!)).toEqual(message);
+  });
+  test('the receipt records only actual healing and damage, even at 1 HP', () => {
+    const run = at(rides.find((s) => passageOf(at(s)).id === 'nurse')!);
+    run.riders[0]!.state.hp = rider(run.riders[0]!).maxHp - 1;
+    run.riders[1]!.state.hp = 1;
+    settle(run, 'sleep');
+    expect(tellOutcome(run)).toBe('Maren Holt recovered 1 HP. Pip Underlark recovered 3 HP.');
+    const failed = at(rides.find(s => {
+      const r = at(s);
+      if (passageOf(r).id !== 'inspector') return false;
+      settle(r, 'bluff');
+      return r.aboard!.passed === false;
+    })!);
+    failed.riders.forEach(r => { r.state.hp = 1; });
+    failed.riders[1]!.state.hp = 2;
+    settle(failed, 'bluff');
+    expect(tellOutcome(failed)).toBe('Pip Underlark lost 1 HP.');
   });
   test('closing the circle brings one spell back to each caster', () => {
     const seed = rides.find((s) => { const run = at(s); if (passageOf(run).id !== 'circle') return false; settle(run, 'finish'); return run.aboard!.passed; })!;
@@ -84,6 +158,7 @@ describe('between stations', () => {
     const before = left();
     settle(run, 'finish');
     expect(left()).toEqual(before.map((n) => n + 1));
+    expect(tellOutcome(run)).toContain('recovered 1 spell');
   });
   test('a scene survives a save, and a broken one is dropped', () => {
     const saved = (aboard: unknown) => parse(JSON.stringify({ party: PREMADES.slice(0, 4), run: { ...at(5), aboard } })).run!.aboard;

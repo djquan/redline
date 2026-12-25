@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { SeededRng } from '../rules/core';
-import { box, cyl, glow, mat, sign } from './solids';
+import { batchSolids, box, cyl, glow, mat, sign } from './solids';
 
 /** One continuous skyline behind the glass. A few of the houses have their lights on twice. */
 function cityLights() {
@@ -37,6 +37,34 @@ function cityLights() {
   return view;
 }
 
+/** Through the open doors, the roofs of both towns share the same rainy morning. */
+function daybreak() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 320; canvas.height = 400;
+  const sky = canvas.getContext('2d')!;
+  const color = sky.createLinearGradient(0, 0, 0, 400);
+  for (const [at, tone] of [[0, '#829cc0'], [0.43, '#ffbd8a'], [0.62, '#fff3bd'], [1, '#ca9385']] as const) color.addColorStop(at, tone);
+  sky.fillStyle = color; sky.fillRect(0, 0, 320, 400);
+  const rng = new SeededRng(847);
+  sky.fillStyle = '#fff3c5'; sky.beginPath(); sky.arc(218, 172, 50, 0, Math.PI * 2); sky.fill();
+  for (let x = 0; x < 320; x += 28) {
+    const y = 208 + rng.next() * 36;
+    sky.fillStyle = '#ad786b'; sky.fillRect(x, y, 28, 266 - y);
+    sky.fillStyle = '#ffdd91'; sky.fillRect(x + 7, y + 8, 6, 8);
+  }
+  sky.fillStyle = '#75576b'; sky.fillRect(42, 167, 32, 99);
+  sky.beginPath(); sky.moveTo(36, 168); sky.lineTo(58, 92); sky.lineTo(80, 168); sky.fill();
+  sky.fillStyle = '#ffd79d'; sky.fillRect(53, 176, 10, 23);
+  sky.fillStyle = '#805869'; sky.fillRect(0, 265, 320, 6);
+  for (let i = 0; i < 220; i++) {
+    sky.fillStyle = i % 2 ? '#ffe5afad' : '#99677842';
+    sky.fillRect(rng.next() * 320, 272 + rng.next() * 128, 4 + rng.next() * 38, 2);
+  }
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  return new THREE.MeshBasicMaterial({ map, toneMapped: false });
+}
+
 /** The camera looks over a cutaway on the near side. The far wall sits outside the playable squares. */
 export function lastCar() {
   const g = new THREE.Group(), lacquer = mat('#702532'), wall = mat('#184346'), iron = mat('#131625');
@@ -50,8 +78,20 @@ export function lastCar() {
   box(g, 72, 0.27, 1.12, 0, 5.31, 0.54, iron);
   // The doors open into the gaps between the seats in the far row.
   const doors = [-31, -24, -16, -6, 4, 13, 22, 31];
+  const left = new THREE.Group(), right = new THREE.Group();
+  left.name = 'doors-left'; right.name = 'doors-right';
+  const dawn = daybreak();
+  const spill = new THREE.MeshBasicMaterial({ color: '#ffc879', transparent: true, opacity: 0.17, depthWrite: false, blending: THREE.AdditiveBlending });
   for (const [i, x] of doors.entries()) {
     box(g, 3.85, 4.52, 0.28, x, 0, 0.81, iron);
+    const morning = new THREE.Mesh(new THREE.PlaneGeometry(3.5, 4.26), dawn);
+    morning.position.set(x, 2.22, 0.98);
+    const light = new THREE.Mesh(new THREE.PlaneGeometry(3.3, 5.6), spill);
+    light.name = 'platform-light';
+    light.rotation.x = -Math.PI / 2;
+    light.position.set(x, 0.052, 4.22);
+    light.visible = false;
+    g.add(morning, light);
     for (const d of [-1, 1]) {
       const door = x + d * 0.92;
       const edge = doors[i + d] === undefined ? 36 * d : (x + doors[i + d]!) / 2;
@@ -60,10 +100,11 @@ export function lastCar() {
         box(g, 0.28, 5.18, 0.31, post, 0, 0.82, wall);
         box(g, 0.06, 5.18, 0.12, post, 0.08, 1, brass);
       }
-      box(g, 1.76, 4.36, 0.18, door, 0.06, 0.93, lacquer);
-      box(g, 1.31, 2.28, 0.09, door, 1.73, 1.03, brass);
-      box(g, 1.16, 2.08, 0.1, door, 1.83, 1.04, pane);
-      box(g, 0.12, 0.7, 0.13, x + d * 0.26, 1.13, 1.08, brass);
+      const leaf = d < 0 ? left : right;
+      box(leaf, 1.84, 4.36, 0.18, door, 0.06, 0.93, lacquer);
+      box(leaf, 1.31, 2.28, 0.09, door, 1.73, 1.03, brass);
+      box(leaf, 1.16, 2.08, 0.1, door, 1.83, 1.04, pane);
+      box(leaf, 0.12, 0.7, 0.13, x + d * 0.26, 1.13, 1.08, brass);
       box(g, width, 0.09, 0.25, middle, 3.98, 0.76, iron);
       box(g, width - 0.72, 0.26, 0.23, middle, 4.67, 0.79, lamp);
       for (let j = -1; j <= 1; j++) box(g, (width - 0.85) / 3, 0.83, 0.09, middle + j * ((width - 0.42) / 3), 0.4, 0.78, wall);
@@ -73,6 +114,8 @@ export function lastCar() {
     label.position.set(x, 4.84, 1.12); g.add(label);
     box(g, 3.8, 0.1, 0.7, x, 0.02, 1.28, brass);
   }
+  batchSolids(left); batchSolids(right);
+  g.add(left, right);
   box(g, 72, 0.96, 14.34, 0, -1, 8, iron);
   box(g, 72, 0.75, 0.21, 0, -0.75, 15.12, lacquer);
   for (const y of [-0.72, -0.14]) box(g, 72, 0.05, 0.25, 0, y, 15.16, brass);

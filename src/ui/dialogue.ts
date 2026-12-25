@@ -2,6 +2,7 @@ import type { Creature } from '../rules/creature';
 import { type Rng, degreeOf, rollDie } from '../rules/core';
 import { odds } from '../rules/actions';
 import { bestAt } from '../game/aboard';
+import type { Exchange } from './recap';
 import type { Choice, Chosen, Prompt, Speaker } from '../story/director';
 import { face, h, percent, signed } from './dom';
 import { titleCase } from './sheet';
@@ -22,14 +23,15 @@ export function choice(c: Choice, party: Creature[], go: () => void, cost = ''):
 /** How a roll went, with the arithmetic. */
 export const rolled = (by: Creature, { skill, dc }: NonNullable<Choice['check']>, die: number, passed: boolean) => `${by.name} rolls ${titleCase(skill)}: ${die} ${signed(by.skills[skill])} = ${die + by.skills[skill]} against ${dc}. ${passed ? 'Success' : 'Failure'}.`;
 
-/** The conversation panel. Skill checks go to whoever in the party is best at them. */
+/** The conversation panel. The preview and roll both use the party member chosen by bestAt. */
 export class Dialogue {
   readonly root = h('section', { class: 'dialogue', hidden: true, 'aria-live': 'polite' });
   constructor(private readonly rng: Rng) {}
 
   /** What is being said, in one line. Empty when nobody is talking. */
   get said() { return this.root.hidden ? '' : [this.root.querySelector('h2')?.textContent, this.root.querySelector('.words > p:not(.roll)')?.textContent].filter(Boolean).join(': '); }
-  close() { this.root.hidden = true; }
+  earlier?: Exchange;
+  close() { this.root.hidden = true; this.earlier = undefined; }
 
   private show(who: Prompt | null, line: string, controls: HTMLElement[], note?: string, news: string[] = []) {
     const meter = who?.meter;
@@ -44,7 +46,14 @@ export class Dialogue {
 
   /** The click that picked the last answer is still on its way up when this opens, so only a later one moves on. */
   async say(who: Speaker | null, lines: string[], note?: string, news: string[] = []) {
-    for (const [i, line] of lines.entries()) await new Promise<void>((r) => { this.show(who, line, [h('button', { class: 'next' }, 'Continue')], i ? undefined : note, i ? [] : news); const opened = performance.now(); this.root.onclick = (ev) => { if (ev.timeStamp > opened) r(); }; });
+    for (const [i, line] of lines.entries()) {
+      this.earlier = i ? { speaker: who?.name, lines: lines.slice(0, i) } : undefined;
+      await new Promise<void>(resolve => {
+        this.show(who, line, [h('button', { class: 'next' }, 'Continue')], i ? undefined : note, i ? [] : news);
+        const opened = performance.now();
+        this.root.onclick = ev => { if (ev.timeStamp > opened) resolve(); };
+      });
+    }
     this.close();
   }
 

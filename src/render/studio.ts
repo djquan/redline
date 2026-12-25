@@ -25,8 +25,35 @@ export function controlRoom() {
       cyl(g, radius * 0.83, radius * 0.83, 0.21, x, y, 1, dark, 24).rotation.x = Math.PI / 2;
     }
   }
-  box(g, 5.6, 1.48, 0.23, 0, 4.33, 0.97, sign([{ text: 'ON  AIR', size: 103 }], 5.6, 1.48, '#bc203b'));
+  box(g, 5.72, 1.6, 0.21, 0, 4.27, 0.94, sign([{ text: 'PRIVATE', size: 91, color: '#b0e0eb' }], 5.72, 1.6, '#193746'));
+  const live = new THREE.Group();
+  live.name = 'on-air';
+  box(live, 5.6, 1.48, 0.1, 0, 4.33, 1.1, sign([{ text: 'ON  AIR', size: 103 }], 5.6, 1.48, '#bc203b'));
+  const lamp = new THREE.PointLight('#f5315b', 53, 15, 1.7);
+  lamp.position.set(0, 4, 2.8);
+  live.add(lamp);
+  g.add(live);
   return g;
+}
+
+/** The receiver on the hood of the Siding cab. */
+export function taxiRadio() {
+  const radio = new THREE.Group();
+  radio.name = 'taxi-radio';
+  radio.visible = false;
+  radio.position.set(0, 0.7, 1.5);
+  radio.rotation.y = Math.PI / 5;
+  const brass = mat('#e0ac67'), trim = mat('#432d27');
+  box(radio, 1.36, 0.83, 0.49, 0, 0, 0, mat('#8e3026'));
+  box(radio, 1.24, 0.67, 0.03, 0, 0.08, 0.26, trim);
+  for (let i = 0; i < 6; i++) box(radio, 0.53, 0.045, 0.03, -0.29, 0.18 + i * 0.09, 0.29, brass);
+  box(radio, 0.49, 0.2, 0.05, 0.29, 0.44, 0.29, glow('#ffb640', 1.6));
+  box(radio, 0.035, 0.2, 0.02, 0.21, 0.44, 0.32, trim);
+  for (const x of [0.15, 0.43]) cyl(radio, 0.11, 0.11, 0.09, x, 0.26, 0.29, brass, 12).rotation.x = Math.PI / 2;
+  const aerial = cyl(radio, 0.018, 0.025, 0.95, -0.45, 0.79, 0, brass, 8);
+  aerial.rotation.z = 0.35;
+  radio.add(new THREE.PointLight('#ffb331', 1.5, 3, 1.5));
+  return radio;
 }
 
 export function mixingDesk() {

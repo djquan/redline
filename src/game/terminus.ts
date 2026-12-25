@@ -1,0 +1,105 @@
+import type { Sound } from '../audio/sound';
+import type { Stage } from '../render/stage';
+import type { Creature } from '../rules/creature';
+import type { Look } from '../rules/look';
+import { RAY } from '../story/people';
+import type { Dialogue } from '../ui/dialogue';
+import { SCENES, type Scene, buildGrid } from '../world/scenes';
+import { claimant } from './claims';
+import { PASSENGERS, farewell } from './passengers';
+import { STAFF } from './retirement';
+import { MOTORMAN, STATIONS, type Run } from './run';
+
+/** The last stop shares Farragut’s layout, including the exact squares in saved fights. */
+export function terminus(): Scene {
+  const station = SCENES.metro!;
+  return {
+    ...station, name: STATIONS.at(-1)!,
+    props: station.props.map(p => p.prop === 'pylon' || p.prop === 'train' ? { ...p, variant: 3 } : p),
+  };
+}
+
+const gate = { x: 5, y: 10 };
+
+export async function lastCall(stage: Stage, dialogue: Dialogue, run: Run, ready: boolean) {
+  stage.converse('foe-0', run.riders[0]!.build.id, MOTORMAN.name);
+  if (run.other) await dialogue.say(MOTORMAN, [`Which one of you is ${run.other}? Good. I’ve got a message for you.`, '“Made it home. They were still up.” That’s the whole thing. Came in on the other line.']);
+  else if (run.been.includes('glass')) await dialogue.say(MOTORMAN, ['Mind your shoes. Some of that glass gets in the works and the clock runs backwards for a week.']);
+  const first = STAFF[(run.signatures?.[0] ?? 0) - 1];
+  const card = ready ? 'Is that a card? I know that handwriting. When I call the express, come stand beside me. That’s the only time I can take my hand off the brake.'
+    : first ? `${first.memory} Takes three signatures to get me off this shift.`
+    : 'No? Five stops I’ve carried you, and not one of you asked who was driving.';
+  await dialogue.say(MOTORMAN, ['Tickets, please.', card, 'This train has never once gone back empty. Take your seats.'],
+    ready ? 'When a train is due, stand beside him. Gear → Give the card costs two actions.' : undefined);
+  stage.clearSpeaker();
+}
+
+/** Clear the battlefield before the last passengers step onto the platform. */
+export async function endOfLine(stage: Stage, dialogue: Dialogue, sound: Sound, run: Run, heroes: Creature[], retired: boolean, star: string | null) {
+  const lead = heroes[0]!.id;
+  for (const c of heroes) {
+    if (!c.hp) stage.units.get(c.id)?.actor.getUp();
+    stage.hideRing(c.id);
+  }
+  for (const id of [...stage.units.keys()]) if (id !== 'foe-0' && !heroes.some(h => h.id === id)) stage.removeUnit(id);
+  stage.units.get('foe-0')?.actor.getUp();
+  stage.hideRing('foe-0');
+  stage.converse('foe-0', lead, MOTORMAN.name);
+  if (retired) {
+    await dialogue.say(MOTORMAN, ['I thought they’d forgotten.', run.signatures?.includes(4) ? 'Even the choir. They sang for me on my first day. I missed my stop.' : 'I’d better read the rest of these at home. It’s the print.']);
+  } else {
+    await dialogue.say(MOTORMAN, ['Well. End of the line, then.', 'Somebody has to drive it back.']);
+  }
+  stage.clearSpeaker();
+  if (retired) await dialogue.say(null, ['He folds the card along its old crease and tucks it behind his badge.']);
+  else stage.removeUnit('foe-0');
+  stage.survey({ x: 5.5, y: 10.5 }, 0.64);
+  stage.showObject('driver-cap', !retired);
+  await stage.openExit(true);
+  if (!retired) await dialogue.say(null, [star ? `He’s gone before the echo is. ${star} picks the cap up off the platform and sets it on the gate.` : 'When you come to, he’s gone. His cap is on the gate. Nobody remembers putting it there.']);
+
+  const grid = buildGrid(SCENES.metro!);
+  const places = grid.cells.map((_, n) => ({ x: n % grid.w, y: Math.floor(n / grid.w) }))
+    .filter(p => grid.open(p) && !heroes.some(c => c.pos.x === p.x && c.pos.y === p.y))
+    .sort((p, q) => Math.hypot(p.x - gate.x, p.y - gate.y) - Math.hypot(q.x - gate.x, q.y - gate.y));
+  async function arrive(id: string, look: Look) {
+    const spot = places.shift()!;
+    await stage.addFigure(id, look, spot, heroes[0]!.pos);
+    stage.survey({ x: spot.x + 0.5, y: spot.y + 0.5 }, 0.63);
+  }
+
+  const platform = places.find(p => p.y === 4)!;
+  if (retired) {
+    stage.place('foe-0', platform);
+    stage.units.get('foe-0')?.actor.face(0, 0, true);
+    stage.survey({ x: platform.x + 0.5, y: 3.5 }, 0.74);
+  } else stage.survey({ x: 9, y: 3 }, 1);
+  sound.play('doors');
+  await stage.moveTrain(false);
+  if (retired) {
+    await dialogue.say(null, ['For the first time, the Motorman watches his train leave. He takes the stairs two at a time.']);
+    stage.removeUnit('foe-0');
+  } else {
+    await dialogue.say(null, ['The train goes home with nobody aboard.']);
+    await arrive('relief-driver', RAY.look);
+    stage.converse('relief-driver', lead, RAY.name);
+    await dialogue.say(RAY, ['Ray Castellano. I’m his relief. I was supposed to be here at eight. What year is it?']);
+    stage.clearSpeaker();
+  }
+  if (run.claim?.answer) {
+    const owner = claimant(run.claim.item)!;
+    const returned = run.claim.answer === 'return';
+    if (owner.gift === 'thermos') await arrive('daughter', { ...owner.look, hair: '#48312a', cloth: '#669599' });
+    if (owner.gift === 'coil') {
+      await arrive('apprentice', { ...owner.look, features: [], cloth: '#df813f', scale: 0.92 });
+      if (!returned) await arrive('electrician', owner.look);
+    }
+    if (owner.gift === 'compass') await arrive('neighbour', { ...owner.look, scale: returned ? 0.72 : 1, hair: '#7c3c27', cloth: '#e0bd62' });
+    await dialogue.say(null, [owner.after[run.claim.answer]]);
+  }
+  if (run.passenger) {
+    const person = PASSENGERS[run.passenger.id];
+    await arrive('seatmate', person.look);
+    await dialogue.say(null, [`At Fort Totten, one last look back at ${person.name}.`, farewell(run.passenger)]);
+  }
+}

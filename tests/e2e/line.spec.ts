@@ -22,7 +22,8 @@ test('a stop is ridden, won, and leaves its mark on the next', async ({ page }) 
   await expect(page.locator('.find')).toContainText('Who carries it?');
   await page.getByRole('button', { name: 'Take it' }).first().click();
   await expect(page.locator('.seat .found')).toHaveCount(1);
-  await expect(page.locator('.map .past')).toHaveCount(1);
+  await expect(page.locator('.map [aria-current]')).toHaveText('Gallery Place');
+  await expect(page.locator('.map .past')).toHaveCount(0);
   await expect(page.locator('.ticket')).toHaveCount(0);
   await page.locator('.passage .choices button').last().click();
   const told = await page.locator('.passage .told').textContent();
@@ -30,7 +31,10 @@ test('a stop is ridden, won, and leaves its mark on the next', async ({ page }) 
   await page.getByRole('button', { name: /^Last Train.*stop 2 of 6/ }).click();
   await expect(page.locator('.passage .told')).toHaveText(told!);
   await expect(changes).toHaveText(before);
+  await expect(page.locator('.map [aria-current]')).toHaveText('Gallery Place');
   await page.getByRole('button', { name: 'Carry on' }).click();
+  await expect(page.locator('.map .past')).toHaveText('Gallery Place');
+  await expect(page.locator('.map [aria-current]')).toHaveText('Judiciary Square');
   await expect(page.locator('.ticket')).toHaveCount(2);
   await page.reload();
   await page.getByRole('button', { name: /^Last Train.*stop 2 of 6/ }).click();
@@ -61,7 +65,8 @@ test('giving up asks first, then starts again from the first stop', async ({ pag
   await page.getByRole('button', { name: 'Back aboard' }).click();
   await page.getByRole('button', { name: 'Give up' }).click();
   await page.getByRole('button', { name: 'Never mind' }).click();
-  await expect(page.locator('.map .past')).toHaveCount(1);
+  await expect(page.locator('.map [aria-current]')).toHaveText('Gallery Place');
+  await expect(page.locator('.passage')).toBeVisible();
   await page.getByRole('button', { name: 'Give up' }).first().click();
   await page.locator('.modal').getByRole('button', { name: 'Give up' }).click();
   await page.getByRole('button', { name: /^Last Train/ }).click();
@@ -111,23 +116,38 @@ test('tonight’s train offers the same stops again, and a finished ride goes in
 
   await page.locator('.ticket').first().click();
   await expect(page.locator('.end:visible')).toBeVisible(riding);
-  await page.evaluate(() => { const k = 'redline.save.v1', s = JSON.parse(localStorage.getItem(k)!); s.run.cleared = 5; s.run.aboard = null; s.run.at = null; delete s.fights.run; s.run.scores = { maren: { damage: 40, downs: 3, healing: 0 } }; s.run.riders[0].boons = ['boots']; localStorage.setItem(k, JSON.stringify(s)); });
+  await page.evaluate(() => { const k = 'redline.save.v1', s = JSON.parse(localStorage.getItem(k)!); s.run.cleared = 5; s.run.aboard = null; s.run.at = null; delete s.run.claim; s.run.signatures = [2]; delete s.fights.run; s.run.scores = { maren: { damage: 40, downs: 3, healing: 0 } }; s.run.riders[0].boons = ['boots']; localStorage.setItem(k, JSON.stringify(s)); });
   await page.reload();
   await page.getByRole('button', { name: /^Last Train.*stop 6 of 6/ }).click();
   await page.locator('.ticket').click();
   await expect(page.locator('.dialogue')).toContainText('Tickets, please.', riding);
-  for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(page.locator('.speaker-name')).toHaveText('The Motorman');
+  expect(await page.evaluate(() => window.redline.stage.world.getObjectByName('train-cars')?.visible)).toBe(true);
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(page.locator('.dialogue')).toContainText('Sol draws');
+  for (let i = 0; i < 2; i++) await page.getByRole('button', { name: 'Continue' }).click();
   await expect(page.locator('.end:visible')).toBeVisible(riding);
   await softenFoes(page);
   await playFight(page);
-  for (let i = 0; i < 5; i++) await page.getByRole('button', { name: 'Continue' }).click();
+  for (let i = 0; i < 4; i++) await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(page.locator('.speaker-name')).toHaveText('Ray Castellano');
+  expect(await page.evaluate(() => {
+    const { stage } = window.redline;
+    return [stage.units.has('relief-driver'), stage.world.getObjectByName('driver-cap')?.visible,
+      stage.world.getObjectByName('train-cars')?.visible, stage.world.getObjectByName('express-warning')?.visible,
+      stage.world.getObjectByName('gate-arm')?.rotation.z];
+  })).toEqual([true, true, false, false, Math.PI / 2]);
+  await page.getByRole('button', { name: 'Continue' }).click();
   await expect(page.locator('.modal h2')).toHaveText('End of the line');
+  await expect(page.locator('.album-new')).toContainText('Express Boots');
   await expect(page.locator('.scorecard tr', { hasText: 'Maren' })).toContainText('Express Boots');
   expect(Number(await page.locator('.scorecard tr', { hasText: 'Maren' }).locator('td').first().textContent())).toBeGreaterThanOrEqual(40);
   await page.getByRole('button', { name: 'Ride again' }).click();
   await expect(page.locator('.logbook li')).toHaveCount(1);
   await expect(page.locator('.logbook li')).toContainText('End of the line, tonight’s train');
   await expect(page.locator('.trains')).toContainText('Your best tonight, 6 of 6');
+  await page.locator('.album summary').click();
+  await expect(page.locator('.album .find-preview')).toContainText('Express Boots');
   await page.getByRole('button', { name: 'Express', exact: true }).click();
   await expect(page.locator('.trains')).toContainText('every stop has a find');
   await page.getByRole('button', { name: 'Leave it' }).click();

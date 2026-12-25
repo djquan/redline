@@ -6,6 +6,7 @@ import { BOONS } from '../../src/rules/boons';
 import { generalFeatBlocked, problems, toCreature } from '../../src/rules/character';
 import { actionsFor } from '../../src/rules/actions';
 import { SeededRng } from '../../src/rules/core';
+import { CLASSES } from '../../src/rules/data/options';
 import { FOE_TRAITS } from '../../src/rules/data/monsters';
 import { spawnGroup } from '../../src/rules/monster';
 import { PREMADES, idleFeats, outfit, randomBuild, settle } from '../../src/rules/premades';
@@ -90,6 +91,20 @@ describe('kits follow the feats', () => {
   test('a suggested kit has a bow in it for somebody who learned Hunted Shot', () => {
     expect(idleFeats({ ...ranger, hands: { main: 'hatchet', off: 'hatchet' }, altHands: undefined } as typeof ranger)).toEqual([{ id: 'hunted-shot', needs: 'a bow' }]);
     expect(idleFeats(outfit(ranger))).toEqual([]);
+  });
+  test.each(['fighter', 'ranger'] as const)('every pair of first-level %s feats has a legal suggested kit', (cls) => {
+    const hero = PREMADES.find(p => p.cls === cls)!;
+    const feats = CLASSES[cls]!.feats;
+    for (const [i, a] of feats.entries()) for (const b of feats.slice(i + 1)) {
+      for (const keyAbility of CLASSES[cls]!.keys) {
+        const build = settle({ ...hero, cls, ancestry: 'human', ancestryFeat: 'natural-ambition', keyAbility, classFeats: [a.id, b.id] }, () => 0.35);
+        const kit = outfit(build);
+        expect(kit.classFeats).toEqual([a.id, b.id]);
+        expect(problems(kit)).toEqual([]);
+        expect(idleFeats(kit), kit.classFeats.join(' & ')).toEqual([]);
+        if (kit.classFeats.includes('point-blank-stance')) expect(kit.altHands?.main).toBe('shortbow');
+      }
+    }
   });
   test('nobody is handed a general feat their class already covers', () => {
     const rng = new SeededRng(8);

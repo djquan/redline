@@ -98,9 +98,9 @@ async function act(page: Page) {
 const turnReady = (page: Page) => page.locator('.end:visible, .modal:visible, .dialogue:visible').first();
 
 /** Plays until the fight is over. Resolves once something other than the action bar is waiting for an answer. */
-export async function playFight(page: Page, most = 400) {
+export async function playFight(page: Page, most = 400, turnTimeout = 60_000) {
   for (let i = 0; i < most; i++) {
-    await turnReady(page).waitFor({ timeout: 60_000 });
+    await turnReady(page).waitFor({ timeout: turnTimeout });
     if (!(await page.locator('.end:visible').count())) return;
     await act(page);
   }

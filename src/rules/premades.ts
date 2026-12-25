@@ -69,11 +69,17 @@ export const randomName = (ancestry: string, r: Random = Math.random) => pick(r,
 export function defaultHands(b: Build): Build['hands'] {
   const strong = b.keyAbility === 'str' || b.freeBoosts.includes('str');
   switch (b.cls) {
-    case 'fighter': return b.keyAbility === 'dex' ? { main: 'rapier', off: 'buckler' } : { main: 'longsword', off: 'steel-shield' };
+    case 'fighter': {
+      const main = b.keyAbility === 'dex' ? 'rapier' : 'longsword';
+      if (b.classFeats.includes('double-slice')) return { main, off: 'dagger' };
+      return { main, off: b.keyAbility === 'dex' || b.classFeats.includes('snagging-strike') ? 'buckler' : 'steel-shield' };
+    }
     case 'courier': return { main: b.keyAbility === 'str' ? 'longsword' : 'rapier' };
     case 'rogue': return { main: 'shortsword', off: 'dagger' };
     case 'cleric': return b.subclass === 'warpriest' ? { main: 'mace', off: 'wooden-shield' } : { main: 'staff' };
-    case 'ranger': return (b.classFeats.includes('hunted-shot') ? b.classFeats.includes('twin-takedown') && strong : strong || b.classFeats.includes('twin-takedown')) ? { main: 'hatchet', off: 'hatchet' } : { main: 'shortbow' };
+    case 'ranger':
+      if (b.classFeats.includes('twin-takedown') || (strong && !b.classFeats.includes('hunted-shot'))) return { main: 'hatchet', off: 'hatchet' };
+      return { main: 'shortbow' };
     case 'bard': return { main: 'rapier' };
     default: return { main: 'staff' };
   }
@@ -131,6 +137,7 @@ export function idleFeats(b: Build): { id: string; needs: string }[] {
   const bow = sets.some((xs) => xs.some((a) => a.range && !a.reload && a.hand === 'main' && !a.traits.some((t) => t.startsWith('thrown')))), pair = sets.some((xs) => blades(xs) > 1), blade = sets.some((xs) => blades(xs) > 0);
   const snag = sets.some((xs, i) => (i ? c.altFreeHand : c.freeHand) && xs.some(a => a.melee && a.hand === 'main'));
   const has: Record<string, [boolean, string]> = {
+    'point-blank-stance': [sets.some(xs => xs.some(a => a.range && a.hand !== 'body')), 'a ranged weapon'],
     'hunted-shot': [bow, 'a bow'], 'twin-takedown': [pair, 'a melee weapon in each hand'], 'double-slice': [pair, 'a melee weapon in each hand'], 'twin-feint': [pair, 'a melee weapon in each hand'],
     'reactive-shield': [!!(c.shield ?? c.altShield), 'a shield'], 'sudden-charge': [blade, 'a melee weapon'], 'vicious-swing': [blade, 'a melee weapon'], 'exacting-strike': [blade, 'a melee weapon'], 'snagging-strike': [snag, 'a one-handed weapon and a free hand'],
   };
@@ -143,6 +150,11 @@ export function outfit(b: Build): Build {
   n.hands = defaultHands(n);
   delete n.altHands;
   if (n.hands.main === 'shortbow') n.altHands = { main: 'shortsword' };
+  else if (n.classFeats.includes('hunted-shot') || n.classFeats.includes('point-blank-stance')) n.altHands = { main: 'shortbow' };
+  else if (n.classFeats.includes('double-slice')) {
+    if (n.classFeats.includes('reactive-shield')) n.altHands = { main: 'shortsword', off: 'buckler' };
+    if (n.classFeats.includes('snagging-strike')) n.altHands = { main: 'shortsword' };
+  }
   const order = ['breastplate', 'chain-mail', 'scale', 'hide', 'chain-shirt', 'studded', 'leather', 'clothing'];
   const heavy = n.keyAbility === 'str' || n.subclass === 'warpriest';
   const affordable = (id: string) => { const t = { ...n, armor: id, items: {} }; return goldSpent(t) <= STARTING_GOLD - 3; };

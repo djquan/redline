@@ -54,22 +54,23 @@ You build one hero. The six premade heroes are companions, each with a secret, a
 - **Level**, and what each person learned at each camp.
 - **Teacher.** At a party choice, one trusted friend who stays at camp can teach the hero their signature. It costs the student one action, once per fight. Changing teachers, losing trust or bringing the teacher back ends the lesson.
 - **Letters.** Each ending remembers the first recipient across stories. A guest earns the same ending in their own collection.
-- **Flags**, silver, and finds.
+- **Pack.** Story items follow the choices that earned them. The party shares battle finds and can move them between heroes. If a companion leaves, shared gear goes back into the pack.
+- **Chapter history.** In **The story so far**, filter the current chapter by speaker or review your choices and who made each check. Earlier chapters leave deeds and clues.
 
 ## Stops
 
 1. **The Copper Kettle.** Meet the town, and pick who comes.
-2. **Thornwood.** Dreg, Nettle and Fizzwick. Talking to the goblins changes the fight when the bell rings. Before descending, open the chest for Express Boots. Story fights award three silver per defeated enemy.
-3. **The crypt.** Osric Vell, Ilyrene’s former dean, is reading names to fill the train. Hear him out to learn his reasoning. In the fight against him, defeating him ends the encounter. Joining him or persuading him to stop puts him on your side against the collectors.
+2. **Thornwood.** Dreg, Nettle and Fizzwick. Talking to the goblins changes the fight when the bell rings. Before descending, open the chest for Express Boots and a random find. Apart from fights with former companions, victories pay three silver per defeated enemy and can award up to two useful finds.
+3. **The crypt.** Osric Vell, Ilyrene’s former dean, is reading names to fill the train. Hear him out to learn his reasoning. In the fight against him, defeating him ends the encounter. Joining him or persuading him to stop puts him on your side against the collectors. Check the fare chest before leaving. The torn pink slip fits the page in Drawer W at the Night Window.
 4. **The Siding.** First camp. Level 2. Open Your trunk to begin Bell Street. The taxi offers one free game of Last Fare per night, worth ten silver if you win. A find costs 25 silver. A carried letter triggers Lou’s invitation after camp.
-5. **Farragut North.** Denise, and four people still alive in the last car.
+5. **Farragut North.** Look for a red collar on the bench before approaching Denise. Keep her alive while she opens the gate. After six rounds or an early victory you can go back for the four people in the last car.
 6. **The Mall.** The Tollkeeper takes silver, a relief, a fight, or one of your friends. He won't take yours. You've paid.
 7. **The Siding.** Second camp. The truth about you and the bridge. Level 3. A carried letter takes you to Studio B after camp.
 8. **The Night Window.** Look for a lost minute under M Street, or get straight back on the train. Read Drawer W and the note in the lunch tin, try the telephone, then ring for Arthur. He can call Carol if you free the line, solve his question or buy him three rounds against the night shift. Keep the watch and he loses the call.
 9. **Local Service.** The train can make up to two stops. The bridge, coronation, river and lecture depend on who came with you. Returning Arthur’s minute, saving the riders or having no other local stops opens Eckington Yard. There you can get Rita’s shift home with two green lamps or another way through. Your choice of what to send on changes Nell’s story. Nobody who dies at a local stop takes a seat.
 10. **M Street.** Two crowds, one street, and whatever you did to the people who could have calmed them. Talking works in two steps. Saving the Dean or the riders gives you an answer to the second, and failing it still sends the warden home.
 11. **The Siding.** Third camp and the last night. Choose a key if Bess has written back. Trusted companions receive keepsakes. Level 4.
-12. **The Last Train.** Denise works out where she knows you from. The Motorman is driving.
+12. **The Last Train.** Return the collar to Milo and Biscuit for a drawing or a paw print. Denise works out where she knows you from. If you ask for volunteers, you decide whether to read the names. Violet Reed can find her husband Len in the last car.
 13. **The doors.** Hessa knows Maren's voice, and Brannoch asks how long you've known. Decide who runs the line and whether the worlds part. With space aboard, four hands, Arthur’s call and Rita’s promise, you can ask Rita to send you to the far side of the doors. Confirm to reach No Return Address, or decline to keep your name.
 
 ## Stories that span camps
@@ -85,7 +86,7 @@ The [door check](../src/story/doors.ts) counts willing helpers, including people
 | Ending | Final choice and conditions |
 | --- | --- |
 | Non-stop | When only your seat remains, sit down. |
-| One in, one out | When only your seat remains, let your sweetheart take it. They must be with you. |
+| One in, one out | When only your seat remains, let your sweetheart take it. They must be with you. The scene returns to the platform for a different farewell for each companion. |
 | Relieved of Duty | Take the cap. Trying to hold the door with only one to three helpers also leads here. |
 | Hold the Door | With space aboard and four helpers, hold the door. Declining Rita’s final price also leads here. |
 | No Return Address | With space aboard and four helpers, return Arthur’s minute and earn Rita’s promise. Ask Rita about the last car and accept the price. |

@@ -5,6 +5,7 @@ import type { Carried } from '../rules/carry';
 import { SeededRng } from '../rules/core';
 import { type Creature, type Ties, alive, isHero, isUndead } from '../rules/creature';
 import type { Pt } from '../rules/grid';
+import type { Look } from '../rules/look';
 import { won, lost } from './outcome';
 import type { Goal } from '../rules/encounter';
 import { arrange } from '../rules/goals';
@@ -12,17 +13,20 @@ import { TWISTS, type Twist } from '../rules/twists';
 import { type Cast, fit, spawnGroup } from '../rules/monster';
 import { Sound } from '../audio/sound';
 import { Stage } from '../render/stage';
-import type { Chapter, Director, Fought } from '../story/director';
+import type { Chapter, Director, Fought, Speaker } from '../story/director';
 import { type Stage as Staged, encounterKey, fightResult, journaled, luckOf } from '../story/journal';
 import { type CarriedLetter, markEnding } from '../story/letters';
 import { letters } from '../ui/letters';
 import { ENDINGS, STORY } from '../story/story';
 import type { Muster } from '../story/director';
-import { World, newTale } from '../story/world';
+import { World, newTale, MATES, buildOf } from '../story/world';
 import { planner } from '../ui/formation';
 import { REWARDS, line } from '../ui/line';
 import { creator } from '../ui/creator';
+import { pack } from '../ui/pack';
+import { gear, spoils } from '../story/pack';
 import { growth, muster, protagonist, reckoning } from '../ui/camp';
+import type { Exchange } from '../ui/recap';
 import { credits } from '../ui/credits';
 import { Dialogue } from '../ui/dialogue';
 import { h } from '../ui/dom';
@@ -39,14 +43,18 @@ import { jot, notebook, offerNotes, write } from '../ui/notes';
 import { SCENES, type Scene, type TimeOfDay, buildGrid, seat } from '../world/scenes';
 import { Battle } from './battle';
 import { Explore, type Hotspot } from './explore';
-import { RIDES_KEPT, type Venue } from './saved';
+import type { Venue } from './saved';
+import { collectRide } from './album';
 import type { Setting } from './notes';
 import { lend, persist, reclaim, save } from './store';
 import { type Beat, type Bout, type Note, type Telling, type Seats, Table, beatsOf, caughtUp, forgetTable, pocketed, sinceLast } from './table';
-import { MOTORMAN, type Ride, reboard, type Rider, type Run, STATIONS, type Train, board, clear, dateOf, entry, finishStop, give, lineup, reckon, rider, scoreOf, departures, tonight, trainOf } from './run';
+import { takeFromLocker } from './locker';
+import { MOTORMAN, type Ride, reboard, type Rider, type Run, STATIONS, type Train, board, clear, dateOf, entry, finishStop, give, lineup, reckon, rider, scoreOf, departures, tonight, trainOf, answerClaim, platformIndex, resumeLabel } from './run';
+import { endOfLine, lastCall, terminus } from './terminus';
 import type { Tally } from './tally';
-import { invite, farewell, PASSENGERS } from './passengers';
-import { drink, passageOf, settle } from './aboard';
+import { invite, PASSENGERS, storyOf } from './passengers';
+import { TITLES } from './returnTrips';
+import { drink, passageOf, requestFind, settle } from './aboard';
 import { type FightPlan, type SavedFight, Timeline } from './timeline';
 
 class Left extends Error {}
@@ -78,7 +86,7 @@ export class App {
   /** The last fight that ran to the end. */
   private fought: Timeline | null = null;
   /** People standing about to be talked to, and where. */
-  private readonly figures = new Map<string, Pt>();
+  private readonly figures = new Map<string, { at: Pt; look: Look; name?: string }>();
   /** Whether the fight on screen should begin again once it stops. */
   private again = false;
   /** What each hero did in the last fight. */
@@ -97,6 +105,7 @@ export class App {
   /** What the player picked lately, for a note to remember. */
   private picks: string[] = [];
   private reply = '';
+  private history: Exchange[] = [];
   /** The table this player is at, when they aren't playing alone. */
   private table: Table | null = null;
   private readonly company = h('p', { class: 'company', hidden: true });
@@ -114,11 +123,15 @@ export class App {
       if (commit) this.stage.onClick(point, 0);
       else { this.stage.look(cell); this.stage.onHover(point); }
     };
-    new ResizeObserver(() => {
+    const layout = new ResizeObserver(() => {
       if (this.battle) return;
       const r = this.dialogue.root.getBoundingClientRect(), side = r.left > innerWidth / 3;
-      this.stage.setInsets({ top: 0, left: 0, right: r.width && side ? innerWidth - r.left : 0, bottom: r.width && !side ? innerHeight - r.top : 0 });
-    }).observe(this.dialogue.root);
+      const bar = this.exit.getBoundingClientRect();
+      const top = r.width && bar.left < (side ? r.left : innerWidth) / 2 + 110 ? bar.bottom : 0;
+      this.stage.setInsets({ top, left: 0, right: r.width && side ? innerWidth - r.left : 0, bottom: r.width && !side ? innerHeight - r.top : 0 });
+    });
+    layout.observe(this.dialogue.root);
+    layout.observe(this.exit);
     ui.append(this.hud.root, this.exit, this.company, this.dialogue.root, this.screen, this.veil, h('div', { class: 'over' }, jot(() => this.note())));
     offerNotes();
   }
@@ -129,7 +142,7 @@ export class App {
     this.show(letters(save, () => void this.home(), id, letter => void this.begin(letter)));
   }
   async home() {
-    this.show(title({ chapter: save.chapter ? STORY.find((c) => c.id === save.chapter)?.title ?? null : null, endings: save.endings.length, letters: () => this.mail(), fight: save.fights.sandbox ? SCENES[save.fights.sandbox.plan.scene]!.name : null, resume: () => void this.resumeSandbox(), story: (fresh) => void (fresh ? this.begin() : this.story()), line: save.run ? `${STATIONS[save.run.cleared]}, stop ${save.run.cleared + 1} of ${STATIONS.length}` : save.farthest ? `Six stops, one party. Best so far, ${save.farthest}` : 'Six stops, one party, no going back', together: () => this.together(), notes: () => this.notebook(), ride: () => this.line(), sandbox: () => this.sandbox(), party: () => this.party(), settings: () => this.show(settings(this.sound, () => void this.home())), credits: () => this.show(credits(() => void this.home())) }));
+    this.show(title({ chapter: save.chapter ? STORY.find((c) => c.id === save.chapter)?.title ?? null : null, endings: save.endings.length, letters: () => this.mail(), fight: save.fights.sandbox ? SCENES[save.fights.sandbox.plan.scene]!.name : null, resume: () => void this.resumeSandbox(), story: (fresh) => void (fresh ? this.begin() : this.story()), line: save.run ? resumeLabel(save.run) : save.farthest ? `Six stops, one party. Best so far, ${save.farthest}` : 'Six stops, one party, no going back', together: () => this.together(), notes: () => this.notebook(), ride: () => this.line(), sandbox: () => this.sandbox(), party: () => this.party(), settings: () => this.show(settings(this.sound, () => void this.home())), credits: () => this.show(credits(() => void this.home())) }));
     if (this.scene.id !== 'rift' || !this.heroes.length) {
       await this.load('rift', 'night');
       await this.enter(save.party.map(toCreature));
@@ -289,7 +302,7 @@ export class App {
   private here(run?: Run): Setting {
     if (run) {
       const doing = run.found && !run.aboard?.way ? `Giving out ${BOONS[run.found]!.name}` : run.aboard ? passageOf(run).title : 'Choosing a ticket';
-      return { where: `Last Train, ${STATIONS[run.cleared]}`, doing, party: run.riders.map((r) => r.build.name), picks: [], moment: { chapter: null, trail: null, fight: null } };
+      return { where: `Last Train, ${STATIONS[platformIndex(run)]}`, doing, party: run.riders.map((r) => r.build.name), picks: [], moment: { chapter: null, trail: null, fight: null } };
     }
     const { battle, world } = this, e = battle?.e, chapter = world && STORY.find((c) => c.id === save.chapter), place = this.scene.name;
     const where = chapter ? `${chapter.title}, ${chapter.place}` : battle ? `${this.venue === 'run' ? 'Last Train' : 'Sandbox'}, ${place}` : this.walk ? `Sandbox, ${place}` : 'Outside the story';
@@ -302,9 +315,10 @@ export class App {
 
   // ---- places and people ----
 
-  private async load(id: string, time?: TimeOfDay, dark = false) {
-    this.scene = SCENES[id]!; this.time = time ?? this.scene.times[0]!;
-    this.heroes = []; this.met = []; this.figures.clear();
+  private async load(place: string | Scene, time?: TimeOfDay, dark = false) {
+    const id = typeof place === 'string' ? place : place.id;
+    this.scene = typeof place === 'string' ? SCENES[id]! : place; this.time = time ?? this.scene.times[0]!;
+    this.heroes = []; this.met = []; this.figures.clear(); this.fought = null;
     this.stage.pause(false);
     this.sound.scene(id, this.time); this.sound.mood('calm');
     await this.stage.load(this.scene, this.time, dark);
@@ -323,11 +337,26 @@ export class App {
   }
   private async add(who: Creature[], toward: 'party' | 'foes') {
     const [look] = seat(this.scene, toward, [1], () => 0.5);
-    await Promise.all(who.map((c) => this.stage.addUnit(c)));
+    const resting = this.world && ['tavern', 'siding', 'studio', 'window', 'carriage'].includes(this.scene.id);
+    await Promise.all(who.map((c) => this.stage.addUnit(c, resting && c.side === 'party' ? {} : undefined)));
     for (const c of who) this.stage.units.get(c.id)?.actor.face((look!.x + 0.5) * 2, (look!.y + 0.5) * 2, true);
   }
   /** Everyone gets their Hit Points, spells, and lives back. */
   private async recover(at?: Pt[]) {
+    // Liberated passengers and defeated guards must not still look like targets.
+    this.stage.slicken([], []); this.stage.burn([]); this.stage.wire([]);
+    if (!at && this.fought) {
+      const { plan, e } = this.fought;
+      for (const c of e.creatures) {
+        this.stage.hideRing(c.id);
+        if (c.side !== 'foe' || !alive(c)) continue;
+        const role = plan.foes[Number(c.id.slice(4))];
+        if (role?.name || role?.build) continue;
+        if (plan.scene === 'crypt' && plan.goal?.kind === 'leader' && isUndead(c)) {
+          this.stage.units.get(c.id)?.actor.fall();
+        } else this.stage.removeUnit(c.id);
+      }
+    }
     const spots = at ?? this.heroes.map((c) => c.pos);
     for (const c of this.heroes) this.stage.removeUnit(c.id);
     this.heroes = this.heroes.map((c, i) => ({ ...rider(this.crew().find((r) => r.build.id === c.id)!), pos: spots[i]! }));
@@ -336,7 +365,7 @@ export class App {
   /** The story's party, with whatever they have picked up. */
   private crew(): (Rider & Ties)[] {
     const w = this.world!, love = w.sweetheart, you = w.you.id;
-    return w.party().map((build) => { const sworn = love && w.along(love) ? (build.id === you ? love : build.id === love ? you : null) : null, bond = w.tie(build.id); return { build, state: {}, boons: w.tale.finds[build.id] ?? [], ...(sworn && { sworn }), ...(bond && { bond }), ...(build.id === you && w.teacher && { teacher: w.teacher }) }; });
+    return w.party().map((build) => { const sworn = love && w.along(love) ? (build.id === you ? love : build.id === love ? you : null) : null, bond = w.tie(build.id); return { build, state: {}, boons: [...(w.tale.finds[build.id] ?? []), ...gear(w.tale, build).worn], ...(sworn && { sworn }), ...(bond && { bond }), ...(build.id === you && w.teacher && { teacher: w.teacher }) }; });
   }
   /** Brings the people on the map in line with the party. Somebody who was standing there already joins from where they are. */
   private async gather() {
@@ -344,7 +373,7 @@ export class App {
     for (const c of this.heroes) if (!now.some((x) => x.id === c.id)) this.stage.removeUnit(c.id);
     const spare = seat(this.scene, 'party', now.map(() => 1), () => this.rng.next(), [...this.heroes, ...this.met].map((c) => c.pos));
     const fresh = now.filter((c) => !here.has(c.id));
-    this.heroes = now.map((c, i) => { const known = here.get(c.id), spot = this.figures.get(c.id); return known ?? { ...c, pos: spot ?? spare[i]! }; });
+    this.heroes = now.map((c, i) => { const known = here.get(c.id), spot = this.figures.get(c.id)?.at; return known ?? { ...c, pos: spot ?? spare[i]! }; });
     for (const c of fresh) { this.stage.removeUnit(c.id); this.figures.delete(c.id); }
     await this.add(this.heroes.filter((c) => fresh.some((x) => x.id === c.id)), 'foes');
     for (const c of this.heroes) this.stage.hideRing(c.id);
@@ -354,16 +383,31 @@ export class App {
   private placed(cast: Cast[]): Creature[] {
     const foes = spawnGroup(cast), here = this.met;
     this.met = [];
-    const taken = [...this.heroes.map((c) => c.pos), ...this.figures.values()];
+    const taken = [...this.heroes.map((c) => c.pos), ...[...this.figures.values()].map(f => f.at)];
     for (const side of ['foe', 'party'] as const) {
       const group = foes.filter((f) => f.side === side);
-      seat(this.scene, side === 'foe' ? 'foes' : 'party', group.map((f) => (f.size === 'large' ? 2 : 1)), () => this.rng.next(), taken).forEach((p, i) => { const at = foes.indexOf(group[i]!); group[i]!.pos = here[at]?.pos ?? p; taken.push(p); });
+      const preferred = group.flatMap(c => {
+        const at = cast[foes.indexOf(c)]!.at;
+        if (!at) return [];
+        const near = [1, 0, -1].flatMap(dy => (dy ? [0, -1, 1] : [-1, 1]).map(dx => ({ x: at.x + dx, y: at.y + dy })));
+        return [at, ...near];
+      });
+      seat(this.scene, side === 'foe' ? 'foes' : 'party', group.map((f) => (f.size === 'large' ? 2 : 1)), () => this.rng.next(), taken, preferred).forEach((p, i) => {
+        const c = group[i]!;
+        c.pos = here[foes.indexOf(c)]?.pos ?? p;
+        taken.push(c.pos);
+      });
     }
     return foes;
   }
   private async meet(cast: Cast[]) {
+    for (const [id, figure] of this.figures) if (cast.some(c => c.look === figure.look)) {
+      this.stage.removeUnit(id); this.figures.delete(id);
+    }
     for (const c of this.met) this.stage.removeUnit(c.id);
-    this.met = []; this.met = this.placed(cast); this.facing = cast;
+    this.met = []; this.facing = cast;
+    if (!cast.length) return;
+    this.met = this.placed(cast);
     await this.add(this.met.filter((_, i) => punctual(cast[i]!)), 'party');
     for (const c of this.met) this.stage.hideRing(c.id);
     this.stage.survey(this.met[0]!.pos);
@@ -378,7 +422,7 @@ export class App {
     this.figures.clear();
     for (const c of [...this.heroes, ...foes]) this.stage.showRing(c.id);
     const plan: FightPlan = {
-      ...(storyKey ? { storyKey } : {}), scene: this.scene.id, time: this.time, seed: Math.floor(this.rng.next() * 2 ** 31), challenge: from === 'run' ? save.run!.challenge : save.settings.challenge,
+      sets: true, ...(storyKey ? { storyKey } : {}), scene: this.scene.id, time: this.time, seed: Math.floor(this.rng.next() * 2 ** 31), challenge: from === 'run' ? save.run!.challenge : save.settings.challenge,
       party: this.heroes.map((c) => { const r = crew.find((x) => x.build.id === c.id)!; return { ...structuredClone(r), at: { ...c.pos } }; }), foes: foes.map((c, i) => ({ ...cast[i]!, at: { ...c.pos } })), ...(goal ? { goal } : {}), ...(twist ? { twist } : {}),
     };
     await this.add(foes.filter((c, i) => !this.stage.units.has(c.id) && punctual(cast[i]!)), 'party');
@@ -530,8 +574,16 @@ export class App {
     const run = save.run ?? (returning && reboard(returning, save.party)) ?? (train === 'tonight' ? tonight(save.party, dateOf(new Date()), save.settings.challenge) : board(save.party, Math.floor(Math.random() * 2 ** 31), null, train === 'express', save.settings.challenge));
     if (save.fights.run) { void this.ride(run, run.at!); return; }
     this.show(line(run, {
+      album: save.album, postcards: save.postcards,
+      borrow: loan => { if (takeFromLocker(run, loan)) void this.savePlatform(true); },
+      request: id => {
+        if (save.run || returning || !requestFind(run, save.album, id)) return;
+        save.run = run;
+        void this.savePlatform();
+      },
       returning, rebook: ride => this.line('any', ride),
-      invite: id => { invite(run, id); save.run = run; void this.savePlatform(); },
+      answerClaim: answer => { answerClaim(run, answer); void this.savePlatform(true); },
+      invite: (id, prior) => { invite(run, id, prior); save.run = run; void this.savePlatform(); },
       note: () => this.note(undefined, run),
       choose: save.run ? null : (x) => this.line(x), rides: save.rides, finished: save.farthest >= STATIONS.length,
       back: () => void this.home(), ride: (stop) => void this.ride(run, stop),
@@ -569,25 +621,27 @@ export class App {
   private disembark(retired = false) {
     const run = save.run!;
     save.run = null; delete save.fights.run;
-    if (run.cleared || run.at !== null) save.rides = [entry(run, run.day ?? dateOf(new Date()), retired), ...save.rides].slice(0, RIDES_KEPT);
+    const added = run.cleared || run.at !== null ? collectRide(save, entry(run, run.day ?? dateOf(new Date()), retired)) : [];
     persist();
+    return added;
   }
   private async ride(run: Run, at: number) {
     const saved = save.fights.run, stop = departures(run)[at]!, scene = SCENES[saved?.plan.scene ?? stop.scene]!;
     run.at = at; save.run = run;
     this.show(null);
     const { foes, goal } = lineup(stop, run.express), twist = saved ? saved.plan.twist ?? null : stop.twist, final = stop.reward.kind === 'end';
-    await this.curtain(`${STATIONS[run.cleared]!}${twist ? `. ${TWISTS[twist].name}` : ''}`, final ? 'The end of the line' : scene.name, async () => { await this.load(scene.id, saved?.plan.time ?? stop.time, twist === 'dark'); if (!saved) await this.enter(run.riders.map(rider), run.formation); });
+    await this.curtain(`${STATIONS[run.cleared]!}${twist ? `. ${TWISTS[twist].name}` : ''}`, final ? 'The end of the line' : scene.name, async () => { await this.load(final ? terminus() : scene, saved?.plan.time ?? stop.time, twist === 'dark'); if (!saved) await this.enter(run.riders.map(rider), run.formation); });
     if (stop.doubles && !saved) {
       await this.meet(foes);
       await this.dialogue.say(null, ['The glass between the two trains slides open. Your reflection stays where it is.', 'It has a ticket too. Torn down the middle.']);
-      await this.dialogue.say(this.met[0]!, ['What did they call you at home? Come closer. I want to hear if it’s the same.'], 'Stand beside your double. Under Skills, Speak your name takes two actions and ends the fight. You can also win by force.');
+      const double = this.met[0]!;
+      this.stage.converse(double.id, run.riders[0]!.build.id, double.name);
+      await this.dialogue.say(double, ['What did they call you at home? Come closer. I want to hear if it’s the same.'], 'Stand beside your double. Under Skills, Speak your name takes two actions and ends the fight. You can also win by force.');
+      this.stage.clearSpeaker();
     }
     if (final && !saved) {
       await this.meet(foes);
-      if (run.other) await this.dialogue.say(MOTORMAN, [`Which one of you is ${run.other}? Good. I’ve got a message for you.`, '“Made it home. They were still up.” That’s the whole thing. Came in on the other line.']);
-      else if (run.been.includes('glass')) await this.dialogue.say(MOTORMAN, ['Mind your shoes. Some of that glass gets in the works and the clock runs backwards for a week.']);
-      await this.dialogue.say(MOTORMAN, ['Tickets, please.', stop.cardReady ? 'Is that a card? I know that handwriting. I can’t take anything while I’m driving. You’ll have to catch me when I call the express.' : 'No? Five stops I’ve carried you, and not one of you asked who was driving.', 'This train has never once gone back empty. Take your seats.']);
+      await lastCall(this.stage, this.dialogue, run, !!stop.cardReady);
     }
     const winner = await (saved ? this.pickUp(saved, 'run') : this.fight(foes, 'run', goal, run.riders, twist));
     if (!winner) { await this.home(); return; }
@@ -599,36 +653,33 @@ export class App {
     const { done, opened, star, farthest } = finishStop(run, this.heroes, winner, save.farthest);
     save.farthest = farthest;
     const retired = this.fought!.e.retired;
-    if (done) this.disembark(retired); else persist();
+    const { passenger } = run;
+    const firstHome = winner === 'party' && done && passenger && !passenger.previous &&
+      !save.postcards.some(p => p.id === passenger.id && !p.previous);
+    const added = done ? this.disembark(retired) : [];
+    if (!done) persist();
     const { reward } = stop;
     if (!done) { await this.ask('The party stands', (stop.doubles ? this.outcome : reward.kind === 'boon' ? `${this.outcome} There’s something on the bench worth keeping.` : `${this.outcome} ${REWARDS[reward.kind][2]}`) + (earned ? ' Nobody went down, and that’s worth a Hero Point to anyone with room for one.' : '') + (stop.signer ? ' ' + stop.signer.line : ''), [['on', 'Back aboard']], this.scorecard(run)); this.line(); return; }
-    if (final && winner === 'foe') await this.dialogue.say(MOTORMAN, ['Mind the gap.', 'Somebody has to ride back with me. Might as well be you.']);
-    if (winner === 'party') {
-      for (const c of this.heroes) if (!c.hp) this.stage.units.get(c.id)?.actor.getUp();
-      this.stage.units.get('foe-0')?.actor.getUp();
-      if (retired) {
-        await this.dialogue.say(MOTORMAN, ['I thought they’d forgotten.', run.signatures?.length === 4 ? 'Even the whole choir. They did a number for me on my first day. I missed my stop.' : 'I’d better read the rest of these at home. It’s the print.']);
-        await this.dialogue.say(null, ['He folds the card along its old crease and tucks it behind his badge.', 'At the foot of the escalator he stops, goes back and gets his lunch bag. Then he takes the stairs, two at a time.']);
-        this.stage.removeUnit('foe-0');
-      } else {
-        await this.dialogue.say(MOTORMAN, ['Well. End of the line, then.', 'Somebody has to drive it back.']);
-        this.stage.removeUnit('foe-0');
-        await this.dialogue.say(null, [star ? `He’s gone before the echo is. ${star} picks the cap up off the platform, turns it over once, and hangs it on the gatepost.` : 'When you come to, he’s gone. His cap is hanging on the gatepost. Nobody remembers putting it there.', 'Behind you the train closes its doors by itself and goes home with nobody aboard.', 'A man with a radio is waiting at the gate. He looks at you, and at the cap, and at the stairs behind him, where something has started to knock. “Okay,” he says. “Is one of you the wizard?”']);
-      }
+    if (final && winner === 'foe') {
+      for (const id of this.stage.units.keys()) this.stage.hideRing(id);
+      this.stage.converse('foe-0', run.riders[0]!.build.id, MOTORMAN.name);
+      await this.dialogue.say(MOTORMAN, ['Mind the gap.', 'Somebody has to ride back with me. Might as well be you.']);
+      this.stage.clearSpeaker();
     }
-    if (run.passenger && winner === 'party') {
-      const { name } = PASSENGERS[run.passenger.id];
-      await this.dialogue.say(null, [`At Fort Totten, one last look back at ${name}.`, farewell(run.passenger)]);
-    }
+    if (winner === 'party') await endOfLine(this.stage, this.dialogue, this.sound, run, this.heroes, retired, star);
     const victory = winner === 'party';
     const heading = victory ? 'End of the line' : `Off the train at ${last}`;
     const note = victory
       ? (retired ? 'Six stops. Everyone got off, including the driver.' : 'Six stops, and everyone who got on got off. The train goes dark behind you.') + (opened ? ' The express runs for you now: harder stops, and a find at every one.' : '')
-      : `${this.outcome} ${run.cleared} of ${STATIONS.length} stops cleared. ${run.passenger ? PASSENGERS[run.passenger.id].parting : 'The next train is always the last one.'}`;
+      : `${this.outcome} ${run.cleared} of ${STATIONS.length} stops cleared. ${run.passenger ? storyOf(run.passenger).parting : 'The next train is always the last one.'}`;
     const options: [string, string][] = [['again', 'Ride again']];
     if (!victory) options.push(['practice', 'Practice this stop in Sandbox']);
     options.push(['home', 'Main menu']);
     const scores = ledger('The whole ride', run.riders.map(r => ({ look: r.build.look, name: r.build.name, tally: scoreOf(run, r.build.id), note: r.boons.map(b => BOONS[b]!.name).join(', ') })));
+    if (firstHome) scores.append(h('p', { class: 'album-new' },
+      h('b', {}, 'New story · ', TITLES[passenger.id]), ' with ', PASSENGERS[passenger.id].name,
+      '. Choose a travelling companion on Any train or Express.'));
+    if (added.length) scores.append(h('p', { class: 'album-new' }, h('b', {}, 'New in Lost Property'), ' · ', added.map(id => BOONS[id]!.name).join(', ')));
     for (;;) {
       const next = await this.ask(heading, note, options, scores);
       if (next === 'again') return this.line(trainOf(run));
@@ -693,7 +744,7 @@ export class App {
   /** Each chapter's first scene arrives under its title. */
   private titled(chapter: Chapter, d: Director): Director {
     return {
-      ...d, scene: (id, time, alone) => this.curtain(chapter.place, chapter.title, () => d.scene(id, time, alone)),
+      ...d, scene: (id, time, arrival) => this.curtain(chapter.place, chapter.title, () => d.scene(id, time, arrival)),
     };
   }
 
@@ -701,11 +752,11 @@ export class App {
   private pickedUp(chapter: Chapter, d: Director): Director {
     this.picks = [];
     this.reply = '';
+    this.history = [];
     const replay = journaled(this.titled(chapter, d), save.trail.entries, {
       hero: (id) => this.heroes.find((c) => c.id === id) ?? toCreature(this.world!.party().find((b) => b.id === id) ?? this.world!.you),
       invalidated: () => { delete save.fights.story; persist(); },
       spots: () => this.heroes.map(c => ({ ...c.pos })),
-      openChest: at => this.stage.openChest(at),
       wrote: async () => {
         const { entries } = save.trail, e = entries.at(-1)!;
         if (e.k === 'fight') delete save.fights.story;
@@ -716,12 +767,28 @@ export class App {
         }
         await pending;
       },
-      restore: ({ id, time, alone, at, foes, crowd, opened }: Staged) => this.curtain(chapter.place, chapter.title, async () => {
+      restore: ({ id, time, arrival, at, foes, crowd, opened, spots, exitOpen, signals, departures, moved, objects }: Staged) => this.curtain(chapter.place, chapter.title, async () => {
         this.world!.hear();
-        await d.scene(id, time, alone);
-        for (const p of opened ?? []) this.stage.openChest(p);
-        if (crowd) await d.crowd(crowd);
+        await d.scene(id, time, arrival);
+        for (const p of opened ?? []) await this.stage.lid(p, true, false);
+        if (exitOpen) await this.stage.openExit(false);
+        for (const [item, visible] of objects ?? []) {
+          if (item === 'train-doors') await this.stage.trainDoors(visible, false);
+          else this.stage.showObject(item, visible);
+        }
+        if (signals) this.stage.showSignals(signals);
+        if (departures) this.stage.departures(...departures);
         at?.forEach((p, i) => { const c = this.heroes[i]; if (c) { c.pos = p; this.stage.place(c.id, p); } });
+        for (const [who, pos] of moved ?? []) {
+          const hero = this.heroes.find(c => c.id === who);
+          if (hero) { hero.pos = pos; this.stage.place(who, pos); }
+        }
+        for (const s of spots ?? []) {
+          if (!s.look || this.heroes.some(c => c.id === s.id)) continue;
+          await this.stage.addFigure(s.id, s.look, s.at, s.facing ?? this.heroes[0]!.pos);
+          this.figures.set(s.id, { at: s.at, look: s.look });
+        }
+        if (crowd) await d.crowd(crowd);
         if (at) this.stage.lookAtUnit(this.heroes[0]!.id);
         if (foes) await d.meet(foes);
       }),
@@ -731,12 +798,16 @@ export class App {
       ...replay,
       choose: async (who, line, choices) => {
         const r = await replay.choose(who, line, choices);
-        this.picks = [...this.picks, choices.find((c) => c.id === r.id)!.text].slice(-5);
+        const chosen = choices.find(c => c.id === r.id)!.text;
+        this.picks = [...this.picks, chosen].slice(-5);
+        const check = r.by ? r.by.name + (r.passed ? ' succeeded.' : ' failed.') : undefined;
+        this.history.push({ speaker: who?.name, lines: [line], chosen, check });
         this.reply = '';
         return r;
       },
       say: async (who, ...lines) => {
         await replay.say(who, ...lines);
+        this.history.push({ speaker: who?.name, lines });
         this.reply = lines.at(-1) ?? '';
       },
     };
@@ -753,34 +824,107 @@ export class App {
     let note: string | undefined;
     const noted = () => { const n = note; note = undefined; return n; };
     const over = (box: (done: () => void) => HTMLElement) => new Promise<void>((done) => { const el = box(() => { el.remove(); done(); }); this.screen.append(el); });
-    const exit = () => this.offerExit('Leave story', () => this.quit?.(), h('button', { onclick: () => void over((done) => reckoning(this.world!, done, {
-      choice: this.picks.at(-1), reply: this.dialogue.said || this.reply, lead: STORY.find((c) => c.id === save.chapter)?.lead?.(this.world!),
-    })) }, 'The story so far'));
+    const recap = (done: () => void) => {
+      const chapter = STORY.find(c => c.id === save.chapter);
+      return reckoning(this.world!, done, {
+        chapter: chapter?.title, lead: chapter?.lead?.(this.world!, this.scene.id, !!this.walk),
+        choice: this.picks.at(-1), reply: this.dialogue.said || this.reply,
+        history: this.dialogue.earlier ? [...this.history, this.dialogue.earlier] : this.history,
+      });
+    };
+    const exit = () => this.offerExit('Leave story', () => this.quit?.(), h('button', { onclick: () => void over(recap) }, 'The story so far'), h('button', { class: 'open-pack', title: 'Inventory and character sheets', onclick: () => void over(done => pack(this.world!, done, following ? null : () => {
+      // A chapter replays from its starting snapshot. Only the assignment travels back,
+      // never the items earned later in the chapter.
+      if (save.trail.tale) save.trail.tale.equipped = { ...this.world!.tale.equipped };
+      void persist();
+    })) }, 'Pack'));
+    const findSpeaker = (who: Speaker) => this.heroes.find(c => c.name === who.name)?.id
+        ?? this.met.find(c => c.name === who.name)?.id
+        ?? MATES.find(id => this.figures.has(id) && buildOf(id).name === who.name)
+        ?? [...this.figures].find(([, f]) => f.name === who.name || f.look === who.look)?.[0]
+        ?? this.fought?.e.creatures.find(c => !isHero(c) && alive(c) && c.name === who.name)?.id;
+    const focusSpeaker = (who: (Speaker & { to?: Speaker }) | null) => {
+      this.stage.clearSpeaker();
+      if (!who) return;
+      const id = findSpeaker(who);
+      const listener = who.to && findSpeaker(who.to);
+      if (id) this.stage.converse(id, listener ?? this.heroes[0]?.id ?? id, who.name);
+    };
     const mine: Director = {
-      scene: async (id, time, alone) => { await orLeave(this.load(id, time)); const all = this.crew().map(rider); await orLeave(this.enter(alone ? all.slice(0, 1) : all)); this.stage.lookAtUnit(this.heroes[0]!.id); exit(); },
-      say: async (who, ...lines) => { await orLeave(this.dialogue.say(who, lines, noted(), this.world!.hear())); },
-      choose: async (who, line, choices) => { const picking = this.dialogue.choose(who, line, choices, this.heroes, noted(), this.world!.hear()); this.leaning(); const r = await orLeave(picking); note = this.rolled = r.note; return r.chosen; },
+      scene: async (id, time, arrival = 'party') => {
+        await orLeave(this.load(id, time));
+        if (arrival !== 'none') {
+          const all = this.crew().map(rider);
+          await orLeave(this.enter(arrival === 'solo' ? all.slice(0, 1) : all));
+          this.stage.lookAtUnit(this.heroes[0]!.id);
+        }
+        exit();
+      },
+      say: async (who, ...lines) => { focusSpeaker(who); await orLeave(this.dialogue.say(who, lines, noted(), this.world!.hear())).finally(() => this.stage.clearSpeaker()); },
+      choose: async (who, line, choices) => { focusSpeaker(who); const picking = this.dialogue.choose(who, line, choices, this.heroes, noted(), this.world!.hear()); this.leaning(); const r = await orLeave(picking).finally(() => this.stage.clearSpeaker()); note = this.rolled = r.note; return r.chosen; },
       gather: () => orLeave(this.gather()),
       grow: async () => { let picks: Record<string, string> = {}; await orLeave(over((done) => growth(this.world!, (chosen) => { picks = chosen; done(); }))); return picks; },
       muster: async () => { let selection: Muster = { who: [] }; await orLeave(over((done) => muster(this.world!, (chosen) => { selection = chosen; done(); }))); return selection; },
       roam: async (spots) => {
+        spots = spots.map(s => {
+          const actor = s.actor && this.met.find(c => c.id === s.actor);
+          return actor ? { ...s, at: actor.pos } : s;
+        });
         for (const id of [...this.figures.keys()]) if (!id.startsWith('extra-') && !spots.some((s) => s.id === id && s.look)) { this.stage.removeUnit(id); this.figures.delete(id); }
-        this.walk = new Explore(this.stage, buildGrid(this.scene), this.heroes, [...this.met, ...[...this.figures].filter(([id]) => id.startsWith('extra-')).map(([, pos]) => ({ pos }))]);
+        this.walk = new Explore(this.stage, buildGrid(this.scene), this.heroes, [...this.met, ...[...this.figures].filter(([id]) => id.startsWith('extra-')).map(([, f]) => ({ pos: f.at }))]);
         const heard = [noted(), ...this.world!.hear()].flatMap((x) => x ?? []), word = h('ul', { class: 'news word', role: 'status' }, heard.map((x) => h('li', {}, x)));
         if (heard.length) this.screen.append(word);
         this.spots = spots;
         if (this.table) this.seated();
         const walking = this.walk.roam(spots);
-        for (const s of spots) if (s.look) this.figures.set(s.id, s.at);
+        for (const s of spots) if (s.look) this.figures.set(s.id, { at: s.at, look: s.look });
         const id = await orLeave(walking);
         word.remove();
         this.walk = null;
         if (id === null) throw new Left();
         return id;
       },
+      walk: async (who, through) => {
+        const lead = this.heroes.find(c => c.id === who);
+        if (!lead) return;
+        const others = [...this.met, ...[...this.figures.values()].map(f => ({ pos: f.at }))];
+        const walkers = [lead, ...this.heroes.filter(c => c !== lead)];
+        await orLeave(new Explore(this.stage, buildGrid(this.scene), walkers, others).follow(through));
+      },
+      showObject: async (item, visible, animate = true) => {
+        if (animate && item === 'train-cars') {
+          await orLeave(this.stage.moveTrain(visible));
+        } else if (item === 'train-doors') {
+          this.sound.play('doors');
+          await orLeave(this.stage.trainDoors(visible, animate));
+        } else this.stage.showObject(item, visible);
+      },
+      lid: (at, open) => orLeave(this.stage.lid(at, open, true)),
+      openExit: () => orLeave(this.stage.openExit(true)),
+      chime: async complete => this.sound.chime(complete),
+      signals: async lamps => this.stage.showSignals(lamps),
+      departures: async (name, stops) => this.stage.departures(name, stops),
       crowd: async (people) => {
-        const grid = buildGrid(this.scene), free = (p: Pt) => grid.open(p) && ![...this.heroes, ...this.met].some((c) => c.pos.x === p.x && c.pos.y === p.y);
-        for (const [i, { look, at, facing }] of people.entries()) if (free(at)) { await orLeave(this.stage.addFigure(`extra-${i}`, look, at, facing)); this.figures.set(`extra-${i}`, at); }
+        for (const id of [...this.figures.keys()]) if (id.startsWith('extra-')) {
+          this.stage.removeUnit(id); this.figures.delete(id);
+        }
+        const grid = buildGrid(this.scene);
+        for (const [i, { id: actor, name, look, at, facing, lift }] of people.entries()) {
+          const id = actor ?? `extra-${i}`;
+          if (this.heroes.some(c => c.id === id)) continue;
+          if ([...this.figures.values()].some(f => f.look === look)) continue;
+          if (name && !this.met.length) {
+            const prior = this.fought?.e.creatures.find(c => !isHero(c) && c.name === name);
+            if (prior) this.stage.removeUnit(prior.id);
+          }
+          const free = (p: Pt) => grid.open(p) && ![...this.heroes, ...this.met].some(c => c.pos.x === p.x && c.pos.y === p.y)
+            && ![...this.figures].some(([other, f]) => other !== id && f.at.x === p.x && f.at.y === p.y);
+          const spot = lift || free(at) ? at : (actor || name) && grid.cells.map((_, n) => ({ x: n % grid.w, y: Math.floor(n / grid.w) }))
+            .filter(free).sort((a, b) => Math.hypot(a.x - at.x, a.y - at.y) - Math.hypot(b.x - at.x, b.y - at.y))[0];
+          if (!spot) continue;
+          await orLeave(this.stage.addFigure(id, look, spot, facing, lift));
+          this.figures.set(id, { at: spot, look, ...(name && { name }) });
+        }
       },
       look: async (at, wide) => { this.stage.survey(at, wide); },
       meet: async (cast) => { await orLeave(this.meet(fit(cast, this.heroes.length, this.world!.tale.level))); },
@@ -803,10 +947,15 @@ export class App {
           if (winner === 'party') {
             const { e, plan } = this.fought!, dead = e.creatures.filter((c) => !isHero(c) && c.hp <= 0), named = (c: Creature) => { const x = plan.foes[Number(c.id.slice(4))]!; return x.name ?? x.build?.name; };
             await this.recover(); exit();
-            return { falls, defeated: dead.filter(c => c.side === 'foe').length, fallen: dead.flatMap((c) => named(c) ?? []), living: dead.filter((c) => c.traits.includes('humanoid') && !isUndead(c)).length };
+            const defeated = dead.filter(c => c.side === 'foe').length;
+            const loot = defeat === 'let-go' ? null : spoils(new SeededRng(plan.seed ^ 0x71c4), this.world!.tale, this.world!.party(), defeated, save.chapter === 'thornwood' || save.chapter === 'crypt');
+            return { falls, defeated, ...(loot && { loot: { ...loot, scene: plan.scene } }), fallen: dead.flatMap((c) => named(c) ?? []), living: dead.filter((c) => c.traits.includes('humanoid') && !isUndead(c)).length };
           }
           falls++;
-          const lighter = eased(foes, goal), next = await this.ask('The party falls', `${this.outcome} Then it’s a little while ago, and you’re on your feet, and nobody else seems to find that strange.`, [['again', 'Try again'], ...(defeat === 'let-go' ? [['yield', 'Let them go alive'] as [string, string]] : []), ...(lighter ? [['ease', 'Try with one fewer foe'] as [string, string]] : []), ...(save.settings.challenge === 'easy' ? [] : [['gentle', 'Play on Gentle'] as [string, string]]), ['leave', 'Main menu']], this.scorecard());
+          const again = defeat === 'let-go'
+            ? 'Time slips back to the first blow. You can let your companions walk away alive and continue without them.'
+            : 'Then it’s a little while ago, and you’re on your feet, and nobody else seems to find that strange.';
+          const lighter = eased(foes, goal), next = await this.ask('The party falls', `${this.outcome} ${again}`, [['again', 'Try again'], ...(defeat === 'let-go' ? [['yield', 'Let them go alive'] as [string, string]] : []), ...(lighter ? [['ease', 'Try with one fewer foe'] as [string, string]] : []), ...(save.settings.challenge === 'easy' ? [] : [['gentle', 'Play on Gentle'] as [string, string]]), ['leave', 'Main menu']], this.scorecard());
           delete save.fights.story; persist();
           if (next === 'leave') throw new Left();
           if (next === 'yield') {
@@ -832,10 +981,11 @@ export class App {
     return {
       ...mine,
       choose: async (who, line, choices) => {
+        focusSpeaker(who);
         this.dialogue.follow(who, line, choices, this.heroes, noted(), this.world!.hear(), table.lead, lean);
         this.leaning();
         const { e, note: roll } = await beat('choose');
-        await orLeave(this.dialogue.settle(e.id));
+        await orLeave(this.dialogue.settle(e.id)).finally(() => this.stage.clearSpeaker());
         note = roll;
         return { id: e.id, ...(e.passed === undefined ? {} : { passed: e.passed, by: this.heroes.find((c) => c.id === e.by)! }) };
       },

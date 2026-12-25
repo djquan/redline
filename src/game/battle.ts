@@ -145,7 +145,9 @@ export class Battle {
     for (const id of [...stage.units.keys()]) if (!here.has(id) && id !== BUSKER.id) stage.removeUnit(id);
     if (pitch && !stage.units.has(BUSKER.id)) await stage.addFigure(BUSKER.id, BUSKER.look, pitch, this.e.creatures[0]!.pos);
     for (const c of this.e.creatures) { this.tallies.set(c.id, blank()); if (!stage.units.has(c.id)) await stage.addUnit(c); }
-    if (this.e.goal.kind === 'leader') stage.crown(this.e.goal.id, this.e.get(this.e.goal.id).name);
+    const { goal } = this.e;
+    const marked = goal.kind === 'leader' ? goal.id : goal.kind === 'hold' && goal.guard;
+    if (marked) stage.crown(marked, this.e.get(marked).name);
     stage.showSignals(this.e.signals);
     const { seats } = this;
     hud.begin(this.e, seats ? id => {

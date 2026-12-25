@@ -4,7 +4,10 @@ import type { Browser, Page } from '@playwright/test';
 import { relay } from '../../server/relay';
 import { expect, open, openStory, playFight, tale, test } from './play';
 
-const slow = { timeout: 60_000 };
+// Two WebGL scenes share one GPU on the runner. A friend can wait through several whole turns.
+const viewport = { width: 1080, height: 720 };
+test.use({ viewport });
+const slow = { timeout: 120_000 };
 /** The host has a story going and a table open, and a friend has sat down at it. */
 async function sitDown(host: Page, browser: Browser, chapter: string, mates: Parameters<typeof tale>[0] = ['maren', 'brannoch', 'pip'], shape?: Parameters<typeof tale>[1]) {
   await openStory(host, chapter, tale(mates, shape));
@@ -13,7 +16,7 @@ async function sitDown(host: Page, browser: Browser, chapter: string, mates: Par
   await host.getByLabel('Your name').fill('Ann');
   await host.getByRole('button', { name: 'Open a table' }).click();
   const code = await host.locator('.code').innerText(), errors: string[] = [];
-  const friend = await (await browser.newContext()).newPage();
+  const friend = await (await browser.newContext({ viewport })).newPage();
   friend.on('pageerror', (e) => errors.push(e.message));
   await open(friend, 9);
   await friend.goto(`/?join=${code}`);
@@ -57,7 +60,7 @@ test('a friend follows the story, says what they’d do, and plays half the figh
   await Promise.all([pages(host, fighting(host)), pages(friend, fighting(friend))]);
   await Promise.all([watch(host), watch(friend)]);
   await expect(host.locator('.company')).toBeHidden();
-  await Promise.all([playFight(host), playFight(friend)]);
+  await Promise.all([host, friend].map(page => playFight(page, 400, slow.timeout)));
   const [a, b] = [await ended(host), await ended(friend)];
   expect(a.answers.length).toBeGreaterThan(4);
   expect(b).toEqual(a);
@@ -98,9 +101,9 @@ test('if a friend leaves mid-turn the host takes over, and they can come straigh
 });
 
 test('the third player keeps their heroes while a friend is away, and a missing host pauses all decisions', async ({ page: host, browser }) => {
-  test.setTimeout(150_000);
+  test.setTimeout(300_000);
   const { friend, code, errors } = await sitDown(host, browser, 'crypt');
-  const third = await browser.newPage();
+  const third = await browser.newPage({ viewport });
   try {
     await open(third);
     await third.goto('/?join=' + code);
@@ -160,6 +163,7 @@ test('if the relay restarts, everybody at the table is told', async ({ browser, 
 });
 
 test('sitting at somebody’s table leaves your own story where it was', async ({ page: host, browser }) => {
+  test.setTimeout(240_000);
   const { friend } = await sitDown(host, browser, 'siding', ['maren', 'pip']);
   await pages(friend, async () => (await friend.locator('.dialogue:visible .next').count()) > 0);
   await friend.getByRole('button', { name: 'Leave story' }).click();
@@ -310,7 +314,7 @@ test('after a closed table, a returning host gets the chapter and keeps their la
   await page.goto('/?seed=7');
   expect((await closed).status()).toBe(404);
   const notice = page.getByRole('status');
-  await expect(notice).toContainText('closed');
+  await expect(notice).toContainText('closed', slow);
   await expect(notice).toContainText('last saved move');
   await expect(notice).toContainText('Doors Opening');
   expect(await page.evaluate(() => sessionStorage.getItem('redline.table'))).toBeNull();

@@ -2,22 +2,24 @@ import { BOONS } from '../rules/boons';
 import type { Cast } from '../rules/monster';
 import type { Hotspot } from '../game/explore';
 import type { Chapter, Director } from './director';
-import { DREG, HOB, VANE, VELL, VOICE, as, battle, chorus, only, recruit } from './people';
+import { DREG, EDE, HOB, NETTLE, VANE, VELL, VOICE, VOLUNTEERS, as, battle, chorus, only, recruit, spoken } from './people';
 import { type Mate, type World, firstName } from './world';
 
 /** The Conductor comes first, because he is the one to stop. */
 const CONGREGATION: Cast[] = [{ id: 'rift-adept', name: VELL.name, look: VELL.look }, { id: 'cultist' }, { id: 'skeleton-guard' }, { id: 'skeleton-guard', round: 2 }];
 /** What the old road sends when somebody tries to use it without paying. */
 const COLLECTORS: Cast[] = [{ id: 'skeletal-champion' }, { id: 'rift-adept', name: VELL.name, look: VELL.look, guest: true }, { id: 'skeleton-guard' }, { id: 'skeleton-guard', round: 2 }, { id: 'skeleton-guard', round: 3 }];
-const COUSINS: Cast[] = [{ id: 'goblin-warrior', name: DREG.name }, { id: 'wolf' }, { id: 'goblin-warrior', name: 'Nettle' }];
+const COUSINS: Cast[] = [{ id: 'goblin-warrior', name: DREG.name }, { id: 'wolf' }, { id: 'goblin-warrior', ...NETTLE }];
 const RISEN: Cast[] = [{ id: 'skeleton-guard' }, { id: 'zombie-shambler' }, { id: 'skeleton-guard' }, { id: 'zombie-shambler', round: 2 }];
 
-const BAR: Partial<Record<Mate, Hotspot>> = {
+const HOST = { id: 'hob', label: HOB.name, at: { x: 9, y: 1 }, look: HOB.look, facing: { x: 9, y: 6 } };
+const WARDEN = { id: 'vane', label: VANE.name, at: { x: 15, y: 5 }, look: VANE.look, facing: { x: 5, y: 9 } };
+const BAR = {
   maren: { id: 'maren', label: 'A soldier drinking alone', at: { x: 11, y: 6 }, look: as('maren').look, facing: { x: 9, y: 6 } },
   brannoch: { id: 'brannoch', label: 'A dwarf by the fire', at: { x: 2, y: 5 }, look: as('brannoch').look, facing: { x: 0, y: 5 } },
   grukka: { id: 'grukka', label: 'An orc watching the door', at: { x: 17, y: 11 }, look: as('grukka').look, facing: { x: 4, y: 9 } },
   pip: { id: 'pip', label: 'Somebody under a table', at: { x: 10, y: 11 }, look: as('pip').look, facing: { x: 5, y: 9 } },
-};
+} as const satisfies Partial<Record<Mate, Hotspot>>;
 
 const ASIDES: Partial<Record<Mate, (d: Director, w: World) => Promise<void>>> = {
   async maren(d, w) {
@@ -89,6 +91,8 @@ export const TOLLGATE: Chapter[] = [
     lead: (w) => w.has('briefed') ? 'Take the north road when you’re ready to leave.' : 'Ask Warden Vane about the notice on the door.',
     async play(d, w) {
       await d.scene('tavern');
+      const patrons = () => Object.values(BAR).filter(p => w.bond(p.id).standing === 'unmet');
+      await d.crowd([HOST, WARDEN, ...patrons()]);
       await d.say(null, 'The Copper Kettle, an hour past closing. Nobody has gone home, because going home means walking past the north road.', 'You’ve been in Tollgate three nights. You couldn’t say what you did with the first two.', 'You came in for the notice on the door. It says WORK, and under that, in different handwriting, PLEASE.');
       if (w.tale.letter) {
         await d.say(HOB, `That envelope you’re carrying. It says “${w.tale.letter.to}” on the front and “if undelivered, try the taxi” on the back. I’ve looked it up. It’s a sort of carriage.`);
@@ -97,8 +101,11 @@ export const TOLLGATE: Chapter[] = [
       const talked = new Set<string>();
       for (;;) {
         const briefed = w.has('briefed');
-        const people = (Object.keys(BAR) as Mate[]).filter((m) => w.bond(m).standing === 'unmet').map((m) => ({ ...BAR[m]!, done: talked.has(m) }));
-        const spot = await d.roam([{ id: 'hob', label: HOB.name, at: { x: 9, y: 1 }, look: HOB.look, facing: { x: 9, y: 6 } }, { id: 'vane', label: VANE.name, ...(!briefed && { purpose: 'lead' as const }), at: { x: 15, y: 5 }, look: VANE.look, facing: { x: 5, y: 9 } }, ...people, ...(briefed ? [{ id: 'road', label: 'Take the north road', purpose: 'exit' as const, at: { x: 18, y: 3 } }] : [])]);
+        const people = patrons().map(p => ({ ...p, done: talked.has(p.id) }));
+        const spot = await d.roam([
+          HOST, { ...WARDEN, ...(!briefed && { purpose: 'lead' as const }) }, ...people,
+          ...(briefed ? [{ id: 'road', label: 'Take the north road', purpose: 'exit' as const, at: { x: 18, y: 3 } }] : []),
+        ]);
         if (ASIDES[spot as Mate]) { talked.add(spot); await ASIDES[spot as Mate]!(d, w); await d.gather(); continue; }
         if (spot === 'road') {
           if (w.beside.length) return;
@@ -130,12 +137,18 @@ export const TOLLGATE: Chapter[] = [
   },
   {
     id: 'thornwood', title: 'Thornwood Ruin', place: 'The north road',
+    lead: w => !w.has('phone') ? 'Find out who’s ringing the bell at Thornwood.'
+      : w.has('thornwood-chest') ? 'Take the stairs under the arch.'
+      : 'Check the chest beside the barrel before you take the stairs under the arch.',
     async play(d, w) {
       const fizz = as('fizzwick');
       await d.scene('ruin', 'dusk');
       await d.say(null, 'The watchpost has been a ruin longer than it was a watchpost. A bell hangs in the last arch. As Vane said, there’s no rope.');
+      const byBox = () => d.crowd([{ id: 'fizzwick', look: fizz.look, at: { x: 14, y: 9 }, facing: { x: 13, y: 6 } }]);
+      await byBox();
       await d.meet(COUSINS);
-      await d.say(null, 'Goblins, by the far wall, arguing over something that glows. One in a much better coat than the others is standing on a box, losing.');
+      await d.look({ x: 14.5, y: 8.5 }, 1.15);
+      await d.say(null, 'Goblins, by the far wall, arguing over something that glows. The one in the good coat is waving his arms beside a crate. He’s losing.');
       await d.say(fizz, 'It’s not a demon! It’s not an egg! Dreg, take it OUT of your mouth!');
       await chorus(d, w, { pip: 'Oh no. Oh, I know him. Is there a way to do this where he doesn’t see me?', maren: 'Three and a wolf. They haven’t looked up once.', brannoch: 'That’s a family argument, that is. I’d know one anywhere.', grukka: 'They’ve been here a month. That’s a cook fire, not a war camp.' });
       const c = await d.choose(null, 'They haven’t seen you yet.', [
@@ -157,11 +170,12 @@ export const TOLLGATE: Chapter[] = [
           await d.say(fizz, 'That was wonderful. The pause before “for you”! Who writes your material?');
         }
         await d.say(null, 'Over your heads, with no rope and no wind, the bell swings. Once.', 'Something on the stair under the arch answers it. Several things.');
-        const cousins: Cast[] = friends ? [{ id: 'goblin-warrior', name: DREG.name, guest: true }, { id: 'goblin-warrior', name: 'Nettle', guest: true }] : [];
+        const cousins: Cast[] = friends ? [{ id: 'goblin-warrior', name: DREG.name, guest: true }, { id: 'goblin-warrior', ...NETTLE, guest: true }] : [];
         const risen = [RISEN[0]!, ...cousins, ...RISEN.slice(1)];
         await d.meet(risen);
         if (friends) await d.say(DREG, 'They come up every night! Every night we hit them and every night there’s more! This is OUR stairs!');
         await battle(d, w, risen);
+        await byBox();
         if (w.dead('dreg') || w.dead('nettle')) { await d.say(null, 'The goblins stand around the one who didn’t get up. Nobody makes a speech. Somebody takes the good boots, crying, because that’s how it’s done.'); w.did('A goblin died at Thornwood, on your side.'); } else if (friends) w.did('You fought beside the Thornwood goblins, and all of them lived.');
         else w.did('You talked the Thornwood goblins off their own hill.');
         await d.say(fizz, 'Fizzwick. Fizzwick the Loud. You’ll have heard of me, or heard me. I’m coming with you, because whatever that is, it has verses.');
@@ -170,6 +184,7 @@ export const TOLLGATE: Chapter[] = [
       } else {
         await d.say(null, c.passed === false ? 'They consider it. Then they consider how many of you there are, and reach for their knives.' : 'You’re halfway across the grass before the wolf’s ears go up.');
         const { fallen } = await battle(d, w, COUSINS);
+        await byBox();
         w.flag('clan-slain'); w.did('You cut down the goblins camped at Thornwood.'); w.judged({ brannoch: -1, pip: -1, ...(c.id === 'fight' ? { maren: -1 } : {}) });
         await d.say(null, 'The one in the good coat comes out from under the box. He looks at the grass. He puts his hands up. He doesn’t run.');
         await d.say(fizz, fallen.includes(DREG.name) ? 'That’s my cousin Dreg. He thought it was an egg.' : 'Well, some of them got away. You’ll want to know that. I certainly do.');
@@ -193,23 +208,30 @@ export const TOLLGATE: Chapter[] = [
       await d.say(null, 'Under the arch, the stair goes down. Warm air comes up it, and a sound like a very large animal clearing its throat.');
       await d.gather();
       const down: Hotspot = { id: 'down', label: 'Go down', purpose: 'exit', at: { x: 10, y: 9 } };
-      const chest: Hotspot = { id: 'chest', label: 'Open chest', chest: true, at: { x: 10, y: 5 } };
+      const chest: Hotspot = { id: 'chest', label: 'Open chest', at: { x: 10, y: 5 } };
       if (await d.roam([down, chest]) === 'chest') {
+        await d.lid(chest.at, true);
         w.flag('thornwood-chest');
-        const boots = BOONS.boots!;
+        const boots = BOONS.boots!, extra = w.openChest();
         w.find(w.you.id, 'boots', boots.name);
-        w.did(`You found ${boots.name} in the Thornwood chest.`);
-        await d.say(null, `A pair of boots, still warm. There’s a note tucked in the left one. “If the bell rings twice, run.” You lace them up. ${boots.text}`);
+        w.did(`You found ${boots.name}${extra ? ` and ${extra.name}` : ''} in the Thornwood chest.`);
+        await d.say(null, `A pair of boots, still warm. There’s a note tucked in the left one. “If the bell rings twice, run.” You lace them up. ${boots.text}${extra ? ` Under the lining you find ${extra.name}. ${extra.text}` : ''}`);
         await d.roam([down]);
       }
     },
   },
   {
     id: 'crypt', title: 'Doors Opening', place: 'Beneath Thornwood',
+    lead: w => !w.ours('ilyrene') ? 'The Conductor is the man in the red hood by the altar. Find out what he’s doing with those names.'
+      : w.has('claim-slip') ? 'Go through the opening in the wall.' : 'There’s a fare chest to the left of the open doors.',
     async play(d, w) {
       const ily = as('ilyrene');
       await d.scene('crypt');
+      const stairs = { id: 'ilyrene', look: ily.look, at: { x: 10, y: 10 }, facing: { x: 11, y: 4 } };
+      const byStairs = () => d.crowd([stairs]);
+      await byStairs();
       await d.meet(CONGREGATION);
+      await d.look({ x: 11, y: 7.5 }, 1.35);
       await d.say(null, 'The bell rings overhead. “Osric Vell,” whispers an elf beside you. “Red hood, by the altar. He calls himself the Conductor now.” He reads a name from a folded sheet. A skeleton stands up.');
       await d.say(VELL, '“Glenmont. Wheaton. Forest Glen.” Say them back to me. The names are the road, and the road is nearly here.');
       await d.say(null, 'The elf tips back a very good hat and shows you a page of tally marks. “There’s a train full of trapped souls. He thinks they’ll go free when every seat is taken. Each time someone dies here, that’s one more seat filled.”');
@@ -219,7 +241,7 @@ export const TOLLGATE: Chapter[] = [
         const c = await d.choose(VELL, heard ? 'You have heard it, and you are still standing there. Most people sit down.' : 'Ah. Passengers.', [
           ...only(!heard, { id: 'ask', text: 'Why are you trying to fill this train?' }),
           ...only(!map, { id: 'what', text: 'What is on that sheet?', check: { skill: 'occultism', dc: 15 } }),
-          ...only(heard, { id: 'help', text: 'Nineteen for forty-one thousand. Then let’s finish it.', why: 'Take up his cause' }),
+          ...only(heard, { id: 'help', text: `${spoken(w.seats)} lives to free forty-one thousand. I’ll help you fill the train.`, why: 'Take up his cause' }),
           ...only(heard, { id: 'stop', text: 'Put the sheet down. There has to be another way to stop a train.', check: { skill: 'diplomacy', dc: map ? 13 : 16 } }),
           ...only(w.has('vane-truth'), { id: 'doors', text: '“Doors closing.”', why: 'Something Vane told you' }),
           { id: 'fight', text: heard ? 'You don’t get to choose who dies for it.' : 'Attack the Conductor before he can read another name.', tone: 'blood' },
@@ -227,9 +249,9 @@ export const TOLLGATE: Chapter[] = [
         if (c.id === 'ask') {
           heard = true; w.flag('seats');
           await d.say(VELL, 'Arithmetic. My name is Osric Vell. I was Dean of Correspondences, before I went looking for something to be right about.', 'Everyone who dies has to cross over. Your world built a road for it. Another world, in good faith, dug a tunnel through the same place and ran a train down it.');
-          await d.say(VELL, 'The dead got on. They’ve been going round for ninety years. They’re awake. There are forty-one thousand of them, and they are standing.', 'It lets everyone off at the end of the line, and it only goes to the end of the line when it’s full. There are nineteen empty seats.');
+          await d.say(VELL, 'The dead got on. They’ve been going round for ninety years. They’re awake. There are forty-one thousand of them, and they are standing.', `It lets everyone off at the end of the line. It only goes there when it’s full. ${w.tale.aboard ? `This morning there were nineteen empty seats. Now there are ${spoken(w.seats).toLowerCase()}.` : 'There are nineteen empty seats.'} Every time someone dies near the line, they take a seat.`);
           await d.say(ily, 'I’ve checked it. I’d love to tell you he’s dropped a decimal. He hasn’t.');
-          await chorus(d, w, { brannoch: 'Awake? All that time? Is everyone who... is it everybody who died near here?', maren: 'Nineteen people. Say people, when you say it.', grukka: 'Depends which nineteen.', pip: 'I don’t like that it makes sense. Can somebody make it stop making sense?' }, 3);
+          await chorus(d, w, { brannoch: 'Awake? All that time? Is everyone who... is it everybody who died near here?', maren: `${spoken(w.seats)} people. Say people, when you say it.`, grukka: `Depends which ${spoken(w.seats).toLowerCase()}.`, pip: 'I don’t like that it makes sense. Can somebody make it stop making sense?' }, 3);
           continue;
         }
         if (c.id === 'what') {
@@ -244,16 +266,29 @@ export const TOLLGATE: Chapter[] = [
           if (joined) {
             w.flag('cause'); w.judged({ maren: -2, pip: -2, brannoch: 1 });
             await d.say(VELL, 'You’d be surprised how few people get to the end of the sum.', 'Three of mine have already said yes. They asked to go first. They only wanted somebody to read them out who wasn’t me.');
-            const read = await d.choose(null, 'They’ve pushed their hoods back. An old man with a cough that’s nearly done with him. Two sisters holding hands. They look like people waiting for a coach.', [
-              { id: 'read', text: 'Ask them their names, and read them.', tone: 'blood' }, { id: 'not', text: 'Not them. Not because they’re willing.' },
+            await d.crowd([stairs, ...VOLUNTEERS.map((person, i) => ({
+              ...person, id: 'extra-' + person.name, at: { x: 10 + i, y: 2 }, facing: { x: 10, y: 10 },
+            }))]);
+            await d.look({ x: 11.5, y: 2.5 }, 0.68);
+            await d.say(EDE, 'That’s Tomas. He can’t get a word out for the cough. I’m Ede. This is Lisbet, my sister.', 'Will you read ours together? She’s never gone anywhere without me.');
+            await d.look({ x: 11.5, y: 2.5 }, 0.68);
+            const read = await d.choose(null, 'The three of them wait by the altar. If you read their names from the sheet, they’ll die here and take three seats on the train.', [
+              { id: 'read', text: 'Read the names. Keep the sisters together.', tone: 'blood' }, { id: 'not', text: 'Put the sheet down. Send all three upstairs alive.' },
             ]);
             if (read.id === 'read') {
-              w.board(3); w.did('You read three names under Thornwood, because they asked you to.');
-              await d.say(null, 'Tomas. Ede. Lisbet. You say them the way you’d want yours said. They sit down one after another against the altar, and the old man stops coughing.');
+              w.board(3); w.flag('names-read'); w.did('You read three names under Thornwood, because they asked you to.');
+              await d.say(null, 'Tomas. Ede and Lisbet. You say them the way you’d want yours said. The old man stops coughing.');
+              await byStairs();
+              await d.say(null, 'The sheet is three names shorter. There’s nobody left by the altar.');
               await d.say(VOICE, 'Thank you for riding. Please take a seat.');
               await d.say(null, 'It’s a woman’s voice, pleasant, from slightly above you. Vell is watching your face.');
               await d.say(VELL, 'You heard that. Didn’t you. I never have.');
-            } else await d.say(VELL, 'Then you’ll have to choose, instead of being offered. That’s harder. You’ll see.');
+            } else {
+              w.flag('names-spared'); w.did('You sent Tomas, Ede and Lisbet back up the stairs alive.');
+              await d.say(null, 'Lisbet takes the old man’s arm. Halfway up the stairs the three of them stop for him to catch his breath.');
+              await byStairs();
+              await d.say(VELL, 'Then you’ll have to choose, instead of being offered. That’s harder. You’ll see.');
+            }
           } else {
             w.regard('ilyrene', 1); w.judged({ maren: 1, brannoch: 1, pip: 1 }); w.did('You talked the Conductor down.');
             await d.say(VELL, 'Another way. I looked for one for nine years.', 'Very well. I’ll stop reading. I’d ask you to remember that they’re still standing.');
@@ -261,6 +296,7 @@ export const TOLLGATE: Chapter[] = [
           await d.say(null, 'He folds the sheet. The wall behind the altar goes on opening anyway, slowly, like something that has already been paid for.', 'What comes through first is old, and armored, and wants to see your fare.');
           await d.meet(COLLECTORS);
           await battle(d, w, COLLECTORS);
+          await byStairs();
           if (w.dead('vell')) { await d.say(null, 'Vell is sitting against the altar with his hands open. “Farragut North,” he says, quite clearly, like a man reading the sign out of a window. Then he isn’t reading anything.'); w.did('Osric Vell died at your side.'); }
           else await d.say(VELL, 'I’ll go on ahead. There’s a place between the stops where one can sit down. You’ll need it.');
           break;
@@ -271,19 +307,36 @@ export const TOLLGATE: Chapter[] = [
         await d.say(VELL, 'Stand clear, please.');
         await d.say(null, 'The Conductor raises his voice. The skeletons draw their swords. “Get the man in the red hood!” the elf calls. “When he stops reading, they stop moving. Mind the lamp oil!”');
         await battle(d, w, shaken ? CONGREGATION.slice(0, -1) : CONGREGATION, { kind: 'leader', id: 'foe-0' }, 'oil');
+        await byStairs();
         w.bury('vell'); w.did('You killed the Conductor under Thornwood.');
         await d.say(null, 'The Conductor falls against the altar, and the last name comes out as a breath. “Farragut North.”');
         if (heard) await d.say(ily, 'Osric taught me to read, you know. Well. He taught me to read the hard ones.');
         else {
           w.flag('seats');
           await d.say(null, 'The elf in the good hat steps over him, picks up his notes, and reads them standing. It takes her about a minute. She sits down.');
-          await d.say(ily, 'The dead of two worlds, on one train. Forty-one thousand of them, awake, and it only lets them off when it’s full. There are nineteen empty seats, and anybody who dies near the line takes one. He was trying to fill it.', 'I’ve checked it. I’d love to tell you he dropped a decimal.', 'Osric Vell. He was Dean when I was a student. He taught me to read the hard ones.');
+          await d.say(ily, `The dead of two worlds, on one train. Forty-one thousand of them, awake, and it only lets them off when it’s full. ${spoken(w.seats)} seats left, and anybody who dies near the line takes one. He was trying to fill it.`, 'I’ve checked it. I’d love to tell you he dropped a decimal.', 'Osric Vell. He was Dean when I was a student. He taught me to read the hard ones.');
         }
         break;
       }
+      await d.look({ x: 10.5, y: 0 }, 0.7);
+      await d.chime(false);
+      await d.openExit();
       await d.say(null, 'A chime sounds, two notes, descending. The far wall opens down the middle, exactly like a pair of doors.');
       await d.say(ily, 'Ilyrene Vash. I was expelled for predicting this wall. I’m coming, obviously. I’d like to see their faces, and failing that, I’d like to see where it goes.');
-      await recruit(d, w, 'ilyrene');
+      await recruit(d, w, 'ilyrene', true);
+      const through: Hotspot = { id: 'through', label: 'Through the doors', purpose: 'exit', at: { x: 11, y: 1 } };
+      const fare: Hotspot = { id: 'fare-chest', label: 'Open fare chest', at: { x: 7, y: 1 } };
+      if (await d.roam([fare, through]) === fare.id) {
+        await d.lid(fare.at, true);
+        await d.look({ x: 7.5, y: 1.5 }, 0.62);
+        const extra = w.openChest();
+        w.flag('claim-slip');
+        w.did(`You found a torn claim slip${extra ? ' and ' + extra.name : ''} in the crypt. Look for Drawer W at Lost Property.`);
+        await d.say(null, 'A slip of pink paper catches on the hinge. It’s torn in half. “8:46. LOST PROPERTY. Drawer W.” Someone has gone over the W until the pencil went through.' +
+          (extra ? ` Under the slip you find ${extra.name}. ${extra.text}` : ''));
+        await d.look(fare.at);
+        await d.roam([through]);
+      }
       if (w.mates.length > w.beside.length) await d.say(null, `${w.mates.filter((m) => !w.along(m)).map(firstName).join(' and ')} will catch you up. It’s that kind of wall.`);
     },
   },

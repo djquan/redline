@@ -1,15 +1,15 @@
 import { expect, test } from 'vitest';
 import { outcomeOf, passageOf, settle } from '../../src/game/aboard';
 import { board, clear, departures, entry, give, reboard, rider } from '../../src/game/run';
-import { PASSENGERS, invite, farewell } from '../../src/game/passengers';
+import { PASSENGERS, guests, invite, farewell } from '../../src/game/passengers';
 import { fresh, importSave, parse } from '../../src/game/saved';
 import { BOONS, FINDS } from '../../src/rules/boons';
 import { actionsFor, strikePreview } from '../../src/rules/actions';
 import { PREMADES } from '../../src/rules/premades';
-import { act, arena, foe, hero, LoadedDice } from './harness';
+import { act, arena, autoplay, drive, foe, hero, LoadedDice } from './harness';
 
 const trip = () => board(PREMADES.slice(0, 4), 831);
-for (const id of ['pigeon', 'corner', 'supper'] as const) {
+for (const id of guests) {
   test(`${id} takes the free seat, without drawing new tickets or switching passengers`, () => {
     const run = trip(), tickets = departures(run);
     invite(run, id);
@@ -72,6 +72,33 @@ test('malformed invitations or choices from a future stop cannot enter a save', 
     const raw = JSON.stringify({ ...fresh(), run: { ...trip(), passenger } });
     expect(parse(raw).run).toBeNull();
     expect(() => importSave(raw)).toThrow();
+  }
+});
+
+test('Call Ahead moves one action to the next turn, including when riding alone', () => {
+  for (const solo of [false, true]) {
+    const user = hero('maren'), friend = solo ? user : hero('pip'), wolf = foe('wolf');
+    BOONS.radio!.grant(user);
+    const e = solo ? arena([[user, 3, 5], [wolf, 10, 5]]) : arena([[user, 3, 5], [friend, 12, 5], [wolf, 10, 5]]);
+    const radio = () => actionsFor(e, user).find(a => a.id === 'call-ahead')!;
+    const aim = radio().aim;
+    if (aim.kind !== 'creature') throw Error('Expected a radio call');
+    expect(aim.why(wolf)).toBeTruthy();
+    expect(aim.why(friend)).toBeNull();
+    act(e, user, 'call-ahead', { creatures: [friend.id] });
+    expect(user.turn.actions).toBe(2);
+    expect(radio().blocked).toBeTruthy();
+    expect(aim.why(friend)).toBeTruthy();
+    // Let the recipient act before the wolf or the other hero can end the fight.
+    friend.initiative += 30;
+    let first: number | undefined;
+    const play = autoplay(e);
+    drive(e.run(), ask => {
+      if (ask.kind === 'turn' && ask.id === friend.id) first ??= friend.turn.actions;
+      return play(ask);
+    });
+    expect(first).toBe(4);
+    expect(friend.effects.some(x => x.id === 'encore')).toBe(false);
   }
 });
 

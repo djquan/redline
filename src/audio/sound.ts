@@ -110,6 +110,18 @@ export class Sound {
   setMusic(v: number) { this.loudness = v; if (this.score) this.score.gain.gain.value = v; }
   mood(m: Mood) { if (m === this.mooded) return; this.mooded = m; this.score?.music.mood(m); }
   private kit(varied: boolean) { return this.context && this.master && new Kit(this.context, this.master, varied ? bend() : 1); }
+  /** Fizzwick answers the train on plucked strings. The door signal is still audible with music off. */
+  chime(complete: boolean) {
+    this.play('doors');
+    if (!complete || !this.context || !this.score || !this.loudness) return;
+    const k = new Kit(this.context, this.score.gain);
+    for (const [note, delay, length] of [[587.33, 1.02, 0.82], [880, 1.33, 1.05], [739.99, 1.79, 0.74], [587.33, 2.31, 2.46]] as const) {
+      k.tone(note * 1.008, note, length, 0.45, { delay, type: 'triangle' });
+      k.tone(note * 2.005, note * 2, length * 0.56, 0.14, { delay, attack: 0.003 });
+      k.tone(note / 2, note / 2, length, 0.21, { delay: delay + 0.025, attack: 0.035 });
+    }
+  }
+
   play(name: SoundName) { const k = this.kit(VARIED.has(name)); if (k) SOUNDS[name](k); }
   hit(type: DamageType, crit: boolean) { const k = this.kit(true); if (!k) return; (HITS[type] ?? SOUNDS.thud)(k); if (crit) SOUNDS.crit(k); }
 
