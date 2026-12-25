@@ -304,6 +304,28 @@ function retirementCard(run: Run) {
     }), h('b', {}, ready ? 'Ready to give' : `${ink.length} of ${REQUIRED} signed`)));
 }
 
+/** The platform can be several screens long when a passenger, jobs and the locker are all present. */
+function shortcuts(screen: HTMLElement) {
+  const bar = h('nav', { class: 'platform-links', 'aria-label': 'On this platform' });
+  const link = (target: HTMLElement, name: string, count?: number) => {
+    target.tabIndex = -1;
+    const button = h('button', { onclick: () => {
+      target.focus({ preventScroll: true });
+      if (target === heading) screen.scrollTop = 0;
+      else target.scrollIntoView({ block: 'start' });
+    } }, name, count && h('span', {}, count));
+    bar.append(button);
+  };
+  const heading = screen.querySelector('h1')!;
+  link(heading, 'Platform');
+  const tickets = screen.querySelector<HTMLElement>('.tickets');
+  if (tickets) link(tickets, 'Tickets', tickets.childElementCount);
+  link(screen.querySelector<HTMLElement>('.seats')!, 'Riders');
+  const book = screen.querySelector<HTMLElement>('.logbook');
+  if (book) link(book, 'Logbook');
+  screen.querySelector('header')!.after(bar);
+}
+
 /** The map between fights: where the party is, what shape they're in, and the ways on. */
 export function line(run: Run, a: LineActions): HTMLElement {
   const platform = platformIndex(run);
@@ -314,7 +336,7 @@ export function line(run: Run, a: LineActions): HTMLElement {
   const pairs = found && run.riders.some((r, i) => found.fits(party[i]!) && matchingSet(run.found!, r));
   const flaskOf = (i: number) => { const from = found ? undefined : flaskFor(party, party[i]!); return from && { of: from.name, drink: () => a.drink(i) }; };
   const tries = a.rides.filter((r) => r.daily && r.on === run.day);
-  return h('section', { class: 'screen line-screen' },
+  const screen = h('section', { class: 'screen line-screen' },
     h('header', { class: 'head' }, h('h1', {}, 'Last Train'), h('div', { class: 'row' }, jot(a.note), a.quit && h('button', { onclick: a.quit }, 'Give up'), h('button', { 'data-back': true, onclick: a.back }, 'Menu'))),
     h('ol', { class: 'map' }, STATIONS.map((s, i) => h('li', { class: i < platform ? 'past' : i === platform ? 'here' : '', ...(i === platform ? { 'aria-current': 'step' } : {}) }, s))),
     run.challenge === 'normal' || over(run) ? null : h('p', { class: 'grade' }, `Difficulty: ${CHALLENGES[run.challenge].name}`),
@@ -339,4 +361,6 @@ export function line(run: Run, a: LineActions): HTMLElement {
       run.job?.id === 'mail' && run.job.stops.length < 2 && !outOfTime(run.job, run.cleared) && i === mailTicket(run)))),
     h('div', { class: 'seats' }, run.riders.map((r, i) => seatOf(r, run.last?.[i], found ? { id: run.found!, best: pairs ? !!matchingSet(run.found!, r) && found.fits(party[i]!) : party[i] === fit?.preferred, go: () => a.give(i) } : undefined, flaskOf(i)))),
     a.choose && a.rides.length > 0 && logbook(a));
+  if (!found && (!meeting || a.choose)) shortcuts(screen);
+  return screen;
 }

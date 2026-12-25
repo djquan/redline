@@ -5184,3 +5184,63 @@ test('a long conversation reveals older exchanges a page at a time and can searc
   await expect(log.getByRole('searchbox')).toHaveValue('');
   await expect(rows).toHaveCount(30);
 });
+
+for (const [width, height] of [[344, 600], [751, 390], [933, 620]] as const) {
+  test('jump between Last Train tickets, riders and the logbook without committing to a ride at ' + width, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await open(page, 11, { largeText: true });
+    const run = board(PREMADES.slice(0, 4), 114);
+    run.aboard = null;
+    acceptJob(run, 'mail');
+    for (let n = 0; n < 2; n++) {
+      run.at = mailTicket(run);
+      clear(run, run.riders.map(rider), undefined, { round: 2, healed: 3 });
+      give(run, null);
+      run.aboard = null;
+    }
+    const resume = async () => {
+      await page.reload();
+      await page.getByRole('button', { name: /^Last Train/ }).tap();
+    };
+    await page.evaluate(r => {
+      const key = 'redline.save.v1';
+      localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key)!), run: r }));
+    }, run);
+    await resume();
+    const nav = page.getByRole('navigation', { name: 'On this platform' });
+    const jump = async (name: RegExp, target: string) => {
+      const button = nav.getByRole('button', { name });
+      await button.tap();
+      await expect(page.locator(target)).toBeFocused();
+      await expect(page.locator(target)).toBeInViewport();
+      await expect(button).toBeInViewport({ ratio: 1 });
+      expect(await nav.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+      if (target !== '.line-screen h1') {
+        const end = (await nav.boundingBox())!;
+        expect((await page.locator(target).boundingBox())!.y).toBeGreaterThanOrEqual(end.y + end.height - 1);
+      }
+    };
+    await expect(page.locator('.job-slip')).toContainText('Collect your pay');
+    await expect(nav).toContainText('3');
+    if (width === 344) {
+      expect(await page.locator('.shape').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+      expect(await page.locator('.line-screen .head').evaluate(el => el.clientHeight)).toBeLessThan(65);
+    }
+    await jump(/Tickets/, '.tickets');
+    await expect(page.locator('.tickets > button')).toHaveCount(3);
+    await jump(/Riders/, '.seats');
+    await jump(/Platform/, '.line-screen h1');
+    await expect(page.locator('.job-slip')).toContainText('Collect your pay');
+    const rides = Array.from({ length: 8 }, (_, n) => entry(run, '2026-02-1' + n));
+    await page.evaluate(rides => {
+      const key = 'redline.save.v1';
+      localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key)!), run: null, rides }));
+    }, rides);
+    await resume();
+    await expect(nav.getByRole('button', { name: /Tickets/ })).toHaveCount(0);
+    await jump(/Logbook/, '.logbook');
+    await jump(/Riders/, '.seats');
+    await jump(/Platform/, '.line-screen h1');
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('redline.save.v1')!).run)).toBeNull();
+  });
+}

@@ -96,3 +96,7 @@ The watch whistle is a long way from M Street. At Thornwood, try searching for "
 * After leaving the Kettle alone, reload in the ruins. Check the answer about the chair on a separate ride with Maren. The panel keeps its Close button in reach even at the bottom of a long transcript.
 * A full campaign saved all thirteen chapters. After the ending, search for the Copper Kettle in Dead Letters. Only choosing a new hero clears the transcript. Saves from older builds start with the chapter in progress.
 * A guest should be able to find the question about the trip after leaving camp. Check the guest’s own save for stray dialogue from the table. The campaign, multiplayer and save suite passed all 61 browser cases. Five targeted phone checks covered filtering, long lists, reloads and starting again.
+
+## Getting to a ticket
+
+On a 1280 × 720 screen at Union Station, Rosa, the job pay and the retirement card filled the screen before the first ticket. The shortcuts now take the player from the platform to the tickets and riders and back. They also reach the logbook before boarding. Taking a look leaves the train, find and reward decisions alone. The ticket count includes Platform Zero. At 344 pixels wide, check the full health bars and single-row menu as well.
