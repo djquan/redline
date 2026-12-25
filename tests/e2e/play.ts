@@ -40,11 +40,16 @@ export function tale(mates: Mate[], shape: (w: World) => void = () => {}): Tale 
   shape(w);
   return w.tale;
 }
-/** Opens the story at the start of a chapter. */
-export async function openStory(page: Page, chapter: string, told = tale(['maren', 'brannoch', 'pip']), seed = 7, settings: Record<string, unknown> = {}) {
+/** Leave Continue on the title screen without preloading the chapter’s models. */
+export async function prepareStory(page: Page, chapter: string, told: Tale, seed = 7, settings: Record<string, unknown> = {}) {
   await open(page, seed, settings);
   await page.evaluate(([c, t]) => { const k = 'redline.save.v1', s = JSON.parse(localStorage.getItem(k)!); localStorage.setItem(k, JSON.stringify({ ...s, chapter: c, tale: t, trail: { tale: t, luck: [], entries: [] } })); }, [chapter, told] as const);
   await page.reload();
+}
+
+/** Opens the story at the start of a chapter. */
+export async function openStory(page: Page, chapter: string, told = tale(['maren', 'brannoch', 'pip']), seed = 7, settings: Record<string, unknown> = {}) {
+  await prepareStory(page, chapter, told, seed, settings);
   await page.getByRole('button', { name: /^Continue/ }).click();
 }
 export const saved = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('redline.save.v1')!) as { chapter: string | null; tale: Tale; trail: { entries: Entry[] }; endings: string[] });

@@ -21,6 +21,19 @@ const SHAPES: Record<string, () => Part[]> = {
   spear: () => [[rod(0.045, 2.5), wood, 0.4], [new THREE.ConeGeometry(0.11, 0.42, 6), steel, 1.85]],
   glaive: () => [[rod(0.05, 2.3), wood, 0.3], [new THREE.BoxGeometry(0.22, 0.95, 0.05), steel, 1.85]],
   rapier: () => [[rod(0.03, 1.5), steel, 0.85], [new THREE.TorusGeometry(0.13, 0.03, 6, 12), gold, 0.12, Math.PI / 2], [rod(0.04, 0.3), wood, -0.05]],
+  'toll-book': () => [
+    [new THREE.BoxGeometry(0.48, 0.78, 0.19), bone, 0.24],
+    ...[-1, 1].map((side): Part => [new THREE.BoxGeometry(0.57, 0.86, 0.04).translate(0, 0, 0.11 * side), wood, 0.24]),
+    [new THREE.BoxGeometry(0.075, 0.84, 0.25), wood, 0.24, 0, -0.24],
+    [new THREE.BoxGeometry(0.58, 0.09, 0.28), gold, 0.25],
+  ],
+  'toll-keys': () => [
+    [new THREE.TorusGeometry(0.28, 0.045, 6, 18), gold, 0.23],
+    ...[-1, 0, 1].flatMap((i): Part[] => [
+      [rod(0.042, 0.48), gold, 0.71 - 0.07 * Math.abs(i), 0, i * 0.21],
+      [new THREE.BoxGeometry(0.15, 0.12, 0.085), gold, 0.92 - 0.07 * Math.abs(i), 0, i * 0.21 + 0.036],
+    ]),
+  ],
   'bone-blade': () => [[new THREE.CylinderGeometry(0.03, 0.11, 1.4, 5), bone, 0.6]],
   bow: () => [[new THREE.TorusGeometry(0.85, 0.04, 6, 18, Math.PI * 0.9), wood, 0, 0], [rod(0.008, 1.68), bone, 0, 0, 0.13]],
   bomb: () => [[new THREE.SphereGeometry(0.16, 10, 8), new THREE.MeshStandardMaterial({ color: '#d5672a', emissive: '#d5672a', emissiveIntensity: 0.5 }), 0]],
@@ -32,6 +45,7 @@ export async function buildGear(model: string): Promise<THREE.Object3D | null> {
   const parts = SHAPES[model]?.();
   if (!parts) return null;
   const g = new THREE.Group();
+  g.name = model;
   for (const [geometry, material, y, rx = 0, x = 0] of parts) { const m = new THREE.Mesh(geometry, material); m.position.set(x, y, 0); m.rotation.x = rx; m.castShadow = true; g.add(m); }
   if (model === 'bow') { g.rotation.z = -Math.PI * 0.45; const outer = new THREE.Group(); outer.add(g); return outer; }
   return g;

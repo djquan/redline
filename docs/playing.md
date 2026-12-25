@@ -37,6 +37,10 @@ At the taxi, **Return a find** shows the rewards before you commit. You can hand
 
 The taxi’s brass press can stamp one plain find per night for eight silver. Choose from two bonuses, which change each night. Finish trading before you buy a keepsake or leave the taxi.
 
+### The crossing on the Mall
+
+The Tollkeeper charges 50 silver per companion traveling with you. Your own ticket is paid. If you rescued the people in the last car, Denise can get the whole crew across for 50. The payment choice shows your remaining silver. You may also find a way through with a friend’s help or by following the paper boat. Using the map or calling on Religion can make a fight easier.
+
 ## A letter for your next hero
 
 After your first ending, open **Dead Letters** on the main menu. Each ending leaves a letter for the first hero who reached it. A sealed letter offers a clue. Choose **Bring this letter into a new story** to have a different hero answer it.

@@ -41,7 +41,7 @@ export function toughen(c: Creature, challenge: Challenge = 'normal'): Creature 
 }
 
 /** Somebody else in a particular fight. They can have a name, a face, tricks, and Hit Points of their own, and they can turn up late. With a `build` they fight as that hero would, and `id` is only what to call the part. A `guest` is on your side. */
-export interface Cast { id: string; echoOf?: string; build?: Build; guest?: boolean; duty?: string; name?: string; look?: Look; hp?: number; feats?: string[]; round?: number; /** The level of the heroes it faces, when they are past their first. */ against?: number; /** Where they are standing, if it matters. */ at?: Pt }
+export interface Cast { id: string; echoOf?: string; build?: Build; guest?: boolean; duty?: string; name?: string; look?: Look; hp?: number; feats?: string[]; round?: number; /** The level of the heroes it faces, when they are past their first. */ against?: number; /** Where they are standing, if it matters. */ at?: Pt; /** What they carry before drawing weapons. */ holding?: { main?: string; off?: string } }
 
 /** Party size every story fight is written for. */
 const FULL = 4;

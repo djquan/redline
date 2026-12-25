@@ -30,6 +30,9 @@ export function storyItems(tale: Tale) {
     if (has('supper-packed') && !has('supper-served')) items.push({ icon: 'supper', name: 'A plate for ' + (has('supper-marcus') ? 'Marcus' : 'Denise'), text: 'Wrapped in cloth. “Still warm.”' });
   }
   if (has('watch-whistle') && !has('watch-returned')) items.push({ icon: 'watch', name: 'Coyle’s watch whistle', text: 'Two knocks and a scrape. Tern asked you to give this to the other Warden Coyle, the one who stayed behind.' });
+  if (has('toll-receipt')) items.push({ icon: 'receipt', name: 'Toll receipt', text: has('crew-fare')
+    ? 'CREW · 50 silver for the whole party. Denise wrote your names underneath.'
+    : 'PAID IN FULL. Half a page of close figures and a little drawing of a dog in the margin.' });
   if (has('ferry-pass')) items.push({ icon: 'boat', name: 'Night ferry pass', text: has('ferry-crossed')
     ? 'A half-moon punched out of the corner. In the Tollkeeper’s own hand, “EVERYONE.”'
     : '“The lamplighter and all in their care cross free.” A timetable stamped by three lights on the Mall.' });

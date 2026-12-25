@@ -104,10 +104,14 @@ describe('a chapter can be put down and picked up', () => {
   });
   test('the camera goes back to what the story was showing', async () => {
     const log: Entry[] = [], { seen, views } = await play('mall', log);
-    expect(views).toHaveLength(2);
-    const part: Entry[] = [];
-    await play('mall', part, seen.findIndex((l) => l.startsWith('That’s the Monument')));
-    expect((await play('mall', part)).views).toEqual(views.slice(1));
+    expect(views).toEqual([[{ x: 3, y: 1 }, 1.25], [{ x: 9, y: -4 }, 1.6], [{ x: 10.5, y: 8.5 }, 0.75]]);
+    for (const [i, cue] of ['That’s the Monument', 'One of them opens at the edge of the pool'].entries()) {
+      const part: Entry[] = [];
+      const stop = seen.findIndex(l => l.startsWith(cue));
+      expect(stop).toBeGreaterThan(0);
+      await play('mall', part, stop);
+      expect((await play('mall', part)).views).toEqual(views.slice(i + 1));
+    }
   });
   test('the scene is put back once, and only when there is something left to see', async () => {
     const log: Entry[] = [], { seen } = await play('mall', log);

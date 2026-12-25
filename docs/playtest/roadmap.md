@@ -52,3 +52,11 @@ One of 351 browser cases stalled. Chrome reported a network change while downloa
 
 * Disconnect during the first title download. The game must show one pause notice. Reconnect and check for one party and an active menu. Three cold starts recovered in Chrome.
 * Disconnect after the title loads, tap Continue, dismiss with Escape and try again while offline. The chapter log must stay unchanged. Reconnect without reloading. The original speaker must finish loading and accept a choice exactly once.
+
+## Paying the Tollkeeper
+
+In 14 recorded campaigns, the party arrived on the Mall with 33 to 76 silver and two or three companions. None could cover 50 per companion. Even when the purse was full, the old silver offer led to combat.
+
+* Save Ray’s passengers. Denise can now secure a crew fare of 50 total. A party with 57 sees a quote of seven left. Reload during the handoff and check the receipt, the seven silver and Ray’s next line on the platform.
+* Take two companions and 99 silver without the rescue. Check the quote, refuse the toll and compare the book and keys with the weapon he draws. A solo hero should be able to walk away on the fare they already paid.
+* The speaker now stands by the near bank of the pool. The camera returns first to the monument and then to the Tollkeeper after Continue.

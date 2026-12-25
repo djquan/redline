@@ -9,7 +9,7 @@ import { Timeline } from '../../src/game/timeline';
 import { SeededRng } from '../../src/rules/core';
 import { PREMADES, randomBuild, outfit, restyle, settle } from '../../src/rules/premades';
 import type { Page } from '@playwright/test';
-import { begin, enter, expect, open, openStory, playFight, saved, tale, test } from './play';
+import { begin, enter, expect, open, openStory, playFight, prepareStory, saved, tale, test } from './play';
 
 /** Viewports in CSS pixels, browser bars already taken off. A Fold's width changes with its display size setting, so both ends are here. */
 const SCREENS = { 'cover, small text': [475, 660], 'cover, large text': [412, 570], 'cover on its side': [751, 390], 'unfolded upright': [704, 850], 'unfolded on its side': [933, 610], phone: [390, 660] } as const;
@@ -4726,9 +4726,7 @@ test('an offline scene change waits for the connection and resumes the same stor
   page.on('pageerror', e => errors.push(e.message));
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text() + ' ' + m.location().url); });
   await page.setViewportSize({ width: 412, height: 570 });
-  await openStory(page, 'crypt', tale(['grukka']));
-  await expect(page.locator('.dialogue')).toContainText('Osric Vell');
-  await page.reload();
+  await prepareStory(page, 'crypt', tale(['grukka']));
   const resume = page.getByRole('button', { name: /^Continue/ });
   await expect(resume).toBeVisible();
   await page.waitForFunction(() => window.redline.stage.units.size >= 4);
@@ -4755,4 +4753,70 @@ test('an offline scene change waits for the connection and resumes the same stor
   expect((await saved(page)).chapter).toBe('crypt');
   expect(errors.length).toBeGreaterThan(0);
   for (const message of errors) expect(message).toMatch(/^Failed to load resource: net::ERR_INTERNET_DISCONNECTED .*\/models\/.*\.glb$/);
+});
+
+test('one crew fare buys a paper receipt, charges once on Continue and comes back to Ray', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 570 });
+  const t = tale(['maren', 'grukka', 'brannoch'], w => { w.flag('riders-saved'); w.earn(57); });
+  await openStory(page, 'mall', t);
+  await reach(page, '.marker:has-text("Denise")');
+  await reach(page, '[data-choice=so]');
+  await reach(page, '.dialogue:has-text("Crew travel on one ticket") .next');
+  const props = () => page.evaluate(() => {
+    const actor = window.redline.stage.units.get('foe-0')?.actor;
+    return ['toll-book', 'toll-keys'].filter(id => !!actor?.root.getObjectByName(id));
+  });
+  await expect(page.locator('[data-choice=pay]')).toContainText('7 silver left');
+  expect(await props()).toEqual(['toll-book', 'toll-keys']);
+  await page.locator('[data-choice=pay]').tap();
+  await expect(page.locator('.dialogue')).toContainText('receipt');
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.dialogue')).toContainText('receipt', { timeout: 15000 });
+  expect(await props()).toEqual(['toll-book', 'toll-keys']);
+  await page.locator('.open-pack').tap();
+  await expect(page.locator('.story-items')).toContainText('CREW · 50 silver');
+  await page.locator('.pack [data-back]').tap();
+  await reach(page, '.dialogue:has-text("adds all your names") .next');
+  await expect(page.locator('.speaker-name')).toHaveText('Denise Okafor');
+  expect(await props()).toEqual([]);
+  const after = (await saved(page)).tale;
+  expect(after.flags).toContain('crew-fare');
+  expect(after.flags).not.toContain('keys');
+  expect(after.silver).toBe(7);
+  await openStory(page, 'last-train', after);
+  await reach(page, '.dialogue:has-text("overtime") .next');
+  await expect(page.locator('.speaker-name')).toHaveText('Ray Castellano');
+});
+
+test('a party short of silver sees the price and the fight switches books for weapons', async ({ page }) => {
+  await page.setViewportSize({ width: 751, height: 390 });
+  await openStory(page, 'mall', tale(['maren', 'grukka'], w => w.earn(99)));
+  await reach(page, '.marker:has-text("Denise")');
+  await reach(page, '[data-choice=so]');
+  await reach(page, '.dialogue:has-text("For you, nothing") .next');
+  await expect(page.locator('[data-choice=half]')).toContainText('99 of 100');
+  await expect(page.locator('[data-choice=pay]')).toHaveCount(0);
+  await reach(page, '[data-choice=half]');
+  await reach(page, '.dialogue:has-text("bell answers") .next');
+  await expect(page.locator('.end:visible')).toBeVisible({ timeout: 20000 });
+  await expect.poll(() => page.evaluate(() => {
+    const root = window.redline.stage.units.get('foe-0')?.actor.root;
+    return !!root?.getObjectByName('bone-blade') && !root.getObjectByName('toll-book') && !root.getObjectByName('toll-keys');
+  })).toBe(true);
+  expect((await saved(page)).tale.silver).toBe(99);
+});
+
+test('a lone rider walks past the Tollkeeper on their original ticket', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 570 });
+  await openStory(page, 'mall', tale([]));
+  await reach(page, '.marker:has-text("Denise")');
+  await reach(page, '[data-choice=so]');
+  await reach(page, '[data-choice=pay]');
+  await reach(page, '.dialogue:has-text("Mind the step") .next');
+  await expect(page.locator('.speaker-name')).toHaveText('Denise Okafor');
+  const t = (await saved(page)).tale;
+  expect(t.flags).toContain('toll-paid');
+  expect(t.flags).not.toContain('toll-receipt');
+  expect(t.silver).toBe(0);
 });

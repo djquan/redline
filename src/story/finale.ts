@@ -58,7 +58,10 @@ export const LAST_TRAIN: Chapter = {
     await d.look({ x: 10, y: 2 }, 0.86);
     await d.showObject('crowded-windows', true);
     await d.showObject('train-cars', true);
-    if (w.has('riders-saved') && !w.has('platform-blood')) await d.say(RAY, 'That’s my train. That is not my schedule.');
+    if (w.has('riders-saved') && !w.has('platform-blood')) {
+      if (w.has('crew-fare')) await d.say(RAY, 'Denise tells me you’re on my crew. Keep that slip. You’re owed overtime from before they dug the tunnel.');
+      await d.say(RAY, 'That’s my train. That is not my schedule.');
+    }
     await d.look({ x: 10, y: 2 }, 0.86);
     await d.say(null, 'The 8:47 comes in without a sound. The windows are lit, and in every window there are people standing, shoulder to shoulder, looking out. They’ve looked out at this platform thirty-two thousand times.');
     await d.showObject('train-doors', true);
