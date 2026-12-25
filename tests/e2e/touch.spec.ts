@@ -85,6 +85,10 @@ for (const [name, [width, height]] of Object.entries(SCREENS)) {
       const text = await licenses.locator('body').innerText();
       expect(text).toContain('Red Line © 2026');
       expect(text).toContain('Pathfinder NPC Core');
+      const extraCredits = text.split('Additional writing credits for Pathfinder NPC Core')[1]?.split('\n## ')[0] ?? '';
+      for (const writer of ['James Case', 'Jason Keeley', 'Maryssa Lagervall', 'Michael Sayre', 'Landon Winkler']) {
+        expect(extraCredits).toContain(writer);
+      }
       expect(text).toContain('SIL OPEN FONT LICENSE');
       expect(text).toContain('three.js authors');
       await licenses.close();

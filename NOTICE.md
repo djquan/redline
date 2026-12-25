@@ -25,6 +25,10 @@ Red Line is not published, endorsed, or approved by Paizo Inc. It is not affilia
 
 See the [ORC License](https://downloads.paizo.com/ORC_LicenseFINAL.pdf) and [attribution sources](docs/attribution.md).
 
+## Additional writing credits for Pathfinder NPC Core
+
+[Paizo’s product listing](https://store.paizo.com/pathfinder-npc-core-pdf/) also credits James Case, Jason Keeley, Maryssa Lagervall, Michael Sayre, and Landon Winkler.
+
 ## Models: CC0
 
 Characters, props, and animations come from [KayKit](https://kaylousberg.itch.io) by Kay Lousberg, released under CC0 1.0. The [CC0 1.0 dedication](https://creativecommons.org/publicdomain/zero/1.0/legalcode) applies to all six packs pinned by `scripts/build-assets.mjs`. The City Builder Bits pack includes the creator’s [license note](docs/KAYKIT-LICENSE.txt).

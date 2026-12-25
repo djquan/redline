@@ -9,6 +9,6 @@
 | Monster Core | All 51 authors match the [digital ORC edition](https://www.fantasygrounds.com/library/pf2e/monster-core-pathfinder-2-orc/pathfinder-monster-core). |
 | NPC Core | The 62 names agree with the ORC notices at [PF2SRD](https://pf2orc.d20pfsrd.com/rules/legal-notice/), [The Beholder’s Gazette](https://gazette.ashforgestudio.com/pathfinder-license) and [ScryRPG](https://scryrpg.com/licenses/). |
 
-**Outstanding check for NPC Core.** The [publisher’s product listing](https://store.paizo.com/pathfinder-npc-core-pdf/) has a different writing credit. We retained the names that agree across the three ORC notices. Before publication, compare the attribution paragraph in the book’s own ORC notice with the NPC Core entry in NOTICE.md and reconcile any differences.
+**NPC Core has 67 distinct names across two lists.** Of the 50 names in [Paizo’s product listing](https://store.paizo.com/pathfinder-npc-core-pdf/), 45 also appear in the published ORC notices. Red Line keeps the 62-name attribution intact and lists the other five names under [additional writing credits](../NOTICE.md#additional-writing-credits-for-pathfinder-npc-core). This keeps the source of each credit clear.
 
 When updating credits, check both the development server and the built game under Credits → Licenses and credits. The game bundles LICENSE, NOTICE.md, the KayKit license note, and the font and three.js license files.
