@@ -5580,3 +5580,19 @@ test('check the night ward on a phone, drink a potion and resume before winning'
   await expect(shift).toContainText('HP recovered. Win');
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('redline.save.v1')!).run.job.stops)).toEqual([]);
 });
+
+test('a failed holdout on the cover explains the survival goal', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 570 });
+  await enter(page);
+  await page.locator('[data-goal=hold]').tap();
+  for (let i = 0; i < 6; i++) await page.locator('[data-foe=wight]').tap();
+  await page.getByRole('button', { name: 'Fight', exact: true }).tap();
+  const end = page.locator('.end:visible'), result = page.locator('.modal:visible');
+  for (let i = 0; i < 20; i++) {
+    await end.or(result).first().waitFor({ timeout: 30_000 });
+    if (await result.count()) break;
+    await end.tap();
+  }
+  await expect(result.locator('h2')).toHaveText('The party falls');
+  await expect(result).toContainText('Keep at least one hero above 0 HP through round 5.');
+});

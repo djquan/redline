@@ -1,6 +1,7 @@
 import { FightReport } from '../../src/game/tally';
 import { SeededRng } from '../../src/rules/core';
 import { Encounter } from '../../src/rules/encounter';
+import { spawnGroup } from '../../src/rules/monster';
 import { Grid } from '../../src/rules/grid';
 import { expect, test } from 'vitest';
 import { lost } from '../../src/game/outcome';
@@ -98,4 +99,30 @@ test('the report only credits damage the party dealt to its actual objective', (
   expect(stats.leader).toBe(2);
   expect(stats.dealt).toBe(4);
   expect(stats.lost).toBe(0);
+});
+
+test('a holdout loss counts rounds, even with several foes left on the bridge', () => {
+  const c = hero('maren');
+  const e = new Encounter(new Grid(8, 8), [c, foe('wolf'), foe('wolf', 1)], new SeededRng(1), undefined, { goal: { kind: 'hold', rounds: 4 } });
+  c.hp = 0;
+  e.round = 2;
+  e.checkOver();
+  expect(e.winner).toBe('foe');
+  expect(lost(e)).toContain('round 2 of 4');
+  expect(lost(e)).not.toContain('still up');
+  e.round = 4;
+  expect(lost(e)).toContain('last round. Keep at least one hero above 0 HP through round 4.');
+});
+
+test('a holdout names the person to protect even when the party falls first', () => {
+  const c = hero('maren'), group = spawnGroup([{ id: 'ruffian-foe', name: 'Denise', guest: true, duty: 'Working the fare gate.' }, { id: 'wolf' }]);
+  const guide = group[0]!;
+  const e = new Encounter(new Grid(8, 8), [c, ...group], new SeededRng(1), undefined, { goal: { kind: 'hold', rounds: 6, guard: guide.id } });
+  c.hp = 0;
+  e.checkOver();
+  expect(e.winner).toBe('foe');
+  expect(lost(e)).toContain(`Keep ${guide.name} and at least one hero above 0 HP through round 6.`);
+  c.hp = c.maxHp;
+  guide.hp = 0;
+  expect(lost(e)).toContain(`${guide.name} fell before help arrived.`);
 });

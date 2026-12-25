@@ -168,3 +168,9 @@ Two parties solved the lamp puzzle and crossed the Mall another way. The ticket 
 
 * Give the pass to Hob with a crowded list of alternatives, rotate the phone and reload while Vane argues. Check the stub in the Story tab and the breakfast at the end. Use the pass at the toll on another run. It should be punched and the second offer should never appear.
 * The first automated reader kept selecting Pay at the taxi. It now chooses a payment only when the ferry is also an option. A limit on steps per chapter will report a stuck route with the seed and last choice.
+
+## Falling on the bridge
+
+Wenna made it to the last round of the stand at the bridge. The recap said two raiders were left and one had 7 HP. Leaving them both standing would have been fine. The recap now says how long to last, whose life is at stake and when the party fell.
+
+* Check an early wipe, the final round and both ways to lose an escort. On a phone, add six wights to the Sandbox party’s opposition, choose Hold out and pass until the party falls. The recap should mention round five.

@@ -14,11 +14,13 @@ export function won({ goal, creatures, retired, signaled, reunited }: Encounter)
 }
 
 /** The objective can fail even when the last visible foe is down. */
-function defeat({ creatures, goal, signals }: Encounter) {
+function defeat({ creatures, goal, signals, round }: Encounter) {
   if (goal.kind === 'signal' && signals.length) return `${signals.some(s => s.lit) ? 'One signal was still dark.' : 'Neither signal was lit.'} Stand beside a gold lamp and pick Light signal under Gear.`;
-  if (goal.kind === 'hold' && goal.guard) {
+  if (goal.kind === 'hold') {
     const guard = creatures.find(c => c.id === goal.guard);
-    if (guard && !alive(guard)) return `${guard.name} fell before help arrived.`;
+    const why = guard && !alive(guard) ? `${guard.name} fell before help arrived.`
+      : round === goal.rounds ? 'You made it to the last round.' : `The party fell in round ${round} of ${goal.rounds}.`;
+    return `${why} Keep ${guard ? guard.name + ' and ' : ''}at least one hero above 0 HP through round ${goal.rounds}.`;
   }
   const leader = goal.kind === 'leader' && creatures.find(c => c.id === goal.id);
   if (leader && alive(leader)) return `${leader.name} was still up, with ${leader.hp} of ${leader.maxHp} HP left.`;
