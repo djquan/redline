@@ -23,7 +23,7 @@ export type GameEvent =
   | { t: 'plunge'; id: string; to: Pt; edge: Pt; flat: boolean }
   | { t: 'swing'; id: string; target: string; attack: Attack; degree: Degree; crossfire?: number; /** Swung by somebody already falling. */ parting?: boolean }
   | { t: 'dodge'; id: string }
-  | { t: 'hurt'; source?: string; id: string; amount: number; /** Without the part that landed on somebody with nothing left to lose. */ dealt: number; type: DamageType; crit: boolean }
+  | { t: 'hurt'; source?: string; cause?: Cause; id: string; amount: number; /** Without the part that landed on somebody with nothing left to lose. */ dealt: number; type: DamageType; crit: boolean }
   | { t: 'healed'; source?: string; id: string; amount: number }
   | { t: 'cast'; id: string; spell: string; targets: string[]; cells: Pt[]; point?: Pt }
   | { t: 'float'; id: string; text: string; tone: Tone }
@@ -450,7 +450,7 @@ export class Encounter {
     }
     const dealt = Math.min(target.hp, total);
     target.hp -= dealt;
-    yield { event: { t: 'hurt', source: source?.id, id: target.id, amount: total, dealt, type: main, crit: !!o.crit } };
+    yield { event: { t: 'hurt', source: source?.id, ...(o.cause && { cause: o.cause }), id: target.id, amount: total, dealt, type: main, crit: !!o.crit } };
     yield this.log(`${target.name} takes ${total} damage`, target.side === 'party' ? 'bad' : 'good', [parts.map((p) => `${p.amount} ${p.label ?? p.type}`).join(' + '), ...notes].join(', '));
     if (total > 0 && target.effects.some((e) => e.id === 'asleep')) { this.drop(target, 'asleep'); yield this.log(`${target.name} wakes up`); }
     if (target.hp === 0) {

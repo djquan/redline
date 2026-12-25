@@ -75,3 +75,9 @@ In a set of 12 four-person browser rides on By the book, eight parties reached F
 With Brannoch standing in the lane, select **Train due**. Check that the warning lists every friend on the tracks. Preview a Step, find the green check, cancel and check actions. Then confirm and reload. Repeat with Brannoch clear and Pip in the lane. Both should cost exactly one action. The same checks passed on three phone sizes. At 568 × 320 the health rail also has to fit beside the action column without losing a digit.
 
 A blocked escape is still a tactical choice. Test a Stride past a foe with a ready Reactive Strike, a burning landing square and a turn with no actions left. The shortcut must leave those decisions to the player.
+
+## The last fight
+
+In one recorded defeat the party lost 61 HP. The Motorman took 27, a Zombie Shambler took 23, and the express took 11. The report should show the train on its own line, count four hits from 17 Strikes and credit all 44 damage to attacks against the driver. At 360 px and 568 px in landscape the player should be able to reach the practice button with the report open.
+
+Check a loss with one HP remaining at the start. A final hit for seven should show a loss of one HP. Practice the same stop in Sandbox, reload, let the same fight play out and compare reports. A second run should never double the totals.

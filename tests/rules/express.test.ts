@@ -189,3 +189,16 @@ describe('throwing the points', () => {
     expect(t.mark).toBe(copy.mark);
   });
 });
+
+test('the fight report separates express damage from the driver and rebuilds it once on resume', () => {
+  const { t, seen } = untilTrain(9, waits);
+  const lost = seen.reduce((n, ev) => n + (ev.t === 'hurt' && ev.cause === 'express' ? ev.dealt : 0), 0);
+  expect(lost).toBeGreaterThan(0);
+  expect(t.report.losses.get('The express')).toBe(lost);
+  expect(t.report.lost).toBe(t.heroes.reduce((n, c) => n + c.maxHp - c.hp, 0));
+  const replay = Timeline.resume(t.save());
+  expect(replay.report).toEqual(t.report);
+  replay.replay(undefined, 0);
+  expect(replay.report.lost).toBe(0);
+  expect(replay.report.losses.size).toBe(0);
+});

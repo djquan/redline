@@ -1,3 +1,7 @@
+import { FightReport } from '../../src/game/tally';
+import { SeededRng } from '../../src/rules/core';
+import { Encounter } from '../../src/rules/encounter';
+import { Grid } from '../../src/rules/grid';
 import { expect, test } from 'vitest';
 import { lost } from '../../src/game/outcome';
 import { arena, drive, foe, hero } from './harness';
@@ -69,4 +73,29 @@ test.each(['reaction', 'parting'])('a %s strike gets the right advice, even out 
   e.checkOver();
   expect(e.winner).toBe('foe');
   expect(lost(e)).toContain(cause === 'reaction' ? 'Step away' : 'from a distance');
+});
+
+test('the report counts actual HP lost and restored, without overkill or overhealing', () => {
+  const c = hero('maren'), wolf = foe('wolf'), e = arena([[c, 4, 4], [wolf, 4, 5]]);
+  const stats = new FightReport();
+  for (const event of [
+    ...drive(e.harm(c, [{ type: 'fire', amount: 3 }], undefined, { cause: 'oil' })).events,
+    ...drive(e.heal(c, 20, 'help', c)).events,
+    ...drive(e.harm(c, [{ type: 'piercing', amount: c.maxHp + 20 }], wolf, { cause: 'reaction' })).events,
+  ]) stats.record(e, event);
+  expect(stats.healed).toBe(3);
+  expect(stats.lost).toBe(c.maxHp + 3);
+  expect([...stats.losses]).toEqual([['Burning oil', 3], [wolf.name + ' · Reaction', c.maxHp]]);
+});
+
+test('the report only credits damage the party dealt to its actual objective', () => {
+  const c = hero('maren'), chief = foe('wolf'), guard = foe('wolf', 1);
+  const e = new Encounter(new Grid(8, 8), [c, chief, guard], new SeededRng(1), undefined, { goal: { kind: 'leader', id: chief.id } });
+  const stats = new FightReport();
+  for (const [target, source] of [[guard, c], [chief, c], [chief, guard]] as const) {
+    for (const ev of drive(e.harm(target, [{ type: 'piercing', amount: 2 }], source)).events) stats.record(e, ev);
+  }
+  expect(stats.leader).toBe(2);
+  expect(stats.dealt).toBe(4);
+  expect(stats.lost).toBe(0);
 });

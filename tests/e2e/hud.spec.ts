@@ -124,7 +124,11 @@ test('the train warning keeps the objective visible and identifies exposed rider
     await ending.click();
   }
   await expect(page.locator('.goal')).toHaveText('Defeat the Motorman');
-  await expect(page.locator('.train-due')).toContainText('Motorman');
+  await expect(page.locator('.train-due .wide')).toBeVisible();
+  await expect(page.locator('.train-due')).toContainText('on the Motorman’s turn');
+  await page.locator('.train-due').click();
+  await expect(page.locator('.dossier .wave div')).toHaveCount(await page.locator('.party-rail .in-lane').count());
+  await page.getByRole('button', { name: 'Back to the fight' }).click();
   await expect(page.locator('.party-rail .in-lane').first()).toBeVisible();
   for (const [width, height] of [[344, 882], [751, 390]] as const) {
     await page.setViewportSize({ width, height });

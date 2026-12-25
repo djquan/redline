@@ -1,6 +1,7 @@
 import { actionsFor, aimed } from '../rules/actions';
 import type { Build } from '../rules/character';
 import type { Carried } from '../rules/carry';
+import { FightReport } from './tally';
 import { DRILLS } from './drills';
 import type { Stamps } from '../rules/stamps';
 import { prepareRider } from './run';
@@ -25,6 +26,7 @@ export type Step = { ask: Ask } | { event: GameEvent } | { winner: 'party' | 'fo
  */
 export class Timeline {
   e!: Encounter;
+  report!: FightReport;
   private flow!: Flow<'party' | 'foe'>;
   private rng!: SeededRng;
   private next!: Step;
@@ -88,6 +90,7 @@ export class Timeline {
   /** Rebuilds the fight, forgetting every decision after the first `keep`. `ahead` runs on to the next decision. */
   replay(seen: (ev: GameEvent) => void = () => {}, keep = this.answers.length, ahead = keep > 0) {
     const { plan } = this;
+    this.report = new FightReport();
     this.credit = false;
     this.answers.length = keep; this.steps.length = 0; this.valid = true;
     this.rng = new SeededRng(plan.seed); this.decided = this.mark;
@@ -113,6 +116,9 @@ export class Timeline {
   private advance(a?: Answer) {
     const s = this.flow.next(a);
     this.next = s.done ? { winner: s.value } : s.value;
-    if (this.drill && 'event' in this.next) this.credit ||= this.drill.earns(this.e, this.next.event);
+    if ('event' in this.next) {
+      this.report.record(this.e, this.next.event);
+      if (this.drill) this.credit ||= this.drill.earns(this.e, this.next.event);
+    }
   }
 }

@@ -489,7 +489,7 @@ export class App {
       const gain = next ? next.hp - c.hp : 0;
       const note = next && [`${next.hp} / ${next.maxHp} HP`, gain > 0 && `+${gain} recovered`, next.wounded && `Wounded ${next.wounded}`].filter(Boolean).join(' · ');
       return { look: c.look, name: c.name, tally: this.tallies.get(c.id)!, note };
-    }));
+    }), this.fought!);
   }
 
   private async askToLeave() {
@@ -685,7 +685,7 @@ export class App {
     const options: [string, string][] = [['again', 'Ride again']];
     if (!victory) options.push(['practice', 'Practice this stop in Sandbox']);
     options.push(['home', 'Main menu']);
-    const scores = ledger('The whole ride', run.riders.map(r => ({ look: r.build.look, name: r.build.name, tally: scoreOf(run, r.build.id), note: r.boons.map(b => BOONS[b]!.name).join(', ') })));
+    const scores = ledger('The whole ride', run.riders.map(r => ({ look: r.build.look, name: r.build.name, tally: scoreOf(run, r.build.id), note: r.boons.map(b => BOONS[b]!.name).join(', ') })), this.fought!);
     if (firstHome) scores.append(h('p', { class: 'album-new' },
       h('b', {}, 'New story · ', TITLES[passenger.id]), ' with ', PASSENGERS[passenger.id].name,
       '. Choose a travelling companion on Any train or Express.'));

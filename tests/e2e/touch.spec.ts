@@ -3086,6 +3086,12 @@ test('practice a lost Last Train fight without replacing another save or changin
   const modal = page.locator('.modal');
   await expect(modal).toContainText('Off the train at Fort Totten');
   await expect(modal).toContainText('Sixpence');
+  const report = modal.locator('.fight-report');
+  await report.locator('summary').tap();
+  await expect(report.locator('.loss')).toContainText('1 HP');
+  await expect(report.locator('.loss')).toBeInViewport();
+  const details = await report.innerText();
+  await report.locator('summary').tap();
   const before = await read();
   expect(before.rides).toHaveLength(1);
   expect(before.run).toBeNull();
@@ -3100,6 +3106,8 @@ test('practice a lost Last Train fight without replacing another save or changin
   await page.getByRole('button', { name: /Back to the fight/ }).tap();
   await lose();
   await expect(modal).toContainText('Practice');
+  await report.locator('summary').tap();
+  expect(await report.innerText()).toBe(details);
   await modal.locator('[data-answer=same]').tap();
   await expect(page.locator('.end:visible')).toBeVisible();
   await lose();

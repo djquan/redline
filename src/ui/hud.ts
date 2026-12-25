@@ -156,8 +156,9 @@ export class Hud {
     this.train.hidden = !driver;
     if (driver) {
       const count = e.creatures.filter(x => x.side === 'party' && alive(x) && e.inLane(x)).length;
-      this.train.textContent = 'Train due' + (count ? ' · ' + count : '');
-      this.train.setAttribute('aria-label', `Train due on ${driver.name.replace(/^The /, 'the ')}’s turn. ${count} in danger. Show tracks`);
+      const when = 'on ' + driver.name.replace(/^The /, 'the ') + '’s turn';
+      this.train.replaceChildren('Train due' + (count ? ' · ' + count : ''), h('span', { class: 'wide' }, ' ' + when));
+      this.train.setAttribute('aria-label', `Train due ${when}. ${count} in danger. Show tracks`);
     } else if (this.card.dataset.id === 'train') this.shut();
     this.incoming.hidden = !e.late.length;
     if (e.late.length) {
