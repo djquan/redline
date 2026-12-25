@@ -4772,6 +4772,7 @@ test('walking straight to Denise lets the paper boat go and preserves Pip’s ro
   await openStory(page, 'mall', tale(['pip'], w => { w.flag('paper-boat'); w.regard('pip', 2); }));
   await reach(page, '.marker:has-text("Denise")');
   await reach(page, '[data-choice=so]');
+  await expect(page.locator('.dialogue')).toContainText('One passenger. Fifty silver.');
   await reach(page, '.dialogue:has-text("For you, nothing") .next');
   await expect(page.locator('[data-choice=badge]')).toBeVisible();
   await expect(page.locator('[data-choice=ferry]')).toHaveCount(0);

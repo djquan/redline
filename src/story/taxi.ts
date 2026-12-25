@@ -78,7 +78,7 @@ export async function taxi(d: Director, w: World, night: 0 | 1 | 2) {
     : 'The taxi has kept its engine running for you. The slot is waiting.';
   if (first && night === 0) {
     w.flag('toll-notice');
-    greeting += ` You peel a notice off the windshield. “${TOLL_NOTICE}”`;
+    greeting = `No horse. The meter ticks. $214.75. $215.00. Under the wiper, “${TOLL_NOTICE}”`;
   }
   for (;;) {
     const items = w.tale.pack ?? [], plain = items.filter(item => !item.stamp);
