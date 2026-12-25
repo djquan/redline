@@ -32,6 +32,25 @@ Deploying a new build can interrupt active fights. Ask everyone to save and relo
 - Monitor Worker requests, Durable Object duration, storage reads and writes in Cloudflare’s dashboard. The application logs aggregate admission counts and full-room events. Avoid collecting raw URLs or headers containing invitations or credentials.
 - The admission limit bounds game activity but cannot guarantee an account-wide usage ceiling. Other services, invalid requests and reconnects also consume resources. On Workers Free, [Cloudflare’s daily quotas](https://developers.cloudflare.com/durable-objects/platform/pricing/) can interrupt online play. Check account usage before changing plans.
 
-## Optional deployment from GitHub
+## Release from GitHub
 
-The [GitHub workflow](../.github/workflows/ci.yml) can publish pushes to `main` after the build and all browser checks succeed. It stays off by default. After the first manual deployment, store the target account ID and an account-scoped Workers deployment token as GitHub Actions secrets named `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`. Set the Actions variable `REDLINE_CLOUD_DEPLOY` to `true` to enable it. Only the deployment step receives those secrets. Pull requests never deploy.
+Pushes to `main` and pull requests [run checks](../.github/workflows/ci.yml). Only publishing a stable GitHub Release starts the [deployment workflow](../.github/workflows/release.yml). Pushing a tag, saving a draft or publishing a prerelease leaves production alone.
+
+### One-time setup
+
+1. Deploy the Worker once using the manual steps above. In [Cloudflare account API tokens](https://dash.cloudflare.com/?to=/:account/api-tokens), grant [Individual Workers → Editor](https://developers.cloudflare.com/workers/authorization/workers/) for this Worker only.
+2. In GitHub **Settings → Environments**, create `production`. Under **Selected branches and tags**, allow only a **tag** rule matching `v*.*.*`. Restrict who can push release tags and change workflows to trusted maintainers.
+3. Add `CLOUDFLARE_API_TOKEN` as an **environment secret**. Add `CLOUDFLARE_ACCOUNT_ID` and `GAME_URL` as **environment variables**. Use the public HTTPS origin without a trailing slash. Never paste the token into a release, commit or chat.
+
+### Ship a version
+
+From a clean checkout of `main`, push the intended commits and wait for **Check Red Line** to pass. Sign in with the GitHub CLI as a maintainer who can list environment secrets. Choose the next unused version and write player-facing notes in an ignored file such as `.release/notes.md`. Include any effects on saves and active tables.
+
+```sh
+npm run release -- v0.1.0
+npm run release -- v0.1.0 --publish .release/notes.md
+```
+
+The first command checks readiness without publishing. The second repeats those checks, then asks GitHub to create the tag and release at the exact tested commit. The release tag determines the deployed version. GitHub Actions checks that the tag still points to the tested tip of `main` and the release is still **Latest**. It builds that commit, deploys it to Cloudflare and compares the live homepage and `/release.txt` with the uploaded files.
+
+Watch **Actions → Deploy Red Line** through verification. A published release alone does not establish that the game is live. If a check fails before upload, fix the cause and rerun the failed job while the release is current. If verification fails after upload, inspect the public page and Cloudflare deployment history first. For a bad build, revert the offending change on `main`, run checks and ship a new version. Keep existing tags intact.

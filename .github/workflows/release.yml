@@ -1,0 +1,60 @@
+name: Deploy Red Line
+run-name: Deploy ${{ github.event.release.tag_name }}
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  deploy:
+    if: "!github.event.release.prerelease && startsWith(github.ref, 'refs/tags/v')"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: production
+    concurrency:
+      group: red-line-production
+      cancel-in-progress: false
+    env:
+      GAME_URL: ${{ vars.GAME_URL }}
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - name: Require a tested main commit and the latest stable release
+        run: node scripts/release.mjs --verify
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - run: npm ci
+      - run: npm run build:cloud
+      - name: Publish the tagged build
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          : "${CLOUDFLARE_ACCOUNT_ID:?Set the production account ID variable}"
+          : "${CLOUDFLARE_API_TOKEN:?Set the production API token secret}"
+          printf '%s %s\n' "$GITHUB_REF_NAME" "$GITHUB_SHA" > dist-cloud/release.txt
+          ./node_modules/.bin/wrangler deploy --message "$GITHUB_REF_NAME ($GITHUB_SHA)"
+      - name: Verify the live version and homepage
+        run: |
+          for attempt in {1..12}; do
+            if curl -fsS --max-time 10 "$GAME_URL/release.txt" | cmp -s dist-cloud/release.txt - &&
+               curl -fsS --max-time 10 "$GAME_URL/" | cmp -s dist-cloud/index.html -; then
+              echo "Verified [$GITHUB_REF_NAME]($GAME_URL/) at $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            echo "Waiting for Cloudflare to serve the release (attempt $attempt/12)"
+            sleep 5
+          done
+          echo "::error::Upload completed but the public site did not match this build."
+          exit 1

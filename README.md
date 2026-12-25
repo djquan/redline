@@ -69,10 +69,11 @@ Saves live in this browser at this address. Use **Settings → Download a copy**
 | `npm run build:cloud` | Check the Worker and build the public game in `dist-cloud/` |
 | `npm run preview:cloud` | Serve that build with local Durable Objects on port 8787 |
 | `npm run test:cloud` | Build and play co-op in Chrome against local Cloudflare instances |
-| `npm run deploy:cloud` | Build and publish the game to the signed-in Cloudflare account |
+| `npm run release -- vX.Y.Z` | Check readiness for a [GitHub release](docs/cloudflare.md#release-from-github) without publishing |
+| `npm run deploy:cloud` | Manually build and publish to the signed-in Cloudflare account |
 | `npm run preview` | Serve the built game and relay on port 5181 |
 | `npm test` | Run the rules, simulation, save and relay tests |
-| `npm run test:tools` | Check asset download failures and retries |
+| `npm run test:tools` | Check asset downloads and release safeguards |
 | `npm run e2e` | Build and play the game in Google Chrome |
 | `npm run assets` | Rebuild models from six pinned KayKit packs |
 | `npm run cards` | Photograph the scenes for the Sandbox menu in Chrome |

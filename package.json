@@ -8,6 +8,7 @@
     "build": "tsc --noEmit && vite build",
     "build:cloud": "tsc --noEmit && tsc -p cloud && vite build --mode cloud --outDir dist-cloud",
     "preview:cloud": "wrangler dev --local --ip 127.0.0.1 --port 8787",
+    "release": "node scripts/release.mjs",
     "deploy:cloud": "npm run build:cloud && wrangler deploy",
     "test:cloud": "npm run build:cloud && playwright test --config=playwright.cloud.config.ts",
     "preview": "vite preview --host 127.0.0.1",
