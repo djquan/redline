@@ -210,7 +210,17 @@ export function actionsFor(e: Encounter, c: Creature): Action[] {
   // ---- movement ----
   const immobile = stuck && 'You’re held in place';
   add({ id: 'stride', name: 'Stride', cost: 1, group: 'move', desc: `Move up to ${e.speed(c)} feet.`, blocked: immobile || (prone && 'Stand up first'), aim: { kind: 'move', walks: () => e.walks(c, e.speed(c)) }, run: function* (x) { const w = e.walks(c, e.speed(c)).get(key(x.point!)); if (w) yield* e.walk(c, w.path); } });
-  add({ id: 'step', name: 'Step', cost: 1, group: 'move', desc: 'Move 5 feet without provoking reactions.', blocked: immobile || (prone && 'Stand up first'), aim: { kind: 'move', safe: true, walks: () => e.walks(c, 5) }, run: function* (x) { const w = e.walks(c, 5).get(key(x.point!)); if (w) yield* e.walk(c, w.path, { step: true }); } });
+  const freeStep = has(c, 'green-laces') && t.actions > 0 && !t.free.has('green-laces');
+  add({ id: 'step', name: 'Step', cost: freeStep ? 0 : 1, group: 'move',
+    desc: (freeStep ? 'Signal Green Laces · Free this turn. ' : '') + 'Move 5 feet without provoking reactions.',
+    blocked: immobile || (prone && 'Stand up first'), aim: { kind: 'move', safe: true, walks: () => e.walks(c, 5) },
+    run: function* (x) {
+      const w = e.walks(c, 5).get(key(x.point!));
+      if (!w) return;
+      if (freeStep) t.free.add('green-laces');
+      yield* e.walk(c, w.path, { step: true });
+    },
+  });
   if (has(c, 'out-the-back')) add({
     id: 'out-the-back', name: 'Out the Back', group: 'move', cost: 1, desc: 'Once a fight, move up to 15 feet without provoking reactions.',
     blocked: immobile || (prone && 'Stand up first') || (c.used.has('out-the-back') && 'Used this fight'),
@@ -407,6 +417,18 @@ export function actionsFor(e: Encounter, c: Creature): Action[] {
         expires: { when: 'start', who: c.id, turns: 1 } });
       yield e.float(friend, 'Open House', 'good');
       yield e.log(`${friend.name} is under the protection of Bell Street`, 'turn');
+    },
+  });
+  if (has(c, 'send-medicine')) add({
+    id: 'send-medicine', name: 'Send Medicine', cost: 1, group: 'item',
+    desc: 'Once a fight, send a dose through the Blue Mail Tube. Restore 6 HP to yourself or a friend in sight within 30 feet.',
+    blocked: c.used.has('send-medicine') && 'Used this fight',
+    aim: { kind: 'creature', count: 1, why: x => x.side !== c.side || x.dead ? 'Choose a living ally' :
+      x.hp >= x.maxHp ? 'At full health' : e.gap(c, x) > 30 ? 'Out of range' : x !== c && !e.sees(c, x) ? 'No line of sight' : null },
+    effect: () => 'Restore 6 HP',
+    run: function* (x) {
+      c.used.add('send-medicine');
+      yield* e.heal(one(x), 6, 'Blue Mail Tube', c);
     },
   });
   if (has(c, 'share-supper')) add({

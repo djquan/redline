@@ -81,3 +81,10 @@ A blocked escape is still a tactical choice. Test a Stride past a foe with a rea
 In one recorded defeat the party lost 61 HP. The Motorman took 27, a Zombie Shambler took 23, and the express took 11. The report should show the train on its own line, count four hits from 17 Strikes and credit all 44 damage to attacks against the driver. At 360 px and 568 px in landscape the player should be able to reach the practice button with the report open.
 
 Check a loss with one HP remaining at the start. A final hit for seven should show a loss of one HP. Practice the same stop in Sandbox, reload, let the same fight play out and compare reports. A second run should never double the totals.
+
+## Night jobs
+
+* Take one of three notices on the first platform on Any train or Express. Each has a different goal, a mid-trip story, equipment for one rider and a final scene in the results. A repeat ride remembers the job and resets progress. The daily route has no notices.
+* A missed stop should explain the reason. If you pass four mail slots, there is no point marking a fifth. If you reached one, the last delivery at Brookland should still count. Only healing in the fight counts for the night ward. A potion during recovery should leave the card alone.
+* Compare names before handing over the reward. Pip with the Kit should show House Call for the quilt. A rider in the Boots should show Express Service for the laces. Tap through, reload and check the same owner and set.
+* Every ordinary interlude recognises one kind of job pay. Use the quilt to build a fort, send a letter through the tube, or tie a rope for three rats with the laces. Each choice keeps the item and saves the result. Tested all twelve on cover or landscape screens, plus the three job rewards in a saved fight.

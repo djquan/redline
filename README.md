@@ -51,7 +51,7 @@ In the crypt, select **Defeat the Conductor** to center the camera on the target
 | [![At the Siding, the party can talk by the fire, check the trunk or visit the taxi](docs/images/siding.jpg)](docs/images/siding.jpg) | [![A party exploring a lit train carriage before a Sandbox fight](docs/images/carriage.jpg)](docs/images/carriage.jpg) |
 | Open **Your trunk** before sleeping on the first night. A baker on Bell Street remembers you. | In Sandbox, choose **Walk around** to scout the map before starting a fight. |
 
-**Last Train** is a separate run from Gallery Place to Fort Totten. Wounds, spent spells and supplies carry over. Travel with one of four passengers, return a stranger’s lost property or collect signatures on a retirement card. Gear can open up new choices between stops. Bring a passenger to Fort Totten and their next trip starts with the choices you made together. After a loss, you can practice the exact stop in Sandbox. [See how rides and rematches work](docs/playing.md#last-train).
+**Last Train** is a separate run from Gallery Place to Fort Totten. Wounds, spent spells and supplies carry over. Travel with one of four passengers, return a stranger’s lost property or collect signatures on a retirement card. Take a night job to earn something special for one rider. Gear can open up new choices between stops. Bring a passenger to Fort Totten and their next trip starts with the choices you made together. After a loss, you can practice the exact stop in Sandbox. [See how rides and rematches work](docs/playing.md#last-train).
 
 ## Saves and multiplayer
 

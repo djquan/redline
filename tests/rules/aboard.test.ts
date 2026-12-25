@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { PASSAGES, affordable, bestAt, outcomeOf, passageOf, settle, tellOutcome } from '../../src/game/aboard';
 import { type Run, STATIONS, board, clear, give, rider, stops } from '../../src/game/run';
+import { JOBS, jobIds } from '../../src/game/jobs';
 import { parse } from '../../src/game/saved';
 import { BOONS, FINDS } from '../../src/rules/boons';
 import { MOST_HERO_POINTS } from '../../src/rules/carry';
@@ -56,6 +57,32 @@ describe('between stations', () => {
       expect(uses.length, p.id).toBeGreaterThanOrEqual(2);
     }
     expect([...offered].sort()).toEqual([...FINDS, 'thermos', 'compass', 'coil', 'half-ticket'].sort());
+  });
+  test('each passage recognises one kind of job pay and preserves the outcome and its owner on reload', () => {
+    const used = new Set<string>();
+    for (const p of PASSAGES) {
+      const seed = rides.find(s => passageOf(at(s, 3)).id === p.id)!;
+      const eligible = jobIds.filter(id => {
+        const run = at(seed, 3);
+        run.riders[1]!.boons.push(JOBS[id].gift);
+        return passageOf(run).ways.some(way => way.tool);
+      });
+      expect(eligible, p.id).toHaveLength(1);
+      const id = eligible[0]!, run = at(seed, 3), item = JOBS[id].gift;
+      used.add(item);
+      run.job = { id, stops: [0, 1] };
+      run.riders[1]!.boons.push(item);
+      const way = passageOf(run).ways.find(w => w.id === 'use-' + item)!;
+      settle(run, way.id);
+      const back = parse(JSON.stringify({ party: PREMADES.slice(0, 4), run })).run!;
+      expect(back.aboard?.by).toBe(run.riders[1]!.build.id);
+      expect(back.riders[1]!.boons).toEqual([item]);
+      expect(outcomeOf(back)).toEqual(way.won);
+      expect(tellOutcome(back)).toBe(tellOutcome(run));
+      settle(back, way.id);
+      expect(back).toEqual(run);
+    }
+    expect(used.size).toBe(jobIds.length);
   });
   test('a scene follows the first, third and fifth stops, never the same one twice in a ride', () => {
     for (const seed of rides.slice(0, 60)) {

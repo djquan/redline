@@ -1,3 +1,5 @@
+import { STATIONS } from './stations';
+import { stampJob, type NightJob, type Result as JobResult } from './jobs';
 import { STAMPS, type Stamps } from '../rules/stamps';
 import { activeSets } from '../rules/sets';
 import type { Passenger } from './passengers';
@@ -49,6 +51,7 @@ function recovery(before: Creature, end: Creature, after: Creature): Recovery {
 
 /** One trip down the line. Everything about the stops ahead follows from the seed and how far the party has come. */
 export interface Run {
+  job?: NightJob;
   locker?: Loan;
   claim?: Claim;
   passenger?: Passenger;
@@ -62,9 +65,9 @@ export interface Run {
   seed: number; /** Harder stops, with a find at every one. */ express: boolean; /** The difficulty it left with. */ challenge: Challenge; /** Set when this is the one train everybody gets on that date. */ day: string | null; cleared: number; /** Places already fought in. */ been: string[]; /** What the last stop offered, taken or not. The next one offers something else if it can. */ seen: string[]; riders: Rider[]; /** A scene between stations that isn't over. */ aboard: Aboard | null; /** What each hero has done all ride, by id. */ scores: Record<string, Tally>; /** The stop they are fighting at. */ at: number | null; /** A find nobody has taken yet. */ found: string | null }
 
 /** A line in the logbook. `star` did the most damage, and is empty if nobody did any. */
-export interface Ride { claim?: Claim; seed?: number; passenger?: Passenger; other?: string; retired?: boolean; on: string; daily: boolean; express: boolean; challenge: Challenge; cleared: number; star: string; finds: string[] }
+export interface Ride { job?: NightJob; claim?: Claim; seed?: number; passenger?: Passenger; other?: string; retired?: boolean; on: string; daily: boolean; express: boolean; challenge: Challenge; cleared: number; star: string; finds: string[] }
 
-export const STATIONS = ['Gallery Place', 'Judiciary Square', 'Union Station', 'Rhode Island Avenue', 'Brookland', 'Fort Totten'];
+export { STATIONS };
 /** The easy way and the hard way, station by station. The last one has no easy way. */
 const THREAT: [Threat, Threat][] = [['low', 'moderate'], ['low', 'moderate'], ['moderate', 'severe'], ['low', 'moderate'], ['moderate', 'severe'], ['severe', 'severe']];
 
@@ -82,11 +85,13 @@ export function reckon(run: Run, done: Map<string, Tally>) {
 }
 export function entry(run: Run, on: string, retired = false): Ride {
   const hurt = (r: Rider) => scoreOf(run, r.build.id).damage, top = run.riders.reduce((a, b) => (hurt(b) > hurt(a) ? b : a));
-  return { seed: run.seed, ...(run.claim?.answer && { claim: { ...run.claim } }), ...(run.passenger && { passenger: structuredClone(run.passenger) }), ...(run.other && { other: run.other }), ...(retired && { retired }), on, daily: run.day !== null, express: run.express, challenge: run.challenge, cleared: run.cleared, star: hurt(top) ? top.build.name : '', finds: run.riders.flatMap((r) => r.boons) };
+  return { seed: run.seed, ...(run.job && { job: structuredClone(run.job) }), ...(run.claim?.answer && { claim: { ...run.claim } }), ...(run.passenger && { passenger: structuredClone(run.passenger) }), ...(run.other && { other: run.other }), ...(retired && { retired }), on, daily: run.day !== null, express: run.express, challenge: run.challenge, cleared: run.cleared, star: hurt(top) ? top.build.name : '', finds: run.riders.flatMap((r) => r.boons) };
 }
 export function reboard(ride: Ride, party: Build[]): Run | undefined {
   if (ride.seed === undefined) return;
-  return board(party, ride.seed, ride.daily ? ride.on : null, ride.express, ride.challenge);
+  const run = board(party, ride.seed, ride.daily ? ride.on : null, ride.express, ride.challenge);
+  if (ride.job && !ride.daily) run.job = { id: ride.job.id, stops: [] };
+  return run;
 }
 
 export const rider = (r: Rider) => prepareRider(r, true);
@@ -221,7 +226,7 @@ export function departures(run: Run) {
 }
 
 /** After a win: everyone gets up, catches half their breath, and takes what the stop had to offer. A stop where nobody went down is worth a Hero Point each. Returns whether anybody had room for theirs. */
-export function clear(run: Run, heroes: Creature[], reunited?: string): boolean {
+export function clear(run: Run, heroes: Creature[], reunited?: string, result?: JobResult): boolean {
   const options = departures(run);
   const { reward, scene, signer } = options[run.at!]!, clean = run.riders.every((r, i) => { const c = heroes[i]!; return !c.dead && c.hp > 0 && c.wounded <= (r.state.wounded ?? 0); });
   let earned = false;
@@ -235,6 +240,7 @@ export function clear(run: Run, heroes: Creature[], reunited?: string): boolean 
     if (clean && r.state.heroPoints! < MOST_HERO_POINTS) { r.state.heroPoints!++; earned = true; }
     return recovery(before, c, rider(r));
   });
+  if (result) stampJob(run, result);
   if (signer) run.signatures!.push(run.cleared);
   if (run.cleared === UNION && !run.claim?.answer) delete run.claim;
   const other = reunited && heroes.find(h => h.id === reunited);

@@ -14,6 +14,9 @@ const casts = (ok: (s: Spell) => boolean) => (c: Creature) => !!c.caster && [...
 const KIT_MEDICINE = 7;
 
 export const BOONS: Record<string, Boon> = {
+  'mail-tube': { ...feat('send-medicine', 'Blue Mail Tube', 'Send Medicine under Gear. Once a fight, spend one action to restore 6 HP to yourself or a friend in sight within 30 feet.', c => c.speed), storyOnly: true },
+  quilt: { ...feat('patchwork', 'Patchwork Quilt', 'When you restore HP to yourself or a friend, they get +2 status to AC until your next turn.', c => c.skills.medicine), storyOnly: true },
+  'green-laces': { ...feat('green-laces', 'Signal Green Laces', 'Your first Step each turn is free while you still have an action.', c => -c.speed), storyOnly: true },
   radio: { ...feat('call-ahead', 'Rosa’s Pocket Radio', 'Call Ahead under Gear. Once a fight, spend one action to give yourself or an ally one extra action next turn.', c => c.speed), storyOnly: true },
   thermos: { ...feat('hot-tea', 'Della’s Thermos', 'After each win, recover an extra 4 HP, up to full health.', c => c.maxHp), storyOnly: true },
   coil: { ...feat('spare-coil', 'Frank’s Spare Coil', 'Absorb up to 5 damage the first time you would take damage each fight.', c => -c.ac), storyOnly: true },

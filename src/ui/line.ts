@@ -9,6 +9,8 @@ import { claimant, type Answer, type Claim } from '../game/claims';
 import { activeSets, setOf } from '../rules/sets';
 import { BOONS, type Boon } from '../rules/boons';
 import type { Creature } from '../rules/creature';
+import { jobNote, mailTicket, outOfTime } from '../game/jobs';
+import { jobBoard, type JobActions } from './jobs';
 import { findArt } from './findArt';
 import { MOST_HERO_POINTS } from '../rules/carry';
 import { MONSTERS } from '../rules/data/monsters';
@@ -24,7 +26,7 @@ import { marchingOrder } from './formation';
 import { jot } from './notes';
 import { titleCase } from './sheet';
 
-interface LineActions { borrow: (loan: Loan) => void; postcards: Passenger[]; album: string[]; request: (id: string) => void; answerClaim: (answer: Answer) => void; invite: (id: Guest, prior?: Passenger) => void; rebook: (ride: Ride) => void; returning?: Ride; formation: () => void; note: () => void; /** Picks which train to board. Null once the party is on one. */ choose: ((train: Train) => void) | null; /** Whether the party has ever reached the end, which opens the express. */ finished: boolean; rides: Ride[]; back: () => void; quit: (() => void) | null; settle: (way: string) => void; carryOn: () => void; ride: (stop: number) => void; give: (rider: number | null) => void; drink: (rider: number) => void }
+interface LineActions { jobs: JobActions; borrow: (loan: Loan) => void; postcards: Passenger[]; album: string[]; request: (id: string) => void; answerClaim: (answer: Answer) => void; invite: (id: Guest, prior?: Passenger) => void; rebook: (ride: Ride) => void; returning?: Ride; formation: () => void; note: () => void; /** Picks which train to board. Null once the party is on one. */ choose: ((train: Train) => void) | null; /** Whether the party has ever reached the end, which opens the express. */ finished: boolean; rides: Ride[]; back: () => void; quit: (() => void) | null; settle: (way: string) => void; carryOn: () => void; ride: (stop: number) => void; give: (rider: number | null) => void; drink: (rider: number) => void }
 
 /** Each reward's name, what the ticket promises, and what the party is told on getting it. */
 export const REWARDS = { rest: ['A quiet platform', 'Everyone back to full health, spells included.', 'It’s quiet enough to sleep. Everyone is back to full health, spells included.'], supplies: ['A vending machine', 'A healing potion and a Hero Point each.', 'The vending machine still works. A healing potion and a Hero Point each.'], end: ['Stand clear', 'Move off the lit tracks before his next turn. Defeat the Motorman to win.', ''] } as const;
@@ -54,7 +56,7 @@ function preview(id: string, party?: Creature[], riders?: Rider[]) {
       : party && h('small', { class: 'wearers' }, recommendation(boon, party).label)));
 }
 
-function ticket(s: Stop, party: Creature[], riders: Rider[], ride: () => void) {
+function ticket(s: Stop, party: Creature[], riders: Rider[], ride: () => void, mail: boolean) {
   if (s.doubles) return h('button', { class: 'mirror-ticket', onclick: ride },
     h('img', { src: 'scenes/glass.webp', alt: '' }),
     h('span', {}, h('b', {}, 'Platform Zero'), h('small', {}, 'Detour · No signature'),
@@ -67,7 +69,7 @@ function ticket(s: Stop, party: Creature[], riders: Rider[], ride: () => void) {
     if (seen) seen.n++;
     else tally.set(name, { n: 1, name, look: f.look ?? spawnMonster(f.id, 0).look });
   }
-  return h('button', { class: 'ticket', onclick: ride }, h('img', { src: `scenes/${s.scene}.webp`, alt: '' }), s.signer && h('span', { class: 'signer' }, 'Signature · ', s.signer.name), h('b', {}, s.reward.kind === 'end' ? STATIONS.at(-1)! : SCENES[s.scene]!.name), h('span', { class: 'terms', 'data-threat': s.threat }, h('strong', {}, titleCase(s.threat)), ` ${GOALS[s.goal].name}`), s.twist && h('span', { class: 'twist' }, h('b', {}, TWISTS[s.twist].name), TWISTS[s.twist].about),
+  return h('button', { class: 'ticket', onclick: ride }, h('img', { src: `scenes/${s.scene}.webp`, alt: '' }), s.signer && h('span', { class: 'signer' }, 'Signature · ', s.signer.name), mail && h('span', { class: 'mail-route' }, 'Mail route'), h('b', {}, s.reward.kind === 'end' ? STATIONS.at(-1)! : SCENES[s.scene]!.name), h('span', { class: 'terms', 'data-threat': s.threat }, h('strong', {}, titleCase(s.threat)), ` ${GOALS[s.goal].name}`), s.twist && h('span', { class: 'twist' }, h('b', {}, TWISTS[s.twist].name), TWISTS[s.twist].about),
     h('span', { class: 'crowd' }, [...tally.values()].map(({ n, name, look }) => h('span', {}, face(look), h('small', {}, n > 1 ? `${n} × ${name}` : name)))), h('span', { class: 'prize' }, s.reward.kind === 'boon' ? preview(s.reward.id, party, riders) : [h('b', {}, prize), about]));
 }
 
@@ -260,6 +262,7 @@ function logbook(a: LineActions) {
       h('span', { class: 'dots', role: 'img', 'aria-label': `${r.cleared} of ${STATIONS.length} stops` }, STATIONS.map((_, n) => h('i', { class: n < r.cleared ? 'on' : '' }))),
       h('span', {}, home ? 'End of the line' : `Off at ${STATIONS[r.cleared]}`, r.daily && ', tonight’s train', r.express && ', by express', r.challenge !== 'normal' && `, ${CHALLENGES[r.challenge].name.toLowerCase()}`),
       h('small', {}, notes.filter(Boolean).join('. ')),
+      r.job && h('small', { class: 'souvenir' }, jobNote(r.job, home)),
       r.claim && claimRecord(r.claim, home),
       r.passenger && h('small', { class: 'souvenir' }, h('b', {}, PASSENGERS[r.passenger.id].name, r.passenger.previous && ' · ' + TITLES[r.passenger.id]), ' · ', home ? farewell(r.passenger) : `${r.passenger.replies.length} of 3 conversations`),
       r.seed !== undefined && (!r.express || a.finished) && h('button', { 'data-rebook': i, onclick: () => a.rebook(r), 'aria-label': `Repeat route ${i + 1}, ${dated(r.on)}` }, 'Repeat route'));
@@ -327,11 +330,13 @@ export function line(run: Run, a: LineActions): HTMLElement {
     a.choose && h('div', { class: 'trains' }, h('div', { class: 'chips' }, ([['Any train', 'any'], ['Tonight’s train', 'tonight'], ['Express', 'express']] as const).map(([name, x]) => h('button', { class: train === x ? 'on' : '', 'aria-pressed': train === x, disabled: x === 'express' && !a.finished, onclick: () => a.choose!(x) }, name))),
       h('small', {}, train === 'express' ? 'Tougher fights, and every stop has a find until the Motorman. He calls a train every turn.' : run.day === null ? `Different stops every time${a.finished ? '' : '. Reach the end once to ride the express'}` : `${dated(run.day)}. The same stops until midnight, then a new line${tries.length ? `. Your best tonight, ${Math.max(...tries.map((r) => r.cleared))} of ${STATIONS.length}` : ''}`)),
     found ? null : h('div', { class: 'shape' }, run.riders.map((r) => { const c = rider(r); return h('span', {}, face(c.look), h('span', { class: 'hp', style: `--hp:${c.hp / c.maxHp}` }, `${c.hp} / ${c.maxHp}`)); })),
+    !found && !meeting && jobBoard(run, a.jobs, a.album),
     !found && !meeting && retirementCard(run),
     !found && !meeting && locker(run, a.borrow),
     !found && !meeting && run.riders.length > 1 && h('button', { class: 'plan-order', onclick: a.formation },
       h('b', {}, 'Formation'), h('span', {}, marchingOrder(run))),
-    found || meeting ? null : h('div', { class: 'tickets' }, departures(run).map((s, i) => ticket(s, party, run.riders, () => a.ride(i)))),
+    found || meeting ? null : h('div', { class: 'tickets' }, departures(run).map((s, i) => ticket(s, party, run.riders, () => a.ride(i),
+      run.job?.id === 'mail' && run.job.stops.length < 2 && !outOfTime(run.job, run.cleared) && i === mailTicket(run)))),
     h('div', { class: 'seats' }, run.riders.map((r, i) => seatOf(r, run.last?.[i], found ? { id: run.found!, best: pairs ? !!matchingSet(run.found!, r) && found.fits(party[i]!) : party[i] === fit?.preferred, go: () => a.give(i) } : undefined, flaskOf(i)))),
     a.choose && a.rides.length > 0 && logbook(a));
 }

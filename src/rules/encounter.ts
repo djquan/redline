@@ -547,6 +547,12 @@ export class Encounter {
     target.hp = Math.min(target.maxHp, target.hp + amount);
     yield { event: { t: 'healed', source: source?.id, id: target.id, amount: target.hp - before } };
     if (target.hp > before) yield this.log(`${target.name} regains ${target.hp - before} HP`, 'good', label);
+    if (target.hp > before && source && source.side === target.side && has(source, 'patchwork')) {
+      this.apply(target, { id: 'patchwork', name: 'Patchwork Quilt', source: source.id, good: true,
+        mods: [{ stat: 'ac', type: 'status', value: 2, label: 'Patchwork Quilt' }],
+        expires: { when: 'start', who: source.id, turns: 1 } });
+      yield this.float(target, 'Quilt · +2 AC', 'good');
+    }
     if (before === 0 && target.hp > 0) {
       if (target.dying > 0) target.wounded++;
       target.dying = 0;

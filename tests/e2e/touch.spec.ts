@@ -1,6 +1,8 @@
+import { BOONS } from '../../src/rules/boons';
+import { JOBS, acceptJob, jobIds, mailTicket } from '../../src/game/jobs';
 import { invite } from '../../src/game/passengers';
 import { fresh } from '../../src/game/saved';
-import { passageOf, settle as settlePassage } from '../../src/game/aboard';
+import { PASSAGES, passageOf, settle as settlePassage } from '../../src/game/aboard';
 import { positions } from '../../src/game/formation';
 import { SCENES } from '../../src/world/scenes';
 import { DRILLS, drillPlan } from '../../src/game/drills';
@@ -4940,4 +4942,158 @@ for (const [width, height] of [[360, 640], [568, 320], [751, 390]] as const) {
       await expect(show).toHaveCount(0);
     });
   }
+}
+
+for (const [width, height] of [[360, 640], [751, 390]] as const) {
+  test(`take a night job, put it back, and keep the mail route after reloading at ${width}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await open(page, 9, { largeText: true });
+    const enterTrain = () => page.getByRole('button', { name: /^Last Train/ }).tap();
+    await enterTrain();
+    await page.getByRole('button', { name: /^Leave it/ }).tap();
+    const board = page.locator('.work-board'), slip = page.locator('.job-slip');
+    const tickets = page.locator('.tickets > button');
+    await expect(tickets).toHaveCount(2);
+    const original = await tickets.allTextContents();
+    for (const id of ['care', 'clock', 'mail'] as const) {
+      await board.locator('summary').tap();
+      await expect(board.locator('.find-art')).toHaveCount(3);
+      expect(await board.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+      await board.locator('[data-job=' + id + ']').tap();
+      await expect(slip).toContainText(JOBS[id].task);
+      if (id !== 'mail') {
+        await slip.getByRole('button', { name: 'Put back' }).tap();
+        await expect(board).toBeVisible();
+        expect(await tickets.allTextContents()).toEqual(original);
+      }
+    }
+    const route = page.locator('.ticket:has(.mail-route)');
+    const text = await route.innerText();
+    await page.reload();
+    await enterTrain();
+    await expect(slip).toContainText('No such street');
+    expect(await route.innerText()).toBe(text);
+    await route.tap();
+    await expect(page.locator('.end:visible')).toBeVisible({ timeout: 30000 });
+    const run = await page.evaluate(() => JSON.parse(localStorage.getItem('redline.save.v1')!).run);
+    expect(run.at).toEqual(mailTicket(run));
+  });
+
+  for (const id of ['mail', 'care', 'clock'] as const) {
+    test(`issue the ${id} job reward to a chosen rider exactly once at ${width}`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await open(page, 11, { largeText: true });
+      const run = board(PREMADES.slice(0, 4), 114);
+      run.aboard = null;
+      acceptJob(run, id);
+      run.riders[1]!.boons.push(id === 'clock' ? 'boots' : 'kit');
+      for (let n = 0; n < 2; n++) {
+        run.at = mailTicket(run);
+        clear(run, run.riders.map(rider), undefined, { round: 2, healed: 3 });
+        give(run, null);
+        run.aboard = null;
+      }
+      await page.evaluate(r => {
+        const key = 'redline.save.v1';
+        localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key)!), run: r }));
+      }, run);
+      const resume = async () => {
+        await page.reload();
+        await page.getByRole('button', { name: /^Last Train/ }).tap();
+      };
+      await resume();
+      const slip = page.locator('.job-slip'), receipt = page.locator('.job-receipt');
+      await expect(slip).toContainText(JOBS[id].paid);
+      expect(await slip.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+      const who = run.riders[1]!.build.name;
+      const item = BOONS[JOBS[id].gift]!.name;
+      const collect = slip.getByRole('button', { name: `Give ${item} to ${who}` });
+      await expect(collect).toHaveAccessibleDescription(id === 'clock' ? /Completes Express Service/ : /Completes House Call/);
+      await collect.tap();
+      await expect(receipt).toContainText(who + ' carries');
+      await resume();
+      await expect(slip).toHaveCount(0);
+      await receipt.locator('summary').tap();
+      await expect(receipt).toContainText(JOBS[id].paid);
+      await expect(page.locator('.seat').nth(1)).toContainText(item);
+      await expect(page.locator('.mail-route')).toHaveCount(0);
+    });
+  }
+}
+
+test('use night job gear from the action bar, reload the healing bonus and keep the free Step spent', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 630 });
+  await open(page, 27, { lessons: false, reduceMotion: true });
+  const opening = trainDue(true);
+  const owner = opening.plan.party.find(x => x.build.id === 'brannoch')!;
+  owner.boons = ['mail-tube', 'quilt', 'green-laces'];
+  const patient = opening.plan.party.find(x => x.build.id === 'pip')!;
+  patient.state = { hp: 3 };
+  const t = new Timeline(opening.plan, opening.answers);
+  await page.evaluate(fight => {
+    const key = 'redline.save.v1';
+    localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key)!), fights: { sandbox: fight } }));
+  }, t.save());
+  const resume = async () => {
+    await page.reload();
+    await page.getByRole('button', { name: /Back to the fight/ }).tap();
+    await expect(page.locator('.whose')).toContainText('Brannoch');
+  };
+  await resume();
+  await page.locator('.train-due').tap();
+  await page.locator('.track-plan', { hasText: 'Preview Step' }).tap();
+  const confirm = page.locator('.track-confirm');
+  await expect(confirm).toHaveAccessibleDescription(/0 actions.*3 left/);
+  await confirm.tap();
+  await expect(page.locator('.party-rail .here')).not.toHaveClass(/in-lane/);
+  const gear = page.getByRole('tab', { name: 'Gear' });
+  await gear.tap();
+  await page.locator('[data-action=send-medicine]').tap();
+  const pip = page.locator('.party-rail .hero', { hasText: 'Pip' });
+  await pip.tap();
+  await expect(page.locator('.tip')).toContainText('Restore 6 HP');
+  await page.locator('.tip .go').tap();
+  await expect(pip).toContainText('9 /');
+  await expect(pip).toContainText('Patchwork Quilt');
+  await resume();
+  await expect(pip).toContainText('Patchwork Quilt');
+  const cost = () => page.evaluate(() => {
+    const e = window.redline.battle!.e, hero = e.get('brannoch');
+    return [hero.turn.actions, hero.turn.free.has('green-laces'), hero.used.has('send-medicine')];
+  });
+  expect(await cost()).toEqual([2, true, true]);
+  await gear.tap();
+  await expect(page.locator('[data-action=send-medicine]')).toHaveAttribute('aria-disabled', 'true');
+});
+
+for (const [i, scene] of PASSAGES.entries()) {
+  test('put job pay to work between stops · ' + scene.title, async ({ page }) => {
+    await page.setViewportSize(i % 2 ? { width: 751, height: 390 } : { width: 360, height: 644 });
+    const run = board(PREMADES.slice(0, 4), 1);
+    run.cleared = 3;
+    while (passageOf(run).id !== scene.id) run.seed++;
+    const owner = run.riders[1]!;
+    const id = jobIds.find(id => {
+      owner.boons = [JOBS[id].gift];
+      return passageOf(run).ways.some(w => w.tool);
+    })!;
+    run.job = { id, stops: [0, 1] };
+    const way = passageOf(run).ways.find(w => w.tool)!;
+    await open(page);
+    await page.evaluate(run => {
+      const key = 'redline.save.v1';
+      localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key)!), run }));
+    }, run);
+    await page.reload();
+    await page.getByRole('button', { name: /^Last Train/ }).tap();
+    const choice = page.locator('[data-choice=' + way.id + ']');
+    await expect(choice).toContainText(owner.build.name);
+    await expect(choice).toContainText('Keep the item');
+    await choice.tap();
+    await expect(page.locator('.told')).toContainText(way.won.text);
+    await expect(page.locator('.line-screen')).toBeVisible();
+    expect(await page.locator('.line-screen').evaluate(x => x.scrollWidth <= x.clientWidth + 1)).toBe(true);
+    await page.getByRole('button', { name: 'Carry on' }).tap();
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('redline.save.v1')!).run.riders[1].boons)).toEqual(owner.boons);
+  });
 }

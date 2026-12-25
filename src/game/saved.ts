@@ -6,6 +6,7 @@ import type { Carried } from '../rules/carry';
 import { TWISTS } from '../rules/twists';
 import { MONSTERS } from '../rules/data/monsters';
 import { LOCKER_NAMES } from './locker';
+import { jobGear, validJob } from './jobs';
 import { validStamps } from '../rules/stamps';
 import { BOONS, FINDS } from '../rules/boons';
 import { PREMADES } from '../rules/premades';
@@ -90,7 +91,7 @@ export function playable(f: SavedFight | undefined) {
 
 function recoveredRun(r: Run | null | undefined): Run | null {
   if (!r || !validPassenger(r.passenger, r.cleared) || !validSignatures(r.signatures, r.cleared) || !Number.isInteger(r.seed) || !Number.isInteger(r.cleared) || r.cleared < 0 || r.cleared >= STATIONS.length ||
-      !list(r.riders).length || r.riders.length > 4 || (r.found && !Object.hasOwn(BOONS, r.found)) ||
+      !list(r.riders).length || r.riders.length > 4 || (r.found && (!Object.hasOwn(BOONS, r.found) || jobGear.has(r.found))) ||
       (r.at != null && (!Number.isInteger(r.at) || r.at < 0 || r.at > (r.cleared === STATIONS.length - 1 ? 0 : r.cleared === UNION ? 2 : 1)))) return null;
   if (!r.riders.every(x => legal(x?.build) && (x.single === undefined || (x.single === true && r.riders.length === 1)) && carried(x.state) && x.stamps === undefined && list(x.boons).every(b => Object.hasOwn(BOONS, b))) ||
       !unique(r.riders.map(x => x.build.id)) ||
@@ -98,6 +99,7 @@ function recoveredRun(r: Run | null | undefined): Run | null {
   if (r.last !== undefined && (!r.cleared || !Array.isArray(r.last) || r.last.length !== r.riders.length ||
       !r.last.every(x => x && [x.hp, x.left, x.healed, x.spells, x.restored, x.used, x.found].every(count) &&
         [x.wounds, x.shield, x.points].every(Number.isSafeInteger)))) return null;
+  if (!validJob(r.job, r.cleared, r.day != null, r.riders.flatMap(x => list(x.boons)))) return null;
   if (r.claim !== undefined && (r.passenger || !validClaim(r.claim, r.riders.flatMap(x => list(x.boons)), r.cleared, UNION, r.found))) return null;
   if (r.locker !== undefined && (!r.locker || r.cleared !== STATIONS.length - 1 || (r.signatures?.length ?? 0) < LOCKER_NAMES ||
       !Number.isInteger(r.locker.to) || !FINDS.includes(r.locker.item) || !r.riders[r.locker.to]?.boons?.includes(r.locker.item))) return null;
@@ -155,7 +157,7 @@ export function parse(text: string, importing = false): Save {
     chapter: tale && typeof raw.chapter === 'string' ? raw.chapter : null, tale, trail: { tale: tale && raw.trail!.tale, luck: list(raw.trail?.luck), entries: tale ? entries : [] }, endings, post, replies, run,
     fights: Object.fromEntries((['sandbox', 'story', 'run'] as const).flatMap((v) => { const f = raw.fights?.[v]; return playable(f) && (!f?.plan.rehearsal || v === 'sandbox') && (v !== 'run' || run) && (v !== 'story' || (tale && broken === -1)) ? [[v, f]] : []; })), farthest: Number(raw.farthest) || 0, rides: list(raw.rides).filter((r) => typeof r?.on === 'string' && typeof r.star === 'string' && validPassenger(r.passenger, r.cleared) &&
       (r.seed === undefined || (Number.isSafeInteger(r.seed) && typeof r.daily === 'boolean' && typeof r.express === 'boolean' && !(r.daily && r.express))) &&
-      (r.challenge === undefined || (typeof r.challenge === 'string' && Object.hasOwn(CHALLENGES, r.challenge))) && (r.other === undefined || typeof r.other === 'string') && count(r.cleared) && r.cleared <= STATIONS.length && (r.retired === undefined || (r.retired === true && r.cleared === STATIONS.length)) && strings(r.finds) && (r.claim === undefined || (!r.passenger && r.claim?.answer && validClaim(r.claim, r.finds, r.cleared, UNION))) && r.finds.every(id => Object.hasOwn(BOONS, id))).map((r) => ({ ...r, challenge: r.challenge ?? 'normal' })).slice(0, RIDES_KEPT), taught: list(raw.taught),
+      (r.challenge === undefined || (typeof r.challenge === 'string' && Object.hasOwn(CHALLENGES, r.challenge))) && (r.other === undefined || typeof r.other === 'string') && count(r.cleared) && r.cleared <= STATIONS.length && (r.retired === undefined || (r.retired === true && r.cleared === STATIONS.length)) && strings(r.finds) && validJob(r.job, r.cleared, r.daily, r.finds) && (r.claim === undefined || (!r.passenger && r.claim?.answer && validClaim(r.claim, r.finds, r.cleared, UNION))) && r.finds.every(id => Object.hasOwn(BOONS, id))).map((r) => ({ ...r, challenge: r.challenge ?? 'normal' })).slice(0, RIDES_KEPT), taught: list(raw.taught),
   };
   result.postcards = postcardsFrom(result.rides, validPostcards(raw.postcards) ? raw.postcards : []);
   result.album = albumFrom(validAlbum(raw.album) ? raw.album : [], result.rides);

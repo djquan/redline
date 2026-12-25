@@ -461,7 +461,7 @@ export class Battle {
           }
         } else if (a.aim.kind === 'creature') {
           const aim = a.aim, legal = e.creatures.filter((x) => aim.why(x) === null);
-          groups[a.group === 'item' || (a.spell && SPELLS[a.spell]!.beneficial) || a.id === 'battle-medicine' || a.id === 'watch' || a.id === 'guard-ally' || a.id === 'relay' || a.id === 'emergency-parcel' || a.destination ? 'aid' : 'reach'] = legal.flatMap((x) => e.cells(x));
+          groups[a.group === 'item' || (a.spell && SPELLS[a.spell]!.beneficial) || a.id === 'battle-medicine' || a.id === 'send-medicine' || a.id === 'share-supper' || a.id === 'watch' || a.id === 'guard-ally' || a.id === 'relay' || a.id === 'emergency-parcel' || a.destination ? 'aid' : 'reach'] = legal.flatMap((x) => e.cells(x));
           if (over && a.destination && legal.includes(over)) {
             const to = a.destination(over);
             if (to) groups.hover = [to];

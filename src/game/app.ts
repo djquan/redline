@@ -31,6 +31,7 @@ import { credits } from '../ui/credits';
 import { Dialogue } from '../ui/dialogue';
 import { h } from '../ui/dom';
 import { Hud } from '../ui/hud';
+import { JOBS, acceptJob, claimPay, jobNote, jobReport } from './jobs';
 import { ledger } from '../ui/ledger';
 import { party } from '../ui/party';
 import { type Formation, automatic, positions } from './formation';
@@ -484,12 +485,18 @@ export class App {
 
   private scorecard(run?: Run): HTMLElement {
     const title = `${this.rounds} round${this.rounds === 1 ? '' : 's'}`;
-    return ledger(run ? `${title} · After recovery` : title, this.heroes.map((c, i) => {
+    const scores = ledger(run ? `${title} · After recovery` : title, this.heroes.map((c, i) => {
       const next = run && rider(run.riders[i]!);
       const gain = next ? next.hp - c.hp : 0;
       const note = next && [`${next.hp} / ${next.maxHp} HP`, gain > 0 && `+${gain} recovered`, next.wounded && `Wounded ${next.wounded}`].filter(Boolean).join(' · ');
       return { look: c.look, name: c.name, tally: this.tallies.get(c.id)!, note };
     }), this.fought!);
+    const job = run?.job;
+    if (job && run) {
+      const note = jobReport(job, run.cleared, this.fought!.e.round);
+      if (note) scores.append(h('p', { class: 'album-new' }, h('b', {}, JOBS[job.id].title, ' · '), note));
+    }
+    return scores;
   }
 
   private async askToLeave() {
@@ -585,6 +592,10 @@ export class App {
     if (save.fights.run) { void this.ride(run, run.at!); return; }
     this.show(line(run, {
       album: save.album, postcards: save.postcards,
+      jobs: {
+        accept: id => { if (acceptJob(run, id)) void this.savePlatform(true); },
+        collect: to => { if (claimPay(run, to)) void this.savePlatform(true); },
+      },
       borrow: loan => { if (takeFromLocker(run, loan)) void this.savePlatform(true); },
       request: id => {
         if (save.run || returning || !requestFind(run, save.album, id)) return;
@@ -659,7 +670,7 @@ export class App {
     // Save the cleared fight and its reward in one revision.
     delete save.fights.run;
     reckon(run, this.tallies);
-    const earned = winner === 'party' && clear(run, this.heroes, this.fought!.e.reunited);
+    const earned = winner === 'party' && clear(run, this.heroes, this.fought!.e.reunited, { round: this.fought!.e.round, healed: this.fought!.report.healed });
     const { done, opened, star, farthest } = finishStop(run, this.heroes, winner, save.farthest);
     save.farthest = farthest;
     const retired = this.fought!.e.retired;
@@ -686,6 +697,7 @@ export class App {
     if (!victory) options.push(['practice', 'Practice this stop in Sandbox']);
     options.push(['home', 'Main menu']);
     const scores = ledger('The whole ride', run.riders.map(r => ({ look: r.build.look, name: r.build.name, tally: scoreOf(run, r.build.id), note: r.boons.map(b => BOONS[b]!.name).join(', ') })), this.fought!);
+    if (run.job) scores.append(h('p', { class: 'album-new' }, jobNote(run.job, victory)));
     if (firstHome) scores.append(h('p', { class: 'album-new' },
       h('b', {}, 'New story · ', TITLES[passenger.id]), ' with ', PASSENGERS[passenger.id].name,
       '. Choose a travelling companion on Any train or Express.'));

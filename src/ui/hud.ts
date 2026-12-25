@@ -393,7 +393,7 @@ export class Hud {
     const greeting = list.find(a => a.id === 'speak-name' && !a.blocked && !controls.idle(a));
     const card = list.find(a => a.id === 'give-card' && !a.blocked && !controls.idle(a));
     const remedy = list.find(a => {
-      if (a.blocked || (a.id !== 'item:healing-potion' && a.id !== 'item:elixir-of-life')) return false;
+      if (a.blocked || (a.id !== 'item:healing-potion' && a.id !== 'item:elixir-of-life' && a.id !== 'send-medicine' && a.id !== 'share-supper')) return false;
       const { aim } = a;
       return aim.kind === 'creature' && this.e!.creatures.some(x => x.hp * 2 <= x.maxHp && !aim.why(x));
     });

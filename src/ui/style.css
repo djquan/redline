@@ -323,6 +323,32 @@ button.waiting { width: 100%; background: none; border-color: transparent; } .wa
 .postmarks span { width: 29px; height: 29px; border: 1px dashed #9c9075; border-radius: 50%; color: #594837; font: italic 700 21px/26px var(--tale); }
 .postmarks .signed { border: 2px solid #862740; color: #862740; transform: rotate(-12deg); }
 .retirement .postmarks b { grid-column: 1 / -1; font: 700 13px var(--sign); color: #762138; }
+.work-board, .job-slip { max-width: 900px; background: #192632; border: 1px solid #46627a; border-radius: 5px; padding: 0 15px; overflow-wrap: anywhere; }
+.work-board summary { cursor: pointer; color: #b6ddff; padding: 14px 0; font: 700 16px/1.25 var(--sign); }
+.work-board summary small { font-weight: 400; margin-left: 10px; color: var(--bone); }
+.work-board > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(244px, 100%), 1fr)); gap: 12px; padding-bottom: 15px; }
+.work-board article { display: flex; flex-direction: column; gap: 11px; padding: 14px; background: #131b24; border-radius: 4px; }
+.work-board h3 { color: #ffe1a2; font: 700 19px/1.1 var(--sign); margin: 0; }
+.work-board p, .job-slip p { font: 400 17px/1.35 var(--tale); margin: 0; }
+.work-board article strong, .job-slip small { color: #b6ddff; font: 700 14px/1.3 var(--sign); }
+.work-board .pay, .job-slip .pay { display: flex; align-items: center; gap: 10px; font: 400 14px/1.3 var(--sign); }
+.work-board .pay { margin-top: auto; border-top: 1px dashed #46627a; padding-top: 12px; }
+.pay .find-art { width: 42px; height: 42px; flex: none; }
+.pay b { display: block; color: #ffe1a2; }
+.job-slip { display: grid; padding-block: 14px; gap: 9px; }
+.job-slip strong, .job-receipt strong { font: 700 16px/1.3 var(--sign); color: #ffe1a2; }
+.job-slip strong span, .job-receipt strong span { color: #b6ddff; margin-left: 12px; }
+.job-slip .issue { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(170px,100%),1fr)); gap: 8px; }
+.job-slip button { display: flex; align-items: center; gap: 7px; text-align: left; padding: 7px 12px; }
+.job-slip .issue small { display: block; margin-top: 4px; }
+.job-slip .change-job { justify-self: start; }
+.job-slip .face { width: 32px; height: 32px; flex: none; }
+.job-receipt p { margin-bottom: 12px; }
+.ticket .mail-route { color: #c0e4ff; background: #1a354c; padding: 4px 8px; border-left: 3px solid #9fd4ff; font: 700 14px/1.2 var(--sign); }
+@media (max-width: 550px) {
+  .work-board summary small { display: block; margin: 3px 0 0; }
+  .job-slip strong span, .job-receipt strong span { margin: 0; display: block; }
+}
 .ticket .signer { position: absolute; top: 8px; left: 8px; padding: 4px 8px; border-radius: 2px; background: #e9dfc7; color: #532436; font: 700 13px var(--sign); }
 @media (max-width: 550px) {
   .retirement { display: grid; gap: 8px; }

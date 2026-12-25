@@ -1,3 +1,4 @@
+import { JOBS, jobIds } from './jobs';
 import { FINDS } from '../rules/boons';
 import { owners } from './claims';
 import { type Passenger, PASSENGERS, completeTrip, guests } from './passengers';
@@ -7,6 +8,7 @@ import { type Ride, STATIONS } from './run';
 export const GIFTS: Record<string, string> = {
   ...Object.fromEntries(owners.map(o => [o.gift, 'Trade with ' + o.name + ' at Union Station.'])),
   ...Object.fromEntries(Object.values(PASSENGERS).map(p => [p.gift, 'Share the ride with ' + p.name + '.'])),
+  ...Object.fromEntries(jobIds.map(id => [JOBS[id].gift, 'Finish the night job “' + JOBS[id].title + '” and collect your pay.'])),
   'half-ticket': 'Take the detour at Union Station and face your double.',
 };
 export const COLLECTIBLES = [...FINDS, ...Object.keys(GIFTS)];

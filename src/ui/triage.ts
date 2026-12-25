@@ -10,6 +10,7 @@ function firstOption(e: Encounter, patient: Creature) {
   const legal = actionsFor(e, c).filter(a => !a.blocked && a.aim.kind === 'creature' && !a.aim.why(patient));
   const action = legal.find(a => a.id === 'signature' && (c.teacher ?? c.id) === 'brannoch')
     ?? legal.find(a => a.id === 'emergency-parcel')
+    ?? legal.find(a => a.id === 'send-medicine' || a.id === 'share-supper')
     ?? legal.find(a => a.spell === 'heal' || a.spell === 'soothe')
     ?? legal.find(a => a.id === 'item:healing-potion' || a.id === 'item:elixir-of-life')
     ?? legal.find(a => a.id === 'battle-medicine')
