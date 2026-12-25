@@ -161,7 +161,7 @@ dialog.modal::backdrop { background: transparent; }
 .line .here .stop { width: 48px; height: 48px; margin: 0; box-shadow: 0 0 0 3px var(--gold); }
 .line .down { opacity: 0.45; }
 .line b { font-size: 11px; line-height: 1.1; text-align: center; max-width: 64px; text-shadow: 0 1px 3px #000; }
-.party-rail { position: absolute; left: 18px; top: 118px; display: grid; gap: 8px; }
+.party-rail { position: absolute; left: 18px; top: max(118px, calc(var(--track-height, 0px) - 14px)); display: grid; gap: 8px; }
 .hero { display: flex; gap: 10px; align-items: flex-start; width: 212px; padding: 6px; background: #1d2029e6; text-align: left; }
 .hero .face { width: 46px; height: 46px; border-radius: 3px; }
 .hero.here { border-color: var(--gold); }

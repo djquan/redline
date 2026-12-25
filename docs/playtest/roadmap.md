@@ -121,3 +121,7 @@ When the party fought Vane, the crowd vanished. Hob’s line about three winters
 * At Two Rivers, save Vreka. In the crypt, ask Vell about the train, agree to help and send the three back upstairs. Check that each surviving ally is still there to speak after Continue.
 
 All seven browser checks passed. The story reader also checks the cast before lines and choices on 1,050 routes, including the scenes restored from the journal. Phone calls are labelled as such.
+
+## Reaching the warning at Fort Totten
+
+On seed 130684945 the retirement card made the objective three lines tall. At 1440 × 900, selecting Train due hit Maren’s health card. The party now follows the measured height of the header on desktop too. The new test reproduced the overlap, then opened the warning at five sizes. Replaying the saved turn let Pip, Maren and Brannoch step clear. The party finished the ride.

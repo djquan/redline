@@ -1074,14 +1074,15 @@ test('tapping an object itself works as well as its label', async ({ page }) => 
   await expect(page.locator('.dialogue:visible')).toContainText('dented red tin', { timeout: 8000 });
 });
 
-function trainDue(redirect = false) {
+function trainDue(redirect = false, retirement = false) {
   const t = new Timeline({
     scene: 'metro', time: 'night', seed: 9,
     party: ['maren', 'ilyrene', 'pip', 'brannoch'].map((id, i) => ({
       build: PREMADES.find(b => b.id === id)!, at: { x: Math.min(i + 1, 3), y: (redirect ? [6, 6, 11, 7] : [6, 6, 8, 9])[i]! },
       state: !redirect && id === 'brannoch' ? { hp: 3, items: { 'healing-potion': 1 } } : {},
     })),
-    foes: [{ id: 'wight', name: 'The Motorman', hp: 500, feats: ['conducts'], at: { x: 21, y: 5 } }],
+    ...(retirement && { goal: { kind: 'leader' as const, id: 'foe-0' } }),
+    foes: [{ id: 'wight', name: 'The Motorman', hp: 500, feats: retirement ? ['conducts', 'retirement'] : ['conducts'], at: { x: 21, y: 5 } }],
   });
   while (!('winner' in t.step) && t.e.round <= 3) {
     if ('event' in t.step) { t.proceed(); continue; }
@@ -1091,6 +1092,31 @@ function trainDue(redirect = false) {
   }
   throw new Error('No train called');
 }
+
+test('a signed retirement card leaves the train warning clear of the first hero', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page, 9, { lessons: false, reduceMotion: true });
+  await page.evaluate(fight => {
+    const key = 'redline.save.v1';
+    localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key)!), fights: { sandbox: fight } }));
+  }, trainDue(true, true));
+  await page.reload();
+  await page.getByRole('button', { name: /Back to the fight/ }).tap();
+  await expect(page.locator('.whose')).toContainText('Brannoch');
+  await expect(page.locator('.goal')).toContainText('give him the card');
+  const train = page.locator('.train-due'), panel = page.locator('.dossier');
+  for (const [width, height] of [[1440, 900], [1280, 720], [1024, 768], [751, 390], [360, 640]] as const) {
+    await page.setViewportSize({ width, height });
+    await expect.poll(() => train.evaluate(el => {
+      const rect = el.getBoundingClientRect();
+      return rect.bottom <= document.querySelector('.party-rail')!.getBoundingClientRect().top &&
+        el.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2));
+    }), { timeout: 2500 }).toBe(true);
+    await train.tap();
+    await expect(panel).toContainText('On the tracks');
+    await panel.getByRole('button', { name: 'Back to the fight' }).tap();
+  }
+});
 
 test('the Move and Gear tabs point to a rescue and a potion while the express is due', async ({ page }) => {
   await page.setViewportSize({ width: 412, height: 570 });
