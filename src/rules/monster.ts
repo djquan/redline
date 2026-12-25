@@ -54,6 +54,13 @@ export function fit(cast: Cast[], heroes: number, level = 1): Cast[] {
   return kept.map((x, i) => { const less = missing * 0.2 + (i ? 0 : short * short * 0.045); return x.guest || !less ? x : { ...x, hp: Math.max(1, Math.round((x.hp ?? spawnGroup([x])[0]!.maxHp) * (1 - Math.min(0.75, less)))) }; }).map((x) => (level > 1 ? { ...x, against: level } : x));
 }
 
+/** Small parties still meet named speakers. Keep combatants first so they hold their places when a fight starts. */
+export function introduce(cast: Cast[], heroes: number, level = 1): Cast[] {
+  const fighting = fit(cast, heroes, level);
+  const present = new Set(fighting.map(c => c.name));
+  return fighting.concat(cast.filter(c => c.name && !present.has(c.name) && (c.round ?? 1) <= 1));
+}
+
 /** Keeps a foe worth fighting as the heroes grow. */
 function grown(c: Creature, by: number): Creature {
   c.level += by; c.maxHp = c.hp = Math.round(c.maxHp * (1 + by * 0.25)); c.ac += by; c.classDc += by; c.perception += by; c.initiative += by;

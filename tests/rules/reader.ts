@@ -61,8 +61,9 @@ export async function read(seed: number, o: { letter?: Parameters<typeof newTale
         const grid = buildGrid(SCENES[scene]!);
         if (!world.along(who) || !through.every(p => grid.open(p))) wrong('impossible walk');
       },
-      chime: async complete => {
-        if (complete ? scene !== 'carriage' || !world.along('fizzwick') : !['crypt', 'siding', 'georgetown'].includes(scene)) wrong('the wrong chime');
+      cue: async sound => {
+        const places = { bell: ['tavern', 'ruin'], knock: ['tavern', 'ruin', 'georgetown'], watch: ['georgetown'], doors: ['crypt', 'siding', 'georgetown'], answer: ['carriage'] };
+        if (!places[sound].includes(scene) || (sound === 'answer' && !world.along('fizzwick'))) wrong('the wrong sound');
       },
       showObject: async item => {
         if (item === 'taxi-radio' && scene !== 'siding') wrong('no taxi here');
@@ -75,7 +76,7 @@ export async function read(seed: number, o: { letter?: Parameters<typeof newTale
         const prop = SCENES[scene]!.props.find(p => p.x === at.x && p.y === at.y);
         if (!prop || !['chest', 'chest-gold', 'bell-trunk'].includes(prop.prop)) wrong('no lid here');
       },
-      look: async () => {}, openExit: async () => { if (scene !== 'metro' && scene !== 'crypt' && scene !== 'carriage' && scene !== 'lecture') wrong('no exit here'); }, signals: async () => { if (scene !== 'yard') wrong('no signals here'); }, departures: async () => { if (scene !== 'siding' && scene !== 'georgetown') wrong('no pylon here'); }, crowd: async () => {}, gather: async () => {}, meet: async (foes) => { met = foes; },
+      look: async () => {}, openExit: async () => { if (scene !== 'ruin' && scene !== 'metro' && scene !== 'crypt' && scene !== 'carriage' && scene !== 'lecture') wrong('no exit here'); }, signals: async () => { if (scene !== 'yard') wrong('no signals here'); }, departures: async () => { if (scene !== 'siding' && scene !== 'georgetown') wrong('no pylon here'); }, crowd: async () => {}, gather: async () => {}, meet: async (foes) => { met = foes; },
       fight: async (foes, goal, twist) => {
         beat();
         if (foes.some((f) => !met.some((m) => m.name === f.name && m.id === f.id)) && !foes.some((f) => f.build)) wrong(`${scene} fights someone nobody saw`);

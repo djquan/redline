@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { registerAltar } from './crypt';
 import { SeededRng } from '../rules/core';
 import { UNIT } from './ground';
 
@@ -103,6 +104,7 @@ const BUILDERS: Record<string, (variant: number) => THREE.Group> = {
   'bell-trunk': bellTrunk,
   brazier,
   hearth: () => { const g = new THREE.Group(), stone = mat('#6c6660'); box(g, 0.9, 2.2, 1.6, -1.5, 0, 0, stone); box(g, 0.9, 2.2, 1.6, 1.5, 0, 0, stone); box(g, 4.2, 0.5, 1.8, 0, 2.2, 0, mat('#57514c')); box(g, 2.6, 2.4, 1.2, 0, 2.7, -0.2, stone); box(g, 2.2, 0.16, 1.4, 0, 0, 0, mat('#2a2522')); const fire = cyl(g, 0.05, 0.55, 1.1, 0, 0.2, 0, glow('#ff8a2a', 2.2), 7); fire.castShadow = false; fire.name = 'flame'; const f2 = cyl(g, 0.03, 0.32, 0.8, 0.35, 0.2, 0.15, glow('#ffd060', 2.4), 6); f2.castShadow = false; f2.name = 'flame'; return g; },
+  altar: registerAltar,
   pylon: (v) => {
     const g = new THREE.Group(), bronze = mat('#4a3325', { metalness: 0.35, roughness: 0.55 });
     box(g, 0.95, 4.4, 0.95, 0, 0, 0, bronze);

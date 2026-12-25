@@ -5,7 +5,7 @@ import type { Build } from '../../src/rules/character';
 import { SeededRng } from '../../src/rules/core';
 import type { Creature } from '../../src/rules/creature';
 import type { Encounter } from '../../src/rules/encounter';
-import { type Cast, type Challenge, fit, spawnGroup } from '../../src/rules/monster';
+import { type Cast, type Challenge, fit, introduce, spawnGroup } from '../../src/rules/monster';
 import { PREMADES } from '../../src/rules/premades';
 import { Timeline } from '../../src/game/timeline';
 import { ENDINGS, hands } from '../../src/story/finale';
@@ -202,4 +202,18 @@ test('loot counts hostiles independently of allied deaths, failed attempts and e
   w.afterFight({ falls: 1, yielded: true, living: 0, fallen: [] });
   expect(w.tale.silver).toBe(6);
   expect(w.hear()).toEqual([]);
+});
+
+test('a solo hero meets the named witnesses without extra attackers or advance warning of reinforcements', () => {
+  const cast = [
+    { id: 'archer-sentry', name: 'Warden Vane' }, { id: 'cultist', name: 'Warden Coyle' },
+    { id: 'cultist' }, { id: 'cultist', name: 'Late arrival', round: 2 },
+  ];
+  for (const size of [1, 2, 3, 4]) {
+    const seen = introduce(cast, size, 2), fight = fit(cast, size, 2);
+    expect(seen.slice(0, fight.length)).toEqual(fight);
+    expect(seen.filter(c => c.name === 'Warden Coyle')).toHaveLength(1);
+  }
+  expect(introduce(cast, 1).map(c => c.name)).toEqual(['Warden Vane', 'Warden Coyle']);
+  expect(fit(cast, 1)).toHaveLength(1);
 });

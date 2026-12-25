@@ -3253,7 +3253,8 @@ test('the crypt fare chest opens once and its slip matches Drawer W at the Night
   await reach(page, '.dialogue:has-text("The far wall opens") .next');
   const cryptOpen = () => page.evaluate(() => {
     const wall = window.redline.stage.world;
-    return wall.getObjectByName('crypt-gap')?.visible && wall.getObjectByName('crypt-right')!.position.x > 2.8;
+    return wall.getObjectByName('crypt-gap')?.visible && wall.getObjectByName('crypt-right')!.position.x > 2.8
+      && wall.getObjectByName('altar-left')!.position.x < -1.8 && wall.getObjectByName('altar-right')!.position.x > 1.8;
   });
   expect(await cryptOpen()).toBe(true);
   expect(await page.evaluate(() => [...window.redline.stage.units].some(([id, u]) => id.startsWith('foe-') && u.ring.visible))).toBe(false);
@@ -3285,17 +3286,68 @@ test('the crypt fare chest opens once and its slip matches Drawer W at the Night
   await expect(page.locator('.story-items')).toContainText('Carol Whitlock');
 });
 
+test('Maren takes the shield off her spare seat when she joins', async ({ page }) => {
+  await page.setViewportSize({ width: 751, height: 390 });
+  await openStory(page, 'kettle', tale([]));
+  await reach(page, '.marker:has-text("soldier drinking")');
+  await expect(page.locator('.dialogue')).toContainText('shield propped');
+  const shield = () => page.evaluate(() => window.redline.stage.world.getObjectByName('maren-shield')?.visible);
+  expect(await shield()).toBe(true);
+  await reach(page, '[data-choice=drink]');
+  await reach(page, '.dialogue:has-text("north road") .next');
+  await expect.poll(shield).toBe(false);
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.marker:has-text("Warden Vane")')).toBeVisible();
+  expect(await shield()).toBe(false);
+});
+
+test('the survivor by the Kettle fire teaches the watch knock once and stays in the room', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 570 });
+  await openStory(page, 'kettle', tale([]));
+  await reach(page, '.dialogue:has-text("notice on the door") .next');
+  expect(await page.evaluate(() => !!window.redline.stage.world.getObjectByName('kettle-door'))).toBe(true);
+  const spoon = page.locator('.marker:has-text("The tapping spoon")');
+  await expect(spoon).toHaveCount(0);
+  await page.locator('.marker:has-text("Warden Vane")').tap();
+  await reach(page, '[data-choice=yes]');
+  await reach(page, '.marker:has-text("The tapping spoon")');
+  await expect(page.locator('.speaker-name')).toHaveText('Warden Tern');
+  await reach(page, '.dialogue:has-text("Loose stone") .next');
+  await expect(page.locator('.marker:has-text("north road")')).toBeVisible();
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.marker:has-text("north road")')).toBeVisible();
+  await expect(spoon).toHaveCount(0);
+  expect(await page.evaluate(() => window.redline.stage.units.has('tern'))).toBe(true);
+  expect((await saved(page)).tale.flags).toContain('tern-knock');
+});
+
+test('Coyle recognizes his brother’s whistle and stands down on M Street', async ({ page }) => {
+  await page.setViewportSize({ width: 751, height: 390 });
+  await openStory(page, 'street', tale([], w => w.flag('watch-whistle')));
+  await reach(page, '[data-choice=watch]');
+  await reach(page, '.dialogue:has-text("His thumb") .next');
+  await expect(page.locator('.speaker-name')).toHaveText('Warden Coyle');
+  await reach(page, '.dialogue:has-text("End of watch") .next');
+  await reach(page, '.dialogue:has-text("arrow off the string") .next');
+  await expect.poll(async () => (await saved(page)).tale.flags).toEqual(expect.arrayContaining(['street-peace', 'watch-returned']));
+});
+
 test('Thornwood spoils and the chest survive Continue without paying twice', async ({ page }) => {
   test.setTimeout(240_000);
   await page.setViewportSize({ width: 933, height: 610 });
-  await openStory(page, 'thornwood', tale(['maren', 'brannoch']), 7, { challenge: 'easy', lessons: false });
+  await openStory(page, 'thornwood', tale(['maren', 'brannoch'], w => w.flag('tern-knock')), 7, { challenge: 'easy', lessons: false });
   await reach(page, '[data-choice=fight]');
+  expect(await page.evaluate(() => !!window.redline.stage.world.getObjectByName('thornwood-bell'))).toBe(true);
   await page.locator('.dialogue .next').tap();
   await page.locator('.end:visible').waitFor({ timeout: 30000 });
   await playFight(page);
   await expect(page.locator('.dialogue .news')).toContainText('Battle loot');
   await reach(page, '[data-choice=sorry]');
   const chest = page.getByRole('button', { name: 'Open chest' });
+  await reach(page, '.marker:has-text("Loose stone")');
+  await expect(page.locator('.dialogue')).toContainText('COYLE');
   await reach(page, '.marker:has-text("Open chest")');
   await expect(page.locator('.dialogue')).toContainText('Express Boots');
   await page.reload();
@@ -3317,11 +3369,16 @@ test('Thornwood spoils and the chest survive Continue without paying twice', asy
   await page.getByRole('button', { name: /^Continue/ }).tap();
   await expect(down).toBeVisible({ timeout: 20000 });
   await expect(chest).toHaveCount(0);
+  expect(await page.evaluate(() => window.redline.stage.world.getObjectByName('toll-hatch')?.visible)).toBe(false);
+  expect(await page.evaluate(() => window.redline.heroes.some(({ pos }) =>
+    [11, 12].includes(pos.x) && [9, 10].includes(pos.y)))).toBe(false);
   expect((await saved(page)).tale.pack).toEqual(after.pack);
+  await expect(page.locator('.marker:has-text("Loose stone")')).toHaveCount(0);
   await page.locator('.open-pack').tap();
   await expect(page.locator('.pack-items')).toContainText('Thornwood Ruin');
   await page.locator('.pack').getByRole('button', { name: 'Story', exact: true }).tap();
   await expect(page.locator('.story-items')).toContainText('If the bell rings twice, run.');
+  await expect(page.locator('.story-items')).toContainText('Coyle’s watch whistle');
   await expect(page.locator('.pack-item')).toHaveCount(0);
   await page.locator('.pack [data-back]').tap();
   expect(await page.evaluate(() => window.redline.stage.world.getObjectByName('chest_lid')!.rotation.x)).toBeLessThan(-1);
@@ -3384,6 +3441,14 @@ test('a pre-loot save can open the Thornwood chest by tapping its lid', async ({
   await page.locator('.dialogue .next').tap();
   await expect(page.locator('.marker:has-text("Go down")')).toBeVisible();
   expect((await saved(page)).tale.silver).toBe(5);
+  const step = await page.evaluate(async () => {
+    const { stage } = window.redline;
+    stage.look({ x: 12, y: 10 }, true);
+    await stage.wait(2);
+    return stage.screenOf({ x: 12, y: 10 });
+  });
+  await page.touchscreen.tap(step.x, step.y);
+  await expect.poll(async () => (await saved(page)).chapter).toBe('crypt');
 });
 
 test('@cloud a private invitation works by touch, only the host can close it, and solo works at capacity', async ({ page, browser, request }) => {

@@ -16,6 +16,7 @@ export const carriesBadge = (t: Tale) => !t.flags.includes('motorman-badge') &&
 export function storyItems(tale: Tale) {
   const has = (key: string) => tale.flags.includes(key);
   const items: { icon: string; name: string; text: string }[] = [];
+  if (has('watch-whistle') && !has('watch-returned')) items.push({ icon: 'watch', name: 'Coyle’s watch whistle', text: 'Two knocks and a scrape. Tern asked you to give this to the other Warden Coyle, the one who stayed behind.' });
   if (has('red-collar')) items.push({ icon: 'collar', name: 'Red collar', text: 'BISCUIT. “If lost, find Milo. Reward.” You found it on a bench at Farragut North.' });
   if (has('biscuit-print')) items.push({ icon: 'paw', name: 'Paw print', text: 'One paw in purple ink on a station receipt. Milo has signed as a witness.' });
   if (has('biscuit-picture')) items.push({ icon: 'portrait', name: 'Milo’s drawing', text: 'You, on the back of a timetable. Biscuit comes up to your shoulder. She has all the medals.' });

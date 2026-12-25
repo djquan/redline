@@ -7,6 +7,15 @@ import { validEntry } from '../../src/game/saved';
 import { rider } from '../../src/game/run';
 
 const start = () => new World(newTale({ ...PREMADES[0]!, id: 'you' }));
+test('the whistle is a physical keepsake until the moment it changes hands', () => {
+  const w = start();
+  w.flag('tern-knock');
+  expect(storyItems(w.tale)).toEqual([]);
+  w.flag('watch-whistle');
+  expect(storyItems(w.tale)).toEqual([expect.objectContaining({ name: 'Coyle’s watch whistle' })]);
+  w.flag('watch-returned');
+  expect(storyItems(w.tale)).toEqual([]);
+});
 test('a win and a chest draw different usable rewards and replay the recorded finds exactly once', () => {
   const w = start();
   const draw = (seed: number) => spoils(new SeededRng(seed), w.tale, w.party(), 3, true);

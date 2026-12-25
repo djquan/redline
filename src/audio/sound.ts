@@ -59,6 +59,24 @@ const SOUNDS = {
   turn: (k: Kit) => { k.tone(587, 587, 0.22, 0.12); k.tone(880, 880, 0.3, 0.1, { delay: 0.09 }); },
   prompt: (k: Kit) => { k.tone(740, 740, 0.14, 0.16, { type: 'triangle' }); k.tone(740, 740, 0.2, 0.16, { type: 'triangle', delay: 0.16 }); },
   click: (k: Kit) => k.tone(520, 340, 0.045, 0.1, { type: 'triangle' }),
+  bell: (k: Kit) => {
+    k.sweep(750, 170, 0.09, 0.11);
+    for (const [hz, length, gain] of [[228, 3.2, 0.20], [471, 2.4, 0.13], [592, 1.8, 0.07], [926, 1, 0.055], [1251, 0.47, 0.035]] as const) {
+      k.tone(hz + 1, hz, length, gain, { attack: 0.006 });
+    }
+  },
+  knock: (k: Kit) => {
+    for (const delay of [0, 0.19]) {
+      k.sweep(1350, 230, 0.074, 0.21, { delay });
+      k.tone(615, 529, 0.11, 0.13, { delay });
+    }
+    k.sweep(1700, 480, 0.44, 0.21, { delay: 0.5, attack: 0.08, q: 2 });
+  },
+  watch: (k: Kit) => {
+    k.sweep(1450, 1190, 1.1, 0.13, { q: 4, attack: 0.1 });
+    k.tone(1440, 1384, 1.02, 0.07, { attack: 0.095 });
+    k.tone(1450, 1396, 0.92, 0.04, { attack: 0.12 });
+  },
   doors: (k: Kit) => { for (const [f, delay] of [[659, 0], [523, 0.42]] as const) { k.tone(f, f, 0.95, 0.2, { delay, attack: 0.01 }); k.tone(f * 2, f * 2, 0.6, 0.05, { delay, attack: 0.01 }); } },
   express: (k: Kit) => { for (const f of [311, 392]) k.tone(f, f * 0.94, 1.1, 0.16, { type: 'sawtooth', attack: 0.05 }); k.tone(62, 38, 1.4, 0.7, { attack: 0.1 }); k.sweep(260, 2200, 1.1, 0.6, { q: 0.7, attack: 0.35 }); },
   won: (k: Kit) => { for (const [i, f] of [392, 523, 659, 784].entries()) k.tone(f, f, i === 3 ? 1.2 : 0.3, 0.17, { type: 'triangle', delay: i * 0.14 }); },
@@ -111,9 +129,9 @@ export class Sound {
   mood(m: Mood) { if (m === this.mooded) return; this.mooded = m; this.score?.music.mood(m); }
   private kit(varied: boolean) { return this.context && this.master && new Kit(this.context, this.master, varied ? bend() : 1); }
   /** Fizzwick answers the train on plucked strings. The door signal is still audible with music off. */
-  chime(complete: boolean) {
+  answerChime() {
     this.play('doors');
-    if (!complete || !this.context || !this.score || !this.loudness) return;
+    if (!this.context || !this.score || !this.loudness) return;
     const k = new Kit(this.context, this.score.gain);
     for (const [note, delay, length] of [[587.33, 1.02, 0.82], [880, 1.33, 1.05], [739.99, 1.79, 0.74], [587.33, 2.31, 2.46]] as const) {
       k.tone(note * 1.008, note, length, 0.45, { delay, type: 'triangle' });

@@ -389,7 +389,7 @@ const ENDS: Record<End, Chapter['play']> = {
   },
   async terminus(d, w) {
     await d.say(as('fizzwick'), w.has('song-forgotten') ? 'You asked me to forget it. I tried. Listen.' : w.sweetheart === 'fizzwick' ? 'You know this bit. Give me the nod when you want the whole train to hear it.' : 'Two notes everybody knows. Here’s the rest.');
-    await d.chime(true);
+    await d.cue('answer');
     await d.say(null, 'It isn’t a long tune. It only ever needed four more notes. All the way down the car, people who have been hearing the first two for ninety years lift their heads, and on the last one, every single one of them breathes out.');
     await d.openExit();
     await d.say(VOICE, 'This is the end of the line. All passengers must leave the train.', 'I’ve always wanted to say that.');

@@ -10,7 +10,7 @@ import { won, lost } from './outcome';
 import type { Goal } from '../rules/encounter';
 import { arrange } from '../rules/goals';
 import { TWISTS, type Twist } from '../rules/twists';
-import { type Cast, fit, spawnGroup } from '../rules/monster';
+import { type Cast, fit, introduce, spawnGroup } from '../rules/monster';
 import { Sound } from '../audio/sound';
 import { Stage } from '../render/stage';
 import type { Chapter, Director, Fought, Speaker } from '../story/director';
@@ -40,7 +40,7 @@ import { settings } from '../ui/settings';
 import { title } from '../ui/title';
 import { together } from '../ui/together';
 import { jot, notebook, offerNotes, write } from '../ui/notes';
-import { SCENES, type Scene, type TimeOfDay, buildGrid, seat } from '../world/scenes';
+import { SCENES, THORNWOOD_STEPS, type Scene, type TimeOfDay, buildGrid, seat } from '../world/scenes';
 import { Battle } from './battle';
 import { Explore, type Hotspot } from './explore';
 import type { Venue } from './saved';
@@ -900,8 +900,18 @@ export class App {
         } else this.stage.showObject(item, visible);
       },
       lid: (at, open) => orLeave(this.stage.lid(at, open, true)),
-      openExit: () => orLeave(this.stage.openExit(true)),
-      chime: async complete => this.sound.chime(complete),
+      openExit: async () => {
+        if (this.scene.id === 'ruin') {
+          const walk = new Explore(this.stage, buildGrid(this.scene), this.heroes, this.met);
+          await orLeave(walk.clearPath(THORNWOOD_STEPS));
+        }
+        await orLeave(this.stage.openExit(true));
+      },
+      cue: async sound => {
+        if (sound === 'bell') this.stage.ringBell();
+        if (sound === 'answer') this.sound.answerChime();
+        else this.sound.play(sound);
+      },
       signals: async lamps => this.stage.showSignals(lamps),
       departures: async (name, stops) => this.stage.departures(name, stops),
       crowd: async (people) => {
@@ -927,7 +937,7 @@ export class App {
         }
       },
       look: async (at, wide) => { this.stage.survey(at, wide); },
-      meet: async (cast) => { await orLeave(this.meet(fit(cast, this.heroes.length, this.world!.tale.level))); },
+      meet: async (cast) => { await orLeave(this.meet(introduce(cast, this.heroes.length, this.world!.tale.level))); },
       fight: async (cast, goal, twist, defeat): Promise<Fought> => {
         await this.gather();
         const start = this.heroes.map((c) => c.pos);

@@ -39,3 +39,30 @@ export function cryptDoors() {
   batchSolids(inside);
   return wall;
 }
+
+/** Two slabs move with the doorway. Both squares provide the same low cover as the shrines. */
+export function registerAltar() {
+  const g = new THREE.Group(), stone = mat('#514b55'), trim = mat('#b39d7e'), cloth = mat('#852439');
+  const wax = mat('#ffe1a6'), flame = glow('#ffcc72', 1.5), gold = mat('#d79544');
+  for (const side of [-1, 1]) {
+    const half = new THREE.Group();
+    half.name = side < 0 ? 'altar-left' : 'altar-right';
+    const x = 0.94 * side;
+    box(half, 1.82, 0.21, 1.48, x, 0, 0, trim);
+    box(half, 1.66, 1.02, 1.32, x, 0.21, 0, stone);
+    box(half, 1.85, 0.18, 1.59, x, 1.23, 0, trim);
+    box(half, 0.64, 0.03, 1.62, x, 1.41, 0, cloth);
+    box(half, 0.64, 1, 0.05, x, 0.44, 0.81, cloth);
+    box(half, 0.61, 0.07, 0.06, x, 0.5, 0.815, gold);
+    box(half, 0.3, 0.3, 0.07, x, 0.81, 0.83, gold).rotation.z = Math.PI / 4;
+    for (const [i, height] of [0.54, 0.28, 0.4].entries()) {
+      const dx = x + side * (0.36 + (i % 2) * 0.24), z = -0.49 + i * 0.43;
+      cyl(half, 0.1, 0.12, height, dx, 1.42, z, wax, 8);
+      cyl(half, 0.004, 0.066, 0.19, dx, 1.42 + height, z, flame, 7).name = 'flame';
+    }
+    box(half, 0.68, 0.04, 0.93, 0.36 * side, 1.45, 0.1, wax);
+    for (let i = 0; i < 5; i++) box(half, 0.46 - i % 2 * 0.13, 0.015, 0.035, 0.36 * side, 1.49, -0.21 + i * 0.15, stone);
+    g.add(batchSolids(half));
+  }
+  return g;
+}

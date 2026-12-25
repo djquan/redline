@@ -23,6 +23,8 @@ export interface Scene {
 const at = (prop: PropId, x: number, y: number, turn: 0 | 1 | 2 | 3 = 0, o: Partial<Placed> = {}): Placed => ({ prop, x, y, turn, ...o });
 const lamp = (x: number, y: number, color = '#ffb866', height = 2.6, power = 1): Lamp => ({ x, y, height, color, power });
 
+export const THORNWOOD_STEPS: Pt[] = [{ x: 11, y: 10 }, { x: 12, y: 10 }, { x: 11, y: 9 }, { x: 12, y: 9 }];
+
 /**
  * Map legend.
  *   .  floor      =  second surface (path, road, carpet)    -  third surface (curb, platform edge)
@@ -111,7 +113,7 @@ export const SCENES: Record<string, Scene> = {
       '......................',
     ],
     props: [
-      at('pillar-carved', 6, 4), at('pillar-carved', 15, 4), at('pillar', 6, 8), at('pillar', 15, 8), at('pillar', 6, 12), at('pillar', 15, 12), at('coffin-dressed', 2, 2), at('coffin', 2, 5), at('coffin', 19, 2), at('coffin-dressed', 19, 5), at('coffin', 2, 10), at('coffin', 19, 11), at('shrine', 10, 0), at('shrine', 11, 0),
+      at('pillar-carved', 6, 4), at('pillar-carved', 15, 4), at('pillar', 6, 8), at('pillar', 15, 8), at('pillar', 6, 12), at('pillar', 15, 12), at('coffin-dressed', 2, 2), at('coffin', 2, 5), at('coffin', 19, 2), at('coffin-dressed', 19, 5), at('coffin', 2, 10), at('coffin', 19, 11), at('altar', 10, 0),
       at('candles', 7, 5), at('candles', 14, 5), at('skull-candle', 8, 9), at('skull-candle', 13, 9), at('grave-broken', 4, 14), at('headstone', 17, 14), at('bones', 5, 7), at('ribcage', 17, 6), at('chest-gold', 7, 1), at('rubble', 17, 10), at('pit', 8, 6), at('pit', 12, 6),
     ],
     drop: { name: 'the open grave', dice: '2d6', type: 'bludgeoning', dc: 17, falls: 'drops into the open grave' },

@@ -1,0 +1,14 @@
+# Red Line playtest notes
+
+The baseline for this pass is `603039a`. These are scripted playthroughs in Chrome. They exercise the actual controls, saves and rules. They can reveal a missing actor or a blocked route. They cannot tell us whether a person enjoys a storyline.
+
+## From the Kettle to M Street
+
+The volunteer at the fire spoke without a body. At the other end of his story, playing solo removed Coyle from the street because the game reduced the enemy count before anyone spoke. Named characters now appear for the conversation even if they will sit out the fight. Reinforcements still arrive on their own turn.
+
+* Ask Vane about the work, then follow the sound of the spoon. In a different save, take the road without speaking to Tern.
+* Find the loose stone at Thornwood. Try it before opening the chest and again with the chest already open. Look in the Story section of the pack. Continue from a save and check that both rewards are still there exactly once.
+* On M Street, give Coyle the whistle with a solo hero. Check that he appears in the road, calls off the attack and keeps the whistle. Without it, the old choices should still work.
+* Check the door notice and the bell on a narrow screen. Recruit Maren and check the empty chair. Tap the stone stair directly, then watch the altar and doors open together after dealing with Vell.
+
+Nine targeted browser cases passed on the opening, the crypt and M Street, including a save created before loot was recorded. The preview cards for these three maps were regenerated from their scenes.

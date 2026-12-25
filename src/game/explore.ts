@@ -4,7 +4,7 @@ import type { Look } from '../rules/look';
 import type { Stage } from '../render/stage';
 
 /** Something in the scene worth walking up to. */
-export interface Hotspot { id: string; actor?: string; label: string; at: Pt; purpose?: 'lead' | 'exit'; height?: number; look?: Look; facing?: Pt; /** Still standing there, with nothing left to say. */ done?: boolean }
+export interface Hotspot { id: string; actor?: string; label: string; at: Pt; /** Occupied squares. Tapping any one approaches from the edge. */ footprint?: Pt[]; purpose?: 'lead' | 'exit'; height?: number; look?: Look; facing?: Pt; /** Still standing there, with nothing left to say. */ done?: boolean }
 
 /** Free movement outside a fight. The first hero leads and the rest keep up. */
 export class Explore {
@@ -27,6 +27,11 @@ export class Explore {
     this.destination = undefined;
     this.preview = null;
     this.blocked = new Set([...this.others.map(c => key(c.pos)), ...spots.filter(s => s.look).map(s => key(s.at))]);
+    const occupied = spots.flatMap(s => s.footprint ?? []);
+    if (occupied.length) {
+      await this.clearPath(occupied);
+      for (const p of occupied) this.blocked.add(key(p));
+    }
     for (const s of spots) {
       if (s.look && !stage.units.has(s.id)) await stage.addFigure(s.id, s.look, s.at, s.facing ?? this.party[0]!.pos);
     }
@@ -44,7 +49,7 @@ export class Explore {
     for (const c of this.party) stage.hideRing(c.id);
     stage.showRing(this.party[0]!.id);
     stage.lookAtUnit(this.party[0]!.id);
-    const spotAt = (unit: string | null, cell: Pt | null) => spots.find(s => !s.done && (unit === (s.actor ?? s.id) || (cell && key(cell) === key(s.at))));
+    const spotAt = (unit: string | null, cell: Pt | null) => spots.find(s => !s.done && (unit === (s.actor ?? s.id) || (cell && (key(cell) === key(s.at) || s.footprint?.some(p => key(p) === key(cell))))));
     stage.onHover = ({ cell, unit }) => {
       const spot = spotAt(unit, cell), to = spot?.at ?? cell;
       const w = to && this.routeTo(to, spot);
@@ -69,6 +74,16 @@ export class Explore {
       occupancy: p => this.blocked.has(key(p)) ? 'block' : friends.has(key(p)) ? 'pass' : 'free' });
   }
 
+  /** After a fight, step off a trapdoor before the stone cover moves. */
+  async clearPath(cells: Pt[]) {
+    const reserved = new Set(cells.map(key));
+    for (const c of this.party) {
+      if (!reserved.has(key(c.pos))) continue;
+      const path = [...this.routes(c).values()].filter(w => !reserved.has(key(w.path.at(-1)!))).sort((a, b) => a.cost - b.cost)[0];
+      if (path) await this.walk(c, path.path, this.trip, 0);
+    }
+  }
+
   /** A scripted walk uses the same obstacles and pace as exploration. */
   async follow(through: Pt[]) {
     this.blocked = new Set(this.others.map(c => key(c.pos)));
@@ -86,7 +101,7 @@ export class Explore {
     if (direct || !spot) return direct;
     let nearest: Walk | undefined;
     for (const w of walks.values()) {
-      if ((!nearest || w.cost < nearest.cost) && distance(w.path.at(-1)!, to) <= 5) nearest = w;
+      if ((!nearest || w.cost < nearest.cost) && (spot.footprint ?? [to]).some(p => distance(w.path.at(-1)!, p) <= 5)) nearest = w;
     }
     return nearest;
   }

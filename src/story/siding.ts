@@ -188,7 +188,7 @@ async function away(d: Director, w: World, lastNight: boolean) {
   await setOut(d, w);
   await d.gather();
   await d.look({ x: 19.5, y: 10.5 }, 0.75);
-  await d.chime(false);
+  await d.cue('doors');
   await d.departures('FARRAGUT NORTH', lastNight ? ['8:47   LAST TRAIN'] : []);
   await d.say(null, lastNight
     ? 'Two notes. You know the way to Farragut North by now. It’s the small print you stand there reading. 8:47. Last train.'

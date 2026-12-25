@@ -185,6 +185,7 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
       await chorus(d, w, { maren: 'I know that voice. That’s what I sounded like.', brannoch: 'There’s a wee girl over there with a rake.', grukka: 'She’s hunting a pen of sheep, and she wants me to call it hunting.', pip: 'That lady’s only got a sign. She’s going up against longbows with a sign.', ilyrene: 'It’s the same sum. She’s only drawn a line around who counts.' });
       if (nettle) await d.say(NETTLE, 'You can’t shoot THEM! They fought for OUR stairs! You can shoot them, but then YOU’VE got to do the stairs!');
       const c = await d.choose(VANE, 'You can help, or you can stand aside. I’d take it as a kindness if you did one of them quickly.', [
+        ...only(w.has('watch-whistle'), { id: 'watch', text: 'Tap twice, scrape once. “Warden Coyle, this belonged to your brother.”', why: 'The whistle from Thornwood' }),
         ...only(w.has('minute-returned'), { id: 'neighbors', text: '“Carol, start with the children. Vane, send two of yours with each family.”', why: 'Arthur’s call' }),
         { id: 'expose', text: 'Tell her Wardens what happened to the six.', check: { skill: 'intimidation', dc: w.has('vane-truth') ? 12 : 16 } },
         { id: 'talk', text: 'You counted to nineteen. Count again, and look at them this time.', check: { skill: 'diplomacy', dc: nettle ? 14 : 16 } },
@@ -196,7 +197,16 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
         await d.say(CAROL, 'I’ve got four on O Street if they don’t mind a dog. You with the bow, take the little one’s hand. Where’s your coat?');
         await d.say(null, 'Somebody gives him a coat. By the time Vane finds her voice, half her archers have gone up the hill carrying children.');
       }
-      const swayed = c.id === 'neighbors' || c.id === 'keys' || (!!c.passed && (await persuade(d, w, c.id)));
+      if (c.id === 'watch') {
+        await d.cue('knock');
+        await d.say(null, 'One archer steps out. You put the little whistle in his hand. His thumb covers one name exactly.');
+        await d.say({ name: 'Warden Coyle', look: WARDENS[1]!.look }, 'We shared it. Couldn’t afford two. You’d leave it in the arch when your watch was up.', 'Vane. You told me he went down there to save people. These are people.');
+        await d.cue('watch');
+        await d.say(null, 'He blows a long, ragged note. All along the line the Wardens unstring their bows. End of watch.');
+        w.flag('watch-returned');
+        w.did('You gave Coyle his brother’s whistle. He called the end of the watch on M Street.');
+      }
+      const swayed = c.id === 'watch' || c.id === 'neighbors' || c.id === 'keys' || (!!c.passed && (await persuade(d, w, c.id)));
       if (swayed) {
         w.flag('street-peace'); w.judged({ maren: 2, brannoch: 2, pip: 1, fizzwick: 1, grukka: 1, ilyrene: 1 }); w.did('Nobody died on M Street.');
         await d.say(null, c.id === 'keys' ? 'The keys ring, just once, in the cold air. Every head on both sides of the street turns to look, as if they’d each heard their own front door.' : 'She takes the arrow off the string. It’s a small sound, and the whole street hears it.');
@@ -236,7 +246,7 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
         await d.departures('LAST TRAIN');
         await d.look({ x: 10.5, y: 5.5 }, 0.8);
       }
-      await d.chime(false);
+      await d.cue('doors');
       await d.say(null, w.has('street-blood') ? 'Down the hill a chime sounds, two notes. People on both sides of the street flinch, the same way, at the same time.' : 'Down the hill a chime sounds, two notes. The pylon at the corner has changed again. LAST TRAIN.');
     },
   },

@@ -12,7 +12,8 @@ import type { Hotspot } from '../game/explore';
 import type { TimeOfDay } from '../world/scenes';
 import type { Mate, World } from './world';
 
-export type StoryObject = 'lost-collar' | 'taxi-radio' | 'on-air' | 'little-crown' | 'unclaimed-minute' | 'train-cars' | 'crowded-windows' | 'train-doors';
+export type StoryCue = 'bell' | 'knock' | 'watch' | 'doors' | 'answer';
+export type StoryObject = 'maren-shield' | 'lost-collar' | 'taxi-radio' | 'on-air' | 'little-crown' | 'unclaimed-minute' | 'train-cars' | 'crowded-windows' | 'train-doors';
 export interface Muster { who: Mate[]; teacher?: Mate }
 export interface Speaker { name: string; look?: Look }
 export interface Prompt extends Speaker { meter?: Fare }
@@ -57,7 +58,7 @@ export interface Director {
   /** Raise the gate, slide the doors apart or split the blackboard. */
   openExit(): Promise<void>;
   /** The line's two notes, with or without Fizzwick's answer. */
-  chime(complete: boolean): Promise<void>;
+  cue(sound: StoryCue): Promise<void>;
   /** Show the same lamps before, during and after the night shift. */
   signals(lamps: Signal[]): Promise<void>;
   /** The names currently written on the station pylon. */

@@ -121,10 +121,10 @@ export function journaled(d: Director, log: Entry[], hand: Stagehand): Director 
       stage.opened = (stage.opened ?? []).filter(p => !same(p, at));
       if (open) stage.opened.push(at);
     },
-    async chime(complete) {
+    async cue(sound) {
       if (at < log.length) return;
       await live();
-      await d.chime(complete);
+      await d.cue(sound);
     },
     async openExit() { if (stage) stage.exitOpen = true; else await d.openExit(); },
     async signals(lamps) { if (stage) stage.signals = lamps; else await d.signals(lamps); },

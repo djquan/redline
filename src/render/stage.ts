@@ -5,6 +5,7 @@ import type { Look } from '../rules/look';
 import { type Placed, footprintOf, propDef } from '../world/props';
 import type { Scene, TimeOfDay } from '../world/scenes';
 import { arrangeMarkers, edgeButton } from './markers';
+import { copperKettle, kettleNotice, savedSeat, stairwell, tollBell, watchRug } from './tollgate';
 import { cryptDoors } from './crypt';
 import { redCollar } from './beasts';
 import { taxiRadio } from './studio';
@@ -92,6 +93,7 @@ export class Stage {
   private tremor = 0;
   private readonly water = pools(puddleTexture('#e6eef250', '#d3dde240', '#ffffff70', '#ffffffd0'));
   private readonly oil = pools(puddleTexture('#120d08d8', '#1c130ad0', '#5a3a1690', '#f0b45ae0'));
+  private bell?: { body: THREE.Group; swing: number };
   private readonly fires = new THREE.Group();
   private readonly signals = new THREE.Group();
   private readonly wires = new THREE.Group();
@@ -156,6 +158,18 @@ export class Stage {
     for (const b of built) {
       if (b instanceof THREE.Group) { this.set.add(b); continue; }
       this.set.add(b.o);
+      if (scene.id === 'tavern') {
+        if (b.p.prop === 'hearth') b.o.add(copperKettle());
+        if (b.p.prop === 'rug') b.o.add(watchRug());
+        if (b.p.prop === 'chair' && b.p.x === 8) b.o.add(savedSeat());
+      }
+      if (scene.id === 'ruin' && b.p.prop === 'arch') {
+        this.bell = { body: tollBell(), swing: 0 };
+        b.o.add(this.bell.body);
+        const stairs = stairwell();
+        stairs.position.copy(b.o.position);
+        this.set.add(stairs);
+      }
       if (scene.id === 'metro' && b.p.prop === 'granite-bench' && b.p.x === 7) {
         const collar = redCollar();
         collar.name = 'lost-collar';
@@ -203,7 +217,11 @@ export class Stage {
       const wall = scene.id === 'crypt' && horizontal && at.x === this.bounds.w * UNIT / 2
         ? cryptDoors() : await loadModel(`dungeon/${kinds[i % kinds.length]}`);
       wall.position.set(at.x, 0, at.z); wall.rotation.y = at.turn; g.add(wall);
-      if (i % 4 === 0) { const b = await loadModel(`dungeon/${banners[(i / 4) % banners.length]}`); b.position.set(at.x + (horizontal ? 0 : 0.62), 0.6, at.z + (horizontal ? 0.62 : 0)); b.rotation.y = at.turn; g.add(b); }
+      if (scene.id === 'tavern' && horizontal && i === 8) {
+        const door = kettleNotice();
+        door.position.set(at.x, 0, at.z + 0.68);
+        g.add(door);
+      } else if (i % 4 === 0) { const b = await loadModel(`dungeon/${banners[(i / 4) % banners.length]}`); b.position.set(at.x + (horizontal ? 0 : 0.62), 0.6, at.z + (horizontal ? 0.62 : 0)); b.rotation.y = at.turn; g.add(b); }
       i++;
     }
     const corner = new THREE.Mesh(new THREE.BoxGeometry(1.1, 4.1, 1.1), new THREE.MeshStandardMaterial({ color: '#5b5550', roughness: 0.9 })); corner.position.set(-0.5, 2.05, -0.5); g.add(corner);
@@ -273,7 +291,7 @@ export class Stage {
     release(this.set);
     for (const id of [...this.units.keys()]) this.removeUnit(id);
     this.returnTo = undefined;
-    this.clearMarkers(); this.chests = []; this.set.clear(); this.talls = []; this.flicker = []; this.movers = []; this.paint({}); this.slicken([], []); this.burn([]); this.wire([]); this.track.visible = false;
+    this.clearMarkers(); this.chests = []; this.bell = undefined; this.set.clear(); this.talls = []; this.flicker = []; this.movers = []; this.paint({}); this.slicken([], []); this.burn([]); this.wire([]); this.track.visible = false;
     this.overlay.replaceChildren(); this.tactical(false);
   }
 
@@ -310,6 +328,10 @@ export class Stage {
     const to = cellCenter(facing); u.actor.face(to.x, to.z, true);
   }
 
+  ringBell() {
+    if (this.bell && !this.reduced) this.bell.swing = 1;
+  }
+
   showObject(name: string, visible: boolean) {
     const item = this.set.getObjectByName(name);
     if (item) item.visible = visible;
@@ -323,6 +345,12 @@ export class Stage {
   }
 
   async openExit(animate: boolean) {
+    const hatch = this.set.getObjectByName('toll-hatch');
+    if (hatch) {
+      await this.transition(animate, 1, t => { hatch.position.z = -3.2 * t; });
+      hatch.visible = false;
+      return;
+    }
     const left = this.set.getObjectByName('doors-left'), right = this.set.getObjectByName('doors-right');
     const light = this.set.getObjectByName('gate-light'), arm = this.set.getObjectByName('gate-arm');
     if (light instanceof THREE.Mesh && light.material instanceof THREE.MeshStandardMaterial) {
@@ -331,11 +359,14 @@ export class Stage {
     const crypt = this.set.getObjectByName('crypt-gap');
     if (crypt) {
       const a = this.set.getObjectByName('crypt-left')!, b = this.set.getObjectByName('crypt-right')!;
+      const west = this.set.getObjectByName('altar-left')!, east = this.set.getObjectByName('altar-right')!;
       crypt.visible = true;
       await this.transition(animate, 1.4, t => {
         a.position.z = b.position.z = 0.42 + Math.min(0.55, t * 3);
         a.position.x = -(1 + Math.max(0, t - 0.2) * 2.4);
         b.position.x = -a.position.x;
+        west.position.x = a.position.x + 1;
+        east.position.x = -west.position.x;
       });
       return;
     }
@@ -753,7 +784,7 @@ export class Stage {
 
   /** Whether anything is happening that needs every frame. Breathing and flickering lamps don't. */
   private busy() {
-    return this.frozen > 0 || this.waits.length > 0 || this.frameWaiters.length > 0 || this.effects.root.children.length > 0 || this.tremor > 0.005 || this.keys.size > 0
+    return !!this.bell?.swing || this.frozen > 0 || this.waits.length > 0 || this.frameWaiters.length > 0 || this.effects.root.children.length > 0 || this.tremor > 0.005 || this.keys.size > 0
       || this.target.distanceToSquared(this.goal) > 0.0005 || performance.now() - this.touched < 700;
   }
 
@@ -814,6 +845,11 @@ export class Stage {
     if (!instant && this.windows) this.windows.offset.x = (this.windows.offset.x + dt * 0.028) % 1;
     if (!instant) for (const m of this.movers) { if (m.o.name === 'flame') m.o.scale.y = 0.85 + Math.sin(t * 13 + m.seed * 2) * 0.22; else if (m.o.name === 'tear') m.o.scale.set(1 + Math.sin(t * 2.1 + m.seed) * 0.09, 1 + Math.sin(t * 1.3 + m.seed) * 0.03, 1); else { m.o.position.y = m.y + Math.sin(t * 0.8 + m.seed) * 0.22; m.o.rotation.y = t * 0.12 + m.seed; } }
     this.fadeTalls(dt);
+    if (this.bell?.swing) {
+      const bell = this.bell;
+      bell.swing = this.reduced ? 0 : Math.max(0, bell.swing - dt * 0.38 * Math.min(2, this.pace));
+      bell.body.rotation.z = 0.72 * bell.swing * Math.sin((1 - bell.swing) * 4 * Math.PI);
+    }
     this.effects.tick(dt * this.pace);
     this.renderer.render(this.world, this.camera);
   }

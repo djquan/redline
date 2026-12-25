@@ -177,6 +177,8 @@ export function buildGround(s: Scene): THREE.Group {
   if (s.ground === 'forest') s.map.forEach((row, y) => [...row].forEach((ch, x) => { if (ch === '=') trodden(g, x * PX, y * PX, rng); }));
   markings(s, g, w);
   for (let i = 0; i < 34; i++) { const x = (left + rng.next() * (right - left)) * PX, y = (top + rng.next() * (bottom - top)) * PX, rad = PX * (1 + rng.next() * 2.4); const grad = g.createRadialGradient(x, y, 0, x, y, rad); grad.addColorStop(0, rng.next() < 0.6 ? '#0000002a' : '#ffffff10'); grad.addColorStop(1, '#00000000'); g.fillStyle = grad; g.fillRect(x - rad, y - rad, rad * 2, rad * 2); }
+  // The stone cover under the arch slides away to reveal stairs below floor level.
+  if (s.id === 'ruin') g.clearRect(11.30 * PX, 9.43 * PX, 1.40 * PX, 1.54 * PX);
   for (const [x, y] of holes) g.clearRect(x * PX - 0.5, y * PX - 0.5, PX + 1, PX + 1);
 
   const fade = (x0: number, y0: number, x1: number, y1: number, edge: [number, number, number, number]) => { const grad = g.createLinearGradient(x0 * PX, y0 * PX, x1 * PX, y1 * PX); grad.addColorStop(0, '#000f'); grad.addColorStop(1, '#0000'); g.globalCompositeOperation = 'destination-out'; g.fillStyle = grad; g.fillRect(edge[0] * PX, edge[1] * PX, edge[2] * PX, edge[3] * PX); g.globalCompositeOperation = 'source-over'; };
