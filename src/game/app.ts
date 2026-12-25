@@ -24,7 +24,7 @@ import { planner } from '../ui/formation';
 import { REWARDS, line } from '../ui/line';
 import { creator } from '../ui/creator';
 import { pack } from '../ui/pack';
-import { gear, spoils } from '../story/pack';
+import { gear, spoils, supplies } from '../story/pack';
 import { growth, muster, protagonist, reckoning } from '../ui/camp';
 import type { Exchange } from '../story/history';
 import { credits } from '../ui/credits';
@@ -844,7 +844,7 @@ export class App {
   /** Checks passed in conversation come back as Hero Points in the next fight. The Warden's flasks are extra. */
   private earned(c: Creature): Partial<Carried> {
     const luck = luckOf(save.trail.entries, save.trail.luck).filter((id) => id === c.id).length;
-    return { heroPoints: c.heroPoints + luck, ...(this.world!.has('flasks') ? { items: { ...c.items, 'healing-potion': (c.items['healing-potion'] ?? 0) + 1 } } : {}) };
+    return { heroPoints: c.heroPoints + luck, ...(this.world!.has('flasks') ? { items: supplies(this.world!.tale, c) } : {}) };
   }
 
   private director(leaving: Promise<never>, left: () => boolean, following: { table: Table; telling: Telling } | null = null): Director {
@@ -985,7 +985,10 @@ export class App {
         if (this.met.length && !foes.every((f, i) => JSON.stringify(f) === JSON.stringify(this.facing[i]))) await this.meet(foes);
         for (;;) {
           this.exit.hidden = true;
-          const saved = save.fights.story, crew = this.crew(), winner = await (saved ? this.pickUp(saved, 'story') : this.fight(foes, 'story', goal, this.heroes.map((c) => ({ ...crew.find((r) => r.build.id === c.id)!, state: this.earned(c) })), twist, storyKey));
+          // The player may have changed equipment since the party entered the scene.
+          const saved = save.fights.story;
+          const winner = saved ? await this.pickUp(saved, 'story') : await this.fight(foes, 'story', goal,
+            this.crew().map(r => ({ ...r, state: this.earned(rider(r)) })), twist, storyKey);
           if (left() || !winner) throw new Left();
           if (winner === 'party') {
             const { e, plan } = this.fought!, dead = e.creatures.filter((c) => !isHero(c) && c.hp <= 0), named = (c: Creature) => { const x = plan.foes[Number(c.id.slice(4))]!; return x.name ?? x.build?.name; };

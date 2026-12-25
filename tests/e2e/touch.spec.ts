@@ -4639,6 +4639,29 @@ test('the cab quotes all the finds on a folded screen and keeps stamped items ou
   expect(t.pack?.some(f => f.id === 'lantern')).toBe(false);
 });
 
+test('the Warden’s flasks count alongside a First aid stamp moved just before a fight', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 570 });
+  await openStory(page, 'crypt', tale(['maren', 'brannoch'], w => {
+    w.flag('flasks');
+    w.you.items = { 'healing-potion': 1 };
+    w.tale.pack = [{ id: 'vest', source: 'Battle', stamp: 'aid' }];
+    w.tale.equipped = { vest: 'maren' };
+  }), 7, { lessons: false });
+  await page.locator('.open-pack').tap();
+  const pack = page.locator('.pack');
+  await pack.getByRole('button', { name: 'Transfer Safety Vest' }).tap();
+  await expect(pack.locator('.pack-items')).toContainText('Minor Healing Potion ×3');
+  await pack.locator('[data-back]').tap();
+  await reach(page, '[data-choice=fight]');
+  await reach(page, '.end:visible');
+  const counts = () => page.evaluate(() => ['you', 'maren'].map(id => window.redline.battle!.e.get(id).items['healing-potion']));
+  expect(await counts()).toEqual([3, 2]);
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await reach(page, '.end:visible');
+  expect(await counts()).toEqual([3, 2]);
+});
+
 test('compare a transfer into full slots, keep both loadouts or swap once and remember the set', async ({ page }) => {
   await page.setViewportSize({ width: 344, height: 610 });
   await openStory(page, 'thornwood', tale(['maren'], w => {
@@ -4651,7 +4674,7 @@ test('compare a transfer into full slots, keep both loadouts or swap once and re
   await page.locator('.open-pack').tap();
   await tap('Compare Track Lantern');
   await expect(pack.locator('.from-holder')).toContainText('Maren Holt gives up Track Lantern');
-  await expect(pack.locator('.from-holder')).toContainText('Lose Night Watch');
+  await expect(pack.locator('.from-holder')).toContainText('Lose Night Watch · +1 Armor Class.');
   await expect(pack.locator('[data-stow=vest]')).toContainText('Gain Night Watch');
   await expect(pack.locator('[data-stow=vest] .loss')).toContainText('HP');
   await expect(pack.locator('[data-stow=badge]')).not.toContainText('Gain Night Watch');
@@ -4668,9 +4691,17 @@ test('compare a transfer into full slots, keep both loadouts or swap once and re
   await page.reload();
   await page.getByRole('button', { name: /^Continue/ }).tap();
   await page.locator('.open-pack').tap();
-  await expect(pack.locator('[data-find=lantern]')).toContainText('Equipped · Tam Ashby');
+  const lantern = pack.locator('[data-find=lantern]');
+  await expect(lantern).toContainText('Equipped · Tam Ashby');
+  await expect(lantern).toContainText('Tam Ashby loses Night Watch if stowed.');
   await expect(pack.locator('[data-find=vest]')).toContainText('In the pack');
   await tap('Maren Holt');
+  await expect(pack.locator('.pack-items > .set-effect')).toHaveCount(0);
+  await expect(lantern).toContainText('Tam Ashby loses Night Watch on transfer.');
+  await tap('Transfer Track Lantern');
+  await expect(pack.locator('.pack-items > .set-effect')).toContainText('Night Watch active');
+  await expect(lantern).not.toContainText('Tam Ashby');
+  await tap('Tam Ashby');
   await expect(pack.locator('.pack-items > .set-effect')).toHaveCount(0);
 });
 
@@ -5299,16 +5330,18 @@ test('share spare finds by hero, leave one out, and see the set and stamp after 
   await page.setViewportSize({ width: 360, height: 600 });
   const initial = { sneer: 'you', vest: 'maren' };
   await openStory(page, 'crypt', tale(['brannoch', 'maren'], w => {
+    w.flag('flasks');
     w.tale.equipped = initial;
     w.tale.pack = [{ id: 'sneer', source: 'Battle' }, { id: 'vest', source: 'Battle' },
-      { id: 'gloves', source: 'Battle' }, { id: 'transfer', source: 'Battle' },
+      { id: 'gloves', source: 'Battle' }, { id: 'transfer', source: 'Battle', stamp: 'aid' },
       { id: 'badge', source: 'Thornwood chest', stamp: 'porter' }];
   }), 7, { lessons: false, largeText: true });
   const pack = page.locator('.pack'), list = pack.locator('.outfit'), share = pack.locator('.share-finds');
   await page.locator('.open-pack').tap();
   await share.tap();
   const badge = list.getByRole('checkbox', { name: /Badge for Tam Ashby/ });
-  await expect(list).toContainText('Gain Night Watch');
+  await expect(list).toContainText('Gain Night Watch · +1 Armor Class.');
+  await expect(list).toContainText('Healing potions 2 → 3');
   await expect(list).toContainText('Heavy luggage');
   await expect(list.getByRole('checkbox')).toHaveCount(3);
   await badge.tap();
@@ -5321,6 +5354,7 @@ test('share spare finds by hero, leave one out, and see the set and stamp after 
   const spell = list.getByRole('checkbox', { name: /Transfer Slip for Brannoch/ });
   await spell.tap();
   await expect(list).not.toContainText('Spell DC');
+  await expect(list).not.toContainText('Healing potions');
   const apply = list.getByRole('button', { name: 'Equip 2 finds' });
   for (const [width, height] of [[320, 480], [568, 320], [751, 390], [1024, 720]] as const) {
     await page.setViewportSize({ width, height });

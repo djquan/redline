@@ -6,6 +6,7 @@ import { type Stamp, type Stamps, STAMPS, isStamp, validStamps } from '../rules/
 import { activeSets } from '../rules/sets';
 import { BOONS, FINDS } from '../rules/boons';
 import { toCreature, type Build } from '../rules/character';
+import type { Creature } from '../rules/creature';
 import type { Rng } from '../rules/core';
 import { SCENES } from '../world/scenes';
 import type { Tale } from './world';
@@ -146,6 +147,11 @@ export function gear(t: Tale, b: Build) {
   for (const set of sets) set.grant(c);
   for (const stamp of Object.values(stamps)) STAMPS[stamp].grant(c);
   return { c, fixed, worn, sets, stamps };
+}
+
+/** Add the Warden’s flask after applying all worn supplies, including First aid stamps. */
+export function supplies(t: Tale, c: Creature) {
+  return t.flags.includes('flasks') ? { ...c.items, 'healing-potion': (c.items['healing-potion'] ?? 0) + 1 } : c.items;
 }
 
 export function equip(t: Tale, b: Build, id: string) {

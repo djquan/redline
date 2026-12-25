@@ -4,11 +4,26 @@ import { FINDS } from '../../src/rules/boons';
 import { SeededRng } from '../../src/rules/core';
 import { PREMADES } from '../../src/rules/premades';
 import { World, newTale, buildOf } from '../../src/story/world';
-import { equip, gear, spoils, storyItems, validPack } from '../../src/story/pack';
+import { equip, gear, spoils, storyItems, supplies, validPack } from '../../src/story/pack';
 import { validEntry } from '../../src/game/saved';
 import { rider } from '../../src/game/run';
 
 const start = () => new World(newTale({ ...PREMADES[0]!, id: 'you' }));
+test('a Warden’s flask stacks with First aid once and stays when that find is stowed', () => {
+  const w = start();
+  w.tale.pack = [{ id: 'vest', stamp: 'aid', source: 'Battle' }];
+  const potions = () => supplies(w.tale, gear(w.tale, w.you).c)['healing-potion'];
+  expect(potions()).toBe(1);
+  w.flag('flasks');
+  expect(potions()).toBe(2);
+  equip(w.tale, w.you, 'vest');
+  const { c } = gear(w.tale, w.you);
+  expect(supplies(w.tale, c)['healing-potion']).toBe(3);
+  expect(c.items['healing-potion']).toBe(2);
+  equip(w.tale, w.you, 'vest');
+  expect(potions()).toBe(2);
+});
+
 test('the whistle is a physical keepsake until the moment it changes hands', () => {
   const w = start();
   w.flag('tern-knock');

@@ -988,7 +988,7 @@ dialog.import .row, dialog.graphics-recovery .row { margin-top: 12px; flex-wrap:
 .pack .from-holder { padding: 9px 12px; margin-bottom: 10px; background: #37252a; border-left: 3px solid #e6927f; }
 .pack .gear-changes { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 4px 0 10px; font: 700 14px/1.3 var(--sign); }
 .pack .gear-changes .gain { color: #92dfcb; }
-.pack .gear-changes .loss { color: #ffb296; }
+.pack .gear-changes .loss, .pack-item .set-loss { color: #ffb296; }
 .souvenir { display: flex; align-items: start; gap: 12px; border-top: 1px solid var(--edge); padding: 10px 0; }
 .souvenir .pack-info { margin: 0; padding: 0; border: 0; }
 .souvenir .find-art { width: 46px; height: 46px; padding: 3px; flex: none; }

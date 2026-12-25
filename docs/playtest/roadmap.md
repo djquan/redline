@@ -141,3 +141,9 @@ At 1280 × 720 a Giant Rat’s button was behind the initiative list. The new te
 A party reached the pool with 74 silver after selling a badge and stamping a Transfer Slip. Asking the price got “For them, fifty,” followed by Denise negotiating a fare of fifty. The first price was 150. The Tollkeeper now counts the paying passengers and quotes both prices. Denise signs for them. Look for the toll notice on the first night at the taxi, before buying anything. The pack remembers the notice up to the crossing.
 
 Seven browser checks covered the taxi, a free crossing, a crew ticket with change, travelling alone and coming up one silver short. The fare and notice tests passed too.
+
+## Counting bottles at the crypt
+
+With a flask from the Warden in each pack, Tam took a First aid vest from Maren. The inventory showed three potions for Tam. The fight still gave three to Maren and two to Tam. The fight now takes supplies from the equipment worn at the start of combat. The test saw three for Tam and two for Maren on entry and again after a reload.
+
+Seven browser cases covered the new counts, the set bonuses on suggested finds, and warnings before moving the lantern that makes a Night Watch pair. A companion loses the bonus only when fewer than two matching pieces remain.
