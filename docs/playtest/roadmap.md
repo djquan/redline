@@ -153,3 +153,11 @@ Seven browser cases covered the new counts, the set bonuses on suggested finds, 
 Bob voted to fight and opened the pack while Ann was still deciding. Ann handed Maren the Track Lantern. Bob kept seeing it on Tam. That failed in two real browser sessions at the same table.
 
 The host now sends equipment changes as they happen. Only finds the reader has already reached are visible. A guest looking at Maren sees the stamp and the Night Watch bonus without losing their place. The vote should stay put and rejoining should restore the assignment. The guest’s solo story stays separate. The test passed on the local relay and on the local Cloudflare build, where all five multiplayer checks passed.
+
+## The red hood changes sides
+
+Wenna sent the volunteers upstairs. The narrator said the wall was opening. It was still shut. Then the Conductor appeared in the turn order on the other side, and the two skeletons were labelled “Skel 1” and “Skelet”.
+
+The collector now comes from one of the pits. The first phone picture showed the collector while Vell spoke, so the camera now turns to Vell when he explains the switch. The wall opens once, after the fight. The skeletons are marked Guard and Champ. In the turn order, allies identify themselves and their portraits explain what they do. Vell’s card used to say “Original stat block.” It now lists his spells. Denise’s gold Ally badge indicates that she has to survive.
+
+Seven targeted browser checks passed, including the crypt, the gate and the two outcomes at the altar. The check for Vell opens his card at 344, 751 and 933 pixels, fights beside him, reloads and checks the open door.

@@ -11,6 +11,12 @@ import { areaCells, areaReach, caughtIn } from '../../src/rules/spellcasting';
 import { SCENES, buildGrid } from '../../src/world/scenes';
 import { LoadedDice, act, arena, d20, foe, hero } from './harness';
 
+test('creature descriptions stay in character when a named guest uses the same profile', () => {
+  for (const m of Object.values(MONSTERS)) {
+    expect(m.desc, m.name).not.toMatch(/stat block|statistics|hit points/i);
+  }
+});
+
 const rail: Hazard = { name: 'the third rail', dice: '2d6', type: 'electricity', dc: 17, falls: 'lands on the third rail' };
 const edgeAt = (e: ReturnType<typeof arena>, x: number, y: number) => Object.assign(e.grid.at({ x, y })!, { blocked: true, hazard: rail });
 

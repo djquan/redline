@@ -32,7 +32,7 @@ const goalText = (e: Encounter): string | null => {
   if (e.retiringDriver) return 'Stop the Motorman or give him the card';
   if (goal.kind === 'leader') return `Defeat ${e.get(goal.id).name.replace(/^The /, 'the ')}`;
   if (goal.kind === 'hold') { const left = goal.rounds - Math.max(1, e.round) + 1, who = goal.guard ? `Protect ${guardName(e.get(goal.guard).name)} ·` : 'Hold out'; return `${who} ${left > 1 ? `${left} rounds` : 'one more round'}`; }
-  return null;
+  return goal.kind === 'slay' ? 'Defeat enemies' : null;
 };
 
 const TABS = [
@@ -171,8 +171,15 @@ export class Hud {
       this.incoming.replaceChildren(h('b', {}, `R${next}`), h('span', {}, `${count} more`));
     } else if (this.card.dataset.id === 'arrivals') this.shut();
     const stops = e.order.length ? e.order : e.creatures;
-    this.line.replaceChildren(...stops.filter((c) => !c.dead || isHero(c)).map((c) => h('li', { class: `${c.side}${c === driver ? ' driver' : ''}${c === e.active ? ' here' : ''}${c.id === leader ? ' leader' : ''}${alive(c) ? '' : ' down'}`, title: c.name },
-      h('button', { 'aria-label': c.name, 'aria-current': c === e.active ? 'step' : null, onclick: (ev: MouseEvent) => this.look(c, ev) }, h('span', { class: 'stop' }, this.faceOf('line', c)), h('b', {}, c.name)))));
+    this.line.replaceChildren(...stops.filter(c => !c.dead || isHero(c)).map(c => {
+      const role = c.guest ? (c.id === leader ? 'Ally · Keep alive' : 'Ally · Acts independently') : null;
+      const classes = [c.side, c.guest && 'ally', c === driver && 'driver', c === e.active && 'here',
+        c.id === leader && 'leader', !alive(c) && 'down'].filter(Boolean).join(' ');
+      return h('li', { class: classes, title: role ? c.name + ' · ' + role : c.name },
+        h('button', { 'aria-label': c.name, 'aria-description': role, 'aria-current': c === e.active ? 'step' : null,
+          onclick: (ev: MouseEvent) => this.look(c, ev) },
+          h('span', { class: 'stop' }, this.faceOf('line', c)), role && h('span', { class: 'ally-tag' }, 'Ally'), h('b', {}, c.name)));
+    }));
     this.party.replaceChildren(...e.creatures.filter(isHero).map((c) => {
       const tags = conditionsOf(c), danger = alive(c) && e.inLane(c), player = this.controller?.(c.id);
       const hp = c.dead ? 'Dead' : `${c.hp} / ${c.maxHp}`;
@@ -249,17 +256,19 @@ export class Hud {
     this.onLook(c.id);
     if (!this.card.hidden && this.card.dataset.id === c.id) { this.card.hidden = true; return; }
     const row = (label: string, value: string | number) => h('div', {}, h('dt', {}, label), h('dd', {}, value));
-    const abilities = c.side === 'foe' ? [...c.feats].flatMap((f) => (FOE_TRAITS[f] ? [FOE_TRAITS[f]] : [])) : [];
+    const abilities = !isHero(c) ? [...c.feats].flatMap((f) => (FOE_TRAITS[f] ? [FOE_TRAITS[f]] : [])) : [];
     const player = this.controller?.(c.id);
     this.card.dataset.id = c.id;
     this.card.replaceChildren(
       h('header', {}, this.faceOf('card', c), h('div', {}, h('h2', {}, c.name), h('p', {}, c.about ?? `Level ${c.level}`), h('span', { class: 'hp', style: `--hp:${c.hp / c.maxHp}` }, `${c.hp} / ${c.maxHp}`)), h('button', { class: 'quiet', 'data-back': true, 'aria-label': 'Close' }, '✕')),
       player ? h('p', { class: 'pilot' }, player.mine ? 'You play this hero.' : `${player.by} plays this hero.`, player.away && ` Covering for ${player.away} until they return.`) : '',
+      c.guest ? h('p', { class: 'pilot' }, this.e!.goal.kind === 'hold' && this.e!.goal.guard === c.id
+        ? 'Keep this ally alive to win.' : 'Fights on your side and takes their own turn.') : '',
       triage(this.e!, c) ?? '',
       h('dl', { class: 'vitals' }, row('AC', c.ac), row('Fortitude', signed(c.saves.fort)), row('Reflex', signed(c.saves.ref)), row('Will', signed(c.saves.will))),
       c.side === 'foe' && traitsOf(c).length ? h('p', { class: 'traits' }, traitsOf(c).join('. ')) : '',
       ...c.attacks.filter(a => !pairedCopy(a, c.attacks)).map((a) => h('p', {}, h('b', {}, a.name), ` ${signed(a.bonus)}, ${a.dice} ${a.type}${a.range ? `, ${a.range} feet` : a.reach > 5 ? ', 10-foot reach' : ''}${a.onHit ? `, ${ON_HIT[a.onHit]}` : ''}`)),
-      c.caster && c.side === 'foe' ? h('p', {}, h('b', {}, 'Spells'), ` ${[...c.caster.cantrips, ...c.caster.spells].map((s) => SPELLS[s]!.name).join(', ')}, DC ${c.caster.dc}`) : '',
+      c.caster && !isHero(c) ? h('p', {}, h('b', {}, 'Spells'), ` ${[...c.caster.cantrips, ...c.caster.spells].map((s) => SPELLS[s]!.name).join(', ')}, DC ${c.caster.dc}`) : '',
       ...abilities.map(([name, text]) => h('p', {}, h('b', {}, name), ` ${text}`)),
       ...(c.finds ?? []).map((f) => h('p', {}, h('b', {}, f.name), ` ${f.text}`)),
       ...conditionsOf(c).map((x) => h('p', { class: x.good ? 'good' : 'bad' }, h('b', {}, x.label), ` ${x.about}`)));

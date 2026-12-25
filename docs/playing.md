@@ -10,7 +10,7 @@ Choose **Begin the story**. Pick one of the three strangers, choose **Other stra
 
 1. **Ask around the Copper Kettle.** Choose a label to walk over and talk. Warden Vane explains the job. Follow the tapping spoon if you want to know what happened to the missing watch. Ask the other patrons to come along before taking the north road. A full field party is you and three friends.
 2. **At Thornwood, hear the goblins out or take the initiative.** Your choice changes who fights alongside you. Choose **Open chest** before **Go down**. Your hero puts on the Express Boots for ten extra feet of Speed. Check the lining for another find.
-3. **In the crypt, decide what to do about the Conductor.** You can ask why he’s reading names. If you fight him, select the objective to find the man in the red hood. Dropping him ends the fight. Before you go through the doors, **Open fare chest** for a find and a torn claim slip. Look for **Drawer W** at Lost Property later on.
+3. **In the crypt, decide what to do about the Conductor.** You can ask why he’s reading names. If you fight him, select the objective to find the man in the red hood. Dropping him ends the fight. If you spare him, the Conductor joins your side against the fare collector. Before you go through the doors, **Open fare chest** for a find and a torn claim slip. Look for **Drawer W** at Lost Property later on.
 4. **At the Siding, talk before you sleep.** Once you’ve spoken to someone, check the fire for **Cook together**. Tap **Your trunk** or its lid. If you write back, check the trunk again when you return. You can browse the taxi’s keepsakes before spending 25 silver, or play Last Fare for free. A trusted friend who stays at camp can lend you a move.
 5. **At Farragut North, protect Denise at the gate.** Before you approach her, look for a red collar and a paper boat on separate benches. Read the rhyme again in **Pack** when you reach the reflecting pool. You can walk straight to Denise at either place. Select **Protect Denise** to center the camera on her. Keep her alive through round six or clear all the waves sooner. Once the gate opens, you decide whether to turn back for the people in the last car.
 
@@ -54,6 +54,7 @@ Listen to the radio on the taxi at the Siding. On your second night, visit Studi
 
 The diamonds beside the active hero show remaining actions. A fresh turn normally starts with three. The reaction indicator tells you whether the hero can respond outside their turn. Check the objective before using your first action. A timed defense may also require keeping someone alive.
 
+- **Look for Ally in the turn order.** These characters take their own turns. Select their portraits to check what they can do. A gold Ally badge means they must survive, as when Denise opens the fare gate.
 - **Watch for reinforcements.** A badge beside the turn order shows the next round with arrivals and how many to expect. Select it to see names and portraits for every wave. This costs no actions.
 - **Move and strike.** Select an enemy beyond reach to see how your hero can close the gap. On touch, review the route, cost and odds before confirming. A Step avoids reactions but still takes you into hazards.
 - **Consider your second attack.** Repeated attacks become less accurate. Raise a shield, move into cover or help a friend instead of taking a low-odds swing.

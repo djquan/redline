@@ -3589,6 +3589,7 @@ test('Denise stays at the gate through the briefing, a saved fight and the rescu
   const atGate = async () => {
     await expect(page.locator('.end:visible')).toBeVisible({ timeout: 60_000 });
     await expect(goal).toContainText('Denise');
+    await expect(page.locator('.line .ally button')).toHaveAccessibleDescription('Ally · Keep alive');
     await goal.tap();
     await settled(page);
     await expect(page.locator('.target-name')).toHaveText('Denise Okafor');
@@ -5435,9 +5436,39 @@ for (const place of ['bridge', 'creek', 'crypt'] as const) {
       crypt: ['ask', 'help', 'not'],
     };
     for (const id of route[place]) await reach(page, `[data-choice=${id}]`);
+    if (place === 'crypt') {
+      await reach(page, '.dialogue:has-text("That’s harder") .next');
+      await expect(page.locator('.dialogue')).toContainText('sword scrapes');
+      await page.locator('.dialogue .next').tap();
+      await expect(page.locator('.dialogue')).toContainText('on your side');
+      await expect(page.locator('.speaker-name')).toHaveText('The Conductor');
+      await expect(page.locator('.speaker-name')).toBeInViewport();
+      expect(await page.evaluate(() => window.redline.stage.world.getObjectByName('crypt-gap')!.visible)).toBe(false);
+    }
     const before = { bridge: 'from one parapet', creek: 'up to the knees', crypt: 'see your fare' };
     await reach(page, `.dialogue:has-text("${before[place]}") .next`);
     await page.locator('.end:visible').waitFor({ timeout: 30_000 });
+    if (place === 'crypt') {
+      await expect(page.locator('.goal')).toHaveText('Defeat enemies');
+      const ally = page.locator('.line .ally button');
+      await expect(ally).toHaveAccessibleName('The Conductor');
+      await expect(ally).toHaveAccessibleDescription('Ally · Acts independently');
+      const names = await page.evaluate(() => {
+        const { stage, battle } = window.redline;
+        return battle!.e.creatures.filter(c => c.side === 'foe').map(c => stage.units.get(c.id)!.pointer.querySelector('b')!.textContent);
+      });
+      expect(names).toContain('Champ');
+      expect(names).toContain('Guard 1');
+      for (const [width, height] of [[344, 610], [751, 390], [933, 610]] as const) {
+        await page.setViewportSize({ width, height });
+        await ally.tap();
+        await expect(page.locator('.dossier')).toContainText('Fights on your side');
+        await expect(page.locator('.dossier')).toContainText('Electric Arc');
+        await expect(page.locator('.dossier')).not.toContainText('stat block');
+        await expect(ally.locator('.ally-tag')).toBeInViewport();
+        await page.locator('.dossier [data-back]').tap();
+      }
+    }
     await playFight(page);
     const speaker = page.locator('.speaker-name');
     if (place === 'bridge') {
@@ -5451,6 +5482,10 @@ for (const place of ['bridge', 'creek', 'crypt'] as const) {
     await page.getByRole('button', { name: /^Continue/ }).tap();
     await expect(speaker).toHaveText(who[place], { timeout: 20_000 });
     await expect(speaker).toBeInViewport();
+    if (place === 'crypt') {
+      await reach(page, '.dialogue:has-text("The far wall opens") .next');
+      expect(await page.evaluate(() => window.redline.stage.world.getObjectByName('crypt-gap')!.visible)).toBe(true);
+    }
   });
 }
 

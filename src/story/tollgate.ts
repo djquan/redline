@@ -335,8 +335,9 @@ export const TOLLGATE: Chapter[] = [
             w.regard('ilyrene', 1); w.judged({ maren: 1, brannoch: 1, pip: 1 }); w.did('You talked the Conductor down.');
             await d.say(VELL, 'Another way. I looked for one for nine years.', 'Very well. I’ll stop reading. I’d ask you to remember that they’re still standing.');
           }
-          await d.say(null, 'He folds the sheet. The wall behind the altar goes on opening anyway, slowly, like something that has already been paid for.', 'What comes through first is old, and armored, and wants to see your fare.');
+          await d.say(null, 'Vell folds the sheet. The chanting stops. A sword scrapes on stone as a skeleton in old armor hauls itself out of the pit.');
           await d.meet(COLLECTORS);
+          await d.say(VELL, 'I’m on your side. That’s the collector. It wants to see your fare. Whatever you do, don’t let it feel for a pulse.');
           await battle(d, w, COLLECTORS);
           if (w.dead('vell')) {
             await byStairs();
@@ -351,7 +352,7 @@ export const TOLLGATE: Chapter[] = [
           break;
         }
         const shaken = c.id === 'doors';
-        if (shaken) await d.say(null, 'His finger stops on the page. One of the skeletons behind him folds up quietly, like a chair.');
+        if (shaken) await d.say(null, 'His finger stops on the page. Bones clatter to the floor in the stairwell. Whatever was on its way down won’t be joining him.');
         if (c.passed === false) await d.say(VELL, 'I looked for one for nine years. I’m so tired of people having just thought of it.');
         await d.say(VELL, 'Stand clear, please.');
         await d.say(null, 'The Conductor raises his voice. The skeletons draw their swords. “Get the man in the red hood!” the elf calls. “When he stops reading, they stop moving. Mind the lamp oil!”');
@@ -371,7 +372,7 @@ export const TOLLGATE: Chapter[] = [
       await d.cue('doors');
       await d.openExit();
       await d.say(null, 'A chime sounds, two notes, descending. The far wall opens down the middle, exactly like a pair of doors.');
-      await d.say(ily, 'Ilyrene Vash. I was expelled for predicting this wall. I’m coming, obviously. I’d like to see their faces, and failing that, I’d like to see where it goes.');
+      await d.say(ily, 'Ilyrene Vash, by the way. I was expelled for predicting this wall. I’m coming, obviously. I’d like to see their faces, and failing that, I’d like to see where it goes.');
       await recruit(d, w, 'ilyrene', true);
       const through: Hotspot = { id: 'through', label: 'Through the doors', purpose: 'exit', at: { x: 11, y: 1 } };
       const fare: Hotspot = { id: 'fare-chest', label: 'Open fare chest', at: { x: 7, y: 1 } };

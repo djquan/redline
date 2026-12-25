@@ -40,7 +40,11 @@ function shortName(name: string) {
   const words = name.replace(/^The (other )?/i, '').split(/\s+/);
   const last = words.at(-1)!;
   const count = /^\d+$/.test(last) ? ' ' + words.pop() : '';
-  const word = words[0] === 'Giant' ? words.at(-1)! : words[0]!.split('-')[0]!;
+  // Several enemy types share their first word. Keep the part that identifies their job.
+  const [first, role] = words;
+  const word = role && /^(Giant|Skeleton|Skeletal|Zombie|Orc|Goblin|Warden)$/.test(first!) ? role : first!.split('-')[0]!;
+  if (word === 'Guard') return word + count;
+  if (word === 'Champion') return 'Champ' + count;
   return word.slice(0, 6 - count.length) + count;
 }
 
