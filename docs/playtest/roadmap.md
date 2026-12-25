@@ -135,3 +135,9 @@ Open the log in a fight. Recover some HP and check the Ward reminder, then reloa
 ## A rat behind the log
 
 At 1280 × 720 a Giant Rat’s button was behind the initiative list. The new test failed before the fix. It now selects the rat, returns to Pip without acting and continues the turn on a phone. The camera stays put when the log grows. Markers beside it use its left edge, while lower markers can still use the full screen. The two tests for a crowded edge and a 344-pixel screen passed too.
+
+## What Denise saved us
+
+A party reached the pool with 74 silver after selling a badge and stamping a Transfer Slip. Asking the price got “For them, fifty,” followed by Denise negotiating a fare of fifty. The first price was 150. The Tollkeeper now counts the paying passengers and quotes both prices. Denise signs for them. Look for the toll notice on the first night at the taxi, before buying anything. The pack remembers the notice up to the crossing.
+
+Seven browser checks covered the taxi, a free crossing, a crew ticket with change, travelling alone and coming up one silver short. The fare and notice tests passed too.

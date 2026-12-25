@@ -42,7 +42,7 @@ The taxi’s brass press can stamp one plain find per night for eight silver. Ch
 
 ### The crossing on the Mall
 
-The Tollkeeper charges 50 silver per companion traveling with you. Your own ticket is paid. If you rescued the people in the last car, Denise can get the whole crew across for 50. The payment choice shows your remaining silver. You may also find a way through with a friend’s help or by following the paper boat. Using the map or calling on Religion can make a fight easier.
+Read the notice on the taxi at the first camp before spending your silver. You can check it again under **Pack → Story** on the way to the pool. The Tollkeeper charges 50 silver per companion traveling with you. Your own ticket is paid. If you rescued the people in the last car, Denise can get the whole crew across for 50. The payment choice shows your remaining silver. You may also find a way through with a friend’s help or by following the paper boat. Using the map or calling on Religion can make a fight easier.
 
 ## A letter for your next hero
 

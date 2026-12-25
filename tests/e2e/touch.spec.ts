@@ -1703,6 +1703,11 @@ test.describe('Last Fare at the Siding', () => {
     await page.setViewportSize({ width: 412, height: 570 });
     await openStory(page, 'siding', tale(['pip'], w => w.earn(46)));
     await reach(page, '.marker:has-text("horseless")');
+    await expect(page.locator('.dialogue')).toContainText('50 silver per passenger');
+    await page.locator('.open-pack').tap();
+    await page.locator('.pack-views').getByText('Story').tap();
+    await expect(page.locator('.story-items')).toContainText('One ticket covers the whole crew');
+    await page.locator('.pack [data-back]').tap();
     await reach(page, '[data-choice=pay]');
     await reach(page, '[data-choice=back]');
     await expect(page.locator('[data-choice=pay]')).toContainText('46');
@@ -4815,7 +4820,9 @@ test('one crew fare buys a paper receipt, charges once on Continue and comes bac
   await openStory(page, 'mall', t);
   await reach(page, '.marker:has-text("Denise")');
   await reach(page, '[data-choice=so]');
+  await expect(page.locator('.dialogue')).toContainText('Three passengers at fifty each');
   await reach(page, '.dialogue:has-text("Crew travel on one ticket") .next');
+  await expect(page.locator('.dialogue')).toContainText('down from 150 to 50 silver');
   const props = () => page.evaluate(() => {
     const actor = window.redline.stage.units.get('foe-0')?.actor;
     return ['toll-book', 'toll-keys'].filter(id => !!actor?.root.getObjectByName(id));
@@ -4848,6 +4855,7 @@ test('a party short of silver sees the price and the fight switches books for we
   await openStory(page, 'mall', tale(['maren', 'grukka'], w => w.earn(99)));
   await reach(page, '.marker:has-text("Denise")');
   await reach(page, '[data-choice=so]');
+  await expect(page.locator('.dialogue')).toContainText('Two passengers at fifty each');
   await reach(page, '.dialogue:has-text("For you, nothing") .next');
   await expect(page.locator('[data-choice=half]')).toContainText('99 of 100');
   await expect(page.locator('[data-choice=pay]')).toHaveCount(0);

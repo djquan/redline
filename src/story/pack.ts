@@ -1,5 +1,6 @@
 import { RHYME } from '../world/ferry';
 import { RECEIPTS } from './receipts';
+import { TOLL_NOTICE } from './toll';
 import { recipeFor } from './recipes';
 import { type Stamp, type Stamps, STAMPS, isStamp, validStamps } from '../rules/stamps';
 import { activeSets } from '../rules/sets';
@@ -30,6 +31,8 @@ export function storyItems(tale: Tale) {
     if (has('supper-packed') && !has('supper-served')) items.push({ icon: 'supper', name: 'A plate for ' + (has('supper-marcus') ? 'Marcus' : 'Denise'), text: 'Wrapped in cloth. “Still warm.”' });
   }
   if (has('watch-whistle') && !has('watch-returned')) items.push({ icon: 'watch', name: 'Coyle’s watch whistle', text: 'Two knocks and a scrape. Tern asked you to give this to the other Warden Coyle, the one who stayed behind.' });
+  if (has('toll-notice') && !has('know-dead')) items.push({ icon: 'receipt', name: 'Notice from the taxi', text: TOLL_NOTICE +
+    (has('riders-saved') ? ' Denise saw you help the people in the last car.' : '') });
   if (has('toll-receipt')) items.push({ icon: 'receipt', name: 'Toll receipt', text: has('crew-fare')
     ? 'CREW · 50 silver for the whole party. Denise wrote your names underneath.'
     : 'PAID IN FULL. Half a page of close figures and a little drawing of a dog in the margin.' });

@@ -115,14 +115,18 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
       await chorus(d, w, { brannoch: 'Oh, my friend. Give me your hand. No, give it here.', maren: 'Say that again. Slowly. Who’s dead?', pip: 'I was going to say. I was. I had it all worked out how I’d say it.', grukka: 'Clean boots.', ilyrene: 'That’s consistent. I’m so sorry. That’s consistent with everything.', fizzwick: 'I had “doomed” as a PLACEHOLDER.' }, 1);
       if (w.tale.falls) await d.say(KEEPER, w.tale.falls === 1 ? 'It says here that you’ve died once since, and been put back. That’s untidy.' : `It says here that you’ve died ${w.tale.falls} times since, and been put back. That’s very untidy.`);
       const feel = await d.choose(null, 'You put two fingers to your neck. You leave them there.', [{ id: 'joke', text: 'That explains the ale.' }, { id: 'no', text: 'I remember my mother’s kitchen. I remember all of it.' }, { id: 'so', text: 'And yet here I am. What’s the fare?' }]);
-      await d.say(KEEPER, feel.id === 'no' ? 'Yes. You’d have to have had one, to lose it.' : feel.id === 'joke' ? 'They usually ask me whether it hurt.' : w.beside.length ? 'For you, nothing. For them, fifty.' : 'For you, nothing. The woman’s on duty.');
+      const passengers = w.beside.length;
+      const count = passengers > 1 ? ` ${spoken(passengers)} passengers at fifty each.` : passengers ? ' One passenger. Fifty silver.' : '';
+      await d.say(KEEPER, feel.id === 'no' ? 'Yes. You’d have to have had one, to lose it.' : feel.id === 'joke'
+        ? 'They usually ask me whether it hurt.' : 'For you, nothing. The woman’s on duty.' + count);
       const pip = w.along('pip') && w.bond('pip').regard >= 1 && !w.has('badge-used');
       const { fare, crew } = tollFare(w);
       if (crew) {
         await d.say(DENISE, 'Wait. Put them down as crew. When the doors jammed they got four of my passengers out.');
-        await d.say(KEEPER, 'That so? Crew travel on one ticket. Fifty for the lot, then.');
+        await d.say(KEEPER, 'That so? Crew travel on one ticket. I’ll need your signature, ma’am.');
       }
-      const quote = fare ? `${fare} silver. How will you pay?` : 'Just you, then. You’re paid up.';
+      const quote = crew ? `That brings it down from ${passengers * fare} to ${fare} silver. How will you pay?`
+        : fare ? `${fare} silver. How will you pay?` : 'Just you, then. You’re paid up.';
       const c = await d.choose(KEEPER, quote, [
         ...only(w.has('ferry-pass'), { id: 'ferry', text: 'Show the night ferry pass. “Everyone here is in my care.”', why: 'Cross free with the whole party' }),
         ...only(pip, { id: 'badge', text: 'Pip? You’ve gone a funny color.', why: 'Pip is holding something behind his back' }),
@@ -141,7 +145,7 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
           w.flag('toll-receipt');
           w.did(`You paid ${fare} silver to cross the Mall. The Tollkeeper gave you a receipt.`);
           await d.say(KEEPER, 'I’ve been carrying this pad for ninety years. Nobody ever asks for a receipt.');
-          await d.say(null, crew ? 'He prints CREW in the space for a name. Denise takes the pencil and adds all your names anyway.'
+          await d.say(null, crew ? 'He prints CREW in the space for a name. Denise signs, then takes the pencil back and adds all your names anyway.'
             : 'He counts it twice. He licks the end of a pencil, out of habit, and writes PAID IN FULL.');
         } else {
           w.did('You crossed alone on the fare you’d already paid.');

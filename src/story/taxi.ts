@@ -7,6 +7,7 @@ import { lastFare } from './meter';
 import { only } from './people';
 import { type Find, returnValue } from './pack';
 import { RECEIPTS } from './receipts';
+import { TOLL_NOTICE } from './toll';
 import { firstName, type World } from './world';
 
 const TAXI = 25;
@@ -75,6 +76,10 @@ export async function taxi(d: Director, w: World, night: 0 | 1 | 2) {
   let greeting = first && offer
     ? 'No horse. A slot for silver. Inside, little red numbers tick up. $214.75. $215.00.'
     : 'The taxi has kept its engine running for you. The slot is waiting.';
+  if (first && night === 0) {
+    w.flag('toll-notice');
+    greeting += ` You peel a notice off the windshield. “${TOLL_NOTICE}”`;
+  }
   for (;;) {
     const items = w.tale.pack ?? [], plain = items.filter(item => !item.stamp);
     const pay = await d.choose(null, greeting, [
