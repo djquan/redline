@@ -131,3 +131,7 @@ On seed 130684945 the retirement card made the objective three lines tall. At 14
 Across twelve scripted Gentle rides, seven crews made it home and eight earned job pay. Only one of four Night Ward crews finished the quilt. The player could check the rules on the platform and learn whether they succeeded after winning, but had to remember in between.
 
 Open the log in a fight. Recover some HP and check the Ward reminder, then reload before winning. The patch should be ready and the counter unchanged. Win the fight to earn it. Check that a marked mail route shows the slot, and that the clock stops counting a fight after round two. The reminder uses the same conditions as the pay desk.
+
+## A rat behind the log
+
+At 1280 × 720 a Giant Rat’s button was behind the initiative list. The new test failed before the fix. It now selects the rat, returns to Pip without acting and continues the turn on a phone. The camera stays put when the log grows. Markers beside it use its left edge, while lower markers can still use the full screen. The two tests for a crowded edge and a 344-pixel screen passed too.

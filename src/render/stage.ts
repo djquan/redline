@@ -69,7 +69,7 @@ interface Tall { object: THREE.Object3D; materials: THREE.Material[]; x: number;
 type Body = Pick<Creature, 'id' | 'name' | 'look' | 'pos' | 'size' | 'side' | 'hp' | 'maxHp' | 'attacks' | 'shield' | 'guest' | 'duty'>;
 export interface StageOptions { reduceMotion?: boolean; quality: 'high' | 'low'; pace: number }
 /** `sill` is how high a passing note reaches from the bottom. Arrows stay above it, and the camera ignores it so nothing moves under a finger. */
-export interface Insets { top: number; right: number; bottom: number; left: number; sill?: number; covered?: number }
+export interface Insets { top: number; right: number; bottom: number; left: number; sill?: number; covered?: number; log?: Pick<DOMRect, 'left' | 'top' | 'bottom'> }
 /** Where the player is pointing. `named` means they picked the unit by its portrait, so nothing else can be meant. */
 export interface Aimed { cell: Pt | null; unit: string | null; x: number; y: number; touch: boolean; named?: boolean }
 
@@ -909,22 +909,27 @@ export class Stage {
   private point(u: Unit, arrows: Pt[], bounds: DOMRect) {
     const p = this.project(u.actor.root.position.clone().setY(0.8), bounds), i = this.insets;
     // The camera reserves room for a potential preview. Arrows need only clear panels already on screen.
-    const left = i.left + 26, right = bounds.width - i.right - 26;
+    const left = i.left + 26, edge = bounds.width - i.right - 26;
     const bottom = bounds.height - Math.max(i.covered ?? i.bottom, i.sill ?? 0) - 26;
     const top = i.top + (bottom - i.top < 180 ? 26 : 62);
-    const x = Math.max(left, Math.min(right, p.x)), y = Math.max(top, Math.min(bottom, p.y)), away = Math.hypot(p.x - x, p.y - y) > 20;
+    // The desktop log covers only part of the right edge. Keep the camera clear
+    // of this calculation so a new line in the log never pans the map.
+    const limit = (y: number) => i.log && y + 26 > i.log.top && y - 26 < i.log.bottom ? i.log.left - 26 : edge;
+    const y = Math.max(top, Math.min(bottom, p.y)), right = limit(y);
+    const x = Math.max(left, Math.min(right, p.x)), away = Math.hypot(p.x - x, p.y - y) > 20;
     if (!away || !u.ring.visible || u.plate.classList.contains('gone')) {
       if (!u.pointer.hidden) u.pointer.hidden = true;
       return;
     }
     // Keep the full 44px tap area clear of neighboring arrows, even when enemies line up.
     const vertical = x === left || x === right;
-    const choices = [{ x, y }, ...arrows.flatMap(a => vertical ? [{ x, y: a.y - 45 }, { x, y: a.y + 45 }] : [{ x: a.x - 45, y }, { x: a.x + 45, y }])];
+    const slot = (row: number) => ({ x: x === left ? left : limit(row), y: row });
+    const choices = [{ x, y }, ...arrows.flatMap(a => vertical ? [slot(a.y - 45), slot(a.y + 45)] : [{ x: a.x - 45, y }, { x: a.x + 45, y }])];
     // Equal slots can differ by a floating-point rounding error as the camera settles.
     // Rank at the same precision as the rendered transform so ties keep insertion order.
     const distance = (q: Pt) => Math.round((Math.abs(q.x - x) + Math.abs(q.y - y)) * 10);
     const at = choices.sort((a, b) => distance(a) - distance(b)).find(q =>
-      q.x >= left && q.x <= right && q.y >= top && q.y <= bottom &&
+      q.x >= left && q.x <= limit(q.y) && q.y >= top && q.y <= bottom &&
       arrows.every(a => Math.abs(a.x - q.x) >= 44 || Math.abs(a.y - q.y) >= 44));
     const hidden = !at;
     if (u.pointer.hidden !== hidden) u.pointer.hidden = hidden;

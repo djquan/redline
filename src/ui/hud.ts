@@ -307,6 +307,7 @@ export class Hud {
     this.onLayout({
       top: !strip ? top.bottom - 20 : side || this.logBox.classList.contains('open') || !log.height ? party.bottom : log.bottom,
       left: strip ? 0 : party.right, right: side ? innerWidth - bar.left : 0,
+      log: strip || !log.height ? undefined : log,
       bottom: side ? 0 : Math.max(covered, innerHeight - bar.top + (strip && this.touch ? NOTE_ROOM : 0)),
       covered,
       sill: Math.max(0, ...notes.map((r) => innerHeight - r.top)),

@@ -5431,6 +5431,20 @@ test('check the night ward on a phone, drink a potion and resume before winning'
   const log = page.locator('.log'), shift = log.locator('.shift');
   await expect(page.locator('.end:visible')).toBeVisible({ timeout: 30_000 });
   await expect(shift.locator('b')).toHaveText('Ward 0/2');
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await settled(page);
+  const rat = page.locator('.pointer:visible', { hasText: 'Rat' });
+  await expect(rat).toBeVisible();
+  await expect.poll(() => rat.evaluate(el => {
+    const r = el.getBoundingClientRect(), log = document.querySelector('.log')!.getBoundingClientRect();
+    return (r.right <= log.left || r.top >= log.bottom || r.bottom <= log.top) &&
+      el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+  }), { timeout: 2000 }).toBe(true);
+  await rat.tap();
+  await settled(page);
+  await page.getByRole('button', { name: /^Return to Pip/ }).tap();
+  await page.setViewportSize({ width: 360, height: 640 });
+  await settled(page);
   const last = log.locator('[role=log] p').last();
   await expect.poll(() => last.evaluate(el => {
     const parent = el.parentElement!.getBoundingClientRect(), row = el.getBoundingClientRect();
