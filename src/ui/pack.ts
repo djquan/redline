@@ -9,6 +9,7 @@ import { buildOf, type World } from '../story/world';
 import { SCENES } from '../world/scenes';
 import { h, signed } from './dom';
 import { portraitOf, sheet } from './sheet';
+import { outfit } from './outfit';
 import { compare } from './replacements';
 import { findArt } from './findArt';
 
@@ -114,6 +115,31 @@ export function pack(w: World, close: () => void, save: (() => void) | null) {
     const items = h('section', { class: 'pack-items' }, viewsBar);
     if (view === 'All' || view === 'Equipped') {
       items.append(h('h3', {}, `${short} · ${assigned}/${SLOTS} shared slots used`));
+      const travelling = new Set<string>([w.you.id, ...w.beside]);
+      const assignedTo = Object.values(tale.equipped ?? {});
+      const ready = loadouts.filter(x => travelling.has(x.hero.id) && assignedTo.filter(id => id === x.hero.id).length < SLOTS);
+      if (save && view === 'All' && tale.pack?.some(f => !tale.equipped?.[f.id] &&
+          ready.some(x => !x.fixed.includes(f.id) && BOONS[f.id]!.fits(x.c)))) {
+        const review = h('button', { class: 'share-finds', onclick: () => {
+          const closeReview = () => {
+            list.remove();
+            panel.hidden = false;
+            review.focus({ preventScroll: true });
+          };
+          const { list, back } = outfit(w, closeReview, (wear, n) => {
+            closeReview();
+            tale.equipped = wear;
+            save();
+            status.textContent = n === 1 ? 'Equipped 1 find.' : `Equipped ${n} finds.`;
+            draw(true);
+            body.querySelector<HTMLElement>('.pack-views [aria-pressed=true]')?.focus({ preventScroll: true });
+          });
+          panel.hidden = true;
+          root.append(list);
+          back.focus({ preventScroll: true });
+        } }, 'Share out finds', h('small', {}, 'Review empty slots'));
+        items.append(review);
+      }
       if (sets.length) items.append(...bonuses());
       else if (pieces.length) items.append(h('p', { class: 'note' }, 'Wear two pieces from a set on one hero to earn its bonus. Keepsakes count.'));
       if (!save) items.append(h('p', { class: 'note' }, 'The host assigns party finds.'));
@@ -138,10 +164,11 @@ export function pack(w: World, close: () => void, save: (() => void) | null) {
     items.scrollTop = scroll;
     body.scrollTop = outerScroll;
   }
-  root.append(h('div', { class: 'panel' },
+  const panel = h('div', { class: 'panel' },
     h('header', { class: 'head' }, h('h2', {}, 'Party pack'), h('b', {}, `Level ${tale.level} · ${tale.silver} silver`),
       h('button', { 'data-back': true, onclick: close }, 'Close')),
-    roster, tabs, body, status));
+    roster, tabs, body, status);
+  root.append(panel);
   draw();
   return root;
 }

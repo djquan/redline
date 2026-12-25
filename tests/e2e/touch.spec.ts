@@ -5252,3 +5252,54 @@ for (const [width, height] of [[344, 600], [751, 390], [933, 620]] as const) {
     expect(await page.evaluate(() => JSON.parse(localStorage.getItem('redline.save.v1')!).run)).toBeNull();
   });
 }
+
+test('share spare finds by hero, leave one out, and see the set and stamp after Continue', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 600 });
+  const initial = { sneer: 'you', vest: 'maren' };
+  await openStory(page, 'crypt', tale(['brannoch', 'maren'], w => {
+    w.tale.equipped = initial;
+    w.tale.pack = [{ id: 'sneer', source: 'Battle' }, { id: 'vest', source: 'Battle' },
+      { id: 'gloves', source: 'Battle' }, { id: 'transfer', source: 'Battle' },
+      { id: 'badge', source: 'Thornwood chest', stamp: 'porter' }];
+  }), 7, { lessons: false, largeText: true });
+  const pack = page.locator('.pack'), list = pack.locator('.outfit'), share = pack.locator('.share-finds');
+  await page.locator('.open-pack').tap();
+  await share.tap();
+  const badge = list.getByRole('checkbox', { name: /Badge for Tam Ashby/ });
+  await expect(list).toContainText('Gain Night Watch');
+  await expect(list).toContainText('Heavy luggage');
+  await expect(list.getByRole('checkbox')).toHaveCount(3);
+  await badge.tap();
+  await expect(list).not.toContainText('Gain Night Watch');
+  await list.getByRole('button', { name: 'Cancel' }).tap();
+  await expect(share).toBeFocused();
+  expect((await saved(page)).tale.equipped).toEqual(initial);
+  await share.tap();
+  await expect(badge).toBeChecked();
+  const spell = list.getByRole('checkbox', { name: /Transfer Slip for Brannoch/ });
+  await spell.tap();
+  await expect(list).not.toContainText('Spell DC');
+  const apply = list.getByRole('button', { name: 'Equip 2 finds' });
+  for (const [width, height] of [[320, 480], [568, 320], [751, 390], [1024, 720]] as const) {
+    await page.setViewportSize({ width, height });
+    await expect(apply).toBeInViewport({ ratio: 1 });
+    expect(await list.evaluate(panel => {
+      const [header, choices, action] = Array.from(panel.children, el => el.getBoundingClientRect());
+      return header!.bottom <= choices!.top && choices!.bottom <= action!.top;
+    })).toBe(true);
+    expect(await list.locator('.outfit-list').evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  }
+  await apply.tap();
+  await expect(pack.locator('.pack-status')).toContainText('Equipped 2 finds');
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await page.locator('.open-pack').tap();
+  await expect(pack.locator('.pack-profile')).toContainText('Night Watch active');
+  await expect(pack.locator('.pack-profile')).toContainText('Heavy luggage');
+  await expect(pack.locator('[data-find=transfer]')).toContainText('In the pack');
+  expect((await saved(page)).tale.equipped).toEqual({ ...initial, gloves: 'brannoch', badge: 'you' });
+  await pack.locator('[data-back]').tap();
+  await reach(page, '[data-choice=fight]');
+  await reach(page, '.end:visible');
+  expect(await page.evaluate(() => window.redline.battle!.e.get('brannoch').feats.has('healing-hands'))).toBe(true);
+});

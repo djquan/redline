@@ -104,3 +104,10 @@ On a 1280 × 720 screen at Union Station, Rosa, the job pay and the retirement c
 ## Asking for another minute in Studio B
 
 A returning hero kept asking Lou for more time. After hearing the caller and reading the case, only the microphone remained. The old screen reproduced this with one marker where the test expected three. Reopening the room now restores the phone and case, while the two clues stay learned. Reload, check only the phone, then go on air. The answer should still be available. All six Studio B browser cases and 28 story cases passed.
+
+## Sharing spare finds
+
+Four journeys brought back eight to twelve items each. Equipping only the lead hero leaves most of that haul in the bag. **Share out finds** now offers a starting arrangement for the travellers. Try it with the Transit Authority Badge, a stamp and the Night Nurse’s Gloves. Removing a check should update the hero’s numbers and the set bonus. Cancel, then open it again and leave one item behind.
+
+* Tested keeping two existing assignments, leaving a Transfer Slip behind, reloading and checking the gloves in combat. All three pack browser checks passed.
+* With six suggestions at 568 × 320, the old layout gave the confirmation button nearly half the screen. The test now checks the order of the header, scrolling list and button at four sizes.

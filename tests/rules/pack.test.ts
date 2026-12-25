@@ -1,4 +1,6 @@
 import { expect, test } from 'vitest';
+import { suggest } from '../../src/story/outfit';
+import { FINDS } from '../../src/rules/boons';
 import { SeededRng } from '../../src/rules/core';
 import { PREMADES } from '../../src/rules/premades';
 import { World, newTale, buildOf } from '../../src/story/world';
@@ -178,5 +180,49 @@ test('Biscuit’s memento replaces the lost collar without using a gear slot', (
     expect(storyItems(w.tale).map(i => i.icon)).toEqual([art]);
     expect(w.tale.pack ?? []).toEqual([]);
     w.unflag(flag);
+  }
+});
+
+test('outfitting the field party respects owners, proficiencies and complete sets', () => {
+  const w = start();
+  w.join('brannoch'); w.join('pip'); w.join('grukka'); w.join('ilyrene');
+  w.tale.equipped = { coat: 'you', token: 'ilyrene', vest: 'pip', badge: 'pip' };
+  w.tale.pack = ['vest', 'token', 'coat', 'badge', 'transfer', 'umbrella', 'shoulder'].map(id => ({ id, source: 'Battle' }));
+  const original = structuredClone(w.tale);
+  const plan = suggest(w.tale, w.party());
+  expect(w.tale).toEqual(original);
+  const owner = (id: string) => plan.find(p => p.items.some(f => f.id === id))?.hero.id;
+  expect(owner('transfer')).toBe('brannoch');
+  expect(owner('shoulder')).toBe('you');
+  for (const item of Object.keys(original.equipped!)) expect(owner(item)).toBeUndefined();
+  expect(plan.map(s => s.hero.id)).not.toContain('ilyrene');
+  expect(plan.map(s => s.hero.id)).not.toContain('pip');
+});
+
+test('a stamped find gets the last free slot and a hero never gets two copies of a keepsake', () => {
+  const w = start();
+  w.tale.equipped = { vest: 'you' };
+  w.tale.finds.you = ['token'];
+  w.tale.pack = [{ id: 'vest', source: 'Battle' }, { id: 'token', source: 'Battle' },
+    { id: 'spark', source: 'Battle' }, { id: 'badge', stamp: 'aid', source: 'Battle' }];
+  expect(suggest(w.tale, w.party())[0]?.items.map(f => f.id)).toEqual(['badge']);
+  expect(equip(w.tale, w.you, 'badge')).toBe(true);
+  expect(suggest(w.tale, w.party())).toEqual([]);
+});
+
+test('every proposed find can be equipped and a second pass leaves a filled party alone', () => {
+  for (const you of PREMADES) {
+    const w = new World(newTale({ ...you, id: 'you' }));
+    w.join('maren'); w.join('pip'); w.join('ilyrene');
+    w.tale.pack = FINDS.filter(id => id !== 'boots').map(id => ({ id, source: 'Battle' }));
+    const plan = suggest(w.tale, w.party());
+    expect(plan).toHaveLength(4);
+    for (const { hero, items } of plan) {
+      expect(items).toHaveLength(2);
+      for (const item of items) expect(equip(w.tale, hero, item.id)).toBe(true);
+      expect(gear(w.tale, hero).worn.sort()).toEqual(items.map(f => f.id).sort());
+    }
+    expect(validPack(w.tale)).toBe(true);
+    expect(suggest(w.tale, w.party())).toEqual([]);
   }
 });

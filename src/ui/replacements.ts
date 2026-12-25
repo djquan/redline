@@ -15,7 +15,7 @@ const stats = (c: Creature): Record<string, number> => ({
   'Healing potions': c.items['healing-potion'] ?? 0, 'Alchemist’s Fire': c.items['alchemists-fire'] ?? 0,
 });
 
-function changes(t: Tale, hero: Build, equipped: Record<string, string>) {
+export function changes(t: Tale, hero: Build, equipped: Record<string, string>) {
   const from = gear(t, hero), to = gear({ ...t, equipped }, hero);
   const before = stats(from.c), after = stats(to.c);
   const diff = (good: boolean, text: string) => h('span', { class: good ? 'gain' : 'loss' }, text);
@@ -28,7 +28,7 @@ function changes(t: Tale, hero: Build, equipped: Record<string, string>) {
   return parts.length ? h('div', { class: 'gear-changes' }, parts) : null;
 }
 
-function piece(item: Find) {
+export function piece(item: Find) {
   const { name, text } = BOONS[item.id]!;
   return h('div', { class: 'souvenir' }, findArt(item.id), h('div', {}, h('h3', {}, name), h('p', {}, text),
     item.stamp && h('p', { class: 'note' }, stampText(item.stamp))));
