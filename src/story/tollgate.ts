@@ -338,9 +338,16 @@ export const TOLLGATE: Chapter[] = [
           await d.say(null, 'He folds the sheet. The wall behind the altar goes on opening anyway, slowly, like something that has already been paid for.', 'What comes through first is old, and armored, and wants to see your fare.');
           await d.meet(COLLECTORS);
           await battle(d, w, COLLECTORS);
-          await byStairs();
-          if (w.dead('vell')) { await d.say(null, 'Vell is sitting against the altar with his hands open. “Farragut North,” he says, quite clearly, like a man reading the sign out of a window. Then he isn’t reading anything.'); w.did('Osric Vell died at your side.'); }
-          else await d.say(VELL, 'I’ll go on ahead. There’s a place between the stops where one can sit down. You’ll need it.');
+          if (w.dead('vell')) {
+            await byStairs();
+            await d.say(null, 'Vell is sitting against the altar with his hands open. “Farragut North,” he says, quite clearly, like a man reading the sign out of a window. Then he isn’t reading anything.');
+            w.did('Osric Vell died at your side.');
+          } else {
+            await d.crowd([stairs, { ...VELL, at: { x: 11, y: 4 }, facing: stairs.at }]);
+            await d.look({ x: 11, y: 4 }, 0.7);
+            await d.say(VELL, 'I’ll go on ahead. There’s a place between the stops where one can sit down. You’ll need it.');
+            await byStairs();
+          }
           break;
         }
         const shaken = c.id === 'doors';

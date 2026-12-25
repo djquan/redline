@@ -111,3 +111,13 @@ Four journeys brought back eight to twelve items each. Equipping only the lead h
 
 * Tested keeping two existing assignments, leaving a Transfer Slip behind, reloading and checking the gloves in combat. All three pack browser checks passed.
 * With six suggestions at 568 × 320, the old layout gave the confirmation button nearly half the screen. The test now checks the order of the header, scrolling list and button at four sizes.
+
+## Who is still standing there?
+
+When the party fought Vane, the crowd vanished. Hob’s line about three winters had a portrait and no innkeeper. Two phone tests reproduced missing speakers on opposite sides of that fight.
+
+* On M Street, look for Hob and the young man you helped at the gate. Stand with Vane on another run, then turn down each person in turn. Watch who leaves the curb.
+* At Tollgate Bridge, hold the gate. Aldis should be in a wedding shirt. Hessa and Brannoch face each other when they speak. Continue on her first line.
+* At Two Rivers, save Vreka. In the crypt, ask Vell about the train, agree to help and send the three back upstairs. Check that each surviving ally is still there to speak after Continue.
+
+All seven browser checks passed. The story reader also checks the cast before lines and choices on 1,050 routes, including the scenes restored from the journal. Phone calls are labelled as such.

@@ -17,9 +17,9 @@ const CAPTAIN: Required<Speaker> = { name: 'The captain', look: as('maren').look
 const BARD: Required<Speaker> = { name: 'The goblin on the table', look: as('fizzwick').look };
 const ELF: Required<Speaker> = { name: 'The young elf', look: as('ilyrene').look };
 const WIFE: Required<Speaker> = { name: HESSA.name, look: { ...HESSA.look, skin: '#e0a878', features: [] } };
-const VREKA: Speaker = { name: 'Vreka', look: PACK[0]!.look! };
+const VREKA: Required<Speaker> = { name: 'Vreka', look: PACK[0]!.look! };
 const LINNET: Required<Speaker> = { name: 'Linnet', look: { ...DENISE.look, skin: '#f6c9a4', hair: '#c98a3e', cloth: '#35568a', scale: 0.92 } };
-export const ALDIS: Required<Speaker> = { name: 'Aldis Marsh', look: { ...VANE.look, cape: false } };
+export const ALDIS: Required<Speaker> = { name: 'Aldis Marsh', look: { ...VANE.look, cape: false, hair: '#48291e', accent: '#d69a42' } };
 
 const stand = (who: Required<Speaker>, x: number, y: number, facing: Bystander['facing']): Bystander => ({ ...who, at: { x, y }, facing });
 
@@ -67,10 +67,17 @@ const BRIDGE: Stop = {
     await d.meet(RAIDERS);
     await d.say(null, 'They come past you on both sides. A fiddler. Two farmers carrying a third. A bride with her shoes in her hand. Behind them, from one parapet to the other, it’s torches.');
     await skirmish(d, w, RAIDERS, { kind: 'hold', rounds: 4 });
+    const boy: Required<Speaker> = { name: ALDIS.name, look: { ...ALDIS.look, body: 'Rogue', cloth: '#ebe4d3', scale: 0.8 } };
+    const captain = stand(CAPTAIN, 3, 6, { x: 9, y: 6 });
+    await d.crowd([captain, stand(boy, 5, 6, { x: 10, y: 6 })]);
+    await d.look({ x: 5, y: 6 }, 0.62);
     await d.say(null, 'You hold it for about as long as it takes to say so. A boy in a wedding shirt has got as far as the gate and stopped there, looking back for somebody. He’s about thirteen. You put a hand in the middle of his back.');
-    await d.say({ name: ALDIS.name, look: { ...ALDIS.look, body: 'Rogue', cloth: '#ebe4d3', scale: 0.8 } }, 'My brother’s still. Hey. Aren’t you coming?');
+    await d.say(boy, 'My brother’s still. Hey. Aren’t you coming?');
     await d.say(null, 'You push. He goes under the teeth with about a second to spare.');
     w.flag('aldis');
+    await d.crowd([captain, stand(WIFE, 9, 6, { x: 5, y: 6 }),
+      { look: { ...WIFE.look, cloth: '#416c90', scale: 0.57 }, at: { x: 8, y: 7 }, facing: { x: 9, y: 6 } }]);
+    await d.look({ x: 9, y: 6 }, 0.62);
     await goodbye(d, w, maren, bran, knew);
     w.did('You were on the bridge the night it shut.');
   },
@@ -97,9 +104,9 @@ async function heard(d: Director, w: World, told: boolean) {
 async function goodbye(d: Director, w: World, maren: boolean, bran: boolean, knew: boolean) {
   await d.say(null, 'Then there’s a red scarf. It’s going the wrong way, toward the torches, because there’s a little girl sitting down in the middle of the road.');
   if (bran) {
-    await d.say(as('brannoch'), 'Hess.');
-    await d.say(WIFE, 'Bran? What are you doing out here with no coat on? You’ve gone gray. When did you go gray?');
-    await d.say(as('brannoch'), 'It was a long day.');
+    await d.say({ ...as('brannoch'), to: WIFE }, 'Hess.');
+    await d.say({ ...WIFE, to: as('brannoch') }, 'Bran? What are you doing out here with no coat on? You’ve gone gray. When did you go gray?');
+    await d.say({ ...as('brannoch'), to: WIFE }, 'It was a long day.');
     await d.say(null, 'She looks at the gate, and the torches, and him. You can see that she was always the quick one.');
     const love = w.bond('brannoch').heart === 'together';
     const c = await d.choose(WIFE, 'Oh. It’s that, is it. Well, you, then, whoever you are. Quick. Is he eating?', [
@@ -227,13 +234,16 @@ const CREEK: Stop = {
     if (c.id === 'ask') { w.regard('grukka', 1); await d.say(who, 'Hah. Nobody’s ever asked me that at a river.'); }
     await d.say(null, 'She’s already in it up to the knees.');
     await skirmish(d, w, PACK, { kind: 'hold', rounds: 4, guard: 'foe-0' });
-    await d.say(VREKA, 'You took your time.');
-    await d.say(who, 'I was sitting down.');
-    await d.say(VREKA, 'I know. I watched you. You sat there for an hour, talking to yourself about how the river must have got me. I thought, that’s the worst liar in the pack. She’ll never get away with it.');
+    await d.crowd([stand(VREKA, 11, 5, { x: 10, y: 10 })]);
+    await d.look({ x: 11, y: 5 }, 0.66);
+    await d.say({ ...VREKA, to: who }, 'You took your time.');
+    await d.say({ ...who, to: VREKA }, 'I was sitting down.');
+    await d.say({ ...VREKA, to: who }, 'I know. I watched you. You sat there for an hour, talking to yourself about how the river must have got me. I thought, that’s the worst liar in the pack. She’ll never get away with it.');
     await d.say(null, 'Grukka makes a noise. It takes you a moment to work out that it’s laughing, and a moment longer to work out that it isn’t.');
     const way = await d.choose(VREKA, 'So. I’ve one good leg. Which way?', [{ id: 'park', text: 'This side. There’s a city up that hill, and nobody in it has a list.' }, { id: 'home', text: 'Back. Tell them all what the old man did.' }]);
     w.flag(way.id === 'park' ? 'vreka-park' : 'vreka-home'); w.regard('grukka', 3); w.did('Grukka looked.');
     await d.say(VREKA, way.id === 'park' ? 'What’s that? A bench? Just for sitting? Whose is it?' : 'Hah! Yes. I’ll walk in at supper. I’ll sit down in his chair.');
+    await d.crowd([]);
     if (w.has('cause')) await d.say(null, 'Grukka watches her go. Then she looks at you, and she isn’t smiling anymore.');
     await plea(d, w, 'grukka', 'The old man wasn’t cruel. He could count, that’s all. You’ve got a list as well. Is there anybody on it with a bad leg?', 'No. He never answered me, either.');
   },

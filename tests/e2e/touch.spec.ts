@@ -5303,3 +5303,77 @@ test('share spare finds by hero, leave one out, and see the set and stamp after 
   await reach(page, '.end:visible');
   expect(await page.evaluate(() => window.redline.battle!.e.get('brannoch').feats.has('healing-hands'))).toBe(true);
 });
+
+test('Hob and Aldis return to the curb after fighting Vane, even on Continue', async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.setViewportSize({ width: 933, height: 610 });
+  await openStory(page, 'street', tale(['maren', 'brannoch', 'pip'], w => {
+    w.tale.level = 4;
+    w.flag('aldis');
+  }), 7, { lessons: false, challenge: 'easy' });
+  await reach(page, '[data-choice=stop]');
+  await reach(page, '.dialogue:has-text("parked car") .next');
+  await page.locator('.end:visible').waitFor({ timeout: 30_000 });
+  await playFight(page);
+  await reach(page, '.dialogue:has-text("bottle of water") .next');
+  const speaker = page.locator('.speaker-name');
+  await expect(page.locator('.dialogue')).toContainText('three winters');
+  await expect(speaker).toHaveText('Hob Arden');
+  await reach(page, '.dialogue:has-text("forgotten it") .next');
+  await expect(speaker).toHaveText('Aldis Marsh');
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(speaker).toHaveText('Aldis Marsh', { timeout: 20_000 });
+  await expect(page.locator('.dialogue')).toContainText('under the gate');
+});
+
+test('the three people on the curb can answer the party face to face', async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.setViewportSize({ width: 933, height: 610 });
+  await openStory(page, 'street', tale(['maren', 'brannoch', 'pip'], w => {
+    w.tale.level = 4;
+    w.flag('cause');
+  }), 7, { lessons: false, challenge: 'easy' });
+  await reach(page, '[data-choice=help]');
+  await reach(page, '.dialogue:has-text("worse if they talk") .next');
+  await page.locator('.end:visible').waitFor({ timeout: 30_000 });
+  await playFight(page);
+  await reach(page, '[data-choice=all]');
+  for (const name of ['Aldis Marsh', 'Carol Whitlock', 'The woman with the girl']) {
+    await page.locator('.dialogue .next').tap();
+    await expect(page.locator('.speaker-name')).toHaveText(name);
+    await page.locator('[data-choice=no]').tap();
+  }
+});
+
+for (const place of ['bridge', 'creek', 'crypt'] as const) {
+  test(`a friend still stands where they speak after the ${place} fight and a reload`, async ({ page }) => {
+    test.setTimeout(180_000);
+    await page.setViewportSize({ width: 933, height: 610 });
+    await openStory(page, place === 'crypt' ? 'crypt' : 'local', tale(['maren', 'brannoch', 'grukka'], w => {
+      w.tale.level = 4;
+    }), 7, { lessons: false, challenge: 'easy' });
+    const route = {
+      bridge: ['bridge', 'out'],
+      creek: ['creek', 'go'],
+      crypt: ['ask', 'help', 'not'],
+    };
+    for (const id of route[place]) await reach(page, `[data-choice=${id}]`);
+    const before = { bridge: 'from one parapet', creek: 'up to the knees', crypt: 'see your fare' };
+    await reach(page, `.dialogue:has-text("${before[place]}") .next`);
+    await page.locator('.end:visible').waitFor({ timeout: 30_000 });
+    await playFight(page);
+    const speaker = page.locator('.speaker-name');
+    if (place === 'bridge') {
+      await reach(page, '.dialogue:has-text("wedding shirt") .next');
+      await expect(speaker).toHaveText('Aldis Marsh');
+      await reach(page, '.dialogue:has-text("Hess.") .next');
+    }
+    const who = { bridge: 'Hessa Emberhand', creek: 'Vreka', crypt: 'The Conductor' };
+    await expect(speaker).toHaveText(who[place]);
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+    await expect(speaker).toHaveText(who[place], { timeout: 20_000 });
+    await expect(speaker).toBeInViewport();
+  });
+}

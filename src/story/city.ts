@@ -15,6 +15,7 @@ const LAST_CAR: Cast[] = [{ id: 'ruffian-foe', name: RAY.name, look: RAY.look, g
 /** One more answers each time the bell rings. */
 const ANSWERING: Cast[] = [{ id: 'wight', name: KEEPER.name, hp: 35, at: { x: 10, y: 8 }, holding: { main: 'toll-keys', off: 'toll-book' } }, { id: 'skeleton-guard' }, { id: 'skeleton-guard', round: 2 }, { id: 'skeleton-guard', round: 3 }];
 const WARDENS: Cast[] = [{ id: 'archer-sentry', name: VANE.name, look: VANE.look, hp: 19 }, { id: 'cultist', name: 'Warden Coyle', hp: 16, look: { ...VANE.look, cape: false } }, { id: 'cultist', name: 'Warden Tam', hp: 12, look: { ...VANE.look, cape: false, skin: '#e0a878' } }];
+const archer = { ...ALDIS, at: { x: 12, y: 5 }, facing: { x: 10, y: 7 } };
 const WATCH: Cast[] = [{ id: 'ruffian-foe', name: 'Neighborhood watch captain' }, { id: 'archer-sentry', name: VANE.name, look: VANE.look, guest: true }, { id: 'bandit' }, { id: 'cultist', name: 'A man with a golf club', look: RAY.look }];
 
 export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
@@ -196,9 +197,10 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
     async play(d, w) {
       await d.scene('georgetown', 'dusk');
       const nettle = w.has('goblin-friends') && !w.dead('nettle');
+      const hob = { ...HOB, at: { x: 10, y: 8 }, facing: { x: 10, y: 2 } };
+      const carol = { ...CAROL, at: { x: 11, y: 4 }, facing: { x: 10, y: 10 } };
       await d.crowd([
-        { ...HOB, at: { x: 10, y: 8 }, facing: { x: 10, y: 2 } },
-        { ...CAROL, at: { x: 11, y: 4 }, facing: { x: 10, y: 10 } },
+        hob, carol, ...(w.has('aldis') ? [archer] : []),
         ...(nettle ? [{ ...NETTLE, at: { x: 9, y: 9 }, facing: { x: 6, y: 7 } }] : []),
         ...crowd(8, [3, 10, 9, 3], { x: 8, y: 6 }), ...crowd(9, [9, 1, 9, 3], { x: 9, y: 8 }),
       ]);
@@ -264,6 +266,7 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
         await d.say(VANE, 'Don’t let them talk. It’s worse if they talk.');
         await battle(d, w, WATCH, { kind: 'leader', id: 'foe-0' });
         w.flag('street-blood'); w.did('You fought beside Vane on M Street, to fill the train.');
+        await d.crowd([carol, archer]);
         await d.say(null, 'The sign is lying in the road. Its owner is sitting on the curb behind it, unhurt, with her hands in her lap. There are others in the doorways. They’ve stopped running. There’s nowhere they haven’t tried.');
         if (!w.full) {
           const left = w.seats - 1, more = await d.choose(VOICE, `${w.seats} empty seats. One is held.`, [
@@ -277,6 +280,8 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
         await d.say(null, 'Somebody’s first arrow goes through the tank of a parked car. What runs out of it finds its way downhill, across the street, between you and them.');
         await battle(d, w, c.passed ? WARDENS.slice(0, -1) : WARDENS, { kind: 'leader', id: 'foe-0' }, 'oil');
         w.bury('vane'); w.judged({ maren: 1, pip: 1, grukka: 1 }); w.did('You killed Warden Vane on M Street, and the street lived.');
+        await d.crowd([hob, { ...carol, at: { x: 11, y: 6 } }, archer]);
+        await d.look({ x: 11, y: 6 }, 0.72);
         await d.say(null, 'The last of the Wardens puts his bow down in the road, and then doesn’t seem to know what his hands are for. A woman in a quilted vest crosses the street and gives him a bottle of water.');
         await d.say(HOB, 'She pulled this town through three winters. I want somebody to know that. I’m not saying it changes it.');
       }
@@ -312,18 +317,31 @@ async function persuade(d: Director, w: World, how: string): Promise<boolean> {
 
 /** The last seats on M Street. You ask the first few to their faces. */
 async function byName(d: Director, w: World) {
-  const ASKED: { who: Speaker; before: string; line: string; yes: string; then: string; no: string }[] = [
+  const mother: Required<Speaker> = { name: 'The woman with the girl', look: { ...DENISE.look, cloth: '#7a4d8f' } };
+  const ASKED: { who: Required<Speaker>; before: string; line: string; yes: string; then: string; no: string }[] = [
     { who: ALDIS, before: w.has('aldis') ? 'He’s eighteen or so, and he’s put his bow in the gutter. He looks up, and he knows you.' : 'He’s young, and he’s put his bow in the gutter.', line: w.has('aldis') ? 'You put me under the gate. I’ve thought about your face for five years. I thought, whoever that was, they wanted me to have the rest of it.' : 'Aldis Marsh. I let go first. Before she said. I’d like somebody to write that down.', yes: '“Aldis Marsh.” Say it back to him, and do it.', then: w.has('aldis') ? 'He doesn’t shut his eyes. “Was it for this?” he says. You don’t know. You’ll never know.' : 'He nods when you say it, as if you’d spelled it right.', no: 'Leave him with it.' },
     { who: CAROL, before: 'She has put the sign across her knees, face up, so you can read it.', line: 'I’m seventy-eight, and I’ve had the letter from the hospital. So ask me properly.', yes: 'Ask her properly.', then: 'She thinks about it for exactly as long as it deserves. “Whitlock with an H,” she says. “I was never once late with anything.”', no: '“No, ma’am. Go inside.”' },
-    { who: { name: 'The woman with the girl', look: { ...DENISE.look, cloth: '#7a4d8f' } }, before: 'The girl with the rake is behind her, held there by one hand. She talks quietly, so the girl won’t hear.', line: 'Rosa. My sister’s coming for her at six. Can it wait until six?', yes: 'Wait until six.', then: 'You sit on the curb and wait with them. The girl shows you how the rake works. The sister is early.', no: 'Take the girl’s hand, and put it in hers, and walk away from both of them.' },
+    { who: mother, before: 'The girl with the rake is behind her, held there by one hand. She talks quietly, so the girl won’t hear.', line: 'Rosa. My sister’s coming for her at six. Can it wait until six?', yes: 'Wait until six.', then: 'You sit on the curb and wait with them. The girl shows you how the rake works. The sister is early.', no: 'Take the girl’s hand, and put it in hers, and walk away from both of them.' },
   ];
   let spared = 0, asked = false;
+  await d.look({ x: 11, y: 4 }, 0.74);
+  const facing = { x: 9, y: 7 };
+  const family = [
+    { ...mother, at: { x: 10, y: 4 }, facing },
+    { look: { ...mother.look, scale: 0.63, cloth: '#bc8532' }, at: { x: 10, y: 3 }, facing },
+  ];
   for (const x of ASKED) {
     if (w.seats - 1 - spared <= 0) break;
+    await d.crowd([
+      ...(x.who === ALDIS ? [archer] : []),
+      ...(x.who !== mother ? [{ ...CAROL, at: { x: 11, y: 4 }, facing }] : []),
+      ...family,
+    ]);
     await d.say(null, x.before);
     const c = await d.choose(x.who, x.line, [{ id: 'yes', text: x.yes, tone: 'blood' }, { id: 'no', text: x.no }]);
     if (c.id === 'yes') { if (x.who === ALDIS) w.flag('aldis-dead'); asked = true; w.board(1); await d.say(null, x.then); } else spared++;
   }
+  await d.crowd([]);
   const rest = w.seats - 1 - spared;
   if (rest > 0) { asked = true; w.board(rest); await d.say(null, 'It takes until after dark. You ask each of them, and you say it back, and you don’t hurry.'); }
   if (asked) { w.flag('street-names'); w.did('You learned their names before you did it.'); await d.say(null, 'Nobody will ever tell you that it was right. The voice reads the names out after you, every one, and gets them all correct.'); }

@@ -5,7 +5,8 @@ import type { Goal } from '../../src/rules/encounter';
 import type { Cast } from '../../src/rules/monster';
 import { MONSTERS } from '../../src/rules/data/monsters';
 import { PREMADES, randomBuild } from '../../src/rules/premades';
-import type { Choice, Director } from '../../src/story/director';
+import type { Hotspot } from '../../src/game/explore';
+import type { Bystander, Choice, Director } from '../../src/story/director';
 import { type Entry, journaled } from '../../src/story/journal';
 import { STORY } from '../../src/story/story';
 import { MATES, type Mate, World, buildOf, newTale } from '../../src/story/world';
@@ -28,18 +29,24 @@ export async function read(seed: number, o: { letter?: Parameters<typeof newTale
   let tale = newTale(randomBuild('you', roll, o.cls ? { cls: o.cls } : {}), o.letter);
   for (const chapter of STORY) {
     let world = new World(tale), met: Cast[] = [], scene = '', time: TimeOfDay = 'night';
+    let bystanders: Bystander[] = [], markers: Hotspot[] = [];
     const log: Entry[] = [], start = structuredClone(tale);
     const wrong = (what: string) => problems.push(`${chapter.id}: ${what}`);
     const clean = (l: string) => { if (!l.trim() || /undefined|\[object|NaN|null/.test(l)) wrong(l); };
     const beat = () => { if (o.quit && quits.next() < o.quit) throw new Left(); };
     const speaks = (who: Parameters<Director['say']>[0]) => {
       const m = who && NAMES.get(who.name);
+      if (!m && who?.look && who.name !== world.you.name && !who.name.endsWith(' · on the phone')) {
+        const present = [...met, ...bystanders].some(p => p.name === who.name || p.look === who.look)
+          || markers.some(p => p.look === who.look);
+        if (!present) wrong(`${who.name} has a portrait but no one in ${scene} to speak the line`);
+      }
       if (!m || who.look?.features.includes('glow')) return;
       const { standing } = world.bond(m);
       if (standing === 'dead' || standing === 'gone') wrong(`${who.name} speaks while ${standing}`);
       if (standing === 'camp' && scene !== 'siding' && scene !== 'tavern') wrong(`${who.name} speaks from camp`);
     };
-    const enter = (id: string, t?: TimeOfDay) => { scene = id; time = t ?? SCENES[id]!.times[0]!; met = []; if (!SCENES[id]!.times.includes(time)) wrong(`${id} has no ${time}`); };
+    const enter = (id: string, t?: TimeOfDay) => { bystanders = []; markers = []; scene = id; time = t ?? SCENES[id]!.times[0]!; met = []; if (!SCENES[id]!.times.includes(time)) wrong(`${id} has no ${time}`); };
     const director: Director = {
       scene: async (id, t) => { beat(); enter(id, t); },
       say: async (who, ...said) => { beat(); speaks(who); said.forEach(clean); lines.push(...said); world.hear().forEach(clean); },
@@ -51,6 +58,7 @@ export async function read(seed: number, o: { letter?: Parameters<typeof newTale
       },
       roam: async (spots) => {
         beat();
+        markers = spots;
         const grid = buildGrid(SCENES[scene]!), near = (s: { x: number; y: number }) => grid.cells.some((_, i) => { const p = { x: i % grid.w, y: Math.floor(i / grid.w) }; return grid.open(p) && Math.max(Math.abs(p.x - s.x), Math.abs(p.y - s.y)) <= 1; });
         for (const s of spots) { if (!near(s.at)) wrong(`nobody can reach ${s.label}`); if (s.look && !grid.open(s.at)) wrong(`${s.label} is standing in something`); }
         const open = spots.filter((s) => !s.done);
@@ -82,7 +90,7 @@ export async function read(seed: number, o: { letter?: Parameters<typeof newTale
         if (!prop || !['chest', 'chest-gold', 'bell-trunk'].includes(prop.prop)) wrong('no lid here');
       },
       ferry: async n => { if (scene !== 'mall' || (n !== null && (n < 0 || n > 3))) wrong('invalid crossing'); },
-      look: async () => {}, openExit: async () => { if (scene !== 'ruin' && scene !== 'metro' && scene !== 'crypt' && scene !== 'carriage' && scene !== 'lecture') wrong('no exit here'); }, signals: async () => { if (scene !== 'yard') wrong('no signals here'); }, departures: async () => { if (scene !== 'siding' && scene !== 'georgetown') wrong('no pylon here'); }, crowd: async () => {}, gather: async () => {}, meet: async (foes) => { met = foes; },
+      look: async () => {}, openExit: async () => { if (scene !== 'ruin' && scene !== 'metro' && scene !== 'crypt' && scene !== 'carriage' && scene !== 'lecture') wrong('no exit here'); }, signals: async () => { if (scene !== 'yard') wrong('no signals here'); }, departures: async () => { if (scene !== 'siding' && scene !== 'georgetown') wrong('no pylon here'); }, crowd: async people => { bystanders = people; }, gather: async () => {}, meet: async (foes) => { met = foes; },
       fight: async (foes, goal, twist) => {
         beat();
         if (foes.some((f) => !met.some((m) => m.name === f.name && m.id === f.id)) && !foes.some((f) => f.build)) wrong(`${scene} fights someone nobody saw`);
@@ -90,7 +98,8 @@ export async function read(seed: number, o: { letter?: Parameters<typeof newTale
         const guests = foes.flatMap((f, i) => (f.guest ? [i] : []));
         if (foes[0]!.guest && goal?.kind === 'leader') wrong('the leader is a friend');
         if (goal?.kind === 'hold' && goal.guard && !guests.includes(Number(goal.guard.slice(4)))) wrong('nobody to guard');
-        fights.push({ chapter: chapter.id, scene, time, foes, goal, twist, level: world.tale.level }); met = [];
+        fights.push({ chapter: chapter.id, scene, time, foes, goal, twist, level: world.tale.level });
+        met = []; bystanders = []; markers = [];
         const fallen = foes.filter((f, i) => (goal?.kind === 'leader' && i === 0) || (!(goal?.kind === 'hold' && goal.guard === `foe-${i}`) && roll() < (f.guest ? 0.4 : 0.8)));
         return { falls: Math.floor(roll() * 3), defeated: fallen.filter(f => !f.guest).length, fallen: fallen.flatMap((f) => f.name ?? f.build?.name ?? []), living: fallen.filter((f) => f.build || (MONSTERS[f.id]!.traits.includes('humanoid') && !MONSTERS[f.id]!.traits.includes('undead'))).length };
       },
@@ -99,7 +108,7 @@ export async function read(seed: number, o: { letter?: Parameters<typeof newTale
     };
     for (;;) {
       try {
-        await chapter.play(journaled(director, log, { hero: () => toCreature(world.you), spots: () => [], restore: async (s) => { enter(s.id, s.time); if (s.foes) met = s.foes; world.hear(); }, wrote: () => {} }), world);
+        await chapter.play(journaled(director, log, { hero: () => toCreature(world.you), spots: () => [], restore: async (s) => { enter(s.id, s.time); met = s.foes ?? []; bystanders = s.crowd ?? []; markers = s.spots ?? []; world.hear(); }, wrote: () => {} }), world);
         break;
       } catch (e) {
         if (!(e instanceof Left)) throw e;
