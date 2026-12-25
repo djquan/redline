@@ -100,3 +100,7 @@ The watch whistle is a long way from M Street. At Thornwood, try searching for "
 ## Getting to a ticket
 
 On a 1280 × 720 screen at Union Station, Rosa, the job pay and the retirement card filled the screen before the first ticket. The shortcuts now take the player from the platform to the tickets and riders and back. They also reach the logbook before boarding. Taking a look leaves the train, find and reward decisions alone. The ticket count includes Platform Zero. At 344 pixels wide, check the full health bars and single-row menu as well.
+
+## Asking for another minute in Studio B
+
+A returning hero kept asking Lou for more time. After hearing the caller and reading the case, only the microphone remained. The old screen reproduced this with one marker where the test expected three. Reopening the room now restores the phone and case, while the two clues stay learned. Reload, check only the phone, then go on air. The answer should still be available. All six Studio B browser cases and 28 story cases passed.

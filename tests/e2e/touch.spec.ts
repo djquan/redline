@@ -2443,6 +2443,14 @@ test.describe('Below the Dial', () => {
     await tapThrough(page, '.marker:has-text("Dispatch case")');
     await expect(page.locator('.dialogue')).toContainText('take the steps');
     await tapThrough(page, '.marker:has-text("Open microphone")');
+    await page.locator('[data-choice=listen]').tap();
+    await expect(page.locator('.marker')).toHaveCount(3);
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+    await expect(page.locator('.marker:has-text("Dispatch case")')).toBeVisible();
+    await tapThrough(page, '.marker:has-text("Blue telephone")');
+    await expect(page.locator('.dialogue')).toContainText('Two short flashes');
+    await tapThrough(page, '.marker:has-text("Open microphone")');
     await page.locator('[data-choice=match]').tap();
     await page.reload();
     await page.getByRole('button', { name: /^Continue/ }).tap();

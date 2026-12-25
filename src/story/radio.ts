@@ -179,15 +179,19 @@ export async function studio(d: Director, w: World) {
     }
     const answer = await d.choose(LOU, 'I can put you through in private. On air, the dead come looking for the sound. Give me the answer from the phone and the case, or keep them off me while I read.', [
       { id: 'private', text: 'Put me through to the caller alone.', why: 'Keep Lou’s earpiece. +2 initiative, +1 Will' },
-      ...only(seen.size === 2, { id: 'match', text: 'I’ve got both halves. Let’s go on the air.', why: 'Solve the caller’s problem. Lou will help at the doors' }),
+      ...only(w.has('radio-heard') && w.has('radio-read'), { id: 'match', text: 'I’ve got both halves. Let’s go on the air.', why: 'Solve the caller’s problem. Lou will help at the doors' }),
       { id: 'defend', text: 'Read it. We’ll hold the studio.', why: 'Survive three rounds. Lou will help at the doors' },
       { id: 'listen', text: 'Give me another minute with the phone and the case.' },
     ]);
-    if (answer.id === 'listen') continue;
+    if (answer.id === 'listen') {
+      // Reopen both props without forgetting what the party already knows.
+      seen.clear();
+      continue;
+    }
     if (answer.id === 'private') {
       await d.showObject('on-air', false);
       await d.look({ x: 9, y: 0.5 }, 0.95);
-      if (!seen.has('receiver')) await d.say(caller, call.request);
+      if (!w.has('radio-heard')) await d.say(caller, call.request);
       await d.say(null, `The sign changes to PRIVATE. Lou slides the open case toward you. Between you, you work out the answer and whisper it down the line. “${call.answer}”`);
       await d.say(caller, call.private);
       await d.say(LOU, 'Keep the brass earpiece. You’ll hear trouble coming a second or two before the rest of us.');
