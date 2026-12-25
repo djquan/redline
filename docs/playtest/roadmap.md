@@ -18,3 +18,12 @@ Nine targeted browser cases passed on the opening, the crypt and M Street, inclu
 The title buttons become active before the 3D background finishes loading. Both attempts to resume immediately reproduced a stray caster at the tavern. The title now checks whether its own scene finished before adding the menu party. Four repetitions each of fast Continue, the tavern letter, the farewell and the train rescue passed with the fix.
 
 The first local browser pass stopped at 326 of 341 cases. Its one failed assertion expected the old tavern guest list. The updated guest list now includes Tern. All 15 remaining cases passed separately. On GitHub one of six browser jobs exceeded 45 minutes. Splitting the same 342 cases, including the new regression check, into nine jobs reduced the largest group from about 525 to 335 seconds of summed local test durations. The nine test lists covered the full suite exactly once. GitHub timings will differ.
+
+## A place by the fire
+
+* Speak to someone at the Siding. If both cooks are there, the fire offers a recipe. Each of the three pairs has its own conversation. You can start on either of the first two nights.
+* Save during the exchange. Both cooks should be beside the fire when you return, even if they usually stay in camp. The pan should have bread on it when Ilyrene and Fizzwick cook. The others use the pot.
+* Leave one of the cooks behind permanently. The remaining cook should notice the empty place. Nobody who left should speak. Look at the recipe in the Story tab before and after the second conversation.
+* On the last night, share the food or save a plate. Marcus only becomes an option once you know who sent the message. Follow the parcel to the platform or the last car and check the pack again.
+
+The first pictures had Ilyrene standing beside the taxi while she cooked. A browser check reproduced that placement. The cooks now walk to the fire and back, and a reload keeps them beside the right pan. All six targeted cases passed, including the crowded camp with eleven labels at five screen sizes. The rules suite passed 1,009 checks.

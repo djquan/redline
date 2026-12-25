@@ -66,9 +66,52 @@ function bellTrunk() {
   return g;
 }
 
+function supperPot() {
+  const pot = new THREE.Group();
+  pot.name = 'supper-pot';
+  pot.visible = false;
+  const iron = mat('#372f37'), enamel = mat('#396365'), lip = mat('#f6c785');
+  for (const x of [-0.87, 0.87]) {
+    const upright = box(pot, 0.08, 3.12, 0.08, x, 0, 0, iron);
+    upright.rotation.z = x * 0.12;
+    box(pot, 0.28, 0.12, 0.18, 0.8 * x, 2, 0, iron);
+  }
+  box(pot, 1.78, 0.11, 0.12, 0, 3.02, 0, iron);
+  box(pot, 0.07, 0.27, 0.08, 0, 2.79, 0, iron);
+  const handle = new THREE.Mesh(new THREE.TorusGeometry(0.72, 0.035, 6, 10, Math.PI), iron);
+  handle.position.y = 2.1;
+  pot.add(handle);
+  cyl(pot, 0.68, 0.36, 0.25, 0, 1.55, 0, iron);
+  cyl(pot, 0.67, 0.68, 0.4, 0, 1.8, 0, enamel);
+  cyl(pot, 0.69, 0.69, 0.06, 0, 2.2, 0, lip);
+  cyl(pot, 0.62, 0.62, 0.03, 0, 2.24, 0, mat('#9e4321'));
+  for (const [x, z] of [[0.32, 0.18], [-0.19, -0.33], [-0.28, 0.19]] as const) {
+    cyl(pot, 0.11, 0.17, 0.09, x, 2.25, z, lip, 8);
+  }
+  return batchSolids(pot);
+}
+
+function breadPan() {
+  const pan = new THREE.Group();
+  pan.name = 'bread-pan';
+  pan.visible = false;
+  const iron = mat('#2e2933'), crust = mat('#c47929'), top = mat('#ffd990');
+  for (const x of [-0.55, 0.55]) for (const z of [-0.46, 0.46]) {
+    box(pan, 0.12, 1.67, 0.12, x, 0, z, iron);
+  }
+  cyl(pan, 0.88, 0.8, 0.16, 0, 1.65, 0, iron);
+  box(pan, 0.88, 0.09, 0.16, 1.23, 1.72, 0, iron);
+  box(pan, 0.45, 0.13, 0.19, 1.5, 1.7, 0, mat('#71412e'));
+  cyl(pan, 0.68, 0.74, 0.16, 0, 1.81, 0, crust);
+  cyl(pan, 0.57, 0.68, 0.1, 0, 1.97, 0, top);
+  for (const z of [-0.27, 0, 0.27]) box(pan, z ? 0.56 : 0.89, 0.012, 0.08, 0, 2.07, z, crust);
+  return batchSolids(pan);
+}
+
 function brazier() {
   const g = new THREE.Group();
   g.name = 'camp-brazier';
+  g.add(supperPot(), breadPan());
   const iron = mat('#302931'), rim = mat('#995636'), bark = mat('#48221b');
   for (const x of [-0.38, 0.38]) for (const z of [-0.38, 0.38]) {
     const leg = box(g, 0.12, 0.44, 0.12, x, 0, z, iron);

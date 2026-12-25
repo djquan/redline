@@ -1,0 +1,33 @@
+import { expect, test } from 'vitest';
+import { PREMADES } from '../../src/rules/premades';
+import { World, newTale } from '../../src/story/world';
+import { supperLabel } from '../../src/story/supper';
+import { RECIPES } from '../../src/story/recipes';
+import { storyItems } from '../../src/story/pack';
+
+for (const r of RECIPES) test(r.name + ' needs both cooks to start and survives losing either of them', () => {
+  const w = new World(newTale({ ...PREMADES[0]!, id: 'you' }));
+  const [a, b] = r.cooks, talked = new Set<string>([a]);
+  w.join(a);
+  expect(supperLabel(w, 0, talked)).toBeUndefined();
+  w.join(b);
+  expect(supperLabel(w, 0, new Set())).toBeUndefined();
+  expect(supperLabel(w, 0, talked)).toBe('Cook together');
+  expect(supperLabel(w, 2, talked)).toBeUndefined();
+  w.flag('cooked-' + r.id);
+  w.part(a, 'dead');
+  expect(supperLabel(w, 1, new Set())).toBe('Tend the pot');
+  expect(storyItems(w.tale)[0]!.text).not.toContain(r.lesson);
+  w.flag('supper-lesson');
+  w.part(b, 'gone');
+  expect(supperLabel(w, 2, new Set())).toBe('The last helping');
+  expect(supperLabel(w, 2, new Set(['supper']))).toBeUndefined();
+  expect(storyItems(w.tale)[0]!.text).toContain(r.lesson);
+  w.flag('supper-packed');
+  expect(supperLabel(w, 2, new Set())).toBeUndefined();
+  expect(storyItems(w.tale)[1]!.name).toBe('A plate for Denise');
+  w.flag('supper-marcus');
+  expect(storyItems(w.tale)[1]!.name).toBe('A plate for Marcus');
+  w.flag('supper-served');
+  expect(storyItems(w.tale).map(x => x.name)).toEqual([r.name]);
+});

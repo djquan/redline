@@ -789,6 +789,10 @@ export class App {
           this.figures.set(s.id, { at: s.at, look: s.look });
         }
         if (crowd) await d.crowd(crowd);
+        for (const [who, pos] of moved ?? []) {
+          const visitor = this.figures.get(who);
+          if (visitor) { visitor.at = pos; this.stage.place(who, pos); }
+        }
         if (at) this.stage.lookAtUnit(this.heroes[0]!.id);
         if (foes) await d.meet(foes);
       }),
@@ -885,11 +889,14 @@ export class App {
         return id;
       },
       walk: async (who, through) => {
-        const lead = this.heroes.find(c => c.id === who);
+        const hero = this.heroes.find(c => c.id === who);
+        const visitor = this.figures.get(who);
+        const lead = hero ?? (visitor && { id: who, pos: visitor.at });
         if (!lead) return;
-        const others = [...this.met, ...[...this.figures.values()].map(f => ({ pos: f.at }))];
+        const others = [...this.met, ...[...this.figures.values()].filter(f => f !== visitor).map(f => ({ pos: f.at }))];
         const walkers = [lead, ...this.heroes.filter(c => c !== lead)];
-        await orLeave(new Explore(this.stage, buildGrid(this.scene), walkers, others).follow(through));
+        await orLeave(new Explore(this.stage, buildGrid(this.scene), walkers, others).follow(through, !!hero));
+        if (visitor) visitor.at = lead.pos;
       },
       showObject: async (item, visible, animate = true) => {
         if (animate && item === 'train-cars') {

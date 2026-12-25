@@ -4,6 +4,8 @@ import { BOONS } from '../rules/boons';
 import { toCreature } from '../rules/character';
 import type { Hotspot } from '../game/explore';
 import type { Chapter, Director } from './director';
+import { recipeFor } from './recipes';
+import { availableRecipes, COOKS, FIRE, setSupper, supper, supperLabel } from './supper';
 import { lastFare } from './meter';
 import { FIRESIDE, lastNight } from './fireside';
 import { passedOver, ready } from './hearts';
@@ -140,8 +142,11 @@ async function camp(d: Director, w: World, night: 0 | 1 | 2, title: string, late
   const talked = new Set<string>();
   for (;;) {
     const label = !talked.has('trunk') && trunkLabel(w, night);
+    const pot = supperLabel(w, night, talked);
+    if (pot) await setSupper(d, w, true);
     const spot = await d.roam([
       ...(label ? [{ id: 'trunk', label, at: TRUNK }] : []),
+      ...(pot ? [{ id: 'supper', label: pot, at: FIRE, footprint: [FIRE, ...COOKS], height: 3.1 }] : []),
       ...w.mates.map((m) => ({ id: m, label: firstName(m), look: as(m).look, ...SPOTS[m], done: talked.has(m) })),
       ...(w.has('vell-spared') && !w.dead('vell') ? [{ id: 'vell', done: talked.has('vell'), label: 'Osric Vell', at: { x: 17, y: 11 }, look: VELL.look, facing: { x: 9, y: 7 } }] : []),
       ...(w.has(`taxi-${night}`) || talked.has('taxi') ? [] : [{ id: 'taxi', label: 'The horseless carriage', at: { x: 17, y: 6 } }]), { id: 'rest', label: 'Lie down', purpose: 'exit', at: { x: 2, y: 8 } },
@@ -154,7 +159,11 @@ async function camp(d: Director, w: World, night: 0 | 1 | 2, title: string, late
       continue;
     }
     talked.add(spot);
-    if (spot === 'trunk') await trunk(d, w, night);
+    if (spot === 'supper') {
+      await supper(d, w, night);
+      for (const m of recipeFor(w.tale)?.cooks ?? []) if (w.ours(m)) await d.walk(m, [SPOTS[m].at]);
+      await d.look({ x: 9.5, y: 7.5 }, 0.83);
+    } else if (spot === 'trunk') await trunk(d, w, night);
     else if (spot === 'taxi') await taxi(d, w, night);
     else if (spot === 'vell') await vell(d, w, night);
     else {
@@ -195,15 +204,17 @@ async function away(d: Director, w: World, lastNight: boolean) {
     : 'Two notes, just like the doors in the crypt. The brown post has a name on it now. Farragut North.');
 }
 
-function campLead(_: World, scene: string, exploring: boolean) {
+const campLead = (night: number) => (w: World, scene: string, exploring: boolean) => {
   if (!exploring) return '';
   if (scene === 'studio') return 'Go to the microphone to answer the caller. You can check the phone and case as often as you like.';
+  if (night < 2 && !recipeFor(w.tale) && !w.has('skip-pot-' + night) && availableRecipes(w).length) return 'Talk to a companion, then check the fire to cook together. You can also visit the taxi and your trunk before you lie down.';
+  if (night === 2 && recipeFor(w.tale) && !w.has('supper-packed') && !w.has('supper-shared')) return 'There’s one helping left by the fire. Decide who should have it before you lie down.';
   return 'Talk to your companions, check your trunk or visit the taxi. Lie down when you’re ready to leave camp.';
-}
+};
 
 export const SIDING: Record<'first' | 'second' | 'third', Chapter> = {
   first: {
-    id: 'siding', title: 'The Siding', place: 'Between stops', lead: campLead,
+    id: 'siding', title: 'The Siding', place: 'Between stops', lead: campLead(0),
     async play(d, w) {
       const late = (['maren', 'brannoch', 'grukka', 'pip'] as const).filter((m) => w.bond(m).standing === 'unmet');
       for (const m of late) w.bond(m).standing = 'camp';
@@ -214,7 +225,7 @@ export const SIDING: Record<'first' | 'second' | 'third', Chapter> = {
     },
   },
   second: {
-    id: 'siding-2', title: 'What You Are', place: 'Between stops', lead: campLead,
+    id: 'siding-2', title: 'What You Are', place: 'Between stops', lead: campLead(1),
     async play(d, w) {
       await camp(d, w, 1, 'The fire’s still going. It burns the same three logs. You’ve been told tonight that you’re dead, and everybody is being very careful about where they put their cups down.');
       w.grow(await d.grow());
@@ -225,7 +236,7 @@ export const SIDING: Record<'first' | 'second' | 'third', Chapter> = {
     },
   },
   third: {
-    id: 'siding-3', title: 'The Last Night', place: 'Between stops', lead: campLead,
+    id: 'siding-3', title: 'The Last Night', place: 'Between stops', lead: campLead(2),
     async play(d, w) {
       await camp(d, w, 2, 'It’s the same fire. There are fewer trees than there were, and more platform.');
       for (const m of w.mates.filter((x) => w.trusts(x))) w.find(m, KEEPSAKES[m], BOONS[KEEPSAKES[m]]!.name);

@@ -1,3 +1,4 @@
+import { recipeFor } from './recipes';
 import { activeSets } from '../rules/sets';
 import { BOONS, FINDS } from '../rules/boons';
 import { toCreature, type Build } from '../rules/character';
@@ -16,6 +17,12 @@ export const carriesBadge = (t: Tale) => !t.flags.includes('motorman-badge') &&
 export function storyItems(tale: Tale) {
   const has = (key: string) => tale.flags.includes(key);
   const items: { icon: string; name: string; text: string }[] = [];
+  const recipe = recipeFor(tale);
+  if (recipe) {
+    const note = has('supper-lesson') ? recipe.lesson : 'Leave space for improvements. Check the pot at your next camp.';
+    items.push({ icon: 'recipe', name: recipe.name, text: has('supper-shared') ? note + ' You shared the last helping by the fire.' : note });
+    if (has('supper-packed') && !has('supper-served')) items.push({ icon: 'supper', name: 'A plate for ' + (has('supper-marcus') ? 'Marcus' : 'Denise'), text: 'Wrapped in cloth. “Still warm.”' });
+  }
   if (has('watch-whistle') && !has('watch-returned')) items.push({ icon: 'watch', name: 'Coyle’s watch whistle', text: 'Two knocks and a scrape. Tern asked you to give this to the other Warden Coyle, the one who stayed behind.' });
   if (has('red-collar')) items.push({ icon: 'collar', name: 'Red collar', text: 'BISCUIT. “If lost, find Milo. Reward.” You found it on a bench at Farragut North.' });
   if (has('biscuit-print')) items.push({ icon: 'paw', name: 'Paw print', text: 'One paw in purple ink on a station receipt. Milo has signed as a witness.' });

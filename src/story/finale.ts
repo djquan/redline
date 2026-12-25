@@ -1,3 +1,4 @@
+import { serveDenise, serveMarcus } from './supper';
 import { bellStreet } from './bell-street';
 import { LOU, postscript } from './radio';
 import type { Cast } from '../rules/monster';
@@ -50,6 +51,7 @@ export const LAST_TRAIN: Chapter = {
     if (w.has('red-collar')) await biscuit(d, w);
     await d.say(DENISE, `I heard about M Street. It was on the radio. ${w.has('street-names') ? 'They said there was somebody walking around asking people their names.' : w.has('stood-aside') ? 'They said somebody just stood there. I keep hoping they meant somebody else.' : w.has('street-blood') ? 'They said there were two of them doing it. They said one of them came up out of my station.' : w.dead('vane') ? 'They said it’s over. They said the lady in charge is lying in the road, and nobody will let anybody move her.' : w.ours('fizzwick') ? 'They said nobody got shot, and there was singing. I figured that had to be you people.' : 'They said somebody talked a whole army into putting its bows down, and then they all had a beer. I figured that had to be you people.'}`);
     if (MATES.some((m) => w.has(`paid-${m}`))) await d.say(DENISE, 'There’s a kid down here keeps asking what happened to your friend. I told her they went on ahead. You want to tell her something different, you go and do it.');
+    await serveDenise(d, w);
     if (w.has('denise-trusts')) await placed(d, w);
     if (!w.has('hands')) { w.flag('hands'); await d.say(DENISE, 'You want to know why I yell about the doors? Because it works. One hand, I can close on. Four, I’ve got to call somebody. It’s a heavy door, but it’s only a door.'); }
     if (w.has('cause') && !w.full) await fillIt(d, w);
@@ -192,6 +194,7 @@ async function faces(d: Director, w: World) {
   } else if (w.along('maren') && w.has('hessa-forgave')) await d.say(HESSA, 'You shouted, then. Good. I’d have been cross. If you see my husband, tell him to drink the other cup.');
   else if (w.has('scarf') || w.bond('brannoch').standing !== 'unmet') await d.say(HESSA, w.dead('brannoch') ? 'My husband’s here somewhere. I can hear him apologizing to people.' : 'If you meet a smith who can’t stop talking, tell him the goat came back.');
   if (w.has('marcus')) await d.say(MARCUS, w.dead('denise') ? 'Is my sister with you? She said she’d save me a plate. She’s... oh. She’s right behind you. Neecy, what are you doing here?' : 'Is my sister out there? Tell her I’m sorry I’m late. Tell her it wasn’t me this time.');
+  if (w.has('marcus')) await serveMarcus(d, w, MARCUS);
   if (w.has('riders-lost')) await d.say(ghost(RAY), 'Door still sticks. Tell Denise it’s not her fault about the key. It’s a bit her fault.', ...(w.has('cause') ? ['You had a reason. The guy next to me would like to hear it. I said you’d come by.'] : []));
   if (w.along('ilyrene')) {
     await d.walk('ilyrene', [{ x: 8, y: 7 }]);
@@ -467,6 +470,10 @@ async function epilogue(d: Director, w: World, end: End) {
   if (w.has('biscuit-print')) told.push('At Farragut North you can still see a purple paw on the bench. They’ve put a little brass plaque under it. BISCUIT, LOCAL ARTIST.');
   if (w.has('biscuit-picture')) told.push('Milo draws everybody at the station. When he runs out of paper the nurse finds him a box of old maps. Every single one has a dog on it.');
   if (w.has('sent-on')) told.push('In a second-grade classroom in Eckington, Nell pins a purple horse to the wall. She gives it a sixth leg. She says the one at the back looked lonely.');
+  if (w.has('supper-shared')) told.push('At the Kettle you can order a bowl for two. It comes with two spoons. People keep coming in on their own to see who sits down.');
+  if (w.has('supper-served') && (!w.dead('denise') || w.has('supper-marcus'))) told.push(w.has('supper-marcus')
+    ? 'Someone has written STILL WARM on the underside of a seat in the last car. Beneath it, in a second hand, THANK YOU.'
+    : 'On the counter at Farragut North is a small sign. BACK IN FIVE MINUTES. It has a little picture of a bowl on it.');
   if (w.has('sent-knight')) told.push('In a second-grade classroom in Eckington, a brass horse stands on a folded board. Every Thursday Nell polishes it with the corner of her shirt. Every Friday it moves.');
   if (w.has('sent-button')) told.push('In a second-grade classroom in Eckington, Nell teaches the others to play chess. By Christmas the coats in the cloakroom are held shut with string.');
   if (w.has('minute-returned')) told.push('The night window’s shut. Somebody has slid a photograph under the glass. A kitchen, all done over in yellow. On the back, in green ink, “You were right about the corner.”');

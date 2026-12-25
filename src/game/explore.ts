@@ -6,6 +6,8 @@ import type { Stage } from '../render/stage';
 /** Something in the scene worth walking up to. */
 export interface Hotspot { id: string; actor?: string; label: string; at: Pt; /** Occupied squares. Tapping any one approaches from the edge. */ footprint?: Pt[]; purpose?: 'lead' | 'exit'; height?: number; look?: Look; facing?: Pt; /** Still standing there, with nothing left to say. */ done?: boolean }
 
+type Walker = Pick<Creature, 'id' | 'pos'>;
+
 /** Free movement outside a fight. The first hero leads and the rest keep up. */
 export class Explore {
   private trip = 0;
@@ -17,7 +19,7 @@ export class Explore {
   private over = false;
   private finish: (id: string | null) => void = () => {};
 
-  constructor(private readonly stage: Stage, private readonly grid: Grid, private readonly party: Creature[], private readonly others: Pick<Creature, 'pos'>[] = []) {}
+  constructor(private readonly stage: Stage, private readonly grid: Grid, private readonly party: Walker[], private readonly others: Pick<Creature, 'pos'>[] = []) {}
 
   /** Lets the player wander until they reach a hotspot. Resolves with its id, or null if they leave. */
   async roam(spots: Hotspot[]): Promise<string | null> {
@@ -68,7 +70,7 @@ export class Explore {
   }
   leave() { this.over = true; this.finish(null); }
 
-  private routes(c: Creature) {
+  private routes(c: Walker) {
     const friends = new Set(this.party.filter(x => x !== c).map(x => key(x.pos)));
     return reachable({ grid: this.grid, from: c.pos, space: 1, budget: 2000,
       occupancy: p => this.blocked.has(key(p)) ? 'block' : friends.has(key(p)) ? 'pass' : 'free' });
@@ -85,12 +87,12 @@ export class Explore {
   }
 
   /** A scripted walk uses the same obstacles and pace as exploration. */
-  async follow(through: Pt[]) {
+  async follow(through: Pt[], track = true) {
     this.blocked = new Set(this.others.map(c => key(c.pos)));
     const lead = this.party[0]!;
     for (const to of through) {
       const route = this.routes(lead).get(key(to));
-      if (route) await this.walk(lead, route.path, this.trip, 0);
+      if (route) await this.walk(lead, route.path, this.trip, 0, track);
     }
   }
 
@@ -112,7 +114,7 @@ export class Explore {
     if (this.destination) this.markers.get(this.destination)?.removeAttribute('aria-current');
     this.destination = spot;
     if (spot) this.markers.get(spot)?.setAttribute('aria-current', 'location');
-    const trip = ++this.trip, [lead, ...rest] = this.party as [Creature, ...Creature[]];
+    const trip = ++this.trip, [lead, ...rest] = this.party as [Walker, ...Walker[]];
     this.stage.paint({});
     const taken = new Set([key(goal.path.at(-1)!)]);
     const arrival = this.walk(lead, goal.path, trip, 0);
@@ -125,7 +127,7 @@ export class Explore {
     if (spot) this.finish(spot.id);
   }
 
-  private async walk(c: Creature, path: Pt[], trip: number, delay: number) {
+  private async walk(c: Walker, path: Pt[], trip: number, delay: number, track = true) {
     const actor = this.stage.units.get(c.id)?.actor;
     if (!actor || path.length < 2) return;
     // A redirect starts from each hero’s next square. Finish that step before starting another.
@@ -140,7 +142,7 @@ export class Explore {
       await step;
       this.steps.delete(step);
       if (trip !== this.trip) break;
-      if (c === this.party[0]) {
+      if (track && c === this.party[0]) {
         if (this.stage.reduced) this.stage.keepInView(c.id);
         else this.stage.lookAtUnit(c.id);
       }

@@ -13,7 +13,7 @@ import type { TimeOfDay } from '../world/scenes';
 import type { Mate, World } from './world';
 
 export type StoryCue = 'bell' | 'knock' | 'watch' | 'doors' | 'answer';
-export type StoryObject = 'maren-shield' | 'lost-collar' | 'taxi-radio' | 'on-air' | 'little-crown' | 'unclaimed-minute' | 'train-cars' | 'crowded-windows' | 'train-doors';
+export type StoryObject = 'supper-pot' | 'bread-pan' | 'maren-shield' | 'lost-collar' | 'taxi-radio' | 'on-air' | 'little-crown' | 'unclaimed-minute' | 'train-cars' | 'crowded-windows' | 'train-doors';
 export interface Muster { who: Mate[]; teacher?: Mate }
 export interface Speaker { name: string; look?: Look }
 export interface Prompt extends Speaker { meter?: Fare }

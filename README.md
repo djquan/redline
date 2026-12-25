@@ -28,7 +28,7 @@ Open [Red Line](http://127.0.0.1:5180/) while the server is running. For repeata
 
 ## From Thornwood to Farragut North
 
-You can bring three of six companions into the field. A friend who stays behind can teach you a signature move. In conversation, the party member with the best relevant skill rolls the check. You’ll see their name and odds before you choose.
+You can bring three of six companions into the field. Talk to someone at camp, then look for **Cook together** at the fire. Different pairs teach you different recipes. A friend who stays behind can teach you a signature move. In conversation, the party member with the best relevant skill rolls the check. You’ll see their name and odds before you choose.
 
 | Outside the toll-house | On the Metro |
 | --- | --- |

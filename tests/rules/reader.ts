@@ -59,13 +59,16 @@ export async function read(seed: number, o: { letter?: Parameters<typeof newTale
       },
       walk: async (who, through) => {
         const grid = buildGrid(SCENES[scene]!);
-        if (!world.along(who) || !through.every(p => grid.open(p))) wrong('impossible walk');
+        const present = scene === 'siding' ? world.ours(who) : world.along(who);
+        if (!present || !through.every(p => grid.open(p))) wrong('impossible walk');
       },
       cue: async sound => {
         const places = { bell: ['tavern', 'ruin'], knock: ['tavern', 'ruin', 'georgetown'], watch: ['georgetown'], doors: ['crypt', 'siding', 'georgetown'], answer: ['carriage'] };
         if (!places[sound].includes(scene) || (sound === 'answer' && !world.along('fizzwick'))) wrong('the wrong sound');
       },
       showObject: async item => {
+        if ((item === 'supper-pot' || item === 'bread-pan') && scene !== 'siding') wrong('no cooking pot here');
+        if (item === 'maren-shield' && scene !== 'tavern') wrong('no chair here');
         if (item === 'taxi-radio' && scene !== 'siding') wrong('no taxi here');
         if (item === 'on-air' && scene !== 'studio') wrong('no studio here');
         if (item === 'little-crown' && scene !== 'tavern' && scene !== 'hall') wrong('no crown here');
