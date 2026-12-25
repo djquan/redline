@@ -28,12 +28,19 @@ test('the whole story plays from the tavern to an ending', async ({ page }) => {
   await open(page, 11, { challenge: 'easy' });
   await begin(page);
   await tell(page, [/Take the north road/, /soldier drinking|dwarf by the fire|orc watching/, /taken\./, /Think about it on the way|Come with us|walk with us/, /^Warden Vane/, /Go back for them/, /Lie down/], over(page));
-  const { tale: told, chapter, endings } = await saved(page);
+  const { tale: told, chapter, endings, chapters } = await saved(page);
+  expect(chapters.map(c => c.id)).toEqual(STORY.map(c => c.id));
   expect(chapter).toBeNull();
   expect(endings).toEqual([told.ending]);
   expect(told.deeds.length).toBeGreaterThan(3);
   await page.getByRole('button', { name: 'Main menu' }).click();
   await expect(page.getByRole('button', { name: /Begin the story.*Endings seen: 1/s })).toBeVisible();
+  await page.reload();
+  await page.getByRole('button', { name: 'Dead Letters' }).click();
+  await page.locator('.chapter-log summary').click();
+  await page.getByRole('searchbox').fill('Copper Kettle');
+  await page.getByLabel('Choose chapter').selectOption('kettle');
+  await expect(page.locator('.chapter-log ol')).toContainText('an hour past closing');
 });
 
 test('the story picks up where you left it, with the people you had', async ({ page }) => {

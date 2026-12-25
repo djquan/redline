@@ -104,3 +104,20 @@ test('fight journals accept old victories and reject impossible loot counts', ()
   for (const defeated of [-1, 0.5, Infinity]) expect(validEntry({ ...entry, defeated })).toBe(false);
   expect(validEntry({ ...entry, defeated: 1, yielded: true })).toBe(false);
 });
+
+test('a saved conversation may skip a chapter on an older journey but cannot duplicate one or include the future', () => {
+  const save = fresh(), tale = newTale(save.party[0]!);
+  save.tale = save.trail.tale = tale;
+  save.chapter = 'crypt';
+  const kettle = { id: 'kettle', history: [{ lines: ['The old road.'], speaker: 'Vane', chosen: 'Yes.' }] };
+  const text = (chapters: unknown) => JSON.stringify({ ...save, chapters });
+  expect(importSave(text(undefined)).chapters).toEqual([]);
+  expect(importSave(text([kettle])).chapters).toEqual([kettle]);
+  for (const invalid of [null, [null], [kettle, kettle], [{ ...kettle, id: 'crypt' }], [{ ...kettle, id: 'doors' }],
+    [{ ...kettle, history: [{ lines: [42] }] }], [{ ...kettle, history: [{ lines: ['Hello'], speaker: {} }] }]]) {
+    expect(() => importSave(text(invalid))).toThrow();
+    const recovered = parse(text(invalid));
+    expect(recovered.chapters).toEqual([]);
+    expect(recovered.chapter).toBe('crypt');
+  }
+});

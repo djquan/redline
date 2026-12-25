@@ -201,6 +201,10 @@ test('camp, levels and the next chapter come along too', async ({ page: host, br
   await friend.getByRole('button', { name: 'The story so far' }).click();
   await expect(friend.locator('.story-so-far')).toContainText(`${learned}, Maren Holt.`);
   await expect(friend.locator('.story-so-far .learned')).toContainText('Maren taught you Hold the Gate');
+  await friend.locator('.chapter-log summary').click();
+  await expect(friend.locator('.chapter-log ol')).toContainText('The Siding');
+  await expect(friend.locator('.chapter-log ol')).toContainText('question about your trip');
+  expect(await friend.evaluate(() => JSON.parse(localStorage.getItem('redline.save.v1')!).chapters)).toEqual([]);
   expect(errors).toEqual([]);
 });
 

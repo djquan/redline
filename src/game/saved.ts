@@ -19,6 +19,7 @@ import { ARMORS, WEAPONS, SHIELDS, CONSUMABLES } from '../rules/data/gear';
 import { DRILLS, type Marks } from './drills';
 import { validSignatures } from './retirement';
 import { CHANNELS, type Post, isEnding } from '../story/letters';
+import { validChapters, type ChapterLog } from '../story/history';
 import { STORY } from '../story/story';
 import { CHALLENGES, type Challenge } from '../rules/monster';
 import { UNION, type Ride, type Run, STATIONS } from './run';
@@ -29,9 +30,9 @@ export interface Settings { largeText: boolean; reduceMotion: boolean; pace: num
 /** Where the story is. `tale` is the world as it was when the chapter began, because resuming runs the chapter again from there. `luck` names the heroes who came into it owed a Hero Point. */
 export interface Trail { tale: Tale | null; luck: string[]; entries: Entry[] }
 export type Venue = 'sandbox' | 'story' | 'run';
-export interface Save extends Post { postcards: Passenger[]; album: string[]; marks: Marks; /** What friends at the same table see. */ name: string; party: Build[]; roster: Build[]; settings: Settings; chapter: string | null; tale: Tale | null; trail: Trail; /** The fight in progress in each part of the game. */ fights: Partial<Record<Venue, SavedFight>>; run: Run | null; /** Most stations cleared in one run. */ farthest: number; /** Finished rides, newest first. */ rides: Ride[]; /** Lessons already shown. */ taught: string[] }
+export interface Save extends Post { chapters: ChapterLog[]; postcards: Passenger[]; album: string[]; marks: Marks; /** What friends at the same table see. */ name: string; party: Build[]; roster: Build[]; settings: Settings; chapter: string | null; tale: Tale | null; trail: Trail; /** The fight in progress in each part of the game. */ fights: Partial<Record<Venue, SavedFight>>; run: Run | null; /** Most stations cleared in one run. */ farthest: number; /** Finished rides, newest first. */ rides: Ride[]; /** Lessons already shown. */ taught: string[] }
 
-export const fresh = (): Save => ({ postcards: [], album: [], marks: {}, name: '', party: structuredClone(PREMADES.slice(0, 4)), roster: [], settings: { largeText: false, reduceMotion: false, pace: 1, quality: 'high', volume: 0.6, music: 0.5, reactions: 'ask', autoEnd: true, lessons: true, buzz: true, notes: false, challenge: 'normal' }, chapter: null, tale: null, trail: { tale: null, luck: [], entries: [] }, endings: [], post: {}, replies: {}, fights: {}, run: null, farthest: 0, rides: [], taught: [] });
+export const fresh = (): Save => ({ chapters: [], postcards: [], album: [], marks: {}, name: '', party: structuredClone(PREMADES.slice(0, 4)), roster: [], settings: { largeText: false, reduceMotion: false, pace: 1, quality: 'high', volume: 0.6, music: 0.5, reactions: 'ask', autoEnd: true, lessons: true, buzz: true, notes: false, challenge: 'normal' }, chapter: null, tale: null, trail: { tale: null, luck: [], entries: [] }, endings: [], post: {}, replies: {}, fights: {}, run: null, farthest: 0, rides: [], taught: [] });
 
 const strings = (a: unknown): a is string[] => Array.isArray(a) && a.every(x => typeof x === 'string');
 const count = (x: number) => Number.isSafeInteger(x) && x >= 0;
@@ -152,6 +153,7 @@ export function parse(text: string, importing = false): Save {
       marks[id] = { clear: m.clear, credit: m.credit };
   }
   const result: Save = {
+    chapters: tale && raw.chapters && validChapters(raw.chapters, raw.chapter) ? raw.chapters : [],
     postcards: [], album: [], marks,
     name: typeof raw.name === 'string' ? raw.name.slice(0, 24) : '', party: party.length ? party : base.party, roster: list(raw.roster).filter(legal), settings: { ...base.settings, ...raw.settings },
     chapter: tale && typeof raw.chapter === 'string' ? raw.chapter : null, tale, trail: { tale: tale && raw.trail!.tale, luck: list(raw.trail?.luck), entries: tale ? entries : [] }, endings, post, replies, run,
@@ -171,8 +173,8 @@ export function parse(text: string, importing = false): Save {
   if (importing) {
     // Earlier exports predate the reading controls. Only missing values can use the defaults.
     const supplied = { largeText: false, reduceMotion: false, ...raw.settings };
-    const complete = Object.keys(base).every(k => k === 'post' || k === 'replies' || k === 'marks' || k === 'album' || k === 'postcards' || Object.hasOwn(raw, k));
-    if (!complete || (raw.postcards !== undefined && !validPostcards(raw.postcards)) || (raw.album !== undefined && !validAlbum(raw.album)) || invalidReply || ('format' in raw && raw.format !== FORMAT) || !Array.isArray(raw.party) || !raw.party.length ||
+    const complete = Object.keys(base).every(k => k === 'post' || k === 'replies' || k === 'marks' || k === 'album' || k === 'postcards' || k === 'chapters' || Object.hasOwn(raw, k));
+    if (!complete || (raw.chapters !== undefined && !validChapters(raw.chapters, raw.chapter)) || (raw.postcards !== undefined && !validPostcards(raw.postcards)) || (raw.album !== undefined && !validAlbum(raw.album)) || invalidReply || ('format' in raw && raw.format !== FORMAT) || !Array.isArray(raw.party) || !raw.party.length ||
         raw.party.length !== party.length || !unique(party.map(b => b.id)) || !Array.isArray(raw.roster) || raw.roster.length !== result.roster.length ||
         !record(raw.settings) || (Object.keys(base.settings) as (keyof Settings)[]).some(k => supplied[k] !== settings[k]) ||
         !raw.trail || !Array.isArray(raw.trail.entries) || broken !== -1 || !strings(raw.trail.luck) || !strings(raw.endings) || endings.length !== raw.endings.length || !strings(raw.taught) ||

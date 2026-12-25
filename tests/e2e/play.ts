@@ -2,6 +2,7 @@ import { type Page, expect, test as base } from '@playwright/test';
 import type { App } from '../../src/game/app';
 import { SeededRng } from '../../src/rules/core';
 import { randomBuild } from '../../src/rules/premades';
+import type { ChapterLog } from '../../src/story/history';
 import type { Entry } from '../../src/story/journal';
 import { type Mate, type Tale, World, newTale } from '../../src/story/world';
 
@@ -52,7 +53,7 @@ export async function openStory(page: Page, chapter: string, told = tale(['maren
   await prepareStory(page, chapter, told, seed, settings);
   await page.getByRole('button', { name: /^Continue/ }).click();
 }
-export const saved = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('redline.save.v1')!) as { chapter: string | null; tale: Tale; trail: { entries: Entry[] }; endings: string[] });
+export const saved = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('redline.save.v1')!) as { chapter: string | null; chapters: ChapterLog[]; tale: Tale; trail: { entries: Entry[] }; endings: string[] });
 
 interface Spot { x: number; y: number }
 

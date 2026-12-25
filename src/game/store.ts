@@ -48,8 +48,8 @@ function read(): Save {
 
 export const save: Save = read();
 /** The player's own story, kept safe while they sit in on somebody else's. */
-let own: Pick<Save, 'chapter' | 'tale' | 'trail' | 'fights'> | null = null;
-export function lend() { if (own) return; const { chapter, tale, trail, fights } = save; own = { chapter, tale, trail, fights }; Object.assign(save, { chapter: null, tale: null, fights: {} }); }
+let own: Pick<Save, 'chapters' | 'chapter' | 'tale' | 'trail' | 'fights'> | null = null;
+export function lend() { if (own) return; const { chapters, chapter, tale, trail, fights } = save; own = { chapters, chapter, tale, trail, fights }; Object.assign(save, { chapters: [], chapter: null, tale: null, fights: {} }); }
 export function reclaim() { if (own) Object.assign(save, own); own = null; }
 export const exported = () => JSON.stringify({ ...save, ...own, format: FORMAT });
 

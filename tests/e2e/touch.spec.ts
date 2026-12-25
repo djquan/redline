@@ -1340,11 +1340,20 @@ test.describe('Dead Letters', () => {
     await expect(paper).not.toContainText('visiting faculty');
     await page.getByRole('button', { name: 'Lights Out' }).tap();
     await expect(paper).toContainText('NIGHTLIGHT');
+    await page.locator('.chapter-log summary').tap();
+    await page.getByLabel('Show dialogue').selectOption('choices');
+    await expect(page.getByRole('list', { name: 'Earlier dialogue' })).toContainText('Tear out the lever');
     await page.getByRole('button', { name: 'Main menu' }).tap();
     await page.reload();
     await page.getByRole('button', { name: 'Dead Letters' }).tap();
     await expect(paper).toContainText('To Tam Ashby');
     expect((await saved(page)).endings).toEqual(['dark']);
+    await page.locator('.chapter-log summary').tap();
+    await expect(page.locator('.chapter-log ol')).toContainText('Tear out the lever');
+    await page.getByRole('button', { name: 'Main menu' }).tap();
+    await begin(page);
+    await expect(page.locator('.dialogue')).toContainText('Copper Kettle');
+    expect((await saved(page)).chapters).toEqual([]);
   });
 
   test('the collection fits folded and unfolded and an older save can read all eight letters', async ({ page }) => {
@@ -5097,3 +5106,81 @@ for (const [i, scene] of PASSAGES.entries()) {
     expect(await page.evaluate(() => JSON.parse(localStorage.getItem('redline.save.v1')!).run.riders[1].boons)).toEqual(owner.boons);
   });
 }
+
+test('search back through the Kettle after crossing into Thornwood and resuming', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 635 });
+  await openStory(page, 'kettle', tale([]), 7, { largeText: true });
+  await reach(page, '.marker:has-text("Warden Vane")');
+  await reach(page, '[data-choice=yes]');
+  await reach(page, '.marker:has-text("The tapping spoon")');
+  await expect(page.locator('.dialogue')).toContainText('Warden Tern');
+  await reach(page, '.marker:has-text("north road")');
+  await reach(page, '[data-choice=go]');
+  await expect(page.locator('.dialogue')).toContainText('The watchpost');
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.dialogue')).toContainText('The watchpost');
+  await page.locator('.dialogue .next').tap();
+  await expect(page.locator('.dialogue')).toContainText('Goblins, by the far wall');
+  await page.getByRole('button', { name: 'The story so far' }).tap();
+  const log = page.locator('.chapter-log');
+  await log.locator('summary').tap();
+  const input = log.getByRole('searchbox'), list = log.locator('ol');
+  await expect(list).toContainText('The watchpost');
+  await expect(list).toContainText('The Bell at Thornwood');
+  await expect(list).not.toContainText('You already sent someone');
+  await log.getByLabel('Choose chapter').selectOption('kettle');
+  await expect(list).not.toContainText('The watchpost');
+  await input.fill("WHISTLE'S");
+  await expect(list).toContainText('Warden Tern');
+  await expect(list).not.toContainText('Half now');
+  await log.getByLabel('Show dialogue').selectOption('choices');
+  await expect(log.getByRole('status')).toContainText('No matches');
+  await input.fill('');
+  await expect(list).toContainText('Go alone');
+  await expect(list).toContainText('We’ll go now');
+  await page.setViewportSize({ width: 751, height: 390 });
+  await log.getByLabel('Choose chapter').selectOption('all');
+  await log.getByLabel('Show dialogue').selectOption('Warden Tern');
+  await expect(list).toContainText('Six of us');
+  expect(await log.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  await page.locator('.story-so-far [data-back]').tap();
+  await expect(page.locator('.dialogue')).toContainText('Goblins, by the far wall');
+});
+
+test('a long conversation reveals older exchanges a page at a time and can search beyond the first page', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 570 });
+  await prepareStory(page, 'thornwood', tale(['maren']));
+  await page.evaluate(() => {
+    const key = 'redline.save.v1';
+    const history = Array.from({ length: 66 }, (_, i) => ({ speaker: 'Warden Vane', lines: ['Entry ' + (i + 1)] }));
+    const chapters = [{ id: 'kettle', history }];
+    localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key)!), chapters }));
+  });
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.dialogue')).toContainText('The watchpost');
+  await page.getByRole('button', { name: 'The story so far' }).tap();
+  const log = page.locator('.chapter-log');
+  await log.locator('summary').tap();
+  const rows = log.locator('li'), more = log.getByRole('button', { name: 'Read older lines' });
+  await expect(rows).toHaveCount(30);
+  await expect(rows.first()).toContainText('The Bell at Thornwood');
+  await expect(rows.first()).toContainText('Entry 66');
+  await more.tap();
+  await expect(rows).toHaveCount(60);
+  await expect(rows.nth(30)).toBeFocused();
+  await expect(page.locator('.story-so-far [data-back]')).toBeInViewport({ ratio: 1 });
+  await more.tap();
+  await expect(rows).toHaveCount(66);
+  await expect(more).toBeHidden();
+  await expect(rows.last()).toContainText('Entry 1');
+  await log.getByLabel('Show dialogue').selectOption('Warden Vane');
+  await expect(rows).toHaveCount(30);
+  await log.getByRole('searchbox').fill('Entry 11');
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toContainText('Entry 11');
+  await log.getByRole('searchbox').press('Escape');
+  await expect(log.getByRole('searchbox')).toHaveValue('');
+  await expect(rows).toHaveCount(30);
+});

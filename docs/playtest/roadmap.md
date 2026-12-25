@@ -88,3 +88,11 @@ Check a loss with one HP remaining at the start. A final hit for seven should sh
 * A missed stop should explain the reason. If you pass four mail slots, there is no point marking a fifth. If you reached one, the last delivery at Brookland should still count. Only healing in the fight counts for the night ward. A potion during recovery should leave the card alone.
 * Compare names before handing over the reward. Pip with the Kit should show House Call for the quilt. A rider in the Boots should show Express Service for the laces. Tap through, reload and check the same owner and set.
 * Every ordinary interlude recognises one kind of job pay. Use the quilt to build a fort, send a letter through the tube, or tie a rope for three rats with the laces. Each choice keeps the item and saves the result. Tested all twelve on cover or landscape screens, plus the three job rewards in a saved fight.
+
+## Remembering an earlier chapter
+
+The watch whistle is a long way from M Street. At Thornwood, try searching for "whistle" in **The story so far**. Choose Warden Tern, then switch to Your choices. The clue belongs to Tern, so the second search should come up empty. Clear it and check that Vane’s unchosen replies are absent.
+
+* After leaving the Kettle alone, reload in the ruins. Check the answer about the chair on a separate ride with Maren. The panel keeps its Close button in reach even at the bottom of a long transcript.
+* A full campaign saved all thirteen chapters. After the ending, search for the Copper Kettle in Dead Letters. Only choosing a new hero clears the transcript. Saves from older builds start with the chapter in progress.
+* A guest should be able to find the question about the trip after leaving camp. Check the guest’s own save for stray dialogue from the table. The campaign, multiplayer and save suite passed all 61 browser cases. Five targeted phone checks covered filtering, long lists, reloads and starting again.

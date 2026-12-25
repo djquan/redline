@@ -1,10 +1,12 @@
+import type { ChapterLog } from '../story/history';
+import { transcript } from './recap';
 import { CALLS } from '../story/radio';
 import { ENDINGS } from '../story/finale';
 import { CHANNELS, LETTERS, type CarriedLetter, type Post, isEnding } from '../story/letters';
 import { h } from './dom';
 
 /** The outsides of unclaimed envelopes don't give away an ending. */
-export function letters(book: Post, back: () => void, addressed: string | null | undefined, carry: (letter: CarriedLetter) => void) {
+export function letters(book: Post, back: () => void, addressed: string | null | undefined, carry: (letter: CarriedLetter) => void, last: ChapterLog[]) {
   const ids = Object.keys(LETTERS).filter(isEnding);
   const replies = ids.reduce((n, id) => n + CHANNELS.filter(c => book.replies[id]?.[c]).length, 0);
   const paper = h('article', { 'aria-live': 'polite', tabIndex: -1 });
@@ -13,7 +15,7 @@ export function letters(book: Post, back: () => void, addressed: string | null |
     h('div', { class: 'post-office' },
       h('header', { class: 'head' }, h('h1', {}, 'Dead Letters'), h('button', { 'data-back': true, onclick: back }, 'Main menu')),
       h('p', {}, `${book.endings.length} of ${ids.length} delivered · ${replies} of ${ids.length * CHANNELS.length} replies. `, book.endings.length < ids.length ? 'Ask for a clue on any sealed letter.' : 'Nothing left on the shelf.'),
-      h('div', { class: 'sorting' }, box, paper)));
+      h('div', { class: 'sorting' }, box, paper), transcript(last)));
   function read(id: keyof typeof LETTERS) {
     const mail = LETTERS[id], seen = book.endings.includes(id);
     box.querySelectorAll('button').forEach((b, i) => b.setAttribute('aria-pressed', String(ids[i] === id)));

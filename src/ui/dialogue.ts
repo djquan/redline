@@ -2,7 +2,7 @@ import type { Creature } from '../rules/creature';
 import { type Rng, degreeOf, rollDie } from '../rules/core';
 import { odds } from '../rules/actions';
 import { bestAt } from '../game/aboard';
-import type { Exchange } from './recap';
+import type { Exchange } from '../story/history';
 import type { Choice, Chosen, Prompt, Speaker } from '../story/director';
 import { face, h, percent, signed } from './dom';
 import { titleCase } from './sheet';

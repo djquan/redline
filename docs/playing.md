@@ -20,7 +20,9 @@ On **Training**, when your class or general feat slots are full, the heading tel
 
 ## Your party and its pack
 
-Open **Pack** between fights and select a portrait. On a small screen, switch between **Inventory** and **Character sheet**. The sheet includes the effects of the hero’s equipped finds. **The story so far** keeps track of your companions, choices and leads. Open **Read back this chapter** to catch a missed line. Filter by speaker or choose **Your choices** to see your answers and the results of skill checks, most recent first.
+Open **Pack** between fights and select a portrait. On a small screen, switch between **Inventory** and **Character sheet**. The sheet includes the effects of the hero’s equipped finds. **The story so far** keeps track of your companions, choices and leads. Open **Read back this chapter** to catch a missed line. Once you leave the tavern, **Read back this journey** includes earlier chapters too. Search for a word, filter by speaker or choose **Your choices** to see your answers and the results of skill checks. The newest lines come first.
+
+After an ending, find the transcript below the envelopes in **Dead Letters**. Choosing a hero for a new story starts a new transcript. Your letters and endings stay on file. Older saves start recording in the chapter you resume.
 
 - **Battle loot** goes straight into the pack. Each enemy reduced to zero HP earns three silver on victory. Defeat at least one foe and you can also find up to two random items, while there are still new ones your party can use. Completing an objective leaves surviving foes free to go. Fights against former companions give no loot.
 - **Equip** gives a find to the selected hero. Each hero can wear two. Choose a different portrait and **Transfer** to move an item, or **Stow** to free up a slot. If both slots are full, **Compare** shows what each swap would change, including any set bonus another companion would lose. In multiplayer, the host assigns gear.

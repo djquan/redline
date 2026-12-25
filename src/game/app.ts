@@ -26,7 +26,7 @@ import { creator } from '../ui/creator';
 import { pack } from '../ui/pack';
 import { gear, spoils } from '../story/pack';
 import { growth, muster, protagonist, reckoning } from '../ui/camp';
-import type { Exchange } from '../ui/recap';
+import type { Exchange } from '../story/history';
 import { credits } from '../ui/credits';
 import { Dialogue } from '../ui/dialogue';
 import { h } from '../ui/dom';
@@ -140,7 +140,7 @@ export class App {
   // ---- screens ----
 
   private mail(id?: string | null) {
-    this.show(letters(save, () => void this.home(), id, letter => void this.begin(letter)));
+    this.show(letters(save, () => void this.home(), id, letter => void this.begin(letter), save.chapter ? [] : save.chapters));
   }
   async home() {
     this.show(title({ chapter: save.chapter ? STORY.find((c) => c.id === save.chapter)?.title ?? null : null, endings: save.endings.length, letters: () => this.mail(), fight: save.fights.sandbox ? SCENES[save.fights.sandbox.plan.scene]!.name : null, resume: () => void this.resumeSandbox(), story: (fresh) => void (fresh ? this.begin() : this.story()), line: save.run ? resumeLabel(save.run) : save.farthest ? `Six stops, one party. Best so far, ${save.farthest}` : 'Six stops, one party, no going back', together: () => this.together(), notes: () => this.notebook(), ride: () => this.line(), sandbox: () => this.sandbox(), party: () => this.party(), settings: () => this.show(settings(this.sound, () => void this.home())), credits: () => this.show(credits(() => void this.home())) }));
@@ -719,7 +719,7 @@ export class App {
   /** Somebody new sets out. */
   private async begin(letter?: CarriedLetter) {
     if (STORY.some((c) => c.id === save.chapter) && !(await this.sure('Start the story over?', 'You’ll lose your place in it.', 'Start over'))) return;
-    const begin = (you: Build) => { save.chapter = STORY[0]!.id; save.tale = newTale(you, letter); save.trail = { tale: structuredClone(save.tale), luck: [], entries: [] }; delete save.fights.story; persist(); void this.story(); };
+    const begin = (you: Build) => { save.chapters = []; save.chapter = STORY[0]!.id; save.tale = newTale(you, letter); save.trail = { tale: structuredClone(save.tale), luck: [], entries: [] }; delete save.fights.story; persist(); void this.story(); };
     const choose = () => this.show(protagonist(save.roster, {
       back: () => letter ? this.mail(letter.id) : void this.home(), begin,
       make: () => this.show(creator(null, async (made, changed) => {
@@ -747,6 +747,7 @@ export class App {
         this.world = new World(save.tale!);
         this.table?.send({ t: 'tale', chapter: chapter.id, trail: save.trail });
         await chapter.play(this.pickedUp(chapter, d), this.world);
+        save.chapters.push({ id: chapter.id, history: this.history });
       }
       this.table?.send({ t: 'tale', chapter: null, trail: save.trail });
       const { ending } = save.tale!;
@@ -856,6 +857,7 @@ export class App {
       return reckoning(this.world!, done, {
         chapter: chapter?.title, lead: chapter?.lead?.(this.world!, this.scene.id, !!this.walk),
         choice: this.picks.at(-1), reply: this.dialogue.said || this.reply,
+        past: save.chapters,
         history: this.dialogue.earlier ? [...this.history, this.dialogue.earlier] : this.history,
       });
     };
@@ -1095,11 +1097,17 @@ export class App {
         const chapter = STORY.find((c) => c.id === telling.chapter);
         if (!chapter) break;
         const { trail } = telling;
+        // A host can leave and start a different story without closing the table.
+        const previous = STORY.findIndex(c => c.id === save.chapters.at(-1)?.id);
+        if (last?.trail.tale?.you.id !== trail.tale?.you.id || previous >= STORY.indexOf(chapter)) save.chapters = [];
         save.trail = structuredClone({ ...trail, entries: fresh ? caughtUp(telling) : trail.entries });
         save.chapter = chapter.id; save.tale = structuredClone(trail.tale);
         this.world = new World(save.tale!);
         last = telling; fresh = false;
-        try { await chapter.play(this.pickedUp(chapter, this.director(leaving, () => left, { table, telling })), this.world); } catch (e) { if (!(e instanceof Left) || left) throw e; fresh = true; }
+        try {
+          await chapter.play(this.pickedUp(chapter, this.director(leaving, () => left, { table, telling })), this.world);
+          save.chapters.push({ id: chapter.id, history: this.history });
+        } catch (e) { if (!(e instanceof Left) || left) throw e; fresh = true; }
       }
       const guestTale = save.tale;
       reclaim();
