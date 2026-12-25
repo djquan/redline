@@ -1,10 +1,17 @@
 import { expect, test } from 'vitest';
 import { DRILLS, drillPlan, grade, type Marks } from '../../src/game/drills';
+import { LESSONS } from '../../src/game/lessons';
 import { Timeline } from '../../src/game/timeline';
 import { fresh, importSave, parse, playable } from '../../src/game/saved';
 import { PREMADES } from '../../src/rules/premades';
 import { key } from '../../src/rules/grid';
 import { autoplay } from './harness';
+
+test('the courier lesson quotes the same objective a player can tap', () => {
+  const drill = DRILLS.find(d => d.id === 'parcel')!;
+  const { e } = new Timeline(drillPlan(drill, PREMADES.slice(0, 4), 'normal'));
+  expect(LESSONS.hold!.text(true, [], e)).toContain('Keep the courier alive through round 3 or defeat every wave first. Tap “Protect the courier”');
+});
 
 test.each([1, 2, 3, 4])('the drills have a repeatable legal opening for %i heroes', size => {
   for (const d of DRILLS) {

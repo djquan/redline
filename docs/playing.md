@@ -51,6 +51,7 @@ Listen to the radio on the taxi at the Siding. On your second night, visit Studi
 
 The diamonds beside the active hero show remaining actions. A fresh turn normally starts with three. The reaction indicator tells you whether the hero can respond outside their turn. Check the objective before using your first action. A timed defense may also require keeping someone alive.
 
+- **Watch for reinforcements.** A badge beside the turn order shows the next round with arrivals and how many to expect. Select it to see names and portraits for every wave. This costs no actions.
 - **Move and strike.** Select an enemy beyond reach to see how your hero can close the gap. On touch, review the route, cost and odds before confirming. A Step avoids reactions but still takes you into hazards.
 - **Consider your second attack.** Repeated attacks become less accurate. Raise a shield, move into cover or help a friend instead of taking a low-odds swing.
 - **Set up Crossfire.** Under Attack, call a visible foe within 30 feet. Another hero gets +1 on their next Strike against it, or +3 from across the foe. Look for green squares. The call expires after that attempt or at the start of the caller’s next turn.
@@ -105,7 +106,7 @@ Take the party you built from Gallery Place to Fort Totten. A ride lasts up to s
 - **To fill the album**, clear at least one stop. When the ride ends, even in defeat, the album keeps the finds you carried and anything you traded away. Older saves start with what the logbook can recover. Tonight’s train, Express and Repeat route keep their normal openings.
 - **Between stops**, compare rewards and threats. Use Formation to place a party of two or more. Check wounds, potions and spent spells before taking a harder ticket. The text below each conversation shows what the riders gained or spent. Look for a third ticket at Union Station.
 - **At marked stops**, a win earns a signature. Two signatures open the **Crew locker** before the last fight. Choose one free item for the rider shown. Look for a piece that completes a set. Taking gear leaves every signature on the card.
-- **At Fort Totten**, the express crosses the lit tracks on the Motorman’s next turn. Get off those tracks before then. Defeating him ends the fight. With three signatures you have another option. Stand beside him while a train is due and spend two actions on **Gear → Give the card** to send him home alive.
+- **At Fort Totten**, a party of three or four on Any train gets a round alone with the Motorman on Gentle and By the book. Use it to close the gap. On every route, the express crosses the lit tracks on the Motorman’s next turn. Get off those tracks before then. Defeating him ends the fight. With three signatures you have another option. Stand beside him while a train is due and spend two actions on **Gear → Give the card** to send him home alive.
 - **After a loss**, choose **Practice this stop in Sandbox** for the same fight with the original resources and positions. Practice cannot unlock Express or add another ride to the logbook.
 - **For a new attempt**, the logbook keeps the last twelve rides. **Repeat route** starts a recorded route from the beginning with your current party and the original difficulty. Older entries without a route seed lack this option.
 

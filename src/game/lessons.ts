@@ -2,6 +2,8 @@ import { type Action, actionsFor } from '../rules/actions';
 import { type Creature, alive, has } from '../rules/creature';
 import type { Encounter } from '../rules/encounter';
 
+export const guardName = (name: string) => name.startsWith('The ') ? 'the ' + name.slice(4) : name.split(' ')[0]!;
+
 /** One thing worth knowing, shown the first time it matters and never again. */
 interface Lesson { title: string; text: (touch: boolean, actions: readonly Action[], e: Encounter) => string; when: (e: Encounter, c: Creature) => boolean }
 
@@ -41,7 +43,7 @@ export const LESSONS: Record<string, Lesson> = {
       if (goal.kind !== 'hold') return '';
       if (goal.guard) {
         const guard = e.get(goal.guard);
-        return `Keep ${guard.name} alive through round ${goal.rounds} or defeat every wave first. ${touch ? 'Tap' : 'Click'} “Protect ${guard.name.split(' ')[0]}” to find them.`;
+        return `Keep ${guard.name.replace(/^The /, 'the ')} alive through round ${goal.rounds} or defeat every wave first. ${touch ? 'Tap' : 'Click'} “Protect ${guardName(guard.name)}” to find them.`;
       }
       return `Survive through round ${goal.rounds} to win, even if enemies remain.`;
     },

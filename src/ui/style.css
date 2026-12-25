@@ -133,10 +133,16 @@ dialog.modal::backdrop { background: transparent; }
 .hero.in-lane::before { content: '!'; position: absolute; left: -4px; top: -5px; color: var(--ink); background: var(--bad); font: 900 13px/16px var(--sign); text-align: center; width: 16px; border-radius: 50%; }
 .leader .stop { border-color: var(--gold) !important; } .leader b { color: var(--gold); }
 .luck button { border-color: var(--gold); color: var(--gold); background: none; white-space: nowrap; padding-inline: 11px; } .luck:empty { display: none; }
+.track .incoming { align-self: center; flex: none; display: grid; min-width: 46px; padding: 4px 6px; font: 700 12px/1.2 var(--sign); background: #261e24; color: #f4d8c5; border: 1px dashed #ff9c86; }
+.track .incoming b { color: #ff9c86; font-size: 15px; }
+.dossier .wave { padding: 9px 12px; background: #13151d; border-left: 3px solid #ff9c86; }
+.dossier .wave b { color: #ff9c86; }
+.dossier .wave div { display: flex; align-items: center; margin-top: 5px; gap: 9px; }
+.dossier .wave .face { width: 34px; height: 34px; flex: none; }
 .track .aside { display: flex; margin-top: 8px; margin-left: auto; } .track .aside button { background: none; border-color: transparent; color: var(--bone); }
-.line { display: flex; position: relative; isolation: isolate; }
+.line { display: flex; position: relative; isolation: isolate; min-width: 0; padding-block: 3px; overflow-x: auto; scrollbar-width: none; }
 .line li + li::before { content: ''; position: absolute; z-index: -1; pointer-events: none; right: 50%; width: 100%; top: 21px; height: 7px; background: var(--red); }
-.line li { position: relative; width: 66px; }
+.line li { position: relative; width: 66px; flex: none; }
 .line button { width: 100%; display: grid; justify-items: center; gap: 5px; padding: 0; border: 0; background: transparent; }
 .line button:focus-visible { outline-offset: -2px; }
 .stop { width: 40px; height: 40px; margin: 4px 0; border-radius: 50%; overflow: hidden; border: 3px solid var(--bone); background: var(--ink); }
@@ -554,6 +560,13 @@ button.waiting { width: 100%; background: none; border-color: transparent; } .wa
 /* Fight, docked on the right: a phone on its side */
 @media (max-height: 720px) and (min-width: 561px) and (max-width: 1100px) and (orientation: landscape) {
   .hud { --dock: right; --side: min(320px, 44vw); }
+  .dossier { right: calc(var(--side) + 8px); width: min(370px, calc(100vw - var(--side) - 16px)); }
+  @media (max-width: 676px) {
+    .whose { gap: 6px; }
+    .whose .face { width: 30px; height: 30px; }
+    .react { min-width: 26px; }
+    .react span { display: none; }
+  }
   .touch .tip:has(> .hp):has(.cancel-preview) { padding-right: 130px; }
   .touch .tip:has(> .hp):has(.cancel-preview) .commit { width: 116px; }
   .touch .tip:has(> .hp):has(.cancel-preview) .budget { font-size: 12px; }

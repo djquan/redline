@@ -60,3 +60,12 @@ In 14 recorded campaigns, the party arrived on the Mall with 33 to 76 silver and
 * Save Ray’s passengers. Denise can now secure a crew fare of 50 total. A party with 57 sees a quote of seven left. Reload during the handoff and check the receipt, the seven silver and Ray’s next line on the platform.
 * Take two companions and 99 silver without the rescue. Check the quote, refuse the toll and compare the book and keys with the weapon he draws. A solo hero should be able to walk away on the fare they already paid.
 * The speaker now stands by the near bank of the pool. The camera returns first to the monument and then to the Tollkeeper after Continue.
+
+## Reinforcements and Fort Totten
+
+The turn order now shows when reinforcements arrive. Select the badge in Special delivery. Check the skeleton in round two, the ghoul in round three, and the tap that finds **the courier**. End turns until round two. Only the ghoul should remain in the preview. Check at 360 × 640, 568 × 320 and 751 × 390.
+
+In a set of 12 four-person browser rides on By the book, eight parties reached Fort Totten. A script using basic attacks and cantrips lost all eight. Switching to the leader first won one. On Gentle the same twelve routes produced five wins.
+
+* Using the eight saved openings, run 48 more dice sequences per opening and tactic. Basic attacks won 12% with the original encounter and 29% with 54 driver HP and a round before the crew arrives. The tactical script won 86% and 88%. Replaying the eight original leader-first browser fights won one in each version, on different routes. These are scripted comparisons. They cannot estimate human win rates.
+* Parties of three had a steeper jump than parties of four. Test the same opening window with 44 HP at three seats. Check that the ticket, turn order and arrival all agree. Gentle applies its normal adjustment after scaling. Pairs, solo heroes, Tonight’s train, Express and Merciless keep their opening. A saved fight still uses its own cast.

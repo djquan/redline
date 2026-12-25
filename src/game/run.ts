@@ -21,7 +21,7 @@ import { REQUIRED, type Signer, signerAt } from './retirement';
 import { type Tally, blank, plus } from './tally';
 
 export type Reward = { kind: 'boon'; id: string } | { kind: 'rest' } | { kind: 'supplies' } | { kind: 'end' };
-export interface Stop { doubles?: Build[]; signer?: Signer; cardReady?: boolean; scene: string; time: TimeOfDay; goal: GoalKind; threat: ReturnType<typeof threatOf>; foes: string[]; twist: Twist | null; reward: Reward }
+export interface Stop { lateCrew?: { round: number; driverHp: number }; doubles?: Build[]; signer?: Signer; cardReady?: boolean; scene: string; time: TimeOfDay; goal: GoalKind; threat: ReturnType<typeof threatOf>; foes: string[]; twist: Twist | null; reward: Reward }
 export interface Rider { stamps?: Stamps; single?: true; build: Build; state: Partial<Carried>; boons: string[]; }
 export interface Recovery {
   hp: number; left: number; healed: number;
@@ -166,7 +166,12 @@ export function lineup(s: Stop, express = false): { foes: Cast[]; goal: Goal } {
     })),
   };
   const { foes, goal } = arrange(s.foes, s.goal);
-  return { goal, foes: s.reward.kind === 'end' ? foes.map((f, i) => (i ? f : { ...f, ...MOTORMAN, feats: [...MOTORMAN.feats, ...(express ? ['nonstop'] : []), ...(s.cardReady ? ['retirement'] : [])], hp: Math.round(MONSTERS[f.id]!.hp * 1.5) })) : foes };
+  if (s.reward.kind !== 'end') return { goal, foes };
+  const driver = foes[0]!, crew = foes.slice(1);
+  const hp = s.lateCrew?.driverHp ?? Math.round(MONSTERS[driver.id]!.hp * 1.5);
+  const feats = [...MOTORMAN.feats, ...(express ? ['nonstop'] : []), ...(s.cardReady ? ['retirement'] : [])];
+  if (s.lateCrew) for (const member of crew) member.round = s.lateCrew.round;
+  return { goal, foes: [{ ...driver, ...MOTORMAN, feats, hp }, ...crew] };
 }
 
 /** The ways on from here. */
@@ -184,7 +189,10 @@ export function stops(run: Run): Stop[] {
     if (last) {
       const boss = bossFor(heroes.length), foes = [boss.id, ...crew(threat, heroes.length, boss, rng)];
       const cardReady = (run.signatures?.length ?? 0) >= REQUIRED;
-      return { ...(cardReady && { cardReady }), scene: scene.id, time, goal: 'leader', threat: rating(foes), foes, twist: null, reward: { kind: 'end' } };
+      // At three seats the driver goes up a level. Leave a round to close the distance.
+      const lateCrew = heroes.length >= 3 && !run.express && run.day === null && run.challenge !== 'hard'
+        ? { round: 2, driverHp: Math.round(boss.hp * (heroes.length === 3 ? 1.1 : 1.35)) } : undefined;
+      return { ...(lateCrew && { lateCrew }), ...(cardReady && { cardReady }), scene: scene.id, time, goal: 'leader', threat: rating(foes), foes, twist: null, reward: { kind: 'end' } };
     }
     const pool = Object.values(MONSTERS).filter((m) => scene.world === 'rift' || m.world === 'both' || m.world === scene.world);
     const cost = (m: MonsterDef) => xpValue(m.level, 1), room = budgetFor(threat, run.riders.length) - Math.min(...pool.map(cost)), accompanied = pool.filter((m) => cost(m) <= room);

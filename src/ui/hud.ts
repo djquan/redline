@@ -1,3 +1,4 @@
+import { guardName } from '../game/lessons';
 import type { Pt } from '../rules/grid';
 import type { Action, Preview } from '../rules/actions';
 import { CONDITIONS, type Condition, type Creature, alive, deathAt, has, isHero } from '../rules/creature';
@@ -29,7 +30,7 @@ const goalText = (e: Encounter): string | null => {
   if (e.creatures.some(x => x.echoOf && alive(x))) return 'Skills · Speak your name beside your double';
   if (e.retiringDriver) return 'Stop the Motorman or give him the card';
   if (goal.kind === 'leader') return `Defeat ${e.get(goal.id).name.replace(/^The /, 'the ')}`;
-  if (goal.kind === 'hold') { const left = goal.rounds - Math.max(1, e.round) + 1, who = goal.guard ? `Protect ${e.get(goal.guard).name.split(' ')[0]} ·` : 'Hold out'; return `${who} ${left > 1 ? `${left} rounds` : 'one more round'}`; }
+  if (goal.kind === 'hold') { const left = goal.rounds - Math.max(1, e.round) + 1, who = goal.guard ? `Protect ${guardName(e.get(goal.guard).name)} ·` : 'Hold out'; return `${who} ${left > 1 ? `${left} rounds` : 'one more round'}`; }
   return null;
 };
 
@@ -69,6 +70,7 @@ export class Hud {
   private readonly top = h('header', { class: 'track' });
   private readonly roundLabel = h('span', { class: 'round' });
   private readonly goal = h('p', { class: 'goal', hidden: true });
+  private readonly incoming = h('button', { class: 'incoming', hidden: true, onclick: () => this.showArrivals() });
   private readonly train = h('p', { class: 'train-due', hidden: true, role: 'status' });
   private readonly party = h('div', { class: 'party-rail' });
   private readonly logLines = h('div', { id: 'combat-log', role: 'log', 'aria-label': 'Combat log', tabIndex: 0 });
@@ -102,11 +104,12 @@ export class Hud {
   get touch() { return this.root.classList.contains('touch'); }
 
   constructor(onMenu: () => void, note: HTMLElement) {
-    this.top.append(h('div', { class: 'state' }, this.roundLabel, this.goal, this.train), this.line, h('div', { class: 'aside' }, note, h('button', { class: 'quiet', 'data-back': true, 'aria-label': 'Leave fight', onclick: onMenu }, 'Leave', h('span', { class: 'wide' }, ' fight'))));
+    this.top.append(h('div', { class: 'state' }, this.roundLabel, this.goal, this.train), this.line, this.incoming, h('div', { class: 'aside' }, note, h('button', { class: 'quiet', 'data-back': true, 'aria-label': 'Leave fight', onclick: onMenu }, 'Leave', h('span', { class: 'wide' }, ' fight'))));
     this.root.append(this.top, this.party, this.logBox, this.bar, this.card, this.prompt, this.tipBox, this.lessonBox);
     addEventListener('pointerdown', (ev) => this.root.classList.toggle('touch', ev.pointerType === 'touch'), true);
     this.root.classList.toggle('touch', matchMedia('(pointer: coarse)').matches);
     const watch = new ResizeObserver(() => this.measure());
+    new ResizeObserver(() => this.showTurn()).observe(this.line);
     for (const x of [this.root, this.bar, this.party, this.top, this.logBox, this.lessonBox, this.tipBox]) watch.observe(x);
     addEventListener('resize', () => { this.tall = this.bar.style.minHeight = ''; });
     addEventListener('keydown', (ev) => {
@@ -128,9 +131,9 @@ export class Hud {
     this.lessonBox.hidden = !lesson;
     if (lesson) this.lessonBox.replaceChildren(h('b', {}, lesson.title), h('p', {}, lesson.text), h('button', { onclick: () => this.teach(null) }, 'Got it'));
   }
-  round(n: number) { this.roundLabel.textContent = `Round ${n}`; this.refresh(); }
+  round(n: number) { if (this.card.dataset.id === 'arrivals') this.shut(); this.roundLabel.textContent = `Round ${n}`; this.refresh(); }
   /** `hurry` is there while the player can still speed this foe up. */
-  turn(c: Creature, hurry: (() => void) | null = null) { this.settling = Infinity; this.bar.style.minHeight = isHero(c) ? this.tall : ''; this.tab = c.caster?.cantrips.length ? 'magic' : 'attack'; this.bar.replaceChildren(hurry ? h('button', { class: 'waiting', onclick: hurry }, `${c.name} is acting`, h('small', {}, `${this.touch ? 'Tap' : 'Click'} to hurry them along`)) : h('p', { class: 'waiting' }, isHero(c) ? c.name : `${c.name} is acting`)); this.refresh(); }
+  turn(c: Creature, hurry: (() => void) | null = null) { this.settling = Infinity; this.bar.style.minHeight = isHero(c) ? this.tall : ''; this.tab = c.caster?.cantrips.length ? 'magic' : 'attack'; this.bar.replaceChildren(hurry ? h('button', { class: 'waiting', onclick: hurry }, `${c.name} is acting`, h('small', {}, `${this.touch ? 'Tap' : 'Click'} to hurry them along`)) : h('p', { class: 'waiting' }, isHero(c) ? c.name : `${c.name} is acting`)); this.refresh(); this.showTurn(); }
 
   refresh() {
     const e = this.e;
@@ -150,6 +153,15 @@ export class Hud {
     const driver = e.express !== null && e.creatures.find((c) => has(c, 'conducts'));
     this.train.hidden = !driver;
     if (driver) this.train.replaceChildren('Train due', h('span', { class: 'wide' }, ` on ${driver.name.replace(/^The /, 'the ')}’s turn`));
+    this.incoming.hidden = !e.late.length;
+    if (e.late.length) {
+      const next = Math.min(...e.late.map(x => x.round));
+      const count = e.late.filter(x => x.round === next).length;
+      const title = `Reinforcements · ${count} arriving in round ${next}`;
+      this.incoming.title = title;
+      this.incoming.setAttribute('aria-label', title);
+      this.incoming.replaceChildren(h('b', {}, `R${next}`), h('span', {}, `${count} more`));
+    } else if (this.card.dataset.id === 'arrivals') this.shut();
     const stops = e.order.length ? e.order : e.creatures;
     this.line.replaceChildren(...stops.filter((c) => !c.dead || isHero(c)).map((c) => h('li', { class: `${c.side}${c === driver ? ' driver' : ''}${c === e.active ? ' here' : ''}${c.id === leader ? ' leader' : ''}${alive(c) ? '' : ' down'}`, title: c.name },
       h('button', { 'aria-label': c.name, 'aria-current': c === e.active ? 'step' : null, onclick: (ev: MouseEvent) => this.look(c, ev) }, h('span', { class: 'stop' }, this.faceOf('line', c)), h('b', {}, c.name)))));
@@ -165,6 +177,40 @@ export class Hud {
         h('span', { class: 'hp', style: `--hp:${c.hp / c.maxHp}` }, hp),
         h('span', { class: 'tags' }, tags.map(x => h('i', { class: x.good ? 'good' : 'bad', title: x.about }, x.label)))));
     }));
+  }
+
+  /** A change of turn can put the acting portrait past the edge of a folded screen. */
+  private showTurn() {
+    const here = this.line.querySelector<HTMLElement>('.here');
+    if (!here || this.line.clientWidth >= this.line.scrollWidth) return;
+    const x = here.offsetLeft - this.line.scrollLeft;
+    if (x < 0) this.line.scrollLeft = here.offsetLeft;
+    else if (x + here.offsetWidth > this.line.clientWidth) this.line.scrollLeft += x + here.offsetWidth - this.line.clientWidth;
+  }
+
+  private showArrivals() {
+    const e = this.e;
+    if (!e?.late.length || (!this.card.hidden && this.card.dataset.id === 'arrivals')) { this.shut(); return; }
+    this.card.dataset.id = 'arrivals';
+    const waves = new Map<number, Creature[]>();
+    for (const { c, round } of e.late) {
+      const group = waves.get(round) ?? [];
+      group.push(c);
+      waves.set(round, group);
+    }
+    const goal = e.goal;
+    this.card.replaceChildren(
+      h('h2', {}, 'Reinforcements'),
+      h('p', {}, 'They join at the end of the turn order when their round starts.'),
+      ...[...waves].sort(([a], [b]) => a - b).map(([round, crew]) =>
+        h('div', { class: 'wave' }, h('b', {}, 'Round ' + round),
+          crew.map(c => h('div', {}, this.faceOf('incoming', c), c.name)))),
+      ...(goal.kind === 'leader' ? [h('p', { class: 'traits' }, `Defeat ${e.get(goal.id).name.replace(/^The /, 'the ')} and the fight ends immediately.`)] : []),
+      h('button', { onclick: () => { this.shut(); this.incoming.focus(); } }, 'Back to the fight'),
+    );
+    this.card.hidden = false;
+    this.card.scrollTop = 0;
+    this.card.querySelector('button')?.focus({ preventScroll: true });
   }
 
   /** Shows where someone is and everything worth knowing about them. Asking twice puts it away. */
@@ -359,7 +405,7 @@ export class Hud {
         h('div', { class: 'bar-top' },
           h('div', { class: 'whose' }, this.faceOf('bar', c), h('div', {}, h('b', {},
             player && h('span', { class: 'turn-owner' }, player.away ? `Covering for ${player.away} · ` : 'Your turn · '),
-            runHint && h('span', { class: 'running', 'aria-label': runHint }, bonus ? `+${bonus}` : `Run ${runUp(c)}`), c.name), h('span', { class: 'left' }, pips(c.turn.actions, Math.max(3, c.turn.actions)), h('button', { 'aria-label': c.reaction ? 'Reaction ready' : 'Reaction spent', class: `react${c.reaction ? ' on' : ''}`, title: c.reaction ? 'Reaction ready' : 'Reaction spent', onclick: (ev: MouseEvent) => this.tip({ x: ev.clientX, y: ev.clientY - 30, title: c.reaction ? 'Reaction ready' : 'Reaction spent', lines: ['One quick response between your turns, like blocking with a shield or swinging at someone who walks away. The game asks when there’s a chance.'] }) }, 'Reaction')))),
+            runHint && h('span', { class: 'running', 'aria-label': runHint }, bonus ? `+${bonus}` : `Run ${runUp(c)}`), c.name), h('span', { class: 'left' }, pips(c.turn.actions, Math.max(3, c.turn.actions)), h('button', { 'aria-label': c.reaction ? 'Reaction ready' : 'Reaction spent', class: `react${c.reaction ? ' on' : ''}`, title: c.reaction ? 'Reaction ready' : 'Reaction spent', onclick: (ev: MouseEvent) => this.tip({ x: ev.clientX, y: ev.clientY - 30, title: c.reaction ? 'Reaction ready' : 'Reaction spent', lines: ['One quick response between your turns, like blocking with a shield or swinging at someone who walks away. The game asks when there’s a chance.'] }) }, 'R', h('span', {}, 'eaction'))))),
           h('div', { class: 'luck' }, !selected && list.filter((a) => a.group === 'hero').map((a) => h('button', { 'data-action': a.id, title: a.desc, onclick: () => { if (!this.touch) { pick(a); return; } this.tip({ x: 0, y: 0, title: a.name, lines: [a.desc] }); this.offer('Use it', a.cost, c.turn.actions, () => pick(a), () => pick(null)); } }, 'Hero Point', c.heroPoints > 1 && ` ×${c.heroPoints}`))),
           h('nav', { class: 'tabs', role: 'tablist' }, TABS.filter(([id]) => inTab(id).length).map(([id, label]) => {
             const tip = cue(id);

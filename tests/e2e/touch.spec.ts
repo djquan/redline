@@ -4353,6 +4353,7 @@ for (const [width, height] of [SCREENS['cover, large text'], SCREENS['unfolded o
     await expect(locker).toHaveCount(0);
     await expect(page.locator('.seat').first()).toContainText('Express Service active');
     await expect(page.locator('.ticket')).toContainText('lit tracks');
+    await expect(page.locator('.ticket .crowd')).toContainText(/Motorman.*Round 2/);
     await expect(page.locator('.retirement')).toContainText('2 of 3 signed');
   });
 }
@@ -4820,3 +4821,53 @@ test('a lone rider walks past the Tollkeeper on their original ticket', async ({
   expect(t.flags).not.toContain('toll-receipt');
   expect(t.silver).toBe(0);
 });
+
+for (const [width, height] of [[360, 640], [568, 320], [751, 390]] as const) {
+  test(`preview reinforcements by round and keep the active portrait on screen at ${width}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await open(page, 33, { lessons: false, reduceMotion: true });
+    const drill = DRILLS.find(d => d.id === 'parcel')!;
+    const plan = drillPlan(drill, PREMADES.slice(0, 4), 'easy');
+    await page.evaluate(fight => {
+      const key = 'redline.save.v1', s = JSON.parse(localStorage.getItem(key)!);
+      localStorage.setItem(key, JSON.stringify({ ...s, fights: { sandbox: fight } }));
+    }, new Timeline(plan).save());
+    await page.reload();
+    await page.getByRole('button', { name: /Back to the fight/ }).tap();
+    const end = page.locator('.end:visible'), incoming = page.locator('.incoming'), panel = page.locator('.dossier');
+    await end.waitFor();
+    await expect(page.locator('.find-leader')).toContainText('Protect the courier');
+    if (width > height) {
+      const reaction = (await page.locator('.react').boundingBox())!;
+      expect(reaction.x + reaction.width).toBeLessThanOrEqual((await page.locator('.luck button').boundingBox())!.x);
+    }
+    await expect(incoming).toHaveAccessibleName('Reinforcements · 1 arriving in round 2');
+    const actions = () => page.evaluate(() => window.redline.battle!.line.answers.length);
+    const before = await actions();
+    await incoming.tap();
+    await expect(panel.locator('.wave')).toHaveCount(2);
+    await expect(panel.locator('.wave').first()).toContainText(/Round 2.*Skeleton Guard/);
+    await expect(panel.locator('.wave').last()).toContainText(/Round 3.*Ghoul/);
+    expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await panel.getByRole('button', { name: 'Back to the fight' }).tap();
+    await expect(panel).toBeHidden();
+    expect(await actions()).toBe(before);
+    const round = () => page.evaluate(() => window.redline.battle!.e.round);
+    for (let n = 0; n < 8 && await round() === 1; n++) {
+      await expect.poll(() => page.locator('.line .here').evaluate(el => {
+        const box = el.getBoundingClientRect(), rail = el.parentElement!.getBoundingClientRect();
+        return box.left >= rail.left - 1 && box.right <= rail.right + 1;
+      })).toBe(true);
+      const mark = await actions();
+      await end.tap();
+      await expect.poll(actions).toBeGreaterThan(mark);
+      await end.waitFor();
+    }
+    await expect(incoming).toHaveAccessibleName('Reinforcements · 1 arriving in round 3');
+    await incoming.tap();
+    await expect(panel.locator('.wave')).toHaveCount(1);
+    await expect(panel).not.toContainText('Skeleton Guard');
+    await incoming.tap();
+    await expect(panel).toBeHidden();
+  });
+}

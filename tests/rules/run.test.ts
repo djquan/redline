@@ -83,7 +83,21 @@ describe('a whole ride', () => {
     const c = rider(run.riders[0]!);
     expect([c.hp, c.maxHp]).toEqual([13, rider({ ...run.riders[0]!, boons: [] }).maxHp + 6]);
   });
-  test.each([1, 2, 4])('ends with the Motorman, tougher than what he was, and never past what a party of %i can take', (size) => {
+  test.each([1, 2, 3, 4])('Fort Totten gives larger parties one round before the crew arrives, party of %i', size => {
+    const run = { ...board(party.slice(0, size), 41), cleared: STATIONS.length - 1 };
+    for (const option of [{}, { challenge: 'easy' }, { challenge: 'hard' }, { day: '2026-04-24' }, { express: true }] as const) {
+      const trip = { ...run, ...option };
+      const stop = stops(trip)[0]!;
+      const [boss, ...crew] = lineup(stop, trip.express).foes;
+      const delayed = size >= 3 && !trip.day && !trip.express && trip.challenge !== 'hard';
+      expect(boss!.round).toBeUndefined();
+      expect(boss!.hp).toBe(Math.round(MONSTERS[boss!.id]!.hp * (delayed ? size === 3 ? 1.1 : 1.35 : 1.5)));
+      if (delayed) expect(crew.length).toBeGreaterThan(0);
+      for (const member of crew) expect(member.round ?? 1).toBe(delayed ? 2 : 1);
+    }
+  });
+
+  test.each([1, 2, 3, 4])('ends with the Motorman, tougher than what he was, and never past what a party of %i can take', (size) => {
     for (const seed of seeds) {
       const stop = stops({ ...board(party.slice(0, size), seed), cleared: STATIONS.length - 1 })[0]!, { foes, goal } = lineup(stop);
       expect(foes[0]).toMatchObject(MOTORMAN);

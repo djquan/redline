@@ -61,7 +61,12 @@ function ticket(s: Stop, party: Creature[], riders: Rider[], ride: () => void) {
       'Face your doubles. Defeat them or speak your name beside your own.',
       h('strong', {}, 'Half a Ticket · Trade places with a foe')));
   const tally = new Map<string, { n: number; look: Look; name: string }>(), [prize, about] = rewardOf(s);
-  for (const f of lineup(s).foes) { const name = f.name ?? MONSTERS[f.id]!.name, seen = tally.get(name); if (seen) seen.n++; else tally.set(name, { n: 1, name, look: f.look ?? spawnMonster(f.id, 0).look }); }
+  for (const f of lineup(s).foes) {
+    const name = (f.name ?? MONSTERS[f.id]!.name) + (f.round && f.round > 1 ? ' · Round ' + f.round : '');
+    const seen = tally.get(name);
+    if (seen) seen.n++;
+    else tally.set(name, { n: 1, name, look: f.look ?? spawnMonster(f.id, 0).look });
+  }
   return h('button', { class: 'ticket', onclick: ride }, h('img', { src: `scenes/${s.scene}.webp`, alt: '' }), s.signer && h('span', { class: 'signer' }, 'Signature · ', s.signer.name), h('b', {}, s.reward.kind === 'end' ? STATIONS.at(-1)! : SCENES[s.scene]!.name), h('span', { class: 'terms', 'data-threat': s.threat }, h('strong', {}, titleCase(s.threat)), ` ${GOALS[s.goal].name}`), s.twist && h('span', { class: 'twist' }, h('b', {}, TWISTS[s.twist].name), TWISTS[s.twist].about),
     h('span', { class: 'crowd' }, [...tally.values()].map(({ n, name, look }) => h('span', {}, face(look), h('small', {}, n > 1 ? `${n} × ${name}` : name)))), h('span', { class: 'prize' }, s.reward.kind === 'boon' ? preview(s.reward.id, party, riders) : [h('b', {}, prize), about]));
 }
