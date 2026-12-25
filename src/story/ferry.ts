@@ -47,7 +47,7 @@ export async function crossing(d: Director, w: World) {
       w.did('You lit the three lamps. The night ferry owes you and everyone in your care a free crossing.');
       await d.say(null, 'A star pricks through the water. The boat nudges the bank. Three words have been punched out of the paper. NIGHT FERRY PASS.');
       await d.showObject('pool-boat', false);
-      await d.say(null, 'You fish it out. Under the fold, in very small print, “The lamplighter and all in their care cross free.”');
+      await d.say(null, 'You fish it out. Under the fold, in very small print, “The lamplighter and all in their care cross free.” The box for the number of passengers has room for four figures.');
     }
   }
   await d.ferry(null);

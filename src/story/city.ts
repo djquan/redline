@@ -128,7 +128,7 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
       const quote = crew ? `That brings it down from ${passengers * fare} to ${fare} silver. How will you pay?`
         : fare ? `${fare} silver. How will you pay?` : 'Just you, then. You’re paid up.';
       const c = await d.choose(KEEPER, quote, [
-        ...only(w.has('ferry-pass'), { id: 'ferry', text: 'Show the night ferry pass. “Everyone here is in my care.”', why: 'Cross free with the whole party' }),
+        ...only(w.has('ferry-pass'), { id: 'ferry', text: 'Show the night ferry pass. “Everyone here is in my care.”', why: 'Cross free with the whole party · Uses your pass' }),
         ...only(pip, { id: 'badge', text: 'Pip? You’ve gone a funny color.', why: 'Pip is holding something behind his back' }),
         ...only(w.tale.silver >= fare, { id: 'pay', text: fare ? `Pay ${fare} silver. “I want a receipt.”` : '“Then I’ll be on my way.”',
           why: fare ? `Cross without a fight · ${w.tale.silver - fare} silver left` : 'Cross free' }),
@@ -231,6 +231,9 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
       await chorus(d, w, { maren: 'I know that voice. That’s what I sounded like.', brannoch: 'There’s a wee girl over there with a rake.', grukka: 'She’s hunting a pen of sheep, and she wants me to call it hunting.', pip: 'That lady’s only got a sign. She’s going up against longbows with a sign.', ilyrene: 'It’s the same sum. She’s only drawn a line around who counts.' });
       if (nettle) await d.say(NETTLE, 'You can’t shoot THEM! They fought for OUR stairs! You can shoot them, but then YOU’VE got to do the stairs!');
       const c = await d.choose(VANE, 'You can help, or you can stand aside. I’d take it as a kindness if you did one of them quickly.', [
+        ...only(w.has('ferry-pass') && !w.has('ferry-crossed') && !w.has('town-ferry'), {
+          id: 'town-ferry', text: '“Hob, count heads. I’ve got a ticket for everyone in my care.”', why: 'Give Tollgate your unused ferry pass',
+        }),
         ...only(w.has('watch-whistle'), { id: 'watch', text: 'Tap twice, scrape once. “Warden Coyle, this belonged to your brother.”', why: 'The whistle from Thornwood' }),
         ...only(w.has('minute-returned'), { id: 'neighbors', text: '“Carol, start with the children. Vane, send two of yours with each family.”', why: 'Arthur’s call' }),
         { id: 'expose', text: 'Tell her Wardens what happened to the six.', check: { skill: 'intimidation', dc: w.has('vane-truth') ? 12 : 16 } },
@@ -239,6 +242,14 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
         { id: 'stop', text: 'You’ll have to go through us.', tone: 'blood' }, { id: 'aside', text: 'Stand aside.', why: 'Let the Wardens shoot into the crowd', tone: 'blood' },
         ...only(cause(), { id: 'help', text: 'She’s right. Help her finish it.', why: 'Fill the train', tone: 'blood' as const }),
       ]);
+      if (c.id === 'town-ferry') {
+        await d.say(HOB, 'Count heads? Half the little ones are asleep under coats. Give me that. Where it says how many, I’ll put Tollgate.');
+        await d.say(VANE, 'I’m not in your care, Hob.');
+        await d.say(HOB, 'Two slices. No crusts. Jam on the side. Every morning since you took the watch. I think I know who’s in my care.');
+        w.flag('town-ferry');
+        w.did('You gave Hob the night ferry pass for all of Tollgate, including Vane.');
+        await d.say(null, 'Hob tears off the stub for you. Down by the river, three lamps come on. A bell answers each one.');
+      }
       if (c.id === 'neighbors') {
         await d.say(CAROL, 'I’ve got four on O Street if they don’t mind a dog. You with the bow, take the little one’s hand. Where’s your coat?');
         await d.say(null, 'Somebody gives him a coat. By the time Vane finds her voice, half her archers have gone up the hill carrying children.');
@@ -252,7 +263,7 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
         w.flag('watch-returned');
         w.did('You gave Coyle his brother’s whistle. He called the end of the watch on M Street.');
       }
-      const swayed = c.id === 'watch' || c.id === 'neighbors' || c.id === 'keys' || (!!c.passed && (await persuade(d, w, c.id)));
+      const swayed = c.id === 'town-ferry' || c.id === 'watch' || c.id === 'neighbors' || c.id === 'keys' || (!!c.passed && (await persuade(d, w, c.id)));
       if (swayed) {
         w.flag('street-peace'); w.judged({ maren: 2, brannoch: 2, pip: 1, fizzwick: 1, grukka: 1, ilyrene: 1 }); w.did('Nobody died on M Street.');
         await d.say(null, c.id === 'keys' ? 'The keys ring, just once, in the cold air. Every head on both sides of the street turns to look, as if they’d each heard their own front door.' : 'She takes the arrow off the string. It’s a small sound, and the whole street hears it.');

@@ -161,3 +161,10 @@ Wenna sent the volunteers upstairs. The narrator said the wall was opening. It w
 The collector now comes from one of the pits. The first phone picture showed the collector while Vell spoke, so the camera now turns to Vell when he explains the switch. The wall opens once, after the fight. The skeletons are marked Guard and Champ. In the turn order, allies identify themselves and their portraits explain what they do. Vell’s card used to say “Original stat block.” It now lists his spells. Denise’s gold Ally badge indicates that she has to survive.
 
 Seven targeted browser checks passed, including the crypt, the gate and the two outcomes at the altar. The check for Vell opens his card at 344, 751 and 933 pixels, fights beside him, reloads and checks the open door.
+
+## One ticket for a town
+
+Two parties solved the lamp puzzle and crossed the Mall another way. The ticket sat in the pack for the rest of the trip. It now says how many people can fit. If you save the crossing for M Street, Hob can take the whole town. Vane doesn’t think she belongs on the list. He remembers her breakfast order.
+
+* Give the pass to Hob with a crowded list of alternatives, rotate the phone and reload while Vane argues. Check the stub in the Story tab and the breakfast at the end. Use the pass at the toll on another run. It should be punched and the second offer should never appear.
+* The first automated reader kept selecting Pay at the taxi. It now chooses a payment only when the ferry is also an option. A limit on steps per chapter will report a stuck route with the seed and last choice.

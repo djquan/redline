@@ -40,4 +40,25 @@ test('a wrong lamp and repeated interruptions still lead to one free passage and
   expect(r.tale.flags).not.toContain('keys');
   expect(r.fights.some(f => f.chapter === 'mall')).toBe(false);
   expect(r.lines.some(line => line.includes('postage paid'))).toBe(true);
+  expect(r.tale.flags).not.toContain('town-ferry');
+});
+
+test('an unused ticket gets Tollgate safely past the archers, even after leaving mid-conversation', async () => {
+  const r = await read(7, {
+    quit: 0.17,
+    visit: ids => ['boat', 'bell', 'gull', 'star', 'denise'].find(id => ids.includes(id)),
+    lean: (choices, w) => {
+      if (choices.some(c => c.id === 'ferry')) return choices.some(c => c.id === 'pay') ? 'pay' : 'half';
+      return choices.some(c => c.id === 'town-ferry') ? 'town-ferry' : kind(choices, w);
+    },
+  });
+  expect(r.problems).toEqual([]);
+  expect(r.tale.flags).toEqual(expect.arrayContaining(['ferry-pass', 'town-ferry', 'street-peace']));
+  expect(r.tale.flags).not.toContain('ferry-crossed');
+  expect(r.fights.some(f => f.chapter === 'street')).toBe(false);
+  expect(r.lines.some(line => line.includes('postage paid'))).toBe(false);
+  expect(r.lines.filter(line => line.includes('one more breakfast'))).toHaveLength(1);
+  const tickets = storyItems(r.tale).filter(item => item.icon === 'boat');
+  expect(tickets.map(t => t.name)).toEqual(['Ferry stub']);
+  expect(tickets[0]?.text).toContain('TOLLGATE');
 });

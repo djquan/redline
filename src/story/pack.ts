@@ -37,9 +37,10 @@ export function storyItems(tale: Tale) {
   if (has('toll-receipt')) items.push({ icon: 'receipt', name: 'Toll receipt', text: has('crew-fare')
     ? 'CREW · 50 silver for the whole party. Denise wrote your names underneath.'
     : 'PAID IN FULL. Half a page of close figures and a little drawing of a dog in the margin.' });
-  if (has('ferry-pass')) items.push({ icon: 'boat', name: 'Night ferry pass', text: has('ferry-crossed')
+  if (has('town-ferry')) items.push({ icon: 'boat', name: 'Ferry stub', text: 'Passengers · TOLLGATE. Hob ran out of room for the E. Underneath he’s added, “Vane too.”' });
+  else if (has('ferry-pass')) items.push({ icon: 'boat', name: 'Night ferry pass', text: has('ferry-crossed')
     ? 'A half-moon punched out of the corner. In the Tollkeeper’s own hand, “EVERYONE.”'
-    : '“The lamplighter and all in their care cross free.” A timetable stamped by three lights on the Mall.' });
+    : '“The lamplighter and all in their care cross free.” One crossing. There’s room for a whole town.' });
   else if (has('paper-boat')) items.push({ icon: 'boat', name: 'Paper boat', text: 'Three lamps by a long pool. A white needle of stone. “' + RHYME + '”' });
   if (has('red-collar')) items.push({ icon: 'collar', name: 'Red collar', text: 'BISCUIT. “If lost, find Milo. Reward.” You found it on a bench at Farragut North.' });
   if (has('biscuit-print')) items.push({ icon: 'paw', name: 'Paw print', text: 'One paw in purple ink on a station receipt. Milo has signed as a witness.' });

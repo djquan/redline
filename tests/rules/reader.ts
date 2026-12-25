@@ -33,7 +33,11 @@ export async function read(seed: number, o: { letter?: Parameters<typeof newTale
     const log: Entry[] = [], start = structuredClone(tale);
     const wrong = (what: string) => problems.push(`${chapter.id}: ${what}`);
     const clean = (l: string) => { if (!l.trim() || /undefined|\[object|NaN|null/.test(l)) wrong(l); };
-    const beat = () => { if (o.quit && quits.next() < o.quit) throw new Left(); };
+    let steps = 0;
+    const beat = () => {
+      if (++steps > 1_000) throw new Error(`Seed ${seed} stalled in ${chapter.id} after ${JSON.stringify(log.at(-1))}`);
+      if (o.quit && quits.next() < o.quit) throw new Left();
+    };
     const speaks = (who: Parameters<Director['say']>[0]) => {
       const m = who && NAMES.get(who.name);
       if (!m && who?.look && who.name !== world.you.name && !who.name.endsWith(' · on the phone')) {

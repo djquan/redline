@@ -3388,6 +3388,41 @@ test('the survivor by the Kettle fire teaches the watch knock once and stays in 
   expect((await saved(page)).tale.flags).toContain('tern-knock');
 });
 
+test('Hob keeps a place for Vane if the party saves its night ferry pass for M Street', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 570 });
+  await openStory(page, 'street', tale(['maren', 'brannoch', 'pip'], w => {
+    for (const flag of ['paper-boat', 'ferry-pass', 'toll-paid', 'watch-whistle', 'minute-returned', 'cause']) w.flag(flag);
+  }), 7, { largeText: true });
+  await reach(page, '[data-choice=town-ferry]');
+  await expect(page.locator('.speaker-name')).toHaveText('Hob Arden');
+  await page.locator('.dialogue .next').tap();
+  await expect(page.locator('.speaker-name')).toHaveText('Warden Vane');
+  await page.setViewportSize({ width: 751, height: 390 });
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.speaker-name')).toHaveText('Warden Vane', { timeout: 20_000 });
+  await page.locator('.dialogue .next').tap();
+  await expect(page.locator('.speaker-name')).toHaveText('Hob Arden');
+  await expect(page.locator('.dialogue')).toContainText('No crusts');
+  await reach(page, '.dialogue:has-text("arrow off the string") .next');
+  await page.locator('.open-pack').tap();
+  await page.locator('.pack-views').getByText('Story', { exact: true }).tap();
+  await expect(page.locator('.story-items')).toContainText('Ferry stub');
+  await expect(page.locator('.story-items')).not.toContainText('Night ferry pass');
+  const outcome = (await saved(page)).tale;
+  expect(outcome.flags).toEqual(expect.arrayContaining(['street-peace', 'town-ferry']));
+  expect(outcome.deeds.filter(s => s.includes('night ferry'))).toHaveLength(1);
+  expect(outcome.aboard).toBe(0);
+});
+
+test('a punched ferry pass cannot be spent again on M Street', async ({ page }) => {
+  await page.setViewportSize({ width: 344, height: 700 });
+  await openStory(page, 'street', tale([], w => { w.flag('ferry-pass'); w.flag('ferry-crossed'); }));
+  await reach(page, '.dialogue:has-text("being sorry") .next');
+  await expect(page.locator('[data-choice=talk]')).toBeVisible();
+  await expect(page.locator('[data-choice=town-ferry]')).toHaveCount(0);
+});
+
 test('Coyle recognizes his brother’s whistle and stands down on M Street', async ({ page }) => {
   await page.setViewportSize({ width: 751, height: 390 });
   await openStory(page, 'street', tale([], w => w.flag('watch-whistle')));
