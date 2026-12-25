@@ -445,7 +445,7 @@ export class App {
     const keep = () => { save.fights[from] = line.save(); persist(); };
     keep();
     const seats = at ?? (from === 'story' && this.table ? await this.table.deal(line.save(), sinceLast(save.trail.entries)) : null);
-    this.battle = new Battle(this.stage, this.hud, line, save.settings, this.sound, save.taught, keep, seats);
+    this.battle = new Battle(this.stage, this.hud, line, save.settings, this.sound, save.taught, keep, seats, from === 'run' ? save.run : null);
     this.company.hidden = true;
     const winner = await this.battle.run();
     if (this.again) {

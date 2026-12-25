@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { JOBS, acceptJob, claimPay, mailTicket, outOfTime, jobReport, type JobId } from '../../src/game/jobs';
+import { JOBS, onShift, acceptJob, claimPay, mailTicket, outOfTime, jobReport, type JobId } from '../../src/game/jobs';
 import { board, clear, departures, entry, give, reboard, rider, tonight } from '../../src/game/run';
 import { fresh, importSave, parse } from '../../src/game/saved';
 import { BOONS, FINDS } from '../../src/rules/boons';
@@ -164,4 +164,34 @@ test('green laces cover one Step each turn, never a Stride or a second Step', ()
   expect([c.turn.actions, c.pos.x]).toEqual([2, 4]);
   c.turn = freshTurn(3);
   expect(move('step').cost).toBe(0);
+});
+
+test('the in-fight job reminder agrees with victory and never awards early', () => {
+  const result = { round: 2, healed: 0 };
+  const mail = start('mail');
+  expect(onShift(mail, result)).toBeNull();
+  mail.at = 1 - mailTicket(mail);
+  expect(onShift(mail, result)?.detail).toContain('No brass slot');
+  mail.at = mailTicket(mail);
+  expect(onShift(mail, result)?.ready).toBe(true);
+
+  const care = start('care');
+  care.at = 0;
+  expect(onShift(care, result)?.ready).toBe(false);
+  expect(onShift(care, { ...result, healed: 1 })?.ready).toBe(true);
+  expect(care.job!.stops).toEqual([]);
+  win(care, 0, 2, 1);
+  care.at = 1;
+  expect(onShift(care, result)?.title).toBe('Ward 1/2');
+  win(care, 1);
+  care.at = 0;
+  expect(onShift(care, result)).toBeNull();
+
+  const clock = start('clock');
+  clock.at = 0;
+  expect(onShift(clock, result)?.detail).toContain('Win by');
+  expect(onShift(clock, { ...result, round: 3 })?.detail).toContain('Past round 2');
+  for (let i = 0; i < 4; i++) win(clock, 0, 3);
+  clock.at = 0;
+  expect(onShift(clock, result)).toBeNull();
 });

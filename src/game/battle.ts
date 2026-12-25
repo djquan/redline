@@ -19,6 +19,8 @@ import type { Sound } from '../audio/sound';
 import { Barks, type Cue } from './barks';
 import { BUSKER } from './busker';
 import { LESSONS, lessonFor } from './lessons';
+import { onShift } from './jobs';
+import type { Run } from './run';
 import type { Settings } from './saved';
 import type { Seats } from './table';
 import type { Timeline } from './timeline';
@@ -53,7 +55,7 @@ export class Battle {
   private undoMark = 0;
 
   /** `changed` runs after every decision, so the fight can be saved. */
-  constructor(private readonly stage: Stage, private readonly hud: Hud, readonly line: Timeline, private readonly settings: Settings, private readonly sound: Sound, private readonly taught: string[], private readonly changed: () => void, private readonly seats: Seats | null = null) {}
+  constructor(private readonly stage: Stage, private readonly hud: Hud, readonly line: Timeline, private readonly settings: Settings, private readonly sound: Sound, private readonly taught: string[], private readonly changed: () => void, private readonly seats: Seats | null = null, private readonly ride: Run | null = null) {}
   get e() { return this.line.e; }
 
   /** Keeps the slippery ground on the map in step with the rules. */
@@ -168,6 +170,11 @@ export class Battle {
     const { active } = this.e;
     if (active) { stage.setActive(active.id); hud.turn(active); }
     hud.round(this.rounds);
+    this.shift();
+  }
+
+  private shift() {
+    this.hud.shift(this.ride && onShift(this.ride, { round: this.e.round, healed: this.line.report.healed }));
   }
 
   private credit(source: string | undefined, target: string, what: keyof Tally, n: number) {
@@ -232,6 +239,7 @@ export class Battle {
       case 'log': this.postures(); return;
       case 'round': {
         hud.round(ev.round);
+        this.shift();
         if (e.goal.kind === 'hold' && ev.round === e.goal.rounds) { hud.log('Last round. Stay up and it’s over', 'good'); sound.play('arrive'); return stage.wait(0.9); }
         if (e.pitch) stage.say(BUSKER.id, BUSKER.patter[(ev.round - 1) % BUSKER.patter.length]!);
         if (ev.round > 1) return stage.wait(0.25);
@@ -272,7 +280,7 @@ export class Battle {
         this.refresh(ev.id);
         return stage.wait(0.42);
       }
-      case 'healed': sound.play('heal'); stage.effects.sparks(stage.middle(ev.id).setY(0.4), '#a8f0b8', 20, 1.8, 0.3, 1, -2.5); stage.float(ev.id, `+${ev.amount}`, 'heal'); this.refresh(ev.id); return stage.wait(0.45);
+      case 'healed': this.shift(); sound.play('heal'); stage.effects.sparks(stage.middle(ev.id).setY(0.4), '#a8f0b8', 20, 1.8, 0.3, 1, -2.5); stage.float(ev.id, `+${ev.amount}`, 'heal'); this.refresh(ev.id); return stage.wait(0.45);
       case 'cast': {
         const a = actor(ev.id), spell = SPELLS[ev.spell]!, from = stage.middle(ev.id), targets = ev.targets.map((t) => stage.middle(t)), point = ev.point && ev.cells.length ? cellCenter(ev.point, 0.4) : undefined;
         const look = point ?? targets.find((t) => t.distanceTo(from) > 0.5);

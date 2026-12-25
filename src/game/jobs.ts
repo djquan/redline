@@ -62,12 +62,29 @@ export function jobReport(job: NightJob, cleared: number, round: number) {
 
 export interface Result { round: number; healed: number }
 
+function qualifies(run: Run, id: JobId, result: Result) {
+  return id === 'mail' ? run.at === mailTicket(run) : id === 'care' ? result.healed > 0 : result.round <= 2;
+}
+
+/** Show what would count on victory without stamping a job the party could still lose. */
+export function onShift(run: Run, result: Result) {
+  const { job } = run;
+  if (!job || run.at === null || job.stops.length === 2 || outOfTime(job, run.cleared)) return null;
+  const pass = qualifies(run, job.id, result);
+  const status = {
+    mail: ['Mail', pass ? 'Brass slot here. Win to deliver.' : 'No brass slot here. This stop won’t count.'],
+    care: ['Ward', pass ? 'HP recovered. Win to sew this patch.' : 'Recover HP before you win. Try a potion or a healing spell.'],
+    clock: ['Clock', pass ? 'Win by the end of round 2.' : 'Past round 2. This stop won’t count.'],
+  } as const;
+  const [title, detail] = status[job.id];
+  return { title: title + ' ' + job.stops.length + '/2', detail, ready: pass && job.id !== 'clock' };
+}
+
 /** Only call while settling a win, before advancing the station counter. */
 export function stampJob(run: Run, result: Result) {
   const { job, cleared } = run;
   if (!job || outOfTime(job, cleared) || job.stops.length >= 2 || job.stops.includes(cleared)) return;
-  const pass = job.id === 'mail' ? run.at === mailTicket(run) : job.id === 'care' ? result.healed > 0 : result.round <= 2;
-  if (pass) job.stops.push(cleared);
+  if (qualifies(run, job.id, result)) job.stops.push(cleared);
 }
 
 export function claimPay(run: Run, index: number) {

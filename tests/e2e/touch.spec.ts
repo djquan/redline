@@ -5020,6 +5020,13 @@ for (const [width, height] of [[360, 640], [751, 390]] as const) {
     await expect(page.locator('.end:visible')).toBeVisible({ timeout: 30000 });
     const run = await page.evaluate(() => JSON.parse(localStorage.getItem('redline.save.v1')!).run);
     expect(run.at).toEqual(mailTicket(run));
+    const shift = page.locator('.log .shift');
+    await expect(shift).toContainText('Mail 0/2 ✓');
+    await expect(shift.locator('span')).toBeHidden();
+    await page.locator('.log-toggle').tap();
+    await expect(shift.locator('span')).toBeVisible();
+    await expect(shift).toContainText('Win to deliver');
+    await page.locator('.log-toggle').tap();
   });
 
   for (const id of ['mail', 'care', 'clock'] as const) {
@@ -5403,3 +5410,46 @@ for (const place of ['bridge', 'creek', 'crypt'] as const) {
     await expect(speaker).toBeInViewport();
   });
 }
+
+test('check the night ward on a phone, drink a potion and resume before winning', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await open(page, 17, { lessons: false, reduceMotion: true, largeText: true });
+  const run = board(PREMADES.slice(0, 4), 114, null, false, 'easy');
+  run.aboard = null;
+  acceptJob(run, 'care');
+  for (const rider of run.riders) rider.state = { hp: 9, items: { 'healing-potion': 1 } };
+  await page.evaluate(r => {
+    const key = 'redline.save.v1';
+    localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key)!), run: r }));
+  }, run);
+  const enter = async () => {
+    await page.reload();
+    await page.getByRole('button', { name: /^Last Train/ }).tap();
+  };
+  await enter();
+  await page.locator('.tickets > button').first().tap();
+  const log = page.locator('.log'), shift = log.locator('.shift');
+  await expect(page.locator('.end:visible')).toBeVisible({ timeout: 30_000 });
+  await expect(shift.locator('b')).toHaveText('Ward 0/2');
+  const last = log.locator('[role=log] p').last();
+  await expect.poll(() => last.evaluate(el => {
+    const parent = el.parentElement!.getBoundingClientRect(), row = el.getBoundingClientRect();
+    return row.top >= parent.top - 1 && row.bottom <= parent.bottom + 1;
+  })).toBe(true);
+  await log.locator('.log-toggle').tap();
+  await expect(shift.locator('span')).toBeVisible();
+  await expect(shift).toContainText('potion');
+  await log.locator('.log-toggle').tap();
+  await page.getByRole('tab', { name: 'Gear' }).tap();
+  await page.locator('[data-action="item:healing-potion"]').tap();
+  await page.locator('.party-rail .here').tap();
+  await page.locator('.tip .go').tap();
+  await expect(shift.locator('b')).toHaveText('Ward 0/2 ✓');
+  await expect(page.locator('.end:visible')).toBeVisible();
+  await enter();
+  await expect(shift).toContainText('Ward 0/2 ✓', { timeout: 20_000 });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(shift.locator('span')).toBeVisible();
+  await expect(shift).toContainText('HP recovered. Win');
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('redline.save.v1')!).run.job.stops)).toEqual([]);
+});

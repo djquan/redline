@@ -125,3 +125,9 @@ All seven browser checks passed. The story reader also checks the cast before li
 ## Reaching the warning at Fort Totten
 
 On seed 130684945 the retirement card made the objective three lines tall. At 1440 × 900, selecting Train due hit Maren’s health card. The party now follows the measured height of the header on desktop too. The new test reproduced the overlap, then opened the warning at five sizes. Replaying the saved turn let Pip, Maren and Brannoch step clear. The party finished the ride.
+
+## Checking a job mid-fight
+
+Across twelve scripted Gentle rides, seven crews made it home and eight earned job pay. Only one of four Night Ward crews finished the quilt. The player could check the rules on the platform and learn whether they succeeded after winning, but had to remember in between.
+
+Open the log in a fight. Recover some HP and check the Ward reminder, then reload before winning. The patch should be ready and the counter unchanged. Win the fight to earn it. Check that a marked mail route shows the slot, and that the clock stops counting a fight after round two. The reminder uses the same conditions as the pay desk.

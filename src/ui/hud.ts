@@ -77,7 +77,8 @@ export class Hud {
   private readonly party = h('div', { class: 'party-rail' });
   private readonly logLines = h('div', { id: 'combat-log', role: 'log', 'aria-label': 'Combat log', tabIndex: 0 });
   private readonly logToggle = h('button', { class: 'log-toggle', 'aria-label': 'Combat log', 'aria-expanded': false, 'aria-controls': 'combat-log', onclick: () => this.expandLog(!this.logBox.classList.contains('open')) }, '⌄');
-  private readonly logBox = h('div', { class: 'log' }, this.logLines, this.logToggle);
+  private readonly work = h('div', { class: 'shift', role: 'status', hidden: true });
+  private readonly logBox = h('div', { class: 'log' }, this.work, this.logLines, this.logToggle);
   private readonly bar = h('section', { class: 'bar', 'aria-label': 'Actions' });
   private readonly more = h('span', { class: 'more-actions', hidden: true }, 'More ↓');
   private readonly tipBox = h('div', { class: 'tip', hidden: true });
@@ -270,6 +271,14 @@ export class Hud {
     this.logToggle.setAttribute('aria-expanded', String(open));
     this.logToggle.textContent = open ? '⌃' : '⌄';
     this.logLines.scrollTop = this.logLines.scrollHeight;
+  }
+
+  shift(progress: { title: string; detail: string; ready: boolean } | null) {
+    this.work.hidden = !progress;
+    if (!progress) { this.work.replaceChildren(); return; }
+    const { title, detail, ready } = progress;
+    this.work.classList.toggle('ready', ready);
+    this.work.replaceChildren(h('b', {}, title, ready ? ' ✓' : ''), h('span', {}, detail));
   }
 
   log(text: string, tone: Tone, detail?: string) {
