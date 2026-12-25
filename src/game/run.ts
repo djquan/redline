@@ -1,3 +1,4 @@
+import { STAMPS, type Stamps } from '../rules/stamps';
 import { activeSets } from '../rules/sets';
 import type { Passenger } from './passengers';
 import { claimant, type Answer, type Claim } from './claims';
@@ -21,7 +22,7 @@ import { type Tally, blank, plus } from './tally';
 
 export type Reward = { kind: 'boon'; id: string } | { kind: 'rest' } | { kind: 'supplies' } | { kind: 'end' };
 export interface Stop { doubles?: Build[]; signer?: Signer; cardReady?: boolean; scene: string; time: TimeOfDay; goal: GoalKind; threat: ReturnType<typeof threatOf>; foes: string[]; twist: Twist | null; reward: Reward }
-export interface Rider { single?: true; build: Build; state: Partial<Carried>; boons: string[]; }
+export interface Rider { stamps?: Stamps; single?: true; build: Build; state: Partial<Carried>; boons: string[]; }
 export interface Recovery {
   hp: number; left: number; healed: number;
   spells: number; restored: number; used: number; found: number;
@@ -100,6 +101,13 @@ export function prepareRider(r: Rider, sets: boolean): Creature {
     if (sets) for (const set of activeSets(r.boons)) {
       set.grant(c);
       c.finds.push({ name: set.name + ' · Set bonus', text: set.text });
+    }
+    for (const id of r.boons) {
+      const key = r.stamps?.[id];
+      if (!key) continue;
+      const stamp = STAMPS[key];
+      stamp.grant(c);
+      c.finds.push({ name: BOONS[id]!.name + ' · ' + stamp.name, text: stamp.text });
     }
   }
   return carry(c, r.state);

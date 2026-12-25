@@ -3273,9 +3273,13 @@ test('the crypt fare chest opens once and its slip matches Drawer W at the Night
   const after = await saved(page);
   const fight = after.trail.entries.find(e => e.k === 'fight')!;
   expect(fight.loot?.chest).toBeTruthy();
+  const chestItem = after.tale.pack!.find(f => f.id === fight.loot!.chest)!;
+  expect(chestItem.stamp).toBeTruthy();
+  expect(chestItem.stamp).toBe(fight.loot!.stamps![chestItem.id]);
   expect(after.tale.pack?.filter(f => f.source === 'Crypt chest').map(f => f.id)).toEqual([fight.loot!.chest]);
   await page.locator('.open-pack').tap();
   await expect(page.locator('.pack-items')).toContainText('Crypt chest');
+  await expect(page.locator(`[data-find="${chestItem.id}"] .pack-stamp`)).toBeVisible();
   await expect(page.locator('.story-items')).toContainText('Drawer W');
   await page.locator('.pack [data-back]').tap();
   await page.locator('.marker:has-text("Through the doors")').tap();
@@ -3367,6 +3371,9 @@ test('Thornwood spoils and the chest survive Continue without paying twice', asy
   expect(after.finds.you).toEqual(['boots']);
   expect(after.pack?.filter(f => f.source === 'Battle').map(f => f.id)).toEqual(fight.loot!.drops);
   expect(after.pack?.filter(f => f.source === 'Thornwood chest').map(f => f.id)).toEqual([fight.loot!.chest]);
+  const rolled = after.pack!.find(f => f.id === fight.loot!.chest)!;
+  expect(rolled.stamp).toBeTruthy();
+  expect(rolled.stamp).toBe(fight.loot!.stamps![rolled.id]);
   expect(after.pack!.length).toBeGreaterThanOrEqual(2);
   await page.reload();
   await page.getByRole('button', { name: /^Continue/ }).tap();
@@ -4024,17 +4031,19 @@ for (const [width, height] of [SCREENS['cover, large text'], SCREENS['unfolded u
 test('pairing finds in the pack previews a bonus, updates the sheet and carries through a resumed fight', async ({ page }) => {
   await page.setViewportSize({ width: 412, height: 570 });
   await openStory(page, 'crypt', tale(['brannoch', 'maren'], w => {
-    w.tale.pack = [{ id: 'badge', source: 'Battle' }, { id: 'sneer', source: 'Battle' }];
+    w.tale.pack = [{ id: 'badge', source: 'Battle', stamp: 'cargo' }, { id: 'sneer', source: 'Battle' }];
   }), 75, { lessons: false, largeText: true });
   await page.locator('.open-pack').tap();
   const pack = page.locator('.pack');
   const tap = async (name: string) => pack.getByRole('button', { name, exact: true }).tap();
+  await expect(pack.locator('[data-find=badge] .pack-stamp')).toContainText('Flammable');
   await tap('Equip Transit Authority Badge');
   await expect(pack.locator('[data-find=sneer]')).toContainText('Night Watch + Transit Authority Badge');
   await tap('Equip Rider’s Glare');
   await expect(pack.locator('.pack-items > .set-effect')).toContainText('Night Watch active');
   await tap('Character sheet');
   await expect(pack.locator('.pack-profile .set-effect')).toContainText('+1 Armor Class');
+  await expect(pack.locator('.pack-profile')).toContainText('extra Alchemist’s Fire');
   await tap('Inventory');
   await tap('Stow Rider’s Glare');
   await expect(pack.locator('.pack-items > .set-effect')).toHaveCount(0);
@@ -4044,10 +4053,16 @@ test('pairing finds in the pack previews a bonus, updates the sheet and carries 
   await reach(page, '.end:visible');
   const active = () => page.evaluate(() => window.redline.battle!.e.get('you').finds?.map(f => f.name));
   expect(await active()).toContain('Night Watch · Set bonus');
+  expect(await active()).toContain('Transit Authority Badge · Flammable');
+  const supply = () => page.evaluate(() => window.redline.battle!.e.get('you').items['alchemists-fire']);
+  const total = await supply();
+  expect(total).toBeGreaterThan(0);
   await page.reload();
   await page.getByRole('button', { name: /^Continue/ }).tap();
   await page.locator('.end:visible').waitFor();
   expect(await active()).toContain('Night Watch · Set bonus');
+  expect(await active()).toContain('Transit Authority Badge · Flammable');
+  expect(await supply()).toBe(total);
 });
 
 test('assigning a matching find and trading away a set update both rider and trade preview', async ({ page }) => {
@@ -4478,4 +4493,149 @@ test('the story so far points to the camp fire and the pan bread comes back on t
   await expect(page.locator('.dialogue')).toContainText('flour');
   await page.locator('.dialogue .next').tap();
   await expect.poll(cookware).toEqual([false, false]);
+});
+
+test('return a worn find, read its owner’s note and use the reward at the stamp press after Continue', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 570 });
+  await openStory(page, 'siding', tale(['maren', 'pip'], w => {
+    w.tale.pack = [{ id: 'token', source: 'Crypt chest', stamp: 'porter' }, { id: 'vest', source: 'Battle' }];
+    w.tale.equipped = { token: 'maren' };
+    w.earn(1);
+  }));
+  await reach(page, '.marker:has-text("horseless")');
+  await expect(page.locator('[data-choice=press]')).toHaveCount(0);
+  await reach(page, '[data-choice=lost]');
+  await expect(page.locator('[data-choice=token]')).toContainText('Worn by Maren');
+  await expect(page.locator('[data-choice=token]')).toContainText('16 silver');
+  await reach(page, '[data-choice=token]');
+  await expect(page.locator('.dialogue')).toContainText('leaves the party for good');
+  await reach(page, '[data-choice=back]');
+  expect((await saved(page)).tale.equipped?.token).toBe('maren');
+  await reach(page, '[data-choice=lost]');
+  await reach(page, '[data-choice=token]');
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await reach(page, '[data-choice=return]');
+  await expect(page.locator('.dialogue')).toContainText('very small tooth');
+  await reach(page, '[data-choice=press]');
+  await expect(page.locator('[data-choice=token]')).toHaveCount(0);
+  await reach(page, '[data-choice=vest]');
+  await expect(page.locator('.dialogue')).toContainText('17 silver');
+  await reach(page, '[data-choice=back]');
+  await reach(page, '[data-choice=press]');
+  await reach(page, '[data-choice=vest]');
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await reach(page, '[data-choice=sprint]');
+  await expect(page.locator('.dialogue')).toContainText('Late transfer');
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.dialogue')).toContainText('Late transfer');
+  await page.locator('.dialogue .next').tap();
+  await expect(page.locator('[data-choice=meter]')).toBeVisible();
+  await expect(page.locator('[data-choice=lost], [data-choice=press]')).toHaveCount(0);
+  const t = (await saved(page)).tale;
+  expect(t.silver).toBe(9);
+  expect(t.pack).toEqual([{ id: 'vest', source: 'Battle', stamp: 'sprint' }]);
+  expect(t.equipped?.token).toBeUndefined();
+  expect(t.deeds.filter(line => line.includes('Lucky Token'))).toHaveLength(1);
+  await page.locator('.open-pack').tap();
+  await expect(page.locator('[data-find=vest] .pack-stamp')).toContainText('+5 feet of Speed');
+  await page.locator('.pack').getByRole('button', { name: 'Story', exact: true }).tap();
+  await expect(page.locator('.story-items')).toContainText('Receipt · Lucky Token');
+  await expect(page.locator('.story-items')).toContainText('very small tooth');
+});
+
+test('the cab quotes all the finds on a folded screen and keeps stamped items out of the press', async ({ page }) => {
+  await page.setViewportSize({ width: 568, height: 320 });
+  await openStory(page, 'siding-2', tale(['pip'], w => {
+    w.tale.pack = ['spark', 'vest', 'badge', 'coat', 'whistle', 'kit', 'dash', 'sneer', 'maul', 'lantern'].map(id => ({ id, source: 'Battle' }));
+    w.tale.pack[0]!.stamp = 'dawn';
+    w.earn(22);
+  }), 11, { largeText: true });
+  await reach(page, '.marker:has-text("horseless")');
+  await reach(page, '[data-choice=press]');
+  await expect(page.locator('[data-choice=spark]')).toHaveCount(0);
+  await reach(page, '[data-choice=lantern]');
+  await reach(page, '[data-choice=cargo]');
+  await reach(page, '[data-choice=lost]');
+  await expect(page.locator('[data-choice=lantern]')).toContainText('12 silver');
+  await reach(page, '[data-choice=lantern]');
+  await reach(page, '[data-choice=return]');
+  await reach(page, '[data-choice=pay]');
+  await reach(page, '[data-choice=scratcher]');
+  await expect(page.locator('.marker:has-text("Lie down")')).toBeVisible();
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.marker:has-text("Lie down")')).toBeVisible();
+  await page.locator('.open-pack').tap();
+  await expect(page.locator('.pack .head')).toContainText('1 silver');
+  await expect(page.locator('.pack-items')).toContainText('Scratch-Off Ticket');
+  await page.locator('.pack [data-back]').tap();
+  await page.locator('.marker:has-text("Lie down")').tap();
+  await expect(page.locator('[data-choice=stay]')).toBeVisible();
+  const t = (await saved(page)).tale;
+  expect(t.silver).toBe(1);
+  expect(t.finds.you).toEqual(['scratcher']);
+  expect(t.pack?.some(f => f.id === 'lantern')).toBe(false);
+});
+
+test('compare a transfer into full slots, keep both loadouts or swap once and remember the set', async ({ page }) => {
+  await page.setViewportSize({ width: 344, height: 610 });
+  await openStory(page, 'thornwood', tale(['maren'], w => {
+    w.tale.pack = [{ id: 'vest', source: 'Battle', stamp: 'porter' }, { id: 'badge', source: 'Battle' },
+      { id: 'sneer', source: 'Battle' }, { id: 'lantern', source: 'Crypt chest', stamp: 'dawn' }];
+    w.tale.equipped = { vest: 'you', badge: 'you', sneer: 'maren', lantern: 'maren' };
+  }), 7, { largeText: true });
+  const pack = page.locator('.pack');
+  const tap = async (name: string) => pack.getByRole('button', { name, exact: true }).tap();
+  await page.locator('.open-pack').tap();
+  await tap('Compare Track Lantern');
+  await expect(pack.locator('.from-holder')).toContainText('Maren Holt gives up Track Lantern');
+  await expect(pack.locator('.from-holder')).toContainText('Lose Night Watch');
+  await expect(pack.locator('[data-stow=vest]')).toContainText('Gain Night Watch');
+  await expect(pack.locator('[data-stow=vest] .loss')).toContainText('HP');
+  await expect(pack.locator('[data-stow=badge]')).not.toContainText('Gain Night Watch');
+  await tap('Keep current gear');
+  expect((await saved(page)).tale.equipped).toEqual({ vest: 'you', badge: 'you', sneer: 'maren', lantern: 'maren' });
+  await tap('Compare Track Lantern');
+  for (const [width, height] of [[320, 480], [612, 342], [1024, 720]] as const) {
+    await page.setViewportSize({ width, height });
+    expect(await pack.locator('.compare').evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  }
+  await tap('Replace Safety Vest');
+  await expect(pack.locator('.pack-status')).toContainText('Safety Vest returned to the pack');
+  await expect(pack.locator('.pack-items > .set-effect')).toContainText('Night Watch active');
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await page.locator('.open-pack').tap();
+  await expect(pack.locator('[data-find=lantern]')).toContainText('Equipped · Tam Ashby');
+  await expect(pack.locator('[data-find=vest]')).toContainText('In the pack');
+  await tap('Maren Holt');
+  await expect(pack.locator('.pack-items > .set-effect')).toHaveCount(0);
+});
+
+test('a sideways fold keeps all seven heroes, both pack tabs and the current item reachable', async ({ page }) => {
+  await page.setViewportSize({ width: 568, height: 320 });
+  await openStory(page, 'siding', tale(['maren', 'brannoch', 'grukka', 'pip', 'ilyrene', 'fizzwick'], w => {
+    w.tale.pack = [{ id: 'vest', source: 'Crypt chest', stamp: 'dawn' }];
+    w.earn(102);
+  }), 1, { largeText: true });
+  await page.locator('.open-pack').tap();
+  const pack = page.locator('.pack');
+  for (const [width, height] of [[568, 320], [751, 390]] as const) {
+    await page.setViewportSize({ width, height });
+    expect(await pack.locator('.pack-body').evaluate(el => el.clientHeight)).toBeGreaterThan(height * 0.56);
+    for (const part of ['.panel', '.pack-tabs', '.pack-body', '.pack-roster', '.head']) {
+      expect(await pack.locator(part).first().evaluate(el => el.scrollWidth <= el.clientWidth + 1), part).toBe(true);
+    }
+    await pack.locator('.pack-roster button').last().tap();
+    await pack.getByRole('button', { name: 'Character sheet', exact: true }).tap();
+    await expect(pack.locator('.pack-profile')).toContainText('Ilyrene Vash');
+    await pack.getByRole('button', { name: 'Inventory', exact: true }).tap();
+    await pack.locator('[data-find=vest] button').tap();
+  }
+  await expect(pack.locator('[data-find=vest]')).toContainText('In the pack');
+  await pack.getByRole('button', { name: 'Close', exact: true }).tap();
+  await expect(pack).toHaveCount(0);
 });

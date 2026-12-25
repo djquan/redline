@@ -27,3 +27,14 @@ The first local browser pass stopped at 326 of 341 cases. Its one failed asserti
 * On the last night, share the food or save a plate. Marcus only becomes an option once you know who sent the message. Follow the parcel to the platform or the last car and check the pack again.
 
 The first pictures had Ilyrene standing beside the taxi while she cooked. A browser check reproduced that placement. The cooks now walk to the fire and back, and a reload keeps them beside the right pan. All six targeted cases passed, including the crowded camp with eleven labels at five screen sizes. The rules suite passed 1,009 checks.
+
+## What a find is worth
+
+The first full story route reached Hold the Door after 420 recorded screens. Tern taught the knock, the party returned the whistle and nobody died on M Street. All 189 recorded lines with a portrait had a speaker label. The party ended with twelve shared finds and 23 silver. Even a full field team has only eight shared slots.
+
+* Check each chest for a stamped find. Hand it to a second hero. Compare the sheet, supplies, combat inspection and a resumed fight. Old journals should keep their original plain finds.
+* Fill both slots and compare an item already worn by someone else. Check the bonuses lost by the giver before choosing what to replace. Cancel, then try again and resume after the swap.
+* At the taxi, quote an equipped item. Back out, confirm on the next attempt and read the owner’s note. Spend the reward at the press. Reload while choosing a stamp and again after payment.
+* With 22 silver, stamp the lantern, return it for 12 and spend 25 on a keepsake. Reload immediately. The pack should show one silver. A raw snapshot taken at the instant of purchase still shows 26 until the journal applies the purchase. The test checks the player’s balance after Continue and again at the next recorded decision.
+
+All six stamps appeared across 200 seeded chest draws. Each of the 21 returnable items has its own note. The sideways pack keeps the portraits in a separate column. Test the last portrait and both tabs with large text at 568 × 320 and 751 × 390.

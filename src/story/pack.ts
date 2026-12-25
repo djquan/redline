@@ -1,4 +1,6 @@
+import { RECEIPTS } from './receipts';
 import { recipeFor } from './recipes';
+import { type Stamp, type Stamps, STAMPS, isStamp, validStamps } from '../rules/stamps';
 import { activeSets } from '../rules/sets';
 import { BOONS, FINDS } from '../rules/boons';
 import { toCreature, type Build } from '../rules/character';
@@ -7,8 +9,8 @@ import { SCENES } from '../world/scenes';
 import type { Tale } from './world';
 
 export const SLOTS = 2;
-export type Find = { id: string; source: 'Battle' | 'Thornwood chest' | 'Crypt chest'; scene?: string };
-export interface Spoils { drops: string[]; chest?: string; scene?: string }
+export type Find = { id: string; stamp?: Stamp; source: 'Battle' | 'Thornwood chest' | 'Crypt chest'; scene?: string };
+export interface Spoils { drops: string[]; stamps?: Stamps; chest?: string; scene?: string }
 
 export const carriesBadge = (t: Tale) => !t.flags.includes('motorman-badge') &&
   (t.flags.includes('badge') || t.flags.includes('badge-used'));
@@ -17,6 +19,9 @@ export const carriesBadge = (t: Tale) => !t.flags.includes('motorman-badge') &&
 export function storyItems(tale: Tale) {
   const has = (key: string) => tale.flags.includes(key);
   const items: { icon: string; name: string; text: string }[] = [];
+  for (const id of pool) if (has('returned-' + id)) items.push({
+    icon: id, name: 'Receipt · ' + BOONS[id]!.name, text: 'On the back, in pencil. “' + RECEIPTS[id] + '”',
+  });
   const recipe = recipeFor(tale);
   if (recipe) {
     const note = has('supper-lesson') ? recipe.lesson : 'Leave space for improvements. Check the pot at your next camp.';
@@ -65,14 +70,16 @@ export function storyItems(tale: Tale) {
 const pool = FINDS.filter(id => id !== 'boots');
 const rare = new Set(['spark', 'token', 'whistle', 'deadman', 'scratcher', 'blindspot']);
 export const quality = (id: string) => rare.has(id) ? 'Rare' : 'Uncommon';
+export const returnValue = (f: Find) => (rare.has(f.id) ? 12 : 8) + (f.stamp ? 4 : 0);
 const known = (id: string) => pool.includes(id);
 const validScene = (id?: string) => id === undefined || (typeof id === 'string' && Object.hasOwn(SCENES, id));
 export const validSpoils = (s: Spoils) => Array.isArray(s?.drops) && validScene(s.scene) && s.drops.length <= 2 && s.drops.every(known)
-  && (s.chest === undefined || (known(s.chest) && !s.drops.includes(s.chest))) && new Set(s.drops).size === s.drops.length;
+  && (s.chest === undefined || (known(s.chest) && !s.drops.includes(s.chest))) && new Set(s.drops).size === s.drops.length
+  && validStamps(s.stamps, s.chest ? [...s.drops, s.chest] : s.drops);
 
 export function validPack(t: Tale) {
   const { pack = [], equipped = {} } = t;
-  return Array.isArray(pack) && pack.length <= pool.length && pack.every(f => known(f?.id) && validScene(f.scene) && (f.source === 'Battle' || f.source === 'Thornwood chest' || f.source === 'Crypt chest'))
+  return Array.isArray(pack) && pack.length <= pool.length && pack.every(f => known(f?.id) && (f.stamp === undefined || isStamp(f.stamp)) && validScene(f.scene) && (f.source === 'Battle' || f.source === 'Thornwood chest' || f.source === 'Crypt chest'))
     && new Set(pack.map(f => f.id)).size === pack.length && !!equipped && typeof equipped === 'object' && !Array.isArray(equipped)
     && Object.entries(equipped).every(([id, who]) => known(id) && typeof who === 'string' && (who === t.you.id || Object.hasOwn(t.bonds, who))
       && Object.values(equipped).filter(v => v === who).length <= SLOTS);
@@ -82,7 +89,7 @@ export function validPack(t: Tale) {
 export function spoils(rng: Rng, tale: Tale, party: Build[], defeated: number, chest: boolean): Spoils {
   const owned = new Set([...Object.values(tale.finds).flat(), ...(tale.pack ?? []).map(f => f.id)]);
   const heroes = party.map(b => toCreature(b));
-  const available = pool.filter(id => !owned.has(id) && heroes.some(c => BOONS[id]!.fits(c)));
+  const available = pool.filter(id => !owned.has(id) && !tale.flags.includes('returned-' + id) && heroes.some(c => BOONS[id]!.fits(c)));
   function draw(chance: number) {
     const special = rng.next() < chance;
     const tier = available.filter(id => rare.has(id) === special);
@@ -98,22 +105,36 @@ export function spoils(rng: Rng, tale: Tale, party: Build[], defeated: number, c
     const id = draw(0.2);
     if (id) drops.push(id);
   }
-  return { drops, ...(bonus && { chest: bonus }) };
+  // Roll after drawing the base items so older seeds keep their drops. Chests always have a stamp.
+  const stamps: Stamps = {};
+  const seen = new Set(tale.pack?.map(f => f.stamp));
+  const all = Object.keys(STAMPS).filter(isStamp);
+  for (const id of bonus ? [bonus, ...drops] : drops) {
+    if (id !== bonus && rng.next() >= 0.35) continue;
+    const fresh = all.filter(key => !seen.has(key));
+    const choices = fresh.length ? fresh : all;
+    const stamp = choices[Math.floor(rng.next() * choices.length)]!;
+    stamps[id] = stamp;
+    seen.add(stamp);
+  }
+  return { drops, ...(bonus && { chest: bonus }), ...(Object.keys(stamps).length && { stamps }) };
 }
 
 /** Only owned, compatible items can change a hero. A learned talent can supersede a find. */
 export function gear(t: Tale, b: Build) {
   const fixed = t.finds[b.id] ?? [], c = toCreature(b);
   for (const id of fixed) BOONS[id]!.grant(c);
-  const worn: string[] = [];
-  for (const { id } of t.pack ?? []) {
+  const worn: string[] = [], stamps: Stamps = {};
+  for (const { id, stamp } of t.pack ?? []) {
     if (t.equipped?.[id] !== b.id || fixed.includes(id) || !BOONS[id]!.fits(c) || worn.length >= SLOTS) continue;
     worn.push(id);
     BOONS[id]!.grant(c);
+    if (stamp) stamps[id] = stamp;
   }
   const sets = activeSets([...fixed, ...worn]);
   for (const set of sets) set.grant(c);
-  return { c, fixed, worn, sets };
+  for (const stamp of Object.values(stamps)) STAMPS[stamp].grant(c);
+  return { c, fixed, worn, sets, stamps };
 }
 
 export function equip(t: Tale, b: Build, id: string) {
@@ -124,4 +145,17 @@ export function equip(t: Tale, b: Build, id: string) {
   if (fixed.includes(id) || !BOONS[id]!.fits(c) || Object.values(equipped).filter(v => v === b.id).length >= SLOTS) return false;
   equipped[id] = b.id;
   return true;
+}
+
+/** Try each slot without touching the save. The pack only commits the selected assignment. */
+export function replacements(t: Tale, hero: Build, incoming: string) {
+  const held = (t.pack ?? []).filter(f => t.equipped?.[f.id] === hero.id);
+  if (held.length !== SLOTS || t.equipped?.[incoming] === hero.id) return [];
+  return held.flatMap(out => {
+    const equipped = { ...t.equipped };
+    delete equipped[out.id];
+    const preview = { ...t, equipped };
+    if (!equip(preview, hero, incoming)) return [];
+    return [{ out, equipped }];
+  });
 }

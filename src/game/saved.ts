@@ -6,6 +6,7 @@ import type { Carried } from '../rules/carry';
 import { TWISTS } from '../rules/twists';
 import { MONSTERS } from '../rules/data/monsters';
 import { LOCKER_NAMES } from './locker';
+import { validStamps } from '../rules/stamps';
 import { BOONS, FINDS } from '../rules/boons';
 import { PREMADES } from '../rules/premades';
 import type { Entry } from '../story/journal';
@@ -82,7 +83,7 @@ export function playable(f: SavedFight | undefined) {
   const inside = (p: { x: number; y: number }) => p && count(p.x) && count(p.y) && p.y < scene.map.length && p.x < scene.map[p.y]!.length;
   if (plan.oilTrail !== undefined && (plan.twist !== 'oil' || !Array.isArray(plan.oilTrail) ||
       plan.oilTrail.length > scene.map.length * scene.map[0]!.length || !plan.oilTrail.every(inside))) return false;
-  return plan.party.every(p => legal(p?.build) && (p.teacher === undefined || MATES.some(m => m === p.teacher)) && (p.single === undefined || (p.single === true && plan.party.length === 1)) && (p.state === undefined || carried(p.state)) && (!p.boons || (Array.isArray(p.boons) && p.boons.every(b => Object.hasOwn(BOONS, b))))) &&
+  return plan.party.every(p => legal(p?.build) && (p.teacher === undefined || MATES.some(m => m === p.teacher)) && (p.single === undefined || (p.single === true && plan.party.length === 1)) && (p.state === undefined || carried(p.state)) && (!p.boons || (Array.isArray(p.boons) && p.boons.every(b => Object.hasOwn(BOONS, b)))) && validStamps(p.stamps, p.boons ?? [])) &&
     unique(plan.party.map(p => p.build.id)) && plan.foes.every(x => x && (x.build ? legal(x.build) : Object.hasOwn(MONSTERS, x.id))) &&
     [...plan.party, ...plan.foes].every(({ at }) => inside(at));
 }
@@ -91,7 +92,7 @@ function recoveredRun(r: Run | null | undefined): Run | null {
   if (!r || !validPassenger(r.passenger, r.cleared) || !validSignatures(r.signatures, r.cleared) || !Number.isInteger(r.seed) || !Number.isInteger(r.cleared) || r.cleared < 0 || r.cleared >= STATIONS.length ||
       !list(r.riders).length || r.riders.length > 4 || (r.found && !Object.hasOwn(BOONS, r.found)) ||
       (r.at != null && (!Number.isInteger(r.at) || r.at < 0 || r.at > (r.cleared === STATIONS.length - 1 ? 0 : r.cleared === UNION ? 2 : 1)))) return null;
-  if (!r.riders.every(x => legal(x?.build) && (x.single === undefined || (x.single === true && r.riders.length === 1)) && carried(x.state) && list(x.boons).every(b => Object.hasOwn(BOONS, b))) ||
+  if (!r.riders.every(x => legal(x?.build) && (x.single === undefined || (x.single === true && r.riders.length === 1)) && carried(x.state) && x.stamps === undefined && list(x.boons).every(b => Object.hasOwn(BOONS, b))) ||
       !unique(r.riders.map(x => x.build.id)) ||
       (r.other !== undefined && (r.cleared <= UNION || !r.riders.some(x => x.build.name === r.other)))) return null;
   if (r.last !== undefined && (!r.cleared || !Array.isArray(r.last) || r.last.length !== r.riders.length ||

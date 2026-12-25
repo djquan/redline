@@ -1,3 +1,4 @@
+import { STAMPS, stampText } from '../rules/stamps';
 import { gear, type Find } from './pack';
 import type { Fought } from './director';
 import type { CarriedLetter } from './letters';
@@ -79,19 +80,21 @@ export class World {
     if (this.tale.pack?.some(f => f.id === id)) this.tell(`${BOONS[id]!.name} returned to the pack.`);
   }
 
-  private chest?: { id: string; source: 'Thornwood chest' | 'Crypt chest' };
-  private stash(id: string, source: Find['source'], scene?: string) {
+  private chest?: Find;
+  private stash(item: Find) {
     const pack = this.tale.pack ??= [];
-    if (pack.some(f => f.id === id)) return;
-    pack.push({ id, source, ...(scene && { scene }) });
-    this.tell(`${BOONS[id]!.name} · Equip in Pack`);
+    if (pack.some(f => f.id === item.id)) return;
+    pack.push(item);
+    const stamp = item.stamp ? ' · ' + STAMPS[item.stamp].name : '';
+    this.tell(`${BOONS[item.id]!.name}${stamp} · Equip in Pack`);
   }
   openChest() {
     if (!this.chest) return;
-    const { id, source } = this.chest;
+    const item = this.chest;
     this.chest = undefined;
-    this.stash(id, source);
-    return BOONS[id];
+    this.stash(item);
+    const { name, text } = BOONS[item.id]!;
+    return { name, text: item.stamp ? text + ' Stamp · ' + stampText(item.stamp) : text };
   }
 
   // ---- the dead ----
@@ -109,7 +112,8 @@ export class World {
   get full() { return this.seats === 1; }
   /** Older journals recorded victories without a body count. Give those a single purse. */
   afterFight({ falls, defeated, yielded, loot }: Fought) {
-    this.chest = loot?.chest ? { id: loot.chest, source: loot.scene === 'crypt' ? 'Crypt chest' : 'Thornwood chest' } : undefined;
+    const mark = (id: string) => loot?.stamps?.[id] ? { stamp: loot.stamps[id] } : {};
+    this.chest = loot?.chest ? { id: loot.chest, ...mark(loot.chest), source: loot.scene === 'crypt' ? 'Crypt chest' : 'Thornwood chest' } : undefined;
     this.fell(falls);
     if (yielded || defeated === 0) return;
     const silver = defeated === undefined ? 5 : 3 * defeated;
@@ -117,7 +121,7 @@ export class World {
     const text = `Battle loot · +${silver} silver`;
     this.tell(text);
     this.did([text, ...(loot?.drops ?? []).map(id => BOONS[id]!.name)].join(' · '));
-    for (const id of loot?.drops ?? []) this.stash(id, 'Battle', loot?.scene);
+    for (const id of loot?.drops ?? []) this.stash({ id, ...mark(id), source: 'Battle', ...(loot?.scene && { scene: loot.scene }) });
   }
   /** Going down and getting up again. */
   fell(times: number) { this.tale.falls += times; }

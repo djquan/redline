@@ -8,10 +8,10 @@ Choose **Begin the story**. Pick one of the three strangers, choose **Other stra
 
 ![The opening hero selection with a halfling courier, a goblin fighter and a human cleric](images/heroes.jpg)
 
-1. **Ask around the Copper Kettle.** Choose a label to walk over and talk. Warden Vane explains the job. Ask the other patrons to come along before taking the north road. A full field party is you and three friends.
+1. **Ask around the Copper Kettle.** Choose a label to walk over and talk. Warden Vane explains the job. Follow the tapping spoon if you want to know what happened to the missing watch. Ask the other patrons to come along before taking the north road. A full field party is you and three friends.
 2. **At Thornwood, hear the goblins out or take the initiative.** Your choice changes who fights alongside you. Choose **Open chest** before **Go down**. Your hero puts on the Express Boots for ten extra feet of Speed. Check the lining for another find.
 3. **In the crypt, decide what to do about the Conductor.** You can ask why he’s reading names. If you fight him, select the objective to find the man in the red hood. Dropping him ends the fight. Before you go through the doors, **Open fare chest** for a find and a torn claim slip. Look for **Drawer W** at Lost Property later on.
-4. **At the Siding, talk before you sleep.** Tap **Your trunk** or its lid. If you write back, check the trunk again when you return. You can browse the taxi’s keepsakes before spending 25 silver, or play Last Fare for free. A trusted friend who stays at camp can lend you a move.
+4. **At the Siding, talk before you sleep.** Once you’ve spoken to someone, check the fire for **Cook together**. Tap **Your trunk** or its lid. If you write back, check the trunk again when you return. You can browse the taxi’s keepsakes before spending 25 silver, or play Last Fare for free. A trusted friend who stays at camp can lend you a move.
 5. **At Farragut North, protect Denise at the gate.** Before you approach her, look for a red collar on a bench. You’ll get another chance to visit the station later. Select **Protect Denise** to center the camera on her. Keep her alive through round six or clear all the waves sooner. Once the gate opens, you decide whether to turn back for the people in the last car.
 
 When a choice calls for a skill check, look for the name beside the odds. Usually the party member with the best chance steps up. Some choices are yours alone.
@@ -23,10 +23,19 @@ On **Training**, when your class or general feat slots are full, the heading tel
 Open **Pack** between fights and select a portrait. On a small screen, switch between **Inventory** and **Character sheet**. The sheet includes the effects of the hero’s equipped finds. **The story so far** keeps track of your companions, choices and leads. Open **Read back this chapter** to catch a missed line. Filter by speaker or choose **Your choices** to see your answers and the results of skill checks, most recent first.
 
 - **Battle loot** goes straight into the pack. Each enemy reduced to zero HP earns three silver on victory. Defeat at least one foe and you can also find up to two random items, while there are still new ones your party can use. Completing an objective leaves surviving foes free to go. Fights against former companions give no loot.
-- **Equip** gives a find to the selected hero. Each hero can wear two. Choose a different portrait and **Transfer** to move an item, or **Stow** to free up a slot. In multiplayer, the host assigns gear.
+- **Equip** gives a find to the selected hero. Each hero can wear two. Choose a different portrait and **Transfer** to move an item, or **Stow** to free up a slot. If both slots are full, **Compare** shows what each swap would change, including any set bonus another companion would lose. In multiplayer, the host assigns gear.
+- **Stamps** add a bonus to a find. Random chest finds always have one. Battle finds have a 35% chance of a stamp. A stamped find keeps its bonus when it changes hands. Stamps that give supplies replenish them each fight.
 - **Match two different pieces** from the same set on one hero. Keepsakes count without taking up slots. In both Story and Last Train, each set grants its bonus once per hero. For example, Express Boots and a Turnstile Coat give an extra five feet of Speed and +1 to Reflex saves on top of their usual effects.
 - **Personal keepsakes** stay with their owner and use no slots. If a new keepsake or talent gives you a benefit you already get from shared gear, the gear returns to the pack and frees up its slot.
 - **Story items** update as you discover what they mean. You can show them to people in conversation without equipping them.
+
+### Supper and the taxi
+
+Start a recipe with two companions on the first or second night. See what they’ve written down under **Pack → Story**. Return to the fire on the last night to decide who gets the extra helping.
+
+At the taxi, **Return a find** shows the rewards before you commit. You can hand in one shared find per night. The owner pays eight silver for an uncommon find or twelve for a rare one, plus four for a stamp. This permanently removes the item, even if someone is wearing it. Their note stays in **Pack → Story**.
+
+The taxi’s brass press can stamp one plain find per night for eight silver. Choose from two bonuses, which change each night. Finish trading before you buy a keepsake or leave the taxi.
 
 ## A letter for your next hero
 

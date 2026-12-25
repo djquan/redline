@@ -1,3 +1,4 @@
+import { STAMPS, stampText } from '../rules/stamps';
 import { setOf } from '../rules/sets';
 import { BOONS } from '../rules/boons';
 import type { Hands } from '../rules/character';
@@ -8,6 +9,7 @@ import { buildOf, type World } from '../story/world';
 import { SCENES } from '../world/scenes';
 import { h, signed } from './dom';
 import { portraitOf, sheet } from './sheet';
+import { compare } from './replacements';
 import { findArt } from './findArt';
 
 function held(hands: Hands) {
@@ -30,7 +32,7 @@ export function pack(w: World, close: () => void, save: (() => void) | null) {
     const scroll = prior ? prior.scrollTop : 0;
     const outerScroll = keepPosition ? body.scrollTop : 0;
     const loadouts = builds.map(hero => ({ hero, ...gear(tale, hero) }));
-    const b = selected, { c, worn, fixed, sets } = loadouts.find(x => x.hero === b)!;
+    const b = selected, { c, worn, fixed, sets, stamps } = loadouts.find(x => x.hero === b)!;
     const assigned = Object.values(tale.equipped ?? {}).filter(who => who === b.id).length;
     const short = b.name.split(' ')[0]!;
     roster.replaceChildren(...builds.map(hero => h('button', {
@@ -45,20 +47,43 @@ export function pack(w: World, close: () => void, save: (() => void) | null) {
     const info = (title: string, text: string) => h('div', { class: 'pack-info' }, h('b', {}, title), h('p', {}, text));
     const pieces = [...(tale.pack ?? [])].reverse()
       .filter(({ id }) => view === 'All' || (view === 'Equipped' && tale.equipped?.[id] === b.id))
-      .map(({ id, source, scene }) => {
+      .map(find => {
+        const { id, source, scene, stamp } = find;
         const set = setOf(id), partner = set && [...worn, ...fixed].find(key => key !== id && set.pieces.includes(key));
         const item = BOONS[id]!, owner = tale.equipped?.[id], mine = owner === b.id;
         const holder = builds.find(hero => hero.id === owner);
         const reason = mine ? '' : fixed.includes(id) || !item.fits(c) ? 'Can’t use' : assigned >= SLOTS ? 'Slots full' : '';
         const eligible = reason === 'Can’t use' ? loadouts.filter(x => !x.fixed.includes(id) && item.fits(x.c)).map(x => x.hero.name.split(' ')[0]) : [];
-        const action = mine ? 'Stow' : reason || (holder ? 'Transfer' : 'Equip');
+        const full = reason === 'Slots full';
+        const action = mine ? 'Stow' : full ? 'Compare' : reason || (holder ? 'Transfer' : 'Equip');
         return h('article', { class: 'pack-item', 'data-find': id, 'data-tier': quality(id) }, findArt(id),
           h('div', {}, h('small', {}, `${quality(id)} · ${scene ? SCENES[scene]!.name : source}`), h('h3', {}, item.name), h('p', {}, item.text),
+            stamp && h('p', { class: 'pack-stamp' }, h('b', {}, STAMPS[stamp].name), ' ', STAMPS[stamp].text),
             set && h('p', { class: partner && !reason ? 'set-effect' : 'set-name' },
               set.name, partner && !reason && (mine ? worn.includes(id) : !sets.includes(set)) ? ' + ' + BOONS[partner]!.name : ' · 2 pieces', ' · ', set.text),
             reason === 'Can’t use' && h('p', { class: 'note' }, eligible.length ? `Can use this · ${eligible.join(', ')}` : 'Nobody in the party can use this yet.'),
             h('b', {}, mine && !worn.includes(id) ? 'Inactive · already learned' : holder ? `Equipped · ${holder.name}` : 'In the pack')),
-          save && h('button', { disabled: !!reason, 'aria-label': action + ' ' + item.name, onclick: () => {
+          save && h('button', { disabled: reason === 'Can’t use', 'aria-label': action + ' ' + item.name, onclick: () => {
+            if (full) {
+              const itemScroll = items.scrollTop, screenScroll = body.scrollTop;
+              const restore = () => {
+                draw();
+                body.querySelector<HTMLElement>('.pack-items')!.scrollTop = itemScroll;
+                body.scrollTop = screenScroll;
+                body.querySelector<HTMLElement>(`[data-find="${id}"] button`)?.focus({ preventScroll: true });
+              };
+              const { panel, back } = compare(tale, b, find, holder, (wear, stowed) => {
+                tale.equipped = wear;
+                save();
+                status.textContent = `${short} equipped ${item.name}. ${BOONS[stowed]!.name} returned to the pack.`;
+                restore();
+              }, restore);
+              status.textContent = '';
+              items.replaceChildren(panel);
+              items.scrollTop = body.scrollTop = 0;
+              back.focus({ preventScroll: true });
+              return;
+            }
             if (!equip(tale, b, id)) return;
             save();
             status.textContent = mine ? `${item.name} returned to the pack.` : `${short} equipped ${item.name}.`;
@@ -70,7 +95,10 @@ export function pack(w: World, close: () => void, save: (() => void) | null) {
     const supplies = { ...c.items };
     if (w.has('flasks')) supplies['healing-potion'] = (supplies['healing-potion'] ?? 0) + 1;
     const kit = Object.entries(supplies).filter(([, n]) => n > 0).map(([id, n]) => info(`${CONSUMABLES[id]!.name} ×${n}`, CONSUMABLES[id]!.desc));
-    const equipped = [...fixed, ...worn].map(id => info(BOONS[id]!.name, BOONS[id]!.text));
+    const equipped = [...fixed, ...worn].map(id => {
+      const stamp = stamps[id];
+      return info(BOONS[id]!.name, BOONS[id]!.text + (stamp ? ' ' + stampText(stamp) : ''));
+    });
     const bonuses = () => sets.map(set => h('p', { class: 'set-effect' }, h('b', {}, set.name, ' active'), ' · ', set.text));
     const profile = h('section', { class: 'pack-profile' }, sheet(b, c),
       ...bonuses(),
@@ -89,7 +117,7 @@ export function pack(w: World, close: () => void, save: (() => void) | null) {
       if (sets.length) items.append(...bonuses());
       else if (pieces.length) items.append(h('p', { class: 'note' }, 'Wear two pieces from a set on one hero to earn its bonus. Keepsakes count.'));
       if (!save) items.append(h('p', { class: 'note' }, 'The host assigns party finds.'));
-      else if (assigned >= SLOTS && view === 'All') items.append(h('p', { class: 'note' }, 'Choose Equipped and stow a find to free a slot.'));
+      else if (assigned >= SLOTS && view === 'All') items.append(h('p', { class: 'note' }, 'Choose Compare to see what changes before you replace a find.'));
       if (pieces.length) items.append(...pieces);
       else if (!fixed.length) items.append(h('p', {}, view === 'Equipped' ? `${short} has no finds equipped. Choose All to see the party’s finds.` : 'Finds go here automatically after a victory or when you open a chest.'));
     }

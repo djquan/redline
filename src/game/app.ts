@@ -365,7 +365,14 @@ export class App {
   /** The story's party, with whatever they have picked up. */
   private crew(): (Rider & Ties)[] {
     const w = this.world!, love = w.sweetheart, you = w.you.id;
-    return w.party().map((build) => { const sworn = love && w.along(love) ? (build.id === you ? love : build.id === love ? you : null) : null, bond = w.tie(build.id); return { build, state: {}, boons: [...(w.tale.finds[build.id] ?? []), ...gear(w.tale, build).worn], ...(sworn && { sworn }), ...(bond && { bond }), ...(build.id === you && w.teacher && { teacher: w.teacher }) }; });
+    return w.party().map(build => {
+      const sworn = love && w.along(love) ? (build.id === you ? love : build.id === love ? you : null) : null;
+      const bond = w.tie(build.id), { fixed, worn, stamps } = gear(w.tale, build);
+      return {
+        build, state: {}, boons: [...fixed, ...worn], ...(Object.keys(stamps).length && { stamps }),
+        ...(sworn && { sworn }), ...(bond && { bond }), ...(build.id === you && w.teacher && { teacher: w.teacher }),
+      };
+    });
   }
   /** Brings the people on the map in line with the party. Somebody who was standing there already joins from where they are. */
   private async gather() {

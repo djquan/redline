@@ -59,10 +59,10 @@ You build one hero. The six premade heroes are companions, each with a secret, a
 
 ## Stops
 
-1. **The Copper Kettle.** Meet the town, and pick who comes.
-2. **Thornwood.** Dreg, Nettle and Fizzwick. Talking to the goblins changes the fight when the bell rings. Before descending, open the chest for Express Boots and a random find. Apart from fights with former companions, victories pay three silver per defeated enemy and can award up to two useful finds.
+1. **The Copper Kettle.** Meet the town and pick who comes. After taking Vane’s job, look for Warden Tern by the fire. Listen to the pattern he taps with his spoon.
+2. **Thornwood.** Dreg, Nettle and Fizzwick. Talking to the goblins changes the fight when the bell rings. Check the loose stone for Coyle’s whistle if you heard Tern. It can stop a fight on M Street. Before descending, open the chest for Express Boots and a stamped find. Apart from fights with former companions, victories pay three silver per defeated enemy and can award up to two useful finds.
 3. **The crypt.** Osric Vell, Ilyrene’s former dean, is reading names to fill the train. Hear him out to learn his reasoning. In the fight against him, defeating him ends the encounter. Joining him or persuading him to stop puts him on your side against the collectors. Check the fare chest before leaving. The torn pink slip fits the page in Drawer W at the Night Window.
-4. **The Siding.** First camp. Level 2. Open Your trunk to begin Bell Street. The taxi offers one free game of Last Fare per night, worth ten silver if you win. A find costs 25 silver. A carried letter triggers Lou’s invitation after camp.
+4. **The Siding.** First camp. Level 2. Open Your trunk to begin Bell Street. The taxi offers one free game of Last Fare per night, worth ten silver if you win. A keepsake costs 25 silver. The taxi also returns lost gear for a reward and stamps plain finds for eight silver. Talk to a companion and visit the fire to start a recipe. On the last night, share the food with the cooks or take a parcel to Denise or Marcus. A carried letter triggers Lou’s invitation after camp.
 5. **Farragut North.** Look for a red collar on the bench before approaching Denise. Keep her alive while she opens the gate. After six rounds or an early victory you can go back for the four people in the last car.
 6. **The Mall.** The Tollkeeper takes silver, a relief, a fight, or one of your friends. He won't take yours. You've paid.
 7. **The Siding.** Second camp. The truth about you and the bridge. Level 3. A carried letter takes you to Studio B after camp.

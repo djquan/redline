@@ -1,12 +1,11 @@
 import { TRUNK, trunk, trunkLabel } from './bell-street';
 import { invitation, studio } from './radio';
 import { BOONS } from '../rules/boons';
-import { toCreature } from '../rules/character';
 import type { Hotspot } from '../game/explore';
 import type { Chapter, Director } from './director';
 import { recipeFor } from './recipes';
 import { availableRecipes, COOKS, FIRE, setSupper, supper, supperLabel } from './supper';
-import { lastFare } from './meter';
+import { taxi } from './taxi';
 import { FIRESIDE, lastNight } from './fireside';
 import { passedOver, ready } from './hearts';
 import { VELL, VOICE, as, chorus, setOut, only, spoken } from './people';
@@ -25,47 +24,8 @@ const LATE: Partial<Record<Mate, string>> = {
   grukka: 'You’ll not have noticed me. I’ve been behind you since the tavern. I was very quiet about it.',
   pip: 'Oh, good, you made it! I’ve been here for ages. I know a way in through the third step. I’d have told you, only you’d gone.',
 };
-const TAXI = 25;
-/** What the taxi hands over, a different three each night. */
-const FOUND = [['token', 'boots', 'vest'], ['badge', 'spark', 'scratcher'], ['deadman', 'coat', 'whistle']];
 /** What each companion picks up once they've decided to stay. */
 export const KEEPSAKES: Record<Mate, string> = { maren: 'deadman', brannoch: 'vest', grukka: 'spark', pip: 'shoulder', fizzwick: 'token', ilyrene: 'transfer' };
-
-async function taxi(d: Director, w: World, night: 0 | 1 | 2) {
-  await d.look({ x: 18.5, y: 6 }, 0.86);
-  const you = toCreature(w.grown(w.you)), fits = FOUND[night]!.filter((id) => BOONS[id]!.fits(you) && !(w.tale.finds[w.you.id] ?? []).includes(id) && !w.tale.pack?.some(f => f.id === id));
-  const first = w.once('taxi');
-  let offer = !w.has(`fare-${night}`);
-  let greeting = first && offer
-    ? 'No horse. A slot for silver. Inside, little red numbers tick up. $214.75. $215.00.'
-    : 'The taxi has kept its engine running for you. The slot is waiting.';
-  for (;;) {
-    const pay = await d.choose(null, greeting, [
-      ...only(fits.length > 0 && w.tale.silver >= TAXI, { id: 'pay', text: `Browse keepsakes. ${TAXI} silver each. You have ${w.tale.silver}.` }),
-      ...only(offer, { id: 'meter', text: 'Play Last Fare for free. Win 10 silver.' }),
-      ...only(!w.has('carrot'), { id: 'carrot', text: 'Offer it a carrot.', check: { skill: 'nature' as const, dc: 13 } }),
-      { id: 'no', text: 'Leave it to its counting.', ...(w.tale.silver < TAXI && { why: `You have ${w.tale.silver} of ${TAXI} silver for a keepsake` }) },
-    ]);
-    greeting = 'The meter ticks over. The back seat is still warm.';
-    if (pay.id === 'meter') {
-      await lastFare(d, w, night);
-      offer = false;
-      continue;
-    }
-    if (pay.id === 'carrot') { w.flag('carrot'); await d.say(null, pay.passed ? 'The carrot is accepted, somewhere under the hood. The box goes down by a quarter. You both pretend that didn’t happen.' : 'It looks at the carrot. The box reads $215.25.'); return; }
-    if (pay.id === 'no') return;
-    await d.say(null, 'The back door swings open by itself. The seat is covered in things that people have left behind. It seems to be offering.');
-    const pick = await d.choose(null, `Choose one for ${TAXI} silver. A keepsake stays with you and takes no pack slot.`, [
-      ...fits.map((id) => ({ id, text: `${BOONS[id]!.name}. ${BOONS[id]!.text}` })),
-      { id: 'back', text: 'Close the door. Keep your silver.' },
-    ]);
-    if (pick.id === 'back') continue;
-    w.earn(-TAXI); w.flag(`taxi-${night}`); w.flag(`bought-${pick.id}`);
-    w.find(w.you.id, pick.id, BOONS[pick.id]!.name);
-    w.did(`You bought ${BOONS[pick.id]!.name} from the taxi for ${TAXI} silver.`);
-    return;
-  }
-}
 
 /** The voice makes its case, and you say whether you'll take it up. */
 async function voice(d: Director, w: World, night: number) {

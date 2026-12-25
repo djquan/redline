@@ -1,0 +1,109 @@
+import { BOONS } from '../rules/boons';
+import { toCreature } from '../rules/character';
+import { setOf } from '../rules/sets';
+import { STAMPS, stampText, type Stamp } from '../rules/stamps';
+import type { Director } from './director';
+import { lastFare } from './meter';
+import { only } from './people';
+import { type Find, returnValue } from './pack';
+import { RECEIPTS } from './receipts';
+import { firstName, type World } from './world';
+
+const TAXI = 25;
+/** What the taxi hands over, a different three each night. */
+const FOUND = [['token', 'boots', 'vest'], ['badge', 'spark', 'scratcher'], ['deadman', 'coat', 'whistle']];
+
+const FEE = 8;
+const PRESSES: [Stamp, Stamp][] = [['dawn', 'sprint'], ['porter', 'cargo'], ['hush', 'aid']];
+
+function label(w: World, item: Find) {
+  const owner = w.tale.equipped?.[item.id];
+  const mate = w.mates.find(m => m === owner);
+  const where = mate ? 'Worn by ' + firstName(mate) : owner ? 'Worn by you' : setOf(item.id)!.name;
+  return where + (item.stamp ? ' · ' + STAMPS[item.stamp].name : '');
+}
+
+/** Keep the item IDs in the choices even if the player changes outfits while the cab is open. */
+async function handIn(d: Director, w: World, night: number, items: Find[]) {
+  const pick = await d.choose(null, 'One return per night. The meter offers a reward for each lost item. Pick one to see the details.', [
+    ...items.map(f => ({ id: f.id, text: BOONS[f.id]!.name + ' · ' + returnValue(f) + ' silver', why: label(w, f) })),
+    { id: 'back', text: 'Keep everything.' },
+  ]);
+  const item = items.find(f => f.id === pick.id);
+  if (!item) return;
+  const { id, stamp } = item, { name, text } = BOONS[id]!, value = returnValue(item);
+  const reply = await d.choose(null, `${name}. ${text}${stamp ? ' ' + stampText(stamp) : ''} If you return it, it leaves the party for good, even if someone’s wearing it.`, [
+    { id: 'back', text: 'Keep it.' },
+    { id: 'return', text: `Return ${name} for ${value} silver.`, why: label(w, item) },
+  ]);
+  if (reply.id !== 'return') return;
+  delete w.tale.equipped?.[id];
+  w.tale.pack = items.filter(f => f !== item);
+  w.flag('returned-' + id);
+  w.flag('taxi-return-' + night);
+  w.earn(value);
+  w.did(`You returned ${name} through the taxi. The owner sent ${value} silver and a note.`);
+  await d.say(null, `The boot clicks shut. A receipt for ${name} comes out of the meter. Somebody’s written on the back. “${RECEIPTS[id]}”`);
+}
+
+async function press(d: Director, w: World, night: number, items: Find[]) {
+  const pick = await d.choose(null, 'The glove box folds out into a little brass press. Pick a find to see tonight’s two stamps. You can stamp one item each night.', [
+    ...items.map(f => ({ id: f.id, text: BOONS[f.id]!.name, why: label(w, f) })),
+    { id: 'back', text: 'Close the press.' },
+  ]);
+  const item = items.find(f => f.id === pick.id);
+  if (!item) return;
+  const name = BOONS[item.id]!.name, inks = PRESSES[night]!;
+  const choice = await d.choose(null, `${name}. A stamp adds a permanent bonus for whoever wears it. You have ${w.tale.silver} silver.`, [
+    { id: 'back', text: 'Keep the silver.' },
+    ...inks.map(id => ({ id, text: STAMPS[id].text, why: STAMPS[id].name + ' · ' + FEE + ' silver' })),
+  ]);
+  const stamp = inks.find(id => id === choice.id);
+  if (!stamp) return;
+  item.stamp = stamp;
+  w.flag('taxi-press-' + night);
+  w.earn(-FEE);
+  w.did(`The taxi stamped ${name}. ${stampText(stamp)}`);
+  await d.say(null, `Clack. A thumbprint of orange ink dries on ${name}. ${stampText(stamp)}`);
+}
+
+export async function taxi(d: Director, w: World, night: 0 | 1 | 2) {
+  await d.look({ x: 18.5, y: 6 }, 0.86);
+  const you = toCreature(w.grown(w.you)), fits = FOUND[night]!.filter((id) => BOONS[id]!.fits(you) && !(w.tale.finds[w.you.id] ?? []).includes(id) && !w.has('returned-' + id) && !w.tale.pack?.some(f => f.id === id));
+  const first = w.once('taxi');
+  let offer = !w.has(`fare-${night}`);
+  let greeting = first && offer
+    ? 'No horse. A slot for silver. Inside, little red numbers tick up. $214.75. $215.00.'
+    : 'The taxi has kept its engine running for you. The slot is waiting.';
+  for (;;) {
+    const items = w.tale.pack ?? [], plain = items.filter(item => !item.stamp);
+    const pay = await d.choose(null, greeting, [
+      ...only(fits.length > 0 && w.tale.silver >= TAXI, { id: 'pay', text: `Browse keepsakes. ${TAXI} silver each. You have ${w.tale.silver}.` }),
+      ...only(items.length > 0 && !w.has('taxi-return-' + night), { id: 'lost', text: 'Return a find for silver.', why: 'Check rewards first' }),
+      ...only(plain.length > 0 && w.tale.silver >= FEE && !w.has('taxi-press-' + night), { id: 'press', text: 'Stamp a find for ' + FEE + ' silver.', why: PRESSES[night]!.map(id => STAMPS[id].name).join(' or ') }),
+      ...only(offer, { id: 'meter', text: 'Play Last Fare for free. Win 10 silver.' }),
+      ...only(!w.has('carrot'), { id: 'carrot', text: 'Offer it a carrot.', check: { skill: 'nature' as const, dc: 13 } }),
+      { id: 'no', text: 'Leave it to its counting.', ...(w.tale.silver < TAXI && { why: `You have ${w.tale.silver} of ${TAXI} silver for a keepsake` }) },
+    ]);
+    greeting = 'The meter ticks over. The back seat is still warm.';
+    if (pay.id === 'lost') { await handIn(d, w, night, items); continue; }
+    if (pay.id === 'press') { await press(d, w, night, plain); continue; }
+    if (pay.id === 'meter') {
+      await lastFare(d, w, night);
+      offer = false;
+      continue;
+    }
+    if (pay.id === 'carrot') { w.flag('carrot'); await d.say(null, pay.passed ? 'The carrot is accepted, somewhere under the hood. The box goes down by a quarter. You both pretend that didn’t happen.' : 'It looks at the carrot. The box reads $215.25.'); return; }
+    if (pay.id === 'no') return;
+    await d.say(null, 'The back door swings open by itself. The seat is covered in things that people have left behind. It seems to be offering.');
+    const pick = await d.choose(null, `Choose one for ${TAXI} silver. A keepsake stays with you and takes no pack slot.`, [
+      ...fits.map((id) => ({ id, text: `${BOONS[id]!.name}. ${BOONS[id]!.text}` })),
+      { id: 'back', text: 'Close the door. Keep your silver.' },
+    ]);
+    if (pick.id === 'back') continue;
+    w.earn(-TAXI); w.flag(`taxi-${night}`); w.flag(`bought-${pick.id}`);
+    w.find(w.you.id, pick.id, BOONS[pick.id]!.name);
+    w.did(`You bought ${BOONS[pick.id]!.name} from the taxi for ${TAXI} silver.`);
+    return;
+  }
+}
