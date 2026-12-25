@@ -181,3 +181,10 @@ After Wenna became the operator, the first button invited me to start over. The 
 
 * Carry Fran’s letter from Hold the Door. Take the private call as Tam. Finish with Lights Out after Orrin has already reached it. The ticket should credit Tam, the letter should still be Orrin’s and the reply should be under Fran’s envelope. On a phone the reply itself should be in view.
 * Repeat with a letter that belongs to the same ending. Only a new signature should earn the shortcut. An old save with an unknown recipient should keep the envelope addressed to the passenger.
+
+## A smaller audience in the crypt
+
+Hulda went up the road alone and met Fizzwick on the way. After “Doors closing” the two of them faced Vell alone. The elf described several skeletons drawing their swords, and the tutorial suggested ignoring the other enemies. The wrong cast was still on screen when the chant broke.
+
+* Check the altar with two heroes. The second voice drops out when the chant breaks, including after a reload. The lesson should name only the Conductor. Bring four heroes and attack without interrupting. The lesson should explain that the other foes can stay on their feet.
+* Pan until the log or the edge hides the red hood. His arrow should read Vell, with the full title and range available to the screen reader. Follow the arrow. The full name should return over his head.

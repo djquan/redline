@@ -21,8 +21,9 @@ export const LESSONS: Record<string, Lesson> = {
     title: 'Defeat the leader to win',
     text: (touch, _, e) => {
       if (e.goal.kind !== 'leader') return '';
-      const name = e.get(e.goal.id).name.replace(/^The /, 'the ');
-      return `Bring ${name} to 0 HP to win. You can ignore the other enemies. ${touch ? 'Tap' : 'Click'} “Defeat ${name}” to center the map on the leader.`;
+      const leader = e.get(e.goal.id), name = leader.name.replace(/^The /, 'the ');
+      const others = e.creatures.some(c => c !== leader && c.side === 'foe' && alive(c)) || e.late.some(({ c }) => c.side === 'foe');
+      return `Bring ${name} to 0 HP to win.${others ? ' You can ignore the other enemies.' : ''} ${touch ? 'Tap' : 'Click'} “Defeat ${name}” to center the map on the leader.`;
     },
     when: e => e.goal.kind === 'leader' && !e.retiringDriver,
   },

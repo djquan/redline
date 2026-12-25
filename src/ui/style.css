@@ -49,6 +49,8 @@ kbd { font: 700 11px/1 var(--sign); color: var(--muted); margin-left: 8px; }
 .plate.gone, .calm .plate, .calm .pointer { display: none; }
 .pointer { --rim: #ff776a; position: absolute; left: 0; top: 0; width: 44px; height: 44px; min-height: 0; padding: 0; border: 0; background: transparent; pointer-events: auto; color: #fff; text-shadow: 0 1px 2px #000; }
 .pointer.leader { --rim: var(--gold); }
+/* The arrow takes over while the name would sit behind a panel or beyond the map. */
+.plate:has(+ .pointer.leader:not([hidden])) .target-name { display: none; }
 .pointer.return { --rim: #8ed8ff; }
 .pointer:not([hidden]) { display: grid; align-content: center; justify-items: center; }
 .pointer::before { content: ''; position: absolute; inset: 4px 2px; background: #191b25f5; border-radius: 9px; box-shadow: inset 0 0 0 1.5px var(--rim), 0 1px 4px #0008; }

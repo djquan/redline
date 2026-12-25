@@ -3270,12 +3270,33 @@ for (const answer of ['read', 'not']) test(`three people wait by the altar, surv
   await reach(page, read ? '.dialogue:has-text("You said our names together") .next' : '.dialogue:has-text("all three on one tab") .next');
 });
 
+test('Doors closing leaves a small party facing the Conductor alone', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 570 });
+  await openStory(page, 'crypt', tale(['fizzwick'], w => w.flag('tern-knock')));
+  const foes = () => page.evaluate(() => [...window.redline.stage.units.keys()].filter(k => k.startsWith('foe-')).sort());
+  await expect(page.locator('.dialogue')).toContainText('Osric Vell', { timeout: 20_000 });
+  expect(await foes()).toEqual(['foe-0', 'foe-1']);
+  await reach(page, '[data-choice=doors]');
+  await expect(page.locator('.dialogue')).toContainText('The chant breaks');
+  expect(await foes()).toEqual(['foe-0']);
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await reach(page, '.dialogue:has-text("Stand clear") .next');
+  await expect(page.locator('.dialogue')).toContainText('The spell breaks when he falls');
+  expect(await foes()).toEqual(['foe-0']);
+  await page.locator('.dialogue .next').tap();
+  await expect(page.locator('.lesson')).toContainText('Bring the Conductor to 0 HP', { timeout: 20_000 });
+  await expect(page.locator('.lesson')).not.toContainText('other enemies');
+  await expect(page.locator('.goal')).toHaveText('Defeat the Conductor');
+  expect(await foes()).toEqual(['foe-0']);
+});
+
 test('the Conductor encounter explains the stakes and identifies the target on a folded screen', async ({ page }) => {
   await page.setViewportSize({ width: 412, height: 570 });
   await openStory(page, 'crypt');
   await expect(page.locator('.dialogue')).toContainText('Osric Vell', { timeout: 20000 });
   await reach(page, '[data-choice=fight]');
-  await reach(page, '.lesson:has-text("Bring the Conductor to 0 HP") button');
+  await reach(page, '.lesson:has-text("Bring the Conductor to 0 HP"):has-text("ignore the other enemies") button');
   await expect(page.locator('.goal')).toHaveText('Defeat the Conductor');
   await page.locator('.goal button').tap();
   await expect(page.locator('.plate .target-name')).toHaveText('The Conductor');
@@ -3284,6 +3305,14 @@ test('the Conductor encounter explains the stakes and identifies the target on a
     return Math.abs(label.x + label.width / 2 - innerWidth / 2) < 2 && label.top > document.querySelector('.log')!.getBoundingClientRect().bottom;
   })).toBe(true);
   expect(await lost(page, '.goal')).toEqual([]);
+  await page.evaluate(() => window.redline.stage.look({ x: 1, y: 16 }, true));
+  const arrow = page.locator('.pointer.leader');
+  await expect(arrow).toBeVisible();
+  await expect(arrow).toHaveAccessibleName(/Show The Conductor/);
+  await expect(arrow.locator('b')).toHaveText('Vell');
+  await expect(page.locator('.plate .target-name')).toBeHidden();
+  await arrow.tap();
+  await expect(page.locator('.plate .target-name')).toBeInViewport();
 });
 
 test('a hero can equip, transfer and stow a find, inspect the sheet and resume with gear', async ({ page }) => {

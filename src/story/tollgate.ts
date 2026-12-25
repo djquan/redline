@@ -274,7 +274,7 @@ export const TOLLGATE: Chapter[] = [
       await byStairs();
       await d.meet(CONGREGATION);
       await d.look({ x: 11, y: 3.5 }, 0.85);
-      await d.say(null, 'The bell rings overhead. “Osric Vell,” whispers an elf beside you. “Red hood, by the altar. He calls himself the Conductor now.” He reads a name from a folded sheet. A skeleton stands up.');
+      await d.say(null, 'The bell rings overhead. “Osric Vell,” whispers an elf beside you. “Red hood, by the altar. He calls himself the Conductor now.” He reads a name from a folded sheet. Somewhere below you, bone scrapes on stone.');
       await d.say(VELL, '“Glenmont. Wheaton. Forest Glen.” Say them back to me. The names are the road, and the road is nearly here.');
       await d.say(null, 'The elf tips back a very good hat and shows you a page of tally marks. “There’s a train full of trapped souls. He thinks they’ll go free when every seat is taken. Each time someone dies here, that’s one more seat filled.”');
       await d.say(ily, 'It’s WHEE-ton, Osric. I’ve told him twice. He taught me to read nine languages and he won’t listen to me about one vowel.');
@@ -352,11 +352,15 @@ export const TOLLGATE: Chapter[] = [
           break;
         }
         const shaken = c.id === 'doors';
-        if (shaken) await d.say(null, 'His finger stops on the page. Bones clatter to the floor in the stairwell. Whatever was on its way down won’t be joining him.');
+        const guards = shaken ? CONGREGATION.slice(0, -1) : CONGREGATION;
+        if (shaken) {
+          await d.meet(guards);
+          await d.say(null, 'The chant breaks. Footsteps retreat up the stairs. When the Conductor finds his place again, you can hear the shake in his voice.');
+        }
         if (c.passed === false) await d.say(VELL, 'I looked for one for nine years. I’m so tired of people having just thought of it.');
         await d.say(VELL, 'Stand clear, please.');
-        await d.say(null, 'The Conductor raises his voice. The skeletons draw their swords. “Get the man in the red hood!” the elf calls. “When he stops reading, they stop moving. Mind the lamp oil!”');
-        await battle(d, w, shaken ? CONGREGATION.slice(0, -1) : CONGREGATION, { kind: 'leader', id: 'foe-0' }, 'oil');
+        await d.say(null, 'The Conductor draws a breath. “Get the man in the red hood!” the elf calls. “The spell breaks when he falls. Mind the lamp oil!”');
+        await battle(d, w, guards, { kind: 'leader', id: 'foe-0' }, 'oil');
         await byStairs();
         w.bury('vell'); w.did('You killed the Conductor under Thornwood.');
         await d.say(null, 'The Conductor falls against the altar, and the last name comes out as a breath. “Farragut North.”');
