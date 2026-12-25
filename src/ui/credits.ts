@@ -11,6 +11,6 @@ export function credits(back: () => void): HTMLElement {
     h('h2', {}, 'Type'), h('p', {}, 'Alegreya and Alegreya SC by Juan Pablo del Peral, and Overpass by Delve Withrington, Dave Bailey, and Thomas Jockin, under the SIL Open Font License 1.1.'),
     h('h2', {}, 'Built with'), h('p', {}, 'three.js, under the MIT License.'),
     h('h2', {}, 'How it was made'), h('p', {}, 'An AI assistant wrote the code, the story, and the music, and laid out the scenes, directed by a person. The models, animation, and type are the human work credited above.'),
-    h('p', {}, h('a', { href: 'licenses.txt', target: '_blank' }, 'Every author and license in full')),
+    h('p', {}, h('a', { href: 'licenses.txt', target: '_blank', rel: 'noopener' }, 'Licenses and credits')),
     h('div', { class: 'row done' }, h('button', { class: 'primary', 'data-back': true, onclick: back }, 'Done'))));
 }

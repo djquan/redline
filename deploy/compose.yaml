@@ -1,11 +1,7 @@
-# Red Line, a browser game: static files, and a relay for friends playing together. Nothing to back up. Saves live in
-# each player's browser, and tables only live in the relay's memory.
-# Images built from github.com/djquan/redline and loaded with `docker load` (no registry).
-# Reached at https://unraid.taild6e7b.ts.net:8447 through Tailscale Serve.
+# Saves live in the browser. Open tables live in relay memory.
 services:
   redline:
     image: redline:latest
-    container_name: redline
     user: "99:100"
     restart: unless-stopped
     read_only: true
@@ -16,7 +12,7 @@ services:
     tmpfs:
       - /tmp:rw,noexec,nosuid,mode=1777,size=16m
     ports:
-      - "127.0.0.1:5180:8080"
+      - "127.0.0.1:${REDLINE_PORT:-5180}:8080"
     healthcheck:
       test: [CMD, wget, -q, -O, /dev/null, "http://127.0.0.1:8080/"]
       interval: 60s
@@ -25,7 +21,6 @@ services:
       retries: 3
   relay:
     image: redline-relay:latest
-    container_name: redline-relay
     user: "99:100"
     restart: unless-stopped
     read_only: true

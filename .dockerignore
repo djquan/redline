@@ -7,6 +7,8 @@
 !index.html
 !NOTICE.md
 !docs/KAYKIT-LICENSE.txt
+!docs/audit/motorman-before.json
+!LICENSE
 !deploy/nginx.conf
 !public
 !server

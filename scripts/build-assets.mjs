@@ -1,7 +1,7 @@
 // Fetches the pinned CC0 KayKit packs and bakes the subset the game uses into public/models.
 // Characters share one rig, so their clips are written once to anims.glb and stripped from each body.
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, rmSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, renameSync, rmSync, statSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { NodeIO } from '@gltf-transform/core';
 import { dedup, prune, resample } from '@gltf-transform/functions';
@@ -33,7 +33,7 @@ const PROPS = {
     'rubble_large', 'rubble_half', 'barrier', 'barrier_half', 'candle_triple', 'candle_lit', 'coin_stack_large', 'sword_shield', 'stairs_wide', 'trunk_large_A',
   ],
   city: [
-    ...'ABCDEFGH'.split('').map((l) => `building_${l}_withoutBase`),
+    ...'ABDEFGH'.split('').map((l) => `building_${l}_withoutBase`),
     'car_sedan', 'car_taxi', 'car_police', 'car_hatchback', 'car_stationwagon', 'streetlight', 'trafficlight_A', 'bench', 'bush', 'dumpster', 'firehydrant',
     'trash_A', 'trash_B', 'box_A', 'watertower',
   ],
@@ -47,20 +47,39 @@ const PROPS = {
 };
 
 const src = '.assets-src';
-const out = 'public/models';
+const models = 'public/models';
 const io = new NodeIO();
 
-function fetchPack([repo, commit]) {
-  const dir = join(src, repo);
-  if (!existsSync(dir)) {
-    mkdirSync(dir, { recursive: true });
-    const git = (...args) => execFileSync('git', ['-C', dir, ...args], { stdio: 'inherit' });
-    git('init', '-q');
-    git('remote', 'add', 'origin', `https://github.com/KayKit-Game-Assets/${repo}.git`);
-    git('fetch', '-q', '--depth', '1', 'origin', commit);
-    git('checkout', '-q', 'FETCH_HEAD');
+function cached(dir, commit) {
+  if (!existsSync(join(dir, '.git'))) return false;
+  const git = (...args) => execFileSync('git', ['-C', dir, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+  try {
+    return git('rev-parse', 'HEAD') === commit && !git('status', '--porcelain', '--untracked-files=all');
+  } catch {
+    return false;
   }
-  return dir;
+}
+
+function fetchPack([repo, commit]) {
+  const original = join(src, repo);
+  if (cached(original, commit)) return original;
+  // Keep older checkouts, interrupted downloads and local edits out of the build.
+  const dir = join(src, repo + '-' + commit);
+  if (cached(dir, commit)) return dir;
+  mkdirSync(src, { recursive: true });
+  const staging = mkdtempSync(join(src, 'fetch-'));
+  try {
+    const git = (...args) => execFileSync('git', ['-C', staging, ...args], { stdio: 'inherit' });
+    git('init', '-q');
+    git('fetch', '-q', '--depth', '1', `https://github.com/KayKit-Game-Assets/${repo}.git`, commit);
+    git('checkout', '-q', '--detach', commit);
+    if (!cached(staging, commit)) throw new Error(`Cannot verify ${repo} at ${commit}`);
+    if (existsSync(dir)) throw new Error(`Unexpected files in ${dir}. Move it aside before rebuilding.`);
+    renameSync(staging, dir);
+    return dir;
+  } finally {
+    rmSync(staging, { recursive: true, force: true });
+  }
 }
 
 function index(dir) {
@@ -78,37 +97,56 @@ function dropAnimation(animation) {
   animation.dispose();
 }
 
-rmSync(out, { recursive: true, force: true });
-const packs = Object.fromEntries(Object.entries(PACKS).map(([k, v]) => [k, index(fetchPack(v))]));
+async function bake(out) {
+  const packs = Object.fromEntries(Object.entries(PACKS).map(([k, v]) => [k, index(fetchPack(v))]));
 
-for (const [pack, names] of Object.entries(PROPS)) {
-  mkdirSync(join(out, pack), { recursive: true });
-  for (const name of names) {
-    const path = packs[pack].get(name);
-    if (!path) throw new Error(`${pack}/${name} is missing from the pack`);
-    const doc = await io.read(path);
-    await doc.transform(dedup(), prune());
-    for (const b of doc.getRoot().listBuffers().slice(1)) b.dispose();
-    await io.write(join(out, pack, `${name}.glb`), doc);
+  for (const [pack, names] of Object.entries(PROPS)) {
+    mkdirSync(join(out, pack), { recursive: true });
+    for (const name of names) {
+      const path = packs[pack].get(name);
+      if (!path) throw new Error(`${pack}/${name} is missing from the pack`);
+      const doc = await io.read(path);
+      await doc.transform(dedup(), prune());
+      for (const b of doc.getRoot().listBuffers().slice(1)) b.dispose();
+      await io.write(join(out, pack, `${name}.glb`), doc);
+    }
   }
+
+  mkdirSync(join(out, 'bodies'), { recursive: true });
+  const BODIES = { adventurers: ['Knight', 'Barbarian', 'Mage', 'Rogue', 'Rogue_Hooded'], skeletons: ['Skeleton_Minion', 'Skeleton_Warrior', 'Skeleton_Mage', 'Skeleton_Rogue'] };
+  for (const [pack, names] of Object.entries(BODIES))
+    for (const name of names) {
+      const doc = await io.read(packs[pack].get(name));
+      for (const a of doc.getRoot().listAnimations()) dropAnimation(a);
+      await doc.transform(dedup(), prune({ keepLeaves: true }));
+      await io.write(join(out, 'bodies', `${name}.glb`), doc);
+    }
+
+  const rig = await io.read(packs.adventurers.get('Knight'));
+  for (const a of rig.getRoot().listAnimations()) if (!CLIPS.includes(a.getName())) dropAnimation(a);
+  const kept = rig.getRoot().listAnimations().map((a) => a.getName());
+  for (const c of CLIPS) if (!kept.includes(c)) throw new Error(`clip ${c} is missing`);
+  for (const n of rig.getRoot().listNodes()) { n.setMesh(null); n.setSkin(null); }
+  for (const m of rig.getRoot().listMeshes()) m.dispose();
+  for (const s of rig.getRoot().listSkins()) s.dispose();
+  await rig.transform(resample(), dedup(), prune({ keepLeaves: true }));
+  await io.write(join(out, 'anims.glb'), rig);
 }
 
-mkdirSync(join(out, 'bodies'), { recursive: true });
-const BODIES = { adventurers: ['Knight', 'Barbarian', 'Mage', 'Rogue', 'Rogue_Hooded'], skeletons: ['Skeleton_Minion', 'Skeleton_Warrior', 'Skeleton_Mage', 'Skeleton_Rogue'] };
-for (const [pack, names] of Object.entries(BODIES))
-  for (const name of names) {
-    const doc = await io.read(packs[pack].get(name));
-    for (const a of doc.getRoot().listAnimations()) dropAnimation(a);
-    await doc.transform(dedup(), prune({ keepLeaves: true }));
-    await io.write(join(out, 'bodies', `${name}.glb`), doc);
+mkdirSync('public', { recursive: true });
+const staging = mkdtempSync('public/.models-');
+const next = join(staging, 'next'), previous = join(staging, 'previous');
+try {
+  await bake(next);
+  if (existsSync(models)) renameSync(models, previous);
+  try {
+    renameSync(next, models);
+  } catch (error) {
+    if (existsSync(previous)) renameSync(previous, models);
+    throw error;
   }
-
-const rig = await io.read(packs.adventurers.get('Knight'));
-for (const a of rig.getRoot().listAnimations()) if (!CLIPS.includes(a.getName())) dropAnimation(a);
-const kept = rig.getRoot().listAnimations().map((a) => a.getName());
-for (const c of CLIPS) if (!kept.includes(c)) throw new Error(`clip ${c} is missing`);
-for (const n of rig.getRoot().listNodes()) { n.setMesh(null); n.setSkin(null); }
-for (const m of rig.getRoot().listMeshes()) m.dispose();
-for (const s of rig.getRoot().listSkins()) s.dispose();
-await rig.transform(resample(), dedup(), prune({ keepLeaves: true }));
-await io.write(join(out, 'anims.glb'), rig);
+  rmSync(previous, { recursive: true, force: true });
+} finally {
+  // Preserve the backup if the filesystem also prevented rollback.
+  if (!existsSync(previous)) rmSync(staging, { recursive: true, force: true });
+}

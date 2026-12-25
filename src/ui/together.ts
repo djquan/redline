@@ -24,7 +24,8 @@ export function together(a: Actions): HTMLElement {
   };
   told.textContent = a.notice;
   const sit = () => void go(() => a.join(code.value.trim().toUpperCase(), name.value.trim() || 'A friend'));
-  panel(h('p', {}, 'One of you tells the story and makes the choices. In a fight you split the party between you, and each of you plays your own heroes.'), told, name,
+  panel(h('p', {}, 'The host makes story choices. In a fight, you each play your own heroes.'),
+    h('p', { class: 'note' }, 'Anyone with the code can join. The relay shares player names, the host’s story and fights, including their hero’s name and biography. Empty tables expire after 12 hours.'), told, name,
     h('div', { class: 'boost' }, h('h3', {}, 'Sit down at a friend’s table', h('small', {}, 'Your own story waits for you while you’re there')), h('div', { class: 'row' }, code, h('button', { class: a.code ? 'primary' : '', onclick: sit }, 'Sit down'))),
     h('div', { class: 'boost' }, h('h3', {}, 'Open your own', h('small', {}, 'Friends join your story wherever it’s got to')), h('div', { class: 'row' }, h('button', { class: a.code ? '' : 'primary', onclick: () => void go(() => a.open(name.value.trim() || 'The host')) }, 'Open a table'))));
   return root;

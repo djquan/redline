@@ -3,3 +3,26 @@ dist
 .assets-src
 test-results
 playwright-report
+
+# Machine-local configuration, credentials and release exports
+.env
+.env.*
+!.env.example
+.aws/
+.npmrc
+.envrc
+/.codex/
+/.agents/
+*.pem
+*.key
+*.p12
+*.pfx
+/.release/
+/public/.models-*
+/lab.html
+/todo.md
+/decisions.tsv
+*.log
+.DS_Store
+.idea/
+.vscode/

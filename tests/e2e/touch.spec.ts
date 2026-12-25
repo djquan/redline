@@ -74,9 +74,28 @@ for (const [name, [width, height]] of Object.entries(SCREENS)) {
       await expect(page.locator('.notes li')).toHaveCount(3);
       expect(await page.evaluate(() => document.querySelector('.notebook')!.scrollWidth <= innerWidth)).toBe(true);
     });
+    test('credits open the bundled licenses by touch', async ({ page }) => {
+      await open(page);
+      await page.getByRole('button', { name: /^Credits/ }).tap();
+      const [licenses] = await Promise.all([
+        page.waitForEvent('popup'),
+        page.getByRole('link', { name: 'Licenses and credits' }).tap(),
+      ]);
+      await expect(licenses).toHaveURL(/\/licenses\.txt$/);
+      const text = await licenses.locator('body').innerText();
+      expect(text).toContain('Red Line © 2026');
+      expect(text).toContain('Pathfinder NPC Core');
+      expect(text).toContain('SIL OPEN FONT LICENSE');
+      expect(text).toContain('three.js authors');
+      await licenses.close();
+      await page.getByRole('button', { name: 'Done' }).tap();
+      await expect(page.locator('.route')).toBeVisible();
+    });
     test('opening a table works by touch', async ({ page }) => {
       await open(page);
       await page.getByRole('button', { name: /^Play together/ }).tap();
+      await expect(page.locator('.together')).toContainText('Anyone with the code');
+      await expect(page.locator('.together')).toContainText('hero’s name and biography');
       const all = async () => { for (const b of await page.locator('.together button').all()) { await b.scrollIntoViewIfNeeded(); await b.tap({ trial: true }); } expect(await page.evaluate(() => document.querySelector('.together')!.scrollWidth <= innerWidth)).toBe(true); };
       await all();
       await page.getByRole('button', { name: 'Open a table' }).tap();

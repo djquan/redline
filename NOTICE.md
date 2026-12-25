@@ -1,5 +1,7 @@
 # Notices
 
+See [LICENSE](LICENSE) for the terms covering Red Line’s original code and creative work.
+
 ## Rules: ORC License
 
 This product is licensed under the ORC License located at the Library of Congress at TX 9-307-067 and available online at various locations. All warranties are disclaimed as set forth therein.
@@ -21,18 +23,18 @@ The adapted game mechanics in `src/rules` (rules, statistics, and rules text) ar
 
 Red Line is not published, endorsed, or approved by Paizo Inc. It is not affiliated with the Washington Metropolitan Area Transit Authority.
 
-> The author lists were copied from other publishers' ORC notices, not from the books. Check them against the books before any public release.
+See the [ORC License](https://downloads.paizo.com/ORC_LicenseFINAL.pdf) and [attribution sources](docs/attribution.md).
 
 ## Models: CC0
 
-Characters, props, and animations come from [KayKit](https://kaylousberg.itch.io) by Kay Lousberg, released under CC0 1.0. The license text is in `docs/KAYKIT-LICENSE.txt`, and `scripts/build-assets.mjs` pins the exact commits.
+Characters, props, and animations come from [KayKit](https://kaylousberg.itch.io) by Kay Lousberg, released under CC0 1.0. The [CC0 1.0 dedication](https://creativecommons.org/publicdomain/zero/1.0/legalcode) applies to all six packs pinned by `scripts/build-assets.mjs`. The City Builder Bits pack includes the creator’s [license note](docs/KAYKIT-LICENSE.txt).
 
 ## Fonts: SIL Open Font License 1.1
 
 - Alegreya and Alegreya SC, by Juan Pablo del Peral (Huerta Tipográfica)
 - Overpass, by Delve Withrington, Dave Bailey, and Thomas Jockin
 
-## Code: MIT
+## Third-party library under MIT
 
 - [three.js](https://threejs.org), © 2010-2026 three.js authors
 

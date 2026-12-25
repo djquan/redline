@@ -9,6 +9,7 @@
     "preview": "vite preview --host 127.0.0.1",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "test:tools": "node --test tests/tools/*.test.mjs",
     "e2e": "playwright test",
     "cards": "node scripts/scene-cards.mjs",
     "assets": "node scripts/build-assets.mjs"
