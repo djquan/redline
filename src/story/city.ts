@@ -168,11 +168,11 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
         await d.meet([]);
       } else if (c.id === 'one') {
         const who = await d.choose(KEEPER, 'That is the old way. It’s still in the book. Which?', [...w.beside.map((m) => ({ id: m, text: `${buildOf(m).name}.`, tone: 'blood' as const })), { id: 'none', text: 'No. Forget I said it.' }]);
-        if (who.id === 'none') { for (const m of w.beside) w.regard(m, -2); await d.say(null, 'Nobody says anything. Several people have moved very slightly away from you.'); await toll(d, w, ANSWERING); }
+        if (who.id === 'none') { for (const m of w.beside) w.regard(m, -2); await d.say(null, 'Nobody says anything. You find yourself standing a little apart from the others.'); await toll(d, w); }
         else {
           const m = who.id as Mate, love = w.bond(m).heart === 'together';
           await d.say(as(m), love ? 'Oh. It’s me. Look at me while you do it, then. You owe me that.' : { maren: 'I see. Somebody has to be on the wrong side of the gate. I do see.', brannoch: 'If it gets me to her, I’ll not even argue. But you didn’t ask me that, did you. You just pointed.', grukka: 'You’d better hope it takes.', pip: 'That’s a joke. It’s a joke, isn’t it? Tell him it’s a joke.', fizzwick: 'Who’s going to do the last verse?', ilyrene: 'I’d like it noted that I’d have found another way.' }[m]);
-          await d.say(null, `The Tollkeeper offers ${firstName(m)} his arm, quite courteously. The door at the water’s edge closes behind the two of them, and the guards fold themselves up and are gone.`);
+          await d.say(null, `The Tollkeeper offers ${firstName(m)} his arm, quite courteously. The door at the water’s edge closes behind the two of them. For a moment you can still hear the keys.`);
           w.bury(m); w.part(m, 'dead'); w.flag(`paid-${m}`); w.board(1); w.did(`You paid the toll with ${firstName(m)}.`);
           for (const x of w.mates) w.regard(x, w.along(x) ? -4 : -3);
           await d.meet([]);
@@ -185,7 +185,7 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
         if (c.id === 'map') await d.say(null, 'He takes out a folded sheet of colored lines and frowns at it. Somewhere under the grass, a door that was opening thinks better of it.');
         else if (c.passed) await d.say(KEEPER, 'Ninety. Is it.', 'Nobody came to relieve me.');
         else await d.say(KEEPER, c.passed === false ? 'I’ll go when I’m relieved.' : 'Mind the book. It’s the only copy.');
-        await toll(d, w, short ? ANSWERING.slice(0, -1) : ANSWERING);
+        await toll(d, w, short);
       }
       await d.crowd([{ ...DENISE, at: { x: 10, y: 10 }, facing: { x: 4, y: 14 } }]);
       if (c.id !== 'one' && w.along('ilyrene')) { await d.say(DENISE, 'That uniform’s ninety years old. This line opened in seventy-six.'); await d.say(as('ilyrene'), 'Yes. Time leaks. I have a chapter on it.'); }
@@ -363,8 +363,10 @@ async function byName(d: Director, w: World) {
   if (spared) { w.did(`You let ${spared === 1 ? 'one of them' : `${spared} of them`} go, on M Street.`); await d.say(VOICE, `${w.seats} empty seats. One is held.`); }
 }
 
-async function toll(d: Director, w: World, cast: Cast[]) {
-  await d.say(null, 'He lifts the keys and the bell answers. Every time it rings, somebody else comes up to help him collect. Stop him, and it stops.');
+async function toll(d: Director, w: World, short = false) {
+  const cast = short ? ANSWERING.slice(0, -1) : ANSWERING;
+  if (short) await d.meet(cast);
+  await d.say(null, 'He lifts the keys and the bell answers. He lowers them and it cuts off in the middle of a note. Stop the Tollkeeper and the bell goes quiet for good.');
   await battle(d, w, cast, { kind: 'leader', id: 'foe-0' });
   w.bury('keeper'); w.did('You put down the Tollkeeper, who had been waiting for ninety years to be told that he could stop.');
   await d.say(null, 'The keys hit the ground and the coat comes down after them, empty. The hour turns over, and nothing rings. The tower is still there. It has stopped getting clearer, and it hasn’t started going away.');

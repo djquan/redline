@@ -195,3 +195,39 @@ test('the in-fight job reminder agrees with victory and never awards early', () 
   clock.at = 0;
   expect(onShift(clock, result)).toBeNull();
 });
+
+test('the first patch restocks one rider with the fewest flasks and adds to station supplies', () => {
+  const run = start('care');
+  const heroes = run.riders.map(rider);
+  for (const hero of heroes) hero.items['healing-potion'] = 1;
+  heroes[1]!.items['healing-potion'] = 0;
+  heroes[2]!.items['healing-potion'] = 0;
+  run.at = departures(run).findIndex(ticket => ticket.reward.kind === 'supplies');
+  expect(run.at).toBeGreaterThanOrEqual(0);
+  clear(run, heroes, undefined, { round: 2, healed: 1 });
+  expect(run.last?.map(r => r.found)).toEqual([1, 2, 1, 1]);
+  expect(run.riders.map(r => rider(r).items['healing-potion'])).toEqual([2, 2, 1, 2]);
+  const loaded = importSave(JSON.stringify({ ...fresh(), run })).run!;
+  expect(loaded.last).toEqual(run.last);
+  loaded.aboard = null;
+  win(loaded, 0);
+  expect(loaded.job?.stops).toEqual([0, 1]);
+  expect(loaded.last?.map(r => r.found)).toEqual([0, 0, 0, 0]);
+});
+
+test('a solo medic can earn a second flask without taking a supplies ticket', () => {
+  const run = board([party[0]!], 135);
+  run.aboard = null;
+  acceptJob(run, 'care');
+  const hard = departures(run).findIndex(ticket => ticket.reward.kind === 'boon');
+  expect(hard).toBeGreaterThanOrEqual(0);
+  win(run, hard, 1, 0);
+  expect(run.last?.[0]?.found).toBe(0);
+  const medic = rider(run.riders[0]!);
+  medic.items['healing-potion'] = 0;
+  run.at = 0;
+  clear(run, [medic], undefined, { round: 3, healed: 2 });
+  expect(run.job?.stops).toEqual([1]);
+  expect(run.last?.[0]?.found).toBe(1);
+  expect(rider(run.riders[0]!).items['healing-potion']).toBe(1);
+});

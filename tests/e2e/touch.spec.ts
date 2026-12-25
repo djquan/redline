@@ -5007,6 +5007,21 @@ test('a party short of silver sees the price and the fight switches books for we
   expect((await saved(page)).tale.silver).toBe(99);
 });
 
+test('the route map leaves no imaginary reinforcements at a two-person toll', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 570 });
+  await openStory(page, 'mall', tale(['maren'], w => w.flag('knows-map')));
+  await reach(page, '.marker:has-text("Denise")');
+  await reach(page, '[data-choice=so]');
+  await reach(page, '[data-choice=map]');
+  await reach(page, '.dialogue:has-text("folded sheet") .next');
+  await expect(page.locator('.dialogue')).toContainText('Stop the Tollkeeper');
+  expect(await page.evaluate(() => window.redline.stage.units.has('foe-1'))).toBe(false);
+  await page.locator('.dialogue .next').tap();
+  await expect(page.locator('.goal')).toHaveText('Defeat the Tollkeeper');
+  await expect(page.locator('.lesson')).not.toContainText('other enemies');
+  expect(await page.evaluate(() => window.redline.battle!.e.late)).toHaveLength(0);
+});
+
 test('a lone rider walks past the Tollkeeper on their original ticket', async ({ page }) => {
   await page.setViewportSize({ width: 412, height: 570 });
   await openStory(page, 'mall', tale([]));
@@ -5649,6 +5664,16 @@ test('check the night ward on a phone, drink a potion and resume before winning'
   await expect(shift.locator('span')).toBeVisible();
   await expect(shift).toContainText('HP recovered. Win');
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('redline.save.v1')!).run.job.stops)).toEqual([]);
+  await playFight(page);
+  await page.setViewportSize({ width: 360, height: 640 });
+  await expect(page.locator('.modal')).toContainText('The nurse slips a healing potion');
+  const firstPatch = () => page.evaluate(() => {
+    const run = JSON.parse(localStorage.getItem('redline.save.v1')!).run;
+    return { stops: run.job.stops, recovery: run.last[1], potions: run.riders[1].state.items['healing-potion'] };
+  });
+  await expect.poll(firstPatch).toMatchObject({ stops: [0], recovery: { used: 1, found: 2 }, potions: 2 });
+  await enter();
+  expect(await firstPatch()).toMatchObject({ stops: [0], potions: 2 });
 });
 
 test('a failed holdout on the cover explains the survival goal', async ({ page }) => {

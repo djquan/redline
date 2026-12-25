@@ -229,6 +229,10 @@ export function departures(run: Run) {
 export function clear(run: Run, heroes: Creature[], reunited?: string, result?: JobResult): boolean {
   const options = departures(run);
   const { reward, scene, signer } = options[run.at!]!, clean = run.riders.every((r, i) => { const c = heroes[i]!; return !c.dead && c.hp > 0 && c.wounded <= (r.state.wounded ?? 0); });
+  if (result) stampJob(run, result);
+  // The ward sends one flask after the first patch. Count supplies at the end of the fight, before recovery.
+  const firstPatch = run.job?.id === 'care' && run.job.stops.length === 1 && run.job.stops[0] === run.cleared;
+  const refill = firstPatch ? heroes.reduce((a, b) => (a.items['healing-potion'] ?? 0) <= (b.items['healing-potion'] ?? 0) ? a : b) : null;
   let earned = false;
   run.last = run.riders.map((r, i) => {
     const before = rider(r), c = heroes[i]!, s = carried(c), dropped = c.dead || c.hp === 0;
@@ -236,11 +240,12 @@ export function clear(run: Run, heroes: Creature[], reunited?: string, result?: 
     r.state = { ...s, hp: Math.max(1, Math.ceil((s.hp + c.maxHp) / 2)), wounded: s.wounded + (dropped ? 1 : 0), focus: c.caster?.focusMax ?? 0 };
     if (c.feats.has('hot-tea')) r.state.hp = Math.min(c.maxHp, r.state.hp! + 4);
     if (reward.kind === 'rest') r.state = { items: s.items, heroPoints: s.heroPoints };
-    if (reward.kind === 'supplies') { r.state.items = { ...s.items, 'healing-potion': (s.items['healing-potion'] ?? 0) + 1 }; r.state.heroPoints = Math.min(MOST_HERO_POINTS, s.heroPoints + 1); }
+    const flasks = Number(reward.kind === 'supplies') + Number(c === refill);
+    if (flasks) r.state.items = { ...s.items, 'healing-potion': (s.items['healing-potion'] ?? 0) + flasks };
+    if (reward.kind === 'supplies') r.state.heroPoints = Math.min(MOST_HERO_POINTS, s.heroPoints + 1);
     if (clean && r.state.heroPoints! < MOST_HERO_POINTS) { r.state.heroPoints!++; earned = true; }
     return recovery(before, c, rider(r));
   });
-  if (result) stampJob(run, result);
   if (signer) run.signatures!.push(run.cleared);
   if (run.cleared === UNION && !run.claim?.answer) delete run.claim;
   const other = reunited && heroes.find(h => h.id === reunited);

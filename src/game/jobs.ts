@@ -14,8 +14,8 @@ export const JOBS = {
   care: {
     title: 'The night ward', gift: 'quilt',
     notice: 'A cot in the last car. A patch of cloth for each person who got back up. Two corners left to sew.',
-    task: 'Recover HP during two fights and win both. Healing yourself counts. Rest between stops doesn’t.',
-    first: 'There’s a square of your shirt in the quilt now. You check both sleeves. They’re fine.',
+    task: 'Recover HP during two fights and win both. Healing yourself counts. Rest between stops doesn’t. The first patch earns a healing potion.',
+    first: 'There’s a square of your shirt in the quilt now. You check both sleeves. They’re fine. The nurse slips a healing potion into the bag with the fewest left.',
     paid: 'The last stitch pulls tight on its own. A strip of cloth comes loose. “For whoever takes the next shift.” The cot folds up, leaving you the quilt.',
     home: 'The lights in the last car go out. For the first time all night, every bed is empty.',
   },

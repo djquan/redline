@@ -188,3 +188,14 @@ Hulda went up the road alone and met Fizzwick on the way. After “Doors closing
 
 * Check the altar with two heroes. The second voice drops out when the chant breaks, including after a reload. The lesson should name only the Conductor. Bring four heroes and attack without interrupting. The lesson should explain that the other foes can stay on their feet.
 * Pan until the log or the edge hides the red hood. His arrow should read Vell, with the full title and range available to the screen reader. Follow the arrow. The full name should return over his head.
+
+## A map for the Tollkeeper
+
+On the Mall, a map can thin the Tollkeeper’s ranks enough that nobody else will turn up. He used to promise more guards with every ring of the bell. The scene now shows the smaller force before combat. Check the book and keys, the guard’s departure and the change to a blade when the bell answers.
+
+## Another shift on the night ward
+
+The two-rider parties delivered all four letters and met all four deadlines, but finished only one of four shifts on the ward. Some died early. Others won several fights before anyone needed a potion. Getting hurt on purpose should never be the plan. The first patch now comes with one spare potion so the rider who spent their last dose has another chance to finish the job.
+
+* Leave two riders out of flasks. The first patch should restock just one of them, with ties going in party order. A supplies ticket should still give everyone their ordinary flask.
+* On a phone, drink Pip’s only potion, reload during the fight, then win. His recovery should show one used and two found. Reload at the platform. He should still have two. A second patch earns the quilt without paying the first bonus twice.
