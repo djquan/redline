@@ -147,3 +147,9 @@ Seven browser checks covered the taxi, a free crossing, a crew ticket with chang
 With a flask from the Warden in each pack, Tam took a First aid vest from Maren. The inventory showed three potions for Tam. The fight still gave three to Maren and two to Tam. The fight now takes supplies from the equipment worn at the start of combat. The test saw three for Tam and two for Maren on entry and again after a reload.
 
 Seven browser cases covered the new counts, the set bonuses on suggested finds, and warnings before moving the lantern that makes a Night Watch pair. A companion loses the bonus only when fewer than two matching pieces remain.
+
+## Two views of the same pack
+
+Bob voted to fight and opened the pack while Ann was still deciding. Ann handed Maren the Track Lantern. Bob kept seeing it on Tam. That failed in two real browser sessions at the same table.
+
+The host now sends equipment changes as they happen. Only finds the reader has already reached are visible. A guest looking at Maren sees the stamp and the Night Watch bonus without losing their place. The vote should stay put and rejoining should restore the assignment. The guest’s solo story stays separate. The test passed on the local relay and on the local Cloudflare build, where all five multiplayer checks passed.

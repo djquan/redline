@@ -10,7 +10,7 @@ const server = (port: number, limit: number) => ({
 
 export default defineConfig({
   testDir: base.testDir, timeout: base.timeout, workers: 1,
-  grep: /@cloud|a friend follows the story|a friend who reloads|tapping twice to sit down/,
+  grep: /@cloud|a friend sees the host|a friend follows the story|a friend who reloads|tapping twice to sit down/,
   use: { ...base.use, baseURL: 'http://127.0.0.1:8787' },
   webServer: [server(8787, 24), server(8788, 1)],
 });

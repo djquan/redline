@@ -42,6 +42,40 @@ const fighting = (page: Page) => async () => page.evaluate(() => !!window.redlin
 const ended = (page: Page) => page.evaluate(() => { const { line } = window as unknown as { line: { answers: unknown[]; e: { round: number; creatures: { id: string; hp: number; pos: unknown }[] } } }; return { answers: line.answers, round: line.e.round, all: line.e.creatures.map((c) => [c.id, c.hp, c.pos]) }; });
 const watch = (page: Page) => page.evaluate(() => { Object.assign(window, { line: window.redline.battle!.line }); });
 
+test('a friend sees the host move stamped gear while their pack is open and after rejoining', async ({ page: host, browser }) => {
+  const { friend, errors } = await sitDown(host, browser, 'crypt', ['maren', 'pip'], w => {
+    w.tale.pack = [{ id: 'badge', source: 'Battle' }, { id: 'lantern', source: 'Thornwood chest', stamp: 'dawn' }];
+    w.tale.equipped = { badge: 'maren', lantern: 'you' };
+  });
+  try {
+    await Promise.all([pages(host, asked(host)), pages(friend, asked(friend))]);
+    await friend.locator('[data-choice=fight]').click();
+    const vote = host.locator('[data-choice=fight]');
+    await expect(vote).toContainText('Bob would do this');
+    await friend.locator('.open-pack').click();
+    const pack = friend.locator('.pack'), item = pack.locator('[data-find=lantern]');
+    await expect(item).toContainText('Equipped · Tam Ashby');
+    await expect(item.locator('button')).toHaveCount(0);
+    await pack.getByRole('button', { name: 'Maren Holt' }).click();
+    await host.locator('.open-pack').click();
+    await host.locator('.pack').getByRole('button', { name: 'Maren Holt' }).click();
+    await host.getByRole('button', { name: 'Transfer Track Lantern' }).click();
+    await expect(item).toContainText('Equipped · Maren Holt', { timeout: 12_000 });
+    await expect(pack.locator('.pack-items > .set-effect')).toContainText('Night Watch active');
+    await expect(pack.locator('.pack-profile')).toContainText('First train');
+    await host.locator('.pack [data-back]').click();
+    await expect(vote).toContainText('Bob would do this');
+    await friend.reload();
+    await pages(friend, asked(friend));
+    await friend.locator('.open-pack').click();
+    await expect(item).toContainText('Equipped · Maren Holt');
+    expect(await friend.evaluate(() => JSON.parse(localStorage.getItem('redline.save.v1')!).tale)).toBeNull();
+    expect(errors).toEqual([]);
+  } finally {
+    await friend.context().close();
+  }
+});
+
 test('a friend follows the story, says what they’d do, and plays half the fight', async ({ page: host, browser }) => {
   test.setTimeout(400_000);
   const { friend, errors } = await sitDown(host, browser, 'crypt');

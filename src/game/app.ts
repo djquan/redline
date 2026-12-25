@@ -109,6 +109,7 @@ export class App {
   private history: Exchange[] = [];
   /** The table this player is at, when they aren't playing alone. */
   private table: Table | null = null;
+  private reading: { telling: Telling; pack?: ReturnType<typeof pack> } | null = null;
   private readonly company = h('p', { class: 'company', hidden: true });
   /** Rejects when the player walks out of the story, which unwinds the chapter that is running. */
   private quit: (() => void) | null = null;
@@ -231,6 +232,13 @@ export class App {
     if (this.company.textContent !== was && this.screen.querySelector('.together button:enabled')) this.together();
     if (this.battle && (x.t === 'gone' || x.t === 'here' || x.t === 'hello')) this.hud.refresh();
     if (x.t === 'lean') this.leaning();
+    if (x.t === 'gear' && this.reading && this.reading.telling === this.table?.ledger.now && this.world) {
+      const equipped = this.reading.telling.trail.tale?.equipped;
+      if (equipped === x.equipped) {
+        this.world.tale.equipped = { ...equipped };
+        this.reading.pack?.refresh();
+      }
+    }
   }
   /** Says who else is here. */
   private seated() {
@@ -861,12 +869,22 @@ export class App {
         history: this.dialogue.earlier ? [...this.history, this.dialogue.earlier] : this.history,
       });
     };
-    const exit = () => this.offerExit('Leave story', () => this.quit?.(), h('button', { onclick: () => void over(recap) }, 'The story so far'), h('button', { class: 'open-pack', title: 'Inventory and character sheets', onclick: () => void over(done => pack(this.world!, done, following ? null : () => {
-      // A chapter replays from its starting snapshot. Only the assignment travels back,
-      // never the items earned later in the chapter.
-      if (save.trail.tale) save.trail.tale.equipped = { ...this.world!.tale.equipped };
+    const assign = () => {
+      // Only the assignment travels back to the chapter start, never the finds earned later.
+      const equipped = { ...this.world!.tale.equipped };
+      if (save.trail.tale) save.trail.tale.equipped = equipped;
+      if (this.table?.host && save.chapter) this.table.send({ t: 'gear', chapter: save.chapter, equipped });
       void persist();
-    })) }, 'Pack'));
+    };
+    const inventory = (done: () => void) => {
+      const reading = this.reading;
+      const view = pack(this.world!, () => { if (reading) delete reading.pack; done(); }, following ? null : assign);
+      if (reading) reading.pack = view;
+      return view.root;
+    };
+    const exit = () => this.offerExit('Leave story', () => this.quit?.(),
+      h('button', { onclick: () => void over(recap) }, 'The story so far'),
+      h('button', { class: 'open-pack', title: 'Inventory and character sheets', onclick: () => void over(inventory) }, 'Pack'));
     const findSpeaker = (who: Speaker) => this.heroes.find(c => c.name === who.name)?.id
         ?? this.met.find(c => c.name === who.name)?.id
         ?? MATES.find(id => this.figures.has(id) && buildOf(id).name === who.name)
@@ -1107,10 +1125,12 @@ export class App {
         save.chapter = chapter.id; save.tale = structuredClone(trail.tale);
         this.world = new World(save.tale!);
         last = telling; fresh = false;
+        this.reading = { telling };
         try {
           await chapter.play(this.pickedUp(chapter, this.director(leaving, () => left, { table, telling })), this.world);
           save.chapters.push({ id: chapter.id, history: this.history });
         } catch (e) { if (!(e instanceof Left) || left) throw e; fresh = true; }
+        finally { this.reading = null; }
       }
       const guestTale = save.tale;
       reclaim();

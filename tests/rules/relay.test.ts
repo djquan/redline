@@ -96,6 +96,27 @@ describe('the ledger', () => {
   const here = (who: string): Note => ({ t: 'here', who });
   const hello = (who: string): Note => ({ t: 'hello', who, name: who, build: '1' });
 
+  test('changing gear preserves a vote and lets someone joining late catch up without getting future loot', () => {
+    const l = after({ t: 'tale', chapter: 'one', trail }, { t: 'lean', n: 0, who: 'bob', id: 'talk' });
+    const original = l.now!;
+    const update = { t: 'gear', chapter: 'one', equipped: { vest: 'pip' } } as const;
+    l.apply(readNote(JSON.stringify(update))!);
+    expect(l.now).toBe(original);
+    expect(l.leans.get('bob')).toBe('talk');
+    expect(l.now!.trail.tale!.equipped).toEqual({ vest: 'pip' });
+    expect(l.now!.trail.tale!.pack ?? []).toEqual([]);
+    const invalid: Record<string, string>[] = [{ vest: 'nobody' }, { vest: 'pip', badge: 'pip', gloves: 'pip' }, { unknown: 'pip' }];
+    for (const equipped of invalid) {
+      l.apply({ ...update, equipped });
+      expect(l.now!.trail.tale!.equipped).toEqual({ vest: 'pip' });
+    }
+    l.apply({ ...update, equipped: {} });
+    expect(l.now!.trail.tale!.equipped).toEqual({});
+    l.apply({ t: 'tale', chapter: 'two', trail });
+    l.apply(update);
+    expect(l.now!.trail.tale!.equipped ?? {}).toEqual({});
+  });
+
   test('deals the party out in turn, and hands a missing player’s heroes to the host until they’re back', () => {
     const l = after(here('ann'), hello('ann'), hello('bob'), here('bob')), held = () => [0, 1, 2, 3].map((i) => l.holder(i)!.who);
     expect(held()).toEqual(['ann', 'bob', 'ann', 'bob']);
@@ -182,7 +203,7 @@ describe('the ledger', () => {
 });
 
 test('malformed table messages are ignored before they can advance the story', () => {
-  for (const x of ['{', 'null', '{}', '{"t":"tale"}', '{"t":"beat","n":1}', '{"t":"beat","n":0,"before":[],"e":{"k":"roam","to":"hall","at":[null]}}', '{"t":"fight","saved":{}}', '{"t":"answer","at":2,"a":null}'])
+  for (const x of ['{', 'null', '{}', '{"t":"tale"}', '{"t":"gear","chapter":"one","equipped":[]}', '{"t":"gear","chapter":"one","equipped":{"vest":1}}', '{"t":"beat","n":1}', '{"t":"beat","n":0,"before":[],"e":{"k":"roam","to":"hall","at":[null]}}', '{"t":"fight","saved":{}}', '{"t":"answer","at":2,"a":null}'])
     expect(readNote(x)).toBeNull();
   expect(readNote('{"t":"gone","who":"ann"}')).toEqual({ t: 'gone', who: 'ann' });
 });

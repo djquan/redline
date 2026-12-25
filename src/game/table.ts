@@ -1,5 +1,6 @@
 import { cloud, CloudLink, codeLength } from './cloud';
 import type { Answer } from '../rules/encounter';
+import { validPack } from '../story/pack';
 import type { Entry } from '../story/journal';
 import { type Trail, playable, validEntry } from './saved';
 import type { SavedFight } from './timeline';
@@ -12,6 +13,7 @@ export type Note =
   | { t: 'hello'; who: string; name: string; build: string }
   | { t: 'here' | 'gone'; who: string }
   | { t: 'tale'; chapter: string | null; trail: Trail }
+  | { t: 'gear'; chapter: string; equipped: Record<string, string> }
   | ({ t: 'beat'; n: number } & Beat)
   | { t: 'fight'; f: number; saved: SavedFight; before: Entry[] }
   | { t: 'answer'; f: number; at: number; a: Answer }
@@ -27,6 +29,8 @@ export function readNote(text: string): Note | null {
       case 'hello': return typeof x.who === 'string' && typeof x.name === 'string' && typeof x.build === 'string' ? x : null;
       case 'here': case 'gone': return typeof x.who === 'string' ? x : null;
       case 'tale': return (x.chapter === null || typeof x.chapter === 'string') && entries(x.trail?.entries) && Array.isArray(x.trail.luck) && x.trail.tale?.you ? x : null;
+      case 'gear': return typeof x.chapter === 'string' && x.equipped && typeof x.equipped === 'object'
+        && !Array.isArray(x.equipped) && Object.values(x.equipped).every(v => typeof v === 'string') ? x : null;
       case 'beat': return ordinal(x.n) && entries(x.before) && validEntry(x.e) ? x : null;
       case 'fight': return ordinal(x.f) && entries(x.before) && playable(x.saved) ? x : null;
       case 'answer': return ordinal(x.f) && ordinal(x.at) && (typeof x.a === 'boolean' || typeof x.a?.action === 'string') ? x : null;
@@ -96,6 +100,13 @@ export class Ledger {
         const beats = beatsOf(x.trail.entries), same = now?.chapter === x.chapter && beats.length >= now.beats.length && JSON.stringify(now.trail.tale) === JSON.stringify(x.trail.tale);
         if (same) now.beats.push(...beats.slice(now.beats.length)); else this.tellings.push({ chapter: x.chapter, trail: x.trail, beats, bouts: [] });
         this.leans.clear(); return;
+      }
+      case 'gear': {
+        // Keep votes and page positions intact. Finds earned here arrive separately in the journal.
+        if (!now?.trail.tale?.bonds || now.chapter !== x.chapter) return;
+        const tale = { ...now.trail.tale, equipped: x.equipped };
+        if (validPack(tale)) now.trail = { ...now.trail, tale };
+        return;
       }
       case 'beat': if (now?.beats.length === x.n) { now.beats.push({ e: x.e, before: x.before, note: x.note }); this.leans.clear(); } return;
       case 'fight':

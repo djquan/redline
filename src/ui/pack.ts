@@ -34,7 +34,7 @@ export function pack(w: World, close: () => void, save: (() => void) | null) {
     const outerScroll = keepPosition ? body.scrollTop : 0;
     const loadouts = builds.map(hero => ({ hero, ...gear(tale, hero) }));
     const b = selected, { c, worn, fixed, sets, stamps } = loadouts.find(x => x.hero === b)!;
-    const assigned = Object.values(tale.equipped ?? {}).filter(who => who === b.id).length;
+    const assigned = (tale.pack ?? []).filter(item => tale.equipped?.[item.id] === b.id).length;
     const short = b.name.split(' ')[0]!;
     roster.replaceChildren(...builds.map(hero => h('button', {
       'aria-pressed': hero === b, 'aria-label': hero.name, onclick: () => {
@@ -172,5 +172,14 @@ export function pack(w: World, close: () => void, save: (() => void) | null) {
     roster, tabs, body, status);
   root.append(panel);
   draw();
-  return root;
+  return { root, refresh() {
+    const tab = body.querySelector('.pack-views :focus');
+    const portrait = roster.contains(document.activeElement);
+    const sheetScroll = body.querySelector('.pack-profile')?.scrollTop ?? 0;
+    draw(true);
+    body.querySelector<HTMLElement>('.pack-profile')!.scrollTop = sheetScroll;
+    if (tab) body.querySelector<HTMLElement>('.pack-views [aria-pressed=true]')?.focus({ preventScroll: true });
+    if (portrait) roster.querySelector<HTMLElement>('[aria-pressed=true]')?.focus({ preventScroll: true });
+    status.textContent = 'The host updated the party’s gear.';
+  } };
 }

@@ -162,7 +162,7 @@ export class GameRoom extends DurableObject<Env> {
     if (!record(note) || typeof receipt !== 'string' || !/^[a-f0-9-]{36}$/.test(receipt)) return ws.close(4400, 'Invalid note');
     if (note.t === 'lean' && typeof note.id === 'string' && note.id.length <= 128 && Number.isSafeInteger(note.n)) {
       this.append({ t: 'lean', who, n: note.n, id: note.id }, receipt);
-    } else if (host && typeof note.t === 'string' && ['tale', 'fight', 'beat', 'answer'].includes(note.t)) {
+    } else if (host && typeof note.t === 'string' && ['tale', 'gear', 'fight', 'beat', 'answer'].includes(note.t)) {
       this.append(note, receipt);
     } else if (!host && note.t === 'answer') {
       // Only the host can commit a combat decision. Its live encounter checks
