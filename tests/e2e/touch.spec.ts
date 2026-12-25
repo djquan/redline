@@ -1352,13 +1352,54 @@ test.describe('Dead Letters', () => {
       await expect(mail).not.toContainText('No Return Address');
     }
   });
+  test('a return ticket separates the first recipient from a new reply on another letter', async ({ page }) => {
+    const told = tale([], w => {
+      w.tale.letter = { id: 'open', to: 'Fran' };
+      w.flag('radio-line');
+    });
+    await prepareStory(page, 'doors', told, 7, { largeText: true });
+    await page.evaluate(() => {
+      const key = 'redline.save.v1', s = JSON.parse(localStorage.getItem(key)!);
+      localStorage.setItem(key, JSON.stringify({ ...s, endings: ['open', 'dark'], post: { open: 'Fran', dark: 'Orrin Slate' } }));
+    });
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+    await advance(page, 'Tear out the lever');
+    await advance(page, 'Read your reply', false);
+    const stub = page.locator('.journey-ticket');
+    await expect(stub).toContainText('Return trip');
+    await expect(stub).toContainText('2 of 9 found');
+    await expect(stub).toContainText('Lights Out');
+    await expect(stub).toContainText('Tam Ashby');
+    await expect(stub).toContainText('Original letter addressed to Orrin Slate');
+    await expect(stub).toContainText('New reply filed with Hold the Door');
+    for (const [width, height] of [[412, 570], [568, 320], [751, 390]] as const) {
+      await page.setViewportSize({ width, height });
+      await expect.poll(() => lost(page, '.modal .panel')).toEqual([]);
+    }
+    await page.getByRole('button', { name: 'Read your reply' }).tap();
+    await expect(page.locator('[data-reply=line]')).toBeInViewport({ ratio: 0.9 });
+    await expect(page.locator('[data-reply=line]')).toBeFocused();
+    await expect(page.locator('.depot .address')).toContainText('Fran');
+    await expect(page.locator('.reply-slip')).toContainText('Private call · Tam Ashby');
+    await page.locator('[data-letter=dark]').tap();
+    await expect(page.locator('.depot .address')).toContainText('Orrin Slate');
+  });
+
   test('the final choice posts a letter, other envelopes are sealed and a reload keeps the name', async ({ page }) => {
     await openStory(page, 'doors', tale([]));
     await advance(page, 'Tear out the lever');
-    await advance(page, 'Read your letter');
+    await advance(page, 'Read your letter', false);
+    const stub = page.locator('.journey-ticket');
+    await expect(stub).toContainText('New ending');
+    await expect(stub).toContainText('Lights Out');
+    await expect(stub).toContainText('Tam Ashby');
+    await expect(page.locator('.modal .primary')).toHaveText('Read your letter');
+    await page.locator('.modal .primary').tap();
     const paper = page.locator('.depot article');
     await expect(paper).toContainText('To Tam Ashby');
     await expect(paper).toContainText('Maintenance, night crew');
+    await expect(paper.locator('.address')).toBeInViewport();
     await expect(page.locator('.depot')).not.toContainText('The Dean’s Lecture');
     await expect(page.locator('.depot')).not.toContainText('Osric Vell');
     await page.getByRole('button', { name: 'Clue for sealed letter 6' }).tap();

@@ -46,9 +46,9 @@ Read the notice on the taxi at the first camp before spending your silver. You c
 
 ## A letter for your next hero
 
-After your first ending, open **Dead Letters** on the main menu. Each ending leaves a letter for the first hero who reached it. A sealed letter offers a clue. Choose **Bring this letter into a new story** to have a different hero answer it.
+Your final ticket shows the ending and the hero who got there. Choose **Read your letter** or open **Dead Letters** later from the main menu. Each envelope stays addressed to the first hero who reached that ending. On a return trip, the ticket names the original recipient. A sealed letter offers a clue. Choose **Bring this letter into a new story** to have a different hero answer it.
 
-Listen to the radio on the taxi at the Siding. On your second night, visit Studio B. The blue telephone and dispatch case each hold part of the answer. If you lose track of a clue, check **The story so far**. You can take the call in private, solve it on air, or defend the studio while Lou reads. Finish the story to file your reply. Answer the same letter both privately and on air across two journeys to read Lou’s last note.
+Listen to the radio on the taxi at the Siding. On your second night, visit Studio B. The blue telephone and dispatch case each hold part of the answer. If you lose track of a clue, check **The story so far**. You can take the call in private, solve it on air, or defend the studio while Lou reads. Finish the story to file your reply. **Read your reply** takes you straight to the new signature, even if you reached a different ending. Answer the same letter both privately and on air across two journeys to read Lou’s last note.
 
 ## Reading a turn
 

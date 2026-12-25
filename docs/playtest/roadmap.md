@@ -174,3 +174,10 @@ Two parties solved the lamp puzzle and crossed the Mall another way. The ticket 
 Wenna made it to the last round of the stand at the bridge. The recap said two raiders were left and one had 7 HP. Leaving them both standing would have been fine. The recap now says how long to last, whose life is at stake and when the party fell.
 
 * Check an early wipe, the final round and both ways to lose an escort. On a phone, add six wights to the Sandbox party’s opposition, choose Hold out and pass until the party falls. The recap should mention round five.
+
+## A ticket home
+
+After Wenna became the operator, the first button invited me to start over. The only other clue was “You’ve seen 1 of 9.” The last ticket now names the traveler, the ending and, on return trips, whoever got the first envelope. Read the letter first, or go straight to the reply that came in under a different ending.
+
+* Carry Fran’s letter from Hold the Door. Take the private call as Tam. Finish with Lights Out after Orrin has already reached it. The ticket should credit Tam, the letter should still be Orrin’s and the reply should be under Fran’s envelope. On a phone the reply itself should be in view.
+* Repeat with a letter that belongs to the same ending. Only a new signature should earn the shortcut. An old save with an unknown recipient should keep the envelope addressed to the passenger.

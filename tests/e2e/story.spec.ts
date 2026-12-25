@@ -189,7 +189,9 @@ test('finish another adventure with the same ending and return to the signed rep
   await tell(page, [/Tear out the lever/], async () => (await page.locator('.dialogue').textContent())?.includes('care of Tam Ashby') ?? false);
   await expect(page.locator('.dialogue')).toContainText('Fran');
   await tell(page, [], over(page));
-  await page.getByRole('button', { name: 'Read your letter' }).click();
+  await expect(page.locator('.journey-ticket')).toContainText('Original letter addressed to Fran');
+  await expect(page.locator('[data-answer=reply]')).toBeVisible();
+  await page.getByRole('button', { name: 'Read original letter' }).click();
   await expect(page.locator('.reply-slip')).toContainText('Private call · Tam Ashby');
   await page.reload();
   await page.getByRole('button', { name: 'Dead Letters' }).click();

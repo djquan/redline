@@ -2,8 +2,19 @@ import type { ChapterLog } from '../story/history';
 import { transcript } from './recap';
 import { CALLS } from '../story/radio';
 import { ENDINGS } from '../story/finale';
-import { CHANNELS, LETTERS, type CarriedLetter, type Post, isEnding } from '../story/letters';
+import { CHANNELS, LETTERS, type CarriedLetter, type Delivery, type Post, isEnding } from '../story/letters';
 import { h } from './dom';
+
+export function journeyTicket(delivery: Delivery, found: number) {
+  const { id, passenger, first, to, reply } = delivery;
+  return h('div', { class: 'journey-ticket' },
+    h('div', { class: 'journey-face' },
+      h('div', {}, h('small', {}, first ? 'New ending' : 'Return trip', ' · ', `${found} of ${Object.keys(ENDINGS).length} found`),
+        h('strong', {}, ENDINGS[id]), h('span', {}, passenger)),
+      h('b', {}, 'Red Line', h('span', {}, '8:47'))),
+    !first && to !== passenger ? h('div', { class: 'journey-note' }, 'Original letter addressed to ', h('b', {}, to), '.') : null,
+    reply ? h('div', { class: 'journey-note' }, 'New reply filed with ', h('b', {}, ENDINGS[reply.id]), '.') : null);
+}
 
 /** The outsides of unclaimed envelopes don't give away an ending. */
 export function letters(book: Post, back: () => void, addressed: string | null | undefined, carry: (letter: CarriedLetter) => void, last: ChapterLog[]) {
@@ -31,7 +42,7 @@ export function letters(book: Post, back: () => void, addressed: string | null |
     const card = h('section', { class: 'reply-slip' }, h('small', {}, 'Below the Dial · Studio B'));
     for (const channel of CHANNELS) {
       const hero = slips?.[channel];
-      if (hero) card.append(h('p', {}, h('b', {}, `${channel === 'line' ? 'Private call' : 'On air'} · ${hero}`), h('br'), CALLS[id][channel]));
+      if (hero) card.append(h('p', { 'data-reply': channel, tabIndex: -1 }, h('b', {}, `${channel === 'line' ? 'Private call' : 'On air'} · ${hero}`), h('br'), CALLS[id][channel]));
     }
     if (slips?.air && slips.line) {
       card.append(h('aside', { class: 'after-hours' }, h('small', {}, 'After hours · A note from Lou'), h('p', {}, CALLS[id].after)));

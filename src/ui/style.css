@@ -772,12 +772,32 @@ dialog.import .row, dialog.graphics-recovery .row { margin-top: 12px; flex-wrap:
 .sorting button[data-letter=sealed] span { color: var(--muted); }
 .sorting button[aria-pressed=true] { border-color: var(--gold); box-shadow: inset 4px 0 var(--gold); color: #fff; }
 .depot article { min-height: 300px; padding: clamp(24px, 4vw, 50px); background: linear-gradient(177deg,#f3eddd, #e6dac1); color: #2d2723; border-top: 6px solid var(--red); font-size: 20px; line-height: 1.4; overflow-wrap: anywhere; }
-.depot article:focus { outline: none; }
+.depot article:focus, .reply-slip p:focus { outline: none; }
+.reply-slip p:focus { background: #fff5d9; box-shadow: 0 0 0 6px #fff5d9; }
 .depot article small { text-transform: uppercase; font: 700 12px var(--sign); color: #7a343a; letter-spacing: .13em; }
 .depot article h2 { font-size: 32px; margin-top: 5px; }
 .depot article p { margin-top: 18px; }
 .depot article .address { font-weight: 700; }
 .depot article footer { text-align: right; margin-top: 24px; font: 700 19px var(--caps); }
+.modal .panel:has(.journey-ticket) { width: min(480px, 94vw); max-height: 95dvh; overflow: auto; }
+.journey-ticket { background: #f1e3c4; color: #332a21; border-radius: 5px; border-top: 5px solid #a12942; overflow-wrap: anywhere; }
+.journey-face { display: grid; grid-template-columns: 1fr auto; padding: 12px 16px; gap: 8px; align-items: center; }
+.journey-face small { display: block; color: #812439; font: 700 13px var(--sign); }
+.journey-face strong { display: block; font: 700 24px/1.2 var(--tale); }
+.journey-face b { align-self: stretch; display: grid; align-content: center; text-align: center; border-left: 1px dashed #997351; padding-left: 14px; font: 700 14px var(--caps); color: #812439; }
+.journey-face b span { font: 700 20px var(--sign); }
+.journey-note { border-top: 1px dashed #997351; padding: 7px 16px; line-height: 1.25; }
+.journey-ticket + .row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; }
+.journey-ticket + .row button { min-height: 44px; padding-inline: 6px; }
+.journey-ticket + .row button:first-child:nth-last-child(3) { grid-column: 1 / -1; }
+@media (max-height: 460px), (max-width: 480px) {
+  .modal .panel:has(.journey-ticket) { padding: 14px; gap: 8px; }
+  .journey-ticket + .row { margin-top: 0; }
+}
+@media (max-height: 380px) and (min-width: 530px) {
+  .modal .panel:has(.journey-ticket) { width: min(680px, 94vw); grid-template-columns: 1fr minmax(142px, 32%); }
+  .journey-ticket + .row { grid-column: 2; grid-row: 1 / 4; grid-template-columns: 1fr; }
+}
 .reply-slip { border-top: 1px dashed #97785e; padding-top: 16px; margin-top: 24px; }
 .reply-slip p { font-size: 18px; }
 .reply-slip button { margin-top: 14px; background: #8b253e; color: #fff; border-color: #6a1f30; justify-content: center; }

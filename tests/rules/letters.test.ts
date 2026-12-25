@@ -80,3 +80,21 @@ test('an unknown letter in either snapshot cannot crash the next camp', () => {
     }
   }
 });
+
+test('the delivery identifies the passenger, the original addressee and only newly filed replies', () => {
+  const book = fresh(), tale = newTale(book.party[0]!);
+  tale.you.name = 'Fran';
+  tale.ending = 'open';
+  expect(markEnding(book, tale)).toMatchObject({ first: true, passenger: 'Fran', to: 'Fran' });
+  tale.letter = { id: 'open', to: 'Fran' };
+  tale.ending = 'dark';
+  tale.you.name = 'Tam';
+  tale.flags.push('radio-air');
+  expect(markEnding(book, tale)).toMatchObject({ id: 'dark', first: true, reply: { id: 'open', channel: 'air' } });
+  tale.you.name = 'Jo';
+  expect(markEnding(book, tale)).toEqual({ id: 'dark', first: false, to: 'Tam', passenger: 'Jo', reply: undefined });
+  expect(book.replies.open?.air).toBe('Tam');
+  delete book.post.dark;
+  expect(markEnding(book, tale)?.to).toBe('the passenger');
+  expect(book.post.dark).toBeUndefined();
+});

@@ -12,18 +12,34 @@ export interface Post {
   replies: Partial<Record<End, Partial<Record<Channel, string>>>>;
 }
 
-/** One envelope per ending, addressed to the first person to get there. */
-export function markEnding(book: Post, tale: Tale) {
+/** The passenger on this trip may be different from the name on the envelope. */
+export interface Delivery {
+  id: End;
+  passenger: string;
+  to: string;
+  first: boolean;
+  /** Only a newly signed slip. It belongs to the letter brought from an earlier trip. */
+  reply?: { id: End; channel: Channel };
+}
+
+export function markEnding(book: Post, tale: Tale): Delivery | undefined {
   const id = tale.ending;
   if (!isEnding(id)) return;
-  const letter = tale.letter;
+  const { letter, you } = tale;
+  let reply: Delivery['reply'];
   if (letter && book.endings.includes(letter.id)) {
     const channel = CHANNELS.find(c => tale.flags.includes('radio-' + c));
-    if (channel) (book.replies[letter.id] ??= {})[channel] ??= tale.you.name;
+    if (channel && !book.replies[letter.id]?.[channel]) {
+      (book.replies[letter.id] ??= {})[channel] = you.name;
+      reply = { id: letter.id, channel };
+    }
   }
-  if (book.endings.includes(id)) return;
-  book.endings.push(id);
-  book.post[id] = tale.you.name;
+  const first = !book.endings.includes(id);
+  if (first) {
+    book.endings.push(id);
+    book.post[id] = you.name;
+  }
+  return { id, passenger: you.name, to: book.post[id] ?? 'the passenger', first, reply };
 }
 
 interface Letter { from: string; clue: string; body: string[] }

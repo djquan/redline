@@ -15,9 +15,9 @@ import { Sound } from '../audio/sound';
 import { Stage } from '../render/stage';
 import type { Chapter, Director, Fought, Speaker } from '../story/director';
 import { type Stage as Staged, encounterKey, fightResult, journaled, luckOf } from '../story/journal';
-import { type CarriedLetter, markEnding } from '../story/letters';
-import { letters } from '../ui/letters';
-import { ENDINGS, STORY } from '../story/story';
+import { type CarriedLetter, type Channel, markEnding } from '../story/letters';
+import { journeyTicket, letters } from '../ui/letters';
+import { STORY } from '../story/story';
 import type { Muster } from '../story/director';
 import { World, newTale, MATES, buildOf } from '../story/world';
 import { planner } from '../ui/formation';
@@ -140,8 +140,14 @@ export class App {
 
   // ---- screens ----
 
-  private mail(id?: string | null) {
-    this.show(letters(save, () => void this.home(), id, letter => void this.begin(letter), save.chapter ? [] : save.chapters));
+  private mail(id?: string, reply?: Channel) {
+    const depot = letters(save, () => void this.home(), id, letter => void this.begin(letter), save.chapter ? [] : save.chapters);
+    this.show(depot);
+    if (id) {
+      const target = depot.querySelector<HTMLElement>(reply ? `[data-reply="${reply}"]` : 'article');
+      target?.focus({ preventScroll: true });
+      target?.scrollIntoView({ block: reply ? 'center' : 'start' });
+    }
   }
   async home() {
     this.show(title({ chapter: save.chapter ? STORY.find((c) => c.id === save.chapter)?.title ?? null : null, endings: save.endings.length, letters: () => this.mail(), fight: save.fights.sandbox ? SCENES[save.fights.sandbox.plan.scene]!.name : null, resume: () => void this.resumeSandbox(), story: (fresh) => void (fresh ? this.begin() : this.story()), line: save.run ? resumeLabel(save.run) : save.farthest ? `Six stops, one party. Best so far, ${save.farthest}` : 'Six stops, one party, no going back', together: () => this.together(), notes: () => this.notebook(), ride: () => this.line(), sandbox: () => this.sandbox(), party: () => this.party(), settings: () => this.show(settings(this.sound, () => void this.home())), credits: () => this.show(credits(() => void this.home())) }));
@@ -758,13 +764,17 @@ export class App {
         save.chapters.push({ id: chapter.id, history: this.history });
       }
       this.table?.send({ t: 'tale', chapter: null, trail: save.trail });
-      const { ending } = save.tale!;
-      markEnding(save, save.tale!);
+      const delivery = markEnding(save, save.tale!);
       save.chapter = null;
       await persist();
-      const next = await this.ask('End of the line', `That was one way it could go. You’ve seen ${save.endings.length} of ${ENDINGS}.`, [['again', 'Be somebody else'], ['mail', 'Read your letter'], ['home', 'Main menu']]);
+      const choices: [string, string][] = [['mail', delivery && delivery.to !== delivery.passenger ? 'Read original letter' : 'Read your letter']];
+      if (delivery?.reply) choices.push(['reply', 'Read your reply']);
+      choices.push(['again', 'Be somebody else'], ['home', 'Main menu']);
+      const next = await this.ask('End of the line', 'You can carry a letter into your next story.', choices,
+        delivery ? journeyTicket(delivery, save.endings.length) : null);
       this.quit = null; this.world = null; this.exit.hidden = true;
-      if (next === 'mail') { this.mail(ending); return; }
+      if (next === 'mail') { this.mail(delivery?.id); return; }
+      if (next === 'reply' && delivery?.reply) { this.mail(delivery.reply.id, delivery.reply.channel); return; }
       if (next === 'again') { await this.home(); await this.begin(); return; }
     } catch (e) { if (!(e instanceof Left)) throw e; }
     this.quit = null; this.world = null;
@@ -1134,8 +1144,10 @@ export class App {
       }
       const guestTale = save.tale;
       reclaim();
-      if (guestTale?.ending) { markEnding(save, guestTale); await persist(); }
-      await this.ask('End of the line', `That was one way it could go. You’ve seen ${save.endings.length} of ${ENDINGS}.`, [['home', 'Main menu']]);
+      const delivery = guestTale && markEnding(save, guestTale);
+      if (delivery) await persist();
+      await this.ask('End of the line', delivery ? 'Your copy is in Dead Letters on the main menu.' : 'The journey is over.',
+        [['home', 'Main menu']], delivery ? journeyTicket(delivery, save.endings.length) : null);
     } catch (e) { if (!(e instanceof Left)) throw e; } finally { reclaim(); }
     this.quit = null; this.world = null; this.exit.hidden = true;
     this.rise();
