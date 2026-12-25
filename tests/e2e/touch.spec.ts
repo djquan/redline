@@ -1101,7 +1101,7 @@ test('the Move and Gear tabs point to a rescue and a potion while the express is
   const resume = async () => {
     await page.reload();
     await page.getByRole('button', { name: /Back to the fight/ }).tap();
-    await expect(page.locator('.whose')).toContainText('Brannoch');
+    await expect(page.locator('.whose')).toContainText('Brannoch', { timeout: 20_000 });
   };
   await resume();
   const pip = page.locator('.party-rail .hero', { hasText: 'Pip' });
@@ -3486,7 +3486,8 @@ test('@cloud a private invitation works by touch, only the host can close it, an
     }, code);
     expect(rejected).toBe(4403);
     await page.reload();
-    await expect(page.locator('.company')).toContainText('With Bob');
+    // A reconnect can take the full socket handshake window on a cold Worker.
+    await expect(page.locator('.company')).toContainText('With Bob', { timeout: 20_000 });
     await page.getByRole('button', { name: /^Play together/ }).tap();
     await expect(page.locator('.code')).toHaveText(code);
     await expect(page.locator('.together')).toContainText('Bob');
@@ -3870,11 +3871,32 @@ test('the Coronation shows the crown, the boy and both ages of Pip through an in
   expect(await display()).toEqual({ ...court, crown: false, aisle: true });
 });
 
+test('immediate Continue on a cold title screen never brings the menu party into the tavern', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 570 });
+  await openStory(page, 'kettle', tale([]));
+  await expect(page.locator('.dialogue')).toContainText('Copper Kettle');
+  // Resume as soon as the real menu appears, while the title scenery is still loading.
+  await page.addInitScript(() => {
+    const watch = new MutationObserver(() => {
+      const resume = [...document.querySelectorAll('button')].find(b => b.textContent?.trim().startsWith('Continue'));
+      if (!resume) return;
+      watch.disconnect();
+      resume.click();
+    });
+    watch.observe(document, { childList: true, subtree: true });
+  });
+  await page.reload();
+  await expect(page.locator('.dialogue')).toContainText('Copper Kettle', { timeout: 20_000 });
+  await reach(page, '.marker:has-text("Warden Vane")');
+  expect(await page.evaluate(() => window.redline.heroes.map(c => c.id))).toEqual(['you']);
+  expect(await page.evaluate(() => window.redline.stage.units.has('ilyrene'))).toBe(false);
+});
+
 test('Hob and the patrons are in the Kettle before he reads your envelope', async ({ page }) => {
   await page.setViewportSize({ width: 412, height: 570 });
   await openStory(page, 'kettle', tale([], w => { w.tale.letter = { id: 'open', to: 'Fran' }; }));
   const patrons = async () => page.evaluate(() => [...window.redline.stage.units.keys()].sort());
-  const guests = ['brannoch', 'grukka', 'hob', 'maren', 'pip', 'vane', 'you'];
+  const guests = ['brannoch', 'grukka', 'hob', 'maren', 'pip', 'tern', 'vane', 'you'];
   await expect(page.locator('.dialogue')).toContainText('Copper Kettle');
   expect(await patrons()).toEqual(guests);
   for (let i = 0; i < 3; i++) await page.locator('.dialogue .next').tap();

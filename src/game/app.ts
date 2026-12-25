@@ -144,8 +144,8 @@ export class App {
   async home() {
     this.show(title({ chapter: save.chapter ? STORY.find((c) => c.id === save.chapter)?.title ?? null : null, endings: save.endings.length, letters: () => this.mail(), fight: save.fights.sandbox ? SCENES[save.fights.sandbox.plan.scene]!.name : null, resume: () => void this.resumeSandbox(), story: (fresh) => void (fresh ? this.begin() : this.story()), line: save.run ? resumeLabel(save.run) : save.farthest ? `Six stops, one party. Best so far, ${save.farthest}` : 'Six stops, one party, no going back', together: () => this.together(), notes: () => this.notebook(), ride: () => this.line(), sandbox: () => this.sandbox(), party: () => this.party(), settings: () => this.show(settings(this.sound, () => void this.home())), credits: () => this.show(credits(() => void this.home())) }));
     if (this.scene.id !== 'rift' || !this.heroes.length) {
-      await this.load('rift', 'night');
-      await this.enter(save.party.map(toCreature));
+      // Continue is usable while the menu scenery loads. Never seat its party on the next map.
+      if (await this.load('rift', 'night')) await this.enter(save.party.map(toCreature));
     }
   }
   /** Starts the game where this tab left it: at a table, on the way to one, or at the front door. */
@@ -321,7 +321,7 @@ export class App {
     this.heroes = []; this.met = []; this.figures.clear(); this.fought = null;
     this.stage.pause(false);
     this.sound.scene(id, this.time); this.sound.mood('calm');
-    await this.stage.load(this.scene, this.time, dark);
+    return this.stage.load(this.scene, this.time, dark);
   }
   private async enter(who: Creature[], plan?: Formation) {
     const order = plan?.order ?? automatic(who);
@@ -497,7 +497,7 @@ export class App {
 
   private offerExit(label: string, go: () => void, ...more: HTMLElement[]) { this.exit.replaceChildren(h('button', { 'data-back': true, onclick: go }, label), ...more, jot(() => this.note())); this.exit.hidden = false; }
 
-  private async curtain(over: string, line: string, during: () => Promise<void>) {
+  private async curtain(over: string, line: string, during: () => Promise<unknown>) {
     this.veil.replaceChildren(h('p', {}, over), h('h1', {}, line));
     this.veil.hidden = false;
     this.sound.play('doors');

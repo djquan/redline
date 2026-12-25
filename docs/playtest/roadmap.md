@@ -12,3 +12,9 @@ The volunteer at the fire spoke without a body. At the other end of his story, p
 * Check the door notice and the bell on a narrow screen. Recruit Maren and check the empty chair. Tap the stone stair directly, then watch the altar and doors open together after dealing with Vell.
 
 Nine targeted browser cases passed on the opening, the crypt and M Street, including a save created before loot was recorded. The preview cards for these three maps were regenerated from their scenes.
+
+## Coming back to a save
+
+The title buttons become active before the 3D background finishes loading. Both attempts to resume immediately reproduced a stray caster at the tavern. The title now checks whether its own scene finished before adding the menu party. Four repetitions each of fast Continue, the tavern letter, the farewell and the train rescue passed with the fix.
+
+The first local browser pass stopped at 326 of 341 cases. Its one failed assertion expected the old tavern guest list. The updated guest list now includes Tern. All 15 remaining cases passed separately. On GitHub one of six browser jobs exceeded 45 minutes. Splitting the same 342 cases, including the new regression check, into nine jobs reduced the largest group from about 525 to 335 seconds of summed local test durations. The nine test lists covered the full suite exactly once. GitHub timings will differ.

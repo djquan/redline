@@ -154,7 +154,7 @@ export class Stage {
     this.drawGrid(scene);
     const placed = [...scene.props.map((p) => ({ p, back: false })), ...(scene.backdrop ?? []).map((p) => ({ p, back: true }))];
     const built = await Promise.all([...placed.map(async ({ p, back }) => ({ p, back, o: await this.build(p) })), ...(scene.walls ? [this.walls(scene)] : [])]);
-    if (mine !== this.generation) return;
+    if (mine !== this.generation) return false;
     for (const b of built) {
       if (b instanceof THREE.Group) { this.set.add(b); continue; }
       this.set.add(b.o);
@@ -195,6 +195,7 @@ export class Stage {
     this.zoom = this.rested = this.restZoom(); this.zoomTo = null;
     this.resize();
     this.look({ x: this.bounds.w / 2, y: this.bounds.h / 2 }, true);
+    return true;
   }
 
   private windows: THREE.Texture | null = null;
