@@ -21,6 +21,17 @@ const stored = (t: Timeline) => JSON.parse(JSON.stringify(t.save())) as SavedFig
 const toAsk = (t: Timeline) => { while ('event' in t.step) t.proceed(); return 'ask' in t.step ? t.step.ask : null; };
 const choose = (t: Timeline) => { const ask = toAsk(t)!; t.answer(ask.kind === 'turn' ? decide(t.e, t.e.get(ask.id)) : t.answers.length % 3 !== 0); };
 
+test('a host checks a proposed move without advancing the fight or rolling dice', () => {
+  const line = new Timeline(plan('crypt', 3));
+  while (toAsk(line)?.kind === 'reaction') line.answer(false);
+  const before = facts(line);
+  expect(line.canAnswer({ action: 'end' })).toBe(true);
+  expect(line.canAnswer({ action: 'not-a-move' })).toBeFalsy();
+  expect(line.canAnswer({ action: 'stride', target: { point: { x: -500, y: 0 } } })).toBeFalsy();
+  expect(line.canAnswer(true)).toBeFalsy();
+  expect(facts(line)).toBe(before);
+});
+
 describe('a fight can be put down and picked up', () => {
   test.each(Object.keys(SCENES))('at any decision in %s, and it is the same fight', (scene) => {
     const t = new Timeline(plan(scene, 11));

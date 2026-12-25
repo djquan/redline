@@ -6,8 +6,8 @@ In the private report, include the revision, environment, likely impact and smal
 
 ## Hosting safely
 
-The multiplayer relay is for trusted groups. Anyone with a room code can read the table history, send messages and close the room. The host role is coordinated by the game clients. Keep the service behind access controls, share invitations privately and close a table if a link goes to the wrong person.
+Share invitations only with trusted friends. A table contains player names, story and combat data, including the host character’s biography. Everyone with a valid invitation can see table history. Close the table if a link goes to the wrong person. Participants can retain copies after closing.
 
-A table contains player names, story and combat data, including the host character’s biography. The relay keeps this data in memory. Empty rooms expire after 12 hours of inactivity and may be evicted sooner under load. Closing the table removes it from the relay. Copies already received by participants can persist.
+**[Cloudflare](docs/cloudflare.md)** uses twelve-letter codes. The host keeps a separate secret in the browser tab’s session storage. Only the host can close the table or publish story and combat outcomes. Guests suggest choices and propose moves that the host checks against the active encounter. The server stores the ordered history in a SQLite-backed Durable Object until the table closes, fills up or reaches its twelve-hour expiry. Treat browser session data, WebSocket headers and request paths as private. Keep them out of diagnostic logs and screenshots.
 
-See the [deployment guide](docs/deploy.md) for loopback binding and proxy settings. Avoid logging request URLs, which can contain invitations and table codes.
+**[Private Docker and local development](docs/deploy.md)** use six-letter codes and an in-memory relay. Anyone with the code can send messages and close the table. The host role is coordinated by the game clients. Keep these servers behind access controls. Empty tables expire after twelve hours of inactivity and may be evicted sooner under load.

@@ -72,11 +72,15 @@ Take the party you built from Gallery Place to Fort Totten. A ride lasts up to s
 
 ## Playing together
 
-Only the story supports multiplayer. The host chooses **Play together → Open a table** and privately shares the link or code. A friend opens the link, enters a display name and chooses **Sit down**. Both players need the same build. For separate devices, use a [private server](deploy.md) reachable by both.
+Only the story supports multiplayer. The host chooses **Play together → Open a table** and privately shares the link or code. A friend opens the link, enters a display name and chooses **Sit down**. Both players need the same build. Use the same site as the host. A code from a [private server](deploy.md) only works there.
 
 The host makes lasting choices. Guests can suggest dialogue answers and control their assigned heroes. If a guest drops out, the host covers their turns. If the host leaves, guests wait for them to return. A guest keeps their own story and can earn the shared ending in Dead Letters.
 
-**Keep the invitation private.** Anyone with the code can read the history, send messages and close the table. The relay shares display names, the host’s chapter snapshot including the hero’s name and biography, party data, choices, combat setups, seeds and decisions. Use a nickname. The relay holds table history in memory so players can reconnect. Closing the table removes it from the relay. An empty table expires after twelve hours of inactivity, or sooner if the relay fills up or restarts. [Security details](../SECURITY.md)
+**Keep the invitation private.** Anyone with the code can join and read the history. The relay shares display names, the host’s chapter snapshot including the hero’s name and biography, party data, choices, combat setups, seeds and decisions. Use a nickname.
+- **Public game.** A twelve-letter invitation seats up to three guests. Only the host can close the table. Keep the original tab open to retain your host seat. Refreshing is fine. A table lasts up to twelve hours from opening. If new tables are unavailable, you can still play alone or run a local game.
+- **Local game.** A six-letter invitation works on the private server. Anyone at the table can close it. Empty tables expire after twelve hours of inactivity or sooner if the server fills up or restarts.
+
+[Security details](../SECURITY.md)
 
 ## Saves and notes
 

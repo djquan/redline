@@ -57,7 +57,7 @@ In the crypt, select **Defeat the Conductor** to center the camera on the target
 
 Saves live in this browser at this address. Use **Settings → Download a copy** before changing devices, switching addresses or clearing browser data. [Save and recovery guide](docs/playing.md#saves-and-notes)
 
-**Play together** shares the campaign. The host makes story choices and friends can suggest answers and take turns controlling heroes. Anyone with the room code can read the table history and close the room. Share it privately. For remote play, use a [private server](docs/deploy.md). Links using `localhost` or `127.0.0.1` only work on your own machine. [What gets shared](docs/playing.md#playing-together)
+**Play together** shares the campaign. The host makes story choices and friends can suggest answers and take turns controlling heroes. Share the invitation privately. Anyone with it can read the table history. The [Cloudflare version](docs/cloudflare.md) supports the host and three guests. You can also run a [private server](docs/deploy.md). Links using `localhost` or `127.0.0.1` only work on your own machine. [What gets shared](docs/playing.md#playing-together)
 
 ## Development
 
@@ -66,6 +66,10 @@ Saves live in this browser at this address. Use **Settings → Download a copy**
 | `npm run dev` | Start the development server and relay on port 5180 |
 | `npm run typecheck` | Check TypeScript without building |
 | `npm run build` | Typecheck and write the production game to `dist/` |
+| `npm run build:cloud` | Check the Worker and build the public game in `dist-cloud/` |
+| `npm run preview:cloud` | Serve that build with local Durable Objects on port 8787 |
+| `npm run test:cloud` | Build and play co-op in Chrome against local Cloudflare instances |
+| `npm run deploy:cloud` | Build and publish the game to the signed-in Cloudflare account |
 | `npm run preview` | Serve the built game and relay on port 5181 |
 | `npm test` | Run the rules, simulation, save and relay tests |
 | `npm run test:tools` | Check asset download failures and retries |

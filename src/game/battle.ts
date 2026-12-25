@@ -114,7 +114,16 @@ export class Battle {
       if (mine) void decide().then((a) => { if (live && !this.abandoned && a !== 'undo') { live = false; seats.answer(at, a); } });
       else { this.stage.keepInView(c.id); this.hud.waiting(c, holder, paused); }
       const drop = this.wake as (() => void) | undefined;
-      await Promise.race([seats.until(() => (said() !== undefined || seats.holds(hero) !== mine || seats.paused !== paused || seats.holder(hero) !== holder ? true : undefined)), this.left()]);
+      let sent = false;
+      await Promise.race([seats.until(() => {
+        if (said() !== undefined || seats.holds(hero) !== mine || seats.paused !== paused || seats.holder(hero) !== holder) return true;
+        const move = seats.proposed(hero, at);
+        if (!mine && !paused && !sent && move !== undefined && this.line.canAnswer(move)) {
+          sent = true;
+          seats.answer(at, move);
+        }
+        return undefined;
+      }), this.left()]);
       if (live) { live = false; drop?.(); this.hud.hush(); }
     }
     return this.abandoned ? null : said()!;

@@ -1,0 +1,19 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "red-line-rpg",
+  "main": "cloud/worker.ts",
+  "compatibility_date": "2026-06-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": { "directory": "./dist-cloud" },
+  "vars": { "MULTIPLAYER": "on", "DAILY_TABLES": "24" },
+  "durable_objects": { "bindings": [
+    { "name": "TABLES", "class_name": "GameRoom" },
+    { "name": "ADMISSIONS", "class_name": "Admissions" }
+  ] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["GameRoom", "Admissions"] }],
+  "ratelimits": [
+    { "name": "OPEN_LIMIT", "namespace_id": "723801", "simple": { "limit": 4, "period": 60 } },
+    { "name": "JOIN_LIMIT", "namespace_id": "723802", "simple": { "limit": 30, "period": 60 } }
+  ]
+}

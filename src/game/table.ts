@@ -1,3 +1,4 @@
+import { cloud, CloudLink, codeLength } from './cloud';
 import type { Answer } from '../rules/encounter';
 import type { Entry } from '../story/journal';
 import { type Trail, playable, validEntry } from './saved';
@@ -128,11 +129,15 @@ export function forgetTable() {
 }
 
 /** The table this tab was at, so a reload sits back down in the same chair. */
-export function pocketed(): (Pass & { host: boolean }) | null {
+export function pocketed(): (Pass & { host: boolean; secret?: string }) | null {
   try {
     const x: unknown = JSON.parse(sessionStorage.getItem(POCKET) ?? 'null');
-    if (x && typeof x === 'object' && 'code' in x && typeof x.code === 'string' && /^[B-Z]{6}$/.test(x.code) &&
-        'host' in x && typeof x.host === 'boolean' && 'me' in x && typeof x.me === 'string') return { code: x.code, me: x.me, host: x.host };
+    if (x && typeof x === 'object' && 'code' in x && typeof x.code === 'string' && x.code.length === codeLength && /^[B-Z]+$/.test(x.code) &&
+        'host' in x && typeof x.host === 'boolean' && 'me' in x && typeof x.me === 'string') {
+      const saved = { code: x.code, me: x.me, host: x.host };
+      if (!cloud) return saved;
+      if ('secret' in x && typeof x.secret === 'string' && /^[a-f0-9-]{36}$/.test(x.secret)) return { ...saved, secret: x.secret };
+    }
   } catch { /* A private window may have no session storage. */ }
   return null;
 }
@@ -146,7 +151,7 @@ export class Table {
   /** Called after every note, once the ledger has it. */
   onNote: (x: Note) => void = () => {};
   /** Called if the table is gone, because the host closed it or the relay restarted. */
-  onLost: (reason: 'gone' | 'full') => void = () => {};
+  onLost: (reason: 'gone' | 'full' | 'offline') => void = () => {};
   /** Called when the connection drops and when it's back. */
   onLink: (up: boolean) => void = () => {};
   private feed!: EventSource;
@@ -154,14 +159,49 @@ export class Table {
   /** Whether everything said before we sat down has arrived. */
   ready = false;
   private pulse = Date.now();
-  private readonly watch = setInterval(() => this.checkIn(), CHECK_IN);
+  private readonly watch?: ReturnType<typeof setInterval>;
+  private readonly proposals = new Map<string, Extract<Note, { t: 'answer' }>>();
   private readonly waiting = new Set<() => void>();
   private outbox: Promise<unknown> = Promise.resolve();
   private left = false;
 
-  private constructor(readonly code: string, readonly me: string, readonly host: boolean, private readonly name: string) {
-    try { sessionStorage.setItem(POCKET, JSON.stringify({ code, me, host })); } catch { /* Play without automatic rejoin. */ }
-    this.listen();
+  private constructor(readonly code: string, readonly me: string, readonly host: boolean, private readonly name: string, private readonly link?: CloudLink) {
+    try { sessionStorage.setItem(POCKET, JSON.stringify({ code, me, host, secret: link?.secret })); } catch { /* Play without automatic rejoin. */ }
+    if (link) this.ready = true;
+    else { this.watch = setInterval(() => this.checkIn(), CHECK_IN); this.listen(); }
+  }
+
+  private static async online(code: string, name: string, secret: string) {
+    const history: string[] = [];
+    let table: Table | undefined;
+    const link = new CloudLink(code, secret, name, __BUILD__, {
+      receive: body => table ? table.receive(body) : history.push(body),
+      proposal: (who, body) => {
+        const note = readNote(body);
+        if (!table?.host || note?.t !== 'answer' || !table.ledger.players.some(p => p.who === who && p.here)) return;
+        table.proposals.set(who, note);
+        table.stir();
+      },
+      link: up => table?.onLink(up),
+      lost: reason => table?.lose(reason),
+    });
+    const seat = await link.connect();
+    if (seat === 'offline') throw new Error('Table service unavailable');
+    if (seat === 'gone') return null;
+    if (seat === 'full') return 'full' as const;
+    table = new Table(code, seat.who, seat.host, name, link);
+    for (const body of history) table.receive(body);
+    return table;
+  }
+
+  private receive(body: string) {
+    const x = readNote(body);
+    if (!x) return;
+    this.ledger.apply(x);
+    if (x.t === 'gone') this.proposals.delete(x.who);
+    this.link?.observe(x, this.ledger.host?.who);
+    this.onNote(x);
+    this.stir();
   }
 
   private listen() {
@@ -172,10 +212,7 @@ export class Table {
     this.feed.onmessage = (ev) => {
       if (Number(ev.lastEventId) <= this.heard) return;
       this.heard = Number(ev.lastEventId);
-      const x = readNote(ev.data);
-      if (!x) return;
-      this.ledger.apply(x); this.onNote(x);
-      this.stir();
+      this.receive(ev.data);
     };
     this.feed.addEventListener('ready', () => { this.ready = true; this.stir(); });
     this.feed.onerror = () => { this.onLink(false); if (this.feed.readyState === EventSource.CLOSED) void this.relisten(); };
@@ -198,16 +235,26 @@ export class Table {
       if (res && res.status < 500) return this.listen();
     }
   }
-  private lose(reason: 'gone' | 'full' = 'gone') { if (this.left) return; this.leave(); this.onLost(reason); }
+  private lose(reason: 'gone' | 'full' | 'offline' = 'gone') { if (this.left) return; this.leave(false); this.onLost(reason); }
 
-  static async open(name: string): Promise<Table> {
+  static async open(name: string): Promise<Table | 'capacity'> {
     const res = await fetch('/table', { method: 'POST' });
+    if (cloud && res.status === 200 && (await res.json()).error === 'capacity') return 'capacity';
     if (res.status !== 201) throw new Error('No relay');
-    return new Table(((await res.json()) as { code: string }).code, someone(), true, name);
+    const { code, secret } = await res.json();
+    if (!cloud) return new Table(code, someone(), true, name);
+    const table = await Table.online(code, name, secret);
+    if (!table || table === 'full' || !table.host) throw new Error('Could not sit down');
+    return table;
   }
   /** Sits down at somebody's table, or back down at your own. Null if there is no such table. */
   static async join(code: string, name: string): Promise<Table | 'full' | null> {
-    const was = pocketed(), back = was?.code === code ? was : null, me = back?.me ?? someone();
+    const was = pocketed(), back = was?.code === code ? was : null;
+    if (cloud) {
+      if (!/^[BCDFGHJKMNPQRTVWXZ]{12}$/.test(code)) return null;
+      return Table.online(code, name, back?.secret ?? crypto.randomUUID());
+    }
+    const me = back?.me ?? someone();
     const res = await fetch(`/table/${encodeURIComponent(code)}`, { method: 'POST', body: JSON.stringify({ t: 'hello', who: me, name, build: __BUILD__ }) });
     if (res.status === 507) return 'full';
     if (res.status === 404) return null;
@@ -215,13 +262,15 @@ export class Table {
     return new Table(code, me, back?.host ?? false, name);
   }
   /** Gets up. When the host does, the table goes with them. */
-  leave() {
-    if (this.host && !this.left) void fetch(`/table/${this.code}`, { method: 'DELETE', keepalive: true }).catch(() => {});
-    this.left = true; clearInterval(this.watch); forgetTable(); this.feed.close(); this.waiting.clear();
+  leave(close = true) {
+    if (this.link) this.link.stop(close && this.host);
+    else if (this.host && !this.left) void fetch(`/table/${this.code}`, { method: 'DELETE', keepalive: true }).catch(() => {});
+    this.left = true; clearInterval(this.watch); forgetTable(); this.feed?.close(); this.waiting.clear();
   }
 
   /** Sends notes one at a time, so they arrive in the order they were written, and keeps trying through a bad connection. */
   send(x: Note) {
+    if (this.link) return this.link.send(x, this.host);
     const body = JSON.stringify(x);
     this.outbox = this.outbox.then(async () => {
       while (!this.left) {
@@ -262,6 +311,15 @@ export class Table {
         const owner = ledger.owner(hero);
         return owner && owner !== ledger.holder(hero) ? owner.name : undefined;
       },
+      proposed: (hero, at) => {
+        if (!this.host || !this.link) return;
+        const owner = ledger.holder(hero);
+        if (!owner) return;
+        const note = this.proposals.get(owner.who);
+        if (note?.f !== f || note.at !== at) return;
+        this.proposals.delete(owner.who);
+        return note.a;
+      },
       answer: (at, a) => this.send({ t: 'answer', f, at, a }), answered: (at) => answers[at], until: (find) => this.until(find),
     };
   }
@@ -272,6 +330,7 @@ export interface Seats {
   covering(hero: number): string | undefined;
   holds(hero: number): boolean;
   holder(hero: number): string;
+  proposed(hero: number, at: number): Answer | undefined;
   answer(at: number, a: Answer): void;
   answered(at: number): Answer | undefined;
   until<T>(find: () => T | undefined): Promise<T>;

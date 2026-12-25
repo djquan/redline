@@ -63,6 +63,11 @@ export class Timeline {
     this.steps.push(JSON.stringify([ask.id, ask.kind === 'turn' ? 'turn' : ask.name, a, this.mark, this.e.round, c.pos, c.hp, c.turn.actions]));
   }
 
+  canAnswer(a: Answer) {
+    try { return 'ask' in this.next && this.accepts(this.next.ask, a); }
+    catch { return false; }
+  }
+
   private accepts(ask: Ask, a: Answer) {
     if (ask.kind === 'reaction') return typeof a === 'boolean';
     if (!a || typeof a !== 'object') return false;

@@ -2667,3 +2667,56 @@ test('a pre-loot save can open the Thornwood chest by tapping its lid', async ({
   await expect(page.locator('.marker:has-text("Go down")')).toBeVisible();
   expect((await saved(page)).tale.silver).toBe(5);
 });
+
+test('@cloud a private invitation works by touch, only the host can close it, and solo works at capacity', async ({ page, browser, request }) => {
+  const site = 'http://127.0.0.1:8788';
+  await page.goto(site);
+  await page.getByRole('button', { name: /^Play together/ }).tap();
+  await page.getByLabel('Your name').fill('Kit');
+  await page.getByRole('button', { name: 'Open a table' }).tap();
+  const code = await page.locator('.code').innerText();
+  expect(code).toMatch(/^[A-Z]{12}$/);
+  const link = await page.getByLabel('Link to this table').inputValue();
+  expect(link).toBe(site + '/#join=' + code);
+  for (const [width, height] of Object.values(SCREENS)) {
+    await page.setViewportSize({ width, height });
+    await expect(page.locator('.code')).toBeVisible();
+    expect(await page.evaluate(() => document.querySelector('.together')!.scrollWidth <= innerWidth)).toBe(true);
+    await page.getByRole('button', { name: 'Close the table' }).tap({ trial: true });
+  }
+  const guest = await browser.newPage({ hasTouch: true, viewport: { width: 412, height: 570 } });
+  try {
+    await guest.goto(link);
+    await expect(guest.getByLabel('Table code')).toHaveValue(code);
+    await guest.getByLabel('Your name').fill('Bob');
+    await guest.getByRole('button', { name: 'Sit down' }).tap();
+    await expect(page.locator('.together')).toContainText('Here with you: Bob');
+    expect((await request.delete(site + '/table/' + code, { headers: { Origin: site } })).status()).toBe(405);
+    expect((await request.post(site + '/table', { headers: { Origin: 'https://other.invalid' } })).status()).toBe(403);
+    const rejected = await guest.evaluate(async room => {
+      const socket = new WebSocket('ws://' + location.host + '/table/' + room, ['redline', 'seat.' + crypto.randomUUID()]);
+      return new Promise<number>(resolve => {
+        socket.onopen = () => socket.send(JSON.stringify({ name: 'Third seat', build: 'test', after: 0 }));
+        socket.onmessage = e => { if (JSON.parse(e.data).ready) socket.send(JSON.stringify({ close: true })); };
+        socket.onclose = e => resolve(e.code);
+      });
+    }, code);
+    expect(rejected).toBe(4403);
+    await page.reload();
+    await expect(page.locator('.company')).toContainText('With Bob');
+    await page.getByRole('button', { name: /^Play together/ }).tap();
+    await expect(page.locator('.code')).toHaveText(code);
+    await expect(page.locator('.together')).toContainText('Bob');
+    await page.getByRole('button', { name: 'Close the table' }).tap();
+    await expect(guest.locator('.modal')).toContainText('The table is gone');
+    await guest.goto('about:blank');
+    await guest.goto(link);
+    await guest.getByRole('button', { name: 'Sit down' }).tap({ timeout: 10_000 });
+    await expect(guest.getByRole('status')).toContainText('no table with that code');
+  } finally { await guest.close(); }
+  await page.getByRole('button', { name: 'Open a table' }).tap();
+  await expect(page.getByRole('status')).toContainText('host a local game');
+  await page.getByRole('button', { name: 'Main menu' }).tap();
+  await page.getByRole('button', { name: /^Begin the story/ }).tap();
+  await expect(page.locator('.member[data-hero]').first()).toBeVisible();
+});

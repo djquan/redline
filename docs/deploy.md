@@ -1,5 +1,7 @@
 # Run Red Line with Docker
 
+For public hosting, use the [Cloudflare deployment](cloudflare.md).
+
 Use Docker with Compose v2. The stack runs a static web server and a separate in-memory multiplayer relay. From the repository root, build both images and start the stack.
 
 ```sh

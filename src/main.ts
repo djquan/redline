@@ -44,6 +44,6 @@ async function start() {
   /** Lets the browser tests find where on screen a square or a creature is. */
   Object.assign(window, { redline: app });
   handleBack();
-  await app.start(params.get('join')?.toUpperCase() ?? null);
+  await app.start((new URLSearchParams(location.hash.slice(1)).get('join') ?? params.get('join'))?.toUpperCase() ?? null);
 }
 void start().catch(error => { console.error(error); recover(); });

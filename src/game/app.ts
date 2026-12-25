@@ -1,3 +1,4 @@
+import { cloud, unavailable } from './cloud';
 import { type Build, toCreature } from '../rules/character';
 import { BOONS } from '../rules/boons';
 import type { Carried } from '../rules/carry';
@@ -142,7 +143,7 @@ export class App {
       if (!back || back === 'full' || back === 'offline') {
         const offline = back === 'offline';
         if (!offline) forgetTable();
-        const why = offline ? 'The relay is offline. Sit down again to retry.' : back === 'full' ? 'The table is full.' : 'The table closed while you were away.';
+        const why = offline ? (cloud ? unavailable : 'The relay is offline. Sit down again to retry.') : back === 'full' ? 'The table is full.' : 'The table closed while you were away.';
         await this.home();
         this.together(offline ? was.code : '', why + ' ' + this.tableRecovery(was.host));
         return;
@@ -166,13 +167,21 @@ export class App {
     const named = (name: string) => { save.name = name; persist(); };
     this.show(together({
       name: save.name, notice, code, table, chapter: save.chapter ? STORY.find((c) => c.id === save.chapter)?.title ?? null : null,
-      open: async (name) => { named(name); const made = await Table.open(name).catch(() => null); if (!made) return 'This copy of the game can’t open a table right now.'; this.sit(made); if (this.screen.querySelector('.together')) this.together(); return null; },
+      open: async (name) => {
+        named(name);
+        const made = await Table.open(name).catch(() => null);
+        if (made === 'capacity') return 'All new tables for today have been claimed. More open at midnight UTC. You can still join a friend, play solo or host a local game.';
+        if (!made) return cloud ? unavailable : 'This copy of the game can’t open a table right now.';
+        this.sit(made);
+        if (this.screen.querySelector('.together')) this.together();
+        return null;
+      },
       join: async (at, name) => {
         named(name);
         const found = await Table.join(at, name).catch(() => 'offline' as const);
-        if (found === 'offline') return 'The table service is unavailable. Check your connection and try again.';
+        if (found === 'offline') return cloud ? unavailable : 'The table service is unavailable. Check your connection and try again.';
         if (found === 'full') return 'That table is full. Ask the host to open a new one.';
-        if (!found) return 'There’s no table with that code. Codes stop working when the host has been gone for half a day.';
+        if (!found) return cloud ? 'There’s no table with that code. Ask the host for a new link.' : 'There’s no table with that code. Codes stop working when the host has been gone for half a day.';
         this.sit(found); void this.sitIn(found); return null;
       },
       play: () => void (save.chapter ? this.story() : this.begin()), stop: () => { this.rise(); this.together(); }, back: () => void this.home(),
@@ -184,7 +193,7 @@ export class App {
     table.onNote = (x) => this.heard(x);
     table.onLost = reason => {
       const full = reason === 'full';
-      const message = full ? 'This table has reached its storage limit.' : 'The table closed or the server restarted.';
+      const message = reason === 'offline' ? unavailable : full ? 'This table has reached its storage limit.' : cloud ? 'The table closed or expired.' : 'The table closed or the server restarted.';
       const next = this.tableRecovery(table.host);
       void this.ask(full ? 'The table is full' : 'The table is gone', message + ' ' + next, [['on', 'Main menu']]).then(() => location.assign('/'));
     };

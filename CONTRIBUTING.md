@@ -42,6 +42,10 @@ npm run e2e
 
 For a short feedback loop, run a single rules file with `npm test -- tests/rules/saved.test.ts` or a browser scenario with `npm run e2e -- --grep "opening a table"`. Leave the browser flags in [playwright.config.ts](playwright.config.ts) intact. Use disposable profiles when testing imported saves.
 
+## Public multiplayer
+
+Run `npm run test:cloud` to build the public game and exercise the [Worker](cloud/worker.ts) and [WebSocket client](src/game/cloud.ts) in Chrome. The tests start isolated local instances on 8787 and 8788, including one limited to a single table. No Cloudflare account is needed. Also run the regular co-op tests for the private server. See the [deployment guide](docs/cloudflare.md) for limits and operational checks.
+
 ## Rebuilding models
 
 Run `npm run assets` only when working on the model set. The first run needs Git access to the six pinned KayKit repositories. The builder checks the cached revisions in `.assets-src/`, stages new files and replaces `public/models/` after the bake succeeds. If it reports local edits in a cache, move that checkout aside before retrying. Review `git status --short -- public/models` for new, removed or changed files.
