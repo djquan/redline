@@ -442,6 +442,7 @@ async function epilogue(d: Director, w: World, end: End) {
     await d.say(null, 'There’s a cough at the end of the bar. Tomas, from the crypt. On either side of him, the two sisters.');
     await d.say(EDE, 'Hob wanted our names. We let him put all three on one tab. I think he’s starting to regret it.');
   }
+  if (w.has('ferry-crossed')) await d.say(null, 'Hob’s taking deliveries by boat now. Every Thursday a little fleet of folded timetables brings him letters from the other side. Every one of them comes postage paid.');
   await postscript(d, w);
   await bellStreet(d, w);
   await d.say(teller, bard ? 'This is the last verse. It’s got everybody in it. Shut up, Hob.' : 'Somebody ought to say what happened to them all.');

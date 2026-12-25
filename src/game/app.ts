@@ -774,11 +774,12 @@ export class App {
         }
         await pending;
       },
-      restore: ({ id, time, arrival, at, foes, crowd, opened, spots, exitOpen, signals, departures, moved, objects }: Staged) => this.curtain(chapter.place, chapter.title, async () => {
+      restore: ({ id, time, arrival, at, foes, crowd, opened, spots, exitOpen, signals, ferry, departures, moved, objects }: Staged) => this.curtain(chapter.place, chapter.title, async () => {
         this.world!.hear();
         await d.scene(id, time, arrival);
         for (const p of opened ?? []) await this.stage.lid(p, true, false);
         if (exitOpen) await this.stage.openExit(false);
+        if (ferry != null) await this.stage.ferry(ferry, false);
         for (const [item, visible] of objects ?? []) {
           if (item === 'train-doors') await this.stage.trainDoors(visible, false);
           else this.stage.showObject(item, visible);
@@ -926,6 +927,7 @@ export class App {
         if (sound === 'answer') this.sound.answerChime();
         else this.sound.play(sound);
       },
+      ferry: count => orLeave(this.stage.ferry(count)),
       signals: async lamps => this.stage.showSignals(lamps),
       departures: async (name, stops) => this.stage.departures(name, stops),
       crowd: async (people) => {

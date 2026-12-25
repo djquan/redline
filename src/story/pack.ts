@@ -1,3 +1,4 @@
+import { RHYME } from '../world/ferry';
 import { RECEIPTS } from './receipts';
 import { recipeFor } from './recipes';
 import { type Stamp, type Stamps, STAMPS, isStamp, validStamps } from '../rules/stamps';
@@ -29,6 +30,10 @@ export function storyItems(tale: Tale) {
     if (has('supper-packed') && !has('supper-served')) items.push({ icon: 'supper', name: 'A plate for ' + (has('supper-marcus') ? 'Marcus' : 'Denise'), text: 'Wrapped in cloth. “Still warm.”' });
   }
   if (has('watch-whistle') && !has('watch-returned')) items.push({ icon: 'watch', name: 'Coyle’s watch whistle', text: 'Two knocks and a scrape. Tern asked you to give this to the other Warden Coyle, the one who stayed behind.' });
+  if (has('ferry-pass')) items.push({ icon: 'boat', name: 'Night ferry pass', text: has('ferry-crossed')
+    ? 'A half-moon punched out of the corner. In the Tollkeeper’s own hand, “EVERYONE.”'
+    : '“The lamplighter and all in their care cross free.” A timetable stamped by three lights on the Mall.' });
+  else if (has('paper-boat')) items.push({ icon: 'boat', name: 'Paper boat', text: 'Three lamps by a long pool. A white needle of stone. “' + RHYME + '”' });
   if (has('red-collar')) items.push({ icon: 'collar', name: 'Red collar', text: 'BISCUIT. “If lost, find Milo. Reward.” You found it on a bench at Farragut North.' });
   if (has('biscuit-print')) items.push({ icon: 'paw', name: 'Paw print', text: 'One paw in purple ink on a station receipt. Milo has signed as a witness.' });
   if (has('biscuit-picture')) items.push({ icon: 'portrait', name: 'Milo’s drawing', text: 'You, on the back of a timetable. Biscuit comes up to your shoulder. She has all the medals.' });

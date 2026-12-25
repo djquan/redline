@@ -63,11 +63,13 @@ export async function read(seed: number, o: { letter?: Parameters<typeof newTale
         if (!present || !through.every(p => grid.open(p))) wrong('impossible walk');
       },
       cue: async sound => {
-        const places = { bell: ['tavern', 'ruin'], knock: ['tavern', 'ruin', 'georgetown'], watch: ['georgetown'], doors: ['crypt', 'siding', 'georgetown'], answer: ['carriage'] };
+        const places = { bell: ['tavern', 'ruin', 'mall'], knock: ['tavern', 'ruin', 'georgetown'], watch: ['georgetown'], doors: ['crypt', 'siding', 'georgetown'], answer: ['carriage'] };
         if (!places[sound].includes(scene) || (sound === 'answer' && !world.along('fizzwick'))) wrong('the wrong sound');
       },
       showObject: async item => {
         if ((item === 'supper-pot' || item === 'bread-pan') && scene !== 'siding') wrong('no cooking pot here');
+        if (item === 'pool-boat' && scene !== 'mall') wrong('no pool here');
+        if ((item === 'lost-collar' || item === 'paper-boat') && scene !== 'metro') wrong('no platform bench here');
         if (item === 'maren-shield' && scene !== 'tavern') wrong('no chair here');
         if (item === 'taxi-radio' && scene !== 'siding') wrong('no taxi here');
         if (item === 'on-air' && scene !== 'studio') wrong('no studio here');
@@ -79,6 +81,7 @@ export async function read(seed: number, o: { letter?: Parameters<typeof newTale
         const prop = SCENES[scene]!.props.find(p => p.x === at.x && p.y === at.y);
         if (!prop || !['chest', 'chest-gold', 'bell-trunk'].includes(prop.prop)) wrong('no lid here');
       },
+      ferry: async n => { if (scene !== 'mall' || (n !== null && (n < 0 || n > 3))) wrong('invalid crossing'); },
       look: async () => {}, openExit: async () => { if (scene !== 'ruin' && scene !== 'metro' && scene !== 'crypt' && scene !== 'carriage' && scene !== 'lecture') wrong('no exit here'); }, signals: async () => { if (scene !== 'yard') wrong('no signals here'); }, departures: async () => { if (scene !== 'siding' && scene !== 'georgetown') wrong('no pylon here'); }, crowd: async () => {}, gather: async () => {}, meet: async (foes) => { met = foes; },
       fight: async (foes, goal, twist) => {
         beat();

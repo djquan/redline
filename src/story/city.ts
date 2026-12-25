@@ -1,6 +1,7 @@
 import type { Cast } from '../rules/monster';
 import type { Chapter, Director, Speaker } from './director';
 import { CAROL, DENISE, HOB, KEEPER, NETTLE, RAY, VANE, VOICE, as, battle, chorus, crowd, only, spoken } from './people';
+import { boat, crossing, takeBoat } from './ferry';
 import { ALDIS } from './local';
 import { MATES, type Mate, type World, buildOf, firstName } from './world';
 
@@ -24,18 +25,23 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
     async play(d, w) {
       await d.scene('metro');
       await d.showObject('lost-collar', true);
+      await d.showObject('paper-boat', true);
       await d.meet(COMMUTERS);
       await d.say(null, 'A river with a roof on it. The ceiling is one long stone vault, coffered like a temple’s, and the lights in the floor don’t gutter.', 'You know which end of the platform to stand at. You don’t know how you know.');
       const woman = { id: 'denise', label: 'A woman with a radio', at: crank, actor: 'foe-1', height: 3 };
       const collar = { id: 'collar', label: 'Red collar', at: { x: 8, y: 8 }, height: 1.4 };
-      if (await d.roam([woman, collar]) === 'collar') {
+      for (;;) {
+        const id = await d.roam([woman, ...(w.has('red-collar') ? [] : [collar]), ...(w.has('paper-boat') ? [] : [boat])]);
+        if (id === 'denise') break;
+        if (id === 'boat') { await takeBoat(d, w); continue; }
         await d.look(collar.at, 0.55);
         await d.showObject('lost-collar', false);
         w.flag('red-collar');
         w.did('You found Biscuit’s collar on a bench at Farragut North.');
         await d.say(null, 'A red collar, still warm. The brass tag says BISCUIT. On the back, scratched with a compass point, “If lost, find Milo. Reward.”');
-        await d.roam([woman]);
-      } else await d.showObject('lost-collar', false);
+      }
+      await d.showObject('lost-collar', false);
+      await d.showObject('paper-boat', false);
       await d.say(DENISE, 'Station’s closed. Station is extremely closed. If you’re with a convention, the convention is over.');
       const c = await d.choose(DENISE, 'Is that a real sword?', [
         { id: 'yes', text: 'It is. Where are we?' }, { id: 'calm', text: 'You’ve been alone down here a while. Tell us what happened.', check: { skill: 'diplomacy', dc: 14 } }, { id: 'heal', text: 'You’re bleeding. Sit down.', check: { skill: 'medicine', dc: 14 } },
@@ -84,14 +90,14 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
   },
   mall: {
     id: 'mall', title: 'Aboveground', place: 'The National Mall',
-    lead: w => w.dead('keeper') || w.has('badge-used') || w.tale.flags.some(f => f.startsWith('paid-'))
+    lead: w => w.dead('keeper') || w.has('badge-used') || w.has('ferry-crossed') || w.tale.flags.some(f => f.startsWith('paid-'))
       ? 'The toll is settled.'
       : w.has('know-dead') ? 'The Tollkeeper has your name in his book. Decide what you’re willing to pay.' : 'Catch up with Denise on the Mall.',
     async play(d, w) {
       await d.scene('mall', 'dusk');
       await d.look({ x: 3, y: 1 }, 1.25);
       await d.say(null, 'Sky, at last, and the right color. A lawn you could drill an army on. A white needle of stone, taller than anything in Tollgate, standing on its own reflection.');
-      await d.roam([{ id: 'denise', label: DENISE.name, at: { x: 10, y: 10 }, look: DENISE.look, facing: { x: 4, y: 14 } }]);
+      await crossing(d, w);
       await d.look({ x: 9, y: -4 }, 1.6);
       await d.say(DENISE, 'That’s the Monument. That’s supposed to be there.', 'The bell tower next to it isn’t.');
       await d.say(null, 'It hangs in the dusk over the far trees, faint as breath on glass, one arch and no rope. Thornwood. While you watch, it gets a little less faint.', 'The bell rings. All over the city, doors open.');
@@ -110,11 +116,18 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
       const pip = w.along('pip') && w.bond('pip').regard >= 1 && !w.has('badge-used');
       const c = await d.choose(KEEPER, 'Well?', [
         { id: 'half', text: w.tale.silver > 0 ? `We’ve got ${w.tale.silver}, and we’re all crossing. Take it or don’t.` : 'We’ve got nothing. We’re crossing anyway.' }, { id: 'rite', text: 'Your shift ended ninety years ago. Go home.', check: { skill: 'religion', dc: acolyte ? 11 : 15 } },
+        ...only(w.has('ferry-pass'), { id: 'ferry', text: 'Show the night ferry pass. “Everyone here is in my care.”', why: 'Cross free with the whole party' }),
         ...only(pip, { id: 'badge', text: 'Pip? You’ve gone a funny color.', why: 'Pip is holding something behind his back' }),
         ...only(w.has('knows-map'), { id: 'map', text: 'You’re at the wrong end. Your line starts at Shady Grove.', why: 'You read the map' }),
         ...only(w.beside.length > 0, { id: 'one', text: 'I won’t pay for them all. Take one, and let the rest by.', tone: 'blood' as const }),
       ]);
-      if (c.id === 'badge') {
+      if (c.id === 'ferry') {
+        await d.say(KEEPER, 'I wrote that rule. My wife used to come down to the landing with a light to walk me home.', 'First night she brought a stray dog. Second night, a little boy with no shoes. By the end of the month she was bringing half the town.');
+        w.flag('ferry-crossed');
+        w.did('The Tollkeeper honored the night ferry pass. Everybody crossed free.');
+        await d.say(null, 'He punches a neat half-moon in the corner of the timetable. Where it asks how many, he writes EVERYONE.');
+        await d.meet([]);
+      } else if (c.id === 'badge') {
         w.regard('pip', 2);
         await d.say(as('pip'), 'I was nine. It was on a nail. I thought it was treasure.');
         await d.say(null, 'It’s a tin badge. It says RELIEF. The Tollkeeper takes it between two bones, and for a while the only sound on the whole lawn is the keys, shaking.');
@@ -131,6 +144,7 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
           await d.say(null, `The Tollkeeper offers ${firstName(m)} his arm, quite courteously. The door in the lawn closes behind the two of them, and the guards fold themselves up and are gone.`);
           w.bury(m); w.part(m, 'dead'); w.flag(`paid-${m}`); w.board(1); w.did(`You paid the toll with ${firstName(m)}.`);
           for (const x of w.mates) w.regard(x, w.along(x) ? -4 : -3);
+          await d.meet([]);
           await d.gather();
           await chorus(d, w, { maren: 'I’ve given that order. I never pointed.', pip: 'Which of us were you going to say second?', brannoch: 'You’ll tell me why. Not now. I’d not hear it.', ilyrene: 'One seat. I notice that I’ve already subtracted it.', fizzwick: 'I had a rhyme for that name. I’ve got it right here. What do I do with it?', grukka: 'You don’t feed the pack to the river. You turn round.' });
           await d.say(DENISE, 'That was your friend. That was your friend, and you did it like exact change.');
@@ -143,7 +157,7 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
         await toll(d, w, short ? ANSWERING.slice(0, -1) : ANSWERING);
       }
       await d.crowd([{ ...DENISE, at: { x: 10, y: 10 }, facing: { x: 4, y: 14 } }]);
-      if (w.along('ilyrene')) { await d.say(DENISE, 'He said ninety years. This line opened in seventy-six.'); await d.say(as('ilyrene'), 'Yes. Time leaks. I have a chapter on it.'); }
+      if (c.id !== 'one' && w.along('ilyrene')) { await d.say(DENISE, 'That uniform’s ninety years old. This line opened in seventy-six.'); await d.say(as('ilyrene'), 'Yes. Time leaks. I have a chapter on it.'); }
       if (c.id !== 'one') await d.say(DENISE, w.has('denise-trusts') ? 'You can be dead. That’s fine. I’ve had worse on the Orange Line.' : 'So it is a real sword. And you’re... okay. Okay.');
       await d.say(null, 'The radio on her shoulder, silent since 8:47, clears its throat. “Anybody. This is Georgetown. There’s a door open on M Street, and there’s a whole TOWN coming out of it.”');
       await d.say(DENISE, 'I’ll get my people under cover. You look like you need to sit down. Do you people have somewhere you sit down?');

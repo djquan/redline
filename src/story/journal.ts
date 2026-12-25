@@ -31,6 +31,7 @@ export interface Stage {
   moved?: Map<Mate, Pt>;
   exitOpen?: boolean;
   signals?: Signal[];
+  ferry?: number | null;
   departures?: [string, string[]];
   spots?: Hotspot[];
   opened?: Pt[];
@@ -127,6 +128,7 @@ export function journaled(d: Director, log: Entry[], hand: Stagehand): Director 
       await d.cue(sound);
     },
     async openExit() { if (stage) stage.exitOpen = true; else await d.openExit(); },
+    async ferry(count) { if (stage) stage.ferry = count; else await d.ferry(count); },
     async signals(lamps) { if (stage) stage.signals = lamps; else await d.signals(lamps); },
     async departures(destination, stops = []) {
       if (stage) stage.departures = [destination, stops];

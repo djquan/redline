@@ -38,3 +38,10 @@ The first full story route reached Hold the Door after 420 recorded screens. Ter
 * With 22 silver, stamp the lantern, return it for 12 and spend 25 on a keepsake. Reload immediately. The pack should show one silver. A raw snapshot taken at the instant of purchase still shows 26 until the journal applies the purchase. The test checks the player’s balance after Continue and again at the next recorded decision.
 
 All six stamps appeared across 200 seeded chest draws. Each of the 21 returnable items has its own note. The sideways pack keeps the portraits in a separate column. Test the last portrait and both tabs with large text at 568 × 320 and 751 × 390.
+
+## The night ferry
+
+* Pick up both objects at Farragut North in either order. Leave one behind on another run. Both disappear before combat. The paper boat carries its rhyme into the pack.
+* At the reflecting pool try the star first. The boat points out the bell. Light the bell, leave and return. The lit lamp and the position of the boat should survive. Check the gull’s reflection, the punched pass and the empty bank when Denise takes over.
+* With no Pip in the party, present the pass. Nobody fights or dies, the wallet stays put and the Tollkeeper keeps the keys. At the Kettle, look for Hob’s new deliveries. On a different run, leave the boat to the wind and hand back Pip’s badge.
+* The two orders of pickup, a wrong lamp, a resumed crossing and the toll were played at 412 × 570 and 751 × 390. The portrait run uses reduced motion. A separate campaign test interrupts the story repeatedly and follows the pass into the epilogue.

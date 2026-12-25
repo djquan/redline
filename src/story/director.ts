@@ -13,7 +13,7 @@ import type { TimeOfDay } from '../world/scenes';
 import type { Mate, World } from './world';
 
 export type StoryCue = 'bell' | 'knock' | 'watch' | 'doors' | 'answer';
-export type StoryObject = 'supper-pot' | 'bread-pan' | 'maren-shield' | 'lost-collar' | 'taxi-radio' | 'on-air' | 'little-crown' | 'unclaimed-minute' | 'train-cars' | 'crowded-windows' | 'train-doors';
+export type StoryObject = 'supper-pot' | 'bread-pan' | 'maren-shield' | 'paper-boat' | 'pool-boat' | 'lost-collar' | 'taxi-radio' | 'on-air' | 'little-crown' | 'unclaimed-minute' | 'train-cars' | 'crowded-windows' | 'train-doors';
 export interface Muster { who: Mate[]; teacher?: Mate }
 export interface Speaker { name: string; look?: Look }
 export interface Prompt extends Speaker { meter?: Fare }
@@ -61,6 +61,8 @@ export interface Director {
   cue(sound: StoryCue): Promise<void>;
   /** Show the same lamps before, during and after the night shift. */
   signals(lamps: Signal[]): Promise<void>;
+  /** Light the lamps in order and sail the boat. Null clears the bank. */
+  ferry(count: number | null): Promise<void>;
   /** The names currently written on the station pylon. */
   departures(destination: string, stops?: string[]): Promise<void>;
   /** Fills in the crowd. They leave when a fight starts. */

@@ -4639,3 +4639,82 @@ test('a sideways fold keeps all seven heroes, both pack tabs and the current ite
   await pack.getByRole('button', { name: 'Close', exact: true }).tap();
   await expect(pack).toHaveCount(0);
 });
+
+for (const [width, height] of [[412, 570], [751, 390]] as const) {
+  test(`the night ferry carries the whole party without a fight at ${width}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    const settings = { pace: 5, reduceMotion: width === 412 };
+    await openStory(page, 'farragut', tale(['maren', 'grukka', 'ilyrene']), 18, settings);
+    const boat = () => page.evaluate(() => window.redline.stage.world.getObjectByName('paper-boat')?.visible);
+    const woman = '.marker:has-text("woman with a radio")', collar = '.marker:has-text("Red collar")';
+    const pickUpCollar = async () => {
+      await reach(page, collar);
+      await expect(page.locator('.dialogue')).toContainText('BISCUIT');
+    };
+    if (width === 751) await pickUpCollar();
+    await reach(page, '.marker:has-text("Paper boat")');
+    await expect(page.locator('.dialogue')).toContainText('ferry timetable');
+    expect(await boat()).toBe(true);
+    if (width === 412) await pickUpCollar();
+    await reach(page, woman);
+    await expect(page.locator('.speaker-name')).toHaveText('Denise Okafor');
+    expect(await boat()).toBe(false);
+    const party = (await saved(page)).tale;
+    expect(party.flags).toEqual(expect.arrayContaining(['red-collar', 'paper-boat']));
+    await openStory(page, 'mall', party, 18, settings);
+    const lamps = () => page.evaluate(() => {
+      const ferry = window.redline.stage.world.getObjectByName('night-ferry');
+      return { visible: !!ferry?.visible, lights: ['bell', 'gull', 'star'].filter(id => ferry?.getObjectByName('lit-' + id)?.visible),
+        x: ferry?.getObjectByName('pool-boat')?.position.x };
+    });
+    const marker = (name: string) => '.marker:has-text("' + name + ' lamp")';
+    await reach(page, marker('Star'));
+    await expect(page.locator('.dialogue')).toContainText('wick stays cold');
+    expect((await lamps()).lights).toEqual([]);
+    await reach(page, marker('Bell'));
+    await reach(page, '.dialogue:has-text("clear note") .next');
+    await page.locator(marker('Gull')).waitFor();
+    const first = await lamps();
+    expect(first.lights).toEqual(['bell']);
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+    await page.locator(marker('Gull')).waitFor();
+    expect(await lamps()).toEqual(first);
+    await expect(page.locator(marker('Bell'))).toHaveCount(0);
+    await page.locator('.open-pack').tap();
+    await expect(page.locator('.story-items')).toContainText('wake the gull');
+    await page.locator('.pack [data-back]').tap();
+    await reach(page, marker('Gull'));
+    await expect(page.locator('.dialogue')).toContainText('reflection keeps');
+    expect((await lamps()).x).toBeLessThan(first.x!);
+    await reach(page, marker('Star'));
+    await expect(page.locator('.dialogue')).toContainText('NIGHT FERRY PASS');
+    expect((await lamps()).lights).toEqual(['bell', 'gull', 'star']);
+    await reach(page, '.dialogue:has-text("Under the fold") .next');
+    await page.locator('.marker:has-text("Denise")').waitFor();
+    expect(await page.evaluate(() => window.redline.stage.world.getObjectByName('pool-boat')?.visible)).toBe(false);
+    await reach(page, '.marker:has-text("Denise")');
+    await reach(page, '[data-choice=so]');
+    expect((await lamps()).visible).toBe(false);
+    await reach(page, '[data-choice=ferry]');
+    await reach(page, '.dialogue:has-text("EVERYONE") .next');
+    await expect(page.locator('.speaker-name')).toHaveText('Denise Okafor');
+    expect(await page.evaluate(() => window.redline.stage.units.has('foe-0'))).toBe(false);
+    const crossed = (await saved(page)).tale;
+    expect(crossed.flags).toContain('ferry-crossed');
+    expect(crossed.flags).not.toContain('keys');
+    expect(crossed.silver).toBe(party.silver);
+    expect(crossed.slain).toEqual(party.slain);
+  });
+}
+
+test('walking straight to Denise lets the paper boat go and preserves Pip’s route', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 570 });
+  await openStory(page, 'mall', tale(['pip'], w => { w.flag('paper-boat'); w.regard('pip', 2); }));
+  await reach(page, '.marker:has-text("Denise")');
+  await reach(page, '[data-choice=so]');
+  await reach(page, '.dialogue:has-text("For you, nothing") .next');
+  await expect(page.locator('[data-choice=badge]')).toBeVisible();
+  await expect(page.locator('[data-choice=ferry]')).toHaveCount(0);
+  expect((await saved(page)).tale.flags).not.toContain('paper-boat');
+});

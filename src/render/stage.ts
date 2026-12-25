@@ -7,6 +7,8 @@ import type { Scene, TimeOfDay } from '../world/scenes';
 import { arrangeMarkers, edgeButton } from './markers';
 import { copperKettle, kettleNotice, savedSeat, stairwell, tollBell, watchRug } from './tollgate';
 import { cryptDoors } from './crypt';
+import { BOAT_BENCH } from '../world/ferry';
+import { nightFerry, paperBoat } from './ferry';
 import { redCollar } from './beasts';
 import { taxiRadio } from './studio';
 import { Actor, wardrobeOf } from './actor';
@@ -95,6 +97,7 @@ export class Stage {
   private readonly oil = pools(puddleTexture('#120d08d8', '#1c130ad0', '#5a3a1690', '#f0b45ae0'));
   private bell?: { body: THREE.Group; swing: number };
   private readonly fires = new THREE.Group();
+  private crossing?: ReturnType<typeof nightFerry>;
   private readonly signals = new THREE.Group();
   private readonly wires = new THREE.Group();
   private readonly track = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ff3b52', transparent: true, depthWrite: false }));
@@ -177,6 +180,13 @@ export class Stage {
         collar.rotation.x = -Math.PI / 2;
         collar.position.set(0.75, 1.02, 0);
         b.o.add(collar);
+      }
+      if (scene.id === 'metro' && b.p.prop === 'granite-bench' && b.p.x === BOAT_BENCH.x && b.p.y === BOAT_BENCH.y) {
+        const boat = paperBoat();
+        boat.name = 'paper-boat';
+        boat.visible = false;
+        boat.position.set(-0.75, 1.03, 0);
+        b.o.add(boat);
       }
       if (scene.id === 'siding' && b.p.prop === 'taxi') {
         const radio = taxiRadio();
@@ -287,6 +297,7 @@ export class Stage {
 
   private clear() {
     this.windows = null;
+    this.crossing = undefined;
     this.showSignals([]);
     this.arriving.clear();
     release(this.set);
@@ -327,6 +338,19 @@ export class Stage {
     u.actor.root.position.y = lift;
     u.plate.hidden = true; u.ring.visible = false;
     const to = cellCenter(facing); u.actor.face(to.x, to.z, true);
+  }
+
+  async ferry(count: number | null, animate = true) {
+    if (count === null) {
+      if (this.crossing) this.crossing.group.visible = false;
+      return;
+    }
+    if (!this.crossing) {
+      this.crossing = nightFerry();
+      this.set.add(this.crossing.group);
+    }
+    this.crossing.group.visible = true;
+    await this.transition(animate && count > 0, 1.45, this.crossing.sail(count));
   }
 
   ringBell() {
