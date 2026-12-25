@@ -1,4 +1,6 @@
-# Red Line follow-up
+# Red Line · Audit follow-up
+
+> This records the fixes and checks at the end of the original review. Continue to the [playtest archive](../playtest/README.md) for later work or the [contributor guide](../../CONTRIBUTING.md#local-checks) to run the current checks.
 
 The [original audit](README.md) describes revision `864b29c`. Its reproduction steps and screenshots are historical. The highest priority was keeping progress safe and making a completed run finish every time. The [design backlog](playtest.md#design-backlog) remains a list of proposals. This page records the changes that were made.
 

@@ -1,5 +1,7 @@
 # Red Line · Second playtest
 
+> These measurements and test counts describe this session. See [changes since the playtest](README.md#after-the-second-playtest) and [current test commands](../../CONTRIBUTING.md#local-checks).
+
 24 December 2026, 12:55–17:55 UTC. Work began after the first pass reached main at `ca27f5a`. The [run sheet](second.tsv) covers 16 campaigns, 18 matched Last Train rides and two follow-ups played with Playwright in Chrome. The [Studio B table](studio.tsv) records a separate set of 12,000 rules simulations.
 
 ## Three places to start

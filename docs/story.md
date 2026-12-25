@@ -1,10 +1,10 @@
 # The story
 
-Spoilers from the first line. This is the plan the scripts in `src/story` follow.
+**Major spoilers, including all nine endings.** For a first playthrough, see [Playing Red Line](playing.md). The [chapter list](../src/story/story.ts) sets the order below. The Last Train chapter belongs to the campaign. The six-stop run on the title screen is a separate game mode.
 
 ## What is really going on
 
-Everyone who dies crosses over, and the crossing has a toll. The old world built a road for it, with a Tollkeeper. Washington dug a subway through the same place. Since then the dead of both worlds have been riding the Red Line in circles, because nobody could let them off. The 8:47 is the train that finally filled up.
+Everyone who dies crosses over, and the crossing has a toll. The old world built a road for it, with a Tollkeeper. Washington dug a subway through the same place. Since then the dead of both worlds have been riding the Red Line in circles, because nobody could let them off. The 8:47 is nineteen seats short of running through.
 
 You were on it. Warden Vane sent six people under Thornwood and two came up. The town counted wrong: a third came up, with a whole life in their head and a one-way ticket in their pocket, and answered a notice on a tavern door. You are that third person.
 
@@ -16,9 +16,9 @@ You were on it. Warden Vane sent six people under Thornwood and two came up. The
 
 There are forty-one thousand dead aboard, awake, and some have been riding for ninety years. The train can let them off at the end of the line, but it only runs through when every seat is taken. Nineteen are empty.
 
-Anybody living who dies near the line takes one, whoever killed them and why. Undead don't, because they already have a seat. One of the nineteen is yours, so the train is full once eighteen have died. So the count falls whatever you do, and every fight with the living is part of the argument.
+Deaths among the living near the line can fill seats. Undead already have a seat, and the memories visited on Local Service do not count. The game treats the train as full when only your seat remains. Eighteen other places must be filled to reach that point.
 
-**Filling the train** is the evil path, and it is not a trick. Nineteen people die and forty-one thousand rest, Hessa and the thirty-one among them. The Conductor did this arithmetic and is right about it. The path has to hold up:
+**Filling the train** would let forty-one thousand rest, including Hessa and the thirty-one. The Conductor believes the price is worth paying.
 
 - The voice makes its case with facts, never with glee. The dead you free thank you by name.
 - You choose who. Some have it coming, some are dying anyway, some volunteer, and some are only in the way. The last few on M Street are asked to their faces, and you can let any of them go.
@@ -42,15 +42,15 @@ You build one hero. The six premade heroes are companions, each with a secret, a
 
 ## What the world remembers
 
-`World` in `src/story/world.ts` holds all of it, and nothing else does.
+[World](../src/story/world.ts) tracks the current campaign. The [chapter journal](../src/story/journal.ts) records how to replay choices and fights. [Dead Letters](../src/story/letters.ts) keeps recipients and replies across campaigns.
 
 - **Regard**, for each companion. High enough and they hold the doors. Low enough and they leave, or come for you.
-- **Heart**, for each companion: nothing, a spark, together, or over. Love scenes fade to black. Whoever you passed over may be asked again at the last camp, and that ends what you had.
-- **Standing**: not met, along, at camp, gone, or dead. Dead is dead.
+- **Heart.** A romance can progress from nothing to a spark, become a relationship or end. Love scenes fade to black. Whoever you passed over may be asked again at the last camp, and that ends what you had.
+- **Standing.** A companion can be unmet, along, at camp, gone or dead. Dead is dead.
 - **Losses.** At the next camp the others talk about a friend you paid the toll with, and about how M Street went.
-- **Slain**: everyone with a name you killed. A chapter has to work without them.
-- **Seats**: how many of the nineteen are still empty.
-- **Cause**: whether you have agreed to fill the train.
+- **Slain.** Everyone with a name you killed. A chapter has to work without them.
+- **Seats.** The game subtracts the number aboard from nineteen.
+- **Cause.** Whether you have agreed to fill the train.
 - **Level**, and what each person learned at each camp.
 - **Teacher.** At a party choice, one trusted friend who stays at camp can teach the hero their signature. It costs the student one action, once per fight. Changing teachers, losing trust or bringing the teacher back ends the lesson.
 - **Letters.** Each ending remembers the first recipient across stories. A guest earns the same ending in their own collection.
@@ -59,15 +59,39 @@ You build one hero. The six premade heroes are companions, each with a secret, a
 ## Stops
 
 1. **The Copper Kettle.** Meet the town, and pick who comes.
-2. **Thornwood.** Goblins, a bell with no rope, and Fizzwick.
-3. **The crypt.** The Conductor, who was Ilyrene's dean.
-4. **The Siding.** First camp. Level 2. The taxi plays one free game of Last Fare each night, worth ten silver if you win.
+2. **Thornwood.** Dreg, Nettle and Fizzwick. Talking to the goblins changes the fight when the bell rings. Before descending, open the chest for Express Boots. Story fights award three silver per defeated enemy.
+3. **The crypt.** Osric Vell, Ilyrene’s former dean, is reading names to fill the train. Hear him out to learn his reasoning. In the fight against him, defeating him ends the encounter. Joining him or persuading him to stop puts him on your side against the collectors.
+4. **The Siding.** First camp. Level 2. Open Your trunk to begin Bell Street. The taxi offers one free game of Last Fare per night, worth ten silver if you win. A find costs 25 silver. A carried letter triggers Lou’s invitation after camp.
 5. **Farragut North.** Denise, and four people still alive in the last car.
 6. **The Mall.** The Tollkeeper takes silver, a relief, a fight, or one of your friends. He won't take yours. You've paid.
-7. **The Siding.** Second camp. The truth about you, and about the bridge. Level 3.
+7. **The Siding.** Second camp. The truth about you and the bridge. Level 3. A carried letter takes you to Studio B after camp.
 8. **The Night Window.** Look for a lost minute under M Street, or get straight back on the train. Read Drawer W and the note in the lunch tin, try the telephone, then ring for Arthur. He can call Carol if you free the line, solve his question or buy him three rounds against the night shift. Keep the watch and he loses the call.
 9. **Local Service.** The train can make up to two stops. The bridge, coronation, river and lecture depend on who came with you. Returning Arthur’s minute, saving the riders or having no other local stops opens Eckington Yard. There you can get Rita’s shift home with two green lamps or another way through. Your choice of what to send on changes Nell’s story. Nobody who dies at a local stop takes a seat.
 10. **M Street.** Two crowds, one street, and whatever you did to the people who could have calmed them. Talking works in two steps. Saving the Dean or the riders gives you an answer to the second, and failing it still sends the warden home.
-11. **The Siding.** Third camp, and the last night. Level 4.
+11. **The Siding.** Third camp and the last night. Choose a key if Bess has written back. Trusted companions receive keepsakes. Level 4.
 12. **The Last Train.** Denise works out where she knows you from. The Motorman is driving.
 13. **The doors.** Hessa knows Maren's voice, and Brannoch asks how long you've known. Decide who runs the line and whether the worlds part. With space aboard, four hands, Arthur’s call and Rita’s promise, you can ask Rita to send you to the far side of the doors. Confirm to reach No Return Address, or decline to keep your name.
+
+## Stories that span camps
+
+**Bell Street.** Open Your trunk at the first Siding to decide why Bess gave you a key. Your background changes what you remember about her bakery. On the second night, help her settle a rent problem. You can catch up on this decision on the last night if you started the story at the first camp. Choose who gets a key to the building. Your hero receives either the Front Door Key or the Back Stair Key, and the shop sign changes in the epilogue. See [Bell Street](../src/story/bell-street.ts) and [the keys’ combat effects](rules.md#last-train-and-story-equipment).
+
+**Below the Dial.** In Dead Letters, select a delivered envelope and choose **Bring this letter into a new story**. Each ending has its own caller. Lou Finch invites you to Studio B on the first night. On the second night you can take the private line for Lou’s Earpiece, match the blue telephone message to the dispatch case to go on air, or hold the studio for three rounds to broadcast. A broadcast earns Lou’s help at the doors. Finishing the campaign files one reply for the carried letter. File both replies across separate campaigns to unlock Lou’s After hours note. See [the calls](../src/story/radio.ts) and [the collection](../src/ui/letters.ts).
+
+## Endings
+
+The [door check](../src/story/doors.ts) counts willing helpers, including people outside the active party. A promise counts once. Trust, relationships and unresolved conflicts affect the total. Denise, Ray, Hob, the man in the wet hat, Lou and Rita can also help.
+
+| Ending | Final choice and conditions |
+| --- | --- |
+| Non-stop | When only your seat remains, sit down. |
+| One in, one out | When only your seat remains, let your sweetheart take it. They must be with you. |
+| Relieved of Duty | Take the cap. Trying to hold the door with only one to three helpers also leads here. |
+| Hold the Door | With space aboard and four helpers, hold the door. Declining Rita’s final price also leads here. |
+| No Return Address | With space aboard and four helpers, return Arthur’s minute and earn Rita’s promise. Ask Rita about the last car and accept the price. |
+| End of the Line | With space aboard, bring Fizzwick and ask him to finish the tune you learned. |
+| The Dean’s Lecture | With space aboard, give the cap to a living Osric Vell who offered to take it. |
+| Please Remain Seated | Sit down while more than one seat remains. |
+| Lights Out | With space aboard, tear out the lever. |
+
+The [finale](../src/story/finale.ts) resolves the choice and individual epilogues. Reaching an ending again preserves its original addressee.

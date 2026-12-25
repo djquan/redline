@@ -1,6 +1,8 @@
 # Red Line · Playtest and improvement backlog
 
-[Technical audit and release blockers](README.md) · [Reproduce the measurements](#repeat-the-ride-sample) · [Test record](#test-record)
+> **Historical backlog.** The observations and priorities below predate the [audit fixes](follow-up.md) and [later playtests](../playtest/README.md). The [player guide](../playing.md) describes the current controls and encounters.
+
+[Original technical audit](README.md) · [Reproduce the measurements](#repeat-the-ride-sample) · [Test record](#test-record)
 
 **Keep the writing, the transit map and the tactical previews. Put the next design effort into helping players read their first turn, trust their choices and prepare for the last stop.** The most striking contrast was on the small screen. Two complete tickets compare well at 344 pixels wide. Tapping one leads to a fight where the current hero’s name vanishes and a party member’s health runs off-screen.
 
@@ -37,11 +39,11 @@ Each row began with 24 rides and the same four premades. Values are the number o
 - **The final stop accounted for 18 of 27 losses.** On the standard left route, the party took zero damage in 41 of 120 earlier fights. Only 3 of 24 finales on that route ended without a hero going down. The fight is a clear climax. Check whether players can anticipate the danger before reducing its damage.
 - **The harder ticket has a substantial opportunity cost.** Standard right lost ten more rides than standard left. Parties also faced different enemies, rooms and resources. The sample cannot isolate any one cause. Record pre-boss HP, spells, wounds, potions, finds actually used and damage from the train. Compare choosing a suitable recipient with the first eligible recipient used here.
 - **Difficulty labels break down for small parties.** Across first-stop seeds 1–100, all 100 solo Low and all 100 solo Moderate tickets cost 20 XP. All 100 two-hero Low tickets rated Trivial under the game’s own calculation. Both labels agreed with the calculated tier in all three- and four-hero samples. These are budget comparisons, not proof that two enemy types play identically.
-- **Express promises more than the generator guarantees.** [The labels](../../src/ui/line.ts#L69) promise a step up at every stop and a find at every one. [The generator](../../src/game/run.ts#L27) caps ordinary threat at Severe, so both tickets at stops three and five read Severe on Express. The terminus has a separate boss modifier. Describe the actual changes, and give equal-tier tickets a clear tactical distinction.
+- **Express promises more than the generator guarantees.** [The labels](../../src/ui/line.ts) promise a step up at every stop and a find at every one. [The generator](../../src/game/run.ts) caps ordinary threat at Severe, so both tickets at stops three and five read Severe on Express. The terminus has a separate boss modifier. Describe the actual changes, and give equal-tier tickets a clear tactical distinction.
 
 ### Campaign
 
-The repository’s [story reader](../../tests/rules/story.test.ts#L26) reached all eight endings across 900 scripted readings. Two endings accounted for only 4 and 7 readings. That is a useful prompt to inspect how players discover those branches. It says little about actual player preference.
+The repository’s [story reader](../../tests/rules/story.test.ts) reached all eight endings across 900 scripted readings. Two endings accounted for only 4 and 7 readings. That is a useful prompt to inspect how players discover those branches. It says little about actual player preference.
 
 The existing 30-trial fight samples covered 19 story lineups. The simple walk-and-strike policy won 16/30 against Denise and the other passengers and 17/30 against the three Wardens. Gentle raised those results to 25/30 and 26/30. Prioritize observing those fights with new players. The policy bypasses much of the tactics available to a human. The tests also skip fights against former companions and use a fixed party for the four-hero comparison.
 
@@ -95,7 +97,7 @@ The [audit](README.md) covers confirmed bugs and implementation checks. The impr
 | 18 | **Offer text and motion controls.** Respect system preferences, keep an explicit compact or large-text choice, reduce camera travel and make timed chatter reviewable as text. | Check zoom, reduced motion and muted play in dialogue, reactions and combat. No required cue depends on animation, sound or color alone. |
 | 19 | **Make turn ownership persistent.** Mark the owner of each portrait, show who can act now and explain when the host takes over. Keep the guest’s suggestion visible until the decision resolves. | Two people can hand off, reconnect and identify the next actor without a separate voice call. |
 | 20 | **Show recovery options in context.** Distinguish reconnecting, a closed table and a full relay. Keep access to the guest’s personal story clear. Explain which save the host will resume. | Put one device to sleep mid-turn, restore it, then end the session. Both players can explain what was saved. |
-| 21 | **Preserve playtest notes across modes.** [App.here](../../src/game/app.ts#L219) checks a shared walk field, while [Sandbox exploration](../../src/game/app.ts#L383) holds a local walk. Record the current venue, location and last relevant action explicitly. | Write notes in Sandbox exploration, story after reload and between train stops. Export and verify that each location and action match. |
+| 21 | **Preserve playtest notes across modes.** [App.here](../../src/game/app.ts) checks a shared walk field, while [Sandbox exploration](../../src/game/app.ts) holds a local walk. Record the current venue, location and last relevant action explicitly. | Write notes in Sandbox exploration, story after reload and between train stops. Export and verify that each location and action match. |
 
 ## Next playtest
 
@@ -119,4 +121,4 @@ Prioritize changes that remove repeated misreads or accidental losses. Repeat th
 | Separate exploratory checks | Real Chrome inputs through Playwright, including mouse, keys and emulated touch. Checked first visits, conversations, reload, two tabs, import, roster changes, ticket selection, combat and the final-turn fixture. Compared screenshots and save state at key decisions. |
 | Balance | 72 AI rides, plus 800 first-stop tickets across four party sizes. The campaign samples came from the existing rules tests. |
 
-**Limits.** This is a code and browser playtest by one reviewer. No external players participated. The [browser helper](../../tests/e2e/play.ts#L22) accelerates animation, reduces detail and accepts reactions. The full assisted story route used Gentle. Separate exploratory sessions used the defaults. Some [Last Train tests](../../tests/e2e/line.spec.ts#L5) weaken enemies to exercise navigation. The final-turn fixture and the balance simulation retained normal stats. No complete six-stop ride was played by hand. Physical devices, other browser engines, screen readers, audio quality, production network conditions and long-session performance remain unverified.
+**Limits.** This is a code and browser playtest by one reviewer. No external players participated. The [browser helper](../../tests/e2e/play.ts) accelerates animation, reduces detail and accepts reactions. The full assisted story route used Gentle. Separate exploratory sessions used the defaults. Some [Last Train tests](../../tests/e2e/line.spec.ts) weaken enemies to exercise navigation. The final-turn fixture and the balance simulation retained normal stats. No complete six-stop ride was played by hand. Physical devices, other browser engines, screen readers, audio quality, production network conditions and long-session performance remain unverified.

@@ -1,4 +1,6 @@
-# Red Line playtest plan
+# Red Line · Original playtest plan
+
+> This plan is complete. See the [first report](README.md#first-playtest), [second report](second.md) and [current play instructions](../playing.md).
 
 Window 04:27–09:27 UTC on 24 December 2026. The starting point is the local build after the audit, including its uncommitted fixes.
 

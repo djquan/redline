@@ -1,12 +1,30 @@
-# Red Line playtest
+# Red Line playtest archive
 
-[Second five-hour playtest](second.md) covers Bell Street, Below the Dial, Crossfire, and Last Train practice.
+The measurements, screenshots and test counts below describe the builds used in each session. For current instructions, see [Playing Red Line](../playing.md) and [local checks](../../CONTRIBUTING.md#local-checks).
+
+| Session | What it covers |
+| --- | --- |
+| [Original audit](../audit/README.md) and [follow-up](../audit/follow-up.md) | Save recovery, encounter outcomes, controls and regression tests |
+| [First playtest](#first-playtest) | The Night Window, formation balance, performance, teaching combat and co-op |
+| [Second playtest](second.md) | Bell Street, Below the Dial, passengers, Crossfire, the express switch and practice rematches |
+
+## After the second playtest
+
+The opening encounters changed after player feedback. The [foldable browser checks](../../tests/e2e/touch.spec.ts) cover each of these cases.
+
+- Changing direction while exploring lets companions who have already arrived return to idle.
+- Story fights show silver earned from defeated enemies. The chest at Thornwood opens once and awards Express Boots. Reloading preserves the open lid and the reward.
+- The crypt introduces Osric Vell before combat. Selecting **Defeat the Conductor** locates him and the tutorial spells out the victory condition.
+- Grukka’s identical hatchets now share one melee and one thrown attack button. Twin Takedown remains separate.
+- The multiplayer setup explains who can join and what the relay shares. The credits link opens the bundled notices with the authors’ names in UTF-8.
+
+## First playtest
 
 24 December 2026, 04:27–09:27 UTC. This pass started from the [audit fixes](../audit/follow-up.md). The [playtest log](checks.tsv) records the reason for each change, the experiment and the result, including failed attempts. The [original plan](plan.md) is here too.
 
 ## Where to start
 
-- **For a short game**, choose Sandbox → Practice. Each of the six Night School fights has a fixed opening, an optional star and a different way to win it. You can revisit the instructions from Leave and retry with the same dice. The [report card](screens/school.png) remembers the hardest level you won and the hardest level you earned a star on, even if they differ.
+- **For a short game**, choose Sandbox → Practice. Each of the six Night School fights in this session had a fixed opening, an optional star and a different way to win it. A [seventh drill](../playing.md#practice) now teaches Crossfire. You can revisit the instructions from Leave and retry with the same dice. The [report card](screens/school.png) remembers the hardest level you won and the hardest level you earned a star on, even if they differ.
 - **For a story**, create a Courier. Run at least two squares on Back Streets or three on Post Road. Spend Momentum on a hit, pass it to a friend or deliver emergency supplies. Talk to people at the Siding. [A trusted friend waiting there](screens/camp.png) can lend you one signature move. The taxi also has a game for people with no money.
 - **For a tactical run**, board Last Train. Compare the two tickets, set a [marching order](screens/formation.png) and look for signatures. At Union Station, consider a third ticket. The [other train](screens/zero.png) has your party on it too.
 
@@ -78,15 +96,16 @@ Run the [rules tests](../../tests/rules), then the [browser suite](../../tests/e
 
 ```sh
 npm run build
-npm test -- --maxWorkers=2 --testTimeout=150000 --hookTimeout=45000
+npm test -- --maxWorkers=3
 npm run e2e -- --fully-parallel --workers=2
-node_modules/.bin/rolldown docs/playtest/formations.mjs --platform node -f esm -o /tmp/formations.mjs
-node /tmp/formations.mjs 1700 45131
-node_modules/.bin/rolldown docs/playtest/routes.mjs --platform node -f esm -o /tmp/routes.mjs
-node /tmp/routes.mjs 1 600 > /tmp/rides.jsonl
-node docs/playtest/summarize.mjs /tmp/rides.jsonl
-node /tmp/routes.mjs solo 1600 6,7 > /tmp/solo.jsonl
-node docs/playtest/solo.mjs /tmp/solo.jsonl
+mkdir -p test-results/sim
+node_modules/.bin/rolldown docs/playtest/formations.mjs --platform node -f esm -o test-results/sim/formations.mjs
+node test-results/sim/formations.mjs 1700 45131
+node_modules/.bin/rolldown docs/playtest/routes.mjs --platform node -f esm -o test-results/sim/routes.mjs
+node test-results/sim/routes.mjs 1 600 > test-results/sim/rides.jsonl
+node docs/playtest/summarize.mjs test-results/sim/rides.jsonl
+node test-results/sim/routes.mjs solo 1600 6,7 > test-results/sim/solo.jsonl
+node docs/playtest/solo.mjs test-results/sim/solo.jsonl
 ```
 
 The scripts use the current rules. Before-and-after figures describe the builds at the time of measurement. The solo comparison varies only the driver's HP among riders who got that far.
