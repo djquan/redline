@@ -40,6 +40,29 @@ export type Tint = 'move' | 'far' | 'reach' | 'danger' | 'aid' | 'path' | 'hover
 const SLICK_MOST = 160;
 const TINTS: Record<Tint, [string, number]> = { move: ['#5fb4ff', 0.24], far: ['#ffd27a', 0.17], reach: ['#ffd27a', 0.26], danger: ['#ff4b4b', 0.36], aid: ['#7be0a0', 0.32], path: ['#cfe4ff', 0.42], hover: ['#ffffff', 0.2] };
 
+/** A landing square that stays legible beside the red express lane and behind a pillar. */
+function landingSquare() {
+  const tile = new THREE.Group();
+  tile.name = 'track-exit';
+  tile.visible = false;
+  const layer = (geometry: THREE.BufferGeometry, color: string, order: number) => {
+    const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color, transparent: true, depthTest: false, depthWrite: false, toneMapped: false }));
+    mesh.renderOrder = order;
+    tile.add(mesh);
+    return mesh;
+  };
+  layer(new THREE.PlaneGeometry(UNIT * 0.95, UNIT * 0.95), '#a4ffdf', 5);
+  layer(new THREE.PlaneGeometry(UNIT * 0.81, UNIT * 0.81), '#096856', 6);
+  // Face the check toward the camera on the isometric grid.
+  const tick = new THREE.Shape();
+  tick.moveTo(-0.58, 0); tick.lineTo(-0.38, 0.2); tick.lineTo(-0.12, -0.07);
+  tick.lineTo(0.39, 0.46); tick.lineTo(0.59, 0.26); tick.lineTo(-0.12, -0.47);
+  tick.closePath();
+  layer(new THREE.ShapeGeometry(tick), '#ffffff', 7).rotation.z = Math.PI / 4;
+  tile.rotation.x = -Math.PI / 2;
+  return tile;
+}
+
 interface Unit { actor: Actor; ring: THREE.Mesh; proxy: THREE.Mesh; plate: HTMLElement; fill: HTMLElement; pointer: HTMLElement; range: (feet?: number) => void; space: number; side: 'party' | 'foe' }
 interface Tall { object: THREE.Object3D; materials: THREE.Material[]; x: number; z: number; reach: number; wide: number; opacity: number }
 
@@ -98,6 +121,7 @@ export class Stage {
   private bell?: { body: THREE.Group; swing: number };
   private readonly fires = new THREE.Group();
   private crossing?: ReturnType<typeof nightFerry>;
+  private readonly landing = landingSquare();
   private readonly signals = new THREE.Group();
   private readonly wires = new THREE.Group();
   private readonly track = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ff3b52', transparent: true, depthWrite: false }));
@@ -115,7 +139,7 @@ export class Stage {
     host.append(this.renderer.domElement, this.overlay);
     this.overlay.className = 'stage-overlay';
     this.track.renderOrder = 1; this.track.visible = false; this.track.add(...this.rails);
-    this.world.add(this.set, this.effects.root, this.signals, this.wires, this.track);
+    this.world.add(this.set, this.effects.root, this.signals, this.wires, this.track, this.landing);
     for (const t of Object.keys(TINTS) as Tint[]) {
       const [color, opacity] = TINTS[t];
       const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(UNIT * 0.93, UNIT * 0.93).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, toneMapped: false }), 600);
@@ -584,7 +608,9 @@ export class Stage {
 
   // ---- highlights, text, camera ----
 
-  paint(groups: Partial<Record<Tint, Iterable<Pt>>>) {
+  paint(groups: Partial<Record<Tint, Iterable<Pt>>>, landing?: Pt) {
+    this.landing.visible = !!landing;
+    if (landing) this.landing.position.copy(cellCenter(landing, 0.06));
     const m = new THREE.Matrix4();
     for (const [tint, mesh] of this.cells) {
       let n = 0;

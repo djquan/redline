@@ -69,3 +69,9 @@ In a set of 12 four-person browser rides on By the book, eight parties reached F
 
 * Using the eight saved openings, run 48 more dice sequences per opening and tactic. Basic attacks won 12% with the original encounter and 29% with 54 driver HP and a round before the crew arrives. The tactical script won 86% and 88%. Replaying the eight original leader-first browser fights won one in each version, on different routes. These are scripted comparisons. They cannot estimate human win rates.
 * Parties of three had a steeper jump than parties of four. Test the same opening window with 44 HP at three seats. Check that the ticket, turn order and arrival all agree. Gentle applies its normal adjustment after scaling. Pairs, solo heroes, Tonight’s train, Express and Merciless keep their opening. A saved fight still uses its own cast.
+
+## Getting clear
+
+With Brannoch standing in the lane, select **Train due**. Check that the warning lists every friend on the tracks. Preview a Step, find the green check, cancel and check actions. Then confirm and reload. Repeat with Brannoch clear and Pip in the lane. Both should cost exactly one action. The same checks passed on three phone sizes. At 568 × 320 the health rail also has to fit beside the action column without losing a digit.
+
+A blocked escape is still a tactical choice. Test a Stride past a foe with a ready Reactive Strike, a burning landing square and a turn with no actions left. The shortcut must leave those decisions to the player.

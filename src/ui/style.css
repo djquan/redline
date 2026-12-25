@@ -127,7 +127,9 @@ dialog.modal::backdrop { background: transparent; }
 .round { font: 900 15px/1 var(--sign); padding-top: 20px; min-width: 74px; }
 .state { display: grid; gap: 5px; } .goal { font: 700 13px/1.15 var(--sign); color: var(--gold); max-width: 130px; }
 .goal .find-leader { width: 100%; color: var(--gold); background: #28221c; border-color: #916d37; padding: 4px; font: inherit; overflow-wrap: anywhere; }
-.train-due { font: 700 13px/1.1 var(--sign); color: var(--bad); max-width: 130px; }
+.train-due { position: relative; max-width: 130px; min-height: 32px; padding: 4px; color: #ffad98; border-color: #d8705d; background: #301f22; font: 700 13px/1.1 var(--sign); }
+.track-plan { border-color: var(--gold); color: var(--gold); }
+.state:has(.train-due:not([hidden])) .find-leader::after { bottom: 0; }
 .driver .stop { outline: 2px dashed var(--bad); }
 .hero.in-lane { position: relative; box-shadow: inset 0 0 0 2px var(--bad); }
 .hero.in-lane::before { content: '!'; position: absolute; left: -4px; top: -5px; color: var(--ink); background: var(--bad); font: 900 13px/16px var(--sign); text-align: center; width: 16px; border-radius: 50%; }
@@ -493,6 +495,7 @@ button.waiting { width: 100%; background: none; border-color: transparent; } .wa
   .goal .find-leader { position: relative; padding: 2px; min-height: 0; line-height: 1.05; }
   .goal .find-leader::after { content: ''; position: absolute; inset: -9px 0; }
   .state:has(.train-due:not([hidden])) .find-leader { padding-block: 0; line-height: 1; }
+  .train-due { max-width: 84px; min-height: 26px; padding: 2px; margin-top: 3px; }
   .track { padding: calc(6px + var(--sat)) 8px 6px; gap: 8px; align-items: center; background: #14161ce0; } .round { padding: 0; min-width: 0; font-size: 13px; } .goal { font-size: 11.5px; max-width: 84px; } .state { gap: 2px; } .state:has(.train-due:not([hidden])) { font-size: 11px; gap: 0; } .state:has(.train-due:not([hidden])) .goal, .train-due { font-size: 11px; } .track .aside { margin-top: 0; } .track .aside button { padding: 10px 8px; } .wide { display: none; }
   .line { overflow-x: auto; scrollbar-width: none; flex: 1; } .line li + li::before { top: 19px; height: 5px; } .line li { width: 42px; flex: none; } .line b { display: none; } .stop { width: 34px; height: 34px; } .line .here .stop { width: 40px; height: 40px; margin: 1px 0; }
   .party-rail { left: 8px; right: 8px; top: max(calc(66px + var(--sat)), var(--track-height, 0px)); grid-template-columns: repeat(4, 1fr); gap: 5px; } .hero { width: auto; padding: 4px; gap: 6px; align-items: center; } .hero .face { width: 34px; height: 34px; } .who b { display: none; } .hero { position: relative; } .hero .tags { min-width: 0; flex-wrap: nowrap; } .hero .tags i { padding: 3px 3px 1px; font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .hero .tags i:not(:first-child) { display: none; } .hero[data-more]::after { content: attr(data-more); position: absolute; left: 24px; top: -5px; padding: 3px 4px 1px; border-radius: 8px; background: var(--gold); color: var(--ink); font: 700 10px/1 var(--sign); } .hp { font-size: 10.5px; white-space: nowrap; padding-inline: 3px; }
@@ -533,6 +536,10 @@ button.waiting { width: 100%; background: none; border-color: transparent; } .wa
   .lesson { bottom: calc(var(--lift, 200px) + 5px); }
 }
 
+/* A suggested exit already has a target. Keep the route and the confirmation visible. */
+.hud.touch .bar:has(.confirm.track-confirm) :is(.acts, .more-actions, .tabs) { display: none; }
+.hud.touch .bar:has(.confirm.track-confirm) .hint { display: block; color: var(--gold); }
+
 /* Leave the map open for comparing tracks before committing to one. */
 .hud.touch .bar:has([data-action="switch-track"].chosen) :is(.acts, .more-actions, .tabs, .luck) { display: none; }
 
@@ -551,7 +558,7 @@ button.waiting { width: 100%; background: none; border-color: transparent; } .wa
 @media (max-height: 720px) and (min-width: 561px) and (max-width: 1100px) and (orientation: landscape), (horizontal-viewport-segments: 2) {
   .bar { display: grid; gap: 6px 8px; grid-template: 'whose luck' auto 'tabs tabs' auto 'hint hint' auto 'acts acts' minmax(0, 1fr) 'row row' auto / 1fr auto; } .bar > .waiting { grid-area: 1 / 1 / -1 / -1; }
   .bar-top { display: contents; } .whose { grid-area: whose; } .luck { grid-area: luck; } .tabs { grid-area: tabs; } .hint { grid-area: hint; } .acts { grid-area: acts; max-height: none; align-content: start; margin: 0; }
-  .more-actions { bottom: 64px; }
+  .more-actions { grid-area: acts; bottom: 2px; right: 2px; }
   .bar-top > .row { grid-area: row; margin: 0; flex-wrap: wrap; } .bar-top .confirm { flex: 1 0 100% !important; } .bar-top > .row button { flex: 1; min-height: 52px; }
   .map-cursor:focus { bottom: auto; top: 0; right: 0; z-index: 1; }
   .prompt { left: auto; right: 8px; transform: none; width: calc(var(--side) - 16px); }
@@ -562,6 +569,9 @@ button.waiting { width: 100%; background: none; border-color: transparent; } .wa
   .hud { --dock: right; --side: min(320px, 44vw); }
   .dossier { right: calc(var(--side) + 8px); width: min(370px, calc(100vw - var(--side) - 16px)); }
   @media (max-width: 676px) {
+    .hero { min-width: 0; gap: 2px; padding: 3px; }
+    .hero .face { width: clamp(18px, 14vw - 61px, 30px); height: auto; aspect-ratio: 1; }
+    .hero .hp { padding-inline: 0; text-align: center; font-size: 10px; }
     .whose { gap: 6px; }
     .whose .face { width: 30px; height: 30px; }
     .react { min-width: 26px; }

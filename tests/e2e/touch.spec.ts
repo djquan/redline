@@ -4871,3 +4871,65 @@ for (const [width, height] of [[360, 640], [568, 320], [751, 390]] as const) {
     await expect(panel).toBeHidden();
   });
 }
+
+for (const [width, height] of [[360, 640], [568, 320], [751, 390]] as const) {
+  for (const inLane of [true, false]) {
+    test(`Train due previews a ${inLane ? 'way off the tracks' : 'rescue'} before spending an action at ${width}`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await open(page, 9, { lessons: false, reduceMotion: true });
+      await page.evaluate(fight => {
+        const key = 'redline.save.v1';
+        localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key)!), fights: { sandbox: fight } }));
+      }, trainDue(inLane));
+      const resume = async () => {
+        await page.reload();
+        await page.getByRole('button', { name: /Back to the fight/ }).tap();
+        await expect(page.locator('.whose')).toContainText('Brannoch');
+      };
+      await resume();
+      const name = inLane ? 'Brannoch' : 'Pip';
+      const warning = page.locator('.train-due'), panel = page.locator('.dossier');
+      const show = panel.locator('.track-plan', { hasText: name });
+      const target = page.locator('.party-rail .hero', { hasText: name });
+      const state = () => page.evaluate(() => {
+        const { e, line } = window.redline.battle!;
+        return { answers: line.answers.length, actions: e.get('brannoch').turn.actions };
+      });
+      const before = await state();
+      await expect(target).toHaveClass(/in-lane/);
+      await warning.tap();
+      await expect(panel).toContainText('On the tracks');
+      await expect(panel.locator('.wave')).toContainText(name);
+      await panel.getByRole('button', { name: 'Back to the fight' }).tap();
+      await expect(panel).toBeHidden();
+      await warning.tap();
+      await show.tap();
+      const confirm = page.locator('.bar .confirm');
+      await expect(confirm).toContainText(inLane ? /Step|Stride/ : 'Pull Clear');
+      await expect(page.locator('.bar .hint')).toContainText('marked square');
+      const marked = () => page.evaluate(() => window.redline.stage.world.getObjectByName('track-exit')?.visible);
+      expect(await marked()).toBe(true);
+      await expect(page.locator('.more-actions')).toBeHidden();
+      expect(await page.locator('.party-rail .hp').evaluateAll(items =>
+        items.every(el => el.scrollWidth <= el.clientWidth + 1 && el.getBoundingClientRect().right <= el.closest('button')!.getBoundingClientRect().right),
+      )).toBe(true);
+      await page.locator('.bar .row [data-back]').tap();
+      await expect(confirm).toHaveCount(0);
+      expect(await marked()).toBe(false);
+      expect(await state()).toEqual(before);
+      await warning.tap();
+      await show.tap();
+      expect(await state()).toEqual(before);
+      await confirm.tap();
+      await expect(target).not.toHaveClass(/in-lane/);
+      await expect.poll(state).toEqual({ answers: before.answers + 1, actions: before.actions - 1 });
+      expect(await marked()).toBe(false);
+      await resume();
+      await expect(target).not.toHaveClass(/in-lane/);
+      await warning.tap();
+      await expect(panel).toBeVisible();
+      await expect(panel.locator('.wave')).not.toContainText(name);
+      await expect(show).toHaveCount(0);
+    });
+  }
+}

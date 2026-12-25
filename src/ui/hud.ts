@@ -1,3 +1,4 @@
+import { trackMoves, type TrackMove } from '../rules/rescue';
 import { guardName } from '../game/lessons';
 import type { Pt } from '../rules/grid';
 import type { Action, Preview } from '../rules/actions';
@@ -21,7 +22,7 @@ function labelFor(player: Controller) {
 
 const budget = (cost: number, now: number) => `${cost} action${cost === 1 ? '' : 's'} · ${now - cost} left`;
 interface Tip { x: number; y: number; title: string; lines: string[]; warn?: string[] }
-interface TurnControls { hint: string | null; end: () => void; undo: (() => void) | null; delay: (() => void) | null; confirm: [label: string, go: (() => void) | null] | null; idle: (a: Action) => string | null }
+interface TurnControls { guided: boolean; previewTrack: (route: TrackMove) => void; hint: string | null; end: () => void; undo: (() => void) | null; delay: (() => void) | null; confirm: [label: string, go: (() => void) | null] | null; idle: (a: Action) => string | null }
 /** Kept clear under the action on small screens, because a preview will land there after the first tap. */
 const NOTE_ROOM = 84;
 const goalText = (e: Encounter): string | null => {
@@ -71,7 +72,8 @@ export class Hud {
   private readonly roundLabel = h('span', { class: 'round' });
   private readonly goal = h('p', { class: 'goal', hidden: true });
   private readonly incoming = h('button', { class: 'incoming', hidden: true, onclick: () => this.showArrivals() });
-  private readonly train = h('p', { class: 'train-due', hidden: true, role: 'status' });
+  private readonly train = h('button', { class: 'train-due', hidden: true, onclick: () => this.showTrack() });
+  private waysOut?: () => HTMLElement[];
   private readonly party = h('div', { class: 'party-rail' });
   private readonly logLines = h('div', { id: 'combat-log', role: 'log', 'aria-label': 'Combat log', tabIndex: 0 });
   private readonly logToggle = h('button', { class: 'log-toggle', 'aria-label': 'Combat log', 'aria-expanded': false, 'aria-controls': 'combat-log', onclick: () => this.expandLog(!this.logBox.classList.contains('open')) }, '⌄');
@@ -152,7 +154,11 @@ export class Hud {
     }
     const driver = e.express !== null && e.creatures.find((c) => has(c, 'conducts'));
     this.train.hidden = !driver;
-    if (driver) this.train.replaceChildren('Train due', h('span', { class: 'wide' }, ` on ${driver.name.replace(/^The /, 'the ')}’s turn`));
+    if (driver) {
+      const count = e.creatures.filter(x => x.side === 'party' && alive(x) && e.inLane(x)).length;
+      this.train.textContent = 'Train due' + (count ? ' · ' + count : '');
+      this.train.setAttribute('aria-label', `Train due on ${driver.name.replace(/^The /, 'the ')}’s turn. ${count} in danger. Show tracks`);
+    } else if (this.card.dataset.id === 'train') this.shut();
     this.incoming.hidden = !e.late.length;
     if (e.late.length) {
       const next = Math.min(...e.late.map(x => x.round));
@@ -186,6 +192,28 @@ export class Hud {
     const x = here.offsetLeft - this.line.scrollLeft;
     if (x < 0) this.line.scrollLeft = here.offsetLeft;
     else if (x + here.offsetWidth > this.line.clientWidth) this.line.scrollLeft += x + here.offsetWidth - this.line.clientWidth;
+  }
+
+  private showTrack() {
+    const e = this.e;
+    if (!e || e.express === null || (!this.card.hidden && this.card.dataset.id === 'train')) { this.shut(); return; }
+    const { caught } = e.trackAt(e.express);
+    const friends = caught.filter(x => x.side === 'party'), foes = caught.filter(x => x.side === 'foe');
+    const driver = e.creatures.find(x => has(x, 'conducts'))!;
+    this.card.dataset.id = 'train';
+    this.tip(null);
+    this.card.replaceChildren(
+      h('h2', {}, 'On the tracks'),
+      h('p', {}, `Get off the lit tracks before ${driver.name.replace(/^The /, 'the ')}’s next turn. Pillars won’t stop the train.`),
+      friends.length ? h('div', { class: 'wave' }, h('b', {}, 'In danger'),
+        friends.map(x => h('div', {}, this.faceOf('train', x), x.name))) : h('p', { class: 'traits' }, 'Your party is clear.'),
+      ...(this.waysOut?.() ?? []),
+      ...(foes.length ? [h('p', {}, 'Also in its path · ' + foes.map(x => x.name).join(', '))] : []),
+      h('button', { onclick: () => { this.shut(); this.train.focus(); } }, 'Back to the fight'),
+    );
+    this.card.hidden = false;
+    this.card.scrollTop = 0;
+    this.card.querySelector('button')?.focus({ preventScroll: true });
   }
 
   private showArrivals() {
@@ -348,9 +376,14 @@ export class Hud {
 
   actions(c: Creature, list: Action[], selected: Action | null, pick: (a: Action | null) => void, controls?: TurnControls) {
     this.hotkeys.clear();
+    delete this.waysOut;
+    if (this.card.dataset.id === 'train') this.shut();
     if (selected) { this.card.hidden = true; this.expandLog(false); }
     this.bar.style.minHeight = '';
     if (!controls) { this.bar.style.minHeight = this.tall = `${this.bar.offsetHeight}px`; this.bar.replaceChildren(h('p', { class: 'waiting' }, c.name)); return; }
+    this.waysOut = () => trackMoves(this.e!, c, list).map(move => h('button', {
+      class: 'track-plan', onclick: () => controls.previewTrack(move),
+    }, `Preview ${move.action.name} · ${move.who.name}`));
     list = list.filter(a => !a.id.startsWith('strike:') || !a.attack || !pairedCopy(a.attack, c.attacks));
     const aid = list.find(a => a.id === 'first-aid' && !a.blocked && !controls.idle(a));
     const rescue = list.find(a => a.id === 'pull-clear' && !a.blocked && !controls.idle(a));
@@ -414,7 +447,7 @@ export class Hud {
             }, label, tip && h('span', { class: 'cue', 'aria-hidden': 'true' }, tip === remedy || tip === aid || tip === parcel ? '+' : '!'));
           })),
           h('p', { class: 'hint' }, controls.hint ?? runHint ?? (greeting ? 'Skills → Speak your name ends the fight.' : signal ? 'Gear → Light signal. Both green wins.' : card ? 'Gear → Give the card to finish the ride.' : points ? 'Gear → Throw the switch to divert the train.' : rescue ? 'Move → Pull Clear gets a friend out of danger.' : remedy ? `Gear → ${remedy.name} heals you or a friend nearby.` : c.turn.actions ? this.touch ? 'Tap a square to move or a foe to strike' : 'Click to move or strike. G to aim with the keyboard.' : 'No actions left')),
-          h('div', { class: 'row' }, controls.confirm && h('button', { class: 'primary confirm',
+          h('div', { class: 'row' }, controls.confirm && h('button', { class: controls.guided ? 'primary confirm track-confirm' : 'primary confirm',
             ...(this.touch && selected && { 'aria-label': controls.confirm[0], 'aria-description': budget(selected.cost, c.turn.actions) }),
             disabled: !controls.confirm[1], onclick: controls.confirm[1] }, controls.confirm[0], h('kbd', {}, 'Enter')), selected && h('button', { 'data-back': true, onclick: () => pick(null) }, 'Cancel', h('kbd', {}, 'Esc')), !selected && controls.undo && h('button', { onclick: controls.undo }, 'Undo', h('kbd', {}, 'U')), !selected && controls.delay && h('button', { onclick: controls.delay }, 'Delay'), !selected && h('button', { class: 'end', disabled: performance.now() < this.settling, onclick: controls.end }, 'End turn', h('kbd', {}, 'E')))),
         h('div', { class: 'acts', onscroll: () => this.scrollCue() }, buttons), this.more);
@@ -424,7 +457,9 @@ export class Hud {
     };
     if (this.settling === Infinity) { this.settling = performance.now() + 450; setTimeout(() => { const end = this.bar.querySelector<HTMLButtonElement>('.end'); if (end) end.disabled = performance.now() < this.settling; }, 460); }
     draw();
-    this.hotkeys.set('e', controls.end); if (controls.undo) this.hotkeys.set('u', controls.undo); this.hotkeys.set('escape', () => pick(null));
+    if (controls.guided) this.hotkeys.clear();
+    else this.hotkeys.set('e', controls.end);
+    if (!controls.guided && controls.undo) this.hotkeys.set('u', controls.undo); this.hotkeys.set('escape', () => pick(null));
     if (controls.confirm?.[1]) this.hotkeys.set('enter', controls.confirm[1]);
     this.refresh();
   }

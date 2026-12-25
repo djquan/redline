@@ -42,3 +42,33 @@ export function pullClear(e: Encounter, c: Creature): Action | undefined {
     },
   };
 }
+
+export interface TrackMove { action: Action; who: Creature; to: Pt }
+
+/** Offer a way off the tracks using the same routes as the Move tab. */
+export function trackMoves(e: Encounter, c: Creature, actions: Action[]): TrackMove[] {
+  if (e.express === null) return [];
+  const ready = (id: string) => actions.find(a => a.id === id && !a.blocked);
+  if (!e.inLane(c)) {
+    const action = ready('pull-clear');
+    if (!action) return [];
+    const out: TrackMove[] = [];
+    for (const who of e.allies(c)) {
+      if (!e.inLane(who) || action.aim.kind !== 'creature' || action.aim.why(who)) continue;
+      const to = action.destination?.(who);
+      if (to) out.push({ action, who, to });
+    }
+    return out;
+  }
+  for (const id of ['step', 'stride']) {
+    const action = ready(id);
+    if (!action || action.aim.kind !== 'move') continue;
+    for (const { path } of action.aim.walks().values()) {
+      const to = path.at(-1)!;
+      if (e.inLane(c, to) || path.slice(1).some(p => e.burning(c, p))) continue;
+      if (!action.aim.safe && (e.slippery(path) || e.threats(c, path).length)) continue;
+      return [{ action, who: c, to }];
+    }
+  }
+  return [];
+}

@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest';
+import { trackMoves } from '../../src/rules/rescue';
 import { actionsFor } from '../../src/rules/actions';
 import { condition } from '../../src/rules/creature';
 import { act, arena, drive, foe, hero } from './harness';
@@ -53,4 +54,49 @@ test.each(['self', 'foe', 'held', 'prone helper', 'trapped helper', 'too far', '
   const before = structuredClone([a.pos, b.pos, guard.pos, a.turn.actions]);
   run(reason === 'self' ? a.id : reason === 'foe' ? guard.id : b.id);
   expect([a.pos, b.pos, guard.pos, a.turn.actions]).toEqual(before);
+});
+
+test('the platform warning offers legal rescues, then clears as soon as Pip is safe', () => {
+  const { e, a, b, run } = platform();
+  const report = () => trackMoves(e, a, actionsFor(e, a));
+  expect(report()).toEqual([]);
+  e.express = 5;
+  expect(report()).toMatchObject([{ action: { id: 'pull-clear' }, who: { id: b.id } }]);
+  const to = report()[0]!.to;
+  run();
+  expect(b.pos).toEqual(to);
+  expect(report()).toEqual([]);
+});
+
+test('a Step takes priority over a Stride and avoids a Reactive Strike', () => {
+  const { e, b, guard } = platform();
+  e.express = 6;
+  const actions = actionsFor(e, b), [exit] = trackMoves(e, b, actions);
+  expect(exit!.action.id).toBe('step');
+  expect(e.inLane(b, exit!.to)).toBe(false);
+  expect(b.turn.actions).toBe(3);
+  act(e, b, exit!.action.id, { point: exit!.to });
+  expect(b.turn.actions).toBe(2);
+  expect(guard.reaction).toBe(true);
+  expect(b.pos).toEqual(exit!.to);
+});
+
+test('when a Step is too short, only offer a Stride free of hazards and reactions', () => {
+  const c = hero('maren'), guard = foe('wight'), e = arena([[c, 9, 9], [guard, 10, 9]]);
+  const exits = () => trackMoves(e, c, actionsFor(e, c));
+  e.express = 8;
+  guard.feats.add('reactive-strike');
+  expect(exits()).toEqual([]);
+  guard.reaction = false;
+  const [first] = exits();
+  expect(first!.action.id).toBe('stride');
+  expect(e.inLane(c, first!.to)).toBe(false);
+  e.slicken([first!.to], 10, 'oil');
+  drive(e.ignite([first!.to]));
+  expect(exits()[0]!.to).not.toEqual(first!.to);
+  c.turn.actions = 0;
+  expect(exits()).toEqual([]);
+  c.turn.actions = 3;
+  drive(e.afflict(c, 'grabbed', 1, guard));
+  expect(exits()).toEqual([]);
 });

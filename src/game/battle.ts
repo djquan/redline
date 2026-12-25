@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { type Action, type ActionTarget, type Command, type Sortie, actionsFor, aimed, misaimed, sortie, strikeBlocked } from '../rules/actions';
+import type { TrackMove } from '../rules/rescue';
 import type { DamageType } from '../rules/core';
 import { type Creature, alive, canAct, condition, isHero } from '../rules/creature';
 import { crossfireBonus } from '../rules/crossfire';
@@ -507,7 +508,7 @@ export class Battle {
             }
           }
         }
-        stage.paint({ ...groups, danger: [...(groups.danger ?? []), ...alarm] });
+        stage.paint({ ...groups, danger: [...(groups.danger ?? []), ...alarm] }, guided?.to);
       };
 
       const splash = (a: Action, point: Pt) => {
@@ -539,17 +540,33 @@ export class Battle {
         }
         return idles.get(a.id)!;
       };
+      let guided: TrackMove | null = null;
       const confirm = (a: Action | null): [string, (() => void) | null] | null => {
+        if (guided) {
+          const { action, who, to } = guided;
+          return [action.name, () => commit(action, who === c ? { point: to } : { creatures: [who.id] })];
+        }
         if (a?.aim.kind === 'emanation') return [`Use ${a.name}`, () => commit(a)];
         if (a?.aim.kind !== 'creature' || a.aim.count < 2) return null;
         return chosen.length ? [`Cast at ${chosen.length} target${chosen.length > 1 ? 's' : ''}`, () => commit(a, { creatures: chosen })] : ['Pick a target', null];
       };
       const controls = () => hud.actions(c, actions, selected, select, {
-        hint: !selected ? null : selected.aim.kind === 'creature' ? (selected.aim.count > 1 ? `Pick up to ${selected.aim.count} targets, then confirm` : 'Pick a target') : selected.aim.kind === 'track' ? 'Pick the middle row of the new lane' : selected.aim.kind === 'oil' ? 'Pick oil within 15 feet' : selected.aim.kind === 'move' ? (!selected.blocked && routes(selected).aid.length ? 'Green squares give +3 Crossfire' : 'Pick a square') : selected.aim.kind === 'emanation' ? 'Everyone in the marked area' : 'Pick where to aim',
+        guided: !!guided,
+        previewTrack: move => {
+          const { action, who, to } = move;
+          select(action, move);
+          const point = who === c ? to : who.pos;
+          hover = { ...stage.screenOf(point), touch: hud.touch, unit: who === c ? null : who.id, named: who !== c, cell: point };
+          repaint();
+          hud.tip(null);
+          hud.measure();
+          stage.look({ x: (point.x + to.x) / 2, y: (point.y + to.y) / 2 });
+        },
+        hint: guided ? (guided.who === c ? 'Move off the tracks to the marked square' : `Pull ${guided.who.name} onto the marked square`) : !selected ? null : selected.aim.kind === 'creature' ? (selected.aim.count > 1 ? `Pick up to ${selected.aim.count} targets, then confirm` : 'Pick a target') : selected.aim.kind === 'track' ? 'Pick the middle row of the new lane' : selected.aim.kind === 'oil' ? 'Pick oil within 15 feet' : selected.aim.kind === 'move' ? (!selected.blocked && routes(selected).aid.length ? 'Green squares give +3 Crossfire' : 'Pick a square') : selected.aim.kind === 'emanation' ? 'Everyone in the marked area' : 'Pick where to aim',
         end: () => finish({ action: 'end' }), undo: this.undoTo !== null ? () => finish('undo') : null, delay: e.canDelay(c) ? () => finish({ action: 'delay' }) : null, confirm: confirm(selected), idle,
       });
 
-      const select = (a: Action | null) => {
+      const select = (a: Action | null, route: TrackMove | null = null) => {
         if (a && (a.blocked || idle(a))) return;
         if (a?.aim.kind === 'none') {
           const risks = a.provokes && hud.touch && armed !== a.id ? warn() : [];
@@ -558,7 +575,8 @@ export class Battle {
           hud.tip({ x: 0, y: 0, title: a.name, lines: [a.desc], warn: risks }); hud.offer(a.name, a.cost, c.turn.actions, () => commit(a), () => select(null));
           return;
         }
-        selected = a && selected?.id === a.id ? null : a;
+        guided = route;
+        selected = !route && a && selected?.id === a.id ? null : a;
         chosen = []; armed = null; hover = { ...hover, cell: null, unit: null, named: false };
         controls();
         repaint();
@@ -587,8 +605,9 @@ export class Battle {
       };
 
       hud.onPick = (x, at) => { if (selected?.aim.kind !== 'creature') return false; stage.onClick({ ...at, cell: null, unit: x.id, named: true }, 0); return true; };
-      stage.onHover = (p) => { hover = p; repaint(); };
+      stage.onHover = (p) => { if (!guided) { hover = p; repaint(); } };
       stage.onClick = (p, button) => {
+        if (guided) { select(null); return; }
         hover = p;
         if (button === 2) { select(null); return; }
         const meant: Meant = { over: unitAt(p), cell: p.cell };
