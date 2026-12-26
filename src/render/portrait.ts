@@ -1,8 +1,9 @@
 import * as THREE from 'three';
+import type { Stamps } from '../rules/stamps';
 import type { Look } from '../rules/look';
 import { Actor, type Wardrobe } from './actor';
 
-export type Shot = 'bust' | 'full' | { finds: readonly string[]; back: boolean };
+export type Shot = 'bust' | 'full' | { finds: readonly string[]; stamps?: Stamps; back: boolean };
 
 let studio: { renderer: THREE.WebGLRenderer; scene: THREE.Scene; camera: THREE.PerspectiveCamera } | undefined;
 function open() {
@@ -32,7 +33,7 @@ export function portrait(look: Look, gear: Wardrobe = {}, shot: Shot = 'bust'): 
       const { renderer, scene, camera } = open(), actor = await Actor.create(look, gear);
       try {
         const outfit = typeof shot === 'object' ? shot : undefined;
-        if (outfit) actor.dress(outfit.finds);
+        if (outfit) actor.dress(outfit.finds, outfit.stamps);
         scene.add(actor.root);
         actor.face(outfit?.back ? -0.38 : 0.45, outfit?.back ? -1 : 1, true);
         actor.tick(0.4, !!outfit);

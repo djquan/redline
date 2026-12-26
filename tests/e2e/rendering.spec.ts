@@ -1051,3 +1051,52 @@ test('live cables keep a steady bolt on every hazard in three draws with reduced
   }, SCENES.metro!);
   expect(result).toEqual({ count: 5, calls: 3, steady: true, clear: true });
 });
+
+test('the cab press lines up with every shared find and leaves a single print on the wearer', async ({ page }) => {
+  const { FINDS } = await import('../../src/rules/boons');
+  const { STAMPS } = await import('../../src/rules/stamps');
+  const { SCENES } = await import('../../src/world/scenes');
+  const { PREMADES } = await import('../../src/rules/premades');
+  await open(page, 7, { reduceMotion: true });
+  const result = await page.evaluate(async ({ scene, look, finds, stamps }) => {
+    const { stage } = window.redline;
+    await stage.load(scene, 'day');
+    const at = { x: 9, y: 6 };
+    stage.look(at, true);
+    await stage.addFigure('model', look, at, { x: 8, y: 5 });
+    const actor = stage.units.get('model')!.actor;
+    const frame = () => new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done())));
+    await frame();
+    const memory = stage.renderer.info.memory, base = { ...memory };
+    const issues: string[] = [];
+    for (const [index, id] of finds.entries()) {
+      const stamp = stamps[index % stamps.length]!;
+      stage.stampPress(id, true, stamp, false);
+      stage.dress('model', [id], { [id]: stamp });
+      await frame();
+      const bed = stage.world.getObjectByName('glove-box');
+      const die = bed?.getObjectByName('press-die');
+      const print = bed?.getObjectByName('in-press-' + id)?.getObjectByName('ink-' + stamp);
+      if (!bed || !die || !print?.visible) issues.push(id + ': missing print');
+      else {
+        const contact = bed.worldToLocal(print.getWorldPosition(print.position.clone()));
+        if (Math.abs(contact.x - die.position.x) > 0.0001 || Math.abs(contact.x) > 1.16 ||
+          Math.abs(contact.y) > 0.86 || contact.z < 0) issues.push(id + ': missed die');
+      }
+      const marks = actor.root.getObjectsByProperty('name', 'ink-' + stamp);
+      if (marks.length !== 1 || marks[0]?.parent?.name !== 'worn-' + id) issues.push(id + ': worn print');
+      stage.dress('model', [id]);
+      if (actor.root.getObjectByName('ink-' + stamp)) issues.push(id + ': old print');
+      stage.stampPress(id, false, undefined, false);
+      stage.dress('model', []);
+    }
+    await frame();
+    return { issues, geometry: memory.geometries - base.geometries, textures: memory.textures - base.textures };
+  }, {
+    scene: SCENES.metro!, look: PREMADES[0]!.look, finds: FINDS.filter(id => id !== 'boots'),
+    stamps: Object.keys(STAMPS) as (keyof typeof STAMPS)[],
+  });
+  expect(result.issues).toEqual([]);
+  expect(result.geometry).toBeLessThanOrEqual(0);
+  expect(result.textures).toBeLessThanOrEqual(0);
+});

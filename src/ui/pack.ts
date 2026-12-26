@@ -1,4 +1,4 @@
-import { STAMPS, stampText } from '../rules/stamps';
+import type { Stamp } from '../rules/stamps';
 import { activeSets, setOf } from '../rules/sets';
 import { BOONS } from '../rules/boons';
 import type { Hands } from '../rules/character';
@@ -11,7 +11,7 @@ import { face, h, signed } from './dom';
 import { wardrobeOf } from '../render/actor';
 import { portraitOf, sheet } from './sheet';
 import { outfit } from './outfit';
-import { compare } from './replacements';
+import { compare, stampLine } from './replacements';
 import { miloPaper } from '../render/milo';
 import { findArt } from './findArt';
 
@@ -31,8 +31,9 @@ export function pack(w: World, close: () => void, save: (() => void) | null) {
   let view: typeof views[number] = 'All';
   const info = (title: string, text: string) => h('div', { class: 'pack-info' }, h('b', {}, title), h('p', {}, text));
   const papers = new Map<string, HTMLCanvasElement>();
-  function souvenir(item: ReturnType<typeof storyItems>[number]) {
+  function souvenir(item: ReturnType<typeof storyItems>[number] & { stamp?: Stamp }) {
     const entry = info(item.name, item.text);
+    if (item.stamp) entry.append(stampLine(item.stamp));
     if (item.icon === 'paw' || item.icon === 'portrait') {
       const paper = papers.get(item.icon) ?? miloPaper(item.icon, w.you);
       paper.setAttribute('aria-hidden', 'true');
@@ -75,7 +76,7 @@ export function pack(w: World, close: () => void, save: (() => void) | null) {
         const action = mine ? 'Stow' : full ? 'Compare' : reason || (holder ? 'Transfer' : 'Equip');
         return h('article', { class: 'pack-item', 'data-find': id, 'data-tier': quality(id) }, findArt(id),
           h('div', {}, h('small', {}, `${quality(id)} · ${scene ? SCENES[scene]!.name : source}`), h('h3', {}, item.name), h('p', {}, item.text),
-            stamp && h('p', { class: 'pack-stamp' }, h('b', {}, STAMPS[stamp].name), ' ', STAMPS[stamp].text),
+            stamp && stampLine(stamp),
             set && h('p', { class: partner && !reason ? 'set-effect' : 'set-name' },
               set.name, partner && !reason && (mine ? worn.includes(id) : !sets.includes(set)) ? ' + ' + BOONS[partner]!.name : ' · 2 pieces', ' · ', set.text),
             breaksSet && h('p', { class: 'set-loss' }, giver.hero.name, ' loses ', set.name, mine ? ' if stowed.' : ' on transfer.'),
@@ -114,14 +115,14 @@ export function pack(w: World, close: () => void, save: (() => void) | null) {
     const equipped = [...fixed, ...worn].map(id => {
       const stamp = stamps[id];
       const { name, text } = BOONS[id]!;
-      return souvenir({ icon: id, name, text: text + (stamp ? ' ' + stampText(stamp) : '') });
+      return souvenir({ icon: id, name, text, stamp });
     });
     const bonuses = () => sets.map(set => h('p', { class: 'set-effect' }, h('b', {}, set.name, ' active'), ' · ', set.text));
     const turn = h('button', { class: 'turn-outfit', onclick: () => { back = !back; pose(); } });
     function pose() {
       const label = back ? 'Face forward' : 'Turn around';
       turn.setAttribute('aria-label', label + ' · ' + b.name);
-      turn.replaceChildren(face(b.look, wardrobeOf(c), { finds: [...fixed, ...worn], back }, b.name),
+      turn.replaceChildren(face(b.look, wardrobeOf(c), { finds: [...fixed, ...worn], stamps, back }, b.name),
         h('span', {}, label));
     }
     pose();

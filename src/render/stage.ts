@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import type { Stamp, Stamps } from '../rules/stamps';
+import { brassPress } from './press';
 import type { Attack, Creature } from '../rules/creature';
 import type { Degree } from '../rules/core';
 import { bladeTrail, readyShot } from './stunts';
@@ -120,7 +122,7 @@ export class Stage {
   readonly units = new Map<string, Unit>();
   // Record fittings before loading the models. A companion can enter the
   // same scene first as a visitor, and later as a member of the party.
-  private readonly outfits = new Map<string, readonly string[]>();
+  private readonly outfits = new Map<string, { finds: readonly string[]; stamps?: Stamps }>();
   private readonly arriving = new Map<string, symbol>();
   onHover: (p: Aimed) => void = () => {};
   onClick: (p: Aimed, button: number) => void = () => {};
@@ -507,10 +509,10 @@ export class Stage {
 
   // ---- units ----
 
-  dress(id: string, finds: readonly string[]) {
-    if (finds.length) this.outfits.set(id, finds);
+  dress(id: string, finds: readonly string[], stamps?: Stamps) {
+    if (finds.length) this.outfits.set(id, { finds, stamps });
     else this.outfits.delete(id);
-    this.units.get(id)?.actor.dress(finds);
+    this.units.get(id)?.actor.dress(finds, stamps);
   }
 
   async addUnit(c: Body, wardrobe = wardrobeOf(c)) {
@@ -521,7 +523,8 @@ export class Stage {
     const actor = await Actor.create(c.look, wardrobe, space === 2);
     if (this.arriving.get(c.id) !== mine) { actor.dispose(); return; }
     this.removeUnit(c.id);
-    actor.dress(this.outfits.get(c.id) ?? []);
+    const outfit = this.outfits.get(c.id);
+    if (outfit) actor.dress(outfit.finds, outfit.stamps);
     actor.root.position.copy(cellCenter(c.pos, 0, space));
     const color = c.guest ? '#9be08a' : c.side === 'party' ? '#7fd6ff' : '#ff5b55';
     const ring = new THREE.Mesh(new THREE.RingGeometry(0.74 * space, 0.86 * space, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.55, depthWrite: false }));
@@ -622,6 +625,16 @@ export class Stage {
     if (!this.windows) return;
     this.windows = null;
     await this.transition(animate, 1.48, cutPower(this.set, this.flicker));
+  }
+
+  stampPress(id: string, visible: boolean, stamp: Stamp | undefined, animate: boolean) {
+    // Replaying a cancelled choice must not dismiss a later item in the press.
+    if (!visible && this.closeup?.group.userData.item !== id) return;
+    this.dismissCloseup();
+    if (visible) {
+      this.closeup = brassPress(id, stamp, animate);
+      if (this.closeup) this.set.add(this.closeup.group);
+    }
   }
 
   private dismissCloseup() {

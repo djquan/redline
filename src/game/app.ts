@@ -398,10 +398,10 @@ export class App {
     const assigned = Object.values(w.tale.equipped ?? {});
     for (const build of [w.you, ...w.mates.map(buildOf)]) {
       const { id } = build;
-      const worn = assigned.includes(id) ? gear(w.tale, w.grown(build)).worn : [];
+      const { worn, stamps } = assigned.includes(id) ? gear(w.tale, w.grown(build)) : { worn: [], stamps: undefined };
       const finds = [...(w.tale.finds[id] ?? []), ...worn];
       const showing = this.onDisplay.get(id);
-      this.stage.dress(id, showing ? finds.filter(find => find !== showing) : finds);
+      this.stage.dress(id, showing ? finds.filter(find => find !== showing) : finds, stamps);
     }
   }
 
@@ -817,7 +817,10 @@ export class App {
   private storyObject(item: StoryObject, visible: boolean, animate = true) {
     const w = this.world!;
     if (isCampDetail(item)) this.stage.campDetail(item, visible, w.you.name);
-    else if (item === 'milo-paw' || item === 'milo-portrait') {
+    else if (item.startsWith('stamp-press:')) {
+      const id = item.slice('stamp-press:'.length);
+      this.stage.stampPress(id, visible, w.tale.pack?.find(f => f.id === id)?.stamp, animate);
+    } else if (item === 'milo-paw' || item === 'milo-portrait') {
       this.stage.miloReward(item === 'milo-paw' ? 'paw' : 'portrait', visible, w.you, animate);
     } else if (item === 'thornwood-spoils' || item === 'fare-spoils') {
       const source = item === 'thornwood-spoils' ? 'Thornwood chest' : 'Crypt chest';

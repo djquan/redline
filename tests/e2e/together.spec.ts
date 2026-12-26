@@ -63,19 +63,25 @@ test('a friend sees the host move stamped gear while their pack is open and afte
     await pack.getByRole('button', { name: 'Maren Holt' }).click();
     await host.locator('.open-pack').click();
     await host.locator('.pack').getByRole('button', { name: 'Maren Holt' }).click();
+    const ink = () => friend.evaluate(() => [...window.redline.stage.units].filter(([, unit]) =>
+      unit.actor.root.getObjectByName('worn-lantern')?.getObjectByName('ink-dawn')?.visible).map(([id]) => id));
+    expect(await ink()).toEqual(['you']);
     expect(await worn(friend)).toEqual(['maren/badge/chest', 'you/lantern/chest']);
     await host.getByRole('button', { name: 'Transfer Track Lantern' }).click();
     const moved = ['maren/badge/chest', 'maren/lantern/chest'];
     expect(await worn(host)).toEqual(moved);
     await expect.poll(() => worn(friend)).toEqual(moved);
+    await expect.poll(ink).toEqual(['maren']);
     await expect(item).toContainText('Equipped · Maren Holt', { timeout: 12_000 });
     await expect(pack.locator('.pack-items > .set-effect')).toContainText('Night Watch active');
     await expect(pack.locator('.pack-profile')).toContainText('First train');
+    await expect(pack.locator('.pack-profile canvas[data-stamp=dawn]')).toBeVisible();
     await host.locator('.pack [data-back]').click();
     await expect(vote).toContainText('Bob would do this');
     await friend.reload();
     await pages(friend, asked(friend));
     await friend.locator('.open-pack').click();
+    await expect.poll(ink).toEqual(['maren']);
     await expect(item).toContainText('Equipped · Maren Holt');
     expect(await worn(friend)).toEqual(moved);
     expect(await friend.evaluate(() => JSON.parse(localStorage.getItem('redline.save.v1')!).tale)).toBeNull();

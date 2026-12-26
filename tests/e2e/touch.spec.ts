@@ -6639,7 +6639,7 @@ test('return a worn find, read its owner’s note and use the reward at the stam
   await page.setViewportSize({ width: 412, height: 570 });
   await openStory(page, 'siding', tale(['maren', 'pip'], w => {
     w.tale.pack = [{ id: 'token', source: 'Crypt chest', stamp: 'porter' }, { id: 'vest', source: 'Battle' }];
-    w.tale.equipped = { token: 'maren' };
+    w.tale.equipped = { token: 'maren', vest: 'you' };
     w.earn(1);
   }));
   await reach(page, '.marker:has-text("horseless")');
@@ -6647,6 +6647,7 @@ test('return a worn find, read its owner’s note and use the reward at the stam
   await reach(page, '[data-choice=lost]');
   await expect(page.locator('[data-choice=token]')).toContainText('Worn by Maren');
   await expect(page.locator('[data-choice=token]')).toContainText('16 silver');
+  await expect(page.locator('[data-choice=token] canvas[data-stamp=porter]')).toBeVisible();
   await reach(page, '[data-choice=token]');
   await expect(page.locator('.dialogue')).toContainText('leaves the party for good');
   await reach(page, '[data-choice=back]');
@@ -6660,18 +6661,34 @@ test('return a worn find, read its owner’s note and use the reward at the stam
   await reach(page, '[data-choice=press]');
   await expect(page.locator('[data-choice=token]')).toHaveCount(0);
   await reach(page, '[data-choice=vest]');
+  const press = () => page.evaluate(() => {
+    const { stage } = window.redline;
+    const item = stage.world.getObjectByName('in-press-vest');
+    return {
+      open: !!stage.world.getObjectByName('glove-box'),
+      item: !!item,
+      printed: !!item?.getObjectByName('ink-sprint')?.visible,
+      wearing: !!stage.units.get('you')?.actor.root.getObjectByName('worn-vest')?.getObjectByName('ink-sprint'),
+    };
+  });
   await expect(page.locator('.dialogue')).toContainText('17 silver');
+  await expect(page.locator('[data-choice=sprint] canvas[data-stamp=sprint]')).toBeVisible();
+  await expect.poll(press).toEqual({ open: true, item: true, printed: false, wearing: false });
   await reach(page, '[data-choice=back]');
+  await expect.poll(press).toMatchObject({ open: false, item: false });
   await reach(page, '[data-choice=press]');
   await reach(page, '[data-choice=vest]');
   await page.reload();
   await page.getByRole('button', { name: /^Continue/ }).tap();
   await reach(page, '[data-choice=sprint]');
   await expect(page.locator('.dialogue')).toContainText('Late transfer');
+  await expect.poll(press).toEqual({ open: true, item: true, printed: true, wearing: true });
   await page.reload();
   await page.getByRole('button', { name: /^Continue/ }).tap();
   await expect(page.locator('.dialogue')).toContainText('Late transfer');
+  await expect.poll(press).toEqual({ open: true, item: true, printed: true, wearing: true });
   await page.locator('.dialogue .next').tap();
+  await expect.poll(press).toMatchObject({ open: false, item: false, wearing: true });
   await expect(page.locator('[data-choice=meter]')).toBeVisible();
   await expect(page.locator('[data-choice=lost], [data-choice=press]')).toHaveCount(0);
   const t = (await saved(page)).tale;
@@ -6680,6 +6697,7 @@ test('return a worn find, read its owner’s note and use the reward at the stam
   expect(t.equipped?.token).toBeUndefined();
   expect(t.deeds.filter(line => line.includes('Lucky Token'))).toHaveLength(1);
   await page.locator('.open-pack').tap();
+  await expect(page.locator('[data-find=vest] canvas[data-stamp=sprint]')).toBeVisible();
   await expect(page.locator('[data-find=vest] .pack-stamp')).toContainText('+5 feet of Speed');
   await page.locator('.pack').getByRole('button', { name: 'Story', exact: true }).tap();
   await expect(page.locator('.story-items')).toContainText('Receipt · Lucky Token');
@@ -6738,11 +6756,15 @@ test('the Warden’s flasks count alongside a First aid stamp moved just before 
   const counts = () => page.evaluate(() => ['you', 'maren'].map(id => window.redline.battle!.e.get(id).items['healing-potion']));
   expect(await counts()).toEqual([3, 2]);
   expect(await worn(page)).toEqual(['you/vest/chest']);
+  expect(await page.evaluate(() => window.redline.stage.units.get('you')!.actor.root
+    .getObjectByName('worn-vest')?.getObjectByName('ink-aid')?.visible)).toBe(true);
   await page.reload();
   await page.getByRole('button', { name: /^Continue/ }).tap();
   await reach(page, '.end:visible');
   expect(await counts()).toEqual([3, 2]);
   expect(await worn(page)).toEqual(['you/vest/chest']);
+  expect(await page.evaluate(() => window.redline.stage.units.get('you')!.actor.root
+    .getObjectByName('worn-vest')?.getObjectByName('ink-aid')?.visible)).toBe(true);
 });
 
 test('compare a transfer into full slots, keep both loadouts or swap once and remember the set', async ({ page }) => {
@@ -6756,6 +6778,8 @@ test('compare a transfer into full slots, keep both loadouts or swap once and re
   const tap = async (name: string) => pack.getByRole('button', { name, exact: true }).tap();
   await page.locator('.open-pack').tap();
   await tap('Compare Track Lantern');
+  await expect(pack.locator('.compare canvas[data-stamp=dawn]')).toBeVisible();
+  await expect(pack.locator('[data-stow=vest] canvas[data-stamp=porter]')).toBeVisible();
   await expect(pack.locator('.from-holder')).toContainText('Maren Holt gives up Track Lantern');
   await expect(pack.locator('.from-holder')).toContainText('Lose Night Watch · +1 Armor Class.');
   await expect(pack.locator('[data-stow=vest]')).toContainText('Gain Night Watch');

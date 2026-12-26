@@ -1,3 +1,4 @@
+import { impression } from '../render/ink';
 import type { Creature } from '../rules/creature';
 import { type Rng, degreeOf, rollDie } from '../rules/core';
 import { odds } from '../rules/actions';
@@ -17,7 +18,7 @@ export function choice(c: Choice, party: Creature[], go: () => void, cost = ''):
     'data-choice': c.id, 'aria-label': [c.text, c.why].filter(Boolean).join(' · '),
     class: c.why ? 'fare-coin suggested' : 'fare-coin', onclick: go,
   }, h('b', {}, String(c.coin)), c.why && h('em', {}, c.why));
-  return h('button', { 'data-choice': c.id, class: c.tone ?? '', onclick: go }, marks && h('em', {}, marks), h('span', {}, c.text));
+  return h('button', { 'data-choice': c.id, class: c.tone ?? '', onclick: go }, marks && h('em', {}, c.stamp && impression(c.stamp), marks), h('span', {}, c.text));
 }
 
 /** How a roll went, with the arithmetic. */

@@ -1,3 +1,4 @@
+import type { Stamp } from '../rules/stamps';
 import type { CampDetail } from '../world/camp';
 import type { Spoils } from './pack';
 import type { Fare } from '../rules/meter';
@@ -23,7 +24,7 @@ export type Cut = { line: number; at: Pt; wide: number; reveal?: StoryObject }
   | { shots: readonly (StreetShot | null)[] }
   | { keepsakes: readonly Mate[]; pending: readonly Mate[] };
 export type StoryObject = CampDetail | 'check-pockets' | 'kettle-patrons' | 'feed-tern' | 'watch-tally' | 'wardens-pay' | 'borrowed-purse' | 'lift-cloth' | 'hob-card' | 'card-back'
-  | 'wet-trail' | 'window-one' | 'watch-train'
+  | `stamp-press:${string}` | 'wet-trail' | 'window-one' | 'watch-train'
   | 'loose-stone' | 'watch-whistle' | 'coyle-whistle' | 'by-crate' | 'fizzwick-surrenders' | 'fallen-fizzwick'
   | 'thornwood-spoils' | 'fare-spoils' | 'volunteer-list' | 'tag-jingle' | 'give-paw' | 'milo-kit' | 'bench-paw' | 'milo-paw' | 'milo-portrait'
   | 'return-letter' | 'cart-seat' | 'tap-letter' | 'chess-letter' | 'five-legs' | 'brass-knight' | 'four-hole-button' | 'posted-letter'
@@ -33,7 +34,7 @@ export interface Speaker { name: string; look?: Look }
 export interface Prompt extends Speaker { meter?: Fare; acting?: ActingShot }
 /** `flirt` and `blood` are marked on screen, so nobody starts a romance or a killing by accident. */
 export type Tone = 'flirt' | 'blood';
-export interface Choice { id: string; text: string; coin?: number; check?: { skill: Skill; dc: number; by?: string }; tone?: Tone; /** Why this one is on offer at all, such as your background or a friend. */ why?: string }
+export interface Choice { id: string; text: string; stamp?: Stamp; coin?: number; check?: { skill: Skill; dc: number; by?: string }; tone?: Tone; /** Why this one is on offer at all, such as your background or a friend. */ why?: string }
 /** `passed` is set only when the choice called for a roll. */
 export interface Chosen { id: string; passed?: boolean; by?: Creature }
 /** How a won fight went. `falls` counts the times the party lost first, `fallen` names everyone with a name who died, on either side, and `living` counts everyone who died and was alive to begin with, not counting beasts. */

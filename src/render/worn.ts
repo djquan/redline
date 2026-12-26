@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import type { Stamps } from '../rules/stamps';
+import { inkFind } from './ink';
 import { release } from './assets';
 import { handle, safetyVest, token } from './keepsakes';
 import { swatch } from './wardrobe';
@@ -148,14 +150,37 @@ const baggage = [
   ['front-key', () => bellStreetKey(true)], ['back-stair-key', () => bellStreetKey(false)], ['reins', mayBell],
 ] as const;
 
+/** The glove box takes the actual piece off its wearer for inspection.
+ * A paired item needs only the half which takes the ink. */
+export function looseFind(id: string) {
+  const carried = [...fasteners, ...baggage].find(([key]) => key === id);
+  if (carried) return carried[1]();
+  switch (id) {
+    case 'coat': return turnstileCoat(false);
+    case 'vest': return safetyVest();
+    case 'dash': return rushHour().collar;
+    case 'shoulder': return guide();
+    case 'blindspot': return mirror();
+    case 'overhead': return overhead();
+    case 'spark': return liveWire();
+    case 'gloves': return glove(false);
+    case 'maul': return railSpike(false);
+    case 'umbrella': return umbrella();
+    case 'deadman': return handle();
+  }
+}
+
 /** Only worn gear is attached. It stays on the rig through weapon swaps,
  * movement, knockdowns and dialogue, without touching either hand slot. */
-export function fitFinds(root: THREE.Object3D, ids: readonly string[], shirt: string) {
+export function fitFinds(root: THREE.Object3D, ids: readonly string[], shirt: string, stamps?: Stamps) {
   const parts: THREE.Object3D[] = [], covered: THREE.Object3D[] = [];
   const has = (id: string) => ids.includes(id);
   const scarf = has('dash') ? rushHour() : undefined;
   const wear = (id: string, piece: THREE.Group, bone = 'chest') => {
     piece.name = 'worn-' + id;
+    const stamp = stamps?.[id];
+    // The coat and gloves have matching parts on more than one bone.
+    if (stamp && !parts.some(part => part.name === piece.name)) inkFind(piece, id, stamp);
     // Pins and cuffs already fall inside the wearer's shadow.
     if (bone !== 'chest' || !['coat', 'vest', 'umbrella', 'maul', 'quilt', 'mail-tube'].includes(id)) {
       for (const child of piece.children) child.castShadow = false;

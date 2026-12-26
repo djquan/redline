@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { Stamps } from '../rules/stamps';
 import type { Attack, Creature } from '../rules/creature';
 import type { Look } from '../rules/look';
 import type { Bystander } from '../story/director';
@@ -130,12 +131,12 @@ export class Actor {
     return a;
   }
 
-  dress(ids: readonly string[]) {
-    const key = ids.join(',');
+  dress(ids: readonly string[], stamps?: Stamps) {
+    const key = ids.map(id => stamps?.[id] ? id + ':' + stamps[id] : id).join(',');
     if (!this.mixer || key === this.worn) return;
     this.finds?.dispose();
     this.worn = key;
-    this.finds = key ? fitFinds(this.root, ids, this.look.cloth) : undefined;
+    this.finds = key ? fitFinds(this.root, ids, this.look.cloth, stamps) : undefined;
   }
 
   async equip(gear: Wardrobe) {

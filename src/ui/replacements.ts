@@ -1,7 +1,8 @@
 import { BOONS } from '../rules/boons';
 import type { Build } from '../rules/character';
 import type { Creature } from '../rules/creature';
-import { stampText } from '../rules/stamps';
+import { impression } from '../render/ink';
+import { STAMPS, type Stamp } from '../rules/stamps';
 import { type Find, gear, replacements, supplies } from '../story/pack';
 import type { Tale } from '../story/world';
 import { h } from './dom';
@@ -28,10 +29,15 @@ export function changes(t: Tale, hero: Build, equipped: Record<string, string>) 
   return parts.length ? h('div', { class: 'gear-changes' }, parts) : null;
 }
 
+export function stampLine(stamp: Stamp) {
+  const { name, text } = STAMPS[stamp];
+  return h('p', { class: 'pack-stamp' }, h('b', {}, impression(stamp), name), ' · ', text);
+}
+
 export function piece(item: Find) {
   const { name, text } = BOONS[item.id]!;
   return h('div', { class: 'souvenir' }, findArt(item.id), h('div', {}, h('h3', {}, name), h('p', {}, text),
-    item.stamp && h('p', { class: 'note' }, stampText(item.stamp))));
+    item.stamp && stampLine(item.stamp)));
 }
 
 export function compare(t: Tale, hero: Build, item: Find, holder: Build | undefined, commit: (wear: Record<string, string>, stowed: string) => void, cancel: () => void) {

@@ -27,7 +27,7 @@ function label(w: World, item: Find) {
 /** Keep the item IDs in the choices even if the player changes outfits while the cab is open. */
 async function handIn(d: Director, w: World, night: number, items: Find[]) {
   const pick = await d.choose(null, 'One return per night. The meter offers a reward for each lost item. Pick one to see the details.', [
-    ...items.map(f => ({ id: f.id, text: BOONS[f.id]!.name + ' · ' + returnValue(f) + ' silver', why: label(w, f) })),
+    ...items.map(f => ({ id: f.id, text: BOONS[f.id]!.name + ' · ' + returnValue(f) + ' silver', why: label(w, f), stamp: f.stamp })),
     { id: 'back', text: 'Keep everything.' },
   ]);
   const item = items.find(f => f.id === pick.id);
@@ -35,7 +35,7 @@ async function handIn(d: Director, w: World, night: number, items: Find[]) {
   const { id, stamp } = item, { name, text } = BOONS[id]!, value = returnValue(item);
   const reply = await d.choose(null, `${name}. ${text}${stamp ? ' ' + stampText(stamp) : ''} If you return it, it leaves the party for good, even if someone’s wearing it.`, [
     { id: 'back', text: 'Keep it.' },
-    { id: 'return', text: `Return ${name} for ${value} silver.`, why: label(w, item) },
+    { id: 'return', text: `Return ${name} for ${value} silver.`, why: label(w, item), stamp: item.stamp },
   ]);
   if (reply.id !== 'return') return;
   delete w.tale.equipped?.[id];
@@ -55,17 +55,21 @@ async function press(d: Director, w: World, night: number, items: Find[]) {
   const item = items.find(f => f.id === pick.id);
   if (!item) return;
   const name = BOONS[item.id]!.name, inks = PRESSES[night]!;
+  const press = `stamp-press:${item.id}` as const;
+  await d.showObject(press, true);
   const choice = await d.choose(null, `${name}. A stamp adds a permanent bonus for whoever wears it. You have ${w.tale.silver} silver.`, [
     { id: 'back', text: 'Keep the silver.' },
-    ...inks.map(id => ({ id, text: STAMPS[id].text, why: STAMPS[id].name + ' · ' + FEE + ' silver' })),
+    ...inks.map(id => ({ id, stamp: id, text: STAMPS[id].text, why: STAMPS[id].name + ' · ' + FEE + ' silver' })),
   ]);
   const stamp = inks.find(id => id === choice.id);
-  if (!stamp) return;
+  if (!stamp) { await d.showObject(press, false); return; }
   item.stamp = stamp;
   w.flag('taxi-press-' + night);
   w.earn(-FEE);
   w.did(`The taxi stamped ${name}. ${stampText(stamp)}`);
+  await d.showObject(press, true);
   await d.say(null, `Clack. A thumbprint of orange ink dries on ${name}. ${stampText(stamp)}`);
+  await d.showObject(press, false);
 }
 
 export async function taxi(d: Director, w: World, night: 0 | 1 | 2) {

@@ -1013,8 +1013,9 @@ dialog.import .row, dialog.graphics-recovery .row { margin-top: 12px; flex-wrap:
 .pack-item[data-tier=Rare] { border-left-color: var(--gold); }
 .pack-item[data-tier=Rare] small, .pack-status { color: #ffdb95; }
 .pack-item h3 { margin: 3px 0; }
-.pack-item .pack-stamp { margin: 6px 0; color: #eed9c3; }
-.pack-item .pack-stamp b { display: inline-block; color: #ffb285; border: 1px dashed #eb9668; border-radius: 3px; padding: 2px 5px; margin-right: 3px; letter-spacing: .03em; }
+canvas[data-stamp] { width: 21px; height: 21px; margin-right: 5px; vertical-align: middle; }
+.pack-stamp { margin: 6px 0; color: #eed9c3; }
+.pack-stamp b { display: inline-block; color: #ffb285; border: 1px dashed #eb9668; border-radius: 3px; padding: 2px 5px; margin-right: 3px; letter-spacing: .03em; }
 .pack-item > div { flex: 1; min-width: 0; }
 .pack-item .find-art { width: 38px; height: 38px; align-self: start; padding: 3px; }
 @media (max-width: 480px) { .pack-item .find-art { width: 32px; height: 32px; } }
@@ -1033,7 +1034,7 @@ dialog.import .row, dialog.graphics-recovery .row { margin-top: 12px; flex-wrap:
 .pack .gear-changes .loss, .pack-item .set-loss { color: #ffb296; }
 .souvenir { display: flex; align-items: start; gap: 12px; border-top: 1px solid var(--edge); padding: 10px 0; }
 .souvenir .pack-info { margin: 0; padding: 0; border: 0; min-width: 0; }
-.souvenir canvas { display: block; margin: 12px auto 5px; width: min(100%, 300px); height: auto; box-shadow: 0 3px 7px #09091180; }
+.souvenir canvas:not([data-stamp]) { display: block; margin: 12px auto 5px; width: min(100%, 300px); height: auto; box-shadow: 0 3px 7px #09091180; }
 .souvenir .find-art { width: 46px; height: 46px; padding: 3px; flex: none; }
 .turn-outfit {
   position: relative; padding: 0; width: 100%; overflow: hidden;
