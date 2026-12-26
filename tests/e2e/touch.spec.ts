@@ -3650,6 +3650,45 @@ test('changing direction lets companions already in place stop running', async (
   expect(moods.stopped).toEqual(['idle', 'idle', 'idle', 'idle']);
 });
 
+test('Ilyrene catches the rider’s sleeve before the Conductor calls the stops, including on Continue', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 570 });
+  await openStory(page, 'crypt', tale(['maren', 'brannoch', 'pip']), 7, { reduceMotion: true });
+  const warning = page.locator('.dialogue:has-text("catches your sleeve")');
+  const contact = () => page.evaluate(() => {
+    const { stage, heroes } = window.redline;
+    const lead = stage.units.get(heroes[0]!.id)!, elf = stage.units.get('ilyrene')!.actor;
+    const bottom = document.querySelector('.dialogue')!.getBoundingClientRect().top;
+    const world = (bone: import('three').Object3D) => bone.getWorldPosition(bone.position.clone());
+    const cuff = world(lead.actor.root.getObjectByName('wristl')!), hand = world(elf.grip('main')!);
+    const heads = [lead.actor, elf].map(a => stage.project(world(a.root.getObjectByName('head')!)));
+    return !lead.ring.visible && lead.actor.root.visible && elf.root.visible && hand.distanceTo(cuff) < 0.17
+      && heads[1]!.x > heads[0]!.x + 42 && heads.every(h => h.x > 40 && h.x < innerWidth - 40 && h.y > 58 && h.y < bottom - 30)
+      && stage.project(world(elf.grip('off')!)).x > heads[1]!.x + 15;
+  });
+  await expect(warning).toBeVisible({ timeout: 20_000 });
+  await expect.poll(contact).toBe(true);
+  await page.setViewportSize({ width: 751, height: 390 });
+  await expect.poll(contact).toBe(true);
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(warning).toBeVisible();
+  await expect.poll(contact).toBe(true);
+  await warning.locator('.next').tap();
+  await expect(page.locator('.speaker-name')).toHaveText('The Conductor');
+  expect(await page.evaluate(() => {
+    const { heroes, stage } = window.redline;
+    const c = heroes[0]!, hero = stage.units.get(c.id)!;
+    return hero.ring.visible && hero.actor.root.position.x === 2 * c.pos.x + 1 && hero.actor.root.position.z === 2 * c.pos.y + 1
+      && hero.actor.grip('main')!.children.some(o => o.userData.gear && o.visible);
+  })).toBe(true);
+  await page.locator('.dialogue .next').tap();
+  const stops = () => page.evaluate(() => window.redline.stage.world.getObjectByName('stops-called')?.children.filter(c => c.visible).length ?? 0);
+  await expect.poll(stops).toBe(3);
+  await page.locator('.dialogue .next').tap();
+  await expect(page.locator('.speaker-name')).toHaveText('Ilyrene Vash');
+  expect(await stops()).toBe(0);
+});
+
 for (const answer of ['read', 'not']) test(`three people wait by the altar, survive Continue and remember the decision (${answer})`, async ({ page }) => {
   test.setTimeout(90_000);
   await page.setViewportSize({ width: 412, height: 570 });
@@ -3661,7 +3700,31 @@ for (const answer of ['read', 'not']) test(`three people wait by the altar, surv
   await page.locator('.dialogue .next').tap();
   await expect(page.locator('.speaker-name')).toHaveText('Lisbet');
   await page.locator('.dialogue:has-text("our mum") .next').tap();
-  await page.locator('.dialogue:has-text("he writes FIRST") .next').tap();
+  const writing = () => page.evaluate(() => {
+    const { stage } = window.redline;
+    const sheet = stage.world.getObjectByName('vell-register') as import('three').Mesh<import('three').PlaneGeometry, import('three').MeshBasicMaterial>;
+    const paper = sheet.material.map!.image as HTMLCanvasElement;
+    const pixels = paper.getContext('2d')!.getImageData(26, 145, 166, 95).data;
+    let names = 0, red = 0;
+    for (let i = 0; i < pixels.length; i += 4) {
+      if (pixels[i]! < 90) names++;
+      if (pixels[i]! > 100 && pixels[i]! < 170 && pixels[i + 1]! < 65) red++;
+    }
+    const tomas = stage.units.get('extra-Tomas')?.actor;
+    const held = !!tomas?.grip('off')!.getObjectByName('vell-register') && !!tomas.grip('main')!.getObjectByName('vell-pencil');
+    const p = stage.project(sheet.getWorldPosition(sheet.position.clone()));
+    return { names: names > 100, first: red > 100, held, inFrame: p.x > 65 && p.x < innerWidth - 65 && p.y > 100 && p.y < document.querySelector('.dialogue')!.getBoundingClientRect().top - 75 };
+  });
+  const first = page.locator('.dialogue:has-text("he writes FIRST") .next');
+  await expect(first).toBeVisible();
+  await expect.poll(writing).toMatchObject({ names: true, first: true, held: true, inFrame: true });
+  if (answer === 'read') {
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+    await expect(first).toBeVisible();
+    await expect.poll(writing).toMatchObject({ names: true, first: true, held: true, inFrame: true });
+  }
+  await first.tap();
   const choice = page.locator('[data-choice=' + answer + ']');
   await expect(choice).toBeVisible();
   const count = () => page.evaluate(() => {
@@ -3681,10 +3744,12 @@ for (const answer of ['read', 'not']) test(`three people wait by the altar, surv
   await page.getByRole('button', { name: /^Continue/ }).tap();
   await expect(choice).toBeVisible();
   await expect.poll(count).toBe(3);
+  expect(await writing()).toMatchObject({ names: true, first: true, held: false });
   await choice.tap();
   await page.locator('.dialogue .next').tap();
   await expect.poll(count).toBe(0);
   const read = answer === 'read';
+  await expect.poll(writing).toMatchObject({ names: !read, first: !read, held: false, ...(read && { inFrame: true }) });
   await openStory(page, 'doors', tale([], w => w.flag(read ? 'names-read' : 'names-spared')));
   if (read) {
     await reach(page, '.dialogue:has-text("You’ve never heard his voice") .next');

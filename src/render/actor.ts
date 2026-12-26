@@ -54,6 +54,7 @@ function feature(kind: Look['features'][number], look: Look): THREE.Object3D {
 export class Actor {
   readonly root = new THREE.Group();
   readonly height: number;
+  readonly labelHeight: number;
   private readonly spin = new THREE.Group();
   private mixer?: THREE.AnimationMixer;
   private low = false;
@@ -84,6 +85,7 @@ export class Actor {
     this.root.add(this.spin);
     this.spin.scale.setScalar(look.scale);
     this.height = (look.body === 'rat' ? 0.9 : look.body === 'wolf' || look.body === 'ooze' ? 1.5 : 2.25) * look.scale;
+    this.labelHeight = this.height + (look.headgear && look.features.includes('scholar-hat') ? 1.39 : 0.5);
   }
 
   static async create(look: Look, gear: Wardrobe = {}, large = false): Promise<Actor> {
@@ -239,8 +241,13 @@ export class Actor {
     this.root.position.set(x, 0, z);
     this.heading = this.spin.rotation.y = angle;
     this.pose('Idle', joints);
+    const mark = this.current;
     this.mixer?.update(0);
     return () => {
+      if (mark && mark === this.current) {
+        this.mixer?.uncacheAction(mark.getClip());
+        this.current = undefined;
+      }
       this.root.position.copy(origin);
       this.heading = this.spin.rotation.y = heading;
       this.rest();

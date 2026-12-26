@@ -1,0 +1,230 @@
+import * as THREE from 'three';
+import type { CryptShot } from '../story/director';
+import type { Actor } from './actor';
+import { release } from './assets';
+import { CALLED_STOPS, markRegister } from './crypt';
+import { cyl, mat } from './solids';
+
+/** A shot borrows the actual cast for one speech, including its return from a save. */
+export interface Performance {
+  framing(width: number, height: number): number;
+  tick(dt: number, still: boolean): void;
+  page?(line: number): void;
+  dispose(): void;
+}
+
+const e = (x: number, y = 0, z = 0) => new THREE.Euler(x, y, z);
+const frame = (w: number, h: number) => (width: number, height: number) => Math.max(1, Math.min(width / w, height / h, 180));
+const { smoothstep } = THREE.MathUtils;
+
+/** The base pose keeps breathing. Apply the gesture after the idle clip. */
+function turn(actor: Actor, bone: string, from: THREE.Euler, to: THREE.Euler) {
+  const joint = actor.root.getObjectByName(bone)!;
+  const a = new THREE.Quaternion().setFromEuler(from), b = new THREE.Quaternion().setFromEuler(to);
+  return (t: number) => joint.quaternion.slerpQuaternions(a, b, t);
+}
+
+interface Performer { actor: Actor; ring: THREE.Mesh }
+
+function sleeve(at: THREE.Vector3, { actor: hero, ring }: Performer, elf: Actor): Performance {
+  const wasShown = ring.visible;
+  ring.visible = false;
+  const weapons: THREE.Object3D[] = [];
+  hero.root.traverseVisible(part => { if (part.userData.gear) weapons.push(part); });
+  for (const part of weapons) part.visible = false;
+  const span = 0.5;
+  const grasp = e(1.94 + 1.46 * (1 - hero.look.scale), 0, 1.03);
+  const player = hero.takeMark(at.x - span, at.z + span, 1.42, {
+    'upperarml.quaternion': e(1.98, 0, -0.87),
+    'lowerarml.quaternion': e(0.15, 0, 0.46),
+  });
+  const scholar = elf.takeMark(at.x + span, at.z - span, 0.08, {
+    'upperarmr.quaternion': grasp,
+    'lowerarmr.quaternion': e(0.2, 0, -0.11),
+  });
+  // Match the hand to the cuff, even for the smallest riders. Both
+  // sets of feet stay planted as she reaches across the gap.
+  const hand = elf.grip('main')!.getWorldPosition(new THREE.Vector3());
+  const cuff = hero.root.getObjectByName('wristl')!.getWorldPosition(new THREE.Vector3());
+  hero.root.position.add(hand.sub(cuff).setY(0));
+  at.y = 1.59;
+  const reach = turn(elf, 'upperarmr', e(2.38, 0, 0.62), grasp);
+  const point = turn(elf, 'upperarml', e(2.7, 0, -0.7), e(2.15, 0, -2.32));
+  const wrist = turn(elf, 'lowerarml', e(0.13, 0, 0.68), e(0.06, 0, 0.1));
+  const glance = turn(elf, 'head', e(0.12, -0.49, 0.11), e(-0.41, 1.51, -0.09));
+  const follow = turn(hero, 'head', e(-0.1, 0.34), e(-0.25, 0.77, -0.08));
+  let t = 0;
+  return {
+    framing: frame(4.8, 3.64),
+    tick(dt, still) {
+      t = still ? 2 : t + dt;
+      reach(smoothstep(t, 0.08, 0.44));
+      glance(smoothstep(t, 0.6, 1.12));
+      point(smoothstep(t, 0.72, 1.32));
+      wrist(smoothstep(t, 0.84, 1.32));
+      follow(smoothstep(t, 1.18, 1.65));
+    },
+    dispose() {
+      player(); scholar();
+      ring.visible = wasShown;
+      for (const part of weapons) part.visible = true;
+    },
+  };
+}
+
+function chant(dean: Actor): Performance {
+  const { x, z } = dean.root.position;
+  const reset = dean.takeMark(x, z, 0.34, {
+    'lowerarml.quaternion': e(-0.38, 0, 0.22),
+  });
+  const beat = turn(dean, 'upperarml', e(2.1, 0, -1.17), e(2.67, 0, -2.36));
+  const nod = turn(dean, 'head', e(-0.24, 0.19), e(0.11, 0.19));
+  let time = 0;
+  return {
+    framing: frame(4.2, 4.05),
+    tick(dt, still) {
+      time = still ? 3 : time + dt;
+      const phrase = Math.max(0, time - 0.16) / 0.82;
+      const t = phrase % 1;
+      const up = phrase >= 3 ? 0.55 : smoothstep(t, 0, 0.46) - smoothstep(t, 0.46, 0.73);
+      beat(up);
+      nod(1 - up);
+    },
+    dispose: reset,
+  };
+}
+
+function register(at: THREE.Vector3, set: THREE.Object3D, erased: boolean): Performance {
+  const map = set.getObjectByName('vell-map')!, ink = set.getObjectByName('vell-register')!;
+  if (erased) {
+    ink.getWorldPosition(at);
+    return { framing: frame(2.24, 1.7), tick() {}, dispose() {} };
+  }
+  map.getWorldPosition(at).lerp(ink.getWorldPosition(new THREE.Vector3()), 0.5);
+  const stops = new THREE.Group();
+  stops.name = 'stops-called';
+  const station = new THREE.Mesh(new THREE.RingGeometry(0.05, 0.072, 20), new THREE.MeshBasicMaterial({ color: '#ff3423' }));
+  for (const [x, y] of CALLED_STOPS) {
+    const stop = station.clone();
+    stop.position.set((x / 192 - 0.5) * 0.89, (0.5 - y / 256) * 1.21, 0.008);
+    stops.add(stop);
+  }
+  map.add(stops);
+  let t = 0;
+  return {
+    framing: frame(3.5, 2.3),
+    tick(dt, still) {
+      t = still ? 2 : t + dt;
+      for (const [i, stop] of stops.children.entries()) {
+        const pulse = smoothstep(t, i * 0.35, i * 0.35 + 0.49);
+        stop.visible = pulse > 0;
+        stop.scale.setScalar(1 + 1.6 * Math.sin(pulse * Math.PI));
+      }
+    },
+    dispose() { stops.removeFromParent(); release(stops); },
+  };
+}
+
+function warning(elf: Actor): Performance {
+  const { x, z } = elf.root.position;
+  const reset = elf.takeMark(x, z, 1.27, {
+    'lowerarmr.quaternion': e(0.11, 0, -0.77),
+  });
+  const call = turn(elf, 'upperarmr', e(2.46, 0, 0.8), e(1.02, 0, 0.64));
+  const look = turn(elf, 'head', e(-0.15, -0.74), e(-0.22, 0.73));
+  let line = 1, t = 0;
+  return {
+    framing: frame(4.6, 4.45),
+    page(n) { line = n; t = 0; },
+    tick(dt, still) {
+      t = still ? 2 : t + dt;
+      call(line === 1 ? 1 : 1 - smoothstep(t, 0.08, 0.65));
+      look(line === 1 ? 1 : 1 - smoothstep(t, 0, 0.42));
+    },
+    dispose: reset,
+  };
+}
+
+function first(at: THREE.Vector3, tomas: Actor, page: THREE.Mesh): Performance {
+  const { x, z } = tomas.root.position;
+  const reset = tomas.takeMark(x, z, 0.67, {
+    'upperarml.quaternion': e(1.73, 0, -0.76),
+    'lowerarml.quaternion': e(0.03, 0, 0.23),
+    'upperarmr.quaternion': e(1.74, 0, 0.48),
+    'lowerarmr.quaternion': e(0.12, 0, -0.69),
+  });
+  const left = tomas.grip('off')!, right = tomas.grip('main')!;
+  const pencil = new THREE.Group();
+  pencil.name = 'vell-pencil';
+  cyl(pencil, 0.043, 0.043, 0.62, 0, -0.25, 0, mat('#ed9530'), 6);
+  cyl(pencil, 0.043, 0, 0.12, 0, 0.37, 0, mat('#f8d29f'), 6);
+  cyl(pencil, 0.018, 0, 0.05, 0, 0.46, 0, mat('#2e2427'), 6);
+  cyl(pencil, 0.046, 0.046, 0.08, 0, -0.22, 0, mat('#9f232d'), 6);
+  pencil.position.copy(right.getWorldPosition(new THREE.Vector3()));
+  pencil.rotation.set(-0.63, 0.78, -0.75, 'YXZ');
+  right.attach(pencil);
+
+  // Borrow the page itself. The mark stays on it when it goes back on the altar.
+  const parent = page.parent!, position = page.position.clone(), rotation = page.quaternion.clone();
+  const grip = new THREE.Group();
+  grip.position.copy(left.getWorldPosition(new THREE.Vector3()));
+  grip.rotation.set(-0.4, Math.PI / 4, 0.07, 'YXZ');
+  left.attach(grip);
+  const held = grip.quaternion.clone();
+  grip.add(page);
+  page.scale.setScalar(1.5);
+  page.position.set(0.53, 0.13, 0.07);
+  page.quaternion.identity();
+  at.set(x + 0.76, 0.99, z - 0.2);
+  const head = turn(tomas, 'head', e(0.47, 0.52), e(-0.24, 0.15, -0.08));
+  const lift = turn(tomas, 'upperarml', e(2.18, 0, -0.38), e(1.73, 0, -0.76));
+  const draw = turn(tomas, 'upperarmr', e(1.41, 0, 0.15), e(1.74, 0, 0.48));
+  markRegister(page, 'first');
+  let elapsed = 0;
+  return {
+    framing: frame(3.9, 3.32),
+    tick(dt, still) {
+      elapsed = still ? 2.5 : elapsed + dt;
+      const show = smoothstep(elapsed, 0.79, 1.62);
+      lift(show);
+      grip.quaternion.copy(held);
+      grip.rotateY(1.54 * (1 - show));
+      grip.rotateX(-0.26 * (1 - show));
+      draw(smoothstep(elapsed, 0.42, 1.21));
+      head(smoothstep(elapsed, 0.95, 1.83));
+    },
+    dispose() {
+      parent.add(page);
+      page.position.copy(position);
+      page.quaternion.copy(rotation);
+      page.scale.setScalar(1);
+      grip.removeFromParent();
+      pencil.removeFromParent();
+      release(pencil);
+      reset();
+    },
+  };
+}
+
+export function cryptPerformance(shot: CryptShot, at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, hero: string, set: THREE.Object3D): Performance | undefined {
+  const player = cast.get(hero), elf = cast.get('ilyrene')?.actor, dean = cast.get('foe-0')?.actor;
+  switch (shot) {
+    case 'sleeve': return player && elf && sleeve(at, player, elf);
+    case 'chant': return dean && chant(dean);
+    case 'erased':
+    case 'register': return register(at, set, shot === 'erased');
+    case 'warning': return elf && warning(elf);
+    case 'first': {
+      const page = set.getObjectByName('vell-register'), tomas = cast.get('extra-Tomas')?.actor;
+      if (!tomas || !(page instanceof THREE.Mesh)) return;
+      // Cut in past the sisters, who otherwise stand between us and the writing.
+      const others = [...cast.values()].map(u => u.actor).filter(a => a !== tomas && a.root.visible);
+      const act = first(at, tomas, page);
+      for (const actor of others) actor.root.visible = false;
+      return { ...act, dispose() {
+        act.dispose();
+        for (const actor of others) actor.root.visible = true;
+      } };
+    }
+  }
+}

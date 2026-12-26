@@ -9,7 +9,7 @@ import { spill } from './spills';
 import { expressWarning } from './express';
 import { type Pt, same } from '../rules/grid';
 import type { Look } from '../rules/look';
-import type { Bystander } from '../story/director';
+import type { Bystander, CryptShot } from '../story/director';
 import { type Placed, footprintOf, propDef } from '../world/props';
 import type { Scene, TimeOfDay } from '../world/scenes';
 import { arrangeMarkers, edgeButton } from './markers';
@@ -26,7 +26,7 @@ import { moonlight } from './moonlight';
 import { nightPost } from './post';
 import { cardCloth, kettlePatrons } from './patrons';
 import { steamRibbon } from './steam';
-import { carriageDraft, claimSlip, cryptDoors } from './crypt';
+import { carriageDraft, claimSlip, cryptDoors, markRegister } from './crypt';
 import { bedroll, cookFire, ivy } from './thornwood';
 import { BOAT_BENCH } from '../world/ferry';
 import { nightFerry, paperBoat } from './ferry';
@@ -43,6 +43,7 @@ import { mistedGlass, wetTrail } from './exchange';
 import { platformLeak } from './leak';
 import { platformLights } from './station';
 import { stationSteps } from './station-steps';
+import { cryptPerformance, type Performance } from './acting';
 import { morningGifts } from './gifts';
 import { daybreak } from './dawn';
 import type { CampDetail } from '../world/camp';
@@ -157,7 +158,8 @@ export class Stage {
   private leak?: ReturnType<typeof platformLeak>;
   private alertLights?: ReturnType<typeof platformLights>;
   private camp?: ReturnType<typeof siding>;
-  private gifts?: ReturnType<typeof morningGifts>;
+  private performance?: Performance;
+  private cutCamera = false;
   private dawn?: ReturnType<typeof daybreak>;
   private flicker: { light: THREE.PointLight; base: number; seed: number }[] = [];
   private movers: { o: THREE.Object3D; y: number; seed: number }[] = [];
@@ -479,8 +481,9 @@ export class Stage {
     this.woods = undefined;
     this.camp = undefined;
     this.dawn = undefined;
-    this.gifts?.dispose();
-    this.gifts = undefined;
+    this.cutCamera = false;
+    this.performance?.dispose();
+    this.performance = undefined;
     this.mall = undefined;
     this.river = undefined;
     this.rain = undefined;
@@ -657,12 +660,25 @@ export class Stage {
   }
 
   presentKeepsakes(mates: Parameters<typeof morningGifts>[0]) {
-    const gifts = this.gifts = morningGifts(mates, id => this.units.get(id)?.actor);
-    this.frameGifts();
-    return { dispose: () => {
-      if (this.gifts !== gifts) return;
-      gifts.dispose();
-      this.gifts = undefined;
+    return this.present(morningGifts(mates, id => this.units.get(id)?.actor));
+  }
+
+  cryptShot(shot: CryptShot, hero: string) {
+    const act = cryptPerformance(shot, this.goal, this.units, hero, this.set);
+    if (!act) return;
+    this.cutCamera = true;
+    return this.present(act);
+  }
+
+  private present(act: Performance) {
+    const returnZoom = (this.zoomTo ?? this.zoom) / this.rested;
+    this.performance = act;
+    this.framePerformance();
+    return { page: act.page, dispose: () => {
+      if (this.performance !== act) return;
+      act.dispose();
+      this.performance = undefined;
+      this.zoomTo = this.rested * returnZoom;
     } };
   }
 
@@ -671,6 +687,11 @@ export class Stage {
   }
 
   showObject(name: string, visible: boolean, lead?: string, animate = true) {
+    if (name === 'volunteer-list') {
+      const sheet = this.set.getObjectByName('vell-register');
+      if (sheet instanceof THREE.Mesh) markRegister(sheet, visible ? 'first' : 'read');
+      return;
+    }
     if (name === 'wet-trail' || name === 'window-one' || name === 'watch-train') {
       const hero = lead && this.units.get(lead)?.actor;
       if (!hero || !visible) return;
@@ -1168,7 +1189,7 @@ export class Stage {
   private follow() {
     const u = this.bubble && this.units.get(this.bubble.id);
     if (!this.bubble || !u) return;
-    const { el } = this.bubble, at = this.project(u.actor.root.position.clone().setY(u.actor.root.position.y + u.actor.height + 0.5)), i = this.insets, half = el.offsetWidth / 2 + 8;
+    const { el } = this.bubble, at = this.project(u.actor.root.position.clone().setY(u.actor.root.position.y + u.actor.labelHeight)), i = this.insets, half = el.offsetWidth / 2 + 8;
     const right = this.host.clientWidth - i.right, top = i.top + el.offsetHeight + 8;
     // On short screens a clamped name can completely cover the speaker.
     const space = Math.max(18, u.actor.height * 0.45 * this.host.clientHeight / (2 * this.zoom));
@@ -1327,12 +1348,12 @@ export class Stage {
   }
 
   /** Pixels at each edge that panels cover. The camera centers on what is left. */
-  setInsets(i: Insets) { this.insets = i; this.frameGifts(); }
+  setInsets(i: Insets) { this.insets = i; this.framePerformance(); }
 
-  private frameGifts() {
-    if (!this.gifts) return;
+  private framePerformance() {
+    if (!this.performance) return;
     const { left, right, top, bottom } = this.insets, h = this.host.clientHeight;
-    const pixelsPerUnit = this.gifts.framing(this.host.clientWidth - left - right, h - top - bottom);
+    const pixelsPerUnit = this.performance.framing(this.host.clientWidth - left - right, h - top - bottom);
     this.zoomTo = h / (2 * pixelsPerUnit);
   }
 
@@ -1340,7 +1361,7 @@ export class Stage {
   private resize() {
     const rest = this.restZoom();
     this.zoom *= rest / this.rested; this.rested = rest;
-    this.frameGifts();
+    this.framePerformance();
     this.renderer.setPixelRatio(this.options.quality === 'high' ? Math.min(2, devicePixelRatio) : 0.75);
     this.renderer.setSize(Math.max(1, this.host.clientWidth), Math.max(1, this.host.clientHeight), false);
     this.frameCamera();
@@ -1385,14 +1406,21 @@ export class Stage {
     if (dx || dy) this.pan(dx * k, dy * k);
     const instant = this.reduced, ease = instant ? 1 : 1 - Math.exp(-dt * 7);
     if (instant) this.tremor = 0;
-    this.target.lerp(this.goal, ease);
+    const cut = this.cutCamera;
+    this.cutCamera = false;
+    this.target.lerp(this.goal, cut ? 1 : ease);
+    if (this.zoomTo !== null) {
+      this.zoom += (this.zoomTo - this.zoom) * (instant || cut ? 1 : 1 - Math.exp(-dt * 3));
+      if (Math.abs(this.zoom - this.zoomTo) < 0.02) this.zoomTo = null;
+      this.frameCamera();
+    }
     const want = { x: (this.insets.left - this.insets.right) / 2, y: (this.insets.top - this.insets.bottom) / 2 };
     // Leave room for the speaker’s face and name even when the choices fill most of the screen.
     if (this.bubble?.el.classList.contains('speaker-name')) {
       const actor = this.units.get(this.bubble.id)?.actor;
       if (actor) {
         const room = this.host.clientHeight - this.insets.top - this.insets.bottom;
-        const head = (actor.height + 0.5) * Math.cos(PITCH) * this.host.clientHeight / (2 * this.zoom);
+        const head = actor.labelHeight * Math.cos(PITCH) * this.host.clientHeight / (2 * this.zoom);
         const above = this.bubble.el.offsetHeight + head + 22;
         // A cut to a prop can already put the speaker near the bottom edge.
         // Don't reserve headroom twice and push their body under the text.
@@ -1400,8 +1428,8 @@ export class Stage {
         want.y += Math.max(0, Math.min(room - 10, above) - room / 2 - offset);
       }
     }
-    if (Math.abs(want.x - this.shift.x) + Math.abs(want.y - this.shift.y) > 0.5) { this.shift.x += (want.x - this.shift.x) * ease; this.shift.y += (want.y - this.shift.y) * ease; this.frameCamera(); }
-    if (this.zoomTo !== null) { this.zoom += (this.zoomTo - this.zoom) * (instant ? 1 : 1 - Math.exp(-dt * 3)); if (Math.abs(this.zoom - this.zoomTo) < 0.02) this.zoomTo = null; this.frameCamera(); }
+    if (cut) { Object.assign(this.shift, want); this.frameCamera(); }
+    else if (Math.abs(want.x - this.shift.x) + Math.abs(want.y - this.shift.y) > 0.5) { this.shift.x += (want.x - this.shift.x) * ease; this.shift.y += (want.y - this.shift.y) * ease; this.frameCamera(); }
     this.camera.position.copy(this.target).add(CAMERA_OFFSET);
     this.camera.lookAt(this.target);
     if (this.tremor > 0.005) { this.camera.position.x += Math.sin(t * 71) * this.tremor; this.camera.position.y += Math.sin(t * 93) * this.tremor; this.tremor *= Math.exp(-dt * 9); }
@@ -1429,7 +1457,7 @@ export class Stage {
     this.firelight?.tick(t, instant);
     this.track.material.opacity = instant ? 0.92 : 0.85 + Math.sin(t * 5) * 0.14;
     this.dawn?.tick(dt, instant);
-    this.gifts?.tick(dt, instant);
+    this.performance?.tick(dt, instant);
     for (const f of this.flicker) f.light.intensity = instant ? f.base : f.base * (0.93 + Math.sin(t * 7 + f.seed) * 0.04 + Math.sin(t * 17 + f.seed * 3) * 0.03);
     if (!instant) { this.steam?.(t); this.dust?.(t); }
     this.mail?.tick(t, dt, instant);

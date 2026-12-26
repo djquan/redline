@@ -47,20 +47,45 @@ export function claimSlip() {
   return slip;
 }
 
-function registerPage(g: CanvasRenderingContext2D) {
+export function markRegister(sheet: THREE.Mesh, mark: 'first' | 'read') {
+  const page = sheet.material;
+  if (!(page instanceof THREE.MeshBasicMaterial) || !page.map) return;
+  const paper = page.map.image;
+  if (!(paper instanceof HTMLCanvasElement)) return;
+  registerPage(paper.getContext('2d')!, mark);
+  page.map.needsUpdate = true;
+}
+
+function registerPage(g: CanvasRenderingContext2D, mark?: 'first' | 'read') {
   g.fillStyle = '#f5dcab'; g.fillRect(0, 0, 192, 256);
   g.fillStyle = '#a73333'; g.fillRect(19, 16, 154, 9);
-  g.fillRect(35, 36, 2, 207);
-  for (let i = 0; i < 9; i++) {
+  g.fillRect(21, 36, 2, 207);
+  for (let i = 0; i < 5; i++) {
     const y = 49 + i * 22;
     g.fillStyle = '#c29872'; g.fillRect(14, y + 6, 161, 2);
-    g.fillStyle = '#332533'; g.fillRect(19, y - 5, 8, 8);
+    g.fillStyle = '#332533'; g.fillRect(10, y - 5, 7, 7);
     g.lineWidth = 5; g.strokeStyle = '#3e2530';
-    g.beginPath(); g.moveTo(43, y);
-    for (let j = 1; j < 12 + i % 4 * 4; j++) g.lineTo(43 + 5 * j, y - (j % 5 ? 4 : 10) * (1 + Math.sin(i + j * 4)));
+    g.beginPath(); g.moveTo(30, y);
+    for (let j = 1; j < 12 + i % 4 * 4; j++) g.lineTo(30 + 6 * j, y - (j % 5 ? 4 : 10) * (1 + Math.sin(i + j * 4)));
     g.stroke();
   }
+  g.font = 'italic bold 26px serif';
+  for (const [i, name] of ['Tomas', 'Ede', 'Lisbet'].entries()) {
+    const y = 170 + i * 32;
+    g.fillStyle = '#c29872'; g.fillRect(14, y + 5, 161, 2);
+    g.fillStyle = '#372333';
+    if (mark !== 'read') g.fillText(name, 27, y, 78);
+  }
+  if (mark === 'first') {
+    g.save();
+    g.translate(108, 170); g.rotate(-0.09);
+    g.fillStyle = '#881e27'; g.font = 'bold 23px serif'; g.fillText('FIRST', 0, 0, 79);
+    g.fillRect(-2, 3, 81, 3);
+    g.restore();
+  }
 }
+
+export const CALLED_STOPS = [[39, 36], [39, 76], [55, 120]] as const;
 
 function routePage(g: CanvasRenderingContext2D) {
   g.fillStyle = '#ffebc0'; g.fillRect(0, 0, 192, 256);
@@ -68,7 +93,7 @@ function routePage(g: CanvasRenderingContext2D) {
   g.strokeStyle = '#217887'; g.beginPath(); g.moveTo(10, 165); g.lineTo(112, 63); g.lineTo(184, 63); g.stroke();
   g.strokeStyle = '#af0d31'; g.beginPath(); g.moveTo(39, 14); g.lineTo(39, 104);
   g.lineTo(124, 189); g.lineTo(124, 243); g.stroke();
-  for (const [x, y] of [[39, 36], [39, 76], [55, 120], [92, 157], [124, 210], [134, 63]] as const) {
+  for (const [x, y] of [...CALLED_STOPS, [92, 157], [124, 210], [134, 63]] as const) {
     g.fillStyle = '#432533'; g.beginPath(); g.arc(x, y, 13, 0, Math.PI * 2); g.fill();
     g.fillStyle = '#ffffe2'; g.beginPath(); g.arc(x, y, 7, 0, Math.PI * 2); g.fill();
   }

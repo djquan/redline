@@ -983,9 +983,11 @@ export class App {
         if (morning) for (const m of morning.pending) this.onDisplay.set(m, KEEPSAKES[m]);
         this.dressStory();
         const gifts = morning && this.stage.presentKeepsakes(morning.keepsakes);
+        const crypt = cut && 'crypt' in cut ? this.stage.cryptShot(cut.crypt, this.world!.you.id) : undefined;
         try {
           await orLeave(this.dialogue.say(who, lines, noted(), this.world!.hear(), line => {
             if (!cut || 'keepsakes' in cut) return;
+            if ('crypt' in cut) { crypt?.page?.(line); return; }
             if ('shots' in cut) { street?.show(cut.shots[line - 1] ?? null); return; }
             if (line !== cut.line) return;
             this.stage.survey(cut.at, cut.wide);
@@ -993,6 +995,7 @@ export class App {
           }));
         } finally {
           street?.dispose();
+          crypt?.dispose();
           if (morning && gifts) {
             gifts.dispose();
             for (const m of morning.keepsakes) this.onDisplay.delete(m);

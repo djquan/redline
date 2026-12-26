@@ -349,12 +349,13 @@ export const TOLLGATE: Chapter[] = [
       const byStairs = () => d.crowd([stairs]);
       await byStairs();
       await d.meet(CONGREGATION);
-      await d.look({ x: 11, y: 3.5 }, 0.85);
+      await d.look({ x: 10.65, y: 10.1 }, 0.75, { crypt: 'sleeve' });
       await d.say(null, 'The bell rings overhead. An elf catches your sleeve. “Red hood, by the altar. Osric Vell. He was my dean. Calls himself the Conductor now.”');
+      await d.look({ x: 11, y: 3.5 }, 0.85, { crypt: 'chant' });
       await d.say(VELL, '“Glenmont. Wheaton. Forest Glen.” Again, from the top. We must bring the train right up to the wall.');
-      await d.look({ x: 10.25, y: -0.25 }, 0.4);
+      await d.look({ x: 10.25, y: -0.25 }, 0.4, { crypt: 'register' });
       await d.say(null, 'Each name sets the bell swinging. The elf points to the bottom of the sheet. Below the last stop, in fresh ink, a list of people.');
-      await d.look({ x: 10.5, y: 10.5 }, 0.85);
+      await d.look({ x: 10.5, y: 10.5 }, 0.85, { crypt: 'warning' });
       await d.say(ily, 'It’s WHEE-ton, Osric. Nine languages he taught me. Can’t get him to listen about one vowel.', 'Those are stops. They bring the train here. Once he starts reading people’s names, they die. He means to fill every empty seat so the dead can finally get off.');
       let heard = false, map = false;
       for (;;) {
@@ -395,7 +396,9 @@ export const TOLLGATE: Chapter[] = [
             await d.look({ x: 11.5, y: 2.5 }, 0.68);
             await d.say(EDE, 'That’s Tomas. He can’t get a word out for the cough. I’m Ede. This is Lisbet, my sister.', 'Will you read ours together? She’s never gone anywhere without me.');
             await d.say(LISBET, 'I came here first, actually. I heard our mum through that wall, asking if she could sit down. She’s been dead twenty years.');
+            await d.look({ x: 10.5, y: 2.5 }, 0.68, { crypt: 'first' });
             await d.say(null, 'Tomas takes Vell’s pencil. Beside his own name he writes FIRST. It costs him a little breath to underline it.');
+            await d.showObject('volunteer-list', true);
             await d.look({ x: 11.5, y: 2.5 }, 0.68);
             const read = await d.choose(null, 'The three of them wait by the altar. If you read their names from the sheet, they’ll die here and take three seats on the train.', [
               { id: 'read', text: 'Read the names. Keep the sisters together.', tone: 'blood' }, { id: 'not', text: 'Put the sheet down. Send all three upstairs alive.' },
@@ -404,7 +407,10 @@ export const TOLLGATE: Chapter[] = [
               w.board(3); w.flag('names-read'); w.did('You read three names under Thornwood, because they asked you to.');
               await d.say(null, 'Tomas. Ede and Lisbet. You say them the way you’d want yours said. The old man stops coughing.');
               await byStairs();
+              await d.showObject('volunteer-list', false);
+              await d.look({ x: 11, y: 0 }, 0.68, { crypt: 'erased' });
               await d.say(null, 'The sheet is three names shorter. There’s nobody left by the altar.');
+              await d.look({ x: 11.5, y: 2.5 }, 0.68);
               await d.say(VOICE, 'Thank you for riding. Please take a seat.');
               await d.say(null, 'It’s a woman’s voice, pleasant, from slightly above you. Vell is watching your face.');
               await d.say(VELL, 'You heard that. Didn’t you. I never have.');
