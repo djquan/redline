@@ -225,3 +225,78 @@ export function registerAltar() {
   }
   return g;
 }
+
+/** When the wall parts, carriage light and the first gust of air reach the old road. */
+export function carriageDraft(gap: THREE.Object3D) {
+  const previous = gap.getObjectByName('carriage-draft');
+  if (previous) return;
+  const draft = new THREE.Group();
+  draft.name = 'carriage-draft';
+  gap.add(draft);
+  const c = document.createElement('canvas');
+  c.width = 384; c.height = 512;
+  const ink = c.getContext('2d')!;
+  const glow = ink.createLinearGradient(0, 0, 0, 512);
+  glow.addColorStop(0, '#fff5c3ec');
+  glow.addColorStop(0.18, '#c4ffebb0');
+  glow.addColorStop(0.55, '#86e2f458');
+  glow.addColorStop(1, '#5892d300');
+  ink.fillStyle = glow;
+  ink.beginPath(); ink.moveTo(107, 0); ink.lineTo(277, 0);
+  ink.lineTo(384, 512); ink.lineTo(0, 512); ink.fill();
+  // Project the hatted passenger holding the strap, the smaller figure
+  // to their right and the doorposts together so overlapping shadows don't stack.
+  const shadows = new Path2D();
+  for (const side of [-1, 1]) {
+    shadows.moveTo(192 + side * 54, 0); shadows.lineTo(192 + side * 60, 0);
+    shadows.lineTo(192 + side * 135, 512); shadows.lineTo(192 + side * 119, 512); shadows.closePath();
+  }
+  shadows.moveTo(124, 0); shadows.lineTo(169, 0); shadows.lineTo(163, 219);
+  shadows.quadraticCurveTo(160, 260, 119, 262);
+  shadows.quadraticCurveTo(88, 255, 80, 204); shadows.closePath();
+  shadows.ellipse(117, 272, 26, 55, 0.14, 0, Math.PI * 2);
+  shadows.rect(80, 301, 71, 12); shadows.rect(95, 301, 41, 32);
+  shadows.moveTo(142, 194); shadows.lineTo(179, 242); shadows.lineTo(188, 309);
+  shadows.lineTo(176, 315); shadows.lineTo(164, 264); shadows.lineTo(139, 240); shadows.closePath();
+  shadows.moveTo(218, 0); shadows.lineTo(249, 0); shadows.lineTo(286, 138);
+  shadows.quadraticCurveTo(295, 195, 256, 198);
+  shadows.quadraticCurveTo(222, 192, 225, 128); shadows.closePath();
+  shadows.ellipse(257, 208, 20, 42, -0.12, 0, Math.PI * 2);
+  ink.globalCompositeOperation = 'destination-out';
+  ink.filter = 'blur(2px)';
+  ink.fillStyle = '#000e';
+  ink.fill(shadows);
+  const spill = new THREE.Mesh(new THREE.PlaneGeometry(8, 10).rotateX(-Math.PI / 2).translate(0, 0, 5),
+    new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, opacity: 0.54, blending: THREE.AdditiveBlending, depthWrite: false }));
+  spill.name = 'carriage-light';
+  spill.position.set(0, 0.035, 0.61);
+  spill.renderOrder = 2;
+  draft.add(spill);
+
+  const stock = paper(g => {
+    g.fillStyle = '#ffe2b4'; g.fillRect(0, 0, 192, 256);
+    g.fillStyle = '#b73035'; g.fillRect(0, 29, 192, 36);
+    g.fillStyle = '#46333b'; g.font = 'bold 56px monospace'; g.fillText('8:46', 19, 151);
+    for (let x = 9; x < 192; x += 18) g.fillRect(x, 196, 9, 5);
+    g.fillRect(19, 213, 154, 20);
+  }, 0.31, 0.52);
+  const scraps = [[-1.38, 3.4, 0.61], [0.98, 5.6, -0.71], [1.47, 2.54, -0.28], [-1.07, 7.1, 1.1]] as const;
+  stock.name = 'fare-stub';
+  const tickets = scraps.map(() => stock.clone());
+  draft.add(...tickets);
+  draft.visible = false;
+  return (t: number) => {
+    const spread = THREE.MathUtils.smoothstep(t, 0.2, 0.98);
+    draft.visible = spread > 0;
+    spill.scale.set(spread, 1, 0.45 + 0.55 * spread);
+    tickets.forEach((sheet, i) => {
+      const [x, z, angle] = scraps[i]!;
+      const k = THREE.MathUtils.clamp((t - 0.26 - i * 0.049) / 0.58, 0, 1);
+      sheet.visible = k > 0;
+      const flutter = Math.sin(k * Math.PI), travel = 1 - (1 - k) ** 2;
+      sheet.position.set(x * travel + 0.29 * flutter * Math.cos(k * 7 + i),
+        0.047 + (1 - k) * (1.34 + 0.37 * Math.sin(k * 12 + i)), 0.65 + (z - 0.65) * travel);
+      sheet.rotation.set(-Math.PI / 2 + flutter * Math.sin(10 * k + i), 0, angle + Math.PI * (1 - k) * (i % 2 ? 1 : -1));
+    });
+  };
+}

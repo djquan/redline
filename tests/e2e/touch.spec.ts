@@ -3835,6 +3835,7 @@ test('the crypt fare chest opens once and its slip matches Drawer W at the Night
   const cryptOpen = () => page.evaluate(() => {
     const wall = window.redline.stage.world;
     return wall.getObjectByName('crypt-gap')?.visible && wall.getObjectByName('crypt-passengers')?.visible && wall.getObjectByName('crypt-right')!.position.x > 2.8
+      && wall.getObjectByName('carriage-draft')?.visible && wall.getObjectsByProperty('name', 'fare-stub').length === 4
       && wall.getObjectByName('altar-left')!.position.x < -1.8 && wall.getObjectByName('altar-right')!.position.x > 1.8;
   });
   expect(await cryptOpen()).toBe(true);

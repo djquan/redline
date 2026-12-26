@@ -428,6 +428,48 @@ test('the skyline moves with the carriage and holds still with reduced motion', 
   expect(await moved()).toEqual({ skyline: false, steam: true });
 });
 
+test('the crypt doors admit carriage light and leave the same scattered fares with reduced motion', async ({ page }) => {
+  const { SCENES } = await import('../../src/world/scenes');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await open(page, 7, { pace: 1 });
+  const openDoors = () => page.evaluate(async scene => {
+    const { stage } = window.redline;
+    await stage.load(scene, 'night');
+    stage.pause(false);
+    stage.survey({ x: 11, y: 2.5 }, 0.52);
+    const flight = stage.openExit(true);
+    const tickets = stage.world.getObjectsByProperty('name', 'fare-stub');
+    let airborne = false;
+    const light = stage.world.getObjectByName('carriage-light')!;
+    while (light.scale.x < 1 || !light.parent?.visible) {
+      await new Promise(requestAnimationFrame);
+      if (tickets.some(o => o.visible && o.position.y > 0.4)) airborne = true;
+    }
+    await flight;
+    const gl = stage.renderer.getContext(), rgba = new Uint8Array(48 * 48 * 4);
+    const exposure = async (on: boolean) => {
+      light.visible = on;
+      const frame = stage.renderer.info.render.frame;
+      while (stage.renderer.info.render.frame < frame + 2) await new Promise(requestAnimationFrame);
+      gl.readPixels(gl.drawingBufferWidth / 2 - 24, gl.drawingBufferHeight / 2 - 24, 48, 48, gl.RGBA, gl.UNSIGNED_BYTE, rgba);
+      let total = 0;
+      for (let i = 1; i < rgba.length; i += 4) total += rgba[i]!;
+      return total;
+    };
+    return { airborne, landed: tickets.map(o => o.position.toArray()), light: await exposure(true) - await exposure(false) };
+  }, SCENES.crypt!);
+  const moving = await openDoors();
+  expect(moving.airborne).toBe(true);
+  expect(moving.landed).toHaveLength(4);
+  expect(moving.light).toBeGreaterThan(1000);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect.poll(() => page.evaluate(() => window.redline.stage.reduced)).toBe(true);
+  const still = await openDoors();
+  expect(still.airborne).toBe(false);
+  expect(still.landed).toEqual(moving.landed);
+  expect(still.light).toBeGreaterThan(1000);
+});
+
 test('treasure close-ups release their paper and models and leave the map chest in place', async ({ page }) => {
   await open(page);
   const { SCENES } = await import('../../src/world/scenes');

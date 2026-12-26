@@ -23,7 +23,7 @@ import { moonlight } from './moonlight';
 import { nightPost } from './post';
 import { cardCloth, kettlePatrons } from './patrons';
 import { steamRibbon } from './steam';
-import { claimSlip, cryptDoors } from './crypt';
+import { carriageDraft, claimSlip, cryptDoors } from './crypt';
 import { bedroll, cookFire, ivy } from './thornwood';
 import { BOAT_BENCH } from '../world/ferry';
 import { nightFerry, paperBoat } from './ferry';
@@ -796,7 +796,9 @@ export class Stage {
       const a = this.set.getObjectByName('crypt-left')!, b = this.set.getObjectByName('crypt-right')!;
       const west = this.set.getObjectByName('altar-left')!, east = this.set.getObjectByName('altar-right')!;
       crypt.visible = true;
+      const draft = carriageDraft(crypt);
       await this.transition(animate, 1.4, t => {
+        draft?.(t);
         a.position.z = b.position.z = 0.42 + Math.min(0.55, t * 3);
         a.position.x = -(1 + Math.max(0, t - 0.2) * 2.4);
         b.position.x = -a.position.x;
