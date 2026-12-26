@@ -5699,6 +5699,31 @@ test('pairing finds in the pack previews a bonus, updates the sheet and carries 
   expect(await supply()).toBe(total);
 });
 
+test('a visible rider never gets a Return arrow over their face on a folded landscape screen', async ({ page }) => {
+  await page.setViewportSize({ width: 751, height: 390 });
+  await open(page, 7, { lessons: false, reduceMotion: true });
+  const run = board(PREMADES.slice(0, 3), 71);
+  run.cleared = 1;
+  run.aboard = null;
+  await page.evaluate(run => {
+    const k = 'redline.save.v1', s = JSON.parse(localStorage.getItem(k)!);
+    localStorage.setItem(k, JSON.stringify({ ...s, run }));
+  }, run);
+  await page.reload();
+  await page.getByRole('button', { name: /^Last Train/ }).tap();
+  await page.locator('.ticket').first().tap();
+  await expect(page.locator('.end:visible')).toBeVisible();
+  await settled(page);
+  const rider = await page.evaluate(() => {
+    const { stage, battle } = window.redline;
+    const { actor, pointer } = stage.units.get(battle!.e.active!.id)!;
+    return { head: stage.project(actor.root.position.clone().setY(actor.height + 0.25)), back: !pointer.hidden };
+  });
+  const rail = await page.locator('.party-rail').boundingBox();
+  expect(rider.head.y).toBeGreaterThan(rail!.y + rail!.height);
+  expect(rider.back).toBe(false);
+});
+
 test('Last Train keeps the winged boots on the right rider through a stop and a reload', async ({ page }) => {
   await page.setViewportSize({ width: 412, height: 570 });
   await open(page, 7, { lessons: false, reduceMotion: true });

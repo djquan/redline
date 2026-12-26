@@ -1519,7 +1519,10 @@ export class Stage {
     // of this calculation so a new line in the log never pans the map.
     const limit = (y: number) => i.log && y + 26 > i.log.top && y - 26 < i.log.bottom ? i.log.left - 26 : edge;
     const y = Math.max(top, Math.min(bottom, p.y)), right = limit(y);
-    const x = Math.max(left, Math.min(right, p.x)), away = Math.hypot(p.x - x, p.y - y) > 20;
+    // The extra clearance for the arrow itself isn't a panel. A rider standing
+    // just below the party strip is still visible in that space.
+    const visibleY = Math.max(i.top + 26, Math.min(bottom, p.y));
+    const x = Math.max(left, Math.min(right, p.x)), away = Math.hypot(p.x - x, p.y - visibleY) > 20;
     if (!away || !u.ring.visible || u.plate.classList.contains('gone')) {
       if (!u.pointer.hidden) u.pointer.hidden = true;
       return;
