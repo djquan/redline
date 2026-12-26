@@ -1402,3 +1402,74 @@ test('the draw hand pulls the string and the same arrow leaves the bow, even at 
     }
   }
 });
+
+test('fangs, stinger and pseudopod reach a diagonal defender without moving the creature’s square', async ({ page }) => {
+  const { SCENES } = await import('../../src/world/scenes');
+  const { spawnMonster } = await import('../../src/rules/monster');
+  await open(page, 7, { pace: 2 });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  const results = await page.evaluate(async ({ scene, foes }) => {
+    const { stage, heroes } = window.redline;
+    await stage.load(scene, 'night');
+    const mark = (await stage.addUnit({ ...heroes.find(c => c.id === 'maren')!, pos: { x: 9, y: 6 } }))!.actor.root.position;
+    const hits = [];
+    for (const foe of foes) {
+      const { actor } = (await stage.addUnit({ ...foe, pos: { x: 8, y: 7 } }))!;
+      const origin = actor.root.position.clone(), body = actor.root.getObjectByName('actor-body')!;
+      const at = () => actor.root.getObjectByName('strike-point')!.getWorldPosition(origin.clone());
+      const cues: string[] = [];
+      await stage.strike(foe.id, 'maren', foe.attacks[0]!, 2, cue => cues.push(cue));
+      const contact = at();
+      await stage.wait(0.48);
+      const returned = body.position.length() === 0 && actor.root.position.equals(origin);
+      actor.lie(true); actor.tick(0);
+      const height = () => actor.root.getObjectByName('ooze-body')?.scale.y ?? at().y;
+      const low = height();
+      actor.lie(false); actor.tick(0);
+      const up = height();
+      actor.fall(true);
+      const down = at();
+      actor.tick(0.8);
+      const settled = down.distanceTo(at());
+      hits.push({ name: foe.name, cues, y: contact.y, gap: contact.setY(0).distanceTo(mark), returned, low, up, settled });
+      stage.removeUnit(foe.id);
+    }
+    return hits;
+  }, { scene: SCENES.metro!, foes: ['giant-rat', 'wolf', 'sewer-ooze', 'imp'].map((id, i) => spawnMonster(id, i)) });
+  expect(results.flatMap(hit => hit.cues)).toEqual(['bite', 'bite', 'surge', 'sting']);
+  for (const hit of results) {
+    expect(hit.y, hit.name).toBeGreaterThan(0.33);
+    expect(hit.gap, hit.name).toBeLessThan(0.79);
+    expect(hit.returned, hit.name).toBe(true);
+    expect(hit.low, hit.name).toBeLessThan(hit.up);
+    expect(hit.settled, hit.name).toBeLessThan(0.001);
+  }
+});
+
+test('reduced motion keeps a biting wolf planted and settles the fall immediately', async ({ page }) => {
+  const { SCENES } = await import('../../src/world/scenes');
+  const { spawnMonster } = await import('../../src/rules/monster');
+  await open(page, 7, { pace: 1 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const result = await page.evaluate(async ({ scene, wolf }) => {
+    const { stage, heroes } = window.redline;
+    await stage.load(scene, 'night');
+    const target = (await stage.addUnit({ ...heroes[0]!, pos: { x: 9, y: 6 } }))!;
+    const { actor } = (await stage.addUnit({ ...wolf, pos: { x: 8, y: 7 } }))!;
+    const mark = target.actor.root.position;
+    actor.face(mark.x, mark.z, true);
+    const at = () => actor.root.getObjectByName('animal-head')!.getWorldPosition(mark.clone());
+    await stage.wait(0.06);
+    const before = at();
+    await stage.strike(wolf.id, heroes[0]!.id, wolf.attacks[0]!, 2, () => {});
+    const during = at();
+    actor.fall();
+    await stage.wait(0.05);
+    const down = at();
+    await stage.wait(0.6);
+    return { reach: before.distanceTo(during), drop: before.y - down.y, drift: down.distanceTo(at()) };
+  }, { scene: SCENES.metro!, wolf: spawnMonster('wolf', 0) });
+  expect(result.reach).toBeLessThan(0.01);
+  expect(result.drop).toBeGreaterThan(0.6);
+  expect(result.drift).toBeLessThan(0.001);
+});

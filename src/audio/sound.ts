@@ -48,6 +48,15 @@ const HITS: Partial<Record<DamageType, (k: Kit) => void>> = {
 const SOUNDS = {
   step: (k: Kit) => { k.sweep(1100, 380, 0.07, 0.3, { filter: 'lowpass' }); k.tone(120, 70, 0.05, 0.1); },
   swing: (k: Kit) => k.sweep(500, 1700, 0.19, 0.75, { q: 0.9, attack: 0.07 }),
+  bite: (k: Kit) => {
+    k.sweep(345, 895, 0.156, 0.38, { q: 3, attack: 0.05 });
+    k.sweep(2700, 640, 0.067, 0.32, { delay: 0.146 });
+  },
+  sting: (k: Kit) => k.sweep(650, 3900, 0.217, 0.39, { q: 2.7, attack: 0.13 }),
+  surge: (k: Kit) => {
+    k.sweep(410, 1060, 0.34, 0.54, { filter: 'lowpass', attack: 0.134 });
+    for (const [i, f] of [230, 340, 190].entries()) k.tone(f, f * 2.6, 0.083, 0.14, { delay: i * 0.062 });
+  },
   draw: (k: Kit) => k.sweep(550, 1280, 0.18, 0.085, { q: 6, attack: 0.056 }),
   bolt: (k: Kit) => { k.sweep(5100, 940, 0.074, 0.46, { q: 2.5 }); k.tone(228, 104, 0.084, 0.31, { type: 'triangle' }); k.sweep(780, 2250, 0.13, 0.14, { delay: 0.027 }); },
   glass: (k: Kit) => {
@@ -91,7 +100,7 @@ const SOUNDS = {
 };
 export type SoundName = keyof typeof SOUNDS;
 /** Sounds heard over and over get a little variety. The ones that carry a tune stay in key. */
-const VARIED = new Set<SoundName>(['step', 'swing', 'draw', 'bolt', 'shot', 'thud', 'crit', 'miss', 'block', 'fall']);
+const VARIED = new Set<SoundName>(['step', 'swing', 'bite', 'sting', 'surge', 'draw', 'bolt', 'shot', 'thud', 'crit', 'miss', 'block', 'fall']);
 const bend = () => 0.9 + variation.next() * 0.2;
 
 /** Room tone: noise through a filter that drifts, plus an optional hum. */

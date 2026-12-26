@@ -2,9 +2,14 @@ import * as THREE from 'three';
 import { batchSolids } from './solids';
 import type { Look } from '../rules/look';
 
-export type Mood = 'idle' | 'walk' | 'attack' | 'hurt' | 'dead';
+export type Mood = 'idle' | 'walk' | 'attack' | 'hurt' | 'prone' | 'dead';
 export interface DogCue { kind: 'tag-jingle' | 'give-paw'; elapsed: number }
-export interface Beast { root: THREE.Group; tick(time: number, mood: Mood, since: number, cue?: DogCue): void }
+export interface Beast { root: THREE.Group; reach: number; tick(time: number, mood: Mood, since: number, cue?: DogCue): void }
+
+// The lunge follows the same clock as the jaws, stinger and pseudopod.
+export const POUNCE = { hit: 0.24, end: 0.51 };
+const ease = THREE.MathUtils.smoothstep;
+const snap = (time: number) => ease(time, 0.045, POUNCE.hit) * (1 - ease(time, POUNCE.hit, POUNCE.end));
 
 const mat = (c: string, o: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.9, flatShading: true, ...o });
 const darker = (c: string, by: number) => `#${new THREE.Color(c).multiplyScalar(by).getHexString()}`;
@@ -98,6 +103,24 @@ function quadruped(tint: string, features: Look['features'], rat = false): Beast
     add(tail, new THREE.ConeGeometry(0.091, 0.198, 7), bib, 0, 0.118, -0.76, -1.09);
     batchSolids(tail, palette);
   }
+  const jaw = new THREE.Group();
+  if (!dog) {
+    const ivory = mat('#fff1bb');
+    palette.push(ivory);
+    jaw.name = 'animal-jaw';
+    jaw.position.set(0, rat ? -0.148 : -0.193, rat ? 0.212 : 0.226);
+    head.add(jaw);
+    const length = rat ? 0.2 : 0.29;
+    oval(jaw, bib, 0, -0.017, length / 2, rat ? 0.072 : 0.112, 0.054, length * 0.54);
+    oval(jaw, pink, 0, 0.019, length / 2, rat ? 0.065 : 0.101, 0.042, length * 0.51);
+    for (const side of [-1, 1]) {
+      add(jaw, new THREE.ConeGeometry(0.024, 0.085, 5), ivory, side * (rat ? 0.049 : 0.078), 0.049, length * 0.72);
+      const tooth = rat ? new THREE.BoxGeometry(0.039, 0.09, 0.047) : new THREE.ConeGeometry(0.037, 0.141, 6);
+      const fang = add(head, tooth, ivory, side * (rat ? 0.024 : 0.088), rat ? -0.167 : -0.189, rat ? 0.401 : 0.447, Math.PI);
+      if (side === 1) fang.name = 'strike-point';
+    }
+    batchSolids(jaw, palette);
+  }
   batchSolids(head, palette);
   const ink = features.includes('inked-paw') ? mat('#642887') : undefined;
   if (ink) palette.push(ink);
@@ -118,21 +141,29 @@ function quadruped(tint: string, features: Look['features'], rat = false): Beast
     return batchSolids(leg, palette);
   });
   batchSolids(body, palette);
-  return { root, tick(time, mood, since, cue) {
-    const down = mood === 'dead' ? Math.min(1, since * 3) : 0;
-    root.rotation.z = down * 1.53;
+  return { root, reach: rat ? 0.8 : 1.46, tick(time, mood, since, cue) {
+    const down = mood === 'dead' ? ease(since, 0.025, 0.38) : 0;
+    const low = mood === 'prone' ? 1 : 0, bite = mood === 'attack' ? snap(since) : 0;
+    const crouch = mood === 'attack' ? Math.sin(Math.PI * Math.min(1, since / 0.142)) : 0;
+    const hurt = mood === 'hurt' ? Math.sin(Math.min(1, since * 4) * Math.PI) : 0;
+    root.rotation.z = down * Math.PI / 2;
     root.position.x = height * down;
-    root.position.y = 0.34 * down;
-    body.position.set(0, mood === 'walk' ? Math.abs(Math.sin(time * 11)) * 0.1 : 0, mood === 'attack' ? Math.sin(Math.min(1, since * 2.6) * Math.PI) * 0.9 : mood === 'hurt' ? -Math.sin(Math.min(1, since * 4) * Math.PI) * 0.25 : 0);
+    root.position.y = (rat ? 0.34 : 0.398) * down;
+    const lower = (rat ? 0.09 : 0.39) * low + height * 0.15 * crouch;
+    const hop = mood === 'walk' ? Math.abs(Math.sin(time * 11)) * 0.1 : bite * (rat ? 0.36 : 0.146);
+    body.position.set(0, hop - lower, -0.22 * hurt);
     legs.forEach((leg, i) => {
       const gait = mood === 'walk' ? Math.sin(time * 11 + (i === 0 || i === 3 ? 0 : Math.PI)) : 0;
-      leg.rotation.x = gait * 0.72;
+      const bend = i < 2 ? -1 : 1;
+      leg.rotation.x = gait * 0.72 + bend * (bite * (i % 2 ? 0.73 : 1.06) + 0.69 * crouch + 1.21 * low + 0.48 * down);
       leg.position.y = height + Math.max(0, gait) * 0.084;
     });
-    head.rotation.x = mood === 'attack' ? -0.4 : Math.sin(time * 1.7) * 0.08;
+    head.rotation.x = Math.sin(time * 1.7) * 0.08 * (1 - down) * (1 - bite) - 0.37 * crouch - 0.22 * bite + 0.23 * down;
+    head.rotation.z = dog ? Math.max(0, Math.sin(time * 1.9)) * 0.33 * (1 - down) : 0.28 * hurt;
+    jaw.rotation.x = mood === 'attack' ? 0.94 * ease(since, 0.035, 0.16) * (1 - ease(since, 0.18, 0.267)) : 0;
+    if (!dog) eye.visible = down < 0.52;
     tail.rotation.y = Math.sin(time * (dog ? 6.5 : 3)) * (dog ? 0.68 : 0.24) * (1 - down);
-    tail.rotation.x = rat ? 0 : dog ? 0.46 : -0.62;
-    if (dog) head.rotation.z = Math.max(0, Math.sin(time * 1.9)) * 0.33;
+    tail.rotation.x = (rat ? 0 : dog ? 0.46 : -0.62) + 0.47 * (crouch + bite + low);
     if (cue?.kind === 'tag-jingle') {
       // A questioning tilt, then one the other way when they try it again.
       const t = cue.elapsed;
@@ -151,27 +182,116 @@ function ooze(tint: string): Beast {
   const root = new THREE.Group();
   const skin = new THREE.MeshPhysicalMaterial({ color: tint, roughness: 0.15, transparent: true, opacity: 0.82, clearcoat: 1, emissive: tint, emissiveIntensity: 0.12 });
   const blob = add(root, new THREE.SphereGeometry(0.85, 20, 14), skin, 0, 0.5, 0);
-  const bits = [[0.3, 0.5, 0.2], [-0.25, 0.35, -0.2], [0, 0.7, -0.3]].map(([x, y, z]) => add(root, new THREE.DodecahedronGeometry(0.12), mat('#d9d2bd'), x!, y!, z!));
-  return { root, tick(time, mood, since) {
-    const dead = mood === 'dead' ? Math.min(1, since * 2) : 0, lunge = mood === 'attack' ? Math.sin(Math.min(1, since * 2.4) * Math.PI) : 0;
-    const w = 1 + Math.sin(time * 2.4) * 0.05 + (mood === 'walk' ? Math.sin(time * 9) * 0.12 : 0) + dead * 0.7;
-    blob.scale.set(w - lunge * 0.2, Math.max(0.1, 0.72 / w + lunge * 0.4 - dead * 0.35), w + lunge * 0.5); blob.position.z = lunge * 0.5; blob.position.y = 0.5 - dead * 0.4;
-    bits.forEach((b, i) => { b.rotation.y = time * 0.4 + i; b.position.y = 0.4 + Math.sin(time + i * 2) * 0.12 - dead * 0.35; });
+  blob.name = 'ooze-body';
+  const bone = mat('#efe6c8');
+  const bits = [[0.3, 0.5, 0.2], [-0.25, 0.35, -0.2], [0, 0.7, -0.3]].map(([x, y, z]) => add(root, new THREE.DodecahedronGeometry(0.12), bone, x!, y!, z!));
+  // A curling wave rises from the back. Debris suspended in the crest
+  // travels up and over with it, then sinks back into the puddle.
+  const pod = new THREE.Group();
+  pod.position.set(0, 0.39, -0.17);
+  root.add(pod);
+  const arc = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0.68, 0.32),
+    new THREE.Vector3(-0.12, 1.01, 0.96), new THREE.Vector3(0, 0.9, 1.53), new THREE.Vector3(0, 0.6, 1.84),
+  ]);
+  const wave = new THREE.TubeGeometry(arc, 14, 0.42, 9);
+  const vertices = wave.getAttribute('position');
+  for (let i = 0; i < vertices.count; i++) {
+    const t = Math.floor(i / 10) / 14;
+    vertices.setX(i, vertices.getX(i) * (1.37 - 0.68 * t));
+  }
+  wave.computeVertexNormals();
+  add(pod, wave, skin, 0, 0, 0);
+  add(pod, new THREE.SphereGeometry(0.415, 12, 8), skin, 0, 0.6, 1.84).name = 'strike-point';
+  add(pod, new THREE.SphereGeometry(0.118, 7, 5), skin, -0.37, 1.47, 1.38);
+  add(pod, new THREE.SphereGeometry(0.074, 7, 5), skin, 0.35, 1.31, 1.64);
+  add(pod, new THREE.DodecahedronGeometry(0.123), bone, -0.05, 0.83, 1.88);
+  return { root, reach: 2.04, tick(time, mood, since) {
+    const dead = mood === 'dead' ? ease(since, 0, 0.47) : 0;
+    const flat = mood === 'prone' ? 0.55 : dead;
+    const lunge = mood === 'attack' ? snap(since) : 0;
+    const recoil = mood === 'hurt' ? Math.sin(Math.PI * Math.min(1, since * 3.8)) : 0;
+    const w = 1 + Math.sin(time * 2.4) * 0.05 * (1 - dead) + (mood === 'walk' ? Math.sin(time * 9) * 0.12 : 0) + flat * 0.52 + 0.22 * recoil;
+    blob.scale.set(w - lunge * 0.18, Math.max(0.106, 0.72 / w + lunge * 0.18 - flat * 0.37), w - lunge * 0.135);
+    blob.position.y = blob.scale.y * 0.67;
+    pod.visible = lunge > 0.04;
+    pod.scale.set(0.45 + 0.55 * lunge, lunge, lunge);
+    pod.rotation.x = -0.42 * (1 - lunge);
+    bits.forEach((b, i) => {
+      b.rotation.y = 0.67 * Math.sin(time * 0.7 + i) * (1 - dead) + i;
+      b.position.y = 0.4 + Math.sin(time + i * 2) * 0.12 * (1 - flat) - flat * 0.3;
+    });
   } };
 }
 
 function imp(tint: string): Beast {
-  const root = new THREE.Group(), body = new THREE.Group(), skin = mat(tint), dark = mat(darker(tint, 0.45), { side: THREE.DoubleSide }), eye = new THREE.MeshBasicMaterial({ color: '#ffe08a' });
+  const root = new THREE.Group(), body = new THREE.Group(), skin = mat(tint), dark = mat(darker(tint, 0.39));
+  const eye = new THREE.MeshBasicMaterial({ color: '#ffe08a' }), ivory = mat('#f0c985');
+  const membrane = mat(darker(tint, 0.6), { side: THREE.DoubleSide });
+  body.name = 'imp-body';
   root.add(body);
-  add(body, new THREE.CapsuleGeometry(0.2, 0.32, 4, 8), skin, 0, 0, 0); const head = add(body, new THREE.SphereGeometry(0.25, 8, 6), skin, 0, 0.5, 0.05);
-  for (const s of [-1, 1]) { add(head, new THREE.ConeGeometry(0.06, 0.32, 5), dark, s * 0.15, 0.27, 0, 0, 0, -s * 0.35); add(head, new THREE.SphereGeometry(0.04, 6, 4), eye, s * 0.1, 0.04, 0.22); add(body, new THREE.CylinderGeometry(0.05, 0.04, 0.45, 5), skin, s * 0.13, -0.5, 0, 0.3); add(body, new THREE.CylinderGeometry(0.045, 0.03, 0.5, 5), skin, s * 0.3, 0, 0.12, -0.8, 0, s * 0.4); }
-  add(body, new THREE.CylinderGeometry(0.02, 0.05, 0.9, 5), dark, 0, -0.35, -0.42, 1); 
-  const shape = new THREE.Shape(); shape.moveTo(0, 0); shape.lineTo(0.95, 0.55); shape.lineTo(0.8, 0.05); shape.lineTo(0.55, 0.05); shape.lineTo(0.45, -0.25); shape.lineTo(0.2, -0.1);
-  const wings = [-1, 1].map((s) => { const p = new THREE.Group(); p.position.set(s * 0.08, 0.15, -0.16); p.scale.x = s; add(p, new THREE.ShapeGeometry(shape), dark, 0, 0, 0); body.add(p); return p; });
-  return { root, tick(time, mood, since) {
-    const dead = mood === 'dead' ? Math.min(1, since * 2.2) : 0;
-    body.position.set(0, (1.55 + Math.sin(time * 3) * 0.12) * (1 - dead) + 0.2 * dead, mood === 'attack' ? Math.sin(Math.min(1, since * 2.6) * Math.PI) * 0.9 : 0);
-    body.rotation.x = mood === 'walk' ? 0.35 : dead * 1.5; wings.forEach((w, i) => { w.rotation.y = (i ? 1 : -1) * (dead ? 1 : 0.2 + Math.sin(time * 16) * 0.6); });
+  add(body, new THREE.CapsuleGeometry(0.2, 0.32, 4, 8), skin, 0, 0, 0);
+  add(body, new THREE.SphereGeometry(0.286, 10, 7), skin, 0, 0.5, 0.05);
+  for (const s of [-1, 1]) {
+    add(body, new THREE.ConeGeometry(0.073, 0.32, 5), dark, s * 0.157, 0.753, 0, 0, 0, -s * 0.365);
+    add(body, new THREE.ConeGeometry(0.09, 0.275, 5), skin, s * 0.278, 0.53, 0.028, -0.23, 0, -s * 1.14);
+    add(body, new THREE.SphereGeometry(0.055, 6, 4), eye, s * 0.108, 0.533, 0.303);
+    add(body, new THREE.BoxGeometry(0.158, 0.037, 0.084), dark, s * 0.115, 0.595, 0.282, 0, 0, s * 0.4);
+    add(body, new THREE.ConeGeometry(0.033, 0.108, 5), ivory, s * 0.078, 0.349, 0.263, Math.PI);
+    add(body, new THREE.CylinderGeometry(0.072, 0.043, 0.397, 5), skin, s * 0.13, -0.423, -0.092, 0.45);
+    add(body, new THREE.ConeGeometry(0.081, 0.21, 5), dark, s * 0.13, -0.61, -0.122, 1.94);
+    add(body, new THREE.CylinderGeometry(0.057, 0.04, 0.454, 5), skin, s * 0.257, 0.02, 0.118, -0.8, 0, s * 0.48);
+    add(body, new THREE.SphereGeometry(0.075, 7, 5), dark, s * 0.361, -0.101, 0.258);
+  }
+  const shape = new THREE.Shape();
+  shape.moveTo(0, 0); shape.lineTo(0.51, 0.5); shape.lineTo(1.12, 0.62);
+  shape.quadraticCurveTo(0.83, 0.28, 0.935, 0.016);
+  shape.quadraticCurveTo(0.625, 0.116, 0.545, -0.27);
+  shape.quadraticCurveTo(0.276, -0.14, 0.15, -0.421);
+  const wings = [-1, 1].map(s => {
+    const wing = new THREE.Group();
+    wing.name = 'imp-wing';
+    wing.position.set(s * 0.132, 0.132, -0.106);
+    wing.scale.x = s;
+    body.add(wing);
+    add(wing, new THREE.ShapeGeometry(shape, 5), membrane, 0, 0, 0);
+    for (const [x, y] of [[0, 0], [0.545, -0.27], [0.935, 0.016], [1.12, 0.62]] as const) {
+      const dx = x - 0.51, dy = y - 0.5;
+      add(wing, new THREE.CylinderGeometry(0.021, 0.044, Math.hypot(dx, dy), 5), dark, 0.51 + dx / 2, 0.5 + dy / 2, 0, 0, 0, -Math.atan2(dx, dy));
+    }
+    return batchSolids(wing, [dark]);
+  });
+  // Three joints let the barb tuck behind the legs, then whip forward underneath.
+  const hip = new THREE.Group(), curl = new THREE.Group(), barb = new THREE.Group();
+  hip.name = 'imp-tail';
+  hip.position.set(0, -0.153, -0.116);
+  body.add(hip);
+  hip.add(curl); curl.position.z = 0.55;
+  curl.add(barb); barb.position.z = 0.495;
+  for (const [part, length] of [[hip, 0.56], [curl, 0.51], [barb, 0.33]] as const) {
+    add(part, new THREE.CylinderGeometry(0.055, 0.073, length, 7), dark, 0, 0, length / 2, Math.PI / 2);
+  }
+  add(barb, new THREE.ConeGeometry(0.116, 0.43, 6), ivory, 0, 0, 0.46, Math.PI / 2).name = 'strike-point';
+  batchSolids(body, [skin, dark, ivory]);
+  return { root, reach: 1.38, tick(time, mood, since) {
+    const dead = mood === 'dead' ? ease(since, 0, 0.46) : 0, low = mood === 'prone' ? 1 : 0;
+    const strike = mood === 'attack' ? snap(since) : 0;
+    const hurt = mood === 'hurt' ? Math.sin(Math.PI * Math.min(1, since * 3.6)) : 0;
+    const hover = 1 - dead - low;
+    body.position.y = (1.53 + Math.sin(time * 3) * 0.12 * (1 - strike)) * hover + 0.29 * dead + 0.61 * low - 0.17 * strike;
+    body.rotation.x = mood === 'walk' ? 0.35 : dead * 1.55 - 0.39 * strike - 0.33 * hurt;
+    eye.visible = dead < 0.52;
+    wings.forEach((w, i) => {
+      const side = i ? 1 : -1;
+      w.rotation.y = side * ((0.46 + Math.sin(time * 16) * 0.61) * hover * (1 - strike) + 0.69 * strike + 1.29 * low);
+      w.rotation.z = side * (0.38 * strike - 0.32 * low);
+    });
+    const idle = hover * (1 - strike);
+    hip.rotation.x = (2.63 + 0.24 * Math.sin(time * 4)) * idle + 1.29 * strike + 3.02 * low + 1.57 * dead;
+    curl.rotation.x = -1.33 * idle - 0.71 * strike;
+    barb.rotation.x = -1.51 * idle - 0.81 * strike;
+    curl.rotation.y = -0.95 * dead;
+    barb.rotation.y = -1.1 * dead;
   } };
 }
 

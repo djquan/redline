@@ -1071,7 +1071,7 @@ export class Stage {
     if (degree >= 2 && move !== 'trip') defender.once('Hit_A');
   }
 
-  async strike(id: string, target: string, attack: Attack, degree: Degree, sound: (cue: 'swing' | 'shot' | 'draw' | 'bolt') => void) {
+  async strike(id: string, target: string, attack: Attack, degree: Degree, sound: (cue: 'swing' | 'shot' | 'draw' | 'bolt' | 'bite' | 'sting' | 'surge') => void) {
     const actor = this.units.get(id)?.actor;
     if (!actor) return;
     const from = this.middle(id), to = this.middle(target);
@@ -1080,8 +1080,10 @@ export class Stage {
     const shot = attack.range ? await readyShot(actor, attack, from.distanceTo(to)) : undefined;
     const { hit, trail } = actor.swing(attack, to, degree, this.reduced, shot?.draw);
     if (!this.reduced) this.units.get(target)?.actor.brace(hit + (shot?.life ?? 0), degree < 2);
-    if (!attack.range) sound('swing');
-    else if (shot?.draw) sound('draw');
+    if (!attack.range) {
+      const body = actor.look.body;
+      sound(body === 'wolf' || body === 'rat' ? 'bite' : body === 'imp' ? 'sting' : body === 'ooze' ? 'surge' : 'swing');
+    } else if (shot?.draw) sound('draw');
     if (trail) this.effects.track(trail.blade, trail.life, trail.trace);
     await this.wait(hit);
     if (!shot) return;

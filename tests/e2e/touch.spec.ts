@@ -8197,3 +8197,40 @@ for (const [item, type, width, height] of [['acid-flask', 'acid', 412, 570], ['a
     await expect.poll(() => page.evaluate(() => window.redline.stage.effects.root.children.length)).toBe(0);
   });
 }
+
+test('a tripped wolf stays low across Continue and gets to its feet on its turn', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 570 });
+  await open(page, 5, { pace: 3, lessons: false, reactions: 'always' });
+  const fight = new Timeline({
+    scene: 'metro', time: 'night', seed: 5,
+    party: [{ build: { ...PREMADES.find(b => b.id === 'maren')!, hands: { main: 'longsword' } }, at: { x: 1, y: 8 } }],
+    foes: [{ id: 'wolf', hp: 80, at: { x: 2, y: 8 } }],
+  });
+  await page.evaluate(f => {
+    const key = 'redline.save.v1';
+    localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key)!), fights: { sandbox: f } }));
+  }, fight.save());
+  const resume = async () => {
+    await page.reload();
+    await page.getByRole('button', { name: /Back to the fight/ }).tap();
+    await expect(page.locator('.end:visible')).toBeEnabled();
+    await settled(page);
+  };
+  const head = () => page.evaluate(() => {
+    const wolf = window.redline.stage.units.get('foe-0')!.actor.root;
+    return wolf.getObjectByName('animal-head')!.getWorldPosition(wolf.position.clone()).y;
+  });
+  await resume();
+  expect(await head()).toBeGreaterThan(1.1);
+  await page.getByRole('tab', { name: 'Skills' }).tap();
+  await page.locator('[data-action=trip]').tap();
+  await settled(page);
+  const at = await page.evaluate(() => window.redline.stage.screenOf({ x: 2, y: 8 }));
+  await page.touchscreen.tap(at.x, at.y - 8);
+  await page.locator('.tip .go').tap();
+  await expect.poll(head).toBeLessThan(0.9);
+  await resume();
+  expect(await head()).toBeLessThan(0.9);
+  await page.locator('.end').tap();
+  await expect.poll(head).toBeGreaterThan(1.1);
+});

@@ -80,7 +80,7 @@ export class Battle {
     while (!this.abandoned) {
       const { step } = line;
       // A shield is still visible until the instant it absorbs the blow.
-      if (!('event' in step) || step.event.t !== 'block') this.defenses();
+      if (!('event' in step) || step.event.t !== 'block') this.postures();
       if ('winner' in step) { winner = step.winner; break; }
       if ('event' in step) { this.note(step.event); this.remark(step.event); await this.show(step.event); line.proceed(); this.wet(); continue; }
       this.settle(); stage.haste = 1;
@@ -165,7 +165,7 @@ export class Battle {
     for (const c of this.e.creatures) {
       const actor = stage.units.get(c.id)?.actor;
       stage.place(c.id, c.pos); stage.setHealth(c.id, c.hp / c.maxHp);
-      if (!alive(c)) actor?.fall(); else actor?.rest();
+      if (!alive(c)) actor?.fall(true); else actor?.rest();
       if (c.dead) stage.hideRing(c.id); else stage.showRing(c.id);
       await actor?.equip(wardrobeOf(c));
     }
@@ -238,7 +238,7 @@ export class Battle {
     const actor = (id: string) => stage.units.get(id)?.actor;
     if (ev.t !== 'step' && ev.t !== 'log') this.settle();
     switch (ev.t) {
-      case 'log': this.postures(); return;
+      case 'log': return;
       case 'round': {
         hud.round(ev.round);
         this.shift();
@@ -344,7 +344,7 @@ export class Battle {
       case 'revived': { const a = actor(ev.id); this.refresh(ev.id); return stage.wait((a?.getUp() ?? 0) * 0.6); }
       case 'block': {
         await stage.intercept(ev.id, ev.target, ev.source, !!ev.magic);
-        this.defenses();
+        this.postures();
         sound.play('block');
         stage.float(ev.target, 'Blocked ' + ev.amount, 'good');
         hud.refresh();
@@ -370,7 +370,9 @@ export class Battle {
   private score() { this.sound.mood(this.e.winner ? 'calm' : this.e.creatures.some((c) => isHero(c) && !c.dead && c.hp <= c.maxHp / 4) ? 'danger' : this.e.pitch ? 'busk' : 'fight'); }
 
   private lit(row: number | null) { this.stage.light(row, LANE, this.e.grid.w); }
-  private defenses() {
+  // Trip applies prone after its roll is logged. Follow the live condition
+  // through the next event or decision, including a restored turn.
+  private postures() {
     const { e, stage } = this;
     for (const c of e.creatures) {
       const live = alive(c), shield = c.shield;
@@ -378,10 +380,11 @@ export class Battle {
       const id = ready && c.effects.find(x => x.id === 'guard-ally')?.note;
       const ally = id && e.get(id);
       const guard = ally && alive(ally) && e.canReact(c) && e.inReach(c, ally, 5) ? stage.units.get(ally.id)?.actor : undefined;
-      stage.units.get(c.id)?.actor.defend(!!ready && shield.raised, live && c.effects.some(x => x.id === 'shield-spell'), guard);
+      const actor = stage.units.get(c.id)?.actor;
+      if (live) actor?.lie(condition(c, 'prone') > 0);
+      actor?.defend(!!ready && shield.raised, live && c.effects.some(x => x.id === 'shield-spell'), guard);
     }
   }
-  private postures() { for (const c of this.e.creatures) if (alive(c)) this.stage.units.get(c.id)?.actor.lie(condition(c, 'prone') > 0); }
   private refresh(id: string) { const c = this.e.get(id); this.stage.setHealth(id, c.hp / c.maxHp); this.hud.refresh(); }
 
   // ---- the player's turn ----

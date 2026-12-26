@@ -9,7 +9,7 @@ import type { Attack, Creature } from '../rules/creature';
 import type { Look } from '../rules/look';
 import type { Bystander } from '../story/director';
 import { loadBody, loadClips, release } from './assets';
-import { type Beast, type DogCue, type Mood, buildBeast } from './beasts';
+import { type Beast, type DogCue, type Mood, POUNCE, buildBeast } from './beasts';
 import { captainsHarness, pipPockets, scholarsHat, smithsBeard, trackersMantle, travellingLute } from './companions';
 import { redScarf } from './bridge';
 import { borrowedCoat, heraldTrumpet } from './coronation';
@@ -224,7 +224,11 @@ export class Actor {
       this.watch.position.y += 0.105;
     }
     if (this.trick) this.trick.elapsed = reduced ? 1 : Math.min(1, this.trick.elapsed + realSeconds);
-    this.beast?.tick(reduced && this.mood === 'idle' ? 0.69 : this.time, this.mood, this.time - this.moodAt, this.trick);
+    if (this.beast) {
+      const pose = this.low && this.mood === 'idle' ? 'prone' : this.mood;
+      const still = reduced && pose !== 'walk';
+      this.beast.tick(still ? 0.69 : this.time, pose, still ? 1 : this.time - this.moodAt, this.trick);
+    }
     let turn = this.heading - this.spin.rotation.y;
     turn = Math.atan2(Math.sin(turn), Math.cos(turn));
     this.spin.rotation.y += turn * Math.min(1, dt * 12);
@@ -263,7 +267,7 @@ export class Actor {
 
   rest() { this.fallen = false; this.setMood('idle'); this.start(this.low ? 'Lie_Idle' : this.guarding ? 'Blocking' : TWO_HANDED.includes(this.held.main ?? '') ? '2H_Melee_Idle' : 'Idle', false, 0.2); }
   /** Knocked down but not out. They stay there between clips until they stand. */
-  lie(low: boolean) { if (this.low === low || this.beast) return; this.low = low; if (this.restAt === Infinity && !this.fallen) this.rest(); }
+  lie(low: boolean) { if (this.low === low) return; this.low = low; if (this.restAt === Infinity && !this.fallen) this.rest(); }
   /** Keep the breathing and weight shifts of a shared animation. Only
    * override the joints involved in this actor's gesture on a private clip. */
   private pose(base: string, joints: Record<string, THREE.Euler>) {
@@ -590,8 +594,13 @@ export class Actor {
   swing(a: Attack, target: THREE.Vector3, degree: Degree, reduced: boolean, draw?: (t: number) => void) {
     this.setMood('attack');
     if (this.beast) {
-      this.restAt = this.time + 0.45;
-      return { hit: 0.2, end: 0.45 };
+      this.restAt = this.time + POUNCE.end;
+      if (!reduced && !this.low && !this.fallen) {
+        const stride = target.clone().sub(this.root.position).setY(0);
+        stride.setLength(Math.max(0, stride.length() - this.beast.reach * this.look.scale - 0.36));
+        this.lunge = { stride, ...POUNCE };
+      }
+      return { ...POUNCE };
     }
     if (draw || a.model === 'crossbow') {
       this.aiming = { draw };
@@ -630,7 +639,11 @@ export class Actor {
     this.fallen = true;
     this.setMood('dead');
     const duration = this.start('Death_A', true, 0.1, 1.3);
-    if (instant) this.mixer?.update(duration + 0.01);
+    if (instant) {
+      this.mixer?.update(duration + 0.01);
+      this.moodAt = this.time - 1;
+      this.beast?.tick(this.time, 'dead', 1);
+    }
   }
   getUp(): number { this.fallen = false; this.low = false; this.setMood('idle'); return this.start('Lie_StandUp', true, 0.15, 1.5); }
 
