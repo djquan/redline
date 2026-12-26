@@ -889,8 +889,12 @@ test.describe('the field medic', () => {
     await expect(page.locator('.whose')).toContainText('Brannoch');
     await page.evaluate(() => { window.redline.battle!.e.active!.hp -= 4; });
     await page.getByRole('tab', { name: 'Gear' }).tap();
-    await page.locator('[data-action=swap]').tap({ timeout: 5000 });
+    const swap = page.locator('[data-action=swap]');
+    await expect(swap.locator('[data-gear=fist]')).toBeVisible();
+    await swap.tap({ timeout: 5000 });
     await expect.poll(() => page.evaluate(() => window.redline.battle!.e.active!.freeHand)).toBe(true);
+    await expect(swap).toHaveAccessibleName(/Switch to Warhammer and Steel Shield/);
+    expect(await swap.locator('svg').evaluateAll(nodes => nodes.map(n => n.getAttribute('data-gear')))).toEqual(['warhammer', 'steel-shield']);
     await page.getByRole('tab', { name: 'Skills' }).tap();
     await page.locator('[data-action=battle-medicine]').tap();
     await expect(page.locator('.tip')).toContainText('Battle Medicine');
@@ -8184,6 +8188,7 @@ for (const [item, type, width, height] of [['acid-flask', 'acid', 412, 570], ['a
     await expect(page.locator('.whose')).toContainText('Pip');
     const aim = async () => {
       await page.getByRole('tab', { name: 'Gear' }).tap();
+      await expect(page.locator(`[data-action="item:${item}"] svg[data-gear="${item}"]`)).toBeVisible();
       await page.locator(`[data-action="item:${item}"]`).tap();
       await settled(page);
       const at = await page.evaluate(() => window.redline.stage.screenOf({ x: 7, y: 7 }));
@@ -8430,6 +8435,8 @@ test('the illustrated kit distinguishes a pair, a spare bow and a shield, with t
   await expect(kit.getByText('Hatchet ×2', { exact: true })).toBeVisible();
   await expect(kit).toContainText(/Throw .+up to 20 ft/);
   await expect(kit).toContainText('up to 240 ft');
+  await expect(kit).toContainText('none against your prey');
+  await expect(kit).toContainText('120 ft against your prey');
   await expect(kit).toContainText('Minor Healing Potion ×2');
   await expect(kit).toContainText('Minor Elixir of Life ×2');
   const hero = PREMADES.find(b => b.id === 'grukka')!;
@@ -8451,4 +8458,51 @@ test('the illustrated kit distinguishes a pair, a spare bow and a shield, with t
   await pick('Ilyrene Vash');
   await expect(kit).toContainText('1d8');
   await expect(kit).not.toContainText('Swap Weapons');
+});
+
+test('the gear counter shows every illustration, complete bonuses and a reachable price while shopping', async ({ page }) => {
+  await page.setViewportSize({ width: 344, height: 570 });
+  await open(page);
+  await page.getByRole('button', { name: /^Party/ }).tap();
+  await page.locator('[data-hero=maren]').getByRole('button', { name: 'Edit' }).tap();
+  const stop = (name: string) => page.locator('.stations').getByRole('button', { name, exact: true }).tap();
+  await stop('Ancestry');
+  await page.locator('[data-pick=goblin]').tap();
+  await stop('Gear');
+  await page.getByRole('button', { name: 'Show everything' }).tap();
+  const { ARMORS, WEAPONS, CONSUMABLES, SHIELDS } = await import('../../src/rules/data/gear');
+  const art = page.locator('.stop-body svg[data-gear]');
+  const expected = Object.keys({ ...ARMORS, ...WEAPONS, ...CONSUMABLES, ...SHIELDS }).sort();
+  const names = await art.evaluateAll(icons => [...new Set(icons.map(icon => icon.getAttribute('data-gear')))].sort());
+  expect(names).toEqual(expected);
+  const details = page.getByRole('button', { name: 'Character sheet' });
+  await details.tap();
+  await expect(details).toHaveAttribute('aria-expanded', 'true');
+  expect(await lost(page, '.creator .foot')).toEqual([]);
+  await expect(page.locator('.side .sheet .abilities')).toBeInViewport();
+  await page.locator('.side .rows').scrollIntoViewIfNeeded();
+  await expect(details).toBeInViewport({ ratio: 1 });
+  await details.tap();
+  await expect(details).toHaveAttribute('aria-expanded', 'false');
+  const price = page.locator('.purse b');
+  const add = page.getByRole('button', { name: 'More Acid Flask' });
+  const before = await price.innerText();
+  await add.tap();
+  await expect(price).not.toHaveText(before);
+  await expect(price).toBeInViewport({ ratio: 1 });
+  expect(await price.evaluate(el => el.getBoundingClientRect().top >= document.querySelector('.side')!.getBoundingClientRect().bottom)).toBe(true);
+  expect(await lost(page, '.stations')).toEqual([]);
+  await page.getByRole('button', { name: 'Fewer Acid Flask' }).tap();
+  await expect(price).toHaveText(before);
+  for (const [width, height] of [[320, 480], [344, 570], [568, 320], [751, 390], [704, 850], [1360, 820]] as const) {
+    await page.setViewportSize({ width, height });
+    await page.locator('[data-pick=main-rapier]').scrollIntoViewIfNeeded();
+    await expect(price).toBeInViewport({ ratio: 1 });
+    expect(await page.locator('.creator').evaluate(root => {
+      const side = root.querySelector('.side')!.getBoundingClientRect();
+      return [...root.querySelectorAll('.vitals dt, .vitals dd, .card, .card b, .stop-body, .purse')].filter(el =>
+        el.scrollWidth > el.clientWidth + 1 || (el.closest('.vitals') && el.getBoundingClientRect().bottom > side.bottom + 1)
+      ).map(el => el.textContent?.slice(0, 30));
+    })).toEqual([]);
+  }
 });

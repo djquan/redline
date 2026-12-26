@@ -11,6 +11,7 @@ import type { Aimed, Insets } from '../render/stage';
 import { face, h, percent, pips, signed } from './dom';
 import { momentum, runUp } from '../rules/courier';
 import { triage } from './triage';
+import { gearArt } from './gearArt';
 import { conditionWords, pairedCopy, traitWords } from './words';
 
 interface Controller { mine: boolean; by: string; away: string | undefined }
@@ -18,6 +19,15 @@ type ControllerOf = (id: string) => Controller | undefined;
 function labelFor(player: Controller) {
   const name = player.mine ? 'You' : player.by;
   return player.away ? `${name} · ${player.away} away` : name;
+}
+
+function gearPreview(a: Action, c: Creature) {
+  if (a.id.startsWith('item:')) return gearArt(a.id.slice(5));
+  if (a.id !== 'swap' || !c.altAttacks) return null;
+  const ids = c.altAttacks.filter(x => x.hand !== 'body' && !x.id.endsWith(':thrown')).map(x => x.id.split(':')[1]!);
+  if (c.altShield) ids.push(c.altShield.id);
+  if (!ids.length) ids.push('fist');
+  return h('span', { class: 'next-set', role: 'img', 'aria-label': a.desc }, ids.map(gearArt));
 }
 
 const budget = (cost: number, now: number) => `${cost} action${cost === 1 ? '' : 's'} · ${now - cost} left`;
@@ -452,7 +462,10 @@ export class Hud {
       const formsOf = (a: Action) => (a.spell ? shown.filter((x) => x.spell === a.spell) : [a]);
       const buttons = shown.filter((a) => formsOf(a)[0] === a).map((a) => {
         const forms = formsOf(a);
-        if (forms.length === 1) return button(a, 'act', h('span', { class: 'name' }, a.name), h('span', { class: 'meta' }, a.cost ? pips(a.cost) : h('em', {}, 'free'), count(a)));
+        if (forms.length === 1) {
+          return button(a, 'act', h('span', { class: 'name' }, a.name),
+            h('span', { class: 'meta' }, a.cost ? pips(a.cost) : h('em', {}, 'free'), count(a), gearPreview(a, c)));
+        }
         return h('div', { class: 'act forms' },
           h('span', { class: 'name' }, SPELLS[a.spell!]!.name, count(a),
             a.spell === 'heal' && h('small', {}, '+8 HP with 2 actions')),

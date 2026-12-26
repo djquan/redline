@@ -6,6 +6,7 @@ import { SPELLS, type Spell, spellsFor } from '../rules/data/spells';
 import { type BodyModel, CLOTHS, HAIRS, type Look } from '../rules/look';
 import { SCALE_FOR, idleFeats, newId, outfit, randomBuild, randomName, restyle, settle, skinsFor } from '../rules/premades';
 import { h, present, signed } from './dom';
+import { gearArt } from './gearArt';
 import { sheet, titleCase } from './sheet';
 
 const STOPS = ['Class', 'Ancestry', 'Background', 'Abilities', 'Training', 'Magic', 'Gear', 'Appearance'] as const;
@@ -27,8 +28,8 @@ export function creator(start: Build | null, done: (b: Build | null, changed: bo
     draw(); body.scrollTop = scroll;
   };
 
-  interface CardOptions { on: boolean; pick: () => void; blocked?: string | null; meta?: string | undefined; key?: string }
-  const card = (x: Pick<Option, 'name' | 'desc' | 'narrative'>, o: CardOptions) => h('button', { class: `card${o.on ? ' on' : ''}`, 'aria-pressed': o.on, disabled: !!o.blocked, 'data-pick': o.key, onclick: o.pick }, h('b', {}, x.name, o.meta && h('em', {}, o.meta)), h('span', {}, x.desc), x.narrative && h('i', {}, 'No effect in this version'), o.blocked && h('i', {}, o.blocked));
+  interface CardOptions { art?: string; on: boolean; pick: () => void; blocked?: string | null; meta?: string | undefined; key?: string }
+  const card = (x: Pick<Option, 'name' | 'desc' | 'narrative'>, o: CardOptions) => h('button', { class: `card${o.on ? ' on' : ''}`, 'aria-pressed': o.on, disabled: !!o.blocked, 'data-pick': o.key, onclick: o.pick }, o.art && gearArt(o.art), h('b', {}, x.name, o.meta && h('em', {}, o.meta)), h('span', {}, x.desc), x.narrative && h('i', {}, 'No effect in this version'), o.blocked && h('i', {}, o.blocked));
   const group = (title: string, note: string, ...cards: (HTMLElement | null)[]) => h('section', { class: 'group' }, h('h3', {}, title, note && h('small', {}, note)), h('div', { class: 'cards' }, cards));
   const one = (title: string, options: Option[], value: string | undefined, choose: (n: Build, id: string) => void, note = '') => group(title, note, ...options.map((x) => card(x, { on: value === x.id, key: x.id, pick: () => value !== x.id && set((n) => choose(n, x.id)) })));
   /** One more casting while there's room. With none left, takes this spell's castings away, or swaps out the oldest. */
@@ -93,27 +94,30 @@ export function creator(start: Build | null, done: (b: Build | null, changed: bo
     Gear: () => {
       const spent = goldSpent(b), left = Math.round((STARTING_GOLD - spent) * 10) / 10, rank = ['Untrained', '', 'Expert'];
       const usable = <T extends { id: string }>(xs: T[], rankOf: (x: T) => number, held: string | undefined) => xs.filter((x) => everything || rankOf(x) > 0 || x.id === held);
-      const weaponCards = (slot: 'main' | 'off') => usable(Object.values(WEAPONS), (w) => weaponRank(b, w), b.hands[slot]).filter((w) => (!w.ancestry || w.ancestry === b.ancestry) && (slot === 'main' || (w.hands === 1 && w.category !== 'unarmed'))).map((w) => card({ name: w.name, desc: `1d${w.die} ${w.type}${w.range ? `, ${w.range} ft` : ''}. ${w.traits.map((x) => x.replace(/^versatile-([bps])$/, (_, t: string) => `or ${{ b: 'bludgeoning', p: 'piercing', s: 'slashing' }[t]}`).replace(/-d?(\d+)$/, ' $1')).join(', ')}` }, { on: b.hands[slot] === w.id, key: `${slot}-${w.id}`, meta: [rank[weaponRank(b, w)], w.price ? `${w.price} gp` : ''].filter(Boolean).join(', '), pick: () => set((n) => { if (slot === 'main') { n.hands = { main: w.id, ...(w.hands === 1 && n.hands.off ? { off: n.hands.off } : {}) }; } else if (n.hands.off === w.id) delete n.hands.off; else n.hands.off = w.id; }, loose) }));
+      const weaponCards = (slot: 'main' | 'off') => usable(Object.values(WEAPONS), (w) => weaponRank(b, w), b.hands[slot]).filter((w) => (!w.ancestry || w.ancestry === b.ancestry) && (slot === 'main' || (w.hands === 1 && w.category !== 'unarmed'))).map((w) => card({ name: w.name, desc: `1d${w.die} ${w.type}${w.range ? `, ${w.range} ft` : ''}. ${w.traits.map((x) => x.replace(/^versatile-([bps])$/, (_, t: string) => `or ${{ b: 'bludgeoning', p: 'piercing', s: 'slashing' }[t]}`).replace(/-d(\d+)$/, ' d$1').replace(/^thrown-(\d+)$/, 'thrown $1 ft').replace(/^volley-(\d+)$/, 'volley $1 ft')).join(', ')}` }, { on: b.hands[slot] === w.id, art: w.id, key: `${slot}-${w.id}`, meta: [rank[weaponRank(b, w)], w.price ? `${w.price} gp` : ''].filter(Boolean).join(', '), pick: () => set((n) => { if (slot === 'main') { n.hands = { main: w.id, ...(w.hands === 1 && n.hands.off ? { off: n.hands.off } : {}) }; } else if (n.hands.off === w.id) delete n.hands.off; else n.hands.off = w.id; }, loose) }));
       const sidearms = usable(['shortbow', 'crossbow', 'shortsword', 'mace', 'dagger', 'greatsword', 'longbow'].map(id => WEAPONS[id]!), w => weaponRank(b, w), b.altHands?.main);
       const twoHanded = WEAPONS[b.hands.main]!.hands === 2;
       return [
+        h('div', { class: `purse${left < 0 ? ' over-budget' : ''}` },
+          h('span', { role: 'status' }, h('b', {}, left < 0 ? `${-left} gp over` : `${left} gp left`), left < 0 ? ' budget' : ` of ${STARTING_GOLD}`),
+          h('button', { onclick: () => { b = outfit(b); draw(); } }, 'Suggest a kit'),
+          h('button', { 'aria-pressed': everything, onclick: () => { everything = !everything; draw(); } }, 'Show everything')),
         ...idleFeats(b).map((x) => h('p', { class: 'note' }, `${CLASSES[b.cls]!.feats.find((f) => f.id === x.id)!.name} needs ${x.needs}, and this kit doesn’t have one.`)),
-        h('p', { class: `purse${left < 0 ? ' over' : ''}` }, h('b', {}, `${left} gp left`), ` of ${STARTING_GOLD}`, h('button', { onclick: () => { b = outfit(b); draw(); } }, 'Suggest a kit'), h('button', { 'aria-pressed': everything, onclick: () => { everything = !everything; draw(); } }, everything ? 'Only what they’re trained in' : 'Show everything')),
         group('Main hand', '', ...weaponCards('main')),
-        twoHanded ? h('p', { class: 'note' }, `${WEAPONS[b.hands.main]!.name} takes both hands.`) : group('Off hand', 'A shield, a second weapon, or nothing', ...Object.values(SHIELDS).map((s) => card({ name: s.name, desc: `+${s.ac} AC when raised. Hardness ${s.hardness}, ${s.hp} HP.` }, { on: b.hands.off === s.id, key: `off-${s.id}`, meta: `${s.price} gp`, pick: () => set((n) => { if (n.hands.off === s.id) delete n.hands.off; else n.hands.off = s.id; }, loose) })), ...weaponCards('off')),
-        group('Armor', '', ...usable(Object.values(ARMORS), (a) => armorRank(b, a.category), b.armor).map((a) => card({ name: a.name, desc: `+${a.ac} AC, Dexterity up to +${a.dexCap}.${a.check ? ` ${a.check} to checks` : ''}${a.speed ? `, ${a.speed} feet` : ''}${a.check ? ` below Strength +${a.str}.` : ''}` }, { on: b.armor === a.id, key: a.id, meta: [rank[armorRank(b, a.category)], a.category, `${a.price} gp`].filter(Boolean).join(', '), pick: () => set((n) => { n.armor = a.id; }, loose) }))),
+        twoHanded ? h('p', { class: 'note' }, `${WEAPONS[b.hands.main]!.name} takes both hands.`) : group('Off hand', 'A shield, a second weapon, or nothing', ...Object.values(SHIELDS).map((s) => card({ name: s.name, desc: `+${s.ac} AC when raised. Hardness ${s.hardness}, ${s.hp} HP.` }, { on: b.hands.off === s.id, art: s.id, key: `off-${s.id}`, meta: `${s.price} gp`, pick: () => set((n) => { if (n.hands.off === s.id) delete n.hands.off; else n.hands.off = s.id; }, loose) })), ...weaponCards('off')),
+        group('Armor', '', ...usable(Object.values(ARMORS), (a) => armorRank(b, a.category), b.armor).map((a) => card({ name: a.name, desc: `+${a.ac} AC, Dexterity up to +${a.dexCap}.${a.check ? ` ${a.check} to checks` : ''}${a.speed ? `, ${a.speed} feet` : ''}${a.check ? ` below Strength +${a.str}.` : ''}` }, { on: b.armor === a.id, art: a.id, key: a.id, meta: [rank[armorRank(b, a.category)], a.category, `${a.price} gp`].filter(Boolean).join(', '), pick: () => set((n) => { n.armor = a.id; }, loose) }))),
         group('Sidearm', 'Choose Gear → Swap Weapons in a fight. It costs one action.',
           card({ name: 'None', desc: 'Travel light.' }, { on: !b.altHands, key: 'alt-null', pick: () => set(n => { delete n.altHands; }, loose) }),
           sidearms.includes(WEAPONS.shortsword!) ? card({ name: 'Shortsword and buckler', desc: 'A blade and a shield. Leaves one hand free.' }, {
-            key: 'alt-sword-buckler', meta: `${WEAPONS.shortsword!.price + SHIELDS.buckler!.price} gp`,
+            art: 'buckler', key: 'alt-sword-buckler', meta: `${WEAPONS.shortsword!.price + SHIELDS.buckler!.price} gp`,
             on: b.altHands?.main === 'shortsword' && b.altHands.off === 'buckler',
             pick: () => set(n => { n.altHands = { main: 'shortsword', off: 'buckler' }; }, loose),
           }) : null,
           ...sidearms.map(w => card({ name: w.name, desc: `1d${w.die} ${w.type}` }, {
-            on: b.altHands?.main === w.id && !b.altHands.off, key: `alt-${w.id}`, meta: `${w.price} gp`,
+            on: b.altHands?.main === w.id && !b.altHands.off, art: w.id, key: `alt-${w.id}`, meta: `${w.price} gp`,
             pick: () => set(n => { n.altHands = { main: w.id }; }, loose),
           }))),
-        group('Pack', '', ...Object.values(CONSUMABLES).map((x) => h('div', { class: 'card fixed' }, h('b', {}, x.name, h('em', {}, `${x.price} gp`)), h('span', {}, x.desc), h('div', { class: 'stepper' }, h('button', { 'aria-label': `Fewer ${x.name}`, disabled: !b.items[x.id], onclick: () => set((n) => { n.items[x.id] = (n.items[x.id] ?? 0) - 1; if (!n.items[x.id]) delete n.items[x.id]; }, loose) }, '−'), h('output', {}, b.items[x.id] ?? 0), h('button', { 'aria-label': `More ${x.name}`, onclick: () => set((n) => { n.items[x.id] = (n.items[x.id] ?? 0) + 1; }, loose) }, '+'))))),
+        group('Pack', '', ...Object.values(CONSUMABLES).map((x) => h('div', { class: 'card fixed' }, gearArt(x.id), h('b', {}, x.name, h('em', {}, `${x.price} gp`)), h('span', {}, x.desc), h('div', { class: 'stepper' }, h('button', { 'aria-label': `Fewer ${x.name}`, disabled: !b.items[x.id], onclick: () => set((n) => { n.items[x.id] = (n.items[x.id] ?? 0) - 1; if (!n.items[x.id]) delete n.items[x.id]; }, loose) }, '−'), h('output', {}, b.items[x.id] ?? 0), h('button', { 'aria-label': `More ${x.name}`, onclick: () => set((n) => { n.items[x.id] = (n.items[x.id] ?? 0) + 1; }, loose) }, '+'))))),
       ];
     },
     Appearance: () => {
@@ -137,18 +141,25 @@ export function creator(start: Build | null, done: (b: Build | null, changed: bo
   const become = (x: Build) => { b = x; if (!stops().includes(stop)) stop = 'Gear'; draw(); };
   const drawSide = () => {
     const wrong = problems(b);
-    side.replaceChildren(sheet(b));
-    side.onclick = () => side.classList.toggle('open');
+    const shownInPurse = stop === 'Gear' && wrong.length === 1 && goldSpent(b) > STARTING_GOLD;
+    const details = h('button', { class: 'expand-sheet', 'aria-label': 'Character sheet', 'aria-expanded': side.classList.contains('open') });
+    side.replaceChildren(sheet(b), details);
+    side.onclick = () => {
+      const expanded = side.classList.toggle('open');
+      details.setAttribute('aria-expanded', String(expanded));
+      side.querySelector('.sheet')!.scrollTop = 0;
+    };
     const on = stops(), at = on.indexOf(stop);
     foot.replaceChildren(...present(
       h('button', { 'data-back': at === 0, onclick: () => done(null, JSON.stringify(b) !== first) }, 'Discard'), h('button', { onclick: () => { before ??= b; become(randomBuild(b.id)); } }, 'Surprise me'), before ? h('button', { onclick: () => { const was = before!; before = null; become(was); } }, `Back to ${before.name}`) : null,
-      h('p', { class: 'wrong', role: 'status' }, wrong[0] ?? ''),
+      h('p', { class: 'wrong', role: 'status' }, shownInPurse ? '' : wrong[0] ?? ''),
       at > 0 ? h('button', { 'data-back': true, onclick: () => go(on[at - 1]!) }, 'Back') : null, at < on.length - 1 ? h('button', { class: 'primary', onclick: () => go(on[at + 1]!) }, `Next: ${on[at + 1]}`) : null,
       h('button', { class: at === on.length - 1 ? 'primary' : '', disabled: wrong.length > 0, onclick: () => done(b, true) }, 'Join the party'),
     ));
   };
   const go = (s: Stop) => { stop = s; body.scrollTop = 0; draw(); };
   const draw = () => {
+    side.classList.remove('open');
     line.replaceChildren(...stops().map((s) => h('button', { class: s === stop ? 'here' : STOPS.indexOf(s) < STOPS.indexOf(stop) ? 'past' : '', 'aria-label': s, 'aria-current': s === stop ? 'step' : undefined, onclick: () => go(s) }, h('span', {}, s))));
     body.replaceChildren(...present(...views[stop]()));
     drawSide();

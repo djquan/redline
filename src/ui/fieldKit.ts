@@ -11,7 +11,7 @@ const piece = (id: string, name: string, ...details: string[]) =>
 
 /** Read both sets from the equipped creature. Its dice, accuracy and extra
  * damage already include training, two-handed grips and the party's finds. */
-function handSet(hands: Hands, attacks: Attack[], shield?: HeldShield) {
+function handSet(hands: Hands, attacks: Attack[], shield: HeldShield | undefined, hunts: boolean) {
   const weapon = (id: string, hand: Attack['hand'], pair = false) => {
     const strike = attacks.find(a => a.id === hand + ':' + id)!;
     const thrown = attacks.find(a => a.id === strike.id + ':thrown');
@@ -24,7 +24,10 @@ function handSet(hands: Hands, attacks: Attack[], shield?: HeldShield) {
       lines.push(`Throw ${signed(thrown.bonus)}${damage} · up to ${attackLimit(thrown)} ft`);
     }
     const range = strike.range ?? thrown?.range;
-    if (range) lines.push('Range penalty beyond ' + range + ' ft');
+    if (range) {
+      const prey = !hunts ? '' : thrown ? ' · none against your prey' : ` · ${range * 2} ft against your prey`;
+      lines.push('Range penalty beyond ' + range + ' ft' + prey);
+    }
     if (strike.extra?.length) lines.push('Also deals ' + strike.extra.map(x => x.dice + ' ' + x.type).join(' and '));
     if (strike.reload) lines.push(`Reload · ${strike.reload} action`);
     if (strike.volley) lines.push(`−2 to hit within ${strike.volley} ft`);
@@ -39,7 +42,7 @@ function handSet(hands: Hands, attacks: Attack[], shield?: HeldShield) {
 }
 
 export function fieldKit(b: Build, c: Creature, supplies: Creature['items']) {
-  const armor = ARMORS[b.armor]!;
+  const armor = ARMORS[b.armor]!, hunts = c.feats.has('hunt-prey');
   const kit = Object.entries(supplies).flatMap(([id, count]) => {
     const item = CONSUMABLES[id]!;
     return count > 0 ? [piece(id, item.name + ' ×' + count, item.desc)] : [];
@@ -47,10 +50,10 @@ export function fieldKit(b: Build, c: Creature, supplies: Creature['items']) {
   return h('div', { class: 'field-kit' },
     h('h3', {}, 'Carried gear'),
     piece(armor.id, armor.name, `+${armor.ac} AC · Dexterity up to +${armor.dexCap}`),
-    h('h4', {}, 'In hand'), handSet(b.hands, c.attacks, c.shield),
+    h('h4', {}, 'In hand'), handSet(b.hands, c.attacks, c.shield, hunts),
     b.altHands && c.altAttacks && [
       h('h4', {}, 'Second set', h('small', {}, 'Gear → Swap Weapons · 1 action')),
-      handSet(b.altHands, c.altAttacks, c.altShield),
+      handSet(b.altHands, c.altAttacks, c.altShield, hunts),
     ],
     h('h3', {}, 'Supplies for each fight'),
     kit.length ? kit : h('p', {}, 'No consumables.'));
