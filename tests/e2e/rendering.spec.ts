@@ -823,6 +823,57 @@ test('a diagonal cut steps into reach without moving the tile, and respects redu
   }
 });
 
+test('a short blade and a long spear meet the same target and their trails follow the actual tips', async ({ page }) => {
+  const { SCENES } = await import('../../src/world/scenes');
+  const { PREMADES } = await import('../../src/rules/premades');
+  const { toCreature } = await import('../../src/rules/character');
+  const fighters = ['dagger', 'spear', 'maul', 'hatchet'].map(main => toCreature({
+    ...PREMADES.find(p => p.id === (main === 'dagger' ? 'pip' : main === 'hatchet' ? 'grukka' : 'maren'))!,
+    hands: main === 'hatchet' ? { main, off: main } : { main },
+  }));
+  await open(page, 7, { pace: 1 });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  const hits = await page.evaluate(async ({ scene, fighters }) => {
+    const { stage, heroes } = window.redline;
+    await stage.load(scene, 'night');
+    const target = (await stage.addUnit({ ...heroes[0]!, id: 'other', pos: { x: 9, y: 6 } }))!;
+    const hits = [];
+    // Reuse the title party's IDs straight away. Its last model to finish
+    // loading must not turn these new actors in the middle of an attack.
+    for (const [i, c] of fighters.entries()) {
+      const hand = i === 3 ? 'off' : 'main';
+      const attack = c.attacks.find(a => a.hand === hand && !a.range)!;
+      const { actor, ring, proxy } = (await stage.addUnit({ ...c, pos: { x: 8, y: 7 } }))!;
+      const start = actor.root.position.clone();
+      const grip = actor.grip(hand)!;
+      const tip = start.clone().set(0, [0.981, 2.06, 1.71, 0.971][i]!, 0);
+      await stage.strike(c.id, 'other', attack, 2, () => {});
+      grip.localToWorld(tip);
+      const trace = stage.effects.root.children[0] as import('three').Mesh | undefined;
+      const vertices = trace?.geometry.getAttribute('position');
+      let nearest = Infinity;
+      const point = tip.clone();
+      if (vertices && trace) {
+        for (let j = 0; j < vertices.count; j++) {
+          point.fromBufferAttribute(vertices, j);
+          nearest = Math.min(nearest, trace.localToWorld(point).distanceTo(tip));
+        }
+      }
+      const gap = tip.setY(0).distanceTo(target.actor.root.position);
+      const fixed = actor.root.position.equals(start) && ring.position.x === 0 && proxy.position.z === 0;
+      await stage.wait(0.76);
+      hits.push({ gap, nearest, fixed, name: trace?.name, clear: !stage.effects.root.children.length });
+    }
+    return hits;
+  }, { scene: SCENES.metro!, fighters });
+  expect(hits.map(h => h.name)).toEqual(['thrust-trail', 'thrust-trail', 'hammer-trail', 'blade-trail']);
+  for (const h of hits) {
+    expect(h).toMatchObject({ fixed: true, clear: true });
+    expect(h.nearest, h.name).toBeLessThan(0.26);
+  }
+  for (const h of hits.slice(0, 2)) expect(h.gap).toBeLessThan(0.37);
+});
+
 test('projectiles match the weapon and release the temporary shot and launcher', async ({ page }) => {
   const { SCENES } = await import('../../src/world/scenes');
   const { PREMADES } = await import('../../src/rules/premades');

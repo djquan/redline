@@ -3,7 +3,7 @@ import type { Stamp, Stamps } from '../rules/stamps';
 import { brassPress } from './press';
 import type { Attack, Creature } from '../rules/creature';
 import type { Degree } from '../rules/core';
-import { bladeTrail, readyShot } from './stunts';
+import { readyShot } from './stunts';
 import { CAMERA_OFFSET, PITCH } from './projection';
 import { liveCables } from './cables';
 import { burningOil } from './spellfield';
@@ -1046,14 +1046,9 @@ export class Stage {
     actor.face(to.x, to.z);
     this.units.get(target)?.actor.face(from.x, from.z);
     const shot = attack.range ? await readyShot(actor, attack) : undefined;
-    const { hit } = actor.swing(attack, to);
-    if (!attack.range) {
-      sound('swing');
-      if (!this.reduced && attack.hand !== 'body' && attack.type === 'slashing') {
-        const { blade, trace } = bladeTrail(from, to, attack, hit, degree === 3);
-        this.effects.track(blade, hit + 0.17, trace);
-      }
-    }
+    const { hit, trail } = actor.swing(attack, to, degree, this.reduced);
+    if (!attack.range) sound('swing');
+    if (trail) this.effects.track(trail.blade, trail.life, trail.trace);
     await this.wait(hit);
     if (!shot) return;
     try {

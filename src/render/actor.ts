@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import type { Degree } from '../rules/core';
+import { type Lunge, stepInto, weaponStroke } from './melee';
 import type { Stamps } from '../rules/stamps';
 import type { Attack, Creature } from '../rules/creature';
 import type { Look } from '../rules/look';
@@ -76,7 +78,7 @@ export class Actor {
   private strumming?: THREE.Object3D;
   private strumTime = 0;
   private trick?: DogCue;
-  private lunge?: { stride: THREE.Vector3; hit: number; end: number };
+  private lunge?: Lunge;
   private restAt = Infinity;
 
   private constructor(readonly look: Look, readonly large: boolean) {
@@ -158,22 +160,26 @@ export class Actor {
   }
 
   tick(dt: number, reduced = false, realSeconds = dt) {
+    // Always draw the actual contact pose once. A sword can cross the
+    // entire target between two frames, particularly at double speed.
+    if (this.lunge && !reduced) {
+      const left = this.lunge.hit - (this.time - this.moodAt);
+      if (left > 0.00001 && left <= dt) {
+        dt = left;
+        this.spin.rotation.y = this.heading;
+      }
+    }
     this.time += dt;
     if (this.time > this.restAt && !this.fallen) this.rest();
     this.mixer?.update(dt);
     this.finds?.flutter?.(realSeconds, this.mood === 'walk', reduced);
     if (this.lunge) {
-      const { stride, hit, end } = this.lunge;
+      const { end } = this.lunge;
       const age = this.time - this.moodAt;
       if (reduced || age >= end) {
         this.spin.position.setScalar(0);
         this.lunge = undefined;
-      } else {
-        const t = age < hit ? age / hit : (end - age) / (end - hit);
-        const step = t * t * (3 - 2 * t);
-        this.spin.position.copy(stride).multiplyScalar(step);
-        this.spin.position.y = 0.085 * Math.sin(Math.PI * step);
-      }
+      } else stepInto(this.spin.position, this.lunge, age);
     }
     if (this.strumming) {
       this.strumTime += realSeconds;
@@ -457,7 +463,7 @@ export class Actor {
 
   /** The contact frame differs by clip. Keep the targeting ring and collision
    * proxy on the tile while the model steps into a diagonal or reaching blow. */
-  swing(a: Attack, target: THREE.Vector3): { hit: number; end: number } {
+  swing(a: Attack, target: THREE.Vector3, degree: Degree, reduced: boolean) {
     this.setMood('attack');
     if (this.beast) {
       this.restAt = this.time + 0.45;
@@ -469,15 +475,19 @@ export class Actor {
       : a.range ? ['2H_Ranged_Shoot', 0.45] as const
       : a.hand === 'body' || !this.held.main ? ['Unarmed_Melee_Attack_Punch_A', 0.45] as const
       : TWO_HANDED.includes(model) ? ['2H_Melee_Attack_Chop', 0.5] as const
-      : a.hand === 'off' ? ['Dualwield_Melee_Attack_Slice', 0.54] as const
-      : STABBERS.includes(model) ? ['1H_Melee_Attack_Stab', 0.32] as const
+      : a.hand === 'off' ? ['Dualwield_Melee_Attack_Slice', 0.53] as const
+      : STABBERS.includes(model) ? ['1H_Melee_Attack_Stab', 0.29] as const
       : ['1H_Melee_Attack_Slice_Diagonal', 0.4] as const;
     const end = this.start(clip, true, 0.1, 1.35), hit = end * contact;
-    if (!a.range && !this.low && !this.fallen) {
+    if (!reduced && !a.range && !this.low && !this.fallen) {
       const stride = target.clone().sub(this.root.position).setY(0);
-      const reach = (a.hand === 'body' ? 1.21 : a.reach > 5 ? 2.55 : 1.8) * this.look.scale;
-      stride.setLength(THREE.MathUtils.clamp(stride.length() - reach, 0.12, a.reach > 5 ? 1.55 : 1.05));
       this.lunge = { stride, hit, end: hit + (end - hit) * 0.77 };
+      const hand = a.hand !== 'body' && this.grip(a.hand), motion = this.clips?.get(clip);
+      if (hand && motion) {
+        const trail = weaponStroke(hand, this.spin, motion, this.root.position, this.lunge, end, degree, a.type === 'bludgeoning', a.reach > 5);
+        if (trail) return { hit, end, trail };
+      }
+      stride.setLength(THREE.MathUtils.clamp(stride.length() - 1.21 * this.look.scale, 0.12, 1.05));
     }
     return { hit, end };
   }

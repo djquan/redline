@@ -363,11 +363,12 @@ export class App {
   private async add(who: Creature[], toward: 'party' | 'foes') {
     const [look] = seat(this.scene, toward, [1], () => 0.5);
     const resting = this.world && ['tavern', 'siding', 'studio', 'window', 'carriage'].includes(this.scene.id);
-    await Promise.all(who.map(c => {
+    await Promise.all(who.map(async c => {
       const holding = this.facing[this.met.indexOf(c)]?.holding;
-      return this.stage.addUnit(c, holding ?? (resting && c.side === 'party' ? {} : undefined));
+      const unit = await this.stage.addUnit(c, holding ?? (resting && c.side === 'party' ? {} : undefined));
+      // Continue can already have cast the same hero in another scene.
+      unit?.actor.face((look!.x + 0.5) * 2, (look!.y + 0.5) * 2, true);
     }));
-    for (const c of who) this.stage.units.get(c.id)?.actor.face((look!.x + 0.5) * 2, (look!.y + 0.5) * 2, true);
   }
   /** Everyone gets their Hit Points, spells, and lives back. */
   private async recover(at?: Pt[]) {

@@ -7,47 +7,6 @@ import { swatch } from './wardrobe';
 
 const Y = new THREE.Vector3(0, 1, 0);
 
-/** One tapered stroke in the plane of the attack. Parameterize the sweep
- * by the clip's contact frame so it also reads on a slow display. */
-export function bladeTrail(from: THREE.Vector3, to: THREE.Vector3, attack: Attack, hit: number, critical: boolean) {
-  const chop = ['greatsword', 'greataxe', 'glaive'].includes(attack.model ?? '');
-  const delta = to.clone().sub(from).setY(0);
-  const direction = delta.z < delta.x ? -1 : 1;
-  const segments = 28, positions = [], colors = [], indices = [];
-  const radius = Math.min(1.62, delta.length() * 0.54);
-  for (let i = 0; i <= segments; i++) {
-    const t = i / segments, angle = (t - 0.5) * 2.07, arc = Math.sin(angle);
-    const weight = Math.sin(t * Math.PI);
-    const x = chop ? 0.23 * arc : direction * arc;
-    const y = chop ? -arc : -0.45 * arc;
-    const z = Math.cos(angle);
-    const width = weight * (critical ? 0.45 : 0.31);
-    for (const r of [radius - width, radius - width * 0.21, radius]) positions.push(x * r, y * r, z * r);
-    colors.push(1, 0.31, 0.035, 0, 1, critical ? 0.48 : 0.81, critical ? 0.09 : 0.41, 0.73 * weight, 1, 1, 0.92, weight);
-    if (i) for (const v of [3 * i, 3 * i + 1]) indices.push(v - 3, v - 2, v, v, v - 2, v + 1);
-  }
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 4));
-  geometry.setIndex(indices);
-  geometry.setDrawRange(0, 0);
-  const material = new THREE.MeshBasicMaterial({
-    vertexColors: true, transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide, toneMapped: false,
-  });
-  material.forceSinglePass = true;
-  const blade = new THREE.Mesh(geometry, material);
-  blade.name = 'blade-trail';
-  blade.rotation.y = Math.atan2(delta.x, delta.z);
-  blade.position.copy(to).addScaledVector(delta.normalize(), -radius - 0.36);
-  blade.position.y = Math.min(from.y, to.y);
-  const trace = (_: number, age: number) => {
-    const t = THREE.MathUtils.clamp((age - hit + 0.086) / 0.15, 0, 1);
-    geometry.setDrawRange(0, Math.round(segments * t) * 12);
-    material.opacity = 1 - THREE.MathUtils.smoothstep(age - hit, 0.02, 0.17);
-  };
-  return { blade, trace };
-}
-
 /** Shaft, broadhead, binding and two flights. Local Y points at the target. */
 function arrow(bolt: boolean) {
   const { panel, round, finish } = swatch(bolt ? 'quarrel' : 'arrow');
