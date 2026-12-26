@@ -2803,6 +2803,7 @@ test('a trusted friend teaches a move at the Siding and it survives camp and com
   await expect(lesson('maren')).toHaveCount(0);
   await who('maren').tap();
   await who('pip').tap();
+  await expect(lesson('pip').locator('svg[data-move=pip]')).toBeVisible();
   await lesson('pip').tap();
   await expect(lesson('pip')).toHaveAttribute('aria-pressed', 'true');
   await lesson('maren').tap();
@@ -2839,6 +2840,7 @@ test('a trusted friend teaches a move at the Siding and it survives camp and com
   }
   const learned = page.locator('[data-action=signature]');
   await expect(learned).toContainText('Hold the Gate');
+  await expect(learned.locator('svg[data-move=maren]')).toBeVisible();
   const actions = () => page.evaluate(() => window.redline.battle!.e.get('you').turn.actions);
   const before = await actions();
   await learned.tap();
@@ -8357,6 +8359,7 @@ for (const [hero, cue, width, height] of [
     await page.getByRole('button', { name: /Back to the fight/ }).tap();
     await page.getByRole('tab', { name: 'Attack' }).tap();
     const action = page.locator('[data-action=signature]');
+    await expect(action.locator(`svg[data-move="${hero}"]`)).toBeVisible();
     await action.tap();
     if (hero !== 'maren') {
       const tint = await page.evaluate(() => {
@@ -8504,5 +8507,60 @@ test('the gear counter shows every illustration, complete bonuses and a reachabl
         el.scrollWidth > el.clientWidth + 1 || (el.closest('.vitals') && el.getBoundingClientRect().bottom > side.bottom + 1)
       ).map(el => el.textContent?.slice(0, 30));
     })).toEqual([]);
+  }
+});
+
+test('a character sheet distinguishes a companion’s own move from the lesson they left you', async ({ page }) => {
+  await page.setViewportSize({ width: 344, height: 570 });
+  await openStory(page, 'crypt', tale(['grukka', 'brannoch', 'maren', 'ilyrene', 'pip', 'fizzwick'], w => {
+    w.tale.level = 3;
+    w.regard('grukka', 6);
+    w.regard('brannoch', 3);
+    w.regard('pip', 6);
+    w.regard('ilyrene', 3);
+    w.muster(['grukka', 'brannoch', 'maren'], 'pip');
+  }), 7, { largeText: true, reduceMotion: true });
+  await page.locator('.open-pack').tap();
+  const pack = page.locator('.pack'), profile = pack.locator('.pack-profile');
+  const pick = (name: string) => pack.locator('.pack-roster').getByRole('button', { name: new RegExp(name) }).tap();
+  await pack.getByRole('button', { name: 'Character sheet' }).tap();
+  const move = profile.locator('.signature-note');
+  await expect(move).toContainText('Pip taught you');
+  await expect(move).toContainText('Change Places');
+  await expect(move).toContainText('1 action');
+  await expect(move.locator('svg[data-move=pip]')).toBeVisible();
+  await pick('Grukka');
+  await expect(profile.locator('.rider-status')).toContainText('Traveling');
+  await expect(profile.locator('.rider-bio')).toContainText('Tracks for a living');
+  await expect(move).toContainText('Nobody Gets Away');
+  await expect(move).toContainText('Free');
+  await expect(profile.locator('.rows')).toContainText('Initiative');
+  await expect(profile.locator('.trained')).toContainText('Athletics');
+  await pick('Maren');
+  await expect(move).toContainText('Once Maren trusts you');
+  await expect(move).not.toContainText('Free');
+  await pick('Brannoch');
+  await expect(move).toContainText('1 action');
+  await expect(profile.locator('.spell-list')).toContainText('Divine font');
+  await expect(profile.locator('.spell-list')).toContainText('Heal ×4');
+  await pick('Pip');
+  await expect(profile.locator('.rider-status')).toContainText('At camp');
+  await expect(move).toContainText('You can use it');
+  await expect(move).not.toContainText('Free');
+  await pick('Fizzwick');
+  await expect(profile.locator('.spell-list')).toContainText('4 shared slots');
+  await expect(profile.locator('.spell-list')).not.toContainText('Prepared');
+  await pick('Ilyrene');
+  await expect(move).toContainText('can teach you');
+  const book = profile.locator('.spell-list');
+  for (const text of ['Prepared', 'Breathe Fire ×2', 'Fear ×2', 'Focus', 'Force Bolt', 'Cantrips', 'Telekinetic Projectile']) {
+    await expect(book).toContainText(text);
+  }
+  for (const [width, height] of [[320, 480], [344, 570], [568, 320], [751, 390], [704, 850], [932, 620]] as const) {
+    await page.setViewportSize({ width, height });
+    expect(await profile.evaluate(root => [root, ...root.querySelectorAll('li, dd, dt, p, h2, div')].filter(el =>
+      el.clientWidth && el.scrollWidth > el.clientWidth + 1).map(el => el.textContent?.slice(0, 40)))).toEqual([]);
+    await book.locator('li').last().scrollIntoViewIfNeeded();
+    await expect(book.locator('li').last()).toBeInViewport({ ratio: 1 });
   }
 });

@@ -1,5 +1,5 @@
 // Each drawing has a colored silhouette, a second material and fine engraved lines.
-type Drawing = [color: string, shape: string, detail: string, lines: string];
+export type Drawing = [color: string, shape: string, detail: string, lines: string];
 const brass = '#dd9842', leather = '#bc6050', teal = '#48aaa1', steel = '#7a9fc7', violet = '#9377be';
 const drawings: Record<string, Drawing> = {
   'mail-tube': ['#598ed0', 'M4 31L28 5Q31 2 34 5L43 13Q46 16 43 19L19 44Q16 47 13 44L4 36Q1 34 4 31Z', 'M6 29L10 25L23 38L19 42ZM25 9L29 5L42 18L38 22ZM14 25L24 15L33 23L23 33Z', 'M15 24L24 24L24 16M32 9L38 14M8 34L14 40'],
@@ -62,7 +62,10 @@ const drawings: Record<string, Drawing> = {
 export function findArt(id: string) {
   const art = drawings[id];
   if (!art) return null;
-  const [color, shape, detail, lines] = art;
+  return enamel(art, id === 'paw' ? '#7843a8' : undefined);
+}
+
+export function enamel([color, shape, detail, lines]: Drawing, inlay = '#ffe4a6') {
   const ns = 'http://www.w3.org/2000/svg';
   const icon = document.createElementNS(ns, 'svg');
   icon.setAttribute('viewBox', '0 0 48 48');
@@ -80,7 +83,7 @@ export function findArt(id: string) {
     icon.append(path);
   }
   layer(shape, color, '#171722', 2);
-  layer(detail, id === 'paw' ? '#7843a8' : '#ffe4a6', '#2e252a', 1.2);
+  layer(detail, inlay, '#2e252a', 1.2);
   layer(lines, 'none', '#302637', 2.2);
   return icon;
 }

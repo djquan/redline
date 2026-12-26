@@ -12,6 +12,7 @@ import { face, h, percent, pips, signed } from './dom';
 import { momentum, runUp } from '../rules/courier';
 import { triage } from './triage';
 import { gearArt } from './gearArt';
+import { moveArt } from './bond';
 import { conditionWords, pairedCopy, traitWords } from './words';
 
 interface Controller { mine: boolean; by: string; away: string | undefined }
@@ -21,7 +22,8 @@ function labelFor(player: Controller) {
   return player.away ? `${name} · ${player.away} away` : name;
 }
 
-function gearPreview(a: Action, c: Creature) {
+function actionArt(a: Action, c: Creature) {
+  if (a.id === 'signature') return moveArt(c.teacher ?? c.id);
   if (a.id.startsWith('item:')) return gearArt(a.id.slice(5));
   if (a.id !== 'swap' || !c.altAttacks) return null;
   const ids = c.altAttacks.filter(x => x.hand !== 'body' && !x.id.endsWith(':thrown')).map(x => x.id.split(':')[1]!);
@@ -464,7 +466,7 @@ export class Hud {
         const forms = formsOf(a);
         if (forms.length === 1) {
           return button(a, 'act', h('span', { class: 'name' }, a.name),
-            h('span', { class: 'meta' }, a.cost ? pips(a.cost) : h('em', {}, 'free'), count(a), gearPreview(a, c)));
+            h('span', { class: 'meta' }, a.cost ? pips(a.cost) : h('em', {}, 'free'), count(a), actionArt(a, c)));
         }
         return h('div', { class: 'act forms' },
           h('span', { class: 'name' }, SPELLS[a.spell!]!.name, count(a),

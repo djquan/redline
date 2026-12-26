@@ -6,7 +6,8 @@ import { talent } from '../rules/talents';
 import { equip, gear, quality, SLOTS, storyItems, supplies } from '../story/pack';
 import { buildOf, type World } from '../story/world';
 import { SCENES } from '../world/scenes';
-import { face, h, signed } from './dom';
+import { riderNotes } from './bond';
+import { face, h } from './dom';
 import { wardrobeOf } from '../render/actor';
 import { portraitOf, sheet } from './sheet';
 import { outfit } from './outfit';
@@ -119,10 +120,11 @@ export function pack(w: World, close: () => void, save: (() => void) | null) {
         h('span', {}, label));
     }
     pose();
-    const profile = h('section', { class: 'pack-profile' }, sheet(b, c, turn),
+    const profile = h('section', { class: 'pack-profile' }, sheet(b, c, { picture: turn, ...riderNotes(w, b.id) }),
       ...bonuses(),
-      info('Initiative', signed(c.initiative)), ...(b.learned ?? []).map(id => info(talent(id).name, talent(id).text)),
-      ...equipped, b.bio && h('p', {}, b.bio));
+      !!b.learned?.length && h('h3', {}, 'Talents'),
+      ...(b.learned ?? []).map(id => info(talent(id).name, talent(id).text)),
+      equipped.length > 0 && h('h3', {}, 'Equipped finds'), ...equipped);
     const clues = storyItems(tale);
     const keepsakes = fixed.map(id => souvenir({
       icon: id, text: BOONS[id]!.text,

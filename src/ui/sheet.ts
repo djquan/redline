@@ -1,6 +1,7 @@
 import { type Build, abilityMods, toCreature } from '../rules/character';
 import { ABILITIES, ABILITY_NAMES, SAVE_NAMES, SKILL_IDS } from '../rules/core';
 import { ANCESTRIES, BACKGROUNDS, CLASSES } from '../rules/data/options';
+import type { CasterState } from '../rules/creature';
 import { SPELLS } from '../rules/data/spells';
 import { wardrobeOf } from '../render/actor';
 import { pairedCopy } from './words';
@@ -10,16 +11,43 @@ export const titleCase = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 export const tagline = (b: Build) => `${ANCESTRIES[b.ancestry]!.name} ${CLASSES[b.cls]!.name.toLowerCase()}`;
 export const portraitOf = (b: Build, shot: 'bust' | 'full' = 'bust') => face(b.look, shot === 'full' ? wardrobeOf(toCreature(b)) : {}, shot, b.name);
 
+/** Prepared copies belong to one spell. A bard spends from a single pool. */
+function spellList(c: CasterState) {
+  const group = (label: string, spells: string[], count?: string) => {
+    if (!spells.length) return null;
+    const copies = new Map<string, number>();
+    for (const id of spells) copies.set(id, (copies.get(id) ?? 0) + 1);
+    return h('div', {}, h('b', {}, label), count && h('small', {}, count),
+      h('ul', {}, [...copies].map(([id, n]) => h('li', {}, SPELLS[id]!.name, n > 1 && ` ×${n}`))));
+  };
+  return h('div', { class: 'spell-list' }, h('h3', {}, 'Spells'),
+    c.kind === 'prepared' ? group('Prepared', c.spells) : group('Repertoire', c.spells, c.slots + ' shared slots'),
+    c.font && group('Divine font', Array<string>(c.font.left).fill(c.font.spell)),
+    group('Focus', c.focusSpells, c.focusMax + (c.focusMax === 1 ? ' point' : ' points')),
+    group('Cantrips', c.cantrips, 'At will'));
+}
+
+interface Profile { picture: HTMLElement; status?: HTMLElement; move: HTMLElement | null }
+
 /** The numbers a build produces, in the order a player looks for them. */
-export function sheet(b: Build, c = toCreature(b), picture: HTMLElement = portraitOf(b, 'full')): HTMLElement {
+export function sheet(b: Build, c = toCreature(b), profile?: Profile): HTMLElement {
   const mods = abilityMods(b), sub = CLASSES[b.cls]!.subclasses.find((x) => x.id === b.subclass)!;
   const row = (label: string, value: string | number) => h('div', {}, h('dt', {}, label), h('dd', {}, value));
+  const attacks = c.attacks.filter(a => (a.hand !== 'body' || c.attacks.length === 1) && !pairedCopy(a, c.attacks));
+  const trained = SKILL_IDS.filter(s => c.trained.includes(s)).sort((a, b) => c.skills[b] - c.skills[a]);
   return h('div', { class: 'sheet' },
-    picture,
+    profile?.picture ?? portraitOf(b, 'full'),
     h('h2', {}, b.name || 'Unnamed'), h('p', { class: 'sub' }, `${tagline(b)}, ${sub.name}. ${BACKGROUNDS[b.background]!.name}.`),
+    profile?.status,
+    profile && b.bio && h('p', { class: 'rider-bio' }, b.bio),
     h('dl', { class: 'vitals' }, row('HP', c.maxHp), row('AC', c.ac), row('Speed', c.speed), row('To hit', signed(Math.max(...c.attacks.map((a) => a.bonus), c.caster?.attack ?? -Infinity)))),
     h('dl', { class: 'abilities' }, ABILITIES.map((a) => h('div', { title: ABILITY_NAMES[a] }, h('dt', {}, a), h('dd', {}, signed(mods[a]))))),
-    h('dl', { class: 'rows' }, row('Perception', signed(c.perception)), ...(['fort', 'ref', 'will'] as const).map((s) => row(SAVE_NAMES[s], signed(c.saves[s]))), ...c.attacks.filter(a => (a.hand !== 'body' || c.attacks.length === 1) && !pairedCopy(a, c.attacks)).map((a) => row(a.name, `${signed(a.bonus)}, ${a.dice}`)), c.caster ? row('Spell DC', c.caster.dc) : null),
-    h('p', { class: 'small' }, h('b', {}, 'Skills '), SKILL_IDS.filter((s) => c.trained.includes(s)).map((s) => `${titleCase(s)} ${signed(c.skills[s])}`).join(', ')),
-    c.caster ? h('p', { class: 'small' }, h('b', {}, 'Spells '), [...new Set([...c.caster.spells, ...(c.caster.font ? [c.caster.font.spell] : []), ...c.caster.focusSpells, ...c.caster.cantrips])].map((s) => SPELLS[s]!.name).join(', ')) : null);
+    profile?.move,
+    h('dl', { class: 'rows' },
+      row('Initiative', signed(c.initiative)), row('Perception', signed(c.perception)),
+      ...(['fort', 'ref', 'will'] as const).map(s => row(SAVE_NAMES[s], signed(c.saves[s]))),
+      ...attacks.map(a => row(a.name, `${signed(a.bonus)} to hit · ${a.dice}`)),
+      c.caster && row('Spell attack', signed(c.caster.attack)), c.caster && row('Spell DC', c.caster.dc)),
+    h('div', { class: 'trained' }, h('h3', {}, 'Trained skills'), h('dl', {}, trained.map(s => row(titleCase(s), signed(c.skills[s]))))),
+    c.caster && spellList(c.caster));
 }

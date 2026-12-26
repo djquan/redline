@@ -13,17 +13,8 @@ import { SPELLS } from '../rules/data/spells';
 import { SIGNATURES } from '../rules/signatures';
 import { talent, TOP_LEVEL } from '../rules/talents';
 import { h } from './dom';
+import { feeling, moveArt } from './bond';
 import { portraitOf, tagline } from './sheet';
-
-/** How a companion feels about you, in words. */
-export function feeling(w: World, m: Mate): string {
-  const { regard, heart, standing } = w.bond(m);
-  if (standing === 'dead') return 'Dead';
-  if (standing === 'gone') return 'Gone';
-  if (heart === 'together') return 'Yours';
-  const plain = w.devoted(m) ? 'Would hold a door for you' : w.trusts(m) ? 'Trusts you' : regard > 0 ? 'Warming to you' : w.fedUp(m) ? 'Has had enough' : regard < 0 ? 'Doubts you' : 'Making up their mind';
-  return heart === 'spark' ? `${plain}, and maybe more` : heart === 'over' ? `Once yours. ${plain}` : plain;
-}
 
 const card = (w: World, m: Mate, ...more: (HTMLElement | null)[]) => [portraitOf(buildOf(m)), h('b', {}, buildOf(m).name), h('span', {}, tagline(buildOf(m))), h('span', { class: 'feeling' }, feeling(w, m)), w.ours(m) && h('span', { class: 'signature' }, `${SIGNATURES[m]!.name}${w.trusts(m) ? '' : ', once they trust you'}`), ...more];
 
@@ -52,7 +43,7 @@ export function muster(w: World, done: (choice: Muster) => void): HTMLElement {
         return h('button', {
           'data-slot': 'lesson-' + m, 'aria-pressed': m === teacher,
           onclick: () => { teacher = m === teacher ? undefined : m; draw(); },
-        }, h('b', {}, `${move.name} · ${firstName(m)}`), h('span', {}, move.text),
+        }, moveArt(m), h('b', {}, `${move.name} · ${firstName(m)}`), h('span', {}, move.text),
         needsFriend && h('small', {}, 'Needs a friend in the fight.'));
       }));
     redraw(root, 'data-slot', h('div', { class: 'panel' },
