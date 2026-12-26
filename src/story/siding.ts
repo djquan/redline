@@ -277,7 +277,7 @@ export const SIDING: Record<'first' | 'second' | 'third', Chapter> = {
       for (let i = 0; i < found.length; i += 2) {
         const keepsakes = found.slice(i, i + 2);
         const rise = keepsakes.includes('ilyrene') ? 0.65 : 0.46;
-        await d.look({ x: MORNING_MARK.x - rise, y: MORNING_MARK.y - rise }, 0.245, { keepsakes });
+        await d.look({ x: MORNING_MARK.x - rise, y: MORNING_MARK.y - rise }, 0.245, { keepsakes, pending: found.slice(i) });
         await d.say(null, (i === 0 ? 'At dawn the line starts giving things back. ' : '') + keepsakes.map(m => FOUND[m]).join(' '));
       }
       if (found.length) await d.look({ x: 9.6, y: 7.25 }, 0.72);

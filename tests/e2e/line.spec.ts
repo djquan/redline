@@ -1,4 +1,4 @@
-import { expect, open, playFight, test } from './play';
+import { expect, open, playFight, test, worn } from './play';
 
 const riding = { timeout: 60_000 };
 const board = async (page: import('@playwright/test').Page) => { await open(page); await page.getByRole('button', { name: /^Last Train/ }).click(); await page.getByRole('button', { name: 'Leave it' }).click(); await expect(page.locator('.ticket')).toHaveCount(2); };
@@ -121,12 +121,16 @@ test('tonight’s train offers the same stops again, and a finished ride goes in
   await page.getByRole('button', { name: /^Last Train.*stop 6 of 6/ }).click();
   await page.locator('.ticket').click();
   await expect(page.locator('.dialogue')).toContainText('Tickets, please.', riding);
+  const wearer = await page.evaluate(() => JSON.parse(localStorage.getItem('redline.save.v1')!).run.riders[0].build.id);
+  const shoes = [wearer + '/boots/footl', wearer + '/boots/footr'];
+  expect(await worn(page)).toEqual(shoes);
   await expect(page.locator('.speaker-name')).toHaveText('The Motorman');
   expect(await page.evaluate(() => window.redline.stage.world.getObjectByName('train-cars')?.visible)).toBe(true);
   await page.getByRole('button', { name: 'Continue' }).click();
   await expect(page.locator('.dialogue')).toContainText('Sol draws');
   for (let i = 0; i < 2; i++) await page.getByRole('button', { name: 'Continue' }).click();
   await expect(page.locator('.end:visible')).toBeVisible(riding);
+  expect(await worn(page)).toEqual(shoes);
   await softenFoes(page);
   await playFight(page);
   for (let i = 0; i < 4; i++) await page.getByRole('button', { name: 'Continue' }).click();

@@ -142,6 +142,7 @@ export class Battle {
       this.remark(ev, false);
     }, keep, ahead);
     this.tallies.clear();
+    for (const { build, boons } of line.plan.party) stage.dress(build.id, boons ?? []);
     const here = new Set(this.e.creatures.map((c) => c.id));
     const { pitch } = this.e;
     for (const id of [...stage.units.keys()]) if (!here.has(id) && id !== BUSKER.id) stage.removeUnit(id);

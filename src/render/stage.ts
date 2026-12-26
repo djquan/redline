@@ -116,6 +116,9 @@ export class Stage {
   readonly overlay = document.createElement('div');
   readonly effects = new Effects(() => this.reduced);
   readonly units = new Map<string, Unit>();
+  // Record fittings before loading the models. A companion can enter the
+  // same scene first as a visitor, and later as a member of the party.
+  private readonly outfits = new Map<string, readonly string[]>();
   private readonly arriving = new Map<string, symbol>();
   onHover: (p: Aimed) => void = () => {};
   onClick: (p: Aimed, button: number) => void = () => {};
@@ -488,6 +491,7 @@ export class Stage {
     this.crossing = undefined;
     this.showSignals([]);
     this.arriving.clear();
+    this.outfits.clear();
     this.dismissCloseup();
     this.street?.dispose();
     release(this.set);
@@ -499,6 +503,12 @@ export class Stage {
 
   // ---- units ----
 
+  dress(id: string, finds: readonly string[]) {
+    if (finds.length) this.outfits.set(id, finds);
+    else this.outfits.delete(id);
+    this.units.get(id)?.actor.dress(finds);
+  }
+
   async addUnit(c: Body, wardrobe = wardrobeOf(c)) {
     // Waves reuse foe ids. A slow model must never replace a later arrival or outlive its scene.
     const mine = Symbol();
@@ -507,6 +517,7 @@ export class Stage {
     const actor = await Actor.create(c.look, wardrobe, space === 2);
     if (this.arriving.get(c.id) !== mine) { actor.dispose(); return; }
     this.removeUnit(c.id);
+    actor.dress(this.outfits.get(c.id) ?? []);
     actor.root.position.copy(cellCenter(c.pos, 0, space));
     const color = c.guest ? '#9be08a' : c.side === 'party' ? '#7fd6ff' : '#ff5b55';
     const ring = new THREE.Mesh(new THREE.RingGeometry(0.74 * space, 0.86 * space, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.55, depthWrite: false }));

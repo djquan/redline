@@ -10,6 +10,7 @@ import { borrowedCoat, heraldTrumpet } from './coronation';
 import { winterWraps } from './creek';
 import { academicStole, apron, driverJacket, mailCap, oilskin, postCoat, radioVest, rainHat } from './wardrobe';
 import { pocketWatch, stationCoat } from './uniform';
+import { fitFinds } from './worn';
 import { buildGear } from './gear';
 
 export interface Wardrobe { main?: string; off?: string; shield?: string }
@@ -64,6 +65,8 @@ export class Actor {
   private time: number;
   private hands: { r?: THREE.Object3D; l?: THREE.Object3D } = {};
   private held: Wardrobe = {};
+  private worn = '';
+  private undress?: () => void;
   private heading = 0;
   private fallen = false;
   private seated?: THREE.Group;
@@ -123,6 +126,14 @@ export class Actor {
     await a.equip(gear);
     a.rest();
     return a;
+  }
+
+  dress(ids: readonly string[]) {
+    const key = ids.join(',');
+    if (!this.mixer || key === this.worn) return;
+    this.undress?.();
+    this.worn = key;
+    this.undress = key ? fitFinds(this.root, ids) : undefined;
   }
 
   async equip(gear: Wardrobe) {

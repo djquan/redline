@@ -2,7 +2,7 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { Browser, Page } from '@playwright/test';
 import { relay } from '../../server/relay';
-import { expect, open, openStory, playFight, prepareStory, tale, test } from './play';
+import { expect, open, openStory, playFight, prepareStory, tale, test, worn } from './play';
 
 // On hosted runners up to three WebGL scenes share a software renderer.
 const tableTimeout = process.env.GITHUB_ACTIONS ? 600_000 : 300_000;
@@ -63,7 +63,11 @@ test('a friend sees the host move stamped gear while their pack is open and afte
     await pack.getByRole('button', { name: 'Maren Holt' }).click();
     await host.locator('.open-pack').click();
     await host.locator('.pack').getByRole('button', { name: 'Maren Holt' }).click();
+    expect(await worn(friend)).toEqual(['maren/badge/chest', 'you/lantern/chest']);
     await host.getByRole('button', { name: 'Transfer Track Lantern' }).click();
+    const moved = ['maren/badge/chest', 'maren/lantern/chest'];
+    expect(await worn(host)).toEqual(moved);
+    await expect.poll(() => worn(friend)).toEqual(moved);
     await expect(item).toContainText('Equipped · Maren Holt', { timeout: 12_000 });
     await expect(pack.locator('.pack-items > .set-effect')).toContainText('Night Watch active');
     await expect(pack.locator('.pack-profile')).toContainText('First train');
@@ -73,6 +77,7 @@ test('a friend sees the host move stamped gear while their pack is open and afte
     await pages(friend, asked(friend));
     await friend.locator('.open-pack').click();
     await expect(item).toContainText('Equipped · Maren Holt');
+    expect(await worn(friend)).toEqual(moved);
     expect(await friend.evaluate(() => JSON.parse(localStorage.getItem('redline.save.v1')!).tale)).toBeNull();
     expect(errors).toEqual([]);
   } finally {

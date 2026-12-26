@@ -21,6 +21,7 @@ import { type CarriedLetter, type Channel, markEnding } from '../story/letters';
 import { journeyTicket, letters } from '../ui/letters';
 import { STORY } from '../story/story';
 import type { Muster } from '../story/director';
+import { KEEPSAKES } from '../story/siding';
 import { World, newTale, MATES, buildOf } from '../story/world';
 import { planner } from '../ui/formation';
 import { REWARDS, line } from '../ui/line';
@@ -104,6 +105,8 @@ export class App {
   private facing: Cast[] = [];
   /** The story as it stands, while one is being told. */
   private world: World | null = null;
+  /** The stage is showing the item itself before its owner puts it on. */
+  private readonly onDisplay = new Map<string, string>();
   private setup: Setup = { scene: 'metro', time: 'night', foes: ['plague-zombie', 'zombie-shambler', 'giant-rat', 'giant-rat'], goal: 'slay' };
   /** What the player picked lately, for a note to remember. */
   private picks: string[] = [];
@@ -245,6 +248,7 @@ export class App {
       const equipped = this.reading.telling.trail.tale?.equipped;
       if (equipped === x.equipped) {
         this.world.tale.equipped = { ...equipped };
+        this.dressStory();
         this.reading.pack?.refresh();
       }
     }
@@ -337,6 +341,7 @@ export class App {
     const id = typeof place === 'string' ? place : place.id;
     this.scene = typeof place === 'string' ? SCENES[id]! : place; this.time = time ?? this.scene.times[0]!;
     this.heroes = []; this.met = []; this.figures.clear(); this.fought = null;
+    this.onDisplay.clear();
     this.stage.pause(false);
     this.sound.scene(id, this.time); this.sound.mood('calm');
     return this.stage.load(this.scene, this.time, dark);
@@ -385,6 +390,21 @@ export class App {
     this.heroes = this.heroes.map((c, i) => ({ ...rider(this.crew().find((r) => r.build.id === c.id)!), pos: spots[i]! }));
     await this.add(this.heroes, 'foes');
   }
+  /** Include the people staying at camp, and respect the same limits as
+   * the equipment panel even while replaying an old assignment. */
+  private dressStory() {
+    const w = this.world;
+    if (!w) return;
+    const assigned = Object.values(w.tale.equipped ?? {});
+    for (const build of [w.you, ...w.mates.map(buildOf)]) {
+      const { id } = build;
+      const worn = assigned.includes(id) ? gear(w.tale, w.grown(build)).worn : [];
+      const finds = [...(w.tale.finds[id] ?? []), ...worn];
+      const showing = this.onDisplay.get(id);
+      this.stage.dress(id, showing ? finds.filter(find => find !== showing) : finds);
+    }
+  }
+
   /** The story's party, with whatever they have picked up. */
   private crew(): (Rider & Ties)[] {
     const w = this.world!, love = w.sweetheart, you = w.you.id;
@@ -399,6 +419,7 @@ export class App {
   }
   /** Brings the people on the map in line with the party. Somebody who was standing there already joins from where they are. */
   private async gather() {
+    this.dressStory();
     const now = this.crew().map(rider), here = new Map(this.heroes.map((c) => [c.id, c]));
     for (const c of this.heroes) if (!now.some((x) => x.id === c.id)) this.stage.removeUnit(c.id);
     const spare = seat(this.scene, 'party', now.map(() => 1), () => this.rng.next(), [...this.heroes, ...this.met].map((c) => c.pos));
@@ -670,7 +691,13 @@ export class App {
     run.at = at; save.run = run;
     this.show(null);
     const { foes, goal } = lineup(stop, run.express), twist = saved ? saved.plan.twist ?? null : stop.twist, final = stop.reward.kind === 'end';
-    await this.curtain(`${STATIONS[run.cleared]!}${twist ? `. ${TWISTS[twist].name}` : ''}`, final ? 'The end of the line' : scene.name, async () => { await this.load(final ? terminus() : scene, saved?.plan.time ?? stop.time, twist === 'dark'); if (!saved) await this.enter(run.riders.map(rider), { plan: run.formation }); });
+    await this.curtain(`${STATIONS[run.cleared]!}${twist ? `. ${TWISTS[twist].name}` : ''}`, final ? 'The end of the line' : scene.name, async () => {
+      await this.load(final ? terminus() : scene, saved?.plan.time ?? stop.time, twist === 'dark');
+      if (!saved) {
+        for (const { build, boons } of run.riders) this.stage.dress(build.id, boons);
+        await this.enter(run.riders.map(rider), { plan: run.formation });
+      }
+    });
     if (stop.doubles && !saved) {
       await this.meet(foes);
       await this.dialogue.say(null, ['The glass between the two trains slides open. Your reflection stays where it is.', 'It has a ticket too. Torn down the middle.']);
@@ -795,6 +822,11 @@ export class App {
     } else if (item === 'thornwood-spoils' || item === 'fare-spoils') {
       const source = item === 'thornwood-spoils' ? 'Thornwood chest' : 'Crypt chest';
       const parcel = w.tale.pack?.find(f => f.source === source);
+      if (item === 'thornwood-spoils') {
+        if (visible) this.onDisplay.set(w.you.id, 'boots');
+        else this.onDisplay.delete(w.you.id);
+        this.dressStory();
+      }
       this.stage.showTreasure(visible, parcel && BOONS[parcel.id]?.name, animate);
     } else if (item === 'hold-doors') this.stage.brace([w.you.id, ...willing(w).map(person => person.id)]);
     else this.stage.showObject(item, visible, w.you.id, animate);
@@ -899,6 +931,7 @@ export class App {
       });
     };
     const assign = () => {
+      this.dressStory();
       // Only the assignment travels back to the chapter start, never the finds earned later.
       const equipped = { ...this.world!.tale.equipped };
       if (save.trail.tale) save.trail.tale.equipped = equipped;
@@ -930,6 +963,7 @@ export class App {
     const mine: Director = {
       scene: async (id, time, arrival = 'party') => {
         await orLeave(this.load(id, time));
+        this.dressStory();
         if (id === 'siding') this.stage.addressTrunk(this.world!.you.name);
         if (arrival !== 'none') {
           const all = this.crew().map(rider);
@@ -943,7 +977,12 @@ export class App {
         const cut = nextCut;
         nextCut = undefined;
         const street = cut && 'shots' in cut ? await orLeave(this.stage.prepareStreet(this.world!.you)) : undefined;
-        const gifts = cut && 'keepsakes' in cut ? this.stage.presentKeepsakes(cut.keepsakes) : undefined;
+        // The story grants the whole party's gifts together. Reveal them
+        // on the bodies only once each pair has had their turn on camera.
+        const morning = cut && 'keepsakes' in cut ? cut : undefined;
+        if (morning) for (const m of morning.pending) this.onDisplay.set(m, KEEPSAKES[m]);
+        this.dressStory();
+        const gifts = morning && this.stage.presentKeepsakes(morning.keepsakes);
         try {
           await orLeave(this.dialogue.say(who, lines, noted(), this.world!.hear(), line => {
             if (!cut || 'keepsakes' in cut) return;
@@ -954,7 +993,11 @@ export class App {
           }));
         } finally {
           street?.dispose();
-          gifts?.dispose();
+          if (morning && gifts) {
+            gifts.dispose();
+            for (const m of morning.keepsakes) this.onDisplay.delete(m);
+            this.dressStory();
+          }
           this.stage.clearSpeaker();
         }
       },
@@ -963,6 +1006,7 @@ export class App {
       grow: async () => { let picks: Record<string, string> = {}; await orLeave(over((done) => growth(this.world!, (chosen) => { picks = chosen; done(); }))); return picks; },
       muster: async () => { let selection: Muster = { who: [] }; await orLeave(over((done) => muster(this.world!, (chosen) => { selection = chosen; done(); }))); return selection; },
       roam: async (spots) => {
+        this.dressStory();
         spots = spots.map(s => {
           const actor = s.actor && this.met.find(c => c.id === s.actor);
           return actor ? { ...s, at: actor.pos } : s;

@@ -635,6 +635,51 @@ test('the party and recurring speakers wear distinct single-draw costume pieces 
   expect(outfits).toEqual(['chest', 'chest', 'head', 'head', 'chest', 'chest', 'chest', 'chest', 'head'].map(name => [name, 1]));
 });
 
+test('changing worn finds keeps the rig and weapons, releases geometry and clears on scene change', async ({ page }) => {
+  const { SCENES } = await import('../../src/world/scenes');
+  const { PREMADES } = await import('../../src/rules/premades');
+  await open(page, 7, { reduceMotion: true });
+  const outcome = await page.evaluate(async ({ scene, look }) => {
+    const { stage } = window.redline;
+    await stage.load(scene, 'day');
+    const frame = () => new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done())));
+    const at = { x: 9, y: 6 }, facing = { x: 10, y: 7 };
+    stage.look(at, true);
+    const add = async () => {
+      await stage.addFigure('model', look, at, facing, { holding: { main: 'sword' } });
+      return stage.units.get('model')!.actor;
+    };
+    const actor = await add();
+    const hand = actor.grip('main')!, weapon = hand.children.find(p => p.userData.gear);
+    const memory = stage.renderer.info.memory;
+    await frame();
+    const base = memory.geometries;
+    let maxExtra = 0, identical = true;
+    for (const outfit of [['vest', 'badge'], ['kit', 'lantern'], ['green-laces'], ['boots', 'green-laces'], ['gloves', 'spark']]) {
+      stage.dress('model', outfit);
+      await frame();
+      const pieces = actor.root.getObjectsByProperty('name', 'worn-' + outfit[0]);
+      stage.dress('model', [...outfit]);
+      identical &&= pieces.length > 0 && pieces.every(p => p.parent && p.children.length === 1);
+      maxExtra = Math.max(maxExtra, memory.geometries - base);
+      stage.dress('model', []);
+      await frame();
+    }
+    const after = memory.geometries;
+    const stillHeld = !!weapon && hand.children.includes(weapon);
+    stage.dress('model', ['vest']);
+    stage.removeUnit('model');
+    const recreated = !!(await add()).root.getObjectByName('worn-vest');
+    await stage.load(scene, 'night');
+    const reset = !(await add()).root.getObjectByName('worn-vest');
+    return { maxExtra, base, after, identical, stillHeld, recreated, reset };
+  }, { scene: SCENES.metro!, look: PREMADES[0]!.look });
+  expect(outcome).toMatchObject({ identical: true, stillHeld: true, recreated: true, reset: true });
+  expect(outcome.maxExtra).toBeGreaterThan(0);
+  expect(outcome.maxExtra).toBeLessThanOrEqual(3);
+  expect(outcome.after).toBeLessThanOrEqual(outcome.base);
+});
+
 test('a diagonal cut steps into reach without moving the tile, and respects reduced motion', async ({ page }) => {
   const { SCENES } = await import('../../src/world/scenes');
   await open(page, 7, { pace: 1 });

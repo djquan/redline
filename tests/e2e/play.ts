@@ -55,6 +55,15 @@ export async function openStory(page: Page, chapter: string, told = tale(['maren
 }
 export const saved = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('redline.save.v1')!) as { chapter: string | null; chapters: ChapterLog[]; tale: Tale; trail: { entries: Entry[] }; endings: string[] });
 
+/** Read actual visible attachments, including their wearer and the moving bone. */
+export const worn = (page: Page) => page.evaluate(() => {
+  const items: string[] = [];
+  for (const [id, { actor }] of window.redline.stage.units) actor.root.traverseVisible(part => {
+    if (part.name.startsWith('worn-')) items.push([id, part.name.slice(5), part.parent?.name].join('/'));
+  });
+  return items.sort();
+});
+
 interface Spot { x: number; y: number }
 
 /** Scrolls a square to the middle of the screen, the way a player would drag the map, and returns where it is. */

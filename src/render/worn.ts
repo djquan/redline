@@ -1,0 +1,205 @@
+import * as THREE from 'three';
+import { release } from './assets';
+import { handle, safetyVest, token } from './keepsakes';
+import { swatch } from './wardrobe';
+
+const brass = '#ffca59', leather = '#773c2d', red = '#c42637', navy = '#21364b';
+
+/** The gold wings and red laces from the pair inside the Thornwood chest. */
+function boot(side: number, express: boolean, green: boolean) {
+  const { panel, round, finish } = swatch('express-boot');
+  if (express) {
+    round(leather, 0.19, 0.177, 0.25, 0, 0.036, 0.018);
+    round('#3e2530', 0.194, 0.194, 0.058, 0, -0.101, 0.096).scale.z = 1.49;
+    round(leather, 0.181, 0.191, 0.129, 0, -0.018, 0.093).scale.z = 1.52;
+    round(red, 0.219, 0.207, 0.097, 0, 0.145, 0);
+    round(brass, 0.224, 0.224, 0.028, 0, 0.197, 0);
+    for (let i = 0; i < 3; i++) {
+      panel(brass, 0.049, 0.047, 0.28 - 0.053 * i, side * 0.244, 0.126 - 0.046 * i, 0.034)
+        .rotation.set(0.83 - 0.19 * i, -side * 0.83, 0);
+    }
+  } else {
+    round('#1e7755', 0.19, 0.19, 0.072, 0, 0.075, 0);
+    round('#9cf583', 0.194, 0.194, 0.038, 0, 0.099, 0);
+  }
+  for (let i = 0; i < 3; i++) {
+    panel(green ? '#56ef74' : '#ff5232', 0.16, 0.033, 0.085, 0, 0.105 - i * 0.049, 0.18 + 0.054 * i, i % 2 ? -0.24 : 0.24);
+  }
+  if (green) {
+    for (const d of [-1, 1]) panel('#8efe80', 0.147, 0.055, 0.046, d * 0.069, 0.123, 0.215, d * 0.36);
+    round('#36c066', 0.048, 0.051, 0.062, 0, 0.12, 0.207);
+  }
+  const shoe = finish();
+  // The foot bone points diagonally down toward the toes.
+  shoe.rotation.x = -2.374;
+  return shoe;
+}
+
+function badge() {
+  const { panel, finish } = swatch('authority-badge');
+  for (const d of [-1, 1]) for (let i = 0; i < 3; i++) {
+    panel(brass, 0.163 - i * 0.028, 0.041, 0.041, d * (0.134 - i * 0.015), 0.056 - i * 0.046, 0, 0.23 * d);
+  }
+  for (const [paint, scale, z] of [[brass, 1, 0], ['#0a7076', 0.78, 0.031]] as const) {
+    panel(paint, 0.261 * scale, 0.183 * scale, 0.067, 0, 0.022, z);
+    panel(paint, 0.187 * scale, 0.187 * scale, 0.067, 0, -0.058 * scale, z, Math.PI / 4);
+  }
+  for (const d of [-1, 1]) panel('#fff5c3', 0.035, 0.154, 0.028, d * 0.038, 0, 0.072, d * 0.34);
+  panel('#fff5c3', 0.112, 0.033, 0.028, 0, -0.012, 0.079);
+  return finish();
+}
+
+function lantern() {
+  const { panel, round, cord, finish } = swatch('track-lamp');
+  cord(leather, 0.028, [[-0.08, 0.1, 0], [0, 0.257, -0.08], [0.08, 0.1, 0]]);
+  // A bright lens reads in the tunnels without a dynamic light per wearer.
+  const glass = round('#ffe37a', 0.139, 0.139, 0.225, 0, 0, 0).material;
+  if (glass instanceof THREE.MeshStandardMaterial) glass.color.multiplyScalar(4);
+  for (const d of [-1, 1]) {
+    round(navy, 0.161, 0.162, 0.066, 0, 0.134 * d, 0);
+    round(brass, 0.16, 0.16, 0.028, 0, 0.108 * d, 0);
+    for (const z of [-0.097, 0.097]) panel(navy, 0.032, 0.211, 0.032, d * 0.105, 0, z);
+  }
+  round(red, 0.088, 0.141, 0.062, 0, 0.198, 0);
+  panel(leather, 0.135, 0.148, 0.214, 0, 0.171, -0.108);
+  return finish();
+}
+
+function aidKit() {
+  const { panel, round, finish } = swatch('aid-kit');
+  panel('#85452c', 0.475, 0.357, 0.177, 0, 0, 0);
+  panel('#b9592c', 0.477, 0.124, 0.223, 0, 0.109, 0);
+  panel(leather, 0.178, 0.145, 0.188, 0, 0.168, -0.079);
+  for (const d of [-1, 1]) {
+    panel('#512d29', 0.053, 0.379, 0.235, d * 0.165, 0, 0);
+    round(brass, 0.032, 0.032, 0.031, d * 0.165, 0.006, 0.123).rotation.x = Math.PI / 2;
+  }
+  panel('#ffefd7', 0.215, 0.069, 0.035, 0, 0, 0.119);
+  panel('#ffefd7', 0.069, 0.215, 0.035, 0, 0, 0.119);
+  return finish();
+}
+
+function glove() {
+  const { round, panel, finish } = swatch('nurse-glove');
+  round('#c5e8f4', 0.149, 0.143, 0.189, 0, 0.082, 0);
+  round('#ddf6fd', 0.119, 0.15, 0.07, 0, 0.202, 0);
+  round('#328692', 0.161, 0.16, 0.101, 0, -0.037, 0);
+  round('#e9ffff', 0.167, 0.167, 0.027, 0, -0.076, 0);
+  for (const d of [-1, 1]) {
+    panel('#17728b', 0.031, 0.127, 0.039, d * 0.147, 0.083, 0);
+    panel('#17728b', 0.031, 0.039, 0.127, d * 0.147, 0.083, 0);
+  }
+  return finish();
+}
+
+function guide() {
+  const { panel, finish } = swatch('pocket-guide');
+  panel('#ffe9b2', 0.318, 0.391, 0.099, 0, 0, 0);
+  for (const z of [-0.064, 0.064]) panel('#0a6974', 0.34, 0.42, 0.036, 0, 0, z);
+  panel('#143e4b', 0.066, 0.42, 0.175, -0.149, 0, 0);
+  panel('#f3d9a0', 0.216, 0.105, 0.018, 0.012, 0.103, 0.085);
+  panel(red, 0.049, 0.132, 0.022, -0.067, -0.257, 0);
+  panel(leather, 0.398, 0.091, 0.211, 0, -0.061, 0);
+  panel(brass, 0.059, 0.059, 0.031, 0, -0.061, 0.107, 0.785);
+  panel('#ffb131', 0.045, 0.4, 0.052, 0.159, 0.064, 0.052);
+  return finish();
+}
+
+function slip() {
+  const { panel, round, finish } = swatch('ticket-holder');
+  panel(navy, 0.395, 0.257, 0.042, 0, 0, 0);
+  panel('#ffe6a7', 0.361, 0.214, 0.035, 0, 0, 0.024);
+  panel(red, 0.361, 0.071, 0.035, 0, 0.073, 0.034);
+  round(red, 0.046, 0.046, 0.028, 0.109, -0.033, 0.043).rotation.x = Math.PI / 2;
+  for (const y of [-0.01, -0.054]) panel(leather, 0.168, 0.021, 0.027, -0.065, y, 0.046);
+  panel(brass, 0.087, 0.113, 0.063, 0, 0.143, 0.018);
+  return finish();
+}
+
+function liveWire() {
+  const { round, panel, finish } = swatch('wire-wrap');
+  round(navy, 0.176, 0.178, 0.23, 0, 0.153, 0);
+  for (let i = 0; i < 3; i++) {
+    const ring = round(i === 1 ? '#3fdbff' : '#1779ce', 0.196, 0.196, 0.05, 0, 0.082 + i * 0.067, 0);
+    ring.rotation.z = 0.087;
+  }
+  for (const d of [-1, 1]) {
+    panel(brass, 0.077, 0.172, 0.071, d * 0.18, 0.158, 0);
+    panel('#fffbb9', 0.051, 0.086, 0.092, d * 0.193, 0.168, 0);
+  }
+  return finish();
+}
+
+/** Only worn gear is attached. It stays on the rig through weapon swaps,
+ * movement, knockdowns and dialogue, without touching either hand slot. */
+export function fitFinds(root: THREE.Object3D, ids: readonly string[]) {
+  const parts: THREE.Object3D[] = [], covered: THREE.Object3D[] = [];
+  const has = (id: string) => ids.includes(id);
+  const wear = (id: string, piece: THREE.Group, bone = 'chest') => {
+    piece.name = 'worn-' + id;
+    root.getObjectByName(bone)!.add(piece);
+    parts.push(piece);
+    return piece;
+  };
+  if (has('vest')) {
+    for (const name of ['eleven-buckles', 'trackers-mantle', 'labelled-pockets']) {
+      const under = root.getObjectByName(name);
+      if (under?.visible) { under.visible = false; covered.push(under); }
+    }
+    wear('vest', safetyVest());
+  }
+  const mantle = root.getObjectByName('trackers-mantle')?.visible;
+  const braids = root.getObjectByName('forge-braids')?.visible;
+  for (const side of [-1, 1]) {
+    const suffix = side < 0 ? 'r' : 'l';
+    if (has('boots') || has('green-laces')) {
+      wear(has('boots') ? 'boots' : 'green-laces', boot(side, has('boots'), has('green-laces')), 'foot' + suffix);
+    }
+    if (has('gloves')) wear('gloves', glove(), 'hand' + suffix);
+  }
+  if (has('spark')) {
+    const coil = wear('spark', liveWire(), 'lowerarmr');
+    if (mantle) coil.position.y = 0.079;
+  }
+
+  const depth = has('vest') ? 0.567 : mantle ? 0.616 : 0.406;
+  const pins = ['badge', 'token', 'transfer'].filter(has);
+  for (const [i, id] of pins.entries()) {
+    const x = i === 0 ? 0.2 : i === 1 ? -0.21 : 0;
+    const pin = wear(id, id === 'badge' ? badge() : id === 'transfer' ? slip() : token());
+    if (id === 'token') pin.scale.setScalar(0.465);
+    pin.position.set(x, i === 2 ? -0.282 : braids ? -0.105 : 0.048, braids ? 0.633 : depth);
+    pin.rotation.set(-0.16, x * 0.92, id === 'transfer' ? 0.09 : 0);
+  }
+  if (has('deadman')) {
+    const grip = wear('deadman', handle());
+    grip.scale.setScalar(0.56);
+    grip.position.set(-0.291, -0.224, depth + 0.047);
+    grip.rotation.set(-0.18, -0.26, -0.62);
+  }
+  if (has('shoulder')) {
+    const book = wear('shoulder', guide());
+    book.position.set(0.349, -0.348, depth + 0.02);
+    book.rotation.set(-0.151, 0.435, 0.183);
+  }
+  // Fill the free hip first. Larger kits hang behind the belt if both sides are occupied.
+  const belt: number[] = [];
+  if (!has('deadman')) belt.push(-1);
+  if (!has('shoulder')) belt.push(1);
+  for (const id of ['kit', 'lantern'].filter(has)) {
+    const bag = wear(id, id === 'kit' ? aidKit() : lantern());
+    const side = belt.shift();
+    if (side) {
+      bag.position.set(side * 0.347, -0.37, depth + 0.026);
+      bag.rotation.y = side * 0.47;
+    } else {
+      const back = id === 'kit' ? -1 : 1;
+      bag.position.set(back * 0.326, -0.341, -0.503);
+      bag.rotation.y = Math.PI - back * 0.46;
+    }
+  }
+  return () => {
+    for (const part of parts) { part.removeFromParent(); release(part); }
+    for (const base of covered) base.visible = true;
+  };
+}

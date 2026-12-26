@@ -12,7 +12,7 @@ import { Timeline } from '../../src/game/timeline';
 import { SeededRng } from '../../src/rules/core';
 import { PREMADES, randomBuild, outfit, restyle, settle } from '../../src/rules/premades';
 import type { Page } from '@playwright/test';
-import { begin, enter, expect, open, openStory, playFight, prepareStory, saved, tale, test } from './play';
+import { begin, enter, expect, open, openStory, playFight, prepareStory, saved, tale, test, worn } from './play';
 
 /** Viewports in CSS pixels, browser bars already taken off. A Fold's width changes with its display size setting, so both ends are here. */
 const SCREENS = { 'cover, small text': [475, 660], 'cover, large text': [412, 570], 'cover on its side': [751, 390], 'unfolded upright': [704, 850], 'unfolded on its side': [933, 610], phone: [390, 660] } as const;
@@ -3758,6 +3758,7 @@ test('a hero can equip, transfer and stow a find, inspect the sheet and resume w
   const panel = page.getByRole('dialog', { name: 'Party inventory' });
   const click = (name: string) => panel.getByRole('button', { name, exact: true }).tap();
   await click('Equip Safety Vest');
+  expect(await worn(page)).toEqual(['you/vest/chest']);
   await click('Equipped');
   await expect(panel.locator('[data-find=vest]')).toBeVisible();
   await expect(panel.locator('[data-find=badge]')).toHaveCount(0);
@@ -3769,6 +3770,9 @@ test('a hero can equip, transfer and stow a find, inspect the sheet and resume w
   await click('Maren Holt');
   await click('Inventory');
   await click('Transfer Safety Vest');
+  expect(await worn(page)).toEqual(['maren/vest/chest']);
+  const buckles = () => page.evaluate(() => window.redline.stage.units.get('maren')!.actor.root.getObjectByName('eleven-buckles')!.visible);
+  expect(await buckles()).toBe(false);
   await expect(panel.locator('[data-find=vest]')).toContainText('Equipped · Maren Holt');
   await click('Close');
   await page.reload();
@@ -3776,7 +3780,10 @@ test('a hero can equip, transfer and stow a find, inspect the sheet and resume w
   await openPack.tap();
   await expect(panel.locator('[data-find=vest]')).toContainText('Equipped · Maren Holt');
   await click('Maren Holt');
+  expect(await worn(page)).toEqual(['maren/vest/chest']);
   await click('Stow Safety Vest');
+  expect(await worn(page)).toEqual([]);
+  expect(await buckles()).toBe(true);
   await expect(panel.locator('[data-find=vest]')).toContainText('In the pack');
   for (const [width, height] of [[344, 882], [751, 390], [933, 610], [1266, 730]] as const) {
     await page.setViewportSize({ width, height });
@@ -4228,18 +4235,22 @@ test('Thornwood spoils and the chest survive Continue without paying twice', asy
   await expect(page.locator('.dialogue')).toContainText('Express Boots');
   await expect(page.locator('.dialogue')).toContainText('wrapped in a timetable');
   await inspectTreasure(page, 'boot-note');
+  expect(await worn(page)).toEqual([]);
   await page.setViewportSize({ width: 751, height: 390 });
   await inspectTreasure(page, 'boot-note');
+  expect(await worn(page)).toEqual([]);
   await page.setViewportSize({ width: 933, height: 610 });
   await page.reload();
   await page.getByRole('button', { name: /^Continue/ }).tap();
   await expect(page.locator('.dialogue')).toContainText('+10 feet of Speed', { timeout: 20000 });
   await inspectTreasure(page, 'boot-note');
+  expect(await worn(page)).toEqual([]);
   expect(await page.evaluate(() => window.redline.stage.world.getObjectByName('chest_lid')!.rotation.x)).toBeLessThan(-1);
   await page.locator('.dialogue .next').tap();
   const down = page.getByRole('button', { name: 'Go down' });
   await expect(down).toBeVisible();
   expect(await emptyChest(page)).toBe(true);
+  expect(await worn(page)).toEqual(['you/boots/footl', 'you/boots/footr']);
   const after = (await saved(page)).tale;
   const fight = (await saved(page)).trail.entries.find(e => e.k === 'fight')!;
   expect(fight.defeated).toBeGreaterThan(0);
@@ -4256,6 +4267,7 @@ test('Thornwood spoils and the chest survive Continue without paying twice', asy
   await expect(down).toBeVisible({ timeout: 20000 });
   await expect(chest).toHaveCount(0);
   expect(await emptyChest(page)).toBe(true);
+  expect(await worn(page)).toEqual(['you/boots/footl', 'you/boots/footr']);
   expect(await page.evaluate(() => window.redline.stage.world.getObjectByName('toll-hatch')?.visible)).toBe(false);
   expect(await litStairs()).toBe(true);
   expect(await page.evaluate(() => window.redline.heroes.some(({ pos }) =>
@@ -5170,9 +5182,12 @@ test('the pack recommends a healer for the gloves and the sheet matches the next
   await expect(health).toHaveText(String(base + 6));
   await panel.getByRole('button', { name: 'Brannoch Emberhand' }).tap();
   await panel.getByRole('button', { name: 'Equip Night Nurse’s Gloves' }).tap();
+  const dressed = ['brannoch/gloves/handl', 'brannoch/gloves/handr', 'you/vest/chest'];
+  expect(await worn(page)).toEqual(dressed);
   await panel.locator('[data-back]').tap();
   await reach(page, '[data-choice=fight]');
   await reach(page, '.end:visible');
+  expect(await worn(page)).toEqual(dressed);
   expect(await page.evaluate(() => {
     const e = window.redline.battle!.e;
     return [e.get('you').maxHp, e.get('brannoch').feats.has('healing-hands')];
@@ -5253,6 +5268,7 @@ test('pairing finds in the pack previews a bonus, updates the sheet and carries 
   await reach(page, '.end:visible');
   const active = () => page.evaluate(() => window.redline.battle!.e.get('you').finds?.map(f => f.name));
   expect(await active()).toContain('Night Watch · Set bonus');
+  expect(await worn(page)).toContain('you/badge/chest');
   expect(await active()).toContain('Transit Authority Badge · Flammable');
   const supply = () => page.evaluate(() => window.redline.battle!.e.get('you').items['alchemists-fire']);
   const total = await supply();
@@ -5261,8 +5277,39 @@ test('pairing finds in the pack previews a bonus, updates the sheet and carries 
   await page.getByRole('button', { name: /^Continue/ }).tap();
   await page.locator('.end:visible').waitFor();
   expect(await active()).toContain('Night Watch · Set bonus');
+  expect(await worn(page)).toContain('you/badge/chest');
   expect(await active()).toContain('Transit Authority Badge · Flammable');
   expect(await supply()).toBe(total);
+});
+
+test('Last Train keeps the winged boots on the right rider through a stop and a reload', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 570 });
+  await open(page, 7, { lessons: false, reduceMotion: true });
+  const run = board(PREMADES.slice(0, 3), 71);
+  run.cleared = 1;
+  run.aboard = null;
+  run.riders[0]!.boons = ['boots'];
+  run.riders[1]!.boons = ['kit'];
+  run.riders[2]!.boons = ['spark'];
+  await page.evaluate(run => {
+    const k = 'redline.save.v1', s = JSON.parse(localStorage.getItem(k)!);
+    localStorage.setItem(k, JSON.stringify({ ...s, run }));
+  }, run);
+  const resume = async () => {
+    await page.reload();
+    await page.getByRole('button', { name: /^Last Train/ }).tap();
+  };
+  await resume();
+  await page.locator('.ticket').first().tap();
+  const [shoes, kit, coil] = run.riders.map(r => r.build.id);
+  const check = async () => {
+    await expect(page.locator('.end:visible')).toBeVisible({ timeout: 60_000 });
+    expect(await worn(page)).toEqual([shoes + '/boots/footl', shoes + '/boots/footr', kit + '/kit/chest', coil + '/spark/lowerarmr'].sort());
+  };
+  await check();
+  await page.setViewportSize({ width: 933, height: 610 });
+  await resume();
+  await check();
 });
 
 test('assigning a matching find and trading away a set update both rider and trade preview', async ({ page }) => {
@@ -5414,6 +5461,7 @@ test('the last morning shows each keepsake with its owner through a fold and Con
   await expect(talk).toContainText('Safety Vest');
   await expect(talk).not.toContainText(/Live Wire|Sharp Elbows|Lucky Token|Transfer Slip/);
   await expect.poll(showing).toEqual({ maren: 'dead-mans-handle', brannoch: 'safety-vest' });
+  expect(await worn(page)).toEqual([]);
   await next.tap();
   await expect(talk).toContainText('Sharp Elbows');
   const second = { grukka: 'live-wire', pip: 'sharp-elbows' };
@@ -5424,6 +5472,7 @@ test('the last morning shows each keepsake with its owner through a fold and Con
   await page.getByRole('button', { name: /^Continue/ }).tap();
   await expect(talk).toContainText('Live Wire');
   await expect.poll(showing).toEqual(second);
+  expect(await worn(page)).toEqual(['brannoch/vest/chest', 'maren/deadman/chest']);
   await next.tap();
   await expect(talk).toContainText('Transfer Slip');
   await expect.poll(showing).toEqual({ fizzwick: 'lucky-token', ilyrene: 'transfer-slip' });
@@ -5431,6 +5480,8 @@ test('the last morning shows each keepsake with its owner through a fold and Con
   await next.tap();
   await expect(talk).toContainText('doors');
   expect(await showing()).toEqual({});
+  expect(await worn(page)).toEqual(['brannoch/vest/chest', 'fizzwick/token/chest', 'grukka/spark/lowerarmr',
+    'ilyrene/transfer/chest', 'maren/deadman/chest', 'pip/shoulder/chest']);
   expect(await page.evaluate(() => ['maren', 'brannoch', 'fizzwick', 'ilyrene'].map(id => {
     const { x, z } = window.redline.stage.units.get(id)!.actor.root.position;
     return [x, z];
@@ -6403,10 +6454,12 @@ test('the Warden’s flasks count alongside a First aid stamp moved just before 
   await reach(page, '.end:visible');
   const counts = () => page.evaluate(() => ['you', 'maren'].map(id => window.redline.battle!.e.get(id).items['healing-potion']));
   expect(await counts()).toEqual([3, 2]);
+  expect(await worn(page)).toEqual(['you/vest/chest']);
   await page.reload();
   await page.getByRole('button', { name: /^Continue/ }).tap();
   await reach(page, '.end:visible');
   expect(await counts()).toEqual([3, 2]);
+  expect(await worn(page)).toEqual(['you/vest/chest']);
 });
 
 test('compare a transfer into full slots, keep both loadouts or swap once and remember the set', async ({ page }) => {
