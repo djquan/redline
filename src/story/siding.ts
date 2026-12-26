@@ -1,4 +1,4 @@
-import { CAMP_DETAILS, type CampDetail } from '../world/camp';
+import { CAMP_DETAILS, type CampDetail, MORNING_MARK } from '../world/camp';
 import { TRUNK, trunk, trunkLabel } from './bell-street';
 import { invitation, studio } from './radio';
 import { BOONS } from '../rules/boons';
@@ -268,15 +268,19 @@ export const SIDING: Record<'first' | 'second' | 'third', Chapter> = {
       await camp(d, w, 2, 'It’s the same fire. There are fewer trees than there were, and more platform.');
       await d.showObject('siding-dawn', true);
       await d.look({ x: 9.6, y: 7.25 }, 0.72);
-      const found: string[] = [];
+      const found: Mate[] = [];
       for (const m of w.mates.filter((x) => w.trusts(x))) {
         const keepsake = KEEPSAKES[m];
-        if (!w.tale.finds[m]?.includes(keepsake)) found.push(FOUND[m]);
-        w.find(m, keepsake, BOONS[keepsake]!.name);
+        if (!w.tale.finds[m]?.includes(keepsake)) found.push(m);
+        w.find(m, keepsake, BOONS[keepsake]!.name, 'narrated');
       }
       for (let i = 0; i < found.length; i += 2) {
-        await d.say(null, (i === 0 ? 'At dawn the line starts giving things back. ' : '') + found.slice(i, i + 2).join(' '));
+        const keepsakes = found.slice(i, i + 2);
+        const rise = keepsakes.includes('ilyrene') ? 0.65 : 0.46;
+        await d.look({ x: MORNING_MARK.x - rise, y: MORNING_MARK.y - rise }, 0.245, { keepsakes });
+        await d.say(null, (i === 0 ? 'At dawn the line starts giving things back. ' : '') + keepsakes.map(m => FOUND[m]).join(' '));
       }
+      if (found.length) await d.look({ x: 9.6, y: 7.25 }, 0.72);
       if (!w.has('hands') && w.ours('ilyrene')) { w.flag('hands'); await d.say(as('ilyrene'), w.full ? 'One seat left. The train will run straight through. There won’t be time to hold the doors.' : 'Before we go. I ran the numbers twice. You can hold the doors open, but you’ll need four other people to put their hands in with yours.'); }
       await away(d, w, true);
     },

@@ -17,7 +17,8 @@ export type StoryCue = 'bell' | 'knock' | 'watch' | 'doors' | 'answer';
 export type StreetShot = 'glove' | 'first-rain' | 'last-car' | 'clearing' | 'pulse';
 /** Change the framing between pages while keeping the whole speech one save point. */
 export type Cut = { line: number; at: Pt; wide: number; reveal?: StoryObject }
-  | { shots: readonly (StreetShot | null)[] };
+  | { shots: readonly (StreetShot | null)[] }
+  | { keepsakes: readonly Mate[] };
 export type StoryObject = CampDetail | 'check-pockets' | 'kettle-patrons' | 'feed-tern' | 'watch-tally' | 'wardens-pay' | 'borrowed-purse' | 'lift-cloth' | 'hob-card' | 'card-back'
   | 'wet-trail' | 'window-one' | 'watch-train'
   | 'loose-stone' | 'watch-whistle' | 'coyle-whistle' | 'by-crate' | 'fizzwick-surrenders' | 'fallen-fizzwick'

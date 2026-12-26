@@ -43,6 +43,7 @@ import { mistedGlass, wetTrail } from './exchange';
 import { platformLeak } from './leak';
 import { platformLights } from './station';
 import { stationSteps } from './station-steps';
+import { morningGifts } from './gifts';
 import { daybreak } from './dawn';
 import type { CampDetail } from '../world/camp';
 import { cabDetails, markTrunk, siding } from './siding';
@@ -153,6 +154,7 @@ export class Stage {
   private leak?: ReturnType<typeof platformLeak>;
   private alertLights?: ReturnType<typeof platformLights>;
   private camp?: ReturnType<typeof siding>;
+  private gifts?: ReturnType<typeof morningGifts>;
   private dawn?: ReturnType<typeof daybreak>;
   private flicker: { light: THREE.PointLight; base: number; seed: number }[] = [];
   private movers: { o: THREE.Object3D; y: number; seed: number }[] = [];
@@ -474,6 +476,8 @@ export class Stage {
     this.woods = undefined;
     this.camp = undefined;
     this.dawn = undefined;
+    this.gifts?.dispose();
+    this.gifts = undefined;
     this.mall = undefined;
     this.river = undefined;
     this.rain = undefined;
@@ -639,6 +643,16 @@ export class Stage {
     }
     this.closeup = treasure(chest, label, animate);
     this.set.add(this.closeup.group);
+  }
+
+  presentKeepsakes(mates: Parameters<typeof morningGifts>[0]) {
+    const gifts = this.gifts = morningGifts(mates, id => this.units.get(id)?.actor);
+    this.frameGifts();
+    return { dispose: () => {
+      if (this.gifts !== gifts) return;
+      gifts.dispose();
+      this.gifts = undefined;
+    } };
   }
 
   campDetail(item: CampDetail, visible: boolean, hero: string) {
@@ -1302,12 +1316,20 @@ export class Stage {
   }
 
   /** Pixels at each edge that panels cover. The camera centers on what is left. */
-  setInsets(i: Insets) { this.insets = i; }
+  setInsets(i: Insets) { this.insets = i; this.frameGifts(); }
+
+  private frameGifts() {
+    if (!this.gifts) return;
+    const { left, right, top, bottom } = this.insets, h = this.host.clientHeight;
+    const pixelsPerUnit = this.gifts.framing(this.host.clientWidth - left - right, h - top - bottom);
+    this.zoomTo = h / (2 * pixelsPerUnit);
+  }
 
   /** Runs on every size change, including a phone being unfolded, which can also change the pixel density. */
   private resize() {
     const rest = this.restZoom();
     this.zoom *= rest / this.rested; this.rested = rest;
+    this.frameGifts();
     this.renderer.setPixelRatio(this.options.quality === 'high' ? Math.min(2, devicePixelRatio) : 0.75);
     this.renderer.setSize(Math.max(1, this.host.clientWidth), Math.max(1, this.host.clientHeight), false);
     this.frameCamera();
@@ -1396,6 +1418,7 @@ export class Stage {
     this.firelight?.tick(t, instant);
     this.track.material.opacity = instant ? 0.92 : 0.85 + Math.sin(t * 5) * 0.14;
     this.dawn?.tick(dt, instant);
+    this.gifts?.tick(dt, instant);
     for (const f of this.flicker) f.light.intensity = instant ? f.base : f.base * (0.93 + Math.sin(t * 7 + f.seed) * 0.04 + Math.sin(t * 17 + f.seed * 3) * 0.03);
     if (!instant) { this.steam?.(t); this.dust?.(t); }
     this.mail?.tick(t, dt, instant);

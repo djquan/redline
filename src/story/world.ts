@@ -50,8 +50,8 @@ export class World {
   once(id: string) { const first = !this.has(id); this.flag(id); return first; }
   did(deed: string) { this.tale.deeds.push(deed); }
   end(id: string) { this.tale.ending = id; }
-  tell(news: string) {
-    this.news.push(news);
+  tell(news: string, mode?: 'narrated') {
+    if (!mode) this.news.push(news);
     this.recent.push(news);
     if (this.recent.length > 3) this.recent.shift();
   }
@@ -68,10 +68,10 @@ export class World {
 
   // ---- money and finds ----
   earn(silver: number) { this.tale.silver += silver; this.tell(silver < 0 ? `You pay ${-silver} silver.` : `You gain ${silver} silver.`); }
-  find(who: string, boon: string, name: string) {
+  find(who: string, boon: string, name: string, mode?: 'narrated') {
     const held = (this.tale.finds[who] ??= []);
     if (held.includes(boon)) return;
-    held.push(boon); this.tell(`${this.mates.map(buildOf).find((b) => b.id === who)?.name ?? 'You'}: ${name}.`);
+    held.push(boon); this.tell(`${this.mates.map(buildOf).find((b) => b.id === who)?.name ?? 'You'}: ${name}.`, mode);
     if (this.tale.equipped?.[boon] === who) this.stow(boon);
   }
 

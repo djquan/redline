@@ -943,9 +943,10 @@ export class App {
         const cut = nextCut;
         nextCut = undefined;
         const street = cut && 'shots' in cut ? await orLeave(this.stage.prepareStreet(this.world!.you)) : undefined;
+        const gifts = cut && 'keepsakes' in cut ? this.stage.presentKeepsakes(cut.keepsakes) : undefined;
         try {
           await orLeave(this.dialogue.say(who, lines, noted(), this.world!.hear(), line => {
-            if (!cut) return;
+            if (!cut || 'keepsakes' in cut) return;
             if ('shots' in cut) { street?.show(cut.shots[line - 1] ?? null); return; }
             if (line !== cut.line) return;
             this.stage.survey(cut.at, cut.wide);
@@ -953,6 +954,7 @@ export class App {
           }));
         } finally {
           street?.dispose();
+          gifts?.dispose();
           this.stage.clearSpeaker();
         }
       },

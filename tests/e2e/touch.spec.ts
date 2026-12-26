@@ -5389,6 +5389,89 @@ test('the last morning names only the keepsakes that came back overnight', async
   await expect.poll(async () => (await saved(page)).tale.finds).toMatchObject({ maren: ['deadman'], brannoch: ['vest'] });
 });
 
+test('the last morning shows each keepsake with its owner through a fold and Continue', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 570 });
+  await openStory(page, 'siding-3', tale(['maren', 'brannoch', 'grukka', 'pip', 'fizzwick', 'ilyrene'], w => {
+    for (const m of w.mates) w.regard(m, 4);
+    w.tale.level = 3;
+  }), 7, { reduceMotion: true, largeText: true, quality: 'high' });
+  await reach(page, '.marker:has-text("Lie down")');
+  await reach(page, '[data-choice=sleep]');
+  await reach(page, '[data-choice=no]');
+  await reach(page, '.dialogue:has-text("We hope you do") .next');
+  const talk = page.locator('.dialogue'), next = talk.locator('.next');
+  const showing = () => page.evaluate(async () => {
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const { stage } = window.redline;
+    const seen: Record<string, string> = {};
+    for (const [id, { actor }] of stage.units) actor.root.traverseVisible(prop => {
+      if (!prop.userData.presenting) return;
+      const at = stage.project(prop.getWorldPosition(prop.position.clone()));
+      seen[id] = document.elementFromPoint(at.x, at.y)?.tagName === 'CANVAS' ? prop.name : 'covered';
+    });
+    return seen;
+  });
+  await expect(talk).toContainText('Safety Vest');
+  await expect(talk).not.toContainText(/Live Wire|Sharp Elbows|Lucky Token|Transfer Slip/);
+  await expect.poll(showing).toEqual({ maren: 'dead-mans-handle', brannoch: 'safety-vest' });
+  await next.tap();
+  await expect(talk).toContainText('Sharp Elbows');
+  const second = { grukka: 'live-wire', pip: 'sharp-elbows' };
+  await expect.poll(showing).toEqual(second);
+  await page.setViewportSize({ width: 751, height: 390 });
+  await expect.poll(showing).toEqual(second);
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(talk).toContainText('Live Wire');
+  await expect.poll(showing).toEqual(second);
+  await next.tap();
+  await expect(talk).toContainText('Transfer Slip');
+  await expect.poll(showing).toEqual({ fizzwick: 'lucky-token', ilyrene: 'transfer-slip' });
+  expect(await page.evaluate(() => window.redline.stage.units.get('fizzwick')!.actor.root.getObjectByName('lucky-token')!.position.y)).toBe(0.31);
+  await next.tap();
+  await expect(talk).toContainText('doors');
+  expect(await showing()).toEqual({});
+  expect(await page.evaluate(() => ['maren', 'brannoch', 'fizzwick', 'ilyrene'].map(id => {
+    const { x, z } = window.redline.stage.units.get(id)!.actor.root.position;
+    return [x, z];
+  }))).toEqual([[7, 9], [19, 11], [25, 13], [33, 11]]);
+  await next.tap();
+  await expect(page.locator('.growth .primary')).toBeVisible();
+});
+
+test('Fizzwick catches the token as Ilyrene raises her transfer, then both leave the frame', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 635 });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await openStory(page, 'siding-3', tale(['fizzwick', 'ilyrene'], w => {
+    w.regard('fizzwick', 4);
+    w.regard('ilyrene', 4);
+  }), 7, { reduceMotion: false });
+  await reach(page, '.marker:has-text("Lie down")');
+  await reach(page, '[data-choice=sleep]');
+  await reach(page, '[data-choice=no]');
+  await expect(page.locator('.dialogue')).toContainText('We hope you do');
+  const motion = page.evaluate(async () => {
+    const { stage } = window.redline;
+    let peak = 0, lowest = Infinity;
+    for (;;) {
+      await new Promise(requestAnimationFrame);
+      const coin = stage.units.get('fizzwick')?.actor.root.getObjectByName('lucky-token');
+      const card = stage.units.get('ilyrene')?.actor.root.getObjectByName('transfer-slip');
+      if (!coin || !card) continue;
+      const y = card.getWorldPosition(card.position.clone()).y;
+      lowest = Math.min(lowest, y);
+      peak = Math.max(peak, coin.position.y);
+      if (peak > 0.8 && coin.position.y === 0.31) return y - lowest;
+    }
+  });
+  await page.locator('.dialogue .next').tap();
+  await expect(page.locator('.dialogue')).toContainText('Lucky Token');
+  expect(await motion).toBeGreaterThan(0.24);
+  await page.getByRole('button', { name: 'Leave story' }).tap();
+  await expect(page.getByRole('button', { name: /^Continue/ })).toBeVisible();
+  expect(await page.evaluate(() => window.redline.stage.units.get('fizzwick')?.actor.root.getObjectByName('lucky-token'))).toBeUndefined();
+});
+
 test('on the last night you can ask who welcomes the announcer home', async ({ page }) => {
   await page.setViewportSize({ width: 412, height: 570 });
   await openStory(page, 'siding-3', tale(['maren'], w => w.flag('asked-voice')));

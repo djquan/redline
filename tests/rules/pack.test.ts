@@ -157,6 +157,21 @@ test('a personal keepsake frees the shared copy for another hero without stackin
   expect(equip(w.tale, w.you, 'vest')).toBe(true);
 });
 
+test('narrating the morning finds keeps them in the journal without giving away the next line', () => {
+  const w = start();
+  w.join('brannoch');
+  const b = buildOf('brannoch');
+  w.tale.pack = [{ id: 'vest', source: 'Battle' }];
+  expect(equip(w.tale, b, 'vest')).toBe(true);
+  w.hear();
+  w.earn(5);
+  w.find(b.id, 'vest', 'Safety Vest', 'narrated');
+  expect(w.hear()).toEqual(['You gain 5 silver.', 'Safety Vest returned to the pack.']);
+  expect(w.recent).toContain(b.name + ': Safety Vest.');
+  expect(w.tale.finds[b.id]).toEqual(['vest']);
+  expect(w.tale.equipped).toEqual({});
+});
+
 test('learning a skill that gear supplied returns the item and frees the slot', () => {
   const w = start();
   w.tale.pack = [{ id: 'maul', source: 'Battle' }];

@@ -18,3 +18,6 @@ export type CampDetail = keyof typeof CAMP_DETAILS;
 export function isCampDetail(item: string): item is CampDetail {
   return Object.hasOwn(CAMP_DETAILS, item);
 }
+
+/** Open stretch of platform in front of the camp, away from the luggage. */
+export const MORNING_MARK = { x: 12.45, y: 12.86 };
