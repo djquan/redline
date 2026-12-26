@@ -3796,6 +3796,30 @@ test('Fizzwick puts his hands up and stays down if killed, including on Continue
   expect(await pose()).toBe('fallen');
 });
 
+/** Read the stamped parcel the player sees, against what this fight actually rolled. */
+async function inspectTreasure(page: Page, paper: 'boot-note' | 'fare-slip') {
+  const id = (await saved(page)).trail.entries.find(e => e.k === 'fight')?.loot?.chest;
+  await expect.poll(() => page.evaluate(paper => {
+    const { stage } = window.redline;
+    const note = stage.world.getObjectByName(paper);
+    const label = stage.world.getObjectByName('parcel-label');
+    if (!note?.visible || (paper === 'boot-note' && note.parent?.name !== 'express-boots')) return null;
+    for (const part of [note, label]) {
+      if (!part) continue;
+      const p = stage.project(part.getWorldPosition(part.position.clone()));
+      if (Math.abs(p.x - innerWidth / 2) > innerWidth / 4 || document.elementFromPoint(p.x, p.y) !== stage.renderer.domElement) return null;
+    }
+    return { label: label?.userData.label ?? null, wrapped: !!stage.world.getObjectByName('timetable-parcel') };
+  }, paper)).toEqual({ label: id ? BOONS[id]!.name : null, wrapped: !!id });
+}
+
+const emptyChest = (page: Page) => page.evaluate(() => {
+  const { world } = window.redline.stage;
+  const chest = world.getObjectByName('chest_lid');
+  return !!chest && chest.rotation.x < -1 && chest.getWorldPosition(chest.position.clone()).y === 0.5
+    && !['fare-slip', 'timetable-parcel', 'express-boots'].some(name => world.getObjectByName(name)?.visible);
+});
+
 test('the crypt fare chest opens once and its slip matches Drawer W at the Night Window', async ({ page }) => {
   test.setTimeout(170_000);
   await page.setViewportSize({ width: 704, height: 850 });
@@ -3821,14 +3845,17 @@ test('the crypt fare chest opens once and its slip matches Drawer W at the Night
   await expect(page.locator('.dialogue')).toContainText('Drawer W');
   await expect(page.locator('.dialogue')).toContainText('ties it to a parcel');
   expect(await slip()).toBe(true);
+  await inspectTreasure(page, 'fare-slip');
   await page.reload();
   await page.getByRole('button', { name: /^Continue/ }).tap();
   await expect(page.locator('.dialogue')).toContainText('Drawer W');
   expect(await cryptOpen()).toBe(true);
   expect(await slip()).toBe(true);
-  expect(await page.evaluate(() => window.redline.stage.world.getObjectByName('chest_gold_lid')?.rotation.x)).toBeLessThan(-1);
+  await inspectTreasure(page, 'fare-slip');
+  expect(await page.evaluate(() => window.redline.stage.world.getObjectByName('chest_lid')?.rotation.x)).toBeLessThan(-1);
   await page.locator('.dialogue .next').tap();
   await expect(page.locator('.marker')).toHaveCount(1);
+  expect(await emptyChest(page)).toBe(true);
   const after = await saved(page);
   const fight = after.trail.entries.find(e => e.k === 'fight')!;
   expect(fight.loot?.chest).toBeTruthy();
@@ -4099,13 +4126,19 @@ test('Thornwood spoils and the chest survive Continue without paying twice', asy
   expect(await whistleStamps(page)).toEqual([]);
   await expect(page.locator('.dialogue')).toContainText('Express Boots');
   await expect(page.locator('.dialogue')).toContainText('wrapped in a timetable');
+  await inspectTreasure(page, 'boot-note');
+  await page.setViewportSize({ width: 751, height: 390 });
+  await inspectTreasure(page, 'boot-note');
+  await page.setViewportSize({ width: 933, height: 610 });
   await page.reload();
   await page.getByRole('button', { name: /^Continue/ }).tap();
   await expect(page.locator('.dialogue')).toContainText('+10 feet of Speed', { timeout: 20000 });
+  await inspectTreasure(page, 'boot-note');
   expect(await page.evaluate(() => window.redline.stage.world.getObjectByName('chest_lid')!.rotation.x)).toBeLessThan(-1);
   await page.locator('.dialogue .next').tap();
   const down = page.getByRole('button', { name: 'Go down' });
   await expect(down).toBeVisible();
+  expect(await emptyChest(page)).toBe(true);
   const after = (await saved(page)).tale;
   const fight = (await saved(page)).trail.entries.find(e => e.k === 'fight')!;
   expect(fight.defeated).toBeGreaterThan(0);
@@ -4121,6 +4154,7 @@ test('Thornwood spoils and the chest survive Continue without paying twice', asy
   await page.getByRole('button', { name: /^Continue/ }).tap();
   await expect(down).toBeVisible({ timeout: 20000 });
   await expect(chest).toHaveCount(0);
+  expect(await emptyChest(page)).toBe(true);
   expect(await page.evaluate(() => window.redline.stage.world.getObjectByName('toll-hatch')?.visible)).toBe(false);
   expect(await litStairs()).toBe(true);
   expect(await page.evaluate(() => window.redline.heroes.some(({ pos }) =>
@@ -4191,8 +4225,10 @@ test('a pre-loot save can open the Thornwood chest by tapping its lid', async ({
   });
   await page.touchscreen.tap(at.x, at.y);
   await expect(page.locator('.dialogue')).toContainText('Express Boots');
+  await inspectTreasure(page, 'boot-note');
   await page.locator('.dialogue .next').tap();
   await expect(page.locator('.marker:has-text("Go down")')).toBeVisible();
+  expect(await emptyChest(page)).toBe(true);
   expect((await saved(page)).tale.silver).toBe(5);
   await settled(page, { x: 12, y: 10 });
   const step = await page.evaluate(() => window.redline.stage.screenOf({ x: 12, y: 10 }));

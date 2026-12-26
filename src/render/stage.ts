@@ -14,6 +14,8 @@ import type { Scene, TimeOfDay } from '../world/scenes';
 import { arrangeMarkers, edgeButton } from './markers';
 import { blackGlass, looseStone, savedSeat, stairwell, tollBell, watchRug } from './tollgate';
 import { watchInHand } from './watch';
+import type { Closeup } from './closeup';
+import { treasure } from './treasure';
 import { lapBook, lectureDesk, rainWindows } from './lecture';
 import { innWindow, kettleNotice, lastOrders, nightGlass } from './kettle';
 import { woodland } from './woodland';
@@ -158,7 +160,7 @@ export class Stage {
   private readonly water = pools(puddleTexture('#e6eef250', '#d3dde240', '#ffffff70', '#ffffffd0'));
   private readonly oil = pools(puddleTexture('#120d08d8', '#1c130ad0', '#5a3a1690', '#f0b45ae0'));
   private bell?: { body: THREE.Group; swing: number };
-  private closeup?: ReturnType<typeof watchInHand>;
+  private closeup?: Closeup;
   private readonly fires = new THREE.Group();
   private firelight?: ReturnType<typeof burningOil>;
   private crossing?: ReturnType<typeof nightFerry>;
@@ -331,7 +333,7 @@ export class Stage {
         this.set.add(cab, radio);
       }
       if (b.p.prop === 'chest' || b.p.prop === 'chest-gold' || b.p.prop === 'bell-trunk') {
-        if (scene.id === 'crypt' && b.p.prop === 'chest-gold') b.o.add(claimSlip());
+        if (scene.id === 'crypt' && b.p.prop === 'chest') b.o.add(claimSlip());
         const lid = b.o.getObjectByName(b.p.prop === 'chest-gold' ? 'chest_gold_lid' : 'chest_lid');
         if (lid) this.chests.push({ at: { x: b.p.x, y: b.p.y }, body: b.o, lid });
       }
@@ -462,7 +464,7 @@ export class Stage {
     this.crossing = undefined;
     this.showSignals([]);
     this.arriving.clear();
-    this.closeup = undefined;
+    this.dismissCloseup();
     release(this.set);
     for (const id of [...this.units.keys()]) this.removeUnit(id);
     this.returnTo = undefined;
@@ -580,6 +582,27 @@ export class Stage {
     await this.transition(animate, 1.48, cutPower(this.set, this.flicker));
   }
 
+  private dismissCloseup() {
+    if (!this.closeup) return;
+    this.closeup.restore?.();
+    this.closeup.group.removeFromParent();
+    release(this.closeup.group);
+    this.closeup = undefined;
+  }
+
+  showTreasure(visible: boolean, label: string | undefined, animate: boolean) {
+    this.dismissCloseup();
+    const chest = this.chests.find(c => c.lid.rotation.x < -1)?.body;
+    if (!chest) return;
+    if (!visible) {
+      const slip = chest.getObjectByName('fare-slip');
+      if (slip) slip.visible = false;
+      return;
+    }
+    this.closeup = treasure(chest, label, animate);
+    this.set.add(this.closeup.group);
+  }
+
   showObject(name: string, visible: boolean, lead?: string, animate = true) {
     if (name === 'by-crate') {
       // Stage the argument around the crate without reserving a combat square
@@ -607,11 +630,7 @@ export class Stage {
       return;
     }
     if (name === 'watch-whistle' || name === 'coyle-whistle') {
-      if (this.closeup) {
-        this.closeup.group.removeFromParent();
-        release(this.closeup.group);
-        this.closeup = undefined;
-      }
+      this.dismissCloseup();
       const returning = name === 'coyle-whistle';
       const owner = this.units.get(returning ? 'foe-1' : lead ?? 'you');
       if (visible && owner) {

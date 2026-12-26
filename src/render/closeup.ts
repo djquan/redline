@@ -1,0 +1,43 @@
+import * as THREE from 'three';
+import type { Insets } from './stage';
+
+export interface Closeup {
+  group: THREE.Group;
+  tick(camera: THREE.OrthographicCamera, w: number, h: number, inset: Insets, dt: number, still: boolean): void;
+  restore?(): void;
+}
+
+/** Compose a model in front of the scene, keeping normal depth testing and the location's lighting. */
+export function closeup(subject: THREE.Group, animate: boolean, pose: (seconds: number, lift: number) => void): Closeup {
+  const group = new THREE.Group();
+  group.name = 'story-closeup';
+  const veil = new THREE.Mesh(new THREE.PlaneGeometry(), new THREE.MeshBasicMaterial({
+    color: '#100e18', transparent: true, depthWrite: false, toneMapped: false,
+  }));
+  veil.renderOrder = 5;
+  veil.position.z = -4;
+  group.add(veil, subject);
+  group.traverse(o => { o.castShadow = o.receiveShadow = false; });
+  let elapsed = animate ? 0 : 1;
+  return {
+    group,
+    tick(camera: THREE.OrthographicCamera, w: number, h: number, inset: Insets, dt: number, still: boolean) {
+      if (!w || !h) return;
+      elapsed = still ? 1 : Math.min(1, elapsed + dt);
+      const lift = 1 - (1 - Math.min(1, elapsed / 0.42)) ** 3;
+      pose(elapsed, lift);
+      veil.material.opacity = 0.6 * lift;
+
+      // Stay inside the dialogue-safe rectangle even as the underlying camera pans.
+      const unit = (camera.top - camera.bottom) / h;
+      const size = Math.max(1, Math.min((w - inset.left - inset.right) / 4.25, (h - inset.top - inset.bottom) / 3.52, 160));
+      group.scale.setScalar(unit * size);
+      group.quaternion.copy(camera.quaternion);
+      group.position.set(
+        (camera.left + camera.right + (inset.left - inset.right) * unit) / 2,
+        (camera.top + camera.bottom + (inset.bottom - inset.top) * unit) / 2, -20,
+      ).applyMatrix4(camera.matrixWorld);
+      veil.scale.set(2 * w / size, 2 * h / size, 1);
+    },
+  };
+}

@@ -788,7 +788,11 @@ export class App {
 
   private storyObject(item: StoryObject, visible: boolean, animate = true) {
     const w = this.world!;
-    if (item === 'hold-doors') this.stage.brace([w.you.id, ...willing(w).map(person => person.id)]);
+    if (item === 'thornwood-spoils' || item === 'fare-spoils') {
+      const source = item === 'thornwood-spoils' ? 'Thornwood chest' : 'Crypt chest';
+      const parcel = w.tale.pack?.find(f => f.source === source);
+      this.stage.showTreasure(visible, parcel && BOONS[parcel.id]?.name, animate);
+    } else if (item === 'hold-doors') this.stage.brace([w.you.id, ...willing(w).map(person => person.id)]);
     else this.stage.showObject(item, visible, w.you.id, animate);
   }
 

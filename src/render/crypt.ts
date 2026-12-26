@@ -15,6 +15,7 @@ function paper(draw: (g: CanvasRenderingContext2D) => void, width: number, heigh
 
 /** A torn counterfoil caught inside the back of the chest. */
 export function claimSlip() {
+  const hole = { x: 160, y: 199 };
   const slip = paper(g => {
     g.fillStyle = '#ff91aa';
     g.beginPath();
@@ -31,8 +32,15 @@ export function claimSlip() {
       g.beginPath(); g.moveTo(33 + dx, 99); g.lineTo(60 + dx, 195); g.lineTo(93, 124);
       g.lineTo(122, 192); g.lineTo(156 - dx, 95); g.stroke();
     }
+    g.fillStyle = '#682a3c';
+    g.beginPath(); g.arc(hole.x, hole.y, 11, 0, 2 * Math.PI); g.fill();
+    g.strokeStyle = '#ffbd59'; g.lineWidth = 5; g.stroke();
   }, 0.55, 0.74);
   slip.name = 'fare-slip';
+  const eye = new THREE.Object3D();
+  eye.name = 'twine-hole';
+  eye.position.set((hole.x / 192 - 0.5) * 0.55, (0.5 - hole.y / 256) * 0.74, 0.008);
+  slip.add(eye);
   slip.visible = false;
   slip.position.set(0.37, 1.21, -0.29);
   slip.rotation.set(-0.42, 0.38, -0.16);

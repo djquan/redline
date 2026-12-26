@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { Look } from '../rules/look';
-import type { Insets } from './stage';
+import { closeup } from './closeup';
 import { batchSolids, box, cyl, mat } from './solids';
 
 /** The brothers stamped the barrel from opposite ends. */
@@ -63,7 +63,7 @@ function whistle() {
 
 /** Match the shot on M Street, down to which name Coyle puts his thumb over. */
 export function watchInHand(look: Look, returning: boolean, animate: boolean) {
-  const group = new THREE.Group(), hand = new THREE.Group(), thumb = new THREE.Group();
+  const hand = new THREE.Group(), thumb = new THREE.Group();
   const leather = mat(returning ? '#633938' : '#894527'), palm = mat(returning ? '#915347' : '#b6683f');
   const trim = mat(look.accent), cloth = mat(look.cloth), seam = mat('#5a2d29'), thread = mat('#ffc882');
   const pad = (parent: THREE.Group, x: number, y: number, z: number, w: number, h: number, d: number, m: THREE.Material) => {
@@ -114,36 +114,11 @@ export function watchInHand(look: Look, returning: boolean, animate: boolean) {
   pad(thumb, 0, 0.5, 0.15, 0.363, 0.55, 0.3, palm);
   for (let i = -2; i <= 2; i++) box(thumb, 0.069, 0.022, 0.022, 0.099 * i, 0.33, 0.445 - i * i * 0.013, thread);
   hand.add(barrel, batchSolids(thumb, materials));
-  const veil = new THREE.Mesh(new THREE.PlaneGeometry(), new THREE.MeshBasicMaterial({
-    color: '#100e18', transparent: true, depthWrite: false, toneMapped: false,
-  }));
-  veil.renderOrder = 5;
-  veil.position.z = -1.4;
-  group.add(veil, hand);
-  group.traverse(o => { o.castShadow = o.receiveShadow = false; });
-  let elapsed = animate ? 0 : 1;
-  return {
-    group,
-    tick(camera: THREE.OrthographicCamera, w: number, h: number, inset: Insets, dt: number, still: boolean) {
-      elapsed = still ? 1 : Math.min(1, elapsed + dt);
-      const lift = 1 - (1 - Math.min(1, elapsed / 0.42)) ** 3;
-      const grip = returning ? THREE.MathUtils.smoothstep(elapsed, 0.33, 0.89) : 0;
-      thumb.position.set(1.02 - 0.265 * grip, -0.49 + 0.34 * grip, 0.03 + 0.78 * grip);
-      thumb.rotation.z = -0.42 + 1.26 * grip;
-      hand.position.y = -1.4 * (1 - lift);
-      hand.rotation.z = (1 - lift) * 0.18;
-      veil.material.opacity = 0.6 * lift;
-
-      // Stay inside the dialogue-safe rectangle even as the underlying camera pans.
-      const unit = (camera.top - camera.bottom) / h;
-      const size = Math.max(1, Math.min((w - inset.left - inset.right) / 4.25, (h - inset.top - inset.bottom) / 3.52, 160));
-      group.scale.setScalar(unit * size);
-      group.quaternion.copy(camera.quaternion);
-      group.position.set(
-        (camera.left + camera.right + (inset.left - inset.right) * unit) / 2,
-        (camera.top + camera.bottom + (inset.bottom - inset.top) * unit) / 2, -20,
-      ).applyMatrix4(camera.matrixWorld);
-      veil.scale.set(2 * w / size, 2 * h / size, 1);
-    },
-  };
+  return closeup(hand, animate, (elapsed, lift) => {
+    const grip = returning ? THREE.MathUtils.smoothstep(elapsed, 0.33, 0.89) : 0;
+    thumb.position.set(1.02 - 0.265 * grip, -0.49 + 0.34 * grip, 0.03 + 0.78 * grip);
+    thumb.rotation.z = -0.42 + 1.26 * grip;
+    hand.position.y = -1.4 * (1 - lift);
+    hand.rotation.z = (1 - lift) * 0.18;
+  });
 }

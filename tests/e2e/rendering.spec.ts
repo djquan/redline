@@ -428,6 +428,42 @@ test('the skyline moves with the carriage and holds still with reduced motion', 
   expect(await moved()).toEqual({ skyline: false, steam: true });
 });
 
+test('treasure close-ups release their paper and models and leave the map chest in place', async ({ page }) => {
+  await open(page);
+  const { SCENES } = await import('../../src/world/scenes');
+  const result = await page.evaluate(async ({ ruin, crypt }) => {
+    const { stage } = window.redline;
+    stage.pause(false);
+    const memory = async () => {
+      const { info } = stage.renderer;
+      const start = info.render.frame;
+      while (info.render.frame < start + 3) await new Promise(requestAnimationFrame);
+      return { ...info.memory };
+    };
+    await stage.load(ruin, 'dusk');
+    await stage.lid({ x: 10, y: 5 }, true, false);
+    const chest = stage.world.getObjectByName('chest_lid')!;
+    const position = () => chest.getWorldPosition(chest.position.clone()).toArray();
+    const before = position();
+    const baseline = await memory();
+    stage.showTreasure(true, 'Blue Mail Tube', false);
+    const during = await memory();
+    const inShot = stage.world.getObjectByName('story-closeup')?.getObjectByName('chest_lid') === chest;
+    stage.showTreasure(false, undefined, false);
+    const after = await memory();
+    const restored = position();
+    stage.showTreasure(true, undefined, true);
+    await memory();
+    await stage.load(crypt, 'night');
+    return { before, restored, inShot, baseline, during, after, leaked: !!stage.world.getObjectByName('story-closeup') };
+  }, { ruin: SCENES.ruin!, crypt: SCENES.crypt! });
+  expect(result.inShot).toBe(true);
+  expect(result.restored).toEqual(result.before);
+  expect(result.during.textures).toBeGreaterThan(result.baseline.textures);
+  expect(result.after).toEqual(result.baseline);
+  expect(result.leaked).toBe(false);
+});
+
 test('each indoor map has working lighting and renders with the roof on', async ({ page }) => {
   await open(page);
   const { SCENES } = await import('../../src/world/scenes');

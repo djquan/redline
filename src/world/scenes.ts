@@ -114,7 +114,7 @@ export const SCENES: Record<string, Scene> = {
     ],
     props: [
       at('pillar-carved', 6, 4), at('pillar-carved', 15, 4), at('pillar', 6, 8), at('pillar', 15, 8), at('pillar', 6, 12), at('pillar', 15, 12), at('coffin-dressed', 2, 2), at('coffin', 2, 5), at('coffin', 19, 2), at('coffin-dressed', 19, 5), at('coffin', 2, 10), at('coffin', 19, 11), at('altar', 10, 0),
-      at('candles', 7, 5), at('candles', 14, 5), at('skull-candle', 8, 9), at('skull-candle', 13, 9), at('grave-broken', 4, 14), at('headstone', 17, 14), at('bones', 5, 7), at('ribcage', 17, 6), at('chest-gold', 7, 1), at('rubble', 17, 10), at('pit', 8, 6), at('pit', 12, 6),
+      at('candles', 7, 5), at('candles', 14, 5), at('skull-candle', 8, 9), at('skull-candle', 13, 9), at('grave-broken', 4, 14), at('headstone', 17, 14), at('bones', 5, 7), at('ribcage', 17, 6), at('chest', 7, 1), at('rubble', 17, 10), at('pit', 8, 6), at('pit', 12, 6),
     ],
     drop: { name: 'the open grave', dice: '2d6', type: 'bludgeoning', dc: 17, falls: 'drops into the open grave' },
     lamps: [lamp(11, 1, '#8fe0c0', 2.2, 1.2), lamp(7.5, 5.5, '#ffb866', 1.3, 0.8), lamp(14.5, 5.5, '#ffb866', 1.3, 0.8), lamp(8.5, 9.5, '#ffb866', 1.3, 0.8), lamp(13.5, 9.5, '#ffb866', 1.3, 0.8)],
