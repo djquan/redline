@@ -30,7 +30,18 @@ const lost = (page: Page, within: string) => page.evaluate((q) => [...document.q
 /** Waits for the camera to stop gliding, so a square is still where it was measured. */
 const settled = (page: Page) => page.evaluate(async () => {
   const at = () => { const { battle, stage } = window.redline; return stage.screenOf(battle!.e.active!.pos); };
-  for (let was = at(), still = 0; still < 5;) { await new Promise((r) => setTimeout(r, 40)); const now = at(); still = Math.hypot(now.x - was.x, now.y - was.y) < 0.2 ? still + 1 : 0; was = now; }
+  // Timers can run several times between slow WebGL frames on hosted runners.
+  // Check the total drift over the window, including the last part of a slow pan.
+  let anchor = at(), since = performance.now(), frames = 0;
+  for (;;) {
+    const time = await new Promise<number>(resolve => requestAnimationFrame(resolve));
+    const now = at();
+    if (Math.hypot(now.x - anchor.x, now.y - anchor.y) >= 0.2) {
+      anchor = now;
+      since = time;
+      frames = 0;
+    } else if (++frames >= 5 && time - since >= 200) return;
+  }
 });
 
 async function startFight(page: Page, settings: Record<string, unknown> = {}) {
