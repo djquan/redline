@@ -201,7 +201,7 @@ test('the last hero falls with the Motorman and reaches the ledger once', async 
   await page.getByRole('tab', { name: 'Attack' }).click();
   await page.locator('[data-action="strike:main:staff"]').click();
   await page.locator('.line .leader').click();
-  await expect(page.locator('.dialogue')).toContainText('End of the line', { timeout: 10000 });
+  await expect(page.locator('.dialogue')).toContainText('End of the line', riding);
   for (let i = 0; i < 5; i++) await page.getByRole('button', { name: 'Continue' }).click();
   await expect(page.locator('.modal h2')).toHaveText('End of the line');
   await page.getByRole('button', { name: 'Main menu' }).click();

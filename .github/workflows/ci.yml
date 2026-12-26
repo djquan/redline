@@ -53,6 +53,17 @@ jobs:
           package-manager-cache: false
       - run: npm ci
       - run: google-chrome --version || npx playwright install --with-deps chrome
+      - name: Use Mesa's Vulkan software renderer for WebGL
+        run: |
+          if ! compgen -G '/usr/share/vulkan/icd.d/lvp_icd*.json' >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers
+          fi
+          driver=/usr/share/vulkan/icd.d/lvp_icd.x86_64.json
+          if [[ ! -f "$driver" ]]; then driver=/usr/share/vulkan/icd.d/lvp_icd.json; fi
+          test -f "$driver"
+          echo "VK_DRIVER_FILES=$driver" >> "$GITHUB_ENV"
+          echo "VK_ICD_FILENAMES=$driver" >> "$GITHUB_ENV"
       - run: npm run test:cloud -- --forbid-only --reporter=list
         if: matrix.part == 1
       - run: npm run e2e -- --fully-parallel --forbid-only --reporter=list --shard=${{ matrix.part }}/${{ strategy.job-total }}

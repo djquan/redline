@@ -2,17 +2,20 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { Browser, Page } from '@playwright/test';
 import { relay } from '../../server/relay';
-import { expect, open, openStory, playFight, tale, test } from './play';
+import { expect, open, openStory, playFight, prepareStory, tale, test } from './play';
 
 // On hosted runners up to three WebGL scenes share a software renderer.
 const tableTimeout = process.env.GITHUB_ACTIONS ? 600_000 : 300_000;
 const viewport = { width: 1080, height: 720 };
 test.use({ viewport });
+// Manually opened guest windows otherwise keep drawing and polling during later tests.
+test.afterEach(async ({ browser, context }) => {
+  await Promise.all(browser.contexts().filter(c => c !== context).map(c => c.close()));
+});
 const slow = { timeout: 120_000 };
 /** The host has a story going and a table open, and a friend has sat down at it. */
 async function sitDown(host: Page, browser: Browser, chapter: string, mates: Parameters<typeof tale>[0] = ['maren', 'brannoch', 'pip'], shape?: Parameters<typeof tale>[1]) {
-  await openStory(host, chapter, tale(mates, shape));
-  await host.reload();
+  await prepareStory(host, chapter, tale(mates, shape));
   await host.getByRole('button', { name: /^Play together/ }).click();
   await host.getByLabel('Your name').fill('Ann');
   await host.getByRole('button', { name: 'Open a table' }).click();
@@ -332,9 +335,9 @@ test('a full table gives a capacity message when joining', async ({ browser, req
 });
 
 test('after a closed table, a returning host gets the chapter and keeps their last move', async ({ context, request }) => {
+  test.setTimeout(tableTimeout);
   const page = await context.newPage();
-  await openStory(page, 'crypt');
-  await page.reload();
+  await prepareStory(page, 'crypt', tale(['maren', 'brannoch', 'pip']));
   await page.getByRole('button', { name: /^Play together/ }).click();
   await page.getByRole('button', { name: 'Open a table' }).click();
   const code = await page.locator('.code').innerText();
