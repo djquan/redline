@@ -1,11 +1,12 @@
 import * as THREE from 'three';
+import { CAMERA_OFFSET } from './projection';
 
 export type Sigil = 'ward' | 'eye' | 'moon' | 'sprig' | 'compass' | 'resonance';
-const cache = new Map<Sigil, THREE.CanvasTexture>();
+const cache = new Map<Sigil | 'focus', THREE.CanvasTexture>();
 
 /** Small heraldic signs in the same brass and enamel as the carriage.
  * The texture belongs to the alphabet and survives the individual cast. */
-function sign(symbol: Sigil) {
+function sign(symbol: Sigil | 'focus') {
   const saved = cache.get(symbol);
   if (saved) return saved;
   const canvas = document.createElement('canvas');
@@ -30,7 +31,22 @@ function sign(symbol: Sigil) {
   }
   g.shadowBlur = 11;
   g.shadowColor = '#8bd6ff';
-  if (symbol === 'ward') {
+  if (symbol === 'focus') {
+    const glow = g.createRadialGradient(0, 0, 0, 0, 0, 55);
+    glow.addColorStop(0, '#fff');
+    glow.addColorStop(0.45, '#ffffff88');
+    glow.addColorStop(1, '#ffffff00');
+    g.fillStyle = glow;
+    g.fillRect(-56, -56, 112, 112);
+    g.shadowColor = g.strokeStyle = '#fff';
+    g.lineWidth = 3;
+    for (let i = 0; i < 4; i++) {
+      g.rotate(Math.PI / 2);
+      g.beginPath(); g.arc(0, 0, 37, 0.26, 1.31); g.stroke();
+      star(0, 41, 16, '#fff');
+    }
+    star(0, 0, 31, '#fff');
+  } else if (symbol === 'ward') {
     ink('M 0 -48 Q 13 -37 41 -32 L 38 1 Q 35 32 0 51 Q -35 32 -38 1 L -41 -32 Q -13 -37 0 -48 Z', '#2158a9b8', '#aff7ff', 4);
     ink('M 0 -40 Q 14 -29 33 -27 L 30 2 Q 26 27 0 42 Q -26 27 -30 2 L -33 -27 Q -14 -29 0 -40 Z', '#6ceaff36', '#fff9b9', 2);
     ink('M 0 -39 L 0 41 Q 26 25 30 1 L 33 -27 Q 14 -29 0 -39', '#99f6ff44', '', 0);
@@ -83,6 +99,23 @@ function sign(symbol: Sigil) {
   map.colorSpace = THREE.SRGBColorSpace;
   cache.set(symbol, map);
   return map;
+}
+
+export function spellFocus(follow: (out: THREE.Vector3) => THREE.Vector3, color: string, still: boolean) {
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: sign('focus'), color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false,
+  }));
+  sprite.name = 'spell-focus';
+  const front = CAMERA_OFFSET.clone().setLength(0.23);
+  const tick = (t: number) => {
+    follow(sprite.position).add(front);
+    const gather = THREE.MathUtils.smoothstep(t, 0.24, 1);
+    sprite.scale.setScalar(still ? 1.1 : 1.78 - 0.94 * gather);
+    sprite.material.opacity = (still ? 0.6 : 1) * THREE.MathUtils.smoothstep(t, 0, 0.4);
+    if (!still) sprite.material.rotation = gather * Math.PI / 3;
+  };
+  tick(0);
+  return { sprite, tick };
 }
 
 export function sigil(at: THREE.Vector3, kind: Sigil, still: boolean) {

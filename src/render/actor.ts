@@ -632,7 +632,19 @@ export class Actor {
     }
     return { hit, end };
   }
-  cast(big: boolean): { hit: number; end: number } { this.setMood('attack'); const end = this.start(big ? 'Spellcast_Raise' : 'Spellcast_Shoot', true, 0.15, 1.3); return { hit: end * 0.5, end }; }
+  cast(big: boolean) {
+    this.setMood('attack');
+    const end = this.start(big ? 'Spellcast_Raise' : 'Spellcast_Shoot', true, 0.15, 1.3);
+    const hand = this.grip('main'), model = this.held.main;
+    const gear = hand?.children.find(o => o.userData.gear && o.visible);
+    // Model-local gem centres. Sample again at release, after the staff has turned.
+    const focus = (out: THREE.Vector3) => {
+      if (gear && model === 'staff') return gear.localToWorld(out.set(0, 1, 0));
+      if (gear && model === 'wand') return gear.localToWorld(out.set(-0.04, 0.68, 0));
+      return hand?.getWorldPosition(out) ?? out.copy(this.root.position).setY(this.height * 0.55);
+    };
+    return { hit: end * 0.5, focus };
+  }
   once(clip: 'Hit_A' | 'Dodge_Backward' | 'Block_Hit' | 'Interact' | 'Use_Item' | 'Cheer' | 'Throw'): number { if (this.fallen) return 0; this.setMood(clip === 'Hit_A' ? 'hurt' : 'idle'); return this.start(clip, true, 0.08, clip === 'Cheer' ? 1 : 1.4); }
   fall(instant = false) {
     if (this.fallen) return;

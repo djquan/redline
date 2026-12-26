@@ -295,8 +295,13 @@ export class Battle {
         const look = point ?? targets.find((t) => t.distanceTo(from) > 0.5);
         if (a && look) a.face(look.x, look.z);
         sound.play('cast');
-        await stage.wait(a?.cast(spell.fx.shape === 'burst' || spell.fx.shape === 'aura').hit ?? 0);
-        return stage.wait(stage.effects.spell(spell, from, targets, ev.cells, point));
+        const cast = a?.cast(spell.fx.shape === 'burst' || spell.fx.shape === 'aura');
+        if (cast) {
+          stage.effects.gather(cast.focus, spell.fx.color, cast.hit);
+          await stage.wait(cast.hit);
+          if (actor(ev.id) !== a) return;
+        }
+        return stage.wait(stage.effects.spell(spell, from, targets, ev.cells, point, cast?.focus(from.clone())));
       }
       case 'float': stage.float(ev.id, ev.text, ev.tone); this.refresh(ev.id); return stage.wait(0.18);
       case 'down': actor(ev.id)?.fall(); sound.play('fall'); this.refresh(ev.id); return stage.wait(0.6);

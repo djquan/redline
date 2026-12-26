@@ -8234,3 +8234,46 @@ test('a tripped wolf stays low across Continue and gets to its feet on its turn'
   await page.locator('.end').tap();
   await expect.poll(head).toBeGreaterThan(1.1);
 });
+
+test('Ignition gathers and launches at the moving staff gem on the folded screen', async ({ page }) => {
+  await page.setViewportSize({ width: 751, height: 390 });
+  await open(page, 3, { pace: 2, lessons: false });
+  const fight = new Timeline({
+    scene: 'metro', time: 'night', seed: 3,
+    party: [{ build: PREMADES.find(b => b.id === 'ilyrene')!, at: { x: 3, y: 7 } }],
+    foes: [{ id: 'zombie-shambler', at: { x: 7, y: 7 }, hp: 80 }],
+  });
+  await page.evaluate(f => {
+    const key = 'redline.save.v1';
+    localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key)!), fights: { sandbox: f } }));
+  }, fight.save());
+  await page.reload();
+  await page.getByRole('button', { name: /Back to the fight/ }).tap();
+  await page.getByRole('tab', { name: 'Magic' }).tap();
+  await page.locator('[data-action^="cast:ignition:"]').first().tap();
+  await settled(page, { x: 6, y: 7 });
+  const at = await page.evaluate(() => window.redline.stage.screenOf({ x: 7, y: 7 }));
+  await page.touchscreen.tap(at.x, at.y - 8);
+  await expect(page.locator('.tip .go')).toBeEnabled();
+  const release = page.evaluate(() => new Promise<{ gathered: boolean; distance: number }>(resolve => {
+    const { stage } = window.redline, fx = stage.effects.root;
+    const staff = stage.units.get('ilyrene')!.actor.grip('main')!.children.find(o => o.userData.gear)!;
+    let gathered = false;
+    const observe = () => {
+      gathered ||= !!fx.getObjectByName('spell-focus');
+      const trail = fx.getObjectByName('comet-tail') as import('three').Mesh | undefined;
+      if (!trail) return;
+      fx.removeEventListener('childadded', observe);
+      const p = trail.geometry.getAttribute('position');
+      const gem = staff.localToWorld(staff.position.clone().set(0, 1, 0));
+      const start = gem.clone().fromBufferAttribute(p, 0).lerp(gem.clone().fromBufferAttribute(p, 5), 0.5);
+      resolve({ gathered, distance: start.distanceTo(gem) });
+    };
+    fx.addEventListener('childadded', observe);
+  }));
+  await page.locator('.tip .go').tap();
+  const result = await release;
+  expect(result.distance).toBeLessThan(0.001);
+  expect(result.gathered).toBe(true);
+  await expect.poll(() => page.evaluate(() => window.redline.stage.effects.root.children.length)).toBe(0);
+});

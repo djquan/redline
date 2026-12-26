@@ -7,7 +7,7 @@ import { UNIT } from './ground';
 import { nightExpress } from './express';
 import { release } from './assets';
 import { discharge, missile, ray } from './spellpaths';
-import { sigil, type Sigil } from './sigils';
+import { sigil, spellFocus, type Sigil } from './sigils';
 
 type Visual = THREE.Mesh<THREE.BufferGeometry, THREE.Material> | THREE.Points<THREE.BufferGeometry, THREE.Material> | THREE.Sprite;
 interface Live { object: THREE.Object3D; dispose: () => void; life: number; age: number; tick: (k: number, age: number) => void }
@@ -39,17 +39,18 @@ export class Effects {
   }
   seed(seed: number) { this.rng = new SeededRng(seed); }
 
-  private add(object: Visual, life: number, tick: Live['tick']) {
-    this.track(object, life, tick, () => {
+  private add(object: Visual, life: number, tick: Live['tick'], delay = 0) {
+    this.track(object, life, tick, delay, () => {
       if (!(object instanceof THREE.Sprite)) object.geometry.dispose();
       object.material.dispose();
     });
   }
 
-  track(object: THREE.Object3D, life: number, tick: Live['tick'], dispose = () => release(object, true)) {
+  track(object: THREE.Object3D, life: number, tick: Live['tick'], delay = 0, dispose = () => release(object, true)) {
     if (object instanceof THREE.Group) object.renderOrder = this.root.renderOrder;
+    if (delay) object.visible = false;
     this.root.add(object);
-    this.live.push({ object, life, age: 0, tick, dispose });
+    this.live.push({ object, life, age: -delay, tick, dispose });
   }
 
   clear() { this.tick(Infinity); }
@@ -59,7 +60,9 @@ export class Effects {
     const current = this.live;
     this.live = [];
     for (const l of current) {
+      if (l.age < 0 && l.age + dt >= 0) l.object.visible = true;
       l.age += dt;
+      if (l.age < 0) { this.live.push(l); continue; }
       if (l.age < l.life) { this.live.push(l); l.tick(l.age / l.life, l.age); continue; }
       l.object.removeFromParent();
       l.dispose();
@@ -117,15 +120,20 @@ export class Effects {
     this.add(beam, 0.55, k => { beam.material.opacity = (this.reduced() ? 0.65 : 1) * (1 - THREE.MathUtils.smoothstep(k, 0.23, 1)); });
   }
 
-  field(cells: Pt[], from: THREE.Vector3, color: string, kind: Element) {
-    if (!cells.length) return;
-    const { root, life, tick } = spellField(cells, from, color, kind, this.rng, this.reduced());
-    this.track(root, life, tick);
+  gather(follow: (out: THREE.Vector3) => THREE.Vector3, color: string, life: number) {
+    const { sprite, tick } = spellFocus(follow, color, this.reduced());
+    this.add(sprite, life, tick);
   }
 
-  private sign(at: THREE.Vector3, kind: Sigil) {
+  field(cells: Pt[], from: THREE.Vector3, color: string, kind: Element, delay = 0) {
+    if (!cells.length) return;
+    const { root, life, tick } = spellField(cells, from, color, kind, this.rng, this.reduced());
+    this.track(root, life, tick, delay);
+  }
+
+  private sign(at: THREE.Vector3, kind: Sigil, delay = 0) {
     const { sprite, tick } = sigil(at, kind, this.reduced());
-    this.add(sprite, 0.83, tick);
+    this.add(sprite, 0.83, tick, delay);
   }
 
   heal(at: THREE.Vector3) {
@@ -134,21 +142,21 @@ export class Effects {
   }
 
   /** Plays a spell and returns the seconds until it lands. */
-  spell(spell: Spell, from: THREE.Vector3, targets: THREE.Vector3[], cells: Pt[], point: THREE.Vector3 | undefined): number {
+  spell(spell: Spell, from: THREE.Vector3, targets: THREE.Vector3[], cells: Pt[], point: THREE.Vector3 | undefined, focus = from): number {
     const { color, shape } = spell.fx;
     const kind = spell.traits.includes('acid') ? 'acid' : spell.traits.includes('fire') ? 'fire'
       : spell.traits.includes('cold') ? 'frost' : spell.traits.includes('sonic') ? 'chime'
       : spell.beneficial || shape === 'bolt' ? 'light' : 'shadow';
-    this.flash(from, color, 1.6, 0.3);
+    this.flash(focus, color, 1.6, 0.3);
     switch (shape) {
       case 'bolt':
-        targets.forEach((target, i) => this.bolt(from, target, color, kind, (i - (targets.length - 1) / 2) * 0.82));
+        targets.forEach((target, i) => this.bolt(focus, target, color, kind, (i - (targets.length - 1) / 2) * 0.82));
         return 0.32;
-      case 'arc': this.lightning([from, ...targets], color); for (const t of targets) this.sparks(t, color); return 0.15;
+      case 'arc': this.lightning([focus, ...targets], color); for (const t of targets) this.sparks(t, color); return 0.15;
       case 'beam':
         if (cells.length) this.field(cells, from, color, kind);
         else for (const t of targets) {
-          this.beam(from, t, color, spell.traits.includes('healing'));
+          if (!from.equals(t)) this.beam(focus, t, color, spell.traits.includes('healing'));
           this.sparks(t, color, 12, 2, 0.3, 0.8, -1);
         }
         return 0.25;
@@ -174,11 +182,13 @@ export class Effects {
       case 'burst': {
         // A cone's point only chooses the direction. Its wave starts at the caster.
         const center = shape === 'burst' && point ? point : from;
-        if (center !== from) this.bolt(from, center, color, kind, 0, 0.25);
-        if (cells.length) this.field(cells, center, color, kind);
+        const flight = 0.25;
+        const delay = center !== from && !this.reduced() ? flight : 0;
+        if (center !== from) this.bolt(focus, center, color, kind, 0, flight);
+        if (cells.length) this.field(cells, center, color, kind, delay);
         else for (const t of targets) this.ring(t, color, 1.35);
-        if (spell.id === 'sleep') this.sign(center, 'moon');
-        if (kind === 'chime') this.sign(cells.length ? center : targets[0] ?? center, 'resonance');
+        if (spell.id === 'sleep') this.sign(center, 'moon', delay);
+        if (kind === 'chime') this.sign(cells.length ? center : targets[0] ?? center, 'resonance', delay);
         return shape === 'aura' ? 0.25 : shape === 'cone' ? 0.3 : 0.35;
       }
     }

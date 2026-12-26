@@ -1473,3 +1473,29 @@ test('reduced motion keeps a biting wolf planted and settles the fall immediatel
   expect(result.drop).toBeGreaterThan(0.6);
   expect(result.drift).toBeLessThan(0.001);
 });
+
+test('a burst waits for its projectile and can be cleared in flight', async ({ page }) => {
+  const { SPELLS } = await import('../../src/rules/data/spells');
+  await open(page);
+  for (const still of [false, true]) {
+    await page.emulateMedia({ reducedMotion: still ? 'reduce' : 'no-preference' });
+    const result = await page.evaluate(spell => {
+      const { stage } = window.redline, fx = stage.effects;
+      const from = stage.world.position.clone().set(13, 1, 15), to = from.clone().setX(21);
+      const cast = () => fx.spell(spell, from, [], [{ x: 10, y: 7 }], to);
+      const visible = () => fx.root.getObjectByName('spell-acid')?.visible;
+      const hit = cast();
+      fx.tick(0.15);
+      const early = visible();
+      fx.tick(hit - 0.15);
+      const landed = visible();
+      fx.clear();
+      cast();
+      fx.tick(0.1);
+      fx.clear();
+      fx.tick(0.3);
+      return { early, landed, remaining: fx.root.children.length };
+    }, SPELLS['caustic-blast']!);
+    expect(result).toEqual({ early: still, landed: true, remaining: 0 });
+  }
+});
