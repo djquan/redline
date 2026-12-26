@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { Stamp, Stamps } from '../rules/stamps';
 import { brassPress } from './press';
 import type { Attack, Creature } from '../rules/creature';
+import type { Maneuver } from '../rules/encounter';
 import type { Degree } from '../rules/core';
 import { readyShot } from './stunts';
 import { CAMERA_OFFSET, PITCH } from './projection';
@@ -1039,6 +1040,18 @@ export class Stage {
   middle(id: string): THREE.Vector3 { const u = this.units.get(id); return u ? u.actor.root.position.clone().setY(u.actor.height * 0.55) : new THREE.Vector3(); }
   place(id: string, p: Pt) { const u = this.units.get(id); if (u) u.actor.root.position.copy(cellCenter(p, 0, u.space)); }
 
+  async maneuver(id: string, target: string, move: Maneuver, degree: Degree) {
+    const actor = this.units.get(id)?.actor, defender = this.units.get(target)?.actor;
+    if (!actor || !defender) return;
+    const from = this.middle(id), to = this.middle(target);
+    actor.face(to.x, to.z);
+    defender.face(from.x, from.z);
+    const hit = actor.maneuver(move, to, this.reduced);
+    if (!this.reduced) defender.brace(hit, degree < 2);
+    await this.wait(hit);
+    if (degree >= 2 && move !== 'trip') defender.once('Hit_A');
+  }
+
   async strike(id: string, target: string, attack: Attack, degree: Degree, sound: (cue: 'swing' | 'shot') => void) {
     const actor = this.units.get(id)?.actor;
     if (!actor) return;
@@ -1047,6 +1060,7 @@ export class Stage {
     this.units.get(target)?.actor.face(from.x, from.z);
     const shot = attack.range ? await readyShot(actor, attack) : undefined;
     const { hit, trail } = actor.swing(attack, to, degree, this.reduced);
+    if (!this.reduced) this.units.get(target)?.actor.brace(hit + (shot?.life ?? 0), degree < 2);
     if (!attack.range) sound('swing');
     if (trail) this.effects.track(trail.blade, trail.life, trail.trace);
     await this.wait(hit);

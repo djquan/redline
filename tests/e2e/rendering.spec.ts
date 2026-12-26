@@ -874,6 +874,94 @@ test('a short blade and a long spear meet the same target and their trails follo
   for (const h of hits.slice(0, 2)) expect(h.gap).toBeLessThan(0.37);
 });
 
+test('the defender clears a missed stroke before contact and plants their feet back on their own tile', async ({ page }) => {
+  const { SCENES } = await import('../../src/world/scenes');
+  await open(page, 7, { pace: 1 });
+  for (const reduced of [false, true]) {
+    await page.emulateMedia({ reducedMotion: reduced ? 'reduce' : 'no-preference' });
+    const result = await page.evaluate(async scene => {
+      const { stage, heroes } = window.redline;
+      await stage.load(scene, 'night');
+      const captain = heroes.find(c => c.id === 'maren')!;
+      const a = (await stage.addUnit({ ...captain, pos: { x: 8, y: 7 } }))!.actor;
+      const b = (await stage.addUnit({ ...captain, id: 'guard', pos: { x: 9, y: 6 } }))!.actor;
+      const feet = b.root.position.clone(), away = feet.clone().sub(a.root.position).normalize();
+      b.face(a.root.position.x, a.root.position.z, true);
+      const head = b.root.getObjectByName('head')!;
+      const distance = () => head.getWorldPosition(feet.clone()).sub(feet).dot(away);
+      await stage.wait(0.25);
+      const start = distance();
+      await stage.strike(captain.id, 'guard', captain.attacks[0]!, 1, () => {});
+      const missedBy = distance() - start;
+      const fixed = b.root.position.equals(feet);
+      await stage.wait(0.66);
+      return { missedBy, fixed, settled: Math.abs(distance() - start) < 0.09 };
+    }, SCENES.metro!);
+    if (reduced) expect(Math.abs(result.missedBy)).toBeLessThan(0.09);
+    else expect(result.missedBy).toBeGreaterThan(0.34);
+    expect(result).toMatchObject({ fixed: true, settled: true });
+  }
+});
+
+test('a wolf keeps its footing through the miss cue instead of dodging twice', async ({ page }) => {
+  const { SCENES } = await import('../../src/world/scenes');
+  const { spawnMonster } = await import('../../src/rules/monster');
+  await open(page, 7, { pace: 1 });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  const steps = await page.evaluate(async ({ scene, wolf }) => {
+    const { stage, heroes } = window.redline;
+    await stage.load(scene, 'night');
+    const captain = heroes.find(c => c.id === 'maren')!;
+    await stage.addUnit({ ...captain, pos: { x: 8, y: 7 } });
+    const { actor } = (await stage.addUnit({ ...wolf, pos: { x: 9, y: 6 } }))!;
+    const body = actor.root.getObjectByName('actor-body')!;
+    await stage.strike(captain.id, wolf.id, captain.attacks[0]!, 1, () => {});
+    const clear = body.position.length();
+    actor.dodge();
+    const cue = body.position.length();
+    await stage.wait(0.4);
+    return { clear, cue, rest: body.position.length() };
+  }, { scene: SCENES.ruin!, wolf: spawnMonster('wolf', 0) });
+  expect(steps.clear).toBeGreaterThan(0.31);
+  expect(steps.cue).toBe(steps.clear);
+  expect(steps.rest).toBe(0);
+});
+
+test('a sweep leads with the boot, a grapple with the free hand and a shove with the shield', async ({ page }) => {
+  const { SCENES } = await import('../../src/world/scenes');
+  const { PREMADES } = await import('../../src/rules/premades');
+  const { toCreature } = await import('../../src/rules/character');
+  const captain = PREMADES.find(b => b.id === 'maren')!;
+  const free = toCreature({ ...captain, hands: { main: 'longsword' } });
+  await open(page, 7, { pace: 1 });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  const poses = await page.evaluate(async ({ scene, free, shield }) => {
+    const { stage } = window.redline;
+    await stage.load(scene, 'night');
+    const mark = (await stage.addUnit({ ...free, id: 'other', pos: { x: 9, y: 6 } }))!.actor.root.position;
+    const poses = [];
+    for (const move of ['trip', 'grapple', 'shove'] as const) {
+      const unit = (await stage.addUnit({ ...(move === 'shove' ? shield : free), pos: { x: 8, y: 7 } }))!;
+      const { actor } = unit, foot = actor.root.getObjectByName('footl')!, hand = actor.grip('off')!;
+      const feet = actor.root.position.clone();
+      await stage.maneuver(free.id, 'other', move, 2);
+      const leg = foot.getWorldPosition(feet.clone()), arm = hand.getWorldPosition(feet.clone());
+      const raised = leg.y;
+      poses.push({ raised, foot: leg.setY(0).distanceTo(mark), hand: arm.setY(0).distanceTo(mark),
+        shield: hand.children.some(o => o.visible && !!o.userData.gear),
+        clean: actor.root.position.equals(feet) && stage.effects.root.children.length === 0 });
+      await stage.wait(0.5);
+    }
+    return poses;
+  }, { scene: SCENES.metro!, free, shield: toCreature(captain) });
+  expect(poses.every(p => p.clean)).toBe(true);
+  expect(poses[0]!.raised).toBeGreaterThan(0.22);
+  expect(poses[0]!.foot).toBeLessThan(poses[0]!.hand);
+  expect(poses[1]!.shield).toBe(false);
+  expect(poses[2]!.shield).toBe(true);
+  for (const p of poses.slice(1)) expect(p.hand).toBeLessThan(0.63);
+});
+
 test('projectiles match the weapon and release the temporary shot and launcher', async ({ page }) => {
   const { SCENES } = await import('../../src/world/scenes');
   const { PREMADES } = await import('../../src/rules/premades');

@@ -263,8 +263,9 @@ export class Battle {
         await stage.drop(ev.id, ev.to, ev.edge, ev.flat);
         return;
       }
+      case 'maneuver': sound.play('swing'); return stage.maneuver(ev.id, ev.target, ev.move, ev.degree);
       case 'swing': return stage.strike(ev.id, ev.target, ev.attack, ev.degree, cue => sound.play(cue));
-      case 'dodge': actor(ev.id)?.once('Dodge_Backward'); sound.play('miss'); stage.float(ev.id, 'Miss', 'info'); return stage.wait(0.4);
+      case 'dodge': if (!stage.reduced) actor(ev.id)?.dodge(); sound.play('miss'); stage.float(ev.id, 'Miss', 'info'); return stage.wait(0.4);
       case 'hurt': {
         const at = stage.middle(ev.id);
         if (this.march?.id === ev.id) { if (key(e.get(ev.id).pos) !== key(this.march.to)) { hud.log(`${e.get(ev.id).name} stops, hurt, short of where they were headed`, 'bad'); stage.float(ev.id, 'Stopped', 'bad'); } this.march = null; }

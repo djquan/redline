@@ -1,0 +1,56 @@
+import * as THREE from 'three';
+import type { Maneuver } from '../rules/encounter';
+
+type Turn = [x: number, y?: number, z?: number];
+
+/** Each motion has a gather, contact and release. The weapon arm swings
+ * out of the way so a successful hold never looks like a stab. */
+function motion(name: string, joints: Record<string, [Turn, Turn, Turn]>) {
+  return new THREE.AnimationClip(name, 0.49, Object.entries(joints).map(([joint, frames]) =>
+    new THREE.QuaternionKeyframeTrack(joint + '.quaternion', [0.08, 0.26, 0.49],
+      frames.flatMap(a => new THREE.Quaternion().setFromEuler(new THREE.Euler(...a)).toArray()))));
+}
+
+const wide: [Turn, Turn, Turn] = [[2.64, 0, 0.66], [2.85, -0.3, 1.06], [2.76, 0, 0.45]];
+export const brace = motion('Brace', {
+  spine: [[0.1], [-0.12, 0.31], [0.08]],
+  head: [[0.05], [0.19, -0.26], [0.08]],
+  upperarmr: [[2.61, 0.1, 0.31], [2.87, -0.09, 0.85], [2.79, 0.13, 0.33]],
+  lowerarmr: [[0.17, 0, -0.45], [-0.28, 0, -1.12], [0.13, 0, -0.61]],
+  upperarml: [[2.59, 0, -0.37], [2.1, 0, -0.59], [2.69, 0, -0.43]],
+  lowerarml: [[0.1, 0, 0.17], [0.13, 0, 0.91], [0.05, 0, 0.39]],
+});
+
+export const shieldDrive = motion('Bash', {
+  spine: [[-0.11], [0.18, -0.78], [0.04]],
+  head: [[0.15], [-0.16, 0.68], [0]],
+  upperarmr: wide,
+  upperarml: [[-2.65, 0.03, -1.26], [-2.04, 0.03, -1.35], [-2.71, 0, -1.21]],
+  lowerarml: [[0, 0, -1.83], [0, 0, -1.67], [0, 0, -1.75]],
+  handl: [[-1.02, -1.28, -0.92], [-1.02, -1.28, -0.92], [-1.02, -1.28, -0.92]],
+});
+
+export const maneuvers: Record<Maneuver, THREE.AnimationClip> = {
+  shove: motion('Drive', {
+    spine: [[-0.12, 0.32], [0.25, -0.44], [0.11, -0.2]],
+    head: [[0.16, -0.24], [-0.19, 0.36], [-0.08, 0.14]],
+    upperarmr: wide,
+    upperarml: [[2.48, 0.13, -0.63], [1.57, 0.16, -0.25], [2.23, 0, -0.47]],
+    lowerarml: [[-0.17, 0, 1.6], [0.02, 0, 0.12], [-0.13, 0, 0.62]],
+  }),
+  grapple: motion('Hook', {
+    spine: [[0.04, 0.17], [0.2, -0.32], [-0.1, 0.2]],
+    head: [[0.19], [-0.16, 0.25], [0.16, -0.2]],
+    upperarmr: wide,
+    upperarml: [[1.55, 0.17, -1.39], [1.5, 0.04, -0.15], [1.85, 0.08, -0.24]],
+    lowerarml: [[0.28, 0, 0.5], [0.07, 0, 0.49], [0.27, 0, 1.25]],
+  }),
+  trip: motion('Sweep', {
+    spine: [[0.22, 0.32], [-0.22, -0.34], [0.08]],
+    head: [[0.12], [0.47, 0.23], [0.19]],
+    upperarmr: wide,
+    upperarml: [[2.28, 0.16, -0.79], [2.16, 0, -1.31], [2.39, 0, -0.64]],
+    upperlegl: [[2.53, -0.32, 0.47], [2.14, 0.15, -0.08], [2.91, 0.33, -0.12]],
+    lowerlegl: [[0.98], [0.08], [0.35]],
+  }),
+};

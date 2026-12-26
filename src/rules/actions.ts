@@ -550,7 +550,7 @@ const attackMap = (e: Encounter, c: Creature, target: Creature | undefined): Mod
 
 function* grapple(e: Encounter, c: Creature, target: Creature, counts = false): Flow {
   const r = yield* e.skillCheck(c, 'athletics', 10 + target.saves.fort + e.mods(target, 'fort').total, counts ? attackMap(e, c, target) : []);
-  yield { event: { t: 'swing', id: c.id, target: target.id, attack: c.attacks.find((a) => a.melee)!, degree: 1 } };
+  yield { event: { t: 'maneuver', move: 'grapple', id: c.id, target: target.id, degree: r.degree } };
   yield e.log(`${c.name} grapples ${target.name}: ${DEGREE_NAMES[r.degree]}`, r.degree >= 2 ? 'good' : 'info', r.detail);
   if (r.degree >= 2) {
     e.apply(target, { id: 'grabbed', name: r.degree === 3 ? 'Restrained' : 'Grabbed', source: c.id, note: String(10 + c.skills.athletics), condition: { id: r.degree === 3 ? 'restrained' : 'grabbed', value: 1 }, expires: { when: 'end', who: c.id, turns: 2 } });
@@ -559,7 +559,7 @@ function* grapple(e: Encounter, c: Creature, target: Creature, counts = false): 
 }
 function* trip(e: Encounter, c: Creature, target: Creature, counts = false): Flow {
   const r = yield* e.skillCheck(c, 'athletics', 10 + target.saves.ref + e.mods(target, 'ref').total + (has(target, 'rock-dwarf') ? 2 : 0), counts ? attackMap(e, c, target) : []);
-  yield { event: { t: 'swing', id: c.id, target: target.id, attack: c.attacks.find((a) => a.melee)!, degree: 1 } };
+  yield { event: { t: 'maneuver', move: 'trip', id: c.id, target: target.id, degree: r.degree } };
   yield e.log(`${c.name} trips ${target.name}: ${DEGREE_NAMES[r.degree]}`, r.degree >= 2 ? 'good' : 'info', r.detail);
   if (r.degree >= 2) yield* e.afflict(target, 'prone', 1, target);
   if (r.degree === 3) yield* e.harm(target, [{ amount: rollDice(e.rng, '1d6'), type: 'bludgeoning' }], c);
@@ -567,7 +567,7 @@ function* trip(e: Encounter, c: Creature, target: Creature, counts = false): Flo
 }
 function* shove(e: Encounter, c: Creature, target: Creature): Flow {
   const r = yield* e.skillCheck(c, 'athletics', 10 + target.saves.fort + e.mods(target, 'fort').total + (has(target, 'rock-dwarf') ? 2 : 0), attackMap(e, c, target));
-  yield { event: { t: 'swing', id: c.id, target: target.id, attack: c.attacks.find((a) => a.melee)!, degree: 1 } };
+  yield { event: { t: 'maneuver', move: 'shove', id: c.id, target: target.id, degree: r.degree } };
   yield e.log(`${c.name} shoves ${target.name}: ${DEGREE_NAMES[r.degree]}`, r.degree >= 2 ? 'good' : 'info', r.detail);
   if (r.degree >= 2) yield* e.push(c, target, r.degree === 3 ? 10 : 5);
   if (r.degree === 0) yield* e.afflict(c, 'prone', 1, c);

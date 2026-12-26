@@ -20,6 +20,18 @@ test('creature descriptions stay in character when a named guest uses the same p
 const rail: Hazard = { name: 'the third rail', dice: '2d6', type: 'electricity', dc: 17, falls: 'lands on the third rail' };
 const edgeAt = (e: ReturnType<typeof arena>, x: number, y: number) => Object.assign(e.grid.at({ x, y })!, { blocked: true, hazard: rail });
 
+test.each(['shove', 'grapple', 'trip'])('%s reports the actual maneuver and its outcome, without a weapon miss', action => {
+  for (const die of [2, 15]) {
+    const m = hero('maren'), o = foe('orc-veteran');
+    const e = arena([[m, 5, 5], [o, 6, 5]], new LoadedDice([d20(die)]));
+    m.freeHand = true;
+    const { events } = act(e, m, action, { creatures: [o.id] });
+    expect(events).toContainEqual({ t: 'maneuver', move: action, id: m.id, target: o.id, degree: die === 15 ? 2 : 1 });
+    expect(events.some(ev => ev.t === 'swing')).toBe(false);
+    expect(m.turn.attacks).toBe(1);
+  }
+});
+
 describe('edges', () => {
   test('a shove over the edge hurts, floors, and leaves them at the brink', () => {
     const m = hero('maren'), o = foe('orc-veteran');

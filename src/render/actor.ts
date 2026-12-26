@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import type { Maneuver } from '../rules/encounter';
+import { brace, maneuvers, shieldDrive } from './footwork';
 import type { Degree } from '../rules/core';
 import { type Lunge, stepInto, weaponStroke } from './melee';
 import type { Stamps } from '../rules/stamps';
@@ -79,6 +81,7 @@ export class Actor {
   private strumTime = 0;
   private trick?: DogCue;
   private lunge?: Lunge;
+  private dodgeAt = Infinity;
   private restAt = Infinity;
 
   private constructor(readonly look: Look, readonly large: boolean) {
@@ -160,6 +163,10 @@ export class Actor {
   }
 
   tick(dt: number, reduced = false, realSeconds = dt) {
+    if (this.time + dt >= this.dodgeAt) {
+      this.dodgeAt = Infinity;
+      if (!reduced) this.dodge();
+    }
     // Always draw the actual contact pose once. A sword can cross the
     // entire target between two frames, particularly at double speed.
     if (this.lunge && !reduced) {
@@ -206,14 +213,15 @@ export class Actor {
   }
 
   private setMood(m: Mood) {
+    this.dodgeAt = Infinity;
     this.mood = m;
     this.moodAt = this.time;
     if (this.lunge) { this.lunge = undefined; this.spin.position.setScalar(0); }
   }
 
   /** Starts a clip and returns its length in seconds. One-shot clips fall back to idle when they finish. */
-  private start(name: string, once: boolean, fade = 0.15, speed = 1): number {
-    const clip = this.clips?.get(name);
+  private start(name: string | THREE.AnimationClip, once: boolean, fade = 0.15, speed = 1): number {
+    const clip = typeof name === 'string' ? this.clips?.get(name) : name;
     this.restAt = once ? this.time + (clip ? clip.duration / speed : 0.45) : Infinity;
     if (!clip || !this.mixer) return 0.45;
     const action = this.mixer.clipAction(clip);
@@ -457,6 +465,43 @@ export class Actor {
     this.restAt = this.time + 0.28;
   }
   guard() { this.start('Blocking', false, 0.15); }
+
+  /** Take the blade out of the attacker's face before the blow. On a
+   * miss, the defender is already clear when the weapon gets there. */
+  brace(contact: number, miss: boolean) {
+    if (this.low || this.fallen) return;
+    if (!this.beast && this.mood !== 'attack' && this.held.main && this.current?.getClip().name !== 'Blocking') {
+      this.start(brace, true, 0.09, 0.26 / contact);
+      this.restAt = this.time + contact + 0.14;
+    }
+    this.dodgeAt = miss ? this.time + Math.max(0, contact - 0.134) : Infinity;
+  }
+
+  dodge() {
+    if (this.fallen || this.low || this.current?.getClip().name === 'Dodge_Backward') return;
+    if (this.beast) {
+      if (this.lunge) return;
+      this.setMood('hurt');
+      this.restAt = this.time + 0.31;
+      const stride = new THREE.Vector3(Math.sin(this.heading), 0, Math.cos(this.heading)).multiplyScalar(-0.46);
+      this.lunge = { stride, hit: 0.13, end: 0.31 };
+    } else this.once('Dodge_Backward');
+  }
+
+  maneuver(move: Maneuver, target: THREE.Vector3, reduced: boolean) {
+    this.setMood('attack');
+    const hit = 0.26;
+    const leadingShield = move === 'shove' && this.held.shield;
+    this.start(leadingShield ? shieldDrive : maneuvers[move], true, 0.085);
+    this.restAt = this.time + 0.56;
+    if (!this.beast && !reduced && !this.low && !this.fallen) {
+      const stride = target.clone().sub(this.root.position).setY(0);
+      const reach = (move === 'trip' ? 0.985 : leadingShield ? 1.09 : move === 'shove' ? 1.18 : 1.11) * this.look.scale;
+      stride.setLength(THREE.MathUtils.clamp(stride.length() - reach, 0.12, 2.06));
+      this.lunge = { stride, hit, end: 0.55 };
+    }
+    return hit;
+  }
 
   grip(hand: 'main' | 'off') { return hand === 'off' ? this.hands.l : this.hands.r; }
   carries(model: string) { return this.held.main === model; }

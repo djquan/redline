@@ -14,6 +14,7 @@ type Cause = 'express' | 'oil' | 'reaction' | 'parting';
 interface Fall { id: string; round: number; damage: number; crit: boolean; attacker?: string; cause?: Cause }
 
 export type Tone = 'info' | 'good' | 'bad' | 'crit' | 'turn' | 'magic';
+export type Maneuver = 'shove' | 'trip' | 'grapple';
 export type GameEvent =
   | { t: 'log'; text: string; detail?: string; tone: Tone }
   | { t: 'round'; round: number }
@@ -21,6 +22,7 @@ export type GameEvent =
   | { t: 'step'; id: string; to: Pt; kind: 'walk' | 'step' | 'forced' | 'crawl' }
   /** Over an edge and back. The body ends where it started. */
   | { t: 'plunge'; id: string; to: Pt; edge: Pt; flat: boolean }
+  | { t: 'maneuver'; move: Maneuver; id: string; target: string; degree: Degree }
   | { t: 'swing'; id: string; target: string; attack: Attack; degree: Degree; crossfire?: number; /** Swung by somebody already falling. */ parting?: boolean }
   | { t: 'dodge'; id: string }
   | { t: 'hurt'; source?: string; cause?: Cause; id: string; amount: number; /** Without the part that landed on somebody with nothing left to lose. */ dealt: number; type: DamageType; crit: boolean }
