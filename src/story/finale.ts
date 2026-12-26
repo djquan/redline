@@ -446,6 +446,7 @@ const ENDS: Record<End, Chapter['play']> = {
   },
   async open(d, w) {
     await holdTogether(d, w);
+    await d.look({ x: 3.64, y: 3.45 }, 0.66, { shots: ['glove', 'first-rain', 'last-car', 'clearing', 'pulse'] });
     await d.say(null, 'A little girl with a pocketful of crayons ducks under your arm. Your left glove is caught in the door. She works your hand free, one finger at a time.',
       'At ninety-eight stations and one bell tower, more than forty thousand people walk up the stairs into the evening. They stand there with their faces turned up. It’s raining. They’ve missed it.',
       'The last car slips past the end of the platform. Nine hundred people still standing, their hands flat against the glass.',
@@ -454,6 +455,7 @@ const ENDS: Record<End, Chapter['play']> = {
   },
   async forward(d, w) {
     await holdTogether(d, w);
+    await d.look({ x: 3.64, y: 3.45 }, 0.66, { shots: ['first-rain', null] });
     await d.say(null, 'Out of ninety-eight stations and one bell tower they come, holding their hands out to feel the rain. All but the last car. It’s going by quite fast.', 'Rita hooks a length of string round your coat button. She pulls it tight with her teeth.');
     await d.say(RITA, `Goodbye, ${w.name}. Hold still, please.`);
     await d.scene('yard', 'night', 'solo');

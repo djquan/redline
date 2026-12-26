@@ -83,7 +83,10 @@ export function journaled(d: Director, log: Entry[], hand: Stagehand): Director 
       if (at < log.length) {
         if (log[at]!.k === 'say') at++;
         const cut = stage?.view?.[2];
-        if (stage && cut) {
+        if (stage?.view && cut && 'shots' in cut) {
+          // The street belongs only to these pages. A later speech is back in the car.
+          stage.view = [stage.view[0], stage.view[1]];
+        } else if (stage && cut && 'line' in cut) {
           stage.view = [cut.at, cut.wide];
           if (cut.reveal) (stage.objects ??= new Map()).set(cut.reveal, true);
         }

@@ -37,6 +37,7 @@ import { atTheFord, frostPine, rockCreek } from './creek';
 import { river } from './rivers';
 import { nationalMall } from './mall';
 import { platformLights } from './station';
+import { stationSteps } from './station-steps';
 import { daybreak } from './dawn';
 import type { CampDetail } from '../world/camp';
 import { cabDetails, markTrunk, siding } from './siding';
@@ -164,6 +165,7 @@ export class Stage {
   private readonly oil = pools(puddleTexture('#120d08d8', '#1c130ad0', '#5a3a1690', '#f0b45ae0'));
   private bell?: { body: THREE.Group; swing: number };
   private closeup?: Closeup;
+  private street?: Awaited<ReturnType<typeof stationSteps>>;
   private readonly fires = new THREE.Group();
   private firelight?: ReturnType<typeof burningOil>;
   private crossing?: ReturnType<typeof nightFerry>;
@@ -470,6 +472,7 @@ export class Stage {
     this.showSignals([]);
     this.arriving.clear();
     this.dismissCloseup();
+    this.street?.dispose();
     release(this.set);
     for (const id of [...this.units.keys()]) this.removeUnit(id);
     this.returnTo = undefined;
@@ -577,6 +580,8 @@ export class Stage {
   brace(ids: string[]) {
     const frame = this.set.getObjectByName('doors-right');
     if (!frame) return;
+    const view = this.set.getObjectByName('platform-sky');
+    if (view instanceof THREE.Mesh) view.material.color.set('#8284cc');
     this.pull = braceDoors(this.units, ids);
     this.pull(frame.position.x / 1.65);
   }
@@ -593,6 +598,14 @@ export class Stage {
     this.closeup.group.removeFromParent();
     release(this.closeup.group);
     this.closeup = undefined;
+  }
+
+  async prepareStreet(lead: { id: string; look: Look }) {
+    const mine = this.generation;
+    const street = await stationSteps(lead.look, this.units.get(lead.id)?.actor.root, () => { if (this.street === street) this.street = undefined; });
+    if (mine !== this.generation) { street.dispose(); return; }
+    this.street = street;
+    return street;
   }
 
   showTreasure(visible: boolean, label: string | undefined, animate: boolean) {
@@ -1174,11 +1187,13 @@ export class Stage {
     let drag: { x: number; y: number; moved: boolean } | null = null, pinch: { gap: number; zoom: number } | null = null;
     const spread = () => { const [p, q] = [...fingers.values()]; return { gap: Math.hypot(p!.x - q!.x, p!.y - q!.y), x: (p!.x + q!.x) / 2, y: (p!.y + q!.y) / 2 }; };
     el.addEventListener('pointerdown', (e) => {
+      if (this.street?.shot) return;
       fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (fingers.size === 1) drag = { x: e.clientX, y: e.clientY, moved: false };
       else if (fingers.size === 2) { const s = spread(); pinch = { gap: s.gap, zoom: this.zoom }; drag = { x: s.x, y: s.y, moved: true }; }
     });
     addEventListener('pointermove', (e) => {
+      if (this.street?.shot) return;
       if (fingers.has(e.pointerId)) fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       const at = pinch && fingers.size === 2 ? spread() : { x: e.clientX, y: e.clientY, gap: 0 };
       if (pinch && at.gap) this.setZoom(pinch.zoom * (pinch.gap / at.gap));
@@ -1187,7 +1202,7 @@ export class Stage {
     });
     const lift = (e: PointerEvent, tap: boolean) => {
       if (!fingers.delete(e.pointerId)) return;
-      if (tap && drag && !drag.moved) this.onClick(this.pick(e), e.button);
+      if (tap && !this.street?.shot && drag && !drag.moved) this.onClick(this.pick(e), e.button);
       pinch = null;
       const left = [...fingers.values()][0];
       drag = left ? { ...left, moved: true } : null;
@@ -1197,7 +1212,7 @@ export class Stage {
     /** Otherwise the browser follows a tap with a click, which lands on whatever the tap just opened. */
     el.addEventListener('touchend', (e) => { if (e.cancelable) e.preventDefault(); });
     el.addEventListener('contextmenu', (e) => e.preventDefault());
-    el.addEventListener('wheel', (e) => { e.preventDefault(); this.setZoom(this.zoom * (1 + Math.sign(e.deltaY) * 0.09)); }, { passive: false });
+    el.addEventListener('wheel', (e) => { e.preventDefault(); if (!this.street?.shot) this.setZoom(this.zoom * (1 + Math.sign(e.deltaY) * 0.09)); }, { passive: false });
     addEventListener('keydown', (e) => { if (!e.defaultPrevented && !document.querySelector('.modal') && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)) this.keys.add(e.key.toLowerCase()); });
     addEventListener('keyup', (e) => this.keys.delete(e.key.toLowerCase()));
     addEventListener('blur', () => { this.keys.clear(); fingers.clear(); drag = null; pinch = null; });
@@ -1289,6 +1304,8 @@ export class Stage {
     const waiters = this.frameWaiters; this.frameWaiters = [];
     for (const w of waiters) w(dt);
     this.waits = this.waits.filter((w) => { w.left -= dt * this.pace; if (w.left > 0) return true; w.done(); return false; });
+
+    if (this.street?.draw(this.renderer, this.host.clientWidth, this.host.clientHeight, this.insets, dt, this.reduced)) return;
 
     const k = 14 * dt * (this.host.clientHeight / 26), on = (...x: string[]) => x.some((q) => this.keys.has(q));
     const dx = (on('d', 'arrowright') ? 1 : 0) - (on('a', 'arrowleft') ? 1 : 0), dy = (on('s', 'arrowdown') ? 1 : 0) - (on('w', 'arrowup') ? 1 : 0);

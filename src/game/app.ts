@@ -940,11 +940,19 @@ export class App {
         focusSpeaker(who);
         const cut = nextCut;
         nextCut = undefined;
-        await orLeave(this.dialogue.say(who, lines, noted(), this.world!.hear(), line => {
-          if (!cut || line !== cut.line) return;
-          this.stage.survey(cut.at, cut.wide);
-          if (cut.reveal) this.storyObject(cut.reveal, true);
-        })).finally(() => this.stage.clearSpeaker());
+        const street = cut && 'shots' in cut ? await orLeave(this.stage.prepareStreet(this.world!.you)) : undefined;
+        try {
+          await orLeave(this.dialogue.say(who, lines, noted(), this.world!.hear(), line => {
+            if (!cut) return;
+            if ('shots' in cut) { street?.show(cut.shots[line - 1] ?? null); return; }
+            if (line !== cut.line) return;
+            this.stage.survey(cut.at, cut.wide);
+            if (cut.reveal) this.storyObject(cut.reveal, true);
+          }));
+        } finally {
+          street?.dispose();
+          this.stage.clearSpeaker();
+        }
       },
       choose: async (who, line, choices) => { focusSpeaker(who); const picking = this.dialogue.choose(who, line, choices, this.heroes, noted(), this.world!.hear()); this.leaning(); const r = await orLeave(picking).finally(() => this.stage.clearSpeaker()); note = this.rolled = r.note; return r.chosen; },
       gather: () => orLeave(this.gather()),

@@ -88,6 +88,7 @@ export function lastCar() {
   for (const [i, x] of doors.entries()) {
     box(g, 3.85, 4.52, 0.28, x, 0, 0.81, iron);
     const morning = new THREE.Mesh(new THREE.PlaneGeometry(3.5, 4.26), dawn);
+    morning.name = 'platform-sky';
     morning.position.set(x, 2.22, 0.98);
     const light = new THREE.Mesh(new THREE.PlaneGeometry(3.3, 5.6), spill);
     light.name = 'platform-light';

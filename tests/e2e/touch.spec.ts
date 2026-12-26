@@ -1523,6 +1523,20 @@ test.describe('Dead Letters', () => {
     await expect(page.locator('.dialogue')).toContainText('Doors opening');
     expect(await doorway()).toBeGreaterThan(3);
     expect((await gap()).apart).toBeGreaterThan(2.8);
+    if (send) {
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+      await page.locator('.dialogue .next').tap();
+      await expect(page.locator('.dialogue')).toContainText('holding their hands out');
+      const rain = await stationFrame(page);
+      expect(rain.pocket).toBe(false);
+      expect((await stationFrame(page)).light).not.toEqual(rain.light);
+      await page.locator('.dialogue .next').tap();
+      await expect(page.locator('.dialogue')).toContainText('Rita hooks');
+      expect((await stationFrame(page)).yellow).toBeLessThan(rain.yellow);
+      await page.locator('.dialogue .next').tap();
+      await expect(page.locator('.speaker-name')).toHaveText('Rita Bell');
+      expect((await stationFrame(page)).textures).toBeLessThan(rain.textures);
+    }
     await reach(page, '.dialogue:has-text("Copper Kettle") .next');
     expect(await page.evaluate(() => window.redline.stage.world.getObjectByName('little-crown')!.visible)).toBe(!send);
     await advance(page, 'Read your letter');
@@ -5544,6 +5558,75 @@ test('Carol is beside Hob when the two streets hold the door together', async ({
   await expect(page.locator('.dialogue')).toContainText('Carol Whitlock hanging on');
   await reach(page, '.dialogue:has-text("Doors opening") .next');
   await expect(page.locator('.dialogue')).toContainText('Your left glove is caught in the door');
+});
+
+// Sample the actual canvas above the dialogue. The ending is one journal
+// entry even though it cuts between three locations and two times of day.
+const stationFrame = (page: Page) => page.evaluate(async () => {
+  const { renderer, world } = window.redline.stage;
+  const frame = renderer.info.render.frame;
+  while (renderer.info.render.frame < frame + 2) await new Promise(requestAnimationFrame);
+  const gl = renderer.getContext(), width = gl.drawingBufferWidth, height = gl.drawingBufferHeight;
+  const size = Math.floor(height * 0.6);
+  const pixels = new Uint8Array(width * size * 4);
+  gl.readPixels(0, height - size, width, size, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+  let warm = 0, yellow = 0, lamps = 0, light = 0;
+  for (let i = 0; i < pixels.length; i += 4) {
+    const r = pixels[i]!, g = pixels[i + 1]!, b = pixels[i + 2]!;
+    if (r > b + 30 && g > 110) warm++;
+    if (r > 165 && g > 110 && b < 85) yellow++;
+    if (r > 235 && g < 95 && b < 70) lamps++;
+    light += r + g + b;
+  }
+  return { warm, yellow, lamps, light, pocket: !!world.getObjectByName('crayon-pocket'), textures: renderer.info.memory.textures };
+});
+
+test('the girl with the crayons gets out, the last car passes and the same steps dry at dawn', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 570 });
+  await openStory(page, 'doors', tale([], w => {
+    for (const key of ['street-peace', 'radio-air', 'night-mail', 'riders-saved', 'denise-trusts', 'voice-home']) w.flag(key);
+  }), 7, { reduceMotion: true });
+  await reach(page, '[data-choice=hold]');
+  await reach(page, '.dialogue:has-text("Doors opening") .next');
+  const line = page.locator('.dialogue'), next = line.locator('.next');
+  await expect(line).toContainText('Your left glove');
+  expect((await stationFrame(page)).pocket).toBe(true);
+  const entries = (await saved(page)).trail.entries.length;
+  await next.tap();
+  await expect(line).toContainText('It’s raining');
+  const rain = await stationFrame(page);
+  expect(rain.pocket).toBe(false);
+  expect(rain.yellow).toBeGreaterThan(100);
+  expect((await stationFrame(page)).light).toEqual(rain.light);
+  await next.tap();
+  await expect(line).toContainText('flat against the glass');
+  expect((await stationFrame(page)).lamps).toBeGreaterThan(140);
+  await page.getByRole('button', { name: 'Leave story' }).tap();
+  await expect(page.getByRole('button', { name: /^Continue/ })).toBeVisible();
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(line).toContainText('Your left glove');
+  expect((await stationFrame(page)).pocket).toBe(true);
+  await next.tap();
+  await expect(line).toContainText('It’s raining');
+  await next.tap();
+  await next.tap();
+  await expect(line).toContainText('before dawn');
+  const dawn = await stationFrame(page);
+  expect(dawn.warm).toBeGreaterThan(rain.warm * 2);
+  expect((await saved(page)).trail.entries.length).toBe(entries);
+  await page.setViewportSize({ width: 751, height: 390 });
+  const wide = await stationFrame(page);
+  await next.tap();
+  await expect(line).toContainText('a pulse');
+  expect((await stationFrame(page)).light).not.toEqual(wide.light);
+  await next.tap();
+  await expect(line).toContainText('lady who makes the announcements');
+  expect((await stationFrame(page)).textures).toBeLessThan(dawn.textures);
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(line).toContainText('lady who makes the announcements');
+  expect((await stationFrame(page)).pocket).toBe(false);
 });
 
 test('the short-handed choice says who will drive before you commit', async ({ page }) => {

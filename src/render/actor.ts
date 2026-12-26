@@ -216,7 +216,27 @@ export class Actor {
     this.current?.stop();
     this.current = this.mixer.clipAction(clip).play();
   }
-  gesture(action: NonNullable<Bystander['gesture']> | 'bow' | 'reach' | 'surrender' | 'pockets') {
+  feelRain(tilt = 0) {
+    this.pose('Idle', {
+      'head.quaternion': new THREE.Euler(-0.59 + tilt * 0.28, 0.08, -tilt * 0.3),
+      'upperarmr.quaternion': new THREE.Euler(1.18 + tilt, 0.14, 0.78),
+      'upperarml.quaternion': new THREE.Euler(1.35 - tilt * 0.72, -0.16, -0.96),
+      'lowerarmr.quaternion': new THREE.Euler(-0.19, -0.51, -0.25),
+      'lowerarml.quaternion': new THREE.Euler(-0.28, 0.61, 0.31),
+    });
+  }
+
+  gesture(action: NonNullable<Bystander['gesture']> | 'bow' | 'reach' | 'surrender' | 'pockets' | 'pulse') {
+    if (action === 'pulse') {
+      this.pose('Idle', {
+        'head.quaternion': new THREE.Euler(0.46, -0.15, 0),
+        'upperarmr.quaternion': new THREE.Euler(1.68, -0.09, 0.25),
+        'upperarml.quaternion': new THREE.Euler(1.63, 0.22, 0.21),
+        'lowerarmr.quaternion': new THREE.Euler(0.43, 0, -1.19),
+        'lowerarml.quaternion': new THREE.Euler(0.36, 0, 0.71),
+      });
+      return;
+    }
     if (action === 'pockets') {
       this.pose('Idle', {
         'head.quaternion': new THREE.Euler(0.52, -0.13, 0.11),
