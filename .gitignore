@@ -12,6 +12,7 @@ playwright-report
 .npmrc
 .envrc
 /.codex/
+/.codex-attachments/
 /.agents/
 *.pem
 *.key
