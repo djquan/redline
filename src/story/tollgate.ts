@@ -235,6 +235,8 @@ export const TOLLGATE: Chapter[] = [
           await d.say(null, 'You’re passed a slab of black glass the size of a palm. It lights when you touch it. It says 8:47 and, under that, NO SERVICE.');
         } else {
           w.judged({ pip: 1, brannoch: -1 });
+          await d.meet([]);
+          await d.look({ x: 14.5, y: 8.5 }, 0.74);
           await d.say(null, 'There’s a silence. Then there are no goblins, and a wolf looking embarrassed about it, and then no wolf. The one in the good coat hasn’t moved.');
           await d.say(fizz, 'That was wonderful. The pause before “for you”! Who writes your material?');
         }

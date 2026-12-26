@@ -63,6 +63,9 @@ test('the Kettle steams until motion is reduced and leaves its furnishings behin
     const steam = room.getObjectByName('kettle-steam');
     const mesh = (o: import('three').Object3D): o is import('three').Mesh => 'isMesh' in o && o.isMesh === true;
     if (!steam || !mesh(steam)) throw new Error('Missing steam at the hearth');
+    const dust = room.getObjectByName('lamplight');
+    if (!dust || !mesh(dust)) throw new Error('Missing moth at the door');
+    const wings = dust.geometry.getAttribute('position');
     const points = steam.geometry.getAttribute('position');
     const bend = () => points.getX(Math.floor(points.count / 2));
     const tables = room.getObjectByName('last-orders');
@@ -73,10 +76,10 @@ test('the Kettle steams until motion is reduced and leaves its furnishings behin
       if (!paint) return;
       for (let i = 0; i < paint.count; i++) colors.add([paint.getX(i), paint.getY(i), paint.getZ(i)].join());
     });
-    const start = bend(), first = stage.renderer.info.render.frame;
+    const start = bend(), moth = wings.getY(1), first = stage.renderer.info.render.frame;
     while (stage.renderer.info.render.frame < first + 5) await new Promise(requestAnimationFrame);
     return {
-      steaming: start !== bend(),
+      steaming: start !== bend(), fluttering: moth !== wings.getY(1),
       windows: room.getObjectsByProperty('name', 'tollgate-at-night').length,
       candles: tables?.getObjectsByProperty('name', 'flame').length,
       colors: colors.size,
@@ -85,15 +88,36 @@ test('the Kettle steams until motion is reduced and leaves its furnishings behin
   });
   const { colors, ...room } = await survey();
   expect(colors).toBeGreaterThanOrEqual(5);
-  expect(room).toEqual({ steaming: true, windows: 4, candles: 3, crown: false });
+  expect(room).toEqual({ steaming: true, fluttering: true, windows: 4, candles: 3, crown: false });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await expect.poll(() => page.evaluate(() => window.redline.stage.reduced)).toBe(true);
-  expect((await survey()).steaming).toBe(false);
+  expect(await survey()).toMatchObject({ steaming: false, fluttering: false });
+  // The planks use transparency at the edges. Check the actual image so they
+  // cannot silently paint over the projection when the camera moves.
+  const blue = await page.evaluate(async () => {
+    const { stage } = window.redline;
+    stage.survey({ x: 2, y: 2 }, 0.64);
+    const light = stage.world.getObjectByName('leaded-moonlight')!;
+    const canvas = stage.renderer.domElement;
+    const gl = stage.renderer.getContext();
+    const rgba = new Uint8Array(128 * 128 * 4);
+    const exposure = async (lit: boolean) => {
+      light.visible = lit;
+      const first = stage.renderer.info.render.frame;
+      while (stage.renderer.info.render.frame < first + 2) await new Promise(requestAnimationFrame);
+      gl.readPixels(canvas.width / 2 - 64, canvas.height / 2 - 64, 128, 128, gl.RGBA, gl.UNSIGNED_BYTE, rgba);
+      let sum = 0;
+      for (let i = 2; i < rgba.length; i += 4) sum += rgba[i]!;
+      return sum;
+    };
+    return await exposure(true) - await exposure(false);
+  });
+  expect(blue).toBeGreaterThan(1000);
   const { SCENES } = await import('../../src/world/scenes');
   expect(await page.evaluate(async scene => {
     const { stage } = window.redline;
     await stage.load(scene, 'dusk');
-    return ['tollgate-at-night', 'last-orders', 'kettle-door', 'kettle-steam'].filter(name => stage.world.getObjectByName(name));
+    return ['tollgate-at-night', 'last-orders', 'kettle-door', 'kettle-steam', 'leaded-moonlight', 'lamplight'].filter(name => stage.world.getObjectByName(name));
   }, SCENES.ruin!)).toEqual([]);
 });
 
@@ -127,6 +151,54 @@ test('the Kettle spoon follows Brannoch’s hand and settles in Tern’s bowl wi
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await expect.poll(() => page.evaluate(() => window.redline.stage.reduced)).toBe(true);
   expect(await swing()).toBeCloseTo(-0.07);
+});
+
+test('the forest changes at dusk and winter stays across the ford, even on a return trip', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await openStory(page, 'thornwood', tale([]));
+  await expect(page.locator('.dialogue')).toContainText('watchpost at Thornwood');
+  const { SCENES } = await import('../../src/world/scenes');
+  const weather = (name: string) => page.evaluate(async name => {
+    const { world, renderer } = window.redline.stage;
+    const drift = world.getObjectByName(name) as import('three').Mesh;
+    const points = drift.geometry.getAttribute('position');
+    const x = points.getX(0), start = renderer.info.render.frame;
+    while (renderer.info.render.frame < start + 4) await new Promise(requestAnimationFrame);
+    let maxZ = 0;
+    for (let i = 0; i < points.count; i++) maxZ = Math.max(maxZ, points.getZ(i));
+    return { moving: drift.visible && x !== points.getX(0), maxZ };
+  }, name);
+  expect((await weather('thornwood-fireflies')).moving).toBe(true);
+  const pot = await page.evaluate(() => {
+    const { world } = window.redline.stage;
+    const fire = world.getObjectByName('cousins-fire')!;
+    const at = fire.getWorldPosition(fire.position.clone());
+    const lamps = world.getObjectsByProperty('type', 'PointLight');
+    return !!fire.getObjectByName('cousins-steam') && lamps.some(lamp => lamp.position.distanceTo(at) < 1);
+  });
+  expect(pot).toBe(true);
+  await page.evaluate(scene => window.redline.stage.load(scene, 'dusk'), SCENES.creek!);
+  const snow = await weather('far-bank-snow');
+  expect(snow.moving).toBe(true);
+  expect(snow.maxZ).toBeGreaterThan(10);
+  expect(snow.maxZ).toBeLessThan(14);
+  expect(await page.evaluate(() => {
+    const { world } = window.redline.stage;
+    const trees = world.getObjectsByProperty('name', 'winter-pine');
+    return {
+      frosted: trees.length > 0 && trees.every(tree => tree.getWorldPosition(tree.position.clone()).z < 14),
+      holly: world.getObjectsByProperty('name', 'park-holly').length,
+      fireflies: !!world.getObjectByName('thornwood-fireflies'),
+    };
+  })).toEqual({ frosted: true, holly: 2, fireflies: false });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect.poll(() => page.evaluate(() => window.redline.stage.world.getObjectByName('far-bank-snow')?.visible)).toBe(false);
+  expect(await page.evaluate(async scene => {
+    const { stage } = window.redline;
+    await stage.load(scene, 'day');
+    const world = stage.world;
+    return ['far-bank-snow', 'winter-pine', 'thornwood-fireflies', 'bracken'].filter(name => world.getObjectByName(name));
+  }, SCENES.ruin!)).toEqual(['bracken']);
 });
 
 test('camp embers rise until reduced motion hides them, and car tyres meet the ground', async ({ page }) => {

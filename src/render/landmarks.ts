@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { holly } from './creek';
 import { gatehouse } from './bridge';
 import { rowhouse } from './georgetown';
 import { ghostTower, memorial, monument } from './mall';
@@ -50,7 +51,7 @@ const BUILDERS: Record<string, (variant: number) => THREE.Group> = {
   'last-car': lastCar, 'velvet-seat': velvetSeat, handrail,
   'mail-car': mailCar, 'mail-cart': mailCart, 'mail-clock': mailClock,
   'night-window': nightWindow, drawers: cabinets, payphone, parcel, suitcase,
-  bar: counter,
+  bar: counter, holly,
   banquet, gallery, pedestal, throne, blackboard, stairRail,
   'bell-trunk': bellTrunk,
   brazier,

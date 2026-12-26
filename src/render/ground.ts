@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { forestFloor } from './woodland';
 import { SeededRng } from '../rules/core';
 import type { Scene } from '../world/scenes';
 import { footprintOf } from '../world/props';
@@ -574,6 +575,8 @@ function loadingBay(g: Ctx, width: number) {
 }
 
 function markings(s: Scene, g: Ctx, w: number) {
+  if (s.id === 'ruin' || s.id === 'creek') forestFloor(s, g, PX);
+  if (s.id === 'ruin') contactShadows(s, g);
   if (s.id === 'yard') { loadingBay(g, w); contactShadows(s, g); }
   if (s.id === 'siding') clearing(g);
   if (s.id === 'metro') platformFloor(g, w);
@@ -652,6 +655,8 @@ export function buildGround(s: Scene): THREE.Group {
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry((right - left) * UNIT, (bottom - top) * UNIT), new THREE.MeshStandardMaterial({ map, transparent: true, roughness: wet ? 0.72 : 0.95, metalness: 0 }));
   mesh.rotation.x = -Math.PI / 2;
   mesh.position.set(((left + right) / 2) * UNIT, 0, ((top + bottom) / 2) * UNIT);
+  // Draw the transparent floor before the moonlight, snow and fireflies.
+  if (s.id === 'tavern' || s.id === 'ruin' || s.id === 'creek') mesh.renderOrder = -1;
   mesh.receiveShadow = true;
   const out = new THREE.Group();
   out.add(mesh);

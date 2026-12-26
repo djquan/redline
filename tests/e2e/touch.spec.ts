@@ -3740,6 +3740,26 @@ test('Dreg has the glowing phone in his mouth until Fizzwick objects, even after
   expect(await page.evaluate(() => window.redline.stage.world.getObjectByName('dreg-phone')?.visible)).toBeFalsy();
 });
 
+test('after a successful scare only Fizzwick stays at the crate, including on Continue', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 570 });
+  await prepareStory(page, 'thornwood', tale(['maren', 'brannoch', 'pip']));
+  await page.evaluate(() => {
+    const key = 'redline.save.v1', save = JSON.parse(localStorage.getItem(key)!);
+    save.trail.entries = [{ k: 'scene', id: 'ruin' }, { k: 'choose', id: 'scare', passed: true, by: 'pip' }];
+    localStorage.setItem(key, JSON.stringify(save));
+  });
+  for (const line of ['no goblins', 'That was wonderful']) {
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+    await expect(page.locator('.dialogue')).toContainText(line);
+    const cast = await page.evaluate(() => [...window.redline.stage.units.keys()].sort());
+    expect(cast).toEqual(['brannoch', 'fizzwick', 'maren', 'pip', 'you']);
+    await page.locator('.dialogue .next').tap();
+    if (line === 'no goblins') await expect(page.locator('.dialogue')).toContainText('That was wonderful');
+  }
+  await expect(page.locator('.dialogue')).toContainText('the bell swings');
+});
+
 test('the crypt fare chest opens once and its slip matches Drawer W at the Night Window', async ({ page }) => {
   test.setTimeout(170_000);
   await page.setViewportSize({ width: 704, height: 850 });

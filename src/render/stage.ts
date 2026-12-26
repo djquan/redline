@@ -15,6 +15,8 @@ import { arrangeMarkers, edgeButton } from './markers';
 import { blackGlass, savedSeat, stairwell, tollBell, watchRug } from './tollgate';
 import { lapBook, lectureDesk, rainWindows } from './lecture';
 import { innWindow, kettleNotice, lastOrders, nightGlass } from './kettle';
+import { woodland } from './woodland';
+import { moonlight } from './moonlight';
 import { nightPost } from './post';
 import { cardCloth, kettlePatrons } from './patrons';
 import { steamRibbon } from './steam';
@@ -28,7 +30,7 @@ import { torchlight } from './bridge';
 import { court } from './coronation';
 import { reservedSeat } from './carriage';
 import { braceDoors, cutPower, relieveDriver, takeSeats } from './passengers';
-import { atTheFord, rockCreek } from './creek';
+import { atTheFord, frostPine, rockCreek } from './creek';
 import { river } from './rivers';
 import { nationalMall } from './mall';
 import { platformLights } from './station';
@@ -50,7 +52,7 @@ const OUTDOOR: Record<TimeOfDay, Mood> = {
   night: { sky: '#0d131f', fog: '#0d131f', hemi: ['#8ba6d8', '#3a4358', 1.7], sun: ['#a8c2f2', 1.7, [12, 24, -4]], lamps: 46, exposure: 1.15 },
 };
 const INDOOR: Record<string, Mood> = {
-  tavern: { sky: '#120c09', fog: '#120c09', hemi: ['#ffe2bf', '#5e3f2b', 1.35], sun: ['#ffd2a0', 1.2, [8, 24, 14]], lamps: 34, exposure: 1.1 },
+  tavern: { sky: '#120c09', fog: '#120c09', hemi: ['#e5defb', '#724333', 1.27], sun: ['#e5deff', 1.06, [8, 24, 14]], lamps: 34, exposure: 1.1 },
   hall: { sky: '#120a0a', fog: '#120a0a', hemi: ['#ffe6c4', '#5c3a34', 1.45], sun: ['#ffd9a0', 1.3, [8, 24, 14]], lamps: 34, exposure: 1.1 },
   studio: { sky: '#100d1c', fog: '#191025', hemi: ['#e1d0ff', '#64352c', 1.5], sun: ['#cde4ff', 1.15, [14, 22, 11]], lamps: 38, exposure: 1.15 },
   window: { sky: '#0a1118', fog: '#0e1c21', hemi: ['#c0e6e6', '#655140', 1.35], sun: ['#cde9ff', 1.15, [12, 24, 11]], lamps: 38, exposure: 1.12 },
@@ -130,6 +132,8 @@ export class Stage {
   private leash?: ReturnType<typeof dogLead>;
   private mail?: ReturnType<typeof nightPost>;
   private patrons?: ReturnType<typeof kettlePatrons>;
+  private woods?: ReturnType<typeof woodland>;
+  private dust?: ReturnType<typeof moonlight>;
   private steam?: ReturnType<typeof steamRibbon>;
   private rain?: THREE.Texture;
   private ford?: ReturnType<typeof atTheFord>;
@@ -221,6 +225,10 @@ export class Stage {
       this.rain = windows.rain;
       this.set.add(windows.group, lectureDesk());
     }
+    if (scene.id === 'ruin' || scene.id === 'creek') {
+      this.woods = woodland(scene, time, UNIT);
+      this.set.add(this.woods.group);
+    }
     if (scene.id === 'creek') this.set.add(rockCreek());
     if (scene.id === 'bridge' || scene.id === 'creek') {
       this.river = river(scene.id === 'bridge');
@@ -247,6 +255,7 @@ export class Stage {
       if (b instanceof THREE.Group) { this.set.add(b); continue; }
       if (this.camp && b.back) this.camp.pines.add(b.o);
       else this.set.add(b.o);
+      if (scene.id === 'creek' && b.p.y < 7 && b.p.prop.startsWith('pine')) frostPine(b.o);
       if (b.p.prop === 'ghost-tower') {
         const body = b.o.getObjectByName('thornwood-bell');
         if (body instanceof THREE.Group) this.bell = { body, swing: 0 };
@@ -263,7 +272,11 @@ export class Stage {
       }
       if (scene.id === 'ruin') {
         if (b.p.prop === 'box') b.o.add(bedroll());
-        if (b.p.prop === 'skull-post') b.o.add(cookFire());
+        if (b.p.prop === 'skull-post') {
+          const pot = cookFire();
+          b.o.add(pot);
+          this.steam = steamRibbon(pot, 'cousins-steam', 0.04, 1.09, 0);
+        }
         if (b.p.prop === 'wall-window' || b.p.prop === 'wall-cracked') b.o.add(ivy(b.p.prop === 'wall-window'));
       }
       if (scene.id === 'ruin' && b.p.prop === 'arch') {
@@ -324,6 +337,7 @@ export class Stage {
       if (view instanceof THREE.Mesh && view.material instanceof THREE.MeshBasicMaterial) this.windows = view.material.map;
       if (propDef(b.p.prop).tall && !b.back) this.makeTall(b.o);
     }
+    if (scene.id === 'tavern') this.dust = moonlight(this.set);
     this.set.traverse(o => {
       if (o.name === 'floating' || o.name === 'flame' || o.name === 'tear') {
         this.movers.push({ o, y: o.position.y, seed: this.movers.length });
@@ -435,6 +449,8 @@ export class Stage {
     this.mail = undefined;
     this.patrons = undefined;
     this.steam = undefined;
+    this.dust = undefined;
+    this.woods = undefined;
     this.camp = undefined;
     this.mall = undefined;
     this.river = undefined;
@@ -1236,10 +1252,11 @@ export class Stage {
     this.firelight?.tick(t, instant);
     this.track.material.opacity = instant ? 0.92 : 0.85 + Math.sin(t * 5) * 0.14;
     for (const f of this.flicker) f.light.intensity = instant ? f.base : f.base * (0.93 + Math.sin(t * 7 + f.seed) * 0.04 + Math.sin(t * 17 + f.seed * 3) * 0.03);
-    if (!instant) this.steam?.(t);
+    if (!instant) { this.steam?.(t); this.dust?.(t); }
     this.mail?.tick(t, dt, instant);
     this.patrons?.tick(dt, instant);
     this.camp?.tick(t, instant);
+    this.woods?.tick?.(t, instant);
     this.mall?.tick(t, instant);
     if (!instant) this.river?.tick(dt);
     if (!instant && this.rain) this.rain.offset.y = (this.rain.offset.y + dt * 0.62) % 1;

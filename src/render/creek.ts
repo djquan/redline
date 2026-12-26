@@ -168,3 +168,54 @@ export function atTheFord(vreka: Actor, grukka: Actor) {
     },
   };
 }
+
+// Trees of the same size share the painted geometry, just as they do in autumn.
+const frosted = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>();
+
+/** Snow settles on upward-facing boughs. Leave the shared autumn model untouched. */
+function snowCover(source: THREE.BufferGeometry) {
+  const cached = frosted.get(source);
+  if (cached) return cached;
+  const bark = new THREE.Color('#443433'), fir = new THREE.Color('#204b4b');
+  const snow = new THREE.Color('#e3effc'), paint = new THREE.Color();
+  const geometry = source.clone();
+  const points = geometry.getAttribute('position'), normals = geometry.getAttribute('normal');
+  const colors = new Float32Array(points.count * 3);
+  for (let i = 0; i < points.count; i++) {
+    const h = points.getY(i), slope = normals.getY(i);
+    const cover = THREE.MathUtils.smoothstep(slope + h * 0.044, 0.62, 0.98);
+    paint.copy(h < 0.97 ? bark : fir).lerp(snow, cover).toArray(colors, i * 3);
+  }
+  geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  frosted.set(source, geometry);
+  return geometry;
+}
+
+export function frostPine(tree: THREE.Object3D) {
+  tree.traverse(part => {
+    if (!(part instanceof THREE.Mesh)) return;
+    part.geometry = snowCover(part.geometry);
+    part.material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.94 });
+    part.name = 'winter-pine';
+  });
+}
+
+/** Wild berries on the park side of the creek, in place of the city planters. */
+export function holly(seed: number) {
+  const shrub = new THREE.Group();
+  shrub.name = 'park-holly';
+  const deep = mat('#1c4435'), green = mat('#3c6737'), sage = mat('#6c853c'), berry = mat('#dc4634');
+  const r = new SeededRng(seed + 114);
+  for (let i = 0; i < 8; i++) {
+    const a = i * 2.4 + seed, reach = i < 2 ? 0.14 : 0.61;
+    const x = reach * Math.cos(a), z = reach * Math.sin(a);
+    const y = (i < 2 ? 0.82 : 0.37) + r.next() * 0.23;
+    const leaves = new THREE.Mesh(new THREE.SphereGeometry(0.4 + 0.12 * r.next(), 6, 4), i % 3 === 1 ? sage : i % 2 ? deep : green);
+    leaves.position.set(x, y, z);
+    leaves.rotation.set(a, 0, a * 2);
+    leaves.castShadow = leaves.receiveShadow = true;
+    shrub.add(leaves);
+    for (let j = 0; j < 3; j++) cyl(shrub, 0.06, 0.076, 0.128, x + j * 0.12, y + 0.31 - 0.075 * (j % 2), z + 0.29, berry, 5);
+  }
+  return batchSolids(shrub, [deep, green, sage, berry]);
+}

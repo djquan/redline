@@ -97,6 +97,7 @@ export function kettleNotice() {
   lamp.position.set(-2.59, 2.67, 0.68);
   door.add(lamp);
   const light = new THREE.PointLight('#ffae51', 24, 7, 1.7);
+  light.name = 'kettle-lamp';
   light.position.set(0, -0.07, 0.16);
   lamp.add(light);
   box(lamp, 0.23, 0.93, 0.22, 0, -0.11, -0.81, rim);
@@ -245,6 +246,7 @@ function copperKettle() {
 
 export function counter() {
   const bar = new THREE.Group(), wood = mat('#4a2c1a'), top = mat('#7b4c2a', { roughness: 0.5 });
+  bar.name = 'kettle-counter';
   box(bar, 11.6, 1.05, 1.2, 0, 0, 0, wood);
   box(bar, 12, 0.16, 1.6, 0, 1.05, 0, top);
   for (let i = -5; i <= 5; i++) box(bar, 0.12, 0.8, 0.08, i * 1.05, 0.12, 0.62, top);

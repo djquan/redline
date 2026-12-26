@@ -86,7 +86,7 @@ export const SCENES: Record<string, Scene> = {
       at('wall-broken', 8, 3), at('wall-cracked', 10, 3), at('wall-window', 12, 5, 1), at('wall-stub', 8, 4, 1), at('rubble', 9, 7), at('rubble', 13, 11, 1), at('pillar', 17, 7), at('pillar', 6, 8), at('arch', 11, 9, 0), at('pine', 1, 4), at('pine-gold', 4, 1), at('pine-small', 21, 5), at('pine', 22, 12), at('pine-gold-small', 9, 15),
       at('dead-tree', 17, 13), at('pine', 13, 0), at('pine-gold', 0, 10), at('pine-small', 6, 16), at('box', 14, 6), at('barrel', 11, 5), at('chest', 10, 5), at('skull-post', 14, 3), at('lantern-post', 7, 12), at('bones', 16, 5), at('lantern', 11, 7),
     ],
-    lamps: [lamp(7.5, 12.5, '#ffb866', 3), lamp(11, 7, '#ffb866', 1.2, 0.8), lamp(16, 4, '#ff8a3c', 1.4)],
+    lamps: [lamp(7.5, 12.5, '#ffb866', 3), lamp(11.5, 7.5, '#ffb866', 1.08, 0.74), lamp(14.73, 3.76, '#ff8a3c', 0.62, 0.78)],
     backdrop: [at('pine', -3, 2), at('pine-gold', -4, 7), at('pine', -3, 12), at('pine-gold', 2, -4), at('pine', 7, -3), at('pine', 11, -5), at('pine-gold', 17, -3), at('pine', 21, -4), at('pine-small', -2, 16), at('pine-gold-small', 24, -2)],
   },
 
@@ -365,7 +365,7 @@ export const SCENES: Record<string, Scene> = {
     ],
     props: [
       at('pine', 2, 2), at('pine-gold', 5, 0), at('dead-tree', 16, 1), at('pine', 20, 4), at('pine-small', 14, 0), at('pine-gold', 0, 5), at('dead-tree', 23, 1), at('rubble', 13, 5), at('bones', 10, 1), at('dead-tree', 18, 5), at('pine-small', 6, 5),
-      at('park-bench', 6, 12), at('streetlight', 5, 11), at('trash', 7, 13), at('streetlight', 18, 12), at('pine-gold', 21, 10), at('pine-small', 1, 9), at('bush', 15, 11), at('bush', 11, 10), at('hydrant', 20, 12),
+      at('park-bench', 6, 12), at('streetlight', 5, 11), at('trash', 7, 13), at('streetlight', 18, 12), at('pine-gold', 21, 10), at('pine-small', 1, 9), at('holly', 15, 11), at('holly', 11, 10), at('hydrant', 20, 12),
     ],
     lamps: [lamp(5.5, 11.5, '#ffd9a0', 4.4), lamp(18.5, 12.5, '#ffd9a0', 4.4), lamp(10, 2, '#7fb4ff', 3, 0.9), lamp(8.2, 6.39, '#d2efff', 3.3, 0.74)],
     backdrop: [at('pine', -3, 2), at('pine-gold', -4, 6), at('pine', 3, -3), at('pine', 9, -4), at('pine-gold', 14, -3), at('pine', 20, -4), at('pine-small', 25, 4), at('pine-gold', -3, 12)],
