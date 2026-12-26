@@ -4045,10 +4045,7 @@ test('the Coronation shows the crown, the boy and both ages of Pip through an in
   expect(await display()).toEqual({ ...court, crown: false, aisle: true });
 });
 
-test('immediate Continue on a cold title screen never brings the menu party into the tavern', async ({ page }) => {
-  await page.setViewportSize({ width: 412, height: 570 });
-  await openStory(page, 'kettle', tale([]));
-  await expect(page.locator('.dialogue')).toContainText('Copper Kettle');
+async function resumeImmediately(page: Page) {
   // Resume as soon as the real menu appears, while the title scenery is still loading.
   await page.addInitScript(() => {
     const watch = new MutationObserver(() => {
@@ -4060,6 +4057,32 @@ test('immediate Continue on a cold title screen never brings the menu party into
     watch.observe(document, { childList: true, subtree: true });
   });
   await page.reload();
+}
+
+test('the same seed gives Tam the same crown roll whether Continue beats the title scenery or not', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 570 });
+  const start = tale(['pip', 'fizzwick'], w => { w.tale.level = 3; });
+  const roll = async () => {
+    await reach(page, '[data-choice=hall]');
+    await reach(page, '[data-choice=crown]');
+    const check = page.locator('.dialogue:visible .roll');
+    await expect(check).toContainText('Tam Ashby rolls Thievery');
+    return check.innerText();
+  };
+  await prepareStory(page, 'local', start);
+  await page.waitForFunction(() => window.redline?.heroes.length > 0);
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  const afterLoad = await roll();
+  await prepareStory(page, 'local', start);
+  await resumeImmediately(page);
+  expect(await roll()).toEqual(afterLoad);
+});
+
+test('immediate Continue on a cold title screen never brings the menu party into the tavern', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 570 });
+  await openStory(page, 'kettle', tale([]));
+  await expect(page.locator('.dialogue')).toContainText('Copper Kettle');
+  await resumeImmediately(page);
   await expect(page.locator('.dialogue')).toContainText('Copper Kettle', { timeout: 20_000 });
   await reach(page, '.marker:has-text("Warden Vane")');
   expect(await page.evaluate(() => window.redline.heroes.map(c => c.id))).toEqual(['you']);

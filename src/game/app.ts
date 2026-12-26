@@ -152,8 +152,9 @@ export class App {
   async home() {
     this.show(title({ chapter: save.chapter ? STORY.find((c) => c.id === save.chapter)?.title ?? null : null, endings: save.endings.length, letters: () => this.mail(), fight: save.fights.sandbox ? SCENES[save.fights.sandbox.plan.scene]!.name : null, resume: () => void this.resumeSandbox(), story: (fresh) => void (fresh ? this.begin() : this.story()), line: save.run ? resumeLabel(save.run) : save.farthest ? `Six stops, one party. Best so far, ${save.farthest}` : 'Six stops, one party, no going back', together: () => this.together(), notes: () => this.notebook(), ride: () => this.line(), sandbox: () => this.sandbox(), party: () => this.party(), settings: () => this.show(settings(this.sound, () => void this.home())), credits: () => this.show(credits(() => void this.home())) }));
     if (this.scene.id !== 'rift' || !this.heroes.length) {
-      // Continue is usable while the menu scenery loads. Never seat its party on the next map.
-      if (await this.load('rift', 'night')) await this.enter(save.party.map(toCreature));
+      // Draw the title formation before Continue can advance the story RNG.
+      const loading = this.load('rift', 'night');
+      await this.enter(save.party.map(toCreature), { loading });
     }
   }
   /** Starts the game where this tab left it: at a table, on the way to one, or at the front door. */
@@ -338,7 +339,7 @@ export class App {
     this.sound.scene(id, this.time); this.sound.mood('calm');
     return this.stage.load(this.scene, this.time, dark);
   }
-  private async enter(who: Creature[], plan?: Formation) {
+  private async enter(who: Creature[], { plan, loading }: { plan?: Formation; loading?: Promise<boolean> } = {}) {
     const order = plan?.order ?? automatic(who);
     const preferred = plan ? positions(this.scene, plan) : [];
     const spots = seat(this.scene, 'party', who.map(() => 1), () => this.rng.next(), [], preferred);
@@ -347,6 +348,8 @@ export class App {
       spots.sort((a, b) => gap(a) - gap(b));
     }
     for (const c of who) c.pos = spots[order.indexOf(c.id)]!;
+    // A fast Continue can replace the title scene while its models load.
+    if (loading && !(await loading)) return;
     this.heroes = who;
     await this.add(who, 'foes');
   }
@@ -665,7 +668,7 @@ export class App {
     run.at = at; save.run = run;
     this.show(null);
     const { foes, goal } = lineup(stop, run.express), twist = saved ? saved.plan.twist ?? null : stop.twist, final = stop.reward.kind === 'end';
-    await this.curtain(`${STATIONS[run.cleared]!}${twist ? `. ${TWISTS[twist].name}` : ''}`, final ? 'The end of the line' : scene.name, async () => { await this.load(final ? terminus() : scene, saved?.plan.time ?? stop.time, twist === 'dark'); if (!saved) await this.enter(run.riders.map(rider), run.formation); });
+    await this.curtain(`${STATIONS[run.cleared]!}${twist ? `. ${TWISTS[twist].name}` : ''}`, final ? 'The end of the line' : scene.name, async () => { await this.load(final ? terminus() : scene, saved?.plan.time ?? stop.time, twist === 'dark'); if (!saved) await this.enter(run.riders.map(rider), { plan: run.formation }); });
     if (stop.doubles && !saved) {
       await this.meet(foes);
       await this.dialogue.say(null, ['The glass between the two trains slides open. Your reflection stays where it is.', 'It has a ticket too. Torn down the middle.']);
