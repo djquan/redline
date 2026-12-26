@@ -3982,12 +3982,40 @@ test('a punched ferry pass cannot be spent again on M Street', async ({ page }) 
   await expect(page.locator('[data-choice=town-ferry]')).toHaveCount(0);
 });
 
+// Check the brass in the actual frame. Both stamps exist in the model even
+// when Coyle covers one, and neither should end up under the dialogue.
+const whistleStamps = (page: Page) => page.evaluate(async () => {
+  const { stage } = window.redline;
+  const plate = stage.world.getObjectByName('watch-stamps');
+  if (!plate) return [];
+  const canvas = stage.renderer.domElement, gl = stage.renderer.getContext();
+  const frame = stage.renderer.info.render.frame;
+  while (stage.renderer.info.render.frame === frame) await new Promise(requestAnimationFrame);
+  return [-0.395, 0.395].map(x => {
+    const p = stage.project(plate.localToWorld(plate.position.clone().set(x, 0, 0)));
+    if (document.elementFromPoint(p.x, p.y) !== canvas) return 'obscured';
+    const pixels = new Uint8Array(8 * 8 * 4);
+    gl.readPixels(p.x * canvas.width / canvas.clientWidth - 4, canvas.height - p.y * canvas.height / canvas.clientHeight - 4, 8, 8, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+    let brass = 0;
+    for (let i = 0; i < pixels.length; i += 4) if (pixels[i]! > 180 && pixels[i + 1]! > 115) brass++;
+    return brass > 8 ? 'brass' : 'covered';
+  });
+});
+
 test('Coyle recognizes his brother’s whistle and stands down on M Street', async ({ page }) => {
   await page.setViewportSize({ width: 751, height: 390 });
   await openStory(page, 'street', tale([], w => w.flag('watch-whistle')));
   await reach(page, '[data-choice=watch]');
+  await expect(page.locator('.dialogue')).toContainText('His thumb');
+  await expect.poll(() => whistleStamps(page)).toEqual(['brass', 'covered']);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.dialogue')).toContainText('His thumb');
+  await expect.poll(() => whistleStamps(page)).toEqual(['brass', 'covered']);
   await reach(page, '.dialogue:has-text("His thumb") .next');
   await expect(page.locator('.speaker-name')).toHaveText('Warden Coyle');
+  expect(await whistleStamps(page)).toEqual([]);
   const bows = () => page.evaluate(() => {
     const { stage } = window.redline;
     return {
@@ -4013,6 +4041,8 @@ test('Thornwood spoils and the chest survive Continue without paying twice', asy
     return Number(glow.intensity) > 0;
   });
   expect(await litStairs()).toBe(false);
+  const looseStone = () => page.evaluate(() => window.redline.stage.world.getObjectByName('loose-stone')?.visible);
+  expect(await looseStone()).toBe(true);
   expect(await page.evaluate(() => !!window.redline.stage.world.getObjectByName('thornwood-bell'))).toBe(true);
   await page.locator('.dialogue .next').tap();
   await page.locator('.end:visible').waitFor({ timeout: 30000 });
@@ -4023,7 +4053,14 @@ test('Thornwood spoils and the chest survive Continue without paying twice', asy
   await reach(page, '.marker:has-text("Loose stone")');
   expect(await litStairs()).toBe(true);
   await expect(page.locator('.dialogue')).toContainText('COYLE');
+  expect(await looseStone()).toBe(false);
+  await expect.poll(() => whistleStamps(page)).toEqual(['brass', 'brass']);
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.dialogue')).toContainText('COYLE');
+  await expect.poll(() => whistleStamps(page)).toEqual(['brass', 'brass']);
   await reach(page, '.marker:has-text("Open chest")');
+  expect(await whistleStamps(page)).toEqual([]);
   await expect(page.locator('.dialogue')).toContainText('Express Boots');
   await expect(page.locator('.dialogue')).toContainText('wrapped in a timetable');
   await page.reload();
@@ -4054,6 +4091,7 @@ test('Thornwood spoils and the chest survive Continue without paying twice', asy
     [11, 12].includes(pos.x) && [9, 10].includes(pos.y)))).toBe(false);
   expect((await saved(page)).tale.pack).toEqual(after.pack);
   await expect(page.locator('.marker:has-text("Loose stone")')).toHaveCount(0);
+  expect(await looseStone()).toBe(false);
   await page.locator('.open-pack').tap();
   await expect(page.locator('.pack-items')).toContainText('Thornwood Ruin');
   await page.locator('.pack').getByRole('button', { name: 'Story', exact: true }).tap();

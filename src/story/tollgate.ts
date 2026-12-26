@@ -308,10 +308,15 @@ export const TOLLGATE: Chapter[] = [
         ]);
         if (spot === 'down') return;
         if (spot === 'stone') {
+          await d.look({ x: 12, y: 9.5 }, 0.55);
           await d.cue('knock');
+          await d.showObject('loose-stone', false);
+          await d.showObject('watch-whistle', true);
           w.flag('watch-whistle');
           w.did('You found a watch whistle at Thornwood. Find Warden Coyle’s brother.');
           await d.say(null, 'Two knocks and a scrape. You feel something rattle inside the arch. A little brass whistle rolls into your palm. COYLE, stamped twice, once from each end.');
+          await d.showObject('watch-whistle', false);
+          await d.look({ x: 11, y: 8 });
           continue;
         }
         await d.lid(chest.at, true);

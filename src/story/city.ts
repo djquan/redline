@@ -289,7 +289,9 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
       }
       if (c.id === 'watch') {
         await d.cue('knock');
+        await d.showObject('coyle-whistle', true);
         await d.say(null, 'One archer steps out. You put the little whistle in his hand. His thumb covers one name exactly.');
+        await d.showObject('coyle-whistle', false);
         await d.say({ name: 'Warden Coyle', look: WARDENS[1]!.look }, 'We shared it. Couldn’t afford two. You’d leave it in the arch when your watch was up.', 'Vane. You told me he went down there to save people. These are people.');
         await d.cue('watch');
         await d.showObject('lowered-bows', true);

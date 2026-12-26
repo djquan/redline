@@ -1,6 +1,21 @@
 import * as THREE from 'three';
 import { batchSolids, box, cyl, mat, sign } from './solids';
 
+/** A plug in the actual recess of the arch's right post. Two dents and a scrape. */
+export function looseStone() {
+  const g = new THREE.Group(), stone = mat('#b59b89'), mark = mat('#4e3842'), rim = mat('#eaba68');
+  g.name = 'loose-stone';
+  g.position.set(1.75, 1.15, 0.23);
+  g.rotation.x = -0.065;
+  box(g, 0.265, 0.84, 0.155, 0, -0.42, 0, stone);
+  for (const y of [0.1, 0.27]) {
+    box(g, 0.105, 0.105, 0.016, 0, y - 0.052, 0.08, rim).rotation.z = Math.PI / 4;
+    box(g, 0.06, 0.06, 0.02, 0, y - 0.03, 0.085, mark).rotation.z = Math.PI / 4;
+  }
+  box(g, 0.035, 0.29, 0.01, 0, -0.335, 0.08, mark).rotation.z = -0.31;
+  return batchSolids(g, [stone, mark, rim]);
+}
+
 export function tollBell() {
   const bell = new THREE.Group();
   bell.name = 'thornwood-bell';

@@ -12,7 +12,8 @@ import type { Bystander } from '../story/director';
 import { type Placed, footprintOf, propDef } from '../world/props';
 import type { Scene, TimeOfDay } from '../world/scenes';
 import { arrangeMarkers, edgeButton } from './markers';
-import { blackGlass, savedSeat, stairwell, tollBell, watchRug } from './tollgate';
+import { blackGlass, looseStone, savedSeat, stairwell, tollBell, watchRug } from './tollgate';
+import { watchInHand } from './watch';
 import { lapBook, lectureDesk, rainWindows } from './lecture';
 import { innWindow, kettleNotice, lastOrders, nightGlass } from './kettle';
 import { woodland } from './woodland';
@@ -157,6 +158,7 @@ export class Stage {
   private readonly water = pools(puddleTexture('#e6eef250', '#d3dde240', '#ffffff70', '#ffffffd0'));
   private readonly oil = pools(puddleTexture('#120d08d8', '#1c130ad0', '#5a3a1690', '#f0b45ae0'));
   private bell?: { body: THREE.Group; swing: number };
+  private closeup?: ReturnType<typeof watchInHand>;
   private readonly fires = new THREE.Group();
   private firelight?: ReturnType<typeof burningOil>;
   private crossing?: ReturnType<typeof nightFerry>;
@@ -281,7 +283,7 @@ export class Stage {
       }
       if (scene.id === 'ruin' && b.p.prop === 'arch') {
         this.bell = { body: tollBell(), swing: 0 };
-        b.o.add(this.bell.body);
+        b.o.add(this.bell.body, looseStone());
         const stairs = stairwell();
         stairs.position.copy(b.o.position);
         this.set.add(stairs);
@@ -460,6 +462,7 @@ export class Stage {
     this.crossing = undefined;
     this.showSignals([]);
     this.arriving.clear();
+    this.closeup = undefined;
     release(this.set);
     for (const id of [...this.units.keys()]) this.removeUnit(id);
     this.returnTo = undefined;
@@ -578,6 +581,20 @@ export class Stage {
   }
 
   showObject(name: string, visible: boolean, lead?: string) {
+    if (name === 'watch-whistle' || name === 'coyle-whistle') {
+      if (this.closeup) {
+        this.closeup.group.removeFromParent();
+        release(this.closeup.group);
+        this.closeup = undefined;
+      }
+      const returning = name === 'coyle-whistle';
+      const owner = this.units.get(returning ? 'foe-1' : lead ?? 'you');
+      if (visible && owner) {
+        this.closeup = watchInHand(owner.actor.look, returning);
+        this.set.add(this.closeup.group);
+      }
+      return;
+    }
     if (name === 'kettle-patrons') {
       // A saved conversation can resume after a patron has joined the party.
       this.patrons = kettlePatrons(this.set, id => {
@@ -1230,6 +1247,7 @@ export class Stage {
     this.camera.lookAt(this.target);
     if (this.tremor > 0.005) { this.camera.position.x += Math.sin(t * 71) * this.tremor; this.camera.position.y += Math.sin(t * 93) * this.tremor; this.tremor *= Math.exp(-dt * 9); }
     this.camera.updateMatrixWorld();
+    this.closeup?.tick(this.camera, this.host.clientWidth, this.host.clientHeight, this.insets, dt, instant);
     this.follow();
 
     // Read the viewport once before writing any transforms. Health bars are hidden outside combat.
