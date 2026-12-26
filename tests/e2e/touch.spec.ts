@@ -8564,3 +8564,86 @@ test('a character sheet distinguishes a companion’s own move from the lesson t
     await expect(book.locator('li').last()).toBeInViewport({ ratio: 1 });
   }
 });
+
+test('the spellbook shows castings and targeting before a fight and folds without hiding the open page', async ({ page }) => {
+  await page.setViewportSize({ width: 344, height: 570 });
+  await openStory(page, 'crypt', tale(['ilyrene', 'brannoch'], w => { w.tale.level = 3; }), 7, { largeText: true, reduceMotion: true });
+  await page.locator('.open-pack').tap();
+  const pack = page.locator('.pack'), book = pack.locator('.spell-list');
+  await pack.getByRole('button', { name: 'Character sheet' }).tap();
+  await pack.getByRole('button', { name: 'Ilyrene Vash' }).tap();
+  const spell = (id: string) => book.locator('details').filter({ has: page.locator('svg[data-spell="' + id + '"]') });
+  const fire = spell('breathe-fire');
+  await expect(fire.locator('summary')).toBeVisible();
+  await fire.locator('summary').tap();
+  await expect(fire).toHaveAttribute('open', '');
+  await expect(fire).toContainText('Breathe Fire ×2');
+  await expect(fire).toContainText('2 actions');
+  await expect(fire).toContainText('15-foot cone');
+  await fire.locator('summary').tap();
+  await expect(fire).not.toHaveAttribute('open', '');
+  const barrage = spell('force-barrage');
+  await barrage.locator('summary').tap();
+  await expect(barrage).toContainText('120 ft');
+  await expect(barrage).toContainText('Never misses');
+  await pack.getByRole('button', { name: 'Brannoch Emberhand' }).tap();
+  const heal = spell('heal');
+  await heal.locator('summary').tap();
+  await expect(heal).toContainText('Heal ×4');
+  await expect(heal).toContainText('+8 HP');
+  for (const [width, height] of [[320, 480], [568, 320], [751, 390], [704, 850], [980, 610]] as const) {
+    await page.setViewportSize({ width, height });
+    await heal.locator('summary').scrollIntoViewIfNeeded();
+    await expect(heal.locator('summary')).toBeInViewport({ ratio: 1 });
+    expect(await book.evaluate(root => [...root.querySelectorAll('summary')].every(el =>
+      el.clientHeight >= 44 && el.scrollWidth <= el.clientWidth + 1))).toBe(true);
+    await expect(heal).toHaveAttribute('open', '');
+  }
+});
+
+test('spell variants stay inside their row above the next action on a folded screen', async ({ page }) => {
+  await page.setViewportSize({ width: 751, height: 390 });
+  await startFight(page, { lessons: false });
+  await page.getByRole('tab', { name: 'Magic' }).tap();
+  const heal = page.locator('.forms:has([data-action^="cast:heal:"])');
+  for (const [width, height] of [[751, 390], [568, 320], [344, 570], [704, 850], [1280, 750]] as const) {
+    await page.setViewportSize({ width, height });
+    await heal.scrollIntoViewIfNeeded();
+    expect(await heal.evaluate(root => root.scrollHeight <= root.clientHeight + 1 && root.scrollWidth <= root.clientWidth + 1)).toBe(true);
+    expect(await heal.evaluate(root => {
+      const bounds = root.getBoundingClientRect(), next = root.nextElementSibling!.getBoundingClientRect();
+      return next.left >= bounds.right || next.top >= bounds.bottom;
+    })).toBe(true);
+    await expect(heal.locator('svg[data-spell=heal]')).toBeVisible();
+  }
+  await expect(page.locator('[data-action="cast:divine-lance:0"] svg[data-spell=divine-lance]')).toBeVisible();
+});
+
+test('the creator and the expanded sheet use the same spell drawings and leave room for long names', async ({ page }) => {
+  await page.setViewportSize({ width: 344, height: 570 });
+  await open(page);
+  await page.getByRole('button', { name: /^Party/ }).tap();
+  await page.locator('[data-hero=ilyrene]').getByRole('button', { name: 'Edit' }).tap();
+  await page.locator('.stations').getByRole('button', { name: 'Magic', exact: true }).tap();
+  const choices = page.locator('.stop-body .card');
+  expect(await choices.count()).toBeGreaterThan(10);
+  expect(await choices.evaluateAll(cards => cards.every(c => c.getAttribute('data-pick') ===
+    c.querySelector('svg')?.getAttribute('data-spell')))).toBe(true);
+  const card = page.locator('[data-pick=telekinetic-projectile]');
+  await card.tap();
+  await expect(card).toHaveAttribute('aria-pressed', 'false');
+  await card.tap();
+  await expect(card).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Character sheet' }).tap();
+  const entry = page.locator('.side details:has(svg[data-spell=telekinetic-projectile])');
+  await expect(entry.locator('summary')).toBeVisible();
+  await entry.locator('summary').tap();
+  await expect(entry.locator('p').last()).toBeInViewport({ ratio: 1 });
+  await expect(entry).toContainText('Hurl loose debris');
+  for (const [width, height] of [[320, 480], [344, 570], [751, 390], [704, 850], [1220, 740]] as const) {
+    await page.setViewportSize({ width, height });
+    expect(await choices.evaluateAll(cards => cards.filter(el => el.scrollWidth > el.clientWidth + 1).map(el => el.getAttribute('data-pick')))).toEqual([]);
+    await entry.locator('summary').evaluate(el => el.scrollIntoView({ block: 'center' }));
+    await expect(entry.locator('summary')).toBeInViewport({ ratio: 1 });
+  }
+});

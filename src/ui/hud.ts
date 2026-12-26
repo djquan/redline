@@ -12,6 +12,7 @@ import { face, h, percent, pips, signed } from './dom';
 import { momentum, runUp } from '../rules/courier';
 import { triage } from './triage';
 import { gearArt } from './gearArt';
+import { spellArt } from './spellArt';
 import { moveArt } from './bond';
 import { conditionWords, pairedCopy, traitWords } from './words';
 
@@ -23,6 +24,7 @@ function labelFor(player: Controller) {
 }
 
 function actionArt(a: Action, c: Creature) {
+  if (a.spell) return spellArt(SPELLS[a.spell]!);
   if (a.id === 'signature') return moveArt(c.teacher ?? c.id);
   if (a.id.startsWith('item:')) return gearArt(a.id.slice(5));
   if (a.id !== 'swap' || !c.altAttacks) return null;
@@ -469,7 +471,7 @@ export class Hud {
             h('span', { class: 'meta' }, a.cost ? pips(a.cost) : h('em', {}, 'free'), count(a), actionArt(a, c)));
         }
         return h('div', { class: 'act forms' },
-          h('span', { class: 'name' }, SPELLS[a.spell!]!.name, count(a),
+          h('span', { class: 'name' }, spellArt(SPELLS[a.spell!]!), SPELLS[a.spell!]!.name, count(a),
             a.spell === 'heal' && h('small', {}, '+8 HP with 2 actions')),
           h('div', {}, forms.map(x => button(x, 'form', pips(x.cost), h('span', {}, x.variant)))));
       });

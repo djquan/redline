@@ -4,6 +4,7 @@ import { ANCESTRIES, BACKGROUNDS, CLASSES } from '../rules/data/options';
 import type { CasterState } from '../rules/creature';
 import { SPELLS } from '../rules/data/spells';
 import { wardrobeOf } from '../render/actor';
+import { castingCost, spellArt, spellRange } from './spellArt';
 import { pairedCopy } from './words';
 import { face, h, signed } from './dom';
 
@@ -18,13 +19,25 @@ function spellList(c: CasterState) {
     const copies = new Map<string, number>();
     for (const id of spells) copies.set(id, (copies.get(id) ?? 0) + 1);
     return h('div', {}, h('b', {}, label), count && h('small', {}, count),
-      h('ul', {}, [...copies].map(([id, n]) => h('li', {}, SPELLS[id]!.name, n > 1 && ` ×${n}`))));
+      h('ul', {}, [...copies].map(([id, n]) => {
+        const spell = SPELLS[id]!;
+        const ranges = [...new Set(spell.forms.map(f => spellRange(f.target)))];
+        const entry = h('details', {},
+          h('summary', {}, spellArt(spell), h('span', {}, spell.name, n > 1 && ` ×${n}`), h('small', {}, castingCost(spell))),
+          h('p', { class: 'casting-range' }, ranges.join(' · ')),
+          h('p', {}, spell.desc));
+        entry.addEventListener('toggle', () => {
+          if (entry.open) entry.scrollIntoView({ block: 'nearest' });
+        });
+        return h('li', {}, entry);
+      })));
   };
   return h('div', { class: 'spell-list' }, h('h3', {}, 'Spells'),
+    h('p', {}, 'Open a spell for its range and base effect. Gear and training can change the roll.'),
     c.kind === 'prepared' ? group('Prepared', c.spells) : group('Repertoire', c.spells, c.slots + ' shared slots'),
     c.font && group('Divine font', Array<string>(c.font.left).fill(c.font.spell)),
     group('Focus', c.focusSpells, c.focusMax + (c.focusMax === 1 ? ' point' : ' points')),
-    group('Cantrips', c.cantrips, 'At will'));
+    group('Cantrips', c.cantrips, 'No slots needed'));
 }
 
 interface Profile { picture: HTMLElement; status?: HTMLElement; move: HTMLElement | null }

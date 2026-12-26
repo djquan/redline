@@ -6,6 +6,7 @@ import { SPELLS, type Spell, spellsFor } from '../rules/data/spells';
 import { type BodyModel, CLOTHS, HAIRS, type Look } from '../rules/look';
 import { SCALE_FOR, idleFeats, newId, outfit, randomBuild, randomName, restyle, settle, skinsFor } from '../rules/premades';
 import { h, present, signed } from './dom';
+import { castingCost, spellArt } from './spellArt';
 import { gearArt } from './gearArt';
 import { sheet, titleCase } from './sheet';
 
@@ -28,8 +29,8 @@ export function creator(start: Build | null, done: (b: Build | null, changed: bo
     draw(); body.scrollTop = scroll;
   };
 
-  interface CardOptions { art?: string; on: boolean; pick: () => void; blocked?: string | null; meta?: string | undefined; key?: string }
-  const card = (x: Pick<Option, 'name' | 'desc' | 'narrative'>, o: CardOptions) => h('button', { class: `card${o.on ? ' on' : ''}`, 'aria-pressed': o.on, disabled: !!o.blocked, 'data-pick': o.key, onclick: o.pick }, o.art && gearArt(o.art), h('b', {}, x.name, o.meta && h('em', {}, o.meta)), h('span', {}, x.desc), x.narrative && h('i', {}, 'No effect in this version'), o.blocked && h('i', {}, o.blocked));
+  interface CardOptions { spell?: Spell; art?: string; on: boolean; pick: () => void; blocked?: string | null; meta?: string | undefined; key?: string }
+  const card = (x: Pick<Option, 'name' | 'desc' | 'narrative'>, o: CardOptions) => h('button', { class: `card${o.on ? ' on' : ''}`, 'aria-pressed': o.on, disabled: !!o.blocked, 'data-pick': o.key, onclick: o.pick }, o.art && gearArt(o.art), o.spell && spellArt(o.spell), h('b', {}, x.name, o.meta && h('em', {}, o.meta)), h('span', {}, x.desc), x.narrative && h('i', {}, 'No effect in this version'), o.blocked && h('i', {}, o.blocked));
   const group = (title: string, note: string, ...cards: (HTMLElement | null)[]) => h('section', { class: 'group' }, h('h3', {}, title, note && h('small', {}, note)), h('div', { class: 'cards' }, cards));
   const one = (title: string, options: Option[], value: string | undefined, choose: (n: Build, id: string) => void, note = '') => group(title, note, ...options.map((x) => card(x, { on: value === x.id, key: x.id, pick: () => value !== x.id && set((n) => choose(n, x.id)) })));
   /** One more casting while there's room. With none left, takes this spell's castings away, or swaps out the oldest. */
@@ -84,11 +85,11 @@ export function creator(start: Build | null, done: (b: Build | null, changed: bo
     },
     Magic: () => {
       const caster = CLASSES[b.cls]!.caster!;
-      const picks = spellPicks(b), cost = (x: Spell) => [...new Set(x.forms.map((f) => f.actions))].join('–') + (x.forms.at(-1)!.actions > 1 ? ' actions' : ' action');
+      const picks = spellPicks(b);
       const prepared = caster.kind === 'prepared';
       return [
-        group('Cantrips', counter(picks.cantrips, b.cantrips.length), ...spellsFor(caster.tradition, 0).map((x) => card(x, { on: b.cantrips.includes(x.id), key: x.id, meta: cost(x), pick: () => set((n) => { n.cantrips = several(n.cantrips, x.id, picks.cantrips); }, loose) }))),
-        group(prepared ? 'Prepared spells' : 'Known spells', `${counter(picks.spells, b.spells.length)}${prepared && picks.spells > 1 ? '. Pick one again for a second casting' : ''}`, ...spellsFor(caster.tradition, 1).map((x) => { const count = b.spells.filter((s) => s === x.id).length; return card(x, { on: count > 0, key: x.id, meta: count > 1 ? `×${count}, ${cost(x)}` : cost(x), pick: () => set((n) => { n.spells = prepared ? restock(n.spells, x.id, picks.spells) : several(n.spells, x.id, picks.spells); }, loose) }); })),
+        group('Cantrips', counter(picks.cantrips, b.cantrips.length), ...spellsFor(caster.tradition, 0).map((x) => card(x, { spell: x, on: b.cantrips.includes(x.id), key: x.id, meta: castingCost(x), pick: () => set((n) => { n.cantrips = several(n.cantrips, x.id, picks.cantrips); }, loose) }))),
+        group(prepared ? 'Prepared spells' : 'Known spells', `${counter(picks.spells, b.spells.length)}${prepared && picks.spells > 1 ? '. Pick one again for a second casting' : ''}`, ...spellsFor(caster.tradition, 1).map((x) => { const count = b.spells.filter((s) => s === x.id).length; return card(x, { spell: x, on: count > 0, key: x.id, meta: count > 1 ? `×${count}, ${castingCost(x)}` : castingCost(x), pick: () => set((n) => { n.spells = prepared ? restock(n.spells, x.id, picks.spells) : several(n.spells, x.id, picks.spells); }, loose) }); })),
       ];
     },
     Gear: () => {
@@ -144,7 +145,8 @@ export function creator(start: Build | null, done: (b: Build | null, changed: bo
     const shownInPurse = stop === 'Gear' && wrong.length === 1 && goldSpent(b) > STARTING_GOLD;
     const details = h('button', { class: 'expand-sheet', 'aria-label': 'Character sheet', 'aria-expanded': side.classList.contains('open') });
     side.replaceChildren(sheet(b), details);
-    side.onclick = () => {
+    side.onclick = event => {
+      if (event.target instanceof Element && event.target.closest('details')) return;
       const expanded = side.classList.toggle('open');
       details.setAttribute('aria-expanded', String(expanded));
       side.querySelector('.sheet')!.scrollTop = 0;
