@@ -1009,6 +1009,7 @@ dialog.import .row, dialog.graphics-recovery .row { margin-top: 12px; flex-wrap:
 .pack [aria-pressed=true] { border-color: var(--gold); background: #37312a; color: #ffdb95; }
 .pack-body { display: grid; min-height: 0; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 20px; }
 .pack-body > section { min-width: 0; overflow-y: auto; overflow-wrap: anywhere; padding: 2px 8px 8px 2px; scrollbar-width: thin; }
+.pack-items { scroll-padding-top: 50px; }
 .pack-views { display: flex; gap: 4px; position: sticky; top: 0; z-index: 1; background: var(--panel); }
 .pack-views button { flex: 1; min-height: 44px; padding: 6px 4px; font-size: 14px; }
 .pack-body h3 { margin: 16px 0 6px; }
@@ -1063,6 +1064,9 @@ canvas[data-stamp] { width: 21px; height: 21px; margin-right: 5px; vertical-alig
   .pack .head button { padding-inline: 9px; }
   .pack-tabs button { flex: 1; padding-inline: 4px; }
   .pack-body { display: block; overflow-y: auto; }
+  /* The outer column scrolls on phones. Let the filters stick to that edge. */
+  .pack-body:not(.show-sheet) { scroll-padding-top: 50px; }
+  .pack-body > .pack-items { overflow: visible; }
   .pack-body:not(.show-sheet) .pack-profile, .pack-body.show-sheet .pack-items { display: none; }
   .pack .vitals { flex-wrap: wrap; }
   .pack-item { padding: 8px; gap: 6px; }

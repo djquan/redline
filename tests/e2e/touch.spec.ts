@@ -3999,6 +3999,13 @@ test('a hero can equip, transfer and stow a find, inspect the sheet and resume w
     await page.setViewportSize({ width, height });
     expect(await panel.evaluate(p => [...p.querySelectorAll('.panel, .pack-body, section')].every(s => s.scrollWidth <= s.clientWidth + 1))).toBe(true);
     await expect(panel.getByRole('button', { name: 'Close' })).toBeInViewport();
+    // Scroll past the finds to the last supply. Changing categories must
+    // still be possible without scrolling the entire pack back to the top.
+    await panel.locator('.pack-items .pack-info').last().scrollIntoViewIfNeeded();
+    await expect(panel.getByRole('button', { name: 'Gear', exact: true })).toBeInViewport({ ratio: 1, timeout: 1500 });
+    await click('Gear');
+    await expect(panel.getByText('Carried gear', { exact: true })).toBeInViewport({ ratio: 1 });
+    await click('All');
   }
   await click('Close');
 });
