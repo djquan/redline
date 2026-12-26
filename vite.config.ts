@@ -29,10 +29,19 @@ export default defineConfig({
   define: { __BUILD__: JSON.stringify(Date.now().toString(36)) },
   server: { port: 5180, strictPort: true },
   preview: { port: 5181, strictPort: true },
-  // Keep the renderer cacheable across releases that change only the game.
+  // Art and dialogue updates can reuse both the renderer and the rules engine.
   build: {
     chunkSizeWarningLimit: 1200,
-    rolldownOptions: { output: { codeSplitting: { groups: [{ name: 'three', test: /node_modules[\\/]three[\\/]/ }] } } },
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            { name: 'three', test: /node_modules[\\/]three[\\/]/ },
+            { name: 'rules', test: /[\\/]src[\\/]rules[\\/]/ },
+          ],
+        },
+      },
+    },
   },
   // Allow slow builders to finish the longest simulations.
   test: { include: ['tests/rules/**/*.test.ts'], testTimeout: 900_000 },
