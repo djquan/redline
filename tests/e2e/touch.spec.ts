@@ -28,8 +28,10 @@ const lost = (page: Page, within: string) => page.evaluate((q) => [...document.q
 }).map((b) => b.textContent), within);
 
 /** Waits for the camera to stop gliding, so a square is still where it was measured. */
-const settled = (page: Page) => page.evaluate(async () => {
-  const at = () => { const { battle, stage } = window.redline; return stage.screenOf(battle!.e.active!.pos); };
+const settled = (page: Page, focus?: { x: number; y: number }) => page.evaluate(async point => {
+  const { stage } = window.redline;
+  if (point) stage.look(point, true);
+  const at = () => stage.screenOf(point ?? window.redline.battle!.e.active!.pos);
   // Timers can run several times between slow WebGL frames on hosted runners.
   // Check the total drift over the window, including the last part of a slow pan.
   let anchor = at(), since = performance.now(), frames = 0;
@@ -42,7 +44,7 @@ const settled = (page: Page) => page.evaluate(async () => {
       frames = 0;
     } else if (++frames >= 5 && time - since >= 200) return;
   }
-});
+}, focus);
 
 async function startFight(page: Page, settings: Record<string, unknown> = {}) {
   await open(page, 7, settings);
@@ -3280,10 +3282,9 @@ test.describe('Bell Street', () => {
     await openStory(page, 'siding', tale(['pip', 'brannoch', 'grukka', 'maren']));
     await page.locator('.dialogue:has-text("brazier") .next').tap();
     await expect(page.locator('.marker:has-text("Your trunk")')).toBeVisible();
-    const tap = await page.evaluate(async () => {
+    await settled(page, { x: 3, y: 10 });
+    const tap = await page.evaluate(() => {
       const { stage } = window.redline;
-      stage.look({ x: 3, y: 10 }, true);
-      await stage.wait(2);
       const lid = stage.world.getObjectByName('chest_lid')!;
       return stage.project(lid.localToWorld(lid.position.clone().set(0, 0.18, 0.52)));
     });
@@ -4088,10 +4089,9 @@ test('a pre-loot save can open the Thornwood chest by tapping its lid', async ({
   await page.reload();
   await page.getByRole('button', { name: /^Continue/ }).tap();
   await expect(page.locator('.marker:has-text("Open chest")')).toBeVisible({ timeout: 20000 });
-  const at = await page.evaluate(async () => {
+  await settled(page, { x: 10, y: 5 });
+  const at = await page.evaluate(() => {
     const { stage } = window.redline;
-    stage.look({ x: 10, y: 5 }, true);
-    await stage.wait(2);
     const lid = stage.world.getObjectByName('chest_lid')!;
     return stage.project(lid.localToWorld(lid.position.clone().set(0, 0.5, 0.55)));
   });
@@ -4100,12 +4100,8 @@ test('a pre-loot save can open the Thornwood chest by tapping its lid', async ({
   await page.locator('.dialogue .next').tap();
   await expect(page.locator('.marker:has-text("Go down")')).toBeVisible();
   expect((await saved(page)).tale.silver).toBe(5);
-  const step = await page.evaluate(async () => {
-    const { stage } = window.redline;
-    stage.look({ x: 12, y: 10 }, true);
-    await stage.wait(2);
-    return stage.screenOf({ x: 12, y: 10 });
-  });
+  await settled(page, { x: 12, y: 10 });
+  const step = await page.evaluate(() => window.redline.stage.screenOf({ x: 12, y: 10 }));
   await page.touchscreen.tap(step.x, step.y);
   await expect.poll(async () => (await saved(page)).chapter).toBe('crypt');
 });
