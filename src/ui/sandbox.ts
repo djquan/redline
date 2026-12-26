@@ -2,7 +2,7 @@ import { type Drill, DRILLS, type Marks } from '../game/drills';
 import { MONSTERS, THREATS, budgetFor, encounterRoll, threatOf, xpValue } from '../rules/data/monsters';
 import { GOALS, type GoalKind, arrange } from '../rules/goals';
 import { CHALLENGES, spawnMonster } from '../rules/monster';
-import { SCENES, type TimeOfDay } from '../world/scenes';
+import { SCENES, type Scene, type TimeOfDay } from '../world/scenes';
 import { face, h } from './dom';
 import { titleCase } from './sheet';
 
@@ -17,21 +17,39 @@ export type SandboxScroll = ReturnType<typeof remember>;
 
 export function sandbox(start: Setup, size: number, a: SandboxActions, scroll?: SandboxScroll): HTMLElement {
   const s = structuredClone(start), root = h('section', { class: 'screen sandbox' });
-  const worldOf = (id: string) => SCENES[id]!.world;
   const restore = (saved: SandboxScroll) => positions(root).forEach((el, i) => el?.scrollTo(saved[i]));
   const change = (f: () => void) => { const saved = remember(root); f(); draw(); restore(saved); };
 
+  const select = (scene: Scene) => {
+    change(() => {
+      if (SCENES[s.scene]!.times.length === 1 || !scene.times.includes(s.time)) s.time = scene.times[0]!;
+      s.scene = scene.id;
+    });
+    // Keep a tapped sliver of the next photo in view without moving the whole page.
+    const strip = root.querySelector('.places')!, chosen = root.querySelector('.place.on')!;
+    const bounds = strip.getBoundingClientRect(), card = chosen.getBoundingClientRect();
+    if (card.left < bounds.left || card.right > bounds.right) {
+      strip.scrollLeft += card.left - bounds.left + (card.width - bounds.width) / 2;
+    }
+  };
+
   const draw = () => {
     const xp = s.foes.reduce((t, id) => t + xpValue(MONSTERS[id]!.level, 1), 0), threat = threatOf(xp, size), most = budgetFor('extreme', size);
-    const world = worldOf(s.scene), pool = Object.values(MONSTERS).filter(m => world === 'rift' || m.world === 'both' || m.world === world);
+    const scene = SCENES[s.scene]!, { world } = scene;
+    const pool = Object.values(MONSTERS).filter(m => world === 'rift' || m.world === 'both' || m.world === world);
     const tiers = THREATS.map(t => ({ t, roll: encounterRoll(pool, t, size, 1) }));
     const easiest = tiers.find(x => x.roll)?.t;
     const tally = new Map<string, number>();
     for (const id of s.foes) tally.set(id, (tally.get(id) ?? 0) + 1);
     root.replaceChildren(
       h('header', { class: 'head' }, h('div', { class: 'sandbox-title' }, h('h1', {}, 'Sandbox'), h('button', { disabled: !size, onclick: () => a.practice(s, remember(root)) }, 'Practice')), h('div', { class: 'row' }, h('button', { 'data-back': true, onclick: a.back }, 'Main menu'), h('button', { onclick: () => a.party(s, remember(root)) }, 'Party'), h('button', { disabled: !size, onclick: () => a.wander(s) }, 'Walk around'), h('button', { class: 'primary', disabled: !s.foes.length || !size, onclick: () => a.fight(s) }, 'Fight'))),
-      h('div', { class: 'places' }, Object.values(SCENES).map((x) => h('button', { class: `place${x.id === s.scene ? ' on' : ''}`, 'data-scene': x.id, 'aria-pressed': x.id === s.scene, onclick: () => change(() => { if (SCENES[s.scene]!.times.length === 1 || !x.times.includes(s.time)) s.time = x.times[0]!; s.scene = x.id; }) }, h('img', { src: `scenes/${x.id}.webp`, alt: '' }), h('b', {}, x.name), h('span', {}, x.place)))),
-      h('div', { class: 'about' }, h('p', {}, SCENES[s.scene]!.blurb), SCENES[s.scene]!.times.length > 1 && h('div', { class: 'chips' }, SCENES[s.scene]!.times.map((t) => h('button', { class: t === s.time ? 'on' : '', 'aria-pressed': t === s.time, onclick: () => change(() => { s.time = t; }) }, titleCase(t))))),
+      h('div', { class: 'places' }, Object.values(SCENES).map(x => h('button', {
+        class: x.id === s.scene ? 'place on' : 'place', 'data-scene': x.id, 'aria-pressed': x.id === s.scene, onclick: () => select(x),
+      }, h('img', { src: `scenes/${x.id}.webp`, alt: '' }), h('b', {}, x.name), h('span', {}, x.place)))),
+      h('div', { class: 'about' },
+        h('div', {}, h('span', { class: 'region' }, scene.place), h('p', {}, scene.blurb)),
+        scene.times.length > 1 && h('div', { class: 'chips', role: 'group', 'aria-label': 'Time of day' },
+          scene.times.map(t => h('button', { class: t === s.time ? 'on' : '', 'aria-pressed': t === s.time, onclick: () => change(() => { s.time = t; }) }, titleCase(t))))),
       h('div', { class: 'builder' },
         h('section', {}, h('h3', {}, 'Who’s waiting'), h('div', { class: 'threat', 'data-threat': threat }, h('b', {}, s.foes.length ? titleCase(threat) : 'Nobody'), h('span', {}, `${xp} XP for a party of ${size}`), h('div', { class: 'meter' }, h('i', { style: `width:${Math.min(100, (xp / most) * 100)}%` }), THREATS.map((t) => h('u', { style: `left:${(budgetFor(t, size) / most) * 100}%`, title: titleCase(t) })))),
           h('ul', { class: 'foes' }, [...tally].map(([id, n]) => h('li', {}, face(spawnMonster(id, 0).look), h('span', {}, MONSTERS[id]!.name, n > 1 ? h('em', {}, ` ×${n}`) : null), h('button', { 'aria-label': `Remove ${MONSTERS[id]!.name}`, onclick: () => change(() => { s.foes.splice(s.foes.indexOf(id), 1); }) }, '−')))),

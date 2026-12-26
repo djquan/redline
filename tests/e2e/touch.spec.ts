@@ -684,12 +684,43 @@ test.describe('keeping edits and context on the cover', () => {
       };
     })));
     expect(cards).toEqual(Object.keys(SCENES).map(scene => ({ scene, path: `/scenes/${scene}.webp`, ratio: 4 / 3 })));
-    for (const id of ['bridge', 'carriage', 'metro', 'tavern']) {
+    for (const id of Object.keys(SCENES)) {
       const card = page.locator(`[data-scene="${id}"]`);
       await card.locator('img').tap();
       await expect(card).toHaveAttribute('aria-pressed', 'true');
-      await expect(page.locator('.sandbox .about p')).toHaveText(SCENES[id]!.blurb);
+      await expect(card).toBeInViewport({ ratio: 0.99 });
+      const scene = SCENES[id]!, about = page.locator('.sandbox .about');
+      await expect(about.locator('p')).toHaveText(scene.blurb);
+      await expect(about.locator('.region')).toHaveText(scene.place);
+      await expect(about.locator('button')).toHaveCount(scene.times.length === 1 ? 0 : scene.times.length);
+      expect(await about.evaluate(el => el.scrollHeight <= el.clientHeight + 1), scene.name).toBe(true);
     }
+  });
+
+  test('Sandbox time controls stay clear of the encounter on a folded phone', async ({ page }) => {
+    await open(page, 7, { largeText: true, reduceMotion: true });
+    await page.getByRole('button', { name: /^Sandbox/ }).tap();
+    const box = page.locator('.sandbox'), times = box.locator('.about .chips');
+    await page.locator('[data-scene=mall]').tap();
+    for (const [width, height] of [[475, 606], [320, 480], [344, 570], [751, 390], [704, 850], [933, 610]] as const) {
+      await page.setViewportSize({ width, height });
+      await page.evaluate(() => document.fonts.ready);
+      await times.evaluate(el => el.scrollIntoView({ block: 'center' }));
+      const gap = await box.evaluate(el => el.querySelector('.builder h3')!.getBoundingClientRect().top
+        - el.querySelector('.about .chips')!.getBoundingClientRect().bottom);
+      expect(gap, `Space below time controls at ${width}`).toBeGreaterThanOrEqual(8);
+      expect(await lost(page, '.about')).toEqual([]);
+      expect(await lost(page, '.sandbox .head .row')).toEqual([]);
+      for (const time of ['Dusk', 'Night', 'Day']) {
+        const button = times.getByRole('button', { name: time });
+        await button.tap();
+        await expect(button).toHaveAttribute('aria-pressed', 'true');
+      }
+      expect(await box.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    }
+    await page.locator('[data-scene=metro]').tap();
+    await expect(times).toHaveCount(0);
+    await expect(box.locator('.about p')).toHaveText(SCENES.metro!.blurb);
   });
 
   test('party visits keep the Sandbox draft and update its budget', async ({ page }) => {
