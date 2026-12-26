@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { Look } from '../rules/look';
 import { Actor, type Wardrobe } from './actor';
 
-export type Shot = 'bust' | 'full';
+export type Shot = 'bust' | 'full' | { finds: readonly string[]; back: boolean };
 
 let studio: { renderer: THREE.WebGLRenderer; scene: THREE.Scene; camera: THREE.PerspectiveCamera } | undefined;
 function open() {
@@ -31,12 +31,23 @@ export function portrait(look: Look, gear: Wardrobe = {}, shot: Shot = 'bust'): 
     p = queue.then(async () => {
       const { renderer, scene, camera } = open(), actor = await Actor.create(look, gear);
       try {
-        scene.add(actor.root); actor.face(0.45, 1, true); actor.tick(0.4);
-        const full = shot === 'full', s = look.scale, ball = ['wolf', 'rat', 'ooze', 'imp'].includes(look.body) ? new THREE.Box3().setFromObject(actor.root).getBoundingSphere(new THREE.Sphere()) : null, y = full ? 1.2 * s + 0.08 : ball ? ball.center.y : 1.62 * s;
+        const outfit = typeof shot === 'object' ? shot : undefined;
+        if (outfit) actor.dress(outfit.finds);
+        scene.add(actor.root);
+        actor.face(outfit?.back ? -0.38 : 0.45, outfit?.back ? -1 : 1, true);
+        actor.tick(0.4, !!outfit);
+        const full = shot !== 'bust', s = look.scale;
+        const ball = !full && ['wolf', 'rat', 'ooze', 'imp'].includes(look.body)
+          ? new THREE.Box3().setFromObject(actor.root).getBoundingSphere(new THREE.Sphere()) : null;
+        const y = full ? 1.2 * s + 0.08 : ball ? ball.center.y : 1.62 * s;
         renderer.setSize(full ? 460 : 192, full ? 560 : 192, false);
-        camera.aspect = full ? 460 / 560 : 1; camera.updateProjectionMatrix();
-        camera.position.set(0, y + 0.25, full ? 7.4 : ball ? ball.radius * 2.9 : 4.1 * Math.max(0.6, s)); camera.lookAt(0, y, 0);
-        renderer.render(scene, camera);
+        camera.aspect = full ? 460 / 560 : 1;
+        camera.updateProjectionMatrix();
+        if (!outfit) {
+          camera.position.set(0, y + 0.25, full ? 7.4 : ball ? ball.radius * 2.9 : 4.1 * Math.max(0.6, s));
+          camera.lookAt(0, y, 0);
+        }
+        renderer.render(scene, outfit ? frameOutfit(actor, camera.aspect) : camera);
         return renderer.domElement.toDataURL('image/webp', 0.9);
       } finally { actor.dispose(); }
     });
@@ -45,4 +56,33 @@ export function portrait(look: Look, gear: Wardrobe = {}, shot: Shot = 'bust'): 
     done.set(id, p);
   }
   return p;
+}
+
+/** Keep the hem, hat and held weapons in frame. A hidden cape or helmet
+ * shouldn't shrink its wearer. Measure only when taking a new picture. */
+function frameOutfit(actor: Actor, aspect: number) {
+  const camera = new THREE.OrthographicCamera();
+  camera.position.set(0, 1.25, 10);
+  camera.lookAt(0, 0, 0);
+  camera.updateMatrixWorld();
+  actor.root.updateMatrixWorld(true);
+  const bounds = new THREE.Box3(), local = new THREE.Matrix4(), point = new THREE.Vector3();
+  actor.root.traverseVisible(part => {
+    if (!(part instanceof THREE.Mesh)) return;
+    local.multiplyMatrices(camera.matrixWorldInverse, part.matrixWorld);
+    // Include the pose of the skinned mesh, down to the tips of the boots.
+    const count = part.geometry.getAttribute('position').count;
+    for (let i = 0; i < count; i++) {
+      bounds.expandByPoint(part.getVertexPosition(i, point).applyMatrix4(local));
+    }
+  });
+  const size = bounds.getSize(point);
+  const height = Math.max(size.y, size.x / aspect) * 0.55;
+  const center = bounds.getCenter(point);
+  camera.left = center.x - height * aspect;
+  camera.right = center.x + height * aspect;
+  camera.top = center.y + height;
+  camera.bottom = center.y - height;
+  camera.updateProjectionMatrix();
+  return camera;
 }

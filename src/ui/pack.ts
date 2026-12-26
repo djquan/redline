@@ -7,7 +7,8 @@ import { talent } from '../rules/talents';
 import { equip, gear, quality, SLOTS, storyItems, supplies } from '../story/pack';
 import { buildOf, type World } from '../story/world';
 import { SCENES } from '../world/scenes';
-import { h, signed } from './dom';
+import { face, h, signed } from './dom';
+import { wardrobeOf } from '../render/actor';
 import { portraitOf, sheet } from './sheet';
 import { outfit } from './outfit';
 import { compare } from './replacements';
@@ -38,9 +39,9 @@ export function pack(w: World, close: () => void, save: (() => void) | null) {
       papers.set(item.icon, paper);
       entry.append(paper);
     }
-    return h('div', { class: 'souvenir' }, findArt(item.icon), entry);
+    return h('div', { class: 'souvenir', 'data-icon': item.icon }, findArt(item.icon), entry);
   }
-  let selected = builds[0]!, inventory = true;
+  let selected = builds[0]!, inventory = true, back = false;
   function draw(keepPosition = false) {
     const prior = keepPosition && body.querySelector('.pack-items');
     const scroll = prior ? prior.scrollTop : 0;
@@ -112,15 +113,27 @@ export function pack(w: World, close: () => void, save: (() => void) | null) {
     const kit = Object.entries(supplies(tale, c)).filter(([, n]) => n > 0).map(([id, n]) => info(`${CONSUMABLES[id]!.name} ×${n}`, CONSUMABLES[id]!.desc));
     const equipped = [...fixed, ...worn].map(id => {
       const stamp = stamps[id];
-      return info(BOONS[id]!.name, BOONS[id]!.text + (stamp ? ' ' + stampText(stamp) : ''));
+      const { name, text } = BOONS[id]!;
+      return souvenir({ icon: id, name, text: text + (stamp ? ' ' + stampText(stamp) : '') });
     });
     const bonuses = () => sets.map(set => h('p', { class: 'set-effect' }, h('b', {}, set.name, ' active'), ' · ', set.text));
-    const profile = h('section', { class: 'pack-profile' }, sheet(b, c),
+    const turn = h('button', { class: 'turn-outfit', onclick: () => { back = !back; pose(); } });
+    function pose() {
+      const label = back ? 'Face forward' : 'Turn around';
+      turn.setAttribute('aria-label', label + ' · ' + b.name);
+      turn.replaceChildren(face(b.look, wardrobeOf(c), { finds: [...fixed, ...worn], back }, b.name),
+        h('span', {}, label));
+    }
+    pose();
+    const profile = h('section', { class: 'pack-profile' }, sheet(b, c, turn),
       ...bonuses(),
       info('Initiative', signed(c.initiative)), ...(b.learned ?? []).map(id => info(talent(id).name, talent(id).text)),
       ...equipped, b.bio && h('p', {}, b.bio));
     const clues = storyItems(tale);
-    const keepsakes = fixed.map(id => info(BOONS[id]!.name + (b.id === w.you.id && w.has('bought-' + id) ? ' · Taxi' : '') + ' · ' + setOf(id)!.name, BOONS[id]!.text));
+    const keepsakes = fixed.map(id => souvenir({
+      icon: id, text: BOONS[id]!.text,
+      name: BOONS[id]!.name + (b.id === w.you.id && w.has('bought-' + id) ? ' · Taxi' : '') + ' · ' + setOf(id)!.name,
+    }));
     const viewsBar = h('div', { class: 'pack-views', role: 'group', 'aria-label': 'Show inventory' },
       views.map(v => h('button', { 'aria-pressed': v === view, onclick: () => {
         view = v; status.textContent = ''; draw();
@@ -187,10 +200,12 @@ export function pack(w: World, close: () => void, save: (() => void) | null) {
   return { root, refresh() {
     const tab = body.querySelector('.pack-views :focus');
     const portrait = roster.contains(document.activeElement);
+    const turning = body.querySelector('.turn-outfit:focus');
     const sheetScroll = body.querySelector('.pack-profile')?.scrollTop ?? 0;
     draw(true);
     body.querySelector<HTMLElement>('.pack-profile')!.scrollTop = sheetScroll;
     if (tab) body.querySelector<HTMLElement>('.pack-views [aria-pressed=true]')?.focus({ preventScroll: true });
+    if (turning) body.querySelector<HTMLElement>('.turn-outfit')?.focus({ preventScroll: true });
     if (portrait) roster.querySelector<HTMLElement>('[aria-pressed=true]')?.focus({ preventScroll: true });
     status.textContent = 'The host updated the party’s gear.';
   } };

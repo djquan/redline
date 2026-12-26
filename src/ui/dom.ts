@@ -21,7 +21,7 @@ export function h<K extends keyof HTMLElementTagNameMap>(tag: K, props: Props = 
 
 /** A portrait image that fills in once the studio has taken it. */
 export function face(look: Look, gear: Wardrobe = {}, shot: Shot = 'bust', alt = ''): HTMLImageElement {
-  const img = h('img', { class: `face ${shot}`, alt, draggable: false });
+  const img = h('img', { class: 'face ' + (typeof shot === 'string' ? shot : 'full'), alt, draggable: false });
   void portrait(look, gear, shot).then((url) => { img.src = url; });
   return img;
 }

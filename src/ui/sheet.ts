@@ -11,11 +11,11 @@ export const tagline = (b: Build) => `${ANCESTRIES[b.ancestry]!.name} ${CLASSES[
 export const portraitOf = (b: Build, shot: 'bust' | 'full' = 'bust') => face(b.look, shot === 'full' ? wardrobeOf(toCreature(b)) : {}, shot, b.name);
 
 /** The numbers a build produces, in the order a player looks for them. */
-export function sheet(b: Build, c = toCreature(b)): HTMLElement {
+export function sheet(b: Build, c = toCreature(b), picture: HTMLElement = portraitOf(b, 'full')): HTMLElement {
   const mods = abilityMods(b), sub = CLASSES[b.cls]!.subclasses.find((x) => x.id === b.subclass)!;
   const row = (label: string, value: string | number) => h('div', {}, h('dt', {}, label), h('dd', {}, value));
   return h('div', { class: 'sheet' },
-    portraitOf(b, 'full'),
+    picture,
     h('h2', {}, b.name || 'Unnamed'), h('p', { class: 'sub' }, `${tagline(b)}, ${sub.name}. ${BACKGROUNDS[b.background]!.name}.`),
     h('dl', { class: 'vitals' }, row('HP', c.maxHp), row('AC', c.ac), row('Speed', c.speed), row('To hit', signed(Math.max(...c.attacks.map((a) => a.bonus), c.caster?.attack ?? -Infinity)))),
     h('dl', { class: 'abilities' }, ABILITIES.map((a) => h('div', { title: ABILITY_NAMES[a] }, h('dt', {}, a), h('dd', {}, signed(mods[a]))))),

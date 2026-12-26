@@ -978,13 +978,16 @@ test.describe('the Night Window', () => {
     await reach(page, '[data-choice=investigate]');
     await page.locator('.marker', { hasText: 'Ring for service' }).tap();
     expect(await onCounter(page)).toBe(true);
+    expect(await worn(page)).not.toContain('you/minute/chest');
     await reach(page, '[data-choice=pocket]');
     await expect(page.locator('.dialogue')).toContainText('little screw');
     expect(await onCounter(page)).toBe(false);
+    expect(await worn(page)).toContain('you/minute/chest');
     await page.reload();
     await page.getByRole('button', { name: /^Continue/ }).tap();
     await expect(page.locator('.dialogue')).toContainText('little screw');
     expect(await onCounter(page)).toBe(false);
+    expect(await worn(page)).toContain('you/minute/chest');
   });
   test('find the clues, sign the claim and call M Street by touch', async ({ page }) => {
     test.setTimeout(120_000);
@@ -2186,6 +2189,7 @@ test.describe('Last Fare at the Siding', () => {
     await page.locator('.marker:visible').first().waitFor();
     await page.getByRole('button', { name: 'The story so far' }).tap();
     await expect(page.locator('body')).toContainText('first break');
+    expect(await worn(page)).toContain('you/reins/chest');
   });
 
   test('you can walk away with the original fare and no claim on the prize', async ({ page }) => {
@@ -2951,6 +2955,7 @@ test.describe('Below the Dial', () => {
     await expect.poll(async () => (await saved(page)).tale.flags).toContain('radio-line');
     const { tale: end } = await saved(page);
     expect(end.finds[end.you.id]).toContain('earpiece');
+    expect(await worn(page)).toContain('you/earpiece/head');
   });
 
   test('defend the studio from static and resume in the same room', async ({ page }) => {
@@ -3443,6 +3448,7 @@ test.describe('Bell Street', () => {
       await reach(page, '.marker:has-text("Lie down")');
       await expect(page.locator('[data-choice=sleep]')).toBeVisible();
       expect((await saved(page)).tale.finds.you).toEqual([door + '-key']);
+      expect(await worn(page)).toEqual(['you/' + door + '-key/chest']);
     });
   }
 
@@ -3849,6 +3855,61 @@ test('the Turnstile Coat replaces Maren’s cape, changes hands and restores her
   expect(await layers()).toEqual([true, true, true]);
 });
 
+test('the pack and sheet show the same keepsakes you can see on your hero after a fold', async ({ page }) => {
+  await page.setViewportSize({ width: 344, height: 570 });
+  const finds = ['minute', 'earpiece', 'reins', 'front-key'];
+  await openStory(page, 'siding-3', tale(['pip'], w => {
+    w.tale.finds.you = finds;
+    w.tale.finds.pip = ['back-stair-key'];
+  }), 7, { largeText: true, reduceMotion: true });
+  await page.locator('.open-pack').tap();
+  const pack = page.locator('.pack');
+  const drawings = (panel: string) => pack.locator(panel + ' .souvenir:has(svg.find-art)').evaluateAll(items =>
+    items.map(entry => entry.getAttribute('data-icon')));
+  await pack.getByRole('button', { name: 'Equipped', exact: true }).tap();
+  expect(await drawings('.pack-items')).toEqual(finds);
+  await expect(pack.locator('.pack-items')).toContainText('0/2 shared');
+  await page.setViewportSize({ width: 751, height: 390 });
+  await pack.getByRole('button', { name: 'Character sheet' }).tap();
+  expect(await drawings('.pack-profile')).toEqual(finds);
+  const picture = () => pack.locator('.turn-outfit img[src]').evaluate(async (img: HTMLImageElement) => {
+    await img.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = img.naturalWidth;
+    canvas.height = img.naturalHeight;
+    const ctx = canvas.getContext('2d')!;
+    ctx.drawImage(img, 0, 0);
+    const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+    let painted = 0, clipped = false;
+    for (let i = 3; i < pixels.length; i += 4) {
+      if (pixels[i]! < 128) continue;
+      const x = (i >> 2) % canvas.width, y = Math.floor((i >> 2) / canvas.width);
+      if (Math.min(x, y, canvas.width - x, canvas.height - y) <= 3) clipped = true;
+      painted++;
+    }
+    return { painted, clipped };
+  });
+  const front = await picture();
+  expect(front.clipped).toBe(false);
+  expect(front.painted).toBeGreaterThan(10000);
+  await pack.getByRole('button', { name: /^Turn around/ }).tap();
+  const reverse = await picture();
+  expect(reverse.clipped).toBe(false);
+  expect(reverse.painted).toBeGreaterThan(10000);
+  expect(reverse.painted).not.toEqual(front.painted);
+  await page.setViewportSize({ width: 344, height: 570 });
+  await pack.getByRole('button', { name: /^Face forward/ }).tap();
+  expect(await picture()).toEqual(front);
+  await pack.getByRole('button', { name: 'Pip Underlark' }).tap();
+  expect(await drawings('.pack-profile')).toEqual(['back-stair-key']);
+  await pack.getByRole('button', { name: 'Inventory', exact: true }).tap();
+  expect(await drawings('.pack-items')).toEqual(['back-stair-key']);
+  await expect(pack.locator('.pack-items')).toContainText('Out the Back');
+  expect(await pack.locator('.pack-items').evaluate(p => p.scrollWidth <= p.clientWidth + 1)).toBe(true);
+  await pack.getByRole('button', { name: 'Close' }).tap();
+  expect(await worn(page)).toEqual(['pip/back-stair-key/chest', 'you/earpiece/head', 'you/front-key/chest', 'you/minute/chest', 'you/reins/chest']);
+});
+
 test('a hero can equip, transfer and stow a find, inspect the sheet and resume with gear', async ({ page }) => {
   await page.setViewportSize({ width: 344, height: 882 });
   await openStory(page, 'thornwood', tale(['maren'], w => {
@@ -3858,7 +3919,10 @@ test('a hero can equip, transfer and stow a find, inspect the sheet and resume w
   await openPack.tap();
   const panel = page.getByRole('dialog', { name: 'Party inventory' });
   const click = (name: string) => panel.getByRole('button', { name, exact: true }).tap();
+  const outfit = () => panel.locator('.turn-outfit img[src]').getAttribute('src');
+  const plain = await outfit();
   await click('Equip Safety Vest');
+  expect(await outfit() === plain).toBe(false);
   expect(await worn(page)).toEqual(['you/vest/chest']);
   await click('Equipped');
   await expect(panel.locator('[data-find=vest]')).toBeVisible();
@@ -3870,7 +3934,9 @@ test('a hero can equip, transfer and stow a find, inspect the sheet and resume w
   await expect(panel.locator('.pack-profile')).toContainText('Safety Vest');
   await click('Maren Holt');
   await click('Inventory');
+  const captain = await outfit();
   await click('Transfer Safety Vest');
+  expect(await outfit() === captain).toBe(false);
   expect(await worn(page)).toEqual(['maren/vest/chest']);
   const buckles = () => page.evaluate(() => window.redline.stage.units.get('maren')!.actor.root.getObjectByName('eleven-buckles')!.visible);
   expect(await buckles()).toBe(false);
@@ -3882,7 +3948,9 @@ test('a hero can equip, transfer and stow a find, inspect the sheet and resume w
   await expect(panel.locator('[data-find=vest]')).toContainText('Equipped · Maren Holt');
   await click('Maren Holt');
   expect(await worn(page)).toEqual(['maren/vest/chest']);
+  const dressed = await outfit();
   await click('Stow Safety Vest');
+  expect(await outfit() === dressed).toBe(false);
   expect(await worn(page)).toEqual([]);
   expect(await buckles()).toBe(true);
   await expect(panel.locator('[data-find=vest]')).toContainText('In the pack');
@@ -7207,6 +7275,9 @@ test('use night job gear from the action bar, reload the healing bonus and keep 
     await page.reload();
     await page.getByRole('button', { name: /Back to the fight/ }).tap();
     await expect(page.locator('.whose')).toContainText('Brannoch');
+    expect(await worn(page)).toEqual([
+      'brannoch/green-laces/footl', 'brannoch/green-laces/footr', 'brannoch/mail-tube/chest', 'brannoch/quilt/chest',
+    ]);
   };
   await resume();
   await page.locator('.train-due').tap();

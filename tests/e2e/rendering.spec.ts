@@ -680,8 +680,8 @@ test('changing worn finds keeps the rig and weapons, releases geometry and clear
   expect(outcome.after).toBeLessThanOrEqual(outcome.base);
 });
 
-test('every Last Train find has a visible model and stowing it releases its buffers', async ({ page }) => {
-  const { FINDS } = await import('../../src/rules/boons');
+test('every Last Train find and story gift has a visible model and stowing it releases its buffers', async ({ page }) => {
+  const { BOONS } = await import('../../src/rules/boons');
   const { SCENES } = await import('../../src/world/scenes');
   const { PREMADES } = await import('../../src/rules/premades');
   await open(page, 7, { reduceMotion: true });
@@ -713,7 +713,7 @@ test('every Last Train find has a visible model and stowing it releases its buff
     stage.dress('fitting', []);
     await frame();
     return { missing, layers, peak, held, after: equipment(), remaining: info.memory.geometries - base, maps: info.memory.textures - textures };
-  }, { scene: SCENES.metro!, finds: FINDS, look: PREMADES[0]!.look });
+  }, { scene: SCENES.metro!, finds: Object.keys(BOONS), look: PREMADES[0]!.look });
   expect(result.missing).toEqual([]);
   expect(result.layers).toEqual([['chest', 'lowerarml', 'lowerarmr']]);
   expect(result.held).toHaveLength(2);
@@ -751,6 +751,48 @@ test('the Rush Hour scarf unfurls at speed, stays pinned and rests under reduced
   const resting = await ends();
   await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
   expect(await ends()).toEqual(resting);
+});
+
+test('the quilt uses a patch of its wearer’s shirt, lifts in motion and hangs still under the mail tube', async ({ page }) => {
+  const { SCENES } = await import('../../src/world/scenes');
+  const { PREMADES } = await import('../../src/rules/premades');
+  await open(page, 7, { pace: 1 });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  const outfit = await page.evaluate(async ({ scene, look }) => {
+    const { stage } = window.redline;
+    await stage.load(scene, 'day');
+    stage.look({ x: 9, y: 6 }, true);
+    await stage.addFigure('nurse', look, { x: 9, y: 6 }, { x: 8, y: 5 });
+    const actor = stage.units.get('nurse')!.actor;
+    const cape = actor.root.getObjectsByProperty('visible', true).find(o => /_(Cape|Cloak)$/.test(o.name))!;
+    stage.dress('nurse', ['quilt', 'dash']);
+    const cloth = actor.root.getObjectByName('patchwork') as import('three').Mesh;
+    const colors = cloth.geometry.getAttribute('color');
+    let matching = 0;
+    for (let i = 0; i < colors.count; i++) {
+      if (colors.getX(i) === 0 && colors.getY(i) === 1 && colors.getZ(i) === 0) matching++;
+    }
+    const covered = !cape.visible;
+    stage.dress('nurse', []);
+    const restored = cape.visible && !actor.root.getObjectByName('patchwork');
+    stage.dress('nurse', ['quilt', 'dash']);
+    actor.walk();
+    return { matching, covered, restored };
+  }, { scene: SCENES.metro!, look: { ...PREMADES.find(h => h.id === 'maren')!.look, cloth: '#00ff00' } });
+  expect(outfit).toMatchObject({ covered: true, restored: true });
+  expect(outfit.matching).toBeGreaterThan(0);
+  const lift = () => page.evaluate(() => window.redline.stage.units.get('nurse')!.actor.root.getObjectByName('patchwork')!.rotation.x);
+  await expect.poll(lift).toBeGreaterThan(0.19);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect.poll(lift).toBe(0);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await expect.poll(lift).toBeGreaterThan(0.19);
+  await page.evaluate(async () => {
+    const { stage } = window.redline;
+    stage.dress('nurse', ['quilt', 'mail-tube']);
+    await stage.wait(0.3);
+  });
+  expect(await lift()).toBe(0);
 });
 
 test('a diagonal cut steps into reach without moving the tile, and respects reduced motion', async ({ page }) => {

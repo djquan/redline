@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { release } from './assets';
 import { handle, safetyVest, token } from './keepsakes';
 import { swatch } from './wardrobe';
+import { bellStreetKey, dial, earpiece, halfTicket, lunchTin, mailTube, mayBell, quilt, racingBand, radio, spareCoil, thermos, wraps } from './mementos';
 import { exitMap, glare, mirror, overhead, punch, railSpike, rushHour, scratcher, turnstileCoat, turnstileCuff, umbrella, whistle } from './travel';
 
 const brass = '#ffca59', leather = '#773c2d', red = '#c42637', navy = '#21364b';
@@ -139,32 +140,39 @@ function liveWire() {
 
 const fasteners = [
   ['badge', badge], ['token', token], ['transfer', slip], ['sneer', glare], ['scratcher', scratcher], ['whistle', whistle],
+  ['half-ticket', halfTicket], ['compass', () => dial(false)], ['minute', () => dial(true)],
 ] as const;
-const baggage = [['kit', aidKit], ['lantern', lantern], ['punch', punch], ['exits', exitMap]] as const;
+const baggage = [
+  ['kit', aidKit], ['lantern', lantern], ['punch', punch], ['exits', exitMap],
+  ['radio', radio], ['thermos', thermos], ['coil', spareCoil], ['tiffin', lunchTin],
+  ['front-key', () => bellStreetKey(true)], ['back-stair-key', () => bellStreetKey(false)], ['reins', mayBell],
+] as const;
 
 /** Only worn gear is attached. It stays on the rig through weapon swaps,
  * movement, knockdowns and dialogue, without touching either hand slot. */
-export function fitFinds(root: THREE.Object3D, ids: readonly string[]) {
+export function fitFinds(root: THREE.Object3D, ids: readonly string[], shirt: string) {
   const parts: THREE.Object3D[] = [], covered: THREE.Object3D[] = [];
   const has = (id: string) => ids.includes(id);
   const scarf = has('dash') ? rushHour() : undefined;
   const wear = (id: string, piece: THREE.Group, bone = 'chest') => {
     piece.name = 'worn-' + id;
     // Pins and cuffs already fall inside the wearer's shadow.
-    if (bone !== 'chest' || !['coat', 'vest', 'umbrella', 'maul'].includes(id)) {
+    if (bone !== 'chest' || !['coat', 'vest', 'umbrella', 'maul', 'quilt', 'mail-tube'].includes(id)) {
       for (const child of piece.children) child.castShadow = false;
     }
     root.getObjectByName(bone)!.add(piece);
     parts.push(piece);
     return piece;
   };
-  if (has('coat')) {
+  if (has('coat') || has('quilt')) {
     root.traverse(part => {
       if (part.visible && /_(Cape|Cloak)$/.test(part.name)) {
         covered.push(part);
         part.visible = false;
       }
     });
+  }
+  if (has('coat')) {
     wear('coat', turnstileCoat(has('vest')));
     if (!has('overhead')) wear('coat', turnstileCuff(), 'lowerarml');
     if (!has('spark')) wear('coat', turnstileCuff(), 'lowerarmr');
@@ -184,6 +192,17 @@ export function fitFinds(root: THREE.Object3D, ids: readonly string[]) {
       wear(has('boots') ? 'boots' : 'green-laces', boot(side, has('boots'), has('green-laces')), 'foot' + suffix);
     }
     if (has('gloves')) wear('gloves', glove(side > 0), 'hand' + suffix);
+    if (has('wraps')) wear('wraps', wraps(has('gloves')), 'hand' + suffix);
+  }
+  if (has('band')) {
+    const band = wear('band', racingBand(), 'handl');
+    if (has('wraps') || has('gloves')) band.scale.set(1.24, 1, 1.24);
+  }
+  if (has('earpiece')) {
+    const receiver = wear('earpiece', earpiece(), 'head');
+    receiver.scale.setScalar(0.776);
+    receiver.position.set(0.515, 0.328, 0.064);
+    receiver.rotation.y = -0.203;
   }
   if (has('spark')) {
     const coil = wear('spark', liveWire(), 'lowerarmr');
@@ -201,6 +220,18 @@ export function fitFinds(root: THREE.Object3D, ids: readonly string[]) {
   }
   const depth = has('vest') ? 0.567 : mantle ? 0.616 : has('coat') ? 0.515 : 0.406;
   const lute = root.getObjectByName('travelling-lute')?.visible;
+  const blanket = has('quilt') ? quilt(shirt) : undefined;
+  if (blanket) {
+    wear('quilt', blanket.shoulder);
+    if (mantle || has('vest') || has('coat')) blanket.shoulder.position.z = -0.097;
+  }
+  if (has('mail-tube')) {
+    const tube = wear('mail-tube', mailTube());
+    const loaded = lute || has('quilt') || has('umbrella') || has('maul');
+    tube.position.set(lute ? -0.233 : 0, loaded ? -0.188 : -0.098, loaded ? -0.817 : -0.641);
+    tube.rotation.x = blanket ? 0.244 : 0.127;
+    tube.rotation.z = lute || has('maul') ? 0.955 : -0.978;
+  }
   if (has('umbrella')) {
     const roll = wear('umbrella', umbrella());
     roll.position.set(lute ? -0.33 : 0, lute ? 0.23 : 0.052, mantle || lute ? -0.77 : -0.657);
@@ -219,12 +250,12 @@ export function fitFinds(root: THREE.Object3D, ids: readonly string[]) {
   const pins = fasteners.filter(([id]) => has(id));
   for (const [i, [id, make]] of pins.entries()) {
     const left = i % 2 === 0 && (id !== 'whistle' || pins.length > 1);
-    const x = i === 2 && pins.length === 3 ? 0 : left ? 0.206 : -0.223;
+    const x = i >= 2 && i === pins.length - 1 && pins.length % 2 ? 0 : left ? 0.206 : -0.223;
     const pin = wear(id, make());
     if (id === 'token') pin.scale.setScalar(0.465);
     if (id === 'whistle' || pins.length > 2) pin.scale.multiplyScalar(0.86);
     const y = braids || has('dash') ? -0.09 : id === 'whistle' ? 0.004 : 0.048;
-    pin.position.set(x, i >= 2 ? -0.294 : y, braids ? 0.633 : depth + (id === 'whistle' ? 0.037 : 0));
+    pin.position.set(x, i >= 2 ? -0.294 - Math.floor((i - 2) / 2) * 0.278 : y, braids ? 0.633 : depth + (id === 'whistle' ? 0.037 : 0));
     pin.rotation.set(-0.16, x * 0.92, id === 'transfer' || id === 'scratcher' ? 0.09 : 0);
   }
   if (has('deadman')) {
@@ -239,6 +270,7 @@ export function fitFinds(root: THREE.Object3D, ids: readonly string[]) {
     book.rotation.set(-0.151, 0.435, 0.183);
   }
   // Fill the free hip first. Larger kits hang behind the belt if both sides are occupied.
+  const hip = has('vest') ? 0.456 : has('coat') ? 0.427 : 0.359;
   const belt: number[] = [];
   if (!has('deadman')) belt.push(-1);
   if (!has('shoulder')) belt.push(1);
@@ -247,7 +279,7 @@ export function fitFinds(root: THREE.Object3D, ids: readonly string[]) {
     const bag = wear(id, make());
     const side = belt[i];
     if (side) {
-      bag.position.set(side * 0.347, -0.37, depth + 0.026);
+      bag.position.set(side * 0.309, -0.356, hip);
       bag.rotation.y = side * 0.47;
     } else {
       const back = i === belt.length ? -1 : 1;
@@ -255,8 +287,14 @@ export function fitFinds(root: THREE.Object3D, ids: readonly string[]) {
       bag.rotation.y = Math.PI - back * 0.46;
     }
   }
+  // Over-the-shoulder gear holds the blanket down while running.
+  const free = blanket && !lute && !has('umbrella') && !has('maul') && !has('mail-tube');
+  const flutter = free && scarf ? (dt: number, moving: boolean, reduced: boolean) => {
+    scarf.flutter(dt, moving, reduced);
+    blanket.flutter(dt, moving, reduced);
+  } : free ? blanket.flutter : scarf?.flutter;
   return {
-    flutter: scarf?.flutter,
+    flutter,
     dispose() {
       for (const part of parts) { part.removeFromParent(); release(part); }
       for (const base of covered) base.visible = true;

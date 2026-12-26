@@ -135,7 +135,7 @@ export class Actor {
     if (!this.mixer || key === this.worn) return;
     this.finds?.dispose();
     this.worn = key;
-    this.finds = key ? fitFinds(this.root, ids) : undefined;
+    this.finds = key ? fitFinds(this.root, ids, this.look.cloth) : undefined;
   }
 
   async equip(gear: Wardrobe) {

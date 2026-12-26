@@ -16,23 +16,27 @@ export function handle() {
 /** Fluorescent cloth over mail. The shoulder and waist stripes wrap round the back. */
 export function safetyVest() {
   const { panel, round, finish } = swatch('safety-vest');
-  const yellow = '#f8ec17', orange = '#ff7619', silver = '#fffde6';
-  round(yellow, 0.51, 0.49, 0.65, 0, -0.05, 0);
+  const yellow = '#e4e631', orange = '#fb6628', silver = '#fffde6', binding = '#273749';
+  round(yellow, 0.474, 0.507, 0.548, 0, -0.066, 0);
+  round(binding, 0.478, 0.473, 0.047, 0, 0.185, 0);
+  round(binding, 0.507, 0.515, 0.047, 0, -0.331, 0);
   for (const d of [-1, 1]) {
-    const x = d * 0.294;
-    panel(yellow, 0.29, 0.19, 0.76, x, 0.24, 0);
-    panel(orange, 0.18, 0.2, 0.78, x, 0.244, 0);
-    panel(silver, 0.089, 0.21, 0.79, x, 0.25, 0);
-    for (const z of [-0.4, 0.4]) {
-      panel(yellow, 0.31, 0.61, 0.12, x, -0.013, z).rotation.y = Math.sign(z) * d * 0.51;
-      panel(orange, 0.182, 0.605, 0.07, x, -0.009, z * 1.16).rotation.y = Math.sign(z) * d * 0.51;
-      panel(silver, 0.084, 0.61, 0.055, x, -0.008, z * 1.2).rotation.y = Math.sign(z) * d * 0.51;
+    const x = d * 0.25;
+    panel(yellow, 0.214, 0.108, 0.718, x, 0.21, 0, -d * 0.122);
+    panel(orange, 0.132, 0.103, 0.761, x, 0.227, 0, -d * 0.122);
+    panel(silver, 0.057, 0.107, 0.814, x, 0.233, 0, -d * 0.122);
+    for (const z of [-1, 1]) {
+      panel(yellow, 0.225, 0.437, 0.076, x, 0.022, z * 0.377).rotation.y = z * d * 0.545;
+      panel(orange, 0.143, 0.46, 0.062, x, 0.026, z * 0.426).rotation.y = z * d * 0.545;
+      panel(silver, 0.06, 0.464, 0.039, x, 0.026, z * 0.448).rotation.y = z * d * 0.545;
     }
   }
-  round(orange, 0.57, 0.57, 0.164, 0, -0.227, 0);
-  round(silver, 0.577, 0.577, 0.069, 0, -0.227, 0);
-  panel('#353645', 0.054, 0.63, 0.038, 0, -0.062, 0.51);
-  panel('#b42837', 0.19, 0.112, 0.051, 0.2, -0.061, 0.56);
+  round(orange, 0.509, 0.518, 0.132, 0, -0.217, 0);
+  round(silver, 0.518, 0.524, 0.049, 0, -0.217, 0);
+  panel(binding, 0.044, 0.558, 0.044, 0, -0.065, 0.516);
+  panel('#ffc659', 0.064, 0.107, 0.052, 0, 0.117, 0.539);
+  panel(binding, 0.199, 0.143, 0.071, 0.169, -0.036, 0.484).rotation.y = 0.37;
+  for (const z of [0.18, 1.751]) panel('#ff5651', 0.106, 0.039, 0.027, 0.17, -0.032, 0.528, z).rotation.y = 0.37;
   return finish();
 }
 
