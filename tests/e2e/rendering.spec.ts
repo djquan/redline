@@ -962,6 +962,83 @@ test('a sweep leads with the boot, a grapple with the free hand and a shove with
   for (const p of poses.slice(1)) expect(p.hand).toBeLessThan(0.63);
 });
 
+test('a guard steps to the near shoulder, takes the blow and returns to the same raised stance', async ({ page }) => {
+  const { SCENES } = await import('../../src/world/scenes');
+  await open(page, 7, { pace: 1 });
+  for (const reduced of [false, true]) {
+    await page.emulateMedia({ reducedMotion: reduced ? 'reduce' : 'no-preference' });
+    const result = await page.evaluate(async scene => {
+      const { stage, heroes } = window.redline;
+      await stage.load(scene, 'night');
+      const captain = heroes.find(c => c.id === 'maren')!;
+      const guard = (await stage.addUnit({ ...captain, pos: { x: 3, y: 7 } }))!.actor;
+      const ally = (await stage.addUnit({ ...captain, id: 'friend', pos: { x: 4, y: 7 } }))!.actor;
+      await stage.addUnit({ ...captain, id: 'threat', pos: { x: 5, y: 7 } });
+      const start = guard.root.position.clone(), body = guard.root.getObjectByName('actor-body')!;
+      guard.face(ally.root.position.x, ally.root.position.z, true);
+      await stage.wait(0.33);
+      const down = guard.blockPoint(false);
+      guard.defend(true, false, ally);
+      await stage.wait(0.36);
+      const raised = guard.blockPoint(false);
+      await stage.intercept('maren', 'friend', 'threat', false);
+      const chip = stage.effects.root.getObjectByName('shield-impact')!;
+      const atGrip = chip.position.distanceTo(guard.blockPoint(false));
+      const step = body.position.length(), fixed = guard.root.position.equals(start), scale = chip.scale.x;
+      guard.defend(true, false);
+      await stage.wait(0.09);
+      const spread = chip.scale.x - scale;
+      await stage.wait(0.68);
+      const returned = guard.blockPoint(false).distanceTo(raised);
+      const clear = !guard.root.getObjectByName('guard-link') && !chip.parent && body.position.length() === 0;
+      guard.defend(false, true);
+      await stage.wait(0.46);
+      const lowered = guard.blockPoint(false).distanceTo(down);
+      const ward = guard.root.getObjectByName('glass-ward')!;
+      await stage.intercept('maren', 'maren', 'threat', true);
+      const glass = stage.effects.root.getObjectByName('shield-impact')!;
+      const contact = glass.position.distanceTo(ward.getWorldPosition(start.clone()));
+      stage.tactical(false);
+      await stage.wait(0.42);
+      return { atGrip, step, fixed, spread, returned, clear, lowered, up: down.distanceTo(raised), contact, spent: !ward.parent && !glass.parent };
+    }, SCENES.metro!);
+    expect(result).toMatchObject({ fixed: true, clear: true, spent: true });
+    expect(result.atGrip).toBeLessThan(0.01);
+    expect(result.contact).toBeLessThan(0.01);
+    expect(result.up).toBeGreaterThan(0.32);
+    expect(result.returned).toBeLessThan(0.12);
+    expect(result.lowered).toBeLessThan(0.12);
+    if (reduced) expect(result).toMatchObject({ step: 0, spread: 0 });
+    else {
+      expect(result.step).toBeGreaterThan(1);
+      expect(result.spread).toBeGreaterThan(0.1);
+    }
+  }
+});
+
+test('wear travels with the shield through a swap, with no cracks on another copy', async ({ page }) => {
+  const { SCENES } = await import('../../src/world/scenes');
+  await open(page);
+  const result = await page.evaluate(async scene => {
+    const { stage, heroes } = window.redline;
+    await stage.load(scene, 'night');
+    const captain = heroes.find(c => c.id === 'maren')!;
+    const other = (await stage.addUnit({ ...captain, id: 'friend', pos: { x: 4, y: 7 } }))!.actor;
+    const marks = [];
+    for (const [hp, mark] of [[19, 'dented'], [10, 'broken'], [0, 'shattered']] as const) {
+      const { actor } = (await stage.addUnit({ ...captain, shield: { ...captain.shield!, hp }, pos: { x: 3, y: 7 } }))!;
+      const name = mark + '-shield', hand = actor.grip('off')!, damaged = hand.getObjectByName(name);
+      const isolated = !!damaged && !other.root.getObjectByName(name);
+      await actor.equip({ main: 'bow' });
+      const gone = !hand.getObjectByName(name);
+      await actor.equip({ main: 'sword', shield: 'steel-shield' });
+      marks.push(isolated && gone && !hand.getObjectByName(name) && hand.children.some(o => o.userData.gear && o.visible));
+    }
+    return marks;
+  }, SCENES.metro!);
+  expect(result).toEqual([true, true, true]);
+});
+
 test('projectiles match the weapon and release the temporary shot and launcher', async ({ page }) => {
   const { SCENES } = await import('../../src/world/scenes');
   const { PREMADES } = await import('../../src/rules/premades');

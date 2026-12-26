@@ -54,7 +54,11 @@ export function conditionsOf(c: Creature): { label: string; about: string; good:
     out.push({ label, about: id ? CONDITIONS[id as Condition] : (e.about ?? SPELLS[e.id]?.desc ?? (e.mods ?? []).map((m) => `${signed(m.value)} ${[m.stat].flat().join(', ')}`).join('; ')), good: !!e.good });
   }
   for (const [type, dice] of Object.entries(c.persistent)) out.push({ label: `${dice} ${type}`, about: 'Persistent damage at the end of each turn. A DC 15 flat check ends it.', good: false });
-  if (c.shield?.raised) out.push({ label: 'shield up', about: `+${c.shield.ac} AC`, good: true });
+  if (c.shield) {
+    const { ac, hp, maxHp, raised } = c.shield;
+    if (hp * 2 <= maxHp) out.push({ label: hp ? 'broken shield' : 'shattered shield', about: `${hp}/${maxHp} HP. Cannot raise or block.`, good: false });
+    else if (raised) out.push({ label: 'shield up', about: `+${ac} AC · ${hp}/${maxHp} HP`, good: true });
+  }
   return out.sort((a, b) => +a.good - +b.good);
 }
 

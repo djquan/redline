@@ -17,11 +17,14 @@ import { academicStole, apron, driverJacket, mailCap, oilskin, postCoat, radioVe
 import { pocketWatch, stationCoat } from './uniform';
 import { fitFinds } from './worn';
 import { buildGear } from './gear';
+import { glassWard, guardLink, scar, type Wear } from './shields';
 
-export interface Wardrobe { main?: string; off?: string; shield?: string }
+export interface Wardrobe { main?: string; off?: string; shield?: string; wear?: Wear }
 export const wardrobeOf = (c: Pick<Creature, 'attacks' | 'shield'>): Wardrobe => {
   const main = c.attacks.find((a) => a.hand === 'main' && a.model)?.model, off = c.attacks.find((a) => a.hand === 'off' && a.model)?.model;
-  return { ...(main ? { main } : {}), ...(off ? { off } : {}), ...(c.shield ? { shield: c.shield.id } : {}) };
+  const s = c.shield;
+  const wear: Wear | undefined = !s || s.hp === s.maxHp ? undefined : s.hp === 0 ? 'shattered' : s.hp * 2 <= s.maxHp ? 'broken' : 'dented';
+  return { ...(wear && { wear }), ...(main ? { main } : {}), ...(off ? { off } : {}), ...(c.shield ? { shield: c.shield.id } : {}) };
 };
 
 const TWO_HANDED = ['greatsword', 'greataxe', 'maul', 'glaive', 'staff'];
@@ -75,6 +78,9 @@ export class Actor {
   private finds?: ReturnType<typeof fitFinds>;
   private heading = 0;
   private fallen = false;
+  private guarding = false;
+  private link?: THREE.Group;
+  private ward?: THREE.Group;
   private seated?: THREE.Group;
   private watch?: THREE.Group;
   private strumming?: THREE.Object3D;
@@ -146,11 +152,16 @@ export class Actor {
 
   async equip(gear: Wardrobe) {
     if (!this.mixer) return;
-    const same = (['main', 'off', 'shield'] as const).every((k) => gear[k] === this.held[k]);
+    const same = (['main', 'off', 'shield', 'wear'] as const).every((k) => gear[k] === this.held[k]);
     if (same && Object.keys(this.held).length) return;
     this.held = gear;
     const bow = gear.main === 'bow';
     const [r, l] = await Promise.all([gear.main && !bow ? buildGear(gear.main) : null, bow ? buildGear('bow') : gear.off ? buildGear(gear.off) : gear.shield ? buildGear(gear.shield) : null]);
+    if (l && gear.shield && !gear.off && !bow) {
+      if (gear.wear) scar(l, gear.wear, gear.shield === 'steel-shield');
+      // Seat the strap in the fist, with the boss clear of the forearm.
+      l.position.z = gear.wear === 'shattered' ? 0.09 : 0.196;
+    }
     for (const [hand, thing] of [[this.hands.r, r], [this.hands.l, l]] as const) {
       hand?.children.filter((c) => c.userData.gear).forEach((c) => { release(c, true); hand.remove(c); });
       if (thing && hand) { thing.userData.gear = true; hand.add(thing); }
@@ -234,7 +245,7 @@ export class Actor {
     return clip.duration / speed;
   }
 
-  rest() { this.fallen = false; this.setMood('idle'); this.start(this.low ? 'Lie_Idle' : TWO_HANDED.includes(this.held.main ?? '') ? '2H_Melee_Idle' : 'Idle', false, 0.2); }
+  rest() { this.fallen = false; this.setMood('idle'); this.start(this.low ? 'Lie_Idle' : this.guarding ? 'Blocking' : TWO_HANDED.includes(this.held.main ?? '') ? '2H_Melee_Idle' : 'Idle', false, 0.2); }
   /** Knocked down but not out. They stay there between clips until they stand. */
   lie(low: boolean) { if (this.low === low || this.beast) return; this.low = low; if (this.restAt === Infinity && !this.fallen) this.rest(); }
   /** Keep the breathing and weight shifts of a shared animation. Only
@@ -464,7 +475,52 @@ export class Actor {
     this.start('Walking_A', true, 0.055, duration / 0.28);
     this.restAt = this.time + 0.28;
   }
-  guard() { this.start('Blocking', false, 0.15); }
+  /** The idle pose is derived from live defenses. Moving or striking may
+   * interrupt it without spending a reaction or lowering a raised shield. */
+  defend(raised: boolean, spell: boolean, ally?: Actor) {
+    const ready = raised || !!ally;
+    if (this.guarding !== ready) {
+      this.guarding = ready;
+      if (this.mood === 'idle' && !this.fallen && this.restAt === Infinity) this.rest();
+    }
+    if (ally) {
+      if (!this.link) this.root.add(this.link = guardLink());
+      const delta = this.link.position.subVectors(ally.root.position, this.root.position).multiplyScalar(0.5).setY(0.09);
+      this.link.rotation.y = Math.atan2(delta.x, delta.z);
+      this.link.scale.z = Math.hypot(delta.x, delta.z);
+    } else if (this.link) {
+      this.link.removeFromParent(); release(this.link); this.link = undefined;
+    }
+    if (spell && !this.ward) this.spin.add(this.ward = glassWard());
+    if (!spell && this.ward) {
+      this.ward.removeFromParent(); release(this.ward); this.ward = undefined;
+    }
+  }
+
+  intercept(ally: Actor, attacker: THREE.Vector3 | undefined, still: boolean) {
+    if (still || this.fallen || this.low) return 0;
+    const hit = 0.16;
+    this.setMood('idle');
+    this.start(shieldDrive, true, 0.055, 0.26 / hit);
+    const stride = ally.root.position.clone().sub(this.root.position);
+    if (attacker && ally !== this) {
+      // Meet the line of attack beside the ally, without stepping through them.
+      const forward = attacker.clone().sub(ally.root.position).setY(0).normalize();
+      const side = new THREE.Vector3(forward.z, 0, -forward.x);
+      const crossing = side.dot(stride);
+      if (crossing > 0 || (Math.abs(crossing) < 0.01 && side.x + side.z < 0)) side.negate();
+      stride.addScaledVector(forward, -0.4).addScaledVector(side, 0.97).clampLength(0, 1.95);
+      this.heading = Math.atan2(forward.x, forward.z);
+    } else stride.multiplyScalar(0.56);
+    this.lunge = { stride, hit, end: 0.38 };
+    this.restAt = this.time + 0.38;
+    return hit;
+  }
+
+  blockPoint(magic: boolean) {
+    const face = magic ? this.ward : this.hands.l?.children.find(o => o.userData.gear);
+    return face?.getWorldPosition(new THREE.Vector3()) ?? this.root.position.clone().setY(this.height / 2);
+  }
 
   /** Take the blade out of the attacker's face before the blow. On a
    * miss, the defender is already clear when the weapon gets there. */

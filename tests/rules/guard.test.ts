@@ -74,3 +74,24 @@ test('an ally who blocks for themselves never spends a second shield on the same
   expect(asks).toMatchObject([{ id: dwarf.id, name: 'Shield Block' }]);
   expect(fighter.reaction).toBe(true);
 });
+
+test('interception identifies both riders and reports no more than the incoming damage', () => {
+  const { fighter, ally, guard, hit, orc } = escort();
+  guard();
+  expect(hit(false).events.some(ev => ev.t === 'block')).toBe(false);
+  expect(hit(true, 2).events.filter(ev => ev.t === 'block')).toEqual([
+    { t: 'block', id: fighter.id, target: ally.id, source: orc.id, amount: 2 },
+  ]);
+});
+
+test('a spent Shield spell tells the same story in the log and at the point of impact', () => {
+  const mage = hero('ilyrene'), orc = foe('orc-scrapper');
+  const e = arena([[mage, 3, 2], [orc, 4, 2]]);
+  act(e, mage, 'cast:shield:0');
+  const { events } = drive(e.harm(mage, [{ type: 'fire', amount: 3 }], orc, { magical: true }));
+  expect(events.filter(ev => ev.t === 'block')).toEqual([
+    { t: 'block', id: mage.id, target: mage.id, source: orc.id, amount: 3, magic: true },
+  ]);
+  expect(events.some(ev => ev.t === 'log' && ev.text.includes('absorbs 3'))).toBe(true);
+  expect(mage.hp).toBe(mage.maxHp);
+});

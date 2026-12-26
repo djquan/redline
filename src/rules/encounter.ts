@@ -25,6 +25,7 @@ export type GameEvent =
   | { t: 'maneuver'; move: Maneuver; id: string; target: string; degree: Degree }
   | { t: 'swing'; id: string; target: string; attack: Attack; degree: Degree; crossfire?: number; /** Swung by somebody already falling. */ parting?: boolean }
   | { t: 'dodge'; id: string }
+  | { t: 'block'; id: string; target: string; amount: number; source?: string; magic?: true }
   | { t: 'hurt'; source?: string; cause?: Cause; id: string; amount: number; /** Without the part that landed on somebody with nothing left to lose. */ dealt: number; type: DamageType; crit: boolean }
   | { t: 'healed'; source?: string; id: string; amount: number }
   | { t: 'cast'; id: string; spell: string; targets: string[]; cells: Pt[]; point?: Pt }
@@ -395,13 +396,13 @@ export class Encounter {
     return { total, main, notes, types: [...byType.keys()] };
   }
 
-  private *block(bearer: Creature, damage: number): Flow<number> {
+  private *block(bearer: Creature, damage: number, target: Creature, source: Creature | undefined): Flow<number> {
     const shield = bearer.shield!, blocked = Math.min(shield.hardness, damage), left = damage - blocked;
     this.spendReaction(bearer);
     shield.hp = Math.max(0, shield.hp - left);
     const broken = shield.hp * 2 <= shield.maxHp;
     if (broken) shield.raised = false;
-    yield { event: { t: 'pose', id: bearer.id, pose: 'block' } };
+    yield { event: { t: 'block', id: bearer.id, target: target.id, amount: blocked, ...(source && { source: source.id }) } };
     yield this.log(`${bearer.name} blocks ${blocked} with the ${shield.name.toLowerCase()}${shield.hp === 0 ? ', which shatters' : broken ? ', which breaks' : ''}`, 'good');
     return left;
   }
@@ -416,13 +417,15 @@ export class Encounter {
       const magic = target.effects.find((e) => e.id === 'shield-spell');
       if (o.strike && physical && has(target, 'shield-block') && shield?.raised && shield.hp > 0 &&
         (yield* this.ask(target, 'Shield Block', `${total} damage incoming. Block ${Math.min(total, shield.hardness)} with your ${shield.name}? (${shield.hp} HP left on it)`))) {
-        total = yield* this.block(target, total);
+        total = yield* this.block(target, total, target, source);
       } else if (magic && ((o.strike && physical) || o.magical) && (yield* this.ask(target, 'Shield Block', `${total} damage incoming. Spend your Shield spell to block ${Math.min(5, total)}?`))) {
         this.spendReaction(target);
         this.drop(target, 'shield-spell');
         target.used.add('shield-spell');
-        total = Math.max(0, total - 5);
-        yield this.log(`${target.name}’s Shield spell absorbs 5`, 'good');
+        const blocked = Math.min(5, total);
+        total -= blocked;
+        yield { event: { t: 'block', id: target.id, target: target.id, amount: blocked, magic: true, ...(source && { source: source.id }) } };
+        yield this.log(`${target.name}’s Shield spell absorbs ${blocked}`, 'good');
       }
     }
     // A strike gets one block. The target has first refusal, then any adjacent guards in party order.
@@ -433,7 +436,7 @@ export class Encounter {
         if (!this.canReact(guard) || !this.inReach(guard, target, 5)) continue;
         const stopped = Math.min(total, shield.hardness);
         if (yield* this.ask(guard, 'Guard Ally', `Block ${stopped} of ${total} damage to ${target.name}? Your ${shield.name} takes ${total - stopped} damage (${shield.hp} HP left).`)) {
-          total = yield* this.block(guard, total);
+          total = yield* this.block(guard, total, target, source);
           break;
         }
       }

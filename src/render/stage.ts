@@ -4,6 +4,7 @@ import { brassPress } from './press';
 import type { Attack, Creature } from '../rules/creature';
 import type { Maneuver } from '../rules/encounter';
 import type { Degree } from '../rules/core';
+import { impact } from './shields';
 import { readyShot } from './stunts';
 import { CAMERA_OFFSET, PITCH } from './projection';
 import { liveCables } from './cables';
@@ -436,7 +437,10 @@ export class Stage {
   /** The grid and health bars belong to fights. */
   tactical(on: boolean) {
     if (this.grid) this.grid.visible = on;
-    if (!on) this.track.visible = false;
+    if (!on) {
+      this.track.visible = false;
+      for (const unit of this.units.values()) unit.actor.defend(false, false);
+    }
     this.overlay.classList.toggle('calm', !on);
   }
 
@@ -1039,6 +1043,21 @@ export class Stage {
   showRing(id: string) { const u = this.units.get(id); if (u) { u.ring.visible = true; } }
   middle(id: string): THREE.Vector3 { const u = this.units.get(id); return u ? u.actor.root.position.clone().setY(u.actor.height * 0.55) : new THREE.Vector3(); }
   place(id: string, p: Pt) { const u = this.units.get(id); if (u) u.actor.root.position.copy(cellCenter(p, 0, u.space)); }
+
+  async intercept(id: string, target: string, source: string | undefined, magic: boolean) {
+    const bearer = this.units.get(id)?.actor, ally = this.units.get(target)?.actor;
+    if (!bearer || !ally) return;
+    const attacker = source ? this.units.get(source)?.actor.root.position : undefined;
+    if (attacker) bearer.face(attacker.x, attacker.z, this.reduced);
+    if (!magic) {
+      const hit = bearer.intercept(ally, attacker, this.reduced);
+      if (hit) await this.wait(hit);
+    }
+    const { burst, move } = impact(magic, this.reduced);
+    burst.position.copy(bearer.blockPoint(magic));
+    burst.quaternion.copy(this.camera.quaternion);
+    this.effects.track(burst, 0.34, move);
+  }
 
   async maneuver(id: string, target: string, move: Maneuver, degree: Degree) {
     const actor = this.units.get(id)?.actor, defender = this.units.get(target)?.actor;

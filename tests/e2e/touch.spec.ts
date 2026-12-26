@@ -1971,13 +1971,37 @@ test('the journal lists the people who would help at the doors, including the ni
   await expect(page.locator('.dialogue')).toBeVisible();
 });
 
+test('a Shield spell survives Continue, then fades at the start of the caster’s next turn', async ({ page }) => {
+  await page.setViewportSize({ width: 751, height: 390 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await open(page, 3);
+  const fight = new Timeline({
+    scene: 'metro', time: 'night', seed: 3,
+    party: [{ build: PREMADES.find(b => b.id === 'ilyrene')!, at: { x: 3, y: 7 } }],
+    foes: [{ id: 'zombie-shambler', at: { x: 19, y: 7 } }],
+  }, [{ action: 'cast:shield:0' }]);
+  expect(fight.e.get('ilyrene').effects.some(x => x.id === 'shield-spell')).toBe(true);
+  await page.evaluate(f => {
+    const k = 'redline.save.v1', s = JSON.parse(localStorage.getItem(k)!);
+    s.fights = { sandbox: f };
+    localStorage.setItem(k, JSON.stringify(s));
+  }, fight.save());
+  await page.reload();
+  await page.getByRole('button', { name: /Back to the fight/ }).tap();
+  const ward = () => page.evaluate(() => !!window.redline.stage.units.get('ilyrene')?.actor.root.getObjectByName('glass-ward'));
+  await expect.poll(ward).toBe(true);
+  await page.locator('.end').tap();
+  await expect.poll(() => page.evaluate(() => window.redline.battle?.e.round)).toBe(2);
+  await expect.poll(ward).toBe(false);
+});
+
 test('Guard Ally survives a reload, asks the shield bearer and dents the right shield', async ({ page }) => {
   await page.setViewportSize({ width: 412, height: 570 });
   await open(page, 3, { reactions: 'ask' });
   const fight = new Timeline({
     scene: 'metro', time: 'night', seed: 3,
-    party: ['maren', 'pip'].map((id, i) => ({ build: PREMADES.find(b => b.id === id)!, at: { x: 4 + i, y: 6 } })),
-    foes: [{ id: 'orc-scrapper', at: { x: 6, y: 6 } }],
+    party: ['maren', 'pip'].map((id, i) => ({ build: PREMADES.find(b => b.id === id)!, at: { x: 4 + i, y: 7 } })),
+    foes: [{ id: 'orc-scrapper', at: { x: 6, y: 7 } }],
   });
   await page.evaluate(f => {
     const k = 'redline.save.v1', s = JSON.parse(localStorage.getItem(k)!);
@@ -1996,7 +2020,10 @@ test('Guard Ally survives a reload, asks the shield bearer and dents the right s
   await page.locator('.tip .go').tap();
   const guard = page.locator('.party-rail .hero', { hasText: 'Maren' });
   await expect(guard).toHaveAccessibleName(/Guarding Pip/);
+  const shows = (name: string) => page.evaluate(key => !!window.redline.stage.units.get('maren')?.actor.root.getObjectByName(key), name);
+  expect(await shows('guard-link')).toBe(true);
   await resume();
+  await expect.poll(() => shows('guard-link')).toBe(true);
   await expect(guard).toHaveAccessibleName(/Guarding Pip/);
   await page.locator('.end').tap();
   const block = page.getByRole('button', { name: /Use Guard Ally/ });
@@ -2004,6 +2031,8 @@ test('Guard Ally survives a reload, asks the shield bearer and dents the right s
   await expect(page.getByText(/Block 5 of 6 damage to Pip/)).toBeVisible();
   await block.tap();
   await expect.poll(() => page.evaluate(() => window.redline.battle?.e.get('maren').shield?.hp)).toBe(19);
+  await expect.poll(() => shows('dented-shield')).toBe(true);
+  expect(await shows('guard-link')).toBe(false);
   await expect(guard).not.toHaveAccessibleName(/Guarding Pip/);
 });
 

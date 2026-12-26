@@ -79,6 +79,8 @@ export class Battle {
     let winner: 'party' | 'foe' | null = null;
     while (!this.abandoned) {
       const { step } = line;
+      // A shield is still visible until the instant it absorbs the blow.
+      if (!('event' in step) || step.event.t !== 'block') this.defenses();
       if ('winner' in step) { winner = step.winner; break; }
       if ('event' in step) { this.note(step.event); this.remark(step.event); await this.show(step.event); line.proceed(); this.wet(); continue; }
       this.settle(); stage.haste = 1;
@@ -165,7 +167,7 @@ export class Battle {
       stage.place(c.id, c.pos); stage.setHealth(c.id, c.hp / c.maxHp);
       if (!alive(c)) actor?.fall(); else actor?.rest();
       if (c.dead) stage.hideRing(c.id); else stage.showRing(c.id);
-      void actor?.equip(wardrobeOf(c));
+      await actor?.equip(wardrobeOf(c));
     }
     const { active } = this.e;
     if (active) { stage.setActive(active.id); hud.turn(active); }
@@ -327,10 +329,23 @@ export class Battle {
       }
       case 'fled': stage.hideRing(ev.id); return stage.flee(ev.id);
       case 'revived': { const a = actor(ev.id); this.refresh(ev.id); return stage.wait((a?.getUp() ?? 0) * 0.6); }
+      case 'block': {
+        await stage.intercept(ev.id, ev.target, ev.source, !!ev.magic);
+        this.defenses();
+        sound.play('block');
+        stage.float(ev.target, 'Blocked ' + ev.amount, 'good');
+        hud.refresh();
+        await stage.wait(0.32);
+        if (!ev.magic) await actor(ev.id)?.equip(wardrobeOf(e.get(ev.id)));
+        return;
+      }
       case 'pose': {
         if (ev.pose === 'interact' && e.signals.length) stage.showSignals(e.signals);
         const a = actor(ev.id), c = e.get(ev.id);
-        if (ev.pose === 'block') { a?.guard(); sound.play('block'); } else a?.once(ev.pose === 'throw' ? 'Throw' : ev.pose === 'interact' ? 'Interact' : 'Cheer');
+        if (ev.pose === 'block') {
+          if (!c.shield?.raised && !c.effects.some(x => x.id === 'guard-ally')) a?.once('Block_Hit');
+          sound.play('block');
+        } else a?.once(ev.pose === 'throw' ? 'Throw' : ev.pose === 'interact' ? 'Interact' : 'Cheer');
         void a?.equip(wardrobeOf(c));
         return stage.wait(0.45);
       }
@@ -342,6 +357,17 @@ export class Battle {
   private score() { this.sound.mood(this.e.winner ? 'calm' : this.e.creatures.some((c) => isHero(c) && !c.dead && c.hp <= c.maxHp / 4) ? 'danger' : this.e.pitch ? 'busk' : 'fight'); }
 
   private lit(row: number | null) { this.stage.light(row, LANE, this.e.grid.w); }
+  private defenses() {
+    const { e, stage } = this;
+    for (const c of e.creatures) {
+      const live = alive(c), shield = c.shield;
+      const ready = live && shield && shield.hp * 2 > shield.maxHp;
+      const id = ready && c.effects.find(x => x.id === 'guard-ally')?.note;
+      const ally = id && e.get(id);
+      const guard = ally && alive(ally) && e.canReact(c) && e.inReach(c, ally, 5) ? stage.units.get(ally.id)?.actor : undefined;
+      stage.units.get(c.id)?.actor.defend(!!ready && shield.raised, live && c.effects.some(x => x.id === 'shield-spell'), guard);
+    }
+  }
   private postures() { for (const c of this.e.creatures) if (alive(c)) this.stage.units.get(c.id)?.actor.lie(condition(c, 'prone') > 0); }
   private refresh(id: string) { const c = this.e.get(id); this.stage.setHealth(id, c.hp / c.maxHp); this.hud.refresh(); }
 
