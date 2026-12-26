@@ -37,6 +37,7 @@ import { atTheFord, frostPine, rockCreek } from './creek';
 import { river } from './rivers';
 import { nationalMall } from './mall';
 import { platformLights } from './station';
+import type { CampDetail } from '../world/camp';
 import { cabDetails, markTrunk, siding } from './siding';
 import { curbSeat, droppedPermit, policeCar, roofRack } from './georgetown';
 import { longbow } from './gear';
@@ -603,7 +604,18 @@ export class Stage {
     this.set.add(this.closeup.group);
   }
 
+  campDetail(item: CampDetail, visible: boolean, hero: string) {
+    this.camp?.detail(item, visible, hero);
+  }
+
   showObject(name: string, visible: boolean, lead?: string, animate = true) {
+    if (name === 'check-pockets') {
+      for (const { actor } of this.units.values()) {
+        if (visible) actor.gesture('pockets');
+        else actor.rest();
+      }
+      return;
+    }
     if (name === 'by-crate') {
       // Stage the argument around the crate without reserving a combat square
       // or moving any of the enemies placed by the encounter seed.

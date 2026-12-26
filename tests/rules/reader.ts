@@ -1,3 +1,4 @@
+import { isCampDetail } from '../../src/world/camp';
 import type { Twist } from '../../src/rules/twists';
 import { toCreature } from '../../src/rules/character';
 import { type Rng, SeededRng } from '../../src/rules/core';
@@ -88,7 +89,7 @@ export async function read(seed: number, o: { letter?: Parameters<typeof newTale
         if (item === 'maren-shield' && scene !== 'tavern') wrong('no chair here');
         if (item === 'dreg-phone' && scene !== 'ruin') wrong('no Dreg here');
         if (item === 'taxi-radio' && scene !== 'siding') wrong('no taxi here');
-        if ((item === 'siding-platform' || item === 'camp-cups' || item === 'bess-note' || item === 'spare-key') && scene !== 'siding') wrong('no camp here');
+        if ((isCampDetail(item) || item === 'check-pockets' || item === 'siding-platform' || item === 'camp-cups' || item === 'bess-note' || item === 'spare-key') && scene !== 'siding') wrong('no camp here');
         if (item === 'on-air' && scene !== 'studio') wrong('no studio here');
         if (item === 'little-crown' && scene !== 'tavern' && scene !== 'hall') wrong('no crown here');
         if ((item === 'fanfare' || item === 'guarded-bow' || item === 'curtain-call') && scene !== 'hall') wrong('no coronation here');

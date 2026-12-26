@@ -1,3 +1,4 @@
+import type { CampDetail } from '../world/camp';
 import type { Spoils } from './pack';
 import type { Fare } from '../rules/meter';
 import type { Twist } from '../rules/twists';
@@ -15,7 +16,7 @@ import type { Mate, World } from './world';
 export type StoryCue = 'bell' | 'knock' | 'watch' | 'doors' | 'answer';
 /** Cut on a later page of the next speech, keeping the whole speech one save point. */
 export interface Cut { line: number; at: Pt; wide: number; reveal?: StoryObject }
-export type StoryObject = 'kettle-patrons' | 'feed-tern' | 'watch-tally' | 'wardens-pay' | 'borrowed-purse' | 'lift-cloth' | 'hob-card' | 'card-back'
+export type StoryObject = CampDetail | 'check-pockets' | 'kettle-patrons' | 'feed-tern' | 'watch-tally' | 'wardens-pay' | 'borrowed-purse' | 'lift-cloth' | 'hob-card' | 'card-back'
   | 'loose-stone' | 'watch-whistle' | 'coyle-whistle' | 'by-crate' | 'fizzwick-surrenders' | 'fallen-fizzwick'
   | 'thornwood-spoils' | 'fare-spoils'
   | 'return-letter' | 'cart-seat' | 'tap-letter' | 'chess-letter' | 'five-legs' | 'brass-knight' | 'four-hole-button' | 'posted-letter'

@@ -1,3 +1,4 @@
+import { CAMP_DETAILS, type CampDetail } from '../world/camp';
 import { TRUNK, trunk, trunkLabel } from './bell-street';
 import { invitation, studio } from './radio';
 import { BOONS } from '../rules/boons';
@@ -75,6 +76,20 @@ async function voice(d: Director, w: World, night: number) {
   if (c.id === 'out') { w.unflag('cause'); w.did('You turned back from filling the train.'); await d.say(VOICE, 'I understand. A lot of people get off here.'); }
 }
 
+const PARTING: Record<Mate, CampDetail> = {
+  maren: 'saved-place', brannoch: 'washed-cup', grukka: 'grukka-trail', pip: 'returned-things', fizzwick: 'verse-nine', ilyrene: 'crossed-name',
+};
+const MEMORIAL: Record<Mate, CampDetail | 'check-pockets'> = {
+  maren: 'fallen-shield', brannoch: 'two-cups', grukka: 'burnt-stew', pip: 'check-pockets', fizzwick: 'silent-lute', ilyrene: 'method-page',
+};
+
+async function detail(d: Director, item: CampDetail, line: string) {
+  const { x, y, rise, wide } = CAMP_DETAILS[item];
+  // At the isometric pitch the sight line meets the floor behind a raised subject.
+  await d.look({ x: x - rise * 0.455, y: y - rise * 0.455 }, wide);
+  await d.say(null, line);
+}
+
 const LEFT: Record<Mate, string> = {
   maren: 'Maren’s gone. The shield is still here. It’s propped up in your place by the fire, so that nobody will sit in it.',
   brannoch: 'Brannoch’s gone. There’s one cup by the fire. It’s been washed.',
@@ -84,9 +99,9 @@ const LEFT: Record<Mate, string> = {
   ilyrene: 'Ilyrene’s gone. She’s left her workings, with your name crossed out of them.',
 };
 /** Whoever has had enough of you goes. */
-async function partings(d: Director, w: World) {
-  for (const m of MATES.filter((x) => w.fedUp(x))) {
-    await d.say(null, LEFT[m]);
+async function partings(d: Director, w: World, leaving: Mate[]) {
+  for (const m of leaving) {
+    await detail(d, PARTING[m], LEFT[m]);
     w.part(m, 'gone'); w.did(`${firstName(m)} left you.`);
   }
 }
@@ -97,10 +112,21 @@ const EMPTY: Record<Mate, string> = {
   fizzwick: 'It’s quiet. You’d all asked him for that, at one time or another.', ilyrene: 'Her notes are stacked under a stone. The top page says “Method,” and there’s a coffee ring on it, still wet.',
 };
 /** The others have had time to think about what they saw. */
-async function shadow(d: Director, w: World, night: number) {
-  const paid = MATES.find((m) => w.has(`paid-${m}`));
-  if (night === 1 && paid) {
-    await d.say(null, EMPTY[paid]);
+async function shadow(d: Director, w: World, night: number, paid?: Mate) {
+  if (paid) {
+    const item = MEMORIAL[paid];
+    if (item === 'check-pockets') {
+      const witness = w.mates.includes('brannoch') ? 'brannoch' : w.mates[0];
+      if (witness) {
+        const { x, y } = SPOTS[witness].at;
+        await d.look({ x, y }, 0.25);
+      } else await d.look({ x: 6.5, y: 9.5 }, 0.66);
+      await d.showObject(item, true);
+      await d.say(null, EMPTY[paid]);
+      await d.showObject(item, false);
+    } else await detail(d, item, EMPTY[paid]);
+    if (item === 'burnt-stew') await d.showObject(item, false);
+    await d.look({ x: 9.5, y: 7.5 }, 0.83);
     await chorus(d, w, { maren: 'I’ll take first watch. I’ll take all of them. I want to know where you are.', brannoch: `I said a few words for ${firstName(paid)}. I’d have liked to have had something to bury.`, pip: 'I’m sleeping over there. It isn’t personal. It’s a bit personal.', grukka: 'I’ve hidden the food. You’ll get yours. I’ll be handing it to you.', fizzwick: 'I’m not singing tonight. Don’t ask me.', ilyrene: 'I’ve been trying to work out what I’d have needed to be worth, for you to point at somebody else.' });
   }
   if (night === 2 && (w.has('street-names') || w.has('stood-aside') || w.has('street-blood'))) await chorus(d, w, w.has('street-names')
@@ -111,8 +137,12 @@ async function shadow(d: Director, w: World, night: number) {
 
 async function camp(d: Director, w: World, night: 0 | 1 | 2, title: string, late: readonly Mate[] = []) {
   await d.scene('siding', 'night', 'solo');
-  await d.crowd(campers(w).filter(({ id }) => !w.fedUp(id)));
-  if (night > 0) await d.showObject('camp-cups', true);
+  const leaving = MATES.filter(m => w.fedUp(m));
+  const paid = night === 1 ? MATES.find(m => w.has(`paid-${m}`)) : undefined;
+  await d.crowd(campers(w).filter(({ id }) => !leaving.includes(id)));
+  if (night > 0 && !leaving.includes('brannoch') && paid !== 'brannoch') await d.showObject('camp-cups', true);
+  for (const m of leaving) await d.showObject(PARTING[m], true);
+  if (paid && paid !== 'pip') await d.showObject(MEMORIAL[paid], true);
   if (night === 2) {
     await d.showObject('siding-platform', true);
     await d.departures('LAST TRAIN');
@@ -123,8 +153,9 @@ async function camp(d: Director, w: World, night: 0 | 1 | 2, title: string, late
   await d.say(null, title);
   await d.look({ x: 9.5, y: 7.5 }, 0.83);
   for (const m of late) await d.say(as(m), LATE[m]!);
-  await partings(d, w);
-  await shadow(d, w, night);
+  await partings(d, w, leaving);
+  if (leaving.length && !paid) await d.look({ x: 9.5, y: 7.5 }, 0.83);
+  await shadow(d, w, night, paid);
   if (night === 1 && w.sparks.includes('pip') && w.sparks.includes('ilyrene')) { await d.say(as('pip'), 'Can I ask you something? Did you get told you were funny, too?'); await d.say(as('ilyrene'), 'I was told I was right. At some length. I see. This is a survey.'); }
   const talked = new Set<string>();
   for (;;) {

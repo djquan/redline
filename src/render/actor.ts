@@ -216,7 +216,18 @@ export class Actor {
     this.current?.stop();
     this.current = this.mixer.clipAction(clip).play();
   }
-  gesture(action: NonNullable<Bystander['gesture']> | 'bow' | 'reach' | 'surrender') {
+  gesture(action: NonNullable<Bystander['gesture']> | 'bow' | 'reach' | 'surrender' | 'pockets') {
+    if (action === 'pockets') {
+      this.pose('Idle', {
+        'head.quaternion': new THREE.Euler(0.52, -0.13, 0.11),
+        'spine.quaternion': new THREE.Euler(0.17, 0, 0),
+        'upperarmr.quaternion': new THREE.Euler(-0.11, 0, 0.33),
+        'lowerarmr.quaternion': new THREE.Euler(0.34, 0, -0.61),
+        'upperarml.quaternion': new THREE.Euler(-0.19, 0, -0.37),
+        'lowerarml.quaternion': new THREE.Euler(0.32, 0, 0.65),
+      });
+      return;
+    }
     if (action === 'surrender') {
       this.pose('Idle', {
         'head.quaternion': new THREE.Euler(0.26, 0, 0),

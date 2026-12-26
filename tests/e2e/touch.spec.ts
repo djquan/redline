@@ -1804,6 +1804,92 @@ test('the same fire is visible on all three nights at the Siding', async ({ page
   }
 });
 
+// A prop can exist in the scene graph and still be tiny, off-screen or behind the dialogue.
+async function campShot(page: Page, name: string) {
+  await expect.poll(() => page.evaluate(key => {
+    const { stage } = window.redline;
+    const prop = stage.world.getObjectByName(key);
+    if (!prop?.visible) return false;
+    let rendered = false;
+    prop.traverseVisible(part => { if ('isMesh' in part) rendered = true; });
+    const at = prop.getWorldPosition(prop.position.clone());
+    at.y += key === 'burnt-stew' ? 2.27 : key === 'saved-place' ? 0.8 : 0.15;
+    const { x, y } = stage.project(at.clone());
+    const radius = stage.project(at.setX(at.x + 1)).x - x;
+    return rendered && radius > Math.min(innerWidth, innerHeight) * 0.089 &&
+      Math.abs(x - innerWidth / 2) < innerWidth * 0.16 && document.elementFromPoint(x, y)?.tagName === 'CANVAS';
+  }, name), { message: name }).toBe(true);
+}
+
+test('each farewell frames what that companion left by the fire, even after folding and Continue', async ({ page }) => {
+  await page.setViewportSize({ width: 751, height: 390 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const departing = [
+    ['maren', 'shield', 'saved-place'], ['brannoch', 'one cup', 'washed-cup'], ['grukka', 'tracks', 'grukka-trail'],
+    ['pip', 'cloth', 'returned-things'], ['fizzwick', 'Verse nine', 'verse-nine'], ['ilyrene', 'crossed out', 'crossed-name'],
+  ] as const;
+  await openStory(page, 'siding-2', tale(departing.map(([m]) => m), w => {
+    for (const [m] of departing) w.regard(m, -5);
+  }));
+  const talk = page.locator('.dialogue:visible');
+  for (const [m, line, item] of departing) {
+    await talk.locator('.next').tap();
+    await expect(talk).toContainText(line);
+    await campShot(page, item);
+    if (m === 'fizzwick') {
+      await page.setViewportSize({ width: 412, height: 570 });
+      await page.reload();
+      await page.getByRole('button', { name: /^Continue/ }).tap();
+      await expect(talk).toContainText(line);
+      await campShot(page, item);
+    }
+  }
+  expect(await page.evaluate(() => [...window.redline.stage.units.keys()])).toEqual(['you']);
+  await talk.locator('.next').tap();
+  await expect(page.locator('.marker:has-text("Lie down")')).toBeVisible();
+  expect(await page.evaluate(() => window.redline.stage.world.getObjectByName('camp-cups')?.visible)).toBe(false);
+});
+
+for (const [m, line, item] of [
+  ['maren', 'face down', 'fallen-shield'], ['brannoch', 'two cups', 'two-cups'], ['grukka', 'burnt', 'burnt-stew'],
+  ['ilyrene', 'coffee ring', 'method-page'], ['fizzwick', 'quiet', 'silent-lute'], ['pip', 'pockets', 'check-pockets'],
+] as const) test(`the second camp remembers the toll paid with ${m}`, async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 570 });
+  if (m !== 'grukka') await page.emulateMedia({ reducedMotion: 'reduce' });
+  await openStory(page, 'siding-2', tale(['maren', 'brannoch', 'grukka', 'pip', 'ilyrene', 'fizzwick'], w => {
+    w.bury(m); w.part(m, 'dead'); w.flag('paid-' + m); w.board(1);
+    if (m === 'grukka') w.flag('cooked-bread');
+  }));
+  const talk = page.locator('.dialogue:visible');
+  await talk.locator('.next').tap();
+  await expect(talk).toContainText(line);
+  expect(await page.evaluate(who => window.redline.stage.units.has(who), m)).toBe(false);
+  const bowed = () => page.evaluate(() => window.redline.stage.units.get('brannoch')!.actor.root.getObjectByName('head')!.rotation.x);
+  if (item === 'check-pockets') await expect.poll(bowed).toBeGreaterThan(0.44);
+  else await campShot(page, item);
+  if (m === 'brannoch') expect(await page.evaluate(() => {
+    const { world } = window.redline.stage;
+    const cups = world.getObjectByName('two-cups')!;
+    return [cups.getObjectByName('smiths-cup')?.visible, cups.getObjectByName('friends-cup')?.visible, world.getObjectByName('camp-cups')?.visible];
+  })).toEqual([true, true, false]);
+  if (m === 'ilyrene' || m === 'grukka') {
+    await page.setViewportSize({ width: 751, height: 390 });
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+    await expect(talk).toContainText(line);
+    await campShot(page, item);
+  }
+  await talk.locator('.next').tap();
+  if (item === 'check-pockets') await expect.poll(bowed).toBeLessThan(0.35);
+  if (m === 'grukka') {
+    await reach(page, '.marker:has-text("Tend the pot")');
+    expect(await page.evaluate(() => {
+      const { world } = window.redline.stage;
+      return [!!world.getObjectByName('burnt-stew')?.visible, world.getObjectByName('bread-pan')?.visible];
+    })).toEqual([false, true]);
+  }
+});
+
 test('a friend who has walked out is absent from the farewell, even after reloading', async ({ page }) => {
   await page.setViewportSize({ width: 704, height: 850 });
   await openStory(page, 'siding-2', tale(['brannoch', 'maren'], w => w.regard('maren', -5)));

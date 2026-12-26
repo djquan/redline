@@ -1,4 +1,7 @@
 import * as THREE from 'three';
+import { CAMP_DETAILS, type CampDetail } from '../world/camp';
+import { leftBehind } from './partings';
+import { steamRibbon } from './steam';
 import type { Scene } from '../world/scenes';
 import { encroachingPlatform, UNIT } from './ground';
 import { batchSolids, box, cyl, glow, mat, sign } from './solids';
@@ -173,7 +176,7 @@ function firelight() {
 export function siding(scene: Scene) {
   const group = new THREE.Group(), pines = new THREE.Group();
   pines.name = 'siding-pines';
-  const { flecks, tick } = firelight();
+  const { flecks, tick: flicker } = firelight();
   group.add(flecks, pines, campKit(scene), sidetrack());
   let paving: ReturnType<typeof encroachingPlatform> | undefined;
   function pave(visible: boolean) {
@@ -184,7 +187,23 @@ export function siding(scene: Scene) {
     }
     if (paving) paving.visible = visible;
   }
-  return { group, pines, pave, tick };
+  let smoke: ReturnType<typeof steamRibbon> | undefined;
+  function detail(item: CampDetail, visible: boolean, owner: string) {
+    const old = group.getObjectByName(item);
+    if (old) { old.visible = visible; return; }
+    if (!visible) return;
+    if (item === 'burnt-stew') {
+      const pot = supperPot(true), { x, y } = CAMP_DETAILS[item];
+      pot.position.set(x * UNIT, 0, y * UNIT);
+      smoke = steamRibbon(pot, 'black-smoke', -0.34, 2.28, 0, [0.038, 0.018, 0.023]);
+      group.add(pot);
+    } else group.add(leftBehind(item, owner));
+  }
+  function tick(time: number, still: boolean) {
+    flicker(time, still);
+    if (!still) smoke?.(time);
+  }
+  return { group, pines, pave, detail, tick };
 }
 
 function lidCard(lid: THREE.Object3D, name: string, draw: (g: CanvasRenderingContext2D) => void) {
@@ -266,10 +285,10 @@ export function bellTrunk() {
   return batchSolids(g, [wood, brass, oak, paper]);
 }
 
-function supperPot() {
+function supperPot(burnt = false) {
   const pot = new THREE.Group();
-  pot.name = 'supper-pot';
-  pot.visible = false;
+  pot.name = burnt ? 'burnt-stew' : 'supper-pot';
+  pot.visible = burnt;
   const iron = mat('#372f37'), enamel = mat('#396365'), lip = mat('#f6c785');
   for (const x of [-0.87, 0.87]) {
     const upright = box(pot, 0.08, 3.12, 0.08, x, 0, 0, iron);
@@ -284,12 +303,23 @@ function supperPot() {
   cyl(pot, 0.68, 0.36, 0.25, 0, 1.55, 0, iron);
   cyl(pot, 0.67, 0.68, 0.4, 0, 1.8, 0, enamel);
   cyl(pot, 0.69, 0.69, 0.06, 0, 2.2, 0, lip);
-  const stew = mat('#db6e28'), herb = mat('#83ad53');
+  const stew = mat(burnt ? '#221922' : '#db6e28'), herb = mat(burnt ? '#733621' : '#83ad53');
   cyl(pot, 0.62, 0.62, 0.03, 0, 2.24, 0, stew);
   for (const side of [-1, 1]) box(pot, 0.19, 0.035, 0.09, side * 0.24, 2.27, -side * 0.19, herb).rotation.y = 0.44;
 
   for (const [x, z] of [[0.32, 0.18], [-0.19, -0.33], [-0.28, 0.19]] as const) {
-    cyl(pot, 0.11, 0.17, 0.09, x, 2.25, z, lip, 8);
+    cyl(pot, 0.11, 0.17, 0.09, x, 2.25, z, burnt ? herb : lip, 8);
+  }
+  if (burnt) {
+    for (let i = 0; i < 8; i++) {
+      const a = i * Math.PI / 4;
+      cyl(pot, 0.09, 0.08, 0.11 + i % 3 * 0.019, Math.cos(a) * 0.52, 2.23, Math.sin(a) * 0.52, stew, 7);
+    }
+    box(pot, 0.084, 0.86, 0.085, 0.46, 2.12, 0.23, herb).rotation.z = -0.62;
+    for (const x of [-0.21, -0.12, 0.034]) {
+      const h = 0.24 + 0.15 * Math.cos(x * 20);
+      box(pot, 0.098, h, 0.064, x, 2.27 - h, 0.671 - x * x, stew);
+    }
   }
   return batchSolids(pot, [iron, enamel, lip, stew, herb]);
 }
