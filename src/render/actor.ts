@@ -232,25 +232,52 @@ export class Actor {
     });
   }
 
-  gesture(action: NonNullable<Bystander['gesture']> | 'bow' | 'reach' | 'surrender' | 'pockets' | 'pulse') {
-    if (action === 'pulse') {
+  gesture(action: NonNullable<Bystander['gesture']> | 'bow' | 'reach' | 'surrender' | 'write' | 'pulse' | 'pockets') {
+    if (action === 'buckle' || action === 'pocket') {
+      // Tip back the brim so the bowed face and hands both stay in view.
+      const hat = this.spin.getObjectByName('Mage_Hat');
+      if (hat?.visible) {
+        hat.position.set(0, 0.68, -0.14);
+        hat.rotation.x = -0.86;
+      }
+    }
+    if (action === 'write') {
       this.pose('Idle', {
-        'head.quaternion': new THREE.Euler(0.46, -0.15, 0),
-        'upperarmr.quaternion': new THREE.Euler(1.68, -0.09, 0.25),
-        'upperarml.quaternion': new THREE.Euler(1.63, 0.22, 0.21),
+        'head.quaternion': new THREE.Euler(0.06, 0.16, 0),
+        'upperarmr.quaternion': new THREE.Euler(1.88, 0, 0.45),
+        'lowerarmr.quaternion': new THREE.Euler(-0.08, 0, -0.12),
+      });
+      return;
+    }
+    if (action === 'inhale' || action === 'track' || action === 'wait') {
+      const tilt = action === 'inhale' ? -0.38 : action === 'track' ? 0.61 : -0.08;
+      this.pose('Idle', {
+        'head.quaternion': new THREE.Euler(tilt, action === 'track' ? 0.13 : -0.25, action === 'wait' ? 0.35 : 0),
+        'spine.quaternion': new THREE.Euler(tilt * 0.33, 0, 0),
+      });
+      return;
+    }
+    if (action === 'pulse' || action === 'buckle') {
+      const angle = action === 'pulse' ? 1.68 : 1.97;
+      this.pose('Idle', {
+        'head.quaternion': new THREE.Euler(action === 'pulse' ? 0.46 : 0.36, -0.15, 0),
+        'upperarmr.quaternion': new THREE.Euler(angle, -0.09, 0.25),
+        'upperarml.quaternion': new THREE.Euler(angle - 0.05, 0.22, 0.21),
         'lowerarmr.quaternion': new THREE.Euler(0.43, 0, -1.19),
         'lowerarml.quaternion': new THREE.Euler(0.36, 0, 0.71),
       });
       return;
     }
-    if (action === 'pockets') {
+    if (action === 'pockets' || action === 'pocket') {
       this.pose('Idle', {
-        'head.quaternion': new THREE.Euler(0.52, -0.13, 0.11),
-        'spine.quaternion': new THREE.Euler(0.17, 0, 0),
-        'upperarmr.quaternion': new THREE.Euler(-0.11, 0, 0.33),
-        'lowerarmr.quaternion': new THREE.Euler(0.34, 0, -0.61),
-        'upperarml.quaternion': new THREE.Euler(-0.19, 0, -0.37),
-        'lowerarml.quaternion': new THREE.Euler(0.32, 0, 0.65),
+        'head.quaternion': new THREE.Euler(action === 'pockets' ? 0.52 : 0.33, -0.16, 0.11),
+        'spine.quaternion': new THREE.Euler(0.12, 0, 0),
+        'upperarmr.quaternion': new THREE.Euler(2.89, 0.19, 0.70),
+        'lowerarmr.quaternion': new THREE.Euler(-0.56, 0, -0.80),
+        ...(action === 'pockets' && {
+          'upperarml.quaternion': new THREE.Euler(2.94, 0, -0.53),
+          'lowerarml.quaternion': new THREE.Euler(-0.67, 0, 0.63),
+        }),
       });
       return;
     }

@@ -437,11 +437,23 @@ const ENDS: Record<End, Chapter['play']> = {
     await d.openExit();
     await d.showObject('crowded-windows', true);
     const facing = { x: 14, y: 2 };
+    const gesture = ({ maren: 'buckle', pip: 'pocket', brannoch: 'inhale', grukka: 'track', fizzwick: 'wait', ilyrene: undefined } as const)[love];
+    const toward = love === 'grukka' || love === 'ilyrene' ? facing : love === 'fizzwick' ? { x: 16, y: 3 } : { x: 15, y: 6 };
     await d.crowd([
-      { id: w.you.id, name: w.you.name, look: w.you.look, at: { x: 14, y: 4 }, facing },
+      { id: w.you.id, name: w.you.name, look: w.you.look, at: { x: 14, y: 4 }, facing: toward, gesture },
       ...w.beside.map((m, i) => ({ id: m, ...as(m), at: { x: i ? 16 : 12, y: 5 }, facing })),
     ]);
-    await d.look({ x: 14.5, y: 4 }, 0.78);
+    if (love === 'grukka') {
+      await d.showObject('wet-trail', true);
+      await d.look({ x: 14.46, y: 5.04 }, 0.31);
+    } else if (love === 'ilyrene') {
+      await d.showObject('window-one', true);
+      if (w.you.look.headgear) await d.look({ x: 13.79, y: 2.73 }, 0.19);
+      else await d.look({ x: 13.96, y: 2.52 }, 0.15);
+    } else {
+      const tilt = 0.46 * w.you.look.scale;
+      await d.look({ x: 14.5 - tilt, y: 4.5 - tilt }, w.you.look.headgear ? 0.215 : 0.18);
+    }
     await d.say(null, {
       maren: 'On the platform you find your fingers working at a strap that isn’t there. The fourth buckle. You learned how to open it in the dark.',
       brannoch: 'You step down to the platform. For a second you can smell the coffee. In the morning you’ll set out the second cup.',
@@ -450,6 +462,8 @@ const ENDS: Record<End, Chapter['play']> = {
       fizzwick: 'You stand on the platform waiting for the rhyme. You know it’s a bad one. You want to hear it anyway.',
       ilyrene: 'The glass is misting over. With one finger you write the number one. You stand there until you can’t see it.',
     }[love]);
+    await d.showObject('watch-train', true);
+    await d.look({ x: 14.5, y: 4 }, 0.78);
     await d.showObject('train-cars', false);
     await d.say(null, 'The train goes. Your heart is beating. It’s very loud. You’ll be able to hear it, you find, for the rest of your life.');
   },

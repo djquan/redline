@@ -19,6 +19,7 @@ export type StreetShot = 'glove' | 'first-rain' | 'last-car' | 'clearing' | 'pul
 export type Cut = { line: number; at: Pt; wide: number; reveal?: StoryObject }
   | { shots: readonly (StreetShot | null)[] };
 export type StoryObject = CampDetail | 'check-pockets' | 'kettle-patrons' | 'feed-tern' | 'watch-tally' | 'wardens-pay' | 'borrowed-purse' | 'lift-cloth' | 'hob-card' | 'card-back'
+  | 'wet-trail' | 'window-one' | 'watch-train'
   | 'loose-stone' | 'watch-whistle' | 'coyle-whistle' | 'by-crate' | 'fizzwick-surrenders' | 'fallen-fizzwick'
   | 'thornwood-spoils' | 'fare-spoils' | 'tag-jingle' | 'give-paw' | 'milo-kit' | 'bench-paw' | 'milo-paw' | 'milo-portrait'
   | 'return-letter' | 'cart-seat' | 'tap-letter' | 'chess-letter' | 'five-legs' | 'brass-knight' | 'four-hole-button' | 'posted-letter'
@@ -46,7 +47,7 @@ export interface Bystander {
   lift?: number;
   holding?: Cast['holding'];
   seated?: 'curb' | 'bench' | 'reader' | 'scribe';
-  gesture?: 'halt' | 'sing' | 'listen' | 'trumpet';
+  gesture?: 'halt' | 'sing' | 'listen' | 'trumpet' | 'pocket' | 'buckle' | 'inhale' | 'wait' | 'track';
   /** Shift within the square to line up with the scenery, in tile units. */
   offset?: Pt;
 }

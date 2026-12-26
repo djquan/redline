@@ -39,6 +39,7 @@ import { braceDoors, cutPower, relieveDriver, takeSeats } from './passengers';
 import { atTheFord, frostPine, rockCreek } from './creek';
 import { river } from './rivers';
 import { nationalMall } from './mall';
+import { mistedGlass, wetTrail } from './exchange';
 import { platformLeak } from './leak';
 import { platformLights } from './station';
 import { stationSteps } from './station-steps';
@@ -148,6 +149,7 @@ export class Stage {
   private ford?: ReturnType<typeof atTheFord>;
   private river?: ReturnType<typeof river>;
   private mall?: ReturnType<typeof nationalMall>;
+  private mist?: ReturnType<typeof mistedGlass>;
   private leak?: ReturnType<typeof platformLeak>;
   private alertLights?: ReturnType<typeof platformLights>;
   private camp?: ReturnType<typeof siding>;
@@ -477,6 +479,7 @@ export class Stage {
     this.rain = undefined;
     this.ford = undefined;
     this.alertLights = undefined;
+    this.mist = undefined;
     this.leak = undefined;
     this.crossing = undefined;
     this.showSignals([]);
@@ -643,6 +646,20 @@ export class Stage {
   }
 
   showObject(name: string, visible: boolean, lead?: string, animate = true) {
+    if (name === 'wet-trail' || name === 'window-one' || name === 'watch-train') {
+      const hero = lead && this.units.get(lead)?.actor;
+      if (!hero || !visible) return;
+      if (name === 'wet-trail') this.set.add(wetTrail(hero));
+      else if (name === 'window-one') {
+        const panel = this.set.getObjectByName('train-right');
+        if (panel) this.mist = mistedGlass(panel, hero, animate);
+      } else {
+        this.mist = undefined;
+        hero.rest();
+        hero.face(hero.root.position.x, 3, !animate || this.reduced);
+      }
+      return;
+    }
     if (name === 'tag-jingle' || name === 'give-paw') {
       this.units.get('extra-biscuit')?.actor.dogCue(name, visible, animate);
       return;
@@ -1382,6 +1399,7 @@ export class Stage {
     for (const f of this.flicker) f.light.intensity = instant ? f.base : f.base * (0.93 + Math.sin(t * 7 + f.seed) * 0.04 + Math.sin(t * 17 + f.seed * 3) * 0.03);
     if (!instant) { this.steam?.(t); this.dust?.(t); }
     this.mail?.tick(t, dt, instant);
+    this.mist?.(dt, instant);
     this.leak?.tick(t, instant);
     this.patrons?.tick(dt, instant);
     this.camp?.tick(t, instant);

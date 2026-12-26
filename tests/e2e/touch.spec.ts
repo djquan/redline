@@ -5967,6 +5967,111 @@ for (const [width, height] of [SCREENS['cover, large text'], SCREENS['unfolded o
   });
 }
 
+for (const [mate, line] of [
+  ['grukka', 'wet footprints'], ['ilyrene', 'glass is misting'], ['pip', 'hand in your pocket'],
+  ['brannoch', 'smell the coffee'], ['fizzwick', 'waiting for the rhyme'],
+] as const) test(`the exchanged seat shows what remains of ${mate} before the train pulls away`, async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 570 });
+  const story = tale([mate, mate === 'pip' ? 'maren' : 'pip'], w => {
+    w.flag('cause'); w.board(18); w.heart(mate, 'together');
+  });
+  if (mate === 'ilyrene' || mate === 'pip') {
+    const rng = new SeededRng(5);
+    story.you = randomBuild('you', () => rng.next(), { cls: 'wizard', ancestry: mate === 'pip' ? 'elf' : 'goblin' });
+  }
+  await openStory(page, 'doors', story, 7, { reduceMotion: true });
+  await reach(page, '[data-choice=love]');
+  const next = page.locator('.dialogue .next');
+  await next.tap();
+  await next.tap();
+  const check = async () => {
+    await expect(page.locator('.dialogue')).toContainText(line);
+    await expect.poll(() => page.evaluate(async m => {
+      const stage = window.redline.stage, { world, renderer, units } = stage;
+      const frame = renderer.info.render.frame;
+      while (renderer.info.render.frame < frame + 2) await new Promise(requestAnimationFrame);
+      const hero = units.get('you')!.actor.root;
+      const head = hero.getObjectByName('head')!;
+      const hand = hero.getObjectByName('handslotr')!.getWorldPosition(hero.position.clone());
+      const onScreen = (point: typeof hand) => {
+        const p = stage.project(point.clone());
+        return document.elementFromPoint(p.x, p.y)?.tagName === 'CANVAS';
+      };
+      if (units.has(m) || !onScreen(head.getWorldPosition(hero.position.clone()))) return false;
+      if (m === 'pip') return hand.y < 0.78 && hand.z > hero.position.z + 0.31 && onScreen(hand)
+        && hero.getObjectByName('Mage_Hat')!.rotation.x < -0.75;
+      if (m === 'brannoch') return head.rotation.x < -0.3;
+      if (m === 'fizzwick') return head.rotation.z > 0.27;
+      // Check the actual pixels. A transparent floor can paint over the
+      // tracks, and a wide brim can hide the writing on the glass.
+      const gl = renderer.getContext(), canvas = renderer.domElement;
+      const sample = (x: number, y: number, z: number, wet: boolean) => {
+        const point = hero.position.clone().set(x, y, z);
+        if (!onScreen(point)) return false;
+        const p = stage.project(point), pixels = new Uint8Array(8 * 8 * 4);
+        gl.readPixels(p.x * canvas.width / canvas.clientWidth - 4, canvas.height - p.y * canvas.height / canvas.clientHeight - 4, 8, 8, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+        let hits = 0;
+        for (let i = 0; i < pixels.length; i += 4) {
+          const r = pixels[i]!, g = pixels[i + 1]!, b = pixels[i + 2]!;
+          if (wet ? b > r + 14 && g > r + 8 : r > 196 && g > 165 && r > b) hits++;
+        }
+        return hits > 4;
+      };
+      if (m === 'grukka') return sample(30.16, 0.022, 10.6, true) && sample(27.84, 0.022, 10.96, true);
+      const glass = world.getObjectByName('window-one')!;
+      const center = glass.getWorldPosition(hero.position.clone());
+      return glass.visible && glass.parent?.name === 'train-right' && hero.getObjectByName('Mage_Hat')?.parent?.name === 'handslotl'
+        && Math.abs(hand.x - center.x) < 0.08
+        && Math.abs(hand.z - center.z) < 0.09 && sample(center.x, 1.1, center.z, false);
+    }, mate)).toBe(true);
+  };
+  await check();
+  if (mate === 'grukka' || mate === 'ilyrene') {
+    const entries = (await saved(page)).trail.entries.length;
+    await page.setViewportSize({ width: 751, height: 390 });
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+    await check();
+    expect((await saved(page)).trail.entries).toHaveLength(entries);
+  }
+  await next.tap();
+  await expect(page.locator('.dialogue')).toContainText('heart is beating');
+  expect(await page.evaluate(() => {
+    const { world, units } = window.redline.stage;
+    return [world.getObjectByName('train-cars')?.visible, !!world.getObjectByName('wet-trail'),
+      Math.cos(units.get('you')!.actor.root.getObjectByName('actor-body')!.rotation.y) < -0.98];
+  })).toEqual([false, mate === 'grukka', true]);
+});
+
+test('the numeral mists over as the hand falls, and Continue holds the legible moment', async ({ page }) => {
+  await page.setViewportSize({ width: 704, height: 850 });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await openStory(page, 'doors', tale(['ilyrene', 'pip'], w => {
+    w.flag('cause'); w.board(18); w.heart('ilyrene', 'together');
+  }), 7, { reduceMotion: false });
+  await reach(page, '[data-choice=love]');
+  const next = page.locator('.dialogue .next');
+  await next.tap(); await next.tap();
+  await expect(page.locator('.dialogue')).toContainText('glass is misting');
+  const mark = () => page.evaluate(() => {
+    const { world, units } = window.redline.stage;
+    const hero = units.get('you')!.actor.root;
+    return [world.getObjectByName('window-one')?.visible, world.getObjectByName('condensation')?.visible,
+      hero.getObjectByName('handslotr')!.getWorldPosition(hero.position.clone()).y > 0.9];
+  });
+  await expect.poll(mark).toEqual([true, false, true]);
+  await expect.poll(mark, { timeout: 30_000 }).toEqual([false, true, false]);
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.dialogue')).toContainText('glass is misting');
+  await expect.poll(mark).toEqual([true, false, true]);
+  await next.tap();
+  await expect(page.locator('.dialogue')).toContainText('heart is beating');
+  await next.tap();
+  await expect(page.locator('.dialogue')).toContainText('The Copper Kettle');
+  expect(await page.evaluate(() => !!window.redline.stage.world.getObjectByName('window-one'))).toBe(false);
+});
+
 test('the exchanged seat leaves the hero on the platform after the train departs, even on reload', async ({ page }) => {
   await page.setViewportSize({ width: 412, height: 570 });
   await openStory(page, 'doors', tale(['maren', 'pip'], w => {
@@ -5981,6 +6086,11 @@ test('the exchanged seat leaves the hero on the platform after the train departs
   await expect(page.locator('.speaker-name')).toHaveText('Maren Holt');
   await next.tap();
   await expect(page.locator('.dialogue')).toContainText('fourth buckle');
+  await expect.poll(() => page.evaluate(() => {
+    const hero = window.redline.stage.units.get('you')!.actor.root;
+    const hand = (side: string) => hero.getObjectByName('handslot' + side)!.getWorldPosition(hero.position.clone());
+    return hand('r').distanceTo(hand('l')) < 0.2 && hand('r').y < 1;
+  })).toBe(true);
   const platform = () => page.evaluate(() => {
     const stage = window.redline.stage;
     return { train: stage.world.getObjectByName('train-cars')?.visible,
