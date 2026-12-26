@@ -27,7 +27,11 @@ const tables = { name: 'tables', configureServer: (s: Middlewares) => void s.mid
 export default defineConfig({
   plugins: [licenses, tables],
   define: { __BUILD__: JSON.stringify(Date.now().toString(36)) },
-  server: { port: 5180, strictPort: true },
+  server: {
+    port: 5180, strictPort: true,
+    // Raw asset packs, playtest captures and Wrangler history can exhaust inotify.
+    watch: { ignored: ['**/.assets-src/**', '**/.release/**', '**/.wrangler/**', '**/dist-cloud/**'] },
+  },
   preview: { port: 5181, strictPort: true },
   // Art and dialogue updates can reuse both the renderer and the rules engine.
   build: {
