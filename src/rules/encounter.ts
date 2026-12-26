@@ -20,6 +20,7 @@ export type GameEvent =
   | { t: 'round'; round: number }
   | { t: 'turn'; id: string }
   | { t: 'step'; id: string; to: Pt; kind: 'walk' | 'step' | 'forced' | 'crawl' }
+  | { t: 'exchange'; id: string; target: string }
   /** Over an edge and back. The body ends where it started. */
   | { t: 'plunge'; id: string; to: Pt; edge: Pt; flat: boolean }
   | { t: 'maneuver'; move: Maneuver; id: string; target: string; degree: Degree }
@@ -898,7 +899,7 @@ export class Encounter {
     for (const x of [a, b]) { this.releaseBy(x); this.drop(x, 'grabbed'); this.drop(x, 'cover'); }
     const was = [this.burning(a), this.burning(b)];
     [a.pos, b.pos] = [b.pos, a.pos];
-    for (const x of [a, b]) yield { event: { t: 'step', id: x.id, to: x.pos, kind: 'forced' } };
+    yield { event: { t: 'exchange', id: a.id, target: b.id } };
     yield this.log(`${a.name} and ${b.name} change places`, 'turn');
     for (const [i, x] of [a, b].entries()) if (!was[i] && alive(x) && this.burning(x)) yield* this.scorch(x);
   }

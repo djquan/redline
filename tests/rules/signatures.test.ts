@@ -65,7 +65,10 @@ describe('Change Places', () => {
   test('swaps with a friend, even one who is down, and frees whoever was held', () => {
     const p = friend('pip'), m = hero('maren'), o = foe('orc-veteran'), e = arena([[p, 5, 5], [m, 9, 5], [o, 10, 5]]);
     e.apply(m, { id: 'grabbed', name: 'Grabbed', source: o.id, condition: { id: 'grabbed', value: 1 } }); m.hp = 0; m.dying = 1;
-    act(e, p, 'signature', { creatures: [m.id] });
+    const { events } = act(e, p, 'signature', { creatures: [m.id] });
+    expect(events.filter(ev => ev.t === 'exchange' || ev.t === 'step')).toEqual([
+      { t: 'exchange', id: p.id, target: m.id },
+    ]);
     expect([p.pos, m.pos]).toEqual([{ x: 9, y: 5 }, { x: 5, y: 5 }]);
     expect(condition(m, 'grabbed')).toBe(0);
   });

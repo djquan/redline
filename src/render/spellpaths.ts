@@ -67,6 +67,28 @@ export function discharge(points: THREE.Vector3[], color: string, rng: Rng, stil
   return finish('electric-discharge');
 }
 
+/** The two coils wind in opposite directions, each on its own square. */
+export function exchangeCoil(at: THREE.Vector3, side: number, color: string) {
+  const { stroke, finish } = ribbons(color);
+  const steps = 54;
+  const line = Array.from({ length: steps + 1 }, (_, i) => {
+    const t = i / steps, angle = side * t * Math.PI * 5;
+    return new THREE.Vector3(0.94 * Math.cos(angle), 2.75 * t, 0.94 * Math.sin(angle));
+  });
+  stroke(line, 0.17);
+  const mesh = finish('exchange-coil');
+  mesh.position.copy(at).setY(0.1);
+  const tick = (t: number) => {
+    const start = Math.floor(steps * Math.max(0, 2 * t - 1));
+    const end = Math.floor(steps * Math.min(1, 2 * t));
+    const stride = mesh.geometry.index!.count / steps;
+    mesh.geometry.setDrawRange(start * stride, (end - start) * stride);
+    mesh.material.opacity = Math.sin(Math.PI * t);
+  };
+  tick(0);
+  return { mesh, tick };
+}
+
 export function ray(from: THREE.Vector3, to: THREE.Vector3, color: string, healing: boolean) {
   const { stroke, finish } = ribbons(color);
   const path = Array.from({ length: 28 }, (_, i) => from.clone().lerp(to, i / 27));

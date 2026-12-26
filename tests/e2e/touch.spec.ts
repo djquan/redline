@@ -2503,7 +2503,19 @@ test('Change Places trades squares, survives reload and cannot be spent again', 
       await action.tap();
       await page.getByRole('button', { name: 'Straphanger', exact: true }).tap();
       await expect(page.locator('.tip')).toContainText('Trade squares');
+      const exchange = page.evaluate(() => new Promise<number>(resolve => {
+        const { stage } = window.redline;
+        let closest = Infinity;
+        const track = () => {
+          const a = stage.middle('maren'), b = stage.middle('foe-0');
+          closest = Math.min(closest, a.setY(0).distanceTo(b.setY(0)));
+          if (a.x > b.x) resolve(closest);
+          else requestAnimationFrame(track);
+        };
+        track();
+      }));
       await page.locator('.tip .go').tap();
+      expect(await exchange).toBeCloseTo(6);
     }
     await expect(action).toHaveAttribute('aria-disabled', 'true');
     expect(await positions()).toEqual([b, a]);

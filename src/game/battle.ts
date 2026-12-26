@@ -260,6 +260,16 @@ export class Battle {
         if (e.get(ev.id).side === 'foe') stage.keepInView(ev.id);
         return;
       }
+      case 'exchange': {
+        const a = e.get(ev.id), b = e.get(ev.target);
+        sound.play('cast');
+        const half = stage.effects.exchange(stage.middle(a.id), stage.middle(b.id));
+        await stage.wait(half);
+        stage.place(a.id, a.pos);
+        stage.place(b.id, b.pos);
+        if (b.side === 'foe') stage.keepInView(b.id);
+        return stage.wait(half);
+      }
       case 'plunge': {
         sound.play('fall');
         await stage.drop(ev.id, ev.to, ev.edge, ev.flat);

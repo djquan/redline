@@ -6,7 +6,7 @@ import { type Element, spellField } from './spellfield';
 import { UNIT } from './ground';
 import { nightExpress } from './express';
 import { release } from './assets';
-import { discharge, missile, ray, returningWeapon } from './spellpaths';
+import { discharge, exchangeCoil, missile, ray, returningWeapon } from './spellpaths';
 import { sigil, spellFocus, type Sigil } from './sigils';
 
 type Visual = THREE.Mesh<THREE.BufferGeometry, THREE.Material> | THREE.Points<THREE.BufferGeometry, THREE.Material> | THREE.Sprite;
@@ -112,6 +112,17 @@ export class Effects {
     const still = this.reduced();
     const mesh = discharge(points, color, this.rng, still);
     this.add(mesh, life, k => { mesh.material.opacity = (still ? 0.69 : 1) * (1 - THREE.MathUtils.smoothstep(k, 0.12, 1)); });
+  }
+
+  exchange(a: THREE.Vector3, b: THREE.Vector3) {
+    const life = 0.56;
+    for (const [at, side, color] of [[a, 1, '#66e4ff'], [b, -1, '#ffc459']] as const) {
+      this.ring(at, color, 1.03, life);
+      if (this.reduced()) continue;
+      const { mesh, tick } = exchangeCoil(at, side, color);
+      this.add(mesh, life, tick);
+    }
+    return life / 2;
   }
 
   private beam(from: THREE.Vector3, to: THREE.Vector3, color: string, healing = false) {
