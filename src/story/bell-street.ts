@@ -114,9 +114,33 @@ export async function trunk(d: Director, w: World, night: number) {
 }
 
 export async function bellStreet(d: Director, w: World) {
-  if (!origin(w)) return;
+  const past = origin(w);
+  if (!past) return;
   const sign = w.has('bell-front') ? 'BEDS UPSTAIRS. The word FULL is painted on the other side. Nobody has ever turned it over.'
     : w.has('bell-back-stair') ? 'DELIVERIES AT REAR. There’s a little map on the back of every loaf wrapper showing which alley comes out by the river.'
     : 'BACK IN FIVE. Bess is at the joiner’s, asking if a trunk can be made to open from both sides.';
-  await d.say(null, `The sign on Bell Street says ${sign}`, w.has('bell-table') ? 'On Sunday mornings there’s a small, round hole in every seventh bun, just the size of a keyhole.' : w.has('bell-paid') ? 'There’s a little pile of silver at the end of the big table. Bess dusts it every morning.' : 'At closing time Bess knocks twice on the trunk. It’s how the new hands know they can go home.');
+  const end = w.tale.ending;
+  let home: string;
+  if (end === 'forward') {
+    if (past === 'partner') {
+      home = w.has('bell-front') || w.has('bell-back-stair')
+        ? 'The sign painter offers to take the other name off the shop. Bess won’t let him. “Whoever it is, I gave them the bigger half.”'
+        : 'There’s a chalk line across the floor of the bakery. Bess has forgotten who drew it. Every time she scrubs the flags she goes round it.';
+    } else if (past === 'thief') {
+      home = 'Bess catches a stranger outside trying a key in the lock. By the time you get up the nerve to turn it, she’s laid a place for you.';
+    } else {
+      home = 'Bess doesn’t know you. She asks if you need a bed. You say you’ll take the small one. She wants to know how you knew about it.';
+    }
+  } else if (!rentSettled(w)) {
+    home = 'Under the lid, a pencil reply to your question. “Yes, it’s me. Are you eating?”';
+  } else if (end === 'relieved') {
+    home = 'Every evening Bess puts a parcel in the trunk, addressed to THE DRIVER. She slices the apple so you can eat it with one hand.';
+  } else if (w.has('bell-table')) {
+    home = 'On Sunday mornings there’s a small, round hole in every seventh bun, just the size of a keyhole.';
+  } else if (w.has('bell-paid')) {
+    home = 'There are fifteen silver pieces at the end of the big table. Whenever Bess needs to borrow one she asks the trunk first.';
+  } else {
+    home = 'At closing time Bess knocks twice on the trunk. It’s how the new hands know they can go home.';
+  }
+  await d.say(null, `The sign on Bell Street says ${sign}`, home);
 }

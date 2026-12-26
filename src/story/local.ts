@@ -39,7 +39,7 @@ const BRIDGE: Stop = {
     if (maren) await d.say(as('maren'), 'No.', 'That’s the bell. That’s the first bell. We’ve got about four minutes.');
     if (bran && !knew) await d.say(as('brannoch'), 'I was at the forge. I heard it from the forge. What are we doing here, lass?');
     await d.say(null, maren ? 'There’s a captain under the gate with one hand in the air. She’s five years younger than Maren, and she has the same eleven buckles. Her shield hasn’t got a dent in it.' : 'There’s a captain under the gate with one hand in the air. You know the shield. It hasn’t got a dent in it yet. Brannoch knows it, too. You watch him know it.');
-    if (!maren) { w.flag('bridge'); w.flag('bridge-told'); await d.say(as('brannoch'), 'That’s the lass from the Kettle. I gave her my good chair.'); }
+    if (!maren) { w.flag('bridge'); w.flag('bridge-told'); await d.say(as('brannoch'), knew ? 'She told me how young she was. I didn’t take her meaning.' : 'That’s the lass from the Kettle. I gave her my good chair.'); }
     const c = await d.choose(CAPTAIN, 'You! Inside or out, I don’t care which! It’s coming down!', [
       { id: 'out', text: 'Out. Buy them a minute.' }, ...only(maren, { id: 'stand', text: 'Let Maren talk to her.', why: 'Maren' }), { id: 'watch', text: 'Stay where you are. It’s already happened.' },
     ]);
@@ -75,8 +75,8 @@ const BRIDGE: Stop = {
     await d.say(boy, 'My brother’s still. Hey. Aren’t you coming?');
     await d.say(null, 'You push. He goes under the teeth with about a second to spare.');
     w.flag('aldis');
-    await d.crowd([captain, stand(WIFE, 9, 6, { x: 5, y: 6 }),
-      { look: { ...WIFE.look, cloth: '#416c90', scale: 0.57 }, at: { x: 8, y: 7 }, facing: { x: 9, y: 6 } }]);
+    await d.crowd([captain, { ...stand(WIFE, 9, 6, { x: 5, y: 6 }), id: 'hessa' },
+      { id: 'wren', look: { ...WIFE.look, cloth: '#416c90', scale: 0.57 }, at: { x: 9, y: 5 }, facing: { x: 9, y: 6 } }]);
     await d.look({ x: 9, y: 6 }, 0.62);
     await goodbye(d, w, maren, bran, knew);
     w.did('You were on the bridge the night it shut.');
@@ -102,8 +102,10 @@ async function heard(d: Director, w: World, told: boolean) {
 
 /** Four seconds with Hessa, while she's warm. It's Maren who gives the order, if Maren is here to give it. */
 async function goodbye(d: Director, w: World, maren: boolean, bran: boolean, knew: boolean) {
-  await d.say(null, 'Then there’s a red scarf. It’s going the wrong way, toward the torches, because there’s a little girl sitting down in the middle of the road.');
+  await d.say(null, 'A flash of red wool, going the wrong way. A little girl has stopped in the middle of the bridge. Hessa goes back for her.');
+  if (maren) await d.walk('maren', [{ x: 8, y: bran ? 7 : 6 }]);
   if (bran) {
+    await d.walk('brannoch', [{ x: 8, y: 6 }]);
     await d.say({ ...as('brannoch'), to: WIFE }, 'Hess.');
     await d.say({ ...WIFE, to: as('brannoch') }, 'Bran? What are you doing out here with no coat on? You’ve gone gray. When did you go gray?');
     await d.say({ ...as('brannoch'), to: WIFE }, 'It was a long day.');
@@ -113,7 +115,8 @@ async function goodbye(d: Director, w: World, maren: boolean, bran: boolean, kne
       { id: 'cups', text: 'He still lays out two cups.' }, { id: 'town', text: 'He feeds half the town, and forgets himself.' }, ...only(love, { id: 'love', text: 'I make sure of it.', why: 'You and Brannoch', tone: 'flirt' as const }),
     ]);
     await d.say(WIFE, c.id === 'cups' ? 'Then drink the other one, you daft man, it’ll be stone cold.' : c.id === 'town' ? 'That’s him. That’s him all over. Somebody sit on him.' : 'Do you. Good. I was afraid he’d pick somebody quiet.');
-    await d.say(null, 'She’s got the girl up on her hip. She puts her free hand flat on the side of his face, and leaves it there, and it’s warm. He’ll tell you that afterwards, more than once. It was warm.');
+    await d.say(null, 'The girl has hold of her scarf. Hessa puts a hand flat against Brannoch’s cheek. Afterwards, when he tells you about it, he keeps coming back to how warm it was.');
+    if (c.id === 'cups') w.flag('hessa-cups');
     w.flag('hessa-met'); w.regard('brannoch', 3);
   } else {
     await d.say(WIFE, 'You’re her. You’re the one on the gate.');
@@ -185,11 +188,14 @@ const CORONATION: Stop = {
       await d.say(null, 'He goes. He’s the best thief in two worlds, and he walks right up the middle of the carpet, like a man delivering a letter.');
       await d.say(BARD, 'Pip! You got OLD! You’re meant to be up in the GALLERY!');
       await d.say(as('pip'), 'I’m going to leave, in about a minute. I won’t say goodbye. It isn’t that you were bad. You were so good that I couldn’t stand it. I’d never wanted to stay anywhere before.');
-      await d.say(BARD, 'Is that ALL? I’ll think I did something!');
+      await d.say(BARD, 'Well, hurry up and say it, then. I’ve only got four bars.');
+      await d.say({ ...as('pip'), to: BARD }, 'Goodbye, Fizz.');
+      await d.say(BARD, 'Goodbye, Pip. You can stay for the last bit, though, can’t you?');
       if (fizz) await d.say(as('fizzwick'), 'I had a fever, after. In the cell. I thought I’d made that up, to be nice to myself.');
       w.flag('pip-and-fizz'); w.regard('pip', 3); w.regard('fizzwick', 3); w.did('Pip said goodbye to Fizzwick, four years late.');
     }
     if (c.id === 'clap') {
+      w.flag('hall-applause');
       await d.look({ x: 12, y: 6 }, 0.85);
       await d.say(null, 'You stay for all of it. At the end there’s that half a second when nobody’s sure. You start the clapping.');
       if (fizz) await d.say(as('fizzwick'), 'There WAS somebody! I always said so! Somebody started it, from the back, before the duchess did. You can live on that for eight months. I did.');
@@ -221,13 +227,15 @@ const CREEK: Stop = {
     await d.meet(PACK);
     await d.look({ x: 10, y: 7 }, 1.15);
     await d.say(null, 'Water, and trees. On this side there’s a park bench, and a sign about dogs. On the other side there isn’t anything that anybody built.');
-    await d.say(who, 'Two rivers. It’s not where I’m from. It’s what I did.');
-    await d.say(who, 'It was a hungry winter. The old man said there were too many of us, and he’d worked out how many too many, and he had a list. My sister was on it, for her leg. She ran. They sent the best there was. So I went.', 'Four days. I got this far. I sat on that rock with my back to the water, and I went home, and told them that the river had her. I never looked. So it wouldn’t be a lie.');
+    await d.say(who, 'Two-Rivers. They gave me that name for following a trail across two rivers in winter.');
+    await d.say(who, 'We were hungry. The old man worked out how many mouths we could feed. Made a list of the rest. My sister Vreka was on it, for her leg. She ran. They sent the best there was. So I went.',
+      'Four days I followed her. Got here. Sat on that rock with my back to the water. Went home and told them I’d swum across and lost her at the second river.',
+      'There’s only the one.');
     await d.say(null, 'On the far bank there’s somebody sitting against a tree, with one leg out straight and a knife in each hand. She’s watching the tree line. There are a lot of eyes in the tree line.');
     const c = await d.choose(who, 'There. I could still not look.', [{ id: 'ask', text: 'What do you want to do?' }, { id: 'go', text: 'Look, Grukka. Then get your feet wet.' }, { id: 'leave', text: 'Then don’t. Some things are better not known.' }]);
     if (c.id === 'leave') {
-      w.regard('grukka', -1); w.did('You let Grukka not look.');
-      await d.say(who, 'Hm. That’s what I said.');
+      w.flag('vreka-left'); w.regard('grukka', -1); w.did('You sat with Grukka while the wolves closed in across the river.');
+      await d.say(who, 'Move over. If you’re going to sit here with me, you’re going to listen too.');
       await d.say(null, 'She sits down on the rock with her back to the water. After a while you hear the wolves. She doesn’t turn round. She counts them, though. You can see her lips move.');
       return;
     }
@@ -238,16 +246,19 @@ const CREEK: Stop = {
     await d.look({ x: 11, y: 5 }, 0.66);
     await d.say({ ...VREKA, to: who }, 'You took your time.');
     await d.say({ ...who, to: VREKA }, 'I was sitting down.');
-    await d.say({ ...VREKA, to: who }, 'I know. I watched you. You sat there for an hour, talking to yourself about how the river must have got me. I thought, that’s the worst liar in the pack. She’ll never get away with it.');
+    await d.say({ ...VREKA, to: who }, 'I know. I watched you. An hour you sat there making up that second river. You gave it fish, Gruk. You gave the fish spots.');
     await d.say(null, 'Grukka makes a noise. It takes you a moment to work out that it’s laughing, and a moment longer to work out that it isn’t.');
     const way = await d.choose(VREKA, 'So. I’ve one good leg. Which way?', [{ id: 'park', text: 'This side. There’s a city up that hill, and nobody in it has a list.' }, { id: 'home', text: 'Back. Tell them all what the old man did.' }]);
-    w.flag(way.id === 'park' ? 'vreka-park' : 'vreka-home'); w.regard('grukka', 3); w.did('Grukka looked.');
+    w.flag(way.id === 'park' ? 'vreka-park' : 'vreka-home'); w.regard('grukka', 3);
+    w.did(way.id === 'park' ? 'Grukka crossed the river. Vreka took the path up to Rock Creek Park.' : 'Grukka crossed the river. Vreka went home to take the old man’s chair.');
     await d.say(VREKA, way.id === 'park' ? 'What’s that? A bench? Just for sitting? Whose is it?' : 'Hah! Yes. I’ll walk in at supper. I’ll sit down in his chair.');
+    await d.say({ ...who, to: VREKA }, way.id === 'park' ? 'Yours. Move over a bit.' : 'Your knife goes on the left. He hates that.');
     await d.crowd([]);
     if (w.has('cause')) await d.say(null, 'Grukka watches her go. Then she looks at you, and she isn’t smiling anymore.');
     await plea(d, w, 'grukka', 'The old man wasn’t cruel. He could count, that’s all. You’ve got a list as well. Is there anybody on it with a bad leg?', 'No. He never answered me, either.');
   },
   async missed(d, w) {
+    w.flag('creek-alone');
     w.regard('grukka', -1);
     await d.say(null, 'Grukka steps off the edge, just where TWO RIVERS was a moment ago. Before anybody can shout she’s back. There’s mud to her knees, and it’s dry.');
     await d.say(as('grukka'), 'I went by myself. I sat on a rock. Don’t ask.');
@@ -285,6 +296,8 @@ const LECTURE: Stop = {
       await d.say(who, 'In about a month they’re going to ask you what you saw. I’ll have told them that it was a trick of the light. You’re going to tell them the truth, because I taught you to, and I’m going to be horrible about it.');
       await d.say(LINNET, 'For how long?');
       await d.say(who, 'Eleven years. Tell them anyway. It’s the best work that either of us ever does.');
+      await d.say(LINNET, 'I’d rather like to do my best work a little later than nineteen. May I borrow your ruler?');
+      await d.say(null, 'Linnet steps down one stair for a better view. On the inside cover of her notebook she draws the gap in the blackboard, exactly to scale.');
       w.flag('linnet'); w.regard('ilyrene', 3); w.did('Ilyrene told her student to tell on her.');
       return;
     }

@@ -11,7 +11,7 @@ export function willing(w: World): { name: string; arrival?: string; mate?: Mate
     ...friends.map(m => ({ name: firstName(m), mate: m })),
     ...(w.has('denise-trusts') && !w.dead('denise') ? [{ name: 'Denise' }] : []),
     ...(w.has('riders-saved') ? [{ name: 'Ray' }] : []),
-    ...(w.has('street-peace') ? [{ name: 'Hob Arden', arrival: 'Hob Arden, and a woman in a quilted vest' }] : []),
+    ...(w.has('street-peace') ? [{ name: 'Hob Arden', arrival: 'Hob Arden, with Carol Whitlock hanging on to his belt' }] : []),
     ...(w.has('alighted') ? [{ name: 'The man in the wet hat', arrival: 'An old man in a wet hat, who got off eleven years ago, and thought that he ought to come back and help' }] : []),
     ...(w.has('radio-air') ? [{ name: 'Lou Finch', arrival: 'Lou Finch, with one hand still on the fader' }] : []),
     ...(w.has('night-mail') ? [{ name: 'Rita Bell', arrival: 'Rita Bell, who used to do pianos' }] : []),
@@ -30,7 +30,7 @@ export function doorNotes(w: World) {
   if (w.has('hands')) {
     const names = willing(w).map(x => x.name);
     notes.push(names.length ? `${names.length} willing to help. ${names.join(', ')}.` : 'Nobody has promised to help yet.');
-    notes.push(names.length >= HEAVY ? 'Enough hands to hold a door.' : 'It takes four hands to hold a door. Talk to people at the fire.');
+    notes.push(names.length >= HEAVY ? 'Enough hands to hold a door.' : 'Four people must help you hold the door. Talk to people at the fire.');
   }
   if (canForward(w)) notes.push('Arthur can ring through to the last car. Ask Rita what it costs to send a hand.');
   if (w.has('song') && w.ours('fizzwick')) notes.push(w.along('fizzwick') ? 'Fizzwick is here. He knows how the tune ends.' : 'Bring Fizzwick if you want to hear the end of the tune.');

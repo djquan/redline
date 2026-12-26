@@ -74,11 +74,11 @@ export const LETTERS: Record<End, Letter> = {
   },
   open: {
     from: 'Claims, passenger property',
-    clue: 'It takes four willing hands. Earn trust at camp, help Denise and go back for the passengers. Leave seats empty.',
+    clue: 'You need four people to help hold the door. Earn trust at camp, help Denise and go back for the passengers. Leave seats empty.',
     body: [
       'We have received your report of one glove, left hand, lost in the doors.',
       'We have to date received 1,416 gloves, left hand, lost in the doors. Please supply a description.',
-      'A little girl who came through at Tollgate has brought us a drawing of the back of your hand. She thinks she could probably draw the palm as well if that would be any help.',
+      'A little girl called Dot has brought us a crayon drawing of the back of your hand. She thinks she could probably draw the palm as well if that would be any help.',
     ],
   },
   terminus: {
@@ -95,7 +95,7 @@ export const LETTERS: Record<End, Letter> = {
     clue: 'Keep Osric Vell alive. Go back to him at the Siding and hear out his offer. A full train won’t wait.',
     body: [
       'I have a class of forty-one thousand, diminished this morning by one.',
-      'It took us three evenings to get the pronunciation of her village right. When we did, there it was, just outside the window. I had meant to give her a book for the journey. She was home before I could find it.',
+      'Sela of Low Fell. It took her three evenings to teach me those two vowels. I had meant to give her a little green walking guide for the journey. She was home before I could find it.',
       'I have put the book back on the shelf. I look forward to a very full shelf.',
     ],
   },
@@ -103,28 +103,28 @@ export const LETTERS: Record<End, Letter> = {
     from: 'The man with the paper cup',
     clue: 'You can always sit down. Try it while there’s still room beside you.',
     body: [
-      'I got the cup back, thanks. The tea is still hot. I tried a little experiment with a biscuit and the biscuit has been going soft now for a week.',
+      'Your ten minutes are up. They were up on Monday, in fact, but you looked so comfortable I went round again. My tea is still hot. The biscuit has been going soft now for a week.',
       'Come down to the next car on Thursday. We’re starting a newspaper. We need somebody who’s been outside recently to do the weather.',
       'You can make it up. We’d just like to know what to wear.',
     ],
   },
   dark: {
     from: 'Maintenance, night crew',
-    clue: 'With seats still empty, ask what happens if nobody ever drives it again.',
+    clue: 'While there are still empty seats, look at the lever. You can stop the train for good.',
     body: [
       'We found the lever. I’ve put it in the tool cage. I don’t suppose you’ll be wanting it back.',
       'I went down again on my own with a torch. There’s writing on the inside of the glass. Looks like somebody’s doing a crossword. They were stuck on a nine-letter word for a thing you leave burning in a window.',
-      'I wrote NIGHTLIGHT on the outside, which is ten. Somebody rubbed out the G. The second one. We had a bit of a laugh.',
+      'I wrote NIGHTLIGHT on the outside, which is ten. Somebody drew another square. This morning when I came on shift there was a clue for me.',
     ],
   },
   forward: {
     from: 'Room 7, Eckington',
-    clue: 'Get Arthur through to Carol at the Night Window. Bring Rita’s whole shift home at Eckington Yard. Ask for her help when you have four hands and seats to spare.',
+    clue: 'Get Arthur through to Carol at the Night Window. Bring Rita’s whole shift home at Eckington Yard. With four helpers and seats to spare, ask Rita about the last car.',
     body: [
       'Dear Person,',
       'Daddy came to school. He had a piece of paper with a lot of names on it. He said somebody very nice had got him there and did I know who it was.',
       'I did the trick with the side of the pencil on the paper. I got your name and all the rest of them.',
-      'I’ve done it on the envelope too. Don’t rub it or you’ll come off again.',
+      'I’ve done it on the envelope too. Don’t rub it or you’ll come off again.\nLove, Nell',
     ],
   },
 };

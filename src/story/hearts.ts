@@ -10,17 +10,26 @@ export const ready = (w: World, m: Mate) => w.bond(m).heart === 'spark' && w.bon
 
 const HURT: Record<Mate, string> = {
   maren: 'I’ve held worse positions than this. Go on. I’d rather hear it standing up.',
-  brannoch: 'Ah. Well. I’d just got used to laying out two cups.',
+  brannoch: 'Ah. I’ll put the kettle on, then. Give me something to do with my hands.',
   grukka: 'I can smell it on you. I’m not angry. I’m going to go and be not angry over there.',
   pip: 'No, no, it’s fine! You didn’t take anything. I gave it you. That’s how it works, isn’t it, when people do it properly.',
   fizzwick: 'I’ll have to change the bridge. The whole bridge was about you.',
-  ilyrene: 'I had a hypothesis about us. I see that I should have asked for more data.',
+  ilyrene: 'Did you know yesterday? I keep going back over yesterday.',
+};
+
+const STOPPED: Record<Mate, string> = {
+  maren: 'Right. You gave your word. I know what that’s worth to you now.',
+  brannoch: 'Aye. Leave me a bit of room, would you? I’ll come and sit with you both in a little while.',
+  grukka: 'I’d have said yes. I want you to know that before you go.',
+  pip: 'Look at us. Two perfectly good hands each and neither of us taking what isn’t ours.',
+  fizzwick: 'That was a very good place to stop. I’d have gone on for another verse and ruined everything.',
+  ilyrene: 'Thank you for saying it plainly. I’d have spent the whole night looking for a second meaning.',
 };
 
 /** What somebody you'd been flirting with says the first time you sit down with them after choosing someone else. */
 const PASSED_OVER: Record<Mate, string> = {
   maren: 'I heard. It’s fine. I’d only undone the one buckle.',
-  brannoch: 'I’m glad for you. I am. I’d got as far as finding the second cup, that’s all, and it’s a good cup.',
+  brannoch: 'I’m glad for you. Take your tea with us all the same, will you? I’ve got fond of the company.',
   grukka: 'You’ve got somebody else’s smoke on you. Good. You were cold.',
   pip: 'I heard laughing. I’m glad. I’m practicing being glad.',
   fizzwick: 'I’d a whole verse about your eyes. It’s all right. I’ve changed it to a horse.',
@@ -43,7 +52,7 @@ export async function together(d: Director, w: World, m: Mate): Promise<boolean>
     const c = await d.choose(null, `${firstName(before)} is awake, on the other side of the fire, not looking over here in a way that takes effort.`, [
       { id: 'tell', text: `Go and tell ${firstName(before)} it’s over.` }, { id: 'stop', text: `Stop. You’re with ${firstName(before)}.` },
     ]);
-    if (c.id === 'stop') { w.heart(m, 'over'); w.regard(before, 1); await d.say(as(m), 'No. You’re right. I’d think less of you, and I’d hate that more.'); return false; }
+    if (c.id === 'stop') { w.heart(m, 'over'); w.regard(before, 1); await d.say(as(m), STOPPED[m]); return false; }
     w.heart(before, 'over'); w.regard(before, -4); await d.say(as(before), HURT[before]); w.did(`You left ${firstName(before)} for ${firstName(m)}.`);
   }
   for (const other of w.sparks) if (other !== m) { w.heart(other, 'over'); w.flag(`passed-over-${other}`); }

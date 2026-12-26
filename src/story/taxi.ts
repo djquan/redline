@@ -100,7 +100,11 @@ export async function taxi(d: Director, w: World, night: 0 | 1 | 2) {
     }
     if (pay.id === 'carrot') { w.flag('carrot'); await d.say(null, pay.passed ? 'The carrot is accepted, somewhere under the hood. The box goes down by a quarter. You both pretend that didn’t happen.' : 'It looks at the carrot. The box reads $215.25.'); return; }
     if (pay.id === 'no') return;
-    await d.say(null, 'The back door swings open by itself. The seat is covered in things that people have left behind. It seems to be offering.');
+    await d.say(null, ([
+      'The back door swings open by itself. The seat is covered in things that people have left behind. It seems to be offering.',
+      'The back door opens. Somebody’s laid the lost property out in neat rows, lightest to heaviest. A little notice says EXACT CHANGE.',
+      'The back door opens one last time. Just a few things left on the seat. There’s a clean patch in the dust where a small hand has been.',
+    ] as const)[night]);
     const pick = await d.choose(null, `Choose one for ${TAXI} silver. A keepsake stays with you and takes no pack slot.`, [
       ...fits.map((id) => ({ id, text: `${BOONS[id]!.name}. ${BOONS[id]!.text}` })),
       { id: 'back', text: 'Close the door. Keep your silver.' },

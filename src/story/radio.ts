@@ -21,8 +21,8 @@ interface Call {
 /** Each dispatch pairs a detail the caller knows with something only the station has. */
 export const CALLS: Record<End, Call> = {
   open: {
-    caller: 'Dot, passenger property',
-    request: 'I’ve done the palm. There’s a little white river right down it where they caught a fishhook once. I’d like to get the glove back to them.',
+    caller: 'Dot, the girl with the crayons',
+    request: 'My friend lost a glove holding the door for me. I drew the back of their hand for Lost Property. Now I’ve done the palm. See that little white river? Fishhook. Can you find their glove?',
     exhibit: 'Three drawings in wax crayon. A palm with a white river, a wrist with a watch, a thumb with a bandage. Underneath, in that order, FOX, HARE, WREN.',
     question: 'Which drawer holds the glove?',
     private: 'Fox drawer, did you say? Wait. If I put my hand in the other glove, will they feel me squeeze?',
@@ -55,7 +55,7 @@ export const CALLS: Record<End, Call> = {
   },
   relieved: {
     caller: 'Bea, retired driver',
-    request: 'One folded ticket in the catch will get you to the curve. It takes two after that. I’ve found a proper brass one. I need the number off the window.',
+    request: 'My old relief showed me the trick with the folded tickets. One in the catch will get you to the curve. It takes two after that. I’ve found a brass catch. I need the number off the window.',
     exhibit: 'A rubbing from the cab. Pane 4 opens onto the track. Pane 5 looks down the aisle. Pane 6 carries a small, perfect impression of two perforated edges.',
     question: 'Which pane gets the new catch?',
     private: 'Six. Could you stay on while I fit it? I’d like somebody else to hear it click.',
@@ -109,15 +109,15 @@ export const CALLS: Record<End, Call> = {
     after: 'Vic’s finished the crossword. One down was five letters, a way out of a dark place. He had STEPS. The woman in the kitchen had LIGHT. They’ve sent both in.',
   },
   forward: {
-    caller: 'June, room seven',
-    request: 'I rubbed the envelope too hard. Daddy’s still there but the person who brought him back has gone. I can just see where they pressed down to dot an i.',
+    caller: 'Nell, Room 7',
+    request: 'I rubbed the envelope too hard. Daddy’s still there but the person who brought him back has gone. I can feel the first letter with my fingernail.',
     exhibit: 'Three things from a school desk. A rubber, a bottle of blue ink and a soft pencil, worn flat on one side. A note says NO INK ON THE ORIGINAL.',
     question: 'What will bring up a name without writing on the letter?',
-    private: 'Sideways. Wait a minute. It’s got two dots. There’s another name under his.',
+    private: 'Sideways. Wait a minute. There’s a name under Daddy’s. And another one under that.',
     answer: 'The side of the pencil.', alternatives: ['The rubber.', 'The blue ink.'],
     line: 'I put paper over it first this time. You came up too. I’ve folded it so the two of you can see each other.',
     air: 'We told the other classes how. The lists all fit end to end. We’ve had to go out the window and along the fence and the big children hold it up where the gate is.',
-    after: 'June’s class took the list down for winter. They folded the names in pairs so nobody would have to spend the holidays looking at a blank piece of paper.',
+    after: 'Nell’s class took the list down for winter. They folded the names in pairs so nobody would have to spend the holidays looking at a blank piece of paper.',
   },
 };
 
@@ -243,6 +243,8 @@ export async function postscript(d: Director, w: World) {
   const letter = w.tale.letter;
   if (!letter || !(w.has('radio-air') || w.has('radio-line'))) return;
   const call = CALLS[letter.id];
-  await d.say(null, `A pigeon has come in through the chimney. Under its wing, a reply for ${letter.to}, care of ${w.you.name}.`);
+  await d.say(null, w.tale.ending === 'forward'
+    ? `A pigeon drops a reply for ${letter.to} in your lap. After CARE OF, the paper’s rubbed nearly through. The pigeon found you anyway.`
+    : `A pigeon has come in through the chimney. Under its wing, a reply for ${letter.to}, care of ${w.you.name}.`);
   await d.say({ name: `${call.caller} · in the reply` }, w.has('radio-air') ? call.air : call.line);
 }

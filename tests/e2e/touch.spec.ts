@@ -1,4 +1,5 @@
 import { BOONS } from '../../src/rules/boons';
+import type { End } from '../../src/story/letters';
 import { JOBS, acceptJob, jobIds, mailTicket } from '../../src/game/jobs';
 import { invite } from '../../src/game/passengers';
 import { fresh } from '../../src/game/saved';
@@ -1301,6 +1302,15 @@ test.describe('Dead Letters', () => {
     throw new Error('Never reached ' + until);
   }
 
+  test('the passenger who shared your seat writes when your ten minutes are up', async ({ page }) => {
+    await openStory(page, 'doors', tale([]));
+    await reach(page, '[data-choice=sit]');
+    await reach(page, '.dialogue:has-text("TEN MINUTES EACH") .next');
+    await expect(page.locator('.dialogue')).toContainText('whole car taking turns');
+    await advance(page, 'Read your letter');
+    await expect(page.locator('.depot article')).toContainText('Your ten minutes are up');
+  });
+
   for (const send of [true, false]) test(`a hand for the last car, ${send ? 'sign the tag' : 'keep your name'}`, async ({ page }) => {
     const start = tale(['maren', 'brannoch', 'pip'], w => {
       for (const key of ['minute-returned', 'night-mail', 'sent-knight', 'hands']) w.flag(key);
@@ -1344,6 +1354,7 @@ test.describe('Dead Letters', () => {
     if (send) {
       await page.locator('[data-letter="forward"]').tap();
       await expect(mail).toContainText('side of the pencil');
+      await expect(mail).toContainText('Love, Nell');
     } else {
       await page.getByRole('button', { name: 'Clue for sealed letter 9' }).tap();
       await expect(page.getByRole('button', { name: 'Clue for sealed letter 9' })).toHaveAttribute('aria-pressed', 'true');
@@ -2451,9 +2462,9 @@ test.describe('Below the Dial', () => {
     throw new Error('Never reached ' + target);
   }
 
-  async function visit(page: Page) {
+  async function visit(page: Page, id: End = 'dark') {
     await openStory(page, 'siding-2', tale([], w => {
-      w.tale.letter = { id: 'dark', to: 'Fran' };
+      w.tale.letter = { id, to: 'Fran' };
       w.tale.level = 2;
       w.flag('radio-invited');
     }), 32, { largeText: true, reduceMotion: true, challenge: 'easy' });
@@ -2553,6 +2564,19 @@ test.describe('Below the Dial', () => {
           [name.left + 4, name.right - 4].every(x => document.elementFromPoint(x, name.top + name.height / 2)?.tagName === 'CANVAS');
       })).toBe(true);
     }
+  });
+
+  for (const [id, caller, clue, answer] of [
+    ['open', 'Dot, the girl with the crayons', 'lost a glove holding the door for me', 'Fox.'],
+    ['dean', 'Sela, home from school', 'professor went looking for a book', 'The green guide.'],
+    ['forward', 'Nell, Room 7', 'the person who brought him back', 'The side of the pencil.'],
+  ] as const) test(`a letter brings back the right caller and clue — ${caller}`, async ({ page }) => {
+    await visit(page, id);
+    await page.locator('[data-choice=private]').tap();
+    await expect(page.locator('.dialogue h2')).toHaveText(caller + ' · on the phone');
+    await expect(page.locator('.dialogue')).toContainText(clue);
+    await page.locator('.dialogue .next').tap();
+    await expect(page.locator('.dialogue')).toContainText(answer);
   });
 
   test('a private call still introduces the caller and gives a keepsake', async ({ page }) => {
@@ -2969,6 +2993,29 @@ test('divert the express by touch, check for friendly fire and keep the new trac
 
 test.describe('Bell Street', () => {
   test.use({ viewport: { width: 412, height: 570 } });
+  test('a forgotten partner keeps their half of the sign and Nell gets her opponent back', async ({ page }) => {
+    const start = tale(['maren', 'brannoch', 'pip'], w => {
+      for (const key of ['minute-returned', 'night-mail', 'sent-knight', 'hands', 'bell-partner', 'bell-paid', 'bell-front', 'voice-home']) w.flag(key);
+      w.tale.letter = { id: 'open', to: 'Fran' };
+      w.flag('radio-air');
+      for (const m of w.mates) w.regard(m, 4);
+    });
+    await openStory(page, 'doors', start);
+    await reach(page, '[data-choice=forward]');
+    await reach(page, '[data-choice=post]');
+    await reach(page, '.dialogue:has-text("Doors opening") .next');
+    await reach(page, '.dialogue:has-text("They say it back") .next');
+    await reach(page, '.dialogue:has-text("The pigeon found you anyway") .next');
+    await expect(page.locator('.dialogue h2')).toHaveText('Dot, the girl with the crayons · in the reply');
+    await reach(page, '.dialogue:has-text("The sign on Bell Street") .next');
+    await expect(page.locator('.dialogue')).toContainText('I gave them the bigger half');
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+    await page.locator('.dialogue:has-text("The sign on Bell Street") .next').tap();
+    await expect(page.locator('.dialogue')).toContainText('I gave them the bigger half');
+    await reach(page, '.dialogue:has-text("Across the board her father") .next');
+  });
+
   test('tap the trunk lid, resume inside it and carry the Bell Street key back to camp', async ({ page }) => {
     await openStory(page, 'siding', tale(['pip', 'brannoch', 'grukka', 'maren']));
     await page.locator('.dialogue:has-text("brazier") .next').tap();
@@ -3242,6 +3289,9 @@ for (const answer of ['read', 'not']) test(`three people wait by the altar, surv
   await reach(page, '.dialogue:has-text("I’m Ede") .next');
   await expect(page.locator('.speaker-name')).toHaveText('Ede');
   await page.locator('.dialogue .next').tap();
+  await expect(page.locator('.speaker-name')).toHaveText('Lisbet');
+  await page.locator('.dialogue:has-text("our mum") .next').tap();
+  await page.locator('.dialogue:has-text("he writes FIRST") .next').tap();
   const choice = page.locator('[data-choice=' + answer + ']');
   await expect(choice).toBeVisible();
   const count = () => page.evaluate(() => {
@@ -3266,7 +3316,11 @@ for (const answer of ['read', 'not']) test(`three people wait by the altar, surv
   await expect.poll(count).toBe(0);
   const read = answer === 'read';
   await openStory(page, 'doors', tale([], w => w.flag(read ? 'names-read' : 'names-spared')));
-  if (!read) await reach(page, '[data-choice=sit]');
+  if (read) {
+    await reach(page, '.dialogue:has-text("You’ve never heard his voice") .next');
+    await expect(page.locator('.speaker-name')).toHaveText('Tomas');
+    await page.locator('.dialogue:has-text("it’s good to talk") .next').tap();
+  } else await reach(page, '[data-choice=sit]');
   await reach(page, read ? '.dialogue:has-text("You said our names together") .next' : '.dialogue:has-text("all three on one tab") .next');
 });
 
@@ -3295,6 +3349,7 @@ test('the Conductor encounter explains the stakes and identifies the target on a
   await page.setViewportSize({ width: 412, height: 570 });
   await openStory(page, 'crypt');
   await expect(page.locator('.dialogue')).toContainText('Osric Vell', { timeout: 20000 });
+  await reach(page, '.dialogue:has-text("Those are stops") .next');
   await reach(page, '[data-choice=fight]');
   await reach(page, '.lesson:has-text("Bring the Conductor to 0 HP"):has-text("ignore the other enemies") button');
   await expect(page.locator('.goal')).toHaveText('Defeat the Conductor');
@@ -3389,6 +3444,9 @@ test('the crypt fare chest opens once and its slip matches Drawer W at the Night
   await reach(page, '.dialogue:has-text("Mind the lamp oil") .next');
   await page.locator('.end:visible').waitFor({ timeout: 30_000 });
   await playFight(page);
+  // Attacking immediately skips Vell’s explanation. His own death must still count.
+  await reach(page, '.dialogue:has-text("A death near the line fills a seat") .next');
+  await expect(page.locator('.dialogue')).toContainText('cross one off for Osric');
   await reach(page, '.dialogue:has-text("The far wall opens") .next');
   const cryptOpen = () => page.evaluate(() => {
     const wall = window.redline.stage.world;
@@ -3399,6 +3457,7 @@ test('the crypt fare chest opens once and its slip matches Drawer W at the Night
   expect(await page.evaluate(() => [...window.redline.stage.units].some(([id, u]) => id.startsWith('foe-') && u.ring.visible))).toBe(false);
   await reach(page, '.marker:has-text("Open fare chest")');
   await expect(page.locator('.dialogue')).toContainText('Drawer W');
+  await expect(page.locator('.dialogue')).toContainText('ties it to a parcel');
   await page.reload();
   await page.getByRole('button', { name: /^Continue/ }).tap();
   await expect(page.locator('.dialogue')).toContainText('Drawer W');
@@ -3437,7 +3496,7 @@ test('Maren takes the shield off her spare seat when she joins', async ({ page }
   const shield = () => page.evaluate(() => window.redline.stage.world.getObjectByName('maren-shield')?.visible);
   expect(await shield()).toBe(true);
   await reach(page, '[data-choice=drink]');
-  await reach(page, '.dialogue:has-text("north road") .next');
+  await reach(page, '.dialogue:has-text("I’ll see you as far as Thornwood") .next');
   await expect.poll(shield).toBe(false);
   await page.reload();
   await page.getByRole('button', { name: /^Continue/ }).tap();
@@ -3496,7 +3555,7 @@ test('Hob keeps a place for Vane if the party saves its night ferry pass for M S
 test('a punched ferry pass cannot be spent again on M Street', async ({ page }) => {
   await page.setViewportSize({ width: 344, height: 700 });
   await openStory(page, 'street', tale([], w => { w.flag('ferry-pass'); w.flag('ferry-crossed'); }));
-  await reach(page, '.dialogue:has-text("being sorry") .next');
+  await reach(page, '.dialogue:has-text("somebody else’s to look after") .next');
   await expect(page.locator('[data-choice=talk]')).toBeVisible();
   await expect(page.locator('[data-choice=town-ferry]')).toHaveCount(0);
 });
@@ -3528,6 +3587,7 @@ test('Thornwood spoils and the chest survive Continue without paying twice', asy
   await expect(page.locator('.dialogue')).toContainText('COYLE');
   await reach(page, '.marker:has-text("Open chest")');
   await expect(page.locator('.dialogue')).toContainText('Express Boots');
+  await expect(page.locator('.dialogue')).toContainText('wrapped in a timetable');
   await page.reload();
   await page.getByRole('button', { name: /^Continue/ }).tap();
   await expect(page.locator('.dialogue')).toContainText('+10 feet of Speed', { timeout: 20000 });
@@ -3738,8 +3798,10 @@ test('Denise stays at the gate through the briefing, a saved fight and the rescu
   await expect(page.locator('.dialogue')).toContainText('Gate’s up', { timeout: 30_000 });
   expect(await gate()).toBeCloseTo(Math.PI / 2);
   await page.locator('.dialogue .next').tap();
+  await expect(page.locator('.dialogue')).toContainText('runs down the platform');
   await page.locator('.dialogue .next').tap();
   await expect(page.locator('.speaker-name')).toHaveText('Ray Castellano');
+  await expect(page.locator('.dialogue')).toContainText('Three people still breathing');
   await page.locator('[data-choice=leave]').tap();
   await page.locator('.dialogue .next').tap();
   await page.locator('.dialogue .next').tap();
@@ -3868,6 +3930,44 @@ for (const [seed, answer] of [[24, 'Back away'], [7, 'Fold the list']] as const)
   });
 }
 
+for (const lost of ['nettle', 'dreg'] as const) {
+  test(`Fizzwick carries the bell of a fallen ally from the fire to the train (${lost})`, async ({ page }) => {
+    await page.setViewportSize({ width: 412, height: 570 });
+    await openStory(page, 'siding', tale(['fizzwick'], w => { w.flag('goblin-friends'); w.bury(lost); }));
+    await reach(page, '.marker:has-text("Fizzwick")');
+    await expect(page.locator('.dialogue')).toContainText(lost === 'nettle' ? 'Nettle’s boot' : 'Dreg’s boot');
+    await reach(page, '.dialogue:has-text("you wear their bell") .next');
+    await reach(page, '[data-choice=doomed]');
+    await reach(page, '.dialogue:has-text("Two notes") .next');
+    await openStory(page, 'doors', (await saved(page)).tale);
+    await reach(page, lost === 'nettle' ? '.dialogue:has-text("clock as big as a house") .next' : '.dialogue:has-text("WASN’T an egg") .next');
+    await expect(page.locator('.dialogue')).toContainText(lost === 'nettle' ? 'Nettle stamps twice' : 'Dreg stamps twice');
+  });
+
+  test(`Fizzwick remembers the right cousin when only ${lost} fell at Thornwood`, async ({ page }) => {
+    await page.setViewportSize({ width: 412, height: 570 });
+    const story = tale(['fizzwick'], w => { w.flag('clan-slain'); w.bury(lost); });
+    await openStory(page, 'siding', story);
+    await reach(page, '.marker:has-text("Fizzwick")');
+    await reach(page, '[data-choice=who]');
+    await expect(page.locator('.dialogue')).toContainText(lost === 'nettle' ? 'pie in the pocket' : 'wrong hat');
+    await openStory(page, 'doors', story);
+    await reach(page, '.dialogue:has-text("paper cup") .next');
+    await expect(page.locator('.speaker-name')).toHaveText(lost === 'nettle' ? 'Nettle' : 'Dreg');
+    await expect(page.locator('.dialogue')).toContainText(lost === 'nettle' ? 'clock as big as a house' : 'WASN’T an egg');
+    await page.locator('.dialogue .next').tap();
+    await expect(page.locator('.dialogue')).toContainText('Doors closing');
+  });
+}
+
+test('the Motorman counts the passenger who escaped through the blackboard', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 570 });
+  await openStory(page, 'last-train', tale([], w => { w.flag('hands'); w.flag('alighted'); }));
+  await reach(page, '.dialogue:has-text("until he finds you") .next');
+  await expect(page.locator('.speaker-name')).toHaveText('The Motorman');
+  await expect(page.locator('.dialogue')).toContainText('where’s the fellow in the wet hat');
+});
+
 test('saved riders are at the return platform and lost riders are in the last car', async ({ page }) => {
   await page.setViewportSize({ width: 751, height: 390 });
   await openStory(page, 'last-train', tale([], w => w.flag('riders-saved')));
@@ -3886,8 +3986,24 @@ test('saved riders are at the return platform and lost riders are in the last ca
   await find('Ray Castellano');
   await openStory(page, 'doors', tale([], w => { w.flag('marcus'); w.flag('riders-lost'); w.bury('dreg'); }));
   await find('Marcus Okafor');
+  await find('Denise Okafor');
+  await expect(page.locator('.dialogue')).toContainText('I got your message');
   await find('Ray Castellano');
+  await expect(page.locator('.dialogue')).toContainText('turn round');
   await find('Dreg');
+});
+
+test('Ray remembers the reason you left, even if you changed your mind later', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 700 });
+  await openStory(page, 'doors', tale([], w => {
+    w.flag('riders-lost');
+    w.flag('riders-counted');
+    w.flag('marcus');
+  }));
+  await reach(page, '.dialogue:has-text("I got your message") .next');
+  await expect(page.locator('.dialogue')).toContainText('Four fewer to find');
+  await reach(page, '[data-choice=sit]');
+  await reach(page, '.dialogue:has-text("never given her less than a seven") .next');
 });
 
 for (const route of ['linnet', 'answer', 'hold'] as const) {
@@ -4044,6 +4160,8 @@ test('the Coronation shows the crown, the boy and both ages of Pip through an in
   expect(await display()).toEqual({ ...court, crown: true, aisle: true });
   await talk.locator('.next').tap();
   await expect(page.locator('.speaker-name')).toHaveText('The goblin on the table');
+  await reach(page, '.dialogue:has-text("Goodbye, Fizz.") .next');
+  await expect(talk).toContainText('Goodbye, Pip.');
   await reach(page, '.dialogue:has-text("empty plinth") .next');
   await expect(page.locator('[data-choice=let]')).toBeVisible();
   expect(await display()).toEqual({ ...court, crown: false, aisle: true });
@@ -4052,6 +4170,24 @@ test('the Coronation shows the crown, the boy and both ages of Pip through an in
   await expect(page.locator('[data-choice=let]')).toBeVisible();
   expect(await display()).toEqual({ ...court, crown: false, aisle: true });
 });
+
+for (const [pick, line] of [['send', 'Pip takes the third'], ['clap', 'two more logs']] as const) {
+  test(`Pip and Fizzwick finish their coronation conversation at the fire (${pick})`, async ({ page }) => {
+    await page.setViewportSize({ width: 412, height: 570 });
+    await openStory(page, 'local', tale(['pip', 'fizzwick']));
+    await reach(page, '[data-choice=hall]');
+    await reach(page, '[data-choice=' + pick + ']');
+    await reach(page, '[data-choice=let]');
+    await reach(page, '.dialogue:has-text("a guard on each arm") .next');
+    await expect.poll(async () => (await saved(page)).tale.flags).toContain(pick === 'send' ? 'pip-and-fizz' : 'hall-applause');
+    await openStory(page, 'siding-3', (await saved(page)).tale);
+    await reach(page, '.marker:has-text("Pip")');
+    await page.locator('.dialogue .next').tap();
+    await expect(page.locator('.speaker-name')).toHaveText('Fizzwick the Loud');
+    await page.locator('.dialogue .next').tap();
+    await expect(page.locator('.dialogue')).toContainText(line);
+  });
+}
 
 async function resumeImmediately(page: Page) {
   // Resume as soon as the real menu appears, while the title scenery is still loading.
@@ -4115,6 +4251,19 @@ test('Hob and the patrons are in the Kettle before he reads your envelope', asyn
   await reach(page, '.marker:has-text("Hob Arden")');
   await expect(hob).toHaveText('Hob Arden');
   expect(await patrons()).toEqual(guests);
+  await reach(page, '[data-choice=ask]');
+  await reach(page, '.marker:has-text("Hob Arden")');
+  await expect(page.locator('.dialogue')).toContainText('asked for the pencil twice');
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await reach(page, '.marker:has-text("Hob Arden")');
+  await expect(page.locator('.dialogue')).toContainText('They’ll think I’ve forgotten');
+  await reach(page, '.marker:has-text("Warden Vane")');
+  await reach(page, '[data-choice=yes]');
+  await reach(page, '.marker:has-text("Warden Vane")');
+  await expect(page.locator('.dialogue')).toContainText('write to your families');
+  await reach(page, '.marker:has-text("Warden Vane")');
+  await expect(page.locator('.dialogue')).toContainText('I can see it from my bed');
 });
 
 test('leaving and returning to a conversation at the Kettle keeps the speaker at their table', async ({ page }) => {
@@ -4136,9 +4285,11 @@ test('M Street shows the Thornwood ally who recognizes the party, only when she 
     await openStory(page, 'street', tale([], w => { w.flag('goblin-friends'); if (!alive) w.bury('nettle'); }));
     const speaker = page.locator('.speaker-name');
     const next = page.locator('.dialogue .next');
+    await expect(page.locator('.dialogue')).toContainText('comes up one short');
     await next.tap();
     await expect(speaker).toHaveText('Hob Arden');
     await next.tap();
+    await expect(page.locator('.dialogue')).toContainText('as far as the taxi');
     await next.tap();
     await expect(speaker).toHaveText('Carol Whitlock');
     await next.tap();
@@ -4327,6 +4478,41 @@ for (const [width, height] of [[412, 570], [933, 610]] as const) {
   });
 }
 
+test('the last morning names only the keepsakes that came back overnight', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 635 });
+  await openStory(page, 'siding-3', tale(['maren', 'brannoch', 'pip'], w => {
+    w.regard('maren', 4);
+    w.regard('brannoch', 4);
+    w.find('maren', 'deadman', 'Dead Man’s Handle');
+  }));
+  await reach(page, '.marker:has-text("Lie down")');
+  await reach(page, '[data-choice=sleep]');
+  await reach(page, '[data-choice=no]');
+  await reach(page, '.dialogue:has-text("We hope you do") .next');
+  const talk = page.locator('.dialogue');
+  await expect(talk).toContainText('Safety Vest');
+  await expect(talk).not.toContainText('Dead Man’s Handle');
+  await expect(talk).not.toContainText('Sharp Elbows');
+  await talk.locator('.next').tap();
+  await expect.poll(async () => (await saved(page)).tale.finds).toMatchObject({ maren: ['deadman'], brannoch: ['vest'] });
+});
+
+test('on the last night you can ask who welcomes the announcer home', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 570 });
+  await openStory(page, 'siding-3', tale(['maren'], w => w.flag('asked-voice')));
+  await reach(page, '.marker:has-text("Lie down")');
+  await reach(page, '[data-choice=sleep]');
+  await reach(page, '[data-choice=lie]:has-text("Who says")');
+  await reach(page, '.dialogue:has-text("I beg your pardon") .next');
+  await expect(page.locator('.dialogue')).toContainText('I’m going to need a minute');
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await page.locator('.dialogue:has-text("I beg your pardon") .next').tap();
+  await expect(page.locator('.dialogue')).toContainText('I’m going to need a minute');
+  await page.locator('.dialogue .next').tap();
+  await expect.poll(async () => (await saved(page)).tale.flags).toContain('voice-home');
+});
+
 test('the final muster explains who can play the rest of the tune before you leave', async ({ page }) => {
   await page.setViewportSize({ width: 412, height: 570 });
   await openStory(page, 'siding-3', tale(['maren', 'brannoch', 'pip', 'fizzwick'], w => {
@@ -4361,6 +4547,173 @@ test('the final muster explains who can play the rest of the tune before you lea
   })).toEqual({ lines: ['FARRAGUT NORTH', '8:47   LAST TRAIN'], visible: 'CANVAS' });
 });
 
+for (const singer of [true, false]) test(`the Kettle remembers the cost of the last seats ${singer ? 'with Fizzwick' : 'after Fizzwick leaves'}`, async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 700 });
+  await openStory(page, 'doors', tale(['fizzwick'], w => {
+    w.board(18);
+    w.bury('denise');
+    w.flag('platform-blood');
+    w.flag('biscuit-picture');
+    if (!singer) w.part('fizzwick', 'gone');
+  }));
+  await reach(page, '[data-choice=sit]');
+  await reach(page, '.dialogue:has-text("an hour past closing") .next');
+  await reach(page, '.dialogue:has-text("cord on Denise’s radio") .next');
+  const line = page.locator('.dialogue');
+  await expect(line).toContainText(singer ? 'It’s the same song' : 'a woman stands up and says one name');
+  if (singer) await expect(page.locator('.speaker-name')).toContainText('Fizzwick');
+  else await expect(page.locator('.speaker-name')).not.toBeVisible();
+});
+
+for (const standing of ['dead', 'gone', 'camp'] as const) test(`Pip’s toll-house remembers Fizzwick’s fate — ${standing}`, async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 700 });
+  await openStory(page, 'doors', tale(['pip', 'fizzwick'], w => {
+    w.flag('pip-and-fizz');
+    if (standing === 'camp') w.muster(['pip']);
+    else w.part('fizzwick', standing);
+    if (standing === 'dead') w.bury('fizzwick');
+  }));
+  await reach(page, '[data-choice=sit]');
+  await reach(page, '.dialogue:has-text("an hour past closing") .next');
+  await page.locator('.dialogue .next').tap();
+  const line = { dead: 'starts the applause', gone: 'arrives by post', camp: 'bard who plays there' };
+  await expect(page.locator('.dialogue')).toContainText(line[standing]);
+});
+
+test('Fizzwick rewrites his song if he talks you out of filling the train', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 700 });
+  await openStory(page, 'siding-2', tale(['fizzwick'], w => { w.flag('cause'); }));
+  await reach(page, '.marker:has-text("Fizzwick")');
+  await reach(page, '[data-choice=keep]');
+  await reach(page, '[data-choice=quit]');
+  await expect(page.locator('.dialogue')).toContainText('a whole verse to cross out');
+  await page.locator('.dialogue .next').tap();
+  await expect.poll(async () => (await saved(page)).tale.flags).not.toContain('cause');
+});
+
+test('Fizzwick only asks for the third ending if he told you about it at camp', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 700 });
+  const pair = tale(['fizzwick'], w => {
+    w.flag('song');
+    w.heart('fizzwick', 'together');
+  });
+  await openStory(page, 'doors', pair);
+  await reach(page, '.dialogue:has-text("Doors closing.") .next');
+  await expect(page.locator('.dialogue')).toContainText('old with you');
+  await openStory(page, 'siding-3', pair);
+  await reach(page, '.marker:has-text("Fizzwick")');
+  await reach(page, '.dialogue:has-text("forty times") .next');
+  await expect.poll(async () => (await saved(page)).tale.flags).toContain('three-endings');
+  await openStory(page, 'doors', (await saved(page)).tale);
+  await reach(page, '.dialogue:has-text("Doors closing.") .next');
+  await expect(page.locator('.dialogue')).toContainText('the boring one');
+});
+
+test('Sela teaches the Dean how to get her home before she calls the radio show', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 700 });
+  await openStory(page, 'doors', tale([], w => { w.flag('vell-spared'); w.flag('vell-relief'); }));
+  await reach(page, '[data-choice=vell]');
+  await reach(page, '.dialogue:has-text("May I ask your name") .next');
+  await expect(page.locator('.speaker-name')).toHaveText('Sela');
+  await expect(page.locator('.dialogue')).toContainText('Low Fell');
+  expect(await page.evaluate(() => window.redline.stage.units.get('extra-sela')?.actor.root.visible)).toBe(true);
+  await page.locator('.dialogue .next').tap();
+  await expect(page.locator('.dialogue')).toContainText('gets the vowels right');
+});
+
+test('Vell signs his apology before Ilyrene sends it to her student', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 700 });
+  await openStory(page, 'siding-2', tale(['ilyrene'], w => w.flag('vell-spared')));
+  await reach(page, '.marker:has-text("Osric Vell")');
+  await reach(page, '[data-choice=aloud]');
+  await reach(page, '.dialogue:has-text("He signs the page") .next');
+  await reach(page, '.marker:has-text("Ilyrene")');
+  await reach(page, '.dialogue:has-text("signed an apology") .next');
+  await expect(page.locator('.dialogue')).toContainText('Shady Grove. Rockville. Twinbrook.');
+  await reach(page, '[data-choice=now]');
+  await reach(page, '.dialogue:has-text("still frightened") .next');
+  await expect.poll(async () => (await saved(page)).tale.flags).toContain('vell-credit');
+  await openStory(page, 'doors', (await saved(page)).tale);
+  await reach(page, '[data-choice=sit]');
+  await reach(page, '.dialogue:has-text("She keeps the letter") .next');
+});
+
+for (const choice of ['tell', 'stop']) test(`Pip and Ilyrene hear the last night’s decision in person (${choice})`, async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 700 });
+  await openStory(page, 'siding-3', tale(['ilyrene', 'pip'], w => {
+    w.heart('ilyrene', 'together');
+    w.heart('pip', 'spark');
+    w.regard('pip', 4);
+  }));
+  await reach(page, '.marker:has-text("Pip")');
+  await reach(page, '[data-choice=near]');
+  await reach(page, '[data-choice=' + choice + ']');
+  const tell = choice === 'tell';
+  await expect(page.locator('.speaker-name')).toContainText(tell ? 'Ilyrene' : 'Pip');
+  await expect(page.locator('.dialogue')).toContainText(tell ? 'Did you know yesterday?' : 'Two perfectly good hands');
+  await page.locator('.dialogue .next').tap();
+  if (tell) await page.locator('.dialogue:has-text("His heart’s going so fast") .next').tap();
+  await expect.poll(async () => (await saved(page)).tale.bonds.pip.heart).toBe(tell ? 'together' : 'over');
+  expect((await saved(page)).tale.bonds.ilyrene.heart).toBe(tell ? 'over' : 'together');
+});
+
+test('Ilyrene gives different advice for the last seat and a door that can be held', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 635 });
+  for (const full of [true, false]) {
+    await openStory(page, 'siding-3', tale(['ilyrene'], w => {
+      w.flag('seats');
+      w.flag('linnet');
+      if (full) w.board(18);
+    }));
+    await reach(page, '.marker:has-text("Ilyrene")');
+    const talk = page.locator('.dialogue:visible');
+    await expect(talk).toContainText(full ? 'run straight through' : 'Linnet handed me');
+    await talk.locator('.next').tap();
+    if (!full) {
+      await expect(talk).toContainText('four others');
+      await talk.locator('.next').tap();
+    }
+    await expect(talk.locator('[data-choice=yours]')).toContainText(full ? 'as far as the door' : 'one of them');
+    await talk.locator('[data-choice=yours]').tap();
+  }
+});
+
+test('Carol is beside Hob when the two streets hold the door together', async ({ page }) => {
+  await page.setViewportSize({ width: 933, height: 610 });
+  await openStory(page, 'doors', tale([], w => {
+    for (const key of ['street-peace', 'radio-air', 'night-mail', 'riders-saved', 'denise-trusts']) w.flag(key);
+  }));
+  await reach(page, '[data-choice=hold]');
+  for (const reload of [false, true]) {
+    if (reload) {
+      await page.reload();
+      await page.getByRole('button', { name: /^Continue/ }).tap();
+    }
+    await expect(page.locator('.dialogue:has-text("doors close on your wrist")')).toBeVisible();
+    expect(await page.evaluate(() => {
+      const { units } = window.redline.stage;
+      const hob = units.get('extra-hob')?.actor.root, carol = units.get('extra-carol')?.actor.root;
+      return hob?.visible && carol?.visible && hob.position.distanceTo(carol.position) < 2.1;
+    })).toBe(true);
+  }
+  await page.locator('.dialogue .next').tap();
+  await expect(page.locator('.dialogue')).toContainText('Carol Whitlock hanging on');
+  await reach(page, '.dialogue:has-text("Doors opening") .next');
+  await expect(page.locator('.dialogue')).toContainText('Your left glove is caught in the door');
+});
+
+test('the short-handed choice says who will drive before you commit', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 635 });
+  await openStory(page, 'doors', tale([], w => w.flag('denise-trusts')));
+  await reach(page, '.dialogue:has-text("Doors closing.") .next');
+  const attempt = page.locator('[data-choice=try]');
+  await expect(attempt).toContainText('take the Motorman’s cap');
+  await expect(attempt).toContainText('1 of 4');
+  await attempt.tap();
+  await reach(page, '.dialogue:has-text("You got eleven off") .next');
+  await expect(page.locator('.dialogue')).toContainText('The cap fits');
+});
+
 test('Fizzwick remembers being asked to forget and answers the door signal', async ({ page }) => {
   await page.setViewportSize({ width: 751, height: 390 });
   await openStory(page, 'doors', tale(['fizzwick'], w => { w.flag('song'); w.flag('song-forgotten'); }), 7, { music: 0.5, volume: 0.6 });
@@ -4388,7 +4741,7 @@ test('read back a line mid-speech without revealing the next line or the road no
   await page.locator('.dialogue .next').tap();
   await read();
   await expect(log).toContainText('Copper Kettle');
-  await expect(recap).not.toContainText('different handwriting');
+  await expect(recap).not.toContainText('You wrote it.');
   await recap.getByRole('button', { name: 'Close' }).tap();
   await reach(page, '.marker:has-text("soldier drinking")');
   await reach(page, '[data-choice=drink]');
@@ -4558,6 +4911,9 @@ test('the exchanged seat leaves the hero on the platform after the train departs
   await openStory(page, 'doors', tale(['maren', 'pip'], w => {
     w.flag('cause'); w.board(18); w.heart('maren', 'together');
   }), 7, { pace: 3 });
+  await reach(page, '.dialogue:has-text("Doors closing.") .next');
+  await page.locator('.dialogue .next').tap();
+  await expect(page.locator('[data-choice=love]')).toContainText('They die in your place');
   await reach(page, '[data-choice=love]');
   const next = page.locator('.dialogue .next');
   await next.tap();
@@ -5346,7 +5702,8 @@ test('search back through the Kettle after crossing into Thornwood and resuming'
   await reach(page, '.marker:has-text("Warden Vane")');
   await reach(page, '[data-choice=yes]');
   await reach(page, '.marker:has-text("The tapping spoon")');
-  await expect(page.locator('.dialogue')).toContainText('Warden Tern');
+  await expect(page.getByRole('heading', { name: 'Warden Tern' })).toBeVisible();
+  await expect(page.locator('.dialogue:visible')).toContainText('Doors closing');
   await reach(page, '.marker:has-text("north road")');
   await reach(page, '[data-choice=go]');
   await expect(page.locator('.dialogue')).toContainText('The watchpost');
@@ -5555,13 +5912,16 @@ test('Hob and Aldis return to the curb after fighting Vane, even on Continue', a
   await expect(page.locator('.dialogue')).toContainText('under the gate');
 });
 
-test('the three people on the curb can answer the party face to face', async ({ page }) => {
+for (const answer of ['yes', 'no'] as const) test(`the three people on the curb can answer the party face to face — ${answer}`, async ({ page }) => {
   test.setTimeout(180_000);
   await page.setViewportSize({ width: 933, height: 610 });
   await openStory(page, 'street', tale(['maren', 'brannoch', 'pip'], w => {
     w.tale.level = 4;
     w.flag('cause');
+    w.flag('own-seat');
+    if (answer === 'yes') w.board(4);
   }), 7, { lessons: false, challenge: 'easy' });
+  await reach(page, answer === 'yes' ? '.dialogue:has-text("Fifteen seats are empty now") .next' : '.dialogue:has-text("One of those seats is yours") .next');
   await reach(page, '[data-choice=help]');
   await reach(page, '.dialogue:has-text("worse if they talk") .next');
   await page.locator('.end:visible').waitFor({ timeout: 30_000 });
@@ -5570,8 +5930,83 @@ test('the three people on the curb can answer the party face to face', async ({ 
   for (const name of ['Aldis Marsh', 'Carol Whitlock', 'The woman with the girl']) {
     await page.locator('.dialogue .next').tap();
     await expect(page.locator('.speaker-name')).toHaveText(name);
-    await page.locator('[data-choice=no]').tap();
+    if (name === 'The woman with the girl') await expect(page.locator('.dialogue')).toContainText('Miriam');
+    await page.locator(`[data-choice=${answer}]`).tap();
+    if (answer === 'yes') await page.locator('.dialogue .next').tap();
   }
+  const read = answer === 'yes';
+  const flags = read ? ['carol-read', 'miriam-read'] : ['carol-spared', 'miriam-spared'];
+  await reach(page, '.dialogue:has-text("last syllable") .next');
+  await expect.poll(async () => (await saved(page)).tale.flags).toEqual(expect.arrayContaining(flags));
+  await openStory(page, 'doors', tale([], w => {
+    w.flag('street-blood');
+    w.flag('street-names');
+    for (const flag of flags) w.flag(flag);
+  }));
+  await reach(page, '[data-choice=sit]');
+  await reach(page, read ? '.dialogue:has-text("Carol’s phone tree") .next' : '.dialogue:has-text("TWO BEDS AVAILABLE") .next');
+  await expect(page.locator('.dialogue')).toContainText(read ? 'rakes the leaves' : 'Miriam and her daughter');
+});
+
+test('leaving the far bank to the wolves gives Grukka unfinished business', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 700 });
+  await openStory(page, 'local', tale(['grukka']));
+  await reach(page, '[data-choice=creek]');
+  await reach(page, '.dialogue:has-text("There’s only the one") .next');
+  await reach(page, '[data-choice=leave]');
+  await reach(page, '.dialogue:has-text("lips move") .next');
+  await expect.poll(async () => (await saved(page)).tale.flags).toContain('vreka-left');
+  await openStory(page, 'doors', (await saved(page)).tale);
+  await reach(page, '[data-choice=sit]');
+  await reach(page, '.dialogue:has-text("pair of knife marks") .next');
+});
+
+test('Brannoch can tell a guess at the sign from a secret kept since camp', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 700 });
+  await openStory(page, 'siding-2', tale(['maren', 'brannoch'], w => w.regard('maren', 4)));
+  await reach(page, '.marker:has-text("Maren")');
+  await reach(page, '[data-choice=keep]');
+  await expect.poll(async () => (await saved(page)).tale.flags).toContain('bridge-confided');
+  const camp = (await saved(page)).tale;
+  await openStory(page, 'doors', camp);
+  await reach(page, '.dialogue:has-text("You sang it wrong") .next');
+  const answer = page.locator('[data-choice=sorry]');
+  await reach(page, '.dialogue:has-text("looking at you") .next');
+  await expect(answer).toContainText('She told me at camp');
+  await answer.tap();
+  await expect(page.locator('.dialogue')).toContainText('I’ll not put my hand');
+  await openStory(page, 'doors', tale(['maren', 'brannoch'], w => {
+    w.flag('bridge');
+    w.regard('brannoch', 5);
+  }));
+  await reach(page, '.dialogue:has-text("looking at you") .next');
+  await expect(answer).toContainText('I guessed when the sign lit up');
+  await answer.tap();
+  await expect(page.locator('.dialogue')).toContainText('Keep it free');
+});
+
+async function expectEmberhandsTogether(page: Page) {
+  await expect.poll(() => page.evaluate(() => {
+    const units = window.redline.stage.units, hessa = units.get('hessa')?.actor.root.position;
+    return ['wren', 'brannoch'].every(id => {
+      const actor = units.get(id)?.actor.root;
+      return actor?.visible && hessa && actor.position.distanceTo(hessa) < 2.1;
+    });
+  })).toBe(true);
+}
+
+test('Hessa remembers the tea at the bridge and gives Maren the missing name', async ({ page }) => {
+  await page.setViewportSize({ width: 933, height: 610 });
+  await openStory(page, 'doors', tale(['maren', 'brannoch'], w => {
+    for (const flag of ['bridge', 'bridge-told', 'bridge-forgiven', 'hessa-met', 'hessa-cups', 'hessa-forgave']) w.flag(flag);
+  }));
+  await reach(page, '.dialogue:has-text("I drank the other cup") .next');
+  await expect(page.locator('.speaker-name')).toHaveText('Hessa Emberhand');
+  await expectEmberhandsTogether(page);
+  await reach(page, '.dialogue:has-text("how to spell Wren") .next');
+  await reach(page, '[data-choice=sit]');
+  await reach(page, '.dialogue:has-text("Wren’s is low enough") .next');
+  await expect(page.locator('.dialogue')).toContainText('Maren brings the bread');
 });
 
 for (const place of ['bridge', 'creek', 'crypt'] as const) {
@@ -5629,9 +6064,11 @@ for (const place of ['bridge', 'creek', 'crypt'] as const) {
     }
     const who = { bridge: 'Hessa Emberhand', creek: 'Vreka', crypt: 'The Conductor' };
     await expect(speaker).toHaveText(who[place]);
+    if (place === 'bridge') await expectEmberhandsTogether(page);
     await page.reload();
     await page.getByRole('button', { name: /^Continue/ }).tap();
     await expect(speaker).toHaveText(who[place], { timeout: 20_000 });
+    if (place === 'bridge') await expectEmberhandsTogether(page);
     await expect(speaker).toBeInViewport();
     if (place === 'crypt') {
       await reach(page, '.dialogue:has-text("The far wall opens") .next');

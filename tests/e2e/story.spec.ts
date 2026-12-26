@@ -31,6 +31,10 @@ test('the whole story plays from the tavern to an ending', async ({ page }) => {
   await tell(page, [/Take the north road/, /soldier drinking|dwarf by the fire|orc watching/, /taken\./, /Think about it on the way|Come with us|walk with us/, /^Warden Vane/, /Go back for them/, /Lie down/], over(page));
   const { tale: told, chapter, endings, chapters } = await saved(page);
   expect(chapters.map(c => c.id)).toEqual(STORY.map(c => c.id));
+  // Even a player who never asks Hob or Pip gets both halves of the mystery.
+  const lines = (id: string) => chapters.find(c => c.id === id)!.history.flatMap(turn => turn.lines).join(' ');
+  expect(lines('kettle')).toMatch(/Warden Vane’s notice on the door says WORK.*PLEASE.*You wrote it/);
+  expect(lines('doors')).toMatch(/held the doors apart.*get help.*Please.*pencil.*notice/);
   expect(chapter).toBeNull();
   expect(endings).toEqual([told.ending]);
   expect(told.deeds.length).toBeGreaterThan(3);
