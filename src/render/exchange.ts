@@ -9,6 +9,58 @@ function transfer(canvas: HTMLCanvasElement, width: number, height: number) {
   }));
 }
 
+function sole(g: CanvasRenderingContext2D, index: number, tracker: boolean, mud: boolean) {
+  const wet = g.createLinearGradient(0, -27, 0, 28);
+  if (mud) {
+    wet.addColorStop(0, '#83512e'); wet.addColorStop(0.52, '#b76c35'); wet.addColorStop(1, '#e5924d');
+  } else {
+    wet.addColorStop(0, '#213448c4'); wet.addColorStop(0.42, '#376077b8'); wet.addColorStop(1, '#272339c9');
+  }
+  g.fillStyle = wet;
+  g.strokeStyle = mud ? '#e99b59cb' : '#9bd1d9a6'; g.lineWidth = 1.4;
+  g.beginPath();
+  g.moveTo(-11, 3); g.bezierCurveTo(-17, -19, -10, -28, 1, -28);
+  g.bezierCurveTo(14, -28, 17, -12, 11, 4); g.closePath();
+  g.roundRect(-10, 10, 20, 16, [2, 2, 8, 8]);
+  g.fill(); g.stroke();
+  g.strokeStyle = mud ? '#1a0911cd' : '#141d2e9c'; g.lineWidth = 2.7;
+  g.beginPath();
+  for (let t = -18; t <= 0; t += 8) {
+    g.moveTo(-10, t);
+    if (tracker) g.lineTo(0, t - 5);
+    g.lineTo(10, t);
+  }
+  g.stroke();
+  g.fillStyle = mud ? '#fac784ca' : '#defbffcb';
+  g.fillRect(-8, -22, 9, 2); g.fillRect(2, 13, 6, 1.6);
+  g.fillStyle = mud ? '#491c17ce' : '#29455ab3';
+  for (let j = 0; j < 4; j++) {
+    g.beginPath(); g.arc(17 + 4 * Math.sin(index + j), -17 + j * 13, j % 2 ? 2.5 : 1.6, 0, 2 * Math.PI); g.fill();
+  }
+}
+
+/** The straight tread will turn up again beside Grukka’s chevrons at the station. */
+export function fadingSteps(scale: number) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512; canvas.height = 192;
+  const g = canvas.getContext('2d')!;
+  for (let i = 0; i < 6; i++) {
+    const side = i % 2 ? -1 : 1;
+    g.save();
+    g.translate(42 + i * 81, 118 - i * 6 + side * 19 * scale);
+    g.rotate(1.46 + side * 0.13);
+    g.scale(scale * side * 1.25, scale * 1.25);
+    g.globalAlpha = 0.87 - i * 0.134;
+    sole(g, i, false, true);
+    g.restore();
+  }
+  const trail = transfer(canvas, 5.12, 1.92);
+  trail.name = 'fading-steps';
+  trail.position.set(31.23, 0.023, 24.94);
+  trail.rotation.set(-Math.PI / 2, 0.96, 0, 'YXZ');
+  return trail;
+}
+
 /** Two different treads come together. The last right sole is under the player's boot. */
 export function wetTrail(hero: Actor) {
   const canvas = document.createElement('canvas');
@@ -20,29 +72,7 @@ export function wetTrail(hero: Actor) {
     g.rotate(angle);
     const size = tracker ? 1.05 : hero.look.scale;
     g.scale(index % 2 ? -size : size, size);
-    const wet = g.createLinearGradient(0, -27, 0, 28);
-    wet.addColorStop(0, '#213448c4'); wet.addColorStop(0.42, '#376077b8'); wet.addColorStop(1, '#272339c9');
-    g.fillStyle = wet;
-    g.strokeStyle = '#9bd1d9a6'; g.lineWidth = 1.4;
-    g.beginPath();
-    g.moveTo(-11, 3); g.bezierCurveTo(-17, -19, -10, -28, 1, -28);
-    g.bezierCurveTo(14, -28, 17, -12, 11, 4); g.closePath();
-    g.roundRect(-10, 10, 20, 16, [2, 2, 8, 8]);
-    g.fill(); g.stroke();
-    g.strokeStyle = '#141d2e9c'; g.lineWidth = 2.7;
-    g.beginPath();
-    for (let t = -18; t <= 0; t += 8) {
-      g.moveTo(-10, t);
-      if (tracker) g.lineTo(0, t - 5);
-      g.lineTo(10, t);
-    }
-    g.stroke();
-    g.fillStyle = '#defbffcb';
-    g.fillRect(-8, -22, 9, 2); g.fillRect(2, 13, 6, 1.6);
-    g.fillStyle = '#29455ab3';
-    for (let j = 0; j < 4; j++) {
-      g.beginPath(); g.arc(17 + 4 * Math.sin(index + j), -17 + j * 13, j % 2 ? 2.5 : 1.6, 0, 2 * Math.PI); g.fill();
-    }
+    sole(g, index, tracker, false);
     g.restore();
   };
   for (let i = 0; i < 7; i++) {

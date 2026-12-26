@@ -236,11 +236,11 @@ export class Actor {
     this.current = this.mixer.clipAction(clip).play();
   }
   /** A cutaway can borrow an idle actor without moving their game piece. */
-  takeMark(x: number, z: number, angle: number, joints: Record<string, THREE.Euler>) {
+  takeMark(x: number, z: number, angle: number, joints: Record<string, THREE.Euler>, base: 'Idle' | 'Sit_Chair_Idle' = 'Idle') {
     const origin = this.root.position.clone(), heading = this.heading;
     this.root.position.set(x, 0, z);
     this.heading = this.spin.rotation.y = angle;
-    this.pose('Idle', joints);
+    this.pose(base, joints);
     const mark = this.current;
     this.mixer?.update(0);
     return () => {
@@ -250,7 +250,8 @@ export class Actor {
       }
       this.root.position.copy(origin);
       this.heading = this.spin.rotation.y = heading;
-      this.rest();
+      if (this.seated) this.start('Sit_Chair_Idle', false, 0);
+      else this.rest();
     };
   }
 

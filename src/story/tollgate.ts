@@ -26,8 +26,8 @@ const BAR = {
 
 const ASIDES: Partial<Record<Mate, (d: Director, w: World) => Promise<void>>> = {
   async maren(d, w) {
-    const who = as('maren');
-    await d.look({ x: 9.9, y: 5.61 }, 0.43);
+    const who = { ...as('maren'), acting: 'chair' as const };
+    await d.look({ x: 9.9, y: 5.61 }, 0.43, { acting: 'dent' });
     await d.say(null, 'She has a shield propped on the chair across from her, so nobody will sit in it. There’s a dent in the rim the shape of somebody’s helmet.');
     const c = await d.choose(who, 'If you’re about to ask me about the siege, the answer is it wasn’t one.', [
       { id: 'what', text: 'Then what was it?' }, { id: 'drink', text: 'I was about to ask if that chair was taken.' },
@@ -35,7 +35,14 @@ const ASIDES: Partial<Record<Mate, (d: Director, w: World) => Promise<void>>> = 
     ]);
     if (c.id === 'what') { await d.say(who, 'A night and a morning on a bridge. A siege has an end where somebody wins.'); }
     if (c.id === 'drink') { await recruit(d, w, 'maren'); w.regard('maren', 1); await d.say(who, 'It is. It’s got a shield in it.', 'That was funny. You can laugh. Here, move it over. I’ll see you as far as Thornwood.'); return; }
-    if (c.id === 'salute') { await recruit(d, w, 'maren'); w.regard('maren', 2); await d.say(null, 'You drink for a while. It’s the best conversation she’s had in a year.'); await d.say(who, 'All right. North road. I’ll take the front.'); return; }
+    if (c.id === 'salute') {
+      await recruit(d, w, 'maren');
+      w.regard('maren', 2);
+      await d.look({ x: 9.5, y: 6 }, 0.43, { acting: 'salute' });
+      await d.say(null, 'You drink for a while. It’s the best conversation she’s had in a year.');
+      await d.say({ ...who, acting: 'salute' }, 'All right. North road. I’ll take the front.');
+      return;
+    }
     const ask = await d.choose(who, 'Vane asked me to go up there. I said I’d think about it. I’ve been thinking about it since noon.', [{ id: 'come', text: 'Think about it on the way. We could use a shield.' }, { id: 'no', text: 'Then I’ll leave you to it.' }]);
     if (ask.id === 'come') { await recruit(d, w, 'maren'); await d.say(who, 'That’s a terrible argument. Let me get my helmet.'); }
   },
@@ -60,12 +67,16 @@ const ASIDES: Partial<Record<Mate, (d: Director, w: World) => Promise<void>>> = 
     await d.say(who, 'Hob will mind him. Hob’s got a gentle hand for a man who waters the ale.');
   },
   async grukka(d, w) {
-    const who = as('grukka');
+    const who = { ...as('grukka'), acting: 'tracker' as const };
+    await d.look({ x: 16.5, y: 11.25 }, 0.54, { acting: 'watch-floor' });
     await d.say(null, 'She’s been looking at you since you walked in. Not at your face. At the floor behind you.');
     const c = await d.choose(who, 'Wet night. Mud to the ankle, all the way down the hill.', [
       { id: 'yes', text: 'It is. Is there a point?' }, { id: 'boots', text: 'Look at your own boots.' }, ...only(w.is('hunter') || w.is('ranger'), { id: 'track', text: 'You’re reading a trail. Whose?', why: 'You track too' }),
     ]);
-    if (c.id === 'boots') await d.say(null, 'They’re clean. You hadn’t noticed. You must have wiped them.');
+    if (c.id === 'boots') {
+      await d.look({ x: 16.15, y: 11.25 }, 0.54, { acting: 'clean-boots' });
+      await d.say(null, 'They’re clean. You hadn’t noticed. You must have wiped them.');
+    }
     if (c.id === 'track') { w.regard('grukka', 1); await d.say(who, 'Good eye. I’m not saying yet. It’s a strange one, and I don’t like to talk about a trail before I’ve seen the end of it.'); }
     else await d.say(who, 'Always a point. Not always my turn to make it.');
     await d.say(who, 'I’m on a job. Six Wardens went into that ruin. I’m paid to find what came out.');
@@ -349,13 +360,13 @@ export const TOLLGATE: Chapter[] = [
       const byStairs = () => d.crowd([stairs]);
       await byStairs();
       await d.meet(CONGREGATION);
-      await d.look({ x: 10.65, y: 10.1 }, 0.75, { crypt: 'sleeve' });
+      await d.look({ x: 10.65, y: 10.1 }, 0.75, { acting: 'sleeve' });
       await d.say(null, 'The bell rings overhead. An elf catches your sleeve. “Red hood, by the altar. Osric Vell. He was my dean. Calls himself the Conductor now.”');
-      await d.look({ x: 11, y: 3.5 }, 0.85, { crypt: 'chant' });
+      await d.look({ x: 11, y: 3.5 }, 0.85, { acting: 'chant' });
       await d.say(VELL, '“Glenmont. Wheaton. Forest Glen.” Again, from the top. We must bring the train right up to the wall.');
-      await d.look({ x: 10.25, y: -0.25 }, 0.4, { crypt: 'register' });
+      await d.look({ x: 10.25, y: -0.25 }, 0.4, { acting: 'register' });
       await d.say(null, 'Each name sets the bell swinging. The elf points to the bottom of the sheet. Below the last stop, in fresh ink, a list of people.');
-      await d.look({ x: 10.5, y: 10.5 }, 0.85, { crypt: 'warning' });
+      await d.look({ x: 10.5, y: 10.5 }, 0.85, { acting: 'warning' });
       await d.say(ily, 'It’s WHEE-ton, Osric. Nine languages he taught me. Can’t get him to listen about one vowel.', 'Those are stops. They bring the train here. Once he starts reading people’s names, they die. He means to fill every empty seat so the dead can finally get off.');
       let heard = false, map = false;
       for (;;) {
@@ -396,7 +407,7 @@ export const TOLLGATE: Chapter[] = [
             await d.look({ x: 11.5, y: 2.5 }, 0.68);
             await d.say(EDE, 'That’s Tomas. He can’t get a word out for the cough. I’m Ede. This is Lisbet, my sister.', 'Will you read ours together? She’s never gone anywhere without me.');
             await d.say(LISBET, 'I came here first, actually. I heard our mum through that wall, asking if she could sit down. She’s been dead twenty years.');
-            await d.look({ x: 10.5, y: 2.5 }, 0.68, { crypt: 'first' });
+            await d.look({ x: 10.5, y: 2.5 }, 0.68, { acting: 'first' });
             await d.say(null, 'Tomas takes Vell’s pencil. Beside his own name he writes FIRST. It costs him a little breath to underline it.');
             await d.showObject('volunteer-list', true);
             await d.look({ x: 11.5, y: 2.5 }, 0.68);
@@ -408,7 +419,7 @@ export const TOLLGATE: Chapter[] = [
               await d.say(null, 'Tomas. Ede and Lisbet. You say them the way you’d want yours said. The old man stops coughing.');
               await byStairs();
               await d.showObject('volunteer-list', false);
-              await d.look({ x: 11, y: 0 }, 0.68, { crypt: 'erased' });
+              await d.look({ x: 11, y: 0 }, 0.68, { acting: 'erased' });
               await d.say(null, 'The sheet is three names shorter. There’s nobody left by the altar.');
               await d.look({ x: 11.5, y: 2.5 }, 0.68);
               await d.say(VOICE, 'Thank you for riding. Please take a seat.');

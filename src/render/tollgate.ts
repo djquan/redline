@@ -66,12 +66,33 @@ export function savedSeat() {
   g.position.set(0, 0.99, -0.29);
   g.rotation.y = Math.PI;
   g.rotation.x = 0.18;
-  cyl(g, 0.81, 0.78, 0.13, 0, -0.065, 0, rim, 10).rotation.x = Math.PI / 2;
-  cyl(g, 0.7, 0.72, 0.07, 0, -0.035, 0.085, red, 10).rotation.x = Math.PI / 2;
+  // A helmet struck the upper quarter. The rim and enamel buckle together.
+  const layers = [
+    cyl(g, 0.81, 0.78, 0.13, 0, -0.065, 0, rim, 32),
+    cyl(g, 0.7, 0.72, 0.07, 0, -0.035, 0.085, red, 32),
+  ];
+  for (const layer of layers) {
+    const pos = layer.geometry.getAttribute('position');
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i), z = pos.getZ(i);
+      const dent = 1 - THREE.MathUtils.smoothstep(Math.hypot(x - 0.51, z + 0.59), 0.045, 0.36);
+      pos.setXYZ(i, x - 0.145 * dent, pos.getY(i) - 0.082 * dent, z + 0.187 * dent);
+    }
+    layer.geometry.computeVertexNormals();
+    layer.rotation.x = Math.PI / 2;
+  }
+  for (let i = 1; i < 16; i += 2) {
+    if (i === 1 || i === 3) continue;
+    const a = i * Math.PI / 8;
+    cyl(g, 0.039, 0.05, 0.03, 0.635 * Math.cos(a), 0.635 * Math.sin(a) - 0.015, 0.13, rim, 8).rotation.x = Math.PI / 2;
+  }
+  for (const x of [0.24, 0.29, 0.34]) {
+    box(g, 0.017, 0.135 - (x - 0.24) * 0.6, 0.016, x, 0.25, 0.122, enamel).rotation.z = -0.53;
+  }
   box(g, 1.22, 0.13, 0.05, 0, 0.07, 0.13, enamel);
   box(g, 0.13, 1.29, 0.05, 0, -0.65, 0.13, enamel);
   cyl(g, 0.16, 0.25, 0.14, 0, -0.07, 0.2, rim, 8).rotation.x = Math.PI / 2;
-  return batchSolids(g);
+  return batchSolids(g, [rim, red, enamel]);
 }
 
 /** A flush stone cover until the end of the first fight. The steps descend away from the road. */

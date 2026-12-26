@@ -983,11 +983,12 @@ export class App {
         if (morning) for (const m of morning.pending) this.onDisplay.set(m, KEEPSAKES[m]);
         this.dressStory();
         const gifts = morning && this.stage.presentKeepsakes(morning.keepsakes);
-        const crypt = cut && 'crypt' in cut ? this.stage.cryptShot(cut.crypt, this.world!.you.id) : undefined;
+        const shot = cut && 'acting' in cut ? cut.acting : who?.acting;
+        const act = shot && this.stage.perform(shot, this.world!.you.id);
         try {
           await orLeave(this.dialogue.say(who, lines, noted(), this.world!.hear(), line => {
-            if (!cut || 'keepsakes' in cut) return;
-            if ('crypt' in cut) { crypt?.page?.(line); return; }
+            act?.page?.(line);
+            if (!cut || 'keepsakes' in cut || 'acting' in cut) return;
             if ('shots' in cut) { street?.show(cut.shots[line - 1] ?? null); return; }
             if (line !== cut.line) return;
             this.stage.survey(cut.at, cut.wide);
@@ -995,7 +996,7 @@ export class App {
           }));
         } finally {
           street?.dispose();
-          crypt?.dispose();
+          act?.dispose();
           if (morning && gifts) {
             gifts.dispose();
             for (const m of morning.keepsakes) this.onDisplay.delete(m);
@@ -1004,7 +1005,20 @@ export class App {
           this.stage.clearSpeaker();
         }
       },
-      choose: async (who, line, choices) => { focusSpeaker(who); const picking = this.dialogue.choose(who, line, choices, this.heroes, noted(), this.world!.hear()); this.leaning(); const r = await orLeave(picking).finally(() => this.stage.clearSpeaker()); note = this.rolled = r.note; return r.chosen; },
+      choose: async (who, line, choices) => {
+        focusSpeaker(who);
+        const act = who?.acting && this.stage.perform(who.acting, this.world!.you.id);
+        try {
+          const picking = this.dialogue.choose(who, line, choices, this.heroes, noted(), this.world!.hear());
+          this.leaning();
+          const r = await orLeave(picking);
+          note = this.rolled = r.note;
+          return r.chosen;
+        } finally {
+          act?.dispose();
+          this.stage.clearSpeaker();
+        }
+      },
       gather: () => orLeave(this.gather()),
       grow: async () => { let picks: Record<string, string> = {}; await orLeave(over((done) => growth(this.world!, (chosen) => { picks = chosen; done(); }))); return picks; },
       muster: async () => { let selection: Muster = { who: [] }; await orLeave(over((done) => muster(this.world!, (chosen) => { selection = chosen; done(); }))); return selection; },

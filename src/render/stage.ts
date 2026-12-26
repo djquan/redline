@@ -9,7 +9,7 @@ import { spill } from './spills';
 import { expressWarning } from './express';
 import { type Pt, same } from '../rules/grid';
 import type { Look } from '../rules/look';
-import type { Bystander, CryptShot } from '../story/director';
+import type { ActingShot, Bystander } from '../story/director';
 import { type Placed, footprintOf, propDef } from '../world/props';
 import type { Scene, TimeOfDay } from '../world/scenes';
 import { arrangeMarkers, edgeButton } from './markers';
@@ -39,11 +39,12 @@ import { braceDoors, cutPower, relieveDriver, takeSeats } from './passengers';
 import { atTheFord, frostPine, rockCreek } from './creek';
 import { river } from './rivers';
 import { nationalMall } from './mall';
-import { mistedGlass, wetTrail } from './exchange';
+import { fadingSteps, mistedGlass, wetTrail } from './exchange';
 import { platformLeak } from './leak';
 import { platformLights } from './station';
 import { stationSteps } from './station-steps';
-import { cryptPerformance, type Performance } from './acting';
+import { performanceFor } from './acting';
+import type { Performance } from './performance';
 import { morningGifts } from './gifts';
 import { daybreak } from './dawn';
 import type { CampDetail } from '../world/camp';
@@ -663,8 +664,8 @@ export class Stage {
     return this.present(morningGifts(mates, id => this.units.get(id)?.actor));
   }
 
-  cryptShot(shot: CryptShot, hero: string) {
-    const act = cryptPerformance(shot, this.goal, this.units, hero, this.set);
+  perform(shot: ActingShot, hero: string) {
+    const act = performanceFor(shot, this.goal, this.units, hero, this.set);
     if (!act) return;
     this.cutCamera = true;
     return this.present(act);
@@ -758,6 +759,8 @@ export class Stage {
     }
     if (name === 'kettle-patrons') {
       // A saved conversation can resume after a patron has joined the party.
+      const hero = lead && this.units.get(lead)?.actor;
+      if (hero) this.set.add(fadingSteps(hero.look.scale));
       this.patrons = kettlePatrons(this.set, id => {
         const u = this.units.get(id);
         return u?.figure ? u.actor : undefined;
@@ -1194,9 +1197,9 @@ export class Stage {
     // On short screens a clamped name can completely cover the speaker.
     const space = Math.max(18, u.actor.height * 0.45 * this.host.clientHeight / (2 * this.zoom));
     let side = 0;
-    if (el.classList.contains('speaker-name') && at.y < top) {
+    if (el.classList.contains('speaker-name') && (at.y < top || this.performance?.nameRight)) {
       if (at.x + space + 2 * half < right) side = 1;
-      else if (at.x - space - 2 * half > i.left) side = -1;
+      else if (at.y < top && at.x - space - 2 * half > i.left) side = -1;
     }
     el.classList.toggle('name-right', side === 1);
     el.classList.toggle('name-left', side === -1);

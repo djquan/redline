@@ -4109,6 +4109,110 @@ test('Hob shows both sides of the card and puts it away after a reload', async (
   await expect.poll(side).toBe('away');
 });
 
+test('Grukka reads the fading trail and the rider shows a clean sole, also on Continue', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 570 });
+  await openStory(page, 'kettle', tale([]), 7, { reduceMotion: true });
+  await reach(page, '.marker:has-text("orc watching")');
+  await expect(page.locator('.dialogue')).toContainText('At the floor behind you');
+  const paired = () => page.evaluate(() => {
+    const { stage } = window.redline;
+    const head = (id: string) => {
+      const bone = stage.units.get(id)!.actor.root.getObjectByName('head')!;
+      return stage.project(bone.getWorldPosition(bone.position.clone()));
+    };
+    const a = head('you'), b = head('grukka'), bottom = document.querySelector('.dialogue')!.getBoundingClientRect().top;
+    const tracks = stage.world.getObjectByName('fading-steps')!;
+    const step = stage.project(tracks.localToWorld(tracks.position.clone().set(1.1, 0, 0)));
+    return a.x > 35 && b.x > a.x + 50 && b.x < innerWidth - 30 && [a, b].every(h => h.y > 55 && h.y < bottom - 24)
+      && step.x > 0 && step.x < a.x - 20 && step.y < bottom && stage.units.get('grukka')!.actor.root.visible;
+  });
+  await expect.poll(paired).toBe(true);
+  await page.locator('.dialogue .next').tap();
+  await expect(page.locator('.speaker-name')).toHaveText('Grukka Two-Rivers');
+  await expect.poll(paired).toBe(true);
+  await page.locator('[data-choice=boots]').tap();
+  const clean = () => page.evaluate(() => {
+    const { stage } = window.redline, lead = stage.units.get('you')!;
+    const foot = (side: string) => {
+      const bone = lead.actor.root.getObjectByName('foot' + side)!;
+      return bone.getWorldPosition(bone.position.clone());
+    };
+    const sole = foot('r'), p = stage.project(sole.clone());
+    return sole.y > foot('l').y + 0.15 && !lead.ring.visible && !stage.units.get('grukka')!.actor.root.visible
+      && document.elementFromPoint(p.x, p.y)?.tagName === 'CANVAS';
+  });
+  await expect.poll(clean).toBe(true);
+  await page.setViewportSize({ width: 751, height: 390 });
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.dialogue')).toContainText('They’re clean');
+  await expect.poll(clean).toBe(true);
+  await page.locator('.dialogue .next').tap();
+  await expect.poll(paired).toBe(true);
+  await reach(page, '[data-choice=come]');
+  await reach(page, '.dialogue:has-text("Same reason") .next');
+  await expect(page.locator('.marker:has-text("Warden Vane")')).toBeVisible();
+  expect(await page.evaluate(() => {
+    const { stage, heroes } = window.redline;
+    return heroes.length === 2 && heroes.every(c => {
+      const root = stage.units.get(c.id)!.actor.root;
+      return root.visible && root.position.x === 2 * c.pos.x + 1 && root.position.z === 2 * c.pos.y + 1;
+    });
+  })).toBe(true);
+});
+
+test('the rider lifts the other boot so a belt lantern cannot cover the sole', async ({ page }) => {
+  await page.setViewportSize({ width: 475, height: 660 });
+  await openStory(page, 'kettle', tale(['maren', 'pip'], w => {
+    w.tale.pack = [{ id: 'lantern', source: 'Battle' }];
+    w.tale.equipped = { lantern: 'you' };
+    w.find('you', 'boots', 'Express Boots');
+  }));
+  await reach(page, '.marker:has-text("orc watching")');
+  await reach(page, '[data-choice=boots]');
+  await expect.poll(() => page.evaluate(() => {
+    const { stage } = window.redline, root = stage.units.get('you')!.actor.root;
+    const at = (name: string) => root.getObjectByName(name)!.getWorldPosition(root.position.clone());
+    const left = at('footl'), right = at('footr');
+    if (left.y < right.y + 0.19) return false;
+    const shoe = stage.project(left), lamp = stage.project(at('worn-lantern'));
+    return shoe.x - lamp.x > 48 && !!root.getObjectByName('footl')!.getObjectByName('worn-boots')
+      && !stage.units.get('pip')!.actor.root.visible && document.elementFromPoint(shoe.x, shoe.y)?.tagName === 'CANVAS';
+  })).toBe(true);
+});
+
+test('two veterans share a drink in silence across Maren’s table, including on Continue', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 570 });
+  await openStory(page, 'kettle', tale([]), 7, { reduceMotion: true });
+  await reach(page, '.marker:has-text("soldier drinking")');
+  await reach(page, '[data-choice=salute]');
+  const seated = () => page.evaluate(() => {
+    const { stage } = window.redline, cup = stage.world.getObjectByName('second-drink')!;
+    const shield = stage.world.getObjectByName('maren-shield')!;
+    const onScreen = (o: import('three').Object3D) => {
+      const p = stage.project(o.getWorldPosition(o.position.clone()));
+      return document.elementFromPoint(p.x, p.y)?.tagName === 'CANVAS';
+    };
+    const you = stage.units.get('you')!, maren = stage.units.get('maren')!;
+    return cup.visible && shield.visible && shield.getWorldPosition(shield.position.clone()).y < 0.9
+      && !you.ring.visible && you.actor.root.position.x < 18 && maren.actor.root.position.x > 20
+      && [cup, shield, you.actor.root.getObjectByName('head')!, maren.actor.root.getObjectByName('head')!].every(onScreen);
+  });
+  await expect(page.locator('.dialogue')).toContainText('You drink for a while');
+  await expect.poll(seated).toBe(true);
+  await page.setViewportSize({ width: 751, height: 390 });
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.dialogue')).toContainText('You drink for a while');
+  await expect.poll(seated).toBe(true);
+  await page.locator('.dialogue .next').tap();
+  await expect(page.locator('.dialogue')).toContainText('North road');
+  await expect.poll(seated).toBe(true);
+  await page.locator('.dialogue .next').tap();
+  await expect(page.locator('.marker:has-text("Warden Vane")')).toBeVisible();
+  expect(await page.evaluate(() => ['second-drink', 'maren-shield'].map(n => window.redline.stage.world.getObjectByName(n)?.visible))).toEqual([false, false]);
+});
+
 test('Maren takes the shield off her spare seat when she joins', async ({ page }) => {
   await page.setViewportSize({ width: 751, height: 390 });
   await openStory(page, 'kettle', tale([]));
@@ -4118,6 +4222,13 @@ test('Maren takes the shield off her spare seat when she joins', async ({ page }
   expect(await shield()).toBe(true);
   expect(await page.evaluate(() => !!window.redline.stage.world.getObjectByName('soldiers-stool'))).toBe(true);
   await reach(page, '[data-choice=drink]');
+  const height = () => page.evaluate(() => {
+    const o = window.redline.stage.world.getObjectByName('maren-shield')!;
+    return o.getWorldPosition(o.position.clone()).y;
+  });
+  await expect.poll(height).toBeGreaterThan(0.94);
+  await page.locator('.dialogue .next').tap();
+  await expect.poll(height).toBeLessThan(0.9);
   await reach(page, '.dialogue:has-text("I’ll see you as far as Thornwood") .next');
   await expect.poll(shield).toBe(false);
   expect(await page.evaluate(() => !!window.redline.stage.world.getObjectByName('soldiers-stool'))).toBe(false);

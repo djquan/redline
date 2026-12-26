@@ -1,30 +1,13 @@
 import * as THREE from 'three';
-import type { CryptShot } from '../story/director';
+import type { ActingShot } from '../story/director';
 import type { Actor } from './actor';
 import { release } from './assets';
 import { CALLED_STOPS, markRegister } from './crypt';
 import { cyl, mat } from './solids';
+import { e, frame, turn, type Performance, type Performer } from './performance';
+import { kettleShot } from './kettle-acting';
 
-/** A shot borrows the actual cast for one speech, including its return from a save. */
-export interface Performance {
-  framing(width: number, height: number): number;
-  tick(dt: number, still: boolean): void;
-  page?(line: number): void;
-  dispose(): void;
-}
-
-const e = (x: number, y = 0, z = 0) => new THREE.Euler(x, y, z);
-const frame = (w: number, h: number) => (width: number, height: number) => Math.max(1, Math.min(width / w, height / h, 180));
 const { smoothstep } = THREE.MathUtils;
-
-/** The base pose keeps breathing. Apply the gesture after the idle clip. */
-function turn(actor: Actor, bone: string, from: THREE.Euler, to: THREE.Euler) {
-  const joint = actor.root.getObjectByName(bone)!;
-  const a = new THREE.Quaternion().setFromEuler(from), b = new THREE.Quaternion().setFromEuler(to);
-  return (t: number) => joint.quaternion.slerpQuaternions(a, b, t);
-}
-
-interface Performer { actor: Actor; ring: THREE.Mesh }
 
 function sleeve(at: THREE.Vector3, { actor: hero, ring }: Performer, elf: Actor): Performance {
   const wasShown = ring.visible;
@@ -206,9 +189,11 @@ function first(at: THREE.Vector3, tomas: Actor, page: THREE.Mesh): Performance {
   };
 }
 
-export function cryptPerformance(shot: CryptShot, at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, hero: string, set: THREE.Object3D): Performance | undefined {
+export function performanceFor(shot: ActingShot, at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, hero: string, set: THREE.Object3D): Performance | undefined {
   const player = cast.get(hero), elf = cast.get('ilyrene')?.actor, dean = cast.get('foe-0')?.actor;
   switch (shot) {
+    case 'watch-floor': case 'tracker': case 'clean-boots': case 'dent': case 'salute': case 'chair':
+      return player && kettleShot(shot, at, cast, player, set);
     case 'sleeve': return player && elf && sleeve(at, player, elf);
     case 'chant': return dean && chant(dean);
     case 'erased':

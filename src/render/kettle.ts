@@ -184,6 +184,14 @@ export function lastOrders(props: Placed[]) {
       box(top, 0.96, 0.024, 4.08, 0, 0.002, 0, wine);
       for (const z of [-1.85, 1.85]) box(top, 0.96, 0.01, 0.07, 0, 0.026, z, brass);
       mug(top, 0.61, 0.77, false);
+      const second = new THREE.Group();
+      mug(second, 0, 0, true);
+      batchSolids(second, [glaze, ivory, brass]);
+      second.name = 'second-drink';
+      second.position.set(-0.69, 0.01, 0.08);
+      second.rotation.y = Math.PI;
+      second.visible = false;
+      top.add(second);
       cyl(top, 0.29, 0.2, 0.48, -0.36, 0.026, -1.22, glaze, 9);
       cyl(top, 0.12, 0.29, 0.21, -0.36, 0.5, -1.22, glaze, 9);
       cyl(top, 0.13, 0.11, 0.21, -0.36, 0.71, -1.22, glaze, 9);
