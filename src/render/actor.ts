@@ -3,7 +3,7 @@ import type { Attack, Creature } from '../rules/creature';
 import type { Look } from '../rules/look';
 import type { Bystander } from '../story/director';
 import { loadBody, loadClips, release } from './assets';
-import { type Beast, type Mood, buildBeast } from './beasts';
+import { type Beast, type DogCue, type Mood, buildBeast } from './beasts';
 import { captainsHarness, pipPockets, scholarsHat, smithsBeard, trackersMantle, travellingLute } from './companions';
 import { redScarf } from './bridge';
 import { borrowedCoat, heraldTrumpet } from './coronation';
@@ -70,6 +70,7 @@ export class Actor {
   private watch?: THREE.Group;
   private strumming?: THREE.Object3D;
   private strumTime = 0;
+  private trick?: DogCue;
   private lunge?: { stride: THREE.Vector3; hit: number; end: number };
   private restAt = Infinity;
 
@@ -138,6 +139,10 @@ export class Actor {
     if (!this.fallen) this.rest();
   }
 
+  dogCue(kind: DogCue['kind'], active: boolean, animate: boolean) {
+    this.trick = active ? { kind, elapsed: animate ? 0 : 1 } : undefined;
+  }
+
   tick(dt: number, reduced = false, realSeconds = dt) {
     this.time += dt;
     if (this.time > this.restAt && !this.fallen) this.rest();
@@ -164,7 +169,8 @@ export class Actor {
       this.spin.worldToLocal(this.watch.position);
       this.watch.position.y += 0.105;
     }
-    this.beast?.tick(reduced && this.mood === 'idle' ? 0.69 : this.time, this.mood, this.time - this.moodAt);
+    if (this.trick) this.trick.elapsed = reduced ? 1 : Math.min(1, this.trick.elapsed + realSeconds);
+    this.beast?.tick(reduced && this.mood === 'idle' ? 0.69 : this.time, this.mood, this.time - this.moodAt, this.trick);
     let turn = this.heading - this.spin.rotation.y;
     turn = Math.atan2(Math.sin(turn), Math.cos(turn));
     this.spin.rotation.y += turn * Math.min(1, dt * 12);

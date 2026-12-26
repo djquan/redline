@@ -5798,6 +5798,19 @@ for (const [width, height] of [SCREENS['cover, large text'], SCREENS['unfolded u
   });
 }
 
+const miloPaperVisible = (page: Page, sheet: string) => page.evaluate(name => {
+  const { stage } = window.redline;
+  const paper = stage.world.getObjectByName(name) as import('three').Mesh;
+  if (!paper) return false;
+  const points = paper.geometry.getAttribute('position');
+  if (points.getX(2) < 1.7) return false;
+  return [0, 2, 3, 5].every(i => {
+    const at = paper.localToWorld(paper.position.clone().fromBufferAttribute(points, i));
+    const { x, y } = stage.project(at);
+    return document.elementFromPoint(x, y) === stage.renderer.domElement;
+  });
+}, sheet);
+
 for (const [width, height, reward] of [[412, 570, 'print'], [933, 610, 'picture']] as const) {
   test(`Biscuit's collar leaves the bench and comes back on the dog at ${width}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
@@ -5841,15 +5854,75 @@ for (const [width, height, reward] of [[412, 570, 'print'], [933, 610, 'picture'
     await page.locator('.dialogue .next').waitFor();
     expect(await dog()).toEqual({ boy: true, dog: true, tied: true, collar: false });
     await reach(page, '[data-choice=' + reward + ']');
+    const sheet = reward === 'print' ? 'milo-paw' : 'milo-portrait';
+    await expect(page.locator('.dialogue')).toContainText('collar');
+    await expect.poll(() => miloPaperVisible(page, sheet)).toBe(true);
+    const journal = (await saved(page)).trail.entries;
     await reload();
+    await expect.poll(() => miloPaperVisible(page, sheet)).toBe(true);
+    expect((await saved(page)).trail.entries).toEqual(journal);
     expect(await dog()).toEqual({ boy: true, dog: true, tied: true, collar: true });
     await page.locator('.open-pack').tap();
     const items = page.locator('.story-items');
     await expect(items).not.toContainText('Red collar');
     await expect(items).toContainText(reward === 'print' ? 'Paw print' : 'Milo’s drawing');
     await expect(items.locator('svg.find-art')).toHaveCount(1);
+    const paper = items.locator('.souvenir canvas');
+    await paper.scrollIntoViewIfNeeded();
+    await expect(paper).toBeInViewport();
+    expect(await paper.evaluate((canvas, name) => {
+      const held = window.redline.stage.world.getObjectByName(name) as import('three').Mesh<import('three').PlaneGeometry, import('three').MeshBasicMaterial>;
+      const art = held.material.map!.image as HTMLCanvasElement;
+      return art.toDataURL() === (canvas as HTMLCanvasElement).toDataURL() && canvas.clientWidth > 130;
+    }, sheet)).toBe(true);
+    await page.locator('.pack [data-back]').tap();
+    await page.locator('.dialogue .next').tap();
+    await expect(page.locator('.speaker-name')).toHaveText('Milo');
+    const onBench = () => page.evaluate(() => {
+      const { stage } = window.redline;
+      const paw = stage.world.getObjectByName('bench-paw');
+      const p = paw && stage.project(paw.getWorldPosition(paw.position.clone()));
+      const leg = stage.units.get('extra-biscuit')!.actor.root.getObjectByName('animal-leg')!;
+      return { kit: !!stage.world.getObjectByName('milo-kit')?.visible, paw: !!paw, shown: !!p && document.elementFromPoint(p.x, p.y) === stage.renderer.domElement,
+        raised: leg.rotation.x < -1.4, holding: !!stage.world.getObjectByName('story-closeup') };
+    });
+    const inked = reward === 'print';
+    await expect.poll(onBench).toEqual({ kit: true, paw: inked, shown: inked, raised: inked, holding: false });
+    await reload();
+    await expect(page.locator('.speaker-name')).toHaveText('Milo');
+    await expect.poll(onBench).toEqual({ kit: true, paw: inked, shown: inked, raised: inked, holding: false });
+    await page.locator('.dialogue .next').tap();
+    await expect(page.locator('.speaker-name')).toHaveText('Denise Okafor');
+    await expect.poll(onBench).toMatchObject({ kit: false, paw: inked, raised: false, holding: false });
   });
 }
+
+test('Biscuit answers the tag twice and holds the second tilt with reduced motion', async ({ page }) => {
+  await page.setViewportSize({ width: 751, height: 390 });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await openStory(page, 'last-train', tale(['maren'], w => w.flag('red-collar')), 7, { largeText: true });
+  const next = page.locator('.dialogue .next');
+  await next.tap();
+  const tilt = () => page.evaluate(() => window.redline.stage.units.get('extra-biscuit')!.actor.root.getObjectByName('animal-head')!.rotation.z);
+  // Sample from before the tap so even a slow browser catches the first tilt.
+  await Promise.all([next.tap(), expect.poll(tilt, { intervals: [30] }).toBeGreaterThan(0.42)]);
+  await expect(page.locator('.dialogue')).toContainText('brass tag jingles');
+  await expect.poll(tilt).toBeLessThan(-0.46);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.dialogue')).toContainText('brass tag jingles');
+  await expect.poll(tilt).toBeLessThan(-0.46);
+  await next.tap();
+  await expect.poll(tilt).toBeGreaterThanOrEqual(0);
+  await expect(page.locator('[data-choice=picture]')).toBeVisible();
+  expect(await lost(page, '.dialogue')).toEqual([]);
+  expect(await page.locator('.dialogue').evaluate(panel => panel.scrollHeight <= panel.clientHeight)).toBe(true);
+  await page.locator('[data-choice=print]').tap();
+  await expect(page.locator('.dialogue')).toContainText('receipt');
+  await page.setViewportSize({ width: 344, height: 882 });
+  await expect.poll(() => miloPaperVisible(page, 'milo-paw')).toBe(true);
+});
 
 for (const [width, height] of [SCREENS['cover, large text'], SCREENS['unfolded on its side']]) {
   test(`two signatures open one crew locker, even after changing formation and reloading at ${width}`, async ({ page }) => {

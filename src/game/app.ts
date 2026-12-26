@@ -790,7 +790,9 @@ export class App {
   private storyObject(item: StoryObject, visible: boolean, animate = true) {
     const w = this.world!;
     if (isCampDetail(item)) this.stage.campDetail(item, visible, w.you.name);
-    else if (item === 'thornwood-spoils' || item === 'fare-spoils') {
+    else if (item === 'milo-paw' || item === 'milo-portrait') {
+      this.stage.miloReward(item === 'milo-paw' ? 'paw' : 'portrait', visible, w.you, animate);
+    } else if (item === 'thornwood-spoils' || item === 'fare-spoils') {
       const source = item === 'thornwood-spoils' ? 'Thornwood chest' : 'Crypt chest';
       const parcel = w.tale.pack?.find(f => f.source === source);
       this.stage.showTreasure(visible, parcel && BOONS[parcel.id]?.name, animate);

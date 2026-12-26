@@ -5,7 +5,7 @@ export type BodyModel = (typeof BODY_MODELS)[number];
 export interface Look {
   body: BodyModel | 'wolf' | 'rat' | 'ooze' | 'imp';
   skin: string; hair: string; cloth: string; accent: string; scale: number; headgear: boolean; cape: boolean;
-  features: ('ears' | 'goblin-ears' | 'tusks' | 'beard' | 'horns' | 'glow' | 'tie' | 'satchel' | 'harness' | 'pockets' | 'braids' | 'scholar-hat' | 'mantle' | 'lute' | 'radio-vest' | 'driver-jacket' | 'post-coat' | 'mail-cap' | 'kettle-apron' | 'academy-stole' | 'wet-hat' | 'oilskin' | 'inked-oilskin' | 'station-coat' | 'red-scarf' | 'winter-wraps' | 'glasses' | 'cap' | 'floppy-ears' | 'collar')[]; tint?: string;
+  features: ('ears' | 'goblin-ears' | 'tusks' | 'beard' | 'horns' | 'glow' | 'tie' | 'satchel' | 'harness' | 'pockets' | 'braids' | 'scholar-hat' | 'mantle' | 'lute' | 'radio-vest' | 'driver-jacket' | 'post-coat' | 'mail-cap' | 'kettle-apron' | 'academy-stole' | 'wet-hat' | 'oilskin' | 'inked-oilskin' | 'station-coat' | 'red-scarf' | 'winter-wraps' | 'glasses' | 'cap' | 'floppy-ears' | 'collar' | 'inked-paw')[]; tint?: string;
 }
 
 export const SKINS = ['#f6c9a4', '#e0a878', '#c08552', '#8d5a36', '#5c3a26', '#3d271c'];

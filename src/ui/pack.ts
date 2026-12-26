@@ -11,6 +11,7 @@ import { h, signed } from './dom';
 import { portraitOf, sheet } from './sheet';
 import { outfit } from './outfit';
 import { compare } from './replacements';
+import { miloPaper } from '../render/milo';
 import { findArt } from './findArt';
 
 function held(hands: Hands) {
@@ -27,6 +28,18 @@ export function pack(w: World, close: () => void, save: (() => void) | null) {
   const status = h('p', { class: 'pack-status', role: 'status' });
   const views = ['All', 'Equipped', 'Story', 'Gear'] as const;
   let view: typeof views[number] = 'All';
+  const info = (title: string, text: string) => h('div', { class: 'pack-info' }, h('b', {}, title), h('p', {}, text));
+  const papers = new Map<string, HTMLCanvasElement>();
+  function souvenir(item: ReturnType<typeof storyItems>[number]) {
+    const entry = info(item.name, item.text);
+    if (item.icon === 'paw' || item.icon === 'portrait') {
+      const paper = papers.get(item.icon) ?? miloPaper(item.icon, w.you);
+      paper.setAttribute('aria-hidden', 'true');
+      papers.set(item.icon, paper);
+      entry.append(paper);
+    }
+    return h('div', { class: 'souvenir' }, findArt(item.icon), entry);
+  }
   let selected = builds[0]!, inventory = true;
   function draw(keepPosition = false) {
     const prior = keepPosition && body.querySelector('.pack-items');
@@ -45,7 +58,6 @@ export function pack(w: World, close: () => void, save: (() => void) | null) {
     tabs.replaceChildren(...['Inventory', 'Character sheet'].map((text, i) => h('button', {
       'aria-pressed': inventory === !i, onclick: () => { inventory = i === 0; draw(); body.scrollTop = 0; },
     }, text)));
-    const info = (title: string, text: string) => h('div', { class: 'pack-info' }, h('b', {}, title), h('p', {}, text));
     const pieces = [...(tale.pack ?? [])].reverse()
       .filter(({ id }) => view === 'All' || (view === 'Equipped' && tale.equipped?.[id] === b.id))
       .map(find => {
@@ -154,7 +166,7 @@ export function pack(w: World, close: () => void, save: (() => void) | null) {
     }
     if (view === 'Story' || (view === 'All' && clues.length)) {
       items.append(h('section', { class: 'story-items' }, h('h3', {}, 'Story items'),
-        clues.length ? clues.map(item => h('div', { class: 'souvenir' }, findArt(item.icon), info(item.name, item.text))) : h('p', {}, 'Letters, clues and other mementos will appear here.')));
+        clues.length ? clues.map(souvenir) : h('p', {}, 'Letters, clues and other mementos will appear here.')));
     }
     if (view === 'All' || view === 'Gear') {
       items.append(h('h3', {}, 'Carried gear'), info(ARMORS[b.armor]!.name, held(b.hands)));

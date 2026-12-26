@@ -15,6 +15,8 @@ import type { Scene, TimeOfDay } from '../world/scenes';
 import { arrangeMarkers, edgeButton } from './markers';
 import { blackGlass, looseStone, savedSeat, stairwell, tollBell, watchRug } from './tollgate';
 import { watchInHand } from './watch';
+import { markedSeat, openReward, pencilCase } from './autograph';
+import type { Keepsake, Sitter } from './milo';
 import type { Closeup } from './closeup';
 import { treasure } from './treasure';
 import { lapBook, lectureDesk, rainWindows } from './lecture';
@@ -302,6 +304,7 @@ export class Stage {
         this.leak = platformLeak(b.o);
         this.set.add(this.leak.group);
       }
+      if (scene.id === 'metro' && b.p.prop === 'granite-bench' && b.p.x === 14) b.o.name = 'milo-bench';
       if (scene.id === 'metro' && b.p.prop === 'granite-bench' && b.p.x === 7) {
         const collar = redCollar();
         collar.name = 'lost-collar';
@@ -615,6 +618,13 @@ export class Stage {
     return street;
   }
 
+  miloReward(kind: Keepsake, visible: boolean, hero: Sitter, animate: boolean) {
+    this.dismissCloseup();
+    if (!visible) return;
+    this.closeup = openReward(kind, hero, animate);
+    this.set.add(this.closeup.group);
+  }
+
   showTreasure(visible: boolean, label: string | undefined, animate: boolean) {
     this.dismissCloseup();
     const chest = this.chests.find(c => c.lid.rotation.x < -1)?.body;
@@ -633,6 +643,14 @@ export class Stage {
   }
 
   showObject(name: string, visible: boolean, lead?: string, animate = true) {
+    if (name === 'tag-jingle' || name === 'give-paw') {
+      this.units.get('extra-biscuit')?.actor.dogCue(name, visible, animate);
+      return;
+    }
+    if ((name === 'bench-paw' || name === 'milo-kit') && visible && !this.set.getObjectByName(name)) {
+      this.set.getObjectByName('milo-bench')?.add(name === 'bench-paw' ? markedSeat() : pencilCase());
+      return;
+    }
     if (name === 'check-pockets') {
       for (const { actor } of this.units.values()) {
         if (visible) actor.gesture('pockets');

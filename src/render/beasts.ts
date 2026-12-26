@@ -3,7 +3,8 @@ import { batchSolids } from './solids';
 import type { Look } from '../rules/look';
 
 export type Mood = 'idle' | 'walk' | 'attack' | 'hurt' | 'dead';
-export interface Beast { root: THREE.Group; tick(time: number, mood: Mood, since: number): void }
+export interface DogCue { kind: 'tag-jingle' | 'give-paw'; elapsed: number }
+export interface Beast { root: THREE.Group; tick(time: number, mood: Mood, since: number, cue?: DogCue): void }
 
 const mat = (c: string, o: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.9, flatShading: true, ...o });
 const darker = (c: string, by: number) => `#${new THREE.Color(c).multiplyScalar(by).getHexString()}`;
@@ -98,6 +99,8 @@ function quadruped(tint: string, features: Look['features'], rat = false): Beast
     batchSolids(tail, palette);
   }
   batchSolids(head, palette);
+  const ink = features.includes('inked-paw') ? mat('#642887') : undefined;
+  if (ink) palette.push(ink);
   const legs = ([[-1, 1], [1, 1], [-1, -1], [1, -1]] as const).map(([x, z]) => {
     const leg = new THREE.Group();
     leg.name = 'animal-leg';
@@ -108,10 +111,14 @@ function quadruped(tint: string, features: Look['features'], rat = false): Beast
     const heel = rear ? -0.078 : 0;
     add(leg, new THREE.CylinderGeometry(r, r * 0.72, height * 0.58, 7), shadow, 0, -height * 0.584, heel, rear ? 0.18 : 0);
     oval(leg, rat ? pink : bib, 0, -height + r * 0.72, heel + 0.045, r, r * 0.74, r * 1.48);
+    if (ink && x === -1 && !rear) {
+      oval(leg, ink, 0, -height + 0.047, 0.05, 0.117, 0.063, 0.157);
+      oval(leg, ink, -0.03, -height + 0.1, 0.14, 0.086, 0.057, 0.07);
+    }
     return batchSolids(leg, palette);
   });
   batchSolids(body, palette);
-  return { root, tick(time, mood, since) {
+  return { root, tick(time, mood, since, cue) {
     const down = mood === 'dead' ? Math.min(1, since * 3) : 0;
     root.rotation.z = down * 1.53;
     root.position.x = height * down;
@@ -126,6 +133,17 @@ function quadruped(tint: string, features: Look['features'], rat = false): Beast
     tail.rotation.y = Math.sin(time * (dog ? 6.5 : 3)) * (dog ? 0.68 : 0.24) * (1 - down);
     tail.rotation.x = rat ? 0 : dog ? 0.46 : -0.62;
     if (dog) head.rotation.z = Math.max(0, Math.sin(time * 1.9)) * 0.33;
+    if (cue?.kind === 'tag-jingle') {
+      // A questioning tilt, then one the other way when they try it again.
+      const t = cue.elapsed;
+      head.rotation.x = -0.28 * THREE.MathUtils.smoothstep(t, 0, 0.2);
+      head.rotation.z = 0.56 * THREE.MathUtils.smoothstep(t, 0, 0.28) - 1.09 * THREE.MathUtils.smoothstep(t, 0.58, 0.96);
+    } else if (cue?.kind === 'give-paw') {
+      const lift = THREE.MathUtils.smoothstep(cue.elapsed, 0.14, 0.57);
+      head.rotation.x = -0.34 * lift;
+      head.rotation.z = 0.25 * lift;
+      legs[0]!.rotation.x = -1.59 * lift;
+    }
   } };
 }
 

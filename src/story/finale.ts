@@ -26,15 +26,19 @@ export { HEAVY, hands };
 
 function platform(w: World, boarded = 0) {
   const facing = { x: 6, y: 9 };
-  const milo = w.has('biscuit-print') ? { ...MILO.look, features: ['inked-oilskin' as const] } : MILO.look;
+  const signed = w.has('biscuit-print');
+  const milo = signed ? { ...MILO.look, features: ['inked-oilskin' as const] } : MILO.look;
+  const rewarded = signed || w.has('biscuit-picture');
+  const boyAt = rewarded ? { x: 13, y: 8 } : { x: 11, y: 7 };
+  const dogAt = { x: boyAt.x, y: boyAt.y + 1 };
   const dog: Required<Speaker> = { name: 'Biscuit', look: { ...MILO.look, body: 'wolf', scale: 0.81, tint: '#d69b58',
-    features: w.has('biscuit-print') || w.has('biscuit-picture') ? ['floppy-ears', 'collar'] : ['floppy-ears'] } };
+    features: signed ? ['floppy-ears', 'collar', 'inked-paw'] : rewarded ? ['floppy-ears', 'collar'] : ['floppy-ears'] } };
   return [
     { ...DENISE, at: { x: 8, y: 10 }, facing },
     ...(w.has('riders-saved') ? [{ ...RAY, at: { x: 9, y: 7 }, facing }] : []),
-    { ...MILO, look: milo, id: 'extra-milo', at: { x: 11, y: 7 }, facing: { x: 11, y: 8 } },
-    { ...dog, id: 'extra-biscuit', at: { x: 11, y: 8 }, facing: { x: 12, y: 8.27 } },
-    { ...NURSE, id: 'extra-nurse', at: { x: 12, y: 9 }, facing: { x: 11, y: 10 } },
+    { ...MILO, look: milo, id: 'extra-milo', at: boyAt, facing: dogAt },
+    { ...dog, id: 'extra-biscuit', at: dogAt, facing: { x: dogAt.x + 1, y: dogAt.y + 0.46 } },
+    { ...NURSE, id: 'extra-nurse', at: { x: 12, y: 10 }, facing: { x: 11, y: 10 } },
     ...(boarded ? [] : [{ ...VIOLET, id: 'extra-violet', at: { x: 10, y: 8 }, facing }]),
     ...crowd(21, [9, 9, 12, 5], facing).slice(Math.max(0, boarded - 1)),
   ];
@@ -115,23 +119,36 @@ async function placed(d: Director, w: World) {
 }
 
 async function biscuit(d: Director, w: World) {
-  await d.look({ x: 11.5, y: 8 }, 0.6);
+  await d.look({ x: 11.5, y: 7.67 }, 0.29);
+  await d.showObject('tag-jingle', true);
   await d.say(null, 'The brass tag jingles in your pack. The dog tips her head sideways. You try it again. So does she.');
+  await d.showObject('tag-jingle', false);
+  await d.look({ x: 11.5, y: 8 }, 0.54);
   const reward = await d.choose(MILO, 'That’s hers! I’m Milo. You saw the bit about the reward, right? I’ve got a pen and her paw will fit on the ink pad.', [
     { id: 'print', text: 'I’d love her autograph.' }, { id: 'picture', text: 'Could you draw us together instead?' },
   ]);
   w.unflag('red-collar');
   w.flag('biscuit-' + reward.id);
   await d.crowd(platform(w));
-  await d.look({ x: 11.5, y: 8 }, 0.6);
   w.did('You gave Biscuit her collar back. Milo paid the reward.');
-  if (reward.id === 'print') {
-    await d.say(null, 'Milo snaps the red collar shut. Biscuit signs a receipt, the bench and the front of Milo’s coat. You keep the receipt.');
-    await d.say(MILO, 'She does a whole lot of autographs. Mostly on the kitchen floor.');
-  } else {
-    await d.say(null, 'Milo fastens the collar and takes a long look at the two of you. In the drawing, Biscuit is the size of a pony. She’s wearing three medals.');
-    await d.say(MILO, 'One for coming when I call. The other two are for when she starts doing it again.');
-  }
+  const print = reward.id === 'print', paper = print ? 'milo-paw' : 'milo-portrait';
+  const bench = { x: 13.98, y: 9.06 };
+  await d.look(bench, 0.36);
+  await d.showObject('milo-kit', true);
+  if (print) await d.showObject('bench-paw', true);
+  await d.showObject(paper, true);
+  await d.say(null, print
+    ? 'Milo snaps the red collar shut. Biscuit signs a receipt, the bench and the front of Milo’s coat. You keep the receipt.'
+    : 'Milo fastens the collar and takes a long look at the two of you. In the drawing, Biscuit is the size of a pony. She’s wearing three medals.');
+  await d.showObject(paper, false);
+  if (print) await d.showObject('give-paw', true);
+  await d.look(bench, 0.36, { line: 1, at: bench, wide: 0.36 });
+  await d.say({ ...MILO, to: { name: 'Biscuit' } }, print
+    ? 'She does a whole lot of autographs. Mostly on the kitchen floor.'
+    : 'One for coming when I call. The other two are for when she starts doing it again.');
+  if (print) await d.showObject('give-paw', false);
+  await d.showObject('milo-kit', false);
+  await d.look(bench, 0.6);
 }
 
 async function fillIt(d: Director, w: World) {
@@ -416,6 +433,7 @@ const ENDS: Record<End, Chapter['play']> = {
     await d.say(as(love), { maren: 'It’s a post. I’ve held worse. Go on, get off. Get OFF, before I think about it.', brannoch: 'Hessa’s here. I’ll have company. Oh, love. You might have asked.', grukka: 'So that’s the end of the trail. Huh. It was me.', pip: 'The one time. The one time I’d have given it to you.', fizzwick: 'I didn’t write this one.', ilyrene: 'I did say that you’d changed the answer.' }[love]);
     w.bury(love); w.part(love, 'dead');
     await d.scene('metro', 'night', 'none');
+    if (w.has('biscuit-print')) await d.showObject('bench-paw', true);
     await d.openExit();
     await d.showObject('crowded-windows', true);
     const facing = { x: 14, y: 2 };
