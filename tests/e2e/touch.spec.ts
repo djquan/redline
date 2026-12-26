@@ -3305,9 +3305,17 @@ test('the Conductor encounter explains the stakes and identifies the target on a
     return Math.abs(label.x + label.width / 2 - innerWidth / 2) < 2 && label.top > document.querySelector('.log')!.getBoundingClientRect().bottom;
   })).toBe(true);
   expect(await lost(page, '.goal')).toEqual([]);
-  await page.evaluate(() => window.redline.stage.look({ x: 1, y: 16 }, true));
+  await page.evaluate(() => {
+    const { stage } = window.redline;
+    // Exercise the crowded edge with the Conductor's model arriving last.
+    const [id, target] = [...stage.units].find(([, u]) => u.pointer.classList.contains('leader'))!;
+    stage.units.delete(id);
+    stage.units.set(id, target);
+    stage.look({ x: 1, y: 16 }, true);
+  });
   const arrow = page.locator('.pointer.leader');
   await expect(arrow).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Return to Brannoch/ })).toBeVisible();
   await expect(arrow).toHaveAccessibleName(/Show The Conductor/);
   await expect(arrow.locator('b')).toHaveText('Vell');
   await expect(page.locator('.plate .target-name')).toBeHidden();

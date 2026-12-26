@@ -483,10 +483,13 @@ export class Stage {
     this.arriving.delete(id);
     const u = this.units.get(id);
     if (!u) return;
+    if (u === this.leader) this.leader = undefined;
+    if (u === this.returnTo) this.returnTo = undefined;
     u.actor.dispose(); u.plate.remove(); u.pointer.remove(); this.units.delete(id);
   }
   setHealth(id: string, share: number) { const u = this.units.get(id); if (u) { u.fill.style.width = `${share * 100}%`; u.plate.classList.toggle('low', share < 0.35); u.plate.classList.toggle('gone', share <= 0 && u.side === 'foe'); } }
   private returnTo?: Unit;
+  private leader?: Unit;
   setActive(id: string | null) {
     const unit = id ? this.units.get(id) : undefined;
     if (this.returnTo && this.returnTo !== unit) this.returnTo.pointer.hidden = true;
@@ -514,6 +517,7 @@ export class Stage {
   crown(id: string, name: string) {
     const u = this.units.get(id);
     if (!u) return;
+    this.leader = u;
     (u.ring.material as THREE.MeshBasicMaterial).color.set('#ffc34a');
     u.pointer.classList.add('leader');
     const label = document.createElement('span');
@@ -879,14 +883,16 @@ export class Stage {
     // Read the viewport once before writing any transforms. Health bars are hidden outside combat.
     const bounds = this.grid?.visible ? this.host.getBoundingClientRect() : null;
     const arrows: Pt[] = [];
+    // Reserve space for the active hero and the objective regardless of model load order.
     if (bounds && this.returnTo) this.point(this.returnTo, arrows, bounds);
+    if (bounds && this.leader && this.leader !== this.returnTo && !this.leader.plate.hidden) this.point(this.leader, arrows, bounds);
     for (const u of this.units.values()) {
       u.actor.tick(dt * Math.min(4, this.pace));
       if (u.ring.userData.active) u.ring.scale.setScalar(instant ? 1.08 : 1.08 + Math.sin(t * 4) * 0.06);
       if (!bounds || u.plate.hidden) continue;
       const p = this.project(u.actor.root.position.clone().setY(u.actor.height + 0.25), bounds);
       u.plate.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px)`;
-      if (u !== this.returnTo && (u.side === 'foe' || u.pointer.classList.contains('leader'))) this.point(u, arrows, bounds);
+      if (u.side === 'foe' && u !== this.leader) this.point(u, arrows, bounds);
     }
     this.positionMarkers();
     this.wires.children.forEach((w, i) => { const glow = w.getObjectByName('glow') as THREE.Mesh<THREE.BufferGeometry, THREE.Material>; const spit = this.reduced ? 0 : Math.max(0, Math.sin(t * 5 + i * 2) * Math.sin(t * 13 + i)); glow.material.opacity = 0.4 + spit * 0.4; w.getObjectByName('arcs')!.children.forEach((a, k) => { a.visible = this.reduced ? k === 0 : Math.floor(t * 11 + i * 3) % 6 === k; }); });
