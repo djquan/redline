@@ -4408,6 +4408,35 @@ test('Farragut opens on the station name, the vault and the train on a folded ph
   }
 });
 
+test('Denise and the October repair tag stay in view while she warns about the leak', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 412, height: 570 });
+  await openStory(page, 'farragut', tale(['maren', 'brannoch', 'pip'], w => w.grow({})));
+  await reach(page, '.marker:has-text("woman with a radio")');
+  await reach(page, '[data-choice=yes]');
+  await reach(page, '.dialogue:has-text("shoe scrapes") .next');
+  for (const [width, height] of [[412, 570], [751, 390], [344, 882], [704, 850]] as const) {
+    await page.setViewportSize({ width, height });
+    if (width === 751) {
+      await page.reload();
+      await page.getByRole('button', { name: /^Continue/ }).tap();
+    }
+    await expect(page.locator('.dialogue')).toContainText('that pipe in October');
+    await expect(page.locator('.speaker-name')).toHaveText('Denise Okafor');
+    await expect.poll(() => page.evaluate(() => {
+      const { stage } = window.redline;
+      const tag = stage.world.getObjectByName('october-repair')!;
+      const actor = stage.units.get('foe-1')!.actor;
+      const foot = actor.root.position.clone(), face = foot.clone().setY(actor.height * 0.75);
+      return [foot, face, tag.getWorldPosition(foot.clone())].every(point => {
+        const { x, y } = stage.project(point);
+        return document.elementFromPoint(x, y) === stage.renderer.domElement;
+      });
+    })).toBe(true);
+    expect(await lost(page, '.dialogue')).toEqual([]);
+  }
+});
+
 test('Denise stays at the gate through the briefing, a saved fight and the rescue', async ({ page }) => {
   test.setTimeout(300_000);
   await page.setViewportSize({ width: 704, height: 850 });
@@ -4440,11 +4469,21 @@ test('Denise stays at the gate through the briefing, a saved fight and the rescu
       const { stage, battle } = window.redline;
       const guard = battle!.e.creatures.find(c => c.name === 'Denise Okafor')!;
       const p = stage.screenOf(guard.pos);
-      return { at: guard.pos, onMap: stage.units.has(guard.id), visible: document.elementFromPoint(p.x, p.y)?.tagName, guest: guard.guest };
+      const wet = battle!.e.spills.filter(s => s.kind === 'water').flatMap(s => [...s.cells]).sort();
+      const surface = stage.world.getObjectByName('water-surface') as import('three').Mesh;
+      const points = surface.geometry.getAttribute('position');
+      const drawn = Array.from({ length: points.count / 4 }, (_, i) => [points.getX(i * 4) / 2, points.getZ(i * 4) / 2].join(',')).sort();
+      const spray = stage.world.getObjectByName('ceiling-drips') as import('three').InstancedMesh;
+      const rings = stage.world.getObjectByName('splash-rings') as import('three').InstancedMesh;
+      return { at: guard.pos, onMap: stage.units.has(guard.id), visible: document.elementFromPoint(p.x, p.y)?.tagName, guest: guard.guest,
+        wet, drawn, sources: spray.count + rings.count };
     });
   };
   const gate = () => page.evaluate(() => window.redline.stage.world.getObjectByName('gate-arm')!.rotation.z);
   const before = await atGate();
+  expect(before.wet.length).toBeGreaterThan(0);
+  expect(before.drawn).toEqual(before.wet);
+  expect(before.sources).toEqual(1 + before.wet.length / 4);
   expect(await gate()).toBe(0);
   await page.evaluate(() => window.redline.stage.look({ x: 23, y: 2 }, true));
   const backToGate = page.locator('.pointer.leader');

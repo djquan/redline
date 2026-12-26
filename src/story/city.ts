@@ -48,6 +48,7 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
       }
       await d.showObject('lost-collar', false);
       await d.showObject('paper-boat', false);
+      await d.look(crank, 0.58);
       await d.say(DENISE, 'Station’s closed. Station is extremely closed. If you’re with a convention, the convention is over.');
       const c = await d.choose(DENISE, 'Okay. You can see those people by the train too, right?', [
         { id: 'yes', text: 'I see them. Where are we?' }, { id: 'calm', text: 'You’ve been alone down here a while. Tell us what happened.', check: { skill: 'diplomacy', dc: 14 } }, { id: 'heal', text: 'You’re bleeding. Sit down.', check: { skill: 'medicine', dc: 14 } },
@@ -62,7 +63,9 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
       else await d.say(DENISE, 'Farragut North. Washington, D.C. It’s Tuesday. Any of that helping?');
       await d.say(DENISE, 'I let those people through the gate myself. Five minutes later the 8:47 came around again and there they were, getting off. Third time through I noticed nobody was breathing.');
       await d.say(null, 'She studies your face, then your empty hand. She’s about to ask you something when a shoe scrapes on the platform.');
+      await d.look(crank, 0.58, { line: 1, at: { x: 4.84, y: 8.29 }, wide: 0.78 });
       await d.say(DENISE, 'They heard us. This gate’s the only way upstairs. Keep them off me for six rounds while I crank it open. Watch the puddles. I put in a ticket about that pipe in October.');
+      await d.look(crank, 1);
       await battle(d, w, COMMUTERS, { kind: 'hold', rounds: 6, guard: 'foe-1' }, 'wet');
       await d.crowd([station]);
       await d.look(crank);

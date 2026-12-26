@@ -5,6 +5,7 @@ import { bladeTrail, readyShot } from './stunts';
 import { CAMERA_OFFSET, PITCH } from './projection';
 import { liveCables } from './cables';
 import { burningOil } from './spellfield';
+import { spill } from './spills';
 import { expressWarning } from './express';
 import { type Pt, same } from '../rules/grid';
 import type { Look } from '../rules/look';
@@ -36,6 +37,7 @@ import { braceDoors, cutPower, relieveDriver, takeSeats } from './passengers';
 import { atTheFord, frostPine, rockCreek } from './creek';
 import { river } from './rivers';
 import { nationalMall } from './mall';
+import { platformLeak } from './leak';
 import { platformLights } from './station';
 import { stationSteps } from './station-steps';
 import { daybreak } from './dawn';
@@ -69,7 +71,6 @@ const INDOOR: Record<string, Mood> = {
 const RIFT: Mood = { sky: '#120a1e', fog: '#1a0f2a', hemi: ['#bba6ec', '#453560', 1.8], sun: ['#b9a0ff', 1.3, [-10, 24, 14]], lamps: 46, exposure: 1.15 };
 
 export type Tint = 'move' | 'far' | 'reach' | 'danger' | 'aid' | 'path' | 'hover';
-const SLICK_MOST = 160;
 const TINTS: Record<Tint, [string, number]> = { move: ['#5fb4ff', 0.24], far: ['#ffd27a', 0.17], reach: ['#ffd27a', 0.26], danger: ['#ff4b4b', 0.36], aid: ['#7be0a0', 0.32], path: ['#cfe4ff', 0.42], hover: ['#ffffff', 0.2] };
 
 /** A landing square that stays legible beside the red express lane and behind a pillar. */
@@ -145,6 +146,7 @@ export class Stage {
   private ford?: ReturnType<typeof atTheFord>;
   private river?: ReturnType<typeof river>;
   private mall?: ReturnType<typeof nationalMall>;
+  private leak?: ReturnType<typeof platformLeak>;
   private alertLights?: ReturnType<typeof platformLights>;
   private camp?: ReturnType<typeof siding>;
   private dawn?: ReturnType<typeof daybreak>;
@@ -161,8 +163,8 @@ export class Stage {
   /** When the player last did something. */
   private touched = 0;
   private tremor = 0;
-  private readonly water = pools(puddleTexture('#e6eef250', '#d3dde240', '#ffffff70', '#ffffffd0'));
-  private readonly oil = pools(puddleTexture('#120d08d8', '#1c130ad0', '#5a3a1690', '#f0b45ae0'));
+  private readonly water = spill('water');
+  private readonly oil = spill('oil');
   private bell?: { body: THREE.Group; swing: number };
   private closeup?: Closeup;
   private street?: Awaited<ReturnType<typeof stationSteps>>;
@@ -191,7 +193,7 @@ export class Stage {
       mesh.count = 0; mesh.frustumCulled = false; mesh.renderOrder = 2;
       this.cells.set(t, mesh); this.world.add(mesh);
     }
-    this.world.add(this.water, this.oil, this.fires);
+    this.world.add(this.water.surface, this.oil.surface, this.fires);
     this.bindInput();
     new ResizeObserver(() => this.resize()).observe(host);
     this.resize();
@@ -295,6 +297,10 @@ export class Stage {
         const stairs = stairwell();
         stairs.position.copy(b.o.position);
         this.set.add(stairs);
+      }
+      if (scene.id === 'metro' && b.p.prop === 'pylon' && b.p.x === 5 && b.p.y === 6) {
+        this.leak = platformLeak(b.o);
+        this.set.add(this.leak.group);
       }
       if (scene.id === 'metro' && b.p.prop === 'granite-bench' && b.p.x === 7) {
         const collar = redCollar();
@@ -468,6 +474,7 @@ export class Stage {
     this.rain = undefined;
     this.ford = undefined;
     this.alertLights = undefined;
+    this.leak = undefined;
     this.crossing = undefined;
     this.showSignals([]);
     this.arriving.clear();
@@ -977,11 +984,9 @@ export class Stage {
 
   /** Shows which ground is slippery. */
   slicken(water: Pt[], oil: Pt[]) {
-    const m = new THREE.Matrix4();
-    for (const [mesh, cells] of [[this.water, water], [this.oil, oil]] as const) {
-      cells.slice(0, SLICK_MOST).forEach((p, i) => { m.setPosition((p.x + 0.5) * UNIT, 0.035, (p.y + 0.5) * UNIT); mesh.setMatrixAt(i, m); });
-      mesh.count = Math.min(SLICK_MOST, cells.length); mesh.instanceMatrix.needsUpdate = true;
-    }
+    this.water.lay(water);
+    this.leak?.wet(water);
+    this.oil.lay(oil);
   }
 
   /** Sets these squares on fire, and puts everything else out. */
@@ -1321,7 +1326,10 @@ export class Stage {
         const room = this.host.clientHeight - this.insets.top - this.insets.bottom;
         const head = (actor.height + 0.5) * Math.cos(PITCH) * this.host.clientHeight / (2 * this.zoom);
         const above = this.bubble.el.offsetHeight + head + 22;
-        want.y += Math.max(0, Math.min(room - 10, above) - room / 2);
+        // A cut to a prop can already put the speaker near the bottom edge.
+        // Don't reserve headroom twice and push their body under the text.
+        const offset = Math.max(0, this.across(actor.root.position.clone().sub(this.goal)).y);
+        want.y += Math.max(0, Math.min(room - 10, above) - room / 2 - offset);
       }
     }
     if (Math.abs(want.x - this.shift.x) + Math.abs(want.y - this.shift.y) > 0.5) { this.shift.x += (want.x - this.shift.x) * ease; this.shift.y += (want.y - this.shift.y) * ease; this.frameCamera(); }
@@ -1356,6 +1364,7 @@ export class Stage {
     for (const f of this.flicker) f.light.intensity = instant ? f.base : f.base * (0.93 + Math.sin(t * 7 + f.seed) * 0.04 + Math.sin(t * 17 + f.seed * 3) * 0.03);
     if (!instant) { this.steam?.(t); this.dust?.(t); }
     this.mail?.tick(t, dt, instant);
+    this.leak?.tick(t, instant);
     this.patrons?.tick(dt, instant);
     this.camp?.tick(t, instant);
     this.woods?.tick?.(t, instant);
@@ -1427,21 +1436,6 @@ const IDLE_FRAME = 1000 / 31;
 
 
 let halo: THREE.Texture | undefined;
-const pools = (map: THREE.Texture) => {
-  const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(UNIT * 1.2, UNIT * 1.2).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false }), SLICK_MOST);
-  mesh.count = 0; mesh.frustumCulled = false; mesh.renderOrder = 1;
-  return mesh;
-};
-/** A shiny spill. Neither kind looks like a square to move to. */
-function puddleTexture(middle: string, body: string, edge: string, shine: string) {
-  const c = document.createElement('canvas'); c.width = c.height = 128;
-  const g = c.getContext('2d')!, pool = g.createRadialGradient(64, 64, 10, 64, 64, 62);
-  pool.addColorStop(0, middle); pool.addColorStop(0.78, body); pool.addColorStop(0.9, edge); pool.addColorStop(1, `${edge.slice(0, 7)}00`);
-  g.fillStyle = pool; g.fillRect(0, 0, 128, 128);
-  g.strokeStyle = shine; g.lineWidth = 4; g.lineCap = 'round';
-  for (const [x, y, r] of [[52, 58, 26], [78, 80, 18]] as const) { g.beginPath(); g.arc(x, y, r, Math.PI * 1.05, Math.PI * 1.55); g.stroke(); }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
-}
 function haloTexture() {
   if (halo) return halo;
   const c = document.createElement('canvas'); c.width = c.height = 128;

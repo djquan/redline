@@ -696,6 +696,62 @@ test('projectiles match the weapon and release the temporary shot and launcher',
   })));
 });
 
+test('connected slicks cover their shared edge, leave dry tiles clear and drain on a scene change', async ({ page }) => {
+  const { SCENES } = await import('../../src/world/scenes');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await open(page);
+  const result = await page.evaluate(async ({ metro, next }) => {
+    const { stage } = window.redline, { renderer, world } = stage;
+    await stage.load(metro, 'night');
+    stage.survey({ x: 9, y: 10.5 }, 0.51);
+    const gl = renderer.getContext(), canvas = renderer.domElement;
+    const frame = async () => {
+      const start = renderer.info.render.frame;
+      while (renderer.info.render.frame < start + 3) await new Promise(requestAnimationFrame);
+    };
+    // Two occupied squares, their join, and the dry ground on the far side.
+    const read = async () => {
+      await frame();
+      return [8.42, 9, 9.67, 10.2].map(x => {
+        const p = stage.project(world.position.clone().set(x * 2, 0.035, 21));
+        const pixels = new Uint8Array(8 * 8 * 4);
+        gl.readPixels(p.x * canvas.width / canvas.clientWidth - 4, canvas.height - p.y * canvas.height / canvas.clientHeight - 4, 8, 8, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+        let red = 0;
+        for (let i = 0; i < pixels.length; i += 4) red += pixels[i]!;
+        return red;
+      });
+    };
+    const a = { x: 8, y: 10 }, b = { x: 9, y: 10 };
+    const dry = await read();
+    const base = renderer.info.render.calls;
+    stage.slicken([a, b], []);
+    const water = await read(), waterCalls = renderer.info.render.calls - base;
+    const rings = world.getObjectByName('splash-rings') as import('three').InstancedMesh;
+    const still = rings.instanceMatrix.version;
+    await frame();
+    const frozen = still === rings.instanceMatrix.version;
+    stage.slicken([], [a, b, a]);
+    const oil = await read();
+    const squares = (world.getObjectByName('oil-surface') as import('three').Mesh).geometry.getAttribute('position').count / 4;
+    const memory = renderer.info.memory.geometries;
+    for (let i = 0; i < 4; i++) {
+      stage.slicken([a], [b]); await frame();
+      stage.slicken([], [a, b]); await frame();
+    }
+    const extra = renderer.info.memory.geometries - memory;
+    await stage.load(next, 'night');
+    const cleared = !world.getObjectByName('october-repair') && !world.getObjectByName('splash-rings')
+      && !world.getObjectByName('water-surface')?.visible && !world.getObjectByName('oil-surface')?.visible;
+    return { dry, water, oil, waterCalls, squares, extra, frozen, cleared };
+  }, { metro: SCENES.metro!, next: SCENES.tavern! });
+  // One draw for the entire water surface and one for the ceiling splashes.
+  expect(result).toMatchObject({ squares: 2, extra: 0, waterCalls: 2, frozen: true, cleared: true });
+  for (const sample of [result.water, result.oil]) {
+    for (let i = 0; i < 3; i++) expect(Math.abs(sample[i]! - result.dry[i]!)).toBeGreaterThan(200);
+    expect(sample[3]).toBe(result.dry[3]);
+  }
+});
+
 test('big spell footprints and burning oil stay batched and clear on a scene change', async ({ page }) => {
   const { SCENES } = await import('../../src/world/scenes');
   const { burst } = await import('../../src/rules/grid');
