@@ -4260,7 +4260,17 @@ test('Fizzwick puts his hands up and stays down if killed, including on Continue
 
 /** Read the stamped parcel the player sees, against what this fight actually rolled. */
 async function inspectTreasure(page: Page, paper: 'boot-note' | 'fare-slip') {
-  const id = (await saved(page)).trail.entries.find(e => e.k === 'fight')?.loot?.chest;
+  const loot = (await saved(page)).trail.entries.find(e => e.k === 'fight')?.loot;
+  const id = loot?.chest, stamp = id && loot?.stamps?.[id];
+  const paperGoods = page.locator('.dialogue .news [data-drop]');
+  if (id) {
+    await expect(paperGoods).toHaveAttribute('data-drop', id);
+    await expect(paperGoods.locator('svg')).toBeVisible();
+    await expect(paperGoods).toContainText(BOONS[id]!.text);
+    await expect(paperGoods.locator('canvas[data-stamp]')).toHaveAttribute('data-stamp', stamp!);
+    await expect.poll(() => page.evaluate(() =>
+      window.redline.stage.world.getObjectByName('parcel-seal')?.userData.stamp)).toBe(stamp);
+  } else await expect(paperGoods).toHaveCount(0);
   await expect.poll(() => page.evaluate(paper => {
     const { stage } = window.redline;
     const note = stage.world.getObjectByName(paper);
@@ -4684,7 +4694,28 @@ test('Thornwood spoils and the chest survive Continue without paying twice', asy
   await page.locator('.dialogue .next').tap();
   await page.locator('.end:visible').waitFor({ timeout: 30000 });
   await playFight(page);
-  await expect(page.locator('.dialogue .news')).toContainText('Battle loot');
+  const notice = page.locator('.dialogue .news');
+  await expect(notice).toContainText('Battle loot');
+  const won = (await saved(page)).trail.entries.find(e => e.k === 'fight')!;
+  const checkLoot = async () => {
+    await expect(notice.locator('.purse-gain')).toContainText(`+${3 * won.defeated!} silver`);
+    const drops = notice.locator('[data-drop]');
+    await expect(drops).toHaveCount(won.loot!.drops.length);
+    for (const id of won.loot!.drops) {
+      const drop = notice.locator(`[data-drop="${id}"]`);
+      await expect(drop.locator('svg')).toBeVisible();
+      await expect(drop).toContainText(BOONS[id]!.name);
+      await expect(drop).toContainText(BOONS[id]!.text);
+    }
+    await expect(notice.locator(`[data-drop="${won.loot!.chest}"]`)).toHaveCount(0);
+  };
+  await checkLoot();
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(notice).toContainText('Battle loot', { timeout: 20_000 });
+  await checkLoot();
+  await page.locator('.dialogue .next').tap();
+  await expect(page.locator('.dialogue .purse-gain')).toHaveCount(0);
   await reach(page, '[data-choice=sorry]');
   const chest = page.getByRole('button', { name: 'Open chest' });
   await reach(page, '.marker:has-text("Loose stone")');
@@ -4712,7 +4743,15 @@ test('Thornwood spoils and the chest survive Continue without paying twice', asy
   await inspectTreasure(page, 'boot-note');
   expect(await worn(page)).toEqual([]);
   expect(await page.evaluate(() => window.redline.stage.world.getObjectByName('chest_lid')!.rotation.x)).toBeLessThan(-1);
+  // A tap on the story reveals the rest of the parcel before leaving the chest.
+  await page.setViewportSize({ width: 568, height: 320 });
+  const panel = page.locator('.dialogue');
+  await expect.poll(() => panel.evaluate(p => p.scrollHeight - p.clientHeight)).toBeGreaterThan(1);
+  await panel.tap({ position: { x: 30, y: 22 } });
+  await expect(panel.locator('.drop')).toBeInViewport();
+  expect(await panel.evaluate(p => p.scrollTop)).toBeGreaterThan(0);
   await page.locator('.dialogue .next').tap();
+  await page.setViewportSize({ width: 933, height: 610 });
   const down = page.getByRole('button', { name: 'Go down' });
   await expect(down).toBeVisible();
   expect(await emptyChest(page)).toBe(true);

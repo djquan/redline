@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import type { Stamp } from '../rules/stamps';
+import { impression } from './ink';
 import { closeup, type Closeup } from './closeup';
 import { batchSolids, box, cyl, mat } from './solids';
 
@@ -119,7 +121,7 @@ function expressBoots() {
   return batchSolids(pair, [leather, welt, sole, cuff, brass, lace]);
 }
 
-function wrapped(label: string) {
+function wrapped(label: string, stamp?: Stamp) {
   const g = new THREE.Group(), paper = mat('#eac58d'), string = mat('#872331'), seal = mat('#e32932'), gilt = mat('#ffce6e');
   g.name = 'timetable-parcel';
   box(g, 1.31, 0.348, 0.84, 0, 0, 0, paper);
@@ -169,12 +171,20 @@ function wrapped(label: string) {
   tag.position.set(-0.132, 0.174, 0.424);
   g.add(tag);
   cyl(g, 0.111, 0.114, 0.042, 0.445, 0.149, 0.45, seal, 10).rotation.x = Math.PI / 2;
-  box(g, 0.093, 0.093, 0.018, 0.445, 0.125, 0.476, gilt).rotation.z = Math.PI / 4;
+  if (stamp) {
+    const map = new THREE.CanvasTexture(impression(stamp));
+    map.colorSpace = THREE.SRGBColorSpace;
+    const wax = new THREE.Mesh(new THREE.CircleGeometry(0.101, 24), new THREE.MeshBasicMaterial({ map, toneMapped: false }));
+    wax.position.set(0.445, 0.149, 0.475);
+    wax.name = 'parcel-seal';
+    wax.userData.stamp = stamp;
+    g.add(wax);
+  } else box(g, 0.093, 0.093, 0.018, 0.445, 0.125, 0.476, gilt).rotation.z = Math.PI / 4;
   return batchSolids(g, [paper, string, seal, gilt]);
 }
 
 /** Borrow the open chest for the shot. Put it back empty when the finds enter the pack. */
-export function treasure(chest: THREE.Object3D, label: string | undefined, animate: boolean): Closeup {
+export function treasure(chest: THREE.Object3D, label: string | undefined, animate: boolean, stamp?: Stamp): Closeup {
   const root = new THREE.Group(), prop = new THREE.Group(), goods = new THREE.Group();
   const parent = chest.parent!, pos = chest.position.clone(), slip = chest.getObjectByName('fare-slip');
   slip?.updateMatrix();
@@ -185,7 +195,7 @@ export function treasure(chest: THREE.Object3D, label: string | undefined, anima
   chest.position.setScalar(0);
   prop.position.y = -1.18;
   prop.rotation.set(0.26, -0.3, 0);
-  if (label) goods.add(wrapped(label));
+  if (label) goods.add(wrapped(label, stamp));
   else box(goods, 1.36, 0.1, 0.923, 0, -0.065, 0, mat('#62182d'));
   const boots = slip ? null : expressBoots();
   if (boots) goods.add(boots);

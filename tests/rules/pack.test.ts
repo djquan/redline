@@ -256,3 +256,21 @@ test('every proposed find can be equipped and a second pass leaves a filled part
     expect(suggest(w.tale, w.party())).toEqual([]);
   }
 });
+
+test('loot notices carry the actual roll, keeping the wrapped find hidden until the lid opens', () => {
+  const w = start();
+  w.afterFight({ falls: 0, defeated: 2, living: 1, fallen: [], loot: {
+    drops: ['vest', 'spark'], chest: 'maul', stamps: { spark: 'hush', maul: 'dawn' }, scene: 'ruin',
+  } });
+  const news = w.notices();
+  expect(news).toEqual([
+    { kind: 'battle', text: 'Battle loot · +6 silver' },
+    { kind: 'find', item: { id: 'vest', source: 'Battle', scene: 'ruin' }, text: expect.stringContaining('Safety Vest') },
+    { kind: 'find', item: { id: 'spark', stamp: 'hush', source: 'Battle', scene: 'ruin' }, text: expect.stringContaining('Quiet car') },
+  ]);
+  expect(w.hear()).toEqual([]);
+  w.openChest();
+  expect(w.notices()).toEqual([{ kind: 'find', item: { id: 'maul', source: 'Thornwood chest', stamp: 'dawn' }, text: expect.stringContaining('First train') }]);
+  w.openChest();
+  expect(w.notices()).toEqual([]);
+});

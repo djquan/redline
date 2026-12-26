@@ -49,6 +49,8 @@ interface Stagehand {
   /** Puts the scene back the way it was, once the story reaches the part nobody has seen yet. */
   restore(stage: Stage): Promise<void>;
   wrote(): void | Promise<void>;
+  /** The notices on a replayed prompt were already read. Leave the next prompt’s notices intact. */
+  read?(): void;
   invalidated?(): void;
 }
 
@@ -82,6 +84,7 @@ export function journaled(d: Director, log: Entry[], hand: Stagehand): Director 
     async say(who, ...lines) {
       if (at < log.length) {
         if (log[at]!.k === 'say') at++;
+        hand.read?.();
         const cut = stage?.view?.[2];
         if (stage?.view && cut && !('line' in cut)) {
           // A temporary shot belongs only to its own speech.
@@ -96,7 +99,10 @@ export function journaled(d: Director, log: Entry[], hand: Stagehand): Director 
     },
     async choose(who, line, choices) {
       const e = past('choose');
-      if (e && choices.some((c) => c.id === e.id)) return { id: e.id, ...(e.passed === undefined ? {} : { passed: e.passed, by: hand.hero(e.by) }) };
+      if (e && choices.some((c) => c.id === e.id)) {
+        hand.read?.();
+        return { id: e.id, ...(e.passed === undefined ? {} : { passed: e.passed, by: hand.hero(e.by) }) };
+      }
       if (e) { at--; invalidate(); }
       await live();
       const r = await d.choose(who, line, choices);
@@ -107,6 +113,7 @@ export function journaled(d: Director, log: Entry[], hand: Stagehand): Director 
       const e = past('roam');
       const spot = e && spots.find(s => s.id === e.to);
       if (e && spot) {
+        hand.read?.();
         if (stage) {
           stage.at = e.at;
           stage.spots = spots.filter(s => s.look);

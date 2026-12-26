@@ -356,10 +356,10 @@ export const TOLLGATE: Chapter[] = [
         await d.lid(chest.at, true);
         w.flag('thornwood-chest');
         const boots = BOONS.boots!, extra = w.openChest();
-        w.find(w.you.id, 'boots', boots.name);
+        w.find(w.you.id, 'boots', boots.name, 'narrated');
         w.did(`You found ${boots.name}${extra ? ` and ${extra.name}` : ''} in the Thornwood chest.`);
         await d.showObject('thornwood-spoils', true);
-        await d.say(null, `A pair of boots, still warm. There’s a note tucked in the left one. “If the bell rings twice, run.” You lace them up. ${boots.text}${extra ? ` Under the boots, a parcel wrapped in a timetable. “${extra.name}.” ${extra.text}` : ''}`);
+        await d.say(null, `A pair of boots, still warm. There’s a note tucked in the left one. “If the bell rings twice, run.” You lace up the ${boots.name}. ${boots.text}${extra ? ` Under the boots, a parcel wrapped in a timetable. “${extra.name}.”` : ''}`);
         await d.showObject('thornwood-spoils', false);
       }
     },
@@ -503,7 +503,7 @@ export const TOLLGATE: Chapter[] = [
         w.did(`You found a torn claim slip in the crypt${extra ? `, tied to a parcel marked “${extra.name}”` : ''}. Look for Drawer W at Lost Property.`);
         await d.showObject('fare-spoils', true);
         await d.say(null, 'A slip of pink paper catches on the hinge. It’s torn in half. “8:46. LOST PROPERTY. Drawer W.” Someone has gone over the W until the pencil went through.' +
-          (extra ? ` A string ties it to a parcel marked “${extra.name}.” ${extra.text}` : ''));
+          (extra ? ` A string ties it to a parcel marked “${extra.name}.”` : ''));
         await d.showObject('fare-spoils', false);
         await d.look(fare.at);
         await d.roam([through]);

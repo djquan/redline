@@ -34,10 +34,14 @@ export const newTale = (you: Build, letter?: CarriedLetter): Tale => ({
   flags: [], slain: [], aboard: 0, silver: 0, falls: 0, level: 1, learned: {}, finds: {}, deeds: [], ending: null,
 });
 
+/** Transient notices use the same find as the pack. The journal already holds its roll. */
+export type Notice = string | { kind: 'battle'; text: string } | { kind: 'find'; item: Find; text: string };
+const plain = (notice: Notice) => typeof notice === 'string' ? notice : notice.text;
+
 /** Reads and changes a tale. Scripts run again from the start of a chapter when a save is resumed, so nothing here may roll dice or look at a clock. */
 export class World {
   /** What just changed, in words, for the next line on screen to show. */
-  private news: string[] = [];
+  private news: Notice[] = [];
   /** The last notices, including those reconstructed when a chapter resumes. */
   readonly recent: string[] = [];
   constructor(readonly tale: Tale) {}
@@ -50,12 +54,13 @@ export class World {
   once(id: string) { const first = !this.has(id); this.flag(id); return first; }
   did(deed: string) { this.tale.deeds.push(deed); }
   end(id: string) { this.tale.ending = id; }
-  tell(news: string, mode?: 'narrated') {
+  tell(news: Notice, mode?: 'narrated') {
     if (!mode) this.news.push(news);
-    this.recent.push(news);
+    this.recent.push(plain(news));
     if (this.recent.length > 3) this.recent.shift();
   }
-  hear(): string[] { return this.news.splice(0); }
+  notices() { return this.news.splice(0); }
+  hear(): string[] { return this.notices().map(plain); }
 
   // ---- you ----
   get you() { return this.tale.you; }
@@ -86,7 +91,7 @@ export class World {
     if (pack.some(f => f.id === item.id)) return;
     pack.push(item);
     const stamp = item.stamp ? ' · ' + STAMPS[item.stamp].name : '';
-    this.tell(`${BOONS[item.id]!.name}${stamp} · Equip in Pack`);
+    this.tell({ kind: 'find', item, text: `${BOONS[item.id]!.name}${stamp} · Equip in Pack` });
   }
   openChest() {
     if (!this.chest) return;
@@ -119,7 +124,7 @@ export class World {
     const silver = defeated === undefined ? 5 : 3 * defeated;
     this.tale.silver += silver;
     const text = `Battle loot · +${silver} silver`;
-    this.tell(text);
+    this.tell({ kind: 'battle', text });
     this.did([text, ...(loot?.drops ?? []).map(id => BOONS[id]!.name)].join(' · '));
     for (const id of loot?.drops ?? []) this.stash({ id, ...mark(id), source: 'Battle', ...(loot?.scene && { scene: loot.scene }) });
   }

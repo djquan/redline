@@ -1,3 +1,8 @@
+import { BOONS } from '../rules/boons';
+import { STAMPS } from '../rules/stamps';
+import { quality } from '../story/pack';
+import type { Notice } from '../story/world';
+import { findArt } from './findArt';
 import { impression } from '../render/ink';
 import type { Creature } from '../rules/creature';
 import { type Rng, degreeOf, rollDie } from '../rules/core';
@@ -24,6 +29,18 @@ export function choice(c: Choice, party: Creature[], go: () => void, cost = ''):
 /** How a roll went, with the arithmetic. */
 export const rolled = (by: Creature, { skill, dc }: NonNullable<Choice['check']>, die: number, passed: boolean) => `${by.name} rolls ${titleCase(skill)}: ${die} ${signed(by.skills[skill])} = ${die + by.skills[skill]} against ${dc}. ${passed ? 'Success' : 'Failure'}.`;
 
+function notice(entry: Notice) {
+  if (typeof entry === 'string') return h('li', {}, entry);
+  if (entry.kind === 'battle') return h('li', { class: 'purse-gain' }, findArt('silver'), entry.text);
+  const { id, stamp } = entry.item, { name, text } = BOONS[id]!;
+  const tier = quality(id);
+  return h('li', { class: 'drop', 'data-drop': id, 'data-tier': tier },
+    findArt(id), h('div', {},
+      h('div', { class: 'drop-title' }, h('b', {}, name), h('small', {}, tier, ' · Equip in Pack')),
+      h('p', {}, text),
+      stamp && h('p', { class: 'drop-stamp' }, impression(stamp), h('b', {}, STAMPS[stamp].name), ' · ', STAMPS[stamp].text)));
+}
+
 /** The conversation panel. The preview and roll both use the party member chosen by bestAt. */
 export class Dialogue {
   readonly root = h('section', { class: 'dialogue', hidden: true, 'aria-live': 'polite' });
@@ -34,33 +51,52 @@ export class Dialogue {
   earlier?: Exchange;
   close() { this.root.hidden = true; this.earlier = undefined; }
 
-  private show(who: Prompt | null, line: string, controls: HTMLElement[], note?: string, news: string[] = []) {
+  private show(who: Prompt | null, line: string, controls: HTMLElement[], note?: string, news: Notice[] = []) {
     const meter = who?.meter;
     this.root.className = `dialogue${who ? '' : ' narration'}${meter ? ' fare-game' : ''}`;
     const dial = meter && h('div', { class: 'cab-meter' },
       h('h2', {}, who.name), h('span', {}, 'Fare left ', h('b', {}, String(meter.due))),
       h('small', {}, meter.paid.map((n, i) => `${i % 2 ? 'Cab' : 'You'} ${n}`).join(' · ') || 'You go first'));
-    this.root.replaceChildren(...(who?.look ? [face(who.look, {}, 'bust', who.name)] : []), h('div', { class: 'words' }, dial ?? (who && h('h2', {}, who.name)), note && h('p', { class: 'roll' }, note), news.length > 0 && h('ul', { class: 'news' }, news.map((x) => h('li', {}, x))), h('p', {}, line), h('div', { class: 'choices' }, controls)));
+    const loot = news.some(n => typeof n !== 'string');
+    const messages = news.filter(n => typeof n === 'string');
+    const updates = loot
+      ? h('ul', { class: 'news winnings' }, news.filter(n => typeof n !== 'string').map(notice),
+          messages.length > 0 && h('li', { class: 'other-news' }, messages.map(message => h('span', {}, message))))
+      : news.length > 0 && h('ul', { class: 'news' }, news.map(notice));
+    this.root.replaceChildren(...(who?.look ? [face(who.look, {}, 'bust', who.name)] : []),
+      h('div', { class: 'words' }, dial ?? (who && h('h2', {}, who.name)), note && h('p', { class: 'roll' }, note),
+        !loot && updates, h('p', {}, line), loot && updates, h('div', { class: 'choices' }, controls)));
+    this.root.scrollTop = 0;
     this.root.hidden = false; this.root.onclick = null;
     controls[0]?.focus({ preventScroll: true });
   }
 
   /** The click that picked the last answer is still on its way up when this opens, so only a later one moves on. */
-  async say(who: Speaker | null, lines: string[], note?: string, news: string[] = [], onLine?: (line: number) => void) {
+  async say(who: Speaker | null, lines: string[], note?: string, news: Notice[] = [], onLine?: (line: number) => void) {
     for (const [i, line] of lines.entries()) {
       onLine?.(i + 1);
       this.earlier = i ? { speaker: who?.name, lines: lines.slice(0, i) } : undefined;
       await new Promise<void>(resolve => {
-        this.show(who, line, [h('button', { class: 'next' }, 'Continue')], i ? undefined : note, i ? [] : news);
+        const next = h('button', { class: 'next' }, 'Continue');
+        this.show(who, line, [next], i ? undefined : note, i ? [] : news);
         const opened = performance.now();
-        this.root.onclick = ev => { if (ev.timeStamp > opened) resolve(); };
+        this.root.onclick = ev => {
+          if (ev.timeStamp <= opened) return;
+          // On short screens a tap turns the page before it dismisses unread lines or loot.
+          const panel = this.root;
+          if (ev.target !== next && panel.scrollTop + panel.clientHeight < panel.scrollHeight - 1) {
+            panel.scrollTop += Math.max(1, panel.clientHeight - 32);
+            return;
+          }
+          resolve();
+        };
       });
     }
     this.close();
   }
 
   /** Somebody else is choosing. Tapping an option only tells them what you'd do. */
-  follow(who: Prompt | null, line: string, choices: Choice[], party: Creature[], before: string | undefined, news: string[], lead: string, lean: (id: string) => void) {
+  follow(who: Prompt | null, line: string, choices: Choice[], party: Creature[], before: string | undefined, news: Notice[], lead: string, lean: (id: string) => void) {
     this.show(who, line, [...choices.map((c) => choice(c, party, () => lean(c.id))), h('p', { class: 'note' }, `${lead} is choosing. Tap one to say what you’d do.`)], before, news);
   }
   /** Marks each option with whoever would pick it. */
@@ -80,7 +116,7 @@ export class Dialogue {
   /** Something is happening on somebody else's screen. */
   wait(line: string) { this.show(null, line, []); }
 
-  async choose(who: Prompt | null, line: string, choices: Choice[], party: Creature[], before?: string, news: string[] = []): Promise<{ chosen: Chosen; note?: string }> {
+  async choose(who: Prompt | null, line: string, choices: Choice[], party: Creature[], before?: string, news: Notice[] = []): Promise<{ chosen: Chosen; note?: string }> {
     const picked = await new Promise<Choice>((r) => this.show(who, line, choices.map((c) => choice(c, party, () => r(c))), before, news));
     this.close();
     if (!picked.check) return { chosen: { id: picked.id } };

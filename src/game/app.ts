@@ -831,7 +831,7 @@ export class App {
         else this.onDisplay.delete(w.you.id);
         this.dressStory();
       }
-      this.stage.showTreasure(visible, parcel && BOONS[parcel.id]?.name, animate);
+      this.stage.showTreasure(visible, parcel && BOONS[parcel.id]?.name, animate, parcel?.stamp);
     } else if (item === 'hold-doors') this.stage.brace([w.you.id, ...willing(w).map(person => person.id)]);
     else this.stage.showObject(item, visible, w.you.id, animate);
   }
@@ -850,6 +850,7 @@ export class App {
     this.history = [];
     const replay = journaled(this.titled(chapter, d), save.trail.entries, {
       hero: (id) => this.heroes.find((c) => c.id === id) ?? toCreature(this.world!.party().find((b) => b.id === id) ?? this.world!.you),
+      read: () => this.world!.notices(),
       invalidated: () => { delete save.fights.story; persist(); },
       spots: () => this.heroes.map(c => ({ ...c.pos })),
       wrote: async () => {
@@ -863,7 +864,6 @@ export class App {
         await pending;
       },
       restore: ({ id, time, arrival, at, foes, crowd, opened, spots, exitOpen, signals, ferry, departures, moved, objects }: Staged) => this.curtain(chapter.place, chapter.title, async () => {
-        this.world!.hear();
         await d.scene(id, time, arrival);
         for (const p of opened ?? []) await this.stage.lid(p, true, false);
         if (exitOpen) await this.stage.openExit(false);
@@ -990,7 +990,7 @@ export class App {
         const shot = cut && 'acting' in cut ? cut.acting : who?.acting;
         const act = shot && this.stage.perform(shot, this.world!.you.id);
         try {
-          await orLeave(this.dialogue.say(who, lines, noted(), this.world!.hear(), line => {
+          await orLeave(this.dialogue.say(who, lines, noted(), this.world!.notices(), line => {
             act?.page?.(line);
             if (!cut || 'keepsakes' in cut || 'acting' in cut) return;
             if ('shots' in cut) { street?.show(cut.shots[line - 1] ?? null); return; }
@@ -1013,7 +1013,7 @@ export class App {
         focusSpeaker(who);
         const act = who?.acting && this.stage.perform(who.acting, this.world!.you.id);
         try {
-          const picking = this.dialogue.choose(who, line, choices, this.heroes, noted(), this.world!.hear());
+          const picking = this.dialogue.choose(who, line, choices, this.heroes, noted(), this.world!.notices());
           this.leaning();
           const r = await orLeave(picking);
           note = this.rolled = r.note;
@@ -1171,7 +1171,7 @@ export class App {
       ...mine,
       choose: async (who, line, choices) => {
         focusSpeaker(who);
-        this.dialogue.follow(who, line, choices, this.heroes, noted(), this.world!.hear(), table.lead, lean);
+        this.dialogue.follow(who, line, choices, this.heroes, noted(), this.world!.notices(), table.lead, lean);
         this.leaning();
         const { e, note: roll } = await beat('choose');
         await orLeave(this.dialogue.settle(e.id)).finally(() => this.stage.clearSpeaker());

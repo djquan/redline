@@ -669,7 +669,7 @@ export class Stage {
     this.set.add(this.closeup.group);
   }
 
-  showTreasure(visible: boolean, label: string | undefined, animate: boolean) {
+  showTreasure(visible: boolean, label: string | undefined, animate: boolean, stamp?: Stamp) {
     this.dismissCloseup();
     const chest = this.chests.find(c => c.lid.rotation.x < -1)?.body;
     if (!chest) return;
@@ -678,7 +678,7 @@ export class Stage {
       if (slip) slip.visible = false;
       return;
     }
-    this.closeup = treasure(chest, label, animate);
+    this.closeup = treasure(chest, label, animate, stamp);
     this.set.add(this.closeup.group);
   }
 
