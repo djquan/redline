@@ -214,6 +214,7 @@ export const TOLLGATE: Chapter[] = [
       const byBox = () => d.crowd([{ id: 'fizzwick', look: fizz.look, at: { x: 14, y: 9 }, facing: { x: 13, y: 6 } }]);
       await byBox();
       await d.meet(COUSINS);
+      await d.showObject('by-crate', true);
       await d.showObject('dreg-phone', true);
       await d.look({ x: 14.5, y: 7.5 }, 0.74);
       await d.say(null, 'Goblins, by the far wall, arguing over something that glows. The one in the good coat is waving his arms beside a crate. He’s losing.');
@@ -247,8 +248,10 @@ export const TOLLGATE: Chapter[] = [
         const cousins: Cast[] = friends ? [{ id: 'goblin-warrior', name: DREG.name, guest: true }, { id: 'goblin-warrior', ...NETTLE, guest: true }] : [];
         const risen = [RISEN[0]!, ...cousins, ...RISEN.slice(1)];
         await d.meet(risen);
+        await d.showObject('by-crate', true);
         if (friends) await d.say(DREG, 'They come up every night! Every night we hit them and every night there’s more! This is OUR stairs!');
         await battle(d, w, risen);
+        await d.showObject('by-crate', false);
         await byBox();
         if (w.dead('dreg') || w.dead('nettle')) {
           const both = w.dead('dreg') && w.dead('nettle');
@@ -267,11 +270,14 @@ export const TOLLGATE: Chapter[] = [
       } else {
         await d.say(null, c.passed === false ? 'They consider it. Then they consider how many of you there are, and reach for their knives.' : 'You’re halfway across the grass before the wolf’s ears go up.');
         await battle(d, w, COUSINS);
+        await d.showObject('by-crate', false);
         await byBox();
         const dreg = w.dead('dreg'), nettle = w.dead('nettle');
         w.flag('clan-slain');
         w.did(dreg || nettle ? `You killed ${dreg && nettle ? 'Dreg and Nettle' : dreg ? 'Dreg' : 'Nettle'} at Thornwood.` : 'You drove the goblins from Thornwood.');
         w.judged({ brannoch: -1, pip: -1, ...(c.id === 'fight' ? { maren: -1 } : {}) });
+        await d.look({ x: 14.5, y: 9.5 }, 0.38);
+        await d.showObject('fizzwick-surrenders', true);
         await d.say(null, 'The one in the good coat comes out from under the box. He looks at the grass. He puts his hands up. He doesn’t run.');
         await d.say(fizz, dreg && nettle ? 'Dreg and Nettle. My cousins. I was supposed to bring them home for supper.'
           : dreg ? 'That’s my cousin Dreg. He thought it was an egg.'
@@ -282,12 +288,14 @@ export const TOLLGATE: Chapter[] = [
           { id: 'finish', text: 'Leave nobody to come after us.', tone: 'blood' },
         ]);
         if (then.id === 'finish') {
+          await d.showObject('fallen-fizzwick', true);
           w.bury('fizzwick'); w.part('fizzwick', 'dead'); w.board(1); w.judged({ maren: -3, brannoch: -3, pip: -4, grukka: -2 }); w.did('You killed Fizzwick after he put his hands up.');
           await d.say(null, 'He’s quick, and he could have got away. Afterward the ruin is very quiet, and it takes you a moment to work out that he was the one humming.');
           await d.say(VOICE, 'Thank you. Please move to the center of the car.');
           await d.say(null, 'Nobody else looks up. You decide you didn’t hear it.');
           await chorus(d, w, { pip: 'I knew him. I want you to know that I knew him.', maren: 'He’d put his hands up. I saw it. So did you.', grukka: 'That one wasn’t quarry.' });
         } else {
+          await d.showObject('fizzwick-surrenders', false);
           await d.say(fizz, then.id === 'sorry' ? 'I heard you. That’s as much as I can do right now.' : 'Knives. Right. I’ll put that in.', 'I’m coming with you. When I sing this back home, I want to be able to tell them what you came here for.');
           await recruit(d, w, 'fizzwick'); w.regard('fizzwick', then.id === 'sorry' ? -1 : -2);
         }

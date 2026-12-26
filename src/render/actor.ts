@@ -216,7 +216,17 @@ export class Actor {
     this.current?.stop();
     this.current = this.mixer.clipAction(clip).play();
   }
-  gesture(action: NonNullable<Bystander['gesture']> | 'bow' | 'reach') {
+  gesture(action: NonNullable<Bystander['gesture']> | 'bow' | 'reach' | 'surrender') {
+    if (action === 'surrender') {
+      this.pose('Idle', {
+        'head.quaternion': new THREE.Euler(0.26, 0, 0),
+        'upperarmr.quaternion': new THREE.Euler(0.49, 0, 1.32),
+        'upperarml.quaternion': new THREE.Euler(0.49, 0, -1.32),
+        'lowerarmr.quaternion': new THREE.Euler(0.12, 0, -0.58),
+        'lowerarml.quaternion': new THREE.Euler(0.12, 0, 0.58),
+      });
+      return;
+    }
     if (action === 'halt') {
       this.pose('Idle', {
         'upperarmr.quaternion': new THREE.Euler(0.12, 0, 1.34),
@@ -373,7 +383,13 @@ export class Actor {
   }
   cast(big: boolean): { hit: number; end: number } { this.setMood('attack'); const end = this.start(big ? 'Spellcast_Raise' : 'Spellcast_Shoot', true, 0.15, 1.3); return { hit: end * 0.5, end }; }
   once(clip: 'Hit_A' | 'Dodge_Backward' | 'Block_Hit' | 'Interact' | 'Use_Item' | 'Cheer' | 'Throw'): number { if (this.fallen) return 0; this.setMood(clip === 'Hit_A' ? 'hurt' : 'idle'); return this.start(clip, true, 0.08, clip === 'Cheer' ? 1 : 1.4); }
-  fall() { if (this.fallen) return; this.fallen = true; this.setMood('dead'); this.start('Death_A', true, 0.1, 1.3); }
+  fall(instant = false) {
+    if (this.fallen) return;
+    this.fallen = true;
+    this.setMood('dead');
+    const duration = this.start('Death_A', true, 0.1, 1.3);
+    if (instant) this.mixer?.update(duration + 0.01);
+  }
   getUp(): number { this.fallen = false; this.low = false; this.setMood('idle'); return this.start('Lie_StandUp', true, 0.15, 1.5); }
 
   dispose() { this.mixer?.stopAllAction(); release(this.root, true); this.root.removeFromParent(); }

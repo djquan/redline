@@ -786,10 +786,10 @@ export class App {
     await this.home();
   }
 
-  private storyObject(item: StoryObject, visible: boolean) {
+  private storyObject(item: StoryObject, visible: boolean, animate = true) {
     const w = this.world!;
     if (item === 'hold-doors') this.stage.brace([w.you.id, ...willing(w).map(person => person.id)]);
-    else this.stage.showObject(item, visible, w.you.id);
+    else this.stage.showObject(item, visible, w.you.id, animate);
   }
 
   /** Each chapter's first scene arrives under its title. */
@@ -846,7 +846,7 @@ export class App {
         // Some props are worn by a cast member who must already be on stage.
         for (const [item, visible] of objects ?? []) {
           if (item === 'train-doors' || item === 'rescue-door') await this.stage.trainDoors(visible, false, item === 'rescue-door' ? 'rescue' : 'train');
-          else this.storyObject(item, visible);
+          else this.storyObject(item, visible, false);
         }
       }),
     });
@@ -986,7 +986,7 @@ export class App {
           this.sound.play('doors');
           await orLeave(this.stage.trainDoors(visible, animate, item === 'rescue-door' ? 'rescue' : 'train'));
         } else if (item === 'car-power' && !visible) await orLeave(this.stage.blackout(animate));
-        else this.storyObject(item, visible);
+        else this.storyObject(item, visible, animate);
       },
       lid: (at, open) => orLeave(this.stage.lid(at, open, true)),
       openExit: async () => {

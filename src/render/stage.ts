@@ -580,7 +580,32 @@ export class Stage {
     await this.transition(animate, 1.48, cutPower(this.set, this.flicker));
   }
 
-  showObject(name: string, visible: boolean, lead?: string) {
+  showObject(name: string, visible: boolean, lead?: string, animate = true) {
+    if (name === 'by-crate') {
+      // Stage the argument around the crate without reserving a combat square
+      // or moving any of the enemies placed by the encounter seed.
+      const bard = this.units.get('fizzwick');
+      if (!visible || !bard?.figure) return;
+      const front = [7, 8].flatMap(y => [14, 13, 15].map(x => cellCenter({ x, y })));
+      const others = [...this.units.values()].filter(u => u !== bard);
+      const spot = front.find(p => others.every(u => u.actor.root.position.distanceToSquared(p) > 2.25));
+      if (spot) bard.actor.root.position.copy(spot);
+      const dreg = this.units.get('foe-0')?.actor.root.position;
+      if (dreg) bard.actor.face(dreg.x, dreg.z, true);
+      return;
+    }
+    if (name === 'fizzwick-surrenders' || name === 'fallen-fizzwick') {
+      const bard = this.units.get('fizzwick');
+      if (!bard?.figure) return;
+      if (name === 'fallen-fizzwick') bard.actor.fall(!animate || this.reduced);
+      else if (visible) {
+        // Keep both hands in silhouette until he turns to address the party.
+        const at = bard.actor.root.position;
+        bard.actor.face(at.x + 0.7, at.z + 1, true);
+        bard.actor.gesture('surrender');
+      } else bard.actor.rest();
+      return;
+    }
     if (name === 'watch-whistle' || name === 'coyle-whistle') {
       if (this.closeup) {
         this.closeup.group.removeFromParent();
@@ -590,7 +615,7 @@ export class Stage {
       const returning = name === 'coyle-whistle';
       const owner = this.units.get(returning ? 'foe-1' : lead ?? 'you');
       if (visible && owner) {
-        this.closeup = watchInHand(owner.actor.look, returning);
+        this.closeup = watchInHand(owner.actor.look, returning, animate);
         this.set.add(this.closeup.group);
       }
       return;

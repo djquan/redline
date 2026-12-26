@@ -3726,6 +3726,8 @@ test('Dreg has the glowing phone in his mouth until Fizzwick objects, even after
     const stage = window.redline.stage;
     const phone = stage.units.get('foe-0')?.actor.root.getObjectByName('dreg-phone');
     if (!phone?.visible || phone.parent?.name !== 'head' || !stage.world.getObjectByName('cousins-fire')?.visible) return false;
+    const bard = stage.units.get('fizzwick')!.actor.root.position;
+    if (Math.hypot(bard.x - 29, bard.z - 13) > 3) return false;
     const p = stage.project(phone.getWorldPosition(phone.position.clone()));
     return p.x > 16 && p.x < innerWidth - 16 && p.y > 40 && p.y < document.querySelector('.dialogue')!.getBoundingClientRect().top;
   });
@@ -3758,6 +3760,40 @@ test('after a successful scare only Fizzwick stays at the crate, including on Co
     if (line === 'no goblins') await expect(page.locator('.dialogue')).toContainText('That was wonderful');
   }
   await expect(page.locator('.dialogue')).toContainText('the bell swings');
+});
+
+test('Fizzwick puts his hands up and stays down if killed, including on Continue', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 570 });
+  await prepareStory(page, 'thornwood', tale(['maren', 'brannoch']));
+  await page.evaluate(() => {
+    const key = 'redline.save.v1', save = JSON.parse(localStorage.getItem(key)!);
+    save.trail.entries = [
+      { k: 'scene', id: 'ruin' }, { k: 'choose', id: 'fight' },
+      { k: 'fight', falls: 0, fallen: ['Dreg', 'Nettle'], living: 2 },
+    ];
+    localStorage.setItem(key, JSON.stringify(save));
+  });
+  const pose = () => page.evaluate(() => {
+    const root = window.redline.stage.units.get('fizzwick')!.actor.root;
+    const height = (name: string) => root.getObjectByName(name)!.getWorldPosition(root.position.clone()).y;
+    const head = height('head');
+    return head < 0.65 ? 'fallen' : Math.min(height('handslotl'), height('handslotr')) > head ? 'surrender' : 'standing';
+  });
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.dialogue')).toContainText('puts his hands up');
+  await expect.poll(pose).toBe('surrender');
+  await reach(page, '[data-choice=finish]');
+  await expect(page.locator('.dialogue')).toContainText('one humming');
+  await expect.poll(pose).toBe('fallen');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.dialogue')).toContainText('one humming');
+  await expect.poll(pose).toBe('fallen');
+  await page.locator('.dialogue .next').tap();
+  await expect(page.locator('.dialogue')).toContainText('center of the car');
+  expect(await pose()).toBe('fallen');
 });
 
 test('the crypt fare chest opens once and its slip matches Drawer W at the Night Window', async ({ page }) => {

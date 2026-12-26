@@ -62,7 +62,7 @@ function whistle() {
 }
 
 /** Match the shot on M Street, down to which name Coyle puts his thumb over. */
-export function watchInHand(look: Look, returning: boolean) {
+export function watchInHand(look: Look, returning: boolean, animate: boolean) {
   const group = new THREE.Group(), hand = new THREE.Group(), thumb = new THREE.Group();
   const leather = mat(returning ? '#633938' : '#894527'), palm = mat(returning ? '#915347' : '#b6683f');
   const trim = mat(look.accent), cloth = mat(look.cloth), seam = mat('#5a2d29'), thread = mat('#ffc882');
@@ -121,7 +121,7 @@ export function watchInHand(look: Look, returning: boolean) {
   veil.position.z = -1.4;
   group.add(veil, hand);
   group.traverse(o => { o.castShadow = o.receiveShadow = false; });
-  let elapsed = 0;
+  let elapsed = animate ? 0 : 1;
   return {
     group,
     tick(camera: THREE.OrthographicCamera, w: number, h: number, inset: Insets, dt: number, still: boolean) {
