@@ -4038,6 +4038,95 @@ test('after a successful scare only Fizzwick stays at the crate, including on Co
   await expect(page.locator('.dialogue')).toContainText('the bell swings');
 });
 
+test('when Fizzwick recognizes Pip both faces and the raised boot stay in view after Continue', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 570 });
+  await prepareStory(page, 'thornwood', tale(['pip', 'maren']), 7, { reduceMotion: true });
+  await page.evaluate(() => {
+    const key = 'redline.save.v1', save = JSON.parse(localStorage.getItem(key)!);
+    save.trail.entries = [
+      { k: 'scene', id: 'ruin' }, { k: 'choose', id: 'scare', passed: true, by: 'pip' },
+      { k: 'fight', falls: 0, fallen: [], living: 0 },
+    ];
+    localStorage.setItem(key, JSON.stringify(save));
+  });
+  for (const width of [412, 751]) {
+    if (width === 751) await page.setViewportSize({ width, height: 390 });
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+    if (width === 412) {
+      await expect(page.locator('.dialogue')).toContainText('it has verses');
+      await page.locator('.dialogue .next').tap();
+    }
+    await expect(page.locator('.dialogue')).toContainText('sole of his boot');
+    await expect.poll(() => page.evaluate(() => {
+      const { stage } = window.redline;
+      const bottom = document.querySelector('.dialogue')!.getBoundingClientRect().top;
+      const pip = stage.units.get('pip')!.actor.root, fizz = stage.units.get('fizzwick')!.actor.root;
+      const joint = (actor: typeof pip, name: string) => actor.getObjectByName(name)!.getWorldPosition(actor.position.clone());
+      const feet = [joint(pip, 'footl'), joint(pip, 'footr')];
+      const lifted = Math.abs(feet[0]!.y - feet[1]!.y) > 0.1;
+      const visible = [joint(pip, 'head'), joint(fizz, 'head'), ...feet].every(point => {
+        const { x, y } = stage.project(point);
+        return x > 15 && x < innerWidth - 15 && y > 40 && y < bottom - 5;
+      });
+      let armed = false;
+      for (const actor of [pip, fizz]) actor.traverseVisible(part => { if (part.userData.gear) armed = true; });
+      const rings = ['pip', 'fizzwick'].some(id => stage.units.get(id)!.ring.visible);
+      return { lifted, visible: visible && pip.visible && fizz.visible, armed, rings };
+    })).toEqual({ lifted: true, visible: true, armed: false, rings: false });
+  }
+  await page.locator('.dialogue .next').tap();
+  await expect(page.locator('.dialogue')).toContainText('what they were fighting over');
+  expect(await page.evaluate(() => {
+    const { units } = window.redline.stage;
+    const pip = units.get('pip')!.actor.root;
+    const here = [...units.values()].every(unit => unit.actor.root.visible);
+    return here && pip.position.x < 20 && pip.getObjectsByProperty('visible', true).some(part => part.userData.gear);
+  })).toBe(true);
+});
+
+for (const lost of [['Dreg'], ['Nettle'], ['Dreg', 'Nettle']]) {
+  test('Fizzwick takes a bell only from the fallen at Thornwood · ' + lost.join(' and '), async ({ page }) => {
+    await page.setViewportSize({ width: 344, height: 638 });
+    await prepareStory(page, 'thornwood', tale(['maren', 'brannoch']), 7, { reduceMotion: true, largeText: true });
+    await page.evaluate(fallen => {
+      const key = 'redline.save.v1', save = JSON.parse(localStorage.getItem(key)!);
+      save.trail.entries = [
+        { k: 'scene', id: 'ruin' }, { k: 'choose', id: 'talk', passed: true, by: 'you' },
+        { k: 'fight', falls: 0, fallen, living: fallen.length },
+      ];
+      localStorage.setItem(key, JSON.stringify(save));
+    }, lost);
+    const bells = () => page.evaluate(() => {
+      const { stage } = window.redline;
+      const bard = stage.units.get('fizzwick')!.actor.root;
+      const held: string[] = [];
+      bard.traverseVisible(part => { if (part.name.startsWith('boot-bell-')) held.push(part.name.slice(10)); });
+      const bodies = ['Dreg', 'Nettle'].filter(name => {
+        const body = stage.units.get('extra-' + name)?.actor.root;
+        if (!body?.visible) return false;
+        const head = body.getObjectByName('head')!.getWorldPosition(body.position.clone());
+        const { x, y } = stage.project(head.clone());
+        return head.y < 0.65 && x > 10 && x < innerWidth - 10 && y < document.querySelector('.dialogue')!.getBoundingClientRect().top;
+      });
+      return { bodies, held: held.sort() };
+    });
+    for (const text of ['brass bell', 'Give me a minute']) {
+      await page.reload();
+      await page.getByRole('button', { name: /^Continue/ }).tap();
+      await expect(page.locator('.dialogue')).toContainText(text);
+      await expect.poll(bells).toEqual({ bodies: lost, held: lost });
+      await page.setViewportSize({ width: 751, height: 390 });
+      await expect.poll(bells).toEqual({ bodies: lost, held: lost });
+      await page.locator('.dialogue .next').tap();
+      if (text === 'brass bell') await expect(page.locator('.dialogue')).toContainText('Give me a minute');
+    }
+    await expect(page.locator('.dialogue')).toContainText('wipe the black glass');
+    await expect.poll(bells).toEqual({ bodies: [], held: [] });
+    expect(await page.evaluate(() => [...window.redline.stage.units.keys()].filter(id => id.startsWith('extra-')))).toEqual([]);
+  });
+}
+
 test('Fizzwick puts his hands up and stays down if killed, including on Continue', async ({ page }) => {
   await page.setViewportSize({ width: 412, height: 570 });
   await prepareStory(page, 'thornwood', tale(['maren', 'brannoch']));

@@ -1432,7 +1432,7 @@ export class Stage {
     }
     const want = { x: (this.insets.left - this.insets.right) / 2, y: (this.insets.top - this.insets.bottom) / 2 };
     // Leave room for the speaker’s face and name even when the choices fill most of the screen.
-    if (this.bubble?.el.classList.contains('speaker-name')) {
+    if (this.bubble?.el.classList.contains('speaker-name') && !this.performance?.nameRight) {
       const actor = this.units.get(this.bubble.id)?.actor;
       if (actor) {
         const room = this.host.clientHeight - this.insets.top - this.insets.bottom;

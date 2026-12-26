@@ -2,7 +2,7 @@ import { THORNWOOD_STEPS } from '../world/scenes';
 import { BOONS } from '../rules/boons';
 import type { Cast } from '../rules/monster';
 import type { Hotspot } from '../game/explore';
-import type { Chapter, Director, Speaker } from './director';
+import type { Bystander, Chapter, Director, Speaker } from './director';
 import { DREG, EDE, HOB, LISBET, NETTLE, VANE, VELL, VOICE, VOLUNTEERS, as, battle, chorus, only, recruit, spoken } from './people';
 import { type Mate, type World, firstName } from './world';
 
@@ -222,7 +222,9 @@ export const TOLLGATE: Chapter[] = [
       await d.scene('ruin', 'dusk');
       await d.look({ x: 12, y: 9.5 }, 0.66);
       await d.say(null, 'The watchpost at Thornwood is down to two walls and an arch. There’s a bell in the arch. No rope, just as Vane said.');
-      const byBox = () => d.crowd([{ id: 'fizzwick', look: fizz.look, at: { x: 14, y: 9 }, facing: { x: 13, y: 6 } }]);
+      const byBox = (others: Bystander[] = []) => d.crowd([
+        { id: 'fizzwick', look: fizz.look, at: { x: 14, y: 9 }, facing: { x: 13, y: 6 } }, ...others,
+      ]);
       await byBox();
       await d.meet(COUSINS);
       await d.showObject('by-crate', true);
@@ -263,21 +265,32 @@ export const TOLLGATE: Chapter[] = [
         if (friends) await d.say(DREG, 'They come up every night! Every night we hit them and every night there’s more! This is OUR stairs!');
         await battle(d, w, risen);
         await d.showObject('by-crate', false);
-        await byBox();
-        if (w.dead('dreg') || w.dead('nettle')) {
-          const both = w.dead('dreg') && w.dead('nettle');
-          const lost = both ? 'Dreg and Nettle' : w.dead('dreg') ? 'Dreg' : 'Nettle';
+        // On Continue the fight itself is gone. Bring back just the cousins
+        // whose bells he collects, then clear the shot before exploration.
+        const lost = [DREG, NETTLE].filter(c => w.dead(c === DREG ? 'dreg' : 'nettle'));
+        await byBox(lost.map(c => ({
+          id: 'extra-' + c.name, look: c.look, at: { x: c === DREG ? 13 : 15, y: 10 },
+          facing: { x: 14, y: 9 }, gesture: 'fallen',
+        })));
+        if (lost.length) {
+          const both = lost.length === 2;
+          const names = lost.map(c => c.name).join(' and ');
+          await d.look({ x: 14.5, y: 9.5 }, 0.45, { acting: 'bells' });
           await d.say(null, both
             ? 'Fizzwick kneels between his cousins. He unthreads a little brass bell from each of their boots. He holds the bells tight in his fist so they won’t ring.'
-            : `Fizzwick closes ${lost}’s eyes. He unthreads a little brass bell from ${lost}’s boot and holds it tight in his fist so it won’t ring.`);
-          w.did(`${lost} died fighting beside you at Thornwood.`);
+            : `Fizzwick closes ${names}’s eyes. He unthreads a little brass bell from ${names}’s boot and holds it tight in his fist so it won’t ring.`);
+          w.did(`${names} died fighting beside you at Thornwood.`);
         } else if (friends) w.did('You fought beside the Thornwood goblins, and all of them lived.');
         else w.did('You talked the Thornwood goblins off their own hill.');
-        await d.say(fizz, w.dead('dreg') || w.dead('nettle')
-          ? 'Fizzwick. The Loud. Give me a minute, then I’m coming down those steps with you. I want to see what did this.'
-          : 'Fizzwick. Fizzwick the Loud. You’ll have heard of me, or heard me. I’m coming with you, because whatever that is, it has verses.');
+        if (lost.length) {
+          await d.say({ ...fizz, acting: 'promise' }, 'Fizzwick. The Loud. Give me a minute, then I’m coming down those steps with you. I want to see what did this.');
+          await byBox();
+        } else await d.say(fizz, 'Fizzwick. Fizzwick the Loud. You’ll have heard of me, or heard me. I’m coming with you, because whatever that is, it has verses.');
         await recruit(d, w, 'fizzwick'); if (friends) w.regard('fizzwick', 2);
-        if (w.along('pip')) await d.say(null, 'Then he sees Pip. For a moment Fizzwick is quiet. Pip takes a sudden interest in the sole of his boot.');
+        if (w.along('pip')) {
+          await d.look({ x: 14, y: 9.5 }, 0.48, { acting: 'sole' });
+          await d.say(null, 'Then he sees Pip. For a moment Fizzwick is quiet. Pip takes a sudden interest in the sole of his boot.');
+        }
       } else {
         await d.say(null, c.passed === false ? 'They consider it. Then they consider how many of you there are, and reach for their knives.' : 'You’re halfway across the grass before the wolf’s ears go up.');
         await battle(d, w, COUSINS);

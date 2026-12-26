@@ -16,7 +16,7 @@ import type { Mate, World } from './world';
 
 export type StoryCue = 'bell' | 'knock' | 'watch' | 'doors' | 'answer';
 export type ActingShot = 'watch-floor' | 'clean-boots' | 'tracker' | 'dent' | 'salute' | 'chair'
-  | 'sleeve' | 'chant' | 'register' | 'warning' | 'first' | 'erased';
+  | 'sole' | 'bells' | 'promise' | 'sleeve' | 'chant' | 'register' | 'warning' | 'first' | 'erased';
 export type StreetShot = 'glove' | 'first-rain' | 'last-car' | 'clearing' | 'pulse';
 /** Change the framing between pages while keeping the whole speech one save point. */
 export type Cut = { line: number; at: Pt; wide: number; reveal?: StoryObject }
@@ -52,7 +52,7 @@ export interface Bystander {
   lift?: number;
   holding?: Cast['holding'];
   seated?: 'curb' | 'bench' | 'reader' | 'scribe';
-  gesture?: 'halt' | 'sing' | 'listen' | 'trumpet' | 'pocket' | 'buckle' | 'inhale' | 'wait' | 'track';
+  gesture?: 'fallen' | 'halt' | 'sing' | 'listen' | 'trumpet' | 'pocket' | 'buckle' | 'inhale' | 'wait' | 'track';
   /** Shift within the square to line up with the scenery, in tile units. */
   offset?: Pt;
 }

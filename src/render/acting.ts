@@ -6,6 +6,7 @@ import { CALLED_STOPS, markRegister } from './crypt';
 import { cyl, mat } from './solids';
 import { e, frame, turn, type Performance, type Performer } from './performance';
 import { kettleShot } from './kettle-acting';
+import { thornwoodShot } from './thornwood-acting';
 
 const { smoothstep } = THREE.MathUtils;
 
@@ -194,6 +195,7 @@ export function performanceFor(shot: ActingShot, at: THREE.Vector3, cast: Readon
   switch (shot) {
     case 'watch-floor': case 'tracker': case 'clean-boots': case 'dent': case 'salute': case 'chair':
       return player && kettleShot(shot, at, cast, player, set);
+    case 'bells': case 'promise': case 'sole': return thornwoodShot(shot, at, cast);
     case 'sleeve': return player && elf && sleeve(at, player, elf);
     case 'chant': return dean && chant(dean);
     case 'erased':

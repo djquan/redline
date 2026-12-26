@@ -268,6 +268,7 @@ export class Actor {
   }
 
   gesture(action: NonNullable<Bystander['gesture']> | 'bow' | 'reach' | 'surrender' | 'write' | 'pulse' | 'pockets') {
+    if (action === 'fallen') return this.fall(true);
     if (action === 'buckle' || action === 'pocket') {
       // Tip back the brim so the bowed face and hands both stay in view.
       const hat = this.spin.getObjectByName('Mage_Hat');
