@@ -54,3 +54,22 @@ export const maneuvers: Record<Maneuver, THREE.AnimationClip> = {
     lowerlegl: [[0.98], [0.08], [0.35]],
   }),
 };
+
+/** Reflect the right-handed throw in the rig's sagittal plane. Swapping
+ * bones alone leaves the hips and the hand slot twisting the wrong way. */
+export function leftThrow(right: THREE.AnimationClip) {
+  const left = right.clone();
+  left.name = 'Throw_Left';
+  const names = new Set(right.tracks.map(t => t.name));
+  for (const track of left.tracks) {
+    const other = track.name.replace(/[lr](?=\.)/, side => side === 'l' ? 'r' : 'l');
+    if (names.has(other)) track.name = other;
+    const v = track.values;
+    if (track.name.endsWith('.position')) for (let i = 0; i < v.length; i += 3) v[i] = -v[i]!;
+    if (track.name.endsWith('.quaternion')) for (let i = 0; i < v.length; i += 4) {
+      v[i + 1] = -v[i + 1]!;
+      v[i + 2] = -v[i + 2]!;
+    }
+  }
+  return left;
+}

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { Maneuver } from '../rules/encounter';
-import { brace, maneuvers, shieldDrive } from './footwork';
+import { brace, leftThrow, maneuvers, shieldDrive } from './footwork';
 import type { Degree } from '../rules/core';
 import { type Lunge, stepInto, weaponStroke } from './melee';
 import type { Stamps } from '../rules/stamps';
@@ -572,7 +572,10 @@ export class Actor {
     }
     const model = a.model ?? '';
     const thrown = a.traits.includes('bomb') || (a.range && a.traits.some(t => t.startsWith('thrown')));
-    const [clip, contact] = thrown ? ['Throw', 0.54] as const
+    const left = thrown && a.hand === 'off';
+    const right = this.clips?.get('Throw');
+    if (left && right && !this.clips?.has('Throw_Left')) this.clips?.set('Throw_Left', leftThrow(right));
+    const [clip, contact] = thrown ? [left ? 'Throw_Left' : 'Throw', 0.54] as const
       : a.range ? ['2H_Ranged_Shoot', 0.45] as const
       : a.hand === 'body' || !this.held.main ? ['Unarmed_Melee_Attack_Punch_A', 0.45] as const
       : TWO_HANDED.includes(model) ? ['2H_Melee_Attack_Chop', 0.5] as const

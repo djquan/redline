@@ -1316,3 +1316,28 @@ test('the cab press lines up with every shared find and leaves a single print on
   expect(result.geometry).toBeLessThanOrEqual(0);
   expect(result.textures).toBeLessThanOrEqual(0);
 });
+
+test('throwing the second hatchet leaves the first in Grukka’s right hand', async ({ page }) => {
+  const { SCENES } = await import('../../src/world/scenes');
+  const { PREMADES } = await import('../../src/rules/premades');
+  const { toCreature } = await import('../../src/rules/character');
+  const grukka = toCreature(PREMADES.find(b => b.id === 'grukka')!);
+  await open(page, 7, { pace: 1 });
+  const result = await page.evaluate(async ({ scene, grukka }) => {
+    const { stage } = window.redline;
+    await stage.load(scene, 'night');
+    const actor = (await stage.addUnit({ ...grukka, pos: { x: 3, y: 7 } }))!.actor;
+    await stage.addUnit({ ...grukka, id: 'other', pos: { x: 7, y: 7 } });
+    const held = () => (['main', 'off'] as const).map(hand => actor.grip(hand)!.children.some(o => o.userData.gear && o.visible));
+    const observed: boolean[][] = [];
+    const capture = () => { if (stage.effects.root.getObjectByName('flying-axe')) observed.push(held()); };
+    stage.effects.root.addEventListener('childadded', capture);
+    for (const hand of ['off', 'main']) {
+      await stage.strike(grukka.id, 'other', grukka.attacks.find(a => a.hand === hand && a.range)!, 2, () => {});
+      observed.push(held());
+    }
+    stage.effects.root.removeEventListener('childadded', capture);
+    return observed;
+  }, { scene: SCENES.metro!, grukka });
+  expect(result).toEqual([[true, false], [true, true], [false, true], [true, true]]);
+});

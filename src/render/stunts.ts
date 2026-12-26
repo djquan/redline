@@ -74,7 +74,7 @@ export async function readyShot(actor: Actor, attack: Attack) {
   const projectile = bomb ? flask() : sling ? new THREE.Mesh(new THREE.IcosahedronGeometry(0.15), new THREE.MeshStandardMaterial({ color: '#a68f7a' }))
     : thrown && attack.model ? await buildGear(attack.model) : arrow(launcher === 'crossbow');
   if (!projectile) return;
-  const grip = actor.grip(launcher === 'bow' ? 'off' : 'main');
+  const grip = actor.grip(launcher === 'bow' || (thrown && attack.hand === 'off') ? 'off' : 'main');
   const temporary = launcher && !actor.carries(launcher) ? await buildGear(launcher) : null;
   const covered: THREE.Object3D[] = [];
   function cover(slot?: THREE.Object3D) {
@@ -88,7 +88,6 @@ export async function readyShot(actor: Actor, attack: Attack) {
     grip?.add(temporary);
   } else if (!bow) {
     cover(grip);
-    if (attack.hand === 'off' && attack.model && !actor.carries(attack.model)) cover(actor.grip('off'));
     grip?.add(projectile);
   }
   const restore = () => {
