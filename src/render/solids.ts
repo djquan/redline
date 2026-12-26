@@ -19,12 +19,12 @@ export function cyl(g: THREE.Object3D, r0: number, r1: number, h: number, x: num
   return mesh;
 }
 
-export function sign(lines: { text: string; size: number; color?: string; weight?: number }[], w: number, h: number, bg: string, dots: string[] = []): THREE.MeshStandardMaterial {
+export function sign(lines: { text: string; size: number; color?: string; weight?: number }[], w: number, h: number, bg: string, dots: string[] = [], inset = 0.12): THREE.MeshStandardMaterial {
   const c = document.createElement('canvas');
   c.width = 512; c.height = Math.round((512 * h) / w);
   const g = c.getContext('2d')!;
   g.fillStyle = bg; g.fillRect(0, 0, c.width, c.height);
-  let y = c.height * 0.12;
+  let y = c.height * inset;
   for (const l of lines) { g.fillStyle = l.color ?? '#f4f1ea'; g.font = `${l.weight ?? 700} ${l.size}px Overpass, sans-serif`; g.textBaseline = 'top'; g.fillText(l.text, 34, y, c.width - 68 - (dots.length ? dots.length * 70 : 0)); y += l.size * 1.2; }
   dots.forEach((d, i) => { g.fillStyle = d; g.beginPath(); g.arc(c.width - 60 - i * 70, c.height - 50, 26, 0, 7); g.fill(); });
   const map = new THREE.CanvasTexture(c);

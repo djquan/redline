@@ -27,7 +27,7 @@ export function departureBoard(destination: string, stops: string[]) {
   frame.userData.lines = [destination, ...stops];
   const width = 5.2, height = 1.25 + stops.length * 0.68;
   const text = sign([{ text: destination, color: '#ffcf79', size: 65 },
-    ...stops.map(text => ({ text, size: 46 }))], width, height, '#211a17');
+    ...stops.map(text => ({ text, size: 46 }))], width, height, '#211a17', [], stops.length ? 0.15 : 0.25);
   const iron = mat('#352329'), brass = mat('#d2a968', { metalness: 0.36 });
   box(frame, width + 0.24, height + 0.24, 0.34, 0, -height / 2 - 0.12, -0.12, iron);
   box(frame, width + 0.18, 0.08, 0.28, 0, height / 2 + 0.08, 0, brass);
@@ -42,7 +42,7 @@ export function departureBoard(destination: string, stops: string[]) {
   frame.position.set(0.65, 3.55, 0.65);
   frame.rotation.order = 'YXZ';
   frame.rotation.set(-0.22, Math.PI / 4, 0);
-  return frame;
+  return batchSolids(frame);
 }
 
 const BUILDERS: Record<string, (variant: number) => THREE.Group> = {
@@ -64,7 +64,7 @@ const BUILDERS: Record<string, (variant: number) => THREE.Group> = {
     const lines = v === 0 ? ['FARRAGUT', 'NORTH'] : v === 1 ? ['GEORGETOWN'] : v === 3 ? ['FORT', 'TOTTEN'] : [];
     const face = sign(lines.length ? [...lines.map(text => ({ text, size: 58 })), { text: 'Red Line', size: 44, weight: 400 }] : [], 0.9, 1.5, '#3a281e', lines.length ? ['#bf0d3e'] : []);
     for (const [x, z, ry] of [[0, 0.481, 0], [0.481, 0, Math.PI / 2]] as const) { const p = new THREE.Mesh(new THREE.PlaneGeometry(0.88, 1.47), face); p.position.set(x, 2.9, z); p.rotation.y = ry; g.add(p); }
-    if (v === 0) {
+    if (v === 0 || v === 2) {
       const red = mat('#be2443'), base = mat('#302831'), ivory = mat('#ffe6bd');
       box(g, 1.16, 0.18, 1.16, 0, 0, 0, base);
       box(g, 1.03, 0.23, 1.03, 0, 0.18, 0, base);

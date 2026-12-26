@@ -37,6 +37,7 @@ import { atTheFord, frostPine, rockCreek } from './creek';
 import { river } from './rivers';
 import { nationalMall } from './mall';
 import { platformLights } from './station';
+import { daybreak } from './dawn';
 import type { CampDetail } from '../world/camp';
 import { cabDetails, markTrunk, siding } from './siding';
 import { curbSeat, droppedPermit, policeCar, roofRack } from './georgetown';
@@ -145,6 +146,7 @@ export class Stage {
   private mall?: ReturnType<typeof nationalMall>;
   private alertLights?: ReturnType<typeof platformLights>;
   private camp?: ReturnType<typeof siding>;
+  private dawn?: ReturnType<typeof daybreak>;
   private flicker: { light: THREE.PointLight; base: number; seed: number }[] = [];
   private movers: { o: THREE.Object3D; y: number; seed: number }[] = [];
   private waits: { left: number; done: () => void }[] = [];
@@ -249,6 +251,7 @@ export class Stage {
     }
     if (scene.id === 'siding') {
       this.camp = siding(scene);
+      this.dawn = daybreak(this.world.background, sky, sun, this.flicker);
       this.set.add(this.camp.group);
     }
     if (scene.id === 'tavern') this.set.add(lastOrders(scene.props), cardCloth());
@@ -457,6 +460,7 @@ export class Stage {
     this.dust = undefined;
     this.woods = undefined;
     this.camp = undefined;
+    this.dawn = undefined;
     this.mall = undefined;
     this.river = undefined;
     this.rain = undefined;
@@ -725,6 +729,10 @@ export class Stage {
     if (name === 'river-stone' && visible) { this.ford?.wait(); return; }
     if (name === 'portcullis' && visible) {
       void this.lowerGate(false);
+      return;
+    }
+    if (name === 'siding-dawn') {
+      this.dawn?.show(visible, animate && !this.reduced);
       return;
     }
     if (name === 'siding-platform') {
@@ -1327,6 +1335,7 @@ export class Stage {
     this.cables?.tick(t, instant);
     this.firelight?.tick(t, instant);
     this.track.material.opacity = instant ? 0.92 : 0.85 + Math.sin(t * 5) * 0.14;
+    this.dawn?.tick(dt, instant);
     for (const f of this.flicker) f.light.intensity = instant ? f.base : f.base * (0.93 + Math.sin(t * 7 + f.seed) * 0.04 + Math.sin(t * 17 + f.seed * 3) * 0.03);
     if (!instant) { this.steam?.(t); this.dust?.(t); }
     this.mail?.tick(t, dt, instant);

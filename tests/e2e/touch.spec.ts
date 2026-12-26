@@ -5279,6 +5279,43 @@ for (const [width, height] of [[412, 570], [933, 610]] as const) {
   });
 }
 
+function morningLight(page: Page) {
+  return page.evaluate(() => {
+    const { world } = window.redline.stage;
+    const key = world.getObjectByProperty('type', 'DirectionalLight') as import('three').DirectionalLight;
+    const lamp = world.getObjectByProperty('type', 'PointLight') as import('three').PointLight;
+    return { warm: key.color.r > key.color.b, low: key.position.y < 15, banked: lamp.intensity < 23 };
+  });
+}
+
+const daylight = { warm: true, low: true, banked: true };
+
+test('Georgetown appears in morning light after the second watch and remains readable on Continue', async ({ page }) => {
+  await page.setViewportSize({ width: 751, height: 390 });
+  await openStory(page, 'siding-2', tale([], w => { w.tale.level = 2; }));
+  await reach(page, '.marker:has-text("Lie down")');
+  await reach(page, '[data-choice=no]');
+  await expect(page.locator('.dialogue')).toContainText('We hope you do');
+  expect(await morningLight(page)).toEqual({ warm: false, low: false, banked: false });
+  await reach(page, '.growth .primary');
+  const check = async () => {
+    await expect(page.locator('.dialogue')).toContainText('In the morning');
+    await expect.poll(() => morningLight(page)).toEqual(daylight);
+    await expect.poll(() => page.evaluate(() => {
+      const { stage } = window.redline, board = stage.world.getObjectByName('departures')!;
+      const ends = [-2.6, 2.6].map(x => stage.project(board.localToWorld(board.position.clone().set(x, 0, 0))));
+      return board.userData.lines[0] === 'GEORGETOWN' && ends.every(p => document.elementFromPoint(p.x, p.y)?.tagName === 'CANVAS')
+        && ends[1]!.x - ends[0]!.x > Math.min(innerWidth, innerHeight) * 0.39;
+    })).toBe(true);
+  };
+  await check();
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 412, height: 570 });
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await check();
+});
+
 test('the last morning names only the keepsakes that came back overnight', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 635 });
   await openStory(page, 'siding-3', tale(['maren', 'brannoch', 'pip'], w => {
@@ -5292,6 +5329,7 @@ test('the last morning names only the keepsakes that came back overnight', async
   await reach(page, '.dialogue:has-text("We hope you do") .next');
   const talk = page.locator('.dialogue');
   await expect(talk).toContainText('Safety Vest');
+  await expect.poll(() => morningLight(page)).toEqual(daylight);
   await expect(talk).not.toContainText('Dead Man’s Handle');
   await expect(talk).not.toContainText('Sharp Elbows');
   await talk.locator('.next').tap();
@@ -5340,6 +5378,7 @@ test('the final muster explains who can play the rest of the tune before you lea
   await page.reload();
   await page.getByRole('button', { name: /^Continue/ }).tap();
   await expect(page.locator('.dialogue')).toContainText('8:47. Last train.');
+  expect(await morningLight(page)).toEqual(daylight);
   await expect.poll(() => page.evaluate(() => {
     const { stage } = window.redline;
     const board = stage.world.getObjectByName('departures')!;

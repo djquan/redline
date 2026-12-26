@@ -221,7 +221,7 @@ async function away(d: Director, w: World, lastNight: boolean) {
   w.grow(await d.grow());
   await setOut(d, w);
   await d.gather();
-  await d.look({ x: 19.5, y: 10.5 }, 0.75);
+  await d.look({ x: 19.31, y: 10.31 }, 0.52);
   await d.cue('doors');
   await d.departures('FARRAGUT NORTH', lastNight ? ['8:47   LAST TRAIN'] : []);
   await d.say(null, lastNight
@@ -245,6 +245,7 @@ export const SIDING: Record<'first' | 'second' | 'third', Chapter> = {
       for (const m of late) w.bond(m).standing = 'camp';
       await camp(d, w, 0, 'Past the doors there isn’t a city yet. There’s forest floor, and a strip of yellow paint, and a brown pylon with nothing to say. Somebody has left a fire burning in a brazier. Somebody has left a taxi.', late);
       await invitation(d, w);
+      await d.showObject('siding-dawn', true);
       await chorus(d, w, { grukka: 'You didn’t sleep.', pip: 'Did you sleep? You didn’t sleep. I notice who sleeps, it’s professional.', maren: 'You were up all night. Next time, wake me. We’ll split it.' }, 1);
       await away(d, w, false);
     },
@@ -255,8 +256,9 @@ export const SIDING: Record<'first' | 'second' | 'third', Chapter> = {
       await camp(d, w, 1, 'The fire’s still going. It burns the same three logs. You’ve been told tonight that you’re dead, and everybody is being very careful about where they put their cups down.');
       w.grow(await d.grow());
       await studio(d, w);
+      await d.showObject('siding-dawn', true);
       await d.departures('GEORGETOWN');
-      await d.look({ x: 19.5, y: 10.5 }, 0.75);
+      await d.look({ x: 19.31, y: 10.31 }, 0.52);
       await d.say(null, 'In the morning the pylon has a name on it. GEORGETOWN. Denise’s map says there isn’t a station at Georgetown.');
     },
   },
@@ -264,6 +266,8 @@ export const SIDING: Record<'first' | 'second' | 'third', Chapter> = {
     id: 'siding-3', title: 'The Last Night', place: 'Between stops', lead: campLead(2),
     async play(d, w) {
       await camp(d, w, 2, 'It’s the same fire. There are fewer trees than there were, and more platform.');
+      await d.showObject('siding-dawn', true);
+      await d.look({ x: 9.6, y: 7.25 }, 0.72);
       const found: string[] = [];
       for (const m of w.mates.filter((x) => w.trusts(x))) {
         const keepsake = KEEPSAKES[m];
