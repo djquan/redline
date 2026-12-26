@@ -1,6 +1,6 @@
 # Red Line playtest notes
 
-The baseline for this pass is `603039a`. These are scripted playthroughs in Chrome. They exercise the actual controls, saves and rules. They can reveal a missing actor or a blocked route. They cannot tell us whether a person enjoys a storyline.
+25–26 December 2026, 16:02–00:02 UTC. The baseline for this pass is `603039a`. These are scripted playthroughs in Chrome. They exercise the actual controls, saves and rules. They can reveal a missing actor or a blocked route. They cannot tell us whether a person enjoys a storyline.
 
 ## From the Kettle to M Street
 
@@ -199,3 +199,43 @@ The two-rider parties delivered all four letters and met all four deadlines, but
 
 * Leave two riders out of flasks. The first patch should restock just one of them, with ties going in party order. A supplies ticket should still give everyone their ordinary flask.
 * On a phone, drink Pip’s only potion, reload during the fight, then win. His recovery should show one used and two found. Reload at the platform. He should still have two. A second patch earns the quilt without paying the first bonus twice.
+
+## What made it to the end
+
+Seven scripted journeys reached the final ticket on Gentle. I resumed some runs from checkpoints while fixing the scenes they uncovered. These notes contain ending spoilers.
+
+| Traveler | A choice or consequence along the way | Ending |
+| --- | --- | --- |
+| Corin Tack | Heard Tern out, spared Vell and returned the whistle | Hold the Door |
+| Torvek | Lost Fizzwick and parted ways with Brannoch, but still made peace on M Street | Hold the Door |
+| Isolt Marrow | Learned the stew recipe and saved the last helping for Marcus | Hold the Door |
+| Snikket | Made pan bread and stayed with the cooks | End of the Line |
+| Orrin Slate | Shared the spare gear, returned three finds and bought the crew fare | Hold the Door |
+| Wenna Crane | Saw the reunions at the creek and the bridge, then sided with Vane | Relieved of Duty |
+| Hulda Ironbraid | Left the tavern alone, solved the lamp puzzle and saved the pass for the town | End of the Line |
+
+For the three complete journeys recorded after the journal change, I checked the saved text and choices against the trip through all 13 chapters. Orrin had 355 entries and 76 choices, Wenna had 352 and 68, and Hulda had 294 and 43. Snikket picked up the journal partway through the story. It began recording at the resumed chapter.
+
+## Last Train with different crews
+
+These 42 departures included 224 fights before the spare potion change. A job pays as soon as the crew collects its reward. The crew can still lose the ride. The groups used different seeds, builds and tactics, and included some Express trips. Use the results to pick cases to replay. They don’t estimate a player’s odds.
+
+| Difficulty | Riders | Rides | Mail paid | Ward paid | Clock paid | Cleared all six stops |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Gentle | 4 | 12 | 3 | 1 | 4 | 7 |
+| By the book | 4 | 12 | 3 | 3 | 3 | 3 |
+| Gentle | 2 | 12 | 4 | 1 | 4 | 9 |
+| Gentle | 1 | 6 | 2 | 1 | 2 | 6 |
+| **Total** | | **42** | **12** | **6** | **13** | **25** |
+
+I replayed Maren and Pip’s four ward shifts on Gentle after adding the spare potion. The same three seeds still produced a first patch, and the pair earned two quilts instead of one. On seed `142477568` they patched up at stops three and four, collected the quilt and got through Fort Totten without taking damage. They also used Pull Clear on the tracks. The refill alone can’t explain the win.
+
+For the last four departures I switched Pip for Brannoch and used the party portraits to cast Heal. Maren and Brannoch earned all four quilts and finished three rides. On seed `142414562` they earned the last patch at the fifth stop and lost to the Motorman. That’s a good case for checking whether a player can tell that they kept credit for the job after losing.
+
+## Final checks
+
+* The rules and game suite passed 1,065 tests across 60 files. The two tests for the asset and release tools passed, along with type checking and the production builds.
+* All 409 browser cases passed in local Chrome. The runner stopped after 352 cases. I ran the remaining 57 against the same build and matched the combined list of names to the full suite. Six touch and reload cases also passed five consecutive runs each.
+* A separate pass used normal animation speed and high graphics in the touch helper. All 20 cases passed, including Denise at the gate before and after a reload, the smaller fight with Vell, both early chests, a night ferry crossing at two widths, cooking with companions and the night ward.
+* All five local Cloudflare cases passed, including a guest watching a gear transfer and a host returning to the same table after a reload. I repeated the suite three more times with fresh local servers.
+* The [GitHub run for the baseline](https://github.com/djquan/redline/actions/runs/51811414142) failed. The local changes address the race on Continue, allow time for the socket to reconnect and divide the browser suite into nine jobs. The nine lists cover each browser test once. The revised workflow still needs a run on GitHub.
