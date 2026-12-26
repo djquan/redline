@@ -15,11 +15,13 @@ interface Fall { id: string; round: number; damage: number; crit: boolean; attac
 
 export type Tone = 'info' | 'good' | 'bad' | 'crit' | 'turn' | 'magic';
 export type Maneuver = 'shove' | 'trip' | 'grapple';
+export type SignatureMove = 'gate' | 'cups' | 'cornered' | 'encore' | 'foretold';
 export type GameEvent =
   | { t: 'log'; text: string; detail?: string; tone: Tone }
   | { t: 'round'; round: number }
   | { t: 'turn'; id: string }
   | { t: 'step'; id: string; to: Pt; kind: 'walk' | 'step' | 'forced' | 'crawl' }
+  | { t: 'signature'; id: string; move: SignatureMove; targets: string[] }
   | { t: 'exchange'; id: string; target: string }
   /** Over an edge and back. The body ends where it started. */
   | { t: 'plunge'; id: string; to: Pt; edge: Pt; flat: boolean }

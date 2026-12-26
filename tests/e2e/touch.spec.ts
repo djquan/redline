@@ -8318,3 +8318,88 @@ for (const spell of ['hand-of-the-apprentice', 'telekinetic-projectile']) {
     })).toBe(true);
   });
 }
+
+for (const [hero, cue, width, height] of [
+  ['maren', 'gate', 751, 390], ['brannoch', 'cups', 412, 570], ['grukka', 'cornered', 704, 850],
+  ['fizzwick', 'encore', 751, 390], ['ilyrene', 'foretold', 412, 570],
+] as const) {
+  test(`${hero}'s signature shows who it affects and puts the equipment back`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await open(page, 1, { pace: 3, lessons: false });
+    const ally = hero === 'maren' ? 'pip' : 'maren';
+    const hostile = hero === 'grukka' || hero === 'ilyrene', target = hostile ? 'foe-0' : ally;
+    const line = new Timeline({
+      scene: 'metro', time: 'night', seed: 1,
+      party: [
+        { build: PREMADES.find(b => b.id === hero)!, at: { x: 3, y: 7 }, bond: 'trusting', state: { hp: 6 } },
+        { build: PREMADES.find(b => b.id === ally)!, at: { x: hostile ? 1 : hero === 'maren' ? 5 : 7, y: 7 }, state: { hp: 4 } },
+      ],
+      foes: [{ id: 'zombie-shambler', at: { x: hostile ? 7 : 16, y: 7 }, hp: 80 }],
+    });
+    await page.evaluate(save => {
+      const key = 'redline.save.v1';
+      localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key)!), fights: { sandbox: save } }));
+    }, line.save());
+    await page.reload();
+    await page.getByRole('button', { name: /Back to the fight/ }).tap();
+    await page.getByRole('tab', { name: 'Attack' }).tap();
+    const action = page.locator('[data-action=signature]');
+    await action.tap();
+    if (hero !== 'maren') {
+      const tint = await page.evaluate(() => {
+        const cells = window.redline.stage['cells'];
+        return [cells.get('aid')!.count, cells.get('reach')!.count];
+      });
+      expect(tint).toEqual(hostile ? [0, 1] : [1, 0]);
+      const point = await page.evaluate(id => window.redline.battle!.e.get(id).pos, target);
+      await settled(page, point);
+      const at = await page.evaluate(p => window.redline.stage.screenOf(p), point);
+      await page.touchscreen.tap(at.x, at.y - 8);
+    }
+    const go = hero === 'maren' ? page.getByRole('button', { name: 'Use Hold the Gate' }) : page.locator('.tip .go');
+    await expect(go).toBeEnabled();
+    const performance = page.evaluate(({ hero, cue }) => new Promise<{ columns: number[]; played: boolean; heldCup: boolean }>(resolve => {
+      const { stage, battle } = window.redline, actor = stage.units.get(hero)!.actor, fx = stage.effects.root;
+      const columns: number[] = [];
+      let played = false, heldCup = false;
+      const watch = () => {
+        const obj = fx.children.at(-1)!;
+        if (obj.name !== 'signature-' + cue) return;
+        columns.push(obj.position.x);
+        played ||= (actor.root.getObjectByName('travelling-lute')?.position.z ?? 0) > 0;
+        if (obj.getObjectByName('smiths-cup')) {
+          const hand = actor.grip('main')!;
+          heldCup = !hand.children.some(o => o.userData.gear && o.visible) && obj.position.distanceTo(hand.getWorldPosition(obj.position.clone())) < 0.01;
+        }
+      };
+      const finish = () => {
+        if (!battle!.e.get(hero).used.has('signature') || fx.children.length) return requestAnimationFrame(finish);
+        fx.removeEventListener('childadded', watch);
+        resolve({ columns, played, heldCup });
+      };
+      fx.addEventListener('childadded', watch);
+      requestAnimationFrame(finish);
+    }), { hero, cue });
+    await go.tap();
+    await expect(action).toHaveAttribute('aria-disabled', 'true');
+    const result = await performance;
+    const columns = hero === 'maren' ? [7, 11] : hero === 'brannoch' ? [7, 15] : [15];
+    expect(result.columns).toHaveLength(columns.length);
+    for (const x of columns) expect(result.columns.some(v => Math.abs(v - x) < 1.4)).toBe(true);
+    if (hero === 'fizzwick') expect(result.played).toBe(true);
+    if (hero === 'brannoch') expect(result.heldCup).toBe(true);
+    expect(await page.evaluate(id => window.redline.stage.units.get(id)!.actor.grip('main')!.children.some(o => o.userData.gear && o.visible), hero)).toBe(true);
+    const marked = () => page.evaluate(name => [...window.redline.stage.units].filter(([, u]) => u.actor.root.getObjectByName('mark-' + name)).map(([id]) => id).sort(), cue);
+    const recipients = hero === 'brannoch' ? [] : hero === 'maren' ? [hero, ally] : [target];
+    expect(await marked()).toEqual(recipients);
+    if (hero === 'fizzwick') {
+      await page.reload();
+      await page.getByRole('button', { name: /Back to the fight/ }).tap();
+      await expect(page.getByRole('button', { name: /Maren Holt, .*Encore/ })).toBeVisible();
+      expect(await marked()).toEqual([ally]);
+      await page.locator('.end').tap();
+      await expect.poll(marked).toEqual([]);
+      expect(await page.evaluate(id => window.redline.battle!.e.get(id).turn.actions, ally)).toBe(4);
+    }
+  });
+}

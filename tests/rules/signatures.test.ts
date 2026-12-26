@@ -36,9 +36,18 @@ describe('a signature', () => {
   });
 });
 
+test('Encore promises one extra action and warns when Call Ahead already granted it', () => {
+  const f = friend('fizzwick'), m = hero('maren'), e = arena([[f, 5, 5], [m, 6, 5], [foe('wolf'), 15, 15]]);
+  const preview = () => offered(e, f)?.effect?.(m);
+  expect(preview()).toContain('One extra action');
+  e.apply(m, { id: 'encore', name: 'Call Ahead', source: m.id, good: true });
+  expect(preview()).toContain('already waiting');
+});
+
 test('Hold the Gate covers whoever is close, until Maren’s next turn', () => {
   const m = friend('maren'), near = hero('pip'), far = hero('grukka'), wolf = foe('wolf'), e = arena([[m, 5, 5], [near, 6, 5], [far, 12, 5], [wolf, 7, 5]]), before = [m, near, far, wolf].map((c) => e.ac(c).total);
-  act(e, m, 'signature');
+  const { events } = act(e, m, 'signature');
+  expect(events).toContainEqual({ t: 'signature', id: m.id, move: 'gate', targets: [m.id, near.id] });
   expect([m, near, far, wolf].map((c, i) => e.ac(c).total - before[i]!)).toEqual([2, 2, 0, 0]);
   const flow = e.run(); let step = flow.next();
   while (!step.done && !('event' in step.value && step.value.event.t === 'turn' && step.value.event.id === m.id)) step = flow.next('ask' in step.value ? { action: 'end' } : undefined);
@@ -50,7 +59,8 @@ test('Two Cups heals both of them, and wakes somebody who is down', () => {
   const b = friend('brannoch'), p = hero('pip'), e = arena([[b, 5, 5], [p, 8, 5], [foe('wolf'), 15, 5]]);
   drive(e.harm(p, [{ amount: p.maxHp, type: 'slashing' }], undefined)); b.hp = 3;
   expect(p.dying).toBeGreaterThan(0);
-  act(e, b, 'signature', { creatures: [p.id] });
+  const { events } = act(e, b, 'signature', { creatures: [p.id] });
+  expect(events).toContainEqual({ t: 'signature', id: b.id, move: 'cups', targets: [b.id, p.id] });
   expect(p.hp).toBeGreaterThanOrEqual(5); expect(p.dying).toBe(0); expect(b.hp).toBeGreaterThanOrEqual(8);
 });
 

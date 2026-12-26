@@ -60,7 +60,7 @@ export function scar(shield: THREE.Object3D, wear: Wear, steel: boolean) {
 
 // Deliberately unlit. A guard needs to read in a dark tunnel and through a
 // pillar, just like the active rider's ring. One draw per pair of riders.
-function enamel(g: THREE.Group, through = false) {
+export function enamel(g: THREE.Group, through = false) {
   g.traverse(part => {
     if (!(part instanceof THREE.Mesh)) return;
     part.material.dispose();

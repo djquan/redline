@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 import type { Maneuver } from '../rules/encounter';
 import { discharge, loadBolt, loose, RELEASE_AT } from './archery';
-import { brace, leftThrow, maneuvers, shieldDrive } from './footwork';
+import { brace, leftThrow, maneuvers, shieldDrive, toast } from './footwork';
 import type { Degree } from '../rules/core';
 import { type Lunge, stepInto, weaponStroke } from './melee';
 import type { Stamps } from '../rules/stamps';
-import type { Attack, Creature } from '../rules/creature';
+import { lastingMoves, type LastingMove, pin } from './signatures';
+import type { Attack, Creature, Effect } from '../rules/creature';
 import type { Look } from '../rules/look';
 import type { Bystander } from '../story/director';
 import { loadBody, loadClips, release } from './assets';
@@ -495,6 +496,29 @@ export class Actor {
     this.start('Walking_A', true, 0.055, duration / 0.28);
     this.restAt = this.time + 0.28;
   }
+  private readonly pins = new Map<LastingMove, THREE.Group>();
+  mark(effects: readonly Effect[]) {
+    if (!this.pins.size && !effects.length) return;
+    for (const move of lastingMoves) {
+      const badge = this.pins.get(move);
+      if (effects.some(e => e.id === move)) {
+        if (badge) continue;
+        const stamp = pin(move);
+        this.pins.set(move, stamp);
+        this.root.add(stamp);
+      } else if (badge) {
+        badge.removeFromParent();
+        release(badge);
+        this.pins.delete(move);
+      }
+    }
+    const edge = this.large ? 1.22 : 0.64;
+    let offset = -0.24 * (this.pins.size - 1);
+    for (const stamp of this.pins.values()) {
+      stamp.position.set(edge + offset, 0.14, edge - offset);
+      offset += 0.48;
+    }
+  }
   /** The idle pose is derived from live defenses. Moving or striking may
    * interrupt it without spending a reaction or lowering a raised shield. */
   defend(raised: boolean, spell: boolean, ally?: Actor) {
@@ -632,6 +656,11 @@ export class Actor {
     }
     return { hit, end };
   }
+  raiseCup() {
+    this.setMood('idle');
+    this.start(toast, true, 0.065);
+  }
+
   cast(big: boolean) {
     this.setMood('attack');
     const end = this.start(big ? 'Spellcast_Raise' : 'Spellcast_Shoot', true, 0.15, 1.3);

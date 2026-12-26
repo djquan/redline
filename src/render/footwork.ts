@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { arm, stance, turn } from './arms';
 import type { Maneuver } from '../rules/encounter';
 
 type Turn = [x: number, y?: number, z?: number];
@@ -73,3 +74,16 @@ export function leftThrow(right: THREE.AnimationClip) {
   }
   return left;
 }
+
+/** Raise a cup toward the companion. The grip stays vertical throughout. */
+export const toast = (() => {
+  const times = [0.06, 0.19, 0.27, 0.36, 0.45];
+  const poses = [0, 0.79, 1, 0.92, 0.04].map(lift => {
+    const yaw = 0.23 * lift, pose = stance(yaw);
+    arm(pose, 'r', yaw, [-0.46, 0.79 + lift * 0.51, 0.29 + lift * 0.32], [-1, -1, 0], turn(0, 0, 0));
+    arm(pose, 'l', yaw, [0.49, 0.85, 0.32], [1, -1, 0], turn(-0.16, 0.4, 0));
+    return pose;
+  });
+  return new THREE.AnimationClip('Toast', 0.45, Object.keys(poses[0]!).map(bone =>
+    new THREE.QuaternionKeyframeTrack(bone + '.quaternion', times, poses.flatMap(p => p[bone]!.toArray()))));
+})();

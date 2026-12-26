@@ -60,7 +60,13 @@ test.each(MATES)('the hero can use the lesson from %s once for one action, inclu
   const friend = hero('pip'), wolf = foe('wolf');
   const e = arena([[student, 5, 5], [friend, 6, 5], [wolf, 7, 5]]);
   expect(() => decide(e, student)).not.toThrow();
-  act(e, student, 'signature', m === 'maren' ? {} : { creatures: [['ilyrene', 'grukka'].includes(m) ? wolf.id : friend.id] });
+  const hostile = m === 'ilyrene' || m === 'grukka';
+  const { events } = act(e, student, 'signature', m === 'maren' ? {} : { creatures: [hostile ? wolf.id : friend.id] });
+  if (m !== 'pip') {
+    const move = { maren: 'gate', grukka: 'cornered', brannoch: 'cups', fizzwick: 'encore', ilyrene: 'foretold' }[m];
+    const targets = hostile ? [wolf.id] : m === 'maren' || m === 'brannoch' ? [student.id, friend.id] : [friend.id];
+    expect(events).toContainEqual({ t: 'signature', id: student.id, move, targets });
+  }
   expect(actionsFor(e, student).find(x => x.id === 'signature')?.blocked).toBe('Used this fight');
 });
 

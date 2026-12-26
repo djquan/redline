@@ -439,7 +439,10 @@ export class Stage {
     if (this.grid) this.grid.visible = on;
     if (!on) {
       this.track.visible = false;
-      for (const unit of this.units.values()) unit.actor.defend(false, false);
+      for (const unit of this.units.values()) {
+        unit.actor.defend(false, false);
+        unit.actor.mark([]);
+      }
     }
     this.overlay.classList.toggle('calm', !on);
   }

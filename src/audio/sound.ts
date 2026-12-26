@@ -63,6 +63,20 @@ const SOUNDS = {
     k.sweep(6200, 1900, 0.16, 0.42, { q: 1.5 });
     for (const [i, hz] of [2630, 4470, 1940, 3280].entries()) k.tone(hz, hz * 0.92, 0.13, 0.075, { delay: i * 0.021 });
   },
+  cups: (k: Kit) => {
+    for (const delay of [0.06, 0.14]) {
+      k.tone(1240, 1220, 0.14, 0.068, { delay });
+      k.tone(2875, 2840, 0.11, 0.036, { delay });
+      k.sweep(1650, 518, 0.043, 0.2, { delay });
+    }
+  },
+  pages: (k: Kit) => {
+    for (const delay of [0.025, 0.144, 0.26]) k.sweep(5100, 1230, 0.132, 0.16, { delay, attack: 0.051, q: 1.75 });
+  },
+  strum: (k: Kit) => {
+    k.sweep(720, 3320, 0.176, 0.1, { attack: 0.041 });
+    for (const [i, f] of [196, 294, 392, 494].entries()) k.tone(f * 1.014, f, 0.53, 0.084, { type: 'triangle', delay: i * 0.026 });
+  },
   shot: (k: Kit) => { k.tone(420, 130, 0.09, 0.3, { type: 'triangle' }); k.sweep(1500, 3000, 0.16, 0.16, { delay: 0.02 }); },
   thud: (k: Kit) => { k.tone(150, 55, 0.16, 0.65); k.sweep(900, 250, 0.08, 0.35, { filter: 'lowpass' }); },
   crit: (k: Kit) => { k.tone(95, 34, 0.5, 0.8); k.sweep(2600, 300, 0.3, 0.5, { filter: 'lowpass' }); k.tone(880, 860, 0.45, 0.12, { type: 'triangle' }); },

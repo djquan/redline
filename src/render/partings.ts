@@ -59,32 +59,37 @@ function cloth() {
   return finish();
 }
 
+export function campCup(friend: boolean, filled: boolean) {
+  const { round, cord, finish } = swatch(friend ? 'friends-cup' : 'smiths-cup');
+  const glaze = friend ? '#316569' : cream;
+  const band = friend ? cream : '#316569';
+  // The washed cup is really hollow. The line inside is Brannoch’s pouring measure.
+  const profile = [[0, 0], [0.195, 0], [0.242, 0.415], [0.241, 0.443], [0.215, 0.443], [0.166, 0.046], [0, 0.046]];
+  const body = new THREE.Mesh(new THREE.LatheGeometry(profile.map(([r, y]) => new THREE.Vector2(r, y)), 12), mat(glaze));
+  body.castShadow = body.receiveShadow = true;
+  const trim = mat(band);
+  for (const [y, radius, h] of [[0.326, 0.235, 0.044], [0.065, 0.206, 0.026]] as const) {
+    const stripe = new THREE.Mesh(new THREE.CylinderGeometry(radius + 0.003, radius - 0.002, h, 12, 1, true), trim);
+    stripe.position.y = y;
+    body.add(stripe);
+  }
+  if (filled) round(dark, 0.205, 0.204, 0.014, 0, 0.35, 0);
+  for (const [height, radius, thickness, paint] of [[0.433, 0.23, 0.018, mat(brass)], [0.357, 0.205, 0.007, trim]] as const) {
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(radius, thickness, 6, 12), paint);
+    rim.rotation.x = -Math.PI / 2;
+    rim.position.y = height;
+    body.add(rim);
+  }
+  cord(glaze, 0.043, [[0.217, 0.34, 0], [0.379, 0.31, 0], [0.379, 0.173, 0], [0.187, 0.103, 0]]);
+  const mug = finish();
+  mug.add(body);
+  return mug;
+}
+
 function cups(pair: boolean) {
   const g = cloth();
   for (const i of pair ? [-1, 1] : [0]) {
-    const { round, cord, finish } = swatch(i < 0 ? 'friends-cup' : 'smiths-cup');
-    const glaze = i < 0 ? '#316569' : cream;
-    const band = i < 0 ? cream : '#316569';
-    // The washed cup is really hollow. The line inside is Brannoch’s pouring measure.
-    const profile = [[0, 0], [0.195, 0], [0.242, 0.415], [0.241, 0.443], [0.215, 0.443], [0.166, 0.046], [0, 0.046]];
-    const body = new THREE.Mesh(new THREE.LatheGeometry(profile.map(([r, y]) => new THREE.Vector2(r, y)), 12), mat(glaze));
-    body.castShadow = body.receiveShadow = true;
-    const trim = mat(band);
-    for (const [y, radius, h] of [[0.326, 0.235, 0.044], [0.065, 0.206, 0.026]] as const) {
-      const stripe = new THREE.Mesh(new THREE.CylinderGeometry(radius + 0.003, radius - 0.002, h, 12, 1, true), trim);
-      stripe.position.y = y;
-      body.add(stripe);
-    }
-    if (pair) round(dark, 0.205, 0.204, 0.014, 0, 0.35, 0);
-    for (const [height, radius, thickness, paint] of [[0.433, 0.23, 0.018, mat(brass)], [0.357, 0.205, 0.007, trim]] as const) {
-      const rim = new THREE.Mesh(new THREE.TorusGeometry(radius, thickness, 6, 12), paint);
-      rim.rotation.x = -Math.PI / 2;
-      rim.position.y = height;
-      body.add(rim);
-    }
-    cord(glaze, 0.043, [[0.217, 0.34, 0], [0.379, 0.31, 0], [0.379, 0.173, 0], [0.187, 0.103, 0]]);
-    const mug = finish();
-    mug.add(body);
+    const mug = campCup(i < 0, pair);
     shade(g, i * 0.344, 0.051, -i * 0.055, 0.306, 0.284);
     mug.position.set(i * 0.344, 0.045, -i * 0.055);
     mug.rotation.y = i < 0 ? 3.59 : -0.29;

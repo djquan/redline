@@ -10,6 +10,7 @@ import { areaCells, areaReach, caughtIn } from '../rules/spellcasting';
 import { cellCenter } from '../render/fx';
 import type { Aimed, Stage, Tint } from '../render/stage';
 import { wardrobeOf } from '../render/actor';
+import { signature } from '../render/signatures';
 import { type Tally, blank } from './tally';
 import { percent } from '../ui/dom';
 import type { Hud } from '../ui/hud';
@@ -33,6 +34,7 @@ const DAMAGE_COLOR: Record<DamageType, string> = {
 
 /** Reasons that only mean "that one is on the wrong side". */
 const BESIDE_THE_POINT = new Set(['Friendly', 'Not a foe', 'Not a friend', 'Not prey', 'Already down']);
+const SIGNATURE_SOUND = { gate: 'block', cups: 'cups', cornered: 'swing', encore: 'strum', foretold: 'pages' } as const;
 const NOBODY: Record<string, string> = { 'Out of reach': 'Nobody is close enough. Move next to them first.', 'Out of range': 'Nobody is in range. Move closer first.', 'Too far': 'Nobody is in range. Move closer first.', 'No line of sight': 'Nobody is in sight.', Unhurt: 'Nobody close by is hurt.' };
 
 /** Runs one encounter: shows what the rules engine reports and brings back what the player decides. */
@@ -367,6 +369,34 @@ export class Battle {
         if (!ev.magic) await actor(ev.id)?.equip(wardrobeOf(e.get(ev.id)));
         return;
       }
+      case 'signature': {
+        const a = actor(ev.id);
+        if (!a) return;
+        const other = ev.targets.find(id => id !== ev.id);
+        if (other && ev.move !== 'gate') {
+          const at = stage.middle(other);
+          a.face(at.x, at.z, stage.reduced);
+        }
+        const strum = ev.move === 'encore' && a.look.features.includes('lute');
+        if (strum) a.playLute(true);
+        else if (ev.move === 'foretold' || ev.move === 'cornered') a.cast(ev.move === 'foretold');
+        else if (ev.move === 'cups') a.raiseCup();
+        else if (ev.move === 'gate') {
+          const c = e.get(ev.id);
+          if (!c.shield?.raised && !c.effects.some(x => x.id === 'guard-ally')) a.once('Block_Hit');
+        } else a.once('Cheer');
+        sound.play(SIGNATURE_SOUND[ev.move]);
+        try {
+          for (const id of ev.targets) {
+            const recipient = actor(id);
+            if (recipient) signature(stage.effects, ev.move, a, recipient, stage.reduced);
+          }
+          await stage.wait(0.45);
+        } finally {
+          if (strum) a.playLute(false);
+        }
+        return;
+      }
       case 'pose': {
         if (ev.pose === 'interact' && e.signals.length) stage.showSignals(e.signals);
         const a = actor(ev.id), c = e.get(ev.id);
@@ -397,6 +427,7 @@ export class Battle {
       const guard = ally && alive(ally) && e.canReact(c) && e.inReach(c, ally, 5) ? stage.units.get(ally.id)?.actor : undefined;
       const actor = stage.units.get(c.id)?.actor;
       if (live) actor?.lie(condition(c, 'prone') > 0);
+      actor?.mark(c.dead ? [] : c.effects);
       actor?.defend(!!ready && shield.raised, live && c.effects.some(x => x.id === 'shield-spell'), guard);
     }
   }
@@ -520,7 +551,14 @@ export class Battle {
           }
         } else if (a.aim.kind === 'creature') {
           const aim = a.aim, legal = e.creatures.filter((x) => aim.why(x) === null);
-          groups[(a.group === 'item' && !a.splash) || (a.spell && SPELLS[a.spell]!.beneficial) || a.id === 'battle-medicine' || a.id === 'send-medicine' || a.id === 'share-supper' || a.id === 'watch' || a.id === 'guard-ally' || a.id === 'relay' || a.id === 'emergency-parcel' || a.destination ? 'aid' : 'reach'] = legal.flatMap((x) => e.cells(x));
+          if (a.id === 'signature') {
+            // Change Places accepts both friends and foes, with different consequences.
+            groups.aid = legal.filter(x => x.side === c.side).flatMap(x => e.cells(x));
+            groups.reach = legal.filter(x => x.side !== c.side).flatMap(x => e.cells(x));
+          } else {
+            const helps = (a.group === 'item' && !a.splash) || (a.spell && SPELLS[a.spell]!.beneficial) || a.id === 'battle-medicine' || a.id === 'send-medicine' || a.id === 'share-supper' || a.id === 'watch' || a.id === 'guard-ally' || a.id === 'relay' || a.id === 'emergency-parcel' || a.destination;
+            groups[helps ? 'aid' : 'reach'] = legal.flatMap(x => e.cells(x));
+          }
           if (over && a.destination && legal.includes(over)) {
             const to = a.destination(over);
             if (to) groups.hover = [to];
