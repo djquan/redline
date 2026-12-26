@@ -17,6 +17,7 @@ import type { Scene, TimeOfDay } from '../world/scenes';
 import { arrangeMarkers, edgeButton } from './markers';
 import { blackGlass, looseStone, savedSeat, stairwell, tollBell, watchRug } from './tollgate';
 import { watchInHand } from './watch';
+import { phoneInHand } from './phone';
 import { markedSeat, openReward, pencilCase } from './autograph';
 import type { Keepsake, Sitter } from './milo';
 import type { Closeup } from './closeup';
@@ -678,6 +679,15 @@ export class Stage {
   }
 
   perform(shot: ActingShot, hero: string) {
+    if (shot === 'glass' || shot === 'chip') {
+      const owner = this.units.get(shot === 'chip' ? 'foe-1' : hero);
+      if (!owner) return;
+      this.dismissCloseup();
+      const { view, page } = phoneInHand(owner.actor.look, shot === 'chip');
+      this.closeup = view;
+      this.set.add(view.group);
+      return { page, dispose: () => { if (this.closeup === view) this.dismissCloseup(); } };
+    }
     const act = performanceFor(shot, this.goal, this.units, hero, this.set);
     if (!act) return;
     this.cutCamera = true;

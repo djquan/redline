@@ -4018,6 +4018,48 @@ test('Dreg has the glowing phone in his mouth until Fizzwick objects, even after
   expect(await page.evaluate(() => window.redline.stage.world.getObjectByName('dreg-phone')?.visible)).toBeFalsy();
 });
 
+test('the glass lights first and the message arrives on the second page after Thornwood', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 570 });
+  await prepareStory(page, 'thornwood', tale(['maren']), 7, { reduceMotion: true });
+  await page.evaluate(() => {
+    const key = 'redline.save.v1', save = JSON.parse(localStorage.getItem(key)!);
+    save.trail.entries = [
+      { k: 'scene', id: 'ruin' }, { k: 'choose', id: 'talk', passed: true, by: 'you' },
+    ];
+    localStorage.setItem(key, JSON.stringify(save));
+  });
+  const notification = () => page.evaluate(() => window.redline.stage.world.getObjectByName('black-glass')
+    ?.getObjectByName('save-me-a-plate')?.visible);
+  const resume = async () => {
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+  };
+  const next = page.locator('.dialogue .next');
+  await resume();
+  await expect(page.locator('.dialogue')).toContainText('Nettle found it');
+  await next.tap();
+  await expect(page.locator('.dialogue')).toContainText('NO SERVICE');
+  expect(await notification()).toBe(false);
+  await next.tap();
+  await expect(page.locator('.dialogue')).toContainText('bell swings');
+  expect(await notification()).toBeUndefined();
+  await page.evaluate(() => {
+    const key = 'redline.save.v1', save = JSON.parse(localStorage.getItem(key)!);
+    save.trail.entries.push({ k: 'fight', falls: 0, fallen: [], living: 0 }, { k: 'say' });
+    localStorage.setItem(key, JSON.stringify(save));
+  });
+  await resume();
+  await expect(page.locator('.dialogue')).toContainText('wipe the black glass');
+  expect(await notification()).toBe(false);
+  await page.setViewportSize({ width: 751, height: 390 });
+  await next.tap();
+  await expect(page.locator('.dialogue')).toContainText('Save me a plate');
+  expect(await notification()).toBe(true);
+  await next.tap();
+  await expect(page.locator('.dialogue')).toContainText('slab slides back');
+  expect(await notification()).toBeUndefined();
+});
+
 test('after a successful scare only Fizzwick stays at the crate, including on Continue', async ({ page }) => {
   await page.setViewportSize({ width: 412, height: 570 });
   await prepareStory(page, 'thornwood', tale(['maren', 'brannoch', 'pip']));
@@ -4945,11 +4987,17 @@ test('Thornwood glass is in the pack and Denise identifies the message without s
   await reach(page, '.marker:has-text("woman with a radio")');
   await reach(page, '[data-choice=phone]');
   await expect(page.locator('.dialogue')).toContainText('She reads the glass');
+  const reading = () => page.evaluate(() => {
+    const hand = window.redline.stage.world.getObjectByName('denise-hand');
+    return hand?.getObjectByName('glass-thumb')?.visible && hand?.getObjectByName('save-me-a-plate')?.visible;
+  });
+  expect(await reading()).toBe(true);
   await pack.tap();
   await expect(items).not.toContainText('Marcus');
   await close.tap();
   await page.locator('.dialogue .next').tap();
   await expect(page.locator('.dialogue')).toContainText('Marcus');
+  expect(await reading()).toBeUndefined();
   await pack.tap();
   await expect(items).toContainText('Denise’s phone');
   await expect(items).toContainText('Marcus');

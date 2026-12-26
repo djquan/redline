@@ -55,6 +55,7 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
         ...only(w.has('phone'), { id: 'phone', text: 'Does this belong to anybody here?', why: 'The black glass from Thornwood' }),
       ]);
       if (c.id === 'phone') {
+        await d.look(crank, 0.58, { acting: 'chip' });
         await d.say(null, 'She reads the glass. Her thumb finds a chip in the edge without looking.');
         w.flag('marcus'); w.flag('denise-trusts');
         await d.say(DENISE, 'That’s my phone. “Save me a plate.” That’s Marcus, my brother. Eight forty-seven. I was so mad at him. He’s always late.', 'I did save him a plate. It’s in the microwave. Where did you get this?');

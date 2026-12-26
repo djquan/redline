@@ -246,6 +246,7 @@ export const TOLLGATE: Chapter[] = [
         if (friends) {
           w.judged({ brannoch: 1, maren: 1, pip: 1 });
           await d.say(DREG, 'Nettle found it! It was on the stairs! It knows what time it is!');
+          await d.look({ x: 14.5, y: 7.5 }, 0.74, { acting: 'glass' });
           await d.say(null, 'You’re passed a slab of black glass the size of a palm. It lights when you touch it. It says 8:47 and, under that, NO SERVICE.');
         } else {
           w.judged({ pip: 1, brannoch: -1 });
@@ -325,6 +326,7 @@ export const TOLLGATE: Chapter[] = [
         }
       }
       w.flag('phone');
+      await d.look({ x: 12, y: 9.5 }, 0.74, { acting: 'glass' });
       await d.say(null, friends ? 'You wipe the black glass on your sleeve. It still says 8:47.' : 'You pick up what they were fighting over. A slab of black glass that lights when you touch it. 8:47. NO SERVICE.', 'A message appears under the numbers. “Train’s being weird. Save me a plate.”');
       await d.look({ x: 12, y: 9.5 }, 0.74);
       await d.openExit();
