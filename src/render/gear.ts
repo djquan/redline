@@ -51,6 +51,7 @@ export function longbow(strung = true) {
     new THREE.Vector3(0.22, -0.015, 0), new THREE.Vector3(0.61, -0.16, 0), new THREE.Vector3(0.85, -0.38, 0),
   ]);
   const stave = new THREE.Mesh(new THREE.TubeGeometry(limb, 18, 0.046, 7), wood);
+  stave.name = 'stave';
   stave.castShadow = true;
   g.add(stave, new THREE.Mesh(rod(0.057, 0.29).rotateZ(Math.PI / 2), gold));
   if (strung) {

@@ -1071,22 +1071,24 @@ export class Stage {
     if (degree >= 2 && move !== 'trip') defender.once('Hit_A');
   }
 
-  async strike(id: string, target: string, attack: Attack, degree: Degree, sound: (cue: 'swing' | 'shot') => void) {
+  async strike(id: string, target: string, attack: Attack, degree: Degree, sound: (cue: 'swing' | 'shot' | 'draw' | 'bolt') => void) {
     const actor = this.units.get(id)?.actor;
     if (!actor) return;
     const from = this.middle(id), to = this.middle(target);
     actor.face(to.x, to.z);
     this.units.get(target)?.actor.face(from.x, from.z);
-    const shot = attack.range ? await readyShot(actor, attack) : undefined;
-    const { hit, trail } = actor.swing(attack, to, degree, this.reduced);
+    const shot = attack.range ? await readyShot(actor, attack, from.distanceTo(to)) : undefined;
+    const { hit, trail } = actor.swing(attack, to, degree, this.reduced, shot?.draw);
     if (!this.reduced) this.units.get(target)?.actor.brace(hit + (shot?.life ?? 0), degree < 2);
     if (!attack.range) sound('swing');
+    else if (shot?.draw) sound('draw');
     if (trail) this.effects.track(trail.blade, trail.life, trail.trace);
     await this.wait(hit);
     if (!shot) return;
+    actor.looseArrow();
     try {
       if (this.units.get(id)?.actor !== actor) return;
-      sound('shot');
+      sound(attack.model === 'crossbow' ? 'bolt' : 'shot');
       const { flight, move } = shot.launch(from, to, degree < 2, this.reduced);
       this.effects.track(flight, shot.life, move);
       await this.wait(shot.life);

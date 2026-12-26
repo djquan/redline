@@ -1341,3 +1341,64 @@ test('throwing the second hatchet leaves the first in Grukka’s right hand', as
   }, { scene: SCENES.metro!, grukka });
   expect(result).toEqual([[true, false], [true, true], [false, true], [true, true]]);
 });
+
+test('the draw hand pulls the string and the same arrow leaves the bow, even at speed', async ({ page }) => {
+  const { SCENES } = await import('../../src/world/scenes');
+  const { PREMADES } = await import('../../src/rules/premades');
+  const { toCreature } = await import('../../src/rules/character');
+  const { spawnMonster } = await import('../../src/rules/monster');
+  const pip = PREMADES.find(p => p.id === 'pip')!;
+  const archers = [toCreature({ ...pip, hands: { main: 'shortbow' } }), spawnMonster('skeleton-guard', 0)];
+  await open(page, 7, { pace: 1 });
+  for (const reduced of [false, true]) {
+    await page.emulateMedia({ reducedMotion: reduced ? 'reduce' : 'no-preference' });
+    const shots = await page.evaluate(async ({ scene, archers, pace }) => {
+      const { stage } = window.redline;
+      await stage.load(scene, 'night');
+      stage.options.pace = pace;
+      const shots = [];
+      await stage.addUnit({ ...archers[0]!, id: 'mark', pos: { x: 8, y: 7 } });
+      for (const c of archers) {
+        const actor = (await stage.addUnit({ ...c, pos: { x: 4, y: 7 } }))!.actor;
+        const shot = c.attacks.find(a => a.model === 'bow')!;
+        const find = (name: string) => actor.root.getObjectByName(name);
+        const start = actor.root.position.clone();
+        let pull = 0, contact = Infinity, bend = 0, jump = Infinity, reused = false, wake = false;
+        let carried: import('three').Object3D | undefined;
+        const flight = () => {
+          const flying = stage.effects.root.getObjectByName('flying-arrow')!;
+          const shaft = flying.getObjectByName('arrow')!;
+          reused = shaft === carried;
+          jump = start.distanceTo(shaft.getWorldPosition(start.clone()));
+          wake = flying.children.length > 1;
+        };
+        stage.effects.root.addEventListener('childadded', flight);
+        const cues: string[] = [];
+        await stage.strike(c.id, 'mark', shot, 2, cue => {
+          cues.push(cue);
+          if (cue !== 'shot') return;
+          const grip = actor.grip('main')!.getWorldPosition(start.clone());
+          const nock = find('nock')!;
+          contact = nock.getWorldPosition(start.clone()).distanceTo(grip);
+          pull = -nock.position.y;
+          bend = find('stave')!.scale.y;
+          carried = find('arrow')!;
+          carried.getWorldPosition(start);
+        });
+        stage.effects.root.removeEventListener('childadded', flight);
+        const restored = c.id === 'pip' ? find('bowstring')?.visible && find('stave')?.scale.y === 1
+          : !find('bow') && actor.grip('main')!.children.some(o => o.userData.gear && o.visible);
+        shots.push({ cues, pull, contact, bend, jump, reused, wake, restored, clear: !find('nock') && !find('arrow') && !stage.effects.root.children.length });
+        stage.removeUnit(c.id);
+      }
+      return shots;
+    }, { scene: SCENES.metro!, archers, pace: reduced ? 9 : 1 });
+    for (const shot of shots) {
+      expect(shot).toMatchObject({ cues: ['draw', 'shot'], restored: true, reused: true, clear: true, wake: !reduced });
+      expect(shot.contact).toBeLessThan(0.01);
+      expect(shot.pull).toBeGreaterThan(0.74);
+      expect(shot.bend).toBeGreaterThan(1.16);
+      expect(shot.jump).toBeLessThan(0.01);
+    }
+  }
+});

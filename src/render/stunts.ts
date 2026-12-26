@@ -1,24 +1,12 @@
 import * as THREE from 'three';
 import type { Attack } from '../rules/creature';
 import type { Actor } from './actor';
+import { arrow, loadBolt, nock } from './archery';
 import { release } from './assets';
 import { buildGear } from './gear';
 import { swatch } from './wardrobe';
 
 const Y = new THREE.Vector3(0, 1, 0);
-
-/** Shaft, broadhead, binding and two flights. Local Y points at the target. */
-function arrow(bolt: boolean) {
-  const { panel, round, finish } = swatch(bolt ? 'quarrel' : 'arrow');
-  const length = bolt ? 0.81 : 1.32;
-  round('#936333', 0.036, 0.036, length, 0, 0, 0);
-  round('#ede8dc', 0, 0.115, 0.29, 0, length / 2 + 0.1, 0);
-  round('#ffbe54', 0.053, 0.053, 0.09, 0, length / 2 - 0.076, 0);
-  for (const s of [-1, 1]) panel(bolt ? '#d67040' : '#ffe8ba', 0.083, 0.26, 0.056, s * 0.069, -length / 2 + 0.116, 0, s * 0.31);
-  const shaft = finish();
-  shaft.children.forEach(c => { c.castShadow = false; });
-  return shaft;
-}
 
 function flask() {
   const { panel, round, finish } = swatch('fire-flask');
@@ -65,17 +53,18 @@ function slipstream(origin: THREE.Vector3, delta: THREE.Vector3, height: number,
 
 /** A bow shot uses both hands. A thrown hand weapon leaves the throwing
  * hand while in flight. The loadout itself belongs to the encounter. */
-export async function readyShot(actor: Actor, attack: Attack) {
+export async function readyShot(actor: Actor, attack: Attack, distance: number) {
   const bomb = attack.traits.includes('bomb');
   const thrown = attack.traits.some(t => t.startsWith('thrown'));
   const sling = !attack.model && attack.type === 'bludgeoning';
   const bow = !bomb && !thrown && !sling;
   const launcher = bow ? attack.model ?? 'bow' : undefined;
-  const projectile = bomb ? flask() : sling ? new THREE.Mesh(new THREE.IcosahedronGeometry(0.15), new THREE.MeshStandardMaterial({ color: '#a68f7a' }))
-    : thrown && attack.model ? await buildGear(attack.model) : arrow(launcher === 'crossbow');
-  if (!projectile) return;
   const grip = actor.grip(launcher === 'bow' || (thrown && attack.hand === 'off') ? 'off' : 'main');
   const temporary = launcher && !actor.carries(launcher) ? await buildGear(launcher) : null;
+  const weapon = temporary ?? grip?.children.find(o => o.userData.gear && o.visible);
+  const projectile = bomb ? flask() : sling ? new THREE.Mesh(new THREE.IcosahedronGeometry(0.15), new THREE.MeshStandardMaterial({ color: '#a68f7a' }))
+    : thrown && attack.model ? await buildGear(attack.model) : launcher === 'crossbow' && weapon ? loadBolt(weapon) : arrow(false);
+  if (!projectile) return;
   const covered: THREE.Object3D[] = [];
   function cover(slot?: THREE.Object3D) {
     for (const item of slot?.children ?? []) {
@@ -90,13 +79,24 @@ export async function readyShot(actor: Actor, attack: Attack) {
     cover(grip);
     grip?.add(projectile);
   }
+  const right = actor.grip('main');
+  const string = launcher === 'bow' && weapon && right ? nock(weapon, right, projectile) : undefined;
+  let launched = false;
   const restore = () => {
+    if (!launched) {
+      string?.release();
+      projectile.removeFromParent();
+      release(projectile, true);
+    }
     if (temporary) { temporary.removeFromParent(); release(temporary, true); }
     for (const item of covered) item.visible = true;
   };
-  const life = bomb ? 0.3 : 0.2;
+  const speed = bomb ? 24 : thrown || sling ? 34 : launcher === 'crossbow' ? 52 : 43;
+  const life = THREE.MathUtils.clamp(distance / speed, bomb ? 0.26 : 0.16, bomb ? 0.48 : 0.35);
   const launch = (from: THREE.Vector3, to: THREE.Vector3, miss: boolean, reduced: boolean) => {
-    const origin = grip?.getWorldPosition(new THREE.Vector3()) ?? from;
+    const origin = (bow && weapon ? projectile : grip)?.getWorldPosition(new THREE.Vector3()) ?? from;
+    launched = true;
+    string?.release();
     const delta = to.clone().sub(origin);
     const side = new THREE.Vector3().crossVectors(Y, delta).normalize();
     if (miss) {
@@ -129,12 +129,12 @@ export async function readyShot(actor: Actor, attack: Attack) {
       }
       // Align the point of a long projectile with the impact position.
       if (attack.model === 'spear' || bow) {
-        const reach = attack.model === 'spear' ? 2 : launcher === 'crossbow' ? 0.55 : 0.81;
+        const reach = attack.model === 'spear' ? 2 : launcher === 'crossbow' ? 0.65 : 0.905;
         projectile.position.addScaledVector(tangent, -reach * actor.look.scale * t);
       }
     };
     move(0);
     return { flight, move };
   };
-  return { life, launch, restore };
+  return { life, launch, restore, draw: string?.draw };
 }

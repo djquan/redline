@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { Maneuver } from '../rules/encounter';
+import { discharge, loadBolt, loose, RELEASE_AT } from './archery';
 import { brace, leftThrow, maneuvers, shieldDrive } from './footwork';
 import type { Degree } from '../rules/core';
 import { type Lunge, stepInto, weaponStroke } from './melee';
@@ -19,12 +20,14 @@ import { fitFinds } from './worn';
 import { buildGear } from './gear';
 import { glassWard, guardLink, scar, type Wear } from './shields';
 
-export interface Wardrobe { main?: string; off?: string; shield?: string; wear?: Wear }
-export const wardrobeOf = (c: Pick<Creature, 'attacks' | 'shield'>): Wardrobe => {
-  const main = c.attacks.find((a) => a.hand === 'main' && a.model)?.model, off = c.attacks.find((a) => a.hand === 'off' && a.model)?.model;
+export interface Wardrobe { main?: string; off?: string; shield?: string; wear?: Wear; unloaded?: true }
+export const wardrobeOf = (c: Pick<Creature, 'attacks' | 'shield'> & Partial<Pick<Creature, 'loaded'>>): Wardrobe => {
+  const weapon = c.attacks.find(a => a.hand === 'main' && a.model), main = weapon?.model;
+  const off = c.attacks.find(a => a.hand === 'off' && a.model)?.model;
+  const unloaded = weapon?.model === 'crossbow' && c.loaded?.[weapon.id] === false;
   const s = c.shield;
   const wear: Wear | undefined = !s || s.hp === s.maxHp ? undefined : s.hp === 0 ? 'shattered' : s.hp * 2 <= s.maxHp ? 'broken' : 'dented';
-  return { ...(wear && { wear }), ...(main ? { main } : {}), ...(off ? { off } : {}), ...(c.shield ? { shield: c.shield.id } : {}) };
+  return { ...(unloaded && { unloaded: true }), ...(wear && { wear }), ...(main ? { main } : {}), ...(off ? { off } : {}), ...(c.shield ? { shield: c.shield.id } : {}) };
 };
 
 const TWO_HANDED = ['greatsword', 'greataxe', 'maul', 'glaive', 'staff'];
@@ -87,6 +90,7 @@ export class Actor {
   private strumTime = 0;
   private trick?: DogCue;
   private lunge?: Lunge;
+  private aiming?: { draw?: (t: number) => void };
   private dodgeAt = Infinity;
   private restAt = Infinity;
 
@@ -153,10 +157,19 @@ export class Actor {
   async equip(gear: Wardrobe) {
     if (!this.mixer) return;
     const same = (['main', 'off', 'shield', 'wear'] as const).every((k) => gear[k] === this.held[k]);
-    if (same && Object.keys(this.held).length) return;
+    if (same && Object.keys(this.held).length) {
+      if (gear.main === 'crossbow') {
+        const crossbow = this.hands.r?.children.find(c => c.userData.gear);
+        const bolt = crossbow?.getObjectByName('quarrel');
+        if (crossbow && !gear.unloaded) loadBolt(crossbow);
+        else if (bolt) { bolt.removeFromParent(); release(bolt); }
+      }
+      return;
+    }
     this.held = gear;
     const bow = gear.main === 'bow';
     const [r, l] = await Promise.all([gear.main && !bow ? buildGear(gear.main) : null, bow ? buildGear('bow') : gear.off ? buildGear(gear.off) : gear.shield ? buildGear(gear.shield) : null]);
+    if (r && gear.main === 'crossbow' && !gear.unloaded) loadBolt(r);
     if (l && gear.shield && !gear.off && !bow) {
       if (gear.wear) scar(l, gear.wear, gear.shield === 'steel-shield');
       // Seat the strap in the fist, with the boss clear of the forearm.
@@ -180,8 +193,9 @@ export class Actor {
     }
     // Always draw the actual contact pose once. A sword can cross the
     // entire target between two frames, particularly at double speed.
-    if (this.lunge && !reduced) {
-      const left = this.lunge.hit - (this.time - this.moodAt);
+    const contact = this.aiming ? RELEASE_AT : !reduced && this.lunge?.hit;
+    if (contact) {
+      const left = contact - (this.time - this.moodAt);
       if (left > 0.00001 && left <= dt) {
         dt = left;
         this.spin.rotation.y = this.heading;
@@ -190,6 +204,7 @@ export class Actor {
     this.time += dt;
     if (this.time > this.restAt && !this.fallen) this.rest();
     this.mixer?.update(dt);
+    this.aiming?.draw?.(this.time - this.moodAt);
     this.finds?.flutter?.(realSeconds, this.mood === 'walk', reduced);
     if (this.lunge) {
       const { end } = this.lunge;
@@ -224,6 +239,7 @@ export class Actor {
   }
 
   private setMood(m: Mood) {
+    this.aiming = undefined;
     this.dodgeAt = Infinity;
     this.mood = m;
     this.moodAt = this.time;
@@ -559,16 +575,28 @@ export class Actor {
     return hit;
   }
 
+  looseArrow() {
+    if (!this.aiming) return;
+    // Hurry and the fastest playback setting can outrun the animation cap.
+    const left = RELEASE_AT - (this.time - this.moodAt);
+    if (left > 0.00001) this.tick(left, true, 0);
+    this.aiming = undefined;
+  }
   grip(hand: 'main' | 'off') { return hand === 'off' ? this.hands.l : this.hands.r; }
   carries(model: string) { return this.held.main === model; }
 
   /** The contact frame differs by clip. Keep the targeting ring and collision
    * proxy on the tile while the model steps into a diagonal or reaching blow. */
-  swing(a: Attack, target: THREE.Vector3, degree: Degree, reduced: boolean) {
+  swing(a: Attack, target: THREE.Vector3, degree: Degree, reduced: boolean, draw?: (t: number) => void) {
     this.setMood('attack');
     if (this.beast) {
       this.restAt = this.time + 0.45;
       return { hit: 0.2, end: 0.45 };
+    }
+    if (draw || a.model === 'crossbow') {
+      this.aiming = { draw };
+      const end = this.start(a.model === 'crossbow' ? discharge : loose, true, 0.115);
+      return { hit: RELEASE_AT, end };
     }
     const model = a.model ?? '';
     const thrown = a.traits.includes('bomb') || (a.range && a.traits.some(t => t.startsWith('thrown')));

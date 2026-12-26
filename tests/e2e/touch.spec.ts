@@ -8102,3 +8102,42 @@ test('a failed holdout on the cover explains the survival goal', async ({ page }
   await expect(result.locator('h2')).toHaveText('The party falls');
   await expect(result).toContainText('Keep at least one hero above 0 HP through round 5.');
 });
+
+test('a fired crossbow stays empty on Continue until Pip seats another bolt', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 570 });
+  await open(page, 3, { lessons: false, pace: 3 });
+  const pip = PREMADES.find(b => b.id === 'pip')!;
+  const fight = new Timeline({
+    scene: 'metro', time: 'night', seed: 3,
+    party: [{ build: { ...pip, hands: { main: 'crossbow' } }, at: { x: 3, y: 7 } }],
+    foes: [{ id: 'zombie-shambler', at: { x: 7, y: 7 }, hp: 80 }],
+  });
+  await page.evaluate(f => {
+    const k = 'redline.save.v1', s = JSON.parse(localStorage.getItem(k)!);
+    s.fights = { sandbox: f };
+    localStorage.setItem(k, JSON.stringify(s));
+  }, fight.save());
+  const resume = async () => {
+    await page.reload();
+    await page.getByRole('button', { name: /Back to the fight/ }).tap();
+    await expect(page.locator('.whose')).toContainText('Pip');
+  };
+  const loaded = () => page.evaluate(() => !!window.redline.stage.units.get('pip')!.actor.root.getObjectByName('quarrel'));
+  await resume();
+  expect(await loaded()).toBe(true);
+  await settled(page);
+  const at = await page.evaluate(() => window.redline.stage.screenOf({ x: 7, y: 7 }));
+  await page.touchscreen.tap(at.x, at.y - 9);
+  await page.locator('.tip .go').tap();
+  const reload = page.locator('[data-action^="reload:"]');
+  await expect(reload).toBeEnabled();
+  expect(await loaded()).toBe(false);
+  await resume();
+  await expect(reload).toBeEnabled();
+  expect(await loaded()).toBe(false);
+  await reload.tap();
+  await expect.poll(loaded).toBe(true);
+  await expect(page.locator('[data-action="strike:main:crossbow"]')).toBeEnabled();
+  await resume();
+  expect(await loaded()).toBe(true);
+});
