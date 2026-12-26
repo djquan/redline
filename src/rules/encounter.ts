@@ -24,7 +24,7 @@ export type GameEvent =
   | { t: 'plunge'; id: string; to: Pt; edge: Pt; flat: boolean }
   | { t: 'maneuver'; move: Maneuver; id: string; target: string; degree: Degree }
   | { t: 'swing'; id: string; target: string; attack: Attack; degree: Degree; crossfire?: number; /** Swung by somebody already falling. */ parting?: boolean }
-  | { t: 'dodge'; id: string }
+  | { t: 'dodge'; id: string; splash?: boolean }
   | { t: 'block'; id: string; target: string; amount: number; source?: string; magic?: true }
   | { t: 'hurt'; source?: string; cause?: Cause; id: string; amount: number; /** Without the part that landed on somebody with nothing left to lose. */ dealt: number; type: DamageType; crit: boolean }
   | { t: 'healed'; source?: string; id: string; amount: number }
@@ -660,7 +660,7 @@ export class Encounter {
     yield this.log(`${c.name} ${verb} ${target.name} with ${o.label ?? attack.name}`, r.degree === 3 ? 'crit' : r.degree === 2 ? (c.side === 'party' ? 'good' : 'bad') : 'info', `${r.detail}${ac.notes.length ? ` [AC ${ac.notes.join(', ')}]` : ''}`);
 
     if (r.degree < 2) {
-      yield { event: { t: 'dodge', id: target.id } };
+      yield { event: { t: 'dodge', id: target.id, ...(r.degree === 1 && attack.traits.includes('bomb') && { splash: true }) } };
       if (o.keepMapOnMiss && r.degree === 1) c.turn.attacks -= o.countAs ?? 1;
       return { degree: r.degree, parts: [], dealt: 0 };
     }

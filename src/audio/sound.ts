@@ -39,6 +39,7 @@ const HITS: Partial<Record<DamageType, (k: Kit) => void>> = {
   slashing: (k) => { k.sweep(4200, 1200, 0.14, 0.5, { q: 1.5 }); k.tone(190, 80, 0.13, 0.4); },
   piercing: (k) => { k.sweep(3000, 900, 0.07, 0.5, { q: 2 }); k.tone(240, 90, 0.1, 0.4); },
   fire: (k) => k.sweep(1600, 300, 0.45, 0.6, { filter: 'lowpass' }),
+  acid: (k) => k.sweep(2800, 6800, 0.42, 0.23, { q: 1.6, attack: 0.035 }),
   cold: (k) => { for (const [i, f] of [2100, 2800, 3500].entries()) k.tone(f, f * 0.94, 0.3, 0.12, { delay: i * 0.03 }); },
   electricity: (k) => { for (let i = 0; i < 4; i++) k.sweep(5200, 1800, 0.05, 0.5, { delay: i * 0.045, q: 3 }); },
   void: (k) => k.tone(130, 45, 0.5, 0.5, { type: 'triangle' }),
@@ -49,6 +50,10 @@ const SOUNDS = {
   swing: (k: Kit) => k.sweep(500, 1700, 0.19, 0.75, { q: 0.9, attack: 0.07 }),
   draw: (k: Kit) => k.sweep(550, 1280, 0.18, 0.085, { q: 6, attack: 0.056 }),
   bolt: (k: Kit) => { k.sweep(5100, 940, 0.074, 0.46, { q: 2.5 }); k.tone(228, 104, 0.084, 0.31, { type: 'triangle' }); k.sweep(780, 2250, 0.13, 0.14, { delay: 0.027 }); },
+  glass: (k: Kit) => {
+    k.sweep(6200, 1900, 0.16, 0.42, { q: 1.5 });
+    for (const [i, hz] of [2630, 4470, 1940, 3280].entries()) k.tone(hz, hz * 0.92, 0.13, 0.075, { delay: i * 0.021 });
+  },
   shot: (k: Kit) => { k.tone(420, 130, 0.09, 0.3, { type: 'triangle' }); k.sweep(1500, 3000, 0.16, 0.16, { delay: 0.02 }); },
   thud: (k: Kit) => { k.tone(150, 55, 0.16, 0.65); k.sweep(900, 250, 0.08, 0.35, { filter: 'lowpass' }); },
   crit: (k: Kit) => { k.tone(95, 34, 0.5, 0.8); k.sweep(2600, 300, 0.3, 0.5, { filter: 'lowpass' }); k.tone(880, 860, 0.45, 0.12, { type: 'triangle' }); },

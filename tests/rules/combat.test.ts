@@ -383,3 +383,31 @@ test('a first-action potion, a lethal blow and a hazard identify their own sourc
   const hazard = drive(e.harm(giver, [{ amount: 1, type: 'fire' }], undefined));
   expect(hazard.events.find(x => x.t === 'hurt')?.source).toBeUndefined();
 });
+
+describe('flasks', () => {
+  for (const [item, type] of [['acid-flask', 'acid'], ['alchemists-fire', 'fire']] as const) {
+    test(`a missed ${item} still splashes the target and adjacent creatures on either side`, () => {
+      const p = hero('pip'), m = hero('maren'), orc = foe('orc-scrapper'), other = foe('orc-scrapper', 1);
+      const dice = new LoadedDice([d20(4)]);
+      const e = arena([[p, 3, 3], [m, 7, 4], [orc, 6, 3], [other, 6, 2]], dice);
+      p.items[item] = 1;
+      const { events } = act(e, p, 'item:' + item, { creatures: [orc.id] });
+      expect(events.find(ev => ev.t === 'swing')).toMatchObject({ degree: 1, attack: { type } });
+      expect(events.find(ev => ev.t === 'dodge')).toMatchObject({ splash: true });
+      expect(events.filter(ev => ev.t === 'hurt')).toMatchObject([orc, m, other].map(c => ({ id: c.id, type, amount: 1 })));
+      expect(orc.persistent).toEqual({});
+      expect(p.hp).toBe(p.maxHp);
+      expect(dice.left).toBe(0);
+    });
+  }
+
+  test('a critical failure has no splash, even at the thrower’s feet', () => {
+    const p = hero('pip'), orc = foe('orc-scrapper');
+    const e = arena([[p, 3, 3], [orc, 4, 3]], new LoadedDice([d20(1)]));
+    p.items['acid-flask'] = 1;
+    const { events } = act(e, p, 'item:acid-flask', { creatures: [orc.id] });
+    expect(events.find(ev => ev.t === 'swing')).toMatchObject({ degree: 0 });
+    expect(events.find(ev => ev.t === 'dodge')).toEqual({ t: 'dodge', id: orc.id });
+    expect(events.some(ev => ev.t === 'hurt')).toBe(false);
+  });
+});

@@ -8141,3 +8141,59 @@ test('a fired crossbow stays empty on Continue until Pip seats another bolt', as
   await resume();
   expect(await loaded()).toBe(true);
 });
+
+for (const [item, type, width, height] of [['acid-flask', 'acid', 412, 570], ['alchemists-fire', 'fire', 751, 390]] as const) {
+  test(`${item} warns of friendly splash before the throw and breaks at the target on a miss`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.emulateMedia({ reducedMotion: width === 751 ? 'reduce' : 'no-preference' });
+    await open(page, 3, { lessons: false, pace: 3 });
+    const fight = new Timeline({
+      scene: 'metro', time: 'night', seed: 3,
+      party: [
+        { build: { ...PREMADES.find(b => b.id === 'pip')!, items: { [item]: 2 } }, at: { x: 3, y: 7 } },
+        { build: PREMADES.find(b => b.id === 'brannoch')!, at: { x: 7, y: 6 } },
+      ],
+      foes: [{ id: 'zombie-shambler', at: { x: 7, y: 7 }, hp: 80 }],
+    });
+    await page.evaluate(f => {
+      const k = 'redline.save.v1', s = JSON.parse(localStorage.getItem(k)!);
+      localStorage.setItem(k, JSON.stringify({ ...s, fights: { sandbox: f } }));
+    }, fight.save());
+    await page.reload();
+    await page.getByRole('button', { name: /Back to the fight/ }).tap();
+    await expect(page.locator('.whose')).toContainText('Pip');
+    const aim = async () => {
+      await page.getByRole('tab', { name: 'Gear' }).tap();
+      await page.locator(`[data-action="item:${item}"]`).tap();
+      await settled(page);
+      const at = await page.evaluate(() => window.redline.stage.screenOf({ x: 7, y: 7 }));
+      await page.touchscreen.tap(at.x, at.y - 9);
+      await expect(page.locator('.tip em')).toContainText('Brannoch Emberhand');
+      await expect(page.getByRole('button', { name: /^Cancel/ })).toHaveCount(1);
+      expect(await page.evaluate(at => document.elementFromPoint(at.x, at.y - 9)?.tagName, at)).toBe('CANVAS');
+      expect(await lost(page, '.tip')).toEqual([]);
+    };
+    await aim();
+    await page.getByRole('button', { name: 'Cancel preview' }).tap();
+    expect(await page.evaluate(id => window.redline.battle!.e.get('pip').items[id], item)).toBe(2);
+    await aim();
+    const thrown = page.evaluate(() => new Promise<string[]>(resolve => {
+      const fx = window.redline.stage.effects.root, names: string[] = [];
+      const observe = () => {
+        const name = fx.children.at(-1)!.name;
+        names.push(name);
+        if (!name.startsWith('spell-')) return;
+        fx.removeEventListener('childadded', observe);
+        resolve(names);
+      };
+      fx.addEventListener('childadded', observe);
+    }));
+    await page.locator('.tip .go').tap();
+    await expect.poll(() => page.evaluate(() => window.redline.battle!.e.get('brannoch').hp)).toBe(19);
+    const effects = await thrown;
+    expect(effects).toContain('flying-' + type + '-flask');
+    expect(effects).toContain('spell-' + type);
+    expect(await page.evaluate(() => window.redline.battle!.e.get('foe-0').hp)).toBe(79);
+    await expect.poll(() => page.evaluate(() => window.redline.stage.effects.root.children.length)).toBe(0);
+  });
+}

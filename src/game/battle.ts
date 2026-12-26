@@ -1,4 +1,4 @@
-import { type Action, type ActionTarget, type Command, type Sortie, actionsFor, aimed, misaimed, sortie, strikeBlocked } from '../rules/actions';
+import { type Action, type ActionTarget, type Command, type Sortie, actionsFor, aimed, misaimed, sortie, splashTargets, strikeBlocked } from '../rules/actions';
 import type { TrackMove } from '../rules/rescue';
 import type { DamageType } from '../rules/core';
 import { type Creature, alive, canAct, condition, isHero } from '../rules/creature';
@@ -266,8 +266,21 @@ export class Battle {
         return;
       }
       case 'maneuver': sound.play('swing'); return stage.maneuver(ev.id, ev.target, ev.move, ev.degree);
-      case 'swing': return stage.strike(ev.id, ev.target, ev.attack, ev.degree, cue => sound.play(cue));
-      case 'dodge': if (!stage.reduced) actor(ev.id)?.dodge(); sound.play('miss'); stage.float(ev.id, 'Miss', 'info'); return stage.wait(0.4);
+      case 'swing': {
+        await stage.strike(ev.id, ev.target, ev.attack, ev.degree, cue => sound.play(cue));
+        if (ev.degree >= 1 && ev.attack.traits.includes('bomb')) {
+          const target = e.get(ev.target), kind = ev.attack.type === 'acid' ? 'acid' : 'fire';
+          const cells = [target, ...splashTargets(e, target)].flatMap(x => e.cells(x));
+          sound.play('glass');
+          stage.effects.field(cells, stage.middle(ev.target), DAMAGE_COLOR[kind], kind);
+        }
+        return;
+      }
+      case 'dodge':
+        if (!stage.reduced) actor(ev.id)?.dodge();
+        if (!ev.splash) sound.play('miss');
+        stage.float(ev.id, ev.splash ? 'Splash' : 'Miss', 'info');
+        return stage.wait(0.4);
       case 'hurt': {
         const at = stage.middle(ev.id);
         if (this.march?.id === ev.id) { if (key(e.get(ev.id).pos) !== key(this.march.to)) { hud.log(`${e.get(ev.id).name} stops, hurt, short of where they were headed`, 'bad'); stage.float(ev.id, 'Stopped', 'bad'); } this.march = null; }
@@ -489,13 +502,23 @@ export class Battle {
           }
         } else if (a.aim.kind === 'creature') {
           const aim = a.aim, legal = e.creatures.filter((x) => aim.why(x) === null);
-          groups[a.group === 'item' || (a.spell && SPELLS[a.spell]!.beneficial) || a.id === 'battle-medicine' || a.id === 'send-medicine' || a.id === 'share-supper' || a.id === 'watch' || a.id === 'guard-ally' || a.id === 'relay' || a.id === 'emergency-parcel' || a.destination ? 'aid' : 'reach'] = legal.flatMap((x) => e.cells(x));
+          groups[(a.group === 'item' && !a.splash) || (a.spell && SPELLS[a.spell]!.beneficial) || a.id === 'battle-medicine' || a.id === 'send-medicine' || a.id === 'share-supper' || a.id === 'watch' || a.id === 'guard-ally' || a.id === 'relay' || a.id === 'emergency-parcel' || a.destination ? 'aid' : 'reach'] = legal.flatMap((x) => e.cells(x));
           if (over && a.destination && legal.includes(over)) {
             const to = a.destination(over);
             if (to) groups.hover = [to];
           }
           groups.danger = chosen.flatMap((id) => e.cells(e.get(id)));
-          if (over) { const why = aim.why(over), rolled = (over.side !== c.side || a.group === 'skill') && a.preview; hud.creatureTip(over, hover, { preview: !why && rolled ? rolled(over) : null, effect: !why && !rolled ? a.effect?.(over) : undefined, why, warn: why ? [] : a.route ? warn(a.route(over) ?? undefined) : a.provokes ? warn() : [] }); } else hud.tip(null);
+          if (over) {
+            const why = aim.why(over), rolled = (over.side !== c.side || a.group === 'skill') && a.preview;
+            const risks = why ? [] : a.route ? warn(a.route(over) ?? undefined) : a.provokes || a.splash ? warn() : [];
+            if (!why && a.splash) {
+              const nearby = splashTargets(e, over);
+              groups.danger = [over, ...nearby].flatMap(x => e.cells(x));
+              const friends = nearby.filter(x => x.side === c.side).map(x => x.name);
+              if (friends.length) risks.push(`Even a miss can splash ${friends.join(', ')}`);
+            }
+            hud.creatureTip(over, hover, { preview: !why && rolled ? rolled(over) : null, effect: !why && !rolled ? a.effect?.(over) : undefined, why, warn: risks });
+          } else hud.tip(null);
         } else if (a.aim.kind !== 'none') {
           const point = a.aim.kind === 'emanation' ? c.pos : at, why = point && misaimed(e, c, a.aim, point), here = { x: hover.x, y: hover.y };
           groups.reach = a.aim.kind === 'oil' || a.aim.kind === 'track' ? a.aim.targets : areaReach(e, c, a.aim);
@@ -645,7 +668,7 @@ export class Battle {
           if (spot === null || spot !== armed || !does) {
             armed = does ? spot : null;
             repaint();
-            if (does) hud.offer(does.name, does.cost, c.turn.actions, () => act(meant), selected ? undefined : () => select(null));
+            if (does) hud.offer(does.name, does.cost, c.turn.actions, () => act(meant), selected && !selected.splash ? undefined : () => select(null));
             if (does && cell && (selected?.aim.kind === 'burst' || selected?.aim.kind === 'cone')) clearOf(splash(selected, cell).foes);
             return;
           }

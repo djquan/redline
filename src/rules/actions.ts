@@ -34,6 +34,8 @@ export interface Action {
   route?: (target: Creature) => Pt[] | null;
   /** Where a friend would be moved by this action. */
   destination?: (target: Creature) => Pt | undefined;
+  /** Damage that can reach neighbours even on an ordinary miss. */
+  splash?: number;
   /** Drops the user's guard, so foes with Reactive Strike get a swing. */
   provokes?: boolean;
 }
@@ -443,14 +445,17 @@ export function actionsFor(e: Encounter, c: Creature): Action[] {
     },
   });
   for (const [id, n] of Object.entries(c.items)) if (n > 0) {
-    const item = CONSUMABLES[id]!;
-    add({ id: `item:${id}`, name: item.name, cost: 1, group: 'item', badge: `×${n}`, desc: item.desc, provokes: !item.bomb,
-      aim: item.bomb ? { kind: 'creature', count: 1, why: (x) => (x.side === c.side || !alive(x) ? 'Not a foe' : e.gap(c, x) > 40 ? 'Out of range' : e.sees(c, x) ? null : 'No line of sight') } : { kind: 'creature', count: 1, why: (x) => (x.side !== c.side || x.dead ? 'Not a friend' : x.hp >= x.maxHp ? 'Unhurt' : x === c || e.inReach(c, x, 5) ? null : 'Out of reach') },
-      ...(item.bomb ? { preview: (x: Creature) => ({ ...strikePreview(e, c, bombAttack(c, item.name), x), damage: bombDamage(e, x, item.bomb!), ...aftermath(e, x, [item.bomb!.type]) }) } : {}),
+    const item = CONSUMABLES[id]!, bomb = item.bomb;
+    add({ id: `item:${id}`, name: item.name, cost: 1, group: 'item', badge: `×${n}`, desc: item.desc, provokes: !bomb,
+      aim: bomb ? { kind: 'creature', count: 1, why: (x) => (x.side === c.side || !alive(x) ? 'Not a foe' : e.gap(c, x) > 40 ? 'Out of range' : e.sees(c, x) ? null : 'No line of sight') } : { kind: 'creature', count: 1, why: (x) => (x.side !== c.side || x.dead ? 'Not a friend' : x.hp >= x.maxHp ? 'Unhurt' : x === c || e.inReach(c, x, 5) ? null : 'Out of reach') },
+      ...(bomb ? { splash: bomb.splash, preview: (x: Creature) => ({
+        ...strikePreview(e, c, bombAttack(c, item.name, bomb.type), x),
+        damage: bombDamage(e, x, bomb), ...aftermath(e, x, [bomb.type]),
+      }) } : {}),
       ...(item.heal ? { effect: () => restores(item.heal!) } : {}),
       run: function* (x) {
         c.items[id]!--;
-        if (item.bomb) return yield* throwBomb(e, c, one(x), item.name, item.bomb);
+        if (bomb) return yield* throwBomb(e, c, one(x), item.name, bomb);
         if (yield* e.provoke(c, 'reaches for a potion', true)) return;
         yield { event: { t: 'pose', id: c.id, pose: 'interact' } };
         yield* e.heal(one(x), rollDice(e.rng, item.heal!), item.name, c);
@@ -643,9 +648,12 @@ function* battleMedicine(e: Encounter, c: Creature, target: Creature): Flow {
 }
 type Bomb = NonNullable<(typeof CONSUMABLES)[string]['bomb']>;
 const bombDamage = (e: Encounter, target: Creature, b: Bomb): [number, number] => { const of = (n: number) => e.soak(target, [{ amount: averageOf(b.dice) * n + b.splash, type: b.type }]).total; return [of(1), of(2)]; };
-const bombAttack = (c: Creature, name: string): Attack => ({ id: 'bomb', name, bonus: c.bombBonus, dice: '1', type: 'fire', traits: ['bomb'], melee: false, reach: 5, range: 20, ability: 'dex', hand: 'main', model: 'bomb' });
+const bombAttack = (c: Creature, name: string, type: DamageType): Attack => ({ id: 'bomb', name, bonus: c.bombBonus, dice: '1', type, traits: ['bomb'], melee: false, reach: 5, range: 20, ability: 'dex', hand: 'main', model: 'bomb' });
+export function splashTargets(e: Encounter, target: Creature) {
+  return e.creatures.filter((q) => q !== target && alive(q) && e.gap(q, target) <= 5);
+}
 function* throwBomb(e: Encounter, c: Creature, target: Creature, name: string, bomb: Bomb): Flow {
-  const attack = bombAttack(c, name);
+  const attack = bombAttack(c, name, bomb.type);
   const r = yield* e.strike(c, attack, target, { hold: true });
   const zeal = has(c, 'burn-it') && bomb.type === 'fire' ? 1 : 0;
   if (r.degree >= 2) {
@@ -653,6 +661,6 @@ function* throwBomb(e: Encounter, c: Creature, target: Creature, name: string, b
     if (!target.immune.includes(bomb.type)) target.persistent[bomb.type] = zeal ? String(+bomb.persistent + zeal) : bomb.persistent;
     yield* e.harm(target, [{ amount: (rollDice(e.rng, bomb.dice) + zeal) * (crit ? 2 : 1) + bomb.splash, type: bomb.type }], c, { crit });
   } else if (r.degree === 1) yield* e.harm(target, [{ amount: bomb.splash, type: bomb.type, label: 'splash' }], c);
-  if (r.degree >= 1) for (const x of e.creatures.filter((q) => q !== target && alive(q) && e.gap(q, target) <= 5)) yield* e.harm(x, [{ amount: bomb.splash, type: bomb.type, label: 'splash' }], c);
+  if (r.degree >= 1) for (const x of splashTargets(e, target)) yield* e.harm(x, [{ amount: bomb.splash, type: bomb.type, label: 'splash' }], c);
 }
 

@@ -8,8 +8,16 @@ import { swatch } from './wardrobe';
 
 const Y = new THREE.Vector3(0, 1, 0);
 
-function flask() {
-  const { panel, round, finish } = swatch('fire-flask');
+function flask(acid: boolean) {
+  const { panel, round, oval, finish } = swatch(acid ? 'acid-flask' : 'fire-flask');
+  if (acid) {
+    oval('#97df25', 0.26, 0.226, 0.26, 0, -0.016, 0);
+    round('#ddff72', 0.088, 0.202, 0.126, 0, 0.184, 0);
+    round('#275555', 0.115, 0.112, 0.085, 0, 0.257, 0);
+    round('#cf9256', 0.076, 0.073, 0.074, 0, 0.332, 0);
+    for (const y of [-0.074, 0.042]) round('#c6ebd3', 0.261, 0.261, 0.029, 0, y, 0);
+    return finish();
+  }
   round('#d54117', 0.21, 0.19, 0.28, 0, 0, 0);
   round('#ff9036', 0.086, 0.21, 0.09, 0, 0.185, 0);
   round('#512836', 0.105, 0.105, 0.115, 0, 0.261, 0);
@@ -20,13 +28,14 @@ function flask() {
 
 /** A short streak following the same parabola as the missile. It helps a
  * small arrow read in a wide shot without enlarging it in close-ups. */
-function slipstream(origin: THREE.Vector3, delta: THREE.Vector3, height: number, fire: boolean) {
+function slipstream(origin: THREE.Vector3, delta: THREE.Vector3, height: number, flaskType?: Attack['type']) {
   const geometry = new THREE.BufferGeometry(), vertices = new THREE.BufferAttribute(new Float32Array(30), 3);
   geometry.setAttribute('position', vertices);
   const colors = [], indices = [];
+  const tint = flaskType === 'acid' ? [0.55, 1, 0.08] : flaskType ? [1, 0.37, 0.035] : [1, 0.87, 0.5];
   for (let i = 0; i < 5; i++) {
     const v = 2 * i;
-    for (let j = 0; j < 2; j++) colors.push(1, fire ? 0.37 : 0.87, fire ? 0.035 : 0.5, 0.68 * (1 - i / 4));
+    for (let j = 0; j < 2; j++) colors.push(...tint, 0.68 * (1 - i / 4));
     if (i) indices.push(v - 2, v - 1, v, v - 1, v, v + 1);
   }
   geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 4));
@@ -42,7 +51,7 @@ function slipstream(origin: THREE.Vector3, delta: THREE.Vector3, height: number,
       const k = Math.max(0, t - span * i / 4);
       point.copy(origin).addScaledVector(delta, k);
       point.y += 4 * height * k * (1 - k);
-      const w = (fire ? 0.105 : 0.062) * (1 - i / 5);
+      const w = (flaskType ? 0.105 : 0.062) * (1 - i / 5);
       vertices.setXYZ(2 * i, point.x, point.y - w, point.z);
       vertices.setXYZ(2 * i + 1, point.x, point.y + w, point.z);
     }
@@ -62,7 +71,7 @@ export async function readyShot(actor: Actor, attack: Attack, distance: number) 
   const grip = actor.grip(launcher === 'bow' || (thrown && attack.hand === 'off') ? 'off' : 'main');
   const temporary = launcher && !actor.carries(launcher) ? await buildGear(launcher) : null;
   const weapon = temporary ?? grip?.children.find(o => o.userData.gear && o.visible);
-  const projectile = bomb ? flask() : sling ? new THREE.Mesh(new THREE.IcosahedronGeometry(0.15), new THREE.MeshStandardMaterial({ color: '#a68f7a' }))
+  const projectile = bomb ? flask(attack.type === 'acid') : sling ? new THREE.Mesh(new THREE.IcosahedronGeometry(0.15), new THREE.MeshStandardMaterial({ color: '#a68f7a' }))
     : thrown && attack.model ? await buildGear(attack.model) : launcher === 'crossbow' && weapon ? loadBolt(weapon) : arrow(false);
   if (!projectile) return;
   const covered: THREE.Object3D[] = [];
@@ -100,7 +109,8 @@ export async function readyShot(actor: Actor, attack: Attack, distance: number) 
     const delta = to.clone().sub(origin);
     const side = new THREE.Vector3().crossVectors(Y, delta).normalize();
     if (miss) {
-      delta.addScaledVector(side, 1.18);
+      delta.addScaledVector(side, bomb ? 0.72 : 1.18);
+      if (bomb) delta.y = 0.15 - origin.y;
       side.crossVectors(Y, delta).normalize();
     }
     const spin = thrown && attack.model !== 'spear';
@@ -108,7 +118,7 @@ export async function readyShot(actor: Actor, attack: Attack, distance: number) 
     const tangent = new THREE.Vector3(), edge = new THREE.Vector3(), basis = new THREE.Matrix4();
     const flight = new THREE.Group();
     flight.name = 'flying-' + (thrown ? attack.model : sling ? 'stone' : projectile.name);
-    const wake = reduced ? undefined : slipstream(origin, delta, height, bomb);
+    const wake = reduced ? undefined : slipstream(origin, delta, height, bomb ? attack.type : undefined);
     if (wake) flight.add(wake.mesh);
     flight.add(projectile);
     projectile.scale.setScalar(actor.look.scale);
