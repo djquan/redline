@@ -43,8 +43,12 @@ test('reactions ask first when the player wants them to', async ({ page }) => {
     await page.waitForTimeout(50);
   }
   await expect(prompt).toContainText('Use');
+  // A second attack can immediately reuse the prompt for another reaction.
+  const offer = await prompt.locator('button.primary').elementHandle();
+  const index = await page.evaluate(() => window.redline.battle!.line.answers.length);
   await page.keyboard.press('n');
-  await expect(prompt).toBeHidden({ timeout: 20_000 });
+  await expect.poll(() => page.evaluate(i => window.redline.battle!.line.answers[i], index)).toBe(false);
+  await offer.waitForElementState('hidden', { timeout: 20_000 });
 });
 
 test('leaving a fight goes back to the setup', async ({ page }) => {

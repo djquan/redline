@@ -59,4 +59,4 @@ Run `npm run assets` only when working on the model set. The first run needs Git
 
 Keep screenshots in `docs/images/` current when changing a documented screen. Capture the running game in a disposable browser profile. Check that image links work in the rendered Markdown and that no invitation codes or personal data are visible.
 
-A pull request should describe the player-visible change, the tests you ran and any save compatibility implications. GitHub checks build both Docker targets and split the browser suite across [nine parallel jobs](.github/workflows/ci.yml). The first job also runs the local Cloudflare tests. Running the workflow manually also verifies the pinned models.
+A pull request should describe the player-visible change, the tests you ran and any save compatibility implications. GitHub checks build both Docker targets and split the browser suite across [parallel jobs](.github/workflows/ci.yml). The first job also runs the local Cloudflare tests. Running the workflow manually also verifies the pinned models.

@@ -24,7 +24,8 @@ async function tell(page: Page, wants: RegExp[], done: () => Promise<boolean>) {
 const over = (page: Page) => async () => (await page.getByRole('heading', { name: 'End of the line' }).count()) > 0;
 
 test('the whole story plays from the tavern to an ending', async ({ page }) => {
-  test.setTimeout(1_200_000);
+  // This journey plays every chapter and fight in one browser session.
+  test.setTimeout((process.env.GITHUB_ACTIONS ? 35 : 20) * 60_000);
   await open(page, 11, { challenge: 'easy' });
   await begin(page);
   await tell(page, [/Take the north road/, /soldier drinking|dwarf by the fire|orc watching/, /taken\./, /Think about it on the way|Come with us|walk with us/, /^Warden Vane/, /Go back for them/, /Lie down/], over(page));

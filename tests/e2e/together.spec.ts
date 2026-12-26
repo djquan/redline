@@ -4,7 +4,8 @@ import type { Browser, Page } from '@playwright/test';
 import { relay } from '../../server/relay';
 import { expect, open, openStory, playFight, tale, test } from './play';
 
-// Two WebGL scenes share one GPU on the runner. A friend can wait through several whole turns.
+// On hosted runners up to three WebGL scenes share a software renderer.
+const tableTimeout = process.env.GITHUB_ACTIONS ? 600_000 : 300_000;
 const viewport = { width: 1080, height: 720 };
 test.use({ viewport });
 const slow = { timeout: 120_000 };
@@ -77,7 +78,7 @@ test('a friend sees the host move stamped gear while their pack is open and afte
 });
 
 test('a friend follows the story, says what they’d do, and plays half the fight', async ({ page: host, browser }) => {
-  test.setTimeout(400_000);
+  test.setTimeout(Math.max(tableTimeout, 400_000));
   const { friend, errors } = await sitDown(host, browser, 'crypt');
   await Promise.all([pages(host, asked(host)), pages(friend, asked(friend))]);
   await expect(friend.locator('.dialogue')).toContainText('Ann is choosing.');
@@ -102,7 +103,7 @@ test('a friend follows the story, says what they’d do, and plays half the figh
 });
 
 test('if a friend leaves mid-turn the host takes over, and they can come straight back', async ({ page: host, browser }) => {
-  test.setTimeout(300_000);
+  test.setTimeout(tableTimeout);
   const { friend, code } = await sitDown(host, browser, 'crypt');
   await pages(host, asked(host));
   await host.locator('[data-choice=fight]').click();
@@ -135,7 +136,7 @@ test('if a friend leaves mid-turn the host takes over, and they can come straigh
 });
 
 test('the third player keeps their heroes while a friend is away, and a missing host pauses all decisions', async ({ page: host, browser }) => {
-  test.setTimeout(300_000);
+  test.setTimeout(tableTimeout);
   const { friend, code, errors } = await sitDown(host, browser, 'crypt');
   const third = await browser.newPage({ viewport });
   try {
@@ -164,7 +165,7 @@ test('the third player keeps their heroes while a friend is away, and a missing 
 });
 
 test('when the host walks out and starts over, a friend in the middle of a fight comes along', async ({ page: host, browser }) => {
-  test.setTimeout(300_000);
+  test.setTimeout(tableTimeout);
   const { friend, errors } = await sitDown(host, browser, 'crypt');
   await pages(host, asked(host));
   await host.locator('[data-choice=fight]').click();
@@ -197,7 +198,7 @@ test('if the relay restarts, everybody at the table is told', async ({ browser, 
 });
 
 test('sitting at somebody’s table leaves your own story where it was', async ({ page: host, browser }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(tableTimeout);
   const { friend } = await sitDown(host, browser, 'siding', ['maren', 'pip']);
   await pages(friend, async () => (await friend.locator('.dialogue:visible .next').count()) > 0);
   await friend.getByRole('button', { name: 'Leave story' }).click();
@@ -207,7 +208,7 @@ test('sitting at somebody’s table leaves your own story where it was', async (
 });
 
 test('camp, levels and the next chapter come along too', async ({ page: host, browser }) => {
-  test.setTimeout(300_000);
+  test.setTimeout(tableTimeout);
   const { friend, errors } = await sitDown(host, browser, 'siding', ['maren', 'pip', 'grukka', 'brannoch'], w => w.regard('maren', 4));
   const marked = (page: Page) => async () => (await page.locator('.marker').count()) > 0;
   const tap = (page: Page, who: string) => page.evaluate((w) => [...document.querySelectorAll<HTMLElement>('.marker')].find((m) => m.textContent!.includes(w))!.click(), who);
@@ -260,7 +261,7 @@ test('tapping twice to sit down keeps your own story, and a closed table lets yo
 });
 
 test('a friend who reloads in the middle of a fight is straight back in it, and can always get out', async ({ page: host, browser }) => {
-  test.setTimeout(300_000);
+  test.setTimeout(tableTimeout);
   const { friend, errors } = await sitDown(host, browser, 'crypt');
   await pages(host, asked(host));
   await host.locator('[data-choice=fight]').click();
@@ -278,7 +279,7 @@ test('a friend who reloads in the middle of a fight is straight back in it, and 
 });
 
 test('after a lost fight a friend can leave while the host decides, and a second try has them both', async ({ page: host, browser }) => {
-  test.setTimeout(400_000);
+  test.setTimeout(Math.max(tableTimeout, 400_000));
   const { friend, errors } = await sitDown(host, browser, 'crypt', []);
   await pages(host, asked(host));
   await host.locator('[data-choice=fight]').click();
