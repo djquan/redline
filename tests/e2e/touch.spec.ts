@@ -1,3 +1,4 @@
+import { toCreature } from '../../src/rules/character';
 import { BOONS } from '../../src/rules/boons';
 import type { End } from '../../src/story/letters';
 import { JOBS, acceptJob, jobIds, mailTicket } from '../../src/game/jobs';
@@ -8410,3 +8411,44 @@ for (const [hero, cue, width, height] of [
     }
   });
 }
+
+test('the illustrated kit distinguishes a pair, a spare bow and a shield, with the actual bonuses from finds', async ({ page }) => {
+  await page.setViewportSize({ width: 344, height: 570 });
+  await openStory(page, 'crypt', tale(['grukka', 'brannoch', 'maren', 'ilyrene'], w => {
+    w.flag('flasks');
+    w.tale.pack = [{ id: 'spark', source: 'Battle' }, { id: 'token', source: 'Battle', stamp: 'aid' }];
+    w.tale.equipped = { spark: 'grukka', token: 'grukka' };
+  }), 7, { largeText: true, reduceMotion: true });
+  await page.locator('.open-pack').tap();
+  const pack = page.locator('.pack'), kit = pack.locator('.field-kit');
+  const pick = (name: string) => pack.getByRole('button', { name, exact: true }).tap();
+  await pick('Gear');
+  const art = () => kit.locator('svg[aria-hidden=true]').evaluateAll(nodes => nodes.map(n => n.getAttribute('data-gear')));
+  expect(await art()).toEqual(['chain-shirt', 'rapier', 'dagger', 'shortsword', 'buckler', 'healing-potion']);
+  await expect(kit).toContainText('+1 AC when raised');
+  await pick('Grukka Two-Rivers');
+  await expect(kit.getByText('Hatchet ×2', { exact: true })).toBeVisible();
+  await expect(kit).toContainText(/Throw .+up to 20 ft/);
+  await expect(kit).toContainText('up to 240 ft');
+  await expect(kit).toContainText('Minor Healing Potion ×2');
+  await expect(kit).toContainText('Minor Elixir of Life ×2');
+  const hero = PREMADES.find(b => b.id === 'grukka')!;
+  const loadout = toCreature(hero);
+  for (const attack of [loadout.attacks[0]!, loadout.altAttacks![0]!]) {
+    const row = kit.locator('[data-piece="' + attack.id.split(':')[1] + '"]');
+    await expect(row).toContainText('+' + (attack.bonus + 1) + ' to hit');
+    await expect(row).toContainText(attack.dice);
+    await expect(row).toContainText('1d4 electricity');
+  }
+  expect(await art()).toEqual(['hide', 'hatchet', 'shortbow', 'elixir-of-life', 'healing-potion']);
+  for (const [width, height] of [[320, 480], [751, 390], [704, 850], [933, 610]] as const) {
+    await page.setViewportSize({ width, height });
+    expect(await kit.evaluate(k => [...k.querySelectorAll('div, p, b')].every(n => n.scrollWidth <= n.clientWidth + 1))).toBe(true);
+  }
+  await pick('Brannoch Emberhand');
+  expect(await art()).toEqual(['scale', 'warhammer', 'steel-shield', 'fist', 'healing-potion']);
+  await expect(kit).toContainText('+2 AC when raised');
+  await pick('Ilyrene Vash');
+  await expect(kit).toContainText('1d8');
+  await expect(kit).not.toContainText('Swap Weapons');
+});

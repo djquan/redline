@@ -1,8 +1,7 @@
 import type { Stamp } from '../rules/stamps';
 import { activeSets, setOf } from '../rules/sets';
 import { BOONS } from '../rules/boons';
-import type { Hands } from '../rules/character';
-import { ARMORS, CONSUMABLES, SHIELDS, WEAPONS } from '../rules/data/gear';
+import { fieldKit } from './fieldKit';
 import { talent } from '../rules/talents';
 import { equip, gear, quality, SLOTS, storyItems, supplies } from '../story/pack';
 import { buildOf, type World } from '../story/world';
@@ -14,11 +13,6 @@ import { outfit } from './outfit';
 import { compare, stampLine } from './replacements';
 import { miloPaper } from '../render/milo';
 import { findArt } from './findArt';
-
-function held(hands: Hands) {
-  const off = hands.off && (SHIELDS[hands.off] ?? WEAPONS[hands.off]);
-  return [WEAPONS[hands.main]!.name, off && off.name].filter(Boolean).join(' + ');
-}
 
 export function pack(w: World, close: () => void, save: (() => void) | null) {
   const { tale } = w, builds = [w.you, ...w.mates.map(buildOf)].map(b => w.grown(b));
@@ -111,7 +105,6 @@ export function pack(w: World, close: () => void, save: (() => void) | null) {
             focus?.focus({ preventScroll: true });
           } }, action));
       });
-    const kit = Object.entries(supplies(tale, c)).filter(([, n]) => n > 0).map(([id, n]) => info(`${CONSUMABLES[id]!.name} ×${n}`, CONSUMABLES[id]!.desc));
     const equipped = [...fixed, ...worn].map(id => {
       const stamp = stamps[id];
       const { name, text } = BOONS[id]!;
@@ -182,11 +175,7 @@ export function pack(w: World, close: () => void, save: (() => void) | null) {
       items.append(h('section', { class: 'story-items' }, h('h3', {}, 'Story items'),
         clues.length ? clues.map(souvenir) : h('p', {}, 'Letters, clues and other mementos will appear here.')));
     }
-    if (view === 'All' || view === 'Gear') {
-      items.append(h('h3', {}, 'Carried gear'), info(ARMORS[b.armor]!.name, held(b.hands)));
-      if (b.altHands) items.append(info('Second set', held(b.altHands)));
-      items.append(h('h3', {}, 'Supplies for each fight'), ...(kit.length ? kit : [h('p', {}, 'No consumables.')]));
-    }
+    if (view === 'All' || view === 'Gear') items.append(fieldKit(b, c, supplies(tale, c)));
     body.classList.toggle('show-sheet', !inventory);
     body.replaceChildren(items, profile);
     items.scrollTop = scroll;

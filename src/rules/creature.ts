@@ -33,6 +33,12 @@ export interface Attack {
   hand: 'main' | 'off' | 'body'; extra?: { dice: string; type: DamageType }[]; onHit?: OnHit; group?: string; model?: string; volley?: number;
 }
 
+/** The printed range is the first increment. Accuracy falls beyond it. */
+export function attackLimit(attack: Attack) {
+  if (attack.melee) return attack.reach;
+  return attack.range! * (attack.traits.some(t => t.startsWith('thrown')) ? 2 : 4);
+}
+
 export interface CasterState {
   cantrips: string[]; spells: string[]; slots: number; font?: { spell: 'heal' | 'harm'; left: number }; kind: 'prepared' | 'spontaneous';
   dc: number; attack: number; mod: number; focus: number; focusMax: number; focusSpells: string[]; spent: string[]; bonded?: boolean;

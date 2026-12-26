@@ -1,5 +1,5 @@
 import { averageOf, type DamageType, DEGREE_NAMES, type Degree, type Mod, SAVE_NAMES, type Skill, rollDice, signed } from './core';
-import { type Attack, type Creature, alive, condition, fortune, has, isHero, recoveryDC } from './creature';
+import { type Attack, type Creature, alive, attackLimit, condition, fortune, has, isHero, recoveryDC } from './creature';
 import { CONSUMABLES } from './data/gear';
 import type { Encounter, Flow, StrikeOptions } from './encounter';
 import { type Pt, type Walk, distance, key, unkey } from './grid';
@@ -83,16 +83,16 @@ export function strikeBlocked(e: Encounter, c: Creature, attack: Attack, target:
   if (c.effects.some((x) => x.id === 'pacified' && x.source === target.id)) return 'You can’t bring yourself to attack them';
   if (attack.melee) return e.inReach(c, target, attack.reach, at) ? null : 'Out of reach';
   if (!e.sees(c, target, at)) return 'No line of sight';
-  const max = attack.range! * (attack.traits.some((t) => t.startsWith('thrown')) ? 2 : 4);
-  return e.gap(c, target, at) > max ? 'Out of range' : null;
+  return e.gap(c, target, at) > attackLimit(attack) ? 'Out of range' : null;
 }
 
 export const restores = (formula: string) => `Restores ${formula}, about ${Math.round(averageOf(formula))}`;
 
 const RELOADED = (c: Creature, a: Attack) => !a.reload || c.loaded[a.id] !== false;
 
-function weaponSet(attacks: Attack[]) {
+function weaponSet(attacks: Attack[], shield?: Creature['shield']) {
   const names = attacks.filter(a => a.hand !== 'body' && !a.id.endsWith(':thrown')).map(a => a.name);
+  if (shield) names.push(shield.name);
   if (names.length === 2 && names[0] === names[1]) return `${names[0]} ×2`;
   return names.join(' and ') || 'bare hands';
 }
@@ -394,7 +394,7 @@ export function actionsFor(e: Encounter, c: Creature): Action[] {
     },
   });
 
-  if (c.altAttacks) add({ id: 'swap', name: 'Swap Weapons', cost: 1, group: 'item', desc: `Switch to ${weaponSet(c.altAttacks)}.`, provokes: true, aim: { kind: 'none' }, run: function* () {
+  if (c.altAttacks) add({ id: 'swap', name: 'Swap Weapons', cost: 1, group: 'item', desc: `Switch to ${weaponSet(c.altAttacks, c.altShield)}.`, provokes: true, aim: { kind: 'none' }, run: function* () {
     if (yield* e.provoke(c, 'swaps weapons', true)) return;
     e.drop(c, 'guard-ally');
     e.drop(c, 'watch');
