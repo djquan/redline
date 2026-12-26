@@ -3813,6 +3813,42 @@ test('the Conductor encounter explains the stakes and identifies the target on a
   await expect(page.locator('.plate .target-name')).toBeInViewport();
 });
 
+test('the Turnstile Coat replaces Maren’s cape, changes hands and restores her buckles', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 570 });
+  await openStory(page, 'thornwood', tale(['maren', 'grukka'], w => {
+    w.tale.pack = [{ id: 'coat', source: 'Battle' }];
+  }), 7, { reduceMotion: true });
+  const wearer = (id: string) => ['chest', 'lowerarml', 'lowerarmr'].map(bone => id + '/coat/' + bone);
+  const layers = () => page.evaluate(() => {
+    const { stage } = window.redline;
+    const captain = stage.units.get('maren')!.actor.root, scout = stage.units.get('grukka')!.actor.root;
+    return [captain.getObjectByName('eleven-buckles')!.visible,
+      captain.getObjectsByProperty('visible', true).some(o => /_(Cape|Cloak)$/.test(o.name)),
+      scout.getObjectByName('trackers-mantle')!.visible];
+  });
+  const pack = page.locator('.pack');
+  const tap = (name: string) => pack.getByRole('button', { name, exact: true }).tap();
+  await page.locator('.open-pack').tap();
+  expect(await layers()).toEqual([true, true, true]);
+  await tap('Maren Holt');
+  await tap('Equip Turnstile Coat');
+  expect(await worn(page)).toEqual(wearer('maren'));
+  expect(await layers()).toEqual([false, false, true]);
+  await tap('Close');
+  await page.setViewportSize({ width: 751, height: 390 });
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await page.locator('.open-pack').tap();
+  expect(await worn(page)).toEqual(wearer('maren'));
+  await tap('Grukka Two-Rivers');
+  await tap('Transfer Turnstile Coat');
+  expect(await worn(page)).toEqual(wearer('grukka'));
+  expect(await layers()).toEqual([true, true, false]);
+  await tap('Stow Turnstile Coat');
+  expect(await worn(page)).toEqual([]);
+  expect(await layers()).toEqual([true, true, true]);
+});
+
 test('a hero can equip, transfer and stow a find, inspect the sheet and resume with gear', async ({ page }) => {
   await page.setViewportSize({ width: 344, height: 882 });
   await openStory(page, 'thornwood', tale(['maren'], w => {
@@ -5464,9 +5500,9 @@ test('Last Train keeps the winged boots on the right rider through a stop and a 
   const run = board(PREMADES.slice(0, 3), 71);
   run.cleared = 1;
   run.aboard = null;
-  run.riders[0]!.boons = ['boots'];
-  run.riders[1]!.boons = ['kit'];
-  run.riders[2]!.boons = ['spark'];
+  run.riders[0]!.boons = ['boots', 'coat'];
+  run.riders[1]!.boons = ['kit', 'scratcher'];
+  run.riders[2]!.boons = ['spark', 'overhead'];
   await page.evaluate(run => {
     const k = 'redline.save.v1', s = JSON.parse(localStorage.getItem(k)!);
     localStorage.setItem(k, JSON.stringify({ ...s, run }));
@@ -5480,7 +5516,10 @@ test('Last Train keeps the winged boots on the right rider through a stop and a 
   const [shoes, kit, coil] = run.riders.map(r => r.build.id);
   const check = async () => {
     await expect(page.locator('.end:visible')).toBeVisible({ timeout: 60_000 });
-    expect(await worn(page)).toEqual([shoes + '/boots/footl', shoes + '/boots/footr', kit + '/kit/chest', coil + '/spark/lowerarmr'].sort());
+    expect(await worn(page)).toEqual([
+      shoes + '/boots/footl', shoes + '/boots/footr', shoes + '/coat/chest', shoes + '/coat/lowerarml', shoes + '/coat/lowerarmr',
+      kit + '/kit/chest', kit + '/scratcher/chest', coil + '/spark/lowerarmr', coil + '/overhead/lowerarml',
+    ].sort());
   };
   await check();
   await page.setViewportSize({ width: 933, height: 610 });

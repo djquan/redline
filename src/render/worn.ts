@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { release } from './assets';
 import { handle, safetyVest, token } from './keepsakes';
 import { swatch } from './wardrobe';
+import { exitMap, glare, mirror, overhead, punch, railSpike, rushHour, scratcher, turnstileCoat, turnstileCuff, umbrella, whistle } from './travel';
 
 const brass = '#ffca59', leather = '#773c2d', red = '#c42637', navy = '#21364b';
 
@@ -74,14 +75,20 @@ function aidKit() {
     panel('#512d29', 0.053, 0.379, 0.235, d * 0.165, 0, 0);
     round(brass, 0.032, 0.032, 0.031, d * 0.165, 0.006, 0.123).rotation.x = Math.PI / 2;
   }
+  panel('#fa91a4', 0.148, 0.055, 0.033, 0.088, 0.18, 0.043, 0.26);
   panel('#ffefd7', 0.215, 0.069, 0.035, 0, 0, 0.119);
   panel('#ffefd7', 0.069, 0.215, 0.035, 0, 0, 0.119);
   return finish();
 }
 
-function glove() {
+function glove(left: boolean) {
   const { round, panel, finish } = swatch('nurse-glove');
   round('#c5e8f4', 0.149, 0.143, 0.189, 0, 0.082, 0);
+  if (left) {
+    // The owner recognizes a scorch on this cuff when the gloves are returned.
+    panel('#8d4a2e', 0.116, 0.089, 0.112, 0.094, -0.063, 0.098, 0.31);
+    panel('#482631', 0.089, 0.059, 0.086, 0.118, -0.071, 0.104, -0.13);
+  }
   round('#ddf6fd', 0.119, 0.15, 0.07, 0, 0.202, 0);
   round('#328692', 0.161, 0.16, 0.101, 0, -0.037, 0);
   round('#e9ffff', 0.167, 0.167, 0.027, 0, -0.076, 0);
@@ -120,7 +127,7 @@ function liveWire() {
   const { round, panel, finish } = swatch('wire-wrap');
   round(navy, 0.176, 0.178, 0.23, 0, 0.153, 0);
   for (let i = 0; i < 3; i++) {
-    const ring = round(i === 1 ? '#3fdbff' : '#1779ce', 0.196, 0.196, 0.05, 0, 0.082 + i * 0.067, 0);
+    const ring = round(['#e13729', '#3fdbff', '#1779ce'][i]!, 0.196, 0.196, 0.05, 0, 0.082 + i * 0.067, 0);
     ring.rotation.z = 0.087;
   }
   for (const d of [-1, 1]) {
@@ -130,23 +137,44 @@ function liveWire() {
   return finish();
 }
 
+const fasteners = [
+  ['badge', badge], ['token', token], ['transfer', slip], ['sneer', glare], ['scratcher', scratcher], ['whistle', whistle],
+] as const;
+const baggage = [['kit', aidKit], ['lantern', lantern], ['punch', punch], ['exits', exitMap]] as const;
+
 /** Only worn gear is attached. It stays on the rig through weapon swaps,
  * movement, knockdowns and dialogue, without touching either hand slot. */
 export function fitFinds(root: THREE.Object3D, ids: readonly string[]) {
   const parts: THREE.Object3D[] = [], covered: THREE.Object3D[] = [];
   const has = (id: string) => ids.includes(id);
+  const scarf = has('dash') ? rushHour() : undefined;
   const wear = (id: string, piece: THREE.Group, bone = 'chest') => {
     piece.name = 'worn-' + id;
+    // Pins and cuffs already fall inside the wearer's shadow.
+    if (bone !== 'chest' || !['coat', 'vest', 'umbrella', 'maul'].includes(id)) {
+      for (const child of piece.children) child.castShadow = false;
+    }
     root.getObjectByName(bone)!.add(piece);
     parts.push(piece);
     return piece;
   };
-  if (has('vest')) {
+  if (has('coat')) {
+    root.traverse(part => {
+      if (part.visible && /_(Cape|Cloak)$/.test(part.name)) {
+        covered.push(part);
+        part.visible = false;
+      }
+    });
+    wear('coat', turnstileCoat(has('vest')));
+    if (!has('overhead')) wear('coat', turnstileCuff(), 'lowerarml');
+    if (!has('spark')) wear('coat', turnstileCuff(), 'lowerarmr');
+  }
+  if (has('vest') || has('coat')) {
     for (const name of ['eleven-buckles', 'trackers-mantle', 'labelled-pockets']) {
       const under = root.getObjectByName(name);
       if (under?.visible) { under.visible = false; covered.push(under); }
     }
-    wear('vest', safetyVest());
+    if (has('vest')) wear('vest', safetyVest());
   }
   const mantle = root.getObjectByName('trackers-mantle')?.visible;
   const braids = root.getObjectByName('forge-braids')?.visible;
@@ -155,21 +183,49 @@ export function fitFinds(root: THREE.Object3D, ids: readonly string[]) {
     if (has('boots') || has('green-laces')) {
       wear(has('boots') ? 'boots' : 'green-laces', boot(side, has('boots'), has('green-laces')), 'foot' + suffix);
     }
-    if (has('gloves')) wear('gloves', glove(), 'hand' + suffix);
+    if (has('gloves')) wear('gloves', glove(side > 0), 'hand' + suffix);
   }
   if (has('spark')) {
     const coil = wear('spark', liveWire(), 'lowerarmr');
     if (mantle) coil.position.y = 0.079;
   }
-
-  const depth = has('vest') ? 0.567 : mantle ? 0.616 : 0.406;
-  const pins = ['badge', 'token', 'transfer'].filter(has);
-  for (const [i, id] of pins.entries()) {
-    const x = i === 0 ? 0.2 : i === 1 ? -0.21 : 0;
-    const pin = wear(id, id === 'badge' ? badge() : id === 'transfer' ? slip() : token());
+  if (has('overhead')) {
+    const wire = wear('overhead', overhead(), 'lowerarml');
+    if (mantle) wire.position.y = 0.079;
+    wire.rotation.y = Math.PI;
+  }
+  if (scarf) {
+    const collar = wear('dash', scarf.collar);
+    if (mantle || has('vest')) collar.scale.set(1.16, 1, 1.16);
+    if (has('vest') || root.getObjectByName('eleven-buckles')?.visible) collar.position.y = 0.126;
+  }
+  const depth = has('vest') ? 0.567 : mantle ? 0.616 : has('coat') ? 0.515 : 0.406;
+  const lute = root.getObjectByName('travelling-lute')?.visible;
+  if (has('umbrella')) {
+    const roll = wear('umbrella', umbrella());
+    roll.position.set(lute ? -0.33 : 0, lute ? 0.23 : 0.052, mantle || lute ? -0.77 : -0.657);
+    roll.rotation.z = lute ? -0.81 : 0.78;
+  }
+  if (has('maul')) {
+    const spike = wear('maul', railSpike(!!lute || has('umbrella')));
+    spike.position.set(lute ? -0.29 : 0, 0.062, has('umbrella') || lute ? -0.923 : mantle ? -0.71 : -0.596);
+    spike.rotation.z = lute ? 0.71 : -0.83;
+  }
+  if (has('blindspot')) {
+    const glass = wear('blindspot', mirror());
+    glass.position.set(0.492, 0.042, depth - 0.206);
+    glass.rotation.set(-0.19, 0.83, -0.43);
+  }
+  const pins = fasteners.filter(([id]) => has(id));
+  for (const [i, [id, make]] of pins.entries()) {
+    const left = i % 2 === 0 && (id !== 'whistle' || pins.length > 1);
+    const x = i === 2 && pins.length === 3 ? 0 : left ? 0.206 : -0.223;
+    const pin = wear(id, make());
     if (id === 'token') pin.scale.setScalar(0.465);
-    pin.position.set(x, i === 2 ? -0.282 : braids ? -0.105 : 0.048, braids ? 0.633 : depth);
-    pin.rotation.set(-0.16, x * 0.92, id === 'transfer' ? 0.09 : 0);
+    if (id === 'whistle' || pins.length > 2) pin.scale.multiplyScalar(0.86);
+    const y = braids || has('dash') ? -0.09 : id === 'whistle' ? 0.004 : 0.048;
+    pin.position.set(x, i >= 2 ? -0.294 : y, braids ? 0.633 : depth + (id === 'whistle' ? 0.037 : 0));
+    pin.rotation.set(-0.16, x * 0.92, id === 'transfer' || id === 'scratcher' ? 0.09 : 0);
   }
   if (has('deadman')) {
     const grip = wear('deadman', handle());
@@ -186,20 +242,24 @@ export function fitFinds(root: THREE.Object3D, ids: readonly string[]) {
   const belt: number[] = [];
   if (!has('deadman')) belt.push(-1);
   if (!has('shoulder')) belt.push(1);
-  for (const id of ['kit', 'lantern'].filter(has)) {
-    const bag = wear(id, id === 'kit' ? aidKit() : lantern());
-    const side = belt.shift();
+  const carried = baggage.filter(([id]) => has(id));
+  for (const [i, [id, make]] of carried.entries()) {
+    const bag = wear(id, make());
+    const side = belt[i];
     if (side) {
       bag.position.set(side * 0.347, -0.37, depth + 0.026);
       bag.rotation.y = side * 0.47;
     } else {
-      const back = id === 'kit' ? -1 : 1;
+      const back = i === belt.length ? -1 : 1;
       bag.position.set(back * 0.326, -0.341, -0.503);
       bag.rotation.y = Math.PI - back * 0.46;
     }
   }
-  return () => {
-    for (const part of parts) { part.removeFromParent(); release(part); }
-    for (const base of covered) base.visible = true;
+  return {
+    flutter: scarf?.flutter,
+    dispose() {
+      for (const part of parts) { part.removeFromParent(); release(part); }
+      for (const base of covered) base.visible = true;
+    },
   };
 }

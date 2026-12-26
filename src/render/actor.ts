@@ -67,7 +67,7 @@ export class Actor {
   private hands: { r?: THREE.Object3D; l?: THREE.Object3D } = {};
   private held: Wardrobe = {};
   private worn = '';
-  private undress?: () => void;
+  private finds?: ReturnType<typeof fitFinds>;
   private heading = 0;
   private fallen = false;
   private seated?: THREE.Group;
@@ -133,9 +133,9 @@ export class Actor {
   dress(ids: readonly string[]) {
     const key = ids.join(',');
     if (!this.mixer || key === this.worn) return;
-    this.undress?.();
+    this.finds?.dispose();
     this.worn = key;
-    this.undress = key ? fitFinds(this.root, ids) : undefined;
+    this.finds = key ? fitFinds(this.root, ids) : undefined;
   }
 
   async equip(gear: Wardrobe) {
@@ -160,6 +160,7 @@ export class Actor {
     this.time += dt;
     if (this.time > this.restAt && !this.fallen) this.rest();
     this.mixer?.update(dt);
+    this.finds?.flutter?.(realSeconds, this.mood === 'walk', reduced);
     if (this.lunge) {
       const { stride, hit, end } = this.lunge;
       const age = this.time - this.moodAt;

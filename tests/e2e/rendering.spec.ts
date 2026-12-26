@@ -680,6 +680,79 @@ test('changing worn finds keeps the rig and weapons, releases geometry and clear
   expect(outcome.after).toBeLessThanOrEqual(outcome.base);
 });
 
+test('every Last Train find has a visible model and stowing it releases its buffers', async ({ page }) => {
+  const { FINDS } = await import('../../src/rules/boons');
+  const { SCENES } = await import('../../src/world/scenes');
+  const { PREMADES } = await import('../../src/rules/premades');
+  await open(page, 7, { reduceMotion: true });
+  const result = await page.evaluate(async ({ scene, finds, look }) => {
+    const { stage } = window.redline, info = stage.renderer.info;
+    await stage.load(scene, 'day');
+    const at = { x: 9, y: 6 };
+    stage.look(at, true);
+    await stage.addFigure('fitting', look, at, { x: 8, y: 5 }, { holding: { main: 'sword', off: 'steel-shield' } });
+    const actor = stage.units.get('fitting')!.actor;
+    const frame = () => new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done())));
+    const equipment = () => {
+      const meshes: string[] = [];
+      actor.root.traverseVisible(part => { if (part.userData.gear) meshes.push(part.uuid); });
+      return meshes;
+    };
+    await frame();
+    const base = info.memory.geometries, textures = info.memory.textures, held = equipment();
+    const missing = [], layers = [];
+    let peak = 0;
+    for (const id of finds) {
+      stage.dress('fitting', [id]);
+      await frame();
+      const found = actor.root.getObjectsByProperty('name', 'worn-' + id);
+      if (!found.length || !found.every(o => o.visible && o.children.some(child => child.visible && 'geometry' in child))) missing.push(id);
+      if (id === 'coat') layers.push(found.map(o => o.parent!.name).sort());
+      peak = Math.max(peak, info.memory.geometries - base);
+    }
+    stage.dress('fitting', []);
+    await frame();
+    return { missing, layers, peak, held, after: equipment(), remaining: info.memory.geometries - base, maps: info.memory.textures - textures };
+  }, { scene: SCENES.metro!, finds: FINDS, look: PREMADES[0]!.look });
+  expect(result.missing).toEqual([]);
+  expect(result.layers).toEqual([['chest', 'lowerarml', 'lowerarmr']]);
+  expect(result.held).toHaveLength(2);
+  expect(result.after).toEqual(result.held);
+  expect(result.peak).toBeGreaterThan(0);
+  expect(result.peak).toBeLessThanOrEqual(3);
+  expect(result.remaining).toBeLessThanOrEqual(0);
+  expect(result.maps).toBeLessThanOrEqual(0);
+});
+
+test('the Rush Hour scarf unfurls at speed, stays pinned and rests under reduced motion', async ({ page }) => {
+  const { SCENES } = await import('../../src/world/scenes');
+  const { PREMADES } = await import('../../src/rules/premades');
+  await open(page, 7, { pace: 1 });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.evaluate(async ({ scene, look }) => {
+    const { stage } = window.redline;
+    await stage.load(scene, 'day');
+    stage.look({ x: 9, y: 6 }, true);
+    stage.dress('scout', ['dash', 'coat']);
+    await stage.addFigure('scout', look, { x: 9, y: 6 }, { x: 8, y: 5 });
+  }, { scene: SCENES.metro!, look: PREMADES[0]!.look });
+  const ends = () => page.evaluate(() => {
+    const { stage } = window.redline;
+    const cloth = stage.units.get('scout')!.actor.root.getObjectByName('scarf-ends') as import('three').Mesh;
+    const pos = cloth.geometry.getAttribute('position');
+    return { anchor: (pos.getZ(0) + pos.getZ(1)) / 2, tip: pos.getZ(pos.count - 1), height: pos.getY(pos.count - 1) };
+  });
+  const before = await ends();
+  await page.evaluate(() => window.redline.stage.units.get('scout')!.actor.walk());
+  await expect.poll(async () => (await ends()).height).toBeGreaterThan(before.height + 0.19);
+  expect((await ends()).anchor).toBeCloseTo(before.anchor, 4);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect.poll(async () => (await ends()).height).toBeLessThan(before.height + 0.1);
+  const resting = await ends();
+  await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+  expect(await ends()).toEqual(resting);
+});
+
 test('a diagonal cut steps into reach without moving the tile, and respects reduced motion', async ({ page }) => {
   const { SCENES } = await import('../../src/world/scenes');
   await open(page, 7, { pace: 1 });
