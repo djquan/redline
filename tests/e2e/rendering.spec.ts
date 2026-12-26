@@ -53,6 +53,116 @@ test('the system motion preference turns travel into a cut and suppresses camera
   await expect(page.locator('html')).not.toHaveClass(/reduce-motion/);
 });
 
+test('the Kettle steams until motion is reduced and leaves its furnishings behind in Tollgate', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await openStory(page, 'kettle', tale([]));
+  await expect(page.locator('.dialogue')).toContainText('Copper Kettle');
+  const survey = () => page.evaluate(async () => {
+    const { stage } = window.redline;
+    const room = stage.world;
+    const steam = room.getObjectByName('kettle-steam');
+    const mesh = (o: import('three').Object3D): o is import('three').Mesh => 'isMesh' in o && o.isMesh === true;
+    if (!steam || !mesh(steam)) throw new Error('Missing steam at the hearth');
+    const points = steam.geometry.getAttribute('position');
+    const bend = () => points.getX(Math.floor(points.count / 2));
+    const tables = room.getObjectByName('last-orders');
+    const colors = new Set<string>();
+    tables?.traverse(part => {
+      if (!mesh(part)) return;
+      const paint = part.geometry.getAttribute('color');
+      if (!paint) return;
+      for (let i = 0; i < paint.count; i++) colors.add([paint.getX(i), paint.getY(i), paint.getZ(i)].join());
+    });
+    const start = bend(), first = stage.renderer.info.render.frame;
+    while (stage.renderer.info.render.frame < first + 5) await new Promise(requestAnimationFrame);
+    return {
+      steaming: start !== bend(),
+      windows: room.getObjectsByProperty('name', 'tollgate-at-night').length,
+      candles: tables?.getObjectsByProperty('name', 'flame').length,
+      colors: colors.size,
+      crown: room.getObjectByName('little-crown')?.visible,
+    };
+  });
+  const { colors, ...room } = await survey();
+  expect(colors).toBeGreaterThanOrEqual(5);
+  expect(room).toEqual({ steaming: true, windows: 4, candles: 3, crown: false });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect.poll(() => page.evaluate(() => window.redline.stage.reduced)).toBe(true);
+  expect((await survey()).steaming).toBe(false);
+  const { SCENES } = await import('../../src/world/scenes');
+  expect(await page.evaluate(async scene => {
+    const { stage } = window.redline;
+    await stage.load(scene, 'dusk');
+    return ['tollgate-at-night', 'last-orders', 'kettle-door', 'kettle-steam'].filter(name => stage.world.getObjectByName(name));
+  }, SCENES.ruin!)).toEqual([]);
+});
+
+test('the Kettle spoon follows Brannoch’s hand and settles in Tern’s bowl with reduced motion', async ({ page }) => {
+  await openStory(page, 'kettle', tale([]));
+  await expect(page.locator('.dialogue')).toContainText('Copper Kettle');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  const offer = await page.evaluate(async () => {
+    const { stage } = window.redline;
+    stage.showObject('feed-tern', true);
+    await stage.wait(2);
+    const spoon = stage.world.getObjectByName('tapping-spoon')!;
+    const hand = stage.units.get('brannoch')!.actor.grip('main')!;
+    const gap = spoon.getWorldPosition(spoon.position.clone()).distanceTo(hand.getWorldPosition(hand.position.clone()));
+    stage.showObject('feed-tern', false);
+    return gap;
+  });
+  expect(offer).toBeLessThan(0.01);
+  const swing = () => page.evaluate(async () => {
+    const { stage } = window.redline, spoon = stage.world.getObjectByName('tapping-spoon')!;
+    let high = -Infinity;
+    stage.knock();
+    const start = performance.now();
+    do {
+      await new Promise(requestAnimationFrame);
+      high = Math.max(high, spoon.rotation.z);
+    } while (performance.now() - start < 460);
+    return high;
+  });
+  expect(await swing()).toBeGreaterThan(0);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect.poll(() => page.evaluate(() => window.redline.stage.reduced)).toBe(true);
+  expect(await swing()).toBeCloseTo(-0.07);
+});
+
+test('camp embers rise until reduced motion hides them, and car tyres meet the ground', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await openStory(page, 'siding-2', tale([]));
+  await expect(page.locator('.dialogue')).toBeVisible();
+  const embers = await page.evaluate(async () => {
+    const stage = window.redline.stage;
+    const sparks = stage.world.getObjectByName('brazier-embers') as import('three').Mesh;
+    const points = sparks.geometry.getAttribute('position');
+    const y = points.getY(0), frame = stage.renderer.info.render.frame;
+    while (stage.renderer.info.render.frame < frame + 4) await new Promise(requestAnimationFrame);
+    return sparks.visible && points.getY(0) !== y;
+  });
+  expect(embers).toBe(true);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect.poll(() => page.evaluate(() => window.redline.stage.world.getObjectByName('brazier-embers')?.visible)).toBe(false);
+  const { SCENES } = await import('../../src/world/scenes');
+  const cars = await page.evaluate(async scene => {
+    const stage = window.redline.stage;
+    await stage.load(scene, 'night');
+    const wheels: number[] = [];
+    stage.world.traverse(o => {
+      if (!o.name.includes('_wheel_front_left')) return;
+      const wheel = o as import('three').Mesh;
+      wheel.geometry.computeBoundingBox();
+      const center = wheel.geometry.boundingBox!.min.clone();
+      wheels.push(wheel.localToWorld(center).y);
+    });
+    return { wheels, sparks: !!stage.world.getObjectByName('brazier-embers') };
+  }, SCENES.georgetown!);
+  expect(cars.sparks).toBe(false);
+  expect(cars.wheels).toHaveLength(5);
+  for (const y of cars.wheels) expect(y).toBeCloseTo(0, 2);
+});
+
 test('the last car has a city outside the windows, and the lit cars stay within the drawing budget', async ({ page }) => {
   await open(page, 7, { quality: 'high' });
   const { SCENES } = await import('../../src/world/scenes');
@@ -71,6 +181,159 @@ test('the last car has a city outside the windows, and the lit cars stay within 
   }
 });
 
+test('both platform edges pulse together and stay lit with reduced motion', async ({ page }) => {
+  const { SCENES } = await import('../../src/world/scenes');
+  await open(page);
+  await page.evaluate(async scene => {
+    const { stage } = window.redline;
+    await stage.load(scene, 'night');
+    stage.showObject('platform-alert', true);
+  }, SCENES.metro!);
+  const brightness = () => page.evaluate(async () => {
+    const { stage } = window.redline;
+    const lights = stage.world.getObjectByName('platform-alert') as import('three').Mesh<import('three').BufferGeometry, import('three').MeshBasicMaterial>;
+    const values = [];
+    for (let i = 0; i < 8; i++) {
+      await new Promise(requestAnimationFrame);
+      values.push(lights.material.opacity);
+    }
+    return new Set(values).size;
+  });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await expect.poll(brightness).toBeGreaterThan(1);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect.poll(brightness).toBe(1);
+  expect(await page.evaluate(() => {
+    const lights = window.redline.stage.world.getObjectByName('platform-alert') as import('three').Mesh<import('three').BufferGeometry, import('three').MeshBasicMaterial>;
+    return lights.visible && lights.material.opacity > 0.5;
+  })).toBe(true);
+});
+
+test('the river flows below Tollgate Bridge and through Rock Creek, then rests with reduced motion', async ({ page }) => {
+  const { SCENES } = await import('../../src/world/scenes');
+  await open(page, 7, { quality: 'high' });
+  const sample = () => page.evaluate(async () => {
+    const { stage } = window.redline;
+    const water = stage.world.getObjectByName('river-current') as import('three').Mesh<import('three').BufferGeometry, import('three').MeshBasicMaterial>;
+    const uv = water.material.map!.offset;
+    const x = uv.x, info = stage.renderer.info.render, frame = info.frame;
+    while (info.frame < frame + 5) await new Promise(requestAnimationFrame);
+    return { moving: x !== uv.x, arches: !!stage.world.getObjectByName('bridge-arches'), calls: info.calls };
+  });
+  for (const id of ['bridge', 'creek'] as const) {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.evaluate(async scene => {
+      const { stage } = window.redline;
+      await stage.load(scene, 'night');
+      stage.survey({ x: 12, y: 7 }, 1.65);
+    }, SCENES[id]!);
+    const moving = await sample();
+    expect(moving).toMatchObject({ moving: true, arches: id === 'bridge' });
+    expect(moving.calls).toBeLessThan(150);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await expect.poll(() => page.evaluate(() => window.redline.stage.reduced)).toBe(true);
+    expect((await sample()).moving).toBe(false);
+  }
+});
+
+test('rain falls outside the lecture hall and stops under reduced motion', async ({ page }) => {
+  const { SCENES } = await import('../../src/world/scenes');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await open(page, 7, { quality: 'high' });
+  await page.evaluate(async scene => {
+    const { stage } = window.redline;
+    await stage.load(scene, 'night');
+    stage.survey({ x: 10, y: 3 }, 1.2);
+  }, SCENES.lecture!);
+  const moving = () => page.evaluate(async () => {
+    const { stage } = window.redline;
+    const pane = stage.world.getObjectByName('academy-rain') as import('three').Mesh<import('three').BufferGeometry, import('three').MeshBasicMaterial>;
+    const offset = pane.material.map!.offset, start = offset.y;
+    const info = stage.renderer.info.render, frame = info.frame;
+    while (info.frame < frame + 5) await new Promise(requestAnimationFrame);
+    return start !== offset.y;
+  });
+  expect(await moving()).toBe(true);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect.poll(() => page.evaluate(() => window.redline.stage.reduced)).toBe(true);
+  expect(await moving()).toBe(false);
+});
+
+test('M Street keeps its four shops and street dressing within the scenery draw budget', async ({ page }) => {
+  const { SCENES } = await import('../../src/world/scenes');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await open(page, 7, { quality: 'high' });
+  const view = await page.evaluate(async scene => {
+    const { stage } = window.redline;
+    await stage.load(scene, 'night');
+    stage.survey({ x: 13, y: 7.5 }, 1.6);
+    const render = stage.renderer.info.render, first = render.frame;
+    while (render.frame < first + 4) await new Promise(requestAnimationFrame);
+    const missing = ['shop-0', 'shop-2', 'shop-4', 'shop-6', 'police-passenger', 'tollgate-luggage']
+      .filter(id => !stage.world.getObjectByName(id)?.visible);
+    return { missing, calls: render.calls };
+  }, SCENES.georgetown!);
+  expect(view.missing).toEqual([]);
+  expect(view.calls).toBeLessThan(210);
+});
+
+test('Mall flags and water follow reduced motion and the horizon leaves with the scene', async ({ page }) => {
+  const { SCENES } = await import('../../src/world/scenes');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await open(page, 7, { quality: 'high' });
+  await page.evaluate(async scene => {
+    const { stage } = window.redline;
+    await stage.load(scene, 'dusk');
+    stage.survey({ x: 9, y: 4 }, 1.6);
+  }, SCENES.mall!);
+  const observe = () => page.evaluate(async () => {
+    const { stage } = window.redline;
+    const flags = stage.world.getObjectByName('mall-flags') as import('three').Mesh;
+    const pool = stage.world.getObjectByName('mall-ripples') as import('three').Mesh<import('three').BufferGeometry, import('three').MeshBasicMaterial>;
+    const uv = pool.material.map!.offset, cloth = flags.geometry.getAttribute('position');
+    const start = uv.x, fold = cloth.getZ(1), render = stage.renderer.info.render, first = render.frame;
+    while (render.frame < first + 5) await new Promise(requestAnimationFrame);
+    return { flowing: start !== uv.x, waving: fold !== cloth.getZ(1), calls: render.calls };
+  });
+  const moving = await observe();
+  expect(moving).toMatchObject({ flowing: true, waving: true });
+  expect(moving.calls).toBeLessThan(135);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect.poll(() => page.evaluate(() => window.redline.stage.reduced)).toBe(true);
+  expect(await observe()).toMatchObject({ flowing: false, waving: false });
+  expect(await page.evaluate(async scene => {
+    const { stage } = window.redline;
+    await stage.load(scene, 'night');
+    return ['mall-skyline', 'mall-flags', 'mall-ripples', 'toll-door', 'ghost-tower'].filter(id => stage.world.getObjectByName(id));
+  }, SCENES.metro!)).toEqual([]);
+});
+
+test('the night mail steams and rejects the letter unless motion is reduced', async ({ page }) => {
+  const { SCENES } = await import('../../src/world/scenes');
+  await open(page);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.evaluate(async scene => {
+    const { stage } = window.redline;
+    await stage.load(scene, 'night');
+    stage.survey({ x: 11, y: 7 }, 1.52);
+    stage.showObject('return-letter', true);
+  }, SCENES.yard!);
+  const sample = () => page.evaluate(async () => {
+    const { stage } = window.redline;
+    const steam = stage.world.getObjectByName('coach-steam') as import('three').Mesh;
+    const vertices = steam.geometry.getAttribute('position');
+    const start = vertices.getX(18), first = stage.renderer.info.render.frame;
+    while (stage.renderer.info.render.frame < first + 4) await new Promise(requestAnimationFrame);
+    return { steaming: start !== vertices.getX(18), z: stage.world.getObjectByName('nells-letter')!.position.z };
+  });
+  expect((await sample()).steaming).toBe(true);
+  await expect.poll(async () => (await sample()).z, { intervals: [100], timeout: 10_000 }).toBeLessThan(4.5);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect.poll(sample).toEqual({ steaming: false, z: expect.closeTo(4.76) });
+  await page.evaluate(scene => window.redline.stage.load(scene, 'night'), SCENES.metro!);
+  expect(await page.evaluate(() => !!window.redline.stage.world.getObjectByName('night-post'))).toBe(false);
+});
+
 test('the skyline moves with the carriage and holds still with reduced motion', async ({ page }) => {
   const { SCENES } = await import('../../src/world/scenes');
   await open(page);
@@ -78,15 +341,19 @@ test('the skyline moves with the carriage and holds still with reduced motion', 
   const moved = () => page.evaluate(async () => {
     const { stage } = window.redline;
     const skyline = stage.world.getObjectByName('city-lights') as import('three').Mesh<import('three').PlaneGeometry, import('three').MeshBasicMaterial>;
-    const uv = skyline.material.map!.offset;
-    const start = uv.x, first = stage.renderer.info.render.frame;
+    const steam = stage.world.getObjectByName('coffee-steam') as import('three').Mesh;
+    const uv = skyline.material.map!.offset, vertices = steam.geometry.getAttribute('position');
+    const start = uv.x, vapor = vertices.getX(18), first = stage.renderer.info.render.frame;
     while (stage.renderer.info.render.frame < first + 4) await new Promise(requestAnimationFrame);
-    return uv.x !== start;
+    return { skyline: uv.x !== start, steam: vertices.getX(18) !== vapor };
   });
   await page.emulateMedia({ reducedMotion: 'no-preference' });
-  expect(await moved()).toBe(true);
+  expect(await moved()).toEqual({ skyline: true, steam: true });
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  expect(await moved()).toBe(false);
+  expect(await moved()).toEqual({ skyline: false, steam: false });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.evaluate(() => window.redline.stage.blackout(true));
+  expect(await moved()).toEqual({ skyline: false, steam: true });
 });
 
 test('each indoor map has working lighting and renders with the roof on', async ({ page }) => {
@@ -159,4 +426,262 @@ test('removing repeated waves releases their generated geometry after each wave'
     return history;
   });
   expect(samples.at(-1), JSON.stringify(samples)).toBeLessThanOrEqual(samples[0]! + 1);
+});
+
+test('the wolf and the rat plant four paws, run and settle with reduced motion', async ({ page }) => {
+  const { SCENES } = await import('../../src/world/scenes');
+  const { MONSTER_LOOKS } = await import('../../src/rules/data/monster-looks');
+  await open(page);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const motion = await page.evaluate(async ({ scene, beasts }) => {
+    const { stage } = window.redline;
+    await stage.load(scene, 'night');
+    const frame = async () => {
+      const info = stage.renderer.info.render, start = info.frame;
+      while (info.frame < start + 5) await new Promise(requestAnimationFrame);
+    };
+    await frame();
+    const before = stage.renderer.info.render.calls;
+    for (const [i, look] of beasts.entries()) await stage.addFigure(look.body, look, { x: 10 + i * 2, y: 8 }, { x: 13, y: 11 });
+    await frame();
+    const calls = stage.renderer.info.render.calls - before;
+    const world = stage.world;
+    const tails = () => world.getObjectsByProperty('name', 'animal-tail').map(o => o.rotation.y);
+    const pos = tails();
+    await frame();
+    const quiet = JSON.stringify(tails()) === JSON.stringify(pos);
+    for (const beast of beasts) stage.units.get(beast.body)!.actor.walk();
+    const legs = world.getObjectsByProperty('name', 'animal-leg');
+    let steps = false;
+    for (let n = 0; n < 6 && !steps; n++) {
+      await frame();
+      steps = legs.length === 8 && legs.every(l => Math.abs(l.rotation.x) > 0.01);
+    }
+    for (const beast of beasts) stage.removeUnit(beast.body);
+    return { quiet, steps, calls, cleared: tails().length === 0 };
+  }, { scene: SCENES.metro!, beasts: [MONSTER_LOOKS.wolf!, MONSTER_LOOKS.rat!] });
+  expect(motion).toMatchObject({ quiet: true, steps: true, cleared: true });
+  expect(motion.calls).toBeLessThan(40);
+});
+
+test('the party and recurring speakers wear distinct single-draw costume pieces on their rigs', async ({ page }) => {
+  const { PREMADES } = await import('../../src/rules/premades');
+  const { HOB, VELL, WET_HAT } = await import('../../src/story/people');
+  const { SCENES } = await import('../../src/world/scenes');
+  const cast = [...PREMADES, HOB, VELL, WET_HAT].map(p => p.look);
+  const pieces = ['eleven-buckles', 'labelled-pockets', 'forge-braids', 'scholar_Hat',
+    'trackers-mantle', 'travelling-lute', 'kettle-apron', 'academy-stole', 'wet-hat'];
+  await open(page);
+  const outfits = await page.evaluate(async ({ scene, cast, pieces }) => {
+    const { stage } = window.redline;
+    await stage.load(scene, 'night');
+    return Promise.all(cast.map(async (look, i) => {
+      const id = String(i);
+      await stage.addFigure(id, look, { x: 5 + i, y: 6 }, { x: 9, y: 9 });
+      const piece = stage.units.get(id)!.actor.root.getObjectByName(pieces[i]!)!;
+      return [piece.parent?.name, piece.children.length];
+    }));
+  }, { scene: SCENES.metro!, cast, pieces });
+  expect(outfits).toEqual(['chest', 'chest', 'head', 'head', 'chest', 'chest', 'chest', 'chest', 'head'].map(name => [name, 1]));
+});
+
+test('a diagonal cut steps into reach without moving the tile, and respects reduced motion', async ({ page }) => {
+  const { SCENES } = await import('../../src/world/scenes');
+  await open(page, 7, { pace: 1 });
+  for (const reduced of [false, true]) {
+    await page.emulateMedia({ reducedMotion: reduced ? 'reduce' : 'no-preference' });
+    const result = await page.evaluate(async scene => {
+      const { stage, heroes } = window.redline;
+      const captain = heroes.find(c => c.id === 'maren')!;
+      await stage.load(scene, 'night');
+      const unit = (await stage.addUnit({ ...captain, pos: { x: 8, y: 7 } }))!;
+      await stage.addUnit({ ...heroes[1]!, id: 'other', pos: { x: 9, y: 6 } });
+      const feet = unit.actor.root.position.clone();
+      const body = unit.actor.root.getObjectByName('actor-body')!;
+      await stage.strike(captain.id, 'other', captain.attacks[0]!, 3, () => {});
+      const trail = stage.effects.root.getObjectByName('blade-trail');
+      const contact = {
+        step: body.position.length(), trail: !!trail, anchored: unit.actor.root.position.equals(feet),
+        overTiles: stage.effects.root.renderOrder > unit.ring.renderOrder,
+      };
+      await stage.wait(0.64);
+      return { ...contact, settled: body.position.length() === 0 && !stage.effects.root.children.length };
+    }, SCENES.metro!);
+    expect(result).toMatchObject({ trail: !reduced, anchored: true, overTiles: true, settled: true });
+    if (reduced) expect(result.step).toBe(0);
+    else expect(result.step).toBeGreaterThan(0.5);
+  }
+});
+
+test('projectiles match the weapon and release the temporary shot and launcher', async ({ page }) => {
+  const { SCENES } = await import('../../src/world/scenes');
+  const { PREMADES } = await import('../../src/rules/premades');
+  const { toCreature } = await import('../../src/rules/character');
+  const hero = PREMADES.find(p => p.id === 'grukka')!;
+  const shots = ['hatchet', 'spear', 'shortbow', 'crossbow'].map(main =>
+    toCreature({ ...hero, hands: { main } }).attacks.find(a => a.range)!);
+  await open(page, 7, { pace: 1 });
+  const result = await page.evaluate(async ({ scene, shots }) => {
+    const { stage, heroes } = window.redline;
+    await stage.load(scene, 'night');
+    const unit = (await stage.addUnit({ ...heroes[0]!, id: 'thrower', pos: { x: 6, y: 7 } }))!;
+    await stage.addUnit({ ...heroes[1]!, id: 'other', pos: { x: 10, y: 7 } });
+    const gear = () => unit.actor.root.getObjectsByProperty('visible', true).filter(o => o.userData.gear).length;
+    const before = gear(), flights = [];
+    for (const shot of shots) {
+      let flight: string | undefined, clearedHand = false;
+      const capture = () => {
+        flight = stage.effects.root.children.find(o => o.name.startsWith('flying-'))?.name;
+        clearedHand = gear() < before;
+      };
+      stage.effects.root.addEventListener('childadded', capture);
+      await stage.strike('thrower', 'other', shot, 2, () => {});
+      stage.effects.root.removeEventListener('childadded', capture);
+      flights.push({ flight, clearedHand, restored: gear() === before && !stage.effects.root.children.length });
+    }
+    return flights;
+  }, { scene: SCENES.metro!, shots });
+  expect(result).toEqual(['axe', 'spear', 'arrow', 'quarrel'].map(name => ({
+    flight: 'flying-' + name, clearedHand: true, restored: true,
+  })));
+});
+
+test('big spell footprints and burning oil stay batched and clear on a scene change', async ({ page }) => {
+  const { SCENES } = await import('../../src/world/scenes');
+  const { burst } = await import('../../src/rules/grid');
+  const { SPELLS } = await import('../../src/rules/data/spells');
+  const cells = burst({ x: 10, y: 7 }, 30);
+  await open(page, 7, { pace: 0.1 });
+  const result = await page.evaluate(async ({ scene, cells, spell }) => {
+    const { stage } = window.redline;
+    await stage.load(scene, 'night');
+    const info = stage.renderer.info;
+    const frame = async () => {
+      const start = info.render.frame;
+      while (info.render.frame < start + 3) await new Promise(requestAnimationFrame);
+      return info.render.calls;
+    };
+    const base = await frame();
+    const origin = stage.world.position.clone().set(21, 1, 15);
+    stage.effects.spell(spell, origin, [], cells, undefined);
+    stage.effects.tick(0.39);
+    const area = await frame() - base;
+    const lit = stage.world.getObjectByName('light-motes')?.visible;
+    stage.effects.clear();
+    const memory = info.memory.geometries;
+    for (let i = 0; i < 4; i++) {
+      stage.burn(cells);
+      await frame();
+    }
+    const oil = await frame() - base;
+    const leaked = info.memory.geometries - memory;
+    await stage.load(scene, 'night');
+    return { area, lit, oil, leaked, clear: !stage.world.getObjectByName('oil-flames') && !stage.effects.root.children.length };
+  }, { scene: SCENES.metro!, spell: SPELLS.heal!, cells });
+  expect(result).toMatchObject({ lit: true, oil: 2, clear: true });
+  expect(result.area).toBeGreaterThanOrEqual(2);
+  expect(result.area).toBeLessThanOrEqual(3);
+  expect(result.leaked).toBeLessThanOrEqual(2);
+});
+
+test('electricity fades without blinking and repeated shards take separate paths', async ({ page }) => {
+  const { SCENES } = await import('../../src/world/scenes');
+  const { SPELLS } = await import('../../src/rules/data/spells');
+  await open(page);
+  for (const reduced of [false, true]) {
+    await page.emulateMedia({ reducedMotion: reduced ? 'reduce' : 'no-preference' });
+    const result = await page.evaluate(async ({ scene, spells }) => {
+      const { stage } = window.redline;
+      await stage.load(scene, 'night');
+      const fx = stage.effects;
+      const from = stage.world.position.clone().set(13, 1, 15), to = from.clone().setX(21);
+      fx.spell(spells.arc, from, [to], [], undefined);
+      const arc = fx.root.getObjectByName('electric-discharge') as import('three').Mesh<import('three').BufferGeometry, import('three').Material>;
+      let fading = true;
+      for (let i = 0; i < 19; i++) {
+        const previous = arc.material.opacity;
+        fx.tick(0.02);
+        fading &&= arc.visible && arc.material.opacity <= previous;
+      }
+      fx.clear();
+      fx.spell(spells.barrage, from, [to, to, to], [], undefined);
+      fx.tick(0.16);
+      const shards = fx.root.getObjectsByProperty('name', 'light-missile');
+      const paths = new Set(shards.map(shard => {
+        const line = shard.getObjectByName('comet-tail') as import('three').Mesh;
+        const vertices = line.geometry.getAttribute('position');
+        return vertices.getY(Math.floor(vertices.count / 2));
+      }));
+      const flying = shards.filter(s => s.children.some(o => o.visible && o.name !== 'comet-tail')).length;
+      fx.clear();
+      fx.spell(spells.shield, from, [from], [], undefined);
+      fx.tick(0.25);
+      const ward = fx.root.getObjectByName('spell-ward')?.visible;
+      const particles = fx.root.children.filter(o => o.type === 'Points').length;
+      fx.tick(2);
+      return { fading, paths: paths.size, flying, ward, particles, remaining: fx.root.children.length };
+    }, { scene: SCENES.metro!, spells: { arc: SPELLS['electric-arc']!, barrage: SPELLS['force-barrage']!, shield: SPELLS.shield! } });
+    expect(result).toMatchObject({ fading: true, paths: 3, flying: reduced ? 0 : 3, ward: true, particles: reduced ? 0 : 1, remaining: 0 });
+  }
+});
+
+test('the night express covers the warned lane in one pass and stays still with reduced motion', async ({ page }) => {
+  const { SCENES } = await import('../../src/world/scenes');
+  await open(page, 7, { pace: 0.1 });
+  for (const reduced of [false, true]) {
+    await page.emulateMedia({ reducedMotion: reduced ? 'reduce' : 'no-preference' });
+    const result = await page.evaluate(async scene => {
+      const { stage } = window.redline;
+      await stage.load(scene, 'night');
+      const fx = stage.effects, width = scene.map[0]!.length;
+      stage.light(6, 3, width);
+      const warning = stage.world.getObjectByName('express-warning')!;
+      const draw = async () => {
+        const start = stage.renderer.info.render.frame;
+        while (stage.renderer.info.render.frame < start + 3) await new Promise(requestAnimationFrame);
+        return stage.renderer.info.render.calls;
+      };
+      const base = await draw();
+      fx.express(6, 3, width);
+      const train = fx.root.getObjectByName('night-express') as import('three').Mesh<import('three').BufferGeometry, import('three').MeshBasicMaterial>;
+      let disposed = 0;
+      train.geometry.addEventListener('dispose', () => disposed++);
+      train.material.addEventListener('dispose', () => disposed++);
+      fx.tick(0.24);
+      const start = train.position.x;
+      fx.tick(0.23);
+      const moving = train.position.x > start, linedUp = train.position.z === warning.position.z;
+      const calls = await draw() - base, opacity = train.material.opacity;
+      fx.tick(1.2);
+      return { moving, linedUp, calls, opacity, disposed, remaining: fx.root.children.length };
+    }, SCENES.metro!);
+    expect(result).toMatchObject({ moving: !reduced, linedUp: true, calls: 1, disposed: 2, remaining: 0 });
+    expect(result.opacity).toBeGreaterThan(0.3);
+    expect(result.opacity).toBeLessThan(1);
+  }
+});
+
+test('live cables keep a steady bolt on every hazard in three draws with reduced motion', async ({ page }) => {
+  const { SCENES } = await import('../../src/world/scenes');
+  await open(page, 7, { reduceMotion: true });
+  const result = await page.evaluate(async scene => {
+    const { stage } = window.redline;
+    await stage.load(scene, 'night');
+    stage.look({ x: 10, y: 8 }, true);
+    const frame = async () => {
+      const info = stage.renderer.info, start = info.render.frame;
+      while (info.render.frame < start + 4) await new Promise(requestAnimationFrame);
+      return info.render.calls;
+    };
+    const base = await frame();
+    stage.wire([4, 6, 8, 10, 12].map(x => ({ x, y: 5 })));
+    const calls = await frame() - base;
+    const mesh = stage.world.getObjectByName('live-bolts') as import('three').InstancedMesh<import('three').BufferGeometry, import('three').Material>;
+    const before = mesh.material.opacity;
+    await frame();
+    const steady = mesh.visible && mesh.material.opacity === before && before > 0.8;
+    await stage.load(scene, 'night');
+    return { count: mesh.count, calls, steady, clear: !stage.world.getObjectByName('live-cables') };
+  }, SCENES.metro!);
+  expect(result).toEqual({ count: 5, calls: 3, steady: true, clear: true });
 });

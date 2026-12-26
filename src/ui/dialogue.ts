@@ -45,8 +45,9 @@ export class Dialogue {
   }
 
   /** The click that picked the last answer is still on its way up when this opens, so only a later one moves on. */
-  async say(who: Speaker | null, lines: string[], note?: string, news: string[] = []) {
+  async say(who: Speaker | null, lines: string[], note?: string, news: string[] = [], onLine?: (line: number) => void) {
     for (const [i, line] of lines.entries()) {
+      onLine?.(i + 1);
       this.earlier = i ? { speaker: who?.name, lines: lines.slice(0, i) } : undefined;
       await new Promise<void>(resolve => {
         this.show(who, line, [h('button', { class: 'next' }, 'Continue')], i ? undefined : note, i ? [] : news);

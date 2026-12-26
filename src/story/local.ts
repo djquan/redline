@@ -4,21 +4,21 @@ import type { Bystander, Chapter, Director, Speaker } from './director';
 import { campers } from './siding';
 import { nightMail } from './yard';
 import { plea } from './fireside';
-import { ABERNATHY, DENISE, HESSA, RAY, VANE, VELL, VOICE, WET_HAT, as, chorus, setOut, crowd, only } from './people';
+import { ABERNATHY, HESSA, TRAVELLER, VANE, WORKER, VELL, VOICE, WET_HAT, as, chorus, setOut, crowd, only } from './people';
 import { type Mate, type World, firstName } from './world';
 
 const RAIDERS: Cast[] = [{ id: 'orc-veteran', name: 'A raider with a torch' }, { id: 'orc-scrapper' }, { id: 'orc-scrapper', round: 2 }, { id: 'orc-scrapper', round: 2 }, { id: 'orc-scrapper', round: 3 }];
-const GUARDS: Cast[] = [{ id: 'ruffian-foe', name: 'The captain of the palace guard', hp: 24, look: { ...VANE.look, cloth: '#7a1428', skin: '#e0a878' } }, { id: 'archer-sentry', name: 'A guard on the balcony', hp: 14, look: { ...VANE.look, cloth: '#7a1428', cape: false } }, { id: 'cultist', name: 'A guard with soup on him', hp: 11, look: { ...RAY.look, cloth: '#7a1428' } }];
+const GUARDS: Cast[] = [{ id: 'ruffian-foe', name: 'The captain of the palace guard', hp: 24, look: { ...VANE.look, cloth: '#7a1428', skin: '#e0a878' } }, { id: 'archer-sentry', name: 'A guard on the balcony', hp: 14, look: { ...VANE.look, cloth: '#7a1428', cape: false } }, { id: 'cultist', name: 'A guard with soup on him', hp: 11, look: { ...WORKER, cloth: '#7a1428' } }];
 /** Vreka comes first, because she is the one to keep alive. */
-const PACK: Cast[] = [{ id: 'orc-veteran', name: 'Vreka', look: { ...as('grukka').look, hair: '#8a4b28', cloth: '#4d6b3a', cape: false }, guest: true }, { id: 'wolf' }, { id: 'wolf' }, { id: 'wolf', round: 2 }, { id: 'wolf', round: 3 }];
+const PACK: Cast[] = [{ id: 'orc-veteran', name: 'Vreka', look: { ...as('grukka').look, hair: '#b9542c', cloth: '#395a43', cape: false, headgear: false, features: ['tusks', 'winter-wraps'] }, guest: true }, { id: 'wolf' }, { id: 'wolf' }, { id: 'wolf', round: 2 }, { id: 'wolf', round: 3 }];
 const OUTSIDE: Cast[] = [{ id: 'ghoul-stalker', name: 'Something off the outside of the train' }, { id: 'skeleton-guard' }, { id: 'zombie-shambler' }, { id: 'ghoul-stalker', round: 2 }, { id: 'skeleton-guard', round: 3 }];
 
 const CAPTAIN: Required<Speaker> = { name: 'The captain', look: as('maren').look };
-const BARD: Required<Speaker> = { name: 'The goblin on the table', look: as('fizzwick').look };
+const BARD: Required<Speaker> = { name: 'The goblin on the table', look: { ...as('fizzwick').look, features: ['goblin-ears'], cloth: '#4e236a', accent: '#f5b457', cape: false } };
 const ELF: Required<Speaker> = { name: 'The young elf', look: as('ilyrene').look };
-const WIFE: Required<Speaker> = { name: HESSA.name, look: { ...HESSA.look, skin: '#e0a878', features: [] } };
+const WIFE: Required<Speaker> = { name: HESSA.name, look: { ...HESSA.look, skin: '#e0a878', features: ['red-scarf'] } };
 const VREKA: Required<Speaker> = { name: 'Vreka', look: PACK[0]!.look! };
-const LINNET: Required<Speaker> = { name: 'Linnet', look: { ...DENISE.look, skin: '#f6c9a4', hair: '#c98a3e', cloth: '#35568a', scale: 0.92 } };
+const LINNET: Required<Speaker> = { name: 'Linnet', look: { ...TRAVELLER, skin: '#f6c9a4', hair: '#c98a3e', cloth: '#35568a', scale: 0.92 } };
 export const ALDIS: Required<Speaker> = { name: 'Aldis Marsh', look: { ...VANE.look, cape: false, hair: '#48291e', accent: '#d69a42' } };
 
 const stand = (who: Required<Speaker>, x: number, y: number, facing: Bystander['facing']): Bystander => ({ ...who, at: { x, y }, facing });
@@ -28,22 +28,32 @@ async function skirmish(d: Director, w: World, foes: Cast[], goal: Goal) { w.aft
 
 interface Stop { id: string; name: string; whose: Mate[]; play(d: Director, w: World): Promise<void>; /** What it costs to let it go by. */ missed(d: Director, w: World): Promise<void> }
 
+async function shutGate(d: Director, scarf = false) {
+  await d.look({ x: 2.95, y: 5.8 }, 0.73);
+  await d.showObject('portcullis', true);
+  if (scarf) await d.showObject('caught-scarf', true);
+}
+
 const BRIDGE: Stop = {
   id: 'bridge', name: 'Tollgate Bridge', whose: ['maren', 'brannoch'],
   async play(d, w) {
     const maren = w.along('maren'), bran = w.along('brannoch'), knew = w.has('bridge-told');
     await d.scene('bridge', 'night');
-    await d.crowd([stand(CAPTAIN, 3, 6, { x: 9, y: 6 }), stand(WIFE, 9, 6, { x: 3, y: 6 }), ...crowd(10, [9, 4, 6, 5], { x: 2, y: 6 })]);
-    await d.look({ x: 8, y: 6 }, 1.2);
+    const captain = { ...stand(CAPTAIN, 3, 6, { x: 9, y: 9 }), holding: { off: 'steel-shield' }, gesture: 'halt' as const };
+    await d.crowd([captain, stand(WIFE, 9, 6, { x: 3, y: 6 }), ...crowd(10, [9, 4, 6, 5], { x: 2, y: 6 })]);
+    await d.look({ x: 6.8, y: 5.66 }, 1.49);
     await d.say(null, 'Cold air, and running water a long way down. It’s a stone bridge, at night. Behind you there’s a gate with its teeth up. Ahead of you there’s a wedding. You can hear that it’s a wedding. It’s running.');
     if (maren) await d.say(as('maren'), 'No.', 'That’s the bell. That’s the first bell. We’ve got about four minutes.');
     if (bran && !knew) await d.say(as('brannoch'), 'I was at the forge. I heard it from the forge. What are we doing here, lass?');
+    await d.look({ x: 3.72, y: 5.8 }, 0.75);
     await d.say(null, maren ? 'There’s a captain under the gate with one hand in the air. She’s five years younger than Maren, and she has the same eleven buckles. Her shield hasn’t got a dent in it.' : 'There’s a captain under the gate with one hand in the air. You know the shield. It hasn’t got a dent in it yet. Brannoch knows it, too. You watch him know it.');
     if (!maren) { w.flag('bridge'); w.flag('bridge-told'); await d.say(as('brannoch'), knew ? 'She told me how young she was. I didn’t take her meaning.' : 'That’s the lass from the Kettle. I gave her my good chair.'); }
     const c = await d.choose(CAPTAIN, 'You! Inside or out, I don’t care which! It’s coming down!', [
       { id: 'out', text: 'Out. Buy them a minute.' }, ...only(maren, { id: 'stand', text: 'Let Maren talk to her.', why: 'Maren' }), { id: 'watch', text: 'Stay where you are. It’s already happened.' },
     ]);
     if (c.id === 'watch') {
+      await d.crowd([captain]);
+      await shutGate(d, true);
       await d.say(null, 'You stand still, and they go by on both sides of you. A fiddler. A bride with her shoes in her hand. The hand comes down. It takes four seconds, and there’s a red scarf on the wrong side of it, and then there’s only the gate.');
       if (maren && bran && !knew) await heard(d, w, false);
       for (const m of ['maren', 'brannoch'] as const) if (w.along(m)) w.regard(m, -1);
@@ -52,12 +62,15 @@ const BRIDGE: Stop = {
       return;
     }
     if (c.id === 'stand') {
+      await d.walk('maren', [{ x: 3, y: 7 }]);
+      await d.look({ x: 3.74, y: 6.28 }, 0.63);
       await d.say(null, 'Maren goes and stands next to her. Neither of them looks round.');
       await d.say(as('maren'), 'You’re going to wait. You’re about to think of a reason.');
       await d.say(CAPTAIN, 'There are people out there.');
       await d.say(as('maren'), 'Thirty-one. I counted, after. If you do it now, the town’s still here in the morning. Then you hold the rest of the night, and then you don’t ever get to put it down. I came back to see if there was something I’d missed.');
       await d.say(CAPTAIN, 'Was there?');
       await d.say(as('maren'), 'No.');
+      await shutGate(d);
       await d.say(null, 'The hand comes down. The captain never does look round. But for five years Maren has told people that she was alone under that gate, and she’s never been able to say why it felt like a lie.');
       w.flag('maren-saw'); w.regard('maren', 3); if (w.has('cause')) w.flag('maren-sum');
       if (bran && !knew) await heard(d, w, false);
@@ -65,10 +78,11 @@ const BRIDGE: Stop = {
       return;
     }
     await d.meet(RAIDERS);
+    await d.showObject('bridge-torches', true);
+    await d.look({ x: 19.72, y: 6.16 }, 1.26);
     await d.say(null, 'They come past you on both sides. A fiddler. Two farmers carrying a third. A bride with her shoes in her hand. Behind them, from one parapet to the other, it’s torches.');
     await skirmish(d, w, RAIDERS, { kind: 'hold', rounds: 4 });
     const boy: Required<Speaker> = { name: ALDIS.name, look: { ...ALDIS.look, body: 'Rogue', cloth: '#ebe4d3', scale: 0.8 } };
-    const captain = stand(CAPTAIN, 3, 6, { x: 9, y: 6 });
     await d.crowd([captain, stand(boy, 5, 6, { x: 10, y: 6 })]);
     await d.look({ x: 5, y: 6 }, 0.62);
     await d.say(null, 'You hold it for about as long as it takes to say so. A boy in a wedding shirt has got as far as the gate and stopped there, looking back for somebody. He’s about thirteen. You put a hand in the middle of his back.');
@@ -76,7 +90,7 @@ const BRIDGE: Stop = {
     await d.say(null, 'You push. He goes under the teeth with about a second to spare.');
     w.flag('aldis');
     await d.crowd([captain, { ...stand(WIFE, 9, 6, { x: 5, y: 6 }), id: 'hessa' },
-      { id: 'wren', look: { ...WIFE.look, cloth: '#416c90', scale: 0.57 }, at: { x: 9, y: 5 }, facing: { x: 9, y: 6 } }]);
+      { id: 'wren', look: { ...WIFE.look, features: [], cloth: '#416c90', scale: 0.57 }, at: { x: 9, y: 5 }, facing: { x: 9, y: 6 } }]);
     await d.look({ x: 9, y: 6 }, 0.62);
     await goodbye(d, w, maren, bran, knew);
     w.did('You were on the bridge the night it shut.');
@@ -124,7 +138,7 @@ async function goodbye(d: Director, w: World, maren: boolean, bran: boolean, kne
     await d.say(WIFE, 'You’ve an awful face on you. Is it bad, after?');
     await d.say(as('maren'), 'Yes.');
   }
-  if (!maren) { await d.say(WIFE, 'Don’t you go hating that girl on the gate, Bran. Look behind me, and count.'); w.flag('bridge-forgiven'); await d.say(null, 'DROP IT, somebody shouts. She sounds very young. It takes four seconds.'); return; }
+  if (!maren) { await d.say(WIFE, 'Don’t you go hating that girl on the gate, Bran. Look behind me, and count.'); w.flag('bridge-forgiven'); await shutGate(d); await d.say(null, 'DROP IT, somebody shouts. She sounds very young. It takes four seconds.'); return; }
   if (bran) await d.say(null, 'Behind you, the captain has thought of a reason. Her hand is still up. The torches are at the third lantern.');
   await d.say(WIFE, 'Then don’t hang about, love. Shout.');
   if (bran) {
@@ -133,6 +147,7 @@ async function goodbye(d: Director, w: World, maren: boolean, bran: boolean, kne
     w.flag('bridge-told'); w.flag('bridge-forgiven');
   }
   await d.say(as('maren'), 'DROP IT!');
+  await shutGate(d);
   await d.say(null, 'The captain hears it, and her hand comes down. She’ll think for five years that it was her own voice.', 'It takes four seconds. The doors close on the last one.');
   w.flag('bridge'); w.flag('hessa-forgave'); w.regard('maren', 3);
   if (bran) w.did('Hessa told Maren to shout, and Brannoch said it too.'); else w.did('Hessa told Maren to shout.');
@@ -144,20 +159,26 @@ const CORONATION: Stop = {
     const pip = w.along('pip'), fizz = w.along('fizzwick');
     await d.scene('hall', 'night');
     const toSinger = { x: 12, y: 6 };
+    const soloist: Bystander = { ...stand(BARD, 12, 6, { x: 11, y: 11 }), id: 'young-fizzwick', lift: 1.2, offset: { x: 0, y: -0.5 }, gesture: 'sing' };
     await d.crowd([
-      { id: 'young-king', look: { ...VANE.look, scale: 0.72, cloth: '#523485', hair: '#e89d44' }, at: { x: 11, y: 1 }, facing: toSinger },
-      { id: 'young-pip', look: { ...as('pip').look, scale: 0.66, cloth: '#433860' }, at: { x: 8, y: 1 }, facing: toSinger, lift: 3.6 },
-      { ...stand(BARD, 12, 6, { x: 10, y: 9 }), id: 'young-fizzwick', lift: 1.2 },
+      { id: 'young-king', look: { ...VANE.look, body: 'Rogue', scale: 0.72, cloth: '#523485', hair: '#e89d44' }, at: { x: 11, y: 1 }, facing: toSinger },
+      { id: 'chamberlain', look: { ...VANE.look, body: 'Mage', cloth: '#353159', features: ['glasses', 'beard'] }, at: { x: 11, y: 2 }, facing: { x: 11, y: 1 }, offset: { x: -0.18, y: 0.04 } },
+      { id: 'young-pip', look: { ...as('pip').look, features: [], scale: 0.66, cloth: '#433860' }, at: { x: 8, y: 1 }, facing: toSinger, lift: 3.6, offset: { x: 0.1, y: 0.29 }, gesture: 'listen' },
+      soloist,
+      ...[5, 6, 14, 15].map((x, i): Bystander => ({
+        look: { ...VANE.look, scale: 0.83, cloth: '#88263c', skin: i % 2 ? '#9a6045' : '#f2c78e', headgear: true },
+        at: { x, y: 0 }, facing: { x: 10, y: 13 }, lift: 3.64, gesture: 'trumpet',
+      })),
       ...crowd(5, [8, 7, 2, 6], toSinger), ...crowd(5, [14, 5, 2, 7], toSinger),
     ]);
     const plinth = { x: 12, y: 1.5 };
     await d.look(plinth, 0.72);
     await d.say(null, 'Trumpets. There are a lot of them, and they aren’t all on the same page. At the far end of a red carpet, a boy of nine is being told not to touch his own crown.');
-    await d.look({ x: 12, y: 6 }, 0.82);
+    await d.look({ x: 12.3, y: 5.65 }, 0.59);
     await d.say(null, 'Between the swans, a goblin in a borrowed coat is doing all three parts of a three-part song. Nobody in the room is looking at anything else. That’s the idea.');
     if (fizz) await d.say(as('fizzwick'), 'Oh! Oh, I know this one! I’m about to be wonderful!');
     if (pip) await d.say(as('pip'), 'Can we get back on the train, please?');
-    await d.look({ x: 7.5, y: 0.5 }, 0.73);
+    await d.look({ x: 7.4, y: 0.42 }, 0.54);
     await d.say(null, 'Above the hall, behind a banner, there’s a very small burglar. He’s meant to be at the crown by the second chorus. He’s got his chin on his hands.');
     if (pip && fizz) {
       w.flag('pip-fizz');
@@ -203,12 +224,21 @@ const CORONATION: Stop = {
       w.regard('fizzwick', 3); w.regard('pip', 1); w.did('You started the clapping.');
     }
     if (c.id !== 'crown') await d.showObject('little-crown', false);
+    await d.showObject('fanfare', false);
     await d.look(plinth, 0.72);
     await d.say(null, 'Then a trumpet stops, and another one, and somebody screams at an empty plinth. The guards all look at the goblin.');
     await d.meet(GUARDS);
     const stay = await d.choose(BARD, 'Encore?', [{ id: 'fight', text: 'Get in their way.' }, { id: 'let', text: 'Let it happen. He does the eight months either way.' }]);
-    if (stay.id === 'let') { await d.say(null, 'He takes a bow, with a guard on each arm. He gets it nearly all the way down.'); return; }
+    if (stay.id === 'let') {
+      await d.showObject('guarded-bow', true);
+      await d.look({ x: 12.3, y: 5.65 }, 0.62);
+      await d.say(null, 'He takes a bow, with a guard on each arm. He gets it nearly all the way down.');
+      return;
+    }
     await skirmish(d, w, GUARDS, { kind: 'hold', rounds: 3 });
+    await d.crowd([soloist]);
+    await d.showObject('curtain-call', true);
+    await d.look({ x: 12.3, y: 5.65 }, 0.62);
     await d.say(null, 'You buy him the length of the hall. He uses it to bow. Then he runs out of the wrong door, straight into the other eleven.');
     w.regard('fizzwick', 1); w.regard('pip', 1);
     if (fizz) await d.say(as('fizzwick'), 'I went the wrong way! I remember! I’ve told people the door was locked!');
@@ -224,23 +254,31 @@ const CREEK: Stop = {
   async play(d, w) {
     const who = as('grukka');
     await d.scene('creek', 'dusk');
-    await d.meet(PACK);
-    await d.look({ x: 10, y: 7 }, 1.15);
+    await d.meet(PACK.map((wolf, i) => i ? wolf : { ...wolf, holding: { main: 'dagger', off: 'dagger' } }));
+    await d.showObject('vreka-tree', true);
+    await d.look({ x: 7.6, y: 9.38 }, 1.1);
     await d.say(null, 'Water, and trees. On this side there’s a park bench, and a sign about dogs. On the other side there isn’t anything that anybody built.');
     await d.say(who, 'Two-Rivers. They gave me that name for following a trail across two rivers in winter.');
     await d.say(who, 'We were hungry. The old man worked out how many mouths we could feed. Made a list of the rest. My sister Vreka was on it, for her leg. She ran. They sent the best there was. So I went.',
       'Four days I followed her. Got here. Sat on that rock with my back to the water. Went home and told them I’d swum across and lost her at the second river.',
       'There’s only the one.');
+    await d.look({ x: 8.4, y: 5.08 }, 0.68);
     await d.say(null, 'On the far bank there’s somebody sitting against a tree, with one leg out straight and a knife in each hand. She’s watching the tree line. There are a lot of eyes in the tree line.');
     const c = await d.choose(who, 'There. I could still not look.', [{ id: 'ask', text: 'What do you want to do?' }, { id: 'go', text: 'Look, Grukka. Then get your feet wet.' }, { id: 'leave', text: 'Then don’t. Some things are better not known.' }]);
     if (c.id === 'leave') {
       w.flag('vreka-left'); w.regard('grukka', -1); w.did('You sat with Grukka while the wolves closed in across the river.');
       await d.say(who, 'Move over. If you’re going to sit here with me, you’re going to listen too.');
+      await d.showObject('river-stone', true);
+      await d.look({ x: 8.03, y: 7.8 }, 0.83);
       await d.say(null, 'She sits down on the rock with her back to the water. After a while you hear the wolves. She doesn’t turn round. She counts them, though. You can see her lips move.');
       return;
     }
     if (c.id === 'ask') { w.regard('grukka', 1); await d.say(who, 'Hah. Nobody’s ever asked me that at a river.'); }
+    await d.look({ x: 8.24, y: 7.28 }, 0.8);
+    await d.showObject('creek-crossing', true);
     await d.say(null, 'She’s already in it up to the knees.');
+    await d.showObject('vreka-tree', false);
+    await d.showObject('creek-crossing', false);
     await skirmish(d, w, PACK, { kind: 'hold', rounds: 4, guard: 'foe-0' });
     await d.crowd([stand(VREKA, 11, 5, { x: 10, y: 10 })]);
     await d.look({ x: 11, y: 5 }, 0.66);
@@ -270,16 +308,23 @@ const LECTURE: Stop = {
   async play(d, w) {
     const who = as('ilyrene');
     await d.scene('lecture', 'night');
-    const audience = [
-      stand(ELF, 11, 2, { x: 10, y: 8 }), stand(VELL, 7, 5, { x: 10, y: 1 }),
-      stand(LINNET, 17, 11, { x: 10, y: 2 }), ...crowd(10, [4, 5, 14, 1], { x: 10, y: 1 }),
+    const board = { x: 10, y: 1 };
+    const seats = [[4, 6], [6, 6], [12, 6], [14, 6], [16, 6], [5, 8], [13, 8], [15, 8], [17, 8]] as const;
+    const readers = crowd(10, [4, 5, 14, 1], board);
+    const audience: Bystander[] = [
+      { ...stand(ELF, 11, 2, { x: 13, y: 8 }), holding: { main: 'chalk' } },
+      { ...stand(VELL, 8, 6, board), seated: 'scribe' },
+      { ...stand(LINNET, 18, 11, board), lift: 0.75, holding: { off: 'toll-book' } },
+      ...seats.map(([x, y], i): Bystander => ({ ...readers[i]!, at: { x, y }, seated: i % 4 ? 'reader' : 'bench' })),
+      { ...readers[9]!, at: { x: 2, y: 7 }, holding: { off: 'toll-book' } },
     ];
     const passenger = { id: 'abernathy', ...stand(ABERNATHY, 10, 0, { x: 10, y: 2 }) };
     await d.crowd(audience);
-    await d.look({ x: 10, y: 5 }, 1.2);
+    await d.look({ x: 10.4, y: 4.08 }, 1.02, { line: 2, at: { x: 11.5, y: 2.35 }, wide: 0.62 });
     await d.say(null, 'Rain on tall windows. There’s a committee, on benches, and most of them have brought something else to read.', 'At the front, a young elf in a hat that’s slightly too good for her is holding a piece of chalk as if somebody might take it away.');
     await d.say(who, 'Oh, look at her. She’s got notes. She’s going to be so good.');
     await d.say(who, 'The red hood is Osric Vell. He’s the only one writing anything down. And that’s Linnet, by the stairs. She’s nineteen, and she believes everything I say.');
+    await d.look({ x: 11, y: 2.5 }, 0.66);
     await d.say(ELF, '“Shady Grove. Rockville. Twinbrook.”');
     await d.look({ x: 10.5, y: 1.5 }, 0.76);
     await d.openExit();
@@ -305,14 +350,14 @@ const LECTURE: Stop = {
       await d.meet(OUTSIDE);
       await d.say(null, 'It’s a heavy door. It wants to close, the way water wants to go downhill. You get a shoulder into it, and somebody gets a shoulder next to yours, and it stops.', 'The passengers don’t push. The things that have been riding on the outside do.');
       await skirmish(d, w, OUTSIDE, { kind: 'hold', rounds: 4 });
-      await d.crowd([passenger, { id: 'wet-hat', ...WET_HAT, at: { x: 3, y: 5 }, facing: { x: 10, y: 1 } }, ...audience]);
-      await d.look({ x: 4, y: 5 });
+      await d.crowd([passenger, { id: 'wet-hat', ...WET_HAT, at: { x: 3, y: 8 }, facing: board, seated: 'bench' }, ...audience]);
+      await d.look({ x: 4.25, y: 7.6 }, 0.67);
       await d.say(null, 'An old man in a wet hat gets one foot over the sill, and then the other one. He looks down at them. He says “Well, now,” and goes and sits on the end of a bench, next to the committee, with his hands on his knees.');
       await d.say(who, 'There were twelve. At the hearing. I always said that there were twelve of them, and everybody told me eleven. I thought I’d been rattled.');
       w.flag('hands'); w.flag('alighted'); w.did('You held a door, and somebody got off.');
       await chorus(d, w, { maren: 'It stopped dead. You can hold it. All this time, and you can just hold it.', pip: 'It was only a door. All that, and it’s only a door.', brannoch: 'He got off. Did you see? He just stepped off.', fizzwick: 'That’s the verse! That’s the verse where it turns round!', grukka: 'So it can be held. Good. I like knowing that about a thing.' }, 1);
     }
-    if (c.id === 'answer') await d.walk('ilyrene', [{ x: 10, y: 2 }]);
+    await d.walk('ilyrene', [{ x: 10, y: 2 }]);
     await d.look({ x: 10.5, y: 1.5 }, 0.76);
     await d.say(null, c.id === 'hold' ? 'The woman in the wet coat hasn’t moved. She’s still waiting to be told. Ilyrene goes up to the gap.' : 'Ilyrene goes up to the gap, past herself, and puts her face close to it.');
     await d.say(who, 'No. It isn’t, I’m sorry. What’s your name? Where do you get off?');

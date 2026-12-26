@@ -4,7 +4,7 @@ import type { Chapter, Director } from './director';
 import { CAROL, HOB, as, battle, chorus, only } from './people';
 import type { World } from './world';
 
-export const ARTHUR = { name: 'Arthur Whitlock', look: { ...HOB.look, hair: '#c6c2b8', cloth: '#306045', accent: '#d39c54' } };
+export const ARTHUR = { name: 'Arthur Whitlock', look: { ...HOB.look, features: ['beard' as const], hair: '#c6c2b8', cloth: '#306045', accent: '#d39c54' } };
 const CLERKS: Cast[] = [
   { id: 'skeletal-champion', name: 'The Night Auditor' },
   { id: 'skeleton-guard', name: 'Original' }, { id: 'skeleton-guard', name: 'Duplicate' },

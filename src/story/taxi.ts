@@ -69,7 +69,7 @@ async function press(d: Director, w: World, night: number, items: Find[]) {
 }
 
 export async function taxi(d: Director, w: World, night: 0 | 1 | 2) {
-  await d.look({ x: 18.5, y: 6 }, 0.86);
+  await d.look({ x: 18.15, y: 5.65 }, 0.55);
   const you = toCreature(w.grown(w.you)), fits = FOUND[night]!.filter((id) => BOONS[id]!.fits(you) && !(w.tale.finds[w.you.id] ?? []).includes(id) && !w.has('returned-' + id) && !w.tale.pack?.some(f => f.id === id));
   const first = w.once('taxi');
   let offer = !w.has(`fare-${night}`);

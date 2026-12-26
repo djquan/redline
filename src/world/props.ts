@@ -10,6 +10,8 @@ export interface PropDef { model?: string; build?: string; foot: [w: number, h: 
 const m = (model: string, w: number, h: number, kind: PropKind, o: Partial<PropDef> = {}): PropDef => ({ model, foot: [w, h], kind, ...o });
 const b = (build: string, w: number, h: number, kind: PropKind, o: Partial<PropDef> = {}): PropDef => ({ build, foot: [w, h], kind, ...o });
 const CITY = 5;
+// These cars share an origin just above the wheel hubs, with tyres extending 0.061 below it.
+const car = (model: string) => m('city/car_' + model, 1, 2, 'low', { scale: CITY, lift: CITY * 0.061 });
 
 export const PROPS = {
   barrel: m('dungeon/barrel_large', 1, 1, 'low'), 'barrel-stack': m('dungeon/barrel_small_stack', 1, 1, 'low'), keg: m('dungeon/keg', 1, 1, 'low'), kegs: m('dungeon/keg_decorated', 2, 1, 'low'),
@@ -19,11 +21,12 @@ export const PROPS = {
   barrier: m('dungeon/barrier', 2, 1, 'low'), candles: m('dungeon/candle_triple', 1, 1, 'deco'), coins: m('dungeon/coin_stack_large', 1, 1, 'deco', { scale: 0.7 }), bed: m('dungeon/bed_decorated', 1, 2, 'low', { scale: 0.8 }), suitcase: b('suitcase', 1, 1, 'low'),
   'wall-broken': m('dungeon/wall_broken', 2, 1, 'solid', { tall: true }), 'wall-cracked': m('dungeon/wall_cracked', 2, 1, 'solid', { tall: true }), 'wall-window': m('dungeon/wall_archedwindow_open', 2, 1, 'solid', { tall: true }), 'wall-stub': m('dungeon/wall_half', 1, 1, 'solid', { tall: true }),
   armchair: m('furniture/armchair', 1, 1, 'low'), rug: m('furniture/rug_rectangle_A', 2, 1, 'deco', { scale: 1.3 }), 'rug-oval': m('furniture/rug_oval_A', 2, 1, 'deco', { scale: 1.4 }), lamp: m('furniture/lamp_standing', 1, 1, 'post', { scale: 1.2 }),
+  'bridge-gate': b('bridge-gate', 2, 1, 'deco', { tall: true }),
   arch: m('halloween/arch', 2, 1, 'deco', { tall: true }), bench: m('halloween/bench', 1, 1, 'low'), bones: m('halloween/bone_A', 1, 1, 'deco'), ribcage: m('halloween/ribcage', 1, 1, 'deco'), coffin: m('halloween/coffin', 1, 2, 'low', { scale: 0.85 }), 'coffin-dressed': m('halloween/coffin_decorated', 1, 2, 'low', { scale: 0.85 }),
   crypt: m('halloween/crypt', 3, 4, 'solid', { tall: true }), fence: m('halloween/fence', 2, 1, 'low'), 'fence-broken': m('halloween/fence_broken', 2, 1, 'deco'), grave: m('halloween/grave_A', 1, 1, 'low'), 'grave-broken': m('halloween/grave_A_destroyed', 1, 1, 'low'), headstone: m('halloween/gravestone', 1, 1, 'low'),
   'lantern-post': m('halloween/post_lantern', 1, 1, 'post'), lantern: m('halloween/lantern_standing', 1, 1, 'deco'), altar: b('altar', 2, 1, 'low'), 'skull-candle': m('halloween/skull_candle', 1, 1, 'deco'), 'skull-post': m('halloween/post_skull', 1, 1, 'post'),
   'dead-tree': m('halloween/tree_dead_large', 1, 1, 'post', { tall: true }), pine: m('halloween/tree_pine_orange_large', 1, 1, 'post', { tall: true }), 'pine-small': m('halloween/tree_pine_orange_medium', 1, 1, 'post', { tall: true }), 'pine-gold': m('halloween/tree_pine_yellow_large', 1, 1, 'post', { tall: true }), 'pine-gold-small': m('halloween/tree_pine_yellow_medium', 1, 1, 'post', { tall: true }),
-  sedan: m('city/car_sedan', 1, 2, 'low', { scale: CITY }), taxi: m('city/car_taxi', 1, 2, 'low', { scale: CITY }), police: m('city/car_police', 1, 2, 'low', { scale: CITY }), hatchback: m('city/car_hatchback', 1, 2, 'low', { scale: CITY }), wagon: m('city/car_stationwagon', 1, 2, 'low', { scale: CITY }),
+  sedan: car('sedan'), taxi: car('taxi'), police: car('police'), hatchback: car('hatchback'), wagon: car('stationwagon'),
   streetlight: m('city/streetlight', 1, 1, 'post', { scale: CITY }), 'traffic-light': m('city/trafficlight_A', 1, 1, 'post', { scale: CITY }), 'park-bench': m('city/bench', 1, 1, 'low', { scale: CITY }), bush: m('city/bush', 1, 1, 'low', { scale: 6 }), dumpster: m('city/dumpster', 2, 1, 'low', { scale: CITY }), hydrant: m('city/firehydrant', 1, 1, 'post', { scale: CITY }), trash: m('city/trash_A', 1, 1, 'deco', { scale: CITY }), litter: m('city/trash_B', 1, 1, 'deco', { scale: CITY }), 'cardboard-box': m('city/box_A', 1, 1, 'low', { scale: CITY }),
   'tower-b': m('city/building_E_withoutBase', 6, 4, 'solid', { scale: 6 }), 'tower-c': m('city/building_H_withoutBase', 6, 4, 'solid', { scale: 6 }),
 
@@ -34,7 +37,7 @@ export const PROPS = {
   drawers: b('drawers', 3, 1, 'solid', { tall: true }), 'night-window': b('night-window', 4, 1, 'low'),
   parcel: b('parcel', 1, 1, 'low'), payphone: b('payphone', 1, 1, 'post', { tall: true }),
   blackboard: b('blackboard', 1, 1, 'deco'), stairRail: b('stairRail', 1, 1, 'low'),
-  gallery: b('gallery', 1, 1, 'low'), pedestal: b('pedestal', 1, 1, 'low'), banquet: b('banquet', 1, 2, 'low'),
+  throne: b('throne', 1, 1, 'low'), gallery: b('gallery', 1, 1, 'low'), pedestal: b('pedestal', 1, 1, 'low'), banquet: b('banquet', 1, 2, 'low'),
   'bell-trunk': b('bell-trunk', 1, 1, 'low'),
   brazier: b('brazier', 1, 1, 'low'),
   bar: b('bar', 6, 1, 'low'), hearth: b('hearth', 2, 1, 'solid', { hazard: { name: 'the fire', dice: '2d6', type: 'fire', dc: 17, falls: 'goes into the fire' } }), pylon: b('pylon', 1, 1, 'solid', { tall: true }), 'granite-bench': b('granite-bench', 2, 1, 'low'), faregate: b('faregate', 1, 1, 'low'), train: b('train', 24, 3, 'solid'), vault: b('vault', 1, 1, 'deco'),

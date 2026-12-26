@@ -3,18 +3,18 @@ import { MATES, type Mate, type World, firstName } from './world';
 export const HEAVY = 4;
 
 /** A promise is worth one hand, even if the person who made it brings friends. */
-export function willing(w: World): { name: string; arrival?: string; mate?: Mate }[] {
+export function willing(w: World): { id: string; name: string; arrival?: string; mate?: Mate }[] {
   const friends = MATES.filter(m =>
     (w.trusts(m) || w.bond(m).heart === 'together') &&
     !(m === 'grukka' && w.has('grukka-waits')) && !(m === 'brannoch' && w.has('bridge-lied')));
   return [
-    ...friends.map(m => ({ name: firstName(m), mate: m })),
-    ...(w.has('denise-trusts') && !w.dead('denise') ? [{ name: 'Denise' }] : []),
-    ...(w.has('riders-saved') ? [{ name: 'Ray' }] : []),
-    ...(w.has('street-peace') ? [{ name: 'Hob Arden', arrival: 'Hob Arden, with Carol Whitlock hanging on to his belt' }] : []),
-    ...(w.has('alighted') ? [{ name: 'The man in the wet hat', arrival: 'An old man in a wet hat, who got off eleven years ago, and thought that he ought to come back and help' }] : []),
-    ...(w.has('radio-air') ? [{ name: 'Lou Finch', arrival: 'Lou Finch, with one hand still on the fader' }] : []),
-    ...(w.has('night-mail') ? [{ name: 'Rita Bell', arrival: 'Rita Bell, who used to do pianos' }] : []),
+    ...friends.map(m => ({ id: m, name: firstName(m), mate: m })),
+    ...(w.has('denise-trusts') && !w.dead('denise') ? [{ id: 'extra-denise', name: 'Denise' }] : []),
+    ...(w.has('riders-saved') ? [{ id: 'extra-ray', name: 'Ray' }] : []),
+    ...(w.has('street-peace') ? [{ id: 'extra-hob', name: 'Hob Arden', arrival: 'Hob Arden, with Carol Whitlock hanging on to his belt' }] : []),
+    ...(w.has('alighted') ? [{ id: 'wet-hat', name: 'The man in the wet hat', arrival: 'An old man in a wet hat, who got off eleven years ago, and thought that he ought to come back and help' }] : []),
+    ...(w.has('radio-air') ? [{ id: 'extra-lou', name: 'Lou Finch', arrival: 'Lou Finch, with one hand still on the fader' }] : []),
+    ...(w.has('night-mail') ? [{ id: 'extra-rita', name: 'Rita Bell', arrival: 'Rita Bell, who used to do pianos' }] : []),
   ];
 }
 

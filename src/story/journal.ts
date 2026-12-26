@@ -40,7 +40,7 @@ export interface Stage {
   at: Pt[] | null;
   foes: Cast[] | null;
   crowd: Bystander[] | null;
-  view?: [Pt, number | undefined];
+  view?: Parameters<Director['look']>;
 }
 interface Stagehand {
   hero(id: string | undefined): Creature;
@@ -79,7 +79,18 @@ export function journaled(d: Director, log: Entry[], hand: Stagehand): Director 
       stage = null;
       await d.scene(id, time, arrival); await write({ k: 'scene', id });
     },
-    async say(who, ...lines) { if (at < log.length) { if (log[at]!.k === 'say') at++; return; } await live(); await d.say(who, ...lines); await write({ k: 'say' }); },
+    async say(who, ...lines) {
+      if (at < log.length) {
+        if (log[at]!.k === 'say') at++;
+        const cut = stage?.view?.[2];
+        if (stage && cut) {
+          stage.view = [cut.at, cut.wide];
+          if (cut.reveal) (stage.objects ??= new Map()).set(cut.reveal, true);
+        }
+        return;
+      }
+      await live(); await d.say(who, ...lines); await write({ k: 'say' });
+    },
     async choose(who, line, choices) {
       const e = past('choose');
       if (e && choices.some((c) => c.id === e.id)) return { id: e.id, ...(e.passed === undefined ? {} : { passed: e.passed, by: hand.hero(e.by) }) };
@@ -106,7 +117,7 @@ export function journaled(d: Director, log: Entry[], hand: Stagehand): Director 
       await write({ k: 'roam', to, at: hand.spots() });
       return to;
     },
-    async look(at, wide) { if (stage) stage.view = [at, wide]; else await d.look(at, wide); },
+    async look(...view) { if (stage) stage.view = view; else await d.look(...view); },
     async meet(foes) { if (stage) stage.foes = foes; else await d.meet(foes); },
     async walk(who, through) {
       if (!stage) return d.walk(who, through);

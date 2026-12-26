@@ -4,7 +4,7 @@ import { as } from './people';
 import { firstName, type Mate, type World } from './world';
 
 export const TRUNK = { x: 3, y: 10 };
-const showTrunk = (d: Director) => d.look({ x: TRUNK.x + 0.5, y: TRUNK.y + 0.5 }, 0.55);
+const showTrunk = (d: Director) => d.look({ x: TRUNK.x + 0.25, y: TRUNK.y + 0.25 }, 0.36);
 const RENT = 15;
 const BESS = { name: 'Bess Sedge, in pencil' };
 const memories: Record<string, string> = {
@@ -58,6 +58,7 @@ async function remember(d: Director, w: World) {
   const memory = choice.id === 'lodger' ? 'She had one rule. If another person came knocking you took the small bed.'
     : choice.id === 'partner' ? 'You drew a line down the middle of the shop in chalk. It got as far as the big table. Neither of you could bear to split the table.'
     : 'The third night you used the door. She was waiting with two bowls of stew and a pane of glass for you to fit.';
+  await d.showObject('bess-note', true);
   await d.say(null, memory, 'Under the lining, a pencil. You write “Bess?” on the underside of the lid. By the time you shut it, somebody has put a thumbprint in the question mark.');
   w.did('You wrote to Bess on Bell Street. Check the trunk next time you camp.');
 }
@@ -87,6 +88,7 @@ async function rent(d: Director, w: World) {
 
 async function keys(d: Director, w: World) {
   const bare = w.has('bell-table');
+  await d.showObject('spare-key', true);
   await d.say(null, 'The brass key has split lengthwise down the middle. Both halves have teeth.');
   const c = await d.choose(BESS, bare ? 'We’ve got a new front door. Red. I’ve got two keys here. Which one shall I make copies of?' : 'I’ve been thinking about the empty rooms next door. I can cut a dozen keys out of that bit of brass. Who gets them?', [
     { id: 'front', text: 'Anyone who needs a bed. Leave the porch light on.', why: BOONS['front-key']!.text },
@@ -103,6 +105,7 @@ async function keys(d: Director, w: World) {
 /** A missed second night can be caught up at the last camp. */
 export async function trunk(d: Director, w: World, night: number) {
   await showTrunk(d);
+  if (origin(w)) await d.showObject('bess-note', true);
   await d.lid(TRUNK, true);
   if (!origin(w)) await remember(d, w);
   else {

@@ -80,13 +80,20 @@ export async function read(seed: number, o: { letter?: Parameters<typeof newTale
       },
       showObject: async item => {
         if ((item === 'supper-pot' || item === 'bread-pan') && scene !== 'siding') wrong('no cooking pot here');
-        if (item === 'pool-boat' && scene !== 'mall') wrong('no pool here');
+        if ((item === 'pool-boat' || item === 'ghost-tower' || item === 'toll-door') && scene !== 'mall') wrong('no pool here');
         if ((item === 'lost-collar' || item === 'paper-boat') && scene !== 'metro') wrong('no platform bench here');
+        if ((item === 'creek-crossing' || item === 'vreka-tree' || item === 'river-stone') && scene !== 'creek') wrong('not at Rock Creek');
+        if ((item === 'portcullis' || item === 'caught-scarf' || item === 'bridge-torches') && scene !== 'bridge') wrong('not on the bridge');
+        if ((item === 'dropped-permit' || item === 'lowered-bows') && scene !== 'georgetown') wrong('not on M Street');
         if (item === 'maren-shield' && scene !== 'tavern') wrong('no chair here');
+        if (item === 'dreg-phone' && scene !== 'ruin') wrong('no Dreg here');
         if (item === 'taxi-radio' && scene !== 'siding') wrong('no taxi here');
+        if ((item === 'siding-platform' || item === 'camp-cups' || item === 'bess-note' || item === 'spare-key') && scene !== 'siding') wrong('no camp here');
         if (item === 'on-air' && scene !== 'studio') wrong('no studio here');
         if (item === 'little-crown' && scene !== 'tavern' && scene !== 'hall') wrong('no crown here');
-        if ((item === 'train-cars' || item === 'train-doors' || item === 'crowded-windows') && scene !== 'metro') wrong('no train here');
+        if ((item === 'fanfare' || item === 'guarded-bow' || item === 'curtain-call') && scene !== 'hall') wrong('no coronation here');
+        if (['play-lute', 'hold-doors', 'car-power', 'take-seat', 'all-seated', 'ten-minutes', 'operator', 'dean-cap'].includes(item) && scene !== 'carriage') wrong('not on the last car');
+        if (['pocket-watch', 'train-cars', 'train-doors', 'rescue-door', 'trapped-riders', 'platform-alert', 'crowded-windows'].includes(item) && scene !== 'metro') wrong('no train here');
         if (item === 'unclaimed-minute' && scene !== 'window') wrong('no watch here');
       },
       lid: async at => {

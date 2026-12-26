@@ -317,7 +317,9 @@ export class Hud {
       top: !strip ? top.bottom - 20 : side || this.logBox.classList.contains('open') || !log.height ? party.bottom : log.bottom,
       left: strip ? 0 : party.right, right: side ? innerWidth - bar.left : 0,
       log: strip || !log.height ? undefined : log,
-      bottom: side ? 0 : Math.max(covered, innerHeight - bar.top + (strip && this.touch ? NOTE_ROOM : 0)),
+      // A landscape phone puts the action description above the log. Leave
+      // room for it before selection so adjacent targets stay under the finger.
+      bottom: side ? (this.touch ? NOTE_ROOM : 0) : Math.max(covered, innerHeight - bar.top + (strip && this.touch ? NOTE_ROOM : 0)),
       covered,
       sill: Math.max(0, ...notes.map((r) => innerHeight - r.top)),
     });
@@ -400,7 +402,7 @@ export class Hud {
     if (this.card.dataset.id === 'train') this.shut();
     if (selected) { this.card.hidden = true; this.expandLog(false); }
     this.bar.style.minHeight = '';
-    if (!controls) { this.bar.style.minHeight = this.tall = `${this.bar.offsetHeight}px`; this.bar.replaceChildren(h('p', { class: 'waiting' }, c.name)); return; }
+    if (!controls) { this.bar.style.minHeight = this.tall = `${this.bar.offsetHeight}px`; this.bar.replaceChildren(h('p', { class: 'waiting performing' }, c.name)); return; }
     this.waysOut = () => trackMoves(this.e!, c, list).map(move => h('button', {
       class: 'track-plan', onclick: () => controls.previewTrack(move),
     }, `Preview ${move.action.name} · ${move.who.name}`));

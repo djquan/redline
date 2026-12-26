@@ -52,7 +52,7 @@ export const SCENES: Record<string, Scene> = {
       '....................',
     ],
     props: [
-      at('bar', 5, 2), at('kegs', 5, 0), at('barrel-stack', 8, 0), at('keg', 10, 0), at('shelves', 12, 0), at('hearth', 0, 5, 1), at('table-long', 5, 6), at('table-long', 9, 5), at('table-long', 9, 9), at('table', 13, 9), at('table', 5, 11), at('table-bare', 16, 9, 1),
+      at('bar', 5, 2), at('kegs', 5, 0), at('barrel-stack', 8, 0), at('keg', 10, 0), at('shelves', 12, 0), at('hearth', 0, 5, 1), at('table-long', 5, 6), at('table-bare', 9, 5), at('table-bare', 9, 9), at('table', 13, 9), at('table', 5, 11), at('table-bare', 16, 9, 1),
       at('stool', 6, 3), at('stool', 8, 3), at('stool', 10, 3), at('chair', 4, 6, 1), at('chair', 6, 7, 3), at('chair', 8, 5, 1), at('chair', 10, 10, 3), at('chair', 12, 9, 1), at('barrel', 19, 0), at('barrel', 18, 0), at('crates', 19, 12), at('barrel', 0, 13), at('rug', 2, 7), at('box', 19, 13), at('stool', 7, 11),
     ],
     lamps: [lamp(1, 5.5, '#ff8a3c', 1.4, 1.6), lamp(8, 2, '#ffc27a', 3.4), lamp(9.5, 7.5, '#ffb866', 3.6), lamp(15, 6, '#ffb866', 3.6), lamp(4, 11, '#ffb866', 3.4)],
@@ -180,7 +180,7 @@ export const SCENES: Record<string, Scene> = {
       at('obelisk', 8, 0), at('bush', 6, 1), at('pine-gold-small', 4, 1), at('trash', 6, 11), at('dumpster', 15, 12), at('cardboard-box', 10, 16), at('wall-stub', 14, 10), at('rubble', 8, 14),
     ],
     lamps: [lamp(3.5, 3.5, '#ffd9a0', 4.4), lamp(12.5, 3.5, '#ffd9a0', 4.4), lamp(20.5, 3.5, '#ffd9a0', 4.4), lamp(9.5, 9.5, '#ffd9a0', 4.4), lamp(18.5, 9.5, '#ffd9a0', 4.4)],
-    backdrop: [at('ghost-tower', 12, -5), at('memorial', -11, 1, 1), at('pine-gold', 0, -3), at('pine-gold', 4, -4), at('pine-gold', 17, -4), at('pine-gold', 22, -3), at('pine-gold', -3, 13)],
+    backdrop: [at('ghost-tower', 12, -5), at('memorial', -11, 1, 3), at('pine-gold', 0, -3), at('pine-gold', 4, -4), at('pine-gold', 17, -4), at('pine-gold', 22, -3), at('pine-gold', -3, 13)],
   },
 
   georgetown: {
@@ -271,7 +271,10 @@ export const SCENES: Record<string, Scene> = {
       at('dead-tree', 0, 6), at('pine', 5, 1), at('pine-small', 9, 1), at('dead-tree', 14, 1), at('pine', 21, 3), at('crates', 13, 11), at('lantern-post', 6, 12), at('rubble', 21, 8),
     ],
     drop: { name: 'the gap', dice: '3d6', type: 'force', dc: 17, falls: 'falls off the edge of the platform, and back onto it' },
-    lamps: [lamp(9.5, 7.5, '#ff8a3c', 2.1, 1.7), lamp(18.5, 6.5, '#ffd24a', 2.8, 0.85), lamp(16.5, 3.5, '#ffd9a0', 4.4), lamp(6.5, 12.5, '#ffb866', 2.2)],
+    lamps: [lamp(9.5, 7.5, '#ff9e51', 1.36, 1.24), lamp(18.5, 6.5, '#ffdc88', 3.8, 0.7), lamp(16.5, 3.5, '#ffd9a0', 4.4), lamp(6.5, 12.5, '#ffb866', 2.2)],
+    backdrop: [at('pine-gold', -2, 2), at('pine-small', -3, 6), at('pine-gold-small', -2, 9), at('pine', -3, 12),
+      at('pine', 0, -3), at('pine-gold-small', 3, -2), at('pine', 7, -3), at('pine-gold', 12, -3),
+      at('pine-small', 15, -2), at('pine-gold-small', 19, -2), at('pine', 23, -3)],
   },
 
   glass: {
@@ -330,7 +333,7 @@ export const SCENES: Record<string, Scene> = {
       'xxxxxxxxxxxxxxxxxxxxxxxxxx', 'xxxxxxxxxxxxxxxxxxxxxxxxxx', 'xxxxxxxxxxxxxxxxxxxxxxxxxx',
     ],
     props: [
-      at('wall-cracked', 1, 3, 1), at('wall-broken', 1, 8, 1), at('arch', 1, 6, 1), at('lantern-post', 3, 3), at('lantern-post', 3, 9), at('barrier', 9, 3), at('barrier', 11, 9), at('crates', 10, 6), at('barrel', 12, 4), at('barrel', 13, 7), at('lantern-post', 17, 3), at('lantern-post', 17, 9), at('rubble', 20, 4), at('box', 22, 8), at('coins', 11, 7), at('chair', 8, 8, 1),
+      at('wall-cracked', 1, 3, 1), at('wall-broken', 1, 8, 1), at('bridge-gate', 1, 6, 1), at('lantern-post', 3, 3), at('lantern-post', 3, 9), at('barrier', 9, 3), at('barrier', 11, 9), at('crates', 10, 6), at('barrel', 12, 4), at('barrel', 13, 7), at('lantern-post', 17, 3), at('lantern-post', 17, 9), at('rubble', 20, 4), at('box', 22, 8), at('coins', 11, 7), at('chair', 8, 8, 1),
     ],
     drop: { name: 'the river', dice: '2d6', type: 'cold', dc: 17, falls: 'goes over the side, and climbs out of the river a good while later' },
     lamps: [lamp(3.5, 3.5, '#ffb866', 2.6, 1.3), lamp(3.5, 9.5, '#ffb866', 2.6, 1.3), lamp(17.5, 3.5, '#ffb866', 2.6), lamp(17.5, 9.5, '#ffb866', 2.6), lamp(10.5, 6.5, '#ffb866', 3.4, 0.9), lamp(24, 6.5, '#ff5a2c', 2.4, 2)],
@@ -345,10 +348,10 @@ export const SCENES: Record<string, Scene> = {
       '......................', '......................', '......................', '......................', '......................', '......................', '......................',
     ],
     props: [
-      at('armchair', 10, 1), at('pedestal', 12, 1), at('gallery', 8, 1), at('candles', 9, 2), at('candles', 12, 2), at('pillar-carved', 5, 3), at('pillar-carved', 16, 3), at('pillar-carved', 5, 7), at('pillar-carved', 16, 9), at('table-long', 7, 5), at('table-long', 7, 8), at('banquet', 12, 5), at('table-long', 12, 9), at('chair', 6, 5, 1), at('chair', 8, 9, 3), at('chair', 13, 6, 3),
-      at('stool', 11, 9), at('kegs', 1, 1), at('barrel-stack', 3, 1), at('shelves', 19, 0), at('table', 19, 6), at('chair', 18, 6, 1), at('table', 2, 6), at('rug', 10, 12), at('box', 20, 13), at('crates', 0, 13),
+      at('throne', 10, 1), at('pedestal', 12, 1), at('gallery', 8, 1), at('candles', 9, 2), at('candles', 12, 2), at('pillar-carved', 5, 3), at('pillar-carved', 16, 3), at('pillar-carved', 5, 7), at('pillar-carved', 16, 9), at('table-long', 7, 5), at('table-long', 7, 8), at('banquet', 12, 5), at('table-long', 12, 9), at('chair', 6, 5, 1), at('chair', 8, 9, 3), at('chair', 13, 6, 3),
+      at('stool', 11, 9), at('kegs', 1, 1), at('barrel-stack', 3, 1), at('shelves', 19, 0), at('table', 19, 6), at('chair', 18, 6, 1), at('table', 2, 6), at('box', 20, 13), at('crates', 0, 13),
     ],
-    lamps: [lamp(10.5, 2, '#ffd27a', 3.6, 1.8), lamp(7.5, 6.5, '#ffb866', 3.2), lamp(12.5, 7, '#ffb866', 3.2), lamp(3, 10, '#ffb866', 3.2), lamp(18, 11, '#ffb866', 3.2)],
+    lamps: [lamp(10.9, 2.5, '#ffd27a', 4.7, 1.18), lamp(7.5, 6.5, '#ffb866', 3.2), lamp(12.5, 7, '#ffb866', 3.2), lamp(3, 10, '#ffb866', 3.2), lamp(18, 11, '#ffb866', 3.2)],
   },
 
   creek: {
@@ -361,10 +364,10 @@ export const SCENES: Record<string, Scene> = {
       '........................', '..""....................', '........................', '==......................', '=====...........======..', '..=====================.', '.....==================='
     ],
     props: [
-      at('pine', 2, 2), at('pine-gold', 5, 0), at('dead-tree', 16, 1), at('pine', 20, 4), at('pine-small', 14, 0), at('pine-gold', 0, 5), at('dead-tree', 23, 1), at('rubble', 13, 5), at('bones', 10, 1), at('skull-post', 18, 5), at('pine-small', 6, 5),
+      at('pine', 2, 2), at('pine-gold', 5, 0), at('dead-tree', 16, 1), at('pine', 20, 4), at('pine-small', 14, 0), at('pine-gold', 0, 5), at('dead-tree', 23, 1), at('rubble', 13, 5), at('bones', 10, 1), at('dead-tree', 18, 5), at('pine-small', 6, 5),
       at('park-bench', 6, 12), at('streetlight', 5, 11), at('trash', 7, 13), at('streetlight', 18, 12), at('pine-gold', 21, 10), at('pine-small', 1, 9), at('bush', 15, 11), at('bush', 11, 10), at('hydrant', 20, 12),
     ],
-    lamps: [lamp(5.5, 11.5, '#ffd9a0', 4.4), lamp(18.5, 12.5, '#ffd9a0', 4.4), lamp(10, 2, '#7fb4ff', 3, 0.9)],
+    lamps: [lamp(5.5, 11.5, '#ffd9a0', 4.4), lamp(18.5, 12.5, '#ffd9a0', 4.4), lamp(10, 2, '#7fb4ff', 3, 0.9), lamp(8.2, 6.39, '#d2efff', 3.3, 0.74)],
     backdrop: [at('pine', -3, 2), at('pine-gold', -4, 6), at('pine', 3, -3), at('pine', 9, -4), at('pine-gold', 14, -3), at('pine', 20, -4), at('pine-small', 25, 4), at('pine-gold', -3, 12)],
   },
 

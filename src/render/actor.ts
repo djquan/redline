@@ -1,8 +1,15 @@
 import * as THREE from 'three';
 import type { Attack, Creature } from '../rules/creature';
 import type { Look } from '../rules/look';
+import type { Bystander } from '../story/director';
 import { loadBody, loadClips, release } from './assets';
 import { type Beast, type Mood, buildBeast } from './beasts';
+import { captainsHarness, pipPockets, scholarsHat, smithsBeard, trackersMantle, travellingLute } from './companions';
+import { redScarf } from './bridge';
+import { borrowedCoat, heraldTrumpet } from './coronation';
+import { winterWraps } from './creek';
+import { academicStole, apron, driverJacket, mailCap, oilskin, postCoat, radioVest, rainHat } from './wardrobe';
+import { pocketWatch, stationCoat } from './uniform';
 import { buildGear } from './gear';
 
 export interface Wardrobe { main?: string; off?: string; shield?: string }
@@ -17,6 +24,7 @@ const isBeast = (l: Look) => ['wolf', 'rat', 'ooze', 'imp'].includes(l.body);
 
 function feature(kind: Look['features'][number], look: Look): THREE.Object3D {
   const g = new THREE.Group();
+  if (kind === 'cap') g.name = 'operator-cap';
   const skin = new THREE.MeshStandardMaterial({ color: look.skin, roughness: 0.8 }), hair = new THREE.MeshStandardMaterial({ color: look.hair, roughness: 0.95 }), ivory = new THREE.MeshStandardMaterial({ color: '#efe6cf', roughness: 0.6 });
   const put = (geometry: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0, s: [number, number, number] = [1, 1, 1]) => { const mesh = new THREE.Mesh(geometry, m); mesh.position.set(x, y, z); mesh.rotation.set(rx, ry, rz); mesh.scale.set(...s); mesh.castShadow = true; g.add(mesh); };
   for (const s of [-1, 1]) {
@@ -24,6 +32,14 @@ function feature(kind: Look['features'][number], look: Look): THREE.Object3D {
     if (kind === 'goblin-ears') put(new THREE.ConeGeometry(0.17, 0.85, 5), skin, s * 0.75, 0.45, 0, -0.15, 0, -s * 1.4, [1, 1, 0.4]);
     if (kind === 'tusks') put(new THREE.ConeGeometry(0.055, 0.24, 5), ivory, s * 0.17, 0.2, 0.47, 0.15, 0, -s * 0.12);
     if (kind === 'horns') put(new THREE.ConeGeometry(0.09, 0.5, 6), ivory, s * 0.32, 0.95, 0.05, 0, 0, -s * 0.5);
+  }
+  if (kind === 'glasses') {
+    const frame = new THREE.MeshStandardMaterial({ color: '#603836', roughness: 0.38 });
+    for (const side of [-1, 1]) {
+      put(new THREE.TorusGeometry(0.134, 0.021, 5, 14), frame, side * 0.207, 0.398, 0.502, 0, side * 0.22);
+      put(new THREE.BoxGeometry(0.031, 0.038, 0.42), frame, side * 0.425, 0.42, 0.28, 0, -side * 0.46);
+    }
+    put(new THREE.BoxGeometry(0.15, 0.034, 0.04), frame, 0, 0.43, 0.536);
   }
   if (kind === 'beard') { put(new THREE.SphereGeometry(0.34, 10, 8), hair, 0, 0.1, 0.33, 0, 0, 0, [1, 1, 0.55]); put(new THREE.ConeGeometry(0.27, 0.62, 8), hair, 0, -0.24, 0.36, Math.PI - 0.12); }
   if (kind === 'tie') { const silk = new THREE.MeshStandardMaterial({ color: look.accent }); put(new THREE.BoxGeometry(0.13, 0.5, 0.04), silk, 0, 0.1, 0.36); put(new THREE.BoxGeometry(0.16, 0.12, 0.06), silk, 0, 0.36, 0.33); }
@@ -50,11 +66,17 @@ export class Actor {
   private held: Wardrobe = {};
   private heading = 0;
   private fallen = false;
+  private seated?: THREE.Group;
+  private watch?: THREE.Group;
+  private strumming?: THREE.Object3D;
+  private strumTime = 0;
+  private lunge?: { stride: THREE.Vector3; hit: number; end: number };
   private restAt = Infinity;
 
   private constructor(readonly look: Look, readonly large: boolean) {
     // Stable idle phase for this appearance, independent of loading order.
     this.time = [...JSON.stringify(look)].reduce((n, ch) => (n * 31 + ch.charCodeAt(0)) % 1000, 0) / 100;
+    this.spin.name = 'actor-body';
     this.root.add(this.spin);
     this.spin.scale.setScalar(look.scale);
     this.height = (look.body === 'rat' ? 0.9 : look.body === 'wolf' || look.body === 'ooze' ? 1.5 : 2.25) * look.scale;
@@ -72,12 +94,31 @@ export class Actor {
     body.traverse((o) => {
       const inHand = o.parent && /^handslot/.test(o.parent.name);
       if (inHand) o.visible = false;
-      if (/_(Helmet|Hat)$/.test(o.name)) o.visible = look.headgear;
+      if (/_(Helmet|Hat)$/.test(o.name)) o.visible = look.headgear && !look.features.includes('scholar-hat');
       if (/_(Cape|Cloak)$/.test(o.name)) o.visible = look.cape;
     });
     a.hands = { ...(bones.get('handslotr') ? { r: bones.get('handslotr')! } : {}), ...(bones.get('handslotl') ? { l: bones.get('handslotl')! } : {}) };
     const head = bones.get('head'), chest = bones.get('chest');
-    for (const f of look.features) (f === 'tie' || f === 'satchel' ? chest : head)?.add(feature(f, look));
+    for (const f of look.features) {
+      if (f === 'harness') chest?.add(captainsHarness());
+      else if (f === 'pockets') chest?.add(pipPockets());
+      else if (f === 'braids') head?.add(smithsBeard());
+      else if (f === 'scholar-hat') { if (look.headgear) head?.add(scholarsHat(look)); }
+      else if (f === 'mantle') chest?.add(trackersMantle());
+      else if (f === 'lute') chest?.add(travellingLute());
+      else if (f === 'winter-wraps') winterWraps(bones);
+      else if (f === 'red-scarf') chest?.add(redScarf());
+      else if (f === 'station-coat') stationCoat(bones, look);
+      else if (f === 'radio-vest') chest?.add(radioVest());
+      else if (f === 'post-coat') chest?.add(postCoat());
+      else if (f === 'mail-cap') head?.add(mailCap(look.cloth));
+      else if (f === 'driver-jacket') chest?.add(driverJacket());
+      else if (f === 'kettle-apron') chest?.add(apron());
+      else if (f === 'academy-stole') chest?.add(academicStole());
+      else if (f === 'wet-hat') head?.add(rainHat());
+      else if (f === 'oilskin' || f === 'inked-oilskin') chest?.add(oilskin(f === 'inked-oilskin'));
+      else (f === 'tie' || f === 'satchel' ? chest : head)?.add(feature(f, look));
+    }
     await a.equip(gear);
     a.rest();
     return a;
@@ -97,24 +138,51 @@ export class Actor {
     if (!this.fallen) this.rest();
   }
 
-  tick(dt: number) {
+  tick(dt: number, reduced = false, realSeconds = dt) {
     this.time += dt;
     if (this.time > this.restAt && !this.fallen) this.rest();
     this.mixer?.update(dt);
-    this.beast?.tick(this.time, this.mood, this.time - this.moodAt);
+    if (this.lunge) {
+      const { stride, hit, end } = this.lunge;
+      const age = this.time - this.moodAt;
+      if (reduced || age >= end) {
+        this.spin.position.setScalar(0);
+        this.lunge = undefined;
+      } else {
+        const t = age < hit ? age / hit : (end - age) / (end - hit);
+        const step = t * t * (3 - 2 * t);
+        this.spin.position.copy(stride).multiplyScalar(step);
+        this.spin.position.y = 0.085 * Math.sin(Math.PI * step);
+      }
+    }
+    if (this.strumming) {
+      this.strumTime += realSeconds;
+      this.strumming.rotation.x = 0.79 + (reduced ? 0 : 0.259 * Math.sin(7 * this.strumTime));
+    }
+    if (this.watch?.visible && this.hands.r) {
+      this.hands.r.getWorldPosition(this.watch.position);
+      this.spin.worldToLocal(this.watch.position);
+      this.watch.position.y += 0.105;
+    }
+    this.beast?.tick(reduced && this.mood === 'idle' ? 0.69 : this.time, this.mood, this.time - this.moodAt);
     let turn = this.heading - this.spin.rotation.y;
     turn = Math.atan2(Math.sin(turn), Math.cos(turn));
     this.spin.rotation.y += turn * Math.min(1, dt * 12);
   }
 
   face(x: number, z: number, now = false) {
+    if (this.seated) return;
     const dx = x - this.root.position.x, dz = z - this.root.position.z;
     if (Math.abs(dx) + Math.abs(dz) < 0.01) return;
     this.heading = Math.atan2(dx, dz);
     if (now) this.spin.rotation.y = this.heading;
   }
 
-  private setMood(m: Mood) { this.mood = m; this.moodAt = this.time; }
+  private setMood(m: Mood) {
+    this.mood = m;
+    this.moodAt = this.time;
+    if (this.lunge) { this.lunge = undefined; this.spin.position.setScalar(0); }
+  }
 
   /** Starts a clip and returns its length in seconds. One-shot clips fall back to idle when they finish. */
   private start(name: string, once: boolean, fade = 0.15, speed = 1): number {
@@ -134,18 +202,174 @@ export class Actor {
   rest() { this.fallen = false; this.setMood('idle'); this.start(this.low ? 'Lie_Idle' : TWO_HANDED.includes(this.held.main ?? '') ? '2H_Melee_Idle' : 'Idle', false, 0.2); }
   /** Knocked down but not out. They stay there between clips until they stand. */
   lie(low: boolean) { if (this.low === low || this.beast) return; this.low = low; if (this.restAt === Infinity && !this.fallen) this.rest(); }
+  /** Keep the breathing and weight shifts of a shared animation. Only
+   * override the joints involved in this actor's gesture on a private clip. */
+  private pose(base: string, joints: Record<string, THREE.Euler>) {
+    const clip = this.clips?.get(base)?.clone();
+    if (!clip || !this.mixer) return;
+    for (const track of clip.tracks) {
+      const rotation = joints[track.name];
+      if (!rotation) continue;
+      const q = new THREE.Quaternion().setFromEuler(rotation);
+      for (let i = 0; i < track.values.length; i += 4) q.toArray(track.values, i);
+    }
+    this.current?.stop();
+    this.current = this.mixer.clipAction(clip).play();
+  }
+  gesture(action: NonNullable<Bystander['gesture']> | 'bow' | 'reach') {
+    if (action === 'halt') {
+      this.pose('Idle', {
+        'upperarmr.quaternion': new THREE.Euler(0.12, 0, 1.34),
+        'lowerarmr.quaternion': new THREE.Euler(0.08, 0, -0.85),
+      });
+      return;
+    }
+    if (action === 'bow') {
+      this.pose('Idle', {
+        'spine.quaternion': new THREE.Euler(0.55, 0, 0),
+        'head.quaternion': new THREE.Euler(0.26, 0, 0),
+      });
+      return;
+    }
+    if (action === 'reach') {
+      this.pose('Idle', {
+        'upperarmr.quaternion': new THREE.Euler(0.84, 0, -0.25),
+        'upperarml.quaternion': new THREE.Euler(0.84, 0, 0.25),
+      });
+      return;
+    }
+    if (action === 'sing') {
+      borrowedCoat(this.spin);
+      this.pose('Idle', {
+        'head.quaternion': new THREE.Euler(-0.26, 0, 0),
+        'upperarmr.quaternion': new THREE.Euler(0.37, 0, 1.37),
+        'upperarml.quaternion': new THREE.Euler(0.53, 0, -1.09),
+        'lowerarmr.quaternion': new THREE.Euler(0.24, 0, -0.49),
+        'lowerarml.quaternion': new THREE.Euler(0.34, 0, 0.28),
+      });
+      return;
+    }
+    const playing = action === 'trumpet';
+    if (playing) this.spin.getObjectByName('head')?.add(heraldTrumpet());
+    this.pose('Idle', {
+      'upperarmr.quaternion': new THREE.Euler(playing ? 1.28 : 1.77, 0, 0.23),
+      'upperarml.quaternion': new THREE.Euler(playing ? 1.28 : 1.77, 0, -0.23),
+      'lowerarmr.quaternion': new THREE.Euler(playing ? -0.57 : -1.31, 0, -0.97),
+      'lowerarml.quaternion': new THREE.Euler(playing ? -0.57 : -1.31, 0, 0.97),
+    });
+  }
+  playLute(playing: boolean) {
+    const instrument = this.spin.getObjectByName('travelling-lute');
+    if (!instrument) return;
+    for (const hand of [this.hands.r, this.hands.l]) {
+      for (const item of hand?.children ?? []) if (item.userData.gear) item.visible = !playing;
+    }
+    if (!playing) {
+      this.strumming = undefined;
+      instrument.position.set(-0.222, -0.281, -0.599);
+      instrument.rotation.set(0, 0, -0.786);
+      this.rest();
+      return;
+    }
+    instrument.position.set(-0.26, -0.106, 0.549);
+    instrument.rotation.set(0, Math.PI, 1.27);
+    this.strumming = this.spin.getObjectByName('upperarmr');
+    this.pose('Idle', {
+      'head.quaternion': new THREE.Euler(0.18, 0.22, 0.073),
+      'upperarmr.quaternion': new THREE.Euler(0.79, 0, 0.18),
+      'lowerarmr.quaternion': new THREE.Euler(0.14, 0, -0.85),
+      'upperarml.quaternion': new THREE.Euler(1.2, 0, -0.4),
+      'lowerarml.quaternion': new THREE.Euler(-0.15, 0, 0.13),
+    });
+  }
+
+  checkTime(checking: boolean) {
+    if (checking) {
+      this.watch = pocketWatch();
+      this.spin.add(this.watch);
+      this.pose('Idle', {
+        'head.quaternion': new THREE.Euler(0.14, -0.15, 0),
+        'upperarmr.quaternion': new THREE.Euler(1.24, 0, 0.35),
+        'lowerarmr.quaternion': new THREE.Euler(0.18, 0, -0.24),
+      });
+    } else if (this.watch) {
+      this.watch.visible = false;
+      this.rest();
+    }
+    for (const prop of this.hands.r?.children ?? []) if (prop.userData.gear) prop.visible = !checking;
+  }
+  lowerTrumpet() {
+    const horn = this.spin.getObjectByName('herald-trumpet');
+    if (!horn) return;
+    this.rest();
+    this.hands.r?.add(horn);
+    horn.position.set(0, -0.27, 0);
+    horn.rotation.set(-Math.PI / 2, 0, 0);
+    horn.name = 'lowered-trumpet';
+  }
+  sit(seat: THREE.Group, exhausted = false) {
+    this.seated = seat;
+    this.spin.add(seat);
+    if (exhausted) {
+      this.pose('Sit_Chair_Idle', {
+        'head.quaternion': new THREE.Euler(0.43, 0, 0),
+        'upperarmr.quaternion': new THREE.Euler(1.78, 0, 0.18),
+        'upperarml.quaternion': new THREE.Euler(1.78, 0, -0.18),
+        'lowerarmr.quaternion': new THREE.Euler(-1.5, 0, -0.29),
+        'lowerarml.quaternion': new THREE.Euler(-1.5, 0, 0.29),
+      });
+    } else if (this.look.features.includes('winter-wraps')) {
+      this.pose('Sit_Chair_Idle', { 'lowerlegl.quaternion': new THREE.Euler(0, 0, 0) });
+      for (const hand of [this.hands.l, this.hands.r]) {
+        const blade = hand?.children.find(c => c.userData.gear);
+        if (blade) blade.rotation.z = hand === this.hands.l ? -0.92 : 0.92;
+      }
+    } else this.start('Sit_Chair_Idle', false, 0);
+  }
+  rise() {
+    if (!this.seated) return;
+    this.seated.removeFromParent();
+    release(this.seated);
+    this.seated = undefined;
+    this.rest();
+  }
   walk() { this.setMood('walk'); this.start('Running_A', false, 0.12, 1.15); }
+  step() {
+    this.setMood('walk');
+    const duration = this.clips?.get('Walking_A')?.duration ?? 0.56;
+    this.start('Walking_A', true, 0.055, duration / 0.28);
+    this.restAt = this.time + 0.28;
+  }
   guard() { this.start('Blocking', false, 0.15); }
 
-  /** Seconds until the blow lands, and until the clip ends. */
-  swing(a: Attack): { hit: number; end: number } {
+  grip(hand: 'main' | 'off') { return hand === 'off' ? this.hands.l : this.hands.r; }
+  carries(model: string) { return this.held.main === model; }
+
+  /** The contact frame differs by clip. Keep the targeting ring and collision
+   * proxy on the tile while the model steps into a diagonal or reaching blow. */
+  swing(a: Attack, target: THREE.Vector3): { hit: number; end: number } {
     this.setMood('attack');
-    if (this.beast) return { hit: 0.2, end: 0.45 };
+    if (this.beast) {
+      this.restAt = this.time + 0.45;
+      return { hit: 0.2, end: 0.45 };
+    }
     const model = a.model ?? '';
-    const clip = a.traits.includes('bomb') || (a.range && a.melee === false && a.traits.some((t) => t.startsWith('thrown'))) ? 'Throw' : a.range ? '2H_Ranged_Shoot' : a.hand === 'body' || !this.held.main ? 'Unarmed_Melee_Attack_Punch_A'
-      : TWO_HANDED.includes(model) ? '2H_Melee_Attack_Chop' : a.hand === 'off' ? 'Dualwield_Melee_Attack_Slice' : STABBERS.includes(model) ? '1H_Melee_Attack_Stab' : '1H_Melee_Attack_Slice_Diagonal';
-    const end = this.start(clip, true, 0.1, 1.35);
-    return { hit: end * 0.45, end };
+    const thrown = a.traits.includes('bomb') || (a.range && a.traits.some(t => t.startsWith('thrown')));
+    const [clip, contact] = thrown ? ['Throw', 0.54] as const
+      : a.range ? ['2H_Ranged_Shoot', 0.45] as const
+      : a.hand === 'body' || !this.held.main ? ['Unarmed_Melee_Attack_Punch_A', 0.45] as const
+      : TWO_HANDED.includes(model) ? ['2H_Melee_Attack_Chop', 0.5] as const
+      : a.hand === 'off' ? ['Dualwield_Melee_Attack_Slice', 0.54] as const
+      : STABBERS.includes(model) ? ['1H_Melee_Attack_Stab', 0.32] as const
+      : ['1H_Melee_Attack_Slice_Diagonal', 0.4] as const;
+    const end = this.start(clip, true, 0.1, 1.35), hit = end * contact;
+    if (!a.range && !this.low && !this.fallen) {
+      const stride = target.clone().sub(this.root.position).setY(0);
+      const reach = (a.hand === 'body' ? 1.21 : a.reach > 5 ? 2.55 : 1.8) * this.look.scale;
+      stride.setLength(THREE.MathUtils.clamp(stride.length() - reach, 0.12, a.reach > 5 ? 1.55 : 1.05));
+      this.lunge = { stride, hit, end: hit + (end - hit) * 0.77 };
+    }
+    return { hit, end };
   }
   cast(big: boolean): { hit: number; end: number } { this.setMood('attack'); const end = this.start(big ? 'Spellcast_Raise' : 'Spellcast_Shoot', true, 0.15, 1.3); return { hit: end * 0.5, end }; }
   once(clip: 'Hit_A' | 'Dodge_Backward' | 'Block_Hit' | 'Interact' | 'Use_Item' | 'Cheer' | 'Throw'): number { if (this.fallen) return 0; this.setMood(clip === 'Hit_A' ? 'hurt' : 'idle'); return this.start(clip, true, 0.08, clip === 'Cheer' ? 1 : 1.4); }

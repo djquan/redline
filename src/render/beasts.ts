@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { batchSolids } from './solids';
 import type { Look } from '../rules/look';
 
 export type Mood = 'idle' | 'walk' | 'attack' | 'hurt' | 'dead';
@@ -22,35 +23,109 @@ export function redCollar() {
   return loop;
 }
 
-function quadruped(tint: string, k: { len: number; high: number; tail: number; snout: number }, features: Look['features'] = []): Beast {
+function quadruped(tint: string, features: Look['features'], rat = false): Beast {
   const dog = features.includes('floppy-ears');
-  const root = new THREE.Group(), body = new THREE.Group(), fur = mat(tint), dark = mat(darker(tint, 0.55)), eye = new THREE.MeshBasicMaterial({ color: dog ? '#27191a' : '#ffd76a' });
+  const root = new THREE.Group(), body = new THREE.Group(), head = new THREE.Group(), tail = new THREE.Group();
+  const fur = mat(tint), shadow = mat(darker(tint, 0.55)), nose = mat('#261d22');
+  const bib = mat(dog ? '#ffe3ae' : rat ? '#c7a997' : '#c5c4bc'), pink = mat('#cb7878');
+  const palette = [fur, shadow, nose, bib, pink];
+  const eye = dog ? nose : new THREE.MeshBasicMaterial({ color: rat ? '#ff916a' : '#ffd76a' });
+  const height = rat ? 0.38 : 0.83, half = rat ? 0.32 : 0.55;
+  function oval(parent: THREE.Group, color: THREE.Material, x: number, y: number, z: number, w: number, h: number, d: number) {
+    return add(parent, new THREE.SphereGeometry(1, 9, 6), color, x, y, z).scale.set(w, h, d);
+  }
   root.add(body);
-  add(body, new THREE.CapsuleGeometry(0.34, k.len, 4, 8), fur, 0, k.high, 0, Math.PI / 2);
-  add(body, new THREE.SphereGeometry(0.42, 8, 6), fur, 0, k.high + 0.06, k.len * 0.45);
-  const head = new THREE.Group(); head.position.set(0, k.high + 0.32, k.len * 0.75 + 0.22); body.add(head);
-  add(head, new THREE.SphereGeometry(0.29, 8, 6), fur, 0, 0, 0); add(head, new THREE.ConeGeometry(0.15, k.snout, 6), dark, 0, -0.06, 0.2 + k.snout / 2, Math.PI / 2);
-  for (const s of [-1, 1]) {
-    if (dog) add(head, new THREE.CapsuleGeometry(0.105, 0.16, 3, 7), dark, s * 0.27, 0.02, 0.02, 0.22, 0, s * 0.27);
-    else add(head, new THREE.ConeGeometry(0.1, 0.26, 4), dark, s * 0.17, 0.27, -0.05);
-    add(head, new THREE.SphereGeometry(dog ? 0.055 : 0.035, 6, 4), eye, s * 0.13, 0.07, 0.24);
+  head.name = 'animal-head';
+  tail.name = 'animal-tail';
+  body.add(head, tail);
+  if (rat) {
+    oval(body, fur, 0, height, -0.062, 0.325, 0.3, 0.57);
+    oval(body, shadow, 0, height, -0.26, 0.351, 0.342, 0.408);
+    oval(body, bib, 0, height - 0.098, 0.136, 0.29, 0.206, 0.381);
+    head.position.set(0, height + 0.076, 0.395);
+    oval(head, fur, 0, 0, 0, 0.26, 0.246, 0.31);
+    add(head, new THREE.CylinderGeometry(0.057, 0.216, 0.337, 8), fur, 0, -0.055, 0.277, 1.74);
+    oval(head, pink, 0, -0.095, 0.446, 0.061, 0.048, 0.055);
+    for (const side of [-1, 1]) {
+      oval(head, shadow, side * 0.195, 0.177, -0.078, 0.137, 0.142, 0.068);
+      oval(head, pink, side * 0.201, 0.178, -0.033, 0.105, 0.11, 0.04);
+      oval(head, eye, side * 0.165, 0.038, 0.207, 0.043, 0.046, 0.041);
+      for (const angle of [-0.23, 0.23]) add(head, new THREE.BoxGeometry(0.31, 0.013, 0.014), bib, 0.197 * side, -0.071, 0.34, 0, side * angle);
+    }
+    const curve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(), new THREE.Vector3(0.07, -0.16, -0.25), new THREE.Vector3(-0.04, -0.157, -0.64),
+      new THREE.Vector3(-0.34, -0.132, -0.94), new THREE.Vector3(-0.36, -0.057, -1.14),
+    ]);
+    tail.position.set(0, 0.208, -0.442);
+    add(tail, new THREE.TubeGeometry(curve, 15, 0.038, 5), pink, 0, 0, 0);
+  } else {
+    oval(body, fur, 0, height, 0, 0.355, 0.382, 0.86);
+    oval(body, fur, 0, height, -0.489, 0.358, 0.365, 0.414);
+    oval(body, fur, 0, height + 0.057, 0.46, 0.421, 0.465, 0.435);
+    oval(body, bib, 0, height - 0.07, 0.673, 0.296, 0.349, 0.247);
+    oval(body, fur, 0, height + 0.215, 0.714, 0.343, 0.359, 0.342);
+    head.position.set(0, height + 0.393, 0.996);
+    oval(head, fur, 0, 0, 0, 0.36, 0.343, 0.35);
+    const snout = dog ? 0.189 : 0.291;
+    add(head, new THREE.CylinderGeometry(0.114, 0.186, snout, 8), bib, 0, -0.071, 0.244 + snout / 2, Math.PI / 2);
+    oval(head, nose, 0, -0.027, 0.236 + snout, 0.089, 0.066, 0.06);
+    for (const side of [-1, 1]) {
+      if (dog) add(head, new THREE.CapsuleGeometry(0.12, 0.24, 3, 7), shadow, side * 0.32, -0.02, -0.015, 0.38, 0, side * 0.185);
+      else {
+        add(head, new THREE.ConeGeometry(0.153, 0.349, 5), shadow, side * 0.22, 0.32, -0.04, -0.146, 0, -side * 0.235);
+        add(head, new THREE.ConeGeometry(0.087, 0.219, 5), bib, side * 0.22, 0.313, 0.039, -0.146, 0, -side * 0.235);
+      }
+      oval(head, eye, side * 0.169, 0.046, 0.296, 0.053, 0.061, 0.046);
+      oval(head, dog ? bib : shadow, side * 0.187, 0.147, 0.243, 0.077, 0.035, 0.046);
+    }
+    if (dog) {
+      add(head, new THREE.CapsuleGeometry(0.052, 0.097, 3, 6), pink, 0, -0.211, 0.389, -0.15);
+      const tie = new THREE.Group();
+      tie.name = 'lead-knot';
+      tie.position.set(0, 1.373, 0.539);
+      body.add(tie);
+      const collar = features.includes('collar') ? redCollar() : new THREE.Group();
+      if (features.includes('collar')) collar.name = 'biscuit-collar';
+      else add(collar, new THREE.TorusGeometry(0.37, 0.032, 5, 16), bib, 0, 0, 0);
+      collar.position.set(0, 1.1, 0.757);
+      collar.rotation.x = -0.61;
+      body.add(collar);
+    }
+    tail.position.set(0, height + 0.115, -0.715);
+    add(tail, new THREE.CylinderGeometry(0.147, 0.092, 0.414, 7), fur, 0, 0, -0.203, -Math.PI / 2);
+    add(tail, new THREE.CylinderGeometry(0.089, 0.147, 0.279, 7), fur, 0, 0.034, -0.543, -1.28);
+    add(tail, new THREE.ConeGeometry(0.091, 0.198, 7), bib, 0, 0.118, -0.76, -1.09);
+    batchSolids(tail, palette);
   }
-  if (dog) add(head, new THREE.SphereGeometry(0.085, 8, 6), eye, 0, -0.04, k.snout + 0.16);
-  if (features.includes('collar')) {
-    const collar = redCollar();
-    collar.name = 'biscuit-collar';
-    collar.position.set(0, k.high + 0.13, k.len * 0.62);
-    collar.rotation.x = -0.53;
-    body.add(collar);
-  }
-  const tail = add(body, new THREE.CylinderGeometry(0.03, 0.1, k.tail, 5), dark, 0, k.high + 0.15, -k.len * 0.7 - k.tail * 0.3, -1.1);
-  const legs = [[-1, 1], [1, 1], [-1, -1], [1, -1]].map(([x, z]) => { const pivot = new THREE.Group(); pivot.position.set(x! * 0.24, k.high - 0.1, z! * k.len * 0.45); body.add(pivot); add(pivot, new THREE.CylinderGeometry(0.09, 0.06, k.high, 5), dark, 0, -k.high / 2 + 0.08, 0); return pivot; });
+  batchSolids(head, palette);
+  const legs = ([[-1, 1], [1, 1], [-1, -1], [1, -1]] as const).map(([x, z]) => {
+    const leg = new THREE.Group();
+    leg.name = 'animal-leg';
+    leg.position.set(x * (rat ? 0.185 : 0.229), height, z * half);
+    body.add(leg);
+    const rear = z < 0, r = rat ? 0.083 : 0.114;
+    oval(leg, fur, 0, -height * 0.161, 0, r * 1.45, height * 0.345, r * (rear ? 1.84 : 1.33));
+    const heel = rear ? -0.078 : 0;
+    add(leg, new THREE.CylinderGeometry(r, r * 0.72, height * 0.58, 7), shadow, 0, -height * 0.584, heel, rear ? 0.18 : 0);
+    oval(leg, rat ? pink : bib, 0, -height + r * 0.72, heel + 0.045, r, r * 0.74, r * 1.48);
+    return batchSolids(leg, palette);
+  });
+  batchSolids(body, palette);
   return { root, tick(time, mood, since) {
-    root.rotation.z = mood === 'dead' ? Math.min(1, since * 3) * 1.5 : 0;
+    const down = mood === 'dead' ? Math.min(1, since * 3) : 0;
+    root.rotation.z = down * 1.53;
+    root.position.x = height * down;
+    root.position.y = 0.34 * down;
     body.position.set(0, mood === 'walk' ? Math.abs(Math.sin(time * 11)) * 0.1 : 0, mood === 'attack' ? Math.sin(Math.min(1, since * 2.6) * Math.PI) * 0.9 : mood === 'hurt' ? -Math.sin(Math.min(1, since * 4) * Math.PI) * 0.25 : 0);
-    legs.forEach((l, i) => { l.rotation.x = mood === 'walk' ? Math.sin(time * 11 + (i === 0 || i === 3 ? 0 : Math.PI)) * 0.7 : 0; });
-    head.rotation.x = mood === 'attack' ? -0.4 : Math.sin(time * 1.7) * 0.08; tail.rotation.z = dog ? Math.sin(time * 10) * 0.68 : Math.sin(time * 3) * 0.25;
-    if (dog) head.rotation.z = Math.max(0, Math.sin(time * 1.9)) * 0.3;
+    legs.forEach((leg, i) => {
+      const gait = mood === 'walk' ? Math.sin(time * 11 + (i === 0 || i === 3 ? 0 : Math.PI)) : 0;
+      leg.rotation.x = gait * 0.72;
+      leg.position.y = height + Math.max(0, gait) * 0.084;
+    });
+    head.rotation.x = mood === 'attack' ? -0.4 : Math.sin(time * 1.7) * 0.08;
+    tail.rotation.y = Math.sin(time * (dog ? 6.5 : 3)) * (dog ? 0.68 : 0.24) * (1 - down);
+    tail.rotation.x = rat ? 0 : dog ? 0.46 : -0.62;
+    if (dog) head.rotation.z = Math.max(0, Math.sin(time * 1.9)) * 0.33;
   } };
 }
 
@@ -85,9 +160,40 @@ function imp(tint: string): Beast {
 export function buildBeast(look: Look): Beast {
   const tint = look.tint ?? '#777777';
   switch (look.body) {
-    case 'wolf': return quadruped(tint, { len: 1.15, high: 0.85, tail: 0.8, snout: look.features.includes('floppy-ears') ? 0.22 : 0.38 }, look.features);
-    case 'rat': return quadruped(tint, { len: 0.75, high: 0.42, tail: 1.2, snout: 0.34 });
+    case 'wolf': return quadruped(tint, look.features);
+    case 'rat': return quadruped(tint, look.features, true);
     case 'ooze': return ooze(tint);
     default: return imp(tint);
   }
+}
+
+/** Biscuit turns to look at people. Keep the loose string pinned to the
+ * animated wrist and the loop at her neck, even before she gets her collar. */
+export function dogLead(boy: THREE.Object3D, dog: THREE.Object3D) {
+  const hand = boy.getObjectByName('handslotr'), knot = dog.getObjectByName('lead-knot');
+  if (!hand || !knot) return;
+  const steps = 14;
+  const geometry = new THREE.PlaneGeometry(1, 1, 1, steps);
+  const cord = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color: '#ffe2a2', side: THREE.DoubleSide }));
+  cord.name = 'biscuit-lead';
+  cord.frustumCulled = false;
+  dog.add(cord);
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), p = new THREE.Vector3();
+  const vertices = geometry.getAttribute('position');
+  if (vertices instanceof THREE.BufferAttribute) vertices.setUsage(THREE.DynamicDrawUsage);
+  const update = () => {
+    dog.worldToLocal(hand.getWorldPosition(a));
+    dog.worldToLocal(knot.getWorldPosition(b));
+    const sag = Math.min(0.38, Math.min(a.y, b.y) * 0.82, 1.2 / Math.max(1, a.distanceTo(b)));
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      p.lerpVectors(a, b, t);
+      p.y -= 4 * t * (1 - t) * sag;
+      vertices.setXYZ(i * 2, p.x, p.y - 0.036, p.z);
+      vertices.setXYZ(i * 2 + 1, p.x, p.y + 0.036, p.z);
+    }
+    vertices.needsUpdate = true;
+  };
+  update();
+  return update;
 }

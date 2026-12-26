@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { SeededRng } from '../rules/core';
 import type { Scene } from '../world/scenes';
+import { footprintOf } from '../world/props';
 
 export const UNIT = 2;
 const PX = 56;
@@ -46,8 +47,36 @@ function cobbles(g: Ctx, x: number, y: number, color: string, gap: string, r: Se
 }
 const asphalt = (color: string): Painter => (g, x, y, _, r) => { g.fillStyle = color; g.fillRect(x, y, PX + 1, PX + 1); speckle(g, x, y, [shade(color, 0.04), shade(color, -0.04)], 18, 3, r); };
 
+const planks: Painter = (g, x, y, _, r) => {
+  const h = PX / 4;
+  g.fillStyle = '#321e19';
+  g.fillRect(x, y, PX, PX);
+  for (let i = 0; i < 4; i++) {
+    const top = y + i * h;
+    g.fillStyle = jitter('#71492f', r, 0.029);
+    g.fillRect(x, top + 1, PX, h - 1.5);
+    g.fillStyle = '#ffcd8536';
+    g.fillRect(x, top + 1, PX, 1);
+    for (let j = 0; j < 4; j++) {
+      g.fillStyle = j % 2 ? '#3e211923' : '#ffca821a';
+      g.fillRect(x + r.next() * 27, top + 2 + r.next() * 10, 5 + r.next() * 24, 1);
+    }
+    if (r.next() < 0.33) {
+      const end = x + Math.floor(7 + r.next() * (PX - 14));
+      g.fillStyle = '#341e18';
+      g.fillRect(end, top, 1.5, h);
+      for (const dx of [-4, 4]) {
+        g.fillRect(end + dx, top + 6, 2, 2);
+        g.fillStyle = '#936948';
+        g.fillRect(end + dx, top + 8, 2, 1);
+        g.fillStyle = '#341e18';
+      }
+    }
+  }
+};
+
 const PAINT: Record<Scene['ground'], Painter> = {
-  planks: (g, x, y, _, r) => { for (let i = 0; i < 4; i++) { const h = PX / 4; g.fillStyle = '#2f1d13'; g.fillRect(x, y + i * h, PX, h); g.fillStyle = jitter('#6b4629', r, 0.035); g.fillRect(x, y + i * h + 1, PX, h - 2); if (r.next() < 0.3) { g.fillStyle = '#2f1d13'; g.fillRect(x + r.next() * PX, y + i * h, 2, h); } } },
+  planks,
   forest: grass('#56683a', ['#67794a', '#475730', '#86783f', '#94582f']),
   flagstone: (g, x, y, ch, r) => (ch === '=' ? flags(g, x, y, '#5a5f68', '#23262c', r) : flags(g, x, y, '#454a54', '#1b1e24', r)),
   yard: (g, x, y, ch, r) => {
@@ -138,8 +167,440 @@ function trodden(g: Ctx, x: number, y: number, r: SeededRng) {
   speckle(g, x, y, ['#94805e', '#6b563c'], 9, 4, r);
 }
 
+/** Baked into the floor so even the low graphics setting grounds the furniture. */
+function contactShadows(s: Scene, g: Ctx) {
+  for (const prop of s.props) {
+    if (prop.prop === 'rug' || prop.prop === 'train' || prop.prop === 'pit') continue;
+    const [w, h] = footprintOf(prop);
+    const scale = prop.prop === 'bones' ? 0.32 : prop.prop === 'streetlight' ? 0.42 : prop.prop === 'trash' || prop.prop === 'litter' ? 0.36 : prop.prop === 'cardboard-box' ? 0.68 : 1;
+    g.save();
+    g.translate((prop.x + w / 2) * PX, (prop.y + h / 2) * PX);
+    g.scale((w + 0.6) * PX * scale / 2, (h + 0.6) * PX * scale / 2);
+    const shade = g.createRadialGradient(0, 0, 0, 0, 0, 1);
+    shade.addColorStop(0, '#170e13c0');
+    shade.addColorStop(0.54, '#1c101580');
+    shade.addColorStop(1, '#28121a00');
+    g.fillStyle = shade;
+    g.fillRect(-1, -1, 2, 2);
+    g.restore();
+  }
+}
+
+function royalRunner(g: Ctx) {
+  g.save();
+  g.scale(PX, PX);
+  g.translate(10.5, 0);
+  const velvet = g.createLinearGradient(-1.21, 0, 1.21, 0);
+  velvet.addColorStop(0, '#54132d'); velvet.addColorStop(0.4, '#94213b'); velvet.addColorStop(1, '#6a0c27');
+  g.fillStyle = velvet;
+  g.fillRect(-1.21, 0, 2.42, 14.91);
+  const r = new SeededRng(822);
+  for (let i = 0; i < 850; i++) {
+    g.fillStyle = i % 2 ? '#eb854113' : '#43091c19';
+    g.fillRect(-1.18 + r.next() * 2.25, r.next() * 14.91, 0.03 + r.next() * 0.1, 0.024);
+  }
+  for (const side of [-1, 1]) {
+    g.fillStyle = '#e1ae58';
+    g.fillRect(side * 1.16 - 0.04, 0, 0.08, 14.91);
+    g.fillRect(side * 0.88 - 0.015, 0, 0.03, 14.91);
+    for (let j = 0; j < 44; j++) {
+      g.save();
+      g.translate(side * 1, 0.24 + j * 0.335);
+      g.rotate(Math.PI / 4);
+      g.fillRect(-0.056, -0.056, 0.112, 0.112);
+      g.restore();
+    }
+  }
+  for (let j = 1; j <= 7; j++) {
+    g.save();
+    g.translate(0, 2 * j);
+    g.strokeStyle = '#d9754d86'; g.lineWidth = 0.036;
+    g.rotate(Math.PI / 4);
+    g.strokeRect(-0.33, -0.33, 0.66, 0.66);
+    g.strokeRect(-0.18, -0.18, 0.36, 0.36);
+    g.restore();
+  }
+  for (let x = -1.2; x < 1.21; x += 0.053) g.fillRect(x, 14.89, 0.036, 0.11 + r.next() * 0.041);
+  g.restore();
+}
+
+function academyFloor(g: Ctx) {
+  g.save();
+  g.scale(PX, PX);
+  g.transform(1, 0, -0.36, 1, 0, 0);
+  const glass = g.createLinearGradient(0, 0, 0, 5.7);
+  glass.addColorStop(0, '#93c7ff13'); glass.addColorStop(0.3, '#8eb7f85a'); glass.addColorStop(1, '#a4b9fe00');
+  g.fillStyle = glass;
+  for (const x of [5.6, 6.885, 14.115, 15.4]) {
+    for (let i = -2; i < 2; i++) for (let j = 0; j < 4; j++) {
+      g.fillRect(x + i * 0.284, 0.26 + j * 1.36, 0.25, 1.25);
+    }
+  }
+  g.restore();
+  g.save();
+  g.scale(PX, PX);
+  g.translate(10.5, 2.74);
+  g.strokeStyle = '#bb835d88'; g.lineWidth = 0.036;
+  for (const r of [2, 2.12]) {
+    g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.stroke();
+  }
+  g.fillStyle = '#c4936f75';
+  for (let i = 0; i < 24; i++) {
+    g.rotate(Math.PI / 12);
+    g.fillRect(-0.021, 1.8, 0.042, 0.19);
+    if (i % 3 === 0) {
+      g.beginPath(); g.moveTo(-0.09, 1.36); g.lineTo(0, 1.75); g.lineTo(0.09, 1.36); g.lineTo(0, 0.38); g.fill();
+    }
+  }
+  g.restore();
+}
+
+function innFloor(g: Ctx) {
+  // Grukka is watching for a trail. The mud stops at the mat.
+  g.save();
+  g.translate(17 * PX, 1.05 * PX);
+  g.rotate(-0.055);
+  g.fillStyle = '#25162499';
+  g.fillRect(-54, -30, 110, 66);
+  g.fillStyle = '#235e62';
+  g.fillRect(-52, -32, 104, 64);
+  g.strokeStyle = '#d5944a';
+  g.lineWidth = 2;
+  g.strokeRect(-47, -28, 94, 56);
+  for (const side of [-1, 1]) {
+    g.fillStyle = '#c89960';
+    for (let y = -30; y < 31; y += 4) g.fillRect(side * 52, y, side * 6, 2);
+    for (let y = -20; y <= 20; y += 10) {
+      g.fillStyle = y % 20 ? '#b86234' : '#f1c071';
+      g.fillRect(side * 40 - 2, y - 2, 4, 4);
+    }
+  }
+  for (let i = -26; i < 28; i += 3) {
+    g.fillStyle = '#f9dfa421';
+    g.fillRect(-46, i, 92, 1);
+  }
+  for (const side of [-1, 1]) {
+    g.save();
+    g.translate(side * 12, side * 4);
+    g.rotate(side * -0.22);
+    g.fillStyle = '#482714ac';
+    g.beginPath(); g.ellipse(0, 6, 7, 10, 0, 0, 7); g.fill();
+    g.fillRect(-5, -14, 10, 8);
+    for (let y = -16; y <= 15; y += 3) {
+      g.fillStyle = '#30574d88';
+      g.fillRect(-9, y, 13 + y % 4, 1);
+      g.fillStyle = '#4d291ad0';
+      g.fillRect(8 + y % 5, y, 2, 1.5);
+    }
+    g.restore();
+  }
+  g.restore();
+}
+
+/** A strip of platform stranded in the leaves, with ragged paint and raised dots. */
+const sidingEdge: Painter = (g, x, y, ch, r) => {
+  PAINT.metro(g, x, y, ch, r);
+  g.fillStyle = '#50483f'; g.fillRect(x, y + 26, PX, 27);
+  g.fillStyle = jitter('#efad33', r); g.fillRect(x + 1, y + 27, PX - 2, 24);
+  for (let i = 0; i < 7; i++) {
+    for (const row of [32, 39, 46]) {
+      const dx = x + 4 + i * 8;
+      g.fillStyle = '#956128'; g.beginPath(); g.arc(dx, y + row + 1, 2.3, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#ffd875'; g.beginPath(); g.arc(dx, y + row, 2, 0, Math.PI * 2); g.fill();
+    }
+  }
+  speckle(g, x, y, ['#817e70', '#634834'], 16, 3, r);
+  for (let i = 0; i < 18; i++) {
+    g.fillStyle = i % 3 ? '#4d5633' : '#9e5832';
+    g.beginPath(); g.ellipse(x + r.next() * PX, y + r.next() * 13, 2 + r.next() * 4, 2.4, r.next() * 3, 0, 7); g.fill();
+  }
+};
+
+/** A scorched circle and two headlight beams. Keep the edges soft under the move grid. */
+function clearing(g: Ctx) {
+  g.save();
+  g.translate(9.5 * PX, 7.5 * PX);
+  const r = new SeededRng(312);
+  const scorch = g.createRadialGradient(0, 0, 0, 0, 0, 74);
+  scorch.addColorStop(0, '#231726'); scorch.addColorStop(0.46, '#37232dde'); scorch.addColorStop(1, '#633a2100');
+  g.fillStyle = scorch; g.fillRect(-74, -74, 148, 148);
+  for (let i = 0; i < 142; i++) {
+    const angle = r.next() * Math.PI * 2, dist = 22 + r.next() * 38;
+    g.fillStyle = i % 8 ? '#26172180' : '#efe8c158';
+    g.beginPath(); g.ellipse(Math.cos(angle) * dist, Math.sin(angle) * dist, r.next() * 4, 1.8, angle * 2, 0, 7); g.fill();
+  }
+  g.restore();
+  for (const side of [-1, 1]) {
+    g.save();
+    g.translate((18.5 + 0.34 * side) * PX, 7.12 * PX);
+    g.rotate(-0.09 * side);
+    const beam = g.createLinearGradient(0, 0, 0, 3.2 * PX);
+    beam.addColorStop(0, '#fff2a89f'); beam.addColorStop(0.5, '#ffdc7644'); beam.addColorStop(1, '#fad86000');
+    g.fillStyle = beam;
+    g.beginPath(); g.moveTo(-6, 0); g.lineTo(6, 0); g.lineTo(51, 3.2 * PX); g.lineTo(-51, 3.2 * PX); g.fill();
+    g.restore();
+  }
+}
+
+/** On the last night the station has grown in from the edge, one hexagon at a time. */
+export function encroachingPlatform(s: Scene) {
+  const width = s.map[0]!.length, height = 8;
+  const canvas = document.createElement('canvas');
+  canvas.width = width * PX / 2; canvas.height = height * PX / 2;
+  const g = canvas.getContext('2d')!, r = new SeededRng(847);
+  g.scale(0.5, 0.5); g.translate(0, -6 * PX);
+  for (let x = 0; x < width; x++) {
+    const edge = Math.round(10 + 2 * Math.sin(x * 0.4) + 1.5 * r.next());
+    for (let y = edge; y < 14; y++) {
+      hexes(g, x * PX, y * PX, '#805248', '#423239', r);
+    }
+  }
+  g.globalCompositeOperation = 'source-atop';
+  clearing(g);
+  contactShadows(s, g);
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4;
+  const paving = new THREE.Mesh(new THREE.PlaneGeometry(width * UNIT, height * UNIT), new THREE.MeshStandardMaterial({ map, alphaTest: 0.5 }));
+  paving.rotation.x = -Math.PI / 2;
+  paving.position.set(width * UNIT / 2, 0.009, 10 * UNIT);
+  paving.receiveShadow = true;
+  paving.name = 'siding-platform';
+  return paving;
+}
+
+/** A brass funeral walk. From a distance the studs make a line of station stops. */
+function funeralWalk(g: Ctx) {
+  g.save();
+  g.translate(11 * PX, 0);
+  g.globalAlpha = 0.78;
+  for (const side of [-1, 1]) {
+    for (const x of [16, 22]) {
+      g.fillStyle = '#211c27'; g.fillRect(side * x - 2, 0, 4, 13 * PX);
+      g.fillStyle = '#b7945f'; g.fillRect(side * x - 1, 0, 2, 13 * PX);
+    }
+    for (let i = 0; i < 26; i++) {
+      g.fillStyle = i % 3 ? '#998467' : '#584341';
+      g.fillRect(side * 19 - 2, (i + 0.5) * PX / 2, 4, 3);
+    }
+  }
+  g.fillStyle = '#291d25'; g.fillRect(-6, 0, 12, 13 * PX);
+  g.fillStyle = '#9b3743'; g.fillRect(-4, 0, 8, 13 * PX);
+  for (let i = 1; i <= 13; i += 2) {
+    for (const [radius, color] of [[14, '#302832'], [12, '#c5a269'], [9, '#443341'], [5, '#cfb791']] as const) {
+      g.fillStyle = color;
+      g.beginPath(); g.arc(0, i * PX, radius, 0, Math.PI * 2); g.fill();
+    }
+  }
+  // Interrupt the metal along the joints between slabs.
+  g.fillStyle = '#1c1c28aa';
+  for (let i = 1; i < 13; i++) {
+    if (i % 2) continue;
+    g.fillRect(-24, i * PX - 1, 48, 2);
+  }
+  g.restore();
+}
+
+function lawn(g: Ctx, w: number) {
+  g.save(); g.scale(PX, PX);
+  const rng = new SeededRng(182);
+  for (let x = -MARGIN; x < w + MARGIN; x += 3) {
+    g.fillStyle = '#deffa30d'; g.fillRect(x, -MARGIN, 1.5, 9); g.fillRect(x, 10, 1.5, 14);
+  }
+  // At the base, worn radial paving under the flags.
+  g.translate(9.5, 1.5);
+  g.fillStyle = '#988d7b'; g.strokeStyle = '#776958'; g.lineWidth = 0.026;
+  g.beginPath(); g.arc(0, 0, 2.18, 0, 7); g.fill(); g.stroke();
+  for (let n = 0; n < 24; n++) {
+    g.rotate(Math.PI / 12);
+    g.beginPath(); g.moveTo(0.9, 0); g.lineTo(2.18, 0); g.stroke();
+  }
+  for (const r of [1.5, 1.64, 2.06]) { g.beginPath(); g.arc(0, 0, r, 0, 7); g.stroke(); }
+  g.translate(-9.5, -1.5);
+  // Fallen leaves collect against the curbs, well away from the ferry puzzle.
+  for (let i = 0; i < 374; i++) {
+    const x = rng.next() * w, y = (i % 2 ? 3 : 10) + (rng.next() - 0.5) * (rng.next() * 2.4);
+    g.fillStyle = ['#c47a32a0', '#f3c3618c', '#843f25ae', '#b64b2eae'][i % 4]!;
+    g.beginPath(); g.ellipse(x, y, 0.05 + rng.next() * 0.048, 0.042, rng.next() * Math.PI, 0, 7); g.fill();
+  }
+  for (const y of [4.92, 8.04]) {
+    g.fillStyle = '#504752'; g.fillRect(-MARGIN, y, w + MARGIN * 2, 0.044);
+  }
+  g.restore();
+}
+
+function platformFloor(g: Ctx, w: number) {
+  g.save();
+  g.scale(PX, PX);
+  for (const side of [1, -1]) {
+    g.save();
+    g.translate(0, side === 1 ? 3 : 15); g.scale(1, side);
+    // The lamps sit in bronze sockets along the continuous concrete coping.
+    g.fillStyle = '#a29e94'; g.fillRect(-MARGIN, 0, w + MARGIN * 2, 0.8);
+    g.fillStyle = '#5d4e47'; g.fillRect(-MARGIN, 0.8, w + MARGIN * 2, 0.24);
+    g.fillStyle = '#d29f4a'; g.fillRect(-MARGIN, 0.83, w + MARGIN * 2, 0.14);
+    for (let x = -MARGIN; x < w + MARGIN; x++) {
+      g.fillStyle = '#3d3232aa'; g.fillRect(x, 0, 0.019, 1.04);
+      g.fillStyle = '#7f776d';
+      for (let i = 0; i < 6; i++) for (const y of [0.46, 0.63]) {
+        g.beginPath(); g.arc(x + (i + 0.5) / 6, y, 0.042, 0, Math.PI * 2); g.fill();
+      }
+      for (const [size, color] of [[0.14, '#695241'], [0.093, '#fff0c4'], [0.27, '#ffe9c236']] as const) {
+        g.fillStyle = color; g.beginPath(); g.arc(x + 0.5, 0.18, size, 0, 7); g.fill();
+      }
+    }
+    g.restore();
+  }
+  // Inlaid wayfinding at the crank. Keep the passage clear of physical props.
+  g.fillStyle = '#452c33a8'; g.fillRect(-0.5, 9, 5.45, 1.01);
+  g.fillStyle = '#f1cf91';
+  for (const y of [9.04, 9.91]) g.fillRect(-0.5, y, 5.45, 0.045);
+  g.save(); g.scale(1 / PX, 1 / PX);
+  g.font = 'bold 37px Overpass, sans-serif';
+  g.fillText('EXIT', 3.03 * PX, 9.76 * PX, 1.76 * PX);
+  g.restore();
+  for (const x of [1.14, 2.12]) {
+    g.beginPath(); g.moveTo(x, 9.5); g.lineTo(x + 0.4, 9.2); g.lineTo(x + 0.4, 9.39);
+    g.lineTo(x + 0.76, 9.39); g.lineTo(x + 0.76, 9.61); g.lineTo(x + 0.4, 9.61);
+    g.lineTo(x + 0.4, 9.8); g.fill();
+  }
+  g.restore();
+}
+
+/** Leave a clear boundary between the two crowds. The cab has stopped short
+ * of the double yellow, the cruiser has slewed across it. */
+function mStreet(g: Ctx, w: number) {
+  const rand = new SeededRng(8047);
+  g.save();
+  g.scale(PX, PX);
+  const width = w + MARGIN * 2;
+  for (const x of [0.45, 8.45, 16.45, 24.45]) {
+    const cast = g.createLinearGradient(0, 0, 0, 2.9);
+    cast.addColorStop(0, '#ffba62ac'); cast.addColorStop(1, '#ffc57200');
+    g.fillStyle = cast;
+    for (let i = -1; i <= 1; i++) {
+      const left = x - 0.36 + i * 0.86;
+      g.beginPath(); g.moveTo(left, 0); g.lineTo(left + 0.75, 0);
+      g.lineTo(left + 1.28, 2.9); g.lineTo(left + 0.54, 2.9); g.fill();
+    }
+  }
+  g.fillStyle = '#151c2c4d'; g.fillRect(-MARGIN, 4, width, 6);
+  for (const edge of [4, 10]) {
+    g.save(); g.translate(0, edge); g.scale(1, edge === 4 ? 1 : -1);
+    g.fillStyle = '#31243393'; g.fillRect(-MARGIN, 0, width, 0.22);
+    g.fillStyle = '#e4d8c4'; g.fillRect(-MARGIN, -0.08, width, 0.08);
+    for (const x of [3, 7, 11, 15, 19, 23]) {
+      g.fillStyle = '#dcd9c399'; g.fillRect(x, 0.14, 0.06, 1.21); g.fillRect(x - 0.39, 1.29, 0.84, 0.06);
+      g.fillStyle = '#171c23'; g.fillRect(x - 0.9, 0.02, 0.74, 0.26);
+      g.fillStyle = '#686369';
+      for (let i = 0; i < 8; i++) g.fillRect(x - 0.85 + i * 0.084, 0.024, 0.038, 0.25);
+    }
+    for (let i = 0; i < 130; i++) {
+      g.fillStyle = i % 3 ? '#b56229bd' : '#e4ab49c4';
+      g.beginPath(); g.ellipse(rand.next() * w, rand.next() ** 3 * 0.97 - 0.2, 0.035, 0.08, rand.next() * Math.PI, 0, 7); g.fill();
+    }
+    g.restore();
+  }
+  g.fillStyle = '#efdfc7a1';
+  for (const x of [0.3, 23.4]) for (let i = 0; i < 10; i++) g.fillRect(x, 4.2 + i * 0.58, 2.25, 0.32);
+  g.fillStyle = '#eeb539';
+  for (const y of [6.84, 7.05]) g.fillRect(2.65, y, 20.65, 0.11);
+  g.fillStyle = '#423940aa';
+  for (let i = 0; i < 240; i++) g.fillRect(2.65 + rand.next() * 20.65, 6.84 + rand.next() * 0.32, 0.03 + rand.next() * 0.13, 0.025);
+  g.strokeStyle = '#17152269'; g.lineWidth = 0.18;
+  for (const side of [-0.43, 0.43]) {
+    g.beginPath(); g.moveTo(18, 5.3 + side); g.bezierCurveTo(16, 5.3 + side, 14 + side, 5.1, 14 + side, 7); g.stroke();
+  }
+  g.restore();
+}
+
 /** Lines and marks that cross many squares. */
+/** Two trolley lanes and the warm spill from the windows of the night mail.
+ * Painted on the paving so these survive with dynamic shadows switched off. */
+function loadingBay(g: Ctx, width: number) {
+  const r = new SeededRng(1912);
+  g.save();
+  g.scale(PX, PX);
+  for (const y of [1, 7]) {
+    for (const z of [0.22, 0.81]) {
+      for (let i = 0; i < 3 * (width + 2 * MARGIN); i++) {
+        const x = i / 3 + 0.11 - MARGIN;
+        g.fillStyle = '#201a1eb0';
+        g.fillRect(x - 0.074, y + z - 0.095, 0.148, 0.19);
+        g.fillStyle = '#dabb89';
+        g.fillRect(x - 0.033, y + z - 0.08, 0.052, 0.048);
+      }
+      g.fillStyle = '#dac3a2';
+      g.fillRect(-MARGIN, y + z - 0.065, width + MARGIN * 2, 0.018);
+    }
+  }
+  for (const y of [4.64, 10.92]) {
+    g.strokeStyle = '#3322214c';
+    for (let k = 0; k < 6; k++) {
+      const off = k % 2 ? 0.41 : -0.41;
+      g.lineWidth = 0.025 + r.next() * 0.063;
+      g.beginPath();
+      g.moveTo(-1, y + off - 0.5 + r.next() * 0.4);
+      g.bezierCurveTo(6, y + off + 1.3, 17, y + off - 1.5, 24, y + off + r.next() * 0.44);
+      g.stroke();
+    }
+  }
+  for (const x of [5.75, 6.65, 7.55, 8.45, 11.55, 12.45, 13.35, 14.25]) {
+    const spill = g.createLinearGradient(x, 1.9, x, 4.8);
+    spill.addColorStop(0, '#ffd08e6b'); spill.addColorStop(1, '#ef933400');
+    g.fillStyle = spill;
+    g.beginPath(); g.moveTo(x - 0.28, 1.9); g.lineTo(x + 0.28, 1.9);
+    g.lineTo(x + 0.73, 4.8); g.lineTo(x - 0.12, 4.8); g.fill();
+  }
+  for (const x of [3.3, 10.5, 18.2]) {
+    g.fillStyle = '#292529ce'; g.fillRect(x, 8.95, 1.44, 0.36);
+    for (let n = 0; n < 12; n++) {
+      g.fillStyle = '#6c5e58'; g.fillRect(x + 0.04 + n * 0.118, 8.98, 0.038, 0.3);
+    }
+  }
+  // Loose letters and red stamps in the lee of the stacked parcels.
+  for (const [x, y] of [[3.2, 6.59], [8.2, 3.72], [15.5, 10.6], [18.3, 4.84], [2.6, 11.4]] as const) {
+    for (let n = 0; n < 5; n++) {
+      g.save();
+      g.translate(x + r.next() * 1.4 - 0.37, y + r.next() * 0.72);
+      g.rotate(r.next() * 3);
+      g.fillStyle = '#1a1520a1'; g.fillRect(-0.15, -0.08, 0.33, 0.2);
+      g.fillStyle = n % 2 ? '#dbc9ac' : '#bebcaa'; g.fillRect(-0.16, -0.1, 0.32, 0.19);
+      g.fillStyle = '#9b3b37'; g.fillRect(0.07, -0.08, 0.067, 0.066);
+      g.fillStyle = '#474350'; g.fillRect(-0.11, 0.014, 0.18, 0.021);
+      g.restore();
+    }
+  }
+  g.restore();
+}
+
 function markings(s: Scene, g: Ctx, w: number) {
+  if (s.id === 'yard') { loadingBay(g, w); contactShadows(s, g); }
+  if (s.id === 'siding') clearing(g);
+  if (s.id === 'metro') platformFloor(g, w);
+  if (s.id === 'mall') lawn(g, w);
+  if (s.id === 'georgetown') mStreet(g, w);
+  if (s.id === 'creek') {
+    g.save();
+    g.scale(PX, PX);
+    const chill = g.createLinearGradient(0, -1, 0, 7.2);
+    chill.addColorStop(0, '#bfd6e4ea'); chill.addColorStop(0.59, '#a9becbe0'); chill.addColorStop(1, '#8196acb0');
+    g.fillStyle = chill; g.fillRect(-MARGIN, -MARGIN, w + 2 * MARGIN, 7 + MARGIN);
+    const r = new SeededRng(1219);
+    for (let i = 0; i < 1350; i++) {
+      g.fillStyle = i % 5 ? '#e2ebec46' : '#37253035';
+      g.beginPath(); g.ellipse(r.next() * w, r.next() * 7, 0.048 + r.next() ** 4 * 0.41, 0.053, r.next() - 0.5, 0, 7); g.fill();
+    }
+    for (let i = 0; i < 19; i++) {
+      g.fillStyle = '#46435899';
+      g.beginPath(); g.ellipse(7.2 + Math.sin(i * 0.43) * 0.42 + (i % 2 ? 0.07 : -0.07), i * 0.3, 0.063, 0.124, 0.3 * Math.cos(i * 0.43), 0, 7); g.fill();
+    }
+    g.restore();
+    contactShadows(s, g);
+  }
+  if (s.id === 'tavern' || s.id === 'siding' || s.id === 'metro' || s.id === 'mall' || s.id === 'georgetown') contactShadows(s, g);
+  if (s.id === 'tavern') innFloor(g);
+  if (s.id === 'lecture') { academyFloor(g); contactShadows(s, g); }
+  if (s.id === 'crypt') funeralWalk(g);
   const line = (x0: number, y0: number, x1: number, y1: number, color: string, width: number, dash: number[] = []) => { g.strokeStyle = color; g.lineWidth = width; g.setLineDash(dash); g.beginPath(); g.moveTo(x0 * PX, y0 * PX); g.lineTo(x1 * PX, y1 * PX); g.stroke(); g.setLineDash([]); };
   if (s.id === 'glass') {
     for (const r of [2.35, 2.43, 2.58]) {
@@ -150,10 +611,8 @@ function markings(s: Scene, g: Ctx, w: number) {
     for (const y of [5, 6, 7, 8]) line(1, y, 16, y, '#c7a77f', 2);
   }
   if (s.id === 'carriage') for (const y of [4.04, 4.16, 8.84, 8.96]) line(-MARGIN, y, w + MARGIN, y, '#c39854', 2);
-  if (s.id === 'georgetown') { line(-MARGIN, 7, w + MARGIN, 7, '#c9a23a', 5, [PX * 1.2, PX * 0.8]); line(-MARGIN, 4.1, w + MARGIN, 4.1, '#c9c7bf', 3); line(-MARGIN, 9.9, w + MARGIN, 9.9, '#c9c7bf', 3); }
-  if (s.id === 'hall') { g.fillStyle = '#7a1428'; g.fillRect(9.6 * PX, 2 * PX, 1.9 * PX, 13 * PX); g.fillStyle = '#c9973f'; for (const x of [9.6, 11.4]) g.fillRect(x * PX, 2 * PX, 6, 13 * PX); }
+  if (s.id === 'hall') { royalRunner(g); contactShadows(s, g); }
   if (s.id === 'rift') for (let i = 0; i < 6; i++) line(17 + i * 1.1, 15.2, 17 + i * 1.1, 17, '#cfcdc4', 26);
-  if (s.id === 'metro') for (const y of [3.18, 14.82]) for (let x = 0.5; x < w; x++) { g.fillStyle = '#ffe9c2'; g.beginPath(); g.arc(x * PX, y * PX, 5, 0, 7); g.fill(); g.fillStyle = '#ffe9c222'; g.beginPath(); g.arc(x * PX, y * PX, 13, 0, 7); g.fill(); }
 }
 
 /** Paints the whole floor once. Chasms and water are left as holes for the surfaces beneath. */
@@ -171,7 +630,8 @@ export function buildGround(s: Scene): THREE.Group {
   for (let y = Math.floor(top); y < bottom; y++) for (let x = Math.floor(left); x < right; x++) {
     const ch = charAt(x, y);
     if (ch === 'x' || ch === '~') { holes.push([x, y]); continue; }
-    PAINT[s.ground](g, x * PX, y * PX, ch, rng);
+    const paint = s.id === 'siding' && ch === '-' ? sidingEdge : PAINT[s.ground];
+    paint(g, x * PX, y * PX, ch, rng);
     TERRAIN_PAINT[ch]?.(g, x * PX, y * PX, ch, rng);
   }
   if (s.ground === 'forest') s.map.forEach((row, y) => [...row].forEach((ch, x) => { if (ch === '=') trodden(g, x * PX, y * PX, rng); }));
@@ -195,7 +655,7 @@ export function buildGround(s: Scene): THREE.Group {
   mesh.receiveShadow = true;
   const out = new THREE.Group();
   out.add(mesh);
-  if (s.map.some((r) => r.includes('~'))) out.add(water(s, left, right));
+  if (s.id !== 'creek' && s.map.some((r) => r.includes('~'))) out.add(water(s, left, right));
   return out;
 }
 
@@ -204,6 +664,8 @@ function water(s: Scene, left: number, right: number): THREE.Mesh {
   const y0 = rows[0]!, y1 = rows.at(-1)! + 1;
   const m = new THREE.Mesh(new THREE.PlaneGeometry((right - left) * UNIT, (y1 - y0) * UNIT, 1, 1), new THREE.MeshStandardMaterial({ color: '#4f7f96', roughness: 0.18, metalness: 0.35, transparent: true, opacity: 0.8 }));
   m.name = 'water';
+  // Draw the pool and its glints before the alpha-cut path can write depth over them.
+  if (s.id === 'mall') m.renderOrder = -2;
   m.rotation.x = -Math.PI / 2;
   m.position.set(((left + right) / 2) * UNIT, -0.22, ((y0 + y1) / 2) * UNIT);
   m.receiveShadow = true;

@@ -6,7 +6,7 @@ import { createServer } from 'vite';
 const server = await createServer({ server: { port: 5182 } });
 await server.listen();
 const browser = await chromium.launch({ channel: 'chrome', args: ['--ignore-gpu-blocklist', '--use-angle=vulkan', '--enable-unsafe-swiftshader'] });
-const page = await browser.newPage({ viewport: { width: 560, height: 420 } });
+const page = await browser.newPage({ viewport: { width: 560, height: 420 }, reducedMotion: 'reduce' });
 await mkdir('public/scenes', { recursive: true });
 await page.goto('http://localhost:5182/?seed=1');
 await page.addStyleTag({ content: '#ui, .stage-overlay { display: none !important; }' });
@@ -17,7 +17,21 @@ for (const id of selected) if (!ids.includes(id)) throw new Error(`Unknown scene
 for (const id of selected.length ? selected : ids) {
   await page.evaluate(async (scene) => {
     const { SCENES } = await import('/src/world/scenes.ts');
-    await window.redline.stage.load(SCENES[scene], SCENES[scene].times[0]);
+    const { stage } = window.redline;
+    await stage.load(SCENES[scene], scene === 'mall' || scene === 'georgetown' ? 'dusk' : SCENES[scene].times[0]);
+    // Frame the landmark that distinguishes the location at thumbnail size.
+    const view = {
+      tavern: [5.9, 4.7, 1.15],
+      metro: [7.15, 2.4, 1.13],
+      mall: [8, 1, 2.6],
+      georgetown: [12.3, 3, 1.36],
+      carriage: [6.6, 4.1, 0.78],
+      bridge: [6, 6.1, 1.08],
+      hall: [10.8, 4.35, 1.13],
+      lecture: [10.65, 3.78, 0.93],
+      yard: [10.8, 3.16, 1.1],
+    }[scene];
+    if (view) stage.survey({ x: view[0], y: view[1] }, view[2]);
   }, id);
   await page.waitForTimeout(800);
   const png = (await page.screenshot()).toString('base64');

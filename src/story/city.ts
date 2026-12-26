@@ -1,6 +1,6 @@
 import type { Cast } from '../rules/monster';
 import type { Chapter, Director, Speaker } from './director';
-import { CAROL, DENISE, HOB, KEEPER, NETTLE, RAY, VANE, VOICE, as, battle, chorus, crowd, only, spoken } from './people';
+import { CAROL, DENISE, HOB, KEEPER, NETTLE, RAY, TRAVELLER, VANE, VOICE, WORKER, as, battle, chorus, crowd, only, spoken } from './people';
 import { tollFare } from './toll';
 import { boat, crossing, takeBoat } from './ferry';
 import { ALDIS } from './local';
@@ -13,10 +13,13 @@ const COMMUTERS: Cast[] = [{ id: 'plague-zombie' },
 /** Ray comes first, because he is the one to keep alive. */
 const LAST_CAR: Cast[] = [{ id: 'ruffian-foe', name: RAY.name, look: RAY.look, guest: true, holding: { main: 'axe' } }, { id: 'zombie-shambler' }, { id: 'giant-rat' }, { id: 'zombie-shambler', round: 2 }, { id: 'zombie-shambler', round: 3 }];
 /** One more answers each time the bell rings. */
-const ANSWERING: Cast[] = [{ id: 'wight', name: KEEPER.name, hp: 35, at: { x: 10, y: 8 }, holding: { main: 'toll-keys', off: 'toll-book' } }, { id: 'skeleton-guard' }, { id: 'skeleton-guard', round: 2 }, { id: 'skeleton-guard', round: 3 }];
-const WARDENS: Cast[] = [{ id: 'archer-sentry', name: VANE.name, look: VANE.look, hp: 19 }, { id: 'cultist', name: 'Warden Coyle', hp: 16, look: { ...VANE.look, cape: false } }, { id: 'cultist', name: 'Warden Tam', hp: 12, look: { ...VANE.look, cape: false, skin: '#e0a878' } }];
+const ANSWERING: Cast[] = [{ id: 'wight', ...KEEPER, hp: 35, at: { x: 10, y: 8 }, holding: { main: 'toll-keys', off: 'toll-book' } }, { id: 'skeleton-guard' }, { id: 'skeleton-guard', round: 2 }, { id: 'skeleton-guard', round: 3 }];
+const mother: Required<Speaker> = { name: 'The woman with the girl', look: { ...TRAVELLER, cloth: '#7a4d8f' } };
+const girl = { look: { ...mother.look, scale: 0.63, cloth: '#bc8532' }, holding: { off: 'garden-rake' } };
+const permit = { off: 'permit-sign' };
+const WARDENS: Cast[] = [{ id: 'archer-sentry', name: VANE.name, look: VANE.look, hp: 19 }, { id: 'cultist', name: 'Warden Coyle', hp: 16, look: { ...VANE.look, cape: false, hair: '#312429', features: ['beard'] } }, { id: 'cultist', name: 'Warden Tam', hp: 12, look: { ...VANE.look, cape: false, skin: '#e0a878', hair: '#ae5e30' } }];
 const archer = { ...ALDIS, at: { x: 12, y: 5 }, facing: { x: 10, y: 7 } };
-const WATCH: Cast[] = [{ id: 'ruffian-foe', name: 'Neighborhood watch captain' }, { id: 'archer-sentry', name: VANE.name, look: VANE.look, guest: true }, { id: 'bandit' }, { id: 'cultist', name: 'A man with a golf club', look: RAY.look }];
+const WATCH: Cast[] = [{ id: 'ruffian-foe', name: 'Neighborhood watch captain' }, { id: 'archer-sentry', name: VANE.name, look: VANE.look, guest: true }, { id: 'bandit' }, { id: 'cultist', name: 'A man with a golf club', look: WORKER }];
 
 export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
   farragut: {
@@ -29,6 +32,7 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
       await d.showObject('lost-collar', true);
       await d.showObject('paper-boat', true);
       await d.meet(COMMUTERS);
+      await d.look({ x: 6.15, y: -0.12 }, 1.08);
       await d.say(null, 'A river with a roof on it. The ceiling is one long stone vault, coffered like a temple’s, and the lights in the floor don’t gutter.', 'Without thinking, you walk to the far end of the platform. Your hand cups the air at your side as if you’re carrying a drink.');
       const woman = { id: 'denise', label: 'A woman with a radio', at: crank, actor: 'foe-1', height: 3 };
       const collar = { id: 'collar', label: 'Red collar', at: { x: 8, y: 8 }, height: 1.4 };
@@ -64,8 +68,9 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
       await d.look(crank);
       await d.openExit();
       await d.say(DENISE, 'Gate’s up! Go, go, go. Nineteen years I’ve been telling people not to hold the doors.');
-      await d.crowd([station, { ...RAY, at: { x: 9, y: 4 }, facing: crank }]);
-      await d.look({ x: 9, y: 3.5 }, 0.83);
+      await d.crowd([station, { ...RAY, at: { x: 9, y: 3 }, facing: { x: 9, y: 2 } }]);
+      await d.showObject('trapped-riders', true);
+      await d.look({ x: 8.55, y: 2.92 }, 0.5);
       await d.say(null, 'The driver runs down the platform, hammering on the windows of the last car. Someone inside hammers back.');
       w.flag('gate-raised');
       const go = await d.choose(RAY, 'Three people still breathing in that car! This door’s jammed, and I’m staying till they’re out. Anybody got a key?', [
@@ -74,6 +79,9 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
       ]);
       if (go.id === 'back') {
         w.judged({ maren: 2, brannoch: 1, pip: 1, fizzwick: 1, grukka: 1 });
+        await d.look({ x: 7.65, y: 2.65 }, 0.46);
+        await d.showObject('rescue-door', true);
+        await d.showObject('trapped-riders', false);
         await d.say(null, 'Denise tosses him the key. It takes a crowbar too. The last passenger comes out hopping on one foot. The driver takes a fire axe from the cab.');
         await d.say(RAY, 'Ray Castellano. Normally I’d offer you a lift. Cover me till those three are clear of the stairs.');
         await d.meet(LAST_CAR);
@@ -99,14 +107,19 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
       : w.has('know-dead') ? 'The Tollkeeper has your name in his book. Decide what you’re willing to pay.' : 'Catch up with Denise on the Mall.',
     async play(d, w) {
       await d.scene('mall', 'dusk');
-      await d.look({ x: 3, y: 1 }, 1.25);
+      await d.showObject('ghost-tower', false);
+      await d.look({ x: 5.2, y: -3.12 }, 2.22);
       await d.say(null, 'Sky, at last, and the right color. A lawn you could drill an army on. A white needle of stone, taller than anything in Tollgate, standing on its own reflection.');
+      await d.look({ x: 5, y: 12 });
       await crossing(d, w);
-      await d.look({ x: 9, y: -4 }, 1.6);
       await d.say(DENISE, 'That’s the Monument. That’s supposed to be there.', 'The bell tower next to it isn’t.');
+      await d.showObject('ghost-tower', true);
+      await d.look({ x: 7.93, y: -4.5 }, 1.88);
+      await d.cue('bell');
       await d.say(null, 'It hangs in the dusk over the far trees, faint as breath on glass, one arch and no rope. Thornwood. While you watch, it gets a little less faint.', 'The bell rings. All over the city, doors open.');
       await d.meet(ANSWERING);
-      await d.look({ x: 10.5, y: 8.5 }, 0.75);
+      await d.look({ x: 10.1, y: 7.65 }, 0.58);
+      await d.showObject('toll-door', true);
       await d.say(null, 'One of them opens at the edge of the pool, with no wall around it. What steps out wears a hat and coat ninety years out of fashion, with only bones to hang them on. He carries a ring of keys and a very long book.');
       await d.say(KEEPER, 'Bridge, road, or rail, it’s one toll. Fifty silver. Each.');
       const acolyte = w.worships('tollkeeper');
@@ -174,10 +187,12 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
         else {
           const m = who.id as Mate, love = w.bond(m).heart === 'together';
           await d.say(as(m), love ? 'Oh. It’s me. Look at me while you do it, then. You owe me that.' : { maren: 'I see. Somebody has to be on the wrong side of the gate. I do see.', brannoch: 'If it gets me to her, I’ll not even argue. But you didn’t ask me that, did you. You just pointed.', grukka: 'You’d better hope it takes.', pip: 'That’s a joke. It’s a joke, isn’t it? Tell him it’s a joke.', fizzwick: 'Who’s going to do the last verse?', ilyrene: 'I’d like it noted that I’d have found another way.' }[m]);
+          await d.look({ x: 10.1, y: 7.65 }, 0.62);
           await d.say(null, `The Tollkeeper offers ${firstName(m)} his arm, quite courteously. The door at the water’s edge closes behind the two of them. For a moment you can still hear the keys.`);
           w.bury(m); w.part(m, 'dead'); w.flag(`paid-${m}`); w.board(1); w.did(`You paid the toll with ${firstName(m)}.`);
           for (const x of w.mates) w.regard(x, w.along(x) ? -4 : -3);
           await d.meet([]);
+          await d.showObject('toll-door', false);
           await d.gather();
           await chorus(d, w, { maren: 'I’ve given that order. I never pointed.', pip: 'Which of us were you going to say second?', brannoch: 'You’ll tell me why. Not now. I’d not hear it.', ilyrene: 'One seat. I notice that I’ve already subtracted it.', fizzwick: 'I had a rhyme for that name. I’ve got it right here. What do I do with it?', grukka: 'You don’t feed the pack to the river. You turn round.' });
           await d.say(DENISE, 'That was your friend. That was your friend, and you did it like exact change.');
@@ -189,6 +204,7 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
         else await d.say(KEEPER, c.passed === false ? 'I’ll go when I’m relieved.' : 'Mind the book. It’s the only copy.');
         await toll(d, w, short);
       }
+      await d.showObject('toll-door', false);
       await d.crowd([{ ...DENISE, at: { x: 10, y: 10 }, facing: { x: 4, y: 14 } }]);
       if (c.id !== 'one' && w.along('ilyrene')) { await d.say(DENISE, 'That uniform’s ninety years old. This line opened in seventy-six.'); await d.say(as('ilyrene'), 'Yes. Time leaks. I have a chapter on it.'); }
       if (c.id !== 'one') await d.say(DENISE, w.has('denise-trusts') ? 'You can be dead. That’s fine. I’ve had worse on the Orange Line.' : 'I asked if you could see those people on the platform. I should’ve asked if you knew them.');
@@ -204,16 +220,23 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
       await d.scene('georgetown', 'dusk');
       const nettle = w.has('goblin-friends') && !w.dead('nettle');
       const hob = { ...HOB, at: { x: 10, y: 8 }, facing: { x: 10, y: 2 } };
-      const carol = { ...CAROL, at: { x: 11, y: 4 }, facing: { x: 10, y: 10 } };
+      const carol = { ...CAROL, holding: permit, at: { x: 11, y: 4 }, facing: { x: 10, y: 10 } };
+      const residents = crowd(9, [9, 1, 9, 3], { x: 9, y: 8 });
       await d.crowd([
         hob, carol, ...(w.has('aldis') ? [archer] : []),
         ...(nettle ? [{ ...NETTLE, at: { x: 9, y: 9 }, facing: { x: 6, y: 7 } }] : []),
-        ...crowd(8, [3, 10, 9, 3], { x: 8, y: 6 }), ...crowd(9, [9, 1, 9, 3], { x: 9, y: 8 }),
+        ...crowd(8, [3, 10, 9, 3], { x: 8, y: 6 }), ...residents.map(person => {
+          if (person.at.x !== 13) return person;
+          if (person.at.y === 3) return { ...person, ...girl };
+          if (person.at.y === 2) return { ...person, ...mother };
+          return person;
+        }),
       ]);
-      await d.look({ x: 10, y: 6 }, 1.25);
+      await d.look({ x: 12.18, y: 7.53 }, 0.77);
       const cause = () => w.has('cause');
       await d.say(null, 'Tollgate has come to Georgetown. All of it. A hen has just laid an egg in the back of a police car, by the sound of it. Out in the road Hob Arden counts heads, comes up one short and starts again.');
       await d.say(HOB, 'You! You’re alive! Well. You look well. The whole hill went soft, and there was a street behind the stables. Vane brought us through. She’s been very calm. I don’t like how calm she’s been.');
+      await d.look({ x: 11.86, y: 4.08 }, 0.54);
       await d.say(null, 'Nobody from Georgetown has crossed the yellow line. A white-haired woman in green has come as far as the taxi. She consults a laminated sign.');
       await d.say(CAROL, 'This is a residential permit zone.');
       if (w.has('minute-returned')) {
@@ -224,7 +247,8 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
         await d.say(CAROL, 'I used to be able to hear that thing from the other end of the house.');
       }
       if (nettle) await d.say(NETTLE, 'Oi! It’s you! This road’s got BEANS in it! And look, this carriage had four shiny hats on its feet, and nobody was even wearing them! Two silver each!');
-      await d.meet(WARDENS);
+      await d.meet(WARDENS.map(warden => ({ ...warden, holding: { main: 'bow' } })));
+      await d.look({ x: 15.23, y: 5.18 }, 1.04);
       const count = !w.has('own-seat') ? '' : w.full ? ' The only empty seat left is yours.'
         : w.tale.aboard ? ` She’s still using this morning’s count. ${spoken(w.seats)} seats are empty now. One of them is yours.`
         : ' One of those seats is yours.';
@@ -268,12 +292,15 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
         await d.say(null, 'One archer steps out. You put the little whistle in his hand. His thumb covers one name exactly.');
         await d.say({ name: 'Warden Coyle', look: WARDENS[1]!.look }, 'We shared it. Couldn’t afford two. You’d leave it in the arch when your watch was up.', 'Vane. You told me he went down there to save people. These are people.');
         await d.cue('watch');
+        await d.showObject('lowered-bows', true);
         await d.say(null, 'He blows a long, ragged note. All along the line the Wardens unstring their bows. End of watch.');
         w.flag('watch-returned');
         w.did('You gave Coyle his brother’s whistle. He called the end of the watch on M Street.');
       }
       const swayed = c.id === 'town-ferry' || c.id === 'watch' || c.id === 'neighbors' || c.id === 'keys' || (!!c.passed && (await persuade(d, w, c.id)));
       if (swayed) {
+        if (c.id !== 'watch') await d.showObject('lowered-bows', true);
+        await d.look({ x: 15.23, y: 5.18 }, 1.04);
         w.flag('street-peace'); w.judged({ maren: 2, brannoch: 2, pip: 1, fizzwick: 1, grukka: 1, ilyrene: 1 }); w.did('Nobody died on M Street.');
         await d.say(null, c.id === 'keys' ? 'The keys ring, just once, in the cold air. Every head on both sides of the street turns to look, as if they’d each heard their own front door.' : 'She takes the arrow off the string. It’s a small sound, and the whole street hears it.');
         await d.say(VANE, 'I’m so tired. Is somebody else going to do it now? Is that what’s happening?');
@@ -290,7 +317,9 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
         await d.say(VANE, 'Don’t let them talk. It’s worse if they talk.');
         await battle(d, w, WATCH, { kind: 'leader', id: 'foe-0' });
         w.flag('street-blood'); w.did('You fought beside Vane on M Street, to fill the train.');
-        await d.crowd([carol, archer]);
+        await d.crowd([{ ...CAROL, seated: 'curb', at: carol.at, facing: carol.facing }, archer]);
+        await d.showObject('dropped-permit', true);
+        await d.look({ x: 11.54, y: 4.64 }, 0.46);
         await d.say(null, 'The sign is lying in the road. Its owner is sitting on the curb behind it, unhurt, with her hands in her lap. There are others in the doorways. They’ve stopped running. There’s nowhere they haven’t tried.');
         if (!w.full) {
           const left = w.seats - 1, more = await d.choose(VOICE, `${w.seats} empty seats. One is held.`, [
@@ -341,7 +370,6 @@ async function persuade(d: Director, w: World, how: string): Promise<boolean> {
 
 /** The last seats on M Street. You ask the first few to their faces. */
 async function byName(d: Director, w: World) {
-  const mother: Required<Speaker> = { name: 'The woman with the girl', look: { ...DENISE.look, cloth: '#7a4d8f' } };
   const ASKED: { who: Required<Speaker>; before: string; line: string; yes: string; then: string; no: string }[] = [
     { who: ALDIS, before: w.has('aldis') ? 'He’s eighteen or so, and he’s put his bow in the gutter. He looks up, and he knows you.' : 'He’s young, and he’s put his bow in the gutter.', line: w.has('aldis') ? 'You put me under the gate. I’ve thought about your face for five years. I thought, whoever that was, they wanted me to have the rest of it.' : 'Aldis Marsh. First arrow was mine. She hadn’t even given the order. Will you write that down?', yes: '“Aldis Marsh.” Say it back to him, and do it.', then: w.has('aldis') ? 'He doesn’t shut his eyes. “Was it for this?” he says. You don’t know. You’ll never know.' : 'He nods when you say it, as if you’d spelled it right.', no: 'Leave him with it.' },
     { who: CAROL, before: 'She has put the sign across her knees, face up, so you can read it.', line: 'I’m seventy-eight. I’ve had the letter from the hospital. If you want what’s left of my time, ask me properly.', yes: 'Ask for her consent. Read her name if she gives it.', then: w.has('minute-returned') ? '“Yes. Whitlock with an H.” She folds her glasses. “If I see Arthur first, I’ll tell him you waited for an answer.”' : 'She makes you wait while she finishes a call. “The spare key’s under the pot, honey.” Then she turns to you. “Yes. Whitlock with an H.”', no: '“No, ma’am. Go inside.”' },
@@ -352,13 +380,14 @@ async function byName(d: Director, w: World) {
   const facing = { x: 9, y: 7 };
   const family = [
     { ...mother, at: { x: 10, y: 4 }, facing },
-    { look: { ...mother.look, scale: 0.63, cloth: '#bc8532' }, at: { x: 10, y: 3 }, facing },
+    { ...girl, at: { x: 10, y: 3 }, facing },
   ];
   for (const x of ASKED) {
     if (w.seats - 1 - spared <= 0) break;
+    if (x.who === CAROL) await d.showObject('dropped-permit', false);
     await d.crowd([
       ...(x.who === ALDIS ? [archer] : []),
-      ...(x.who !== mother ? [{ ...CAROL, at: { x: 11, y: 4 }, facing }] : []),
+      ...(x.who !== mother ? [{ ...CAROL, seated: 'curb' as const, ...(x.who === CAROL ? { holding: permit } : {}), at: { x: 11, y: 4 }, facing: { x: 10, y: 10 } }] : []),
       ...family,
     ]);
     await d.say(null, x.before);
@@ -379,6 +408,7 @@ async function toll(d: Director, w: World, short = false) {
   const cast = short ? ANSWERING.slice(0, -1) : ANSWERING;
   if (short) await d.meet(cast);
   await d.say(null, 'He lifts the keys and the bell answers. He lowers them and it cuts off in the middle of a note. Stop the Tollkeeper and the bell goes quiet for good.');
+  await d.showObject('toll-door', false);
   await battle(d, w, cast, { kind: 'leader', id: 'foe-0' });
   w.bury('keeper'); w.did('You put down the Tollkeeper, who had been waiting for ninety years to be told that he could stop.');
   await d.say(null, 'The keys hit the ground and the coat comes down after them, empty. The hour turns over, and nothing rings. The tower is still there. It has stopped getting clearer, and it hasn’t started going away.');

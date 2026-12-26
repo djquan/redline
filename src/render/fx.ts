@@ -1,11 +1,16 @@
 import * as THREE from 'three';
 import { SeededRng } from '../rules/core';
 import type { Pt } from '../rules/grid';
-import type { Fx } from '../rules/data/spells';
+import type { Spell } from '../rules/data/spells';
+import { type Element, spellField } from './spellfield';
 import { UNIT } from './ground';
+import { nightExpress } from './express';
+import { release } from './assets';
+import { discharge, missile, ray } from './spellpaths';
+import { sigil, type Sigil } from './sigils';
 
 type Visual = THREE.Mesh<THREE.BufferGeometry, THREE.Material> | THREE.Points<THREE.BufferGeometry, THREE.Material> | THREE.Sprite;
-interface Live { object: Visual; life: number; age: number; tick: (k: number, age: number) => void }
+interface Live { object: THREE.Object3D; dispose: () => void; life: number; age: number; tick: (k: number, age: number) => void }
 
 const softDot = (() => {
   let t: THREE.Texture | undefined;
@@ -26,9 +31,28 @@ export class Effects {
   readonly root = new THREE.Group();
   private live: Live[] = [];
   private rng = new SeededRng(0);
+
+  constructor(private readonly reduced: () => boolean) {
+    // The ground uses transparency for cutouts. Draw the effects after it
+    // and the movement overlay, even on the far side of the map.
+    this.root.renderOrder = 5;
+  }
   seed(seed: number) { this.rng = new SeededRng(seed); }
 
-  private add(object: Visual, life: number, tick: Live['tick']) { this.root.add(object); this.live.push({ object, life, age: 0, tick }); }
+  private add(object: Visual, life: number, tick: Live['tick']) {
+    this.track(object, life, tick, () => {
+      if (!(object instanceof THREE.Sprite)) object.geometry.dispose();
+      object.material.dispose();
+    });
+  }
+
+  track(object: THREE.Object3D, life: number, tick: Live['tick'], dispose = () => release(object, true)) {
+    if (object instanceof THREE.Group) object.renderOrder = this.root.renderOrder;
+    this.root.add(object);
+    this.live.push({ object, life, age: 0, tick, dispose });
+  }
+
+  clear() { this.tick(Infinity); }
 
   /** Effects may start new ones while ticking, so this builds the next list as it goes. */
   tick(dt: number) {
@@ -38,14 +62,18 @@ export class Effects {
       l.age += dt;
       if (l.age < l.life) { this.live.push(l); l.tick(l.age / l.life, l.age); continue; }
       l.object.removeFromParent();
-      if (!(l.object instanceof THREE.Sprite)) l.object.geometry.dispose();
-      l.object.material.dispose();
+      l.dispose();
     }
   }
 
-  private glowMaterial(color: string, opacity = 1) { return new THREE.MeshBasicMaterial({ color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }); }
+  private glowMaterial(color: string, opacity = 1) {
+    const m = new THREE.MeshBasicMaterial({ color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
+    m.forceSinglePass = true;
+    return m;
+  }
 
   sparks(at: THREE.Vector3, color: string, count = 22, speed = 4, size = 0.32, life = 0.7, gravity = 6) {
+    if (this.reduced()) return;
     const pos = new Float32Array(count * 3), v: THREE.Vector3[] = [];
     for (let i = 0; i < count; i++) { at.toArray(pos, i * 3); v.push(new THREE.Vector3(this.rng.next() - 0.5, this.rng.next() * 0.9, this.rng.next() - 0.5).normalize().multiplyScalar(speed * (0.4 + this.rng.next() * 0.8))); }
     const geometry = new THREE.BufferGeometry(); geometry.setAttribute('position', new THREE.BufferAttribute(pos, 3));
@@ -55,77 +83,104 @@ export class Effects {
   }
 
   flash(at: THREE.Vector3, color: string, size = 2, life = 0.35) {
+    if (this.reduced()) return;
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: softDot(), color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
     s.position.copy(at);
     this.add(s, life, (k) => { s.scale.setScalar(size * (0.5 + k)); s.material.opacity = 1 - k; });
   }
 
-  /** Three lit cars and a headlight, crossing the whole map. */
   express(row: number, rows: number, width: number, life = 1.1) {
-    const deep = rows * UNIT, z = (row + rows / 2) * UNIT, length = 13, span = width * UNIT;
-    const car = (geometry: THREE.BufferGeometry, color: string, behind: number, y: number) => {
-      const m = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color }));
-      this.add(m, life, (k) => { m.position.set(-length + k * (span + length * 5) - behind, y, z); });
-    };
-    for (let i = 0; i < 3; i++) { car(new THREE.BoxGeometry(length - 0.6, 3.2, deep * 0.8), '#39455c', i * length, 1.7); car(new THREE.BoxGeometry(length - 2, 0.9, deep * 0.84), '#ffd98a', i * length, 2.2); car(new THREE.BoxGeometry(length - 0.6, 0.35, deep * 0.86), '#ff3b52', i * length, 1.2); }
-    car(new THREE.SphereGeometry(0.7, 12, 8), '#ffffff', -length / 2, 1.2);
+    const { train, tick } = nightExpress(width * UNIT, rows * UNIT, this.reduced());
+    train.position.z = (row + rows / 2) * UNIT;
+    this.add(train, life, tick);
   }
 
   ring(at: THREE.Vector3, color: string, radius: number, life = 0.7) {
     const m = new THREE.Mesh(new THREE.RingGeometry(0.86, 1, 48), this.glowMaterial(color)); m.rotation.x = -Math.PI / 2; m.position.copy(at).setY(0.08);
-    this.add(m, life, (k) => { m.scale.setScalar(Math.max(0.01, radius * (1 - (1 - k) ** 3))); (m.material as THREE.MeshBasicMaterial).opacity = 1 - k; });
+    this.add(m, life, (k) => { m.scale.setScalar(this.reduced() ? radius : Math.max(0.01, radius * (1 - (1 - k) ** 3))); (m.material as THREE.MeshBasicMaterial).opacity = 1 - k; });
   }
 
-  bolt(from: THREE.Vector3, to: THREE.Vector3, color: string, life = 0.32) {
-    const core = new THREE.Sprite(new THREE.SpriteMaterial({ map: softDot(), color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })); core.scale.setScalar(1.3);
-    let next = 0;
-    this.add(core, life, (k, age) => { core.position.lerpVectors(from, to, k); core.position.y += Math.sin(k * Math.PI) * 0.4; if (age > next) { next = age + 0.03; this.flash(core.position.clone(), color, 0.7, 0.25); } });
-  }
-
-  arrow(from: THREE.Vector3, to: THREE.Vector3, life = 0.22) {
-    const m = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.9, 5), new THREE.MeshBasicMaterial({ color: '#e6d9b8' }));
-    m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), to.clone().sub(from).normalize());
-    this.add(m, life, (k) => { m.position.lerpVectors(from, to, k); });
+  private bolt(from: THREE.Vector3, to: THREE.Vector3, color: string, kind: Element, spread = 0, life = 0.32) {
+    const { group, tick } = missile(from, to, color, kind, spread, this.reduced());
+    this.track(group, life * 1.5, tick);
   }
 
   lightning(points: THREE.Vector3[], color: string, life = 0.4) {
-    for (let s = 1; s < points.length; s++) for (const width of [0.05, 0.14]) {
-      const a = points[s - 1]!, b = points[s]!, path = Array.from({ length: 11 }, (_, i) => a.clone().lerp(b, i / 10).add(i && i < 10 ? new THREE.Vector3(this.rng.next() - 0.5, this.rng.next() - 0.5, this.rng.next() - 0.5).multiplyScalar(0.7) : new THREE.Vector3()));
-      const m = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(path, false, 'catmullrom', 0), 24, width, 4), this.glowMaterial(width < 0.1 ? '#ffffff' : color, width < 0.1 ? 1 : 0.5));
-      this.add(m, life, (k) => { m.visible = Math.cos(k * 41) > k * 1.4 - 1; });
-    }
+    const still = this.reduced();
+    const mesh = discharge(points, color, this.rng, still);
+    this.add(mesh, life, k => { mesh.material.opacity = (still ? 0.69 : 1) * (1 - THREE.MathUtils.smoothstep(k, 0.12, 1)); });
   }
 
-  beam(from: THREE.Vector3, to: THREE.Vector3, color: string, life = 0.55) {
-    for (const [r, o] of [[0.05, 1], [0.2, 0.35]] as const) {
-      const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, from.distanceTo(to), 8, 1, true), this.glowMaterial(color, o)); m.position.lerpVectors(from, to, 0.5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), to.clone().sub(from).normalize());
-      this.add(m, life, (k) => { m.scale.x = m.scale.z = Math.max(0.01, Math.sin(k * Math.PI) * 1.4); });
-    }
+  private beam(from: THREE.Vector3, to: THREE.Vector3, color: string, healing = false) {
+    if (from.distanceToSquared(to) < 0.01) return;
+    const beam = ray(from, to, color, healing);
+    this.add(beam, 0.55, k => { beam.material.opacity = (this.reduced() ? 0.65 : 1) * (1 - THREE.MathUtils.smoothstep(k, 0.23, 1)); });
   }
 
-  washCells(cells: Pt[], color: string, from: THREE.Vector3, life = 0.9) {
-    const plane = new THREE.PlaneGeometry(UNIT * 0.96, UNIT * 0.96);
-    for (const p of cells) {
-      const at = cellCenter(p, 0.09), delay = Math.min(0.45, at.distanceTo(from) * 0.035);
-      const m = new THREE.Mesh(plane.clone(), this.glowMaterial(color, 0)); m.rotation.x = -Math.PI / 2; m.position.copy(at);
-      let lit = false;
-      this.add(m, life + delay, (_, age) => { const k = (age - delay) / life; if (k < 0) return; if (!lit) { lit = true; this.sparks(at.clone().setY(0.4), color, 5, 2.4, 0.5, 0.6, 1); } (m.material as THREE.MeshBasicMaterial).opacity = 0.6 * (1 - k); });
-    }
+  field(cells: Pt[], from: THREE.Vector3, color: string, kind: Element) {
+    if (!cells.length) return;
+    const { root, life, tick } = spellField(cells, from, color, kind, this.rng, this.reduced());
+    this.track(root, life, tick);
+  }
+
+  private sign(at: THREE.Vector3, kind: Sigil) {
+    const { sprite, tick } = sigil(at, kind, this.reduced());
+    this.add(sprite, 0.83, tick);
+  }
+
+  heal(at: THREE.Vector3) {
+    this.sign(at, 'sprig');
+    this.sparks(at.clone().setY(0.4), '#a8f0b8', 20, 1.8, 0.3, 1, -2.5);
   }
 
   /** Plays a spell and returns the seconds until it lands. */
-  spell(fx: Fx, from: THREE.Vector3, targets: THREE.Vector3[], cells: Pt[], point: THREE.Vector3 | undefined): number {
-    const { color, shape } = fx;
+  spell(spell: Spell, from: THREE.Vector3, targets: THREE.Vector3[], cells: Pt[], point: THREE.Vector3 | undefined): number {
+    const { color, shape } = spell.fx;
+    const kind = spell.traits.includes('acid') ? 'acid' : spell.traits.includes('fire') ? 'fire'
+      : spell.traits.includes('cold') ? 'frost' : spell.traits.includes('sonic') ? 'chime'
+      : spell.beneficial || shape === 'bolt' ? 'light' : 'shadow';
     this.flash(from, color, 1.6, 0.3);
     switch (shape) {
-      case 'bolt': for (const t of targets) this.bolt(from, t, color); return 0.32;
+      case 'bolt':
+        targets.forEach((target, i) => this.bolt(from, target, color, kind, (i - (targets.length - 1) / 2) * 0.82));
+        return 0.32;
       case 'arc': this.lightning([from, ...targets], color); for (const t of targets) this.sparks(t, color); return 0.15;
-      case 'beam': for (const t of targets) { this.beam(from, t, color); this.sparks(t, color, 12, 2, 0.3, 0.8, -1); } return 0.25;
-      case 'strike': for (const t of targets) { this.beam(t.clone().setY(9), t.clone().setY(0), color, 0.45); this.ring(t, color, 1.6); this.sparks(t, color, 14, 3); } return 0.2;
-      case 'touch': for (const t of targets) { this.ring(t, color, 1.5, 0.8); this.sparks(t.clone().setY(0.3), color, 18, 1.8, 0.3, 1, -2.5); } return 0.2;
-      case 'aura': this.ring(from, color, 6, 0.9); for (const t of targets) this.sparks(t.clone().setY(0.4), color, 12, 1.6, 0.3, 0.9, -2); return 0.25;
-      case 'cone': this.washCells(cells, color, from); return 0.3;
-      case 'burst': if (point) { this.bolt(from, point, color, 0.25); this.washCells(cells, color, point); this.ring(point, color, 4, 0.6); } return 0.35;
+      case 'beam':
+        if (cells.length) this.field(cells, from, color, kind);
+        else for (const t of targets) {
+          this.beam(from, t, color, spell.traits.includes('healing'));
+          this.sparks(t, color, 12, 2, 0.3, 0.8, -1);
+        }
+        return 0.25;
+      case 'strike':
+        for (const t of targets) {
+          if (spell.traits.includes('mental')) this.sign(t, 'eye');
+          else if (spell.id === 'thunderstrike') this.lightning([t.clone().setY(8), t], color);
+          else this.beam(t.clone().setY(9), t.clone().setY(0), color);
+          this.ring(t, color, 1.26);
+          this.sparks(t, color, 14, 3);
+        }
+        return 0.2;
+      case 'touch':
+        for (const t of targets) {
+          const armor = spell.id === 'shield' || spell.id === 'mystic-armor';
+          this.sign(t, armor ? 'ward' : 'compass');
+          this.ring(t, color, 1.24, 0.8);
+          this.sparks(t.clone().setY(0.3), color, 18, 1.8, 0.3, 1, -2.5);
+        }
+        return 0.2;
+      case 'aura':
+      case 'cone':
+      case 'burst': {
+        // A cone's point only chooses the direction. Its wave starts at the caster.
+        const center = shape === 'burst' && point ? point : from;
+        if (center !== from) this.bolt(from, center, color, kind, 0, 0.25);
+        if (cells.length) this.field(cells, center, color, kind);
+        else for (const t of targets) this.ring(t, color, 1.35);
+        if (spell.id === 'sleep') this.sign(center, 'moon');
+        if (kind === 'chime') this.sign(cells.length ? center : targets[0] ?? center, 'resonance');
+        return shape === 'aura' ? 0.25 : shape === 'cone' ? 0.3 : 0.35;
+      }
     }
   }
 }

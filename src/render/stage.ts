@@ -1,16 +1,40 @@
 import * as THREE from 'three';
-import type { Creature } from '../rules/creature';
+import type { Attack, Creature } from '../rules/creature';
+import type { Degree } from '../rules/core';
+import { bladeTrail, readyShot } from './stunts';
+import { CAMERA_OFFSET, PITCH } from './projection';
+import { liveCables } from './cables';
+import { burningOil } from './spellfield';
+import { expressWarning } from './express';
 import { type Pt, same } from '../rules/grid';
 import type { Look } from '../rules/look';
+import type { Bystander } from '../story/director';
 import { type Placed, footprintOf, propDef } from '../world/props';
 import type { Scene, TimeOfDay } from '../world/scenes';
 import { arrangeMarkers, edgeButton } from './markers';
-import { copperKettle, kettleNotice, savedSeat, stairwell, tollBell, watchRug } from './tollgate';
-import { cryptDoors } from './crypt';
+import { blackGlass, savedSeat, stairwell, tollBell, watchRug } from './tollgate';
+import { lapBook, lectureDesk, rainWindows } from './lecture';
+import { innWindow, kettleNotice, lastOrders, nightGlass } from './kettle';
+import { nightPost } from './post';
+import { cardCloth, kettlePatrons } from './patrons';
+import { steamRibbon } from './steam';
+import { claimSlip, cryptDoors } from './crypt';
+import { bedroll, cookFire, ivy } from './thornwood';
 import { BOAT_BENCH } from '../world/ferry';
 import { nightFerry, paperBoat } from './ferry';
-import { redCollar } from './beasts';
+import { dogLead, redCollar } from './beasts';
 import { taxiRadio } from './studio';
+import { torchlight } from './bridge';
+import { court } from './coronation';
+import { reservedSeat } from './carriage';
+import { braceDoors, cutPower, relieveDriver, takeSeats } from './passengers';
+import { atTheFord, rockCreek } from './creek';
+import { river } from './rivers';
+import { nationalMall } from './mall';
+import { platformLights } from './station';
+import { cabDetails, markTrunk, siding } from './siding';
+import { curbSeat, droppedPermit, policeCar, roofRack } from './georgetown';
+import { longbow } from './gear';
 import { Actor, wardrobeOf } from './actor';
 import { loadModel, release } from './assets';
 import { Effects, cellCenter } from './fx';
@@ -32,7 +56,7 @@ const INDOOR: Record<string, Mood> = {
   window: { sky: '#0a1118', fog: '#0e1c21', hemi: ['#c0e6e6', '#655140', 1.35], sun: ['#cde9ff', 1.15, [12, 24, 11]], lamps: 38, exposure: 1.12 },
   lecture: { sky: '#0c0d14', fog: '#0c0d14', hemi: ['#c9cfe8', '#4c3b33', 1.35], sun: ['#aebfe8', 0.9, [8, 24, 14]], lamps: 34, exposure: 1.12 },
   crypt: { sky: '#07090d', fog: '#07090d', hemi: ['#a3b6dc', '#363d50', 1.5], sun: ['#8fa8d8', 0.75, [8, 24, 12]], lamps: 40, exposure: 1.2 },
-  metro: { sky: '#0f0d0c', fog: '#0f0d0c', hemi: ['#ffeeda', '#6e5344', 1.6], sun: ['#ffe4bf', 1.3, [7, 26, 16]], lamps: 30, exposure: 1.08 },
+  metro: { sky: '#090a13', fog: '#090a13', hemi: ['#d8ddff', '#564654', 1.42], sun: ['#fbecd9', 1.12, [7, 26, 16]], lamps: 37, exposure: 1.08 },
 };
 const RIFT: Mood = { sky: '#120a1e', fog: '#1a0f2a', hemi: ['#bba6ec', '#453560', 1.8], sun: ['#b9a0ff', 1.3, [-10, 24, 14]], lamps: 46, exposure: 1.15 };
 
@@ -63,7 +87,7 @@ function landingSquare() {
   return tile;
 }
 
-interface Unit { actor: Actor; ring: THREE.Mesh; proxy: THREE.Mesh; plate: HTMLElement; fill: HTMLElement; pointer: HTMLElement; range: (feet?: number) => void; space: number; side: 'party' | 'foe' }
+interface Unit { actor: Actor; figure?: boolean; ring: THREE.Mesh; proxy: THREE.Mesh; plate: HTMLElement; fill: HTMLElement; pointer: HTMLElement; range: (feet?: number) => void; space: number; side: 'party' | 'foe' }
 interface Tall { object: THREE.Object3D; materials: THREE.Material[]; x: number; z: number; reach: number; wide: number; opacity: number }
 
 type Body = Pick<Creature, 'id' | 'name' | 'look' | 'pos' | 'size' | 'side' | 'hp' | 'maxHp' | 'attacks' | 'shield' | 'guest' | 'duty'>;
@@ -77,7 +101,7 @@ export interface Aimed { cell: Pt | null; unit: string | null; x: number; y: num
 export class Stage {
   readonly renderer: THREE.WebGLRenderer;
   readonly overlay = document.createElement('div');
-  readonly effects = new Effects();
+  readonly effects = new Effects(() => this.reduced);
   readonly units = new Map<string, Unit>();
   private readonly arriving = new Map<string, symbol>();
   onHover: (p: Aimed) => void = () => {};
@@ -103,6 +127,16 @@ export class Stage {
   private bounds = { w: 20, h: 16 };
   private talls: Tall[] = [];
   private featured?: Tall;
+  private leash?: ReturnType<typeof dogLead>;
+  private mail?: ReturnType<typeof nightPost>;
+  private patrons?: ReturnType<typeof kettlePatrons>;
+  private steam?: ReturnType<typeof steamRibbon>;
+  private rain?: THREE.Texture;
+  private ford?: ReturnType<typeof atTheFord>;
+  private river?: ReturnType<typeof river>;
+  private mall?: ReturnType<typeof nationalMall>;
+  private alertLights?: ReturnType<typeof platformLights>;
+  private camp?: ReturnType<typeof siding>;
   private flicker: { light: THREE.PointLight; base: number; seed: number }[] = [];
   private movers: { o: THREE.Object3D; y: number; seed: number }[] = [];
   private waits: { left: number; done: () => void }[] = [];
@@ -120,17 +154,16 @@ export class Stage {
   private readonly oil = pools(puddleTexture('#120d08d8', '#1c130ad0', '#5a3a1690', '#f0b45ae0'));
   private bell?: { body: THREE.Group; swing: number };
   private readonly fires = new THREE.Group();
+  private firelight?: ReturnType<typeof burningOil>;
   private crossing?: ReturnType<typeof nightFerry>;
   private readonly landing = landingSquare();
   private readonly signals = new THREE.Group();
-  private readonly wires = new THREE.Group();
-  private readonly track = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ff3b52', transparent: true, depthWrite: false }));
-  private readonly rails = [-0.5, 0.5].map((z) => { const r = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.07).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ff5b6e', transparent: true, depthWrite: false, toneMapped: false })); r.position.set(0, 0.03, z); r.renderOrder = 3; return r; });
+  private cables?: ReturnType<typeof liveCables>;
+  private readonly track = expressWarning();
   private readonly still = matchMedia('(prefers-reduced-motion: reduce)');
   private generation = 0;
 
   constructor(private readonly host: HTMLElement, readonly options: StageOptions) {
-    this.track.name = 'express-warning';
     this.renderer = new THREE.WebGLRenderer({ antialias: options.quality === 'high', powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(options.quality === 'high' ? Math.min(2, devicePixelRatio) : 0.75);
     this.renderer.shadowMap.enabled = options.quality === 'high';
@@ -138,8 +171,7 @@ export class Stage {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     host.append(this.renderer.domElement, this.overlay);
     this.overlay.className = 'stage-overlay';
-    this.track.renderOrder = 1; this.track.visible = false; this.track.add(...this.rails);
-    this.world.add(this.set, this.effects.root, this.signals, this.wires, this.track, this.landing);
+    this.world.add(this.set, this.effects.root, this.signals, this.track, this.landing);
     for (const t of Object.keys(TINTS) as Tint[]) {
       const [color, opacity] = TINTS[t];
       const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(UNIT * 0.93, UNIT * 0.93).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, toneMapped: false }), 600);
@@ -160,7 +192,7 @@ export class Stage {
     const mine = ++this.generation;
     this.clear();
     this.bounds = { w: scene.map[0]!.length, h: scene.map.length };
-    const mood = scene.world === 'rift' ? RIFT : scene.indoor ? INDOOR[scene.id] ?? OUTDOOR.night : OUTDOOR[time];
+    const mood = scene.world === 'rift' && scene.id !== 'creek' ? RIFT : scene.indoor ? INDOOR[scene.id] ?? OUTDOOR.night : OUTDOOR[time];
     this.world.background = new THREE.Color(mood.sky);
     this.renderer.toneMappingExposure = mood.exposure;
     const sky = new THREE.HemisphereLight(...mood.hemi); this.set.add(sky);
@@ -178,17 +210,61 @@ export class Stage {
       if (!scene.indoor || l.height < 2) { const halo = new THREE.Sprite(new THREE.SpriteMaterial({ color: l.color, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false, map: haloTexture() })); halo.scale.setScalar(3.4 * l.power); halo.position.copy(light.position); this.set.add(halo); }
     }
     this.set.add(buildGround(scene));
+    if (scene.id === 'yard') {
+      this.mail = nightPost();
+      this.set.add(this.mail.root);
+    }
+    if (scene.id === 'bridge') this.set.add(torchlight());
+    if (scene.id === 'hall') this.set.add(court());
+    if (scene.id === 'lecture') {
+      const windows = rainWindows();
+      this.rain = windows.rain;
+      this.set.add(windows.group, lectureDesk());
+    }
+    if (scene.id === 'creek') this.set.add(rockCreek());
+    if (scene.id === 'bridge' || scene.id === 'creek') {
+      this.river = river(scene.id === 'bridge');
+      this.set.add(this.river.group);
+    }
+    if (scene.id === 'mall') {
+      this.mall = nationalMall(time, CAMERA_OFFSET, mood.sky, haloTexture());
+      this.set.add(this.mall.group);
+    }
+    if (scene.id === 'metro') {
+      this.alertLights = platformLights(haloTexture());
+      this.set.add(this.alertLights);
+    }
+    if (scene.id === 'siding') {
+      this.camp = siding(scene);
+      this.set.add(this.camp.group);
+    }
+    if (scene.id === 'tavern') this.set.add(lastOrders(scene.props), cardCloth());
     this.drawGrid(scene);
     const placed = [...scene.props.map((p) => ({ p, back: false })), ...(scene.backdrop ?? []).map((p) => ({ p, back: true }))];
     const built = await Promise.all([...placed.map(async ({ p, back }) => ({ p, back, o: await this.build(p) })), ...(scene.walls ? [this.walls(scene)] : [])]);
     if (mine !== this.generation) return false;
     for (const b of built) {
       if (b instanceof THREE.Group) { this.set.add(b); continue; }
-      this.set.add(b.o);
+      if (this.camp && b.back) this.camp.pines.add(b.o);
+      else this.set.add(b.o);
+      if (b.p.prop === 'ghost-tower') {
+        const body = b.o.getObjectByName('thornwood-bell');
+        if (body instanceof THREE.Group) this.bell = { body, swing: 0 };
+      }
+      if (scene.id === 'carriage' && b.p.prop === 'velvet-seat' && b.p.x === 5) {
+        const seat = reservedSeat();
+        b.o.add(seat);
+        this.steam = steamRibbon(seat, 'coffee-steam', -1.78, 1.63, 0.38);
+      }
       if (scene.id === 'tavern') {
-        if (b.p.prop === 'hearth') b.o.add(copperKettle());
+        if (b.p.prop === 'hearth') this.steam = steamRibbon(b.o, 'kettle-steam', 0.9, 1.56, -0.56);
         if (b.p.prop === 'rug') b.o.add(watchRug());
         if (b.p.prop === 'chair' && b.p.x === 8) b.o.add(savedSeat());
+      }
+      if (scene.id === 'ruin') {
+        if (b.p.prop === 'box') b.o.add(bedroll());
+        if (b.p.prop === 'skull-post') b.o.add(cookFire());
+        if (b.p.prop === 'wall-window' || b.p.prop === 'wall-cracked') b.o.add(ivy(b.p.prop === 'wall-window'));
       }
       if (scene.id === 'ruin' && b.p.prop === 'arch') {
         this.bell = { body: tollBell(), swing: 0 };
@@ -212,26 +288,54 @@ export class Stage {
         boat.position.set(-0.75, 1.03, 0);
         b.o.add(boat);
       }
+      if (b.p.prop === 'brazier') {
+        const pot = b.o.getObjectByName('supper-pot');
+        if (pot) this.steam = steamRibbon(pot, 'supper-steam', 0.24, 2.28, 0);
+      }
+      if (scene.id === 'georgetown' && b.p.prop === 'wagon') {
+        const bags = roofRack();
+        bags.position.copy(b.o.position);
+        bags.rotation.copy(b.o.rotation);
+        this.set.add(bags);
+      }
+      if (scene.id === 'georgetown' && b.p.prop === 'park-bench') {
+        const roll = bedroll();
+        roll.position.copy(b.o.position); roll.position.y += 0.5;
+        this.set.add(roll);
+      }
+      if (scene.id === 'georgetown' && b.p.prop === 'police') {
+        const passenger = policeCar();
+        passenger.position.copy(b.o.position);
+        this.set.add(passenger, droppedPermit());
+      }
       if (scene.id === 'siding' && b.p.prop === 'taxi') {
+        const cab = cabDetails();
+        cab.position.copy(b.o.position);
         const radio = taxiRadio();
         radio.position.add(b.o.position);
-        this.set.add(radio);
+        this.set.add(cab, radio);
       }
       if (b.p.prop === 'chest' || b.p.prop === 'chest-gold' || b.p.prop === 'bell-trunk') {
+        if (scene.id === 'crypt' && b.p.prop === 'chest-gold') b.o.add(claimSlip());
         const lid = b.o.getObjectByName(b.p.prop === 'chest-gold' ? 'chest_gold_lid' : 'chest_lid');
         if (lid) this.chests.push({ at: { x: b.p.x, y: b.p.y }, body: b.o, lid });
       }
       const view = b.o.getObjectByName('city-lights');
       if (view instanceof THREE.Mesh && view.material instanceof THREE.MeshBasicMaterial) this.windows = view.material.map;
-      b.o.traverse((o) => { if (o.name === 'floating' || o.name === 'flame' || o.name === 'tear') this.movers.push({ o, y: o.name === 'flame' ? o.scale.y : o.position.y, seed: this.movers.length }); });
       if (propDef(b.p.prop).tall && !b.back) this.makeTall(b.o);
     }
+    this.set.traverse(o => {
+      if (o.name === 'floating' || o.name === 'flame' || o.name === 'tear') {
+        this.movers.push({ o, y: o.position.y, seed: this.movers.length });
+      }
+    });
     this.zoom = this.rested = this.restZoom(); this.zoomTo = null;
     this.resize();
     this.look({ x: this.bounds.w / 2, y: this.bounds.h / 2 }, true);
     return true;
   }
 
+  private pull?: ReturnType<typeof braceDoors>;
   private windows: THREE.Texture | null = null;
 
   private async build(p: Placed): Promise<THREE.Object3D> {
@@ -247,11 +351,16 @@ export class Stage {
   private async walls(scene: Scene): Promise<THREE.Group> {
     const g = new THREE.Group(), kinds = scene.walls === 'plaster' ? ['wall', 'wall_archedwindow_open', 'wall_shelves', 'wall'] : ['wall', 'wall_cracked', 'wall', 'wall_arched'];
     const banners = scene.walls === 'plaster' ? ['banner_red', 'banner_green'] : ['banner_blue', 'banner_patternA_red'];
+    const panes = scene.id === 'tavern' ? nightGlass(false) : null;
     let i = 0;
     for (const [length, horizontal] of [[this.bounds.w, true], [this.bounds.h, false]] as const) for (const at of wallRun(length, horizontal)) {
+      const kind = scene.id === 'lecture' && horizontal ? 'wall' : kinds[i % kinds.length];
       const wall = scene.id === 'crypt' && horizontal && at.x === this.bounds.w * UNIT / 2
-        ? cryptDoors() : await loadModel(`dungeon/${kinds[i % kinds.length]}`);
+        ? cryptDoors() : await loadModel(`dungeon/${kind}`);
       wall.position.set(at.x, 0, at.z); wall.rotation.y = at.turn; g.add(wall);
+      if (panes && kind === 'wall_archedwindow_open') {
+        wall.add(innWindow(horizontal && i === 9 ? nightGlass(true) : panes));
+      }
       if (scene.id === 'tavern' && horizontal && i === 8) {
         const door = kettleNotice();
         door.position.set(at.x, 0, at.z + 0.68);
@@ -296,8 +405,8 @@ export class Stage {
     cars.visible = arriving;
   }
 
-  async trainDoors(open: boolean, animate: boolean) {
-    const left = this.set.getObjectByName('train-left'), right = this.set.getObjectByName('train-right');
+  async trainDoors(open: boolean, animate: boolean, pair: 'train' | 'rescue' = 'train') {
+    const left = this.set.getObjectByName(`${pair}-left`), right = this.set.getObjectByName(`${pair}-right`);
     if (!left || !right) return;
     const from = right.position.x, to = open ? 0.93 : 0;
     await this.transition(animate, 0.75, t => {
@@ -320,7 +429,18 @@ export class Stage {
   }
 
   private clear() {
+    this.effects.clear();
     this.windows = null;
+    this.pull = undefined;
+    this.mail = undefined;
+    this.patrons = undefined;
+    this.steam = undefined;
+    this.camp = undefined;
+    this.mall = undefined;
+    this.river = undefined;
+    this.rain = undefined;
+    this.ford = undefined;
+    this.alertLights = undefined;
     this.crossing = undefined;
     this.showSignals([]);
     this.arriving.clear();
@@ -356,12 +476,29 @@ export class Stage {
     return this.units.get(c.id);
   }
   /** Someone who isn't part of the fight. */
-  async addFigure(id: string, look: Look, pos: Pt, facing: Pt, lift = 0) {
-    const u = await this.addUnit({ id, name: id, look, pos, size: 'medium', side: 'party', hp: 1, maxHp: 1, attacks: [] });
+  async addFigure(id: string, look: Look, pos: Pt, facing: Pt, options: Pick<Bystander, 'lift' | 'holding' | 'seated' | 'gesture' | 'offset'> = {}) {
+    const { lift = 0, holding, seated } = options;
+    const u = await this.addUnit({ id, name: id, look, pos, size: 'medium', side: 'party', hp: 1, maxHp: 1, attacks: [] }, seated ? {} : holding);
     if (!u) return;
     u.actor.root.position.y = lift;
-    u.plate.hidden = true; u.ring.visible = false;
+    if (options.offset) {
+      u.actor.root.position.x += UNIT * options.offset.x;
+      u.actor.root.position.z += UNIT * options.offset.y;
+    }
+    u.figure = true; u.plate.hidden = true; u.ring.visible = false;
     const to = cellCenter(facing); u.actor.face(to.x, to.z, true);
+    if (id === 'extra-biscuit') {
+      const milo = this.units.get('extra-milo');
+      if (milo) this.leash = dogLead(milo.actor.root, u.actor.root);
+    }
+    if (options.gesture) u.actor.gesture(options.gesture);
+    if (seated === 'curb') u.actor.sit(curbSeat(holding?.off === 'permit-sign'));
+    else if (seated) {
+      // The chair animation puts the hips behind the actor's origin.
+      const feet = u.actor.root.position;
+      feet.addScaledVector(to.sub(feet).normalize(), 0.59 * look.scale);
+      u.actor.sit(lapBook(seated, look.cloth));
+    }
   }
 
   async ferry(count: number | null, animate = true) {
@@ -381,7 +518,171 @@ export class Stage {
     if (this.bell && !this.reduced) this.bell.swing = 1;
   }
 
-  showObject(name: string, visible: boolean) {
+  knock() { this.patrons?.knock(); }
+
+  addressTrunk(owner: string) {
+    const lid = this.set.getObjectByName('chest_lid');
+    if (this.camp && lid) markTrunk(lid, owner);
+  }
+
+  async crossCreek(escort: boolean, animate: boolean) {
+    const ford = this.ford;
+    if (!ford) return;
+    if (escort) this.ford = undefined;
+    await this.transition(animate, escort ? 1.9 : 1.08, escort ? ford.escort() : ford.approach());
+  }
+
+  async lowerGate(animate: boolean) {
+    const gate = this.set.getObjectByName('portcullis');
+    if (!gate || gate.position.y === 0) return;
+    this.units.get('extra-0')?.actor.rest();
+    const start = gate.position.y;
+    await this.transition(animate, 1.68, t => { gate.position.y = start * (1 - t * t); });
+    if (animate) this.shake(0.1);
+  }
+
+  async moveTollDoor(open: boolean) {
+    const door = this.mall?.door;
+    if (!door || door.frame.visible === open) return;
+    if (open) this.units.get('foe-0')?.actor.face(22, 19, true);
+    await this.transition(true, 0.85, t => door.open(open ? t : 1 - t));
+  }
+
+  brace(ids: string[]) {
+    const frame = this.set.getObjectByName('doors-right');
+    if (!frame) return;
+    this.pull = braceDoors(this.units, ids);
+    this.pull(frame.position.x / 1.65);
+  }
+
+  async blackout(animate: boolean) {
+    if (!this.windows) return;
+    this.windows = null;
+    await this.transition(animate, 1.48, cutPower(this.set, this.flicker));
+  }
+
+  showObject(name: string, visible: boolean, lead?: string) {
+    if (name === 'kettle-patrons') {
+      // A saved conversation can resume after a patron has joined the party.
+      this.patrons = kettlePatrons(this.set, id => {
+        const u = this.units.get(id);
+        return u?.figure ? u.actor : undefined;
+      });
+      return;
+    }
+    if (this.patrons?.show(name, visible)) return;
+    if (this.mail) {
+      this.mail.show(name, visible, lead ? this.units.get(lead) : undefined, this.units.get('extra-0')?.actor);
+      return;
+    }
+    if (name === 'play-lute') {
+      const bard = this.units.get('fizzwick');
+      if (!bard) return;
+      // Continue may restore just the final, stowed state at the doors.
+      bard.ring.visible = false;
+      bard.actor.root.position.set(8.21, 0, 7.55);
+      bard.actor.face(10, 11, true);
+      bard.actor.playLute(visible);
+      return;
+    }
+    if (name === 'pocket-watch') {
+      const driver = this.units.get('foe-0')?.actor;
+      if (visible) driver?.face(35, 11, true);
+      driver?.checkTime(visible);
+      return;
+    }
+    if (name === 'car-power' && !visible) { void this.blackout(false); return; }
+    if (name === 'ten-minutes') {
+      const old = this.set.getObjectByName('reserved');
+      if (old) old.visible = !visible;
+    }
+    if (lead && (name === 'take-seat' || name === 'all-seated') && visible) {
+      takeSeats(this.units, lead, name === 'all-seated');
+      return;
+    }
+    if (lead && (name === 'operator' || name === 'dean-cap') && visible) {
+      relieveDriver(this.units, name === 'operator' ? lead : 'extra-dean');
+      return;
+    }
+    if (name === 'fanfare' && !visible) {
+      for (const unit of this.units.values()) unit.actor.lowerTrumpet();
+      this.units.get('young-fizzwick')?.actor.rest();
+      return;
+    }
+    if ((name === 'curtain-call' || name === 'guarded-bow') && visible) {
+      const singer = this.units.get('young-fizzwick')?.actor;
+      if (!singer) return;
+      singer.face(24.2, 16, true);
+      singer.gesture('bow');
+      if (name === 'curtain-call') return;
+      // In the surrender tableau the guards have him by both sleeves.
+      // After a fight, leave defeated actors exactly where they fell.
+      for (const [i, side] of [-1, 1].entries()) {
+        const guard = this.units.get('foe-' + i);
+        if (!guard) continue;
+        guard.actor.root.position.set(25 + side * 1.55, 0, 12 - side * 0.62);
+        guard.actor.face(25, 12, true);
+        guard.actor.gesture('reach');
+      }
+      return;
+    }
+    if (name === 'vreka-tree') {
+      if (!visible) { void this.crossCreek(true, false); return; }
+      const sister = this.units.get('foe-0')?.actor, ranger = this.units.get('grukka')?.actor;
+      if (sister && ranger) this.ford = atTheFord(sister, ranger);
+      return;
+    }
+    if (name === 'creek-crossing' && visible) { void this.crossCreek(false, false); return; }
+    if (name === 'river-stone' && visible) { this.ford?.wait(); return; }
+    if (name === 'portcullis' && visible) {
+      void this.lowerGate(false);
+      return;
+    }
+    if (name === 'siding-platform') {
+      this.camp?.pave(visible);
+      return;
+    }
+    if (name === 'toll-door') {
+      this.mall?.door.open(visible ? 1 : 0);
+      if (visible) this.units.get('foe-0')?.actor.face(22, 19, true);
+      return;
+    }
+    if (name === 'lowered-bows') {
+      const stack = this.set.getObjectByName(name) ?? new THREE.Group();
+      stack.name = name;
+      stack.visible = visible;
+      for (const [id, u] of this.units) {
+        if (!id.startsWith('foe-')) continue;
+        const held = u.actor.root.getObjectByName('bow');
+        if (!held) continue;
+        held.visible = !visible;
+        if (stack.getObjectByName(id)) continue;
+        const bow = longbow(false);
+        bow.name = id;
+        bow.rotation.set(-Math.PI / 2, 0, -0.35 + stack.children.length * 0.22);
+        bow.position.copy(u.actor.root.position);
+        bow.position.y = 0.08; bow.position.z += 0.56;
+        stack.add(bow);
+      }
+      if (!stack.parent) this.set.add(stack);
+      return;
+    }
+    if (name === 'dreg-phone') {
+      // Dreg leads the cousins even for a solo hero. Let the prop follow his idle pose.
+      const dreg = this.units.get('foe-0')?.actor;
+      const head = dreg?.root.getObjectByName('head');
+      const speaker = this.units.get('fizzwick')?.actor;
+      if (!head || !dreg || !speaker) return;
+      const prop = head.getObjectByName(name);
+      if (prop) prop.visible = visible;
+      else if (visible) head.add(blackGlass(haloTexture()));
+      if (visible) {
+        const at = speaker.root.position;
+        dreg.face(at.x, at.z, true);
+        if (!this.reduced) speaker.once('Cheer');
+      }
+      return;
+    }
     const item = this.set.getObjectByName(name);
     if (item) item.visible = visible;
   }
@@ -390,13 +691,21 @@ export class Stage {
     const chest = this.chests.find(c => same(c.at, at));
     if (!chest) return;
     const from = chest.lid.rotation.x, to = open ? -Math.PI * 0.6 : 0;
-    await this.transition(animate, 0.4, t => { chest.lid.rotation.x = from + t * (to - from); });
+    const slip = chest.body.getObjectByName('fare-slip');
+    await this.transition(animate, 0.4, t => {
+      chest.lid.rotation.x = from + t * (to - from);
+      if (slip) slip.visible = chest.lid.rotation.x < -0.85;
+    });
   }
 
   async openExit(animate: boolean) {
     const hatch = this.set.getObjectByName('toll-hatch');
     if (hatch) {
-      await this.transition(animate, 1, t => { hatch.position.z = -3.2 * t; });
+      const glow = this.set.getObjectByName('toll-light');
+      await this.transition(animate, 1, t => {
+        hatch.position.z = -3.2 * t;
+        if (glow instanceof THREE.PointLight) glow.intensity = 4.5 * t;
+      });
       hatch.visible = false;
       return;
     }
@@ -436,6 +745,7 @@ export class Stage {
       if (left && right) {
         left.position.x = -1.65 * t;
         right.position.x = 1.65 * t;
+        this.pull?.(t);
         for (const beam of lightOnFloor) { beam.visible = t > 0; beam.scale.x = t; }
         // Pull clear of the frame before sliding along the carriage.
         left.position.z = right.position.z = Math.min(0.3, t * 3);
@@ -480,6 +790,7 @@ export class Stage {
   clearMarkers() { for (const m of this.markers) m.el.remove(); this.markers = []; }
 
   removeUnit(id: string) {
+    if (id === 'extra-milo' || id === 'extra-biscuit') this.leash = undefined;
     this.arriving.delete(id);
     const u = this.units.get(id);
     if (!u) return;
@@ -501,6 +812,32 @@ export class Stage {
   showRing(id: string) { const u = this.units.get(id); if (u) { u.ring.visible = true; } }
   middle(id: string): THREE.Vector3 { const u = this.units.get(id); return u ? u.actor.root.position.clone().setY(u.actor.height * 0.55) : new THREE.Vector3(); }
   place(id: string, p: Pt) { const u = this.units.get(id); if (u) u.actor.root.position.copy(cellCenter(p, 0, u.space)); }
+
+  async strike(id: string, target: string, attack: Attack, degree: Degree, sound: (cue: 'swing' | 'shot') => void) {
+    const actor = this.units.get(id)?.actor;
+    if (!actor) return;
+    const from = this.middle(id), to = this.middle(target);
+    actor.face(to.x, to.z);
+    this.units.get(target)?.actor.face(from.x, from.z);
+    const shot = attack.range ? await readyShot(actor, attack) : undefined;
+    const { hit } = actor.swing(attack, to);
+    if (!attack.range) {
+      sound('swing');
+      if (!this.reduced && attack.hand !== 'body' && attack.type === 'slashing') {
+        const { blade, trace } = bladeTrail(from, to, attack, hit, degree === 3);
+        this.effects.track(blade, hit + 0.17, trace);
+      }
+    }
+    await this.wait(hit);
+    if (!shot) return;
+    try {
+      if (this.units.get(id)?.actor !== actor) return;
+      sound('shot');
+      const { flight, move } = shot.launch(from, to, degree < 2, this.reduced);
+      this.effects.track(flight, shot.life, move);
+      await this.wait(shot.life);
+    } finally { shot.restore(); }
+  }
 
   async glide(id: string, to: Pt, seconds: number, turn = true) {
     const u = this.units.get(id);
@@ -538,42 +875,24 @@ export class Stage {
   /** Sets these squares on fire, and puts everything else out. */
   burn(cells: Pt[]) {
     release(this.fires); this.fires.clear();
-    const [glow, outer, inner] = ['#ff5a1a', '#ff8a2a', '#ffd060'].map((color, i) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity: [0.5, 0.75, 0.8][i]!, depthWrite: false, blending: i ? THREE.AdditiveBlending : THREE.NormalBlending }));
-    for (const p of cells) {
-      const bed = new THREE.Mesh(new THREE.PlaneGeometry(UNIT, UNIT).rotateX(-Math.PI / 2), glow);
-      bed.position.set((p.x + 0.5) * UNIT, 0.04, (p.y + 0.5) * UNIT); this.fires.add(bed);
-      for (let i = 0; i < 4; i++) {
-        const r = Math.sin(p.x * 12.9 + p.y * 78.2 + i * 37.7) * 0.5 + 0.5, tongue = new THREE.Mesh(new THREE.ConeGeometry(0.24 + r * 0.16, 0.8 + r * 0.8, 7).translate(0, 0.4 + r * 0.4, 0), i % 2 ? inner : outer);
-        tongue.position.set((p.x + 0.28 + (i % 2) * 0.44) * UNIT, 0.04, (p.y + 0.28 + (i >> 1) * 0.44) * UNIT); tongue.name = 'tongue'; this.fires.add(tongue);
-      }
-    }
+    this.firelight = cells.length ? burningOil(cells) : undefined;
+    if (this.firelight) this.fires.add(this.firelight.root);
   }
 
-  /** Lays live cables on the floor: a loose coil, a torn end, and a glow that spits. */
   wire(cells: Pt[]) {
-    release(this.wires); this.wires.clear();
-    const rubber = new THREE.MeshStandardMaterial({ color: '#1b1d22', roughness: 0.7 }), bare = new THREE.MeshBasicMaterial({ color: '#bdf3ff' });
-    for (const p of cells) {
-      const coil = new THREE.Group();
-      for (const [r, x, z] of [[0.52, 0, 0], [0.4, 0.16, 0.1]] as const) { const loop = new THREE.Mesh(new THREE.TorusGeometry(r, 0.07, 6, 28).rotateX(Math.PI / 2), rubber); loop.position.set(x, 0.08, z); coil.add(loop); }
-      const end = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.75, 6).rotateZ(1), rubber), tip = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 6), bare);
-      end.position.set(-0.3, 0.27, -0.2); tip.position.set(-0.62, 0.48, -0.2);
-      const glow = new THREE.Mesh(new THREE.CircleGeometry(UNIT * 0.48, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#2fc4ff', transparent: true, depthWrite: false }));
-      glow.position.y = 0.04; glow.name = 'glow'; glow.renderOrder = 1;
-      const arcs = new THREE.Group(); arcs.name = 'arcs';
-      for (let k = 0; k < 4; k++) {
-        const points = [0, 1, 2, 3, 4].map((s) => new THREE.Vector3(-0.62 + Math.cos(k * 1.7) * s * 0.24 + (s % 2 ? 0.12 : -0.08), Math.max(0.05, 0.48 + (s % 2 ? 0.3 : 0) - s * 0.12), -0.2 + Math.sin(k * 1.7) * s * 0.24));
-        arcs.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points, false, 'catmullrom', 0), 16, 0.035, 4), bare));
-      }
-      coil.add(end, tip, glow, arcs); coil.position.set((p.x + 0.5) * UNIT, 0, (p.y + 0.5) * UNIT); coil.rotation.y = p.x * 2.4 + p.y;
-      this.wires.add(coil);
+    if (this.cables) {
+      this.cables.root.removeFromParent();
+      release(this.cables.root);
     }
+    this.cables = cells.length ? liveCables(cells) : undefined;
+    if (this.cables) this.world.add(this.cables.root);
   }
 
   /** Lights the lane an express is about to come down, or puts it out. */
   light(row: number | null, rows: number, width: number) {
     this.track.visible = row !== null;
     if (row === null) return;
+    this.track.material.map!.repeat.x = width / 2;
     this.track.scale.set(width * UNIT, 1, rows * UNIT); this.track.position.set((width * UNIT) / 2, 0.042, (row + rows / 2) * UNIT);
   }
 
@@ -593,6 +912,12 @@ export class Stage {
     const u = this.units.get(id);
     if (!u) return;
     await this.glide(id, over, 0.16, false);
+    if (flat && this.cables) {
+      const arc = (side: number, height: number) => cellCenter(over, height).add(new THREE.Vector3(side, 0, -side));
+      const shoulder = Math.max(0.85, u.actor.height * 0.65);
+      this.effects.lightning([arc(-0.65, 0.14), arc(-0.84, shoulder), arc(0, shoulder + 0.3), arc(0.84, shoulder), arc(0.65, 0.14)], '#6ae6ff', 0.55);
+      this.effects.ring(cellCenter(over), '#54c9fc', 1.05, 0.46);
+    }
     const total = 0.34 / this.pace;
     for (let t = 0; t < total;) { t += await this.nextFrame(); u.actor.root.position.y = flat ? 0 : -2.6 * Math.min(1, t / total) ** 2; }
     this.shake(0.2);
@@ -640,11 +965,10 @@ export class Stage {
   say(id: string, text: string, speaker = false) {
     if (!this.units.has(id)) return;
     const el = document.createElement('div');
-    el.className = 'bubble'; el.textContent = text;
+    el.className = speaker ? 'bubble speaker-name' : 'bubble'; el.textContent = text;
     this.bubble?.el.remove(); this.overlay.append(el);
     const bubble = { el, id }; this.bubble = bubble; this.follow();
-    if (speaker) el.classList.add('speaker-name');
-    else setTimeout(() => { el.remove(); if (this.bubble === bubble) this.bubble = null; }, 1200 + text.length * 45);
+    if (!speaker) setTimeout(() => { el.remove(); if (this.bubble === bubble) this.bubble = null; }, 1200 + text.length * 45);
   }
   /** Turn the people in a conversation toward each other without moving their feet. */
   converse(speaker: string, listener: string, name: string) {
@@ -668,7 +992,19 @@ export class Stage {
     const u = this.bubble && this.units.get(this.bubble.id);
     if (!this.bubble || !u) return;
     const { el } = this.bubble, at = this.project(u.actor.root.position.clone().setY(u.actor.root.position.y + u.actor.height + 0.5)), i = this.insets, half = el.offsetWidth / 2 + 8;
-    el.style.left = `${Math.max(i.left + half, Math.min(this.host.clientWidth - i.right - half, at.x))}px`; el.style.top = `${Math.max(i.top + el.offsetHeight + 8, at.y - 14)}px`;
+    const right = this.host.clientWidth - i.right, top = i.top + el.offsetHeight + 8;
+    // On short screens a clamped name can completely cover the speaker.
+    const space = Math.max(18, u.actor.height * 0.45 * this.host.clientHeight / (2 * this.zoom));
+    let side = 0;
+    if (el.classList.contains('speaker-name') && at.y < top) {
+      if (at.x + space + 2 * half < right) side = 1;
+      else if (at.x - space - 2 * half > i.left) side = -1;
+    }
+    el.classList.toggle('name-right', side === 1);
+    el.classList.toggle('name-left', side === -1);
+    const x = at.x + side * (space + half);
+    el.style.left = `${Math.max(i.left + half, Math.min(right - half, x))}px`;
+    el.style.top = `${Math.max(top, side ? at.y + space + el.offsetHeight / 2 : at.y - 14)}px`;
   }
 
   project(v: THREE.Vector3, r = this.host.getBoundingClientRect()): { x: number; y: number } { const p = v.project(this.camera); return { x: ((p.x + 1) / 2) * r.width, y: ((1 - p.y) / 2) * r.height }; }
@@ -887,18 +1223,27 @@ export class Stage {
     if (bounds && this.returnTo) this.point(this.returnTo, arrows, bounds);
     if (bounds && this.leader && this.leader !== this.returnTo && !this.leader.plate.hidden) this.point(this.leader, arrows, bounds);
     for (const u of this.units.values()) {
-      u.actor.tick(dt * Math.min(4, this.pace));
+      u.actor.tick(dt * Math.min(4, this.pace), instant, dt);
       if (u.ring.userData.active) u.ring.scale.setScalar(instant ? 1.08 : 1.08 + Math.sin(t * 4) * 0.06);
       if (!bounds || u.plate.hidden) continue;
       const p = this.project(u.actor.root.position.clone().setY(u.actor.height + 0.25), bounds);
       u.plate.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px)`;
       if (u.side === 'foe' && u !== this.leader) this.point(u, arrows, bounds);
     }
+    this.leash?.();
     this.positionMarkers();
-    this.wires.children.forEach((w, i) => { const glow = w.getObjectByName('glow') as THREE.Mesh<THREE.BufferGeometry, THREE.Material>; const spit = this.reduced ? 0 : Math.max(0, Math.sin(t * 5 + i * 2) * Math.sin(t * 13 + i)); glow.material.opacity = 0.4 + spit * 0.4; w.getObjectByName('arcs')!.children.forEach((a, k) => { a.visible = this.reduced ? k === 0 : Math.floor(t * 11 + i * 3) % 6 === k; }); });
-    if (!this.reduced) this.fires.children.forEach((f, i) => { if (f.name === 'tongue') f.scale.y = 0.8 + Math.sin(t * 11 + i * 1.9) * 0.3; });
-    if (!this.reduced) this.track.material.opacity = 0.28 + Math.sin(t * 5) * 0.1;
+    this.cables?.tick(t, instant);
+    this.firelight?.tick(t, instant);
+    this.track.material.opacity = instant ? 0.92 : 0.85 + Math.sin(t * 5) * 0.14;
     for (const f of this.flicker) f.light.intensity = instant ? f.base : f.base * (0.93 + Math.sin(t * 7 + f.seed) * 0.04 + Math.sin(t * 17 + f.seed * 3) * 0.03);
+    if (!instant) this.steam?.(t);
+    this.mail?.tick(t, dt, instant);
+    this.patrons?.tick(dt, instant);
+    this.camp?.tick(t, instant);
+    this.mall?.tick(t, instant);
+    if (!instant) this.river?.tick(dt);
+    if (!instant && this.rain) this.rain.offset.y = (this.rain.offset.y + dt * 0.62) % 1;
+    if (this.alertLights?.visible) this.alertLights.material.opacity = instant ? 0.82 : 0.55 + 0.43 * Math.sin(t * 3.5);
     if (!instant && this.windows) this.windows.offset.x = (this.windows.offset.x + dt * 0.028) % 1;
     if (!instant) for (const m of this.movers) { if (m.o.name === 'flame') m.o.scale.y = 0.85 + Math.sin(t * 13 + m.seed * 2) * 0.22; else if (m.o.name === 'tear') m.o.scale.set(1 + Math.sin(t * 2.1 + m.seed) * 0.09, 1 + Math.sin(t * 1.3 + m.seed) * 0.03, 1); else { m.o.position.y = m.y + Math.sin(t * 0.8 + m.seed) * 0.22; m.o.rotation.y = t * 0.12 + m.seed; } }
     this.fadeTalls(dt);
@@ -960,8 +1305,7 @@ export class Stage {
 
 /** Milliseconds between frames while the player is thinking. Phones get hot otherwise. */
 const IDLE_FRAME = 1000 / 31;
-const PITCH = 0.66;
-const CAMERA_OFFSET = new THREE.Vector3(Math.cos(PITCH) * Math.SQRT1_2, Math.sin(PITCH), Math.cos(PITCH) * Math.SQRT1_2).multiplyScalar(90);
+
 
 let halo: THREE.Texture | undefined;
 const pools = (map: THREE.Texture) => {

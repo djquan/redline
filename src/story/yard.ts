@@ -1,30 +1,38 @@
+import type { Look } from '../rules/look';
 import type { Cast } from '../rules/monster';
 import type { Director } from './director';
-import { DENISE, RAY, chorus, only } from './people';
+import { TRAVELLER, WORKER, chorus, only } from './people';
 import type { World } from './world';
 
-export const RITA = { name: 'Rita Bell', look: { ...DENISE.look, cloth: '#204148', hair: '#c2b5aa', accent: '#ca8a36' } };
+export const RITA = { name: 'Rita Bell', look: { ...TRAVELLER, cloth: '#156053', hair: '#c2b5aa', accent: '#ca8a36', features: ['post-coat', 'mail-cap'] } satisfies Look };
 // Give every sorter a name so the fight record can tell us whether the whole shift got back.
 const SORTERS = [
-  { id: 'ruffian-foe', name: 'Mr. Louis', hp: 16, look: { ...RAY.look, cloth: '#204148' } },
-  { id: 'archer-sentry', name: 'Miss Tilly', hp: 13, look: { ...DENISE.look, cloth: '#204148' } },
-  { id: 'cultist', name: 'Eddie from Parcel Post', hp: 8, round: 2, look: { ...RAY.look, cloth: '#263c47', hair: '#805535' } },
-  { id: 'cultist', name: 'The new man', hp: 8, round: 2, look: { ...RAY.look, cloth: '#36554b', hair: '#151917' } },
+  { id: 'ruffian-foe', name: 'Mr. Louis', hp: 16, look: { ...WORKER, features: ['mail-cap'], cloth: '#204148' } },
+  { id: 'archer-sentry', name: 'Miss Tilly', hp: 13, look: { ...TRAVELLER, features: ['mail-cap', 'satchel'], cloth: '#204148' } },
+  { id: 'cultist', name: 'Eddie from Parcel Post', hp: 8, round: 2, look: { ...WORKER, features: ['mail-cap'], cloth: '#263c47', hair: '#805535' } },
+  { id: 'cultist', name: 'The new man', hp: 8, round: 2, look: { ...WORKER, features: ['mail-cap'], cloth: '#36554b', hair: '#151917' } },
 ] satisfies Cast[];
 const sites = [{ x: 8, y: 5 }, { x: 12, y: 9 }] as const;
 const rita = { ...RITA, at: { x: 9, y: 4 }, facing: { x: 8, y: 6 } };
+const atSlot = { ...RITA, at: { x: 9, y: 2 }, offset: { x: 0.56, y: 0.32 }, facing: { x: 9, y: 1 } };
+const signalView = { line: 1, at: { x: 10.5, y: 6.67 }, wide: 1.19 };
 const shift = SORTERS.map(({ name, look }, i) => ({
   name, look, at: { x: 12 + i, y: i % 2 ? 5 : 4 }, facing: rita.at,
 }));
 
 export async function nightMail(d: Director, w: World) {
   await d.scene('yard', 'night');
-  await d.crowd([rita, ...shift]);
+  await d.crowd([atSlot, ...shift]);
   await d.signals(sites.map(at => ({ at, lit: false })));
-  await d.look({ x: 10, y: 5 }, 1.35);
+  await d.showObject('return-letter', true);
+  await d.look({ x: 9.65, y: 2.04 }, 0.57);
   await d.say(null, 'NIGHT MAIL. A red coach, very fine and very old, steaming at the joints. A woman in a green coat is trying to get a letter into the slot in its side. It keeps spitting it back.');
+  await d.showObject('return-letter', false);
   await d.say(RITA, `Are you ${w.you.name}? Oh, good. Would you mind sitting down? It’s addressed to the occupant of your seat.`);
+  await d.showObject('cart-seat', true);
+  await d.look({ x: 8.21, y: 3.29 }, 0.48);
   await d.say(null, 'You sit on the edge of a cart. The envelope goes quite still.');
+  await d.look(signalView.at, signalView.wide, signalView);
   await d.say(RITA, 'Now I can take it off the car. I need two green lamps for that. Our boys see anybody cross the line before the green and they do their level best to kill them.', 'They’ve been sorting mail since 1912. They’re very good at the first part of an instruction.');
   const c = await d.choose(RITA, 'I’d take it kindly if you could get all of them back to me. I’m short as it is.', [
     { id: 'flags', text: 'Cross the tracks. Light both signals.', why: 'Keep the sorters alive and Rita can help you later' },
@@ -33,7 +41,10 @@ export async function nightMail(d: Director, w: World) {
     ...only(w.has('minute-returned'), { id: 'show-receipt', text: 'Get Arthur on the yard phone. He knows how to give two rings.', why: 'The Night Window' }),
     { id: 'walk-away', text: 'Let the mail go by.' },
   ]);
+  await d.showObject('cart-seat', false);
   if (c.id === 'walk-away') {
+    await d.showObject('tap-letter', true);
+    await d.look({ x: 8.24, y: 2.91 }, 0.36);
     await d.say(null, 'As soon as you stand up, the corner of the envelope starts tapping on the cart.');
     return;
   }
@@ -51,8 +62,10 @@ export async function nightMail(d: Director, w: World) {
   else if (c.passed) await d.say(RITA, 'Lord, you sound just like the old Baltimore train. Even got the little wheeze at the end.');
   else {
     if (c.id === 'whistle') await d.say(RITA, 'That’s “livestock loose upon the line.” They’ll be out with the ropes. Run!');
+    await d.look({ x: 10, y: 5 }, 1.35);
     await d.crowd([rita]);
     await d.meet(SORTERS);
+    await d.look(signalView.at, signalView.wide, signalView);
     await d.say(RITA, 'Find the two gold lamps. Get up close and use the switch in your gear. Two greens and everybody goes home.');
     const r = await d.fight(SORTERS, { kind: 'signal', sites });
     w.afterFight(r);
@@ -67,29 +80,40 @@ export async function nightMail(d: Director, w: World) {
     w.did('The night mail got through short-handed.');
     await d.say(RITA, 'I’ll have to go with the car. I can still do the route myself if I don’t take my lunch.');
   }
+  await d.showObject('chess-letter', true);
+  await d.look({ x: 7.66, y: 3.01 }, 0.34);
   await d.say(null, 'The stamp’s upside down. There’s a very good drawing of a horse on the back. Inside, in pencil, with room for a reply at the bottom.',
     '“Dear Person Sitting Next to My Dad,\nWould you ask him what I do about the horse? I know where it goes but I lost it. We only have one set. He has the white ones with him.\nYours truly,\nNell, Room 7.”');
+  await d.look({ x: 9, y: 3 }, 0.63);
   await d.say(RITA, 'Enclosed, one chessboard. Folded. Good lord, look at the creases on that.');
+  await d.look({ x: 8, y: 5 }, 1);
   await chorus(d, w, {
     pip: 'A button. I played for a year with a button. It was a bishop, though.',
     maren: 'Mine used to let me win. Then one day he asked if I’d let him. Best day of my life.',
     grukka: 'I know this game. You’re allowed to go over the top of people if you’ve got a horse.',
     ilyrene: 'She’s got him in three. I hope he knows.',
   }, 1);
+  await d.look({ x: 7.86, y: 3.06 }, 0.33);
   const reply = await d.choose(null, 'There’s purple ink on the white squares. Somebody’s been answering her.', [
     { id: 'send-on', text: 'Forward it to the next seat. Give her father his move.' },
     { id: 'send-knight', text: 'Send Nell the little brass horse off the mail cart.', why: 'Rita offers you a screwdriver' },
     { id: 'send-button', text: 'Sew a button to the paper. “A horse is whatever you say it is.”' },
   ]);
   if (reply.id === 'send-on') {
+    await d.showObject('five-legs', true);
     w.flag('sent-on'); w.did('You left Nell’s father to make his own move.');
     await d.say(null, 'You write NEXT SEAT in the space for the address. On the paper, in purple ink, a very bad drawing of a horse takes shape. It’s got five legs.');
   } else if (reply.id === 'send-knight') {
+    await d.showObject('brass-knight', true);
     w.flag('sent-knight'); w.did('You sent Nell a brass knight.');
     await d.say(null, 'Rita makes you buy a stamp for the extra weight. She takes a button.');
   } else {
+    await d.showObject('four-hole-button', true);
     w.flag('sent-button'); w.did('You gave Nell a horse with four holes in it.');
+    await d.look({ x: 8.81, y: 3.34 }, 0.51, { line: 1, at: { x: 8.81, y: 3.34 }, wide: 0.51 });
     await d.say(RITA, 'You know, I wish somebody’d told me that when I was seven.');
   }
+  await d.look({ x: 9.58, y: 1.95 }, 0.54);
+  await d.showObject('posted-letter', true);
   await d.say(null, 'Rita puts it in the slot. For a moment you hear the sound of a whole room of children moving their chairs.');
 }

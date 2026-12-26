@@ -13,37 +13,37 @@ export const PREMADES: Build[] = [
     id: 'maren', name: 'Maren Holt', bio: 'Held Tollgate Bridge for a night and a morning. She doesn’t drink with people who call it a siege.', ancestry: 'human', heritage: 'versatile-human', ancestryFeat: 'natural-ambition', generalFeats: ['toughness'],
     background: 'warrior', cls: 'fighter', subclass: 'fighter-athletics', classFeats: ['sudden-charge', 'reactive-shield'], keyAbility: 'str', ancestryBoosts: ['str', 'con'], backgroundBoosts: ['str', 'wis'], freeBoosts: ['str', 'dex', 'con', 'wis'],
     skills: ['acrobatics', 'survival', 'society'], cantrips: [], spells: [], armor: 'breastplate', hands: { main: 'longsword', off: 'steel-shield' }, items: { 'healing-potion': 1 },
-    look: look('Knight', { skin: SKINS[2]!, hair: HAIRS[1]!, cloth: CLOTHS[0]!, accent: CLOTHS[0]!, cape: true }),
+    look: look('Knight', { skin: SKINS[2]!, hair: HAIRS[1]!, cloth: CLOTHS[0]!, accent: CLOTHS[0]!, cape: true, features: ['harness'] }),
   },
   {
     id: 'pip', name: 'Pip Underlark', bio: 'Has never stolen anything. Things follow him home.', ancestry: 'halfling', heritage: 'gutsy-halfling', ancestryFeat: 'halfling-luck', generalFeats: [],
     background: 'criminal', cls: 'rogue', subclass: 'thief', classFeats: ['twin-feint'], keyAbility: 'dex', ancestryBoosts: ['con'], backgroundBoosts: ['dex', 'cha'], freeBoosts: ['dex', 'con', 'wis', 'cha'],
     skills: ['acrobatics', 'deception', 'diplomacy', 'intimidation', 'medicine', 'society', 'performance', 'survival'], cantrips: [], spells: [], armor: 'studded', hands: { main: 'shortsword', off: 'dagger' }, altHands: { main: 'shortbow' }, items: { 'elixir-of-life': 1 },
-    look: look('Rogue', { skin: SKINS[1]!, hair: HAIRS[2]!, cloth: CLOTHS[3]!, accent: CLOTHS[1]!, scale: 0.76 }),
+    look: look('Rogue', { skin: SKINS[1]!, hair: HAIRS[2]!, cloth: CLOTHS[3]!, accent: CLOTHS[1]!, scale: 0.76, features: ['pockets'] }),
   },
   {
     id: 'brannoch', name: 'Brannoch Emberhand', bio: 'A smith who heard a voice in the coals and argued with it until they were friends.', ancestry: 'dwarf', heritage: 'ancient-blooded-dwarf', ancestryFeat: 'dwarven-weapon-familiarity', generalFeats: [],
     background: 'field-medic', cls: 'cleric', subclass: 'warpriest', classFeats: [], keyAbility: 'wis', ancestryBoosts: ['str'], backgroundBoosts: ['wis', 'str'], freeBoosts: ['wis', 'str', 'con', 'dex'], deity: 'korrin', font: 'heal',
     skills: ['athletics', 'crafting'], cantrips: ['divine-lance', 'guidance', 'shield', 'vitality-lash', 'light'], spells: ['bless', 'runic-weapon'], armor: 'scale', hands: { main: 'warhammer', off: 'steel-shield' }, altHands: { main: 'fist' }, items: { 'healing-potion': 1 },
-    look: look('Barbarian', { skin: SKINS[1]!, hair: HAIRS[2]!, cloth: CLOTHS[1]!, accent: CLOTHS[2]!, scale: 0.84, features: ['beard'] }),
+    look: look('Barbarian', { skin: SKINS[1]!, hair: HAIRS[2]!, cloth: CLOTHS[1]!, accent: CLOTHS[2]!, scale: 0.84, features: ['beard', 'braids'] }),
   },
   {
     id: 'ilyrene', name: 'Ilyrene Vash', bio: 'Expelled for being right about the Rift, eleven years early and in front of the wrong dean.', ancestry: 'elf', heritage: 'whisper-elf', ancestryFeat: 'nimble-elf', generalFeats: [],
     background: 'scholar', cls: 'wizard', subclass: 'battle-magic', second: 'experimental-spellshaping', classFeats: [], keyAbility: 'int', ancestryBoosts: ['con'], backgroundBoosts: ['int', 'dex'], freeBoosts: ['int', 'dex', 'con', 'wis'],
     skills: ['occultism', 'society', 'crafting', 'nature', 'medicine', 'stealth', 'religion'], cantrips: ['electric-arc', 'ignition', 'frostbite', 'telekinetic-projectile', 'shield'], spells: ['breathe-fire', 'fear'], armor: 'clothing', hands: { main: 'staff' }, items: { 'healing-potion': 2 },
-    look: look('Mage', { skin: SKINS[0]!, hair: HAIRS[4]!, cloth: CLOTHS[6]!, accent: CLOTHS[5]!, headgear: true, cape: true, features: ['ears'] }),
+    look: look('Mage', { skin: SKINS[0]!, hair: HAIRS[4]!, cloth: CLOTHS[6]!, accent: CLOTHS[5]!, headgear: true, cape: true, features: ['ears', 'scholar-hat'] }),
   },
   {
     id: 'grukka', name: 'Grukka Two-Rivers', bio: 'Tracks for a living. Prefers quarry that has it coming.', ancestry: 'orc', heritage: 'hold-scarred-orc', ancestryFeat: 'orc-ferocity', generalFeats: [],
     background: 'hunter', cls: 'ranger', subclass: 'flurry', classFeats: ['twin-takedown'], keyAbility: 'str', ancestryBoosts: ['str', 'dex'], backgroundBoosts: ['dex', 'str'], freeBoosts: ['str', 'dex', 'con', 'wis'],
     skills: ['athletics', 'nature', 'intimidation', 'stealth', 'acrobatics'], cantrips: [], spells: [], armor: 'hide', hands: { main: 'hatchet', off: 'hatchet' }, altHands: { main: 'shortbow' }, items: { 'elixir-of-life': 2 },
-    look: look('Barbarian', { skin: GREENS[2]!, hair: HAIRS[0]!, cloth: CLOTHS[3]!, accent: CLOTHS[7]!, scale: 1.05, features: ['tusks'], headgear: true }),
+    look: look('Barbarian', { skin: GREENS[2]!, hair: HAIRS[0]!, cloth: CLOTHS[3]!, accent: CLOTHS[7]!, scale: 1.05, features: ['tusks', 'mantle'], headgear: true }),
   },
   {
     id: 'fizzwick', name: 'Fizzwick the Loud', bio: 'Banned from four taverns and one coronation. Working on a ballad about all five.', ancestry: 'goblin', heritage: 'charhide-goblin', ancestryFeat: 'burn-it', generalFeats: [],
     background: 'entertainer', cls: 'bard', subclass: 'maestro', classFeats: [], keyAbility: 'cha', ancestryBoosts: ['con'], backgroundBoosts: ['cha', 'dex'], freeBoosts: ['cha', 'dex', 'con', 'wis'],
     skills: ['acrobatics', 'deception', 'diplomacy', 'intimidation', 'stealth'], cantrips: ['telekinetic-projectile', 'haunting-hymn', 'guidance', 'shield', 'daze'], spells: ['fear'], armor: 'studded', hands: { main: 'rapier' }, altHands: { main: 'shortbow' }, items: { 'elixir-of-life': 1 },
-    look: look('Rogue', { skin: GREENS[0]!, hair: HAIRS[6]!, cloth: CLOTHS[4]!, accent: CLOTHS[2]!, scale: 0.74, features: ['goblin-ears'], cape: true }),
+    look: look('Rogue', { skin: GREENS[0]!, hair: HAIRS[6]!, cloth: CLOTHS[4]!, accent: CLOTHS[2]!, scale: 0.74, features: ['goblin-ears', 'lute'], cape: true }),
   },
 ];
 

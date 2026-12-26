@@ -4,7 +4,7 @@ import { BOONS } from '../rules/boons';
 import type { Carried } from '../rules/carry';
 import { SeededRng } from '../rules/core';
 import { type Creature, type Ties, alive, isHero, isUndead } from '../rules/creature';
-import type { Pt } from '../rules/grid';
+import { same, type Pt } from '../rules/grid';
 import type { Look } from '../rules/look';
 import { won, lost } from './outcome';
 import type { Goal } from '../rules/encounter';
@@ -13,7 +13,8 @@ import { TWISTS, type Twist } from '../rules/twists';
 import { type Cast, fit, introduce, spawnGroup } from '../rules/monster';
 import { Sound } from '../audio/sound';
 import { Stage } from '../render/stage';
-import type { Chapter, Director, Fought, Speaker } from '../story/director';
+import { willing } from '../story/doors';
+import type { Chapter, Cut, Director, Fought, Speaker, StoryObject } from '../story/director';
 import { type Stage as Staged, encounterKey, fightResult, journaled, luckOf } from '../story/journal';
 import { type CarriedLetter, type Channel, markEnding } from '../story/letters';
 import { journeyTicket, letters } from '../ui/letters';
@@ -785,6 +786,12 @@ export class App {
     await this.home();
   }
 
+  private storyObject(item: StoryObject, visible: boolean) {
+    const w = this.world!;
+    if (item === 'hold-doors') this.stage.brace([w.you.id, ...willing(w).map(person => person.id)]);
+    else this.stage.showObject(item, visible, w.you.id);
+  }
+
   /** Each chapter's first scene arrives under its title. */
   private titled(chapter: Chapter, d: Director): Director {
     return {
@@ -817,10 +824,6 @@ export class App {
         for (const p of opened ?? []) await this.stage.lid(p, true, false);
         if (exitOpen) await this.stage.openExit(false);
         if (ferry != null) await this.stage.ferry(ferry, false);
-        for (const [item, visible] of objects ?? []) {
-          if (item === 'train-doors') await this.stage.trainDoors(visible, false);
-          else this.stage.showObject(item, visible);
-        }
         if (signals) this.stage.showSignals(signals);
         if (departures) this.stage.departures(...departures);
         at?.forEach((p, i) => { const c = this.heroes[i]; if (c) { c.pos = p; this.stage.place(c.id, p); } });
@@ -840,6 +843,11 @@ export class App {
         }
         if (at) this.stage.lookAtUnit(this.heroes[0]!.id);
         if (foes) await d.meet(foes);
+        // Some props are worn by a cast member who must already be on stage.
+        for (const [item, visible] of objects ?? []) {
+          if (item === 'train-doors' || item === 'rescue-door') await this.stage.trainDoors(visible, false, item === 'rescue-door' ? 'rescue' : 'train');
+          else this.storyObject(item, visible);
+        }
       }),
     });
     // Observe both replayed and live choices. Only the journal advances the story.
@@ -910,9 +918,11 @@ export class App {
       const listener = who.to && findSpeaker(who.to);
       if (id) this.stage.converse(id, listener ?? this.heroes[0]?.id ?? id, who.name);
     };
+    let nextCut: Cut | undefined;
     const mine: Director = {
       scene: async (id, time, arrival = 'party') => {
         await orLeave(this.load(id, time));
+        if (id === 'siding') this.stage.addressTrunk(this.world!.you.name);
         if (arrival !== 'none') {
           const all = this.crew().map(rider);
           await orLeave(this.enter(arrival === 'solo' ? all.slice(0, 1) : all));
@@ -920,7 +930,16 @@ export class App {
         }
         exit();
       },
-      say: async (who, ...lines) => { focusSpeaker(who); await orLeave(this.dialogue.say(who, lines, noted(), this.world!.hear())).finally(() => this.stage.clearSpeaker()); },
+      say: async (who, ...lines) => {
+        focusSpeaker(who);
+        const cut = nextCut;
+        nextCut = undefined;
+        await orLeave(this.dialogue.say(who, lines, noted(), this.world!.hear(), line => {
+          if (!cut || line !== cut.line) return;
+          this.stage.survey(cut.at, cut.wide);
+          if (cut.reveal) this.storyObject(cut.reveal, true);
+        })).finally(() => this.stage.clearSpeaker());
+      },
       choose: async (who, line, choices) => { focusSpeaker(who); const picking = this.dialogue.choose(who, line, choices, this.heroes, noted(), this.world!.hear()); this.leaning(); const r = await orLeave(picking).finally(() => this.stage.clearSpeaker()); note = this.rolled = r.note; return r.chosen; },
       gather: () => orLeave(this.gather()),
       grow: async () => { let picks: Record<string, string> = {}; await orLeave(over((done) => growth(this.world!, (chosen) => { picks = chosen; done(); }))); return picks; },
@@ -955,12 +974,19 @@ export class App {
         if (visitor) visitor.at = lead.pos;
       },
       showObject: async (item, visible, animate = true) => {
-        if (animate && item === 'train-cars') {
+        if (animate && ((item === 'creek-crossing' && visible) || (item === 'vreka-tree' && !visible))) {
+          await orLeave(this.stage.crossCreek(item === 'vreka-tree', true));
+        } else if (animate && item === 'portcullis' && visible) {
+          await orLeave(this.stage.lowerGate(true));
+        } else if (animate && item === 'toll-door') {
+          await orLeave(this.stage.moveTollDoor(visible));
+        } else if (animate && item === 'train-cars') {
           await orLeave(this.stage.moveTrain(visible));
-        } else if (item === 'train-doors') {
+        } else if (item === 'train-doors' || item === 'rescue-door') {
           this.sound.play('doors');
-          await orLeave(this.stage.trainDoors(visible, animate));
-        } else this.stage.showObject(item, visible);
+          await orLeave(this.stage.trainDoors(visible, animate, item === 'rescue-door' ? 'rescue' : 'train'));
+        } else if (item === 'car-power' && !visible) await orLeave(this.stage.blackout(animate));
+        else this.storyObject(item, visible);
       },
       lid: (at, open) => orLeave(this.stage.lid(at, open, true)),
       openExit: async () => {
@@ -972,6 +998,7 @@ export class App {
       },
       cue: async sound => {
         if (sound === 'bell') this.stage.ringBell();
+        if (sound === 'knock') this.stage.knock();
         if (sound === 'answer') this.sound.answerChime();
         else this.sound.play(sound);
       },
@@ -983,7 +1010,8 @@ export class App {
           this.stage.removeUnit(id); this.figures.delete(id);
         }
         const grid = buildGrid(this.scene);
-        for (const [i, { id: actor, name, look, at, facing, lift }] of people.entries()) {
+        for (const [i, person] of people.entries()) {
+          const { id: actor, name, look, at, facing, lift } = person;
           const id = actor ?? `extra-${i}`;
           if (this.heroes.some(c => c.id === id)) continue;
           if ([...this.figures.values()].some(f => f.look === look)) continue;
@@ -993,14 +1021,15 @@ export class App {
           }
           const free = (p: Pt) => grid.open(p) && ![...this.heroes, ...this.met].some(c => c.pos.x === p.x && c.pos.y === p.y)
             && ![...this.figures].some(([other, f]) => other !== id && f.at.x === p.x && f.at.y === p.y);
-          const spot = lift || free(at) ? at : (actor || name) && grid.cells.map((_, n) => ({ x: n % grid.w, y: Math.floor(n / grid.w) }))
+          const onBench = person.seated && person.seated !== 'curb' && this.scene.props.some(p => p.prop === 'bench' && same(p, at));
+          const spot = lift || onBench || free(at) ? at : (actor || name) && grid.cells.map((_, n) => ({ x: n % grid.w, y: Math.floor(n / grid.w) }))
             .filter(free).sort((a, b) => Math.hypot(a.x - at.x, a.y - at.y) - Math.hypot(b.x - at.x, b.y - at.y))[0];
           if (!spot) continue;
-          await orLeave(this.stage.addFigure(id, look, spot, facing, lift));
+          await orLeave(this.stage.addFigure(id, look, spot, facing, person));
           this.figures.set(id, { at: spot, look, ...(name && { name }) });
         }
       },
-      look: async (at, wide) => { this.stage.survey(at, wide); },
+      look: async (at, wide, cut) => { nextCut = cut; this.stage.survey(at, wide); },
       meet: async (cast) => { await orLeave(this.meet(introduce(cast, this.heroes.length, this.world!.tale.level))); },
       fight: async (cast, goal, twist, defeat): Promise<Fought> => {
         await this.gather();

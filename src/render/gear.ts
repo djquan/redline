@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { gardenRake, raisedPermit } from './georgetown';
 import { loadModel } from './assets';
 
 const FILES: Record<string, [path: string, scale?: number]> = {
@@ -14,6 +15,7 @@ type Part = [geometry: THREE.BufferGeometry, material: THREE.Material, y: number
 const rod = (r: number, h: number) => new THREE.CylinderGeometry(r, r, h, 8);
 /** Weapons without a CC0 model. Grips sit at the origin and blades point up, like the kit's. */
 const SHAPES: Record<string, () => Part[]> = {
+  chalk: () => [[rod(0.055, 0.51), new THREE.MeshBasicMaterial({ color: '#fffdeb' }), 0.11]],
   club: () => [[new THREE.CylinderGeometry(0.15, 0.07, 1.3, 8), wood, 0.4]],
   mace: () => [[rod(0.05, 1.1), wood, 0.3], [new THREE.IcosahedronGeometry(0.2, 0), steel, 0.95]],
   hammer: () => [[rod(0.05, 1.2), wood, 0.35], [new THREE.BoxGeometry(0.62, 0.28, 0.28), steel, 0.95]],
@@ -35,11 +37,35 @@ const SHAPES: Record<string, () => Part[]> = {
     ]),
   ],
   'bone-blade': () => [[new THREE.CylinderGeometry(0.03, 0.11, 1.4, 5), bone, 0.6]],
-  bow: () => [[new THREE.TorusGeometry(0.85, 0.04, 6, 18, Math.PI * 0.9), wood, 0, 0], [rod(0.008, 1.68), bone, 0, 0, 0.13]],
   bomb: () => [[new THREE.SphereGeometry(0.16, 10, 8), new THREE.MeshStandardMaterial({ color: '#d5672a', emissive: '#d5672a', emissiveIntensity: 0.5 }), 0]],
 };
 
+/** The kit's left-hand slot runs from wrist to knuckles along Y. The grip is
+ * the origin, with the string behind the hand joining the two limb tips. */
+export function longbow(strung = true) {
+  const g = new THREE.Group();
+  g.name = 'bow';
+  const limb = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-0.85, -0.38, 0), new THREE.Vector3(-0.61, -0.16, 0),
+    new THREE.Vector3(-0.22, -0.015, 0), new THREE.Vector3(0, 0, 0),
+    new THREE.Vector3(0.22, -0.015, 0), new THREE.Vector3(0.61, -0.16, 0), new THREE.Vector3(0.85, -0.38, 0),
+  ]);
+  const stave = new THREE.Mesh(new THREE.TubeGeometry(limb, 18, 0.046, 7), wood);
+  stave.castShadow = true;
+  g.add(stave, new THREE.Mesh(rod(0.057, 0.29).rotateZ(Math.PI / 2), gold));
+  if (strung) {
+    const cord = new THREE.Mesh(rod(0.011, 1.7).rotateZ(Math.PI / 2), bone);
+    cord.name = 'bowstring';
+    cord.position.y = -0.38;
+    g.add(cord);
+  }
+  return g;
+}
+
 export async function buildGear(model: string): Promise<THREE.Object3D | null> {
+  if (model === 'bow') return longbow();
+  if (model === 'permit-sign') return raisedPermit();
+  if (model === 'garden-rake') return gardenRake();
   const file = FILES[model];
   if (file) { const g = await loadModel(`adventurers/${file[0]}`); g.scale.setScalar(file[1] ?? 1); return g; }
   const parts = SHAPES[model]?.();
@@ -47,6 +73,5 @@ export async function buildGear(model: string): Promise<THREE.Object3D | null> {
   const g = new THREE.Group();
   g.name = model;
   for (const [geometry, material, y, rx = 0, x = 0] of parts) { const m = new THREE.Mesh(geometry, material); m.position.set(x, y, 0); m.rotation.x = rx; m.castShadow = true; g.add(m); }
-  if (model === 'bow') { g.rotation.z = -Math.PI * 0.45; const outer = new THREE.Group(); outer.add(g); return outer; }
   return g;
 }

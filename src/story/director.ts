@@ -13,7 +13,11 @@ import type { TimeOfDay } from '../world/scenes';
 import type { Mate, World } from './world';
 
 export type StoryCue = 'bell' | 'knock' | 'watch' | 'doors' | 'answer';
-export type StoryObject = 'supper-pot' | 'bread-pan' | 'maren-shield' | 'paper-boat' | 'pool-boat' | 'lost-collar' | 'taxi-radio' | 'on-air' | 'little-crown' | 'unclaimed-minute' | 'train-cars' | 'crowded-windows' | 'train-doors';
+/** Cut on a later page of the next speech, keeping the whole speech one save point. */
+export interface Cut { line: number; at: Pt; wide: number; reveal?: StoryObject }
+export type StoryObject = 'kettle-patrons' | 'feed-tern' | 'watch-tally' | 'wardens-pay' | 'borrowed-purse' | 'lift-cloth' | 'hob-card' | 'card-back'
+  | 'return-letter' | 'cart-seat' | 'tap-letter' | 'chess-letter' | 'five-legs' | 'brass-knight' | 'four-hole-button' | 'posted-letter'
+  | 'play-lute' | 'pocket-watch' | 'hold-doors' | 'car-power' | 'take-seat' | 'all-seated' | 'ten-minutes' | 'operator' | 'dean-cap' | 'fanfare' | 'guarded-bow' | 'curtain-call' | 'creek-crossing' | 'vreka-tree' | 'river-stone' | 'portcullis' | 'caught-scarf' | 'bridge-torches' | 'lowered-bows' | 'dropped-permit' | 'dreg-phone' | 'camp-cups' | 'siding-platform' | 'bess-note' | 'spare-key' | 'supper-pot' | 'bread-pan' | 'maren-shield' | 'paper-boat' | 'pool-boat' | 'ghost-tower' | 'toll-door' | 'lost-collar' | 'taxi-radio' | 'on-air' | 'little-crown' | 'unclaimed-minute' | 'train-cars' | 'trapped-riders' | 'rescue-door' | 'platform-alert' | 'crowded-windows' | 'train-doors';
 export interface Muster { who: Mate[]; teacher?: Mate }
 export interface Speaker { name: string; look?: Look }
 export interface Prompt extends Speaker { meter?: Fare }
@@ -35,6 +39,11 @@ export interface Bystander {
   facing: Pt;
   /** Height above the floor for a figure on a raised prop. */
   lift?: number;
+  holding?: Cast['holding'];
+  seated?: 'curb' | 'bench' | 'reader' | 'scribe';
+  gesture?: 'halt' | 'sing' | 'listen' | 'trumpet';
+  /** Shift within the square to line up with the scenery, in tile units. */
+  offset?: Pt;
 }
 
 /** A scene usually brings the party. Camp places the others by hand. */
@@ -47,7 +56,7 @@ export interface Director {
   choose(who: Prompt | null, line: string, choices: Choice[]): Promise<Chosen>;
   roam(spots: Hotspot[]): Promise<string>;
   /** Turns the camera to what the next line is about. `wide` above 1 pulls back to fit more in. */
-  look(at: Pt, wide?: number): Promise<void>;
+  look(at: Pt, wide?: number, cut?: Cut): Promise<void>;
   /** Puts foes on the map before the talking starts. An empty cast sends them away. */
   meet(foes: Cast[]): Promise<void>;
   /** Follow a companion through the scene, stopping at the last point. */

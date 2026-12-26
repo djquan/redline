@@ -70,7 +70,10 @@ export function lastCar() {
   const g = new THREE.Group(), lacquer = mat('#702532'), wall = mat('#184346'), iron = mat('#131625');
   const brass = mat('#cb923d', { metalness: 0.28, roughness: 0.42 }), lamp = glow('#ffca73', 1.5);
   const amber = glow('#ed7835', 0.7), pane = mat('#192640');
+  lamp.name = 'car-ceiling';
+  amber.name = 'car-sill';
   const plate = sign([{ text: '8:47   LAST CAR', size: 51, color: '#ffce72' }], 4.5, 0.65, '#1a191e');
+  plate.name = 'car-route';
   box(g, 72, 6.18, 0.54, 0, -0.85, 0.34, wall);
   box(g, 72, 1.65, 0.26, 0, 0, 0.66, lacquer);
   g.add(cityLights());
@@ -125,14 +128,47 @@ export function lastCar() {
 
 export function velvetSeat() {
   const g = new THREE.Group(), velvet = mat('#a72c40'), frame = mat('#372337'), trim = mat('#d49547');
+  const piping = mat('#dc624a'), seams = mat('#771f35');
   box(g, 3.7, 0.52, 1.39, 0, 0, 0, frame);
   box(g, 3.7, 1.1, 0.28, 0, 0.47, -0.65, frame);
   for (const x of [-0.88, 0.88]) {
     box(g, 1.65, 0.25, 1.29, x, 0.52, 0.08, velvet);
     box(g, 1.65, 0.82, 0.26, x, 0.76, -0.45, velvet);
+    box(g, 1.63, 0.045, 0.035, x, 0.67, 0.732, piping);
+    for (const dx of [-0.52, -0.26, 0, 0.26, 0.52]) {
+      box(g, 0.036, 0.7, 0.027, x + dx, 0.79, -0.318, seams);
+      box(g, 0.034, 0.66, 0.02, x + dx + 0.043, 0.8, -0.313, piping);
+    }
   }
   for (const x of [-1.78, 1.78]) box(g, 0.11, 0.27, 1.18, x, 0.73, 0, trim);
   box(g, 3.71, 0.07, 0.46, 0, 1.57, -0.53, trim);
+  return batchSolids(g, [velvet, frame, trim, piping, seams]);
+}
+
+/** The seat Denise kept for the passenger. The cup rests in the brass ring
+ * on the window end of the armrest, clear of the aisle. */
+export function reservedSeat() {
+  const g = new THREE.Group();
+  g.name = 'reserved-seat';
+  const brass = mat('#daa149'), paper = mat('#fcecd2'), red = mat('#c33444'), coffee = mat('#462323');
+  box(g, 2.57, 0.76, 0.07, 0.42, 1.66, -0.39, brass);
+  for (const [i, text] of ['RESERVED', 'TEN MINUTES EACH'].entries()) {
+    const card = sign([{ text, size: 95, color: i ? '#112449' : '#50171c' }], 2.48, 0.66, '#f8ddaa');
+    card.name = 'car-slip';
+    card.emissiveIntensity = 0.16;
+    const slip = box(g, 2.48, 0.66, 0.02, 0.42, 1.71, -0.34, card);
+    slip.name = i ? 'ten-minutes' : 'reserved';
+    slip.visible = !i;
+  }
+  cyl(g, 0.35, 0.31, 0.08, -1.78, 1, 0.38, brass, 10);
+  const cup = new THREE.Group();
+  cup.name = 'paper-cup';
+  cup.position.set(-1.78, 1.08, 0.38);
+  cyl(cup, 0.234, 0.166, 0.51, 0, 0, 0, paper, 12);
+  cyl(cup, 0.216, 0.191, 0.18, 0, 0.14, 0, red, 12);
+  cyl(cup, 0.26, 0.26, 0.049, 0, 0.49, 0, paper, 12);
+  cyl(cup, 0.22, 0.22, 0.014, 0, 0.532, 0, coffee, 12);
+  g.add(batchSolids(cup, [paper, red, coffee]));
   return g;
 }
 
@@ -142,5 +178,11 @@ export function handrail() {
   cyl(g, 0.1, 0.14, 2.77, 0, 0.25, 0, brass);
   cyl(g, 0.19, 0.19, 0.65, 0, 1.27, 0, iron);
   cyl(g, 0.22, 0.13, 0.18, 0, 2.94, 0, brass);
-  return g;
+  cyl(g, 0.06, 0.06, 2.46, 0, 1.82, 0, brass, 8).rotation.z = Math.PI / 2;
+  for (const x of [-0.96, 0.96]) {
+    box(g, 0.115, 0.36, 0.08, x, 2.68, 0, iron);
+    for (const side of [-1, 1]) box(g, 0.066, 0.4, 0.09, x + side * 0.117, 2.32, 0, brass).rotation.z = side * 0.47;
+    box(g, 0.46, 0.085, 0.11, x, 2.29, 0, iron);
+  }
+  return batchSolids(g, [brass, iron]);
 }

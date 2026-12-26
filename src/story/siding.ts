@@ -112,9 +112,16 @@ async function shadow(d: Director, w: World, night: number) {
 async function camp(d: Director, w: World, night: 0 | 1 | 2, title: string, late: readonly Mate[] = []) {
   await d.scene('siding', 'night', 'solo');
   await d.crowd(campers(w).filter(({ id }) => !w.fedUp(id)));
-  if (night === 2) await d.departures('LAST TRAIN');
-  await d.look({ x: 9.5, y: 7.5 }, 0.83);
+  if (night > 0) await d.showObject('camp-cups', true);
+  if (night === 2) {
+    await d.showObject('siding-platform', true);
+    await d.departures('LAST TRAIN');
+  }
+  if (night === 0) await d.look({ x: 15.35, y: 7.65 }, 1.47);
+  else if (night === 1) await d.look({ x: 9.5, y: 7.5 }, 0.64);
+  else await d.look({ x: 12, y: 9 }, 1.14);
   await d.say(null, title);
+  await d.look({ x: 9.5, y: 7.5 }, 0.83);
   for (const m of late) await d.say(as(m), LATE[m]!);
   await partings(d, w);
   await shadow(d, w, night);
@@ -144,8 +151,10 @@ async function camp(d: Director, w: World, night: 0 | 1 | 2, title: string, late
       for (const m of recipeFor(w.tale)?.cooks ?? []) if (w.ours(m)) await d.walk(m, [SPOTS[m].at]);
       await d.look({ x: 9.5, y: 7.5 }, 0.83);
     } else if (spot === 'trunk') await trunk(d, w, night);
-    else if (spot === 'taxi') await taxi(d, w, night);
-    else if (spot === 'vell') await vell(d, w, night);
+    else if (spot === 'taxi') {
+      await taxi(d, w, night);
+      await d.look({ x: 11.5, y: 7.5 }, 1.18);
+    } else if (spot === 'vell') await vell(d, w, night);
     else {
       const m = spot as Mate;
       await passedOver(d, w, m);

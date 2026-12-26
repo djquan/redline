@@ -104,13 +104,24 @@ describe('a chapter can be put down and picked up', () => {
   });
   test('the camera goes back to what the story was showing', async () => {
     const log: Entry[] = [], { seen, views } = await play('mall', log);
-    expect(views).toEqual([[{ x: 3, y: 1 }, 1.25], [{ x: 9, y: -4 }, 1.6], [{ x: 10.5, y: 8.5 }, 0.75]]);
-    for (const [i, cue] of ['That’s the Monument', 'One of them opens at the edge of the pool'].entries()) {
+    expect(views).toEqual([
+      [{ x: 5.2, y: -3.12 }, 2.22],
+      [{ x: 5, y: 12 }, undefined],
+      [{ x: 7.93, y: -4.5 }, 1.88],
+      [{ x: 10.1, y: 7.65 }, 0.58],
+    ]);
+    // Once the party has walked to Denise, Continue follows the party and
+    // skips the establishing shot of the lawn.
+    const cues = [
+      ['Sky, at last', 0], ['roam 1', 1], ['That’s the Monument', 2],
+      ['It hangs in the dusk', 2], ['One of them opens at the edge of the pool', 3],
+    ] as const;
+    for (const [cue, i] of cues) {
       const part: Entry[] = [];
       const stop = seen.findIndex(l => l.startsWith(cue));
       expect(stop).toBeGreaterThan(0);
       await play('mall', part, stop);
-      expect((await play('mall', part)).views).toEqual(views.slice(i + 1));
+      expect((await play('mall', part)).views).toEqual(views.slice(i));
     }
   });
   test('the scene is put back once, and only when there is something left to see', async () => {

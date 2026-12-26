@@ -9,30 +9,31 @@ import { RITA } from './yard';
 import { ARTHUR } from './window';
 import { HEAVY, canForward, hands, willing } from './doors';
 import { mutiny } from './city';
-import { ABERNATHY, CAROL, DENISE, DREG, EDE, HESSA, HOB, MOTORMAN, NETTLE, RAY, TOMAS, VANE, VELL, VOICE, VOLUNTEERS, WET_HAT, as, battle, chorus, crowd, only, spoken } from './people';
+import { ABERNATHY, CAROL, DENISE, DREG, EDE, HESSA, HOB, MOTORMAN, NETTLE, RAY, TOMAS, TRAVELLER, VANE, VELL, VOICE, VOLUNTEERS, WET_HAT, WORKER, as, battle, chorus, crowd, only, spoken } from './people';
 import { MATES, type Mate, type World, firstName } from './world';
 
 const LAST_CREW: Cast[] = [{ id: 'wight', ...DRIVER, at: { x: 14, y: 4 }, feats: [...DRIVER.feats, 'timetable'], hp: 20 }, { id: 'skeleton-guard' }, { id: 'zombie-shambler', round: 3 }];
-const MILO: Required<Speaker> = { name: 'Milo', look: { ...RAY.look, body: 'Rogue', hair: '#432d27', cloth: '#efaa38', scale: 0.72, features: [] } };
-const NURSE: Required<Speaker> = { name: 'A nurse, still in scrubs', look: { ...DENISE.look, cloth: '#3f8f8a' } };
+const MILO: Required<Speaker> = { name: 'Milo', look: { ...WORKER, body: 'Rogue', hair: '#432d27', cloth: '#efaa38', scale: 0.72, features: ['oilskin'] } };
+const NURSE: Required<Speaker> = { name: 'A nurse, still in scrubs', look: { ...TRAVELLER, cloth: '#3f8f8a' } };
 const PLATFORM: Cast[] = [{ id: 'ruffian-foe', name: DENISE.name, look: DENISE.look, hp: 27 }, { id: 'cultist', hp: 13, name: 'Somebody’s father', look: VANE.look }, { id: 'cultist', hp: 13, ...NURSE }];
-const MARCUS: Required<Speaker> = { name: 'Marcus Okafor', look: { ...DENISE.look, hair: '#17130f', cloth: '#8a8f99', features: ['glow'] } };
-const VIOLET: Required<Speaker> = { name: 'Violet Reed', look: { ...DENISE.look, hair: '#dad7ca', cloth: '#8c4471', accent: '#efa745', scale: 0.94 } };
-const LEN: Required<Speaker> = { name: 'Len Reed', look: { ...RAY.look, hair: '#d6cdc3', cloth: '#435f67', features: ['beard'] } };
-const SELA: Required<Speaker> = { name: 'Sela', look: { ...DENISE.look, body: 'Rogue', cloth: '#3f6374', hair: '#52271c', accent: '#d6a54c', features: ['glow'] } };
+const MARCUS: Required<Speaker> = { name: 'Marcus Okafor', look: { ...TRAVELLER, hair: '#17130f', cloth: '#8a8f99', features: ['glow'] } };
+const VIOLET: Required<Speaker> = { name: 'Violet Reed', look: { ...TRAVELLER, hair: '#dad7ca', cloth: '#8c4471', accent: '#efa745', scale: 0.94 } };
+const LEN: Required<Speaker> = { name: 'Len Reed', look: { ...WORKER, hair: '#d6cdc3', cloth: '#435f67', features: ['beard'] } };
+const SELA: Required<Speaker> = { name: 'Sela', look: { ...TRAVELLER, body: 'Rogue', cloth: '#3f6374', hair: '#52271c', accent: '#d6a54c', features: ['glow', 'satchel'] } };
 const ghost = (who: Required<Speaker>): Required<Speaker> => ({ name: who.name, look: { ...who.look, features: [...who.look.features, 'glow'] } });
 
 export { HEAVY, hands };
 
 function platform(w: World, boarded = 0) {
   const facing = { x: 6, y: 9 };
+  const milo = w.has('biscuit-print') ? { ...MILO.look, features: ['inked-oilskin' as const] } : MILO.look;
   const dog: Required<Speaker> = { name: 'Biscuit', look: { ...MILO.look, body: 'wolf', scale: 0.81, tint: '#d69b58',
     features: w.has('biscuit-print') || w.has('biscuit-picture') ? ['floppy-ears', 'collar'] : ['floppy-ears'] } };
   return [
     { ...DENISE, at: { x: 8, y: 10 }, facing },
     ...(w.has('riders-saved') ? [{ ...RAY, at: { x: 9, y: 7 }, facing }] : []),
-    { ...MILO, id: 'extra-milo', at: { x: 11, y: 7 }, facing: { x: 11, y: 8 } },
-    { ...dog, id: 'extra-biscuit', at: { x: 11, y: 8 }, facing: { x: 10, y: 9 } },
+    { ...MILO, look: milo, id: 'extra-milo', at: { x: 11, y: 7 }, facing: { x: 11, y: 8 } },
+    { ...dog, id: 'extra-biscuit', at: { x: 11, y: 8 }, facing: { x: 12, y: 8.27 } },
     { ...NURSE, id: 'extra-nurse', at: { x: 12, y: 9 }, facing: { x: 11, y: 10 } },
     ...(boarded ? [] : [{ ...VIOLET, id: 'extra-violet', at: { x: 10, y: 8 }, facing }]),
     ...crowd(21, [9, 9, 12, 5], facing).slice(Math.max(0, boarded - 1)),
@@ -45,9 +46,10 @@ export const LAST_TRAIN: Chapter = {
   async play(d, w) {
     await d.scene('metro');
     await d.showObject('train-cars', false, false);
+    await d.showObject('platform-alert', true);
     await d.openExit();
     await d.crowd(platform(w));
-    await d.look({ x: 11, y: 10 }, 1.2);
+    await d.look({ x: 11, y: 10 }, 1.2, { line: 2, at: { x: 11.5, y: 8 }, wide: 0.5 });
     await d.say(null, 'The same platform. The lights at the edge are blinking, all of them together, the way they do when something’s coming.', 'There are people here now. Forty or fifty. A boy in a yellow coat has a dog on a piece of string. Denise has brought them down, because it’s the only place in the city where the lights are on.');
     if (w.has('red-collar')) await biscuit(d, w);
     await d.say(DENISE, `I heard about M Street. It was on the radio. ${w.has('street-names') ? 'They said there was somebody walking around asking people their names.' : w.has('stood-aside') ? 'They said somebody just stood there. I keep hoping they meant somebody else.' : w.has('street-blood') ? 'They said there were two of them doing it. They said one of them came up out of my station.' : w.dead('vane') ? 'They said it’s over. They said the lady in charge is lying in the road, and nobody will let anybody move her.' : w.ours('fizzwick') ? 'They said nobody got shot, and there was singing. I figured that had to be you people.' : 'They said somebody talked a whole army into putting its bows down, and then they all had a beer. I figured that had to be you people.'}`);
@@ -59,6 +61,7 @@ export const LAST_TRAIN: Chapter = {
     await d.look({ x: 10, y: 2 }, 0.86);
     await d.showObject('crowded-windows', true);
     await d.showObject('train-cars', true);
+    await d.showObject('platform-alert', false);
     if (w.has('riders-saved') && !w.has('platform-blood')) {
       if (w.has('crew-fare')) await d.say(RAY, 'Denise tells me you’re on my crew. Keep that slip. You’re owed overtime from before they dug the tunnel.');
       await d.say(RAY, 'That’s my train. That is not my schedule.');
@@ -67,8 +70,10 @@ export const LAST_TRAIN: Chapter = {
     await d.say(null, 'The 8:47 comes in without a sound. The windows are lit, and in every window there are people standing, shoulder to shoulder, looking out. They’ve looked out at this platform thirty-two thousand times.');
     await d.showObject('train-doors', true);
     await d.meet(w.full ? LAST_CREW.slice(0, 1) : LAST_CREW);
-    await d.look({ x: 14, y: 4 }, 0.78);
+    await d.look({ x: 14.44, y: 4.2 }, 0.47);
+    await d.showObject('pocket-watch', true);
     await d.say(null, 'The doors open. A man in a navy cap steps down, checks his watch, and looks along the platform until he finds you.');
+    await d.showObject('pocket-watch', false);
     await d.say(MOTORMAN, w.full ? 'All seats taken but one. Ninety years. I’d started to think that I’d made up the end of the line.'
       : w.has('alighted') ? 'You’re late. Two passengers missing in ninety years. I’ve got you. Now where’s the fellow in the wet hat?'
       : 'You’re late. People step off this train all the time. You’re the first one who stayed off. I’ve had to write it up every night.');
@@ -192,6 +197,7 @@ async function faces(d: Director, w: World) {
   }
   if (w.along('brannoch')) {
     w.flag('goodbye');
+    await d.look({ x: 9.4, y: 5.2 }, 0.71);
     await d.say(null, 'There’s a flash of red halfway down the car. Brannoch makes a sound you’ve never heard anyone make, and people who have been standing for ninety years move aside to let him by.');
     await d.walk('brannoch', [{ x: 8, y: 5 }]);
     const bran = as('brannoch');
@@ -275,7 +281,7 @@ export const DOORS: Chapter = {
       ...(w.along('ilyrene') ? [{ ...ABERNATHY, id: 'abernathy', at: { x: 9, y: 7 }, facing }] : []),
       ...(w.has('scarf') || w.bond('brannoch').standing !== 'unmet' || w.has('hessa-forgave') ? [
         { ...HESSA, id: 'hessa', at: { x: 9, y: 5 }, facing },
-        { id: 'wren', name: 'Wren', look: { ...HESSA.look, cloth: '#416c90', scale: 0.57 }, at: { x: 9, y: 4 }, facing },
+        { id: 'wren', name: 'Wren', look: { ...HESSA.look, features: ['glow' as const], cloth: '#416c90', scale: 0.57 }, at: { x: 9, y: 4 }, facing },
       ] : []),
     ];
     const familiar = [
@@ -292,12 +298,12 @@ export const DOORS: Chapter = {
     ];
     // Living helpers wait by the doors. The dead are already in the car.
     const helpers = [
-      ...(!w.dead('denise') ? [DENISE] : []),
-      ...(w.has('night-mail') ? [RITA] : []),
-      ...(w.has('riders-saved') ? [RAY] : []),
-      ...(w.has('radio-air') ? [LOU] : []),
-      ...(w.has('vell-relief') && !w.dead('vell') ? [VELL] : []),
-      MOTORMAN,
+      ...(!w.dead('denise') ? [{ ...DENISE, id: 'extra-denise' }] : []),
+      ...(w.has('night-mail') ? [{ ...RITA, id: 'extra-rita' }] : []),
+      ...(w.has('riders-saved') ? [{ ...RAY, id: 'extra-ray' }] : []),
+      ...(w.has('radio-air') ? [{ ...LOU, id: 'extra-lou' }] : []),
+      ...(w.has('vell-relief') && !w.dead('vell') ? [{ ...VELL, id: 'extra-dean' }] : []),
+      { ...MOTORMAN, id: 'extra-driver' },
       ...(w.has('alighted') ? [{ ...WET_HAT, id: 'wet-hat' }] : []),
       ...willing(w).flatMap(({ mate }) => mate && !w.along(mate) ? [{ ...as(mate), id: mate }] : []),
     ];
@@ -309,14 +315,17 @@ export const DOORS: Chapter = {
       ] : []),
       ...helpers.map((who, i) => ({ ...who, at: { x: 6 + Math.floor(i / 2), y: i % 2 ? 8 : 4 }, facing })),
       ...familiar.map((who, i) => ({ ...who, at: { x: 11 + i % 10, y: i < 10 ? 5 : 7 }, facing })),
-      ...crowd(28 - familiar.length - waiting.length, [10, 4, 12, 5], facing, true),
+      ...crowd(28 - familiar.length - waiting.length, [10, 4, 12, 5], facing, true)
+        .map((person, i) => ({ ...person, id: 'extra-rider-' + i })),
     ]);
-    await d.look({ x: 9, y: 6 }, 1.25);
+    await d.look({ x: 9, y: 6 }, 1.25, { line: 5, at: { x: 5.81, y: 3.38 }, wide: 0.48 });
     await d.say(null, 'It smells like rain on coats. All the way down the aisle, people are turning to look at you.', 'You know these hands. They passed you over their heads to a crack of torchlight. Four of them held the doors apart while you crawled out onto the stone steps at Thornwood.', '“Go and get help,” somebody called after you. “Please.”', 'You remember borrowing a pencil from Hob. There was just room on the notice for the last word.', w.full ? 'There’s one empty seat. There’s a paper cup beside it, still warm.' : 'Among all those people standing, here and there an empty seat. Nobody’s even put a bag down. There’s a paper cup beside yours, still warm.');
+    await d.look({ x: 10.3, y: 6.25 }, 0.84);
     await faces(d, w);
     await d.say(VOICE, 'Doors closing.');
     const love = w.sweetheart, held = hands(w), door = held >= HEAVY;
     if (love && w.along(love)) await d.say(as(love), partingWords(love, w));
+    await d.look({ x: 6.45, y: 4.17 }, 0.82);
     const last = await d.choose(null, w.full ? 'Your ticket says one way. The seat’s just there.' : door ? 'Hands reach for the doors all down the platform. The last car is still in the tunnel, out of reach.' : 'The floor starts to hum. You have about as long as it takes for a pair of doors to close.', w.full ? [
       { id: 'sit', text: 'Sit down. Ride to the end of the line with them.' }, ...only(!!love && w.along(love), { id: 'love', text: `Stay standing. Give ${love ? firstName(love) : ''} your seat.`, why: 'They die in your place. You go home alive', tone: 'blood' as const }),
       { id: 'drive', text: 'Give the Motorman the seat. Take his cap and stay on as the driver.' },
@@ -380,17 +389,21 @@ async function lastDelivery(d: Director, w: World): Promise<'forward' | 'open'> 
 
 async function holdTogether(d: Director, w: World) {
   const all = willing(w).map(person => person.arrival ?? person.name);
+  await d.showObject('hold-doors', true);
+  await d.look({ x: 3.55, y: 3.37 }, 0.53);
   await d.say(null, `The doors close on your wrist, and stop. You feel another hand beside yours. ${all[0]}.`);
   await d.say(null, `${all.slice(1).map(n => `Then ${n}.`).join(' ')} Somebody’s swearing. Somebody’s singing. There are more hands on that door than there’s door.`);
   if (!w.dead('denise')) await d.say(DENISE, 'Nineteen years! Nineteen YEARS I’ve been telling people not to do this! PULL!');
   await d.say(VOICE, 'Please do not... Please...', 'Oh.');
-  await d.look({ x: 7, y: 4 }, 1.15);
+  await d.look({ x: 3.64, y: 3.45 }, 0.66);
   await d.openExit();
   await d.say(VOICE, 'Doors opening. On the left. And on the right. Doors opening. Doors opening.');
 }
 
 const ENDS: Record<End, Chapter['play']> = {
   async nonstop(d, w) {
+    await d.showObject('all-seated', true);
+    await d.look({ x: 7.48, y: 4.4 }, 0.96);
     await d.say(null, 'It’s a comfortable seat. You’d forgotten. All down the car there’s a long, soft, ragged sound, and it takes you a moment to know it. It’s forty-one thousand people sitting down.');
     if (w.along('brannoch')) await d.say(null, 'Halfway down, a dwarf in a red scarf lowers herself into a seat, one hand on the rail, and says a word you didn’t think she’d know. Brannoch laughs until he can’t.');
     if (w.along('grukka') && w.has('grukka-waits')) await d.say(null, 'Grukka is standing in the doorway with the small hatchet. She looks at the seat, and at you in it. She puts the hatchet away, and nods, and steps back onto the platform.');
@@ -423,6 +436,8 @@ const ENDS: Record<End, Chapter['play']> = {
     await d.say(null, 'The train goes. Your heart is beating. It’s very loud. You’ll be able to hear it, you find, for the rest of your life.');
   },
   async relieved(d, w) {
+    await d.showObject('operator', true);
+    await d.look({ x: 5.98, y: 3.94 }, 0.54);
     await d.say(null, 'The cap fits. It would. The Motorman watches you set it straight, and starts to say something, and instead just gets into a seat, any seat, and puts his face in his hands.');
     await d.say(VOICE, 'Good evening, operator.');
     await d.say(null, w.full ? 'You take them through to the end of the line yourself, slowly, so nobody has to stand up in a hurry. When the last of them is off you turn the train around. There’ll be others. Somebody ought to be there who knows what it was like.' : 'It can be done, a few at a time, if you brake early and hold the doors yourself. Eleven the first night. Fourteen the next. You work it out on the back of your ticket. It’ll take about nine years.');
@@ -452,8 +467,12 @@ const ENDS: Record<End, Chapter['play']> = {
   },
   async terminus(d, w) {
     await d.say(as('fizzwick'), w.has('song-forgotten') ? 'You asked me to forget it. I tried. Listen.' : w.sweetheart === 'fizzwick' ? 'You know this bit. Give me the nod when you want the whole train to hear it.' : 'Two notes everybody knows. Here’s the rest.');
+    await d.showObject('play-lute', true);
+    await d.look({ x: 3.6, y: 3.28 }, 0.32);
     await d.cue('answer');
     await d.say(null, 'It isn’t a long tune. It only ever needed four more notes. All the way down the car, people who have been hearing the first two for ninety years lift their heads, and on the last one, every single one of them breathes out.');
+    await d.showObject('play-lute', false);
+    await d.look({ x: 3.78, y: 3.41 }, 0.68);
     await d.openExit();
     await d.say(VOICE, 'This is the end of the line. All passengers must leave the train.', 'Welcome home.');
     await d.say(null, 'Then there isn’t a train. There are tracks with nothing on them. In the sky over the Mall there’s only sky. Whatever was on the wrong side when the music stopped will have to make the best of where it is.');
@@ -463,6 +482,8 @@ const ENDS: Record<End, Chapter['play']> = {
   async dean(d) {
     const dean = { ...VELL, name: 'Osric Vell' };
     await d.say(dean, 'I’ll want the lights up. I can’t lecture in the dark.');
+    await d.showObject('dean-cap', true);
+    await d.look({ x: 8.88, y: 5.49 }, 0.66);
     await d.say(null, 'He puts the cap on over what’s left of his hair. He takes out his folded sheet of colored lines, thinks better of it and turns to a student with rain dripping off her satchel.');
     await d.say({ ...dean, to: SELA }, 'Good evening. May I ask your name? Take your time. I can wait.');
     await d.say({ ...SELA, to: dean }, 'Sela. I get off at Low Fell. Oh, you’ll never get it from the spelling. Put the pencil down, sir. Watch my mouth.');
@@ -470,13 +491,18 @@ const ENDS: Record<End, Chapter['play']> = {
       'Vell holds the door for you on your way out. Over his shoulder you can see the list. Beside the first name he’s written, in very small letters, HOME.');
   },
   async seated(d, w) {
+    await d.showObject('take-seat', true);
+    await d.look({ x: 5.3, y: 3.53 }, 0.46);
     await d.say(null, `It’s still warm. The cup’s still warm. You sit down, and a man who’s been standing beside that seat for ${w.tale.falls > 4 ? 'what feels like most of your deaths' : 'as long as he can remember'} says, “I was keeping it for you.”`);
     await d.say(VOICE, w.seats > 1 ? `Thank you. There ${w.seats - 1 === 1 ? 'is one empty seat' : `are ${w.seats - 1} empty seats`}.` : 'Thank you. Every seat is taken.');
+    await d.look({ x: 5.3, y: 3.53 }, 0.46, { line: 2, at: { x: 5.84, y: 3.12 }, wide: 0.31, reveal: 'ten-minutes' });
     await d.say(null, 'The platform slides away. You know a lot of the faces on it. You drink your coffee. The man beside you is still standing, trying to pour tea from a flask on a bend.',
       'You offer him your seat. He points to the slip above it. RESERVED. You borrow a pencil, turn the slip over and write TEN MINUTES EACH.',
       'By the third trip you’ve got a whole car taking turns. Somebody’s keeping time. Somebody’s pouring tea. You start to learn their names.');
   },
   async dark(d, w) {
+    await d.look({ x: 10, y: 5.5 }, 1.3);
+    await d.showObject('car-power', false);
     await d.say(null, 'It comes up out of the floor with a sound like a tooth. The hum stops. The lights go out, one car after another, all the way back.');
     await d.say(VOICE, 'We are experiencing a', 'We are');
     await d.say(null, 'You get out. The living do. The doors in the sky and in the street and in the lawn all shut, softly, and both worlds are exactly as they were. They’re safe. You did that.', 'Forty-one thousand people are standing in the dark between two stops, and nothing is ever going to come.', w.devoted('maren') ? 'Maren doesn’t say anything to you. She just stands beside you. She’s the only one who knows how to.' : 'On quiet nights, if you put your ear against the ground, you’ll be able to hear them being patient.');

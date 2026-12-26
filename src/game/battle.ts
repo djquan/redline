@@ -1,4 +1,3 @@
-import * as THREE from 'three';
 import { type Action, type ActionTarget, type Command, type Sortie, actionsFor, aimed, misaimed, sortie, strikeBlocked } from '../rules/actions';
 import type { TrackMove } from '../rules/rescue';
 import type { DamageType } from '../rules/core';
@@ -249,8 +248,11 @@ export class Battle {
       }
       case 'turn': { const c = e.get(ev.id); this.march = null; this.aimedAt = null; this.score(); hud.shut(); if (isHero(c)) { sound.play('turn'); buzz(12); } stage.setActive(c.id); if (isHero(c)) { this.face(c); if (alive(c) && e.inLane(c)) stage.float(c.id, 'In its way', 'bad'); } else stage.keepInView(c.id); const hurry = !isHero(c) && stage.haste === 1 ? () => { stage.haste = 3; stage.onClick = () => {}; hud.turn(c); } : null; hud.turn(c, hurry); stage.paint({}); stage.onClick = hurry ?? (() => {}); return stage.wait(isHero(c) ? 0.15 : 0.45); }
       case 'step': {
-        if (this.walker !== ev.id && ev.kind === 'walk') { this.settle(); this.walker = ev.id; actor(ev.id)?.walk(); }
-        if (ev.kind === 'walk') sound.play('step');
+        if (this.walker !== ev.id || ev.kind !== 'walk') this.settle();
+        if (ev.kind === 'walk') {
+          if (!this.walker) { this.walker = ev.id; actor(ev.id)?.walk(); }
+          sound.play('step');
+        } else if (ev.kind === 'step') actor(ev.id)?.step();
         await stage.glide(ev.id, ev.to, ev.kind === 'walk' ? 0.17 : 0.28, ev.kind !== 'forced');
         if (e.get(ev.id).side === 'foe') stage.keepInView(ev.id);
         return;
@@ -260,17 +262,7 @@ export class Battle {
         await stage.drop(ev.id, ev.to, ev.edge, ev.flat);
         return;
       }
-      case 'swing': {
-        const from = stage.middle(ev.id), to = stage.middle(ev.target), a = actor(ev.id);
-        if (!a) return;
-        a.face(to.x, to.z); actor(ev.target)?.face(from.x, from.z);
-        const { hit } = a.swing(ev.attack);
-        if (!ev.attack.range) sound.play('swing');
-        await stage.wait(hit);
-        if (ev.attack.range) sound.play('shot');
-        if (ev.attack.range) { if (ev.degree < 2) to.add(new THREE.Vector3(0.9, 0.4, -0.5)); if (ev.attack.traits.includes('bomb')) { stage.effects.bolt(from, to, '#ff8a3c', 0.3); await stage.wait(0.3); } else { stage.effects.arrow(from, to); await stage.wait(0.2); } }
-        return;
-      }
+      case 'swing': return stage.strike(ev.id, ev.target, ev.attack, ev.degree, cue => sound.play(cue));
       case 'dodge': actor(ev.id)?.once('Dodge_Backward'); sound.play('miss'); stage.float(ev.id, 'Miss', 'info'); return stage.wait(0.4);
       case 'hurt': {
         const at = stage.middle(ev.id);
@@ -280,14 +272,14 @@ export class Battle {
         this.refresh(ev.id);
         return stage.wait(0.42);
       }
-      case 'healed': this.shift(); sound.play('heal'); stage.effects.sparks(stage.middle(ev.id).setY(0.4), '#a8f0b8', 20, 1.8, 0.3, 1, -2.5); stage.float(ev.id, `+${ev.amount}`, 'heal'); this.refresh(ev.id); return stage.wait(0.45);
+      case 'healed': this.shift(); sound.play('heal'); stage.effects.heal(stage.middle(ev.id)); stage.float(ev.id, `+${ev.amount}`, 'heal'); this.refresh(ev.id); return stage.wait(0.45);
       case 'cast': {
         const a = actor(ev.id), spell = SPELLS[ev.spell]!, from = stage.middle(ev.id), targets = ev.targets.map((t) => stage.middle(t)), point = ev.point && ev.cells.length ? cellCenter(ev.point, 0.4) : undefined;
         const look = point ?? targets.find((t) => t.distanceTo(from) > 0.5);
         if (a && look) a.face(look.x, look.z);
         sound.play('cast');
         await stage.wait(a?.cast(spell.fx.shape === 'burst' || spell.fx.shape === 'aura').hit ?? 0);
-        return stage.wait(stage.effects.spell(spell.fx, from, targets, ev.cells, point));
+        return stage.wait(stage.effects.spell(spell, from, targets, ev.cells, point));
       }
       case 'float': stage.float(ev.id, ev.text, ev.tone); this.refresh(ev.id); return stage.wait(0.18);
       case 'down': actor(ev.id)?.fall(); sound.play('fall'); this.refresh(ev.id); return stage.wait(0.6);
@@ -315,7 +307,7 @@ export class Battle {
       }
       case 'blaze': {
         this.wet(); sound.hit('fire', false); buzz(30);
-        for (const p of ev.cells) stage.effects.sparks(cellCenter(p, 0.5), '#ff9a3c', 9, 3, 0.45, 0.7, -2);
+        if (ev.cells.length) stage.effects.field(ev.cells, cellCenter(ev.cells[0]!), '#ff9a3c', 'fire');
         return stage.wait(0.45);
       }
       case 'spread': {

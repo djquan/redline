@@ -27,6 +27,7 @@ const BAR = {
 const ASIDES: Partial<Record<Mate, (d: Director, w: World) => Promise<void>>> = {
   async maren(d, w) {
     const who = as('maren');
+    await d.look({ x: 9.9, y: 5.61 }, 0.43);
     await d.say(null, 'She has a shield propped on the chair across from her, so nobody will sit in it. There’s a dent in the rim the shape of somebody’s helmet.');
     const c = await d.choose(who, 'If you’re about to ask me about the siege, the answer is it wasn’t one.', [
       { id: 'what', text: 'Then what was it?' }, { id: 'drink', text: 'I was about to ask if that chair was taken.' },
@@ -40,7 +41,10 @@ const ASIDES: Partial<Record<Mate, (d: Director, w: World) => Promise<void>>> = 
   },
   async brannoch(d, w) {
     const who = as('brannoch');
+    await d.look({ x: 2.35, y: 5.39 }, 0.4);
+    await d.showObject('feed-tern', true);
     await d.say(null, 'A dwarf with a smith’s forearms is feeding broth to a man in a Warden’s coat. The man isn’t looking at the spoon, or the dwarf, or the room.');
+    await d.showObject('feed-tern', false);
     await d.say({ ...TERN, to: who }, 'Doors closing. Doors closing. Doors closing.');
     const c = await d.choose(who, 'Six went down, and he came up with one other. They were gone an afternoon, by our reckoning, and he’s got a month of beard.', [
       { id: 'treat', text: 'Let me look at him.', check: { skill: 'medicine', dc: 14 } }, { id: 'pray', text: 'Has praying helped?' }, ...only(w.is('cleric'), { id: 'share', text: 'Kneel and take the other hand.', why: 'You serve too' }),
@@ -72,6 +76,8 @@ const ASIDES: Partial<Record<Mate, (d: Director, w: World) => Promise<void>>> = 
   },
   async pip(d, w) {
     const who = as('pip');
+    await d.showObject('lift-cloth', true);
+    await d.look({ x: 9.74, y: 10.7 }, 0.37);
     await d.say(null, 'You lift the tablecloth. A halfling looks up at you with the calm of a man who lives here now.');
     const c = await d.choose(who, 'I dropped something. You dropped something. Somebody dropped something, and I’ve got it, is the main thing.', [
       { id: 'catch', text: 'That’s my purse.', check: { skill: 'thievery', dc: 14 } }, { id: 'buy', text: 'Keep it. What’s your name?' }, ...only(w.is('criminal') || w.is('rogue'), { id: 'pro', text: 'Left pocket, two fingers, on the turn. Nicely done.', why: 'You know the trade' }),
@@ -81,6 +87,7 @@ const ASIDES: Partial<Record<Mate, (d: Director, w: World) => Promise<void>>> = 
     if (c.id === 'pro') { w.regard('pip', 2); await d.say(who, 'Oh, you’re lovely. Nobody ever appreciates the turn.'); }
     if (c.id === 'buy') { w.regard('pip', 1); await d.say(who, 'Pip. Pip Underlark. Now I feel terrible. Here. No, take it. This has ruined my evening.'); }
     if (c.id === 'catch') await d.say(who, 'Pip Underlark. I’ve never stolen anything. Things follow me home.');
+    await d.showObject('borrowed-purse', false);
     await d.say(null, 'He’s given everything back. You’re nearly sure of that. He rubs two fingers together, then blows on them to warm them up.');
     const ask = await d.choose(who, 'Listen, are you going up to the toll-house? I grew up near there. I know the way in, the way out, and which steps lie to you.', [{ id: 'come', text: 'You’re hired. Walk in front.' }, { id: 'no', text: 'Not with those hands.' }]);
     if (ask.id === 'no') { await d.say(who, 'They’re very good hands. You’ll see.'); return; }
@@ -96,7 +103,9 @@ export const TOLLGATE: Chapter[] = [
       await d.scene('tavern');
       const patrons = () => Object.values(BAR).filter(p => w.bond(p.id).standing === 'unmet');
       await d.crowd([HOST, WARDEN, PATIENT, ...patrons()]);
+      await d.showObject('kettle-patrons', true);
       await d.showObject('maren-shield', w.bond('maren').standing === 'unmet');
+      await d.look({ x: 6.55, y: 5.72 }, 0.87);
       await d.cue('bell');
       await d.say(null, 'The Copper Kettle, an hour past closing. Nobody has gone home, because going home means walking past the north road.', 'There goes the bell again. You’ve lost two whole nights, and that sound is all you can remember of them.');
       await d.look({ x: 17, y: -1 }, 0.48);
@@ -120,16 +129,21 @@ export const TOLLGATE: Chapter[] = [
           talked.add(spot);
           await ASIDES[spot as Mate]!(d, w);
           if (spot === 'maren' && w.ours('maren')) await d.showObject('maren-shield', false);
+          if (spot === 'pip' && w.ours('pip')) await d.showObject('lift-cloth', false);
           await d.gather();
+          await d.look({ x: 9, y: 7 });
           continue;
         }
         if (spot === 'tern') {
+          await d.look(PATIENT.at, 0.37);
           await d.say(TERN, 'Doors closing. Doors closing.');
+          await d.look({ x: 2.34, y: 6.03 }, 0.27);
           await d.cue('knock');
           await d.say(null, 'The man by the fire taps his spoon against the bowl. Two short knocks. A long scrape. When you tap it back, he looks straight at you.');
           w.flag('tern-knock');
           w.did('Warden Tern asked you to check the loose stone under the bell at Thornwood for Coyle’s whistle.');
           await d.say(TERN, 'That’s how we used to wake the next watch. Coyle and me. Six of us went down. I got back. He didn’t.', 'His whistle’s in the arch at Thornwood. Loose stone under the bell. Would you take it to his brother? He’s a Warden too.');
+          await d.look({ x: 9, y: 7 });
           continue;
         }
         if (spot === 'road') {
@@ -148,10 +162,18 @@ export const TOLLGATE: Chapter[] = [
             continue;
           }
           await d.say(HOB, 'Back for your ale? It’s where you left it last night. Never touched it. You did walk off with my pencil.', briefed ? 'I see Vane’s got you going up the hill. Take a good look at the man by the fire before you go.' : 'Vane’s the one with the purse. I’ve just got the ale, and tonight it’s free, which should tell you something.');
+          await d.showObject('hob-card', true);
+          await d.look({ x: 9, y: 2 }, 0.41);
           const c = await d.choose(HOB, 'Folk who go up there come back wrong, or they come back with things. My cousin came back with this.', [{ id: 'look', text: 'Study the thing.', check: { skill: 'society', dc: 15 } }, { id: 'ask', text: 'Come back how, exactly?' }]);
+          if (c.id === 'look') {
+            await d.look({ x: 8.05, y: 1.88 }, 0.21);
+            await d.showObject('card-back', true);
+          }
           if (c.id === 'ask') await d.say(HOB, 'Talking about a river with a roof on it. Lights that never gutter. He says he waited an hour for a carriage and when it came it was full, so he waited for the next one. He seemed more upset about that than anything.');
           else if (c.passed) await d.say(null, `${c.by!.name} turns it over. It’s a card, stiff as bone and light as a leaf, printed on both sides without one brushstroke. It isn’t enchanted. Somebody made thousands of these, and that is the frightening part.`);
           else await d.say(null, `${c.by!.name} turns it over. A stiff bright card. It smells faintly of pretzels.`);
+          await d.showObject('hob-card', false);
+          await d.look({ x: 9, y: 7 });
           continue;
         }
         if (briefed) {
@@ -160,15 +182,22 @@ export const TOLLGATE: Chapter[] = [
             : 'Follow the lanterns. You’ll see one still burning under the arch. I know because I can see it from my bed.');
           continue;
         }
+        await d.look(WARDEN.at, 0.46);
         await d.say(VANE, 'I wrote the bit about work. Somebody added the “please” last night. I wish I’d thought of that.', 'Ninety years since the bell at Thornwood had a rope. Three nights now it’s rung on the hour. Goblins camped at the toll-house, robed folk slipping in underneath. The goblins are the ones I understand.');
         const c = await d.choose(VANE, 'Fifty silver to find out who’s ringing it, and make them stop.', [{ id: 'yes', text: 'We’ll go now, while they’re not expecting us.' }, { id: 'press', text: 'If it’s worth fifty, it’s worth telling us the rest.', check: { skill: 'diplomacy', dc: 15 } }, { id: 'lean', text: 'You already sent someone. What happened to them?', check: { skill: 'intimidation', dc: 15 } }]);
         if (c.passed) {
           w.flag('vane-truth');
           await d.say(VANE, 'Six of mine went down. Two came up. They’d been gone an afternoon, and they swore it was a month.', 'One of them won’t stop saying two words. I had them written down in case they were a spell. “Doors closing.”');
+          await d.look({ x: 14.56, y: 5.03 }, 0.216);
+          await d.showObject('watch-tally', true);
           await d.say(null, 'She’s drawn six little strokes in the spilled ale. She rubs out four. Her finger goes back to add a mark, then stops.');
         } else if (c.passed === false) await d.say(VANE, 'I’ve told you what I’m paying you to know.');
+        if (c.passed) await d.showObject('watch-tally', false);
+        await d.look(WARDEN.at, 0.37);
         w.flag('flasks'); w.flag('briefed'); w.earn(25);
         await d.say(VANE, 'Half now. The rest when it stops. Take a flask apiece. I’m tired of getting them back full.', 'If you hear a chime, don’t answer it. Before you take the north road, try the man tapping his spoon by the fire. Warden Tern. He’s been down there.');
+        await d.showObject('wardens-pay', false);
+        await d.look({ x: 9, y: 7 });
       }
     },
   },
@@ -185,9 +214,11 @@ export const TOLLGATE: Chapter[] = [
       const byBox = () => d.crowd([{ id: 'fizzwick', look: fizz.look, at: { x: 14, y: 9 }, facing: { x: 13, y: 6 } }]);
       await byBox();
       await d.meet(COUSINS);
-      await d.look({ x: 14.5, y: 8.5 }, 1.15);
+      await d.showObject('dreg-phone', true);
+      await d.look({ x: 14.5, y: 7.5 }, 0.74);
       await d.say(null, 'Goblins, by the far wall, arguing over something that glows. The one in the good coat is waving his arms beside a crate. He’s losing.');
-      await d.say(fizz, 'It’s not a demon! It’s not an egg! Dreg, take it OUT of your mouth!');
+      await d.say({ ...fizz, to: DREG }, 'It’s not a demon! It’s not an egg! Dreg, take it OUT of your mouth!');
+      await d.showObject('dreg-phone', false);
       await chorus(d, w, { pip: 'Oh no. Oh, I know him. Is there a way to do this where he doesn’t see me?', maren: 'Three and a wolf. They haven’t looked up once.', brannoch: 'That’s a family argument, that is. I’d know one anywhere.', grukka: 'They’ve been here a month. That’s a cook fire, not a war camp.' });
       const c = await d.choose(null, 'They haven’t seen you yet.', [
         { id: 'fight', text: 'Hit them while they argue.', tone: 'blood' },
@@ -304,7 +335,9 @@ export const TOLLGATE: Chapter[] = [
       await d.look({ x: 11, y: 3.5 }, 0.85);
       await d.say(null, 'The bell rings overhead. An elf catches your sleeve. “Red hood, by the altar. Osric Vell. He was my dean. Calls himself the Conductor now.”');
       await d.say(VELL, '“Glenmont. Wheaton. Forest Glen.” Again, from the top. We must bring the train right up to the wall.');
+      await d.look({ x: 10.25, y: -0.25 }, 0.4);
       await d.say(null, 'Each name sets the bell swinging. The elf points to the bottom of the sheet. Below the last stop, in fresh ink, a list of people.');
+      await d.look({ x: 10.5, y: 10.5 }, 0.85);
       await d.say(ily, 'It’s WHEE-ton, Osric. Nine languages he taught me. Can’t get him to listen about one vowel.', 'Those are stops. They bring the train here. Once he starts reading people’s names, they die. He means to fill every empty seat so the dead can finally get off.');
       let heard = false, map = false;
       for (;;) {
@@ -415,7 +448,7 @@ export const TOLLGATE: Chapter[] = [
       const fare: Hotspot = { id: 'fare-chest', label: 'Open fare chest', at: { x: 7, y: 1 } };
       if (await d.roam([fare, through]) === fare.id) {
         await d.lid(fare.at, true);
-        await d.look({ x: 7.5, y: 1.5 }, 0.62);
+        await d.look({ x: 7.2, y: 1.2 }, 0.4);
         const extra = w.openChest();
         w.flag('claim-slip');
         w.did(`You found a torn claim slip in the crypt${extra ? `, tied to a parcel marked “${extra.name}”` : ''}. Look for Drawer W at Lost Property.`);

@@ -24,6 +24,7 @@ const cachedMeshes = new WeakSet<THREE.Object3D>();
 export function release(root: THREE.Object3D, keepModels = false) {
   root.traverse((o) => {
     if (o instanceof THREE.SkinnedMesh) o.skeleton.dispose();
+    if (o instanceof THREE.InstancedMesh) o.dispose();
     if (keepModels && cachedMeshes.has(o)) return;
     if (o instanceof THREE.DirectionalLight) o.shadow.dispose();
     if (!(o instanceof THREE.Mesh || o instanceof THREE.LineSegments || o instanceof THREE.Points || o instanceof THREE.Sprite)) return;

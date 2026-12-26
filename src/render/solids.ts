@@ -32,15 +32,19 @@ export function sign(lines: { text: string; size: number; color?: string; weight
   return new THREE.MeshStandardMaterial({ map, emissiveMap: map, emissive: '#ffffff', emissiveIntensity: 0.55, roughness: 0.6 });
 }
 
-/** A landmark can have hundreds of panes and rails. Keep independently animated pieces and transparent layers separate. */
-export function batchSolids(root: THREE.Group) {
+/** A palette lets plain, identically finished solids share a draw call across colors.
+ * Named parts and transparent layers stay independent. */
+export function batchSolids(root: THREE.Group, palette: readonly THREE.MeshStandardMaterial[] = []) {
   const parts = new Map<string, THREE.Mesh[]>();
+  const paint = new Map<THREE.Material, THREE.Color>(palette.map(m => [m, m.color]));
   root.updateMatrixWorld(true);
   const collect = (o: THREE.Object3D) => {
     if (o.name || !o.visible) return;
     if (o instanceof THREE.Mesh && !Array.isArray(o.material) && !o.material.transparent &&
-        (o.geometry instanceof THREE.BoxGeometry || o.geometry instanceof THREE.CylinderGeometry)) {
-      const id = `${o.material.id}:${o.castShadow}:${o.receiveShadow}`;
+        (o.geometry instanceof THREE.BoxGeometry || o.geometry instanceof THREE.CylinderGeometry ||
+          (paint.has(o.material) && (o.geometry instanceof THREE.TubeGeometry || o.geometry instanceof THREE.TorusGeometry ||
+            o.geometry instanceof THREE.CapsuleGeometry || o.geometry instanceof THREE.SphereGeometry)))) {
+      const id = `${paint.has(o.material) ? 'paint' : o.material.id}:${o.castShadow}:${o.receiveShadow}`;
       const group = parts.get(id);
       if (group) group.push(o);
       else parts.set(id, [o]);
@@ -53,9 +57,25 @@ export function batchSolids(root: THREE.Group) {
   const limit = 56;
   for (const group of parts.values()) for (let i = 0; i + 2 < group.length; i += limit) {
     const pieces = group.slice(i, i + limit), first = pieces[0]!;
-    const geometry = mergeGeometries(pieces.map(p => p.geometry.clone().applyMatrix4(inverse.clone().multiply(p.matrixWorld))));
+    const geometry = mergeGeometries(pieces.map(p => {
+      const shape = p.geometry.clone().applyMatrix4(inverse.clone().multiply(p.matrixWorld));
+      const color = Array.isArray(p.material) ? undefined : paint.get(p.material);
+      if (color) {
+        const rgb = new Float32Array(shape.getAttribute('position').count * 3);
+        for (let offset = 0; offset < rgb.length; offset += 3) color.toArray(rgb, offset);
+        shape.setAttribute('color', new THREE.BufferAttribute(rgb, 3));
+      }
+      return shape;
+    }));
     if (!geometry) continue;
-    const fused = new THREE.Mesh(geometry, first.material);
+    let material = first.material;
+    if (material instanceof THREE.MeshStandardMaterial && paint.has(material)) {
+      const tint = material.clone();
+      tint.color.setScalar(1);
+      tint.vertexColors = true;
+      material = tint;
+    }
+    const fused = new THREE.Mesh(geometry, material);
     fused.castShadow = first.castShadow;
     fused.receiveShadow = first.receiveShadow;
     for (const part of pieces) part.removeFromParent();

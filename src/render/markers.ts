@@ -39,7 +39,7 @@ export function arrangeMarkers(labels: Label[], width: number, height: number) {
 function shortName(name: string) {
   const words = name.replace(/^The (other )?/i, '').split(/\s+/);
   const last = words.at(-1)!;
-  const count = /^\d+$/.test(last) ? ' ' + words.pop() : '';
+  const count = words.length > 1 && /^\d+$/.test(last) ? ' ' + words.pop() : '';
   // Several enemy types share their first word. Keep the part that identifies their job.
   const [first, role] = words;
   const word = role && /^(Giant|Skeleton|Skeletal|Zombie|Orc|Goblin|Warden)$/.test(first!) ? role : first!.split('-')[0]!;

@@ -454,6 +454,47 @@ test('a hurt friend’s card is a target for healing, and says what the spell wo
   await expect.poll(() => page.evaluate(() => window.redline.battle!.e.get('maren').hp)).toBeGreaterThan(3);
 });
 
+test('a landscape skill description leaves the target clear for a critical Shove onto a live wire', async ({ page }) => {
+  await page.setViewportSize({ width: 751, height: 390 });
+  await open(page, 29, { pace: 3, lessons: false });
+  const fight = new Timeline({
+    scene: 'metro', time: 'night', seed: 29, twist: 'live',
+    party: [{ build: PREMADES.find(p => p.id === 'maren')!, at: { x: 1, y: 8 } }],
+    foes: [{ id: 'giant-rat', hp: 80, at: { x: 2, y: 8 } }],
+  }).save();
+  await page.evaluate(fight => {
+    const key = 'redline.save.v1';
+    localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key)!), fights: { sandbox: fight } }));
+  }, fight);
+  await page.reload();
+  await page.getByRole('button', { name: /Back to the fight/ }).tap();
+  await page.getByRole('tab', { name: 'Skills' }).tap();
+  await page.locator('[data-action=shove]').tap();
+  await settled(page);
+  const target = await page.evaluate(() => {
+    const { battle, stage } = window.redline;
+    const at = stage.screenOf(battle!.e.get('foe-0').pos);
+    return { ...at, clear: document.elementFromPoint(at.x, at.y)?.tagName === 'CANVAS' };
+  });
+  expect(target.clear).toBe(true);
+  await page.touchscreen.tap(target.x, target.y);
+  await expect(page.locator('.tip .go')).toHaveText('Shove');
+  const hit = page.evaluate(() => new Promise<number>(resolve => {
+    const { stage } = window.redline;
+    const contact = () => {
+      if (!stage.effects.root.getObjectByName('electric-discharge')) return;
+      stage.effects.root.removeEventListener('childadded', contact);
+      resolve(stage.middle('foe-0').x);
+    };
+    stage.effects.root.addEventListener('childadded', contact);
+  }));
+  await page.locator('.tip .go').tap();
+  expect(await hit).toBe(9); // Centre of the wire at (4, 8), before the rat falls back.
+  await expect(page.locator('.end:visible')).toBeEnabled();
+  expect(await where(page, 'foe-0')).toEqual({ x: 3, y: 8 });
+  expect(await page.evaluate(() => window.redline.battle!.e.get('foe-0').hp)).toBe(71);
+});
+
 test('poking the busker does nothing to them or to the fight', async ({ page }) => {
   await startFight(page);
   await page.evaluate(() => { const k = 'redline.save.v1', s = JSON.parse(localStorage.getItem(k)!); s.fights.sandbox.plan.twist = 'busker'; s.fights.sandbox.answers = []; localStorage.setItem(k, JSON.stringify(s)); });
@@ -625,6 +666,28 @@ test.describe('protect saved progress on the cover screen', () => {
 
 test.describe('keeping edits and context on the cover', () => {
   test.use({ viewport: { width: 475, height: 660 } });
+
+  test('every Sandbox location has a matching photo and tapping the photo selects it', async ({ page }) => {
+    await enter(page);
+    const photos = page.locator('.places [data-scene] img');
+    await expect(photos).toHaveCount(Object.keys(SCENES).length);
+    const cards = await photos.evaluateAll(images => Promise.all(images.map(async image => {
+      if (!(image instanceof HTMLImageElement)) throw new Error('Missing scene photo');
+      await image.decode();
+      return {
+        scene: image.closest('button')?.dataset.scene,
+        path: new URL(image.currentSrc).pathname,
+        ratio: image.naturalWidth / image.naturalHeight,
+      };
+    })));
+    expect(cards).toEqual(Object.keys(SCENES).map(scene => ({ scene, path: `/scenes/${scene}.webp`, ratio: 4 / 3 })));
+    for (const id of ['bridge', 'carriage', 'metro', 'tavern']) {
+      const card = page.locator(`[data-scene="${id}"]`);
+      await card.locator('img').tap();
+      await expect(card).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.locator('.sandbox .about p')).toHaveText(SCENES[id]!.blurb);
+    }
+  });
 
   test('party visits keep the Sandbox draft and update its budget', async ({ page }) => {
     await enter(page);
@@ -1105,6 +1168,48 @@ function trainDue(redirect = false, retirement = false) {
   throw new Error('No train called');
 }
 
+test('the express remains visible beside a tappable hurry button in landscape', async ({ page }) => {
+  await page.setViewportSize({ width: 751, height: 390 });
+  await open(page, 9, { lessons: false, pace: 2 });
+  await page.evaluate(fight => {
+    const key = 'redline.save.v1';
+    localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key)!), fights: { sandbox: fight } }));
+  }, trainDue());
+  await page.reload();
+  await page.getByRole('button', { name: /Back to the fight/ }).tap();
+  await expect(page.locator('.whose')).toContainText('Brannoch');
+  await page.evaluate(() => {
+    const { stage } = window.redline;
+    const capture = async () => {
+      if (!stage.effects.root.getObjectByName('night-express')) return;
+      await stage.wait(0.23);
+      stage.pause(true);
+      stage.effects.root.removeEventListener('childadded', capture);
+      const train = stage.effects.root.getObjectByName('night-express');
+      if (train) train.userData.captured = true;
+    };
+    stage.effects.root.addEventListener('childadded', capture);
+  });
+  const hurry = page.getByRole('button', { name: /Tap to hurry/ });
+  for (let i = 0; i < 4; i++) {
+    await page.locator('.end:visible').tap();
+    await page.locator('.end:visible, button.waiting:visible').first().waitFor();
+    if (await hurry.isVisible()) break;
+  }
+  await expect(hurry).toBeVisible();
+  await page.waitForFunction(() => window.redline.stage.effects.root.getObjectByName('night-express')?.userData.captured);
+  await expect(page.locator('.bar')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  expect(await page.evaluate(() => document.elementFromPoint(600, 190)?.tagName)).toBe('CANVAS');
+  const box = (await hurry.boundingBox())!;
+  expect(box.height).toBeGreaterThanOrEqual(44);
+  expect(box.y).toBeGreaterThan(250);
+  await hurry.tap();
+  await expect(hurry).toBeHidden();
+  await page.evaluate(() => window.redline.stage.pause(false));
+  await expect(page.locator('.end:visible')).toBeEnabled({ timeout: 15_000 });
+  expect(await page.evaluate(() => window.redline.stage.haste)).toBe(1);
+});
+
 test('a signed retirement card leaves the train warning clear of the first hero', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await open(page, 9, { lessons: false, reduceMotion: true });
@@ -1315,11 +1420,63 @@ test.describe('Dead Letters', () => {
 
   test('the passenger who shared your seat writes when your ten minutes are up', async ({ page }) => {
     await openStory(page, 'doors', tale([]));
+    await reach(page, '.dialogue:has-text("last word") .next');
+    await expect(page.locator('.dialogue')).toContainText('paper cup');
+    await expect.poll(() => page.evaluate(() => {
+      const { stage } = window.redline, cup = stage.world.getObjectByName('paper-cup')!;
+      const p = stage.project(cup.getWorldPosition(cup.position.clone()));
+      return p.x > 60 && p.x < innerWidth - 60 && p.y > 70 && p.y < document.querySelector('.dialogue')!.getBoundingClientRect().top - 30;
+    })).toBe(true);
     await reach(page, '[data-choice=sit]');
+    for (const resume of [false, true]) {
+      if (resume) {
+        await page.reload();
+        await page.getByRole('button', { name: /^Continue/ }).tap();
+      }
+      await expect(page.locator('.dialogue')).toContainText('I was keeping it for you');
+      expect(await page.evaluate(() => {
+        const { units, world } = window.redline.stage;
+        return !!units.get('you')!.actor.root.getObjectByName('seated-rider') && !!world.getObjectByName('tea-flask')
+          && world.getObjectByName('reserved')!.visible && !world.getObjectByName('ten-minutes')!.visible;
+      })).toBe(true);
+    }
     await reach(page, '.dialogue:has-text("TEN MINUTES EACH") .next');
+    expect(await page.evaluate(() => {
+      const { world } = window.redline.stage;
+      return world.getObjectByName('ten-minutes')!.visible && !world.getObjectByName('reserved')!.visible;
+    })).toBe(true);
     await expect(page.locator('.dialogue')).toContainText('whole car taking turns');
     await advance(page, 'Read your letter');
     await expect(page.locator('.depot article')).toContainText('Your ten minutes are up');
+  });
+
+  test('the express seats its passengers, with Hessa and Wren side by side', async ({ page }) => {
+    await openStory(page, 'doors', tale(['brannoch'], w => w.board(w.seats - 1)));
+    await reach(page, '[data-choice=sit]');
+    await expect(page.locator('.dialogue')).toContainText('people sitting down');
+    expect(await page.evaluate(() => {
+      const { units, world } = window.redline.stage;
+      const hess = units.get('hessa')!.actor.root, wren = units.get('wren')!.actor.root;
+      return world.getObjectsByProperty('name', 'seated-rider').length === 18 &&
+        !!hess.getObjectByName('seated-rider') && !!wren.getObjectByName('seated-rider') && hess.position.distanceTo(wren.position) < 2;
+    })).toBe(true);
+  });
+
+  test('pulling the lever leaves the last car dark even on Continue', async ({ page }) => {
+    await openStory(page, 'doors', tale([]));
+    await reach(page, '[data-choice=break]');
+    for (const resume of [false, true]) {
+      if (resume) {
+        await page.reload();
+        await page.getByRole('button', { name: /^Continue/ }).tap();
+      }
+      await expect(page.locator('.dialogue')).toContainText('The lights go out');
+      await expect.poll(() => page.evaluate(() => {
+        const { world } = window.redline.stage;
+        const lamps = world.getObjectsByProperty('type', 'PointLight') as import('three').PointLight[];
+        return lamps.length === 4 && lamps.every(lamp => lamp.intensity === 0);
+      })).toBe(true);
+    }
   });
 
   for (const send of [true, false]) test(`a hand for the last car, ${send ? 'sign the tag' : 'keep your name'}`, async ({ page }) => {
@@ -1347,14 +1504,23 @@ test.describe('Dead Letters', () => {
       const { world } = window.redline.stage;
       return world.getObjectByName('doors-right')!.position.x - world.getObjectByName('doors-left')!.position.x;
     });
+    const gap = () => page.evaluate(() => {
+      const { units } = window.redline.stage;
+      const hero = units.get('you')!.actor.root, maren = units.get('maren')!.actor.root;
+      return { apart: hero.position.distanceTo(maren.position), atDoors: hero.position.z < 8 && maren.position.z < 8 };
+    });
     expect(await doorway()).toBe(0);
+    expect((await gap()).atDoors).toBe(true);
+    expect((await gap()).apart).toBeLessThan(1.5);
     for (let move = 0; move < 3; move++) await page.locator('.dialogue .next').tap();
     await expect(page.locator('.dialogue')).toContainText('Doors opening');
     expect(await doorway()).toBeGreaterThan(3);
+    expect((await gap()).apart).toBeGreaterThan(2.8);
     await page.reload();
     await page.getByRole('button', { name: /^Continue/ }).tap();
     await expect(page.locator('.dialogue')).toContainText('Doors opening');
     expect(await doorway()).toBeGreaterThan(3);
+    expect((await gap()).apart).toBeGreaterThan(2.8);
     await reach(page, '.dialogue:has-text("Copper Kettle") .next');
     expect(await page.evaluate(() => window.redline.stage.world.getObjectByName('little-crown')!.visible)).toBe(!send);
     await advance(page, 'Read your letter');
@@ -1515,6 +1681,7 @@ for (const [route, reply, result] of [['countersign', 'send-on', 'five legs'], [
     await page.setViewportSize({ width: 412, height: 570 });
     const told = tale(['maren', 'brannoch', 'ilyrene', 'grukka', 'pip'], w => w.flag('minute-returned'));
     if (route === 'countersign') told.you = deliveryHero();
+    if (reply === 'send-knight') await page.emulateMedia({ reducedMotion: 'reduce' });
     await openStory(page, 'local', told);
     const talk = page.locator('.dialogue:visible');
     const pick = async (id: string) => {
@@ -1543,10 +1710,57 @@ for (const [route, reply, result] of [['countersign', 'send-on', 'five legs'], [
     await pick('yard');
     await expect(talk).toContainText('NIGHT MAIL');
     expect(await yard()).toEqual({ gold: 2, green: 0, people: 5 });
+    const post = () => page.evaluate(() => {
+      const { world } = window.redline.stage;
+      const letter = world.getObjectByName('nells-letter')!;
+      return {
+        caps: world.getObjectsByProperty('name', 'mail-cap').length,
+        coat: !!world.getObjectByName('dispatch-coat'), seated: !!world.getObjectByName('cart-seat'),
+        letter: letter.visible, atCart: letter.position.z > 6,
+        board: world.getObjectByName('folded-chessboard')!.visible,
+        button: world.getObjectByName('four-hole-button')!.visible,
+        sketch: world.getObjectByName('five-legs')!.visible,
+        packed: world.getObjectByName('brass-knight')!.position.x < 17,
+      };
+    });
+    expect(await post()).toMatchObject({ caps: 5, coat: true, seated: false, letter: true, atCart: false, board: false });
+    if (reply === 'send-knight') {
+      await talk.locator('.next').tap();
+      await expect(talk).toContainText('sitting down');
+      await talk.locator('.next').tap();
+      await expect(talk).toContainText('You sit on the edge');
+      expect(await post()).toMatchObject({ seated: true, atCart: true });
+      await page.setViewportSize({ width: 751, height: 390 });
+      await talk.locator('.next').tap();
+      await expect(talk).toContainText('two green lamps');
+      await expect.poll(() => page.evaluate(() => {
+        const { stage } = window.redline;
+        const actor = stage.units.get('extra-0')!.actor;
+        const face = stage.project(actor.root.position.clone().setY(actor.height * 0.74));
+        const name = document.querySelector('.speaker-name')!.getBoundingClientRect();
+        const clear = face.y > name.bottom || face.x < name.left || face.x > name.right;
+        return clear && [face, stage.screenOf({ x: 8, y: 5 }), stage.screenOf({ x: 12, y: 9 })]
+          .every(p => document.elementFromPoint(p.x, p.y)?.tagName === 'CANVAS');
+      })).toBe(true);
+      await page.setViewportSize({ width: 412, height: 570 });
+    }
     await pick(route);
     if (reply) await pick(reply);
     await expect(talk).toContainText(result);
+    expect(await post()).toMatchObject({
+      seated: false, letter: true, atCart: true, board: !!reply,
+      button: reply === 'send-button', sketch: reply === 'send-on', packed: reply === 'send-knight',
+    });
     if (reply) expect(await yard()).toEqual({ gold: 0, green: 2, people: 5 });
+    if (reply === 'send-knight') {
+      await page.reload();
+      await page.getByRole('button', { name: /^Continue/ }).tap();
+      await expect(talk).toContainText(result);
+      expect(await post()).toMatchObject({ seated: false, board: true, packed: true });
+      await talk.locator('.next').tap();
+      await expect(talk).toContainText('Rita puts it in the slot');
+      await expect.poll(post).toMatchObject({ letter: false, board: false });
+    }
     if (reply === 'send-button') {
       await reach(page, '.dialogue:has-text("One name has gone") .next');
       await page.reload();
@@ -1563,6 +1777,18 @@ test('the same fire is visible on all three nights at the Siding', async ({ page
   for (const chapter of ['siding', 'siding-2', 'siding-3']) {
     await openStory(page, chapter, tale(['brannoch']));
     await expect(page.locator('.dialogue:visible')).toContainText(/fire/i);
+    const campsite = () => page.evaluate(() => {
+      const { world } = window.redline.stage;
+      return ['camp-cups', 'siding-pines', 'siding-platform', 'siding-rails'].map(name => !!world.getObjectByName(name)?.visible);
+    });
+    const expected = [chapter !== 'siding', chapter !== 'siding-3', chapter === 'siding-3', true];
+    expect(await campsite()).toEqual(expected);
+    if (chapter === 'siding-3') {
+      await page.reload();
+      await page.getByRole('button', { name: /^Continue/ }).tap();
+      await expect(page.locator('.dialogue:visible')).toContainText('more platform');
+      expect(await campsite()).toEqual(expected);
+    }
     await expect.poll(() => page.evaluate(() => {
       const { stage } = window.redline;
       const hearth = stage.world.getObjectByName('camp-brazier');
@@ -1767,6 +1993,11 @@ test.describe('Last Fare at the Siding', () => {
     await openStory(page, 'siding', tale(['pip'], w => w.earn(46)));
     await reach(page, '.marker:has-text("horseless")');
     await expect(page.locator('.dialogue')).toContainText('50 silver per passenger');
+    await expect.poll(() => page.evaluate(() => {
+      const stage = window.redline.stage, meter = stage.world.getObjectByName('taxi-meter')!;
+      const p = stage.project(meter.getWorldPosition(meter.position.clone()));
+      return document.elementFromPoint(p.x, p.y)?.tagName;
+    })).toBe('CANVAS');
     await page.locator('.open-pack').tap();
     await page.locator('.pack-views').getByText('Story').tap();
     await expect(page.locator('.story-items')).toContainText('One ticket covers the whole crew');
@@ -1898,11 +2129,23 @@ for (const [id, kind] of [['maren', 'match'], ['ilyrene', 'spell']] as const) {
       return e.burning(e.active!, at);
     }, point);
     expect(await burning()).toBe(false);
+    const visibleSet = page.evaluate(() => new Promise<boolean>(resolve => {
+      const fx = window.redline.stage.effects.root;
+      function observe() {
+        if (!fx.getObjectByName('spell-fire')) return;
+        fx.removeEventListener('childadded', observe);
+        const bar = document.querySelector('.bar:has(.performing)');
+        resolve(!!bar && getComputedStyle(bar).backgroundColor === 'rgba(0, 0, 0, 0)');
+      }
+      fx.addEventListener('childadded', observe);
+    }));
     await page.locator('.tip .go').tap();
+    expect(await visibleSet).toBe(true);
     await expect.poll(burning).toBe(true);
     await page.locator('.end:visible').waitFor();
     await resume();
     expect(await burning()).toBe(true);
+    expect(await page.evaluate(() => window.redline.stage.world.getObjectByName('oil-flames')?.visible)).toBe(true);
     expect(await page.evaluate(() => window.redline.battle!.e.active!.turn.actions)).toBe(kind === 'match' ? 2 : 1);
   });
 }
@@ -2992,6 +3235,12 @@ test('divert the express by touch, check for friendly fire and keep the new trac
   await expect(page.locator('.whose [aria-label="1 action"]')).toBeVisible();
   await resume();
   expect(await lane()).toBe(8);
+  const warning = await page.evaluate(() => {
+    const lane = window.redline.stage.world.getObjectByName('express-warning') as import('three').Mesh<import('three').PlaneGeometry, import('three').MeshBasicMaterial>;
+    return { visible: lane.visible, paint: !!lane.material.map, opacity: lane.material.opacity, start: lane.position.z - lane.scale.z / 2 };
+  });
+  expect(warning).toMatchObject({ visible: true, paint: true, start: 16 });
+  expect(warning.opacity).toBeLessThan(1);
   await gear.tap();
   await expect(points).toHaveCount(0);
   await expect(page.locator('.party-rail .in-lane')).toHaveCount(0);
@@ -3042,11 +3291,18 @@ test.describe('Bell Street', () => {
     const lid = () => page.evaluate(() => window.redline.stage.world.getObjectByName('chest_lid')!.rotation.x);
     await expect(page.locator('.dialogue')).toContainText('brass key');
     expect(await lid()).toBeLessThan(-1);
+    const lining = () => page.evaluate(() => {
+      const lid = window.redline.stage.world.getObjectByName('chest_lid')!;
+      return ['bakery-print', 'bess-note'].map(name => lid.getObjectByName(name)?.visible);
+    });
+    expect(await lining()).toEqual([true, false]);
     await page.reload();
     await page.getByRole('button', { name: /^Continue/ }).tap();
     await expect(page.locator('.dialogue')).toContainText('brass key');
     expect(await lid()).toBeLessThan(-1);
+    expect(await lining()).toEqual([true, false]);
     await reach(page, '[data-choice=lodger]');
+    await expect.poll(lining).toEqual([true, true]);
     await reach(page, '.dialogue:has-text("thumbprint") .next');
     await expect(page.locator('.marker:has-text("Lie down")')).toBeVisible();
     expect(await lid()).toBe(0);
@@ -3080,6 +3336,8 @@ test.describe('Bell Street', () => {
       expect(paid.deeds.filter(x => x.includes('Bell Street'))).toHaveLength(2);
       await openStory(page, 'siding-3', paid);
       await reach(page, '.marker:has-text("Two keys")');
+      await expect(page.locator('.dialogue')).toContainText('Both halves have teeth');
+      expect(await page.evaluate(() => ['bess-note', 'bakery-key', 'spare-key'].every(name => window.redline.stage.world.getObjectByName(name)?.visible))).toBe(true);
       await reach(page, '[data-choice=' + door + ']');
       await reach(page, '.marker:has-text("Lie down")');
       await expect(page.locator('[data-choice=sleep]')).toBeVisible();
@@ -3434,7 +3692,19 @@ for (const [chapter, id, name] of [['thornwood', 'fizzwick', 'Dreg, take it OUT'
     const dialogue = page.locator('.dialogue:visible');
     for (let i = 0; i < 6; i++) {
       await dialogue.waitFor();
-      if ((await dialogue.innerText()).includes(name)) break;
+      const line = await dialogue.innerText();
+      if (line.includes(name)) break;
+      if (chapter === 'crypt' && line.includes('Each name sets the bell swinging')) {
+        await expect.poll(() => page.evaluate(() => {
+          const stage = window.redline.stage;
+          const pages = ['vell-map', 'vell-register'].map(name => {
+            const sheet = stage.world.getObjectByName(name)!;
+            return stage.project(sheet.getWorldPosition(sheet.position.clone()));
+          });
+          return pages[1]!.x - pages[0]!.x > 24 && pages.every(p => p.x > 20 && p.x < innerWidth - 20 &&
+            p.y > 60 && p.y < document.querySelector('.dialogue')!.getBoundingClientRect().top - 20);
+        })).toBe(true);
+      }
       await dialogue.locator('.next').tap();
     }
     await expect(dialogue).toContainText(name);
@@ -3446,6 +3716,28 @@ for (const [chapter, id, name] of [['thornwood', 'fizzwick', 'Dreg, take it OUT'
     }, id)).toBe(true);
   });
 }
+
+test('Dreg has the glowing phone in his mouth until Fizzwick objects, even after Continue', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 570 });
+  await openStory(page, 'thornwood', tale([]));
+  await reach(page, '.dialogue:has-text("watchpost at Thornwood") .next');
+  const phoneInShot = () => page.evaluate(() => {
+    const stage = window.redline.stage;
+    const phone = stage.units.get('foe-0')?.actor.root.getObjectByName('dreg-phone');
+    if (!phone?.visible || phone.parent?.name !== 'head' || !stage.world.getObjectByName('cousins-fire')?.visible) return false;
+    const p = stage.project(phone.getWorldPosition(phone.position.clone()));
+    return p.x > 16 && p.x < innerWidth - 16 && p.y > 40 && p.y < document.querySelector('.dialogue')!.getBoundingClientRect().top;
+  });
+  await expect(page.locator('.dialogue')).toContainText('something that glows');
+  await expect.poll(phoneInShot).toBe(true);
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.dialogue')).toContainText('something that glows');
+  await expect.poll(phoneInShot).toBe(true);
+  await reach(page, '.dialogue:has-text("Dreg, take it OUT") .next');
+  await expect(page.locator('[data-choice=fight]')).toBeVisible();
+  expect(await page.evaluate(() => window.redline.stage.world.getObjectByName('dreg-phone')?.visible)).toBeFalsy();
+});
 
 test('the crypt fare chest opens once and its slip matches Drawer W at the Night Window', async ({ page }) => {
   test.setTimeout(170_000);
@@ -3461,18 +3753,22 @@ test('the crypt fare chest opens once and its slip matches Drawer W at the Night
   await reach(page, '.dialogue:has-text("The far wall opens") .next');
   const cryptOpen = () => page.evaluate(() => {
     const wall = window.redline.stage.world;
-    return wall.getObjectByName('crypt-gap')?.visible && wall.getObjectByName('crypt-right')!.position.x > 2.8
+    return wall.getObjectByName('crypt-gap')?.visible && wall.getObjectByName('crypt-passengers')?.visible && wall.getObjectByName('crypt-right')!.position.x > 2.8
       && wall.getObjectByName('altar-left')!.position.x < -1.8 && wall.getObjectByName('altar-right')!.position.x > 1.8;
   });
   expect(await cryptOpen()).toBe(true);
+  const slip = () => page.evaluate(() => window.redline.stage.world.getObjectByName('fare-slip')?.visible);
+  expect(await slip()).toBe(false);
   expect(await page.evaluate(() => [...window.redline.stage.units].some(([id, u]) => id.startsWith('foe-') && u.ring.visible))).toBe(false);
   await reach(page, '.marker:has-text("Open fare chest")');
   await expect(page.locator('.dialogue')).toContainText('Drawer W');
   await expect(page.locator('.dialogue')).toContainText('ties it to a parcel');
+  expect(await slip()).toBe(true);
   await page.reload();
   await page.getByRole('button', { name: /^Continue/ }).tap();
   await expect(page.locator('.dialogue')).toContainText('Drawer W');
   expect(await cryptOpen()).toBe(true);
+  expect(await slip()).toBe(true);
   expect(await page.evaluate(() => window.redline.stage.world.getObjectByName('chest_gold_lid')?.rotation.x)).toBeLessThan(-1);
   await page.locator('.dialogue .next').tap();
   await expect(page.locator('.marker')).toHaveCount(1);
@@ -3499,6 +3795,63 @@ test('the crypt fare chest opens once and its slip matches Drawer W at the Night
   await expect(page.locator('.story-items')).toContainText('Carol Whitlock');
 });
 
+test('Pip emerges with the purse, returns it and leaves the card table when hired', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 570 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await openStory(page, 'kettle', tale([]));
+  const props = () => page.evaluate(() => {
+    const { stage } = window.redline;
+    const pip = stage.units.get('pip')!.actor.root;
+    return {
+      boots: !!stage.world.getObjectByName('peeking-boots')?.visible,
+      shown: pip.getObjectByName('actor-body')!.visible,
+      seated: !!pip.getObjectByName('under-table'),
+      purse: !!pip.getObjectByName('borrowed-purse')?.visible,
+    };
+  });
+  await expect(page.locator('.dialogue')).toContainText('Copper Kettle');
+  expect(await props()).toMatchObject({ boots: true, shown: false });
+  await reach(page, '.marker:has-text("under a table")');
+  await expect(page.locator('.dialogue')).toContainText('lift the tablecloth');
+  expect(await props()).toEqual({ boots: false, shown: true, seated: true, purse: true });
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.dialogue')).toContainText('lift the tablecloth');
+  expect(await props()).toMatchObject({ shown: true, purse: true });
+  await reach(page, '[data-choice=buy]');
+  await reach(page, '.dialogue:has-text("given everything back") .next');
+  expect(await props()).toMatchObject({ purse: false });
+  await reach(page, '[data-choice=come]');
+  await reach(page, '.dialogue:has-text("In front!") .next');
+  await expect(page.locator('.marker:has-text("Warden Vane")')).toBeVisible();
+  expect(await props()).toEqual({ boots: false, shown: true, seated: false, purse: false });
+});
+
+test('Hob shows both sides of the card and puts it away after a reload', async ({ page }) => {
+  await page.setViewportSize({ width: 751, height: 390 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await openStory(page, 'kettle', tale([]));
+  const side = () => page.evaluate(() => {
+    const stage = window.redline.stage, card = stage.world.getObjectByName('hob-card');
+    if (!card?.visible) return 'away';
+    const p = stage.project(card.getWorldPosition(card.position.clone()));
+    if (document.elementFromPoint(p.x, p.y)?.tagName !== 'CANVAS') return 'covered';
+    return card.rotation.z ? 'back' : 'front';
+  });
+  await reach(page, '.marker:has-text("Hob Arden")');
+  await reach(page, '.dialogue:has-text("one with the purse") .next');
+  await expect(page.locator('[data-choice=look]')).toBeVisible();
+  await expect.poll(side).toBe('front');
+  await page.locator('[data-choice=look]').tap();
+  await expect.poll(side).toBe('back');
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.dialogue')).toContainText('turns it over');
+  await expect.poll(side).toBe('back');
+  await page.locator('.dialogue .next').tap();
+  await expect.poll(side).toBe('away');
+});
+
 test('Maren takes the shield off her spare seat when she joins', async ({ page }) => {
   await page.setViewportSize({ width: 751, height: 390 });
   await openStory(page, 'kettle', tale([]));
@@ -3506,13 +3859,40 @@ test('Maren takes the shield off her spare seat when she joins', async ({ page }
   await expect(page.locator('.dialogue')).toContainText('shield propped');
   const shield = () => page.evaluate(() => window.redline.stage.world.getObjectByName('maren-shield')?.visible);
   expect(await shield()).toBe(true);
+  expect(await page.evaluate(() => !!window.redline.stage.world.getObjectByName('soldiers-stool'))).toBe(true);
   await reach(page, '[data-choice=drink]');
   await reach(page, '.dialogue:has-text("I’ll see you as far as Thornwood") .next');
   await expect.poll(shield).toBe(false);
+  expect(await page.evaluate(() => !!window.redline.stage.world.getObjectByName('soldiers-stool'))).toBe(false);
   await page.reload();
   await page.getByRole('button', { name: /^Continue/ }).tap();
   await expect(page.locator('.marker:has-text("Warden Vane")')).toBeVisible();
   expect(await shield()).toBe(false);
+});
+
+test('Vane leaves two marks in the ale and the payment leaves the barrel only once', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 570 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await openStory(page, 'kettle', tale([]));
+  const table = () => page.evaluate(() => {
+    const { stage } = window.redline, tally = stage.world.getObjectByName('watch-tally')!;
+    return { tally: tally.visible, gone: !stage.world.getObjectByName('lost-wardens')!.visible,
+      supplies: stage.world.getObjectByName('wardens-pay')!.visible };
+  });
+  await reach(page, '.marker:has-text("Warden Vane")');
+  await expect(page.locator('.dialogue')).toContainText('I wrote');
+  expect(await table()).toMatchObject({ tally: false, supplies: true });
+  await reach(page, '[data-choice=press]');
+  await reach(page, '.dialogue:has-text("One of them won’t stop") .next');
+  await expect(page.locator('.dialogue')).toContainText('six little strokes');
+  await expect.poll(table).toEqual({ tally: true, gone: true, supplies: true });
+  await reach(page, '.dialogue:has-text("Before you take the north road") .next');
+  await expect(page.locator('.marker:has-text("north road")')).toBeVisible();
+  expect(await table()).toEqual({ tally: true, gone: true, supplies: false });
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.marker:has-text("north road")')).toBeVisible();
+  expect(await table()).toEqual({ tally: true, gone: true, supplies: false });
 });
 
 test('the survivor by the Kettle fire teaches the watch knock once and stays in the room', async ({ page }) => {
@@ -3526,6 +3906,16 @@ test('the survivor by the Kettle fire teaches the watch knock once and stays in 
   await reach(page, '[data-choice=yes]');
   await reach(page, '.marker:has-text("The tapping spoon")');
   await expect(page.locator('.speaker-name')).toHaveText('Warden Tern');
+  await page.locator('.dialogue .next').tap();
+  await expect(page.locator('.dialogue')).toContainText('Two short knocks');
+  await expect.poll(() => page.evaluate(() => {
+    const { stage } = window.redline;
+    return ['tern-bowl', 'tapping-spoon'].every(id => {
+      const part = stage.world.getObjectByName(id)!;
+      const p = stage.project(part.getWorldPosition(part.position.clone()));
+      return document.elementFromPoint(p.x, p.y)?.tagName === 'CANVAS';
+    });
+  })).toBe(true);
   await reach(page, '.dialogue:has-text("Loose stone") .next');
   await expect(page.locator('.marker:has-text("north road")')).toBeVisible();
   await page.reload();
@@ -3577,7 +3967,16 @@ test('Coyle recognizes his brother’s whistle and stands down on M Street', asy
   await reach(page, '[data-choice=watch]');
   await reach(page, '.dialogue:has-text("His thumb") .next');
   await expect(page.locator('.speaker-name')).toHaveText('Warden Coyle');
+  const bows = () => page.evaluate(() => {
+    const { stage } = window.redline;
+    return {
+      held: [...stage.units].filter(([id, u]) => id.startsWith('foe-') && u.actor.root.getObjectByName('bow')?.visible).length,
+      down: stage.world.getObjectByName('lowered-bows')?.children.length ?? 0,
+    };
+  });
+  expect(await bows()).toEqual({ held: 3, down: 0 });
   await reach(page, '.dialogue:has-text("End of watch") .next');
+  expect(await bows()).toEqual({ held: 0, down: 3 });
   await reach(page, '.dialogue:has-text("arrow off the string") .next');
   await expect.poll(async () => (await saved(page)).tale.flags).toEqual(expect.arrayContaining(['street-peace', 'watch-returned']));
 });
@@ -3587,6 +3986,12 @@ test('Thornwood spoils and the chest survive Continue without paying twice', asy
   await page.setViewportSize({ width: 933, height: 610 });
   await openStory(page, 'thornwood', tale(['maren', 'brannoch'], w => w.flag('tern-knock')), 7, { challenge: 'easy', lessons: false });
   await reach(page, '[data-choice=fight]');
+  const litStairs = () => page.evaluate(() => {
+    const glow = window.redline.stage.world.getObjectByName('toll-light');
+    if (!glow || !('intensity' in glow)) throw new Error('Missing light below the hatch');
+    return Number(glow.intensity) > 0;
+  });
+  expect(await litStairs()).toBe(false);
   expect(await page.evaluate(() => !!window.redline.stage.world.getObjectByName('thornwood-bell'))).toBe(true);
   await page.locator('.dialogue .next').tap();
   await page.locator('.end:visible').waitFor({ timeout: 30000 });
@@ -3595,6 +4000,7 @@ test('Thornwood spoils and the chest survive Continue without paying twice', asy
   await reach(page, '[data-choice=sorry]');
   const chest = page.getByRole('button', { name: 'Open chest' });
   await reach(page, '.marker:has-text("Loose stone")');
+  expect(await litStairs()).toBe(true);
   await expect(page.locator('.dialogue')).toContainText('COYLE');
   await reach(page, '.marker:has-text("Open chest")');
   await expect(page.locator('.dialogue')).toContainText('Express Boots');
@@ -3622,6 +4028,7 @@ test('Thornwood spoils and the chest survive Continue without paying twice', asy
   await expect(down).toBeVisible({ timeout: 20000 });
   await expect(chest).toHaveCount(0);
   expect(await page.evaluate(() => window.redline.stage.world.getObjectByName('toll-hatch')?.visible)).toBe(false);
+  expect(await litStairs()).toBe(true);
   expect(await page.evaluate(() => window.redline.heroes.some(({ pos }) =>
     [11, 12].includes(pos.x) && [9, 10].includes(pos.y)))).toBe(false);
   expect((await saved(page)).tale.pack).toEqual(after.pack);
@@ -3757,12 +4164,35 @@ test('@cloud a private invitation works by touch, only the host can close it, an
   await expect(page.locator('.member[data-hero]').first()).toBeVisible();
 });
 
+test('Farragut opens on the station name, the vault and the train on a folded phone', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 570 });
+  await openStory(page, 'farragut');
+  await expect(page.locator('.dialogue')).toContainText('stone vault');
+  for (const [width, height] of [[412, 570], [344, 882], [751, 390]] as const) {
+    await page.setViewportSize({ width, height });
+    await expect.poll(() => page.evaluate(() => {
+      const { stage } = window.redline;
+      return ['station-name', 'route-display'].every(id => {
+        const sign = stage.world.getObjectByName(id)!;
+        const p = stage.project(sign.getWorldPosition(sign.position.clone()));
+        return document.elementFromPoint(p.x, p.y)?.tagName === 'CANVAS';
+      });
+    })).toBe(true);
+  }
+});
+
 test('Denise stays at the gate through the briefing, a saved fight and the rescue', async ({ page }) => {
   test.setTimeout(300_000);
   await page.setViewportSize({ width: 704, height: 850 });
   await openStory(page, 'farragut', tale(['maren', 'brannoch', 'pip'], w => w.grow({})), 7, { challenge: 'easy', lessons: false });
   await reach(page, '.marker:has-text("woman with a radio")');
   await expect(page.locator('.dialogue h2')).toHaveText('Denise Okafor');
+  const radio = () => page.evaluate(() => {
+    const { units, world } = window.redline.stage;
+    return units.get('foe-1')?.actor.root.getObjectByName('station-radio')?.parent?.name === 'chest' &&
+      world.getObjectsByProperty('name', 'station-radio').length === 1;
+  });
+  expect(await radio()).toBe(true);
   await page.reload();
   await page.getByRole('button', { name: /^Continue/ }).tap();
   await expect(page.locator('.dialogue h2')).toHaveText('Denise Okafor', { timeout: 30_000 });
@@ -3773,6 +4203,7 @@ test('Denise stays at the gate through the briefing, a saved fight and the rescu
   const atGate = async () => {
     await expect(page.locator('.end:visible')).toBeVisible({ timeout: 60_000 });
     await expect(goal).toContainText('Denise');
+    expect(await radio()).toBe(true);
     await expect(page.locator('.line .ally button')).toHaveAccessibleDescription('Ally · Keep alive');
     await goal.tap();
     await settled(page);
@@ -3810,13 +4241,47 @@ test('Denise stays at the gate through the briefing, a saved fight and the rescu
   expect(await gate()).toBeCloseTo(Math.PI / 2);
   await page.locator('.dialogue .next').tap();
   await expect(page.locator('.dialogue')).toContainText('runs down the platform');
+  const rescue = () => page.evaluate(() => {
+    const { world } = window.redline.stage;
+    return { trapped: world.getObjectByName('trapped-riders')!.visible,
+      door: world.getObjectByName('rescue-right')!.position.x,
+      others: world.getObjectByName('train-right')!.position.x };
+  });
+  expect(await rescue()).toEqual({ trapped: true, door: 0, others: 0 });
   await page.locator('.dialogue .next').tap();
   await expect(page.locator('.speaker-name')).toHaveText('Ray Castellano');
   await expect(page.locator('.dialogue')).toContainText('Three people still breathing');
+  expect(await page.evaluate(() => {
+    const { world } = window.redline.stage;
+    return ['driver-jacket', 'station-radio'].map(part => world.getObjectsByProperty('name', part).length);
+  })).toEqual([1, 1]);
+  const decision = await page.evaluate(() => localStorage.getItem('redline.save.v1')!);
   await page.locator('[data-choice=leave]').tap();
+  expect(await rescue()).toEqual({ trapped: true, door: 0, others: 0 });
   await page.locator('.dialogue .next').tap();
   await page.locator('.dialogue .next').tap();
   await expect(page.locator('.speaker-name')).toHaveText('Denise Okafor');
+  // Take the other branch from the same real save and make sure only Ray's door opens.
+  await page.setViewportSize({ width: 412, height: 570 });
+  await page.evaluate(data => localStorage.setItem('redline.save.v1', data), decision);
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await reach(page, '[data-choice=back]');
+  await expect(page.locator('.dialogue')).toContainText('crowbar');
+  expect(await rescue()).toEqual({ trapped: false, door: 0.93, others: 0 });
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.dialogue')).toContainText('crowbar', { timeout: 30_000 });
+  expect(await rescue()).toEqual({ trapped: false, door: 0.93, others: 0 });
+  await expect.poll(() => page.evaluate(() => {
+    const { stage } = window.redline;
+    const door = stage.world.getObjectByName('rescue-right')!;
+    const panel = door.children[0] as import('three').Mesh;
+    panel.geometry.computeBoundingBox();
+    const center = panel.geometry.boundingBox!.getCenter(panel.position.clone());
+    const p = stage.project(panel.localToWorld(center));
+    return document.elementFromPoint(p.x, p.y)?.tagName;
+  })).toBe('CANVAS');
 });
 
 test('Thornwood glass is in the pack and Denise identifies the message without spoiling it first', async ({ page }) => {
@@ -3885,7 +4350,7 @@ test('Farragut volunteers leave only after their names are read and the Reeds me
   await openStory(page, 'last-train', tale([], w => { w.flag('cause'); w.flag('denise-owes'); w.board(5); }), 7, { pace: 5 });
   const platform = () => page.evaluate(() => {
     const stage = window.redline.stage, cars = stage.world.getObjectByName('train-cars')!;
-    return { violet: stage.units.has('extra-violet'), train: cars.visible, x: cars.position.x,
+    return { violet: stage.units.has('extra-violet'), train: cars.visible, x: cars.position.x, alert: stage.world.getObjectByName('platform-alert')!.visible,
       crowded: cars.getObjectByName('crowded-windows')!.visible, open: cars.getObjectByName('train-right')!.position.x > 0.9 };
   });
   const line = page.locator('.dialogue'), next = line.locator('.next');
@@ -3897,7 +4362,7 @@ test('Farragut volunteers leave only after their names are read and the Reeds me
   await reach(page, '[data-choice=tell]');
   await next.tap();
   await expect(page.locator('.speaker-name')).toHaveText('Violet Reed');
-  expect(await platform()).toMatchObject({ violet: true, train: false });
+  expect(await platform()).toMatchObject({ violet: true, train: false, alert: true });
   await next.tap();
   await next.tap();
   await expect(line).toContainText('Thirteen people');
@@ -3906,15 +4371,15 @@ test('Farragut volunteers leave only after their names are read and the Reeds me
   await expect(line).toContainText('radio repeats');
   await resume();
   await expect(line).toContainText('radio repeats');
-  expect(await platform()).toMatchObject({ violet: false, train: false });
+  expect(await platform()).toMatchObject({ violet: false, train: false, alert: true });
   await next.tap();
   await next.tap();
   await expect(line).toContainText('8:47 comes in');
-  expect(await platform()).toEqual({ violet: false, train: true, x: 0, crowded: true, open: false });
+  expect(await platform()).toEqual({ violet: false, train: true, alert: false, x: 0, crowded: true, open: false });
   await next.tap();
   await expect(line).toContainText('The doors open');
   await resume();
-  expect(await platform()).toMatchObject({ train: true, x: 0, crowded: true, open: true });
+  expect(await platform()).toMatchObject({ train: true, alert: false, x: 0, crowded: true, open: true });
   expect(await page.evaluate(() => {
     const actor = window.redline.stage.units.get('foe-0')!.actor;
     return [actor.root.visible, actor.root.position.x, actor.root.position.z];
@@ -3974,8 +4439,26 @@ for (const lost of ['nettle', 'dreg'] as const) {
 test('the Motorman counts the passenger who escaped through the blackboard', async ({ page }) => {
   await page.setViewportSize({ width: 412, height: 570 });
   await openStory(page, 'last-train', tale([], w => { w.flag('hands'); w.flag('alighted'); }));
-  await reach(page, '.dialogue:has-text("until he finds you") .next');
+  await page.locator('.dialogue .next').tap();
+  await expect(page.locator('.dialogue')).toContainText('A boy in a yellow coat');
+  await expect.poll(() => page.evaluate(() => {
+    const { stage } = window.redline;
+    return ['extra-milo', 'extra-biscuit'].every(id => {
+      const p = stage.project(stage.units.get(id)!.actor.root.position.clone().setY(0.82));
+      return p.x > 35 && p.x < innerWidth - 35 && p.y > 75 && p.y < document.querySelector('.dialogue')!.getBoundingClientRect().top - 22;
+    });
+  })).toBe(true);
+  await reach(page, '.dialogue:has-text("thirty-two thousand times") .next');
+  await expect(page.locator('.dialogue')).toContainText('checks his watch');
+  const checking = () => page.evaluate(() => {
+    const driver = window.redline.stage.units.get('foe-0')!.actor.root;
+    const watch = driver.getObjectByName('pocket-watch')!, hand = driver.getObjectByName('handslotr')!;
+    return watch.visible && watch.getWorldPosition(watch.position.clone()).distanceTo(hand.getWorldPosition(hand.position.clone())) < 0.2;
+  });
+  await expect.poll(checking).toBe(true);
+  await page.locator('.dialogue .next').tap();
   await expect(page.locator('.speaker-name')).toHaveText('The Motorman');
+  expect(await checking()).toBe(false);
   await expect(page.locator('.dialogue')).toContainText('where’s the fellow in the wet hat');
 });
 
@@ -4033,6 +4516,23 @@ for (const route of ['linnet', 'answer', 'hold'] as const) {
     const talk = page.locator('.dialogue:visible'), speaker = page.locator('.speaker-name');
     await expect(talk).toContainText('Rain on tall windows');
     expect(await state()).toEqual({ open: false, passenger: false });
+    const lecture = () => page.evaluate(() => {
+      const { world } = window.redline.stage;
+      return {
+        panes: world.getObjectsByProperty('name', 'academy-rain').length,
+        notes: !!world.getObjectByName('vell-notes'),
+        readers: world.getObjectsByProperty('name', 'library-book').length,
+        chalk: world.getObjectByName('chalk')?.parent?.name === 'handslotr',
+      };
+    });
+    expect(await lecture()).toEqual({ panes: 4, notes: true, readers: 6, chalk: true });
+    await talk.locator('.next').tap();
+    await expect(talk).toContainText('piece of chalk');
+    await expect.poll(() => page.evaluate(() => {
+      const { stage } = window.redline, chalk = stage.world.getObjectByName('chalk')!;
+      const p = stage.project(chalk.getWorldPosition(chalk.position.clone()));
+      return Math.abs(p.x - innerWidth / 2) < 140 && p.y > 75 && p.y < document.querySelector('.dialogue')!.getBoundingClientRect().top - 40;
+    })).toBe(true);
     await reach(page, '.dialogue:has-text("blackboard opens") .next');
     await expect(speaker).toHaveText('A woman in a drenched coat');
     expect(await state()).toEqual({ open: true, passenger: true });
@@ -4041,10 +4541,16 @@ for (const route of ['linnet', 'answer', 'hold'] as const) {
       await page.getByRole('button', { name: /^Continue/ }).tap();
       await expect(speaker).toHaveText('A woman in a drenched coat');
       expect(await state()).toEqual({ open: true, passenger: true });
+      expect(await lecture()).toEqual({ panes: 4, notes: true, readers: 6, chalk: true });
     }
     await reach(page, '[data-choice=' + route + ']');
     if (route === 'linnet') {
       await expect(talk).toContainText('banister');
+      expect(await page.evaluate(() => {
+        const { world } = window.redline.stage, stair = world.getObjectByName('academy-stairs')!;
+        return world.getObjectsByProperty('name', 'toll-book').some(o =>
+          o.getWorldPosition(o.position.clone()).distanceTo(stair.position) < 2.6);
+      })).toBe(true);
       await talk.locator('.next').tap();
       await expect(speaker).toHaveText('Ilyrene Vash');
       expect(await page.evaluate(() => window.redline.stage.units.get('ilyrene')?.actor.root.position.x)).toBe(33);
@@ -4055,6 +4561,7 @@ for (const route of ['linnet', 'answer', 'hold'] as const) {
       await playFight(page);
       await expect(talk).toContainText('wet hat');
       expect(await state()).toEqual({ open: true, passenger: true });
+      expect(await page.evaluate(() => !!window.redline.stage.units.get('wet-hat')?.actor.root.getObjectByName('bench-seat'))).toBe(true);
     }
     await reach(page, '.dialogue:has-text("Where do you get off") .next');
     await expect(speaker).toHaveText('Mrs. Abernathy');
@@ -4106,6 +4613,12 @@ test('the Kettle keeps an empty place for the new operator, even after Continue'
   await page.setViewportSize({ width: 412, height: 570 });
   await openStory(page, 'doors', tale(['maren', 'pip']));
   await reach(page, '[data-choice=drive]');
+  await expect(page.locator('.dialogue')).toContainText('The cap fits');
+  expect(await page.evaluate(() => {
+    const { units } = window.redline.stage;
+    const driver = units.get('extra-driver')!.actor.root;
+    return !!units.get('you')!.actor.root.getObjectByName('operator-cap') && !!driver.getObjectByName('seated-rider') && !driver.getObjectByName('operator-cap');
+  })).toBe(true);
   await reach(page, '.dialogue:has-text("Copper Kettle") .next');
   const check = async () => {
     await expect(page.locator('.dialogue')).toBeVisible();
@@ -4154,14 +4667,19 @@ test('the Coronation shows the crown, the boy and both ages of Pip through an in
     const position = (id: string) => stage.units.get(id)?.actor.root.position;
     return {
       crown: stage.world.getObjectByName('little-crown')?.visible,
-      boy: !!position('young-king'),
+      boy: !!position('young-king') && !!position('chamberlain') && !!stage.world.getObjectByName('royal-chair'),
       balcony: (position('young-pip')?.y ?? 0) > 2,
-      table: (position('young-fizzwick')?.y ?? 0) > 1,
+      table: position('young-fizzwick')?.z === 12 && (position('young-fizzwick')?.y ?? 0) > 1 && !!stage.world.getObjectByName('borrowed-coat'),
       aisle: position('pip')?.x === 21 && position('pip')?.z === 13,
     };
   });
   const court = { boy: true, balcony: true, table: true };
   expect(await display()).toEqual({ ...court, crown: true, aisle: false });
+  const horns = () => page.evaluate(() => {
+    const { world } = window.redline.stage;
+    return ['herald-trumpet', 'lowered-trumpet'].map(name => world.getObjectsByProperty('name', name).length);
+  });
+  expect(await horns()).toEqual([4, 0]);
   await reach(page, '[data-choice=send]');
   await expect(talk).toContainText('carpet');
   expect(await display()).toEqual({ ...court, crown: true, aisle: true });
@@ -4176,10 +4694,39 @@ test('the Coronation shows the crown, the boy and both ages of Pip through an in
   await reach(page, '.dialogue:has-text("empty plinth") .next');
   await expect(page.locator('[data-choice=let]')).toBeVisible();
   expect(await display()).toEqual({ ...court, crown: false, aisle: true });
+  expect(await horns()).toEqual([0, 4]);
   await page.reload();
   await page.getByRole('button', { name: /^Continue/ }).tap();
   await expect(page.locator('[data-choice=let]')).toBeVisible();
   expect(await display()).toEqual({ ...court, crown: false, aisle: true });
+  expect(await horns()).toEqual([0, 4]);
+  await page.locator('[data-choice=let]').tap();
+  await expect(talk).toContainText('guard on each arm');
+  await expect.poll(() => page.evaluate(() => {
+    const { units } = window.redline.stage, bard = units.get('young-fizzwick')!.actor.root;
+    return ['foe-0', 'foe-1'].every(id => units.get(id)!.actor.root.position.distanceTo(bard.position) < 2.2);
+  })).toBe(true);
+});
+
+test('the goblin returns to take his bow after fighting the palace guards', async ({ page }) => {
+  test.setTimeout(150_000);
+  await page.setViewportSize({ width: 933, height: 610 });
+  await openStory(page, 'local', tale(['pip', 'fizzwick', 'maren'], w => { w.tale.level = 4; }), 7, { lessons: false, challenge: 'easy' });
+  for (const choice of ['hall', 'clap', 'fight']) await reach(page, '[data-choice=' + choice + ']');
+  await playFight(page);
+  const bow = async () => {
+    await expect(page.locator('.dialogue')).toContainText('uses it to bow', { timeout: 20_000 });
+    await expect.poll(() => page.evaluate(() => {
+      const { stage } = window.redline, bard = stage.units.get('young-fizzwick')!.actor.root;
+      const head = bard.getObjectByName('head')!;
+      const p = stage.project(head.getWorldPosition(head.position.clone()));
+      return !!bard.getObjectByName('borrowed-coat') && document.elementFromPoint(p.x, p.y)?.tagName === 'CANVAS';
+    })).toBe(true);
+  };
+  await bow();
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await bow();
 });
 
 for (const [pick, line] of [['send', 'Pip takes the third'], ['clap', 'two more logs']] as const) {
@@ -4288,6 +4835,36 @@ test('leaving and returning to a conversation at the Kettle keeps the speaker at
   await page.getByRole('button', { name: /^Continue/ }).tap();
   await expect(speaker).toHaveText('Maren Holt', { timeout: 20_000 });
   expect(await page.evaluate(() => window.redline.stage.units.has('maren'))).toBe(true);
+});
+
+test('both sides of the yellow line stay visible and Carol has her permit at the taxi', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 344, height: 570 });
+  await openStory(page, 'street', tale(['maren', 'brannoch', 'pip']));
+  await expect(page.locator('.dialogue')).toContainText('A hen');
+  const visible = (parts: string[]) => page.evaluate(names => {
+    const { stage } = window.redline;
+    return names.every(name => {
+      const o = stage.units.get(name)?.actor.root ?? stage.world.getObjectByName(name);
+      if (!o?.visible) return false;
+      const point = stage.project(o.getWorldPosition(o.position.clone()));
+      return document.elementFromPoint(point.x, point.y)?.tagName === 'CANVAS';
+    });
+  }, parts);
+  for (const [width, height] of [[344, 570], [751, 390], [412, 570]] as const) {
+    await page.setViewportSize({ width, height });
+    await expect.poll(() => visible(['extra-0', 'permit-sign', 'police-passenger'])).toBe(true);
+  }
+  await reach(page, '.dialogue:has-text("well. The whole hill") .next');
+  await expect(page.locator('.dialogue')).toContainText('laminated sign');
+  await expect.poll(() => visible(['permit-sign', 'garden-rake'])).toBe(true);
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.dialogue')).toContainText('laminated sign', { timeout: 20_000 });
+  await expect.poll(() => visible(['permit-sign', 'garden-rake'])).toBe(true);
+  await page.locator('.dialogue .next').tap();
+  await expect(page.locator('.speaker-name')).toHaveText('Carol Whitlock');
+  await expect.poll(() => visible(['permit-sign'])).toBe(true);
 });
 
 test('M Street shows the Thornwood ally who recognizes the party, only when she survived', async ({ page }) => {
@@ -4627,7 +5204,11 @@ test('Sela teaches the Dean how to get her home before she calls the radio show'
   await reach(page, '.dialogue:has-text("May I ask your name") .next');
   await expect(page.locator('.speaker-name')).toHaveText('Sela');
   await expect(page.locator('.dialogue')).toContainText('Low Fell');
-  expect(await page.evaluate(() => window.redline.stage.units.get('extra-sela')?.actor.root.visible)).toBe(true);
+  expect(await page.evaluate(() => {
+    const { units } = window.redline.stage;
+    const dean = units.get('extra-dean')!.actor.root, sela = units.get('extra-sela')!.actor.root;
+    return sela.visible && !!dean.getObjectByName('operator-cap') && dean.position.distanceTo(sela.position) < 3;
+  })).toBe(true);
   await page.locator('.dialogue .next').tap();
   await expect(page.locator('.dialogue')).toContainText('gets the vowels right');
 });
@@ -4731,10 +5312,25 @@ test('Fizzwick remembers being asked to forget and answers the door signal', asy
   await reach(page, '[data-choice=song]');
   await expect(page.locator('.dialogue')).toContainText('You asked me to forget it');
   await expect(page.locator('.speaker-name')).toHaveText('Fizzwick the Loud');
+  const lute = () => page.evaluate(() => {
+    const bard = window.redline.stage.units.get('fizzwick')!.actor.root;
+    return { door: bard.position.x, z: bard.getObjectByName('travelling-lute')!.position.z };
+  });
   await page.locator('.dialogue .next').tap();
   await expect(page.locator('.dialogue')).toContainText('four more notes');
+  expect((await lute()).z).toBeGreaterThan(0);
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.dialogue')).toContainText('four more notes');
+  expect((await lute()).z).toBeGreaterThan(0);
   await page.locator('.dialogue .next').tap();
   await expect(page.locator('.dialogue')).toContainText('All passengers must leave');
+  const stowed = await lute();
+  expect(stowed.z).toBeLessThan(0);
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.dialogue')).toContainText('All passengers must leave');
+  expect(await lute()).toEqual(stowed);
 });
 
 test('read back a line mid-speech without revealing the next line or the road not taken', async ({ page }) => {
@@ -4857,15 +5453,22 @@ for (const [width, height, reward] of [[412, 570, 'print'], [933, 610, 'picture'
     await openStory(page, 'last-train', savedParty, 18, { pace: 5 });
     const dog = () => page.evaluate(() => {
       const stage = window.redline.stage;
-      return { boy: stage.units.get('extra-milo')?.actor.root.visible,
-        dog: stage.units.get('extra-biscuit')?.actor.root.visible,
-        collar: !!stage.units.get('extra-biscuit')?.actor.root.getObjectByName('biscuit-collar') };
+      const boy = stage.units.get('extra-milo')!.actor.root, dog = stage.units.get('extra-biscuit')!.actor.root;
+      const cord = dog.getObjectByName('biscuit-lead') as import('three').Mesh;
+      const positions = cord.geometry.getAttribute('position'), hand = boy.getObjectByName('handslotr')!;
+      const ends = [hand, dog.getObjectByName('lead-knot')!].map((end, i) => {
+        const at = dog.localToWorld(dog.position.clone().fromBufferAttribute(positions, i ? positions.count - 1 : 0));
+        return at.distanceTo(end.getWorldPosition(end.position.clone())) < 0.05;
+      });
+      return { boy: !!boy.getObjectByName('milo-coat') && boy.visible, dog: dog.visible,
+        tied: ends.every(Boolean) && stage.world.getObjectsByProperty('name', 'biscuit-lead').length === 1,
+        collar: !!dog.getObjectByName('biscuit-collar') };
     });
     await page.locator('.dialogue .next').waitFor();
-    expect(await dog()).toEqual({ boy: true, dog: true, collar: false });
+    expect(await dog()).toEqual({ boy: true, dog: true, tied: true, collar: false });
     await reach(page, '[data-choice=' + reward + ']');
     await reload();
-    expect(await dog()).toEqual({ boy: true, dog: true, collar: true });
+    expect(await dog()).toEqual({ boy: true, dog: true, tied: true, collar: true });
     await page.locator('.open-pack').tap();
     const items = page.locator('.story-items');
     await expect(items).not.toContainText('Red collar');
@@ -5350,6 +5953,53 @@ test('an offline scene change waits for the connection and resumes the same stor
   for (const message of errors) expect(message).toMatch(/^Failed to load resource: net::ERR_INTERNET_DISCONNECTED .*\/models\/.*\.glb$/);
 });
 
+test('the Mall reveals the bell after Denise points it out, then opens the door onto the uniformed Keeper', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 344, height: 882 });
+  await openStory(page, 'mall', tale(['maren']));
+  const line = page.locator('.dialogue');
+  const view = () => page.evaluate(() => {
+    const { stage } = window.redline;
+    const inView = (name: string) => {
+      const o = stage.world.getObjectByName(name)!;
+      const at = stage.project(o.getWorldPosition(o.position.clone()));
+      return document.elementFromPoint(at.x, at.y)?.tagName === 'CANVAS';
+    };
+    return {
+      tip: inView('monument-tip'), base: inView('mall-flags'),
+      bell: stage.world.getObjectByName('ghost-tower')!.visible && inView('thornwood-bell'),
+      door: stage.world.getObjectByName('toll-door')!.visible,
+      open: stage.world.getObjectByName('toll-door-leaf')!.rotation.y < -2,
+    };
+  });
+  await expect(line).toContainText('white needle');
+  for (const [width, height] of [[344, 882], [751, 390], [412, 570]] as const) {
+    await page.setViewportSize({ width, height });
+    await expect.poll(view).toMatchObject({ tip: true, base: true, bell: false, door: false });
+  }
+  await reach(page, '.marker:has-text("Denise")');
+  await reach(page, '.dialogue:has-text("bell tower") .next');
+  await expect(line).toContainText('one arch');
+  await expect.poll(view).toMatchObject({ tip: true, bell: true, door: false });
+  await reach(page, '.dialogue:has-text("doors open") .next');
+  const threshold = async () => {
+    await expect(line).toContainText('ring of keys', { timeout: 20_000 });
+    await expect.poll(view).toMatchObject({ door: true, open: true });
+    expect(await page.evaluate(() => {
+      const { stage } = window.redline;
+      const keeper = stage.units.get('foe-0')!.actor.root;
+      const hat = keeper.getObjectByName('toll-cap')!;
+      const at = stage.project(hat.getWorldPosition(hat.position.clone()));
+      return { face: document.elementFromPoint(at.x, at.y)?.tagName, coat: !!keeper.getObjectByName('station-coat'),
+        book: !!keeper.getObjectByName('toll-book'), keys: !!keeper.getObjectByName('toll-keys') };
+    })).toEqual({ face: 'CANVAS', coat: true, keys: true, book: true });
+  };
+  await threshold();
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await threshold();
+});
+
 test('one crew fare buys a paper receipt, charges once on Continue and comes back to Ray', async ({ page }) => {
   await page.setViewportSize({ width: 412, height: 570 });
   const t = tale(['maren', 'grukka', 'brannoch'], w => { w.flag('riders-saved'); w.earn(57); });
@@ -5377,6 +6027,7 @@ test('one crew fare buys a paper receipt, charges once on Continue and comes bac
   await reach(page, '.dialogue:has-text("adds all your names") .next');
   await expect(page.locator('.speaker-name')).toHaveText('Denise Okafor');
   expect(await props()).toEqual([]);
+  expect(await page.evaluate(() => window.redline.stage.world.getObjectByName('toll-door')!.visible)).toBe(false);
   const after = (await saved(page)).tale;
   expect(after.flags).toContain('crew-fare');
   expect(after.flags).not.toContain('keys');
@@ -5400,7 +6051,8 @@ test('a party short of silver sees the price and the fight switches books for we
   await expect(page.locator('.end:visible')).toBeVisible({ timeout: 20000 });
   await expect.poll(() => page.evaluate(() => {
     const root = window.redline.stage.units.get('foe-0')?.actor.root;
-    return !!root?.getObjectByName('bone-blade') && !root.getObjectByName('toll-book') && !root.getObjectByName('toll-keys');
+    return !!root?.getObjectByName('bone-blade') && !root.getObjectByName('toll-book') && !root.getObjectByName('toll-keys')
+      && !!root.getObjectByName('toll-cap') && !window.redline.stage.world.getObjectByName('toll-door')?.visible;
   })).toBe(true);
   expect((await saved(page)).tale.silver).toBe(99);
 });
@@ -5938,10 +6590,19 @@ for (const answer of ['yes', 'no'] as const) test(`the three people on the curb 
   await page.locator('.end:visible').waitFor({ timeout: 30_000 });
   await playFight(page);
   await reach(page, '[data-choice=all]');
+  const permit = () => page.evaluate(() => {
+    const { world } = window.redline.stage;
+    return { dropped: world.getObjectByName('dropped-permit')?.visible, lap: !!world.getObjectByName('curb-seat')?.getObjectByName('permit-sign') };
+  });
+  expect(await permit()).toEqual({ dropped: true, lap: false });
   for (const name of ['Aldis Marsh', 'Carol Whitlock', 'The woman with the girl']) {
     await page.locator('.dialogue .next').tap();
     await expect(page.locator('.speaker-name')).toHaveText(name);
-    if (name === 'The woman with the girl') await expect(page.locator('.dialogue')).toContainText('Miriam');
+    if (name === 'Carol Whitlock') expect(await permit()).toEqual({ dropped: false, lap: true });
+    if (name === 'The woman with the girl') {
+      await expect(page.locator('.dialogue')).toContainText('Miriam');
+      expect(await page.evaluate(() => !!window.redline.stage.world.getObjectByName('garden-rake'))).toBe(true);
+    }
     await page.locator(`[data-choice=${answer}]`).tap();
     if (answer === 'yes') await page.locator('.dialogue .next').tap();
   }
@@ -5959,12 +6620,70 @@ for (const answer of ['yes', 'no'] as const) test(`the three people on the curb 
   await expect(page.locator('.dialogue')).toContainText(read ? 'rakes the leaves' : 'Miriam and her daughter');
 });
 
+for (const route of ['watch', 'stand'] as const) test(`the captain lowers the gate at the bridge — ${route}`, async ({ page }) => {
+  await page.setViewportSize(route === 'watch' ? { width: 344, height: 610 } : { width: 751, height: 390 });
+  await page.emulateMedia({ reducedMotion: route === 'watch' ? 'reduce' : 'no-preference' });
+  await openStory(page, 'local', tale(['maren', 'brannoch', 'pip']));
+  await reach(page, '[data-choice=bridge]');
+  await expect(page.locator('.dialogue')).toContainText('Cold air');
+  const gate = () => page.evaluate(() => {
+    const { world, units } = window.redline.stage, grille = world.getObjectByName('portcullis')!;
+    const hand = units.get('extra-0')!.actor.root.getObjectByName('handslotr')!;
+    const at = window.redline.stage.project(grille.getWorldPosition(grille.position.clone()));
+    return {
+      up: grille.position.y > 2.5, down: grille.position.y === 0,
+      raised: hand.getWorldPosition(hand.position.clone()).y > 1.16,
+      inView: document.elementFromPoint(at.x, at.y)?.tagName === 'CANVAS',
+      scarf: world.getObjectByName('caught-scarf')?.visible,
+    };
+  });
+  await expect.poll(gate).toMatchObject({ up: true, raised: true, scarf: false, inView: true });
+  await reach(page, '[data-choice=' + route + ']');
+  if (route === 'stand') {
+    await expect(page.locator('.dialogue')).toContainText('stands next to her');
+    expect(await page.evaluate(() => {
+      const { units } = window.redline.stage;
+      return units.get('maren')!.actor.root.position.distanceTo(units.get('extra-0')!.actor.root.position);
+    })).toBeLessThan(2.1);
+    await reach(page, '.dialogue:has-text("Was there?") .next');
+    await page.locator('.dialogue .next').tap();
+  }
+  const closed = async () => {
+    await expect(page.locator('.dialogue')).toContainText('hand comes down', { timeout: 20_000 });
+    await expect.poll(gate).toMatchObject({ down: true, raised: false, scarf: route === 'watch', inView: true });
+  };
+  await closed();
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await closed();
+});
+
 test('leaving the far bank to the wolves gives Grukka unfinished business', async ({ page }) => {
   await page.setViewportSize({ width: 412, height: 700 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await openStory(page, 'local', tale(['grukka']));
   await reach(page, '[data-choice=creek]');
+  await expect(page.locator('.dialogue')).toContainText('sign about dogs');
+  await expect.poll(() => page.evaluate(() => {
+    const { stage } = window.redline, sign = stage.world.getObjectByName('leash-sign')!;
+    const p = stage.project(sign.getWorldPosition(sign.position.clone()));
+    return document.elementFromPoint(p.x, p.y)?.tagName;
+  })).toBe('CANVAS');
   await reach(page, '.dialogue:has-text("There’s only the one") .next');
+  await expect(page.locator('.dialogue')).toContainText('On the far bank');
+  expect(await page.evaluate(() => {
+    const { units } = window.redline.stage, sister = units.get('foe-0')!.actor.root;
+    let knives = 0;
+    sister.traverse(o => { if (o.userData.gear) knives++; });
+    return {
+      opposite: units.get('grukka')!.actor.root.position.z > 18 && sister.position.z < 14,
+      seated: !!sister.getObjectByName('river-stone'), splint: !!sister.getObjectByName('leg-splint'), knives,
+    };
+  })).toEqual({ opposite: true, seated: true, splint: true, knives: 2 });
   await reach(page, '[data-choice=leave]');
+  await reach(page, '.dialogue:has-text("Move over") .next');
+  await expect(page.locator('.dialogue')).toContainText('She sits down');
+  expect(await page.evaluate(() => !!window.redline.stage.units.get('grukka')!.actor.root.getObjectByName('river-stone'))).toBe(true);
   await reach(page, '.dialogue:has-text("lips move") .next');
   await expect.poll(async () => (await saved(page)).tale.flags).toContain('vreka-left');
   await openStory(page, 'doors', (await saved(page)).tale);
@@ -6033,6 +6752,23 @@ for (const place of ['bridge', 'creek', 'crypt'] as const) {
       crypt: ['ask', 'help', 'not'],
     };
     for (const id of route[place]) await reach(page, `[data-choice=${id}]`);
+    if (place === 'creek') {
+      const crossing = async () => {
+        await expect(page.locator('.dialogue')).toContainText('up to the knees', { timeout: 20_000 });
+        expect(await page.evaluate(() => {
+          const { units } = window.redline.stage, at = units.get('grukka')!.actor.root.position;
+          return at.z > 14 && at.z < 18 && at.y < 0 && units.get('foe-0')!.actor.root.position.z < 14;
+        })).toBe(true);
+      };
+      await crossing();
+      await page.reload();
+      await page.getByRole('button', { name: /^Continue/ }).tap();
+      await crossing();
+    }
+    if (place === 'bridge') {
+      await expect(page.locator('.dialogue')).toContainText('from one parapet', { timeout: 20_000 });
+      expect(await page.evaluate(() => window.redline.stage.world.getObjectByName('bridge-torches')!.visible)).toBe(true);
+    }
     if (place === 'crypt') {
       await reach(page, '.dialogue:has-text("That’s harder") .next');
       await expect(page.locator('.dialogue')).toContainText('sword scrapes');
@@ -6045,6 +6781,7 @@ for (const place of ['bridge', 'creek', 'crypt'] as const) {
     const before = { bridge: 'from one parapet', creek: 'up to the knees', crypt: 'see your fare' };
     await reach(page, `.dialogue:has-text("${before[place]}") .next`);
     await page.locator('.end:visible').waitFor({ timeout: 30_000 });
+    if (place === 'creek') expect(await page.evaluate(() => !!window.redline.stage.units.get('foe-0')!.actor.root.getObjectByName('river-stone'))).toBe(false);
     if (place === 'crypt') {
       await expect(page.locator('.goal')).toHaveText('Defeat enemies');
       const ally = page.locator('.line .ally button');
@@ -6072,6 +6809,7 @@ for (const place of ['bridge', 'creek', 'crypt'] as const) {
       await reach(page, '.dialogue:has-text("wedding shirt") .next');
       await expect(speaker).toHaveText('Aldis Marsh');
       await reach(page, '.dialogue:has-text("Hess.") .next');
+      await expect.poll(() => page.evaluate(() => !!window.redline.stage.units.get('hessa')?.actor.root.getObjectByName('red-scarf'))).toBe(true);
     }
     const who = { bridge: 'Hessa Emberhand', creek: 'Vreka', crypt: 'The Conductor' };
     await expect(speaker).toHaveText(who[place]);

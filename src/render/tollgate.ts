@@ -1,33 +1,5 @@
 import * as THREE from 'three';
-import { batchSolids, box, cyl, glow, mat, sign } from './solids';
-
-/** A door between the tavern shelves and the last pair of barrels. */
-export function kettleNotice() {
-  const door = new THREE.Group();
-  door.name = 'kettle-door';
-  const oak = mat('#773922'), pine = mat('#91532c'), rim = mat('#402324'), iron = mat('#413842'), gold = mat('#d9a039');
-  box(door, 3.48, 4.1, 0.21, 0, 0, 0, rim);
-  for (let i = -2; i <= 2; i++) box(door, 0.57, 3.74, 0.2, i * 0.6, 0.05, 0.16, i % 2 ? oak : pine);
-  for (const y of [0.48, 3.37]) {
-    box(door, 2.98, 0.19, 0.11, 0, y, 0.32, iron);
-    for (const x of [-1.21, 1.21]) box(door, 0.08, 0.08, 0.06, x, y + 0.055, 0.39, gold);
-  }
-  box(door, 0.33, 0.46, 0.14, 1.2, 1.36, 0.3, iron);
-  cyl(door, 0.13, 0.15, 0.2, 1.2, 1.5, 0.43, gold, 8).rotation.x = Math.PI / 2;
-  const page = new THREE.Group();
-  page.position.set(0, 2.35, 0.31);
-  page.rotation.z = -0.08;
-  door.add(page);
-  const letter = sign([{ text: 'WORK', size: 143, color: '#362320' }, { text: 'PLEASE', size: 107, weight: 600, color: '#752011' }], 1.96, 1.78, '#ffdf99');
-  box(page, 1.96, 1.78, 0.04, 0, -0.89, 0, letter);
-  box(page, 0.12, 0.1, 0.07, 0, 0.76, 0.04, iron);
-  const ink = mat('#572616');
-  cyl(page, 0.1, 0.19, 0.24, 0, -0.72, 0.025, ink).scale.z = 0.1;
-  box(page, 0.46, 0.05, 0.04, 0, -0.74, 0.03, ink);
-  box(page, 0.07, 0.07, 0.04, 0, -0.8, 0.03, ink);
-  batchSolids(door);
-  return door;
-}
+import { batchSolids, box, cyl, mat, sign } from './solids';
 
 export function tollBell() {
   const bell = new THREE.Group();
@@ -37,6 +9,14 @@ export function tollBell() {
   cyl(bell, 0.19, 0.41, 0.23, 0, -0.48, 0, brass);
   cyl(bell, 0.41, 0.48, 0.6, 0, -1.08, 0, brass);
   cyl(bell, 0.43, 0.44, 0.06, 0, -0.58, 0, band);
+  cyl(bell, 0.48, 0.48, 0.038, 0, -1.04, 0, band);
+  for (let i = 0; i < 8; i++) {
+    const stamp = box(bell, 0.14, 0.14, 0.035, 0, -0.9, 0, band);
+    stamp.rotation.order = 'YXZ';
+    stamp.rotation.y = i * Math.PI / 4;
+    stamp.rotation.z = Math.PI / 4;
+    stamp.translateZ(0.45);
+  }
   cyl(bell, 0.48, 0.69, 0.26, 0, -1.34, 0, brass);
   cyl(bell, 0.7, 0.73, 0.09, 0, -1.43, 0, band);
   cyl(bell, 0.62, 0.62, 0.04, 0, -1.46, 0, dark);
@@ -44,32 +24,6 @@ export function tollBell() {
   batchSolids(bell);
   bell.position.y = 3.96;
   return bell;
-}
-
-/** The room's namesake, hung on a hook just over the coals. */
-export function copperKettle() {
-  const g = new THREE.Group(), copper = mat('#bb572a', { metalness: 0.32 }), lip = mat('#ff995d'), iron = mat('#352323');
-  box(g, 0.07, 0.4, 0.07, 0, 1.8, -0.56, iron);
-  const hoop = new THREE.Mesh(new THREE.TorusGeometry(0.52, 0.055, 6, 10, Math.PI), iron);
-  hoop.position.set(0, 1.35, -0.56);
-  g.add(hoop);
-  cyl(g, 0.56, 0.38, 0.19, 0, 0.82, -0.56, copper);
-  cyl(g, 0.51, 0.56, 0.37, 0, 1.01, -0.56, copper);
-  cyl(g, 0.54, 0.53, 0.06, 0, 1.38, -0.56, lip);
-  cyl(g, 0.17, 0.52, 0.12, 0, 1.44, -0.56, copper);
-  cyl(g, 0.08, 0.09, 0.11, 0, 1.56, -0.56, iron);
-  cyl(g, 0.09, 0.18, 0.55, 0.63, 1.05, -0.56, copper).rotation.z = -0.92;
-  cyl(g, 0.11, 0.09, 0.14, 0.87, 1.45, -0.56, lip).rotation.z = -0.4;
-  for (const side of [-1, 1]) {
-    const log = cyl(g, 0.14, 0.14, 1.9, 0, -0.64, -0.69, iron, 7);
-    log.rotation.set(0, side * 0.22, Math.PI / 2 + side * 0.08);
-    for (const x of [1.28, 1.62]) {
-      const height = x === 1.28 ? 0.29 : 0.5;
-      cyl(g, 0.1, 0.11, height, side * x, 2.7, -0.5, mat('#ffdfa1'), 8);
-      cyl(g, 0.01, 0.058, 0.16, side * x, 2.7 + height, -0.5, glow('#ffbe5b', 1.5), 6).name = 'flame';
-    }
-  }
-  return batchSolids(g);
 }
 
 export function watchRug() {
@@ -110,11 +64,28 @@ export function stairwell() {
   const g = new THREE.Group(), hatch = new THREE.Group(), slab = mat('#635250'), bronze = mat('#b87c49');
   const black = mat('#1a121c');
   hatch.name = 'toll-hatch';
+  // Light from the passage reaches the road as the stone slides away.
+  const glow = new THREE.PointLight('#ffa554', 0, 4.7, 1.5);
+  glow.name = 'toll-light';
+  glow.position.set(0, -0.72, 0.51);
+  g.add(glow);
   box(g, 2.98, 0.1, 3.3, 0, -2.45, 1.4, black);
   for (const side of [-1, 1]) {
     box(g, 0.25, 2.6, 3.36, side * 1.42, -2.45, 1.4, slab);
     box(g, 0.2, 0.1, 3.45, side * 1.42, 0.13, 1.4, bronze);
     box(g, 2.9, 2.45, 0.18, 0, -2.45, 1.4 + side * 1.59, black);
+    for (let i = 0; i < 6; i++) {
+      box(g, 0.23, 0.07, 0.12, side * 1.24, -0.30 - 0.3 * i, 2.43 - i * 0.45, bronze);
+    }
+  }
+  for (let row = 0; row < 5; row++) {
+    for (const x of [-1, 0, 1]) {
+      box(g, 0.87, 0.35, 0.13, x * 0.9, -0.4 * (row + 1), -0.067, slab);
+    }
+  }
+  // Two worn handrails down to the first landing.
+  for (const side of [-1, 1]) {
+    box(g, 0.09, 0.085, 3.04, side * 1.18, -0.94, 1.48, bronze).rotation.x = -Math.atan2(0.3, 0.45);
   }
   for (let i = 0; i < 7; i++) {
     const y = -0.04 - i * 0.3, z = 2.73 - 0.45 * i;
@@ -128,4 +99,27 @@ export function stairwell() {
   box(hatch, 0.65, 0.025, 0.65, 0, 0.07, 1.4, slab).rotation.y = Math.PI / 4;
   g.add(batchSolids(hatch));
   return batchSolids(g);
+}
+
+/** Dreg has the short end of the phone between his teeth. The lit face points up. */
+export function blackGlass(halo: THREE.Texture) {
+  const phone = new THREE.Group();
+  phone.name = 'dreg-phone';
+  phone.position.set(0.02, 0.19, 0.48);
+  phone.rotation.set(0.32, -0.35, 0.09);
+  const shell = mat('#201e2a', { metalness: 0.36 });
+  box(phone, 0.43, 0.08, 0.8, 0, -0.04, 0.32, shell);
+  const screen = sign([{ text: '8:47', size: 189 }, { text: 'NO SERVICE', size: 58 }], 0.365, 0.66, '#127392');
+  screen.emissiveIntensity = 2.8;
+  const glass = new THREE.Mesh(new THREE.PlaneGeometry(0.365, 0.66), screen);
+  glass.rotation.x = -Math.PI / 2;
+  glass.position.set(0, 0.043, 0.33);
+  phone.add(glass);
+  const spill = new THREE.Sprite(new THREE.SpriteMaterial({
+    color: '#72faff', map: halo, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false,
+  }));
+  spill.position.set(0, 0.12, 0.4);
+  spill.scale.setScalar(1.33);
+  phone.add(spill);
+  return phone;
 }

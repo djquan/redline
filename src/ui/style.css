@@ -67,6 +67,9 @@ kbd { font: 700 11px/1 var(--sign); color: var(--muted); margin-left: 8px; }
 .bubble { position: absolute; z-index: 1; transform: translate(-50%, -100%); max-width: 210px; width: max-content; padding: 7px 11px 6px; background: var(--bone); color: var(--ink); border-radius: 4px; font: 400 15px/1.25 var(--tale); text-align: center; animation: speak 0.16s ease-out; }
 .bubble.speaker-name { background: #181922f2; color: var(--gold); font: 700 14px/1.15 var(--sign); box-shadow: 0 1px 5px #0008; pointer-events: none; }
 .bubble::after { content: ''; position: absolute; left: 50%; bottom: -5px; width: 10px; height: 10px; margin-left: -5px; background: inherit; transform: rotate(45deg); }
+.speaker-name:is(.name-right, .name-left)::after { top: 50%; margin-top: -5px; bottom: auto; }
+.speaker-name.name-right::after { left: 0; }
+.speaker-name.name-left::after { left: 100%; }
 @keyframes speak { from { opacity: 0; margin-top: 6px; } }
 @keyframes rise { 0% { opacity: 0; margin-top: 10px; } 12% { opacity: 1; margin-top: 0; } 70% { opacity: 1; } 100% { opacity: 0; margin-top: -46px; } }
 .marker { position: absolute; left: 0; top: 0; pointer-events: auto; background: #14161ce6; border-color: var(--gold); padding: 9px 12px 7px; white-space: nowrap; }
@@ -194,8 +197,16 @@ dialog.modal::backdrop { background: transparent; }
 .log .turn { font-weight: 700; margin-top: 12px; color: #fff; }
 .log .good { color: #b2ebbb; } .log .bad { color: #ffb0a4; } .log .crit { color: #ffd257; font-weight: 700; } .log .magic { color: #d9c0ff; }
 .bar { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); width: min(1080px, calc(100vw - 28px)); background: var(--panel); border: 1px solid var(--edge); border-radius: 6px; padding: 12px 14px; }
+/* Keep camera insets steady while the move plays. Taps on the uncovered
+   stage can still hurry the foe. Remote players keep their status panel. */
+.hud .bar:has(> .waiting:not([role])) { border-color: transparent; background: none; box-shadow: none; pointer-events: none; }
+.hud .bar > .performing { position: absolute; bottom: calc(10px + var(--sab)); left: 50%; transform: translateX(-50%); }
+.hud .bar > .waiting:not([role]) {
+  display: block; align-self: end; width: max-content; max-width: 92%; margin: 0 auto; padding: 6px 14px;
+  color: var(--bone); background: #12131dda; border-radius: 5px; border-bottom: 2px solid var(--gold);
+}
 .waiting { font: 700 15px var(--sign); text-align: center; color: var(--muted); }
-button.waiting { width: 100%; background: none; border-color: transparent; } .waiting small { display: block; margin-top: 5px; font: 400 13px var(--sign); }
+button.waiting { border-color: transparent; } .waiting small { display: block; margin-top: 5px; font: 400 13px var(--sign); }
 .bar-top { display: flex; align-items: center; gap: 16px; }
 .whose { display: flex; gap: 10px; align-items: center; }
 .whose .running { color: var(--gold); font: bold 13px var(--sign); margin-right: 7px; }

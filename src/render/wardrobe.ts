@@ -1,0 +1,165 @@
+import * as THREE from 'three';
+import { batchSolids, box, cyl, mat } from './solids';
+
+/** Pieces in a single swatch are rigid relative to the same bone. A striped
+ * jacket, its pockets and the stitching along the zip can share one draw. */
+export function swatch(name: string) {
+  const g = new THREE.Group(), paints = new Map<string, THREE.MeshStandardMaterial>();
+  g.name = name;
+  const paint = (color: string) => {
+    let m = paints.get(color);
+    if (!m) { m = mat(color); paints.set(color, m); }
+    return m;
+  };
+  return {
+    panel: (color: string, w: number, h: number, d: number, x: number, y: number, z: number, angle = 0) => {
+      const piece = box(g, w, h, d, x, y - h / 2, z, paint(color));
+      piece.rotation.z = angle;
+      return piece;
+    },
+    round: (color: string, top: number, base: number, h: number, x: number, y: number, z: number) =>
+      cyl(g, top, base, h, x, y - h / 2, z, paint(color), 12),
+    cord: (color: string, radius: number, knots: [number, number, number][]) => {
+      const path = new THREE.CatmullRomCurve3(knots.map(v => new THREE.Vector3(...v)));
+      const strand = new THREE.Mesh(new THREE.TubeGeometry(path, knots.length * 2, radius, 5), paint(color));
+      strand.castShadow = strand.receiveShadow = true;
+      g.add(strand);
+    },
+    finish: () => batchSolids(g, [...paints.values()]),
+  };
+}
+
+export function radioVest() {
+  const { panel, round, cord, finish } = swatch('station-radio');
+  const navy = '#24314e', vest = '#df5228', tape = '#f9eda8', rubber = '#191822';
+  round(navy, 0.437, 0.423, 0.48, 0, -0.058, 0);
+  for (const d of [-1, 1]) {
+    const x = 0.243 * d;
+    for (const z of [-0.349, 0.349]) {
+      const strip = panel(vest, 0.275, 0.55, 0.14, x, -0.003, z);
+      strip.rotation.y = Math.sign(z) * d * 0.48;
+      panel(tape, 0.082, 0.53, 0.037, x, -0.014, z * 1.19).rotation.y = strip.rotation.y;
+    }
+    panel(vest, 0.24, 0.13, 0.66, d * 0.307, 0.234, 0);
+    panel(tape, 0.068, 0.035, 0.67, d * 0.307, 0.302, 0);
+  }
+  round(vest, 0.462, 0.45, 0.17, 0, -0.2, 0);
+  round(tape, 0.47, 0.46, 0.068, 0, -0.19, 0);
+  panel('#c6d2db', 0.22, 0.14, 0.038, 0.206, 0.047, 0.448);
+  panel('#bf113e', 0.204, 0.044, 0.022, 0.206, 0.088, 0.474);
+  // The speaker clips to her shoulder so both hands can turn the crank.
+  panel(rubber, 0.255, 0.32, 0.18, -0.357, 0.13, 0.353, -0.15);
+  for (const y of [0.066, 0.114, 0.162]) panel('#758598', 0.148, 0.017, 0.025, -0.35, y, 0.448, -0.15);
+  panel('#6ff5b1', 0.059, 0.041, 0.03, -0.387, 0.23, 0.451);
+  round(rubber, 0.021, 0.027, 0.32, -0.45, 0.411, 0.341).rotation.z = 0.28;
+  panel(rubber, 0.24, 0.32, 0.2, -0.326, -0.317, 0.237);
+  cord(rubber, 0.028, [[-0.41, 0, 0.386], [-0.46, -0.19, 0.418], [-0.395, -0.39, 0.395], [-0.26, -0.35, 0.33]]);
+  return finish();
+}
+
+export function driverJacket() {
+  const { panel, round, finish } = swatch('driver-jacket');
+  const wool = '#243447', piping = '#e8b752';
+  round(wool, 0.49, 0.446, 0.5, 0, -0.034, 0);
+  round(wool, 0.451, 0.485, 0.23, 0, -0.35, 0);
+  round(piping, 0.471, 0.48, 0.044, 0, -0.414, 0);
+  panel('#c6e3e1', 0.182, 0.33, 0.059, 0, 0.071, 0.463);
+  panel('#841b33', 0.072, 0.293, 0.038, 0, 0.051, 0.508);
+  for (const d of [-1, 1]) {
+    panel('#41546c', 0.115, 0.373, 0.09, 0.113 * d, 0.014, 0.491, -0.46 * d);
+    for (const y of [-0.163, -0.264]) panel(piping, 0.043, 0.043, 0.039, 0.092 * d, y, 0.465);
+    panel(wool, 0.299, 0.107, 0.54, 0.453 * d, 0.176, 0);
+    for (const dx of [0.404, 0.47, 0.537]) panel(piping, 0.034, 0.114, 0.55, dx * d, 0.178, 0);
+  }
+  return finish();
+}
+
+export function apron() {
+  const { panel, round, finish } = swatch('kettle-apron');
+  const canvas = '#d9b781', tie = '#805035';
+  for (const d of [-1, 1]) panel(tie, 0.074, 0.33, 0.08, d * 0.201, 0.091, 0.386, -d * 0.26);
+  panel(canvas, 0.487, 0.465, 0.105, 0, -0.077, 0.41);
+  round(canvas, 0.42, 0.474, 0.421, 0, -0.462, 0);
+  round(tie, 0.446, 0.45, 0.093, 0, -0.228, 0);
+  panel('#ab835c', 0.329, 0.165, 0.052, -0.049, -0.382, 0.442);
+  panel('#efac3f', 0.033, 0.194, 0.033, -0.12, -0.276, 0.442, -0.19);
+  panel('#f4ead4', 0.195, 0.42, 0.077, 0.262, -0.424, 0.359, 0.13);
+  for (const y of [-0.532, -0.58]) panel('#953942', 0.19, 0.023, 0.08, 0.28, y, 0.362, 0.13);
+  return finish();
+}
+
+export function academicStole() {
+  const { panel, round, finish } = swatch('academy-stole');
+  round('#58112d', 0.444, 0.547, 0.177, 0, 0.135, 0);
+  round('#efb64b', 0.54, 0.558, 0.038, 0, 0.07, 0);
+  for (const d of [-1, 1]) {
+    const x = d * 0.189;
+    panel('#52204b', 0.179, 0.68, 0.078, x, -0.136, 0.428, d * 0.09);
+    panel('#ffce67', 0.034, 0.68, 0.028, x * 0.69, -0.136, 0.474, d * 0.09);
+    for (const y of [-0.418, -0.354]) panel('#ffce67', 0.176, 0.028, 0.034, x * 1.11, y, 0.475, d * 0.09);
+  }
+  panel('#edc04e', 0.185, 0.185, 0.069, 0, 0.044, 0.528, Math.PI / 4);
+  panel('#296e75', 0.11, 0.11, 0.035, 0, 0.044, 0.575, Math.PI / 4);
+  return finish();
+}
+
+export function rainHat() {
+  const { round, finish } = swatch('wet-hat');
+  round('#3b2a3a', 0.754, 0.794, 0.078, 0, 0.793, 0.036);
+  round('#513c51', 0.483, 0.61, 0.395, 0, 0.988, 0);
+  round('#936455', 0.601, 0.622, 0.112, 0, 0.869, 0);
+  round('#617c92', 0.753, 0.756, 0.023, 0, 0.829, 0.036);
+  const hat = finish();
+  hat.rotation.set(-0.125, 0, 0.09);
+  return hat;
+}
+
+export function oilskin(print: boolean) {
+  const { panel, round, finish } = swatch('milo-coat');
+  const yellow = '#ffc21b', piping = '#db7523';
+  round(yellow, 0.417, 0.533, 0.775, 0, -0.211, 0);
+  round(piping, 0.533, 0.538, 0.054, 0, -0.582, 0);
+  round(yellow, 0.645, 0.42, 0.278, 0, 0.155, -0.136);
+  round('#ffdf51', 0.648, 0.625, 0.046, 0, 0.296, -0.136);
+  panel(piping, 0.047, 0.71, 0.085, 0, -0.199, 0.489);
+  for (const y of [0.015, -0.169, -0.357]) panel('#67432d', 0.16, 0.048, 0.072, 0, y, 0.534);
+  if (print) {
+    const ink = '#572570';
+    panel(ink, 0.19, 0.131, 0.067, 0.21, -0.29, 0.446, -0.3);
+    for (const [x, y] of [[0.122, -0.151], [0.207, -0.109], [0.296, -0.145]] as const) panel(ink, 0.057, 0.072, 0.072, x, y, 0.433);
+  }
+  return finish();
+}
+
+/** Green wool, a double row of brass buttons and a leather dispatch pouch. */
+export function postCoat() {
+  const { panel, round, finish } = swatch('dispatch-coat');
+  const wool = '#17745d', piping = '#e3ab57', strap = '#633926';
+  round(wool, 0.421, 0.416, 0.57, 0, -0.095, 0);
+  round(wool, 0.42, 0.52, 0.34, 0, -0.495, 0);
+  round('#154035', 0.404, 0.48, 0.13, 0, 0.191, 0);
+  for (const side of [-1, 1]) {
+    panel('#298775', 0.141, 0.34, 0.052, side * 0.12, 0.066, 0.424, -0.51 * side);
+    for (const y of [0, -0.13, -0.26]) panel(piping, 0.057, 0.057, 0.04, side * 0.152, y, 0.407);
+    panel(strap, 0.097, 0.95, 0.057, -0.057, -0.153, 0.429 * side, 0.8);
+  }
+  const bag = panel(strap, 0.32, 0.41, 0.52, 0.432, -0.425, -0.09);
+  bag.rotation.x = -0.18;
+  panel('#ac6539', 0.36, 0.16, 0.55, 0.438, -0.31, -0.12);
+  panel(piping, 0.06, 0.098, 0.089, 0.614, -0.392, -0.11);
+  return finish();
+}
+
+export function mailCap(wool: string) {
+  const { panel, round, finish } = swatch('mail-cap');
+  round('#232029', 0.58, 0.54, 0.113, 0, 0.69, 0);
+  round(wool, 0.657, 0.563, 0.19, 0, 0.816, 0);
+  round('#e8b65c', 0.636, 0.661, 0.034, 0, 0.918, 0);
+  round(wool, 0.573, 0.637, 0.066, 0, 0.961, 0);
+  const bill = round('#261f25', 0.44, 0.44, 0.064, 0, 0.635, 0.43);
+  bill.scale.z = 0.72;
+  bill.rotation.x = 0.11;
+  panel('#eab464', 0.211, 0.145, 0.037, 0, 0.801, 0.614);
+  for (const side of [-1, 1]) panel('#743722', 0.13, 0.023, 0.03, 0.049 * side, 0.828, 0.643, side * 0.58);
+  return finish();
+}

@@ -1,0 +1,64 @@
+import * as THREE from 'three';
+import type { Look } from '../rules/look';
+import { batchSolids, box, cyl, mat } from './solids';
+
+/** Tailored to the bare skeleton rig. The cuffs ride the forearms so he can
+ * draw his blade or lift his ledger without either hand cutting through a sleeve. */
+export function stationCoat(bones: ReadonlyMap<string, THREE.Object3D>, look: Look) {
+  const wool = mat(look.cloth), braid = mat(look.accent), facing = mat('#475563');
+  const leather = mat('#1b1622'), red = mat('#b22443'), ivory = mat('#dfd3b4');
+  const palette = [wool, braid, facing, leather, red, ivory];
+  const coat = new THREE.Group(), hat = new THREE.Group();
+  hat.name = 'toll-cap';
+  cyl(hat, 0.55, 0.446, 0.26, 0, 0.68, 0, wool, 16);
+  cyl(hat, 0.56, 0.55, 0.044, 0, 0.93, 0, facing, 16);
+  cyl(hat, 0.468, 0.452, 0.073, 0, 0.67, 0, leather, 16);
+  cyl(hat, 0.486, 0.475, 0.037, 0, 0.74, 0, braid, 16);
+  const visor = cyl(hat, 0.4, 0.41, 0.057, 0, 0.648, 0.36, leather, 14);
+  visor.scale.z = 0.63; visor.rotation.x = 0.06;
+  box(hat, 0.15, 0.15, 0.043, 0, 0.743, 0.515, braid).rotation.z = Math.PI / 4;
+  box(hat, 0.068, 0.086, 0.044, 0, 0.775, 0.54, red);
+  hat.rotation.x = -0.18; hat.position.set(0, 0.026, 0.085);
+  bones.get('head')?.add(batchSolids(hat, palette));
+  coat.name = 'station-coat';
+  cyl(coat, 0.44, 0.38, 0.48, 0, -0.22, 0, wool, 12);
+  cyl(coat, 0.38, 0.45, 0.37, 0, -0.59, 0, wool, 12);
+  cyl(coat, 0.39, 0.405, 0.087, 0, -0.29, 0, leather, 12);
+  cyl(coat, 0.435, 0.446, 0.094, 0, 0.17, 0, facing, 12);
+  box(coat, 0.15, 0.18, 0.04, 0, 0.066, 0.42, ivory);
+  box(coat, 0.061, 0.2, 0.045, 0, 0.016, 0.449, red);
+  box(coat, 0.14, 0.085, 0.04, 0, -0.29, 0.405, braid);
+  for (const side of [-1, 1]) {
+    box(coat, 0.102, 0.32, 0.075, 0.135 * side, -0.067, 0.399, facing).rotation.z = -side * 0.53;
+    for (const y of [-0.16, -0.048]) box(coat, 0.047, 0.047, 0.033, side * 0.105, y, 0.409, braid);
+  }
+  bones.get('chest')?.add(batchSolids(coat, palette));
+  for (const side of ['l', 'r']) {
+    const sleeve = new THREE.Group(), cuff = new THREE.Group();
+    cyl(sleeve, 0.14, 0.17, 0.29, 0, -0.02, 0, wool, 10);
+    cyl(cuff, 0.12, 0.14, 0.29, 0, 0, 0, wool, 10);
+    for (const y of [0.19, 0.24]) cyl(cuff, 0.131, 0.134, 0.025, 0, y, 0, braid, 10);
+    bones.get('upperarm' + side)?.add(sleeve);
+    bones.get('lowerarm' + side)?.add(batchSolids(cuff, palette));
+  }
+}
+
+/** The Motorman checks the same minute every night. */
+export function pocketWatch() {
+  const watch = new THREE.Group(), gold = mat('#e9ac40'), face = mat('#fff4cf'), ink = mat('#2f2730');
+  watch.name = 'pocket-watch';
+  cyl(watch, 0.249, 0.242, 0.08, 0, -0.045, 0, gold, 20);
+  cyl(watch, 0.204, 0.204, 0.019, 0, 0.036, 0, face, 20);
+  for (let i = 0; i < 12; i++) {
+    const angle = i * Math.PI / 6;
+    box(watch, 0.012, 0.009, 0.033, Math.sin(angle) * 0.176, 0.056, -Math.cos(angle) * 0.176, ink).rotation.y = -angle;
+  }
+  for (const [angle, length] of [[(8 + 47 / 60) * Math.PI / 6, 0.107], [47 * Math.PI / 30, 0.152]] as const) {
+    box(watch, 0.019, 0.009, length, Math.sin(angle) * length / 2, 0.064, -Math.cos(angle) * length / 2, ink).rotation.y = -angle;
+  }
+  cyl(watch, 0.028, 0.028, 0.021, 0, 0.064, 0, gold);
+  box(watch, 0.089, 0.062, 0.068, 0, -0.03, -0.262, gold);
+  watch.add(new THREE.Mesh(new THREE.TorusGeometry(0.069, 0.016, 5, 12).rotateX(Math.PI / 2).translate(0, 0, -0.32), gold));
+  watch.rotation.x = 0.38;
+  return batchSolids(watch, [gold, face, ink]);
+}
