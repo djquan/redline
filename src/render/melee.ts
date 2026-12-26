@@ -43,7 +43,7 @@ function handPath(hand: THREE.Object3D, body: THREE.Group, clip: THREE.Animation
 }
 
 /** All hand weapons run up the slot's local Y, including scaled kit meshes. */
-function lengthInHand(hand: THREE.Object3D) {
+export function lengthInHand(hand: THREE.Object3D) {
   const weapon = hand.children.find(o => o.visible && o.userData.gear);
   if (!weapon) return 0;
   weapon.updateWorldMatrix(true, true);

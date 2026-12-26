@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import type { Rng } from '../rules/core';
 import { type Element, mote } from './spellfield';
 import { CAMERA_OFFSET } from './projection';
+import { swatch } from './wardrobe';
+import { lengthInHand } from './melee';
 
 /** One ribbon for both the hot core and soft edge of a stroke. The camera
  * is orthographic, so width can be measured in the screen plane once. */
@@ -80,14 +82,54 @@ export function ray(from: THREE.Vector3, to: THREE.Vector3, color: string, heali
   return finish(healing ? 'healing-thread' : 'ray');
 }
 
-export function missile(from: THREE.Vector3, to: THREE.Vector3, color: string, kind: Element, spread: number, still: boolean) {
+/** Two broken bricks, a bent spike and a few chips caught in the same pull. */
+function debris() {
+  const { panel, round, finish } = swatch('rubble');
+  panel('#b95333', 0.57, 0.29, 0.34, 0, 0, 0, 0.28);
+  panel('#edd6ac', 0.51, 0.05, 0.33, -0.055, 0.16, 0, 0.28);
+  panel('#964532', 0.33, 0.23, 0.31, -0.11, 0.31, 0, 0.21);
+  round('#515573', 0.045, 0.018, 0.57, 0.18, 0.14, 0.09).rotation.z = -0.35;
+  panel('#afb8ca', 0.17, 0.066, 0.14, 0.28, 0.42, 0.09, -0.57);
+  panel('#b86746', 0.15, 0.16, 0.14, -0.42, -0.27, 0.22, 0.76);
+  panel('#eedaba', 0.11, 0.09, 0.09, 0.17, -0.34, -0.22, 0.41);
+  return finish();
+}
+
+/** The copy shares the original's geometry and materials. Only the pose is
+ * borrowed. On the way back the grip will have moved with the recovery clip. */
+export function returningWeapon(gear: THREE.Object3D, target: THREE.Vector3) {
+  const weapon = gear.clone();
+  weapon.name = 'returning-weapon';
+  const length = gear.parent ? lengthInHand(gear.parent) * gear.parent.getWorldScale(new THREE.Vector3()).y : 0;
+  gear.visible = false;
+  const start = gear.getWorldPosition(new THREE.Vector3());
+  const rotation = gear.getWorldQuaternion(new THREE.Quaternion());
+  gear.getWorldScale(weapon.scale);
+  const up = new THREE.Vector3(0, 1, 0), forward = target.clone().sub(start).normalize();
+  const impact = target.clone().addScaledVector(forward, -length);
+  const strike = new THREE.Quaternion().setFromUnitVectors(up, forward);
+  const home = new THREE.Vector3(), grip = new THREE.Quaternion();
+  const axis = CAMERA_OFFSET.clone().normalize();
+  const tick = (t: number) => {
+    const back = t > 0.5, progress = back ? 2 * (1 - t) : 2 * t;
+    const hand = back ? gear.getWorldPosition(home) : start;
+    weapon.position.lerpVectors(hand, impact, progress);
+    weapon.position.y += (back ? 1.7 : 0.64) * 4 * progress * (1 - progress);
+    weapon.quaternion.copy(back ? gear.getWorldQuaternion(grip) : rotation).slerp(strike, progress);
+    weapon.rotateOnWorldAxis(axis, -4 * Math.PI * t);
+  };
+  tick(0);
+  return { weapon, tick, restore: () => { gear.visible = true; } };
+}
+
+export function missile(from: THREE.Vector3, to: THREE.Vector3, color: string, kind: Element | 'debris', spread: number, still: boolean) {
   const { stroke, finish } = ribbons(color);
   const arc = new THREE.Vector3().subVectors(to, from).cross(CAMERA_OFFSET).normalize().multiplyScalar(spread);
-  if (!still) arc.y += 0.41;
+  if (!still) arc.y += kind === 'debris' ? 1.02 : 0.41;
   const middle = from.clone().lerp(to, 0.5).addScaledVector(arc, 2);
   const path = new THREE.QuadraticBezierCurve3(from, middle, to);
   stroke(path.getPoints(28), kind === 'fire' ? 0.21 : 0.12);
-  const tail = finish('comet-tail'), head = mote(kind, color), group = new THREE.Group();
+  const tail = finish('comet-tail'), head = kind === 'debris' ? debris() : mote(kind, color), group = new THREE.Group();
   group.name = kind + '-missile';
   group.add(tail, head);
   const up = new THREE.Vector3(0, 1, 0), direction = new THREE.Vector3();
@@ -100,6 +142,10 @@ export function missile(from: THREE.Vector3, to: THREE.Vector3, color: string, k
     head.visible = !still && t < 1;
     if (!head.visible) return;
     path.getPoint(t, head.position);
+    if (kind === 'debris') {
+      head.rotation.set(t * 4, 0.51, -t * 6.28);
+      return;
+    }
     path.getTangent(t, direction);
     if (kind === 'fire') direction.negate();
     head.quaternion.setFromUnitVectors(up, direction);

@@ -8235,12 +8235,12 @@ test('a tripped wolf stays low across Continue and gets to its feet on its turn'
   await expect.poll(head).toBeGreaterThan(1.1);
 });
 
-test('Ignition gathers and launches at the moving staff gem on the folded screen', async ({ page }) => {
+async function aimWizardSpell(page: Page, spell: string) {
   await page.setViewportSize({ width: 751, height: 390 });
   await open(page, 3, { pace: 2, lessons: false });
   const fight = new Timeline({
     scene: 'metro', time: 'night', seed: 3,
-    party: [{ build: PREMADES.find(b => b.id === 'ilyrene')!, at: { x: 3, y: 7 } }],
+    party: [{ build: { ...PREMADES.find(b => b.id === 'ilyrene')!, subclass: 'unified', classFeats: ['widen-spell'] }, at: { x: 3, y: 7 } }],
     foes: [{ id: 'zombie-shambler', at: { x: 7, y: 7 }, hp: 80 }],
   });
   await page.evaluate(f => {
@@ -8250,11 +8250,15 @@ test('Ignition gathers and launches at the moving staff gem on the folded screen
   await page.reload();
   await page.getByRole('button', { name: /Back to the fight/ }).tap();
   await page.getByRole('tab', { name: 'Magic' }).tap();
-  await page.locator('[data-action^="cast:ignition:"]').first().tap();
+  await page.locator(`[data-action^="cast:${spell}:"]`).first().tap();
   await settled(page, { x: 6, y: 7 });
   const at = await page.evaluate(() => window.redline.stage.screenOf({ x: 7, y: 7 }));
   await page.touchscreen.tap(at.x, at.y - 8);
   await expect(page.locator('.tip .go')).toBeEnabled();
+}
+
+test('Ignition gathers and launches at the moving staff gem on the folded screen', async ({ page }) => {
+  await aimWizardSpell(page, 'ignition');
   const release = page.evaluate(() => new Promise<{ gathered: boolean; distance: number }>(resolve => {
     const { stage } = window.redline, fx = stage.effects.root;
     const staff = stage.units.get('ilyrene')!.actor.grip('main')!.children.find(o => o.userData.gear)!;
@@ -8277,3 +8281,28 @@ test('Ignition gathers and launches at the moving staff gem on the folded screen
   expect(result.gathered).toBe(true);
   await expect.poll(() => page.evaluate(() => window.redline.stage.effects.root.children.length)).toBe(0);
 });
+
+for (const spell of ['hand-of-the-apprentice', 'telekinetic-projectile']) {
+  test(`${spell} throws the right object and leaves the correct weapon in hand`, async ({ page }) => {
+    await aimWizardSpell(page, spell);
+    const flight = page.evaluate(() => new Promise<{ object: string; held: boolean }>(resolve => {
+      const { stage } = window.redline, fx = stage.effects.root;
+      const grip = stage.units.get('ilyrene')!.actor.grip('main')!;
+      const observe = () => {
+        const item = fx.children.at(-1)!;
+        if (!item.name.includes('missile') && item.name !== 'returning-weapon') return;
+        fx.removeEventListener('childadded', observe);
+        resolve({ object: item.name, held: grip.children.some(o => o.userData.gear && o.visible) });
+      };
+      fx.addEventListener('childadded', observe);
+    }));
+    await page.locator('.tip .go').tap();
+    expect(await flight).toEqual(spell === 'hand-of-the-apprentice'
+      ? { object: 'returning-weapon', held: false } : { object: 'debris-missile', held: true });
+    await expect.poll(() => page.evaluate(() => {
+      const { stage } = window.redline;
+      const grip = stage.units.get('ilyrene')!.actor.grip('main')!;
+      return !stage.effects.root.children.length && grip.children.filter(o => o.userData.gear && o.visible).length === 1;
+    })).toBe(true);
+  });
+}

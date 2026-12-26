@@ -1499,3 +1499,39 @@ test('a burst waits for its projectile and can be cleared in flight', async ({ p
     expect(result).toEqual({ early: still, landed: true, remaining: 0 });
   }
 });
+
+test('a returning staff strikes with its head, follows the moving hand back, and survives an interrupted flight', async ({ page }) => {
+  const { SCENES } = await import('../../src/world/scenes');
+  const { SPELLS } = await import('../../src/rules/data/spells');
+  await open(page);
+  for (const still of [false, true]) {
+    await page.emulateMedia({ reducedMotion: still ? 'reduce' : 'no-preference' });
+    const result = await page.evaluate(async ({ spell, scene }) => {
+      const { stage, heroes } = window.redline;
+      await stage.load(scene, 'night');
+      const { actor } = (await stage.addUnit({ ...heroes[0]!, pos: { x: 3, y: 7 } }))!;
+      await actor.equip({ main: 'staff' });
+      const from = stage.middle(heroes[0]!.id), target = from.clone().setX(from.x + 8);
+      const cast = actor.cast(false), fx = stage.effects;
+      actor.tick(cast.hit);
+      const held = cast.gear!;
+      const hit = fx.spell(spell, from, [target], [], undefined, cast);
+      const staff = fx.root.getObjectByName('returning-weapon');
+      const threw = !!staff && !held.visible;
+      fx.tick(hit);
+      const tip = staff?.localToWorld(from.clone().set(0, 1, 0)).distanceTo(target);
+      const gap = staff?.position.distanceTo(target);
+      actor.tick(hit * 1.99);
+      fx.tick(hit * 0.99);
+      const caught = staff?.position.distanceTo(held.getWorldPosition(from.clone()));
+      fx.clear();
+      return { threw, tip, gap, caught, restored: held.visible && held.parent === actor.grip('main') && !fx.root.children.length };
+    }, { spell: SPELLS['hand-of-the-apprentice']!, scene: SCENES.metro! });
+    expect(result).toMatchObject({ threw: !still, restored: true });
+    if (!still) {
+      expect(result.gap).toBeGreaterThan(0.9);
+      expect(result.tip).toBeLessThan(0.42);
+      expect(result.caught).toBeLessThan(0.25);
+    }
+  }
+});

@@ -301,7 +301,7 @@ export class Battle {
           await stage.wait(cast.hit);
           if (actor(ev.id) !== a) return;
         }
-        return stage.wait(stage.effects.spell(spell, from, targets, ev.cells, point, cast?.focus(from.clone())));
+        return stage.wait(stage.effects.spell(spell, from, targets, ev.cells, point, cast));
       }
       case 'float': stage.float(ev.id, ev.text, ev.tone); this.refresh(ev.id); return stage.wait(0.18);
       case 'down': actor(ev.id)?.fall(); sound.play('fall'); this.refresh(ev.id); return stage.wait(0.6);

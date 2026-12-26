@@ -6,7 +6,7 @@ import { type Element, spellField } from './spellfield';
 import { UNIT } from './ground';
 import { nightExpress } from './express';
 import { release } from './assets';
-import { discharge, missile, ray } from './spellpaths';
+import { discharge, missile, ray, returningWeapon } from './spellpaths';
 import { sigil, spellFocus, type Sigil } from './sigils';
 
 type Visual = THREE.Mesh<THREE.BufferGeometry, THREE.Material> | THREE.Points<THREE.BufferGeometry, THREE.Material> | THREE.Sprite;
@@ -103,7 +103,7 @@ export class Effects {
     this.add(m, life, (k) => { m.scale.setScalar(this.reduced() ? radius : Math.max(0.01, radius * (1 - (1 - k) ** 3))); (m.material as THREE.MeshBasicMaterial).opacity = 1 - k; });
   }
 
-  private bolt(from: THREE.Vector3, to: THREE.Vector3, color: string, kind: Element, spread = 0, life = 0.32) {
+  private bolt(from: THREE.Vector3, to: THREE.Vector3, color: string, kind: Element | 'debris', spread = 0, life = 0.32) {
     const { group, tick } = missile(from, to, color, kind, spread, this.reduced());
     this.track(group, life * 1.5, tick);
   }
@@ -142,16 +142,26 @@ export class Effects {
   }
 
   /** Plays a spell and returns the seconds until it lands. */
-  spell(spell: Spell, from: THREE.Vector3, targets: THREE.Vector3[], cells: Pt[], point: THREE.Vector3 | undefined, focus = from): number {
+  spell(spell: Spell, from: THREE.Vector3, targets: THREE.Vector3[], cells: Pt[], point: THREE.Vector3 | undefined,
+    cast?: { focus: (out: THREE.Vector3) => THREE.Vector3; gear?: THREE.Object3D }): number {
+    const focus = cast?.focus(from.clone()) ?? from;
     const { color, shape } = spell.fx;
     const kind = spell.traits.includes('acid') ? 'acid' : spell.traits.includes('fire') ? 'fire'
       : spell.traits.includes('cold') ? 'frost' : spell.traits.includes('sonic') ? 'chime'
       : spell.beneficial || shape === 'bolt' ? 'light' : 'shadow';
     this.flash(focus, color, 1.6, 0.3);
     switch (shape) {
-      case 'bolt':
-        targets.forEach((target, i) => this.bolt(focus, target, color, kind, (i - (targets.length - 1) / 2) * 0.82));
-        return 0.32;
+      case 'bolt': {
+        const hit = 0.32;
+        if (spell.id === 'hand-of-the-apprentice' && cast?.gear && targets[0] && !this.reduced()) {
+          const { weapon, tick, restore } = returningWeapon(cast.gear, targets[0]);
+          this.track(weapon, hit * 2, tick, 0, restore);
+        } else {
+          const payload = spell.id === 'telekinetic-projectile' && !this.reduced() ? 'debris' : kind;
+          targets.forEach((target, i) => this.bolt(focus, target, color, payload, (i - (targets.length - 1) / 2) * 0.82, hit));
+        }
+        return hit;
+      }
       case 'arc': this.lightning([focus, ...targets], color); for (const t of targets) this.sparks(t, color); return 0.15;
       case 'beam':
         if (cells.length) this.field(cells, from, color, kind);

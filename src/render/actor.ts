@@ -643,7 +643,7 @@ export class Actor {
       if (gear && model === 'wand') return gear.localToWorld(out.set(-0.04, 0.68, 0));
       return hand?.getWorldPosition(out) ?? out.copy(this.root.position).setY(this.height * 0.55);
     };
-    return { hit: end * 0.5, focus };
+    return { hit: end * 0.5, focus, gear };
   }
   once(clip: 'Hit_A' | 'Dodge_Backward' | 'Block_Hit' | 'Interact' | 'Use_Item' | 'Cheer' | 'Throw'): number { if (this.fallen) return 0; this.setMood(clip === 'Hit_A' ? 'hurt' : 'idle'); return this.start(clip, true, 0.08, clip === 'Cheer' ? 1 : 1.4); }
   fall(instant = false) {
