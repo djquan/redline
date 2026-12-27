@@ -236,6 +236,33 @@ test.each(['read', 'not'])('Vell remembers how the volunteers left the crypt thr
   expect(continued.lines).toEqual(whole.lines);
 });
 
+test.each([0, 1])('trust at the gate opens another way back for Ray, luck %i', async luck => {
+  const route = (quit: number) => read(74, {
+    luck, quit,
+    lean: (cs, w) => {
+      if (cs.some(c => c.id === 'heal') && cs.some(c => c.id === 'calm')) return 'heal';
+      if (cs.some(c => c.id === 'back') && cs.some(c => c.id === 'leave')) {
+        expect(cs.some(c => c.id === 'announce')).toBe(!!luck);
+        return luck ? 'announce' : 'back';
+      }
+      return kind(cs, w);
+    },
+  });
+  const whole = await route(0);
+  expect(whole.problems).toEqual([]);
+  expect(whole.fights.filter(f => f.chapter === 'farragut')).toHaveLength(luck ? 1 : 2);
+  expect(whole.tale.flags.includes('boarding-call')).toBe(!!luck);
+  if (luck) {
+    expect(whole.tale.flags).toContain('riders-saved');
+    expect(whole.tale.flags).not.toContain('riders-lost');
+    expect(whole.tale.deeds.filter(s => s.includes('boarding call'))).toHaveLength(1);
+    expect(whole.lines.some(s => s.includes('kept the line moving'))).toBe(true);
+  }
+  const resumed = await route(0.35);
+  expect(resumed.tale).toEqual(whole.tale);
+  expect(resumed.lines).toEqual(whole.lines);
+});
+
 test('turning down a companion changes their arrival at camp, even after interruptions', async () => {
   const route = (quit: number) => {
     const calls = ['maren', 'brannoch', 'grukka', 'pip', 'vane', 'road'];

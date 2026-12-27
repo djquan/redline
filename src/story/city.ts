@@ -8,6 +8,7 @@ import { MATES, type Mate, type World, buildOf, firstName, namesOf } from './wor
 
 const crank = { x: 5, y: 11 };
 const station = { ...DENISE, at: crank, facing: { x: 5, y: 10 } };
+const driver = { ...RAY, at: { x: 9, y: 3 }, facing: { x: 9, y: 2 } };
 const COMMUTERS: Cast[] = [{ id: 'plague-zombie' },
   { id: 'ruffian-foe', ...DENISE, guest: true, at: station.facing, duty: 'Turning the hand crank at the fare gate. She needs both hands.' }, { id: 'zombie-shambler' }, { id: 'giant-rat', round: 2 }, { id: 'giant-rat', round: 2 }, { id: 'zombie-shambler', round: 3 }];
 /** Ray comes first, because he is the one to keep alive. */
@@ -75,26 +76,50 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
       await d.look(crank);
       await d.openExit();
       await d.say(DENISE, 'Gate’s up! Go, go, go. Nineteen years I’ve been telling people not to hold the doors.');
-      await d.crowd([station, { ...RAY, at: { x: 9, y: 3 }, facing: { x: 9, y: 2 } }]);
+      await d.crowd([station, driver]);
       await d.showObject('trapped-riders', true);
       await d.look({ x: 8.55, y: 2.92 }, 0.5);
       await d.say(null, 'The driver runs down the platform, hammering on the windows of the last car. Someone inside hammers back.');
       w.flag('gate-raised');
       const go = await d.choose(RAY, 'Three people still breathing in that car! This door’s jammed, and I’m staying till they’re out. Anybody got a key?', [
-        { id: 'back', text: 'Go back for them.' }, { id: 'leave', text: 'The gate’s open now. It won’t be in five minutes. Go.' },
+        { id: 'back', text: 'Go back for them. We’ll cover you.', why: 'Protect the driver for four rounds' },
+        ...only(w.has('denise-trusts'), { id: 'announce', text: 'Denise, call the next train at the far end. They’ll follow your voice.', why: 'Denise trusts you · Rescue all four without a fight' }),
+        { id: 'leave', text: 'The gate’s open now. It won’t be in five minutes. Go.' },
         ...only(w.has('cause'), { id: 'seats', text: 'Three passengers and the driver. Leave them. Four fewer to find.', why: 'Fill the train', tone: 'blood' as const }),
       ]);
-      if (go.id === 'back') {
+      if (go.id === 'back' || go.id === 'announce') {
         w.judged({ maren: 2, brannoch: 1, pip: 1, fizzwick: 1, grukka: 1 });
+        const call = go.id === 'announce';
+        const line = call ? crowd(5, [17, 4, 1, 5], { x: 17, y: 2 }, true).map((p, i) => ({ ...p, id: 'extra-queue-' + i })) : [];
+        if (call) {
+          await d.say(DENISE, 'Give me a second. I’ve never told them a train was coming when it wasn’t.');
+          await d.cue('doors');
+          await d.say(DENISE, 'Attention, customers. For the next train, please move to the far end of the platform. There’s room for everyone.');
+          await d.crowd([station, driver, ...line]);
+          await d.look({ x: 17.5, y: 5.96 }, 0.7);
+          await d.say(null, 'The dead form a line. Out of long habit they leave room for anyone who needs to get off.');
+        }
         await d.look({ x: 7.65, y: 2.65 }, 0.46);
         await d.showObject('rescue-door', true);
         await d.showObject('trapped-riders', false);
-        await d.say(null, 'Denise tosses him the key. It takes a crowbar too. The last passenger comes out hopping on one foot. The driver takes a fire axe from the cab.');
-        await d.say(RAY, 'Ray Castellano. Normally I’d offer you a lift. Cover me till those three are clear of the stairs.');
-        await d.meet(LAST_CAR);
-        const r = await battle(d, w, LAST_CAR, { kind: 'hold', rounds: 4, guard: 'foe-0' });
-        await d.crowd([station]);
-        if (!r.fallen.includes(RAY.name)) { w.flag('riders-saved'); w.flag('denise-trusts'); w.did('You went back for Ray and his three passengers. All four got out.'); await d.say(DENISE, 'You went back. People don’t go back. I’ve got nineteen years of footage of people not going back.'); }
+        await d.say(null, 'Denise tosses him the key. It takes a crowbar too. The last passenger comes out hopping on one foot.' + (call ? ' The driver goes back for her shoe.' : ' The driver takes a fire axe from the cab.'));
+        if (call) {
+          w.flag('boarding-call');
+          await d.say(RAY, 'Ray Castellano. That was a good call, Denise. I’ll stay and take the line.');
+          await d.say(DENISE, 'Ray, there isn’t a train.');
+          await d.say(RAY, 'Then somebody ought to be here to explain the delay.');
+          await d.crowd([station, { ...RAY, at: { x: 16, y: 4 }, facing: { x: 17, y: 5 } }, ...line]);
+        } else {
+          await d.say(RAY, 'Ray Castellano. Normally I’d offer you a lift. Cover me till those three are clear of the stairs.');
+          await d.meet(LAST_CAR);
+          await battle(d, w, LAST_CAR, { kind: 'hold', rounds: 4, guard: 'foe-0' });
+          await d.crowd([station]);
+        }
+        if (!w.dead('ray')) {
+          w.flag('riders-saved'); w.flag('denise-trusts');
+          w.did(call ? 'Denise’s boarding call got all three passengers out safely. Ray stayed to look after the line.' : 'You went back for Ray and his three passengers. All four got out.');
+          await d.say(DENISE, call ? 'He’s telling them where to change for the airport. Listen. They’re asking him questions.' : 'You went back. People don’t go back. I’ve got nineteen years of footage of people not going back.');
+        }
       } else {
         if (go.id === 'seats') w.flag('riders-counted');
         w.board(4); w.flag('riders-lost'); w.did(go.id === 'seats' ? 'You left the driver and his three passengers to fill four seats.' : 'You left the driver and his three passengers behind.');

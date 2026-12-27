@@ -72,6 +72,7 @@ export const LAST_TRAIN: Chapter = {
     await d.showObject('train-cars', true);
     await d.showObject('platform-alert', false);
     if (w.has('riders-saved') && !w.has('platform-blood')) {
+      if (w.has('boarding-call')) await d.say(RAY, 'I kept the line moving. Let them take turns sitting down. Denise, you can tell them you were right about the train.');
       if (w.has('crew-fare')) await d.say(RAY, 'Denise tells me you’re on my crew. Keep that slip. You’re owed overtime from before they dug the tunnel.');
       await d.say(RAY, 'That’s my train. That is not my schedule.');
     }

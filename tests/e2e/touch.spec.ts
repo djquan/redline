@@ -6375,6 +6375,45 @@ test('Denise and the October repair tag stay in view while she warns about the l
   }
 });
 
+test('Denise can make a boarding call to get Ray and the passengers out without a second fight', async ({ page }) => {
+  test.setTimeout(240_000);
+  await page.setViewportSize({ width: 704, height: 850 });
+  await openStory(page, 'farragut', tale(['maren', 'brannoch', 'pip'], w => { w.grow({}); w.flag('phone'); }), 7, { challenge: 'easy', lessons: false });
+  await reach(page, '.marker:has-text("woman with a radio")');
+  await reach(page, '[data-choice=phone]');
+  await reach(page, '.dialogue:has-text("six rounds") .next');
+  await page.locator('.end:visible').waitFor();
+  await playFight(page);
+  await page.setViewportSize({ width: 412, height: 570 });
+  await reach(page, '.dialogue:has-text("runs down the platform") .next');
+  const call = page.locator('[data-choice=announce]');
+  await expect(call).toContainText('Rescue all four without a fight');
+  await call.tap();
+  await reach(page, '.dialogue:has-text("Attention, customers") .next');
+  const line = () => page.evaluate(() => {
+    const { stage } = window.redline;
+    const queue = [...stage.units].filter(([id]) => id.startsWith('extra-queue-'));
+    return { count: queue.length, visible: queue.filter(([, u]) => {
+      const { x, y } = stage.project(u.actor.root.position.clone().setY(1.4));
+      return document.elementFromPoint(x, y) === stage.renderer.domElement;
+    }).length, trapped: stage.world.getObjectByName('trapped-riders')!.visible };
+  });
+  await expect.poll(line).toEqual({ count: 5, visible: 5, trapped: true });
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.dialogue')).toContainText('dead form a line');
+  await expect.poll(line).toEqual({ count: 5, visible: 5, trapped: true });
+  await page.locator('.dialogue .next').tap();
+  await expect(page.locator('.dialogue')).toContainText('shoe');
+  expect((await line()).trapped).toBe(false);
+  await reach(page, '.dialogue:has-text("explain the delay") .next');
+  await expect(page.locator('.dialogue')).toContainText('airport');
+  await page.locator('.dialogue .next').tap();
+  await expect(page.locator('.dialogue')).toContainText('Escalator');
+  await expect.poll(async () => (await saved(page)).tale.flags).toEqual(expect.arrayContaining(['boarding-call', 'riders-saved', 'denise-trusts']));
+  expect((await saved(page)).trail.entries.filter(e => e.k === 'fight')).toHaveLength(1);
+});
+
 test('Denise stays at the gate through the briefing, a saved fight and the rescue', async ({ page }) => {
   test.setTimeout(300_000);
   await page.setViewportSize({ width: 704, height: 850 });
@@ -6461,6 +6500,7 @@ test('Denise stays at the gate through the briefing, a saved fight and the rescu
   await page.locator('.dialogue .next').tap();
   await expect(page.locator('.speaker-name')).toHaveText('Ray Castellano');
   await expect(page.locator('.dialogue')).toContainText('Three people still breathing');
+  await expect(page.locator('[data-choice=announce]')).toHaveCount(0);
   expect(await page.evaluate(() => {
     const { world } = window.redline.stage;
     return ['driver-jacket', 'station-radio'].map(part => world.getObjectsByProperty('name', part).length);
