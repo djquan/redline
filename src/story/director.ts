@@ -15,7 +15,8 @@ import type { TimeOfDay } from '../world/scenes';
 import type { Mate, World } from './world';
 
 export type StoryCue = 'bell' | 'knock' | 'watch' | 'doors' | 'answer';
-export type ActingShot = 'watch-floor' | 'clean-boots' | 'tracker' | 'dent' | 'salute' | 'chair'
+export interface CampShot { companion: Mate; moment: 'ask' | 'stay' | 'friends' | 'part' }
+export type ActingShot = CampShot | 'watch-floor' | 'clean-boots' | 'tracker' | 'dent' | 'salute' | 'chair'
   | 'aldis' | 'under-gate' | 'find-wren' | 'hess' | 'bran' | 'take-stock' | 'last-touch'
   | 'still-up' | 'shout' | 'the-order' | 'shout-lass' | 'drop-it'
   | 'names-at-the-wall' | 'notebook' | 'in-ink' | 'signature' | 'apology' | 'thesis' | 'five-fingers' | 'hat-off'

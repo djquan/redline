@@ -1,4 +1,5 @@
 import { BESIDE_SMITH, WALL } from '../world/camp';
+import type { Pt } from '../rules/grid';
 import type { ActingShot, Director } from './director';
 import { flirt, ready, spark, together } from './hearts';
 import { as, only } from './people';
@@ -387,10 +388,19 @@ const LAST_NIGHT: Record<Mate, { ask: string; yes: string; no: string; after: st
   fizzwick: { ask: 'I’ve run out of things to say. I want you to know how serious that is.', yes: 'Kiss him, before he thinks of something.', no: 'Enjoy the quiet, Fizzwick.', after: 'He thinks of something about an hour later, sitting bolt upright. It’s your name, and he’s found the rhyme. He won’t tell you what it is.' },
   ilyrene: { ask: 'I’ve a hypothesis that I’d like to test tonight, because I may not get another chance, and it isn’t about the line.', yes: 'Take her hat off, and put it somewhere safe.', no: 'Let’s stick to the line.', after: 'She takes your face in her hands. “I’ve forgotten what I was going to say.” She’s smiling. “Oh, that’s never happened before.”' },
 };
-export async function lastNight(d: Director, w: World, m: Mate) {
-  const l = LAST_NIGHT[m], who = as(m), c = await d.choose(who, l.ask, [{ id: 'near', text: l.yes, tone: 'flirt' }, { id: 'no', text: l.no }]);
-  if (c.id === 'near') { if (await together(d, w, m)) await d.say(null, l.after); return; }
+export async function lastNight(d: Director, w: World, m: Mate, at: Pt) {
+  const l = LAST_NIGHT[m];
+  const who = { ...as(m), acting: { companion: m, moment: 'ask' } as const };
+  const c = await d.choose(who, l.ask, [{ id: 'near', text: l.yes, tone: 'flirt' }, { id: 'no', text: l.no }]);
+  if (c.id === 'near') {
+    if (await together(d, w, m)) {
+      await d.look(at, 0.6, { acting: { companion: m, moment: 'stay' } });
+      await d.say(null, l.after);
+    }
+    return;
+  }
   w.heart(m, 'over');
+  await d.look(at, 0.6, { acting: { companion: m, moment: 'friends' } });
   await d.say(null, {
     maren: 'Maren nods. On her way to bed she stops to prop her shield where it’ll keep the sparks off you.',
     brannoch: '“Aye, I’d like that.” He shifts along the stone to make room for you.',

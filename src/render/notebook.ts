@@ -9,7 +9,7 @@ const { smoothstep } = THREE.MathUtils;
 
 /** The flyleaf opens about the spine. Keep the calculations on the left,
  * so his signature goes on the page she can send to Linnet. */
-function notebook(signed: boolean) {
+export function notebook(signed: boolean) {
   const cover = '#392564', grain = '#6e4987', gold = '#f5b047', paper = '#fff2c9';
   const block = swatch('ilyrene-notebook');
   block.panel(cover, 0.6, 0.045, 0.8, 0.3, -0.068, 0);
@@ -150,18 +150,7 @@ export function fiveFingers(accepted: boolean, at: THREE.Vector3, cast: Readonly
   const lamp = new THREE.PointLight('#ffcf9f', 4.6, 5.8, 1.7);
   lamp.position.set(34.52, 2.3, 12.56);
   set.add(lamp);
-  const hat = accepted && elf.root.getObjectByName('scholar_Hat');
-  let replace: (() => void) | undefined;
-  if (hat && hat.parent) {
-    const owner = hat.parent, position = hat.position.clone(), rotation = hat.quaternion.clone(), size = hat.scale.clone();
-    set.attach(hat);
-    hat.rotation.set(0, 0.61, 0);
-    hat.position.set(32.48, -0.8 * hat.scale.y, 12.92);
-    replace = () => {
-      owner.add(hat);
-      hat.position.copy(position); hat.quaternion.copy(rotation); hat.scale.copy(size);
-    };
-  }
+  const replace = accepted ? putHatDown(elf, set) : undefined;
   at.lerpVectors(elf.root.position, player.root.position, 0.5);
   at.y = accepted ? 0.88 : 1.11;
   if (accepted) at.z += 0.32;
@@ -174,4 +163,18 @@ export function fiveFingers(accepted: boolean, at: THREE.Vector3, cast: Readonly
     },
     dispose() { replace?.(); lamp.removeFromParent(); hero(); scholar(); },
   });
+}
+
+export function putHatDown(elf: Actor, set: THREE.Object3D) {
+  const hat = elf.root.getObjectByName('scholar_Hat');
+  if (hat && hat.parent) {
+    const owner = hat.parent, position = hat.position.clone(), rotation = hat.quaternion.clone(), size = hat.scale.clone();
+    set.attach(hat);
+    hat.rotation.set(0, 0.61, 0);
+    hat.position.set(32.48, -0.8 * hat.scale.y, 12.92);
+    return () => {
+      owner.add(hat);
+      hat.position.copy(position); hat.quaternion.copy(rotation); hat.scale.copy(size);
+    };
+  }
 }

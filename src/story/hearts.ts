@@ -52,8 +52,8 @@ export async function together(d: Director, w: World, m: Mate): Promise<boolean>
     const c = await d.choose(null, `${firstName(before)} is awake, on the other side of the fire, not looking over here in a way that takes effort.`, [
       { id: 'tell', text: `Go and tell ${firstName(before)} it’s over.` }, { id: 'stop', text: `Stop. You’re with ${firstName(before)}.` },
     ]);
-    if (c.id === 'stop') { w.heart(m, 'over'); w.regard(before, 1); await d.say(as(m), STOPPED[m]); return false; }
-    w.heart(before, 'over'); w.regard(before, -4); await d.say(as(before), HURT[before]); w.did(`You left ${firstName(before)} for ${firstName(m)}.`);
+    if (c.id === 'stop') { w.heart(m, 'over'); w.regard(before, 1); await d.say({ ...as(m), acting: { companion: m, moment: 'part' } }, STOPPED[m]); return false; }
+    w.heart(before, 'over'); w.regard(before, -4); await d.say({ ...as(before), acting: { companion: before, moment: 'part' } }, HURT[before]); w.did(`You left ${firstName(before)} for ${firstName(m)}.`);
   }
   for (const other of w.sparks) if (other !== m) { w.heart(other, 'over'); w.flag(`passed-over-${other}`); }
   w.heart(m, 'together'); w.regard(m, 2); w.did(`You and ${firstName(m)}.`);

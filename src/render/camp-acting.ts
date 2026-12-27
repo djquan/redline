@@ -87,7 +87,7 @@ export function shieldWork(shot: 'mending' | 'hammer-stops' | 'face-down', at: T
   };
 }
 
-function splitLog() {
+export function splitLog() {
   const { panel, round, finish } = swatch('log-by-the-fire');
   round('#5f3125', 0.278, 0.294, 3.13, 0, 0.278, 0).rotation.z = Math.PI / 2;
   panel('#aa6536', 3.1, 0.078, 0.46, 0, 0.521, 0);

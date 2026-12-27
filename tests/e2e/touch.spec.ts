@@ -7265,6 +7265,93 @@ test('Vell signs his apology before Ilyrene sends it to her student', async ({ p
   await reach(page, '.dialogue:has-text("She keeps the letter") .next');
 });
 
+for (const mate of ['maren', 'brannoch', 'grukka', 'pip', 'fizzwick', 'ilyrene'] as const) {
+  test(`the final night keeps both people in the frame through Continue · ${mate}`, async ({ page }) => {
+    await page.setViewportSize({ width: 344, height: 570 });
+    const party = tale(['maren', 'ilyrene', 'pip', 'brannoch', 'grukka', 'fizzwick'], w => {
+      w.heart(mate, 'spark');
+      w.regard(mate, 4);
+    });
+    await openStory(page, 'siding-3', party, 7, { reduceMotion: true });
+    const name = mate[0]!.toUpperCase() + mate.slice(1);
+    await reach(page, '.marker:has-text("' + name + '")');
+    const talk = page.locator('.dialogue');
+    await expect(talk.locator('[data-choice=near]')).toBeVisible();
+    const together = (stay: boolean) => page.evaluate(({ mate, stay }) => {
+      const { stage } = window.redline;
+      const view = (id: string) => stage.units.get(id)!.actor.root;
+      const mine = view('you'), friend = view(mate);
+      const joint = (actor: typeof mine, bone: string) => actor.getObjectByName(bone)!.getWorldPosition(actor.position.clone());
+      const a = joint(mine, 'head'), b = joint(friend, 'head');
+      if (!mine.visible || !friend.visible || a.distanceTo(b) > (stay ? 1.73 : 2.35)) return false;
+      const label = document.querySelector('.speaker-name')?.getBoundingClientRect();
+      for (const head of [a, b]) {
+        const p = stage.project(head.clone());
+        if (document.elementFromPoint(p.x, p.y)?.tagName !== 'CANVAS') return false;
+        if (label && label.left <= p.x && p.x <= label.right && label.top <= p.y && p.y <= label.bottom) return false;
+      }
+      if (!stay) return !!label;
+      switch (mate) {
+        case 'ilyrene': return !friend.getObjectByName('scholar_Hat') && !!stage.world.getObjectByName('scholar_Hat')
+          && ['handl', 'handr'].every(bone => joint(friend, bone).distanceTo(a) < 0.69);
+        case 'maren': return !!stage.world.getObjectByName('log-by-the-fire') && a.distanceTo(b) < 1.21;
+        case 'brannoch': return !!stage.world.getObjectByName('stone-for-two');
+        case 'grukka': return joint(friend, 'handl').distanceTo(joint(mine, 'wristr')) < 0.24;
+        case 'pip': return joint(mine, 'handr').distanceTo(joint(friend, 'chest')) < 0.45;
+        case 'fizzwick': return !!stage.world.getObjectByName('log-by-the-fire');
+      }
+    }, { mate, stay });
+    await expect.poll(() => together(false)).toBe(true);
+    await talk.locator('[data-choice=near]').tap();
+    await expect.poll(() => together(true)).toBe(true);
+    await page.setViewportSize({ width: 751, height: 390 });
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+    await expect(talk.locator('.next')).toBeVisible();
+    await expect.poll(() => together(true)).toBe(true);
+    await talk.locator('.next').tap();
+    await expect(page.locator('.marker:has-text("Lie down")')).toBeVisible();
+    expect((await saved(page)).tale.bonds[mate].heart).toBe('together');
+    expect(await page.evaluate(() => {
+      const { stage } = window.redline;
+      return !!stage.units.get('ilyrene')!.actor.root.getObjectByName('scholar_Hat')
+        && !stage.world.getObjectByName('log-by-the-fire') && !stage.world.getObjectByName('stone-for-two');
+    })).toBe(true);
+  });
+}
+
+for (const [mate, detail] of [
+  ['grukka', 'fox-in-the-dark'], ['maren', 'captains-shield'], ['ilyrene', 'ilyrene-notebook'], ['brannoch', 'stone-for-two'],
+] as const) test(`staying friends on the last night · ${mate}`, async ({ page }) => {
+  await page.setViewportSize({ width: 344, height: 570 });
+  await openStory(page, 'siding-3', tale([mate], w => {
+    w.heart(mate, 'spark');
+    w.regard(mate, 4);
+  }), 7, { reduceMotion: true });
+  await reach(page, '.marker:has-text("' + mate[0]!.toUpperCase() + mate.slice(1) + '")');
+  await reach(page, '[data-choice=no]');
+  for (const size of [{ width: 344, height: 570 }, { width: 751, height: 390 }]) {
+    await page.setViewportSize(size);
+    await expect.poll(() => page.evaluate(({ detail, mate }) => {
+      const { stage } = window.redline;
+      const item = stage.world.getObjectByName(detail);
+      if (!item?.visible) return false;
+      const actor = stage.units.get(mate)!.actor.root;
+      if (!actor.visible || !stage.units.get('you')!.actor.root.visible) return false;
+      const point = item.getWorldPosition(item.position.clone());
+      const { x, y } = stage.project(point.clone());
+      if (document.elementFromPoint(x, y)?.tagName !== 'CANVAS') return false;
+      if (mate === 'ilyrene') return ['handl', 'handr'].every(bone =>
+        actor.getObjectByName(bone)!.getWorldPosition(point.clone()).distanceTo(point) < 0.72);
+      return true;
+    }, { detail, mate })).toBe(true);
+  }
+  await page.locator('.dialogue .next').tap();
+  await expect(page.locator('.marker:has-text("Lie down")')).toBeVisible();
+  expect((await saved(page)).tale.bonds[mate].heart).toBe('over');
+  expect(await page.evaluate(id => !!window.redline.stage.world.getObjectByName(id), detail)).toBe(false);
+});
+
 for (const choice of ['tell', 'stop']) test(`Pip and Ilyrene hear the last night’s decision in person (${choice})`, async ({ page }) => {
   await page.setViewportSize({ width: 412, height: 700 });
   await openStory(page, 'siding-3', tale(['ilyrene', 'pip'], w => {
@@ -7278,6 +7365,13 @@ for (const choice of ['tell', 'stop']) test(`Pip and Ilyrene hear the last night
   const tell = choice === 'tell';
   await expect(page.locator('.speaker-name')).toContainText(tell ? 'Ilyrene' : 'Pip');
   await expect(page.locator('.dialogue')).toContainText(tell ? 'Did you know yesterday?' : 'Two perfectly good hands');
+  await expect.poll(() => page.evaluate(tell => {
+    const { units } = window.redline.stage;
+    const person = (id: string) => units.get(id)!.actor.root;
+    const listener = person('you'), speaker = person(tell ? 'ilyrene' : 'pip');
+    return listener.visible && speaker.visible && !person(tell ? 'pip' : 'ilyrene').visible
+      && listener.position.distanceTo(speaker.position) < 2;
+  }, tell)).toBe(true);
   await page.locator('.dialogue .next').tap();
   if (tell) await page.locator('.dialogue:has-text("His heart’s going so fast") .next').tap();
   await expect.poll(async () => (await saved(page)).tale.bonds.pip.heart).toBe(tell ? 'together' : 'over');
