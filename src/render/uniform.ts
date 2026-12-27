@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Look } from '../rules/look';
 import { swatch } from './wardrobe';
-import { batchSolids, box, cyl, mat } from './solids';
+import { batchSolids, box, cyl, mat, sign } from './solids';
 
 /** Tailored to the bare skeleton rig. The cuffs ride the forearms so he can
  * draw his blade or lift his ledger without either hand cutting through a sleeve. */
@@ -70,6 +70,35 @@ export function serviceBadge() {
   badge.position.set(0.214, 0.128, 0.337);
   badge.rotation.y = 0.42;
   return badge;
+}
+
+/** The shield, crossbar and notch match Pip's tin badge in the pack. */
+export function tinRelief() {
+  const { panel, round, finish } = swatch('tin-relief');
+  const tin = '#d6e4ed', blue = '#24384e';
+  panel(tin, 0.46, 0.29, 0.062, 0, 0.065, 0);
+  panel(tin, 0.32, 0.32, 0.061, 0, -0.058, 0, Math.PI / 4);
+  panel(blue, 0.282, 0.282, 0.018, 0, -0.044, 0.029, Math.PI / 4);
+  for (const side of [-1, 1]) {
+    panel(tin, 0.243, 0.082, 0.055, side * 0.107, 0.212, 0, -side * 0.29);
+    round('#b7924a', 0.024, 0.024, 0.03, 0, side * 0.157, 0.044).rotation.x = Math.PI / 2;
+  }
+  panel(tin, 0.55, 0.19, 0.04, 0, 0.014, 0.048);
+  const pin = finish();
+  const letters = sign([{ text: 'RELIEF', size: 126, weight: 900 }], 0.526, 0.164, blue);
+  const strip = new THREE.Mesh(new THREE.PlaneGeometry(0.526, 0.164), letters);
+  strip.position.set(0, 0.014, 0.07);
+  pin.add(strip);
+  return pin;
+}
+
+export function pinRelief(chest: THREE.Object3D) {
+  const pin = tinRelief();
+  pin.scale.setScalar(0.71);
+  pin.position.set(-0.197, 0.012, 0.417);
+  pin.rotation.y = -0.34;
+  chest.add(pin);
+  return pin;
 }
 
 /** The Motorman checks the same minute every night. */

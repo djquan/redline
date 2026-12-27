@@ -24,6 +24,11 @@ const ghost = (who: Required<Speaker>): Required<Speaker> => ({ name: who.name, 
 
 export { HEAVY, hands };
 
+function driver(w: World): Required<Speaker> {
+  if (!w.has('motorman-badge')) return MOTORMAN;
+  return { ...MOTORMAN, look: { ...MOTORMAN.look, features: [...MOTORMAN.look.features, 'tin-relief'] } };
+}
+
 function platform(w: World, boarded = 0) {
   const facing = { x: 6, y: 9 };
   const signed = w.has('biscuit-print');
@@ -82,6 +87,7 @@ export const LAST_TRAIN: Chapter = {
       : w.has('alighted') ? 'You’re late. Two passengers missing in ninety years. I’ve got you. Now where’s the fellow in the wet hat?'
       : 'You’re late. People step off this train all the time. You’re the first one who stayed off. I’ve had to write it up every night.');
     if (w.full) {
+      await d.look({ x: 14, y: 4 }, 0.5, { acting: 'driver-salute' });
       await d.say(null, 'He touches two fingers to the brim of his cap. Behind him, one after another, the dead move back from the doors to let you through.');
       await d.say(VOICE, 'Please board. This train will not be stopping.');
       return;
@@ -97,13 +103,23 @@ export const LAST_TRAIN: Chapter = {
     if (c.id === 'keys' && keeper) await d.say(MOTORMAN, 'That isn’t the same.');
     if (eased) { await d.say(MOTORMAN, c.id === 'keys' ? 'Relieved. He got relieved. They said that was going to happen.' : c.id === 'tired' ? `Sit down? There aren’t any… no. There are ${spoken(w.seats).toLowerCase()}. I’ve never been allowed one.` : 'It says... it says “stand clear.” It says it over and over. I’d always taken that for the rule.'); await d.say(null, 'His hands are shaking. They go to the lever anyway, all by themselves, as they have every night since before you were born.'); await d.say(MOTORMAN, 'I can’t stop it. I don’t know how to stop. You’ll have to make me. I won’t get up twice, if you do.'); }
     else if (c.id !== 'badge') await d.say(MOTORMAN, 'It’s leaving. It always leaves. Stand clear of the doors.');
-    if (c.id === 'badge') { w.flag('motorman-badge'); w.did('You told the Motorman that it was his turn.'); await d.say(null, 'He looks down at it for so long that the lights start to dim. He puts one finger on it, to see if it comes off.'); await d.say(MOTORMAN, 'They said somebody would bring it. They said, any night now. I’d stopped looking at people’s hands.'); await d.say(null, 'Behind him, the skeleton with the ticket punch sits down on the step, and the two passengers holding the rail let go of it.'); }
-    else await battle(d, w, eased ? [{ ...LAST_CREW[0]!, feats: DRIVER.feats }, ...LAST_CREW.slice(1)] : LAST_CREW, { kind: 'leader', id: 'foe-0' });
+    if (c.id === 'badge') {
+      w.flag('motorman-badge');
+      w.did('You told the Motorman that it was his turn.');
+      await d.look({ x: 14, y: 4 }, 0.5, { acting: 'pin-relief' });
+      await d.say(null, 'He looks down at it for so long that the lights start to dim. He puts one finger on it, to see if it comes off.');
+      await d.say({ ...MOTORMAN, acting: 'any-night' }, 'They said somebody would bring it. They said, any night now. I’d stopped looking at people’s hands.');
+      // Small parties face the driver alone. Once he accepts relief, the
+      // collector comes to the door even if he sat out the confrontation.
+      await d.meet([LAST_CREW[0]!, { id: 'skeleton-guard', name: 'Ticket collector' }]);
+      await d.look({ x: 14, y: 4 }, 0.5, { acting: 'on-the-step' });
+      await d.say(null, 'Behind him, the skeleton with the ticket punch sits down on the step, and the two passengers holding the rail let go of it.');
+    } else await battle(d, w, eased ? [{ ...LAST_CREW[0]!, feats: DRIVER.feats }, ...LAST_CREW.slice(1)] : LAST_CREW, { kind: 'leader', id: 'foe-0' });
     await d.meet([]);
-    await d.crowd([...platform(w), { ...MOTORMAN, id: 'extra-driver', at: { x: 13, y: 5 }, facing: { x: 9, y: 7 } }]);
-    await d.look({ x: 13, y: 5 }, 0.8);
+    await d.crowd([...platform(w), { ...driver(w), id: 'extra-driver', at: { x: 13, y: 5 }, facing: { x: 9, y: 7 } }]);
+    await d.look({ x: 13, y: 5 }, 0.8, { acting: 'step-aside' });
     await d.say(null, 'The Motorman steps aside. He looks at his hands. They’ve stopped shaking.');
-    await d.say(MOTORMAN, 'It’ll go again in a minute, with me or without me. Go on and look, if you’re going to. They’ll be so glad to have somebody to talk to.');
+    await d.say({ ...MOTORMAN, acting: 'go-look' }, 'It’ll go again in a minute, with me or without me. Go on and look, if you’re going to. They’ll be so glad to have somebody to talk to.');
     await d.roam([{ id: 'board', label: 'Step aboard', at: { x: 14, y: 4 } }]);
   },
 };
@@ -320,7 +336,7 @@ export const DOORS: Chapter = {
       ...(w.has('riders-saved') ? [{ ...RAY, id: 'extra-ray' }] : []),
       ...(w.has('radio-air') ? [{ ...LOU, id: 'extra-lou' }] : []),
       ...(w.has('vell-relief') && !w.dead('vell') ? [{ ...VELL, id: 'extra-dean' }] : []),
-      { ...MOTORMAN, id: 'extra-driver' },
+      { ...driver(w), id: 'extra-driver' },
       ...(w.has('alighted') ? [{ ...WET_HAT, id: 'wet-hat' }] : []),
       ...willing(w).flatMap(({ mate }) => mate && !w.along(mate) ? [{ ...as(mate), id: mate }] : []),
     ];

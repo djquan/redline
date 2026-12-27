@@ -19,7 +19,7 @@ import { redScarf } from './bridge';
 import { borrowedCoat, heraldTrumpet } from './coronation';
 import { winterWraps } from './creek';
 import { academicStole, apron, boxingBand, commuterKit, driverJacket, mailCap, oilskin, postCoat, radioVest, rainHat } from './wardrobe';
-import { operatorCap, pocketWatch, serviceBadge, stationCoat } from './uniform';
+import { operatorCap, pinRelief, pocketWatch, serviceBadge, stationCoat } from './uniform';
 import { sixpence } from './sixpence';
 import { fitFinds } from './worn';
 import { buildGear } from './gear';
@@ -136,6 +136,7 @@ export class Actor {
       else if (f === 'lute') chest?.add(travellingLute());
       else if (f === 'winter-wraps') winterWraps(bones);
       else if (f === 'red-scarf') chest?.add(redScarf());
+      else if (f === 'tin-relief') { if (chest) pinRelief(chest); }
       else if (f === 'station-coat') stationCoat(bones, look);
       else if (f === 'shroud') burialCloth(bones);
       else if (f === 'stalker') stalker(bones);

@@ -179,10 +179,12 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
         await d.meet([]);
       } else if (c.id === 'badge') {
         w.regard('pip', 2);
-        await d.say(as('pip'), 'I was nine. It was on a nail. I thought it was treasure.');
+        await d.say({ ...as('pip'), acting: 'on-a-nail' }, 'I was nine. It was on a nail. I thought it was treasure.');
+        await d.look({ x: 10, y: 8 }, 0.5, { acting: 'between-bones' });
         await d.say(null, 'It’s a tin badge. It says RELIEF. The Tollkeeper takes it between two bones, and for a while the only sound on the whole lawn is the keys, shaking.');
-        await d.say(KEEPER, 'I thought nobody came because nobody wanted to.');
+        await d.say({ ...KEEPER, acting: 'nobody-came' }, 'I thought nobody came because nobody wanted to.');
         w.flag('badge-used'); w.flag('keys'); w.did('Pip gave back what he stole, and the Tollkeeper pinned the badge on you.');
+        await d.look({ x: 10, y: 8 }, 0.5, { acting: 'ring-of-keys' });
         await d.say(null, 'He pins it on you, because you’re nearest. He puts the ring of keys in your hand, and closes the book, and takes off his hat. He walks into the long pool as if there were steps in it. The water doesn’t move.');
         await d.meet([]);
       } else if (c.id === 'one') {

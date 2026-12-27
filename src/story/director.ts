@@ -20,6 +20,8 @@ export type ActingShot = CampShot | 'watch-floor' | 'clean-boots' | 'tracker' | 
   | 'aldis' | 'under-gate' | 'find-wren' | 'hess' | 'bran' | 'take-stock' | 'last-touch'
   | 'still-up' | 'shout' | 'the-order' | 'shout-lass' | 'drop-it'
   | 'names-at-the-wall' | 'notebook' | 'in-ink' | 'signature' | 'apology' | 'thesis' | 'five-fingers' | 'hat-off'
+  | 'on-a-nail' | 'between-bones' | 'nobody-came' | 'ring-of-keys' | 'on-the-step'
+  | 'pin-relief' | 'any-night' | 'step-aside' | 'go-look' | 'driver-salute'
   | 'mending' | 'hammer-stops' | 'face-down'
   | 'sit-close' | 'three-cups'
   | 'third-cup' | 'tea-for-two' | 'sip' | 'shared-sip' | 'hessa-cup' | 'cup-by-the-fire' | 'red-wool'

@@ -8,6 +8,7 @@ import { e, frame, turn, type Performance, type Performer } from './performance'
 import { teaWithBrannoch, teaOnTheLog } from './tea';
 import { goodbye, stillUp, underGate } from './bridge-acting';
 import { credit, fiveFingers } from './notebook';
+import { atThePool, offDuty, onTheStep } from './relief';
 import { lastEvening } from './last-evening';
 import { atTheFire, shieldWork } from './camp-acting';
 import { kettleShot } from './kettle-acting';
@@ -202,6 +203,18 @@ export function performanceFor(shot: ActingShot, at: THREE.Vector3, cast: Readon
     return player && friend && lastEvening(shot, at, cast, player.actor, friend, set);
   }
   switch (shot) {
+    case 'on-a-nail': case 'between-bones': case 'nobody-came': case 'ring-of-keys': {
+      const rider = shot === 'ring-of-keys' ? player : cast.get('pip');
+      return rider && dean && atThePool(shot, at, cast, rider.actor, dean);
+    }
+    case 'on-the-step': {
+      const punch = cast.get('foe-1')?.actor;
+      return dean && punch && onTheStep(at, cast, dean, punch, set);
+    }
+    case 'go-look': case 'pin-relief': case 'any-night': case 'step-aside': case 'driver-salute': {
+      const driver = cast.get(shot === 'step-aside' || shot === 'go-look' ? 'extra-driver' : 'foe-0')?.actor;
+      return driver && offDuty(shot, at, cast, driver);
+    }
     case 'five-fingers': case 'hat-off':
       return player && elf && fiveFingers(shot === 'hat-off', at, cast, player.actor, elf, set);
     case 'names-at-the-wall': case 'notebook': case 'in-ink': case 'signature': case 'apology': case 'thesis':

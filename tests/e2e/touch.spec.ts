@@ -6066,12 +6066,41 @@ test('Thornwood glass is in the pack and Denise identifies the message without s
 });
 
 test('the Tollkeeper pins the badge on you and the Motorman takes it in exchange for safe passage', async ({ page }) => {
-  await page.setViewportSize({ width: 412, height: 740 });
+  await page.setViewportSize({ width: 344, height: 570 });
+  const badge = (holder: string, partner?: string) => expect.poll(() => page.evaluate(({ holder, partner }) => {
+    const { stage } = window.redline;
+    const coat = stage.units.get(holder)?.actor.root;
+    const pin = coat?.getObjectByName('tin-relief');
+    if (!coat?.visible || !pin?.visible) return false;
+    const seen = (thing: typeof pin) => {
+      const p = stage.project(thing.getWorldPosition(thing.position.clone()));
+      return document.elementFromPoint(p.x, p.y)?.tagName === 'CANVAS';
+    };
+    if (!seen(pin) || !seen(coat.getObjectByName('head')!)) return false;
+    if (!partner) return true;
+    const other = stage.units.get(partner)?.actor.root;
+    return !!other?.visible && seen(other.getObjectByName('head')!) && other.position.distanceTo(coat.position) < 2.3;
+  }, { holder, partner })).toBe(true);
   await openStory(page, 'mall', tale(['pip'], w => w.regard('pip', 2)));
   await reach(page, '.marker:has-text("Denise")');
   await reach(page, '[data-choice=so]');
   await reach(page, '[data-choice=badge]');
-  await reach(page, '.dialogue:has-text("ring of keys") .next');
+  await badge('pip', 'foe-0');
+  const next = page.locator('.dialogue .next');
+  await next.tap();
+  await badge('foe-0', 'pip');
+  await next.tap();
+  await expect(page.locator('.speaker-name')).toHaveText('The Tollkeeper');
+  await next.tap();
+  await expect(page.locator('.dialogue')).toContainText('ring of keys');
+  await badge('you', 'foe-0');
+  expect(await page.evaluate(() => {
+    const { units } = window.redline.stage;
+    const keeper = units.get('foe-0')!.actor.root;
+    return !!units.get('you')!.actor.root.getObjectByName('toll-keys')
+      && !keeper.getObjectByName('head')!.getObjectByName('toll-cap') && !!keeper.getObjectByName('toll-book');
+  })).toBe(true);
+  await next.tap();
   await expect(page.locator('.speaker-name')).toHaveText('Denise Okafor');
   expect(await page.evaluate(() => window.redline.stage.units.has('foe-0'))).toBe(false);
   const received = (await saved(page)).tale;
@@ -6082,19 +6111,64 @@ test('the Tollkeeper pins the badge on you and the Motorman takes it in exchange
   await page.locator('.pack [data-back]').tap();
   await reach(page, '[data-choice=badge]');
   await expect(page.locator('.dialogue')).toContainText('to see if it comes off');
+  await badge('foe-0');
+  await page.setViewportSize({ width: 751, height: 390 });
   await page.reload();
   await page.getByRole('button', { name: /^Continue/ }).tap();
+  await badge('foe-0');
   await page.locator('.open-pack').tap();
   await expect(page.locator('.story-items')).not.toContainText('Tin relief badge');
   await expect(page.locator('.story-items')).toContainText('The Tollkeeper’s keys');
   await page.locator('.pack [data-back]').tap();
-  await reach(page, '.dialogue:has-text("They’ve stopped shaking") .next');
+  await reach(page, '.dialogue:has-text("I’d stopped looking") .next');
+  await expect(page.locator('.dialogue')).toContainText('sits down on the step');
+  await badge('foe-0');
+  await expect.poll(() => page.evaluate(() => {
+    const { stage } = window.redline;
+    const guard = stage.units.get('foe-1')!.actor.root;
+    const step = stage.world.getObjectByName('train-step')!;
+    const punch = guard.getObjectByName('ticket-punch')!;
+    const p = punch.getWorldPosition(punch.position.clone());
+    const screen = stage.project(p.clone());
+    return guard.visible && step.visible && guard.position.distanceTo(step.position) < 1.1
+      && p.distanceTo(guard.getObjectByName('handr')!.getWorldPosition(p.clone())) < 0.18
+      && document.elementFromPoint(screen.x, screen.y)?.tagName === 'CANVAS';
+  })).toBe(true);
+  await next.tap();
+  await expect(page.locator('.dialogue')).toContainText('They’ve stopped shaking');
+  await next.tap();
   await expect(page.locator('.speaker-name')).toHaveText('The Motorman');
+  await badge('extra-driver');
   const platform = await page.evaluate(() => [...window.redline.stage.units.keys()]);
   expect(platform).toEqual(expect.arrayContaining(['extra-driver', 'extra-violet']));
   expect(platform).not.toContain('foe-0');
   await reach(page, '.marker:has-text("Step aboard")');
   await expect.poll(async () => (await saved(page)).chapter).toBe('doors');
+  await expect.poll(() => page.evaluate(() => {
+    const { stage } = window.redline;
+    return !stage.world.getObjectByName('train-step')
+      && !!stage.units.get('extra-driver')?.actor.root.getObjectByName('tin-relief');
+  })).toBe(true);
+});
+
+test('on the express the Motorman salutes without claiming a badge', async ({ page }) => {
+  await page.setViewportSize({ width: 344, height: 570 });
+  await openStory(page, 'last-train', tale(['pip'], w => {
+    w.board(18); w.flag('hands'); w.flag('badge');
+  }), 7, { reduceMotion: true });
+  await reach(page, '.dialogue:has-text("All seats taken") .next');
+  await expect(page.locator('.dialogue')).toContainText('brim of his cap');
+  await expect.poll(() => page.evaluate(() => {
+    const { stage } = window.redline;
+    const root = stage.units.get('foe-0')!.actor.root;
+    const tip = root.getObjectByName('handr')!.getWorldPosition(root.position.clone());
+    const head = root.getObjectByName('head')!.getWorldPosition(root.position.clone());
+    const p = stage.project(tip.clone());
+    return tip.y > head.y + 0.3 && tip.distanceTo(head) > 0.58
+      && document.elementFromPoint(p.x, p.y)?.tagName === 'CANVAS' && !root.getObjectByName('tin-relief');
+  })).toBe(true);
+  await page.locator('.dialogue .next').tap();
+  expect((await saved(page)).tale.flags).not.toContain('motorman-badge');
 });
 
 test('Farragut volunteers leave only after their names are read and the Reeds meet on board', async ({ page }) => {
