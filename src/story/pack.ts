@@ -201,7 +201,7 @@ export function equip(t: Tale, b: Build, id: string) {
 }
 
 /** Try each slot without touching the save. The pack only commits the selected assignment. */
-export function replacements(t: Tale, hero: Build, incoming: string) {
+export function replacements(t: Tale, hero: Build, incoming: string, holder?: Build) {
   const held = (t.pack ?? []).filter(f => t.equipped?.[f.id] === hero.id);
   if (held.length !== SLOTS || t.equipped?.[incoming] === hero.id) return [];
   return held.flatMap(out => {
@@ -209,6 +209,10 @@ export function replacements(t: Tale, hero: Build, incoming: string) {
     delete equipped[out.id];
     const preview = { ...t, equipped };
     if (!equip(preview, hero, incoming)) return [];
-    return [{ out, equipped }];
+    const exchange = { ...preview, equipped: { ...equipped } };
+    const gains = (b: Build) => gear(exchange, b).sets.length > gear(t, b).sets.length;
+    const trade = holder && t.equipped?.[incoming] === holder.id && equip(exchange, holder, out.id)
+      ? { equipped: exchange.equipped, both: gains(hero) && gains(holder) } : undefined;
+    return [{ out, equipped, trade }];
   });
 }

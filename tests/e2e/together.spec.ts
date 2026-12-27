@@ -46,6 +46,41 @@ const fighting = (page: Page) => async () => page.evaluate(() => !!window.redlin
 const ended = (page: Page) => page.evaluate(() => { const { line } = window as unknown as { line: { answers: unknown[]; e: { round: number; creatures: { id: string; hp: number; pos: unknown }[] } } }; return { answers: line.answers, round: line.e.round, all: line.e.creatures.map((c) => [c.id, c.hp, c.pos]) }; });
 const watch = (page: Page) => page.evaluate(() => { Object.assign(window, { line: window.redline.battle!.line }); });
 
+test('one host trade updates both sets on a friend’s open inspection card and after rejoining', async ({ page: host, browser }) => {
+  const { friend, errors } = await sitDown(host, browser, 'crypt', ['maren', 'pip'], w => {
+    w.tale.pack = [{ id: 'token', source: 'Battle', stamp: 'porter' }, { id: 'badge', source: 'Battle' },
+      { id: 'scratcher', source: 'Battle' }, { id: 'lantern', source: 'Crypt chest', stamp: 'dawn' }];
+    w.tale.equipped = { token: 'you', badge: 'you', scratcher: 'maren', lantern: 'maren' };
+  });
+  try {
+    await Promise.all([host, friend].map(async page => {
+      await pages(page, asked(page));
+      await page.locator('.open-pack').click();
+    }));
+    const pack = friend.locator('.pack');
+    await pack.getByRole('button', { name: 'Inspect Track Lantern' }).click();
+    await expect(pack.locator('.find-match')).toContainText('Complete two sets');
+    await host.getByRole('button', { name: 'Compare Track Lantern' }).click();
+    await host.getByRole('button', { name: 'Trade Lucky Token for Track Lantern' }).click();
+    await expect(pack.locator('.find-match')).toContainText('Set active on Tam Ashby', slow);
+    await expect(pack.locator('.find-match')).not.toContainText('Complete two sets');
+    await pack.getByRole('button', { name: 'Put back', exact: true }).click();
+    await expect(pack.locator('.pack-items > .set-effect')).toContainText('Night Watch active');
+    await expect(pack.locator('[data-find=token]')).toContainText('Equipped · Maren Holt');
+    await expect(pack.getByRole('button', { name: /^Compare / })).toHaveCount(0);
+    await friend.reload();
+    await pages(friend, asked(friend));
+    await friend.locator('.open-pack').click();
+    await pack.getByRole('button', { name: 'Maren Holt' }).click();
+    await expect(pack.locator('.pack-items > .set-effect')).toContainText('Last Chance active');
+    await expect(pack.locator('.pack-profile canvas[data-stamp=porter]')).toBeVisible();
+    await expect(pack.locator('[data-find=lantern]')).toContainText('Equipped · Tam Ashby');
+    expect(errors).toEqual([]);
+  } finally {
+    await friend.context().close();
+  }
+});
+
 test('a friend sees the host move stamped gear while their pack is open and after rejoining', async ({ page: host, browser }) => {
   const { friend, errors } = await sitDown(host, browser, 'crypt', ['maren', 'pip'], w => {
     w.tale.pack = [{ id: 'badge', source: 'Battle' }, { id: 'lantern', source: 'Thornwood chest', stamp: 'dawn' }];

@@ -114,3 +114,41 @@ test('removing a worn item only breaks its pair when no other pieces keep the bo
   expect(lostSet(gear(t, a), 'token')).toBeUndefined();
   expect(lostSet(gear(t, a), 'scratcher')?.name).toBe('Last Chance');
 });
+
+test('a single trade previews two new sets and moves both stamps without changing the save', () => {
+  const t = newTale(a);
+  t.pack = [{ id: 'token', source: 'Battle', stamp: 'porter' }, { id: 'badge', source: 'Battle' },
+    { id: 'deadman', source: 'Battle' }, { id: 'lantern', source: 'Battle', stamp: 'dawn' }];
+  t.equipped = { token: a.id, badge: a.id, deadman: b.id, lantern: b.id };
+  const before = structuredClone(t);
+  const trades = replacements(t, a, 'lantern', b);
+  const swap = trades.find(choice => choice.out.id === 'token')!;
+  expect(swap.trade?.both).toBe(true);
+  expect(trades.find(choice => choice.out.id === 'badge')!.trade?.both).toBe(false);
+  expect(swap.equipped.token).toBeUndefined();
+  const after = { ...t, equipped: swap.trade!.equipped };
+  expect(gear(after, a).sets.map(s => s.name)).toEqual(['Night Watch']);
+  expect(gear(after, b).sets.map(s => s.name)).toEqual(['Last Chance']);
+  expect(gear(after, a).stamps).toEqual({ lantern: 'dawn' });
+  expect(gear(after, b).stamps).toEqual({ token: 'porter' });
+  expect(t).toEqual(before);
+});
+
+test('trades require a real owner who can use the outgoing piece, even with a full pack', () => {
+  const t = newTale(a);
+  t.pack = ['token', 'badge', 'lantern'].map(id => ({ id, source: 'Battle' }));
+  t.equipped = { token: a.id, badge: a.id };
+  expect(replacements(t, a, 'lantern', b).every(x => !x.trade)).toBe(true);
+  t.equipped.lantern = b.id;
+  expect(replacements(t, a, 'lantern', a).every(x => !x.trade)).toBe(true);
+  t.finds[b.id] = ['token'];
+  expect(replacements(t, a, 'lantern', b).map(x => !!x.trade)).toEqual([false, true]);
+});
+
+test('the noncaster giving up a vest can take a badge but never a spell DC upgrade', () => {
+  const mage = PREMADES.find(p => p.cls === 'wizard')!;
+  const t = newTale(a);
+  t.pack = ['transfer', 'badge', 'vest'].map(id => ({ id, source: 'Battle' }));
+  t.equipped = { transfer: mage.id, badge: mage.id, vest: a.id };
+  expect(replacements(t, mage, 'vest', a).map(x => !!x.trade)).toEqual([false, true]);
+});

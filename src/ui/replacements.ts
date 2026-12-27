@@ -42,15 +42,32 @@ export function piece(item: Find) {
 
 export function compare(t: Tale, hero: Build, item: Find, holder: Build | undefined, commit: (wear: Record<string, string>, stowed: string) => void, cancel: () => void) {
   const name = BOONS[item.id]!.name;
-  const choices = replacements(t, hero, item.id);
+  const choices = replacements(t, hero, item.id, holder);
   const back = h('button', { onclick: cancel }, 'Keep current gear');
+  const mode = h('div', { class: 'swap-mode' });
+  const plans = h('div', { 'aria-live': 'polite' });
   const panel = h('section', { class: 'compare', 'aria-label': 'Compare gear' },
-    h('div', { class: 'head' }, h('h3', {}, 'Equip on ', hero.name), back), piece(item),
-    holder && h('div', { class: 'from-holder' }, h('b', {}, holder.name, ' gives up ', name),
-      choices[0] && changes(t, holder, choices[0].equipped)),
-    h('p', {}, 'Choose one item to put back in the pack.'),
-    choices.map(({ out, equipped }) => h('article', { 'data-stow': out.id },
-      piece(out), changes(t, hero, equipped),
-      h('button', { onclick: () => commit(equipped, out.id) }, 'Replace ' + BOONS[out.id]!.name))));
+    h('div', { class: 'head' }, h('h3', {}, 'Equip on ', hero.name), back), piece(item), mode, plans);
+  const stow = h('button', { onclick: () => show(false) }, 'Return to pack');
+  const trade = h('button', { onclick: () => show(true) }, 'Trade with ', holder?.name.split(' ')[0]);
+  if (choices.some(c => c.trade)) mode.append(stow, trade);
+  function show(swap: boolean) {
+    stow.setAttribute('aria-pressed', String(!swap));
+    trade.setAttribute('aria-pressed', String(swap));
+    plans.replaceChildren();
+    if (!swap && holder) plans.append(h('div', { class: 'from-holder' }, h('b', {}, holder.name, ' gives up ', name),
+      choices[0] && changes(t, holder, choices[0].equipped)));
+    plans.append(h('p', {}, swap && holder ? 'Choose what to give ' + holder.name + ' in exchange.' : 'Choose one item to put back in the pack.'));
+    for (const choice of choices) {
+      const { out } = choice;
+      const equipped = swap ? choice.trade?.equipped : choice.equipped;
+      if (!equipped) continue;
+      plans.append(h('article', { 'data-stow': out.id },
+        piece(out), swap && h('b', {}, hero.name), changes(t, hero, equipped),
+        swap && holder && h('div', { class: 'trade-partner' }, h('b', {}, holder.name), changes(t, holder, equipped)),
+        h('button', { onclick: () => commit(equipped, out.id) }, swap ? 'Trade ' + BOONS[out.id]!.name + ' for ' + name : 'Replace ' + BOONS[out.id]!.name)));
+    }
+  }
+  show(choices.some(c => c.trade?.both));
   return { panel, back };
 }

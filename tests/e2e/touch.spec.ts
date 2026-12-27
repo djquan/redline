@@ -10234,6 +10234,48 @@ test('the Warden’s flasks count alongside a First aid stamp moved just before 
     .getObjectByName('worn-vest')?.getObjectByName('ink-aid')?.visible)).toBe(true);
 });
 
+test('trade two stamped finds to complete two sets together, cancel or resume on a fold', async ({ page }) => {
+  await page.setViewportSize({ width: 344, height: 545 });
+  await openStory(page, 'thornwood', tale(['maren'], w => {
+    w.tale.pack = [{ id: 'token', source: 'Battle', stamp: 'porter' }, { id: 'badge', source: 'Battle' },
+      { id: 'scratcher', source: 'Battle' }, { id: 'lantern', source: 'Crypt chest', stamp: 'dawn' }];
+    w.tale.equipped = { token: 'you', badge: 'you', scratcher: 'maren', lantern: 'maren' };
+  }), 7, { largeText: true });
+  const pack = page.locator('.pack');
+  const button = (name: string) => pack.getByRole('button', { name, exact: true });
+  await page.locator('.open-pack').tap();
+  await button('Inspect Track Lantern').tap();
+  const hint = button('View gear for Tam Ashby');
+  await expect(hint).toContainText('Lucky Token');
+  await expect(hint).toContainText('Last Chance');
+  await hint.tap();
+  await button('Compare Track Lantern').tap();
+  const plan = pack.locator('[data-stow=token]');
+  await expect(button('Trade with Maren')).toHaveAttribute('aria-pressed', 'true');
+  await expect(plan).toContainText('Gain Night Watch');
+  await expect(plan).toContainText('Gain Last Chance');
+  await expect(plan).toContainText('HP');
+  await button('Return to pack').tap();
+  await expect(plan).not.toContainText('Last Chance');
+  await button('Trade with Maren').tap();
+  await button('Keep current gear').tap();
+  expect((await saved(page)).tale.equipped).toEqual({ token: 'you', badge: 'you', scratcher: 'maren', lantern: 'maren' });
+  await page.setViewportSize({ width: 610, height: 344 });
+  await button('Compare Track Lantern').tap();
+  expect(await pack.locator('.compare').evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  await button('Trade Lucky Token for Track Lantern').tap();
+  await expect(pack.locator('.pack-status')).toContainText('Maren equipped Lucky Token');
+  await expect(pack.locator('.pack-items > .set-effect')).toContainText('Night Watch active');
+  expect((await saved(page)).tale.equipped).toEqual({ token: 'maren', badge: 'you', scratcher: 'maren', lantern: 'you' });
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await page.locator('.open-pack').tap();
+  await button('Maren Holt').tap();
+  await expect(pack.locator('.pack-items > .set-effect')).toContainText('Last Chance active');
+  await expect(pack.locator('[data-find=token]')).toContainText('Equipped · Maren Holt');
+  await expect(pack.locator('[data-find=lantern]')).toContainText('Equipped · Tam Ashby');
+});
+
 test('compare a transfer into full slots, keep both loadouts or swap once and remember the set', async ({ page }) => {
   await page.setViewportSize({ width: 344, height: 610 });
   await openStory(page, 'thornwood', tale(['maren'], w => {

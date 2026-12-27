@@ -116,7 +116,10 @@ export function pack(w: World, close: () => void, save: (() => void) | null, not
               const { panel, back } = compare(tale, b, find, holder, (wear, stowed) => {
                 tale.equipped = wear;
                 save();
-                status.textContent = `${short} equipped ${item.name}. ${BOONS[stowed]!.name} returned to the pack.`;
+                const other = BOONS[stowed]!.name;
+                const result = holder && wear[stowed] === holder.id
+                  ? `${holder.name.split(' ')[0]} equipped ${other}.` : `${other} returned to the pack.`;
+                status.textContent = `${short} equipped ${item.name}. ${result}`;
                 restore();
               }, restore);
               status.textContent = '';
@@ -193,7 +196,7 @@ export function pack(w: World, close: () => void, save: (() => void) | null, not
       if (sets.length) items.append(...bonuses());
       else if (pieces.length) items.append(h('p', { class: 'note' }, 'Wear two pieces from a set on one hero to earn its bonus. Keepsakes count.'));
       if (!save) items.append(h('p', { class: 'note' }, 'The host assigns party finds.'));
-      else if (assigned >= SLOTS && view === 'All') items.append(h('p', { class: 'note' }, 'Choose Compare to see what changes before you replace a find.'));
+      else if (assigned >= SLOTS && view === 'All') items.append(h('p', { class: 'note' }, 'Choose Compare to replace a find or trade with a friend.'));
       if (pieces.length) items.append(...pieces);
       else if (!fixed.length) items.append(h('p', {}, view === 'Equipped' ? `${short} has no finds equipped. Choose All to see the party’s finds.` : 'Finds go here automatically after a victory or when you open a chest.'));
     }

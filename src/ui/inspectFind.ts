@@ -2,7 +2,7 @@ import { findPortrait } from '../render/portrait';
 import { BOONS } from '../rules/boons';
 import { setOf } from '../rules/sets';
 import { pairings } from '../story/outfit';
-import { gear, lostSet, quality, returnValue, type Find } from '../story/pack';
+import { gear, lostSet, quality, replacements, returnValue, type Find } from '../story/pack';
 import { TRACES } from '../story/receipts';
 import { buildOf, type World } from '../story/world';
 import { SCENES } from '../world/scenes';
@@ -45,20 +45,34 @@ export function inspectFind(w: World, find: Find, done: (showHero?: string) => v
     const outfit = hero && gear(tale, hero);
     const active = hero && outfit?.worn.includes(id) && outfit.sets.includes(set);
     const pairs = pairings(tale, party, id);
+    const trades = hero ? party.flatMap(wearer => {
+      const pair = replacements(tale, wearer, id, hero).find(c => c.trade?.both);
+      return pair ? [{ wearer, out: pair.out }] : [];
+    }) : [];
     const loss = outfit && lostSet(outfit, id);
     const focused = matching.contains(document.activeElement);
     matching.replaceChildren();
     if (active) matching.append(h('p', {}, 'Set active on ' + hero.name));
+    const camp = (key: string) => key !== w.you.id && !w.beside.some(m => m === key) ? ' · In camp' : '';
+    if (trades.length && hero) {
+      matching.append(h('p', {}, 'Complete two sets in one trade'));
+      for (const { wearer, out } of trades) {
+        const receive = wearer.name + camp(wearer.id) + ' · ' + set.name;
+        const give = BOONS[out.id]!.name + ' to ' + hero.name + camp(hero.id) + ' · ' + setOf(out.id)!.name;
+        matching.append(h('button', {
+          'aria-label': 'View gear for ' + wearer.name, 'aria-description': receive + '. ' + give, onclick: () => done(wearer.id),
+        }, h('span', {}, receive, h('small', {}, give)), h('strong', {}, 'View')));
+      }
+    }
     if (pairs.length) {
       if (loss && hero) matching.append(h('p', { class: 'set-loss' }, hero.name, ' loses ', loss.name, ' on transfer.'));
       matching.append(h('p', {}, 'Complete the set with'));
       for (const { hero: wearer, partner } of pairs) {
-        const away = wearer.id !== w.you.id && !w.beside.some(m => m === wearer.id);
         matching.append(h('button', {
           'aria-label': 'View gear for ' + wearer.name, onclick: () => done(wearer.id),
-        }, h('span', {}, wearer.name, away && ' · In camp', h('small', {}, BOONS[partner]!.name)), 'View'));
+        }, h('span', {}, wearer.name, camp(wearer.id), h('small', {}, BOONS[partner]!.name)), h('strong', {}, 'View')));
       }
-    } else if (!active) {
+    } else if (!active && !trades.length) {
       matching.textContent = other.length ? 'Pairs with ' + new Intl.ListFormat('en', { type: 'disjunction' }).format(other.map(key => BOONS[key]!.name)) : 'Wear two different pieces together.';
     }
     if (focused) turn.focus({ preventScroll: true });

@@ -1356,6 +1356,8 @@ canvas[data-stamp] { width: 21px; height: 21px; margin-right: 5px; vertical-alig
   display: flex; align-items: center; justify-content: space-between; width: 100%; gap: 12px;
   text-align: left; padding: 8px 12px; min-height: 44px; margin-top: 6px;
 }
+.find-match button > span { min-width: 0; }
+.find-match button > strong { flex: none; }
 .find-match button small { display: block; font-size: 14px; }
 .find-match .set-loss { color: #ffb296; }
 .find-studio { grid-area: studio; background: radial-gradient(ellipse at 45% 38%, #435469, #212936 54%, #10131e); }
@@ -1401,7 +1403,10 @@ canvas[data-stamp] { width: 21px; height: 21px; margin-right: 5px; vertical-alig
 .field-kit h4:first-of-type { color: #a0e4cf; background: #1a3334; border-color: #79caba; }
 .field-kit h4 small { font-size: 13px; font-weight: 400; color: #c8d2e0; }
 .large-text .kit-piece p, .large-text .field-kit h4 small { font-size: 16px; }
-.pack .compare .head { flex-wrap: wrap; }
+.pack .swap-mode:not(:empty) { display: flex; gap: 6px; margin: 8px 0 12px; }
+.pack .swap-mode button { flex: 1; min-width: 0; padding: 6px; }
+.pack .trade-partner { border-top: 1px solid var(--edge); padding: 8px 0; }
+.pack .compare .head { flex-wrap: wrap; padding-bottom: 8px; }
 .pack .compare button { min-height: 44px; white-space: normal; }
 .pack .compare :is(h3, p) { margin: 3px 0; }
 .pack .compare article { margin: 10px 0; padding: 0 12px 12px; background: #262a37; border: 1px solid var(--edge); border-radius: 6px; }
