@@ -1,4 +1,7 @@
 import type { Encounter, GameEvent } from '../rules/encounter';
+import { has } from '../rules/creature';
+import { type Aid, rememberAid } from '../story/aid';
+import { MATES } from '../story/companions';
 import type { Look } from '../rules/look';
 
 /** What one hero has done to the other side, and for their own. */
@@ -12,6 +15,7 @@ export class FightReport {
   readonly attackers = new Map<string, Look>();
   lost = 0;
   healed = 0;
+  aid?: Aid;
   dealt = 0;
   leader = 0;
   strikes = 0;
@@ -22,7 +26,15 @@ export class FightReport {
       this.strikes++;
       if (ev.degree >= 2) this.hits++;
     }
-    if (ev.t === 'healed' && e.get(ev.id).side === 'party') this.healed += ev.amount;
+    if (ev.t === 'healed' && ev.amount > 0 && e.get(ev.id).side === 'party') {
+      this.healed += ev.amount;
+      const healer = MATES.find(m => m === ev.source), patient = MATES.find(m => m === ev.id);
+      if (healer && patient && healer !== patient && e.get(healer).side === 'party') {
+        const target = e.get(patient);
+        const method = ev.remedy ?? (has(e.get(healer), 'patchwork') ? 'quilt' : has(target, 'house-call') ? 'house-call' : 'healing');
+        this.aid = rememberAid(this.aid, { healer, patient, method, raised: target.hp === ev.amount });
+      }
+    }
     if (ev.t !== 'hurt' || !ev.dealt) return;
     const source = ev.source ? e.get(ev.source) : undefined;
     if (e.get(ev.id).side === 'party') {

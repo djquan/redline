@@ -4,6 +4,7 @@ import { invitation, studio } from './radio';
 import { BOONS } from '../rules/boons';
 import type { Hotspot } from '../game/explore';
 import type { Chapter, Director } from './director';
+import { twoKnots } from './knots';
 import { recipeFor } from './recipes';
 import { availableRecipes, COOKS, FIRE, setSupper, supper, supperLabel } from './supper';
 import { KEEPSAKES, morningFind, UNWRAP } from './gifts';
@@ -156,6 +157,7 @@ async function camp(d: Director, w: World, night: 0 | 1 | 2, title: string, late
   await partings(d, w, leaving);
   if (leaving.length && !paid) await d.look({ x: 9.5, y: 7.5 }, 0.83);
   await shadow(d, w, night, paid);
+  await twoKnots(d, w);
   if (night === 1 && w.sparks.includes('pip') && w.sparks.includes('ilyrene')) { await d.say(as('pip'), 'Can I ask you something? Did you get told you were funny, too?'); await d.say(as('ilyrene'), 'I was told I was right. At some length. I see. This is a survey.'); }
   const talked = new Set<string>();
   const knewOnArrival = w.has('bridge-forgiven');

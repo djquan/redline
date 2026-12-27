@@ -48,6 +48,8 @@ export interface HeldShield { id: string; name: string; ac: number; hardness: nu
 
 /** What somebody in the party is to the others. */
 export interface Ties {
+  /** The companion who tied a matching knot and watches this healer. */
+  guardedBy?: string;
   /** The hero knows this companion’s signature while the companion waits behind. */
   teacher?: string;
   /** The other cook. Make Room is shared between these two for the whole fight. */

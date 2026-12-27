@@ -135,8 +135,9 @@ export class App {
       const r = this.dialogue.root.getBoundingClientRect(), side = r.left > innerWidth / 3;
       const bar = this.exit.getBoundingClientRect();
       const top = r.width && bar.left < (side ? r.left : innerWidth) / 2 + 110 ? bar.bottom : 0;
-      this.stage.setInsets({ top, left: 0, right: r.width && side ? innerWidth - r.left : 0, bottom: r.width && !side ? innerHeight - r.top : 0 });
+      this.stage.setInsets({ top, controls: r.width && bar.left < (side ? r.left : innerWidth) ? bar.bottom : 0, left: 0, right: r.width && side ? innerWidth - r.left : 0, bottom: r.width && !side ? innerHeight - r.top : 0 });
     });
+    layout.observe(host);
     layout.observe(this.dialogue.root);
     layout.observe(this.exit);
     ui.append(this.hud.root, this.exit, this.company, this.dialogue.root, this.screen, this.veil, h('div', { class: 'over' }, jot(() => this.note())));
@@ -416,6 +417,7 @@ export class App {
       const { id } = build;
       const { worn, stamps } = assigned.includes(id) ? gear(w.tale, w.grown(build)) : { worn: [], stamps: undefined };
       const finds = [...(w.tale.finds[id] ?? []), ...worn];
+      if (w.has('two-knots') && (w.tale.aid?.patient === id || w.tale.aid?.healer === id)) finds.push('knots');
       const showing = this.onDisplay.get(id);
       this.stage.dress(id, showing ? finds.filter(find => find !== showing) : finds, stamps);
     }
@@ -426,10 +428,10 @@ export class App {
     const w = this.world!, love = w.sweetheart, you = w.you.id;
     return w.party().map(build => {
       const sworn = love && w.along(love) ? (build.id === you ? love : build.id === love ? you : null) : null;
-      const bond = w.tie(build.id), cookWith = w.cookWith(build.id), { fixed, worn, stamps } = gear(w.tale, build);
+      const bond = w.tie(build.id), guardedBy = w.guardedBy(build.id), cookWith = w.cookWith(build.id), { fixed, worn, stamps } = gear(w.tale, build);
       return {
         build, state: {}, boons: [...fixed, ...worn], ...(Object.keys(stamps).length && { stamps }),
-        ...(sworn && { sworn }), ...(bond && { bond }), ...(cookWith && { cookWith }), ...(build.id === you && w.teacher && { teacher: w.teacher }),
+        ...(guardedBy && { guardedBy }), ...(sworn && { sworn }), ...(bond && { bond }), ...(cookWith && { cookWith }), ...(build.id === you && w.teacher && { teacher: w.teacher }),
       };
     });
   }
@@ -1189,11 +1191,11 @@ export class App {
             this.crew().map(r => ({ ...r, state: this.earned(rider(r)) })), twist, storyKey);
           if (left() || !winner) throw new Left();
           if (winner === 'party') {
-            const { e, plan } = this.fought!, dead = e.creatures.filter((c) => !isHero(c) && c.hp <= 0), named = (c: Creature) => { const x = plan.foes[Number(c.id.slice(4))]!; return x.name ?? x.build?.name; };
+            const { e, plan, report: { aid } } = this.fought!, dead = e.creatures.filter((c) => !isHero(c) && c.hp <= 0), named = (c: Creature) => { const x = plan.foes[Number(c.id.slice(4))]!; return x.name ?? x.build?.name; };
             await this.recover(); exit();
             const defeated = dead.filter(c => c.side === 'foe').length;
             const loot = defeat === 'let-go' ? null : spoils(new SeededRng(plan.seed ^ 0x71c4), this.world!.tale, this.world!.party(), defeated, save.chapter === 'thornwood' || save.chapter === 'crypt');
-            return { falls, defeated, ...(loot && { loot: { ...loot, scene: plan.scene } }), fallen: dead.flatMap((c) => named(c) ?? []), living: dead.filter((c) => c.traits.includes('humanoid') && !isUndead(c)).length };
+            return { falls, defeated, ...(aid && { aid }), ...(loot && { loot: { ...loot, scene: plan.scene } }), fallen: dead.flatMap((c) => named(c) ?? []), living: dead.filter((c) => c.traits.includes('humanoid') && !isUndead(c)).length };
           }
           falls++;
           const again = defeat === 'let-go'

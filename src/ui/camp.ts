@@ -43,6 +43,14 @@ function cookPair(w: World, chosen: Set<Mate>) {
     : `Bring ${names} together to use Make Room.`);
 }
 
+function guardPair(w: World, chosen: Set<Mate>) {
+  const a = w.tale.aid;
+  if (!a || !w.has('two-knots') || !w.ours(a.patient) || !w.ours(a.healer)) return;
+  return h('p', { class: 'guard-pair', role: 'status' }, chosen.has(a.patient) && chosen.has(a.healer)
+    ? `Two Knots · ${firstName(a.patient)} can shield ${firstName(a.healer)} within 10 feet.`
+    : `Bring ${namesOf([a.healer, a.patient])} together for Two Knots.`);
+}
+
 /** Who comes along and who waits. */
 export function muster(w: World, done: (choice: Muster) => void): HTMLElement {
   const root = h('div', { class: 'modal bench', role: 'dialog', 'aria-label': 'Who’s coming with you?' });
@@ -50,6 +58,7 @@ export function muster(w: World, done: (choice: Muster) => void): HTMLElement {
   let teacher = w.teacher;
   const draw = () => {
     const pair = cookPair(w, chosen);
+    const guard = guardPair(w, chosen);
     const waiting = w.mates.filter(m => !chosen.has(m) && w.trusts(m));
     const lastCall = w.tale.level === TOP_LEVEL && w.ours('fizzwick') && w.has('song') && !w.full;
     const lessons = waiting.length > 0 && h('section', { class: 'lessons', 'aria-label': 'Learn from a friend' },
@@ -66,8 +75,8 @@ export function muster(w: World, done: (choice: Muster) => void): HTMLElement {
       }));
     redraw(root, 'data-slot', h('div', { class: 'panel' },
       h('h2', {}, 'Who’s coming with you?'),
-      h('p', {}, pair ? `Choose up to ${ALONG}. Tap again to leave someone at camp.` : w.mates.length ? `Choose up to ${ALONG}. Tap again to leave a friend at camp. Someone who trusts you can teach you a move.` : 'There’s nobody left to ask.'),
-      pair,
+      h('p', {}, pair || guard ? `Choose up to ${ALONG}. Tap again to leave someone at camp.` : w.mates.length ? `Choose up to ${ALONG}. Tap again to leave a friend at camp. Someone who trusts you can teach you a move.` : 'There’s nobody left to ask.'),
+      pair, guard,
       h('div', { class: 'bench-row' }, w.mates.map(m => h('div', { class: 'benched' },
         h('button', {
           'data-mate': m, 'data-slot': m, 'aria-pressed': chosen.has(m), disabled: !chosen.has(m) && chosen.size >= ALONG,
@@ -155,7 +164,7 @@ export function reckoning(w: World, back: () => void, recent: Recap, note: HTMLB
     known.length > 0 && h('section', { class: 'journal-group' }, h('h3', {}, 'Companions'),
       h('div', { class: 'bench-row' }, known.map(m => h('div', { class: 'benched' },
         h('div', { class: 'mate', 'data-mate': m }, ...card(w, m, w.ours(m) ? w.along(m) ? 'With you' : 'At camp' : undefined))))),
-      cookPair(w, new Set(w.beside)),
+      cookPair(w, new Set(w.beside)), guardPair(w, new Set(w.beside)),
       w.teacher && h('p', { class: 'learned' }, `${firstName(w.teacher)} taught you ${SIGNATURES[w.teacher]!.name}. Under Attack while they stay at camp.`)),
     group('Signature moves', signed), group('Training', learned), group('Personal gear', kept),
     tale.deeds.length > 0 && h('section', { class: 'journal-group' }, h('h3', {}, 'Along the way'),

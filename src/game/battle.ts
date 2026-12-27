@@ -146,7 +146,10 @@ export class Battle {
       this.remark(ev, false);
     }, keep, ahead);
     this.tallies.clear();
-    for (const { build, boons, stamps } of line.plan.party) stage.dress(build.id, boons ?? [], stamps);
+    for (const { build, boons = [], guardedBy, stamps } of line.plan.party) {
+      const knots = guardedBy || line.plan.party.some(p => p.guardedBy === build.id);
+      stage.dress(build.id, knots ? [...boons, 'knots'] : boons, stamps);
+    }
     const here = new Set(this.e.creatures.map((c) => c.id));
     const { pitch } = this.e;
     for (const id of [...stage.units.keys()]) if (!here.has(id) && id !== BUSKER.id) stage.removeUnit(id);

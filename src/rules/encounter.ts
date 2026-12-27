@@ -30,7 +30,7 @@ export type GameEvent =
   | { t: 'dodge'; id: string; splash?: boolean }
   | { t: 'block'; id: string; target: string; amount: number; source?: string; magic?: true }
   | { t: 'hurt'; source?: string; cause?: Cause; id: string; amount: number; /** Without the part that landed on somebody with nothing left to lose. */ dealt: number; type: DamageType; crit: boolean }
-  | { t: 'healed'; source?: string; id: string; amount: number }
+  | { t: 'healed'; remedy?: 'tiffin' | 'mail-tube'; source?: string; id: string; amount: number }
   | { t: 'cast'; id: string; spell: string; targets: string[]; cells: Pt[]; point?: Pt }
   | { t: 'float'; id: string; text: string; tone: Tone }
   | { t: 'down'; source?: string; id: string }
@@ -451,6 +451,16 @@ export class Encounter {
       yield this.log(`Frank’s Spare Coil absorbs ${blocked} damage for ${target.name}.`, 'good');
       yield this.float(target, `Coil −${blocked}`, 'good');
     }
+    if (target.guardedBy && target.hp > 0 && total > 0 && (target.hp - total) * 2 <= target.maxHp && !target.used.has('two-knots')) {
+      const friend = this.allies(target).find(c => c.id === target.guardedBy);
+      if (friend && canAct(friend) && this.gap(friend, target) <= 10 && this.sees(friend, target)) {
+        const blocked = Math.min(4, total);
+        target.used.add('two-knots');
+        total -= blocked;
+        yield this.log(`${friend.name} shields ${target.name} with Two Knots, stopping ${blocked} damage.`, 'good');
+        yield this.float(target, `Two Knots −${blocked}`, 'good');
+      }
+    }
     if (has(target, 'single-fare') && !target.used.has('single-fare') && target.hp > 0 && total >= target.hp) {
       total = target.hp - 1;
       yield this.log(`${target.name} holds on at 1 HP. A single fare guarantees a first turn.`, 'good');
@@ -540,7 +550,7 @@ export class Encounter {
     this.checkOver();
   }
 
-  *heal(target: Creature, amount: number, label = '', source?: Creature): Flow {
+  *heal(target: Creature, amount: number, label = '', source?: Creature, remedy?: 'tiffin' | 'mail-tube'): Flow {
     if (target.dead) return;
     const before = target.hp;
     if (amount > 0 && before < target.maxHp && has(target, 'house-call')) {
@@ -553,7 +563,7 @@ export class Encounter {
       label = [label, 'Second Helping +4'].filter(Boolean).join(' · ');
     }
     target.hp = Math.min(target.maxHp, target.hp + amount);
-    yield { event: { t: 'healed', source: source?.id, id: target.id, amount: target.hp - before } };
+    yield { event: { t: 'healed', ...(remedy && { remedy }), source: source?.id, id: target.id, amount: target.hp - before } };
     if (target.hp > before) yield this.log(`${target.name} regains ${target.hp - before} HP`, 'good', label);
     if (target.hp > before && source && source.side === target.side && has(source, 'patchwork')) {
       this.apply(target, { id: 'patchwork', name: 'Patchwork Quilt', source: source.id, good: true,

@@ -2,7 +2,7 @@ import { requestedStop } from './request-stop';
 import { RHYME } from '../world/ferry';
 import { CHANGE, RECEIPTS } from './receipts';
 import { TOLL_NOTICE } from './toll';
-import { namesOf } from './companions';
+import { firstName, namesOf } from './companions';
 import { recipeFor } from './recipes';
 import { type Stamp, type Stamps, STAMPS, isStamp, validStamps } from '../rules/stamps';
 import { activeSets } from '../rules/sets';
@@ -42,6 +42,13 @@ export function storyItems(tale: Tale) {
   if (has('chocolate-coin')) items.push({
     icon: 'token', name: 'Chocolate coin', text: 'A little tooth mark in the gold foil. On a scrap of school paper, “' + CHANGE + '”',
   });
+  if (tale.aid && has('two-knots')) {
+    const { healer, patient } = tale.aid;
+    const together = [healer, patient].every(m => ['camp', 'along'].includes(tale.bonds[m].standing));
+    items.push({ icon: 'knots', name: 'Two Knots', text: together
+      ? `Once a fight, if a hit would leave ${firstName(healer)} at half HP or less, ${firstName(patient)} prevents up to 4 damage. Stay within 10 feet and in sight. No reaction needed.`
+      : `Two lengths of red thread. ${namesOf([healer, patient])} tied each other’s knots.` });
+  }
   const recipe = recipeFor(tale);
   if (recipe) {
     const note = has('supper-lesson') ? recipe.lesson : 'Leave space for improvements. Check the fire at your next camp.';

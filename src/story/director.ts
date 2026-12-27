@@ -1,3 +1,4 @@
+import type { Aid } from './aid';
 import type { Recipe } from './recipes';
 import type { Stamp } from '../rules/stamps';
 import type { CampDetail } from '../world/camp';
@@ -17,11 +18,12 @@ import type { Mate, World } from './world';
 
 export type StoryCue = 'two-rings' | 'ringback' | 'service' | 'bell' | 'knock' | 'watch' | 'doors' | 'answer';
 export interface CampShot { companion: Mate; moment: 'ask' | 'stay' | 'friends' | 'part' }
+export interface KnotsShot { knots: [Mate, Mate]; moment: 'thread' | 'offer' | 'reply' | 'bound' }
 export interface CookingShot { cooks: Recipe['cooks']; speaking: Mate }
 export interface SupperShot { meal: Recipe['id'] | undefined; moment: 'gate' | 'steam' | 'stay' }
 export interface LampShot { lamp: true; stamp?: Stamp }
 export interface ReceiptShot { receipt: string; silver: number; note: string; stamp?: Stamp }
-export type ActingShot = 'local-board' | { wave: string } | { atKettle: Recipe['id'] } | CampShot | CookingShot | SupperShot | 'watch-floor' | 'clean-boots' | 'tracker' | 'dent' | 'salute' | 'chair'
+export type ActingShot = 'local-board' | { wave: string } | { atKettle: Recipe['id'] } | KnotsShot | CampShot | CookingShot | SupperShot | 'watch-floor' | 'clean-boots' | 'tracker' | 'dent' | 'salute' | 'chair'
   | 'dry-bank' | 'spotted-fish' | 'room-for-two' | 'bank-supper' | 'bench-supper'
   | 'aldis' | 'under-gate' | 'find-wren' | 'hess' | 'bran' | 'take-stock' | 'last-touch'
   | 'still-up' | 'shout' | 'the-order' | 'shout-lass' | 'drop-it'
@@ -64,7 +66,7 @@ export interface Choice { id: string; text: string; gearHint?: () => string; sta
 /** `passed` is set only when the choice called for a roll. */
 export interface Chosen { id: string; passed?: boolean; by?: Creature }
 /** How a won fight went. `falls` counts the times the party lost first, `fallen` names everyone with a name who died, on either side, and `living` counts everyone who died and was alive to begin with, not counting beasts. */
-export interface Fought { loot?: Spoils; falls: number; fallen: string[]; living: number; /** Hostiles reduced to zero HP. Absent in older journals. */ defeated?: number; /** Accepted defeat and let the other side leave. */ yielded?: true }
+export interface Fought { aid?: Aid; loot?: Spoils; falls: number; fallen: string[]; living: number; /** Hostiles reduced to zero HP. Absent in older journals. */ defeated?: number; /** Accepted defeat and let the other side leave. */ yielded?: true }
 
 /** Somebody who is only standing there. */
 export interface Bystander {

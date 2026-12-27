@@ -1,0 +1,126 @@
+import { expect, test } from 'vitest';
+import { FightReport } from '../../src/game/tally';
+import { fresh, parse, playable, validEntry } from '../../src/game/saved';
+import { type FightPlan, Timeline } from '../../src/game/timeline';
+import { World, buildOf, newTale } from '../../src/story/world';
+import { storyItems } from '../../src/story/pack';
+import { act, arena, drive, foe, hero } from './harness';
+
+const start = () => {
+  const w = new World(newTale({ ...buildOf('grukka'), id: 'you' }));
+  w.join('maren'); w.join('brannoch'); w.join('pip');
+  return w;
+};
+const victory = { k: 'fight' as const, falls: 0, defeated: 0, fallen: [], living: 0 };
+const aid = { healer: 'pip', patient: 'maren', method: 'mail-tube', raised: true } as const;
+
+test('a real rescue outranks ordinary care and survives a bloodless win, new gear and a save', () => {
+  const pip = hero('pip'), maren = hero('maren'), smith = hero('brannoch'), wolf = foe('wolf');
+  const e = arena([[pip, 1, 4], [maren, 4, 4], [smith, 4, 3], [wolf, 4, 5]]);
+  const report = new FightReport();
+  pip.feats.add('send-medicine');
+  for (const ev of drive(e.heal(maren, 3, '', smith)).events) report.record(e, ev);
+  expect(report.aid).toBeUndefined();
+  maren.hp--;
+  for (const ev of drive(e.heal(maren, 3, '', maren)).events) report.record(e, ev);
+  expect(report.aid).toBeUndefined();
+  maren.hp--;
+  for (const ev of drive(e.heal(maren, 3, '', smith)).events) report.record(e, ev);
+  expect(report.aid).toEqual({ healer: 'brannoch', patient: 'maren', method: 'healing', raised: false });
+  drive(e.harm(maren, [{ type: 'piercing', amount: maren.hp }], wolf));
+  expect(maren.dying).toBe(1);
+  for (const ev of act(e, pip, 'send-medicine', { creatures: ['maren'] }).events) report.record(e, ev);
+  expect(report.aid).toEqual(aid);
+  expect(maren.hp).toBe(6);
+  const w = start();
+  w.afterFight({ ...victory, aid: report.aid });
+  expect(w.tale.aid).toEqual(aid);
+  expect(w.tale.silver).toBe(0);
+  expect(w.guardedBy('maren')).toBeUndefined();
+  w.flag('two-knots');
+  const restored = parse(JSON.stringify({ ...fresh(), chapter: 'siding', tale: w.tale, trail: { tale: w.tale, entries: [{ ...victory, aid }], luck: [] } }));
+  const later = new World(restored.tale!);
+  expect(restored.trail.entries[0]).toMatchObject({ aid });
+  expect(later.guardedBy('pip')).toBe('maren');
+  expect(later.guardedBy('maren')).toBeUndefined();
+  expect(storyItems(later.tale).find(i => i.icon === 'knots')?.text).toContain('Pip');
+  later.muster(['pip']);
+  expect(later.guardedBy('pip')).toBeUndefined();
+});
+
+test('old journals have no invented rescue and invalid healers never become partners', () => {
+  expect(validEntry(victory)).toBe(true);
+  expect(validEntry({ ...victory, aid })).toBe(true);
+  expect(validEntry({ ...victory, aid: { ...aid, patient: 'pip' } })).toBe(false);
+  expect(validEntry({ ...victory, aid, falls: 1, yielded: true })).toBe(false);
+  for (const bad of [null, { ...aid, method: 'other' }, { ...aid, healer: 'you' }, { ...aid, raised: 1 }]) {
+    expect(validEntry(JSON.parse(JSON.stringify({ ...victory, aid: bad })))).toBe(false);
+  }
+});
+
+test('Two Knots catches a dangerous hit once, only with a conscious partner within ten feet', () => {
+  const pip = hero('pip'), maren = hero('maren'), wolf = foe('wolf');
+  maren.guardedBy = pip.id;
+  const e = arena([[maren, 4, 4], [pip, 2, 4], [wolf, 4, 5]]);
+  const hit = (amount: number) => drive(e.harm(maren, [{ type: 'piercing', amount }], wolf));
+  expect(hit(2).result).toBe(2);
+  maren.hp = 9; pip.pos.x = 1;
+  expect(hit(1).result).toBe(1);
+  pip.pos.x = 2; pip.hp = 0;
+  expect(hit(1).result).toBe(1);
+  pip.hp = 5;
+  const stopped = hit(8);
+  expect(stopped.result).toBe(4);
+  expect(stopped.events).toContainEqual(expect.objectContaining({ t: 'log', text: expect.stringContaining('Pip') }));
+  expect(maren.hp).toBe(3);
+  expect(hit(4).result).toBe(4);
+  expect(maren.hp).toBe(0);
+});
+
+test('rewinding a real dose erases the memory, replaying it restores the same pair and die position', () => {
+  const plan: FightPlan = { scene: 'crypt', time: 'night', seed: 8,
+    party: [
+      { build: buildOf('pip'), at: { x: 6, y: 7 }, boons: ['mail-tube'], guardedBy: 'maren' },
+      { build: buildOf('maren'), at: { x: 6, y: 8 }, state: { hp: 6 } },
+    ], foes: [{ id: 'wolf', at: { x: 11, y: 7 } }] };
+  const line = new Timeline(plan);
+  const advance = () => { while ('event' in line.step) line.proceed(); };
+  advance();
+  for (let i = 0; i < 12 && 'ask' in line.step; i++) {
+    const a = line.step.ask;
+    if (a.id === 'pip' && a.kind === 'turn') break;
+    line.answer(a.kind === 'turn' ? { action: 'end' } : false);
+    advance();
+  }
+  const dose = { action: 'send-medicine', target: { creatures: ['maren'] } };
+  expect(line.canAnswer(dose)).toBe(true);
+  line.answer(dose);
+  advance();
+  const save = structuredClone(line.save());
+  expect(playable(save)).toBe(true);
+  expect(line.report.aid).toEqual(aid);
+  line.replay(undefined, line.answers.length - 1, true);
+  expect(line.report.aid).toBeUndefined();
+  const replay = Timeline.resume(save);
+  expect(replay.report.aid).toEqual(aid);
+  expect(replay.e.get('pip').guardedBy).toBe('maren');
+  expect(replay.save()).toEqual(save);
+  save.plan.party[0]!.guardedBy = 'pip';
+  expect(playable(save)).toBe(false);
+  save.plan.party[0]!.guardedBy = 'brannoch';
+  expect(playable(save)).toBe(false);
+});
+
+test.each([
+  ['patchwork', 'quilt'], ['house-call', 'house-call'], ['share-supper', 'tiffin'],
+])('records %s only when it helped a companion', (feat, method) => {
+  const pip = hero('pip'), maren = hero('maren');
+  const e = arena([[pip, 3, 4], [maren, 4, 4]]);
+  const report = new FightReport();
+  (feat === 'house-call' ? maren : pip).feats.add(feat);
+  maren.hp -= 7;
+  const help = feat === 'share-supper' ? act(e, pip, feat, { creatures: [maren.id] }) : drive(e.heal(maren, 2, '', pip));
+  for (const ev of help.events) report.record(e, ev);
+  expect(report.aid).toEqual({ ...aid, method, raised: false });
+  expect(report.healed).toBe(feat === 'house-call' ? 4 : feat === 'patchwork' ? 2 : 7);
+});

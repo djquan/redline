@@ -7801,6 +7801,143 @@ test('all five departures clear the story controls while choosing on a short or 
   await expect.poll(ready).toBe(true);
 });
 
+test('Pip sends medicine during the Conductor fight and Maren remembers at the Siding', async ({ page }) => {
+  test.setTimeout(150_000);
+  await page.setViewportSize({ width: 704, height: 850 });
+  await openStory(page, 'crypt', tale(['maren', 'pip'], w => { w.tale.finds.pip = ['mail-tube']; }), 7,
+    { challenge: 'easy', lessons: false, reduceMotion: true });
+  await reach(page, '[data-choice=fight]');
+  await reach(page, '.dialogue:has-text("Mind the lamp oil") .next');
+  // Let the guards close in. Maren takes two hits before Pip gets a second turn.
+  for (let i = 0; i < 3; i++) {
+    await page.locator('.end:visible').tap();
+    await page.waitForFunction(n => (window.redline.battle?.line.answers.length ?? 0) > n, i);
+  }
+  await page.getByRole('tab', { name: 'Gear' }).tap();
+  await page.locator('[data-action=send-medicine]').tap();
+  const p = await page.evaluate(async () => {
+    const { battle, stage } = window.redline, pos = battle!.e.get('maren').pos;
+    stage.look(pos, true);
+    await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+    return stage.screenOf(pos);
+  });
+  await page.touchscreen.tap(p.x, p.y);
+  await page.locator('.tip button', { hasText: 'Send Medicine' }).tap();
+  await expect.poll(() => page.evaluate(() => window.redline.battle?.line.report.aid?.method)).toBe('mail-tube');
+  await playFight(page);
+  await expect.poll(async () => (await saved(page)).trail.entries.find(e => e.k === 'fight')).toMatchObject({
+    aid: { patient: 'maren', healer: 'pip', method: 'mail-tube', raised: false },
+  });
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await reach(page, '.marker:has-text("Through the doors")');
+  await reach(page, '.dialogue:has-text("blue tube") .next');
+  await expect(page.locator('.dialogue')).toContainText('At the bridge');
+  await reach(page, '.dialogue:has-text("pockets") .next');
+  await expect(page.locator('.dialogue')).toContainText('Two Knots');
+  expect((await worn(page)).filter(id => id.includes('/knots/'))).toHaveLength(2);
+});
+
+test('the two promises at the Siding follow different companions when choosing the party', async ({ page }) => {
+  await page.setViewportSize({ width: 344, height: 545 });
+  await openStory(page, 'local', tale(['maren', 'brannoch', 'pip', 'grukka'], w => {
+    w.afterFight({ falls: 0, fallen: [], living: 0, defeated: 0, aid: { healer: 'pip', patient: 'maren', method: 'healing', raised: false } });
+    w.flag('two-knots');
+    w.flag('cooked-dumplings');
+  }), 7, { largeText: true, reduceMotion: true });
+  await reach(page, '[data-choice=skip]');
+  await reach(page, '[data-choice=later]');
+  await reach(page, '.bench [data-mate=pip]');
+  const guard = page.locator('.bench .guard-pair');
+  await expect(guard).toContainText('Bring Pip and Maren');
+  await expect(page.locator('.bench .cook-pair')).toContainText('Make Room under Move');
+  await page.setViewportSize({ width: 751, height: 390 });
+  await page.locator('.bench [data-mate=brannoch]').tap();
+  await page.locator('.bench [data-mate=pip]').tap();
+  await expect(guard).toContainText('Maren can shield Pip');
+  await expect(page.locator('.bench .cook-pair')).toContainText('Bring Maren and Brannoch');
+  await page.getByRole('button', { name: 'Go with 2' }).tap();
+  await page.getByRole('button', { name: 'The story so far' }).tap();
+  await expect(page.locator('.story-so-far .guard-pair')).toContainText('Maren can shield Pip');
+  await page.getByRole('button', { name: 'Close' }).tap();
+  await expect(page.locator('.dialogue')).toContainText('running express');
+});
+
+test('both thread partners and their names clear the story controls on an open fold', async ({ page }) => {
+  await page.setViewportSize({ width: 933, height: 610 });
+  await openStory(page, 'siding-2', tale(['ilyrene', 'fizzwick'], w => {
+    w.afterFight({ falls: 0, fallen: [], living: 0, defeated: 0, aid: { healer: 'ilyrene', patient: 'fizzwick', method: 'quilt', raised: false } });
+  }), 7, { largeText: true, reduceMotion: true });
+  await page.locator('.dialogue:visible .next').tap();
+  await expect(page.locator('.dialogue')).toContainText('quilt');
+  await expect.poll(() => page.evaluate(() => {
+    const { stage } = window.redline;
+    const hat = stage.units.get('ilyrene')?.actor.root.getObjectByName('scholar_Hat');
+    if (!hat) return false;
+    const tip = stage.project(hat.localToWorld(hat.position.clone().set(-0.493, 1.94, -0.057)));
+    return tip.y > document.querySelector('.exit')!.getBoundingClientRect().bottom;
+  })).toBe(true);
+  await reach(page, '.dialogue:has-text("my part") .next');
+  await expect(page.locator('.speaker-name')).toHaveText('Ilyrene Vash');
+  const clear = () => page.evaluate(() => {
+    const label = document.querySelector('.speaker-name')!.getBoundingClientRect();
+    const bar = document.querySelector('.exit')!.getBoundingClientRect();
+    return label.right < bar.left || label.top > bar.bottom;
+  });
+  await expect.poll(clear).toBe(true);
+  await page.setViewportSize({ width: 980, height: 585 });
+  await expect.poll(clear).toBe(true);
+});
+
+for (const [width, height, method] of [[344, 545, 'mail-tube'], [751, 390, 'quilt']] as const) {
+  test(`two knots on the right wrists after healing with the ${method} at ${width}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await openStory(page, 'siding-2', tale(['maren', 'pip', 'brannoch'], w => {
+      w.afterFight({ falls: 0, fallen: [], living: 0, defeated: 0, aid: { healer: 'pip', patient: 'maren', method, raised: true } });
+    }), 5, { largeText: true, reduceMotion: width === 751 });
+    const talk = page.locator('.dialogue:visible'), next = talk.locator('.next');
+    await next.tap();
+    await expect(talk).toContainText(method === 'mail-tube' ? 'blue tube' : 'quilt');
+    const together = () => page.evaluate(() => {
+      const { stage } = window.redline;
+      return ['pip', 'maren'].every(id => {
+        const root = stage.units.get(id)?.actor.root;
+        if (!root?.visible) return false;
+        const head = stage.project(root.getObjectByName('head')!.getWorldPosition(root.position.clone()));
+        return document.elementFromPoint(head.x, head.y) === stage.renderer.domElement;
+      });
+    });
+    await expect.poll(together).toBe(true);
+    const thread = () => page.evaluate(() => !!window.redline.stage.world.getObjectByName('between-wrists'));
+    expect(await thread()).toBe(true);
+    expect((await worn(page)).some(id => id.includes('/knots/'))).toBe(false);
+    await next.tap();
+    await expect(talk).toContainText('At the bridge');
+    await expect.poll(together).toBe(true);
+    await next.tap();
+    await expect(talk).toContainText('pockets');
+    expect(await thread()).toBe(false);
+    const knots = async () => (await worn(page)).filter(id => id.includes('/knots/')).sort();
+    await expect.poll(knots).toEqual(['maren/knots/lowerarmr', 'pip/knots/lowerarmr']);
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+    await expect(talk).toContainText('pockets');
+    await expect.poll(together).toBe(true);
+    await expect.poll(knots).toEqual(['maren/knots/lowerarmr', 'pip/knots/lowerarmr']);
+    await next.tap();
+    await expect(talk).toContainText('Two Knots');
+    await page.locator('.open-pack').tap();
+    const token = page.locator('.story-items [data-icon=knots]');
+    await expect(token).toContainText('Maren prevents up to 4 damage');
+    await token.scrollIntoViewIfNeeded();
+    await expect(token).toBeInViewport();
+    await page.locator('.pack [data-back]').tap();
+    await next.tap();
+    await expect(page.locator('.marker', { hasText: 'Lie down' })).toBeVisible();
+    await expect.poll(knots).toHaveLength(2);
+  });
+}
+
 for (const [source, width, height] of [['punch', 344, 545], ['receipt', 751, 390]] as const) {
   test(`request one extra local stop with the ${source} and keep the ticket at ${width}`, async ({ page }) => {
     test.setTimeout(100_000);

@@ -17,7 +17,7 @@ import { atWindow, emberhands, okafors, reeds } from './reunion';
 import { atSupper, cooking, missedDinner, supperForTwo } from './helping';
 import { coldPocket } from './one-way';
 import { lastEvening } from './last-evening';
-import { atTheFire, shieldWork } from './camp-acting';
+import { atTheFire, shieldWork, tieKnots } from './camp-acting';
 import { kettleShot } from './kettle-acting';
 import { lastCar } from './last-car';
 import { bellAnswer, thornwoodShot } from './thornwood-acting';
@@ -261,6 +261,7 @@ function waveBack(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, id: s
 export function performanceFor(shot: ActingShot, at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, hero: string, set: THREE.Object3D): Performance | undefined {
   const player = cast.get(hero), elf = cast.get('ilyrene')?.actor, dean = cast.get('foe-0')?.actor;
   if (typeof shot === 'object') {
+    if ('knots' in shot) return tieKnots(shot, at, cast, set);
     if ('wave' in shot) return waveBack(at, cast, shot.wave);
     if ('atKettle' in shot) return supperForTwo(shot.atKettle, at, cast, set);
     if ('cooks' in shot) return cooking(shot, at, cast);

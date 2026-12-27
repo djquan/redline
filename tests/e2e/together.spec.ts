@@ -270,6 +270,23 @@ test('sitting at somebody’s table leaves your own story where it was', async (
   await expect(host.locator('.company')).toContainText('stepped away', slow);
 });
 
+test('a guest sees both red knots after rejoining at the fire', async ({ page: host, browser }) => {
+  test.setTimeout(tableTimeout);
+  const { friend, errors } = await sitDown(host, browser, 'siding-2', ['brannoch', 'grukka'], w => {
+    w.afterFight({ falls: 0, fallen: [], living: 0, defeated: 0, aid: { healer: 'grukka', patient: 'brannoch', method: 'tiffin', raised: true } });
+  });
+  const pair = async (p: Page) => {
+    await pages(p, () => p.locator('.dialogue:has-text("my teeth")').isVisible());
+    expect((await worn(p)).filter(id => id.includes('/knots/')).sort()).toEqual(['brannoch/knots/lowerarmr', 'grukka/knots/lowerarmr']);
+    await p.locator('.open-pack').click();
+    await expect(p.locator('[data-icon=knots]')).toContainText('Brannoch prevents');
+  };
+  await Promise.all([host, friend].map(pair));
+  await friend.reload();
+  await pair(friend);
+  expect(errors).toEqual([]);
+});
+
 test('the host and guest see both cooks give each other room at the fire', async ({ page: host, browser }) => {
   test.setTimeout(tableTimeout);
   const { friend, errors } = await sitDown(host, browser, 'siding', ['maren', 'pip', 'grukka']);

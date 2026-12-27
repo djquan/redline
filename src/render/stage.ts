@@ -127,7 +127,7 @@ interface Tall { object: THREE.Object3D; materials: THREE.Material[]; x: number;
 type Body = Pick<Creature, 'id' | 'name' | 'look' | 'pos' | 'size' | 'side' | 'hp' | 'maxHp' | 'attacks' | 'shield' | 'guest' | 'duty'>;
 export interface StageOptions { reduceMotion?: boolean; quality: 'high' | 'low'; pace: number }
 /** `sill` is how high a passing note reaches from the bottom. Arrows stay above it, and the camera ignores it so nothing moves under a finger. */
-export interface Insets { top: number; right: number; bottom: number; left: number; sill?: number; covered?: number; log?: Pick<DOMRect, 'left' | 'top' | 'bottom'> }
+export interface Insets { top: number; right: number; bottom: number; left: number; sill?: number; controls?: number; covered?: number; log?: Pick<DOMRect, 'left' | 'top' | 'bottom'> }
 /** Where the player is pointing. `named` means they picked the unit by its portrait, so nothing else can be meant. */
 export interface Aimed { cell: Pt | null; unit: string | null; x: number; y: number; touch: boolean; named?: boolean }
 
@@ -1492,7 +1492,7 @@ export class Stage {
     const u = this.bubble && this.units.get(this.bubble.id);
     if (!this.bubble || !u) return;
     const { el } = this.bubble, at = this.project(u.actor.root.position.clone().setY(u.actor.root.position.y + u.actor.labelHeight)), i = this.insets, half = el.offsetWidth / 2 + 8;
-    const right = this.host.clientWidth - i.right, top = i.top + el.offsetHeight + 8;
+    const right = this.host.clientWidth - i.right, top = i.top + this.groupClearance() + el.offsetHeight + 8;
     // On short screens a clamped name can completely cover the speaker.
     const space = Math.max(18, u.actor.height * 0.45 * this.host.clientHeight / (2 * this.zoom));
     let side = 0;
@@ -1687,9 +1687,16 @@ export class Stage {
     return this.performance?.nameSide === 'left' && this.bubble ? this.bubble.el.offsetWidth + 16 : 0;
   }
 
+  // In a two-shot the far speaker can be directly under the story controls,
+  // even on screens wide enough to leave the centre of the stage clear.
+  private groupClearance() {
+    return this.performance?.nameSide === 'above'
+      ? Math.max(0, (this.insets.controls ?? 0) - this.insets.top) : 0;
+  }
+
   // Reserve a row above a group so changing speakers never shoves another face under the label.
   private speakerRow() {
-    return this.performance?.nameSide === 'above' && this.bubble ? this.bubble.el.offsetHeight + 8 : 0;
+    return this.groupClearance() + (this.performance?.nameSide === 'above' && this.bubble ? this.bubble.el.offsetHeight + 8 : 0);
   }
 
   private framePerformance() {

@@ -7,17 +7,17 @@ import { type Build, trainedSkills } from '../rules/character';
 import type { Ties } from '../rules/creature';
 import { TOP_LEVEL, talentsFor } from '../rules/talents';
 import { BOONS } from '../rules/boons';
-import { buildOf, firstName } from './companions';
+import { buildOf, firstName, MATES, type Mate } from './companions';
+import { type Aid, rememberAid } from './aid';
 import { SIGNATURES } from '../rules/signatures';
 
-export const MATES = ['maren', 'brannoch', 'grukka', 'pip', 'fizzwick', 'ilyrene'] as const;
-export type Mate = (typeof MATES)[number];
+export { MATES, type Mate };
 export type Standing = 'unmet' | 'along' | 'camp' | 'gone' | 'dead';
 export type Heart = 'none' | 'spark' | 'together' | 'over';
 export interface Bond { standing: Standing; regard: number; heart: Heart }
 
 /** Everything the story remembers. Plain data, so a save is a copy of it. */
-export interface Tale { pack?: Find[]; equipped?: Record<string, string>; letter?: CarriedLetter; teacher?: Mate; you: Build; bonds: Record<Mate, Bond>; flags: string[]; slain: string[]; /** Living people who died near the line since you got off it. */ aboard: number; silver: number; falls: number; /** The level of everyone with you, and what each of them learned on the way there. */ level: number; learned: Record<string, string[]>; finds: Record<string, string[]>; /** What you did that people will remember, oldest first. */ deeds: string[]; ending: string | null }
+export interface Tale { aid?: Aid; pack?: Find[]; equipped?: Record<string, string>; letter?: CarriedLetter; teacher?: Mate; you: Build; bonds: Record<Mate, Bond>; flags: string[]; slain: string[]; /** Living people who died near the line since you got off it. */ aboard: number; silver: number; falls: number; /** The level of everyone with you, and what each of them learned on the way there. */ level: number; learned: Record<string, string[]>; finds: Record<string, string[]>; /** What you did that people will remember, oldest first. */ deeds: string[]; ending: string | null }
 
 /** Companions who go with you at once. */
 export const ALONG = 3;
@@ -115,7 +115,10 @@ export class World {
   /** Nobody is standing but you. */
   get full() { return this.seats === 1; }
   /** Older journals recorded victories without a body count. Give those a single purse. */
-  afterFight({ falls, defeated, yielded, loot }: Fought) {
+  afterFight({ falls, defeated, yielded, loot, aid }: Fought) {
+    if (aid && !yielded && !this.has('two-knots') && this.along(aid.healer) && this.along(aid.patient)) {
+      this.tale.aid = rememberAid(this.tale.aid, aid);
+    }
     const mark = (id: string) => loot?.stamps?.[id] ? { stamp: loot.stamps[id] } : {};
     this.chest = loot?.chest ? { id: loot.chest, ...mark(loot.chest), source: loot.scene === 'crypt' ? 'Crypt chest' : 'Thornwood chest' } : undefined;
     this.fell(falls);
@@ -202,6 +205,10 @@ export class World {
   judged(views: Partial<Record<Mate, number>>) { for (const m of this.beside) this.regard(m, views[m] ?? 0); }
   trusts(m: Mate) { return this.ours(m) && this.bond(m).regard >= REGARD.trusts; }
   devoted(m: Mate) { return this.ours(m) && this.bond(m).regard >= REGARD.devoted; }
+  guardedBy(id: string) {
+    const a = this.tale.aid;
+    if (a && a.healer === id && this.has('two-knots') && this.along(a.healer) && this.along(a.patient)) return a.patient;
+  }
   cookWith(id: string) {
     const cooks = recipeFor(this.tale)?.cooks;
     if (!cooks || !cooks.some(m => m === id) || !cooks.every(m => this.along(m))) return;

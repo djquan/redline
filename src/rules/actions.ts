@@ -432,7 +432,7 @@ export function actionsFor(e: Encounter, c: Creature): Action[] {
     effect: () => 'Restore 6 HP',
     run: function* (x) {
       c.used.add('send-medicine');
-      yield* e.heal(one(x), 6, 'Blue Mail Tube', c);
+      yield* e.heal(one(x), 6, 'Blue Mail Tube', c, 'mail-tube');
     },
   });
   if (has(c, 'share-supper')) add({
@@ -443,7 +443,7 @@ export function actionsFor(e: Encounter, c: Creature): Action[] {
     run: function* (x) {
       c.used.add('share-supper');
       yield { event: { t: 'pose', id: c.id, pose: 'interact' } };
-      yield* e.heal(one(x), rollDice(e.rng, '1d8+5'), 'Share Supper', c);
+      yield* e.heal(one(x), rollDice(e.rng, '1d8+5'), 'Share Supper', c, 'tiffin');
     },
   });
   for (const [id, n] of Object.entries(c.items)) if (n > 0) {

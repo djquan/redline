@@ -1,8 +1,9 @@
 import * as THREE from 'three';
+import type { KnotsShot } from '../story/director';
 import type { Actor } from './actor';
 import { release } from './assets';
 import { captainShield } from './partings';
-import { e, frame, turn, type Performance, type Performer } from './performance';
+import { closeUp, e, frame, turn, type Performance, type Performer } from './performance';
 import { swatch } from './wardrobe';
 
 function mallet() {
@@ -166,5 +167,64 @@ export function atTheFire(shot: Confession, at: THREE.Vector3, maren: Actor, smi
       player.ring.visible = ring;
       player.actor.root.visible = visible;
     },
+  };
+}
+
+/** Both sleeves come into the firelight, even when the pair are different heights. */
+export function tieKnots({ knots, moment }: KnotsShot, at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, set: THREE.Object3D) {
+  const a = cast.get(knots[0])?.actor, b = cast.get(knots[1])?.actor;
+  if (!a || !b) return;
+  const left = a.takeMark(17.96, 18.84, 2.09, {});
+  const right = b.takeMark(19.07, 17.73, -0.32, {});
+  const hands = [a, b].map((actor, i) => {
+    const lift = 1.65 + (actor.look.scale - (i ? a : b).look.scale) * 1.3;
+    return turn(actor, 'upperarmr', e(2.47, 0, 0.61), e(lift, 0, 0.14));
+  });
+  const reply = moment === 'reply' || moment === 'bound';
+  const nod = turn(reply ? b : a, 'head', e(0.32), e(0.04));
+  const thread = reply ? undefined : redThread(a, b, set);
+  let time = 0;
+  const tall = Math.max(a.labelHeight, b.labelHeight) > 3;
+  at.set(18.515, tall ? 1.56 : 1.23, 18.285);
+  return closeUp(cast, [a, b], {
+    nameSide: 'above', framing: frame(4.58, tall ? 3.95 : 3.48),
+    tick(dt, still) {
+      time += dt;
+      hands.forEach((raise, i) => {
+        const t = still ? 1 : THREE.MathUtils.smoothstep(time, i * 0.25, 0.7 + i * 0.25);
+        raise(moment === 'thread' ? t : moment === 'bound' ? 1 - t * 0.73 : 1);
+      });
+      thread?.tick();
+      nod(still ? 1 : THREE.MathUtils.smoothstep(time, 0.62, 1.36));
+    },
+    dispose() { thread?.dispose(); left(); right(); },
+  });
+}
+
+/** The length of wool hangs between both hands until they divide it. */
+function redThread(a: Actor, b: Actor, set: THREE.Object3D) {
+  const segments = 12;
+  const wool = new THREE.Mesh(new THREE.PlaneGeometry(1, 1, segments, 1),
+    new THREE.MeshBasicMaterial({ color: '#fc3448', side: THREE.DoubleSide }));
+  wool.name = 'between-wrists';
+  wool.frustumCulled = false;
+  set.add(wool);
+  const points = wool.geometry.getAttribute('position');
+  const left = a.root.getObjectByName('handr')!, right = b.root.getObjectByName('handr')!;
+  const start = new THREE.Vector3(), end = new THREE.Vector3(), p = new THREE.Vector3();
+  return {
+    tick() {
+      left.getWorldPosition(start);
+      right.getWorldPosition(end);
+      for (let i = 0; i <= segments; i++) {
+        const u = i / segments;
+        p.lerpVectors(start, end, u);
+        p.y -= 1.08 * u * (1 - u);
+        points.setXYZ(i, p.x, p.y + 0.022, p.z);
+        points.setXYZ(i + segments + 1, p.x, p.y - 0.022, p.z);
+      }
+      points.needsUpdate = true;
+    },
+    dispose() { wool.removeFromParent(); release(wool); },
   };
 }

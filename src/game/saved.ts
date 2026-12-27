@@ -10,6 +10,7 @@ import { jobGear, validJob } from './jobs';
 import { validStamps } from '../rules/stamps';
 import { BOONS, FINDS } from '../rules/boons';
 import { PREMADES } from '../rules/premades';
+import { validAid } from '../story/aid';
 import type { Entry } from '../story/journal';
 import { validPack, validSpoils } from '../story/pack';
 import { MATES, type Tale } from '../story/world';
@@ -47,6 +48,7 @@ export function validEntry(e: Entry) {
     case 'scene': return Object.hasOwn(SCENES, e.id);
     case 'choose': return typeof e.id === 'string' && (e.passed === undefined || (typeof e.passed === 'boolean' && typeof e.by === 'string'));
     case 'fight': return count(e.falls) && strings(e.fallen) && count(e.living)
+      && (e.aid === undefined || (!e.yielded && validAid(e.aid)))
       && (e.loot === undefined || (validSpoils(e.loot) && !e.yielded && e.defeated !== undefined && e.loot.drops.length <= e.defeated))
       && (e.defeated === undefined || count(e.defeated))
       && (e.yielded === undefined || (e.yielded === true && e.falls > 0 && !e.fallen.length && !e.living && !e.defeated));
@@ -70,7 +72,7 @@ const legal = (b: Build) => {
 };
 /** Saves from before the story had a world of its own start it over. */
 const validName = (name: unknown): name is string => typeof name === 'string' && !!name.trim();
-const told = (t: Tale | null | undefined) => (t && legal(t.you) && (t.letter === undefined || (isEnding(t.letter?.id) && validName(t.letter.to))) && (t.teacher === undefined || MATES.includes(t.teacher)) && MATES.every((m) => t.bonds?.[m]) && t.level > 0 && t.learned && validPack(t) && record(t.finds) && Object.values(t.finds).every(ids => strings(ids) && ids.every(id => Object.hasOwn(BOONS, id))) && [t.flags, t.slain, t.deeds].every(Array.isArray) ? t : null);
+const told = (t: Tale | null | undefined) => (t && legal(t.you) && (t.aid === undefined || validAid(t.aid)) && (t.letter === undefined || (isEnding(t.letter?.id) && validName(t.letter.to))) && (t.teacher === undefined || MATES.includes(t.teacher)) && MATES.every((m) => t.bonds?.[m]) && t.level > 0 && t.learned && validPack(t) && record(t.finds) && Object.values(t.finds).every(ids => strings(ids) && ids.every(id => Object.hasOwn(BOONS, id))) && [t.flags, t.slain, t.deeds].every(Array.isArray) ? t : null);
 const list = <T>(x: T[] | undefined): T[] => (Array.isArray(x) ? x : []);
 export function playable(f: SavedFight | undefined) {
   const plan = f?.plan, scene = plan && SCENES[plan.scene];
@@ -86,6 +88,8 @@ export function playable(f: SavedFight | undefined) {
   if (plan.oilTrail !== undefined && (plan.twist !== 'oil' || !Array.isArray(plan.oilTrail) ||
       plan.oilTrail.length > scene.map.length * scene.map[0]!.length || !plan.oilTrail.every(inside))) return false;
   return plan.party.every(p => legal(p?.build) && (p.teacher === undefined || MATES.some(m => m === p.teacher)) && (p.single === undefined || (p.single === true && plan.party.length === 1)) && (p.state === undefined || carried(p.state)) && (!p.boons || (Array.isArray(p.boons) && p.boons.every(b => Object.hasOwn(BOONS, b)))) && validStamps(p.stamps, p.boons ?? [])) &&
+    plan.party.every(p => p.guardedBy === undefined || (MATES.some(m => m === p.build.id) && MATES.some(m => m === p.guardedBy) &&
+      plan.party.some(q => q !== p && q.build.id === p.guardedBy))) &&
     plan.party.every(p => p.cookWith === undefined || (MATES.some(m => m === p.cookWith) &&
       plan.party.some(q => q !== p && q.build.id === p.cookWith && q.cookWith === p.build.id))) &&
     unique(plan.party.map(p => p.build.id)) && plan.foes.every(x => x && (x.build ? legal(x.build) : Object.hasOwn(MONSTERS, x.id))) &&

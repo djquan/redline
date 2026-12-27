@@ -126,6 +126,19 @@ function slip() {
   return finish();
 }
 
+function redThread() {
+  const { round, cord, oval, finish } = swatch('two-knots');
+  const thread = '#fb253e', gold = '#ffb848';
+  round(thread, 0.194, 0.195, 0.091, 0, 0.203, 0);
+  round(gold, 0.198, 0.198, 0.018, 0, 0.203, 0);
+  for (const side of [-1, 1]) {
+    cord(thread, 0.029, [[0, 0.21, 0.184], [side * 0.113, 0.29, 0.22], [side * 0.135, 0.226, 0.21], [0, 0.2, 0.198]]);
+    cord(thread, 0.024, [[0, 0.19, 0.2], [side * 0.046, 0.117, 0.216], [side * 0.092, 0.035, 0.237]]);
+  }
+  oval(gold, 0.059, 0.06, 0.05, 0, 0.214, 0.241);
+  return finish();
+}
+
 function liveWire() {
   const { round, panel, finish } = swatch('wire-wrap');
   round(navy, 0.176, 0.178, 0.23, 0, 0.153, 0);
@@ -228,6 +241,10 @@ export function fitFinds(root: THREE.Object3D, ids: readonly string[], shirt: st
     receiver.scale.setScalar(0.776);
     receiver.position.set(0.515, 0.328, 0.064);
     receiver.rotation.y = -0.203;
+  }
+  if (has('knots')) {
+    const thread = wear('knots', redThread(), 'lowerarmr');
+    if (has('spark') || has('coat')) thread.scale.set(1.18, 1, 1.18);
   }
   if (has('spark')) {
     const coil = wear('spark', liveWire(), 'lowerarmr');
