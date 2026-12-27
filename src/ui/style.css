@@ -337,6 +337,22 @@ button.waiting { border-color: transparent; } .waiting small { display: block; m
 @media (min-width: 600px) and (max-height: 480px) {
   .dialogue:not(.fare-game) .choices:has(> button[data-choice]:nth-child(2):last-child) { display: flex; flex-wrap: wrap; }
   .dialogue:not(.fare-game) .choices > button[data-choice] { flex: 1 1 max-content; }
+  .dialogue:not(.fare-game) .choices > button[data-choice]:nth-child(odd):last-child { grid-column: 1 / -1; }
+}
+
+/* On the cover screen, keep the portrait alongside the name so the
+   conversation and replies can use the full width below them. */
+@media (max-width: 500px) and (min-height: 481px) {
+  .dialogue:not(.fare-game):has(> .face) {
+    display: grid; grid-template-columns: auto minmax(0, 1fr);
+    gap: 8px 12px; padding: 12px; overflow-wrap: anywhere;
+  }
+  .dialogue:not(.fare-game) > .face { width: 46px; height: 46px; align-self: center; }
+  .dialogue:not(.fare-game) > .face + .words { display: contents; }
+  .dialogue:not(.fare-game) > .face + .words > h2 { align-self: center; font-size: 21px; }
+  .dialogue:not(.fare-game) > .face + .words > :not(h2) { grid-column: 1 / -1; }
+  .dialogue:not(.fare-game) .choices { margin-top: 0; gap: 6px; }
+  .dialogue:not(.fare-game) .choices button { padding: 8px 10px; min-height: 44px; }
 }
 
 /* A panel with more to read below fades out at the bottom until you get there. */

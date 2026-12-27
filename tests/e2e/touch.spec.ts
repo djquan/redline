@@ -5330,6 +5330,62 @@ test('tell Brannoch yourself, then bring both friends from the log to the pot an
   await expect.poll(together).toBe(true);
 });
 
+for (const visit of ['first night', 'Hessa’s cup', 'both cups', 'red wool']) test(`Brannoch by the fire keeps the right memento in hand through Continue · ${visit}`, async ({ page }) => {
+  await page.setViewportSize({ width: 344, height: 570 });
+  const first = visit === 'first night', shared = visit === 'both cups', tea = shared || visit === 'Hessa’s cup';
+  await openStory(page, first ? 'siding' : 'siding-3', tale(['maren', 'brannoch', 'pip'], w => {
+    if (shared) w.heart('brannoch', 'together');
+    if (tea) { w.flag('hessa-met'); w.flag('hessa-cups'); }
+  }), 7, { reduceMotion: true });
+  await reach(page, '.marker:has-text("Brannoch")');
+  const talk = page.locator('.dialogue');
+  const line = first ? 'two cups' : tea ? 'Hessa’s cup' : 'strip of red wool';
+  await expect(talk).toContainText(line);
+  const close = () => page.evaluate(({ first, tea, shared }) => {
+    const { stage } = window.redline;
+    const head = stage.units.get('brannoch')!.actor.root.getObjectByName('head')!;
+    const items = first ? ['smiths-cup', 'hessa-cup', 'friends-cup'] : [tea ? 'hessa-cup' : 'red-wool'];
+    if (shared) items.push('friends-cup');
+    if (tea && Boolean(stage.world.getObjectByName('friends-cup')) !== shared) return false;
+    const held = stage.units.get('brannoch')!.actor.root.getObjectByName('handr')!;
+    if (!held.getObjectByName(first ? 'friends-cup' : items[0]!)) return false;
+    return [head, ...items.map(id => stage.world.getObjectByName(id))].every(item => {
+      if (!item?.visible) return false;
+      const p = stage.project(item.getWorldPosition(item.position.clone()));
+      const label = document.querySelector('.speaker-name')?.getBoundingClientRect();
+      return document.elementFromPoint(p.x, p.y)?.tagName === 'CANVAS'
+        && (!label || p.x < label.left || p.x > label.right || p.y < label.top || p.y > label.bottom);
+    });
+  }, { first, tea, shared });
+  await expect.poll(close).toBe(true);
+  if (tea) {
+    if (shared) await expect(talk).toContainText('Yours is warming');
+    await expect.poll(() => page.evaluate(() => {
+      const { actor } = window.redline.stage.units.get('brannoch')!;
+      const head = actor.root.getObjectByName('head')!, cup = actor.root.getObjectByName('hessa-cup')!;
+      const lip = head.localToWorld(head.position.clone().set(0, 0.06, 0.54));
+      return lip.distanceTo(cup.localToWorld(cup.position.clone().set(-0.03, 0.44, 0.22)));
+    })).toBeLessThan(0.12);
+  }
+  await page.setViewportSize({ width: 751, height: 390 });
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(talk).toContainText(line);
+  await expect.poll(close).toBe(true);
+  await talk.locator('.next').tap();
+  await expect(talk.locator('h2')).toHaveText('Brannoch Emberhand');
+  await expect.poll(close).toBe(true);
+  for (const [width, height] of [[751, 390], [344, 570]] as const) {
+    await page.setViewportSize({ width, height });
+    await expect.poll(() => talk.evaluate(panel => panel.scrollHeight - panel.clientHeight)).toBeLessThanOrEqual(1);
+    await expect.poll(close).toBe(true);
+  }
+  await talk.locator(first ? '[data-choice=tell]' : '[data-choice=go]').tap();
+  await expect.poll(close).toBe(true);
+  await reach(page, '.marker:has-text("Lie down")');
+  expect(await page.evaluate(() => ['hessa-cup', 'red-wool'].some(name => window.redline.stage.world.getObjectByName(name)))).toBe(false);
+});
+
 test('two veterans share a drink in silence across Maren’s table, including on Continue', async ({ page }) => {
   await page.setViewportSize({ width: 412, height: 570 });
   await openStory(page, 'kettle', tale([]), 7, { reduceMotion: true });

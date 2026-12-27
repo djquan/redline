@@ -59,9 +59,8 @@ function cloth() {
   return finish();
 }
 
-export function campCup(friend: boolean, filled: boolean) {
+export function campCup(friend: boolean, filled: boolean, glaze = friend ? '#316569' : cream) {
   const { round, cord, finish } = swatch(friend ? 'friends-cup' : 'smiths-cup');
-  const glaze = friend ? '#316569' : cream;
   const band = friend ? cream : '#316569';
   // The washed cup is really hollow. The line inside is Brannoch’s pouring measure.
   const profile = [[0, 0], [0.195, 0], [0.242, 0.415], [0.241, 0.443], [0.215, 0.443], [0.166, 0.046], [0, 0.046]];

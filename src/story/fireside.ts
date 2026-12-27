@@ -1,5 +1,5 @@
 import { BESIDE_SMITH, WALL } from '../world/camp';
-import type { Director } from './director';
+import type { ActingShot, Director } from './director';
 import { flirt, ready, spark, together } from './hearts';
 import { as, only } from './people';
 import { type Mate, type World, firstName } from './world';
@@ -90,14 +90,20 @@ export const FIRESIDE: Record<Mate, [Talk, Talk, Talk]> = {
 
   brannoch: [
     async (d, w) => {
-      const who = as('brannoch');
+      const who = { ...as('brannoch'), acting: 'tea-for-two' as const };
+      await d.look({ x: 9, y: 5.5 }, 0.48, { acting: 'third-cup' });
       await d.say(null, 'Brannoch pours two cups of tea. When you reach for one, he gets a third cup out of his bag.');
       const c = await d.choose(who, 'They’re awake on that train. Standing up, all that time. My wife’s on it, if she’s anywhere. Hessa. She had bad knees.', [
         { id: 'tell', text: 'Tell me about her.' }, { id: 'maybe', text: 'You don’t know that she’s on it.' }, ...flirt(w, 'brannoch', 'You’re a good man, Brannoch. She’d want somebody to notice.'),
       ]);
       if (c.id === 'tell') { w.regard('brannoch', 2); await d.say(who, 'She sang while she worked, and she couldn’t. Not a note. There was a goat used to leave the yard.', 'She wore a red scarf so I’d find her in a crowd. I’m not tall, you see. I’d just look for the red.'); w.flag('scarf'); }
       if (c.id === 'maybe') await d.say(who, 'No. I don’t. I’ve been a man of faith forty years, so I’ve some practice with that.');
-      if (c.id === 'flirt') { spark(w, 'brannoch'); await d.say(null, 'He looks at the fire for some time.'); await d.say(who, 'I’d forgotten what that sounds like. Give me a little while. I’m out of practice, and I’ll want to do it properly.'); }
+      if (c.id === 'flirt') {
+        spark(w, 'brannoch');
+        await d.look({ x: 9, y: 5.5 }, 0.48, { acting: who.acting });
+        await d.say(null, 'He looks at the fire for some time.');
+        await d.say(who, 'I’d forgotten what that sounds like. Give me a little while. I’m out of practice, and I’ll want to do it properly.');
+      }
     },
     async (d, w) => {
       const who = as('brannoch');
@@ -113,14 +119,18 @@ export const FIRESIDE: Record<Mate, [Talk, Talk, Talk]> = {
       if (c.id === 'cup') { await d.say(who, 'I told her about you. I tell her everything. I think she’d have liked you, and I think she’d have said I was slow.'); if (await together(d, w, 'brannoch')) await d.say(null, 'He’s warm as a forge and shy as a boy. In the morning there are three cups on the stone by the fire. He’s turned the handle of yours the way you like it.'); }
     },
     async (d, w) => {
-      const who = as('brannoch'), love = w.bond('brannoch').heart === 'together';
+      const love = w.bond('brannoch').heart === 'together';
+      const acting: ActingShot = !w.has('hessa-met') ? 'red-wool' : love ? 'cup-by-the-fire' : 'hessa-cup';
+      const who = { ...as('brannoch'), acting };
       if (w.has('hessa-met')) {
+        await d.look({ x: 9, y: 5.5 }, 0.48, { acting: love ? 'shared-sip' : 'sip' });
         await d.say(null, 'He’s drinking from Hessa’s cup.' + (love ? ' Yours is warming by the fire.' : ''));
         const c = await d.choose(who, (w.has('hessa-cups') ? 'Stone cold. Just as she said.' : 'Been making it too strong for her all these years.') + ' I had my goodbye, on that bridge, and it was a good one. You’d think that would do me. I find I’d like another.', [{ id: 'go', text: 'If she’s aboard tomorrow, go to her.' }, { id: 'keep', text: 'You’ve had more than most people get.' }]);
         w.regard('brannoch', c.id === 'go' ? 2 : -1);
         await d.say(who, c.id === 'go' ? 'I will. I’ll be quick about it. No, I won’t.' : 'Aye. That’s true. It’s a hard sort of true.');
         return;
       }
+      await d.look({ x: 9, y: 5.5 }, 0.48, { acting });
       await d.say(null, 'He’s turning something over in his hands. A strip of red wool, folded small enough to carry for five years.');
       if (love) await d.say(who, 'If she’s aboard tomorrow, I’ll go to her. You know that. I’d not be worth having if I didn’t.');
       const c = await d.choose(who, love ? 'And then I’ll come back to you, if I’m let. Can you stand that?' : 'If I see her, I don’t know that I’ll be much use to you after.', [{ id: 'go', text: love ? 'Go to her. I’ll keep your cup warm.' : 'Then be no use. Go to her.' }, { id: 'need', text: 'I need you with me tomorrow, not with her.' }]);
