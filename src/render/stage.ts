@@ -20,6 +20,7 @@ import { arrangeMarkers, edgeButton } from './markers';
 import { blackGlass, looseStone, savedSeat, stairwell, tollBell, watchRug } from './tollgate';
 import { watchInHand } from './watch';
 import { phoneInHand } from './phone';
+import { atGate, type GateBeat } from './farewell';
 import { departure, driverShot, retirementCard, type Shift } from './last-shift';
 import { markedSeat, openReward, pencilCase } from './autograph';
 import type { Keepsake, Sitter } from './milo';
@@ -710,6 +711,20 @@ export class Stage {
     this.overlay.querySelectorAll('.float').forEach(label => label.remove());
     this.cutCamera = true;
     return this.present(driverShot(shift, this.goal, driver.actor, this.units));
+  }
+
+  atGate(beat: GateBeat, id?: string) {
+    const cap = this.set.getObjectByName('driver-cap');
+    if (!cap) return;
+    this.cutCamera = true;
+    // Bounce a platform lamp onto the faces without adding another shader variant.
+    const lamp = this.flicker[0]?.light, before = lamp?.position.clone();
+    const shot = atGate(beat, this.goal, this.units, cap, id);
+    lamp?.position.copy(this.goal).add(new THREE.Vector3(1.1, 2.2, 5.9));
+    return this.present({ ...shot, dispose() {
+      if (lamp && before) lamp.position.copy(before);
+      shot.dispose();
+    } });
   }
 
   lastDeparture() {

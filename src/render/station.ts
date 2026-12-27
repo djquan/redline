@@ -133,7 +133,7 @@ export function faregate() {
   box(g, 0.5, 0.06, 0.53, 0, 1.339, 0.46, glow('#ff3b4f', 1.4)).name = 'gate-light';
   const cap = operatorCap(MONSTER_LOOKS.motorman!);
   cap.name = 'driver-cap'; cap.visible = false;
-  cap.position.set(0, 0.74, -0.35); cap.rotation.y = 0.73;
+  cap.position.set(0, 0.765, 0.59); cap.rotation.y = 0.45;
   cap.scale.setScalar(0.82); g.add(cap);
   const arm = new THREE.Group();
   arm.name = 'gate-arm'; arm.position.set(0.48, 0.98, 0); g.add(arm);

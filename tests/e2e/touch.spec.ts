@@ -1435,6 +1435,120 @@ test('the Motorman checks his watch at Fort Totten, then returns to his combat s
   })).toBe(true);
 });
 
+/** Resume just before the winning blow so we see the full walk to the exit. */
+async function winAtGate(page: Page, run: ReturnType<typeof board>) {
+  await page.setViewportSize({ width: 344, height: 570 });
+  await open(page, 7, { largeText: true, lessons: false, reduceMotion: true });
+  run.cleared = 5;
+  run.aboard = null;
+  run.signatures = [2];
+  const { goal, foes } = lineup(stops(run)[0]!);
+  const hero = run.riders[0]!;
+  const t = new Timeline({ scene: 'metro', time: 'night', seed: 7, challenge: 'easy', goal,
+    party: [{ build: hero.build, boons: hero.boons, at: { x: 3, y: 6 } }],
+    foes: [{ ...foes[0]!, hp: 1, at: { x: 4, y: 6 } }] });
+  while (!('winner' in t.step)) {
+    if ('event' in t.step) { t.proceed(); continue; }
+    if (t.step.ask.kind === 'turn') break;
+    t.answer(true);
+  }
+  run.at = 0;
+  await page.evaluate(({ run, fight }) => {
+    const k = 'redline.save.v1', s = JSON.parse(localStorage.getItem(k)!);
+    localStorage.setItem(k, JSON.stringify({ ...s, run, fights: { run: fight } }));
+  }, { run, fight: t.save() });
+  await page.reload();
+  await page.getByRole('button', { name: /^Last Train/ }).tap();
+  await expect(page.locator('.end:visible')).toBeVisible();
+  await page.locator('.acts [data-action^="strike:main:"]').first().tap();
+  await page.getByRole('button', { name: 'The Motorman', exact: true }).tap();
+  await page.locator('.tip .go').tap();
+  await expect(page.locator('.dialogue')).toContainText('End of the line');
+  const next = () => page.getByRole('button', { name: 'Continue' }).tap();
+  await next();
+  await next();
+  await expect(page.locator('.dialogue')).toContainText('sets it on the gate');
+  return next;
+}
+
+test('the winning rider lays down the cap in view and Ray looks up from it at the gate', async ({ page }) => {
+  const run = board([PREMADES[0]!], 9, null, false, 'easy');
+  const next = await winAtGate(page, run);
+  const framed = (id: string) => page.evaluate(id => {
+    const { stage } = window.redline;
+    const root = stage.units.get(id)!.actor.root, head = root.getObjectByName('head')!;
+    const cap = stage.world.getObjectByName('driver-cap')!;
+    const crown = cap.localToWorld(cap.position.clone().set(0, 1, 0));
+    const face = head.localToWorld(head.position.clone().set(0, 0.37, 0.49));
+    const forward = head.getWorldDirection(head.position.clone());
+    const points = [face, crown].map(p => stage.project(p));
+    return cap.visible && forward.x + forward.z > 0.7 && points[1]!.x - points[0]!.x > 40 &&
+      points.every(p => document.elementFromPoint(p.x, p.y)?.tagName === 'CANVAS') &&
+      root.position.distanceTo(cap.getWorldPosition(cap.position.clone())) < 2.4;
+  }, id);
+  await expect.poll(() => framed(run.riders[0]!.build.id)).toBe(true);
+  await next();
+  await expect(page.locator('.dialogue')).toContainText('nobody aboard');
+  await next();
+  await expect(page.locator('.speaker-name')).toHaveText('Ray Castellano');
+  for (const [width, height] of [[344, 570], [751, 390], [704, 850]] as const) {
+    await page.setViewportSize({ width, height });
+    await expect.poll(() => framed('relief-driver')).toBe(true);
+  }
+  await next();
+  await expect(page.locator('.modal h2')).toHaveText('End of the line');
+});
+
+for (const [item, answer, gift, id, feature, line] of [
+  ['kit', 'keep', 'thermos', 'daughter', 'ward-stitch', 'perfect one on her sleeve'],
+  ['kit', 'return', 'thermos', 'daughter', 'dellas-tea', 'two sugars'],
+  ['maul', 'keep', 'coil', 'apprentice', 'work-glove', 'hold the ladder'],
+  ['maul', 'return', 'coil', 'apprentice', 'thumbs-up', 'back of his glove'],
+  ['token', 'keep', 'compass', 'neighbour', 'shut-window', 'painted that shut'],
+  ['token', 'return', 'compass', 'neighbour', 'paper-house', 'sleep in the chimney'],
+] as const) {
+  test(`the gate shows the consequence of choosing to ${answer} the ${item}`, async ({ page }) => {
+    const run = board([PREMADES[0]!], 9, null, false, 'easy');
+    run.claim = { item, answer };
+    run.riders[0]!.boons = [answer === 'keep' ? item : gift];
+    const next = await winAtGate(page, run);
+    await next();
+    await expect(page.locator('.dialogue')).toContainText('nobody aboard');
+    await next();
+    await expect(page.locator('.speaker-name')).toHaveText('Ray Castellano');
+    await next();
+    await expect(page.locator('.dialogue')).toContainText(line);
+    for (const [width, height] of [[344, 570], [751, 390]] as const) {
+      await page.setViewportSize({ width, height });
+      await expect.poll(() => page.evaluate(({ id, feature, family }) => {
+        const { stage } = window.redline;
+        const root = stage.units.get(id)!.actor.root;
+        const father = stage.units.get('electrician')?.actor.root;
+        const prop = root.getObjectByName(feature);
+        if (!prop || !!father !== family || !root.visible) return false;
+        const people = father ? [root, father] : [root];
+        return people.every(actor => {
+          const head = actor.getObjectByName('head')!;
+          const point = head.localToWorld(head.position.clone().set(0, 0.38, 0.46));
+          const p = stage.project(point), q = stage.project(prop.getWorldPosition(prop.position.clone()));
+          const front = head.getWorldDirection(head.position.clone());
+          if (feature === 'paper-house') {
+            // The right eave used to cover the child's eyes.
+            const roof = stage.project(prop.localToWorld(prop.position.clone().set(0.43, 0.23, 0)));
+            if (roof.x + 8 >= p.x) return false;
+          }
+          return front.x + front.z > 0.5 && Math.hypot(p.x - q.x, p.y - q.y) > 20 &&
+            [p, q].every(pt => document.elementFromPoint(pt.x, pt.y)?.tagName === 'CANVAS');
+        });
+      }, { id, feature, family: item === 'maul' && answer === 'keep' })).toBe(true);
+    }
+    await next();
+    await expect(page.locator('.modal h2')).toHaveText('End of the line');
+    expect(await page.evaluate(({ id, feature }) =>
+      !!window.redline.stage.units.get(id)?.actor.root.getObjectByName(feature), { id, feature })).toBe(false);
+  });
+}
+
 test('give the retirement card by touch, keep the Motorman alive and record the ending once', async ({ page }) => {
   await page.setViewportSize({ width: 704, height: 850 });
   await open(page);

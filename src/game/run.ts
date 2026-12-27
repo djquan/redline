@@ -132,12 +132,13 @@ export const over = (run: Run) => run.cleared >= STATIONS.length;
 export function finishStop(run: Run, heroes: readonly Creature[], winner: 'party' | 'foe', previousBest: number) {
   const won = winner === 'party' && over(run);
   const standing = won ? heroes.filter(c => c.hp > 0 && !c.dead) : [];
-  const star = standing.sort((a, b) => scoreOf(run, b.id).damage - scoreOf(run, a.id).damage)[0]?.name ?? null;
+  // The actor at the gate needs a stable id even when two riders share a name.
+  const first = standing.sort((a, b) => scoreOf(run, b.id).damage - scoreOf(run, a.id).damage)[0];
   return {
     done: winner === 'foe' || won,
     opened: won && previousBest < STATIONS.length,
     farthest: Math.max(previousBest, run.cleared),
-    star,
+    star: first ? { id: first.id, name: first.name } : null,
   };
 }
 

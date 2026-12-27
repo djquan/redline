@@ -232,7 +232,10 @@ test('the ending chooses a standing rider, independently of the logbook leader',
   run.scores[heroes[0]!.id] = { damage: 20, healing: 0, downs: 0 };
   run.scores[heroes[2]!.id] = { damage: 15, healing: 0, downs: 0 };
   heroes[0]!.hp = 0;
-  expect(finishStop(run, heroes, 'party', 5)).toEqual({ done: true, opened: true, farthest: 6, star: heroes[2]!.name });
+  heroes[1]!.name = heroes[2]!.name;
+  expect(finishStop(run, heroes, 'party', 5)).toEqual({
+    done: true, opened: true, farthest: 6, star: { id: heroes[2]!.id, name: heroes[2]!.name },
+  });
   expect(entry(run, '2026-01-01').star).toBe(heroes[0]!.name);
   for (const c of heroes) c.hp = 0;
   expect(finishStop(run, heroes, 'party', 6)).toEqual({ done: true, opened: false, farthest: 6, star: null });

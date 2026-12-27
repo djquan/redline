@@ -1,4 +1,5 @@
 import type { Sound } from '../audio/sound';
+import type { Reunion } from '../render/lost-property';
 import type { Stage } from '../render/stage';
 import type { Creature } from '../rules/creature';
 import type { Look } from '../rules/look';
@@ -41,7 +42,7 @@ export async function lastCall(stage: Stage, dialogue: Dialogue, run: Run, ready
 }
 
 /** Clear the battlefield before the last passengers step onto the platform. */
-export async function endOfLine(stage: Stage, dialogue: Dialogue, sound: Sound, run: Run, heroes: Creature[], retired: boolean, star: string | null) {
+export async function endOfLine(stage: Stage, dialogue: Dialogue, sound: Sound, run: Run, heroes: Creature[], retired: boolean, star: Pick<Creature, 'id' | 'name'> | null) {
   const lead = heroes[0]!.id;
   for (const c of heroes) {
     if (!c.hp) stage.units.get(c.id)?.actor.getUp();
@@ -73,9 +74,14 @@ export async function endOfLine(stage: Stage, dialogue: Dialogue, sound: Sound, 
   }
   if (!retired) stage.removeUnit('foe-0');
   stage.survey({ x: 5.5, y: 10.5 }, 0.64);
-  stage.showObject('driver-cap', !retired);
   await stage.openExit(true);
-  if (!retired) await dialogue.say(null, [star ? `He’s gone before the echo is. ${star} picks the cap up off the platform and sets it on the gate.` : 'When you come to, he’s gone. His cap is on the gate. Nobody remembers putting it there.']);
+  stage.showObject('driver-cap', !retired);
+  if (!retired) {
+    const cap = stage.atGate('cap', star?.id);
+    try {
+      await dialogue.say(null, [star ? `He’s gone before the echo is. ${star.name} picks the cap up off the platform and sets it on the gate.` : 'When you come to, he’s gone. His cap is on the gate. Nobody remembers putting it there.']);
+    } finally { cap?.dispose(); }
+  }
 
   const grid = buildGrid(SCENES.metro!);
   const places = grid.cells.map((_, n) => ({ x: n % grid.w, y: Math.floor(n / grid.w) }))
@@ -100,19 +106,39 @@ export async function endOfLine(stage: Stage, dialogue: Dialogue, sound: Sound, 
   else {
     await arrive('relief-driver', RAY.look);
     stage.converse('relief-driver', lead, RAY.name);
-    await dialogue.say(RAY, ['Ray Castellano. I’m his relief. I was supposed to be here at eight. What year is it?']);
-    stage.clearSpeaker();
+    const ray = stage.atGate('ray', 'relief-driver');
+    try {
+      await dialogue.say(RAY, ['Ray Castellano. I’m his relief. I was supposed to be here at eight. What year is it?']);
+    } finally {
+      ray?.dispose();
+      stage.clearSpeaker();
+    }
   }
   if (run.claim?.answer) {
     const owner = claimant(run.claim.item)!;
     const returned = run.claim.answer === 'return';
-    if (owner.gift === 'thermos') await arrive('daughter', { ...owner.look, hair: '#48312a', cloth: '#669599' });
-    if (owner.gift === 'coil') {
-      await arrive('apprentice', { ...owner.look, features: [], cloth: '#df813f', scale: 0.92 });
-      if (!returned) await arrive('electrician', owner.look);
+    let beat: Reunion, subject: string;
+    if (owner.gift === 'thermos') {
+      subject = 'daughter';
+      beat = returned ? 'tea' : 'stitch';
+      await arrive(subject, { ...owner.look, hair: '#48312a', cloth: '#669599', features: [] });
+    } else if (owner.gift === 'coil') {
+      subject = 'apprentice';
+      beat = returned ? 'glove' : 'family';
+      await arrive(subject, { ...owner.look, features: ['radio-vest'], cloth: '#df813f', scale: 0.92 });
+      if (!returned) await arrive('electrician', { ...owner.look, features: [...owner.look.features, 'radio-vest'] });
+    } else {
+      subject = 'neighbour';
+      beat = returned ? 'house' : 'window';
+      await arrive(subject, {
+        ...owner.look, cloth: '#e0bd62', scale: returned ? 0.72 : 1,
+        hair: returned ? '#7c3c27' : '#998074', features: returned ? [] : ['glasses', 'beard'],
+      });
     }
-    if (owner.gift === 'compass') await arrive('neighbour', { ...owner.look, scale: returned ? 0.72 : 1, hair: '#7c3c27', cloth: '#e0bd62' });
-    await dialogue.say(null, [owner.after[run.claim.answer]]);
+    const shot = stage.atGate(beat, subject);
+    try {
+      await dialogue.say(null, [owner.after[run.claim.answer]]);
+    } finally { shot?.dispose(); }
   }
   if (run.passenger) {
     const person = PASSENGERS[run.passenger.id];
