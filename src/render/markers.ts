@@ -35,20 +35,21 @@ export function arrangeMarkers(labels: Label[], width: number, height: number) {
   }
 }
 
-/** Keep a duplicate's number visible even when the whole name would not fit a fingertip. */
+/** Pick the distinguishing word for an enemy on a narrow screen. */
 function shortName(name: string) {
-  const words = name.replace(/^The (other )?/i, '').split(/\s+/);
-  const last = words.at(-1)!;
-  const count = words.length > 1 && /^\d+$/.test(last) ? ' ' + words.pop() : '';
-  // Several enemy types share their first word. Keep the part that identifies their job.
-  const [first, role] = words;
-  const word = role && /^(Giant|Skeleton|Skeletal|Zombie|Orc|Goblin|Warden)$/.test(first!) ? role : first!.split('-')[0]!;
   if (name === 'The Conductor') return 'Vell';
   if (name === 'The Motorman') return 'Driver';
   if (name === 'The Tollkeeper') return 'Toll';
-  if (word === 'Guard') return word + count;
-  if (word === 'Champion') return 'Champ' + count;
-  return word.slice(0, 6 - count.length) + count;
+  if (name === 'Brannoch Emberhand') return 'Brann';
+  if (name === 'Fizzwick the Loud') return 'Fizz';
+  if (name === 'Ilyrene Vash') return 'Ilyrene';
+  if (name === 'Riftbound Cultist') return 'Cultist';
+  if (name === 'Skeletal Champion') return 'Champ';
+  if (name === 'Zombie Shambler') return 'Dead';
+  if (name === 'Neighborhood watch captain') return 'Watch';
+  const [first, role] = name.replace(/^(The (other )?|An? )/i, '').split(/\s+/);
+  const word = role && /^(Giant|Skeleton|Skeletal|Zombie|Orc|Goblin|Warden|Rift|Barrow|Sewer|Rooftop)$/.test(first!) ? role : first!.split('-')[0]!;
+  return word.slice(0, 6);
 }
 
 export function edgeButton(name: string, friend: boolean, show: () => void) {
@@ -57,7 +58,14 @@ export function edgeButton(name: string, friend: boolean, show: () => void) {
   button.hidden = true;
   button.addEventListener('click', show);
   const title = document.createElement('b'), note = document.createElement('small');
-  title.textContent = shortName(name);
+  const number = / (\d+)$/.exec(name);
+  title.textContent = shortName(number ? name.slice(0, number.index) : name);
+  if (number) {
+    const badge = document.createElement('span');
+    badge.textContent = number[1]!;
+    title.append(' ', badge);
+    button.classList.add('numbered');
+  }
   button.append(title, note);
   let was: number | undefined;
   const range = (feet?: number) => {

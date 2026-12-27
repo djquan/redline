@@ -4748,11 +4748,25 @@ test('the Conductor encounter explains the stakes and identifies the target on a
   const arrow = page.locator('.pointer.leader');
   await expect(arrow).toBeVisible();
   await expect(page.getByRole('button', { name: /^Return to Brannoch/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Return to Brannoch/ }).locator('b')).toHaveText('Brann');
   await expect(arrow).toHaveAccessibleName(/Show The Conductor/);
   await expect(arrow.locator('b')).toHaveText('Vell');
+  const guard = page.getByRole('button', { name: /Show Skeleton Guard 1 off-screen/ });
+  await expect(guard.locator('b span')).toHaveText('1');
+  expect(await guard.evaluate(el => {
+    const digit = el.querySelector('b span')!.getBoundingClientRect(), button = el.getBoundingClientRect();
+    const word = el.querySelector('b')!;
+    return digit.right <= button.right && digit.top >= button.top && digit.height >= 11 &&
+      digit.bottom <= word.getBoundingClientRect().top + 1 && word.scrollWidth <= word.clientWidth;
+  })).toBe(true);
   await expect(page.locator('.plate .target-name')).toBeHidden();
   await arrow.tap();
   await expect(page.locator('.plate .target-name')).toBeInViewport();
+  await page.setViewportSize({ width: 344, height: 882 });
+  await settled(page, { x: 1, y: 16 });
+  const cultist = page.getByRole('button', { name: /Show Riftbound Cultist off-screen/ });
+  await expect(cultist.locator('b')).toHaveText('Cultist');
+  expect(await cultist.locator('b').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
 });
 
 test('the Turnstile Coat replaces Maren’s cape, changes hands and restores her buckles', async ({ page }) => {

@@ -57,6 +57,9 @@ kbd { font: 700 11px/1 var(--sign); color: var(--muted); margin-left: 8px; }
 .pointer::after { content: ''; position: absolute; inset: -4px; transform: rotate(var(--bearing)); background: var(--rim); clip-path: polygon(85% 39%, 100% 50%, 85% 61%); }
 .pointer b, .pointer small { position: relative; font: 700 11px/1.08 var(--sign); max-width: 36px; white-space: nowrap; overflow: hidden; }
 .pointer small { color: var(--rim); font-size: 12px; }
+.pointer b { letter-spacing: -0.2px; }
+.pointer.numbered b { position: static; z-index: 1; margin-top: 5px; }
+.pointer.numbered b span { position: absolute; top: 0; right: 0; min-width: 13px; padding-inline: 2px; border-radius: 7px; background: var(--rim); color: var(--ink); text-shadow: none; font: 700 10px/12px var(--sign); }
 .pointer:hover::before, .pointer:focus-visible::before { background: #363544; }
 .combat-text { position: absolute; top: 0; left: 0; translate: -50% 0; display: grid; justify-items: center; gap: 2px; width: max-content; padding: 4px 6px 2px; border-radius: 5px; background: #14161ce8; box-shadow: 0 2px 5px #0005; }
 .combat-text[data-side=above] { translate: -50% -100%; }
