@@ -46,8 +46,16 @@ export class Dialogue {
   readonly root = h('section', { class: 'dialogue', hidden: true, 'aria-live': 'polite' });
   constructor(private readonly rng: Rng) {}
 
-  /** What is being said, in one line. Empty when nobody is talking. */
-  get said() { return this.root.hidden ? '' : [this.root.querySelector('h2')?.textContent, this.root.querySelector('.words > p:not(.roll)')?.textContent].filter(Boolean).join(': '); }
+  /** Only the line currently on screen belongs in the journal. */
+  get current() {
+    if (this.root.hidden) return;
+    const line = this.root.querySelector('.words > p:not(.roll)')?.textContent;
+    if (line) return { speaker: this.root.querySelector('h2')?.textContent ?? undefined, line };
+  }
+  get said() {
+    const current = this.current;
+    return current ? [current.speaker, current.line].filter(Boolean).join(': ') : '';
+  }
   earlier?: Exchange;
   close() { this.root.hidden = true; this.earlier = undefined; }
 

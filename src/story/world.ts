@@ -43,7 +43,7 @@ export class World {
   /** What just changed, in words, for the next line on screen to show. */
   private news: Notice[] = [];
   /** The last notices, including those reconstructed when a chapter resumes. */
-  readonly recent: string[] = [];
+  readonly recent: Notice[] = [];
   constructor(readonly tale: Tale) {}
 
   // ---- facts ----
@@ -56,7 +56,7 @@ export class World {
   end(id: string) { this.tale.ending = id; }
   tell(news: Notice, mode?: 'narrated') {
     if (!mode) this.news.push(news);
-    this.recent.push(plain(news));
+    this.recent.push(news);
     if (this.recent.length > 3) this.recent.shift();
   }
   notices() { return this.news.splice(0); }

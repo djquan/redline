@@ -269,8 +269,11 @@ test('loot notices carry the actual roll, keeping the wrapped find hidden until 
     { kind: 'find', item: { id: 'spark', stamp: 'hush', source: 'Battle', scene: 'ruin' }, text: expect.stringContaining('Quiet car') },
   ]);
   expect(w.hear()).toEqual([]);
+  expect(w.recent).toEqual(news);
   w.openChest();
-  expect(w.notices()).toEqual([{ kind: 'find', item: { id: 'maul', source: 'Thornwood chest', stamp: 'dawn' }, text: expect.stringContaining('First train') }]);
+  const parcel = w.notices();
+  expect(parcel).toEqual([{ kind: 'find', item: { id: 'maul', source: 'Thornwood chest', stamp: 'dawn' }, text: expect.stringContaining('First train') }]);
+  expect(w.recent).toEqual([...news.slice(1), ...parcel]);
   w.openChest();
   expect(w.notices()).toEqual([]);
 });

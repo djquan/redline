@@ -785,12 +785,15 @@ test.describe('keeping edits and context on the cover', () => {
     await expect(page.locator('.dialogue')).toContainText('got a shield', { timeout: 30000 });
     await page.getByRole('button', { name: 'The story so far' }).tap();
     const recap = page.locator('.story-so-far');
-    await expect(recap).toContainText('chair was taken');
-    await expect(recap).toContainText('got a shield');
-    await expect(recap).toContainText('Maren joins you.');
-    await expect(recap).toContainText('Maren approves.');
-    await expect(recap).toContainText('Warden Vane');
-    await expect(recap.locator('[data-mate=maren]')).toHaveCount(1);
+    await expect(recap.locator('.chapter-print img')).toHaveAttribute('src', 'scenes/tavern.webp');
+    await expect(recap.locator('.chapter-print')).toContainText('The Copper Kettle');
+    await expect(recap.locator('.current-page .answer')).toContainText('chair was taken');
+    await expect(recap.locator('.last-line b')).toHaveText('Maren Holt');
+    await expect(recap.locator('.last-line .face')).toBeVisible();
+    await expect(recap.locator('.last-line')).toContainText('got a shield');
+    await expect(recap.locator('.recent li')).toContainText(['Maren joins you.', 'Maren approves.']);
+    await expect(recap.locator('.lead')).toContainText('Warden Vane');
+    await expect(recap.locator('[data-mate=maren]')).toContainText('With you');
     await recap.locator('.chapter-log summary').tap();
     const log = recap.getByRole('list', { name: 'Earlier dialogue' });
     await expect(log).toContainText('Copper Kettle');
@@ -4774,6 +4777,17 @@ test('Thornwood spoils and the chest survive Continue without paying twice', asy
   await inspectTreasure(page, 'boot-note');
   expect(await worn(page)).toEqual([]);
   expect(await page.evaluate(() => window.redline.stage.world.getObjectByName('chest_lid')!.rotation.x)).toBeLessThan(-1);
+  await page.getByRole('button', { name: 'The story so far' }).tap();
+  const recap = page.locator('.story-so-far');
+  await expect(recap.locator('.chapter-print img')).toHaveAttribute('src', 'scenes/ruin.webp');
+  await expect(recap.locator('.journey-facts')).toContainText(`${3 * won.defeated!} silver`);
+  const parcel = won.loot!.chest!;
+  const award = recap.locator(`[data-loot="${parcel}"]`);
+  await expect(award).toContainText('Thornwood chest');
+  await expect(award).toContainText(BOONS[parcel]!.name);
+  await expect(award.locator('canvas')).toHaveAttribute('data-stamp', won.loot!.stamps![parcel]!);
+  await expect(recap.locator('.deeds li', { hasText: 'Express Boots' }).first().locator('svg')).toBeVisible();
+  await recap.getByRole('button', { name: 'Close' }).tap();
   // A tap on the story reveals the rest of the parcel before leaving the chest.
   await page.setViewportSize({ width: 568, height: 320 });
   const panel = page.locator('.dialogue');
@@ -6441,6 +6455,11 @@ test('read back a line mid-speech without revealing the next line or the road no
   await expect(log.locator('li').first()).toContainText('Maren Holt');
   await expect(log).not.toContainText('That was funny');
   await expect(recap).toContainText('That was funny');
+  await recap.getByRole('searchbox').fill('its got a shield');
+  await expect(log.locator('mark')).toHaveText('It’s got a shield');
+  await expect(log.locator('.byline .face')).toBeInViewport();
+  await expect(recap.getByRole('searchbox')).toBeInViewport({ ratio: 1 });
+  await expect(log).not.toContainText('That was funny');
 });
 
 test('an investigation changes the journal prompt and records the result of the actual check', async ({ page }) => {
@@ -7722,7 +7741,7 @@ test('a long conversation reveals older exchanges a page at a time and can searc
   await expect(rows).toHaveCount(30);
   await log.getByRole('searchbox').fill('Entry 11');
   await expect(rows).toHaveCount(1);
-  await expect(rows.first()).toContainText('Entry 11');
+  await expect(rows.first().locator('mark')).toHaveText('Entry 11');
   await log.getByRole('searchbox').press('Escape');
   await expect(log.getByRole('searchbox')).toHaveValue('');
   await expect(rows).toHaveCount(30);

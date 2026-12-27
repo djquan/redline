@@ -1,8 +1,79 @@
 import type { ChapterLog, Exchange } from '../story/history';
 import { STORY } from '../story/story';
-import { h } from './dom';
+import { BOONS } from '../rules/boons';
+import { STAMPS } from '../rules/stamps';
+import { impression } from '../render/ink';
+import type { Scene } from '../world/scenes';
+import { type Notice, type World, MATES, buildOf } from '../story/world';
+import { CAROL, DENISE, DREG, HESSA, HOB, KEEPER, MOTORMAN, NETTLE, RAY, VANE, VELL, VOLUNTEERS } from '../story/people';
+import { findArt } from './findArt';
+import { face, h } from './dom';
+
+// Only use names already present in a line. Unidentified voices stay anonymous.
+const speakers = new Map([...MATES.map(buildOf), ...VOLUNTEERS, CAROL, DENISE, DREG, HESSA,
+  HOB, KEEPER, MOTORMAN, NETTLE, RAY, VANE, VELL].map(person => [person.name, person.look]));
+
+function byline(name: string, needle = '') {
+  const look = speakers.get(name);
+  return h('b', { class: 'byline' }, look && face(look), h('span', {}, highlighted(name, needle)));
+}
+
+export interface Recap {
+  scene: Scene;
+  chapter?: string;
+  lead?: string;
+  choice?: string;
+  reply?: { speaker?: string; line: string };
+  past: ChapterLog[];
+  history: Exchange[];
+}
+
+function update(news: Notice) {
+  if (typeof news === 'string') return h('li', {}, news);
+  if (news.kind === 'battle') return h('li', {}, findArt('silver'), news.text);
+  const { id, source, stamp } = news.item;
+  return h('li', { 'data-loot': id }, findArt(id), h('span', {}, source, ' · ', h('b', {}, BOONS[id]!.name)),
+    stamp && h('span', {}, impression(stamp), STAMPS[stamp].name));
+}
+
+export function currentPage(w: World, { scene, chapter, lead, choice, reply }: Recap) {
+  const { level, silver } = w.tale;
+  return h('section', { class: 'current-page' },
+    h('div', { class: 'chapter-print' },
+      h('img', { src: `scenes/${scene.id}.webp`, alt: '' }),
+      h('small', {}, chapter && chapter !== scene.name ? chapter : scene.place),
+      h('h3', {}, scene.name),
+      h('div', { class: 'journey-facts' }, h('span', {}, 'Level ', level), h('span', {}, findArt('silver'), silver, ' silver'),
+        w.has('seats') && h('span', {}, w.full ? 'Every seat taken' : `${w.seats} empty seats`))),
+    lead && h('p', { class: 'lead' }, lead),
+    choice && h('p', { class: 'answer' }, h('b', {}, 'You chose '), `“${choice}”`),
+    reply && h('p', { class: 'last-line' }, reply.speaker && byline(reply.speaker), reply.line),
+    w.recent.length > 0 && h('ul', { class: 'recent', 'aria-label': 'Recent changes' }, w.recent.map(update)));
+}
 
 const plain = (s: string) => s.normalize('NFD').replace(/\p{Mark}|['’]/gu, '').toLowerCase();
+
+/** Map a match back to the original spelling, including accents and apostrophes. */
+function highlighted(value: string, needle: string) {
+  if (!needle) return value;
+  const text = plain(value);
+  if (!text.includes(needle)) return value;
+  const offsets: { start: number; end: number }[] = [];
+  for (const match of value.matchAll(/\P{Mark}\p{Mark}*/gu)) {
+    const start = match.index!, end = start + match[0].length;
+    for (let i = plain(match[0]).length; i > 0; i--) offsets.push({ start, end });
+  }
+  const parts: (string | HTMLElement)[] = [];
+  let from = 0;
+  for (let i = text.indexOf(needle); i !== -1; i = text.indexOf(needle, i + needle.length)) {
+    const { start } = offsets[i]!, { end } = offsets[i + needle.length - 1]!;
+    if (start < from) continue;
+    parts.push(value.slice(from, start), h('mark', {}, value.slice(start, end)));
+    from = end;
+  }
+  return [...parts, value.slice(from)];
+}
+
 const PAGE = 30;
 
 /** Keep dialogue outside the DOM until the player opens the log, then show a page at a time. */
@@ -31,17 +102,19 @@ export function transcript(past: ChapterLog[], current?: Exchange[]) {
   };
   const total = h('small', { role: 'status' });
   const more = h('button', { hidden: true }, 'Read older lines');
+  // A long journey may have hundreds of lines. Fold each one only on its first search.
+  const index = new Map<Exchange, string>();
   let results = rows, shown = 0;
   function append() {
-    const start = shown;
+    const start = shown, needle = plain(query.value.trim());
     for (const { title, turn, id } of results.slice(start, start + PAGE)) {
       const heading = past.length > 0 && results[shown - 1]?.id !== id;
       list.append(h('li', { tabIndex: -1 },
         heading && h('h3', {}, title),
-        turn.speaker && h('b', {}, turn.speaker),
-        turn.lines.map(line => h('p', {}, line)),
-        turn.chosen && h('p', { class: 'answer' }, h('b', {}, 'You chose'), ' · ', turn.chosen),
-        turn.check && h('small', {}, turn.check)));
+        turn.speaker && byline(turn.speaker, needle),
+        turn.lines.map(line => h('p', {}, highlighted(line, needle))),
+        turn.chosen && h('p', { class: 'answer' }, h('b', {}, 'You chose'), ' · ', highlighted(turn.chosen, needle)),
+        turn.check && h('small', {}, highlighted(turn.check, needle))));
       shown++;
     }
     more.hidden = shown === results.length;
@@ -52,7 +125,9 @@ export function transcript(past: ChapterLog[], current?: Exchange[]) {
     results = rows.filter(({ id, turn }) => {
       if (chapter.value !== 'all' && chapter.value !== id) return false;
       if (key !== 'all' && (key === 'choices' ? !turn.chosen : turn.speaker !== key)) return false;
-      return !needle || plain([turn.speaker, ...turn.lines, turn.chosen, turn.check].join(' ')).includes(needle);
+      if (!needle) return true;
+      if (!index.has(turn)) index.set(turn, plain([turn.speaker, ...turn.lines, turn.chosen, turn.check].join(' ')));
+      return index.get(turn)!.includes(needle);
     });
     total.textContent = results.length === 1 ? '1 match' : results.length
       ? results.length + ' matches · Most recent first' : 'No matches. Try a different word or filter.';
@@ -62,9 +137,13 @@ export function transcript(past: ChapterLog[], current?: Exchange[]) {
   }
   more.onclick = append;
   filter.onchange = chapter.onchange = query.oninput = show;
-  const log = h('details', { class: 'chapter-log' },
-    h('summary', {}, past.length ? 'Read back this journey' : 'Read back this chapter'),
+  const summary = h('summary', {}, past.length ? 'Read back this journey' : 'Read back this chapter');
+  const log = h('details', { class: 'chapter-log' }, summary,
     h('div', {}, chapters.length > 1 && chapter, filter, query, total), list, more);
-  log.ontoggle = () => { if (log.open && !total.textContent) show(); };
+  log.ontoggle = () => {
+    if (!log.open) return;
+    if (!total.textContent) show();
+    summary.scrollIntoView({ block: 'start' });
+  };
   return log;
 }

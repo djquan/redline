@@ -1,6 +1,6 @@
 import { radioNotes } from '../story/radio';
-import type { ChapterLog, Exchange } from '../story/history';
-import { transcript } from './recap';
+import { currentPage, type Recap, transcript } from './recap';
+import { findArt } from './findArt';
 import type { Muster } from '../story/director';
 import { type Mate, ALONG, MATES, type World, buildOf, firstName } from '../story/world';
 import { doorNotes } from '../story/doors';
@@ -16,7 +16,14 @@ import { h } from './dom';
 import { feeling, moveArt } from './bond';
 import { portraitOf, tagline } from './sheet';
 
-const card = (w: World, m: Mate, ...more: (HTMLElement | null)[]) => [portraitOf(buildOf(m)), h('b', {}, buildOf(m).name), h('span', {}, tagline(buildOf(m))), h('span', { class: 'feeling' }, feeling(w, m)), w.ours(m) && h('span', { class: 'signature' }, `${SIGNATURES[m]!.name}${w.trusts(m) ? '' : ', once they trust you'}`), ...more];
+function card(w: World, m: Mate, where?: string) {
+  const hero = buildOf(m);
+  return [
+    portraitOf(hero), h('b', {}, hero.name), h('span', {}, tagline(hero), where && h('small', {}, ' · ', where)),
+    h('span', { class: 'feeling' }, feeling(w, m)),
+    w.ours(m) && h('span', { class: 'signature' }, SIGNATURES[m]!.name, !w.trusts(m) && ', once they trust you'),
+  ];
+}
 
 /** Draws a screen again without losing the reader's place in it. `mark` is the attribute that tells its buttons apart. */
 function redraw(root: HTMLElement, mark: string, ...content: HTMLElement[]) {
@@ -86,30 +93,35 @@ export function growth(w: World, done: (picks: Record<string, string>) => void):
 }
 
 /** The story so far: who is with you, and what you'll be remembered for. */
-export function reckoning(w: World, back: () => void, recent: { choice?: string; reply: string; lead?: string; chapter?: string; past: ChapterLog[]; history: Exchange[] }): HTMLElement {
+export function reckoning(w: World, back: () => void, recent: Recap): HTMLElement {
   const notes = doorNotes(w), radio = radioNotes(w);
   const known = MATES.filter((m) => w.bond(m).standing !== 'unmet'), { tale } = w;
   const learned = [w.you, ...w.mates.map(buildOf)].flatMap((b) => w.grown(b).learned!.map((id) => ({ who: b.name, ...talent(id) })));
-  const signed = w.mates.filter((m) => w.trusts(m)).map((m) => ({ who: buildOf(m).name, ...SIGNATURES[m]! }));
-  const kept = Object.entries(tale.finds).flatMap(([who, ids]) => ids.map((id) => ({ who: who === tale.you.id ? tale.you.name : PREMADES.find((b) => b.id === who)?.name ?? '', ...BOONS[id]! })));
+  const signed = w.mates.filter(m => w.trusts(m)).map(m => ({
+    who: buildOf(m).name, icon: moveArt(m), name: SIGNATURES[m]!.name, text: SIGNATURES[m]!.text + ' Once a fight.',
+  }));
+  const kept = Object.entries(tale.finds).flatMap(([who, ids]) => {
+    const owner = who === tale.you.id ? tale.you : PREMADES.find(b => b.id === who);
+    return ids.map(id => ({ icon: findArt(id), who: owner?.name ?? '', ...BOONS[id]! }));
+  });
+  const group = (title: string, entries: { who: string; name: string; text: string; icon?: SVGElement | null }[]) =>
+    entries.length > 0 && h('section', { class: 'journal-group' }, h('h3', {}, title),
+      h('ul', { class: 'deeds' }, entries.map(x => h('li', {}, x.icon,
+        h('span', {}, h('b', {}, `${x.name}, ${x.who}. `), x.text)))));
   return h('div', { class: 'modal bench', role: 'dialog', 'aria-label': 'The story so far' }, h('div', { class: 'panel story-so-far' }, h('header', { class: 'head' }, h('h2', {}, 'The story so far'), h('button', { 'data-back': true, onclick: back }, 'Close')),
-    h('p', { class: 'note' }, [`Level ${tale.level}`, `${tale.silver} silver`, ...(w.has('seats') ? [w.full ? 'every seat taken' : `${w.seats} empty seats`] : [])].join(', ')),
-    w.teacher && h('p', { class: 'learned' }, `${firstName(w.teacher)} taught you ${SIGNATURES[w.teacher]!.name}. Under Attack while they stay at camp.`),
-    recent.chapter && h('h3', {}, recent.chapter),
-    recent.lead && h('p', {}, h('b', {}, recent.lead)),
-    recent.choice && h('p', {}, `You chose “${recent.choice}”`),
-    recent.reply && h('p', {}, recent.reply),
-    w.recent.length > 0 && h('p', { class: 'note' }, w.recent.join(' ')),
+    currentPage(w, recent),
     transcript(recent.past, recent.history),
     radio.length > 0 && h('section', { class: 'door-notes', 'aria-label': 'Below the Dial' },
       h('h3', {}, 'Below the Dial'), radio.map(line => h('p', {}, line))),
     notes.length > 0 && h('section', { class: 'door-notes', 'aria-label': 'At the doors' },
       h('h3', {}, 'At the doors'), notes.map(line => h('p', {}, line))),
-    known.length > 0 && h('div', { class: 'bench-row' }, known.map((m) => h('div', { class: 'benched' }, h('div', { class: 'mate', 'data-mate': m }, ...card(w, m))))),
-    signed.length > 0 && h('ul', { class: 'deeds' }, signed.map((x) => h('li', {}, h('b', {}, `${x.name}, ${x.who}. `), x.text, ' Once a fight.'))),
-    learned.length > 0 && h('ul', { class: 'deeds' }, learned.map((x) => h('li', {}, h('b', {}, `${x.name}, ${x.who}. `), x.text))),
-    kept.length > 0 && h('ul', { class: 'deeds' }, kept.map((x) => h('li', {}, h('b', {}, `${x.name}, ${x.who}. `), x.text))),
-    tale.deeds.length > 0 && h('ol', { class: 'deeds' }, tale.deeds.map((x) => h('li', {}, x)))));
+    known.length > 0 && h('section', { class: 'journal-group' }, h('h3', {}, 'Companions'),
+      h('div', { class: 'bench-row' }, known.map(m => h('div', { class: 'benched' },
+        h('div', { class: 'mate', 'data-mate': m }, ...card(w, m, w.ours(m) ? w.along(m) ? 'With you' : 'At camp' : undefined))))),
+      w.teacher && h('p', { class: 'learned' }, `${firstName(w.teacher)} taught you ${SIGNATURES[w.teacher]!.name}. Under Attack while they stay at camp.`)),
+    group('Signature moves', signed), group('Training', learned), group('Personal gear', kept),
+    tale.deeds.length > 0 && h('section', { class: 'journal-group' }, h('h3', {}, 'Along the way'),
+      h('ol', { class: 'deeds' }, tale.deeds.map(x => h('li', {}, x))))));
 }
 
 /** Three people who have nothing in common. */

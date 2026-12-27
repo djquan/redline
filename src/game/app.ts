@@ -110,7 +110,6 @@ export class App {
   private setup: Setup = { scene: 'metro', time: 'night', foes: ['plague-zombie', 'zombie-shambler', 'giant-rat', 'giant-rat'], goal: 'slay' };
   /** What the player picked lately, for a note to remember. */
   private picks: string[] = [];
-  private reply = '';
   private history: Exchange[] = [];
   /** The table this player is at, when they aren't playing alone. */
   private table: Table | null = null;
@@ -846,7 +845,6 @@ export class App {
   /** Skips what the player has already seen of a chapter they left partway. */
   private pickedUp(chapter: Chapter, d: Director): Director {
     this.picks = [];
-    this.reply = '';
     this.history = [];
     const replay = journaled(this.titled(chapter, d), save.trail.entries, {
       hero: (id) => this.heroes.find((c) => c.id === id) ?? toCreature(this.world!.party().find((b) => b.id === id) ?? this.world!.you),
@@ -903,13 +901,11 @@ export class App {
         this.picks = [...this.picks, chosen].slice(-5);
         const check = r.by ? r.by.name + (r.passed ? ' succeeded.' : ' failed.') : undefined;
         this.history.push({ speaker: who?.name, lines: [line], chosen, check });
-        this.reply = '';
         return r;
       },
       say: async (who, ...lines) => {
         await replay.say(who, ...lines);
         this.history.push({ speaker: who?.name, lines });
-        this.reply = lines.at(-1) ?? '';
       },
     };
   }
@@ -927,9 +923,11 @@ export class App {
     const over = (box: (done: () => void) => HTMLElement) => new Promise<void>((done) => { const el = box(() => { el.remove(); done(); }); this.screen.append(el); });
     const recap = (done: () => void) => {
       const chapter = STORY.find(c => c.id === save.chapter);
+      const last = this.history.at(-1);
+      const reply = last && !last.chosen && last.lines.at(-1);
       return reckoning(this.world!, done, {
-        chapter: chapter?.title, lead: chapter?.lead?.(this.world!, this.scene.id, !!this.walk),
-        choice: this.picks.at(-1), reply: this.dialogue.said || this.reply,
+        scene: this.scene, chapter: chapter?.title, lead: chapter?.lead?.(this.world!, this.scene.id, !!this.walk),
+        choice: this.picks.at(-1), reply: this.dialogue.current ?? (reply ? { speaker: last.speaker, line: reply } : undefined),
         past: save.chapters,
         history: this.dialogue.earlier ? [...this.history, this.dialogue.earlier] : this.history,
       });
