@@ -1,3 +1,4 @@
+import type { Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry } from 'three';
 import { toCreature } from '../../src/rules/character';
 import { BOONS } from '../../src/rules/boons';
 import type { End } from '../../src/story/letters';
@@ -1392,6 +1393,48 @@ test('the retirement card marks a single tappable ticket on the cover screen', a
   await expect(page.locator('.end')).toBeEnabled();
 });
 
+test('the Motorman checks his watch at Fort Totten, then returns to his combat square', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 344, height: 570 });
+  await open(page, 7, { largeText: true });
+  const run = board(PREMADES.slice(0, 4), 9, null, false, 'easy');
+  run.cleared = 5; run.aboard = null; run.signatures = [1, 2, 4];
+  await page.evaluate(r => {
+    const k = 'redline.save.v1';
+    localStorage.setItem(k, JSON.stringify({ ...JSON.parse(localStorage.getItem(k)!), run: r }));
+  }, run);
+  await page.reload();
+  await page.getByRole('button', { name: /^Last Train/ }).tap();
+  await page.locator('.ticket').tap();
+  await expect(page.locator('.dialogue')).toContainText('Tickets, please.');
+  expect(await page.evaluate(() => {
+    const { world } = window.redline.stage;
+    return [world.getObjectByName('october-repair')?.visible ?? false,
+      ...world.getObjectsByProperty('name', 'station-name').map(sign => (sign as Mesh<PlaneGeometry, MeshStandardMaterial>).material.name)];
+  })).toEqual([false, 'FORT TOTTEN', 'FORT TOTTEN']);
+  for (const [width, height] of [[344, 570], [751, 390], [704, 850]] as const) {
+    await page.setViewportSize({ width, height });
+    await expect.poll(() => page.evaluate(() => {
+      const { stage } = window.redline;
+      const root = stage.units.get('foe-0')!.actor.root;
+      const watch = root.getObjectByName('pocket-watch');
+      if (!watch?.visible) return false;
+      const face = root.getObjectByName('head')!;
+      const at = (o: typeof face) => stage.project(o.getWorldPosition(o.position.clone()));
+      const p = at(face);
+      return at(root).y - p.y > 52 && [at(watch), p].every(({ x, y }) => document.elementFromPoint(x, y)?.tagName === 'CANVAS');
+    })).toBe(true);
+  }
+  for (let i = 0; i < 3; i++) await page.locator('.dialogue .next').tap();
+  await expect(page.locator('.end:visible')).toBeVisible({ timeout: 60_000 });
+  expect(await page.evaluate(() => {
+    const { stage, battle } = window.redline;
+    const root = stage.units.get('foe-0')!.actor.root;
+    const cell = stage.screenOf(battle!.e.get('foe-0').pos), actual = stage.project(root.position.clone());
+    return !root.getObjectByName('pocket-watch')?.visible && Math.hypot(cell.x - actual.x, cell.y - actual.y) < 1;
+  })).toBe(true);
+});
+
 test('give the retirement card by touch, keep the Motorman alive and record the ending once', async ({ page }) => {
   await page.setViewportSize({ width: 704, height: 850 });
   await open(page);
@@ -1438,9 +1481,42 @@ test('give the retirement card by touch, keep the Motorman alive and record the 
   expect(await page.evaluate(() => window.redline.stage.world.getObjectByName('express-warning')?.visible)).toBe(false);
   await page.getByRole('button', { name: 'Continue' }).tap();
   await expect(page.locator('.dialogue')).toContainText('choir');
-  for (let i = 0; i < 2; i++) await page.getByRole('button', { name: 'Continue' }).tap();
+  const card = () => page.evaluate(() => {
+    const paper = window.redline.stage.world.getObjectByName('retirement-card');
+    if (!paper) return null;
+    // Check the ink itself. Lou and Sol signed on the left, only the choir on the right.
+    const ink = ['left', 'right'].flatMap(side => {
+      const leaf = paper.getObjectByName('card-' + side) as Mesh<PlaneGeometry, MeshBasicMaterial>;
+      const canvas = leaf.material.map!.image as HTMLCanvasElement;
+      return [0, 1].map(row => {
+        const section = canvas.getContext('2d')!.getImageData(40, row * canvas.height / 2 + 36, canvas.width - 80, canvas.height / 2 - 72);
+        return section.data.some((value, i) => i % 4 === 1 && value < 120);
+      });
+    });
+    return [ink, paper.getObjectByName('card-fold')!.rotation.y > 3];
+  });
+  await expect.poll(card).toEqual([[true, true, false, true], false]);
+  await page.getByRole('button', { name: 'Continue' }).tap();
+  await expect(page.locator('.dialogue')).toContainText('old crease');
+  await expect.poll(card).toEqual([[true, true, false, true], true]);
+  await page.getByRole('button', { name: 'Continue' }).tap();
   await expect(page.locator('.dialogue')).toContainText('watches his train');
-  expect(await page.evaluate(() => window.redline.stage.units.has('foe-0'))).toBe(true);
+  expect(await card()).toBeNull();
+  for (const [width, height] of [[344, 570], [751, 390], [704, 850]] as const) {
+    await page.setViewportSize({ width, height });
+    await expect.poll(() => page.evaluate(() => {
+      const { stage } = window.redline;
+      const sign = stage.world.getObjectByName('station-name')!;
+      const hand = stage.units.get('foe-0')!.actor.grip('main')!;
+      const head = stage.units.get('foe-0')!.actor.root.getObjectByName('head')!;
+      const palm = hand.getWorldPosition(hand.position.clone()), face = head.getWorldPosition(head.position.clone());
+      return palm.y > face.y && stage.project(palm).x - stage.project(face).x > 10 &&
+        [-1, 1].every(edge => {
+          const p = stage.project(sign.localToWorld(sign.position.clone().set(edge * 5.6, 0.9, 0)));
+          return document.elementFromPoint(p.x, p.y)?.tagName === 'CANVAS';
+        });
+    })).toBe(true);
+  }
   await page.getByRole('button', { name: 'Continue' }).tap();
   await expect(page.locator('.modal')).toContainText('including the driver');
   expect(await page.evaluate(() => window.redline.stage.units.has('foe-0'))).toBe(false);

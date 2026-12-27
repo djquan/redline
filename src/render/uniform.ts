@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { Look } from '../rules/look';
+import { swatch } from './wardrobe';
 import { batchSolids, box, cyl, mat } from './solids';
 
 /** Tailored to the bare skeleton rig. The cuffs ride the forearms so he can
@@ -41,6 +42,34 @@ export function stationCoat(bones: ReadonlyMap<string, THREE.Object3D>, look: Lo
     bones.get('upperarm' + side)?.add(sleeve);
     bones.get('lowerarm' + side)?.add(batchSolids(cuff, palette));
   }
+}
+
+/** The same cap can change hands in the story or be left on the fare gate. */
+export function operatorCap(look: Look) {
+  const { round, panel, finish } = swatch('operator-cap');
+  const navy = look.cloth, braid = look.accent;
+  round(navy, 0.66, 0.56, 0.26, 0, 0.98, 0);
+  round('#3b4966', 0.665, 0.655, 0.031, 0, 1.105, 0);
+  round('#151526', 0.584, 0.572, 0.098, 0, 0.83, 0);
+  round(braid, 0.59, 0.58, 0.039, 0, 0.858, 0);
+  round('#141522', 0.41, 0.41, 0.047, 0, 0.79, 0.421).rotation.x = 0.16;
+  panel('#face64', 0.153, 0.153, 0.044, 0, 0.946, 0.618, Math.PI / 4);
+  panel('#bd2847', 0.071, 0.083, 0.028, 0, 0.946, 0.649);
+  for (const side of [-1, 1]) {
+    for (const y of [0.93, 0.983]) panel(braid, 0.145, 0.028, 0.042, side * 0.142, y, 0.595);
+  }
+  return finish();
+}
+
+export function serviceBadge() {
+  const { panel, finish } = swatch('service-badge');
+  panel('#fff0b0', 0.147, 0.15, 0.037, 0, 0, 0, Math.PI / 4);
+  panel('#a32b40', 0.072, 0.084, 0.041, 0, 0, 0.012);
+  panel('#d8ae55', 0.185, 0.038, 0.039, 0, -0.118, 0);
+  const badge = finish();
+  badge.position.set(0.214, 0.128, 0.337);
+  badge.rotation.y = 0.42;
+  return badge;
 }
 
 /** The Motorman checks the same minute every night. */

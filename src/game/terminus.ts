@@ -15,6 +15,7 @@ export function terminus(): Scene {
   const station = SCENES.metro!;
   return {
     ...station, name: STATIONS.at(-1)!,
+    backdrop: station.backdrop?.map(p => p.prop === 'vault' ? { ...p, variant: 3 } : p),
     props: station.props.map(p => p.prop === 'pylon' || p.prop === 'train' ? { ...p, variant: 3 } : p),
   };
 }
@@ -29,9 +30,14 @@ export async function lastCall(stage: Stage, dialogue: Dialogue, run: Run, ready
   const card = ready ? 'Is that a card? I know that handwriting. When I call the express, come stand beside me. That’s the only time I can take my hand off the brake.'
     : first ? `${first.memory} Takes three signatures to get me off this shift.`
     : 'No? Five stops I’ve carried you, and not one of you asked who was driving.';
-  await dialogue.say(MOTORMAN, ['Tickets, please.', card, 'This train has never once gone back empty. Take your seats.'],
-    ready ? 'When a train is due, stand beside him. Gear → Give the card costs two actions.' : undefined);
-  stage.clearSpeaker();
+  const shift = stage.driverShot('tickets');
+  try {
+    await dialogue.say(MOTORMAN, ['Tickets, please.', card, 'This train has never once gone back empty. Take your seats.'],
+      ready ? 'When a train is due, stand beside him. Gear → Give the card costs two actions.' : undefined, [], shift?.page);
+  } finally {
+    shift?.dispose();
+    stage.clearSpeaker();
+  }
 }
 
 /** Clear the battlefield before the last passengers step onto the platform. */
@@ -42,17 +48,30 @@ export async function endOfLine(stage: Stage, dialogue: Dialogue, sound: Sound, 
     stage.hideRing(c.id);
   }
   for (const id of [...stage.units.keys()]) if (id !== 'foe-0' && !heroes.some(h => h.id === id)) stage.removeUnit(id);
-  stage.units.get('foe-0')?.actor.getUp();
+  const driver = stage.units.get('foe-0')?.actor;
+  driver?.lie(false);
+  driver?.rest();
   stage.hideRing('foe-0');
   stage.converse('foe-0', lead, MOTORMAN.name);
-  if (retired) {
-    await dialogue.say(MOTORMAN, ['I thought they’d forgotten.', run.signatures?.includes(4) ? 'Even the choir. They sang for me on my first day. I missed my stop.' : 'I’d better read the rest of these at home. It’s the print.']);
-  } else {
-    await dialogue.say(MOTORMAN, ['Well. End of the line, then.', 'Somebody has to drive it back.']);
+  const shift = stage.driverShot(retired ? 'retire' : 'relief');
+  try {
+    if (retired) {
+      await dialogue.say(MOTORMAN, ['I thought they’d forgotten.']);
+      stage.clearSpeaker();
+      const card = stage.retirementCard(run.signatures ?? []);
+      try {
+        await dialogue.say(MOTORMAN, [run.signatures?.includes(4) ? 'Even the choir. They sang for me on my first day. I missed my stop.' : 'I’d better read the rest of these at home. It’s the print.']);
+        card.fold();
+        await dialogue.say(null, ['He folds the card along its old crease and tucks it behind his badge.']);
+      } finally { card.dispose(); }
+    } else {
+      await dialogue.say(MOTORMAN, ['Well. End of the line, then.', 'Somebody has to drive it back.']);
+    }
+  } finally {
+    shift?.dispose();
+    stage.clearSpeaker();
   }
-  stage.clearSpeaker();
-  if (retired) await dialogue.say(null, ['He folds the card along its old crease and tucks it behind his badge.']);
-  else stage.removeUnit('foe-0');
+  if (!retired) stage.removeUnit('foe-0');
   stage.survey({ x: 5.5, y: 10.5 }, 0.64);
   stage.showObject('driver-cap', !retired);
   await stage.openExit(true);
@@ -68,19 +87,17 @@ export async function endOfLine(stage: Stage, dialogue: Dialogue, sound: Sound, 
     stage.survey({ x: spot.x + 0.5, y: spot.y + 0.5 }, 0.63);
   }
 
-  const platform = places.find(p => p.y === 4)!;
-  if (retired) {
-    stage.place('foe-0', platform);
-    stage.units.get('foe-0')?.actor.face(0, 0, true);
-    stage.survey({ x: platform.x + 0.5, y: 3.5 }, 0.74);
-  } else stage.survey({ x: 9, y: 3 }, 1);
-  sound.play('doors');
-  await stage.moveTrain(false);
-  if (retired) {
-    await dialogue.say(null, ['For the first time, the Motorman watches his train leave. He takes the stairs two at a time.']);
-    stage.removeUnit('foe-0');
-  } else {
-    await dialogue.say(null, ['The train goes home with nobody aboard.']);
+  if (retired) stage.place('foe-0', places.find(p => p.y === 4)!);
+  const departure = stage.lastDeparture();
+  try {
+    sound.play('doors');
+    await stage.moveTrain(false);
+    await dialogue.say(null, [retired
+      ? 'For the first time, the Motorman watches his train leave. He takes the stairs two at a time.'
+      : 'The train goes home with nobody aboard.']);
+  } finally { departure.dispose(); }
+  if (retired) stage.removeUnit('foe-0');
+  else {
     await arrive('relief-driver', RAY.look);
     stage.converse('relief-driver', lead, RAY.name);
     await dialogue.say(RAY, ['Ray Castellano. I’m his relief. I was supposed to be here at eight. What year is it?']);

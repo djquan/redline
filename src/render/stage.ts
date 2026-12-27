@@ -20,6 +20,7 @@ import { arrangeMarkers, edgeButton } from './markers';
 import { blackGlass, looseStone, savedSeat, stairwell, tollBell, watchRug } from './tollgate';
 import { watchInHand } from './watch';
 import { phoneInHand } from './phone';
+import { departure, driverShot, retirementCard, type Shift } from './last-shift';
 import { markedSeat, openReward, pencilCase } from './autograph';
 import type { Keepsake, Sitter } from './milo';
 import type { Closeup } from './closeup';
@@ -315,7 +316,7 @@ export class Stage {
         stairs.position.copy(b.o.position);
         this.set.add(stairs);
       }
-      if (scene.id === 'metro' && b.p.prop === 'pylon' && b.p.x === 5 && b.p.y === 6) {
+      if (scene.id === 'metro' && b.p.prop === 'pylon' && !b.p.variant && b.p.x === 5 && b.p.y === 6) {
         this.leak = platformLeak(b.o);
         this.set.add(this.leak.group);
       }
@@ -700,6 +701,28 @@ export class Stage {
     if (!act) return;
     this.cutCamera = true;
     return this.present(act);
+  }
+
+  driverShot(shift: Shift) {
+    const driver = this.units.get('foe-0');
+    if (!driver) return;
+    // The last combat labels were projected against a different camera.
+    this.overlay.querySelectorAll('.float').forEach(label => label.remove());
+    this.cutCamera = true;
+    return this.present(driverShot(shift, this.goal, driver.actor, this.units));
+  }
+
+  lastDeparture() {
+    this.cutCamera = true;
+    return this.present(departure(this.goal, this.units.get('foe-0')?.actor));
+  }
+
+  retirementCard(signatures: readonly number[]) {
+    this.dismissCloseup();
+    const card = retirementCard(signatures);
+    this.closeup = card;
+    this.set.add(card.group);
+    return { fold: card.fold, dispose: () => { if (this.closeup === card) this.dismissCloseup(); } };
   }
 
   private present(act: Performance) {

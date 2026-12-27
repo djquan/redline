@@ -16,7 +16,7 @@ import { redScarf } from './bridge';
 import { borrowedCoat, heraldTrumpet } from './coronation';
 import { winterWraps } from './creek';
 import { academicStole, apron, driverJacket, mailCap, oilskin, postCoat, radioVest, rainHat } from './wardrobe';
-import { pocketWatch, stationCoat } from './uniform';
+import { operatorCap, pocketWatch, serviceBadge, stationCoat } from './uniform';
 import { fitFinds } from './worn';
 import { buildGear } from './gear';
 import { glassWard, guardLink, scar, type Wear } from './shields';
@@ -37,7 +37,6 @@ const isBeast = (l: Look) => ['wolf', 'rat', 'ooze', 'imp'].includes(l.body);
 
 function feature(kind: Look['features'][number], look: Look): THREE.Object3D {
   const g = new THREE.Group();
-  if (kind === 'cap') g.name = 'operator-cap';
   const skin = new THREE.MeshStandardMaterial({ color: look.skin, roughness: 0.8 }), hair = new THREE.MeshStandardMaterial({ color: look.hair, roughness: 0.95 }), ivory = new THREE.MeshStandardMaterial({ color: '#efe6cf', roughness: 0.6 });
   const put = (geometry: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0, s: [number, number, number] = [1, 1, 1]) => { const mesh = new THREE.Mesh(geometry, m); mesh.position.set(x, y, z); mesh.rotation.set(rx, ry, rz); mesh.scale.set(...s); mesh.castShadow = true; g.add(mesh); };
   for (const s of [-1, 1]) {
@@ -57,7 +56,6 @@ function feature(kind: Look['features'][number], look: Look): THREE.Object3D {
   if (kind === 'beard') { put(new THREE.SphereGeometry(0.34, 10, 8), hair, 0, 0.1, 0.33, 0, 0, 0, [1, 1, 0.55]); put(new THREE.ConeGeometry(0.27, 0.62, 8), hair, 0, -0.24, 0.36, Math.PI - 0.12); }
   if (kind === 'tie') { const silk = new THREE.MeshStandardMaterial({ color: look.accent }); put(new THREE.BoxGeometry(0.13, 0.5, 0.04), silk, 0, 0.1, 0.36); put(new THREE.BoxGeometry(0.16, 0.12, 0.06), silk, 0, 0.36, 0.33); }
   if (kind === 'satchel') put(new THREE.BoxGeometry(0.2, 0.4, 0.5), new THREE.MeshStandardMaterial({ color: '#4a2c1a' }), -0.48, -0.25, 0);
-  if (kind === 'cap') { const felt = new THREE.MeshStandardMaterial({ color: look.cloth, roughness: 0.7 }), brass = new THREE.MeshStandardMaterial({ color: look.accent, metalness: 0.6, roughness: 0.35 }); put(new THREE.CylinderGeometry(0.66, 0.56, 0.26, 16), felt, 0, 0.98, 0); put(new THREE.CylinderGeometry(0.575, 0.575, 0.1, 16), brass, 0, 0.83, 0); put(new THREE.CylinderGeometry(0.4, 0.4, 0.05, 16), felt, 0, 0.8, 0.42, 0.2); }
   if (kind === 'glow') put(new THREE.SphereGeometry(0.5, 12, 10), new THREE.MeshBasicMaterial({ color: look.accent, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false }), 0, 0.4, 0, 0, 0, 0, [1.4, 1.4, 1.4]);
   return g;
 }
@@ -134,6 +132,10 @@ export class Actor {
       else if (f === 'station-coat') stationCoat(bones, look);
       else if (f === 'radio-vest') chest?.add(radioVest());
       else if (f === 'post-coat') chest?.add(postCoat());
+      else if (f === 'cap') {
+        head?.add(operatorCap(look));
+        if (look.features.includes('tie')) chest?.add(serviceBadge());
+      }
       else if (f === 'mail-cap') head?.add(mailCap(look.cloth));
       else if (f === 'driver-jacket') chest?.add(driverJacket());
       else if (f === 'kettle-apron') chest?.add(apron());
@@ -439,20 +441,24 @@ export class Actor {
     });
   }
 
-  checkTime(checking: boolean) {
-    if (checking) {
+  showWatch(visible: boolean) {
+    if (visible && !this.watch) {
       this.watch = pocketWatch();
       this.spin.add(this.watch);
+    }
+    if (this.watch) this.watch.visible = visible;
+    for (const prop of this.hands.r?.children ?? []) if (prop.userData.gear) prop.visible = !visible;
+  }
+
+  checkTime(checking: boolean) {
+    this.showWatch(checking);
+    if (checking) {
       this.pose('Idle', {
         'head.quaternion': new THREE.Euler(0.14, -0.15, 0),
         'upperarmr.quaternion': new THREE.Euler(1.24, 0, 0.35),
         'lowerarmr.quaternion': new THREE.Euler(0.18, 0, -0.24),
       });
-    } else if (this.watch) {
-      this.watch.visible = false;
-      this.rest();
-    }
-    for (const prop of this.hands.r?.children ?? []) if (prop.userData.gear) prop.visible = !checking;
+    } else this.rest();
   }
   lowerTrumpet() {
     const horn = this.spin.getObjectByName('herald-trumpet');

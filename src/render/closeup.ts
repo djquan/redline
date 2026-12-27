@@ -8,7 +8,7 @@ export interface Closeup {
 }
 
 /** Compose a model in front of the scene, keeping normal depth testing and the location's lighting. */
-export function closeup(subject: THREE.Group, animate: boolean, pose: (seconds: number, lift: number) => void): Closeup {
+export function closeup(subject: THREE.Group, animate: boolean, pose: (seconds: number, lift: number, dt: number, still: boolean) => void): Closeup {
   const group = new THREE.Group();
   group.name = 'story-closeup';
   const veil = new THREE.Mesh(new THREE.PlaneGeometry(), new THREE.MeshBasicMaterial({
@@ -25,7 +25,7 @@ export function closeup(subject: THREE.Group, animate: boolean, pose: (seconds: 
       if (!w || !h) return;
       elapsed = still ? 1 : Math.min(1, elapsed + dt);
       const lift = 1 - (1 - Math.min(1, elapsed / 0.42)) ** 3;
-      pose(elapsed, lift);
+      pose(elapsed, lift, dt, still);
       veil.material.opacity = 0.6 * lift;
 
       // Stay inside the dialogue-safe rectangle even as the underlying camera pans.

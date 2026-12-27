@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { MONSTER_LOOKS } from '../rules/data/monster-looks';
+import { operatorCap } from './uniform';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { batchSolids, box, cyl, glow, mat, sign } from './solids';
 
@@ -32,7 +34,7 @@ function coffers() {
   return new THREE.Mesh(flat, mat('#ffffff', { vertexColors: true, side: THREE.DoubleSide }));
 }
 
-export function vault() {
+export function vault(variant = 0) {
   // The backdrop anchor is tile (0, -1). Build in the platform's coordinates.
   const root = new THREE.Group(), g = new THREE.Group();
   g.position.set(-1, 0, 1); root.add(g);
@@ -47,7 +49,9 @@ export function vault() {
   box(g, 64, 0.18, 0.16, 24, 2.74, -1.47, red);
   box(g, 64, 0.12, 0.3, 24, 5.05, -1.35, lamp);
   box(g, 64, 0.18, 0.46, 24, 4.9, -1.34, cable);
-  const name = sign([{ text: 'FARRAGUT NORTH', size: 54 }], 11.2, 1.8, '#302834', ['#d21f43']);
+  const station = variant === 3 ? 'FORT TOTTEN' : 'FARRAGUT NORTH';
+  const name = sign([{ text: station, size: 54 }], 11.2, 1.8, '#302834', variant === 3 ? ['#07855f', '#d21f43'] : ['#d21f43']);
+  name.name = station;
   for (const x of [12, 36]) {
     const lettering = new THREE.Mesh(new THREE.PlaneGeometry(11.2, 1.8), name);
     lettering.name = 'station-name';
@@ -127,12 +131,10 @@ export function faregate() {
   for (let i = 0; i < 4; i++) box(g, 0.04, 0.044, 0.48, 0.4, 0.39 + 0.1 * i, -0.19, trim);
   cyl(g, 0.21, 0.21, 0.14, 0.42, 0.9, 0, trim, 10).rotation.z = Math.PI / 2;
   box(g, 0.5, 0.06, 0.53, 0, 1.339, 0.46, glow('#ff3b4f', 1.4)).name = 'gate-light';
-  const cap = new THREE.Group();
-  cap.name = 'driver-cap'; cap.visible = false; cap.position.set(0, 1.3, -0.35); g.add(cap);
-  cyl(cap, 0.53, 0.42, 0.27, 0, 0.07, 0, mat('#202940'), 12);
-  cyl(cap, 0.43, 0.44, 0.08, 0, 0, 0, mat('#deb252'), 12);
-  cyl(cap, 0.38, 0.38, 0.055, 0, 0, 0.29, mat('#141521'), 12);
-  box(cap, 0.14, 0.14, 0.05, 0, 0.12, 0.47, mat('#edc679'));
+  const cap = operatorCap(MONSTER_LOOKS.motorman!);
+  cap.name = 'driver-cap'; cap.visible = false;
+  cap.position.set(0, 0.74, -0.35); cap.rotation.y = 0.73;
+  cap.scale.setScalar(0.82); g.add(cap);
   const arm = new THREE.Group();
   arm.name = 'gate-arm'; arm.position.set(0.48, 0.98, 0); g.add(arm);
   box(arm, 1.16, 0.28, 0.14, 0.58, -0.14, 0, mat('#c23b2e'));
