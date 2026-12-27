@@ -353,6 +353,7 @@ export class Stage {
         const pot = b.o.getObjectByName('supper-pot');
         if (pot) this.steam = steamRibbon(pot, 'supper-steam', 0.24, 2.28, 0);
       }
+      if (scene.id === 'georgetown' && b.p.prop === 'bollard' && b.p.x === 14) b.o.name = 'm-street-post';
       if (scene.id === 'georgetown' && b.p.prop === 'wagon') {
         const bags = roofRack();
         bags.position.copy(b.o.position);
@@ -485,8 +486,16 @@ export class Stage {
   }
 
   departures(destination: string, stops: string[] = []) {
-    const post = this.set.getObjectByName('station-pylon');
-    if (!post) return;
+    let post = this.set.getObjectByName('station-pylon');
+    if (!post) {
+      // After the standoff the waist-high post becomes a station. Keep the street clear in combat.
+      const curb = this.set.getObjectByName('m-street-post');
+      if (!curb) return;
+      post = buildLandmark('pylon', 1);
+      post.position.copy(curb.position);
+      curb.visible = false;
+      this.set.add(post);
+    }
     const old = post.getObjectByName('departures');
     if (old) { release(old); post.remove(old); }
     post.add(departureBoard(destination, stops));

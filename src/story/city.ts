@@ -401,10 +401,10 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
       await mutiny(d, w);
       if (!w.has('street-blood')) {
         await d.departures('LAST TRAIN');
-        await d.look({ x: 10.5, y: 5.5 }, 0.8);
+        await d.look({ x: 13.31, y: 2.31 }, 0.52);
       }
       await d.cue('doors');
-      await d.say(null, w.has('street-blood') ? 'Down the hill a chime sounds, two notes. People on both sides of the street flinch, the same way, at the same time.' : 'Down the hill a chime sounds, two notes. The pylon at the corner has changed again. LAST TRAIN.');
+      await d.say(null, w.has('street-blood') ? 'Down the hill a chime sounds, two notes. People on both sides of the street flinch, the same way, at the same time.' : 'Two notes, down the hill. A minute ago that post at the curb barely came up to your waist. Now it says LAST TRAIN.');
     },
   },
 };

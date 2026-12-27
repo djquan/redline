@@ -1716,6 +1716,23 @@ test.describe('the Night Window', () => {
     }
     await call.tap();
     await expect(talk).toContainText('O Street');
+    await reach(page, '.dialogue:has-text("get some glasses") .next');
+    await expect(talk).toContainText('LAST TRAIN');
+    const board = () => page.evaluate(() => {
+      const { stage } = window.redline, sign = stage.world.getObjectByName('departures');
+      if (!sign || sign.userData.lines[0] !== 'LAST TRAIN') return false;
+      const ends = [-2.6, 2.6].map(x => stage.project(sign.localToWorld(sign.position.clone().set(x, 0, 0))));
+      return ends.every(p => document.elementFromPoint(p.x, p.y)?.tagName === 'CANVAS')
+        && ends[1]!.x - ends[0]!.x > Math.min(innerWidth, innerHeight) * 0.39;
+    });
+    await expect.poll(board).toBe(true);
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+    await expect(talk).toContainText('LAST TRAIN');
+    for (const [width, height] of [[344, 540], [751, 390], [704, 850]] as const) {
+      await page.setViewportSize({ width, height });
+      await expect.poll(board, { message: 'Last train at ' + width }).toBe(true);
+    }
   });
 
   test('the borrowed minute can be wound and replayed from Gear', async ({ page }) => {
