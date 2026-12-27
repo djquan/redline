@@ -1,4 +1,9 @@
 import * as THREE from 'three';
+import type { SupperShot } from '../story/director';
+import type { Actor } from './actor';
+import { release } from './assets';
+import { closeUp, e, frame, turn, type Performance, type Performer } from './performance';
+import { steamRibbon } from './steam';
 import { closeup } from './closeup';
 import { ridersHand } from './handwriting';
 import { swatch } from './wardrobe';
@@ -52,4 +57,112 @@ export function readParcel(guest: Guest) {
     parcel.position.y = -1.48 * (1 - lift);
   });
   return { view, page: undefined };
+}
+
+type Cast = ReadonlyMap<string, Performer>;
+const { smoothstep } = THREE.MathUtils;
+
+export function missedDinner(answer: boolean, at: THREE.Vector3, cast: Cast, player: Actor, set: THREE.Object3D): Performance | undefined {
+  const denise = cast.get('extra-denise')?.actor;
+  if (!denise) return;
+  const left = player.takeMark(15.36, 21.65, 1.63, { 'head.quaternion': e(0.11, 0.38) });
+  const right = denise.takeMark(16.64, 20.66, 0.14, {
+    'upperarmr.quaternion': e(2.08, 0, 0.58), 'lowerarmr.quaternion': e(0.23, 0, -0.29),
+    'upperarml.quaternion': e(2.04, 0, -0.42), 'lowerarml.quaternion': e(0.19, 0, 0.77),
+  });
+  const parcel = packedBowl('DENISE');
+  parcel.scale.setScalar(0.32);
+  parcel.rotation.set(0.42, 0.14, 0);
+  parcel.position.set(16.63, 0.95, 21.34);
+  set.add(parcel);
+  const glance = turn(denise, 'head', e(0.52, -0.12), e(-0.07, 1.47, -0.12));
+  const reply = turn(denise, 'head', e(-0.07, 1.47, -0.12), e(-0.1, -0.52, 0.1));
+  at.set(16.02, 1.15, 21.18);
+  let t = 0;
+  return closeUp(cast, [player, denise], {
+    nameSide: 'above', framing: frame(4.23, 3.62),
+    tick(dt, still) {
+      t = still ? 2 : t + dt;
+      if (answer) reply(smoothstep(t, 0, 0.65));
+      else glance(smoothstep(t, 0.52, 1.26));
+    },
+    dispose() { parcel.removeFromParent(); release(parcel); left(); right(); },
+  });
+}
+
+/** Keep the striped wrapper under the bowl. The last helping looks like
+ * the dish the player picked, even if neither cook made it to the train. */
+function dish(meal: SupperShot['meal']) {
+  const { panel, oval, round, finish } = swatch('last-helping-' + (meal ?? 'bowl'));
+  panel('#aa233b', 0.86, 0.035, 0.74, 0, 0.02, 0);
+  for (const d of [-1, 1]) {
+    for (const z of [0.29, 0.33]) panel('#ffe8ae', 0.86, 0.012, 0.019, 0, 0.04, d * z);
+  }
+  round('#23526b', 0.35, 0.23, 0.18, 0, 0.12, 0);
+  round('#feebcd', 0.36, 0.35, 0.032, 0, 0.22, 0);
+  round('#ac4d1e', 0.32, 0.32, 0.018, 0, 0.23, 0);
+  if (meal === 'bread') {
+    for (let i = 0; i < 3; i++) {
+      const x = i * 0.055 - 0.06, y = 0.262 + i * 0.064;
+      oval('#bd5923', 0.29, 0.063, 0.24, x, y, 0);
+      oval('#ffc361', 0.26, 0.046, 0.22, x, y + 0.026, 0);
+    }
+    for (const z of [-0.12, 0, 0.12]) oval('#99481e', 0.112, 0.008, 0.023, 0.08, 0.45 - Math.abs(z) * 0.094, z);
+  } else if (meal === 'dumplings') {
+    for (const x of [-0.115, 0.115]) oval('#ffe3aa', 0.113, 0.089, 0.124, x, 0.264, -0.102);
+    oval('#ffca79', 0.223, 0.08, 0.103, 0, 0.27, 0.123);
+  } else if (meal === 'stew') {
+    for (const [x, z] of [[-0.17, -0.1], [0.17, -0.05], [-0.06, 0.16]] as const) {
+      round('#ff8520', 0.064, 0.065, 0.05, x, 0.25, z);
+      oval('#ffd594', 0.07, 0.05, 0.062, -z, 0.24, x);
+      oval('#89b533', 0.05, 0.021, 0.043, x * 0.4, 0.26, z * 0.4);
+    }
+  }
+  return finish();
+}
+
+export function atSupper(shot: SupperShot, at: THREE.Vector3, cast: Cast, player: Actor, set: THREE.Object3D): Performance | undefined {
+  const platform = shot.moment === 'gate';
+  const guest = cast.get(platform ? 'extra-denise' : 'extra-marcus')?.actor;
+  if (!guest) return;
+  const nurse = platform ? cast.get('extra-nurse')?.actor : undefined;
+  const question = nurse && nurse.takeMark(11.43, 22.71, 1.77, { 'upperarml.quaternion': e(1.51, 0, -0.46) });
+  const left = platform ? player.takeMark(12.78, 21.22, -0.3, {})
+    : player.takeMark(25.03, 7.96, 0.03, { 'head.quaternion': e(0.02, -0.49) }, 'Sit_Chair_Idle');
+  if (!platform) player.root.position.y = 0.77 - player.look.scale * 0.44;
+  const right = guest.takeMark(platform ? 15.37 : 23.07, platform ? 17.77 : 7.89, 0.18, {}, 'Sit_Chair_Idle');
+  guest.root.position.y = (platform ? 0.92 : 0.77) - guest.look.scale * 0.44;
+  const meal = dish(shot.meal);
+  if (platform) meal.position.set(16.29, 0.92, 17.2);
+  else meal.position.set(23.79, 0.77, 7.42);
+  set.add(meal);
+  const steam = new THREE.Group();
+  steam.scale.set(1.1, 0.64, 0.21);
+  steam.rotation.y = Math.PI;
+  if (!platform) {
+    const lamp = new THREE.PointLight('#ffdaaa', 4.9, 3.38, 1.69);
+    lamp.position.set(0.11, 2.04, 1.53);
+    meal.add(lamp);
+  }
+  steam.position.y = shot.meal === 'bread' ? 0.42 : 0.24;
+  meal.add(steam);
+  const curl = steamRibbon(steam, 'last-helping-steam', 0, 0, 0);
+  const reach = turn(guest, 'upperarml', e(2.43, 0, -0.66), e(1.49, 0, -1.26));
+  const hand = turn(guest, 'lowerarml', e(0.1, 0, 0.46), e(0.18, 0, 0.11));
+  const ask = turn(guest, 'head', e(0.04, 0.62), e(-0.24, 1.11, -0.09));
+  if (platform) at.set(13.73, 1.13, 19.81);
+  else at.set(24, 1.56, 7.6);
+  let t = 0, line = 1;
+  return closeUp(cast, nurse ? [player, guest, nurse] : [player, guest], {
+    nameSide: 'above', framing: platform ? frame(9.86, 3.67) : frame(4.45, 3.99),
+    page(n) { line = n; t = 0; },
+    tick(dt, still) {
+      t = still ? 2 : t + dt;
+      const lift = shot.moment === 'stay' ? (line === 1 ? 1 - smoothstep(t, 0.49, 1.41) : 0) : smoothstep(t, 0.12, 1.24);
+      reach(lift); hand(lift);
+      ask(line === 2 ? smoothstep(t, 0, 0.74) : 0);
+      curl(t);
+    },
+    dispose() { meal.removeFromParent(); release(meal); left(); right(); question?.(); },
+  });
 }

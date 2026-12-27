@@ -100,15 +100,19 @@ export async function serveDenise(d: Director, w: World) {
   if (!w.has('supper-packed') || w.has('supper-marcus') || !w.once('supper-served')) return;
   w.flag('denise-trusts');
   w.did('Denise got to sit down for five minutes.');
+  await d.look({ x: 8, y: 10 }, 0.52, { acting: 'another-denise' });
   await d.say(null, 'Denise reads the name on the parcel and looks behind her, as though there might be another Denise.');
-  await d.say(DENISE, 'You know, about a hundred people have asked me what time it is. You’re the first person who’s noticed I missed dinner.');
+  await d.say({ ...DENISE, acting: 'missed-dinner' }, 'You know, about a hundred people have asked me what time it is. You’re the first person who’s noticed I missed dinner.');
+  await d.look({ x: 7, y: 9 }, 0.59, { acting: { meal: recipeFor(w.tale)?.id, moment: 'gate' } });
   await d.say(null, 'You take her place at the gate. For five minutes, everyone who asks you the time gets the same answer.');
 }
 
 export async function serveMarcus(d: Director, w: World, who: Speaker) {
   if (!w.has('supper-marcus') || !w.once('supper-served')) return;
   w.did('You kept a place for Marcus on the 8:47.');
-  const dish = recipeFor(w.tale)?.name.toLowerCase();
+  const recipe = recipeFor(w.tale);
+  const dish = recipe?.name.toLowerCase();
+  await d.look({ x: 11, y: 3 }, 0.5, { acting: { meal: recipe?.id, moment: 'steam' } });
   await d.say(null, `You open the parcel on the seat between you. ${dish ? 'The smell of ' + dish + ' fills the car. ' : ''}Steam curls straight through his hand.`);
-  await d.say(who, 'I can’t taste it. But I can smell it. I didn’t know I could still do that.', 'Would you mind sitting here a minute? We used to wait till the other one got home.');
+  await d.say({ ...who, acting: { meal: recipe?.id, moment: 'stay' } }, 'I can’t taste it. But I can smell it. I didn’t know I could still do that.', 'Would you mind sitting here a minute? We used to wait till the other one got home.');
 }

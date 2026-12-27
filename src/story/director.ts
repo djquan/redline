@@ -1,3 +1,4 @@
+import type { Recipe } from './recipes';
 import type { Stamp } from '../rules/stamps';
 import type { CampDetail } from '../world/camp';
 import type { Spoils } from './pack';
@@ -16,12 +17,13 @@ import type { Mate, World } from './world';
 
 export type StoryCue = 'bell' | 'knock' | 'watch' | 'doors' | 'answer';
 export interface CampShot { companion: Mate; moment: 'ask' | 'stay' | 'friends' | 'part' }
-export type ActingShot = CampShot | 'watch-floor' | 'clean-boots' | 'tracker' | 'dent' | 'salute' | 'chair'
+export interface SupperShot { meal: Recipe['id'] | undefined; moment: 'gate' | 'steam' | 'stay' }
+export type ActingShot = CampShot | SupperShot | 'watch-floor' | 'clean-boots' | 'tracker' | 'dent' | 'salute' | 'chair'
   | 'aldis' | 'under-gate' | 'find-wren' | 'hess' | 'bran' | 'take-stock' | 'last-touch'
   | 'still-up' | 'shout' | 'the-order' | 'shout-lass' | 'drop-it'
   | 'names-at-the-wall' | 'notebook' | 'in-ink' | 'signature' | 'apology' | 'thesis' | 'five-fingers' | 'hat-off'
   | 'len' | 'violet' | 'between-seats' | 'by-window' | 'a-story' | 'sisters' | 'neecy' | 'off-the-clock'
-  | 'for-marcus' | 'for-denise'
+  | 'for-marcus' | 'for-denise' | 'another-denise' | 'missed-dinner'
   | 'cousins' | 'two-notes'
   | 'flash-of-red' | 'there-you-are' | 'the-other-cup' | 'come-here' | 'on-her-palm'
   | 'cold-pocket' | 'pips-badge' | 'one-way'

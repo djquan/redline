@@ -39,7 +39,7 @@ function platform(w: World, boarded = 0) {
   const dog: Required<Speaker> = { name: 'Biscuit', look: { ...MILO.look, body: 'wolf', scale: 0.81, tint: '#d69b58',
     features: signed ? ['floppy-ears', 'collar', 'inked-paw'] : rewarded ? ['floppy-ears', 'collar'] : ['floppy-ears'] } };
   return [
-    { ...DENISE, at: { x: 8, y: 10 }, facing },
+    { ...DENISE, id: 'extra-denise', at: { x: 8, y: 10 }, facing },
     ...(w.has('riders-saved') ? [{ ...RAY, at: { x: 9, y: 7 }, facing }] : []),
     { ...MILO, look: milo, id: 'extra-milo', at: boyAt, facing: dogAt },
     { ...dog, id: 'extra-biscuit', at: dogAt, facing: { x: dogAt.x + 1, y: dogAt.y + 0.46 } },

@@ -1,7 +1,7 @@
 import type { Mate, Tale } from './world';
 
 export interface Recipe {
-  id: string;
+  id: 'bread' | 'stew' | 'dumplings';
   name: string;
   cooks: [Mate, Mate];
   start: [string, string, string];

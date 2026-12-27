@@ -6212,7 +6212,7 @@ test('on the express the Motorman salutes without claiming a badge', async ({ pa
   expect((await saved(page)).tale.flags).not.toContain('motorman-badge');
 });
 
-async function inTheLastCar(page: Page, ids: string[]) {
+async function expectCastInView(page: Page, ids: string[]) {
   await expect.poll(() => page.evaluate(ids => {
     const { stage } = window.redline;
     return ids.every(id => {
@@ -6236,14 +6236,14 @@ for (const together of [true, false]) test('Marcus and Denise share the window e
   await reach(page, '.dialogue:has-text("empty seat") .next');
   await expect(page.locator('.speaker-name')).toHaveText('Marcus Okafor');
   const both = ['extra-denise', 'extra-marcus'];
-  await inTheLastCar(page, both);
+  await expectCastInView(page, both);
   await page.locator('.dialogue .next').tap();
   await page.setViewportSize({ width: 751, height: 390 });
   await page.reload();
   await page.getByRole('button', { name: /^Continue/ }).tap();
   await expect(page.locator('.speaker-name')).toHaveText('Denise Okafor');
   await expect(page.locator('.dialogue')).toContainText(together ? 'off the clock' : 'got your message');
-  await inTheLastCar(page, both);
+  await expectCastInView(page, both);
   await page.locator('.dialogue .next').tap();
   await expect.poll(() => page.evaluate(() => window.redline.stage.units.get('grukka')!.actor.root.visible)).toBe(true);
 });
@@ -6268,13 +6268,13 @@ test('the Reeds hold hands between the seats even when the last car is crowded',
   })).toBe(true);
   await page.locator('.dialogue .next').tap();
   const trio = ['extra-tomas', 'extra-ede', 'extra-lisbet'];
-  await inTheLastCar(page, trio);
+  await expectCastInView(page, trio);
   await page.locator('.dialogue .next').tap();
   await expect(page.locator('.speaker-name')).toHaveText('Tomas');
-  await inTheLastCar(page, trio);
+  await expectCastInView(page, trio);
   await page.locator('.dialogue .next').tap();
   await expect(page.locator('.speaker-name')).toHaveText('Ede');
-  await inTheLastCar(page, trio);
+  await expectCastInView(page, trio);
 });
 
 test('Farragut volunteers leave only after their names are read and the Reeds meet on board', async ({ page }) => {
@@ -6339,7 +6339,7 @@ for (const [seed, answer] of [[24, 'Back away'], [7, 'Fold the list']] as const)
 }
 
 async function expectBootBells(page: Page, names: string[]) {
-  await inTheLastCar(page, ['fizzwick', ...names.map(name => 'extra-' + name)]);
+  await expectCastInView(page, ['fizzwick', ...names.map(name => 'extra-' + name)]);
   await expect.poll(() => page.evaluate(() => {
     const stage = window.redline.stage, bard = stage.units.get('fizzwick')!.actor.root;
     const held: string[] = [];
@@ -8235,9 +8235,57 @@ for (const guest of ['platform', 'brother']) test('the saved plate reaches the i
   await openStory(page, guest === 'platform' ? 'last-train' : 'doors', packed);
   await reach(page, guest === 'platform' ? '.dialogue:has-text("name on the parcel") .next' : '.dialogue:has-text("Steam curls") .next');
   await expect(page.locator('.speaker-name')).toHaveText(guest === 'platform' ? 'Denise Okafor' : 'Marcus Okafor');
+  await expect.poll(() => page.evaluate(guest => {
+    const stage = window.redline.stage;
+    const prop = stage.world.getObjectByName(guest === 'platform' ? 'supper-for-DENISE' : 'last-helping-stew');
+    if (!prop?.visible) return false;
+    const p = stage.project(prop.getWorldPosition(prop.position.clone()));
+    return document.elementFromPoint(p.x, p.y)?.tagName === 'CANVAS';
+  }, guest)).toBe(true);
   const served = (await saved(page)).tale;
   expect(served.flags).toContain('supper-served');
-  if (guest === 'platform') expect(served.flags).toContain('denise-trusts');
+  if (guest === 'platform') {
+    expect(served.flags).toContain('denise-trusts');
+    await page.locator('.dialogue .next').tap();
+    await expect(page.locator('.dialogue')).toContainText('her place at the gate');
+    await expectCastInView(page, ['you', 'extra-nurse', 'extra-denise']);
+    await expect.poll(() => page.evaluate(() => {
+      const stage = window.redline.stage;
+      return !stage.world.getObjectByName('supper-for-DENISE')
+        && !!stage.world.getObjectByName('last-helping-stew')
+        && stage.units.get('extra-denise')!.actor.root.position.y > 0.4;
+    })).toBe(true);
+  }
+});
+
+for (const dish of ['bread', 'dumplings']) test('Marcus reaches into the steam after Continue · ' + dish, async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 480 });
+  await openStory(page, 'doors', tale([], w => {
+    for (const key of ['marcus', 'supper-packed', 'supper-marcus', 'cooked-' + dish]) w.flag(key);
+  }), 7, { largeText: true, reduceMotion: true });
+  await reach(page, '.dialogue:has-text("got your message") .next');
+  await expect(page.locator('.dialogue')).toContainText('Steam curls');
+  const check = async () => {
+    await expectCastInView(page, ['you', 'extra-marcus']);
+    await expect.poll(() => page.evaluate(dish => {
+      const stage = window.redline.stage, bowl = stage.world.getObjectByName('last-helping-' + dish);
+      const root = stage.units.get('extra-marcus')!.actor.root;
+      if (!bowl?.getObjectByName('last-helping-steam')) return false;
+      const hand = root.getObjectByName('handl')!.getWorldPosition(root.position.clone());
+      const p = stage.project(hand.clone());
+      return hand.y > bowl.position.y + 0.5 && Math.hypot(hand.x - bowl.position.x, hand.z - bowl.position.z) < 0.21
+        && document.elementFromPoint(p.x, p.y)?.tagName === 'CANVAS';
+    }, dish)).toBe(true);
+  };
+  await check();
+  await page.setViewportSize({ width: 751, height: 390 });
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await check();
+  await reach(page, '.dialogue:has-text("Would you mind sitting") .next');
+  await expect(page.locator('.dialogue')).toContainText('Doors closing');
+  expect(await page.evaluate(() => !window.redline.stage.world.getObjectByName('last-helping-steam')
+    && window.redline.stage.units.get('you')!.actor.root.position.y === 0)).toBe(true);
 });
 
 test('the story so far points to the camp fire and the pan bread comes back on the last night', async ({ page }) => {
@@ -9515,7 +9563,7 @@ test('Hessa remembers the tea at the bridge and gives Maren the missing name', a
   await page.setViewportSize({ width: 344, height: 570 });
   await reach(page, '.dialogue:has-text("The little girl was Wren") .next');
   await expect(page.locator('.dialogue')).toContainText('how to spell Wren');
-  await inTheLastCar(page, ['maren', 'hessa', 'wren']);
+  await expectCastInView(page, ['maren', 'hessa', 'wren']);
   await expect.poll(() => page.evaluate(() => {
     const stage = window.redline.stage;
     const joint = (id: string, name: string) => {

@@ -10,6 +10,7 @@ import { goodbye, stillUp, underGate } from './bridge-acting';
 import { credit, fiveFingers } from './notebook';
 import { atThePool, offDuty, onTheStep } from './relief';
 import { atWindow, emberhands, okafors, reeds } from './reunion';
+import { atSupper, missedDinner } from './helping';
 import { coldPocket } from './one-way';
 import { lastEvening } from './last-evening';
 import { atTheFire, shieldWork } from './camp-acting';
@@ -201,10 +202,13 @@ function first(at: THREE.Vector3, tomas: Actor, page: THREE.Mesh): Performance {
 export function performanceFor(shot: ActingShot, at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, hero: string, set: THREE.Object3D): Performance | undefined {
   const player = cast.get(hero), elf = cast.get('ilyrene')?.actor, dean = cast.get('foe-0')?.actor;
   if (typeof shot === 'object') {
+    if ('meal' in shot) return player && atSupper(shot, at, cast, player.actor, set);
     const friend = cast.get(shot.companion)?.actor;
     return player && friend && lastEvening(shot, at, cast, player.actor, friend, set);
   }
   switch (shot) {
+    case 'another-denise': case 'missed-dinner':
+      return player && missedDinner(shot === 'missed-dinner', at, cast, player.actor, set);
     case 'cousins': case 'two-notes': return bellAnswer(shot === 'two-notes', at, cast);
     case 'flash-of-red': case 'there-you-are': case 'the-other-cup': case 'come-here': case 'on-her-palm':
       return emberhands(shot, at, cast, set);
