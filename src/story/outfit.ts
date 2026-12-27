@@ -1,7 +1,7 @@
 import { BOONS } from '../rules/boons';
 import { setOf } from '../rules/sets';
 import type { Build } from '../rules/character';
-import { type Find, gear, quality, SLOTS } from './pack';
+import { type Find, equip, gear, quality, SLOTS } from './pack';
 import type { Tale } from './world';
 
 export interface Suggestion { hero: Build; items: Find[] }
@@ -39,4 +39,20 @@ export function suggest(tale: Tale, party: Build[]): Suggestion[] {
     spare.splice(spare.indexOf(item), 1);
   }
   return open.filter(s => s.items.length).map(({ hero, items }) => ({ hero, items }));
+}
+
+/** One move, no stowing. Include personal keepsakes, which never appear in the shared pack. */
+export function pairings(tale: Tale, party: Build[], id: string) {
+  const set = setOf(id);
+  if (!set) return [];
+  return party.flatMap(hero => {
+    if (tale.equipped?.[id] === hero.id) return [];
+    const { fixed, worn, sets } = gear(tale, hero);
+    if (sets.includes(set)) return [];
+    const partner = [...fixed, ...worn].find(key => key !== id && set.pieces.includes(key));
+    if (!partner) return [];
+    const trial = { ...tale, equipped: { ...tale.equipped } };
+    if (!equip(trial, hero, id) || !gear(trial, hero).sets.includes(set)) return [];
+    return [{ hero, partner }];
+  });
 }

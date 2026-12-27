@@ -9660,6 +9660,53 @@ test('every shared find can be picked up and read on both sides on a small phone
   expect((await saved(page)).tale.equipped ?? {}).toEqual({});
 });
 
+test('a small screen shows who loses the set before a transfer', async ({ page }) => {
+  await page.setViewportSize({ width: 344, height: 545 });
+  await openStory(page, 'siding', tale(['maren', 'pip'], w => {
+    w.tale.finds.maren = ['deadman'];
+    w.tale.finds.pip = ['minute'];
+    w.tale.pack = [{ id: 'token', source: 'Thornwood chest', stamp: 'dawn' }, { id: 'coat', source: 'Battle' }];
+    w.tale.equipped = { token: 'pip' };
+  }), 11, { largeText: true });
+  await page.locator('.open-pack').tap();
+  const pack = page.locator('.pack');
+  await pack.getByRole('button', { name: 'Inspect Lucky Token' }).tap();
+  await expect(pack.locator('.find-match .set-loss')).toHaveText('Pip Underlark loses Last Chance on transfer.');
+  await pack.getByRole('button', { name: 'View gear for Maren Holt' }).tap();
+  const item = pack.locator('[data-find=token]');
+  for (const part of [item.locator('h3'), item.locator('.set-loss'), item.getByRole('button', { name: 'Transfer Lucky Token' })]) {
+    await expect(part).toBeInViewport({ ratio: 0.99 });
+    expect(await part.evaluate(el => {
+      const r = el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + 2));
+    })).toBe(true);
+  }
+  expect((await saved(page)).tale.equipped).toEqual({ token: 'pip' });
+});
+
+test('inspect a match for a keepsake and see who can complete a set', async ({ page }) => {
+  await page.setViewportSize({ width: 344, height: 545 });
+  await openStory(page, 'siding', tale(['maren', 'pip'], w => {
+    w.tale.finds.maren = ['deadman'];
+    w.tale.pack = [{ id: 'token', source: 'Thornwood chest' }];
+  }), 11, { largeText: true });
+  await page.locator('.open-pack').tap();
+  const pack = page.locator('.pack');
+  await pack.getByRole('button', { name: 'Inspect Lucky Token' }).tap();
+  const match = pack.locator('.find-match');
+  await expect(match).toContainText('Maren');
+  await expect(match).toContainText('Dead Man’s Handle');
+  await match.getByRole('button', { name: 'View gear for Maren Holt' }).tap();
+  await expect(pack.getByRole('button', { name: 'Maren Holt', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  expect((await saved(page)).tale.equipped ?? {}).toEqual({});
+  const equip = pack.getByRole('button', { name: 'Equip Lucky Token' });
+  await expect(equip).toBeInViewport();
+  await equip.tap();
+  await pack.getByRole('button', { name: 'Inspect Lucky Token' }).tap();
+  await expect(match).toContainText('Set active on Maren');
+  expect((await saved(page)).tale.equipped).toEqual({ token: 'maren' });
+});
+
 test('inspect a stamped find, turn it over and put it back without moving anyone’s gear', async ({ page }) => {
   await page.setViewportSize({ width: 344, height: 545 });
   const party = tale(['maren', 'pip'], w => {

@@ -64,6 +64,8 @@ test('a friend sees the host move stamped gear while their pack is open and afte
     await item.getByRole('button', { name: 'Inspect Track Lantern' }).click();
     const detail = pack.locator('.inspect-find');
     await expect(detail).toContainText('Tam Ashby');
+    const match = detail.getByRole('button', { name: 'View gear for Maren Holt' });
+    await expect(match).toBeVisible();
     await detail.getByRole('button', { name: 'Turn over' }).click();
     await expect(detail).toContainText('charcoal');
     await host.locator('.open-pack').click();
@@ -80,6 +82,7 @@ test('a friend sees the host move stamped gear while their pack is open and afte
     await expect(detail).toContainText('Maren Holt', { timeout: 12_000 });
     await expect(detail).toContainText('charcoal');
     await detail.getByRole('button', { name: 'Turn back' }).click();
+    await expect(match).toHaveCount(0);
     await expect(detail).toContainText('Set active on Maren Holt');
     await detail.getByRole('button', { name: 'Put back' }).click();
     await expect(item.getByRole('button', { name: 'Inspect Track Lantern' })).toBeFocused();

@@ -72,10 +72,23 @@ export function pack(w: World, close: () => void, save: (() => void) | null, not
         const action = mine ? 'Stow' : full ? 'Compare' : reason || (holder ? 'Transfer' : 'Equip');
         return h('article', { class: 'pack-item', 'data-find': id, 'data-tier': quality(id) },
           h('button', { 'data-inspect': id, 'aria-label': 'Inspect ' + item.name, title: 'Inspect ' + item.name, onclick: () => {
-            reading = inspectFind(w, find, () => {
+            reading = inspectFind(w, find, showHero => {
               reading?.card.remove();
               reading = undefined;
               panel.hidden = false;
+              const wearer = builds.find(hero => hero.id === showHero);
+              if (wearer) {
+                selected = wearer;
+                view = 'All';
+                status.textContent = '';
+                draw();
+                roster.querySelector<HTMLElement>('[aria-pressed=true]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+                const article = body.querySelector<HTMLElement>(`[data-find="${id}"]`)!;
+                article.scrollIntoView({ block: 'start' });
+                const action = article.querySelector<HTMLButtonElement>('button:not([data-inspect])') ?? article.querySelector('button');
+                action?.focus();
+                return;
+              }
               const origin = body.querySelector<HTMLElement>(`[data-inspect="${id}"]`) ?? body.querySelector<HTMLElement>('.pack-views [aria-pressed=true]');
               origin?.focus({ preventScroll: true });
             });
@@ -83,11 +96,12 @@ export function pack(w: World, close: () => void, save: (() => void) | null, not
             root.append(reading.card);
             reading.turn.focus({ preventScroll: true });
           } }, findArt(id)),
-          h('div', {}, h('small', {}, `${quality(id)} · ${scene ? SCENES[scene]!.name : source}`), h('h3', {}, item.name), h('p', {}, item.text),
+          h('div', {}, h('small', {}, `${quality(id)} · ${scene ? SCENES[scene]!.name : source}`), h('h3', {}, item.name),
+            breaksSet && h('p', { class: 'set-loss' }, giver.hero.name, ' loses ', breaksSet.name, mine ? ' if stowed.' : ' on transfer.'),
+            h('p', {}, item.text),
             stamp && stampLine(stamp),
             set && h('p', { class: partner && !reason ? 'set-effect' : 'set-name' },
               set.name, partner && !reason && (mine ? worn.includes(id) : !sets.includes(set)) ? ' + ' + BOONS[partner]!.name : ' · 2 pieces', ' · ', set.text),
-            breaksSet && h('p', { class: 'set-loss' }, giver.hero.name, ' loses ', breaksSet.name, mine ? ' if stowed.' : ' on transfer.'),
             reason === 'Can’t use' && h('p', { class: 'note' }, eligible.length ? `Can use this · ${eligible.join(', ')}` : 'Nobody in the party can use this yet.'),
             h('b', {}, mine && !worn.includes(id) ? 'Inactive · already learned' : holder ? `Equipped · ${holder.name}` : 'In the pack')),
           save && h('button', { disabled: reason === 'Can’t use', 'aria-label': action + ' ' + item.name, onclick: () => {
