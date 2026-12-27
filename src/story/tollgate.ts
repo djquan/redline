@@ -8,6 +8,18 @@ import { type Mate, type World, firstName, namesOf } from './world';
 
 /** The Conductor comes first, because he is the one to stop. */
 const CONGREGATION: Cast[] = [{ id: 'rift-adept', name: VELL.name, look: VELL.look }, { id: 'cultist' }, { id: 'skeleton-guard' }, { id: 'skeleton-guard', round: 2 }];
+const INTERRUPTED = CONGREGATION.slice(0, -1);
+
+/** The last guard may already be gone in a small party's version of the fight. */
+function breakChant(heroes: number) {
+  const before = fit(CONGREGATION, heroes), after = fit(INTERRUPTED, heroes);
+  const lost = before[after.length];
+  if (!lost) return { effect: 'Weaken the Conductor', detail: 'Vell grips the altar with both hands. The sheet slips to the floor. He has to kneel to pick it up.' };
+  if (lost.round) return { effect: 'Stop reinforcements', detail: 'Boots on the far stairs stop halfway down. A moment later they’re going back up.' };
+  if (lost.id === 'cultist') return { effect: 'Face the Conductor alone', detail: 'The cultist bolts for the stairs. Vell looks over his shoulder for an answer that doesn’t come.' };
+  return { effect: 'Drive off one guard', detail: 'A skeleton lowers its sword, turns on one heel and marches straight back into the pit.' };
+}
+
 /** What the old road sends when somebody tries to use it without paying. */
 const COLLECTORS: Cast[] = [{ id: 'skeletal-champion' }, { id: 'rift-adept', name: VELL.name, look: VELL.look, guest: true }, { id: 'skeleton-guard' }, { id: 'skeleton-guard', round: 2 }, { id: 'skeleton-guard', round: 3 }];
 const COUSINS: Cast[] = [{ id: 'goblin-warrior', name: DREG.name }, { id: 'wolf' }, { id: 'goblin-warrior', ...NETTLE }];
@@ -476,6 +488,7 @@ export const TOLLGATE: Chapter[] = [
       await d.say(null, 'Each name sets the bell swinging. The elf points to the bottom of the sheet. Below the last stop, in fresh ink, a list of people.');
       await d.look({ x: 10.5, y: 10.5 }, 0.85, { acting: 'warning' });
       await d.say(ily, 'It’s WHEE-ton, Osric. Nine languages he taught me. Can’t get him to listen about one vowel.', 'Those are stops. They bring the train here. Once he starts reading people’s names, they die. He means to fill every empty seat so the dead can finally get off.');
+      const interruption = breakChant(w.beside.length + 1);
       let heard = false, map = false;
       for (;;) {
         const question = heard
@@ -486,7 +499,7 @@ export const TOLLGATE: Chapter[] = [
           ...only(!map, { id: 'what', text: 'What is on that sheet?', check: { skill: 'occultism', dc: 15 } }),
           ...only(heard, { id: 'help', text: `${spoken(w.seats)} lives to free forty-one thousand. I’ll help you fill the train.`, why: 'Take up his cause' }),
           ...only(heard, { id: 'stop', text: 'Put the sheet down. There has to be another way to stop a train.', check: { skill: 'diplomacy', dc: map ? 13 : 16 } }),
-          ...only(w.has('vane-truth') || w.has('tern-knock'), { id: 'doors', text: 'Break the chant. “Doors closing.”', why: w.has('vane-truth') ? 'Vane’s words · Fight with fewer guards' : 'Tern’s words · Fight with fewer guards' }),
+          ...only(w.has('vane-truth') || w.has('tern-knock'), { id: 'doors', text: 'Break the chant. “Doors closing.”', why: `${w.has('vane-truth') ? 'Vane' : 'Tern'}’s words · ${interruption.effect}`, tone: 'blood' }),
           { id: 'fight', text: heard ? 'You don’t get to choose who dies for it.' : 'Attack the Conductor before he can read another name.', tone: 'blood' },
         ]);
         if (c.id === 'ask') {
@@ -560,10 +573,10 @@ export const TOLLGATE: Chapter[] = [
           break;
         }
         const shaken = c.id === 'doors';
-        const guards = shaken ? CONGREGATION.slice(0, -1) : CONGREGATION;
+        const guards = shaken ? INTERRUPTED : CONGREGATION;
         if (shaken) {
           await d.meet(guards);
-          await d.say(null, 'The chant breaks. Footsteps retreat up the stairs. When the Conductor finds his place again, you can hear the shake in his voice.');
+          await d.say(null, 'The chant breaks. ' + interruption.detail);
         }
         if (c.passed === false) await d.say(VELL, 'I looked for one for nine years. I’m so tired of people having just thought of it.');
         await d.say(VELL, 'Stand clear, please.');

@@ -4616,14 +4616,41 @@ for (const answer of ['read', 'not']) test(`three people wait by the altar, surv
   await reach(page, read ? '.dialogue:has-text("You said our names together") .next' : '.dialogue:has-text("all three on one tab") .next');
 });
 
+for (const [mates, effect, detail, enemies] of [
+  [[], 'Weaken the Conductor', 'grips the altar', 1],
+  [['maren', 'brannoch'], 'Drive off one guard', 'skeleton', 2],
+  [['maren', 'brannoch', 'pip'], 'Stop reinforcements', 'stairs', 3],
+] as const) test(`Doors closing tells a party of ${mates.length + 1} what the words will do`, async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 570 });
+  const source = mates.length ? 'Vane' : 'Tern';
+  await openStory(page, 'crypt', tale([...mates], w => w.flag(mates.length ? 'vane-truth' : 'tern-knock')), 7, { largeText: true });
+  await reach(page, '.dialogue:has-text("Those are stops") .next');
+  const doors = page.locator('[data-choice=doors]');
+  await expect(doors).toContainText(`${source}’s words · ${effect}`);
+  await doors.tap();
+  await expect(page.locator('.dialogue')).toContainText(detail);
+  if (!mates.length) await expect(page.locator('.dialogue')).not.toContainText('Footsteps');
+  await reach(page, '.dialogue:has-text("The spell breaks") .next');
+  await expect(page.locator('.lesson')).toContainText('Bring the Conductor to 0 HP', { timeout: 20_000 });
+  const fight = await page.evaluate(() => {
+    const { e } = window.redline.battle!;
+    return { foes: e.creatures.filter(c => c.side === 'foe').length, later: e.late.length, health: e.get('foe-0').maxHp };
+  });
+  expect(fight).toMatchObject({ foes: enemies, later: 0 });
+  if (!mates.length) expect(fight.health).toBeLessThan(14); // Vell has 14 HP against a solo hero before the interruption.
+});
+
 test('Doors closing leaves a small party facing the Conductor alone', async ({ page }) => {
   await page.setViewportSize({ width: 412, height: 570 });
   await openStory(page, 'crypt', tale(['fizzwick'], w => w.flag('tern-knock')));
   const foes = () => page.evaluate(() => [...window.redline.stage.units.keys()].filter(k => k.startsWith('foe-')).sort());
   await expect(page.locator('.dialogue')).toContainText('Osric Vell', { timeout: 20_000 });
   expect(await foes()).toEqual(['foe-0', 'foe-1']);
-  await reach(page, '[data-choice=doors]');
+  await reach(page, '.dialogue:has-text("Those are stops") .next');
+  await expect(page.locator('[data-choice=doors]')).toContainText('Face the Conductor alone');
+  await page.locator('[data-choice=doors]').tap();
   await expect(page.locator('.dialogue')).toContainText('The chant breaks');
+  await expect(page.locator('.dialogue')).toContainText('cultist');
   expect(await foes()).toEqual(['foe-0']);
   await page.reload();
   await page.getByRole('button', { name: /^Continue/ }).tap();
