@@ -21,8 +21,15 @@ export function suggest(tale: Tale, party: Build[]): Suggestion[] {
       const candidates = open.filter(({ load, slots }) => slots && !load.fixed.includes(item.id) && boon.fits(load.c))
         .map(slot => {
           const { fixed, worn, sets, c } = slot.load;
-          const pair = set && !sets.includes(set) && [...fixed, ...worn].some(id => set.pieces.includes(id));
-          return { slot, pair: Number(pair), fit: boon.suits(c) };
+          // Prefer completing a set immediately, then opening a pair the
+          // same person can wear. A rare singleton can still take a spare slot.
+          let pair = 0;
+          if (set && !sets.includes(set)) {
+            if ([...fixed, ...worn].some(id => set.pieces.includes(id))) pair = 2;
+            else if (slot.slots >= 2 && spare.some(({ id }) => id !== item.id &&
+              set.pieces.includes(id) && !fixed.includes(id) && BOONS[id]!.fits(c))) pair = 1;
+          }
+          return { slot, pair, fit: boon.suits(c) };
         }).sort((a, b) => b.pair - a.pair || b.fit - a.fit || b.slot.slots - a.slot.slots);
       const best = candidates[0];
       return best ? [{ item, ...best, choices: candidates.length }] : [];

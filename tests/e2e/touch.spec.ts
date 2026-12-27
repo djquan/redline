@@ -10778,6 +10778,23 @@ for (const [width, height] of [[344, 600], [751, 390], [933, 620]] as const) {
   });
 }
 
+test('share out finds spots a complete pair among three loose items', async ({ page }) => {
+  await page.setViewportSize({ width: 344, height: 545 });
+  await openStory(page, 'siding', tale([], w => {
+    w.tale.pack = ['token', 'badge', 'lantern'].map(id => ({ id, source: 'Battle' }));
+  }), 7, { largeText: true });
+  await page.locator('.open-pack').tap();
+  await page.locator('.share-finds').tap();
+  const list = page.locator('.outfit');
+  await expect(list).toContainText('Gain Night Watch');
+  await expect(list.getByRole('checkbox', { name: /Track Lantern/ })).toBeChecked();
+  await expect(list.getByRole('checkbox', { name: /Transit Authority Badge/ })).toBeChecked();
+  expect((await saved(page)).tale.equipped ?? {}).toEqual({});
+  await list.getByRole('button', { name: 'Equip 2 finds' }).tap();
+  await expect(page.locator('.pack-items')).toContainText('Night Watch active');
+  expect((await saved(page)).tale.equipped).toEqual({ badge: 'you', lantern: 'you' });
+});
+
 test('share spare finds by hero, leave one out, and see the set and stamp after Continue', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 600 });
   const initial = { sneer: 'you', vest: 'maren' };

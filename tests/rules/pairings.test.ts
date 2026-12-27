@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { PREMADES } from '../../src/rules/premades';
-import { pairings } from '../../src/story/outfit';
+import { pairings, suggest } from '../../src/story/outfit';
 import { World, newTale, buildOf } from '../../src/story/world';
 
 test('a personal keepsake can finish a set without disturbing a companion’s gear', () => {
@@ -28,4 +28,12 @@ test('a duplicate, a noncaster and an already active set never get misleading ad
   for (const id of ['deadman', 'transfer']) expect(pairings(t, [maren], id)).toEqual([]);
   t.finds.maren.push('minute');
   expect(pairings(t, [maren], 'token')).toEqual([]);
+});
+
+test('two spare pieces can finish a set even if a rarer unrelated piece came first', () => {
+  const w = new World(newTale({ ...buildOf('maren'), id: 'you' }));
+  w.tale.pack = ['token', 'badge', 'lantern'].map(id => ({ id, source: 'Battle' }));
+  const before = structuredClone(w.tale);
+  expect(suggest(w.tale, w.party())[0]?.items.map(item => item.id).sort()).toEqual(['badge', 'lantern']);
+  expect(w.tale).toEqual(before);
 });
