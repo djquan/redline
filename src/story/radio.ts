@@ -159,9 +159,9 @@ export async function studio(d: Director, w: World) {
   let reply: Channel;
   for (;;) {
     const spot = await d.roam([
-      { id: 'receiver', label: 'Blue telephone', at: { x: 3, y: 2 }, done: seen.has('receiver'), height: 3.6 },
-      { id: 'dispatch', label: 'Dispatch case', at: { x: 17, y: 11 }, done: seen.has('dispatch') },
-      { id: 'mic', label: 'Open microphone', purpose: 'exit', at: { x: 9, y: 5 }, height: 2.5 },
+      { id: 'receiver', label: 'Blue telephone', model: 'payphone', at: { x: 3, y: 2 }, done: seen.has('receiver'), height: 4.6 },
+      { id: 'dispatch', label: 'Dispatch case', model: 'dispatch-case', height: 2.5, at: { x: 17, y: 11 }, done: seen.has('dispatch') },
+      { id: 'mic', label: 'Open microphone', model: 'mixing-desk', purpose: 'exit', at: { x: 9, y: 5 }, height: 4.2 },
     ]);
     if (spot === 'receiver') {
       seen.add(spot);

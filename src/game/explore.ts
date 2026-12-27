@@ -4,7 +4,7 @@ import type { Look } from '../rules/look';
 import type { Stage } from '../render/stage';
 
 /** Something in the scene worth walking up to. */
-export interface Hotspot { id: string; actor?: string; label: string; at: Pt; /** Occupied squares. Tapping any one approaches from the edge. */ footprint?: Pt[]; purpose?: 'lead' | 'exit'; height?: number; look?: Look; facing?: Pt; /** Still standing there, with nothing left to say. */ done?: boolean }
+export interface Hotspot { id: string; actor?: string; model?: string; label: string; at: Pt; /** Occupied squares. Tapping any one approaches from the edge. */ footprint?: Pt[]; purpose?: 'lead' | 'exit'; height?: number; look?: Look; facing?: Pt; /** Still standing there, with nothing left to say. */ done?: boolean }
 
 type Walker = Pick<Creature, 'id' | 'pos'>;
 
@@ -40,7 +40,7 @@ export class Explore {
     // Publish all destinations together, already positioned for the first tap.
     for (const s of spots) {
       if (s.done) continue;
-      const el = stage.addMarker(s.label, s.at, s.height ?? (s.look ? 3 : 1.6), () => void this.go(s.at, s));
+      const el = stage.addMarker(s.label, s.at, s.height ?? (s.look ? 3 : 1.6), () => void this.go(s.at, s), s.model);
       if (s.purpose) {
         el.dataset.purpose = s.purpose;
         el.setAttribute('aria-description', s.purpose === 'exit' ? 'Continue to the next scene' : 'Current lead');

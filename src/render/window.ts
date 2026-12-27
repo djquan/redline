@@ -71,7 +71,7 @@ export function nightWindow() {
     box(hand, 0.075, length, 0.06, 0, -0.04, 0.17, mat(color));
     hand.rotation.z = -time * Math.PI * 2; clock.add(hand);
   }
-  cyl(g, 0.16, 0.29, 0.2, -1.6, 1.34, 0.36, brass);
+  cyl(g, 0.16, 0.29, 0.2, -1.6, 1.34, 0.36, brass).name = 'service-bell';
   cyl(g, 0.055, 0.055, 0.1, -1.6, 1.54, 0.36, brass);
   // The watch and its claim card sit beside the bell.
   const watch = new THREE.Group();
@@ -90,6 +90,7 @@ export function nightWindow() {
 
 export function parcel() {
   const g = new THREE.Group(), red = mat('#bc3029'), metal = mat('#c9ac7b');
+  g.name = 'lunch-tin';
   box(g, 1.64, 0.92, 1.4, 0, 0, 0, mat('#314945'));
   box(g, 1.79, 0.12, 1.55, 0, 0.92, 0, mat('#865031'));
   box(g, 1.04, 0.5, 0.66, 0, 1.04, 0, red);

@@ -58,6 +58,7 @@ export function taxiRadio() {
 
 export function mixingDesk() {
   const g = new THREE.Group(), wood = mat('#8e4b35'), ink = mat('#252734'), teal = mat('#3d6261');
+  g.name = 'mixing-desk';
   const white = mat('#ffedce'), red = glow('#ff4434', 0.95), light = glow('#ffbc58', 1.4);
   box(g, 7.9, 1.2, 1.8, 0, 0, 0, wood);
   box(g, 7.6, 0.14, 1.72, 0, 1.2, 0, teal);

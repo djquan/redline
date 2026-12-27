@@ -3,7 +3,7 @@ import type { Director } from './director';
 import { DENISE } from './people';
 import type { World } from './world';
 
-export const boat = { id: 'boat', label: 'Paper boat', at: BOAT_BENCH, height: 2.6 };
+export const boat = { id: 'boat', label: 'Paper boat', model: 'paper-boat', at: BOAT_BENCH, height: 2.6 };
 
 export async function takeBoat(d: Director, w: World) {
   await d.look(boat.at, 0.55, { acting: 'timetable' });
@@ -26,7 +26,7 @@ export async function crossing(d: Director, w: World) {
   let lit = 0, hint = false;
   for (;;) {
     const id = await d.roam([denise, ...FERRY_LIGHTS.map((lamp, i) => ({
-      ...lamp, footprint: [lamp.at], height: 4.1, done: i < lit || (hint && i !== lit),
+      ...lamp, model: 'beacon-' + lamp.id, footprint: [lamp.at], height: 4.1, done: i < lit || (hint && i !== lit),
     }))]);
     if (id === denise.id) break;
     const lamp = FERRY_LIGHTS[lit]!;

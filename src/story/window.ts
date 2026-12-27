@@ -12,11 +12,11 @@ const CLERKS: Cast[] = [
 ];
 const COUNTER = { x: 9, y: 5 }, PHONE = { x: 14, y: 8 };
 const evidence = [
-  { id: 'tin', label: 'Red lunch tin', height: 2.3, at: { x: 5, y: 6 },
+  { id: 'tin', label: 'Red lunch tin', model: 'lunch-tin', height: 2.3, at: { x: 5, y: 6 },
     line: 'A dented red tin. Under the lid, in green ink, “A. Whitlock. Night shift. Two rings when you get in, please. I don’t care how late. C.”' },
-  { id: 'phone', label: 'Blue telephone', height: 4.6, at: PHONE,
+  { id: 'phone', label: 'Blue telephone', model: 'payphone', height: 4.6, at: PHONE,
     line: 'LOCAL CALLS. 10¢. Below that, somebody has scratched a little triumph into the paint. “They can’t charge you if nobody picks up.”' },
-  { id: 'file', label: 'Drawer W', height: 5.1, at: { x: 10, y: 0 },
+  { id: 'file', label: 'Drawer W', model: 'drawer-w', height: 5.1, at: { x: 10, y: 0 },
     line: 'WHITLOCK, Carol. M Street. Missing since 8:46 p.m. Under DESCRIPTION she’s put, “One minute. He said he’d be one minute.” Under VALUE she’s worn through the paper.' },
 ];
 
@@ -26,9 +26,9 @@ async function office(d: Director, w: World) {
   if (missing) await d.showObject('unclaimed-sneaker', true);
   for (;;) {
     const id = await d.roam([
-      ...(missing && !seen.has('sneaker') ? [{ id: 'sneaker', label: 'Red sneaker', at: { x: 9, y: 11 }, height: 2.6 }] : []),
+      ...(missing && !seen.has('sneaker') ? [{ id: 'sneaker', label: 'Red sneaker', model: 'unclaimed-sneaker', at: { x: 9, y: 11 }, height: 2.6 }] : []),
       ...evidence.filter(s => !seen.has(s.id)),
-      { id: 'bell', label: 'Ring for service', purpose: 'lead', height: 6.8, at: COUNTER },
+      { id: 'bell', label: 'Ring for service', model: 'service-bell', purpose: 'lead', height: 6.8, at: COUNTER },
     ]);
     if (id === 'sneaker') {
       seen.add(id);

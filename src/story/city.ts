@@ -42,7 +42,7 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
       await d.look({ x: 6.15, y: -0.12 }, 1.08);
       await d.say(null, 'A river with a roof on it. The ceiling is one long stone vault, coffered like a temple’s, and the lights in the floor don’t gutter.', 'You know where to stand. Weekdays, far end of the platform. Your fingers curl around a cup that isn’t there.');
       const woman = { id: 'denise', label: 'A woman with a radio', at: crank, actor: 'foe-1', height: 3, purpose: 'lead' as const };
-      const collar = { id: 'collar', label: 'Red collar', at: { x: 8, y: 8 }, height: 2.1 };
+      const collar = { id: 'collar', label: 'Red collar', model: 'lost-collar', at: { x: 8, y: 8 }, height: 2.1 };
       for (;;) {
         const id = await d.roam([woman, ...(w.has('red-collar') ? [] : [collar]), ...(w.has('paper-boat') ? [] : [boat])]);
         if (id === 'denise') break;

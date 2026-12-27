@@ -1390,9 +1390,57 @@ test('narrow battle controls show all vitals and leave room for actions across r
   await pointer.tap({ timeout: 5000 });
 });
 
+/** Touch the model at its real height instead of tapping its pin or aiming at the floor. */
+async function tapFind(page: Page, object: string, rise = 0) {
+  await page.locator('.marker').first().waitFor();
+  const point = await page.evaluate(({ object, rise }) => {
+    const { stage } = window.redline, model = stage.world.getObjectByName(object)!;
+    const p = stage.project(model.localToWorld(model.position.clone().set(0, rise, 0)));
+    return { ...p, clear: model.visible && document.elementFromPoint(p.x, p.y) === stage.renderer.domElement };
+  }, { object, rise });
+  expect(point.clear, object).toBe(true);
+  await page.touchscreen.tap(point.x, point.y);
+}
+
+test('the two objects on the platform benches can be picked up by touching them', async ({ page }) => {
+  await page.setViewportSize({ width: 344, height: 540 });
+  await openStory(page, 'farragut', tale(['maren', 'grukka', 'ilyrene']));
+  await reach(page, '.dialogue:has-text("cup") .next');
+  await tapFind(page, 'lost-collar');
+  await expect(page.locator('.dialogue')).toContainText('BISCUIT');
+  await page.locator('.dialogue .next').tap();
+  await page.locator('.dialogue .next').tap();
+  await tapFind(page, 'paper-boat');
+  await expect(page.locator('.dialogue')).toContainText('ferry timetable');
+});
+
+test('the three lamp emblems on the Mall respond to a finger in the right order', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 570 });
+  await openStory(page, 'mall', tale(['maren', 'grukka', 'ilyrene'], w => w.flag('paper-boat')));
+  await reach(page, '.dialogue:has-text("Try the lamps") .next');
+  for (const [lamp, line] of [['bell', 'clear note'], ['gull', 'gull lifts off'], ['star', 'NIGHT FERRY PASS']] as const) {
+    await tapFind(page, 'beacon-' + lamp, 3.1);
+    await expect(page.locator('.dialogue')).toContainText(line);
+    await page.locator('.dialogue .next').tap();
+  }
+});
+
 test.describe('the Night Window', () => {
   test.use({ viewport: { width: 412, height: 570 } });
   const onCounter = (page: Page) => page.evaluate(() => window.redline.stage.world.getObjectByName('unclaimed-minute')?.visible);
+
+  test('tap the drawer pull, receiver, lunch tin, sneaker and brass service bell themselves', async ({ page }) => {
+    await openStory(page, 'window', tale([], w => w.flag('riders-saved')));
+    await reach(page, '[data-choice=investigate]');
+    for (const [model, height, clue] of [
+      ['drawer-w', 0, 'DESCRIPTION'], ['payphone', 2.5, '10¢'], ['lunch-tin', 1.5, 'Two rings'],
+      ['unclaimed-sneaker', 0, 'green coat'], ['service-bell', 0, 'wife’s claim'],
+    ] as const) {
+      await tapFind(page, model, height);
+      await expect(page.locator('.dialogue:visible')).toContainText(clue);
+      await page.locator('.dialogue .next').tap();
+    }
+  });
 
   test('looking around shows the actual finds on both screens of a foldable', async ({ page }) => {
     await openStory(page, 'window', tale(['maren', 'brannoch', 'pip'], w => w.flag('riders-saved')), 7, { largeText: true });
@@ -3904,6 +3952,20 @@ test.describe('Below the Dial', () => {
     expect((await saved(page)).tale.letter).toEqual({ id: 'open', to: 'Fran' });
     await page.getByRole('button', { name: 'The story so far' }).tap();
     await expect(page.getByRole('region', { name: 'Below the Dial' })).toContainText('Fran');
+  });
+
+  test('the phone, dispatch case and mixing desk in Studio B all work by touch', async ({ page }) => {
+    await visit(page);
+    await page.locator('[data-choice=listen]').tap();
+    await tapFind(page, 'payphone', 2.5);
+    await expect(page.locator('.dialogue')).toContainText('Two short flashes');
+    await page.locator('.dialogue .next').tap();
+    await tapFind(page, 'dispatch-case', 1.5);
+    await expect(page.locator('.dialogue')).toContainText('take the steps');
+    await page.locator('.dialogue .next').tap();
+    await page.setViewportSize({ width: 704, height: 850 });
+    await tapFind(page, 'mixing-desk', 1.4);
+    await expect(page.locator('[data-choice=match]')).toBeVisible();
   });
 
   test('read both clues, resume at the microphone, recover from a wrong answer and promise a hand', async ({ page }) => {

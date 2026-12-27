@@ -184,7 +184,7 @@ export class Stage {
   private readonly keys = new Set<string>();
   private readonly timer = new THREE.Timer();
   private chests: { at: Pt; body: THREE.Object3D; lid: THREE.Object3D }[] = [];
-  private markers: { el: HTMLElement; at: THREE.Vector3 }[] = [];
+  private markers: { el: HTMLElement; at: THREE.Vector3; cell: Pt; bounds?: THREE.Box3 }[] = [];
   private overview?: string;
   private grid?: THREE.LineSegments;
   private stopped = false;
@@ -296,6 +296,7 @@ export class Stage {
       if (b instanceof THREE.Group) { this.set.add(b); continue; }
       if (this.camp && b.back) this.camp.pines.add(b.o);
       else this.set.add(b.o);
+      if (scene.id === 'studio' && b.p.prop === 'parcel') b.o.name = 'dispatch-case';
       if (scene.id === 'creek' && b.p.y < 7 && b.p.prop.startsWith('pine')) frostPine(b.o);
       if (b.p.prop === 'ghost-tower') {
         const body = b.o.getObjectByName('thornwood-bell');
@@ -1102,9 +1103,22 @@ export class Stage {
   }
 
   /** A clickable label pinned over a square. */
-  addMarker(label: string, pos: Pt, height: number, onClick: () => void) {
+  addMarker(label: string, pos: Pt, height: number, onClick: () => void, model?: string) {
     const el = document.createElement('button'); el.className = 'marker'; el.textContent = label; el.addEventListener('click', onClick);
-    this.overlay.append(el); this.markers.push({ el, at: cellCenter(pos, height) });
+    const prop = model && this.set.getObjectByName(model);
+    const bounds = prop ? new THREE.Box3() : undefined;
+    if (prop && bounds) {
+      // A collar's center is empty. Use the whole silhouette, excluding hidden
+      // parts like a lamp's reflection. These props stay put until the next walk.
+      prop.updateWorldMatrix(true, true);
+      prop.traverseVisible(part => {
+        if (!(part instanceof THREE.Mesh)) return;
+        if (!part.geometry.boundingBox) part.geometry.computeBoundingBox();
+        bounds.union(part.geometry.boundingBox.clone().applyMatrix4(part.matrixWorld));
+      });
+      bounds.expandByScalar(0.15);
+    }
+    this.overlay.append(el); this.markers.push({ el, at: cellCenter(pos, height), cell: pos, bounds });
     return el;
   }
 
@@ -1136,15 +1150,25 @@ export class Stage {
   private positionMarkers() {
     if (!this.markers.length) return;
     const bounds = this.host.getBoundingClientRect();
-    const spots = this.markers.map(({ el, at }) => {
+    const spots = this.markers.map(({ el, at, bounds: prop }) => {
       const p = this.project(at.clone(), bounds);
       const half = el.offsetWidth / 2;
-      return { el, p, x: p.x, y: p.y, half, height: el.offsetHeight };
+      return { el, p, x: p.x, y: p.y, half, height: el.offsetHeight, prop };
     });
     // Use the planted root, not the bobbing head bone. Breathing shouldn't
     // move a button out from under a finger.
     const scale = bounds.height / (2 * this.zoom);
     const faces = [];
+    // Touch browsers can redirect a tap to a nearby button, even if the
+    // canvas is directly under the finger. Give each find room on both sides.
+    for (const { prop } of spots) {
+      if (!prop) continue;
+      const center = prop.getCenter(new THREE.Vector3());
+      const p = this.project(center.clone(), bounds);
+      const half = Math.max(18, (prop.max.x - center.x) * scale);
+      const rise = (prop.max.y - center.y) * Math.cos(PITCH) * scale + 8;
+      faces.push({ x: p.x, y: p.y + rise, half, height: rise * 2 });
+    }
     for (const { actor } of this.units.values()) {
       if (!actor.root.visible) continue;
       const at = actor.root.position.clone();
@@ -1541,6 +1565,16 @@ export class Stage {
     if (this.markers.length) {
       const chest = this.chests.find(c => !c.lid.rotation.x && ray.intersectObject(c.body).length);
       if (chest) return { cell: chest.at, unit: null, x: e.clientX, y: e.clientY, touch: e.pointerType === 'touch' };
+      // The drawer pull and the top of a lamp can project several squares
+      // behind their feet. Return the same walk as their pin, frontmost first.
+      let nearest = hit?.distance ?? Infinity, prop: Pt | undefined;
+      const point = new THREE.Vector3();
+      for (const { bounds, cell } of this.markers) {
+        if (!bounds || !ray.ray.intersectBox(bounds, point)) continue;
+        const distance = point.distanceTo(ray.ray.origin);
+        if (distance < nearest) { nearest = distance; prop = cell; }
+      }
+      if (prop) return { cell: prop, unit: null, x: e.clientX, y: e.clientY, touch: e.pointerType === 'touch' };
     }
     const ground = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), new THREE.Vector3());
     const cell = ground ? { x: Math.floor(ground.x / UNIT), y: Math.floor(ground.z / UNIT) } : null;

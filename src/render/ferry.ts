@@ -105,6 +105,7 @@ export function nightFerry() {
   group.add(boat, sky.bird, pool.bird);
   const lamps = FERRY_LIGHTS.map(({ at, id }) => {
     const { g, lit } = beacon(id);
+    g.name = 'beacon-' + id;
     g.position.set((at.x + 0.5) * UNIT, 0, (at.y + 0.5) * UNIT);
     group.add(g);
     return lit;
