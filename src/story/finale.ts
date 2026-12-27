@@ -1,3 +1,4 @@
+import { recipeFor } from './recipes';
 import { serveDenise, serveMarcus } from './supper';
 import { bellStreet } from './bell-street';
 import { LOU, postscript } from './radio';
@@ -10,7 +11,7 @@ import { ARTHUR } from './window';
 import { HEAVY, canForward, hands, julesHelps, willing } from './doors';
 import { mutiny } from './city';
 import { ABERNATHY, CAROL, DENISE, DREG, EDE, HESSA, HOB, JULES, MOTORMAN, NETTLE, RAY, TOMAS, TRAVELLER, VANE, VELL, VOICE, VOLUNTEERS, WET_HAT, WORKER, as, battle, chorus, crowd, only, spoken } from './people';
-import { MATES, type Mate, type World, firstName } from './world';
+import { MATES, type Mate, type World, firstName, namesOf } from './world';
 
 const LAST_CREW: Cast[] = [{ id: 'wight', ...DRIVER, at: { x: 14, y: 4 }, feats: [...DRIVER.feats, 'timetable'], hp: 20 }, { id: 'skeleton-guard' }, { id: 'zombie-shambler', round: 3 }];
 const MILO: Required<Speaker> = { name: 'Milo', look: { ...WORKER, body: 'Rogue', hair: '#432d27', cloth: '#efaa38', scale: 0.72, features: ['oilskin'] } };
@@ -721,7 +722,10 @@ async function epilogue(d: Director, w: World, end: End) {
   } else if (w.has('sent-on')) told.push('In a second-grade classroom in Eckington, Nell pins a purple horse to the wall. She gives it a sixth leg. She says the one at the back looked lonely.');
   else if (w.has('sent-knight')) told.push('In a second-grade classroom in Eckington, a brass horse stands on a folded board. Every Thursday Nell polishes it with the corner of her shirt. Every Friday it moves.');
   else if (w.has('sent-button')) told.push('In a second-grade classroom in Eckington, Nell teaches the others to play chess. By Christmas the coats in the cloakroom are held shut with string.');
-  if (w.has('supper-shared')) told.push('At the Kettle you can order a bowl for two. It comes with two spoons. People keep coming in on their own to see who sits down.');
+  const meal = w.has('supper-shared') ? recipeFor(w.tale) : undefined;
+  const order = meal && `Hob chalks a new line on the board. “Supper for two. ${namesOf(meal.cooks)}’s ${meal.name.toLowerCase()}.” People keep coming in on their own to see who sits down.`;
+  if (order) told.push(order);
+  else if (w.has('supper-shared')) told.push('At the Kettle you can order a bowl for two. It comes with two spoons. People keep coming in on their own to see who sits down.');
   if (w.has('supper-served') && (!w.dead('denise') || w.has('supper-marcus'))) told.push(w.has('supper-marcus')
     ? 'Someone has written STILL WARM on the underside of a seat in the last car. Beneath it, in a second hand, THANK YOU.'
     : 'On the counter at Farragut North is a small sign. BACK IN FIVE MINUTES. It has a little picture of a bowl on it.');
@@ -737,7 +741,13 @@ async function epilogue(d: Director, w: World, end: End) {
     w.has('dance-hob') ? 'Hob moves the tables out of the way on Tuesdays. He takes the beginners now. Carol still leads.'
     : w.has('dance-you') ? 'On Tuesdays Carol teaches the beginners at the Kettle. Nobody’s ever seen just one person miss a step.'
     : 'Nobody on either side is entirely happy, and there’s dancing on Tuesdays.'));
-  for (const line of told) await d.say(teller, line);
+  for (const line of told) {
+    if (meal && line === order) {
+      await d.look({ x: 7, y: 2.5 }, 0.45, { acting: { atKettle: meal.id } });
+      await d.say(null, line);
+      await d.look({ x: 7, y: 6 });
+    } else await d.say(teller, line);
+  }
   if (w.has('crown')) {
     await d.look({ x: 8.3, y: 2.5 }, 0.65);
     await d.say(null, 'There’s a very small crown on Hob’s bar. He says he doesn’t know whose it is. A boy of thirteen came in once, and looked at it, and bought a lemonade.');

@@ -1,3 +1,4 @@
+import { kind, read } from './reader';
 import { SIDING } from '../../src/story/siding';
 import { expect, test } from 'vitest';
 import { PREMADES } from '../../src/rules/premades';
@@ -56,4 +57,21 @@ test('the journal points back to the right cookware on the second evening only i
   w.flag('supper-lesson');
   expect(lead()).not.toContain('Tend the pan');
   expect(SIDING.third.lead!(w, 'siding', true)).toContain('one helping');
+});
+
+test('Hob serves the dish shared at the fire, including on a journey interrupted along the way', async () => {
+  for (const last of ['share', 'platform']) {
+    const run = await read(7, {
+      luck: 1, quit: 0.17,
+      lean: (cs, w) => cs.find(c => c.id === 'stew')?.id ??
+        (cs.some(c => c.id === 'platform') && cs.some(c => c.id === 'share') ? last : kind(cs, w)),
+      visit: ids => ids.find(id => id === 'supper') ?? ids.find(id => id === 'maren'),
+    });
+    expect(run.problems).toEqual([]);
+    expect(run.tale.flags).toContain('cooked-stew');
+    expect(run.tale.flags).toContain(last === 'share' ? 'supper-shared' : 'supper-packed');
+    const menu = run.lines.filter(line => line.includes('Supper for two'));
+    expect(menu).toHaveLength(last === 'share' ? 1 : 0);
+    if (last === 'share') expect(menu[0]).toContain('Grukka and Pip’s rabbit stew');
+  }
 });

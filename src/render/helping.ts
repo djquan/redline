@@ -131,6 +131,28 @@ export function cooking({ cooks, speaking }: CookingShot, at: THREE.Vector3, cas
   });
 }
 
+export function supperForTwo(meal: NonNullable<SupperShot['meal']>, at: THREE.Vector3, cast: Cast, set: THREE.Object3D) {
+  const bar = set.getObjectByName('kettle-counter');
+  if (!bar) return;
+  const bowl = dish(meal);
+  bowl.position.set(-1.04, 1.21, 0.19);
+  const { oval, panel, finish } = swatch('two-spoons');
+  for (const d of [-1, 1]) {
+    oval('#e2c58d', 0.084, 0.026, 0.115, d * 0.496, 0.045, -0.17);
+    panel('#a76936', 0.054, 0.034, 0.41, d * 0.496, 0.043, 0.094);
+  }
+  bowl.add(finish());
+  bar.add(bowl);
+  bowl.localToWorld(at.set(0, 0.1, 0));
+  const steam = steamRibbon(bowl, 'kettle-steam', 0, 0.31, 0);
+  let t = 0;
+  return closeUp(cast, [], {
+    featured: bar, framing: frame(2.38, 1.78),
+    tick(dt, still) { if (!still) t += dt; steam(t); },
+    dispose() { bowl.removeFromParent(); release(bowl); },
+  });
+}
+
 export function atSupper(shot: SupperShot, at: THREE.Vector3, cast: Cast, player: Actor, set: THREE.Object3D): Performance | undefined {
   const platform = shot.moment === 'gate';
   const guest = cast.get(platform ? 'extra-denise' : 'extra-marcus')?.actor;

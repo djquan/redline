@@ -5818,14 +5818,14 @@ test('after a successful scare only Fizzwick stays at the crate, including on Co
     save.trail.entries = [{ k: 'scene', id: 'ruin' }, { k: 'choose', id: 'scare', passed: true, by: 'pip' }];
     localStorage.setItem(key, JSON.stringify(save));
   });
-  for (const line of ['no goblins', 'That was wonderful']) {
+  for (const line of ['Two goblins bolt. A wolf', 'That was wonderful']) {
     await page.reload();
     await page.getByRole('button', { name: /^Continue/ }).tap();
     await expect(page.locator('.dialogue')).toContainText(line);
     const cast = await page.evaluate(() => [...window.redline.stage.units.keys()].sort());
     expect(cast).toEqual(['brannoch', 'fizzwick', 'maren', 'pip', 'you']);
     await page.locator('.dialogue .next').tap();
-    if (line === 'no goblins') await expect(page.locator('.dialogue')).toContainText('That was wonderful');
+    if (line === 'Two goblins bolt. A wolf') await expect(page.locator('.dialogue')).toContainText('That was wonderful');
   }
   await expect(page.locator('.dialogue')).toContainText('the bell swings');
 });
@@ -9517,6 +9517,32 @@ async function serving(page: Page, dish: string, on: string) {
     return document.elementFromPoint(p.x, p.y)?.tagName === 'CANVAS';
   }, { dish, on })).toBe(true);
 }
+
+test('Hob puts the two cooks’ dish on the counter at closing time and restores it on Continue', async ({ page }) => {
+  await page.setViewportSize({ width: 344, height: 545 });
+  await openStory(page, 'doors', tale(['maren', 'pip'], w => {
+    w.flag('cooked-pies'); w.flag('supper-lesson'); w.flag('supper-shared');
+  }), 7, { largeText: true, reduceMotion: true });
+  await reach(page, '[data-choice=sit]');
+  await reach(page, '.dialogue:has-text("Copper Kettle") .next');
+  const next = page.locator('.dialogue .next');
+  for (let i = 0; i < 24; i++) {
+    await next.waitFor();
+    const line = await page.locator('.dialogue').textContent();
+    if (line?.includes('for two')) break;
+    await next.tap();
+  }
+  await expect(page.locator('.dialogue')).toContainText('Maren and Pip');
+  await expect(page.locator('.dialogue')).toContainText('gate pies');
+  await serving(page, 'pies', 'kettle-counter');
+  await page.setViewportSize({ width: 751, height: 390 });
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.dialogue')).toContainText('gate pies');
+  await serving(page, 'pies', 'kettle-counter');
+  await next.tap();
+  await expect.poll(() => page.evaluate(() => !window.redline.stage.world.getObjectByName('portion-pies'))).toBe(true);
+});
 
 test('both cooks stay above the dialogue on a short screen as they take turns at the fire', async ({ page }) => {
   await page.setViewportSize({ width: 568, height: 320 });
