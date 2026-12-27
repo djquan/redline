@@ -1,4 +1,4 @@
-import { isCampDetail } from '../world/camp';
+import { CAMP_ENTRANCE, isCampDetail } from '../world/camp';
 import { cloud, unavailable } from './cloud';
 import { type Build, toCreature } from '../rules/character';
 import { BOONS } from '../rules/boons';
@@ -359,9 +359,9 @@ export class App {
     this.sound.scene(id, this.time); this.sound.mood('calm');
     return this.stage.load(this.scene, this.time, dark);
   }
-  private async enter(who: Creature[], { plan, loading }: { plan?: Formation; loading?: Promise<boolean> } = {}) {
+  private async enter(who: Creature[], { plan, loading, at }: { plan?: Formation; loading?: Promise<boolean>; at?: Pt } = {}) {
     const order = plan?.order ?? automatic(who);
-    const preferred = plan ? positions(this.scene, plan) : [];
+    const preferred = plan ? positions(this.scene, plan) : at ? [{ ...at }] : [];
     const spots = seat(this.scene, 'party', who.map(() => 1), () => this.rng.next(), [], preferred);
     if (!plan) {
       const [foes] = seat(this.scene, 'foes', [1], () => 0.5), gap = (p: Pt) => Math.hypot(p.x - foes!.x, p.y - foes!.y);
@@ -1014,7 +1014,8 @@ export class App {
         if (id === 'siding') this.stage.addressTrunk(this.world!.you.name);
         if (arrival !== 'none') {
           const all = this.crew().map(rider);
-          await orLeave(this.enter(arrival === 'solo' ? all.slice(0, 1) : all));
+          const landing = id === 'siding' && arrival === 'solo' ? { at: CAMP_ENTRANCE } : {};
+          await orLeave(this.enter(arrival === 'solo' ? all.slice(0, 1) : all, landing));
           this.stage.lookAtUnit(this.heroes[0]!.id);
         }
         exit();

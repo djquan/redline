@@ -48,7 +48,7 @@ async function voice(d: Director, w: World, night: number) {
   if (night === 0) {
     await d.say(null, (w.mates.length ? 'The talk dies down. ' : '') + 'You close your eyes. You count a hundred breaths in the dark before you realize you’ve been counting somebody else’s.');
     await d.say(VOICE, 'This train is holding. We apologize for the inconvenience.');
-    await d.say(null, 'It’s a pleasant voice, from slightly above you. Nobody else stirs.');
+    await d.say(null, w.has('names-read') ? 'The same voice that thanked Tomas and the sisters for riding. Nobody else stirs.' : 'It’s a pleasant voice, from slightly above you. Nobody else stirs.');
     const { aboard } = w.tale;
     await d.say(VOICE, 'Mr. Vell’s figures are correct. When every seat is taken, this train will run through to the end of the line. All passengers may leave there.', `Anyone who dies near the line boards at once. ${aboard === 0 ? 'No one has' : aboard === 1 ? 'One passenger has' : `${spoken(aboard)} passengers have`} boarded since you arrived.`);
   }
@@ -60,10 +60,15 @@ async function voice(d: Director, w: World, night: number) {
   if (night === 2) await d.say(VOICE, `This is the last train. There ${w.seats === 1 ? 'is one empty seat' : `are ${w.seats} empty seats`}.`);
   const cause = w.has('cause'), needed = w.seats - Number(w.has('own-seat'));
   const asked = w.has('asked-voice');
-  const c = await d.choose(VOICE, night === 0 ? 'Do you have a question about your trip?' : w.full ? 'Will you be taking your seat?' : cause ? 'Will you still be assisting us?' : 'Would you like to assist?', [
+  const question = night === 0
+    ? `${spoken(w.seats)} seats are still empty. Will you ${cause ? 'keep helping' : 'help'} us fill them?`
+    : w.full ? 'Will you be taking your seat?' : cause ? 'Will you still be assisting us?' : 'Would you like to assist?';
+  const c = await d.choose(VOICE, question, [
     { id: 'lie', text: !asked ? 'How do I know you’re telling the truth?' : night === 1 ? 'You said you practice. Can I hear it?' : 'Who says “Welcome home” to you?', why: cause ? 'Keep your promise for now' : 'Leave your answer open' },
     ...only(!cause && needed > 0, { id: 'yes', text: `${spoken(needed)} ${needed === 1 ? 'life' : 'lives'} to let forty-one thousand go free. I’ll do it.`, why: 'Fill the train', tone: 'blood' as const }),
-    ...only(cause, { id: 'out', text: 'No. I’m finished with this. Find another way.' }), ...only(cause, { id: 'still', text: 'I said I would.' }), ...only(!cause, { id: 'no', text: 'I’ll find another way to let them off.' }),
+    ...only(cause, { id: 'out', text: 'No. I take back my promise. Nobody else dies for this.' }),
+    ...only(cause, { id: 'still', text: 'I said I’d fill the train. I will.' }),
+    ...only(!cause, { id: 'no', text: 'I’ll find another way to let them off.' }),
   ]);
   if (c.id === 'lie') {
     if (w.once('asked-voice')) await d.say(VOICE, 'I give the time, the destination and the side on which the doors will open. People step out into the dark on my say-so.', 'At the last stop I’m supposed to say, “Welcome home.” I practice it every night.');
@@ -175,7 +180,7 @@ async function camp(d: Director, w: World, night: 0 | 1 | 2, title: string, late
     if (shared) await d.showObject('shared-log', true);
     const spot = await d.roam([
       ...(label ? [{ id: 'trunk', label, at: TRUNK }] : []),
-      ...(pot ? [{ id: 'supper', label: pot, at: FIRE, footprint: [FIRE, ...COOKS], height: 3.1 }] : []),
+      ...(pot ? [{ id: 'supper', label: pot, at: FIRE, footprint: [FIRE, ...COOKS], height: 3.1, purpose: 'lead' as const }] : []),
       ...w.mates.map((m) => ({ id: m, label: firstName(m), look: as(m).look, ...place(m), done: talked.has(m) })),
       ...(w.has('vell-spared') && !w.dead('vell') ? [{ id: 'vell', done: talked.has('vell'), label: 'Osric Vell', at: { x: 17, y: 11 }, look: VELL.look, facing: { x: 9, y: 7 } }] : []),
       ...(w.has(`taxi-${night}`) || talked.has('taxi') ? [] : [{ id: 'taxi', label: 'The horseless carriage', at: { x: 17, y: 6 } }]), { id: 'rest', label: 'Lie down', purpose: 'exit', at: { x: 2, y: 8 } },
@@ -184,7 +189,11 @@ async function camp(d: Director, w: World, night: 0 | 1 | 2, title: string, late
     if (spot === 'rest') {
       const waiting = w.mates.filter((m) => !talked.has(m));
       if (!waiting.length) break;
-      const c = await d.choose(null, `${waiting.length === 1 ? `${firstName(waiting[0]!)} is` : waiting.length === 2 ? `${waiting.map(firstName).join(' and ')} are` : 'Some of the others are'} still up, and it’s a long way to morning.`, [{ id: 'stay', text: 'Sit up a while longer.' }, { id: 'sleep', text: 'Lie down.' }]);
+      const cook = !talked.has('supper') && night < 2 && !recipeFor(w.tale) && availableRecipes(w).length > 0;
+      const c = await d.choose(null, `${waiting.length === 1 ? `${firstName(waiting[0]!)} is` : waiting.length === 2 ? `${waiting.map(firstName).join(' and ')} are` : 'Some of the others are'} still up, and it’s a long way to morning.`, [
+        { id: 'stay', text: 'Sit up a while longer.', ...(cook ? { why: pot ? 'Cook together at the fire' : 'Talk to a companion to cook together' } : {}) },
+        { id: 'sleep', text: 'Lie down.', why: 'End the evening' },
+      ]);
       if (c.id === 'sleep') break;
       continue;
     }
@@ -209,7 +218,12 @@ async function camp(d: Director, w: World, night: 0 | 1 | 2, title: string, late
 
 async function vell(d: Director, w: World, night: number) {
   const osric = { ...VELL, name: 'Osric Vell', acting: 'names-at-the-wall' as const };
-  if (night === 0) { await d.say(osric, 'Do you know what the hardest part was? It wasn’t the nineteen. It was that I started seeing everyone as a number between one and nineteen. The baker. Children. I’d catch myself.', w.has('cause') ? 'Look out for that. When it stops bothering you, stop.' : 'I’m glad you made me put it down. I’m not certain that I should be.'); return; }
+  if (night === 0) {
+    if (w.has('names-spared')) await d.say(osric, 'Did you hear Lisbet on the stairs? Tomas kept apologizing. Holding the two of them up. She said, “We’ve got all night.”', 'Nine years I’ve been at this. I’d forgotten you could give somebody all night.');
+    else if (w.has('names-read')) await d.say(osric, 'Ede and Lisbet. You said their names together, just as they asked. I thought that would be enough.', 'Now I’m lying here trying to remember if there were two seats left side by side.');
+    else await d.say(osric, 'Do you know what the hardest part was? It wasn’t the nineteen. It was that I started seeing everyone as a number between one and nineteen. The baker. Children. I’d catch myself.', 'I’m glad you made me put it down. I’m not certain that I should be.');
+    return;
+  }
   if (night === 1) { await d.say(osric, 'So you’re one of theirs. I was reading names at a wall for nine years, and one of them had walked past me up the stairs.', 'I’d like to ask you what it’s like. But I’m seventy-one, and I can wait.');
     if (!w.ours('ilyrene')) return;
     const dean = { ...osric, acting: 'notebook' as const };

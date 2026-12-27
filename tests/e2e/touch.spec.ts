@@ -2609,6 +2609,44 @@ test('a friend who has walked out is absent from the farewell, even after reload
   await expect(page.locator('.speaker-name')).toContainText('Brannoch');
 });
 
+for (const read of [false, true]) test(`the first camp remembers the three volunteers when they ${read ? 'board' : 'go home'}`, async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 570 });
+  await openStory(page, 'siding', tale(['maren', 'brannoch', 'fizzwick', 'ilyrene'], w => {
+    for (const flag of ['seats', 'cause', 'vell-spared', read ? 'names-read' : 'names-spared']) w.flag(flag);
+    if (read) w.board(3);
+  }), 1, { largeText: true, reduceMotion: true });
+  await reach(page, '.dialogue:has-text("Past the doors") .next');
+  await expect(page.locator('.speaker-name')).toContainText('Grukka');
+  const clear = () => page.evaluate(() => {
+    const { stage, heroes } = window.redline;
+    const head = (id: string) => {
+      const mesh = stage.units.get(id)!.actor.root.getObjectByName('head')!;
+      return stage.project(mesh.getWorldPosition(mesh.position.clone()));
+    };
+    const a = head('grukka'), b = head(heroes[0]!.id);
+    return Math.abs(a.x - b.x) > 45 && document.elementFromPoint(a.x, a.y) === stage.renderer.domElement;
+  });
+  await expect.poll(clear).toBe(true);
+  await reach(page, '.marker:has-text("Osric Vell")');
+  const talk = page.locator('.dialogue:visible');
+  await expect(talk).toContainText(read ? 'Ede and Lisbet' : 'stairs');
+  await talk.locator('.next').tap();
+  await expect(talk).toContainText(read ? 'two seats' : 'all night');
+  await reach(page, '.marker:has-text("Lie down")');
+  await expect(talk).toContainText('Talk to a companion to cook together');
+  await talk.locator('[data-choice=sleep]').tap();
+  await reach(page, '.dialogue:has-text("boarded since") .next');
+  const seats = read ? 'Sixteen seats' : 'Nineteen seats';
+  await expect(talk).toContainText(seats);
+  await expect(talk.locator('[data-choice=still]')).toContainText('fill the train');
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(talk).toContainText(seats);
+  await talk.locator(read ? '[data-choice=still]' : '[data-choice=out]').tap();
+  await expect(talk).toContainText(read ? 'Yes. You did.' : 'get off here');
+  expect((await saved(page)).trail.entries.at(-1)).toEqual({ k: 'choose', id: read ? 'still' : 'out' });
+});
+
 for (const night of [1, 2]) test(`all ${night === 1 ? 'ten' : 'eleven'} camp destinations stay clear of the menu while folding and the exit shows where you are walking`, async ({ page }) => {
   test.setTimeout(110_000);
   await page.setViewportSize({ width: 568, height: 320 });
@@ -8520,7 +8558,7 @@ test('two cooks remember the first supper, improve the recipe and share it after
   await openStory(page, 'siding', tale(['maren', 'brannoch', 'grukka', 'pip', 'ilyrene', 'fizzwick'], w => w.flag('phone')));
   await reach(page, '.marker:has-text("Maren")');
   await reach(page, '[data-choice=why]');
-  await reach(page, '.marker:has-text("Cook together")');
+  await reach(page, '.marker[data-purpose=lead]:has-text("Cook together")');
   const pot = () => page.evaluate(() => window.redline.stage.world.getObjectByName('supper-pot')?.visible);
   expect(await pot()).toBe(true);
   await expect(page.locator('.dialogue')).toContainText('Save me a plate');

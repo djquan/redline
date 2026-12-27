@@ -214,6 +214,28 @@ test.each([0, 1])('only deciphering Vell’s sheet gives you the route at the to
   expect(resumed.lines).toEqual(whole.lines);
 });
 
+test.each(['read', 'not'])('Vell remembers how the volunteers left the crypt through interruptions (%s)', async answer => {
+  const trip = (quit: number) => read(3, {
+    quit, luck: 1,
+    visit: ids => ids.find(id => id === 'vell'),
+    lean: (cs, w) => {
+      if (cs.some(c => c.id === 'help') && cs.some(c => c.id === 'stop')) return 'help';
+      if (cs.some(c => c.id === 'read') && cs.some(c => c.id === 'not')) return answer;
+      if (cs.some(c => c.id === 'lie')) return 'out';
+      return ['vell', 'ask'].find(id => cs.some(c => c.id === id)) ?? kind(cs, w);
+    },
+  });
+  const whole = await trip(0);
+  expect(whole.problems).toEqual([]);
+  expect(whole.lines.some(s => s.includes('two seats left side by side'))).toBe(answer === 'read');
+  expect(whole.lines.some(s => s.includes('voice that thanked Tomas'))).toBe(answer === 'read');
+  expect(whole.lines.some(s => s.includes('hear Lisbet on the stairs'))).toBe(answer === 'not');
+  expect(whole.tale.deeds).toContain('You turned back from filling the train.');
+  const continued = await trip(0.35);
+  expect(continued.tale).toEqual(whole.tale);
+  expect(continued.lines).toEqual(whole.lines);
+});
+
 test('turning down a companion changes their arrival at camp, even after interruptions', async () => {
   const route = (quit: number) => {
     const calls = ['maren', 'brannoch', 'grukka', 'pip', 'vane', 'road'];

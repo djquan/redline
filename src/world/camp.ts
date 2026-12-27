@@ -19,6 +19,9 @@ export function isCampDetail(item: string): item is CampDetail {
   return Object.hasOwn(CAMP_DETAILS, item);
 }
 
+/** Clear of Grukka by the beds and the two places reserved for the cooks. */
+export const CAMP_ENTRANCE = { x: 8, y: 9 };
+
 /** Open stretch of platform in front of the camp, away from the luggage. */
 export const MORNING_MARK = { x: 12.45, y: 12.86 };
 
