@@ -3,7 +3,7 @@ import { SeededRng } from '../../src/rules/core';
 import { PREMADES } from '../../src/rules/premades';
 import { isStamp, STAMPS, type Stamp, validStamps } from '../../src/rules/stamps';
 import { FINDS } from '../../src/rules/boons';
-import { RECEIPTS } from '../../src/story/receipts';
+import { RECEIPTS, TRACES } from '../../src/story/receipts';
 import { equip, gear, lostSet, replacements, returnValue, spoils, storyItems, validPack, validSpoils } from '../../src/story/pack';
 import { newTale, World } from '../../src/story/world';
 import { rider } from '../../src/game/run';
@@ -69,6 +69,9 @@ test('every shared find has an owner and returned items stay out of later chests
   const w = new World(newTale(a));
   const ids = FINDS.filter(id => id !== 'boots');
   expect(Object.keys(RECEIPTS).sort()).toEqual([...ids].sort());
+  expect(Object.keys(TRACES).sort()).toEqual([...ids].sort());
+  expect(new Set(Object.values(TRACES)).size).toBe(ids.length);
+  for (const id of ids) expect(TRACES[id]).not.toBe(RECEIPTS[id]);
   expect(new Set(Object.values(RECEIPTS)).size).toBe(ids.length);
   for (const id of ids) {
     w.flag('returned-' + id);

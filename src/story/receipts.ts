@@ -24,3 +24,28 @@ export const RECEIPTS: Record<string, string> = {
 };
 
 export const CHANGE = 'THIS ONE IS CHOCOLATE. I CHECKED.';
+
+/** What you can discover before deciding whether to give a find back. */
+export const TRACES: Record<string, string> = {
+  whistle: 'A white hair caught in the cord. Wind it round your finger and it springs straight back into a curl.',
+  dash: 'A strip of paper stitched inside the collar. 6:14, in ink. Three later trains in pencil.',
+  coat: 'There’s a bus ticket sewn into the lining. One child, return. The little square for the trip home is punched.',
+  maul: 'One side is worn smooth. There’s a flake of green paint in the other, the colour of a garden gate.',
+  kit: 'All the bandages are in date. The little tin with a pink rabbit on the lid is empty.',
+  sneer: 'A folded card pinned behind the eye. In very large print, PLEASE MAY I SIT DOWN.',
+  token: 'A child’s tooth has left a tiny notch in the rim. You can feel it with your thumbnail.',
+  spark: 'Two bits of masking tape. On the blue one somebody drew a bell. The drawing on the red one has rubbed off.',
+  vest: 'On the back, in reflective tape, a handprint small enough to fit between the stripes.',
+  transfer: 'Someone has rubbed out the date so many times you can see daylight through the paper.',
+  deadman: 'Six initials on the grip. The last two are in the same hand, first in pencil and then with a knife.',
+  scratcher: 'Two cherries and a bell. On the back someone’s worked out the rent on a very small shop.',
+  punch: 'You open the little brass door. Half a dozen paper crescents fall into your palm.',
+  shoulder: 'Inside the back cover, a small hand has drawn a way through the crowd. The red arrow runs between the legs.',
+  blindspot: 'The clamp is too narrow for a carriage rail. A little yellow duck swings from the screw.',
+  overhead: 'There’s a wooden peg still on it. You catch the smell of clean sheets.',
+  badge: 'A young man in a stiff new uniform. On the back, a school photograph of a boy with exactly the same ears.',
+  lantern: 'A scrap of cloth tied to the handle. Three short strokes in charcoal, a gap, then three more.',
+  umbrella: 'Under the handle someone has written MINE. Under that, in different ink, ARE YOU SURE?',
+  gloves: 'One cuff is scorched. The other smells of lemon peel.',
+  exits: 'A thin red stroke runs straight through the solid black line of the wall. There are no other corrections.',
+};

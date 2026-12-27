@@ -1336,9 +1336,45 @@ canvas[data-stamp] { width: 21px; height: 21px; margin-right: 5px; vertical-alig
 .pack-stamp { margin: 6px 0; color: #eed9c3; }
 .pack-stamp b { display: inline-block; color: #ffb285; border: 1px dashed #eb9668; border-radius: 3px; padding: 2px 5px; margin-right: 3px; letter-spacing: .03em; }
 .pack-item > div { flex: 1; min-width: 0; }
-.pack-item .find-art { width: 38px; height: 38px; align-self: start; padding: 3px; }
-@media (max-width: 480px) { .pack-item .find-art { width: 32px; height: 32px; } }
 .pack-item button { padding: 10px; min-height: 44px; }
+.pack-item button[data-inspect] { display: grid; place-items: center; align-self: start; position: relative; flex: none; width: 44px; height: 44px; padding: 0; background: none; border-radius: 6px; }
+.pack-item [data-inspect] .find-art { align-self: center; width: 100%; height: 100%; padding: 4px; border: 0; }
+.pack-item [data-inspect]::before, .pack-item [data-inspect]::after { content: ""; position: absolute; }
+.pack-item [data-inspect]::before { right: 2px; bottom: 3px; width: 9px; height: 9px; border-radius: 50%; background: #21232f; border: 2px solid #fff2cf; box-shadow: 0 0 0 2px #21232f; }
+.pack-item [data-inspect]::after { right: -2px; bottom: 2px; width: 8px; height: 3px; border-radius: 2px; background: #fff2cf; transform: rotate(45deg); }
+.inspect-find {
+  display: grid; width: min(490px, 96vw); max-height: 95dvh; overflow: hidden; overflow-wrap: anywhere;
+  grid-template: "title" auto "studio" min(29dvh, 250px) "details" minmax(0, 1fr) "actions" auto / minmax(0, 1fr);
+  background: var(--panel); border: 1px solid var(--edge); border-top: 3px solid var(--gold); border-radius: 7px;
+  box-shadow: 0 10px 45px #0009;
+}
+.inspect-find header { grid-area: title; padding: 14px 18px; }
+.inspect-find h2 { font-size: 25px; margin: 4px 0; }
+.inspect-find small, .find-holder, .find-match { font: 700 15px/1.3 var(--sign); color: #95dfcd; }
+.inspect-find small { color: #ffda92; }
+.find-studio { grid-area: studio; background: radial-gradient(ellipse at 45% 38%, #435469, #212936 54%, #10131e); }
+.find-studio img { width: 100%; height: 100%; object-fit: contain; display: block; filter: drop-shadow(3px 7px 4px #02040a80); }
+.find-reading { grid-area: details; min-height: 0; overflow-y: auto; padding: 14px 18px; scrollbar-width: thin; }
+.find-reading p { margin: 0 0 8px; }
+.find-reading p:last-child { margin-bottom: 0; }
+.find-reading b { font-family: var(--sign); color: #ffda92; }
+.find-trace { font-style: italic; font-size: 1.12em; }
+.inspect-find footer { grid-area: actions; display: flex; gap: 10px; padding: 10px 14px; border-top: 1px solid var(--edge); }
+.inspect-find footer button { flex: 1; min-height: 44px; padding: 8px 4px; }
+@media (min-width: 710px), (orientation: landscape) and (max-height: 490px) {
+  .inspect-find {
+    width: min(800px, 96vw);
+    grid-template: "studio title" auto "studio details" minmax(0, 1fr) "actions actions" auto / 42% minmax(0, 1fr);
+  }
+  .find-studio { position: relative; min-height: min(310px, 66dvh); }
+  .find-studio img { position: absolute; }
+  .find-reading { padding-top: 0; }
+}
+@media (max-height: 560px) {
+  .inspect-find header { padding: 9px 12px; }
+  .inspect-find h2 { font-size: 21px; }
+  .inspect-find footer { padding: 6px 10px; }
+}
 .pack-info { margin-top: 8px; border-top: 1px solid var(--edge); padding: 8px 0 0; }
 .pack-info b { color: #ffdb95; }
 .gear-art { width: 46px; height: 46px; flex: none; pointer-events: none; }

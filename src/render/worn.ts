@@ -152,7 +152,7 @@ const baggage = [
 
 /** The glove box takes the actual piece off its wearer for inspection.
  * A paired item needs only the half which takes the ink. */
-export function looseFind(id: string) {
+export function looseFind(id: string, otherGlove = false) {
   const carried = [...fasteners, ...baggage].find(([key]) => key === id);
   if (carried) return carried[1]();
   switch (id) {
@@ -163,7 +163,7 @@ export function looseFind(id: string) {
     case 'blindspot': return mirror();
     case 'overhead': return overhead();
     case 'spark': return liveWire();
-    case 'gloves': return glove(false);
+    case 'gloves': return glove(otherGlove);
     case 'maul': return railSpike(false);
     case 'umbrella': return umbrella();
     case 'deadman': return handle();

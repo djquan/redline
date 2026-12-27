@@ -1,6 +1,10 @@
 import * as THREE from 'three';
-import type { Stamps } from '../rules/stamps';
+import type { Stamp, Stamps } from '../rules/stamps';
 import type { Look } from '../rules/look';
+import { release } from './assets';
+import { showTrace } from './findTraces';
+import { inkFind } from './ink';
+import { looseFind } from './worn';
 import { Actor, shutEyes, type Wardrobe } from './actor';
 
 export type Shot = 'bust' | 'sleeping' | 'full' | { finds: readonly string[]; stamps?: Stamps; back: boolean };
@@ -15,6 +19,36 @@ function open() {
   const lamp = new THREE.DirectionalLight('#ffe2bd', 3); lamp.position.set(3, 4, 5);
   const rim = new THREE.DirectionalLight('#7f9dff', 2.2); rim.position.set(-4, 3, -3); scene.add(lamp, rim);
   return (studio = { renderer, scene, camera: new THREE.PerspectiveCamera(26, 1, 0.1, 50) });
+}
+
+/** A single still on demand, in the same studio as the character sheet.
+ * Align the face that actually takes the ink before turning the item over. */
+export function findPortrait(id: string, stamp: Stamp | undefined, back: boolean) {
+  const item = looseFind(id, back);
+  if (!item) return;
+  const { renderer, scene } = open();
+  try {
+    if (back) showTrace(item, id);
+    const mark = inkFind(item, id, stamp)!;
+    if (!back || id !== 'vest') item.quaternion.copy(mark.quaternion).invert();
+    const z = new THREE.Vector3(0, 0, 1);
+    if (id === 'maul' || id === 'umbrella') item.rotateOnWorldAxis(z, -1.01);
+    item.rotateOnWorldAxis(new THREE.Vector3(0, 1, 0), back ? Math.PI + 0.41 : -0.28);
+    item.rotateOnWorldAxis(new THREE.Vector3(1, 0, 0), 0.19);
+    item.rotateOnWorldAxis(z, back ? -0.14 : 0.08);
+    const box = new THREE.Box3().setFromObject(item, true), size = box.getSize(new THREE.Vector3());
+    item.position.sub(box.getCenter(new THREE.Vector3()));
+    const h = Math.max(size.y, size.x / 1.5) * 0.56;
+    const lens = new THREE.OrthographicCamera(-1.5 * h, 1.5 * h, h, -h, 0.01, 20);
+    lens.position.z = 8;
+    scene.add(item);
+    renderer.setSize(660, 440, false);
+    renderer.render(scene, lens);
+    return renderer.domElement.toDataURL('image/webp', 0.93);
+  } finally {
+    item.removeFromParent();
+    release(item);
+  }
 }
 
 const MAX_PORTRAITS = 96;

@@ -59,8 +59,13 @@ test('a friend sees the host move stamped gear while their pack is open and afte
     await friend.locator('.open-pack').click();
     const pack = friend.locator('.pack'), item = pack.locator('[data-find=lantern]');
     await expect(item).toContainText('Equipped · Tam Ashby');
-    await expect(item.locator('button')).toHaveCount(0);
+    await expect(item.locator('button:not([data-inspect])')).toHaveCount(0);
     await pack.getByRole('button', { name: 'Maren Holt' }).click();
+    await item.getByRole('button', { name: 'Inspect Track Lantern' }).click();
+    const detail = pack.locator('.inspect-find');
+    await expect(detail).toContainText('Tam Ashby');
+    await detail.getByRole('button', { name: 'Turn over' }).click();
+    await expect(detail).toContainText('charcoal');
     await host.locator('.open-pack').click();
     await host.locator('.pack').getByRole('button', { name: 'Maren Holt' }).click();
     const ink = () => friend.evaluate(() => [...window.redline.stage.units].filter(([, unit]) =>
@@ -72,6 +77,12 @@ test('a friend sees the host move stamped gear while their pack is open and afte
     expect(await worn(host)).toEqual(moved);
     await expect.poll(() => worn(friend)).toEqual(moved);
     await expect.poll(ink).toEqual(['maren']);
+    await expect(detail).toContainText('Maren Holt', { timeout: 12_000 });
+    await expect(detail).toContainText('charcoal');
+    await detail.getByRole('button', { name: 'Turn back' }).click();
+    await expect(detail).toContainText('Set active on Maren Holt');
+    await detail.getByRole('button', { name: 'Put back' }).click();
+    await expect(item.getByRole('button', { name: 'Inspect Track Lantern' })).toBeFocused();
     await expect(item).toContainText('Equipped · Maren Holt', { timeout: 12_000 });
     await expect(pack.locator('.pack-items > .set-effect')).toContainText('Night Watch active');
     await expect(pack.locator('.pack-profile')).toContainText('First train');

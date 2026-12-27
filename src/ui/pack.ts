@@ -13,6 +13,7 @@ import { portraitOf, sheet } from './sheet';
 import { outfit } from './outfit';
 import { compare, stampLine } from './replacements';
 import { miloPaper } from '../render/milo';
+import { inspectFind } from './inspectFind';
 import { findArt } from './findArt';
 
 export function pack(w: World, close: () => void, save: (() => void) | null, note: HTMLButtonElement) {
@@ -37,6 +38,7 @@ export function pack(w: World, close: () => void, save: (() => void) | null, not
     }
     return h('div', { class: 'souvenir', 'data-icon': item.icon }, findArt(item.icon), entry);
   }
+  let reading: ReturnType<typeof inspectFind> | undefined;
   let selected = builds[0]!, inventory = true, back = false;
   function draw(keepPosition = false) {
     const prior = keepPosition && body.querySelector('.pack-items');
@@ -68,7 +70,19 @@ export function pack(w: World, close: () => void, save: (() => void) | null, not
         const full = reason === 'Slots full';
         const breaksSet = !reason && giver && lostSet(giver, id);
         const action = mine ? 'Stow' : full ? 'Compare' : reason || (holder ? 'Transfer' : 'Equip');
-        return h('article', { class: 'pack-item', 'data-find': id, 'data-tier': quality(id) }, findArt(id),
+        return h('article', { class: 'pack-item', 'data-find': id, 'data-tier': quality(id) },
+          h('button', { 'data-inspect': id, 'aria-label': 'Inspect ' + item.name, title: 'Inspect ' + item.name, onclick: () => {
+            reading = inspectFind(w, find, () => {
+              reading?.card.remove();
+              reading = undefined;
+              panel.hidden = false;
+              const origin = body.querySelector<HTMLElement>(`[data-inspect="${id}"]`) ?? body.querySelector<HTMLElement>('.pack-views [aria-pressed=true]');
+              origin?.focus({ preventScroll: true });
+            });
+            panel.hidden = true;
+            root.append(reading.card);
+            reading.turn.focus({ preventScroll: true });
+          } }, findArt(id)),
           h('div', {}, h('small', {}, `${quality(id)} · ${scene ? SCENES[scene]!.name : source}`), h('h3', {}, item.name), h('p', {}, item.text),
             stamp && stampLine(stamp),
             set && h('p', { class: partner && !reason ? 'set-effect' : 'set-name' },
@@ -83,7 +97,7 @@ export function pack(w: World, close: () => void, save: (() => void) | null, not
                 draw();
                 body.querySelector<HTMLElement>('.pack-items')!.scrollTop = itemScroll;
                 body.scrollTop = screenScroll;
-                body.querySelector<HTMLElement>(`[data-find="${id}"] button`)?.focus({ preventScroll: true });
+                body.querySelector<HTMLElement>(`[data-find="${id}"] button:not([data-inspect])`)?.focus({ preventScroll: true });
               };
               const { panel, back } = compare(tale, b, find, holder, (wear, stowed) => {
                 tale.equipped = wear;
@@ -101,7 +115,7 @@ export function pack(w: World, close: () => void, save: (() => void) | null, not
             save();
             status.textContent = mine ? `${item.name} returned to the pack.` : `${short} equipped ${item.name}.`;
             draw(true);
-            const focus = body.querySelector<HTMLElement>(`[data-find="${id}"] button:not(:disabled)`) ?? body.querySelector<HTMLElement>('.pack-views [aria-pressed=true]');
+            const focus = body.querySelector<HTMLElement>(`[data-find="${id}"] button:not([data-inspect]):not(:disabled)`) ?? body.querySelector<HTMLElement>('.pack-views [aria-pressed=true]');
             focus?.focus({ preventScroll: true });
           } }, action));
       });
@@ -189,6 +203,7 @@ export function pack(w: World, close: () => void, save: (() => void) | null, not
   root.append(panel);
   draw();
   return { root, refresh() {
+    reading?.refresh();
     const tab = body.querySelector('.pack-views :focus');
     const portrait = roster.contains(document.activeElement);
     const turning = body.querySelector('.turn-outfit:focus');

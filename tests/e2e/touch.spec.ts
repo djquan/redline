@@ -1,6 +1,7 @@
 import type { Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry } from 'three';
 import { toCreature } from '../../src/rules/character';
-import { BOONS } from '../../src/rules/boons';
+import { BOONS, FINDS } from '../../src/rules/boons';
+import { TRACES } from '../../src/story/receipts';
 import type { End } from '../../src/story/letters';
 import { JOBS, acceptJob, jobIds, mailTicket } from '../../src/game/jobs';
 import { farewell, invite } from '../../src/game/passengers';
@@ -9561,6 +9562,84 @@ test('on the last night the change lands in the tray with the receipt', async ({
   await expect(page.locator('.dialogue')).toContainText('Copper. I checked.');
 });
 
+test('every shared find can be picked up and read on both sides on a small phone', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  const ids = FINDS.filter(id => id !== 'boots');
+  await openStory(page, 'siding', tale(['pip'], w => {
+    w.tale.pack = ids.map(id => ({ id, source: 'Battle', stamp: 'sprint' }));
+    w.flag('taxi');
+  }), 7, { largeText: true });
+  await page.locator('.open-pack').tap();
+  const card = page.locator('.inspect-find');
+  const image = card.locator('img');
+  const snapshot = () => image.evaluate(async (img: HTMLImageElement) => {
+    await img.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = 90; canvas.height = 60;
+    const g = canvas.getContext('2d')!;
+    g.drawImage(img, 0, 0, 90, 60);
+    const pixels = g.getImageData(0, 0, 90, 60).data;
+    let visible = 0;
+    for (let i = 3; i < pixels.length; i += 4) if (pixels[i]! > 120) visible++;
+    return { visible, copy: canvas.toDataURL() };
+  });
+  const sides = new Set<string>();
+  for (const id of ids) {
+    await page.getByRole('button', { name: 'Inspect ' + BOONS[id]!.name, exact: true }).tap();
+    await expect(card.locator('h2')).toHaveText(BOONS[id]!.name);
+    for (const back of [false, true]) {
+      if (back) {
+        await card.getByRole('button', { name: 'Turn over' }).tap();
+        await expect(card.locator('.find-trace')).toContainText(TRACES[id]!);
+      }
+      const { visible, copy } = await snapshot();
+      expect(visible, id).toBeGreaterThan(100);
+      expect(sides.has(copy), id).toBe(false);
+      sides.add(copy);
+      expect(await lost(page, '.inspect-find'), id).toEqual([]);
+    }
+    await card.getByRole('button', { name: 'Put back' }).tap();
+  }
+  expect((await saved(page)).tale.equipped ?? {}).toEqual({});
+});
+
+test('inspect a stamped find, turn it over and put it back without moving anyone’s gear', async ({ page }) => {
+  await page.setViewportSize({ width: 344, height: 545 });
+  const party = tale(['maren', 'pip'], w => {
+    w.tale.pack = [{ id: 'token', source: 'Thornwood chest', stamp: 'dawn' }, { id: 'coat', source: 'Battle' }];
+    w.tale.equipped = { token: 'pip' };
+  });
+  await openStory(page, 'siding', party, 11, { largeText: true });
+  await page.locator('.open-pack').tap();
+  const pack = page.locator('.pack');
+  const inspect = pack.getByRole('button', { name: 'Inspect Lucky Token' });
+  await inspect.tap();
+  const detail = pack.locator('.inspect-find');
+  await expect(detail).toContainText('Thornwood chest');
+  await expect(detail).toContainText('First train');
+  await expect(detail).toContainText('Pip');
+  await expect(detail).toContainText('Last Chance');
+  const photo = detail.locator('img');
+  await expect.poll(() => photo.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThanOrEqual(360);
+  const front = await photo.getAttribute('src');
+  await detail.getByRole('button', { name: 'Turn over' }).tap();
+  await expect(detail).toContainText('tooth');
+  await expect(photo).not.toHaveAttribute('src', front!);
+  for (const [width, height] of [[568, 320], [704, 850], [344, 545]] as const) {
+    await page.setViewportSize({ width, height });
+    expect(await detail.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  }
+  await detail.getByRole('button', { name: 'Put back' }).tap();
+  await expect(inspect).toBeFocused();
+  await pack.getByRole('button', { name: 'Inspect Turnstile Coat' }).tap();
+  await detail.getByRole('button', { name: 'Turn over' }).tap();
+  await expect(detail).toContainText('ticket');
+  await detail.getByRole('button', { name: 'Turn back' }).tap();
+  await expect(detail).toContainText('Nimble Dodge');
+  await detail.getByRole('button', { name: 'Put back' }).tap();
+  expect((await saved(page)).tale.equipped).toEqual(party.equipped);
+});
+
 test('taxi offers follow the pack while you consider selling a pair or buying its other half', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', e => errors.push(e.message));
@@ -9579,7 +9658,7 @@ test('taxi offers follow the pack while you consider selling a pair or buying it
   await expect(offer).toContainText('Maren loses Night Watch');
   await expect(offer).toContainText('+1 Armor Class');
   await page.locator('.open-pack').tap();
-  await page.locator('.pack [data-find=badge] button').tap();
+  await page.locator('.pack [data-find=badge] button:not([data-inspect])').tap();
   await page.locator('.pack [data-back]').tap();
   await expect(offer).toContainText('Worn by you');
   await expect(offer).not.toContainText('loses Night Watch');
@@ -9596,7 +9675,7 @@ test('taxi offers follow the pack while you consider selling a pair or buying it
   await expect(token).toBeInViewport({ ratio: 0.75 });
   await page.setViewportSize({ width: 360, height: 570 });
   await page.locator('.open-pack').tap();
-  await page.locator('.pack [data-find=scratcher] button').tap();
+  await page.locator('.pack [data-find=scratcher] button:not([data-inspect])').tap();
   await page.locator('.pack [data-back]').tap();
   await expect(token).not.toContainText('Completes');
   await expect(token).toContainText('Last Chance');
@@ -9736,7 +9815,7 @@ test('a sideways fold keeps all seven heroes, both pack tabs and the current ite
     await pack.getByRole('button', { name: 'Character sheet', exact: true }).tap();
     await expect(pack.locator('.pack-profile')).toContainText('Ilyrene Vash');
     await pack.getByRole('button', { name: 'Inventory', exact: true }).tap();
-    await pack.locator('[data-find=vest] button').tap();
+    await pack.locator('[data-find=vest] button:not([data-inspect])').tap();
   }
   await expect(pack.locator('[data-find=vest]')).toContainText('In the pack');
   await pack.getByRole('button', { name: 'Close', exact: true }).tap();
