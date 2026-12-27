@@ -10635,6 +10635,91 @@ for (const route of ['watch', 'stand'] as const) test(`the captain lowers the ga
   await closed();
 });
 
+for (const way of ['park', 'home'] as const) test(`read the drag marks and get both sisters across without fighting the pack · ${way}`, async ({ page }) => {
+  const park = way === 'park';
+  await page.setViewportSize(park ? { width: 412, height: 570 } : { width: 704, height: 850 });
+  await page.emulateMedia({ reducedMotion: park ? 'no-preference' : 'reduce' });
+  await openStory(page, 'local', tale(park ? ['grukka', 'maren'] : ['grukka']), park ? 7 : 41, { largeText: true });
+  await reach(page, '[data-choice=creek]');
+  await reach(page, '.dialogue:has-text("There’s only the one") .next');
+  const pack = () => page.evaluate(() => {
+    const { stage } = window.redline;
+    const sack = stage.world.getObjectByName('winter-sack');
+    if (!sack?.visible) return;
+    const p = stage.project(sack.getWorldPosition(sack.position.clone()));
+    const wolves = ['foe-1', 'foe-2'].map(id => stage.units.get(id)!.actor.root);
+    return {
+      seen: document.elementFromPoint(p.x, p.y) === stage.renderer.domElement && wolves.every(wolf => {
+        const nose = stage.project(wolf.position.clone().setY(0.75));
+        return document.elementFromPoint(nose.x, nose.y) === stage.renderer.domElement;
+      }),
+      together: wolves.every(wolf => wolf.position.distanceTo(sack.position) < 1.9),
+    };
+  });
+  await expect.poll(pack).toEqual({ seen: true, together: false });
+  await reach(page, '[data-choice=tracks]');
+  await reach(page, '[data-choice=share-food]');
+  await reach(page, '.dialogue:has-text("point of one knife") .next');
+  await expect(page.locator('.dialogue')).toContainText('a mouthful of red wool');
+  await expect.poll(pack).toEqual({ seen: true, together: true });
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect.poll(pack).toEqual({ seen: true, together: true });
+  await reach(page, '.dialogue:has-text("puts the knives away") .next');
+  const dry = () => page.evaluate(() => {
+    const { stage } = window.redline;
+    return ['extra-vreka', 'grukka'].every(id => {
+      const actor = stage.units.get(id)?.actor;
+      if (!actor || !actor.root.visible || actor.root.position.z < 18) return false;
+      const p = stage.project(actor.root.getObjectByName('head')!.getWorldPosition(actor.root.position.clone()));
+      return document.elementFromPoint(p.x, p.y) === stage.renderer.domElement;
+    });
+  });
+  await expect.poll(dry).toBe(true);
+  await reach(page, '[data-choice=' + way + ']');
+  await reach(page, '.dialogue:has-text("Never cared for them") .next');
+  await expect(page.locator('.dialogue')).toContainText('half your rabbit');
+  await expect.poll(dry).toBe(true);
+  const onions = () => page.evaluate(() => {
+    const { stage } = window.redline, dinner = stage.world.getObjectByName('halved-rabbit');
+    if (!dinner || !stage.world.getObjectByName('grukkas-share')) return 0;
+    return dinner.children.filter(o => {
+      if (o.name !== 'little-onion' || !o.visible || Math.abs(o.position.x) > 0.35) return false;
+      const p = stage.project(o.getWorldPosition(o.position.clone()));
+      return document.elementFromPoint(p.x, p.y) === stage.renderer.domElement;
+    }).length;
+  });
+  await expect.poll(onions).toBe(3);
+  if (park) {
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+    await expect(page.locator('.dialogue')).toContainText('half your rabbit');
+    await expect.poll(dry).toBe(true);
+    await expect.poll(onions).toBe(3);
+  }
+  await page.locator('.dialogue .next').tap();
+  await expect.poll(async () => (await saved(page)).tale.flags).toEqual(expect.arrayContaining(['fed-pack', 'vreka-' + way]));
+  expect((await saved(page)).trail.entries.some(e => e.k === 'fight')).toBe(false);
+  if (park) {
+    await openStory(page, 'siding-3', (await saved(page)).tale);
+    await reach(page, '.marker:has-text("Grukka")');
+    await expect(page.locator('.dialogue')).toContainText('those onions are my favourite');
+    await expect(page.locator('.speaker-name')).toContainText('Grukka');
+  }
+});
+
+test('guarding Vreka’s food still starts the four-round rescue', async ({ page }) => {
+  await page.setViewportSize({ width: 344, height: 545 });
+  await openStory(page, 'local', tale(['grukka']), 7, { largeText: true });
+  await reach(page, '[data-choice=creek]');
+  await reach(page, '[data-choice=tracks]');
+  await reach(page, '[data-choice=protect-food]');
+  await reach(page, '.dialogue:has-text("up to the knees") .next');
+  await expect.poll(async () => (await saved(page)).trail.entries.some(e => e.k === 'choose' && e.id === 'protect-food')).toBe(true);
+  await expect.poll(() => page.evaluate(() => window.redline.battle?.line.plan.goal)).toEqual({ kind: 'hold', rounds: 4, guard: 'foe-0' });
+  expect((await saved(page)).tale.flags).not.toContain('fed-pack');
+});
+
 test('leaving the far bank to the wolves gives Grukka unfinished business', async ({ page }) => {
   await page.setViewportSize({ width: 412, height: 700 });
   await page.emulateMedia({ reducedMotion: 'reduce' });

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { SeededRng } from '../rules/core';
 import type { Actor } from './actor';
+import { swatch } from './wardrobe';
 import { batchSolids, box, cyl, glow, mat } from './solids';
 
 function parkSign() {
@@ -123,16 +124,100 @@ function stoneSeat() {
   return seat;
 }
 
+function winterSack() {
+  const { oval, cord, round, finish } = swatch('winter-sack');
+  const wool = '#b91e35', seam = '#ec6047', bone = '#ffedc5', string = '#ffce6a';
+  oval(wool, 0.63, 0.42, 0.42, 0, 0, 0);
+  oval(wool, 0.48, 0.35, 0.37, -0.31, 0.02, 0);
+  for (let i = -1; i <= 1; i++) {
+    const y = 0.03 + 0.14 * i;
+    oval(i ? seam : wool, 0.14, 0.147, 0.22, -0.72, y, 0);
+  }
+  for (const x of [-0.59, -0.54]) {
+    round(string, 0.305, 0.305, 0.046, x, 0.022, 0).rotation.z = Math.PI / 2;
+  }
+  round(bone, 0.088, 0.09, 0.36, -0.91, 0.085, 0).rotation.z = 1.36;
+  for (const z of [-0.063, 0.063]) oval(bone, 0.108, 0.108, 0.101, -1.07, 0.12, z);
+  for (const x of [0.18, 0.26]) {
+    cord(x === 0.18 ? string : seam, 0.027, [[x, -0.29, 0.25], [x, 0, 0.4], [x, 0.39, 0.14], [x, 0.37, -0.16], [x, 0, -0.4]]);
+  }
+  cord(string, 0.033, [[-0.55, 0.16, 0.23], [-0.76, 0.47, 0.19], [-0.47, 0.62, 0.13], [-0.56, 0.19, -0.22]]);
+  return finish();
+}
+
+/** The guest stays seated throughout the throw. Only wolves already on
+ * the bank run for the sack. Reinforcements belong to the fight. */
+function diversion(set: THREE.Group, vreka: Actor, wolves: Actor[]) {
+  const ham = winterSack();
+  set.add(ham);
+  const start = new THREE.Vector3(15.98, 0.4, 11.62), end = new THREE.Vector3(18.96, 0.4, 5.94);
+  ham.position.copy(start);
+  ham.rotation.y = -0.16;
+  const pack = wolves.map((actor, i) => {
+    const spawn = actor.root.position.clone();
+    // Keep both muzzles over the tracks even on a seed that starts the
+    // fight far upstream. Return to the rolled positions before initiative.
+    const from = new THREE.Vector3(i ? 22.48 : 20.58, 0, i ? 9.19 : 8.53);
+    actor.root.position.copy(from);
+    actor.face(start.x, start.z, true);
+    const meal = end.clone().add(new THREE.Vector3(i ? 1.41 : -1.03, -0.4, i ? 0.58 : 1.11));
+    let chasing = false;
+    return (t: number, fed: boolean) => {
+      const to = fed ? meal : spawn;
+      const s = fed ? THREE.MathUtils.smoothstep(t, 0.31 + i * 0.075, 0.94 + i * 0.06) : t;
+      const running = s > 0 && s < 1 && from.distanceToSquared(to) > 0.5;
+      if (running !== chasing) {
+        chasing = running;
+        if (running) actor.walk();
+        else actor.rest();
+      }
+      actor.root.position.lerpVectors(from, to, s);
+      if (running) actor.face(to.x, to.z);
+      else actor.face(ham.position.x, ham.position.z, true);
+    };
+  });
+  const arm = vreka.root.getObjectByName('upperarml')!;
+  const elbow = vreka.root.getObjectByName('lowerarml')!;
+  let time = 0;
+  return {
+    throw(t: number) {
+      time = t;
+      const flight = THREE.MathUtils.clamp((t - 0.17) / 0.56, 0, 1);
+      const roll = THREE.MathUtils.smoothstep(t, 0.73, 0.94);
+      ham.position.lerpVectors(start, end, 0.86 * flight + 0.14 * roll);
+      ham.position.y += 0.33 * Math.sin(Math.PI * Math.min(1, t / 0.34)) + 8.6 * flight * (1 - flight) + 0.18 * Math.sin(roll * Math.PI);
+      ham.rotation.set(0, -0.16 + 3.37 * flight, -0.18 * Math.sin(flight * Math.PI) + 6.28 * (0.91 * flight + 0.09 * roll));
+      for (const move of pack) move(t, true);
+      if (t === 1) for (const hand of ['main', 'off'] as const) {
+        for (const item of vreka.grip(hand)?.children ?? []) if (item.userData.gear) item.visible = false;
+      }
+    },
+    tick() {
+      if (!time || time >= 0.65) return;
+      const reach = Math.sin(Math.PI * Math.min(1, time / 0.65));
+      arm.rotation.set(2.15 - reach * 1.21, 0, -0.63 - reach * 0.85);
+      elbow.rotation.set(-0.23, 0, 0.1);
+    },
+    get fed() { return time === 1; },
+    crossing(t: number) {
+      if (time === 0) for (const move of pack) move(t, false);
+      if (t === 1) ham.visible = false;
+    },
+  };
+}
+
 /** A staged crossing ends at the precise positions already selected by the
  * encounter. These snapshots are never written to the combatants or save. */
-export function atTheFord(vreka: Actor, grukka: Actor) {
+export function atTheFord(vreka: Actor, grukka: Actor, wolves: Actor[], set: THREE.Group) {
   const far = new THREE.Vector3(14.6, 0, 11.86), stream = new THREE.Vector3(16.28, -0.52, 16.71);
   const safe = vreka.root.position.clone(), bank = grukka.root.position.clone();
   const ford = new THREE.Vector3(15.3, -0.53, 16.14);
   vreka.root.position.copy(far);
   vreka.face(18, 15, true);
   vreka.sit(stoneSeat());
+  const sack = diversion(set, vreka, wolves);
   return {
+    feed: sack.throw, tick: sack.tick,
     wait() {
       grukka.root.position.set(17.6, 0, 19.4);
       grukka.face(18, 26, true);
@@ -147,11 +232,16 @@ export function atTheFord(vreka: Actor, grukka: Actor) {
       };
     },
     escort() {
+      if (sack.fed) {
+        safe.set(15, 0, 19);
+        bank.set(17, 0, 19);
+      }
       vreka.rise();
       vreka.walk();
       vreka.face(ford.x, ford.z, true);
       let together = false;
       return (t: number) => {
+        sack.crossing(t);
         if (t < 0.43) vreka.root.position.lerpVectors(far, ford, t / 0.43);
         else {
           if (!together) {

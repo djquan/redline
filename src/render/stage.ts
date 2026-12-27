@@ -625,6 +625,10 @@ export class Stage {
     if (this.camp && lid) markTrunk(lid, owner);
   }
 
+  async feedPack(animate: boolean) {
+    if (this.ford) await this.transition(animate, 2.06, this.ford.feed);
+  }
+
   async crossCreek(escort: boolean, animate: boolean) {
     const ford = this.ford;
     if (!ford) return;
@@ -977,9 +981,11 @@ export class Stage {
     if (name === 'vreka-tree') {
       if (!visible) { void this.crossCreek(true, false); return; }
       const sister = this.units.get('foe-0')?.actor, ranger = this.units.get('grukka')?.actor;
-      if (sister && ranger) this.ford = atTheFord(sister, ranger);
+      const wolves = ['foe-1', 'foe-2'].flatMap(id => this.units.get(id)?.actor ?? []);
+      if (sister && ranger) this.ford = atTheFord(sister, ranger, wolves, this.set);
       return;
     }
+    if (name === 'wolves-fed' && visible) { void this.feedPack(false); return; }
     if (name === 'creek-crossing' && visible) { void this.crossCreek(false, false); return; }
     if (name === 'river-stone' && visible) { this.ford?.wait(); return; }
     if (name === 'portcullis' && visible) {
@@ -1753,6 +1759,7 @@ export class Stage {
     this.firelight?.tick(t, instant);
     this.track.material.opacity = instant ? 0.92 : 0.85 + Math.sin(t * 5) * 0.14;
     this.dawn?.tick(dt, instant);
+    this.ford?.tick();
     this.performance?.tick(dt, instant);
     for (const f of this.flicker) f.light.intensity = instant ? f.base : f.base * (0.93 + Math.sin(t * 7 + f.seed) * 0.04 + Math.sin(t * 17 + f.seed * 3) * 0.03);
     if (!instant) { this.steam?.(t); this.dust?.(t); }

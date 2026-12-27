@@ -258,6 +258,29 @@ const CORONATION: Stop = {
   },
 };
 
+async function followTracks(d: Director, w: World) {
+  const grukka = as('grukka');
+  await d.look({ x: 7.65, y: 5.3 }, 0.46);
+  await d.say(null, 'A heel, a scrape, a heel, a scrape. Then a deep furrow off to one side. It ends at the red sack by her foot.');
+  await d.say(grukka, 'That’s the old man’s winter ham. Hah! She went back for it.');
+  await d.look({ x: 8.85, y: 5.25 }, 0.72);
+  const c = await d.choose(null, 'The paw prints follow the furrow. Both wolves are watching the sack.', [
+    { id: 'share-food', text: '“Vreka! Throw them the ham. You can have half my supper.”', why: 'Draw the wolves away without a fight' },
+    { id: 'protect-food', text: 'She’ll need that food. Cross with Grukka.', why: 'Hold off the pack for four rounds' },
+  ]);
+  if (c.id !== 'share-food') return false;
+  await d.say(VREKA, 'What’s for supper?');
+  await d.say({ ...grukka, to: VREKA }, 'For pity’s sake, Vrek. Take the offer.');
+  await d.say({ ...VREKA, to: grukka }, 'I’m going to. I want to know what I’m looking forward to.');
+  await d.look({ x: 8.9, y: 4.87 }, 0.72);
+  await d.say(null, 'She hooks the drawstring over the point of one knife.');
+  await d.showObject('wolves-fed', true);
+  w.flag('fed-pack');
+  w.did('Vreka threw the wolves the old man’s ham. You promised her half your supper.');
+  await d.say(null, 'The sack sails past the first wolf. The second gets a mouthful of red wool. There’s a clear way down to the water.');
+  return true;
+}
+
 const CREEK: Stop = {
   id: 'creek', name: 'Two Rivers', whose: ['grukka'],
   async play(d, w) {
@@ -272,8 +295,13 @@ const CREEK: Stop = {
       'Four days I followed her. Got here. Sat on that rock with my back to the water. Went home and told them I’d swum across and lost her at the second river.',
       'There’s only the one.');
     await d.look({ x: 8.4, y: 5.08 }, 0.68);
-    await d.say(null, 'On the far bank there’s somebody sitting against a tree, with one leg out straight and a knife in each hand. She’s watching the tree line. There are a lot of eyes in the tree line.');
-    const c = await d.choose(who, 'There. I could still not look.', [{ id: 'ask', text: 'What do you want to do?' }, { id: 'go', text: 'Look, Grukka. Then get your feet wet.' }, { id: 'leave', text: 'Then don’t. Some things are better not known.' }]);
+    await d.say(null, 'On the far bank there’s somebody sitting against a tree, with one leg out straight and a knife in each hand. Two wolves have come out of the trees. Behind her, something’s been dragged through the snow.');
+    const c = await d.choose(who, 'There. I could still not look.', [
+      { id: 'ask', text: 'What do you want to do?' },
+      { id: 'tracks', text: 'Look closer at the marks in the snow.' },
+      { id: 'go', text: 'Look, Grukka. Then get your feet wet.' },
+      { id: 'leave', text: 'Then don’t. Some things are better not known.' },
+    ]);
     if (c.id === 'leave') {
       w.flag('vreka-left'); w.regard('grukka', -1); w.did('You sat with Grukka while the wolves closed in across the river.');
       await d.say(who, 'Move over. If you’re going to sit here with me, you’re going to listen too.');
@@ -283,23 +311,37 @@ const CREEK: Stop = {
       return;
     }
     if (c.id === 'ask') { w.regard('grukka', 1); await d.say(who, 'Hah. Nobody’s ever asked me that at a river.'); }
+    const shared = c.id === 'tracks' && await followTracks(d, w);
     await d.look({ x: 8.24, y: 7.28 }, 0.8);
     await d.showObject('creek-crossing', true);
-    await d.say(null, 'She’s already in it up to the knees.');
+    await d.say(null, shared ? 'Grukka wades in. On the far bank her sister puts the knives away.' : 'She’s already in it up to the knees.');
     await d.showObject('vreka-tree', false);
     await d.showObject('creek-crossing', false);
-    await skirmish(d, w, PACK, { kind: 'hold', rounds: 4, guard: 'foe-0' });
-    await d.crowd([stand(VREKA, 11, 5, { x: 10, y: 10 })]);
-    await d.look({ x: 11, y: 5 }, 0.66);
-    await d.say({ ...VREKA, to: who }, 'You took your time.');
-    await d.say({ ...who, to: VREKA }, 'I was sitting down.');
-    await d.say({ ...VREKA, to: who }, 'I know. I watched you. An hour you sat there making up that second river. You gave it fish, Gruk. You gave the fish spots.');
+    if (shared) await d.meet([]);
+    else await skirmish(d, w, PACK, { kind: 'hold', rounds: 4, guard: 'foe-0' });
+    await d.crowd([{ ...stand(VREKA, 7, 9, { x: 8, y: 9 }), id: 'extra-vreka' }]);
+    const sister = { ...VREKA, acting: 'dry-bank' as const, to: who };
+    const tracker = { ...who, acting: 'dry-bank' as const, to: VREKA };
+    await d.look({ x: 7.8, y: 9.6 }, 0.66);
+    await d.say(sister, 'You took your time.');
+    await d.say(tracker, 'I was sitting down.');
+    await d.say(sister, 'I know. I watched you. An hour you sat there making up that second river. You gave it fish, Gruk. You gave the fish spots.');
+    await d.look({ x: 7.8, y: 9.6 }, 0.66, { acting: 'spotted-fish' });
     await d.say(null, 'Grukka makes a noise. It takes you a moment to work out that it’s laughing, and a moment longer to work out that it isn’t.');
-    const way = await d.choose(VREKA, 'So. I’ve one good leg. Which way?', [{ id: 'park', text: 'This side. There’s a city up that hill, and nobody in it has a list.' }, { id: 'home', text: 'Back. Tell them all what the old man did.' }]);
+    const way = await d.choose(sister, 'So. I’ve one good leg. Which way?', [{ id: 'park', text: 'This side. There’s a city up that hill, and nobody in it has a list.' }, { id: 'home', text: 'Back. Tell them all what the old man did.' }]);
     w.flag(way.id === 'park' ? 'vreka-park' : 'vreka-home'); w.regard('grukka', 3);
     w.did(way.id === 'park' ? 'Grukka crossed the river. Vreka took the path up to Rock Creek Park.' : 'Grukka crossed the river. Vreka went home to take the old man’s chair.');
-    await d.say(VREKA, way.id === 'park' ? 'What’s that? A bench? Just for sitting? Whose is it?' : 'Hah! Yes. I’ll walk in at supper. I’ll sit down in his chair.');
-    await d.say({ ...who, to: VREKA }, way.id === 'park' ? 'Yours. Move over a bit.' : 'Your knife goes on the left. He hates that.');
+    const together = way.id === 'park' ? 'room-for-two' : 'dry-bank';
+    await d.say(sister, way.id === 'park' ? 'What’s that? A bench? Just for sitting? Whose is it?' : 'Hah! Yes. I’ll walk in at supper. I’ll sit down in his chair.');
+    await d.say({ ...tracker, acting: together }, way.id === 'park' ? 'Yours. Move over a bit.' : 'Your knife goes on the left. He hates that.');
+    if (shared) {
+      await d.say({ ...tracker, acting: together }, 'Rabbit. You were asking about supper.');
+      await d.say({ ...sister, acting: together }, 'With the little onions?');
+      await d.say({ ...tracker, acting: together }, 'You can have mine. Never cared for them.');
+      await d.look({ x: 7.8, y: 9.6 }, 0.6, { acting: way.id === 'park' ? 'bench-supper' : 'bank-supper' });
+      await d.say(null, 'You give Vreka half your rabbit. Grukka picks the onions out of her own parcel and adds them, one by one.');
+      w.did('You kept your promise to Vreka. Grukka gave her the little onions.');
+    }
     await d.crowd([]);
     if (w.has('cause')) await d.say(null, 'Grukka watches her go. Then she looks at you, and she isn’t smiling anymore.');
     await plea(d, w, 'grukka', 'The old man wasn’t cruel. He could count, that’s all. You’ve got a list as well. Is there anybody on it with a bad leg?', 'No. He never answered me, either.');

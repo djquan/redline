@@ -597,6 +597,21 @@ function markings(s: Scene, g: Ctx, w: number) {
       g.fillStyle = '#46435899';
       g.beginPath(); g.ellipse(7.2 + Math.sin(i * 0.43) * 0.42 + (i % 2 ? 0.07 : -0.07), i * 0.3, 0.063, 0.124, 0.3 * Math.cos(i * 0.43), 0, 7); g.fill();
     }
+    // Vreka dragged the sack by its cord. The paws follow this furrow
+    // even where it parts company with her boot prints.
+    for (const [dx, ink] of [[0.065, '#e4f2ffbf'], [0, '#5d61888c']] as const) {
+      g.strokeStyle = ink; g.lineWidth = 0.088;
+      g.beginPath(); g.moveTo(7.95 + dx, 0);
+      g.bezierCurveTo(9.23 + dx, 2.35, 7.39 + dx, 3.28, 7.99 + dx, 5.78); g.stroke();
+    }
+    g.fillStyle = '#4c3d57ad';
+    for (let i = 0; i < 9; i++) {
+      const x = 8.09 + i * 0.299, z = 4.2 - 0.41 * Math.sin(i * 0.41) + (i % 2 ? 0.103 : -0.103);
+      g.beginPath(); g.ellipse(x, z, 0.056, 0.073, 0, 0, 7); g.fill();
+      for (const side of [-1, 0, 1]) {
+        g.beginPath(); g.arc(x - (side ? 0.063 : 0.1), z + side * 0.065, 0.028, 0, 7); g.fill();
+      }
+    }
     g.restore();
     contactShadows(s, g);
   }

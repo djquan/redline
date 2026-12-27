@@ -210,6 +210,9 @@ async function camp(d: Director, w: World, night: 0 | 1 | 2, title: string, late
     else {
       const m = spot as Mate;
       await passedOver(d, w, m);
+      if (night === 2 && m === 'grukka' && w.has('fed-pack') && w.once('little-onions')) {
+        await d.say(as(m), 'You ever tell my sister those onions are my favourite, I’ll deny it.');
+      }
       await (night === 2 && ready(w, m) ? lastNight(d, w, m, place(m).at) : FIRESIDE[m][night](d, w));
     }
   }

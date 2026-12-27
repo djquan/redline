@@ -83,7 +83,7 @@ export async function read(seed: number, o: { letter?: Parameters<typeof newTale
         if ((item === 'supper-pot' || item === 'bread-pan') && scene !== 'siding') wrong('no cooking pot here');
         if ((item === 'pool-boat' || item === 'ghost-tower' || item === 'toll-door') && scene !== 'mall') wrong('no pool here');
         if ((item === 'lost-collar' || item === 'paper-boat') && scene !== 'metro') wrong('no platform bench here');
-        if ((item === 'creek-crossing' || item === 'vreka-tree' || item === 'river-stone') && scene !== 'creek') wrong('not at Rock Creek');
+        if ((item === 'creek-crossing' || item === 'wolves-fed' || item === 'vreka-tree' || item === 'river-stone') && scene !== 'creek') wrong('not at Rock Creek');
         if ((item === 'portcullis' || item === 'caught-scarf' || item === 'bridge-torches') && scene !== 'bridge') wrong('not on the bridge');
         if ((item === 'dropped-permit' || item === 'lowered-bows') && scene !== 'georgetown') wrong('not on M Street');
         if (item === 'maren-shield' && scene !== 'tavern') wrong('no chair here');

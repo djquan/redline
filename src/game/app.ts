@@ -1102,6 +1102,8 @@ export class App {
       showObject: async (item, visible, animate = true) => {
         if (animate && ((item === 'creek-crossing' && visible) || (item === 'vreka-tree' && !visible))) {
           await orLeave(this.stage.crossCreek(item === 'vreka-tree', true));
+        } else if (animate && item === 'wolves-fed' && visible) {
+          await orLeave(this.stage.feedPack(true));
         } else if (animate && item === 'portcullis' && visible) {
           await orLeave(this.stage.lowerGate(true));
         } else if (animate && item === 'toll-door') {
