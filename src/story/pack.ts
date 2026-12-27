@@ -1,6 +1,7 @@
 import { RHYME } from '../world/ferry';
 import { CHANGE, RECEIPTS } from './receipts';
 import { TOLL_NOTICE } from './toll';
+import { namesOf } from './companions';
 import { recipeFor } from './recipes';
 import { type Stamp, type Stamps, STAMPS, isStamp, validStamps } from '../rules/stamps';
 import { activeSets } from '../rules/sets';
@@ -36,7 +37,9 @@ export function storyItems(tale: Tale) {
   const recipe = recipeFor(tale);
   if (recipe) {
     const note = has('supper-lesson') ? recipe.lesson : 'Leave space for improvements. Check the pot at your next camp.';
-    items.push({ icon: 'recipe', name: recipe.name, text: has('supper-shared') ? note + ' You shared the last helping by the fire.' : note });
+    const pair = recipe.cooks.every(m => ['camp', 'along'].includes(tale.bonds[m].standing))
+      ? ' ' + namesOf(recipe.cooks) + ' can use Make Room under Move. Once a fight, trade squares within 10 feet for one action. No reactions. Your partner gets a +1 circumstance bonus to AC until your next turn.' : '';
+    items.push({ icon: 'recipe', name: recipe.name, text: note + (has('supper-shared') ? ' You shared the last helping by the fire.' : '') + pair });
     if (has('supper-packed') && !has('supper-served')) items.push({ icon: 'supper', name: 'A plate for ' + (has('supper-marcus') ? 'Marcus' : 'Denise'), text: 'Wrapped in cloth. “Still warm.”' });
   }
   if (has('watch-whistle') && !has('watch-returned')) items.push({ icon: 'watch', name: 'Coyle’s watch whistle', text: 'Two knocks and a scrape. Tern asked you to give this to the other Warden Coyle, the one who stayed behind.' });

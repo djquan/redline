@@ -22,7 +22,7 @@ export type GameEvent =
   | { t: 'turn'; id: string }
   | { t: 'step'; id: string; to: Pt; kind: 'walk' | 'step' | 'forced' | 'crawl' }
   | { t: 'signature'; id: string; move: SignatureMove; targets: string[] }
-  | { t: 'exchange'; id: string; target: string }
+  | { t: 'exchange'; id: string; target: string; onFoot?: true }
   /** Over an edge and back. The body ends where it started. */
   | { t: 'plunge'; id: string; to: Pt; edge: Pt; flat: boolean }
   | { t: 'maneuver'; move: Maneuver; id: string; target: string; degree: Degree }
@@ -897,11 +897,11 @@ export class Encounter {
   }
 
   /** Two people trade squares. Nobody gets a swing at them, and whatever is burning over there burns. */
-  *swap(a: Creature, b: Creature): Flow {
+  *swap(a: Creature, b: Creature, onFoot = false): Flow {
     for (const x of [a, b]) { this.releaseBy(x); this.drop(x, 'grabbed'); this.drop(x, 'cover'); }
     const was = [this.burning(a), this.burning(b)];
     [a.pos, b.pos] = [b.pos, a.pos];
-    yield { event: { t: 'exchange', id: a.id, target: b.id } };
+    yield { event: { t: 'exchange', id: a.id, target: b.id, ...(onFoot && { onFoot: true as const }) } };
     yield this.log(`${a.name} and ${b.name} change places`, 'turn');
     for (const [i, x] of [a, b].entries()) if (!was[i] && alive(x) && this.burning(x)) yield* this.scorch(x);
   }

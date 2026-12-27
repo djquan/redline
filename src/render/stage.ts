@@ -1327,6 +1327,28 @@ export class Stage {
     u.actor.root.position.copy(end);
   }
 
+  /** The same little sidestep they learned passing each other at the stove. */
+  async passEachOther(first: string, second: string, fire = false) {
+    const a = this.units.get(first)?.actor, b = this.units.get(second)?.actor;
+    if (!a || !b) return;
+    const start = a.root.position.clone(), end = b.root.position.clone();
+    const across = end.clone().sub(start);
+    const forward = new THREE.Vector3();
+    const side = new THREE.Vector3(-across.z, 0, across.x).setLength(fire ? 2 : 0.88);
+    if (!this.reduced) for (const actor of [a, b]) fire ? actor.stroll() : actor.walk();
+    await this.transition(true, fire ? 1.35 : 0.47, t => {
+      const angle = Math.PI * t, f = (1 - Math.cos(angle)) / 2;
+      a.root.position.lerpVectors(start, end, f).addScaledVector(side, Math.sin(angle));
+      b.root.position.lerpVectors(end, start, f).addScaledVector(side, -Math.sin(angle));
+      forward.copy(across).multiplyScalar(Math.sin(angle) / 2).addScaledVector(side, Math.cos(angle));
+      a.face(a.root.position.x + forward.x, a.root.position.z + forward.z);
+      b.face(b.root.position.x - forward.x, b.root.position.z - forward.z);
+    });
+    a.root.position.copy(end); b.root.position.copy(start);
+    a.face(start.x, start.z, this.reduced); b.face(end.x, end.z, this.reduced);
+    a.rest(); b.rest();
+  }
+
   /** Marks the one the party came for. */
   crown(id: string, name: string) {
     const u = this.units.get(id);

@@ -71,6 +71,9 @@ export async function read(seed: number, o: { lootSeed?: number; letter?: Parame
         const want = o.visit?.(open.map(s => s.id));
         return open.find(s => s.id === want)?.id ?? open[Math.floor(roll() * open.length)]!.id;
       },
+      circleFire: async (first, second) => {
+        if (scene !== 'siding' || first === second || !world.ours(first) || !world.ours(second)) wrong('missing cook at the fire');
+      },
       walk: async (who, through) => {
         const grid = buildGrid(SCENES[scene]!);
         const present = scene === 'siding' ? world.ours(who) : world.along(who);

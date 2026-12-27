@@ -4,7 +4,7 @@ import { CONSUMABLES } from './data/gear';
 import type { Encounter, Flow, StrikeOptions } from './encounter';
 import { type Pt, type Walk, distance, key, unkey } from './grid';
 import { courierActions } from './courier';
-import { changePlaces, speakName } from './reflection';
+import { changePlaces, makeRoom, speakName } from './reflection';
 import { crossfire } from './crossfire';
 import { watch } from './watch';
 import { pullClear } from './rescue';
@@ -223,6 +223,8 @@ export function actionsFor(e: Encounter, c: Creature): Action[] {
       yield* e.walk(c, w.path, { step: true });
     },
   });
+  const trade = c.cookWith && makeRoom(e, c);
+  if (trade) add(trade);
   if (has(c, 'out-the-back')) add({
     id: 'out-the-back', name: 'Out the Back', group: 'move', cost: 1, desc: 'Once a fight, move up to 15 feet without provoking reactions.',
     blocked: immobile || (prone && 'Stand up first') || (c.used.has('out-the-back') && 'Used this fight'),

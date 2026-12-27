@@ -1,4 +1,5 @@
 import { STAMPS, stampText } from '../rules/stamps';
+import { recipeFor } from './recipes';
 import { gear, type Find } from './pack';
 import type { Fought } from './director';
 import type { CarriedLetter } from './letters';
@@ -6,7 +7,7 @@ import { type Build, trainedSkills } from '../rules/character';
 import type { Ties } from '../rules/creature';
 import { TOP_LEVEL, talentsFor } from '../rules/talents';
 import { BOONS } from '../rules/boons';
-import { PREMADES } from '../rules/premades';
+import { buildOf, firstName } from './companions';
 import { SIGNATURES } from '../rules/signatures';
 
 export const MATES = ['maren', 'brannoch', 'grukka', 'pip', 'fizzwick', 'ilyrene'] as const;
@@ -25,10 +26,7 @@ const LIMIT = 10;
 /** Empty seats when the story begins. One is yours, and the train runs through once the rest are taken. */
 export const SEATS = 19;
 
-export const buildOf = (m: Mate): Build => PREMADES.find((b) => b.id === m)!;
-export const firstName = (m: Mate) => buildOf(m).name.split(' ')[0]!;
-const list = new Intl.ListFormat('en');
-export const namesOf = (mates: readonly Mate[]) => list.format(mates.map(firstName));
+export { buildOf, firstName, namesOf } from './companions';
 
 export const newTale = (you: Build, letter?: CarriedLetter): Tale => ({
   ...(letter && { letter: { ...letter } }),
@@ -204,6 +202,11 @@ export class World {
   judged(views: Partial<Record<Mate, number>>) { for (const m of this.beside) this.regard(m, views[m] ?? 0); }
   trusts(m: Mate) { return this.ours(m) && this.bond(m).regard >= REGARD.trusts; }
   devoted(m: Mate) { return this.ours(m) && this.bond(m).regard >= REGARD.devoted; }
+  cookWith(id: string) {
+    const cooks = recipeFor(this.tale)?.cooks;
+    if (!cooks || !cooks.some(m => m === id) || !cooks.every(m => this.along(m))) return;
+    return cooks.find(m => m !== id);
+  }
   /** How somebody in the party stands with you, in a fight. */
   tie(id: string): Ties['bond'] { const m = MATES.find((x) => x === id); return m && (this.devoted(m) ? 'devoted' : this.trusts(m) ? 'trusting' : undefined); }
   fedUp(m: Mate) { return this.ours(m) && this.bond(m).regard <= REGARD.leaves; }

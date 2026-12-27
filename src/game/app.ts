@@ -425,10 +425,10 @@ export class App {
     const w = this.world!, love = w.sweetheart, you = w.you.id;
     return w.party().map(build => {
       const sworn = love && w.along(love) ? (build.id === you ? love : build.id === love ? you : null) : null;
-      const bond = w.tie(build.id), { fixed, worn, stamps } = gear(w.tale, build);
+      const bond = w.tie(build.id), cookWith = w.cookWith(build.id), { fixed, worn, stamps } = gear(w.tale, build);
       return {
         build, state: {}, boons: [...fixed, ...worn], ...(Object.keys(stamps).length && { stamps }),
-        ...(sworn && { sworn }), ...(bond && { bond }), ...(build.id === you && w.teacher && { teacher: w.teacher }),
+        ...(sworn && { sworn }), ...(bond && { bond }), ...(cookWith && { cookWith }), ...(build.id === you && w.teacher && { teacher: w.teacher }),
       };
     });
   }
@@ -1100,6 +1100,12 @@ export class App {
         const walkers = [lead, ...this.heroes.filter(c => c !== lead)];
         await orLeave(new Explore(this.stage, buildGrid(this.scene), walkers, others).follow(through, !!hero));
         if (visitor) visitor.at = lead.pos;
+      },
+      circleFire: async (first, second) => {
+        const a = this.figures.get(first), b = this.figures.get(second);
+        if (!a || !b) return;
+        await orLeave(this.stage.passEachOther(first, second, true));
+        [a.at, b.at] = [b.at, a.at];
       },
       showObject: async (item, visible, animate = true) => {
         if (animate && ((item === 'creek-crossing' && visible) || (item === 'vreka-tree' && !visible))) {

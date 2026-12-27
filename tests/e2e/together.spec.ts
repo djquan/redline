@@ -235,6 +235,31 @@ test('sitting at somebody’s table leaves your own story where it was', async (
   await expect(host.locator('.company')).toContainText('stepped away', slow);
 });
 
+test('the host and guest see both cooks give each other room at the fire', async ({ page: host, browser }) => {
+  test.setTimeout(tableTimeout);
+  const { friend, errors } = await sitDown(host, browser, 'siding', ['maren', 'pip', 'grukka']);
+  const party = [host, friend];
+  const arrive = (selector: string) => Promise.all(party.map(p => pages(p, () => p.locator(selector).isVisible())));
+  for (const selector of ['.marker:has-text("Maren")', '[data-choice=why]', '.marker:has-text("Cook together")', '[data-choice=stew]']) {
+    await arrive(selector);
+    await host.locator(selector).click();
+  }
+  const positions = (p: Page) => p.evaluate(() => ['grukka', 'pip'].map(id => {
+    const pos = window.redline.stage.units.get(id)!.actor.root.position;
+    return [pos.x, pos.z];
+  }));
+  await arrive('.dialogue:has-text("Three carrots")');
+  for (const p of party) expect(await positions(p)).toEqual([[17, 15], [21, 15]]);
+  await arrive('.dialogue:has-text("scrap of bark")');
+  for (const p of party) expect(await positions(p)).toEqual([[21, 15], [17, 15]]);
+  await arrive('.marker:has-text("Lie down")');
+  for (const p of party) {
+    await p.locator('.open-pack').click();
+    await expect(p.locator('.story-items')).toContainText('Grukka and Pip can use Make Room');
+  }
+  expect(errors).toEqual([]);
+});
+
 test('both players open the lost door and see the same choice of keepsake', async ({ page: host, browser }) => {
   test.setTimeout(tableTimeout);
   const { friend, errors } = await sitDown(host, browser, 'window', ['grukka', 'pip'], w => {

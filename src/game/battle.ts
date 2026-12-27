@@ -263,6 +263,10 @@ export class Battle {
         return;
       }
       case 'exchange': {
+        if (ev.onFoot) {
+          sound.play('step');
+          return stage.passEachOther(ev.id, ev.target);
+        }
         const a = e.get(ev.id), b = e.get(ev.target);
         sound.play('cast');
         const half = stage.effects.exchange(stage.middle(a.id), stage.middle(b.id));

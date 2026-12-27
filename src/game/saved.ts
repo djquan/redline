@@ -86,6 +86,8 @@ export function playable(f: SavedFight | undefined) {
   if (plan.oilTrail !== undefined && (plan.twist !== 'oil' || !Array.isArray(plan.oilTrail) ||
       plan.oilTrail.length > scene.map.length * scene.map[0]!.length || !plan.oilTrail.every(inside))) return false;
   return plan.party.every(p => legal(p?.build) && (p.teacher === undefined || MATES.some(m => m === p.teacher)) && (p.single === undefined || (p.single === true && plan.party.length === 1)) && (p.state === undefined || carried(p.state)) && (!p.boons || (Array.isArray(p.boons) && p.boons.every(b => Object.hasOwn(BOONS, b)))) && validStamps(p.stamps, p.boons ?? [])) &&
+    plan.party.every(p => p.cookWith === undefined || (MATES.some(m => m === p.cookWith) &&
+      plan.party.some(q => q !== p && q.build.id === p.cookWith && q.cookWith === p.build.id))) &&
     unique(plan.party.map(p => p.build.id)) && plan.foes.every(x => x && (x.build ? legal(x.build) : Object.hasOwn(MONSTERS, x.id))) &&
     [...plan.party, ...plan.foes].every(({ at }) => inside(at));
 }

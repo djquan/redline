@@ -134,6 +134,11 @@ export function journaled(d: Director, log: Entry[], hand: Stagehand): Director 
       const end = through.at(-1);
       if (end) (stage.moved ??= new Map()).set(who, end);
     },
+    async circleFire(first, second) {
+      if (!stage) return d.circleFire(first, second);
+      const a = stage.moved?.get(first), b = stage.moved?.get(second);
+      if (a && b) stage.moved!.set(first, b).set(second, a);
+    },
     async showObject(item, visible, animate) {
       if (stage) (stage.objects ??= new Map()).set(item, visible);
       else await d.showObject(item, visible, animate);

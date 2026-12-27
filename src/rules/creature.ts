@@ -50,6 +50,8 @@ export interface HeldShield { id: string; name: string; ac: number; hardness: nu
 export interface Ties {
   /** The hero knows this companion’s signature while the companion waits behind. */
   teacher?: string;
+  /** The other cook. Make Room is shared between these two for the whole fight. */
+  cookWith?: string;
   /** Whoever this hero would do anything for. */
   sworn?: string;
   /** How far a companion trusts the hero they follow. It unlocks their signature, and devotion makes it free. */

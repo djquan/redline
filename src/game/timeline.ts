@@ -94,7 +94,7 @@ export class Timeline {
     this.credit = false;
     this.answers.length = keep; this.steps.length = 0; this.valid = true;
     this.rng = new SeededRng(plan.seed); this.decided = this.mark;
-    const party = plan.party.map((p) => Object.assign(prepareRider({ ...p, state: p.state ?? {}, boons: p.boons ?? [] }, !!plan.sets), { pos: { ...p.at } }, p.sworn && { sworn: p.sworn }, p.bond && { bond: p.bond }, p.teacher && { teacher: p.teacher }));
+    const party = plan.party.map((p) => Object.assign(prepareRider({ ...p, state: p.state ?? {}, boons: p.boons ?? [] }, !!plan.sets), { pos: { ...p.at } }, p.sworn && { sworn: p.sworn }, p.bond && { bond: p.bond }, p.teacher && { teacher: p.teacher }, p.cookWith && { cookWith: p.cookWith }));
     const foes = spawnGroup(plan.foes).map((c, i) => Object.assign(c.guest ? c : toughen(c, plan.challenge), { pos: { ...plan.foes[i]!.at } }));
     const scene = SCENES[plan.scene]!;
     const roundOf = (i: number) => plan.foes[i]!.round ?? 1;

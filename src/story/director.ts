@@ -96,6 +96,8 @@ export interface Director {
   meet(foes: Cast[]): Promise<void>;
   /** Follow a companion through the scene, stopping at the last point. */
   walk(who: Mate, through: Pt[]): Promise<void>;
+  /** The two cooks have already walked up to opposite sides of the fire. */
+  circleFire(first: Mate, second: Mate): Promise<void>;
   showObject(item: StoryObject, visible: boolean, animate?: boolean): Promise<void>;
   /** Move the lid of a chest or trunk without changing its contents. */
   lid(at: Pt, open: boolean): Promise<void>;

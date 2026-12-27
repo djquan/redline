@@ -3991,6 +3991,53 @@ test('winning Platform Zero by force leaves the ticket underfoot and the other s
   await expect(page.locator('.find')).toContainText('Half a Ticket');
 });
 
+test('Make Room changes places without crossing through the other cook and stays spent after a fold', async ({ page }) => {
+  await page.setViewportSize({ width: 704, height: 850 });
+  await open(page, 7, { lessons: false, pace: 1 });
+  const a = { x: 4, y: 5 }, b = { x: 6, y: 5 };
+  const t = new Timeline({ scene: 'mall', time: 'day', seed: 57,
+    party: [
+      { build: PREMADES.find(h => h.id === 'maren')!, at: a, cookWith: 'brannoch' },
+      { build: PREMADES.find(h => h.id === 'brannoch')!, at: b, cookWith: 'maren' },
+    ], foes: [{ id: 'giant-rat', at: { x: 15, y: 5 } }] });
+  while ('event' in t.step) t.proceed();
+  const partner = t.e.active!.id === 'maren' ? 'Brannoch' : 'Maren';
+  await page.evaluate(fight => {
+    const k = 'redline.save.v1';
+    localStorage.setItem(k, JSON.stringify({ ...JSON.parse(localStorage.getItem(k)!), fights: { sandbox: fight } }));
+  }, t.save());
+  const resume = async () => {
+    await page.reload();
+    await page.getByRole('button', { name: /Back to the fight/ }).tap();
+    await page.getByRole('tab', { name: 'Move' }).tap();
+  };
+  const action = page.locator('[data-action=make-room]');
+  await resume();
+  await expect(action).toBeVisible();
+  await action.tap();
+  await page.locator('.party-rail .hero', { hasText: partner }).tap();
+  await expect(page.locator('.tip')).toContainText('Trade squares');
+  const pass = page.evaluate(() => new Promise<number>(resolve => {
+    const { stage } = window.redline;
+    let closest = Infinity;
+    const track = () => {
+      const a = stage.middle('maren'), b = stage.middle('brannoch');
+      closest = Math.min(closest, a.setY(0).distanceTo(b.setY(0)));
+      if (a.x > b.x) resolve(closest);
+      else requestAnimationFrame(track);
+    };
+    track();
+  }));
+  await page.locator('.tip .go').tap();
+  expect(await pass).toBeGreaterThan(1.35);
+  await expect(action).toHaveAttribute('aria-disabled', 'true');
+  await page.setViewportSize({ width: 344, height: 545 });
+  await resume();
+  await expect(action).toHaveAttribute('aria-disabled', 'true');
+  const after = await page.evaluate(() => window.redline.battle!.e.creatures.filter(c => c.side === 'party').map(c => [c.pos, c.used.has('make-room')]));
+  expect(after).toEqual([[b, true], [a, true]]);
+});
+
 test('Change Places trades squares, survives reload and cannot be spent again', async ({ page }) => {
   await page.setViewportSize({ width: 704, height: 850 });
   await open(page);
@@ -4291,6 +4338,7 @@ test('a trusted friend teaches a move at the Siding and it survives camp and com
   await page.setViewportSize({ width: 412, height: 570 });
   await openStory(page, 'siding-3', tale(['maren', 'brannoch', 'pip', 'grukka', 'fizzwick', 'ilyrene'], w => {
     w.tale.level = 2;
+    w.flag('cooked-stew');
     w.regard('maren', 6);
     w.regard('pip', 3);
     w.regard('grukka', 2);
@@ -4312,6 +4360,8 @@ test('a trusted friend teaches a move at the Siding and it survives camp and com
   const bench = page.locator('.bench');
   const who = (m: string) => bench.locator(`button[data-mate="${m}"]`);
   const lesson = (m: string) => bench.locator(`button[data-slot="lesson-${m}"]`);
+  await expect(bench.locator('.cook-pair')).toContainText('Bring Grukka and Pip');
+  await expect(bench.locator('.cook-pair')).toBeInViewport({ ratio: 1 });
   await expect(lesson('grukka')).toHaveCount(0);
   await expect(lesson('maren')).toHaveCount(0);
   await who('maren').tap();
@@ -4327,6 +4377,7 @@ test('a trusted friend teaches a move at the Siding and it survives camp and com
   await who('maren').tap();
   await who('pip').tap();
   await who('grukka').tap();
+  await expect(bench.locator('.cook-pair')).toContainText('Make Room under Move');
   await lesson('maren').tap();
   await page.setViewportSize({ width: 704, height: 850 });
   await expect(lesson('maren')).toHaveAttribute('aria-pressed', 'true');
@@ -4341,6 +4392,7 @@ test('a trusted friend teaches a move at the Siding and it survives camp and com
   await page.getByRole('button', { name: /^Continue/ }).tap();
   await expect(page.locator('.dialogue')).toContainText('shoulder under mine', { timeout: 15_000 });
   await page.getByRole('button', { name: 'The story so far' }).tap();
+  await expect(page.locator('.story-so-far .cook-pair')).toContainText('Make Room under Move');
   await expect(page.locator('.story-so-far .learned')).toContainText('Maren taught you Hold the Gate');
   await page.getByRole('button', { name: 'Close' }).tap();
   await through('.end:visible');
@@ -4368,6 +4420,8 @@ test('a trusted friend teaches a move at the Siding and it survives camp and com
   await page.getByRole('button', { name: /^Continue/ }).tap();
   await expect(learned).toHaveAttribute('aria-disabled', 'true', { timeout: 30_000 });
   expect(await actions()).toBe(before - 1);
+  expect(await page.evaluate(() => window.redline.battle!.e.creatures.filter(c => c.cookWith).map(c => [c.id, c.cookWith]).sort()))
+    .toEqual([['grukka', 'pip'], ['pip', 'grukka']]);
 });
 
 test.describe('Below the Dial', () => {
@@ -9463,6 +9517,7 @@ test('two cooks remember the first supper, improve the recipe and share it after
   const pot = () => page.evaluate(() => window.redline.stage.world.getObjectByName('supper-pot')?.visible);
   expect(await pot()).toBe(true);
   await expect(page.locator('.dialogue')).toContainText('Save me a plate');
+  await expect(page.locator('.dialogue')).toContainText('Make Room');
   await expect(page.locator('[data-choice=stew]')).toContainText('Grukka and Pip');
   await expect(page.locator('[data-choice=bread]')).toContainText('Ilyrene and Fizzwick');
   const cooks = () => page.evaluate(() => ['maren', 'brannoch'].map(id => {
@@ -9479,7 +9534,14 @@ test('two cooks remember the first supper, improve the recipe and share it after
   await expect(page.locator('.speaker-name')).toHaveText('Brannoch Emberhand');
   expect(await pot()).toBe(true);
   expect(await cooks()).toEqual([[17, 15], [21, 15]]);
-  await reach(page, '.dialogue:has-text("scrap of bark") .next');
+  await reach(page, '.dialogue:has-text("uniform inspected") .next');
+  await expect(page.locator('.dialogue')).toContainText('scrap of bark');
+  expect(await cooks()).toEqual([[21, 15], [17, 15]]);
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.dialogue')).toContainText('scrap of bark');
+  expect(await cooks()).toEqual([[21, 15], [17, 15]]);
+  await page.locator('.dialogue .next').tap();
   await expect(page.locator('.marker:has-text("Lie down")')).toBeVisible();
   await expect(page.locator('.marker:has-text("Cook together")')).toHaveCount(0);
   expect(await cooks()).toEqual([[7, 9], [19, 11]]);
@@ -9503,6 +9565,7 @@ test('two cooks remember the first supper, improve the recipe and share it after
   await page.locator('.open-pack').tap();
   await page.locator('.pack').getByRole('button', { name: 'Story', exact: true }).tap();
   await expect(page.locator('.story-items')).toContainText('Watch dumplings');
+  await expect(page.locator('.story-items')).toContainText('Make Room');
   await expect(page.locator('.story-items')).toContainText('You shared the last helping');
 });
 

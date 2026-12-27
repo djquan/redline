@@ -46,9 +46,10 @@ export async function supper(d: Director, w: World, night: number) {
   const meal = recipeFor(w.tale);
   if (!meal) {
     const options = availableRecipes(w);
-    const pick = await d.choose(null, w.has('phone')
-      ? '“Save me a plate.” You keep thinking about the message on the glass. Who’s cooking?'
-      : 'There’s a pot on the fire. Two people can cook without getting in each other’s way. In theory.', [
+    const intro = w.has('phone')
+      ? '“Save me a plate.” Who’s cooking?'
+      : 'The pot’s boiling. Who’s cooking?';
+    const pick = await d.choose(null, intro + ' Make Room lets the cooks swap places once a fight.', [
       ...options.map(r => ({ id: r.id, text: r.name, why: r.cooks.map(firstName).join(' and ') })),
       { id: 'pass', text: 'Leave them to it.' },
     ]);
@@ -63,7 +64,9 @@ export async function supper(d: Director, w: World, night: number) {
     w.did(`You cooked with ${recipe.cooks.map(firstName).join(' and ')}. Check the pot at the next camp.`);
     await byTheFire(d, w, recipe);
     await exchange(d, w, recipe, true);
-    await d.say(null, 'Someone scratches the recipe on a scrap of bark. There’s an empty space at the bottom for improvements.');
+    await d.look({ x: 9.5, y: 7.5 }, 0.71);
+    await d.circleFire(...recipe.cooks);
+    await d.say(null, 'They change places without spilling a drop. On a scrap of bark, the recipe, with a space at the bottom for improvements.');
     return;
   }
   await byTheFire(d, w, meal);

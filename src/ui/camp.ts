@@ -1,8 +1,9 @@
+import { recipeFor } from '../story/recipes';
 import { radioNotes } from '../story/radio';
 import { currentPage, type Recap, transcript } from './recap';
 import { findArt } from './findArt';
 import type { Muster } from '../story/director';
-import { type Mate, ALONG, MATES, type World, buildOf, firstName } from '../story/world';
+import { type Mate, ALONG, MATES, type World, buildOf, firstName, namesOf } from '../story/world';
 import { doorNotes } from '../story/doors';
 import { toCreature } from '../rules/character';
 import { PREMADES, randomBuild, newId } from '../rules/premades';
@@ -33,12 +34,22 @@ function redraw(root: HTMLElement, mark: string, ...content: HTMLElement[]) {
   if (path) root.querySelector<HTMLElement>(`${path[0] ? `[data-grow="${path[0]}"] ` : ''}[${mark}="${path[1]}"]`)?.focus({ preventScroll: true });
 }
 
+function cookPair(w: World, chosen: Set<Mate>) {
+  const cooks = recipeFor(w.tale)?.cooks;
+  if (!cooks?.every(m => w.ours(m))) return;
+  const names = namesOf(cooks);
+  return h('p', { class: 'cook-pair', role: 'status' }, cooks.every(m => chosen.has(m))
+    ? `${names} have Make Room under Move. Swap places once a fight. The other cook gets +1 AC.`
+    : `Bring ${names} together to use Make Room.`);
+}
+
 /** Who comes along and who waits. */
 export function muster(w: World, done: (choice: Muster) => void): HTMLElement {
   const root = h('div', { class: 'modal bench', role: 'dialog', 'aria-label': 'Who’s coming with you?' });
   const chosen = new Set<Mate>(w.beside);
   let teacher = w.teacher;
   const draw = () => {
+    const pair = cookPair(w, chosen);
     const waiting = w.mates.filter(m => !chosen.has(m) && w.trusts(m));
     const lastCall = w.tale.level === TOP_LEVEL && w.ours('fizzwick') && w.has('song') && !w.full;
     const lessons = waiting.length > 0 && h('section', { class: 'lessons', 'aria-label': 'Learn from a friend' },
@@ -55,7 +66,8 @@ export function muster(w: World, done: (choice: Muster) => void): HTMLElement {
       }));
     redraw(root, 'data-slot', h('div', { class: 'panel' },
       h('h2', {}, 'Who’s coming with you?'),
-      h('p', {}, w.mates.length ? `Choose up to ${ALONG}. Tap again to leave a friend at camp. Someone who trusts you can teach you a move.` : 'There’s nobody left to ask.'),
+      h('p', {}, pair ? `Choose up to ${ALONG}. Tap again to leave someone at camp.` : w.mates.length ? `Choose up to ${ALONG}. Tap again to leave a friend at camp. Someone who trusts you can teach you a move.` : 'There’s nobody left to ask.'),
+      pair,
       h('div', { class: 'bench-row' }, w.mates.map(m => h('div', { class: 'benched' },
         h('button', {
           'data-mate': m, 'data-slot': m, 'aria-pressed': chosen.has(m), disabled: !chosen.has(m) && chosen.size >= ALONG,
@@ -143,6 +155,7 @@ export function reckoning(w: World, back: () => void, recent: Recap, note: HTMLB
     known.length > 0 && h('section', { class: 'journal-group' }, h('h3', {}, 'Companions'),
       h('div', { class: 'bench-row' }, known.map(m => h('div', { class: 'benched' },
         h('div', { class: 'mate', 'data-mate': m }, ...card(w, m, w.ours(m) ? w.along(m) ? 'With you' : 'At camp' : undefined))))),
+      cookPair(w, new Set(w.beside)),
       w.teacher && h('p', { class: 'learned' }, `${firstName(w.teacher)} taught you ${SIGNATURES[w.teacher]!.name}. Under Attack while they stay at camp.`)),
     group('Signature moves', signed), group('Training', learned), group('Personal gear', kept),
     tale.deeds.length > 0 && h('section', { class: 'journal-group' }, h('h3', {}, 'Along the way'),

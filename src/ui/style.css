@@ -1523,7 +1523,7 @@ canvas[data-stamp] { width: 21px; height: 21px; margin-right: 5px; vertical-alig
 .unclaimed { padding: 16px; border-top: 1px solid #415459; }
 .unclaimed h3 { margin-bottom: 7px; color: #a1dece; }
 .unclaimed p { display: inline-block; margin-right: 18px; }
-.bench .last-call { border-left: 3px solid var(--gold); padding: 5px 12px; color: var(--gold); }
+.bench .cook-pair, .bench .last-call { border-left: 3px solid var(--gold); padding: 5px 12px; color: var(--gold); }
 .album-new { margin-top: 12px; color: #a1dece; }
 .carried { margin-top: 3px; border-top: 1px solid var(--edge); }
 .carried summary { padding: 12px 0; font-size: 14px; min-height: 44px; }
