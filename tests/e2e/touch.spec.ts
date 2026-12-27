@@ -3468,6 +3468,34 @@ for (const read of [false, true]) test(`the first camp remembers the three volun
   expect((await saved(page)).trail.entries.at(-1)).toEqual({ k: 'choose', id: read ? 'still' : 'out' });
 });
 
+test('at a full second camp the names stay near the right faces through a fold with large text', async ({ page }) => {
+  await page.setViewportSize({ width: 344, height: 545 });
+  await openStory(page, 'siding-2', tale(['fizzwick', 'brannoch', 'ilyrene', 'maren', 'pip', 'grukka'], w => {
+    w.flag('vell-spared'); w.flag('bell-lodger'); w.flag('cooked-dumplings');
+  }), 7, { largeText: true, reduceMotion: true });
+  await page.locator('.dialogue:visible .next').tap();
+  await expect(page.locator('.marker')).toHaveCount(12);
+  for (const [width, height] of [[320, 480], [751, 390], [412, 570], [704, 850]] as const) {
+    await page.setViewportSize({ width, height });
+    await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    const misplaced = await page.evaluate(() => {
+      const { stage } = window.redline;
+      const buttons = [...document.querySelectorAll<HTMLElement>('.marker')];
+      return [...stage.units].flatMap(([id, { actor }]) => {
+        if (id === 'you') return [];
+        const r = buttons.find(b => b.innerText.toLowerCase().includes(id))!.getBoundingClientRect();
+        const head = actor.root.getObjectByName('head')!;
+        const p = stage.project(head.getWorldPosition(head.position.clone()));
+        const gap = Math.hypot(Math.max(0, r.left - p.x, p.x - r.right), Math.max(0, r.top - p.y, p.y - r.bottom));
+        if (document.elementFromPoint(p.x, p.y)?.closest('.marker')) return [id + ' hidden'];
+        return gap > (innerWidth <= 344 ? 100 : 70) ? [id + ' ' + Math.round(gap) + 'px'] : [];
+      });
+    });
+    expect.soft(misplaced, String(width)).toEqual([]);
+    expect.soft(await lost(page, '.stage-overlay'), String(width)).toEqual([]);
+  }
+});
+
 for (const night of [1, 2]) test(`all ${night === 1 ? 'ten' : 'twelve'} camp destinations stay clear of the menu while folding and the exit shows where you are walking`, async ({ page }) => {
   test.setTimeout(110_000);
   await page.setViewportSize({ width: 568, height: 320 });

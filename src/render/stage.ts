@@ -18,7 +18,7 @@ import type { Look } from '../rules/look';
 import type { SupperShot, Bystander, StoryShot } from '../story/director';
 import { type Placed, footprintOf, propDef } from '../world/props';
 import type { Scene, TimeOfDay } from '../world/scenes';
-import { arrangeMarkers, edgeButton, explorationFrame } from './markers';
+import { arrangeMarkers, edgeButton, explorationFrame, tipReaches } from './markers';
 import { CombatText } from './combat-text';
 import { blackGlass, looseStone, savedSeat, stairwell, tollBell, watchRug } from './tollgate';
 import { watchInHand } from './watch';
@@ -1203,6 +1203,8 @@ export class Stage {
     this.zoomTo = this.rested;
   }
 
+  private markerLayout: number[] = [];
+
   private positionMarkers() {
     if (!this.markers.length) return;
     const bounds = this.host.getBoundingClientRect();
@@ -1233,18 +1235,30 @@ export class Stage {
       if (p.x < -half || p.x > bounds.width + half || p.y < -half || p.y > bounds.height + half) continue;
       faces.push({ x: p.x, y: p.y + half, half, height: half * 2 });
     }
+    // The fire and the actors keep moving while a player reads the names.
+    // Only solve the layout again when something that affects it has changed.
+    const layout = [bounds.width, bounds.height, spots.length];
+    for (const p of spots) layout.push(p.x, p.y, p.half, p.height);
+    for (const p of faces) layout.push(p.x, p.y, p.half, p.height);
+    if (layout.length === this.markerLayout.length && layout.every((v, i) => this.markerLayout[i] === v)) return;
+    this.markerLayout = layout;
     arrangeMarkers(spots, bounds.width, bounds.height, faces);
     for (const { el, p, x, y, half, height } of spots) {
       // A pin shifted sideways can still point straight at its subject.
       // Only switch to a compass arrow when the tip won't reach.
-      const away = Math.abs(x - p.x) > half - 12 || y > p.y + 1 || p.y - y > 14;
+      const away = !tipReaches(p.x - x, p.y - y, half);
       el.classList.toggle('away', away);
       if (away) el.style.setProperty('--way', `${Math.atan2(p.y - y + height / 2, p.x - x).toFixed(2)}rad`);
       else el.style.setProperty('--tip', `${(p.x - x).toFixed(1)}px`);
       el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`;
     }
   }
-  clearMarkers() { this.approach(); for (const m of this.markers) m.el.remove(); this.markers = []; }
+  clearMarkers() {
+    this.approach();
+    for (const m of this.markers) m.el.remove();
+    this.markers = [];
+    this.markerLayout = [];
+  }
 
   removeUnit(id: string) {
     this.outcomes.remove(id);

@@ -23,52 +23,81 @@ export function explorationFrame(hero: Landmark, pins: Landmark[], width: number
   return { x: (y / Math.sin(PITCH) + x) * Math.SQRT1_2, z: (y / Math.sin(PITCH) - x) * Math.SQRT1_2, zoom };
 }
 
-/** Labels are anchored at bottom center. Try above and below nearby labels before moving sideways. */
-export function arrangeMarkers(labels: Label[], width: number, height: number, faces: Label[] = []) {
-  const placed: Label[] = [];
-  const margin = 8;
+const margin = 8;
+const reach = 14;
+
+export function tipReaches(dx: number, dy: number, half: number) {
+  return Math.abs(dx) <= half - 12 && dy >= -1 && dy <= reach;
+}
+
+/** Labels are anchored at bottom center. Try the edges of already occupied
+ * areas so the search stays small even on a large screen. */
+function seat(label: Label, placed: Label[], faces: Label[], width: number, height: number) {
+  const { x, y, half, height: h } = label;
   const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
-  // Seat visible destinations before pinning distant ones to the edges.
+  const xs = [clamp(x, half + margin, width - half - margin), half + margin, width - half - margin];
+  const ys = [clamp(y, top + h, height - margin), y - h - margin, top + h, height - margin, y + h + 24];
+  for (const p of placed) {
+    xs.push(p.x - p.half - half - margin, p.x + p.half + half + margin);
+    ys.push(p.y - p.height - margin, p.y + h + margin);
+  }
+  for (const p of faces) {
+    if (Math.abs(p.x - x) > half + p.half + margin) continue;
+    ys.push(p.y - p.height, p.y + h);
+    xs.push(p.x - p.half - half, p.x + p.half + half);
+  }
+  let best = Infinity, px = x, py = y;
+  for (const a of xs) for (const b of ys) {
+    if (a < half + margin || a > width - half - margin || b < top + h || b > height - margin) continue;
+    // Measure from the subject just under the tip to the nearest edge.
+    // Prefer a centered pin and a direct pointer when there's room.
+    const dx = Math.abs(x - a), dy = Math.abs(y + reach + h / 2 - b);
+    let cost = (dx * dx + dy * dy) / 4 + Math.max(0, dx - half) ** 2 + Math.max(0, dy - h / 2) ** 2;
+    if (tipReaches(dx, y - b, half)) cost /= 4;
+    if (cost >= best || placed.some(p => Math.abs(p.x - a) < half + p.half + margin && b > p.y - p.height - margin && b - h < p.y + margin)) continue;
+    // Keep faces clear first, then the ground under the pin.
+    if (faces.some(p => Math.abs(p.x - a) < half + p.half && b > p.y - p.height && b - h < p.y)) cost += 400 ** 2;
+    if (dx < half + margin && b > y + 1 && b - h < y + h) cost += 40 ** 2;
+    if (cost >= best) continue;
+    px = a; py = b; best = cost;
+  }
+  return { label, x: px, y: py, half, height: h, cost: best };
+}
+
+export function arrangeMarkers(labels: Label[], width: number, height: number, faces: Label[] = []) {
   const visible = (p: Label) => p.x >= 0 && p.x <= width && p.y >= top && p.y <= height;
-  for (const label of labels.sort((a, b) => Number(visible(b)) - Number(visible(a)) || b.y - a.y)) {
-    const { x, y, half, height: h } = label;
-    const xs = [clamp(x, half + margin, width - half - margin), half + margin, width - half - margin];
-    const ys = [clamp(y, top + h, height - margin), y - h - margin, top + h, height - margin];
-    for (const p of placed) {
-      xs.push(p.x - p.half - half - margin, p.x + p.half + half + margin);
-      ys.push(p.y - p.height - margin, p.y + h + margin);
+  const order = [...labels].sort((a, b) => Number(visible(b)) - Number(visible(a)) || a.y - b.y);
+  // In a crowd the last name can end up across the fire from its owner.
+  // Give the most displaced pin first choice, retaining the best full layout.
+  let score = Infinity;
+  let solution: ReturnType<typeof seat>[] = [];
+  for (let pass = 0; pass < 5; pass++) {
+    const placed: typeof solution = [];
+    let worst = 0, total = 0, displaced: Label | undefined;
+    for (const label of order) {
+      const spot = seat(label, placed, faces, width, height);
+      if (!Number.isFinite(spot.cost)) { displaced = label; total = Infinity; break; }
+      placed.push(spot);
+      if (!visible(label)) continue;
+      total += spot.cost;
+      if (spot.cost > worst) { worst = spot.cost; displaced = label; }
     }
-    // Keep the speaker under their own pin visible even when a second
-    // destination is squeezed onto the same edge of the screen.
-    for (const p of faces) {
-      if (Math.abs(p.x - xs[0]!) > half + p.half + margin) continue;
-      ys.push(p.y - p.height, p.y + h);
-      xs.push(p.x - p.half - half, p.x + p.half + half);
-    }
-    let best = Infinity;
-    for (const a of xs) for (const b of ys) {
-      if (a < half + margin || a > width - half - margin || b < top + h || b > height - margin) continue;
-      let cost = 2 * (x - a) ** 2 + (y - b) ** 2;
-      if (cost >= best || placed.some(p => Math.abs(p.x - a) < half + p.half + margin && b > p.y - p.height - margin && b - h < p.y + margin)) continue;
-      // A reachable destination always wins if there is no clear space.
-      if (faces.some(p => Math.abs(p.x - a) < half + p.half && b > p.y - p.height && b - h < p.y)) cost += 400 ** 2;
-      // A pin pushed down over its own object hides what you're meant to find.
-      if (Math.abs(a - x) < half + margin && b > y + 1 && b - h < y + h) cost += 110 ** 2;
-      if (cost >= best) continue;
-      label.x = a; label.y = b;
-      best = cost;
-    }
-    if (!Number.isFinite(best)) {
-      // In very tight quarters, give up proximity and line the labels up in rows.
-      let left = margin, row = top, tall = 0;
-      for (const l of labels.sort((a, b) => b.half - a.half)) {
-        if (left + 2 * l.half > width - margin) { row += tall + margin; tall = 0; left = margin; }
-        l.x = left + l.half; l.y = row + l.height;
-        tall = Math.max(tall, l.height); left += 2 * l.half + margin;
-      }
-      return;
-    }
-    placed.push(label);
+    const penalty = total + 3 * worst;
+    if (penalty < score) { score = penalty; solution = placed; }
+    if (!displaced || displaced === order[0] || (worst < 60 ** 2 && Number.isFinite(total))) break;
+    order.splice(order.indexOf(displaced), 1);
+    order.unshift(displaced);
+  }
+  if (solution.length) {
+    for (const { label, x, y } of solution) { label.x = x; label.y = y; }
+    return;
+  }
+  // In very tight quarters, give up proximity and line the labels up in rows.
+  let left = margin, row = top, tall = 0;
+  for (const l of order.sort((a, b) => b.half - a.half)) {
+    if (left + 2 * l.half > width - margin) { row += tall + margin; tall = 0; left = margin; }
+    l.x = left + l.half; l.y = row + l.height;
+    tall = Math.max(tall, l.height); left += 2 * l.half + margin;
   }
 }
 
