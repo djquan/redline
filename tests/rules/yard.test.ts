@@ -2,6 +2,7 @@ import { expect, test } from 'vitest';
 import { board, stops } from '../../src/game/run';
 import { PREMADES } from '../../src/rules/premades';
 import { hands } from '../../src/story/finale';
+import { storyItems } from '../../src/story/pack';
 import { World } from '../../src/story/world';
 import { SCENES, buildGrid } from '../../src/world/scenes';
 import { read } from './reader';
@@ -41,6 +42,7 @@ test.each(['flags', 'whistle', 'show-receipt', 'walk-away'])('the night mail rem
   expect(lines.some(l => l.includes('little hammer between the bells'))).toBe(route === 'show-receipt');
   expect(fights.filter(f => f.scene === 'yard').map(f => f.goal?.kind)).toEqual(route === 'flags' ? ['signal'] : []);
   expect(tale.flags.includes('sent-on')).toBe(route !== 'walk-away');
+  expect(storyItems(tale).find(item => item.name === 'The brass catch')).toBeUndefined();
   expect(lines.some(l => l.includes('In a second-grade classroom'))).toBe(route !== 'walk-away');
   const w = new World(tale), before = hands(w);
   w.unflag('night-mail');
@@ -48,13 +50,20 @@ test.each(['flags', 'whistle', 'show-receipt', 'walk-away'])('the night mail rem
 });
 
 test.each(['post', 'stay-here'])('one last delivery, %s, with a mid-chapter restart', async final => {
-  const want = ['investigate', 'return', 'two-rings', 'yard', 'show-receipt', 'send-button', 'skip',
+  const want = ['investigate', 'return', 'two-rings', 'yard', 'show-receipt', 'pencil-rubbing', 'send-button', 'skip',
     'neighbors', 'riders', 'out', 'back', 'keys', 'badge', 'talk', 'stop', 'tell', 'sorry', 'come', 'share', 'forward', final, 'hold'];
   const { tale, lines, problems } = await read(74, {
     luck: 1, quit: 0.3, lean: cs => want.find(id => cs.some(c => c.id === id)),
   });
   expect(problems).toEqual([]);
   expect(tale.flags).toEqual(expect.arrayContaining(['minute-returned', 'night-mail']));
+  expect(tale.flags).toEqual(expect.arrayContaining(['brass-catch', 'sent-button']));
+  expect(storyItems(tale).filter(item => item.name === 'The brass catch')).toEqual([
+    expect.objectContaining({ text: expect.stringContaining('platform side') }),
+  ]);
+  expect(tale.deeds.filter(deed => deed.includes('chessboard'))).toHaveLength(1);
+  expect(lines.join(' ')).toContain('I know that catch');
+  expect(lines.some(line => line.includes('He’s kept his thumb there'))).toBe(final === 'post');
   expect(tale.ending).toBe(final === 'post' ? 'forward' : 'open');
   const left = lines.some(l => l.includes('still the last car'));
   expect(left).toBe(final !== 'post');

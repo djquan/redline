@@ -83,6 +83,13 @@ export function storyItems(tale: Tale) {
   if (has('dance-returned')) items.push({ icon: 'dance', name: 'The Yellow Room', text: has('dance-hob') ? 'Hob got the kick on the third try. Carol leads.'
     : has('dance-you') ? 'Heel. Toe. Kick. Carol missed a step so you wouldn’t miss it alone.' : 'Back in Carol Whitlock’s hands.' });
   if (has('ticket')) items.push({ icon: 'fare', name: 'One-way ticket', text: 'Farragut North to Thornwood · 8:47. On the back, in your handwriting, DON’T FALL ASLEEP.' });
+  if (has('brass-catch')) items.push({
+    icon: 'mail', name: 'The brass catch',
+    text: 'A rubbing from Nell’s chessboard. Her father can press from inside the last car. Someone has to press from the platform side.'
+      + (!has('night-mail') ? ' Rita has to stay with the night shift.'
+        : has('minute-returned') ? ' Show Rita at the doors. You’ll need four helpers and room on the train.'
+        : ' Rita can get the doors open, but she needs someone at Lost Property to reach the last car.'),
+  });
   if (has('thornwood-chest')) items.push({ icon: 'note', name: 'Note from the left boot', text: '“If the bell rings twice, run.”' });
   if (tale.letter) items.push({ icon: 'mail', name: `Letter for ${tale.letter.to}`, text: has('radio-air') || has('radio-line')
     ? 'Answered at Studio B. The reply will be filed in Dead Letters at the end of the journey.'

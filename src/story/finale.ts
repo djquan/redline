@@ -398,7 +398,7 @@ export const DOORS: Chapter = {
       { id: 'drive', text: 'Give the Motorman the seat. Take his cap and stay on as the driver.' },
     ] : [
       ...only(door, { id: 'hold', text: 'Put your hand in the door. “Everybody off.”', why: `${held} people will help. You need ${HEAVY}` }),
-      ...only(canForward(w), { id: 'forward', text: 'Ask Rita if you can get a hand to the last car, too.', why: 'Hear the price before you decide' }),
+      ...only(canForward(w), { id: 'forward', text: w.has('brass-catch') ? 'Ask Rita about the catch on Nell’s chessboard.' : 'Ask Rita if you can get a hand to the last car, too.', why: 'Hear the price before you decide' }),
       ...only(!door && held > 0, { id: 'try', text: 'Put your hand in the door. Get who you can out, then take the Motorman’s cap.', why: `${held} of ${HEAVY} will help. You’ll stay on the train` }),
       ...only(w.has('song') && w.along('fizzwick'), { id: 'song', text: 'Fizzwick. Now. Play them the end of it.', why: 'The tune with two notes' }),
       ...only(w.has('vell-relief') && !w.dead('vell'), { id: 'vell', text: 'Give Osric Vell the cap.', why: 'He offered' }),
@@ -443,9 +443,11 @@ type End = 'nonstop' | 'exchange' | 'relieved' | 'open' | 'terminus' | 'dean' | 
 export const ENDINGS: Record<End, string> = { nonstop: 'Non-stop', exchange: 'One in, one out', relieved: 'Relieved of Duty', open: 'Hold the Door', terminus: 'End of the Line', dean: 'The Dean’s Lecture', seated: 'Please Remain Seated', dark: 'Lights Out', forward: 'No Return Address' };
 
 async function lastDelivery(d: Director, w: World): Promise<'forward' | 'open'> {
-  await d.say(RITA, 'There’s nine hundred of them back there. All with a hand on the glass. Can’t get a purchase from the inside.', 'I could send you round to the platform side. Have to put you through as unclaimed. I’ll get Arthur.');
+  await d.say(RITA, w.has('brass-catch') ? 'I know that catch. You’re proposing to be “ME TOO,” are you? There’s nine hundred people in there, counting her dad.'
+    : 'There’s nine hundred of them back there. All with a hand on the glass. Can’t get a purchase from the inside.', 'I could send you round to the platform side. Have to put you through as unclaimed. I’ll get Arthur.');
+  await d.cue('two-rings');
   await d.say(null, 'Somewhere in the lining of her coat a telephone rings twice.');
-  await d.say({ ...ARTHUR, name: 'Arthur Whitlock · on the phone' }, 'Hello again. Do you remember signing for Carol? Well. It’s that, the other way round. We’d have to lose you.', 'You’d know everybody. Nobody would know you. You can’t sign the memory of a person back in.');
+  await d.say({ ...ARTHUR, name: 'Arthur Whitlock · on the phone' }, 'Hello again. You got Carol her minute back. This time it’s the other way round. We’d have to lose you.', 'You’d know everybody. Nobody would know you. You can’t sign the memory of a person back in.');
   const love = w.sweetheart;
   const c = await d.choose(RITA, 'I have to cross out the return address. Every place you’ve ever had one.', [
     { id: 'post', text: 'Send me. Get all nine hundred out.', why: love ? `Everyone forgets you. Even ${firstName(love)}` : 'Everyone you know will forget you' },
@@ -542,7 +544,9 @@ const ENDS: Record<End, Chapter['play']> = {
     await d.say(RITA, `Goodbye, ${w.name}. Hold still, please.`);
     await d.scene('yard', 'night', 'solo');
     await d.look({ x: 9, y: 3 }, 1.4);
-    await d.say(null, 'There’s the red coach. You’re on the other side of the glass. A man with a white chess piece in his fist is showing you how to work the catch.', 'You put your thumb on the little brass tongue. He puts his on the other side. Between the two of you it’s nothing.');
+    await d.say(null, w.has('brass-catch') ? 'There’s the red coach. Through the glass you see a man with a white knight in his fist. He’s kept his thumb there, on the spot marked ME.'
+      : 'There’s the red coach. You’re on the other side of the glass. A man with a white chess piece in his fist is showing you how to work the catch.',
+    w.has('brass-catch') ? 'You put yours on ME TOO. Between the two of you it’s nothing.' : 'You put your thumb on the little brass tongue. He puts his on the other side. Between the two of you it’s nothing.');
     await d.say(VOICE, 'Please have your tickets ready for inspection.', 'Is anybody there?');
     await d.say(null, 'Some of them go straight away. Some turn back for their things. One walks a little way, comes back, gets on again and gets off again, just because he can.', 'You find the tag hanging off your coat. There are nine hundred signatures on the back. On the front, in a very good hand, somebody’s put FOUND.');
     await d.crowd([{ look: RITA.look, at: { x: 9, y: 4 }, facing: { x: 8, y: 6 } }]);

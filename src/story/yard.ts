@@ -90,7 +90,7 @@ export async function nightMail(d: Director, w: World) {
     await d.say(RITA, 'I’ll have to go with the car. I can still do the route myself if I don’t take my lunch.');
   }
   await d.showObject('chess-letter', true);
-  await d.look({ x: 7.66, y: 3.01 }, 0.34);
+  await d.look({ x: 7.66, y: 3.01 }, 0.34, { acting: 'nell-envelope' });
   await d.say(null, 'The stamp’s upside down. There’s a very good drawing of a horse on the back. Inside, in pencil, with room for a reply at the bottom.',
     '“Dear Person Sitting Next to My Dad,\nWould you ask him what I do about the horse? I know where it goes but I lost it. We only have one set. He has the white ones with him.\nYours truly,\nNell, Room 7.”');
   await d.look({ x: 9, y: 3 }, 0.63);
@@ -103,11 +103,26 @@ export async function nightMail(d: Director, w: World) {
     ilyrene: 'She’s got him in three. I hope he knows.',
   }, 1);
   await d.look({ x: 7.86, y: 3.06 }, 0.33);
-  const reply = await d.choose(null, 'There’s purple ink on the white squares. Somebody’s been answering her.', [
+  const replies = [
     { id: 'send-on', text: 'Forward it to the next seat. Give her father his move.' },
     { id: 'send-knight', text: 'Send Nell the little brass horse off the mail cart.', why: 'Rita offers you a screwdriver' },
     { id: 'send-button', text: 'Sew a button to the paper. “A horse is whatever you say it is.”' },
+  ];
+  let reply = await d.choose(null, 'There’s purple ink on the white squares. Under your thumb, the dents of a second drawing.', [
+    { id: 'pencil-rubbing', text: 'Lay paper over the board. Rub it with the side of the pencil.', why: 'Look closer before you reply' },
+    ...replies,
   ]);
+  if (reply.id === 'pencil-rubbing') {
+    w.flag('brass-catch');
+    w.did('You took a rubbing of the catch on Nell’s chessboard.');
+    await d.look({ x: 7.86, y: 3.06 }, 0.33, { acting: 'pencil-rubbing' });
+    await d.say(null, 'First the outline of a door. A little catch with a tongue of brass. Two arrows pointing in from opposite sides.', 'On the inside, in a grown man’s hand, “ME.” On the platform side, in Nell’s best printing, “ME TOO.”');
+    await d.look({ x: 9, y: 3 }, 0.63);
+    await d.say(RITA, all ? 'Last car. That’s where her dad is. Keep that. If we get the doors open, show me again.'
+      : 'Last car. He’s been trying to get that catch open for years. I’d go round and help, but I can’t leave the shift short.');
+    await d.look({ x: 7.86, y: 3.06 }, 0.33);
+    reply = await d.choose(null, 'You fold the rubbing into your pocket. Nell’s still a horse short.', replies);
+  }
   if (reply.id === 'send-on') {
     await d.showObject('five-legs', true);
     w.flag('sent-on'); w.did('You left Nell’s father to make his own move.');

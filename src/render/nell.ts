@@ -1,0 +1,137 @@
+import * as THREE from 'three';
+import { closeup, printedFace } from './closeup';
+
+type Ink = CanvasRenderingContext2D;
+
+function stock(g: Ink) {
+  const paper = g.createLinearGradient(0, 0, 960, 640);
+  paper.addColorStop(0, '#f5d398');
+  paper.addColorStop(0.45, '#fff4d6');
+  paper.addColorStop(1, '#ecc691');
+  g.fillStyle = paper;
+  g.fillRect(0, 0, 960, 640);
+  g.lineCap = g.lineJoin = 'round';
+}
+
+/** Uneven block capitals in Nell’s pencil. */
+function print(g: Ink, words: string, x: number, y: number, size: number) {
+  g.font = 'bold ' + size + 'px Overpass, sans-serif';
+  for (const [i, letter] of [...words].entries()) {
+    g.save();
+    g.translate(x, y + 0.055 * size * Math.sin(i * 7.2));
+    g.rotate(0.077 * Math.cos(i * 3.4));
+    g.fillText(letter, 0, 0);
+    g.restore();
+    x += g.measureText(letter).width + size * 0.04;
+  }
+}
+
+function envelope(g: Ink) {
+  stock(g);
+  g.strokeStyle = '#be8b58';
+  g.lineWidth = 4;
+  g.stroke(new Path2D('M0 15 L480 365 L960 15 M0 630 L344 273 M960 630 L616 273'));
+  g.fillStyle = '#fff9e3';
+  g.fillRect(778, 28, 146, 175);
+  g.fillStyle = '#166e70';
+  g.fillRect(786, 36, 130, 159);
+  g.save();
+  g.translate(852, 111);
+  g.rotate(Math.PI);
+  g.textAlign = 'center';
+  g.fillStyle = '#fff0be';
+  g.font = 'bold 112px serif';
+  g.fillText('7', 0, 28);
+  g.font = 'bold 23px Overpass, sans-serif';
+  g.fillText('POST', 0, 60);
+  g.restore();
+  g.strokeStyle = '#632d51aa';
+  g.lineWidth = 6;
+  g.beginPath(); g.arc(703, 143, 78, 0, Math.PI * 2); g.stroke();
+  for (let i = 0; i < 3; i++) {
+    const y = 102 + i * 29;
+    g.beginPath(); g.moveTo(775, y); g.bezierCurveTo(838, y + 28, 875, y - 20, 942, y); g.stroke();
+  }
+  g.fillStyle = '#632d51bf';
+  g.font = 'bold 48px monospace'; g.fillText('8:46', 645, 158);
+  // Four legs. Her father's version, if it comes back, has five.
+  g.fillStyle = '#b56b3c';
+  g.strokeStyle = '#502c39';
+  g.lineWidth = 11;
+  const pony = new Path2D('M235 366 Q274 252 428 302 L489 157 L497 101 L536 139 L585 112 L570 171 L658 262 Q660 311 607 302 L533 274 L514 377 L572 471 L528 476 L454 389 L336 403 L284 507 L241 508 L275 401 Q224 409 235 366Z');
+  g.fill(pony); g.stroke(pony);
+  g.stroke(new Path2D('M264 327 Q166 244 110 388 Q160 344 185 360 Q207 367 237 343 M305 416 L354 491 H325 M492 379 L486 502 H517 M489 157 L412 201 L447 211 L377 258 L432 252'));
+  g.fillStyle = '#352733'; g.beginPath(); g.arc(552, 198, 10, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#343952';
+  print(g, 'NELL', 676, 517, 67);
+  print(g, 'ROOM 7', 669, 578, 45);
+}
+
+function letter(g: Ink) {
+  stock(g);
+  g.strokeStyle = '#527c983f'; g.lineWidth = 4;
+  for (let y = 68; y < 640; y += 55) {
+    g.beginPath(); g.moveTo(0, y); g.lineTo(960, y); g.stroke();
+  }
+  g.fillStyle = '#a630334d'; g.fillRect(53, 0, 4, 640);
+  g.fillStyle = '#43445b';
+  print(g, 'DEAR PERSON SITTING', 78, 60, 47);
+  print(g, 'NEXT TO MY DAD,', 83, 114, 46);
+  const lines = ['Would you ask him what I do', 'about the horse? I know', 'where it goes but I lost it.',
+    'We only have one set.', 'He has the white ones', 'with him.', 'Yours truly,'];
+  for (const [i, line] of lines.entries()) print(g, line, 85, 169 + 55 * i, 30);
+  print(g, 'NELL, ROOM 7', 102, 562, 49);
+  g.translate(573, 210);
+  g.rotate(-0.058);
+  g.fillStyle = '#cfad74'; g.fillRect(-9, -9, 378, 378);
+  for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
+    g.fillStyle = (x + y) % 2 ? '#633d44' : '#fff4cc';
+    g.fillRect(x * 45, y * 45, 46, 46);
+  }
+  g.strokeStyle = '#8733a0'; g.lineWidth = 12;
+  g.stroke(new Path2D('M66 66 V158 H112 M202 248 H294 V293'));
+  g.beginPath(); g.arc(112, 158, 17, 0, Math.PI * 2); g.stroke();
+  g.fillStyle = '#442a2066'; g.fillRect(177, 0, 6, 360); g.fillRect(0, 177, 360, 6);
+}
+
+function rubbing(g: Ink, names: boolean) {
+  stock(g);
+  // The pencil skips over the creases where the paper was folded.
+  g.lineWidth = 6;
+  for (let i = 0; i < 330; i++) {
+    g.strokeStyle = 'rgba(50,42,62,' + (0.055 + 0.035 * Math.cos(i * 8)) + ')';
+    const x = 38 + i * 2.5, y = 49 + 16 * Math.sin(i * 2.7);
+    g.beginPath(); g.moveTo(x, y); g.lineTo(x + 56, 580 + 23 * Math.cos(i * 0.8)); g.stroke();
+  }
+  g.fillStyle = '#fff7dc80'; g.fillRect(0, 324, 960, 7);
+  g.strokeStyle = '#433642'; g.lineWidth = 11;
+  g.stroke(new Path2D('M375 546 V94 H586 V546 M405 139 H556 V253 H405 Z M479 94 V546 M376 513 H586'));
+  g.fillStyle = '#c18731'; g.fillRect(413, 308, 133, 87);
+  g.strokeRect(413, 308, 133, 87);
+  g.stroke(new Path2D('M450 352 H511 M479 335 V370'));
+  g.strokeStyle = '#512e68';
+  g.stroke(new Path2D('M123 344 Q200 336 339 351 L295 317 M339 351 L289 381'));
+  g.strokeStyle = '#24597a';
+  g.stroke(new Path2D('M839 362 Q738 338 618 352 L673 309 M618 352 L671 383'));
+  g.fillStyle = '#3d3341'; g.font = 'bold 45px monospace';
+  g.fillText('LAST CAR', 113, 540); g.fillText('PLATFORM', 630, 540);
+  if (!names) return;
+  g.fillStyle = '#512e68'; g.font = 'italic bold 107px serif';
+  g.fillText('ME', 134, 259);
+  g.fillStyle = '#24597a'; print(g, 'ME TOO', 619, 260, 68);
+}
+
+export function inspectMail(item: 'nell-envelope' | 'pencil-rubbing') {
+  const group = new THREE.Group(), front = item === 'nell-envelope';
+  const page = (name: string, draw: (g: Ink) => void) =>
+    printedFace(name, new THREE.PlaneGeometry(3.84, 2.56), 960, 640, draw);
+  const first = front ? page('room-seven', envelope) : page('catch-outline', g => rubbing(g, false));
+  const second = front ? page('nell-note', letter) : page('me-too', g => rubbing(g, true));
+  group.add(first, second);
+  second.visible = false;
+  const view = closeup(group, true, (_, lift) => {
+    group.position.y = -1.1 * (1 - lift);
+    group.rotation.set((1 - lift) * 0.35, 0, first.visible ? -0.052 : 0.028);
+  });
+  return { view, page(line: number) { first.visible = line === 1; second.visible = !first.visible; } };
+}

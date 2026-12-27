@@ -2548,10 +2548,12 @@ test.describe('Dead Letters', () => {
       for (const m of w.mates) w.regard(m, 4);
       w.bond('brannoch').heart = 'together';
       if (!send) w.flag('crown');
+      else w.flag('brass-catch');
     });
     await openStory(page, 'doors', start, 7, { largeText: true });
-    await advance(page, 'Ask Rita');
+    await advance(page, send ? 'Ask Rita about the catch' : 'Ask Rita if you can');
     await expect(page.locator('.speaker-name')).toHaveText('Rita Bell');
+    await expect(page.locator('.dialogue')).toContainText(send ? 'I know that catch' : 'hand on the glass');
     await advance(page, 'Send me', false);
     const post = page.locator('[data-choice=post]');
     await expect(post).toContainText('Even Brannoch');
@@ -2597,6 +2599,10 @@ test.describe('Dead Letters', () => {
       await page.locator('.dialogue .next').tap();
       await expect(page.locator('.speaker-name')).toHaveText('Rita Bell');
       expect((await stationFrame(page)).textures).toBeLessThan(rain.textures);
+      await page.locator('.dialogue .next').tap();
+      await expect(page.locator('.dialogue')).toContainText('He’s kept his thumb there');
+      await page.locator('.dialogue .next').tap();
+      await expect(page.locator('.dialogue')).toContainText('You put yours on ME TOO');
     }
     await reach(page, '.dialogue:has-text("Copper Kettle") .next');
     expect(await page.evaluate(() => window.redline.stage.world.getObjectByName('little-crown')!.visible)).toBe(!send);
@@ -2879,6 +2885,37 @@ for (const [route, reply, result] of [['countersign', 'send-on', 'five legs'], [
       await expect(talk).toContainText('lamps go green');
       expect(await yard()).toMatchObject({ gold: 0, green: 2 });
       await page.setViewportSize({ width: 412, height: 570 });
+    }
+    if (reply === 'send-button' || reply === 'send-knight') {
+      await reach(page, '.dialogue:has-text("used to do pianos") .next');
+      const insert = async (name: string) => {
+        for (const [width, height] of [[344, 545], [751, 390], [704, 850], [412, 570]] as const) {
+          await page.setViewportSize({ width, height });
+          await expect.poll(() => readableInsert(page, name), { message: name + ' at ' + width }).toBe(true);
+        }
+      };
+      await insert('room-seven');
+      await talk.locator('.next').tap();
+      await insert('nell-note');
+      if (reply === 'send-button') {
+        await pick('pencil-rubbing');
+        await insert('catch-outline');
+        await page.reload();
+        await page.getByRole('button', { name: /^Continue/ }).tap();
+        await expect.poll(() => readableInsert(page, 'catch-outline')).toBe(true);
+        await talk.locator('.next').tap();
+        await insert('me-too');
+        await reach(page, '.dialogue:has-text("where her dad is") .next');
+        await expect(talk.locator('[data-choice]')).toHaveCount(3);
+        await expect(talk.locator('[data-choice=pencil-rubbing]')).toHaveCount(0);
+        expect(await readableInsert(page, 'me-too')).toBe(false);
+        await page.locator('.open-pack').tap();
+        await expect(page.locator('.story-items')).toContainText('The brass catch');
+        await expect(page.locator('.story-items')).toContainText('platform side');
+        await page.reload();
+        await page.getByRole('button', { name: /^Continue/ }).tap();
+        await expect(talk.locator('[data-choice]')).toHaveCount(3);
+      }
     }
     if (reply) await pick(reply);
     await expect(talk).toContainText(result);
@@ -8823,7 +8860,7 @@ const miloPaperVisible = (page: Page, sheet: string) => page.evaluate(name => {
 const readableInsert = (page: Page, name: string) => page.evaluate(key => {
   const { stage } = window.redline;
   const side = stage.world.getObjectByName(key) as Mesh | undefined;
-  if (!side) return false;
+  if (!side?.visible) return false;
   const corners = side.geometry.getAttribute('position');
   const point = (x: number, y: number) => stage.project(side.localToWorld(side.position.clone().set(x, y, 0)));
   if (point(1, 0).x - point(-1, 0).x < 55) return false;
