@@ -52,6 +52,7 @@ import { fadingSteps, mistedGlass, wetTrail } from './exchange';
 import { platformLeak } from './leak';
 import { platformLights } from './station';
 import { stationSteps } from './station-steps';
+import { byTheFire } from './camp-acting';
 import { performanceFor } from './acting';
 import type { Performance } from './performance';
 import { morningGifts } from './gifts';
@@ -169,6 +170,7 @@ export class Stage {
   private leak?: ReturnType<typeof platformLeak>;
   private alertLights?: ReturnType<typeof platformLights>;
   private camp?: ReturnType<typeof siding>;
+  private leaveLog?: () => void;
   private performance?: Performance;
   private cutCamera = false;
   private dawn?: ReturnType<typeof daybreak>;
@@ -497,6 +499,8 @@ export class Stage {
     this.steam = undefined;
     this.dust = undefined;
     this.woods = undefined;
+    this.leaveLog?.();
+    this.leaveLog = undefined;
     this.camp = undefined;
     this.dawn = undefined;
     this.cutCamera = false;
@@ -796,6 +800,12 @@ export class Stage {
   }
 
   showObject(name: string, visible: boolean, lead?: string, animate = true) {
+    if (name === 'shared-log') {
+      this.leaveLog?.();
+      const maren = this.units.get('maren'), smith = this.units.get('brannoch');
+      this.leaveLog = visible && maren && smith ? byTheFire(maren.actor, smith.actor, this.set) : undefined;
+      return;
+    }
     if (name === 'volunteer-list') {
       const sheet = this.set.getObjectByName('vell-register');
       if (sheet instanceof THREE.Mesh) markRegister(sheet, visible ? 'first' : 'read');

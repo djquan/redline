@@ -1,3 +1,4 @@
+import { BESIDE_SMITH, WALL } from '../world/camp';
 import type { Director } from './director';
 import { flirt, ready, spark, together } from './hearts';
 import { as, only } from './people';
@@ -61,7 +62,9 @@ export const FIRESIDE: Record<Mate, [Talk, Talk, Talk]> = {
       }
       if (c.id === 'keep') { w.regard('maren', -1); await d.say(who, 'That’s kind. I don’t think it’s right, but it’s kind.'); }
       if (c.id === 'sum') {
-        w.flag('maren-sum'); await d.say(null, 'She looks at you for a long time.');
+        w.flag('maren-sum');
+        await d.look({ x: 3.5, y: 4.5 }, 0.5, { acting: who.acting });
+        await d.say(null, 'She looks at you for a long time.');
         await d.say(who, 'It was right. I’d do it again. I’ve never slept through a night since, and I’d do it again.', 'Thirty-one of those forty-one thousand are mine. If you’re going to do this, you do it where I can see you, and you carry them. You don’t get to do it and then sleep.');
       }
       if (c.id === 'hold') {
@@ -324,15 +327,32 @@ export const FIRESIDE: Record<Mate, [Talk, Talk, Talk]> = {
 
 /** The truth about the bridge, said out loud. It goes better if she says it herself, and best if he trusts you. */
 export async function confession(d: Director, w: World, secondhand = false) {
-  const maren = as('maren'), brannoch = as('brannoch');
+  const here = w.ours('maren');
+  const maren = { ...as('maren'), acting: 'the-child' as const };
+  const brannoch = here ? { ...as('brannoch'), acting: 'red-scarf' as const } : as('brannoch');
   w.flag('bridge-told');
-  if (!secondhand) { await d.say(null, 'She walks straight across the camp to him, like somebody walking out onto a bridge. You can’t hear it. You can see how little she uses her hands.'); }
-  else if (w.ours('maren')) await d.say(maren, 'It’s true. It was my voice. I should have been the one to tell you that, too.');
+  if (here) {
+    await d.look({ x: 6.5, y: 5 }, 0.92);
+    await d.walk('maren', [BESIDE_SMITH]);
+  }
+  if (!secondhand) {
+    await d.look({ x: 9, y: 5.5 }, 0.55, { acting: 'across-camp' });
+    await d.say(null, 'She walks straight across the camp to him, like somebody walking out onto a bridge. You can’t hear it. You can see how little she uses her hands.');
+  } else if (here) await d.say(maren, 'It’s true. It was my voice. I should have been the one to tell you that, too.');
   await d.say(brannoch, 'Red scarf.');
-  if (w.ours('maren')) await d.say(maren, 'She wasn’t screaming. She’d picked up somebody’s child. I thought you’d want to know, and I thought you’d want to kill me, and I couldn’t work out which to do first.');
+  if (here) await d.say(maren, 'She wasn’t screaming. She’d picked up somebody’s child. I thought you’d want to know, and I thought you’d want to kill me, and I couldn’t work out which to do first.');
   const kind = w.bond('brannoch').regard + (secondhand ? 0 : 2);
-  if (kind >= 3) { w.regard('maren', secondhand ? 0 : 2); await d.say(brannoch, 'I’ve hated whoever it was for five years. I’d a face for him and all. He’d a beard.', 'Sit down, lass. I’m not done being angry. I’d just rather do it with somebody who was there.'); w.flag('bridge-forgiven'); w.did('Maren and Brannoch know the truth about the bridge, and they sat down together.'); }
-  else { await d.say(brannoch, 'I can’t sit at a fire with her. I’m sorry. I’ll mind the Kettle, and I’ll mind that poor lad, and if you see my wife, tell her I’m late.'); w.part('brannoch', 'gone'); w.did('Brannoch learned about the bridge, and walked home.'); }
+  if (kind >= 3) {
+    w.regard('maren', secondhand ? 0 : 2);
+    await d.say(here ? { ...brannoch, acting: 'sit-down' } : brannoch, 'I’ve hated whoever it was for five years. I’d a face for him and all. He’d a beard.', 'Sit down, lass. I’m not done being angry. I’d just rather do it with somebody who was there.');
+    w.flag('bridge-forgiven');
+    w.did('Maren and Brannoch know the truth about the bridge, and they sat down together.');
+  } else {
+    await d.say(here ? { ...brannoch, acting: 'walk-home' } : brannoch, 'I can’t sit at a fire with her. I’m sorry. I’ll mind the Kettle, and I’ll mind that poor lad, and if you see my wife, tell her I’m late.');
+    w.part('brannoch', 'gone');
+    w.did('Brannoch learned about the bridge, and walked home.');
+  }
+  if (here && kind < 3) await d.walk('maren', [WALL]);
 }
 
 /** The last night is the last chance to say it. */

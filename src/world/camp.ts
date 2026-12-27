@@ -21,3 +21,6 @@ export function isCampDetail(item: string): item is CampDetail {
 
 /** Open stretch of platform in front of the camp, away from the luggage. */
 export const MORNING_MARK = { x: 12.45, y: 12.86 };
+
+/** Maren crosses from the broken wall to the seat beside the smith. */
+export const WALL = { x: 3, y: 4 }, BESIDE_SMITH = { x: 8, y: 5 };

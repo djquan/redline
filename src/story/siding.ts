@@ -1,4 +1,4 @@
-import { CAMP_DETAILS, type CampDetail, MORNING_MARK } from '../world/camp';
+import { BESIDE_SMITH, CAMP_DETAILS, type CampDetail, MORNING_MARK, WALL } from '../world/camp';
 import { TRUNK, trunk, trunkLabel } from './bell-street';
 import { invitation, studio } from './radio';
 import { BOONS } from '../rules/boons';
@@ -13,7 +13,7 @@ import { VELL, VOICE, as, chorus, setOut, only, spoken } from './people';
 import { MATES, type Mate, type World, firstName } from './world';
 
 const SPOTS: Record<Mate, Required<Pick<Hotspot, 'at' | 'facing'>>> = {
-  maren: { at: { x: 3, y: 4 }, facing: { x: 8, y: 7 } }, brannoch: { at: { x: 9, y: 5 }, facing: { x: 9, y: 7 } }, grukka: { at: { x: 6, y: 10 }, facing: { x: 9, y: 7 } },
+  maren: { at: WALL, facing: { x: 8, y: 7 } }, brannoch: { at: { x: 9, y: 5 }, facing: { x: 9, y: 7 } }, grukka: { at: { x: 6, y: 10 }, facing: { x: 9, y: 7 } },
   pip: { at: { x: 13, y: 9 }, facing: { x: 9, y: 7 } }, fizzwick: { at: { x: 12, y: 6 }, facing: { x: 9, y: 7 } }, ilyrene: { at: { x: 16, y: 5 }, facing: { x: 18, y: 5 } },
 };
 export const campers = (w: World) => w.mates.map(m => ({ id: m, ...as(m), ...SPOTS[m] }));
@@ -158,17 +158,23 @@ async function camp(d: Director, w: World, night: 0 | 1 | 2, title: string, late
   await shadow(d, w, night, paid);
   if (night === 1 && w.sparks.includes('pip') && w.sparks.includes('ilyrene')) { await d.say(as('pip'), 'Can I ask you something? Did you get told you were funny, too?'); await d.say(as('ilyrene'), 'I was told I was right. At some length. I see. This is a survey.'); }
   const talked = new Set<string>();
+  const knewOnArrival = w.has('bridge-forgiven');
   for (;;) {
     const label = !talked.has('trunk') && trunkLabel(w, night);
     const pot = supperLabel(w, night, talked);
     if (pot) await setSupper(d, w, true);
+    const shared = night === 1 && !knewOnArrival && w.has('bridge-forgiven') && w.ours('maren') && w.ours('brannoch');
+    const place = (m: Mate) => shared && m === 'maren'
+      ? { at: BESIDE_SMITH, facing: SPOTS.brannoch.at, footprint: [BESIDE_SMITH] } : SPOTS[m];
+    if (shared) await d.showObject('shared-log', true);
     const spot = await d.roam([
       ...(label ? [{ id: 'trunk', label, at: TRUNK }] : []),
       ...(pot ? [{ id: 'supper', label: pot, at: FIRE, footprint: [FIRE, ...COOKS], height: 3.1 }] : []),
-      ...w.mates.map((m) => ({ id: m, label: firstName(m), look: as(m).look, ...SPOTS[m], done: talked.has(m) })),
+      ...w.mates.map((m) => ({ id: m, label: firstName(m), look: as(m).look, ...place(m), done: talked.has(m) })),
       ...(w.has('vell-spared') && !w.dead('vell') ? [{ id: 'vell', done: talked.has('vell'), label: 'Osric Vell', at: { x: 17, y: 11 }, look: VELL.look, facing: { x: 9, y: 7 } }] : []),
       ...(w.has(`taxi-${night}`) || talked.has('taxi') ? [] : [{ id: 'taxi', label: 'The horseless carriage', at: { x: 17, y: 6 } }]), { id: 'rest', label: 'Lie down', purpose: 'exit', at: { x: 2, y: 8 } },
     ]);
+    if (shared) await d.showObject('shared-log', false);
     if (spot === 'rest') {
       const waiting = w.mates.filter((m) => !talked.has(m));
       if (!waiting.length) break;
@@ -179,7 +185,7 @@ async function camp(d: Director, w: World, night: 0 | 1 | 2, title: string, late
     talked.add(spot);
     if (spot === 'supper') {
       await supper(d, w, night);
-      for (const m of recipeFor(w.tale)?.cooks ?? []) if (w.ours(m)) await d.walk(m, [SPOTS[m].at]);
+      for (const m of recipeFor(w.tale)?.cooks ?? []) if (w.ours(m)) await d.walk(m, [place(m).at]);
       await d.look({ x: 9.5, y: 7.5 }, 0.83);
     } else if (spot === 'trunk') await trunk(d, w, night);
     else if (spot === 'taxi') {

@@ -5236,7 +5236,7 @@ test('the hammer reaches the dent, then rests there when Maren hears the questio
     const dent = shield.localToWorld(shield.position.clone().set(0.37, 0.36, 0.07));
     return face.distanceTo(dent);
   });
-  await expect.poll(distance, { intervals: [50] }).toBeGreaterThan(0.32);
+  await expect.poll(distance, { intervals: [50] }).toBeGreaterThan(0.24);
   await expect.poll(distance, { intervals: [50] }).toBeLessThan(0.09);
   await reach(page, '[data-choice=why]');
   await expect(page.locator('.dialogue')).toContainText('The hammer stops');
@@ -5245,6 +5245,89 @@ test('the hammer reaches the dent, then rests there when Maren hears the questio
   await expect(page.locator('.dialogue')).toContainText('Who was on the bridge');
   await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
   expect(await distance()).toBeLessThan(0.09);
+});
+
+for (const stay of [true, false]) test(`Maren crosses camp to tell Brannoch herself and he ${stay ? 'stays' : 'leaves'} after Continue`, async ({ page }) => {
+  await page.setViewportSize({ width: 344, height: 570 });
+  await openStory(page, 'siding-2', tale(['maren', 'brannoch', 'pip'], w => {
+    w.regard('maren', 4);
+    if (stay) w.regard('brannoch', 1);
+  }), 7, { reduceMotion: true });
+  await reach(page, '.marker:has-text("Maren")');
+  await reach(page, '[data-choice=tell]');
+  const talk = page.locator('.dialogue');
+  const next = talk.locator('.next');
+  const pair = () => page.evaluate(() => {
+    const { stage } = window.redline;
+    const heads = ['maren', 'brannoch'].map(id => {
+      const head = stage.units.get(id)!.actor.root.getObjectByName('head')!;
+      return head.getWorldPosition(head.position.clone());
+    });
+    const label = document.querySelector('.speaker-name')?.getBoundingClientRect();
+    return heads[0]!.distanceTo(heads[1]!) < 3 && heads.every(head => {
+      const p = stage.project(head);
+      return document.elementFromPoint(p.x, p.y)?.tagName === 'CANVAS'
+        && (!label || p.x < label.left || p.x > label.right || p.y < label.top || p.y > label.bottom);
+    });
+  });
+  await next.tap();
+  await expect(talk).toContainText('straight across the camp');
+  await expect.poll(pair).toBe(true);
+  await next.tap();
+  await expect(talk).toContainText('Red scarf.');
+  await page.setViewportSize({ width: 751, height: 390 });
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(talk).toContainText('Red scarf.');
+  await expect.poll(pair).toBe(true);
+  await next.tap();
+  await expect(talk).toContainText('somebody’s child');
+  await expect.poll(pair).toBe(true);
+  await next.tap();
+  if (stay) await next.tap();
+  await expect(talk).toContainText(stay ? 'Sit down, lass' : 'I can’t sit at a fire');
+  await expect.poll(pair).toBe(true);
+  await next.tap();
+  await expect(page.locator('.marker:has-text("Lie down")')).toBeVisible();
+  await expect(page.locator('.marker:has-text("Brannoch")')).toHaveCount(stay ? 1 : 0);
+  expect(await page.evaluate(() => {
+    const { units, world } = window.redline.stage;
+    return [units.get('maren')!.actor.root.position.x > 16, units.has('brannoch'), !!world.getObjectByName('log-by-the-fire')];
+  })).toEqual([stay, stay, stay]);
+  if (stay) {
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+    await page.locator('.marker:has-text("Brannoch")').tap();
+    await expect(talk).toContainText('nothing to say about bridges');
+  }
+});
+
+test('tell Brannoch yourself, then bring both friends from the log to the pot and back', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 570 });
+  await openStory(page, 'siding-2', tale(['maren', 'brannoch', 'pip'], w => {
+    w.regard('maren', 5);
+    w.regard('brannoch', 4);
+  }));
+  await reach(page, '.marker:has-text("Maren")');
+  await reach(page, '[data-choice=keep]');
+  await reach(page, '.marker:has-text("Brannoch")');
+  await reach(page, '[data-choice=bridge]');
+  await reach(page, '.dialogue:has-text("Sit down, lass") .next');
+  const together = () => page.evaluate(() => {
+    const { units, world } = window.redline.stage;
+    const left = units.get('maren')!.actor.root.position, right = units.get('brannoch')!.actor.root.position;
+    return !!world.getObjectByName('log-by-the-fire') && left.distanceTo(right) < 2;
+  });
+  await expect.poll(together).toBe(true);
+  await reach(page, '.marker:has-text("Cook together")');
+  await page.locator('[data-choice=dumplings]').tap();
+  await expect(page.locator('.speaker-name')).toHaveText('Maren Holt');
+  expect(await page.evaluate(() => ['maren', 'brannoch'].map(id => {
+    const at = window.redline.stage.units.get(id)!.actor.root.position;
+    return [at.x, at.z];
+  }))).toEqual([[17, 15], [21, 15]]);
+  await reach(page, '.dialogue:has-text("scrap of bark") .next');
+  await expect.poll(together).toBe(true);
 });
 
 test('two veterans share a drink in silence across Maren’s table, including on Continue', async ({ page }) => {

@@ -86,3 +86,85 @@ export function shieldWork(shot: 'mending' | 'hammer-stops' | 'face-down', at: T
     },
   };
 }
+
+function splitLog() {
+  const { panel, round, finish } = swatch('log-by-the-fire');
+  round('#5f3125', 0.278, 0.294, 3.13, 0, 0.278, 0).rotation.z = Math.PI / 2;
+  panel('#aa6536', 3.1, 0.078, 0.46, 0, 0.521, 0);
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 3; i++) {
+      const radius = 0.245 - i * 0.075;
+      round(['#e9a759', '#bb6937', '#965036'][i]!, radius, radius, 0.014,
+        (1.566 + i * 0.01) * side, 0.278, 0).rotation.z = Math.PI / 2;
+    }
+    panel('#341e1c', 0.26, 0.144, 0.68, side * 1.09, 0.073, 0);
+  }
+  const log = finish();
+  log.rotation.y = 0.78;
+  log.position.set(18.04, 0, 10.25);
+  return log;
+}
+
+function seatPair(maren: Actor, smith: Actor) {
+  const left = maren.takeMark(17.76, 10.99, 0.92, {}, 'Sit_Chair_Idle');
+  const right = smith.takeMark(18.83, 9.94, 0.61, {}, 'Sit_Chair_Idle');
+  smith.root.position.y = 0.13;
+  return () => { left(); right(); };
+}
+
+/** Keep the promise of the invitation when the camera returns to camp. */
+export function byTheFire(maren: Actor, smith: Actor, set: THREE.Object3D) {
+  const log = splitLog(), reset = seatPair(maren, smith);
+  set.add(log);
+  return () => {
+    reset();
+    log.removeFromParent();
+    release(log);
+  };
+}
+
+type Confession = 'across-camp' | 'red-scarf' | 'the-child' | 'sit-down' | 'walk-home';
+
+/** Stay on both faces. The first time he looks straight at her is when
+ * he makes room for her beside him. */
+export function atTheFire(shot: Confession, at: THREE.Vector3, maren: Actor, smith: Actor,
+  player: Performer, set: THREE.Object3D): Performance {
+  const log = splitLog();
+  set.add(log);
+  const ring = player.ring.visible, visible = player.actor.root.visible;
+  player.ring.visible = player.actor.root.visible = false;
+  const speaking = shot === 'the-child', distant = shot === 'across-camp';
+  const going = shot === 'walk-home';
+  const left = maren.takeMark(17.97, 11.76, 1.43, {});
+  const right = smith.takeMark(19.31, 10.45, going ? 0.77 : 0.08, {});
+  let reset = () => { left(); right(); };
+  let seated = false, t = 0;
+  const wait = turn(maren, 'head', e(0.25, 0.16), e(0.04, 0.6, -0.04));
+  const listen = turn(smith, 'head', e(0.32, 0.12), e(-0.28, -0.81, 0.06));
+  at.set(18.6, 1.04, 11.03);
+  return {
+    nameSide: speaking ? 'left' : 'right',
+    framing: distant ? frame(10.22, 7.6) : frame(4.92, 3.85),
+    page(line) {
+      if (shot !== 'sit-down' || line !== 2 || seated) return;
+      reset();
+      reset = seatPair(maren, smith);
+      seated = true;
+      t = 0;
+      at.set(18.27, 0.89, 10.44);
+    },
+    tick(dt, still) {
+      t = still ? 2 : t + dt;
+      const look = THREE.MathUtils.smoothstep(t, 0.18, 1.24);
+      wait(going ? 1 - look : speaking || seated ? look : 0.5);
+      listen(going ? 0 : seated ? look : 0.23 * look);
+    },
+    dispose() {
+      reset();
+      log.removeFromParent();
+      release(log);
+      player.ring.visible = ring;
+      player.actor.root.visible = visible;
+    },
+  };
+}

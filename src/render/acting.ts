@@ -5,7 +5,7 @@ import { release } from './assets';
 import { CALLED_STOPS, markRegister } from './crypt';
 import { cyl, mat } from './solids';
 import { e, frame, turn, type Performance, type Performer } from './performance';
-import { shieldWork } from './camp-acting';
+import { atTheFire, shieldWork } from './camp-acting';
 import { kettleShot } from './kettle-acting';
 import { thornwoodShot } from './thornwood-acting';
 
@@ -194,6 +194,10 @@ function first(at: THREE.Vector3, tomas: Actor, page: THREE.Mesh): Performance {
 export function performanceFor(shot: ActingShot, at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, hero: string, set: THREE.Object3D): Performance | undefined {
   const player = cast.get(hero), elf = cast.get('ilyrene')?.actor, dean = cast.get('foe-0')?.actor;
   switch (shot) {
+    case 'across-camp': case 'red-scarf': case 'the-child': case 'sit-down': case 'walk-home': {
+      const captain = cast.get('maren'), smith = cast.get('brannoch');
+      return player && captain && smith && atTheFire(shot, at, captain.actor, smith.actor, player, set);
+    }
     case 'mending': case 'hammer-stops': case 'face-down': {
       const captain = cast.get('maren');
       return player && captain && shieldWork(shot, at, captain.actor, player, set);
