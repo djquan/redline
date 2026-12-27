@@ -33,8 +33,8 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
       await d.showObject('paper-boat', true);
       await d.meet(COMMUTERS);
       await d.look({ x: 6.15, y: -0.12 }, 1.08);
-      await d.say(null, 'A river with a roof on it. The ceiling is one long stone vault, coffered like a temple’s, and the lights in the floor don’t gutter.', 'Without thinking, you walk to the far end of the platform. Your hand cups the air at your side as if you’re carrying a drink.');
-      const woman = { id: 'denise', label: 'A woman with a radio', at: crank, actor: 'foe-1', height: 3 };
+      await d.say(null, 'A river with a roof on it. The ceiling is one long stone vault, coffered like a temple’s, and the lights in the floor don’t gutter.', 'You know where to stand. Weekdays, far end of the platform. Your fingers curl around a cup that isn’t there.');
+      const woman = { id: 'denise', label: 'A woman with a radio', at: crank, actor: 'foe-1', height: 3, purpose: 'lead' as const };
       const collar = { id: 'collar', label: 'Red collar', at: { x: 8, y: 8 }, height: 1.4 };
       for (;;) {
         const id = await d.roam([woman, ...(w.has('red-collar') ? [] : [collar]), ...(w.has('paper-boat') ? [] : [boat])]);
@@ -49,10 +49,13 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
       await d.showObject('lost-collar', false);
       await d.showObject('paper-boat', false);
       await d.look(crank, 0.58);
-      await d.say(DENISE, 'Station’s closed. Station is extremely closed. If you’re with a convention, the convention is over.');
-      const c = await d.choose(DENISE, 'Okay. You can see those people by the train too, right?', [
+      await d.say(DENISE, 'Farragut North, Denise Okafor speaking. Station’s closed. Station is extremely closed. If you’re with a convention, the convention is over.');
+      await d.look({ x: 15, y: 4 }, 0.6, { acting: 'broken-wave' });
+      await d.say(null, 'By the train, a passenger in red headphones starts to wave. The hand drops halfway up. Starts again.');
+      await d.look(crank, 0.58);
+      const c = await d.choose(DENISE, 'You see them too? The one who keeps waving?', [
+        ...only(w.has('phone'), { id: 'phone', text: 'Is this yours?', why: 'Show her the black glass from Thornwood' }),
         { id: 'yes', text: 'I see them. Where are we?' }, { id: 'calm', text: 'You’ve been alone down here a while. Tell us what happened.', check: { skill: 'diplomacy', dc: 14 } }, { id: 'heal', text: 'You’re bleeding. Sit down.', check: { skill: 'medicine', dc: 14 } },
-        ...only(w.has('phone'), { id: 'phone', text: 'Does this belong to anybody here?', why: 'The black glass from Thornwood' }),
       ]);
       if (c.id === 'phone') {
         await d.look(crank, 0.58, { acting: 'chip' });
@@ -60,10 +63,10 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
         w.flag('marcus'); w.flag('denise-trusts');
         await d.say(DENISE, 'That’s my phone. “Save me a plate.” That’s Marcus, my brother. Eight forty-seven. I was so mad at him. He’s always late.', 'I did save him a plate. It’s in the microwave. Where did you get this?');
         await d.say(null, 'You tell her about the stairs under Thornwood. She gives you back the phone. “Hang on to it. I need both hands for this gate.”');
-      } else if (c.passed) { w.flag('denise-trusts'); await d.say(DENISE, c.id === 'heal' ? 'That’s better. I can bend my fingers now. Denise Okafor. I run this station.' : 'Denise Okafor. I run this station. My relief was due at nine. You’re the first person who’s answered me since.'); }
+      } else if (c.passed) { w.flag('denise-trusts'); await d.say(DENISE, c.id === 'heal' ? 'That’s better. I can bend my fingers now. Might even get a grip on that crank.' : 'My relief was due at nine. You’re the first person who’s answered me since.'); }
       else await d.say(DENISE, 'Farragut North. Washington, D.C. It’s Tuesday. Any of that helping?');
       await d.say(DENISE, 'I let those people through the gate myself. Five minutes later the 8:47 came around again and there they were, getting off. Third time through I noticed nobody was breathing.');
-      await d.say(null, 'She studies your face, then your empty hand. She’s about to ask you something when a shoe scrapes on the platform.');
+      await d.say(null, 'Her eyes go to the way you’re holding your hand. “Didn’t you used to—” A shoe scrapes on the platform.');
       await d.look(crank, 0.58, { line: 1, at: { x: 4.84, y: 8.29 }, wide: 0.78 });
       await d.say(DENISE, 'They heard us. This gate’s the only way upstairs. Keep them off me for six rounds while I crank it open. Watch the puddles. I put in a ticket about that pipe in October.');
       await d.look(crank, 1);

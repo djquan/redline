@@ -33,7 +33,7 @@ export type ActingShot = CampShot | SupperShot | 'watch-floor' | 'clean-boots' |
   | 'sit-close' | 'three-cups'
   | 'third-cup' | 'tea-for-two' | 'sip' | 'shared-sip' | 'hessa-cup' | 'cup-by-the-fire' | 'red-wool'
   | 'across-camp' | 'red-scarf' | 'the-child' | 'sit-down' | 'walk-home'
-  | 'glass' | 'chip' | 'sole' | 'bells' | 'promise' | 'sleeve' | 'chant' | 'register' | 'route-end' | 'ink-blot' | 'warning' | 'first' | 'erased';
+  | 'glass' | 'chip' | 'broken-wave' | 'sole' | 'bells' | 'promise' | 'sleeve' | 'chant' | 'register' | 'route-end' | 'ink-blot' | 'warning' | 'first' | 'erased';
 export type StreetShot = 'glove' | 'first-rain' | 'last-car' | 'clearing' | 'pulse';
 /** Change the framing between pages while keeping the whole speech one save point. */
 export type Cut = { line: number; at: Pt; wide: number; reveal?: StoryObject }

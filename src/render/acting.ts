@@ -4,7 +4,7 @@ import type { Actor } from './actor';
 import { release } from './assets';
 import { CALLED_STOPS, SHADY_GROVE, markRegister } from './crypt';
 import { cyl, mat } from './solids';
-import { e, frame, turn, type Performance, type Performer } from './performance';
+import { closeUp, e, frame, turn, type Performance, type Performer } from './performance';
 import { teaWithBrannoch, teaOnTheLog } from './tea';
 import { goodbye, stillUp, underGate } from './bridge-acting';
 import { credit, fiveFingers } from './notebook';
@@ -205,6 +205,28 @@ function first(at: THREE.Vector3, tomas: Actor, page: THREE.Mesh): Performance {
   };
 }
 
+/** A greeting caught in the same loop as the train. The passenger returns
+ * to the original encounter square when Denise speaks. */
+function brokenWave(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>): Performance | undefined {
+  const rider = cast.get('foe-0')?.actor;
+  if (!rider) return;
+  const reset = rider.takeMark(31, 9, 0.42, {});
+  const arm = turn(rider, 'upperarmr', e(2.76, 0, 0.38), e(1.32, 0, 1.04));
+  const elbow = turn(rider, 'lowerarmr', e(0.13, 0, -0.12), e(0.12, 0, -0.7));
+  const head = turn(rider, 'head', e(0.32, -0.15), e(0.03, 0.15, 0.13));
+  at.set(31, 1.22, 9);
+  let time = 0;
+  return closeUp(cast, [rider], {
+    framing: frame(4.6, 3.66),
+    tick(dt, still) {
+      time = (time + dt) % 1.85;
+      const up = still ? 1 : smoothstep(time, 0, 0.79) * (1 - smoothstep(time, 1.14, 1.39));
+      arm(up); elbow(up); head(up);
+    },
+    dispose: reset,
+  });
+}
+
 export function performanceFor(shot: ActingShot, at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, hero: string, set: THREE.Object3D): Performance | undefined {
   const player = cast.get(hero), elf = cast.get('ilyrene')?.actor, dean = cast.get('foe-0')?.actor;
   if (typeof shot === 'object') {
@@ -213,6 +235,7 @@ export function performanceFor(shot: ActingShot, at: THREE.Vector3, cast: Readon
     return player && friend && lastEvening(shot, at, cast, player.actor, friend, set);
   }
   switch (shot) {
+    case 'broken-wave': return brokenWave(at, cast);
     case 'another-denise': case 'missed-dinner':
       return player && missedDinner(shot === 'missed-dinner', at, cast, player.actor, set);
     case 'cousins': case 'two-notes': return bellAnswer(shot === 'two-notes', at, cast);

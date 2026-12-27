@@ -6305,6 +6305,47 @@ test('Farragut opens on the station name, the vault and the train on a folded ph
   }
 });
 
+test('the passenger Denise points out repeats a broken wave and the glass is in reach', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 570 });
+  await openStory(page, 'farragut', tale(['brannoch'], w => w.flag('phone')), 1, { largeText: true });
+  const next = page.locator('.dialogue .next');
+  await next.tap();
+  await expect(page.locator('.dialogue')).toContainText('far end');
+  await next.tap();
+  const radio = page.locator('.marker:has-text("woman with a radio")');
+  await expect(radio).toHaveAttribute('data-purpose', 'lead');
+  const before = await page.evaluate(() => window.redline.stage.units.get('foe-0')!.actor.root.position.toArray());
+  await radio.tap();
+  await expect(page.locator('.dialogue p').first()).toContainText('Denise Okafor');
+  await next.tap();
+  const rider = () => page.evaluate(() => {
+    const { stage } = window.redline;
+    const root = stage.units.get('foe-0')!.actor.root;
+    const point = (name: string) => stage.project(root.getObjectByName(name)!.getWorldPosition(root.position.clone()));
+    const head = point('rush-hour-headphones'), hand = point('handr');
+    return { visible: [head, hand].every(p => document.elementFromPoint(p.x, p.y) === stage.renderer.domElement),
+      alone: !stage.units.get('foe-1')!.actor.root.visible, height: Math.round(hand.y - head.y) };
+  });
+  await expect(page.locator('.dialogue')).toContainText('headphones');
+  await expect.poll(rider).toMatchObject({ visible: true, alone: true });
+  const heights = new Set<number>();
+  await expect.poll(async () => { heights.add((await rider()).height); return Math.max(...heights) - Math.min(...heights); }).toBeGreaterThan(12);
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.dialogue')).toContainText('headphones');
+  for (const [width, height] of [[751, 390], [704, 850], [412, 570]] as const) {
+    await page.setViewportSize({ width, height });
+    await expect.poll(rider).toMatchObject({ visible: true, alone: true });
+  }
+  await next.tap();
+  await expect(page.locator('.speaker-name')).toHaveText('Denise Okafor');
+  expect(await page.evaluate(() => window.redline.stage.units.get('foe-0')!.actor.root.position.toArray())).toEqual(before);
+  const phone = page.locator('[data-choice=phone]');
+  await expect(phone).toBeInViewport({ ratio: 1 });
+  await phone.tap();
+  await expect(page.locator('.dialogue')).toContainText('She reads the glass');
+});
+
 test('Denise and the October repair tag stay in view while she warns about the leak', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 412, height: 570 });
