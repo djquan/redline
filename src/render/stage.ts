@@ -1222,6 +1222,12 @@ export class Stage {
     for (const u of this.units.values()) if (u.side === 'foe') u.range();
     for (const [k, u] of this.units) { const on = k === id; (u.ring.material as THREE.MeshBasicMaterial).opacity = on ? 1 : 0.5; u.ring.userData.active = on; u.ring.children[0]!.visible = on && u.side === 'party'; if (!on) u.ring.scale.setScalar(1); }
   }
+  markLeader(party: readonly { id: string }[]) {
+    for (const [i, member] of party.entries()) {
+      const u = this.units.get(member.id);
+      if (u) u.ring.visible = i === 0;
+    }
+  }
   hideRing(id: string) { const u = this.units.get(id); if (u) { u.ring.visible = false; } }
   showRing(id: string) { const u = this.units.get(id); if (u) { u.ring.visible = true; } }
   middle(id: string): THREE.Vector3 { const u = this.units.get(id); return u ? u.actor.root.position.clone().setY(u.actor.height * 0.55) : new THREE.Vector3(); }
@@ -1403,13 +1409,16 @@ export class Stage {
     if (!speaker) setTimeout(() => { el.remove(); if (this.bubble === bubble) this.bubble = null; }, 1200 + text.length * 45);
   }
   /** Turn the people in a conversation toward each other without moving their feet. */
-  converse(speaker: string, listener: string, name: string) {
+  converse(speaker: string, listener: string, name: string, addressParty = false) {
     const talker = this.units.get(speaker)?.actor, other = this.units.get(listener)?.actor;
     if (!talker) return;
     if (other && other !== talker) {
       const a = talker.root.position, b = other.root.position;
       talker.face(b.x, b.z);
       other.face(a.x, a.z);
+      if (addressParty) for (const u of this.units.values()) {
+        if (u.side === 'party' && !u.figure && u.actor !== talker) u.actor.face(a.x, a.z, this.reduced);
+      }
     }
     this.lookAtUnit(speaker);
     this.goal.y = talker.root.position.y;

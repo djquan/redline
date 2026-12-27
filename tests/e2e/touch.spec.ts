@@ -1616,6 +1616,39 @@ test.describe('the Night Window', () => {
     expect(await onCounter(page)).toBe(false);
     expect(await worn(page)).toContain('you/minute/chest');
   });
+  test('walking from Drawer W brings the whole party to the customer side of the counter', async ({ page }) => {
+    await openStory(page, 'window', tale(['maren', 'brannoch', 'fizzwick']), 7, { largeText: true });
+    await reach(page, '[data-choice=investigate]');
+    await page.locator('.marker:has-text("Drawer W")').tap();
+    await expect(page.locator('.dialogue:visible')).toContainText('DESCRIPTION');
+    await page.locator('.dialogue .next').tap();
+    await page.locator('.marker:has-text("Ring for service")').tap();
+    const atBell = async () => {
+      await expect(page.locator('.dialogue:visible')).toContainText('wife’s claim');
+      await expect.poll(() => page.evaluate(() => {
+        const { stage, heroes } = window.redline;
+        const clerk = stage.units.get('extra-arthur')!.actor.root.position;
+        return heroes.every((c, i) => {
+          const u = stage.units.get(c.id)!;
+          if (u.ring.visible !== (i === 0)) return false;
+          const root = u.actor.root;
+          const toward = Math.atan2(clerk.x - root.position.x, clerk.z - root.position.z);
+          return Math.cos(toward - root.getObjectByName('actor-body')!.rotation.y) > 0.98;
+        });
+      })).toBe(true);
+      const cells = await page.evaluate(() => window.redline.heroes.map(c => c.pos));
+      expect(cells[0]).toEqual({ x: 9, y: 6 });
+      expect(new Set(cells.map(p => p.x + ',' + p.y)).size).toBe(4);
+      expect(cells.every(p => p.y >= 6 && p.y <= 8 && p.x >= 8 && p.x <= 11)).toBe(true);
+      return cells;
+    };
+    const before = await atBell();
+    await page.setViewportSize({ width: 751, height: 390 });
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+    expect(await atBell()).toEqual(before);
+  });
+
   test('find the clues, sign the claim and call M Street by touch', async ({ page }) => {
     test.setTimeout(120_000);
     await openStory(page, 'window', tale([]));

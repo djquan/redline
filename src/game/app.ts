@@ -920,7 +920,10 @@ export class App {
           const visitor = this.figures.get(who);
           if (visitor) { visitor.at = pos; this.stage.place(who, pos); }
         }
-        if (at) this.stage.lookAtUnit(this.heroes[0]!.id);
+        if (at) {
+          this.stage.markLeader(this.heroes);
+          this.stage.lookAtUnit(this.heroes[0]!.id);
+        }
         if (foes) await d.meet(foes);
         // Some props are worn by a cast member who must already be on stage.
         for (const [item, visible] of objects ?? []) {
@@ -991,12 +994,12 @@ export class App {
         ?? MATES.find(id => this.figures.has(id) && buildOf(id).name === who.name)
         ?? [...this.figures].find(([, f]) => f.name === who.name || f.look === who.look)?.[0]
         ?? this.fought?.e.creatures.find(c => !isHero(c) && alive(c) && c.name === who.name)?.id;
-    const focusSpeaker = (who: (Speaker & { to?: Speaker }) | null) => {
+    const focusSpeaker = (who: (Prompt & { to?: Speaker }) | null) => {
       this.stage.clearSpeaker();
       if (!who) return;
       const id = findSpeaker(who);
       const listener = who.to && findSpeaker(who.to);
-      if (id) this.stage.converse(id, listener ?? this.heroes[0]?.id ?? id, who.name);
+      if (id) this.stage.converse(id, listener ?? this.heroes[0]?.id ?? id, who.name, who.addressParty);
     };
     const stageChoice = (who: Prompt | null) => {
       focusSpeaker(who);

@@ -15,7 +15,7 @@ import type { Hotspot } from '../game/explore';
 import type { TimeOfDay } from '../world/scenes';
 import type { Mate, World } from './world';
 
-export type StoryCue = 'bell' | 'knock' | 'watch' | 'doors' | 'answer';
+export type StoryCue = 'service' | 'bell' | 'knock' | 'watch' | 'doors' | 'answer';
 export interface CampShot { companion: Mate; moment: 'ask' | 'stay' | 'friends' | 'part' }
 export interface SupperShot { meal: Recipe['id'] | undefined; moment: 'gate' | 'steam' | 'stay' }
 export type ActingShot = CampShot | SupperShot | 'watch-floor' | 'clean-boots' | 'tracker' | 'dent' | 'salute' | 'chair'
@@ -49,7 +49,7 @@ export type StoryObject = CampDetail | 'check-pockets' | 'kettle-patrons' | 'fee
   | 'play-lute' | 'pocket-watch' | 'hold-doors' | 'car-power' | 'take-seat' | 'all-seated' | 'ten-minutes' | 'operator' | 'dean-cap' | 'fanfare' | 'guarded-bow' | 'curtain-call' | 'creek-crossing' | 'vreka-tree' | 'river-stone' | 'portcullis' | 'caught-scarf' | 'bridge-torches' | 'lowered-bows' | 'dropped-permit' | 'dreg-phone' | 'camp-cups' | 'shared-log' | 'siding-dawn' | 'siding-platform' | 'bess-note' | 'spare-key' | 'supper-pot' | 'bread-pan' | 'maren-shield' | 'paper-boat' | 'pool-boat' | 'ghost-tower' | 'toll-door' | 'lost-collar' | 'taxi-radio' | 'on-air' | 'little-crown' | 'unclaimed-minute' | 'unclaimed-sneaker' | 'train-cars' | 'trapped-riders' | 'rescue-door' | 'platform-alert' | 'crowded-windows' | 'train-doors';
 export interface Muster { who: Mate[]; teacher?: Mate }
 export interface Speaker { name: string; look?: Look }
-export interface Prompt extends Speaker { meter?: Fare; acting?: ActingShot }
+export interface Prompt extends Speaker { meter?: Fare; acting?: ActingShot; addressParty?: boolean }
 /** `flirt` and `blood` are marked on screen, so nobody starts a romance or a killing by accident. */
 export type Tone = 'flirt' | 'blood';
 export interface Choice { id: string; text: string; stamp?: Stamp; coin?: number; check?: { skill: Skill; dc: number; by?: string }; tone?: Tone; /** Why this one is on offer at all, such as your background or a friend. */ why?: string }
@@ -81,7 +81,7 @@ export type Arrival = 'party' | 'solo' | 'none';
 /** What a chapter can do. The game supplies this, so chapters read like a script. */
 export interface Director {
   scene(id: string, time?: TimeOfDay, arrival?: Arrival): Promise<void>;
-  say(who: (Speaker & { to?: Speaker; acting?: ActingShot }) | null, ...lines: string[]): Promise<void>;
+  say(who: (Prompt & { to?: Speaker }) | null, ...lines: string[]): Promise<void>;
   choose(who: Prompt | null, line: string, choices: Choice[]): Promise<Chosen>;
   roam(spots: Hotspot[]): Promise<string>;
   /** Turns the camera to what the next line is about. `wide` above 1 pulls back to fit more in. */

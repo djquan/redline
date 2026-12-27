@@ -55,14 +55,14 @@ export function nightWindow() {
   box(g, 7.7, 1.16, 1.42, 0, 0, 0, enamel);
   box(g, 7.8, 0.1, 1.48, 0, 0.14, 0, brass);
   box(g, 7.98, 0.18, 1.75, 0, 1.16, 0, walnut);
-  for (const x of [-3.6, 3.6]) cyl(g, 0.075, 0.075, 2.2, x, 1.34, -0.6, brass, 8);
-  box(g, 7.65, 0.92, 0.28, 0, 3.39, -0.6, enamel);
+  for (const x of [-3.6, 3.6]) cyl(g, 0.075, 0.075, 2.95, x, 1.34, -0.6, brass, 8);
+  box(g, 7.65, 0.92, 0.28, 0, 4.14, -0.6, enamel);
   const name = sign([{ text: 'LOST PROPERTY', size: 56, color: '#ffe0a6' }], 6.8, 0.8, '#193433');
-  box(g, 6.8, 0.8, 0.04, 0, 3.45, -0.44, name);
-  box(g, 7.35, 0.05, 0.17, 0, 3.33, -0.6, glow('#ffd588', 1.6));
+  box(g, 6.8, 0.8, 0.04, 0, 4.2, -0.44, name);
+  box(g, 7.35, 0.05, 0.17, 0, 4.08, -0.6, glow('#ffd588', 1.6));
   // The clock stopped at 8:46. Its minute hand points just above the nine.
   const clock = new THREE.Group();
-  clock.position.set(0, 5.1, -0.6); g.add(clock);
+  clock.position.set(0, 5.85, -0.6); g.add(clock);
   const rim = cyl(clock, 0.97, 0.97, 0.22, 0, -0.11, 0, brass, 32);
   const dial = cyl(clock, 0.86, 0.86, 0.03, 0, -0.015, 0.12, glow('#ffe6b6', 0.45), 32);
   rim.rotation.x = dial.rotation.x = Math.PI / 2;

@@ -5,12 +5,14 @@ import { CAROL, HOB, as, battle, chorus, only } from './people';
 import type { World } from './world';
 
 export const ARTHUR = { name: 'Arthur Whitlock', look: { ...HOB.look, features: ['beard' as const], hair: '#c6c2b8', cloth: '#306045', accent: '#d39c54' } };
+const CLERK = { ...ARTHUR, addressParty: true };
 const CLERKS: Cast[] = [
   { id: 'skeletal-champion', name: 'The Night Auditor' },
   { id: 'skeleton-guard', name: 'Original' }, { id: 'skeleton-guard', name: 'Duplicate' },
   { id: 'skeleton-guard', name: 'Triplicate', round: 2 },
 ];
 const COUNTER = { x: 9, y: 5 }, PHONE = { x: 14, y: 8 };
+const customers = [{ x: 9, y: 6 }, { x: 10, y: 7 }, { x: 8, y: 7 }, { x: 9, y: 8 }];
 const evidence = [
   { id: 'tin', label: 'Red lunch tin', model: 'lunch-tin', height: 2.3, at: { x: 5, y: 6 },
     line: 'A dented red tin. Under the lid, in green ink, “A. Whitlock. Night shift. Two rings when you get in, please. I don’t care how late. C.”' },
@@ -29,7 +31,7 @@ async function office(d: Director, w: World) {
       ...(missing && !seen.has('sneaker') ? [{ id: 'sneaker', label: 'Red sneaker', model: 'unclaimed-sneaker', at: { x: 9, y: 11 }, height: 2.6 }] : []),
       ...evidence.filter(s => !seen.has(s.id)),
       ...(seen.has('tin') && w.has('claim-matched') && !seen.has('tray') ? [{ ...evidence[0], id: 'tray', label: 'Lift the tray' }] : []),
-      { id: 'bell', label: 'Ring for service', model: 'service-bell', purpose: 'lead', height: 6.8, at: COUNTER },
+      { id: 'bell', label: 'Ring for service', model: 'service-bell', purpose: 'lead', height: 6.8, at: COUNTER, gatherAt: customers },
     ]);
     if (id === 'tray') {
       seen.add(id);
@@ -63,17 +65,18 @@ async function office(d: Director, w: World) {
     if (id === 'phone' && w.along('pip')) await d.say(as('pip'), 'I like this country.');
     await d.look(clue.at);
   }
-  await d.look(COUNTER);
+  await d.look(COUNTER, 0.68);
+  await d.cue('service');
   const owner = seen.has('file') ? 'That’s my wife’s claim.' : 'That minute belongs to my wife. Carol Whitlock, M Street.';
-  await d.say(ARTHUR, owner + ' I told her I’d call back in a minute. Had to go see about a fellow on the tracks.', 'Well. I did see about him. He’s all right.');
+  await d.say(CLERK, owner + ' I told her I’d call back in a minute. Had to go see about a fellow on the tracks.', 'Well. I did see about him. He’s all right.');
   await d.say(null, 'He taps the watch beside the bell. Its second hand goes round once, backwards. He turns the pink slip over and offers you a pen.');
-  await d.say(ARTHUR, 'I can put her through for that long. Trouble is, I work here. I can’t sign for it myself. It needs somebody who knows us both. Or after thirty days anybody can take it.', 'It’s been eleven years. I put it out in the morning and buy it back at closing.');
+  await d.say(CLERK, 'I can put her through for that long. Trouble is, I work here. I can’t sign for it myself. It needs somebody who knows us both. Or after thirty days anybody can take it.', 'It’s been eleven years. I put it out in the morning and buy it back at closing.');
   await chorus(d, w, {
     grukka: 'Eleven years. How much are they paying you?',
     brannoch: 'My wife used to bang on the pipe when I was down the mine. You could hear her through a mile of rock.',
     ilyrene: 'Eleven years is quite a long time to be nearly ready.',
   }, 1);
-  const c = await d.choose(ARTHUR, 'Would you like to have a go?', [
+  const c = await d.choose(CLERK, 'Would you like to have a go?', [
     { id: 'return', text: 'Sign for Carol. Try to prove you know the Whitlocks.', why: seen.has('tin') ? 'The note in the lunch tin' : 'No roll' },
     { id: 'jimmy', text: 'Free the line with a bent paper clip.', check: { skill: 'thievery', dc: 18 } },
     { id: 'break', text: 'Break the lock. Hold off the night shift while he calls.', why: 'Survive three rounds' },
@@ -86,23 +89,23 @@ async function office(d: Director, w: World) {
     w.find(w.you.id, 'minute', BOONS.minute!.name);
     w.flag('minute-kept'); w.did('You kept the minute Arthur owed his wife.');
     w.judged({ pip: -1, brannoch: -1, ilyrene: -1 });
-    await d.say(ARTHUR, 'Right. It gains a bit. There’s a little screw on the back.');
+    await d.say(CLERK, 'Right. It gains a bit. There’s a little screw on the back.');
     await d.say(null, 'He takes the money out of his top pocket and counts it again. He puts it in his other pocket.');
     return;
   }
   let connected = c.passed;
   if (c.id === 'return') {
-    const proof = await d.choose(ARTHUR, 'How did I call her for free?', [
+    const proof = await d.choose(CLERK, 'How did I call her for free?', [
       ...only(seen.has('file'), { id: 'receipt', text: 'Here’s her signature. And yours.', why: 'Drawer W' }),
       { id: 'two-rings', text: 'Let it ring twice and hang up.' },
       { id: 'coin', text: 'Call her collect.' },
       { id: 'neighbor', text: 'Borrow the station master’s phone.' },
     ]);
     connected = proof.id === 'two-rings' || proof.id === 'receipt';
-    if (proof.id === 'receipt') await d.say(ARTHUR, 'Well, I’ll be. Would you be interested in some part-time work?');
+    if (proof.id === 'receipt') await d.say(CLERK, 'Well, I’ll be. Would you be interested in some part-time work?');
   }
   if (!connected && c.id !== 'break') {
-    const next = await d.choose(ARTHUR, c.id === 'return' ? 'No. Two rings. Never cost us a dime.' : 'I’m afraid you’ve made that a very expensive paper clip.', [
+    const next = await d.choose(CLERK, c.id === 'return' ? 'No. Two rings. Never cost us a dime.' : 'I’m afraid you’ve made that a very expensive paper clip.', [
       { id: 'break', text: 'Break the lock. Buy Arthur three rounds to make his call.' },
       { id: 'leave', text: 'Leave it for somebody else.' },
     ]);
@@ -111,11 +114,11 @@ async function office(d: Director, w: World) {
   if (!connected) {
     await d.meet(CLERKS);
     await d.say(null, 'The lock gives. A drawer slides open. The first thing out of it is a little green eyeshade.');
-    await d.say(ARTHUR, 'You’ve got to keep them busy for three rounds. I’ll do the rest.');
+    await d.say(CLERK, 'You’ve got to keep them busy for three rounds. I’ll do the rest.');
     await battle(d, w, CLERKS, { kind: 'hold', rounds: 3 });
   }
   await d.showObject('unclaimed-minute', false);
-  await d.crowd([{ ...ARTHUR, at: { x: 13, y: 8 }, facing: PHONE }]);
+  await d.crowd([{ ...ARTHUR, id: 'extra-arthur', at: { x: 13, y: 8 }, facing: PHONE }]);
   await d.look({ x: PHONE.x + 0.5, y: PHONE.y + 0.5 }, 0.65);
   await d.say(null, 'Arthur takes the watch to the phone and dials. He lets it ring twice and hangs up.', 'Before he can get his hand off the receiver it rings back.');
   await d.say({ ...CAROL, name: 'Carol Whitlock · on the phone' }, 'You absolute son of a bitch. Are you in safe?');
@@ -135,7 +138,7 @@ export const WINDOW: Chapter = {
     : 'Look for the owner of a missing minute. Ring the brass bell when you’re ready.',
   async play(d, w) {
     await d.scene('window', 'night');
-    await d.crowd([{ at: { x: 9, y: 4 }, ...ARTHUR, facing: { x: 9, y: 6 } }]);
+    await d.crowd([{ at: { x: 9, y: 4 }, ...ARTHUR, id: 'extra-arthur', facing: { x: 9, y: 6 } }]);
     await d.look({ x: 9.8, y: 5.5 }, 0.8);
     await d.say(null, 'LOST PROPERTY. The clock above the counter says 8:46. Beside the bell is a watch on a string, with a little card that says ONE MINUTE, UNCLAIMED.');
     const c = await d.choose(null, 'Your train’s still here. A man in a green waistcoat is trying to wind the watch with a pair of pliers.', [

@@ -4,7 +4,23 @@ import type { Look } from '../rules/look';
 import type { Stage } from '../render/stage';
 
 /** Something in the scene worth walking up to. */
-export interface Hotspot { id: string; actor?: string; model?: string; label: string; at: Pt; /** Occupied squares. Tapping any one approaches from the edge. */ footprint?: Pt[]; purpose?: 'lead' | 'exit'; height?: number; look?: Look; facing?: Pt; /** Still standing there, with nothing left to say. */ done?: boolean }
+export interface Hotspot {
+  id: string;
+  actor?: string;
+  model?: string;
+  label: string;
+  at: Pt;
+  /** Occupied squares. Tapping any one approaches from the edge. */
+  footprint?: Pt[];
+  /** Ordered places to stand together before talking, such as the public side of a counter. */
+  gatherAt?: Pt[];
+  purpose?: 'lead' | 'exit';
+  height?: number;
+  look?: Look;
+  facing?: Pt;
+  /** Still standing there, with nothing left to say. */
+  done?: boolean;
+}
 
 type Walker = Pick<Creature, 'id' | 'pos'>;
 
@@ -47,8 +63,7 @@ export class Explore {
       }
       this.markers.set(s, el);
     }
-    for (const c of this.party) stage.hideRing(c.id);
-    stage.showRing(this.party[0]!.id);
+    stage.markLeader(this.party);
     stage.showDestinations(this.party[0]!.id);
     const spotAt = (unit: string | null, cell: Pt | null) => spots.find(s => !s.done && (unit === (s.actor ?? s.id) || (cell && (key(cell) === key(s.at) || s.footprint?.some(p => key(p) === key(cell))))));
     stage.onHover = ({ cell, unit }) => {
@@ -98,6 +113,10 @@ export class Explore {
   /** The board is static between steps. Hover and click use the same legal destinations. */
   private routeTo(to: Pt, spot?: Hotspot): Walk | undefined {
     const walks = this.preview ??= this.routes(this.party[0]!);
+    for (const place of spot?.gatherAt ?? []) {
+      const walk = walks.get(key(place));
+      if (walk) return walk;
+    }
     const direct = walks.get(key(to));
     if (direct || !spot) return direct;
     let nearest: Walk | undefined;
@@ -117,12 +136,21 @@ export class Explore {
     const trip = ++this.trip, [lead, ...rest] = this.party as [Walker, ...Walker[]];
     this.stage.paint({});
     const taken = new Set([key(goal.path.at(-1)!)]);
-    const arrival = this.walk(lead, goal.path, trip, 0);
+    const arrivals = [this.walk(lead, goal.path, trip, 0)];
     for (const [i, c] of rest.entries()) {
-      const near = [...this.routes(c).values()].filter((w) => { const p = w.path.at(-1)!, d = distance(p, goal.path.at(-1)!); return d >= 5 && d <= 15 && !taken.has(key(p)); }).sort((a, b) => a.cost - b.cost)[0];
-      if (near) { taken.add(key(near.path.at(-1)!)); void this.walk(c, near.path, trip, 0.12 * (i + 1)); }
+      const routes = this.routes(c);
+      const place = spot?.gatherAt?.find(p => !taken.has(key(p)) && routes.has(key(p)));
+      const near = place ? routes.get(key(place)) : [...routes.values()].filter(w => {
+        const p = w.path.at(-1)!, d = distance(p, goal.path.at(-1)!);
+        return d >= 5 && d <= 15 && !taken.has(key(p));
+      }).sort((a, b) => a.cost - b.cost)[0];
+      if (near) {
+        taken.add(key(near.path.at(-1)!));
+        arrivals.push(this.walk(c, near.path, trip, 0.12 * (i + 1)));
+      }
     }
-    await arrival;
+    if (spot?.gatherAt) await Promise.all(arrivals);
+    else await arrivals[0];
     if (trip !== this.trip) return;
     if (spot) this.finish(spot.id);
   }

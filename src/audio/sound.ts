@@ -89,6 +89,10 @@ const SOUNDS = {
   turn: (k: Kit) => { k.tone(587, 587, 0.22, 0.12); k.tone(880, 880, 0.3, 0.1, { delay: 0.09 }); },
   prompt: (k: Kit) => { k.tone(740, 740, 0.14, 0.16, { type: 'triangle' }); k.tone(740, 740, 0.2, 0.16, { type: 'triangle', delay: 0.16 }); },
   click: (k: Kit) => k.tone(520, 340, 0.045, 0.1, { type: 'triangle' }),
+  service: (k: Kit) => {
+    k.sweep(3150, 1250, 0.035, 0.13);
+    for (const hz of [1292, 1311, 2548, 3542]) k.tone(hz, hz - 2, 1.3, hz < 1500 ? 0.095 : 0.028, { attack: 0.003 });
+  },
   bell: (k: Kit) => {
     k.sweep(750, 170, 0.09, 0.11);
     for (const [hz, length, gain] of [[228, 3.2, 0.20], [471, 2.4, 0.13], [592, 1.8, 0.07], [926, 1, 0.055], [1251, 0.47, 0.035]] as const) {
