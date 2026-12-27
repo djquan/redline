@@ -1393,12 +1393,26 @@ test('the retirement card marks a single tappable ticket on the cover screen', a
   await expect(page.locator('.end')).toBeEnabled();
 });
 
+function driverInView(page: Page) {
+  return page.evaluate(() => {
+    const { stage } = window.redline;
+    const root = stage.units.get('foe-0')!.actor.root;
+    const head = root.getObjectByName('head')!;
+    const face = stage.project(head.localToWorld(head.position.clone().set(0, 0.4, 0.44)));
+    const watch = root.getObjectByName('pocket-watch');
+    return watch?.visible && watch.getWorldPosition(watch.position.clone()).y > 1.19 &&
+      stage.project(root.position.clone()).y - face.y > 55 &&
+      document.elementFromPoint(face.x, face.y)?.tagName === 'CANVAS';
+  });
+}
+
 test('the Motorman checks his watch at Fort Totten, then returns to his combat square', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 344, height: 570 });
   await open(page, 7, { largeText: true });
   const run = board(PREMADES.slice(0, 4), 9, null, false, 'easy');
   run.cleared = 5; run.aboard = null; run.signatures = [1, 2, 4];
+  run.other = run.riders[1]!.build.name;
   await page.evaluate(r => {
     const k = 'redline.save.v1';
     localStorage.setItem(k, JSON.stringify({ ...JSON.parse(localStorage.getItem(k)!), run: r }));
@@ -1406,6 +1420,11 @@ test('the Motorman checks his watch at Fort Totten, then returns to his combat s
   await page.reload();
   await page.getByRole('button', { name: /^Last Train/ }).tap();
   await page.locator('.ticket').tap();
+  await expect(page.locator('.dialogue')).toContainText('a message for you');
+  await expect.poll(() => driverInView(page)).toBe(true);
+  await page.locator('.dialogue .next').tap();
+  await expect(page.locator('.dialogue')).toContainText('other line');
+  await page.locator('.dialogue .next').tap();
   await expect(page.locator('.dialogue')).toContainText('Tickets, please.');
   expect(await page.evaluate(() => {
     const { world } = window.redline.stage;
@@ -3917,6 +3936,7 @@ test('practice a lost Last Train fight without replacing another save or changin
       if (await page.locator('.modal:visible').count()) return;
       if (await next.count()) {
         await expect(page.locator('.speaker-name')).toHaveText('The Motorman');
+        await expect.poll(() => driverInView(page)).toBe(true);
         expect(await page.evaluate(() => [...window.redline.stage.units.values()].some(u => u.ring.visible))).toBe(false);
         await next.tap();
       } else await end.tap();

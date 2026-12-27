@@ -10,11 +10,14 @@ export type Shift = 'tickets' | 'retire' | 'relief';
  * A random spawn or a player standing at the pillar mustn't hide his face. */
 export function driverShot(shift: Shift, at: THREE.Vector3, driver: Actor, cast: ReadonlyMap<string, Performer>): Performance {
   const x = 18.1, z = 8.6, checking = shift === 'tickets';
+  // The final strike may still have an idle transition queued. Cancel it
+  // before taking the mark so the watch stays in his raised hand.
+  driver.rest();
   const reset = driver.takeMark(x, z, 0.48, {
     'upperarmr.quaternion': checking ? e(1.58, 0, 0.48) : e(2.53, 0, 0.47),
     'lowerarmr.quaternion': checking ? e(0.18, 0, -0.24) : e(0.25, 0, -0.29),
   });
-  const others = checking ? [] : [...cast.values()].map(u => u.actor.root)
+  const others = [...cast.values()].map(u => u.actor.root)
     .filter(o => o !== driver.root && o.visible && o.position.distanceTo(driver.root.position) < 4);
   for (const other of others) other.visible = false;
   if (checking) driver.showWatch(true);

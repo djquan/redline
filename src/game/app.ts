@@ -730,8 +730,13 @@ export class App {
     if (final && winner === 'foe') {
       for (const id of this.stage.units.keys()) this.stage.hideRing(id);
       this.stage.converse('foe-0', run.riders[0]!.build.id, MOTORMAN.name);
-      await this.dialogue.say(MOTORMAN, ['Mind the gap.', 'Somebody has to ride back with me. Might as well be you.']);
-      this.stage.clearSpeaker();
+      const shot = this.stage.driverShot('tickets');
+      try {
+        await this.dialogue.say(MOTORMAN, ['Mind the gap.', 'Somebody has to ride back with me. Might as well be you.'], undefined, [], shot?.page);
+      } finally {
+        shot?.dispose();
+        this.stage.clearSpeaker();
+      }
     }
     if (winner === 'party') await endOfLine(this.stage, this.dialogue, this.sound, run, this.heroes, retired, star);
     const victory = winner === 'party';

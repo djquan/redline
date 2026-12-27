@@ -25,14 +25,14 @@ const gate = { x: 5, y: 10 };
 
 export async function lastCall(stage: Stage, dialogue: Dialogue, run: Run, ready: boolean) {
   stage.converse('foe-0', run.riders[0]!.build.id, MOTORMAN.name);
-  if (run.other) await dialogue.say(MOTORMAN, [`Which one of you is ${run.other}? Good. I’ve got a message for you.`, '“Made it home. They were still up.” That’s the whole thing. Came in on the other line.']);
-  else if (run.been.includes('glass')) await dialogue.say(MOTORMAN, ['Mind your shoes. Some of that glass gets in the works and the clock runs backwards for a week.']);
   const first = STAFF[(run.signatures?.[0] ?? 0) - 1];
   const card = ready ? 'Is that a card? I know that handwriting. When I call the express, come stand beside me. That’s the only time I can take my hand off the brake.'
     : first ? `${first.memory} Takes three signatures to get me off this shift.`
     : 'No? Five stops I’ve carried you, and not one of you asked who was driving.';
   const shift = stage.driverShot('tickets');
   try {
+    if (run.other) await dialogue.say(MOTORMAN, [`Which one of you is ${run.other}? Good. I’ve got a message for you.`, '“Made it home. They were still up.” That’s the whole thing. Came in on the other line.']);
+    else if (run.been.includes('glass')) await dialogue.say(MOTORMAN, ['Mind your shoes. Some of that glass gets in the works and the clock runs backwards for a week.']);
     await dialogue.say(MOTORMAN, ['Tickets, please.', card, 'This train has never once gone back empty. Take your seats.'],
       ready ? 'When a train is due, stand beside him. Gear → Give the card costs two actions.' : undefined, [], shift?.page);
   } finally {
@@ -51,7 +51,6 @@ export async function endOfLine(stage: Stage, dialogue: Dialogue, sound: Sound, 
   for (const id of [...stage.units.keys()]) if (id !== 'foe-0' && !heroes.some(h => h.id === id)) stage.removeUnit(id);
   const driver = stage.units.get('foe-0')?.actor;
   driver?.lie(false);
-  driver?.rest();
   stage.hideRing('foe-0');
   stage.converse('foe-0', lead, MOTORMAN.name);
   const shift = stage.driverShot(retired ? 'retire' : 'relief');
