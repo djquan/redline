@@ -93,7 +93,7 @@ export function growth(w: World, done: (picks: Record<string, string>) => void):
 }
 
 /** The story so far: who is with you, and what you'll be remembered for. */
-export function reckoning(w: World, back: () => void, recent: Recap): HTMLElement {
+export function reckoning(w: World, back: () => void, recent: Recap, note: HTMLButtonElement): HTMLElement {
   const notes = doorNotes(w), radio = radioNotes(w);
   const known = MATES.filter((m) => w.bond(m).standing !== 'unmet'), { tale } = w;
   const learned = [w.you, ...w.mates.map(buildOf)].flatMap((b) => w.grown(b).learned!.map((id) => ({ who: b.name, ...talent(id) })));
@@ -108,7 +108,7 @@ export function reckoning(w: World, back: () => void, recent: Recap): HTMLElemen
     entries.length > 0 && h('section', { class: 'journal-group' }, h('h3', {}, title),
       h('ul', { class: 'deeds' }, entries.map(x => h('li', {}, x.icon,
         h('span', {}, h('b', {}, `${x.name}, ${x.who}. `), x.text)))));
-  return h('div', { class: 'modal bench', role: 'dialog', 'aria-label': 'The story so far' }, h('div', { class: 'panel story-so-far' }, h('header', { class: 'head' }, h('h2', {}, 'The story so far'), h('button', { 'data-back': true, onclick: back }, 'Close')),
+  return h('div', { class: 'modal bench', role: 'dialog', 'aria-label': 'The story so far' }, h('div', { class: 'panel story-so-far' }, h('header', { class: 'head' }, h('h2', {}, 'The story so far'), note, h('button', { 'data-back': true, onclick: back }, 'Close')),
     currentPage(w, recent),
     transcript(recent.past, recent.history),
     radio.length > 0 && h('section', { class: 'door-notes', 'aria-label': 'Below the Dial' },

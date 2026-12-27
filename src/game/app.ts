@@ -930,7 +930,7 @@ export class App {
         choice: this.picks.at(-1), reply: this.dialogue.current ?? (reply ? { speaker: last.speaker, line: reply } : undefined),
         past: save.chapters,
         history: this.dialogue.earlier ? [...this.history, this.dialogue.earlier] : this.history,
-      });
+      }, jot(() => this.note()));
     };
     const assign = () => {
       this.dressStory();
@@ -942,7 +942,7 @@ export class App {
     };
     const inventory = (done: () => void) => {
       const reading = this.reading;
-      const view = pack(this.world!, () => { if (reading) delete reading.pack; done(); }, following ? null : assign);
+      const view = pack(this.world!, () => { if (reading) delete reading.pack; done(); }, following ? null : assign, jot(() => this.note()));
       if (reading) reading.pack = view;
       return view.root;
     };

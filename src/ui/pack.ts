@@ -15,7 +15,7 @@ import { compare, stampLine } from './replacements';
 import { miloPaper } from '../render/milo';
 import { findArt } from './findArt';
 
-export function pack(w: World, close: () => void, save: (() => void) | null) {
+export function pack(w: World, close: () => void, save: (() => void) | null, note: HTMLButtonElement) {
   const { tale } = w, builds = [w.you, ...w.mates.map(buildOf)].map(b => w.grown(b));
   const root = h('div', { class: 'modal pack', role: 'dialog', 'aria-label': 'Party inventory' });
   const body = h('div', { class: 'pack-body' });
@@ -185,7 +185,7 @@ export function pack(w: World, close: () => void, save: (() => void) | null) {
   }
   const panel = h('div', { class: 'panel' },
     h('header', { class: 'head' }, h('h2', {}, 'Party pack'), h('b', {}, `Level ${tale.level} · ${tale.silver} silver`),
-      h('button', { 'data-back': true, onclick: close }, 'Close')),
+      note, h('button', { 'data-back': true, onclick: close }, 'Close')),
     roster, tabs, body, status);
   root.append(panel);
   draw();

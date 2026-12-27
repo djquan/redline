@@ -667,6 +667,61 @@ test.describe('protect saved progress on the cover screen', () => {
   });
 });
 
+test('title shortcuts never cover a destination, even with notes and letters', async ({ page }) => {
+  await open(page, 7, { notes: true });
+  await page.evaluate(() => {
+    const key = 'redline.save.v1';
+    localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key)!), endings: ['nonstop'] }));
+  });
+  await page.reload();
+  await page.getByRole('button', { name: 'Dead Letters' }).waitFor();
+  await page.evaluate(() => document.fonts.ready);
+  for (const [width, height] of [[344, 570], [320, 480], [475, 606], [568, 320], [704, 850], [751, 390], [933, 610]] as const) {
+    await page.setViewportSize({ width, height });
+    const collisions = await page.locator('.title').evaluate(menu => {
+      const buttons = [...menu.querySelectorAll('button')].filter(b => b.offsetWidth);
+      const bounds = buttons.map(b => b.getBoundingClientRect());
+      return buttons.filter((_, i) => bounds.some((b, j) => i !== j && b.left < bounds[i]!.right &&
+        bounds[i]!.left < b.right && b.top < bounds[i]!.bottom && bounds[i]!.top < b.bottom)).map(b => b.innerText);
+    });
+    expect(collisions, `Overlapping destinations at ${width}`).toEqual([]);
+    expect(await lost(page, '.title')).toEqual([]);
+    expect(await page.locator('.title').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  }
+});
+
+test('Party fits a narrow phone turned sideways, including the last hero', async ({ page }) => {
+  await page.setViewportSize({ width: 568, height: 320 });
+  await open(page);
+  await page.getByRole('button', { name: /^Party/ }).tap();
+  const party = page.locator('.party-screen');
+  expect(await party.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await party.getByRole('button', { name: 'Swap' }).last().tap();
+  await expect(page.getByRole('dialog', { name: 'Waiting at the bar' })).toBeVisible();
+});
+
+test('taking a note in the pack or journal leaves Close reachable', async ({ page }) => {
+  await page.setViewportSize({ width: 344, height: 570 });
+  await openStory(page, 'kettle', tale([]), 7, { notes: true, largeText: true });
+  await page.locator('.dialogue .next').waitFor();
+  for (const [open, title] of [['Pack', 'Party inventory'], ['The story so far', 'The story so far']] as const) {
+    await page.getByRole('button', { name: open, exact: true }).tap();
+    const panel = page.getByRole('dialog', { name: title });
+    await panel.waitFor();
+    for (const [width, height] of [[344, 570], [320, 480], [475, 606], [568, 320], [751, 390], [933, 610]] as const) {
+      await page.setViewportSize({ width, height });
+      expect(await lost(page, '.screens .modal .head'), title + ' at ' + width).toEqual([]);
+      expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    }
+    await page.setViewportSize({ width: 344, height: 570 });
+    await panel.getByRole('button', { name: 'Write a note' }).tap();
+    await page.getByLabel('Your note').fill(title);
+    await page.getByRole('button', { name: 'Keep it' }).tap();
+    await panel.getByRole('button', { name: 'Close' }).tap();
+    await expect(panel).toHaveCount(0);
+  }
+});
+
 test.describe('keeping edits and context on the cover', () => {
   test.use({ viewport: { width: 475, height: 660 } });
 
