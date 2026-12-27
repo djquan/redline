@@ -1,3 +1,4 @@
+import type { Rider } from '../../src/game/run';
 import { expect, open, playFight, test, worn } from './play';
 
 const riding = { timeout: 60_000 };
@@ -116,21 +117,31 @@ test('tonight’s train offers the same stops again, and a finished ride goes in
 
   await page.locator('.ticket').first().click();
   await expect(page.locator('.end:visible')).toBeVisible(riding);
-  await page.evaluate(() => { const k = 'redline.save.v1', s = JSON.parse(localStorage.getItem(k)!); s.run.cleared = 5; s.run.aboard = null; s.run.at = null; delete s.run.claim; s.run.signatures = [2]; delete s.fights.run; s.run.scores = { maren: { damage: 40, downs: 3, healing: 0 } }; s.run.riders[0].boons = ['boots']; localStorage.setItem(k, JSON.stringify(s)); });
+  await page.evaluate(() => {
+    const k = 'redline.save.v1', s = JSON.parse(localStorage.getItem(k)!);
+    s.run.cleared = 5; s.run.aboard = null; s.run.at = null; delete s.run.claim;
+    s.run.signatures = [2]; delete s.fights.run;
+    s.run.scores = { maren: { damage: 40, downs: 3, healing: 0 } };
+    // The daily find can go to any eligible rider. Set the entire final-stop loadout.
+    for (const rider of s.run.riders as Rider[]) {
+      rider.boons = rider.build.id === 'maren' ? ['boots'] : rider.build.id === 'ilyrene' ? ['exits'] : [];
+      delete rider.stamps;
+    }
+    localStorage.setItem(k, JSON.stringify(s));
+  });
   await page.reload();
   await page.getByRole('button', { name: /^Last Train.*stop 6 of 6/ }).click();
   await page.locator('.ticket').click();
   await expect(page.locator('.dialogue')).toContainText('Tickets, please.', riding);
-  const wearer = await page.evaluate(() => JSON.parse(localStorage.getItem('redline.save.v1')!).run.riders[0].build.id);
-  const shoes = [wearer + '/boots/footl', wearer + '/boots/footr'];
-  expect(await worn(page)).toEqual(shoes);
+  const gear = ['ilyrene/exits/chest', 'maren/boots/footl', 'maren/boots/footr'];
+  expect(await worn(page)).toEqual(gear);
   await expect(page.locator('.speaker-name')).toHaveText('The Motorman');
   expect(await page.evaluate(() => window.redline.stage.world.getObjectByName('train-cars')?.visible)).toBe(true);
   await page.getByRole('button', { name: 'Continue' }).click();
   await expect(page.locator('.dialogue')).toContainText('Sol draws');
   for (let i = 0; i < 2; i++) await page.getByRole('button', { name: 'Continue' }).click();
   await expect(page.locator('.end:visible')).toBeVisible(riding);
-  expect(await worn(page)).toEqual(shoes);
+  expect(await worn(page)).toEqual(gear);
   await softenFoes(page);
   await playFight(page);
   for (let i = 0; i < 4; i++) await page.getByRole('button', { name: 'Continue' }).click();
@@ -151,7 +162,8 @@ test('tonight’s train offers the same stops again, and a finished ride goes in
   await expect(page.locator('.logbook li')).toContainText('End of the line, tonight’s train');
   await expect(page.locator('.trains')).toContainText('Your best tonight, 6 of 6');
   await page.locator('.album summary').click();
-  await expect(page.locator('.album .find-preview')).toContainText('Express Boots');
+  await expect(page.locator('.album [data-keepsake=boots] .find-preview')).toContainText('Express Boots');
+  await expect(page.locator('.album [data-keepsake=exits] .find-preview')).toContainText('Emergency Exit Map');
   await page.getByRole('button', { name: 'Express', exact: true }).click();
   await expect(page.locator('.trains')).toContainText('every stop has a find');
   await page.getByRole('button', { name: 'Leave it' }).click();
