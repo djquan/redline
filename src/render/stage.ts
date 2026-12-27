@@ -63,6 +63,7 @@ import { byTheFire } from './camp-acting';
 import { performanceFor } from './acting';
 import type { Performance } from './performance';
 import { morningGifts } from './gifts';
+import { orchardDoor } from './orchard';
 import { daybreak } from './dawn';
 import type { CampDetail } from '../world/camp';
 import { cabDetails, markTrunk, siding } from './siding';
@@ -180,6 +181,7 @@ export class Stage {
   private leaveLog?: () => void;
   private performance?: Performance;
   private cutCamera = false;
+  private orchard?: ReturnType<typeof orchardDoor>;
   private dawn?: ReturnType<typeof daybreak>;
   private flicker: { light: THREE.PointLight; base: number; seed: number }[] = [];
   private movers: { o: THREE.Object3D; y: number; seed: number }[] = [];
@@ -520,6 +522,7 @@ export class Stage {
     this.leaveLog?.();
     this.leaveLog = undefined;
     this.camp = undefined;
+    this.orchard = undefined;
     this.dawn = undefined;
     this.cutCamera = false;
     this.performance?.dispose();
@@ -723,7 +726,7 @@ export class Stage {
     const receipt = typeof shot === 'object' && 'receipt' in shot;
     const parcel = shot === 'for-denise' || shot === 'for-marcus';
     const bench = shot === 'collar-tag' || shot === 'timetable';
-    const evidence = shot === 'lunch-note' || shot === 'phone-plate' || shot === 'claim-form' || shot === 'matched-claim' || shot === 'dance-card';
+    const evidence = shot === 'lunch-note' || shot === 'phone-plate' || shot === 'claim-form' || shot === 'matched-claim' || shot === 'dance-card' || shot === 'orchard-envelope' || shot === 'orchard-note';
     const mail = shot === 'nell-envelope' || shot === 'pencil-rubbing' || shot === 'found-tag';
     if (lamp || receipt || shot === 'chocolate-coin' || parcel || bench || mail || evidence || shot === 'glass' || shot === 'chip' || shot === 'one-way') {
       const owner = this.units.get(shot === 'chip' ? 'foe-1' : hero);
@@ -835,6 +838,11 @@ export class Stage {
   }
 
   showObject(name: string, visible: boolean, lead?: string, animate = true) {
+    if (visible && name.startsWith('orchard-')) {
+      const bank = this.set.getObjectByName('orchard-bank');
+      if (bank) (this.orchard ??= orchardDoor(bank)).show(name, animate && !this.reduced);
+      return;
+    }
     if (name === 'shared-log') {
       this.leaveLog?.();
       const maren = this.units.get('maren'), smith = this.units.get('brannoch');
@@ -1772,6 +1780,7 @@ export class Stage {
     this.firelight?.tick(t, instant);
     this.track.material.opacity = instant ? 0.92 : 0.85 + Math.sin(t * 5) * 0.14;
     this.dawn?.tick(dt, instant);
+    this.orchard?.tick(dt, instant);
     this.ford?.tick();
     this.performance?.tick(dt, instant);
     for (const f of this.flicker) f.light.intensity = instant ? f.base : f.base * (0.93 + Math.sin(t * 7 + f.seed) * 0.04 + Math.sin(t * 17 + f.seed * 3) * 0.03);

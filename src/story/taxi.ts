@@ -1,5 +1,5 @@
 import { BOONS } from '../rules/boons';
-import { type Present, stock } from './gifts';
+import { type Present, keepsakeHint, stock } from './gifts';
 import { setOf } from '../rules/sets';
 import { STAMPS, stampText, type Stamp } from '../rules/stamps';
 import type { Director } from './director';
@@ -26,14 +26,6 @@ function label(w: World, item: Find, offer: 'list' | 'return' | 'stamp') {
   if (!loss) return base;
   if (offer === 'list') return base + ' · Breaks ' + loss.name;
   return (mate ? name + ' loses ' : 'You lose ') + loss.name + ' · ' + loss.text;
-}
-
-function keepsakeHint(w: World, id: string, friend?: Mate) {
-  const set = setOf(id)!;
-  const { worn, fixed, sets } = gear(w.tale, w.grown(friend ? buildOf(friend) : w.you));
-  if (sets.includes(set)) return set.name + ' already active';
-  const partner = [...worn, ...fixed].find(key => set.pieces.includes(key));
-  return partner ? 'Completes ' + set.name + ' with ' + BOONS[partner]!.name + ' · ' + set.text : set.name;
 }
 
 export const parcelWaiting = (w: World) => w.has('returned-token') && !w.has('chocolate-coin');

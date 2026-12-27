@@ -1,5 +1,7 @@
 import { BOONS } from '../rules/boons';
 import { toCreature } from '../rules/character';
+import { setOf } from '../rules/sets';
+import { gear } from './pack';
 import { buildOf, type Mate, type World } from './world';
 
 /** A gift must never replace what the line gives back at dawn. */
@@ -13,6 +15,14 @@ export function stock(w: World, night: 0 | 1 | 2, friend?: Mate) {
   const build = friend ? buildOf(friend) : w.you, wearer = toCreature(w.grown(build));
   return SHELVES[night].filter(id => (!friend || KEEPSAKES[friend] !== id) && BOONS[id]!.fits(wearer) &&
     !w.tale.finds[build.id]?.includes(id) && !w.has('returned-' + id) && !w.tale.pack?.some(f => f.id === id));
+}
+
+export function keepsakeHint(w: World, id: string, friend?: Mate) {
+  const set = setOf(id)!;
+  const { worn, fixed, sets } = gear(w.tale, w.grown(friend ? buildOf(friend) : w.you));
+  if (sets.includes(set)) return set.name + ' already active';
+  const partner = [...worn, ...fixed].find(key => set.pieces.includes(key));
+  return partner ? 'Completes ' + set.name + ' with ' + BOONS[partner]!.name + ' · ' + set.text : set.name;
 }
 
 export const UNWRAP: Record<Present, Partial<Record<Mate, string>>> = {

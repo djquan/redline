@@ -2,6 +2,7 @@ import type { Goal } from '../rules/encounter';
 import type { Cast } from '../rules/monster';
 import type { Bystander, Chapter, Director, Speaker } from './director';
 import { campers } from './siding';
+import { knowsOrchard } from './orchard';
 import { nightMail } from './yard';
 import { plea } from './fireside';
 import { ABERNATHY, HESSA, TRAVELLER, VANE, WORKER, VELL, VOICE, WET_HAT, as, chorus, setOut, crowd, only } from './people';
@@ -448,7 +449,7 @@ export const LOCAL: Chapter = {
     const left = STOPS.filter((s) => s.whose.some((m) => w.ours(m)));
     await d.scene('siding', 'night');
     await d.crowd(campers(w));
-    if (!left.length || w.has('minute-returned') || w.has('riders-saved')) left.push(MAIL);
+    if (!left.length || w.has('minute-returned') || w.has('riders-saved') || knowsOrchard(w)) left.push(MAIL);
     const board = async () => {
       await d.departures('GEORGETOWN', left.map(stop => stop.name));
       await d.look({ x: 19.5, y: 10.5 }, 0.75);
@@ -459,7 +460,7 @@ export const LOCAL: Chapter = {
     let asked = false;
     for (let times = Math.min(TIMES, left.length); times > 0;) {
       const c = await d.choose(VOICE, times === 1 ? 'Last stop before Georgetown. Which stop, please?' : 'Two stops left. Which stop, please?', [
-        ...left.map((s) => ({ id: s.id, text: `${s.name}.`, why: s === MAIL ? 'A letter addressed to your seat' : s.whose.filter((m) => w.ours(m)).map(firstName).join(' and ') })),
+        ...left.map((s) => ({ id: s.id, text: `${s.name}.`, why: s === MAIL ? (knowsOrchard(w) ? '14 Orchard Place · A letter for your seat' : 'A letter addressed to your seat') : s.whose.filter((m) => w.ours(m)).map(firstName).join(' and ') })),
         ...only(!asked, { id: 'rules', text: 'Can I change what happened there?' }),
         { id: 'skip', text: 'None of them. Georgetown.', why: left.length === 1 ? 'Leave this stop behind' : 'Leave the other stops behind' },
       ]);

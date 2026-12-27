@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { closeup, printedFace } from './closeup';
 import { box, mat } from './solids';
 
-type Evidence = 'lunch-note' | 'phone-plate' | 'claim-form' | 'matched-claim' | 'dance-card';
+type Evidence = 'lunch-note' | 'phone-plate' | 'claim-form' | 'matched-claim' | 'dance-card' | 'orchard-envelope' | 'orchard-note';
 
 const green = '#145c47', oxblood = '#7d2c2b';
 
@@ -14,6 +14,7 @@ export function inspectEvidence(item: Evidence) {
   if (item === 'lunch-note') lunchLid(subject);
   else if (item === 'phone-plate') telephone(subject);
   else if (item === 'dance-card') subject.add(ticket());
+  else if (item === 'orchard-envelope' || item === 'orchard-note') subject.add(orchardPaper(item));
   else {
     subject.add(claim(false));
     if (item === 'matched-claim') {
@@ -166,4 +167,44 @@ function ticket() {
   });
   card.material.alphaTest = 0.5;
   return card;
+}
+
+function orchardPaper(item: 'orchard-note' | 'orchard-envelope') {
+  const face = printedFace(item, new THREE.PlaneGeometry(3.79, 2.6), 1020, 700, g => {
+    const paper = g.createLinearGradient(0, 0, 1020, 700);
+    paper.addColorStop(0, '#f5cc91'); paper.addColorStop(0.4, '#fff2ce'); paper.addColorStop(1, '#f7dbab');
+    g.fillStyle = paper; g.fillRect(0, 0, 1020, 700);
+    if (item === 'orchard-note') {
+      g.fillStyle = '#7ba1b8a6';
+      for (let y = 94; y < 700; y += 80) g.fillRect(0, y, 1020, 3);
+      g.fillStyle = '#e87c686b'; g.fillRect(57, 0, 4, 700);
+      g.fillStyle = '#233f72'; g.font = 'bold italic 65px Alegreya, serif';
+      const lines = ['Dear Post Office,', 'our street moved again.', 'Gran’s still at work. Please', 'send her the key or mark the',
+        'way from the station.', 'You can keep the spare bit.', 'Love, Kit'];
+      lines.forEach((l, i) => g.fillText(l, i === 6 ? 586 : 79 + i % 3 * 6, 88 + i * 80, i === 6 ? 395 : 893));
+      g.globalCompositeOperation = 'destination-out';
+      for (const x of [176, 212, 245, 281, 345, 378, 411, 448]) {
+        g.beginPath(); g.ellipse(x, 699, 12, x === 176 || x === 448 ? 32 : 15, 0.18, 0, 7); g.fill();
+      }
+      return;
+    }
+    g.lineWidth = 13; g.setLineDash([38, 38]); g.strokeStyle = '#a83e33'; g.strokeRect(13, 13, 994, 674);
+    g.lineDashOffset = 38; g.strokeStyle = '#2b5d70'; g.strokeRect(13, 13, 994, 674); g.setLineDash([]);
+    g.fillStyle = '#9d472b'; g.fill(new Path2D('M122 265 L148 94 L164 94 L185 265 Z'));
+    for (const [x, y] of [[108, 159], [189, 151], [149, 113]] as const) {
+      g.fillStyle = green; g.beginPath(); g.arc(x, y, 62, 0, 7); g.fill();
+      g.fillStyle = '#f54b2e'; g.beginPath(); g.arc(x, y + 8, 15, 0, 7); g.fill();
+    }
+    g.save(); g.translate(638, 150); g.rotate(-0.106);
+    g.strokeStyle = '#b42722'; g.lineWidth = 9; g.strokeRect(-281, -75, 562, 134);
+    g.fillStyle = '#b42722'; g.textAlign = 'center'; g.font = 'bold 64px monospace'; g.fillText('NO SUCH STREET', 0, 14, 524);
+    g.restore();
+    g.textAlign = 'center'; g.fillStyle = '#262931'; g.font = 'bold 108px Alegreya, serif';
+    g.fillText('14 Orchard Place', 510, 409, 900);
+    g.strokeStyle = oxblood; g.lineWidth = 3; g.beginPath(); g.moveTo(70, 444); g.lineTo(952, 444); g.stroke();
+    g.fillStyle = '#233f72'; g.font = 'bold italic 77px Alegreya, serif'; g.rotate(-0.025);
+    g.fillText('There was on Monday.', 490, 587, 868);
+  });
+  face.material.alphaTest = 0.5;
+  return face;
 }

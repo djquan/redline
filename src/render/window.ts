@@ -27,6 +27,7 @@ export function cabinets(first: number) {
   const front = new THREE.Mesh(new THREE.PlaneGeometry(5.8, 3.4), new THREE.MeshStandardMaterial({ map }));
   front.position.set(0, 1.92, 0.74); front.receiveShadow = true; g.add(front);
   box(g, 6, 0.14, 1.6, 0, 3.7, 0, mat('#995d37'));
+  if (first === 31) g.name = 'orchard-bank';
   if (first === 91) {
     const drawer = box(g, 0.94, 0.62, 0.36, -1.52, 2.3, 0.91, mat('#995d37'));
     drawer.name = 'drawer-w';

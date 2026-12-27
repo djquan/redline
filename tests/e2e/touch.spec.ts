@@ -1430,6 +1430,95 @@ test.describe('the Night Window', () => {
   test.use({ viewport: { width: 412, height: 570 } });
   const onCounter = (page: Page) => page.evaluate(() => window.redline.stage.world.getObjectByName('unclaimed-minute')?.visible);
 
+  for (const [source, way, item] of [['map', 'post-key', 'green-laces'], ['receipt', 'tie-line', 'mail-tube'], ['search', 'post-key', 'green-laces']] as const) {
+    test('a lost front door behind the drawers · ' + source, async ({ page }) => {
+      await openStory(page, 'window', tale(['maren', 'pip', 'ilyrene'], w => {
+        w.flag('riders-saved');
+        if (source === 'map') w.tale.pack = [{ id: 'exits', source: 'Battle' }];
+        if (source === 'receipt') w.flag('returned-exits');
+      }), 7, { largeText: true, reduceMotion: source === 'receipt' });
+      await reach(page, '[data-choice=investigate]');
+      const mark = page.locator('.marker:has-text("Red seam")');
+      if (source === 'search') {
+        await expect(mark).toHaveCount(0);
+        for (const label of ['Red lunch tin', 'Blue telephone', 'Drawer W']) {
+          await page.locator('.marker', { hasText: label }).tap();
+          await page.locator('.dialogue .next').tap();
+          if (label === 'Blue telephone') await reach(page, '.dialogue:has-text("I like this country") .next');
+        }
+      }
+      await expect(mark).toBeVisible();
+      for (const [width, height] of [[751, 390], [704, 850], [344, 545]] as const) {
+        await page.setViewportSize({ width, height });
+        await expect(mark).toBeInViewport();
+        await expect.poll(() => lost(page, '.stage-overlay')).toEqual([]);
+      }
+      if (source === 'map') await tapFind(page, 'orchard-handle');
+      else await mark.tap();
+      await expect(page.locator('.dialogue')).toContainText(source === 'receipt' ? 'receipt' : source === 'map' ? 'Exit Map' : 'three times');
+      await reach(page, '[data-choice=read-tag]');
+      await expect(page.locator('.dialogue')).toContainText('14 Orchard Place');
+      await expect.poll(() => readableInsert(page, 'orchard-envelope')).toBe(true);
+      await reach(page, '[data-choice=turn-plate]');
+      const door = () => page.evaluate(() => {
+        const { stage } = window.redline;
+        const visible = (name: string) => {
+          const part = stage.world.getObjectByName(name);
+          if (!part?.visible) return false;
+          const { x, y } = stage.project(part.getWorldPosition(part.position.clone()));
+          return document.elementFromPoint(x, y) === stage.renderer.domElement;
+        };
+        return { number: visible('orchard-14'), tube: visible('orchard-tube'), lace: visible('orchard-lace') };
+      });
+      for (const [width, height] of [[568, 320], [704, 850], [344, 545]] as const) {
+        await page.setViewportSize({ width, height });
+        await expect.poll(door, { message: 'The presents should be in view at ' + width }).toEqual({ number: true, tube: true, lace: true });
+      }
+      await page.reload();
+      await page.getByRole('button', { name: /^Continue/ }).tap();
+      await expect.poll(door).toEqual({ number: true, tube: true, lace: true });
+      await page.locator('.dialogue .next').tap();
+      await expect.poll(() => readableInsert(page, 'orchard-note')).toBe(true);
+      await reach(page, '[data-choice=' + way + ']');
+      await expect(page.locator('.dialogue')).toContainText(BOONS[item]!.name);
+      await expect.poll(door).toEqual({ number: true, tube: false, lace: false });
+      await expect.poll(async () => (await worn(page)).some(x => x.startsWith('you/' + item + '/'))).toBe(true);
+      await reach(page, '.dialogue:has-text("ECKINGTON YARD") .next');
+      await expect(page.locator('.marker:has-text("Ring for service")')).toBeVisible();
+      await expect(mark).toHaveCount(0);
+      expect((await saved(page)).tale.finds.you).toEqual([item]);
+      await page.reload();
+      await page.getByRole('button', { name: /^Continue/ }).tap();
+      await expect(page.locator('.marker:has-text("Ring for service")')).toBeVisible();
+      await expect(mark).toHaveCount(0);
+      expect((await saved(page)).tale.finds.you).toEqual([item]);
+    });
+  }
+
+  test('leave the drawer, come back and see which keepsake finishes a set', async ({ page }) => {
+    await page.setViewportSize({ width: 344, height: 545 });
+    await openStory(page, 'window', tale(['brannoch', 'pip', 'maren'], w => {
+      w.flag('returned-exits');
+      w.tale.finds.you = ['boots'];
+    }), 7, { largeText: true, reduceMotion: true });
+    await reach(page, '[data-choice=investigate]');
+    const seam = page.locator('.marker:has-text("Red seam")');
+    await seam.tap();
+    await reach(page, '[data-choice=leave-drawer]');
+    await expect(seam).toBeVisible();
+    await seam.tap();
+    await reach(page, '[data-choice=turn-plate]');
+    await reach(page, '.dialogue:has-text("Dear Post Office") .next');
+    const send = page.locator('[data-choice=post-key]');
+    await expect(send).toContainText('Completes Express Service');
+    await expect(send).toContainText('+5 feet');
+    await send.tap();
+    await reach(page, '.dialogue:has-text("ECKINGTON YARD") .next');
+    await expect(page.locator('.marker:has-text("Ring for service")')).toBeVisible();
+    await expect(seam).toHaveCount(0);
+    expect((await saved(page)).tale.finds.you).toEqual(['boots', 'green-laces']);
+  });
+
   for (const first of ['Drawer W', 'Red lunch tin']) test(`a ticket under the tray survives folding and Continue, starting with ${first}`, async ({ page }) => {
     test.setTimeout(90_000);
     await openStory(page, 'window', tale([], w => w.flag('claim-slip')), 7, { largeText: true, reduceMotion: first === 'Drawer W' });
@@ -1683,7 +1772,8 @@ test.describe('the Night Window', () => {
     }
     await page.reload();
     await page.getByRole('button', { name: /^Continue/ }).tap();
-    await expect(page.locator('.marker')).toHaveCount(1);
+    await expect(page.locator('.marker')).toHaveCount(2);
+    await expect(page.locator('.marker', { hasText: 'Red seam' })).toBeVisible();
     await page.locator('.marker', { hasText: 'Ring for service' }).tap();
     for (let i = 0; i < 5; i++) await tap('Continue');
     await tap('Sign for Carol');
@@ -2835,6 +2925,31 @@ test('find a signal, move next to it and turn it green with Gear on a foldable',
   await expect(page.locator('.find-signal')).toContainText('1/2 lit');
   expect(await page.evaluate(() => window.redline.battle!.e.signals.map(s => s.lit))).toEqual([true, false]);
 });
+
+for (const [help, news] of [['post-key', 'a biscuit'], ['tie-line', 'a jumper']] as const) {
+  test('Kit’s address gets the mail through at Eckington Yard · ' + help, async ({ page }) => {
+    await page.setViewportSize({ width: 344, height: 545 });
+    await openStory(page, 'local', tale(['maren', 'pip', 'grukka'], w => w.flag('orchard-' + help)), 7, { largeText: true });
+    await reach(page, '[data-choice=yard]');
+    await reach(page, '.dialogue:has-text("since 1912") .next');
+    const order = page.locator('[data-choice=orchard-order]');
+    await expect(order).toContainText('No fight');
+    await expect(order).toBeInViewport({ ratio: 0.98 });
+    await order.tap();
+    const talk = page.locator('.dialogue');
+    await expect(talk).toContainText('four sacks');
+    await talk.locator('.next').tap();
+    await expect(talk).toContainText('green');
+    expect(await page.evaluate(() => window.redline.stage.world.getObjectsByProperty('name', 'signal-green').length)).toBe(2);
+    await page.setViewportSize({ width: 704, height: 850 });
+    await talk.locator('.next').tap();
+    await expect(talk).toContainText(news);
+    await talk.locator('.next').tap();
+    await expect(talk).toContainText('pianos');
+    await page.locator('.open-pack').tap();
+    await expect(page.locator('.story-items')).toContainText('Gran’s home');
+  });
+}
 
 for (const [route, reply, result] of [['countersign', 'send-on', 'five legs'], ['show-receipt', 'send-knight', 'stamp for the extra weight'], ['show-receipt', 'send-button', 'when I was seven'], ['walk-away', '', 'starts tapping']] as const) {
   test(`Eckington Yard by touch · ${reply || route}`, async ({ page }) => {

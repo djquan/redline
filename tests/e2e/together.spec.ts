@@ -235,6 +235,35 @@ test('sitting at somebody’s table leaves your own story where it was', async (
   await expect(host.locator('.company')).toContainText('stepped away', slow);
 });
 
+test('both players open the lost door and see the same choice of keepsake', async ({ page: host, browser }) => {
+  test.setTimeout(tableTimeout);
+  const { friend, errors } = await sitDown(host, browser, 'window', ['grukka', 'pip'], w => {
+    w.flag('returned-exits');
+    w.tale.finds.you = ['vest'];
+  });
+  const party = [host, friend];
+  const arrive = (selector: string) => Promise.all(party.map(p => pages(p, () => p.locator(selector).isVisible())));
+  for (const selector of ['[data-choice=investigate]', '.marker:has-text("Red seam")', '[data-choice=read-tag]', '[data-choice=turn-plate]']) {
+    await arrive(selector);
+    await host.locator(selector).click();
+  }
+  const line = '[data-choice=tie-line]';
+  await arrive(line);
+  for (const p of party) {
+    await expect(p.locator(line)).toContainText('Completes House Call');
+    await expect.poll(() => p.evaluate(() => window.redline.stage.world.getObjectByName('orchard-tube')?.visible)).toBe(true);
+  }
+  await friend.locator(line).click();
+  await expect(host.locator(line)).toContainText('Bob would do this', slow);
+  await host.locator(line).click();
+  for (const p of party) {
+    await expect(p.locator('.dialogue')).toContainText('sticking plaster', slow);
+    await expect.poll(() => worn(p)).toContain('you/mail-tube/chest');
+    expect(await p.evaluate(() => window.redline.stage.world.getObjectByName('orchard-tube')?.visible)).toBe(false);
+  }
+  expect(errors).toEqual([]);
+});
+
 test('both players see a companion unwrap the keepsake they chose at the taxi', async ({ page: host, browser }) => {
   test.setTimeout(tableTimeout);
   const { friend, errors } = await sitDown(host, browser, 'siding', ['maren', 'pip'], w => w.earn(25));

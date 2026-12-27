@@ -725,6 +725,9 @@ async function epilogue(d: Director, w: World, end: End) {
   if (w.has('supper-served') && (!w.dead('denise') || w.has('supper-marcus'))) told.push(w.has('supper-marcus')
     ? 'Someone has written STILL WARM on the underside of a seat in the last car. Beneath it, in a second hand, THANK YOU.'
     : 'On the counter at Farragut North is a small sign. BACK IN FIVE MINUTES. It has a little picture of a bowl on it.');
+  if (w.has('orchard-order')) told.push('The next time Orchard Place moves, Kit’s the first to know. There’s a letter on the mat with tomorrow’s address.');
+  else if (w.has('orchard-post-key')) told.push('The key reaches Gran at work. It turns in the lock of the staff room. Her own dog knocks her flat.');
+  else if (w.has('orchard-tie-line')) told.push('Every Friday Gran follows a green thread home. Kit winds it in from the other end.');
   if (w.has('minute-returned')) told.push(w.has('carol-read')
     ? 'Arthur has a photograph of the kitchen now. He was right about the corner. Carol has had all the time in the world to admit it, and hasn’t yet.'
     : 'The night window’s shut. Somebody has slid a photograph under the glass. A kitchen, all done over in yellow. On the back, in green ink, “You were right about the corner.”');

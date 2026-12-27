@@ -2,6 +2,7 @@ import { BOONS } from '../rules/boons';
 import type { Cast } from '../rules/monster';
 import type { Chapter, Director } from './director';
 import { CAROL, HOB, as, battle, chorus, only } from './people';
+import { knowsOrchard, orchard, seam } from './orchard';
 import type { World } from './world';
 
 export const ARTHUR = { name: 'Arthur Whitlock', look: { ...HOB.look, features: ['beard' as const], hair: '#c6c2b8', cloth: '#306045', accent: '#d39c54' } };
@@ -26,13 +27,22 @@ async function office(d: Director, w: World) {
   const seen = new Set<string>();
   const missing = w.has('riders-saved') && !w.has('boarding-call');
   if (missing) await d.showObject('unclaimed-sneaker', true);
+  const map = w.has('returned-exits') || w.tale.pack?.some(f => f.id === 'exits');
   for (;;) {
+    const found = !knowsOrchard(w) && (map || evidence.every(clue => seen.has(clue.id)));
+    if (found) await d.showObject('orchard-seam', true);
     const id = await d.roam([
+      ...(found ? [seam] : []),
       ...(missing && !seen.has('sneaker') ? [{ id: 'sneaker', label: 'Red sneaker', model: 'unclaimed-sneaker', at: { x: 9, y: 11 }, height: 2.6 }] : []),
       ...evidence.filter(s => !seen.has(s.id)),
       ...(seen.has('tin') && w.has('claim-matched') && !seen.has('tray') ? [{ ...evidence[0], id: 'tray', label: 'Lift the tray' }] : []),
       { id: 'bell', label: 'Ring for service', model: 'service-bell', purpose: 'lead', height: 6.8, at: COUNTER, gatherAt: customers },
     ]);
+    if (id === 'orchard') {
+      await orchard(d, w);
+      await d.look(COUNTER);
+      continue;
+    }
     if (id === 'tray') {
       seen.add(id);
       w.flag('dance-card');

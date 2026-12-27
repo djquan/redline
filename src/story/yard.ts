@@ -2,6 +2,7 @@ import type { Look } from '../rules/look';
 import type { Cast } from '../rules/monster';
 import type { Director } from './director';
 import { TRAVELLER, WORKER, chorus, only } from './people';
+import { knowsOrchard } from './orchard';
 import { ARTHUR } from './window';
 import type { World } from './world';
 
@@ -36,6 +37,7 @@ export async function nightMail(d: Director, w: World) {
   await d.look(signalView.at, signalView.wide, signalView);
   await d.say(RITA, 'Now I can take it off the car. I need two green lamps for that. Our boys see anybody cross the line before the green and they do their level best to kill them.', 'They’ve been sorting mail since 1912. They’re very good at the first part of an instruction.');
   const c = await d.choose(RITA, 'I’d take it kindly if you could get all four back to me. I’m short as it is.', [
+    ...only(knowsOrchard(w), { id: 'orchard-order', text: '“I’ve got an address for you. Fourteen Orchard Place.”', why: 'Kit’s envelope · No fight' }),
     ...only(w.is('courier'), { id: 'countersign', text: '“Write out the order to stand down. Send it registered.”', why: 'Courier · No fight' }),
     ...only(w.has('minute-returned'), { id: 'show-receipt', text: 'Call Arthur. Two rings on the yard phone mean all clear.', why: 'The Night Window · No fight' }),
     { id: 'flags', text: 'Cross the tracks. Light both signals.', why: 'Fight · Spare all four to earn Rita’s help' },
@@ -55,7 +57,15 @@ export async function nightMail(d: Director, w: World) {
     await d.signals(sites.map(at => ({ at, lit: true })));
   };
   if (c.id === 'countersign' || c.passed) await clear();
-  if (c.id === 'countersign') {
+  if (c.id === 'orchard-order') {
+    await d.say(RITA, 'Oh, bless you. We’ve got four sacks for that street. One each. What are you waiting for, boys?');
+    await clear();
+    await d.say(null, 'The lamps go green. Four people who’ve been waiting a hundred years for a forwarding address get to work.');
+    await d.say(RITA, w.has('orchard-post-key') ? 'I gave Gran the key myself. She had to give the dog a biscuit before he’d let her open the door.'
+      : 'I followed that green thread all the way to Gran’s kitchen. She’s knitting the loose end into a jumper.');
+    w.flag('orchard-order');
+    w.did('You put Orchard Place back on the mail route. Gran made it home.');
+  } else if (c.id === 'countersign') {
     await d.say(null, 'You fold the order in four, show them the red edge of your bag and wait. A very young man comes across the line to sign for it.', 'He reads it, goes back, gets the others. Four signatures, two green lamps. The young man comes back for a receipt for the receipt.');
     await d.say(RITA, 'First day. Every day since he started.');
     w.did('You signed for the night shift.');

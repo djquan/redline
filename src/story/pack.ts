@@ -25,6 +25,11 @@ export function storyItems(tale: Tale) {
   for (const id of pool) if (has('returned-' + id)) items.push({
     icon: id, name: 'Receipt · ' + BOONS[id]!.name, text: 'In pencil. “' + RECEIPTS[id] + '”',
   });
+  if (has('orchard-post-key') || has('orchard-tie-line')) items.push({
+    icon: 'mail', name: '14 Orchard Place', text: has('orchard-order')
+      ? 'Kit’s envelope. Rita put the street back on the route. Gran’s home.'
+      : 'Kit’s envelope bears a return stamp from Eckington Yard. Show Rita the address if you stop there.',
+  });
   if (has('chocolate-coin')) items.push({
     icon: 'token', name: 'Chocolate coin', text: 'A little tooth mark in the gold foil. On a scrap of school paper, “' + CHANGE + '”',
   });
