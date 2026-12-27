@@ -9,6 +9,7 @@ import { PREMADES, randomBuild } from '../../src/rules/premades';
 import type { Hotspot } from '../../src/game/explore';
 import type { Bystander, Choice, Director } from '../../src/story/director';
 import { type Entry, journaled } from '../../src/story/journal';
+import { spoils } from '../../src/story/pack';
 import { STORY } from '../../src/story/story';
 import { MATES, type Mate, World, buildOf, newTale } from '../../src/story/world';
 import { SCENES, type TimeOfDay, buildGrid } from '../../src/world/scenes';
@@ -24,7 +25,7 @@ const NAMES = new Map(PREMADES.map((b) => [b.name, b.id as Mate]));
 class Left extends Error {}
 
 /** Reads the whole story one random way, noting everything that isn't right. With `quit`, it puts the book down that often and picks it up again. */
-export async function read(seed: number, o: { letter?: Parameters<typeof newTale>[1]; cls?: string; lean?: Lean; visit?: (ids: string[]) => string | undefined; luck?: number; quit?: number } = {}) {
+export async function read(seed: number, o: { lootSeed?: number; letter?: Parameters<typeof newTale>[1]; cls?: string; lean?: Lean; visit?: (ids: string[]) => string | undefined; luck?: number; quit?: number } = {}) {
   const rng: Rng = new SeededRng(seed), quits: Rng = new SeededRng(seed + 1), luck = o.luck ?? 0.6;
   const problems: string[] = [], fights: Fight[] = [], lines: string[] = [], roll = () => rng.next();
   let tale = newTale(randomBuild('you', roll, o.cls ? { cls: o.cls } : {}), o.letter);
@@ -113,7 +114,10 @@ export async function read(seed: number, o: { letter?: Parameters<typeof newTale
         fights.push({ chapter: chapter.id, scene, time, foes, goal, twist, level: world.tale.level });
         met = []; bystanders = []; markers = [];
         const fallen = foes.filter((f, i) => (goal?.kind === 'leader' && i === 0) || (!(goal?.kind === 'hold' && goal.guard === `foe-${i}`) && roll() < (f.guest ? 0.4 : 0.8)));
-        return { falls: Math.floor(roll() * 3), defeated: fallen.filter(f => !f.guest).length, fallen: fallen.flatMap((f) => f.name ?? f.build?.name ?? []), living: fallen.filter((f) => f.build || (MONSTERS[f.id]!.traits.includes('humanoid') && !MONSTERS[f.id]!.traits.includes('undead'))).length };
+        const defeated = fallen.filter(f => !f.guest).length;
+        const loot = o.lootSeed === undefined || foes.some(f => f.build) ? undefined :
+          spoils(new SeededRng((o.lootSeed + fights.length) ^ 0x71c4), world.tale, world.party(), defeated, chapter.id === 'thornwood' || chapter.id === 'crypt');
+        return { falls: Math.floor(roll() * 3), defeated, ...(loot && { loot: { ...loot, scene } }), fallen: fallen.flatMap((f) => f.name ?? f.build?.name ?? []), living: fallen.filter((f) => f.build || (MONSTERS[f.id]!.traits.includes('humanoid') && !MONSTERS[f.id]!.traits.includes('undead'))).length };
       },
       grow: async () => { beat(); return Object.fromEntries([world.you, ...world.mates.map(buildOf)].flatMap((b) => { const offers = world.offers(b); if (offers.length < 2) wrong(`${b.name} has nothing to choose`); return offers.length ? [[b.id, offers[Math.floor(roll() * offers.length)]!.id]] : []; })); },
       muster: async () => { beat(); return { who: world.mates.filter(() => roll() < 0.7).slice(0, 3) }; },

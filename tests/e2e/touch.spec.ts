@@ -6938,6 +6938,62 @@ async function rescuedPassengers(page: Page) {
   });
 }
 
+for (const returned of [false, true]) test(`three short flashes bring help for the last car · ${returned ? 'receipt' : 'lamp'}`, async ({ page }) => {
+  test.setTimeout(240_000);
+  await page.setViewportSize({ width: 704, height: 850 });
+  await openStory(page, 'farragut', tale(['maren', 'brannoch', 'pip'], w => {
+    w.grow({});
+    if (returned) { w.flag('returned-lantern'); w.flag('taxi-return-0'); }
+    else w.tale.pack = [{ id: 'lantern', source: 'Crypt chest', stamp: 'dawn' }];
+  }), 7, { challenge: 'easy', lessons: false, reduceMotion: returned });
+  await reach(page, '.marker:has-text("woman with a radio")');
+  await reach(page, '[data-choice=yes]');
+  await reach(page, '.dialogue:has-text("six rounds") .next');
+  await page.locator('.end:visible').waitFor();
+  await playFight(page);
+  await page.setViewportSize({ width: 412, height: 570 });
+  await reach(page, '.dialogue:has-text("runs down the platform") .next');
+  const lamp = page.locator('[data-choice=three-shorts]');
+  await expect(lamp).toContainText(returned ? 'Receipt' : 'Track Lantern');
+  await lamp.tap();
+  if (returned) await expect(page.locator('.dialogue')).toContainText('my lamp back');
+  await page.locator('.dialogue .next').tap();
+  const light = () => page.evaluate(() => {
+    const { world } = window.redline.stage;
+    const prop = world.getObjectByName('track-lamp');
+    return { seen: !!prop, ink: !!prop?.getObjectByName('ink-dawn') };
+  });
+  await expect.poll(light).toEqual({ seen: true, ink: !returned });
+  await expect(page.locator('.dialogue')).toContainText('Three short flashes');
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.dialogue')).toContainText('Three short flashes');
+  await expect.poll(light).toEqual({ seen: true, ink: !returned });
+  const teaVisible = () => page.evaluate(() => {
+    const { stage } = window.redline;
+    const cart = stage.world.getObjectByName('tea-cart');
+    if (!cart?.visible || !cart.getObjectByName('tea-steam')) return false;
+    const { x, y } = stage.project(cart.position.clone().setY(1.6));
+    return document.elementFromPoint(x, y) === stage.renderer.domElement;
+  });
+  await reach(page, '.dialogue:has-text("single line") .next');
+  await expect.poll(teaVisible).toBe(true);
+  await page.locator('.dialogue .next').tap();
+  await expect.poll(() => rescuedPassengers(page)).toEqual({ passengers: 3, inHand: true });
+  await reach(page, '.dialogue:has-text("man at the front") .next');
+  await expect(page.locator('.dialogue')).toContainText('double up the cups');
+  await expect.poll(teaVisible).toBe(true);
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.dialogue')).toContainText('double up the cups');
+  await expect.poll(teaVisible).toBe(true);
+  await reach(page, '.dialogue:has-text("sugar") .next');
+  await expect(page.locator('.dialogue')).toContainText('Escalator');
+  const s = await saved(page);
+  expect(s.tale.flags).toEqual(expect.arrayContaining(['boarding-call', 'tea-call', 'riders-saved']));
+  expect(s.trail.entries.filter(e => e.k === 'fight')).toHaveLength(1);
+});
+
 test('Denise can make a boarding call to get Ray and the passengers out without a second fight', async ({ page }) => {
   test.setTimeout(240_000);
   await page.setViewportSize({ width: 704, height: 850 });
@@ -6972,6 +7028,7 @@ test('Denise can make a boarding call to get Ray and the passengers out without 
   await expect.poll(() => rescuedPassengers(page)).toEqual({ passengers: 3, inHand: true });
   await reach(page, '.dialogue:has-text("isn’t a train") .next');
   await expect(page.locator('.dialogue')).toContainText('explain the delay');
+  expect(await page.evaluate(() => !!window.redline.stage.world.getObjectByName('tea-cart'))).toBe(false);
   await expect(page.locator('.speaker-name')).toHaveText('Ray Castellano');
   await expect.poll(line).toEqual({ count: 5, visible: 5, trapped: false });
   await expect.poll(() => rescuedPassengers(page)).toEqual({ passengers: 0, inHand: false });

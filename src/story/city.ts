@@ -87,23 +87,38 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
       await d.look({ x: 8.55, y: 2.92 }, 0.5);
       await d.say(null, 'The driver runs down the platform, hammering on the windows of the last car. Someone inside hammers back.');
       w.flag('gate-raised');
+      const lantern = w.tale.pack?.find(f => f.id === 'lantern'), returned = w.has('returned-lantern');
       const go = await d.choose(RAY, 'Three people still breathing in that car! This door’s jammed, and I’m staying till they’re out. Anybody got a key?', [
         { id: 'back', text: 'Go back for them. We’ll cover you.', why: 'Protect the driver for four rounds' },
         ...only(w.has('denise-trusts'), { id: 'announce', text: 'Denise, call the next train at the far end. They’ll follow your voice.', why: 'Denise trusts you · Rescue all four without a fight' }),
+        ...only(!!lantern || returned, { id: 'three-shorts', text: returned ? 'The note said three short flashes. Ray, have you got a light?' : 'Three marks on the handle. Try three short flashes down the tunnel.', why: (returned ? 'Receipt' : 'Track Lantern') + ' · Rescue all four without a fight' }),
         { id: 'leave', text: 'The gate’s open now. It won’t be in five minutes. Go.' },
         ...only(w.has('cause'), { id: 'seats', text: 'Three passengers and the driver. Leave them. Four fewer to find.', why: 'Fill the train', tone: 'blood' as const }),
       ]);
-      if (go.id === 'back' || go.id === 'announce') {
+      const tea = go.id === 'three-shorts';
+      if (go.id === 'back' || go.id === 'announce' || tea) {
         w.judged({ maren: 2, brannoch: 1, pip: 1, fizzwick: 1, grukka: 1 });
-        const call = go.id === 'announce';
-        const line = call ? crowd(5, [17, 4, 1, 5], { x: 17, y: 2 }, true).map((p, i) => ({ ...p, id: 'extra-queue-' + i })) : [];
+        const call = go.id === 'announce' || tea;
+        const line = call ? crowd(5, [17, 4, 1, 5], tea ? { x: 18, y: 4 } : { x: 17, y: 2 }, true).map((p, i) => ({ ...p, id: 'extra-queue-' + i })) : [];
         if (call) {
-          await d.say(DENISE, 'Give me a second. I’ve never told them a train was coming when it wasn’t.');
+          if (tea) {
+            w.flag('tea-call');
+            await d.say(RAY, returned
+              ? 'You’re the one who sent my lamp back? Here. Three short ones for a stranded train. My crew knows what to do.'
+              : 'That’s my lamp! Hang on to it. Three short ones down the tunnel for a stranded train. My crew’ll see it.');
+            await d.look(driver.at, 0.55, { acting: { lamp: true, stamp: lantern?.stamp } });
+            await d.say(null, 'Three short flashes. In the dark, the squeak of a wheel. Then a voice. “Somebody bring me another sleeve of cups.”');
+          } else {
+            await d.say(DENISE, 'Give me a second. I’ve never told them a train was coming when it wasn’t.');
+          }
           await d.cue('doors');
-          await d.say(DENISE, 'Attention, customers. For the next train, please move to the far end of the platform. There’s room for everyone.');
+          await d.say(DENISE, tea
+            ? 'Attention, customers. Hot tea at the far end of the platform. Please form a single line.'
+            : 'Attention, customers. For the next train, please move to the far end of the platform. There’s room for everyone.');
           await d.crowd([station, driver, ...line]);
+          if (tea) await d.showObject('tea-cart', true);
           await d.look({ x: 17.5, y: 5.96 }, 0.7);
-          await d.say(null, 'The dead form a line. Out of long habit they leave room for anyone who needs to get off.');
+          await d.say(null, tea ? 'The dead form a line. At the sight of the cups, the first man in line takes off his gloves.' : 'The dead form a line. Out of long habit they leave room for anyone who needs to get off.');
         }
         await d.look({ x: 7.65, y: 2.65 }, 0.46, { acting: call ? 'return-shoe' : 'lost-shoe' });
         await d.showObject('rescue-door', true);
@@ -113,14 +128,15 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
         await d.crowd([station, call ? driver : { ...driver, holding: { main: 'axe' } }, ...line]);
         if (call) {
           w.flag('boarding-call');
-          await d.say(RAY, 'Ray Castellano. That was a good call, Denise. I’ll stay and take the line.');
-          await d.say(DENISE, 'Ray, there isn’t a train.');
+          await d.say(RAY, tea ? 'Ray Castellano. That wheel’s needed oil since the day we got the cart.' : 'Ray Castellano. That was a good call, Denise. I’ll stay and take the line.');
+          await d.say(DENISE, tea ? 'Ray. Ask the man at the front what he wants.' : 'Ray, there isn’t a train.');
           const at = { x: 16, y: 4 }, first = { name: 'First in line' };
           await d.crowd([station, { ...driver, at, facing: { x: 17, y: 5 } },
             ...line.map(p => ({ ...p, facing: at, ...(p.at.y === 4 && first) }))]);
-          const queue = { x: 17.35, y: 5.85 };
-          await d.look(queue, 0.72, { line: 1, at: queue, wide: 0.72 });
-          await d.say({ ...RAY, to: first }, 'Then somebody ought to be here to explain the delay.');
+          const queue = tea ? { x: 17.25, y: 4.64 } : { x: 17.35, y: 5.85 };
+          const wide = tea ? 0.44 : 0.72;
+          await d.look(queue, wide, { line: 1, at: queue, wide });
+          await d.say({ ...RAY, to: first }, tea ? 'Sir? One to take home? Sure. I’ll double up the cups. Long way to go.' : 'Then somebody ought to be here to explain the delay.');
         } else {
           await d.say(RAY, 'Ray Castellano. Normally I’d offer you a lift. Cover me till those three are clear of the stairs.');
           await d.meet(LAST_CAR);
@@ -129,8 +145,8 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
         }
         if (!w.dead('ray')) {
           w.flag('riders-saved'); w.flag('denise-trusts');
-          w.did(call ? 'Denise’s boarding call got all three passengers out safely. Ray stayed to look after the line.' : 'You went back for Ray and his three passengers. All four got out.');
-          await d.say(DENISE, call ? 'He’s telling them where to change for the airport. Listen. They’re asking him questions.' : 'You went back. People don’t go back. I’ve got nineteen years of footage of people not going back.');
+          w.did(tea ? 'Three flashes brought Ray’s tea cart. The line formed at the far end and all four got out.' : call ? 'Denise’s boarding call got all three passengers out safely. Ray stayed to look after the line.' : 'You went back for Ray and his three passengers. All four got out.');
+          await d.say(DENISE, tea ? 'He remembered how his wife takes her tea. Two sugars. Ray, put a lid on that one.' : call ? 'He’s telling them where to change for the airport. Listen. They’re asking him questions.' : 'You went back. People don’t go back. I’ve got nineteen years of footage of people not going back.');
         }
       } else {
         if (go.id === 'seats') w.flag('riders-counted');

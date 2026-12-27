@@ -1,7 +1,11 @@
 import * as THREE from 'three';
+import type { Stamp } from '../rules/stamps';
+import { inkFind } from './ink';
+import { showTrace } from './findTraces';
+import { looseFind } from './worn';
 import { RHYME } from '../world/ferry';
 import { closeup, printedFace } from './closeup';
-import { box, mat } from './solids';
+import { batchSolids, box, cyl, mat } from './solids';
 
 /** The second line turns the find over. No timer can take the clue away. */
 export function inspectFind(item: 'collar-tag' | 'timetable') {
@@ -128,4 +132,51 @@ function timetable() {
     paper.add(sheet);
   }
   return paper;
+}
+
+/** The shutter closes over just the glass. Three slow lifts, then a steady light. */
+export function signalLamp(stamp?: Stamp) {
+  const lamp = looseFind('lantern')!;
+  showTrace(lamp, 'lantern');
+  if (stamp) inkFind(lamp, 'lantern', stamp);
+  const shutter = new THREE.Mesh(new THREE.CylinderGeometry(0.141, 0.141, 0.215, 12), mat('#354553'));
+  shutter.name = 'lamp-shutter';
+  lamp.add(shutter);
+  lamp.scale.setScalar(5.6);
+  let elapsed = 0;
+  const view = closeup(lamp, true, (_, lift, dt, still) => {
+    elapsed = still ? 2.1 : Math.min(2.1, elapsed + dt);
+    const phase = Math.max(0, elapsed - 0.26) / 0.81;
+    const pulse = phase >= 2.2 ? 1 : THREE.MathUtils.smoothstep(phase % 1, 0, 0.2)
+      - THREE.MathUtils.smoothstep(phase % 1, 0.52, 0.69);
+    shutter.scale.y = 1 - pulse * 0.995;
+    shutter.position.y = pulse * 0.107;
+    lamp.rotation.set(0.14, -0.46 + 0.58 * lift, 0.056 + 0.21 * (1 - lift));
+    lamp.position.set(0.21, -0.19 - 1.7 * (1 - lift), 0);
+  });
+  return { view, page: undefined };
+}
+
+/** A hot urn, two cups out and the rest of the sleeve still nested. */
+export function teaCart() {
+  const cart = new THREE.Group();
+  cart.name = 'tea-cart';
+  const red = mat('#c92c32'), steel = mat('#bcc8d2'), rim = mat('#262f3a'), paper = mat('#fff6d9'), tea = mat('#9d431c');
+  for (const x of [-0.66, 0.66]) for (const z of [-0.43, 0.43]) {
+    cyl(cart, 0.19, 0.19, 0.12, x, 0.13, z, rim).rotation.x = Math.PI / 2;
+    cyl(cart, 0.09, 0.09, 0.14, x, 0.12, z, steel).rotation.x = Math.PI / 2;
+  }
+  box(cart, 1.62, 0.75, 0.92, 0, 0.34, 0, red);
+  box(cart, 1.64, 0.1, 0.94, 0, 0.46, 0, paper);
+  box(cart, 1.78, 0.1, 1.04, 0, 1.09, 0, steel);
+  cyl(cart, 0.34, 0.31, 0.84, 0.4, 1.19, 0, steel);
+  cyl(cart, 0.3, 0.36, 0.09, 0.4, 2.03, 0, rim);
+  cyl(cart, 0.09, 0.09, 0.08, 0.4, 2.12, 0, red);
+  box(cart, 0.12, 0.1, 0.2, 0.4, 1.38, 0.38, rim);
+  for (const [x, z, stack] of [[-0.55, -0.22, 4], [-0.59, 0.16, 1], [-0.2, 0.2, 1]] as const) {
+    for (let i = 0; i < stack; i++) cyl(cart, 0.16, 0.11, 0.31, x, 1.19 + i * 0.085, z, paper);
+    cyl(cart, 0.145, 0.134, 0.08, x, 1.31, z, red);
+    if (stack === 1) cyl(cart, 0.13, 0.13, 0.014, x, 1.49, z, tea);
+  }
+  return batchSolids(cart, [red, steel, rim, paper, tea]);
 }

@@ -14,7 +14,7 @@ import { spill } from './spills';
 import { expressWarning } from './express';
 import { type Pt, same } from '../rules/grid';
 import type { Look } from '../rules/look';
-import type { ActingShot, Bystander, ReceiptShot } from '../story/director';
+import type { ActingShot, Bystander, LampShot, ReceiptShot } from '../story/director';
 import { type Placed, footprintOf, propDef } from '../world/props';
 import type { Scene, TimeOfDay } from '../world/scenes';
 import { arrangeMarkers, edgeButton, explorationFrame } from './markers';
@@ -23,7 +23,7 @@ import { blackGlass, looseStone, savedSeat, stairwell, tollBell, watchRug } from
 import { watchInHand } from './watch';
 import { readParcel } from './helping';
 import { readTicket } from './one-way';
-import { inspectFind } from './platform-finds';
+import { inspectFind, signalLamp, teaCart } from './platform-finds';
 import { inspectEvidence } from './window-clues';
 import { chocolateCoin, returnedFind } from './receipt';
 import { inspectMail } from './nell';
@@ -718,17 +718,19 @@ export class Stage {
     return this.present(morningGifts(mates, id => this.units.get(id)?.actor));
   }
 
-  perform(shot: ActingShot | ReceiptShot, hero: string) {
+  perform(shot: ActingShot | ReceiptShot | LampShot, hero: string) {
+    const lamp = typeof shot === 'object' && 'lamp' in shot;
     const receipt = typeof shot === 'object' && 'receipt' in shot;
     const parcel = shot === 'for-denise' || shot === 'for-marcus';
     const bench = shot === 'collar-tag' || shot === 'timetable';
     const evidence = shot === 'lunch-note' || shot === 'phone-plate' || shot === 'claim-form' || shot === 'matched-claim' || shot === 'dance-card';
     const mail = shot === 'nell-envelope' || shot === 'pencil-rubbing' || shot === 'found-tag';
-    if (receipt || shot === 'chocolate-coin' || parcel || bench || mail || evidence || shot === 'glass' || shot === 'chip' || shot === 'one-way') {
+    if (lamp || receipt || shot === 'chocolate-coin' || parcel || bench || mail || evidence || shot === 'glass' || shot === 'chip' || shot === 'one-way') {
       const owner = this.units.get(shot === 'chip' ? 'foe-1' : hero);
       if (!owner) return;
       this.dismissCloseup();
-      const { view, page } = receipt ? returnedFind(shot)
+      const { view, page } = lamp ? signalLamp(shot.stamp)
+        : receipt ? returnedFind(shot)
         : shot === 'chocolate-coin' ? chocolateCoin()
         : bench ? inspectFind(shot)
         : mail ? inspectMail(shot)
@@ -837,6 +839,13 @@ export class Stage {
       this.leaveLog?.();
       const maren = this.units.get('maren'), smith = this.units.get('brannoch');
       this.leaveLog = visible && maren && smith ? byTheFire(maren.actor, smith.actor, this.set) : undefined;
+      return;
+    }
+    if (name === 'tea-cart' && visible && !this.set.getObjectByName(name)) {
+      const cart = teaCart();
+      cart.position.copy(cellCenter({ x: 18, y: 4 }));
+      this.steam = steamRibbon(cart, 'tea-steam', 0.4, 2.12, 0);
+      this.set.add(cart);
       return;
     }
     if (name === 'unclaimed-sneaker' && visible && !this.set.getObjectByName(name)) {
