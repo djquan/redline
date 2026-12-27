@@ -31,9 +31,10 @@ export function pack(w: World, close: () => void, save: (() => void) | null, not
     const entry = info(item.name, item.text);
     if (item.stamp) entry.append(stampLine(item.stamp));
     if (item.icon === 'paw' || item.icon === 'portrait') {
-      const paper = papers.get(item.icon) ?? miloPaper(item.icon, w.you);
+      const kind = item.icon === 'portrait' && w.has('biscuit-signed') ? 'signed' : item.icon;
+      const paper = papers.get(kind) ?? miloPaper(kind, w.you);
       paper.setAttribute('aria-hidden', 'true');
-      papers.set(item.icon, paper);
+      papers.set(kind, paper);
       entry.append(paper);
     }
     return h('div', { class: 'souvenir', 'data-icon': item.icon }, findArt(item.icon), entry);

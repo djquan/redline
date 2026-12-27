@@ -10,7 +10,7 @@ import { toCreature, type Build } from '../rules/character';
 import type { Creature } from '../rules/creature';
 import type { Rng } from '../rules/core';
 import { SCENES } from '../world/scenes';
-import type { Tale } from './world';
+import type { Tale, World } from './world';
 
 export const SLOTS = 2;
 export type Find = { id: string; stamp?: Stamp; source: 'Battle' | 'Thornwood chest' | 'Crypt chest'; scene?: string };
@@ -18,6 +18,13 @@ export interface Spoils { drops: string[]; stamps?: Stamps; chest?: string; scen
 
 export const carriesBadge = (t: Tale) => !t.flags.includes('motorman-badge') &&
   (t.flags.includes('badge') || t.flags.includes('badge-used'));
+
+/** Shared finds travel with the pack. A personal whistle stays with its owner. */
+export function whistleForMilo(w: World) {
+  if (w.has('returned-whistle')) return 'receipt';
+  if (w.tale.pack?.some(item => item.id === 'whistle') ||
+      [w.you.id, ...w.beside].some(id => w.tale.finds[id]?.includes('whistle'))) return 'whistle';
+}
 
 /** These descriptions only reveal what the party has learned so far. */
 export function storyItems(tale: Tale) {
@@ -62,7 +69,8 @@ export function storyItems(tale: Tale) {
   if (has('red-sneaker')) items.push({ icon: 'sneaker', name: 'Red sneaker', text: 'One left shoe, with a streak of yellow paint on the sole. Take it back to the woman in green at Farragut North.' });
   if (has('red-collar')) items.push({ icon: 'collar', name: 'Red collar', text: 'BISCUIT. “If lost, find Milo. Reward.” You found it on a bench at Farragut North.' });
   if (has('biscuit-print')) items.push({ icon: 'paw', name: 'Paw print', text: 'One paw in purple ink on a station receipt. Milo has signed as a witness.' });
-  if (has('biscuit-picture')) items.push({ icon: 'portrait', name: 'Milo’s drawing', text: 'You, on the back of a timetable. Biscuit comes up to your shoulder. She has all the medals.' });
+  if (has('biscuit-signed')) items.push({ icon: 'portrait', name: 'Milo and Biscuit’s drawing', text: 'Milo drew you both. Biscuit signed in purple. One short whistle for sit, two for shake.' });
+  else if (has('biscuit-picture')) items.push({ icon: 'portrait', name: 'Milo’s drawing', text: 'You, on the back of a timetable. Biscuit comes up to your shoulder. She has all the medals.' });
   if (has('phone')) items.push(has('marcus')
     ? { icon: 'phone', name: 'Denise’s phone', text: 'Marcus sent the message at 8:47. His sister Denise saved him a plate.' }
     : { icon: 'phone', name: 'Black glass from Thornwood', text: '8:47 · NO SERVICE. “Train’s being weird. Save me a plate.”' });

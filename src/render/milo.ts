@@ -1,6 +1,6 @@
 import type { Look } from '../rules/look';
 
-export type Keepsake = 'paw' | 'portrait';
+export type Keepsake = 'paw' | 'portrait' | 'signed';
 export type Sitter = { name: string; look: Look };
 type Ink = CanvasRenderingContext2D;
 
@@ -142,6 +142,14 @@ export function miloPaper(kind: Keepsake, hero: Sitter) {
   g.fillRect(0, 0, canvas.width, canvas.height);
   if (kind === 'paw') receipt(g);
   else drawing(g, hero);
+  if (kind === 'signed') {
+    g.save();
+    g.translate(648, 74);
+    g.rotate(0.24);
+    g.scale(0.49, 0.49);
+    paw(g);
+    g.restore();
+  }
   const fold = g.createLinearGradient(333, 0, 392, 0);
   fold.addColorStop(0, '#8e593000'); fold.addColorStop(0.45, '#8e59302e');
   fold.addColorStop(0.52, '#fff8e280'); fold.addColorStop(1, '#fff8e200');

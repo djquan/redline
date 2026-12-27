@@ -860,8 +860,8 @@ export class App {
     else if (item.startsWith('stamp-press:')) {
       const id = item.slice('stamp-press:'.length);
       this.stage.stampPress(id, visible, w.tale.pack?.find(f => f.id === id)?.stamp, animate);
-    } else if (item === 'milo-paw' || item === 'milo-portrait') {
-      this.stage.miloReward(item === 'milo-paw' ? 'paw' : 'portrait', visible, w.you, animate);
+    } else if (item === 'milo-paw' || item === 'milo-portrait' || item === 'milo-signed') {
+      this.stage.miloReward(item === 'milo-paw' ? 'paw' : item === 'milo-signed' ? 'signed' : 'portrait', visible, w.you, animate);
     } else if (item === 'thornwood-spoils' || item === 'fare-spoils') {
       const source = item === 'thornwood-spoils' ? 'Thornwood chest' : 'Crypt chest';
       const parcel = w.tale.pack?.find(f => f.source === source);

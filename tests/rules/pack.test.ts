@@ -4,7 +4,7 @@ import { FINDS } from '../../src/rules/boons';
 import { SeededRng } from '../../src/rules/core';
 import { PREMADES } from '../../src/rules/premades';
 import { World, newTale, buildOf } from '../../src/story/world';
-import { equip, gear, spoils, storyItems, supplies, validPack } from '../../src/story/pack';
+import { equip, gear, spoils, storyItems, supplies, validPack, whistleForMilo } from '../../src/story/pack';
 import { validEntry } from '../../src/game/saved';
 import { rider } from '../../src/game/run';
 
@@ -276,4 +276,23 @@ test('loot notices carry the actual roll, keeping the wrapped find hidden until 
   expect(w.recent).toEqual([...news.slice(1), ...parcel]);
   w.openChest();
   expect(w.notices()).toEqual([]);
+});
+
+test('the Station Master’s Whistle or its receipt lets Biscuit sign Milo’s drawing', () => {
+  const w = start();
+  expect(whistleForMilo(w)).toBeUndefined();
+  w.tale.pack = [{ id: 'whistle', source: 'Battle' }];
+  expect(whistleForMilo(w)).toBe('whistle');
+  w.tale.pack = [];
+  w.tale.finds.maren = ['whistle'];
+  w.join('maren');
+  expect(whistleForMilo(w)).toBe('whistle');
+  w.part('maren', 'gone');
+  expect(whistleForMilo(w)).toBeUndefined();
+  w.flag('returned-whistle');
+  expect(whistleForMilo(w)).toBe('receipt');
+  w.flag('biscuit-picture');
+  w.flag('biscuit-signed');
+  expect(storyItems(w.tale).filter(i => i.icon === 'portrait').map(i => i.name)).toEqual(['Milo and Biscuit’s drawing']);
+  expect(storyItems(w.tale).some(i => i.icon === 'paw')).toBe(false);
 });

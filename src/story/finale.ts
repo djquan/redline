@@ -5,7 +5,7 @@ import { LOU, postscript } from './radio';
 import type { Cast } from '../rules/monster';
 import { MOTORMAN as DRIVER } from '../game/run';
 import type { Chapter, Director, Speaker } from './director';
-import { carriesBadge } from './pack';
+import { carriesBadge, whistleForMilo } from './pack';
 import { RITA } from './yard';
 import { ARTHUR } from './window';
 import { HEAVY, canForward, hands, julesHelps, willing } from './doors';
@@ -34,8 +34,9 @@ const jules = { ...JULES, id: 'extra-jules', look: { ...JULES.look, features: [.
 
 function platform(w: World, boarded = 0) {
   const facing = { x: 6, y: 9 };
-  const signed = w.has('biscuit-print');
-  const milo = signed ? { ...MILO.look, features: ['inked-oilskin' as const] } : MILO.look;
+  const printed = w.has('biscuit-print');
+  const signed = printed || w.has('biscuit-signed');
+  const milo = printed ? { ...MILO.look, features: ['inked-oilskin' as const] } : MILO.look;
   const rewarded = signed || w.has('biscuit-picture');
   const boyAt = rewarded ? { x: 13, y: 8 } : { x: 11, y: 7 };
   const dogAt = { x: boyAt.x, y: boyAt.y + 1 };
@@ -147,29 +148,42 @@ async function biscuit(d: Director, w: World) {
   await d.say(null, 'The brass tag jingles in your pack. The dog tips her head sideways. You try it again. So does she.');
   await d.showObject('tag-jingle', false);
   await d.look({ x: 11.5, y: 8 }, 0.54);
-  const reward = await d.choose(MILO, 'That’s hers! I’m Milo. You saw the bit about the reward, right? I’ve got a pen and her paw will fit on the ink pad.', [
+  const clue = whistleForMilo(w);
+  const reward = await d.choose(MILO, 'That’s hers! I’m Milo. Would you take a paw print for the reward?', [
+    ...only(!!clue, { id: 'signed', text: 'Could she sign a drawing of us?', why: clue === 'receipt'
+      ? 'Show the receipt for the whistle' : 'Show the Station Master’s Whistle' }),
     { id: 'print', text: 'I’d love her autograph.' }, { id: 'picture', text: 'Could you draw us together instead?' },
   ]);
+  const signed = reward.id === 'signed';
+  if (signed) {
+    await d.say(MILO, clue === 'receipt'
+      ? 'That’s Granddad’s writing! I was there when he tried it out. She came so fast he fell over. I can do it with my fingers. Watch.'
+      : 'See that white curl? Granddad’s mustache. He’s lost six whistles. He says it’s the train stealing them. Can I borrow it?');
+  }
   w.unflag('red-collar');
   w.flag('biscuit-' + reward.id);
+  if (signed) w.flag('biscuit-picture');
   await d.crowd(platform(w));
-  w.did('You gave Biscuit her collar back. Milo paid the reward.');
-  const print = reward.id === 'print', paper = print ? 'milo-paw' : 'milo-portrait';
+  w.did(signed ? 'You found the station master’s grandson. Milo and Biscuit both signed your portrait.'
+    : 'You gave Biscuit her collar back. Milo paid the reward.');
+  const print = reward.id === 'print', paper = print ? 'milo-paw' : signed ? 'milo-signed' : 'milo-portrait';
   const bench = { x: 13.98, y: 9.06 };
   await d.look(bench, 0.36);
   await d.showObject('milo-kit', true);
   if (print) await d.showObject('bench-paw', true);
   await d.showObject(paper, true);
-  await d.say(null, print
-    ? 'Milo snaps the red collar shut. Biscuit signs a receipt, the bench and the front of Milo’s coat. You keep the receipt.'
+  await d.say(null, signed
+    ? 'Milo clips on her collar. One short whistle and she sits for the drawing. Two and she offers a paw. He holds out the ink pad like a gentleman asking for a dance.'
+    : print ? 'Milo snaps the red collar shut. Biscuit signs a receipt, the bench and the front of Milo’s coat. You keep the receipt.'
     : 'Milo fastens the collar and takes a long look at the two of you. In the drawing, Biscuit is the size of a pony. She’s wearing three medals.');
   await d.showObject(paper, false);
-  if (print) await d.showObject('give-paw', true);
+  if (print || signed) await d.showObject('give-paw', true);
   await d.look(bench, 0.36, { line: 1, at: bench, wide: 0.36 });
-  await d.say({ ...MILO, to: { name: 'Biscuit' } }, print
-    ? 'She does a whole lot of autographs. Mostly on the kitchen floor.'
+  await d.say({ ...MILO, to: { name: 'Biscuit' } }, signed
+    ? 'There. Both our names. No, you don’t need to do the other three.'
+    : print ? 'She does a whole lot of autographs. Mostly on the kitchen floor.'
     : 'One for coming when I call. The other two are for when she starts doing it again.');
-  if (print) await d.showObject('give-paw', false);
+  if (print || signed) await d.showObject('give-paw', false);
   await d.showObject('milo-kit', false);
   await d.look(bench, 0.6);
 }
@@ -714,6 +728,7 @@ async function epilogue(d: Director, w: World, end: End) {
   if (w.has('biscuit-print')) told.push('At Farragut North you can still see a purple paw on the bench. They’ve put a little brass plaque under it. BISCUIT, LOCAL ARTIST.');
   if (w.has('biscuit-picture')) told.push(w.has('platform-blood')
     ? 'Milo draws the people who stood between him and the train. He does it from memory. He gets the little cord on Denise’s radio exactly right.'
+    : w.has('biscuit-signed') ? 'Milo sets up a little table at Farragut North. Portraits, a dollar. Two dollars signed. At noon his business partner has to go for a walk.'
     : 'Milo draws everybody at the station. When he runs out of paper he finds a box of old maps. Every single one has a dog on it.');
   if (end === 'forward') {
     if (w.has('sent-on')) told.push('Nell’s father draws a horse for her class in Eckington. He gives it five legs. “See?” says Nell. “I told you it was him.”');

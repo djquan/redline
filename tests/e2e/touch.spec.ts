@@ -9294,6 +9294,53 @@ for (const [width, height, reward] of [[412, 570, 'print'], [933, 610, 'picture'
   });
 }
 
+for (const [source, width, height] of [['whistle', 344, 545], ['receipt', 751, 390]] as const) {
+  test(`Milo recognizes the ${source} and Biscuit signs the portrait at ${width}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await openStory(page, 'last-train', tale(['maren'], w => {
+      w.flag('red-collar');
+      if (source === 'receipt') w.flag('returned-whistle');
+      else w.tale.pack = [{ id: 'whistle', source: 'Battle', stamp: 'hush' }];
+    }), 7, { largeText: true, reduceMotion: true });
+    for (let i = 0; i < 3; i++) await page.locator('.dialogue .next').tap();
+    const special = page.locator('[data-choice=signed]');
+    await expect(special).toContainText(source === 'receipt' ? 'receipt' : 'Whistle');
+    await special.tap();
+    await expect(page.locator('.dialogue')).toContainText('Granddad');
+    await page.locator('.dialogue .next').tap();
+    await expect.poll(() => miloPaperVisible(page, 'milo-signed')).toBe(true);
+    const before = await saved(page);
+    expect(before.trail.entries).toContainEqual({ k: 'choose', id: 'signed' });
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+    await expect.poll(() => miloPaperVisible(page, 'milo-signed')).toBe(true);
+    expect((await saved(page)).trail.entries).toEqual(before.trail.entries);
+    await page.locator('.open-pack').tap();
+    const gift = page.locator('.story-items [data-icon=portrait]');
+    await expect(gift).toContainText('Milo and Biscuit’s drawing');
+    await expect(page.locator('.story-items')).not.toContainText('Red collar');
+    if (source === 'whistle') await expect(page.locator('[data-find=whistle] canvas[data-stamp=hush]')).toHaveCount(1);
+    expect(await gift.locator('canvas').evaluate(canvas => {
+      const held = window.redline.stage.world.getObjectByName('milo-signed') as import('three').Mesh<import('three').PlaneGeometry, import('three').MeshBasicMaterial>;
+      const art = held.material.map!.image as HTMLCanvasElement;
+      const pixels = art.getContext('2d')!.getImageData(590, 0, 130, 145).data;
+      let purple = 0;
+      for (let i = 0; i < pixels.length; i += 4) if (pixels[i + 1]! < 65 && pixels[i + 2]! > 100) purple++;
+      return canvas instanceof HTMLCanvasElement && purple > 1400 && art.toDataURL() === canvas.toDataURL();
+    })).toBe(true);
+    await page.locator('.pack [data-back]').tap();
+    await page.locator('.dialogue .next').tap();
+    await expect(page.locator('.speaker-name')).toHaveText('Milo');
+    await expect.poll(() => page.evaluate(() => {
+      const { stage } = window.redline;
+      return stage.units.get('extra-biscuit')!.actor.root.getObjectByName('animal-leg')!.rotation.x < -1.4 &&
+        !stage.world.getObjectByName('bench-paw') && !stage.world.getObjectByName('milo-signed');
+    })).toBe(true);
+    await page.locator('.dialogue .next').tap();
+    await expect(page.locator('.speaker-name')).toHaveText('Denise Okafor');
+  });
+}
+
 test('Biscuit answers the tag twice and holds the second tilt with reduced motion', async ({ page }) => {
   await page.setViewportSize({ width: 751, height: 390 });
   await page.emulateMedia({ reducedMotion: 'no-preference' });
