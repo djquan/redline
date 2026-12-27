@@ -45,9 +45,10 @@ function strikePath(point: THREE.Object3D, body: THREE.Group, clip: THREE.Animat
 
 /** Align a natural weapon with the defender without drawing a blade trail.
  * A miss passes just outside the shoulder. The combat square never moves. */
-export function driveInto(point: THREE.Object3D, body: THREE.Group, clip: THREE.AnimationClip, hit: number, toward: THREE.Vector3, miss: boolean): Lunge {
+export function driveInto(point: THREE.Object3D, body: THREE.Group, clip: THREE.AnimationClip, hit: number, toward: THREE.Vector3, miss: boolean,
+  offset: readonly [number, number, number] = [0, 0, 0]): Lunge {
   const path = strikePath(point, body, clip, hit, clip.duration);
-  const tip = new THREE.Vector3().setFromMatrixPosition(path[0]!).multiply(body.scale);
+  const tip = new THREE.Vector3(...offset).applyMatrix4(path[0]!).multiply(body.scale);
   const angle = Math.atan2(toward.x, toward.z);
   const stride = new THREE.Vector3((miss ? -1.15 : 0) - tip.x, 0, toward.length() - tip.z - 0.29);
   stride.applyAxisAngle(new THREE.Vector3(0, 1, 0), angle);

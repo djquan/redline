@@ -36,3 +36,12 @@ export function arm(pose: Pose, side: 'l' | 'r', yaw: number, grip: Point, pole:
 export function stance(yaw: number): Pose {
   return { hips: turn(0, yaw * 0.28, 0), spine: turn(0, yaw * 0.72, 0), head: turn(0.085, -yaw - 0.07, -0.08) };
 }
+
+/** A full-body action shares its timing across every joint and the step. */
+export function stepClip(name: string, times: number[], frames: Pose[], hips: number[]) {
+  const tracks: THREE.KeyframeTrack[] = Object.keys(frames[0]!).map(joint => new THREE.QuaternionKeyframeTrack(
+    joint + '.quaternion', times, frames.flatMap(pose => pose[joint]!.toArray()),
+  ));
+  tracks.push(new THREE.VectorKeyframeTrack('hips.position', times, hips.flatMap(y => [0, y, 0])));
+  return new THREE.AnimationClip(name, times.at(-1)!, tracks);
+}

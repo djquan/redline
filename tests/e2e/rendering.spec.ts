@@ -1403,6 +1403,102 @@ test('the draw hand pulls the string and the same arrow leaves the bow, even at 
   }
 });
 
+test('the shambler, commuter and stalker keep their silhouettes on the move and after a fall', async ({ page }) => {
+  const { SCENES } = await import('../../src/world/scenes');
+  const { spawnMonster } = await import('../../src/rules/monster');
+  await open(page, 7);
+  const cast = await page.evaluate(async ({ scene, foes }) => {
+    const { stage } = window.redline;
+    await stage.load(scene, 'night');
+    const cast = [];
+    for (const foe of foes) {
+      const { actor } = (await stage.addUnit({ ...foe, pos: { x: 8, y: 7 } }))!;
+      const origin = actor.root.position;
+      actor.face(origin.x, origin.z + 1, true);
+      const position = (joint: string) => actor.root.getObjectByName(joint)!.getWorldPosition(origin.clone()).sub(origin);
+      const reach = () => position('handslotl').z;
+      const mounting = (name: string) => actor.root.getObjectByName(name)?.parent?.name;
+      actor.tick(0.35);
+      const idle = reach();
+      actor.walk(); actor.tick(0.25);
+      const moving = reach();
+      actor.step(); actor.tick(0.14);
+      const stepping = reach();
+      actor.rest(); actor.lie(true); actor.tick(0.4);
+      const low = position('head').y;
+      actor.lie(false); actor.tick(0.4);
+      cast.push({ idle, moving, stepping, low, up: position('head').y, back: reach(), shroud: mounting('burial-cloth'),
+        coin: mounting('ferry-coin'), phones: mounting('rush-hour-headphones'), claws: mounting('talons'), fangs: mounting('stalker-fangs') });
+      stage.removeUnit(foe.id);
+    }
+    return cast;
+  }, { scene: SCENES.metro!, foes: ['zombie-shambler', 'plague-zombie', 'ghoul-stalker'].map((id, i) => spawnMonster(id, i)) });
+  expect(cast[0]).toMatchObject({ shroud: 'chest', coin: 'head' });
+  expect(cast[1]).toMatchObject({ phones: 'head' });
+  expect(cast[2]).toMatchObject({ claws: 'handslotl', fangs: 'head' });
+  for (const pose of cast) {
+    expect(pose.up).toBeGreaterThan(pose.low + 0.45);
+    expect(Math.min(pose.idle, pose.moving, pose.stepping, pose.back)).toBeGreaterThan(0.34);
+  }
+});
+
+test('Jaws, Claw and Fist land with the right body part while the sword stays back', async ({ page }) => {
+  const { SCENES } = await import('../../src/world/scenes');
+  const { spawnMonster } = await import('../../src/rules/monster');
+  const foes = ['plague-zombie', 'zombie-shambler', 'ghoul-stalker', 'skeletal-champion', 'wight', 'ruffian-foe', 'goblin-pyro']
+    .map((id, i) => spawnMonster(id, i));
+  await open(page, 7, { pace: 2 });
+  for (const still of [false, true]) {
+    await page.emulateMedia({ reducedMotion: still ? 'reduce' : 'no-preference' });
+    const contacts = await page.evaluate(async ({ scene, foes, still }) => {
+      const { stage, heroes } = window.redline;
+      await stage.load(scene, 'night');
+      const mark = (await stage.addUnit({ ...heroes.find(c => c.id === 'maren')!, pos: { x: 9, y: 6 } }))!.actor.root.position;
+      const contacts = [];
+      for (const foe of foes) {
+        const { actor } = (await stage.addUnit({ ...foe, pos: { x: 8, y: 7 } }))!;
+        const origin = actor.root.position.clone(), body = actor.root.getObjectByName('actor-body')!;
+        const armed = !!foe.attacks[0]!.model;
+        for (const attack of foe.attacks.filter(a => a.traits.includes('unarmed'))) {
+          const bite = attack.name === 'Jaws';
+          const point = bite ? body.getObjectByName('head')! : actor.grip(armed || attack.name === 'Claw' ? 'off' : 'main')!;
+          const at = () => point.localToWorld(bite ? origin.clone().set(0, 0.22, 0.51) : origin.clone().set(0, 0.14, 0));
+          const cues: string[] = [];
+          await stage.strike(foe.id, 'maren', attack, 2, cue => cues.push(cue));
+          const contact = at(), height = contact.y, gap = contact.setY(0).distanceTo(mark);
+          const travel = body.position.length(), trail = stage.effects.root.children.some(o => o.name.endsWith('-trail'));
+          const weaponGap = armed ? actor.grip('main')!.localToWorld(origin.clone().set(0, 1, 0)).setY(0).distanceTo(mark) : null;
+          await stage.wait(0.84);
+          const returned = !body.position.length() && actor.root.position.equals(origin);
+          let miss = null;
+          if (!still && foe === foes[0]) {
+            await stage.strike(foe.id, 'maren', attack, 1, () => {});
+            miss = at().setY(0).distanceTo(mark);
+            await stage.wait(0.84);
+          }
+          contacts.push({ name: foe.name + ' ' + attack.name, bite, cues, gap, height, travel, trail, weaponGap, returned, miss });
+        }
+        stage.removeUnit(foe.id);
+      }
+      return contacts;
+    }, { scene: SCENES.metro!, foes, still });
+    expect(contacts).toHaveLength(10);
+    for (const hit of contacts) {
+      expect(hit.cues, hit.name).toEqual([hit.bite ? 'bite' : 'swing']);
+      expect(hit.trail, hit.name).toBe(false);
+      expect(hit.returned, hit.name).toBe(true);
+      if (still) expect(hit.travel, hit.name).toBe(0);
+      else {
+        expect(hit.gap, hit.name).toBeLessThan(0.56);
+        expect(hit.height, hit.name).toBeGreaterThan(0.59);
+        expect(hit.height, hit.name).toBeLessThan(1.65);
+        if (hit.weaponGap !== null) expect(hit.weaponGap, hit.name).toBeGreaterThan(1.2);
+        if (hit.miss !== null) expect(hit.miss, hit.name).toBeGreaterThan(1);
+      }
+    }
+  }
+});
+
 test('the Skeletal Giant lowers its horns and the Zombie Brute reaches with its fist', async ({ page }) => {
   const { SCENES } = await import('../../src/world/scenes');
   const { spawnMonster } = await import('../../src/rules/monster');

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { arm, type Pose, stance, turn } from './arms';
+import { arm, type Pose, stance, stepClip, turn } from './arms';
 import { swatch } from './wardrobe';
 
 const brass = '#d69c54', copper = '#8f502c', black = '#242132', iron = '#48465a', edge = '#908599';
@@ -125,12 +125,7 @@ function charge(horns: boolean) {
     drive(horns, 0.28, 0, 0), drive(horns, 1, 0, 0.24), drive(horns, 0.43, 0.48, 0.89),
     drive(horns, 0, 1, 1), drive(horns, 0, 0.91, 0.89), drive(horns, 0.07, 0.1, 0.27), drive(horns, 0, 0, 0),
   ];
-  const tracks: THREE.KeyframeTrack[] = Object.keys(frames[0]!).map(joint => new THREE.QuaternionKeyframeTrack(
-    joint + '.quaternion', times, frames.flatMap(pose => pose[joint]!.toArray()),
-  ));
-  tracks.push(new THREE.VectorKeyframeTrack('hips.position', times,
-    [0.406, 0.338, 0.392, 0.327, 0.326, 0.379, 0.406].flatMap(y => [0, y, 0])));
-  return new THREE.AnimationClip(horns ? 'Gore' : 'Haymaker', 0.83, tracks);
+  return stepClip(horns ? 'Gore' : 'Haymaker', times, frames, [0.406, 0.338, 0.392, 0.327, 0.326, 0.379, 0.406]);
 }
 
 export const gore = charge(true), haymaker = charge(false);

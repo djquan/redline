@@ -10,7 +10,7 @@ import { positions } from '../../src/game/formation';
 import { SCENES } from '../../src/world/scenes';
 import { DRILLS, drillPlan } from '../../src/game/drills';
 import { board, clear, departures, entry, give, lineup, rider, stops } from '../../src/game/run';
-import { Timeline } from '../../src/game/timeline';
+import { type FightPlan, Timeline } from '../../src/game/timeline';
 import { SeededRng } from '../../src/rules/core';
 import { PREMADES, randomBuild, outfit, restyle, settle } from '../../src/rules/premades';
 import type { Page } from '@playwright/test';
@@ -490,13 +490,13 @@ test('the Sandbox portraits keep ears, wings, horns and tall hats inside the fra
   expect(await cropped('.benched .face')).toEqual([]);
 });
 
-async function resumeGiants(page: Page) {
+async function resumeMelee(page: Page, seed: number, foes: FightPlan['foes']) {
   await page.setViewportSize({ width: 344, height: 570 });
-  await open(page, 1, { pace: 1, lessons: false, reduceMotion: true, largeText: true });
+  await open(page, seed, { pace: 1, lessons: false, reduceMotion: true, largeText: true });
   const fight = new Timeline({
-    scene: 'metro', time: 'night', seed: 1, challenge: 'easy',
+    scene: 'metro', time: 'night', seed, challenge: 'easy',
     party: [{ build: PREMADES.find(p => p.id === 'maren')!, at: { x: 9, y: 6 } }],
-    foes: [{ id: 'skeletal-giant', at: { x: 9, y: 4 } }, { id: 'zombie-brute', at: { x: 6, y: 6 } }],
+    foes,
   }).save();
   await page.evaluate(fight => {
     const key = 'redline.save.v1';
@@ -506,6 +506,39 @@ async function resumeGiants(page: Page) {
   await page.getByRole('button', { name: /Back to the fight/ }).tap();
   await page.locator('.end:visible').waitFor();
 }
+
+const resumeGiants = (page: Page) => resumeMelee(page, 1, [
+  { id: 'skeletal-giant', at: { x: 9, y: 4 } }, { id: 'zombie-brute', at: { x: 6, y: 6 } },
+]);
+
+test('in a close melee the health bars leave the next face clear on a folded phone', async ({ page }) => {
+  await resumeMelee(page, 2, [
+    { id: 'plague-zombie', at: { x: 9, y: 5 } }, { id: 'ghoul-stalker', at: { x: 8, y: 6 } },
+    { id: 'zombie-shambler', at: { x: 10, y: 5 } },
+  ]);
+  for (const [width, height] of [[344, 570], [751, 390], [704, 850], [320, 480]] as const) {
+    await page.setViewportSize({ width, height });
+    await settled(page);
+    const view = await page.evaluate(() => {
+      const { stage } = window.redline;
+      const units = [...stage.units.values()];
+      const heads = units.map(({ actor }) => stage.project(actor.root.getObjectByName('head')!.getWorldPosition(actor.root.position.clone())));
+      const bars = units.map(({ plate }) => plate.getBoundingClientRect());
+      const blocked = heads.filter(({ x, y }) => bars.some(b => x > b.left - 5 && x < b.right + 5 && y > b.top - 5 && y < b.bottom + 5));
+      const visible = bars.every(b => document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)?.tagName === 'CANVAS');
+      return { count: heads.length, visible, blocked, widths: bars.map(b => b.width), rider: heads[units.indexOf(stage.units.get('foe-0')!)]! };
+    });
+    expect.soft(view.count).toBe(4);
+    expect.soft(view.visible, String(width)).toBe(true);
+    expect.soft(view.blocked, String(width)).toEqual([]);
+    expect.soft(Math.min(...view.widths)).toBeGreaterThanOrEqual(16);
+    if (width === 344) {
+      await page.touchscreen.tap(view.rider.x, view.rider.y);
+      await expect(page.locator('.tip')).toContainText('Rush-Hour Dead');
+      await page.keyboard.press('Escape');
+    }
+  }
+});
 
 test('nearby giants clear the initiative log and their own health bars after a fold', async ({ page }) => {
   await resumeGiants(page);

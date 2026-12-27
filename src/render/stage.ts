@@ -1155,11 +1155,11 @@ export class Stage {
     actor.face(to.x, to.z);
     this.units.get(target)?.actor.face(from.x, from.z);
     const shot = attack.range ? await readyShot(actor, attack, from.distanceTo(to)) : undefined;
-    const { hit, trail } = actor.swing(attack, to, degree, this.reduced, shot?.draw);
+    const { hit, trail, biting } = actor.swing(attack, to, degree, this.reduced, shot?.draw);
     if (!this.reduced) this.units.get(target)?.actor.brace(hit + (shot?.life ?? 0), degree < 2);
     if (!attack.range) {
       const body = actor.look.body;
-      sound(body === 'wolf' || body === 'rat' ? 'bite' : body === 'imp' ? 'sting' : body === 'ooze' ? 'surge' : 'swing');
+      sound(biting || body === 'wolf' || body === 'rat' ? 'bite' : body === 'imp' ? 'sting' : body === 'ooze' ? 'surge' : 'swing');
     } else if (shot?.draw) sound('draw');
     if (trail) this.effects.track(trail.blade, trail.life, trail.trace);
     await this.wait(hit);
@@ -1485,14 +1485,15 @@ export class Stage {
   /** Pixels at each edge that panels cover. The camera centers on what is left. */
   setInsets(i: Insets) {
     // The phone reserves space for a possible preview. Give some of it back
-    // when a giant just upstage of the hero would disappear behind the log.
+    // when someone just upstage of the hero would disappear behind the log.
     // Use the resting scale so pinching and panning never fight this adjustment.
     if (i.covered !== undefined && i.bottom > i.covered) {
       const h = this.host.clientHeight, scale = h / (2 * this.restZoom());
       let bottom = i.bottom;
       for (const { actor, ring } of this.units.values()) {
-        if (!actor.large || !ring.visible) continue;
-        const above = (actor.labelHeight * Math.cos(PITCH) + 2 * UNIT * Math.sin(PITCH)) * scale;
+        if (!ring.visible) continue;
+        const upstage = actor.large ? 2 * UNIT : Math.SQRT1_2 * UNIT;
+        const above = (actor.labelHeight * Math.cos(PITCH) + upstage * Math.sin(PITCH)) * scale;
         bottom = Math.min(bottom, h - i.top - 2 * above);
       }
       i = { ...i, bottom: Math.max(i.covered, bottom) };
@@ -1519,6 +1520,9 @@ export class Stage {
   }
   private frameCamera() {
     const w = Math.max(1, this.host.clientWidth), h = Math.max(1, this.host.clientHeight), unit = (2 * this.zoom) / h;
+    // At phone scale a fixed 48px bar can cross two neighboring faces.
+    const column = UNIT * Math.SQRT1_2 / unit;
+    this.overlay.style.setProperty('--plate-width', Math.max(16, Math.min(48, Math.floor(column) - 2)) + 'px');
     const dx = this.shift.x * unit, dy = this.shift.y * unit;
     Object.assign(this.camera, { left: (-this.zoom * w) / h - dx, right: (this.zoom * w) / h - dx, top: this.zoom + dy, bottom: -this.zoom + dy });
     this.camera.updateProjectionMatrix();

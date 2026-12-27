@@ -4,7 +4,9 @@ import { discharge, loadBolt, loose, RELEASE_AT } from './archery';
 import { brace, leftThrow, maneuvers, shieldDrive, toast } from './footwork';
 import type { Degree } from '../rules/core';
 import { type Lunge, driveInto, stepInto, weaponStroke } from './melee';
-import { DRIVE_HIT, gore, haymaker, shackles, warCrown } from './giants';
+import { shackles, warCrown } from './giants';
+import { burialCloth, lurk, stalker } from './undead';
+import { naturalStrike } from './unarmed';
 import type { Stamps } from '../rules/stamps';
 import { lastingMoves, type LastingMove, pin } from './signatures';
 import type { Attack, Creature, Effect } from '../rules/creature';
@@ -135,6 +137,8 @@ export class Actor {
       else if (f === 'winter-wraps') winterWraps(bones);
       else if (f === 'red-scarf') chest?.add(redScarf());
       else if (f === 'station-coat') stationCoat(bones, look);
+      else if (f === 'shroud') burialCloth(bones);
+      else if (f === 'stalker') stalker(bones);
       else if (f === 'rush-hour') {
         const { headphones, bag } = commuterKit(look.accent);
         head?.add(headphones);
@@ -267,7 +271,11 @@ export class Actor {
 
   /** Starts a clip and returns its length in seconds. One-shot clips fall back to idle when they finish. */
   private start(name: string | THREE.AnimationClip, once: boolean, fade = 0.15, speed = 1): number {
-    const clip = typeof name === 'string' ? this.clips?.get(name) : name;
+    let clip = typeof name === 'string' ? this.clips?.get(name) : name;
+    if (clip && (name === 'Idle' || name === 'Running_A' || name === 'Walking_A')) {
+      const gait = this.look.features.find(f => f === 'shroud' || f === 'stalker' || f === 'rush-hour');
+      if (gait) clip = lurk(clip, gait);
+    }
     this.restAt = once ? this.time + (clip ? clip.duration / speed : 0.45) : Infinity;
     if (!clip || !this.mixer) return 0.45;
     const action = this.mixer.clipAction(clip);
@@ -644,15 +652,15 @@ export class Actor {
       }
       return { ...POUNCE };
     }
-    if (!a.model && !a.range && this.large && (this.look.features.includes('war-crown') || this.look.features.includes('shackles'))) {
-      const horns = this.look.features.includes('war-crown');
-      const clip = horns ? gore : haymaker;
+    const motion = naturalStrike(a, this.look, this.large, !!this.held.main);
+    if (motion) {
+      const { clip, hit, joint, offset, biting } = motion;
       const end = this.start(clip, true, 0.12);
       if (!reduced && !this.low && !this.fallen) {
-        const point = this.spin.getObjectByName(horns ? 'horn-tip' : 'knuckle')!;
-        this.lunge = driveInto(point, this.spin, clip, DRIVE_HIT, target.clone().sub(this.root.position).setY(0), degree < 2);
+        const point = this.spin.getObjectByName(joint);
+        if (point) this.lunge = driveInto(point, this.spin, clip, hit, target.clone().sub(this.root.position).setY(0), degree < 2, offset);
       }
-      return { hit: DRIVE_HIT, end };
+      return { hit, end, biting };
     }
     if (draw || a.model === 'crossbow') {
       this.aiming = { draw };

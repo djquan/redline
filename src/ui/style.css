@@ -41,7 +41,7 @@ kbd { font: 700 11px/1 var(--sign); color: var(--muted); margin-left: 8px; }
 
 /* Labels pinned over the stage */
 .stage-overlay { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
-.plate { position: absolute; left: -24px; top: 0; width: 48px; height: 6px; background: #000b; border: 1px solid #000; }
+.plate { position: absolute; left: calc(var(--plate-width) / -2); top: 0; width: var(--plate-width); height: clamp(4px, calc(var(--plate-width) / 7), 6px); background: #000b; border: 1px solid #000; }
 .target-name { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); white-space: nowrap; padding: 2px 6px; border: 1px solid #b99142; border-radius: 4px; background: #191710f0; color: var(--gold); font: 700 12px/1.15 var(--sign); }
 .plate i { display: block; height: 100%; background: var(--good); }
 .plate.foe i { background: var(--red-lit); }
