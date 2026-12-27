@@ -3,7 +3,7 @@ import type { Actor } from './actor';
 
 /** A shot borrows the actual cast for one speech, including its return from a save. */
 export interface Performance {
-  nameSide?: 'left' | 'right';
+  nameSide?: 'left' | 'right' | 'above';
   framing(width: number, height: number): number;
   tick(dt: number, still: boolean): void;
   page?(line: number): void;

@@ -6,6 +6,7 @@ import { CALLED_STOPS, markRegister } from './crypt';
 import { cyl, mat } from './solids';
 import { e, frame, turn, type Performance, type Performer } from './performance';
 import { teaWithBrannoch, teaOnTheLog } from './tea';
+import { goodbye, stillUp, underGate } from './bridge-acting';
 import { atTheFire, shieldWork } from './camp-acting';
 import { kettleShot } from './kettle-acting';
 import { thornwoodShot } from './thornwood-acting';
@@ -195,6 +196,16 @@ function first(at: THREE.Vector3, tomas: Actor, page: THREE.Mesh): Performance {
 export function performanceFor(shot: ActingShot, at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, hero: string, set: THREE.Object3D): Performance | undefined {
   const player = cast.get(hero), elf = cast.get('ilyrene')?.actor, dean = cast.get('foe-0')?.actor;
   switch (shot) {
+    case 'still-up': {
+      const captain = cast.get('extra-0')?.actor;
+      return captain && stillUp(at, cast, captain);
+    }
+    case 'aldis': case 'under-gate': {
+      const boy = cast.get('extra-1')?.actor;
+      return player && boy && underGate(shot === 'under-gate', at, cast, player.actor, boy, set);
+    }
+    case 'find-wren': case 'hess': case 'bran': case 'take-stock': case 'last-touch':
+    case 'shout': case 'the-order': case 'shout-lass': case 'drop-it': return goodbye(shot, at, cast, set);
     case 'sit-close': case 'three-cups': {
       const smith = cast.get('brannoch');
       return player && smith && teaOnTheLog(shot === 'three-cups', at, smith.actor, player, set);

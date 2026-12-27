@@ -84,14 +84,15 @@ const BRIDGE: Stop = {
     await skirmish(d, w, RAIDERS, { kind: 'hold', rounds: 4 });
     const boy: Required<Speaker> = { name: ALDIS.name, look: { ...ALDIS.look, body: 'Rogue', cloth: '#ebe4d3', scale: 0.8 } };
     await d.crowd([captain, stand(boy, 5, 6, { x: 10, y: 6 })]);
-    await d.look({ x: 5, y: 6 }, 0.62);
+    await d.look({ x: 5, y: 6 }, 0.62, { acting: 'aldis' });
     await d.say(null, 'You hold it for about as long as it takes to say so. A boy in a wedding shirt has got as far as the gate and stopped there, looking back for somebody. He’s about thirteen. You put a hand in the middle of his back.');
-    await d.say(boy, 'My brother’s still. Hey. Aren’t you coming?');
+    await d.say({ ...boy, acting: 'aldis' }, 'My brother’s still. Hey. Aren’t you coming?');
+    await d.look({ x: 3, y: 6 }, 0.75, { acting: 'under-gate' });
     await d.say(null, 'You push. He goes under the teeth with about a second to spare.');
     w.flag('aldis');
     await d.crowd([captain, { ...stand(WIFE, 9, 6, { x: 5, y: 6 }), id: 'hessa' },
       { id: 'wren', look: { ...WIFE.look, features: [], cloth: '#416c90', scale: 0.57 }, at: { x: 9, y: 5 }, facing: { x: 9, y: 6 } }]);
-    await d.look({ x: 9, y: 6 }, 0.62);
+    await d.look({ x: 9, y: 6 }, 0.62, { acting: 'find-wren' });
     await goodbye(d, w, maren, bran, knew);
     w.did('You were on the bridge the night it shut.');
   },
@@ -116,37 +117,45 @@ async function heard(d: Director, w: World, told: boolean) {
 
 /** Four seconds with Hessa, while she's warm. It's Maren who gives the order, if Maren is here to give it. */
 async function goodbye(d: Director, w: World, maren: boolean, bran: boolean, knew: boolean) {
+  const hessa = { ...WIFE, acting: 'bran' as const };
+  const smith = { ...as('brannoch'), acting: 'hess' as const };
   await d.say(null, 'A flash of red wool, going the wrong way. A little girl has stopped in the middle of the bridge. Hessa goes back for her.');
   if (maren) await d.walk('maren', [{ x: 8, y: bran ? 7 : 6 }]);
   if (bran) {
     await d.walk('brannoch', [{ x: 8, y: 6 }]);
-    await d.say({ ...as('brannoch'), to: WIFE }, 'Hess.');
-    await d.say({ ...WIFE, to: as('brannoch') }, 'Bran? What are you doing out here with no coat on? You’ve gone gray. When did you go gray?');
-    await d.say({ ...as('brannoch'), to: WIFE }, 'It was a long day.');
+    await d.say({ ...smith, to: WIFE }, 'Hess.');
+    await d.say({ ...hessa, to: smith }, 'Bran? What are you doing out here with no coat on? You’ve gone gray. When did you go gray?');
+    await d.say({ ...smith, to: WIFE }, 'It was a long day.');
+    await d.look({ x: 9, y: 6 }, 0.6, { acting: 'take-stock' });
     await d.say(null, 'She looks at the gate, and the torches, and him. You can see that she was always the quick one.');
     const love = w.bond('brannoch').heart === 'together';
-    const c = await d.choose(WIFE, 'Oh. It’s that, is it. Well, you, then, whoever you are. Quick. Is he eating?', [
+    const c = await d.choose(hessa, 'Oh. It’s that, is it. Well, you, then, whoever you are. Quick. Is he eating?', [
       { id: 'cups', text: 'He still lays out two cups.' }, { id: 'town', text: 'He feeds half the town, and forgets himself.' }, ...only(love, { id: 'love', text: 'I make sure of it.', why: 'You and Brannoch', tone: 'flirt' as const }),
     ]);
-    await d.say(WIFE, c.id === 'cups' ? 'Then drink the other one, you daft man, it’ll be stone cold.' : c.id === 'town' ? 'That’s him. That’s him all over. Somebody sit on him.' : 'Do you. Good. I was afraid he’d pick somebody quiet.');
+    await d.say(hessa, c.id === 'cups' ? 'Then drink the other one, you daft man, it’ll be stone cold.' : c.id === 'town' ? 'That’s him. That’s him all over. Somebody sit on him.' : 'Do you. Good. I was afraid he’d pick somebody quiet.');
+    await d.look({ x: 9, y: 6 }, 0.6, { acting: 'last-touch' });
     await d.say(null, 'The girl has hold of her scarf. Hessa puts a hand flat against Brannoch’s cheek. Afterwards, when he tells you about it, he keeps coming back to how warm it was.');
     if (c.id === 'cups') w.flag('hessa-cups');
     w.flag('hessa-met'); w.regard('brannoch', 3);
   } else {
-    await d.say(WIFE, 'You’re her. You’re the one on the gate.');
-    await d.say(as('maren'), 'Not yet. Yes.');
-    await d.say(WIFE, 'You’ve an awful face on you. Is it bad, after?');
-    await d.say(as('maren'), 'Yes.');
+    await d.say(hessa, 'You’re her. You’re the one on the gate.');
+    await d.say({ ...as('maren'), acting: 'shout' }, 'Not yet. Yes.');
+    await d.say(hessa, 'You’ve an awful face on you. Is it bad, after?');
+    await d.say({ ...as('maren'), acting: 'shout' }, 'Yes.');
   }
-  if (!maren) { await d.say(WIFE, 'Don’t you go hating that girl on the gate, Bran. Look behind me, and count.'); w.flag('bridge-forgiven'); await shutGate(d); await d.say(null, 'DROP IT, somebody shouts. She sounds very young. It takes four seconds.'); return; }
-  if (bran) await d.say(null, 'Behind you, the captain has thought of a reason. Her hand is still up. The torches are at the third lantern.');
-  await d.say(WIFE, 'Then don’t hang about, love. Shout.');
+  if (!maren) { await d.say(hessa, 'Don’t you go hating that girl on the gate, Bran. Look behind me, and count.'); w.flag('bridge-forgiven'); await shutGate(d); await d.say(null, 'DROP IT, somebody shouts. She sounds very young. It takes four seconds.'); return; }
   if (bran) {
+    await d.look({ x: 3.43, y: 6 }, 0.53, { acting: 'still-up' });
+    await d.say(null, 'Behind you, the captain has thought of a reason. Her hand is still up. The torches are at the third lantern.');
+  }
+  await d.say({ ...hessa, acting: 'shout' }, 'Then don’t hang about, love. Shout.');
+  if (bran) {
+    await d.look({ x: 8, y: 6 }, 0.6, { acting: 'the-order' });
     await d.say(null, knew ? 'Maren looks at Brannoch.' : 'Maren looks at Brannoch, and he looks at her, and that’s all the telling there is.');
-    await d.say(as('brannoch'), 'Shout, lass.');
+    await d.say({ ...smith, acting: 'shout-lass' }, 'Shout, lass.');
     w.flag('bridge-told'); w.flag('bridge-forgiven');
   }
-  await d.say(as('maren'), 'DROP IT!');
+  await d.say({ ...as('maren'), acting: 'drop-it' }, 'DROP IT!');
   await shutGate(d);
   await d.say(null, 'The captain hears it, and her hand comes down. She’ll think for five years that it was her own voice.', 'It takes four seconds. The doors close on the last one.');
   w.flag('bridge'); w.flag('hessa-forgave'); w.regard('maren', 3);

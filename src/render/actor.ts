@@ -305,9 +305,19 @@ export class Actor {
     this.current?.stop();
     this.current = this.mixer.clipAction(clip).play();
   }
+  /** The wide mage brim normally hides the eyes when the camera looks down. */
+  private tipBrim() {
+    const hat = this.spin.getObjectByName('Mage_Hat');
+    if (!hat?.visible) return;
+    const position = hat.position.clone(), pitch = hat.rotation.x;
+    hat.position.set(0, 0.68, -0.14);
+    hat.rotation.x = -0.86;
+    return () => { hat.position.copy(position); hat.rotation.x = pitch; };
+  }
+
   /** A cutaway can borrow an idle actor without moving their game piece. */
-  takeMark(x: number, z: number, angle: number, joints: Record<string, THREE.Euler>, base: 'Idle' | 'Sit_Chair_Idle' = 'Idle') {
-    const origin = this.root.position.clone(), heading = this.heading;
+  takeMark(x: number, z: number, angle: number, joints: Record<string, THREE.Euler>, base: 'Idle' | 'Sit_Chair_Idle' | 'Running_A' = 'Idle') {
+    const origin = this.root.position.clone(), heading = this.heading, brim = this.tipBrim();
     this.root.position.set(x, 0, z);
     this.heading = this.spin.rotation.y = angle;
     this.pose(base, joints);
@@ -318,6 +328,7 @@ export class Actor {
         this.mixer?.uncacheAction(mark.getClip());
         this.current = undefined;
       }
+      brim?.();
       this.root.position.copy(origin);
       this.heading = this.spin.rotation.y = heading;
       if (this.seated) this.start('Sit_Chair_Idle', false, 0);
@@ -337,14 +348,7 @@ export class Actor {
 
   gesture(action: NonNullable<Bystander['gesture']> | 'bow' | 'reach' | 'surrender' | 'write' | 'pulse' | 'pockets') {
     if (action === 'fallen') return this.fall(true);
-    if (action === 'buckle' || action === 'pocket') {
-      // Tip back the brim so the bowed face and hands both stay in view.
-      const hat = this.spin.getObjectByName('Mage_Hat');
-      if (hat?.visible) {
-        hat.position.set(0, 0.68, -0.14);
-        hat.rotation.x = -0.86;
-      }
-    }
+    if (action === 'buckle' || action === 'pocket') this.tipBrim();
     if (action === 'write') {
       this.pose('Idle', {
         'head.quaternion': new THREE.Euler(0.06, 0.16, 0),

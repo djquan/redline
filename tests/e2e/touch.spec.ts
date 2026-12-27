@@ -5333,16 +5333,22 @@ test('tell Brannoch yourself, then bring both friends from the log to the pot an
 for (const visit of ['first night', 'Hessa’s cup', 'both cups', 'red wool']) test(`Brannoch by the fire keeps the right memento in hand through Continue · ${visit}`, async ({ page }) => {
   await page.setViewportSize({ width: 344, height: 570 });
   const first = visit === 'first night', shared = visit === 'both cups', tea = shared || visit === 'Hessa’s cup';
-  await openStory(page, first ? 'siding' : 'siding-3', tale(['maren', 'brannoch', 'pip'], w => {
+  const story = tale(['maren', 'brannoch', 'pip'], w => {
     if (shared) w.heart('brannoch', 'together');
     if (tea) { w.flag('hessa-met'); w.flag('hessa-cups'); }
-  }), 7, { reduceMotion: true });
+  });
+  if (first) {
+    const rng = new SeededRng(5);
+    story.you = randomBuild('you', () => rng.next(), { cls: 'wizard', ancestry: 'elf' });
+  }
+  await openStory(page, first ? 'siding' : 'siding-3', story, 7, { reduceMotion: true });
   await reach(page, '.marker:has-text("Brannoch")');
   const talk = page.locator('.dialogue');
   const line = first ? 'two cups' : tea ? 'Hessa’s cup' : 'strip of red wool';
   await expect(talk).toContainText(line);
   const close = () => page.evaluate(({ first, tea, shared }) => {
     const { stage } = window.redline;
+    if (first && stage.units.get('you')!.actor.root.getObjectByName('Mage_Hat')!.rotation.x > -0.75) return false;
     const head = stage.units.get('brannoch')!.actor.root.getObjectByName('head')!;
     const items = first ? ['smiths-cup', 'hessa-cup', 'friends-cup'] : [tea ? 'hessa-cup' : 'red-wool'];
     if (shared) items.push('friends-cup');
@@ -5383,6 +5389,9 @@ for (const visit of ['first night', 'Hessa’s cup', 'both cups', 'red wool']) t
   await talk.locator(first ? '[data-choice=tell]' : '[data-choice=go]').tap();
   await expect.poll(close).toBe(true);
   await reach(page, '.marker:has-text("Lie down")');
+  if (first) {
+    expect(await page.evaluate(() => window.redline.stage.units.get('you')!.actor.root.getObjectByName('Mage_Hat')!.rotation.x)).toBeCloseTo(-Math.PI / 12);
+  }
   expect(await page.evaluate(() => ['hessa-cup', 'red-wool'].some(name => window.redline.stage.world.getObjectByName(name)))).toBe(false);
 });
 
@@ -8840,6 +8849,87 @@ for (const answer of ['yes', 'no'] as const) test(`the three people on the curb 
   await reach(page, '[data-choice=sit]');
   await reach(page, read ? '.dialogue:has-text("Carol’s phone tree") .next' : '.dialogue:has-text("TWO BEDS AVAILABLE") .next');
   await expect(page.locator('.dialogue')).toContainText(read ? 'rakes the leaves' : 'Miriam and her daughter');
+});
+
+test('under the gate Aldis gets through, Wren holds on and Hessa says goodbye in person', async ({ page }) => {
+  await page.setViewportSize({ width: 344, height: 570 });
+  await openStory(page, 'local', tale(['maren', 'brannoch', 'pip'], w => {
+    w.tale.level = 3;
+    w.flag('seats');
+    w.regard('maren', 4);
+    w.regard('brannoch', 1);
+    w.hear();
+  }), 7, { challenge: 'easy', reduceMotion: true });
+  await reach(page, '[data-choice=bridge]');
+  await reach(page, '[data-choice=out]');
+  await reach(page, '.dialogue:has-text("it’s torches") .next');
+  const talk = page.locator('.dialogue:visible'), next = talk.locator('.next'), end = page.locator('.end:visible');
+  for (let i = 0; i < 16; i++) {
+    await end.or(talk).first().waitFor({ timeout: 30_000 });
+    if (await talk.count()) break;
+    await end.tap();
+    await end.waitFor({ state: 'hidden' });
+  }
+  await expect(talk).toContainText('wedding shirt', { timeout: 30_000 });
+  const boy = () => page.evaluate(() => {
+    const { stage } = window.redline, child = stage.units.get('extra-1')!.actor.root;
+    const hand = stage.units.get('you')!.actor.root.getObjectByName('handr')!;
+    const back = child.getObjectByName('spine')!;
+    return hand.getWorldPosition(hand.position.clone()).distanceTo(back.getWorldPosition(back.position.clone()));
+  });
+  await expect.poll(boy).toBeLessThan(0.52);
+  await next.tap();
+  await expect(talk).toContainText('My brother');
+  await next.tap();
+  await expect(talk).toContainText('You push.');
+  await expect.poll(() => page.evaluate(() => {
+    const { stage } = window.redline;
+    const gate = stage.world.getObjectByName('portcullis')!;
+    const child = stage.units.get('extra-1')!.actor.root;
+    return child.position.x - gate.getWorldPosition(gate.position.clone()).x;
+  })).toBeLessThan(0.5);
+  await page.setViewportSize({ width: 320, height: 480 });
+  await reach(page, '.dialogue:has-text("always the quick one") .next');
+  await expect(talk).toContainText('Is he eating?');
+  await expect.poll(() => talk.evaluate(panel => panel.scrollHeight - panel.clientHeight)).toBeLessThanOrEqual(1);
+  await talk.locator('[data-choice=cups]').tap();
+  await page.setViewportSize({ width: 344, height: 570 });
+  await expect(talk).toContainText('stone cold');
+  await next.tap();
+  const goodbye = async () => {
+    await expect(talk).toContainText('hand flat against');
+    await expect.poll(() => page.evaluate(() => {
+      const { stage } = window.redline;
+      const root = (id: string) => stage.units.get(id)!.actor.root;
+      const joint = (id: string, part: string) => root(id).getObjectByName(part)!;
+      const place = (id: string, part: string) => joint(id, part).getWorldPosition(root(id).position.clone());
+      const hand = place('hessa', 'handr'), child = place('wren', 'handr');
+      const scarf = stage.world.getObjectByName('scarf-end');
+      if (!scarf) return false;
+      return hand.distanceTo(place('brannoch', 'head')) < 0.49
+        && child.distanceTo(scarf.getWorldPosition(child.clone())) < 0.14
+        && [hand, child, ...['hessa', 'brannoch', 'wren'].map(id => place(id, 'head'))].every(p => {
+          const screen = stage.project(p);
+          return document.elementFromPoint(screen.x, screen.y)?.tagName === 'CANVAS';
+        });
+    })).toBe(true);
+  };
+  await goodbye();
+  await page.setViewportSize({ width: 751, height: 390 });
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await goodbye();
+  await next.tap();
+  await expect(talk).toContainText('Her hand is still up');
+  await expect.poll(() => page.evaluate(() => {
+    const { stage } = window.redline, captain = stage.units.get('extra-0')!.actor;
+    const hand = captain.root.getObjectByName('handslotr')!;
+    const p = stage.project(hand.getWorldPosition(hand.position.clone()));
+    return document.elementFromPoint(p.x, p.y)?.tagName;
+  })).toBe('CANVAS');
+  await reach(page, '.dialogue:has-text("DROP IT!") .next');
+  await expect(talk).toContainText('her hand comes down');
+  expect(await page.evaluate(() => window.redline.stage.world.getObjectByName('scarf-end') === undefined)).toBe(true);
 });
 
 for (const route of ['watch', 'stand'] as const) test(`the captain lowers the gate at the bridge — ${route}`, async ({ page }) => {
