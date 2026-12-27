@@ -79,6 +79,9 @@ export function storyItems(tale: Tale) {
     : has('claim-matched') ? 'The torn edge fits Carol Whitlock’s claim. In green ink, “LIFT THE TRAY.”'
     : '8:46 · Lost Property · Drawer W. The other half is missing.' });
   if (has('dance-card')) items.push({ icon: 'dance', name: 'The Yellow Room', text: 'Tuesday dance · Admit two. “Carol leads.” Look for Carol Whitlock on M Street.' });
+  if (has('dance-missed')) items.push({ icon: 'dance', name: 'The Yellow Room', text: 'Tuesday dance · Admit two. You never gave Carol the ticket.' });
+  if (has('dance-returned')) items.push({ icon: 'dance', name: 'The Yellow Room', text: has('dance-hob') ? 'Hob got the kick on the third try. Carol leads.'
+    : has('dance-you') ? 'Heel. Toe. Kick. Carol missed a step so you wouldn’t miss it alone.' : 'Back in Carol Whitlock’s hands.' });
   if (has('ticket')) items.push({ icon: 'fare', name: 'One-way ticket', text: 'Farragut North to Thornwood · 8:47. On the back, in your handwriting, DON’T FALL ASLEEP.' });
   if (has('thornwood-chest')) items.push({ icon: 'note', name: 'Note from the left boot', text: '“If the bell rings twice, run.”' });
   if (tale.letter) items.push({ icon: 'mail', name: `Letter for ${tale.letter.to}`, text: has('radio-air') || has('radio-line')

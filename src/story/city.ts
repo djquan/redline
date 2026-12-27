@@ -273,8 +273,8 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
     async play(d, w) {
       await d.scene('georgetown', 'dusk');
       const nettle = w.has('goblin-friends') && !w.dead('nettle');
-      const hob = { ...HOB, at: { x: 10, y: 8 }, facing: { x: 10, y: 2 } };
-      const carol = { ...CAROL, holding: permit, at: { x: 11, y: 4 }, facing: { x: 10, y: 10 } };
+      const hob = { ...HOB, id: 'extra-hob', at: { x: 10, y: 8 }, facing: { x: 10, y: 2 } };
+      const carol = { ...CAROL, id: 'extra-carol', holding: permit, at: { x: 11, y: 4 }, facing: { x: 10, y: 10 } };
       const residents = crowd(9, [9, 1, 9, 3], { x: 9, y: 8 });
       await d.crowd([
         hob, carol, ...(w.has('aldis') ? [archer] : []),
@@ -396,6 +396,7 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
         await d.say(null, 'A Warden puts his bow down in the road. He doesn’t seem to know what his hands are for. A woman in a quilted vest crosses the street and gives him a bottle of water.');
         await d.say(HOB, 'She pulled this town through three winters. I want somebody to know that. I’m not saying it changes it.');
       }
+      if (w.has('dance-card')) await tuesday(d, w);
       if (w.has('aldis') && !w.has('street-blood')) { await d.say(null, 'One of the Wardens is staring at you. He’s about eighteen. He’s got his bow in one hand and he’s forgotten it.'); await d.say(ALDIS, 'It’s you. It’s YOU. You shoved me under the gate. You haven’t got a day older. I always said that it was an angel, and people said, what sort of angel shoves you?'); }
       await mutiny(d, w);
       if (!w.has('street-blood')) {
@@ -407,6 +408,39 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
     },
   },
 };
+
+async function tuesday(d: Director, w: World) {
+  w.unflag('dance-card');
+  if (w.has('street-blood')) {
+    w.flag('dance-missed');
+    w.did('You left M Street with Carol’s ticket still in your pocket.');
+    return;
+  }
+  w.flag('dance-returned');
+  w.did('You gave Carol the ticket from Arthur’s lunch tin.');
+  if (!w.has('street-peace')) {
+    await d.say(null, 'You give Carol the ticket from the lunch tin. She smooths it against her knee. “I taught the beginners on Tuesdays,” she says. She stays there with the Warden.');
+    return;
+  }
+  await d.look({ x: 11, y: 4 }, 0.55, { acting: 'dance-card' });
+  await d.say(null, 'You hand Carol the ticket from Arthur’s lunch tin. She runs her thumb over the two little shoes. “ADMIT TWO.”');
+  const c = await d.choose(CAROL, 'He drew those the night he broke my little toe. I led from then on. Who wants a lesson?', [
+    { id: 'dance-you', text: '“I do. Which foot?”' },
+    { id: 'dance-hob', text: '“Hob, I think she’s looking at you.”' },
+    { id: 'dance-skip', text: 'Give her a minute to herself.' },
+  ]);
+  if (c.id === 'dance-skip') {
+    await d.say(null, 'She slips the ticket into her coat. For a minute she stands there with her hand in the pocket.');
+    return;
+  }
+  const hob = c.id === 'dance-hob', lesson = hob ? 'dance-hob' : 'dance-you';
+  w.flag(lesson);
+  w.did(hob ? 'Carol taught Hob to dance on M Street.' : 'Carol taught you to dance on M Street.');
+  await d.look({ x: 10.3, y: 6.7 }, 0.55, { acting: lesson });
+  await d.say(null, 'Carol steps out to the yellow line. “Heel. Toe. Kick. Good. Now the other foot.”', hob
+    ? 'The first time through, Hob watches his boots. The second time he watches Carol. The third time he gets it right.'
+    : 'You miss the kick. Carol misses it with you. “Arthur thought it took me six months to learn this one.”');
+}
 
 /** Vane has heard the argument. Now she wants to know what you'd do instead, and what you've already done is the best answer. */
 async function persuade(d: Director, w: World, how: string): Promise<boolean> {

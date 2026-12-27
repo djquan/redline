@@ -1660,6 +1660,49 @@ test.describe('the Night Window', () => {
     expect(await onCounter(page)).toBe(false);
   });
 
+  for (const partner of ['hob', 'you', 'skip']) test(`Carol’s Tuesday lesson on M Street, with ${partner}`, async ({ page }) => {
+    test.setTimeout(90_000);
+    await openStory(page, 'street', tale(['maren'], w => {
+      w.flag('minute-returned');
+      w.flag('dance-card');
+    }), 7, { largeText: true, reduceMotion: partner === 'hob' });
+    await reach(page, '[data-choice=neighbors]');
+    await reach(page, '.dialogue:has-text("ADMIT TWO") .next');
+    await page.locator(`[data-choice=dance-${partner}]`).tap();
+    const talk = page.locator('.dialogue:visible');
+    await expect(talk).toContainText(partner === 'skip' ? 'coat' : 'Kick');
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+    await expect(talk).toContainText(partner === 'skip' ? 'coat' : 'Kick');
+    const { flags } = (await saved(page)).tale;
+    expect(flags).toContain('dance-returned');
+    expect(flags).not.toContain('dance-card');
+    if (partner === 'skip') {
+      expect(flags).not.toContain('dance-hob');
+      expect(flags).not.toContain('dance-you');
+      return;
+    }
+    for (const [width, height] of [[412, 570], [751, 390], [344, 540], [704, 850]] as const) {
+      await page.setViewportSize({ width, height });
+      await expect.poll(() => page.evaluate(id => {
+        const { stage } = window.redline;
+        return ['extra-carol', id].every(key => {
+          const a = stage.units.get(key)?.actor;
+          if (!a?.root.visible) return false;
+          return [0, a.height].every(y => {
+            const p = stage.project(a.root.position.clone().setY(y));
+            return document.elementFromPoint(p.x, p.y)?.tagName === 'CANVAS';
+          });
+        });
+      }, partner === 'hob' ? 'extra-hob' : 'you')).toBe(true);
+    }
+    await talk.locator('.next').tap();
+    await expect(talk).toContainText(partner === 'hob' ? 'Hob' : 'Arthur');
+    await talk.locator('.next').tap();
+    await expect(talk).toContainText('LAST TRAIN');
+    expect((await saved(page)).tale.flags).toContain('dance-' + partner);
+  });
+
   test('Carol can take the children off M Street without a fight', async ({ page }) => {
     await openStory(page, 'street', tale([], w => w.flag('minute-returned')));
     const talk = page.locator('.dialogue:visible');
@@ -7576,7 +7619,7 @@ test('both sides of the yellow line stay visible and Carol has her permit at the
   }, parts);
   for (const [width, height] of [[344, 570], [751, 390], [412, 570]] as const) {
     await page.setViewportSize({ width, height });
-    await expect.poll(() => visible(['extra-0', 'permit-sign', 'police-passenger'])).toBe(true);
+    await expect.poll(() => visible(['extra-hob', 'permit-sign', 'police-passenger'])).toBe(true);
   }
   await reach(page, '.dialogue:has-text("well. The whole hill") .next');
   await expect(page.locator('.dialogue')).toContainText('laminated sign');

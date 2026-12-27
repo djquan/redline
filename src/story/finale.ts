@@ -714,7 +714,10 @@ async function epilogue(d: Director, w: World, end: End) {
     : 'The night window’s shut. Somebody has slid a photograph under the glass. A kitchen, all done over in yellow. On the back, in green ink, “You were right about the corner.”');
   if (w.has('minute-kept')) told.push('They found a little pile of coins on the counter at Lost Property. Enough to buy a minute, every day, for eleven years.');
   if (!evil && !joined && end !== 'terminus' && end !== 'dark' && !w.has('street-names')) told.push('M Street’s got a stable on it. The permit took nine months. Carol Whitlock argued the case herself.');
-  if (joined) told.push('The two towns are one town now, more or less, and there’s a lot of paperwork. You can get a cupcake in Tollgate. You can get a sword on M Street. Nobody on either side is entirely happy, and there’s dancing on Tuesdays.');
+  if (joined) told.push('The two towns are one town now, more or less, and there’s a lot of paperwork. You can get a cupcake in Tollgate. You can get a sword on M Street. ' + (
+    w.has('dance-hob') ? 'Hob moves the tables out of the way on Tuesdays. He takes the beginners now. Carol still leads.'
+    : w.has('dance-you') ? 'On Tuesdays Carol teaches the beginners at the Kettle. Nobody’s ever seen just one person miss a step.'
+    : 'Nobody on either side is entirely happy, and there’s dancing on Tuesdays.'));
   for (const line of told) await d.say(teller, line);
   if (w.has('crown')) {
     await d.look({ x: 8.3, y: 2.5 }, 0.65);

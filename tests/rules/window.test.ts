@@ -97,17 +97,32 @@ test.each(['stairs', 'skip'])('Jules has her own way home if you choose %s', asy
 });
 
 test.each(['file', 'tin'])('the two halves of the claim lead under the tray, starting with the %s', async first => {
+  const lesson = first === 'file' ? 'dance-hob' : 'dance-you';
   const run = (quit: number) => read(74, {
     luck: 1, quit,
     visit: spots => ['fare-chest', first, 'tin', 'file', 'tray', 'bell'].find(id => spots.includes(id)),
-    lean: cs => ['investigate', 'return', 'receipt', 'neighbors'].find(id => cs.some(c => c.id === id)),
+    lean: cs => ['investigate', 'return', 'receipt', 'neighbors', lesson].find(id => cs.some(c => c.id === id)),
   });
   const once = await run(0);
   expect(once.problems).toEqual([]);
-  expect(once.tale.flags).toEqual(expect.arrayContaining(['claim-matched', 'dance-card', 'minute-returned']));
+  expect(once.tale.flags).toEqual(expect.arrayContaining(['claim-matched', 'dance-returned', 'minute-returned', lesson]));
+  expect(once.tale.flags).not.toContain('dance-card');
   expect(once.tale.deeds.filter(s => s.includes('Yellow Room'))).toHaveLength(1);
   expect(once.fights.some(f => f.chapter === 'window')).toBe(false);
   const continued = await run(0.35);
   expect(continued.tale).toEqual(once.tale);
   expect(continued.lines).toEqual(once.lines);
+});
+
+test.each(['aside', 'stop'])('no dance after the arrows fly on M Street (%s)', async how => {
+  const { tale, problems, lines } = await read(74, {
+    luck: 1, quit: 0.3,
+    visit: spots => ['fare-chest', 'tin', 'file', 'tray', 'bell'].find(id => spots.includes(id)),
+    lean: cs => cs.some(c => c.id === 'neighbors') ? how : ['investigate', 'return', 'receipt'].find(id => cs.some(c => c.id === id)),
+  });
+  expect(problems).toEqual([]);
+  expect(tale.flags).not.toContain('dance-card');
+  expect(tale.flags).toContain(how === 'aside' ? 'dance-missed' : 'dance-returned');
+  expect(lines.some(s => s.includes('I taught the beginners'))).toBe(how === 'stop');
+  expect(lines.some(s => s.includes('Heel. Toe. Kick.'))).toBe(false);
 });
