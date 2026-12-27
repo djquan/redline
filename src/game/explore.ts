@@ -47,10 +47,9 @@ export class Explore {
       }
       this.markers.set(s, el);
     }
-    stage.positionMarkers();
     for (const c of this.party) stage.hideRing(c.id);
     stage.showRing(this.party[0]!.id);
-    stage.lookAtUnit(this.party[0]!.id);
+    stage.showDestinations(this.party[0]!.id);
     const spotAt = (unit: string | null, cell: Pt | null) => spots.find(s => !s.done && (unit === (s.actor ?? s.id) || (cell && (key(cell) === key(s.at) || s.footprint?.some(p => key(p) === key(cell))))));
     stage.onHover = ({ cell, unit }) => {
       const spot = spotAt(unit, cell), to = spot?.at ?? cell;
@@ -111,6 +110,7 @@ export class Explore {
   private async go(to: Pt, spot?: Hotspot) {
     const goal = this.routeTo(to, spot);
     if (!goal || (spot && spot === this.destination)) return;
+    this.stage.approach();
     if (this.destination) this.markers.get(this.destination)?.removeAttribute('aria-current');
     this.destination = spot;
     if (spot) this.markers.get(spot)?.setAttribute('aria-current', 'location');

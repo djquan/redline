@@ -1,16 +1,39 @@
+import { PITCH } from './projection';
+
 interface Label { x: number; y: number; half: number; height: number }
+interface Landmark { x: number; y: number; z: number }
+
+const top = 68;
+
+/** Frame both the object on the floor and the pin above it. On a long
+ * platform, keep the hero in shot even if the distant pins need arrows. */
+export function explorationFrame(hero: Landmark, pins: Landmark[], width: number, height: number, rest: number) {
+  const across = (p: Landmark) => (p.x - p.z) * Math.SQRT1_2;
+  const down = (p: Landmark) => (p.x + p.z) * Math.SQRT1_2 * Math.sin(PITCH);
+  const points = [hero, ...pins];
+  const left = Math.min(...points.map(across)), right = Math.max(...points.map(across));
+  const high = Math.min(...points.map(p => down(p) - p.y * Math.cos(PITCH))), low = Math.max(...points.map(down));
+  const above = top + 48, below = 24;
+  const wide = Math.max(1, width - 64), tall = Math.max(1, height - above - below);
+  const zoom = Math.min(26, Math.max(rest * 0.8, (right - left) * height / (2 * wide), (low - high) * height / (2 * tall)));
+  const scale = 2 * zoom / height;
+  const center = (mid: number, lead: number, room: number) => lead + Math.max(-room, Math.min(room, mid - lead));
+  const x = center((left + right) / 2, across(hero), wide * scale / 2);
+  const y = center((high + low) / 2, down(hero), tall * scale / 2) - (above - below) * scale / 2;
+  return { x: (y / Math.sin(PITCH) + x) * Math.SQRT1_2, z: (y / Math.sin(PITCH) - x) * Math.SQRT1_2, zoom };
+}
 
 /** Labels are anchored at bottom center. Try above and below nearby labels before moving sideways. */
 export function arrangeMarkers(labels: Label[], width: number, height: number, faces: Label[] = []) {
   const placed: Label[] = [];
-  const margin = 8, top = 68;
+  const margin = 8;
   const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
   // Seat visible destinations before pinning distant ones to the edges.
   const visible = (p: Label) => p.x >= 0 && p.x <= width && p.y >= top && p.y <= height;
   for (const label of labels.sort((a, b) => Number(visible(b)) - Number(visible(a)) || b.y - a.y)) {
     const { x, y, half, height: h } = label;
-    const xs = [clamp(x, half + margin, width - half - margin)];
-    const ys = [clamp(y, top + h, height - margin)];
+    const xs = [clamp(x, half + margin, width - half - margin), half + margin, width - half - margin];
+    const ys = [clamp(y, top + h, height - margin), y - h - margin, top + h, height - margin];
     for (const p of placed) {
       xs.push(p.x - p.half - half - margin, p.x + p.half + half + margin);
       ys.push(p.y - p.height - margin, p.y + h + margin);
@@ -29,6 +52,8 @@ export function arrangeMarkers(labels: Label[], width: number, height: number, f
       if (cost >= best || placed.some(p => Math.abs(p.x - a) < half + p.half + margin && b > p.y - p.height - margin && b - h < p.y + margin)) continue;
       // A reachable destination always wins if there is no clear space.
       if (faces.some(p => Math.abs(p.x - a) < half + p.half && b > p.y - p.height && b - h < p.y)) cost += 400 ** 2;
+      // A pin pushed down over its own object hides what you're meant to find.
+      if (Math.abs(a - x) < half + margin && b > y + 1 && b - h < y + h) cost += 110 ** 2;
       if (cost >= best) continue;
       label.x = a; label.y = b;
       best = cost;

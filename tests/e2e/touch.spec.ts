@@ -1394,6 +1394,57 @@ test.describe('the Night Window', () => {
   test.use({ viewport: { width: 412, height: 570 } });
   const onCounter = (page: Page) => page.evaluate(() => window.redline.stage.world.getObjectByName('unclaimed-minute')?.visible);
 
+  test('looking around shows the actual finds on both screens of a foldable', async ({ page }) => {
+    await openStory(page, 'window', tale(['maren', 'brannoch', 'pip'], w => w.flag('riders-saved')), 7, { largeText: true });
+    await reach(page, '[data-choice=investigate]');
+    await expect(page.locator('.marker')).toHaveCount(5);
+    const view = () => page.evaluate(() => {
+      const { stage, heroes } = window.redline;
+      const cells = [heroes[0]!.pos, { x: 5, y: 6 }, { x: 9, y: 11 }, { x: 10, y: 0 }, { x: 14, y: 8 }, { x: 9, y: 5 }];
+      const points = cells.map(p => stage.screenOf(p));
+      const offscreen = points.filter(p => p.x < 10 || p.y < 68 || p.x > innerWidth - 10 || p.y > innerHeight - 10);
+      const hidden = ['unclaimed-sneaker', 'drawer-w'].filter(name => {
+        const prop = stage.world.getObjectByName(name)!;
+        const p = stage.project(prop.getWorldPosition(prop.position.clone()));
+        return !prop.visible || document.elementFromPoint(p.x, p.y) !== stage.renderer.domElement;
+      });
+      return [...offscreen, ...hidden];
+    });
+    for (const [width, height] of [[412, 570], [704, 850], [751, 390], [344, 540]] as const) {
+      await page.setViewportSize({ width, height });
+      await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+      await expect.poll(view, { message: String(width) }).toEqual([]);
+      await expect.poll(() => lost(page, '.stage-overlay'), { message: String(width) }).toEqual([]);
+    }
+    const tin = await page.evaluate(() => window.redline.stage.screenOf({ x: 5, y: 6 }));
+    expect(await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.tagName, tin)).toBe('CANVAS');
+    await page.touchscreen.tap(tin.x, tin.y);
+    await expect(page.locator('.dialogue:visible')).toContainText('dented red tin');
+  });
+
+  test('a pinch takes over from the opening view and survives folding the phone', async ({ page }) => {
+    await openStory(page, 'window', tale([]));
+    await reach(page, '[data-choice=investigate]');
+    await expect(page.locator('.marker')).toHaveCount(4);
+    const span = () => page.evaluate(() => {
+      const { stage } = window.redline;
+      return stage.screenOf({ x: 10, y: 0 }).x - stage.screenOf({ x: 9, y: 11 }).x;
+    });
+    const before = await span(), touch = await page.context().newCDPSession(page);
+    const fingers = (gap: number) => [{ x: 206 - gap, y: 482, id: 0 }, { x: 206 + gap, y: 482, id: 1 }];
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: fingers(40) });
+    for (const gap of [50, 60, 70, 80]) await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: fingers(gap) });
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await expect.poll(span).toBeGreaterThan(before * 1.5);
+    for (const [width, height] of [[704, 850], [412, 570]] as const) {
+      await page.setViewportSize({ width, height });
+      await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    }
+    expect(await span()).toBeGreaterThan(before * 1.5);
+    await reach(page, '.marker:has-text("Blue telephone")');
+    await expect(page.locator('.dialogue')).toContainText('10¢');
+  });
+
   test('one red sneaker goes from the bench to the pack to the fourth helper on the doors', async ({ page }) => {
     test.setTimeout(120_000);
     const riders = tale([], w => {

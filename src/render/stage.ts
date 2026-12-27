@@ -17,7 +17,7 @@ import type { Look } from '../rules/look';
 import type { ActingShot, Bystander } from '../story/director';
 import { type Placed, footprintOf, propDef } from '../world/props';
 import type { Scene, TimeOfDay } from '../world/scenes';
-import { arrangeMarkers, edgeButton } from './markers';
+import { arrangeMarkers, edgeButton, explorationFrame } from './markers';
 import { CombatText } from './combat-text';
 import { blackGlass, looseStone, savedSeat, stairwell, tollBell, watchRug } from './tollgate';
 import { watchInHand } from './watch';
@@ -185,6 +185,7 @@ export class Stage {
   private readonly timer = new THREE.Timer();
   private chests: { at: Pt; body: THREE.Object3D; lid: THREE.Object3D }[] = [];
   private markers: { el: HTMLElement; at: THREE.Vector3 }[] = [];
+  private overview?: string;
   private grid?: THREE.LineSegments;
   private stopped = false;
   private drawn = 0;
@@ -1107,13 +1108,37 @@ export class Stage {
     return el;
   }
 
-  positionMarkers() {
+  /** Publish the pins in their final positions, even on the very first tap. */
+  showDestinations(id: string) {
+    const actor = this.units.get(id)?.actor;
+    if (!actor || !this.markers.length) { this.lookAtUnit(id); return; }
+    this.overview = id;
+    this.featured = undefined;
+    const hero = actor.root.position.clone().setY(actor.height);
+    const { x, z, zoom } = explorationFrame(hero, this.markers.map(m => m.at), this.host.clientWidth, Math.max(1, this.host.clientHeight), this.rested);
+    this.target.copy(this.goal.set(x, 0, z));
+    this.zoomTo = null;
+    this.zoom = zoom;
+    this.shift.x = this.shift.y = 0;
+    this.frameCamera();
+    this.camera.position.copy(this.target).add(CAMERA_OFFSET);
+    this.camera.lookAt(this.target);
+    this.camera.updateMatrixWorld();
+    this.positionMarkers();
+  }
+
+  approach() {
+    if (!this.overview) return;
+    this.overview = undefined;
+    this.zoomTo = this.rested;
+  }
+
+  private positionMarkers() {
     if (!this.markers.length) return;
     const bounds = this.host.getBoundingClientRect();
     const spots = this.markers.map(({ el, at }) => {
       const p = this.project(at.clone(), bounds);
-      // Reserve the 22px direction arrow even before a pin is displaced, so it cannot move its neighbors back and forth.
-      const half = (el.offsetWidth + (el.classList.contains('away') ? 0 : 22)) / 2;
+      const half = el.offsetWidth / 2;
       return { el, p, x: p.x, y: p.y, half, height: el.offsetHeight };
     });
     // Use the planted root, not the bobbing head bone. Breathing shouldn't
@@ -1129,14 +1154,17 @@ export class Stage {
       faces.push({ x: p.x, y: p.y + half, half, height: half * 2 });
     }
     arrangeMarkers(spots, bounds.width, bounds.height, faces);
-    for (const { el, p, x, y, height } of spots) {
-      const away = x !== p.x || y !== p.y;
+    for (const { el, p, x, y, half, height } of spots) {
+      // A pin shifted sideways can still point straight at its subject.
+      // Only switch to a compass arrow when the tip won't reach.
+      const away = Math.abs(x - p.x) > half - 12 || y > p.y + 1 || p.y - y > 14;
       el.classList.toggle('away', away);
       if (away) el.style.setProperty('--way', `${Math.atan2(p.y - y + height / 2, p.x - x).toFixed(2)}rad`);
+      else el.style.setProperty('--tip', `${(p.x - x).toFixed(1)}px`);
       el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`;
     }
   }
-  clearMarkers() { for (const m of this.markers) m.el.remove(); this.markers = []; }
+  clearMarkers() { this.approach(); for (const m of this.markers) m.el.remove(); this.markers = []; }
 
   removeUnit(id: string) {
     this.outcomes.remove(id);
@@ -1382,7 +1410,7 @@ export class Stage {
   /** Jolts the camera. Strength is in world units. */
   shake(strength: number) { if (!this.reduced) this.tremor = Math.max(this.tremor, strength); }
 
-  look(p: Pt, now = false) { this.featured = undefined; this.goal.set(p.x * UNIT, 0, p.y * UNIT); if (now) this.target.copy(this.goal); }
+  look(p: Pt, now = false) { this.overview = undefined; this.featured = undefined; this.goal.set(p.x * UNIT, 0, p.y * UNIT); if (now) this.target.copy(this.goal); }
   /** Turns the camera to something the story is talking about. `wide` above 1 pulls back to fit more in. */
   survey(p: Pt, wide = 1) {
     this.look(p);
@@ -1391,6 +1419,7 @@ export class Stage {
     if (wide < 1) this.featured = this.talls.find(t => t.x === this.goal.x && t.z === this.goal.z);
   }
   lookAtUnit(id: string) {
+    this.overview = undefined;
     this.featured = undefined;
     const u = this.units.get(id);
     if (!u) return;
@@ -1492,11 +1521,12 @@ export class Stage {
     return Math.hypot(p.x - at.x, p.y - at.y) < Math.hypot(q.x - at.x, q.y - at.y);
   }
 
-  private setZoom(z: number) { this.zoomTo = null; this.zoom = Math.min(26, Math.max(6, z)); this.frameCamera(); }
+  private setZoom(z: number) { this.overview = undefined; this.zoomTo = null; this.zoom = Math.min(26, Math.max(6, z)); this.frameCamera(); }
   /** Narrow screens start further out, so a turn's worth of movement still fits across them. */
   private restZoom() { return 11.5 * Math.min(1.5, Math.max(1, Math.sqrt(1.15 / (this.host.clientWidth / Math.max(1, this.host.clientHeight))))); }
 
   private pan(dx: number, dy: number) {
+    this.overview = undefined;
     const k = (this.zoom * 2) / this.host.clientHeight, right = dx * k * Math.SQRT1_2, down = (dy * k * Math.SQRT1_2) / Math.sin(PITCH);
     this.goal.x = Math.min(this.bounds.w * UNIT, Math.max(0, this.goal.x + right + down));
     this.goal.z = Math.min(this.bounds.h * UNIT, Math.max(0, this.goal.z - right + down));
@@ -1562,7 +1592,8 @@ export class Stage {
     this.framePerformance();
     this.renderer.setPixelRatio(this.options.quality === 'high' ? Math.min(2, devicePixelRatio) : 0.75);
     this.renderer.setSize(Math.max(1, this.host.clientWidth), Math.max(1, this.host.clientHeight), false);
-    this.frameCamera();
+    if (this.overview) this.showDestinations(this.overview);
+    else this.frameCamera();
   }
   private frameCamera() {
     const w = Math.max(1, this.host.clientWidth), h = Math.max(1, this.host.clientHeight), unit = (2 * this.zoom) / h;

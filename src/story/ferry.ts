@@ -3,7 +3,7 @@ import type { Director } from './director';
 import { DENISE } from './people';
 import type { World } from './world';
 
-export const boat = { id: 'boat', label: 'Paper boat', at: BOAT_BENCH, height: 1.85 };
+export const boat = { id: 'boat', label: 'Paper boat', at: BOAT_BENCH, height: 2.6 };
 
 export async function takeBoat(d: Director, w: World) {
   await d.look(boat.at, 0.55, { acting: 'timetable' });

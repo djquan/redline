@@ -91,9 +91,11 @@ kbd { font: 700 11px/1 var(--sign); color: var(--muted); margin-left: 8px; }
 @keyframes speak { from { opacity: 0; margin-top: 6px; } }
 @keyframes rise { 0% { opacity: 0; transform: scale(0.8); } 10%, 86% { opacity: 1; transform: scale(1); } 100% { opacity: 0.6; } }
 .marker { position: absolute; left: 0; top: 0; pointer-events: auto; background: #14161ce6; border-color: var(--gold); padding: 9px 12px 7px; white-space: nowrap; }
-.marker::after { content: ''; position: absolute; left: 50%; bottom: -5px; width: 8px; height: 8px; margin-left: -4px; background: var(--ink); border: solid var(--gold); border-width: 0 1px 1px 0; transform: rotate(45deg); }
+.marker::after { content: ''; position: absolute; left: calc(50% + var(--tip, 0px)); bottom: -5px; width: 8px; height: 8px; margin-left: -4px; background: var(--ink); border: solid var(--gold); border-width: 0 1px 1px 0; transform: rotate(45deg); }
+/* The arrow shares the existing padding so moving a pin never changes its width. */
+.marker.away { padding-left: 19px; padding-right: 5px; }
 .marker.away::after { display: none; }
-.marker.away::before { content: ''; display: inline-block; width: 13px; height: 12px; margin-right: 9px; background: var(--gold); clip-path: polygon(0 0, 100% 50%, 0 100%, 28% 50%); transform: rotate(var(--way)); }
+.marker.away::before { content: ''; position: absolute; left: 5px; top: 50%; margin-top: -5px; width: 10px; height: 10px; background: var(--gold); clip-path: polygon(0 0, 100% 50%, 0 100%, 28% 50%); transform: rotate(var(--way)); }
 
 /* A brass ticket advances the scene. A light rim marks the place the party is walking to. */
 .marker[data-purpose='exit'] { background: #f1cb83; border-color: #ffe9bb; color: #282218; box-shadow: 0 2px 8px #0008; }
