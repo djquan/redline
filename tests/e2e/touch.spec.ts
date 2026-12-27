@@ -3,7 +3,7 @@ import { toCreature } from '../../src/rules/character';
 import { BOONS } from '../../src/rules/boons';
 import type { End } from '../../src/story/letters';
 import { JOBS, acceptJob, jobIds, mailTicket } from '../../src/game/jobs';
-import { invite } from '../../src/game/passengers';
+import { farewell, invite } from '../../src/game/passengers';
 import { fresh } from '../../src/game/saved';
 import { PASSAGES, passageOf, settle as settlePassage } from '../../src/game/aboard';
 import { positions } from '../../src/game/formation';
@@ -1566,6 +1566,74 @@ for (const [item, answer, gift, id, feature, line] of [
     expect(await page.evaluate(({ id, feature }) =>
       !!window.redline.stage.units.get(id)?.actor.root.getObjectByName(feature), { id, feature })).toBe(false);
   });
+}
+
+for (const [id, plusOne, keepsake, echo] of [
+  ['pigeon', 'hal', 'dish-of-peas', 'number-four'],
+  ['nightshift', 'luz', 'yellow-radio', 'night-nursery'],
+  ['corner', 'lou', 'rent-tin', 'round-light'],
+  ['supper', null, 'long-menu', 'sunrise-cart'],
+] as const) {
+  for (const back of [false, true]) {
+    test(`one last look at ${id} on the ${back ? 'return' : 'first'} trip shows who and what came along`, async ({ page }) => {
+      const run = board([PREMADES[0]!], 9, null, false, 'easy');
+      run.passenger = { id, replies: [0, 1, 0], ...(back && { previous: [1, 0, 1] }) };
+      const next = await winAtGate(page, run);
+      await next();
+      await expect(page.locator('.dialogue')).toContainText('nobody aboard');
+      await next();
+      await expect(page.locator('.speaker-name')).toHaveText('Ray Castellano');
+      await next();
+      await expect(page.locator('.dialogue')).toContainText('one last look');
+      const detail = back ? echo : keepsake;
+      const check = (last: boolean) => page.evaluate(({ plusOne, detail, last }) => {
+        const { stage } = window.redline;
+        const prop = stage.world.getObjectByName(detail);
+        if (!prop?.visible) return false;
+        const inView = (p: { x: number; y: number }) => document.elementFromPoint(p.x, p.y)?.tagName === 'CANVAS';
+        if (!inView(stage.project(prop.getWorldPosition(prop.position.clone())))) return false;
+        if (plusOne === 'hal') {
+          const pigeon = stage.world.getObjectByName('sixpence-head');
+          if (!pigeon || !inView(stage.project(pigeon.getWorldPosition(pigeon.position.clone())))) return false;
+        }
+        if (plusOne === 'lou') {
+          const hands = ['mae-glove', 'lou-glove'].map(name => {
+            const g = stage.world.getObjectByName(name)!;
+            return g.getWorldPosition(g.position.clone());
+          });
+          const gap = hands[0]!.distanceTo(hands[1]!);
+          if (last ? gap < 0.4 || gap > 0.55 : gap < 0.61) return false;
+        }
+        if (detail === 'night-nursery') {
+          const luz = stage.units.get('luz')!.actor;
+          const arms = luz.grip('main')!.getWorldPosition(prop.position.clone());
+          arms.lerp(luz.grip('off')!.getWorldPosition(prop.position.clone()), 0.5);
+          if (arms.distanceTo(prop.getWorldPosition(prop.position.clone())) > 0.19) return false;
+        }
+        const faces: number[] = [];
+        for (const id of plusOne ? ['seatmate', plusOne] : ['seatmate']) {
+          const actor = stage.units.get(id)?.actor;
+          const head = actor?.root.getObjectByName('head');
+          if (!actor?.root.visible || !head) return false;
+          const p = stage.project(head.localToWorld(head.position.clone().set(0, 0.4, 0.47)));
+          const front = head.getWorldDirection(head.position.clone());
+          if (!inView(p) || front.x + front.z < 0.45) return false;
+          faces.push(p.x);
+        }
+        return faces.length === 1 || Math.abs(faces[0]! - faces[1]!) > 34;
+      }, { plusOne: back && id === 'supper' ? 'schoolgirl' : plusOne, detail, last });
+      await expect.poll(() => check(false)).toBe(true);
+      await next();
+      await expect(page.locator('.dialogue')).toContainText(farewell(run.passenger));
+      for (const [width, height] of [[751, 390], [704, 850]] as const) {
+        await page.setViewportSize({ width, height });
+        await expect.poll(() => check(true)).toBe(true);
+      }
+      await next();
+      await expect(page.locator('.modal h2')).toHaveText('End of the line');
+      expect(await page.evaluate(name => !!window.redline.stage.world.getObjectByName(name), detail)).toBe(false);
+    });
+  }
 }
 
 test('give the retirement card by touch, keep the Motorman alive and record the ending once', async ({ page }) => {

@@ -31,7 +31,7 @@ export const PASSENGERS: Record<Guest, Seatmate> = {
   nightshift: {
     name: 'Rosa Peña',
     pitch: 'Rosa fixes the radios on the night shift. One of them has picked up her daughter, aged six. Her daughter turns thirty on Friday.',
-    look: { body: 'Rogue', skin: '#ac6a4e', hair: '#393446', cloth: '#365977', accent: '#f5bd4c', scale: 0.94, headgear: false, cape: false, features: ['cap', 'satchel'] },
+    look: { body: 'Rogue', skin: '#ac6a4e', hair: '#393446', cloth: '#365977', accent: '#f5bd4c', scale: 0.94, headgear: false, cape: false, features: ['cap', 'glasses', 'satchel'] },
     gift: 'radio',
     first: '“Base to Mama. Are you there? Over.” Rosa nearly drops the handset. “Luz used to call me from bed on a pair of walkie-talkies. We lived right over the tracks.” A small, patient cough comes through.',
     second: [
@@ -62,7 +62,7 @@ export const PASSENGERS: Record<Guest, Seatmate> = {
   pigeon: {
     name: 'Ida and Sixpence',
     pitch: 'A racing pigeon has been bringing Ida letters from a man sitting in the same car.',
-    look: { body: 'Rogue', skin: '#91573e', hair: '#e8dbc4', cloth: '#306775', accent: '#ffd76c', scale: 1, headgear: false, cape: false, features: ['satchel'] },
+    look: { body: 'Rogue', skin: '#91573e', hair: '#e8dbc4', cloth: '#306775', accent: '#ffd76c', scale: 1, headgear: false, cape: false, features: ['satchel', 'racing-pigeon'] },
     gift: 'band',
     first: 'Sixpence lands on your knee. The note on her leg says “Dear Ida, is this seat taken?” Ida is eighty-six. The man is holding his breath.',
     second: [
@@ -93,7 +93,7 @@ export const PASSENGERS: Record<Guest, Seatmate> = {
   corner: {
     name: 'Mae Quick',
     pitch: 'Her hands are taped for the last bout of her career. Her opponent is her daughter.',
-    look: { body: 'Barbarian', skin: '#82442f', hair: '#39201a', cloth: '#983745', accent: '#e4cba7', scale: 1, headgear: false, cape: false, features: [] },
+    look: { body: 'Rogue', skin: '#82442f', hair: '#39201a', cloth: '#983745', accent: '#e4cba7', scale: 1, headgear: false, cape: false, features: ['boxing-band'] },
     gift: 'wraps',
     first: 'Mae Quick has been asleep standing up. When the bell goes she throws a beautiful left at a hanging strap. “I’m fighting my daughter tonight. I trained her myself. What if I win?”',
     second: [
@@ -124,7 +124,7 @@ export const PASSENGERS: Record<Guest, Seatmate> = {
   supper: {
     name: 'Tomas Vale',
     pitch: 'The last lunch cart in the city is looking for its first customer.',
-    look: { body: 'Mage', skin: '#ce8963', hair: '#52392e', cloth: '#42704d', accent: '#f3ba50', scale: 1, headgear: false, cape: false, features: ['beard'] },
+    look: { body: 'Mage', skin: '#ce8963', hair: '#52392e', cloth: '#42704d', accent: '#f3ba50', scale: 1, headgear: false, cape: false, features: ['beard', 'kettle-apron'] },
     gift: 'tiffin',
     first: 'Tomas has a pan of onions on his knees. “You’re meant to fry them where people can smell them. If you do that first, you’ve got a restaurant.” He offers you the wooden spoon.',
     second: [

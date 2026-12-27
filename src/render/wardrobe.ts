@@ -171,3 +171,21 @@ export function mailCap(wool: string) {
   for (const side of [-1, 1]) panel('#743722', 0.13, 0.023, 0.03, 0.049 * side, 0.828, 0.643, side * 0.58);
   return finish();
 }
+
+/** Mae ties her hair back high, out of the way of the pads. */
+export function boxingBand(hair: string, cloth: string) {
+  const { round, oval, panel, finish } = swatch('boxing-band');
+  oval(hair, 0.348, 0.314, 0.341, -0.072, 1.016, -0.246);
+  for (let i = 0; i < 6; i++) {
+    const a = Math.PI * i / 3;
+    oval(hair, 0.144, 0.223, 0.153, Math.sin(a) * 0.222 - 0.072, 0.982, Math.cos(a) * 0.221 - 0.246);
+  }
+  round(cloth, 0.201, 0.244, 0.075, -0.072, 0.844, -0.246);
+  round(cloth, 0.572, 0.574, 0.144, 0, 0.659, 0);
+  round('#ffc582', 0.576, 0.576, 0.028, 0, 0.644, 0);
+  for (const side of [-1, 1]) {
+    panel('#fff4d6', 0.109, 0.046, 0.035, side * 0.048, 0.644, 0.581, side * 0.477);
+    oval('#988278', 0.053, 0.146, 0.054, side * 0.504, 0.459, 0.209).rotation.z = side * 0.19;
+  }
+  return finish();
+}

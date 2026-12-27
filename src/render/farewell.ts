@@ -1,18 +1,20 @@
 import * as THREE from 'three';
+import { goodbye, type PassengerShot } from './seatmates';
 import { reunion, type Reunion } from './lost-property';
 import { e, frame, turn, type Performance, type Performer } from './performance';
 
-export type GateBeat = 'cap' | 'ray' | Reunion;
+export type GateBeat = 'cap' | 'ray' | Reunion | PassengerShot;
 
 /** The cap stays on the same reader through the cut to the departing train.
  * Borrow the named rider for the placement, even if they fought down the platform. */
 export function atGate(beat: GateBeat, at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, cap: THREE.Object3D, id?: string): Performance {
   const actor = id ? cast.get(id)?.actor : undefined;
   const gate = cap.parent!, mark = gate.getWorldPosition(new THREE.Vector3());
-  const frank = beat === 'family' ? cast.get('electrician')?.actor : undefined;
+  const partner = typeof beat === 'object' ? beat.with : beat === 'family' ? 'electrician' : undefined;
+  const companion = partner ? cast.get(partner)?.actor : undefined;
   const hidden: THREE.Object3D[] = [];
   for (const { actor: other } of cast.values()) {
-    if (other !== actor && other !== frank && other.root.visible) hidden.push(other.root);
+    if (other !== actor && other !== companion && other.root.visible) hidden.push(other.root);
   }
   if (actor) for (const hand of ['main', 'off'] as const) {
     for (const gear of actor.grip(hand)?.children ?? []) if (gear.userData.gear && gear.visible) hidden.push(gear);
@@ -21,7 +23,7 @@ export function atGate(beat: GateBeat, at: THREE.Vector3, cast: ReadonlyMap<stri
 
   const restore = () => { for (const o of hidden) o.visible = true; };
   if (actor && beat !== 'cap' && beat !== 'ray') {
-    const shot = reunion(beat, at, mark, actor, frank);
+    const shot = typeof beat === 'object' ? goodbye(beat, at, actor, companion) : reunion(beat, at, mark, actor, companion);
     return { ...shot, dispose() { shot.dispose(); restore(); } };
   }
 

@@ -1,5 +1,6 @@
 import type { Sound } from '../audio/sound';
 import type { Reunion } from '../render/lost-property';
+import type { PassengerShot } from '../render/seatmates';
 import type { Stage } from '../render/stage';
 import type { Creature } from '../rules/creature';
 import type { Look } from '../rules/look';
@@ -7,7 +8,7 @@ import { RAY } from '../story/people';
 import type { Dialogue } from '../ui/dialogue';
 import { SCENES, type Scene, buildGrid } from '../world/scenes';
 import { claimant } from './claims';
-import { PASSENGERS, farewell } from './passengers';
+import { PASSENGERS, farewell, type Passenger } from './passengers';
 import { STAFF } from './retirement';
 import { MOTORMAN, STATIONS, type Run } from './run';
 
@@ -89,7 +90,6 @@ export async function endOfLine(stage: Stage, dialogue: Dialogue, sound: Sound, 
   async function arrive(id: string, look: Look) {
     const spot = places.shift()!;
     await stage.addFigure(id, look, spot, heroes[0]!.pos);
-    stage.survey({ x: spot.x + 0.5, y: spot.y + 0.5 }, 0.63);
   }
 
   if (retired) stage.place('foe-0', places.find(p => p.y === 4)!);
@@ -141,7 +141,44 @@ export async function endOfLine(stage: Stage, dialogue: Dialogue, sound: Sound, 
   }
   if (run.passenger) {
     const person = PASSENGERS[run.passenger.id];
+    const { scene, partner } = reunion(run.passenger, person.look);
     await arrive('seatmate', person.look);
-    await dialogue.say(null, [`At Fort Totten, one last look back at ${person.name}.`, farewell(run.passenger)]);
+    if (scene.with && partner) await arrive(scene.with, partner);
+    const shot = stage.atGate(scene, 'seatmate');
+    try {
+      await dialogue.say(null, [`At Fort Totten, one last look back at ${person.name}.`, farewell(run.passenger)], undefined, [], shot?.page);
+    } finally { shot?.dispose(); }
+  }
+}
+
+/** The second ride remembers which cart and which walkie-talkie came home. */
+function reunion({ id, replies, previous }: Passenger, look: Look): { scene: PassengerShot; partner?: Look } {
+  const [first, second, last] = previous ?? replies;
+  switch (id) {
+    case 'pigeon': return {
+      scene: { guest: id, with: 'hal', mail: previous ? 'letter' : second ? 'peas' : 'plane' },
+      partner: { ...look, body: 'Mage', cloth: '#8d3745', skin: '#ca8d68', hair: '#d7cbbf', features: ['glasses', 'beard'] },
+    };
+    case 'nightshift': return {
+      scene: { guest: id, with: 'luz', yellow: !first, nursery: !!previous, key: !!last, moon: !second },
+      partner: { ...look, hair: '#472a24', cloth: '#bd583a', scale: 1, features: [] },
+    };
+    case 'corner': return {
+      scene: { guest: id, with: 'lou', gym: previous ? (replies[0] ? 'steps' : 'light') : (second ? 'tin' : 'bell') },
+      partner: { ...look, hair: '#251e26', cloth: '#306881', scale: 0.95, features: [] },
+    };
+    case 'supper': {
+      const helper = previous ? 'schoolgirl' : first ? 'painter' : undefined;
+      return {
+        scene: {
+          guest: id, sunrise: !!first, menu: !!second, bell: !!last, with: helper,
+          places: previous ? (replies[2] ? 1 : 2) : 0,
+        },
+        partner: helper && {
+          ...look, body: 'Rogue', scale: 0.75, hair: previous ? '#2c2534' : '#643524',
+          skin: previous ? '#945538' : '#c17d54', cloth: previous ? '#35568a' : '#dfa44c', features: previous ? ['tie'] : [],
+        },
+      };
+    }
   }
 }
