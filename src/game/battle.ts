@@ -297,7 +297,7 @@ export class Battle {
         const at = stage.middle(ev.id);
         if (this.march?.id === ev.id) { if (key(e.get(ev.id).pos) !== key(this.march.to)) { hud.log(`${e.get(ev.id).name} stops, hurt, short of where they were headed`, 'bad'); stage.float(ev.id, 'Stopped', 'bad'); } this.march = null; }
         if (ev.amount > 0) { sound.hit(ev.type, ev.crit); stage.shake(ev.crit ? 0.34 : Math.min(0.16, ev.amount / 90)); actor(ev.id)?.once('Hit_A'); stage.effects.sparks(at, DAMAGE_COLOR[ev.type], ev.crit ? 34 : 18, ev.crit ? 6 : 4); if (ev.crit) { stage.effects.flash(at, '#ffffff', 3.4, 0.25); stage.hold(0.09); } if (ev.crit) buzz(35, 40, 60); else if (e.get(ev.id).side === 'party') buzz(30); }
-        stage.float(ev.id, ev.amount ? `${ev.amount}${ev.crit ? '!' : ''}` : 'No damage', ev.crit ? 'crit' : ev.amount ? 'hurt' : 'info');
+        stage.float(ev.id, ev.amount ? `−${ev.amount}${ev.crit ? '!' : ''}` : 'No damage', ev.crit ? 'crit' : ev.amount ? 'hurt' : 'info');
         this.refresh(ev.id);
         return stage.wait(0.42);
       }

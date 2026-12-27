@@ -490,9 +490,9 @@ test('the Sandbox portraits keep ears, wings, horns and tall hats inside the fra
   expect(await cropped('.benched .face')).toEqual([]);
 });
 
-async function resumeMelee(page: Page, seed: number, foes: FightPlan['foes']) {
+async function resumeMelee(page: Page, seed: number, foes: FightPlan['foes'], reduceMotion = true) {
   await page.setViewportSize({ width: 344, height: 570 });
-  await open(page, seed, { pace: 1, lessons: false, reduceMotion: true, largeText: true });
+  await open(page, seed, { pace: 1, lessons: false, reduceMotion, largeText: true });
   const fight = new Timeline({
     scene: 'metro', time: 'night', seed, challenge: 'easy',
     party: [{ build: PREMADES.find(p => p.id === 'maren')!, at: { x: 9, y: 6 } }],
@@ -511,11 +511,60 @@ const resumeGiants = (page: Page) => resumeMelee(page, 1, [
   { id: 'skeletal-giant', at: { x: 9, y: 4 } }, { id: 'zombie-brute', at: { x: 6, y: 6 } },
 ]);
 
+const resumeCrowd = (page: Page, still = true) => resumeMelee(page, 2, [
+  { id: 'plague-zombie', at: { x: 9, y: 5 } }, { id: 'ghoul-stalker', at: { x: 8, y: 6 } },
+  { id: 'zombie-shambler', at: { x: 10, y: 5 } },
+], still);
+
+test('damage, saves and misses stay with their targets and clear nearby faces as the camera moves', async ({ page }) => {
+  await resumeCrowd(page, false);
+  for (const [width, height, still] of [[751, 390, true], [344, 570, false], [320, 480, true], [704, 850, false]] as const) {
+    await page.emulateMedia({ reducedMotion: still ? 'reduce' : 'no-preference' });
+    await page.setViewportSize({ width, height });
+    await page.locator('.float').last().waitFor({ state: 'detached' });
+    await settled(page, { x: 9.5, y: 6.5 });
+    const samples = await page.evaluate(async () => {
+      const { stage } = window.redline;
+      const frame = () => new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+      const read = () => {
+        const boxes = [...stage.overlay.querySelectorAll('.float')].map(e => e.getBoundingClientRect());
+        const overlap = (a: DOMRect, b: DOMRect) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+        const clear = boxes.every((b, i) => b.width > 0 && !boxes.slice(i + 1).some(r => overlap(r, b)) &&
+          document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)?.tagName === 'CANVAS' &&
+          [...stage.units.values()].every(({ actor, plate }) => {
+            const { x, y } = stage.project(actor.root.getObjectByName('head')!.getWorldPosition(actor.root.position.clone()));
+            return !overlap(b, plate.getBoundingClientRect()) && !overlap(b, new DOMRect(x - 5, y - 5, 10, 10));
+          }));
+        const center = (b: DOMRect) => b.x + b.width / 2;
+        const bar = stage.units.get('maren')!.plate.getBoundingClientRect();
+        return { count: boxes.length, clear, dx: center(boxes[0]!) - center(bar) };
+      };
+      stage.float('maren', 'Miss', 'info');
+      stage.float('maren', '−17!', 'crit');
+      stage.float('foe-0', 'Saved', 'good');
+      await frame(); await frame();
+      const before = read();
+      stage.look({ x: 8.5, y: 7.5 }, true);
+      await frame(); await frame();
+      const after = read();
+      stage.float('foe-1', 'Crit save', 'good');
+      stage.float('foe-2', '−13!', 'crit');
+      await frame(); await frame();
+      const names = [...stage.overlay.querySelectorAll('.combat-text')].map(group => group.getAttribute('aria-label'));
+      return { before, after, crowd: read(), names };
+    });
+    for (const result of [samples.before, samples.after]) expect.soft(result, String(width)).toMatchObject({ count: 3, clear: true });
+    expect.soft(Math.abs(samples.before.dx - samples.after.dx), String(width)).toBeLessThan(2);
+    expect.soft(samples.crowd, String(width)).toMatchObject({ count: 5, clear: true });
+    expect.soft(samples.names).toEqual(['Maren Holt', 'Rush-Hour Dead', 'Ghoul Stalker', 'Zombie Shambler']);
+  }
+  await expect(page.locator('.combat-text')).toHaveCount(0);
+  await page.locator('.end:visible').tap();
+  await expect(page.locator('.float.hurt[data-for=maren]').first()).toHaveText('−5', { timeout: 15_000 });
+});
+
 test('in a close melee the health bars leave the next face clear on a folded phone', async ({ page }) => {
-  await resumeMelee(page, 2, [
-    { id: 'plague-zombie', at: { x: 9, y: 5 } }, { id: 'ghoul-stalker', at: { x: 8, y: 6 } },
-    { id: 'zombie-shambler', at: { x: 10, y: 5 } },
-  ]);
+  await resumeCrowd(page);
   for (const [width, height] of [[344, 570], [751, 390], [704, 850], [320, 480]] as const) {
     await page.setViewportSize({ width, height });
     await settled(page);

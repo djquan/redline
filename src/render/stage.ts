@@ -17,6 +17,7 @@ import type { ActingShot, Bystander } from '../story/director';
 import { type Placed, footprintOf, propDef } from '../world/props';
 import type { Scene, TimeOfDay } from '../world/scenes';
 import { arrangeMarkers, edgeButton } from './markers';
+import { CombatText } from './combat-text';
 import { blackGlass, looseStone, savedSeat, stairwell, tollBell, watchRug } from './tollgate';
 import { watchInHand } from './watch';
 import { phoneInHand } from './phone';
@@ -110,7 +111,7 @@ function landingSquare() {
   return tile;
 }
 
-interface Unit { actor: Actor; figure?: boolean; ring: THREE.Mesh; proxy: THREE.Mesh; plate: HTMLElement; fill: HTMLElement; pointer: HTMLElement; range: (feet?: number) => void; space: number; side: 'party' | 'foe' }
+interface Unit { name: string; actor: Actor; figure?: boolean; ring: THREE.Mesh; proxy: THREE.Mesh; plate: HTMLElement; fill: HTMLElement; pointer: HTMLElement; range: (feet?: number) => void; space: number; side: 'party' | 'foe' }
 interface Tall { object: THREE.Object3D; materials: THREE.Material[]; x: number; z: number; reach: number; wide: number; opacity: number }
 
 type Body = Pick<Creature, 'id' | 'name' | 'look' | 'pos' | 'size' | 'side' | 'hp' | 'maxHp' | 'attacks' | 'shield' | 'guest' | 'duty'>;
@@ -124,6 +125,7 @@ export interface Aimed { cell: Pt | null; unit: string | null; x: number; y: num
 export class Stage {
   readonly renderer: THREE.WebGLRenderer;
   readonly overlay = document.createElement('div');
+  private readonly outcomes = new CombatText();
   readonly effects = new Effects(() => this.reduced);
   readonly units = new Map<string, Unit>();
   // Record fittings before loading the models. A companion can enter the
@@ -441,6 +443,7 @@ export class Stage {
   tactical(on: boolean) {
     if (this.grid) this.grid.visible = on;
     if (!on) {
+      this.outcomes.clear();
       this.track.visible = false;
       for (const unit of this.units.values()) {
         unit.actor.defend(false, false);
@@ -546,7 +549,7 @@ export class Stage {
     const plate = document.createElement('div'); plate.className = `plate ${c.side}`; const fill = document.createElement('i'); plate.append(fill);
     const { button: pointer, range } = edgeButton(c.name, c.side === 'party' && !c.duty, () => this.lookAtUnit(c.id));
     this.overlay.append(plate, pointer);
-    this.units.set(c.id, { actor, ring, proxy, plate, fill, pointer, range, space, side: c.side });
+    this.units.set(c.id, { name: c.name, actor, ring, proxy, plate, fill, pointer, range, space, side: c.side });
     this.world.add(actor.root);
     this.setHealth(c.id, c.hp / c.maxHp);
     return this.units.get(c.id);
@@ -734,7 +737,7 @@ export class Stage {
 
   private endBattleShot() {
     // Barks and damage numbers were projected against the combat camera.
-    this.overlay.querySelectorAll('.float').forEach(label => label.remove());
+    this.outcomes.clear();
     if (this.bubble && !this.bubble.el.classList.contains('speaker-name')) {
       this.bubble.el.remove();
       this.bubble = null;
@@ -1098,6 +1101,7 @@ export class Stage {
   clearMarkers() { for (const m of this.markers) m.el.remove(); this.markers = []; }
 
   removeUnit(id: string) {
+    this.outcomes.remove(id);
     if (id === 'extra-milo' || id === 'extra-biscuit') this.leash = undefined;
     this.arriving.delete(id);
     const u = this.units.get(id);
@@ -1283,15 +1287,8 @@ export class Stage {
   }
 
   float(id: string, text: string, tone: string) {
-    const u = this.units.get(id);
-    if (!u) return;
-    const el = document.createElement('div');
-    el.className = `float ${tone}`; el.textContent = text;
-    const at = this.project(u.actor.root.position.clone().setY(u.actor.height + 0.3));
-    const stacked = this.overlay.querySelectorAll(`.float[data-for="${id}"]`).length;
-    el.dataset.for = id; el.style.left = `${at.x}px`; el.style.top = `${at.y - stacked * 20}px`;
-    this.overlay.append(el);
-    setTimeout(() => el.remove(), 1500 / Math.min(3, this.pace));
+    const unit = this.units.get(id);
+    if (unit) this.outcomes.show(this.overlay, id, unit, text, tone, 1500 / Math.min(3, this.pace));
   }
 
   /** Words over somebody's head, kept on the uncovered part of the map. */
@@ -1598,14 +1595,20 @@ export class Stage {
     // Reserve space for the active hero and the objective regardless of model load order.
     if (bounds && this.returnTo) this.point(this.returnTo, arrows, bounds);
     if (bounds && this.leader && this.leader !== this.returnTo && !this.leader.plate.hidden) this.point(this.leader, arrows, bounds);
-    for (const u of this.units.values()) {
+    for (const [id, u] of this.units) {
       u.actor.tick(dt * Math.min(4, this.pace), instant, dt);
       if (u.ring.userData.active) u.ring.scale.setScalar(instant ? 1.08 : 1.08 + Math.sin(t * 4) * 0.06);
       if (!bounds || u.plate.hidden) continue;
       const p = this.project(u.actor.root.position.clone().setY(u.actor.labelHeight - 0.25), bounds);
+      if (this.outcomes.active) {
+        const scale = bounds.height / (2 * this.zoom);
+        const half = Math.max(8, Math.min(24, scale * UNIT * Math.SQRT1_2 / 2), scale * u.actor.look.scale * 0.72);
+        this.outcomes.mark(id, p, half, (u.actor.labelHeight - 0.25) * Math.cos(PITCH) * scale);
+      }
       u.plate.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px)`;
       if (u.side === 'foe' && u !== this.leader) this.point(u, arrows, bounds);
     }
+    if (bounds && this.outcomes.active) this.outcomes.place(bounds, this.insets, arrows, this.leader?.plate.querySelector('.target-name'));
     this.leash?.();
     this.positionMarkers();
     this.cables?.tick(t, instant);
