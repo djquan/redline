@@ -76,8 +76,9 @@ export function storyItems(tale: Tale) {
   if (has('crown') && !has('crown-at-kettle')) items.push({ icon: 'crown', name: 'The boy’s crown', text: 'Stolen at the Coronation. Fizzwick served eight months for it, four years before you took it.' });
   if (has('claim-slip')) items.push({ icon: 'claim', name: 'Torn claim slip', text: has('minute-returned')
     ? 'One minute, returned to Carol Whitlock. Arthur made his call.'
-    : has('claim-matched') ? 'The torn edge fits Carol Whitlock’s claim. Arthur promised to call her back in a minute.'
+    : has('claim-matched') ? 'The torn edge fits Carol Whitlock’s claim. In green ink, “LIFT THE TRAY.”'
     : '8:46 · Lost Property · Drawer W. The other half is missing.' });
+  if (has('dance-card')) items.push({ icon: 'dance', name: 'The Yellow Room', text: 'Tuesday dance · Admit two. “Carol leads.” Look for Carol Whitlock on M Street.' });
   if (has('ticket')) items.push({ icon: 'fare', name: 'One-way ticket', text: 'Farragut North to Thornwood · 8:47. On the back, in your handwriting, DON’T FALL ASLEEP.' });
   if (has('thornwood-chest')) items.push({ icon: 'note', name: 'Note from the left boot', text: '“If the bell rings twice, run.”' });
   if (tale.letter) items.push({ icon: 'mail', name: `Letter for ${tale.letter.to}`, text: has('radio-air') || has('radio-line')

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { RHYME } from '../world/ferry';
-import { closeup } from './closeup';
+import { closeup, printedFace } from './closeup';
 import { box, mat } from './solids';
 
 /** The second line turns the find over. No timer can take the clue away. */
@@ -14,17 +14,6 @@ export function inspectFind(item: 'collar-tag' | 'timetable') {
     subject.position.y = -1.5 * (1 - lift);
   });
   return { view, page(line: number) { back = line > 1; } };
-}
-
-function surface(name: string, geometry: THREE.BufferGeometry, width: number, height: number, draw: (g: CanvasRenderingContext2D) => void) {
-  const sheet = document.createElement('canvas');
-  sheet.width = width; sheet.height = height;
-  draw(sheet.getContext('2d')!);
-  const map = new THREE.CanvasTexture(sheet);
-  map.colorSpace = THREE.SRGBColorSpace;
-  const side = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ map, toneMapped: false }));
-  side.name = name;
-  return side;
 }
 
 function stamp(g: CanvasRenderingContext2D, reverse: boolean) {
@@ -73,7 +62,7 @@ function brassTag() {
   edge.rotation.x = Math.PI / 2;
   tag.add(edge);
   for (const reverse of [false, true]) {
-    const face = surface(reverse ? 'milo-reward' : 'biscuit-tag', new THREE.CircleGeometry(1.24, 48), 512, 512, g => stamp(g, reverse));
+    const face = printedFace(reverse ? 'milo-reward' : 'biscuit-tag', new THREE.CircleGeometry(1.24, 48), 512, 512, g => stamp(g, reverse));
     face.position.z = reverse ? -0.046 : 0.046;
     if (reverse) face.rotation.y = Math.PI;
     tag.add(face);
@@ -134,7 +123,7 @@ function sketch(g: CanvasRenderingContext2D, reverse: boolean) {
 function timetable() {
   const paper = new THREE.Group();
   for (const reverse of [false, true]) {
-    const sheet = surface(reverse ? 'ferry-rhyme' : 'ferry-sketch', new THREE.PlaneGeometry(3.78, 2.32), 880, 540, g => sketch(g, reverse));
+    const sheet = printedFace(reverse ? 'ferry-rhyme' : 'ferry-sketch', new THREE.PlaneGeometry(3.78, 2.32), 880, 540, g => sketch(g, reverse));
     if (reverse) sheet.rotation.y = Math.PI;
     paper.add(sheet);
   }

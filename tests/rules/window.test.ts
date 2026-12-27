@@ -95,3 +95,19 @@ test.each(['stairs', 'skip'])('Jules has her own way home if you choose %s', asy
   expect(tale.flags.includes('jules-stairs')).toBe(way === 'stairs');
   expect(lines.some(s => s.includes('middle landing'))).toBe(way === 'stairs');
 });
+
+test.each(['file', 'tin'])('the two halves of the claim lead under the tray, starting with the %s', async first => {
+  const run = (quit: number) => read(74, {
+    luck: 1, quit,
+    visit: spots => ['fare-chest', first, 'tin', 'file', 'tray', 'bell'].find(id => spots.includes(id)),
+    lean: cs => ['investigate', 'return', 'receipt', 'neighbors'].find(id => cs.some(c => c.id === id)),
+  });
+  const once = await run(0);
+  expect(once.problems).toEqual([]);
+  expect(once.tale.flags).toEqual(expect.arrayContaining(['claim-matched', 'dance-card', 'minute-returned']));
+  expect(once.tale.deeds.filter(s => s.includes('Yellow Room'))).toHaveLength(1);
+  expect(once.fights.some(f => f.chapter === 'window')).toBe(false);
+  const continued = await run(0.35);
+  expect(continued.tale).toEqual(once.tale);
+  expect(continued.lines).toEqual(once.lines);
+});

@@ -17,8 +17,8 @@ const evidence = [
   { id: 'phone', label: 'Blue telephone', model: 'payphone', height: 4.6, at: PHONE,
     line: 'LOCAL CALLS. 10¢. Below that, somebody has scratched a little triumph into the paint. “They can’t charge you if nobody picks up.”' },
   { id: 'file', label: 'Drawer W', model: 'drawer-w', height: 5.1, at: { x: 10, y: 0 },
-    line: 'WHITLOCK, Carol. M Street. Missing since 8:46 p.m. Under DESCRIPTION she’s put, “One minute. He said he’d be one minute.” Under VALUE she’s worn through the paper.' },
-];
+    line: 'WHITLOCK, Carol. M Street. Under DESCRIPTION she’s put, “One minute. He said he’d be one minute.” Under VALUE she’s worn through the paper.' },
+] as const;
 
 async function office(d: Director, w: World) {
   const seen = new Set<string>();
@@ -28,8 +28,17 @@ async function office(d: Director, w: World) {
     const id = await d.roam([
       ...(missing && !seen.has('sneaker') ? [{ id: 'sneaker', label: 'Red sneaker', model: 'unclaimed-sneaker', at: { x: 9, y: 11 }, height: 2.6 }] : []),
       ...evidence.filter(s => !seen.has(s.id)),
+      ...(seen.has('tin') && w.has('claim-matched') && !seen.has('tray') ? [{ ...evidence[0], id: 'tray', label: 'Lift the tray' }] : []),
       { id: 'bell', label: 'Ring for service', model: 'service-bell', purpose: 'lead', height: 6.8, at: COUNTER },
     ]);
+    if (id === 'tray') {
+      seen.add(id);
+      w.flag('dance-card');
+      w.did('You found a ticket for two to the Yellow Room. Look for Carol Whitlock on M Street.');
+      await d.look(evidence[0].at, 0.55, { acting: 'dance-card' });
+      await d.say(null, 'The sandwich tray sticks. Under it, a ticket to the Tuesday dance at the Yellow Room. ADMIT TWO. Someone’s drawn a pair of shoes and written “Carol leads.”');
+      continue;
+    }
     if (id === 'sneaker') {
       seen.add(id);
       w.flag('red-sneaker');
@@ -43,18 +52,20 @@ async function office(d: Director, w: World) {
     const clue = evidence.find(s => s.id === id);
     if (!clue) break;
     seen.add(id);
-    await d.look({ x: clue.at.x + (id === 'file' ? 1.5 : 0.5), y: clue.at.y + 0.5 }, 0.55);
     const match = id === 'file' && w.has('claim-slip');
+    const acting = match ? 'matched-claim' : id === 'file' ? 'claim-form' : id === 'phone' ? 'phone-plate' : 'lunch-note';
+    await d.look({ x: clue.at.x + (id === 'file' ? 1.5 : 0.5), y: clue.at.y + 0.5 }, 0.55, { acting });
     if (match) {
       w.flag('claim-matched');
-      w.did('The pink slip from the crypt matches Carol Whitlock’s claim.');
+      w.did('The pink slip fits Carol Whitlock’s claim. Across the tear, in green ink, “LIFT THE TRAY.”');
     }
-    await d.say(null, match ? 'The torn edge of the pink slip fits the page exactly. ' + clue.line : clue.line);
+    await d.say(null, match ? 'The torn edge fits Carol Whitlock’s claim. Under DESCRIPTION, “One minute. He said he’d be one minute.” Across the tear, in green ink, “LIFT THE TRAY.”' : clue.line);
     if (id === 'phone' && w.along('pip')) await d.say(as('pip'), 'I like this country.');
     await d.look(clue.at);
   }
   await d.look(COUNTER);
-  await d.say(ARTHUR, 'That’s my wife’s claim. I told her I’d call back in a minute. Had to go see about a fellow on the tracks.', 'Well. I did see about him. He’s all right.');
+  const owner = seen.has('file') ? 'That’s my wife’s claim.' : 'That minute belongs to my wife. Carol Whitlock, M Street.';
+  await d.say(ARTHUR, owner + ' I told her I’d call back in a minute. Had to go see about a fellow on the tracks.', 'Well. I did see about him. He’s all right.');
   await d.say(null, 'He taps the watch beside the bell. Its second hand goes round once, backwards. He turns the pink slip over and offers you a pen.');
   await d.say(ARTHUR, 'I can put her through for that long. Trouble is, I work here. I can’t sign for it myself. It needs somebody who knows us both. Or after thirty days anybody can take it.', 'It’s been eleven years. I put it out in the morning and buy it back at closing.');
   await chorus(d, w, {
@@ -81,11 +92,11 @@ async function office(d: Director, w: World) {
   }
   let connected = c.passed;
   if (c.id === 'return') {
-    const proof = await d.choose(ARTHUR, 'Here’s the question. How did I let her know I’d got in safe, back when a call cost us ten cents?', [
-      { id: 'coin', text: 'Call her collect.' },
+    const proof = await d.choose(ARTHUR, 'How did I call her for free?', [
+      ...only(seen.has('file'), { id: 'receipt', text: 'Here’s her signature. And yours.', why: 'Drawer W' }),
       { id: 'two-rings', text: 'Let it ring twice and hang up.' },
+      { id: 'coin', text: 'Call her collect.' },
       { id: 'neighbor', text: 'Borrow the station master’s phone.' },
-      ...only(seen.has('file'), { id: 'receipt', text: 'You’ve got her signature on the claim and yours on eleven years of receipts. That’s both of you.', why: 'Drawer W' }),
     ]);
     connected = proof.id === 'two-rings' || proof.id === 'receipt';
     if (proof.id === 'receipt') await d.say(ARTHUR, 'Well, I’ll be. Would you be interested in some part-time work?');

@@ -41,3 +41,14 @@ export function closeup(subject: THREE.Group, animate: boolean, pose: (seconds: 
     },
   };
 }
+
+export function printedFace(name: string, geometry: THREE.BufferGeometry, width: number, height: number, draw: (g: CanvasRenderingContext2D) => void) {
+  const sheet = document.createElement('canvas');
+  sheet.width = width; sheet.height = height;
+  draw(sheet.getContext('2d')!);
+  const map = new THREE.CanvasTexture(sheet);
+  map.colorSpace = THREE.SRGBColorSpace;
+  const side = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ map, toneMapped: false }));
+  side.name = name;
+  return side;
+}

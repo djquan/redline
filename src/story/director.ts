@@ -27,6 +27,7 @@ export type ActingShot = CampShot | SupperShot | 'watch-floor' | 'clean-boots' |
   | 'cousins' | 'two-notes'
   | 'flash-of-red' | 'there-you-are' | 'the-other-cup' | 'come-here' | 'on-her-palm'
   | 'cold-pocket' | 'pips-badge' | 'one-way'
+  | 'lunch-note' | 'phone-plate' | 'claim-form' | 'matched-claim' | 'dance-card'
   | 'on-a-nail' | 'between-bones' | 'nobody-came' | 'ring-of-keys' | 'check-route' | 'on-the-step'
   | 'pin-relief' | 'any-night' | 'step-aside' | 'go-look' | 'driver-salute'
   | 'mending' | 'hammer-stops' | 'face-down'

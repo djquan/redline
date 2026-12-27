@@ -1429,6 +1429,43 @@ test.describe('the Night Window', () => {
   test.use({ viewport: { width: 412, height: 570 } });
   const onCounter = (page: Page) => page.evaluate(() => window.redline.stage.world.getObjectByName('unclaimed-minute')?.visible);
 
+  for (const first of ['Drawer W', 'Red lunch tin']) test(`a ticket under the tray survives folding and Continue, starting with ${first}`, async ({ page }) => {
+    test.setTimeout(90_000);
+    await openStory(page, 'window', tale([], w => w.flag('claim-slip')), 7, { largeText: true, reduceMotion: first === 'Drawer W' });
+    await reach(page, '[data-choice=investigate]');
+    const tray = page.locator('.marker', { hasText: 'Lift the tray' });
+    for (const label of [first, first === 'Drawer W' ? 'Red lunch tin' : 'Drawer W']) {
+      await expect(page.locator('.marker').first()).toBeVisible();
+      await expect(tray).toHaveCount(0);
+      await page.locator('.marker', { hasText: label }).tap();
+      const file = label === 'Drawer W';
+      await expect(page.locator('.dialogue:visible')).toContainText(file ? 'LIFT THE TRAY' : 'Two rings');
+      const faces = file ? ['whitlock-file', 'crypt-stub'] : ['lunch-note'];
+      for (const [width, height] of [[412, 570], [751, 390], [704, 850], [344, 540]] as const) {
+        await page.setViewportSize({ width, height });
+        for (const face of faces) await expect.poll(() => readableInsert(page, face), { message: face + ' at ' + width }).toBe(true);
+      }
+      await page.locator('.dialogue .next').tap();
+    }
+    await expect(tray).toBeVisible();
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+    await expect(tray).toBeVisible();
+    await tapFind(page, 'lunch-tin', 1.5);
+    await expect(page.locator('.dialogue:visible')).toContainText('Yellow Room');
+    await expect.poll(() => readableInsert(page, 'admit-two')).toBe(true);
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+    await expect.poll(() => readableInsert(page, 'admit-two')).toBe(true);
+    await page.locator('.dialogue .next').tap();
+    await expect(page.locator('.marker:has-text("Ring for service")')).toBeVisible();
+    await expect(tray).toHaveCount(0);
+    await page.locator('.open-pack').tap();
+    await expect(page.locator('.story-items')).toContainText('Yellow Room');
+    await expect(page.locator('.story-items')).toContainText('M Street');
+    expect((await saved(page)).tale.deeds.filter(s => s.includes('Yellow Room'))).toHaveLength(1);
+  });
+
   test('tap the drawer pull, receiver, lunch tin, sneaker and brass service bell themselves', async ({ page }) => {
     await openStory(page, 'window', tale([], w => w.flag('riders-saved')));
     await reach(page, '[data-choice=investigate]');
@@ -1594,7 +1631,13 @@ test.describe('the Night Window', () => {
     for (const [label, clue] of [['Red lunch tin', 'Two rings'], ['Blue telephone', '10¢'], ['Drawer W', 'DESCRIPTION']] as const) {
       await page.locator('.marker', { hasText: label }).tap();
       await expect(talk).toContainText(clue);
+      if (label === 'Drawer W') {
+        await expect.poll(() => readableInsert(page, 'whitlock-file')).toBe(true);
+        expect(await readableInsert(page, 'crypt-stub')).toBe(false);
+        await expect(talk).not.toContainText('TRAY');
+      }
       if (label === 'Blue telephone') {
+        await expect.poll(() => readableInsert(page, 'phone-plate')).toBe(true);
         await expect.poll(() => page.evaluate(() => {
           const phone = window.redline.stage.world.getObjectByName('payphone')!;
           const body = phone.children.find(o => 'material' in o);
@@ -8569,7 +8612,7 @@ const miloPaperVisible = (page: Page, sheet: string) => page.evaluate(name => {
 }, sheet);
 
 /** The correct side faces the camera and the entire clue clears the dialogue. */
-const platformClue = (page: Page, name: string) => page.evaluate(key => {
+const readableInsert = (page: Page, name: string) => page.evaluate(key => {
   const { stage } = window.redline;
   const side = stage.world.getObjectByName(key) as Mesh | undefined;
   if (!side) return false;
@@ -8599,16 +8642,16 @@ for (const [width, height, reward] of [[412, 570, 'print'], [933, 610, 'picture'
     expect(await bench()).toBe(true);
     await page.locator('.marker:has-text("Red collar")').tap();
     await expect(page.locator('.dialogue')).toContainText('BISCUIT');
-    await expect.poll(() => platformClue(page, 'biscuit-tag')).toBe(true);
+    await expect.poll(() => readableInsert(page, 'biscuit-tag')).toBe(true);
     await reload();
     expect(await bench()).toBe(false);
-    await expect.poll(() => platformClue(page, 'biscuit-tag')).toBe(true);
+    await expect.poll(() => readableInsert(page, 'biscuit-tag')).toBe(true);
     await page.locator('.dialogue .next').tap();
     await expect(page.locator('.dialogue')).toContainText('find Milo');
-    await expect.poll(() => platformClue(page, 'milo-reward')).toBe(true);
+    await expect.poll(() => readableInsert(page, 'milo-reward')).toBe(true);
     await page.locator('.dialogue .next').tap();
     await expect(page.locator('.marker:has-text("Red collar")')).toHaveCount(0);
-    expect(await platformClue(page, 'milo-reward')).toBe(false);
+    expect(await readableInsert(page, 'milo-reward')).toBe(false);
     await page.locator('.open-pack').tap();
     await expect(page.locator('.story-items')).toContainText('Red collar');
     await page.locator('.pack [data-back]').tap();
@@ -9275,10 +9318,10 @@ for (const [width, height] of [[412, 570], [751, 390]] as const) {
     await reach(page, '.marker:has-text("Paper boat")');
     await expect(page.locator('.dialogue')).toContainText('ferry timetable');
     expect(await boat()).toBe(true);
-    await expect.poll(() => platformClue(page, 'ferry-sketch')).toBe(true);
+    await expect.poll(() => readableInsert(page, 'ferry-sketch')).toBe(true);
     await page.locator('.dialogue .next').tap();
     await expect(page.locator('.dialogue')).toContainText('wake the gull');
-    await expect.poll(() => platformClue(page, 'ferry-rhyme')).toBe(true);
+    await expect.poll(() => readableInsert(page, 'ferry-rhyme')).toBe(true);
     if (width === 412) await pickUpCollar();
     await reach(page, woman);
     await expect(page.locator('.speaker-name')).toHaveText('Denise Okafor');
