@@ -6,7 +6,7 @@ import { CALLED_STOPS, SHADY_GROVE, markRegister } from './crypt';
 import { cyl, mat } from './solids';
 import { closeUp, e, frame, turn, type Performance, type Performer } from './performance';
 import { whitlocks, yardLine } from './whitlocks';
-import { brassCatch } from './last-delivery';
+import { brassCatch, lastPassengers, ritaAndYou } from './last-delivery';
 import { lesson } from './dance';
 import { teaWithBrannoch, teaOnTheLog } from './tea';
 import { goodbye, stillUp, underGate } from './bridge-acting';
@@ -240,6 +240,8 @@ export function performanceFor(shot: ActingShot, at: THREE.Vector3, cast: Readon
   }
   switch (shot) {
     case 'brass-catch': return player && brassCatch(at, cast, player.actor, set);
+    case 'tie-tag': case 'goodbye-rita': case 'stranger': return player && ritaAndYou(shot, at, cast, player.actor);
+    case 'riders-out': case 'once-more': return player && lastPassengers(shot, at, cast, player.actor);
     case 'yard-line': return yardLine(at, cast, hero, set);
     case 'dial-home': case 'pick-up': case 'yes-love': case 'the-kitchen': case 'nine-seconds': case 'hang-up':
       return whitlocks(shot, at, cast, set);

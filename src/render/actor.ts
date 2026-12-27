@@ -352,9 +352,9 @@ export class Actor {
     const mark = this.current;
     this.mixer?.update(0);
     return () => {
-      if (mark && mark === this.current) {
+      if (mark) {
         this.mixer?.uncacheAction(mark.getClip());
-        this.current = undefined;
+        if (mark === this.current) this.current = undefined;
       }
       brim?.();
       this.root.position.copy(origin);
@@ -548,6 +548,7 @@ export class Actor {
     this.rest();
   }
   walk() { this.setMood('walk'); this.start('Running_A', false, 0.12, 1.15); }
+  stroll() { this.setMood('walk'); this.start('Walking_A', false, 0.1); }
   step() {
     this.setMood('walk');
     const duration = this.clips?.get('Walking_A')?.duration ?? 0.56;

@@ -3,6 +3,27 @@ import type { Actor } from './actor';
 import { batchSolids, box, cyl, mat } from './solids';
 import { steamRibbon } from './steam';
 import { yardPhone } from './yard';
+import { swatch } from './wardrobe';
+
+function openCoach() {
+  const { panel, finish } = swatch('open-coach');
+  const brass = '#c6874b', iron = '#23192a';
+  // The vestibule covers the two bright panes and mail slot when the doors slide aside.
+  panel(iron, 4.07, 3.78, 0.12, 0, 2.94, 0);
+  panel('#463339', 3.65, 3.42, 0.12, 0, 2.94, 0.035);
+  for (const side of [-1, 1]) {
+    panel(brass, 0.081, 3.57, 0.1, side * 1.8, 2.96, 0.14);
+    panel('#ffe0a0', 0.096, 3.4, 0.09, side * 1.65, 2.94, 0.16);
+    for (const y of [1.59, 3.97]) panel(brass, 0.4, 0.087, 0.087, side * 1.72, y, 0.18);
+  }
+  for (let i = 0; i < 4; i++) {
+    panel(iron, 3.73, 0.3, 0.44, 0, 1.02 - 0.29 * i, 0.2 + i * 0.4);
+    panel(brass, 3.76, 0.07, 0.12, 0, 1.15 - 0.29 * i, 0.39 + i * 0.4);
+  }
+  const stairs = finish();
+  stairs.position.set(20, 0, 4.37);
+  return stairs;
+}
 
 function paper(name: string, width: number, depth: number, paint: (g: CanvasRenderingContext2D) => void) {
   const c = document.createElement('canvas');
@@ -126,6 +147,9 @@ export function nightPost() {
 
   function show(name: string, visible: boolean, hero: Player | undefined, rita: Actor | undefined) {
     switch (name) {
+      case 'open-coach':
+        if (visible && !root.getObjectByName('open-coach')) root.add(openCoach());
+        break;
       case 'return-letter':
         letter.visible = true;
         if (visible) {

@@ -539,24 +539,30 @@ const ENDS: Record<End, Chapter['play']> = {
   },
   async forward(d, w) {
     await holdTogether(d, w);
-    await d.look({ x: 3.64, y: 3.45 }, 0.66, { shots: ['first-rain', null] });
-    await d.say(null, 'Out of ninety-eight stations and one bell tower they come, holding their hands out to feel the rain. All but the last car. It’s going by quite fast.', 'Rita hooks a length of string round your coat button. She pulls it tight with her teeth.');
-    await d.say(RITA, `Goodbye, ${w.name}. Hold still, please.`);
+    await d.look({ x: 3.64, y: 3.45 }, 0.66, { shots: ['first-rain'] });
+    await d.say(null, 'Out of ninety-eight stations and one bell tower they come, holding their hands out to feel the rain. All but the last car. It’s going by quite fast.');
+    await d.look({ x: 3.64, y: 3.45 }, 0.66, { acting: 'tie-tag' });
+    await d.say(null, 'Rita hooks a length of string round your coat button. She pulls it tight with her teeth.');
+    await d.say({ ...RITA, acting: 'goodbye-rita' }, `Goodbye, ${w.name}. Hold still, please.`);
     await d.scene('yard', 'night', 'solo');
     if (w.has('sent-knight')) await d.showObject('brass-knight', false);
     await d.crowd([{
       id: 'extra-nell-dad', name: 'Nell’s father', at: { x: 10, y: 2 }, facing: { x: 11, y: 3 },
       look: { ...WORKER, body: 'Rogue', hair: '#542f2b', cloth: '#493767', accent: '#d69c4c', features: ['glasses', 'tie'] },
-    }]);
+    }, ...crowd(5, [9, 3, 5, 2], { x: 10, y: 6 }).map((p, i) => ({ ...p, id: 'extra-mail-' + i }))]);
     await d.look({ x: 10.5, y: 3 }, 0.66, { acting: 'brass-catch' });
     await d.say(null, w.has('brass-catch') ? 'There’s the red coach. Through the glass you see a man with a white knight in his fist. He’s kept his thumb there, on the spot marked ME.'
       : 'There’s the red coach. You’re on the other side of the glass. A man with a white chess piece in his fist is showing you how to work the catch.',
       w.has('brass-catch') ? 'You put yours on ME TOO. Between the two of you it’s nothing.' : 'You put your thumb on the little brass tongue. He puts his on the other side. Between the two of you it’s nothing.');
+    await d.showObject('open-coach', true);
+    await d.look({ x: 10, y: 3 }, 0.66, { acting: 'riders-out' });
     await d.say(VOICE, 'Please have your tickets ready for inspection.', 'Is anybody there?');
-    await d.say(null, 'Some of them go straight away. Some turn back for their things. One walks a little way, comes back, gets on again and gets off again, just because he can.', 'You find the tag hanging off your coat. There are nine hundred signatures on the back. On the front, in a very good hand, somebody’s put FOUND.');
-    await d.crowd([{ look: RITA.look, at: { x: 9, y: 4 }, facing: { x: 8, y: 6 } }]);
-    await d.look({ x: 9, y: 4 }, 1.4);
-    await d.say(RITA, 'Hello, dear. Are you looking for somebody?');
+    await d.look({ x: 10, y: 3 }, 0.66, { acting: 'once-more' });
+    await d.say(null, 'Some of them go straight away. Some turn back for their things. One walks a little way, comes back, gets on again and gets off again, just because he can.');
+    await d.look({ x: 10, y: 3 }, 0.66, { acting: 'found-tag' });
+    await d.say(null, 'You find the tag hanging off your coat. There are nine hundred signatures on the back.', 'On the front, in a very good hand, somebody’s put FOUND.');
+    await d.crowd([{ ...RITA, id: 'extra-rita', at: { x: 9, y: 4 }, facing: { x: 8, y: 6 } }]);
+    await d.say({ ...RITA, acting: 'stranger' }, 'Hello, dear. Are you looking for somebody?');
   },
   async terminus(d, w) {
     await d.say(as('fizzwick'), w.has('song-forgotten') ? 'You asked me to forget it. I tried. Listen.' : w.sweetheart === 'fizzwick' ? 'You know this bit. Give me the nod when you want the whole train to hear it.' : 'Two notes everybody knows. Here’s the rest.');

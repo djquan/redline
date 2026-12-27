@@ -2595,10 +2595,22 @@ test.describe('Dead Letters', () => {
       expect((await stationFrame(page)).light).not.toEqual(rain.light);
       await page.locator('.dialogue .next').tap();
       await expect(page.locator('.dialogue')).toContainText('Rita hooks');
-      expect((await stationFrame(page)).yellow).toBeLessThan(rain.yellow);
+      const together = () => page.evaluate(() => {
+        const { stage, heroes } = window.redline;
+        const you = stage.units.get(heroes[0]!.id)!.actor;
+        const rita = stage.units.get('extra-rita')?.actor;
+        if (!rita || rita.root.position.distanceTo(you.root.position) > 2.8) return false;
+        return [you.root.getObjectByName('head'), rita.root.getObjectByName('head'), you.root.getObjectByName('return-address')].every(part => {
+          if (!part?.visible) return false;
+          const p = stage.project(part.getWorldPosition(part.position.clone()));
+          return document.elementFromPoint(p.x, p.y) === stage.renderer.domElement;
+        });
+      });
+      await expect.poll(together).toBe(true);
       await page.locator('.dialogue .next').tap();
       await expect(page.locator('.speaker-name')).toHaveText('Rita Bell');
       expect((await stationFrame(page)).textures).toBeLessThan(rain.textures);
+      await expect.poll(together).toBe(true);
       await page.locator('.dialogue .next').tap();
       await expect(page.locator('.dialogue')).toContainText('He’s kept his thumb there');
       const mailed = () => page.evaluate(() => window.redline.stage.world.getObjectByName('brass-knight')?.visible);
@@ -2629,13 +2641,45 @@ test.describe('Dead Letters', () => {
         const bolt = stage.world.getObjectByName('brass-catch')!;
         const position = bolt.getWorldPosition(bolt.position.clone());
         const hands = [father.grip('off')!, hero.grip('main')!];
-        return hands.every(hand => position.distanceTo(hand.getWorldPosition(position.clone())) < 0.48)
+        return hero.root.getObjectByName('return-address')?.visible
+          && hands.every(hand => position.distanceTo(hand.getWorldPosition(position.clone())) < 0.48)
           && bolt.getObjectByName('catch-tongue')!.rotation.z < -1.5;
       })).toBe(true);
       for (const [width, height] of [[344, 545], [751, 390], [704, 850], [412, 570]] as const) {
         await page.setViewportSize({ width, height });
         await expect.poll(atCatch, { message: String(width) }).toBe(true);
       }
+      await page.locator('.dialogue .next').tap();
+      await expect(page.locator('.dialogue')).toContainText('Please have your tickets');
+      await expect.poll(() => page.evaluate(() => {
+        const { stage } = window.redline;
+        const riders = [...stage.units.keys()].filter(id => id.startsWith('extra-mail-'));
+        return riders.length >= 4 && !!stage.world.getObjectByName('open-coach')?.visible
+          && !stage.world.getObjectByName('mail-threshold');
+      })).toBe(true);
+      const onBoard = () => page.evaluate(() => {
+        const passenger = window.redline.stage.units.get('extra-mail-4')!.actor.root;
+        return passenger.visible && passenger.position.y > 0.92;
+      });
+      await expect.poll(onBoard).toBe(false);
+      await page.locator('.dialogue .next').tap();
+      await expect(page.locator('.dialogue')).toContainText('Is anybody there?');
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.locator('.dialogue .next').tap();
+      await expect(page.locator('.dialogue')).toContainText('just because he can');
+      await expect.poll(onBoard).toBe(true);
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+      await expect.poll(onBoard).toBe(false);
+      await page.locator('.dialogue .next').tap();
+      await expect.poll(() => readableInsert(page, 'nine-hundred')).toBe(true);
+      await page.reload();
+      await page.getByRole('button', { name: /^Continue/ }).tap();
+      await expect.poll(() => readableInsert(page, 'nine-hundred')).toBe(true);
+      await page.locator('.dialogue .next').tap();
+      await expect.poll(() => readableInsert(page, 'found-tag')).toBe(true);
+      await page.locator('.dialogue .next').tap();
+      await expect(page.locator('.dialogue')).toContainText('Are you looking for somebody');
+      await expect.poll(together).toBe(true);
     }
     await reach(page, '.dialogue:has-text("Copper Kettle") .next');
     expect(await page.evaluate(() => window.redline.stage.world.getObjectByName('little-crown')!.visible)).toBe(!send);

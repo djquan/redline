@@ -121,7 +121,8 @@ function rubbing(g: Ink, names: boolean) {
   g.fillStyle = '#24597a'; print(g, 'ME TOO', 619, 260, 68);
 }
 
-export function inspectMail(item: 'nell-envelope' | 'pencil-rubbing') {
+export function inspectMail(item: 'nell-envelope' | 'pencil-rubbing' | 'found-tag') {
+  if (item === 'found-tag') return foundTag();
   const group = new THREE.Group(), front = item === 'nell-envelope';
   const page = (name: string, draw: (g: Ink) => void) =>
     printedFace(name, new THREE.PlaneGeometry(3.84, 2.56), 960, 640, draw);
@@ -134,4 +135,71 @@ export function inspectMail(item: 'nell-envelope' | 'pencil-rubbing') {
     group.rotation.set((1 - lift) * 0.35, 0, first.visible ? -0.052 : 0.028);
   });
   return { view, page(line: number) { first.visible = line === 1; second.visible = !first.visible; } };
+}
+
+/** Thirty rows of thirty signatures. Each little scribble has a different slant,
+ * number of uprights, pen and flourish. The tag turns over on the player's tap. */
+function foundTag() {
+  const tag = new THREE.Group();
+  const shape = new THREE.Shape();
+  shape.moveTo(-1.92, -0.79);
+  shape.lineTo(-1.51, -1.16); shape.lineTo(1.92, -1.16);
+  shape.lineTo(1.92, 1.16); shape.lineTo(-1.51, 1.16); shape.lineTo(-1.92, 0.79);
+  shape.closePath();
+  const hole = new THREE.Path();
+  hole.absarc(-1.53, 0, 0.093, 0, 2 * Math.PI, true);
+  shape.holes.push(hole);
+  function face(back: boolean) {
+    const page = new THREE.ShapeGeometry(shape);
+    const pos = page.getAttribute('position'), uv = page.getAttribute('uv');
+    for (let i = 0; i < pos.count; i++) uv.setXY(i, (pos.getX(i) + 1.92) / 3.84, 0.5 + pos.getY(i) / 2.32);
+    const sheet = printedFace(back ? 'nine-hundred' : 'found-tag', page, 1152, 696, g => {
+      g.fillStyle = '#e7bc81'; g.fillRect(0, 0, 1152, 696);
+      g.strokeStyle = '#7d4934'; g.lineWidth = 10;
+      g.beginPath(); g.arc(117, 348, 54, 0, Math.PI * 2); g.stroke();
+      g.fillStyle = '#fae5bc'; g.fillRect(204, 26, 920, 644);
+      if (back) {
+        g.lineCap = 'round';
+        for (let n = 0; n < 900; n++) {
+          g.save();
+          g.translate(210 + n % 30 * 30, 46 + Math.floor(n / 30) * 21);
+          g.rotate(Math.sin(n * 8.3) * 0.19);
+          g.strokeStyle = ['#392448', '#485476', '#3b3029', '#73404c', '#24374d'][n % 5]!;
+          g.lineWidth = 1.5 + 0.59 * Math.sin(n * 7);
+          g.beginPath(); g.moveTo(0, 0);
+          const loops = 2 + (n * 7 + Math.floor(n / 3)) % 5;
+          for (let i = 0; i < loops; i++) {
+            const x = i * 22 / loops, h = i === 0 ? 15 : 8 + 5 * Math.cos(n + i * 6.9);
+            g.bezierCurveTo(x + 14, -h * 1.7, x - 5, -h, x + 22 / loops, 0);
+          }
+          g.lineTo(26, -6 + 6 * Math.cos(n)); g.stroke();
+          g.restore();
+        }
+        return;
+      }
+      g.fillStyle = '#452629'; g.font = 'bold 46px monospace'; g.fillText('NIGHT MAIL    /    8:46', 266, 112);
+      g.fillRect(251, 144, 814, 7);
+      g.font = 'bold 48px monospace'; g.fillText('RETURN ADDRESS', 264, 526);
+      g.fillStyle = '#985545'; g.fillRect(259, 608, 817, 5);
+      g.strokeStyle = '#912836'; g.lineWidth = 16; g.lineCap = 'round';
+      g.stroke(new Path2D('M253 598 Q652 533 1062 555 L278 564 L1049 608'));
+      g.translate(664, 372); g.rotate(-0.065); g.textAlign = 'center';
+      g.fillStyle = '#49326a'; g.font = 'bold italic 192px serif'; g.fillText('FOUND', 0, 0);
+      g.strokeStyle = '#49326a'; g.lineWidth = 7;
+      g.stroke(new Path2D('M-305 32 Q-45 13 339 35'));
+    });
+    tag.add(sheet);
+    return sheet;
+  }
+  const back = face(true), front = face(false);
+  front.rotation.x = Math.PI;
+  let turn = false, t = 0;
+  const view = closeup(tag, true, (_, lift, dt, still) => {
+    if (turn) t = still ? 1 : Math.min(1, t + dt / 0.48);
+    tag.rotation.set((1 - lift) * 0.4 + Math.PI * THREE.MathUtils.smoothstep(t, 0, 1), 0, -0.045, 'ZXY');
+    back.visible = t < 0.5;
+    front.visible = !back.visible;
+    tag.position.y = -1.24 * (1 - lift);
+  });
+  return { view, page(line: number) { turn = line > 1; } };
 }

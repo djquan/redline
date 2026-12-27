@@ -717,7 +717,7 @@ export class Stage {
     const parcel = shot === 'for-denise' || shot === 'for-marcus';
     const bench = shot === 'collar-tag' || shot === 'timetable';
     const evidence = shot === 'lunch-note' || shot === 'phone-plate' || shot === 'claim-form' || shot === 'matched-claim' || shot === 'dance-card';
-    const mail = shot === 'nell-envelope' || shot === 'pencil-rubbing';
+    const mail = shot === 'nell-envelope' || shot === 'pencil-rubbing' || shot === 'found-tag';
     if (parcel || bench || mail || evidence || shot === 'glass' || shot === 'chip' || shot === 'one-way') {
       const owner = this.units.get(shot === 'chip' ? 'foe-1' : hero);
       if (!owner) return;
