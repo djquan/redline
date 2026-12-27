@@ -10893,6 +10893,57 @@ test('the Mall reveals the bell after Denise points it out, then opens the door 
   await threshold();
 });
 
+test('two red knots get a rescue crew across the Mall even without Ray, and leave a signed receipt', async ({ page }) => {
+  await page.setViewportSize({ width: 344, height: 545 });
+  const t = tale(['maren', 'pip', 'grukka'], w => {
+    w.tale.aid = { healer: 'pip', patient: 'maren', method: 'mail-tube', raised: false };
+    w.flag('two-knots');
+    w.afterFight({ falls: 0, defeated: 0, fallen: [], living: 0, caught: true });
+    w.earn(52);
+  });
+  await openStory(page, 'mall', t, 7, { reduceMotion: true, largeText: true });
+  await reach(page, '.marker:has-text("Denise")');
+  await reach(page, '[data-choice=so]');
+  const talk = page.locator('.dialogue:visible');
+  await talk.locator('.next').tap();
+  await expect(talk).toContainText('Maren');
+  await expect(page.locator('.speaker-name')).toHaveText('Pip Underlark');
+  await talk.locator('.next').tap();
+  await expect(page.locator('.speaker-name')).toHaveText('Maren Holt');
+  await expect(talk).toContainText('Pip');
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.speaker-name')).toHaveText('Maren Holt');
+  await page.setViewportSize({ width: 751, height: 390 });
+  await expect.poll(() => page.evaluate(() => {
+    const { stage } = window.redline;
+    return ['pip', 'maren'].every(id => {
+      const actor = stage.units.get(id)!.actor;
+      const p = stage.project(actor.root.position.clone());
+      return actor.root.visible && document.elementFromPoint(p.x, p.y) === stage.renderer.domElement;
+    });
+  })).toBe(true);
+  await reach(page, '.dialogue:has-text("Crew travel on one ticket") .next');
+  await expect(talk).toContainText('down from 150 to 50 silver');
+  await expect(page.locator('[data-choice=pay]')).toContainText('2 silver left');
+  await page.locator('[data-choice=pay]').tap();
+  await reach(page, '.dialogue:has-text("receipt") .next');
+  await expect(talk).toContainText('Pip and Maren');
+  await expect.poll(() => readableInsert(page, 'rescue-ticket')).toBe(true);
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await page.setViewportSize({ width: 344, height: 545 });
+  await expect.poll(() => readableInsert(page, 'rescue-ticket')).toBe(true);
+  await page.locator('.open-pack').tap();
+  await expect(page.locator('.story-items')).toContainText('RESCUE CREW');
+  await expect(page.locator('.story-items')).toContainText('Pip and Maren');
+  expect((await saved(page)).tale.silver).toBe(2);
+  expect((await saved(page)).tale.flags).not.toContain('riders-saved');
+  await page.locator('.pack [data-back]').tap();
+  await talk.locator('.next').tap();
+  await expect.poll(() => readableInsert(page, 'rescue-ticket')).toBe(false);
+});
+
 test('one crew fare buys a paper receipt, charges once on Continue and comes back to Ray', async ({ page }) => {
   await page.setViewportSize({ width: 412, height: 570 });
   const t = tale(['maren', 'grukka', 'brannoch'], w => { w.flag('riders-saved'); w.earn(57); });

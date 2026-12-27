@@ -171,23 +171,25 @@ export function atTheFire(shot: Confession, at: THREE.Vector3, maren: Actor, smi
   };
 }
 
-/** Both sleeves come into the firelight, even when the pair are different heights. */
+/** Both sleeves stay in frame at the pool and by the fire, even when the pair are different heights. */
 export function tieKnots({ knots, moment }: KnotsShot, at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, set: THREE.Object3D) {
   const a = cast.get(knots[0])?.actor, b = cast.get(knots[1])?.actor;
   if (!a || !b) return;
-  const left = a.takeMark(17.96, 18.84, 2.09, {});
-  const right = b.takeMark(19.07, 17.73, -0.32, {});
+  const pool = moment === 'vouch' || moment === 'confirm';
+  const x = pool ? 22.5 : 18.515, z = pool ? 19.55 : 18.285;
+  const left = a.takeMark(x - 0.555, z + 0.555, 2.09, {});
+  const right = b.takeMark(x + 0.555, z - 0.555, -0.32, {});
   const hands = [a, b].map((actor, i) => {
     const lift = 1.65 + (actor.look.scale - (i ? a : b).look.scale) * 1.3;
     return turn(actor, 'upperarmr', e(2.47, 0, 0.61), e(lift, 0, 0.14));
   });
   const reply = moment === 'reply' || moment === 'bound';
-  const nod = turn(reply ? b : a, 'head', e(0.32), e(0.04));
-  const thread = reply ? undefined : redThread(a, b);
+  const nod = turn(reply || moment === 'vouch' ? b : a, 'head', e(0.32), e(0.04));
+  const thread = reply || pool ? undefined : redThread(a, b);
   if (thread) set.add(thread.wool);
   let time = 0;
   const tall = Math.max(a.labelHeight, b.labelHeight) > 3;
-  at.set(18.515, tall ? 1.56 : 1.23, 18.285);
+  at.set(x, tall ? 1.56 : 1.23, z);
   return closeUp(cast, [a, b], {
     nameSide: 'above', framing: frame(4.58, tall ? 3.95 : 3.48),
     tick(dt, still) {

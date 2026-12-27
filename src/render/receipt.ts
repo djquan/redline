@@ -100,3 +100,45 @@ export function chocolateCoin() {
   });
   return { view, page: undefined };
 }
+
+/** Two people share one signature line. A strand of wool caught in the punch. */
+export function rescueTicket(names: [string, string]) {
+  const slip = new THREE.Group();
+  const face = printedFace('rescue-ticket', new THREE.PlaneGeometry(3.92, 2.36), 1176, 708, g => {
+    const paper = g.createLinearGradient(0, 0, 1176, 250);
+    paper.addColorStop(0, '#f2c284'); paper.addColorStop(0.5, '#fff3cf'); paper.addColorStop(1, '#f5d79f');
+    g.fillStyle = paper; g.fillRect(0, 0, 1176, 708);
+    g.strokeStyle = '#5e4033'; g.lineWidth = 6; g.strokeRect(44, 38, 1088, 632);
+    g.fillStyle = '#213c46'; g.fillRect(43, 37, 1090, 131);
+    g.fillStyle = '#fff1ca'; g.font = 'bold 65px monospace';
+    g.fillText('POOL TOLL', 80, 125); g.textAlign = 'right'; g.fillText('50 SILVER', 1080, 125);
+    g.textAlign = 'center';
+    g.fillStyle = '#902137'; g.font = 'bold 112px serif';
+    g.fillText('RESCUE CREW', 588, 293);
+    g.fillStyle = '#372821'; g.font = 'bold 52px monospace'; g.fillText('ONE TICKET • ALL HANDS', 588, 369);
+    g.fillRect(91, 566, 994, 4);
+    g.fillStyle = '#29437d';
+    for (const [i, name] of names.entries()) {
+      g.save();
+      g.translate(326 + i * 510, 539); g.rotate(i ? 0.044 : -0.054);
+      g.font = i ? 'italic bold 107px serif' : 'italic 116px serif';
+      g.fillText(name, 0, 0, 442); g.restore();
+    }
+    g.fillStyle = '#674636'; g.font = 'italic 63px serif'; g.fillText('D. Okafor', 585, 637);
+    g.globalCompositeOperation = 'destination-out';
+    for (const x of [0, 1176]) for (let y = 12; y < 708; y += 36) {
+      g.beginPath(); g.arc(x, y, 11, 0, 2 * Math.PI); g.fill();
+    }
+    g.beginPath(); g.arc(590, 463, 26, 0, 2 * Math.PI); g.fill();
+    g.globalCompositeOperation = 'source-over';
+    g.lineCap = 'round'; g.strokeStyle = '#cb213a'; g.lineWidth = 14;
+    g.stroke(new Path2D('M590 461 Q568 492 613 506 C643 491 604 450 583 479 Q563 500 525 433 M598 483 Q623 473 653 419'));
+  });
+  face.material.alphaTest = 0.5;
+  slip.add(face);
+  const view = closeup(slip, true, (_, lift) => {
+    slip.rotation.set(0.54 * (1 - lift), 0, 0.035);
+    slip.position.y = -1.9 * (1 - lift);
+  });
+  return { view, page: undefined };
+}

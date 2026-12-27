@@ -67,8 +67,9 @@ export function storyItems(tale: Tale) {
   });
   if (has('toll-notice') && !has('know-dead')) items.push({ icon: 'receipt', name: 'Notice from the taxi', text: TOLL_NOTICE +
     (has('riders-saved') ? ' Denise saw you help the people in the last car.' : '') });
-  if (has('toll-receipt')) items.push({ icon: 'receipt', name: 'Toll receipt', text: has('crew-fare')
-    ? 'CREW · 50 silver for the whole party. Denise wrote your names underneath.'
+  if (has('toll-receipt')) items.push({ icon: 'receipt', name: 'Toll receipt', text: has('rescue-fare') && tale.aid
+    ? `RESCUE CREW · 50 silver for the whole party. ${namesOf([tale.aid.healer, tale.aid.patient])} signed on the same line.`
+    : has('crew-fare') ? 'CREW · 50 silver for the whole party. Denise wrote your names underneath.'
     : 'PAID IN FULL. Half a page of close figures and a little drawing of a dog in the margin.' });
   if (has('town-ferry')) items.push({ icon: 'boat', name: 'Ferry stub', text: 'Passengers · TOLLGATE. Hob ran out of room for the E. Underneath he’s added, “Vane too.”' });
   else if (has('ferry-pass')) items.push({ icon: 'boat', name: 'Night ferry pass', text: has('ferry-crossed')

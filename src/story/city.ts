@@ -1,7 +1,8 @@
 import { type Cast, fit } from '../rules/monster';
 import type { Bystander, Chapter, Director, Speaker } from './director';
 import { CAROL, COYLE, DENISE, HOB, JULES, KEEPER, NETTLE, RAY, TRAVELLER, VANE, VOICE, WORKER, as, battle, chorus, crowd, only, spoken } from './people';
-import { tollFare } from './toll';
+import { rescueCrew, tollFare } from './toll';
+import { appeal } from './knots';
 import { boat, crossing, takeBoat } from './ferry';
 import { ALDIS } from './local';
 import { MATES, type Mate, type World, buildOf, firstName, namesOf } from './world';
@@ -195,11 +196,14 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
       await d.say(KEEPER, feel.id === 'no' ? 'She had a kitchen. You had a life. I keep a record of the fare, not what you left behind.' : feel.id === 'joke'
         ? 'They usually ask me whether it hurt.' : 'For you, nothing. The woman’s on duty.' + count);
       const pip = w.along('pip') && w.bond('pip').regard >= 1 && !w.has('badge-used');
-      const { fare, crew } = tollFare(w);
+      const { fare, crew } = tollFare(w), rescue = rescueCrew(w);
       const guard = fit(ANSWERING, passengers + 1).slice(1).at(-1);
       const advantage = guard?.round ? `Block reinforcements in round ${guard.round}` : guard ? 'Face the Tollkeeper alone' : 'Weaken the Tollkeeper';
       if (crew) {
-        await d.say(DENISE, w.has('boarding-call') ? 'Hold on. They cleared my last car. Ray and I couldn’t have done it alone. Put them down as crew.' : 'Wait. They got my driver and three passengers out of there. Put them down as crew.');
+        if (rescue) {
+          await appeal(d, rescue);
+          await d.say(DENISE, 'First aid and rescue. I’ve got two vacancies. Put the whole lot down as crew.');
+        } else await d.say(DENISE, w.has('boarding-call') ? 'Hold on. They cleared my last car. Ray and I couldn’t have done it alone. Put them down as crew.' : 'Wait. They got my driver and three passengers out of there. Put them down as crew.');
         await d.say(KEEPER, 'That so? Crew travel on one ticket. I’ll need your signature, ma’am.');
       }
       const quote = crew ? `That brings it down from ${passengers * fare} to ${fare} silver. How will you pay?`
@@ -219,10 +223,17 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
         if (fare) {
           w.earn(-fare);
           if (crew) w.flag('crew-fare');
+          if (rescue) w.flag('rescue-fare');
           w.flag('toll-receipt');
           w.did(`You paid ${fare} silver to cross the Mall. The Tollkeeper gave you a receipt.`);
           await d.say(KEEPER, 'I’ve been carrying this pad for ninety years. Nobody ever asks for a receipt.');
-          await d.say(null, crew ? 'He prints CREW in the space for a name. Denise signs, then takes the pencil back and adds all your names anyway.'
+          if (rescue) {
+            const pair = namesOf([rescue.healer, rescue.patient]);
+            w.did(`${pair} got everyone across on one rescue crew ticket.`);
+            await d.look({ x: 10.1, y: 7.65 }, 0.62, { acting: { rescueTicket: [firstName(rescue.healer), firstName(rescue.patient)] } });
+            await d.say(null, `Denise signs. Under RESCUE CREW, ${pair} sign on the same line. The two red knots touch.`);
+            await d.look({ x: 10.1, y: 7.65 }, 0.62);
+          } else await d.say(null, crew ? 'He prints CREW in the space for a name. Denise signs, then takes the pencil back and adds all your names anyway.'
             : 'He counts it twice. He licks the end of a pencil, out of habit, and writes PAID IN FULL.');
         } else {
           w.did('You crossed alone on the fare you’d already paid.');

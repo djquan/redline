@@ -78,3 +78,26 @@ export async function twoKnots(d: Director, w: World) {
   await d.say(null, `Two Knots · Once a fight, ${who} can stop up to 4 damage when a hit would leave ${friend} at half health or less. Keep them within 10 feet and in sight.`);
   await d.look({ x: 9.5, y: 7.5 }, 0.83);
 }
+
+const vouch: Record<Mate, (name: string) => string> = {
+  pip: name => `Hang on. Under my name. See where it’s rubbed out? ${name} did that. Saved my life.`,
+  maren: name => `You’ve got me down as a passenger. You’d have me down as cargo if it weren’t for ${name}.`,
+  brannoch: name => `Here. I’ve signed a book like that before. I’d be in yours twice if ${name} hadn’t caught me.`,
+  grukka: name => `You keep a list of people who cheat you? Put ${name} down. I was yours for a breath there.`,
+  fizzwick: name => `Has my name got a line through it? Thank ${name}. Came in right on cue.`,
+  ilyrene: name => `I can account for that erasure. You entered my name a little prematurely. ${name} intervened.`,
+};
+
+const returnFavor: Record<Mate, (name: string) => string> = {
+  pip: name => `Check mine while you’re in there. ${name} patched me up. You missed out on a perfectly good thief.`,
+  maren: name => `${name} got to me first. See these knots? That’s how we find each other in a fight.`,
+  brannoch: name => `I’ve still got a scar where ${name} put me back together. Want to see?`,
+  grukka: name => `${name} mended me first. I was a poor patient. Ask anybody.`,
+  fizzwick: name => `You should see what ${name} did for me. Look. Both arms still go all the way up.`,
+  ilyrene: name => `And ${name} treated my injuries. If you’re keeping records I’d like them to be complete.`,
+};
+
+export async function appeal(d: Director, { patient, healer }: Aid) {
+  await d.say({ ...as(healer), to: as(patient), acting: { knots: [patient, healer], moment: 'vouch' } }, vouch[healer](firstName(patient)));
+  await d.say({ ...as(patient), to: as(healer), acting: { knots: [patient, healer], moment: 'confirm' } }, returnFavor[patient](firstName(healer)));
+}

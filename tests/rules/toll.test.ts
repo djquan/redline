@@ -47,3 +47,19 @@ test('the taxi notice hints at a crew ticket before the crossing without reveali
   w.flag('know-dead');
   expect(paper()).toBeUndefined();
 });
+
+test('both companions have to cross together and the knot has to have held to qualify as a rescue crew', () => {
+  const w = new World(newTale({ ...PREMADES[0]!, id: 'you' }));
+  w.join('maren'); w.join('pip'); w.join('ilyrene');
+  w.flag('two-knots');
+  w.tale.aid = { healer: 'pip', patient: 'maren', method: 'mail-tube', raised: false };
+  expect(tollFare(w)).toEqual({ crew: false, fare: 150 });
+  w.afterFight({ falls: 0, living: 0, fallen: [], caught: true, defeated: 0 });
+  expect(tollFare(w)).toEqual({ crew: true, fare: 50 });
+  w.muster(['maren', 'ilyrene']);
+  expect(tollFare(w)).toEqual({ crew: false, fare: 100 });
+  w.muster(['maren', 'pip']);
+  expect(tollFare(w)).toEqual({ crew: true, fare: 50 });
+  w.part('pip', 'gone');
+  expect(tollFare(w)).toEqual({ crew: false, fare: 50 });
+});

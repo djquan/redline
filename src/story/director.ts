@@ -18,7 +18,7 @@ import type { Mate, World } from './world';
 
 export type StoryCue = 'two-rings' | 'ringback' | 'service' | 'bell' | 'knock' | 'watch' | 'doors' | 'answer';
 export interface CampShot { companion: Mate; moment: 'ask' | 'stay' | 'friends' | 'part' }
-export interface KnotsShot { knots: [Mate, Mate]; moment: 'thread' | 'offer' | 'reply' | 'bound' }
+export interface KnotsShot { knots: [Mate, Mate]; moment: 'thread' | 'offer' | 'reply' | 'bound' | 'vouch' | 'confirm' }
 export interface CookingShot { cooks: Recipe['cooks']; speaking: Mate }
 export interface SupperShot { meal: Recipe['id'] | undefined; moment: 'gate' | 'steam' | 'stay' }
 export interface LampShot { lamp: true; stamp?: Stamp }
@@ -44,7 +44,7 @@ export type ActingShot = 'local-board' | { wave: string } | { atKettle: Recipe['
   | 'third-cup' | 'tea-for-two' | 'sip' | 'shared-sip' | 'hessa-cup' | 'cup-by-the-fire' | 'red-wool'
   | 'across-camp' | 'red-scarf' | 'the-child' | 'sit-down' | 'walk-home'
   | 'glass' | 'chip' | 'collar-tag' | 'timetable' | 'broken-wave' | 'return-shoe' | 'lost-shoe' | 'sole' | 'bells' | 'promise' | 'sleeve' | 'chant' | 'register' | 'route-end' | 'ink-blot' | 'warning' | 'first' | 'erased';
-export type StoryShot = ActingShot | ReceiptShot | LampShot | { request: string };
+export type StoryShot = ActingShot | ReceiptShot | { rescueTicket: [string, string] } | LampShot | { request: string };
 export type StreetShot = 'glove' | 'first-rain' | 'last-car' | 'clearing' | 'pulse';
 /** Change the framing between pages while keeping the whole speech one save point. */
 export type Cut = { line: number; at: Pt; wide: number; reveal?: StoryObject }
