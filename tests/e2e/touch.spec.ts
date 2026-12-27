@@ -215,7 +215,12 @@ test.describe('on the cover screen', () => {
     await startFight(page);
     const goal = await openSquare(page);
     await page.touchscreen.tap(goal.at.x, goal.at.y);
-    await expect(page.locator('.tip .go')).toBeVisible();
+    await expect(page.locator('.tip .go')).toHaveText('Move here');
+    // The picked square can be anywhere above the action bar, including
+    // directly under the old position of the Move here or Cancel button.
+    expect(await page.locator('.tip').evaluate(el => el.getBoundingClientRect().top
+      >= document.querySelector('.bar')!.getBoundingClientRect().top)).toBe(true);
+    expect(await lost(page, '.tip')).toEqual([]);
     expect(await page.evaluate(p => document.elementFromPoint(p.x, p.y)?.tagName, goal.at)).toBe('CANVAS');
     await page.touchscreen.tap(goal.at.x, goal.at.y);
     await expect.poll(() => where(page, goal.id)).toEqual(goal.cell);

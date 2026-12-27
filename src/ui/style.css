@@ -875,6 +875,10 @@ button.waiting { border-color: transparent; } .waiting small { display: block; m
 
 .hud.touch:has(.tip:not([hidden]) .cancel-preview) .bar .row [data-back] { visibility: hidden; }
 @media (max-width: 540px) {
+  /* Confirm a short move in the action tray. Keep its height so the
+     camera and the square under the finger stay put for a second tap. */
+  .hud.touch:has(.tip:not([hidden]) > b + .commit .cancel-preview) .bar :is(.acts, .more-actions) { visibility: hidden; }
+  .touch .tip:has(> b + .commit .cancel-preview) { bottom: calc(5px + var(--sab)); }
   .hud.touch:has(.tip:not([hidden]) > .hp ~ .commit .cancel-preview) .bar .whose { visibility: hidden; }
 }
 
