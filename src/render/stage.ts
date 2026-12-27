@@ -1815,10 +1815,16 @@ export class Stage {
   /** Anything tall that stands between the camera and a body goes glassy. */
   private fadeTalls(dt: number) {
     for (const p of this.talls) {
-      const hiding = [...this.units.values()].some((u) => { const dx = p.x - u.actor.root.position.x, dz = p.z - u.actor.root.position.z, along = (dx + dz) * Math.SQRT1_2, across = Math.abs(dx - dz) * Math.SQRT1_2; return along > 0.2 && along < p.reach && across < p.wide; });
-      const want = hiding && p !== this.featured ? 0.28 : 1;
+      const featured = p === this.featured || p.object === this.performance?.featured;
+      const hiding = !featured && [...this.units.values()].some(({ actor }) => {
+        if (!actor.root.visible) return false;
+        const dx = p.x - actor.root.position.x, dz = p.z - actor.root.position.z;
+        const along = (dx + dz) * Math.SQRT1_2, across = Math.abs(dx - dz) * Math.SQRT1_2;
+        return along > 0.2 && along < p.reach && across < p.wide;
+      });
+      const want = hiding ? 0.28 : 1;
       if (Math.abs(p.opacity - want) < 0.01) continue;
-      p.opacity += (want - p.opacity) * Math.min(1, dt * 8);
+      p.opacity += (want - p.opacity) * (featured ? 1 : Math.min(1, dt * 8));
       for (const m of p.materials) { m.opacity = p.opacity; m.depthWrite = p.opacity > 0.6; }
     }
   }

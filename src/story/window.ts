@@ -119,15 +119,20 @@ async function office(d: Director, w: World) {
   }
   await d.showObject('unclaimed-minute', false);
   await d.crowd([{ ...ARTHUR, id: 'extra-arthur', at: { x: 13, y: 8 }, facing: PHONE }]);
-  await d.look({ x: PHONE.x + 0.5, y: PHONE.y + 0.5 }, 0.65);
-  await d.say(null, 'Arthur takes the watch to the phone and dials. He lets it ring twice and hangs up.', 'Before he can get his hand off the receiver it rings back.');
-  await d.say({ ...CAROL, name: 'Carol Whitlock · on the phone' }, 'You absolute son of a bitch. Are you in safe?');
-  await d.say(ARTHUR, 'Yes, love.');
-  await d.say({ ...CAROL, name: 'Carol Whitlock · on the phone' }, 'Good. Now listen. I’ve had the kitchen done.');
+  const atPhone = { x: PHONE.x + 0.5, y: PHONE.y + 0.5 };
+  await d.look(atPhone, 0.65, { acting: 'dial-home' });
+  await d.cue('two-rings');
+  await d.say(null, 'Arthur hangs the watch on a little hook by the phone. He dials and lets it ring twice.', 'He hangs up. For a second he looks frightened.');
+  const voice = { ...CAROL, name: 'Carol Whitlock · on the phone' };
+  await d.cue('ringback');
+  await d.say({ ...voice, acting: 'pick-up' }, 'You absolute son of a bitch. Are you in safe?');
+  await d.say({ ...ARTHUR, acting: 'yes-love' }, 'Yes, love.');
+  await d.say({ ...voice, acting: 'the-kitchen' }, 'Good. Now listen. I’ve had the kitchen done.');
+  await d.look(atPhone, 0.65, { acting: 'nine-seconds' });
   await d.say(null, 'She gets all the way round the kitchen, including what they did about that awful corner by the stove. He asks about the price. She lies. He knows.', 'There are nine seconds left. They spend them laughing.');
   w.flag('minute-returned'); w.did('You put Arthur Whitlock through to Carol on M Street.');
   w.judged({ pip: 1, brannoch: 1, ilyrene: 1 });
-  await d.say(ARTHUR, 'I did that kitchen.');
+  await d.say({ ...ARTHUR, acting: 'hang-up' }, 'I did that kitchen.');
 }
 
 export const WINDOW: Chapter = {

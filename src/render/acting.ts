@@ -5,6 +5,7 @@ import { release } from './assets';
 import { CALLED_STOPS, SHADY_GROVE, markRegister } from './crypt';
 import { cyl, mat } from './solids';
 import { closeUp, e, frame, turn, type Performance, type Performer } from './performance';
+import { whitlocks } from './whitlocks';
 import { lesson } from './dance';
 import { teaWithBrannoch, teaOnTheLog } from './tea';
 import { goodbye, stillUp, underGate } from './bridge-acting';
@@ -237,6 +238,8 @@ export function performanceFor(shot: ActingShot, at: THREE.Vector3, cast: Readon
     return player && friend && lastEvening(shot, at, cast, player.actor, friend, set);
   }
   switch (shot) {
+    case 'dial-home': case 'pick-up': case 'yes-love': case 'the-kitchen': case 'nine-seconds': case 'hang-up':
+      return whitlocks(shot, at, cast, set);
     case 'dance-hob': case 'dance-you': return lesson(at, cast, shot === 'dance-hob' ? 'extra-hob' : hero);
     case 'return-shoe': case 'lost-shoe': return lastCar(at, cast, shot === 'return-shoe');
     case 'broken-wave': return brokenWave(at, cast);

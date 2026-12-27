@@ -15,7 +15,7 @@ import type { Hotspot } from '../game/explore';
 import type { TimeOfDay } from '../world/scenes';
 import type { Mate, World } from './world';
 
-export type StoryCue = 'service' | 'bell' | 'knock' | 'watch' | 'doors' | 'answer';
+export type StoryCue = 'two-rings' | 'ringback' | 'service' | 'bell' | 'knock' | 'watch' | 'doors' | 'answer';
 export interface CampShot { companion: Mate; moment: 'ask' | 'stay' | 'friends' | 'part' }
 export interface SupperShot { meal: Recipe['id'] | undefined; moment: 'gate' | 'steam' | 'stay' }
 export type ActingShot = CampShot | SupperShot | 'watch-floor' | 'clean-boots' | 'tracker' | 'dent' | 'salute' | 'chair'
@@ -27,6 +27,7 @@ export type ActingShot = CampShot | SupperShot | 'watch-floor' | 'clean-boots' |
   | 'cousins' | 'two-notes'
   | 'flash-of-red' | 'there-you-are' | 'the-other-cup' | 'come-here' | 'on-her-palm'
   | 'cold-pocket' | 'pips-badge' | 'one-way'
+  | 'dial-home' | 'pick-up' | 'yes-love' | 'the-kitchen' | 'nine-seconds' | 'hang-up'
   | 'lunch-note' | 'phone-plate' | 'claim-form' | 'matched-claim' | 'dance-card' | 'dance-hob' | 'dance-you'
   | 'on-a-nail' | 'between-bones' | 'nobody-came' | 'ring-of-keys' | 'check-route' | 'on-the-step'
   | 'pin-relief' | 'any-night' | 'step-aside' | 'go-look' | 'driver-salute'

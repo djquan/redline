@@ -1693,6 +1693,62 @@ test.describe('the Night Window', () => {
     expect(await onCounter(page)).toBe(false);
   });
 
+  for (const still of [true, false]) test(`the Whitlocks share the receiver through Continue, reduced motion ${still}`, async ({ page }) => {
+    test.setTimeout(90_000);
+    await openStory(page, 'window', tale(['maren']), 7, { largeText: true, reduceMotion: still });
+    await reach(page, '[data-choice=investigate]');
+    await page.locator('.marker:has-text("Ring for service")').tap();
+    await reach(page, '[data-choice=return]');
+    await page.locator('[data-choice=two-rings]').tap();
+    const talk = page.locator('.dialogue:visible'), next = talk.locator('.next');
+    await expect(talk).toContainText('ring twice');
+    const held = () => page.evaluate(() => {
+      const { stage } = window.redline, arthur = stage.units.get('extra-arthur')!.actor;
+      const phone = stage.world.getObjectByName('payphone')!;
+      const receiver = phone.getObjectByName('blue-receiver');
+      const head = arthur.root.getObjectByName('head')!;
+      const location = (o: typeof head) => o.getWorldPosition(o.position.clone());
+      if (!receiver) return;
+      const ear = location(head), grip = location(receiver), hand = location(arthur.grip('main')!);
+      const visible = [ear, grip, location(phone).setY(2.2)].every(v => {
+        const p = stage.project(v.clone());
+        return document.elementFromPoint(p.x, p.y)?.tagName === 'CANVAS';
+      });
+      const part = receiver.children.find(c => 'material' in c);
+      const solid = !!part && 'material' in part && (part.material as { opacity: number }).opacity > 0.95;
+      return { near: grip.distanceTo(ear) < 0.93, held: hand.distanceTo(grip) < 0.23, visible, solid };
+    });
+    const talking = { near: true, held: true, visible: true, solid: true };
+    await expect.poll(held).toEqual(talking);
+    expect(await page.evaluate(() => window.redline.stage.world.getObjectByName('whitlocks-minute')?.visible)).toBe(true);
+    await next.tap();
+    await expect(talk).toContainText('He hangs up');
+    await expect.poll(held).toMatchObject({ near: false, held: false });
+    await next.tap();
+    await expect(talk).toContainText('Are you in safe');
+    await expect.poll(held).toEqual(talking);
+    await next.tap();
+    await expect(talk).toContainText('Yes, love.');
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+    await expect(talk).toContainText('Yes, love.');
+    for (const [width, height] of [[344, 540], [751, 390], [704, 850]] as const) {
+      await page.setViewportSize({ width, height });
+      await expect.poll(held, { message: 'Call at ' + width }).toEqual(talking);
+    }
+    await next.tap();
+    await expect(talk).toContainText('kitchen done');
+    await next.tap();
+    await next.tap();
+    await expect(talk).toContainText('laughing');
+    await expect.poll(held).toEqual(talking);
+    await next.tap();
+    await expect(talk).toContainText('I did that kitchen');
+    await expect.poll(held).toMatchObject({ near: false, held: false });
+    await next.tap();
+    await expect.poll(async () => (await saved(page)).tale.flags).toContain('minute-returned');
+  });
+
   for (const partner of ['hob', 'you', 'skip']) test(`Carol’s Tuesday lesson on M Street, with ${partner}`, async ({ page }) => {
     test.setTimeout(90_000);
     await openStory(page, 'street', tale(['maren'], w => {

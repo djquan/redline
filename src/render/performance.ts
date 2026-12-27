@@ -4,6 +4,8 @@ import type { Actor } from './actor';
 /** A shot borrows the actual cast for one speech, including its return from a save. */
 export interface Performance {
   nameSide?: 'left' | 'right' | 'above';
+  /** Keep this prop solid even when the speaker stands behind it. */
+  featured?: THREE.Object3D;
   framing(width: number, height: number): number;
   tick(dt: number, still: boolean): void;
   page?(line: number): void;

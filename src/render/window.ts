@@ -1,5 +1,7 @@
 import * as THREE from 'three';
-import { box, cyl, glow, mat, sign } from './solids';
+import { batchSolids, box, cyl, glow, mat, sign } from './solids';
+import { dial } from './mementos';
+import { PhoneCord } from './whitlocks';
 
 /** Thirty little brass pulls per bank, drawn together so the 300 drawers cost ten faces. */
 export function cabinets(first: number) {
@@ -104,12 +106,36 @@ export function payphone() {
   const g = new THREE.Group(), navy = mat('#21568c'), handset = mat('#3198dd'), black = mat('#11151b');
   g.name = 'payphone';
   box(g, 1.55, 0.21, 1.4, 0, 0, 0, navy);
-  box(g, 0.38, 2.2, 0.38, 0, 0.2, -0.43, navy);
-  box(g, 1.66, 2, 0.5, 0, 1.6, -0.38, navy);
-  box(g, 1.38, 1.32, 0.24, 0, 1.72, -0.05, mat('#acb6ac'));
-  box(g, 0.38, 0.52, 0.05, 0.28, 2.16, 0.1, black);
-  box(g, 0.16, 0.84, 0.15, -0.36, 2, 0.22, handset);
-  for (const y of [1.96, 2.7]) box(g, 0.31, 0.23, 0.3, -0.36, y, 0.17, handset);
-  box(g, 1.71, 0.43, 0.86, 0, 3.19, -0.17, sign([{ text: 'PHONE', size: 116 }], 1.71, 0.43, '#22527d'));
+  box(g, 0.38, 1.62, 0.38, 0, 0.2, -0.43, navy);
+  box(g, 1.66, 2, 0.5, 0, 1.04, -0.38, navy);
+  box(g, 1.38, 1.32, 0.24, 0, 1.16, -0.05, mat('#acb6ac'));
+  const chrome = mat('#d9d3be');
+  box(g, 0.55, 0.78, 0.05, 0.28, 1.41, 0.1, black);
+  for (let row = 0; row < 4; row++) for (let col = 0; col < 3; col++) {
+    box(g, 0.128, 0.13, 0.08, 0.115 + col * 0.165, 1.45 + row * 0.181, 0.15, chrome);
+  }
+  box(g, 0.45, 0.06, 0.05, 0.28, 2.27, 0.1, black);
+  box(g, 0.44, 0.07, 0.32, -0.36, 2.03, 0.18, black);
+  const receiver = new THREE.Group(), cord = new PhoneCord();
+  receiver.name = 'blue-receiver';
+  box(receiver, 0.17, 0.81, 0.17, 0, -0.405, 0, handset);
+  for (const y of [-0.35, 0.35]) {
+    cyl(receiver, 0.16, 0.13, 0.27, 0, y - 0.135, -0.075, handset).rotation.x = -Math.PI / 2;
+    cyl(receiver, 0.138, 0.138, 0.035, 0, y - 0.0175, -0.21, black).rotation.x = Math.PI / 2;
+  }
+  receiver.position.set(-0.36, 1.84, 0.37);
+  cord.connect(receiver);
+  g.add(batchSolids(receiver, [handset, black]), cord);
+  box(g, 1.71, 0.43, 0.86, 0, 2.63, -0.17, navy);
+  const rate = new THREE.Mesh(new THREE.PlaneGeometry(1.59, 0.36), sign([{ text: 'LOCAL   10¢', size: 108 }], 1.59, 0.36, '#143360'));
+  rate.position.set(0, 2.845, 0.265); g.add(rate);
+  // An old coat hook on the casing, just wide enough for Arthur’s watch.
+  cyl(g, 0.044, 0.044, 0.21, 0.9, 2.02, -0.29, chrome, 8).rotation.z = Math.PI / 2;
+  const watch = dial(true);
+  watch.rotation.y = Math.PI / 2;
+  watch.position.set(0.91, 1.86, -0.29);
+  watch.scale.setScalar(1.34);
+  watch.visible = false;
+  g.add(watch);
   return g;
 }
