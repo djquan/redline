@@ -33,3 +33,12 @@ test('combat remarks repeat for the same seed, including the choice to gloat', (
   }
   expect(listen()).toEqual(listen());
 });
+
+test('the guard can interrupt a boast and keeps the rescue from being talked over', () => {
+  const b = new Barks();
+  expect(b.foe('wight', 1)).toBeTruthy();
+  expect(b.protect('maren', 'Pip Underlark', 1)).toBe('Behind me, Pip!');
+  expect(b.hero('rogue', 'low', 1)).toBeNull();
+  expect(b.protect('maren', 'Pip Underlark', 2)).toBeNull();
+  expect(b.hero('rogue', 'low', 2)).toBeTruthy();
+});

@@ -102,11 +102,14 @@ export class CombatText {
     this.targets.set(id, new DOMRect(at.x - half, at.y, half * 2, height));
   }
 
-  place(bounds: DOMRect, inset: Insets, arrows: Pt[], objective?: HTMLElement | null) {
+  place(bounds: DOMRect, inset: Insets, arrows: Pt[], ...labels: (HTMLElement | null | undefined)[]) {
     const bottom = bounds.height - Math.max(inset.covered ?? inset.bottom, inset.sill ?? 0);
     const room = new DOMRect(inset.left + gap, inset.top + gap, bounds.width - inset.left - inset.right - 2 * gap, bottom - inset.top - 2 * gap);
     const occupied = [...this.targets.values()];
-    if (objective?.offsetWidth) occupied.push(objective.getBoundingClientRect());
+    for (const label of labels) if (label?.offsetWidth) {
+      const r = label.getBoundingClientRect();
+      occupied.push(new DOMRect(r.left - bounds.left, r.top - bounds.top, r.width, r.height));
+    }
     if (inset.log) occupied.push(new DOMRect(inset.log.left, inset.log.top, bounds.width - inset.log.left, inset.log.bottom - inset.log.top));
     for (const { x, y } of arrows) occupied.push(new DOMRect(x - 22, y - 22, 44, 44));
     const sizes = [...this.stacks].map(([id, group]) => ({ group, target: this.targets.get(id), w: group.offsetWidth, h: group.offsetHeight }));

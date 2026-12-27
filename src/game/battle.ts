@@ -10,6 +10,7 @@ import { areaCells, areaReach, caughtIn } from '../rules/spellcasting';
 import { cellCenter } from '../render/fx';
 import type { Aimed, Stage, Tint } from '../render/stage';
 import { wardrobeOf } from '../render/actor';
+import { catchThread } from '../render/thread';
 import { signature } from '../render/signatures';
 import { type Tally, blank } from './tally';
 import { percent } from '../ui/dom';
@@ -146,8 +147,8 @@ export class Battle {
       this.remark(ev, false);
     }, keep, ahead);
     this.tallies.clear();
-    for (const { build, boons = [], guardedBy, stamps } of line.plan.party) {
-      const knots = guardedBy || line.plan.party.some(p => p.guardedBy === build.id);
+    for (const { build, boons = [], guardedBy, knotted, stamps } of line.plan.party) {
+      const knots = knotted || guardedBy || line.plan.party.some(p => p.guardedBy === build.id);
       stage.dress(build.id, knots ? [...boons, 'knots'] : boons, stamps);
     }
     const here = new Set(this.e.creatures.map((c) => c.id));
@@ -224,7 +225,10 @@ export class Battle {
   /** What happened, as something to remark on. */
   private remark(ev: GameEvent, audible = true) {
     const { e } = this, party = (id: string) => e.get(id).side === 'party';
-    if (ev.t === 'hurt' && party(ev.id)) { const c = e.get(ev.id); if (c.hp > 0 && c.hp <= c.maxHp / 4) this.speak(ev.id, 'low', audible); }
+    if (ev.t === 'knots') {
+      const text = this.barks.protect(ev.id, e.get(ev.target).name, this.rounds);
+      if (audible && text) this.stage.say(ev.id, text);
+    } else if (ev.t === 'hurt' && party(ev.id)) { const c = e.get(ev.id); if (c.hp > 0 && c.hp <= c.maxHp / 4) this.speak(ev.id, 'low', audible); }
     else if (ev.t === 'hurt' && ev.crit) this.speak(ev.source, 'crit', audible);
     else if (ev.t === 'died' && !party(ev.id)) this.speak(ev.source, 'drop', audible);
     else if (ev.t === 'revived' && party(ev.id)) this.speak(ev.id, 'up', audible);
@@ -366,6 +370,17 @@ export class Battle {
       }
       case 'fled': stage.hideRing(ev.id); return stage.flee(ev.id);
       case 'revived': { const a = actor(ev.id); this.refresh(ev.id); return stage.wait((a?.getUp() ?? 0) * 0.6); }
+      case 'knots': {
+        const guard = actor(ev.id), friend = actor(ev.target);
+        if (!guard || !friend) return;
+        stage.showBoth(ev.id, ev.target);
+        const at = stage.middle(ev.target), c = e.get(ev.id);
+        guard.face(at.x, at.z, stage.reduced);
+        if (!c.shield?.raised && !c.effects.some(x => x.id === 'guard-ally')) guard.once('Block_Hit');
+        catchThread(stage.effects, guard, friend, stage.reduced);
+        sound.play('block');
+        return stage.wait(0.48);
+      }
       case 'block': {
         await stage.intercept(ev.id, ev.target, ev.source, !!ev.magic);
         this.postures();

@@ -28,6 +28,7 @@ export type GameEvent =
   | { t: 'maneuver'; move: Maneuver; id: string; target: string; degree: Degree }
   | { t: 'swing'; id: string; target: string; attack: Attack; degree: Degree; crossfire?: number; /** Swung by somebody already falling. */ parting?: boolean }
   | { t: 'dodge'; id: string; splash?: boolean }
+  | { t: 'knots'; id: string; target: string; saved: boolean }
   | { t: 'block'; id: string; target: string; amount: number; source?: string; magic?: true }
   | { t: 'hurt'; source?: string; cause?: Cause; id: string; amount: number; /** Without the part that landed on somebody with nothing left to lose. */ dealt: number; type: DamageType; crit: boolean }
   | { t: 'healed'; remedy?: 'tiffin' | 'mail-tube'; source?: string; id: string; amount: number }
@@ -455,9 +456,12 @@ export class Encounter {
       const friend = this.allies(target).find(c => c.id === target.guardedBy);
       if (friend && canAct(friend) && this.gap(friend, target) <= 10 && this.sees(friend, target)) {
         const blocked = Math.min(4, total);
+        const saved = total >= target.hp && total - blocked < target.hp &&
+          !(has(target, 'orc-ferocity') && !target.used.has('orc-ferocity'));
         target.used.add('two-knots');
         total -= blocked;
         yield this.log(`${friend.name} shields ${target.name} with Two Knots, stopping ${blocked} damage.`, 'good');
+        yield { event: { t: 'knots', id: friend.id, target: target.id, saved } };
         yield this.float(target, `Two Knots −${blocked}`, 'good');
       }
     }

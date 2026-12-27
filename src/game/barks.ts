@@ -1,4 +1,14 @@
 import { SeededRng } from '../rules/core';
+import { type Mate, MATES } from '../story/companions';
+
+const call: Record<Mate, (name: string) => string> = {
+  maren: name => `Behind me, ${name}!`,
+  brannoch: name => `Lean on me, ${name}!`,
+  grukka: name => `${name}! Down!`,
+  pip: name => `Duck, ${name}!`,
+  fizzwick: name => `My part, ${name}!`,
+  ilyrene: name => `${name}, I see it!`,
+};
 
 export type Cue = 'crit' | 'drop' | 'low' | 'friend' | 'up';
 type Lines = Partial<Record<Cue, string[]>>;
@@ -42,12 +52,17 @@ const FOES: Record<string, string[]> = {
   'plague-zombie': ['…is this… the 8:47…', '…stand… to the right…'], wight: ['One toll.', 'Everybody pays.'], imp: ['Per my last scratch.', 'Initial here. And here.'],
 };
 
-/** Picks something for someone to say. Nobody repeats a line in a fight, and there's one remark a round, unless somebody has gone down. */
+/** Picks something for someone to say. Nobody repeats a line in a fight, and there's one remark a round, unless somebody falls or their guard steps in. */
 export class Barks {
   private readonly said = new Set<string>();
   private spoke = 0;
   private readonly rng: SeededRng;
   constructor(seed = 1) { this.rng = new SeededRng(seed ^ 0x761ca); }
+
+  protect(id: string, target: string, round: number) {
+    const guard = MATES.find(m => m === id);
+    return guard && this.say([call[guard](target.split(' ')[0]!)], round, true);
+  }
 
   gloat(id: string, round: number) { return this.rng.next() < 0.5 ? this.foe(id, round) : null; }
 

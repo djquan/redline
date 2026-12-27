@@ -1809,7 +1809,7 @@ export class Stage {
       u.plate.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px)`;
       if (u.side === 'foe' && u !== this.leader) this.point(u, arrows, bounds);
     }
-    if (bounds && this.outcomes.active) this.outcomes.place(bounds, this.insets, arrows, this.leader?.plate.querySelector('.target-name'));
+    if (bounds && this.outcomes.active) this.outcomes.place(bounds, this.insets, arrows, this.leader?.plate.querySelector<HTMLElement>('.target-name'), this.bubble?.el);
     this.leash?.();
     this.positionMarkers();
     this.cables?.tick(t, instant);

@@ -48,6 +48,7 @@ export function validEntry(e: Entry) {
     case 'scene': return Object.hasOwn(SCENES, e.id);
     case 'choose': return typeof e.id === 'string' && (e.passed === undefined || (typeof e.passed === 'boolean' && typeof e.by === 'string'));
     case 'fight': return count(e.falls) && strings(e.fallen) && count(e.living)
+      && (e.caught === undefined || (!e.yielded && e.caught === true))
       && (e.aid === undefined || (!e.yielded && validAid(e.aid)))
       && (e.loot === undefined || (validSpoils(e.loot) && !e.yielded && e.defeated !== undefined && e.loot.drops.length <= e.defeated))
       && (e.defeated === undefined || count(e.defeated))
@@ -88,6 +89,7 @@ export function playable(f: SavedFight | undefined) {
   if (plan.oilTrail !== undefined && (plan.twist !== 'oil' || !Array.isArray(plan.oilTrail) ||
       plan.oilTrail.length > scene.map.length * scene.map[0]!.length || !plan.oilTrail.every(inside))) return false;
   return plan.party.every(p => legal(p?.build) && (p.teacher === undefined || MATES.some(m => m === p.teacher)) && (p.single === undefined || (p.single === true && plan.party.length === 1)) && (p.state === undefined || carried(p.state)) && (!p.boons || (Array.isArray(p.boons) && p.boons.every(b => Object.hasOwn(BOONS, b)))) && validStamps(p.stamps, p.boons ?? [])) &&
+    plan.party.every(p => p.knotted === undefined || (p.knotted === true && MATES.some(m => m === p.build.id))) &&
     plan.party.every(p => p.guardedBy === undefined || (MATES.some(m => m === p.build.id) && MATES.some(m => m === p.guardedBy) &&
       plan.party.some(q => q !== p && q.build.id === p.guardedBy))) &&
     plan.party.every(p => p.cookWith === undefined || (MATES.some(m => m === p.cookWith) &&

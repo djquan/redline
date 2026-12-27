@@ -66,7 +66,7 @@ export interface Choice { id: string; text: string; gearHint?: () => string; sta
 /** `passed` is set only when the choice called for a roll. */
 export interface Chosen { id: string; passed?: boolean; by?: Creature }
 /** How a won fight went. `falls` counts the times the party lost first, `fallen` names everyone with a name who died, on either side, and `living` counts everyone who died and was alive to begin with, not counting beasts. */
-export interface Fought { aid?: Aid; loot?: Spoils; falls: number; fallen: string[]; living: number; /** Hostiles reduced to zero HP. Absent in older journals. */ defeated?: number; /** Accepted defeat and let the other side leave. */ yielded?: true }
+export interface Fought { caught?: true; aid?: Aid; loot?: Spoils; falls: number; fallen: string[]; living: number; /** Hostiles reduced to zero HP. Absent in older journals. */ defeated?: number; /** Accepted defeat and let the other side leave. */ yielded?: true }
 
 /** Somebody who is only standing there. */
 export interface Bystander {

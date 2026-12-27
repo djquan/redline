@@ -45,9 +45,10 @@ export function storyItems(tale: Tale) {
   if (tale.aid && has('two-knots')) {
     const { healer, patient } = tale.aid;
     const together = [healer, patient].every(m => ['camp', 'along'].includes(tale.bonds[m].standing));
-    items.push({ icon: 'knots', name: 'Two Knots', text: together
+    const kept = has('knot-held') ? `${firstName(patient)} kept ${firstName(healer)} standing. ` : '';
+    items.push({ icon: 'knots', name: 'Two Knots', text: kept + (together
       ? `Once a fight, if a hit would leave ${firstName(healer)} at half HP or less, ${firstName(patient)} prevents up to 4 damage. Stay within 10 feet and in sight. No reaction needed.`
-      : `Two lengths of red thread. ${namesOf([healer, patient])} tied each other’s knots.` });
+      : `Two lengths of red thread. ${namesOf([healer, patient])} tied each other’s knots.`) });
   }
   const recipe = recipeFor(tale);
   if (recipe) {

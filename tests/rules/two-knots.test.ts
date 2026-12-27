@@ -124,3 +124,60 @@ test.each([
   expect(report.aid).toEqual({ ...aid, method, raised: false });
   expect(report.healed).toBe(feat === 'house-call' ? 4 : feat === 'patchwork' ? 2 : 7);
 });
+
+test('a rescue is remembered only when the knot actually kept the healer on their feet', () => {
+  const w = start();
+  w.afterFight({ ...victory, aid });
+  w.flag('two-knots');
+  const pip = hero('pip'), maren = hero('maren'), wolf = foe('wolf');
+  pip.guardedBy = w.guardedBy('pip');
+  const e = arena([[pip, 4, 4], [maren, 2, 4], [wolf, 4, 5]]);
+  for (const amount of [5, 10, 6]) {
+    pip.hp = 6;
+    pip.used.clear();
+    pip.dying = 0;
+    const report = new FightReport();
+    const hit = drive(e.harm(pip, [{ type: 'piercing', amount }], wolf));
+    expect(hit.events).toContainEqual({ t: 'knots', id: 'maren', target: 'pip', saved: amount === 6 });
+    for (const ev of hit.events) report.record(e, ev);
+    expect(!!report.caught).toBe(amount === 6);
+    w.afterFight({ ...victory, caught: report.caught });
+    expect(w.has('knot-held')).toBe(amount === 6);
+  }
+  w.afterFight({ ...victory, caught: true });
+  expect(w.tale.deeds.filter(d => d.includes('kept Pip standing'))).toHaveLength(1);
+  expect(storyItems(w.tale).find(i => i.icon === 'knots')!.text).toContain('Maren kept Pip');
+  expect(validEntry({ ...victory, caught: true })).toBe(true);
+  expect(validEntry({ ...victory, caught: true, yielded: true, falls: 1 })).toBe(false);
+  expect(validEntry(JSON.parse(JSON.stringify({ ...victory, caught: 'pip' })))).toBe(false);
+});
+
+test('a wolf would have dropped Pip without Maren, even after restoring the turn', () => {
+  const t = new Timeline({ scene: 'crypt', time: 'night', seed: 50,
+    party: [
+      { build: buildOf('pip'), at: { x: 10, y: 11 }, guardedBy: 'maren', state: { hp: 6 } },
+      { build: buildOf('maren'), at: { x: 10, y: 12 } },
+    ], foes: [{ id: 'wolf', at: { x: 11, y: 11 } }] });
+  while ('event' in t.step) t.proceed();
+  t.answer({ action: 'end' });
+  while ('event' in t.step) t.proceed();
+  expect(t.e.get('pip').hp).toBe(2);
+  const save = structuredClone(t.save());
+  expect(t.report.caught).toBe(true);
+  t.replay(undefined, 0, true);
+  expect(t.report.caught).toBeUndefined();
+  const replay = Timeline.resume(save);
+  expect(replay.report.caught).toBe(true);
+  expect(replay.save()).toEqual(save);
+});
+
+test('a companion still wears the wool when the guard stays behind', () => {
+  const w = start();
+  w.afterFight({ ...victory, aid });
+  expect(w.wearsKnot('pip')).toBe(false);
+  w.flag('two-knots');
+  w.muster(['pip']);
+  expect(w.guardedBy('pip')).toBeUndefined();
+  expect(w.wearsKnot('pip')).toBe(true);
+  expect(w.wearsKnot('brannoch')).toBe(false);
+});

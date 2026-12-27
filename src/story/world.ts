@@ -115,7 +115,11 @@ export class World {
   /** Nobody is standing but you. */
   get full() { return this.seats === 1; }
   /** Older journals recorded victories without a body count. Give those a single purse. */
-  afterFight({ falls, defeated, yielded, loot, aid }: Fought) {
+  afterFight({ falls, defeated, yielded, loot, aid, caught }: Fought) {
+    const tied = this.tale.aid;
+    if (caught && !yielded && tied && this.guardedBy(tied.healer) && this.once('knot-held')) {
+      this.did(`${firstName(tied.patient)} kept ${firstName(tied.healer)} standing. The red thread held.`);
+    }
     if (aid && !yielded && !this.has('two-knots') && this.along(aid.healer) && this.along(aid.patient)) {
       this.tale.aid = rememberAid(this.tale.aid, aid);
     }
@@ -205,6 +209,10 @@ export class World {
   judged(views: Partial<Record<Mate, number>>) { for (const m of this.beside) this.regard(m, views[m] ?? 0); }
   trusts(m: Mate) { return this.ours(m) && this.bond(m).regard >= REGARD.trusts; }
   devoted(m: Mate) { return this.ours(m) && this.bond(m).regard >= REGARD.devoted; }
+  wearsKnot(id: string) {
+    const a = this.tale.aid;
+    return this.has('two-knots') && (a?.healer === id || a?.patient === id);
+  }
   guardedBy(id: string) {
     const a = this.tale.aid;
     if (a && a.healer === id && this.has('two-knots') && this.along(a.healer) && this.along(a.patient)) return a.patient;

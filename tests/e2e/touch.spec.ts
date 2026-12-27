@@ -7863,6 +7863,90 @@ test('the two promises at the Siding follow different companions when choosing t
   await expect(page.locator('.dialogue')).toContainText('running express');
 });
 
+for (const [width, height] of [[344, 545], [751, 390]] as const) {
+  test(`Maren calls to Pip as the red thread pulls taut at ${width}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await open(page, 50, { pace: 2, lessons: false, reduceMotion: width === 751 });
+    const fight = new Timeline({ scene: 'crypt', time: 'night', seed: 50,
+      party: [
+        { build: PREMADES.find(b => b.id === 'pip')!, at: { x: 10, y: 11 }, guardedBy: 'maren', state: { hp: 6 } },
+        { build: PREMADES.find(b => b.id === 'maren')!, at: { x: 10, y: 12 } },
+      ], foes: [{ id: 'wolf', at: { x: 11, y: 11 } }] });
+    await page.evaluate(f => {
+      const key = 'redline.save.v1', s = JSON.parse(localStorage.getItem(key)!);
+      localStorage.setItem(key, JSON.stringify({ ...s, fights: { sandbox: f } }));
+    }, fight.save());
+    await page.reload();
+    await page.getByRole('button', { name: /Back to the fight/ }).tap();
+    await expect(page.locator('.whose')).toContainText('Pip');
+    const caught = page.evaluate(() => new Promise(resolve => {
+      const { stage } = window.redline;
+      let thread = false;
+      const watch = () => {
+        thread ||= !!stage.effects.root.getObjectByName('knots-catch');
+        const call = stage.overlay.querySelector('.bubble');
+        const prevented = [...stage.overlay.querySelectorAll('.float')].find(el => el.textContent === 'Two Knots −4');
+        if (call && prevented && getComputedStyle(prevented).visibility === 'visible') {
+          const a = call.getBoundingClientRect(), b = prevented.getBoundingClientRect();
+          const clear = a.bottom <= b.top || b.bottom <= a.top || a.right <= b.left || b.right <= a.left;
+          resolve({ thread, call: call.textContent, clear });
+        } else if (window.redline.battle?.e.active?.id === 'maren') resolve(null);
+        else requestAnimationFrame(watch);
+      };
+      watch();
+    }));
+    await page.locator('.end:visible').tap();
+    await expect(page.locator('.whose')).toContainText('Maren');
+    expect(await page.evaluate(() => window.redline.battle!.line.report.caught)).toBe(true);
+    expect(await caught).toEqual({ thread: true, call: 'Behind me, Pip!', clear: true });
+    expect(await page.evaluate(() => window.redline.battle!.e.get('pip').hp)).toBe(2);
+    await expect.poll(() => page.evaluate(() => !!window.redline.stage.effects.root.getObjectByName('knots-catch'))).toBe(false);
+    await page.reload();
+    await page.getByRole('button', { name: /Back to the fight/ }).tap();
+    await expect(page.locator('.whose')).toContainText('Maren');
+    expect(await page.evaluate(() => window.redline.battle!.line.report.caught)).toBe(true);
+    await expect(page.locator('.bubble')).toHaveCount(0);
+  });
+}
+
+test('Pip still wears the thread in battle when Maren has gone', async ({ page }) => {
+  await page.setViewportSize({ width: 751, height: 390 });
+  await openStory(page, 'crypt', tale(['maren', 'pip'], w => {
+    w.tale.aid = { healer: 'pip', patient: 'maren', method: 'mail-tube', raised: false };
+    w.flag('two-knots');
+    w.part('maren', 'gone');
+  }), 7, { lessons: false, reduceMotion: true });
+  await reach(page, '[data-choice=fight]');
+  await reach(page, '.dialogue:has-text("Mind the lamp oil") .next');
+  await expect(page.locator('.end:visible')).toHaveCount(1);
+  expect((await worn(page)).filter(id => id.includes('/knots/'))).toEqual(['pip/knots/lowerarmr']);
+  expect(await page.evaluate(() => window.redline.battle!.e.get('pip').guardedBy)).toBeUndefined();
+});
+
+test('after a close call Pip and Maren settle up at the fire, even after a reload', async ({ page }) => {
+  await page.setViewportSize({ width: 344, height: 545 });
+  await openStory(page, 'siding-2', tale(['maren', 'pip'], w => {
+    w.tale.aid = { healer: 'pip', patient: 'maren', method: 'mail-tube', raised: false };
+    w.flag('two-knots');
+    w.afterFight({ falls: 0, defeated: 0, fallen: [], living: 0, caught: true });
+  }), 7, { largeText: true, reduceMotion: true });
+  const talk = page.locator('.dialogue:visible'), next = talk.locator('.next');
+  await next.tap();
+  await expect(talk).toContainText('both pockets');
+  await expect(page.locator('.speaker-name')).toHaveText('Pip Underlark');
+  expect((await worn(page)).filter(id => id.includes('/knots/'))).toHaveLength(2);
+  await next.tap();
+  await expect(talk).toContainText('tomorrow');
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(talk).toContainText('tomorrow');
+  await expect(page.locator('.speaker-name')).toHaveText('Maren Holt');
+  await page.setViewportSize({ width: 751, height: 390 });
+  await expect.poll(() => lost(page, '.dialogue')).toEqual([]);
+  await next.tap();
+  await expect(page.locator('.marker')).not.toHaveCount(0);
+});
+
 test('both thread partners and their names clear the story controls on an open fold', async ({ page }) => {
   await page.setViewportSize({ width: 933, height: 610 });
   await openStory(page, 'siding-2', tale(['ilyrene', 'fizzwick'], w => {

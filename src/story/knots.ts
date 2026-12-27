@@ -33,12 +33,40 @@ const answer: Record<Mate, string> = {
   ilyrene: 'You’ve tied a granny knot. It’ll slip. Let me do both. No, wait. Leave mine the way you did it.',
 };
 
+const debt: Record<Mate, string> = {
+  maren: 'You took a hit for me. Where I come from, that’s a debt. Name your price.',
+  brannoch: 'I’d have gone down if you hadn’t seen me. Tell me what I owe you. Anything I can make, it’s yours.',
+  grukka: 'You saw the blow before I did. That makes three things alive that can do that. What do I owe you?',
+  pip: 'You saved my life. I’ve had a good look in both pockets and I’m afraid I’m going to have to owe you.',
+  fizzwick: 'I had the last line all picked out. Then you stepped in. How do I pay you back for that?',
+  ilyrene: 'There’s a table in the back of my book for settling debts. I can’t find an entry for what you did for me.',
+};
+
+const price: Record<Mate, string> = {
+  maren: 'Take my watch tomorrow. Just the first hour. I want to know what it’s like to wake up in daylight.',
+  brannoch: 'Sit with me while I mend my shirt. I’ve been putting it off. Gets quiet once the rest of you go to sleep.',
+  grukka: 'Tell me if I snore. Everybody says I don’t. Everybody moves their bed.',
+  pip: 'Next time somebody asks where I was, you were with me. Don’t ask when. I’ll give you a nudge.',
+  fizzwick: 'When I get to the good bit, laugh. You’ll know it. I look at you every time.',
+  ilyrene: 'Read to me. Anything. I’d like to get to the bottom of a page without knowing what’s coming.',
+};
+
 export async function twoKnots(d: Director, w: World) {
   const aid = w.tale.aid;
-  if (!aid || w.has('two-knots')) return;
+  if (!aid) return;
   const { patient, healer } = aid;
-  if (!w.ours(patient) || !w.ours(healer)) { delete w.tale.aid; return; }
+  if (!w.ours(patient) || !w.ours(healer)) {
+    if (!w.has('two-knots')) delete w.tale.aid;
+    return;
+  }
   const acting: KnotsShot = { knots: [patient, healer], moment: 'thread' };
+  if (w.has('two-knots')) {
+    if (!w.has('knot-held') || !w.once('knot-thanks')) return;
+    await d.say({ ...as(healer), to: as(patient), acting: { ...acting, moment: 'reply' } }, debt[healer]);
+    await d.say({ ...as(patient), to: as(healer), acting: { ...acting, moment: 'bound' } }, price[patient]);
+    await d.look({ x: 9.5, y: 7.5 }, 0.83);
+    return;
+  }
   await d.look({ x: 9, y: 9 }, 0.7, { acting });
   await d.say(null, thread(aid));
   await d.say({ ...as(patient), to: as(healer), acting: { ...acting, moment: 'offer' } }, offer[patient]);

@@ -16,12 +16,14 @@ export class FightReport {
   lost = 0;
   healed = 0;
   aid?: Aid;
+  caught?: true;
   dealt = 0;
   leader = 0;
   strikes = 0;
   hits = 0;
 
   record(e: Encounter, ev: GameEvent) {
+    if (ev.t === 'knots' && ev.saved) this.caught = true;
     if (ev.t === 'swing' && e.get(ev.id).side === 'party') {
       this.strikes++;
       if (ev.degree >= 2) this.hits++;

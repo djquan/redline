@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { KnotsShot } from '../story/director';
 import type { Actor } from './actor';
+import { redThread } from './thread';
 import { release } from './assets';
 import { captainShield } from './partings';
 import { closeUp, e, frame, turn, type Performance, type Performer } from './performance';
@@ -182,7 +183,8 @@ export function tieKnots({ knots, moment }: KnotsShot, at: THREE.Vector3, cast: 
   });
   const reply = moment === 'reply' || moment === 'bound';
   const nod = turn(reply ? b : a, 'head', e(0.32), e(0.04));
-  const thread = reply ? undefined : redThread(a, b, set);
+  const thread = reply ? undefined : redThread(a, b);
+  if (thread) set.add(thread.wool);
   let time = 0;
   const tall = Math.max(a.labelHeight, b.labelHeight) > 3;
   at.set(18.515, tall ? 1.56 : 1.23, 18.285);
@@ -197,34 +199,9 @@ export function tieKnots({ knots, moment }: KnotsShot, at: THREE.Vector3, cast: 
       thread?.tick();
       nod(still ? 1 : THREE.MathUtils.smoothstep(time, 0.62, 1.36));
     },
-    dispose() { thread?.dispose(); left(); right(); },
-  });
-}
-
-/** The length of wool hangs between both hands until they divide it. */
-function redThread(a: Actor, b: Actor, set: THREE.Object3D) {
-  const segments = 12;
-  const wool = new THREE.Mesh(new THREE.PlaneGeometry(1, 1, segments, 1),
-    new THREE.MeshBasicMaterial({ color: '#fc3448', side: THREE.DoubleSide }));
-  wool.name = 'between-wrists';
-  wool.frustumCulled = false;
-  set.add(wool);
-  const points = wool.geometry.getAttribute('position');
-  const left = a.root.getObjectByName('handr')!, right = b.root.getObjectByName('handr')!;
-  const start = new THREE.Vector3(), end = new THREE.Vector3(), p = new THREE.Vector3();
-  return {
-    tick() {
-      left.getWorldPosition(start);
-      right.getWorldPosition(end);
-      for (let i = 0; i <= segments; i++) {
-        const u = i / segments;
-        p.lerpVectors(start, end, u);
-        p.y -= 1.08 * u * (1 - u);
-        points.setXYZ(i, p.x, p.y + 0.022, p.z);
-        points.setXYZ(i + segments + 1, p.x, p.y - 0.022, p.z);
-      }
-      points.needsUpdate = true;
+    dispose() {
+      if (thread) { thread.wool.removeFromParent(); release(thread.wool); }
+      left(); right();
     },
-    dispose() { wool.removeFromParent(); release(wool); },
-  };
+  });
 }
