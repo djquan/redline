@@ -3185,6 +3185,29 @@ async function campShot(page: Page, name: string) {
   }, name), { message: name }).toBe(true);
 }
 
+// Read the chalk inside the roof on the actual frame. A saved smudge can
+// otherwise hide the B even after the player has written it back in.
+async function initials(page: Page) {
+  return page.evaluate(async () => {
+    const { stage } = window.redline;
+    const canvas = stage.renderer.domElement, gl = stage.renderer.getContext();
+    const frame = stage.renderer.info.render.frame;
+    while (stage.renderer.info.render.frame === frame) await new Promise(requestAnimationFrame);
+    const slate = stage.world.getObjectByName('blue-slate')!;
+    const point = (x: number, y: number) => stage.project(slate.localToWorld(slate.position.clone().set(x / 256 - 1, 0.75 - y / 256, 0)));
+    return [148, 211].map(x => {
+      const tl = point(x - 22, 139), br = point(x + 22, 190);
+      const sx = canvas.width / canvas.clientWidth, sy = canvas.height / canvas.clientHeight;
+      const width = Math.round((br.x - tl.x) * sx), height = Math.round((br.y - tl.y) * sy);
+      const pixels = new Uint8Array(width * height * 4);
+      gl.readPixels(tl.x * sx, canvas.height - br.y * sy, width, height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+      let ink = 0;
+      for (let i = 0; i < pixels.length; i += 4) if (pixels[i]! > 170 && pixels[i + 1]! > 160) ink++;
+      return ink / (width * height);
+    });
+  });
+}
+
 for (const [choice, width, height] of [['path', 344, 545], ['light', 751, 390]] as const) {
   test(`the blue house gets a ${choice} from the companions at camp at ${width}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
@@ -3225,6 +3248,7 @@ for (const [choice, width, height] of [['path', 344, 545], ['light', 751, 390]] 
       return clue.visible && document.elementFromPoint(p.x, p.y)?.tagName === 'CANVAS' &&
         stage.project(clue.localToWorld(clue.position.clone().set(1, 0, 0))).x - p.x > 58;
     })).toBe(true);
+    await expect.poll(async () => Math.min(...await initials(page))).toBeGreaterThan(0.08);
     await next.tap();
     await page.locator('[data-choice=house-' + choice + ']').tap();
     await expect(talk).toContainText(choice === 'path' ? 'chalk' : 'window');
@@ -3240,7 +3264,7 @@ for (const [choice, width, height] of [['path', 344, 545], ['light', 751, 390]] 
   });
 }
 
-test('the chalk survives the bridge confession without calling Brannoch back from the Kettle', async ({ page }) => {
+for (const choice of ['light', 'path']) test(`the chalk survives the bridge confession without calling Brannoch back from the Kettle · ${choice}`, async ({ page }) => {
   await page.setViewportSize({ width: 412, height: 570 });
   await openStory(page, 'siding-2', tale(['grukka', 'pip', 'ilyrene', 'maren', 'brannoch'], w => {
     w.regard('maren', 4);
@@ -3249,13 +3273,24 @@ test('the chalk survives the bridge confession without calling Brannoch back fro
   await reach(page, '[data-choice=tell]');
   await reach(page, '.marker:has-text("Blue house")');
   await expect(page.locator('.dialogue')).toContainText('stopped at the B');
-  await reach(page, '[data-choice=house-light]');
-  await expect(page.locator('.dialogue')).toContainText('the B back');
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.dialogue')).toContainText('stopped at the B');
+  await expect.poll(async () => (await initials(page))[0]).toBeGreaterThan(0.1);
+  expect((await initials(page))[1]).toBeLessThan(0.08);
+  await reach(page, '[data-choice=house-' + choice + ']');
+  await expect(page.locator('.dialogue')).toContainText(choice === 'light' ? 'the B back' : 'pocket the blue chalk');
+  if (choice === 'light') await expect.poll(async () => (await initials(page))[1]).toBeGreaterThan(0.15);
+  else expect((await initials(page))[1]).toBeLessThan(0.08);
   await page.locator('.dialogue .next').tap();
   await expect(page.locator('.marker:has-text("Lie down")')).toBeVisible();
-  const { bonds } = (await saved(page)).tale;
-  expect(bonds.brannoch.standing).toBe('gone');
+  const story = (await saved(page)).tale;
+  expect(story.bonds.brannoch.standing).toBe('gone');
+  expect(story.flags.includes('house-smudged')).toBe(choice === 'path');
   expect(await page.evaluate(() => window.redline.stage.units.has('brannoch'))).toBe(false);
+  await openStory(page, 'siding-3', story, 7, { reduceMotion: true });
+  await page.locator('.dialogue:visible .next').tap();
+  await expect.poll(() => page.evaluate(() => window.redline.stage.world.getObjectByName('house-smudge')?.visible)).toBe(choice === 'path');
 });
 
 for (const [width, height, fate] of [[344, 545, 'dead'], [751, 390, 'gone']] as const) {

@@ -648,8 +648,10 @@ test('a guest rejoins at the blue house and helps draw the path to M Street', as
   await friend.locator(path).click();
   await expect(host.locator(path)).toContainText('Bob would do this', slow);
   await host.locator(path).click();
-  await arrive('.dialogue:has-text("pocket the blue chalk")');
+  // The vote goes straight to the result. Advancing pages while waiting
+  // can dismiss that result just as it arrives on the guest's screen.
   for (const p of party) {
+    await expect(p.locator('.dialogue:visible')).toContainText('pocket the blue chalk', slow);
     expect(await p.evaluate(() => ['house-request', 'house-path', 'house-light'].map(id =>
       window.redline.stage.world.getObjectByName(id)?.visible))).toEqual([true, true, false]);
     await p.locator('.open-pack').click();

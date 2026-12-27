@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { Mate } from '../story/companions';
 import { SLATE } from '../world/camp';
 import { UNIT } from './ground';
 import { batchSolids, box, cyl, mat } from './solids';
@@ -6,8 +7,20 @@ import { closeUp, e, frame, turn, type Performer } from './performance';
 
 const blue = '#6ad1ff', white = '#ffebc0';
 
+// Two different hands sign the gable. Brannoch draws his B like a pair of hinges.
+const initials = {
+  maren: 'M-17 20L-16 -20L0 7L15 -19L17 20',
+  brannoch: 'M-14 -20V20M-14 -20H3C22 -20 19 0 2 0H-13M1 0C23 0 22 20 1 20H-14',
+  grukka: 'M15 -13Q10 -23 -4 -19Q-18 -15 -16 4Q-12 25 9 18L15 14L16 2L1 4',
+  pip: 'M-10 22L-15 -17Q6 -28 14 -13Q24 3 -10 6M-17 22L-3 20',
+  fizzwick: 'M-14 20Q-8 14 -7 -19M-17 -13Q-5 -23 18 -18M-16 5Q-7 -1 9 0M11 15Q17 23 17 12',
+  ilyrene: 'M-14 -20H14M0 -19V20M-14 20H14',
+} satisfies Record<Mate, string>;
+
+const signAt = [148, 211];
+
 /** The same slate stays on the platform. Each bit of chalk can come back separately from the journal. */
-export function blueHouse() {
+export function blueHouse(artists: readonly string[]) {
   const stand = new THREE.Group(), board = new THREE.Group();
   stand.name = 'blue-house';
   const oak = mat('#934a27'), brass = mat('#ebae55'), dark = mat('#4d2923'), chalk = mat(blue);
@@ -45,13 +58,30 @@ export function blueHouse() {
       g.strokeStyle = 'rgba(197,223,231,0.052)';
       g.beginPath(); g.moveTo(x, y); g.lineTo(x + 22 + (i % 83), y - 11); g.stroke();
     }
-    g.fillStyle = white; g.font = '700 43px Overpass, sans-serif'; g.textAlign = 'center';
-    g.fillText('MEET HERE', 185, 50);
+    g.fillStyle = white; g.textAlign = 'center';
+    g.font = '700 25px Overpass, sans-serif'; g.fillText('IF WE GET SPLIT UP', 178, 24);
+    g.font = '700 37px Overpass, sans-serif'; g.fillText('MEET HERE', 178, 60);
+    g.strokeStyle = white; g.lineWidth = 8;
+    for (const [who, glyph] of Object.entries(initials)) {
+      const x = signAt[artists.indexOf(who)];
+      if (x === undefined) continue;
+      g.save(); g.translate(x, 164); g.stroke(new Path2D(glyph)); g.restore();
+    }
+    g.fillStyle = '#eaae58'; g.fill(new Path2D('M180 155L186 164L180 173L174 164Z'));
     g.strokeStyle = blue; g.lineWidth = 10;
     g.stroke(new Path2D('M43 196L178 82L318 188M66 181L70 298L293 296L290 170M230 119L228 87L266 89L264 144M166 294L163 212L220 209L222 295'));
     g.lineWidth = 6;
     g.stroke(new Path2D('M95 204L139 201L141 247L96 249ZM117 202L118 248M96 225L140 224M248 74Q236 67 257 64'));
     g.fillStyle = white; g.beginPath(); g.arc(207, 257, 6, 0, 2 * Math.PI); g.fill();
+  });
+  const smith = signAt[artists.indexOf('brannoch')];
+  if (smith !== undefined) layer('house-smudge', 0.091, g => {
+    g.translate(smith, 164);
+    g.strokeStyle = '#314152'; g.lineWidth = 14;
+    g.stroke(new Path2D('M-21 -10L17 -17M-21 0L23 -8M-20 11L22 4M-19 19L19 14'));
+    g.strokeStyle = '#596976'; g.lineWidth = 6; g.stroke(new Path2D(initials.brannoch));
+    g.strokeStyle = '#74828b'; g.lineWidth = 3;
+    g.stroke(new Path2D('M-24 -7L13 -13M-13 9L23 2M-8 18L21 13'));
   });
   layer('house-request', 0.094, g => {
     g.fillStyle = white; g.font = '700 36px Overpass, sans-serif';

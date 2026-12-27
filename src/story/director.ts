@@ -51,7 +51,7 @@ export type Cut = { line: number; at: Pt; wide: number; reveal?: StoryObject }
   | { acting: StoryShot }
   | { shots: readonly (StreetShot | null)[] }
   | { keepsakes: readonly Mate[]; pending: readonly Mate[] };
-export type StoryObject = 'chalk-road' | 'blue-house' | 'house-request' | 'house-path' | 'house-light' | CampDetail | 'check-pockets' | 'kettle-patrons' | 'feed-tern' | 'watch-tally' | 'wardens-pay' | 'borrowed-purse' | 'lift-cloth' | 'hob-card' | 'card-back'
+export type StoryObject = 'chalk-road' | `blue-house:${Mate}:${Mate}` | 'house-smudge' | 'house-request' | 'house-path' | 'house-light' | CampDetail | 'check-pockets' | 'kettle-patrons' | 'feed-tern' | 'watch-tally' | 'wardens-pay' | 'borrowed-purse' | 'lift-cloth' | 'hob-card' | 'card-back'
   | `stamp-press:${string}` | 'wet-trail' | 'window-one' | 'watch-train'
   | 'loose-stone' | 'watch-whistle' | 'coyle-whistle' | 'by-crate' | 'fizzwick-surrenders' | 'fallen-fizzwick'
   | 'thornwood-spoils' | 'fare-spoils' | 'volunteer-list' | 'tag-jingle' | 'give-paw' | 'milo-kit' | 'bench-paw' | 'milo-paw' | 'milo-portrait' | 'milo-signed'

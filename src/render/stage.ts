@@ -853,8 +853,12 @@ export class Stage {
       if (bank) (this.orchard ??= orchardDoor(bank)).show(name, animate && !this.reduced);
       return;
     }
-    if ((name === 'blue-house' || name === 'chalk-road') && visible && !this.set.getObjectByName(name)) {
-      this.set.add(name === 'blue-house' ? blueHouse() : chalkRoad());
+    if (name.startsWith('blue-house:') && visible) {
+      if (!this.set.getObjectByName('blue-house')) this.set.add(blueHouse(name.split(':').slice(1)));
+      return;
+    }
+    if (name === 'chalk-road' && visible && !this.set.getObjectByName(name)) {
+      this.set.add(chalkRoad());
       return;
     }
     if (name === 'shared-log') {

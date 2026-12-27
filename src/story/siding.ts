@@ -158,8 +158,9 @@ async function blueHouse(d: Director, w: World, art: House) {
     await d.say({ ...as(a), to: as(b), acting }, art.lines[0]);
     await d.say({ ...as(b), to: as(a), acting }, art.lines[1]);
   } else {
+    await d.showObject('house-smudge', true);
     await d.look(SLATE, 0.32, { acting: 'blue-slate' });
-    await d.say(null, `A blue house on a slate. IF WE GET SPLIT UP, MEET HERE. Signed by ${names}. Somebody’s tried to rub out Brannoch’s name and stopped at the B.`);
+    await d.say(null, `A blue house on a slate. IF WE GET SPLIT UP, MEET HERE. ${names} signed it with their initials. Somebody started rubbing them out and stopped at the B.`);
   }
   await d.showObject('house-request', true);
   await d.look(SLATE, 0.32, { acting: 'blue-slate' });
@@ -172,6 +173,10 @@ async function blueHouse(d: Director, w: World, art: House) {
   const light = c.id === 'house-light';
   const mark = light ? 'house-light' : 'house-path';
   w.flag(mark);
+  if (!together) {
+    if (light) await d.showObject('house-smudge', false);
+    else w.flag('house-smudged');
+  }
   await d.showObject(mark, true);
   await d.look(SLATE, 0.32, { acting: 'blue-slate' });
   if (light) {
@@ -210,9 +215,11 @@ async function camp(d: Director, w: World, night: 0 | 1 | 2, title: string, late
   await twoKnots(d, w, leaving);
   if (night === 1 && w.sparks.includes('pip') && w.sparks.includes('ilyrene')) { await d.say(as('pip'), 'Can I ask you something? Did you get told you were funny, too?'); await d.say(as('ilyrene'), 'I was told I was right. At some length. I see. This is a survey.'); }
   const artists = night === 1 ? houseArtists(w) : undefined;
-  const kept = night === 2 && houseDrawing(w.tale);
-  if (artists || kept) await d.showObject('blue-house', true);
+  const kept = night === 2 ? houseDrawing(w.tale) : undefined;
+  const drawing = artists ?? kept;
+  if (drawing) await d.showObject(`blue-house:${drawing.pair[0]}:${drawing.pair[1]}`, true);
   if (kept) {
+    if (w.has('house-smudged')) await d.showObject('house-smudge', true);
     await d.showObject('house-request', true);
     await d.showObject(w.has('house-light') ? 'house-light' : 'house-path', true);
   }
@@ -227,7 +234,7 @@ async function camp(d: Director, w: World, night: 0 | 1 | 2, title: string, late
       ? { at: BESIDE_SMITH, facing: SPOTS.brannoch.at, footprint: [BESIDE_SMITH] } : SPOTS[m];
     if (shared) await d.showObject('shared-log', true);
     const spot = await d.roam([
-      ...(artists || kept ? [{ id: 'house', label: 'Blue house', model: 'blue-house', at: SLATE, height: 2.65,
+      ...(drawing ? [{ id: 'house', label: 'Blue house', model: 'blue-house', at: SLATE, height: 2.65,
         footprint: [SLATE], done: !artists || talked.has('house') }] : []),
       ...(label ? [{ id: 'trunk', label, at: TRUNK }] : []),
       ...(pot ? [{ id: 'supper', label: pot, at: FIRE, gatherAt: [{ x: 8, y: 9 }], footprint: [FIRE, ...COOKS], height: 3.1, purpose: 'lead' as const }] : []),
