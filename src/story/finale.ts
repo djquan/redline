@@ -544,10 +544,14 @@ const ENDS: Record<End, Chapter['play']> = {
     await d.say(RITA, `Goodbye, ${w.name}. Hold still, please.`);
     await d.scene('yard', 'night', 'solo');
     if (w.has('sent-knight')) await d.showObject('brass-knight', false);
-    await d.look({ x: 9, y: 3 }, 1.4);
+    await d.crowd([{
+      id: 'extra-nell-dad', name: 'Nell’s father', at: { x: 10, y: 2 }, facing: { x: 11, y: 3 },
+      look: { ...WORKER, body: 'Rogue', hair: '#542f2b', cloth: '#493767', accent: '#d69c4c', features: ['glasses', 'tie'] },
+    }]);
+    await d.look({ x: 10.5, y: 3 }, 0.66, { acting: 'brass-catch' });
     await d.say(null, w.has('brass-catch') ? 'There’s the red coach. Through the glass you see a man with a white knight in his fist. He’s kept his thumb there, on the spot marked ME.'
       : 'There’s the red coach. You’re on the other side of the glass. A man with a white chess piece in his fist is showing you how to work the catch.',
-    w.has('brass-catch') ? 'You put yours on ME TOO. Between the two of you it’s nothing.' : 'You put your thumb on the little brass tongue. He puts his on the other side. Between the two of you it’s nothing.');
+      w.has('brass-catch') ? 'You put yours on ME TOO. Between the two of you it’s nothing.' : 'You put your thumb on the little brass tongue. He puts his on the other side. Between the two of you it’s nothing.');
     await d.say(VOICE, 'Please have your tickets ready for inspection.', 'Is anybody there?');
     await d.say(null, 'Some of them go straight away. Some turn back for their things. One walks a little way, comes back, gets on again and gets off again, just because he can.', 'You find the tag hanging off your coat. There are nine hundred signatures on the back. On the front, in a very good hand, somebody’s put FOUND.');
     await d.crowd([{ look: RITA.look, at: { x: 9, y: 4 }, facing: { x: 8, y: 6 } }]);

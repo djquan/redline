@@ -2603,12 +2603,39 @@ test.describe('Dead Letters', () => {
       await expect(page.locator('.dialogue')).toContainText('He’s kept his thumb there');
       const mailed = () => page.evaluate(() => window.redline.stage.world.getObjectByName('brass-knight')?.visible);
       expect(await mailed()).toBe(false);
+      const atCatch = () => page.evaluate(() => {
+        const { stage, heroes } = window.redline;
+        const father = stage.units.get('extra-nell-dad')?.actor;
+        const hero = stage.units.get(heroes[0]!.id)?.actor;
+        const knight = stage.world.getObjectByName('white-knight');
+        const catchPlate = stage.world.getObjectByName('brass-catch');
+        return [hero?.root.getObjectByName('head'), father?.root.getObjectByName('head'), knight, catchPlate].every(part => {
+          if (!part?.visible) return false;
+          const p = stage.project(part.getWorldPosition(part.position.clone()));
+          return document.elementFromPoint(p.x, p.y) === stage.renderer.domElement;
+        });
+      });
+      await expect.poll(atCatch).toBe(true);
       await page.reload();
       await page.getByRole('button', { name: /^Continue/ }).tap();
       await expect(page.locator('.dialogue')).toContainText('He’s kept his thumb there');
       expect(await mailed()).toBe(false);
+      await expect.poll(atCatch).toBe(true);
       await page.locator('.dialogue .next').tap();
       await expect(page.locator('.dialogue')).toContainText('You put yours on ME TOO');
+      await expect.poll(() => page.evaluate(() => {
+        const { stage, heroes } = window.redline;
+        const father = stage.units.get('extra-nell-dad')!.actor, hero = stage.units.get(heroes[0]!.id)!.actor;
+        const bolt = stage.world.getObjectByName('brass-catch')!;
+        const position = bolt.getWorldPosition(bolt.position.clone());
+        const hands = [father.grip('off')!, hero.grip('main')!];
+        return hands.every(hand => position.distanceTo(hand.getWorldPosition(position.clone())) < 0.48)
+          && bolt.getObjectByName('catch-tongue')!.rotation.z < -1.5;
+      })).toBe(true);
+      for (const [width, height] of [[344, 545], [751, 390], [704, 850], [412, 570]] as const) {
+        await page.setViewportSize({ width, height });
+        await expect.poll(atCatch, { message: String(width) }).toBe(true);
+      }
     }
     await reach(page, '.dialogue:has-text("Copper Kettle") .next');
     expect(await page.evaluate(() => window.redline.stage.world.getObjectByName('little-crown')!.visible)).toBe(!send);

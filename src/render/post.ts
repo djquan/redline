@@ -64,16 +64,16 @@ function sketch() {
   });
 }
 
-function brassHorse() {
-  const g = new THREE.Group(), brass = mat('#f5ac43'), edge = mat('#fff2a3'), black = mat('#37251c');
-  g.name = 'brass-knight';
-  cyl(g, 0.18, 0.21, 0.075, 0, 0, 0, brass);
-  cyl(g, 0.105, 0.171, 0.25, 0, 0.064, 0, brass);
-  box(g, 0.18, 0.29, 0.17, 0.02, 0.21, 0, brass).rotation.z = 0.21;
-  box(g, 0.275, 0.164, 0.16, -0.085, 0.366, 0, brass).rotation.z = 0.47;
+export function chessKnight(finish: 'brass' | 'white') {
+  const g = new THREE.Group(), body = mat(finish === 'brass' ? '#f5ac43' : '#fff4d8'), edge = mat('#fff2a3'), black = mat('#37251c');
+  g.name = finish + '-knight';
+  cyl(g, 0.18, 0.21, 0.075, 0, 0, 0, body);
+  cyl(g, 0.105, 0.171, 0.25, 0, 0.064, 0, body);
+  box(g, 0.18, 0.29, 0.17, 0.02, 0.21, 0, body).rotation.z = 0.21;
+  box(g, 0.275, 0.164, 0.16, -0.085, 0.366, 0, body).rotation.z = 0.47;
   box(g, 0.06, 0.135, 0.1, 0.078, 0.466, 0, edge).rotation.z = -0.21;
   box(g, 0.046, 0.046, 0.178, -0.069, 0.448, 0, black);
-  return batchSolids(g, [brass, edge, black]);
+  return batchSolids(g, [body, edge, black]);
 }
 
 function fourHoles() {
@@ -102,7 +102,7 @@ export function nightPost() {
     root.add(joint);
     return steamRibbon(joint, 'coach-steam', 0, 0, 0);
   });
-  const letter = envelope(), board = chessboard(), knight = brassHorse(), button = fourHoles();
+  const letter = envelope(), board = chessboard(), knight = chessKnight('brass'), button = fourHoles();
   const horse = sketch();
   horse.rotation.y = 0.22;
   horse.position.set(15.11, 1.64, 6.98);

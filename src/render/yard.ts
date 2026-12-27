@@ -91,6 +91,7 @@ export function mailCar() {
 
 export function mailCart(variant: number) {
   const g = new THREE.Group(), frame = mat('#214249'), wheel = mat('#23212b'), paint = mat('#dd9e41');
+  g.name = 'mail-cart';
   box(g, 3.56, 0.2, 1.52, 0, 0.48, 0, frame);
   for (const z of [-0.78, 0.78]) {
     for (const x of [-1.18, 1.18]) cyl(g, 0.32, 0.32, 0.18, x, 0.23, z, wheel, 10).rotation.x = Math.PI / 2;

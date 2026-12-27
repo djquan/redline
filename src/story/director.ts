@@ -29,7 +29,7 @@ export type ActingShot = CampShot | SupperShot | 'watch-floor' | 'clean-boots' |
   | 'cold-pocket' | 'pips-badge' | 'one-way'
   | 'dial-home' | 'pick-up' | 'yes-love' | 'the-kitchen' | 'nine-seconds' | 'hang-up' | 'yard-line'
   | 'lunch-note' | 'phone-plate' | 'claim-form' | 'matched-claim' | 'dance-card' | 'dance-hob' | 'dance-you'
-  | 'nell-envelope' | 'pencil-rubbing'
+  | 'nell-envelope' | 'pencil-rubbing' | 'brass-catch'
   | 'on-a-nail' | 'between-bones' | 'nobody-came' | 'ring-of-keys' | 'check-route' | 'on-the-step'
   | 'pin-relief' | 'any-night' | 'step-aside' | 'go-look' | 'driver-salute'
   | 'mending' | 'hammer-stops' | 'face-down'
