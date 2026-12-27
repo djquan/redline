@@ -5909,6 +5909,30 @@ test('the Turnstile Coat replaces Maren’s cape, changes hands and restores her
   expect(await layers()).toEqual([true, true, true]);
 });
 
+test('the four Pack filters stay on one line at the narrowest fold', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 480 });
+  await openStory(page, 'siding-3', tale(['maren', 'pip', 'ilyrene'], w => {
+    w.flag('house-pip-ilyrene'); w.flag('house-light'); w.flag('house-left');
+  }), 7, { largeText: true });
+  await page.locator('.dialogue:visible').waitFor();
+  await page.locator('.open-pack').tap();
+  const filters = page.locator('.pack-views button');
+  await expect(filters).toHaveCount(4);
+  for (const [width, height] of [[320, 480], [344, 540], [751, 390], [704, 850]] as const) {
+    await page.setViewportSize({ width, height });
+    const broken = await filters.evaluateAll(buttons => buttons.filter(b => {
+      const label = document.createRange();
+      label.selectNodeContents(b);
+      return label.getClientRects().length !== 1 || b.getBoundingClientRect().width < 44 || b.scrollWidth > b.clientWidth;
+    }).map(b => b.textContent));
+    expect.soft(broken, String(width)).toEqual([]);
+  }
+  await page.locator('.pack-views').getByText('Equipped').tap();
+  await expect(page.locator('.pack-items')).toContainText('no finds equipped');
+  await page.locator('.pack-views').getByText('Story').tap();
+  await expect(page.locator('[data-icon=chalk]')).toContainText('Button Row');
+});
+
 test('the pack and sheet show the same keepsakes you can see on your hero after a fold', async ({ page }) => {
   await page.setViewportSize({ width: 344, height: 570 });
   const finds = ['minute', 'earpiece', 'reins', 'front-key'];

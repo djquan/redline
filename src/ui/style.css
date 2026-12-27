@@ -1324,7 +1324,7 @@ dialog.import .row, dialog.graphics-recovery .row { margin-top: 12px; flex-wrap:
 .pack-body > section { min-width: 0; overflow-y: auto; overflow-wrap: anywhere; padding: 2px 8px 8px 2px; scrollbar-width: thin; }
 .pack-items { scroll-padding-top: 50px; }
 .pack-views { display: flex; gap: 4px; position: sticky; top: 0; z-index: 1; background: var(--panel); }
-.pack-views button { flex: 1; min-height: 44px; padding: 6px 4px; font-size: 14px; }
+.pack-views button { flex: 1; white-space: nowrap; min-height: 44px; padding: 6px 4px; font-size: 14px; }
 .pack-body h3 { margin: 16px 0 6px; }
 .pack-body section > h3:first-child { margin-top: 0; }
 .pack-item { margin-top: 10px; padding: 12px; background: var(--raised); border: 1px solid var(--edge); border-left: 3px solid #77c7bb; border-radius: 4px; display: flex; align-items: center; gap: 12px; justify-content: space-between; }
