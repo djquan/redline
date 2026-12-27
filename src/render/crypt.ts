@@ -76,6 +76,12 @@ function registerPage(g: CanvasRenderingContext2D, mark?: 'first' | 'read') {
     g.fillStyle = '#372333';
     if (mark !== 'read') g.fillText(name, 27, y, 78);
   }
+  if (mark !== 'read') {
+    g.fillStyle = '#2b1932';
+    for (const [x, y, r] of [[31, 152, 7], [37, 150, 4], [28, 158, 4], [23, 146, 2], [38, 141, 1.5]] as const) {
+      g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+    }
+  }
   if (mark === 'first') {
     g.save();
     g.translate(108, 170); g.rotate(-0.09);
@@ -86,6 +92,7 @@ function registerPage(g: CanvasRenderingContext2D, mark?: 'first' | 'read') {
 }
 
 export const CALLED_STOPS = [[39, 36], [39, 76], [55, 120]] as const;
+export const SHADY_GROVE = [124, 210] as const;
 
 function routePage(g: CanvasRenderingContext2D) {
   g.fillStyle = '#ffebc0'; g.fillRect(0, 0, 192, 256);
@@ -93,7 +100,7 @@ function routePage(g: CanvasRenderingContext2D) {
   g.strokeStyle = '#217887'; g.beginPath(); g.moveTo(10, 165); g.lineTo(112, 63); g.lineTo(184, 63); g.stroke();
   g.strokeStyle = '#af0d31'; g.beginPath(); g.moveTo(39, 14); g.lineTo(39, 104);
   g.lineTo(124, 189); g.lineTo(124, 243); g.stroke();
-  for (const [x, y] of [...CALLED_STOPS, [92, 157], [124, 210], [134, 63]] as const) {
+  for (const [x, y] of [...CALLED_STOPS, [92, 157], SHADY_GROVE, [134, 63]] as const) {
     g.fillStyle = '#432533'; g.beginPath(); g.arc(x, y, 13, 0, Math.PI * 2); g.fill();
     g.fillStyle = '#ffffe2'; g.beginPath(); g.arc(x, y, 7, 0, Math.PI * 2); g.fill();
   }
@@ -101,6 +108,8 @@ function routePage(g: CanvasRenderingContext2D) {
   g.fillText('Glenmont', 60, 40);
   g.fillText('Wheaton', 60, 85);
   g.fillText('Forest Glen', 78, 125);
+  g.font = 'bold 18px serif';
+  g.fillText('Shady Grove', 6, 216, 98);
 }
 
 /** Let the courses disappear into darkness below the walking surface. */

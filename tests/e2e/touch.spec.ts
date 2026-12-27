@@ -4546,6 +4546,46 @@ test('Ilyrene catches the rider’s sleeve before the Conductor calls the stops,
   expect(await stops()).toBe(0);
 });
 
+for (const [seed, decoded] of [[1, true], [7, false]] as const) test(`reading Vell’s sheet reveals ${decoded ? 'the route' : 'his hesitation'} even after Continue`, async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 570 });
+  await openStory(page, 'crypt', tale(['maren']), seed, { largeText: true, reduceMotion: true });
+  await reach(page, '[data-choice=ask]');
+  await reach(page, '.dialogue:has-text("Say people") .next');
+  const stop = page.locator('[data-choice=stop]');
+  await expect(stop).toContainText('25%');
+  await page.locator('[data-choice=what]').tap();
+  const dialogue = page.locator('.dialogue');
+  await expect(dialogue).toContainText(decoded ? 'Success' : 'Failure');
+  const pageInView = () => page.evaluate(route => {
+    const { stage } = window.redline;
+    const sheet = stage.world.getObjectByName(route ? 'vell-map' : 'vell-register')!;
+    const mark = sheet.localToWorld(sheet.position.clone().set(route ? 0.13 : -0.29, route ? -0.39 : -0.16, 0));
+    const p = stage.project(mark);
+    const ring = sheet.getObjectByName('route-end');
+    return !!ring === route && p.x > 45 && p.x < innerWidth - 45 && p.y > 55 && p.y < document.querySelector('.dialogue')!.getBoundingClientRect().top - 15;
+  }, decoded);
+  for (const resumed of [false, true]) {
+    if (resumed) {
+      await page.reload();
+      await page.getByRole('button', { name: /^Continue/ }).tap();
+    }
+    await expect(dialogue).toContainText(decoded ? 'Shady Grove' : 'blot of ink');
+    await expect.poll(pageInView).toBe(true);
+  }
+  await reach(page, decoded ? '.dialogue:has-text("Eleven years") .next' : '.dialogue:has-text("blot of ink") .next');
+  await expect(page.locator('[data-choice=what]')).toHaveCount(0);
+  await expect(page.locator('[data-choice=help]')).toContainText('Decide about the names next');
+  await expect(stop).toContainText('40%');
+  await expect(stop).toContainText(decoded ? 'Shady Grove' : 'Tomas');
+  const { tale: story } = await saved(page);
+  expect(story.flags.includes('knows-map')).toBe(decoded);
+  expect(story.deeds.filter(d => d.includes('Shady Grove'))).toHaveLength(decoded ? 1 : 0);
+  expect(story.bonds.ilyrene.regard).toBe(decoded ? 1 : 0);
+  expect(await page.evaluate(() => !!window.redline.stage.world.getObjectByName('route-end'))).toBe(false);
+  await stop.tap();
+  await expect(dialogue).toContainText('rolls Diplomacy');
+});
+
 for (const answer of ['read', 'not']) test(`three people wait by the altar, survive Continue and remember the decision (${answer})`, async ({ page }) => {
   test.setTimeout(90_000);
   await page.setViewportSize({ width: 412, height: 570 });

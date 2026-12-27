@@ -192,6 +192,28 @@ test('Thornwood has a separate, optional find after the fight, even across inter
   expect(skipped.tale.flags).not.toContain('thornwood-chest');
 });
 
+test.each([0, 1])('only deciphering Vell’s sheet gives you the route at the toll, luck %i', async luck => {
+  const route = (quit: number) => read(7, {
+    luck, quit,
+    lean: (cs, w) => {
+      if (cs.some(c => c.id === 'what' && c.check)) return 'what';
+      if (cs.some(c => c.id === 'stop' && c.check)) return 'stop';
+      if (cs.some(c => c.id === 'ask')) return 'ask';
+      if (cs.some(c => c.id === 'rite')) return luck ? 'map' : 'half';
+      return kind(cs, w);
+    },
+  });
+  const whole = await route(0);
+  expect(whole.problems).toEqual([]);
+  expect(whole.tale.flags.includes('knows-map')).toBe(!!luck);
+  expect(whole.lines.some(line => line.includes('blot of ink'))).toBe(!luck);
+  expect(whole.lines.some(line => line.includes('folded sheet of colored lines'))).toBe(!!luck);
+  expect(whole.fights.find(f => f.chapter === 'mall')?.foes).toHaveLength(luck ? 3 : 4);
+  const resumed = await route(0.3);
+  expect(resumed.tale).toEqual(whole.tale);
+  expect(resumed.lines).toEqual(whole.lines);
+});
+
 test('turning down a companion changes their arrival at camp, even after interruptions', async () => {
   const route = (quit: number) => {
     const calls = ['maren', 'brannoch', 'grukka', 'pip', 'vane', 'road'];

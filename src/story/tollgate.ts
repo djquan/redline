@@ -20,6 +20,24 @@ function breakChant(heroes: number) {
   return { effect: 'Drive off one guard', detail: 'A skeleton lowers its sword, turns on one heel and marches straight back into the pit.' };
 }
 
+const VELL_PAGE = {
+  unread: {
+    greeting: 'Ah. Passengers. Come to stop the bell? So did I, once.',
+    question: 'What shall I tell the people holding those straps? Another year? Another ninety?',
+    appeal: 'Put the sheet down. There has to be another way to stop a train.',
+  },
+  route: {
+    greeting: 'You’ve seen the way in. Would you like to know what it takes to get out?',
+    question: 'That’s the route. Now look at the names. Three of these people came here and asked me to read them. Will you help me?',
+    appeal: 'You’ve shown us the way to Shady Grove. Put the sheet down. Let’s look for a way off together.',
+  },
+  ink: {
+    greeting: 'I’ve spoiled the paper. It was a good sheet, too. Would you like to know what it’s for?',
+    question: 'Tomas asked me to read his name. Two sisters asked me to read theirs. I can say the stations quite easily.',
+    appeal: 'How long have you been stuck on Tomas’s name? Put the pen down, Osric.',
+  },
+};
+
 /** What the old road sends when somebody tries to use it without paying. */
 const COLLECTORS: Cast[] = [{ id: 'skeletal-champion' }, { id: 'rift-adept', name: VELL.name, look: VELL.look, guest: true }, { id: 'skeleton-guard' }, { id: 'skeleton-guard', round: 2 }, { id: 'skeleton-guard', round: 3 }];
 const COUSINS: Cast[] = [{ id: 'goblin-warrior', name: DREG.name }, { id: 'wolf' }, { id: 'goblin-warrior', ...NETTLE }];
@@ -485,20 +503,20 @@ export const TOLLGATE: Chapter[] = [
       await d.look({ x: 11, y: 3.5 }, 0.85, { acting: 'chant' });
       await d.say(VELL, '“Glenmont. Wheaton. Forest Glen.” Again, from the top. We must bring the train right up to the wall.');
       await d.look({ x: 10.25, y: -0.25 }, 0.4, { acting: 'register' });
-      await d.say(null, 'Each name sets the bell swinging. The elf points to the bottom of the sheet. Below the last stop, in fresh ink, a list of people.');
+      await d.say(null, 'Each name sets the bell swinging. The elf points to the facing page. There, in fresh ink, a list of people.');
       await d.look({ x: 10.5, y: 10.5 }, 0.85, { acting: 'warning' });
       await d.say(ily, 'It’s WHEE-ton, Osric. Nine languages he taught me. Can’t get him to listen about one vowel.', 'Those are stops. They bring the train here. Once he starts reading people’s names, they die. He means to fill every empty seat so the dead can finally get off.');
       const interruption = breakChant(w.beside.length + 1);
-      let heard = false, map = false;
+      let heard = false;
+      let sheet: keyof typeof VELL_PAGE = 'unread';
       for (;;) {
-        const question = heard
-          ? map ? 'That’s the route. Now look at the names. Three of these people came here and asked me to read them. Will you help me?' : 'What shall I tell the people holding those straps? Another year? Another ninety?'
-          : map ? 'You’ve seen the way in. Would you like to know what it takes to get out?' : 'Ah. Passengers. Come to stop the bell? So did I, once.';
-        const c = await d.choose(VELL, question, [
+        const { greeting, question, appeal } = VELL_PAGE[sheet];
+        const inspected = sheet !== 'unread';
+        const c = await d.choose(VELL, heard ? question : greeting, [
           ...only(!heard, { id: 'ask', text: 'Why are you trying to fill this train?' }),
-          ...only(!map, { id: 'what', text: 'What is on that sheet?', check: { skill: 'occultism', dc: 15 } }),
-          ...only(heard, { id: 'help', text: `${spoken(w.seats)} lives to free forty-one thousand. I’ll help you fill the train.`, why: 'Take up his cause' }),
-          ...only(heard, { id: 'stop', text: 'Put the sheet down. There has to be another way to stop a train.', check: { skill: 'diplomacy', dc: map ? 13 : 16 } }),
+          ...only(!inspected, { id: 'what', text: 'What is on that sheet?', check: { skill: 'occultism', dc: 15 } }),
+          ...only(heard, { id: 'help', text: `${spoken(w.seats)} lives to free forty-one thousand. I’ll help you fill the train.`, why: 'Join Vell · Decide about the names next' }),
+          ...only(heard, { id: 'stop', text: appeal, why: 'Fight Vell if he refuses', check: { skill: 'diplomacy', dc: inspected ? 13 : 16 } }),
           ...only(w.has('vane-truth') || w.has('tern-knock'), { id: 'doors', text: 'Break the chant. “Doors closing.”', why: `${w.has('vane-truth') ? 'Vane' : 'Tern'}’s words · ${interruption.effect}`, tone: 'blood' }),
           { id: 'fight', text: heard ? 'You don’t get to choose who dies for it.' : 'Attack the Conductor before he can read another name.', tone: 'blood' },
         ]);
@@ -511,9 +529,14 @@ export const TOLLGATE: Chapter[] = [
           continue;
         }
         if (c.id === 'what') {
-          map = true;
-          if (c.passed) { w.flag('knows-map'); w.regard('ilyrene', 1); await d.say(null, `${c.by!.name} sees it. The colored lines aren’t a sigil. They’re a map, and the crypt is standing on one of the stops.`); await d.say(ily, 'Thank you. Eleven years I’ve been saying that. It’s nice to hear it in another voice.'); }
-          else await d.say(null, 'Colored lines, dots and small neat writing. It might be a spell. It might be plumbing. The old man has his hand over the bottom of the page.');
+          sheet = c.passed ? 'route' : 'ink';
+          await d.look({ x: 10.25, y: -0.25 }, 0.4, { acting: sheet === 'route' ? 'route-end' : 'ink-blot' });
+          if (sheet === 'route') {
+            w.flag('knows-map'); w.regard('ilyrene', 1);
+            w.did('You traced the red line on the altar map from Glenmont to Shady Grove.');
+            await d.say(null, `${c.by!.name} sees it. The colored lines aren’t a sigil. They’re a map. Follow the red line all the way from Glenmont and you come to Shady Grove.`);
+            await d.say(ily, 'Eleven years ago, when I drew that map, his exact word was “premature.” I see he kept it.');
+          } else await d.say(null, 'You can’t make sense of the lines. But there’s a blot of ink on the T in Tomas. Vell held his pen there long enough to soak through the page.');
           continue;
         }
         const joined = c.id === 'help';
@@ -521,7 +544,7 @@ export const TOLLGATE: Chapter[] = [
           w.flag('vell-spared');
           if (joined) {
             w.flag('cause'); w.judged({ maren: -2, pip: -2, brannoch: 1 });
-            await d.say(VELL, 'I used to think the hard part would be getting someone to agree with me. Here. Take the list.', map ? 'Those three by the altar. They know what it costs. I promised I’d let them speak to you first.' : 'Three people have asked to go first. They know what it costs. They’d like someone else to read their names.');
+            await d.say(VELL, 'I used to think the hard part would be getting someone to agree with me. Here. Take the list.', inspected ? 'I promised the three of them you’d hear them out. Come up, please.' : 'Three people have asked to go first. They know what it costs. They’d like someone else to read their names.');
             await d.crowd([stairs, ...VOLUNTEERS.map((person, i) => ({
               ...person, id: 'extra-' + person.name, at: { x: 10 + i, y: 2 }, facing: { x: 10, y: 10 },
             }))]);
@@ -554,7 +577,7 @@ export const TOLLGATE: Chapter[] = [
             }
           } else {
             w.regard('ilyrene', 1); w.judged({ maren: 1, brannoch: 1, pip: 1 }); w.did('You talked the Conductor down.');
-            await d.say(VELL, 'Nine years I’ve spent looking for one.', 'Very well. I’ll stop. Just remember, every hour we spend looking is another hour on that strap.');
+            await d.say(VELL, sheet === 'ink' ? 'Since yesterday. I told him the nib was split.' : 'Nine years I’ve spent looking for one.', 'Very well. I’ll stop. Just remember, every hour we spend looking is another hour on that strap.');
           }
           await d.say(null, 'Vell folds the sheet. The chanting stops. A sword scrapes on stone as a skeleton in old armor hauls itself out of the pit.');
           await d.meet(COLLECTORS);
@@ -578,7 +601,7 @@ export const TOLLGATE: Chapter[] = [
           await d.meet(guards);
           await d.say(null, 'The chant breaks. ' + interruption.detail);
         }
-        if (c.passed === false) await d.say(VELL, 'I looked for one for nine years. I’m so tired of people having just thought of it.');
+        if (c.passed === false) await d.say(VELL, sheet === 'ink' ? 'Since yesterday. That’s a whole day I’ve made him wait. I gave him my word.' : 'I looked for one for nine years. I’m so tired of people having just thought of it.');
         await d.say(VELL, 'Stand clear, please.');
         await d.say(null, 'Vell turns the page over to the list of people. “The red hood!” the elf calls. “The spell breaks when he falls. Mind the lamp oil!”');
         await battle(d, w, guards, { kind: 'leader', id: 'foe-0' }, 'oil');

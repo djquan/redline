@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { ActingShot } from '../story/director';
 import type { Actor } from './actor';
 import { release } from './assets';
-import { CALLED_STOPS, markRegister } from './crypt';
+import { CALLED_STOPS, SHADY_GROVE, markRegister } from './crypt';
 import { cyl, mat } from './solids';
 import { e, frame, turn, type Performance, type Performer } from './performance';
 import { teaWithBrannoch, teaOnTheLog } from './tea';
@@ -87,17 +87,23 @@ function chant(dean: Actor): Performance {
   };
 }
 
-function register(at: THREE.Vector3, set: THREE.Object3D, erased: boolean): Performance {
+function register(at: THREE.Vector3, set: THREE.Object3D, shot: 'register' | 'erased' | 'ink-blot' | 'route-end'): Performance {
   const map = set.getObjectByName('vell-map')!, ink = set.getObjectByName('vell-register')!;
-  if (erased) {
+  if (shot === 'ink-blot') {
+    ink.localToWorld(at.set(-0.14, -0.23, 0));
+    return { framing: frame(1.9, 1.36), tick() {}, dispose() {} };
+  }
+  if (shot === 'erased') {
     ink.getWorldPosition(at);
     return { framing: frame(2.24, 1.7), tick() {}, dispose() {} };
   }
-  map.getWorldPosition(at).lerp(ink.getWorldPosition(new THREE.Vector3()), 0.5);
+  const route = shot === 'route-end';
+  if (route) map.localToWorld(at.set(0, -0.22, 0));
+  else map.getWorldPosition(at).lerp(ink.getWorldPosition(new THREE.Vector3()), 0.5);
   const stops = new THREE.Group();
-  stops.name = 'stops-called';
+  stops.name = route ? 'route-end' : 'stops-called';
   const station = new THREE.Mesh(new THREE.RingGeometry(0.05, 0.072, 20), new THREE.MeshBasicMaterial({ color: '#ff3423' }));
-  for (const [x, y] of CALLED_STOPS) {
+  for (const [x, y] of route ? [SHADY_GROVE] : CALLED_STOPS) {
     const stop = station.clone();
     stop.position.set((x / 192 - 0.5) * 0.89, (0.5 - y / 256) * 1.21, 0.008);
     stops.add(stop);
@@ -105,7 +111,7 @@ function register(at: THREE.Vector3, set: THREE.Object3D, erased: boolean): Perf
   map.add(stops);
   let t = 0;
   return {
-    framing: frame(3.5, 2.3),
+    framing: route ? frame(2, 1.44) : frame(3.5, 2.3),
     tick(dt, still) {
       t = still ? 2 : t + dt;
       for (const [i, stop] of stops.children.entries()) {
@@ -267,7 +273,9 @@ export function performanceFor(shot: ActingShot, at: THREE.Vector3, cast: Readon
     case 'sleeve': return player && elf && sleeve(at, player, elf);
     case 'chant': return dean && chant(dean);
     case 'erased':
-    case 'register': return register(at, set, shot === 'erased');
+    case 'ink-blot':
+    case 'route-end':
+    case 'register': return register(at, set, shot);
     case 'warning': return elf && warning(elf);
     case 'first': {
       const page = set.getObjectByName('vell-register'), tomas = cast.get('extra-Tomas')?.actor;
