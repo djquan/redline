@@ -221,6 +221,27 @@ test('sitting at somebody’s table leaves your own story where it was', async (
   await expect(host.locator('.company')).toContainText('stepped away', slow);
 });
 
+test('a guest sees Maren working on her shield while the host chooses what to ask', async ({ page: host, browser }) => {
+  test.setTimeout(tableTimeout);
+  const { friend, errors } = await sitDown(host, browser, 'siding', ['maren', 'pip']);
+  const party = [host, friend];
+  await Promise.all(party.map(p => pages(p, () => p.locator('.marker:has-text("Maren")').isVisible())));
+  await host.locator('.marker:has-text("Maren")').click();
+  await Promise.all(party.map(p => pages(p, asked(p))));
+  for (const p of party) {
+    await expect(p.locator('.speaker-name')).toHaveText('Maren Holt');
+    expect(await p.evaluate(() => {
+      const { world, units } = window.redline.stage;
+      return !!world.getObjectByName('maren-shield') && !!units.get('maren')?.actor.root.getObjectByName('repair-hammer');
+    })).toBe(true);
+  }
+  await friend.locator('[data-choice=why]').click();
+  await expect(host.locator('[data-choice=why]')).toContainText('Bob would do this');
+  await host.locator('[data-choice=why]').click();
+  for (const p of party) await expect(p.locator('.dialogue')).toContainText('The hammer stops', slow);
+  expect(errors).toEqual([]);
+});
+
 test('camp, levels and the next chapter come along too', async ({ page: host, browser }) => {
   test.setTimeout(tableTimeout);
   const { friend, errors } = await sitDown(host, browser, 'siding', ['maren', 'pip', 'grukka', 'brannoch'], w => w.regard('maren', 4));

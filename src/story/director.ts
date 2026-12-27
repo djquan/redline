@@ -16,6 +16,7 @@ import type { Mate, World } from './world';
 
 export type StoryCue = 'bell' | 'knock' | 'watch' | 'doors' | 'answer';
 export type ActingShot = 'watch-floor' | 'clean-boots' | 'tracker' | 'dent' | 'salute' | 'chair'
+  | 'mending' | 'hammer-stops' | 'face-down'
   | 'glass' | 'chip' | 'sole' | 'bells' | 'promise' | 'sleeve' | 'chant' | 'register' | 'warning' | 'first' | 'erased';
 export type StreetShot = 'glove' | 'first-rain' | 'last-car' | 'clearing' | 'pulse';
 /** Change the framing between pages while keeping the whole speech one save point. */

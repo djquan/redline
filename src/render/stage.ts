@@ -1326,8 +1326,9 @@ export class Stage {
     // On short screens a clamped name can completely cover the speaker.
     const space = Math.max(18, u.actor.height * 0.45 * this.host.clientHeight / (2 * this.zoom));
     let side = 0;
-    if (el.classList.contains('speaker-name') && (at.y < top || this.performance?.nameRight)) {
-      if (at.x + space + 2 * half < right) side = 1;
+    if (el.classList.contains('speaker-name') && (at.y < top || this.performance?.nameSide)) {
+      if (this.performance?.nameSide === 'left') side = -1;
+      else if (at.x + space + 2 * half < right) side = 1;
       else if (at.y < top && at.x - space - 2 * half > i.left) side = -1;
     }
     el.classList.toggle('name-right', side === 1);
@@ -1499,10 +1500,15 @@ export class Stage {
     this.framePerformance();
   }
 
+  // Leave a clear lane outside the pair when the speaker stands on the left.
+  private speakerGutter() {
+    return this.performance?.nameSide === 'left' && this.bubble ? this.bubble.el.offsetWidth + 16 : 0;
+  }
+
   private framePerformance() {
     if (!this.performance) return;
     const { left, right, top, bottom } = this.insets, h = this.host.clientHeight;
-    const pixelsPerUnit = this.performance.framing(this.host.clientWidth - left - right, h - top - bottom);
+    const pixelsPerUnit = this.performance.framing(this.host.clientWidth - left - right - this.speakerGutter(), h - top - bottom);
     this.zoomTo = h / (2 * pixelsPerUnit);
   }
 
@@ -1566,9 +1572,9 @@ export class Stage {
       if (Math.abs(this.zoom - this.zoomTo) < 0.02) this.zoomTo = null;
       this.frameCamera();
     }
-    const want = { x: (this.insets.left - this.insets.right) / 2, y: (this.insets.top - this.insets.bottom) / 2 };
+    const want = { x: (this.insets.left - this.insets.right + this.speakerGutter()) / 2, y: (this.insets.top - this.insets.bottom) / 2 };
     // Leave room for the speaker’s face and name even when the choices fill most of the screen.
-    if (this.bubble?.el.classList.contains('speaker-name') && !this.performance?.nameRight) {
+    if (this.bubble?.el.classList.contains('speaker-name') && !this.performance?.nameSide) {
       const actor = this.units.get(this.bubble.id)?.actor;
       if (actor) {
         const room = this.host.clientHeight - this.insets.top - this.insets.bottom;

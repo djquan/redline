@@ -15,7 +15,7 @@ import { type Cast, fit, introduce, spawnGroup } from '../rules/monster';
 import { Sound } from '../audio/sound';
 import { Stage } from '../render/stage';
 import { willing } from '../story/doors';
-import type { Chapter, Cut, Director, Fought, Speaker, StoryObject } from '../story/director';
+import type { Chapter, Cut, Director, Fought, Prompt, Speaker, StoryObject } from '../story/director';
 import { type Stage as Staged, encounterKey, fightResult, journaled, luckOf } from '../story/journal';
 import { type CarriedLetter, type Channel, markEnding } from '../story/letters';
 import { journeyTicket, letters } from '../ui/letters';
@@ -998,6 +998,14 @@ export class App {
       const listener = who.to && findSpeaker(who.to);
       if (id) this.stage.converse(id, listener ?? this.heroes[0]?.id ?? id, who.name);
     };
+    const stageChoice = (who: Prompt | null) => {
+      focusSpeaker(who);
+      const act = who?.acting && this.stage.perform(who.acting, this.world!.you.id);
+      return () => {
+        act?.dispose();
+        this.stage.clearSpeaker();
+      };
+    };
     let nextCut: Cut | undefined;
     const mine: Director = {
       scene: async (id, time, arrival = 'party') => {
@@ -1045,18 +1053,14 @@ export class App {
         }
       },
       choose: async (who, line, choices) => {
-        focusSpeaker(who);
-        const act = who?.acting && this.stage.perform(who.acting, this.world!.you.id);
+        const end = stageChoice(who);
         try {
           const picking = this.dialogue.choose(who, line, choices, this.heroes, noted(), this.world!.notices());
           this.leaning();
           const r = await orLeave(picking);
           note = this.rolled = r.note;
           return r.chosen;
-        } finally {
-          act?.dispose();
-          this.stage.clearSpeaker();
-        }
+        } finally { end(); }
       },
       gather: () => orLeave(this.gather()),
       grow: async () => { let picks: Record<string, string> = {}; await orLeave(over((done) => growth(this.world!, (chosen) => { picks = chosen; done(); }))); return picks; },
@@ -1205,13 +1209,15 @@ export class App {
     return {
       ...mine,
       choose: async (who, line, choices) => {
-        focusSpeaker(who);
-        this.dialogue.follow(who, line, choices, this.heroes, noted(), this.world!.notices(), table.lead, lean);
-        this.leaning();
-        const { e, note: roll } = await beat('choose');
-        await orLeave(this.dialogue.settle(e.id)).finally(() => this.stage.clearSpeaker());
-        note = roll;
-        return { id: e.id, ...(e.passed === undefined ? {} : { passed: e.passed, by: this.heroes.find((c) => c.id === e.by)! }) };
+        const end = stageChoice(who);
+        try {
+          this.dialogue.follow(who, line, choices, this.heroes, noted(), this.world!.notices(), table.lead, lean);
+          this.leaning();
+          const { e, note: roll } = await beat('choose');
+          await orLeave(this.dialogue.settle(e.id));
+          note = roll;
+          return { id: e.id, ...(e.passed === undefined ? {} : { passed: e.passed, by: this.heroes.find((c) => c.id === e.by)! }) };
+        } finally { end(); }
       },
       roam: async (spots) => {
         const told = beat('roam');

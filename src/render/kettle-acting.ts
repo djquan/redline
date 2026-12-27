@@ -68,7 +68,7 @@ function spareSeat(shot: Soldier, at: THREE.Vector3, hero: Actor, maren: Actor, 
   else at.set(18.53, 1.07, 11.57);
   return {
     framing: seated ? frame(5.62, 5.16) : answer ? frame(6.1, 5.52) : frame(5.98, 5.44),
-    nameRight: true,
+    nameSide: 'right' as const,
     page(line: number) {
       if (!answer || line !== 2) return;
       // Cut straight to the empty seat on “move it over”.

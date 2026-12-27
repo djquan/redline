@@ -28,7 +28,7 @@ function shade(g: THREE.Group, x: number, y: number, z: number, width: number, d
   return patch;
 }
 
-function shield(fallen: boolean) {
+export function captainShield(fallen: boolean) {
   const piece = savedSeat();
   piece.visible = true;
   piece.name = 'captains-shield';
@@ -197,7 +197,7 @@ type Keepsake = Exclude<CampDetail, 'burnt-stew'>;
 
 function keepsake(item: Keepsake, hero: string) {
   switch (item) {
-    case 'fallen-shield': case 'saved-place': return shield(item === 'fallen-shield');
+    case 'fallen-shield': case 'saved-place': return captainShield(item === 'fallen-shield');
     case 'two-cups': case 'washed-cup': return cups(item === 'two-cups');
     case 'method-page': case 'crossed-name': case 'verse-nine': return papers(item, hero);
     case 'grukka-trail': return trail();

@@ -30,7 +30,7 @@ export function driverShot(shift: Shift, at: THREE.Vector3, driver: Actor, cast:
   const portrait = frame(4.75, 5.05), landscape = frame(4.75, 3.94);
   let t = 0, line = 1;
   return {
-    nameRight: true,
+    nameSide: 'right',
     framing(w, h) { return w > 1.9 * h ? landscape(w, h) : portrait(w, h); },
     page(n) { line = n; t = 0; },
     tick(dt, still) {

@@ -123,7 +123,7 @@ function collect(at: THREE.Vector3, fizz: Actor, cousins: Cousin[], promise: boo
   let t = 0;
   return {
     framing: frame(both ? 4.65 : 3.63, 2.53),
-    nameRight: promise,
+    nameSide: promise ? 'right' as const : undefined,
     tick(dt, still) {
       t = still ? 4 : t + dt;
       const time = promise ? 4 : t;

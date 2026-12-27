@@ -22,17 +22,29 @@ export async function plea(d: Director, w: World, m: 'pip' | 'fizzwick' | 'grukk
 export const FIRESIDE: Record<Mate, [Talk, Talk, Talk]> = {
   maren: [
     async (d, w) => {
-      const who = as('maren');
+      const who = { ...as('maren'), acting: 'mending' as const };
+      await d.look({ x: 3.5, y: 4.5 }, 0.5, { acting: who.acting });
       await d.say(null, 'Maren has picked the one spot in camp with a wall behind it. She’s hammering the dent out of her shield, and not very hard.');
       const c = await d.choose(who, 'Go on. Everyone asks eventually. How many, how long, what was it like.', [
         { id: 'why', text: 'What do you wish they’d ask?' }, { id: 'many', text: 'How many?' }, ...flirt(w, 'maren', 'I was going to ask if you ever take that armor off.'),
       ]);
       if (c.id === 'many') { w.regard('maren', -1); await d.say(who, 'Two hundred on their side. Forty on mine. The song gives me twelve. Twelve fits the tune.'); }
-      if (c.id === 'why') { w.regard('maren', 2); await d.say(null, 'The hammer stops.'); await d.say(who, 'Who was on the bridge when it started.', 'Nobody asks that. They ask who was on it at the end.'); }
-      if (c.id === 'flirt') { spark(w, 'maren'); await d.say(who, 'There are eleven buckles, and the fourth one sticks. People have lost interest by the fourth one.'); await d.say(null, 'She goes back to the shield. The back of her neck has gone red.'); }
+      if (c.id === 'why') {
+        w.regard('maren', 2);
+        await d.look({ x: 3.5, y: 4.5 }, 0.5, { acting: 'hammer-stops' });
+        await d.say(null, 'The hammer stops.');
+        await d.say({ ...who, acting: 'hammer-stops' }, 'Who was on the bridge when it started.', 'Nobody asks that. They ask who was on it at the end.');
+      }
+      if (c.id === 'flirt') {
+        spark(w, 'maren');
+        await d.say(who, 'There are eleven buckles, and the fourth one sticks. People have lost interest by the fourth one.');
+        await d.look({ x: 3.5, y: 4.5 }, 0.5, { acting: who.acting });
+        await d.say(null, 'She goes back to the shield. The back of her neck has gone red.');
+      }
     },
     async (d, w) => {
-      const who = as('maren'), told = w.trusts('maren');
+      const who = { ...as('maren'), acting: 'face-down' as const }, told = w.trusts('maren');
+      await d.look({ x: 3.5, y: 4.5 }, 0.5, { acting: who.acting });
       await d.say(null, 'She isn’t hammering tonight. The shield is face down on the ground.');
       if (w.has('know-dead')) await d.say(who, 'So you died. Under that ruin, or on that train. I keep thinking I should salute.');
       if (!told) { await d.say(who, 'I’m not good company. Go and sit with somebody who’s good company.'); return; }

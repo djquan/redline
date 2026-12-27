@@ -115,7 +115,7 @@ export function reflection(at: THREE.Vector3, cast: ReadonlyMap<string, Performe
   const wide = frame((reunited ? 1.03 : 2.17) + 3.85 * scale, (hat ? 3.62 : 3.18) * scale);
   let line = 1, elapsed = 0;
   return {
-    nameRight: true,
+    nameSide: 'right',
     framing(w, h) {
       const overhead = line === 3 && w < 660;
       return wide(w, overhead ? h - 48 : h);

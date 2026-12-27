@@ -5181,6 +5181,72 @@ test('the rider lifts the other boot so a belt lantern cannot cover the sole', a
   })).toBe(true);
 });
 
+for (const chapter of ['siding', 'siding-2']) test(`Maren and her dented shield stay in the shot at ${chapter}, including on Continue`, async ({ page }) => {
+  const first = chapter === 'siding';
+  await page.setViewportSize({ width: 344, height: 570 });
+  await openStory(page, chapter, tale(['maren', 'brannoch', 'pip']), 7, { reduceMotion: true });
+  await reach(page, '.marker:has-text("Maren")');
+  const talk = page.locator('.dialogue');
+  await expect(talk).toContainText('hammering');
+  const framed = () => page.evaluate(working => {
+    const { stage } = window.redline;
+    const shield = stage.world.getObjectByName('maren-shield'), hammer = stage.world.getObjectByName('repair-hammer');
+    const head = stage.units.get('maren')?.actor.root.getObjectByName('head');
+    const rider = stage.units.get('you')?.actor.root.getObjectByName('head');
+    if (!shield || !head || !rider || !shield.visible || !!hammer !== working) return false;
+    const normal = shield.getWorldDirection(shield.position.clone());
+    if (working ? normal.y < 0 : normal.y > -0.95) return false;
+    const label = document.querySelector('.speaker-name')?.getBoundingClientRect();
+    return [head, rider, shield, ...(hammer ? [hammer] : [])].every(o => {
+      const p = stage.project(o.getWorldPosition(o.position.clone()));
+      return document.elementFromPoint(p.x, p.y)?.tagName === 'CANVAS'
+        && (!label || p.x < label.left || p.x > label.right || p.y < label.top || p.y > label.bottom);
+    });
+  }, first);
+  await expect.poll(framed).toBe(true);
+  await page.setViewportSize({ width: 751, height: 390 });
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(talk).toContainText('hammering');
+  await expect.poll(framed).toBe(true);
+  await talk.locator('.next').tap();
+  await expect(talk.locator('h2')).toHaveText('Maren Holt');
+  await expect.poll(framed).toBe(true);
+  await page.setViewportSize({ width: 320, height: 480 });
+  await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+  await expect.poll(framed).toBe(true);
+  if (first) {
+    await talk.locator('[data-choice=why]').tap();
+    await expect(talk).toContainText('The hammer stops');
+    await expect.poll(framed).toBe(true);
+  }
+  await reach(page, '.marker:has-text("Lie down")');
+  expect(await page.evaluate(() => ['repair-hammer', 'maren-shield'].some(n => window.redline.stage.world.getObjectByName(n)))).toBe(false);
+});
+
+test('the hammer reaches the dent, then rests there when Maren hears the question', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 710 });
+  await openStory(page, 'siding', tale(['maren']), 7, { reduceMotion: false });
+  await reach(page, '.marker:has-text("Maren")');
+  await expect(page.locator('.dialogue')).toContainText('hammering');
+  const distance = () => page.evaluate(() => {
+    const { world } = window.redline.stage;
+    const hammer = world.getObjectByName('repair-hammer')!, shield = world.getObjectByName('maren-shield')!;
+    const face = hammer.localToWorld(hammer.position.clone().set(0.57, -0.212, 0));
+    const dent = shield.localToWorld(shield.position.clone().set(0.37, 0.36, 0.07));
+    return face.distanceTo(dent);
+  });
+  await expect.poll(distance, { intervals: [50] }).toBeGreaterThan(0.32);
+  await expect.poll(distance, { intervals: [50] }).toBeLessThan(0.09);
+  await reach(page, '[data-choice=why]');
+  await expect(page.locator('.dialogue')).toContainText('The hammer stops');
+  await expect.poll(distance).toBeLessThan(0.09);
+  await page.locator('.dialogue .next').tap();
+  await expect(page.locator('.dialogue')).toContainText('Who was on the bridge');
+  await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+  expect(await distance()).toBeLessThan(0.09);
+});
+
 test('two veterans share a drink in silence across Maren’s table, including on Continue', async ({ page }) => {
   await page.setViewportSize({ width: 412, height: 570 });
   await openStory(page, 'kettle', tale([]), 7, { reduceMotion: true });
