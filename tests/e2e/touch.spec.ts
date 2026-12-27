@@ -1007,6 +1007,13 @@ test.describe('keeping edits and context on the cover', () => {
     await expect(review).toBeInViewport({ ratio: 1 });
     await review.tap();
     await expect(page.locator('.threat')).toBeInViewport({ ratio: 1 });
+    await expect(page.locator('.threat b')).toHaveText('Beyond extreme');
+    const xpLines = await page.locator('.threat span').evaluate(el => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      return range.getClientRects().length;
+    });
+    expect(xpLines, 'Keep XP and party size on one line under a long difficulty label').toBe(1);
     await page.getByRole('button', { name: 'Remove Barrow Wight', exact: true }).tap();
     await expect(card).toContainText('×1');
     await page.getByRole('button', { name: 'Remove Barrow Wight', exact: true }).tap();
@@ -1032,6 +1039,29 @@ test.describe('keeping edits and context on the cover', () => {
     await review.tap();
     await expect(page.locator('.threat')).toBeInViewport({ ratio: 1 });
     await expect(page.locator('.foes')).toContainText('Giant Rat ×8');
+  });
+
+  test('keyboard edits stay on the selected Sandbox control after the roster redraws', async ({ page }) => {
+    await page.setViewportSize({ width: 344, height: 570 });
+    await enter(page);
+    const remove = page.getByRole('button', { name: 'Remove Giant Rat', exact: true });
+    for (const button of [
+      page.locator('[data-scene=mall]'),
+      page.getByRole('button', { name: 'Dusk', exact: true }),
+      page.locator('[data-goal=hold]'),
+      remove,
+    ]) {
+      await button.press('Enter');
+      await expect(button).toBeFocused();
+      await expect(button).toBeInViewport({ ratio: 0.98 });
+    }
+    await page.keyboard.press('Enter');
+    await expect(remove).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Who’s waiting' })).toBeFocused();
+    const roll = page.locator('[data-roll]:enabled').first();
+    await roll.press('Enter');
+    await expect(roll).toBeFocused();
+    await expect(roll).toBeInViewport({ ratio: 0.98 });
   });
 
   test('Sandbox keeps the fight controls and roster close on a wide screen', async ({ page }) => {

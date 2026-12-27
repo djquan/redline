@@ -18,7 +18,24 @@ export type SandboxScroll = ReturnType<typeof remember>;
 export function sandbox(start: Setup, size: number, a: SandboxActions, scroll?: SandboxScroll): HTMLElement {
   const s = structuredClone(start), root = h('section', { class: 'screen sandbox' });
   const restore = (saved: SandboxScroll) => positions(root).forEach((el, i) => el?.scrollTo(saved[i]));
-  const change = (f: () => void) => { const saved = remember(root); f(); draw(); restore(saved); };
+  const change = (f: () => void) => {
+    const saved = remember(root);
+    const focused = root.querySelector<HTMLButtonElement>('button:focus-visible');
+    f();
+    draw();
+    restore(saved);
+    // A redraw replaces the focused button. Match by identity, since the
+    // next button at the same index might remove a different enemy.
+    if (!focused) return;
+    for (const key of ['scene', 'time', 'remove', 'roll', 'goal']) {
+      const value = focused.dataset[key];
+      if (!value) continue;
+      const next = root.querySelector<HTMLButtonElement>(`[data-${key}="${CSS.escape(value)}"]`);
+      if (next) next.focus();
+      else review();
+      break;
+    }
+  };
 
   // New entries in the roster above the list can move a card by a whole
   // row on a phone. Keep both a second tap and keyboard focus on that foe.
@@ -85,10 +102,10 @@ export function sandbox(start: Setup, size: number, a: SandboxActions, scroll?: 
       h('div', { class: 'about' },
         h('div', {}, h('span', { class: 'region' }, scene.place), h('p', {}, scene.blurb)),
         scene.times.length > 1 && h('div', { class: 'chips', role: 'group', 'aria-label': 'Time of day' },
-          scene.times.map(t => h('button', { class: t === s.time ? 'on' : '', 'aria-pressed': t === s.time, onclick: () => change(() => { s.time = t; }) }, titleCase(t))))),
+          scene.times.map(t => h('button', { 'data-time': t, class: t === s.time ? 'on' : '', 'aria-pressed': t === s.time, onclick: () => change(() => { s.time = t; }) }, titleCase(t))))),
       h('div', { class: 'builder' },
         h('section', {}, h('h3', { tabIndex: -1 }, 'Who’s waiting'), h('div', { class: 'threat', 'data-threat': threat }, h('b', {}, s.foes.length ? titleCase(threat) : 'Nobody'), h('span', {}, `${xp} XP for a party of ${size}`), h('div', { class: 'meter' }, h('i', { style: `width:${Math.min(100, (xp / most) * 100)}%` }), THREATS.map((t) => h('u', { style: `left:${(budgetFor(t, size) / most) * 100}%`, title: titleCase(t) })))),
-          h('ul', { class: 'foes' }, [...tally].map(([id, n]) => h('li', {}, face(spawnMonster(id, 0).look), h('span', {}, MONSTERS[id]!.name, n > 1 ? h('em', {}, ` ×${n}`) : null), h('button', { 'aria-label': `Remove ${MONSTERS[id]!.name}`, onclick: () => change(() => { s.foes.splice(s.foes.indexOf(id), 1); }) }, '−')))),
+          h('ul', { class: 'foes' }, [...tally].map(([id, n]) => h('li', {}, face(spawnMonster(id, 0).look), h('span', {}, MONSTERS[id]!.name, n > 1 ? h('em', {}, ` ×${n}`) : null), h('button', { 'data-remove': id, 'aria-label': `Remove ${MONSTERS[id]!.name}`, onclick: () => change(() => { s.foes.splice(s.foes.indexOf(id), 1); }) }, '−')))),
           h('h3', {}, 'Roll a fight', easiest && tiers.some(x => !x.roll) && h('small', {}, `${titleCase(easiest)} is the easiest fight here. Dimmed tiers have no matching foes for this party.`)),
           h('div', { class: 'chips' }, tiers.map(({ t, roll }) => h('button', { 'data-roll': t, disabled: !roll, onclick: () => roll && change(() => { s.foes = roll(Math.random); }) }, titleCase(t)))),
           h('h3', {}, 'How it’s won', h('small', {}, s.goal === 'leader' && s.foes.length ? `The fight ends when the ${MONSTERS[arrange(s.foes, 'leader').foes[0]!.id]!.name} falls.` : GOALS[s.goal].about)), h('div', { class: 'chips' }, (Object.keys(GOALS) as GoalKind[]).map((g) => h('button', { 'data-goal': g, class: g === s.goal ? 'on' : '', 'aria-pressed': g === s.goal, onclick: () => change(() => { s.goal = g; }) }, GOALS[g].name)))),

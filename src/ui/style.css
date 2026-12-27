@@ -641,12 +641,13 @@ button.waiting { border-color: transparent; } .waiting small { display: block; m
 .about .chips { flex: none; }
 .about .region { display: block; color: var(--muted); font: 700 13px/1.35 var(--sign); margin-bottom: 3px; }
 .builder { flex: 1; min-height: 560px; display: grid; grid-template-columns: minmax(300px, 1fr) 2fr; gap: 32px; } .builder section { display: flex; flex-direction: column; min-height: 0; }
-.threat { display: grid; grid-template-columns: auto 1fr; gap: 10px 12px; align-items: baseline; margin-bottom: 18px; } .threat b { font: 900 22px/1 var(--sign); } .threat span { font: 400 14px var(--sign); color: var(--muted); }
-.meter { grid-column: 1 / -1; position: relative; height: 10px; background: var(--panel); } .meter i { position: absolute; inset: 0 auto 0 0; background: var(--red-lit); } .meter u { position: absolute; top: -3px; width: 2px; height: 16px; background: var(--bone); margin-left: -2px; }
+.threat { display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: baseline; margin-bottom: 18px; } .threat b { font: 900 22px/1 var(--sign); } .threat span { font: 400 14px var(--sign); color: var(--muted); }
+.meter { flex: 0 0 100%; position: relative; height: 10px; background: var(--panel); } .meter i { position: absolute; inset: 0 auto 0 0; background: var(--red-lit); } .meter u { position: absolute; top: -3px; width: 2px; height: 16px; background: var(--bone); margin-left: -2px; }
 .foes { display: grid; gap: 4px; margin-bottom: 18px; } .foes li { display: flex; align-items: center; gap: 12px; font: 700 14px var(--sign); } .foes .face { width: 36px; height: 36px; border-radius: 3px; } .foes span { flex: 1; } .foes em { font-style: normal; color: var(--gold); } .foes button { padding: 7px 12px 5px; }
 .menagerie { overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 8px; grid-auto-rows: max-content; align-content: start; scrollbar-width: thin; scrollbar-color: var(--edge) transparent; }
 .builder .chips + h3 { margin-top: 18px; }
 .foe-heading button { display: none; }
+.place:focus-visible, .critter:focus-visible { outline-offset: -3px; }
 .critter:has(.foe-count) { border-color: var(--gold); }
 .foe-count { position: absolute; top: 45px; left: 44px; min-width: 24px; padding: 2px 4px; border-radius: 4px; background: var(--gold); color: var(--ink); font: 900 13px/1.2 var(--sign); text-align: center; }
 .critter { position: relative; display: grid; grid-template-columns: 52px 1fr; gap: 3px 12px; text-align: left; background: var(--panel); padding: 9px; align-content: start; } .critter .face { grid-row: span 2; width: 52px; height: 52px; border-radius: 3px; } .critter em { display: block; font: 400 12px/1.5 var(--sign); color: var(--muted); } .critter span { font: 400 14.5px/1.25 var(--tale); color: #cfcfd6; }
