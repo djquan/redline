@@ -23,7 +23,7 @@ export function storyItems(tale: Tale) {
   const has = (key: string) => tale.flags.includes(key);
   const items: { icon: string; name: string; text: string }[] = [];
   for (const id of pool) if (has('returned-' + id)) items.push({
-    icon: id, name: 'Receipt · ' + BOONS[id]!.name, text: 'On the back, in pencil. “' + RECEIPTS[id] + '”',
+    icon: id, name: 'Receipt · ' + BOONS[id]!.name, text: 'In pencil. “' + RECEIPTS[id] + '”',
   });
   const recipe = recipeFor(tale);
   if (recipe) {

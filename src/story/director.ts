@@ -18,6 +18,7 @@ import type { Mate, World } from './world';
 export type StoryCue = 'two-rings' | 'ringback' | 'service' | 'bell' | 'knock' | 'watch' | 'doors' | 'answer';
 export interface CampShot { companion: Mate; moment: 'ask' | 'stay' | 'friends' | 'part' }
 export interface SupperShot { meal: Recipe['id'] | undefined; moment: 'gate' | 'steam' | 'stay' }
+export interface ReceiptShot { receipt: string; silver: number; note: string; stamp?: Stamp }
 export type ActingShot = CampShot | SupperShot | 'watch-floor' | 'clean-boots' | 'tracker' | 'dent' | 'salute' | 'chair'
   | 'dry-bank' | 'spotted-fish' | 'room-for-two' | 'bank-supper' | 'bench-supper'
   | 'aldis' | 'under-gate' | 'find-wren' | 'hess' | 'bran' | 'take-stock' | 'last-touch'
@@ -42,7 +43,7 @@ export type ActingShot = CampShot | SupperShot | 'watch-floor' | 'clean-boots' |
 export type StreetShot = 'glove' | 'first-rain' | 'last-car' | 'clearing' | 'pulse';
 /** Change the framing between pages while keeping the whole speech one save point. */
 export type Cut = { line: number; at: Pt; wide: number; reveal?: StoryObject }
-  | { acting: ActingShot }
+  | { acting: ActingShot | ReceiptShot }
   | { shots: readonly (StreetShot | null)[] }
   | { keepsakes: readonly Mate[]; pending: readonly Mate[] };
 export type StoryObject = CampDetail | 'check-pockets' | 'kettle-patrons' | 'feed-tern' | 'watch-tally' | 'wardens-pay' | 'borrowed-purse' | 'lift-cloth' | 'hob-card' | 'card-back'

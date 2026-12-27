@@ -1,4 +1,4 @@
-/** Written on the back of the cab's receipts. One reply for each returnable find. */
+/** Written on the cab's receipts. One reply for each returnable find. */
 export const RECEIPTS: Record<string, string> = {
   whistle: 'I blew it and the whole platform turned round. Then the dog came. Thank you for both.',
   dash: 'Caught the 6:14. First time in eleven years. It’s all the same people, only awake.',

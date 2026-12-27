@@ -14,7 +14,7 @@ import { spill } from './spills';
 import { expressWarning } from './express';
 import { type Pt, same } from '../rules/grid';
 import type { Look } from '../rules/look';
-import type { ActingShot, Bystander } from '../story/director';
+import type { ActingShot, Bystander, ReceiptShot } from '../story/director';
 import { type Placed, footprintOf, propDef } from '../world/props';
 import type { Scene, TimeOfDay } from '../world/scenes';
 import { arrangeMarkers, edgeButton, explorationFrame } from './markers';
@@ -25,6 +25,7 @@ import { readParcel } from './helping';
 import { readTicket } from './one-way';
 import { inspectFind } from './platform-finds';
 import { inspectEvidence } from './window-clues';
+import { returnedFind } from './receipt';
 import { inspectMail } from './nell';
 import { phoneInHand } from './phone';
 import { atGate, type GateBeat } from './farewell';
@@ -717,16 +718,18 @@ export class Stage {
     return this.present(morningGifts(mates, id => this.units.get(id)?.actor));
   }
 
-  perform(shot: ActingShot, hero: string) {
+  perform(shot: ActingShot | ReceiptShot, hero: string) {
+    const receipt = typeof shot === 'object' && 'receipt' in shot;
     const parcel = shot === 'for-denise' || shot === 'for-marcus';
     const bench = shot === 'collar-tag' || shot === 'timetable';
     const evidence = shot === 'lunch-note' || shot === 'phone-plate' || shot === 'claim-form' || shot === 'matched-claim' || shot === 'dance-card';
     const mail = shot === 'nell-envelope' || shot === 'pencil-rubbing' || shot === 'found-tag';
-    if (parcel || bench || mail || evidence || shot === 'glass' || shot === 'chip' || shot === 'one-way') {
+    if (receipt || parcel || bench || mail || evidence || shot === 'glass' || shot === 'chip' || shot === 'one-way') {
       const owner = this.units.get(shot === 'chip' ? 'foe-1' : hero);
       if (!owner) return;
       this.dismissCloseup();
-      const { view, page } = bench ? inspectFind(shot)
+      const { view, page } = receipt ? returnedFind(shot)
+        : bench ? inspectFind(shot)
         : mail ? inspectMail(shot)
         : evidence ? inspectEvidence(shot)
         : parcel ? readParcel(shot === 'for-denise' ? 'DENISE' : 'MARCUS')

@@ -11,6 +11,7 @@ import { TOLL_NOTICE } from './toll';
 import { firstName, type World } from './world';
 
 const TAXI = 25;
+const CAB = { x: 18.15, y: 5.65 };
 /** What the taxi hands over, a different three each night. */
 const FOUND = [['token', 'boots', 'vest'], ['badge', 'spark', 'scratcher'], ['deadman', 'coat', 'whistle']];
 
@@ -44,7 +45,9 @@ async function handIn(d: Director, w: World, night: number, items: Find[]) {
   w.flag('taxi-return-' + night);
   w.earn(value);
   w.did(`You returned ${name} through the taxi. The owner sent ${value} silver and a note.`);
-  await d.say(null, `The boot clicks shut. A receipt for ${name} comes out of the meter. Somebody’s written on the back. “${RECEIPTS[id]}”`);
+  const note = RECEIPTS[id]!;
+  await d.look(CAB, 0.55, { acting: { receipt: id, silver: value, note, stamp } });
+  await d.say(null, `In pencil on the receipt for ${name}, “${note}”`);
 }
 
 async function press(d: Director, w: World, night: number, items: Find[]) {
@@ -73,7 +76,7 @@ async function press(d: Director, w: World, night: number, items: Find[]) {
 }
 
 export async function taxi(d: Director, w: World, night: 0 | 1 | 2) {
-  await d.look({ x: 18.15, y: 5.65 }, 0.55);
+  await d.look(CAB, 0.55);
   const you = toCreature(w.grown(w.you)), fits = FOUND[night]!.filter((id) => BOONS[id]!.fits(you) && !(w.tale.finds[w.you.id] ?? []).includes(id) && !w.has('returned-' + id) && !w.tale.pack?.some(f => f.id === id));
   const first = w.once('taxi');
   let offer = !w.has(`fare-${night}`);

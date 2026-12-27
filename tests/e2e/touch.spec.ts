@@ -9446,7 +9446,13 @@ test('return a worn find, read its owner’s note and use the reward at the stam
   await page.getByRole('button', { name: /^Continue/ }).tap();
   await reach(page, '[data-choice=return]');
   await expect(page.locator('.dialogue')).toContainText('very small tooth');
+  await expect.poll(() => readableInsert(page, 'cab-receipt')).toBe(true);
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.dialogue')).toContainText('very small tooth');
+  await expect.poll(() => readableInsert(page, 'cab-receipt')).toBe(true);
   await reach(page, '[data-choice=press]');
+  expect(await readableInsert(page, 'cab-receipt')).toBe(false);
   await expect(page.locator('[data-choice=token]')).toHaveCount(0);
   await reach(page, '[data-choice=vest]');
   const press = () => page.evaluate(() => {
@@ -9508,6 +9514,8 @@ test('the cab quotes all the finds on a folded screen and keeps stamped items ou
   await expect(page.locator('[data-choice=lantern]')).toContainText('12 silver');
   await reach(page, '[data-choice=lantern]');
   await reach(page, '[data-choice=return]');
+  await expect(page.locator('.dialogue')).toContainText('Three short flashes');
+  await expect.poll(() => readableInsert(page, 'cab-receipt')).toBe(true);
   await reach(page, '[data-choice=pay]');
   await reach(page, '[data-choice=scratcher]');
   await expect(page.locator('.marker:has-text("Lie down")')).toBeVisible();
