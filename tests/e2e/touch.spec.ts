@@ -5572,7 +5572,12 @@ test('Denise stays at the gate through the briefing, a saved fight and the rescu
     return units.get('foe-1')?.actor.root.getObjectByName('station-radio')?.parent?.name === 'chest' &&
       world.getObjectsByProperty('name', 'station-radio').length === 1;
   });
+  const commuter = () => page.evaluate(() => {
+    const rider = window.redline.stage.units.get('foe-0')?.actor.root;
+    return [rider?.getObjectByName('rush-hour-headphones')?.parent?.name, rider?.getObjectByName('commuter-bag')?.parent?.name];
+  });
   expect(await radio()).toBe(true);
+  expect(await commuter()).toEqual(['head', 'chest']);
   await page.reload();
   await page.getByRole('button', { name: /^Continue/ }).tap();
   await expect(page.locator('.dialogue h2')).toHaveText('Denise Okafor', { timeout: 30_000 });
@@ -5584,6 +5589,7 @@ test('Denise stays at the gate through the briefing, a saved fight and the rescu
     await expect(page.locator('.end:visible')).toBeVisible({ timeout: 60_000 });
     await expect(goal).toContainText('Denise');
     expect(await radio()).toBe(true);
+    expect(await commuter()).toEqual(['head', 'chest']);
     await expect(page.locator('.line .ally button')).toHaveAccessibleDescription('Ally · Keep alive');
     await goal.tap();
     await settled(page);

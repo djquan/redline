@@ -9,7 +9,7 @@ export const MONSTER_LOOKS: Record<string, Look> = {
   orc: look('Barbarian', { skin: '#6c7f56', cloth: '#5a4634', features: ['tusks'], scale: 1.02 }),
   'orc-elite': look('Knight', { skin: '#5b7d57', cloth: '#5c2424', features: ['tusks'], scale: 1.08, cape: true }),
   skeleton: look('Skeleton_Minion'), 'skeleton-champion': look('Skeleton_Warrior', { headgear: true, cape: true, scale: 1.05 }), 'skeleton-giant': look('Skeleton_Warrior', { features: ['war-crown'], scale: 1.9 }),
-  zombie: look('Barbarian', { skin: '#8b9a7a', hair: '#4a4a3c', cloth: '#5d5a48' }), commuter: look('Rogue', { skin: '#93a08a', hair: '#3a3630', cloth: '#39424e', accent: '#8d1d2f', features: ['tie', 'satchel'] }),
+  zombie: look('Barbarian', { skin: '#8b9a7a', hair: '#4a4a3c', cloth: '#5d5a48' }), commuter: look('Rogue', { skin: '#93a08a', hair: '#3a3630', cloth: '#39424e', accent: '#8d1d2f', features: ['rush-hour'] }),
   motorman: look('Rogue', { skin: '#a9b0b8', hair: '#dfe3ea', cloth: '#1e2a48', accent: '#d8b13a', scale: 1.14, features: ['cap', 'tie', 'glow'] }),
   'zombie-brute': look('Barbarian', { skin: '#7d8c70', hair: '#33332a', cloth: '#4a4538', scale: 1.75, features: ['shackles'] }),
   ghoul: look('Rogue', { skin: '#b7b3a4', hair: '#8b8778', cloth: '#473f45', features: ['goblin-ears'], scale: 0.95 }), wight: look('Skeleton_Mage', { headgear: true, scale: 1.1, features: ['glow'] }),

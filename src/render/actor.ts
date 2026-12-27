@@ -16,7 +16,7 @@ import { captainsHarness, pipPockets, scholarsHat, smithsBeard, trackersMantle, 
 import { redScarf } from './bridge';
 import { borrowedCoat, heraldTrumpet } from './coronation';
 import { winterWraps } from './creek';
-import { academicStole, apron, boxingBand, driverJacket, mailCap, oilskin, postCoat, radioVest, rainHat } from './wardrobe';
+import { academicStole, apron, boxingBand, commuterKit, driverJacket, mailCap, oilskin, postCoat, radioVest, rainHat } from './wardrobe';
 import { operatorCap, pocketWatch, serviceBadge, stationCoat } from './uniform';
 import { sixpence } from './sixpence';
 import { fitFinds } from './worn';
@@ -135,6 +135,11 @@ export class Actor {
       else if (f === 'winter-wraps') winterWraps(bones);
       else if (f === 'red-scarf') chest?.add(redScarf());
       else if (f === 'station-coat') stationCoat(bones, look);
+      else if (f === 'rush-hour') {
+        const { headphones, bag } = commuterKit(look.accent);
+        head?.add(headphones);
+        chest?.add(bag);
+      }
       else if (f === 'radio-vest') chest?.add(radioVest());
       else if (f === 'post-coat') chest?.add(postCoat());
       else if (f === 'cap') {

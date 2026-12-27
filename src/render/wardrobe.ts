@@ -189,3 +189,53 @@ export function boxingBand(hair: string, cloth: string) {
   }
   return finish();
 }
+
+/** The Rush-Hour Dead still have a train to catch. The cord broke at the plug. */
+export function commuterKit(tie: string) {
+  const phones = swatch('rush-hour-headphones');
+  const rubber = '#201d29', steel = '#95878b', red = '#c32236', brass = '#e9b455';
+  const band: [number, number, number][] = [
+    [-0.56, 0.39, -0.048], [-0.513, 0.764, -0.062], [-0.326, 0.955, -0.079],
+    [0, 1.019, -0.103], [0.326, 0.955, -0.079], [0.513, 0.764, -0.062], [0.56, 0.39, -0.048],
+  ];
+  phones.cord(rubber, 0.067, band);
+  phones.cord(red, 0.052, band.map(([x, y, z]) => [x, y + 0.025, z - 0.041]));
+  for (const side of [-1, 1]) {
+    const pad = (color: string, radius: number, width: number, x: number) => {
+      phones.round(color, radius, radius, width, x * side, 0.35, -0.018).rotation.z = Math.PI / 2;
+    };
+    pad(rubber, 0.193, 0.155, 0.527);
+    pad(steel, 0.18, 0.044, 0.605);
+    pad(red, 0.168, 0.073, 0.643);
+    pad(rubber, 0.083, 0.014, 0.682);
+    pad(brass, 0.036, 0.015, 0.691);
+  }
+  phones.cord(rubber, 0.016, [[0.618, 0.206, -0.032], [0.653, 0.039, -0.011], [0.532, -0.178, 0.153], [0.581, -0.283, 0.173]]);
+  phones.round(brass, 0.022, 0.015, 0.087, 0.581, -0.307, 0.173);
+
+  const bag = swatch('commuter-bag');
+  const leather = '#704029', flap = '#a35732', seam = '#442027', cream = '#f4deab';
+  bag.panel(tie, 0.131, 0.453, 0.043, 0.014, -0.073, 0.37, 0.076);
+  bag.panel(tie, 0.142, 0.137, 0.049, 0.032, -0.285, 0.372, 0.86);
+  bag.panel(tie, 0.158, 0.124, 0.066, 0, 0.127, 0.378);
+  bag.panel(leather, 0.094, 0.704, 0.064, 0.028, -0.09, 0.385, -0.77);
+  bag.panel(brass, 0.125, 0.066, 0.08, 0.165, 0.042, 0.368, -0.77);
+  bag.panel(leather, 0.096, 0.783, 0.084, 0.023, -0.076, -0.334, -0.91);
+  bag.panel(leather, 0.11, 0.09, 0.745, 0.293, 0.173, 0.015);
+  bag.panel(seam, 0.585, 0.41, 0.249, -0.238, -0.232, -0.401, -0.137);
+  bag.panel(leather, 0.593, 0.353, 0.183, -0.238, -0.236, -0.47, -0.137);
+  bag.panel(cream, 0.278, 0.256, 0.066, -0.345, -0.01, -0.427, 0.115);
+  bag.panel(red, 0.276, 0.024, 0.008, -0.354, 0.071, -0.461, 0.115);
+  bag.panel(steel, 0.168, 0.013, 0.008, -0.393, 0.032, -0.461, 0.115);
+  bag.panel(flap, 0.612, 0.173, 0.19, -0.205, -0.125, -0.512, -0.137);
+  for (const x of [-0.41, -0.068]) {
+    const y = -0.247 - x * 0.137;
+    bag.panel(seam, 0.069, 0.268, 0.048, x, y, -0.598, -0.137);
+    bag.panel(brass, 0.088, 0.081, 0.054, x, y - 0.036, -0.61, -0.137);
+  }
+  // The punched fare card is clipped to the strap rather than hidden under the flap.
+  bag.panel(cream, 0.159, 0.203, 0.031, -0.118, -0.233, 0.416, -0.131);
+  bag.panel(red, 0.161, 0.046, 0.035, -0.113, -0.193, 0.417, -0.131);
+  bag.oval(steel, 0.025, 0.026, 0.015, -0.093, -0.146, 0.434);
+  return { headphones: phones.finish(), bag: bag.finish() };
+}
