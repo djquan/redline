@@ -1,6 +1,7 @@
 import { type Cast, fit } from '../rules/monster';
 import type { Bystander, Chapter, Director, Speaker } from './director';
 import { ALDIS, CAROL, GIRL as girl, MOTHER as mother, COYLE, DENISE, HOB, JULES, KEEPER, NETTLE, RAY, TRAVELLER, VANE, VOICE, WORKER, as, battle, chorus, crowd, only, spoken } from './people';
+import { streetNames } from './street-names';
 import { rescueCrew, tollFare } from './toll';
 import { appeal } from './knots';
 import { handOver, nameFare } from './life-toll';
@@ -516,7 +517,13 @@ async function byName(d: Director, w: World) {
   await d.crowd([]);
   const rest = w.seats - 1 - spared;
   if (rest > 0) { asked = true; w.board(rest); await d.say(null, rest === 1 ? 'The last woman asks you to use her maiden name.' : 'One man spells his twice. A woman asks you to use her maiden name. By the time you finish, the streetlights have gone out.'); }
-  if (asked) { w.flag('street-names'); w.did('You learned their names before you did it.'); await d.say(null, 'The voice reads the names back to you. Every one correct, down to the last syllable.'); }
+  if (asked) {
+    w.flag('street-names');
+    w.did('You learned their names before you did it.');
+    const register = streetNames(w.tale);
+    if (register.length) await d.look({ x: 11, y: 4 }, 0.74, { acting: { register } });
+    await d.say(null, 'The voice reads the names back to you. Every one correct, down to the last syllable.');
+  }
   if (spared) { w.did(`You let ${spared === 1 ? 'one of them' : `${spared} of them`} go, on M Street.`); await d.say(VOICE, `${w.seats} empty seats. One is held.`); }
 }
 

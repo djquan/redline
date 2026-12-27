@@ -1,5 +1,6 @@
 import { atTheSlate, drawRoad, firstBed } from './blue-house';
 import * as THREE from 'three';
+import type { Neighbor } from '../story/street-names';
 import type { ActingShot } from '../story/director';
 import type { Actor } from './actor';
 import { release } from './assets';
@@ -150,15 +151,7 @@ function warning(elf: Actor): Performance {
   };
 }
 
-function first(at: THREE.Vector3, tomas: Actor, page: THREE.Mesh): Performance {
-  const { x, z } = tomas.root.position;
-  const reset = tomas.takeMark(x, z, 0.67, {
-    'upperarml.quaternion': e(1.73, 0, -0.76),
-    'lowerarml.quaternion': e(0.03, 0, 0.23),
-    'upperarmr.quaternion': e(1.74, 0, 0.48),
-    'lowerarmr.quaternion': e(0.12, 0, -0.69),
-  });
-  const left = tomas.grip('off')!, right = tomas.grip('main')!;
+function lendPencil(right: THREE.Object3D) {
   const pencil = new THREE.Group();
   pencil.name = 'vell-pencil';
   cyl(pencil, 0.043, 0.043, 0.62, 0, -0.25, 0, mat('#ed9530'), 6);
@@ -168,6 +161,51 @@ function first(at: THREE.Vector3, tomas: Actor, page: THREE.Mesh): Performance {
   pencil.position.copy(right.getWorldPosition(new THREE.Vector3()));
   pencil.rotation.set(-0.63, 0.78, -0.75, 'YXZ');
   right.attach(pencil);
+  return pencil;
+}
+
+/** The same pencil Tomas used in the crypt, now passed down the aisle. */
+function addName(who: Neighbor, at: THREE.Vector3, cast: ReadonlyMap<string, Performer>): Performance | undefined {
+  const readers: Actor[] = [];
+  for (const id of ['aldis', 'carol', 'miriam']) {
+    const actor = cast.get('extra-street-' + id)?.actor;
+    if (actor) readers.push(actor);
+  }
+  const speaker = cast.get('extra-street-' + who)?.actor;
+  if (!speaker) return;
+  const reset = readers.map((actor, i) => {
+    const offset = i - (readers.length - 1) / 2;
+    return actor.takeMark(30.5 + offset * 1.28, 8.97 - 0.65 * offset, 0.75 - 0.55 * offset, actor === speaker ? {
+      'upperarmr.quaternion': e(1.86, 0, 0.51), 'lowerarmr.quaternion': e(-0.11, 0, -0.74),
+    } : { 'head.quaternion': e(0.25, actor === readers[0] ? 0.34 : -0.34) });
+  });
+  const pencil = lendPencil(speaker.grip('main')!);
+  const glance = turn(speaker, 'head', e(0.6, -0.12), e(-0.13, 0.09, 0.06));
+  at.set(30.5, 1.28, 8.97);
+  let t = 0;
+  return closeUp(cast, readers, {
+    nameSide: 'above', framing: frame(1.4 + 1.44 * readers.length, 3.84),
+    tick(dt, still) {
+      t += dt;
+      glance(still ? 1 : THREE.MathUtils.smoothstep(t, 0.16, 0.92));
+    },
+    dispose() {
+      pencil.removeFromParent(); release(pencil);
+      for (const leave of reset) leave();
+    },
+  });
+}
+
+function first(at: THREE.Vector3, tomas: Actor, page: THREE.Mesh): Performance {
+  const { x, z } = tomas.root.position;
+  const reset = tomas.takeMark(x, z, 0.67, {
+    'upperarml.quaternion': e(1.73, 0, -0.76),
+    'lowerarml.quaternion': e(0.03, 0, 0.23),
+    'upperarmr.quaternion': e(1.74, 0, 0.48),
+    'lowerarmr.quaternion': e(0.12, 0, -0.69),
+  });
+  const left = tomas.grip('off')!, right = tomas.grip('main')!;
+  const pencil = lendPencil(right);
 
   // Borrow the page itself. The mark stays on it when it goes back on the altar.
   const parent = page.parent!, position = page.position.clone(), rotation = page.quaternion.clone();
@@ -262,6 +300,7 @@ function waveBack(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, id: s
 export function performanceFor(shot: ActingShot, at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, hero: string, set: THREE.Object3D): Performance | undefined {
   const player = cast.get(hero), elf = cast.get('ilyrene')?.actor, dean = cast.get('foe-0')?.actor;
   if (typeof shot === 'object') {
+    if ('neighbor' in shot) return addName(shot.neighbor, at, cast);
     if ('artists' in shot) return atTheSlate(at, cast, set, shot.artists);
     if ('knots' in shot) return tieKnots(shot, at, cast, set);
     if ('wave' in shot) return waveBack(at, cast, shot.wave);

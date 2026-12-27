@@ -12253,6 +12253,68 @@ test('Hob and Aldis return to the curb after fighting Vane, even on Continue', a
   await expect(page.locator('.dialogue')).toContainText('under the gate');
 });
 
+for (const [mask, width, height] of [[7, 344, 545], [5, 751, 390], [2, 320, 480], [0, 704, 850]] as const) {
+  test(`only the passengers named on M Street write in the margins at ${width}`, async ({ page }) => {
+    const actors = [
+      ['aldis-dead', 'aldis', 'Aldis Marsh', mask === 7 ? 'uncle' : 'first arrow'],
+      ['carol-read', 'carol', 'Carol Whitlock', mask === 2 ? 'Arthur' : 'yes'],
+      ['miriam-read', 'miriam', 'Miriam', 'six'],
+    ] as const;
+    const aboard = actors.filter((_, i) => (mask & (1 << i)) !== 0);
+    await page.setViewportSize({ width, height });
+    await openStory(page, 'doors', tale([], w => {
+      w.flag('street-blood'); w.flag('street-names');
+      if (mask === 7) w.flag('aldis');
+      if (mask === 2) w.flag('minute-returned');
+      for (const [flag] of aboard) w.flag(flag);
+    }), 7, { largeText: true, reduceMotion: mask !== 7 });
+    const talk = page.locator('.dialogue:visible'), next = talk.locator('.next');
+    await expect(talk).toContainText('rain on coats');
+    const ids = aboard.map(([, id]) => 'extra-street-' + id);
+    expect(await page.evaluate(() => [...window.redline.stage.units.keys()].filter(s => s.startsWith('extra-street-')))).toEqual(ids);
+    for (let i = 0; i < 5; i++) await next.tap();
+    if (!mask) {
+      await expect(talk).toContainText('Doors closing');
+      return;
+    }
+    const check = async (name: string, word: string) => {
+      await expect(page.locator('.speaker-name')).toHaveText(name);
+      await expect(talk).toContainText(word);
+      await expect.poll(() => page.evaluate(ids => {
+        const { stage } = window.redline;
+        const heads = ids.map(id => {
+          const a = stage.units.get(id)!.actor;
+          if (!a.root.visible || !a.look.features.includes('glow')) return;
+          const head = a.root.getObjectByName('head')!;
+          const p = stage.project(head.getWorldPosition(head.position.clone()));
+          if (document.elementFromPoint(p.x, p.y) === stage.renderer.domElement) return p.x;
+        });
+        return heads.every((x, i) => x !== undefined && (!i || x - heads[i - 1]! > 22));
+      }, ids)).toBe(true);
+    };
+    for (const [, id, name, word] of aboard) {
+      await check(name, word);
+      if (id === 'carol') {
+        await page.reload();
+        await page.getByRole('button', { name: /^Continue/ }).tap();
+        await check(name, word);
+      }
+      await next.tap();
+    }
+    await expect(talk).toContainText('leaves out the margins');
+    await expect.poll(() => readableInsert(page, 'street-register')).toBe(true);
+    await page.setViewportSize({ width: 704, height: 830 });
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+    await expect(talk).toContainText('leaves out the margins');
+    await expect.poll(() => readableInsert(page, 'street-register')).toBe(true);
+    await page.locator('.open-pack').tap();
+    const slip = page.locator('.souvenir').filter({ hasText: 'M Street register' });
+    await expect(slip.locator('canvas')).toBeVisible();
+    for (const [, id, name] of actors) expect((await slip.innerText()).includes(name)).toBe(ids.includes('extra-street-' + id));
+  });
+}
+
 for (const answer of ['yes', 'no'] as const) test(`the three people on the curb can answer the party face to face — ${answer}`, async ({ page }) => {
   test.setTimeout(180_000);
   await page.setViewportSize({ width: 933, height: 610 });
@@ -12286,7 +12348,11 @@ for (const answer of ['yes', 'no'] as const) test(`the three people on the curb 
   }
   const read = answer === 'yes';
   const flags = read ? ['carol-read', 'miriam-read'] : ['carol-spared', 'miriam-spared'];
-  await reach(page, '.dialogue:has-text("last syllable") .next');
+  await expect(page.locator('.dialogue:visible')).toContainText(/maiden name|streetlights have gone out/);
+  await page.locator('.dialogue:visible .next').tap();
+  await expect(page.locator('.dialogue:visible')).toContainText('last syllable');
+  await expect.poll(() => readableInsert(page, 'street-register')).toBe(read);
+  await page.locator('.dialogue:visible .next').tap();
   await expect.poll(async () => (await saved(page)).tale.flags).toEqual(expect.arrayContaining(flags));
   await openStory(page, 'doors', tale([], w => {
     w.flag('street-blood');

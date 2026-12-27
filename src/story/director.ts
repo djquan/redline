@@ -1,3 +1,4 @@
+import type { Neighbor, StreetName } from './street-names';
 import type { BedStory } from './blue-house';
 import type { Aid } from './aid';
 import type { Recipe } from './recipes';
@@ -29,7 +30,7 @@ export type ActingShot = 'first-bed' | 'bed-asleep' | 'first-archer' | 'chalk-ro
   | 'aldis' | 'under-gate' | 'find-wren' | 'hess' | 'bran' | 'take-stock' | 'last-touch'
   | 'still-up' | 'shout' | 'the-order' | 'shout-lass' | 'drop-it'
   | 'names-at-the-wall' | 'notebook' | 'in-ink' | 'signature' | 'apology' | 'thesis' | 'five-fingers' | 'hat-off'
-  | 'len' | 'violet' | 'between-seats' | 'by-window' | 'a-story' | 'sisters' | 'neecy' | 'off-the-clock'
+  | { neighbor: Neighbor } | 'len' | 'violet' | 'between-seats' | 'by-window' | 'a-story' | 'sisters' | 'neecy' | 'off-the-clock'
   | 'for-marcus' | 'for-denise' | 'another-denise' | 'missed-dinner'
   | 'cousins' | 'two-notes'
   | 'flash-of-red' | 'there-you-are' | 'the-other-cup' | 'come-here' | 'on-her-palm'
@@ -45,7 +46,7 @@ export type ActingShot = 'first-bed' | 'bed-asleep' | 'first-archer' | 'chalk-ro
   | 'third-cup' | 'tea-for-two' | 'sip' | 'shared-sip' | 'hessa-cup' | 'cup-by-the-fire' | 'red-wool'
   | 'across-camp' | 'red-scarf' | 'the-child' | 'sit-down' | 'walk-home'
   | 'glass' | 'chip' | 'collar-tag' | 'timetable' | 'broken-wave' | 'return-shoe' | 'lost-shoe' | 'sole' | 'bells' | 'promise' | 'sleeve' | 'chant' | 'register' | 'route-end' | 'ink-blot' | 'warning' | 'first' | 'erased';
-export type StoryShot = ActingShot | ReceiptShot | { rescueTicket: [string, string] } | LampShot | { request: string };
+export type StoryShot = ActingShot | { register: StreetName[] } | ReceiptShot | { rescueTicket: [string, string] } | LampShot | { request: string };
 export type StreetShot = 'glove' | 'first-rain' | 'last-car' | 'clearing' | 'pulse';
 /** Change the framing between pages while keeping the whole speech one save point. */
 export type Cut = { line: number; at: Pt; wide: number; reveal?: StoryObject }

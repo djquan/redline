@@ -25,6 +25,7 @@ import { watchInHand } from './watch';
 import { readParcel } from './helping';
 import { readTicket } from './one-way';
 import { inspectFind, signalLamp, teaCart } from './platform-finds';
+import { readRegister } from './street-register';
 import { inspectEvidence } from './window-clues';
 import { chocolateCoin, rescueTicket, returnedFind } from './receipt';
 import { inspectMail } from './nell';
@@ -724,6 +725,7 @@ export class Stage {
   }
 
   perform(shot: StoryShot, hero: string) {
+    const street = typeof shot === 'object' && 'register' in shot;
     const ticket = typeof shot === 'object' && 'request' in shot;
     const lamp = typeof shot === 'object' && 'lamp' in shot;
     const rescue = typeof shot === 'object' && 'rescueTicket' in shot;
@@ -732,11 +734,12 @@ export class Stage {
     const bench = shot === 'collar-tag' || shot === 'timetable';
     const evidence = shot === 'lunch-note' || shot === 'phone-plate' || shot === 'claim-form' || shot === 'matched-claim' || shot === 'dance-card' || shot === 'orchard-envelope' || shot === 'orchard-note';
     const mail = shot === 'nell-envelope' || shot === 'pencil-rubbing' || shot === 'found-tag';
-    if (ticket || lamp || receipt || rescue || shot === 'chocolate-coin' || parcel || bench || mail || evidence || shot === 'glass' || shot === 'chip' || shot === 'one-way') {
+    if (street || ticket || lamp || receipt || rescue || shot === 'chocolate-coin' || parcel || bench || mail || evidence || shot === 'glass' || shot === 'chip' || shot === 'one-way') {
       const owner = this.units.get(shot === 'chip' ? 'foe-1' : hero);
       if (!owner) return;
       this.dismissCloseup();
-      const { view, page } = ticket ? issueTicket(shot.request)
+      const { view, page } = street ? readRegister(shot.register)
+        : ticket ? issueTicket(shot.request)
         : lamp ? signalLamp(shot.stamp)
         : receipt ? returnedFind(shot)
         : rescue ? rescueTicket(shot.rescueTicket)

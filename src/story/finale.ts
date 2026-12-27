@@ -1,3 +1,4 @@
+import { type Neighbor, streetNames } from './street-names';
 import { houseAddress } from './blue-house';
 import { recipeFor } from './recipes';
 import { serveDenise, serveMarcus } from './supper';
@@ -11,7 +12,7 @@ import { RITA } from './yard';
 import { ARTHUR } from './window';
 import { HEAVY, canForward, hands, julesHelps, willing } from './doors';
 import { mutiny } from './city';
-import { ABERNATHY, CAROL, DENISE, DREG, EDE, HESSA, HOB, JULES, MOTORMAN, NETTLE, RAY, TOMAS, TRAVELLER, VANE, VELL, VOICE, VOLUNTEERS, WET_HAT, WORKER, as, battle, chorus, crowd, only, spoken } from './people';
+import { ABERNATHY, ALDIS, CAROL, MOTHER, DENISE, DREG, EDE, HESSA, HOB, JULES, MOTORMAN, NETTLE, RAY, TOMAS, TRAVELLER, VANE, VELL, VOICE, VOLUNTEERS, WET_HAT, WORKER, as, battle, chorus, crowd, only, spoken } from './people';
 import { MATES, type Mate, type World, firstName, namesOf } from './world';
 
 const LAST_CREW: Cast[] = [{ id: 'wight', ...DRIVER, at: { x: 14, y: 4 }, feats: [...DRIVER.feats, 'timetable'], hp: 20 }, { id: 'skeleton-guard' }, { id: 'zombie-shambler', round: 3 }];
@@ -276,6 +277,27 @@ async function fillIt(d: Director, w: World) {
   if (!w.full) { w.board(w.seats - 1); await d.say(null, 'The others don’t fight. You ask their names. You hear yourself being gentle. You leave the boy, and the dog, and you’ll never know whether that was mercy or whether you’d only finished counting.'); }
   await chorus(d, w, { ilyrene: 'It checks. It checks. I keep saying that. I’ve stopped being able to hear it.', brannoch: 'May the coals keep you. May the coals keep you. May the... give me a minute. There’s a lot of them.', grukka: 'I counted, too. I’ll carry half. Don’t argue.', maren: 'Look at them. No. Look. That’s the price, and you’re going to know what it was.', pip: 'I said I’d see it. I’ve seen it. Don’t talk to me tonight.', fizzwick: 'I’m going to write every name down. I’m going to make it scan.' }, 3);
 }
+const neighbors = { aldis: ALDIS, carol: CAROL, miriam: { ...MOTHER, name: 'Miriam' } };
+
+async function inTheMargins(d: Director, w: World) {
+  const passengers = streetNames(w.tale);
+  if (!passengers.length) return;
+  const lines: Record<Neighbor, string> = {
+    aldis: w.has('aldis')
+      ? 'When you pushed me under that gate you gave me five years. I got to be an uncle. Twice. Can I put that down too?'
+      : 'You did write down that I fired the first arrow? There’s room there. I don’t want that going down against somebody else.',
+    carol: w.has('minute-returned')
+      ? 'Arthur asked if I said yes. I told him you waited till I did. Give me the pencil a minute.'
+      : 'I said yes. Put that by my name. Just by mine, mind you.',
+    miriam: 'Can I put the time? I had until six with my little girl. Look, I can draw her rake.',
+  };
+  for (const { id } of passengers) await d.say({ ...ghost(neighbors[id]), acting: { neighbor: id } }, lines[id]);
+  w.flag('street-margins');
+  const register = streetNames(w.tale);
+  await d.look({ x: 15, y: 5 }, 0.64, { acting: { register } });
+  await d.say(null, 'The voice reads the names again. It leaves out the margins.');
+}
+
 /** Anybody riding whom you or your friends would know. */
 async function faces(d: Director, w: World) {
   if (w.has('volunteers')) {
@@ -284,6 +306,7 @@ async function faces(d: Director, w: World) {
     await d.look({ x: 12, y: 4 }, 0.48, { acting: 'between-seats' });
     await d.say(null, 'They’re holding hands in the gap between the seats.');
   }
+  await inTheMargins(d, w);
   if (w.has('names-read')) {
     await d.look({ x: 20, y: 4 }, 0.55, { acting: 'by-window' });
     await d.say(null, 'Three people by the window. Tomas from the crypt is halfway through a story. You’ve never heard his voice before.');
@@ -382,6 +405,7 @@ export const DOORS: Chapter = {
       ] : []),
     ];
     const familiar = [
+      ...streetNames(w.tale).map(({ id }) => ({ ...ghost(neighbors[id]), id: 'extra-street-' + id })),
       ...(w.has('volunteers') ? [{ ...ghost(VIOLET), id: 'extra-violet' }, { ...ghost(LEN), id: 'extra-len' }] : []),
       ...(w.has('names-read') ? VOLUNTEERS.map(person => ({ ...ghost(person), id: 'extra-' + person.name.toLowerCase() })) : []),
       ...(w.has('marcus') ? [{ ...MARCUS, id: 'extra-marcus' }] : []),

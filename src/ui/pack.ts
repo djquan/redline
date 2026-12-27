@@ -13,6 +13,8 @@ import { portraitOf, sheet } from './sheet';
 import { outfit } from './outfit';
 import { compare, stampLine } from './replacements';
 import { requestedStop } from '../story/request-stop';
+import { registerPaper } from '../render/street-register';
+import { streetNames } from '../story/street-names';
 import { bedStory } from '../story/blue-house';
 import { ruthsDrawing } from '../render/bedtime';
 import { moonTicket } from '../render/moon-ticket';
@@ -35,10 +37,11 @@ export function pack(w: World, close: () => void, save: (() => void) | null, not
     const entry = info(item.name, item.text);
     if (item.stamp) entry.append(stampLine(item.stamp));
     const picture = item.icon === 'chalk' && bedStory(tale);
-    if (picture) {
-      const slate = papers.get(picture) ?? ruthsDrawing(picture);
+    if (picture || item.icon === 'register') {
+      const key = picture || item.icon;
+      const slate = papers.get(key) ?? (picture ? ruthsDrawing(picture) : registerPaper(streetNames(tale)));
       slate.setAttribute('aria-hidden', 'true');
-      papers.set(picture, slate);
+      papers.set(key, slate);
       entry.append(slate);
     } else if (item.icon === 'paw' || item.icon === 'portrait' || item.icon === 'moon') {
       const kind = item.icon === 'portrait' && w.has('biscuit-signed') ? 'signed' : item.icon;
