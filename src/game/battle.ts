@@ -484,7 +484,11 @@ export class Battle {
     return new Promise((resolve) => {
       let selected: Action | null = null, chosen: string[] = [], hover: Aimed = { cell: null, unit: null, x: 0, y: 0, touch: false }, armed: string | null = null;
       const lesson = this.settings.lessons ? lessonFor(e, c, this.taught) : null;
-      if (lesson) { this.taught.push(lesson); hud.teach({ title: LESSONS[lesson]!.title, text: LESSONS[lesson]!.text(hud.touch, actions, e) }); }
+      if (lesson) {
+        const { title, text } = LESSONS[lesson]!;
+        hud.teach({ title, text: text(hud.touch, actions, e, this.taught) });
+        this.taught.push(lesson);
+      }
       const finish = (command: Command | 'undo') => { hud.onPick = () => false; stage.paint({}); hud.tip(null); hud.teach(null); hud.actions(c, [], null, () => {}); resolve(command); };
       this.wake = () => finish({ action: 'end' });
       const commit = (a: Action, target: ActionTarget = {}) => { if (!aimed(e, c, a, target)) return; this.aimedAt = a.id.startsWith('strike:') ? target.creatures![0]! : null; finish({ action: a.id, target }); };

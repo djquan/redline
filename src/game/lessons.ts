@@ -5,7 +5,9 @@ import type { Encounter } from '../rules/encounter';
 export const guardName = (name: string) => name.startsWith('The ') ? 'the ' + name.slice(4) : name.split(' ')[0]!;
 
 /** One thing worth knowing, shown the first time it matters and never again. */
-interface Lesson { title: string; text: (touch: boolean, actions: readonly Action[], e: Encounter) => string; when: (e: Encounter, c: Creature) => boolean }
+interface Lesson { title: string; text: (touch: boolean, actions: readonly Action[], e: Encounter, taught: readonly string[]) => string; when: (e: Encounter, c: Creature) => boolean }
+
+const moveHint = (touch: boolean) => touch ? 'Tap a square to preview, then tap again to move.' : 'Click a square to move.';
 
 const armed = (e: Encounter, c: Creature) => actionsFor(e, c).filter((a) => a.id.startsWith('strike:') && !a.blocked && a.attack?.melee);
 const inReach = (e: Encounter, c: Creature) => { const strikes = armed(e, c); return e.enemies(c).filter((x) => strikes.some((a) => a.aim.kind === 'creature' && a.aim.why(x) === null)); };
@@ -19,21 +21,22 @@ export const LESSONS: Record<string, Lesson> = {
   },
   leader: {
     title: 'Defeat the leader to win',
-    text: (touch, _, e) => {
+    text: (touch, _, e, taught) => {
       if (e.goal.kind !== 'leader') return '';
       const leader = e.get(e.goal.id), name = leader.name.replace(/^The /, 'the ');
       const others = e.creatures.some(c => c !== leader && c.side === 'foe' && alive(c)) || e.late.some(({ c }) => c.side === 'foe');
-      return `Bring ${name} to 0 HP to win.${others ? ' You can ignore the other enemies.' : ''} ${touch ? 'Tap' : 'Click'} “Defeat ${name}” to center the map on the leader.`;
+      const first = taught.includes('move') ? '' : ' ' + moveHint(touch);
+      return `Bring ${name} to 0 HP.${others ? ' You can ignore the other enemies.' : ''} ${touch ? 'Tap' : 'Click'} “Defeat ${name}” to find the leader.${first}`;
     },
     when: e => e.goal.kind === 'leader' && !e.retiringDriver,
   },
   move: {
     title: 'Three actions a turn',
-    text: (touch, actions) => {
-      const how = touch ? 'Tap a square to preview, then tap again to move.' : 'Click a square to move.';
+    text: (touch, actions, _, taught) => {
+      const how = taught.includes('leader') ? '' : moveHint(touch) + ' ';
       const spell = actions.find(a => a.group === 'cantrip' && a.cost === 2 && !a.blocked);
-      const example = spell ? `${spell.name} costs two. That leaves one to move.` : 'Moving or striking costs one.';
-      return `${how} Each diamond is one action. ${example} Your reaction is separate.`;
+      const example = spell ? `${spell.name} costs two. A short move costs one.` : 'One stride costs one. Longer moves can cost two or three.';
+      return `${how}Each diamond is one action. ${example} Your reaction is separate.`;
     },
     when: () => true,
   },

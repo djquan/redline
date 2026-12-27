@@ -10,7 +10,20 @@ import { autoplay } from './harness';
 test('the courier lesson quotes the same objective a player can tap', () => {
   const drill = DRILLS.find(d => d.id === 'parcel')!;
   const { e } = new Timeline(drillPlan(drill, PREMADES.slice(0, 4), 'normal'));
-  expect(LESSONS.hold!.text(true, [], e)).toContain('Keep the courier alive through round 3 or defeat every wave first. Tap “Protect the courier”');
+  expect(LESSONS.hold!.text(true, [], e, [])).toContain('Keep the courier alive through round 3 or defeat every wave first. Tap “Protect the courier”');
+});
+
+test('a leader can be your first fight and you only learn movement once', () => {
+  const drill = DRILLS.find(d => d.id === 'oil')!;
+  const { e } = new Timeline(drillPlan(drill, PREMADES.slice(0, 4), 'normal'));
+  for (const touch of [false, true]) {
+    const how = touch ? 'Tap a square to preview' : 'Click a square to move';
+    expect(LESSONS.leader!.text(touch, [], e, [])).toContain(how);
+    expect(LESSONS.leader!.text(touch, [], e, ['move'])).not.toContain(how);
+    const next = LESSONS.move!.text(touch, [], e, ['leader']);
+    expect(next).not.toContain(how);
+    expect(next).toContain('Each diamond');
+  }
 });
 
 test.each([1, 2, 3, 4])('the drills have a repeatable legal opening for %i heroes', size => {

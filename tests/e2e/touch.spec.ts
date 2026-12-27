@@ -4632,12 +4632,26 @@ for (const [mates, effect, detail, enemies] of [
   if (!mates.length) await expect(page.locator('.dialogue')).not.toContainText('Footsteps');
   await reach(page, '.dialogue:has-text("The spell breaks") .next');
   await expect(page.locator('.lesson')).toContainText('Bring the Conductor to 0 HP', { timeout: 20_000 });
+  await expect(page.locator('.lesson')).toContainText('Tap a square to preview');
+  expect(await lost(page, '.lesson')).toEqual([]);
   const fight = await page.evaluate(() => {
     const { e } = window.redline.battle!;
     return { foes: e.creatures.filter(c => c.side === 'foe').length, later: e.late.length, health: e.get('foe-0').maxHp };
   });
   expect(fight).toMatchObject({ foes: enemies, later: 0 });
   if (!mates.length) expect(fight.health).toBeLessThan(14); // Vell has 14 HP against a solo hero before the interruption.
+  if (mates.length === 2) {
+    await page.locator('.lesson button').tap();
+    await page.setViewportSize({ width: 704, height: 850 });
+    await settled(page);
+    const square = await openSquare(page);
+    await page.touchscreen.tap(square.at.x, square.at.y);
+    await expect(page.locator('.tip .go')).toBeVisible();
+    await page.locator('.tip .go').tap();
+    await expect.poll(() => where(page, square.id)).toEqual(square.cell);
+    await expect(page.locator('.lesson')).toContainText('Each diamond');
+    await expect(page.locator('.lesson')).not.toContainText('Tap a square to preview');
+  }
 });
 
 test('Doors closing leaves a small party facing the Conductor alone', async ({ page }) => {
