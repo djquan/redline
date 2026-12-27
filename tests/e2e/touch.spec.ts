@@ -9482,11 +9482,14 @@ test('under the gate Aldis gets through, Wren holds on and Hessa says goodbye in
   await reach(page, '[data-choice=out]');
   await reach(page, '.dialogue:has-text("it’s torches") .next');
   const talk = page.locator('.dialogue:visible'), next = talk.locator('.next'), end = page.locator('.end:visible');
+  const answers = () => page.evaluate(() => window.redline.battle?.line.answers.length);
   for (let i = 0; i < 16; i++) {
     await end.or(talk).first().waitFor({ timeout: 30_000 });
     if (await talk.count()) break;
+    const before = await answers();
     await end.tap();
-    await end.waitFor({ state: 'hidden' });
+    // Consecutive heroes can swap turns between two browser frames.
+    await expect.poll(answers).not.toBe(before);
   }
   await expect(talk).toContainText('wedding shirt', { timeout: 30_000 });
   const boy = () => page.evaluate(() => {
@@ -10094,6 +10097,8 @@ for (const [hero, cue, width, height] of [
       const point = await page.evaluate(id => window.redline.battle!.e.get(id).pos, target);
       await settled(page, point);
       const at = await page.evaluate(p => window.redline.stage.screenOf(p), point);
+      expect(await page.evaluate(p => document.elementFromPoint(p.x, p.y - 8)?.tagName, at),
+        'The aiming note must leave the target tappable').toBe('CANVAS');
       await page.touchscreen.tap(at.x, at.y - 8);
     }
     const go = hero === 'maren' ? page.getByRole('button', { name: 'Use Hold the Gate' }) : page.locator('.tip .go');

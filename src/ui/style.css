@@ -875,6 +875,10 @@ button.waiting { border-color: transparent; } .waiting small { display: block; m
 
 .hud.touch:has(.tip:not([hidden]) .cancel-preview) .bar .row [data-back] { visibility: hidden; }
 @media (max-width: 540px) {
+  /* Use the space the camera reserves for a short aiming note. A separate
+     title row can cover the target even when it's centered on screen. */
+  .touch .tip:has(> b + span:last-child:not(.hp)) { display: block; padding: 6px 10px; line-height: 1.25; }
+  .touch .tip:has(> b + span:last-child:not(.hp)) > b { margin-right: 8px; }
   /* Confirm a short move in the action tray. Keep its height so the
      camera and the square under the finger stay put for a second tap. */
   .hud.touch:has(.tip:not([hidden]) > b + .commit .cancel-preview) .bar :is(.acts, .more-actions) { visibility: hidden; }
