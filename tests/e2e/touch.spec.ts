@@ -3468,7 +3468,7 @@ for (const read of [false, true]) test(`the first camp remembers the three volun
   expect((await saved(page)).trail.entries.at(-1)).toEqual({ k: 'choose', id: read ? 'still' : 'out' });
 });
 
-for (const night of [1, 2]) test(`all ${night === 1 ? 'ten' : 'eleven'} camp destinations stay clear of the menu while folding and the exit shows where you are walking`, async ({ page }) => {
+for (const night of [1, 2]) test(`all ${night === 1 ? 'ten' : 'twelve'} camp destinations stay clear of the menu while folding and the exit shows where you are walking`, async ({ page }) => {
   test.setTimeout(110_000);
   await page.setViewportSize({ width: 568, height: 320 });
   await openStory(page, night === 1 ? 'siding' : 'siding-2', tale(['maren', 'brannoch', 'pip', 'grukka', 'fizzwick', 'ilyrene'], w => {
@@ -3478,7 +3478,7 @@ for (const night of [1, 2]) test(`all ${night === 1 ? 'ten' : 'eleven'} camp des
   const talk = page.locator('.dialogue:visible');
   await talk.waitFor();
   while (await talk.count()) { await talk.locator('button').first().tap(); await page.waitForTimeout(80); }
-  await expect(page.locator('.marker')).toHaveCount(night === 1 ? 10 : 11);
+  await expect(page.locator('.marker')).toHaveCount(night === 1 ? 10 : 12);
   for (const [width, height] of [[568, 320], [320, 470], [751, 390], [412, 570], [344, 610], [704, 850]] as const) {
     await page.setViewportSize({ width, height });
     await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
