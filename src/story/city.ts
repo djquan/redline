@@ -24,7 +24,7 @@ const LAST_CAR: Cast[] = [{ id: 'ruffian-foe', name: RAY.name, look: RAY.look, g
 /** One more answers each time the bell rings. */
 const ANSWERING: Cast[] = [{ id: 'wight', ...KEEPER, hp: 35, at: { x: 10, y: 8 }, holding: { main: 'toll-keys', off: 'toll-book' } }, { id: 'skeleton-guard' }, { id: 'skeleton-guard', round: 2 }, { id: 'skeleton-guard', round: 3 }];
 const mother: Required<Speaker> = { name: 'The woman with the girl', look: { ...TRAVELLER, cloth: '#7a4d8f' } };
-const girl = { look: { ...mother.look, scale: 0.63, cloth: '#bc8532' }, holding: { off: 'garden-rake' } };
+const girl = { name: 'The girl with the rake', look: { ...mother.look, scale: 0.63, cloth: '#bc8532' }, holding: { off: 'garden-rake' } };
 const permit = { off: 'permit-sign' };
 const WARDENS: Cast[] = [{ id: 'archer-sentry', ...VANE, hp: 19 }, { id: 'cultist', ...COYLE, hp: 16 }, { id: 'cultist', name: 'Warden Tam', hp: 12, look: { ...VANE.look, cape: false, skin: '#e0a878', hair: '#ae5e30' } }];
 const archer = { ...ALDIS, at: { x: 12, y: 5 }, facing: { x: 10, y: 7 } };
@@ -295,12 +295,10 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
       await d.crowd([
         hob, carol, ...(w.has('aldis') ? [archer] : []),
         ...(nettle ? [{ ...NETTLE, at: { x: 9, y: 9 }, facing: { x: 6, y: 7 } }] : []),
-        ...crowd(8, [3, 10, 9, 3], { x: 8, y: 6 }), ...residents.map(person => {
-          if (person.at.x !== 13) return person;
-          if (person.at.y === 3) return { ...person, ...girl };
-          if (person.at.y === 2) return { ...person, ...mother };
-          return person;
-        }),
+        ...crowd(8, [3, 10, 9, 3], { x: 8, y: 6 }),
+        { ...girl, id: 'extra-rake', at: { x: 13, y: 3 }, facing: { x: 9, y: 8 } },
+        { ...mother, id: 'extra-miriam', at: { x: 13, y: 2 }, facing: { x: 9, y: 8 } },
+        ...residents.filter(p => p.at.x !== 13 || p.at.y < 2).slice(0, 7),
       ]);
       await d.look({ x: 12.18, y: 7.53 }, 0.77);
       const cause = () => w.has('cause');
@@ -336,6 +334,7 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
         ? 'Oi, Warden! They let the dead go home. You’d think you could do as much for the living.'
         : 'You can’t shoot THEM! They fought for OUR stairs! You can shoot them, but then YOU’VE got to do the stairs!');
       const c = await d.choose(VANE, 'You can help, or you can stand aside. I’d take it as a kindness if you did one of them quickly.', [
+        ...only(w.has('house-path'), { id: 'draw-road', text: 'Give the girl with the rake the blue chalk. “Can you finish our path?”', why: 'Shelter at the Siding for both towns' }),
         ...only(w.has('ferry-pass') && !w.has('ferry-crossed') && !w.has('town-ferry'), {
           id: 'town-ferry', text: '“Hob, count heads. I’ve got a ticket for everyone in my care.”', why: 'Give Tollgate your unused ferry pass',
         }),
@@ -347,6 +346,16 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
         { id: 'stop', text: 'You’ll have to go through us.', tone: 'blood' }, { id: 'aside', text: 'Stand aside.', why: 'Let the Wardens shoot into the crowd', tone: 'blood' },
         ...only(cause(), { id: 'help', text: 'She’s right. Help her finish it.', why: 'Fill the train', tone: 'blood' as const }),
       ]);
+      if (c.id === 'draw-road') {
+        w.flag('house-open');
+        w.did('A girl finished the chalk path to the Siding. Her mother offered the first bed to a Warden.');
+        await d.showObject('chalk-road', true);
+        await d.say({ ...girl, acting: 'chalk-road', to: mother }, 'Mum. I told you somebody could see it. Come on, you have to stand inside the lines.');
+        await d.look({ x: 10.3, y: 6.7 }, 0.55, { acting: 'chalk-road' });
+        await d.say(null, 'She makes the blue path wider and wider, until it reaches the boots of the first archer. Through a gap in the tarmac you can see the fire at the Siding.');
+        await d.say({ ...mother, acting: 'chalk-road', to: girl }, 'You there with the bow. You look about ready to fall down. Go on. First bed’s yours.');
+        await d.say(HOB, 'I know that smell. That’s my firewood. I’ll fetch another armful.');
+      }
       if (c.id === 'town-ferry') {
         await d.say(HOB, 'Count heads? Half the little ones are asleep under coats. Give me that. Where it says how many, I’ll put Tollgate.');
         await d.say(VANE, 'I’m not in your care, Hob.');
@@ -371,7 +380,7 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
         w.flag('watch-returned');
         w.did('You gave Coyle his brother’s whistle. He called the end of the watch on M Street.');
       }
-      const swayed = c.id === 'town-ferry' || c.id === 'watch' || c.id === 'neighbors' || c.id === 'keys' || (!!c.passed && (await persuade(d, w, c.id)));
+      const swayed = c.id === 'draw-road' || c.id === 'town-ferry' || c.id === 'watch' || c.id === 'neighbors' || c.id === 'keys' || (!!c.passed && (await persuade(d, w, c.id)));
       if (swayed) {
         if (c.id !== 'watch') await d.showObject('lowered-bows', true);
         await d.look({ x: 15.23, y: 5.18 }, 1.04);

@@ -23,7 +23,7 @@ export interface CookingShot { cooks: Recipe['cooks']; speaking: Mate }
 export interface SupperShot { meal: Recipe['id'] | undefined; moment: 'gate' | 'steam' | 'stay' }
 export interface LampShot { lamp: true; stamp?: Stamp }
 export interface ReceiptShot { receipt: string; silver: number; note: string; stamp?: Stamp }
-export type ActingShot = 'local-board' | { wave: string } | { atKettle: Recipe['id'] } | KnotsShot | CampShot | CookingShot | SupperShot | 'watch-floor' | 'clean-boots' | 'tracker' | 'dent' | 'salute' | 'chair'
+export type ActingShot = 'chalk-road' | 'blue-slate' | { artists: readonly [Mate, Mate] } | 'local-board' | { wave: string } | { atKettle: Recipe['id'] } | KnotsShot | CampShot | CookingShot | SupperShot | 'watch-floor' | 'clean-boots' | 'tracker' | 'dent' | 'salute' | 'chair'
   | 'dry-bank' | 'spotted-fish' | 'room-for-two' | 'bank-supper' | 'bench-supper'
   | 'aldis' | 'under-gate' | 'find-wren' | 'hess' | 'bran' | 'take-stock' | 'last-touch'
   | 'still-up' | 'shout' | 'the-order' | 'shout-lass' | 'drop-it'
@@ -51,7 +51,7 @@ export type Cut = { line: number; at: Pt; wide: number; reveal?: StoryObject }
   | { acting: StoryShot }
   | { shots: readonly (StreetShot | null)[] }
   | { keepsakes: readonly Mate[]; pending: readonly Mate[] };
-export type StoryObject = CampDetail | 'check-pockets' | 'kettle-patrons' | 'feed-tern' | 'watch-tally' | 'wardens-pay' | 'borrowed-purse' | 'lift-cloth' | 'hob-card' | 'card-back'
+export type StoryObject = 'chalk-road' | 'blue-house' | 'house-request' | 'house-path' | 'house-light' | CampDetail | 'check-pockets' | 'kettle-patrons' | 'feed-tern' | 'watch-tally' | 'wardens-pay' | 'borrowed-purse' | 'lift-cloth' | 'hob-card' | 'card-back'
   | `stamp-press:${string}` | 'wet-trail' | 'window-one' | 'watch-train'
   | 'loose-stone' | 'watch-whistle' | 'coyle-whistle' | 'by-crate' | 'fizzwick-surrenders' | 'fallen-fizzwick'
   | 'thornwood-spoils' | 'fare-spoils' | 'volunteer-list' | 'tag-jingle' | 'give-paw' | 'milo-kit' | 'bench-paw' | 'milo-paw' | 'milo-portrait' | 'milo-signed'

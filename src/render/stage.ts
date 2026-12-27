@@ -1,3 +1,4 @@
+import { blueHouse, chalkRoad } from './blue-house';
 import * as THREE from 'three';
 import { sneaker } from './last-car';
 import type { Stamp, Stamps } from '../rules/stamps';
@@ -850,6 +851,10 @@ export class Stage {
     if (visible && name.startsWith('orchard-')) {
       const bank = this.set.getObjectByName('orchard-bank');
       if (bank) (this.orchard ??= orchardDoor(bank)).show(name, animate && !this.reduced);
+      return;
+    }
+    if ((name === 'blue-house' || name === 'chalk-road') && visible && !this.set.getObjectByName(name)) {
+      this.set.add(name === 'blue-house' ? blueHouse() : chalkRoad());
       return;
     }
     if (name === 'shared-log') {

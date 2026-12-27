@@ -633,3 +633,27 @@ test('both players see a companion intervene and can agree to withdraw the order
   }
   expect(errors).toEqual([]);
 });
+
+test('a guest rejoins at the blue house and helps draw the path to M Street', async ({ page: host, browser }) => {
+  test.setTimeout(tableTimeout);
+  const { friend, errors } = await sitDown(host, browser, 'siding-2', ['grukka', 'maren', 'brannoch', 'pip', 'ilyrene']);
+  const party = [host, friend];
+  const arrive = (selector: string) => Promise.all(party.map(p => pages(p, () => p.locator(selector).isVisible())));
+  const mark = '.marker:has-text("Blue house")', path = '[data-choice=house-path]';
+  await arrive(mark);
+  await host.locator(mark).click();
+  await arrive(path);
+  await friend.reload();
+  await arrive(path);
+  await friend.locator(path).click();
+  await expect(host.locator(path)).toContainText('Bob would do this', slow);
+  await host.locator(path).click();
+  await arrive('.dialogue:has-text("pocket the blue chalk")');
+  for (const p of party) {
+    expect(await p.evaluate(() => ['house-request', 'house-path', 'house-light'].map(id =>
+      window.redline.stage.world.getObjectByName(id)?.visible))).toEqual([true, true, false]);
+    await p.locator('.open-pack').click();
+    await expect(p.locator('.story-items')).toContainText('Pip and Ilyrene');
+  }
+  expect(errors).toEqual([]);
+});

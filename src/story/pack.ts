@@ -1,3 +1,4 @@
+import { chalkNote } from './blue-house';
 import { requestedStop } from './request-stop';
 import { RHYME } from '../world/ferry';
 import { CHANGE, RECEIPTS } from './receipts';
@@ -31,6 +32,8 @@ export function whistleForMilo(w: World) {
 export function storyItems(tale: Tale) {
   const has = (key: string) => tale.flags.includes(key);
   const items: { icon: string; name: string; text: string }[] = [];
+  const chalk = chalkNote(tale);
+  if (chalk) items.push(chalk);
   for (const id of pool) if (has('returned-' + id)) items.push({
     icon: id, name: 'Receipt · ' + BOONS[id]!.name, text: 'In pencil. “' + RECEIPTS[id] + '”',
   });

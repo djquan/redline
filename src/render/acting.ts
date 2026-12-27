@@ -1,3 +1,4 @@
+import { atTheSlate, drawRoad } from './blue-house';
 import * as THREE from 'three';
 import type { ActingShot } from '../story/director';
 import type { Actor } from './actor';
@@ -261,6 +262,7 @@ function waveBack(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, id: s
 export function performanceFor(shot: ActingShot, at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, hero: string, set: THREE.Object3D): Performance | undefined {
   const player = cast.get(hero), elf = cast.get('ilyrene')?.actor, dean = cast.get('foe-0')?.actor;
   if (typeof shot === 'object') {
+    if ('artists' in shot) return atTheSlate(at, cast, set, shot.artists);
     if ('knots' in shot) return tieKnots(shot, at, cast, set);
     if ('wave' in shot) return waveBack(at, cast, shot.wave);
     if ('atKettle' in shot) return supperForTwo(shot.atKettle, at, cast, set);
@@ -270,6 +272,8 @@ export function performanceFor(shot: ActingShot, at: THREE.Vector3, cast: Readon
     return player && friend && lastEvening(shot, at, cast, player.actor, friend, set);
   }
   switch (shot) {
+    case 'chalk-road': return drawRoad(at, cast, set);
+    case 'blue-slate': return atTheSlate(at, cast, set);
     case 'local-board': {
       const face = set.getObjectByName('destination-list') as THREE.Mesh<THREE.PlaneGeometry> | undefined;
       if (!face) return;

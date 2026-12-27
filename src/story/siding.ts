@@ -1,9 +1,10 @@
-import { BESIDE_SMITH, CAMP_DETAILS, type CampDetail, MORNING_MARK, WALL } from '../world/camp';
+import { BESIDE_SMITH, CAMP_DETAILS, type CampDetail, MORNING_MARK, SLATE, WALL } from '../world/camp';
 import { TRUNK, trunk, trunkLabel } from './bell-street';
 import { invitation, studio } from './radio';
 import { BOONS } from '../rules/boons';
 import type { Hotspot } from '../game/explore';
 import type { Chapter, Director } from './director';
+import { houseArtists, houseDrawing, type House } from './blue-house';
 import { twoKnots } from './knots';
 import { recipeFor } from './recipes';
 import { availableRecipes, COOKS, FIRE, setSupper, supper, supperLabel } from './supper';
@@ -12,7 +13,7 @@ import { parcelWaiting, taxi } from './taxi';
 import { FIRESIDE, lastNight } from './fireside';
 import { passedOver, ready } from './hearts';
 import { VELL, VOICE, as, chorus, setOut, only, spoken } from './people';
-import { MATES, type Mate, type World, firstName } from './world';
+import { MATES, type Mate, type World, firstName, namesOf } from './world';
 
 const SPOTS: Record<Mate, Required<Pick<Hotspot, 'at' | 'facing'>>> = {
   maren: { at: WALL, facing: { x: 8, y: 7 } }, brannoch: { at: { x: 9, y: 5 }, facing: { x: 9, y: 7 } }, grukka: { at: { x: 6, y: 10 }, facing: { x: 9, y: 7 } },
@@ -146,6 +147,45 @@ async function shadow(d: Director, w: World, night: number, paid?: Mate) {
       : { maren: 'I keep hearing the captain beg her to get behind the car.', brannoch: 'I’ve washed my hammer three times.', grukka: 'We hunted people who’d nowhere to go. I’ll carry it. I won’t call it anything else.', pip: 'It was a golf club. He came at us with a golf club.', fizzwick: 'I’ve tried it in a major key. It’s worse.', ilyrene: 'The figures are improving. Listen to me. The figures.' });
 }
 
+async function blueHouse(d: Director, w: World, art: House) {
+  const [a, b] = art.pair, names = namesOf(art.pair), acting = { artists: art.pair };
+  // The bridge confession can send Brannoch home after the slate has already appeared.
+  const here = art.pair.filter(m => w.ours(m));
+  const together = here.length === 2;
+  if (together) {
+    await d.look(SLATE, 0.48, { acting });
+    await d.say(null, `While you were away, ${names} lost each other in the trees. They’ve drawn a blue house on a slate. IF WE GET SPLIT UP, MEET HERE.`);
+    await d.say({ ...as(a), to: as(b), acting }, art.lines[0]);
+    await d.say({ ...as(b), to: as(a), acting }, art.lines[1]);
+  } else {
+    await d.look(SLATE, 0.32, { acting: 'blue-slate' });
+    await d.say(null, `A blue house on a slate. IF WE GET SPLIT UP, MEET HERE. Signed by ${names}. Somebody’s tried to rub out Brannoch’s name and stopped at the B.`);
+  }
+  await d.showObject('house-request', true);
+  await d.look(SLATE, 0.32, { acting: 'blue-slate' });
+  await d.say(null, 'A little rake appears beside the house, one tooth at a time. In a child’s hand, “M ST. ROOM FOR US?”');
+  const c = await d.choose(together ? { ...as(a), acting } : null, together ? 'Here. What shall we draw back?' : 'There’s still a little chalk.', [
+    { id: 'house-path', text: 'A path to M Street.', why: 'Offer shelter to both towns' },
+    { id: 'house-light', text: together ? 'A light in your window.' : 'Leave a light on for Brannoch.', why: namesOf(here) + (together ? ' will both approve' : ' will approve') },
+  ]);
+  w.flag(art.signature);
+  const light = c.id === 'house-light';
+  const mark = light ? 'house-light' : 'house-path';
+  w.flag(mark);
+  await d.showObject(mark, true);
+  await d.look(SLATE, 0.32, { acting: 'blue-slate' });
+  if (light) {
+    for (const artist of here) w.regard(artist, 1);
+    w.did(`You left a light on for ${names} in the little blue house.`);
+    await d.say(null, together ? 'A square of yellow in the window. Two little blue faces appear beside it, drawn by two quite different hands.'
+      : 'You put a light in the window. For good measure, you put the B back too.');
+  } else {
+    w.did(`${names} drew a place to meet. Find the girl with the rake on M Street to finish the path.`);
+    await d.say(null, 'Your line runs off the edge. You pocket the blue chalk. Somebody on M Street will have to draw the other end.');
+  }
+  await d.look({ x: 9.5, y: 7.5 }, 0.83);
+}
+
 async function camp(d: Director, w: World, night: 0 | 1 | 2, title: string, late: readonly Mate[] = []) {
   await d.scene('siding', 'night', 'solo');
   const leaving = MATES.filter(m => w.fedUp(m));
@@ -169,6 +209,13 @@ async function camp(d: Director, w: World, night: 0 | 1 | 2, title: string, late
   await shadow(d, w, night, paid);
   await twoKnots(d, w, leaving);
   if (night === 1 && w.sparks.includes('pip') && w.sparks.includes('ilyrene')) { await d.say(as('pip'), 'Can I ask you something? Did you get told you were funny, too?'); await d.say(as('ilyrene'), 'I was told I was right. At some length. I see. This is a survey.'); }
+  const artists = night === 1 ? houseArtists(w) : undefined;
+  const kept = night === 2 && houseDrawing(w.tale);
+  if (artists || kept) await d.showObject('blue-house', true);
+  if (kept) {
+    await d.showObject('house-request', true);
+    await d.showObject(w.has('house-light') ? 'house-light' : 'house-path', true);
+  }
   const talked = new Set<string>();
   const knewOnArrival = w.has('bridge-forgiven');
   for (;;) {
@@ -180,6 +227,8 @@ async function camp(d: Director, w: World, night: 0 | 1 | 2, title: string, late
       ? { at: BESIDE_SMITH, facing: SPOTS.brannoch.at, footprint: [BESIDE_SMITH] } : SPOTS[m];
     if (shared) await d.showObject('shared-log', true);
     const spot = await d.roam([
+      ...(artists || kept ? [{ id: 'house', label: 'Blue house', model: 'blue-house', at: SLATE, height: 2.65,
+        footprint: [SLATE], done: !artists || talked.has('house') }] : []),
       ...(label ? [{ id: 'trunk', label, at: TRUNK }] : []),
       ...(pot ? [{ id: 'supper', label: pot, at: FIRE, gatherAt: [{ x: 8, y: 9 }], footprint: [FIRE, ...COOKS], height: 3.1, purpose: 'lead' as const }] : []),
       ...w.mates.map((m) => ({ id: m, label: firstName(m), look: as(m).look, ...place(m), done: talked.has(m) })),
@@ -199,7 +248,8 @@ async function camp(d: Director, w: World, night: 0 | 1 | 2, title: string, late
       continue;
     }
     talked.add(spot);
-    if (spot === 'supper') {
+    if (spot === 'house' && artists) await blueHouse(d, w, artists);
+    else if (spot === 'supper') {
       await supper(d, w, night);
       for (const m of recipeFor(w.tale)?.cooks ?? []) if (w.ours(m)) await d.walk(m, [place(m).at]);
       await d.look({ x: 9.5, y: 7.5 }, 0.83);

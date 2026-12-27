@@ -3185,6 +3185,79 @@ async function campShot(page: Page, name: string) {
   }, name), { message: name }).toBe(true);
 }
 
+for (const [choice, width, height] of [['path', 344, 545], ['light', 751, 390]] as const) {
+  test(`the blue house gets a ${choice} from the companions at camp at ${width}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await openStory(page, 'siding-2', tale(['grukka', 'maren', 'brannoch', 'pip', 'ilyrene']), 7, { largeText: true, reduceMotion: choice === 'light' });
+    const mark = page.locator('.marker', { hasText: 'Blue house' });
+    const talk = page.locator('.dialogue:visible'), next = talk.locator('.next');
+    await next.tap();
+    await expect(mark).toBeInViewport();
+    await expect.poll(() => lost(page, '.stage-overlay')).toEqual([]);
+    await mark.tap();
+    await expect(talk).toContainText('Pip and Ilyrene');
+    await next.tap();
+    const check = async () => {
+      await expect(page.locator('.speaker-name')).toHaveText('Pip Underlark');
+      await expect.poll(() => page.evaluate(() => {
+        const { stage } = window.redline;
+        const face = stage.world.getObjectByName('blue-slate');
+        if (!face) return false;
+        const heads = ['pip', 'ilyrene'].map(m => stage.units.get(m)!.actor.root.getObjectByName('head')!);
+        const p = [face, ...heads].map(o => stage.project(o.getWorldPosition(o.position.clone())));
+        return p.every(pt => document.elementFromPoint(pt.x, pt.y) === stage.renderer.domElement) &&
+          p[1]!.x < p[0]!.x - 20 && p[0]!.x < p[2]!.x - 20;
+      })).toBe(true);
+    };
+    await check();
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+    await check();
+    await next.tap();
+    await expect(page.locator('.speaker-name')).toHaveText('Ilyrene Vash');
+    await next.tap();
+    await expect(talk).toContainText('M ST');
+    await expect.poll(() => page.evaluate(() => {
+      const { stage } = window.redline;
+      const clue = stage.world.getObjectByName('house-request')!;
+      const at = clue.getWorldPosition(clue.position.clone());
+      const p = stage.project(at);
+      return clue.visible && document.elementFromPoint(p.x, p.y)?.tagName === 'CANVAS' &&
+        stage.project(clue.localToWorld(clue.position.clone().set(1, 0, 0))).x - p.x > 58;
+    })).toBe(true);
+    await next.tap();
+    await page.locator('[data-choice=house-' + choice + ']').tap();
+    await expect(talk).toContainText(choice === 'path' ? 'chalk' : 'window');
+    await expect.poll(() => page.evaluate(key => window.redline.stage.world.getObjectByName(key)?.visible, 'house-' + choice)).toBe(true);
+    await next.tap();
+    await expect(page.locator('.marker:has-text("Lie down")')).toBeVisible();
+    await expect(mark).toHaveCount(0);
+    await expect.poll(async () => (await saved(page)).tale.flags).toContain('house-' + choice);
+    const { bonds } = (await saved(page)).tale;
+    expect([bonds.pip.regard, bonds.ilyrene.regard]).toEqual(choice === 'light' ? [1, 1] : [0, 0]);
+    await page.locator('.open-pack').tap();
+    await expect(page.locator('[data-icon=chalk]')).toContainText('Pip and Ilyrene');
+  });
+}
+
+test('the chalk survives the bridge confession without calling Brannoch back from the Kettle', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 570 });
+  await openStory(page, 'siding-2', tale(['grukka', 'pip', 'ilyrene', 'maren', 'brannoch'], w => {
+    w.regard('maren', 4);
+  }), 7, { reduceMotion: true });
+  await reach(page, '.marker:has-text("Maren")');
+  await reach(page, '[data-choice=tell]');
+  await reach(page, '.marker:has-text("Blue house")');
+  await expect(page.locator('.dialogue')).toContainText('stopped at the B');
+  await reach(page, '[data-choice=house-light]');
+  await expect(page.locator('.dialogue')).toContainText('the B back');
+  await page.locator('.dialogue .next').tap();
+  await expect(page.locator('.marker:has-text("Lie down")')).toBeVisible();
+  const { bonds } = (await saved(page)).tale;
+  expect(bonds.brannoch.standing).toBe('gone');
+  expect(await page.evaluate(() => window.redline.stage.units.has('brannoch'))).toBe(false);
+});
+
 for (const [width, height, fate] of [[344, 545, 'dead'], [751, 390, 'gone']] as const) {
   test(`one red knot and an empty place when Pip is ${fate} at ${width}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
@@ -6748,6 +6821,55 @@ test('the watch signal still lets you fight alongside the cousins', async ({ pag
   await expect.poll(() => page.evaluate(() => window.redline.battle?.e.creatures
     .filter(c => c.guest && c.side === 'party').map(c => c.name).sort())).toEqual(['Dreg', 'Nettle']);
   expect((await saved(page)).tale.flags).not.toContain('watch-relieved');
+});
+
+test('the girl with the rake finishes the blue path and stops the fighting on M Street', async ({ page }) => {
+  await page.setViewportSize({ width: 344, height: 545 });
+  await openStory(page, 'street', tale(['pip', 'maren', 'grukka'], w => {
+    w.flag('house-pip-ilyrene'); w.flag('house-path');
+  }), 7, { largeText: true });
+  await reach(page, '[data-choice=draw-road]');
+  const talk = page.locator('.dialogue:visible');
+  const family = async () => {
+    await expect(page.locator('.speaker-name')).toHaveText('The girl with the rake');
+    await expect.poll(() => page.evaluate(() => {
+      const { stage } = window.redline;
+      const child = stage.units.get('extra-rake')!.actor.root;
+      const mother = stage.units.get('extra-miriam')!.actor.root;
+      const road = stage.world.getObjectByName('chalk-road');
+      if (!road || !child.getObjectByName('garden-rake')) return false;
+      return [child.getObjectByName('head')!, mother.getObjectByName('head')!, road].every(o => {
+        const p = stage.project(o.getWorldPosition(o.position.clone()));
+        return document.elementFromPoint(p.x, p.y) === stage.renderer.domElement;
+      });
+    })).toBe(true);
+    // Both the tarmac and the chalk use transparent textures. The tarmac can paint over the entire drawing.
+    await expect.poll(() => page.evaluate(async () => {
+      const { stage } = window.redline;
+      const canvas = stage.renderer.domElement, gl = stage.renderer.getContext();
+      const frame = stage.renderer.info.render.frame;
+      while (stage.renderer.info.render.frame === frame) await new Promise(requestAnimationFrame);
+      const road = stage.world.getObjectByName('chalk-road')!;
+      const p = stage.project(road.localToWorld(road.position.clone().set(-0.78, 0, 0.48)));
+      const pixels = new Uint8Array(12 * 12 * 4);
+      gl.readPixels(p.x * canvas.width / canvas.clientWidth - 6, canvas.height - p.y * canvas.height / canvas.clientHeight - 6, 12, 12, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+      let blue = 0;
+      for (let i = 0; i < pixels.length; i += 4) if (pixels[i + 2]! > 175 && pixels[i + 2]! > pixels[i]! + 24) blue++;
+      return blue;
+    })).toBeGreaterThan(4);
+  };
+  await family();
+  await page.setViewportSize({ width: 751, height: 390 });
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await family();
+  await talk.locator('.next').tap();
+  await expect(talk).toContainText('blue');
+  await reach(page, '.dialogue:has-text("arrow off the string") .next');
+  await expect.poll(async () => (await saved(page)).tale.flags).toEqual(expect.arrayContaining(['house-open', 'street-peace']));
+  await page.locator('.open-pack').tap();
+  await page.locator('.pack-views').getByText('Story', { exact: true }).tap();
+  await expect(page.locator('[data-icon=chalk]')).toContainText('two towns');
 });
 
 test('Hob keeps a place for Vane if the party saves its night ferry pass for M Street', async ({ page }) => {

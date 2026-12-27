@@ -27,3 +27,6 @@ export const MORNING_MARK = { x: 12.45, y: 12.86 };
 
 /** Maren crosses from the broken wall to the seat beside the smith. */
 export const WALL = { x: 3, y: 4 }, BESIDE_SMITH = { x: 8, y: 5 };
+
+/** A slate on the open ground near the lantern post. */
+export const SLATE = { x: 8, y: 12 };
