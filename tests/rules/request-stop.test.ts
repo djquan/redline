@@ -43,5 +43,6 @@ test('a real punched fare survives an interrupted local journey', async () => {
     expect(requestedStop(run.tale)).toBe('Tollgate Bridge');
     expect(run.tale.flags.filter(f => f.startsWith('request-'))).toHaveLength(1);
     expect(run.lines.filter(l => l.includes('paper crescents'))).toHaveLength(1);
+    expect(run.lines.filter(l => l.includes('Maren waves back'))).toHaveLength(1);
   }
 });

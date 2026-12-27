@@ -7839,7 +7839,33 @@ for (const [source, width, height] of [['punch', 344, 545], ['receipt', 751, 390
     else await expect(page.locator('.story-items')).toContainText('Receipt · Ticket Punch');
     await page.locator('.pack [data-back]').tap();
     await tap('linnet');
+    for (let i = 0; i < 14; i++) {
+      await talk.locator('.next').waitFor();
+      if ((await talk.innerText()).includes('waves back')) break;
+      await talk.locator('.next').tap();
+    }
+    await expect(talk).toContainText('Ilyrene waves back');
+    const waving = () => page.evaluate(() => {
+      const { stage } = window.redline;
+      return ['ilyrene', 'extra-wave'].every(id => {
+        const root = stage.units.get(id)?.actor.root;
+        if (!root?.visible) return false;
+        const point = (name: string) => root.getObjectByName(name)!.getWorldPosition(root.position.clone());
+        const head = stage.project(point('head'));
+        const hand = id === 'extra-wave' ? 'l' : 'r';
+        return document.elementFromPoint(head.x, head.y) === stage.renderer.domElement &&
+          point('wrist' + hand).y > point('upperarm' + hand).y;
+      });
+    });
+    await expect.poll(waving).toBe(true);
+    if (source === 'receipt') {
+      await page.reload();
+      await page.getByRole('button', { name: /^Continue/ }).tap();
+      await expect(talk).toContainText('Ilyrene waves back');
+      await expect.poll(waving).toBe(true);
+    }
     await reach(page, '.dialogue:has-text("One name has gone") .next');
+    expect(await page.evaluate(() => window.redline.stage.units.has('extra-wave'))).toBe(false);
     await expect(offer).toHaveCount(0);
     await expect(page.locator('[data-choice=lecture]')).toHaveCount(0);
     await expect(talk).toContainText(source === 'punch' ? 'Two stops left' : 'Last stop');

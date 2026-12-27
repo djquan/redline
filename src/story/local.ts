@@ -496,6 +496,15 @@ export const LOCAL: Chapter = {
       await bring(d, w, stop);
       await stop.play(d, w);
       await d.scene('siding', 'night');
+      if (c.id === 'request') {
+        const friend = stop.whose.find(m => w.along(m));
+        await d.crowd([{ id: 'extra-wave', name: 'The conductor’s granddaughter',
+          look: { ...TRAVELLER, scale: 0.64, cloth: '#e9aa27', accent: '#d34a39', features: ['mail-cap'] },
+          at: { x: 18, y: 12 }, facing: { x: 17, y: 12 } }]);
+        await d.look({ x: 17.5, y: 12 }, 1, { acting: { wave: friend ?? w.you.id } });
+        await d.say(null, 'A little girl in a conductor’s cap is waving. ' + (friend ? firstName(friend) + ' waves back.' : 'You wave back.') +
+          (friend === 'maren' ? ' For once, Maren can put her hand down whenever she likes.' : ' Neither wants to be the first to stop.'));
+      }
       await d.crowd(campers(w));
       await board();
       if (times) await d.say(null, 'The fire’s still going. Nobody has been away for any time at all. One name has gone from the pylon.');

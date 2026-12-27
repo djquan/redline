@@ -232,9 +232,36 @@ function brokenWave(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>): Pe
   });
 }
 
+/** This time the passenger gets an answer. */
+function waveBack(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, id: string): Performance | undefined {
+  const child = cast.get('extra-wave')?.actor, rider = cast.get(id)?.actor;
+  if (!child || !rider) return;
+  const resetRider = rider.takeMark(35, 25, 1.69, {});
+  const resetChild = child.takeMark(36.65, 23.35, -0.13, {});
+  const greet = (actor: Actor, delay: number) => {
+    const [hand, side] = actor === child ? ['l', -1] : ['r', 1];
+    const arm = turn(actor, 'upperarm' + hand, e(2.76, 0, side * 0.38), e(0.6, 0, side * 0.92));
+    const elbow = turn(actor, 'lowerarm' + hand, e(0.13, 0, -side * 0.08), e(0.12, 0, -side * 0.78));
+    return (time: number, still: boolean) => {
+      const up = still ? 1 : smoothstep(time, delay, delay + 0.58);
+      arm(up);
+      elbow(still ? 0.8 : up * (0.55 + 0.45 * Math.cos((time - delay) * 7)));
+    };
+  };
+  const wave = greet(child, 0), reply = greet(rider, 0.72);
+  at.set(35.82, 1.2, 24.18);
+  let time = 0;
+  return closeUp(cast, [child, rider], {
+    framing: frame(5.4, 3.7),
+    tick(dt, still) { time += dt; wave(time, still); reply(time, still); },
+    dispose() { resetChild(); resetRider(); },
+  });
+}
+
 export function performanceFor(shot: ActingShot, at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, hero: string, set: THREE.Object3D): Performance | undefined {
   const player = cast.get(hero), elf = cast.get('ilyrene')?.actor, dean = cast.get('foe-0')?.actor;
   if (typeof shot === 'object') {
+    if ('wave' in shot) return waveBack(at, cast, shot.wave);
     if ('atKettle' in shot) return supperForTwo(shot.atKettle, at, cast, set);
     if ('cooks' in shot) return cooking(shot, at, cast);
     if ('meal' in shot) return player && atSupper(shot, at, cast, player.actor, set);
