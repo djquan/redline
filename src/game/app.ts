@@ -248,6 +248,7 @@ export class App {
       if (equipped === x.equipped) {
         this.world.tale.equipped = { ...equipped };
         this.dressStory();
+        this.dialogue.refreshGear();
         this.reading.pack?.refresh();
       }
     }
@@ -974,6 +975,7 @@ export class App {
     };
     const assign = () => {
       this.dressStory();
+      this.dialogue.refreshGear();
       // Only the assignment travels back to the chapter start, never the finds earned later.
       const equipped = { ...this.world!.tale.equipped };
       if (save.trail.tale) save.trail.tale.equipped = equipped;

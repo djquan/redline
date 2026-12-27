@@ -44,13 +44,16 @@ function notice(entry: Notice) {
 /** The conversation panel. The preview and roll both use the party member chosen by bestAt. */
 export class Dialogue {
   readonly root = h('section', { class: 'dialogue', hidden: true, 'aria-live': 'polite' });
-  private readonly fitReplies = new ResizeObserver(() => {
+  // Measuring with the jump hidden changes the observed panel. Let the
+  // resize delivery finish first, especially when a set hint wraps or shrinks.
+  private readonly fitReplies = new ResizeObserver(() => requestAnimationFrame(() => {
+    if (this.root.hidden) return;
     const jump = this.root.querySelector<HTMLButtonElement>('.show-replies');
     if (!jump) return;
     // On rotation the button itself can be the last thing keeping the panel too tall.
     jump.hidden = true;
     if (this.root.scrollHeight > this.root.clientHeight + 1) jump.hidden = false;
-  });
+  }));
   constructor(private readonly rng: Rng) {}
 
   /** Only the line currently on screen belongs in the journal. */
@@ -64,7 +67,25 @@ export class Dialogue {
     return current ? [current.speaker, current.line].filter(Boolean).join(': ') : '';
   }
   earlier?: Exchange;
-  close() { this.fitReplies.disconnect(); this.root.hidden = true; this.earlier = undefined; }
+  // The pack can change while an offer is on screen, including on another player's turn.
+  private readonly gearHints = new Map<Text, () => string>();
+  refreshGear() {
+    for (const [label, read] of this.gearHints) label.data = read();
+  }
+  private replies(choices: Choice[], party: Creature[], pick: (c: Choice) => void) {
+    this.gearHints.clear();
+    return choices.map(c => {
+      const button = choice(c, party, () => pick(c));
+      if (c.gearHint) {
+        const label = new Text(c.gearHint());
+        this.gearHints.set(label, c.gearHint);
+        button.prepend(h('em', {}, c.stamp && impression(c.stamp), label));
+      }
+      return button;
+    });
+  }
+
+  close() { this.gearHints.clear(); this.fitReplies.disconnect(); this.root.hidden = true; this.earlier = undefined; }
 
   private show(who: Prompt | null, line: string, controls: HTMLElement[], note?: string, news: Notice[] = []) {
     const meter = who?.meter;
@@ -84,7 +105,7 @@ export class Dialogue {
     const name = who && h('h2', {}, who.name);
     let heading = dial ?? name;
     if (!meter && replies.length > 1) {
-      const count = replies.length + ' replies';
+      const count = replies.length + (who ? ' replies' : ' choices');
       const jump = h('button', {
         class: 'show-replies', hidden: true, 'aria-label': 'Show ' + count,
         onclick: () => {
@@ -130,7 +151,7 @@ export class Dialogue {
 
   /** Somebody else is choosing. Tapping an option only tells them what you'd do. */
   follow(who: Prompt | null, line: string, choices: Choice[], party: Creature[], before: string | undefined, news: Notice[], lead: string, lean: (id: string) => void) {
-    this.show(who, line, [...choices.map((c) => choice(c, party, () => lean(c.id))), h('p', { class: 'note' }, `${lead} is choosing. Tap one to say what you’d do.`)], before, news);
+    this.show(who, line, [...this.replies(choices, party, c => lean(c.id)), h('p', { class: 'note' }, `${lead} is choosing. Tap one to say what you’d do.`)], before, news);
   }
   /** Marks each option with whoever would pick it. */
   leaning(by: [name: string, id: string][]) {
@@ -150,7 +171,7 @@ export class Dialogue {
   wait(line: string) { this.show(null, line, []); }
 
   async choose(who: Prompt | null, line: string, choices: Choice[], party: Creature[], before?: string, news: Notice[] = []): Promise<{ chosen: Chosen; note?: string }> {
-    const picked = await new Promise<Choice>((r) => this.show(who, line, choices.map((c) => choice(c, party, () => r(c))), before, news));
+    const picked = await new Promise<Choice>((r) => this.show(who, line, this.replies(choices, party, r), before, news));
     this.close();
     if (!picked.check) return { chosen: { id: picked.id } };
     const by = bestAt(picked, party), die = rollDie(this.rng, 20), passed = degreeOf(die, die + by.skills[picked.check.skill], picked.check.dc) >= 2;

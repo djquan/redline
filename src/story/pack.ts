@@ -171,6 +171,12 @@ export function gear(t: Tale, b: Build) {
   return { c, fixed, worn, sets, stamps };
 }
 
+export function lostSet({ fixed, worn, sets }: ReturnType<typeof gear>, id: string) {
+  if (!worn.includes(id)) return;
+  const remaining = activeSets([...fixed, ...worn.filter(key => key !== id)]);
+  return sets.find(set => set.pieces.includes(id) && !remaining.includes(set));
+}
+
 /** Add the Warden’s flask after applying all worn supplies, including First aid stamps. */
 export function supplies(t: Tale, c: Creature) {
   return t.flags.includes('flasks') ? { ...c.items, 'healing-potion': (c.items['healing-potion'] ?? 0) + 1 } : c.items;

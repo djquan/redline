@@ -42,7 +42,9 @@ After an ending, find the transcript below the envelopes in **Dead Letters**. Ch
 
 Start a recipe with two companions on the first or second night. See what they’ve written down under **Pack → Story**. Return to the fire on the last night to decide who gets the extra helping.
 
-At the taxi, **Return a find** shows the rewards before you commit. You can hand in one shared find per night. The owner pays eight silver for an uncommon find or twelve for a rare one, plus four for a stamp. This permanently removes the item, even if someone is wearing it. Their note stays in **Pack → Story**.
+At the taxi, **Return a find** shows the reward and warns you if someone would lose a set bonus. You can hand in one shared find per night. The owner pays eight silver for an uncommon find or twelve for a rare one, plus four for a stamp. This permanently removes the item, even if someone is wearing it. The meter prints the owner’s note on your receipt. You can read it again in **Pack → Story**. On your next visit, check for a parcel.
+
+**Browse keepsakes** shows which purchases would complete a set for your hero. You can open **Pack** while you’re deciding. If you move gear, the taxi updates the bonuses you’d gain or lose for everyone at the table.
 
 The taxi’s brass press can stamp one plain find per night for eight silver. Choose from two bonuses, which change each night. Finish trading before you buy a keepsake or leave the taxi.
 

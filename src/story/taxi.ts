@@ -5,10 +5,10 @@ import { STAMPS, stampText, type Stamp } from '../rules/stamps';
 import type { Director } from './director';
 import { lastFare } from './meter';
 import { only } from './people';
-import { type Find, returnValue } from './pack';
+import { type Find, gear, lostSet, returnValue } from './pack';
 import { CHANGE, RECEIPTS } from './receipts';
 import { TOLL_NOTICE } from './toll';
-import { firstName, type World } from './world';
+import { buildOf, firstName, type World } from './world';
 
 const TAXI = 25;
 const CAB = { x: 18.15, y: 5.65 };
@@ -18,11 +18,25 @@ const FOUND = [['token', 'boots', 'vest'], ['badge', 'spark', 'scratcher'], ['de
 const FEE = 8;
 const PRESSES: [Stamp, Stamp][] = [['dawn', 'sprint'], ['porter', 'cargo'], ['hush', 'aid']];
 
-function label(w: World, item: Find) {
+function label(w: World, item: Find, offer: 'list' | 'return' | 'stamp') {
   const owner = w.tale.equipped?.[item.id];
   const mate = w.mates.find(m => m === owner);
-  const where = mate ? 'Worn by ' + firstName(mate) : owner ? 'Worn by you' : setOf(item.id)!.name;
-  return where + (item.stamp ? ' · ' + STAMPS[item.stamp].name : '');
+  const name = mate ? firstName(mate) : 'you';
+  const where = owner ? 'Worn by ' + name : setOf(item.id)!.name;
+  const base = where + (item.stamp ? ' · ' + STAMPS[item.stamp].name : '');
+  if (!owner || offer === 'stamp') return base;
+  const loss = lostSet(gear(w.tale, w.grown(mate ? buildOf(mate) : w.you)), item.id);
+  if (!loss) return base;
+  if (offer === 'list') return base + ' · Breaks ' + loss.name;
+  return (mate ? name + ' loses ' : 'You lose ') + loss.name + ' · ' + loss.text;
+}
+
+function keepsakeHint(w: World, id: string) {
+  const set = setOf(id)!;
+  const { worn, fixed, sets } = gear(w.tale, w.grown(w.you));
+  if (sets.includes(set)) return set.name + ' already active';
+  const partner = [...worn, ...fixed].find(key => set.pieces.includes(key));
+  return partner ? 'Completes ' + set.name + ' with ' + BOONS[partner]!.name + ' · ' + set.text : set.name;
 }
 
 export const parcelWaiting = (w: World) => w.has('returned-token') && !w.has('chocolate-coin');
@@ -38,7 +52,7 @@ async function change(d: Director, w: World, withReceipt = false) {
 /** Keep the item IDs in the choices even if the player changes outfits while the cab is open. */
 async function handIn(d: Director, w: World, night: number, items: Find[]) {
   const pick = await d.choose(null, 'One return per night. The meter offers a reward for each lost item. Pick one to see the details.', [
-    ...items.map(f => ({ id: f.id, text: BOONS[f.id]!.name + ' · ' + returnValue(f) + ' silver', why: label(w, f), stamp: f.stamp })),
+    ...items.map(f => ({ id: f.id, text: BOONS[f.id]!.name + ' · ' + returnValue(f) + ' silver', gearHint: () => label(w, f, 'list'), stamp: f.stamp })),
     { id: 'back', text: 'Keep everything.' },
   ]);
   const item = items.find(f => f.id === pick.id);
@@ -46,7 +60,7 @@ async function handIn(d: Director, w: World, night: number, items: Find[]) {
   const { id, stamp } = item, { name, text } = BOONS[id]!, value = returnValue(item);
   const reply = await d.choose(null, `${name}. ${text}${stamp ? ' ' + stampText(stamp) : ''} If you return it, it leaves the party for good, even if someone’s wearing it.`, [
     { id: 'back', text: 'Keep it.' },
-    { id: 'return', text: `Return ${name} for ${value} silver.`, why: label(w, item), stamp: item.stamp },
+    { id: 'return', text: `Return ${name} for ${value} silver.`, gearHint: () => label(w, item, 'return'), stamp: item.stamp },
   ]);
   if (reply.id !== 'return') return;
   delete w.tale.equipped?.[id];
@@ -63,7 +77,7 @@ async function handIn(d: Director, w: World, night: number, items: Find[]) {
 
 async function press(d: Director, w: World, night: number, items: Find[]) {
   const pick = await d.choose(null, 'The glove box folds out into a little brass press. Pick a find to see tonight’s two stamps. You can stamp one item each night.', [
-    ...items.map(f => ({ id: f.id, text: BOONS[f.id]!.name, why: label(w, f) })),
+    ...items.map(f => ({ id: f.id, text: BOONS[f.id]!.name, gearHint: () => label(w, f, 'stamp') })),
     { id: 'back', text: 'Close the press.' },
   ]);
   const item = items.find(f => f.id === pick.id);
@@ -125,7 +139,7 @@ export async function taxi(d: Director, w: World, night: 0 | 1 | 2) {
       'The back door opens one last time. Just a few things left on the seat. There’s a clean patch in the dust where a small hand has been.',
     ] as const)[night]);
     const pick = await d.choose(null, `Choose one for ${TAXI} silver. A keepsake stays with you and takes no pack slot.`, [
-      ...fits.map((id) => ({ id, text: `${BOONS[id]!.name}. ${BOONS[id]!.text}` })),
+      ...fits.map((id) => ({ id, text: `${BOONS[id]!.name}. ${BOONS[id]!.text}`, gearHint: () => keepsakeHint(w, id) })),
       { id: 'back', text: 'Close the door. Keep your silver.' },
     ]);
     if (pick.id === 'back') continue;

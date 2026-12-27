@@ -221,6 +221,33 @@ test('sitting at somebody’s table leaves your own story where it was', async (
   await expect(host.locator('.company')).toContainText('stepped away', slow);
 });
 
+test('both players see the set at stake when the host changes outfits at the cab', async ({ page: host, browser }) => {
+  test.setTimeout(tableTimeout);
+  const { friend, errors } = await sitDown(host, browser, 'siding', ['maren', 'pip'], w => {
+    w.tale.pack = [{ id: 'badge', source: 'Battle' }, { id: 'lantern', source: 'Thornwood chest', stamp: 'dawn' }];
+    w.tale.equipped = { badge: 'maren', lantern: 'you' };
+  });
+  const party = [host, friend];
+  const cab = '.marker:has-text("horseless")';
+  await Promise.all(party.map(p => pages(p, () => p.locator(cab).isVisible())));
+  await host.locator(cab).click();
+  await Promise.all(party.map(p => pages(p, asked(p))));
+  await host.locator('[data-choice=lost]').click();
+  for (const p of party) await expect(p.locator('[data-choice=lantern]')).toContainText('Worn by you', slow);
+  await friend.locator('[data-choice=lantern]').click();
+  const offer = host.locator('[data-choice=lantern]');
+  await expect(offer).toContainText('Bob would do this');
+  await host.locator('.open-pack').click();
+  await host.locator('.pack').getByRole('button', { name: 'Maren Holt' }).click();
+  await host.getByRole('button', { name: 'Transfer Track Lantern' }).click();
+  await host.locator('.pack [data-back]').click();
+  await expect(offer).toContainText('Bob would do this');
+  for (const p of party) await expect(p.locator('[data-choice=lantern]')).toContainText('Breaks Night Watch', slow);
+  await offer.click();
+  for (const p of party) await expect(p.locator('[data-choice=return]')).toContainText('Maren loses Night Watch', slow);
+  expect(errors).toEqual([]);
+});
+
 test('a guest sees Maren working on her shield while the host chooses what to ask', async ({ page: host, browser }) => {
   test.setTimeout(tableTimeout);
   const { friend, errors } = await sitDown(host, browser, 'siding', ['maren', 'pip']);

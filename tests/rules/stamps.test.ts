@@ -4,7 +4,7 @@ import { PREMADES } from '../../src/rules/premades';
 import { isStamp, STAMPS, type Stamp, validStamps } from '../../src/rules/stamps';
 import { FINDS } from '../../src/rules/boons';
 import { RECEIPTS } from '../../src/story/receipts';
-import { equip, gear, replacements, returnValue, spoils, storyItems, validPack, validSpoils } from '../../src/story/pack';
+import { equip, gear, lostSet, replacements, returnValue, spoils, storyItems, validPack, validSpoils } from '../../src/story/pack';
 import { newTale, World } from '../../src/story/world';
 import { rider } from '../../src/game/run';
 import type { Creature } from '../../src/rules/creature';
@@ -96,4 +96,18 @@ test('a full pack offers only real swaps and leaves both heroes alone until one 
   expect(gear(preview, a).sets.map(s => s.name)).toEqual(['Night Watch']);
   expect(gear({ ...t, equipped: choices[1]!.equipped }, a).sets).toEqual([]);
   expect(t).toEqual(before);
+});
+
+test('removing a worn item only breaks its pair when no other pieces keep the bonus', () => {
+  const t = newTale(a);
+  t.pack = [{ id: 'token', source: 'Battle' }, { id: 'scratcher', source: 'Crypt chest' }];
+  t.equipped = { token: 'you' };
+  expect(lostSet(gear(t, a), 'token')).toBeUndefined();
+  t.equipped.scratcher = 'you';
+  expect(lostSet(gear(t, a), 'token')?.name).toBe('Last Chance');
+  t.finds.you = ['half-ticket'];
+  expect(lostSet(gear(t, a), 'token')).toBeUndefined();
+  t.finds.you = ['token'];
+  expect(lostSet(gear(t, a), 'token')).toBeUndefined();
+  expect(lostSet(gear(t, a), 'scratcher')?.name).toBe('Last Chance');
 });

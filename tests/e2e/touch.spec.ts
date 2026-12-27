@@ -9561,6 +9561,53 @@ test('on the last night the change lands in the tray with the receipt', async ({
   await expect(page.locator('.dialogue')).toContainText('Copper. I checked.');
 });
 
+test('taxi offers follow the pack while you consider selling a pair or buying its other half', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.setViewportSize({ width: 360, height: 570 });
+  await openStory(page, 'siding', tale(['maren'], w => {
+    w.earn(32);
+    w.tale.pack = [{ id: 'badge', source: 'Battle', stamp: 'dawn' }, { id: 'sneer', source: 'Battle' },
+      { id: 'scratcher', source: 'Crypt chest' }];
+    w.tale.equipped = { badge: 'maren', sneer: 'maren', scratcher: 'you' };
+  }), 9, { largeText: true });
+  await reach(page, '.marker:has-text("horseless")');
+  await reach(page, '[data-choice=lost]');
+  await expect(page.locator('[data-choice=badge]')).toContainText('Breaks Night Watch');
+  await reach(page, '[data-choice=badge]');
+  const offer = page.locator('[data-choice=return]');
+  await expect(offer).toContainText('Maren loses Night Watch');
+  await expect(offer).toContainText('+1 Armor Class');
+  await page.locator('.open-pack').tap();
+  await page.locator('.pack [data-find=badge] button').tap();
+  await page.locator('.pack [data-back]').tap();
+  await expect(offer).toContainText('Worn by you');
+  await expect(offer).not.toContainText('loses Night Watch');
+  await expect(offer.locator('canvas[data-stamp=dawn]')).toBeVisible();
+  await reach(page, '[data-choice=back]');
+  await reach(page, '[data-choice=pay]');
+  await reach(page, '.dialogue:has-text("back door") .next');
+  const token = page.locator('[data-choice=token]');
+  await expect(token).toContainText('Completes Last Chance');
+  await expect(token).toContainText('critical failure');
+  await page.setViewportSize({ width: 568, height: 320 });
+  await page.getByRole('button', { name: 'Show 4 choices' }).tap();
+  await expect(token).toBeFocused();
+  await expect(token).toBeInViewport({ ratio: 0.75 });
+  await page.setViewportSize({ width: 360, height: 570 });
+  await page.locator('.open-pack').tap();
+  await page.locator('.pack [data-find=scratcher] button').tap();
+  await page.locator('.pack [data-back]').tap();
+  await expect(token).not.toContainText('Completes');
+  await expect(token).toContainText('Last Chance');
+  await reach(page, '[data-choice=back]');
+  await reach(page, '[data-choice=no]');
+  const t = (await saved(page)).tale;
+  expect(errors).toEqual([]);
+  expect(t.silver).toBe(32);
+  expect(t.equipped).toEqual({ badge: 'you', sneer: 'maren' });
+});
+
 test('the cab quotes all the finds on a folded screen and keeps stamped items out of the press', async ({ page }) => {
   await page.setViewportSize({ width: 568, height: 320 });
   await openStory(page, 'siding-2', tale(['pip'], w => {

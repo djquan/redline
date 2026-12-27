@@ -1,9 +1,9 @@
 import type { Stamp } from '../rules/stamps';
-import { activeSets, setOf } from '../rules/sets';
+import { setOf } from '../rules/sets';
 import { BOONS } from '../rules/boons';
 import { fieldKit } from './fieldKit';
 import { talent } from '../rules/talents';
-import { equip, gear, quality, SLOTS, storyItems, supplies } from '../story/pack';
+import { equip, gear, lostSet, quality, SLOTS, storyItems, supplies } from '../story/pack';
 import { buildOf, type World } from '../story/world';
 import { SCENES } from '../world/scenes';
 import { riderNotes } from './bond';
@@ -66,15 +66,14 @@ export function pack(w: World, close: () => void, save: (() => void) | null, not
         const reason = mine ? '' : fixed.includes(id) || !item.fits(c) ? 'Can’t use' : assigned >= SLOTS ? 'Slots full' : '';
         const eligible = reason === 'Can’t use' ? loadouts.filter(x => !x.fixed.includes(id) && item.fits(x.c)).map(x => x.hero.name.split(' ')[0]) : [];
         const full = reason === 'Slots full';
-        const breaksSet = !reason && giver && set && giver.worn.includes(id) && giver.sets.includes(set)
-          && !activeSets([...giver.fixed, ...giver.worn.filter(key => key !== id)]).includes(set);
+        const breaksSet = !reason && giver && lostSet(giver, id);
         const action = mine ? 'Stow' : full ? 'Compare' : reason || (holder ? 'Transfer' : 'Equip');
         return h('article', { class: 'pack-item', 'data-find': id, 'data-tier': quality(id) }, findArt(id),
           h('div', {}, h('small', {}, `${quality(id)} · ${scene ? SCENES[scene]!.name : source}`), h('h3', {}, item.name), h('p', {}, item.text),
             stamp && stampLine(stamp),
             set && h('p', { class: partner && !reason ? 'set-effect' : 'set-name' },
               set.name, partner && !reason && (mine ? worn.includes(id) : !sets.includes(set)) ? ' + ' + BOONS[partner]!.name : ' · 2 pieces', ' · ', set.text),
-            breaksSet && h('p', { class: 'set-loss' }, giver.hero.name, ' loses ', set.name, mine ? ' if stowed.' : ' on transfer.'),
+            breaksSet && h('p', { class: 'set-loss' }, giver.hero.name, ' loses ', breaksSet.name, mine ? ' if stowed.' : ' on transfer.'),
             reason === 'Can’t use' && h('p', { class: 'note' }, eligible.length ? `Can use this · ${eligible.join(', ')}` : 'Nobody in the party can use this yet.'),
             h('b', {}, mine && !worn.includes(id) ? 'Inactive · already learned' : holder ? `Equipped · ${holder.name}` : 'In the pack')),
           save && h('button', { disabled: reason === 'Can’t use', 'aria-label': action + ' ' + item.name, onclick: () => {
