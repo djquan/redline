@@ -1,9 +1,42 @@
 import * as THREE from 'three';
 import type { Actor } from './actor';
 import { release } from './assets';
+import { foldedRoute } from './crypt';
 import { closeUp, e, frame, turn, type Performer } from './performance';
 import { swatch } from './wardrobe';
 import { pinRelief, tinRelief } from './uniform';
+
+export function checkRoute(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, keeper: Actor) {
+  const { x, z } = keeper.root.position;
+  const reset = keeper.takeMark(x, z, 0.1, {});
+  const hand = keeper.root.getObjectByName('handl')!, book = keeper.root.getObjectByName('toll-book')!;
+  const showing = book.visible;
+  book.visible = false;
+  const { sheet, unfold } = foldedRoute();
+  keeper.root.add(sheet);
+  sheet.rotation.set(-1.14, 0.76, 0.08, 'YXZ');
+  const lift = turn(keeper, 'upperarml', e(2.57, 0, -0.47), e(1.79, 0, -0.53));
+  const bend = turn(keeper, 'lowerarml', e(0.12, 0, 0.28), e(-0.12, 0, 0.37));
+  const look = turn(keeper, 'head', e(-0.2, 0.58), e(0.15, 0.85));
+  at.set(x + 0.28, 1.22, z + 0.32);
+  let t = 0;
+  return closeUp(cast, [keeper], {
+    framing: frame(3.5, 3.18),
+    tick(dt, still) {
+      t = still ? 2 : t + dt;
+      const up = THREE.MathUtils.smoothstep(t, 0.05, 0.65);
+      lift(up); bend(up); look(THREE.MathUtils.smoothstep(t, 0.26, 1.15));
+      unfold(THREE.MathUtils.smoothstep(t, 0.47, 1.13));
+      hand.getWorldPosition(sheet.position).sub(keeper.root.position);
+      sheet.position.x += 0.3; sheet.position.z -= 0.28; sheet.position.y += 0.08;
+    },
+    dispose() {
+      sheet.removeFromParent(); release(sheet);
+      book.visible = showing;
+      reset();
+    },
+  }, keeper);
+}
 
 export function offDuty(shot: 'go-look' | 'pin-relief' | 'any-night' | 'step-aside' | 'driver-salute', at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, driver: Actor) {
   const salute = shot === 'driver-salute', aside = shot === 'step-aside', part = shot === 'go-look';

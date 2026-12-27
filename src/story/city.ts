@@ -1,4 +1,4 @@
-import type { Cast } from '../rules/monster';
+import { type Cast, fit } from '../rules/monster';
 import type { Chapter, Director, Speaker } from './director';
 import { CAROL, COYLE, DENISE, HOB, KEEPER, NETTLE, RAY, TRAVELLER, VANE, VOICE, WORKER, as, battle, chorus, crowd, only, spoken } from './people';
 import { tollFare } from './toll';
@@ -140,6 +140,8 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
         ? 'They usually ask me whether it hurt.' : 'For you, nothing. The woman’s on duty.' + count);
       const pip = w.along('pip') && w.bond('pip').regard >= 1 && !w.has('badge-used');
       const { fare, crew } = tollFare(w);
+      const guard = fit(ANSWERING, passengers + 1).slice(1).at(-1);
+      const advantage = guard?.round ? `Block reinforcements in round ${guard.round}` : guard ? 'Face the Tollkeeper alone' : 'Weaken the Tollkeeper';
       if (crew) {
         await d.say(DENISE, 'Wait. They got my driver and three passengers out of there. Put them down as crew.');
         await d.say(KEEPER, 'That so? Crew travel on one ticket. I’ll need your signature, ma’am.');
@@ -152,8 +154,8 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
         ...only(w.tale.silver >= fare, { id: 'pay', text: fare ? `Pay ${fare} silver. “I want a receipt.”` : '“Then I’ll be on my way.”',
           why: fare ? `Cross without a fight · ${w.tale.silver - fare} silver left` : 'Cross free' }),
         { id: 'half', text: '“Get out of my way.” Draw your weapon.', why: w.tale.silver < fare ? `Fight · ${w.tale.silver} of ${fare} silver` : 'Fight the Tollkeeper' },
-        { id: 'rite', text: 'Your shift ended ninety years ago. Go home.', why: 'Weaken him before the fight', check: { skill: 'religion', dc: acolyte ? 11 : 15 } },
-        ...only(w.has('knows-map'), { id: 'map', text: 'You’re at the wrong end. Your line starts at Shady Grove.', why: 'Use the map to weaken him before the fight' }),
+        { id: 'rite', text: 'Your shift ended ninety years ago. Go home.', why: `Fight · ${advantage} on success`, check: { skill: 'religion', dc: acolyte ? 11 : 15 } },
+        ...only(w.has('knows-map'), { id: 'map', text: 'Show him where Ilyrene’s map ends. “Your line starts at Shady Grove.”', why: `Fight · ${advantage}` }),
         ...only(w.beside.length > 0, { id: 'one', text: 'I won’t pay for them all. Take one, and let the rest by.', tone: 'blood' as const }),
       ]);
       if (c.id === 'pay') {
@@ -205,7 +207,13 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
         }
       } else {
         const short = c.id === 'map' || !!c.passed;
-        if (c.id === 'map') await d.say(null, 'He takes out a folded sheet of colored lines and frowns at it. Somewhere under the grass, a door that was opening thinks better of it.');
+        if (c.id === 'map') {
+          w.flag('map-checked');
+          await d.look({ x: 10, y: 8 }, 0.52, { acting: 'check-route' });
+          const change = guard?.round ? 'Somewhere under the grass, a door that was opening thinks better of it.'
+            : guard ? 'He sends his guard to check. All the way to Shady Grove.' : 'The keys start to rattle. His hand is shaking.';
+          await d.say(null, 'He takes out a folded sheet of colored lines. Ilyrene’s map, worn white at the folds. ' + change);
+        }
         else if (c.passed) await d.say(KEEPER, 'Ninety. Is it.', 'Nobody came to relieve me.');
         else await d.say(KEEPER, c.passed === false ? 'I’ll go when I’m relieved.' : 'Mind the book. It’s the only copy.');
         await toll(d, w, short);

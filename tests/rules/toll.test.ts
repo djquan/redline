@@ -4,6 +4,21 @@ import { storyItems } from '../../src/story/pack';
 import { TOLL_NOTICE, tollFare } from '../../src/story/toll';
 import { World, newTale } from '../../src/story/world';
 
+test('the altar sketch records who used it and who drew it only when you learn those things', () => {
+  const w = new World(newTale(PREMADES[0]!));
+  const map = () => storyItems(w.tale).find(item => item.icon === 'route');
+  expect(map()).toBeUndefined();
+  w.flag('knows-map');
+  expect(map()?.text).toContain('Shady Grove');
+  expect(map()?.text).not.toMatch(/Tollkeeper|ILYRENE/);
+  w.flag('map-checked');
+  expect(map()?.text).toContain('Tollkeeper');
+  expect(map()?.text).not.toContain('ILYRENE');
+  w.flag('vell-credit');
+  expect(map()?.text).toContain('ILYRENE VASH');
+  expect(storyItems(w.tale).filter(item => item.icon === 'route')).toHaveLength(1);
+});
+
 test('the Tollkeeper counts only companions on the Mall', () => {
   const w = new World(newTale({ ...PREMADES[0]!, id: 'you' }));
   expect(tollFare(w)).toEqual({ crew: false, fare: 0 });

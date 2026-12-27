@@ -533,7 +533,7 @@ export const TOLLGATE: Chapter[] = [
           await d.look({ x: 10.25, y: -0.25 }, 0.4, { acting: sheet === 'route' ? 'route-end' : 'ink-blot' });
           if (sheet === 'route') {
             w.flag('knows-map'); w.regard('ilyrene', 1);
-            w.did('You traced the red line on the altar map from Glenmont to Shady Grove.');
+            w.did('You made a sketch of the red line from Glenmont to Shady Grove.');
             await d.say(null, `${c.by!.name} sees it. The colored lines aren’t a sigil. They’re a map. Follow the red line all the way from Glenmont and you come to Shady Grove.`);
             await d.say(ily, 'Eleven years ago, when I drew that map, his exact word was “premature.” I see he kept it.');
           } else await d.say(null, 'You can’t make sense of the lines. But there’s a blot of ink on the T in Tomas. Vell held his pen there long enough to soak through the page.');

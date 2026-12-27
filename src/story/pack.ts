@@ -32,6 +32,12 @@ export function storyItems(tale: Tale) {
     if (has('supper-packed') && !has('supper-served')) items.push({ icon: 'supper', name: 'A plate for ' + (has('supper-marcus') ? 'Marcus' : 'Denise'), text: 'Wrapped in cloth. “Still warm.”' });
   }
   if (has('watch-whistle') && !has('watch-returned')) items.push({ icon: 'watch', name: 'Coyle’s watch whistle', text: 'Two knocks and a scrape. Tern asked you to give this to the other Warden Coyle, the one who stayed behind.' });
+  if (has('knows-map')) items.push({
+    icon: 'route', name: 'Sketch of the red line',
+    text: 'Glenmont at one end, Shady Grove at the other. Copied from the altar at Thornwood.'
+      + (has('map-checked') ? ' The Tollkeeper carries a copy folded in three.' : '')
+      + (has('vell-credit') ? ' After Vell signed the apology, you wrote ILYRENE VASH across the top.' : ''),
+  });
   if (has('toll-notice') && !has('know-dead')) items.push({ icon: 'receipt', name: 'Notice from the taxi', text: TOLL_NOTICE +
     (has('riders-saved') ? ' Denise saw you help the people in the last car.' : '') });
   if (has('toll-receipt')) items.push({ icon: 'receipt', name: 'Toll receipt', text: has('crew-fare')

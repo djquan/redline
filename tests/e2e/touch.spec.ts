@@ -4582,6 +4582,10 @@ for (const [seed, decoded] of [[1, true], [7, false]] as const) test(`reading Ve
   expect(story.deeds.filter(d => d.includes('Shady Grove'))).toHaveLength(decoded ? 1 : 0);
   expect(story.bonds.ilyrene.regard).toBe(decoded ? 1 : 0);
   expect(await page.evaluate(() => !!window.redline.stage.world.getObjectByName('route-end'))).toBe(false);
+  await page.locator('.open-pack').tap();
+  await expect(page.locator('.story-items').getByText('Sketch of the red line', { exact: true })).toHaveCount(decoded ? 1 : 0);
+  if (decoded) await expect(page.locator('.story-items')).toContainText('Shady Grove');
+  await page.locator('.pack [data-back]').tap();
   await stop.tap();
   await expect(dialogue).toContainText('rolls Diplomacy');
 });
@@ -9088,14 +9092,55 @@ test('a party short of silver sees the price and the fight switches books for we
   expect((await saved(page)).tale.silver).toBe(99);
 });
 
+for (const [mates, consequence, arriving] of [
+  [[], 'Weaken the Tollkeeper', []],
+  [['maren', 'grukka'], 'Block reinforcements in round 2', []],
+  [['maren', 'grukka', 'ilyrene'], 'Block reinforcements in round 3', [2]],
+] as const) test(`Ilyrene’s map shows what changes at the toll for a party of ${mates.length + 1}`, async ({ page }) => {
+  await page.setViewportSize({ width: 751, height: 390 });
+  await openStory(page, 'mall', tale([...mates], w => w.flag('knows-map')), 7, { largeText: true });
+  await reach(page, '.marker:has-text("Denise")');
+  await reach(page, '[data-choice=so]');
+  await reach(page, '.dialogue:has-text("For you, nothing") .next');
+  await expect(page.locator('[data-choice=map]')).toContainText(consequence);
+  await expect(page.locator('[data-choice=rite]')).toContainText(consequence + ' on success');
+  await page.locator('[data-choice=map]').tap();
+  await reach(page, '.dialogue:has-text("folded sheet") .next');
+  await reach(page, '.dialogue:has-text("Stop the Tollkeeper") .next');
+  await expect(page.locator('.goal')).toHaveText('Defeat the Tollkeeper');
+  expect(await page.evaluate(() => window.redline.battle!.e.late.map(x => x.round))).toEqual(arriving);
+});
+
 test('the route map leaves no imaginary reinforcements at a two-person toll', async ({ page }) => {
   await page.setViewportSize({ width: 412, height: 570 });
   await openStory(page, 'mall', tale(['maren'], w => w.flag('knows-map')));
   await reach(page, '.marker:has-text("Denise")');
   await reach(page, '[data-choice=so]');
-  await reach(page, '[data-choice=map]');
-  await reach(page, '.dialogue:has-text("folded sheet") .next');
+  await reach(page, '.dialogue:has-text("For you, nothing") .next');
+  const map = page.locator('[data-choice=map]');
+  await expect(map).toContainText('Face the Tollkeeper alone');
+  await map.tap();
+  const held = () => page.evaluate(() => {
+    const { stage } = window.redline;
+    const root = stage.units.get('foe-0')!.actor.root, paper = root.getObjectByName('toll-map');
+    if (!paper || !paper.visible || root.getObjectByName('toll-book')!.visible) return false;
+    const center = stage.project(paper.getWorldPosition(paper.position.clone()));
+    return center.x > 48 && center.x < innerWidth - 48 && center.y > 60 && center.y < document.querySelector('.dialogue')!.getBoundingClientRect().top - 25;
+  });
+  await expect.poll(held).toBe(true);
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.dialogue')).toContainText('folded sheet');
+  await expect.poll(held).toBe(true);
+  await page.locator('.open-pack').tap();
+  await expect(page.locator('.story-items')).toContainText('The Tollkeeper carries a copy');
+  await page.locator('.pack [data-back]').tap();
+  await page.locator('.dialogue .next').tap();
   await expect(page.locator('.dialogue')).toContainText('Stop the Tollkeeper');
+  expect(await page.evaluate(() => {
+    const root = window.redline.stage.units.get('foe-0')!.actor.root;
+    return !root.getObjectByName('toll-map') && !!root.getObjectByName('toll-book')?.visible;
+  })).toBe(true);
   expect(await page.evaluate(() => window.redline.stage.units.has('foe-1'))).toBe(false);
   await page.locator('.dialogue .next').tap();
   await expect(page.locator('.goal')).toHaveText('Defeat the Tollkeeper');

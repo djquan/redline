@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { batchSolids, box, cyl, glow, mat, sign } from './solids';
 
 /** Flat ink stays legible beneath the green light over the altar. */
-function paper(draw: (g: CanvasRenderingContext2D) => void, width: number, height: number) {
+function paper(draw: (g: CanvasRenderingContext2D) => void, width: number, height: number, panels = 1) {
   const canvas = document.createElement('canvas');
   canvas.width = 192;
   canvas.height = 256;
@@ -10,7 +10,7 @@ function paper(draw: (g: CanvasRenderingContext2D) => void, width: number, heigh
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
   map.anisotropy = 4;
-  return new THREE.Mesh(new THREE.PlaneGeometry(width, height), new THREE.MeshBasicMaterial({ map, alphaTest: 0.5, side: THREE.DoubleSide }));
+  return new THREE.Mesh(new THREE.PlaneGeometry(width, height, panels), new THREE.MeshBasicMaterial({ map, alphaTest: 0.5, side: THREE.DoubleSide }));
 }
 
 /** A torn counterfoil caught inside the back of the chest. */
@@ -93,6 +93,28 @@ function registerPage(g: CanvasRenderingContext2D, mark?: 'first' | 'read') {
 
 export const CALLED_STOPS = [[39, 36], [39, 76], [55, 120]] as const;
 export const SHADY_GROVE = [124, 210] as const;
+
+/** The same print, pocket-sized. The two creases let it unfold from the hand. */
+export function foldedRoute() {
+  const sheet = paper(g => {
+    routePage(g);
+    for (const x of [64, 128]) {
+      g.fillStyle = '#553c2128'; g.fillRect(x - 6, 0, 6, 256);
+      g.fillStyle = '#fffae6cf'; g.fillRect(x, 0, 3, 256);
+    }
+  }, 0.96, 1.17, 3);
+  sheet.name = 'toll-map';
+  const vertices = sheet.geometry.getAttribute('position');
+  return { sheet, unfold(amount: number) {
+    const angle = 2.68 - 2.44 * amount;
+    const x = 0.32 * Math.cos(angle), z = 0.32 * Math.sin(angle);
+    for (const row of [0, 4]) {
+      vertices.setX(row + 2, -0.16 + x); vertices.setZ(row + 2, z);
+      vertices.setX(row + 3, 0.16 + x); vertices.setZ(row + 3, z);
+    }
+    vertices.needsUpdate = true;
+  } };
+}
 
 function routePage(g: CanvasRenderingContext2D) {
   g.fillStyle = '#ffebc0'; g.fillRect(0, 0, 192, 256);

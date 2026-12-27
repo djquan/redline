@@ -8,7 +8,7 @@ import { e, frame, turn, type Performance, type Performer } from './performance'
 import { teaWithBrannoch, teaOnTheLog } from './tea';
 import { goodbye, stillUp, underGate } from './bridge-acting';
 import { credit, fiveFingers } from './notebook';
-import { atThePool, offDuty, onTheStep } from './relief';
+import { atThePool, checkRoute, offDuty, onTheStep } from './relief';
 import { atWindow, emberhands, okafors, reeds } from './reunion';
 import { atSupper, missedDinner } from './helping';
 import { coldPocket } from './one-way';
@@ -225,6 +225,7 @@ export function performanceFor(shot: ActingShot, at: THREE.Vector3, cast: Readon
       const pip = cast.get('pip')?.actor;
       return player && pip && coldPocket(shot === 'pips-badge', at, cast, pip, player.actor);
     }
+    case 'check-route': return dean && checkRoute(at, cast, dean);
     case 'on-a-nail': case 'between-bones': case 'nobody-came': case 'ring-of-keys': {
       const rider = shot === 'ring-of-keys' ? player : cast.get('pip');
       return rider && dean && atThePool(shot, at, cast, rider.actor, dean);
