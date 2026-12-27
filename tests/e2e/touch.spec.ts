@@ -2601,6 +2601,12 @@ test.describe('Dead Letters', () => {
       expect((await stationFrame(page)).textures).toBeLessThan(rain.textures);
       await page.locator('.dialogue .next').tap();
       await expect(page.locator('.dialogue')).toContainText('He’s kept his thumb there');
+      const mailed = () => page.evaluate(() => window.redline.stage.world.getObjectByName('brass-knight')?.visible);
+      expect(await mailed()).toBe(false);
+      await page.reload();
+      await page.getByRole('button', { name: /^Continue/ }).tap();
+      await expect(page.locator('.dialogue')).toContainText('He’s kept his thumb there');
+      expect(await mailed()).toBe(false);
       await page.locator('.dialogue .next').tap();
       await expect(page.locator('.dialogue')).toContainText('You put yours on ME TOO');
     }

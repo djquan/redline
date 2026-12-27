@@ -543,6 +543,7 @@ const ENDS: Record<End, Chapter['play']> = {
     await d.say(null, 'Out of ninety-eight stations and one bell tower they come, holding their hands out to feel the rain. All but the last car. It’s going by quite fast.', 'Rita hooks a length of string round your coat button. She pulls it tight with her teeth.');
     await d.say(RITA, `Goodbye, ${w.name}. Hold still, please.`);
     await d.scene('yard', 'night', 'solo');
+    if (w.has('sent-knight')) await d.showObject('brass-knight', false);
     await d.look({ x: 9, y: 3 }, 1.4);
     await d.say(null, w.has('brass-catch') ? 'There’s the red coach. Through the glass you see a man with a white knight in his fist. He’s kept his thumb there, on the spot marked ME.'
       : 'There’s the red coach. You’re on the other side of the glass. A man with a white chess piece in his fist is showing you how to work the catch.',

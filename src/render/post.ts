@@ -179,6 +179,8 @@ export function nightPost() {
         horse.visible = true;
         break;
       case 'brass-knight':
+        knight.visible = visible;
+        if (!visible) break;
         packed = true;
         knight.position.set(16.83, 1.63, 7.18);
         break;
