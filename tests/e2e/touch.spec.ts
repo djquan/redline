@@ -563,6 +563,28 @@ test('damage, saves and misses stay with their targets and clear nearby faces as
   await expect(page.locator('.float.hurt[data-for=maren]').first()).toHaveText('−5', { timeout: 15_000 });
 });
 
+/** Inspect the clipped portion of the initiative strip, including its scroll ends. */
+const visibleTurns = (page: Page) => page.locator('.line').evaluate(rail => {
+  const view = rail.getBoundingClientRect();
+  const visible = [...rail.querySelectorAll('button')].map(b => b.getBoundingClientRect())
+    .filter(b => b.right > view.left + 1 && b.left < view.right - 1);
+  return visible.every(b => b.left >= view.left - 1 && b.right <= view.right + 1 && b.width >= 41.5 && b.height >= 44)
+    ? visible.length : -1;
+});
+
+test('four full initiative portraits fit on the smallest phones and the last opens its dossier', async ({ page }) => {
+  await resumeCrowd(page);
+  for (const [width, height] of [[320, 480], [568, 320], [344, 570]] as const) {
+    await page.setViewportSize({ width, height });
+    await settled(page);
+    expect.soft(await visibleTurns(page), String(width)).toBe(4);
+  }
+  const last = page.locator('.line button').last();
+  const name = await last.getAttribute('aria-label');
+  await last.tap();
+  await expect(page.locator('.dossier h2')).toHaveText(name!);
+});
+
 test('in a close melee the health bars leave the next face clear on a folded phone', async ({ page }) => {
   await resumeCrowd(page);
   for (const [width, height] of [[344, 570], [751, 390], [704, 850], [320, 480]] as const) {
@@ -8056,6 +8078,10 @@ for (const [width, height] of [[360, 640], [568, 320], [751, 390]] as const) {
     await page.getByRole('button', { name: /Back to the fight/ }).tap();
     const end = page.locator('.end:visible'), incoming = page.locator('.incoming'), panel = page.locator('.dossier');
     await end.waitFor();
+    await expect.poll(() => visibleTurns(page)).toBeGreaterThanOrEqual(2);
+    await page.locator('.line').evaluate(rail => { rail.scrollLeft = rail.scrollWidth; });
+    await expect.poll(() => visibleTurns(page)).toBeGreaterThanOrEqual(2);
+    await page.locator('.line .here').scrollIntoViewIfNeeded();
     await expect(page.locator('.find-leader')).toContainText('Protect the courier');
     if (width > height) {
       const reaction = (await page.locator('.react').boundingBox())!;

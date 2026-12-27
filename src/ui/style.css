@@ -745,7 +745,16 @@ button.waiting { border-color: transparent; } .waiting small { display: block; m
   .train-due { max-width: 84px; min-height: 26px; padding: 2px; margin-top: 3px; }
   .track { padding: calc(6px + var(--sat)) 8px 6px; gap: 8px; align-items: center; background: #14161ce0; } .round { padding: 0; min-width: 0; font-size: 13px; } .goal { font-size: 11.5px; max-width: 84px; } .state { gap: 2px; } .state:has(.train-due:not([hidden])) { font-size: 11px; gap: 0; } .state:has(.train-due:not([hidden])) .goal, .train-due { font-size: 11px; } .track .aside { margin-top: 0; } .track .aside button { padding: 10px 8px; } .wide { display: none; }
   .line .ally-tag { top: 28px; }
-  .line { overflow-x: auto; scrollbar-width: none; flex: 1; } .line li + li::before { top: 19px; height: 5px; } .line li { width: 42px; flex: none; } .line b { display: none; } .stop { width: 34px; height: 34px; } .line .here .stop { width: 40px; height: 40px; margin: 1px 0; }
+  .line { flex: 1; scroll-snap-type: x mandatory; }
+  .line li { width: calc(100% / var(--turn-slots, 4)); scroll-snap-align: start; }
+  .line li + li::before { top: 19px; height: 5px; }
+  .line b { display: none; }
+  .stop { width: 34px; height: 34px; }
+  .line .here .stop { width: 40px; height: 40px; margin: 1px 0; }
+  @media (max-width: 359px), (min-width: 561px) and (max-width: 610px) and (orientation: landscape) {
+    .track { gap: 4px; padding-inline: 5px; }
+    .track .aside button { padding-inline: 2px; min-width: 44px; }
+  }
   .party-rail { left: 8px; right: 8px; top: max(calc(66px + var(--sat)), var(--track-height, 0px)); grid-template-columns: repeat(4, 1fr); gap: 5px; } .hero { width: auto; padding: 4px; gap: 6px; align-items: center; } .hero .face { width: 34px; height: 34px; } .who b { display: none; } .hero { position: relative; } .hero .tags { min-width: 0; flex-wrap: nowrap; } .hero .tags i { padding: 3px 3px 1px; font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .hero .tags i:not(:first-child) { display: none; } .hero[data-more]::after { content: attr(data-more); position: absolute; left: 24px; top: -5px; padding: 3px 4px 1px; border-radius: 8px; background: var(--gold); color: var(--ink); font: 700 10px/1 var(--sign); } .hp { font-size: 10.5px; white-space: nowrap; padding-inline: 3px; }
   .bar { left: 0; right: 0; bottom: 0; width: auto; transform: none; border-radius: 0; border-width: 1px 0 0; padding: 8px 10px calc(8px + var(--sab)); }
   .bar-top { flex-wrap: wrap; gap: 6px 10px; } .whose { flex: 1 1 0; min-width: 0; } .whose > div { min-width: 0; } .whose b { overflow: hidden; text-overflow: ellipsis; } .tabs { order: 3; flex: 1 0 100%; overflow-x: auto; scrollbar-width: none; } .tabs button { flex: 1; padding-inline: 8px; } .bar-top > .row { margin-left: auto; }

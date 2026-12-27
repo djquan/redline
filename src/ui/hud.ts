@@ -130,7 +130,14 @@ export class Hud {
     addEventListener('pointerdown', (ev) => this.root.classList.toggle('touch', ev.pointerType === 'touch'), true);
     this.root.classList.toggle('touch', matchMedia('(pointer: coarse)').matches);
     const watch = new ResizeObserver(() => this.measure());
-    new ResizeObserver(() => this.showTurn()).observe(this.line);
+    new ResizeObserver(([entry]) => {
+      if (!entry?.contentRect.width) return;
+      // A Fold can change the available width without changing the turn.
+      // Spread the spare pixels across whole portraits so none is cut in half.
+      const slots = Math.max(1, Math.floor(entry.contentRect.width / 42));
+      this.line.style.setProperty('--turn-slots', String(slots));
+      this.showTurn();
+    }).observe(this.line);
     for (const x of [this.root, this.bar, this.party, this.top, this.logBox, this.lessonBox, this.tipBox]) watch.observe(x);
     addEventListener('resize', () => { this.tall = this.bar.style.minHeight = ''; });
     addEventListener('keydown', (ev) => {
