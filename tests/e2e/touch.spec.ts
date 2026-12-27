@@ -1426,6 +1426,24 @@ test('the three lamp emblems on the Mall respond to a finger in the right order'
   }
 });
 
+test('turning the phone during a camera move finishes at the same framing as turning it first', async ({ page }) => {
+  await page.setViewportSize({ width: 344, height: 540 });
+  await openStory(page, 'street', tale([]));
+  await expect(page.locator('.dialogue:visible')).toContainText('Georgetown');
+  // Use the same move as the close-up of the LAST TRAIN board.
+  await page.evaluate(() => window.redline.stage.survey({ x: 13.31, y: 2.31 }, 0.52));
+  const span = () => page.evaluate(() => {
+    const { stage } = window.redline;
+    return (stage.screenOf({ x: 13, y: 2 }).x - stage.screenOf({ x: 10, y: 5 }).x) / innerHeight;
+  });
+  await page.setViewportSize({ width: 751, height: 390 });
+  await expect.poll(span).toBeCloseTo(0.71, 1);
+  await page.setViewportSize({ width: 344, height: 540 });
+  await expect.poll(span).toBeCloseTo(0.53, 1);
+  await page.setViewportSize({ width: 751, height: 390 });
+  await expect.poll(span).toBeCloseTo(0.71, 1);
+});
+
 test.describe('the Night Window', () => {
   test.use({ viewport: { width: 412, height: 570 } });
   const onCounter = (page: Page) => page.evaluate(() => window.redline.stage.world.getObjectByName('unclaimed-minute')?.visible);

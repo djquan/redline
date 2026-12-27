@@ -1733,8 +1733,12 @@ export class Stage {
 
   /** Runs on every size change, including a phone being unfolded, which can also change the pixel density. */
   private resize() {
-    const rest = this.restZoom();
-    this.zoom *= rest / this.rested; this.rested = rest;
+    const rest = this.restZoom(), ratio = rest / this.rested;
+    // A fold can land halfway through a move. Scale its destination too,
+    // or the camera will drift back to the previous screen's framing.
+    this.zoom *= ratio;
+    if (this.zoomTo !== null) this.zoomTo *= ratio;
+    this.rested = rest;
     this.framePerformance();
     this.renderer.setPixelRatio(this.options.quality === 'high' ? Math.min(2, devicePixelRatio) : 0.75);
     this.renderer.setSize(Math.max(1, this.host.clientWidth), Math.max(1, this.host.clientHeight), false);
