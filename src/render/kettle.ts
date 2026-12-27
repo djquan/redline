@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { footprintOf, type Placed } from '../world/props';
+import { ridersHand } from './handwriting';
 import { UNIT } from './ground';
 import { littleCrown } from './coronation';
 import { batchSolids, box, cyl, glow, mat } from './solids';
@@ -24,15 +25,8 @@ function broadside() {
   g.strokeStyle = '#ab1821';
   g.lineWidth = 17;
   g.lineCap = g.lineJoin = 'round';
-  // The P doubles back through its stem. The last E nearly touches the rule.
-  g.stroke(new Path2D(
-    'M44 370 L76 240 M47 258 C134 207 168 301 63 313 ' +
-    'M171 260 L146 348 L195 341 ' +
-    'M265 253 L230 262 L210 342 L256 335 M224 302 L254 293 ' +
-    'M277 339 L327 248 L331 337 M289 313 L344 302 ' +
-    'M413 250 C366 235 348 284 380 288 C428 297 383 341 356 325 ' +
-    'M477 240 L440 252 L421 326 L490 312 M431 284 L466 274'
-  ));
+  g.transform(0.92, -0.056, -0.16, 1.08, 94, 263);
+  ridersHand(g, 'PLEASE');
   const map = new THREE.CanvasTexture(paper);
   map.colorSpace = THREE.SRGBColorSpace;
   map.anisotropy = 4;

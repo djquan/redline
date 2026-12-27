@@ -6065,6 +6065,47 @@ test('Thornwood glass is in the pack and Denise identifies the message without s
   await expect(items).toContainText('Marcus');
 });
 
+for (const returned of [false, true]) test(`Pip turns the ticket over and only gives you the badge once · returned ${returned}`, async ({ page }) => {
+  await page.setViewportSize({ width: 344, height: 570 });
+  await openStory(page, 'siding-2', tale(['pip', 'brannoch', 'maren'], w => {
+    w.regard('pip', 2);
+    if (returned) w.flag('badge-used');
+  }), 7, { reduceMotion: true });
+  await reach(page, '.marker:has-text("Pip")');
+  const next = page.locator('.dialogue .next');
+  const prop = (id: string) => page.evaluate(id => {
+    const { stage } = window.redline;
+    const part = stage.world.getObjectByName(id);
+    if (!part?.visible) return false;
+    const p = stage.project(part.getWorldPosition(part.position.clone()));
+    return document.elementFromPoint(p.x, p.y)?.tagName === 'CANVAS';
+  }, id);
+  await expect.poll(() => prop('cold-pocket')).toBe(true);
+  await next.tap();
+  await expect.poll(() => prop('one-way-ticket')).toBe(true);
+  await page.setViewportSize({ width: 751, height: 390 });
+  await next.tap();
+  await expect(page.locator('.dialogue')).toContainText('P hooks down');
+  await expect.poll(() => page.evaluate(() =>
+    window.redline.stage.world.getObjectByName('one-way-ticket')?.rotation.y ?? 0)).toBeCloseTo(Math.PI, 1);
+  await next.tap();
+  expect(await prop('one-way-ticket')).toBe(false);
+  await next.tap();
+  if (!returned) {
+    await expect.poll(() => prop('tin-relief')).toBe(true);
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+    await expect.poll(() => prop('tin-relief')).toBe(true);
+    await reach(page, '.dialogue:has-text("somebody’s turn") .next');
+  }
+  await expect(page.locator('[data-choice=no]')).toBeVisible();
+  expect(await prop('tin-relief')).toBe(false);
+  await page.locator('[data-choice=no]').tap();
+  const flags = (await saved(page)).tale.flags;
+  expect(flags).toContain('ticket');
+  expect(flags.includes('badge')).toBe(!returned);
+});
+
 test('the Tollkeeper pins the badge on you and the Motorman takes it in exchange for safe passage', async ({ page }) => {
   await page.setViewportSize({ width: 344, height: 570 });
   const badge = (holder: string, partner?: string) => expect.poll(() => page.evaluate(({ holder, partner }) => {

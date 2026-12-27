@@ -192,12 +192,14 @@ export const FIRESIDE: Record<Mate, [Talk, Talk, Talk]> = {
     async (d, w) => {
       const who = as('pip');
       if (w.bond('pip').regard < 1) { await d.say(null, 'He sees you coming, goes to say something, and folds a small stiff card back into his pocket.'); await d.say(who, 'Nothing. It’ll keep.'); return; }
-      await d.say(who, 'I’ve got to give you something, and I want you to know I tried to give it back four times.');
+      const pocket = { ...who, acting: 'cold-pocket' } as const;
+      await d.say(pocket, 'I’ve got to give you something, and I want you to know I tried to give it back four times.');
       w.flag('ticket');
+      await d.look({ x: 13, y: 9 }, 0.5, { acting: 'one-way' });
       await d.say(null, 'Farragut North to Thornwood. 8:47. One way. On the back, in your hand, DON’T FALL ASLEEP.', 'The P hooks down and back. Just like the one on the notice at the Kettle.');
-      await d.say(who, 'It was in your pocket that first night. I’ve picked a lot of pockets and I’ve never had one be cold inside.');
-      if (!w.has('badge-used')) { w.flag('badge'); await d.say(who, 'While I’m being good. This, too. I took it off a nail in the toll-house when I was nine. It says RELIEF on it.', 'I thought it was treasure. I think it was somebody’s turn.'); }
-      const c = await d.choose(who, 'Are you angry? You can be angry. I’d understand it better.', [{ id: 'no', text: 'You carried it so I wouldn’t have to. Thank you.' }, { id: 'yes', text: 'You knew what I was, and you let me find out from a stranger.' }, ...only(ready(w, 'pip'), { id: 'keep', text: 'Fold his hand shut around the ticket. “Keep it. Then I can’t use it.”', tone: 'flirt' })]);
+      await d.say(pocket, 'It was in your pocket that first night. I’ve picked a lot of pockets and I’ve never had one be cold inside.');
+      if (!w.has('badge-used')) { w.flag('badge'); await d.say({ ...who, acting: 'pips-badge' }, 'While I’m being good. This, too. I took it off a nail in the toll-house when I was nine. It says RELIEF on it.', 'I thought it was treasure. I think it was somebody’s turn.'); }
+      const c = await d.choose(pocket, 'Are you angry? You can be angry. I’d understand it better.', [{ id: 'no', text: 'You carried it so I wouldn’t have to. Thank you.' }, { id: 'yes', text: 'You knew what I was, and you let me find out from a stranger.' }, ...only(ready(w, 'pip'), { id: 'keep', text: 'Fold his hand shut around the ticket. “Keep it. Then I can’t use it.”', tone: 'flirt' })]);
       if (c.id === 'no') { w.regard('pip', 2); await d.say(who, 'Oh. That’s not. I’d prepared for the other one.'); }
       if (c.id === 'yes') { w.regard('pip', -1); await d.say(who, 'Yes. I did that. I kept thinking there’d be a nice moment for it.'); }
       if (c.id === 'keep') { if (await together(d, w, 'pip')) await d.say(null, 'He laughs, and it goes wrong halfway, and you’re holding him. Nobody has ever trusted him with anything on purpose. Late that night he turns out his pockets, every one, into your hands, and then he hasn’t got anything left to hide behind.'); }
@@ -222,7 +224,7 @@ export const FIRESIDE: Record<Mate, [Talk, Talk, Talk]> = {
       }
       if (withPip) {
         w.flag('pip-sleeve');
-        await d.say(who, 'I still have your ticket. I check it every hour. I’ve stolen from dukes, and I’ve never been so frightened of losing something.', 'When those doors open tomorrow I’m going to have your sleeve. You won’t feel it. I’m very good.');
+        await d.say({ ...who, acting: 'cold-pocket' }, 'I still have your ticket. I check it every hour. I’ve stolen from dukes, and I’ve never been so frightened of losing something.', 'When those doors open tomorrow I’m going to have your sleeve. You won’t feel it. I’m very good.');
         w.regard('pip', 1); return;
       }
       if (w.ours('fizzwick') && w.once('pip-fizz')) {
