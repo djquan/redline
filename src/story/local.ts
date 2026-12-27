@@ -413,12 +413,13 @@ export const LOCAL: Chapter = {
     };
     await board();
     await d.say(null, `GEORGETOWN isn’t the only thing on the pylon. Under it, smaller, ${left.length === 1 ? 'another name is' : 'other names are'} coming up through the brown paint, the way frost comes up on a window.`);
-    await d.say(VOICE, `This train is making local stops. The doors will open ${Math.min(TIMES, left.length) === 1 ? 'once' : 'twice'}.`);
+    await d.say(VOICE, `This train stops where somebody was left behind. Before Georgetown, the doors will open ${Math.min(TIMES, left.length) === 1 ? 'once' : 'twice'}.`);
     let asked = false;
     for (let times = Math.min(TIMES, left.length); times > 0;) {
-      const c = await d.choose(VOICE, asked || times < TIMES ? 'Which stop, please?' : 'These are places where somebody was left behind. Which stop, please?', [
+      const c = await d.choose(VOICE, times === 1 ? 'Last stop before Georgetown. Which stop, please?' : 'Two stops left. Which stop, please?', [
         ...left.map((s) => ({ id: s.id, text: `${s.name}.`, why: s === MAIL ? 'A letter addressed to your seat' : s.whose.filter((m) => w.ours(m)).map(firstName).join(' and ') })),
-        ...only(!asked, { id: 'rules', text: 'Can I change what happened there?' }), { id: 'skip', text: 'None of them. Georgetown.' },
+        ...only(!asked, { id: 'rules', text: 'Can I change what happened there?' }),
+        { id: 'skip', text: 'None of them. Georgetown.', why: left.length === 1 ? 'Leave this stop behind' : 'Leave the other stops behind' },
       ]);
       if (c.id === 'skip') break;
       if (c.id === 'rules') { asked = true; await d.say(VOICE, 'What happened there has happened. You cannot change it.', 'You may find that you were part of it. Nobody who dies at a local stop needs a seat. They have one, or they found their own way.'); continue; }

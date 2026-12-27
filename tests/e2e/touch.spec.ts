@@ -2784,6 +2784,13 @@ for (const [route, reply, result] of [['countersign', 'send-on', 'five legs'], [
       return { text: sign.userData.lines, visible: document.elementFromPoint(p.x, p.y)?.tagName };
     });
     await expect.poll(board).toMatchObject({ text: expect.arrayContaining(['GEORGETOWN', 'Eckington Yard']), visible: 'CANVAS' });
+    if (reply === 'send-button') {
+      await pick('rules');
+      await expect(talk).toContainText('What happened there');
+      await reach(page, '.dialogue:has-text("You may find") .next');
+      await expect(talk).toContainText('Two stops left');
+      await expect(talk.locator('[data-choice=skip]')).toContainText('Leave the other stops behind');
+    }
     await pick('yard');
     await expect(talk).toContainText('NIGHT MAIL');
     expect(await yard()).toEqual({ gold: 2, green: 0, people: 5 });
@@ -2843,6 +2850,7 @@ for (const [route, reply, result] of [['countersign', 'send-on', 'five legs'], [
       await page.reload();
       await page.getByRole('button', { name: /^Continue/ }).tap();
       await expect(page.locator('[data-choice=bridge]')).toBeVisible();
+      await expect(talk).toContainText('Last stop before Georgetown');
       expect((await board()).text).toContain('Tollgate Bridge');
       expect((await board()).text).not.toContain('Eckington Yard');
     }
