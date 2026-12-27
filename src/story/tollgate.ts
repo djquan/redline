@@ -3,8 +3,8 @@ import { BOONS } from '../rules/boons';
 import { type Cast, fit } from '../rules/monster';
 import type { Hotspot } from '../game/explore';
 import type { Bystander, Chapter, Director } from './director';
-import { DREG, EDE, HOB, LISBET, NETTLE, TERN, VANE, VELL, VOICE, VOLUNTEERS, as, battle, chorus, only, recruit, spoken } from './people';
-import { type Mate, type World, firstName } from './world';
+import { DREG, EDE, HOB, LISBET, NETTLE, TERN, VANE, VELL, VOICE, VOLUNTEERS, as, battle, chorus, only, recruit, setOut, spoken } from './people';
+import { type Mate, type World, firstName, namesOf } from './world';
 
 /** The Conductor comes first, because he is the one to stop. */
 const CONGREGATION: Cast[] = [{ id: 'rift-adept', name: VELL.name, look: VELL.look }, { id: 'cultist' }, { id: 'skeleton-guard' }, { id: 'skeleton-guard', round: 2 }];
@@ -23,14 +23,55 @@ const BAR = {
   pip: { id: 'pip', label: 'Somebody under a table', at: { x: 10, y: 11 }, look: as('pip').look, facing: { x: 5, y: 9 } },
 } as const satisfies Partial<Record<Mate, Hotspot>>;
 
-const ASIDES: Partial<Record<Mate, (d: Director, w: World) => Promise<void>>> = {
+type Patron = keyof typeof BAR;
+const SECOND_THOUGHTS = {
+  maren: {
+    role: 'Fighter · Sword and shield',
+    question: 'I got as far as the door. Then I thought you might come back.',
+    ask: 'We could use that shield after all.',
+    answer: 'Good. My arm was getting tired of lifting this mug.',
+  },
+  brannoch: {
+    role: 'Cleric · Healing',
+    question: 'He’s finished the bowl. Is there still room on the road for a dwarf?',
+    ask: 'If Hob can take over, I’d like you with us.',
+    answer: 'Hob! Mind the spoon. He likes to hold it himself.',
+  },
+  grukka: {
+    role: 'Ranger · Twin hatchets',
+    question: 'Changed your mind about being followed?',
+    ask: 'Walk beside me instead.',
+    answer: 'Good. I want to see your face when we find the end of that trail.',
+  },
+  pip: {
+    role: 'Rogue · Sneak attacks',
+    question: 'I’ve still got the same hands. I’ve washed them, if that helps.',
+    ask: 'Show me which steps lie.',
+    answer: 'The third one. Mind you, it tells a different lie coming down.',
+  },
+};
+const invitation = (m: Patron, id: string, text: string) => ({ id, text, why: 'Recruit · ' + SECOND_THOUGHTS[m].role });
+
+/** Returning to somebody never repeats their skill check or earns their approval twice. */
+async function askAgain(d: Director, w: World, m: Patron) {
+  const who = as(m), again = SECOND_THOUGHTS[m];
+  await d.look(BAR[m].at, 0.48);
+  const c = await d.choose(who, again.question, [
+    invitation(m, 'come', again.ask), { id: 'no', text: 'Give me a little longer.' },
+  ]);
+  if (c.id === 'no') return;
+  await recruit(d, w, m);
+  await d.say(who, again.answer);
+}
+
+const ASIDES: Record<Patron, (d: Director, w: World) => Promise<void>> = {
   async maren(d, w) {
     const who = { ...as('maren'), acting: 'chair' as const };
     await d.look({ x: 9.9, y: 5.61 }, 0.43, { acting: 'dent' });
     await d.say(null, 'She has a shield propped on the chair across from her, so nobody will sit in it. There’s a dent in the rim the shape of somebody’s helmet.');
     const c = await d.choose(who, 'If you’re about to ask me about the siege, the answer is it wasn’t one.', [
-      { id: 'what', text: 'Then what was it?' }, { id: 'drink', text: 'I was about to ask if that chair was taken.' },
-      ...only(w.is('warrior') || w.is('fighter'), { id: 'salute', text: 'Say nothing. Move the shield, sit, and put your back to the wall like she has.', why: 'You’ve stood a watch' }),
+      { id: 'what', text: 'Then what was it?' }, invitation('maren', 'drink', 'I was about to ask if that chair was taken.'),
+      ...only(w.is('warrior') || w.is('fighter'), { id: 'salute', text: 'Say nothing. Move the shield, sit, and put your back to the wall like she has.', why: 'You’ve stood a watch · Recruit Maren' }),
     ]);
     if (c.id === 'what') { await d.say(who, 'A night and a morning on a bridge. A siege has an end where somebody wins.'); }
     if (c.id === 'drink') { await recruit(d, w, 'maren'); w.regard('maren', 1); await d.say(who, 'It is. It’s got a shield in it.', 'That was funny. You can laugh. Here, move it over. I’ll see you as far as Thornwood.'); return; }
@@ -42,7 +83,7 @@ const ASIDES: Partial<Record<Mate, (d: Director, w: World) => Promise<void>>> = 
       await d.say({ ...who, acting: 'salute' }, 'All right. North road. I’ll take the front.');
       return;
     }
-    const ask = await d.choose(who, 'Vane asked me to go up there. I said I’d think about it. I’ve been thinking about it since noon.', [{ id: 'come', text: 'Think about it on the way. We could use a shield.' }, { id: 'no', text: 'Then I’ll leave you to it.' }]);
+    const ask = await d.choose(who, 'Vane asked me to go up there. I said I’d think about it. I’ve been thinking about it since noon.', [invitation('maren', 'come', 'Think about it on the way. We could use a shield.'), { id: 'no', text: 'Then I’ll leave you to it.' }]);
     if (ask.id === 'come') { await recruit(d, w, 'maren'); await d.say(who, 'That’s a terrible argument. Let me get my helmet.'); }
   },
   async brannoch(d, w) {
@@ -60,7 +101,7 @@ const ASIDES: Partial<Record<Mate, (d: Director, w: World) => Promise<void>>> = 
     if (c.id === 'pray') await d.say(who, 'Korrin? He says keep the spoon moving. He’s a practical god.');
     if (c.id === 'share') await d.say(who, 'Ah. You’ve done this before. Good. It’s mostly being here, isn’t it.');
     await d.say(who, 'I had a wife who’d have been better at this. Hessa. She was on the wrong side of the bridge the night it shut. Five years, and I still save up things to tell her.');
-    const ask = await d.choose(who, 'I’d like to see what did this to him. I’ve a hammer, and I’m told I’m a comfort.', [{ id: 'come', text: 'Come with us.' }, { id: 'sorry', text: 'I’m sorry about Hessa. Come with us, if you can leave him.' }, { id: 'no', text: 'He needs you more than we do.' }]);
+    const ask = await d.choose(who, 'I’d like to see what did this to him. I’ve a hammer, and I’m told I’m a comfort.', [invitation('brannoch', 'come', 'Come with us.'), invitation('brannoch', 'sorry', 'I’m sorry about Hessa. Come with us, if you can leave him.'), { id: 'no', text: 'He needs you more than we do.' }]);
     if (ask.id === 'no') { await d.say(who, 'Aye. Maybe so.'); return; }
     await recruit(d, w, 'brannoch'); w.regard('brannoch', ask.id === 'sorry' ? 2 : c.id === 'share' ? 1 : 0);
     await d.say(who, 'Hob will mind him. Hob’s got a gentle hand for a man who waters the ale.');
@@ -79,7 +120,7 @@ const ASIDES: Partial<Record<Mate, (d: Director, w: World) => Promise<void>>> = 
     if (c.id === 'track') { w.regard('grukka', 1); await d.say(who, 'Good eye. I’m not saying yet. It’s a strange one, and I don’t like to talk about a trail before I’ve seen the end of it.'); }
     else await d.say(who, 'Always a point. Not always my turn to make it.');
     await d.say(who, 'I’m on a job. Six Wardens went into that ruin. I’m paid to find what came out.');
-    const ask = await d.choose(who, 'So I’ll be going where you’re going, I think.', [{ id: 'come', text: 'Then walk with us, where I can see you.' }, { id: 'share', text: 'Two hunts on one road. We’d eat better together.' }, { id: 'no', text: 'I’d rather you didn’t.' }]);
+    const ask = await d.choose(who, 'So I’ll be going where you’re going, I think.', [invitation('grukka', 'come', 'Then walk with us, where I can see you.'), invitation('grukka', 'share', 'Two hunts on one road. We’d eat better together.'), { id: 'no', text: 'I’d rather you didn’t.' }]);
     if (ask.id === 'no') { await d.say(who, 'I know.'); return; }
     await recruit(d, w, 'grukka'); if (ask.id === 'share') w.regard('grukka', 1);
     await d.say(who, ask.id === 'come' ? 'Same reason I’m saying yes.' : 'Ha. I’ll cook. You people boil things.');
@@ -99,9 +140,11 @@ const ASIDES: Partial<Record<Mate, (d: Director, w: World) => Promise<void>>> = 
     if (c.id === 'catch') await d.say(who, 'Pip Underlark. I’ve never stolen anything. Things follow me home.');
     await d.showObject('borrowed-purse', false);
     await d.say(null, 'He’s given everything back. You’re nearly sure of that. He rubs two fingers together, then blows on them to warm them up.');
-    const ask = await d.choose(who, 'Listen, are you going up to the toll-house? I grew up near there. I know the way in, the way out, and which steps lie to you.', [{ id: 'come', text: 'You’re hired. Walk in front.' }, { id: 'no', text: 'Not with those hands.' }]);
+    const ask = await d.choose(who, 'Listen, are you going up to the toll-house? I grew up near there. I know the way in, the way out, and which steps lie to you.', [invitation('pip', 'come', 'You’re hired. Walk in front.'), { id: 'no', text: 'Not with those hands.' }]);
     if (ask.id === 'no') { await d.say(who, 'They’re very good hands. You’ll see.'); return; }
-    await recruit(d, w, 'pip'); await d.say(who, 'In front! Brave and wise. This’ll be a lovely funeral.');
+    await recruit(d, w, 'pip');
+    await d.say(who, w.along('pip') ? 'In front! Brave and wise. This’ll be a lovely funeral.'
+      : 'I’ll go ahead and find us a fire. It might belong to somebody when I find it.');
   },
 };
 
@@ -111,6 +154,7 @@ export const TOLLGATE: Chapter[] = [
     lead: w => !w.has('briefed') ? 'Ask Warden Vane about the notice on the door.'
       : !w.has('tern-knock') ? 'Listen to Warden Tern by the fire before you take the north road. Look for the tapping spoon.'
       : w.beside.length ? 'Take the north road to Thornwood. Remember Tern’s watch signal. Two knocks and a scrape.'
+      : w.mates.length ? 'At the north road you can call your friends back or leave for Thornwood alone.'
       : 'Ask around the Kettle for travelling companions, or take the north road alone.',
     async play(d, w) {
       await d.scene('tavern');
@@ -128,19 +172,22 @@ export const TOLLGATE: Chapter[] = [
         await d.say(HOB, `That envelope you’re carrying. It says “${w.tale.letter.to}” on the front and “if undelivered, try the taxi” on the back. I’ve looked it up. It’s a sort of carriage.`);
         w.did(`You brought a letter for ${w.tale.letter.to} to Tollgate.`);
       }
-      const talked = new Set<string>();
       let visitsToHob = 0, visitsToVane = 0;
       for (;;) {
         const briefed = w.has('briefed');
-        const people = patrons().map(p => ({ ...p, done: talked.has(p.id) }));
+        const people = patrons().map(p => w.has('declined-' + p.id) ? { ...p, label: `Ask ${firstName(p.id)} again` } : p);
         const spot = await d.roam([
           HOST, { ...WARDEN, ...(!briefed && { purpose: 'lead' as const }) }, ...people,
           { ...PATIENT, purpose: 'lead', done: !briefed || w.has('tern-knock') },
           ...(briefed ? [{ id: 'road', label: 'Take the north road', purpose: 'exit' as const, at: { x: 18, y: 3 } }] : []),
         ]);
-        if (ASIDES[spot as Mate]) {
-          talked.add(spot);
-          await ASIDES[spot as Mate]!(d, w);
+        const patron = people.find(p => p.id === spot);
+        if (patron) {
+          const key = 'declined-' + patron.id;
+          if (w.has(key)) await askAgain(d, w, patron.id);
+          else await ASIDES[patron.id](d, w);
+          if (w.ours(patron.id)) w.unflag(key);
+          else w.flag(key);
           if (spot === 'maren' && w.ours('maren')) await d.showObject('maren-shield', false);
           if (spot === 'pip' && w.ours('pip')) await d.showObject('lift-cloth', false);
           await d.gather();
@@ -161,7 +208,15 @@ export const TOLLGATE: Chapter[] = [
         }
         if (spot === 'road') {
           if (w.beside.length) return;
-          const sure = await d.choose(null, 'The road is dark and there’s nobody beside you. There are people in here who would come if you asked.', [{ id: 'stay', text: 'Ask around first.' }, { id: 'go', text: 'Go alone.' }]);
+          const friends = w.mates.length > 0;
+          const sure = await d.choose(null, friends
+            ? 'Your friends have gone ahead to make camp. Their lanterns are still in sight.'
+            : 'The road is dark and there’s nobody beside you. There are people in here who would come if you asked.', [
+            ...only(friends, { id: 'recall', text: 'Call them back. Choose who walks with me.' }),
+            { id: 'stay', text: friends ? 'Go back inside.' : 'Ask around first.' },
+            { id: 'go', text: 'Go alone.' },
+          ]);
+          if (sure.id === 'recall') { await setOut(d, w); return; }
           if (sure.id === 'go') return;
           continue;
         }
@@ -546,7 +601,7 @@ export const TOLLGATE: Chapter[] = [
         await d.look(fare.at);
         await d.roam([through]);
       }
-      if (w.mates.length > w.beside.length) await d.say(null, `${w.mates.filter((m) => !w.along(m)).map(firstName).join(' and ')} will catch you up. It’s that kind of wall.`);
+      if (w.mates.length > w.beside.length) await d.say(null, `${namesOf(w.mates.filter(m => !w.along(m)))} will catch you up. It’s that kind of wall.`);
     },
   },
 ];

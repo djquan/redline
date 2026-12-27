@@ -5169,6 +5169,86 @@ test('the crypt fare chest opens once and its slip matches Drawer W at the Night
   await expect(page.locator('.story-items')).toContainText('Carol Whitlock');
 });
 
+for (const [id, name, marker, first, role] of [
+  ['maren', 'Maren', 'soldier drinking', 'what', 'Fighter'],
+  ['brannoch', 'Brannoch', 'dwarf by the fire', 'pray', 'Cleric'],
+  ['grukka', 'Grukka', 'orc watching', 'boots', 'Ranger'],
+  ['pip', 'Pip', 'under a table', 'buy', 'Rogue'],
+] as const) {
+  test(`an invitation at the Kettle can wait for a second visit · ${name}`, async ({ page }) => {
+    await page.setViewportSize({ width: 412, height: 570 });
+    await openStory(page, 'kettle', tale([]), 7, { largeText: true });
+    await reach(page, `.marker:has-text("${marker}")`);
+    await reach(page, `[data-choice=${first}]`);
+    await reach(page, '[data-choice=no]');
+    const back = page.getByRole('button', { name: `Ask ${name} again` });
+    await reach(page, '.marker:has-text("Warden Vane")');
+    await reach(page, '[data-choice=yes]');
+    await reach(page, '.marker:has-text("north road")');
+    await reach(page, '[data-choice=stay]');
+    await expect(back).toBeVisible();
+    const before = (await saved(page)).tale.bonds[id];
+    expect(before.standing).toBe('unmet');
+    await page.setViewportSize({ width: 751, height: 390 });
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+    await back.tap();
+    const hire = page.locator('[data-choice=come]');
+    await expect(hire).toContainText(role);
+    await expect(page.locator('.speaker-name')).toContainText(name);
+    await page.locator('[data-choice=no]').tap();
+    await back.tap();
+    await hire.tap();
+    await expect(page.locator('.dialogue')).toContainText(`${name} joins you`);
+    await page.locator('.dialogue .next').tap();
+    await expect(page.locator('.marker:has-text("north road")')).toBeVisible();
+    await expect(back).toHaveCount(0);
+    const { tale: t, trail } = await saved(page);
+    expect(t.bonds[id]).toMatchObject({ standing: 'along', regard: before.regard });
+    expect(trail.entries.filter(e => e.k === 'choose' && e.id === first)).toHaveLength(1);
+    expect(await page.evaluate(() => window.redline.heroes.map(h => h.id))).toEqual(['you', id]);
+  });
+}
+
+test('the north road lets a solo traveller call back friends already sent to camp', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 570 });
+  await openStory(page, 'kettle', tale(['maren', 'brannoch', 'grukka'], w => w.flag('briefed')), 7, { largeText: true });
+  await reach(page, '.marker:has-text("under a table")');
+  await reach(page, '[data-choice=buy]');
+  await reach(page, '[data-choice=come]');
+  const bench = page.locator('.bench');
+  for (const id of ['maren', 'brannoch', 'grukka']) await bench.locator(`[data-mate=${id}]`).tap();
+  await bench.getByRole('button', { name: 'Go alone' }).tap();
+  await expect(page.locator('.dialogue')).toContainText('Maren, Brannoch, Grukka, and Pip will wait for you at camp.');
+  await reach(page, '.marker:has-text("north road")');
+  await expect(page.locator('[data-choice=recall]')).toBeVisible();
+  await expect(page.locator('.dialogue')).not.toContainText('Ask around first');
+  await page.locator('[data-choice=recall]').tap();
+  await expect(bench).toBeVisible();
+  await expect(bench.locator('[aria-pressed=true]')).toHaveCount(0);
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await bench.locator('[data-mate=brannoch]').tap();
+  await bench.getByRole('button', { name: 'Go with 1' }).tap();
+  await expect(page.locator('.dialogue')).toContainText('watchpost at Thornwood', { timeout: 15_000 });
+  expect(await page.evaluate(() => window.redline.heroes.map(h => h.id))).toEqual(['you', 'brannoch']);
+  expect((await saved(page)).tale.bonds.maren.standing).toBe('camp');
+});
+
+test('the four late arrivals remember being turned down at the Kettle', async ({ page }) => {
+  await page.setViewportSize({ width: 704, height: 850 });
+  await openStory(page, 'siding', tale([], w => {
+    for (const m of ['maren', 'brannoch', 'grukka', 'pip']) w.flag('declined-' + m);
+  }));
+  await reach(page, '.dialogue:has-text("forest floor") .next');
+  for (const [who, words] of [['Maren', 'left me to it'], ['Brannoch', 'finished the broth'], ['Grukka', 'took the ridge'], ['Pip', 'hands in my pockets']] as const) {
+    await expect(page.locator('.dialogue')).toContainText(words);
+    await expect(page.locator('.speaker-name')).toContainText(who);
+    await page.locator('.dialogue .next').tap();
+  }
+  await expect(page.locator('.marker:has-text("Lie down")')).toBeVisible();
+});
+
 test('Pip emerges with the purse, returns it and leaves the card table when hired', async ({ page }) => {
   await page.setViewportSize({ width: 412, height: 570 });
   await page.emulateMedia({ reducedMotion: 'reduce' });

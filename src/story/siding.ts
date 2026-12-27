@@ -25,6 +25,12 @@ const LATE: Partial<Record<Mate, string>> = {
   grukka: 'You’ll not have noticed me. I’ve been behind you since the tavern. I was very quiet about it.',
   pip: 'Oh, good, you made it! I’ve been here for ages. I know a way in through the third step. I’d have told you, only you’d gone.',
 };
+const DECLINED: Partial<Record<Mate, string>> = {
+  maren: 'You left me to it. So did Hob. Put the chairs up all around me, swept the floor, and left me sitting there. I got the message.',
+  brannoch: 'You were right to leave me there. He finished the broth. Asked for another bowl, clear as anything. Hob’s sitting with him now.',
+  grukka: 'You said you’d rather I didn’t walk with you. I took the ridge. Lovely view of the back of your head.',
+  pip: 'I came in by the third step. I’ve kept both hands in my pockets since I got here. You can ask anyone.',
+};
 /** What each companion picks up once they've decided to stay. */
 export const KEEPSAKES: Record<Mate, string> = { maren: 'deadman', brannoch: 'vest', grukka: 'spark', pip: 'shoulder', fizzwick: 'token', ilyrene: 'transfer' };
 
@@ -152,7 +158,7 @@ async function camp(d: Director, w: World, night: 0 | 1 | 2, title: string, late
   else await d.look({ x: 12, y: 9 }, 1.14);
   await d.say(null, title);
   await d.look({ x: 9.5, y: 7.5 }, 0.83);
-  for (const m of late) await d.say(as(m), LATE[m]!);
+  for (const m of late) await d.say(as(m), (w.has('declined-' + m) ? DECLINED : LATE)[m]!);
   await partings(d, w, leaving);
   if (leaving.length && !paid) await d.look({ x: 9.5, y: 7.5 }, 0.83);
   await shadow(d, w, night, paid);

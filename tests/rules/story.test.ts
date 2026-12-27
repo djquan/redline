@@ -192,6 +192,27 @@ test('Thornwood has a separate, optional find after the fight, even across inter
   expect(skipped.tale.flags).not.toContain('thornwood-chest');
 });
 
+test('turning down a companion changes their arrival at camp, even after interruptions', async () => {
+  const route = (quit: number) => {
+    const calls = ['maren', 'brannoch', 'grukka', 'pip', 'vane', 'road'];
+    const replies = ['what', 'no', 'pray', 'no', 'boots', 'no', 'buy', 'no', 'yes', 'go'];
+    return read(83, {
+      quit,
+      visit: ids => ids.includes(calls[0]!) ? calls.shift() : undefined,
+      lean: (cs, w) => cs.some(c => c.id === replies[0]) ? replies.shift() : kind(cs, w),
+    });
+  };
+  const whole = await route(0);
+  expect(whole.problems).toEqual([]);
+  expect(whole.lines.join(' ')).not.toContain('You’ll not have noticed me.');
+  for (const part of ['left me to it', 'finished the broth', 'You said you’d rather', 'both hands in my pockets']) {
+    expect(whole.lines.filter(line => line.includes(part))).toHaveLength(1);
+  }
+  const continued = await route(0.3);
+  expect(continued.tale).toEqual(whole.tale);
+  expect(continued.lines).toEqual(whole.lines);
+});
+
 test('the change of watch is learned, optional and remembered on M Street', async () => {
   const route = (learn: boolean, relieve: boolean, quit = 0) => read(11, {
     quit,

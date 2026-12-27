@@ -4,7 +4,7 @@ import { CAROL, COYLE, DENISE, HOB, KEEPER, NETTLE, RAY, TRAVELLER, VANE, VOICE,
 import { tollFare } from './toll';
 import { boat, crossing, takeBoat } from './ferry';
 import { ALDIS } from './local';
-import { MATES, type Mate, type World, buildOf, firstName } from './world';
+import { MATES, type Mate, type World, buildOf, firstName, namesOf } from './world';
 
 const crank = { x: 5, y: 11 };
 const station = { ...DENISE, at: crank, facing: { x: 5, y: 10 } };
@@ -479,14 +479,14 @@ export async function mutiny(d: Director, w: World, platform = false) {
   const love = w.beside.find((m) => m === w.sweetheart), against = MATES.filter((m) => w.along(m) && !won[m] && !w.has(`witness-${m}`));
   if (love && won[love]) await d.say(as(love), 'I’m not leaving. Don’t thank me for it. I looked at the same sum you did, and I can’t stand to think of you doing it by yourself.');
   if (!against.length) return;
-  await d.say(null, `${against.map(firstName).join(' and ')} ${against.length > 1 ? 'have' : 'has'} stopped walking.`);
+  const leaving = namesOf(against);
+  await d.say(null, `${leaving} ${against.length > 1 ? 'have' : 'has'} stopped walking.`);
   const LINES: Record<Mate, string> = {
     maren: platform ? 'You’ve got that look. I had it. Mine lasted four seconds. You’ve had all night.' : 'I dropped a gate because there was no time. You had time.', brannoch: 'Hessa wouldn’t sit in a seat you’d got her that way. And I’d not ask her to.', grukka: 'This isn’t a hunt.',
     pip: 'I take things. I know what taking looks like. I’ve never taken anything somebody couldn’t get another of.', fizzwick: 'I can’t rhyme this. I’ve tried. I don’t want to be able to.', ilyrene: 'I said it checked. I never said to do it.',
   };
   for (const m of against) await d.say(as(m), m === love ? 'I’d have held any door in the world for you. That’s how I know what this is.' : LINES[m]);
   const lead = love && against.includes(love) ? love : against[0]!;
-  const leaving = against.map(firstName).join(' and ');
   const c = await d.choose(as(lead), against.length === 1 ? 'I’m going home. Are you going to stop me?' : 'We’re going home. Are you going to stop us?', [
     { id: 'go', text: 'No. Go home.', why: `${leaving} will leave the party` },
     { id: 'why', text: 'Forty-one thousand people. Tell me the number that would be enough for you.', why: 'Ask them to stay', check: { skill: 'diplomacy', dc: 17 } },

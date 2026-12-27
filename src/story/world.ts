@@ -27,6 +27,8 @@ export const SEATS = 19;
 
 export const buildOf = (m: Mate): Build => PREMADES.find((b) => b.id === m)!;
 export const firstName = (m: Mate) => buildOf(m).name.split(' ')[0]!;
+const list = new Intl.ListFormat('en');
+export const namesOf = (mates: readonly Mate[]) => list.format(mates.map(firstName));
 
 export const newTale = (you: Build, letter?: CarriedLetter): Tale => ({
   ...(letter && { letter: { ...letter } }),

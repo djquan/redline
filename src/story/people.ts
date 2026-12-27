@@ -7,7 +7,7 @@ import type { Pt } from '../rules/grid';
 import type { Goal } from '../rules/encounter';
 import type { Cast } from '../rules/monster';
 import type { Bystander, Choice, Director, Fought, Speaker } from './director';
-import { type Mate, type World, buildOf, firstName } from './world';
+import { type Mate, type World, buildOf, firstName, namesOf } from './world';
 
 const look = (o: Partial<Look> & Pick<Look, 'body'>): Look => ({ skin: SKINS[1]!, hair: HAIRS[1]!, cloth: CLOTHS[7]!, accent: CLOTHS[8]!, scale: 1, headgear: false, cape: false, features: [], ...o });
 type Person = Required<Speaker>;
@@ -86,7 +86,7 @@ export async function recruit(d: Director, w: World, m: Mate, regroup = false) {
   const full = !w.along(m);
   if (full) {
     await setOut(d, w);
-    w.tell(`${w.mates.filter((x) => !w.along(x)).map(firstName).join(' and ')} will wait for you at camp.`);
+    w.tell(`${namesOf(w.mates.filter(x => !w.along(x)))} will wait for you at camp.`);
   }
   if (full || regroup) await d.gather();
 }
