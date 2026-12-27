@@ -18,7 +18,7 @@ import { captainsHarness, pipPockets, scholarsHat, smithsBeard, trackersMantle, 
 import { redScarf } from './bridge';
 import { borrowedCoat, heraldTrumpet } from './coronation';
 import { winterWraps } from './creek';
-import { academicStole, apron, boxingBand, commuterKit, driverJacket, mailCap, oilskin, postCoat, radioVest, rainHat } from './wardrobe';
+import { academicStole, apron, boxingBand, commuterKit, driverJacket, hardHat, mailCap, oilskin, postCoat, radioVest, rainHat } from './wardrobe';
 import { operatorCap, pinRelief, pocketWatch, serviceBadge, stationCoat } from './uniform';
 import { sixpence } from './sixpence';
 import { fitFinds } from './worn';
@@ -62,6 +62,24 @@ function feature(kind: Look['features'][number], look: Look): THREE.Object3D {
   if (kind === 'satchel') put(new THREE.BoxGeometry(0.2, 0.4, 0.5), new THREE.MeshStandardMaterial({ color: '#4a2c1a' }), -0.48, -0.25, 0);
   if (kind === 'glow') put(new THREE.SphereGeometry(0.5, 12, 10), new THREE.MeshBasicMaterial({ color: look.accent, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false }), 0, 0.4, 0, 0, 0, 0, [1.4, 1.4, 1.4]);
   return g;
+}
+
+/** In this rig the two eyes share the third swatch in the first row of
+ * the face atlas. Fold their vertices down to the lid line on a private
+ * copy, so the other people in the same scene keep their eyes open. */
+export function shutEyes(actor: Actor) {
+  const head = actor.root.getObjectByName('Rogue_Head');
+  if (!(head instanceof THREE.SkinnedMesh)) return;
+  const original = head.geometry, copy = original.clone();
+  const uv = copy.getAttribute('uv'), p = copy.getAttribute('position');
+  for (let i = 0; i < p.count; i++) {
+    if (uv.getY(i) > 0.25 || Math.floor(uv.getX(i) * 8) !== 2) continue;
+    const edge = (Math.abs(p.getX(i)) - 0.205) / 0.062;
+    p.setY(i, 1.596 + (p.getY(i) - 1.606) * 0.14 + 0.017 * edge * edge);
+  }
+  copy.computeVertexNormals();
+  head.geometry = copy;
+  return () => { head.geometry = original; copy.dispose(); };
 }
 
 /** Anyone standing on the stage. Rigged people use shared clips, beasts animate themselves. */
@@ -151,6 +169,7 @@ export class Actor {
         head?.add(operatorCap(look));
         if (look.features.includes('tie')) chest?.add(serviceBadge());
       }
+      else if (f === 'hard-hat') head?.add(hardHat());
       else if (f === 'mail-cap') head?.add(mailCap(look.cloth));
       else if (f === 'driver-jacket') chest?.add(driverJacket());
       else if (f === 'racing-pigeon') chest?.add(sixpence());

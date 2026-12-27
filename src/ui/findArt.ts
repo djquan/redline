@@ -66,7 +66,15 @@ export function findArt(id: string) {
   return enamel(art, id === 'paw' ? '#7843a8' : undefined);
 }
 
-export function enamel([color, shape, detail, lines]: Drawing, inlay = '#ffe4a6') {
+function layers([color, shape, detail, lines]: Drawing, inlay = '#ffe4a6') {
+  return [
+    [shape, color, '#171722', 2],
+    [detail, inlay, '#2e252a', 1.2],
+    [lines, 'none', '#302637', 2.2],
+  ] as const;
+}
+
+export function enamel(art: Drawing, inlay?: string) {
   const ns = 'http://www.w3.org/2000/svg';
   const icon = document.createElementNS(ns, 'svg');
   icon.setAttribute('viewBox', '0 0 48 48');
@@ -74,7 +82,7 @@ export function enamel([color, shape, detail, lines]: Drawing, inlay = '#ffe4a6'
   icon.setAttribute('aria-hidden', 'true');
   icon.setAttribute('stroke-linejoin', 'round');
   icon.setAttribute('stroke-linecap', 'round');
-  function layer(d: string, fill: string, stroke: string, width: number) {
+  for (const [d, fill, stroke, width] of layers(art, inlay)) {
     const path = document.createElementNS(ns, 'path');
     path.setAttribute('d', d);
     path.setAttribute('fill', fill);
@@ -83,8 +91,20 @@ export function enamel([color, shape, detail, lines]: Drawing, inlay = '#ffe4a6'
     path.setAttribute('stroke-width', String(width));
     icon.append(path);
   }
-  layer(shape, color, '#171722', 2);
-  layer(detail, inlay, '#2e252a', 1.2);
-  layer(lines, 'none', '#302637', 2.2);
   return icon;
+}
+
+/** Paint the same enamel design in the train illustration as on the choice. */
+export function drawFind(g: CanvasRenderingContext2D, id: string, x: number, y: number, size: number) {
+  const art = drawings[id];
+  if (!art) return;
+  g.save();
+  g.translate(x, y); g.scale(size / 48, size / 48);
+  g.lineJoin = g.lineCap = 'round';
+  for (const [d, fill, stroke, width] of layers(art)) {
+    const path = new Path2D(d);
+    if (fill !== 'none') { g.fillStyle = fill; g.fill(path, 'evenodd'); }
+    g.strokeStyle = stroke; g.lineWidth = width; g.stroke(path);
+  }
+  g.restore();
 }

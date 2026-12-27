@@ -8861,6 +8861,42 @@ test('use night job gear from the action bar, reload the healing bonus and keep 
   await expect(page.locator('[data-action=send-medicine]')).toHaveAttribute('aria-disabled', 'true');
 });
 
+test('the window shows the rider carrying the torn ticket and both halves still meet after a reload', async ({ page }) => {
+  await page.setViewportSize({ width: 344, height: 570 });
+  const run = board(PREMADES.slice(0, 4), 1);
+  run.cleared = 3;
+  while (passageOf(run).id !== 'mirror') run.seed++;
+  run.riders[1]!.boons = ['half-ticket'];
+  await open(page);
+  await page.evaluate(run => {
+    const k = 'redline.save.v1', s = JSON.parse(localStorage.getItem(k)!);
+    localStorage.setItem(k, JSON.stringify({ ...s, settings: { ...s.settings, largeText: true, reduceMotion: true }, run }));
+  }, run);
+  const resume = async () => {
+    await page.reload();
+    await page.getByRole('button', { name: /^Last Train/ }).tap();
+  };
+  await resume();
+  const picture = page.locator('[data-passage=mirror] canvas');
+  await expect(picture).toHaveAccessibleName(/Pip Underlark/);
+  const pixels = () => picture.evaluate(c => {
+    const g = (c as HTMLCanvasElement).getContext('2d')!;
+    // Across the tear, inside the purple paper. The face outside it can vary with the GPU.
+    return Array.from(g.getImageData(172, 257, 60, 1).data);
+  });
+  const before = await pixels();
+  await page.locator('[data-choice=use-half-ticket]').tap();
+  await expect(picture).toHaveAccessibleName(/torn edges/);
+  const after = await pixels();
+  expect(after).not.toEqual(before);
+  await page.setViewportSize({ width: 751, height: 390 });
+  await resume();
+  await expect(picture).toHaveAccessibleName(/torn edges/);
+  expect(await pixels()).toEqual(after);
+  await page.getByRole('button', { name: 'Carry on' }).tap();
+  await expect(picture).toHaveCount(0);
+});
+
 for (const [i, scene] of PASSAGES.entries()) {
   test('put job pay to work between stops · ' + scene.title, async ({ page }) => {
     await page.setViewportSize(i % 2 ? { width: 751, height: 390 } : { width: 360, height: 644 });
@@ -8884,8 +8920,24 @@ for (const [i, scene] of PASSAGES.entries()) {
     const choice = page.locator('[data-choice=' + way.id + ']');
     await expect(choice).toContainText(owner.build.name);
     await expect(choice).toContainText('Keep the item');
+    if (i % 2 === 0) {
+      const reply = await choice.boundingBox();
+      expect(reply!.width).toBeGreaterThanOrEqual(360 - 64);
+    } else {
+      const station = page.locator('.map [aria-current=step]');
+      await expect(station).toBeInViewport({ ratio: 1 });
+      expect((await choice.boundingBox())!.y).toBeLessThanOrEqual(390 - 44);
+    }
+    await expect(page.locator('.shape')).toHaveCount(0);
+    await expect(page.locator('.seats .seat')).toHaveCount(run.riders.length);
+    const picture = page.locator('.passage canvas');
+    await expect(picture).toHaveAccessibleName(/.+/);
+    const illustration = () => picture.evaluate(c => (c as HTMLCanvasElement).toDataURL());
+    const before = await illustration();
     await choice.tap();
     await expect(page.locator('.told')).toContainText(way.won.text);
+    await expect(picture).toHaveAccessibleName(/.+/);
+    expect(await illustration() !== before).toBe(true);
     await expect(page.locator('.line-screen')).toBeVisible();
     expect(await page.locator('.line-screen').evaluate(x => x.scrollWidth <= x.clientWidth + 1)).toBe(true);
     await page.getByRole('button', { name: 'Carry on' }).tap();

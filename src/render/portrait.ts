@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import type { Stamps } from '../rules/stamps';
 import type { Look } from '../rules/look';
-import { Actor, type Wardrobe } from './actor';
+import { Actor, shutEyes, type Wardrobe } from './actor';
 
-export type Shot = 'bust' | 'full' | { finds: readonly string[]; stamps?: Stamps; back: boolean };
+export type Shot = 'bust' | 'sleeping' | 'full' | { finds: readonly string[]; stamps?: Stamps; back: boolean };
 
 let studio: { renderer: THREE.WebGLRenderer; scene: THREE.Scene; camera: THREE.PerspectiveCamera } | undefined;
 function open() {
@@ -31,13 +31,14 @@ export function portrait(look: Look, gear: Wardrobe = {}, shot: Shot = 'bust'): 
   } else {
     p = queue.then(async () => {
       const { renderer, scene, camera } = open(), actor = await Actor.create(look, gear);
+      const reopen = shot === 'sleeping' ? shutEyes(actor) : undefined;
       try {
         const outfit = typeof shot === 'object' ? shot : undefined;
         if (outfit) actor.dress(outfit.finds, outfit.stamps);
         scene.add(actor.root);
         actor.face(outfit?.back ? -0.38 : 0.45, outfit?.back ? -1 : 1, true);
         actor.tick(0.4, !!outfit);
-        const full = shot !== 'bust';
+        const full = shot === 'full' || !!outfit;
         renderer.setSize(full ? 460 : 192, full ? 560 : 192, false);
         if (full || ['wolf', 'rat', 'ooze', 'imp'].includes(look.body)) {
           renderer.render(scene, frameOutfit(actor, full ? 460 / 560 : 1));
@@ -49,7 +50,7 @@ export function portrait(look: Look, gear: Wardrobe = {}, shot: Shot = 'bust'): 
           renderer.render(scene, camera);
         }
         return renderer.domElement.toDataURL('image/webp', 0.9);
-      } finally { actor.dispose(); }
+      } finally { reopen?.(); actor.dispose(); }
     });
     queue = p.catch(() => { if (done.get(id) === p) done.delete(id); });
     if (done.size >= MAX_PORTRAITS) done.delete(done.keys().next().value!);

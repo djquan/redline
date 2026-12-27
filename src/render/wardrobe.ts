@@ -158,6 +158,21 @@ export function postCoat() {
   return finish();
 }
 
+export function hardHat() {
+  const { panel, round, oval, finish } = swatch('hard-hat');
+  const plastic = '#ed991f', lip = '#ffbe39';
+  round(plastic, 0.537, 0.599, 0.21, 0, 0.79, 0);
+  round(plastic, 0.373, 0.537, 0.118, 0, 0.954, 0);
+  round(plastic, 0.187, 0.373, 0.038, 0, 1.032, 0);
+  round(lip, 0.639, 0.656, 0.067, 0, 0.669, 0);
+  oval(lip, 0.514, 0.035, 0.335, 0, 0.653, 0.447);
+  oval(lip, 0.115, 0.138, 0.48, 0, 0.942, 0);
+  panel('#3d3441', 0.237, 0.182, 0.1, 0, 0.816, 0.544);
+  panel('#fff5d6', 0.17, 0.107, 0.053, 0, 0.816, 0.602);
+  for (const x of [-0.61, 0.61]) panel('#ffecab', 0.03, 0.075, 0.336, x, 0.719, 0.04);
+  return finish();
+}
+
 export function mailCap(wool: string) {
   const { panel, round, finish } = swatch('mail-cap');
   round('#232029', 0.58, 0.54, 0.113, 0, 0.69, 0);

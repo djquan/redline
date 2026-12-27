@@ -11,6 +11,7 @@ import { BOONS, type Boon } from '../rules/boons';
 import type { Creature } from '../rules/creature';
 import { jobNote, mailTicket, outOfTime } from '../game/jobs';
 import { jobBoard, type JobActions } from './jobs';
+import { carWindow } from './car-window';
 import { findArt } from './findArt';
 import { MOST_HERO_POINTS } from '../rules/carry';
 import { MONSTERS } from '../rules/data/monsters';
@@ -109,7 +110,7 @@ function passage(run: Run, a: LineActions) {
     })),
   ];
   return h('div', { class: 'passage', 'data-passage': p.id },
-    p.look && face(p.look, {}, 'bust', ''),
+    carWindow(p, run.aboard!, party),
     h('div', { class: 'words' }, h('h2', {}, p.title),
       run.passenger?.previous && h('small', { class: 'episode' }, TITLES[run.passenger.id]),
       ...body, !way && run.passenger && conversations(run.passenger)));
@@ -351,7 +352,7 @@ export function line(run: Run, a: LineActions): HTMLElement {
     !found && !meeting && run.claim && exchange(run, run.claim, a.answerClaim),
     a.choose && h('div', { class: 'trains' }, h('div', { class: 'chips' }, ([['Any train', 'any'], ['Tonight’s train', 'tonight'], ['Express', 'express']] as const).map(([name, x]) => h('button', { class: train === x ? 'on' : '', 'aria-pressed': train === x, disabled: x === 'express' && !a.finished, onclick: () => a.choose!(x) }, name))),
       h('small', {}, train === 'express' ? 'Tougher fights, and every stop has a find until the Motorman. He calls a train every turn.' : run.day === null ? `Different stops every time${a.finished ? '' : '. Reach the end once to ride the express'}` : `${dated(run.day)}. The same stops until midnight, then a new line${tries.length ? `. Your best tonight, ${Math.max(...tries.map((r) => r.cleared))} of ${STATIONS.length}` : ''}`)),
-    found ? null : h('div', { class: 'shape' }, run.riders.map((r) => { const c = rider(r); return h('span', {}, face(c.look), h('span', { class: 'hp', style: `--hp:${c.hp / c.maxHp}` }, `${c.hp} / ${c.maxHp}`)); })),
+    found || (meeting && run.cleared > 0) ? null : h('div', { class: 'shape' }, run.riders.map((r) => { const c = rider(r); return h('span', {}, face(c.look), h('span', { class: 'hp', style: `--hp:${c.hp / c.maxHp}` }, `${c.hp} / ${c.maxHp}`)); })),
     !found && !meeting && jobBoard(run, a.jobs, a.album),
     !found && !meeting && retirementCard(run),
     !found && !meeting && locker(run, a.borrow),

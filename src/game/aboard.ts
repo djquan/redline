@@ -25,7 +25,7 @@ const look = (o: Partial<Look> & Pick<Look, 'body'>): Look => ({ skin: SKINS[1]!
 /** Things that happen between stations. */
 export const PASSAGES: Passage[] = [
   {
-    id: 'inspector', title: 'The fare inspector', look: MONSTER_LOOKS.skeleton!,
+    id: 'inspector', title: 'The fare inspector', look: { ...MONSTER_LOOKS.skeleton!, features: [...MONSTER_LOOKS.skeleton!.features, 'radio-vest'] },
     lines: 'A skeleton in a reflective vest works its way down the car with a clipboard. It has been checking fares since before it was a skeleton. It stops at you and holds out a hand.',
     ways: [
       { id: 'bluff', text: 'Show it any old card, with total confidence.', check: { skill: 'deception', dc: 15 }, won: { text: 'It studies the card, stamps the card, and stamps the back of your hand for good measure. You have never felt so official.', all: { heroPoints: 1 } }, lost: { text: 'It writes everyone up. The fine is collected on the spot, with the edge of the clipboard.', all: { hp: -3 } } },
@@ -115,7 +115,7 @@ export const PASSAGES: Passage[] = [
     ],
   },
   {
-    id: 'mechanic', title: 'Out of service', look: look({ body: 'Barbarian', skin: SKINS[4]!, hair: HAIRS[0]!, cloth: '#c7772e', accent: '#e8e2d2' }),
+    id: 'mechanic', title: 'Out of service', look: look({ body: 'Rogue', skin: SKINS[4]!, hair: HAIRS[0]!, cloth: '#c7772e', accent: '#e8e2d2', features: ['radio-vest', 'hard-hat'] }),
     lines: 'The train stops between stations. A track worker in an orange vest climbs in through the end door, sees the swords, and decides you’ll do. There’s something on the coupling, she says, and it’s chewing.',
     ways: [
       { id: 'pull', text: 'Go down there and pull it off.', check: { skill: 'athletics', dc: 15 }, won: { text: 'It comes away in the end, with some of the train. She gives you what it was chewing, which she says is yours now, legally.', find: true }, lost: { text: 'It comes away, and so does some of you.', by: { hp: -6 } } },

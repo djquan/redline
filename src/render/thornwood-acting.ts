@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { Actor } from './actor';
+import { shutEyes, type Actor } from './actor';
 import { release } from './assets';
 import { swatch } from './wardrobe';
 import { e, frame, turn, type Performance, type Performer } from './performance';
@@ -58,24 +58,6 @@ function bootBell(id: string) {
 }
 
 type Cousin = { name: string; actor: Actor };
-
-/** In this rig the two eyes share the third swatch in the first row of
- * the face atlas. Fold their vertices down to the lid line on a private
- * copy, so the other goblins in the same scene keep their eyes open. */
-function shutEyes(actor: Actor) {
-  const head = actor.root.getObjectByName('Rogue_Head');
-  if (!(head instanceof THREE.SkinnedMesh)) return;
-  const original = head.geometry, copy = original.clone();
-  const uv = copy.getAttribute('uv'), p = copy.getAttribute('position');
-  for (let i = 0; i < p.count; i++) {
-    if (uv.getY(i) > 0.25 || Math.floor(uv.getX(i) * 8) !== 2) continue;
-    const edge = (Math.abs(p.getX(i)) - 0.205) / 0.062;
-    p.setY(i, 1.596 + (p.getY(i) - 1.606) * 0.14 + 0.017 * edge * edge);
-  }
-  copy.computeVertexNormals();
-  head.geometry = copy;
-  return () => { head.geometry = original; copy.dispose(); };
-}
 
 function collect(at: THREE.Vector3, fizz: Actor, cousins: Cousin[], promise: boolean): Performance {
   const both = cousins.length > 1;
