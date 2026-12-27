@@ -307,9 +307,9 @@ export class App {
       };
       const resize = view && new ResizeObserver(fit);
       const contents = [h('h2', {}, heading), h('p', {}, text), extra];
-      const recap = answers.length === 1 && extra?.classList.contains('scorecard');
+      const recap = extra?.classList.contains('scorecard');
       const box = h('dialog', { class: 'modal', 'aria-label': heading }, view,
-        h('div', { class: 'panel' }, recap ? h('div', { class: 'recap', tabIndex: 0, autofocus: true }, contents) : contents,
+        h('div', { class: 'panel' }, recap ? h('div', { class: 'recap', role: 'region', 'aria-label': 'Battle report', tabIndex: 0, autofocus: true }, contents) : contents,
           h('div', { class: 'row' }, answers.map(([id, label], i) => h('button', {
             class: i ? '' : 'primary', 'data-answer': id, 'data-back': answers.length === 1 || ['stay', 'home', 'leave'].includes(id),
             onclick: () => {
@@ -615,7 +615,7 @@ export class App {
         ? [['same', 'Retry same opening'], ['drills', 'Choose another drill']]
         : [['again', 'Fight it again'], ['same', 'Retry same opening']];
       const title = winner === 'party' ? 'The party stands' : 'The party falls';
-      const next = await this.ask(plan.rehearsal ? 'Practice · ' + title : title, this.outcome, [...options, ['setup', 'Change the setup'], ['home', 'Main menu']], this.scorecard());;
+      const next = await this.ask(plan.rehearsal ? 'Practice · ' + title : title, this.outcome, [...options, ['setup', 'Change the setup'], ['home', 'Main menu']], this.scorecard());
       if (next === 'again') return this.sandboxFight();
       if (next === 'drills') return this.practice();
       if (next === 'home') return this.home();

@@ -26,27 +26,30 @@ function defeat({ creatures, goal, signals, round }: Encounter) {
   if (leader && alive(leader)) return `${leader.name} was still up, with ${leader.hp} of ${leader.maxHp} HP left.`;
   const [last, ...more] = creatures.filter(c => c.side === 'foe' && alive(c)).sort((a, b) => a.hp - b.hp);
   if (!last) return 'The party fell before the next reinforcements arrived.';
-  return more.length ? `${more.length + 1} of them were still up. ${last.name} was the nearest to falling, with ${last.hp} HP left.` : `${last.name} was the last one up, with ${last.hp} HP left.`;
+  if (!more.length) return `${last.name} was the last one up, with ${last.hp} HP left.`;
+  if (last.hp === last.maxHp && more.every(c => c.hp === c.maxHp)) return `${more.length + 1} enemies were still standing.`;
+  return `${more.length + 1} enemies were still up. ${last.name} had the least HP left (${last.hp}).`;
 }
 
 function turningPoint(e: Encounter) {
   const fall = e.lastFall;
   if (!fall || alive(e.get(fall.id))) return;
-  const { name } = e.get(fall.id), { round, attacker, cause, damage, crit } = fall;
+  const { name, maxHp } = e.get(fall.id), { round, attacker, cause, damage, crit } = fall;
   const when = `Round ${round}. `;
   if (cause === 'express') return when + `The express caught ${name} for ${damage} damage. Leave the marked lane before the driver’s next turn.`;
   if (cause === 'oil') return when + `Burning oil dropped ${name} for ${damage} damage. Stay off the flames for two rounds.`;
   if (cause === 'reaction') return when + `${attacker} dropped ${name} with a reaction for ${damage} damage. Step away before running or casting.`;
   if (cause === 'parting') return when + `${attacker} dropped ${name} with a parting blow for ${damage} damage. Finish that foe from a distance.`;
-  if (attacker) return when + `${attacker} dropped ${name}${crit ? ' with a critical hit' : ''} for ${damage} damage.`;
-  return when + `${name} fell after taking ${damage} damage.`;
+  const limit = damage >= maxHp ? ` (${maxHp} HP at full health)` : '';
+  if (attacker) return when + `${attacker} dropped ${name}${crit ? ' with a critical hit' : ''} for ${damage} damage${limit}.`;
+  return when + `${name} fell after taking ${damage} damage${limit}.`;
 }
 
 export function lost(e: Encounter) {
   const bottles = e.creatures.filter(isHero).reduce((n, c) => n + (c.items['healing-potion'] ?? 0), 0);
-  const final = turningPoint(e);
-  const hint = bottles && !e.lastFall?.cause && e.goal.kind !== 'signal'
+  const fall = e.lastFall;
+  const hint = bottles && e.goal.kind !== 'signal' && (!fall || (!fall.cause && fall.damage < e.get(fall.id).maxHp))
     ? `You had ${bottles} healing potion${bottles === 1 ? '' : 's'} left. Under Gear, spend one action to heal yourself or an adjacent friend.`
     : '';
-  return [defeat(e), final, hint].filter(Boolean).join(' ');
+  return [defeat(e), turningPoint(e), hint].filter(Boolean).join(' ');
 }

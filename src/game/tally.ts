@@ -1,4 +1,5 @@
 import type { Encounter, GameEvent } from '../rules/encounter';
+import type { Look } from '../rules/look';
 
 /** What one hero has done to the other side, and for their own. */
 export interface Tally { damage: number; downs: number; healing: number }
@@ -8,6 +9,7 @@ export const plus = (a: Tally, b: Tally): Tally => ({ damage: a.damage + b.damag
 /** One fight, including allies under protection. Recomputed from play, never stored in the save. */
 export class FightReport {
   readonly losses = new Map<string, number>();
+  readonly attackers = new Map<string, Look>();
   lost = 0;
   healed = 0;
   dealt = 0;
@@ -28,6 +30,7 @@ export class FightReport {
       const label = ev.cause === 'express' ? 'The express' : ev.cause === 'oil' ? 'Burning oil'
         : ev.cause === 'reaction' ? name + ' · Reaction' : ev.cause === 'parting' ? name + ' · Parting blow' : name;
       this.lost += ev.dealt;
+      if (source && ev.cause !== 'express' && ev.cause !== 'oil') this.attackers.set(label, source.look);
       this.losses.set(label, (this.losses.get(label) ?? 0) + ev.dealt);
     } else if (source?.side === 'party') {
       this.dealt += ev.dealt;

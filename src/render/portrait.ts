@@ -37,18 +37,17 @@ export function portrait(look: Look, gear: Wardrobe = {}, shot: Shot = 'bust'): 
         scene.add(actor.root);
         actor.face(outfit?.back ? -0.38 : 0.45, outfit?.back ? -1 : 1, true);
         actor.tick(0.4, !!outfit);
-        const full = shot !== 'bust', s = look.scale;
-        const ball = !full && ['wolf', 'rat', 'ooze', 'imp'].includes(look.body)
-          ? new THREE.Box3().setFromObject(actor.root).getBoundingSphere(new THREE.Sphere()) : null;
-        const y = full ? 1.2 * s + 0.08 : ball ? ball.center.y : 1.62 * s;
+        const full = shot !== 'bust';
         renderer.setSize(full ? 460 : 192, full ? 560 : 192, false);
-        camera.aspect = full ? 460 / 560 : 1;
-        camera.updateProjectionMatrix();
-        if (!outfit) {
-          camera.position.set(0, y + 0.25, full ? 7.4 : ball ? ball.radius * 2.9 : 4.1 * Math.max(0.6, s));
+        if (full || ['wolf', 'rat', 'ooze', 'imp'].includes(look.body)) {
+          renderer.render(scene, frameOutfit(actor, full ? 460 / 560 : 1));
+        } else {
+          const [height, distance] = headshot(look);
+          const y = height * look.scale;
+          camera.position.set(0, y + 0.25, distance * Math.max(0.6, look.scale));
           camera.lookAt(0, y, 0);
+          renderer.render(scene, camera);
         }
-        renderer.render(scene, outfit ? frameOutfit(actor, camera.aspect) : camera);
         return renderer.domElement.toDataURL('image/webp', 0.9);
       } finally { actor.dispose(); }
     });
@@ -57,6 +56,16 @@ export function portrait(look: Look, gear: Wardrobe = {}, shot: Shot = 'bust'): 
     done.set(id, p);
   }
   return p;
+}
+
+/** Aim above eye level for tall headgear. Wide ears need room on both
+ * sides without lifting the face out of the centre of the initiative ring. */
+function headshot(look: Look): [height: number, distance: number] {
+  if (look.headgear && look.features.includes('scholar-hat')) return [2.05, 5.45];
+  if (look.headgear && look.body === 'Mage') return [1.79, 5.16];
+  if (look.features.includes('war-crown')) return [1.78, 4.94];
+  if (look.features.includes('goblin-ears')) return [1.62, 5.14];
+  return [1.62, 4.1];
 }
 
 /** Keep the hem, hat and held weapons in frame. A hidden cape or helmet

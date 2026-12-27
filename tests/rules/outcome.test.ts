@@ -26,6 +26,16 @@ test('a defeat points to unused healing potions only when a hero actually had on
   expect(lost(e)).not.toContain('potion');
 });
 
+test('a fatal blow even at full health explains the damage without recommending a potion', () => {
+  const c = hero('maren'), wolf = foe('wolf'), e = arena([[c, 4, 4], [wolf, 4, 5], [foe('giant-rat'), 6, 4]]);
+  e.round = 1;
+  drive(e.harm(c, [{ type: 'piercing', amount: c.maxHp }], wolf, { strike: true, crit: true }));
+  e.checkOver();
+  expect(lost(e)).toContain(`${c.maxHp} HP at full health`);
+  expect(lost(e)).not.toMatch(/potion|nearest to falling/);
+  expect(lost(e)).toContain('2 enemies');
+});
+
 test('the last fall names the attacker and actual round after shields and resistances', () => {
   const c = hero('maren'), wolf = foe('wolf'), e = arena([[c, 4, 4], [wolf, 4, 5]]);
   c.hp = 3;
@@ -87,6 +97,7 @@ test('the report counts actual HP lost and restored, without overkill or overhea
   expect(stats.healed).toBe(3);
   expect(stats.lost).toBe(c.maxHp + 3);
   expect([...stats.losses]).toEqual([['Burning oil', 3], [wolf.name + ' · Reaction', c.maxHp]]);
+  expect([...stats.attackers]).toEqual([[wolf.name + ' · Reaction', wolf.look]]);
 });
 
 test('the report only credits damage the party dealt to its actual objective', () => {

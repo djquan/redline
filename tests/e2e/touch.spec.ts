@@ -458,13 +458,45 @@ test('a hurt friend’s card is a target for healing, and says what the spell wo
   await expect.poll(() => page.evaluate(() => window.redline.battle!.e.get('maren').hp)).toBeGreaterThan(3);
 });
 
-test('nearby giants clear the initiative log and their own health bars after a fold', async ({ page }) => {
+test('the Sandbox portraits keep ears, wings, horns and tall hats inside the frame', async ({ page }) => {
+  await page.setViewportSize({ width: 344, height: 570 });
+  await enter(page);
+  const cropped = (selector: string) => page.locator(selector).evaluateAll(async nodes => {
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
+    const clipped: string[] = [];
+    for (const img of nodes as HTMLImageElement[]) {
+      await img.decode();
+      const w = canvas.width = img.naturalWidth, h = canvas.height = img.naturalHeight;
+      ctx.drawImage(img, 0, 0);
+      const edge = (x: number, y: number, dx: number, dy: number) =>
+        ctx.getImageData(x, y, dx, dy).data.some((value, i) => i % 4 === 3 && value > 32);
+      if (edge(0, 0, w, 1) || edge(0, 0, 1, h) || edge(w - 1, 0, 1, h) || (img.classList.contains('full') && edge(0, h - 1, w, 1))) {
+        clipped.push(img.alt || img.closest('button')!.dataset.foe!);
+      }
+    }
+    return clipped;
+  });
+  await expect(page.locator('.critter .face:not([src])')).toHaveCount(0);
+  await expect(page.locator('[data-foe=skeletal-giant] .face[src]')).toHaveCount(1);
+  expect.soft(await cropped('.critter .face')).toEqual([]);
+  await page.getByRole('button', { name: 'Party', exact: true }).tap();
+  await expect(page.locator('.member .face.full[src]')).toHaveCount(4);
+  expect.soft(await cropped('.member .face.full')).toEqual([]);
+  await page.locator('[data-hero=ilyrene]').getByRole('button', { name: 'Dismiss' }).tap();
+  await page.getByRole('button', { name: 'Choose a hero' }).tap();
+  await expect(page.locator('[data-pick=ilyrene] .face[src]')).toHaveCount(1);
+  await expect(page.locator('.benched .face:not([src])')).toHaveCount(0);
+  expect(await cropped('.benched .face')).toEqual([]);
+});
+
+async function resumeGiants(page: Page) {
   await page.setViewportSize({ width: 344, height: 570 });
   await open(page, 1, { pace: 1, lessons: false, reduceMotion: true, largeText: true });
   const fight = new Timeline({
     scene: 'metro', time: 'night', seed: 1, challenge: 'easy',
-    party: [{ build: PREMADES.find(p => p.id === 'maren')!, at: { x: 8, y: 6 } }],
-    foes: [{ id: 'skeletal-giant', at: { x: 8, y: 4 } }, { id: 'zombie-brute', at: { x: 5, y: 6 } }],
+    party: [{ build: PREMADES.find(p => p.id === 'maren')!, at: { x: 9, y: 6 } }],
+    foes: [{ id: 'skeletal-giant', at: { x: 9, y: 4 } }, { id: 'zombie-brute', at: { x: 6, y: 6 } }],
   }).save();
   await page.evaluate(fight => {
     const key = 'redline.save.v1';
@@ -473,6 +505,10 @@ test('nearby giants clear the initiative log and their own health bars after a f
   await page.reload();
   await page.getByRole('button', { name: /Back to the fight/ }).tap();
   await page.locator('.end:visible').waitFor();
+}
+
+test('nearby giants clear the initiative log and their own health bars after a fold', async ({ page }) => {
+  await resumeGiants(page);
   for (const [width, height] of [[344, 570], [751, 390], [704, 850], [320, 480], [344, 570]] as const) {
     await page.setViewportSize({ width, height });
     await settled(page);
@@ -498,6 +534,34 @@ test('nearby giants clear the initiative log and their own health bars after a f
       await page.keyboard.press('Escape');
     }
   }
+});
+
+test('the defeat report leaves every rematch choice on screen and retries the same opening', async ({ page }) => {
+  await resumeGiants(page);
+  const opening = () => page.evaluate(() => {
+    const { e, line } = window.redline.battle!;
+    return { seed: line.plan.seed, mark: line.mark, active: e.active!.id, cast: e.creatures.map(c => [c.id, c.pos, c.hp]) };
+  });
+  const before = await opening();
+  await page.locator('.end:visible').tap();
+  const dialog = page.getByRole('dialog', { name: 'The party falls' });
+  await expect(dialog).toContainText('34 damage');
+  for (const [width, height] of [[320, 480], [751, 390], [704, 850], [568, 320], [344, 570]] as const) {
+    await page.setViewportSize({ width, height });
+    expect.soft(await lost(page, 'dialog.modal .panel'), String(width)).toEqual([]);
+    const summary = dialog.locator('summary');
+    await summary.tap();
+    await expect(dialog.locator('.loss')).toContainText('Zombie Brute');
+    await expect(dialog.locator('.loss .face[src]')).toBeInViewport({ ratio: 1 });
+    expect.soft(await lost(page, 'dialog.modal .panel'), String(width)).toEqual([]);
+    expect.soft(await dialog.evaluate(el => el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    await summary.tap();
+  }
+  await expect(dialog).not.toContainText('potion');
+  await expect(dialog).toContainText('21 HP at full health');
+  await dialog.getByRole('button', { name: 'Retry same opening' }).tap();
+  await page.locator('.end:visible').waitFor();
+  expect(await opening()).toEqual(before);
 });
 
 test('a landscape skill description leaves the target clear for a critical Shove onto a live wire', async ({ page }) => {

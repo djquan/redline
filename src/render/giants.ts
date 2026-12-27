@@ -9,7 +9,8 @@ const leather = '#582b2c', red = '#a83237';
 export function warCrown() {
   const { panel, round, oval, finish } = swatch('war-crown');
   const cap = '#304f56', band = '#21313a';
-  oval(cap, 0.589, 0.526, 0.591, 0, 0.515, -0.047);
+  // A shallow dome leaves the eye sockets below the brow band exposed.
+  oval(cap, 0.589, 0.326, 0.591, 0, 0.734, -0.047);
   round(band, 0.596, 0.607, 0.116, 0, 0.587, -0.021);
   for (const y of [0.531, 0.65]) round(brass, 0.615, 0.615, 0.023, 0, y, -0.021);
   round(copper, 0.17, 0.279, 0.09, 0, 1.013, -0.045);

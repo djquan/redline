@@ -104,12 +104,14 @@ dialog.modal::backdrop { background: transparent; }
 .fight-report .loss { display: flex; gap: 8px; align-items: center; justify-content: space-between; position: relative; padding: 4px 0 7px; border-bottom: 3px solid var(--edge); }
 .fight-report .loss::after { content: ""; position: absolute; inset: auto auto -3px 0; height: 3px; width: var(--share); background: #e8766f; }
 .fight-report .loss b { white-space: nowrap; }
+.fight-report .loss span { flex: 1; }
+.scorecard .fight-report .face { margin: 0; }
 .fight-report p { margin: 0; font: inherit; }
 .fight-report .try { color: #ffdca0; }
 .scorecard th + th { padding-left: 10px; } .scorecard table { width: 100%; border-collapse: collapse; margin-top: 8px; font: 400 14px var(--sign); }
 .scorecard th { text-align: left; font-weight: 700; } .scorecard thead th { font-weight: 400; color: var(--muted); }
 .scorecard td, .scorecard thead th:not(:first-child) { text-align: right; } .scorecard td, .scorecard th { padding: 5px 0; border-bottom: 1px solid var(--edge); }
-.scorecard tbody th { display: flex; align-items: center; } .scorecard th small { display: block; font: 400 12.5px/1.25 var(--sign); color: var(--gold); }
+.scorecard tbody th > div { display: flex; align-items: center; } .scorecard th small { display: block; font: 400 12.5px/1.25 var(--sign); color: var(--gold); }
 .scorecard .face { flex: none; width: 30px; height: 30px; border-radius: 3px; display: inline-block; vertical-align: middle; margin-right: 10px; }
 .scorecard thead { overflow-wrap: normal; }
 .scorecard tbody th span { min-width: 0; }
@@ -117,6 +119,13 @@ dialog.modal::backdrop { background: transparent; }
 .modal .panel:has(.recap) { grid-template-rows: minmax(0, 1fr) auto; max-height: 94dvh; gap: 0; }
 .recap { display: grid; gap: 12px; overflow: auto; overscroll-behavior: contain; scroll-padding: 8px; }
 .recap + .row { padding-top: 8px; border-top: 1px solid var(--edge); }
+.recap + .row:has(button + button) {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch;
+}
+.recap + .row button { min-height: 44px; padding-inline: 8px; line-height: 1.15; }
+.recap + .row button:first-child:nth-last-child(odd):not(:only-child) { grid-column: 1 / -1; }
+.scorecard thead th:first-child { font-weight: 700; color: var(--gold); }
+.scorecard tbody td { font-variant-numeric: tabular-nums; }
 dialog.modal:has(.cutaway) {
   background: linear-gradient(transparent 40%, #0a0b0f99);
   grid-template-rows: minmax(0, 1fr) auto;
@@ -139,6 +148,16 @@ dialog.modal:has(.cutaway) {
   .recap { gap: 8px; }
   .scorecard th + th { width: 1%; padding-left: 6px; font-size: 13px; }
   .scorecard .face { margin-right: 5px; }
+}
+/* In landscape, keep the rematch choices beside the scrollable report. */
+@media (min-width: 540px) and (max-height: 540px) {
+  .modal .panel:first-child:has(.recap + .row button + button) {
+    width: min(700px, 94vw); grid-template: minmax(0, 1fr) / minmax(0, 1fr) minmax(170px, 30%); gap: 14px;
+  }
+  .recap + .row:has(button + button) {
+    grid-template-columns: 1fr; align-content: center; margin: 0; padding: 0 0 0 14px;
+    border: 0; border-left: 1px solid var(--edge);
+  }
 }
 .veil { position: absolute; z-index: 7; inset: 0; background: var(--ink); display: grid; align-content: center; justify-items: start; gap: 10px; padding-left: 12vw; border-left: 14px solid var(--red); }
 .veil p { font: 700 16px var(--sign); color: var(--muted); }
