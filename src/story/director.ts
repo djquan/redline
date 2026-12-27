@@ -28,7 +28,7 @@ export type ActingShot = CampShot | SupperShot | 'watch-floor' | 'clean-boots' |
   | 'for-marcus' | 'for-denise' | 'another-denise' | 'missed-dinner'
   | 'cousins' | 'two-notes'
   | 'flash-of-red' | 'there-you-are' | 'the-other-cup' | 'come-here' | 'on-her-palm'
-  | 'cold-pocket' | 'pips-badge' | 'one-way'
+  | 'cold-pocket' | 'pips-badge' | 'one-way' | 'chocolate-coin'
   | 'dial-home' | 'pick-up' | 'yes-love' | 'the-kitchen' | 'nine-seconds' | 'hang-up' | 'yard-line'
   | 'lunch-note' | 'phone-plate' | 'claim-form' | 'matched-claim' | 'dance-card' | 'dance-hob' | 'dance-you'
   | 'nell-envelope' | 'pencil-rubbing' | 'brass-catch'

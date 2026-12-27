@@ -6,7 +6,7 @@ import type { Hotspot } from '../game/explore';
 import type { Chapter, Director } from './director';
 import { recipeFor } from './recipes';
 import { availableRecipes, COOKS, FIRE, setSupper, supper, supperLabel } from './supper';
-import { taxi } from './taxi';
+import { parcelWaiting, taxi } from './taxi';
 import { FIRESIDE, lastNight } from './fireside';
 import { passedOver, ready } from './hearts';
 import { VELL, VOICE, as, chorus, setOut, only, spoken } from './people';
@@ -183,7 +183,7 @@ async function camp(d: Director, w: World, night: 0 | 1 | 2, title: string, late
       ...(pot ? [{ id: 'supper', label: pot, at: FIRE, footprint: [FIRE, ...COOKS], height: 3.1, purpose: 'lead' as const }] : []),
       ...w.mates.map((m) => ({ id: m, label: firstName(m), look: as(m).look, ...place(m), done: talked.has(m) })),
       ...(w.has('vell-spared') && !w.dead('vell') ? [{ id: 'vell', done: talked.has('vell'), label: 'Osric Vell', at: { x: 17, y: 11 }, look: VELL.look, facing: { x: 9, y: 7 } }] : []),
-      ...(w.has(`taxi-${night}`) || talked.has('taxi') ? [] : [{ id: 'taxi', label: 'The horseless carriage', at: { x: 17, y: 6 } }]), { id: 'rest', label: 'Lie down', purpose: 'exit', at: { x: 2, y: 8 } },
+      ...(w.has(`taxi-${night}`) || talked.has('taxi') ? [] : [{ id: 'taxi', label: parcelWaiting(w) ? 'A parcel in the taxi' : 'The horseless carriage', at: { x: 17, y: 6 } }]), { id: 'rest', label: 'Lie down', purpose: 'exit', at: { x: 2, y: 8 } },
     ]);
     if (shared) await d.showObject('shared-log', false);
     if (spot === 'rest') {
@@ -312,7 +312,10 @@ export const SIDING: Record<'first' | 'second' | 'third', Chapter> = {
         const keepsakes = found.slice(i, i + 2);
         const rise = keepsakes.includes('ilyrene') ? 0.65 : 0.46;
         await d.look({ x: MORNING_MARK.x - rise, y: MORNING_MARK.y - rise }, 0.245, { keepsakes, pending: found.slice(i) });
-        await d.say(null, (i === 0 ? 'At dawn the line starts giving things back. ' : '') + keepsakes.map(m => FOUND[m]).join(' '));
+        await d.say(null, (i === 0 ? 'At dawn the line starts giving things back. ' : '') + keepsakes.map(m =>
+          m === 'fizzwick' && w.has('chocolate-coin')
+            ? 'Fizzwick catches a Lucky Token on the first bounce. He bites the rim. “Copper. I checked.”'
+            : FOUND[m]).join(' '));
       }
       if (found.length) await d.look({ x: 9.6, y: 7.25 }, 0.72);
       if (!w.has('hands') && w.ours('ilyrene')) { w.flag('hands'); await d.say(as('ilyrene'), w.full ? 'One seat left. The train will run straight through. There won’t be time to hold the doors.' : 'Before we go. I ran the numbers twice. You can hold the doors open, but you’ll need four other people to put their hands in with yours.'); }

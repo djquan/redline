@@ -1,5 +1,5 @@
 import { RHYME } from '../world/ferry';
-import { RECEIPTS } from './receipts';
+import { CHANGE, RECEIPTS } from './receipts';
 import { TOLL_NOTICE } from './toll';
 import { recipeFor } from './recipes';
 import { type Stamp, type Stamps, STAMPS, isStamp, validStamps } from '../rules/stamps';
@@ -24,6 +24,9 @@ export function storyItems(tale: Tale) {
   const items: { icon: string; name: string; text: string }[] = [];
   for (const id of pool) if (has('returned-' + id)) items.push({
     icon: id, name: 'Receipt · ' + BOONS[id]!.name, text: 'In pencil. “' + RECEIPTS[id] + '”',
+  });
+  if (has('chocolate-coin')) items.push({
+    icon: 'token', name: 'Chocolate coin', text: 'A little tooth mark in the gold foil. On a scrap of school paper, “' + CHANGE + '”',
   });
   const recipe = recipeFor(tale);
   if (recipe) {

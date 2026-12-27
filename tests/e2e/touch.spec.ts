@@ -9498,6 +9498,69 @@ test('return a worn find, read its owner’s note and use the reward at the stam
   await expect(page.locator('.story-items')).toContainText('very small tooth');
 });
 
+test('the taxi brings change for a Lucky Token once, even if you put the game down opening the parcel', async ({ page }) => {
+  await page.setViewportSize({ width: 344, height: 545 });
+  await openStory(page, 'siding', tale(['pip'], w => {
+    w.tale.pack = [{ id: 'token', source: 'Thornwood chest', stamp: 'dawn' }, { id: 'badge', source: 'Battle' }];
+    w.flag('watch-relieved');
+  }));
+  await reach(page, '.marker:has-text("horseless")');
+  await reach(page, '[data-choice=lost]');
+  await reach(page, '[data-choice=token]');
+  await reach(page, '[data-choice=return]');
+  await reach(page, '[data-choice=no]');
+  const first = (await saved(page)).tale;
+  expect(first.flags).toContain('returned-token');
+  expect(first.flags).not.toContain('chocolate-coin');
+  await openStory(page, 'siding-2', first, 11, { largeText: true, reduceMotion: true });
+  await reach(page, '.marker:has-text("parcel")');
+  await expect(page.locator('.dialogue')).toContainText('I CHECKED');
+  await expect.poll(() => readableInsert(page, 'coin-note')).toBe(true);
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.dialogue')).toContainText('I CHECKED');
+  await expect.poll(() => readableInsert(page, 'coin-note')).toBe(true);
+  await reach(page, '[data-choice=lost]');
+  expect(await readableInsert(page, 'coin-note')).toBe(false);
+  await expect(page.locator('[data-choice=badge]')).toBeVisible();
+  await reach(page, '[data-choice=back]');
+  await reach(page, '[data-choice=no]');
+  await page.locator('.open-pack').tap();
+  await page.locator('.pack').getByRole('button', { name: 'Story', exact: true }).tap();
+  await expect(page.locator('.story-items')).toContainText('Chocolate coin');
+  await expect(page.locator('.story-items')).toContainText('I CHECKED');
+  const second = (await saved(page)).tale;
+  expect(second.silver).toBe(first.silver);
+  expect(second.pack).toEqual(first.pack);
+  await openStory(page, 'siding-3', second);
+  await reach(page, '.marker:has-text("horseless")');
+  await expect(page.locator('[data-choice=meter]')).toBeVisible();
+  expect(await readableInsert(page, 'coin-note')).toBe(false);
+});
+
+test('on the last night the change lands in the tray with the receipt', async ({ page }) => {
+  await page.setViewportSize({ width: 751, height: 390 });
+  await openStory(page, 'siding-3', tale(['fizzwick'], w => {
+    w.regard('fizzwick', 4);
+    w.tale.pack = [{ id: 'token', source: 'Battle' }];
+  }), 11, { largeText: true });
+  await reach(page, '.marker:has-text("horseless")');
+  await reach(page, '[data-choice=lost]');
+  await reach(page, '[data-choice=token]');
+  await reach(page, '[data-choice=return]');
+  await expect.poll(() => readableInsert(page, 'cab-receipt')).toBe(true);
+  await page.locator('.dialogue .next').tap();
+  await expect(page.locator('.dialogue')).toContainText('I CHECKED');
+  await expect.poll(() => readableInsert(page, 'coin-note')).toBe(true);
+  await reach(page, '[data-choice=no]');
+  expect((await saved(page)).tale.flags).toContain('chocolate-coin');
+  await reach(page, '.marker:has-text("Lie down")');
+  await reach(page, '[data-choice=sleep]');
+  await reach(page, '[data-choice=no]');
+  await reach(page, '.dialogue:has-text("We hope you do") .next');
+  await expect(page.locator('.dialogue')).toContainText('Copper. I checked.');
+});
+
 test('the cab quotes all the finds on a folded screen and keeps stamped items out of the press', async ({ page }) => {
   await page.setViewportSize({ width: 568, height: 320 });
   await openStory(page, 'siding-2', tale(['pip'], w => {

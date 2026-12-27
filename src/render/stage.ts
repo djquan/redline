@@ -25,7 +25,7 @@ import { readParcel } from './helping';
 import { readTicket } from './one-way';
 import { inspectFind } from './platform-finds';
 import { inspectEvidence } from './window-clues';
-import { returnedFind } from './receipt';
+import { chocolateCoin, returnedFind } from './receipt';
 import { inspectMail } from './nell';
 import { phoneInHand } from './phone';
 import { atGate, type GateBeat } from './farewell';
@@ -724,11 +724,12 @@ export class Stage {
     const bench = shot === 'collar-tag' || shot === 'timetable';
     const evidence = shot === 'lunch-note' || shot === 'phone-plate' || shot === 'claim-form' || shot === 'matched-claim' || shot === 'dance-card';
     const mail = shot === 'nell-envelope' || shot === 'pencil-rubbing' || shot === 'found-tag';
-    if (receipt || parcel || bench || mail || evidence || shot === 'glass' || shot === 'chip' || shot === 'one-way') {
+    if (receipt || shot === 'chocolate-coin' || parcel || bench || mail || evidence || shot === 'glass' || shot === 'chip' || shot === 'one-way') {
       const owner = this.units.get(shot === 'chip' ? 'foe-1' : hero);
       if (!owner) return;
       this.dismissCloseup();
       const { view, page } = receipt ? returnedFind(shot)
+        : shot === 'chocolate-coin' ? chocolateCoin()
         : bench ? inspectFind(shot)
         : mail ? inspectMail(shot)
         : evidence ? inspectEvidence(shot)

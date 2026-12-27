@@ -3,6 +3,7 @@ import { BOONS } from '../rules/boons';
 import type { ReceiptShot } from '../story/director';
 import { closeup, printedFace } from './closeup';
 import { impression } from './ink';
+import { token } from './keepsakes';
 
 /** Print the reward on taxi stock. The owners use whatever space is left. */
 export function returnedFind({ receipt, silver, note, stamp }: ReceiptShot) {
@@ -53,6 +54,49 @@ export function returnedFind({ receipt, silver, note, stamp }: ReceiptShot) {
   const view = closeup(slip, true, (_, lift) => {
     slip.rotation.set(0.68 * (1 - lift), 0, -0.047);
     slip.position.y = -1.85 * (1 - lift);
+  });
+  return { view, page: undefined };
+}
+
+/** The same mould as the token in the boot, sitting in its peeled wrapper. */
+export function chocolateCoin() {
+  const parcel = new THREE.Group();
+  const paper = printedFace('coin-note', new THREE.PlaneGeometry(3.8, 2.55), 1140, 765, g => {
+    g.fillStyle = '#fff7dc'; g.fillRect(0, 0, 1140, 765);
+    g.fillStyle = '#95bdd0';
+    for (let i = 66; i < 765; i += 136) g.fillRect(0, i, 1140, 3);
+    g.fillStyle = '#ed8c83'; g.fillRect(106, 0, 4, 765);
+    g.fillStyle = '#ac793a';
+    g.beginPath();
+    for (let i = 0; i < 44; i++) {
+      const a = i * Math.PI / 22, r = 225 + 23 * (i % 2) + 10 * Math.cos(7 * a);
+      g.lineTo(259 + Math.cos(a) * r, 388 + Math.sin(a) * r);
+    }
+    g.closePath(); g.fill();
+    const gold = g.createLinearGradient(85, 74, 415, 550);
+    ['#fff7a1', '#ffa620', '#fffab3', '#ffbf19', '#e88520', '#fff39d'].forEach((c, i) => gold.addColorStop(i / 5, c));
+    g.fillStyle = gold; g.translate(-4, -13); g.fill();
+    g.resetTransform();
+    // Unsteady capitals on a torn page from an exercise book.
+    g.lineCap = 'round'; g.lineJoin = 'round';
+    g.strokeStyle = '#254c91'; g.lineWidth = 13;
+    g.stroke(new Path2D('M529 114l69 -6 M561 113l3 81 M626 107l-4 85 M680 116l5 83 M622 151l58 -6 M730 100l3 86 M705 101l48 -3 M709 189l49 -2 M831 106C750 80 756 145 796 145S857 211 777 189'));
+    g.stroke(new Path2D('M558 249C508 249 514 335 552 331S607 249 558 249 M619 332l4 -82 59 75 -6 -82 M768 245l-53 4 4 81 55 -4 M719 286l39 -3 M853 241l-2 84 M825 243l55 -4 M833 325l42 3 M958 249C892 225 880 275 929 283S974 343 899 323'));
+    g.strokeStyle = '#b0343d';
+    g.stroke(new Path2D('M570 384C504 356 502 486 575 468 M597 380l3 95 M646 382l-2 90 M598 435l44 -6 M693 389C658 389 659 471 695 470S731 385 693 389 M787 394C732 374 729 476 785 466 M835 385C793 375 792 468 832 468S874 390 835 385 M885 385l4 77 37 -1 M937 465l25 -80 30 75 M950 436l33 1 M990 389l54 -5 M1016 390l1 77 M1108 382l-43 3 4 85 48 -4 M1068 419l36 -3'));
+    g.strokeStyle = '#254c91';
+    g.stroke(new Path2D('M534 528l5 77 M516 526l42 -4 M517 608l49 -5 M654 520C586 506 578 607 648 604 M680 518l-2 84 M726 520l3 86 M680 556l49 1 M798 516l-44 2 5 85 44 -1 M760 560l32 -3 M874 524C813 506 801 609 875 601 M899 523l-1 79 M949 522l-48 43 47 38 M1014 523l-45 1 4 77 45 1 M976 562l32 -4 M1041 520l1 79C1127 605 1110 512 1041 520'));
+    g.strokeStyle = '#b0343d'; g.lineWidth = 9;
+    g.stroke(new Path2D('M935 144C854 52 954 46 954 91C985 30 1050 103 935 144 M553 649Q848 624 1070 652'));
+  });
+  const coin = token(true);
+  coin.scale.setScalar(1.78);
+  coin.position.set(-1.05, 0.025, 0.23);
+  parcel.add(paper, coin);
+  const view = closeup(parcel, true, (_, lift) => {
+    parcel.rotation.set(0.35 * (1 - lift), 0, 0.061);
+    parcel.position.y = -1.83 * (1 - lift);
+    coin.rotation.set(0.14, -0.124, -0.23 - (1 - lift) * 0.65);
   });
   return { view, page: undefined };
 }

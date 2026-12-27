@@ -22,3 +22,5 @@ export const RECEIPTS: Record<string, string> = {
   gloves: 'Left glove has a burn on the cuff. Right glove smells of lemons. Yes, those are mine.',
   exits: 'Someone drew a second way out, right through the wall. We checked this morning. There’s a door.',
 };
+
+export const CHANGE = 'THIS ONE IS CHOCOLATE. I CHECKED.';

@@ -6,7 +6,7 @@ import type { Director } from './director';
 import { lastFare } from './meter';
 import { only } from './people';
 import { type Find, returnValue } from './pack';
-import { RECEIPTS } from './receipts';
+import { CHANGE, RECEIPTS } from './receipts';
 import { TOLL_NOTICE } from './toll';
 import { firstName, type World } from './world';
 
@@ -23,6 +23,16 @@ function label(w: World, item: Find) {
   const mate = w.mates.find(m => m === owner);
   const where = mate ? 'Worn by ' + firstName(mate) : owner ? 'Worn by you' : setOf(item.id)!.name;
   return where + (item.stamp ? ' · ' + STAMPS[item.stamp].name : '');
+}
+
+export const parcelWaiting = (w: World) => w.has('returned-token') && !w.has('chocolate-coin');
+
+async function change(d: Director, w: World, withReceipt = false) {
+  w.flag('chocolate-coin');
+  w.did('The child sent you a chocolate coin in exchange for the Lucky Token.');
+  await d.look(CAB, 0.55, { acting: 'chocolate-coin' });
+  const opening = withReceipt ? 'A coin drops into the tray.' : 'Inside the parcel, a coin.';
+  await d.say(null, `${opening} Same tiny tooth mark as the Lucky Token. This time the gold peels off. On a scrap of school paper, “${CHANGE}”`);
 }
 
 /** Keep the item IDs in the choices even if the player changes outfits while the cab is open. */
@@ -48,6 +58,7 @@ async function handIn(d: Director, w: World, night: number, items: Find[]) {
   const note = RECEIPTS[id]!;
   await d.look(CAB, 0.55, { acting: { receipt: id, silver: value, note, stamp } });
   await d.say(null, `In pencil on the receipt for ${name}, “${note}”`);
+  if (night === 2 && parcelWaiting(w)) await change(d, w, true);
 }
 
 async function press(d: Director, w: World, night: number, items: Find[]) {
@@ -77,6 +88,7 @@ async function press(d: Director, w: World, night: number, items: Find[]) {
 
 export async function taxi(d: Director, w: World, night: 0 | 1 | 2) {
   await d.look(CAB, 0.55);
+  if (parcelWaiting(w)) await change(d, w);
   const you = toCreature(w.grown(w.you)), fits = FOUND[night]!.filter((id) => BOONS[id]!.fits(you) && !(w.tale.finds[w.you.id] ?? []).includes(id) && !w.has('returned-' + id) && !w.tale.pack?.some(f => f.id === id));
   const first = w.once('taxi');
   let offer = !w.has(`fare-${night}`);

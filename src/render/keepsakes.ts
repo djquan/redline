@@ -40,19 +40,22 @@ export function safetyVest() {
   return finish();
 }
 
-export function token() {
-  const { panel, round, finish } = swatch('lucky-token');
-  round('#f29b2d', 0.36, 0.36, 0.115, 0, 0, 0).rotation.x = Math.PI / 2;
+export function token(chocolate = false) {
+  const { panel, round, finish } = swatch(chocolate ? 'chocolate-coin' : 'lucky-token');
+  round(chocolate ? '#bc6944' : '#f29b2d', 0.36, 0.36, 0.115, 0, 0, 0).rotation.x = Math.PI / 2;
   for (const d of [-1, 1]) {
-    round('#844228', 0.305, 0.305, 0.018, 0, 0, d * 0.06).rotation.x = Math.PI / 2;
+    round(chocolate ? '#6f3629' : '#844228', 0.305, 0.305, 0.018, 0, 0, d * 0.06).rotation.x = Math.PI / 2;
     // Both sides have his good profile, right down to the pointed ear.
-    const gold = '#ffdb65';
+    const gold = chocolate ? '#c47751' : '#ffdb65';
     round(gold, 0.155, 0.155, 0.045, 0, 0.033, d * 0.073).rotation.x = Math.PI / 2;
     const ear = round(gold, 0, 0.078, 0.202, -0.148 * d, 0.073, d * 0.081);
     ear.rotation.z = 1.16 * d;
     round('#67341b', 0.032, 0.032, 0.021, 0.086 * d, 0.065, d * 0.103).rotation.x = Math.PI / 2;
     for (const x of [-0.09, -0.04, 0.01]) panel(gold, 0.063, 0.087, 0.038, x * d, 0.168, d * 0.083, 0.4 * d);
     panel(gold, 0.114, 0.077, 0.05, 0.15 * d, 0.016, d * 0.078, -0.41 * d);
+    if (chocolate && d === 1) {
+      for (const x of [0.102, 0.159]) panel('#51261d', 0.046, 0.039, 0.012, x, 0.33 - 0.45 * x * x, 0.059, -0.32);
+    }
     panel(gold, 0.215, 0.097, 0.05, -0.025 * d, -0.148, d * 0.08);
   }
   return finish();
