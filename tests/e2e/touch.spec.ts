@@ -10216,10 +10216,12 @@ test('the gear counter shows every illustration, complete bonuses and a reachabl
   expect(await lost(page, '.stations')).toEqual([]);
   await page.getByRole('button', { name: 'Fewer Acid Flask' }).tap();
   await expect(price).toHaveText(before);
-  for (const [width, height] of [[320, 480], [344, 570], [568, 320], [751, 390], [704, 850], [1360, 820]] as const) {
+  for (const [width, height] of [[320, 480], [344, 570], [568, 320], [751, 390], [704, 850], [780, 320], [800, 360], [844, 390], [915, 412], [933, 610], [1360, 820]] as const) {
     await page.setViewportSize({ width, height });
     await page.locator('[data-pick=main-rapier]').scrollIntoViewIfNeeded();
     await expect(price).toBeInViewport({ ratio: 1 });
+    await expect(page.locator('.side .sheet > .face')).toBeInViewport({ ratio: 0.99 });
+    if (width >= 800) await expect(page.locator('.side .abilities'), `All abilities visible at ${width}px`).toBeInViewport({ ratio: 0.99 });
     expect(await page.locator('.creator').evaluate(root => {
       const side = root.querySelector('.side')!.getBoundingClientRect();
       return [...root.querySelectorAll('.vitals dt, .vitals dd, .card, .card b, .stop-body, .purse')].filter(el =>

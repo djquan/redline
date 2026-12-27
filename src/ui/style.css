@@ -743,6 +743,15 @@ button.waiting { border-color: transparent; } .waiting small { display: block; m
 @media (max-width: 660px) { .members { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 560px) { .big-abilities { grid-template-columns: repeat(3, 1fr); } }
 
+/* Leave the name and combat stats in view below the portrait on short landscape screens. */
+@media (min-width: 761px) and (max-height: 660px) {
+  .creator .stations { padding-block: 8px; }
+  .creator .stations::before { top: 18px; }
+  .creator .foot { padding-block: 6px calc(6px + var(--sab)); }
+  .creator .sheet { gap: 6px; }
+  .creator .sheet > .face { height: clamp(68px, 100dvh - 292px, 300px); }
+}
+
 /* The creator keeps a small likeness pinned on top when there is no room for the sheet beside it */
 @media (max-width: 760px) {
   .creator { grid-template: auto auto 1fr auto / 1fr; }
