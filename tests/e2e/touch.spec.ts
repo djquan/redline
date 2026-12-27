@@ -7154,6 +7154,100 @@ test('Sela teaches the Dean how to get her home before she calls the radio show'
   await expect(page.locator('.dialogue')).toContainText('gets the vowels right');
 });
 
+for (const answer of ['aloud', 'leave']) test(`Ilyrene brings her notebook to Vell on the second night · ${answer}`, async ({ page }) => {
+  await page.setViewportSize({ width: 344, height: 570 });
+  await openStory(page, 'siding-2', tale(['maren', 'ilyrene', 'pip'], w => w.flag('vell-spared')), 7, { reduceMotion: true });
+  await reach(page, '.marker:has-text("Osric Vell")');
+  const panel = page.locator('.dialogue');
+  await reach(page, '.dialogue:has-text("You were already using it") .next');
+  const inView = (signed: boolean, visitor = 'vell') => page.evaluate(({ signed, visitor }) => {
+    const { stage } = window.redline;
+    const book = stage.world.getObjectByName('ilyrene-notebook');
+    if (!book || Boolean(book.getObjectByName('vell-signature')?.visible) !== signed) return false;
+    const pen = stage.world.getObjectByName('vell-pen');
+    if (Boolean(pen) !== (signed && visitor === 'vell')) return false;
+    if (pen) {
+      const hand = stage.units.get('vell')!.actor.root.getObjectByName('handr')!;
+      const grip = pen.localToWorld(pen.position.clone().set(0, 0.3, 0));
+      if (grip.distanceTo(hand.getWorldPosition(grip.clone())) > 0.045) return false;
+    }
+    const heads = ['ilyrene', visitor].map(id => stage.units.get(id)?.actor.root.getObjectByName('head'));
+    const label = document.querySelector('.speaker-name')?.getBoundingClientRect();
+    return [book, ...heads].every(item => {
+      if (!item?.visible) return false;
+      const p = stage.project(item.getWorldPosition(item.position.clone()));
+      return document.elementFromPoint(p.x, p.y)?.tagName === 'CANVAS'
+        && (!label || p.x < label.left || p.x > label.right || p.y < label.top || p.y > label.bottom);
+    });
+  }, { signed, visitor });
+  await expect.poll(() => inView(false)).toBe(true);
+  await expect.poll(() => panel.evaluate(el => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
+  await panel.locator('[data-choice=' + answer + ']').tap();
+  if (answer === 'aloud') await reach(page, '.dialogue:has-text("Write that down") .next');
+  const last = answer === 'aloud' ? 'He signs the page' : 'eleven years';
+  await expect(panel).toContainText(last);
+  await expect.poll(() => inView(answer === 'aloud')).toBe(true);
+  await page.setViewportSize({ width: 751, height: 390 });
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(panel).toContainText(last);
+  await expect.poll(() => inView(answer === 'aloud')).toBe(true);
+  await reach(page, '.marker:has-text("Ilyrene")');
+  await expect(panel).toContainText(answer === 'aloud' ? 'signed an apology' : 'directions for opening');
+  await expect.poll(() => inView(answer === 'aloud', 'you')).toBe(true);
+  expect((await saved(page)).tale.flags.includes('vell-credit')).toBe(answer === 'aloud');
+});
+
+test('a short phone shows how many replies are available and jumps to them without choosing', async ({ page }) => {
+  await page.setViewportSize({ width: 344, height: 570 });
+  await openStory(page, 'siding-2', tale(['ilyrene'], w => {
+    w.flag('cause'); w.regard('ilyrene', 4); w.heart('ilyrene', 'spark');
+  }), 7, { reduceMotion: true });
+  await reach(page, '.marker:has-text("Ilyrene")');
+  await reach(page, '.dialogue:has-text("Shady Grove. Rockville. Twinbrook.") .next');
+  const panel = page.locator('.dialogue'), last = panel.locator('[data-choice=near]');
+  const jump = panel.getByRole('button', { name: 'Show 4 replies' });
+  await expect(panel.locator('[data-choice]')).toHaveCount(4);
+  await expect(last).not.toBeInViewport();
+  await expect(jump).toBeVisible();
+  await expect(panel.locator('h2')).toHaveText('Ilyrene Vash');
+  await jump.tap();
+  await expect(last).toBeInViewport({ ratio: 1 });
+  await expect(panel.locator('[data-choice=now]')).toBeFocused();
+  await page.setViewportSize({ width: 751, height: 390 });
+  await expect(jump).toBeHidden();
+  await expect(last).toBeInViewport({ ratio: 1 });
+  await page.setViewportSize({ width: 344, height: 570 });
+  await expect(jump).toBeVisible();
+  await jump.tap();
+  await last.tap();
+  await expect(panel).toContainText('She looks at your hand');
+  await expect(jump).toHaveCount(0);
+  const held = () => page.evaluate(() => {
+    const { stage } = window.redline;
+    const scholar = stage.units.get('ilyrene')!.actor.root, player = stage.units.get('you')!.actor.root;
+    const a = scholar.getObjectByName('handl')!, b = player.getObjectByName('handr')!;
+    const hat = stage.world.getObjectByName('scholar_Hat')!;
+    const at = stage.project(hat.localToWorld(hat.position.clone().set(0, 1.1, 0)));
+    return {
+      close: a.getWorldPosition(a.position.clone()).distanceTo(b.getWorldPosition(b.position.clone())) < 0.18,
+      worn: !!scholar.getObjectByName('scholar_Hat'),
+      clear: document.elementFromPoint(at.x, at.y)?.tagName === 'CANVAS',
+    };
+  });
+  await expect.poll(held).toEqual({ close: true, worn: true, clear: true });
+  await panel.locator('.next').tap();
+  await expect(panel).toContainText('she takes the hat off');
+  await expect.poll(held).toEqual({ close: true, worn: false, clear: true });
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(panel).toContainText('she takes the hat off');
+  await expect.poll(held).toEqual({ close: true, worn: false, clear: true });
+  await panel.locator('.next').tap();
+  await expect(page.locator('.marker:has-text("Lie down")')).toBeVisible();
+  expect((await held()).worn).toBe(true);
+});
+
 test('Vell signs his apology before Ilyrene sends it to her student', async ({ page }) => {
   await page.setViewportSize({ width: 412, height: 700 });
   await openStory(page, 'siding-2', tale(['ilyrene'], w => w.flag('vell-spared')));

@@ -7,6 +7,7 @@ import { cyl, mat } from './solids';
 import { e, frame, turn, type Performance, type Performer } from './performance';
 import { teaWithBrannoch, teaOnTheLog } from './tea';
 import { goodbye, stillUp, underGate } from './bridge-acting';
+import { credit, fiveFingers } from './notebook';
 import { atTheFire, shieldWork } from './camp-acting';
 import { kettleShot } from './kettle-acting';
 import { thornwoodShot } from './thornwood-acting';
@@ -196,6 +197,10 @@ function first(at: THREE.Vector3, tomas: Actor, page: THREE.Mesh): Performance {
 export function performanceFor(shot: ActingShot, at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, hero: string, set: THREE.Object3D): Performance | undefined {
   const player = cast.get(hero), elf = cast.get('ilyrene')?.actor, dean = cast.get('foe-0')?.actor;
   switch (shot) {
+    case 'five-fingers': case 'hat-off':
+      return player && elf && fiveFingers(shot === 'hat-off', at, cast, player.actor, elf, set);
+    case 'names-at-the-wall': case 'notebook': case 'in-ink': case 'signature': case 'apology': case 'thesis':
+      return player && credit(shot, at, cast, player.actor, set);
     case 'still-up': {
       const captain = cast.get('extra-0')?.actor;
       return captain && stillUp(at, cast, captain);

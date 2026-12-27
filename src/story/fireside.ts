@@ -306,7 +306,7 @@ export const FIRESIDE: Record<Mate, [Talk, Talk, Talk]> = {
       if (c.id === 'flirt') { spark(w, 'ilyrene'); await d.say(who, 'All night? I’d need to see your methodology.', 'That was a joke. I make about one a year. You were there for it.'); }
     },
     async (d, w) => {
-      const who = as('ilyrene');
+      const who = { ...as('ilyrene'), acting: w.has('vell-credit') ? 'apology' as const : 'thesis' as const };
       await d.say(who, w.has('vell-credit') ? 'Osric signed his name to my work. Now he’s signed an apology. I owe somebody one of those.' : 'Those stations Osric called out under Thornwood. He got the names from my thesis. The last page has directions for opening a door.',
         '“Shady Grove. Rockville. Twinbrook.” Eleven years ago I read those names aloud in a lecture hall. The blackboard opened three inches. A woman in a wet coat asked me if this was her stop.');
       const c = await d.choose(who, 'I shut it. I said it was a trick of the light. I’ve told that story as the day I was proved right.', [
@@ -316,7 +316,14 @@ export const FIRESIDE: Record<Mate, [Talk, Talk, Talk]> = {
       if (c.id === 'now') { w.regard('ilyrene', 2); await d.say(who, 'I’m still frightened. But I’d like to hold it open this time, and answer her question.'); }
       if (c.id === 'blame') { w.regard('ilyrene', -1); await d.say(who, 'Yes. That’s the conclusion. I was hoping you’d find a mistake.'); }
       if (c.id === 'finish') { w.flag('ily-sum'); w.regard('ilyrene', 2); await d.say(who, 'I’ve been over it every night. It’s monstrous, and it checks. I’d rather be monstrous and tell the truth than do what I did last time.'); }
-      if (c.id === 'near') { await d.say(null, 'She looks at your hand and hers for so long that you begin to worry.'); if (await together(d, w, 'ilyrene')) await d.say(null, 'It turns out she takes the hat off. It turns out she’s funny in the dark. Toward morning she tells you, very seriously, that she’d like to repeat the experiment, because one result isn’t proof of anything.'); }
+      if (c.id === 'near') {
+        await d.look({ x: 16, y: 5 }, 0.6, { acting: 'five-fingers' });
+        await d.say(null, 'She looks at your hand and hers for so long that you begin to worry.');
+        if (await together(d, w, 'ilyrene')) {
+          await d.look({ x: 16, y: 5 }, 0.6, { acting: 'hat-off' });
+          await d.say(null, 'It turns out she takes the hat off. It turns out she’s funny in the dark. Toward morning she tells you, very seriously, that she’d like to repeat the experiment, because one result isn’t proof of anything.');
+        }
+      }
     },
     async (d, w) => {
       const who = as('ilyrene');

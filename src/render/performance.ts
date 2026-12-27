@@ -21,3 +21,26 @@ export function turn(actor: Actor, bone: string, from: THREE.Euler, to: THREE.Eu
 }
 
 export interface Performer { actor: Actor; ring: THREE.Mesh }
+
+/** Only the actors in the shot are visible. Restore their gear and rings on exit. */
+export function closeUp(cast: ReadonlyMap<string, Performer>, actors: Actor[], performance: Performance, armed?: Actor): Performance {
+  const hidden: THREE.Object3D[] = [];
+  const hide = (o: THREE.Object3D) => {
+    if (o.visible) { o.visible = false; hidden.push(o); }
+  };
+  for (const { actor, ring } of cast.values()) {
+    hide(ring);
+    if (!actors.includes(actor)) {
+      hide(actor.root);
+      continue;
+    }
+    if (actor === armed) continue;
+    for (const hand of ['main', 'off'] as const) {
+      for (const item of actor.grip(hand)?.children ?? []) if (item.userData.gear) hide(item);
+    }
+  }
+  return { ...performance, dispose() {
+    performance.dispose();
+    for (const item of hidden) item.visible = true;
+  } };
+}

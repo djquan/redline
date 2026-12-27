@@ -44,6 +44,13 @@ function notice(entry: Notice) {
 /** The conversation panel. The preview and roll both use the party member chosen by bestAt. */
 export class Dialogue {
   readonly root = h('section', { class: 'dialogue', hidden: true, 'aria-live': 'polite' });
+  private readonly fitReplies = new ResizeObserver(() => {
+    const jump = this.root.querySelector<HTMLButtonElement>('.show-replies');
+    if (!jump) return;
+    // On rotation the button itself can be the last thing keeping the panel too tall.
+    jump.hidden = true;
+    if (this.root.scrollHeight > this.root.clientHeight + 1) jump.hidden = false;
+  });
   constructor(private readonly rng: Rng) {}
 
   /** Only the line currently on screen belongs in the journal. */
@@ -57,7 +64,7 @@ export class Dialogue {
     return current ? [current.speaker, current.line].filter(Boolean).join(': ') : '';
   }
   earlier?: Exchange;
-  close() { this.root.hidden = true; this.earlier = undefined; }
+  close() { this.fitReplies.disconnect(); this.root.hidden = true; this.earlier = undefined; }
 
   private show(who: Prompt | null, line: string, controls: HTMLElement[], note?: string, news: Notice[] = []) {
     const meter = who?.meter;
@@ -71,9 +78,27 @@ export class Dialogue {
       ? h('ul', { class: 'news winnings' }, news.filter(n => typeof n !== 'string').map(notice),
           messages.length > 0 && h('li', { class: 'other-news' }, messages.map(message => h('span', {}, message))))
       : news.length > 0 && h('ul', { class: 'news' }, news.map(notice));
+    this.fitReplies.disconnect();
+    const list = h('div', { class: 'choices' }, controls);
+    const replies = controls.filter(el => el.hasAttribute('data-choice'));
+    const name = who && h('h2', {}, who.name);
+    let heading = dial ?? name;
+    if (!meter && replies.length > 1) {
+      const count = replies.length + ' replies';
+      const jump = h('button', {
+        class: 'show-replies', hidden: true, 'aria-label': 'Show ' + count,
+        onclick: () => {
+          this.root.scrollTop += list.getBoundingClientRect().top - this.root.getBoundingClientRect().top - 8;
+          replies[0]!.focus({ preventScroll: true });
+        },
+      }, count, h('span', { 'aria-hidden': 'true' }, ' ↓'));
+      heading = h('div', { class: 'reply-heading' }, name, jump);
+      this.fitReplies.observe(this.root);
+      this.fitReplies.observe(list);
+    }
     this.root.replaceChildren(...(who?.look ? [face(who.look, {}, 'bust', who.name)] : []),
-      h('div', { class: 'words' }, dial ?? (who && h('h2', {}, who.name)), note && h('p', { class: 'roll' }, note),
-        !loot && updates, h('p', {}, line), loot && updates, h('div', { class: 'choices' }, controls)));
+      h('div', { class: 'words' }, heading, note && h('p', { class: 'roll' }, note),
+        !loot && updates, h('p', {}, line), loot && updates, list));
     this.root.scrollTop = 0;
     this.root.hidden = false; this.root.onclick = null;
     controls[0]?.focus({ preventScroll: true });

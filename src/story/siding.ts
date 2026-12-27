@@ -202,25 +202,30 @@ async function camp(d: Director, w: World, night: 0 | 1 | 2, title: string, late
 }
 
 async function vell(d: Director, w: World, night: number) {
-  if (night === 0) { await d.say({ ...VELL, name: 'Osric Vell' }, 'Do you know what the hardest part was? It wasn’t the nineteen. It was that I started seeing everyone as a number between one and nineteen. The baker. Children. I’d catch myself.', w.has('cause') ? 'Look out for that. When it stops bothering you, stop.' : 'I’m glad you made me put it down. I’m not certain that I should be.'); return; }
-  if (night === 1) { await d.say({ ...VELL, name: 'Osric Vell' }, 'So you’re one of theirs. I was reading names at a wall for nine years, and one of them had walked past me up the stairs.', 'I’d like to ask you what it’s like. But I’m seventy-one, and I can wait.');
+  const osric = { ...VELL, name: 'Osric Vell', acting: 'names-at-the-wall' as const };
+  if (night === 0) { await d.say(osric, 'Do you know what the hardest part was? It wasn’t the nineteen. It was that I started seeing everyone as a number between one and nineteen. The baker. Children. I’d catch myself.', w.has('cause') ? 'Look out for that. When it stops bothering you, stop.' : 'I’m glad you made me put it down. I’m not certain that I should be.'); return; }
+  if (night === 1) { await d.say(osric, 'So you’re one of theirs. I was reading names at a wall for nine years, and one of them had walked past me up the stairs.', 'I’d like to ask you what it’s like. But I’m seventy-one, and I can wait.');
     if (!w.ours('ilyrene')) return;
+    const dean = { ...osric, acting: 'notebook' as const };
+    const scholar = { ...as('ilyrene'), acting: 'notebook' as const };
+    await d.look({ x: 17, y: 11 }, 0.6, { acting: 'notebook' });
     await d.say(null, 'Ilyrene has come up on the other side of him. She’s holding her notebook shut with both hands.');
-    await d.say({ ...VELL, name: 'Osric Vell' }, 'I signed the letter, Ilyrene. The one that said “premature.” I’d read your thesis twice by then.');
-    await d.say(as('ilyrene'), 'You were already using it.');
-    const c = await d.choose({ ...VELL, name: 'Osric Vell' }, 'Yes.', [{ id: 'aloud', text: 'Say it properly, then. Whose work was it?' }, { id: 'leave', text: 'Leave it, both of you. Not tonight.' }]);
+    await d.say(dean, 'I signed the letter, Ilyrene. The one that said “premature.” I’d read your thesis twice by then.');
+    await d.say(scholar, 'You were already using it.');
+    const c = await d.choose(dean, 'Yes.', [{ id: 'aloud', text: 'Say it properly, then. Whose work was it?' }, { id: 'leave', text: 'Leave it, both of you. Not tonight.' }]);
     if (c.id === 'aloud') {
       w.flag('vell-credit'); w.regard('ilyrene', 2);
-      await d.say({ ...VELL, name: 'Osric Vell' }, 'Ilyrene Vash discovered the crossing. I struck her name off the paper and put mine on it.');
-      await d.say(as('ilyrene'), 'Write that down, please. In ink. I have a student who ought to see it.');
+      await d.say(dean, 'Ilyrene Vash discovered the crossing. I struck her name off the paper and put mine on it.');
+      await d.say({ ...scholar, acting: 'in-ink' }, 'Write that down, please. In ink. I have a student who ought to see it.');
+      await d.look({ x: 17, y: 11 }, 0.6, { acting: 'signature' });
       await d.say(null, 'He signs the page. Ilyrene waits for the ink to dry before she closes the book. Neither of them moves away.');
     }
-    else { w.regard('ilyrene', -1); await d.say(as('ilyrene'), 'No. Quite. It’s only been eleven years.'); }
+    else { w.regard('ilyrene', -1); await d.say(scholar, 'No. Quite. It’s only been eleven years.'); }
     return;
   }
-  await d.say({ ...VELL, name: 'Osric Vell' }, 'I’ve had an idea, and I don’t care for it. A train needs somebody to drive it. The one who does it now was never asked.');
-  const c = await d.choose({ ...VELL, name: 'Osric Vell' }, 'If he were relieved, the line could let them off a few at a time. It would take a good while. It would take somebody with nowhere better to be.', [{ id: 'yes', text: 'Would you do it?' }, { id: 'no', text: 'You’ve done enough with trains.' }]);
-  if (c.id === 'yes') { w.flag('vell-relief'); await d.say({ ...VELL, name: 'Osric Vell' }, 'I’d like to hear the names again. All of them, this time, and have them answer.'); } else await d.say({ ...VELL, name: 'Osric Vell' }, 'Yes. That’s fair.');
+  await d.say(osric, 'I’ve had an idea, and I don’t care for it. A train needs somebody to drive it. The one who does it now was never asked.');
+  const c = await d.choose(osric, 'If he were relieved, the line could let them off a few at a time. It would take a good while. It would take somebody with nowhere better to be.', [{ id: 'yes', text: 'Would you do it?' }, { id: 'no', text: 'You’ve done enough with trains.' }]);
+  if (c.id === 'yes') { w.flag('vell-relief'); await d.say(osric, 'I’d like to hear the names again. All of them, this time, and have them answer.'); } else await d.say(osric, 'Yes. That’s fair.');
 }
 
 async function away(d: Director, w: World, lastNight: boolean) {

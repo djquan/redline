@@ -1,35 +1,11 @@
 import * as THREE from 'three';
 import type { Actor } from './actor';
 import { release } from './assets';
-import { e, frame, turn, type Performance, type Performer } from './performance';
+import { closeUp, e, frame, turn, type Performance, type Performer } from './performance';
 import { swatch } from './wardrobe';
 
 type Cast = ReadonlyMap<string, Performer>;
 const { smoothstep } = THREE.MathUtils;
-
-/** The fight can finish anywhere on the bridge. Clear the close-up, then
- * give everyone back their exact equipment, position and selection rings. */
-function closeUp(cast: Cast, actors: Actor[], performance: Performance): Performance {
-  const hidden: THREE.Object3D[] = [];
-  const hide = (o: THREE.Object3D) => {
-    if (o.visible) { o.visible = false; hidden.push(o); }
-  };
-  for (const { actor, ring } of cast.values()) {
-    hide(ring);
-    if (!actors.includes(actor)) {
-      hide(actor.root);
-      continue;
-    }
-    if (actor === cast.get('extra-0')?.actor) continue;
-    for (const hand of ['main', 'off'] as const) {
-      for (const item of actor.grip(hand)?.children ?? []) if (item.userData.gear) hide(item);
-    }
-  }
-  return { ...performance, dispose() {
-    performance.dispose();
-    for (const item of hidden) item.visible = true;
-  } };
-}
 
 function weddingSprig() {
   const { panel, finish } = swatch('wedding-sprig');
@@ -124,7 +100,7 @@ function holdScarf(wife: Actor, child: Actor, set: THREE.Object3D) {
 export function stillUp(at: THREE.Vector3, cast: Cast, captain: Actor) {
   at.copy(captain.root.position);
   at.y = 1.09;
-  return closeUp(cast, [captain], { framing: frame(4.42, 3.76), tick() {}, dispose() {} });
+  return closeUp(cast, [captain], { framing: frame(4.42, 3.76), tick() {}, dispose() {} }, captain);
 }
 
 type Goodbye = 'find-wren' | 'hess' | 'bran' | 'take-stock' | 'last-touch' | 'shout' | 'the-order' | 'shout-lass' | 'drop-it';

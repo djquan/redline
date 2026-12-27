@@ -329,6 +329,11 @@ button.waiting { border-color: transparent; } .waiting small { display: block; m
 .words { flex: 1; display: grid; gap: 10px; align-content: start; }
 .narration .words > p:not(.roll) { font-style: italic; }
 .roll { font: 700 14px var(--sign); color: var(--gold); }
+.reply-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.reply-heading:has(> :only-child[hidden]) { display: none; }
+.reply-heading h2 { overflow-wrap: anywhere; }
+.show-replies { margin-left: auto; padding: 6px 8px; min-height: 44px; white-space: nowrap; color: var(--gold); }
+.large-text .show-replies { font-size: 16px; }
 .choices { display: grid; gap: 7px; margin-top: 6px; }
 .choices button { text-align: left; font: 400 18px/1.3 var(--tale); padding: 10px 14px; display: grid; gap: 3px; }
 .choices em { font: 700 13px var(--sign); color: var(--gold); }
@@ -349,8 +354,8 @@ button.waiting { border-color: transparent; } .waiting small { display: block; m
   }
   .dialogue:not(.fare-game) > .face { width: 46px; height: 46px; align-self: center; }
   .dialogue:not(.fare-game) > .face + .words { display: contents; }
-  .dialogue:not(.fare-game) > .face + .words > h2 { align-self: center; font-size: 21px; }
-  .dialogue:not(.fare-game) > .face + .words > :not(h2) { grid-column: 1 / -1; }
+  .dialogue:not(.fare-game) > .face + .words h2 { align-self: center; font-size: 21px; }
+  .dialogue:not(.fare-game) > .face + .words > :not(h2, .reply-heading) { grid-column: 1 / -1; }
   .dialogue:not(.fare-game) .choices { margin-top: 0; gap: 6px; grid-template-columns: minmax(0, 1fr); }
   .dialogue:not(.fare-game) .choices button { padding: 8px 10px; min-height: 44px; }
 }
