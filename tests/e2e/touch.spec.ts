@@ -7772,6 +7772,92 @@ test('Ray remembers the reason you left, even if you changed your mind later', a
   await reach(page, '.dialogue:has-text("never given her less than a seven") .next');
 });
 
+test('all five departures clear the story controls while choosing on a short or folded screen', async ({ page }) => {
+  test.setTimeout(70_000);
+  await page.setViewportSize({ width: 344, height: 545 });
+  await openStory(page, 'local', tale(['maren', 'brannoch', 'pip', 'grukka', 'ilyrene', 'fizzwick'], w => {
+    w.flag('returned-punch');
+    w.flag('riders-saved');
+  }), 7, { largeText: true, reduceMotion: true });
+  await page.locator('.dialogue .next').tap();
+  await page.locator('.dialogue .next').tap();
+  const ready = () => page.evaluate(() => {
+    const stage = window.redline.stage, board = stage.world.getObjectByName('departures')!;
+    const sign = board.getObjectByName('destination-list') as Mesh;
+    const corners = sign.geometry.getAttribute('position');
+    return board.userData.lines.length === 6 && [0, 1, 2, 3].every(i => {
+      const p = stage.project(sign.localToWorld(sign.position.clone().fromBufferAttribute(corners, i)));
+      return document.elementFromPoint(p.x, p.y) === stage.renderer.domElement;
+    });
+  });
+  await page.locator('[data-choice=request]').waitFor();
+  for (const [width, height] of [[344, 545], [751, 390], [820, 780], [1280, 760]] as const) {
+    await page.setViewportSize({ width, height });
+    await expect.poll(ready).toBe(true);
+  }
+  await page.locator('[data-choice=request]').tap();
+  await page.locator('[data-choice=back]').waitFor();
+  await page.setViewportSize({ width: 320, height: 480 });
+  await expect.poll(ready).toBe(true);
+});
+
+for (const [source, width, height] of [['punch', 344, 545], ['receipt', 751, 390]] as const) {
+  test(`request one extra local stop with the ${source} and keep the ticket at ${width}`, async ({ page }) => {
+    test.setTimeout(100_000);
+    await page.setViewportSize({ width, height });
+    await openStory(page, 'local', tale(['maren', 'grukka', 'ilyrene'], w => {
+      if (source === 'punch') {
+        w.tale.pack = [{ id: 'punch', source: 'Crypt chest', stamp: 'porter' }];
+        w.tale.equipped = { punch: 'maren' };
+      } else w.flag('returned-punch');
+    }), 7, { largeText: true, reduceMotion: source === 'receipt' });
+    const tap = (id: string) => reach(page, '[data-choice=' + id + ']');
+    const talk = page.locator('.dialogue');
+    const offer = page.locator('[data-choice=request]');
+    await tap('request');
+    await expect(talk).toContainText('extra stop');
+    await tap('back');
+    await expect(talk).toContainText('Two stops left');
+    await expect(offer).toContainText(source === 'punch' ? 'Ticket Punch' : 'receipt');
+    if (source === 'receipt') {
+      await tap('bridge');
+      await tap('stand');
+    }
+    await tap('request');
+    await tap('lecture');
+    await expect(talk).toContainText('Lecture Hall B');
+    await expect.poll(() => readableInsert(page, 'moon-ticket')).toBe(true);
+    const before = await saved(page);
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+    await expect.poll(() => readableInsert(page, 'moon-ticket')).toBe(true);
+    expect((await saved(page)).trail.entries).toEqual(before.trail.entries);
+    await page.locator('.open-pack').tap();
+    const ticket = page.locator('.story-items [data-icon=moon]');
+    await expect(ticket).toContainText('Lecture Hall B');
+    if (source === 'punch') await expect(page.locator('[data-find=punch]')).toContainText('Equipped · Maren Holt');
+    else await expect(page.locator('.story-items')).toContainText('Receipt · Ticket Punch');
+    await page.locator('.pack [data-back]').tap();
+    await tap('linnet');
+    await reach(page, '.dialogue:has-text("One name has gone") .next');
+    await expect(offer).toHaveCount(0);
+    await expect(page.locator('[data-choice=lecture]')).toHaveCount(0);
+    await expect(talk).toContainText(source === 'punch' ? 'Two stops left' : 'Last stop');
+    if (source === 'punch') {
+      await tap('bridge');
+      await tap('stand');
+    }
+    await tap('creek');
+    await tap('leave');
+    await reach(page, 'button:has-text("Go with 3")');
+    await reach(page, '.dialogue:has-text("running express") .next');
+    await expect.poll(async () => (await saved(page)).chapter).toBe('street');
+    const after = (await saved(page)).tale;
+    expect(after.flags).toEqual(expect.arrayContaining(['request-lecture', 'linnet', 'maren-saw']));
+    expect(after.deeds.filter(d => d.includes('request stop'))).toHaveLength(1);
+  });
+}
+
 for (const route of ['linnet', 'answer', 'hold'] as const) {
   test(`the passenger appears when the blackboard opens in Lecture Hall B · ${route}`, async ({ page }) => {
     test.setTimeout(130_000);

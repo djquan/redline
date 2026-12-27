@@ -37,6 +37,7 @@ export function departureBoard(destination: string, stops: string[]) {
   }
   box(frame, width, 0.06, 0.1, 0, height / 2 - 0.13, 0.08, glow('#c41c44', 1.3));
   const face = new THREE.Mesh(new THREE.PlaneGeometry(width, height), text);
+  face.name = 'destination-list';
   face.position.z = 0.09;
   frame.add(face);
   frame.position.set(0.65, 3.55, 0.65);

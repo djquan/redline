@@ -3,6 +3,7 @@ import type { Cast } from '../rules/monster';
 import type { Bystander, Chapter, Director, Speaker } from './director';
 import { campers } from './siding';
 import { knowsOrchard } from './orchard';
+import { LOCAL_STOPS, requestSource, type LocalStop } from './request-stop';
 import { nightMail } from './yard';
 import { plea } from './fireside';
 import { ABERNATHY, HESSA, TRAVELLER, VANE, WORKER, VELL, VOICE, WET_HAT, as, chorus, setOut, crowd, only } from './people';
@@ -27,7 +28,7 @@ const stand = (who: Required<Speaker>, x: number, y: number, facing: Bystander['
 /** What happened at a local stop has already happened, so nobody who dies there takes a seat. */
 async function skirmish(d: Director, w: World, foes: Cast[], goal: Goal) { w.afterFight(await d.fight(foes, goal)); }
 
-interface Stop { id: string; name: string; whose: Mate[]; play(d: Director, w: World): Promise<void>; /** What it costs to let it go by. */ missed(d: Director, w: World): Promise<void> }
+interface Stop { id: LocalStop; whose: Mate[]; play(d: Director, w: World): Promise<void>; /** What it costs to let it go by. */ missed(d: Director, w: World): Promise<void> }
 
 async function shutGate(d: Director, scarf = false) {
   await d.look({ x: 2.95, y: 5.8 }, 0.73);
@@ -36,7 +37,7 @@ async function shutGate(d: Director, scarf = false) {
 }
 
 const BRIDGE: Stop = {
-  id: 'bridge', name: 'Tollgate Bridge', whose: ['maren', 'brannoch'],
+  id: 'bridge', whose: ['maren', 'brannoch'],
   async play(d, w) {
     const maren = w.along('maren'), bran = w.along('brannoch'), knew = w.has('bridge-told');
     await d.scene('bridge', 'night');
@@ -164,7 +165,7 @@ async function goodbye(d: Director, w: World, maren: boolean, bran: boolean, kne
 }
 
 const CORONATION: Stop = {
-  id: 'hall', name: 'Coronation', whose: ['pip', 'fizzwick'],
+  id: 'hall', whose: ['pip', 'fizzwick'],
   async play(d, w) {
     const pip = w.along('pip'), fizz = w.along('fizzwick');
     await d.scene('hall', 'night');
@@ -283,7 +284,7 @@ async function followTracks(d: Director, w: World) {
 }
 
 const CREEK: Stop = {
-  id: 'creek', name: 'Two Rivers', whose: ['grukka'],
+  id: 'creek', whose: ['grukka'],
   async play(d, w) {
     const who = as('grukka');
     await d.scene('creek', 'dusk');
@@ -356,7 +357,7 @@ const CREEK: Stop = {
 };
 
 const LECTURE: Stop = {
-  id: 'lecture', name: 'Lecture Hall B', whose: ['ilyrene'],
+  id: 'lecture', whose: ['ilyrene'],
   async play(d, w) {
     const who = as('ilyrene');
     await d.scene('lecture', 'night');
@@ -424,7 +425,7 @@ const LECTURE: Stop = {
   },
 };
 
-const MAIL: Stop = { id: 'yard', name: 'Eckington Yard', whose: [], play: nightMail, async missed() {} };
+const MAIL: Stop = { id: 'yard', whose: [], play: nightMail, async missed() {} };
 const STOPS = [BRIDGE, CORONATION, CREEK, LECTURE];
 /** How many times the doors open before Georgetown. */
 const TIMES = 2;
@@ -451,25 +452,49 @@ export const LOCAL: Chapter = {
     await d.crowd(campers(w));
     if (!left.length || w.has('minute-returned') || w.has('riders-saved') || knowsOrchard(w)) left.push(MAIL);
     const board = async () => {
-      await d.departures('GEORGETOWN', left.map(stop => stop.name));
+      await d.departures('GEORGETOWN', left.map(stop => LOCAL_STOPS[stop.id]));
       await d.look({ x: 19.5, y: 10.5 }, 0.75);
     };
     await board();
     await d.say(null, `GEORGETOWN isn’t the only thing on the pylon. Under it, smaller, ${left.length === 1 ? 'another name is' : 'other names are'} coming up through the brown paint, the way frost comes up on a window.`);
     await d.say(VOICE, `This train stops where somebody was left behind. Before Georgetown, the doors will open ${Math.min(TIMES, left.length) === 1 ? 'once' : 'twice'}.`);
+    const conductor = { ...VOICE, acting: 'local-board' as const };
     let asked = false;
     for (let times = Math.min(TIMES, left.length); times > 0;) {
-      const c = await d.choose(VOICE, times === 1 ? 'Last stop before Georgetown. Which stop, please?' : 'Two stops left. Which stop, please?', [
-        ...left.map((s) => ({ id: s.id, text: `${s.name}.`, why: s === MAIL ? (knowsOrchard(w) ? '14 Orchard Place · A letter for your seat' : 'A letter addressed to your seat') : s.whose.filter((m) => w.ours(m)).map(firstName).join(' and ') })),
+      const source = requestSource(w.tale, left.length, times);
+      const stops = left.map(s => ({ id: s.id, text: LOCAL_STOPS[s.id] + '.', why: s === MAIL
+        ? (knowsOrchard(w) ? '14 Orchard Place · A letter for your seat' : 'A letter addressed to your seat')
+        : s.whose.filter(m => w.ours(m)).map(firstName).join(' and ') }));
+      const c = await d.choose(conductor, times === 1 ? 'Last stop before Georgetown. Which stop, please?' : 'Two stops left. Which stop, please?', [
+        ...only(!!source, { id: 'request', text: 'Ask for an extra stop.', why: source === 'receipt' ? 'Show the Ticket Punch receipt' : 'Open the Ticket Punch' }),
+        ...stops,
         ...only(!asked, { id: 'rules', text: 'Can I change what happened there?' }),
         { id: 'skip', text: 'None of them. Georgetown.', why: left.length === 1 ? 'Leave this stop behind' : 'Leave the other stops behind' },
       ]);
       if (c.id === 'skip') break;
       if (c.id === 'rules') { asked = true; await d.say(VOICE, 'What happened there has happened. You cannot change it.', 'You may find that you were part of it. Nobody who dies at a local stop needs a seat. They have one, or they found their own way.'); continue; }
-      const [stop] = left.splice(left.findIndex((s) => s.id === c.id), 1);
-      await bring(d, w, stop!);
-      await stop!.play(d, w);
-      times--;
+      let destination = c.id;
+      if (c.id === 'request') {
+        const pick = await d.choose(conductor, 'The conductor’s granddaughter invented this fare. Six paper moons for one extra stop. Where would you like to go?', [
+          ...stops, { id: 'back', text: 'Save the moons for later.' },
+        ]);
+        if (pick.id === 'back') continue;
+        destination = pick.id;
+      }
+      const [stop] = left.splice(left.findIndex(s => s.id === destination), 1);
+      if (!stop) throw new Error('Unknown local stop: ' + destination);
+      if (c.id === 'request') {
+        const name = LOCAL_STOPS[stop.id];
+        w.flag('request-' + stop.id);
+        w.did('Six paper moons bought you a request stop at ' + name + '.');
+        await d.look({ x: 19.5, y: 10.5 }, 0.75, { acting: { request: name } });
+        await d.say(null, (source === 'receipt'
+          ? 'The machine takes a row of six little moons out of the edge of your receipt.'
+          : 'Six paper crescents fall out of the punch. The slot below GEORGETOWN takes them one at a time.') + ' Out comes a ticket for ' + name + '.');
+        await d.say(VOICE, 'The first time, we asked her why she wanted to go back. She said, “I forgot to wave.” We don’t ask anymore.');
+      } else times--;
+      await bring(d, w, stop);
+      await stop.play(d, w);
       await d.scene('siding', 'night');
       await d.crowd(campers(w));
       await board();

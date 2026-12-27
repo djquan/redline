@@ -351,6 +351,30 @@ test('both players see a companion unwrap the keepsake they chose at the taxi', 
   expect(errors).toEqual([]);
 });
 
+test('a guest can suggest the request stop, then read the same ticket after reconnecting', async ({ page: host, browser }) => {
+  const { friend, errors } = await sitDown(host, browser, 'local', ['maren', 'grukka', 'ilyrene'], w => {
+    w.tale.pack = [{ id: 'punch', source: 'Battle' }];
+  });
+  const party = [host, friend];
+  await Promise.all(party.map(p => pages(p, asked(p))));
+  await host.locator('[data-choice=request]').click();
+  for (const p of party) await expect(p.locator('[data-choice=back]')).toBeVisible(slow);
+  await friend.locator('[data-choice=creek]').click();
+  const choice = host.locator('[data-choice=creek]');
+  await expect(choice).toContainText('Bob would do this');
+  await choice.click();
+  for (const p of party) {
+    await expect(p.locator('.dialogue')).toContainText('ticket for Two Rivers', slow);
+    await expect.poll(() => p.evaluate(() => !!window.redline.stage.world.getObjectByName('moon-ticket'))).toBe(true);
+  }
+  await friend.reload();
+  await expect(friend.locator('.dialogue')).toContainText('ticket for Two Rivers', slow);
+  await friend.locator('.open-pack').click();
+  await expect(friend.locator('.story-items [data-icon=moon]')).toContainText('Two Rivers');
+  await expect(friend.locator('.story-items [data-icon=moon] canvas')).toHaveCount(1);
+  expect(errors).toEqual([]);
+});
+
 test('both players see the set at stake when the host changes outfits at the cab', async ({ page: host, browser }) => {
   test.setTimeout(tableTimeout);
   const { friend, errors } = await sitDown(host, browser, 'siding', ['maren', 'pip'], w => {

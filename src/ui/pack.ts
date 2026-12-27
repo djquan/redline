@@ -12,6 +12,8 @@ import { wardrobeOf } from '../render/actor';
 import { portraitOf, sheet } from './sheet';
 import { outfit } from './outfit';
 import { compare, stampLine } from './replacements';
+import { requestedStop } from '../story/request-stop';
+import { moonTicket } from '../render/moon-ticket';
 import { miloPaper } from '../render/milo';
 import { inspectFind } from './inspectFind';
 import { findArt } from './findArt';
@@ -30,9 +32,9 @@ export function pack(w: World, close: () => void, save: (() => void) | null, not
   function souvenir(item: ReturnType<typeof storyItems>[number] & { stamp?: Stamp }) {
     const entry = info(item.name, item.text);
     if (item.stamp) entry.append(stampLine(item.stamp));
-    if (item.icon === 'paw' || item.icon === 'portrait') {
+    if (item.icon === 'paw' || item.icon === 'portrait' || item.icon === 'moon') {
       const kind = item.icon === 'portrait' && w.has('biscuit-signed') ? 'signed' : item.icon;
-      const paper = papers.get(kind) ?? miloPaper(kind, w.you);
+      const paper = papers.get(kind) ?? (kind === 'moon' ? moonTicket(requestedStop(tale)!) : miloPaper(kind, w.you));
       paper.setAttribute('aria-hidden', 'true');
       papers.set(kind, paper);
       entry.append(paper);

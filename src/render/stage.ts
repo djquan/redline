@@ -14,7 +14,7 @@ import { spill } from './spills';
 import { expressWarning } from './express';
 import { type Pt, same } from '../rules/grid';
 import type { Look } from '../rules/look';
-import type { ActingShot, SupperShot, Bystander, LampShot, ReceiptShot } from '../story/director';
+import type { SupperShot, Bystander, StoryShot } from '../story/director';
 import { type Placed, footprintOf, propDef } from '../world/props';
 import type { Scene, TimeOfDay } from '../world/scenes';
 import { arrangeMarkers, edgeButton, explorationFrame } from './markers';
@@ -38,6 +38,7 @@ import { treasure } from './treasure';
 import { lapBook, lectureDesk, rainWindows } from './lecture';
 import { innWindow, kettleNotice, lastOrders, nightGlass } from './kettle';
 import { woodland } from './woodland';
+import { issueTicket } from './moon-ticket';
 import { moonlight } from './moonlight';
 import { nightPost } from './post';
 import { cardCloth, kettlePatrons } from './patrons';
@@ -721,18 +722,20 @@ export class Stage {
     return this.present(morningGifts(mates, id => this.units.get(id)?.actor));
   }
 
-  perform(shot: ActingShot | ReceiptShot | LampShot, hero: string) {
+  perform(shot: StoryShot, hero: string) {
+    const ticket = typeof shot === 'object' && 'request' in shot;
     const lamp = typeof shot === 'object' && 'lamp' in shot;
     const receipt = typeof shot === 'object' && 'receipt' in shot;
     const parcel = shot === 'for-denise' || shot === 'for-marcus';
     const bench = shot === 'collar-tag' || shot === 'timetable';
     const evidence = shot === 'lunch-note' || shot === 'phone-plate' || shot === 'claim-form' || shot === 'matched-claim' || shot === 'dance-card' || shot === 'orchard-envelope' || shot === 'orchard-note';
     const mail = shot === 'nell-envelope' || shot === 'pencil-rubbing' || shot === 'found-tag';
-    if (lamp || receipt || shot === 'chocolate-coin' || parcel || bench || mail || evidence || shot === 'glass' || shot === 'chip' || shot === 'one-way') {
+    if (ticket || lamp || receipt || shot === 'chocolate-coin' || parcel || bench || mail || evidence || shot === 'glass' || shot === 'chip' || shot === 'one-way') {
       const owner = this.units.get(shot === 'chip' ? 'foe-1' : hero);
       if (!owner) return;
       this.dismissCloseup();
-      const { view, page } = lamp ? signalLamp(shot.stamp)
+      const { view, page } = ticket ? issueTicket(shot.request)
+        : lamp ? signalLamp(shot.stamp)
         : receipt ? returnedFind(shot)
         : shot === 'chocolate-coin' ? chocolateCoin()
         : bench ? inspectFind(shot)

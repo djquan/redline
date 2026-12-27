@@ -242,6 +242,14 @@ export function performanceFor(shot: ActingShot, at: THREE.Vector3, cast: Readon
     return player && friend && lastEvening(shot, at, cast, player.actor, friend, set);
   }
   switch (shot) {
+    case 'local-board': {
+      const face = set.getObjectByName('destination-list') as THREE.Mesh<THREE.PlaneGeometry> | undefined;
+      if (!face) return;
+      face.getWorldPosition(at);
+      const { width, height } = face.geometry.parameters;
+      const fit = frame(width + 0.96, height + 0.58);
+      return { framing: (w, h) => Math.min(58, fit(w, h)), tick() {}, dispose() {} };
+    }
     case 'dry-bank': case 'spotted-fish': case 'room-for-two': case 'bank-supper': case 'bench-supper':
       return twoRivers(shot, at, cast);
     case 'brass-catch': return player && brassCatch(at, cast, player.actor, set);

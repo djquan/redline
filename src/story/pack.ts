@@ -1,3 +1,4 @@
+import { requestedStop } from './request-stop';
 import { RHYME } from '../world/ferry';
 import { CHANGE, RECEIPTS } from './receipts';
 import { TOLL_NOTICE } from './toll';
@@ -66,6 +67,8 @@ export function storyItems(tale: Tale) {
     ? 'A half-moon punched out of the corner. In the Tollkeeper’s own hand, “EVERYONE.”'
     : '“The lamplighter and all in their care cross free.” One crossing. There’s room for a whole town.' });
   else if (has('paper-boat')) items.push({ icon: 'boat', name: 'Paper boat', text: 'Three lamps by a long pool. A white needle of stone. “' + RHYME + '”' });
+  const stop = requestedStop(tale);
+  if (stop) items.push({ icon: 'moon', name: 'Request stop', text: stop + '. Six paper moons bought you an extra stop before Georgetown.' });
   if (has('red-sneaker')) items.push({ icon: 'sneaker', name: 'Red sneaker', text: 'One left shoe, with a streak of yellow paint on the sole. Take it back to the woman in green at Farragut North.' });
   if (has('red-collar')) items.push({ icon: 'collar', name: 'Red collar', text: 'BISCUIT. “If lost, find Milo. Reward.” You found it on a bench at Farragut North.' });
   if (has('biscuit-print')) items.push({ icon: 'paw', name: 'Paw print', text: 'One paw in purple ink on a station receipt. Milo has signed as a witness.' });
