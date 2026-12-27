@@ -22,6 +22,7 @@ import { blackGlass, looseStone, savedSeat, stairwell, tollBell, watchRug } from
 import { watchInHand } from './watch';
 import { readParcel } from './helping';
 import { readTicket } from './one-way';
+import { inspectFind } from './platform-finds';
 import { phoneInHand } from './phone';
 import { atGate, type GateBeat } from './farewell';
 import { emptySeat, reflection } from './reflection';
@@ -700,11 +701,13 @@ export class Stage {
 
   perform(shot: ActingShot, hero: string) {
     const parcel = shot === 'for-denise' || shot === 'for-marcus';
-    if (parcel || shot === 'glass' || shot === 'chip' || shot === 'one-way') {
+    const bench = shot === 'collar-tag' || shot === 'timetable';
+    if (parcel || bench || shot === 'glass' || shot === 'chip' || shot === 'one-way') {
       const owner = this.units.get(shot === 'chip' ? 'foe-1' : hero);
       if (!owner) return;
       this.dismissCloseup();
-      const { view, page } = parcel ? readParcel(shot === 'for-denise' ? 'DENISE' : 'MARCUS')
+      const { view, page } = bench ? inspectFind(shot)
+        : parcel ? readParcel(shot === 'for-denise' ? 'DENISE' : 'MARCUS')
         : shot === 'one-way' ? readTicket() : phoneInHand(owner.actor.look, shot === 'chip');
       this.closeup = view;
       this.set.add(view.group);

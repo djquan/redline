@@ -8317,6 +8317,21 @@ const miloPaperVisible = (page: Page, sheet: string) => page.evaluate(name => {
   });
 }, sheet);
 
+/** The correct side faces the camera and the entire clue clears the dialogue. */
+const platformClue = (page: Page, name: string) => page.evaluate(key => {
+  const { stage } = window.redline;
+  const side = stage.world.getObjectByName(key) as Mesh | undefined;
+  if (!side) return false;
+  const corners = side.geometry.getAttribute('position');
+  const point = (x: number, y: number) => stage.project(side.localToWorld(side.position.clone().set(x, y, 0)));
+  if (point(1, 0).x - point(-1, 0).x < 55) return false;
+  for (let i = 0; i < corners.count; i++) {
+    const p = point(corners.getX(i), corners.getY(i));
+    if (document.elementFromPoint(p.x, p.y) !== stage.renderer.domElement) return false;
+  }
+  return true;
+}, name);
+
 for (const [width, height, reward] of [[412, 570, 'print'], [933, 610, 'picture']] as const) {
   test(`Biscuit's collar leaves the bench and comes back on the dog at ${width}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
@@ -8333,10 +8348,16 @@ for (const [width, height, reward] of [[412, 570, 'print'], [933, 610, 'picture'
     expect(await bench()).toBe(true);
     await page.locator('.marker:has-text("Red collar")').tap();
     await expect(page.locator('.dialogue')).toContainText('BISCUIT');
+    await expect.poll(() => platformClue(page, 'biscuit-tag')).toBe(true);
     await reload();
     expect(await bench()).toBe(false);
+    await expect.poll(() => platformClue(page, 'biscuit-tag')).toBe(true);
+    await page.locator('.dialogue .next').tap();
+    await expect(page.locator('.dialogue')).toContainText('find Milo');
+    await expect.poll(() => platformClue(page, 'milo-reward')).toBe(true);
     await page.locator('.dialogue .next').tap();
     await expect(page.locator('.marker:has-text("Red collar")')).toHaveCount(0);
+    expect(await platformClue(page, 'milo-reward')).toBe(false);
     await page.locator('.open-pack').tap();
     await expect(page.locator('.story-items')).toContainText('Red collar');
     await page.locator('.pack [data-back]').tap();
@@ -9003,6 +9024,10 @@ for (const [width, height] of [[412, 570], [751, 390]] as const) {
     await reach(page, '.marker:has-text("Paper boat")');
     await expect(page.locator('.dialogue')).toContainText('ferry timetable');
     expect(await boat()).toBe(true);
+    await expect.poll(() => platformClue(page, 'ferry-sketch')).toBe(true);
+    await page.locator('.dialogue .next').tap();
+    await expect(page.locator('.dialogue')).toContainText('wake the gull');
+    await expect.poll(() => platformClue(page, 'ferry-rhyme')).toBe(true);
     if (width === 412) await pickUpCollar();
     await reach(page, woman);
     await expect(page.locator('.speaker-name')).toHaveText('Denise Okafor');

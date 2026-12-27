@@ -40,11 +40,11 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
         const id = await d.roam([woman, ...(w.has('red-collar') ? [] : [collar]), ...(w.has('paper-boat') ? [] : [boat])]);
         if (id === 'denise') break;
         if (id === 'boat') { await takeBoat(d, w); continue; }
-        await d.look(collar.at, 0.55);
+        await d.look(collar.at, 0.55, { acting: 'collar-tag' });
         await d.showObject('lost-collar', false);
         w.flag('red-collar');
         w.did('You found Biscuit’s collar on a bench at Farragut North.');
-        await d.say(null, 'A red collar, still warm. The brass tag says BISCUIT. On the back, scratched with a compass point, “If lost, find Milo. Reward.”');
+        await d.say(null, 'A red collar, still warm. The brass tag says BISCUIT. You feel scratches on the back.', 'Somebody’s gone over each letter twice with the point of a compass. “If lost, find Milo. Reward.”');
       }
       await d.showObject('lost-collar', false);
       await d.showObject('paper-boat', false);

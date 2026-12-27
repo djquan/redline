@@ -6,8 +6,8 @@ import type { World } from './world';
 export const boat = { id: 'boat', label: 'Paper boat', at: BOAT_BENCH, height: 1.85 };
 
 export async function takeBoat(d: Director, w: World) {
-  await d.look(boat.at, 0.55);
-  await d.say(null, 'Somebody’s folded a ferry timetable into a little boat. On one side, a drawing of three lamps by a long pool and a white needle of stone.', 'On the other, in red pencil. “' + RHYME + '”');
+  await d.look(boat.at, 0.55, { acting: 'timetable' });
+  await d.say(null, 'You unfold a ferry timetable. Someone has circled three lamps in red, beside a long pool and a white needle of stone.', 'On the back, in the same red pencil, “' + RHYME + '”');
   await d.showObject('paper-boat', false);
   w.flag('paper-boat');
   w.did('You found a paper boat at Farragut North. Look for three lamps beside a pool.');
