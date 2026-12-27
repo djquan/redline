@@ -30,6 +30,7 @@ export const ABERNATHY: Person = { name: 'A woman in a drenched coat', look: { .
 export const WET_HAT: Person = { name: 'A man in a wet hat', look: { ...HESSA.look, features: ['glow', 'wet-hat'], hair: '#d1d2cd', cloth: '#594960', headgear: false, scale: 0.96 } };
 export const WORKER = look({ body: 'Barbarian', skin: SKINS[1]!, hair: HAIRS[5]!, cloth: '#2f3540', accent: '#d8b13a' });
 export const RAY: Person = { name: 'Ray Castellano', look: { ...WORKER, features: ['driver-jacket'] } };
+export const JULES: Person = { name: 'Jules Porter', look: { ...TRAVELLER, cloth: '#26504b', skin: '#c3805b', hair: '#483428' } };
 export const CAROL: Person = { name: 'Carol Whitlock', look: look({ body: 'Mage', skin: SKINS[0]!, hair: HAIRS[5]!, cloth: '#4f6b5a', accent: '#e8e0cc', scale: 0.94, features: ['glasses'] }) };
 export const DREG: Person = { name: 'Dreg', look: MONSTER_LOOKS.goblin! };
 export const NETTLE: Person = { name: 'Nettle', look: { ...DREG.look, cloth: '#336969', hair: '#ad5023', accent: '#ffba58' } };

@@ -7,9 +7,9 @@ import type { Chapter, Director, Speaker } from './director';
 import { carriesBadge } from './pack';
 import { RITA } from './yard';
 import { ARTHUR } from './window';
-import { HEAVY, canForward, hands, willing } from './doors';
+import { HEAVY, canForward, hands, julesHelps, willing } from './doors';
 import { mutiny } from './city';
-import { ABERNATHY, CAROL, DENISE, DREG, EDE, HESSA, HOB, MOTORMAN, NETTLE, RAY, TOMAS, TRAVELLER, VANE, VELL, VOICE, VOLUNTEERS, WET_HAT, WORKER, as, battle, chorus, crowd, only, spoken } from './people';
+import { ABERNATHY, CAROL, DENISE, DREG, EDE, HESSA, HOB, JULES, MOTORMAN, NETTLE, RAY, TOMAS, TRAVELLER, VANE, VELL, VOICE, VOLUNTEERS, WET_HAT, WORKER, as, battle, chorus, crowd, only, spoken } from './people';
 import { MATES, type Mate, type World, firstName } from './world';
 
 const LAST_CREW: Cast[] = [{ id: 'wight', ...DRIVER, at: { x: 14, y: 4 }, feats: [...DRIVER.feats, 'timetable'], hp: 20 }, { id: 'skeleton-guard' }, { id: 'zombie-shambler', round: 3 }];
@@ -28,6 +28,8 @@ function driver(w: World): Required<Speaker> {
   if (!w.has('motorman-badge')) return MOTORMAN;
   return { ...MOTORMAN, look: { ...MOTORMAN.look, features: [...MOTORMAN.look.features, 'tin-relief'] } };
 }
+
+const jules = { ...JULES, id: 'extra-jules', look: { ...JULES.look, features: [...JULES.look.features, 'red-sneakers' as const] } };
 
 function platform(w: World, boarded = 0) {
   const facing = { x: 6, y: 9 };
@@ -66,7 +68,9 @@ export const LAST_TRAIN: Chapter = {
     await serveDenise(d, w);
     if (w.has('denise-trusts')) await placed(d, w);
     if (!w.has('hands')) { w.flag('hands'); await d.say(DENISE, w.full ? 'One seat left. That makes it an express. Once it gets going, there’s no holding those doors.' : 'Ever see a whole family hold the doors for the one kid who’s running late? Get four people to pull with you and I can’t close those doors. Believe me, I’ve tried.'); }
+    const remaining = w.seats;
     if (w.has('cause') && !w.full) await fillIt(d, w);
+    if (!w.has('platform-blood') && (w.has('red-sneaker') || w.has('boarding-call'))) await meetJules(d, w, remaining - w.seats);
     await d.look({ x: 10, y: 2 }, 0.86);
     await d.showObject('crowded-windows', true);
     await d.showObject('train-cars', true);
@@ -166,6 +170,30 @@ async function biscuit(d: Director, w: World) {
   if (print) await d.showObject('give-paw', false);
   await d.showObject('milo-kit', false);
   await d.look(bench, 0.6);
+}
+
+async function meetJules(d: Director, w: World, boarded: number) {
+  const found = w.has('red-sneaker');
+  w.unflag('red-sneaker');
+  await d.crowd([...platform(w, boarded), { ...jules, at: { x: 10, y: 6 }, facing: { x: 8, y: 9 } }]);
+  await d.look({ x: 10.5, y: 6.5 }, 0.48);
+  await d.say(null, found
+    ? 'The woman in green takes the shoe out of your hand. It fits. This time she ties a double knot.'
+    : 'The woman in green catches your eye. She points down at the shoe Ray went back for, and grins. This time she’s tied a double knot.');
+  const help = !w.full && await d.choose(JULES, 'I’m Jules. I coach track on Saturdays. Where do you need me?', [
+    { id: 'jules-door', text: 'Help me hold the doors.', why: 'One more helper' },
+    { id: 'jules-stairs', text: 'Help people up the stairs.', why: 'Jules leaves the platform' },
+  ]);
+  if (help && help.id === 'jules-door') {
+    w.flag('jules-door');
+    w.did('Jules Porter promised to help hold the doors.');
+    await d.say(JULES, 'Put me on the tiles. Rubber soles. I won’t slip.');
+  } else {
+    w.flag('jules-stairs');
+    w.did('Jules Porter took charge of the stairs at Farragut North.');
+    await d.say(JULES, 'Everybody who needs the handrail, come with me. We’ll take it a landing at a time. I know a good place to sit halfway up.');
+    await d.crowd(platform(w, boarded));
+  }
 }
 
 async function fillIt(d: Director, w: World) {
@@ -339,6 +367,7 @@ export const DOORS: Chapter = {
       ...(!w.dead('denise') ? [{ ...DENISE, id: 'extra-denise' }] : []),
       ...(w.has('night-mail') ? [{ ...RITA, id: 'extra-rita' }] : []),
       ...(w.has('riders-saved') ? [{ ...RAY, id: 'extra-ray' }] : []),
+      ...(julesHelps(w) ? [jules] : []),
       ...(w.has('radio-air') ? [{ ...LOU, id: 'extra-lou' }] : []),
       ...(w.has('vell-relief') && !w.dead('vell') ? [{ ...VELL, id: 'extra-dean' }] : []),
       { ...driver(w), id: 'extra-driver' },
@@ -656,6 +685,7 @@ async function epilogue(d: Director, w: World, end: End) {
   else if (w.has('marcus')) told.push('Denise Okafor heated up the plate. Her brother couldn’t eat it, but he sat with her the whole time, and complained about the salt.');
   else if (end === 'dark' || end === 'terminus') told.push('Denise Okafor still opens up Farragut North every morning. There isn’t a train. People come and sit on the bench, and she doesn’t move them along.');
   else told.push('Denise Okafor runs Farragut North. She lets people hold the doors now. Not for long. But she lets them.');
+  if (w.has('jules-stairs')) told.push('Jules Porter takes eleven people up the stairs. The last two get talking on the middle landing. In April they ask her to come to the wedding.');
   if (w.has('may-free')) told.push('There’s a cab rank out by the east gate now. One of the cabs takes its lunch in a nosebag. The rest are quite jealous of Miss May. She gets an hour.');
   if (w.has('aldis') && !w.has('aldis-dead')) told.push('Aldis Marsh has the keeping of Tollgate’s gate. He’s had it welded open.');
   if (w.has('carol-read')) told.push('Carol’s phone tree still works. When a stranger needs a bed, the first call goes to her house. Her neighbor runs across in her slippers to answer it.');

@@ -1,6 +1,6 @@
 import { type Cast, fit } from '../rules/monster';
 import type { Bystander, Chapter, Director, Speaker } from './director';
-import { CAROL, COYLE, DENISE, HOB, KEEPER, NETTLE, RAY, TRAVELLER, VANE, VOICE, WORKER, as, battle, chorus, crowd, only, spoken } from './people';
+import { CAROL, COYLE, DENISE, HOB, JULES, KEEPER, NETTLE, RAY, TRAVELLER, VANE, VOICE, WORKER, as, battle, chorus, crowd, only, spoken } from './people';
 import { tollFare } from './toll';
 import { boat, crossing, takeBoat } from './ferry';
 import { ALDIS } from './local';
@@ -13,7 +13,7 @@ const driver = { ...RAY, id: 'extra-ray', at: { x: 9, y: 3 }, facing: { x: 9, y:
 const passengers: Bystander[] = [
   { id: 'extra-rider-coat', look: { ...TRAVELLER, cloth: '#964230', features: ['glasses'] }, at: { x: 6, y: 4 }, facing: crank },
   { id: 'extra-rider-boy', look: { ...TRAVELLER, cloth: '#292039', scale: 0.71 }, at: { x: 7, y: 4 }, facing: crank },
-  { id: 'extra-rider-green', look: { ...TRAVELLER, cloth: '#26504b', skin: '#c3805b', hair: '#483428' }, at: { x: 7, y: 3 }, facing: driver.at },
+  { id: 'extra-rider-green', look: JULES.look, at: { x: 7, y: 3 }, facing: driver.at },
 ];
 const COMMUTERS: Cast[] = [{ id: 'plague-zombie' },
   { id: 'ruffian-foe', ...DENISE, guest: true, at: station.facing, duty: 'Turning the hand crank at the fare gate. She needs both hands.' }, { id: 'zombie-shambler' }, { id: 'giant-rat', round: 2 }, { id: 'giant-rat', round: 2 }, { id: 'zombie-shambler', round: 3 }];
@@ -109,7 +109,7 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
         await d.showObject('rescue-door', true);
         await d.showObject('trapped-riders', false);
         await d.crowd([station, driver, ...passengers, ...line]);
-        await d.say(null, 'Denise tosses him the key. It takes a crowbar too. The last passenger comes out hopping on one foot.' + (call ? ' The driver goes back for her shoe.' : ' The driver takes a fire axe from the cab.'));
+        await d.say(null, 'Denise tosses him the key. It takes a crowbar too. A woman in a green coat hops out on one foot.' + (call ? ' The driver goes back for her shoe.' : ' She leaves a red sneaker behind. The driver grabs a fire axe.'));
         await d.crowd([station, call ? driver : { ...driver, holding: { main: 'axe' } }, ...line]);
         if (call) {
           w.flag('boarding-call');

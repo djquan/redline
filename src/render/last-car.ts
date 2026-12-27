@@ -3,8 +3,8 @@ import { release } from './assets';
 import { closeUp, e, frame, turn, type Performer } from './performance';
 import { swatch } from './wardrobe';
 
-function sneaker(name: string) {
-  const { oval, round, panel, finish } = swatch(name);
+export function sneaker(name: string) {
+  const { oval, round, panel, cord, finish } = swatch(name);
   const red = '#da332d', white = '#fff7dc';
   oval(white, 0.207, 0.081, 0.352, 0, -0.086, 0.105);
   oval(red, 0.202, 0.148, 0.329, 0, -0.004, 0.098);
@@ -12,6 +12,12 @@ function sneaker(name: string) {
   round(white, 0.202, 0.2, 0.037, 0, 0.168, -0.016);
   round('#6d2a28', 0.155, 0.155, 0.01, 0, 0.19, -0.016);
   for (let i = 0; i < 3; i++) panel(white, 0.204, 0.03, 0.041, 0, 0.153 - i * 0.025, 0.183 + i * 0.054);
+  if (name === 'unclaimed-sneaker') {
+    cord('#6c4326', 0.009, [[0, 0.12, 0.18], [-0.2, 0.205, 0.14], [-0.3, -0.13, 0.14]]);
+    panel('#ffdda2', 0.27, 0.023, 0.39, -0.326, -0.139, 0.052);
+    for (const z of [0.11, 0.049, -0.012]) panel('#7b3e27', 0.17, 0.007, 0.021, -0.33, -0.125, z);
+    panel('#ffc940', 0.059, 0.036, 0.29, -0.17, -0.1, 0.13);
+  }
   return finish();
 }
 

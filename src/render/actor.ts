@@ -12,6 +12,7 @@ import { lastingMoves, type LastingMove, pin } from './signatures';
 import type { Attack, Creature, Effect } from '../rules/creature';
 import type { Look } from '../rules/look';
 import type { Bystander } from '../story/director';
+import { sneaker } from './last-car';
 import { loadBody, loadClips, release } from './assets';
 import { type Beast, type DogCue, type Mood, POUNCE, buildBeast } from './beasts';
 import { captainsHarness, pipPockets, scholarsHat, smithsBeard, trackersMantle, travellingLute } from './companions';
@@ -162,6 +163,13 @@ export class Actor {
         const { headphones, bag } = commuterKit(look.accent);
         head?.add(headphones);
         chest?.add(bag);
+      }
+      else if (f === 'red-sneakers') {
+        for (const foot of ['footr', 'footl']) {
+          const shoe = sneaker('red-sneaker');
+          shoe.rotation.x = -2.374;
+          bones.get(foot)?.add(shoe);
+        }
       }
       else if (f === 'radio-vest') chest?.add(radioVest());
       else if (f === 'post-coat') chest?.add(postCoat());

@@ -1394,6 +1394,76 @@ test.describe('the Night Window', () => {
   test.use({ viewport: { width: 412, height: 570 } });
   const onCounter = (page: Page) => page.evaluate(() => window.redline.stage.world.getObjectByName('unclaimed-minute')?.visible);
 
+  test('one red sneaker goes from the bench to the pack to the fourth helper on the doors', async ({ page }) => {
+    test.setTimeout(120_000);
+    const riders = tale([], w => {
+      for (const key of ['riders-saved', 'denise-trusts', 'night-mail', 'hands']) w.flag(key);
+    });
+    await openStory(page, 'window', riders, 7, { largeText: true });
+    await reach(page, '[data-choice=investigate]');
+    await reach(page, '.marker:has-text("Red sneaker")');
+    await expect(page.locator('.dialogue')).toContainText('green coat');
+    const bench = () => page.evaluate(() => {
+      const stage = window.redline.stage, shoe = stage.world.getObjectByName('unclaimed-sneaker');
+      if (!shoe?.visible) return false;
+      const p = stage.project(shoe.getWorldPosition(shoe.position.clone()));
+      return document.elementFromPoint(p.x, p.y) === stage.renderer.domElement;
+    });
+    await expect.poll(bench).toBe(true);
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+    await expect(page.locator('.dialogue')).toContainText('green coat');
+    await expect.poll(bench).toBe(true);
+    await page.locator('.dialogue .next').tap();
+    await expect(page.locator('.marker:has-text("Ring for service")')).toBeVisible();
+    expect(await bench()).toBe(false);
+    await expect(page.locator('.marker:has-text("Red sneaker")')).toHaveCount(0);
+    await page.locator('.open-pack').tap();
+    await expect(page.locator('.story-items')).toContainText('Red sneaker');
+    await page.locator('.pack [data-back]').tap();
+    const found = (await saved(page)).tale;
+    expect(found.flags).toContain('red-sneaker');
+    await page.setViewportSize({ width: 704, height: 850 });
+    await openStory(page, 'last-train', found);
+    await reach(page, '[data-choice=nice]');
+    await reach(page, '.dialogue:has-text("double knot") .next');
+    await expect(page.locator('.speaker-name')).toHaveText('Jules Porter');
+    const shoes = () => page.evaluate(() => window.redline.stage.units.get('extra-jules')?.actor.root.getObjectsByProperty('name', 'red-sneaker').length);
+    expect(await shoes()).toBe(2);
+    await expect(page.locator('[data-choice=jules-door]')).toBeInViewport();
+    await expect(page.locator('[data-choice=jules-stairs]')).toBeInViewport();
+    await page.locator('[data-choice=jules-door]').tap();
+    await reach(page, '.dialogue:has-text("That’s my train") .next');
+    const promised = (await saved(page)).tale;
+    expect(promised.flags).toContain('jules-door');
+    expect(promised.flags).not.toContain('red-sneaker');
+    await openStory(page, 'doors', promised);
+    await reach(page, '[data-choice=hold]');
+    await expect(page.locator('.dialogue')).toContainText('another hand');
+    expect(await shoes()).toBe(2);
+    await page.locator('.dialogue .next').tap();
+    await expect(page.locator('.dialogue')).toContainText('Jules');
+  });
+
+  test('Ray already brought back the shoe, and Jules can help people up the stairs instead', async ({ page }) => {
+    await page.setViewportSize({ width: 751, height: 390 });
+    const t = tale([], w => { w.flag('boarding-call'); w.flag('riders-saved'); });
+    await openStory(page, 'window', t);
+    await reach(page, '[data-choice=investigate]');
+    await expect(page.locator('.marker:has-text("Ring for service")')).toBeVisible();
+    await expect(page.locator('.marker:has-text("Red sneaker")')).toHaveCount(0);
+    await openStory(page, 'last-train', t);
+    await reach(page, '[data-choice=jules-stairs]');
+    await expect(page.locator('.dialogue')).toContainText('handrail');
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+    await expect(page.locator('.dialogue')).toContainText('handrail');
+    await page.locator('.dialogue .next').tap();
+    await expect(page.locator('.dialogue')).toContainText('kept the line moving');
+    expect(await page.evaluate(() => window.redline.stage.units.has('extra-jules'))).toBe(false);
+    expect((await saved(page)).tale.flags).toContain('jules-stairs');
+  });
+
   test('taking the watch clears the counter, including on Continue', async ({ page }) => {
     await openStory(page, 'window', tale([]));
     await reach(page, '[data-choice=investigate]');

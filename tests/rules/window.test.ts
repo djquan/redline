@@ -65,3 +65,33 @@ test.each(['return', 'jimmy', 'break', 'pocket', 'pass'])('the night clerk remem
   expect(lines.some(l => l.includes('my phone tree'))).toBe(returned);
   if (returned) expect(tale.flags).toContain('street-peace');
 });
+
+test.each(['back', 'announce', 'leave'])('the owner of the red shoe remembers the last car (%s) across interruptions', async route => {
+  const run = (quit: number) => read(74, {
+    luck: 1, quit,
+    visit: spots => ['sneaker', 'bell'].find(id => spots.includes(id)),
+    lean: cs => ['heal', route, 'investigate', 'return', 'two-rings', 'neighbors', 'stop', 'jules-door', 'hold'].find(id => cs.some(c => c.id === id)),
+  });
+  const once = await run(0);
+  expect(once.problems).toEqual([]);
+  expect(once.tale.deeds.filter(s => s.includes('red sneaker'))).toHaveLength(route === 'back' ? 1 : 0);
+  expect(once.tale.flags).not.toContain('red-sneaker');
+  expect(once.tale.flags.includes('jules-door')).toBe(route !== 'leave');
+  expect(once.lines.some(s => s.includes('double knot'))).toBe(route !== 'leave');
+  const continued = await run(0.3);
+  expect(continued.tale).toEqual(once.tale);
+  expect(continued.lines).toEqual(once.lines);
+});
+
+test.each(['stairs', 'skip'])('Jules has her own way home if you choose %s', async way => {
+  const { tale, lines, problems } = await read(74, {
+    luck: 1, quit: 0.35,
+    visit: spots => (way === 'stairs' ? ['sneaker', 'bell'] : ['bell']).find(id => spots.includes(id)),
+    lean: cs => ['back', 'investigate', 'return', 'two-rings', 'neighbors', 'stop', 'jules-stairs', 'hold'].find(id => cs.some(c => c.id === id)),
+  });
+  expect(problems).toEqual([]);
+  expect(tale.flags).toContain('riders-saved');
+  expect(tale.flags).not.toContain('jules-door');
+  expect(tale.flags.includes('jules-stairs')).toBe(way === 'stairs');
+  expect(lines.some(s => s.includes('middle landing'))).toBe(way === 'stairs');
+});

@@ -55,3 +55,14 @@ test('Rita can forward a hand only with a live line, enough help and an empty se
   w.board(18);
   expect(know()).toBe(false);
 });
+
+test('Jules is the fourth person on the door only if she offered and the platform stayed safe', () => {
+  const w = new World(newTale(PREMADES[0]!));
+  for (const flag of ['riders-saved', 'denise-trusts', 'night-mail', 'hands', 'red-sneaker']) w.flag(flag);
+  expect(hands(w)).toBe(3);
+  w.flag('jules-door');
+  expect(hands(w)).toBe(4);
+  expect(doorNotes(w).join(' ')).toContain('Jules');
+  w.flag('platform-blood');
+  expect(hands(w)).toBe(3);
+});

@@ -22,11 +22,24 @@ const evidence = [
 
 async function office(d: Director, w: World) {
   const seen = new Set<string>();
+  const missing = w.has('riders-saved') && !w.has('boarding-call');
+  if (missing) await d.showObject('unclaimed-sneaker', true);
   for (;;) {
     const id = await d.roam([
+      ...(missing && !seen.has('sneaker') ? [{ id: 'sneaker', label: 'Red sneaker', at: { x: 9, y: 11 }, height: 1.65 }] : []),
       ...evidence.filter(s => !seen.has(s.id)),
       { id: 'bell', label: 'Ring for service', purpose: 'lead', height: 5.4, at: COUNTER },
     ]);
+    if (id === 'sneaker') {
+      seen.add(id);
+      w.flag('red-sneaker');
+      w.did('You picked up a red sneaker at Lost Property. Look for the woman in green at Farragut North.');
+      await d.look({ x: 8.95, y: 11.21 }, 0.21);
+      await d.say(null, 'One left shoe. The tag says FOUND, LAST CAR. You remember the woman in the green coat hopping over the yellow line at Farragut North. There’s a piece of the line on the sole.');
+      await d.showObject('unclaimed-sneaker', false);
+      await d.look(COUNTER);
+      continue;
+    }
     const clue = evidence.find(s => s.id === id);
     if (!clue) break;
     seen.add(id);

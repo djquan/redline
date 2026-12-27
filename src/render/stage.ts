@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { sneaker } from './last-car';
 import type { Stamp, Stamps } from '../rules/stamps';
 import { brassPress } from './press';
 import type { Attack, Creature } from '../rules/creature';
@@ -811,6 +812,14 @@ export class Stage {
       this.leaveLog?.();
       const maren = this.units.get('maren'), smith = this.units.get('brannoch');
       this.leaveLog = visible && maren && smith ? byTheFire(maren.actor, smith.actor, this.set) : undefined;
+      return;
+    }
+    if (name === 'unclaimed-sneaker' && visible && !this.set.getObjectByName(name)) {
+      const shoe = sneaker(name);
+      shoe.position.set(18.54, 1.12, 23);
+      shoe.rotation.y = 1.94;
+      shoe.scale.setScalar(1.25);
+      this.set.add(shoe);
       return;
     }
     if (name === 'volunteer-list') {
