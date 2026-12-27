@@ -21,6 +21,7 @@ export type ActingShot = CampShot | 'watch-floor' | 'clean-boots' | 'tracker' | 
   | 'still-up' | 'shout' | 'the-order' | 'shout-lass' | 'drop-it'
   | 'names-at-the-wall' | 'notebook' | 'in-ink' | 'signature' | 'apology' | 'thesis' | 'five-fingers' | 'hat-off'
   | 'len' | 'violet' | 'between-seats' | 'by-window' | 'a-story' | 'sisters' | 'neecy' | 'off-the-clock'
+  | 'for-marcus' | 'for-denise'
   | 'cousins' | 'two-notes'
   | 'flash-of-red' | 'there-you-are' | 'the-other-cup' | 'come-here' | 'on-her-palm'
   | 'cold-pocket' | 'pips-badge' | 'one-way'

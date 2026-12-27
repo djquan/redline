@@ -90,6 +90,7 @@ export async function supper(d: Director, w: World, night: number) {
     w.flag('supper-packed');
     if (forMarcus) w.flag('supper-marcus');
     w.did(`You saved the last helping for ${forMarcus ? 'Marcus' : 'Denise'}.`);
+    await d.look({ x: 9.5, y: 7.5 }, 0.74, { acting: forMarcus ? 'for-marcus' : 'for-denise' });
     await d.say(null, `You fold the corners up tight and write ${forMarcus ? 'MARCUS' : 'DENISE'} on the top. Under the name you add, “Still warm.”`);
   }
   await setSupper(d, w, false);

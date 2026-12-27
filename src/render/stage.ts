@@ -20,6 +20,7 @@ import { arrangeMarkers, edgeButton } from './markers';
 import { CombatText } from './combat-text';
 import { blackGlass, looseStone, savedSeat, stairwell, tollBell, watchRug } from './tollgate';
 import { watchInHand } from './watch';
+import { readParcel } from './helping';
 import { readTicket } from './one-way';
 import { phoneInHand } from './phone';
 import { atGate, type GateBeat } from './farewell';
@@ -698,11 +699,13 @@ export class Stage {
   }
 
   perform(shot: ActingShot, hero: string) {
-    if (shot === 'glass' || shot === 'chip' || shot === 'one-way') {
+    const parcel = shot === 'for-denise' || shot === 'for-marcus';
+    if (parcel || shot === 'glass' || shot === 'chip' || shot === 'one-way') {
       const owner = this.units.get(shot === 'chip' ? 'foe-1' : hero);
       if (!owner) return;
       this.dismissCloseup();
-      const { view, page } = shot === 'one-way' ? readTicket() : phoneInHand(owner.actor.look, shot === 'chip');
+      const { view, page } = parcel ? readParcel(shot === 'for-denise' ? 'DENISE' : 'MARCUS')
+        : shot === 'one-way' ? readTicket() : phoneInHand(owner.actor.look, shot === 'chip');
       this.closeup = view;
       this.set.add(view.group);
       return { page, dispose: () => { if (this.closeup === view) this.dismissCloseup(); } };

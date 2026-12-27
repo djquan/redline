@@ -8213,8 +8213,22 @@ for (const guest of ['platform', 'brother']) test('the saved plate reaches the i
   await reach(page, '.marker:has-text("The last helping")');
   await expect(page.locator('.dialogue')).toContainText('Pip takes two spoons');
   await reach(page, '[data-choice=' + guest + ']');
-  await expect(page.locator('.dialogue')).toContainText(guest === 'platform' ? 'DENISE' : 'MARCUS');
+  const name = guest === 'platform' ? 'DENISE' : 'MARCUS';
+  await expect(page.locator('.dialogue')).toContainText(name);
+  const label = () => page.evaluate(name => {
+    const stage = window.redline.stage;
+    const tag = stage.world.getObjectByName('supper-for-' + name)?.getObjectByName('supper-label');
+    if (!tag) return false;
+    return [-0.94, 0.94].every(x => [-0.5, 0.5].every(y => {
+      const p = stage.project(tag.localToWorld(tag.position.clone().set(x, y, 0)));
+      return document.elementFromPoint(p.x, p.y)?.tagName === 'CANVAS';
+    }));
+  }, name);
+  await expect.poll(label).toBe(true);
+  await page.setViewportSize({ width: 344, height: 570 });
+  await expect.poll(label).toBe(true);
   await page.locator('.dialogue .next').tap();
+  await expect.poll(label).toBe(false);
   await expect(page.locator('.marker:has-text("Lie down")')).toBeVisible();
   const packed = (await saved(page)).tale;
   expect(packed.flags).toContain('supper-packed');
