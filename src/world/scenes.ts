@@ -414,7 +414,7 @@ export const SCENES: Record<string, Scene> = {
       at('crates', 1, 11), at('box', 2, 11), at('streetlight', 2, 12), at('mail-cart', 15, 10),
       at('bollard', 13, 12), at('bollard', 16, 12), at('crates', 20, 10), at('mail-clock', 20, 8),
     ],
-    lamps: [lamp(5, 3), lamp(10, 2, '#ffb262', 3.8, 2), lamp(17, 4), lamp(20, 8), lamp(3, 11), lamp(11, 10, '#a6ccff', 4, 1.2)],
+    lamps: [lamp(5.4, 3.48, '#ffcb89', 4.1), lamp(10, 2, '#ffb262', 3.8, 2), lamp(17, 4), lamp(20, 8), lamp(3, 11), lamp(11, 10, '#a6ccff', 4, 1.2)],
   },
 
   studio: {

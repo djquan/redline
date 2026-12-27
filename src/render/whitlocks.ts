@@ -9,12 +9,11 @@ type Call = 'dial-home' | 'pick-up' | 'yes-love' | 'the-kitchen' | 'nine-seconds
 export class PhoneCord extends THREE.InstancedMesh {
   private readonly segment = new THREE.Object3D();
   private readonly end = new THREE.Vector3();
-  private readonly start = new THREE.Vector3(0.05, 1.24, 0.075);
   private readonly prev = new THREE.Vector3();
   private readonly next = new THREE.Vector3();
   private readonly dir = new THREE.Vector3();
 
-  constructor() {
+  constructor(private readonly start = new THREE.Vector3(0.05, 1.24, 0.075), private readonly endY = -0.43) {
     super(new THREE.CylinderGeometry(0.023, 0.023, 1, 6), mat('#132035'), 18);
     this.name = 'phone-cord';
     this.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -23,7 +22,7 @@ export class PhoneCord extends THREE.InstancedMesh {
 
   connect(receiver: THREE.Object3D) {
     const { segment, end, start, prev, next, dir } = this;
-    end.set(0, -0.43, 0).applyQuaternion(receiver.quaternion).add(receiver.position);
+    end.set(0, this.endY, 0).applyQuaternion(receiver.quaternion).add(receiver.position);
     const slack = Math.max(0.22, 1.04 - 0.39 * start.distanceTo(end));
     prev.copy(start);
     for (let i = 0; i < this.count; i++) {
@@ -40,6 +39,35 @@ export class PhoneCord extends THREE.InstancedMesh {
     }
     this.instanceMatrix.needsUpdate = true;
   }
+}
+
+export function yardLine(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, hero: string, set: THREE.Object3D): Performance | undefined {
+  const visitor = cast.get(hero)?.actor, hand = visitor?.grip('main');
+  const phone = set.getObjectByName('yard-phone');
+  const ear = phone?.getObjectByName('yard-receiver'), cord = phone?.getObjectByName('phone-cord');
+  if (!phone || !ear || !(cord instanceof PhoneCord) || !visitor || !hand) return;
+  const rest = ear.position.clone(), grip = new THREE.Vector3();
+  const reset = visitor.takeMark(8.81, 6.86, 1.88, {
+    'upperarmr.quaternion': e(1.96, 0, 0.72),
+    'lowerarmr.quaternion': e(-0.82, 0, 0.42),
+    'head.quaternion': e(-0.12, -0.21, -0.12),
+    'lowerarml.quaternion': e(-0.3, 0, 0.53),
+  });
+  ear.rotation.set(0.38, 0, 0.4);
+  at.set(9.04, 1.56, 6.02);
+  return closeUp(cast, [visitor], {
+    framing: frame(4.74, 4.17),
+    tick() {
+      ear.position.copy(phone.worldToLocal(hand.getWorldPosition(grip)));
+      cord.connect(ear);
+    },
+    dispose() {
+      ear.position.copy(rest);
+      ear.rotation.set(0, 0, 0);
+      cord.connect(ear);
+      reset();
+    },
+  });
 }
 
 export function whitlocks(shot: Call, at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, set: THREE.Object3D): Performance | undefined {

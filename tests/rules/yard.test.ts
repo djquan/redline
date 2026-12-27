@@ -37,6 +37,8 @@ test.each(['flags', 'whistle', 'show-receipt', 'walk-away'])('the night mail rem
   });
   expect(problems).toEqual([]);
   expect(lines.some(l => l.includes('NIGHT MAIL'))).toBe(true);
+  expect(lines.some(l => l.includes('I’ll ring you back'))).toBe(route === 'show-receipt');
+  expect(lines.some(l => l.includes('little hammer between the bells'))).toBe(route === 'show-receipt');
   expect(fights.filter(f => f.scene === 'yard').map(f => f.goal?.kind)).toEqual(route === 'flags' ? ['signal'] : []);
   expect(tale.flags.includes('sent-on')).toBe(route !== 'walk-away');
   expect(lines.some(l => l.includes('In a second-grade classroom'))).toBe(route !== 'walk-away');

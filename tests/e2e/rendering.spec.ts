@@ -399,9 +399,23 @@ test('the night mail steams and rejects the letter unless motion is reduced', as
     return { steaming: start !== vertices.getX(18), z: stage.world.getObjectByName('nells-letter')!.position.z };
   });
   expect((await sample()).steaming).toBe(true);
+  const answer = () => page.evaluate(async () => {
+    const { stage } = window.redline;
+    stage.showObject('yard-call', true);
+    const lever = stage.world.getObjectByName('yard-hammer')!;
+    let swing = 0;
+    const start = performance.now();
+    while (performance.now() - start < 1550) {
+      await new Promise(requestAnimationFrame);
+      swing = Math.max(swing, Math.abs(lever.rotation.z));
+    }
+    return swing;
+  });
+  expect(await answer()).toBeGreaterThan(0.1);
   await expect.poll(async () => (await sample()).z, { intervals: [100], timeout: 10_000 }).toBeLessThan(4.5);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await expect.poll(sample).toEqual({ steaming: false, z: expect.closeTo(4.76) });
+  expect(await answer()).toBe(0);
   await page.evaluate(scene => window.redline.stage.load(scene, 'night'), SCENES.metro!);
   expect(await page.evaluate(() => !!window.redline.stage.world.getObjectByName('night-post'))).toBe(false);
 });

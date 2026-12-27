@@ -2,6 +2,7 @@ import type { Look } from '../rules/look';
 import type { Cast } from '../rules/monster';
 import type { Director } from './director';
 import { TRAVELLER, WORKER, chorus, only } from './people';
+import { ARTHUR } from './window';
 import type { World } from './world';
 
 export const RITA = { name: 'Rita Bell', look: { ...TRAVELLER, cloth: '#156053', hair: '#c2b5aa', accent: '#ca8a36', features: ['post-coat', 'mail-cap'] } satisfies Look };
@@ -34,11 +35,11 @@ export async function nightMail(d: Director, w: World) {
   await d.say(null, 'You sit on the edge of a cart. The envelope goes quite still.');
   await d.look(signalView.at, signalView.wide, signalView);
   await d.say(RITA, 'Now I can take it off the car. I need two green lamps for that. Our boys see anybody cross the line before the green and they do their level best to kill them.', 'They’ve been sorting mail since 1912. They’re very good at the first part of an instruction.');
-  const c = await d.choose(RITA, 'I’d take it kindly if you could get all of them back to me. I’m short as it is.', [
-    { id: 'flags', text: 'Cross the tracks. Light both signals.', why: 'Keep the sorters alive and Rita can help you later' },
-    { id: 'whistle', text: 'Give the clear signal yourself. Two long notes on the whistle.', check: { skill: 'performance', dc: 19 } },
-    ...only(w.is('courier'), { id: 'countersign', text: '“Write out the order to stand down. Send it registered.”', why: 'Courier' }),
-    ...only(w.has('minute-returned'), { id: 'show-receipt', text: 'Get Arthur on the yard phone. He knows how to give two rings.', why: 'The Night Window' }),
+  const c = await d.choose(RITA, 'I’d take it kindly if you could get all four back to me. I’m short as it is.', [
+    ...only(w.is('courier'), { id: 'countersign', text: '“Write out the order to stand down. Send it registered.”', why: 'Courier · No fight' }),
+    ...only(w.has('minute-returned'), { id: 'show-receipt', text: 'Call Arthur. Two rings on the yard phone mean all clear.', why: 'The Night Window · No fight' }),
+    { id: 'flags', text: 'Cross the tracks. Light both signals.', why: 'Fight · Spare all four to earn Rita’s help' },
+    { id: 'whistle', text: 'Whistle the all-clear. If they don’t buy it, run for the signals.', check: { skill: 'performance', dc: 19 } },
     { id: 'walk-away', text: 'Let the mail go by.' },
   ]);
   await d.showObject('cart-seat', false);
@@ -53,13 +54,21 @@ export async function nightMail(d: Director, w: World) {
     await d.look({ x: 11, y: 6 }, 1.35);
     await d.signals(sites.map(at => ({ at, lit: true })));
   };
-  if (c.id === 'countersign' || c.id === 'show-receipt' || c.passed) await clear();
+  if (c.id === 'countersign' || c.passed) await clear();
   if (c.id === 'countersign') {
     await d.say(null, 'You fold the order in four, show them the red edge of your bag and wait. A very young man comes across the line to sign for it.', 'He reads it, goes back, gets the others. Four signatures, two green lamps. The young man comes back for a receipt for the receipt.');
     await d.say(RITA, 'First day. Every day since he started.');
     w.did('You signed for the night shift.');
-  } else if (c.id === 'show-receipt') await d.say(null, 'Arthur doesn’t even ask why. Two rings. The lamps change. All down the track men take out their watches and give them a shake.');
-  else if (c.passed) await d.say(RITA, 'Lord, you sound just like the old Baltimore train. Even got the little wheeze at the end.');
+  } else if (c.id === 'show-receipt') {
+    await d.say({ ...ARTHUR, name: 'Arthur Whitlock · on the phone', acting: 'yard-line' }, 'Eckington? Hang up. I’ll ring you back. Don’t let anybody pick up, mind.');
+    await d.look({ x: 4, y: 2 }, 0.235);
+    await d.showObject('yard-call', true);
+    await d.cue('two-rings');
+    await d.say(null, 'Two rings. The little hammer between the bells comes to rest.');
+    await d.showObject('yard-call', false);
+    await clear();
+    await d.say(null, 'Both lamps go green. All down the track men take out their watches and give them a shake.');
+  } else if (c.passed) await d.say(RITA, 'Lord, you sound just like the old Baltimore train. Even got the little wheeze at the end.');
   else {
     if (c.id === 'whistle') await d.say(RITA, 'That’s “livestock loose upon the line.” They’ll be out with the ropes. Run!');
     await d.look({ x: 10, y: 5 }, 1.35);

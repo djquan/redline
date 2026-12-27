@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { Actor } from './actor';
 import { batchSolids, box, cyl, mat } from './solids';
 import { steamRibbon } from './steam';
+import { yardPhone } from './yard';
 
 function paper(name: string, width: number, depth: number, paint: (g: CanvasRenderingContext2D) => void) {
   const c = document.createElement('canvas');
@@ -90,6 +91,9 @@ type Player = { actor: Actor; ring: THREE.Mesh };
 export function nightPost() {
   const root = new THREE.Group();
   root.name = 'night-post';
+  const { cabinet, hammer } = yardPhone();
+  root.add(cabinet);
+  let call = Infinity;
   const vents = [-9.62, -2.38, 2.38, 9.62].map(x => {
     const joint = new THREE.Group();
     joint.position.set(20 + x, 0.67, 3.98);
@@ -162,6 +166,10 @@ export function nightPost() {
       case 'tap-letter':
         phase = 'tapping';
         break;
+      case 'yard-call':
+        call = visible ? 0 : Infinity;
+        hammer.rotation.z = 0;
+        break;
       case 'chess-letter':
         board.visible = true;
         letter.position.set(15.11, 1.62, 6.98);
@@ -193,6 +201,11 @@ export function nightPost() {
   }
   function tick(time: number, dt: number, still: boolean) {
     if (!still) for (let i = 0; i < vents.length; i++) vents[i]!(time * 0.78 + i * 2.8);
+    if (call < 1.15) {
+      call += dt;
+      const note = call - (call < 0.76 ? 0.14 : 0.76);
+      hammer.rotation.z = !still && note > 0 && note < 0.39 ? 0.25 * Math.sin(note * 64) : 0;
+    }
     if (phase === 'quiet') return;
     elapsed += dt;
     if (phase === 'rejected') {

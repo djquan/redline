@@ -2828,7 +2828,58 @@ for (const [route, reply, result] of [['countersign', 'send-on', 'five legs'], [
       })).toBe(true);
       await page.setViewportSize({ width: 412, height: 570 });
     }
+    if (route === 'show-receipt' || route === 'countersign') {
+      await reach(page, '.dialogue:has-text("since 1912") .next');
+      const first = talk.locator('[data-choice]').first();
+      await expect(first).toHaveAttribute('data-choice', route);
+      await expect(first).toContainText('No fight');
+      await expect(first).toBeInViewport({ ratio: 0.98 });
+    }
     await pick(route);
+    if (route === 'show-receipt') {
+      await expect(talk).toContainText('Arthur Whitlock · on the phone');
+      const listening = () => page.evaluate(() => {
+        const { stage, heroes } = window.redline;
+        const hero = stage.units.get(heroes[0]!.id)!.actor;
+        const receiver = stage.world.getObjectByName('yard-receiver')!;
+        const ear = receiver.getWorldPosition(receiver.position.clone());
+        const head = hero.root.getObjectByName('head')!.getWorldPosition(ear.clone());
+        const visible = [ear, head].every(point => {
+          const p = stage.project(point.clone());
+          return document.elementFromPoint(p.x, p.y) === stage.renderer.domElement;
+        });
+        return visible && ear.distanceTo(head) < 1 && ear.distanceTo(hero.grip('main')!.getWorldPosition(ear.clone())) < 0.1;
+      });
+      await expect.poll(listening).toBe(true);
+      await talk.locator('.next').tap();
+      await expect(talk).toContainText('Two rings');
+      await expect.poll(listening).toBe(false);
+      expect(await yard()).toMatchObject({ gold: 2, green: 0 });
+      const phone = () => page.evaluate(() => {
+        const { stage } = window.redline;
+        return ['yard-bells', 'yard-plate', 'yard-receiver'].every(name => {
+          const part = stage.world.getObjectByName(name);
+          if (!part?.visible) return false;
+          const { x, y } = stage.project(part.getWorldPosition(part.position.clone()));
+          return document.elementFromPoint(x, y) === stage.renderer.domElement;
+        });
+      });
+      for (const [width, height] of [[412, 570], [751, 390], [704, 850], [344, 545]] as const) {
+        await page.setViewportSize({ width, height });
+        await expect.poll(phone, { message: String(width) }).toBe(true);
+      }
+      if (reply === 'send-button') {
+        await page.reload();
+        await page.getByRole('button', { name: /^Continue/ }).tap();
+        await expect(talk).toContainText('Two rings');
+        await expect.poll(phone).toBe(true);
+        expect(await yard()).toMatchObject({ gold: 2, green: 0 });
+      }
+      await talk.locator('.next').tap();
+      await expect(talk).toContainText('lamps go green');
+      expect(await yard()).toMatchObject({ gold: 0, green: 2 });
+      await page.setViewportSize({ width: 412, height: 570 });
+    }
     if (reply) await pick(reply);
     await expect(talk).toContainText(result);
     expect(await post()).toMatchObject({

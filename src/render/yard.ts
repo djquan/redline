@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { batchSolids, box, cyl, glow, mat, sign } from './solids';
+import { PhoneCord } from './whitlocks';
 
 export function mailCar() {
   const g = new THREE.Group(), enamel = mat('#9e242b', { roughness: 0.44 }), ivory = mat('#edca94');
@@ -137,4 +138,61 @@ export function mailClock() {
   hand(46 * Math.PI / 30, -0.1, 0.77);
   hand((8 + 46 / 60) * Math.PI / 6, -0.1, 0.53);
   return batchSolids(g, [iron, trim]);
+}
+
+/** A magneto box on the clock post. The whole shift hears the same pair of bells. */
+export function yardPhone() {
+  const cabinet = new THREE.Group();
+  cabinet.name = 'yard-phone';
+  const oak = mat('#9a4925'), rim = mat('#5c2b22'), brass = mat('#eead4f'), ebony = mat('#191627');
+  const palette = [oak, rim, brass, ebony];
+  box(cabinet, 1.23, 1.78, 0.17, 0, -0.91, 0, rim);
+  box(cabinet, 1.08, 1.54, 0.48, 0, -0.76, 0.17, oak);
+  for (const y of [-0.77, 0.72]) box(cabinet, 1.19, 0.08, 0.53, 0, y, 0.17, rim);
+  for (const y of [-0.54, 0.41]) box(cabinet, 0.073, 0.19, 0.14, -0.54, y, 0.4, brass);
+  // Bell cups and the pivoting striker between them.
+  const bells = new THREE.Group();
+  bells.name = 'yard-bells';
+  for (const x of [-0.278, 0.278]) {
+    cyl(bells, 0.19, 0.235, 0.14, x, -0.07, 0, brass, 18).rotation.x = Math.PI / 2;
+    cyl(bells, 0.147, 0.19, 0.05, x, -0.025, 0.092, ebony, 18).rotation.x = Math.PI / 2;
+    cyl(bells, 0.04, 0.04, 0.06, x, -0.03, 0.14, brass, 8).rotation.x = Math.PI / 2;
+  }
+  batchSolids(bells, palette);
+  bells.position.set(0, 0.43, 0.48);
+  const hammer = new THREE.Group();
+  hammer.name = 'yard-hammer';
+  cyl(hammer, 0.017, 0.017, 0.28, 0, 0, 0, ebony);
+  cyl(hammer, 0.05, 0.05, 0.087, 0, 0.234, 0, brass).rotation.x = Math.PI / 2;
+  hammer.position.set(0, 0.147, 0.52);
+  // Fixed speaking horn, crank, and the loose earpiece on its hook.
+  cyl(cabinet, 0.09, 0.12, 0.22, 0, -0.21, 0.45, brass).rotation.x = Math.PI / 2;
+  cyl(cabinet, 0.224, 0.082, 0.28, 0, -0.24, 0.66, ebony).rotation.x = Math.PI / 2;
+  cyl(cabinet, 0.213, 0.227, 0.034, 0, -0.117, 0.8, brass).rotation.x = Math.PI / 2;
+  cyl(cabinet, 0.18, 0.18, 0.038, 0, -0.119, 0.818, ebony).rotation.x = Math.PI / 2;
+  box(cabinet, 0.27, 0.06, 0.066, 0.63, -0.08, 0.15, brass);
+  box(cabinet, 0.06, 0.28, 0.06, 0.74, -0.32, 0.15, brass);
+  cyl(cabinet, 0.054, 0.073, 0.22, 0.86, -0.43, 0.15, ebony).rotation.z = Math.PI / 2;
+  box(cabinet, 0.4, 0.05, 0.09, -0.66, 0.31, 0.32, brass);
+  const ear = new THREE.Group();
+  ear.name = 'yard-receiver';
+  cyl(ear, 0.079, 0.127, 0.51, 0, -0.18, 0, ebony);
+  cyl(ear, 0.135, 0.114, 0.08, 0, 0.29, 0, ebony);
+  cyl(ear, 0.125, 0.193, 0.16, 0, -0.33, 0, ebony);
+  cyl(ear, 0.194, 0.189, 0.04, 0, -0.36, 0, brass);
+  batchSolids(ear, palette);
+  ear.position.set(-0.78, 0, 0.41);
+  const cord = new PhoneCord(new THREE.Vector3(-0.38, -0.76, 0.32), -0.32);
+  cord.connect(ear);
+  cabinet.add(cord);
+  box(cabinet, 1.36, 0.4, 0.13, 0, 0.78, 0.36, brass);
+  const plate = new THREE.Mesh(new THREE.PlaneGeometry(1.28, 0.33),
+    sign([{ text: '2  ·  CLEAR', size: 95, color: '#fff5cc' }], 1.28, 0.33, '#133438'));
+  plate.position.set(0, 0.98, 0.43);
+  plate.name = 'yard-plate';
+  batchSolids(cabinet, palette);
+  cabinet.add(plate, bells, hammer, ear);
+  cabinet.rotation.y = Math.PI / 4;
+  cabinet.position.set(9.18, 2, 5.18);
+  return { cabinet, hammer };
 }

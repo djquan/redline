@@ -76,7 +76,7 @@ export async function read(seed: number, o: { letter?: Parameters<typeof newTale
         if (!present || !through.every(p => grid.open(p))) wrong('impossible walk');
       },
       cue: async sound => {
-        const places = { 'two-rings': ['window'], ringback: ['window'], service: ['window'], bell: ['tavern', 'ruin', 'mall'], knock: ['tavern', 'ruin', 'georgetown'], watch: ['georgetown'], doors: ['crypt', 'siding', 'georgetown', 'metro'], answer: ['carriage'] };
+        const places = { 'two-rings': ['window', 'yard'], ringback: ['window'], service: ['window'], bell: ['tavern', 'ruin', 'mall'], knock: ['tavern', 'ruin', 'georgetown'], watch: ['georgetown'], doors: ['crypt', 'siding', 'georgetown', 'metro'], answer: ['carriage'] };
         if (!places[sound].includes(scene) || (sound === 'answer' && !world.along('fizzwick'))) wrong('the wrong sound');
       },
       showObject: async item => {
