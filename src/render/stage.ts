@@ -1,4 +1,4 @@
-import { blueHouse, chalkRoad } from './blue-house';
+import { blueHouse, chalkRoad, postAtSlate } from './blue-house';
 import * as THREE from 'three';
 import { sneaker } from './last-car';
 import type { Stamp, Stamps } from '../rules/stamps';
@@ -855,6 +855,14 @@ export class Stage {
     }
     if (name.startsWith('blue-house:') && visible) {
       if (!this.set.getObjectByName('blue-house')) this.set.add(blueHouse(name.split(':').slice(1)));
+      return;
+    }
+    if (name === 'house-path') {
+      const stick = this.set.getObjectByName('slate-chalk');
+      if (stick) stick.visible = !visible;
+    }
+    if (visible && (name === 'house-note' || name.startsWith('house-address:'))) {
+      postAtSlate(this.set, name === 'house-note' ? undefined : name.slice('house-address:'.length));
       return;
     }
     if (name === 'chalk-road' && visible && !this.set.getObjectByName(name)) {

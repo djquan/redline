@@ -1,6 +1,6 @@
 import { kind, read } from './reader';
 import { expect, test } from 'vitest';
-import { houseArtists, houseDrawing } from '../../src/story/blue-house';
+import { houseAddress, houseArtists, houseDrawing } from '../../src/story/blue-house';
 import { storyItems } from '../../src/story/pack';
 import { buildOf, MATES, namesOf, newTale, World, type Mate } from '../../src/story/world';
 
@@ -67,6 +67,30 @@ test.each(['house-light', 'house-path'])('a complete interrupted story remembers
     expect(r.fights.some(f => f.chapter === 'street')).toBe(false);
   } else {
     expect(r.tale.flags).not.toContain('house-open');
+    const address = houseAddress(r.tale);
+    expect(address).toBeTruthy();
+    expect(r.lines.some(line => line.includes(address!) && line.includes('Mind your fingers'))).toBe(true);
     expect(storyItems(r.tale).find(i => i.icon === 'chalk')?.text).toContain('light');
   }
+});
+
+test('each pair offers two addresses of their own and the chosen one stays in the pack', () => {
+  const seen = new Set<string>();
+  for (const [i, one] of MATES.entries()) for (const two of MATES.slice(i + 1)) {
+    const w = waiting(one, two), art = houseArtists(w)!;
+    w.flag(art.signature);
+    w.flag('house-light');
+    for (const [j, { name, line }] of art.addresses.entries()) {
+      expect(line).toContain(name);
+      expect(name.length).toBeLessThanOrEqual(16);
+      expect(seen.has(name)).toBe(false);
+      seen.add(name);
+      const told = structuredClone(w.tale);
+      told.flags.push(j === 0 ? 'house-left' : 'house-right');
+      const card = storyItems(told).find(item => item.icon === 'chalk');
+      expect(card?.name).toBe(name);
+      expect(card?.text).toContain(namesOf(art.pair));
+    }
+  }
+  expect(seen.size).toBe(30);
 });

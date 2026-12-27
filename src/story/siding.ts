@@ -191,6 +191,59 @@ async function blueHouse(d: Director, w: World, art: House) {
   await d.look({ x: 9.5, y: 7.5 }, 0.83);
 }
 
+function slateLabel(w: World, drawing: House) {
+  if (!w.has('house-light')) return 'Unfinished path';
+  return drawing.pair.every(m => w.ours(m)) ? 'Name the house' : 'Still lit';
+}
+
+async function lastSlate(d: Director, w: World, drawing: House) {
+  const [a, b] = drawing.pair;
+  const together = w.ours(a) && w.ours(b);
+  const acting = { artists: drawing.pair };
+  const close = () => d.look(SLATE, 0.32, { acting: 'blue-slate' });
+  if (!w.has('house-light')) {
+    await close();
+    await d.say(null, 'You try to draw a little more road. It goes over the edge of the slate, across your palm and stops at your wrist. The chalk’s all gone.');
+    w.flag('chalk-spent');
+  } else if (!together) {
+    const left = drawing.pair.find(m => w.ours(m));
+    if (left) {
+      const missing = left === a ? b : a;
+      const died = w.bond(missing).standing === 'dead';
+      await d.showObject(died ? 'house-curtains' : 'house-note', true);
+      await close();
+      if (died) {
+        await d.say(null, `${firstName(left)} has drawn the curtains. Through a gap you can still see the light. Someone’s been over ${firstName(missing)}’s initial in fresh chalk.`);
+      } else {
+        const note = left === 'maren' && missing === 'brannoch' && w.has('bridge-told')
+          ? 'Brannoch. The fire’s yours tonight. I’ll take my watch down by the tracks.'
+          : `${firstName(missing)}, knock twice when you get in. I want to know you made it.`;
+        await d.say(null, `${firstName(left)} leaves a note under the little door. “${note}”`);
+      }
+    } else {
+      await close();
+      await d.say(null, `The initials are still there. ${namesOf(drawing.pair)}. When you put a finger to the window, you can feel the heat of the fire inside.`);
+    }
+  } else {
+    const [left, right] = drawing.addresses;
+    await d.look(SLATE, 0.48, { acting });
+    await d.say(null, `${namesOf(drawing.pair)} mean to write to each other if the train separates them. They’ve agreed on the house. They’re stuck on the address.`);
+    await d.say({ ...as(a), to: as(b), acting }, left.line);
+    await d.say({ ...as(b), to: as(a), acting }, right.line);
+    const c = await d.choose({ ...as(a), acting }, 'You lit the window. What do we put on the brass plate?', [
+      { id: 'house-left', text: left.name, why: firstName(a) + '’s suggestion' },
+      { id: 'house-right', text: right.name, why: firstName(b) + '’s suggestion' },
+    ]);
+    const address = c.id === 'house-left' ? left.name : right.name;
+    w.flag(c.id);
+    w.did(`You can write to ${namesOf(drawing.pair)} at ${address}, the Siding.`);
+    await d.showObject(`house-address:${address}`, true);
+    await close();
+    await d.say(null, `“${address}, the Siding.” You try it with an empty envelope. Halfway under the door, someone takes it from you.`);
+  }
+  await d.look({ x: 9.5, y: 7.5 }, 0.83);
+}
+
 async function camp(d: Director, w: World, night: 0 | 1 | 2, title: string, late: readonly Mate[] = []) {
   await d.scene('siding', 'night', 'solo');
   const leaving = MATES.filter(m => w.fedUp(m));
@@ -234,8 +287,8 @@ async function camp(d: Director, w: World, night: 0 | 1 | 2, title: string, late
       ? { at: BESIDE_SMITH, facing: SPOTS.brannoch.at, footprint: [BESIDE_SMITH] } : SPOTS[m];
     if (shared) await d.showObject('shared-log', true);
     const spot = await d.roam([
-      ...(drawing ? [{ id: 'house', label: 'Blue house', model: 'blue-house', at: SLATE, height: 2.65,
-        footprint: [SLATE], done: !artists || talked.has('house') }] : []),
+      ...(drawing ? [{ id: 'house', label: kept ? slateLabel(w, kept) : 'Blue house', model: 'blue-house', at: SLATE, height: 2.65,
+        footprint: [SLATE], done: w.has('house-open') || talked.has('house') }] : []),
       ...(label ? [{ id: 'trunk', label, at: TRUNK }] : []),
       ...(pot ? [{ id: 'supper', label: pot, at: FIRE, gatherAt: [{ x: 8, y: 9 }], footprint: [FIRE, ...COOKS], height: 3.1, purpose: 'lead' as const }] : []),
       ...w.mates.map((m) => ({ id: m, label: firstName(m), look: as(m).look, ...place(m), done: talked.has(m) })),
@@ -256,6 +309,7 @@ async function camp(d: Director, w: World, night: 0 | 1 | 2, title: string, late
     }
     talked.add(spot);
     if (spot === 'house' && artists) await blueHouse(d, w, artists);
+    else if (spot === 'house' && kept) await lastSlate(d, w, kept);
     else if (spot === 'supper') {
       await supper(d, w, night);
       for (const m of recipeFor(w.tale)?.cooks ?? []) if (w.ours(m)) await d.walk(m, [place(m).at]);

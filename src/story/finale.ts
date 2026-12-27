@@ -1,3 +1,4 @@
+import { houseAddress } from './blue-house';
 import { recipeFor } from './recipes';
 import { serveDenise, serveMarcus } from './supper';
 import { bellStreet } from './bell-street';
@@ -737,6 +738,8 @@ async function epilogue(d: Director, w: World, end: End) {
   } else if (w.has('sent-on')) told.push('In a second-grade classroom in Eckington, Nell pins a purple horse to the wall. She gives it a sixth leg. She says the one at the back looked lonely.');
   else if (w.has('sent-knight')) told.push('In a second-grade classroom in Eckington, a brass horse stands on a folded board. Every Thursday Nell polishes it with the corner of her shirt. Every Friday it moves.');
   else if (w.has('sent-button')) told.push('In a second-grade classroom in Eckington, Nell teaches the others to play chess. By Christmas the coats in the cloakroom are held shut with string.');
+  const address = houseAddress(w.tale);
+  if (address) told.push(`There’s a new entry in the post office book. “${address}, the Siding. Slide letters under the blue door.” In a different hand, “Mind your fingers.”`);
   const meal = w.has('supper-shared') ? recipeFor(w.tale) : undefined;
   const order = meal && `Hob chalks a new line on the board. “Supper for two. ${namesOf(meal.cooks)}’s ${meal.name.toLowerCase()}.” People keep coming in on their own to see who sits down.`;
   if (order) told.push(order);

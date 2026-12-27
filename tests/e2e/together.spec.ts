@@ -659,3 +659,34 @@ test('a guest rejoins at the blue house and helps draw the path to M Street', as
   }
   expect(errors).toEqual([]);
 });
+
+test('both players can read the address they chose after the guest rejoins the last camp', async ({ page: host, browser }) => {
+  test.setTimeout(tableTimeout);
+  const { friend, errors } = await sitDown(host, browser, 'siding-3', ['maren', 'pip', 'ilyrene'], w => {
+    w.flag('house-pip-ilyrene'); w.flag('house-light');
+  });
+  const party = [host, friend];
+  const arrive = (selector: string) => Promise.all(party.map(p => pages(p, () => p.locator(selector).isVisible())));
+  const mark = '.marker:has-text("Name the house")', choose = '[data-choice=house-right]';
+  await arrive(mark);
+  await host.locator(mark).click();
+  await arrive(choose);
+  await friend.locator(choose).click();
+  await expect(host.locator(choose)).toContainText('Bob would do this', slow);
+  await host.locator(choose).click();
+  for (const p of party) await expect(p.locator('.dialogue:visible')).toContainText('Ten Steps, the Siding', slow);
+  const rest = '.marker:has-text("Lie down")';
+  await arrive(rest);
+  await friend.reload();
+  await arrive(rest);
+  for (const p of party) {
+    expect(await p.evaluate(() => {
+      const { stage } = window.redline;
+      return [stage.world.getObjectByName('house-address')?.userData.address, stage.world.getObjectByName('house-note')?.visible];
+    })).toEqual(['Ten Steps', false]);
+    await expect(p.locator(mark)).toHaveCount(0);
+    await p.locator('.open-pack').click();
+    await expect(p.locator('[data-icon=chalk]')).toContainText('Ten Steps');
+  }
+  expect(errors).toEqual([]);
+});

@@ -32,7 +32,9 @@ export function blueHouse(artists: readonly string[]) {
   board.rotation.x = -0.48;
   box(board, 2.17, 1.69, 0.16, 0, -0.845, 0, oak);
   box(board, 2.2, 0.105, 0.27, 0, -0.87, 0.08, dark);
-  box(board, 0.35, 0.07, 0.07, -0.58, -0.76, 0.15, chalk).rotation.y = 0.1;
+  const stick = box(board, 0.35, 0.07, 0.07, -0.58, -0.76, 0.15, chalk);
+  stick.name = 'slate-chalk';
+  stick.rotation.y = 0.1;
   for (const x of [-1.04, 1.04]) for (const y of [-0.78, 0.78]) {
     cyl(board, 0.034, 0.034, 0.04, x, y - 0.02, 0.086, brass, 7).rotation.x = Math.PI / 2;
   }
@@ -103,10 +105,61 @@ export function blueHouse(artists: readonly string[]) {
     g.shadowBlur = 28;
     for (const x of [99, 121]) for (const y of [206, 228]) g.fillRect(x, y, 16, 17);
   });
+  layer('house-curtains', 0.108, g => {
+    g.fillStyle = '#ad3644';
+    g.fill(new Path2D('M92 200H115L108 250L89 252ZM118 200H142L146 249L126 251Z'));
+    g.lineWidth = 4; g.strokeStyle = '#f47c56';
+    g.stroke(new Path2D('M104 202L99 247M130 202L136 245'));
+    g.strokeStyle = white; g.lineWidth = 6;
+    g.stroke(new Path2D('M85 199L150 197'));
+  });
   stand.add(board);
   stand.rotation.y = Math.PI / 4;
   stand.position.set((SLATE.x + 0.5) * UNIT, 0, (SLATE.y + 0.5) * UNIT);
   return batchSolids(stand, [oak, brass, dark]);
+}
+
+/** The new address travels in the same prop journal as the drawing.
+ * A note for someone who left stays halfway under the door. */
+export function postAtSlate(set: THREE.Object3D, address?: string) {
+  const slate = set.getObjectByName('blue-slate');
+  if (!slate || slate.getObjectByName('house-note')) return;
+  if (address) {
+    const sheet = document.createElement('canvas');
+    sheet.width = 600; sheet.height = 122;
+    const g = sheet.getContext('2d')!;
+    const metal = g.createLinearGradient(0, 0, 0, 122);
+    metal.addColorStop(0, '#ffeb94'); metal.addColorStop(0.46, '#ffc663'); metal.addColorStop(1, '#bf6c28');
+    g.fillStyle = metal;
+    g.fillRect(0, 0, 600, 122);
+    g.strokeStyle = '#763f21'; g.lineWidth = 4; g.strokeRect(7, 7, 586, 108);
+    g.fillStyle = '#2b1921'; g.font = '900 74px Overpass, sans-serif'; g.textAlign = 'center';
+    g.fillText(address, 300, 87, 510);
+    for (const x of [27, 573]) { g.beginPath(); g.arc(x, 60, 8, 0, Math.PI * 2); g.fill(); }
+    const map = new THREE.CanvasTexture(sheet);
+    map.colorSpace = THREE.SRGBColorSpace;
+    const plate = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.23, 0.033), new THREE.MeshBasicMaterial({ map }));
+    plate.name = 'house-address';
+    plate.userData.address = address;
+    plate.position.set(-0.386, -0.592, 0.037);
+    slate.add(plate);
+  }
+  const letter = document.createElement('canvas');
+  letter.width = 144; letter.height = 96;
+  const g = letter.getContext('2d')!;
+  g.fillStyle = '#ffedc8'; g.fillRect(0, 0, 144, 96);
+  g.strokeStyle = '#914728'; g.lineWidth = 8; g.strokeRect(0, 0, 144, 96);
+  g.stroke(new Path2D('M0 0L72 57L144 0M0 96L52 46M144 96L92 46'));
+  g.fillStyle = '#ce2747'; g.beginPath(); g.arc(72, 57, 18, 0, Math.PI * 2); g.fill();
+  const map = new THREE.CanvasTexture(letter);
+  map.colorSpace = THREE.SRGBColorSpace;
+  const note = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.133, 1, 48), new THREE.MeshBasicMaterial({ map }));
+  note.name = 'house-note';
+  // During a replay after delivery the close-up won't run again.
+  note.visible = !address;
+  note.position.set(-0.25, -0.433, 0.064);
+  note.rotation.z = -0.1;
+  slate.add(note);
 }
 
 export function atTheSlate(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, set: THREE.Object3D, artists?: readonly [string, string]) {
@@ -115,6 +168,9 @@ export function atTheSlate(at: THREE.Vector3, cast: ReadonlyMap<string, Performe
   slate.getWorldPosition(at);
   const a = artists && cast.get(artists[0])?.actor, b = artists && cast.get(artists[1])?.actor;
   if (!a || !b) {
+    const note = slate.getObjectByName('house-note');
+    const post = slate.getObjectByName('house-address') && note instanceof THREE.Mesh ? note : undefined;
+    if (post) post.visible = true;
     const request = set.getObjectByName('house-request');
     const answered = set.getObjectByName('house-light')?.visible || set.getObjectByName('house-path')?.visible;
     const ink = !answered && request instanceof THREE.Mesh && request.geometry instanceof THREE.PlaneGeometry ? request.geometry : undefined;
@@ -122,12 +178,20 @@ export function atTheSlate(at: THREE.Vector3, cast: ReadonlyMap<string, Performe
     return closeUp(cast, [], {
       featured: slate, framing: frame(2.6, 2.12),
       tick(dt, still) {
-        if (!ink) return;
         elapsed += dt;
+        if (post) {
+          const tug = still ? 1 : THREE.MathUtils.smoothstep(elapsed, 0.8, 1.08);
+          post.position.y = -0.433 + tug * 0.133;
+          post.geometry.setDrawRange(6 * Math.round(48 * tug), Infinity);
+        }
+        if (!ink) return;
         const rows = ink.parameters.heightSegments;
         ink.setDrawRange(0, 6 * Math.ceil(rows * (still ? 1 : Math.min(1, 0.43 + elapsed * 0.53))));
       },
-      dispose() { ink?.setDrawRange(0, Infinity); },
+      dispose() {
+        ink?.setDrawRange(0, Infinity);
+        if (post) post.visible = false;
+      },
     });
   }
   const left = a.takeMark(at.x - 1.22, at.z + 1.58, 1.76, {});

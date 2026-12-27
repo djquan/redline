@@ -3282,6 +3282,92 @@ for (const [choice, width, height] of [['path', 344, 545], ['light', 751, 390]] 
   });
 }
 
+for (const [choice, width, height, address] of [['left', 344, 545, 'Button Row'], ['right', 751, 390, 'Ten Steps']] as const) {
+  test(`Pip and Ilyrene give the blue house an address at ${width} · ${choice}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await openStory(page, 'siding-3', tale(['maren', 'pip', 'ilyrene'], w => {
+      w.flag('house-pip-ilyrene'); w.flag('house-light');
+    }), 7, { largeText: true, reduceMotion: choice === 'right' });
+    const talk = page.locator('.dialogue:visible'), next = talk.locator('.next');
+    await next.tap();
+    const plate = page.locator('.marker:has-text("Name the house")');
+    await expect(plate).toBeVisible();
+    await plate.tap();
+    await expect(talk).toContainText('write');
+    await next.tap();
+    await expect(talk).toContainText('Button Row');
+    await expect(page.locator('.speaker-name')).toHaveText('Pip Underlark');
+    await next.tap();
+    await expect(talk).toContainText('Ten Steps');
+    await expect(page.locator('.speaker-name')).toHaveText('Ilyrene Vash');
+    await next.tap();
+    await expect(talk).toContainText('brass plate');
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+    await expect(talk).toContainText('brass plate');
+    await expect.poll(() => lost(page, '.dialogue')).toEqual([]);
+    await page.locator('[data-choice=house-' + choice + ']').tap();
+    await expect(talk).toContainText(address);
+    const sign = () => page.evaluate(() => {
+      const { stage } = window.redline;
+      const board = stage.world.getObjectByName('house-address');
+      if (!board?.visible) return;
+      const at = board.getWorldPosition(board.position.clone());
+      const p = stage.project(at);
+      return document.elementFromPoint(p.x, p.y) === stage.renderer.domElement ? board.userData.address : null;
+    });
+    await expect.poll(sign).toBe(address);
+    await page.setViewportSize({ width: 704, height: 850 });
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+    await expect(talk).toContainText(address);
+    await expect.poll(sign).toBe(address);
+    await next.tap();
+    await expect(page.locator('.marker:has-text("Lie down")')).toBeVisible();
+    await expect(plate).toHaveCount(0);
+    await page.locator('.open-pack').tap();
+    await expect(page.locator('[data-icon=chalk]')).toContainText(address);
+    await expect(page.locator('[data-icon=chalk]')).toContainText('Pip and Ilyrene');
+  });
+}
+
+for (const fate of ['gone', 'dead', 'both', 'unused'] as const) {
+  test(`at the last fire the slate remembers who is missing and where the road ended · ${fate}`, async ({ page }) => {
+    await page.setViewportSize({ width: 344, height: 540 });
+    await openStory(page, 'siding-3', tale(['maren', 'brannoch', 'pip'], w => {
+      w.flag('house-maren-brannoch'); w.flag(fate === 'unused' ? 'house-path' : 'house-light');
+      w.flag('street-peace');
+      if (fate === 'gone') { w.flag('bridge-told'); w.part('brannoch', 'gone'); }
+      if (fate === 'dead' || fate === 'both') w.part('brannoch', 'dead');
+      if (fate === 'both') w.part('maren', 'gone');
+    }), 7, { largeText: true, reduceMotion: true });
+    const talk = page.locator('.dialogue:visible');
+    await talk.locator('.next').tap();
+    const look = page.locator('.marker', { hasText: fate === 'unused' ? 'Unfinished path' : 'Still lit' });
+    await look.tap();
+    const text = { gone: 'The fire’s yours', dead: 'curtains', both: 'initials', unused: 'your wrist' }[fate];
+    await expect(talk).toContainText(text);
+    await page.setViewportSize({ width: 751, height: 390 });
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+    await expect(talk).toContainText(text);
+    await expect(page.locator('[data-choice^=house-]')).toHaveCount(0);
+    const result = await page.evaluate(() => {
+      const { stage } = window.redline;
+      const seen = (name: string) => !!stage.world.getObjectByName(name)?.visible;
+      return [seen('house-note'), seen('house-curtains'), seen('slate-chalk'), stage.units.has('maren'), stage.units.has('brannoch')];
+    });
+    expect(result).toEqual([fate === 'gone', fate === 'dead', fate !== 'unused', fate !== 'both', fate === 'unused']);
+    await talk.locator('.next').tap();
+    await expect(page.locator('.marker:has-text("Lie down")')).toBeVisible();
+    await expect(look).toHaveCount(0);
+    if (fate === 'unused') {
+      await page.locator('.open-pack').tap();
+      await expect(page.locator('[data-icon=chalk]')).toContainText('your wrist');
+    }
+  });
+}
+
 for (const choice of ['light', 'path']) test(`the chalk survives the bridge confession without calling Brannoch back from the Kettle · ${choice}`, async ({ page }) => {
   await page.setViewportSize({ width: 412, height: 570 });
   await openStory(page, 'siding-2', tale(['grukka', 'pip', 'ilyrene', 'maren', 'brannoch'], w => {
