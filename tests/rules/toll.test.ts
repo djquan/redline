@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { PREMADES } from '../../src/rules/premades';
 import { storyItems } from '../../src/story/pack';
-import { TOLL_NOTICE, tollFare } from '../../src/story/toll';
+import { TOLL_NOTICE, lastChance, tollFare } from '../../src/story/toll';
 import { World, newTale } from '../../src/story/world';
 
 test('the altar sketch records who used it and who drew it only when you learn those things', () => {
@@ -62,4 +62,37 @@ test('both companions have to cross together and the knot has to have held to qu
   expect(tollFare(w)).toEqual({ crew: true, fare: 50 });
   w.part('pip', 'gone');
   expect(tollFare(w)).toEqual({ crew: false, fare: 50 });
+});
+
+test('only the other half of a tied pair can intervene at the toll and only in person', () => {
+  const w = new World(newTale({ ...PREMADES[0]!, id: 'you' }));
+  w.join('maren'); w.join('pip'); w.join('grukka');
+  w.tale.aid = { healer: 'pip', patient: 'maren', method: 'mail-tube', raised: false };
+  expect(w.knotPartner('pip')).toBeUndefined();
+  w.flag('two-knots');
+  expect(w.knotPartner('pip')).toBe('maren');
+  expect(w.knotPartner('maren')).toBe('pip');
+  expect(w.knotPartner('grukka')).toBeUndefined();
+  expect(w.knotPartner('pip', 'along')).toBe('maren');
+  w.muster(['pip', 'grukka']);
+  expect(w.knotPartner('pip', 'along')).toBeUndefined();
+  expect(w.knotPartner('pip')).toBe('maren');
+  w.part('maren', 'gone');
+  expect(w.knotPartner('pip')).toBeUndefined();
+  expect(w.knotPartner('maren')).toBe('pip');
+});
+
+test('the last chance at the toll only offers ways out the party can actually use', () => {
+  const w = new World(newTale({ ...PREMADES[0]!, id: 'you' }));
+  w.join('maren'); w.join('pip');
+  w.earn(99);
+  const options = () => lastChance(w, 'maren').map(c => c.id);
+  expect(options()).toEqual(['defend', 'give']);
+  w.flag('ferry-pass');
+  expect(options()).toEqual(['cross', 'defend', 'give']);
+  w.earn(1);
+  expect(options()).toEqual(['cross', 'spend', 'defend', 'give']);
+  expect(lastChance(w, 'maren').find(c => c.id === 'give')).toMatchObject({ tone: 'blood', why: expect.stringContaining('Maren dies') });
+  w.flag('riders-saved');
+  expect(lastChance(w, 'maren').find(c => c.id === 'spend')?.text).toContain('50 silver');
 });

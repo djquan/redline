@@ -600,3 +600,36 @@ test('after a closed table, a returning host gets the chapter and keeps their la
   await expect.poll(() => page.evaluate(() => window.redline.battle!.line.answers.length)).toBeGreaterThanOrEqual(count);
   expect(await page.pageErrors()).toEqual([]);
 });
+
+test('both players see a companion intervene and can agree to withdraw the order after reconnecting', async ({ page: host, browser }) => {
+  test.setTimeout(tableTimeout);
+  const { friend, errors } = await sitDown(host, browser, 'mall', ['brannoch', 'ilyrene'], w => {
+    w.tale.aid = { healer: 'ilyrene', patient: 'brannoch', method: 'quilt', raised: true };
+    w.flag('two-knots');
+    w.earn(107);
+  });
+  const party = [host, friend];
+  const arrive = (selector: string) => Promise.all(party.map(p => pages(p, () => p.locator(selector).isVisible())));
+  for (const selector of ['.marker:has-text("Denise")', '[data-choice=so]', '[data-choice=one]', '[data-choice=ilyrene]']) {
+    await arrive(selector);
+    await host.locator(selector).click();
+  }
+  const pay = '[data-choice=spend]';
+  await arrive(pay);
+  await friend.reload();
+  await arrive(pay);
+  for (const p of party) {
+    await expect(p.locator('.speaker-name')).toHaveText('Brannoch Emberhand');
+    await expect(p.locator('[data-choice=give]')).toContainText('Ilyrene dies');
+  }
+  await friend.locator(pay).click();
+  await expect(host.locator(pay)).toContainText('Bob would do this', slow);
+  await host.locator(pay).click();
+  await arrive('.dialogue:has-text("PAID IN FULL")');
+  for (const p of party) {
+    expect((await worn(p)).filter(id => id.includes('/knots/'))).toHaveLength(2);
+    await p.locator('.open-pack').click();
+    await expect(p.locator('.story-items')).toContainText('Toll receipt');
+  }
+  expect(errors).toEqual([]);
+});

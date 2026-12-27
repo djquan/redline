@@ -10893,6 +10893,113 @@ test('the Mall reveals the bell after Denise points it out, then opens the door 
   await threshold();
 });
 
+const clasped = (page: Page) => page.evaluate(() => {
+  const { stage } = window.redline;
+  const wrist = (id: string) => {
+    const root = stage.units.get(id)!.actor.root;
+    return root.getObjectByName('handr')!.getWorldPosition(root.position.clone());
+  };
+  const left = wrist('maren'), right = wrist('pip');
+  return left.distanceTo(right) < 0.24 && [left, right].every(at => {
+    const p = stage.project(at);
+    return document.elementFromPoint(p.x, p.y) === stage.renderer.domElement;
+  });
+});
+
+async function nameAtPool(page: Page, name: 'pip' | 'maren', settings: { left?: boolean; ferry?: boolean; silver?: number } = {}) {
+  const t = tale(['maren', 'pip'], w => {
+    w.tale.aid = { healer: 'pip', patient: 'maren', method: 'mail-tube', raised: false };
+    w.flag('two-knots');
+    if (settings.left) w.muster([name]);
+    if (settings.silver) w.earn(settings.silver);
+    if (settings.ferry) w.flag('ferry-pass');
+  });
+  await openStory(page, 'mall', t, 7, { reduceMotion: true, largeText: true, lessons: false });
+  await reach(page, '.marker:has-text("Denise")');
+  await reach(page, '[data-choice=so]');
+  await reach(page, '[data-choice=one]');
+  await expect(page.locator('[data-choice=none]')).toContainText('Fight');
+  await expect(page.locator(`[data-choice=${name}]`)).toContainText(settings.left ? 'dies' : 'will object');
+  await page.locator(`[data-choice=${name}]`).tap();
+}
+
+test('Maren stops you pointing at Pip and you can put down silver instead, even after Continue', async ({ page }) => {
+  await page.setViewportSize({ width: 344, height: 545 });
+  await nameAtPool(page, 'pip', { silver: 103 });
+  const talk = page.locator('.dialogue:visible');
+  await expect(page.locator('.speaker-name')).toHaveText('Maren Holt');
+  await expect(talk).toContainText('Pip dies');
+  await expect(page.locator('[data-choice=spend]')).toContainText('100 silver');
+  expect((await saved(page)).tale.aboard).toBe(0);
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.speaker-name')).toHaveText('Maren Holt');
+  await expect(page.locator('[data-choice=spend]')).toBeVisible();
+  await page.setViewportSize({ width: 751, height: 390 });
+  await expect.poll(() => clasped(page)).toBe(true);
+  await page.locator('[data-choice=spend]').tap();
+  await expect(talk).toContainText('Don’t let go');
+  await expect.poll(() => clasped(page)).toBe(true);
+  await reach(page, '.dialogue:has-text("receipt") .next');
+  await expect(talk).toContainText('PAID IN FULL');
+  const t = (await saved(page)).tale;
+  expect(t.aboard).toBe(0);
+  expect(t.silver).toBe(3);
+  expect(t.bonds.pip.standing).toBe('along');
+  expect(t.bonds.pip.regard).toBe(-2);
+  expect(t.deeds).toContain('Maren stood up for Pip at the pool. You took back the order.');
+  expect(t.flags).toContain('toll-paid');
+  expect(t.flags).not.toContain('paid-pip');
+});
+
+test('Pip can save Maren with the night ferry pass', async ({ page }) => {
+  await page.setViewportSize({ width: 751, height: 390 });
+  await nameAtPool(page, 'maren', { ferry: true });
+  await expect(page.locator('.speaker-name')).toHaveText('Pip Underlark');
+  await expect(page.locator('[data-choice=spend]')).toHaveCount(0);
+  await expect.poll(() => clasped(page)).toBe(true);
+  await page.locator('[data-choice=cross]').tap();
+  await reach(page, '.dialogue:has-text("half the town") .next');
+  await expect(page.locator('.dialogue')).toContainText('EVERYONE');
+  await page.locator('.dialogue .next').tap();
+  await expect(page.locator('.dialogue')).toContainText('Georgetown');
+  expect((await saved(page)).tale.flags).toContain('ferry-crossed');
+  expect((await saved(page)).tale.bonds.maren.standing).toBe('along');
+});
+
+test('if there is no fare, standing with both friends means facing the Keeper together', async ({ page }) => {
+  await page.setViewportSize({ width: 704, height: 850 });
+  await nameAtPool(page, 'pip');
+  await expect(page.locator('.dialogue [data-choice]')).toHaveCount(2);
+  await page.locator('[data-choice=defend]').tap();
+  await reach(page, '.dialogue:has-text("Stop the Tollkeeper") .next');
+  await expect(page.locator('.goal')).toHaveText('Defeat the Tollkeeper');
+  expect(await page.evaluate(() => window.redline.battle!.e.get('pip').guardedBy)).toBe('maren');
+});
+
+for (const left of [false, true]) test(`a named life at the pool with the partner ${left ? 'at camp' : 'present'}`, async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 570 });
+  await nameAtPool(page, 'pip', { left });
+  if (!left) await page.locator('[data-choice=give]').tap();
+  await expect(page.locator('.speaker-name')).toHaveText('Pip Underlark');
+  await expect(page.locator('.dialogue')).toContainText('joke');
+  await reach(page, '.dialogue:has-text("keys") .next');
+  await expect(page.locator('.dialogue')).toContainText(left ? 'exact change' : 'wrist');
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.dialogue')).toContainText(left ? 'exact change' : 'wrist');
+  expect(await page.evaluate(() => window.redline.stage.units.has('pip'))).toBe(false);
+  await page.locator('.dialogue .next').tap();
+  await expect(page.locator('.dialogue')).toContainText(left ? 'Georgetown' : 'exact change');
+  const t = (await saved(page)).tale;
+  expect(t.bonds.pip.standing).toBe('dead');
+  expect(t.aboard).toBe(1);
+  expect(t.bonds.maren.regard).toBe(left ? -3 : -4);
+  await page.locator('.open-pack').tap();
+  await expect(page.locator('[data-icon=knots]')).toContainText('Pip');
+  await expect(page.locator('[data-icon=knots]')).not.toContainText('Once a fight');
+});
+
 test('two red knots get a rescue crew across the Mall even without Ray, and leave a signed receipt', async ({ page }) => {
   await page.setViewportSize({ width: 344, height: 545 });
   const t = tale(['maren', 'pip', 'grukka'], w => {

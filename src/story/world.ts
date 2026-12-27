@@ -213,6 +213,13 @@ export class World {
     const a = this.tale.aid;
     return this.has('two-knots') && (a?.healer === id || a?.patient === id);
   }
+  /** The companion still here to answer, even if the other has gone. */
+  knotPartner(m: Mate, where?: 'along') {
+    const a = this.tale.aid;
+    if (!a || !this.has('two-knots')) return;
+    const friend = a.patient === m ? a.healer : a.healer === m ? a.patient : undefined;
+    if (friend && (where ? this.along(friend) : this.ours(friend))) return friend;
+  }
   guardedBy(id: string) {
     const a = this.tale.aid;
     if (a && a.healer === id && this.has('two-knots') && this.along(a.healer) && this.along(a.patient)) return a.patient;

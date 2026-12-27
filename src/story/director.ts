@@ -18,7 +18,7 @@ import type { Mate, World } from './world';
 
 export type StoryCue = 'two-rings' | 'ringback' | 'service' | 'bell' | 'knock' | 'watch' | 'doors' | 'answer';
 export interface CampShot { companion: Mate; moment: 'ask' | 'stay' | 'friends' | 'part' }
-export interface KnotsShot { knots: [Mate, Mate]; moment: 'thread' | 'offer' | 'reply' | 'bound' | 'vouch' | 'confirm' }
+export interface KnotsShot { knots: [Mate, Mate]; moment: 'thread' | 'offer' | 'reply' | 'bound' | 'vouch' | 'confirm' | 'hold' }
 export interface CookingShot { cooks: Recipe['cooks']; speaking: Mate }
 export interface SupperShot { meal: Recipe['id'] | undefined; moment: 'gate' | 'steam' | 'stay' }
 export interface LampShot { lamp: true; stamp?: Stamp }

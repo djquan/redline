@@ -171,14 +171,41 @@ export function atTheFire(shot: Confession, at: THREE.Vector3, maren: Actor, smi
   };
 }
 
+/** Rotate each upper arm toward a shared point, keeping the original limb lengths.
+ * The shoulder and the hand are on different bones in the breathing clip. */
+function clasp(a: Actor, b: Actor) {
+  const point = new THREE.Vector3(), end = new THREE.Vector3(), direction = new THREE.Vector3();
+  const swivel = new THREE.Quaternion();
+  const reach = (actor: Actor) => {
+    const shoulder = actor.root.getObjectByName('upperarmr')!, hand = actor.root.getObjectByName('handr')!;
+    return {
+      shoulder,
+      meet() {
+        const parent = shoulder.parent!;
+        parent.worldToLocal(hand.getWorldPosition(end)).sub(shoulder.position).normalize();
+        parent.worldToLocal(direction.copy(point)).sub(shoulder.position).normalize();
+        shoulder.quaternion.premultiply(swivel.setFromUnitVectors(end, direction));
+      },
+    };
+  };
+  const left = reach(a), right = reach(b);
+  return () => {
+    left.shoulder.getWorldPosition(point);
+    point.lerp(right.shoulder.getWorldPosition(end), a.look.scale / (a.look.scale + b.look.scale));
+    point.y -= 0.19;
+    left.meet(); right.meet();
+  };
+}
+
 /** Both sleeves stay in frame at the pool and by the fire, even when the pair are different heights. */
 export function tieKnots({ knots, moment }: KnotsShot, at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, set: THREE.Object3D) {
   const a = cast.get(knots[0])?.actor, b = cast.get(knots[1])?.actor;
   if (!a || !b) return;
-  const pool = moment === 'vouch' || moment === 'confirm';
+  const pool = moment === 'vouch' || moment === 'confirm' || moment === 'hold';
   const x = pool ? 22.5 : 18.515, z = pool ? 19.55 : 18.285;
-  const left = a.takeMark(x - 0.555, z + 0.555, 2.09, {});
-  const right = b.takeMark(x + 0.555, z - 0.555, -0.32, {});
+  const hold = moment === 'hold' ? clasp(a, b) : undefined;
+  const left = hold ? a.takeMark(x - 0.47 * a.look.scale, z + 0.29 * a.look.scale, 2.27, {}) : a.takeMark(x - 0.555, z + 0.555, 2.09, {});
+  const right = hold ? b.takeMark(x + 0.47 * b.look.scale, z - 0.29 * b.look.scale, -0.67, {}) : b.takeMark(x + 0.555, z - 0.555, -0.32, {});
   const hands = [a, b].map((actor, i) => {
     const lift = 1.65 + (actor.look.scale - (i ? a : b).look.scale) * 1.3;
     return turn(actor, 'upperarmr', e(2.47, 0, 0.61), e(lift, 0, 0.14));
@@ -198,6 +225,7 @@ export function tieKnots({ knots, moment }: KnotsShot, at: THREE.Vector3, cast: 
         const t = still ? 1 : THREE.MathUtils.smoothstep(time, i * 0.25, 0.7 + i * 0.25);
         raise(moment === 'thread' ? t : moment === 'bound' ? 1 - t * 0.73 : 1);
       });
+      hold?.();
       thread?.tick();
       nod(still ? 1 : THREE.MathUtils.smoothstep(time, 0.62, 1.36));
     },

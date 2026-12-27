@@ -3,6 +3,7 @@ import type { Bystander, Chapter, Director, Speaker } from './director';
 import { CAROL, COYLE, DENISE, HOB, JULES, KEEPER, NETTLE, RAY, TRAVELLER, VANE, VOICE, WORKER, as, battle, chorus, crowd, only, spoken } from './people';
 import { rescueCrew, tollFare } from './toll';
 import { appeal } from './knots';
+import { handOver, nameFare } from './life-toll';
 import { boat, crossing, takeBoat } from './ferry';
 import { ALDIS } from './local';
 import { MATES, type Mate, type World, buildOf, firstName, namesOf } from './world';
@@ -216,9 +217,10 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
         { id: 'half', text: '“Get out of my way.” Draw your weapon.', why: w.tale.silver < fare ? `Fight · ${w.tale.silver} of ${fare} silver` : 'Fight the Tollkeeper' },
         { id: 'rite', text: 'Your shift ended ninety years ago. Go home.', why: `Fight · ${advantage} on success`, check: { skill: 'religion', dc: acolyte ? 11 : 15 } },
         ...only(w.has('knows-map'), { id: 'map', text: 'Show him where Ilyrene’s map ends. “Your line starts at Shady Grove.”', why: `Fight · ${advantage}` }),
-        ...only(w.beside.length > 0, { id: 'one', text: 'I won’t pay for them all. Take one, and let the rest by.', tone: 'blood' as const }),
+        ...only(w.beside.length > 0, { id: 'one', text: 'I won’t pay for them all. Take one, and let the rest by.', why: 'Choose a companion to die', tone: 'blood' as const }),
       ]);
-      if (c.id === 'pay') {
+      const named = c.id === 'one' ? await nameFare(d, w) : undefined;
+      if (c.id === 'pay' || named === 'pay') {
         w.flag('toll-paid');
         if (fare) {
           w.earn(-fare);
@@ -240,7 +242,7 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
           await d.say(KEEPER, 'Mind the step. We’ve had complaints.');
         }
         await d.meet([]);
-      } else if (c.id === 'ferry') {
+      } else if (c.id === 'ferry' || named === 'ferry') {
         await d.say(KEEPER, 'I wrote that rule. My wife used to come down to the landing with a light to walk me home.', 'First night she brought a stray dog. Second night, a little boy with no shoes. By the end of the month she was bringing half the town.');
         w.flag('ferry-crossed');
         w.did('The Tollkeeper honored the night ferry pass. Everybody crossed free.');
@@ -256,22 +258,9 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
         await d.look({ x: 10, y: 8 }, 0.5, { acting: 'ring-of-keys' });
         await d.say(null, 'He pins it on you, because you’re nearest. He puts the ring of keys in your hand, and closes the book, and takes off his hat. He walks into the long pool as if there were steps in it. The water doesn’t move.');
         await d.meet([]);
-      } else if (c.id === 'one') {
-        const who = await d.choose(KEEPER, 'That is the old way. It’s still in the book. Which?', [...w.beside.map((m) => ({ id: m, text: `${buildOf(m).name}.`, tone: 'blood' as const })), { id: 'none', text: 'No. Forget I said it.' }]);
-        if (who.id === 'none') { for (const m of w.beside) w.regard(m, -2); await d.say(null, 'Nobody says anything. You find yourself standing a little apart from the others.'); await toll(d, w); }
-        else {
-          const m = who.id as Mate, love = w.bond(m).heart === 'together';
-          await d.say(as(m), love ? 'Oh. It’s me. Look at me while you do it, then. You owe me that.' : { maren: 'I see. Somebody has to be on the wrong side of the gate. I do see.', brannoch: 'If it gets me to her, I’ll not even argue. But you didn’t ask me that, did you. You just pointed.', grukka: 'You’d better hope it takes.', pip: 'That’s a joke. It’s a joke, isn’t it? Tell him it’s a joke.', fizzwick: 'Who’s going to do the last verse?', ilyrene: 'I’d like it noted that I’d have found another way.' }[m]);
-          await d.look({ x: 10.1, y: 7.65 }, 0.62);
-          await d.say(null, `The Tollkeeper offers ${firstName(m)} his arm, quite courteously. The door at the water’s edge closes behind the two of them. For a moment you can still hear the keys.`);
-          w.bury(m); w.part(m, 'dead'); w.flag(`paid-${m}`); w.board(1); w.did(`You paid the toll with ${firstName(m)}.`);
-          for (const x of w.mates) w.regard(x, w.along(x) ? -4 : -3);
-          await d.meet([]);
-          await d.showObject('toll-door', false);
-          await d.gather();
-          await chorus(d, w, { maren: 'I’ve given that order. I never pointed.', pip: 'Which of us were you going to say second?', brannoch: 'You’ll tell me why. Not now. I’d not hear it.', ilyrene: 'One seat. I notice that I’ve already subtracted it.', fizzwick: 'I had a rhyme for that name. I’ve got it right here. What do I do with it?', grukka: 'You don’t feed the pack to the river. You turn round.' });
-          await d.say(DENISE, 'That was your friend. That was your friend, and you did it like exact change.');
-        }
+      } else if (named) {
+        if (named === 'fight') await toll(d, w);
+        else await handOver(d, w, named);
       } else {
         const short = c.id === 'map' || !!c.passed;
         if (c.id === 'map') {
