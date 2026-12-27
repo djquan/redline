@@ -93,9 +93,8 @@ export class World {
     const stamp = item.stamp ? ' · ' + STAMPS[item.stamp].name : '';
     this.tell({ kind: 'find', item, text: `${BOONS[item.id]!.name}${stamp} · Equip in Pack` });
   }
-  openChest() {
-    if (!this.chest) return;
-    const item = this.chest;
+  openChest(item = this.chest) {
+    if (!item) return;
     this.chest = undefined;
     this.stash(item);
     const { name, text } = BOONS[item.id]!;

@@ -14,6 +14,8 @@ type Person = Required<Speaker>;
 
 export const HOB: Person = { name: 'Hob Arden', look: look({ body: 'Rogue', skin: SKINS[1]!, hair: HAIRS[2]!, cloth: CLOTHS[2]!, accent: CLOTHS[1]!, features: ['beard', 'kettle-apron'], scale: 0.98 }) };
 export const VANE: Person = { name: 'Warden Vane', look: look({ body: 'Knight', skin: SKINS[4]!, hair: HAIRS[5]!, cloth: CLOTHS[5]!, accent: CLOTHS[2]!, cape: true }) };
+export const TERN: Person = { name: 'Warden Tern', look: { ...VANE.look, cape: false, skin: '#e0a878', hair: '#4a2f22', features: ['beard'] } };
+export const COYLE: Person = { name: 'Warden Coyle', look: { ...VANE.look, cape: false, hair: '#312429', features: ['beard'] } };
 export const TRAVELLER = look({ body: 'Rogue', skin: SKINS[4]!, hair: HAIRS[0]!, cloth: '#2a3a5e', accent: '#bf0d3e', features: ['satchel'] });
 export const DENISE: Person = { name: 'Denise Okafor', look: { ...TRAVELLER, features: ['radio-vest'] } };
 export const VELL: Person = { name: 'The Conductor', look: look({ body: 'Rogue_Hooded', skin: SKINS[0]!, cloth: '#7a1428', accent: '#e8c15a', cape: true, features: ['glow', 'academy-stole'] }) };

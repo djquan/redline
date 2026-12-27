@@ -192,6 +192,28 @@ test('Thornwood has a separate, optional find after the fight, even across inter
   expect(skipped.tale.flags).not.toContain('thornwood-chest');
 });
 
+test('the change of watch is learned, optional and remembered on M Street', async () => {
+  const route = (learn: boolean, relieve: boolean, quit = 0) => read(11, {
+    quit,
+    visit: ids => [learn ? 'tern' : '', 'road', 'vane', 'chest', 'stone', 'down'].find(id => ids.includes(id)),
+    lean: (cs, w) => ['knock', relieve ? 'relieve' : 'stand-watch', 'fight', 'go'].find(id => cs.some(c => c.id === id)) ?? kind(cs, w),
+  });
+  const quiet = await route(true, true);
+  expect(quiet.problems).toEqual([]);
+  expect(quiet.fights.some(f => f.chapter === 'thornwood')).toBe(false);
+  expect(quiet.tale.flags).toEqual(expect.arrayContaining(['watch-relieved', 'goblin-friends', 'watch-whistle']));
+  expect(quiet.lines.some(line => line.includes('let the dead go home'))).toBe(true);
+  expect(quiet.lines.some(line => line.includes('fought for OUR stairs'))).toBe(false);
+  expect((await route(true, true, 0.4)).tale).toEqual(quiet.tale);
+  for (const learn of [true, false]) {
+    const result = await route(learn, !learn, 0.25);
+    expect(result.problems).toEqual([]);
+    expect(result.tale.flags).not.toContain('watch-relieved');
+    const fight = result.fights.find(f => f.chapter === 'thornwood')!;
+    expect(fight.foes.find(f => f.name === 'Dreg')?.guest ?? false).toBe(learn);
+  }
+});
+
 test('loot counts hostiles independently of allied deaths, failed attempts and empty victories', () => {
   const w = new World(newTale(PREMADES[0]!));
   w.afterFight({ falls: 2, defeated: 2, living: 1, fallen: ['Friendly guard'] });

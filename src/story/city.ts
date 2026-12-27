@@ -1,6 +1,6 @@
 import type { Cast } from '../rules/monster';
 import type { Chapter, Director, Speaker } from './director';
-import { CAROL, DENISE, HOB, KEEPER, NETTLE, RAY, TRAVELLER, VANE, VOICE, WORKER, as, battle, chorus, crowd, only, spoken } from './people';
+import { CAROL, COYLE, DENISE, HOB, KEEPER, NETTLE, RAY, TRAVELLER, VANE, VOICE, WORKER, as, battle, chorus, crowd, only, spoken } from './people';
 import { tollFare } from './toll';
 import { boat, crossing, takeBoat } from './ferry';
 import { ALDIS } from './local';
@@ -17,7 +17,7 @@ const ANSWERING: Cast[] = [{ id: 'wight', ...KEEPER, hp: 35, at: { x: 10, y: 8 }
 const mother: Required<Speaker> = { name: 'The woman with the girl', look: { ...TRAVELLER, cloth: '#7a4d8f' } };
 const girl = { look: { ...mother.look, scale: 0.63, cloth: '#bc8532' }, holding: { off: 'garden-rake' } };
 const permit = { off: 'permit-sign' };
-const WARDENS: Cast[] = [{ id: 'archer-sentry', name: VANE.name, look: VANE.look, hp: 19 }, { id: 'cultist', name: 'Warden Coyle', hp: 16, look: { ...VANE.look, cape: false, hair: '#312429', features: ['beard'] } }, { id: 'cultist', name: 'Warden Tam', hp: 12, look: { ...VANE.look, cape: false, skin: '#e0a878', hair: '#ae5e30' } }];
+const WARDENS: Cast[] = [{ id: 'archer-sentry', ...VANE, hp: 19 }, { id: 'cultist', ...COYLE, hp: 16 }, { id: 'cultist', name: 'Warden Tam', hp: 12, look: { ...VANE.look, cape: false, skin: '#e0a878', hair: '#ae5e30' } }];
 const archer = { ...ALDIS, at: { x: 12, y: 5 }, facing: { x: 10, y: 7 } };
 const WATCH: Cast[] = [{ id: 'ruffian-foe', name: 'Neighborhood watch captain' }, { id: 'archer-sentry', name: VANE.name, look: VANE.look, guest: true }, { id: 'bandit' }, { id: 'cultist', name: 'A man with a golf club', look: WORKER }];
 
@@ -268,7 +268,9 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
       await d.say(VANE, 'And there you were at my table, taking a flask out of my hand. Here. The other half of your fifty. ' + (w.dead('keeper') || w.has('badge-used') ? 'You stopped the bell.' : 'You went down. That’s what I was paying for.'));
       await d.say(VANE, 'I can still get my town home if I fill that train. All I have to do is give the order. Those people across the street are somebody else’s to look after.');
       await chorus(d, w, { maren: 'I know that voice. That’s what I sounded like.', brannoch: 'There’s a wee girl over there with a rake.', grukka: 'She’s hunting a pen of sheep, and she wants me to call it hunting.', pip: 'That lady’s only got a sign. She’s going up against longbows with a sign.', ilyrene: 'It’s the same sum. She’s only drawn a line around who counts.' });
-      if (nettle) await d.say(NETTLE, 'You can’t shoot THEM! They fought for OUR stairs! You can shoot them, but then YOU’VE got to do the stairs!');
+      if (nettle) await d.say(NETTLE, w.has('watch-relieved')
+        ? 'Oi, Warden! They let the dead go home. You’d think you could do as much for the living.'
+        : 'You can’t shoot THEM! They fought for OUR stairs! You can shoot them, but then YOU’VE got to do the stairs!');
       const c = await d.choose(VANE, 'You can help, or you can stand aside. I’d take it as a kindness if you did one of them quickly.', [
         ...only(w.has('ferry-pass') && !w.has('ferry-crossed') && !w.has('town-ferry'), {
           id: 'town-ferry', text: '“Hob, count heads. I’ve got a ticket for everyone in my care.”', why: 'Give Tollgate your unused ferry pass',
@@ -298,7 +300,7 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
         await d.showObject('coyle-whistle', true);
         await d.say(null, 'One archer steps out. You put the little whistle in his hand. His thumb covers one name exactly.');
         await d.showObject('coyle-whistle', false);
-        await d.say({ name: 'Warden Coyle', look: WARDENS[1]!.look }, 'We shared it. Couldn’t afford two. You’d leave it in the arch when your watch was up.', 'Vane. You told me he went down there to save people. These are people.');
+        await d.say(COYLE, 'We shared it. Couldn’t afford two. You’d leave it in the arch when your watch was up.', 'Vane. You told me he went down there to save people. These are people.');
         await d.cue('watch');
         await d.showObject('lowered-bows', true);
         await d.say(null, 'He blows a long, ragged note. All along the line the Wardens unstring their bows. End of watch.');

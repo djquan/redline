@@ -96,7 +96,9 @@ kbd { font: 700 11px/1 var(--sign); color: var(--muted); margin-left: 8px; }
 .marker[data-purpose='exit'] { background: #f1cb83; border-color: #ffe9bb; color: #282218; box-shadow: 0 2px 8px #0008; }
 .marker[data-purpose='exit']::after { background: #f1cb83; border-color: #ffe9bb; }
 .marker[data-purpose='exit'].away::before { background: currentColor; }
-.marker[data-purpose='lead'] { color: #ffdfa6; border-width: 1px 4px; }
+.marker[data-purpose='lead'] { background: #183b36; color: #dbfff2; border-color: #91e5c6; border-width: 1px 4px; }
+.marker[data-purpose='lead']::after { background: #183b36; border-color: #91e5c6; }
+.marker[data-purpose='lead'].away::before { background: #91e5c6; }
 .marker[aria-current] { outline: 3px solid #edfff1; outline-offset: 2px; box-shadow: 0 0 18px #90f8ce99; }
 
 /* Screens */

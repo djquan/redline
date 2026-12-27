@@ -4852,6 +4852,20 @@ for (const [chapter, id, name] of [['thornwood', 'fizzwick', 'Dreg, take it OUT'
   });
 }
 
+for (const wolf of [false, true]) {
+  test('Maren counts the group she can see at Thornwood ' + (wolf ? 'with a wolf' : 'without a wolf'), async ({ page }) => {
+    await page.setViewportSize({ width: 412, height: 570 });
+    await openStory(page, 'thornwood', tale(wolf ? ['maren', 'brannoch'] : ['maren']));
+    await reach(page, '.dialogue:has-text("Dreg, take it OUT") .next');
+    await expect(page.locator('.speaker-name')).toHaveText('Maren Holt');
+    expect(await page.evaluate(() => [...window.redline.stage.units.keys()].filter(id => id.startsWith('foe-')).length)).toBe(wolf ? 3 : 2);
+    expect((await page.locator('.dialogue').innerText()).includes('wolf')).toBe(wolf);
+    await reach(page, '[data-choice=fight]');
+    await expect(page.locator('.dialogue')).toContainText('Nettle');
+    expect((await page.locator('.dialogue').innerText()).includes('wolf')).toBe(wolf);
+  });
+}
+
 test('Dreg has the glowing phone in his mouth until Fizzwick objects, even after Continue', async ({ page }) => {
   await page.setViewportSize({ width: 412, height: 570 });
   await openStory(page, 'thornwood', tale([]));
@@ -5621,7 +5635,10 @@ test('the survivor by the Kettle fire teaches the watch knock once and stays in 
   await expect(spoon).toHaveCount(0);
   await page.locator('.marker:has-text("Warden Vane")').tap();
   await reach(page, '[data-choice=yes]');
-  await reach(page, '.marker:has-text("The tapping spoon")');
+  await reach(page, '.dialogue:has-text("Before you take the north road") .next');
+  await expect(spoon).toHaveAttribute('data-purpose', 'lead');
+  await expect(spoon).toContainText('Tern');
+  await spoon.tap();
   await expect(page.locator('.speaker-name')).toHaveText('Warden Tern');
   await page.locator('.dialogue .next').tap();
   await expect(page.locator('.dialogue')).toContainText('Two short knocks');
@@ -5641,6 +5658,53 @@ test('the survivor by the Kettle fire teaches the watch knock once and stays in 
   await expect(spoon).toHaveCount(0);
   expect(await page.evaluate(() => window.redline.stage.units.has('tern'))).toBe(true);
   expect((await saved(page)).tale.flags).toContain('tern-knock');
+});
+
+test('Tern’s knock can relieve the watch without a fight, including after a fold and reload', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 570 });
+  await openStory(page, 'thornwood', tale(['maren'], w => w.flag('tern-knock')), 7, { largeText: true });
+  await reach(page, '[data-choice=knock]');
+  await reach(page, '.dialogue:has-text("saluted") .next');
+  const answer = page.locator('[data-choice=relieve]');
+  await expect(answer).toContainText('No fight');
+  await page.setViewportSize({ width: 751, height: 390 });
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await answer.tap();
+  await reach(page, '.marker:has-text("Open chest")');
+  await expect(page.locator('.dialogue')).toContainText('Lucky Token');
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.dialogue')).toContainText('Lucky Token');
+  // The cousins are still at the fire when we return to the open chest.
+  expect(await page.evaluate(() => ['foe-0', 'foe-1'].every(id => window.redline.stage.units.get(id)?.actor.root.visible))).toBe(true);
+  await page.locator('.dialogue .next').tap();
+  const stone = page.locator('.marker:has-text("Loose stone")');
+  await expect(stone).toHaveAttribute('data-purpose', 'lead');
+  await page.getByRole('button', { name: 'The story so far' }).tap();
+  await expect(page.locator('.current-page .lead')).toContainText('whistle');
+  await page.getByRole('button', { name: /^Close/ }).first().tap();
+  await stone.tap();
+  await expect(page.locator('.dialogue')).toContainText('COYLE');
+  await reach(page, '.marker:has-text("Go down")');
+  await expect(page.locator('.dialogue')).toContainText('Red hood');
+  const { tale: t } = await saved(page);
+  expect(t.bonds.fizzwick.standing).toBe('along');
+  expect(t.flags).toEqual(expect.arrayContaining(['watch-relieved', 'goblin-friends', 'watch-whistle']));
+  expect(t.deeds.some(line => line.startsWith('Battle loot'))).toBe(false);
+  expect(t.silver).toBe(0);
+  expect(t.pack).toEqual([{ id: 'token', stamp: 'dawn', source: 'Thornwood chest' }]);
+});
+
+test('the watch signal still lets you fight alongside the cousins', async ({ page }) => {
+  await page.setViewportSize({ width: 704, height: 850 });
+  await openStory(page, 'thornwood', tale(['maren', 'brannoch'], w => w.flag('tern-knock')), 7, { lessons: false });
+  await reach(page, '[data-choice=knock]');
+  await reach(page, '[data-choice=stand-watch]');
+  await reach(page, '.dialogue:has-text("OUR stairs") .next');
+  await expect.poll(() => page.evaluate(() => window.redline.battle?.e.creatures
+    .filter(c => c.guest && c.side === 'party').map(c => c.name).sort())).toEqual(['Dreg', 'Nettle']);
+  expect((await saved(page)).tale.flags).not.toContain('watch-relieved');
 });
 
 test('Hob keeps a place for Vane if the party saves its night ferry pass for M Street', async ({ page }) => {
@@ -5696,6 +5760,22 @@ const whistleStamps = (page: Page) => page.evaluate(async () => {
     for (let i = 0; i < pixels.length; i += 4) if (pixels[i]! > 180 && pixels[i + 1]! > 115) brass++;
     return brass > 8 ? 'brass' : 'covered';
   });
+});
+
+test('Nettle speaks up for the party that relieved the watch and the log remembers Coyle', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 660 });
+  await openStory(page, 'street', tale([], w => {
+    for (const key of ['goblin-friends', 'watch-relieved', 'watch-whistle']) w.flag(key);
+  }));
+  await reach(page, '.dialogue:has-text("somebody else’s to look after") .next');
+  await expect(page.locator('.speaker-name')).toHaveText('Nettle');
+  await expect(page.locator('.dialogue')).toContainText('let the dead go home');
+  await reach(page, '[data-choice=watch]');
+  await reach(page, '.dialogue:has-text("His thumb") .next');
+  await expect(page.locator('.speaker-name')).toHaveText('Warden Coyle');
+  await page.getByRole('button', { name: 'The story so far' }).tap();
+  await expect(page.locator('.last-line .byline .face')).toBeVisible();
+  await expect(page.locator('.last-line')).toContainText('Warden Coyle');
 });
 
 test('Coyle recognizes his brother’s whistle and stands down on M Street', async ({ page }) => {
@@ -9235,6 +9315,7 @@ test('search back through the Kettle after crossing into Thornwood and resuming'
   await expect(list).not.toContainText('The watchpost');
   await input.fill("WHISTLE'S");
   await expect(list).toContainText('Warden Tern');
+  await expect(list.locator('.byline .face')).toHaveCount(1);
   await expect(list).not.toContainText('Half now');
   await log.getByLabel('Show dialogue').selectOption('choices');
   await expect(log.getByRole('status')).toContainText('No matches');

@@ -5,13 +5,13 @@ import { STAMPS } from '../rules/stamps';
 import { impression } from '../render/ink';
 import type { Scene } from '../world/scenes';
 import { type Notice, type World, MATES, buildOf } from '../story/world';
-import { CAROL, DENISE, DREG, HESSA, HOB, KEEPER, MOTORMAN, NETTLE, RAY, VANE, VELL, VOLUNTEERS } from '../story/people';
+import { CAROL, COYLE, DENISE, DREG, HESSA, HOB, KEEPER, MOTORMAN, NETTLE, RAY, TERN, VANE, VELL, VOLUNTEERS } from '../story/people';
 import { findArt } from './findArt';
 import { face, h } from './dom';
 
 // Only use names already present in a line. Unidentified voices stay anonymous.
-const speakers = new Map([...MATES.map(buildOf), ...VOLUNTEERS, CAROL, DENISE, DREG, HESSA,
-  HOB, KEEPER, MOTORMAN, NETTLE, RAY, VANE, VELL].map(person => [person.name, person.look]));
+const speakers = new Map([...MATES.map(buildOf), ...VOLUNTEERS, CAROL, COYLE, DENISE, DREG, HESSA,
+  HOB, KEEPER, MOTORMAN, NETTLE, RAY, TERN, VANE, VELL].map(person => [person.name, person.look]));
 
 function byline(name: string, needle = '') {
   const look = speakers.get(name);
