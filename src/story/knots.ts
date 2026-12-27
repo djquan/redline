@@ -51,16 +51,19 @@ const price: Record<Mate, string> = {
   ilyrene: 'Read to me. Anything. I’d like to get to the bottom of a page without knowing what’s coming.',
 };
 
-export async function twoKnots(d: Director, w: World) {
+export async function twoKnots(d: Director, w: World, leaving: readonly Mate[]) {
   const aid = w.tale.aid;
   if (!aid) return;
   const { patient, healer } = aid;
   if (!w.ours(patient) || !w.ours(healer)) {
     if (!w.has('two-knots')) delete w.tale.aid;
+    else await emptyPlace(d, w, w.ours(patient) ? healer : patient, leaving);
     return;
   }
   const acting: KnotsShot = { knots: [patient, healer], moment: 'thread' };
   if (w.has('two-knots')) {
+    const named = acting.knots.find(m => w.has('withdrew-' + m));
+    if (named && w.once('pool-watch')) return keepWatch(d, w, named, named === patient ? healer : patient);
     if (!w.has('knot-held') || !w.once('knot-thanks')) return;
     await d.say({ ...as(healer), to: as(patient), acting: { ...acting, moment: 'reply' } }, debt[healer]);
     await d.say({ ...as(patient), to: as(healer), acting: { ...acting, moment: 'bound' } }, price[patient]);
@@ -100,4 +103,51 @@ const returnFavor: Record<Mate, (name: string) => string> = {
 export async function appeal(d: Director, { patient, healer }: Aid) {
   await d.say({ ...as(healer), to: as(patient), acting: { knots: [patient, healer], moment: 'vouch' } }, vouch[healer](firstName(patient)));
   await d.say({ ...as(patient), to: as(healer), acting: { knots: [patient, healer], moment: 'confirm' } }, returnFavor[patient](firstName(healer)));
+}
+
+const gone: Record<Mate, (name: string) => string> = {
+  maren: name => `I’ve walked half a mile down the road with ${name}. We agreed that was far enough. We stood there till the lamps came on.`,
+  brannoch: name => `I gave ${name} my good coat. It was that or go along too. This way at least one of us is warm.`,
+  grukka: name => `${name} stopped at the trees and put a hand up. I could see the red for a long time after I couldn’t see the hand.`,
+  pip: name => `I’d put a little money away. It’s in the toe of ${name}’s spare boot. I hope it rattles.`,
+  fizzwick: name => `I got three verses down the road with ${name}. I didn’t sing them. I just know how far three verses is.`,
+  ilyrene: name => `I gave ${name} the map I made. I hope there are still some roads where I put them.`,
+};
+
+const dead: Record<Mate, (name: string) => string> = {
+  maren: name => `I’m making up the roster. I’ve rubbed ${name} out twice. I keep writing the name back in.`,
+  brannoch: name => `I could tie a hundred knots like this. There’s only the one ${name} tied. I’ve been keeping it well back from the fire.`,
+  grukka: name => `Somebody sat here and I made them get up. I know ${name} won’t need the space. I do.`,
+  pip: name => `I know three ways to get this thing off without cutting it. ${name} only knew the one. I’ll leave it on.`,
+  fizzwick: name => `I’ve been trying to get ${name}’s voice right. I get the laugh, and I lose the rest of the sentence.`,
+  ilyrene: name => `I could tell you the length of this thread to a tenth of an inch. I don’t know when ${name}’s birthday was.`,
+};
+
+async function emptyPlace(d: Director, w: World, missing: Mate, leaving: readonly Mate[]) {
+  const here = w.knotPartner(missing), fate = w.bond(missing).standing;
+  if (!here || (fate !== 'dead' && fate !== 'gone') || !w.once('one-knot')) return;
+  const name = firstName(missing);
+  const line = fate === 'dead' ? dead[here](name) : leaving.includes(missing) ? gone[here](name)
+    : `I’m watching the road. If ${name} comes back, I want to be the first one there.`;
+  await d.say({ ...as(here), acting: { knots: [here, missing], moment: 'alone' } }, line);
+  await d.look({ x: 9.5, y: 7.5 }, 0.83);
+}
+
+const promise: Record<Mate, string> = {
+  maren: 'I’ll take first watch. If you hear me walking past you, that’s all I’m doing. I’ll keep walking.',
+  brannoch: 'Sit here with me on first watch. I’ll show you how to get the fire going without striking a spark.',
+  grukka: 'I’ll take first watch. You sleep against my back. You’ll feel me get up before I’ve taken a step.',
+  pip: 'I’m on first watch. I’ve got a pocketful of gravel. If I see anybody coming I’ll throw it at you. Gently.',
+  fizzwick: 'You can have first watch if I can stay up with you. I know a very quiet song. It’s mostly rests.',
+  ilyrene: 'I’ve put us both down for first watch. I know it only takes one. I’d like the company.',
+};
+
+async function keepWatch(d: Director, w: World, named: Mate, friend: Mate) {
+  if (w.has('knot-held')) w.flag('knot-thanks');
+  const knots: [Mate, Mate] = [friend, named];
+  await d.say({ ...as(named), to: as(friend), acting: { knots, moment: 'reply' } },
+    'At the pool, when you took my hand, I thought you were going to walk me over to him.');
+  await d.say({ ...as(friend), to: as(named), acting: { knots, moment: 'bound' } }, promise[friend]);
+  w.did(`${firstName(friend)} and ${firstName(named)} made their own arrangements for the night.`);
+  await d.look({ x: 9.5, y: 7.5 }, 0.83);
 }

@@ -181,3 +181,20 @@ test('a companion still wears the wool when the guard stays behind', () => {
   expect(w.wearsKnot('pip')).toBe(true);
   expect(w.wearsKnot('brannoch')).toBe(false);
 });
+
+test.each(['gone', 'dead'] as const)('the pack keeps an honest count of knots when one companion is %s', fate => {
+  const w = start();
+  w.afterFight({ ...victory, aid });
+  w.flag('two-knots');
+  const thread = () => storyItems(w.tale).find(i => i.icon === 'knots');
+  expect(thread()?.name).toBe('Two Knots');
+  w.part('pip', fate);
+  expect(thread()?.name).toBe('One Knot');
+  expect(thread()?.text).toContain(fate === 'gone' ? 'Pip left' : 'Pip died');
+  expect(thread()?.text).toContain('Maren still wears');
+  expect(thread()?.text).not.toContain('prevents');
+  w.part('maren', 'gone');
+  expect(thread()?.name).toBe('Two Knots');
+  expect(thread()?.text).not.toContain('still wears');
+  expect(thread()?.text).not.toContain('prevents');
+});

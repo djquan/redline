@@ -128,7 +128,17 @@ async function shadow(d: Director, w: World, night: number, paid?: Mate) {
     } else await detail(d, item, EMPTY[paid]);
     if (item === 'burnt-stew') await d.showObject(item, false);
     await d.look({ x: 9.5, y: 7.5 }, 0.83);
-    await chorus(d, w, { maren: 'I’ll take first watch. I’ll take all of them. I want to know where you are.', brannoch: `I said a few words for ${firstName(paid)}. I’d have liked to have had something to bury.`, pip: 'I’m sleeping over there. It isn’t personal. It’s a bit personal.', grukka: 'I’ve hidden the food. You’ll get yours. I’ll be handing it to you.', fizzwick: 'I’m not singing tonight. Don’t ask me.', ilyrene: 'I’ve been trying to work out what I’d have needed to be worth, for you to point at somebody else.' });
+    const responses: Partial<Record<Mate, string>> = {
+      maren: 'I’ll take first watch. I’ll take all of them. I want to know where you are.',
+      brannoch: `I said a few words for ${firstName(paid)}. I’d have liked to have had something to bury.`,
+      pip: 'I’m sleeping over there. It isn’t personal. It’s a bit personal.',
+      grukka: 'I’ve hidden the food. You’ll get yours. I’ll be handing it to you.',
+      fizzwick: 'I’m not singing tonight. Don’t ask me.',
+      ilyrene: 'I’ve been trying to work out what I’d have needed to be worth, for you to point at somebody else.',
+    };
+    const partner = w.knotPartner(paid);
+    if (partner) delete responses[partner];
+    await chorus(d, w, responses, partner ? 1 : 2);
   }
   if (night === 2 && (w.has('street-names') || w.has('stood-aside') || w.has('street-blood'))) await chorus(d, w, w.has('street-names')
     ? { maren: 'You asked them their names. I never did that. I don’t know if it’s better.', brannoch: w.has('miriam-read') ? 'I’ve been saying them over. I get as far as Miriam, and I keep having to start again.' : 'Stay a minute. I’m saying the names over. I’d like somebody to hear me.', grukka: 'You looked at every one. Good. If you’d looked away, I’d have gone.', pip: w.has('miriam-read') ? 'She showed you how the rake works. I keep thinking about that rake.' : 'Had to put my hands in my pockets. I kept reaching for your list.', fizzwick: w.has('carol-read') ? 'Whitlock with an H. I’ve put the H in.' : 'I’ve got the names. I don’t know what to do with the rest of the page.', ilyrene: 'We’re very close to the number. I’d like somebody to stop me finding that satisfying.' }
@@ -157,7 +167,7 @@ async function camp(d: Director, w: World, night: 0 | 1 | 2, title: string, late
   await partings(d, w, leaving);
   if (leaving.length && !paid) await d.look({ x: 9.5, y: 7.5 }, 0.83);
   await shadow(d, w, night, paid);
-  await twoKnots(d, w);
+  await twoKnots(d, w, leaving);
   if (night === 1 && w.sparks.includes('pip') && w.sparks.includes('ilyrene')) { await d.say(as('pip'), 'Can I ask you something? Did you get told you were funny, too?'); await d.say(as('ilyrene'), 'I was told I was right. At some length. I see. This is a survey.'); }
   const talked = new Set<string>();
   const knewOnArrival = w.has('bridge-forgiven');

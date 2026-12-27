@@ -3185,6 +3185,91 @@ async function campShot(page: Page, name: string) {
   }, name), { message: name }).toBe(true);
 }
 
+for (const [width, height, fate] of [[344, 545, 'dead'], [751, 390, 'gone']] as const) {
+  test(`one red knot and an empty place when Pip is ${fate} at ${width}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await openStory(page, 'siding-2', tale(['maren', 'pip'], w => {
+      w.tale.aid = { healer: 'pip', patient: 'maren', method: 'healing', raised: false };
+      w.flag('two-knots');
+      if (fate === 'dead') {
+        w.muster(['pip']);
+        w.part('pip', 'dead'); w.bury('pip'); w.board(1); w.flag('paid-pip');
+      } else w.regard('pip', -4);
+    }), 7, { largeText: true, reduceMotion: width === 751 });
+    const talk = page.locator('.dialogue:visible');
+    await reach(page, fate === 'dead' ? '.dialogue:has-text("pockets") .next' : '.dialogue:has-text("cloth") .next');
+    const check = async () => {
+      await expect(talk).toContainText(fate === 'dead' ? 'roster' : 'road');
+      await expect(page.locator('.speaker-name')).toHaveText('Maren Holt');
+      await expect.poll(() => page.evaluate(() => {
+        const { stage } = window.redline;
+        const seat = stage.world.getObjectByName('empty-place');
+        if (!seat || stage.units.has('pip')) return false;
+        const head = stage.units.get('maren')!.actor.root.getObjectByName('head')!;
+        return [seat, head].every(o => {
+          const pt = stage.project(o.getWorldPosition(o.position.clone()));
+          return document.elementFromPoint(pt.x, pt.y) === stage.renderer.domElement;
+        });
+      })).toBe(true);
+      expect((await worn(page)).filter(id => id.includes('/knots/'))).toEqual(['maren/knots/lowerarmr']);
+    };
+    await check();
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+    await check();
+    await talk.locator('.next').tap();
+    await expect(page.locator('.marker:has-text("Lie down")')).toBeVisible();
+    expect(await page.evaluate(() => !!window.redline.stage.world.getObjectByName('empty-place'))).toBe(false);
+    await page.locator('.open-pack').tap();
+    await expect(page.locator('[data-icon=knots]')).toContainText(fate === 'dead' ? 'Pip died' : 'Pip left');
+    await expect(page.locator('[data-icon=knots]')).toContainText('Maren still wears');
+  });
+}
+
+test('an earlier departure on M Street never invents a goodbye at camp', async ({ page }) => {
+  await page.setViewportSize({ width: 344, height: 545 });
+  await openStory(page, 'siding-3', tale(['maren', 'pip'], w => {
+    w.tale.aid = { healer: 'pip', patient: 'maren', method: 'healing', raised: false };
+    w.flag('two-knots');
+    w.part('pip', 'gone');
+  }), 7, { reduceMotion: true });
+  await page.locator('.dialogue:visible .next').tap();
+  await expect(page.locator('.dialogue:visible')).toContainText('If Pip comes back');
+});
+
+test('a friend still gets a word in before the surviving partner speaks', async ({ page }) => {
+  await page.setViewportSize({ width: 751, height: 390 });
+  await openStory(page, 'siding-2', tale(['maren', 'pip', 'brannoch'], w => {
+    w.tale.aid = { healer: 'pip', patient: 'maren', method: 'healing', raised: false };
+    w.flag('two-knots');
+    w.part('pip', 'dead'); w.bury('pip'); w.board(1); w.flag('paid-pip');
+  }), 7, { reduceMotion: true });
+  await reach(page, '.dialogue:has-text("pockets") .next');
+  await expect(page.locator('.dialogue:visible')).toContainText('a few words for Pip');
+  await page.locator('.dialogue:visible .next').tap();
+  await expect(page.locator('.dialogue:visible')).toContainText('roster');
+});
+
+test('returning from the pool together changes how the pair take the next watch', async ({ page }) => {
+  await page.setViewportSize({ width: 751, height: 390 });
+  await openStory(page, 'siding-2', tale(['pip', 'maren'], w => {
+    w.tale.aid = { healer: 'maren', patient: 'pip', method: 'healing', raised: false };
+    w.flag('two-knots'); w.flag('knot-held'); w.flag('withdrew-maren');
+  }), 7, { largeText: true, reduceMotion: true });
+  const next = page.locator('.dialogue:visible .next');
+  await next.tap();
+  await expect(page.locator('.speaker-name')).toHaveText('Maren Holt');
+  await expect(page.locator('.dialogue')).toContainText('pool');
+  await next.tap();
+  await expect(page.locator('.speaker-name')).toHaveText('Pip Underlark');
+  await expect(page.locator('.dialogue')).toContainText('first watch');
+  await next.tap();
+  await expect(page.locator('.marker:has-text("Lie down")')).toBeVisible();
+  const flags = (await saved(page)).tale.flags;
+  expect(flags).toContain('pool-watch');
+  expect(flags).toContain('knot-thanks');
+});
+
 test('each farewell frames what that companion left by the fire, even after folding and Continue', async ({ page }) => {
   await page.setViewportSize({ width: 751, height: 390 });
   await page.emulateMedia({ reducedMotion: 'reduce' });

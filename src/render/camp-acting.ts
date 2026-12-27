@@ -171,6 +171,31 @@ export function atTheFire(shot: Confession, at: THREE.Vector3, maren: Actor, smi
   };
 }
 
+function emptySeat(actor: Actor, at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, set: THREE.Object3D) {
+  const log = splitLog();
+  log.name = 'empty-place';
+  set.add(log);
+  const leave = actor.takeMark(17.76, 10.99, 0.92, {}, 'Sit_Chair_Idle');
+  actor.root.position.y = (1 - actor.look.scale) * 0.52;
+  const look = turn(actor, 'head', e(0.38), e(0.22, 0.84, -0.08));
+  const hand = turn(actor, 'upperarmr', e(2.3, 0, 0.51), e(1.78, 0.22, 0.18));
+  at.set(18.28, 1.04, 10.44);
+  let time = 0;
+  return closeUp(cast, [actor], {
+    nameSide: 'above', framing: frame(4.38, 3.24),
+    tick(dt, still) {
+      time += dt;
+      hand(still ? 1 : THREE.MathUtils.smoothstep(time, 0, 0.72));
+      look(still ? 1 : THREE.MathUtils.smoothstep(time, 0.9, 1.85));
+    },
+    dispose() {
+      leave();
+      log.removeFromParent();
+      release(log);
+    },
+  });
+}
+
 /** Rotate each upper arm toward a shared point, keeping the original limb lengths.
  * The shoulder and the hand are on different bones in the breathing clip. */
 function clasp(a: Actor, b: Actor) {
@@ -200,6 +225,7 @@ function clasp(a: Actor, b: Actor) {
 /** Both sleeves stay in frame at the pool and by the fire, even when the pair are different heights. */
 export function tieKnots({ knots, moment }: KnotsShot, at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, set: THREE.Object3D) {
   const a = cast.get(knots[0])?.actor, b = cast.get(knots[1])?.actor;
+  if (moment === 'alone' && a) return emptySeat(a, at, cast, set);
   if (!a || !b) return;
   const pool = moment === 'vouch' || moment === 'confirm' || moment === 'hold';
   const x = pool ? 22.5 : 18.515, z = pool ? 19.55 : 18.285;
