@@ -69,7 +69,7 @@ export function underGate(push: boolean, at: THREE.Vector3, cast: Cast, player: 
 }
 
 /** One end stays knotted round Hessa. Wren won't let go of the other. */
-function holdScarf(wife: Actor, child: Actor, set: THREE.Object3D) {
+export function holdScarf(wife: Actor, child: Actor, set: THREE.Object3D) {
   const wool = '#dd2237', edge = '#ffb77e';
   const tip = swatch('scarf-end');
   tip.panel(wool, 0.18, 0.35, 0.054, 0, -0.15, 0);

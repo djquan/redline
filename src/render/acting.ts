@@ -9,11 +9,12 @@ import { teaWithBrannoch, teaOnTheLog } from './tea';
 import { goodbye, stillUp, underGate } from './bridge-acting';
 import { credit, fiveFingers } from './notebook';
 import { atThePool, offDuty, onTheStep } from './relief';
+import { atWindow, emberhands, okafors, reeds } from './reunion';
 import { coldPocket } from './one-way';
 import { lastEvening } from './last-evening';
 import { atTheFire, shieldWork } from './camp-acting';
 import { kettleShot } from './kettle-acting';
-import { thornwoodShot } from './thornwood-acting';
+import { bellAnswer, thornwoodShot } from './thornwood-acting';
 
 const { smoothstep } = THREE.MathUtils;
 
@@ -204,6 +205,12 @@ export function performanceFor(shot: ActingShot, at: THREE.Vector3, cast: Readon
     return player && friend && lastEvening(shot, at, cast, player.actor, friend, set);
   }
   switch (shot) {
+    case 'cousins': case 'two-notes': return bellAnswer(shot === 'two-notes', at, cast);
+    case 'flash-of-red': case 'there-you-are': case 'the-other-cup': case 'come-here': case 'on-her-palm':
+      return emberhands(shot, at, cast, set);
+    case 'len': case 'violet': case 'between-seats': return reeds(shot, at, cast);
+    case 'by-window': case 'a-story': case 'sisters': return atWindow(shot, at, cast);
+    case 'neecy': case 'off-the-clock': return okafors(shot === 'off-the-clock', at, cast, set);
     case 'cold-pocket': case 'pips-badge': {
       const pip = cast.get('pip')?.actor;
       return player && pip && coldPocket(shot === 'pips-badge', at, cast, pip, player.actor);

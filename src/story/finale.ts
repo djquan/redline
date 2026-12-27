@@ -219,38 +219,41 @@ async function fillIt(d: Director, w: World) {
 /** Anybody riding whom you or your friends would know. */
 async function faces(d: Director, w: World) {
   if (w.has('volunteers')) {
-    await d.say({ ...ghost(LEN), to: VIOLET }, 'I did get up and close it, Vi. Before I left.');
-    await d.say({ ...ghost(VIOLET), to: LEN }, 'I know. I had to get up and open it again.');
+    await d.say({ ...ghost(LEN), acting: 'len', to: VIOLET }, 'I did get up and close it, Vi. Before I left.');
+    await d.say({ ...ghost(VIOLET), acting: 'violet', to: LEN }, 'I know. I had to get up and open it again.');
+    await d.look({ x: 12, y: 4 }, 0.48, { acting: 'between-seats' });
     await d.say(null, 'They’re holding hands in the gap between the seats.');
   }
   if (w.has('names-read')) {
+    await d.look({ x: 20, y: 4 }, 0.55, { acting: 'by-window' });
     await d.say(null, 'Three people by the window. Tomas from the crypt is halfway through a story. You’ve never heard his voice before.');
-    await d.say(ghost(TOMAS), '…and that’s the third time I’ve told you that one, isn’t it? You can tell me to shut up. Oh, it’s good to talk.');
-    await d.say(ghost(EDE), 'You said our names together. Thank you. We came through holding hands. Mum made us let go so she could get in the middle.');
+    await d.say({ ...ghost(TOMAS), acting: 'a-story' }, '…and that’s the third time I’ve told you that one, isn’t it? You can tell me to shut up. Oh, it’s good to talk.');
+    await d.say({ ...ghost(EDE), acting: 'sisters' }, 'You said our names together. Thank you. We came through holding hands. Mum made us let go so she could get in the middle.');
   }
   if (w.along('brannoch')) {
     w.flag('goodbye');
-    await d.look({ x: 9.4, y: 5.2 }, 0.71);
+    await d.look({ x: 9.4, y: 5.2 }, 0.71, { acting: 'flash-of-red' });
     await d.say(null, 'There’s a flash of red halfway down the car. Brannoch makes a sound you’ve never heard anyone make, and people who have been standing for ninety years move aside to let him by.');
     await d.walk('brannoch', [{ x: 8, y: 5 }]);
     const bran = as('brannoch');
-    const hess = { ...HESSA, to: bran };
+    const hess = { ...HESSA, to: bran, acting: 'there-you-are' } as const;
     await d.say(hess, w.has('hessa-cups') ? 'There you are. Well? Was I right about the tea?' : w.has('hessa-met') ? 'Bran! I’ve had five years to think of things to tell you. You go first.' : 'You’ve got thin. Who’s been feeding you? You’ve been feeding yourself.');
-    await d.say({ ...bran, to: HESSA }, w.has('hessa-cups') ? 'I drank the other cup. You could’ve stood a spoon up in it.' : 'Hess, you know how the goat used to bolt when you sang? I sang your song at the funeral. She stayed through every verse.');
+    await d.say({ ...bran, to: HESSA, acting: 'the-other-cup' }, w.has('hessa-cups') ? 'I drank the other cup. You could’ve stood a spoon up in it.' : 'Hess, you know how the goat used to bolt when you sang? I sang your song at the funeral. She stayed through every verse.');
     await d.say(hess, w.has('hessa-cups') ? 'That’s how I like it. You never did believe me.' : 'Well, then, love. You sang it wrong.');
     if (w.along('maren')) {
       if (w.has('bridge-forgiven')) {
         await d.walk('maren', [{ x: 8, y: 6 }]);
-        await d.say({ ...HESSA, to: as('maren') }, w.has('hessa-forgave') ? 'You shouted, then. Good. Come here.' : 'I know that voice. Come here, Captain.', 'The little girl was Wren. I told her our goat could sing. Now she wants to hear it and he’s got to do both parts.');
+        await d.say({ ...HESSA, to: as('maren'), acting: 'come-here' }, w.has('hessa-forgave') ? 'You shouted, then. Good. Come here.' : 'I know that voice. Come here, Captain.', 'The little girl was Wren. I told her our goat could sing. Now she wants to hear it and he’s got to do both parts.');
+        await d.look({ x: 9, y: 5 }, 0.61, { acting: 'on-her-palm' });
         await d.say(null, 'Maren gets down on one knee to ask how to spell Wren. Hessa traces the letters on her palm.');
       } else await theVoice(d, w);
     }
-  } else if (w.along('maren') && w.has('hessa-forgave')) await d.say(HESSA, 'You shouted, then. Good. I’d have been cross. If you see my husband, tell him to drink the other cup.');
-  else if (w.has('scarf') || w.bond('brannoch').standing !== 'unmet') await d.say(HESSA, w.dead('brannoch') ? 'My husband’s here somewhere. I can hear him apologizing to people.' : 'If you meet a smith who can’t stop talking, tell him the goat came back.');
+  } else if (w.along('maren') && w.has('hessa-forgave')) await d.say({ ...HESSA, acting: 'come-here' }, 'You shouted, then. Good. I’d have been cross. If you see my husband, tell him to drink the other cup.');
+  else if (w.has('scarf') || w.bond('brannoch').standing !== 'unmet') await d.say({ ...HESSA, acting: 'flash-of-red' }, w.dead('brannoch') ? 'My husband’s here somewhere. I can hear him apologizing to people.' : 'If you meet a smith who can’t stop talking, tell him the goat came back.');
   if (w.has('marcus')) {
     const sister = w.dead('denise') ? ghost(DENISE) : DENISE;
-    await d.say({ ...MARCUS, to: sister }, w.dead('denise') ? 'Neecy? How’d you get in here? You’re supposed to be on the other side of that door.' : 'Neecy! Before you say a word, I was on time. I got on at eight forty-seven. I can prove it.');
-    await d.say({ ...sister, to: MARCUS }, w.dead('denise') ? 'Move over, Marcus. I’m off the clock.' : 'I know, baby. I got your message.');
+    await d.say({ ...MARCUS, acting: 'neecy', to: sister }, w.dead('denise') ? 'Neecy? How’d you get in here? You’re supposed to be on the other side of that door.' : 'Neecy! Before you say a word, I was on time. I got on at eight forty-seven. I can prove it.');
+    await d.say({ ...sister, acting: 'off-the-clock', to: MARCUS }, w.dead('denise') ? 'Move over, Marcus. I’m off the clock.' : 'I know, baby. I got your message.');
     await serveMarcus(d, w, MARCUS);
   }
   if (w.has('riders-lost')) {
@@ -268,12 +271,13 @@ async function faces(d: Director, w: World) {
   }
   const seesFizz = w.along('fizzwick') || willing(w).some(x => x.mate === 'fizzwick');
   if (w.dead('dreg')) {
-    await d.say(ghost(DREG), seesFizz ? 'Fizz! FIZZ! It WASN’T an egg! You were right!' : w.dead('fizzwick') ? 'Fizz says I owe him a silver. It wasn’t an egg.' : 'Tell Fizz it wasn’t an egg. He likes it when I say he was right.');
+    await d.say({ ...ghost(DREG), acting: 'cousins' }, seesFizz ? 'Fizz! FIZZ! It WASN’T an egg! You were right!' : w.dead('fizzwick') ? 'Fizz says I owe him a silver. It wasn’t an egg.' : 'Tell Fizz it wasn’t an egg. He likes it when I say he was right.');
   }
-  if (w.dead('nettle')) await d.say(ghost(NETTLE), w.dead('dreg')
+  if (w.dead('nettle')) await d.say({ ...ghost(NETTLE), acting: 'cousins' }, w.dead('dreg')
     ? 'He’s been saving that up. All the way here. Every stop, “Is this where I get to tell them?”'
     : 'If you see Dreg, tell him I found a clock as big as a house. Still says eight forty-seven.');
   if (w.has('goblin-friends') && seesFizz && (w.dead('dreg') || w.dead('nettle'))) {
+    await d.look({ x: 11, y: 4 }, 0.48, { acting: 'two-notes' });
     await d.say(null, w.dead('dreg') && w.dead('nettle')
       ? 'Fizzwick lifts his wrist. Two little bells. Two pairs of boots tap out the answer on the floor of the car.'
       : `A little bell rings inside Fizzwick’s cuff. ${w.dead('dreg') ? 'Dreg' : 'Nettle'} stamps twice on the floor of the car, exactly in time.`);
@@ -299,7 +303,7 @@ async function theVoice(d: Director, w: World) {
     else await d.say(as('brannoch'), 'If those doors shut, I’ll still put my hand in. I’ll be angry with you on Thursday. Keep it free.');
   }
   w.flag('bridge-told');
-  await d.say({ ...HESSA, to: as('brannoch') }, 'The little girl I picked up was called Wren. She’s asked me six times where my husband is. I’ve got about a minute to show her.');
+  await d.say({ ...HESSA, to: as('brannoch'), acting: 'there-you-are' }, 'The little girl I picked up was called Wren. She’s asked me six times where my husband is. I’ve got about a minute to show her.');
 }
 
 export const DOORS: Chapter = {
@@ -318,13 +322,13 @@ export const DOORS: Chapter = {
       ] : []),
     ];
     const familiar = [
-      ...(w.has('volunteers') ? [ghost(VIOLET), ghost(LEN)] : []),
-      ...(w.has('names-read') ? VOLUNTEERS.map(ghost) : []),
-      ...(w.has('marcus') ? [MARCUS] : []),
+      ...(w.has('volunteers') ? [{ ...ghost(VIOLET), id: 'extra-violet' }, { ...ghost(LEN), id: 'extra-len' }] : []),
+      ...(w.has('names-read') ? VOLUNTEERS.map(person => ({ ...ghost(person), id: 'extra-' + person.name.toLowerCase() })) : []),
+      ...(w.has('marcus') ? [{ ...MARCUS, id: 'extra-marcus' }] : []),
       ...(w.has('riders-lost') ? [ghost(RAY)] : []),
-      ...(w.dead('denise') ? [ghost(DENISE)] : []),
-      ...(w.dead('dreg') ? [ghost(DREG)] : []),
-      ...(w.dead('nettle') ? [ghost(NETTLE)] : []),
+      ...(w.dead('denise') ? [{ ...ghost(DENISE), id: 'extra-denise' }] : []),
+      ...(w.dead('dreg') ? [{ ...ghost(DREG), id: 'extra-Dreg' }] : []),
+      ...(w.dead('nettle') ? [{ ...ghost(NETTLE), id: 'extra-Nettle' }] : []),
       ...(w.dead('vell') ? [ghost(VELL)] : []),
       ...(w.dead('vane') ? [ghost(VANE)] : []),
       ...MATES.filter(m => w.dead(m)).map(m => ghost(as(m))),

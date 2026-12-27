@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { shutEyes, type Actor } from './actor';
 import { release } from './assets';
 import { swatch } from './wardrobe';
-import { e, frame, turn, type Performance, type Performer } from './performance';
+import { closeUp, e, frame, turn, type Performance, type Performer } from './performance';
 
 const { smoothstep } = THREE.MathUtils;
 
@@ -129,10 +129,7 @@ export function thornwoodShot(shot: 'sole' | 'bells' | 'promise', at: THREE.Vect
   const fizz = cast.get('fizzwick')?.actor;
   if (!fizz) return;
   const pip = cast.get('pip')?.actor;
-  const cousins = ['Dreg', 'Nettle'].flatMap(name => {
-    const actor = cast.get('extra-' + name)?.actor;
-    return actor ? [{ name, actor }] : [];
-  });
+  const cousins = lostCousins(cast);
   const act = shot === 'sole' ? pip && sole(at, pip, fizz)
     : cousins.length ? collect(at, fizz, cousins, shot === 'promise') : undefined;
   if (!act) return;
@@ -149,4 +146,61 @@ export function thornwoodShot(shot: 'sole' | 'bells' | 'promise', at: THREE.Vect
     act.dispose();
     for (const part of hidden) part.visible = true;
   } };
+}
+
+function lostCousins(cast: ReadonlyMap<string, Performer>): Cousin[] {
+  return ['Dreg', 'Nettle'].flatMap(name => {
+    const actor = cast.get('extra-' + name)?.actor;
+    return actor ? [{ name, actor }] : [];
+  });
+}
+
+/** The same cords and brass bells he took from their boots at Thornwood.
+ * Spare a cousin and their half of the answer stays silent. */
+export function bellAnswer(answer: boolean, at: THREE.Vector3, cast: ReadonlyMap<string, Performer>): Performance | undefined {
+  const cousins = lostCousins(cast), fizz = cast.get('fizzwick')?.actor;
+  if (!cousins.length || (answer && !fizz)) return;
+  const actors = cousins.map(c => c.actor);
+  const reset = cousins.map(({ actor }, i) => actor.takeMark(22.83 + 1.17 * i, 8.83 - 0.37 * i, i ? -0.29 : 0.07, {
+    'head.quaternion': e(answer ? 0.18 : -0.11, fizz ? -0.31 : 0.67),
+  }));
+  if (fizz) {
+    actors.push(fizz);
+    reset.push(fizz.takeMark(21.84, 9.75, 1.54, { 'head.quaternion': e(0.02, 0.31) }));
+  }
+  const both = cousins.length > 1;
+  at.set(22.85 + (both ? 0.36 : 0) - (fizz ? 0.55 : 0), 0.83, fizz ? 9.14 : 8.63);
+  const ring = fizz && answer ? turn(fizz, 'upperarml', e(2.45, 0, -0.79), e(1.23, 0, -0.59)) : undefined;
+  const bells = fizz && answer ? cousins.map(({ actor, name }, i) => {
+    const bell = bootBell(name), hand = fizz.root.getObjectByName('handl')!;
+    fizz.root.add(bell);
+    const dx = both ? (i ? 0.074 : -0.074) : 0;
+    const offset = new THREE.Vector3(0.12 + dx, -0.079, 0.1 - dx);
+    const stamp = turn(actor, 'upperarmr', e(2.69, 0, 0.59), e(1.87, 0, 0.86));
+    const knee = turn(actor, 'upperlegr', e(3, 0, 0.07), e(1.98, 0, 0.15));
+    const foot = turn(actor, 'lowerlegr', e(0.64), e(1.51));
+    return {
+      tick(t: number, still: boolean) {
+        const time = t - 0.48 - i * 0.11;
+        const beat = still ? 0.81 : time > 0 && time < 0.88 ? Math.sin(Math.PI * time / 0.44) ** 2 : 0;
+        knee(beat); foot(beat); stamp(beat);
+        hand.getWorldPosition(bell.position).add(offset).sub(fizz.root.position);
+        bell.rotation.z = 0.44 * beat * (i ? -1 : 1);
+      },
+      dispose() { bell.removeFromParent(); release(bell); },
+    };
+  }) : [];
+  let t = 0;
+  return closeUp(cast, actors, {
+    nameSide: 'above', framing: frame(actors.length === 3 ? 4.33 : 3.35, 2.71),
+    tick(dt, still) {
+      t = still ? 2 : t + dt;
+      ring?.(smoothstep(t, 0.06, 0.48));
+      for (const bell of bells) bell.tick(t, still);
+    },
+    dispose() {
+      for (const bell of bells) bell.dispose();
+      for (const leave of reset) leave();
+    },
+  });
 }

@@ -6212,6 +6212,71 @@ test('on the express the Motorman salutes without claiming a badge', async ({ pa
   expect((await saved(page)).tale.flags).not.toContain('motorman-badge');
 });
 
+async function inTheLastCar(page: Page, ids: string[]) {
+  await expect.poll(() => page.evaluate(ids => {
+    const { stage } = window.redline;
+    return ids.every(id => {
+      const actor = stage.units.get(id)?.actor;
+      if (!actor?.root.visible) return false;
+      const { position } = actor.root;
+      const point = (height: number) => stage.project(position.clone().setY(position.y + height * actor.look.scale));
+      const face = point(1.62), waist = point(0.78);
+      return Math.hypot(waist.x - face.x, waist.y - face.y) > 10 &&
+        [face, waist].every(q => document.elementFromPoint(q.x, q.y)?.tagName === 'CANVAS');
+    });
+  }, ids)).toBe(true);
+}
+
+for (const together of [true, false]) test('Marcus and Denise share the window even across a reload · both aboard ' + together, async ({ page }) => {
+  await page.setViewportSize({ width: 344, height: 570 });
+  await openStory(page, 'doors', tale(['grukka'], w => {
+    w.flag('marcus'); w.flag('riders-saved'); w.flag('street-peace'); w.flag('radio-air');
+    if (together) w.bury('denise');
+  }), 7, { largeText: true, reduceMotion: true });
+  await reach(page, '.dialogue:has-text("empty seat") .next');
+  await expect(page.locator('.speaker-name')).toHaveText('Marcus Okafor');
+  const both = ['extra-denise', 'extra-marcus'];
+  await inTheLastCar(page, both);
+  await page.locator('.dialogue .next').tap();
+  await page.setViewportSize({ width: 751, height: 390 });
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.speaker-name')).toHaveText('Denise Okafor');
+  await expect(page.locator('.dialogue')).toContainText(together ? 'off the clock' : 'got your message');
+  await inTheLastCar(page, both);
+  await page.locator('.dialogue .next').tap();
+  await expect.poll(() => page.evaluate(() => window.redline.stage.units.get('grukka')!.actor.root.visible)).toBe(true);
+});
+
+test('the Reeds hold hands between the seats even when the last car is crowded', async ({ page }) => {
+  await page.setViewportSize({ width: 344, height: 570 });
+  await openStory(page, 'doors', tale(['brannoch', 'maren', 'ilyrene'], w => {
+    for (const key of ['volunteers', 'names-read', 'marcus', 'street-peace', 'night-mail']) w.flag(key);
+  }), 7, { largeText: true, reduceMotion: true });
+  await reach(page, '.dialogue:has-text("open it again") .next');
+  await expect(page.locator('.dialogue')).toContainText('holding hands');
+  await expect.poll(() => page.evaluate(() => {
+    const stage = window.redline.stage;
+    const a = stage.units.get('extra-violet')?.actor.root, b = stage.units.get('extra-len')?.actor.root;
+    if (!a?.visible || !b?.visible) return false;
+    const hand = (r: typeof a, side: string) => r.getObjectByName('hand' + side)!.getWorldPosition(r.position.clone());
+    const near = Math.min(...['l', 'r'].flatMap(i => ['l', 'r'].map(j => hand(a, i).distanceTo(hand(b, j)))));
+    return near < 0.28 && [a, b].every(r => {
+      const p = stage.project(r.getObjectByName('head')!.getWorldPosition(r.position.clone()));
+      return document.elementFromPoint(p.x, p.y)?.tagName === 'CANVAS';
+    });
+  })).toBe(true);
+  await page.locator('.dialogue .next').tap();
+  const trio = ['extra-tomas', 'extra-ede', 'extra-lisbet'];
+  await inTheLastCar(page, trio);
+  await page.locator('.dialogue .next').tap();
+  await expect(page.locator('.speaker-name')).toHaveText('Tomas');
+  await inTheLastCar(page, trio);
+  await page.locator('.dialogue .next').tap();
+  await expect(page.locator('.speaker-name')).toHaveText('Ede');
+  await inTheLastCar(page, trio);
+});
+
 test('Farragut volunteers leave only after their names are read and the Reeds meet on board', async ({ page }) => {
   await page.setViewportSize({ width: 704, height: 850 });
   await openStory(page, 'last-train', tale([], w => { w.flag('cause'); w.flag('denise-owes'); w.board(5); }), 7, { pace: 5 });
@@ -6273,6 +6338,38 @@ for (const [seed, answer] of [[24, 'Back away'], [7, 'Fold the list']] as const)
   });
 }
 
+async function expectBootBells(page: Page, names: string[]) {
+  await inTheLastCar(page, ['fizzwick', ...names.map(name => 'extra-' + name)]);
+  await expect.poll(() => page.evaluate(() => {
+    const stage = window.redline.stage, bard = stage.units.get('fizzwick')!.actor.root;
+    const held: string[] = [];
+    bard.traverseVisible(part => {
+      if (!part.name.startsWith('boot-bell-')) return;
+      const bell = part.getWorldPosition(bard.position.clone());
+      const p = stage.project(bell.clone());
+      if (bell.y > 0.5 && document.elementFromPoint(p.x, p.y)?.tagName === 'CANVAS') held.push(part.name.slice(10));
+    });
+    return held.sort();
+  })).toEqual(names);
+}
+
+test('both pairs of boots answer the bells on the last train after Continue', async ({ page }) => {
+  await page.setViewportSize({ width: 344, height: 570 });
+  await openStory(page, 'doors', tale(['fizzwick'], w => {
+    w.flag('goblin-friends'); w.bury('nettle'); w.bury('dreg');
+  }), 7, { reduceMotion: true, largeText: true });
+  await reach(page, '.dialogue:has-text("saving that up") .next');
+  await expect(page.locator('.dialogue')).toContainText('Two little bells');
+  await expectBootBells(page, ['Dreg', 'Nettle']);
+  await page.setViewportSize({ width: 751, height: 390 });
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expectBootBells(page, ['Dreg', 'Nettle']);
+  await page.locator('.dialogue .next').tap();
+  await expect(page.locator('.dialogue')).toContainText('Doors closing');
+  expect(await page.evaluate(() => !!window.redline.stage.world.getObjectByName('boot-bell-Dreg'))).toBe(false);
+});
+
 for (const lost of ['nettle', 'dreg'] as const) {
   test(`Fizzwick carries the bell of a fallen ally from the fire to the train (${lost})`, async ({ page }) => {
     await page.setViewportSize({ width: 412, height: 570 });
@@ -6285,6 +6382,7 @@ for (const lost of ['nettle', 'dreg'] as const) {
     await openStory(page, 'doors', (await saved(page)).tale);
     await reach(page, lost === 'nettle' ? '.dialogue:has-text("clock as big as a house") .next' : '.dialogue:has-text("WASN’T an egg") .next');
     await expect(page.locator('.dialogue')).toContainText(lost === 'nettle' ? 'Nettle stamps twice' : 'Dreg stamps twice');
+    await expectBootBells(page, [lost === 'nettle' ? 'Nettle' : 'Dreg']);
   });
 
   test(`Fizzwick remembers the right cousin when only ${lost} fell at Thornwood`, async ({ page }) => {
@@ -9400,7 +9498,21 @@ test('Hessa remembers the tea at the bridge and gives Maren the missing name', a
   await reach(page, '.dialogue:has-text("I drank the other cup") .next');
   await expect(page.locator('.speaker-name')).toHaveText('Hessa Emberhand');
   await expectEmberhandsTogether(page);
-  await reach(page, '.dialogue:has-text("how to spell Wren") .next');
+  await page.setViewportSize({ width: 344, height: 570 });
+  await reach(page, '.dialogue:has-text("The little girl was Wren") .next');
+  await expect(page.locator('.dialogue')).toContainText('how to spell Wren');
+  await inTheLastCar(page, ['maren', 'hessa', 'wren']);
+  await expect.poll(() => page.evaluate(() => {
+    const stage = window.redline.stage;
+    const joint = (id: string, name: string) => {
+      const actor = stage.units.get(id)!.actor.root;
+      return actor.getObjectByName(name)!.getWorldPosition(actor.position.clone());
+    };
+    const palm = joint('maren', 'handl'), p = stage.project(palm.clone());
+    return joint('maren', 'lowerlegr').y < 0.13 && joint('maren', 'lowerlegl').y > 0.2
+      && palm.distanceTo(joint('hessa', 'handr')) < 0.2 && document.elementFromPoint(p.x, p.y)?.tagName === 'CANVAS';
+  })).toBe(true);
+  await page.locator('.dialogue .next').tap();
   await reach(page, '[data-choice=sit]');
   await reach(page, '.dialogue:has-text("Wren’s is low enough") .next');
   await expect(page.locator('.dialogue')).toContainText('Maren brings the bread');
