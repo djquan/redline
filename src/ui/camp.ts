@@ -83,11 +83,36 @@ export function growth(w: World, done: (picks: Record<string, string>) => void):
   const root = h('div', { class: 'modal bench', role: 'dialog', 'aria-label': 'Next level' }), level = w.tale.level + 1;
   const people = [w.you, ...w.mates.map(buildOf)].map((b) => ({ b, offers: w.offers(b) })).filter((x) => x.offers.length), picks: Record<string, string> = Object.fromEntries(people.map(({ b, offers }) => [b.id, offers[0]!.id]));
   const caster = people.some(({ b }) => toCreature(b).caster?.spells.length);
-  const draw = () => redraw(root, 'data-talent', h('div', { class: 'panel growth' }, h('h2', {}, `Level ${level}`),
-    h('p', {}, `Everyone is tougher and a point better at everything they do well.${caster ? ' Casters can cast one more spell.' : ''}${level === 3 ? ' Spells roll one more die, and everyone’s best skill goes up by 2 more.' : ''} Each of you has picked something up.`),
-    people.map(({ b, offers }) => h('section', { 'data-grow': b.id }, h('header', {}, portraitOf(b), h('h3', {}, b.name), h('span', {}, tagline(b))),
-      h('div', { class: 'talents', role: 'radiogroup', 'aria-label': `What ${b.name} learned` }, offers.map((t) => h('button', { role: 'radio', 'aria-checked': String(picks[b.id] === t.id), 'data-talent': t.id, onclick: () => { picks[b.id] = t.id; draw(); } }, h('b', {}, t.name), h('span', {}, t.text)))))),
-    h('div', { class: 'row' }, h('button', { class: 'primary', onclick: () => { root.remove(); done(picks); } }, 'That’s everyone'))));
+  const many = people.length > 1;
+  const benefits = `Everyone is tougher and a point better at everything they do well.${caster ? ' Casters can cast one more spell.' : ''}${level === 3 ? ' Spells roll one more die, and everyone’s best skill goes up by 2 more.' : ''}`;
+  const draw = (review = false) => {
+    const jump = (i: number) => {
+      draw();
+      const section = root.querySelectorAll<HTMLElement>('[data-grow]')[i]!;
+      section.querySelector<HTMLElement>('[aria-checked=true]')!.focus({ preventScroll: true });
+      section.scrollIntoView({ block: 'start' });
+    };
+    const toggle = () => {
+      draw(!review);
+      const panel = root.querySelector<HTMLElement>('.growth')!;
+      panel.scrollTop = 0;
+      panel.querySelector<HTMLElement>('h2')!.focus({ preventScroll: true });
+    };
+    redraw(root, 'data-talent', h('div', { class: 'panel growth' }, h('h2', { tabIndex: -1 }, review ? `Level ${level} · Party talents` : `Level ${level}`),
+      review ? h('p', {}, 'Choose a name to change a talent before you set out.')
+        : h('p', {}, many ? 'One new talent each. Keep the suggested picks or change them. ' : 'Choose a new talent. ', benefits),
+      people.map(({ b, offers }, i) => {
+        if (review) {
+          const chosen = offers.find(t => t.id === picks[b.id])!;
+          return h('button', { 'data-review': b.id, onclick: () => jump(i) }, portraitOf(b), h('b', {}, b.name), h('strong', {}, chosen.name), h('span', {}, chosen.text));
+        }
+        return h('section', { 'data-grow': b.id }, h('header', {}, portraitOf(b), h('h3', {}, b.name), h('span', {}, tagline(b))),
+          h('div', { class: 'talents', role: 'radiogroup', 'aria-label': `What ${b.name} learned` }, offers.map((t) => h('button', { role: 'radio', 'aria-checked': String(picks[b.id] === t.id), 'data-talent': t.id, onclick: () => { picks[b.id] = t.id; draw(); } }, h('b', {}, t.name), h('span', {}, t.text)))));
+      }),
+      h('div', { class: 'row' },
+        many && h('button', { onclick: toggle }, review ? 'All talents' : `Review all ${people.length}`),
+        h('button', { class: 'primary', onclick: () => { root.remove(); done(picks); } }, 'That’s everyone'))));
+  };
   draw();
   return root;
 }

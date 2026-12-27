@@ -252,12 +252,15 @@ test('camp, levels and the next chapter come along too', async ({ page: host, br
   await expect(host.locator('.company')).toContainText('Bob wants to go to Pip', slow);
   await tap(host, 'Lie down');
   await host.locator('.dialogue [data-choice=sleep]').click(slow);
-  await Promise.all([pages(host, asked(host)), pages(friend, async () => (await friend.locator('.dialogue:visible').innerText()).includes('question about your trip'))]);
+  const question = 'Nineteen seats are still empty. Will you help us fill them?';
+  await Promise.all([pages(host, asked(host)), pages(friend, async () => (await friend.locator('.dialogue:visible').innerText()).includes(question))]);
   await host.locator('[data-choice=no]').click();
   await pages(host, async () => (await host.locator('.growth').count()) > 0);
   await pages(friend, async () => (await friend.locator('.dialogue:visible').innerText()).includes('choosing what everybody learned'));
   const learned = await host.locator('[data-grow=maren] [role=radio] b').nth(1).innerText();
   await host.locator('[data-grow=maren] [role=radio]').nth(1).click();
+  await host.getByRole('button', { name: 'Review all 5' }).click();
+  await expect(host.locator('[data-review=maren]')).toContainText(learned);
   await host.getByRole('button', { name: 'That’s everyone' }).click();
   await host.locator('[data-mate=maren]').click();
   if (await host.locator('[data-mate=grukka][aria-pressed=false]').count()) await host.locator('[data-mate=grukka]').click();
@@ -273,7 +276,7 @@ test('camp, levels and the next chapter come along too', async ({ page: host, br
   await expect(friend.locator('.story-so-far .learned')).toContainText('Maren taught you Hold the Gate');
   await friend.locator('.chapter-log summary').click();
   await expect(friend.locator('.chapter-log ol')).toContainText('The Siding');
-  await expect(friend.locator('.chapter-log ol')).toContainText('question about your trip');
+  await expect(friend.locator('.chapter-log ol')).toContainText(question);
   expect(await friend.evaluate(() => JSON.parse(localStorage.getItem('redline.save.v1')!).chapters)).toEqual([]);
   expect(errors).toEqual([]);
 });

@@ -1020,6 +1020,12 @@ button.waiting { border-color: transparent; } .waiting small { display: block; m
 .door-notes p { margin: 5px 0 0; font: 400 17px/1.3 var(--tale); }
 
 .growth section { margin: 14px 0; } .growth section header { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; } .growth .face { width: 44px; height: 44px; border-radius: 4px; } .growth h3 { margin: 0; } .growth header span { font: 400 14px var(--tale); color: var(--muted); }
+.growth [data-review] { display: grid; width: 100%; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 8px 0; padding: 10px; text-align: left; line-height: 1.2; }
+.growth [data-review] .face { grid-row: 1 / 4; }
+.growth [data-review] strong { color: var(--gold); }
+.growth [data-review] span { font: 400 14px/1.3 var(--tale); color: var(--muted); }
+.growth .row { justify-content: space-between; flex-wrap: nowrap; }
+.growth .row button { padding-inline: clamp(6px, 3vw, 16px); }
 .talents { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; } .talents button { display: grid; gap: 4px; align-content: start; text-align: left; } .talents span { font: 400 14px/1.35 var(--tale); color: var(--muted); } .talents [aria-checked='true'] { border-color: var(--gold); background: #33302a; }
 @media (max-height: 480px) { .dialogue { bottom: calc(6px + var(--sab)); width: min(1100px, 96vw); max-height: max(44dvh, 100dvh - 158px); padding: 12px 14px; font-size: 16px; } .dialogue .face { width: 56px; height: 56px; } .choices:has(button:nth-child(3)) { grid-template-columns: 1fr 1fr; } .choices button { font-size: 15px; padding: 8px 12px; } }
 
