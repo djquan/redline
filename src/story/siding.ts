@@ -1,10 +1,11 @@
 import { BESIDE_SMITH, CAMP_DETAILS, type CampDetail, MORNING_MARK, SLATE, WALL } from '../world/camp';
+import { bedtime, firstBed, lodgers } from './bedtime';
 import { TRUNK, trunk, trunkLabel } from './bell-street';
 import { invitation, studio } from './radio';
 import { BOONS } from '../rules/boons';
 import type { Hotspot } from '../game/explore';
 import type { Chapter, Director } from './director';
-import { houseArtists, houseDrawing, type House } from './blue-house';
+import { bedStory, houseArtists, houseDrawing, type House } from './blue-house';
 import { twoKnots } from './knots';
 import { recipeFor } from './recipes';
 import { availableRecipes, COOKS, FIRE, setSupper, supper, supperLabel } from './supper';
@@ -248,7 +249,8 @@ async function camp(d: Director, w: World, night: 0 | 1 | 2, title: string, late
   await d.scene('siding', 'night', 'solo');
   const leaving = MATES.filter(m => w.fedUp(m));
   const paid = night === 1 ? MATES.find(m => w.has(`paid-${m}`)) : undefined;
-  await d.crowd(campers(w).filter(({ id }) => !leaving.includes(id)));
+  const sheltered = night === 2 && w.has('house-open');
+  await d.crowd([...campers(w).filter(({ id }) => !leaving.includes(id)), ...(sheltered ? lodgers : [])]);
   if (night > 0 && !leaving.includes('brannoch') && paid !== 'brannoch') await d.showObject('camp-cups', true);
   for (const m of leaving) await d.showObject(PARTING[m], true);
   if (paid && paid !== 'pip') await d.showObject(MEMORIAL[paid], true);
@@ -286,9 +288,12 @@ async function camp(d: Director, w: World, night: 0 | 1 | 2, title: string, late
     const place = (m: Mate) => shared && m === 'maren'
       ? { at: BESIDE_SMITH, facing: SPOTS.brannoch.at, footprint: [BESIDE_SMITH] } : SPOTS[m];
     if (shared) await d.showObject('shared-log', true);
+    const picture = kept && bedStory(w.tale);
+    const slate = picture ? { id: 'ruth', label: 'Ruth’s drawing', done: talked.has('ruth') }
+      : { id: 'house', label: kept ? slateLabel(w, kept) : 'Blue house', done: sheltered || talked.has('house') };
     const spot = await d.roam([
-      ...(drawing ? [{ id: 'house', label: kept ? slateLabel(w, kept) : 'Blue house', model: 'blue-house', at: SLATE, height: 2.65,
-        footprint: [SLATE], done: w.has('house-open') || talked.has('house') }] : []),
+      ...(sheltered ? [{ ...firstBed, done: talked.has(firstBed.id) }] : []),
+      ...(drawing ? [{ ...slate, model: 'blue-house', at: SLATE, height: 2.65, footprint: [SLATE] }] : []),
       ...(label ? [{ id: 'trunk', label, at: TRUNK }] : []),
       ...(pot ? [{ id: 'supper', label: pot, at: FIRE, gatherAt: [{ x: 8, y: 9 }], footprint: [FIRE, ...COOKS], height: 3.1, purpose: 'lead' as const }] : []),
       ...w.mates.map((m) => ({ id: m, label: firstName(m), look: as(m).look, ...place(m), done: talked.has(m) })),
@@ -309,7 +314,14 @@ async function camp(d: Director, w: World, night: 0 | 1 | 2, title: string, late
     }
     talked.add(spot);
     if (spot === 'house' && artists) await blueHouse(d, w, artists);
-    else if (spot === 'house' && kept) await lastSlate(d, w, kept);
+    else if (spot === firstBed.id) await bedtime(d, w);
+    else if (spot === 'ruth') {
+      await d.look(SLATE, 0.32, { acting: 'blue-slate' });
+      await d.say(null, picture === 'bed-wolf'
+        ? 'Ruth’s drawn the wolf at Forest Glen. You can tell how quiet he’s being by the size of the last O.'
+        : 'Shady Grove. Ruth’s saving a seat for the little oak. You can see her waving it over with the rake.');
+      await d.look({ x: 9.5, y: 7.5 }, 0.83);
+    } else if (spot === 'house' && kept) await lastSlate(d, w, kept);
     else if (spot === 'supper') {
       await supper(d, w, night);
       for (const m of recipeFor(w.tale)?.cooks ?? []) if (w.ours(m)) await d.walk(m, [place(m).at]);

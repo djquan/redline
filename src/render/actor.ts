@@ -540,6 +540,9 @@ export class Actor {
       }
     } else this.start('Sit_Chair_Idle', false, 0);
   }
+  doze() {
+    if (this.seated) this.pose('Sit_Chair_Idle', { 'head.quaternion': new THREE.Euler(0.98, 0, -0.16) });
+  }
   rise() {
     if (!this.seated) return;
     this.seated.removeFromParent();

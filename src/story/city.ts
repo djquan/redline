@@ -1,11 +1,10 @@
 import { type Cast, fit } from '../rules/monster';
 import type { Bystander, Chapter, Director, Speaker } from './director';
-import { CAROL, COYLE, DENISE, HOB, JULES, KEEPER, NETTLE, RAY, TRAVELLER, VANE, VOICE, WORKER, as, battle, chorus, crowd, only, spoken } from './people';
+import { ALDIS, CAROL, GIRL as girl, MOTHER as mother, COYLE, DENISE, HOB, JULES, KEEPER, NETTLE, RAY, TRAVELLER, VANE, VOICE, WORKER, as, battle, chorus, crowd, only, spoken } from './people';
 import { rescueCrew, tollFare } from './toll';
 import { appeal } from './knots';
 import { handOver, nameFare } from './life-toll';
 import { boat, crossing, takeBoat } from './ferry';
-import { ALDIS } from './local';
 import { MATES, type Mate, type World, buildOf, firstName, namesOf } from './world';
 
 const crank = { x: 5, y: 11 };
@@ -23,8 +22,6 @@ const COMMUTERS: Cast[] = [{ id: 'plague-zombie' },
 const LAST_CAR: Cast[] = [{ id: 'ruffian-foe', name: RAY.name, look: RAY.look, guest: true, holding: { main: 'axe' } }, { id: 'zombie-shambler' }, { id: 'giant-rat' }, { id: 'zombie-shambler', round: 2 }, { id: 'zombie-shambler', round: 3 }];
 /** One more answers each time the bell rings. */
 const ANSWERING: Cast[] = [{ id: 'wight', ...KEEPER, hp: 35, at: { x: 10, y: 8 }, holding: { main: 'toll-keys', off: 'toll-book' } }, { id: 'skeleton-guard' }, { id: 'skeleton-guard', round: 2 }, { id: 'skeleton-guard', round: 3 }];
-const mother: Required<Speaker> = { name: 'The woman with the girl', look: { ...TRAVELLER, cloth: '#7a4d8f' } };
-const girl = { name: 'The girl with the rake', look: { ...mother.look, scale: 0.63, cloth: '#bc8532' }, holding: { off: 'garden-rake' } };
 const permit = { off: 'permit-sign' };
 const WARDENS: Cast[] = [{ id: 'archer-sentry', ...VANE, hp: 19 }, { id: 'cultist', ...COYLE, hp: 16 }, { id: 'cultist', name: 'Warden Tam', hp: 12, look: { ...VANE.look, cape: false, skin: '#e0a878', hair: '#ae5e30' } }];
 const archer = { ...ALDIS, at: { x: 12, y: 5 }, facing: { x: 10, y: 7 } };
@@ -293,7 +290,7 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
       const carol = { ...CAROL, id: 'extra-carol', holding: permit, at: { x: 11, y: 4 }, facing: { x: 10, y: 10 } };
       const residents = crowd(9, [9, 1, 9, 3], { x: 9, y: 8 });
       await d.crowd([
-        hob, carol, ...(w.has('aldis') ? [archer] : []),
+        hob, carol, ...(w.has('aldis') || w.has('house-path') ? [{ ...archer, id: 'extra-aldis', holding: { main: 'bow' } }] : []),
         ...(nettle ? [{ ...NETTLE, at: { x: 9, y: 9 }, facing: { x: 6, y: 7 } }] : []),
         ...crowd(8, [3, 10, 9, 3], { x: 8, y: 6 }),
         { ...girl, id: 'extra-rake', at: { x: 13, y: 3 }, facing: { x: 9, y: 8 } },
@@ -353,7 +350,7 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
         await d.say({ ...girl, acting: 'chalk-road', to: mother }, 'Mum. I told you somebody could see it. Come on, you have to stand inside the lines.');
         await d.look({ x: 10.3, y: 6.7 }, 0.55, { acting: 'chalk-road' });
         await d.say(null, 'She makes the blue path wider and wider, until it reaches the boots of the first archer. Through a gap in the tarmac you can see the fire at the Siding.');
-        await d.say({ ...mother, acting: 'chalk-road', to: girl }, 'You there with the bow. You look about ready to fall down. Go on. First bed’s yours.');
+        await d.say({ ...mother, acting: 'first-archer', to: ALDIS }, 'You there with the bow. You look about ready to fall down. Go on. First bed’s yours.');
         await d.say(HOB, 'I know that smell. That’s my firewood. I’ll fetch another armful.');
       }
       if (c.id === 'town-ferry') {
@@ -365,6 +362,7 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
         await d.say(null, 'Hob tears off the stub for you. Down by the river, three lamps come on. A bell answers each one.');
       }
       if (c.id === 'neighbors') {
+        w.flag('street-beds');
         await d.say(CAROL, 'I’ve got four on O Street if they don’t mind a dog. You with the bow, take the little one’s hand. Where’s your coat?');
         await d.say(null, 'Somebody gives him a coat. By the time Vane finds her voice, half her archers have gone up the hill carrying children.');
       }
@@ -382,6 +380,7 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
       }
       const swayed = c.id === 'draw-road' || c.id === 'town-ferry' || c.id === 'watch' || c.id === 'neighbors' || c.id === 'keys' || (!!c.passed && (await persuade(d, w, c.id)));
       if (swayed) {
+        if (c.id === 'keys') w.flag('street-keys');
         if (c.id !== 'watch') await d.showObject('lowered-bows', true);
         await d.look({ x: 15.23, y: 5.18 }, 1.04);
         w.flag('street-peace'); w.judged({ maren: 2, brannoch: 2, pip: 1, fizzwick: 1, grukka: 1, ilyrene: 1 }); w.did('Nobody died on M Street.');

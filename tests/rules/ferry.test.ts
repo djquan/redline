@@ -54,6 +54,7 @@ test('an unused ticket gets Tollgate safely past the archers, even after leaving
   });
   expect(r.problems).toEqual([]);
   expect(r.tale.flags).toEqual(expect.arrayContaining(['ferry-pass', 'town-ferry', 'street-peace']));
+  expect(r.lines.find(s => s.startsWith('I heard about M Street'))).toContain('ferry pass');
   expect(r.tale.flags).not.toContain('ferry-crossed');
   expect(r.fights.some(f => f.chapter === 'street')).toBe(false);
   expect(r.lines.some(line => line.includes('postage paid'))).toBe(false);

@@ -6,7 +6,7 @@ import { knowsOrchard } from './orchard';
 import { LOCAL_STOPS, requestSource, type LocalStop } from './request-stop';
 import { nightMail } from './yard';
 import { plea } from './fireside';
-import { ABERNATHY, HESSA, TRAVELLER, VANE, WORKER, VELL, VOICE, WET_HAT, as, chorus, setOut, crowd, only } from './people';
+import { ABERNATHY, ALDIS, HESSA, TRAVELLER, VANE, WORKER, VELL, VOICE, WET_HAT, as, chorus, setOut, crowd, only } from './people';
 import { type Mate, type World, firstName } from './world';
 
 const RAIDERS: Cast[] = [{ id: 'orc-veteran', name: 'A raider with a torch' }, { id: 'orc-scrapper' }, { id: 'orc-scrapper', round: 2 }, { id: 'orc-scrapper', round: 2 }, { id: 'orc-scrapper', round: 3 }];
@@ -21,7 +21,6 @@ const ELF: Required<Speaker> = { name: 'The young elf', look: as('ilyrene').look
 const WIFE: Required<Speaker> = { name: HESSA.name, look: { ...HESSA.look, skin: '#e0a878', features: ['red-scarf'] } };
 const VREKA: Required<Speaker> = { name: 'Vreka', look: PACK[0]!.look! };
 const LINNET: Required<Speaker> = { name: 'Linnet', look: { ...TRAVELLER, skin: '#f6c9a4', hair: '#c98a3e', cloth: '#35568a', scale: 0.92 } };
-export const ALDIS: Required<Speaker> = { name: 'Aldis Marsh', look: { ...VANE.look, cape: false, hair: '#48291e', accent: '#d69a42' } };
 
 const stand = (who: Required<Speaker>, x: number, y: number, facing: Bystander['facing']): Bystander => ({ ...who, at: { x, y }, facing });
 

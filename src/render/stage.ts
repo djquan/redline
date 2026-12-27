@@ -1,4 +1,4 @@
-import { blueHouse, chalkRoad, postAtSlate } from './blue-house';
+import { blueHouse, chalkRoad, postAtSlate, turnSlate } from './blue-house';
 import * as THREE from 'three';
 import { sneaker } from './last-car';
 import type { Stamp, Stamps } from '../rules/stamps';
@@ -753,6 +753,8 @@ export class Stage {
     const act = performanceFor(shot, this.goal, this.units, hero, this.set);
     if (!act) return;
     this.cutCamera = true;
+    if (shot === 'first-bed' || shot === 'bed-asleep') return this.bounceLight(act, new THREE.Vector3(1.7, 2.25, 3.75));
+    if (shot === 'first-archer' || shot === 'chalk-road') return this.bounceLight(act, new THREE.Vector3(1.5, 2.1, 2.4));
     return this.present(act);
   }
 
@@ -804,10 +806,13 @@ export class Stage {
     const cap = this.set.getObjectByName('driver-cap');
     if (!cap) return;
     this.cutCamera = true;
-    // Bounce a platform lamp onto the faces without adding another shader variant.
+    return this.bounceLight(atGate(beat, this.goal, this.units, cap, id), new THREE.Vector3(1.1, 2.2, 5.9));
+  }
+
+  /** Borrow a lamp for the faces without adding another shader variant. */
+  private bounceLight(shot: Performance, offset: THREE.Vector3) {
     const lamp = this.flicker[0]?.light, before = lamp?.position.clone();
-    const shot = atGate(beat, this.goal, this.units, cap, id);
-    lamp?.position.copy(this.goal).add(new THREE.Vector3(1.1, 2.2, 5.9));
+    lamp?.position.copy(this.goal).add(offset);
     return this.present({ ...shot, dispose() {
       if (lamp && before) lamp.position.copy(before);
       shot.dispose();
@@ -867,6 +872,14 @@ export class Stage {
     }
     if (name === 'chalk-road' && visible && !this.set.getObjectByName(name)) {
       this.set.add(chalkRoad());
+      return;
+    }
+    if ((name === 'bed-wolf' || name === 'bed-trees') && visible) {
+      turnSlate(this.set, name);
+      return;
+    }
+    if (name === 'sleeping-archer' && visible) {
+      this.units.get('extra-aldis')?.actor.doze();
       return;
     }
     if (name === 'shared-log') {

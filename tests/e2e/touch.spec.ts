@@ -3282,6 +3282,87 @@ for (const [choice, width, height] of [['path', 344, 545], ['light', 751, 390]] 
   });
 }
 
+for (const [width, height, id, stop] of [[344, 545, 'bed-wolf', 'Forest Glen'], [751, 390, 'bed-trees', 'Shady Grove']] as const) {
+  test(`Aldis reads a bedtime story about ${stop} at ${width}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await openStory(page, 'siding-3', tale(['maren', 'brannoch', 'grukka', 'pip', 'ilyrene', 'fizzwick'], w => {
+      for (const flag of ['house-pip-ilyrene', 'house-path', 'house-open', 'street-peace']) w.flag(flag);
+      if (id === 'bed-wolf') w.flag('aldis');
+    }), 7, { largeText: true, reduceMotion: id === 'bed-trees' });
+    const talk = page.locator('.dialogue:visible'), next = talk.locator('.next');
+    const mark = page.locator('.marker:has-text("First bed")');
+    await next.tap();
+    await expect(mark).toBeVisible();
+    await expect(page.locator('.marker:has-text("Unfinished path")')).toHaveCount(0);
+    await mark.tap();
+    await expect(talk).toContainText('timetable');
+    const visible = () => page.evaluate(() => {
+      const { stage } = window.redline;
+      const atBed = ['extra-aldis', 'extra-miriam', 'extra-rake'].map(key => stage.units.get(key)!.actor.root);
+      const book = atBed[0]!.getObjectByName('red-line-timetable')!;
+      if (stage.units.get('grukka')!.actor.root.visible || !atBed[2]!.getObjectByName('garden-rake')) return false;
+      return [...atBed.map(o => o.getObjectByName('head')!), book].every(o => {
+        const p = stage.project(o.getWorldPosition(o.position.clone()));
+        return o.visible && document.elementFromPoint(p.x, p.y) === stage.renderer.domElement;
+      });
+    });
+    await expect.poll(visible).toBe(true);
+    if (id === 'bed-wolf') await expect(talk).toContainText('gate');
+    for (const name of ['Aldis Marsh', 'Ruth', 'Miriam']) {
+      await next.tap();
+      await expect(page.locator('.speaker-name')).toHaveText(name);
+      await expect.poll(visible).toBe(true);
+    }
+    await next.tap();
+    const decision = page.locator('[data-choice=' + id + ']');
+    await expect(decision).toBeVisible();
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+    await expect(decision).toBeVisible();
+    await expect.poll(() => lost(page, '.dialogue')).toEqual([]);
+    await decision.tap();
+    await expect(talk).toContainText(stop);
+    await expect.poll(visible).toBe(true);
+    await next.tap();
+    await expect(page.locator('.speaker-name')).toHaveText('Ruth');
+    await next.tap();
+    await expect(talk).toContainText('sleep');
+    await page.setViewportSize({ width: 704, height: 850 });
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+    await expect(talk).toContainText('sleep');
+    await expect.poll(visible).toBe(true);
+    await next.tap();
+    await expect(page.locator('.marker:has-text("Lie down")')).toBeVisible();
+    await expect(mark).toHaveCount(0);
+    expect((await saved(page)).tale.deeds.filter(s => s.includes('Aldis') && s.includes(stop))).toHaveLength(1);
+    const drawing = page.locator('.marker:has-text("Ruth’s drawing")');
+    await drawing.tap();
+    await expect(talk).toContainText(stop);
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+    await expect(talk).toContainText(stop);
+    const ink = await page.evaluate(id => {
+      const { stage } = window.redline;
+      const side = stage.world.getObjectByName(id);
+      if (!side?.visible || !('material' in side)) return;
+      const p = stage.project(side.getWorldPosition(side.position.clone()));
+      if (document.elementFromPoint(p.x, p.y) !== stage.renderer.domElement) return;
+      const paper = (side.material as import('three').MeshBasicMaterial).map?.image;
+      if (paper instanceof HTMLCanvasElement) return paper.toDataURL();
+    }, id);
+    expect(ink).toBeTruthy();
+    await next.tap();
+    await expect(page.locator('.marker:has-text("Lie down")')).toBeVisible();
+    await expect(drawing).toHaveCount(0);
+    await page.locator('.open-pack').tap();
+    const chalk = page.locator('[data-icon=chalk]');
+    await expect(chalk).toContainText(stop);
+    await expect(chalk.locator('canvas')).toBeVisible();
+    expect(await chalk.locator('canvas').evaluate((o, ink) => o instanceof HTMLCanvasElement && o.toDataURL() === ink, ink)).toBe(true);
+  });
+}
+
 for (const [choice, width, height, address] of [['left', 344, 545, 'Button Row'], ['right', 751, 390, 'Ten Steps']] as const) {
   test(`Pip and Ilyrene give the blue house an address at ${width} · ${choice}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
@@ -7014,6 +7095,26 @@ test('the watch signal still lets you fight alongside the cousins', async ({ pag
   expect((await saved(page)).tale.flags).not.toContain('watch-relieved');
 });
 
+for (const [method, words] of [
+  ['house-open', 'blue chalk'], ['watch-returned', 'whistle'], ['town-ferry', 'ferry'],
+  ['street-beds', 'O Street'], ['street-keys', 'keys'], ['street-peace', 'beer'],
+] as const) {
+  test(`Denise hears how the party stopped the shooting on M Street · ${method}`, async ({ page }) => {
+    await page.setViewportSize({ width: 344, height: 545 });
+    await openStory(page, 'last-train', tale(['maren', 'pip', 'grukka', 'fizzwick'], w => {
+      w.muster(['maren', 'pip', 'grukka']);
+      w.flag('street-peace'); w.flag(method);
+    }), 7, { largeText: true });
+    const next = page.locator('.dialogue:visible .next');
+    await next.tap();
+    await next.tap();
+    await expect(page.locator('.speaker-name')).toHaveText('Denise Okafor');
+    await expect(page.locator('.dialogue:visible')).toContainText(words);
+    await expect(page.locator('.dialogue:visible')).not.toContainText('singing');
+    await expect.poll(() => lost(page, '.dialogue')).toEqual([]);
+  });
+}
+
 test('the girl with the rake finishes the blue path and stops the fighting on M Street', async ({ page }) => {
   await page.setViewportSize({ width: 344, height: 545 });
   await openStory(page, 'street', tale(['pip', 'maren', 'grukka'], w => {
@@ -7056,6 +7157,16 @@ test('the girl with the rake finishes the blue path and stops the fighting on M 
   await family();
   await talk.locator('.next').tap();
   await expect(talk).toContainText('blue');
+  await talk.locator('.next').tap();
+  await expect(talk).toContainText('First bed');
+  await expect.poll(() => page.evaluate(() => {
+    const { stage } = window.redline;
+    const archer = stage.units.get('extra-aldis')!.actor.root, mother = stage.units.get('extra-miriam')!.actor.root;
+    return [archer.getObjectByName('head')!, mother.getObjectByName('head')!, archer.getObjectByName('bow')!].every(o => {
+      const p = stage.project(o.getWorldPosition(o.position.clone()));
+      return o.visible && document.elementFromPoint(p.x, p.y) === stage.renderer.domElement;
+    });
+  })).toBe(true);
   await reach(page, '.dialogue:has-text("arrow off the string") .next');
   await expect.poll(async () => (await saved(page)).tale.flags).toEqual(expect.arrayContaining(['house-open', 'street-peace']));
   await page.locator('.open-pack').tap();

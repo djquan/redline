@@ -54,6 +54,20 @@ function platform(w: World, boarded = 0) {
   ];
 }
 
+/** The dispatch she heard depends on what happened, even when the party has changed. */
+function streetReport(w: World) {
+  if (w.has('street-names')) return 'They said there was somebody walking around asking people their names.';
+  if (w.has('stood-aside')) return 'They said somebody just stood there. I keep hoping they meant somebody else.';
+  if (w.has('street-blood')) return 'They said there were two of them doing it. They said one of them came up out of my station.';
+  if (w.dead('vane')) return 'They said it’s over. They said the lady in charge is lying in the road, and nobody will let anybody move her.';
+  if (w.has('house-open')) return 'A little girl opened a road with blue chalk. Dispatch wanted to know who’s responsible for keeping it clear. I told them to ask her.';
+  if (w.has('watch-returned')) return 'They played the tape. You hear a whistle, then you can hear somebody two blocks off calling a dog. That’s how quiet it went.';
+  if (w.has('town-ferry')) return 'Somebody put a whole town on one ferry pass. I’m going to have to meet that man.';
+  if (w.has('street-beds')) return 'They’re still calling in beds for the night. Four on O Street. Six on P. We’ve got more beds than people now.';
+  if (w.has('street-keys')) return 'They said the old road’s open. Somebody shook a bunch of keys and everybody remembered where they lived.';
+  return 'They said somebody talked a whole army into putting its bows down, and then they all had a beer. I figured that had to be you people.';
+}
+
 export const LAST_TRAIN: Chapter = {
   id: 'last-train', title: 'The Last Train', place: 'Farragut North',
   lead: () => 'The 8:47 is your way back to the last car.',
@@ -66,7 +80,7 @@ export const LAST_TRAIN: Chapter = {
     await d.look({ x: 11, y: 10 }, 1.2, { line: 2, at: { x: 11.5, y: 8 }, wide: 0.5 });
     await d.say(null, 'The same platform. The lights at the edge are blinking, all of them together, the way they do when something’s coming.', 'There are people here now. Forty or fifty. A boy in a yellow coat has a dog on a piece of string. Denise has brought them down, because it’s the only place in the city where the lights are on.');
     if (w.has('red-collar')) await biscuit(d, w);
-    await d.say(DENISE, `I heard about M Street. It was on the radio. ${w.has('street-names') ? 'They said there was somebody walking around asking people their names.' : w.has('stood-aside') ? 'They said somebody just stood there. I keep hoping they meant somebody else.' : w.has('street-blood') ? 'They said there were two of them doing it. They said one of them came up out of my station.' : w.dead('vane') ? 'They said it’s over. They said the lady in charge is lying in the road, and nobody will let anybody move her.' : w.ours('fizzwick') ? 'They said nobody got shot, and there was singing. I figured that had to be you people.' : 'They said somebody talked a whole army into putting its bows down, and then they all had a beer. I figured that had to be you people.'}`);
+    await d.say(DENISE, `I heard about M Street. It was on the radio. ${streetReport(w)}`);
     if (MATES.some((m) => w.has(`paid-${m}`))) await d.say(DENISE, 'There’s a kid down here keeps asking what happened to your friend. I told her they went on ahead. You want to tell her something different, you go and do it.');
     await serveDenise(d, w);
     if (w.has('denise-trusts')) await placed(d, w);
@@ -738,6 +752,8 @@ async function epilogue(d: Director, w: World, end: End) {
   } else if (w.has('sent-on')) told.push('In a second-grade classroom in Eckington, Nell pins a purple horse to the wall. She gives it a sixth leg. She says the one at the back looked lonely.');
   else if (w.has('sent-knight')) told.push('In a second-grade classroom in Eckington, a brass horse stands on a folded board. Every Thursday Nell polishes it with the corner of her shirt. Every Friday it moves.');
   else if (w.has('sent-button')) told.push('In a second-grade classroom in Eckington, Nell teaches the others to play chess. By Christmas the coats in the cloakroom are held shut with string.');
+  if (w.has('bed-wolf')) told.push('At her aunt’s in Silver Spring, Ruth teaches a whole apartment block to howl very softly. Miriam gets her pie dish back.');
+  if (w.has('bed-trees')) told.push('Every autumn Miriam and Ruth go out to Shady Grove with two rakes. They ride home in a car knee-deep in leaves.');
   const address = houseAddress(w.tale);
   if (address) told.push(`There’s a new entry in the post office book. “${address}, the Siding. Slide letters under the blue door.” In a different hand, “Mind your fingers.”`);
   const meal = w.has('supper-shared') ? recipeFor(w.tale) : undefined;

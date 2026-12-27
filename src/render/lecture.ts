@@ -144,7 +144,7 @@ export function rainWindows() {
   return { group: batchSolids(group, [oak, edge, iron]), rain };
 }
 
-function openBook(binding: string, writing: boolean) {
+function openBook(binding: string, writing: boolean, schedule = false) {
   const book = new THREE.Group();
   const leather = mat(binding), pages = mat('#ffe6af'), ink = mat('#664139'), gilt = mat('#d99745');
   for (const side of [-1, 1]) {
@@ -152,7 +152,10 @@ function openBook(binding: string, writing: boolean) {
     half.rotation.z = side * 0.16;
     box(half, 0.49, 0.045, 0.72, side * 0.245, 0, 0, leather);
     box(half, 0.453, 0.07, 0.66, side * 0.226, 0.04, 0, pages);
-    for (let i = 0; i < (side < 0 && writing ? 2 : 5); i++) {
+    if (schedule && side < 0) {
+      box(half, 0.077, 0.012, 0.58, -0.21, 0.112, 0, mat('#ce133d'));
+      for (let i = -1; i <= 1; i++) cyl(half, 0.052, 0.052, 0.014, -0.21, 0.121, 0.21 * i, pages, 10);
+    } else for (let i = 0; i < (side < 0 && writing ? 2 : 5); i++) {
       box(half, i === 4 ? 0.19 : 0.32, 0.009, 0.023, side * 0.22, 0.112, 0.18 - i * 0.09, ink);
     }
     book.add(half);
@@ -169,12 +172,12 @@ function openBook(binding: string, writing: boolean) {
   return batchSolids(book, [leather, pages, ink, gilt]);
 }
 
-export function lapBook(pose: 'reader' | 'scribe' | 'bench', color: string) {
+export function lapBook(pose: 'reader' | 'scribe' | 'bench' | 'timetable', color: string) {
   const group = new THREE.Group();
   group.name = 'bench-seat';
   if (pose !== 'bench') {
-    const book = openBook(color, pose === 'scribe');
-    book.name = pose === 'scribe' ? 'vell-notes' : 'library-book';
+    const book = openBook(color, pose === 'scribe', pose === 'timetable');
+    book.name = pose === 'scribe' ? 'vell-notes' : pose === 'timetable' ? 'red-line-timetable' : 'library-book';
     book.position.set(0, 0.63, 0.18);
     book.rotation.x = -0.38;
     group.add(book);

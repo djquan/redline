@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import type { Mate } from '../story/companions';
+import type { BedStory } from '../story/blue-house';
+import { ruthsDrawing } from './bedtime';
 import { SLATE } from '../world/camp';
 import { UNIT } from './ground';
 import { batchSolids, box, cyl, mat } from './solids';
@@ -117,6 +119,17 @@ export function blueHouse(artists: readonly string[]) {
   stand.rotation.y = Math.PI / 4;
   stand.position.set((SLATE.x + 0.5) * UNIT, 0, (SLATE.y + 0.5) * UNIT);
   return batchSolids(stand, [oak, brass, dark]);
+}
+
+export function turnSlate(set: THREE.Object3D, story: BedStory) {
+  const slate = set.getObjectByName('blue-slate');
+  if (!slate || slate.getObjectByName(story)) return;
+  const map = new THREE.CanvasTexture(ruthsDrawing(story));
+  map.colorSpace = THREE.SRGBColorSpace;
+  const side = new THREE.Mesh(new THREE.PlaneGeometry(2, 1.5), new THREE.MeshBasicMaterial({ map }));
+  side.name = story;
+  side.position.z = 0.04;
+  slate.add(side);
 }
 
 /** The new address travels in the same prop journal as the drawing.
@@ -256,11 +269,31 @@ export function chalkRoad() {
   return road;
 }
 
-export function drawRoad(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, set: THREE.Object3D) {
+export function drawRoad(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, set: THREE.Object3D, offerBed: boolean) {
   const child = cast.get('extra-rake')?.actor, mother = cast.get('extra-miriam')?.actor;
   const road = set.getObjectByName('chalk-road');
   if (!child || !mother || !road) return;
   const { x, z } = road.position;
+  const archer = offerBed && cast.get('extra-aldis')?.actor;
+  if (archer) {
+    const a = archer.takeMark(x + 0.84, z - 1.23, -0.54, {});
+    const b = mother.takeMark(x - 1.21, z + 0.88, 1.77, {});
+    // Bring the stave across his knees so it clears his shoulder.
+    const bow = archer.root.getObjectByName('bow');
+    const tilt = bow?.rotation.z ?? 0;
+    if (bow) bow.rotation.z = 2.26;
+    const nod = turn(archer, 'head', e(0.06), e(0.58));
+    at.set(x + 0.14, 1.05, z + 0.14);
+    let time = 0;
+    return closeUp(cast, [archer, mother], {
+      featured: road, nameSide: 'above', framing: frame(5.36, 4.05),
+      tick(dt, still) {
+        time += dt;
+        nod(still ? 1 : THREE.MathUtils.smoothstep(time, 0.7, 1.6));
+      },
+      dispose() { if (bow) bow.rotation.z = tilt; a(); b(); },
+    }, archer);
+  }
   const a = child.takeMark(x - 1.21, z + 0.88, 1.49, {
     'upperarml.quaternion': e(2.26, 0, -0.45),
   });
@@ -277,5 +310,23 @@ export function drawRoad(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>
       glance(still ? 1 : THREE.MathUtils.smoothstep(time, 1.1, 1.96));
     },
     dispose() { a(); b(); },
+  }, child);
+}
+
+export function firstBed(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, asleep: boolean) {
+  const reader = cast.get('extra-aldis')?.actor;
+  const mother = cast.get('extra-miriam')?.actor, child = cast.get('extra-rake')?.actor;
+  if (!reader || !mother || !child) return;
+  const { x, z } = reader.root.position;
+  at.set(x + 0.14, 1.35, z - 0.23);
+  const nod = turn(reader, 'head', e(0.26, -0.09), e(0.98, 0, -0.16));
+  let time = 0;
+  return closeUp(cast, [reader, mother, child], {
+    nameSide: 'above', framing: frame(6.3, 4.12),
+    tick(dt, still) {
+      time += dt;
+      nod(asleep ? still ? 1 : THREE.MathUtils.smoothstep(time, 0.05, 1.05) : 0);
+    },
+    dispose() {},
   }, child);
 }

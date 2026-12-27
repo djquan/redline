@@ -104,6 +104,13 @@ export function houseAddress(tale: Tale) {
   if (tale.flags.includes('house-right')) return art.addresses[1].name;
 }
 
+export type BedStory = 'bed-wolf' | 'bed-trees';
+export function bedStory(tale: Tale): BedStory | undefined {
+  if (!tale.flags.includes('house-open')) return;
+  if (tale.flags.includes('bed-wolf')) return 'bed-wolf';
+  if (tale.flags.includes('bed-trees')) return 'bed-trees';
+}
+
 export function chalkNote(tale: Tale) {
   const art = houseDrawing(tale);
   if (!art) return;
@@ -113,7 +120,10 @@ export function chalkNote(tale: Tale) {
   if (tale.flags.includes('house-light')) return { icon: 'chalk', name: 'A light in the window', text: `${names} drew a house at the Siding. You left a light on for them.` };
   const used = tale.flags.includes('house-open');
   const over = tale.flags.includes('street-peace') || tale.flags.includes('street-blood') || tale.slain.includes('vane');
-  const path = used ? 'A child drew the path back. The two towns followed it together.'
+  const story = bedStory(tale);
+  const path = story === 'bed-wolf' ? 'On the back of the slate, a wolf at Forest Glen. A very small howl in blue chalk.'
+    : story === 'bed-trees' ? 'On the back of the slate, the little oak at Shady Grove. A girl with a rake is helping it aboard.'
+    : used ? 'A child drew the path back. The two towns followed it together.'
     : tale.flags.includes('chalk-spent') ? 'The last bit of chalk ran out on your wrist.'
     : over ? 'The path stops at the edge of the board.' : 'Find the girl with the rake on M Street. She can draw the other end of the path.';
   return { icon: 'chalk', name: 'Blue chalk', text: `${names} drew a house at the Siding. ${path}` };

@@ -690,3 +690,32 @@ test('both players can read the address they chose after the guest rejoins the l
   }
   expect(errors).toEqual([]);
 });
+
+test('the guest can finish the bedtime story with Aldis and find him still asleep on rejoining', async ({ page: host, browser }) => {
+  test.setTimeout(tableTimeout);
+  const { friend, errors } = await sitDown(host, browser, 'siding-3', ['maren', 'pip', 'ilyrene'], w => {
+    for (const flag of ['house-pip-ilyrene', 'house-path', 'house-open', 'street-peace']) w.flag(flag);
+  });
+  const party = [host, friend];
+  const arrive = (selector: string) => Promise.all(party.map(p => pages(p, () => p.locator(selector).isVisible())));
+  const mark = '.marker:has-text("First bed")', choose = '[data-choice=bed-wolf]';
+  await arrive(mark);
+  await host.locator(mark).click();
+  await arrive(choose);
+  await friend.locator(choose).click();
+  await expect(host.locator(choose)).toContainText('Bob would do this', slow);
+  await host.locator(choose).click();
+  await arrive('.marker:has-text("Lie down")');
+  await friend.reload();
+  await arrive('.marker:has-text("Lie down")');
+  for (const p of party) {
+    await expect(p.locator(mark)).toHaveCount(0);
+    await expect.poll(() => p.evaluate(() => {
+      const a = window.redline.stage.units.get('extra-aldis')?.actor.root;
+      return a?.visible && a.getObjectByName('red-line-timetable')?.visible && a.getObjectByName('head')!.rotation.x > 0.8;
+    })).toBe(true);
+    await p.locator('.open-pack').click();
+    await expect(p.locator('[data-icon=chalk]')).toContainText('Forest Glen');
+  }
+  expect(errors).toEqual([]);
+});

@@ -65,6 +65,7 @@ test.each(['house-light', 'house-path'])('a complete interrupted story remembers
   if (choice === 'house-path') {
     expect(r.tale.flags).toEqual(expect.arrayContaining(['house-open', 'street-peace']));
     expect(r.fights.some(f => f.chapter === 'street')).toBe(false);
+    expect(r.lines.find(s => s.startsWith('I heard about M Street'))).toContain('blue chalk');
   } else {
     expect(r.tale.flags).not.toContain('house-open');
     const address = houseAddress(r.tale);
@@ -93,4 +94,22 @@ test('each pair offers two addresses of their own and the chosen one stays in th
     }
   }
   expect(seen.size).toBe(30);
+});
+
+test.each([
+  ['bed-wolf', 'Forest Glen', 'howl'],
+  ['bed-trees', 'Shady Grove', 'leaves'],
+] as const)('reading the timetable at the first bed leaves a story about %s after the last train', async (choice, stop, echo) => {
+  const r = await read(7, {
+    quit: 0.2,
+    visit: ids => ['house', 'first-bed', 'ruth', 'denise'].find(id => ids.includes(id)),
+    lean: (cs, w) => cs.find(c => ['house-path', 'draw-road', choice].includes(c.id))?.id ?? kind(cs, w),
+  });
+  expect(r.problems).toEqual([]);
+  expect(r.tale.flags).toContain('house-open');
+  expect(r.tale.flags).toContain(choice);
+  expect(r.lines.filter(line => line.includes('Ruth’s') && line.includes(stop))).toHaveLength(1);
+  expect(r.tale.deeds.filter(line => line.includes(stop) && line.includes('Aldis'))).toHaveLength(1);
+  expect(storyItems(r.tale).find(i => i.icon === 'chalk')?.text).toContain(stop);
+  expect(r.lines.some(line => line.includes('Miriam') && line.includes(echo))).toBe(true);
 });

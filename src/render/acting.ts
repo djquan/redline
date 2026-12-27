@@ -1,4 +1,4 @@
-import { atTheSlate, drawRoad } from './blue-house';
+import { atTheSlate, drawRoad, firstBed } from './blue-house';
 import * as THREE from 'three';
 import type { ActingShot } from '../story/director';
 import type { Actor } from './actor';
@@ -272,7 +272,8 @@ export function performanceFor(shot: ActingShot, at: THREE.Vector3, cast: Readon
     return player && friend && lastEvening(shot, at, cast, player.actor, friend, set);
   }
   switch (shot) {
-    case 'chalk-road': return drawRoad(at, cast, set);
+    case 'first-bed': case 'bed-asleep': return firstBed(at, cast, shot === 'bed-asleep');
+    case 'first-archer': case 'chalk-road': return drawRoad(at, cast, set, shot === 'first-archer');
     case 'blue-slate': return atTheSlate(at, cast, set);
     case 'local-board': {
       const face = set.getObjectByName('destination-list') as THREE.Mesh<THREE.PlaneGeometry> | undefined;
