@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { gardenRake, raisedPermit } from './georgetown';
 import { loadModel } from './assets';
+import { swatch } from './wardrobe';
 
 const FILES: Record<string, [path: string, scale?: number]> = {
   sword: ['sword_1handed'], shortsword: ['sword_1handed', 0.75], greatsword: ['sword_2handed'], axe: ['axe_1handed'], greataxe: ['axe_2handed'], dagger: ['dagger'], staff: ['staff'], crossbow: ['crossbow_2handed'], wand: ['wand'],
@@ -21,7 +22,6 @@ const SHAPES: Record<string, () => Part[]> = {
   hammer: () => [[rod(0.05, 1.2), wood, 0.35], [new THREE.BoxGeometry(0.62, 0.28, 0.28), steel, 0.95]],
   maul: () => [[rod(0.06, 2), wood, 0.5], [new THREE.BoxGeometry(0.9, 0.42, 0.42), steel, 1.5]],
   spear: () => [[rod(0.045, 2.5), wood, 0.4], [new THREE.ConeGeometry(0.11, 0.42, 6), steel, 1.85]],
-  glaive: () => [[rod(0.05, 2.3), wood, 0.3], [new THREE.BoxGeometry(0.22, 0.95, 0.05), steel, 1.85]],
   rapier: () => [[rod(0.03, 1.5), steel, 0.85], [new THREE.TorusGeometry(0.13, 0.03, 6, 12), gold, 0.12, Math.PI / 2], [rod(0.04, 0.3), wood, -0.05]],
   'toll-book': () => [
     [new THREE.BoxGeometry(0.48, 0.78, 0.19), bone, 0.24],
@@ -39,6 +39,48 @@ const SHAPES: Record<string, () => Part[]> = {
   'bone-blade': () => [[new THREE.CylinderGeometry(0.03, 0.11, 1.4, 5), bone, 0.6]],
   bomb: () => [[new THREE.SphereGeometry(0.16, 10, 8), new THREE.MeshStandardMaterial({ color: '#d5672a', emissive: '#d5672a', emissiveIntensity: 0.5 }), 0]],
 };
+
+/** The edge bows out from the shaft, then comes back to the centre line
+ * at the tip, where the attack trail and the contact point meet. */
+function glaive() {
+  const { round, panel, finish } = swatch('glaive');
+  const brass = '#e5aa58', iron = '#393347', wrap = '#a33037';
+  round('#673529', 0.05, 0.053, 2.2, 0, 0.3, 0);
+  round(iron, 0.069, 0.045, 0.158, 0, -0.77, 0);
+  round(iron, 0.056, 0.056, 0.65, 0, 0.095, 0);
+  round(iron, 0.086, 0.061, 0.312, 0, 1.298, 0);
+  for (const y of [-0.708, -0.235, 0.404, 1.158, 1.38]) round(brass, 0.078, 0.078, 0.043, 0, y, 0);
+  round(wrap, 0.085, 0.078, 0.1, 0, 1.276, 0);
+  panel(wrap, 0.083, 0.42, 0.025, 0.105, 1.097, 0, 0.42);
+  panel('#d64139', 0.063, 0.316, 0.032, 0.14, 1.173, 0, 0.81);
+  panel(brass, 0.317, 0.07, 0.158, -0.027, 1.446, 0, -0.138);
+  const pole = finish();
+  // Height, edge, ridge and spine of each cross section.
+  const profile = [
+    [1.43, -0.096, 0, 0.07], [1.569, -0.212, -0.087, 0.086], [1.816, -0.271, -0.166, 0.077],
+    [2.014, -0.23, -0.146, 0.036], [2.184, -0.14, -0.081, 0.01], [2.325, 0, 0, 0],
+  ] as const;
+  const vertices: number[] = [], indices: number[] = [], colors: number[] = [];
+  for (const [i, [y, edge, ridge, back]] of profile.entries()) {
+    const depth = i === profile.length - 1 ? 0 : 0.046;
+    vertices.push(edge, y, 0, ridge, y, depth, back, y, 0, ridge, y, -depth);
+    for (const color of ['#f4ffff', '#9ab9c3', '#3b485e', '#9ab9c3']) colors.push(...new THREE.Color(color).toArray());
+    if (!i) continue;
+    for (let j = 0; j < 4; j++) {
+      const a = 4 * i + j, b = 4 * i + (j + 1) % 4;
+      indices.push(a - 4, b - 4, a);
+      if (depth) indices.push(b - 4, b, a);
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geometry.setIndex(indices);
+  const blade = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.32, metalness: 0.29 }));
+  blade.castShadow = true;
+  pole.add(blade);
+  return pole;
+}
 
 /** The kit's left-hand slot runs from wrist to knuckles along Y. The grip is
  * the origin, with the string behind the hand joining the two limb tips. */
@@ -65,6 +107,7 @@ export function longbow(strung = true) {
 
 export async function buildGear(model: string): Promise<THREE.Object3D | null> {
   if (model === 'bow') return longbow();
+  if (model === 'glaive') return glaive();
   if (model === 'permit-sign') return raisedPermit();
   if (model === 'garden-rake') return gardenRake();
   const file = FILES[model];

@@ -3,7 +3,8 @@ import type { Maneuver } from '../rules/encounter';
 import { discharge, loadBolt, loose, RELEASE_AT } from './archery';
 import { brace, leftThrow, maneuvers, shieldDrive, toast } from './footwork';
 import type { Degree } from '../rules/core';
-import { type Lunge, stepInto, weaponStroke } from './melee';
+import { type Lunge, driveInto, stepInto, weaponStroke } from './melee';
+import { DRIVE_HIT, gore, haymaker, shackles, warCrown } from './giants';
 import type { Stamps } from '../rules/stamps';
 import { lastingMoves, type LastingMove, pin } from './signatures';
 import type { Attack, Creature, Effect } from '../rules/creature';
@@ -101,7 +102,8 @@ export class Actor {
     this.root.add(this.spin);
     this.spin.scale.setScalar(look.scale);
     this.height = (look.body === 'rat' ? 0.9 : look.body === 'wolf' || look.body === 'ooze' ? 1.5 : 2.25) * look.scale;
-    this.labelHeight = this.height + (look.headgear && look.features.includes('scholar-hat') ? 1.39 : 0.5);
+    const tall = look.features.includes('war-crown') || (look.headgear && look.features.includes('scholar-hat'));
+    this.labelHeight = this.height + (tall ? 1.39 : 0.5);
   }
 
   static async create(look: Look, gear: Wardrobe = {}, large = false): Promise<Actor> {
@@ -123,6 +125,8 @@ export class Actor {
     const head = bones.get('head'), chest = bones.get('chest');
     for (const f of look.features) {
       if (f === 'harness') chest?.add(captainsHarness());
+      else if (f === 'war-crown') head?.add(warCrown());
+      else if (f === 'shackles') shackles(bones);
       else if (f === 'pockets') chest?.add(pipPockets());
       else if (f === 'braids') head?.add(smithsBeard());
       else if (f === 'scholar-hat') { if (look.headgear) head?.add(scholarsHat(look)); }
@@ -635,6 +639,16 @@ export class Actor {
       }
       return { ...POUNCE };
     }
+    if (!a.model && !a.range && this.large && (this.look.features.includes('war-crown') || this.look.features.includes('shackles'))) {
+      const horns = this.look.features.includes('war-crown');
+      const clip = horns ? gore : haymaker;
+      const end = this.start(clip, true, 0.12);
+      if (!reduced && !this.low && !this.fallen) {
+        const point = this.spin.getObjectByName(horns ? 'horn-tip' : 'knuckle')!;
+        this.lunge = driveInto(point, this.spin, clip, DRIVE_HIT, target.clone().sub(this.root.position).setY(0), degree < 2);
+      }
+      return { hit: DRIVE_HIT, end };
+    }
     if (draw || a.model === 'crossbow') {
       this.aiming = { draw };
       const end = this.start(a.model === 'crossbow' ? discharge : loose, true, 0.115);
@@ -648,7 +662,7 @@ export class Actor {
     const [clip, contact] = thrown ? [left ? 'Throw_Left' : 'Throw', 0.54] as const
       : a.range ? ['2H_Ranged_Shoot', 0.45] as const
       : a.hand === 'body' || !this.held.main ? ['Unarmed_Melee_Attack_Punch_A', 0.45] as const
-      : TWO_HANDED.includes(model) ? ['2H_Melee_Attack_Chop', 0.5] as const
+      : TWO_HANDED.includes(model) ? ['2H_Melee_Attack_Chop', this.large ? 0.51 : 0.5] as const
       : a.hand === 'off' ? ['Dualwield_Melee_Attack_Slice', 0.53] as const
       : STABBERS.includes(model) ? ['1H_Melee_Attack_Stab', 0.29] as const
       : ['1H_Melee_Attack_Slice_Diagonal', 0.4] as const;

@@ -827,7 +827,7 @@ test('a short blade and a long spear meet the same target and their trails follo
   const { SCENES } = await import('../../src/world/scenes');
   const { PREMADES } = await import('../../src/rules/premades');
   const { toCreature } = await import('../../src/rules/character');
-  const fighters = ['dagger', 'spear', 'maul', 'hatchet'].map(main => toCreature({
+  const fighters = ['dagger', 'spear', 'maul', 'hatchet', 'glaive'].map(main => toCreature({
     ...PREMADES.find(p => p.id === (main === 'dagger' ? 'pip' : main === 'hatchet' ? 'grukka' : 'maren'))!,
     hands: main === 'hatchet' ? { main, off: main } : { main },
   }));
@@ -846,7 +846,7 @@ test('a short blade and a long spear meet the same target and their trails follo
       const { actor, ring, proxy } = (await stage.addUnit({ ...c, pos: { x: 8, y: 7 } }))!;
       const start = actor.root.position.clone();
       const grip = actor.grip(hand)!;
-      const tip = start.clone().set(0, [0.981, 2.06, 1.71, 0.971][i]!, 0);
+      const tip = start.clone().set(0, [0.981, 2.06, 1.71, 0.971, 2.325][i]!, 0);
       await stage.strike(c.id, 'other', attack, 2, () => {});
       grip.localToWorld(tip);
       const trace = stage.effects.root.children[0] as import('three').Mesh | undefined;
@@ -866,7 +866,7 @@ test('a short blade and a long spear meet the same target and their trails follo
     }
     return hits;
   }, { scene: SCENES.metro!, fighters });
-  expect(hits.map(h => h.name)).toEqual(['thrust-trail', 'thrust-trail', 'hammer-trail', 'blade-trail']);
+  expect(hits.map(h => h.name)).toEqual(['thrust-trail', 'thrust-trail', 'hammer-trail', 'blade-trail', 'blade-trail']);
   for (const h of hits) {
     expect(h).toMatchObject({ fixed: true, clear: true });
     expect(h.nearest, h.name).toBeLessThan(0.26);
@@ -1399,6 +1399,59 @@ test('the draw hand pulls the string and the same arrow leaves the bow, even at 
       expect(shot.pull).toBeGreaterThan(0.74);
       expect(shot.bend).toBeGreaterThan(1.16);
       expect(shot.jump).toBeLessThan(0.01);
+    }
+  }
+});
+
+test('the Skeletal Giant lowers its horns and the Zombie Brute reaches with its fist', async ({ page }) => {
+  const { SCENES } = await import('../../src/world/scenes');
+  const { spawnMonster } = await import('../../src/rules/monster');
+  await open(page, 7, { pace: 2 });
+  for (const still of [false, true]) {
+    await page.emulateMedia({ reducedMotion: still ? 'reduce' : 'no-preference' });
+    const hits = await page.evaluate(async ({ scene, foes, still }) => {
+      const { stage, heroes } = window.redline;
+      await stage.load(scene, 'night');
+      const mark = (await stage.addUnit({ ...heroes.find(c => c.id === 'maren')!, pos: { x: 10, y: 6 } }))!.actor.root.position;
+      const hits = [];
+      for (const foe of foes) {
+        const horns = foe.attacks.length > 1;
+        const { actor } = (await stage.addUnit({ ...foe, pos: { x: horns ? 8 : 7, y: 7 } }))!;
+        const origin = actor.root.position.clone(), body = actor.root.getObjectByName('actor-body')!;
+        const tip = actor.root.getObjectByName(horns ? 'horn-tip' : 'knuckle');
+        if (!tip) throw new Error('Missing contact point for ' + foe.name);
+        const at = () => tip.getWorldPosition(origin.clone());
+        const before = at().y;
+        await stage.strike(foe.id, 'maren', foe.attacks.at(-1)!, 2, () => {});
+        const contact = at();
+        const trail = stage.effects.root.children.some(o => o.name === 'blade-trail');
+        const travel = body.position.length();
+        await stage.wait(0.85);
+        const returned = body.position.length() === 0 && actor.root.position.equals(origin);
+        hits.push({ before, trail, travel, y: contact.y, gap: contact.setY(0).distanceTo(mark), returned });
+        if (horns && !still) {
+          // The taller wielder has to finish the cut below a rider's head.
+          stage.place(foe.id, { x: 7, y: 8 });
+          await stage.strike(foe.id, 'maren', foe.attacks[0]!, 2, () => {});
+          const blade = actor.grip('main')!.localToWorld(origin.clone().set(0, 2.325, 0));
+          const height = blade.y, distance = blade.setY(0).distanceTo(mark);
+          if (height > 2 || height < 0.5 || distance > 0.65) throw new Error(`Glaive contact at height ${height}, gap ${distance}`);
+          await stage.wait(0.85);
+        }
+        stage.removeUnit(foe.id);
+      }
+      return hits;
+    }, { scene: SCENES.metro!, still, foes: [spawnMonster('skeletal-giant', 0), spawnMonster('zombie-brute', 1)] });
+    expect(hits[0]!.before).toBeGreaterThan(hits[0]!.y + 1.4);
+    for (const hit of hits) {
+      expect(hit.trail).toBe(false);
+      expect(hit.returned).toBe(true);
+      if (still) expect(hit.travel).toBe(0);
+      else {
+        expect(hit.gap).toBeLessThan(0.76);
+        expect(hit.y).toBeGreaterThan(0.55);
+        expect(hit.y).toBeLessThan(1.98);
+      }
     }
   }
 });

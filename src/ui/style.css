@@ -750,7 +750,7 @@ button.waiting { border-color: transparent; } .waiting small { display: block; m
 @media (max-width: 540px) and (max-height: 620px) {
   .bar { padding-block: 5px calc(5px + var(--sab)); }
   .bar-top { row-gap: 2px; }
-  .acts { margin-top: 3px; max-height: 100px; }
+  .acts { margin-top: 3px; max-height: clamp(62px, 100dvh - 416px, 100px); }
   .lesson { bottom: calc(var(--lift, 200px) + 5px); }
 }
 

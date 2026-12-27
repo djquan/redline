@@ -1363,7 +1363,7 @@ export class Stage {
       // On a short screen, centering the feet can put the name behind the combat log.
       const height = this.host.clientHeight;
       const above = (height - this.insets.top - this.insets.bottom) / 2;
-      const plate = (u.actor.height + 0.25) * Math.cos(PITCH) * height / (2 * this.zoom);
+      const plate = (u.actor.labelHeight - 0.25) * Math.cos(PITCH) * height / (2 * this.zoom);
       if (above < plate + 32) this.pan(0, above - plate - 32);
     }
   }
@@ -1483,7 +1483,23 @@ export class Stage {
   }
 
   /** Pixels at each edge that panels cover. The camera centers on what is left. */
-  setInsets(i: Insets) { this.insets = i; this.framePerformance(); }
+  setInsets(i: Insets) {
+    // The phone reserves space for a possible preview. Give some of it back
+    // when a giant just upstage of the hero would disappear behind the log.
+    // Use the resting scale so pinching and panning never fight this adjustment.
+    if (i.covered !== undefined && i.bottom > i.covered) {
+      const h = this.host.clientHeight, scale = h / (2 * this.restZoom());
+      let bottom = i.bottom;
+      for (const { actor, ring } of this.units.values()) {
+        if (!actor.large || !ring.visible) continue;
+        const above = (actor.labelHeight * Math.cos(PITCH) + 2 * UNIT * Math.sin(PITCH)) * scale;
+        bottom = Math.min(bottom, h - i.top - 2 * above);
+      }
+      i = { ...i, bottom: Math.max(i.covered, bottom) };
+    }
+    this.insets = i;
+    this.framePerformance();
+  }
 
   private framePerformance() {
     if (!this.performance) return;
@@ -1582,7 +1598,7 @@ export class Stage {
       u.actor.tick(dt * Math.min(4, this.pace), instant, dt);
       if (u.ring.userData.active) u.ring.scale.setScalar(instant ? 1.08 : 1.08 + Math.sin(t * 4) * 0.06);
       if (!bounds || u.plate.hidden) continue;
-      const p = this.project(u.actor.root.position.clone().setY(u.actor.height + 0.25), bounds);
+      const p = this.project(u.actor.root.position.clone().setY(u.actor.labelHeight - 0.25), bounds);
       u.plate.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px)`;
       if (u.side === 'foe' && u !== this.leader) this.point(u, arrows, bounds);
     }

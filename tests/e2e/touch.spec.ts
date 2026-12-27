@@ -458,6 +458,48 @@ test('a hurt friend’s card is a target for healing, and says what the spell wo
   await expect.poll(() => page.evaluate(() => window.redline.battle!.e.get('maren').hp)).toBeGreaterThan(3);
 });
 
+test('nearby giants clear the initiative log and their own health bars after a fold', async ({ page }) => {
+  await page.setViewportSize({ width: 344, height: 570 });
+  await open(page, 1, { pace: 1, lessons: false, reduceMotion: true, largeText: true });
+  const fight = new Timeline({
+    scene: 'metro', time: 'night', seed: 1, challenge: 'easy',
+    party: [{ build: PREMADES.find(p => p.id === 'maren')!, at: { x: 8, y: 6 } }],
+    foes: [{ id: 'skeletal-giant', at: { x: 8, y: 4 } }, { id: 'zombie-brute', at: { x: 5, y: 6 } }],
+  }).save();
+  await page.evaluate(fight => {
+    const key = 'redline.save.v1';
+    localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key)!), fights: { sandbox: fight } }));
+  }, fight);
+  await page.reload();
+  await page.getByRole('button', { name: /Back to the fight/ }).tap();
+  await page.locator('.end:visible').waitFor();
+  for (const [width, height] of [[344, 570], [751, 390], [704, 850], [320, 480], [344, 570]] as const) {
+    await page.setViewportSize({ width, height });
+    await settled(page);
+    const view = await page.evaluate(() => {
+      const { stage } = window.redline;
+      return ['foe-0', 'foe-1'].map(id => {
+        const { actor, plate } = stage.units.get(id)!;
+        const mark = actor.root.getObjectByName('horn-tip') ?? actor.root.getObjectByName('head')!;
+        const at = stage.project(mark.getWorldPosition(mark.position.clone()));
+        const bar = plate.getBoundingClientRect();
+        return { id, clear: document.elementFromPoint(at.x, at.y)?.tagName === 'CANVAS',
+          visible: document.elementFromPoint(bar.x + bar.width / 2, bar.y + bar.height / 2)?.tagName === 'CANVAS',
+          gap: at.y - bar.bottom, x: at.x, y: at.y };
+      });
+    });
+    for (const foe of view) {
+      expect.soft(foe, String(width)).toMatchObject({ clear: true, visible: true });
+      expect.soft(foe.gap, String(width)).toBeGreaterThan(1);
+    }
+    if (width === 344) {
+      await page.touchscreen.tap(view[1]!.x, view[1]!.y);
+      await expect(page.locator('.tip')).toContainText('Zombie Brute');
+      await page.keyboard.press('Escape');
+    }
+  }
+});
+
 test('a landscape skill description leaves the target clear for a critical Shove onto a live wire', async ({ page }) => {
   await page.setViewportSize({ width: 751, height: 390 });
   await open(page, 29, { pace: 3, lessons: false });

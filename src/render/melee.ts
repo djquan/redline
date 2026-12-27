@@ -15,17 +15,18 @@ export function stepInto(out: THREE.Vector3, { stride, hit, end }: Lunge, age: n
 const contact = 16, last = 24;
 const paths = new WeakMap<THREE.Object3D, Map<THREE.AnimationClip, THREE.Matrix4[]>>();
 
-/** Read just the chain from hips to hand. Sampling the clip instead of the last
+/** Read just the chain from hips to weapon. Sampling the clip instead of the last
  * few rendered frames preserves the curve of a fast cut on a slow phone. */
-function handPath(hand: THREE.Object3D, body: THREE.Group, clip: THREE.AnimationClip, hit: number, end: number, interval: number) {
-  let known = paths.get(hand);
-  if (!known) { known = new Map(); paths.set(hand, known); }
+function strikePath(point: THREE.Object3D, body: THREE.Group, clip: THREE.AnimationClip, hit: number, end: number, interval = 0) {
+  let known = paths.get(point);
+  if (!known) { known = new Map(); paths.set(point, known); }
   const cached = known.get(clip);
   if (cached) return cached;
   const tracks = new Map(clip.tracks.map(t => [t.name, t]));
-  const frames = Array.from({ length: last + 1 }, () => new THREE.Matrix4());
+  // Horns and fists only need the contact frame. A blade traces the whole arc.
+  const frames = Array.from({ length: interval ? last + 1 : 1 }, () => new THREE.Matrix4());
   const local = new THREE.Matrix4();
-  for (let bone: THREE.Object3D | null = hand; bone && bone !== body; bone = bone.parent) {
+  for (let bone: THREE.Object3D | null = point; bone && bone !== body; bone = bone.parent) {
     const prefix = bone.name + '.';
     const sample = (channel: string) => tracks.get(prefix + channel)?.InterpolantFactoryMethodLinear();
     const position = sample('position'), rotation = sample('quaternion'), scale = sample('scale');
@@ -40,6 +41,17 @@ function handPath(hand: THREE.Object3D, body: THREE.Group, clip: THREE.Animation
   }
   known.set(clip, frames);
   return frames;
+}
+
+/** Align a natural weapon with the defender without drawing a blade trail.
+ * A miss passes just outside the shoulder. The combat square never moves. */
+export function driveInto(point: THREE.Object3D, body: THREE.Group, clip: THREE.AnimationClip, hit: number, toward: THREE.Vector3, miss: boolean): Lunge {
+  const path = strikePath(point, body, clip, hit, clip.duration);
+  const tip = new THREE.Vector3().setFromMatrixPosition(path[0]!).multiply(body.scale);
+  const angle = Math.atan2(toward.x, toward.z);
+  const stride = new THREE.Vector3((miss ? -1.15 : 0) - tip.x, 0, toward.length() - tip.z - 0.29);
+  stride.applyAxisAngle(new THREE.Vector3(0, 1, 0), angle);
+  return { stride, hit, end: clip.duration - 0.08 };
 }
 
 /** All hand weapons run up the slot's local Y, including scaled kit meshes. */
@@ -64,7 +76,7 @@ export function weaponStroke(hand: THREE.Object3D, body: THREE.Group, clip: THRE
   if (!length) return;
   const thrust = clip.name === '1H_Melee_Attack_Stab', interval = thrust ? 0.01 : 0.006;
   const { hit, stride } = lunge, reach = stride.length(), angle = Math.atan2(stride.x, stride.z);
-  const path = handPath(hand, body, clip, hit, end, interval);
+  const path = strikePath(hand, body, clip, hit, end, interval);
   const axis = new THREE.Vector3(0, 1, 0);
   const tip = new THREE.Vector3(0, length, 0).applyMatrix4(path[contact]!).multiply(body.scale);
   // Draw a spear back at close quarters. A short knife needs the opposite
