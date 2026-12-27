@@ -8269,6 +8269,33 @@ test('Georgetown appears in morning light after the second watch and remains rea
   await check();
 });
 
+test('the last morning remembers two taxi presents and completes both sets after Continue', async ({ page }) => {
+  await page.setViewportSize({ width: 344, height: 545 });
+  await openStory(page, 'siding-3', tale(['maren', 'pip'], w => {
+    w.regard('maren', 4);
+    w.regard('pip', 4);
+    w.find('maren', 'token', 'Lucky Token');
+    w.flag('gift-maren-token');
+    w.find('pip', 'coat', 'Turnstile Coat');
+    w.flag('gift-pip-coat');
+  }), 7, { reduceMotion: true, largeText: true });
+  await reach(page, '.marker:has-text("Lie down")');
+  await reach(page, '[data-choice=sleep]');
+  await reach(page, '[data-choice=no]');
+  await reach(page, '.dialogue:has-text("We hope you do") .next');
+  await expect(page.locator('.dialogue')).toContainText('dry end');
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.dialogue')).toContainText('real pocket');
+  await page.locator('.open-pack').tap();
+  const pack = page.locator('.pack');
+  for (const [name, set] of [['Maren Holt', 'Last Chance'], ['Pip Underlark', 'Express Service']] as const) {
+    await pack.getByRole('button', { name, exact: true }).tap();
+    await expect(pack.locator('.pack-items')).toContainText(set + ' active');
+    await expect(pack.locator('.pack-items')).toContainText('0/2 shared slots used');
+  }
+});
+
 test('the last morning names only the keepsakes that came back overnight', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 635 });
   await openStory(page, 'siding-3', tale(['maren', 'brannoch', 'pip'], w => {
@@ -9660,6 +9687,65 @@ test('every shared find can be picked up and read on both sides on a small phone
   expect((await saved(page)).tale.equipped ?? {}).toEqual({});
 });
 
+test('shop for a friend, leave the gift wrapped, then give it once across Continue', async ({ page }) => {
+  await page.setViewportSize({ width: 344, height: 545 });
+  await openStory(page, 'siding', tale(['maren', 'pip', 'brannoch', 'fizzwick', 'grukka', 'ilyrene'], w => {
+    w.earn(30);
+    w.tale.pack = [{ id: 'scratcher', source: 'Battle' }];
+    w.tale.equipped = { scratcher: 'maren' };
+  }), 7, { largeText: true });
+  await reach(page, '.marker:has-text("horseless")');
+  await reach(page, '[data-choice=pay]');
+  await reach(page, '.dialogue:has-text("back door") .next');
+  const shop = page.locator('[data-choice=gift]');
+  await expect(shop).toContainText('friend');
+  await shop.tap();
+  await expect(page.locator('[data-choice=for-fizzwick]')).toContainText('In camp');
+  await expect(page.locator('.dialogue .words > p').filter({ hasText: 'Who’s it for?' })).toBeInViewport({ ratio: 0.99 });
+  await reach(page, '[data-choice=for-brannoch]');
+  await expect(page.locator('[data-choice=vest]')).toHaveCount(0);
+  await reach(page, '[data-choice=back]');
+  await reach(page, '[data-choice=back]');
+  await shop.tap();
+  await reach(page, '[data-choice=for-maren]');
+  const token = page.locator('[data-choice=token]');
+  await expect(token).toContainText('Completes Last Chance');
+  expect((await saved(page)).tale.silver).toBe(30);
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await token.tap();
+  const onCamera = () => page.evaluate(() => {
+    const { stage } = window.redline;
+    const object = stage.units.get('maren')?.actor.root.getObjectByName('worn-token');
+    if (!object?.visible) return false;
+    const { x, y } = stage.project(object.getWorldPosition(object.position.clone()));
+    return document.elementFromPoint(x, y) === stage.renderer.domElement;
+  });
+  for (const width of [344, 704]) {
+    await page.setViewportSize({ width, height: width === 344 ? 545 : 850 });
+    if (width === 704) {
+      await page.reload();
+      await page.getByRole('button', { name: /^Continue/ }).tap();
+    }
+    await expect(page.locator('.speaker-name')).toHaveText('Maren Holt');
+    await expect(page.locator('.dialogue')).toContainText('heads');
+    await expect.poll(onCamera).toBe(true);
+    await expect(page.locator('.dialogue')).toContainText('You pay 25 silver');
+  }
+  await page.locator('.open-pack').tap();
+  await page.getByRole('button', { name: 'Maren Holt', exact: true }).tap();
+  await expect(page.locator('.pack-items')).toContainText('Lucky Token · Gift');
+  await expect(page.locator('.pack-items')).toContainText('Last Chance active');
+  await page.locator('.pack [data-back]').tap();
+  await page.locator('.dialogue .next').tap();
+  await page.locator('.marker:visible').first().waitFor();
+  const { tale: current } = await saved(page);
+  expect(current.silver).toBe(5);
+  expect(current.finds.maren).toEqual(['token']);
+  expect(current.equipped).toEqual({ scratcher: 'maren' });
+  await expect(page.locator('.marker:has-text("horseless")')).toHaveCount(0);
+});
+
 test('a small screen shows who loses the set before a transfer', async ({ page }) => {
   await page.setViewportSize({ width: 344, height: 545 });
   await openStory(page, 'siding', tale(['maren', 'pip'], w => {
@@ -9774,7 +9860,7 @@ test('taxi offers follow the pack while you consider selling a pair or buying it
   await expect(token).toContainText('Completes Last Chance');
   await expect(token).toContainText('critical failure');
   await page.setViewportSize({ width: 568, height: 320 });
-  await page.getByRole('button', { name: 'Show 4 choices' }).tap();
+  await page.getByRole('button', { name: 'Show 5 choices' }).tap();
   await expect(token).toBeFocused();
   await expect(token).toBeInViewport({ ratio: 0.75 });
   await page.setViewportSize({ width: 360, height: 570 });

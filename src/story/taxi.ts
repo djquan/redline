@@ -1,5 +1,5 @@
 import { BOONS } from '../rules/boons';
-import { toCreature } from '../rules/character';
+import { type Present, stock } from './gifts';
 import { setOf } from '../rules/sets';
 import { STAMPS, stampText, type Stamp } from '../rules/stamps';
 import type { Director } from './director';
@@ -8,13 +8,10 @@ import { only } from './people';
 import { type Find, gear, lostSet, returnValue } from './pack';
 import { CHANGE, RECEIPTS } from './receipts';
 import { TOLL_NOTICE } from './toll';
-import { buildOf, firstName, type World } from './world';
+import { buildOf, firstName, type Mate, type World } from './world';
 
 const TAXI = 25;
 const CAB = { x: 18.15, y: 5.65 };
-/** What the taxi hands over, a different three each night. */
-const FOUND = [['token', 'boots', 'vest'], ['badge', 'spark', 'scratcher'], ['deadman', 'coat', 'whistle']];
-
 const FEE = 8;
 const PRESSES: [Stamp, Stamp][] = [['dawn', 'sprint'], ['porter', 'cargo'], ['hush', 'aid']];
 
@@ -31,9 +28,9 @@ function label(w: World, item: Find, offer: 'list' | 'return' | 'stamp') {
   return (mate ? name + ' loses ' : 'You lose ') + loss.name + ' · ' + loss.text;
 }
 
-function keepsakeHint(w: World, id: string) {
+function keepsakeHint(w: World, id: string, friend?: Mate) {
   const set = setOf(id)!;
-  const { worn, fixed, sets } = gear(w.tale, w.grown(w.you));
+  const { worn, fixed, sets } = gear(w.tale, w.grown(friend ? buildOf(friend) : w.you));
   if (sets.includes(set)) return set.name + ' already active';
   const partner = [...worn, ...fixed].find(key => set.pieces.includes(key));
   return partner ? 'Completes ' + set.name + ' with ' + BOONS[partner]!.name + ' · ' + set.text : set.name;
@@ -103,7 +100,8 @@ async function press(d: Director, w: World, night: number, items: Find[]) {
 export async function taxi(d: Director, w: World, night: 0 | 1 | 2) {
   await d.look(CAB, 0.55);
   if (parcelWaiting(w)) await change(d, w);
-  const you = toCreature(w.grown(w.you)), fits = FOUND[night]!.filter((id) => BOONS[id]!.fits(you) && !(w.tale.finds[w.you.id] ?? []).includes(id) && !w.has('returned-' + id) && !w.tale.pack?.some(f => f.id === id));
+  const fits = stock(w, night);
+  const gifts = w.mates.map(friend => ({ friend, items: stock(w, night, friend) })).filter(g => g.items.length);
   const first = w.once('taxi');
   let offer = !w.has(`fare-${night}`);
   let greeting = first && offer
@@ -116,7 +114,7 @@ export async function taxi(d: Director, w: World, night: 0 | 1 | 2) {
   for (;;) {
     const items = w.tale.pack ?? [], plain = items.filter(item => !item.stamp);
     const pay = await d.choose(null, greeting, [
-      ...only(fits.length > 0 && w.tale.silver >= TAXI, { id: 'pay', text: `Browse keepsakes. ${TAXI} silver each. You have ${w.tale.silver}.` }),
+      ...only((fits.length > 0 || gifts.length > 0) && w.tale.silver >= TAXI, { id: 'pay', text: `Browse keepsakes. ${TAXI} silver each. You have ${w.tale.silver}.` }),
       ...only(items.length > 0 && !w.has('taxi-return-' + night), { id: 'lost', text: 'Return a find for silver.', why: 'Check rewards first' }),
       ...only(plain.length > 0 && w.tale.silver >= FEE && !w.has('taxi-press-' + night), { id: 'press', text: 'Stamp a find for ' + FEE + ' silver.', why: PRESSES[night]!.map(id => STAMPS[id].name).join(' or ') }),
       ...only(offer, { id: 'meter', text: 'Play Last Fare for free. Win 10 silver.' }),
@@ -138,14 +136,47 @@ export async function taxi(d: Director, w: World, night: 0 | 1 | 2) {
       'The back door opens. Somebody’s laid the lost property out in neat rows, lightest to heaviest. A little notice says EXACT CHANGE.',
       'The back door opens one last time. Just a few things left on the seat. There’s a clean patch in the dust where a small hand has been.',
     ] as const)[night]);
-    const pick = await d.choose(null, `Choose one for ${TAXI} silver. A keepsake stays with you and takes no pack slot.`, [
-      ...fits.map((id) => ({ id, text: `${BOONS[id]!.name}. ${BOONS[id]!.text}`, gearHint: () => keepsakeHint(w, id) })),
-      { id: 'back', text: 'Close the door. Keep your silver.' },
+    for (;;) {
+      const pick = await d.choose(null, `Choose one for ${TAXI} silver. A keepsake stays with its owner and takes no pack slot.`, [
+        ...fits.map(id => ({ id, text: `${BOONS[id]!.name}. ${BOONS[id]!.text}`, gearHint: () => keepsakeHint(w, id) })),
+        ...only(gifts.length > 0, { id: 'gift', text: 'Browse for a friend.', why: 'Choose who gets the keepsake' }),
+        { id: 'back', text: 'Close the door. Keep your silver.' },
+      ]);
+      if (pick.id === 'back') break;
+      if (pick.id !== 'gift') {
+        w.earn(-TAXI); w.flag(`taxi-${night}`); w.flag(`bought-${pick.id}`);
+        w.find(w.you.id, pick.id, BOONS[pick.id]!.name);
+        w.did(`You bought ${BOONS[pick.id]!.name} from the taxi for ${TAXI} silver.`);
+        return;
+      }
+      const gift = await chooseGift(d, w, gifts);
+      if (!gift) continue;
+      const { friend, id } = gift;
+      w.earn(-TAXI); w.flag(`taxi-${night}`); w.flag(`gift-${friend}-${id}`);
+      w.find(friend, id, BOONS[id]!.name);
+      w.did(`You gave ${firstName(friend)} the ${BOONS[id]!.name} from the taxi. It cost ${TAXI} silver.`);
+      return gift;
+    }
+  }
+}
+
+async function chooseGift(d: Director, w: World, gifts: { friend: Mate; items: Present[] }[]) {
+  for (;;) {
+    const tag = await d.choose(null, 'A little paper tag slides out of the meter. Who’s it for?', [
+      ...gifts.map(({ friend, items }) => ({
+        id: 'for-' + friend, text: buildOf(friend).name,
+        why: (w.along(friend) ? '' : 'In camp · ') + (items.length === 1 ? '1 keepsake' : items.length + ' keepsakes'),
+      })),
+      { id: 'back', text: 'Go back to the shelf.' },
     ]);
-    if (pick.id === 'back') continue;
-    w.earn(-TAXI); w.flag(`taxi-${night}`); w.flag(`bought-${pick.id}`);
-    w.find(w.you.id, pick.id, BOONS[pick.id]!.name);
-    w.did(`You bought ${BOONS[pick.id]!.name} from the taxi for ${TAXI} silver.`);
-    return;
+    const recipient = gifts.find(g => tag.id === 'for-' + g.friend);
+    if (!recipient) return;
+    const { friend, items } = recipient, name = firstName(friend);
+    const box = await d.choose(null, `A gift for ${name}. Spend ${TAXI} silver on one keepsake. It stays with ${name}, even in camp.`, [
+      ...items.map(id => ({ id, text: `${BOONS[id]!.name}. ${BOONS[id]!.text}`, gearHint: () => keepsakeHint(w, id, friend) })),
+      { id: 'back', text: 'Choose someone else.' },
+    ]);
+    const id = items.find(key => key === box.id);
+    if (id) return { friend, id };
   }
 }

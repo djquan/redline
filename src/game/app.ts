@@ -21,7 +21,7 @@ import { type CarriedLetter, type Channel, markEnding } from '../story/letters';
 import { journeyTicket, letters } from '../ui/letters';
 import { STORY } from '../story/story';
 import type { Muster } from '../story/director';
-import { KEEPSAKES } from '../story/siding';
+import { KEEPSAKES } from '../story/gifts';
 import { World, newTale, MATES, buildOf } from '../story/world';
 import { planner } from '../ui/formation';
 import { REWARDS, line } from '../ui/line';

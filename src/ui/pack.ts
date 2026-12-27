@@ -155,7 +155,7 @@ export function pack(w: World, close: () => void, save: (() => void) | null, not
     const clues = storyItems(tale);
     const keepsakes = fixed.map(id => souvenir({
       icon: id, text: BOONS[id]!.text,
-      name: BOONS[id]!.name + (b.id === w.you.id && w.has('bought-' + id) ? ' · Taxi' : '') + ' · ' + setOf(id)!.name,
+      name: BOONS[id]!.name + (w.has(`gift-${b.id}-${id}`) ? ' · Gift' : b.id === w.you.id && w.has('bought-' + id) ? ' · Taxi' : '') + ' · ' + setOf(id)!.name,
     }));
     const viewsBar = h('div', { class: 'pack-views', role: 'group', 'aria-label': 'Show inventory' },
       views.map(v => h('button', { 'aria-pressed': v === view, onclick: () => {

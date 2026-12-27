@@ -31,7 +31,7 @@ Open **Pack** between fights and select a portrait. On a small screen, switch be
 After an ending, find the transcript below the envelopes in **Dead Letters**. Choosing a hero for a new story starts a new transcript. Your letters and endings stay on file. Older saves start recording in the chapter you resume.
 
 - **Battle loot** goes straight into the pack. Each enemy reduced to zero HP earns three silver on victory. Defeat at least one foe and you can also find up to two random items, while there are still new ones your party can use. Completing an objective leaves surviving foes free to go. Fights against former companions give no loot.
-- **Inspect** a shared find by tapping its picture. **Turn over** shows what the last owner left behind. You can inspect a friend’s gear without taking it off them, even as a guest.
+- **Inspect** a shared find by tapping its picture. **Turn over** shows what the last owner left behind. You can inspect a friend’s gear without taking it off them, even as a guest. If an item would complete someone’s set in an open slot, choose **View** to see their gear. It stays put until you choose **Equip** or **Transfer**.
 - **Equip** gives a find to the selected hero. Each hero can wear two. Choose a different portrait and **Transfer** to move an item, or **Stow** to free up a slot. The pack warns you before a transfer or a stow breaks a set. If both slots are full, **Compare** shows what each swap would change for both heroes. In multiplayer, the host assigns gear. Friends can keep their pack open to watch the bonuses change.
 - **Share out finds** suggests gear for the travelling party’s empty slots. Check each hero’s bonuses and uncheck anything you’d like to save for later. Nothing moves until you confirm. Everyone keeps the gear they already wear.
 - **Stamps** add a bonus to a find. Random chest finds always have one. Battle finds have a 35% chance of a stamp. A stamped find keeps its bonus when it changes hands. Stamps that give supplies replenish them each fight.
@@ -45,9 +45,13 @@ Start a recipe with two companions on the first or second night. See what they�
 
 At the taxi, **Return a find** shows the reward and warns you if someone would lose a set bonus. You can hand in one shared find per night. The owner pays eight silver for an uncommon find or twelve for a rare one, plus four for a stamp. This permanently removes the item, even if someone is wearing it. The meter prints the owner’s note on your receipt. You can read it again in **Pack → Story**. On your next visit, check for a parcel.
 
-**Browse keepsakes** shows which purchases would complete a set for your hero. You can open **Pack** while you’re deciding. If you move gear, the taxi updates the bonuses you’d gain or lose for everyone at the table.
+**Browse keepsakes** shows which purchases would complete a set for your hero. Choose **Browse for a friend** to see what a companion can use, including friends staying at camp. One purchase per night, 25 silver. A gift belongs to that companion for the rest of the story. You can open **Pack** while you’re deciding. If you move gear, the taxi updates the bonuses you’d gain or lose for everyone at the table.
 
 The taxi’s brass press can stamp one plain find per night for eight silver. Choose from two bonuses, which change each night. Finish trading before you buy a keepsake or leave the taxi.
+
+### The last car
+
+After Denise opens the gate, the driver needs help with a jammed door. You can defend him in a second fight. If Denise trusts you, ask her to make a boarding call instead. Found a Track Lantern? Check its handle. The signal works even if you returned the lamp to the taxi and kept the receipt.
 
 ### The crossing on the Mall
 

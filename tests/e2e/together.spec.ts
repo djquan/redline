@@ -235,6 +235,30 @@ test('sitting at somebody’s table leaves your own story where it was', async (
   await expect(host.locator('.company')).toContainText('stepped away', slow);
 });
 
+test('both players see a companion unwrap the keepsake they chose at the taxi', async ({ page: host, browser }) => {
+  test.setTimeout(tableTimeout);
+  const { friend, errors } = await sitDown(host, browser, 'siding', ['maren', 'pip'], w => w.earn(25));
+  const party = [host, friend];
+  const cab = '.marker:has-text("horseless")';
+  await Promise.all(party.map(p => pages(p, () => p.locator(cab).isVisible())));
+  await host.locator(cab).click();
+  for (const id of ['pay', 'gift', 'for-pip', 'boots']) {
+    const selector = '[data-choice=' + id + ']';
+    await Promise.all(party.map(p => pages(p, () => p.locator(selector).isVisible())));
+    if (id === 'boots') {
+      await friend.locator(selector).click();
+      await expect(host.locator(selector)).toContainText('Bob would do this', slow);
+    }
+    await host.locator(selector).click();
+  }
+  for (const p of party) {
+    await expect(p.locator('.dialogue')).toContainText('my size', slow);
+    await expect(p.locator('.speaker-name')).toHaveText('Pip Underlark');
+    await expect.poll(async () => (await worn(p)).filter(x => x.startsWith('pip/boots/')).length).toBe(2);
+  }
+  expect(errors).toEqual([]);
+});
+
 test('both players see the set at stake when the host changes outfits at the cab', async ({ page: host, browser }) => {
   test.setTimeout(tableTimeout);
   const { friend, errors } = await sitDown(host, browser, 'siding', ['maren', 'pip'], w => {

@@ -120,8 +120,10 @@ export class Dialogue {
     this.root.replaceChildren(...(who?.look ? [face(who.look, {}, 'bust', who.name)] : []),
       h('div', { class: 'words' }, heading, note && h('p', { class: 'roll' }, note),
         !loot && updates, h('p', {}, line), loot && updates, list));
-    this.root.scrollTop = 0;
     this.root.hidden = false; this.root.onclick = null;
+    // A hidden panel has no scroll box. Reset after showing it so a long
+    // list of replies never carries its offset into the next question.
+    this.root.scrollTop = 0;
     controls[0]?.focus({ preventScroll: true });
   }
 

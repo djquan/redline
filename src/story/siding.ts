@@ -6,6 +6,7 @@ import type { Hotspot } from '../game/explore';
 import type { Chapter, Director } from './director';
 import { recipeFor } from './recipes';
 import { availableRecipes, COOKS, FIRE, setSupper, supper, supperLabel } from './supper';
+import { KEEPSAKES, morningFind, UNWRAP } from './gifts';
 import { parcelWaiting, taxi } from './taxi';
 import { FIRESIDE, lastNight } from './fireside';
 import { passedOver, ready } from './hearts';
@@ -31,18 +32,6 @@ const DECLINED: Partial<Record<Mate, string>> = {
   grukka: 'You said you’d rather I didn’t walk with you. I took the ridge. Lovely view of the back of your head.',
   pip: 'I came in by the third step. I’ve kept both hands in my pockets since I got here. You can ask anyone.',
 };
-/** What each companion picks up once they've decided to stay. */
-export const KEEPSAKES: Record<Mate, string> = { maren: 'deadman', brannoch: 'vest', grukka: 'spark', pip: 'shoulder', fizzwick: 'token', ilyrene: 'transfer' };
-
-const FOUND: Record<Mate, string> = {
-  maren: 'Maren tries the grip of the Dead Man’s Handle. “Room for two hands,” she says, moving hers over.',
-  brannoch: 'Brannoch pulls a yellow Safety Vest over his mail. “There. She’ll see me in a crowd.”',
-  grukka: 'Grukka follows a blue spark across the sleepers. She comes back with a coil of Live Wire purring in her hand.',
-  pip: 'Pip finds a book called Sharp Elbows, a guide to getting through crowds. He’s drawn in half the shortcuts by breakfast.',
-  fizzwick: 'Fizzwick catches a Lucky Token on the first bounce. Both sides have his good profile.',
-  ilyrene: 'Ilyrene holds a Transfer Slip up to the light. “Oh,” she says. “You can change your mind.”',
-};
-
 /** The voice makes its case, and you say whether you'll take it up. */
 async function voice(d: Director, w: World, night: number) {
   if (night === 0) {
@@ -204,7 +193,13 @@ async function camp(d: Director, w: World, night: 0 | 1 | 2, title: string, late
       await d.look({ x: 9.5, y: 7.5 }, 0.83);
     } else if (spot === 'trunk') await trunk(d, w, night);
     else if (spot === 'taxi') {
-      await taxi(d, w, night);
+      const gift = await taxi(d, w, night);
+      if (gift) {
+        const { friend, id } = gift;
+        const { x, y } = place(friend).at;
+        await d.look({ x: x + 0.5, y: y + 0.5 }, 0.36);
+        await d.say(as(friend), UNWRAP[id][friend]!);
+      }
       await d.look({ x: 11.5, y: 7.5 }, 1.18);
     } else if (spot === 'vell') await vell(d, w, night);
     else {
@@ -312,10 +307,7 @@ export const SIDING: Record<'first' | 'second' | 'third', Chapter> = {
         const keepsakes = found.slice(i, i + 2);
         const rise = keepsakes.includes('ilyrene') ? 0.65 : 0.46;
         await d.look({ x: MORNING_MARK.x - rise, y: MORNING_MARK.y - rise }, 0.245, { keepsakes, pending: found.slice(i) });
-        await d.say(null, (i === 0 ? 'At dawn the line starts giving things back. ' : '') + keepsakes.map(m =>
-          m === 'fizzwick' && w.has('chocolate-coin')
-            ? 'Fizzwick catches a Lucky Token on the first bounce. He bites the rim. “Copper. I checked.”'
-            : FOUND[m]).join(' '));
+        await d.say(null, (i === 0 ? 'At dawn the line starts giving things back. ' : '') + keepsakes.map(m => morningFind(w, m)).join(' '));
       }
       if (found.length) await d.look({ x: 9.6, y: 7.25 }, 0.72);
       if (!w.has('hands') && w.ours('ilyrene')) { w.flag('hands'); await d.say(as('ilyrene'), w.full ? 'One seat left. The train will run straight through. There won’t be time to hold the doors.' : 'Before we go. I ran the numbers twice. You can hold the doors open, but you’ll need four other people to put their hands in with yours.'); }
