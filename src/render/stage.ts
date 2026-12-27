@@ -1104,7 +1104,19 @@ export class Stage {
       const half = (el.offsetWidth + (el.classList.contains('away') ? 0 : 22)) / 2;
       return { el, p, x: p.x, y: p.y, half, height: el.offsetHeight };
     });
-    arrangeMarkers(spots, bounds.width, bounds.height);
+    // Use the planted root, not the bobbing head bone. Breathing shouldn't
+    // move a button out from under a finger.
+    const scale = bounds.height / (2 * this.zoom);
+    const faces = [];
+    for (const { actor } of this.units.values()) {
+      if (!actor.root.visible) continue;
+      const at = actor.root.position.clone();
+      at.y += actor.height * 0.72;
+      const p = this.project(at, bounds), half = actor.height * scale * 0.33;
+      if (p.x < -half || p.x > bounds.width + half || p.y < -half || p.y > bounds.height + half) continue;
+      faces.push({ x: p.x, y: p.y + half, half, height: half * 2 });
+    }
+    arrangeMarkers(spots, bounds.width, bounds.height, faces);
     for (const { el, p, x, y, height } of spots) {
       const away = x !== p.x || y !== p.y;
       el.classList.toggle('away', away);

@@ -2658,7 +2658,7 @@ for (const night of [1, 2]) test(`all ${night === 1 ? 'ten' : 'eleven'} camp des
   await talk.waitFor();
   while (await talk.count()) { await talk.locator('button').first().tap(); await page.waitForTimeout(80); }
   await expect(page.locator('.marker')).toHaveCount(night === 1 ? 10 : 11);
-  for (const [width, height] of [[568, 320], [320, 470], [751, 390], [412, 570], [704, 850]] as const) {
+  for (const [width, height] of [[568, 320], [320, 470], [751, 390], [412, 570], [344, 610], [704, 850]] as const) {
     await page.setViewportSize({ width, height });
     await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
     const obscured = await page.locator('.marker').evaluateAll(ms => ms.flatMap(m => {
@@ -2669,6 +2669,16 @@ for (const night of [1, 2]) test(`all ${night === 1 ? 'ten' : 'eleven'} camp des
       return [];
     }));
     expect.soft(obscured, String(width)).toEqual([]);
+    const covered = await page.evaluate(() => {
+      const { stage } = window.redline;
+      return [...stage.units].flatMap(([id, { actor }]) => {
+        const head = actor.root.getObjectByName('head')!;
+        const p = stage.project(head.localToWorld(head.position.clone().set(0, 0.35, 0.4)));
+        const label = document.elementFromPoint(p.x, p.y)?.closest('.marker');
+        return label ? [`${label.textContent} covers ${id}`] : [];
+      });
+    });
+    expect.soft(covered, String(width)).toEqual([]);
   }
   const rest = page.locator('.marker', { hasText: 'Lie down' });
   await expect(rest).toHaveAttribute('data-purpose', 'exit');

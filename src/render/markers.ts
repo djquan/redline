@@ -1,11 +1,13 @@
 interface Label { x: number; y: number; half: number; height: number }
 
 /** Labels are anchored at bottom center. Try above and below nearby labels before moving sideways. */
-export function arrangeMarkers(labels: Label[], width: number, height: number) {
+export function arrangeMarkers(labels: Label[], width: number, height: number, faces: Label[] = []) {
   const placed: Label[] = [];
   const margin = 8, top = 68;
   const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
-  for (const label of labels.sort((a, b) => b.y - a.y)) {
+  // Seat visible destinations before pinning distant ones to the edges.
+  const visible = (p: Label) => p.x >= 0 && p.x <= width && p.y >= top && p.y <= height;
+  for (const label of labels.sort((a, b) => Number(visible(b)) - Number(visible(a)) || b.y - a.y)) {
     const { x, y, half, height: h } = label;
     const xs = [clamp(x, half + margin, width - half - margin)];
     const ys = [clamp(y, top + h, height - margin)];
@@ -13,11 +15,21 @@ export function arrangeMarkers(labels: Label[], width: number, height: number) {
       xs.push(p.x - p.half - half - margin, p.x + p.half + half + margin);
       ys.push(p.y - p.height - margin, p.y + h + margin);
     }
+    // Keep the speaker under their own pin visible even when a second
+    // destination is squeezed onto the same edge of the screen.
+    for (const p of faces) {
+      if (Math.abs(p.x - xs[0]!) > half + p.half + margin) continue;
+      ys.push(p.y - p.height, p.y + h);
+      xs.push(p.x - p.half - half, p.x + p.half + half);
+    }
     let best = Infinity;
     for (const a of xs) for (const b of ys) {
       if (a < half + margin || a > width - half - margin || b < top + h || b > height - margin) continue;
-      const cost = 2 * (x - a) ** 2 + (y - b) ** 2;
+      let cost = 2 * (x - a) ** 2 + (y - b) ** 2;
       if (cost >= best || placed.some(p => Math.abs(p.x - a) < half + p.half + margin && b > p.y - p.height - margin && b - h < p.y + margin)) continue;
+      // A reachable destination always wins if there is no clear space.
+      if (faces.some(p => Math.abs(p.x - a) < half + p.half && b > p.y - p.height && b - h < p.y)) cost += 400 ** 2;
+      if (cost >= best) continue;
       label.x = a; label.y = b;
       best = cost;
     }
