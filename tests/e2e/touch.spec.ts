@@ -989,6 +989,74 @@ test.describe('keeping edits and context on the cover', () => {
     await expect(box.locator('.about p')).toHaveText(SCENES.metro!.blurb);
   });
 
+  test('adding a new foe keeps the same card under your finger and shows its count', async ({ page }) => {
+    await page.setViewportSize({ width: 344, height: 570 });
+    await open(page, 7, { largeText: true, reduceMotion: true });
+    await page.getByRole('button', { name: /^Sandbox/ }).tap();
+    const card = page.locator('[data-foe=wight]');
+    await card.evaluate(el => el.scrollIntoView({ block: 'center' }));
+    const top = () => card.evaluate(el => el.getBoundingClientRect().top);
+    const before = await top();
+    for (let n = 1; n <= 2; n++) {
+      await card.tap();
+      expect(Math.abs(await top() - before)).toBeLessThan(2);
+      await expect(card).toContainText('×' + n);
+    }
+    const review = page.getByRole('button', { name: 'Review foes', exact: true });
+    await expect(review).toContainText('6 of 10');
+    await expect(review).toBeInViewport({ ratio: 1 });
+    await review.tap();
+    await expect(page.locator('.threat')).toBeInViewport({ ratio: 1 });
+    await page.getByRole('button', { name: 'Remove Barrow Wight', exact: true }).tap();
+    await expect(card).toContainText('×1');
+    await page.getByRole('button', { name: 'Remove Barrow Wight', exact: true }).tap();
+    await expect(card).not.toContainText('×');
+  });
+
+  test('a full enemy list keeps a way back to the roster on a short screen', async ({ page }) => {
+    await page.setViewportSize({ width: 568, height: 320 });
+    await enter(page);
+    const card = page.locator('[data-foe=giant-rat]');
+    await card.evaluate(el => el.scrollIntoView({ block: 'center' }));
+    await card.focus();
+    for (let i = 0; i < 6; i++) {
+      await page.keyboard.press('Enter');
+      if (i < 5) await expect(card).toBeFocused();
+    }
+    await expect(card).toBeDisabled();
+    const review = page.getByRole('button', { name: 'Review foes' });
+    await expect(review).toBeFocused();
+    await expect(review).toContainText('10 of 10');
+    await expect(page.locator('.foe-heading h3')).toContainText('Roster full');
+    await expect(page.locator('.foe-heading')).toBeInViewport({ ratio: 1 });
+    await review.tap();
+    await expect(page.locator('.threat')).toBeInViewport({ ratio: 1 });
+    await expect(page.locator('.foes')).toContainText('Giant Rat ×8');
+  });
+
+  test('Sandbox keeps the fight controls and roster close on a wide screen', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await enter(page);
+    await expect(page.locator('.threat')).toBeInViewport();
+    const photos = page.locator('.places');
+    const next = page.getByRole('button', { name: 'More locations' });
+    const prev = page.getByRole('button', { name: 'Previous locations' });
+    await next.tap();
+    await expect.poll(() => photos.evaluate(el => el.scrollLeft)).toBeGreaterThan(200);
+    await prev.tap();
+    await expect.poll(() => photos.evaluate(el => el.scrollLeft)).toBe(0);
+    const last = photos.locator('button').last();
+    await last.tap();
+    await expect(last).toBeInViewport({ ratio: 0.98 });
+    await expect(last).toHaveAttribute('aria-pressed', 'true');
+    await page.locator('[data-goal=hold]').tap();
+    expect(await lost(page, '.sandbox .head')).toEqual([]);
+    await page.setViewportSize({ width: 344, height: 570 });
+    await expect(next).toBeHidden();
+    await expect(prev).toBeHidden();
+    expect(await lost(page, '.sandbox .head .row')).toEqual([]);
+  });
+
   test('party visits keep the Sandbox draft and update its budget', async ({ page }) => {
     await enter(page);
     await page.locator('[data-scene=tavern]').tap();

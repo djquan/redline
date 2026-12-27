@@ -20,6 +20,39 @@ export function sandbox(start: Setup, size: number, a: SandboxActions, scroll?: 
   const restore = (saved: SandboxScroll) => positions(root).forEach((el, i) => el?.scrollTo(saved[i]));
   const change = (f: () => void) => { const saved = remember(root); f(); draw(); restore(saved); };
 
+  // New entries in the roster above the list can move a card by a whole
+  // row on a phone. Keep both a second tap and keyboard focus on that foe.
+  const addFoe = (id: string) => {
+    const selector = '[data-foe="' + id + '"]';
+    const card = root.querySelector<HTMLButtonElement>(selector)!;
+    const top = card.getBoundingClientRect().top;
+    const focused = card.matches(':focus-visible');
+    change(() => { s.foes.push(id); });
+    const next = root.querySelector<HTMLButtonElement>(selector)!;
+    root.scrollTop += next.getBoundingClientRect().top - top;
+    if (focused) {
+      const reviewButton = root.querySelector<HTMLButtonElement>('.foe-heading button')!;
+      if (!next.disabled) next.focus({ preventScroll: true });
+      else if (reviewButton.offsetWidth) reviewButton.focus();
+      else root.querySelector<HTMLButtonElement>('.foes button')?.focus();
+    }
+  };
+
+  const review = () => {
+    const heading = root.querySelector<HTMLElement>('.builder h3')!;
+    heading.focus({ preventScroll: true });
+    heading.scrollIntoView({ block: 'start' });
+  };
+
+  const browse = (direction: 1 | -1) => {
+    const strip = root.querySelector('.places')!;
+    const last = strip.scrollWidth - strip.clientWidth;
+    const step = strip.clientWidth - strip.firstElementChild!.getBoundingClientRect().width;
+    if (direction === 1 && strip.scrollLeft >= last - 1) strip.scrollLeft = 0;
+    else if (direction === -1 && strip.scrollLeft < 1) strip.scrollLeft = last;
+    else strip.scrollLeft += direction * step;
+  };
+
   const select = (scene: Scene) => {
     change(() => {
       if (SCENES[s.scene]!.times.length === 1 || !scene.times.includes(s.time)) s.time = scene.times[0]!;
@@ -43,23 +76,36 @@ export function sandbox(start: Setup, size: number, a: SandboxActions, scroll?: 
     for (const id of s.foes) tally.set(id, (tally.get(id) ?? 0) + 1);
     root.replaceChildren(
       h('header', { class: 'head' }, h('div', { class: 'sandbox-title' }, h('h1', {}, 'Sandbox'), h('button', { disabled: !size, onclick: () => a.practice(s, remember(root)) }, 'Practice')), h('div', { class: 'row' }, h('button', { 'data-back': true, onclick: a.back }, 'Main menu'), h('button', { onclick: () => a.party(s, remember(root)) }, 'Party'), h('button', { disabled: !size, onclick: () => a.wander(s) }, 'Walk around'), h('button', { class: 'primary', disabled: !s.foes.length || !size, onclick: () => a.fight(s) }, 'Fight'))),
-      h('div', { class: 'places' }, Object.values(SCENES).map(x => h('button', {
-        class: x.id === s.scene ? 'place on' : 'place', 'data-scene': x.id, 'aria-pressed': x.id === s.scene, onclick: () => select(x),
-      }, h('img', { src: `scenes/${x.id}.webp`, alt: '' }), h('b', {}, x.name), h('span', {}, x.place)))),
+      h('div', { class: 'location-strip', role: 'group', 'aria-label': 'Locations' },
+        h('button', { 'aria-label': 'Previous locations', onclick: () => browse(-1) }, '‹'),
+        h('div', { class: 'places' }, Object.values(SCENES).map(x => h('button', {
+          class: x.id === s.scene ? 'place on' : 'place', 'data-scene': x.id, 'aria-pressed': x.id === s.scene, onclick: () => select(x),
+        }, h('img', { src: `scenes/${x.id}.webp`, alt: '' }), h('b', {}, x.name)))),
+        h('button', { 'aria-label': 'More locations', onclick: () => browse(1) }, '›')),
       h('div', { class: 'about' },
         h('div', {}, h('span', { class: 'region' }, scene.place), h('p', {}, scene.blurb)),
         scene.times.length > 1 && h('div', { class: 'chips', role: 'group', 'aria-label': 'Time of day' },
           scene.times.map(t => h('button', { class: t === s.time ? 'on' : '', 'aria-pressed': t === s.time, onclick: () => change(() => { s.time = t; }) }, titleCase(t))))),
       h('div', { class: 'builder' },
-        h('section', {}, h('h3', {}, 'Who’s waiting'), h('div', { class: 'threat', 'data-threat': threat }, h('b', {}, s.foes.length ? titleCase(threat) : 'Nobody'), h('span', {}, `${xp} XP for a party of ${size}`), h('div', { class: 'meter' }, h('i', { style: `width:${Math.min(100, (xp / most) * 100)}%` }), THREATS.map((t) => h('u', { style: `left:${(budgetFor(t, size) / most) * 100}%`, title: titleCase(t) })))),
+        h('section', {}, h('h3', { tabIndex: -1 }, 'Who’s waiting'), h('div', { class: 'threat', 'data-threat': threat }, h('b', {}, s.foes.length ? titleCase(threat) : 'Nobody'), h('span', {}, `${xp} XP for a party of ${size}`), h('div', { class: 'meter' }, h('i', { style: `width:${Math.min(100, (xp / most) * 100)}%` }), THREATS.map((t) => h('u', { style: `left:${(budgetFor(t, size) / most) * 100}%`, title: titleCase(t) })))),
           h('ul', { class: 'foes' }, [...tally].map(([id, n]) => h('li', {}, face(spawnMonster(id, 0).look), h('span', {}, MONSTERS[id]!.name, n > 1 ? h('em', {}, ` ×${n}`) : null), h('button', { 'aria-label': `Remove ${MONSTERS[id]!.name}`, onclick: () => change(() => { s.foes.splice(s.foes.indexOf(id), 1); }) }, '−')))),
           h('h3', {}, 'Roll a fight', easiest && tiers.some(x => !x.roll) && h('small', {}, `${titleCase(easiest)} is the easiest fight here. Dimmed tiers have no matching foes for this party.`)),
           h('div', { class: 'chips' }, tiers.map(({ t, roll }) => h('button', { 'data-roll': t, disabled: !roll, onclick: () => roll && change(() => { s.foes = roll(Math.random); }) }, titleCase(t)))),
           h('h3', {}, 'How it’s won', h('small', {}, s.goal === 'leader' && s.foes.length ? `The fight ends when the ${MONSTERS[arrange(s.foes, 'leader').foes[0]!.id]!.name} falls.` : GOALS[s.goal].about)), h('div', { class: 'chips' }, (Object.keys(GOALS) as GoalKind[]).map((g) => h('button', { 'data-goal': g, class: g === s.goal ? 'on' : '', 'aria-pressed': g === s.goal, onclick: () => change(() => { s.goal = g; }) }, GOALS[g].name)))),
-        h('section', {}, h('h3', {}, 'Add a foe', h('small', {}, `Up to ${MOST_FOES}`)), h('div', { class: 'menagerie' }, Object.values(MONSTERS).sort((x, y) => x.level - y.level).map((m) => h('button', { class: 'critter', 'data-foe': m.id, disabled: s.foes.length >= MOST_FOES, onclick: () => change(() => { s.foes.push(m.id); }) }, face(spawnMonster(m.id, 0).look), h('b', {}, m.name, h('em', {}, `Level ${m.level < 0 ? `−${-m.level}` : m.level}, ${m.role}`)), h('span', {}, m.desc)))))));
+        h('section', {},
+          h('div', { class: 'foe-heading' },
+            h('h3', {}, s.foes.length === MOST_FOES ? 'Roster full' : 'Add a foe',
+              h('small', {}, `${s.foes.length} of ${MOST_FOES}`)),
+            h('button', { 'aria-label': 'Review foes', 'aria-description': `${s.foes.length} of ${MOST_FOES}`, onclick: review }, `Review ${s.foes.length} of ${MOST_FOES} ↑`)),
+          h('div', { class: 'menagerie' }, Object.values(MONSTERS).sort((x, y) => x.level - y.level).map(m =>
+            h('button', { class: 'critter', 'data-foe': m.id, disabled: s.foes.length >= MOST_FOES, onclick: () => addFoe(m.id) },
+              face(spawnMonster(m.id, 0).look),
+              tally.has(m.id) && h('strong', { class: 'foe-count' }, '×' + tally.get(m.id)),
+              h('b', {}, m.name, h('em', {}, `Level ${m.level < 0 ? '−' + -m.level : m.level}, ${m.role}`)),
+              h('span', {}, m.desc)))))));
   };
   draw();
-  requestAnimationFrame(() => scroll ? restore(scroll) : root.querySelector('.place.on')?.scrollIntoView({ inline: 'center', block: 'nearest' }));
+  requestAnimationFrame(() => scroll ? restore(scroll) : root.querySelector('.place.on')?.scrollIntoView({ inline: 'nearest', block: 'nearest' }));
   return root;
 }
 
