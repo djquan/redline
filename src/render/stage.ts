@@ -14,7 +14,7 @@ import { spill } from './spills';
 import { expressWarning } from './express';
 import { type Pt, same } from '../rules/grid';
 import type { Look } from '../rules/look';
-import type { ActingShot, Bystander, LampShot, ReceiptShot } from '../story/director';
+import type { ActingShot, SupperShot, Bystander, LampShot, ReceiptShot } from '../story/director';
 import { type Placed, footprintOf, propDef } from '../world/props';
 import type { Scene, TimeOfDay } from '../world/scenes';
 import { arrangeMarkers, edgeButton, explorationFrame } from './markers';
@@ -66,7 +66,7 @@ import { morningGifts } from './gifts';
 import { orchardDoor } from './orchard';
 import { daybreak } from './dawn';
 import type { CampDetail } from '../world/camp';
-import { cabDetails, markTrunk, siding } from './siding';
+import { cabDetails, fillCookware, markTrunk, siding } from './siding';
 import { curbSeat, droppedPermit, policeCar, roofRack } from './georgetown';
 import { longbow } from './gear';
 import { Actor, wardrobeOf } from './actor';
@@ -831,6 +831,10 @@ export class Stage {
       this.performance = undefined;
       this.zoomTo = this.rested * returnZoom;
     } };
+  }
+
+  cook(vessel: 'supper-pot' | 'bread-pan', visible: boolean, meal: SupperShot['meal']) {
+    fillCookware(this.set, vessel, visible, meal);
   }
 
   campDetail(item: CampDetail, visible: boolean, hero: string) {

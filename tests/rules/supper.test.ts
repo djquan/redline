@@ -1,7 +1,8 @@
+import { SIDING } from '../../src/story/siding';
 import { expect, test } from 'vitest';
 import { PREMADES } from '../../src/rules/premades';
-import { World, newTale } from '../../src/story/world';
-import { supperLabel } from '../../src/story/supper';
+import { MATES, World, newTale } from '../../src/story/world';
+import { availableRecipes, supperLabel } from '../../src/story/supper';
 import { RECIPES } from '../../src/story/recipes';
 import { storyItems } from '../../src/story/pack';
 
@@ -16,7 +17,7 @@ for (const r of RECIPES) test(r.name + ' needs both cooks to start and survives 
   expect(supperLabel(w, 2, talked)).toBeUndefined();
   w.flag('cooked-' + r.id);
   w.part(a, 'dead');
-  expect(supperLabel(w, 1, new Set())).toBe('Tend the pot');
+  expect(supperLabel(w, 1, new Set())).toBe(r.pan ? 'Tend the pan' : 'Tend the pot');
   expect(storyItems(w.tale)[0]!.text).not.toContain(r.lesson);
   w.flag('supper-lesson');
   w.part(b, 'gone');
@@ -30,4 +31,29 @@ for (const r of RECIPES) test(r.name + ' needs both cooks to start and survives 
   expect(storyItems(w.tale)[1]!.name).toBe('A plate for Marcus');
   w.flag('supper-served');
   expect(storyItems(w.tale).map(x => x.name)).toEqual([r.name]);
+});
+
+test('every pair has one dish, even when they are the last two people at camp', () => {
+  expect(new Set(RECIPES.map(r => r.id)).size).toBe(RECIPES.length);
+  for (const [i, first] of MATES.entries()) for (const second of MATES.slice(i + 1)) {
+    const w = new World(newTale({ ...PREMADES[0]!, id: 'you' }));
+    w.join(first); w.join(second);
+    const available = availableRecipes(w);
+    expect(available, first + ' and ' + second).toHaveLength(1);
+    expect(new Set(available[0]!.cooks)).toEqual(new Set([first, second]));
+  }
+});
+
+test('the journal points back to the right cookware on the second evening only if a lesson is waiting', () => {
+  const w = new World(newTale({ ...PREMADES[0]!, id: 'you' }));
+  const lead = () => SIDING.second.lead!(w, 'siding', true);
+  w.join('maren'); w.join('pip');
+  w.flag('cooked-pies');
+  expect(lead()).toContain('Tend the pan');
+  w.flag('late-supper');
+  expect(lead()).not.toContain('Tend the pan');
+  w.unflag('late-supper');
+  w.flag('supper-lesson');
+  expect(lead()).not.toContain('Tend the pan');
+  expect(SIDING.third.lead!(w, 'siding', true)).toContain('one helping');
 });

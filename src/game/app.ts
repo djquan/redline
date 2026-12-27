@@ -14,6 +14,7 @@ import { TWISTS, type Twist } from '../rules/twists';
 import { type Cast, fit, introduce, spawnGroup } from '../rules/monster';
 import { Sound } from '../audio/sound';
 import { Stage } from '../render/stage';
+import { recipeFor } from '../story/recipes';
 import { willing } from '../story/doors';
 import type { Chapter, Cut, Director, Fought, Prompt, Speaker, StoryObject } from '../story/director';
 import { type Stage as Staged, encounterKey, fightResult, journaled, luckOf } from '../story/journal';
@@ -855,6 +856,7 @@ export class App {
   private storyObject(item: StoryObject, visible: boolean, animate = true) {
     const w = this.world!;
     if (isCampDetail(item)) this.stage.campDetail(item, visible, w.you.name);
+    else if (item === 'bread-pan' || item === 'supper-pot') this.stage.cook(item, visible, recipeFor(w.tale)?.id);
     else if (item.startsWith('stamp-press:')) {
       const id = item.slice('stamp-press:'.length);
       this.stage.stampPress(id, visible, w.tale.pack?.find(f => f.id === id)?.stamp, animate);

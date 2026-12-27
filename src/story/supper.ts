@@ -1,7 +1,7 @@
 import { RECIPES, type Recipe, recipeFor } from './recipes';
 import type { Director, Speaker } from './director';
 import { as, DENISE, only } from './people';
-import { firstName, type World } from './world';
+import { firstName, namesOf, type Mate, type World } from './world';
 
 export const FIRE = { x: 9, y: 7 };
 export const COOKS = [{ x: 8, y: 7 }, { x: 10, y: 7 }];
@@ -11,16 +11,17 @@ async function byTheFire(d: Director, w: World, meal: Recipe) {
 }
 
 export async function setSupper(d: Director, w: World, served: boolean) {
-  const bread = w.has('cooked-bread');
-  await d.showObject('supper-pot', served && !bread);
-  await d.showObject('bread-pan', served && bread);
+  const pan = !!recipeFor(w.tale)?.pan;
+  await d.showObject('supper-pot', served && !pan);
+  await d.showObject('bread-pan', served && pan);
 }
 
 export const availableRecipes = (w: World) => RECIPES.filter(r => r.cooks.every(m => w.ours(m)));
 
 export function supperLabel(w: World, night: number, talked: Set<string>) {
   if (talked.has('supper') || w.has('supper-packed') || w.has('supper-shared')) return;
-  if (recipeFor(w.tale)) return night === 2 ? 'The last helping' : 'Tend the pot';
+  const meal = recipeFor(w.tale);
+  if (meal) return night === 2 ? 'The last helping' : meal.pan ? 'Tend the pan' : 'Tend the pot';
   // One conversation frees a label on the small screens and gives the cooks time to get started.
   if (night !== 2 && w.mates.some(m => talked.has(m)) && availableRecipes(w).length) return 'Cook together';
 }
@@ -32,41 +33,65 @@ async function exchange(d: Director, w: World, recipe: Recipe, first: boolean) {
   if (here.length < 2) {
     await d.say(null, here.length
       ? `${firstName(here[0]!)} takes two spoons out of the bundle by the fire. It takes a moment to put one back.`
-      : 'The two spoons are still crossed on the lid. You wash them and put them away.');
+      : 'The two spoons are still crossed by the fire. You wash them and put them away.');
     return;
   }
   const [a, b, c] = first ? recipe.start : recipe.next;
-  await d.say({ ...as(one), to: as(two) }, a);
-  await d.say({ ...as(two), to: as(one) }, b);
-  await d.say({ ...as(one), to: as(two) }, c);
+  const speak = (speaking: Mate, other: Mate, line: string) =>
+    d.say({ ...as(speaking), to: as(other), acting: { cooks: recipe.cooks, speaking } }, line);
+  await speak(one, two, a);
+  await speak(two, one, b);
+  await speak(one, two, c);
+}
+
+async function pickRecipe(d: Director, w: World) {
+  const options = availableRecipes(w);
+  const regulars = options.filter(r => ['bread', 'stew', 'dumplings'].includes(r.id));
+  const menu = options.length <= 3 ? options : regulars;
+  const intro = w.has('phone') ? '“Save me a plate.” Who’s cooking?' : 'The pot’s boiling. Who’s cooking?';
+  const back = { id: 'back', text: 'Go back.' };
+  for (;;) {
+    const pick = await d.choose(null, intro + ' Make Room lets the cooks swap places once a fight.', [
+      ...only(menu.length < options.length, { id: 'pair', text: 'Pick any two companions.' }),
+      ...menu.map(r => ({ id: r.id, text: r.name, why: namesOf(r.cooks) })),
+      { id: 'pass', text: 'Leave them to it.' },
+    ]);
+    if (pick.id !== 'pair') return menu.find(r => r.id === pick.id);
+    for (;;) {
+      const lead = await d.choose(null, 'Who takes the first spoon?', [
+        ...w.mates.map(m => ({ id: 'cook-' + m, text: firstName(m) })), back,
+      ]);
+      const first = w.mates.find(m => lead.id === 'cook-' + m);
+      if (!first) break;
+      const dishes = options.filter(r => r.cooks.includes(first));
+      const choice = await d.choose(null, 'Who’s cooking with ' + firstName(first) + '?', [
+        ...dishes.map(r => ({ id: r.id, text: r.name, why: firstName(r.cooks.find(m => m !== first)!) })), back,
+      ]);
+      if (choice.id !== 'back') return dishes.find(r => r.id === choice.id);
+    }
+  }
 }
 
 export async function supper(d: Director, w: World, night: number) {
   await d.look({ x: 9.5, y: 7.5 }, 0.74);
   const meal = recipeFor(w.tale);
   if (!meal) {
-    const options = availableRecipes(w);
-    const intro = w.has('phone')
-      ? '“Save me a plate.” Who’s cooking?'
-      : 'The pot’s boiling. Who’s cooking?';
-    const pick = await d.choose(null, intro + ' Make Room lets the cooks swap places once a fight.', [
-      ...options.map(r => ({ id: r.id, text: r.name, why: r.cooks.map(firstName).join(' and ') })),
-      { id: 'pass', text: 'Leave them to it.' },
-    ]);
-    const recipe = options.find(r => r.id === pick.id);
+    const recipe = await pickRecipe(d, w);
     if (!recipe) {
       w.flag('skip-pot-' + night);
       await setSupper(d, w, false);
       return;
     }
     w.flag('cooked-' + recipe.id);
+    if (night === 1) w.flag('late-supper');
     await setSupper(d, w, true);
-    w.did(`You cooked with ${recipe.cooks.map(firstName).join(' and ')}. Check the pot at the next camp.`);
+    w.did(`${namesOf(recipe.cooks)} made ${recipe.name.toLowerCase()}. Check the fire at the next camp.`);
     await byTheFire(d, w, recipe);
     await exchange(d, w, recipe, true);
     await d.look({ x: 9.5, y: 7.5 }, 0.71);
     await d.circleFire(...recipe.cooks);
-    await d.say(null, 'They change places without spilling a drop. On a scrap of bark, the recipe, with a space at the bottom for improvements.');
+    const passing = recipe.pan ? 'They trade places in one step. Neither has to look down.' : 'They change places without spilling a drop.';
+    await d.say(null, passing + ' On a scrap of bark, the recipe, with a space at the bottom for improvements.');
     return;
   }
   await byTheFire(d, w, meal);
@@ -74,7 +99,11 @@ export async function supper(d: Director, w: World, night: number) {
     w.flag('supper-lesson');
     await exchange(d, w, meal, false);
     w.did(meal.lesson);
-    await d.say(null, `You fill in the space at the bottom of the recipe. “${meal.lesson}”`);
+    const absent = meal.cooks.filter(m => !w.ours(m));
+    const introduction = absent.length > 0
+      ? `On the back of the bark, a note from ${namesOf(absent)}.`
+      : 'You fill in the space at the bottom of the recipe.';
+    await d.say(null, `${introduction} “${meal.lesson}”`);
   }
   if (night !== 2) return;
   const cooks = meal.cooks.filter(m => w.ours(m));

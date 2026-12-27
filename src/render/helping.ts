@@ -1,11 +1,12 @@
 import * as THREE from 'three';
-import type { SupperShot } from '../story/director';
+import type { CookingShot, SupperShot } from '../story/director';
 import type { Actor } from './actor';
 import { release } from './assets';
 import { closeUp, e, frame, turn, type Performance, type Performer } from './performance';
 import { steamRibbon } from './steam';
 import { closeup } from './closeup';
 import { ridersHand } from './handwriting';
+import { portion } from './plating';
 import { swatch } from './wardrobe';
 
 type Guest = 'MARCUS' | 'DENISE';
@@ -93,7 +94,7 @@ export function missedDinner(answer: boolean, at: THREE.Vector3, cast: Cast, pla
 /** Keep the striped wrapper under the bowl. The last helping looks like
  * the dish the player picked, even if neither cook made it to the train. */
 function dish(meal: SupperShot['meal']) {
-  const { panel, oval, round, finish } = swatch('last-helping-' + (meal ?? 'bowl'));
+  const { panel, round, finish } = swatch('last-helping-' + (meal ?? 'bowl'));
   panel('#aa233b', 0.86, 0.035, 0.74, 0, 0.02, 0);
   for (const d of [-1, 1]) {
     for (const z of [0.29, 0.33]) panel('#ffe8ae', 0.86, 0.012, 0.019, 0, 0.04, d * z);
@@ -101,24 +102,33 @@ function dish(meal: SupperShot['meal']) {
   round('#23526b', 0.35, 0.23, 0.18, 0, 0.12, 0);
   round('#feebcd', 0.36, 0.35, 0.032, 0, 0.22, 0);
   round('#ac4d1e', 0.32, 0.32, 0.018, 0, 0.23, 0);
-  if (meal === 'bread') {
-    for (let i = 0; i < 3; i++) {
-      const x = i * 0.055 - 0.06, y = 0.262 + i * 0.064;
-      oval('#bd5923', 0.29, 0.063, 0.24, x, y, 0);
-      oval('#ffc361', 0.26, 0.046, 0.22, x, y + 0.026, 0);
-    }
-    for (const z of [-0.12, 0, 0.12]) oval('#99481e', 0.112, 0.008, 0.023, 0.08, 0.45 - Math.abs(z) * 0.094, z);
-  } else if (meal === 'dumplings') {
-    for (const x of [-0.115, 0.115]) oval('#ffe3aa', 0.113, 0.089, 0.124, x, 0.264, -0.102);
-    oval('#ffca79', 0.223, 0.08, 0.103, 0, 0.27, 0.123);
-  } else if (meal === 'stew') {
-    for (const [x, z] of [[-0.17, -0.1], [0.17, -0.05], [-0.06, 0.16]] as const) {
-      round('#ff8520', 0.064, 0.065, 0.05, x, 0.25, z);
-      oval('#ffd594', 0.07, 0.05, 0.062, -z, 0.24, x);
-      oval('#89b533', 0.05, 0.021, 0.043, x * 0.4, 0.26, z * 0.4);
-    }
+  const bowl = finish();
+  if (meal) {
+    const serving = portion(meal);
+    serving.position.y = 0.23;
+    bowl.add(serving);
   }
-  return finish();
+  return bowl;
+}
+
+/** Hold the two cooks and their work in one shot, even when the listener is downstage. */
+export function cooking({ cooks, speaking }: CookingShot, at: THREE.Vector3, cast: Cast): Performance | undefined {
+  const a = cast.get(cooks[0])?.actor, b = cast.get(cooks[1])?.actor;
+  if (!a || !b) return;
+  at.lerpVectors(a.root.position, b.root.position, 0.5).setY(1.34);
+  const [speaker, listener] = speaking === cooks[0] ? [a, b] : [b, a];
+  const glance = turn(listener, 'head', e(0.22), e(-0.04));
+  const nod = turn(speaker, 'head', e(0), e(0.12));
+  let time = 0;
+  return closeUp(cast, [a, b], {
+    nameSide: 'above', framing: frame(6.6, 3.68),
+    tick(dt, still) {
+      time += dt;
+      glance(still ? 1 : smoothstep(time, 0.15, 0.78));
+      nod(still ? 0 : Math.sin(Math.min(1, time / 0.73) * Math.PI));
+    },
+    dispose() {},
+  });
 }
 
 export function atSupper(shot: SupperShot, at: THREE.Vector3, cast: Cast, player: Actor, set: THREE.Object3D): Performance | undefined {

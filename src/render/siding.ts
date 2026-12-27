@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import type { Recipe } from '../story/recipes';
+import { portion } from './plating';
 import { CAMP_DETAILS, type CampDetail } from '../world/camp';
 import { leftBehind } from './partings';
 import { steamRibbon } from './steam';
@@ -303,23 +305,23 @@ function supperPot(burnt = false) {
   cyl(pot, 0.68, 0.36, 0.25, 0, 1.55, 0, iron);
   cyl(pot, 0.67, 0.68, 0.4, 0, 1.8, 0, enamel);
   cyl(pot, 0.69, 0.69, 0.06, 0, 2.2, 0, lip);
-  const stew = mat(burnt ? '#221922' : '#db6e28'), herb = mat(burnt ? '#733621' : '#83ad53');
+  const stew = mat(burnt ? '#221922' : '#db6e28');
   cyl(pot, 0.62, 0.62, 0.03, 0, 2.24, 0, stew);
+  if (!burnt) return batchSolids(pot, [iron, enamel, lip, stew]);
+  const herb = mat('#733621');
   for (const side of [-1, 1]) box(pot, 0.19, 0.035, 0.09, side * 0.24, 2.27, -side * 0.19, herb).rotation.y = 0.44;
 
   for (const [x, z] of [[0.32, 0.18], [-0.19, -0.33], [-0.28, 0.19]] as const) {
-    cyl(pot, 0.11, 0.17, 0.09, x, 2.25, z, burnt ? herb : lip, 8);
+    cyl(pot, 0.11, 0.17, 0.09, x, 2.25, z, herb, 8);
   }
-  if (burnt) {
-    for (let i = 0; i < 8; i++) {
-      const a = i * Math.PI / 4;
-      cyl(pot, 0.09, 0.08, 0.11 + i % 3 * 0.019, Math.cos(a) * 0.52, 2.23, Math.sin(a) * 0.52, stew, 7);
-    }
-    box(pot, 0.084, 0.86, 0.085, 0.46, 2.12, 0.23, herb).rotation.z = -0.62;
-    for (const x of [-0.21, -0.12, 0.034]) {
-      const h = 0.24 + 0.15 * Math.cos(x * 20);
-      box(pot, 0.098, h, 0.064, x, 2.27 - h, 0.671 - x * x, stew);
-    }
+  for (let i = 0; i < 8; i++) {
+    const a = i * Math.PI / 4;
+    cyl(pot, 0.09, 0.08, 0.11 + i % 3 * 0.019, Math.cos(a) * 0.52, 2.23, Math.sin(a) * 0.52, stew, 7);
+  }
+  box(pot, 0.084, 0.86, 0.085, 0.46, 2.12, 0.23, herb).rotation.z = -0.62;
+  for (const x of [-0.21, -0.12, 0.034]) {
+    const h = 0.24 + 0.15 * Math.cos(x * 20);
+    box(pot, 0.098, h, 0.064, x, 2.27 - h, 0.671 - x * x, stew);
   }
   return batchSolids(pot, [iron, enamel, lip, stew, herb]);
 }
@@ -328,17 +330,26 @@ function breadPan() {
   const pan = new THREE.Group();
   pan.name = 'bread-pan';
   pan.visible = false;
-  const iron = mat('#2e2933'), crust = mat('#c47929'), top = mat('#ffd990');
+  const iron = mat('#2e2933');
   for (const x of [-0.55, 0.55]) for (const z of [-0.46, 0.46]) {
     box(pan, 0.12, 1.67, 0.12, x, 0, z, iron);
   }
   cyl(pan, 0.88, 0.8, 0.16, 0, 1.65, 0, iron);
   box(pan, 0.88, 0.09, 0.16, 1.23, 1.72, 0, iron);
   box(pan, 0.45, 0.13, 0.19, 1.5, 1.7, 0, mat('#71412e'));
-  cyl(pan, 0.68, 0.74, 0.16, 0, 1.81, 0, crust);
-  cyl(pan, 0.57, 0.68, 0.1, 0, 1.97, 0, top);
-  for (const z of [-0.27, 0, 0.27]) box(pan, z ? 0.56 : 0.89, 0.012, 0.08, 0, 2.07, z, crust);
-  return batchSolids(pan, [iron, crust, top]);
+  return batchSolids(pan, [iron]);
+}
+
+export function fillCookware(set: THREE.Object3D, vessel: 'bread-pan' | 'supper-pot', visible: boolean, id?: Recipe['id']) {
+  const pot = set.getObjectByName(vessel);
+  if (!pot) return;
+  pot.visible = visible;
+  if (!visible || !id || pot.getObjectByName('portion-' + id)) return;
+  const food = portion(id);
+  const pan = vessel === 'bread-pan';
+  food.position.y = pan ? 1.82 : 2.26;
+  food.scale.set(pan ? 2.54 : 1.92, 1.4, pan ? 2.54 : 1.92);
+  pot.add(food);
 }
 
 export function brazier() {

@@ -261,8 +261,12 @@ async function away(d: Director, w: World, lastNight: boolean) {
 const campLead = (night: number) => (w: World, scene: string, exploring: boolean) => {
   if (!exploring) return '';
   if (scene === 'studio') return 'Go to the microphone to answer the caller. You can check the phone and case as often as you like.';
-  if (night < 2 && !recipeFor(w.tale) && !w.has('skip-pot-' + night) && availableRecipes(w).length) return 'Talk to a companion, then check the fire to cook together. You can also visit the taxi and your trunk before you lie down.';
-  if (night === 2 && recipeFor(w.tale) && !w.has('supper-packed') && !w.has('supper-shared')) return 'There’s one helping left by the fire. Decide who should have it before you lie down.';
+  const recipe = recipeFor(w.tale);
+  if (night === 1 && recipe && !w.has('late-supper') && !w.has('supper-lesson')) {
+    return `There’s room for one more line on the recipe for ${recipe.name.toLowerCase()}. Choose “${recipe.pan ? 'Tend the pan' : 'Tend the pot'}” at the fire.`;
+  }
+  if (night < 2 && !recipe && !w.has('skip-pot-' + night) && availableRecipes(w).length) return 'Talk to a companion, then check the fire to cook together. You can also visit the taxi and your trunk before you lie down.';
+  if (night === 2 && recipe && !w.has('supper-packed') && !w.has('supper-shared')) return 'There’s one helping left by the fire. Decide who should have it before you lie down.';
   return 'Talk to your companions, check your trunk or visit the taxi. Lie down when you’re ready to leave camp.';
 };
 

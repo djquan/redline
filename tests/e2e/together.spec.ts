@@ -240,7 +240,10 @@ test('the host and guest see both cooks give each other room at the fire', async
   const { friend, errors } = await sitDown(host, browser, 'siding', ['maren', 'pip', 'grukka']);
   const party = [host, friend];
   const arrive = (selector: string) => Promise.all(party.map(p => pages(p, () => p.locator(selector).isVisible())));
-  for (const selector of ['.marker:has-text("Maren")', '[data-choice=why]', '.marker:has-text("Cook together")', '[data-choice=stew]']) {
+  for (const selector of [
+    '.marker:has-text("Maren")', '[data-choice=why]', '.marker:has-text("Cook together")',
+    '[data-choice=pair]', '[data-choice=cook-maren]', '[data-choice=back]', '[data-choice=cook-pip]', '[data-choice=stew]',
+  ]) {
     await arrive(selector);
     await host.locator(selector).click();
   }

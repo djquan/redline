@@ -3246,7 +3246,7 @@ for (const [m, line, item] of [
   await talk.locator('.next').tap();
   if (item === 'check-pockets') await expect.poll(bowed).toBeLessThan(0.35);
   if (m === 'grukka') {
-    await reach(page, '.marker:has-text("Tend the pot")');
+    await reach(page, '.marker:has-text("Tend the pan")');
     expect(await page.evaluate(() => {
       const { world } = window.redline.stage;
       return [!!world.getObjectByName('burnt-stew')?.visible, world.getObjectByName('bread-pan')?.visible];
@@ -9508,6 +9508,91 @@ test('the exchanged seat leaves the hero on the platform after the train departs
   expect(await page.evaluate(() => window.redline.stage.units.has('maren'))).toBe(false);
 });
 
+async function serving(page: Page, dish: string, on: string) {
+  await expect.poll(() => page.evaluate(({ dish, on }) => {
+    const stage = window.redline.stage, vessel = stage.world.getObjectByName(on);
+    const food = vessel?.getObjectByName('portion-' + dish);
+    if (!vessel?.visible || !food?.visible || !food.children.length) return false;
+    const p = stage.project(food.getWorldPosition(food.position.clone()));
+    return document.elementFromPoint(p.x, p.y)?.tagName === 'CANVAS';
+  }, { dish, on })).toBe(true);
+}
+
+test('both cooks stay above the dialogue on a short screen as they take turns at the fire', async ({ page }) => {
+  await page.setViewportSize({ width: 568, height: 320 });
+  await openStory(page, 'siding', tale(['maren', 'brannoch', 'grukka', 'pip']), 7, { largeText: true, reduceMotion: true });
+  await reach(page, '.marker:has-text("Maren")');
+  await reach(page, '[data-choice=why]');
+  await reach(page, '.marker:has-text("Cook together")');
+  await page.locator('[data-choice=pair]').tap();
+  await page.locator('[data-choice=cook-grukka]').tap();
+  await page.locator('[data-choice=trout]').tap();
+  const cooks = ['grukka', 'maren'];
+  for (const name of ['Grukka Two-Rivers', 'Maren Holt', 'Grukka Two-Rivers']) {
+    await expect(page.locator('.speaker-name')).toHaveText(name);
+    await expectCastInView(page, cooks);
+    await serving(page, 'trout', 'bread-pan');
+    await page.locator('.dialogue .next').tap();
+  }
+  await expect(page.locator('.dialogue')).toContainText('scrap of bark');
+  await expectCastInView(page, ['you']);
+});
+
+test('the last two friends can cook straight from the fire without going through a second menu', async ({ page }) => {
+  await page.setViewportSize({ width: 350, height: 584 });
+  await openStory(page, 'siding', tale(['maren', 'pip'], w => {
+    w.part('brannoch', 'gone'); w.part('grukka', 'gone');
+  }), 7, { reduceMotion: true });
+  await reach(page, '.marker:has-text("Maren")');
+  await reach(page, '[data-choice=why]');
+  await reach(page, '.marker:has-text("Cook together")');
+  await expect(page.locator('[data-choice=pies]')).toContainText('Maren and Pip');
+  await expect(page.locator('[data-choice=pair]')).toHaveCount(0);
+  await page.locator('[data-choice=pies]').tap();
+  await expect(page.locator('.dialogue')).toContainText('seal');
+  await serving(page, 'pies', 'bread-pan');
+});
+
+test('a different pair can take the pan, back out, fold and resume at the second cook', async ({ page }) => {
+  await page.setViewportSize({ width: 344, height: 545 });
+  await openStory(page, 'siding', tale(['maren', 'brannoch', 'grukka', 'pip', 'ilyrene', 'fizzwick']), 7, { largeText: true });
+  await reach(page, '.marker:has-text("Maren")');
+  await reach(page, '[data-choice=why]');
+  await reach(page, '.marker:has-text("Cook together")');
+  const option = (id: string) => page.locator(`[data-choice="${id}"]`);
+  await expect(option('pair')).toBeVisible();
+  await option('pair').tap();
+  await option('back').tap();
+  await expect(option('stew')).toBeVisible();
+  await option('pair').tap();
+  await option('cook-ilyrene').tap();
+  await option('back').tap();
+  await option('cook-pip').tap();
+  await expect(option('pies')).toContainText('Maren');
+  await page.setViewportSize({ width: 704, height: 850 });
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(option('pies')).toContainText('Gate pies');
+  await option('pies').tap();
+  await expect(page.locator('.speaker-name')).toHaveText('Maren Holt');
+  await expect(page.locator('.dialogue')).toContainText('seal');
+  await page.locator('.dialogue .next').tap();
+  await expect(page.locator('.speaker-name')).toHaveText('Pip Underlark');
+  await reach(page, '.dialogue:has-text("scrap of bark") .next');
+  await expect(page.locator('.marker:has-text("Lie down")')).toBeVisible();
+  const first = (await saved(page)).tale;
+  expect(first.flags).toContain('cooked-pies');
+  await openStory(page, 'siding-2', first);
+  await reach(page, '.dialogue:has-text("three logs") .next');
+  await expect(page.locator('.marker:has-text("Tend the pan")')).toBeVisible();
+  await page.getByRole('button', { name: 'The story so far' }).tap();
+  await expect(page.locator('.story-so-far')).toContainText('Tend the pan');
+  await page.locator('.story-so-far [data-back]').tap();
+  await reach(page, '.marker:has-text("Tend the pan")');
+  await expect(page.locator('.dialogue')).toContainText('pastry');
+  await serving(page, 'pies', 'bread-pan');
+});
+
 test('two cooks remember the first supper, improve the recipe and share it after Continue', async ({ page }) => {
   await page.setViewportSize({ width: 412, height: 570 });
   await openStory(page, 'siding', tale(['maren', 'brannoch', 'grukka', 'pip', 'ilyrene', 'fizzwick'], w => w.flag('phone')));
@@ -9576,6 +9661,8 @@ for (const guest of ['platform', 'brother']) test('the saved plate reaches the i
   }));
   await reach(page, '.marker:has-text("The last helping")');
   await expect(page.locator('.dialogue')).toContainText('Pip takes two spoons');
+  await page.locator('.dialogue .next').tap();
+  await expect(page.locator('.dialogue')).toContainText('Grukka');
   await reach(page, '[data-choice=' + guest + ']');
   const name = guest === 'platform' ? 'DENISE' : 'MARCUS';
   await expect(page.locator('.dialogue')).toContainText(name);
@@ -9622,7 +9709,7 @@ for (const guest of ['platform', 'brother']) test('the saved plate reaches the i
   }
 });
 
-for (const dish of ['bread', 'dumplings']) test('Marcus reaches into the steam after Continue · ' + dish, async ({ page }) => {
+for (const dish of ['bread', 'dumplings', 'apples', 'rice']) test('Marcus reaches into the steam after Continue · ' + dish, async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 480 });
   await openStory(page, 'doors', tale([], w => {
     for (const key of ['marcus', 'supper-packed', 'supper-marcus', 'cooked-' + dish]) w.flag(key);
@@ -9631,6 +9718,7 @@ for (const dish of ['bread', 'dumplings']) test('Marcus reaches into the steam a
   await expect(page.locator('.dialogue')).toContainText('Steam curls');
   const check = async () => {
     await expectCastInView(page, ['you', 'extra-marcus']);
+    await serving(page, dish, 'last-helping-' + dish);
     await expect.poll(() => page.evaluate(dish => {
       const stage = window.redline.stage, bowl = stage.world.getObjectByName('last-helping-' + dish);
       const root = stage.units.get('extra-marcus')!.actor.root;

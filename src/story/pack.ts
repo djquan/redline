@@ -36,9 +36,9 @@ export function storyItems(tale: Tale) {
   });
   const recipe = recipeFor(tale);
   if (recipe) {
-    const note = has('supper-lesson') ? recipe.lesson : 'Leave space for improvements. Check the pot at your next camp.';
+    const note = has('supper-lesson') ? recipe.lesson : 'Leave space for improvements. Check the fire at your next camp.';
     const pair = recipe.cooks.every(m => ['camp', 'along'].includes(tale.bonds[m].standing))
-      ? ' ' + namesOf(recipe.cooks) + ' can use Make Room under Move. Once a fight, trade squares within 10 feet for one action. No reactions. Your partner gets a +1 circumstance bonus to AC until your next turn.' : '';
+      ? ' ' + namesOf(recipe.cooks) + ' can use Make Room under Move. Once a fight, trade squares within 10 feet for one action. No reactions. Your partner gets a +1 circumstance bonus to AC until your next turn.' : ' A recipe by ' + namesOf(recipe.cooks) + '.';
     items.push({ icon: 'recipe', name: recipe.name, text: note + (has('supper-shared') ? ' You shared the last helping by the fire.' : '') + pair });
     if (has('supper-packed') && !has('supper-served')) items.push({ icon: 'supper', name: 'A plate for ' + (has('supper-marcus') ? 'Marcus' : 'Denise'), text: 'Wrapped in cloth. “Still warm.”' });
   }
