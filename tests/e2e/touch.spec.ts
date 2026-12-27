@@ -5386,6 +5386,38 @@ for (const visit of ['first night', 'Hessa’s cup', 'both cups', 'red wool']) t
   expect(await page.evaluate(() => ['hessa-cup', 'red-wool'].some(name => window.redline.stage.world.getObjectByName(name)))).toBe(false);
 });
 
+test('a place for three on the second morning survives Continue', async ({ page }) => {
+  await page.setViewportSize({ width: 344, height: 570 });
+  await openStory(page, 'siding-2', tale(['maren', 'brannoch', 'pip'], w => {
+    w.heart('brannoch', 'spark');
+    w.regard('brannoch', 6);
+  }), 7, { reduceMotion: true });
+  await reach(page, '.marker:has-text("Brannoch")');
+  await reach(page, '[data-choice=cup]');
+  const talk = page.locator('.dialogue');
+  const cups = () => page.evaluate(() => {
+    const { stage } = window.redline;
+    const stone = stage.world.getObjectByName('tea-stone');
+    if (!stone || !stage.world.getObjectByName('log-by-the-fire')) return [];
+    return stone.children.filter(o => o.name.endsWith('-cup') && o.visible).filter(o => {
+      const p = stage.project(o.getWorldPosition(o.position.clone()));
+      return document.elementFromPoint(p.x, p.y)?.tagName === 'CANVAS';
+    }).map(o => o.name).sort();
+  });
+  await expect(talk).toContainText('I told her about you');
+  await expect.poll(cups).toEqual(['friends-cup', 'smiths-cup']);
+  await talk.locator('.next').tap();
+  await expect(talk).toContainText('three cups');
+  await expect.poll(cups).toEqual(['friends-cup', 'hessa-cup', 'smiths-cup']);
+  await page.setViewportSize({ width: 751, height: 390 });
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(talk).toContainText('three cups');
+  await expect.poll(cups).toEqual(['friends-cup', 'hessa-cup', 'smiths-cup']);
+  await reach(page, '.marker:has-text("Lie down")');
+  expect(await cups()).toEqual([]);
+});
+
 test('two veterans share a drink in silence across Maren’s table, including on Continue', async ({ page }) => {
   await page.setViewportSize({ width: 412, height: 570 });
   await openStory(page, 'kettle', tale([]), 7, { reduceMotion: true });

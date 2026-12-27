@@ -105,16 +105,16 @@ function splitLog() {
   return log;
 }
 
-function seatPair(maren: Actor, smith: Actor) {
-  const left = maren.takeMark(17.76, 10.99, 0.92, {}, 'Sit_Chair_Idle');
+function seatPair(companion: Actor, smith: Actor) {
+  const left = companion.takeMark(17.76, 10.99, 0.92, {}, 'Sit_Chair_Idle');
   const right = smith.takeMark(18.83, 9.94, 0.61, {}, 'Sit_Chair_Idle');
   smith.root.position.y = 0.13;
   return () => { left(); right(); };
 }
 
 /** Keep the promise of the invitation when the camera returns to camp. */
-export function byTheFire(maren: Actor, smith: Actor, set: THREE.Object3D) {
-  const log = splitLog(), reset = seatPair(maren, smith);
+export function byTheFire(companion: Actor, smith: Actor, set: THREE.Object3D) {
+  const log = splitLog(), reset = seatPair(companion, smith);
   set.add(log);
   return () => {
     reset();

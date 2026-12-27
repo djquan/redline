@@ -116,7 +116,13 @@ export const FIRESIDE: Record<Mate, [Talk, Talk, Talk]> = {
       if (c.id === 'bridge') { w.regard('maren', -4); await d.say(null, 'You tell him. He listens to all of it with his hands on his knees.'); await confession(d, w, true); }
       if (c.id === 'right') { w.flag('brannoch-sum'); w.regard('brannoch', 1); await d.say(who, 'Aye. I thought so. I’d ask you to pick them carefully, that’s all. And I’d ask you to let me say the words for each one.'); }
       if (c.id === 'no') { w.regard('brannoch', 1); await d.say(who, 'Hah. No. She’d get up off her seat and give it to one of them.', 'All right. All right. Then we find another way, and quick. Her knees.'); }
-      if (c.id === 'cup') { await d.say(who, 'I told her about you. I tell her everything. I think she’d have liked you, and I think she’d have said I was slow.'); if (await together(d, w, 'brannoch')) await d.say(null, 'He’s warm as a forge and shy as a boy. In the morning there are three cups on the stone by the fire. He’s turned the handle of yours the way you like it.'); }
+      if (c.id === 'cup') {
+        await d.say({ ...who, acting: 'sit-close' }, 'I told her about you. I tell her everything. I think she’d have liked you, and I think she’d have said I was slow.');
+        if (await together(d, w, 'brannoch')) {
+          await d.look({ x: 9, y: 5.5 }, 0.48, { acting: 'three-cups' });
+          await d.say(null, 'He’s warm as a forge and shy as a boy. In the morning there are three cups on the stone by the fire. He’s turned the handle of yours the way you like it.');
+        }
+      }
     },
     async (d, w) => {
       const love = w.bond('brannoch').heart === 'together';

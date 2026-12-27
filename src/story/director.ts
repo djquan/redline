@@ -17,6 +17,7 @@ import type { Mate, World } from './world';
 export type StoryCue = 'bell' | 'knock' | 'watch' | 'doors' | 'answer';
 export type ActingShot = 'watch-floor' | 'clean-boots' | 'tracker' | 'dent' | 'salute' | 'chair'
   | 'mending' | 'hammer-stops' | 'face-down'
+  | 'sit-close' | 'three-cups'
   | 'third-cup' | 'tea-for-two' | 'sip' | 'shared-sip' | 'hessa-cup' | 'cup-by-the-fire' | 'red-wool'
   | 'across-camp' | 'red-scarf' | 'the-child' | 'sit-down' | 'walk-home'
   | 'glass' | 'chip' | 'sole' | 'bells' | 'promise' | 'sleeve' | 'chant' | 'register' | 'warning' | 'first' | 'erased';

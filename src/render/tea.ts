@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { Actor } from './actor';
 import { release } from './assets';
+import { byTheFire } from './camp-acting';
 import { campCup } from './partings';
 import { e, frame, turn, type Performance, type Performer } from './performance';
 import { steamRibbon } from './steam';
@@ -8,6 +9,7 @@ import { swatch } from './wardrobe';
 
 type Tea = 'third-cup' | 'tea-for-two' | 'sip' | 'shared-sip' | 'hessa-cup' | 'cup-by-the-fire' | 'red-wool';
 const { smoothstep } = THREE.MathUtils;
+const amber = '#b9612e';
 
 function wool() {
   const { round, panel, finish } = swatch('red-wool');
@@ -58,6 +60,56 @@ function bag() {
   return satchel;
 }
 
+function warm(mug: THREE.Group) {
+  const curl = steamRibbon(mug, 'tea-steam', 0, 0.44, 0);
+  mug.getObjectByName('tea-steam')!.scale.setScalar(0.36);
+  return curl;
+}
+
+/** On the second night the player pours. In the morning he has set out all three. */
+export function teaOnTheLog(morning: boolean, at: THREE.Vector3, smith: Actor, player: Performer, set: THREE.Object3D): Performance {
+  const stand = byTheFire(player.actor, smith, set);
+  player.actor.root.position.add(new THREE.Vector3(0.22, 0, -0.22));
+  smith.root.position.add(new THREE.Vector3(-0.15, 0, 0.15));
+  const ring = player.ring.visible;
+  player.ring.visible = false;
+  const stone = tray();
+  stone.position.set(18.93, 0, 11.71);
+  set.add(stone);
+  const yours = campCup(true, true, amber), his = campCup(false, true);
+  yours.position.set(-0.49, 0.45, 0.06);
+  yours.rotation.y = Math.PI;
+  his.position.set(0.49, 0.45, 0.06);
+  stone.add(yours, his);
+  if (morning) {
+    const hers = hessaCup();
+    hers.position.set(0, 0.45, -0.13);
+    hers.rotation.y = Math.PI / 2;
+    stone.add(hers);
+  }
+  const curls = [warm(yours), warm(his)];
+  const listen = turn(player.actor, 'head', e(0.24), e(0.07, 0.82, -0.08));
+  const answer = turn(smith, 'head', e(0.22), e(-0.05, -0.87, 0.07));
+  at.set(18.63, 1.36, 11.02);
+  let t = 0;
+  return {
+    nameSide: 'right',
+    framing: frame(4.55, 4.12),
+    tick(dt, still) {
+      t = still ? 2 : t + dt;
+      listen(morning ? 0 : smoothstep(t, 0, 0.65));
+      answer(morning ? 0 : smoothstep(t, 0.43, 1.45));
+      if (!still) for (const curl of curls) curl(t);
+    },
+    dispose() {
+      stand();
+      player.ring.visible = ring;
+      stone.removeFromParent();
+      release(stone);
+    },
+  };
+}
+
 /** He always sets a place for Hessa. The cup he offers you comes from his bag. */
 export function teaWithBrannoch(shot: Tea, at: THREE.Vector3, smith: Actor, player: Performer, set: THREE.Object3D): Performance {
   const first = shot === 'third-cup' || shot === 'tea-for-two', cloth = shot === 'red-wool';
@@ -80,7 +132,7 @@ export function teaWithBrannoch(shot: Tea, at: THREE.Vector3, smith: Actor, play
   const hand = smith.root.getObjectByName('handr')!;
   const grip = new THREE.Group();
   hand.add(grip);
-  const held = cloth ? wool() : first ? campCup(true, false, '#b9612e') : hessaCup();
+  const held = cloth ? wool() : first ? campCup(true, false, amber) : hessaCup();
   if (cloth) {
     held.scale.setScalar(1.17);
     held.position.set(0.16, -0.026, 0.14);
@@ -95,13 +147,12 @@ export function teaWithBrannoch(shot: Tea, at: THREE.Vector3, smith: Actor, play
   if (stone) {
     const rest = tray();
     props.add(rest);
-    const mugs = first ? [hessaCup(), campCup(false, true)] : [campCup(true, true, '#b9612e')];
+    const mugs = first ? [hessaCup(), campCup(false, true)] : [campCup(true, true, amber)];
     for (const [i, mug] of mugs.entries()) {
       mug.position.set(first ? (i - 0.5) * 0.613 : 0, 0.45, 0);
       mug.rotation.y = i ? 0 : Math.PI;
       rest.add(mug);
-      curls.push(steamRibbon(mug, 'tea-steam', 0, 0.44, 0));
-      mug.getObjectByName('tea-steam')!.scale.setScalar(0.36);
+      curls.push(warm(mug));
     }
   }
   if (first) props.add(bag());
