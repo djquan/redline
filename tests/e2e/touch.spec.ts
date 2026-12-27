@@ -6375,6 +6375,20 @@ test('Denise and the October repair tag stay in view while she warns about the l
   }
 });
 
+async function rescuedPassengers(page: Page) {
+  return page.evaluate(() => {
+    const { stage } = window.redline;
+    const visible = [...stage.units].filter(([id, u]) => {
+      if (!id.startsWith('extra-rider-') || !u.actor.root.visible) return false;
+      const pos = u.actor.root.position.clone();
+      const { x, y } = stage.project(pos.setY(1.4 * u.actor.look.scale));
+      return document.elementFromPoint(x, y) === stage.renderer.domElement;
+    });
+    const shoe = stage.world.getObjectByName('missing-shoe');
+    return { passengers: visible.length, inHand: shoe?.parent?.name === 'handr' };
+  });
+}
+
 test('Denise can make a boarding call to get Ray and the passengers out without a second fight', async ({ page }) => {
   test.setTimeout(240_000);
   await page.setViewportSize({ width: 704, height: 850 });
@@ -6406,7 +6420,13 @@ test('Denise can make a boarding call to get Ray and the passengers out without 
   await page.locator('.dialogue .next').tap();
   await expect(page.locator('.dialogue')).toContainText('shoe');
   expect((await line()).trapped).toBe(false);
-  await reach(page, '.dialogue:has-text("explain the delay") .next');
+  await expect.poll(() => rescuedPassengers(page)).toEqual({ passengers: 3, inHand: true });
+  await reach(page, '.dialogue:has-text("isn’t a train") .next');
+  await expect(page.locator('.dialogue')).toContainText('explain the delay');
+  await expect(page.locator('.speaker-name')).toHaveText('Ray Castellano');
+  await expect.poll(line).toEqual({ count: 5, visible: 5, trapped: false });
+  await expect.poll(() => rescuedPassengers(page)).toEqual({ passengers: 0, inHand: false });
+  await page.locator('.dialogue .next').tap();
   await expect(page.locator('.dialogue')).toContainText('airport');
   await page.locator('.dialogue .next').tap();
   await expect(page.locator('.dialogue')).toContainText('Escalator');
@@ -6519,10 +6539,12 @@ test('Denise stays at the gate through the briefing, a saved fight and the rescu
   await reach(page, '[data-choice=back]');
   await expect(page.locator('.dialogue')).toContainText('crowbar');
   expect(await rescue()).toEqual({ trapped: false, door: 0.93, others: 0 });
+  await expect.poll(() => rescuedPassengers(page)).toEqual({ passengers: 3, inHand: false });
   await page.reload();
   await page.getByRole('button', { name: /^Continue/ }).tap();
   await expect(page.locator('.dialogue')).toContainText('crowbar', { timeout: 30_000 });
   expect(await rescue()).toEqual({ trapped: false, door: 0.93, others: 0 });
+  await expect.poll(() => rescuedPassengers(page)).toEqual({ passengers: 3, inHand: false });
   await expect.poll(() => page.evaluate(() => {
     const { stage } = window.redline;
     const door = stage.world.getObjectByName('rescue-right')!;
@@ -6532,6 +6554,12 @@ test('Denise stays at the gate through the briefing, a saved fight and the rescu
     const p = stage.project(panel.localToWorld(center));
     return document.elementFromPoint(p.x, p.y)?.tagName;
   })).toBe('CANVAS');
+  await page.locator('.dialogue .next').tap();
+  await expect(page.locator('.dialogue')).toContainText('Cover me');
+  await page.locator('.dialogue .next').tap();
+  await expect(page.locator('.goal button')).toContainText('Ray');
+  expect(await rescuedPassengers(page)).toEqual({ passengers: 0, inHand: false });
+  expect(await page.evaluate(() => window.redline.stage.world.getObjectByName('missing-shoe') === undefined)).toBe(true);
 });
 
 test('Thornwood glass is in the pack and Denise identifies the message without spoiling it first', async ({ page }) => {

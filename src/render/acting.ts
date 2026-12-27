@@ -15,6 +15,7 @@ import { coldPocket } from './one-way';
 import { lastEvening } from './last-evening';
 import { atTheFire, shieldWork } from './camp-acting';
 import { kettleShot } from './kettle-acting';
+import { lastCar } from './last-car';
 import { bellAnswer, thornwoodShot } from './thornwood-acting';
 
 const { smoothstep } = THREE.MathUtils;
@@ -235,6 +236,7 @@ export function performanceFor(shot: ActingShot, at: THREE.Vector3, cast: Readon
     return player && friend && lastEvening(shot, at, cast, player.actor, friend, set);
   }
   switch (shot) {
+    case 'return-shoe': case 'lost-shoe': return lastCar(at, cast, shot === 'return-shoe');
     case 'broken-wave': return brokenWave(at, cast);
     case 'another-denise': case 'missed-dinner':
       return player && missedDinner(shot === 'missed-dinner', at, cast, player.actor, set);

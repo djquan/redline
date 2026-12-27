@@ -1,5 +1,5 @@
 import { type Cast, fit } from '../rules/monster';
-import type { Chapter, Director, Speaker } from './director';
+import type { Bystander, Chapter, Director, Speaker } from './director';
 import { CAROL, COYLE, DENISE, HOB, KEEPER, NETTLE, RAY, TRAVELLER, VANE, VOICE, WORKER, as, battle, chorus, crowd, only, spoken } from './people';
 import { tollFare } from './toll';
 import { boat, crossing, takeBoat } from './ferry';
@@ -8,7 +8,13 @@ import { MATES, type Mate, type World, buildOf, firstName, namesOf } from './wor
 
 const crank = { x: 5, y: 11 };
 const station = { ...DENISE, at: crank, facing: { x: 5, y: 10 } };
-const driver = { ...RAY, at: { x: 9, y: 3 }, facing: { x: 9, y: 2 } };
+const driver = { ...RAY, id: 'extra-ray', at: { x: 9, y: 3 }, facing: { x: 9, y: 2 } };
+// Match the three silhouettes behind the glass, including the hands on the window in green.
+const passengers: Bystander[] = [
+  { id: 'extra-rider-coat', look: { ...TRAVELLER, cloth: '#964230', features: ['glasses'] }, at: { x: 6, y: 4 }, facing: crank },
+  { id: 'extra-rider-boy', look: { ...TRAVELLER, cloth: '#292039', scale: 0.71 }, at: { x: 7, y: 4 }, facing: crank },
+  { id: 'extra-rider-green', look: { ...TRAVELLER, cloth: '#26504b', skin: '#c3805b', hair: '#483428' }, at: { x: 7, y: 3 }, facing: driver.at },
+];
 const COMMUTERS: Cast[] = [{ id: 'plague-zombie' },
   { id: 'ruffian-foe', ...DENISE, guest: true, at: station.facing, duty: 'Turning the hand crank at the fare gate. She needs both hands.' }, { id: 'zombie-shambler' }, { id: 'giant-rat', round: 2 }, { id: 'giant-rat', round: 2 }, { id: 'zombie-shambler', round: 3 }];
 /** Ray comes first, because he is the one to keep alive. */
@@ -99,16 +105,22 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
           await d.look({ x: 17.5, y: 5.96 }, 0.7);
           await d.say(null, 'The dead form a line. Out of long habit they leave room for anyone who needs to get off.');
         }
-        await d.look({ x: 7.65, y: 2.65 }, 0.46);
+        await d.look({ x: 7.65, y: 2.65 }, 0.46, { acting: call ? 'return-shoe' : 'lost-shoe' });
         await d.showObject('rescue-door', true);
         await d.showObject('trapped-riders', false);
+        await d.crowd([station, driver, ...passengers, ...line]);
         await d.say(null, 'Denise tosses him the key. It takes a crowbar too. The last passenger comes out hopping on one foot.' + (call ? ' The driver goes back for her shoe.' : ' The driver takes a fire axe from the cab.'));
+        await d.crowd([station, call ? driver : { ...driver, holding: { main: 'axe' } }, ...line]);
         if (call) {
           w.flag('boarding-call');
           await d.say(RAY, 'Ray Castellano. That was a good call, Denise. I’ll stay and take the line.');
           await d.say(DENISE, 'Ray, there isn’t a train.');
-          await d.say(RAY, 'Then somebody ought to be here to explain the delay.');
-          await d.crowd([station, { ...RAY, at: { x: 16, y: 4 }, facing: { x: 17, y: 5 } }, ...line]);
+          const at = { x: 16, y: 4 }, first = { name: 'First in line' };
+          await d.crowd([station, { ...driver, at, facing: { x: 17, y: 5 } },
+            ...line.map(p => ({ ...p, facing: at, ...(p.at.y === 4 && first) }))]);
+          const queue = { x: 17.35, y: 5.85 };
+          await d.look(queue, 0.72, { line: 1, at: queue, wide: 0.72 });
+          await d.say({ ...RAY, to: first }, 'Then somebody ought to be here to explain the delay.');
         } else {
           await d.say(RAY, 'Ray Castellano. Normally I’d offer you a lift. Cover me till those three are clear of the stairs.');
           await d.meet(LAST_CAR);
@@ -171,7 +183,7 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
       const guard = fit(ANSWERING, passengers + 1).slice(1).at(-1);
       const advantage = guard?.round ? `Block reinforcements in round ${guard.round}` : guard ? 'Face the Tollkeeper alone' : 'Weaken the Tollkeeper';
       if (crew) {
-        await d.say(DENISE, 'Wait. They got my driver and three passengers out of there. Put them down as crew.');
+        await d.say(DENISE, w.has('boarding-call') ? 'Hold on. They cleared my last car. Ray and I couldn’t have done it alone. Put them down as crew.' : 'Wait. They got my driver and three passengers out of there. Put them down as crew.');
         await d.say(KEEPER, 'That so? Crew travel on one ticket. I’ll need your signature, ma’am.');
       }
       const quote = crew ? `That brings it down from ${passengers * fare} to ${fare} silver. How will you pay?`
