@@ -9,7 +9,7 @@ import { PASSAGES, passageOf, settle as settlePassage } from '../../src/game/abo
 import { positions } from '../../src/game/formation';
 import { SCENES } from '../../src/world/scenes';
 import { DRILLS, drillPlan } from '../../src/game/drills';
-import { board, clear, entry, give, lineup, rider, stops } from '../../src/game/run';
+import { board, clear, departures, entry, give, lineup, rider, stops } from '../../src/game/run';
 import { Timeline } from '../../src/game/timeline';
 import { SeededRng } from '../../src/rules/core';
 import { PREMADES, randomBuild, outfit, restyle, settle } from '../../src/rules/premades';
@@ -2791,6 +2791,66 @@ for (const take of [true, false]) {
   });
 }
 
+test('Platform Zero shows the matching rider, double and torn tickets before returning the party to formation', async ({ page }) => {
+  await page.setViewportSize({ width: 344, height: 570 });
+  await open(page, 72, { reduceMotion: true, largeText: true });
+  const run = board([PREMADES[3]!, ...PREMADES.slice(0, 3)], 9, null, false, 'easy');
+  run.cleared = 2;
+  run.aboard = null;
+  await page.evaluate(run => {
+    const k = 'redline.save.v1';
+    localStorage.setItem(k, JSON.stringify({ ...JSON.parse(localStorage.getItem(k)!), run }));
+  }, run);
+  await page.reload();
+  await page.getByRole('button', { name: /^Last Train/ }).tap();
+  await page.getByRole('button', { name: /^Platform Zero/ }).tap();
+  const next = page.getByRole('button', { name: 'Continue' });
+  await expect(page.locator('.dialogue')).toContainText('reflection');
+  const pair = (ticket: boolean) => page.evaluate(({ ticket, hero }) => {
+    const { stage } = window.redline;
+    const faces: number[] = [];
+    if (!stage.world.getObjectByName('sliding-glass')) return false;
+    for (const id of [hero, 'foe-0']) {
+      const actor = stage.units.get(id)!.actor;
+      const head = actor.root.getObjectByName('head')!;
+      const face = stage.project(head.localToWorld(head.position.clone().set(0, 0.4, 0.47)));
+      const front = head.getWorldDirection(head.position.clone());
+      if (!actor.root.visible || front.x + front.z < 0.45 || document.elementFromPoint(face.x, face.y)?.tagName !== 'CANVAS') return false;
+      const feet = stage.project(actor.root.position.clone());
+      if (feet.y > document.querySelector('.dialogue')!.getBoundingClientRect().top - 3) return false;
+      faces.push(face.x);
+      const stub = actor.root.getObjectByName('two-trains');
+      if (ticket !== !!stub?.visible) return false;
+      if (ticket && stub) {
+        const paper = stub.getWorldPosition(head.position.clone());
+        const hand = actor.grip(id === hero ? 'off' : 'main')!.getWorldPosition(head.position.clone());
+        const at = stage.project(paper.clone());
+        if (paper.distanceTo(hand) > 0.38 || document.elementFromPoint(at.x, at.y)?.tagName !== 'CANVAS') return false;
+      }
+    }
+    return faces[1]! - faces[0]! > 45;
+  }, { ticket, hero: run.riders[0]!.build.id });
+  await expect.poll(() => pair(false)).toBe(true);
+  await next.tap();
+  await expect.poll(() => pair(true)).toBe(true);
+  await next.tap();
+  await expect(page.locator('.speaker-name')).toHaveText('The other Ilyrene Vash');
+  for (const [width, height] of [[344, 570], [751, 390], [704, 850]] as const) {
+    await page.setViewportSize({ width, height });
+    await expect.poll(() => pair(true)).toBe(true);
+  }
+  await next.tap();
+  await expect(page.locator('.end:visible')).toBeEnabled();
+  await expect.poll(() => page.evaluate(() => {
+    const { stage, battle } = window.redline;
+    if (stage.world.getObjectByName('sliding-glass') || stage.world.getObjectByName('two-trains')) return false;
+    return stage.units.size === 8 && [...stage.units].every(([id, { actor }]) => {
+      const { x, y } = battle!.e.get(id).pos;
+      return actor.root.visible && actor.root.position.x === 2 * x + 1 && actor.root.position.z === 2 * y + 1;
+    });
+  })).toBe(true);
+});
+
 test('Platform Zero is a third ticket and a greeting survives a reload on the cover', async ({ page }) => {
   test.setTimeout(80_000);
   await page.setViewportSize({ width: 412, height: 570 });
@@ -2835,13 +2895,76 @@ test('Platform Zero is a third ticket and a greeting survives a reload on the co
   await expect(page.locator('.tip')).toContainText('fight ends here');
   await page.locator('.tip .go').tap();
   await expect(page.locator('.modal')).toContainText('Two trains');
-  await page.getByRole('button', { name: 'Back aboard' }).tap();
+  const aboard = page.getByRole('button', { name: 'Back aboard' });
+  for (const [width, height] of [[320, 480], [751, 390], [704, 850], [412, 570]] as const) {
+    await page.setViewportSize({ width, height });
+    await expect(aboard).toBeInViewport({ ratio: 1 });
+    await expect.poll(() => page.evaluate(() => {
+      const { stage } = window.redline;
+      const panel = document.querySelector('.modal .panel')!;
+      const view = document.querySelector('.modal .cutaway')?.getBoundingClientRect();
+      const report = panel.querySelector('.recap')!;
+      if (!view || view.width < 220 || view.height < 125 || report.scrollWidth > report.clientWidth + 1) return false;
+      for (const th of report.querySelectorAll('thead th')) {
+        const range = document.createRange();
+        range.selectNodeContents(th);
+        if (range.getClientRects().length > th.textContent!.split(' ').length) return false;
+      }
+      const stub = stage.units.get('maren')!.actor.root.getObjectByName('two-trains');
+      if (!stub?.visible) return false;
+      return [stub, ...['maren', 'foe-0'].map(id => stage.units.get(id)!.actor.root.getObjectByName('head')!)].every(node => {
+        const p = stage.project(node.getWorldPosition(node.position.clone()));
+        return p.x > view.left && p.x < view.right && p.y > view.top && p.y < view.bottom;
+      });
+    })).toBe(true);
+  }
+  await page.locator('.recap summary').tap();
+  await expect(page.locator('.recap .fight-report')).toHaveAttribute('open', '');
+  await expect(aboard).toBeInViewport({ ratio: 1 });
+  await aboard.tap();
+  expect(await page.evaluate(() => !!window.redline.stage.world.getObjectByName('sliding-glass'))).toBe(false);
   await expect(page.locator('.find')).toContainText('Half a Ticket');
   await page.getByRole('button', { name: 'Take it' }).tap();
   await expect(page.locator('.find')).toHaveCount(0);
   const state = await page.evaluate(() => JSON.parse(localStorage.getItem('redline.save.v1')!).run);
   expect(state).toMatchObject({ other: 'Maren Holt', cleared: 3, signatures: [1], found: null, riders: [{ boons: ['half-ticket'] }] });
   await expect(ticket).toHaveCount(0);
+});
+
+test('winning Platform Zero by force leaves the ticket underfoot and the other seat empty', async ({ page }) => {
+  await page.setViewportSize({ width: 344, height: 570 });
+  await open(page, 7, { largeText: true, reduceMotion: true, lessons: false });
+  const run = board([PREMADES[0]!], 9, null, false, 'easy');
+  run.cleared = 2;
+  run.aboard = null;
+  run.at = 2;
+  const { foes } = lineup(departures(run)[2]!);
+  const t = new Timeline({ scene: 'glass', time: 'night', seed: 1, challenge: 'easy',
+    party: [{ ...run.riders[0]!, at: { x: 6, y: 6 } }],
+    foes: [{ ...foes[0]!, hp: 1, at: { x: 7, y: 6 } }] });
+  await page.evaluate(({ run, fight }) => {
+    const k = 'redline.save.v1', s = JSON.parse(localStorage.getItem(k)!);
+    localStorage.setItem(k, JSON.stringify({ ...s, run, fights: { run: fight } }));
+  }, { run, fight: t.save() });
+  await page.reload();
+  await page.getByRole('button', { name: /^Last Train/ }).tap();
+  await page.locator('.acts [data-action^="strike:main:"]').first().tap();
+  await page.getByRole('button', { name: 'The other Maren Holt', exact: true }).tap();
+  await page.locator('.tip .go').tap();
+  await expect(page.locator('.modal')).toContainText('empty seats');
+  await expect(page.locator('.stage-overlay .bubble')).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => {
+    const { stage } = window.redline;
+    const hero = stage.units.get('maren')!.actor.root;
+    const ticket = hero.getObjectByName('two-trains');
+    if (!ticket || stage.units.get('foe-0')!.actor.root.visible) return false;
+    const stub = ticket.getWorldPosition(ticket.position.clone()), p = stage.project(stub.clone());
+    const cut = document.querySelector('.cutaway')!.getBoundingClientRect();
+    return stub.y < 0.12 && stub.distanceTo(hero.position) < 0.85 &&
+      p.y < cut.bottom && p.x > cut.left && p.x < cut.right;
+  })).toBe(true);
+  await page.getByRole('button', { name: 'Back aboard' }).tap();
+  await expect(page.locator('.find')).toContainText('Half a Ticket');
 });
 
 test('Change Places trades squares, survives reload and cannot be spent again', async ({ page }) => {

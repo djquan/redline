@@ -21,6 +21,7 @@ import { blackGlass, looseStone, savedSeat, stairwell, tollBell, watchRug } from
 import { watchInHand } from './watch';
 import { phoneInHand } from './phone';
 import { atGate, type GateBeat } from './farewell';
+import { emptySeat, reflection } from './reflection';
 import { departure, driverShot, retirementCard, type Shift } from './last-shift';
 import { markedSeat, openReward, pencilCase } from './autograph';
 import type { Keepsake, Sitter } from './milo';
@@ -704,12 +705,47 @@ export class Stage {
     return this.present(act);
   }
 
+  reflection(hero: string, echo: string) {
+    const rider = this.units.get(hero), double = this.units.get(echo);
+    if (!rider || !double) return;
+    this.cutCamera = true;
+    const shot = this.present(reflection(this.goal, this.units, rider.actor, double.actor, 'meeting'));
+    return {
+      page: shot.page,
+      speak: (name: string) => {
+        shot.page?.(3);
+        this.cutCamera = true;
+        this.say(echo, name, true);
+      },
+      dispose: () => {
+        this.clearSpeaker();
+        shot.dispose();
+        this.cutCamera = true;
+      },
+    };
+  }
+
+  halfTicket(hero: string, echo?: string) {
+    const rider = this.units.get(hero)?.actor, double = echo && this.units.get(echo)?.actor;
+    if (!rider) return;
+    this.endBattleShot();
+    return this.present(double ? reflection(this.goal, this.units, rider, double, 'handoff') : emptySeat(this.goal, this.units, rider));
+  }
+
+  private endBattleShot() {
+    // Barks and damage numbers were projected against the combat camera.
+    this.overlay.querySelectorAll('.float').forEach(label => label.remove());
+    if (this.bubble && !this.bubble.el.classList.contains('speaker-name')) {
+      this.bubble.el.remove();
+      this.bubble = null;
+    }
+    this.cutCamera = true;
+  }
+
   driverShot(shift: Shift) {
     const driver = this.units.get('foe-0');
     if (!driver) return;
-    // The last combat labels were projected against a different camera.
-    this.overlay.querySelectorAll('.float').forEach(label => label.remove());
-    this.cutCamera = true;
+    this.endBattleShot();
     return this.present(driverShot(shift, this.goal, driver.actor, this.units));
   }
 

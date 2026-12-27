@@ -26,6 +26,7 @@ for (const id of selected.length ? selected : ids) {
       mall: [8, 1, 2.6],
       georgetown: [12.3, 3, 1.36],
       carriage: [6.6, 4.1, 0.78],
+      glass: [8.25, 1.95, 0.84],
       bridge: [6, 6.1, 1.08],
       hall: [10.8, 4.35, 1.13],
       lecture: [10.65, 3.78, 0.93],

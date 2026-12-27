@@ -111,6 +111,35 @@ dialog.modal::backdrop { background: transparent; }
 .scorecard td, .scorecard thead th:not(:first-child) { text-align: right; } .scorecard td, .scorecard th { padding: 5px 0; border-bottom: 1px solid var(--edge); }
 .scorecard tbody th { display: flex; align-items: center; } .scorecard th small { display: block; font: 400 12.5px/1.25 var(--sign); color: var(--gold); }
 .scorecard .face { flex: none; width: 30px; height: 30px; border-radius: 3px; display: inline-block; vertical-align: middle; margin-right: 10px; }
+.scorecard thead { overflow-wrap: normal; }
+.scorecard tbody th span { min-width: 0; }
+.modal .panel:has(.scorecard) { grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; }
+.modal .panel:has(.recap) { grid-template-rows: minmax(0, 1fr) auto; max-height: 94dvh; gap: 0; }
+.recap { display: grid; gap: 12px; overflow: auto; overscroll-behavior: contain; scroll-padding: 8px; }
+.recap + .row { padding-top: 8px; border-top: 1px solid var(--edge); }
+dialog.modal:has(.cutaway) {
+  background: linear-gradient(transparent 40%, #0a0b0f99);
+  grid-template-rows: minmax(0, 1fr) auto;
+  padding: var(--sat) var(--sar) calc(var(--sab) + 8px) var(--sal);
+}
+.cutaway { place-self: stretch; }
+.modal .cutaway + .panel { width: min(550px, 94vw); max-height: 60dvh; padding: 14px; }
+@media (min-width: 950px), (min-width: 620px) and (max-height: 540px) {
+  dialog.modal:has(.cutaway) {
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr) auto;
+    background: linear-gradient(90deg, transparent 40%, #0a0b0f99);
+    padding: max(8px, var(--sat)) calc(12px + var(--sar)) max(8px, var(--sab)) var(--sal);
+  }
+  .modal .cutaway + .panel { width: min(48vw, 500px); max-height: 100%; }
+}
+@media (max-width: 480px), (max-height: 540px) {
+  .modal .panel:has(.scorecard) { padding: 12px; gap: 8px; }
+  .modal .panel:first-child:has(.scorecard) { width: min(460px, 94vw); }
+  .modal .panel:has(.recap) { gap: 0; }
+  .recap { gap: 8px; }
+  .scorecard th + th { width: 1%; padding-left: 6px; font-size: 13px; }
+  .scorecard .face { margin-right: 5px; }
+}
 .veil { position: absolute; z-index: 7; inset: 0; background: var(--ink); display: grid; align-content: center; justify-items: start; gap: 10px; padding-left: 12vw; border-left: 14px solid var(--red); }
 .veil p { font: 700 16px var(--sign); color: var(--muted); }
 .veil h1 { font-size: clamp(40px, 7vw, 88px); }

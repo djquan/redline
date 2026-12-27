@@ -296,14 +296,27 @@ export class App {
     this.stage.pause(!!el && !el.classList.contains('title'));
   }
 
-  /** A question over the middle of the screen. */
-  private ask(heading: string, text: string, answers: [string, string][], extra: HTMLElement | null = null): Promise<string> {
+  /** A question over the scene, optionally leaving a window for the actors. */
+  private ask(heading: string, text: string, answers: [string, string][], extra: HTMLElement | null = null, framed = false): Promise<string> {
     return new Promise((resolve) => {
-      const box = h('dialog', { class: 'modal', 'aria-label': heading },
-        h('div', { class: 'panel' }, h('h2', {}, heading), h('p', {}, text), extra,
+      const view = framed ? h('div', { class: 'cutaway', 'aria-hidden': true }) : null;
+      const fit = () => {
+        if (!view?.isConnected) return;
+        const r = view.getBoundingClientRect();
+        this.stage.setInsets({ top: r.top, left: r.left, right: innerWidth - r.right, bottom: innerHeight - r.bottom });
+      };
+      const resize = view && new ResizeObserver(fit);
+      const contents = [h('h2', {}, heading), h('p', {}, text), extra];
+      const recap = answers.length === 1 && extra?.classList.contains('scorecard');
+      const box = h('dialog', { class: 'modal', 'aria-label': heading }, view,
+        h('div', { class: 'panel' }, recap ? h('div', { class: 'recap', tabIndex: 0, autofocus: true }, contents) : contents,
           h('div', { class: 'row' }, answers.map(([id, label], i) => h('button', {
             class: i ? '' : 'primary', 'data-answer': id, 'data-back': answers.length === 1 || ['stay', 'home', 'leave'].includes(id),
-            onclick: () => { box.close(); box.remove(); resolve(id); },
+            onclick: () => {
+              resize?.disconnect();
+              if (view) this.stage.setInsets({ top: 0, left: 0, right: 0, bottom: 0 });
+              box.close(); box.remove(); resolve(id);
+            },
           }, label)))));
       box.addEventListener('cancel', (ev) => {
         ev.preventDefault();
@@ -312,6 +325,7 @@ export class App {
       box.append(h('div', { class: 'over' }, jot(() => write(box, this.here()))));
       this.screen.append(box);
       box.showModal();
+      if (view) { resize?.observe(view); fit(); }
     });
   }
 
@@ -700,11 +714,15 @@ export class App {
     });
     if (stop.doubles && !saved) {
       await this.meet(foes);
-      await this.dialogue.say(null, ['The glass between the two trains slides open. Your reflection stays where it is.', 'It has a ticket too. Torn down the middle.']);
       const double = this.met[0]!;
-      this.stage.converse(double.id, run.riders[0]!.build.id, double.name);
-      await this.dialogue.say(double, ['What did they call you at home? Come closer. I want to hear if it’s the same.'], 'Stand beside your double. Under Skills, Speak your name takes two actions and ends the fight. You can also win by force.');
-      this.stage.clearSpeaker();
+      const shot = this.stage.reflection(run.riders[0]!.build.id, double.id);
+      try {
+        await this.dialogue.say(null, ['The glass between the two trains slides open. Your reflection stays where it is.', 'It has a ticket too. Torn down the middle.'], undefined, [], shot?.page);
+        shot?.speak(double.name);
+        await this.dialogue.say(double, ['What did they call you at home? Come closer. I want to hear if it’s the same.'], 'Stand beside your double. Under Skills, Speak your name takes two actions and ends the fight. You can also win by force.');
+      } finally {
+        shot?.dispose();
+      }
     }
     if (final && !saved) {
       await this.meet(foes);
@@ -726,7 +744,21 @@ export class App {
     const added = done ? this.disembark(retired) : [];
     if (!done) persist();
     const { reward } = stop;
-    if (!done) { await this.ask('The party stands', (stop.doubles ? this.outcome : reward.kind === 'boon' ? `${this.outcome} There’s something on the bench worth keeping.` : `${this.outcome} ${REWARDS[reward.kind][2]}`) + (earned ? ' Nobody went down, and that’s worth a Hero Point to anyone with room for one.' : '') + (stop.signer ? ' ' + stop.signer.line : ''), [['on', 'Back aboard']], this.scorecard(run)); this.line(); return; }
+    if (!done) {
+      const { reunited, creatures } = this.fought!.e;
+      const riderId = stop.doubles && (reunited ?? this.heroes.find(alive)?.id);
+      const echo = reunited ? creatures.find(c => c.echoOf === reunited) : undefined;
+      const shot = riderId ? this.stage.halfTicket(riderId, echo?.id) : undefined;
+      const find = stop.doubles ? '' : reward.kind === 'boon' ? ' There’s something on the bench worth keeping.' : ' ' + REWARDS[reward.kind][2];
+      const point = earned ? ' Nobody went down, and that’s worth a Hero Point to anyone with room for one.' : '';
+      try {
+        await this.ask('The party stands', this.outcome + find + point + (stop.signer ? ' ' + stop.signer.line : ''), [['on', 'Back aboard']], this.scorecard(run), !!shot);
+      } finally {
+        shot?.dispose();
+      }
+      this.line();
+      return;
+    }
     if (final && winner === 'foe') {
       for (const id of this.stage.units.keys()) this.stage.hideRing(id);
       this.stage.converse('foe-0', run.riders[0]!.build.id, MOTORMAN.name);
