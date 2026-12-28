@@ -409,8 +409,24 @@ export class Battle {
         this.lit(null); hud.refresh();
         return;
       }
+      case 'ticket': {
+        stage.showBoth(ev.id, ev.dog);
+        actor(ev.id)?.once('Throw');
+        sound.play('swing');
+        await stage.throwTicket(ev.id, ev.dog);
+        sound.play('block');
+        return stage.wait(0.19);
+      }
       case 'fled': {
         stage.hideRing(ev.id);
+        if (e.tickets?.carried(ev.id)) {
+          stage.showSignals(e.signals, e);
+          stage.keepInView(ev.id);
+          stage.float(ev.id, 'Click!', 'good');
+          sound.play('arrive');
+          hud.refresh();
+          await stage.wait(0.42);
+        }
         if (e.shoal) {
           stage.effects.ring(stage.middle(ev.id), '#64e6ce', 1.15, 0.6);
           stage.float(ev.id, 'Swims free', 'good');
@@ -673,6 +689,7 @@ export class Battle {
         const last = e.signals.some(s => s.lit);
         const note = route.light && e.belt && !e.belt.ready
           ? last ? 'Hold out until the belt stops.' : 'Start the belt. Two turns to save the records.'
+          : route.light && e.tickets && !last ? 'Fresh ticket next round.'
           : route.light ? last ? (e.shoal ? 'Open the channel for Fin.' : 'Light the last signal to win.') : 'One more signal after this.'
           : e.nearbySignal(route.to) === route.signal ? 'Reach it now. Light it next turn.' : 'Keep going next turn.';
         const feet = route.legs.reduce((sum, leg) => sum + leg.cost, 0);
@@ -753,7 +770,9 @@ export class Battle {
               const friends = nearby.filter(x => x.side === c.side).map(x => x.name);
               if (friends.length) risks.push(`Even a miss can splash ${friends.join(', ')}`);
             }
-            hud.creatureTip(over, hover, { preview: !why && rolled ? rolled(over) : null, effect: !why && !rolled ? a.effect?.(over) : undefined, why, warn: risks });
+            if (hud.touch && !why && a.id === 'throw-ticket') {
+              hud.tip({ x: hover.x, y: hover.y, title: over.name + ' · ' + a.effect!(over), lines: [] });
+            } else hud.creatureTip(over, hover, { preview: !why && rolled ? rolled(over) : null, effect: !why && !rolled ? a.effect?.(over) : undefined, why, warn: risks });
           } else hud.tip(null);
         } else if (a.aim.kind !== 'none') {
           const point = a.aim.kind === 'emanation' ? c.pos : at, why = point && misaimed(e, c, a.aim, point), here = { x: hover.x, y: hover.y };
@@ -919,7 +938,9 @@ export class Battle {
           if (spot === null || spot !== armed || !does) {
             armed = does ? spot : null;
             repaint();
-            if (does) hud.offer(does.name, does.cost, c.turn.actions, () => act(meant), selected && !selected.splash ? undefined : () => select(null));
+            const fetch = selected?.id === 'throw-ticket';
+            if (does) hud.offer(does.name, does.cost, c.turn.actions, () => act(meant), selected && !selected.splash && !fetch ? undefined : () => select(null));
+            if (does && over && fetch && p.named) stage.lookAtUnit(over.id);
             if (does && cell && (selected?.aim.kind === 'burst' || selected?.aim.kind === 'cone')) clearOf(splash(selected, cell).foes);
             return;
           }

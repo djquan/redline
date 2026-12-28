@@ -1169,6 +1169,9 @@ export class App {
           await orLeave(this.stage.firstMinute(visible, true));
         } else if (animate && item === 'zero-clear') {
           await orLeave(this.stage.lineClear(visible, true));
+        } else if (animate && item === 'tram-stopped') {
+          this.sound.play('doors');
+          await orLeave(this.stage.stopTram(visible));
         } else if (animate && item === 'roof-crossed') {
           this.sound.play('doors');
           await orLeave(this.stage.rollTrolley(visible ? RAIL_END : RAIL_START.x, true));

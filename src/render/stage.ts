@@ -1,3 +1,4 @@
+import { rollingRoad, transferSlip } from './depot';
 import { RAIL_START, RAIL_END } from '../rules/trolley';
 import { homeGlass, cakeNote } from './home-service';
 import { otherPlatform } from './other-platform';
@@ -252,6 +253,7 @@ export class Stage {
   private flood?: ReturnType<typeof millRace>;
   private printing?: ReturnType<typeof drivePress>;
   private longDistance?: ReturnType<typeof longDistance>;
+  private rollers?: ReturnType<typeof rollingRoad>;
   private washing?: ReturnType<typeof laundry>;
   private crossing?: ReturnType<typeof nightFerry>;
   private readonly landing = landingSquare();
@@ -373,6 +375,7 @@ export class Stage {
       if (motors && b.p.prop === 'motor-car') motors.add(b.o);
       else if (this.camp && b.back) this.camp.pines.add(b.o);
       else this.set.add(b.o);
+      if (b.p.prop === 'school-car') this.rollers = rollingRoad(b.o);
       if (scene.id === 'studio' && b.p.prop === 'parcel') b.o.name = 'dispatch-case';
       if (scene.id === 'creek' && b.p.y < 7 && b.p.prop.startsWith('pine')) frostPine(b.o);
       if (b.p.prop === 'ghost-tower') {
@@ -704,6 +707,7 @@ export class Stage {
     this.reflections = undefined;
     this.printing = undefined;
     this.longDistance = undefined;
+    this.rollers = undefined;
     this.washing = undefined;
     this.crossing = undefined;
     this.showSignals([]);
@@ -1087,6 +1091,7 @@ export class Stage {
     if (name === 'first-open') { void this.openSix(visible, false); return; }
     if (name === 'school-minute') { void this.firstMinute(visible, false); return; }
     if (name === 'zero-clear') { void this.lineClear(visible, false); return; }
+    if (name === 'tram-stopped') { this.rollers?.brake(visible ? 1 : 0); return; }
     if (name === 'roof-crossed') { void this.rollTrolley(visible ? RAIL_END : RAIL_START.x, false); return; }
     if (name === 'mill-open') { void this.millGate(visible, false); return; }
     if (name === 'school-run') { void this.schoolRun(visible, false); return; }
@@ -1448,6 +1453,33 @@ export class Stage {
       }
     };
     await this.transition(animate, arm ? 0.65 : 1.1, move);
+  }
+
+  async stopTram(stopped: boolean) {
+    const rollers = this.rollers;
+    if (rollers) await this.transition(true, 1.35, t => rollers.brake(stopped ? t : 1 - t));
+  }
+
+  async throwTicket(hero: string, dog: string) {
+    const carrier = this.units.get(dog)?.actor;
+    const grip = carrier?.root.getObjectByName('fetch-ticket');
+    if (!grip || !carrier) return;
+    const start = this.middle(hero);
+    carrier.face(start.x, start.z, true);
+    const end = grip.getWorldPosition(new THREE.Vector3());
+    const paper = transferSlip();
+    this.world.add(paper);
+    try {
+      await this.transition(true, 0.47, t => {
+        paper.position.lerpVectors(start, end, t);
+        paper.position.y += 6 * t * (1 - t);
+        paper.rotation.set(0.35, 5 * t, Math.sin(10 * t) * 0.43);
+      });
+      grip.visible = true;
+    } finally {
+      this.world.remove(paper);
+      release(paper);
+    }
   }
 
   async rollTrolley(x: number, animate: boolean) {
@@ -2232,6 +2264,7 @@ export class Stage {
     if (!instant) this.flood?.(t, dt);
     this.printing?.(dt, instant);
     this.longDistance?.tick(t, instant);
+    if (!instant) this.rollers?.tick(dt);
     this.washing?.tick(t, dt, instant);
     if (!instant) this.river?.tick(dt);
     if (!instant && this.rain) this.rain.offset.y = (this.rain.offset.y + dt * 0.62) % 1;

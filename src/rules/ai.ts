@@ -66,6 +66,11 @@ function choose(e: Encounter, c: Creature): Command {
   }
   if (find('return-call')) return { action: 'return-call' };
   if (find('clock-out')) return { action: 'clock-out' };
+  const ticket = find('throw-ticket')?.aim;
+  if (ticket?.kind === 'creature') {
+    const dog = foes.find(x => !ticket.why(x));
+    if (dog) return { action: 'throw-ticket', target: { creatures: [dog.id] } };
+  }
   if (find('light-signal')) return { action: 'light-signal' };
   if (e.belt && e.signaled && isHero(c) && find('stride')) {
     const collect = e.belt.collect(e, c);

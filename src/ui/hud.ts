@@ -236,6 +236,7 @@ export class Hud {
     }
     if (e.signals.length && !e.signaled) {
       const unlit = e.signals.filter(s => !s.lit);
+      const waiting = e.tickets && !e.tickets.ready(e);
       this.goal.replaceChildren(h('button', {
         class: 'find-signal', 'aria-label': `Find a signal, ${2 - unlit.length} of 2 lit`,
         onclick: () => {
@@ -243,7 +244,7 @@ export class Hud {
           this.onSignal(at);
           this.onSignalPlan?.(at);
         },
-      }, `${2 - unlit.length}/2 lit · Find`));
+      }, `${2 - unlit.length}/2 lit · Find`, waiting ? h('span', { class: 'find-detail' }, 'Next round') : ''));
     }
     const driver = e.express !== null && e.creatures.find((c) => has(c, 'conducts'));
     this.train.hidden = !driver;
@@ -507,7 +508,8 @@ export class Hud {
     const points = list.find(a => a.id === 'switch-track' && !a.blocked);
     const timeCard = list.find(a => usesTimeCard(a) && !a.blocked);
     const push = list.find(a => a.id === 'push-trolley' && !a.blocked);
-    const warning = this.e?.trolley ? !this.e.trolley.ready(this.e) ? 'Kavi resets the brake next round.' : push ? 'Gear → Push trolley. Three pushes win.' : 'Get beside the trolley. Save two actions to push.'
+    const warning = this.e?.tickets ? this.e.tickets.ready(this.e) ? 'Skills → Throw ticket. A hound can light a lamp for you.' : 'Fresh ticket next round. One lamp left.'
+      : this.e?.trolley ? !this.e.trolley.ready(this.e) ? 'Kavi resets the brake next round.' : push ? 'Gear → Push trolley. Three pushes win.' : 'Get beside the trolley. Save two actions to push.'
       : timeCard ? `Gear → ${timeCard.name} ${timeCard.cost ? "or borrow an hour." : "for one more action."}`
       : this.e?.belt && this.e.signaled ? (this.e.belt.records.length ? 'End the round beside a blue record to save it.' : 'Stay alive until the belt stops.')
       : this.e?.shoal && this.e.signaled ? 'Fin guides one ray each round. Free another beside you under Skills.'
@@ -515,7 +517,7 @@ export class Hud {
       : this.e?.playback.danger(c) ? 'Move off red. Playback strikes at round end.' : null;
     const cable = list.find(a => (a.id === 'take-cable' || a.id === 'plug-in') && !a.blocked);
     const signal = list.find(a => a.id === 'light-signal' && !a.blocked);
-    const release = list.find(a => a.id === 'free-ray' && !a.blocked && !controls.idle(a));
+    const release = list.find(a => (a.id === 'free-ray' || a.id === 'throw-ticket') && !a.blocked && !controls.idle(a));
     const greeting = list.find(a => a.id === 'speak-name' && !a.blocked && !controls.idle(a));
     const card = list.find(a => a.id === 'give-card' && !a.blocked && !controls.idle(a));
     const remedy = list.find(a => {

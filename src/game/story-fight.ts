@@ -45,6 +45,7 @@ export function storyVictory(w: World, fight: Timeline, chapter: string | null, 
     return part.name ?? part.build?.name ?? [];
   });
   const hours = e.timeCards.report();
-  return { falls, defeated, ...(e.trolley?.shared(e) && { trainedCrew: true as const }), ...(e.belt && { records: [...e.belt.rescued] }), ...(hours && { hours }), ...(caught && { caught }), ...(aid && { aid }), ...(loot && { loot: { ...loot, scene: plan.scene } }),
+  const fetcher = e.tickets && e.creatures.find(c => e.tickets!.carried(c.id))?.name;
+  return { falls, defeated, ...(fetcher && { fetcher }), ...(e.trolley?.shared(e) && { trainedCrew: true as const }), ...(e.belt && { records: [...e.belt.rescued] }), ...(hours && { hours }), ...(caught && { caught }), ...(aid && { aid }), ...(loot && { loot: { ...loot, scene: plan.scene } }),
     fallen, living: dead.filter(c => c.traits.includes('humanoid') && !isUndead(c)).length };
 }

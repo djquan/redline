@@ -130,10 +130,11 @@ export async function lightSignals(page: Page) {
     if (await page.locator('.modal:visible, .dialogue:visible').count()) return;
     const turn = await page.evaluate(() => {
       const b = window.redline.battle!, e = b.e, c = e.active!;
-      const unlit = e.signals.filter(s => !s.lit);
+      const ready = !e.tickets || e.tickets.ready(e);
+      const unlit = e.signals.filter(s => !s.lit && ready);
       const gap = (p: {x:number; y:number}) => Math.min(...unlit.map(s => Math.hypot(p.x - s.at.x, p.y - s.at.y)));
       const steps = [...e.walks(c, e.speed(c)).values()].map(w => w.path.at(-1)!).sort((a,b) => gap(a) - gap(b));
-      return { can: !!e.nearbySignal(c.pos), step: unlit.length ? steps[0] : null, moves: b.line.answers.length, left: c.turn.actions };
+      return { can: ready && !!e.nearbySignal(c.pos), step: unlit.length ? steps[0] : null, moves: b.line.answers.length, left: c.turn.actions };
     });
     if (turn.can && turn.left) {
       await page.getByRole('tab', { name: 'Gear' }).click();

@@ -1,7 +1,9 @@
 import { alive, isHero } from '../rules/creature';
 import type { Encounter } from '../rules/encounter';
 
-export function won({ goal, trolley, belt, relay, creatures, retired, signaled, reunited, pulls }: Encounter) {
+export function won({ goal, tickets, trolley, belt, relay, creatures, retired, signaled, reunited, pulls }: Encounter) {
+  if (tickets) return (signaled ? 'Two green lights. The tram rolls to a stop.' : 'The depot is clear. You stop the tram.') +
+    (tickets.punches ? ' A hound waits by the steps.' : '');
   if (trolley) return trolley.arrived ? 'Three catches. Kavi throws the brake on the far roof.' : 'The track is clear. You push the trolley to the far roof.';
   if (belt) return 'Ada’s breakfast comes back down the chute.' + (belt.rescued.length ? ' Extra records saved · ' + belt.rescued.length : '');
   if (relay) return relay.connected ? 'The plug clicks home. The line is live.' : 'With the way clear, you carry the cable across and plug it in.';
@@ -26,6 +28,7 @@ function defeat({ creatures, goal, signals, pulls, round }: Encounter) {
   if (goal.kind === 'trolley') return 'Use Find to reach the trolley. Push from beside it for two actions. Kavi can reset the brake once a round.';
   if (goal.kind === 'relay') return 'The line went dead. Use Take cable near the gold plug or its carrier, then Plug in beside the blue socket. Both actions are under Gear.';
   if (goal.kind === 'winch') return `${pulls ? 'One pull short.' : 'The gate stayed shut.'} Keep a conscious hero on a blue square at the end of any two rounds. You can take turns.`;
+  if (goal.kind === 'signal' && goal.fetch) return 'Choose Throw ticket under Skills. A hound within 25 feet can let go of a hero and light a lamp for you. One ticket per round.';
   if (goal.kind === 'signal' && goal.belt) return 'Light both lamps and survive two turns of the belt. The first lamp starts it. The blue records are optional.';
   if (goal.kind === 'signal' && goal.shoal && signals.every(s => s.lit)) return 'The lamps were green. Fin can lead one ray out each round. Get beside the others and use Free ray under Skills.';
   if (goal.kind === 'signal' && signals.length) return `${signals.some(s => s.lit) ? 'One signal was still dark.' : 'Neither signal was lit.'} Stand beside a gold lamp and pick Light signal under Gear.`;

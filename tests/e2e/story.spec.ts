@@ -318,10 +318,14 @@ test('race the ticket hounds past the service pits to stop the school tram', asy
     w.tale.level = 7;
     w.flag('city-roof');
   }), 17, { reduceMotion: true, challenge: 'easy' });
-  await tell(page, [/Get to the lights/], async () => !!(await page.locator('.end:visible').count()));
+  await tell(page, [/Race them to the lamps/], async () => !!(await page.locator('.end:visible').count()));
   expect(await page.evaluate(() => window.redline.stage.world.getObjectsByProperty('name', 'ticket-hound').length)).toBeGreaterThanOrEqual(3);
   await lightSignals(page);
   await expect(page.locator('.dialogue')).toContainText('brake up on the roof');
+  expect(await page.evaluate(() => {
+    const { world } = window.redline.stage;
+    return ['tram-left', 'tram-right'].map(id => world.getObjectByName(id)?.position.x);
+  })).toEqual([-1.94, 1.94]);
   await tell(page, [], async () => !!(await page.locator('.dialogue:has-text("You made me miss my stop")').count()));
   await expect(page.locator('.dialogue h2')).toHaveText('Driver Bell');
 });
@@ -460,4 +464,67 @@ test('Please Hold · defeat the Receiver, lift the blind and see Em walk out', a
   expect(await battle()).toMatchObject({ em: true, shutter: false });
   expect(await page.evaluate(() => window.redline.stage.units.get('extra-em')?.actor.root.position.z)).toBeCloseTo(13);
   expect((await saved(page)).tale.flags).toEqual(expect.arrayContaining(['say-truth', 'cut-tape']));
+});
+
+test('two ticket deliveries open the cab, leave a keepsake and bring a real hound back to the steps', async ({ page }) => {
+  test.setTimeout(120_000);
+  await openStory(page, 'depot', tale(['maren', 'pip', 'grukka'], w => {
+    w.end('open'); w.tale.level = 7; w.flag('city-roof');
+  }), 17, { reduceMotion: false, challenge: 'easy', pace: 4 });
+  await page.locator('.dialogue').first().waitFor();
+  const rollers = () => page.evaluate(() => {
+    const { world } = window.redline.stage;
+    return [world.getObjectByName('tram-roller')!.rotation.z, world.getObjectByName('tram-wheel')!.rotation.z];
+  });
+  const before = await rollers();
+  await expect.poll(rollers).not.toEqual(before);
+  const after = await rollers();
+  expect(after[0]!).toBeGreaterThan(before[0]!);
+  expect(after[1]!).toBeLessThan(before[1]!);
+  await tell(page, [/Race them to the lamps/], async () => !!(await page.locator('.end:visible').count()));
+  const lesson = page.getByRole('button', { name: 'Got it' });
+  if (await lesson.isVisible()) await lesson.click();
+  const shown = page.locator('.end:visible, .dialogue:visible, .modal:visible').first();
+  for (let i = 0; i < 18; i++) {
+    await shown.waitFor({ timeout: 30_000 });
+    if (await page.locator('.dialogue:visible, .modal:visible').count()) break;
+    const turn = await page.evaluate(() => {
+      const battle = window.redline.battle!, e = battle.e, hero = e.active!;
+      const ticket = e.tickets!.action(e, hero).aim;
+      const hounds = e.enemies(hero);
+      const courier = ticket.kind === 'creature' && hounds.find(dog => !ticket.why(dog));
+      const step = [...e.walks(hero, e.speed(hero)).values()].filter(w => w.cost)
+        .sort((a, b) => Math.min(...hounds.map(x => e.gap(hero, x, a.path.at(-1)))) - Math.min(...hounds.map(x => e.gap(hero, x, b.path.at(-1)))))[0];
+      return { move: hero.turn.actions > 1 && step?.path.at(-1), target: courier && courier.name,
+        ready: e.tickets!.ready(e) && hero.turn.actions > 0, n: battle.line.answers.length };
+    });
+    if (turn.ready && turn.target) {
+      await page.getByRole('tab', { name: 'Skills' }).click();
+      await page.locator('[data-action=throw-ticket]').click();
+      await page.locator('.line button', { hasText: turn.target }).click();
+    } else if (turn.ready && turn.move) {
+      await page.getByRole('tab', { name: 'Move' }).click();
+      await page.locator('[data-action=stride]').click();
+      await clickSquare(page, turn.move);
+    } else await page.keyboard.press('e');
+    await expect.poll(() => page.evaluate(() => window.redline.battle?.line.answers.length ?? 500)).toBeGreaterThan(turn.n);
+  }
+  await expect(page.locator('.dialogue')).toContainText('cold metal nose');
+  const checkPlatform = () => page.evaluate(() => {
+    const { stage } = window.redline;
+    return [stage.world.getObjectByName('tram-right')!.position.x,
+      !!stage.units.get('extra-messenger')?.actor.root.getObjectByName('ticket-hound')];
+  });
+  expect(await checkPlatform()).toEqual([1.94, true]);
+  const stopped = await rollers();
+  await page.locator('.dialogue .next').click();
+  await expect(page.locator('.dialogue')).toContainText('need a hole');
+  expect(await rollers()).toEqual(stopped);
+  await page.locator('.open-pack').click();
+  await page.locator('.pack-views').getByText('Story').click();
+  await expect(page.locator('[data-icon=paper-dot]')).toContainText('machine oil');
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).click();
+  await expect(page.locator('.dialogue')).toContainText('need a hole');
+  expect(await checkPlatform()).toEqual([1.94, true]);
 });

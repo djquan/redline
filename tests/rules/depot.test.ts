@@ -1,3 +1,4 @@
+import { fit } from '../../src/rules/monster';
 import { expect, test } from 'vitest';
 import { RUN_FOES } from '../../src/rules/data/monsters';
 import { SCENES, buildGrid } from '../../src/world/scenes';
@@ -37,6 +38,7 @@ test('the signal route puts both lamps outside the service pits', async () => {
   const run = trip.fights.find(f => f.chapter === 'depot');
   expect(run?.level).toBe(7);
   expect(run?.goal?.kind).toBe('signal');
+  expect(fit(run!.foes, 1, 7).map(role => role.name)).toEqual(['Clancy', 'Chad']);
   const g = buildGrid(SCENES.depot!);
   if (run?.goal?.kind !== 'signal') throw new Error('missing signals');
   for (const at of run.goal.sites!) {

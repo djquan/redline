@@ -13,9 +13,24 @@ export function schoolCar(car = 0, returning = false) {
     box(g, 11.9, 0.13, 0.23, 0, 0.02, z, iron);
     for (const x of [-3.58, 3.58]) {
       for (const dx of [-1, 1]) {
-        if (!car) cyl(g, 0.48, 0.48, 0.65, x + dx, 0.08, z, red, 12).rotation.x = Math.PI / 2;
-        cyl(g, 0.73, 0.73, 0.51, x + dx * 0.53, 0.92, z, iron, 12).rotation.x = Math.PI / 2;
-        cyl(g, 0.38, 0.38, 0.61, x + dx * 0.53, 0.87, z, alloy, 12).rotation.x = Math.PI / 2;
+        if (!car && z > 0) {
+          const roller = new THREE.Group(), wheel = new THREE.Group();
+          roller.name = 'tram-roller';
+          wheel.name = 'tram-wheel';
+          roller.position.set(x + dx, 0.48, z);
+          wheel.position.set(x + dx * 0.53, 1.59, z);
+          g.add(roller, wheel);
+          cyl(roller, 0.48, 0.48, 1.38, 0, -0.69, 0, red, 12).rotation.x = Math.PI / 2;
+          cyl(roller, 0.14, 0.14, 0.14, 0, -0.07, 0.7, iron, 10).rotation.x = Math.PI / 2;
+          box(roller, 0.21, 0.12, 0.03, 0.29, -0.06, 0.7, paper);
+          cyl(wheel, 0.73, 0.73, 0.83, 0, -0.415, 0, iron, 14).rotation.x = Math.PI / 2;
+          cyl(wheel, 0.38, 0.38, 0.94, 0, -0.47, 0, alloy, 12).rotation.x = Math.PI / 2;
+          box(wheel, 1.27, 0.1, 0.08, 0, -0.05, 0.45, gold);
+          for (const part of [roller, wheel]) batchSolids(part, [red, paper, iron, alloy, gold]);
+        } else {
+          cyl(g, 0.73, 0.73, 0.51, x + dx * 0.53, 0.92, z, iron, 12).rotation.x = Math.PI / 2;
+          cyl(g, 0.38, 0.38, 0.61, x + dx * 0.53, 0.87, z, alloy, 12).rotation.x = Math.PI / 2;
+        }
       }
       if (!car) box(g, 2.84, 0.28, 0.36, x, 0.14, z * 1.33, gold);
     }
@@ -36,8 +51,21 @@ export function schoolCar(car = 0, returning = false) {
     box(g, 1.69, 0.09, 0.08, x, 4.75, 2.28, enamel);
   }
   for (const x of [-2.25, -0.22]) {
-    box(g, 1.9, 1.8, 0.1, x, 2.03, 2.2, paper);
-    box(g, 1.47, 1.34, 0.1, x, 2.22, 2.26, enamel);
+    if (car) {
+      box(g, 1.9, 1.8, 0.1, x, 2.03, 2.2, paper);
+      box(g, 1.47, 1.34, 0.1, x, 2.22, 2.26, enamel);
+    } else {
+      box(g, 2.04, 2.95, 0.08, x, 1.94, 2.4, glass);
+      box(g, 1.82, 0.08, 0.09, x, 2.14, 2.47, gold);
+      const slide = new THREE.Group();
+      slide.name = x < -1 ? 'tram-left' : 'tram-right';
+      g.add(slide);
+      box(slide, 1.97, 2.95, 0.11, x, 1.94, 2.52, paper);
+      box(slide, 1.66, 1.18, 0.09, x, 2.11, 2.59, enamel);
+      box(slide, 1.58, 1.1, 0.09, x, 3.53, 2.59, glass);
+      box(slide, 0.09, 1.54, 0.12, x + (x < -1 ? 0.79 : -0.79), 2.49, 2.69, gold);
+      batchSolids(slide, [paper, enamel, glass, gold]);
+    }
   }
   box(g, 3.9, 0.14, 0.63, -1.235, 1.79, 2.36, gold);
   box(g, 3.9, 0.14, 0.63, -1.235, 1.32, 2.65, iron);
@@ -68,6 +96,36 @@ export function schoolCar(car = 0, returning = false) {
     reverse.visible = false;
   }
   return batchSolids(g, [enamel, glass, red, paper, iron, gold, rubber, alloy]);
+}
+
+/** The four red test rollers drive the wheel rims at the same surface
+ * speed. The doors can only part once the wheels have come to rest. */
+export function rollingRoad(car: THREE.Object3D) {
+  const wheels = car.getObjectsByProperty('name', 'tram-wheel');
+  const rollers = car.getObjectsByProperty('name', 'tram-roller');
+  const left = car.getObjectByName('tram-left')!, right = car.getObjectByName('tram-right')!;
+  let speed = 1;
+  return {
+    brake(progress: number) {
+      speed = Math.max(0, 1 - progress * 2);
+      left.position.x = -1.94 * Math.max(0, (progress - 0.5) * 2);
+      right.position.x = -left.position.x;
+    },
+    tick(dt: number) {
+      if (!speed) return;
+      for (const wheel of wheels) wheel.rotation.z -= dt * speed * 5.4 / 0.73;
+      for (const roller of rollers) roller.rotation.z += dt * speed * 5.4 / 0.48;
+    },
+  };
+}
+
+export function transferSlip() {
+  const g = new THREE.Group(), yellow = glow('#ffcd38', 0.83), ink = mat('#8b342a');
+  g.name = 'fetch-ticket';
+  box(g, 1.06, 0.045, 0.56, 0, 0, 0, yellow);
+  for (const x of [-0.31, 0.31]) box(g, 0.05, 0.07, 0.55, x, -0.01, 0, ink);
+  for (const z of [-0.1, 0.07]) box(g, 0.37, 0.07, 0.08, 0, -0.01, z, ink);
+  return batchSolids(g, [ink]);
 }
 
 export function tools() {
@@ -123,6 +181,11 @@ export function punchDog(tint: string): Beast {
     part.name = 'punch-joint';
     batchSolids(part, [shell, brass, iron, white]);
   }
+  const slip = transferSlip();
+  slip.position.set(0, -0.32, 1.34);
+  slip.rotation.y = 0.3;
+  slip.visible = false;
+  jaw.add(slip);
   return { root, reach: 1.59, tick(time, mood, since) {
     const down = mood === 'dead' || mood === 'prone', phase = time * 13;
     const stride = mood === 'walk' ? 1 : 0;

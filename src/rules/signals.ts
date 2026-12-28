@@ -50,6 +50,7 @@ export interface SignalRoute {
  * reaching across a friendly body. A long run stops at the last legal landing. */
 export function signalRoute(e: Encounter, c: Creature, target?: Pt): SignalRoute | undefined {
   if (!isHero(c) || !canAct(c) || c.turn.actions < 1 || !e.signals.length || e.signaled) return;
+  if (e.tickets && !e.tickets.ready(e)) return;
   const wants = (s: Signal) => !s.lit && (!target || same(s.at, target));
   if (!e.signals.some(wants)) return;
   const near = e.nearbySignal(c.pos);

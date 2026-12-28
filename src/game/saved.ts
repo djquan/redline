@@ -57,6 +57,7 @@ export function validEntry(e: Entry) {
     case 'fight': return count(e.falls) && strings(e.fallen) && count(e.living)
       && (e.caught === undefined || (!e.yielded && e.caught === true))
       && (e.aid === undefined || (!e.yielded && validAid(e.aid)))
+      && (e.fetcher === undefined || (!e.yielded && validName(e.fetcher)))
       && (e.trainedCrew === undefined || (!e.yielded && e.trainedCrew === true))
       && (e.records === undefined || (!e.yielded && validSleeves(e.records)))
       && (e.hours === undefined || (!e.yielded && validTimeSheet(e.hours)))
@@ -103,6 +104,7 @@ function validGoal({ goal, scene, party, foes }: SavedFight['plan'], inside: (p:
     case 'winch': return goal.sites === undefined || (Array.isArray(goal.sites) && goal.sites.length > 0 && goal.sites.every(inside));
     case 'relay': return goal.sites === undefined || pair(goal.sites);
     case 'signal': return (goal.sites === undefined || pair(goal.sites)) &&
+      (goal.fetch === undefined || (goal.fetch === true && !goal.belt && !goal.shoal && scene === 'depot' && foes.every(p => p.id === 'ticket-hound'))) &&
       (goal.shoal === undefined || (goal.shoal === true && goal.belt === undefined)) &&
       (goal.belt === undefined || (!!goal.belt && pair(goal.belt.waltz) && pair(goal.belt.whistle)));
     case 'trolley': {

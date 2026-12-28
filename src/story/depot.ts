@@ -1,3 +1,4 @@
+import { MONSTER_LOOKS } from '../rules/data/monster-looks';
 import type { Cast } from '../rules/monster';
 import type { Chapter, Director, Speaker } from './director';
 import { CITY_ACT, SYLVIE, here } from './number-six';
@@ -18,7 +19,7 @@ export async function deliver(d: Director, w: World, m: Mate, deed: string, resp
 
 async function hounds(d: Director, w: World) {
   const cast: Cast[] = [
-    { id: 'ticket-hound', name: 'Clancy', hp: 32 }, { id: 'ticket-hound', name: 'Chad' },
+    { id: 'ticket-hound', name: 'Clancy', hp: 32 }, { id: 'ticket-hound', name: 'Chad', essential: true },
     { id: 'ticket-hound', name: 'Seventeen' }, { id: 'ticket-hound', round: 2 },
   ];
   await d.meet(cast);
@@ -29,7 +30,7 @@ async function hounds(d: Director, w: World) {
     ...only(w.has('blue-whistle'), { id: 'call-clancy', text: 'Whistle twice, then hold the last note. “Come home, Clancy.”', why: 'The blue record from the Works' }),
     { id: 'dog-test', text: 'Show me what’s in your pockets. I’ll draw them off.', why: 'Work out what the hounds want' },
     ...only(w.has('suds-scrapped'), { id: 'motor', text: 'Look for the same weak spot as the washers. Bridge the contacts.', why: 'You know how to stop a runaway machine' }),
-    { id: 'dog-race', text: 'Get to the lights before they get to us.', why: 'Fight until you light both signals or defeat the hounds' },
+    { id: 'dog-race', text: 'Race them to the lamps. Have you got any tickets left?', why: 'Fight · Turn both signals green or defeat the hounds' },
   ]);
   let fight = choice.id === 'dog-race';
   if (choice.id === 'dog-test') {
@@ -52,10 +53,14 @@ async function hounds(d: Director, w: World) {
       if (!fight) await d.say(null, 'The ticket comes back full of holes. Clancy supervises each throw. You get to the second signal just as the last corner goes.');
     }
   }
+  let fetcher: string | undefined;
   if (fight) {
-    await d.say(SYLVIE, 'I’ll get under the tram. Stand beside each lamp and light it. Mind the pits!');
+    await d.say(SYLVIE, 'Take my ticket roll. Give it a tug. There! You get another one every time the bell goes.');
+    await d.say(SYLVIE, 'Feed a ticket to each gold lamp. Or throw it to a hound. They know where it goes. I’ll get under the tram.');
     await d.crowd([]);
-    w.afterFight(await d.fight(cast, { kind: 'signal', sites: [{ x: 7, y: 3 }, { x: 15, y: 10 }] }));
+    const ride = await d.fight(cast, { kind: 'signal', fetch: true, sites: [{ x: 7, y: 3 }, { x: 15, y: 10 }] });
+    w.afterFight(ride);
+    fetcher = ride.fetcher;
     w.flag('hound-race');
   } else {
     if (choice.id === 'call-clancy') {
@@ -69,7 +74,18 @@ async function hounds(d: Director, w: World) {
     if (choice.id === 'motor') await d.say(null, 'There’s a flash of light. The dog folds its feet under itself. Both signals go green.');
     await d.meet([]);
   }
+  await d.look({ x: 9.5, y: 3.5 }, 0.87);
+  await d.showObject('tram-stopped', true);
   w.flag('tram-stopped');
+  if (fetcher) {
+    w.flag('hound-friend');
+    w.flag('yellow-dot');
+    await d.crowd([here(SYLVIE, 'sylvie', 10, 4, 9, 4), here({ name: fetcher, look: MONSTER_LOOKS['punch-dog']! }, 'messenger', 9, 4, 10, 4)]);
+    await d.look({ x: 10, y: 4.3 }, 0.89);
+    await d.say(null, fetcher + ' comes back with the little circle of paper. A cold metal nose presses it into your palm.');
+    await d.say(SYLVIE, 'Keep that. Next time you need a hole, you know who to ask.');
+    w.did(fetcher + ' brought you the bit from the middle of the ticket. You’ve got a friend at the depot.');
+  }
 }
 
 async function walkway(d: Director, w: World) {

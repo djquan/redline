@@ -319,18 +319,26 @@ export function actionsFor(e: Encounter, c: Creature): Action[] {
       run: x => e.freeRay(one(x), c),
     });
   } else if (isHero(c) && e.signals.length && !e.signaled) {
+    if (e.tickets) add(e.tickets.action(e, c));
     const lamp = e.nearbySignal(c.pos);
     add({
       id: 'light-signal', name: 'Light signal', group: 'item', cost: 1, aim: { kind: 'none' },
-      desc: e.belt ? 'Light both lamps and survive two turns of the belt. The first lamp starts it.'
+      desc: e.tickets ? 'Feed your ticket to a gold lamp. You get one per round. Light both to stop the tram.'
+        : e.belt ? 'Light both lamps and survive two turns of the belt. The first lamp starts it.'
         : e.shoal ? 'Turn both signals green. Fin guides one ray out each round. Free others beside you under Skills.'
         : 'Turn a gold signal green. It lights 20 feet around it. Light both to win, even with enemies standing.',
-      blocked: !lamp && 'Stand on or beside a gold signal',
+      blocked: e.tickets && !e.tickets.ready(e) ? 'Fresh ticket next round' : !lamp && 'Stand on or beside a gold signal',
       run: function* () {
         if (!lamp) return;
+        e.tickets?.feed(e);
         lamp.lit = true;
         if (e.signaled && !e.shoal && (!e.belt || e.belt.ready)) e.winner = 'party';
         yield { event: { t: 'pose', id: c.id, pose: 'interact' } };
+        if (e.tickets) {
+          yield e.float(c, e.signaled ? 'Tram stopped' : 'Ticket accepted', 'good');
+          yield e.log(e.signaled ? 'Both signals turn green. The rollers stop.' : 'One signal is green. Fresh ticket next round.', 'good');
+          return;
+        }
         if (e.belt && !e.winner) {
           yield e.float(c, e.signaled ? 'Both lit' : 'Belt moving', 'good');
           yield e.log(e.signaled ? 'Both lamps are green. Hold out until the belt stops.' : 'The belt starts up. Light the other signal to open the chute.', 'good');

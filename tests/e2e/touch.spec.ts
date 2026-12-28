@@ -17064,3 +17064,96 @@ test('the qualified brake crew takes the fourth handle above Plover Street', asy
   await page.locator('.dialogue .next').tap();
   await expect(page.locator('.dialogue')).toContainText('second green stripe');
 });
+
+test('throw a ticket on a folded phone and resume with the same lamp and the dog off duty', async ({ page }) => {
+  test.setTimeout(100_000);
+  await page.setViewportSize({ width: 412, height: 570 });
+  await open(page, 2, { reduceMotion: true });
+  const t = new Timeline({
+    scene: 'depot', time: 'night', seed: 2,
+    goal: { kind: 'signal', sites: [{ x: 7, y: 3 }, { x: 15, y: 10 }], fetch: true },
+    party: [{ build: { ...PREMADES.find(x => x.id === 'maren')!, level: 7 }, at: { x: 7, y: 5 } }],
+    foes: [
+      { id: 'ticket-hound', name: 'Clancy', at: { x: 10, y: 5 } },
+      { id: 'ticket-hound', name: 'Chad', at: { x: 14, y: 8 } },
+      { id: 'ticket-hound', name: 'Seventeen', at: { x: 16, y: 8 } },
+    ],
+  });
+  await page.evaluate(f => {
+    const k = 'redline.save.v1', s = JSON.parse(localStorage.getItem(k)!);
+    localStorage.setItem(k, JSON.stringify({ ...s, fights: { sandbox: f } }));
+  }, t.save());
+  const resume = async () => {
+    await page.reload();
+    await page.getByRole('button', { name: /Back to the fight/ }).tap();
+    await expect(page.locator('.end:visible')).toBeVisible();
+  };
+  await resume();
+  await expect(page.locator('.lesson')).toContainText('Play fetch');
+  await page.getByRole('button', { name: 'Got it' }).tap();
+  await page.getByRole('tab', { name: 'Skills' }).tap();
+  const toss = page.locator('[data-action=throw-ticket]');
+  await expect(toss).toHaveClass(/suggested/);
+  await toss.tap();
+  await page.locator('.line button', { hasText: 'Clancy' }).tap();
+  const tip = page.locator('.tip');
+  await expect(tip).toContainText('lamp by the tram');
+  expect(await lost(page, '.tip')).toEqual([]);
+  await settled(page);
+  expect(await page.evaluate(() => {
+    const { stage } = window.redline;
+    const { x, y } = stage.project(stage.middle('foe-0'));
+    return document.elementFromPoint(x, y)?.tagName;
+  })).toBe('CANVAS');
+  await tip.locator('.go').tap();
+  const status = () => page.evaluate(() => {
+    const { battle, stage } = window.redline, e = battle!.e;
+    return [e.signals[0]?.lit, e.tickets!.punches, e.tickets!.ready(e), stage.units.has('foe-0')];
+  });
+  await expect.poll(status).toEqual([true, 1, false, false]);
+  await expect(page.locator('.find-signal')).toContainText('Next round');
+  await expect(page.locator('.end:visible')).toBeVisible();
+  await page.setViewportSize({ width: 751, height: 390 });
+  await resume();
+  await expect(page.locator('.find-signal')).toContainText('Next round');
+  expect(await status()).toEqual([true, 1, false, false]);
+  await page.getByRole('tab', { name: 'Skills' }).tap();
+  await expect(toss).toHaveAttribute('aria-disabled', 'true');
+  await page.locator('.end:visible').tap();
+  await expect(page.locator('.find-signal')).not.toContainText('Next round', { timeout: 25_000 });
+  await expect(page.locator('.end:visible')).toBeVisible({ timeout: 25_000 });
+  await page.getByRole('tab', { name: 'Skills' }).tap();
+  await expect(toss).not.toHaveAttribute('aria-disabled', 'true');
+});
+
+test('the depot dog reaches Salt even when the solo patrol has no hound of its own', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 412, height: 570 });
+  await openStory(page, 'mile-zero', tale([], w => {
+    w.end('open'); w.tale.level = 9;
+    for (const flag of ['hound-friend', 'yellow-dot', 'pupil-student']) w.flag(flag);
+  }), 57, { reduceMotion: true });
+  await reach(page, '[data-choice=acknowledge]');
+  await reach(page, '.dialogue:has-text("Show me your feet") .next');
+  await reach(page, '[data-choice=why-track]');
+  await reach(page, '[data-choice=punch-order]:has-text("yellow dot")');
+  await expect(page.locator('.dialogue')).toContainText('sneezes');
+  const pair = () => page.evaluate(() => {
+    const { stage } = window.redline;
+    return ['foe-0', 'extra-messenger'].map(id => {
+      const actor = stage.units.get(id)!.actor;
+      return [actor.root.position.x, actor.root.position.z, !!actor.root.getObjectByName('ticket-hound')];
+    });
+  });
+  expect(await pair()).toEqual([[13, 15, false], [15, 15, true]]);
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.dialogue')).toContainText('sneezes');
+  expect(await pair()).toEqual([[13, 15, false], [15, 15, true]]);
+  await page.locator('.dialogue .next').tap();
+  await expect(page.locator('.dialogue')).toContainText('separate pockets');
+  await reach(page, '.dialogue:has-text("two girls") .next');
+  await page.locator('.open-pack').tap();
+  await page.locator('.pack-views').getByText('Story').tap();
+  await expect(page.locator('[data-icon=paper-dot]')).toContainText('Two paper dots');
+});

@@ -1,3 +1,4 @@
+import { MONSTER_LOOKS } from '../rules/data/monster-looks';
 import type { Cast } from '../rules/monster';
 import type { Chapter, Director, Speaker } from './director';
 import { student } from './driving';
@@ -127,7 +128,7 @@ async function clearers(d: Director, w: World) {
   await d.say(SALT, 'The track clearers. They’re meant to pull people out of the path of a train. Mind the gaps.');
   const response = await d.choose(null, 'Salt needs both hands to sign. The hook swings towards him.', [
     ...only(w.has('saw-flagman') && w.has('rescued-plates'), { id: 'decoy-plate', text: 'Hold up Linn’s picture of the old man on the track.', why: 'Draw the hook with his other image' }),
-    ...only(w.has('hound-friend'), { id: 'punch-order', text: 'Give a ticket hound the order. Let it punch the holes.', why: 'A friend from the depot' }),
+    ...only(w.has('hound-friend'), { id: 'punch-order', text: 'Give a ticket hound the order. Let it punch the holes.', why: w.has('yellow-dot') ? 'Show the yellow dot from the depot' : 'A friend from the depot' }),
     { id: 'trick-hook', text: 'Snag the hook with a loop of signal wire.', check: { skill: 'thievery', dc: 24 }, why: 'Fight on a miss' },
     { id: 'stand-guard', text: 'Get between Salt and the hook.', why: 'Fight · Protect him for four rounds or defeat the clearers' },
   ]);
@@ -141,7 +142,13 @@ async function clearers(d: Director, w: World) {
       await d.say(null, 'The hook catches his raised hand and pulls him right out of the picture. Through the clear glass you see the same man, still writing.');
       w.flag('clear-glass');
     } else if (response.id === 'punch-order') {
-      await d.say(null, 'A steel dog comes skidding round the corner. One neat hole through the little arrow marked GO. The kite settles on its head.');
+      await d.crowd([here({ name: 'The depot hound', look: MONSTER_LOOKS['punch-dog']! }, 'messenger', 11, 9, 6, 7)]);
+      await d.look({ x: 8.3, y: 7.7 }, 0.87);
+      await d.walk('extra-messenger', [{ x: 9, y: 9 }, { x: 7, y: 7 }]);
+      if (w.has('yellow-dot')) {
+        await d.say(null, 'You hold out the little yellow dot. The hound sniffs it, sneezes and punches a hole straight through the word GO.');
+        await d.say(SALT, 'Now you’ve got two of them. Put them in separate pockets or you’ll have a litter.');
+      } else await d.say(null, 'A steel dog comes skidding round the corner. One neat hole through the little arrow marked GO. The kite settles on its head.');
       w.flag('dog-post');
     } else await d.say(null, 'The wire runs out with a hum. Up and up the kite goes until even the brass on its wings is lost in the dark.');
     await d.meet([]);

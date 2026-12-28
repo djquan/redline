@@ -65,6 +65,9 @@ export function storyItems(tale: Tale) {
     text: has('clancy-home') ? 'Clancy knew the call. Two square paw prints on the sleeve.' : 'Two short whistles and a long one. You can hear metal paws on the stairs.' });
   if (has('blue-waltz') && !has('waltz-home')) items.push({ icon: 'blue-record', name: 'Blue record · First Dance',
     text: 'Vera and Imogen’s wedding waltz. You promised to keep it safe. The needle skips near the end.' });
+  if (has('yellow-dot')) items.push({ icon: 'paper-dot', name: has('dog-post') ? 'Two paper dots' : 'Yellow paper dot',
+    text: has('dog-post') ? 'One from the ticket, one from the order at Mile Zero. You keep them in separate pockets, just in case.'
+      : 'The bit a ticket hound punched out of your fare. A smear of machine oil on the back. Show it to a hound if you need a favor.' });
   if (has('ada-ticket')) items.push({ icon: 'note', name: 'Ada’s lunch tin', text: ticketText(tale) });
   if (has('half-key')) items.push({ icon: 'front-key', name: 'Key from below', text: 'Pip found this in the earth at the Siding. The teeth match the holes in Ada’s tickets.' });
   if (has('sow-siding') || has('sow-train')) items.push({

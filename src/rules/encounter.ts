@@ -1,3 +1,4 @@
+import { TicketRoll } from './ticket-roll';
 import { Trolley } from './trolley';
 import { MemoryBelt, type Belts } from './memory-belt';
 import {
@@ -23,6 +24,7 @@ export type Maneuver = 'shove' | 'trip' | 'grapple';
 export type SignatureMove = 'gate' | 'cups' | 'cornered' | 'encore' | 'foretold';
 export type GameEvent =
   | { t: 'log'; text: string; detail?: string; tone: Tone }
+  | { t: 'ticket'; id: string; dog: string }
   | { t: 'trolley'; id: string }
   | { t: 'belt' }
   | { t: 'winch'; id: string }
@@ -75,7 +77,7 @@ export interface StrikeResult { degree: Degree; parts: DamagePart[]; dealt: numb
 export interface Lighting { dim: boolean; lamps: Pt[] }
 
 /** How the party wins. Dropping everyone always works. */
-export type Goal = { kind: 'trolley'; start: Pt } | { kind: 'relay'; sites?: CableSites } | { kind: 'winch'; sites?: readonly Pt[] } | { kind: 'signal'; sites?: readonly [Pt, Pt]; shoal?: true; belt?: Belts } | { kind: 'slay' } | { kind: 'leader'; id: string } | { kind: 'hold'; rounds: number; /** Somebody who has to live through it too. */ guard?: string };
+export type Goal = { kind: 'trolley'; start: Pt } | { kind: 'relay'; sites?: CableSites } | { kind: 'winch'; sites?: readonly Pt[] } | { kind: 'signal'; sites?: readonly [Pt, Pt]; shoal?: true; belt?: Belts; fetch?: true } | { kind: 'slay' } | { kind: 'leader'; id: string } | { kind: 'hold'; rounds: number; /** Somebody who has to live through it too. */ guard?: string };
 interface Terms { goal?: Goal; late?: { c: Creature; round: number }[] }
 
 /** Something spilled. Water carries lightning, and oil burns. */
@@ -124,6 +126,7 @@ export class Encounter {
   }
   readonly signals: Signal[];
   readonly belt?: MemoryBelt;
+  readonly tickets?: TicketRoll;
   readonly trolley?: Trolley;
   get shoal() { return this.goal.kind === 'signal' && this.goal.shoal === true; }
   get shoalLeft() {
@@ -149,6 +152,7 @@ export class Encounter {
 
   constructor(readonly grid: Grid, readonly creatures: Creature[], readonly rng: Rng, readonly lighting: Lighting = { dim: false, lamps: [] }, terms: Terms = {}) {
     this.goal = terms.goal ?? { kind: 'slay' }; this.late = terms.late ?? [];
+    if (this.goal.kind === 'signal' && this.goal.fetch) this.tickets = new TicketRoll();
     if (this.goal.kind === 'trolley') this.trolley = new Trolley(grid, this.goal.start);
     this.winch = this.goal.kind !== 'winch' ? [] : this.goal.sites ?? winchSites(grid, [...creatures, ...this.late.map(l => l.c)]);
     if (this.goal.kind === 'signal' && this.goal.belt) this.belt = new MemoryBelt(this.goal.belt);
@@ -898,7 +902,7 @@ export class Encounter {
 
   // ---- movement ----
 
-  *walk(c: Creature, path: Pt[], o: { step?: boolean; forced?: boolean } = {}): Flow {
+  *walk(c: Creature, path: Pt[], o: { step?: boolean; forced?: boolean; fetch?: boolean } = {}): Flow {
     if (path.length < 2) return;
     this.releaseBy(c);
     this.drop(c, 'cover');
@@ -913,7 +917,7 @@ export class Encounter {
       const from = c.pos, to = path[i]!;
       c.pos = to;
       if (from.x !== to.x && from.y !== to.y) c.turn.diagonal++;
-      yield { event: { t: 'step', id: c.id, to, kind: o.forced ? 'forced' : o.step ? 'step' : 'walk' } };
+      yield { event: { t: 'step', id: c.id, to, kind: o.forced && !o.fetch ? 'forced' : o.step ? 'step' : 'walk' } };
       if (!o.forced && !o.step && c === this.active && has(c, 'running-start') && i === runUp(c) && !momentum(c)) {
         const dice = delivery(c, i);
         if (dice) {

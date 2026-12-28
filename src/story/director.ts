@@ -66,7 +66,7 @@ export type Cut = { line: number; at: Pt; wide: number; reveal?: StoryObject }
   | { shots: readonly (StreetShot | null)[] }
   | { photograph: Look[]; location?: 'birthday' }
   | { keepsakes: readonly Mate[]; pending: readonly Mate[] };
-export type StoryObject = 'roof-crossed' | `loft-${Gift}` | 'birthday-eight' | 'birthday-one' | 'birthday-pear' | `quoit-${'ada' | 'first' | 'last'}-${0 | 1 | 2 | 3}` | `service-${Service}` | 'distance-home' | 'distance-platform' | 'lock-wire' | 'lock-live' | `lock-${Line}` | 'lock-closed' | 'first-controls' | `spillway-${Line}` | 'first-open' | 'first-alarm' | 'school-minute' | 'home-board' | 'zero-clear' | 'fell-coat' | 'fell-cart' | 'fell-flock' | 'fell-seed' | 'fell-plates' | 'mill-open' | 'last-brake' | 'school-run' | 'drawer-147' | 'ink-gate' | 'press-stopped' | 'hop-fish' | 'hop-key' | 'hop-star' | 'hop-boot' | 'bell-extension' | 'inside-handle' | 'fast-mirror' | 'fox-drawer' | 'watch-pane' | BedStory | 'sleeping-archer' | 'chalk-road' | `blue-house:${Mate}:${Mate}` | `house-address:${string}` | 'house-curtains' | 'house-note' | 'house-smudge' | 'house-request' | 'house-path' | 'house-light' | CampDetail | 'check-pockets' | 'kettle-patrons' | 'feed-tern' | 'watch-tally' | 'wardens-pay' | 'borrowed-purse' | 'lift-cloth' | 'hob-card' | 'card-back'
+export type StoryObject = 'tram-stopped' | 'roof-crossed' | `loft-${Gift}` | 'birthday-eight' | 'birthday-one' | 'birthday-pear' | `quoit-${'ada' | 'first' | 'last'}-${0 | 1 | 2 | 3}` | `service-${Service}` | 'distance-home' | 'distance-platform' | 'lock-wire' | 'lock-live' | `lock-${Line}` | 'lock-closed' | 'first-controls' | `spillway-${Line}` | 'first-open' | 'first-alarm' | 'school-minute' | 'home-board' | 'zero-clear' | 'fell-coat' | 'fell-cart' | 'fell-flock' | 'fell-seed' | 'fell-plates' | 'mill-open' | 'last-brake' | 'school-run' | 'drawer-147' | 'ink-gate' | 'press-stopped' | 'hop-fish' | 'hop-key' | 'hop-star' | 'hop-boot' | 'bell-extension' | 'inside-handle' | 'fast-mirror' | 'fox-drawer' | 'watch-pane' | BedStory | 'sleeping-archer' | 'chalk-road' | `blue-house:${Mate}:${Mate}` | `house-address:${string}` | 'house-curtains' | 'house-note' | 'house-smudge' | 'house-request' | 'house-path' | 'house-light' | CampDetail | 'check-pockets' | 'kettle-patrons' | 'feed-tern' | 'watch-tally' | 'wardens-pay' | 'borrowed-purse' | 'lift-cloth' | 'hob-card' | 'card-back'
   | `stamp-press:${string}` | 'wet-trail' | 'window-one' | 'watch-train'
   | 'loose-stone' | 'watch-whistle' | 'coyle-whistle' | 'by-crate' | 'fizzwick-surrenders' | 'fallen-fizzwick'
   | 'thornwood-spoils' | 'fare-spoils' | 'volunteer-list' | 'tag-jingle' | 'give-paw' | 'milo-kit' | 'bench-paw' | 'milo-paw' | 'milo-portrait' | 'milo-signed'
@@ -92,6 +92,7 @@ export interface Fought {
   hours?: TimeSheet;
   records?: Sleeve[];
   trainedCrew?: true;
+  fetcher?: string;
 }
 
 /** Somebody who is only standing there. */
