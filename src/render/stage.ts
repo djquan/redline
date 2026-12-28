@@ -93,8 +93,9 @@ import { longbow } from './gear';
 import { Actor, wardrobeOf } from './actor';
 import { loadModel, release } from './assets';
 import { Effects, cellCenter } from './fx';
+import type { Relay } from '../rules/relay';
 import type { Signal } from '../rules/signals';
-import { capstan, lantern, winchFloor } from './signals';
+import { capstan, lantern, relayMarkers, winchFloor } from './signals';
 import { UNIT, buildGround } from './ground';
 import { buildLandmark, departureBoard, wallRun } from './landmarks';
 
@@ -243,6 +244,7 @@ export class Stage {
   private washing?: ReturnType<typeof laundry>;
   private crossing?: ReturnType<typeof nightFerry>;
   private readonly landing = landingSquare();
+  private cable?: () => void;
   private readonly signals = new THREE.Group();
   private cables?: ReturnType<typeof liveCables>;
   private readonly track = expressWarning();
@@ -610,8 +612,10 @@ export class Stage {
     post.add(departureBoard(destination, stops));
   }
 
-  showSignals(lamps: readonly Signal[], winch: readonly Pt[] = [], pulls = 0) {
+  showSignals(lamps: readonly Signal[], winch: readonly Pt[] = [], pulls = 0, relay?: Relay) {
+    this.cable = undefined;
     if (this.signals.children.length) { release(this.signals); this.signals.clear(); }
+    if (relay) this.cable = relayMarkers(this.signals, relay, id => this.units.get(id)?.actor.root.position);
     for (const lamp of lamps) this.signals.add(lantern(lamp));
     for (const at of winch) this.signals.add(winchFloor(at, pulls));
     if (winch.length === 4) this.signals.add(capstan(winch[0]!, pulls));
@@ -2110,6 +2114,7 @@ export class Stage {
     if (bounds && this.outcomes.active) this.outcomes.place(bounds, this.insets, arrows, this.leader?.plate.querySelector<HTMLElement>('.target-name'), this.bubble?.el);
     this.leash?.();
     this.positionMarkers();
+    this.cable?.();
     this.cables?.tick(t, instant);
     this.firelight?.tick(t, instant);
     this.track.material.opacity = instant ? 0.92 : 0.85 + Math.sin(t * 5) * 0.14;

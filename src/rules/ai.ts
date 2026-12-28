@@ -4,6 +4,7 @@ import { type Creature, alive, condition, has, isUndead } from './creature';
 import { SPELLS } from './data/spells';
 import type { Encounter } from './encounter';
 import { type Pt, burst, cone, distance, key } from './grid';
+import { runCable } from './relay';
 import { SIGNATURES } from './signatures';
 
 interface Option { command: Command; score: number }
@@ -40,6 +41,10 @@ function choose(e: Encounter, c: Creature): Command {
   const consider = (a: Action, score: number, target?: ActionTarget) => {
     if (score > 0 && (!target || aimed(e, c, a, target))) options.push({ command: { action: a.id, ...(target ? { target } : {}) }, score: score / Math.max(1, a.cost) });
   };
+  if (e.relay) {
+    const command = runCable(e, c, actions);
+    if (command) return command;
+  }
   if (!foes.length) return { action: 'end' };
   const find = (id: string) => actions.find((a) => a.id === id);
   if (find('light-signal')) return { action: 'light-signal' };

@@ -14,6 +14,11 @@ const inReach = (e: Encounter, c: Creature) => { const strikes = armed(e, c); re
 
 /** Most urgent first. Only one is shown at a time. */
 export const LESSONS: Record<string, Lesson> = {
+  relay: {
+    title: 'Run the cable',
+    text: () => 'Use Find to locate the gold plug. Under Gear, pick Take cable beside it, then Plug in beside the blue socket. Carrying it slows you by 10 feet. Another hero can take it from you.',
+    when: e => !!e.relay,
+  },
   winch: {
     title: 'Two pulls raise the gate',
     text: () => 'Select Winch to see the blue squares. A conscious hero on any one of them pulls the winch at the end of the round. Get two pulls or defeat every foe.',
@@ -69,4 +74,8 @@ export const LESSONS: Record<string, Lesson> = {
   hero: { title: 'You have a Hero Point', text: () => 'It rolls your next check twice and keeps the better one, for free. Kept back, it can stop a hero from dying.', when: (e, c) => c.heroPoints > 0 && e.round >= 2 },
 };
 
-export const lessonFor = (e: Encounter, c: Creature, taught: readonly string[]): string | null => Object.keys(LESSONS).find((id) => !taught.includes(id) && LESSONS[id]!.when(e, c)) ?? null;
+export function lessonFor(e: Encounter, c: Creature, taught: readonly string[]): string | null {
+  // Leave the path to the socket unobscured and the last action free to connect.
+  if (e.relay && taught.includes('relay') && (e.relay.holder === c || !e.relay.action(e, c).blocked)) return null;
+  return Object.keys(LESSONS).find((id) => !taught.includes(id) && LESSONS[id]!.when(e, c)) ?? null;
+}

@@ -258,6 +258,7 @@ export const SIGNAL_BOX: Chapter = {
   async play(d, w) {
     await d.scene('lock', 'night');
     await d.showObject('lock-closed', true, false);
+    await d.showObject('lock-wire', true, false);
     await d.crowd([atDesk]);
     await through(d, w);
     await search(d, w);

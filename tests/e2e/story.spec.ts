@@ -397,3 +397,26 @@ for (const [line, route, model, goal] of [
     expect((await saved(page)).tale.flags).toContain('spillway-' + line.toLowerCase());
   });
 }
+
+test('Keep Talking · meet the wire eels, finish the relay and walk Esther out', async ({ page }) => {
+  test.setTimeout(240_000);
+  await openStory(page, 'keep-talking', tale(['maren', 'grukka', 'pip'], w => {
+    w.end('relieved'); w.tale.level = 10;
+    for (const flag of ['cross-blue', 'signal-chest', 'em-called', 'free-hand', 'lock-open']) w.flag(flag);
+  }), 131, { reduceMotion: true, challenge: 'easy' });
+  await tell(page, [/What if I look/], async () => !!await page.locator('.dialogue:visible:has-text("Wire eels!")').count());
+  expect(await page.evaluate(() => {
+    const stage = window.redline.stage;
+    return [!!stage.units.get('foe-0')?.actor.root.getObjectByName('hook-teeth'), stage.units.has('extra-esther'), stage.world.getObjectByName('lock-blue')?.visible];
+  })).toEqual([true, true, true]);
+  await tell(page, [/Grab the spare cable/], async () => !!await page.locator('.end:visible').count());
+  expect(await page.evaluate(() => {
+    const { battle, stage } = window.redline;
+    return [battle!.e.relay?.source, battle!.e.relay?.socket, stage.units.has('extra-esther')];
+  })).toEqual([{ x: 5, y: 4 }, { x: 16, y: 3 }, false]);
+  await playFight(page);
+  await tell(page, [], async () => !!await page.locator('.dialogue:visible:has-text("The door opened")').count());
+  const save = await saved(page);
+  expect(save.tale.flags).toEqual(expect.arrayContaining(['em-afraid', 'ran-cable', 'connected-em']));
+  expect(await page.evaluate(() => window.redline.stage.units.get('extra-esther')?.actor.root.position.x)).toBeCloseTo(15);
+});

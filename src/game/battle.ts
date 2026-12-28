@@ -159,7 +159,7 @@ export class Battle {
     const { goal } = this.e;
     const marked = goal.kind === 'leader' ? goal.id : goal.kind === 'hold' && goal.guard;
     if (marked) stage.crown(marked, this.e.get(marked).name);
-    stage.showSignals(this.e.signals, this.e.winch, this.e.pulls);
+    stage.showSignals(this.e.signals, this.e.winch, this.e.pulls, this.e.relay);
     const { seats } = this;
     hud.begin(this.e, seats ? id => {
       const i = line.plan.party.findIndex(p => p.build.id === id);

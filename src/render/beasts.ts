@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { wireEel } from './wire-eel';
 import { nightShift } from './night-shift';
 import { bellRay } from './bell-ray';
 import { redKite } from './red-kite';
@@ -306,6 +307,7 @@ export function buildBeast(look: Look): Beast {
   const tint = look.tint ?? '#777777';
   switch (look.body) {
     case 'punch-dog': return punchDog(tint);
+    case 'wire-eel': return wireEel(tint);
     case 'night-shift': return nightShift(tint);
     case 'bell-ray': return bellRay(tint);
     case 'red-kite': return redKite(tint);

@@ -91,10 +91,10 @@ export class Explore {
   }
 
   /** After a fight, step off a trapdoor before the stone cover moves. */
-  async clearPath(cells: Pt[]) {
+  async clearPath(cells: Pt[], except?: Walker) {
     const reserved = new Set(cells.map(key));
     for (const c of this.party) {
-      if (!reserved.has(key(c.pos))) continue;
+      if (c === except || !reserved.has(key(c.pos))) continue;
       const path = [...this.routes(c).values()].filter(w => !reserved.has(key(w.path.at(-1)!))).sort((a, b) => a.cost - b.cost)[0];
       if (path) await this.walk(c, path.path, this.trip, 0);
     }
@@ -104,6 +104,8 @@ export class Explore {
   async follow(through: Pt[], track = true) {
     this.blocked = new Set(this.others.map(c => key(c.pos)));
     const lead = this.party[0]!;
+    // A visitor leaving after a battle can find a hero standing on the exit.
+    if (!track) await this.clearPath(through, lead);
     for (const to of through) {
       const route = this.routes(lead).get(key(to));
       if (route) await this.walk(lead, route.path, this.trip, 0, track);

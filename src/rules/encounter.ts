@@ -8,6 +8,7 @@ import { crossfireBonus } from './crossfire';
 import { intercept } from './watch';
 import { delivery, momentum, parcel, runUp } from './courier';
 import { type Signal, signalSites, winchSites } from './signals';
+import { cableSites, type CableSites, Relay } from './relay';
 import { decide } from './ai';
 
 type Cause = 'express' | 'oil' | 'reaction' | 'parting';
@@ -65,7 +66,7 @@ export interface StrikeResult { degree: Degree; parts: DamagePart[]; dealt: numb
 export interface Lighting { dim: boolean; lamps: Pt[] }
 
 /** How the party wins. Dropping everyone always works. */
-export type Goal = { kind: 'winch'; sites?: readonly Pt[] } | { kind: 'signal'; sites?: readonly [Pt, Pt] } | { kind: 'slay' } | { kind: 'leader'; id: string } | { kind: 'hold'; rounds: number; /** Somebody who has to live through it too. */ guard?: string };
+export type Goal = { kind: 'relay'; sites?: CableSites } | { kind: 'winch'; sites?: readonly Pt[] } | { kind: 'signal'; sites?: readonly [Pt, Pt] } | { kind: 'slay' } | { kind: 'leader'; id: string } | { kind: 'hold'; rounds: number; /** Somebody who has to live through it too. */ guard?: string };
 interface Terms { goal?: Goal; late?: { c: Creature; round: number }[] }
 
 /** Something spilled. Water carries lightning, and oil burns. */
@@ -103,6 +104,7 @@ export class Encounter {
   private taken = new Set<string>();
   private delayed = new Set<string>();
   readonly goal: Goal;
+  readonly relay?: Relay;
   readonly winch: readonly Pt[];
   pulls = 0;
   get operator() {
@@ -123,6 +125,10 @@ export class Encounter {
     this.winch = this.goal.kind !== 'winch' ? [] : this.goal.sites ?? winchSites(grid, [...creatures, ...this.late.map(l => l.c)]);
     this.signals = this.goal.kind !== 'signal' ? [] : this.goal.sites?.map(at => ({ at, lit: false }))
       ?? signalSites(grid, [...creatures, ...this.late.map(l => l.c)]);
+    if (this.goal.kind === 'relay') {
+      const ends = this.goal.sites ?? cableSites(this);
+      if (ends) this.relay = new Relay(...ends);
+    }
     this.opposition = creatures.filter((c) => c.side === 'foe').length + this.late.length;
   }
 
@@ -192,7 +198,7 @@ export class Encounter {
     return legs;
   }
 
-  speed(c: Creature) { return Math.max(5, c.speed + this.mods(c, 'speed').total); }
+  speed(c: Creature) { return Math.max(5, c.speed + this.mods(c, 'speed').total - (this.relay?.holder === c ? 10 : 0)); }
 
   isLit(p: Pt): boolean {
     if (this.signals.some(s => s.lit && distance(s.at, p) <= 20)) return true;
@@ -660,6 +666,7 @@ export class Encounter {
 
   /** A foe that takes the last hero down with it has still lost. */
   checkOver() {
+    if (this.relay?.holder && !canAct(this.relay.holder)) this.relay.drop();
     if (this.winner) return;
     const { goal } = this;
     if (goal.kind === 'hold' && goal.guard && !alive(this.get(goal.guard))) this.winner = 'foe';
@@ -749,6 +756,13 @@ export class Encounter {
       }
       if (alive(target) && attack.onHit) {
         if (attack.onHit === 'grab' || attack.onHit === 'knockdown') c.turn.followUp = { kind: attack.onHit, target: target.id };
+        else if (attack.onHit === 'snag') {
+          if (crit && this.relay?.holder === target) {
+            this.relay.drop();
+            yield this.float(target, 'Dropped cable', 'bad');
+            yield this.log(c.name + ' tears the plug from ' + target.name + '’s hands. Take the cable where it fell.', 'bad');
+          } else yield* this.afflict(target, 'off-guard', 1, c, { when: 'start', who: target.id, turns: 1 });
+        }
         else if (attack.onHit === 'blot') yield* this.afflict(target, 'dazzled', 1, c, { when: 'end', who: target.id, turns: 1 });
         else if (attack.onHit === 'reel') yield* this.push(c, target, 5, 'toward');
         else if (attack.onHit === 'scoop') yield* this.push(c, target, 5);

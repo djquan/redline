@@ -15968,3 +15968,90 @@ for (const [line, method, kept] of [
     }
   });
 }
+
+test('carry a cable across the board, resume on a narrow screen and plug in by touch', async ({ page }) => {
+  test.setTimeout(160_000);
+  await page.setViewportSize({ width: 704, height: 850 });
+  await enter(page);
+  await page.locator('[data-goal=relay]').tap();
+  await page.getByRole('button', { name: 'Fight', exact: true }).tap();
+  await expect(page.locator('.end:visible')).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator('.lesson')).toContainText('Run the cable');
+  await page.getByRole('button', { name: 'Got it' }).tap();
+  const find = page.locator('.find-cable');
+  await expect(find).toHaveText('Find cable');
+  await find.tap();
+  await settled(page);
+  const gear = page.getByRole('tab', { name: 'Gear' });
+  let resumed = false;
+  for (let n = 0; n < 38; n++) {
+    await expect(page.locator('.end:visible')).toBeVisible({ timeout: 20_000 });
+    const turn = await page.evaluate(() => {
+      const b = window.redline.battle!, e = b.e, c = e.active!, relay = e.relay!;
+      const site = relay.holder ? relay.socket : relay.plug;
+      const gap = (p: { x: number; y: number }) => Math.hypot(site.x - p.x, site.y - p.y);
+      const handle = relay.action(e, c);
+      const can = c.turn.actions && !handle.blocked && (!relay.holder || c === relay.holder || gap(c.pos) < gap(relay.holder.pos));
+      const run = !relay.holder || relay.holder === c;
+      const feet = run && c.turn.actions > 0 && !can ? [...e.walks(c, e.speed(c)).values()].filter(w => w.cost > 0).map(w => w.path.at(-1)!).sort((a, b) => gap(a) - gap(b))[0] : undefined;
+      return { id: can ? handle.id : undefined, step: feet && gap(feet) < gap(c.pos) ? feet : undefined, moves: b.line.answers.length };
+    });
+    if (turn.id) {
+      await gear.tap();
+      await page.locator('[data-action=' + turn.id + ']').tap();
+      if (turn.id === 'plug-in') break;
+    } else if (turn.step) {
+      await page.getByRole('tab', { name: 'Move' }).tap();
+      await page.locator('[data-action=stride]').tap();
+      await settled(page, turn.step);
+      const at = await page.evaluate(p => window.redline.stage.screenOf(p), turn.step);
+      await page.touchscreen.tap(at.x, at.y);
+      await page.locator('.tip .go').tap({ timeout: 5000 });
+    } else await page.locator('.end:visible').tap();
+    await expect.poll(() => page.evaluate(() => window.redline.battle?.line.answers.length ?? 0)).toBeGreaterThan(turn.moves);
+    if (!resumed && turn.id === 'take-cable') {
+      await expect(find).toHaveText('Find socket');
+      const holder = () => page.evaluate(() => window.redline.battle!.e.relay!.holder?.id);
+      const before = await holder();
+      expect(before).toBeTruthy();
+      await page.reload();
+      await page.getByRole('button', { name: /^Back to the fight/ }).tap();
+      await expect(find).toHaveText('Find socket', { timeout: 15_000 });
+      expect(await holder()).toBe(before);
+      await page.setViewportSize({ width: 390, height: 660 });
+      await find.tap();
+      await settled(page);
+      expect(await lost(page, '.goal')).toEqual([]);
+      resumed = true;
+    }
+  }
+  expect(resumed).toBe(true);
+  await expect(page.locator('.modal')).toContainText('line is live', { timeout: 15_000 });
+});
+
+test('Keep Talking · use the crank on a phone, resume and see Esther walk out', async ({ page }) => {
+  test.setTimeout(100_000);
+  await page.setViewportSize({ width: 390, height: 688 });
+  await openStory(page, 'keep-talking', tale([], w => {
+    w.end('open'); w.tale.level = 10;
+    for (const f of ['cross-green', 'free-hand', 'lock-open', 'em-called', 'signal-chest', 'answer-listen']) w.flag(f);
+  }), 191);
+  await reach(page, '[data-choice=em-ask]');
+  await reach(page, '[data-choice=listen-eels]');
+  await reach(page, '[data-choice=ring-crank]');
+  await expect(page.locator('.dialogue')).toContainText('crank fits');
+  await page.setViewportSize({ width: 750, height: 390 });
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.dialogue')).toContainText('crank fits', { timeout: 15_000 });
+  const stage = () => page.evaluate(() => {
+    const { world, units } = window.redline.stage;
+    return { wire: world.getObjectByName('lock-wire')?.visible, live: !!world.getObjectByName('lock-live')?.visible,
+        path: world.getObjectByName('lock-green')?.visible, at: units.get('extra-esther')?.actor.root.position.x, eel: units.has('foe-0') };
+  });
+  expect(await stage()).toEqual({ wire: true, live: false, path: true, at: 33, eel: true });
+  await reach(page, '.dialogue:has-text("front row") .next');
+  expect(await stage()).toEqual({ wire: false, live: true, path: true, at: 15, eel: false });
+  await reach(page, '.dialogue:has-text("scrape of a chair") .next');
+  expect((await saved(page)).tale.flags).toEqual(expect.arrayContaining(['em-ask', 'ring-crank', 'led-eels', 'connected-em']));
+});

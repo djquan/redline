@@ -1,7 +1,8 @@
 import { alive, isHero } from '../rules/creature';
 import type { Encounter } from '../rules/encounter';
 
-export function won({ goal, creatures, retired, signaled, reunited, pulls }: Encounter) {
+export function won({ goal, relay, creatures, retired, signaled, reunited, pulls }: Encounter) {
+  if (relay) return relay.connected ? 'The plug clicks home. The line is live.' : 'With the way clear, you carry the cable across and plug it in.';
   if (reunited) return '“That’s what they called me too.” Your double presses half a ticket into your hand. Two trains leave the platform, one going each way.';
   if (creatures.some(c => c.echoOf)) return 'The clock starts up again. The glass is full of empty seats. There’s half a ticket under your shoe.';
   if (goal.kind === 'winch') return pulls === 2 ? 'The catch holds. The gate is up and the way is clear.' : 'The winch is yours. You raise the gate in peace.';
@@ -16,6 +17,7 @@ export function won({ goal, creatures, retired, signaled, reunited, pulls }: Enc
 
 /** The objective can fail even when the last visible foe is down. */
 function defeat({ creatures, goal, signals, pulls, round }: Encounter) {
+  if (goal.kind === 'relay') return 'The line went dead. Use Take cable near the gold plug or its carrier, then Plug in beside the blue socket. Both actions are under Gear.';
   if (goal.kind === 'winch') return `${pulls ? 'One pull short.' : 'The gate stayed shut.'} Keep a conscious hero on a blue square at the end of any two rounds. You can take turns.`;
   if (goal.kind === 'signal' && signals.length) return `${signals.some(s => s.lit) ? 'One signal was still dark.' : 'Neither signal was lit.'} Stand beside a gold lamp and pick Light signal under Gear.`;
   if (goal.kind === 'hold') {
@@ -50,7 +52,7 @@ function turningPoint(e: Encounter) {
 export function lost(e: Encounter) {
   const bottles = e.creatures.filter(isHero).reduce((n, c) => n + (c.items['healing-potion'] ?? 0), 0);
   const fall = e.lastFall;
-  const hint = bottles && e.goal.kind !== 'signal' && e.goal.kind !== 'winch' && (!fall || (!fall.cause && fall.damage < e.get(fall.id).maxHp))
+  const hint = bottles && e.goal.kind !== 'relay' && e.goal.kind !== 'signal' && e.goal.kind !== 'winch' && (!fall || (!fall.cause && fall.damage < e.get(fall.id).maxHp))
     ? `You had ${bottles} healing potion${bottles === 1 ? '' : 's'} left. Under Gear, spend one action to heal yourself or an adjacent friend.`
     : '';
   return [defeat(e), turningPoint(e), hint].filter(Boolean).join(' ');

@@ -65,6 +65,7 @@ function safeSwap(e: Encounter, c: Creature) {
 
 const goalText = (e: Encounter): string | null => {
   const { goal } = e;
+  if (e.relay) return e.relay.connected ? 'Connected' : e.relay.holder ? 'Find socket' : 'Find cable';
   if (e.winch.length) return `Winch ${e.pulls}/2 · ${e.pulls === 2 ? 'Open' : e.operator ? 'Ready' : 'Find'}`;
   if (e.signals.length) return e.signaled ? 'Line clear' : 'Find a signal';
   if (e.creatures.some(x => x.echoOf && alive(x))) return 'Skills · Speak your name beside your double';
@@ -195,6 +196,15 @@ export class Hud {
     this.goal.hidden = !goal; this.goal.textContent = goal;
     if (leader && goal) {
       this.goal.replaceChildren(h('button', { class: 'find-leader', title: 'Show on the map', onclick: () => this.onLook(leader) }, goal));
+    }
+    const relay = e.relay;
+    if (relay && !relay.connected) {
+      const carrying = !!relay.holder;
+      this.goal.replaceChildren(h('button', {
+        class: 'find-signal find-cable' + (carrying ? ' find-winch' : ''),
+        title: carrying ? relay.holder!.name + ' has the cable. Show the blue socket.' : 'Show the gold plug. Take it under Gear.',
+        onclick: () => this.onSignal(carrying ? relay.socket : relay.plug),
+      }, goal));
     }
     if (e.winch.length && goal) {
       const at = e.winch[0]!, center = e.winch.length === 4 ? 1 : 0.5;
@@ -470,6 +480,7 @@ export class Hud {
     const room = list.find(a => a.id === 'make-room' && !a.blocked && !controls.idle(a) && safeSwap(this.e!, c));
     const rescue = list.find(a => a.id === 'pull-clear' && !a.blocked && !controls.idle(a));
     const points = list.find(a => a.id === 'switch-track' && !a.blocked);
+    const cable = list.find(a => (a.id === 'take-cable' || a.id === 'plug-in') && !a.blocked);
     const signal = list.find(a => a.id === 'light-signal' && !a.blocked);
     const greeting = list.find(a => a.id === 'speak-name' && !a.blocked && !controls.idle(a));
     const card = list.find(a => a.id === 'give-card' && !a.blocked && !controls.idle(a));
@@ -484,7 +495,7 @@ export class Hud {
     const parcel = list.find(a => a.id === 'emergency-parcel' && !a.blocked && !controls.idle(a));
     const runHint = bonus ? `+${bonus} on hit${pass ? ' · Attack → Relay' : ''}${parcel ? ' · Parcel heals' : ''}`
       : has(c, 'running-start') && c.turn.actions && !c.turn.free.has('running-start') ? `Move ${runUp(c)} squares at once for Momentum` : null;
-    const cue = (tab: Tab) => tab === 'attack' ? parcel ?? pass ?? signalShot : tab === 'skill' ? greeting ?? aid : tab === 'move' ? rescue ?? room : tab === 'gear' ? signal ?? card ?? points ?? remedy : undefined;
+    const cue = (tab: Tab) => tab === 'attack' ? parcel ?? pass ?? signalShot : tab === 'skill' ? greeting ?? aid : tab === 'move' ? rescue ?? room : tab === 'gear' ? cable ?? signal ?? card ?? points ?? remedy : undefined;
     const inTab = (t: Tab) => list.filter((a) => (TABS.find((x) => x[0] === t)![2] as readonly string[]).includes(a.group));
     if (selected) this.tab = TABS.find(([, , groups]) => (groups as readonly string[]).includes(selected.group))![0];
     if (!inTab(this.tab).length) this.tab = 'attack';
@@ -531,7 +542,7 @@ export class Hud {
               onclick: () => { this.tab = id; draw(true); this.bar.querySelector<HTMLButtonElement>('[aria-selected=true]')?.focus(); },
             }, label, tip && h('span', { class: 'cue', 'aria-hidden': 'true' }, tip === remedy || tip === aid || tip === parcel ? '+' : '!'));
           })),
-          h('p', { class: 'hint' }, controls.hint ?? runHint ?? (greeting ? 'Skills → Speak your name ends the fight.' : signal ? 'Gear → Light signal. Both green wins.' : card ? 'Gear → Give the card to finish the ride.' : points ? 'Gear → Throw the switch to divert the train.' : rescue ? 'Move → Pull Clear gets a friend out of danger.' : remedy ? `Gear → ${remedy.name} heals you or a friend nearby.` : c.turn.actions ? this.touch ? 'Tap a square to move or a foe to strike' : 'Click to move or strike. G to aim with the keyboard.' : 'No actions left')),
+          h('p', { class: 'hint' }, controls.hint ?? (cable ? 'Gear → ' + cable.name + (cable.id === 'plug-in' ? ' to win.' : ' · Carry it to the blue socket.') : null) ?? runHint ?? (greeting ? 'Skills → Speak your name ends the fight.' : signal ? 'Gear → Light signal. Both green wins.' : card ? 'Gear → Give the card to finish the ride.' : points ? 'Gear → Throw the switch to divert the train.' : rescue ? 'Move → Pull Clear gets a friend out of danger.' : remedy ? `Gear → ${remedy.name} heals you or a friend nearby.` : c.turn.actions ? this.touch ? 'Tap a square to move or a foe to strike' : 'Click to move or strike. G to aim with the keyboard.' : 'No actions left')),
           h('div', { class: 'row' }, controls.confirm && h('button', { class: controls.guided ? 'primary confirm track-confirm' : 'primary confirm',
             ...(this.touch && selected && { 'aria-label': controls.confirm[0], 'aria-description': budget(selected.cost, c.turn.actions) }),
             disabled: !controls.confirm[1], onclick: controls.confirm[1] }, controls.confirm[0], h('kbd', {}, 'Enter')), selected && h('button', { 'data-back': true, onclick: () => pick(null) }, 'Cancel', h('kbd', {}, 'Esc')), !selected && controls.undo && h('button', { onclick: controls.undo }, 'Undo', h('kbd', {}, 'U')), !selected && controls.delay && h('button', { onclick: controls.delay }, 'Delay'), !selected && h('button', { class: 'end', disabled: performance.now() < this.settling, onclick: controls.end }, 'End turn', h('kbd', {}, 'E')))),

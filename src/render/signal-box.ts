@@ -150,6 +150,23 @@ export function lockPath(name: string) {
   const g = new THREE.Group(), iron = mat('#273846'), brass = mat('#cda24a');
   const light = glow('#f7b049', 0.83), timber = mat('#946439');
   g.name = name;
+  if (name === 'lock-wire' || name === 'lock-live') {
+    const live = name === 'lock-live';
+    // The broken run dips into the channel. Its replacement skirts the near iron post.
+    const wire = live ? glow('#ffac24', 0.46) : mat('#c82d32');
+    const points = live ? [[13, 1.23, 7.1], [12.21, 0.37, 7.55], [11.3, 0.12, 9.46], [13.4, 0.12, 11.85],
+      [16.1, 0.22, 13.07], [20.29, 0.23, 12.91], [25.81, 0.22, 13.11], [27.1, 0.14, 12.56], [30.13, 0.12, 7.4],
+      [32.86, 0.13, 6.68], [33, 0.61, 5.91]]
+      : [[13, 1.23, 7.1], [13.48, 0.34, 7.27], [14.4, 0.22, 7.64], [17.4, -0.42, 8.04],
+        [22.28, -0.24, 8.48], [26.61, 0.12, 8.39], [29.21, 0.14, 7.06], [32.8, 0.11, 6.5], [33, 0.61, 5.91]];
+    const cord = new THREE.CatmullRomCurve3(points.map(([x, y, z]) => new THREE.Vector3(x, y, z)));
+    g.add(new THREE.Mesh(new THREE.TubeGeometry(cord, 72, 0.099, 7), wire));
+    for (const [i, z] of [5.71, 5.85, 5.98].entries()) {
+      const r = 0.33 - 0.05 * i;
+      cyl(g, r, r, 0.16, 33, 0.53, z, i === 0 ? iron : i === 1 ? glow(live ? '#3fe3b8' : '#59baff', 0.72) : brass).rotation.x = Math.PI / 2;
+    }
+    return g;
+  }
   g.position.set(21, 0.14, 14);
   if (name === 'lock-green' || name === 'lock-blue') {
     const root = name === 'lock-green';

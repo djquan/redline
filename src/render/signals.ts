@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { Relay } from '../rules/relay';
 import type { Signal } from '../rules/signals';
 import { cellCenter } from './fx';
 import { box, cyl, mat } from './solids';
@@ -65,4 +66,56 @@ export function capstan(at: Signal['at'], pulls: number) {
   for (const side of [-1, 1]) cyl(g, 0.09, 0.09, 0.29, side * 0.73, 1.12, 0, iron);
   g.rotation.y = 0.36 + pulls * 1.13;
   return g;
+}
+
+/** The drum travels with the carrier's feet, even when a shove interrupts the move. */
+export function relayMarkers(group: THREE.Group, relay: Relay, feet: (id: string) => THREE.Vector3 | undefined) {
+  const socket = new THREE.Group(), plug = new THREE.Group();
+  socket.name = 'relay-socket';
+  plug.name = 'relay-plug';
+  group.add(socket, plug);
+  socket.position.copy(cellCenter(relay.socket));
+  const gold = new THREE.MeshBasicMaterial({ color: '#ffcd35', toneMapped: false });
+  const blue = new THREE.MeshBasicMaterial({ color: '#50dfff', toneMapped: false });
+  const dark = mat('#1d2336'), red = mat('#d12430');
+  for (const [at, color] of [[plug, gold], [socket, blue]] as const) {
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.79, 0.93, 16), color);
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.099;
+    at.add(ring);
+  }
+  const tower = new THREE.Group();
+  socket.add(tower);
+  tower.position.set(0.55, 0, -0.55);
+  box(tower, 0.67, 1.58, 0.51, 0, 0, 0, dark);
+  box(tower, 0.83, 0.86, 0.56, 0, 0.94, 0, blue);
+  for (const x of [-0.14, 0.14]) box(tower, 0.088, 0.43, 0.59, x, 1.14, 0, dark);
+  const arrow = new THREE.Mesh(new THREE.OctahedronGeometry(0.28), blue);
+  arrow.position.y = 2.47;
+  arrow.scale.y = 1.64;
+  tower.add(arrow);
+  const reel = new THREE.Group();
+  reel.name = 'reel';
+  plug.add(reel);
+  reel.position.set(-0.51, 0, -0.44);
+  cyl(reel, 0.38, 0.38, 0.64, 0, 0.18, 0, red, 12);
+  for (const y of [0.13, 0.82]) cyl(reel, 0.49, 0.49, 0.13, 0, y, 0, dark, 12);
+  for (let i = 0; i < 4; i++) cyl(reel, 0.42, 0.42, 0.054, 0, 0.26 + i * 0.15, 0, gold);
+  const pins = new THREE.Group();
+  pins.position.set(-0.5, 1.49, -0.38);
+  plug.add(pins);
+  box(pins, 0.55, 0.49, 0.35, 0, 0, 0, gold);
+  for (const x of [-0.14, 0.14]) box(pins, 0.096, 0.35, 0.136, x, 0.47, 0, gold);
+  box(pins, 0.13, 0.36, 0.13, 0, -0.33, 0, gold);
+  const place = () => {
+    plug.visible = !relay.connected;
+    if (relay.connected) { blue.color.set('#6aff99'); arrow.visible = false; return; }
+    const holder = relay.holder && feet(relay.holder.id);
+    if (holder) plug.position.copy(holder);
+    else plug.position.set(2 * relay.plug.x + 1, 0, 2 * relay.plug.y + 1);
+    reel.visible = !holder;
+    pins.position.set(holder ? -0.88 : -0.5, holder ? 1.82 : 1.49, holder ? 0.51 : -0.38);
+  };
+  place();
+  return place;
 }
