@@ -7,7 +7,7 @@ const passenger = { maren: 3, brannoch: 2, grukka: 2, pip: 1, fizzwick: 1, ilyre
 
 function paid(who: Mate, reply: 'truth' | 'ahead' | 'quiet', photo = true) {
   return read(passenger[who], {
-    quit: 0.2,
+    quit: 0.2, bring: who,
     visit: ids => ids.includes('june') ? photo ? 'june' : 'denise' : undefined,
     lean: (cs, w) => cs.find(c =>
       c.id === 'one' && cs.some(v => v.id === 'half') ||

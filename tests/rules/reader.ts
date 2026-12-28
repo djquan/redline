@@ -25,7 +25,7 @@ const NAMES = new Map(PREMADES.map((b) => [b.name, b.id as Mate]));
 class Left extends Error {}
 
 /** Reads the whole story one random way, noting everything that isn't right. With `quit`, it puts the book down that often and picks it up again. */
-export async function read(seed: number, o: { lootSeed?: number; letter?: Parameters<typeof newTale>[1]; cls?: string; lean?: Lean; visit?: (ids: string[]) => string | undefined; luck?: number; quit?: number } = {}) {
+export async function read(seed: number, o: { lootSeed?: number; letter?: Parameters<typeof newTale>[1]; cls?: string; bring?: Mate; lean?: Lean; visit?: (ids: string[]) => string | undefined; luck?: number; quit?: number } = {}) {
   const rng: Rng = new SeededRng(seed), quits: Rng = new SeededRng(seed + 1), luck = o.luck ?? 0.6;
   const problems: string[] = [], fights: Fight[] = [], lines: string[] = [], roll = () => rng.next();
   let tale = newTale(randomBuild('you', roll, o.cls ? { cls: o.cls } : {}), o.letter);
@@ -124,7 +124,12 @@ export async function read(seed: number, o: { lootSeed?: number; letter?: Parame
         return { falls: Math.floor(roll() * 3), defeated, ...(loot && { loot: { ...loot, scene } }), fallen: fallen.flatMap((f) => f.name ?? f.build?.name ?? []), living: fallen.filter((f) => f.build || (MONSTERS[f.id]!.traits.includes('humanoid') && !MONSTERS[f.id]!.traits.includes('undead'))).length };
       },
       grow: async () => { beat(); return Object.fromEntries([world.you, ...world.mates.map(buildOf)].flatMap((b) => { const offers = world.offers(b); if (offers.length < 2) wrong(`${b.name} has nothing to choose`); return offers.length ? [[b.id, offers[Math.floor(roll() * offers.length)]!.id]] : []; })); },
-      muster: async () => { beat(); return { who: world.mates.filter(() => roll() < 0.7).slice(0, 3) }; },
+      muster: async () => {
+        beat();
+        const who = world.mates.filter(() => roll() < 0.7);
+        if (o.bring && world.ours(o.bring) && !who.slice(0, 3).includes(o.bring)) who.unshift(o.bring);
+        return { who: who.slice(0, 3) };
+      },
     };
     for (;;) {
       try {
