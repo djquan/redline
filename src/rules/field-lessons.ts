@@ -27,11 +27,13 @@ const TRIP = { id: 'round-trip', cls: 'courier', name: 'Round Trip',
   text: 'Free once a fight. Return to the start of this turn’s Momentum run within one Stride. No reactions. Regain Momentum if spent.' };
 
 export const FIELD_LESSONS = [
-  ...FIELD_MAGIC.map(({ cls, id, name, text }) => ({ cls, id, name, text: text + ' Once a fight.' })),
-  TRIP,
-  BELLWIRE,
-  CUT,
-  { id: 'close-ranks', cls: 'fighter', name: 'Close Ranks',
+  ...FIELD_MAGIC.map(({ cls, id, name, text, cost }) => ({
+    cls, id, name, text: text + ' Once a fight.', use: `Magic · ${cost} action${cost === 1 ? '' : 's'}`,
+  })),
+  { ...TRIP, use: 'Move · Free after a run' },
+  { ...BELLWIRE, use: 'Attack · Hunt Prey' },
+  { ...CUT, use: 'Move · 1 action' },
+  { id: 'close-ranks', cls: 'fighter', name: 'Close Ranks', use: 'Reaction · When a blow lands',
     text: `Once a fight, use your reaction to stop up to ${COVER} damage to you or a friend within 10 feet. Triggers when a foe would deal ${HEAVY_HIT} or more or put someone down.` },
 ];
 

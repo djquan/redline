@@ -82,6 +82,38 @@ async function hunt(d: Director, w: World) {
   await d.say(null, 'Inside 147, a slip as narrow as a shoelace. One edge is torn. Seven little teeth, and a spot of plum jam.');
 }
 
+/** Nico learnt to move people through a train long before he was allowed to drive one. */
+const practice: Record<string, [string, string]> = {
+  fighter: [
+    'Nico stands you on the inside of the bend in the counter. He sets a full inkpot on the edge, just out of reach. Then he bumps the counter.',
+    'You caught it! Do it again, only this time catch it before you look at me.',
+  ],
+  rogue: [
+    'Nico ducks under the counter and comes up beside you. On his way back he takes the high road. For a moment he’s got both feet off the floor and a hand on your shoulder.',
+    'Now you try it. Mind the ink.',
+  ],
+  ranger: [
+    'Nico hangs a little brass bell on a thread between two drawers. He shuts one with his knee. The other springs out and catches you neatly in the middle.',
+    'That’s for when I’m the only one in the luggage car and I have to go to sleep.',
+  ],
+  courier: [
+    'Nico puts you at one end of the counter and a parcel at the other. He races you to it. Before you can turn, he’s back at the start, untying the string.',
+    'Watch my feet when I pick it up. I’m already going the other way.',
+  ],
+  wizard: [
+    'Nico takes a map of Low Fell and puts a crease through the river. The two halves of a broken bridge meet. A tiny coach rattles across.',
+    'Wait till the back wheels get there before you let go. I lost a trunk that way.',
+  ],
+  bard: [
+    'Nico wets his lips with a sip of Arthur’s water. A piercing note sends every loose sheet skidding to the back of the counter. He sets the tumbler down, the whistle still ringing in the glass.',
+    'That’s how I get a whole platform to stand back. Go on. There’s enough left for you.',
+  ],
+  cleric: [
+    'Nico tears a ticket in two, folds the return half twice and tucks it into your cuff.',
+    'You can put one on somebody before you go into the water. That way it’s there even if you let go of their hand.',
+  ],
+};
+
 async function lesson(d: Director, w: World) {
   await d.look(counter, 0.92);
   await d.say(GIRL, 'That’s mine. I was eating my lunch when they passed the rules round.');
@@ -121,6 +153,12 @@ async function lesson(d: Director, w: World) {
   }, 1);
   w.flag('driver-lesson');
   w.did('A pupil can be any age. Each driver must teach one journey. Low Fell has lost its platform.');
+  const drill = practice[w.you.cls];
+  if (drill) {
+    await d.look({ x: 10, y: 6 }, 0.84);
+    await d.say(null, drill[0]);
+    await d.say(NICO, drill[1]);
+  }
   w.grow(await d.grow());
 }
 

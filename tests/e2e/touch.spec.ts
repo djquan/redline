@@ -15585,7 +15585,17 @@ test('open a case from the first ending, compare real parcels, resume on the tor
   await expect(page.locator('.souvenir:has-text("A flask lid")')).toContainText('ten minutes');
   await page.locator('.pack [data-back]').tap();
   await reach(page, '[data-choice=student]');
-  await reach(page, '[data-grow=you] [data-talent=night-school]');
+  await reach(page, '.dialogue:has-text("inside of the bend") .next');
+  await expect(page.locator('.dialogue')).toContainText('Nico Park');
+  await expect(page.locator('.dialogue')).toContainText('You caught it!');
+  await page.setViewportSize({ width: 344, height: 570 });
+  await reach(page, '[data-grow=you] [data-talent=close-ranks]');
+  await expect(page.locator('[data-grow=you] [data-talent=close-ranks] small')).toHaveText('Reaction · When a blow lands');
+  await page.getByRole('button', { name: 'Review all 2' }).tap();
+  await expect(page.locator('[data-review=you]')).toContainText('Reaction · When a blow lands');
+  expect(await lost(page, '.growth [data-review]')).toEqual([]);
+  await page.locator('[data-review=you]').tap();
+  await page.locator('[data-grow=you] [data-talent=night-school]').tap();
   await page.locator('.growth .primary').tap();
   await expect.poll(async () => (await saved(page)).tale.level).toBe(9);
   const t = (await saved(page)).tale;
@@ -17832,4 +17842,30 @@ for (const reduceMotion of [false, true]) test('Fold the Map shows the shock at 
   expect(await page.evaluate(() => [...window.redline.stage.units.values()].some(u => u.plate.style.visibility === 'hidden'))).toBe(false);
   await resume();
   expect(await result()).toEqual(expected);
+});
+
+test('the character sheet explains where to find a field lesson and the spellbook has both ranks', async ({ page }) => {
+  await page.setViewportSize({ width: 344, height: 570 });
+  await openStory(page, 'driving', tale(['ilyrene'], w => {
+    w.end('open');
+    w.tale.level = 9;
+    w.flag('driver-lesson');
+    w.flag('pupil-student');
+  }), 7, { largeText: true, reduceMotion: true });
+  await page.locator('.open-pack').tap();
+  const pack = page.locator('.pack');
+  await pack.getByRole('button', { name: 'Character sheet' }).tap();
+  await expect(pack.locator('.pack-info', { hasText: 'Close Ranks' })).toContainText('Reaction · When a blow lands');
+  await pack.getByRole('button', { name: 'Ilyrene Vash' }).tap();
+  await expect(pack.locator('.pack-info', { hasText: 'Fold the Map' })).toContainText('Magic · 1 action');
+  await expect(pack.locator('.spell-list details:has(svg[data-spell="gravity-well"])')).toHaveCount(1);
+  const trip = pack.locator('.spell-list details:has(svg[data-spell="fold-the-map"])');
+  await trip.locator('summary').tap();
+  await expect(trip).toContainText('Teleport 30 ft');
+  await expect(trip).toContainText('4d6 force');
+  for (const entry of [trip, pack.locator('.pack-info', { hasText: 'Fold the Map' })]) {
+    await entry.scrollIntoViewIfNeeded();
+    await expect(entry).toBeInViewport({ ratio: 0.98 });
+    expect(await entry.evaluate(t => t.scrollWidth <= t.clientWidth)).toBe(true);
+  }
 });

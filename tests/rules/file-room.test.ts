@@ -66,3 +66,14 @@ test('the file room gives a single parcel even if interrupted, and teaches a new
   expect(storyItems(trip.tale).find(x => x.name === 'Roll of Room Nine')?.text).toContain('teach an adult');
   expect(storyItems(trip.tale).some(x => x.name === 'Sutter’s key')).toBe(false);
 });
+
+test.each([
+  ['fighter', 'inside of the bend'], ['rogue', 'both feet off the floor'], ['ranger', 'little brass bell'],
+  ['courier', 'already going the other way'], ['wizard', 'crease through the river'],
+  ['bard', 'whistle still ringing in the glass'], ['cleric', 'return half'],
+])('a %s gets a lesson from one of the children while the crew gathers', async (cls, clue) => {
+  const trip = await read(137, { cls, fullCampaign: true, through: 'file-room', quit: 0.12 });
+  expect(trip.problems).toEqual([]);
+  expect(trip.tale.level).toBe(9);
+  expect(trip.lines.some(line => line.includes(clue)), clue).toBe(true);
+});

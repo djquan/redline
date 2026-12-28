@@ -201,7 +201,7 @@ export function pack(w: World, close: () => void, save: (() => void) | null, not
     const profile = h('section', { class: 'pack-profile' }, sheet(b, c, { picture: turn, ...riderNotes(w, b.id) }),
       ...bonuses(),
       !!b.learned?.length && h('h3', {}, 'Talents'),
-      ...(b.learned ?? []).map(id => info(talent(id).name, talent(id).text)),
+      ...(b.learned ?? []).map(talent).map(t => info(t.name, t.use ? t.use + '. ' + t.text : t.text)),
       equipped.length > 0 && h('h3', {}, 'Equipped finds'), ...equipped);
     const clues = storyItems(tale);
     const keepsakes = fixed.map(id => souvenir({

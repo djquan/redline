@@ -135,11 +135,11 @@ export function growth(w: World, done: (picks: Record<string, string>) => void):
       people.map(({ b, offers }, i) => {
         if (review) {
           const chosen = offers.find(t => t.id === picks[b.id])!;
-          return h('button', { 'data-review': b.id, onclick: () => jump(i) }, portraitOf(b), h('b', {}, b.name), h('strong', {}, chosen.name), h('span', {}, chosen.text));
+          return h('button', { 'data-review': b.id, onclick: () => jump(i) }, portraitOf(b), h('b', {}, b.name), h('strong', {}, chosen.name), h('span', {}, chosen.use && h('small', {}, chosen.use), chosen.text));
         }
         return h('section', { 'data-grow': b.id }, h('header', {}, portraitOf(b), h('h3', {}, b.name), h('span', {}, tagline(b))),
           level === TRAINING_LEVEL && trainingCard({ cls: b.cls, level }, true),
-          h('div', { class: 'talents', role: 'radiogroup', 'aria-label': `What ${b.name} learned` }, offers.map((t) => h('button', { role: 'radio', 'aria-checked': String(picks[b.id] === t.id), 'data-talent': t.id, onclick: () => { picks[b.id] = t.id; draw(); } }, h('b', {}, t.name), h('span', {}, t.text)))));
+          h('div', { class: 'talents', role: 'radiogroup', 'aria-label': `What ${b.name} learned` }, offers.map((t) => h('button', { role: 'radio', 'aria-checked': String(picks[b.id] === t.id), 'data-talent': t.id, onclick: () => { picks[b.id] = t.id; draw(); } }, h('b', {}, t.name), h('span', {}, t.use && h('small', {}, t.use), t.text)))));
       }),
       h('div', { class: 'row' },
         many && h('button', { onclick: toggle }, review ? 'All talents' : `Review all ${people.length}`),
@@ -166,10 +166,10 @@ export function reckoning(w: World, back: () => void, recent: Recap, note: HTMLB
     const owner = who === tale.you.id ? tale.you : PREMADES.find(b => b.id === who);
     return ids.map(id => ({ icon: findArt(id), who: owner?.name ?? '', ...BOONS[id]! }));
   });
-  const group = (title: string, entries: { who: string; name: string; text: string; icon?: SVGElement | null }[]) =>
+  const group = (title: string, entries: { who: string; name: string; text: string; use?: string; icon?: SVGElement | null }[]) =>
     entries.length > 0 && h('section', { class: 'journal-group' }, h('h3', {}, title),
       h('ul', { class: 'deeds' }, entries.map(x => h('li', {}, x.icon,
-        h('span', {}, h('b', {}, `${x.name}, ${x.who}. `), x.text)))));
+        h('span', {}, h('b', {}, `${x.name}, ${x.who}. `), x.use && x.use + '. ', x.text)))));
   return h('div', { class: 'modal bench', role: 'dialog', 'aria-label': 'The story so far' }, h('div', { class: 'panel story-so-far' }, h('header', { class: 'head' }, h('h2', {}, 'The story so far'), note, h('button', { 'data-back': true, onclick: back }, 'Close')),
     currentPage(w, recent, dialogue?.recall),
     group('Promises to keep', companionFavors(tale).filter(f => f.open).map(f => ({ ...f, icon: findArt(f.icon) }))),

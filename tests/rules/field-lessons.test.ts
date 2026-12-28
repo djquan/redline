@@ -1,11 +1,12 @@
 import { expect, test } from 'vitest';
+import { SeededRng } from '../../src/rules/core';
 import { actionsFor } from '../../src/rules/actions';
 import { decide } from '../../src/rules/ai';
 import { condition } from '../../src/rules/creature';
 import { key } from '../../src/rules/grid';
 import { toCreature } from '../../src/rules/character';
-import { PREMADES } from '../../src/rules/premades';
-import { talentsFor } from '../../src/rules/talents';
+import { PREMADES, randomBuild } from '../../src/rules/premades';
+import { talent, talentsFor } from '../../src/rules/talents';
 import { act, arena, d20, drive, foe, hero, LoadedDice } from './harness';
 
 const fighter = (id = 'maren') => toCreature({ ...PREMADES[0]!, id, level: 9, learned: ['close-ranks'] });
@@ -190,4 +191,19 @@ test('a snared enemy still risks one low-odds swing instead of passing forever',
   act(e, g, 'hunt-prey', { creatures: [x.id] });
   e.active = x;
   expect(decide(e, x)).toEqual({ action: expect.stringMatching(/^strike:/), target: { creatures: [g.id] } });
+});
+
+test.each([
+  ['fighter', 'close-ranks', 'Reaction'], ['rogue', 'cut-through', 'Move · 1 action'],
+  ['courier', 'round-trip', 'Move · Free'], ['ranger', 'bellwire', 'Attack · Hunt Prey'],
+  ['wizard', 'fold-the-map', 'Magic · 1 action'], ['cleric', 'promised-return', 'Magic · 1 action'],
+  ['bard', 'whistle-stop', 'Magic · 2 actions'],
+])('a %s sees where to use the new field lesson before choosing it', (cls, id, use) => {
+  const rng = new SeededRng(11);
+  const before = PREMADES.find(b => b.cls === cls) ?? randomBuild('you', () => rng.next(), { cls: 'courier' });
+  const b = { ...before, level: 8 };
+  const first = talentsFor(b)[0]!;
+  expect(first.id).toBe(id);
+  expect(first.use).toContain(use);
+  expect(talent(first.id).use).toBe(first.use);
 });
