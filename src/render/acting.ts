@@ -1,3 +1,4 @@
+import { elevenOff } from './eleven';
 import { rememberYou } from './phone';
 import { receivePhoto } from './second-print';
 import { atTheSlate, drawRoad, firstBed } from './blue-house';
@@ -334,6 +335,7 @@ function onTheTrain(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, her
 export function performanceFor(shot: ActingShot, at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, hero: string, set: THREE.Object3D): Performance | undefined {
   const player = cast.get(hero), elf = cast.get('ilyrene')?.actor, dean = cast.get('foe-0')?.actor;
   if (typeof shot === 'object') {
+    if ('eleven' in shot) return elevenOff(at, cast, [hero, ...shot.eleven], set);
     if ('secondPrint' in shot) return receivePhoto(shot.secondPrint, at, cast);
     if ('neighbor' in shot) return addName(shot.neighbor, at, cast);
     if ('artists' in shot) return atTheSlate(at, cast, set, shot.artists);

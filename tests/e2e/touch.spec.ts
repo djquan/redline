@@ -13632,3 +13632,68 @@ test('Fizzwick keeps his promise to Nettle even if you passed Lost Property', as
   await expect(page.locator('.dialogue:visible')).toContainText('the glass');
   expect(await page.evaluate(() => window.redline.stage.units.has('extra-jo'))).toBe(false);
 });
+
+for (const [width, height, extra] of [[344, 545, false], [751, 390, true]] as const) {
+  test(`the eleventh passenger squeezes between the actual helpers at ${width}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await openStory(page, 'doors', tale([], w => {
+      w.flag('denise-trusts');
+      if (extra) { w.flag('riders-saved'); w.flag('jules-door'); }
+    }), 7, { largeText: true, reduceMotion: !extra });
+    await reach(page, '[data-choice=try]');
+    const line = page.locator('.dialogue:visible');
+    await expect(line).toContainText('Denise');
+    const gap = () => page.evaluate(() => {
+      const { stage } = window.redline;
+      const right = stage.world.getObjectByName('doors-right')!.position.x;
+      const people = [...stage.units].filter(([, u]) => u.actor.root.visible).map(([id, u]) => {
+        const root = u.actor.root;
+        const p = stage.project(root.getObjectByName('head')!.getWorldPosition(root.position.clone()));
+        return document.elementFromPoint(p.x, p.y) === stage.renderer.domElement ? id : 'obstructed';
+      });
+      return { right, people: people.sort() };
+    });
+    const helpers = ['you', 'extra-denise', ...(extra ? ['extra-jules', 'extra-ray'] : [])];
+    await expect.poll(async () => (await gap()).right).toBeGreaterThan(0.4);
+    await expect.poll(async () => (await gap()).people).toEqual([...helpers, 'extra-sister-ten', 'extra-sister-eleven'].sort());
+    await line.locator('.next').tap();
+    await expect(line).toContainText('eleventh');
+    const linked = () => page.evaluate(() => {
+      const units = window.redline.stage.units;
+      const mitten = (id: string, hand: 'main' | 'off') => {
+        const o = units.get(id)!.actor.grip(hand)!.getObjectByName('yellow-mitten')!;
+        return o.getWorldPosition(o.position.clone());
+      };
+      return mitten('extra-sister-ten', 'main').distanceTo(mitten('extra-sister-eleven', 'off'));
+    });
+    await expect.poll(linked).toBeLessThan(0.23);
+    await line.locator('.next').tap();
+    await expect(line).toContainText('fingers');
+    await expect.poll(async () => (await gap()).right).toBe(0);
+    await expect.poll(async () => (await gap()).people).toEqual(helpers.sort());
+    await line.locator('.next').tap();
+    await expect(line).toContainText('You got eleven off');
+    await line.locator('.next').tap();
+    await expect(line).toContainText('The cap fits');
+    expect((await saved(page)).tale.flags).toContain('eleven-off');
+    const gone = () => page.evaluate(() => ['extra-sister-ten', 'extra-sister-eleven'].every(id => window.redline.stage.units.get(id)!.actor.root.visible === false));
+    expect(await gone()).toBe(true);
+    if (!extra) {
+      await page.reload();
+      await page.getByRole('button', { name: /^Continue/ }).tap();
+      await expect(line).toContainText('The cap fits');
+      expect(await gone()).toBe(true);
+    }
+    await reach(page, '.dialogue:has-text("Eleven the first night") .next');
+    await expect(line).toContainText('yellow mitten taps');
+    await expect.poll(() => readableInsert(page, 'first-snow')).toBe(true);
+    const taps = () => page.evaluate(() => {
+      const world = window.redline.stage.world;
+      const older = world.getObjectByName('mitten-high')!, younger = world.getObjectByName('mitten-low')!;
+      return older.position.y > younger.position.y && older.position.z > 0 && younger.position.z > 0;
+    });
+    await expect.poll(taps).toBe(true);
+    await line.locator('.next').tap();
+    await expect.poll(() => page.evaluate(() => !!window.redline.stage.world.getObjectByName('first-snow'))).toBe(false);
+  });
+}

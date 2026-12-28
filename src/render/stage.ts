@@ -31,6 +31,7 @@ import { registerPaper } from './street-register';
 import { inspectEvidence } from './window-clues';
 import { chocolateCoin, rescueTicket, returnedFind } from './receipt';
 import { inspectMail } from './nell';
+import { firstSnow } from './first-snow';
 import { phoneInHand } from './phone';
 import { atGate, type GateBeat } from './farewell';
 import { emptySeat, reflection } from './reflection';
@@ -738,7 +739,7 @@ export class Stage {
     const evidence = shot === 'lunch-note' || shot === 'phone-plate' || shot === 'claim-form' || shot === 'matched-claim' || shot === 'dance-card' || shot === 'orchard-envelope' || shot === 'orchard-note';
     const mail = shot === 'nell-envelope' || shot === 'pencil-rubbing' || shot === 'found-tag';
     const returning = shot === 'returned-phone' || shot === 'voice-note';
-    if (reverse || photo || street || ticket || lamp || receipt || rescue || shot === 'chocolate-coin' || parcel || bench || mail || evidence || returning || shot === 'call-back' || shot === 'glass' || shot === 'chip' || shot === 'one-way') {
+    if (reverse || photo || street || ticket || lamp || receipt || rescue || shot === 'chocolate-coin' || parcel || bench || mail || evidence || shot === 'first-snow' || returning || shot === 'call-back' || shot === 'glass' || shot === 'chip' || shot === 'one-way') {
       const owner = this.units.get(shot === 'chip' ? 'foe-1' : returning ? 'extra-denise' : hero);
       if (!owner) return;
       this.dismissCloseup();
@@ -754,6 +755,7 @@ export class Stage {
         : mail ? inspectMail(shot)
         : evidence ? inspectEvidence(shot)
         : parcel ? readParcel(shot === 'for-denise' ? 'DENISE' : 'MARCUS')
+        : shot === 'first-snow' ? firstSnow()
         : shot === 'one-way' ? readTicket() : phoneInHand(owner.actor.look, shot);
       this.closeup = view;
       this.set.add(view.group);
@@ -862,6 +864,13 @@ export class Stage {
   }
 
   showObject(name: string, visible: boolean, lead?: string, animate = true) {
+    if (name === 'sisters-aboard') {
+      for (const id of ['extra-sister-ten', 'extra-sister-eleven']) {
+        const actor = this.units.get(id)?.actor;
+        if (actor) actor.root.visible = visible;
+      }
+      return;
+    }
     if (visible && name.startsWith('orchard-')) {
       const bank = this.set.getObjectByName('orchard-bank');
       if (bank) (this.orchard ??= orchardDoor(bank)).show(name, animate && !this.reduced);

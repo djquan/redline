@@ -37,6 +37,13 @@ export function swatch(name: string) {
   };
 }
 
+export function yellowMitten() {
+  const { oval, finish } = swatch('yellow-mitten');
+  oval('#ffca18', 0.18, 0.23, 0.17, 0, 0, 0);
+  oval('#ffe059', 0.085, 0.11, 0.09, 0.13, 0.05, 0);
+  return finish();
+}
+
 export function radioVest() {
   const { panel, round, cord, finish } = swatch('station-radio');
   const navy = '#24314e', vest = '#df5228', tape = '#f9eda8', rubber = '#191822';

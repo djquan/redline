@@ -752,3 +752,35 @@ test('a guest can ask Marcus about the passenger and carry the same recording', 
   }
   expect(errors).toEqual([]);
 });
+
+test('both players see the same sisters leave with two helpers and wave at the cab', async ({ page: host, browser }) => {
+  test.setTimeout(tableTimeout);
+  const { friend, errors } = await sitDown(host, browser, 'doors', [], w => {
+    w.flag('denise-trusts'); w.flag('riders-saved');
+  });
+  const both = [host, friend];
+  const arrive = (selector: string) => Promise.all(both.map(p => pages(p, () => p.locator(selector).isVisible())));
+  const choice = '[data-choice=try]';
+  await arrive(choice);
+  await expect(friend.locator(choice)).toContainText('2 of 4');
+  await host.locator(choice).click();
+  for (const p of both) {
+    await expect(p.locator('.dialogue:visible')).toContainText('Ray pulls from behind', slow);
+    const people = await p.evaluate(() => [...window.redline.stage.units].filter(([, unit]) => unit.actor.root.visible).map(([id]) => id).sort());
+    expect(people).toEqual(['extra-denise', 'extra-ray', 'extra-sister-eleven', 'extra-sister-ten', 'you']);
+  }
+  await Promise.all(both.map(async p => {
+    const line = p.locator('.dialogue:visible');
+    for (const phrase of ['Where’s my sister?', 'Don’t let go again', 'You got eleven off', 'The cap fits', 'Good evening, operator', 'Eleven the first night', 'Evening, Mouse']) {
+      await line.locator('.next').click();
+      await expect(line).toContainText(phrase, slow);
+    }
+  }));
+  for (const p of both) {
+    await expect.poll(() => p.evaluate(() => {
+      const { stage } = window.redline;
+      return !!stage.world.getObjectByName('first-snow') && !stage.units.get('extra-sister-eleven')!.actor.root.visible;
+    })).toBe(true);
+  }
+  expect(errors).toEqual([]);
+});

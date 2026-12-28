@@ -414,6 +414,10 @@ export const DOORS: Chapter = {
   async play(d, w) {
     await d.scene('carriage');
     const facing = { x: 4, y: 6 };
+    const sisters = !w.full ? [
+      { id: 'extra-sister-ten', look: { ...TRAVELLER, hair: '#c86431', cloth: '#427276', scale: 0.63, features: ['glow' as const, 'mittens' as const] }, at: { x: 7, y: 5 }, facing },
+      { id: 'extra-sister-eleven', look: { ...TRAVELLER, hair: '#6d3426', cloth: '#8d354c', scale: 0.52, features: ['glow' as const, 'mittens' as const] }, at: { x: 7, y: 6 }, facing },
+    ] : [];
     // Leave the first stretch of aisle clear for the two reunions.
     const waiting = [
       ...(w.has('vell-relief') && !w.dead('vell') && !w.full ? [{ ...SELA, id: 'extra-sela', at: { x: 10, y: 6 }, facing }] : []),
@@ -457,7 +461,8 @@ export const DOORS: Chapter = {
       ] : []),
       ...helpers.map((who, i) => ({ ...who, at: { x: 6 + Math.floor(i / 2), y: i % 2 ? 8 : 4 }, facing })),
       ...familiar.map((who, i) => ({ ...who, at: { x: 11 + i % 10, y: i < 10 ? 5 : 7 }, facing })),
-      ...crowd(28 - familiar.length - waiting.length, [10, 4, 12, 5], facing, true)
+      ...sisters,
+      ...crowd(28 - familiar.length - waiting.length - sisters.length, [10, 4, 12, 5], facing, true)
         .map((person, i) => ({ ...person, id: 'extra-rider-' + i })),
     ]);
     await d.look({ x: 9, y: 6 }, 1.25, { line: 5, at: { x: 5.81, y: 3.38 }, wide: 0.48 });
@@ -483,7 +488,19 @@ export const DOORS: Chapter = {
     const id = last.id === 'forward' ? await lastDelivery(d, w)
       : w.full ? (last.id === 'sit' ? 'nonstop' : last.id === 'love' ? 'exchange' : 'relieved')
       : stops[last.id as keyof typeof stops];
-    if (last.id === 'try') { await d.say(null, `The doors close on your wrist, and stop. ${held === 1 ? 'A second hand comes' : 'Other hands come'} in beside yours, and pull. For a moment there’s a gap you could get a child through. You get eleven children through it. Then it’s shutting again, slowly, and it’s not enough.`); await d.say(MOTORMAN, 'Eleven. You got eleven off. How’d you like to do that again tomorrow?'); }
+    if (last.id === 'try') {
+      const help = willing(w);
+      await d.look({ x: 4, y: 3.5 }, 0.54, { acting: { eleven: help.map(person => person.id) } });
+      const names = help.map(person => person.name);
+      const backup = held === 3 ? `${names[1]} and ${names[2]} pull from behind. ` : held === 2 ? `${names[1]} pulls from behind. ` : '';
+      await d.say(null, `You get your wrist in. ${names[0]} grabs the other door. ${backup}There’s a gap just wide enough for a child.`,
+        'Nine. Ten. The eleventh won’t move. “Where’s my sister?” A yellow mitten reaches back through the gap. “Right here, Mouse.”',
+        '“Don’t let go again.” They slip through holding hands. You get your fingers clear just as the doors slam shut.');
+      await d.showObject('sisters-aboard', false);
+      w.flag('eleven-off');
+      w.did(`You got eleven children off the train with help from ${new Intl.ListFormat('en').format(names.map(name => name.replace(/^The /, 'the ')))}.`);
+      await d.say(MOTORMAN, 'Eleven. You got eleven off. How’d you like to do that again tomorrow?');
+    }
     w.end(id);
     await ENDS[id](d, w);
     if (w.has('voice-home')) {
@@ -600,6 +617,10 @@ const ENDS: Record<End, Chapter['play']> = {
     await d.say(null, 'The cap fits. It would. The Motorman watches you set it straight, and starts to say something, and instead just gets into a seat, any seat, and puts his face in his hands.');
     await d.say(VOICE, 'Good evening, operator.');
     await d.say(null, w.full ? 'You take them through to the end of the line yourself, slowly, so nobody has to stand up in a hurry. When the last of them is off you turn the train around. There’ll be others. Somebody ought to be there who knows what it was like.' : 'It can be done, a few at a time, if you brake early and hold the doors yourself. Eleven the first night. Fourteen the next. You work it out on the back of your ticket. It’ll take about nine years.');
+    if (w.has('eleven-off')) {
+      await d.look({ x: 5.98, y: 3.94 }, 0.54, { acting: 'first-snow' });
+      await d.say(null, 'At the first snow, a yellow mitten taps on your window. Then another, a little lower down. “Evening, Mouse.” You leave Shady Grove two minutes late.');
+    }
     const love = w.sweetheart;
     if (love) await d.say(null, `At Farragut North, every night at 8:47, ${firstName(love)} is on the platform. You get ninety seconds. You both get very good at ninety seconds.`);
   },

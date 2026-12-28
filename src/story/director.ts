@@ -26,7 +26,7 @@ export interface CookingShot { cooks: Recipe['cooks']; speaking: Mate }
 export interface SupperShot { meal: Recipe['id'] | undefined; moment: 'gate' | 'steam' | 'stay' }
 export interface LampShot { lamp: true; stamp?: Stamp }
 export interface ReceiptShot { receipt: string; silver: number; note: string; stamp?: Stamp }
-export type ActingShot = { secondPrint: Mate } | 'on-three' | 'first-bed' | 'bed-asleep' | 'first-archer' | 'chalk-road' | 'blue-slate' | { artists: readonly [Mate, Mate] } | 'local-board' | { wave: string } | { atKettle: Recipe['id'] } | KnotsShot | CampShot | CookingShot | SupperShot | 'watch-floor' | 'clean-boots' | 'tracker' | 'dent' | 'salute' | 'chair'
+export type ActingShot = { eleven: string[] } | { secondPrint: Mate } | 'on-three' | 'first-bed' | 'bed-asleep' | 'first-archer' | 'chalk-road' | 'blue-slate' | { artists: readonly [Mate, Mate] } | 'local-board' | { wave: string } | { atKettle: Recipe['id'] } | KnotsShot | CampShot | CookingShot | SupperShot | 'watch-floor' | 'clean-boots' | 'tracker' | 'dent' | 'salute' | 'chair'
   | 'dry-bank' | 'spotted-fish' | 'room-for-two' | 'bank-supper' | 'bench-supper'
   | 'aldis' | 'under-gate' | 'find-wren' | 'hess' | 'bran' | 'take-stock' | 'last-touch'
   | 'still-up' | 'shout' | 'the-order' | 'shout-lass' | 'drop-it'
@@ -47,7 +47,7 @@ export type ActingShot = { secondPrint: Mate } | 'on-three' | 'first-bed' | 'bed
   | 'third-cup' | 'tea-for-two' | 'sip' | 'shared-sip' | 'hessa-cup' | 'cup-by-the-fire' | 'red-wool'
   | 'across-camp' | 'red-scarf' | 'the-child' | 'sit-down' | 'walk-home'
   | 'glass' | 'chip' | 'call-back' | 'voice-note' | 'returned-phone' | 'listen-again' | 'gray-coat' | 'collar-tag' | 'timetable' | 'broken-wave' | 'finished-wave' | 'reply-jo' | 'return-shoe' | 'lost-shoe' | 'sole' | 'bells' | 'promise' | 'sleeve' | 'chant' | 'register' | 'route-end' | 'ink-blot' | 'warning' | 'first' | 'erased';
-export type StoryShot = ActingShot | { photoBack: PhotoBack } | { register: StreetName[] } | ReceiptShot | { rescueTicket: [string, string] } | LampShot | { request: string };
+export type StoryShot = ActingShot | 'first-snow' | { photoBack: PhotoBack } | { register: StreetName[] } | ReceiptShot | { rescueTicket: [string, string] } | LampShot | { request: string };
 export type StreetShot = 'glove' | 'first-rain' | 'last-car' | 'clearing' | 'pulse';
 /** Change the framing between pages while keeping the whole speech one save point. */
 export type Cut = { line: number; at: Pt; wide: number; reveal?: StoryObject }
@@ -60,7 +60,7 @@ export type StoryObject = BedStory | 'sleeping-archer' | 'chalk-road' | `blue-ho
   | 'loose-stone' | 'watch-whistle' | 'coyle-whistle' | 'by-crate' | 'fizzwick-surrenders' | 'fallen-fizzwick'
   | 'thornwood-spoils' | 'fare-spoils' | 'volunteer-list' | 'tag-jingle' | 'give-paw' | 'milo-kit' | 'bench-paw' | 'milo-paw' | 'milo-portrait' | 'milo-signed'
   | 'return-letter' | 'cart-seat' | 'yard-call' | 'tap-letter' | 'chess-letter' | 'five-legs' | 'brass-knight' | 'four-hole-button' | 'posted-letter' | 'open-coach'
-  | 'play-lute' | 'pocket-watch' | 'hold-doors' | 'car-power' | 'take-seat' | 'all-seated' | 'ten-minutes' | 'operator' | 'dean-cap' | 'fanfare' | 'guarded-bow' | 'curtain-call' | 'creek-crossing' | 'wolves-fed' | 'vreka-tree' | 'river-stone' | 'portcullis' | 'caught-scarf' | 'bridge-torches' | 'lowered-bows' | 'dropped-permit' | 'dreg-phone' | 'camp-cups' | 'shared-log' | 'siding-dawn' | 'siding-platform' | 'bess-note' | 'spare-key' | 'supper-pot' | 'bread-pan' | 'maren-shield' | 'paper-boat' | 'pool-boat' | 'ghost-tower' | 'toll-door' | 'lost-collar' | 'taxi-radio' | 'on-air' | 'little-crown' | 'unclaimed-minute' | 'orchard-seam' | 'orchard-door' | 'orchard-post' | 'orchard-line' | 'unclaimed-sneaker' | 'train-cars' | 'tea-cart' | 'trapped-riders' | 'rescue-door' | 'platform-alert' | 'crowded-windows' | 'train-doors';
+  | 'sisters-aboard' | 'play-lute' | 'pocket-watch' | 'hold-doors' | 'car-power' | 'take-seat' | 'all-seated' | 'ten-minutes' | 'operator' | 'dean-cap' | 'fanfare' | 'guarded-bow' | 'curtain-call' | 'creek-crossing' | 'wolves-fed' | 'vreka-tree' | 'river-stone' | 'portcullis' | 'caught-scarf' | 'bridge-torches' | 'lowered-bows' | 'dropped-permit' | 'dreg-phone' | 'camp-cups' | 'shared-log' | 'siding-dawn' | 'siding-platform' | 'bess-note' | 'spare-key' | 'supper-pot' | 'bread-pan' | 'maren-shield' | 'paper-boat' | 'pool-boat' | 'ghost-tower' | 'toll-door' | 'lost-collar' | 'taxi-radio' | 'on-air' | 'little-crown' | 'unclaimed-minute' | 'orchard-seam' | 'orchard-door' | 'orchard-post' | 'orchard-line' | 'unclaimed-sneaker' | 'train-cars' | 'tea-cart' | 'trapped-riders' | 'rescue-door' | 'platform-alert' | 'crowded-windows' | 'train-doors';
 export interface Muster { who: Mate[]; teacher?: Mate }
 export interface Speaker { name: string; look?: Look }
 export interface Prompt extends Speaker { meter?: Fare; acting?: ActingShot; addressParty?: boolean }

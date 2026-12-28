@@ -19,7 +19,7 @@ import { captainsHarness, pipPockets, scholarsHat, smithsBeard, trackersMantle, 
 import { redScarf } from './bridge';
 import { borrowedCoat, heraldTrumpet } from './coronation';
 import { winterWraps } from './creek';
-import { academicStole, apron, boxingBand, commuterKit, driverJacket, hardHat, instantCamera, mailCap, oilskin, postCoat, radioVest, rainHat } from './wardrobe';
+import { academicStole, apron, boxingBand, commuterKit, driverJacket, hardHat, instantCamera, mailCap, oilskin, postCoat, radioVest, rainHat, yellowMitten } from './wardrobe';
 import { operatorCap, pinRelief, pocketWatch, serviceBadge, stationCoat } from './uniform';
 import { sixpence } from './sixpence';
 import { fitFinds } from './worn';
@@ -163,6 +163,9 @@ export class Actor {
         const { headphones, bag } = commuterKit(look.accent);
         head?.add(headphones);
         chest?.add(bag);
+      }
+      else if (f === 'mittens') {
+        for (const hand of Object.values(a.hands)) hand.add(yellowMitten());
       }
       else if (f === 'red-sneakers') {
         for (const foot of ['footr', 'footl']) {
