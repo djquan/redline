@@ -1,7 +1,8 @@
 import { alive, isHero } from '../rules/creature';
 import type { Encounter } from '../rules/encounter';
 
-export function won({ goal, belt, relay, creatures, retired, signaled, reunited, pulls }: Encounter) {
+export function won({ goal, trolley, belt, relay, creatures, retired, signaled, reunited, pulls }: Encounter) {
+  if (trolley) return trolley.arrived ? 'Three catches. Kavi throws the brake on the far roof.' : 'The track is clear. You push the trolley to the far roof.';
   if (belt) return 'Ada’s breakfast comes back down the chute.' + (belt.rescued.length ? ' Extra records saved · ' + belt.rescued.length : '');
   if (relay) return relay.connected ? 'The plug clicks home. The line is live.' : 'With the way clear, you carry the cable across and plug it in.';
   if (reunited) return '“That’s what they called me too.” Your double presses half a ticket into your hand. Two trains leave the platform, one going each way.';
@@ -22,6 +23,7 @@ export function won({ goal, belt, relay, creatures, retired, signaled, reunited,
 
 /** The objective can fail even when the last visible foe is down. */
 function defeat({ creatures, goal, signals, pulls, round }: Encounter) {
+  if (goal.kind === 'trolley') return 'Use Find to reach the trolley. Push from beside it for two actions. Kavi can reset the brake once a round.';
   if (goal.kind === 'relay') return 'The line went dead. Use Take cable near the gold plug or its carrier, then Plug in beside the blue socket. Both actions are under Gear.';
   if (goal.kind === 'winch') return `${pulls ? 'One pull short.' : 'The gate stayed shut.'} Keep a conscious hero on a blue square at the end of any two rounds. You can take turns.`;
   if (goal.kind === 'signal' && goal.belt) return 'Light both lamps and survive two turns of the belt. The first lamp starts it. The blue records are optional.';

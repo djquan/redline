@@ -308,6 +308,7 @@ export function actionsFor(e: Encounter, c: Creature): Action[] {
   if (e.timeCards.waiting) for (const action of e.timeCards.actions(e, c)) add(action);
   const sendBack = e.playback.action(e, c);
   if (sendBack) add(sendBack);
+  if (isHero(c) && e.trolley) add(e.trolley.action(e, c));
   if (isHero(c) && e.relay) add(e.relay.action(e, c));
   if (isHero(c) && e.shoal && e.signaled) {
     add({

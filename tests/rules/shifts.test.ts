@@ -34,7 +34,7 @@ test('all six shift orders lead to the same level with the right allies and surv
   }
 });
 
-test('both special signal encounters put lamps on open squares', async () => {
+test('the Works lamps are on open ground and the rooftop trolley starts on its own track', async () => {
   const trip = await read(17, {
     fullCampaign: true, through: 'shift-2',
     lean: (cs, w) => w.has('ada-ticket') ? ['orange', 'furnace', 'roofs', 'lights'].find(id => cs.some(c => c.id === id)) : undefined,
@@ -42,7 +42,15 @@ test('both special signal encounters put lamps on open squares', async () => {
   for (const scene of ['kiln', 'roofs']) {
     const grid = buildGrid(SCENES[scene]!);
     const goal = trip.fights.find(f => f.scene === scene)?.goal;
-    if (goal?.kind !== 'signal' || !goal.sites) throw new Error('Missing lamps in ' + scene);
+    if (scene === 'roofs') {
+      if (goal?.kind !== 'trolley') throw new Error('Missing trolley');
+      const cart = SCENES.roofs!.props.find(p => p.prop === 'ballast-wagon')!;
+      expect(goal.start).toEqual({ x: cart.x, y: cart.y });
+      for (let i = 0; i < 8; i++) expect(grid.open({ x: cart.x + i, y: cart.y })).toBe(i >= 2);
+      continue;
+    }
+    if (goal?.kind !== 'signal' || !goal.sites || !goal.belt) throw new Error('Missing lamps or belt in ' + scene);
+    for (const site of Object.values(goal.belt).flat()) expect(grid.open(site)).toBe(true);
     for (const site of goal.sites) expect(grid.open(site)).toBe(true);
   }
 });

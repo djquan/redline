@@ -1,3 +1,4 @@
+import { RAIL_START } from '../rules/trolley';
 import { CAMP_ENTRANCE } from './camp';
 import { type Hazard, type Pt, type Terrain, Grid, key } from '../rules/grid';
 import type { Lighting } from '../rules/encounter';
@@ -904,7 +905,7 @@ export const SCENES: Record<string, Scene> = {
     ],
     props: [
       at('stairRail', 2, 2), at('stairRail', 3, 2), at('crates', 6, 3), at('cardboard-box', 6, 4),
-      at('streetlight', 7, 5), at('streetlight', 14, 5), at('mail-cart', 10, 8), at('barrier', 3, 5),
+      at('streetlight', 7, 5), at('streetlight', 14, 5), at('ballast-wagon', RAIL_START.x, RAIL_START.y), at('barrier', 3, 5),
       at('barrier', 17, 9), at('stairRail', 16, 2), at('stairRail', 17, 2), at('crates', 19, 11),
       at('streetlight', 7, 10), at('streetlight', 14, 10), at('bush', 2, 11), at('bush', 3, 11),
       at('holly', 1, 11), at('payphone', 19, 3, 1), at('suitcase', 6, 11), at('mail-cart', 15, 11),

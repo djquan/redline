@@ -1,3 +1,4 @@
+import { RAIL_START, RAIL_END } from '../rules/trolley';
 import { instantPhoto } from '../render/instant';
 import { isCampDetail } from '../world/camp';
 import { cloud, unavailable } from './cloud';
@@ -409,6 +410,7 @@ export class App {
   }
   /** Everyone gets their Hit Points, spells, and lives back. */
   private async recover(at?: Pt[]) {
+    if (this.stage.units.has('extra-brakeman')) this.stage.removeUnit('extra-brakeman');
     // Liberated passengers and defeated guards must not still look like targets.
     this.stage.slicken([], []); this.stage.burn([]); this.stage.wire([]);
     if (!at && this.fought) {
@@ -609,7 +611,7 @@ export class App {
   }
   private async resumeSandbox() {
     const saved = save.fights.sandbox!, { scene, time, foes, goal } = saved.plan;
-    if (!saved.plan.drill && !saved.plan.rehearsal) this.setup = { scene, time, foes: foes.map((f) => f.id), goal: goal?.kind ?? 'slay' };
+    if (!saved.plan.drill && !saved.plan.rehearsal && goal?.kind !== 'trolley') this.setup = { scene, time, foes: foes.map((f) => f.id), goal: goal?.kind ?? 'slay' };
     this.show(null);
     await this.curtain(SCENES[scene]!.place, SCENES[scene]!.name, () => this.load(scene, time));
     await this.brawl(() => this.pickUp(saved, 'sandbox'));
@@ -1167,6 +1169,9 @@ export class App {
           await orLeave(this.stage.firstMinute(visible, true));
         } else if (animate && item === 'zero-clear') {
           await orLeave(this.stage.lineClear(visible, true));
+        } else if (animate && item === 'roof-crossed') {
+          this.sound.play('doors');
+          await orLeave(this.stage.rollTrolley(visible ? RAIL_END : RAIL_START.x, true));
         } else if (animate && item === 'mill-open') {
           this.sound.play('doors');
           await orLeave(this.stage.millGate(visible, true));

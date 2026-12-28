@@ -16942,3 +16942,125 @@ test('Vera brings the overtime sheet back after the fight, including on reload',
   await expect(page.locator('.dialogue')).toContainText('Lunch pail');
   expect((await saved(page)).trail.entries.filter(e => e.k === 'fight')).toHaveLength(1);
 });
+
+async function rooftopFight(page: Page, start: number) {
+  const fight = new Timeline({
+    scene: 'roofs', time: 'dusk', seed: 2, goal: { kind: 'trolley', start: { x: 10, y: 8 } },
+    party: ['maren', 'pip', 'grukka'].map((id, i) => ({
+      build: { ...PREMADES.find(x => x.id === id)!, level: 6 }, at: { x: i === 0 ? start : 10 + 2 * i, y: 7 },
+    })),
+    foes: [{ id: 'zombie-brute', at: { x: 20, y: 4 } }],
+  });
+  await page.evaluate(f => {
+    const k = 'redline.save.v1', s = JSON.parse(localStorage.getItem(k)!);
+    localStorage.setItem(k, JSON.stringify({ ...s, fights: { sandbox: f } }));
+  }, fight.save());
+  const resume = async () => {
+    await page.reload();
+    await page.getByRole('button', { name: /Back to the fight/ }).tap();
+    await expect(page.locator('.end:visible')).toBeVisible();
+  };
+  await resume();
+  return resume;
+}
+
+test('a tap on Kavi can walk to the wagon and spend the last two actions pushing', async ({ page }) => {
+  await page.setViewportSize({ width: 704, height: 820 });
+  await open(page, 2, { reduceMotion: true });
+  const resume = await rooftopFight(page, 6);
+  await page.getByRole('button', { name: 'Got it' }).tap();
+  await settled(page, { x: 10.5, y: 8 });
+  const face = await page.evaluate(() => {
+    const { stage } = window.redline, kavi = stage.units.get('extra-brakeman')!.actor;
+    const at = kavi.root.position.clone();
+    at.y += kavi.height * 0.74;
+    return stage.project(at);
+  });
+  await page.touchscreen.tap(face.x, face.y);
+  const go = page.locator('.tip .go');
+  await expect(go).toHaveText('Move and push');
+  await expect(page.locator('.tip .budget')).toContainText('3 actions');
+  await go.tap();
+  await expect(page.locator('.find-trolley')).toContainText('1/3');
+  await resume();
+  await expect(page.locator('.find-trolley')).toContainText('1/3');
+  expect(await page.evaluate(() => window.redline.battle!.line.save().answers
+    .flatMap(a => !a || typeof a === 'boolean' ? [] : a.action).slice(0, 2))).toEqual(['stride', 'push-trolley']);
+});
+
+test('Kavi rides all three catches, the trolley gives cover and the brake survives a reload', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 390, height: 630 });
+  await open(page, 2, { reduceMotion: true });
+  const resume = await rooftopFight(page, 10);
+  const state = () => page.evaluate(() => {
+    const { stage, battle } = window.redline, cart = battle!.e.trolley!;
+    const k = stage.units.get('extra-brakeman')!.actor.root;
+    const wagon = stage.world.getObjectByName('ballast-wagon')!;
+    return [cart.pushes, cart.at.x, wagon.position.x, Math.round(k.position.x - wagon.position.x), k.position.y > 0.8,
+      !!stage.world.getObjectByName('running-rail'), battle!.e.grid.at(cart.at)!.cover];
+  });
+  const pass = async (name: string) => {
+    await expect(page.locator('.whose')).toContainText(name);
+    await page.locator('.end:visible').tap();
+  };
+  const find = page.locator('.find-trolley'), tip = page.locator('.tip');
+  await expect(page.locator('.lesson')).toContainText('Get Kavi across');
+  await page.getByRole('button', { name: 'Got it' }).tap();
+  await find.tap();
+  await expect(tip.locator('.go')).toHaveText('Push trolley');
+  await expect(tip).toContainText('Crew 0/3 · New hand');
+  await expect(tip.locator('.budget')).toHaveText('2 actions · 1 left');
+  expect(await lost(page, '.tip')).toEqual([]);
+  await settled(page);
+  expect(await page.evaluate(() => {
+    const { stage } = window.redline, kavi = stage.units.get('extra-brakeman')!.actor;
+    const face = kavi.root.position.clone();
+    face.y += kavi.height * 0.78;
+    const wagon = stage.world.getObjectByName('ballast-wagon')!.position.clone();
+    wagon.y += 0.6;
+    return [face, wagon].map(p => {
+      const { x, y } = stage.project(p);
+      return document.elementFromPoint(x, y)?.tagName;
+    });
+  })).toEqual(['CANVAS', 'CANVAS']);
+  await tip.locator('.cancel-preview').tap();
+  expect(await state()).toEqual([0, 10, 22, 1, true, true, true]);
+  await find.tap();
+  await tip.locator('.go').tap();
+  await expect(find).toContainText('Next round');
+  expect(await state()).toEqual([1, 12, 26, 1, true, true, true]);
+  await page.setViewportSize({ width: 751, height: 390 });
+  await resume();
+  await expect(find).toContainText('Next round');
+  expect(await state()).toEqual([1, 12, 26, 1, true, true, true]);
+  await pass('Maren'); await pass('Pip'); await pass('Grukka'); await pass('Maren');
+  await expect(page.locator('.whose')).toContainText('Pip');
+  await page.getByRole('tab', { name: 'Gear' }).tap();
+  await page.locator('[data-action=push-trolley]').tap();
+  await expect(find).toContainText('2/3');
+  expect(await state()).toEqual([2, 14, 30, 1, true, true, true]);
+  await pass('Pip'); await pass('Grukka'); await pass('Maren'); await pass('Pip');
+  await expect(page.locator('.whose')).toContainText('Grukka');
+  await page.setViewportSize({ width: 704, height: 850 });
+  const at = { x: 15, y: 8 };
+  await settled(page, at);
+  const point = await page.evaluate(p => window.redline.stage.screenOf(p), at);
+  await page.touchscreen.tap(point.x, point.y);
+  await expect(tip).toContainText('Get Kavi across to win');
+  await tip.locator('.go').tap();
+  await expect(page.locator('.modal')).toContainText('Kavi throws the brake');
+  expect(await page.evaluate(() => window.redline.stage.world.getObjectByName('ballast-wagon')!.position.x)).toBe(34);
+});
+
+test('the qualified brake crew takes the fourth handle above Plover Street', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 570 });
+  await openStory(page, 'rescue', tale(['pip'], w => {
+    w.end('open'); w.tale.level = 7;
+    for (const flag of ['city-roof', 'brake-crew', 'high-rail', 'shift-roofs']) w.flag(flag);
+  }), 23);
+  await reach(page, '[data-choice=paint]');
+  await expect(page.locator('.dialogue')).toContainText('weight through the handle');
+  await page.locator('.dialogue .next').tap();
+  await expect(page.locator('.dialogue')).toContainText('second green stripe');
+});

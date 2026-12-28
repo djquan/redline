@@ -253,7 +253,7 @@ test('breaking the Iron Jaw brings Ada and the forewoman back to the same street
 
 for (const [job, plan, result] of [
   ['Suds on Eighth', [/Clear the laundry/, /Help Alba/, /Break up the machines/], 'suds-scrapped'],
-  ['The High Road', [/Test the high road/, /Test the trolley/, /Throw both signals/], 'high-rail'],
+  ['The High Road', [/Test the high road/, /Test the trolley/, /You take the brake/], 'high-rail'],
 ] as const) {
   test(`${job} has a combat route through the shift`, async ({ page }) => {
     test.setTimeout(260_000);
@@ -262,7 +262,27 @@ for (const [job, plan, result] of [
       w.tale.level = 6;
     }), 7, { challenge: 'easy', reduceMotion: true });
     await tell(page, [...plan], async () => !!(await page.locator('.end:visible').count()));
-    if (result === 'high-rail') await lightSignals(page);
+    if (result === 'high-rail') {
+      for (let i = 0; i < 36; i++) {
+        await page.locator('.end:visible, .dialogue:visible, .modal:visible').first().waitFor(slow);
+        if (await page.locator('.dialogue:visible, .modal:visible').count()) break;
+        const turn = await page.evaluate(() => {
+          const { e, line } = window.redline.battle!, c = e.active!, cart = e.trolley!;
+          const route = cart.route(e, c);
+          return { leg: route?.legs[0]?.path.at(-1), push: route?.push, moves: line.answers.length };
+        });
+        if (turn.leg) {
+          await page.getByRole('tab', { name: 'Move' }).click();
+          await page.locator('[data-action=stride]').click();
+          await clickSquare(page, turn.leg);
+        } else if (turn.push) {
+          await page.getByRole('tab', { name: 'Gear' }).click();
+          await page.locator('[data-action=push-trolley]').click();
+        } else await page.keyboard.press('e');
+        await expect.poll(() => page.evaluate(() => window.redline.battle?.line.answers.length ?? 500)).toBeGreaterThan(turn.moves);
+      }
+      await expect.poll(() => page.evaluate(() => window.redline.stage.world.getObjectByName('ballast-wagon')!.position.x)).toBe(34);
+    }
     else {
       expect(await page.evaluate(() => window.redline.stage.world.getObjectsByProperty('name', 'runaway').length)).toBeGreaterThanOrEqual(2);
       await playFight(page);

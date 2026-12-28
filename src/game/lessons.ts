@@ -34,6 +34,12 @@ export const LESSONS: Record<string, Lesson> = {
     text: () => 'Select Winch to see the blue squares. A conscious hero on any one of them pulls the winch at the end of the round. Get two pulls or defeat every foe.',
     when: e => e.winch.length > 0,
   },
+  trolley: {
+    title: 'Get Kavi across',
+    text: (_, __, e) => 'Use Find to locate the trolley. Push from beside it for two actions, once a round. Three pushes win.' +
+      (e.trolley!.crewSize(e) > 1 ? ' Use ' + (e.trolley!.crewSize(e) === 3 ? 'three' : 'two') + ' different heroes to learn the brakes.' : ''),
+    when: e => !!e.trolley,
+  },
   belt: {
     title: 'Turn the belt around',
     text: () => 'Use Find to light both signals. The first starts the belt. Survive two turns of it to win. For a bonus, stand beside a blue record at round end.',

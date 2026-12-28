@@ -1,3 +1,4 @@
+import { RAIL_START, RAIL_END } from '../rules/trolley';
 import type { Cast } from '../rules/monster';
 import type { Chapter, Director } from './director';
 import { KAVI, LUZ } from './market';
@@ -91,7 +92,7 @@ async function roofs(d: Director, w: World) {
   const study = await d.roam([
     { id: 'flower', label: 'Inspect the rooftop garden', at: { x: 3, y: 11 } },
     { id: 'wire', label: 'Try the far phone', at: { x: 19, y: 3 }, height: 2.8 },
-    { id: 'weight', label: 'Test the trolley', at: { x: 10, y: 8 }, footprint: [{ x: 10, y: 8 }, { x: 11, y: 8 }], purpose: 'lead' },
+    { id: 'weight', label: 'Test the trolley', at: RAIL_START, footprint: [RAIL_START, { ...RAIL_START, x: RAIL_START.x + 1 }], purpose: 'lead' },
   ]);
   if (study === 'flower') {
     w.flag('garden-wire');
@@ -108,27 +109,42 @@ async function roofs(d: Director, w: World) {
     ...only(w.has('far-phone'), { id: 'call', text: 'Release the far brake on the cook’s signal.' }),
     ...only(w.along('grukka'), { id: 'rope', text: 'Grukka, belay us from the garden.' }),
     { id: 'run', text: 'Run alongside and catch the brake.', check: { skill: 'acrobatics', dc: 21 } },
-    { id: 'lights', text: 'Throw both signals by hand under fire.', why: 'Fight off the toll collectors and light two signals' },
+    { id: 'lights', text: '“You take the brake. I’ll push.”', why: 'Fight · Get the trolley across in three pushes' },
     { id: 'crawl', text: 'Unload half the ballast. Walk the trolley across.', why: 'Test half a car’s weight at a time' },
   ]);
-  if (test.id === 'lights' || test.passed === false) {
+  const contested = test.id === 'lights' || test.passed === false;
+  if (contested) {
     if (test.passed === false) await d.say(null, 'You miss the handle by an inch. Kavi catches you by the belt. Far off a whistle blows.');
-    await d.say(KAVI, 'Toll collectors! They still reckon we owe them for the first test. Get beside both gold lamps and use Light signal under Gear. I’ll take the brake.');
+    await d.say(KAVI, 'Here come the toll collectors. They still reckon we owe them for the first test.');
+    await d.say(KAVI, 'Three good pushes should do it. Give me a round between each to set the brake.' +
+      (w.party().length > 1 ? ' Take turns. I want every hand I can get on this crew.' : ' Come and find me after. I’ll show you what this handle does.'));
     await d.crowd([]);
     const collectors: Cast[] = [
-      { id: 'archer-sentry', name: 'The Roof Tax', hp: 24 }, { id: 'orc-scrapper', name: 'Crossing Guard' },
+      { id: 'archer-sentry', name: 'The Roof Tax', hp: 24, easeBy: [2, 1] }, { id: 'orc-scrapper', name: 'Crossing Guard' },
       { id: 'imp', name: 'Interest', round: 2 }, { id: 'imp', name: 'Compound Interest', round: 3 },
     ];
     await d.meet(collectors);
-    w.afterFight(await d.fight(collectors, { kind: 'signal', sites: [{ x: 6, y: 2 }, { x: 17, y: 10 }] }));
-    await d.crowd([driver]);
+    const crossing = await d.fight(collectors, { kind: 'trolley', start: RAIL_START });
+    w.afterFight(crossing);
+    if (crossing.trainedCrew) w.flag('brake-crew');
+    await d.showObject('roof-crossed', true, true);
+    await d.crowd([here(KAVI, 'kavi', RAIL_END, 7, 13, 7)]);
   } else if (test.id === 'rope') {
     await d.say(as('grukka'), 'Tie the rope round your middle. If you’re going over the edge, we’re all going. I find that helps.');
     w.regard('grukka', 1);
   }
+  if (!contested) {
+    await d.look({ x: 13.5, y: 8 }, 1.17);
+    await d.showObject('roof-crossed', true, true);
+  }
+  await d.say(null, 'The trolley comes to rest on the far roof. Kavi is still making the little winding motion with his hand.');
+  await d.look(contested ? { x: RAIL_END, y: 7 } : driver.at, 1.17);
+  if (w.has('brake-crew')) {
+    await d.say(KAVI, 'Hold out your hands. See that line of green paint? You’re qualified now. If the train comes this way I’ll put you on the brakes.');
+    w.did('Kavi certified you to work the roof brakes. You’ve got the paint to prove it.');
+  }
   if (test.id === 'crawl') w.flag('light-rail');
   else w.flag('high-rail');
-  await d.say(null, 'The first wheel makes it across the joint. Then the second. When the trolley comes to rest Kavi is still making the little winding motion with his hand.');
   await d.say(KAVI, test.id === 'crawl' ? 'Half loads. I can do that. We’ll have to put the other half on foot.'
     : 'Go on. Look down. I’m doing it. There, the fellow with the big pan. That’s my brother.');
   w.did(test.id === 'crawl' ? 'The high road will carry half a load. Some passengers will need to walk.' : 'Kavi proved a full train can cross above the houses.');

@@ -64,3 +64,69 @@ export function switchboard() {
   box(g, 6, 1, 0.28, 0, 4.49, 0, sign([{ text: 'LONG DISTANCE', size: 53 }], 6, 1, '#2d2331'));
   return batchSolids(g, [wood, brass, cloth, wire, lamps[2]!]);
 }
+
+/** A ballast wagon. The solid rails are the places to put your shoulder.
+ * The wheels and hand brake turn independently of the load. */
+export function ballastWagon() {
+  const g = new THREE.Group();
+  g.name = 'ballast-wagon';
+  const iron = mat('#31354a'), edge = mat('#727f93'), brass = mat('#d49643'), paint = mat('#af3a31');
+  const green = mat('#39c685'), stripe = mat('#ffdb95'), timber = mat('#875337');
+  box(g, 3.67, 0.22, 1.69, 0, 0.52, 0, iron);
+  for (let i = 0; i < 9; i++) box(g, 0.373, 0.08, 1.52, (i - 4) * 0.39, 0.74, 0, timber);
+  for (const side of [-1, 1]) {
+    box(g, 3.72, 0.23, 0.09, 0, 0.56, side * 0.87, paint);
+    box(g, 3.72, 0.05, 0.1, 0, 0.77, side * 0.87, stripe);
+    for (const x of [-1.24, 1.24]) {
+      const wheel = new THREE.Group();
+      wheel.name = 'bogie-wheel';
+      wheel.position.set(x, 0.34, side * 0.72);
+      g.add(wheel);
+      cyl(wheel, 0.34, 0.34, 0.16, 0, -0.08, 0, iron, 16).rotation.x = Math.PI / 2;
+      cyl(wheel, 0.23, 0.23, 0.19, 0, -0.095, 0, edge, 12).rotation.x = Math.PI / 2;
+      cyl(wheel, 0.11, 0.11, 0.23, 0, -0.115, 0, brass, 8).rotation.x = Math.PI / 2;
+      box(wheel, 0.08, 0.37, 0.05, 0, -0.185, side * 0.09, iron);
+      batchSolids(wheel, [iron, edge, brass]);
+    }
+    for (const z of [-0.64, 0.64]) box(g, 0.115, 0.7, 0.115, side * 1.78, 0.73, z, paint);
+    box(g, 0.16, 0.15, 1.64, side * 1.78, 1.37, 0, brass);
+    box(g, 0.18, 0.17, 1.2, side * 1.78, 1.36, 0, green);
+  }
+  for (let n = 0; n < 4; n++) {
+    box(g, 1.44, 0.142, 1.4, -0.88, 0.82 + n * 0.158, 0, n % 2 ? iron : edge);
+  }
+  for (const x of [-1.3, -0.46]) box(g, 0.147, 0.69, 1.47, x, 0.82, 0, brass);
+  cyl(g, 0.072, 0.1, 1.08, 1.41, 0.82, 0, iron);
+  const brake = new THREE.Group();
+  brake.name = 'brake-wheel';
+  brake.position.set(1.41, 1.94, 0);
+  g.add(brake);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.44, 0.075, 6, 18), paint);
+  rim.rotation.x = Math.PI / 2;
+  brake.add(rim);
+  for (let n = 0; n < 3; n++) box(brake, 0.85, 0.06, 0.06, 0, -0.02, 0, stripe).rotation.y = n * Math.PI / 3;
+  cyl(brake, 0.12, 0.12, 0.12, 0, -0.04, 0, brass);
+  cyl(brake, 0.07, 0.055, 0.18, 0.44, 0, 0, brass);
+  return batchSolids(g, [iron, edge, brass, stripe, paint, timber, green]);
+}
+
+/** Keep feet out of the running rail. The chevrons mark the next catch. */
+export function trolleyTrack(pushes: number, ready: boolean) {
+  const group = new THREE.Group();
+  const rail = mat('#bcc3c2'), stop = mat('#433433'), arrow = glow(ready ? '#76ebff' : '#bc8340', 0.72);
+  group.name = 'running-rail';
+  for (let span = pushes; span < 4; span++) {
+    for (const side of [-1, 1]) {
+      box(group, 4, 0.055, 0.1, span * 4, 0.04, side * 0.72, rail);
+      box(group, 0.24, 0.18, 0.22, span * 4 + 1.7, 0.08, side * 0.79, stop);
+      if (span > pushes) {
+        for (const x of [-0.92, 0.92]) box(group, 0.73, 0.04, 0.15, span * 4 + x, 0.09, side * 0.24,
+          span === pushes + 1 ? arrow : rail).rotation.y = side * 0.74;
+      } else {
+        box(group, 3.92, 0.05, 0.1, 4 * span, 0.1, side * 0.93, arrow);
+        box(group, 0.1, 0.05, 1.91, 4 * span + 1.91 * side, 0.1, 0, arrow);
+      }
+    }
+  }
+  return batchSolids(group, [rail, stop]);
+}

@@ -1,3 +1,4 @@
+import { RAIL_START, RAIL_END } from '../rules/trolley';
 import { homeGlass, cakeNote } from './home-service';
 import { otherPlatform } from './other-platform';
 import { outfielder, partyBreeze, toss } from './ball-field';
@@ -18,7 +19,7 @@ import { longDistance } from './long-distance';
 import { lockPath, signalBox } from './signal-box';
 import { firstStation } from './first-station';
 import { viaduct } from './mile-zero';
-import { highRoad } from './high-road';
+import { highRoad, trolleyTrack } from './high-road';
 import { clockRoom } from './clock-room';
 import { bellRooms, roadCut } from './plover';
 import { blueHouse, chalkRoad, postAtSlate, turnSlate } from './blue-house';
@@ -637,7 +638,7 @@ export class Stage {
     post.add(departureBoard(destination, stops));
   }
 
-  showSignals(lamps: readonly Signal[], scene?: Pick<Encounter, 'winch' | 'pulls' | 'relay' | 'belt'>) {
+  showSignals(lamps: readonly Signal[], scene?: Pick<Encounter, 'winch' | 'pulls' | 'relay' | 'belt' | 'trolley' | 'round'>) {
     const { winch = [], pulls = 0, relay, belt } = scene ?? {};
     const sleeves = belt?.records.map(({ id, at }) => ({
       ...recordMarker(id), to: cellCenter(at), from: this.signals.getObjectByName('record-' + id)?.position.clone(),
@@ -645,6 +646,12 @@ export class Stage {
     this.records = undefined;
     this.cable = undefined;
     if (this.signals.children.length) { release(this.signals); this.signals.clear(); }
+    if (scene?.trolley) {
+      const cart = scene.trolley, track = trolleyTrack(cart.pushes, cart.ready(scene));
+      track.position.copy(cellCenter(cart.start));
+      track.position.x += UNIT / 2;
+      this.signals.add(track);
+    }
     if (sleeves?.length) {
       for (const { marker, to } of sleeves) {
         marker.position.copy(to);
@@ -1080,6 +1087,7 @@ export class Stage {
     if (name === 'first-open') { void this.openSix(visible, false); return; }
     if (name === 'school-minute') { void this.firstMinute(visible, false); return; }
     if (name === 'zero-clear') { void this.lineClear(visible, false); return; }
+    if (name === 'roof-crossed') { void this.rollTrolley(visible ? RAIL_END : RAIL_START.x, false); return; }
     if (name === 'mill-open') { void this.millGate(visible, false); return; }
     if (name === 'school-run') { void this.schoolRun(visible, false); return; }
     if (name === 'sisters-aboard') {
@@ -1440,6 +1448,21 @@ export class Stage {
       }
     };
     await this.transition(animate, arm ? 0.65 : 1.1, move);
+  }
+
+  async rollTrolley(x: number, animate: boolean) {
+    const wagon = this.set.getObjectByName('ballast-wagon');
+    if (!wagon) return;
+    const wheels = wagon.getObjectsByProperty('name', 'bogie-wheel'), brake = wagon.getObjectByName('brake-wheel');
+    const driver = this.units.get('extra-brakeman')?.actor;
+    const from = wagon.position.x, delta = (x + 1) * UNIT - from;
+    if (animate && driver) driver.once('Interact');
+    await this.transition(animate && delta !== 0, 0.8 + Math.abs(delta) / 15, t => {
+      wagon.position.x = from + t * delta;
+      for (const wheel of wheels) wheel.rotation.z = -wagon.position.x / 0.34;
+      if (brake) brake.rotation.y = Math.PI * 2 * t;
+      if (driver) driver.root.position.set(wagon.position.x + 0.52, 0.82 + Math.abs(Math.sin(t * 2 * Math.PI)) * 0.04, wagon.position.z);
+    });
   }
 
   private async transition(animate: boolean, duration: number, move: (fraction: number) => void) {
@@ -1989,6 +2012,16 @@ export class Stage {
     const ray = new THREE.Raycaster();
     ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2), this.camera);
     const hit = ray.intersectObjects([...this.units.values()].filter((u) => u.proxy.visible).map((u) => u.proxy), false)[0];
+    // The driver stands well above the track. A finger on his coat or
+    // the brake wheel should reach the trolley, not the floor behind it.
+    if (this.units.has('extra-brakeman')) {
+      const wagon = this.set.getObjectByName('ballast-wagon');
+      if (wagon && (hit?.object.userData.unit === 'extra-brakeman' ||
+          (ray.intersectObject(wagon)[0]?.distance ?? Infinity) < (hit?.distance ?? Infinity))) {
+        const cell = { x: Math.round(wagon.position.x / UNIT) - 1, y: RAIL_START.y };
+        return { cell, unit: null, x: e.clientX, y: e.clientY, touch: e.pointerType === 'touch' };
+      }
+    }
     // A tap on the lid projects onto the ground behind the chest.
     if (this.markers.length) {
       const chest = this.chests.find(c => !c.lid.rotation.x && ray.intersectObject(c.body).length);

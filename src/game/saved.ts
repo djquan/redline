@@ -1,3 +1,5 @@
+import { RAIL_START, RAIL_END } from '../rules/trolley';
+import { footprint, key, type Pt } from '../rules/grid';
 import { validSleeves } from '../rules/memory-belt';
 import { TOP_LEVEL } from '../rules/progression';
 import { validTimeSheet } from '../rules/time-cards';
@@ -55,6 +57,7 @@ export function validEntry(e: Entry) {
     case 'fight': return count(e.falls) && strings(e.fallen) && count(e.living)
       && (e.caught === undefined || (!e.yielded && e.caught === true))
       && (e.aid === undefined || (!e.yielded && validAid(e.aid)))
+      && (e.trainedCrew === undefined || (!e.yielded && e.trainedCrew === true))
       && (e.records === undefined || (!e.yielded && validSleeves(e.records)))
       && (e.hours === undefined || (!e.yielded && validTimeSheet(e.hours)))
       && (e.loot === undefined || (validSpoils(e.loot) && !e.yielded && e.defeated !== undefined && e.loot.drops.length <= e.defeated))
@@ -88,6 +91,30 @@ const validLetter = (letter: Tale['letter']) => letter === undefined || (
 );
 const told = (t: Tale | null | undefined) => (t && legal(t.you) && (t.aid === undefined || validAid(t.aid)) && validLetter(t.letter) && (t.teacher === undefined || MATES.includes(t.teacher)) && MATES.every((m) => t.bonds?.[m]) && Number.isInteger(t.level) && t.level > 0 && t.level <= TOP_LEVEL && t.learned && validPack(t) && record(t.finds) && Object.values(t.finds).every(ids => strings(ids) && ids.every(id => Object.hasOwn(BOONS, id))) && [t.flags, t.slain, t.deeds].every(Array.isArray) ? t : null);
 const list = <T>(x: T[] | undefined): T[] => (Array.isArray(x) ? x : []);
+function validGoal({ goal, scene, party, foes }: SavedFight['plan'], inside: (p: Pt) => boolean) {
+  if (goal === undefined) return true;
+  if (!goal) return false;
+  const pair = (sites: readonly Pt[]) => Array.isArray(sites) && sites.length === 2 && sites.every(inside) && unique(sites.map(key));
+  const knownFoe = (id: string) => foes.some((_, i) => id === 'foe-' + i);
+  switch (goal.kind) {
+    case 'slay': return true;
+    case 'leader': return knownFoe(goal.id);
+    case 'hold': return count(goal.rounds) && goal.rounds > 0 && (goal.guard === undefined || knownFoe(goal.guard));
+    case 'winch': return goal.sites === undefined || (Array.isArray(goal.sites) && goal.sites.length > 0 && goal.sites.every(inside));
+    case 'relay': return goal.sites === undefined || pair(goal.sites);
+    case 'signal': return (goal.sites === undefined || pair(goal.sites)) &&
+      (goal.shoal === undefined || (goal.shoal === true && goal.belt === undefined)) &&
+      (goal.belt === undefined || (!!goal.belt && pair(goal.belt.waltz) && pair(goal.belt.whistle)));
+    case 'trolley': {
+      if (scene !== 'roofs' || !inside(goal.start) || key(goal.start) !== key(RAIL_START)) return false;
+      const clear = (p: Pt) => p.y !== RAIL_START.y || p.x < RAIL_START.x || p.x > RAIL_END + 1;
+      return party.every(p => clear(p.at)) && foes.every(p => p.build || MONSTERS[p.id]?.size !== 'large'
+        ? clear(p.at) : footprint(p.at, 2).every(clear));
+    }
+    default: return false;
+  }
+}
+
 export function playable(f: SavedFight | undefined) {
   const plan = f?.plan, scene = plan && SCENES[plan.scene];
   if (!f || !plan || !scene?.map || !Number.isInteger(plan.seed) || !Number.isInteger(f.mark) ||
@@ -108,7 +135,7 @@ export function playable(f: SavedFight | undefined) {
     plan.party.every(p => p.cookWith === undefined || (MATES.some(m => m === p.cookWith) &&
       plan.party.some(q => q !== p && q.build.id === p.cookWith && q.cookWith === p.build.id))) &&
     unique(plan.party.map(p => p.build.id)) && plan.foes.every(x => x && (x.build ? legal(x.build) : Object.hasOwn(MONSTERS, x.id))) &&
-    [...plan.party, ...plan.foes].every(({ at }) => inside(at));
+    [...plan.party, ...plan.foes].every(({ at }) => inside(at)) && validGoal(plan, inside);
 }
 
 function recoveredRun(r: Run | null | undefined): Run | null {

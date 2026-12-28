@@ -62,6 +62,7 @@ async function above(d: Director, w: World) {
     : 'Four brakes. Three people to work them. I knew I’d forgotten something.');
   await d.say(SYLVIE, 'Toll collectors on the east roof. They’ll take the front wheels off for the steel if we let them.');
   const hold = await d.choose(KAVI, 'I can’t leave this handle. Help me out here.', [
+    ...only(w.has('brake-crew'), { id: 'paint', text: 'Show Kavi the paint. “Give me the fourth brake.”', why: 'You qualified on the trolley' }),
     ...only(w.has('far-phone'), { id: 'brother', text: 'Call your brother. Get everyone in the market up here.' }),
     ...only(w.has('shift-laundry'), { id: 'flat', text: 'Offer the collectors work guarding the new flats.' }),
     { id: 'union', text: 'Promise them a share of the fares.', check: { skill: 'diplomacy', dc: 22 } },
@@ -81,6 +82,10 @@ async function above(d: Director, w: World) {
     w.afterFight(await d.fight(cast, { kind: 'hold', rounds: 4, guard: 'foe-0' }));
     await d.crowd(crew);
     w.flag('guarded-kavi');
+  } else if (hold.id === 'paint') {
+    await d.say(KAVI, 'Wait till you feel the weight through the handle. Now!');
+    await d.say(null, 'Four brakes bite at once. A shower of orange sparks sends the collectors running. You’ve got a second green stripe across your palm.');
+    w.flag('four-brakes');
   } else if (hold.id === 'brother') {
     await d.say(null, 'A line of people in white aprons comes running over the roof with ladles, cleavers, and one enormous frying pan. The east roof empties.');
   } else if (hold.id === 'toll') {

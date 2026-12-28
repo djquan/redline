@@ -67,6 +67,7 @@ function safeSwap(e: Encounter, c: Creature) {
 const goalText = (e: Encounter): string | null => {
   const { goal } = e;
   if (e.relay) return e.relay.connected ? 'Connected' : e.relay.holder ? 'Find socket' : 'Find cable';
+  if (e.trolley) return `Trolley ${e.trolley.pushes}/3`;
   if (e.winch.length) return `Winch ${e.pulls}/2 · ${e.pulls === 2 ? 'Open' : e.operator ? 'Ready' : 'Find'}`;
   if (e.shoal && e.signaled) return e.shoalLeft === 1 ? '1 ray left' : e.shoalLeft + ' rays left';
   if (e.belt && e.signaled) return e.belt.turns === 1 ? 'Hold 1 round' : 'Hold 2 rounds';
@@ -217,12 +218,21 @@ export class Hud {
         onclick: () => this.onSignal({ x: at.x + center, y: at.y + center }),
       }, goal));
     }
+    const car = e.trolley;
+    if (car && goal) {
+      const ready = car.ready(e);
+      this.goal.replaceChildren(h('button', {
+        class: 'find-signal find-trolley' + (ready ? ' find-winch' : ''),
+        'aria-label': `${goal} · Find trolley`,
+        onclick: () => { this.onSignal(car.center); if (ready) this.onSignalPlan?.(car.at); },
+      }, goal, h('span', { class: 'find-detail' }, ready ? 'Find' : car.arrived ? 'Across' : 'Next round')));
+    }
     const records = e.belt?.records;
     if (e.signaled && records?.length && goal) {
       this.goal.replaceChildren(h('button', {
         class: 'find-signal find-winch', 'aria-label': goal + ' · Find a blue record',
         onclick: () => this.onSignal(records[this.nextSignal++ % records.length]!.at),
-      }, goal, h('span', { class: 'find-record' }, 'Find record')));
+      }, goal, h('span', { class: 'find-detail' }, 'Find record')));
     }
     if (e.signals.length && !e.signaled) {
       const unlit = e.signals.filter(s => !s.lit);
@@ -496,7 +506,9 @@ export class Hud {
     const rescue = list.find(a => a.id === 'pull-clear' && !a.blocked && !controls.idle(a));
     const points = list.find(a => a.id === 'switch-track' && !a.blocked);
     const timeCard = list.find(a => usesTimeCard(a) && !a.blocked);
-    const warning = timeCard ? `Gear → ${timeCard.name} ${timeCard.cost ? "or borrow an hour." : "for one more action."}`
+    const push = list.find(a => a.id === 'push-trolley' && !a.blocked);
+    const warning = this.e?.trolley ? !this.e.trolley.ready(this.e) ? 'Kavi resets the brake next round.' : push ? 'Gear → Push trolley. Three pushes win.' : 'Get beside the trolley. Save two actions to push.'
+      : timeCard ? `Gear → ${timeCard.name} ${timeCard.cost ? "or borrow an hour." : "for one more action."}`
       : this.e?.belt && this.e.signaled ? (this.e.belt.records.length ? 'End the round beside a blue record to save it.' : 'Stay alive until the belt stops.')
       : this.e?.shoal && this.e.signaled ? 'Fin guides one ray each round. Free another beside you under Skills.'
       : list.some(a => a.id === 'return-call' && !a.blocked) ? 'Gear → Return call shocks the Receiver and clears your square.'
@@ -517,7 +529,7 @@ export class Hud {
     const parcel = list.find(a => a.id === 'emergency-parcel' && !a.blocked && !controls.idle(a));
     const runHint = bonus ? `+${bonus} on hit${pass ? ' · Attack → Relay' : ''}${parcel ? ' · Parcel heals' : ''}`
       : has(c, 'running-start') && c.turn.actions && !c.turn.free.has('running-start') ? `Move ${runUp(c)} squares at once for Momentum` : null;
-    const cue = (tab: Tab) => tab === 'attack' ? parcel ?? pass ?? signalShot : tab === 'skill' ? release ?? greeting ?? aid : tab === 'move' ? rescue ?? room : tab === 'gear' ? timeCard ?? cable ?? signal ?? card ?? points ?? remedy : undefined;
+    const cue = (tab: Tab) => tab === 'attack' ? parcel ?? pass ?? signalShot : tab === 'skill' ? release ?? greeting ?? aid : tab === 'move' ? rescue ?? room : tab === 'gear' ? push ?? timeCard ?? cable ?? signal ?? card ?? points ?? remedy : undefined;
     const inTab = (t: Tab) => list.filter((a) => (TABS.find((x) => x[0] === t)![2] as readonly string[]).includes(a.group));
     if (selected) this.tab = TABS.find(([, , groups]) => (groups as readonly string[]).includes(selected.group))![0];
     if (!inTab(this.tab).length) this.tab = 'attack';
@@ -534,7 +546,7 @@ export class Hud {
         const i = shown.indexOf(a);
         if (i < 9) this.hotkeys.set(String(i + 1), () => pick(a));
         const label = a.variant && `${SPELLS[a.spell!]!.name}, ${a.variant}, ${a.cost} action${a.cost === 1 ? '' : 's'}`;
-        return h('button', { 'aria-label': label, class: `${look}${usesTimeCard(a) || a === release || a === greeting || a === aid || a === rescue || a === room || a === points || a === remedy || a === signal || a === card || a === parcel || a === pass || a === signalShot ? ' suggested' : ''}${a === selected ? ' chosen' : ''}${controls.idle(a) ? ' idle' : ''}`, 'aria-disabled': a.blocked ? 'true' : null, 'data-action': a.id, onclick: (ev: MouseEvent) => use(a, ev), onpointerenter: (ev: PointerEvent) => { if (ev.pointerType !== 'touch') explain(a, ev.clientX, ev.clientY - 30); }, onpointerleave: (ev: PointerEvent) => { if (ev.pointerType !== 'touch') this.tip(null); } },
+        return h('button', { 'aria-label': label, class: `${look}${a === push || usesTimeCard(a) || a === release || a === greeting || a === aid || a === rescue || a === room || a === points || a === remedy || a === signal || a === card || a === parcel || a === pass || a === signalShot ? ' suggested' : ''}${a === selected ? ' chosen' : ''}${controls.idle(a) ? ' idle' : ''}`, 'aria-disabled': a.blocked ? 'true' : null, 'data-action': a.id, onclick: (ev: MouseEvent) => use(a, ev), onpointerenter: (ev: PointerEvent) => { if (ev.pointerType !== 'touch') explain(a, ev.clientX, ev.clientY - 30); }, onpointerleave: (ev: PointerEvent) => { if (ev.pointerType !== 'touch') this.tip(null); } },
           ...inside, i < 9 ? h('kbd', {}, i + 1) : null);
       };
       const left = (a: Action) => (a.spell && c.caster ? castingsLeft(c, SPELLS[a.spell]!) : null);

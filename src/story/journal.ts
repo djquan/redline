@@ -22,7 +22,8 @@ export function luckOf(log: Entry[], carried: string[]): string[] {
 }
 
 export function encounterKey(...[foes, goal, twist]: Parameters<Director['fight']>) {
-  return JSON.stringify([foes.map(f => [f.id, f.build?.id, f.name, f.guest, f.round]), goal?.kind === 'signal' ? { kind: 'signal' } : goal, twist]);
+  // The High Road used to have two signals. A completed crossing still counts.
+  return JSON.stringify([foes.map(f => [f.id, f.build?.id, f.name, f.guest, f.round]), goal?.kind === 'signal' || goal?.kind === 'trolley' ? { kind: 'signal' } : goal, twist]);
 }
 
 export interface Stage {

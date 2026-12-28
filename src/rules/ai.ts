@@ -59,6 +59,11 @@ function choose(e: Encounter, c: Creature): Command {
   }
   if (!foes.length) return { action: 'end' };
   const find = (id: string) => actions.find((a) => a.id === id);
+  if (e.trolley && isHero(c) && !e.trolley.canHandOff(e, c)) {
+    if (find('push-trolley')) return { action: 'push-trolley' };
+    const leg = find('stride') && e.trolley.route(e, c)?.legs[0];
+    if (leg) return { action: 'stride', target: { point: leg.path.at(-1)! } };
+  }
   if (find('return-call')) return { action: 'return-call' };
   if (find('clock-out')) return { action: 'clock-out' };
   if (find('light-signal')) return { action: 'light-signal' };

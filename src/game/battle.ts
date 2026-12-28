@@ -1,3 +1,5 @@
+import { KAVI } from '../story/market';
+import type { TrolleyRoute } from '../rules/trolley';
 import { usesTimeCard } from '../rules/time-cards';
 import { type Action, type ActionTarget, type Command, type Sortie, actionsFor, aimed, misaimed, sortie, splashTargets, strikeBlocked } from '../rules/actions';
 import { type SignalRoute, signalRoute } from '../rules/signals';
@@ -48,7 +50,7 @@ export class Battle {
   /** Who the active hero last swung at this turn. */
   private aimedAt: string | null = null;
   /** Where a hero is headed when a walk takes more than one action. Getting hurt on the way cancels it. */
-  private march: { id: string; to: Pt; signal?: Pt; then?: { strike: string; at: string } } | null = null;
+  private march: { id: string; to: Pt; signal?: Pt; push?: boolean; then?: { strike: string; at: string } } | null = null;
   readonly tallies = new Map<string, Tally>();
   rounds = 0;
   private wetted: string | null = null;
@@ -159,6 +161,11 @@ export class Battle {
     const here = new Set(present.map((c) => c.id));
     const { pitch } = this.e;
     for (const id of [...stage.units.keys()]) if (!here.has(id) && id !== BUSKER.id) stage.removeUnit(id);
+    if (this.e.trolley) {
+      const { at } = this.e.trolley;
+      await stage.addFigure('extra-brakeman', KAVI.look, at, { ...at, x: at.x + 3 });
+      await stage.rollTrolley(at.x, false);
+    }
     if (pitch && !stage.units.has(BUSKER.id)) await stage.addFigure(BUSKER.id, BUSKER.look, pitch, this.e.creatures[0]!.pos);
     for (const c of present) if (!stage.units.has(c.id)) await stage.addUnit(c);
     const { goal } = this.e;
@@ -258,6 +265,7 @@ export class Battle {
       case 'log': return;
       case 'round': {
         hud.round(ev.round);
+        if (e.trolley) stage.showSignals([], e);
         this.shift();
         if (e.goal.kind === 'hold' && ev.round === e.goal.rounds) { hud.log('Last round. Stay up and it’s over', 'good'); sound.play('arrive'); return stage.wait(0.9); }
         if (e.pitch) stage.say(BUSKER.id, BUSKER.patter[(ev.round - 1) % BUSKER.patter.length]!);
@@ -461,6 +469,18 @@ export class Battle {
         }
         return;
       }
+      case 'trolley': {
+        const car = e.trolley!;
+        stage.look(car.center);
+        actor(ev.id)?.once('Interact');
+        sound.play('doors');
+        await stage.rollTrolley(car.at.x, true);
+        stage.showSignals([], e);
+        stage.say('extra-brakeman', car.arrived ? 'We’re over!' : car.pushes === 1 ? 'First catch. Give me a second.' : 'One more. I can see the roof.');
+        hud.refresh();
+        sound.play(car.arrived ? 'arrive' : 'block');
+        return stage.wait(0.45);
+      }
       case 'belt': {
         stage.showSignals(e.signals, e);
         hud.refresh();
@@ -525,6 +545,10 @@ export class Battle {
     if (this.march?.id === c.id) {
       const { to, then } = this.march, legs = stride.blocked ? null : e.journey(c, to, c.turn.actions);
       if (legs) return Promise.resolve({ action: 'stride', target: { point: legs[0]!.path.at(-1)! } });
+      if (this.march.push && key(c.pos) === key(to) && actions.some(a => a.id === 'push-trolley' && !a.blocked)) {
+        this.march = null;
+        return Promise.resolve({ action: 'push-trolley' });
+      }
       const lamp = this.march.signal, light = actions.find(a => a.id === 'light-signal' && !a.blocked);
       if (lamp && light && key(c.pos) === key(to) && e.nearbySignal(to)?.at === lamp) {
         this.march = null;
@@ -611,23 +635,41 @@ export class Battle {
         if (path && e.inLane(c, path.at(-1))) risks.push('The express is coming through here');
         return risks;
       };
-      const switches = new Map<string, SignalRoute | undefined>();
+      type Route = SignalRoute | TrolleyRoute;
+      const switches = new Map<string, Route | undefined>();
+      const push = actions.find(a => a.id === 'push-trolley' && !a.blocked);
       const light = actions.find(a => a.id === 'light-signal' && !a.blocked);
-      const routeToLamp = (at: Pt | null, over?: Creature) => {
-        if (!at || selected || (over && over !== c) || !e.signals.some(s => !s.lit && key(s.at) === key(at))) return;
-        if (!switches.has(key(at))) switches.set(key(at), signalRoute(e, c, at));
+      const routeToObjective = (at: Pt | null, over?: Creature) => {
+        if (!at || selected || (over && over !== c)) return;
+        const car = e.trolley;
+        if (car ? !car.cells.some(p => key(p) === key(at)) : !e.signals.some(s => !s.lit && key(s.at) === key(at))) return;
+        if (!switches.has(key(at))) switches.set(key(at), car ? car.route(e, c) : signalRoute(e, c, at));
         const route = switches.get(key(at));
-        if (!route || (route.legs.length ? stride.blocked : !light)) return;
+        if (!route || (route.legs.length ? stride.blocked : !(car ? push : light))) return;
         return route;
       };
-      const lampLabel = (route: SignalRoute) => !route.light ? 'Move toward signal' : route.legs.length ? 'Move and light' : 'Light signal';
-      const takeRoute = (route: SignalRoute) => {
-        if (!route.legs.length) { if (light) commit(light); return; }
-        this.march = { id: c.id, to: route.to, ...(route.light && { signal: route.signal.at }) };
+      const routeLabel = (route: Route) => 'push' in route
+        ? !route.push ? 'Move to trolley' : route.legs.length ? 'Move and push' : 'Push trolley'
+        : !route.light ? 'Move toward signal' : route.legs.length ? 'Move and light' : 'Light signal';
+      const takeRoute = (route: Route) => {
+        if (!route.legs.length) {
+          const use = 'push' in route ? push : light;
+          if (use) commit(use);
+          return;
+        }
+        this.march = { id: c.id, to: route.to, ...('push' in route ? { push: route.push } : route.light && { signal: route.signal.at }) };
         commit(stride, { point: route.legs[0]!.path.at(-1)! });
       };
-      const showLamp = (route: SignalRoute) => {
+      const showRoute = (route: Route) => {
         const path = route.legs.flatMap(leg => leg.path.slice(1));
+        if ('push' in route) {
+          const title = routeLabel(route) + ' · ' + route.cost + (route.cost === 1 ? ' action' : ' actions');
+          const effect = route.push ? e.trolley!.pushes === 2 ? 'Get Kavi across to win.' : 'Move the trolley 10 feet. One push per round.'
+            : 'Get closer now. A push takes two actions.';
+          const brief = route.push ? e.trolley!.pushes === 2 ? effect : e.trolley!.crewNote(e, c) : 'Push next turn';
+          hud.tip({ x: hover.x, y: hover.y, title: hud.touch ? brief : title, lines: hud.touch ? [] : [effect], warn: path.length ? warn([c.pos, ...path]) : [] });
+          return path;
+        }
         const last = e.signals.some(s => s.lit);
         const note = route.light && e.belt && !e.belt.ready
           ? last ? 'Hold out until the belt stops.' : 'Start the belt. Two turns to save the records.'
@@ -635,7 +677,7 @@ export class Battle {
           : e.nearbySignal(route.to) === route.signal ? 'Reach it now. Light it next turn.' : 'Keep going next turn.';
         const feet = route.legs.reduce((sum, leg) => sum + leg.cost, 0);
         const title = hud.touch ? (last ? 'Last signal' : 'First signal') + (feet ? ' · ' + feet + ' ft' : '')
-          : lampLabel(route) + ' · ' + route.cost + (route.cost === 1 ? ' action' : ' actions');
+          : routeLabel(route) + ' · ' + route.cost + (route.cost === 1 ? ' action' : ' actions');
         hud.tip({ x: hover.x, y: hover.y, title, lines: hud.touch && route.light && !e.belt ? [] : [note], warn: path.length ? warn([c.pos, ...path]) : [] });
         return path;
       };
@@ -646,9 +688,9 @@ export class Battle {
         const a = selected;
         if (at) groups.hover = [at];
         if (!a || a.aim.kind === 'move') {
-          const move = a ?? stride, lamp = routeToLamp(at, over);
+          const move = a ?? stride, lamp = routeToObjective(at, over);
           if (lamp) {
-            groups.path = showLamp(lamp);
+            groups.path = showRoute(lamp);
             groups.aid = [lamp.to];
           } else if (!move.blocked) {
             const w = walks(move);
@@ -836,8 +878,8 @@ export class Battle {
       const proposal = ({ over, cell }: Meant) => {
         const a = selected;
         if (!a) {
-          const lamp = routeToLamp(cell, over);
-          if (lamp) return { name: lampLabel(lamp), cost: lamp.cost };
+          const lamp = routeToObjective(cell, over);
+          if (lamp) return { name: routeLabel(lamp), cost: lamp.cost };
           if (over?.side === 'foe' && alive(over)) {
             const walk = reachFor(over);
             if (walk) return { name: `Move, then ${walk.strike.name}`, cost: walk.legs.length + walk.strike.cost };
@@ -855,14 +897,14 @@ export class Battle {
       };
 
       // The round display can find a lamp even under an actor or outside the viewport.
-      if (hud.touch && e.signals.length) hud.onSignalPlan = at => {
+      if (hud.touch && (e.signals.length || e.trolley)) hud.onSignalPlan = at => {
         if (selected || guided) return;
-        const lamp = routeToLamp(at);
+        const lamp = routeToObjective(at);
         if (!lamp) { hud.tip(null); return; }
         armed = null;
-        const path = showLamp(lamp);
+        const path = showRoute(lamp);
         stage.paint({ hover: [at], aid: [lamp.to], path, danger: alarm });
-        hud.offer(lampLabel(lamp), lamp.cost, c.turn.actions, () => takeRoute(lamp), () => select(null));
+        hud.offer(routeLabel(lamp), lamp.cost, c.turn.actions, () => takeRoute(lamp), () => select(null));
       };
       hud.onPick = (x, at) => { if (selected?.aim.kind !== 'creature') return false; stage.onClick({ ...at, cell: null, unit: x.id, named: true }, 0); return true; };
       stage.onHover = (p) => { if (!guided) { hover = p; repaint(); } };
@@ -887,7 +929,7 @@ export class Battle {
       const act = ({ over, cell }: Meant) => {
         const a = selected;
         if (!a) {
-          const lamp = routeToLamp(cell, over);
+          const lamp = routeToObjective(cell, over);
           if (lamp) return takeRoute(lamp);
           if (over?.side === 'foe' && alive(over)) {
             const walk = reachFor(over), s = bestStrike(over);

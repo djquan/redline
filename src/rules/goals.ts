@@ -2,7 +2,8 @@ import { MONSTERS } from './data/monsters';
 import type { Goal } from './encounter';
 import type { Cast } from './monster';
 
-export type GoalKind = Goal['kind'];
+/** Arranged encounters can be played on any field. The trolley needs its own rail bed. */
+export type GoalKind = Exclude<Goal['kind'], 'trolley'>;
 export const GOALS: Record<GoalKind, { name: string; about: string }> = {
   relay: { name: 'Run the cable', about: 'Under Gear, take the gold plug and connect it beside the blue socket. Pass it to another hero or defeat all foes.' },
   signal: { name: 'Light the way', about: 'Reach both gold signals. Spend one action under Gear beside each lamp, or defeat the opposition.' },
