@@ -1,8 +1,9 @@
 import { expect, test } from 'vitest';
+import { fresh, importSave } from '../../src/game/saved';
 import { BOONS, FINDS } from '../../src/rules/boons';
 import { toCreature } from '../../src/rules/character';
 import { willing } from '../../src/story/doors';
-import { isEnding, LETTERS } from '../../src/story/letters';
+import { isEnding, LETTERS, markEnding } from '../../src/story/letters';
 import { World } from '../../src/story/world';
 import { CALLS } from '../../src/story/radio';
 import { read } from './reader';
@@ -38,4 +39,31 @@ test('the private earpiece improves initiative and Will without altering the Las
   BOONS.earpiece!.grant(hero);
   expect(hero.initiative).toBe(initiative + 2);
   expect(hero.saves.will).toBe(will + 1);
+});
+
+test('one postbox keeps both replies to all nine letters across new heroes and save transfers', async () => {
+  let book = fresh();
+  for (const id of ends) {
+    book.endings.push(id);
+    book.post[id] = 'Morgan';
+  }
+  const signatures: typeof book.replies = {};
+  for (const [i, id] of ends.entries()) {
+    for (const channel of ['line', 'air'] as const) {
+      const seed = 320 + 2 * i + Number(channel === 'air');
+      const mode = channel === 'line' ? 'private' : 'match';
+      const { tale, problems } = await read(seed, {
+        letter: { id, to: book.post[id]! }, quit: 0.14, lootSeed: seed,
+        visit: ids => ['receiver', 'dispatch', 'mic'].find(x => ids.includes(x)),
+        lean: cs => [mode, 'answer'].find(want => cs.some(c => c.id === want)),
+      });
+      expect(problems).toEqual([]);
+      expect(markEnding(book, tale)?.reply).toEqual({ id, channel });
+      (signatures[id] ??= {})[channel] = tale.you.name;
+      book = importSave(JSON.stringify(book));
+      expect(book.replies).toEqual(signatures);
+      expect(book.post[id]).toBe('Morgan');
+      expect(markEnding(book, tale)?.reply).toBeUndefined();
+    }
+  }
 });
