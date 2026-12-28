@@ -6,11 +6,9 @@ import { crossedFoes } from '../rules/field-lessons';
 import { PILOT } from '../story/river-and-orchard';
 import { tallyLights } from '../render/pilot-boat';
 import { KAVI } from '../story/market';
-import type { CableRoute } from '../rules/relay';
-import type { TrolleyRoute } from '../rules/trolley';
+import { type Arrival, type ObjectiveRoute, findWinch, objectiveRoute } from './objective-route';
 import { usesTimeCard } from '../rules/time-cards';
 import { type Action, type ActionTarget, type Command, type Sortie, actionsFor, aimed, misaimed, sortie, splashTargets, strikeBlocked } from '../rules/actions';
-import { type SignalRoute, signalRoute } from '../rules/signals';
 import type { TrackMove } from '../rules/rescue';
 import type { DamageType } from '../rules/core';
 import { type Creature, alive, canAct, condition, isHero } from '../rules/creature';
@@ -59,7 +57,7 @@ export class Battle {
   /** Who the active hero last swung at this turn. */
   private aimedAt: string | null = null;
   /** Where a hero is headed when a walk takes more than one action. Getting hurt on the way cancels it. */
-  private march: { id: string; to: Pt; signal?: Pt; push?: boolean; cable?: 'take-cable' | 'plug-in'; then?: { strike: string; at: string } } | null = null;
+  private march: { id: string; to: Pt; arrival?: Arrival; then?: { strike: string; at: string } } | null = null;
   readonly tallies = new Map<string, Tally>();
   rounds = 0;
   private wetted: string | null = null;
@@ -699,19 +697,11 @@ export class Battle {
     if (this.march?.id === c.id) {
       const { to, then } = this.march, legs = stride.blocked ? null : e.journey(c, to, c.turn.actions);
       if (legs) return Promise.resolve({ action: 'stride', target: { point: legs[0]!.path.at(-1)! } });
-      const cable = this.march.cable;
-      if (cable && key(c.pos) === key(to) && actions.some(a => a.id === cable && !a.blocked)) {
+      const arrival = this.march.arrival;
+      if (arrival && key(c.pos) === key(to) && actions.some(a => a.id === arrival.action && !a.blocked)
+        && (arrival.action !== 'light-signal' || e.nearbySignal(to)?.at === arrival.at)) {
         this.march = null;
-        return Promise.resolve({ action: cable });
-      }
-      if (this.march.push && key(c.pos) === key(to) && actions.some(a => a.id === 'push-trolley' && !a.blocked)) {
-        this.march = null;
-        return Promise.resolve({ action: 'push-trolley' });
-      }
-      const lamp = this.march.signal, light = actions.find(a => a.id === 'light-signal' && !a.blocked);
-      if (lamp && light && key(c.pos) === key(to) && e.nearbySignal(to)?.at === lamp) {
-        this.march = null;
-        return Promise.resolve({ action: light.id, target: {} });
+        return Promise.resolve({ action: arrival.action, ...(arrival.action === 'light-signal' && { target: {} }) });
       }
       const strike = then && actions.find((a) => a.id === then.strike), target = then && { creatures: [then.at] };
       if (strike && !strike.blocked && key(c.pos) === key(to) && !condition(c, 'prone') && aimed(e, c, strike, target!)) { this.march = null; this.aimedAt = then!.at; return Promise.resolve({ action: strike.id, target: target! }); }
@@ -794,72 +784,29 @@ export class Battle {
         if (path && e.inLane(c, path.at(-1))) risks.push('The express is coming through here');
         return risks;
       };
-      type Route = SignalRoute | TrolleyRoute | CableRoute;
-      const switches = new Map<string, Route | undefined>();
-      const push = actions.find(a => a.id === 'push-trolley' && !a.blocked);
-      const light = actions.find(a => a.id === 'light-signal' && !a.blocked);
-      const cable = actions.find(a => (a.id === 'take-cable' || a.id === 'plug-in') && !a.blocked);
-      const actionAt = (route: Route) => 'end' in route ? cable : 'push' in route ? push : light;
+      const plans = new Map<string, ObjectiveRoute | undefined>();
+      const onArrival = (r: ObjectiveRoute) => actions.find(a => a.id === r.arrival?.action && !a.blocked);
       const routeToObjective = (at: Pt | null, over?: Creature) => {
-        if (!at || selected || (over && over !== c)) return;
-        const car = e.trolley, line = e.relay;
-        const here = (p: Pt) => key(at) === key(p);
-        if (line) {
-          if (!here(line.holder ? line.socket : line.plug)) return;
-        } else if (car ? !car.cells.some(here) : !e.signals.some(s => !s.lit && here(s.at))) return;
-        if (!switches.has(key(at))) switches.set(key(at), line ? line.route(e, c) : car ? car.route(e, c) : signalRoute(e, c, at));
-        const route = switches.get(key(at));
-        if (!route || (route.legs.length ? stride.blocked : !actionAt(route))) return;
+        if (!at || selected || (over && over !== c) || !(e.relay || e.trolley || e.signals.length)) return;
+        if (!plans.has(key(at))) plans.set(key(at), objectiveRoute(e, c, at));
+        const route = plans.get(key(at));
+        if (!route || (route.legs.length ? stride.blocked : !onArrival(route))) return;
         return route;
       };
-      const routeLabel = (route: Route) => {
-        if ('end' in route) {
-          if (!route.use) return route.end === 'plug' ? 'Move toward cable' : 'Move toward socket';
-          if (route.use === 'take-cable') return route.legs.length ? 'Move and take' : 'Take cable';
-          return route.legs.length ? 'Move and plug in' : 'Plug in';
-        }
-        if ('push' in route) return !route.push ? 'Move to trolley' : route.legs.length ? 'Move and push' : 'Push trolley';
-        return !route.light ? 'Move toward signal' : route.legs.length ? 'Move and light' : 'Light signal';
-      };
-      const takeRoute = (route: Route) => {
+      const takeRoute = (route: ObjectiveRoute) => {
         if (!route.legs.length) {
-          const use = actionAt(route);
+          const use = onArrival(route);
           if (use) commit(use);
           return;
         }
-        this.march = { id: c.id, to: route.to };
-        if ('end' in route) this.march.cable = route.use;
-        else if ('push' in route) this.march.push = route.push;
-        else if (route.light) this.march.signal = route.signal.at;
+        this.march = { id: c.id, to: route.to, ...(route.arrival && { arrival: route.arrival }) };
         commit(stride, { point: route.legs[0]!.path.at(-1)! });
       };
-      const showRoute = (route: Route) => {
+      const showRoute = (route: ObjectiveRoute) => {
         const path = route.legs.flatMap(leg => leg.path.slice(1));
-        if ('end' in route) {
-          const brief = route.use === 'take-cable' ? 'Gold plug · −10 ft Speed' : route.use === 'plug-in' ? 'Connect to win'
-            : route.end === 'plug' ? 'Pick up next turn' : 'Keep going next turn';
-          const title = routeLabel(route) + ' · ' + route.cost + (route.cost === 1 ? ' action' : ' actions');
-          hud.tip({ x: hover.x, y: hover.y, title: hud.touch ? brief : title, lines: hud.touch ? [] : [brief], warn: path.length ? warn([c.pos, ...path]) : [] });
-          return path;
-        }
-        if ('push' in route) {
-          const title = routeLabel(route) + ' · ' + route.cost + (route.cost === 1 ? ' action' : ' actions');
-          const effect = route.push ? e.trolley!.pushes === 2 ? 'Get Kavi across to win.' : 'Move the trolley 10 feet. One push per round.'
-            : 'Get closer now. A push takes two actions.';
-          const brief = route.push ? e.trolley!.pushes === 2 ? effect : e.trolley!.crewNote(e, c) : 'Push next turn';
-          hud.tip({ x: hover.x, y: hover.y, title: hud.touch ? brief : title, lines: hud.touch ? [] : [effect], warn: path.length ? warn([c.pos, ...path]) : [] });
-          return path;
-        }
-        const last = e.signals.some(s => s.lit);
-        const note = route.light && e.belt && !e.belt.ready
-          ? last ? 'Hold out until the belt stops.' : 'Start the belt. Two turns to save the records.'
-          : route.light && e.tickets && !last ? 'Fresh ticket next round.'
-          : route.light ? last ? (e.shoal ? 'Open the channel for Fin.' : 'Light the last signal to win.') : 'One more signal after this.'
-          : e.nearbySignal(route.to) === route.signal ? 'Reach it now. Light it next turn.' : 'Keep going next turn.';
-        const feet = route.legs.reduce((sum, leg) => sum + leg.cost, 0);
-        const title = hud.touch ? (last ? 'Last signal' : 'First signal') + (feet ? ' · ' + feet + ' ft' : '')
-          : routeLabel(route) + ' · ' + route.cost + (route.cost === 1 ? ' action' : ' actions');
-        hud.tip({ x: hover.x, y: hover.y, title, lines: hud.touch && route.light && !e.belt ? [] : [note], warn: path.length ? warn([c.pos, ...path]) : [] });
+        const title = hud.touch ? route.brief : route.label + ' · ' + route.cost + (route.cost === 1 ? ' action' : ' actions');
+        const lines = hud.touch && !route.keepDetailOnTouch ? [] : [route.detail ?? route.brief];
+        hud.tip({ x: hover.x, y: hover.y, title, lines, warn: path.length ? warn([c.pos, ...path]) : [] });
         return path;
       };
       let alarm: Pt[] = [];
@@ -869,10 +816,10 @@ export class Battle {
         const a = selected;
         if (at) groups.hover = [at];
         if (!a || a.aim.kind === 'move') {
-          const move = a ?? stride, lamp = routeToObjective(at, over);
-          if (lamp) {
-            groups.path = showRoute(lamp);
-            groups.aid = [lamp.to];
+          const move = a ?? stride, objective = routeToObjective(at, over);
+          if (objective) {
+            groups.path = showRoute(objective);
+            groups.aid = [objective.to];
           } else if (!move.blocked) {
             const w = walks(move);
             const tiles = routes(move);
@@ -1130,8 +1077,8 @@ export class Battle {
       const proposal = ({ over, cell }: Meant) => {
         const a = selected;
         if (!a) {
-          const lamp = routeToObjective(cell, over);
-          if (lamp) return { name: routeLabel(lamp), cost: lamp.cost };
+          const objective = routeToObjective(cell, over);
+          if (objective) return { name: objective.label, cost: objective.cost };
           if (over?.side === 'foe' && alive(over)) {
             const walk = reachFor(over);
             if (walk) return { name: `Move, then ${walk.strike.name}`, cost: walk.legs.length + walk.strike.cost };
@@ -1148,20 +1095,25 @@ export class Battle {
         return cell && lands(a, cell) ? a : null;
       };
 
-      // The round display can find a lamp even under an actor or outside the viewport.
-      if (hud.touch && (e.signals.length || e.trolley || e.relay)) hud.onSignalPlan = at => {
+      // The round display can find an objective even under an actor or outside the viewport.
+      if (hud.touch && (e.signals.length || e.trolley || e.relay || e.winch.length)) hud.onSignalPlan = at => {
         if (selected || guided) return;
-        const lamp = routeToObjective(at);
-        if (!lamp) {
+        if (e.operator) {
+          hud.tip({ x: 0, y: 0, title: e.operator.name + ' is on the winch',
+            lines: [e.pulls ? 'Stay until round end to win.' : 'Stay until round end for the first pull.'] });
+          return;
+        }
+        const objective = e.winch.length ? (!stride.blocked && findWinch(e, c)) : routeToObjective(at);
+        if (!objective) {
           const holder = e.relay?.holder;
           hud.tip(holder && holder !== c ? { x: 0, y: 0, title: holder.name + ' has the cable',
             lines: ['Stand beside them and use Gear → Take cable to take over.'] } : null);
           return;
         }
         armed = null;
-        const path = showRoute(lamp);
-        stage.paint({ hover: [at], aid: [lamp.to], path, danger: alarm });
-        hud.offer(routeLabel(lamp), lamp.cost, c.turn.actions, () => takeRoute(lamp), () => select(null));
+        const path = showRoute(objective);
+        stage.paint({ hover: [at], aid: [objective.to], path, danger: alarm });
+        hud.offer(objective.label, objective.cost, c.turn.actions, () => takeRoute(objective), () => select(null));
       };
       hud.onPick = (x, at) => { if (selected?.aim.kind !== 'creature') return false; stage.onClick({ ...at, cell: null, unit: x.id, named: true }, 0); return true; };
       stage.onHover = (p) => { if (!guided) { hover = p; repaint(); } };
@@ -1194,8 +1146,8 @@ export class Battle {
       const act = ({ over, cell }: Meant) => {
         const a = selected;
         if (!a) {
-          const lamp = routeToObjective(cell, over);
-          if (lamp) return takeRoute(lamp);
+          const objective = routeToObjective(cell, over);
+          if (objective) return takeRoute(objective);
           if (over?.side === 'foe' && alive(over)) {
             const walk = reachFor(over), s = bestStrike(over);
             if (walk) { this.march = { id: c.id, to: walk.legs.at(-1)!.path.at(-1)!, then: { strike: walk.strike.id, at: over.id } }; commit(stride, { point: walk.legs[0]!.path.at(-1)! }); }

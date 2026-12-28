@@ -18514,3 +18514,27 @@ test('Find cable prices the pickup, remembers the runner and finishes the last f
   await go.tap();
   await expect(page.locator('.modal')).toContainText('line is live');
 });
+
+test('Find winch prices the approach, leaves a spare action and explains when the pull happens', async ({ page }) => {
+  await trainingFight(page, {
+    scene: 'metro', time: 'night', seed: 1, challenge: 'easy',
+    party: [{ build: { ...PREMADES[4]!, level: 9 }, at: { x: 4, y: 5 } }],
+    foes: [{ id: 'giant-rat', at: { x: 19, y: 5 }, hp: 90 }],
+    goal: { kind: 'winch', sites: [{ x: 8, y: 5 }] },
+  });
+  const find = page.locator('.find-winch'), tip = page.locator('.tip');
+  await find.tap();
+  await expect(tip.locator('.go')).toHaveText('Move to winch');
+  await expect(tip).toContainText('Pull at round end');
+  await expect(tip).toContainText('1 action · 2 left');
+  expect(await lost(page, '.tip')).toEqual([]);
+  await tip.locator('.go').tap();
+  await expect(find).toHaveText('Winch 0/2 · Ready');
+  await page.setViewportSize({ width: 712, height: 363 });
+  await find.tap();
+  await expect(tip).toContainText('Grukka Two-Rivers is on the winch');
+  await expect(tip).toContainText('Stay until round end');
+  expect(await lost(page, '.tip')).toEqual([]);
+  await expect(tip.locator('.go')).toHaveCount(0);
+  expect(await page.evaluate(() => window.redline.battle!.e.active!.turn.actions)).toBe(2);
+});

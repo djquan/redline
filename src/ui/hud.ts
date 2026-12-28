@@ -233,7 +233,10 @@ export class Hud {
       const at = e.winch[0]!, center = e.winch.length === 4 ? 1 : 0.5;
       this.goal.replaceChildren(h('button', {
         class: 'find-signal find-winch', title: 'Show the winch. Keep a hero here at the end of any two rounds.',
-        onclick: () => this.onSignal({ x: at.x + center, y: at.y + center }),
+        onclick: () => {
+          this.onSignal({ x: at.x + center, y: at.y + center });
+          this.onSignalPlan?.(at);
+        },
       }, goal));
     }
     const car = e.trolley;

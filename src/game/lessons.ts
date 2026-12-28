@@ -33,7 +33,8 @@ export const LESSONS: Record<string, Lesson> = {
   },
   winch: {
     title: 'Two pulls raise the gate',
-    text: () => 'Select Winch to see the blue squares. A conscious hero on any one of them pulls the winch at the end of the round. Get two pulls or defeat every foe.',
+    text: touch => (touch ? 'Tap Winch to plan a move onto a blue square.' : 'Select Winch to see the blue squares.') +
+      ' A conscious hero there at round end pulls the winch. Get two pulls or defeat every foe.',
     when: e => e.winch.length > 0,
   },
   trolley: {

@@ -60,3 +60,9 @@ export function signalRoute(e: Encounter, c: Creature, target?: Pt): SignalRoute
   }, 1);
   if (route) return { to: route.to, legs: route.legs, signal: route.site, light: route.ready, cost: route.cost };
 }
+
+/** Standing on the winch costs no action. It pulls at round end, once for the whole team. */
+export function winchRoute(e: Encounter, c: Creature) {
+  if (!e.winch.length || e.operator || e.winner) return;
+  return approachSite(e, c, p => e.winch.find(site => same(site, p)), 0);
+}

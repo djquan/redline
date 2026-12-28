@@ -1,3 +1,5 @@
+import { winchRoute } from '../../src/rules/signals';
+import { freshTurn } from '../../src/rules/creature';
 import { expect, test } from 'vitest';
 import { Timeline } from '../../src/game/timeline';
 import { won } from '../../src/game/outcome';
@@ -84,4 +86,30 @@ test('every board gets a clear four-square winch and a repeatable battle plan', 
     }
     expect(Timeline.resume(structuredClone(t.save())).e.winch).toEqual(winch);
   }
+});
+
+test('Find chooses an open winch square, charging only for movement, and stops offering moves once it is held', () => {
+  const { e, a, b, rat } = gate();
+  a.pos = { x: 9, y: 2 };
+  b.pos = { x: 19, y: 3 };
+  a.turn = freshTurn(3);
+  b.turn = freshTurn(3);
+  rat.pos = e.winch[0]!;
+  const route = winchRoute(e, a)!;
+  expect(route.to).toEqual(e.winch[1]);
+  expect(route.cost).toBe(route.legs.length);
+  expect(route.ready).toBe(true);
+  expect(e.pulls).toBe(0);
+  expect(e.operator).toBeUndefined();
+  a.pos = route.to;
+  expect(e.operator).toBe(a);
+  expect(winchRoute(e, b)).toBeUndefined();
+  a.hp = 0;
+  expect(winchRoute(e, b)).toBeUndefined();
+  rat.pos = { x: 0, y: 1 };
+  b.turn = freshTurn(1);
+  const part = winchRoute(e, b)!;
+  expect(part.ready).toBe(false);
+  expect(part.legs).toHaveLength(1);
+  expect(part.to.x).toBeLessThan(b.pos.x);
 });
