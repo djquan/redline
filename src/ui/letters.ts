@@ -29,7 +29,7 @@ export function letters(book: Post, back: () => void, addressed: string | null |
     h('div', { class: 'post-office' },
       h('header', { class: 'head' }, h('h1', {}, 'Dead Letters'), h('button', { 'data-back': true, onclick: back }, 'Main menu')),
       h('p', {}, `${book.endings.length} of ${ids.length} delivered · ${replies} of ${ids.length * CHANNELS.length} replies. `, book.endings.length < ids.length ? 'Ask for a clue on any sealed letter.' : 'Nothing left on the shelf.'),
-      h('div', { class: 'sorting' }, box, paper), transcript(last)));
+      h('div', { class: 'sorting' }, box, paper), transcript(last)?.log));
   function read(id: keyof typeof LETTERS) {
     const mail = LETTERS[id], seen = book.endings.includes(id);
     box.querySelectorAll('button').forEach((b, i) => b.setAttribute('aria-pressed', String(ids[i] === id)));

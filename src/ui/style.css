@@ -1627,7 +1627,8 @@ canvas[data-stamp] { width: 21px; height: 21px; margin-right: 5px; vertical-alig
 .last-line b, .current-page .answer b { font: 700 14px var(--sign); margin-right: 4px; }
 .byline { display: flex; align-items: center; gap: 9px; color: #f1c177; }
 .byline .face { width: 34px; height: 34px; border-radius: 5px; }
-.last-line .byline { display: inline-flex; vertical-align: middle; margin-right: 8px; }
+.last-line .attribution { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-bottom: 5px; }
+.last-line .attribution button { color: #b8dcf5; font: 700 14px var(--sign); min-height: 44px; padding: 6px 10px; }
 .recent { display: flex; flex-wrap: wrap; gap: 6px 18px; font: 400 14px/1.35 var(--sign); color: #c0c2cf; }
 .recent li { display: flex; align-items: center; flex-wrap: wrap; gap: 3px 7px; }
 .recent li::before { content: ''; width: 5px; height: 5px; background: #8c8ea0; transform: rotate(45deg); }

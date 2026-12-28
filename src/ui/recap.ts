@@ -5,13 +5,30 @@ import { STAMPS } from '../rules/stamps';
 import { impression } from '../render/ink';
 import type { Scene } from '../world/scenes';
 import { type Notice, type World, MATES, buildOf } from '../story/world';
-import { CAROL, COYLE, DENISE, DREG, HESSA, HOB, KEEPER, MOTORMAN, NETTLE, RAY, TERN, VANE, VELL, VOLUNTEERS } from '../story/people';
+import { ABERNATHY, ALDIS, CAROL, COYLE, DENISE, DREG, GIRL, HESSA, HOB, JULES, JUNE, KEEPER, MOTHER, MOTORMAN, NETTLE, RAY, TERN, VANE, VELL, VOLUNTEERS, WET_HAT } from '../story/people';
+import { passenger as AN } from '../story/barley';
+import { DOT } from '../story/dot';
+import { JO, MARCUS } from '../story/lost-call';
+import { CALLS, LOU } from '../story/radio';
+import { LEN, VIOLET } from '../story/thursday';
+import { ARTHUR } from '../story/window';
+import { RITA } from '../story/yard';
 import { findArt } from './findArt';
 import { face, h } from './dom';
 
 // Only use names already present in a line. Unidentified voices stay anonymous.
-const speakers = new Map([...MATES.map(buildOf), ...VOLUNTEERS, CAROL, COYLE, DENISE, DREG, HESSA,
-  HOB, KEEPER, MOTORMAN, NETTLE, RAY, TERN, VANE, VELL].map(person => [person.name, person.look]));
+const speakers = new Map([...MATES.map(buildOf), ...VOLUNTEERS, ABERNATHY, ALDIS, AN, ARTHUR, CAROL,
+  COYLE, DENISE, DOT, DREG, GIRL, HESSA, HOB, JO, JULES, JUNE, KEEPER, LEN, LOU, MARCUS, MOTHER,
+  MOTORMAN, NETTLE, RAY, RITA, TERN, VANE, VELL, VIOLET, WET_HAT].map(person => [person.name, person.look]));
+
+// Connect calls, letters and meetings without changing the byline on the original exchange.
+const aliases = new Map([
+  [CALLS.open.caller, DOT.name], [CALLS.seated.caller, LEN.name], [CALLS.terminus.caller, AN.name],
+  [CALLS.dean.caller, 'Sela'], [CALLS.nonstop.caller, 'Mr Saye'], [CALLS.forward.caller, 'Nell'],
+  ['Marcus', MARCUS.name],
+]);
+const nameOf = (name: string) => name.split(' · ', 1)[0]!;
+const voice = (name: string) => aliases.get(nameOf(name)) ?? nameOf(name);
 
 function byline(name: string, needle = '') {
   const look = speakers.get(name);
@@ -36,7 +53,7 @@ function update(news: Notice) {
     stamp && h('span', {}, impression(stamp), STAMPS[stamp].name));
 }
 
-export function currentPage(w: World, { scene, chapter, lead, choice, reply }: Recap) {
+export function currentPage(w: World, { scene, chapter, lead, choice, reply }: Recap, recall?: () => void) {
   const { level, silver } = w.tale;
   return h('section', { class: 'current-page' },
     h('div', { class: 'chapter-print' },
@@ -47,7 +64,8 @@ export function currentPage(w: World, { scene, chapter, lead, choice, reply }: R
         w.has('seats') && h('span', {}, w.full ? 'Every seat taken' : `${w.seats} empty seats`))),
     lead && h('p', { class: 'lead' }, lead),
     choice && h('p', { class: 'answer' }, h('b', {}, 'You chose '), `“${choice}”`),
-    reply && h('p', { class: 'last-line' }, reply.speaker && byline(reply.speaker), reply.line),
+    reply && h('p', { class: 'last-line' }, reply.speaker && h('span', { class: 'attribution' },
+      byline(reply.speaker), recall && h('button', { onclick: recall }, 'Earlier lines')), reply.line),
     w.recent.length > 0 && h('ul', { class: 'recent', 'aria-label': 'Recent changes' }, w.recent.map(update)));
 }
 
@@ -77,13 +95,22 @@ function highlighted(value: string, needle: string) {
 const PAGE = 30;
 
 /** Keep dialogue outside the DOM until the player opens the log, then show a page at a time. */
-export function transcript(past: ChapterLog[], current?: Exchange[]) {
+export function transcript(past: ChapterLog[], current?: Exchange[], reply?: Recap['reply']) {
   const chapters = past.map(({ id, history }) => ({ id, title: STORY.find(c => c.id === id)!.title, history }));
   if (current?.length) chapters.push({ id: 'current', title: 'This chapter', history: current });
   if (!chapters.length) return null;
   chapters.reverse();
-  const rows = chapters.flatMap(({ id, title, history }) => history.toReversed().map(turn => ({ id, title, turn })));
-  const names = [...new Set(rows.flatMap(({ turn }) => turn.speaker ? [turn.speaker] : []))].sort();
+  const rows = chapters.flatMap(({ id, title, history }) => history.toReversed().map(turn => ({
+    id, title, turn, who: turn.speaker && voice(turn.speaker),
+  })));
+  const labels = new Map<string, string>();
+  for (const { who, turn } of rows) {
+    if (!who || !turn.speaker) continue;
+    if (turn.speaker === who || !labels.has(who)) labels.set(who, nameOf(turn.speaker));
+  }
+  const active = reply?.speaker && voice(reply.speaker);
+  if (active && active === reply?.speaker && labels.has(active)) labels.set(active, active);
+  const names = [...labels.values()].sort();
   const list = h('ol', { 'aria-label': 'Earlier dialogue' });
   const chapter = h('select', { 'aria-label': 'Choose chapter' },
     h('option', { value: 'all' }, 'All chapters'),
@@ -122,9 +149,9 @@ export function transcript(past: ChapterLog[], current?: Exchange[]) {
   }
   function show() {
     const key = filter.value, needle = plain(query.value.trim());
-    results = rows.filter(({ id, turn }) => {
+    results = rows.filter(({ id, turn, who }) => {
       if (chapter.value !== 'all' && chapter.value !== id) return false;
-      if (key !== 'all' && (key === 'choices' ? !turn.chosen : turn.speaker !== key)) return false;
+      if (key !== 'all' && (key === 'choices' ? !turn.chosen : !who || labels.get(who) !== key)) return false;
       if (!needle) return true;
       if (!index.has(turn)) index.set(turn, plain([turn.speaker, ...turn.lines, turn.chosen, turn.check].join(' ')));
       return index.get(turn)!.includes(needle);
@@ -143,7 +170,18 @@ export function transcript(past: ChapterLog[], current?: Exchange[]) {
   log.ontoggle = () => {
     if (!log.open) return;
     if (!total.textContent) show();
-    summary.scrollIntoView({ block: 'start' });
+    if (!list.contains(document.activeElement)) summary.scrollIntoView({ block: 'start' });
   };
-  return log;
+  const speaker = active && labels.get(active);
+  const recall = speaker && rows.some(({ turn, who }) => who === active && turn.lines.some(line => line !== reply?.line)) ? () => {
+    chapter.value = 'all';
+    filter.value = speaker;
+    query.value = '';
+    show();
+    log.open = true;
+    const first = list.querySelector('li');
+    first?.focus({ preventScroll: true });
+    first?.scrollIntoView({ block: 'start' });
+  } : undefined;
+  return { log, recall };
 }

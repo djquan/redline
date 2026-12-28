@@ -26,7 +26,7 @@ On **Training**, when your class or general feat slots are full, the heading tel
 
 ## Your party and its pack
 
-Open **Pack** between fights and select a portrait. On a small screen, switch between **Inventory** and **Character sheet**. The sheet includes the effects of the hero’s equipped finds. **The story so far** keeps track of your companions, choices and leads. Open **Read back this chapter** to catch a missed line. Once you leave the tavern, **Read back this journey** includes earlier chapters too. Search for a word, filter by speaker or choose **Your choices** to see your answers and the results of skill checks. The newest lines come first.
+Open **Pack** between fights and select a portrait. On a small screen, switch between **Inventory** and **Character sheet**. The sheet includes the effects of the hero’s equipped finds. **The story so far** keeps track of your companions, choices and leads. When you meet someone again, tap **Earlier lines** by their name to read what they told you, even if you first heard them on the phone. Open **Read back this chapter** to catch a missed line. Once you leave the tavern, **Read back this journey** includes earlier chapters too. Search for a word, filter by speaker or choose **Your choices** to see your answers and the results of skill checks. The newest lines come first.
 
 After an ending, find the transcript below the envelopes in **Dead Letters**. Choosing a hero for a new story starts a new transcript. Your letters and endings stay on file. Older saves start recording in the chapter you resume.
 

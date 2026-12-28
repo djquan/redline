@@ -5076,6 +5076,48 @@ test.describe('Below the Dial', () => {
     await expect(page.locator('.dialogue')).toContainText(answer);
   });
 
+  test('recognize Dot at the Fox drawer and read back her call without revealing her next line', async ({ page }) => {
+    await visit(page, 'open');
+    const story = page.getByRole('button', { name: 'The story so far' });
+    const recap = page.locator('.story-so-far');
+    const earlier = recap.getByRole('button', { name: 'Earlier lines' });
+    await page.locator('[data-choice=private]').tap();
+    await expect(page.locator('.dialogue h2')).toContainText('on the phone');
+    await story.tap();
+    await expect(recap.locator('.last-line .face')).toHaveCount(0);
+    await expect(earlier).toHaveCount(0);
+    await recap.locator('[data-back]').tap();
+    await tapThrough(page, '[data-choice=investigate]');
+    await tapThrough(page, '.marker:has-text("Fox drawer")');
+    await expect(page.locator('.dialogue')).toContainText('Under F');
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+    await page.setViewportSize({ width: 344, height: 545 });
+    await tapThrough(page, '.dialogue:has-text("Under F") .next');
+    await expect(page.locator('.speaker-name')).toHaveText('Dot');
+    await story.tap();
+    await expect(recap.locator('.last-line .face')).toBeVisible();
+    await earlier.tap();
+    const log = recap.locator('.chapter-log');
+    await expect(log.getByLabel('Show dialogue')).toHaveValue('Dot');
+    await expect(log.locator('li').first()).toBeFocused();
+    await expect(log.locator('li .byline').first()).toBeInViewport({ ratio: 1 });
+    await expect(log.locator('li')).toHaveCount(2);
+    await expect(log.locator('ol')).toContainText('lost a glove holding the door for me');
+    await expect(log.locator('ol')).not.toContainText('Lou Finch');
+    await expect(recap).not.toContainText('That’s my friend’s hand');
+    await page.setViewportSize({ width: 751, height: 390 });
+    await log.getByLabel('Show dialogue').selectOption('all');
+    await expect(log.locator('ol')).toContainText('Lou Finch');
+    await log.getByRole('searchbox').fill('studio');
+    await earlier.tap();
+    await expect(log.getByRole('searchbox')).toHaveValue('');
+    await expect(log.locator('li .byline').first()).toBeInViewport({ ratio: 1 });
+    await expect(log.locator('li')).toHaveCount(2);
+    await recap.locator('[data-back]').tap();
+    await expect(page.locator('.dialogue')).toContainText('I know your voice');
+  });
+
   test('a private call still introduces the caller and gives a keepsake', async ({ page }) => {
     await visit(page);
     await page.locator('[data-choice=private]').tap();
