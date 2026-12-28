@@ -1,3 +1,4 @@
+import { homeGlass, cakeNote } from './home-service';
 import { otherPlatform } from './other-platform';
 import { outfielder, partyBreeze, toss } from './ball-field';
 import { eveningService } from './market';
@@ -886,6 +887,8 @@ export class Stage {
   }
 
   perform(shot: StoryShot | { print: HTMLCanvasElement }, hero: string) {
+    if (typeof shot === 'object' && 'cakeNote' in shot) return this.insert(cakeNote(shot.signed, shot.cakeNote).view);
+    if (typeof shot === 'object' && 'homeGlass' in shot) { const { view, page } = homeGlass(shot.homeGlass); return this.insert(view, page); }
     if (typeof shot === 'object' && 'barley' in shot) return this.insert(seedPrint(shot.barley));
     if (typeof shot === 'object' && 'paySlip' in shot) return this.insert(paySlip(shot));
     if (typeof shot === 'object' && 'rollBook' in shot) return this.insert(rollBook(shot.rollBook));

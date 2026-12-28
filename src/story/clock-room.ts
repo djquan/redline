@@ -73,7 +73,7 @@ async function downstairs(d: Director, w: World, em: Required<Speaker>) {
   await d.look({ x: 3, y: 5.62 }, 0.65);
   await d.say(LUZ, 'Give him the number. I’ll put him straight through.');
   await d.say(null, 'Em lays a finger on the last digit. Three.');
-  await d.say(em, 'I’ll go up and get it. Will you be all right getting back?');
+  await d.say(em, 'I’ll go up and get it. Wait.');
   w.flag('yellow-gloves');
   w.did('Em found the friend who kept them company behind the glass. Seven windows down, a man needs a hand.');
 }

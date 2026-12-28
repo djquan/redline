@@ -1,0 +1,230 @@
+import { firstName, MATES } from './companions';
+import type { Bystander, Chapter, Director, Speaker } from './director';
+import { student } from './driving';
+import { LAST_STOPS } from './last-word';
+import { isEnding, type End } from './letters';
+import { reflection } from './long-distance';
+import { HOME_SELA, MILLER } from './low-fell';
+import { LUZ } from './market';
+import { trace } from './network-notes';
+import { here } from './number-six';
+import { JOAN, platform, sleeve } from './other-side';
+import { as, DENISE, TRAVELLER, VELL } from './people';
+import { FLOWERS } from './rescue';
+import { FOURTH_ACT } from './school';
+import { gift, service } from './services';
+import type { World } from './world';
+
+const late: Required<Speaker> = {
+  name: 'The man with the suitcase', look: { ...TRAVELLER, cloth: '#46666f', hair: '#dcd3bc', features: ['glasses', 'beard'] },
+};
+
+async function lastCall(d: Director, w: World) {
+  const em = reflection(w);
+  await d.scene('market', 'night', 'solo');
+  await d.showObject(`service-${service(w.tale.flags) ?? 'calls'}`, true, false);
+  const desk = here(LUZ, 'luz', 4, 5, 2, 6);
+  await d.crowd([here(em, 'em', 2, 6, 4, 6), desk]);
+  await d.look({ x: 2.8, y: 5.4 }, 0.87);
+  const goodbye = await d.choose(em, 'Will you be all right getting back?', [
+    { id: 'send-sign', text: '“I’ll let you know when I get there. Watch the window.”' },
+    { id: 'stay-minute', text: '“In a minute. I don’t think we’ve ever said goodbye.”' },
+  ]);
+  w.flag(goodbye.id);
+  if (goodbye.id === 'stay-minute') {
+    await d.say(em, w.has('em-family') ? 'Goodbye, then. I’ve always wanted to be the one who says, “Take a coat.”'
+      : w.has('em-local') ? 'Goodbye. If you ever need me, ask for Luz. She can wake me up with that pillowcase.'
+      : 'Goodbye, old friend. When I used to say it with you, I never knew who we were saying it to.');
+    await d.say(null, 'You both put out the same hand. One of you has to change. You do.');
+  } else await d.say(em, 'I’ll be looking. If there’s somebody else in the way, get them to pass it on.');
+  await d.walk('extra-em', [{ x: 5, y: 3 }, { x: 6, y: 2 }]);
+  await d.crowd([desk, here(late, 'traveller', 12, 4, 13, 4)]);
+  await d.look({ x: 12.3, y: 4 }, 0.7);
+  await d.say(null, 'By the time you reach the other end of the market, a man is standing by the luggage cart. He’s still got the phone number written on the palm of his hand.');
+  const present = gift(w.tale.flags);
+  await d.say(late, present === 'quilt' ? 'They said there’s a place over the bakery. I can smell it from here. I wonder if I’ll be able to sleep.'
+    : present === 'directory' ? 'Do you know the way up to the clock? I’m told there’s a lady wants bees on her roof. I’ve got the suit with me.'
+    : 'I was walking the wrong way till the red light came on. Did you know you can see it in the glass from both sides?');
+  w.flag('first-arrival');
+}
+
+async function oneShift(d: Director, w: World) {
+  await d.scene('runout', 'night', 'solo');
+  await d.showObject('home-board', true);
+  const pupil = student(w);
+  const crew = [here(FLOWERS, 'flowers', 9, 4, 7, 6), here(MILLER, 'pella', 7, 5, 9, 4)];
+  if (pupil) crew.push(here(pupil, 'pupil', 12, 4, 9, 4));
+  await d.crowd(crew);
+  await d.look({ x: 8, y: 4 }, 1.21);
+  await d.say(null, 'One more stop before you go. The school train is taking a work party back to Low Fell. There’s a new sign on the first car. ADULTS ONLY.');
+  await d.say(FLOWERS, w.has('terms-pairs') ? 'I rang my sister. We had our first row before I’d finished giving her the directions. She’s coming.'
+    : w.has('terms-public-roll') ? 'We took the vote. One wanted off. Had three offers of a replacement before I got round to asking.'
+    : 'First page of the book’s full. I’ve put a rubber on the other end of the pencil. If you change your mind, you rub your own name out.');
+  if (w.has('sela-home')) await d.say(MILLER, 'Sela’s drawn us a lovely plan for the new mill. I’ll show you. There’s a boat tied to the chimney.');
+  else if (w.has('coat-mark')) await d.say(MILLER, 'We’ll go up to the clock first. If she’s picked her coat up I’ll know to come back here and look for her.');
+  else if (w.has('coat-aboard')) await d.say(MILLER, 'If my niece doesn’t turn up, you can leave the coat with the porter. Tell them to feel inside the collar for her name.');
+  if (pupil) {
+    await d.look({ x: 11.6, y: 3.55 }, 0.76);
+    await d.say(pupil, w.has('pupil-mother') ? 'I’ve been practising what to say when we get there. I’m going to try “Everybody out.”'
+      : w.has('pupil-print') ? 'They’ve given me a copy of the agreement. Handwritten. I’ve been asked to leave it that way.'
+      : 'Carol’s going to meet me at the other end. She says she wants to be there when I try to park it.');
+  } else if (w.has('pupil-student')) {
+    await d.say(FLOWERS, 'Car One’s yours. I’ve got a pupil for you. She’ll take us back if you take us out.');
+  }
+  await d.scene('runout', 'night', 'none');
+  await d.look({ x: 13.5, y: 2.7 }, 1.23);
+  await d.cue('all-clear');
+  await d.showObject('school-run', true);
+  if (w.has('pupil-student')) {
+    w.flag('drove-one');
+    await d.say(null, 'You take the work party out. Your pupil brings you back. She misses the line by an inch. You move your toe and she’s right on it.');
+  } else await d.say(null, 'Thirty cars go past. You watch every window. Grown-ups all the way down.');
+  w.flag('relief-shift');
+  w.did(w.has('drove-one') ? 'You took your shift on Car One and taught the next driver.' : 'The volunteers took their first trip without the children.');
+}
+
+function discharged(w: World, end: End) {
+  return end === 'forward' || end === 'exchange' || (end === 'relieved' && w.full);
+}
+
+async function coat(d: Director, w: World, end: End) {
+  if (w.has('sela-home') || !w.has('selas-coat')) return;
+  const mark = w.has('coat-mark');
+  if (discharged(w, end)) {
+    await d.crowd([here(HOME_SELA, 'sela', 12, 4, 10, 6)]);
+    await d.look({ x: 12, y: 4 }, 0.67);
+    await d.say(null, mark ? 'At the clock in Low Fell, an empty peg. By the time the work party gets there, a girl in a dry coat is on her way to First Station.'
+      : 'On the way out of the yard, a girl with a satchel stops you. She knows the green stitches in the collar.');
+    await d.say(HOME_SELA, mark ? 'I found your note. Took me all day to get here. Is my aunt still trying to turn that wheel on her own?'
+      : 'That’s my coat! She put my name in it the day I went to school. Has she still got the other half of the thread round her finger?');
+    w.flag('sela-found');
+    w.did('Sela found the school train. A message went up to the mill.');
+  } else if (end === 'seated' || end === 'relieved' || end === 'open') {
+    await d.say(null, mark ? 'In the last car a girl is reading from a green walking guide. You get a message to her. Your aunt’s safe. Your coat’s on the clock.'
+      : 'A row of hands carries a dry coat to the back of the last car. A girl puts it on without taking off her satchel.');
+    w.flag('sela-reached');
+  } else {
+    await d.say(null, mark ? 'Every party going up to the mill has a standing order to look for a coat on a clock. Pella mends the lining in the spring.'
+      : 'Em hangs the coat on a peg by the door. A little card goes up beside it. SELA OF LOW FELL. ASK AT ANY HOUR.');
+    w.flag('sela-waiting');
+  }
+}
+
+async function luggage(d: Director, w: World, end: End) {
+  if (w.has('kept-trace')) await d.say(null, 'You turn out your pocket. ' + trace(end).name + '. Three weeks ago you could have told the whole story with that.');
+  else if (w.has('post-help')) await d.say(null, 'A reply to your call for help has caught in the door. Thirty signatures. ' + (w.has('drove-one') ? 'One of them is yours.' : 'May Flowers has drawn a little hat by hers.'));
+  else if (w.has('post-here')) await d.say(null, end === 'exchange'
+    ? 'The envelope comes back. Someone at Claims has written “I delivered it myself.” There’s no reply inside.'
+    : 'Someone has sent your envelope back. Under “I got here. Did you?” there’s a small square of paper. A rubbing of a doormat. WELCOME.');
+  else if (w.has('post-sorry')) await d.say(null, 'Your envelope has come back with its little crescent cut out. Someone has opened it very carefully and folded it shut again.');
+}
+
+const man: Required<Speaker> = {
+  name: 'The man with the flask', look: { ...TRAVELLER, hair: '#e4b381', cloth: '#367b6d', features: ['glow', 'beard'] },
+};
+
+async function train(d: Director, w: World, end: End) {
+  await d.scene('carriage', 'night', 'solo');
+  if (end === 'nonstop') {
+    await d.showObject('take-seat', true);
+    await d.look({ x: 5.4, y: 3.7 }, 0.88);
+    await d.say(null, 'You’re back in your seat. The print of your head is still in the cushion. You can see from one end of the car to the other. Everyone got home.');
+    return;
+  }
+  const passengers: Bystander[] = [
+    here(man, 'rider-flask', 4, 4, 5, 4),
+    here({ name: 'A passenger', look: { ...TRAVELLER, cloth: '#d58b46', features: ['glow', 'braids'] } }, 'rider-1', 8, 5, 5, 4),
+    here({ name: 'A passenger', look: { ...TRAVELLER, cloth: '#4a6b93', features: ['glow', 'cap'] } }, 'rider-2', 3, 7, 4, 4),
+  ];
+  if (w.has('selas-coat') && !w.has('sela-home')) passengers.push(here(HOME_SELA, 'sela', 7, 4, 6, 4));
+  await d.crowd(passengers);
+  await d.showObject('take-seat', true);
+  await d.showObject('ten-minutes', true);
+  await d.look({ x: 4.8, y: 3.65 }, 0.64);
+  await d.say(man, 'There you are. You’ve been gone nearly a minute. How’s the world?');
+  await d.say(null, 'He passes you the lid of his flask. You pour the tea you were pouring when the telephone rang. You don’t spill a drop.');
+}
+
+async function station(d: Director, w: World, end: End) {
+  await d.scene('metro', 'night', 'none');
+  await platform(d, w);
+  const agent = w.dead('denise') ? JOAN : DENISE;
+  const hand = sleeve(w);
+  const far = end === 'terminus' && !hand;
+  const you = { name: w.you.name, look: w.you.look };
+  const company: Bystander[] = [here(you, 'you', 9, 4, 10, 5)];
+  if (!far) company.push(here(agent, 'clerk', 10, 5, 9, 4));
+  if (end === 'dean') company.push(here({ ...VELL, name: 'Osric Vell', look: { ...VELL.look, features: ['cap', 'glasses'] } }, 'dean', 8, 5, 9, 4));
+  if (end === 'terminus' && hand && w.ours(hand)) company.push(here(as(hand), 'caught', 8, 4, 9, 4));
+  if (end === 'relieved') company[0] = here({ name: w.you.name, look: { ...w.you.look, features: [...w.you.look.features, 'cap'] } }, 'you', 9, 4, 10, 5);
+  await d.crowd(company);
+  await d.look({ x: 9.2, y: 4.1 }, 0.96);
+  if (end === 'terminus') {
+    await d.say(null, hand ? 'Two empty rails. You can still feel the tug on your sleeve where ' + firstName(hand) + ' caught you as the last note died away.'
+      : 'You’re back on the far side of the last note. You can see the station. Nobody in the station can see you. The pay phone is still warm.');
+  } else if (end === 'dark') {
+    await d.say(null, 'Farragut North. The rails are cold. Forty-one thousand people are still in the dark between two stops.');
+    await d.say(agent, 'I brought a torch. Give me a hand with the gate. You can get right down to the window from here.');
+  } else if (end === 'forward') {
+    await d.say(agent, 'I know who you are. You’re the one I rang about the little girl. Did you ever find her house?');
+    await d.say(null, 'It’s the first time anyone here has recognized you since the nine hundred signed your coat.');
+  } else if (end === 'exchange') {
+    const love = MATES.find(m => w.has('exchanged-' + m));
+    await d.say(null, 'The train goes by. For a few awful seconds you’re searching every window for ' + (love ? firstName(love) : 'the person who took your seat') + '.');
+    await d.showObject('train-cars', false);
+    await d.say(agent, 'The bench is free. I’ll be at the desk if you need me.');
+  } else if (end === 'open') {
+    await d.showObject('crowded-windows', true);
+    await d.say(agent, 'Let me see your wrist. No, the other one. You really ought to leave that to somebody else tonight.');
+  } else if (end === 'relieved') {
+    if (!w.full) await d.showObject('crowded-windows', true);
+    await d.say(null, 'The cap slips over one eye. The second hand on your watch moves. Four seconds gone. All the time you spent on the other side of the glass fits between two ticks.');
+    await d.say(agent, w.full ? 'All clear, driver. Nobody on. Nobody waiting.' : 'Still on for nine years? I brought a fresh timetable.');
+  } else if (end === 'dean') {
+    await d.say(null, 'There’s ivy growing down the side of the train. On the platform, forty little folding chairs. A sign reads GUEST LECTURE.');
+  }
+}
+
+async function window(d: Director, w: World) {
+  const at = { x: 8, y: 4 };
+  if (w.has('send-sign')) {
+    await d.look(at, 0.61, { acting: { homeGlass: w.has('em-signed') ? 'ink' : 'clock' } });
+    await d.say(null, 'You remember your promise. Against the nearest pane of glass you breathe a little circle of mist and write HOME, backwards.',
+      w.has('em-signed') ? 'An E appears under it. The right way round on the very first try. Then a little m.'
+        : 'A hand wipes out the O. A fingertip puts a little round window in its place.');
+  } else {
+    await d.say(null, 'A year later a piece of paper finds its way into your pocket, sticky along one edge.');
+    const early = MATES.find(m => w.has('early-' + m));
+    const signed = early ? firstName(early) : 'Em';
+    const message = early ? 'I’m an hour early. I think everybody is. Meet me at the edge of the light.'
+      : w.has('bring-flame') ? 'The candle came. It took two goes. Wish you’d seen it.'
+      : w.has('bring-recipe') ? 'I fed twenty on your recipe. I had to do the washing up in the bath.'
+      : 'Save this bit. It’s the corner of the cake with the E on it.';
+    await d.look(at, 0.61, { acting: { cakeNote: message, signed } });
+    await d.say(null, '“' + message + '” — ' + signed);
+  }
+}
+
+export const HOME_SERVICE: Chapter = {
+  id: 'home-service', title: 'The Way Back', place: FOURTH_ACT,
+  lead: w => w.has('relief-shift') ? 'Follow the glass back to the eight forty-seven.' : 'Say goodbye to Em. See the school train off.',
+  async play(d, w) {
+    const end = isEnding(w.tale.ending) ? w.tale.ending : 'open';
+    await lastCall(d, w);
+    await oneShift(d, w);
+    const stillAboard = end === 'seated' || end === 'open' || (end === 'relieved' && !w.full);
+    if (!stillAboard) await coat(d, w, end);
+    await d.say(null, 'The way back is through the same pane of glass. You stop to check both sides of the door. Nothing caught in it this time.');
+    if (end === 'seated' || end === 'nonstop') await train(d, w, end);
+    else await station(d, w, end);
+    if (stillAboard) await coat(d, w, end);
+    await luggage(d, w, end);
+    const { question, ways } = LAST_STOPS[end];
+    const answer = await d.choose(null, question, ways.map(({ id, text }) => ({ id, text })));
+    const word = ways.find(c => c.id === answer.id)!;
+    w.flag('last-word-' + word.id);
+    await d.say(null, word.answer);
+    w.did(word.title + '. ' + word.answer);
+    await window(d, w);
+  },
+};

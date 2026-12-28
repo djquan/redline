@@ -1,3 +1,4 @@
+import { LAST_STOPS } from '../../src/story/last-word';
 import type { Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry } from 'three';
 import { toCreature } from '../../src/rules/character';
 import { BOONS, FINDS } from '../../src/rules/boons';
@@ -16430,7 +16431,7 @@ for (const [present, contact, link] of [
     await reach(page, '.dialogue:has-text("' + (link === 'radio' ? 'Joan Bird' : 'Denise Okafor') + '") .next');
   }
   await reach(page, '.dialogue:has-text("last digit") .next');
-  await expect(line).toContainText('getting back');
+  await expect(line).toContainText('go up and get it');
   expect((await saved(page)).tale.flags).toEqual(expect.arrayContaining(['em-home', 'loft-' + present, contact]));
 });
 
@@ -16473,3 +16474,62 @@ for (const ending of ['dark', 'terminus', 'relieved'] as const) test('crossing t
   expect(await crossing()).toEqual([ending === 'relieved', true, true]);
   if (ending === 'terminus') expect((await saved(page)).tale.flags).toContain('last-note-alone');
 });
+
+for (const end of Object.keys(LAST_STOPS) as End[]) for (const [i, way] of LAST_STOPS[end].ways.entries()) {
+  test('The Way Back · ' + end + ' · ' + way.title, async ({ page }) => {
+    test.setTimeout(80_000);
+    const note = i === 1;
+    const signed = end === 'seated' || end === 'open' || end === 'dark';
+    await page.setViewportSize(note ? { width: 750, height: 390 } : { width: 370, height: 643 });
+    await openStory(page, 'home-service', tale(['pip', 'brannoch'], w => {
+      w.tale.level = 10;
+      w.end(end);
+      if (end === 'nonstop' || end === 'exchange' || (end === 'relieved' && note)) w.board(18);
+      if (end === 'exchange') { w.flag('exchanged-grukka'); w.bury('grukka'); w.bond('grukka').standing = 'dead'; }
+      if (end === 'terminus') w.flag(note ? 'last-note-pip' : 'last-note-alone');
+      if (end === 'dark') w.bury('denise');
+      if (end === 'nonstop' || end === 'dean') w.flag('sela-home');
+      else { w.flag('selas-coat'); w.flag(note ? 'coat-mark' : 'coat-aboard'); }
+      if (signed) w.flag('em-signed');
+      if (note && end === 'open') w.flag('early-pip');
+      for (const f of ['em-home', 'wire-radio', 'loft-quilt', 'em-family', 'birthday-list', 'bring-recipe', 'cooked-pies',
+        'yellow-gloves', 'kept-trace', note ? 'pupil-mother' : 'pupil-student']) w.flag(f);
+    }), 75, { reduceMotion: end !== 'seated' || note });
+    const line = page.locator('.dialogue');
+    const part = (id: string) => page.evaluate(id => window.redline.stage.world.getObjectByName(id)?.visible, id);
+    await reach(page, note ? '[data-choice=stay-minute]' : '[data-choice=send-sign]');
+    await reach(page, '.dialogue:has-text("ADULTS ONLY") .next');
+    await reach(page, '.dialogue:has-text("same pane of glass") .next');
+    const choice = page.locator('[data-choice=' + way.id + ']');
+    for (let n = 0; n < 6 && !await choice.isVisible(); n++) {
+      const next = line.locator('.next');
+      await next.or(choice).first().waitFor();
+      if (await choice.isVisible()) break;
+      await next.tap();
+    }
+    await expect(choice).toBeVisible();
+    if (end === 'seated') await expect.poll(() => part('ten-minutes')).toBe(true);
+    if (end === 'exchange' || end === 'dark' || end === 'terminus') await expect.poll(() => part('train-cars')).toBe(false);
+    if (end === 'forward' || end === 'seated') {
+      await page.reload();
+      await page.getByRole('button', { name: /^Continue/ }).tap();
+      await expect(choice).toBeVisible();
+    }
+    await choice.tap();
+    await expect(line).toContainText(way.answer.slice(0, 26));
+    await line.locator('.next').tap();
+    if (note) {
+      await expect(line).toContainText('sticky along one edge');
+      await line.locator('.next').tap();
+      await expect.poll(() => part('birthday-post')).toBe(true);
+    } else {
+      await expect.poll(() => part('home-window')).toBe(true);
+      await line.locator('.next').tap();
+      await expect.poll(() => part(signed ? 'home-ink' : 'home-clock')).toBe(true);
+      expect(await part('em-signature')).toBe(signed);
+    }
+    const result = (await saved(page)).tale;
+    expect(result.ending).toBe(end);
+    expect(result.flags).toEqual(expect.arrayContaining(['relief-shift', 'first-arrival', 'last-word-' + way.id]));
+  });
+}

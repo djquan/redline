@@ -117,8 +117,13 @@ export function cityPapers(t: Tale) {
       text: 'She’s in the signal box, behind the floodgate. ' + note + open.map(line => ' ' + line.line + ' · ' + crossing[line.id]).join('') });
   }
   if (has('kavi-rope') && !has('rope-used')) items.push({ icon: 'knots', name: 'Kavi’s coil of rope', text: 'Two turns around a post. Heavy gloves for the one who has to hold it.' });
-  if (has('coat-aboard')) items.push({ icon: 'note', name: 'Sela’s coat', text: 'Pella stitched her niece’s name in the collar in green thread. Still dry on the inside.' });
-  if (has('coat-mark')) items.push({ icon: 'route', name: 'A message for Sela', text: 'You hung the coat on the clock at Low Fell. Pinned to the left pocket, directions to the school train.' });
+  if (has('sela-found') || has('sela-reached') || has('sela-waiting')) {
+    const text = has('sela-found') ? 'Sela arrived at First Station. You sent word up to her aunt at the mill.'
+      : has('sela-reached') ? has('coat-mark') ? 'Word reached the last car. Sela knows where to find her coat.' : 'The coat reached Sela on the last car. She’s still wearing the satchel.'
+      : has('coat-mark') ? 'Pella looks for her niece’s coat on the clock each trip back to Low Fell.' : 'Em keeps the coat at Union Market. Ask at any hour.';
+    items.push({ icon: 'note', name: 'Sela of Low Fell', text });
+  } else if (has('coat-aboard')) items.push({ icon: 'note', name: 'Sela’s coat', text: 'Pella stitched her niece’s name in the collar in green thread. Still dry on the inside.' });
+  else if (has('coat-mark')) items.push({ icon: 'route', name: 'A message for Sela', text: 'You hung the coat on the clock at Low Fell. Pinned to the left pocket, directions to the school train.' });
   if (has('hill-loaded')) {
     const left = has('high-flock') ? 'The ewes are on the high pasture.' : has('high-seed') ? 'The seed boxes are buried in the bank.' : has('high-plates') ? 'The glass negatives are in the loft.' : 'You brought the ewes, the seed potatoes and the photographs.';
     items.push({ icon: 'register', name: 'The list from Low Fell', text: 'Forty-seven names. One written in a different hand. ' + left });
