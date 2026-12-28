@@ -3,6 +3,7 @@ import { ABILITIES, ABILITY_NAMES, SAVE_NAMES, SKILL_IDS } from '../rules/core';
 import { ANCESTRIES, BACKGROUNDS, CLASSES } from '../rules/data/options';
 import type { CasterState } from '../rules/creature';
 import { SPELLS } from '../rules/data/spells';
+import { trainingFor } from '../rules/data/training';
 import { wardrobeOf } from '../render/actor';
 import { castingCost, spellArt, spellRange } from './spellArt';
 import { pairedCopy } from './words';
@@ -42,6 +43,16 @@ function spellList(c: CasterState) {
 
 interface Profile { picture: HTMLElement; status?: HTMLElement; move: HTMLElement | null }
 
+export function trainingCard(b: Pick<Build, 'level' | 'cls'>, learned = false) {
+  const move = trainingFor(b);
+  if (!move) return null;
+  const cost = move.cost === 0 ? 'Free' : move.cost === 1 ? '1 action' : move.cost + ' actions';
+  return h('div', { class: 'class-training' },
+    h('b', {}, learned && 'Unlocked · ', move.name),
+    h('small', {}, move.tab + ' · ' + cost + ' · Once a fight'),
+    h('span', {}, move.text));
+}
+
 /** The numbers a build produces, in the order a player looks for them. */
 export function sheet(b: Build, c = toCreature(b), profile?: Profile): HTMLElement {
   const mods = abilityMods(b), sub = CLASSES[b.cls]!.subclasses.find((x) => x.id === b.subclass)!;
@@ -56,6 +67,7 @@ export function sheet(b: Build, c = toCreature(b), profile?: Profile): HTMLEleme
     h('dl', { class: 'vitals' }, row('HP', c.maxHp), row('AC', c.ac), row('Speed', c.speed), row('To hit', signed(Math.max(...c.attacks.map((a) => a.bonus), c.caster?.attack ?? -Infinity)))),
     h('dl', { class: 'abilities' }, ABILITIES.map((a) => h('div', { title: ABILITY_NAMES[a] }, h('dt', {}, a), h('dd', {}, signed(mods[a]))))),
     profile?.move,
+    trainingCard(b),
     h('dl', { class: 'rows' },
       row('Initiative', signed(c.initiative)), row('Perception', signed(c.perception)),
       ...(['fort', 'ref', 'will'] as const).map(s => row(SAVE_NAMES[s], signed(c.saves[s]))),

@@ -17,7 +17,8 @@ import { LAST_TRAIN_LEVEL, spellRank, weaponDice } from '../rules/progression';
 import { talent } from '../rules/talents';
 import { h } from './dom';
 import { feeling, moveArt } from './bond';
-import { portraitOf, tagline } from './sheet';
+import { portraitOf, tagline, trainingCard } from './sheet';
+import { TRAINING_LEVEL, trainingFor } from '../rules/data/training';
 
 function card(w: World, m: Mate, where?: string) {
   const hero = buildOf(m);
@@ -137,6 +138,7 @@ export function growth(w: World, done: (picks: Record<string, string>) => void):
           return h('button', { 'data-review': b.id, onclick: () => jump(i) }, portraitOf(b), h('b', {}, b.name), h('strong', {}, chosen.name), h('span', {}, chosen.text));
         }
         return h('section', { 'data-grow': b.id }, h('header', {}, portraitOf(b), h('h3', {}, b.name), h('span', {}, tagline(b))),
+          level === TRAINING_LEVEL && trainingCard({ cls: b.cls, level }, true),
           h('div', { class: 'talents', role: 'radiogroup', 'aria-label': `What ${b.name} learned` }, offers.map((t) => h('button', { role: 'radio', 'aria-checked': String(picks[b.id] === t.id), 'data-talent': t.id, onclick: () => { picks[b.id] = t.id; draw(); } }, h('b', {}, t.name), h('span', {}, t.text)))));
       }),
       h('div', { class: 'row' },
@@ -152,7 +154,11 @@ export function reckoning(w: World, back: () => void, recent: Recap, note: HTMLB
   const dialogue = transcript(recent.past, recent.history, recent.reply);
   const notes = w.tale.ending ? [] : doorNotes(w), radio = w.tale.ending ? [] : radioNotes(w);
   const known = MATES.filter((m) => w.bond(m).standing !== 'unmet'), { tale } = w;
-  const learned = [w.you, ...w.mates.map(buildOf)].flatMap((b) => w.grown(b).learned!.map((id) => ({ who: b.name, ...talent(id) })));
+  const learned = [w.you, ...w.mates.map(buildOf)].flatMap(b => {
+    const grown = w.grown(b), move = trainingFor(grown);
+    return [...(move ? [{ ...move, text: move.text + ' Once a fight.' }] : []), ...grown.learned!.map(talent)]
+      .map(t => ({ who: b.name, ...t }));
+  });
   const signed = w.mates.filter(m => w.trusts(m)).map(m => ({
     who: buildOf(m).name, icon: moveArt(m), name: SIGNATURES[m]!.name, text: SIGNATURES[m]!.text + ' Once a fight.',
   }));

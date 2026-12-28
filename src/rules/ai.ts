@@ -6,6 +6,7 @@ import type { Encounter } from './encounter';
 import { type Pt, burst, cone, distance, key } from './grid';
 import { signalRoute } from './signals';
 import { runCable } from './relay';
+import { impact } from './training';
 import { shardDie } from './spellcasting';
 import { SIGNATURES } from './signatures';
 
@@ -183,6 +184,11 @@ function maneuver(e: Encounter, c: Creature, foes: Creature[], find: (id: string
     const [pick] = foes.filter((f) => !why(f) && want(f)).map((f) => ({ f, odds: a.preview!(f).odds })).filter((x) => x.odds[0] + x.odds[1] >= least).sort((p, q) => q.odds[0] + q.odds[1] - p.odds[0] - p.odds[1]);
     return pick ? { action: a.id, target: { creatures: [pick.f.id] } } : null;
   };
+  const drive = likely(find('drive-back'), 0.5, f => {
+    const { collision, hazard } = impact(e, c, f);
+    return !!hazard || (collision && !condition(f, 'prone'));
+  });
+  if (drive) return drive;
   const push = likely(find('shove'), 0.4, (f) => !!e.shoved(c, f, 5).hazard);
   if (push) return push;
   if (attacks === 0 && actions >= 2 && c.attacks.some((a) => a.traits.includes('trip'))) {

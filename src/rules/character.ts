@@ -1,3 +1,4 @@
+import { trainingFor } from './data/training';
 import { weaponDice } from './progression';
 import { ABILITIES, type Ability, type DamageType, type Rank, SKILLS, SKILL_IDS, type Save, type Skill, proficiency } from './core';
 import type { Attack, CasterState, Creature, HeldShield } from './creature';
@@ -31,6 +32,8 @@ export function featSet(b: Build): Set<string> {
   const cls = CLASSES[b.cls]!;
   const sub = cls.subclasses.find((x) => x.id === b.subclass);
   const feats = new Set([b.heritage, b.ancestryFeat, b.subclass, ...b.generalFeats, ...b.classFeats, ...(b.learned ?? []), ...(sub?.grants ?? []), ...cls.features.map((x) => x.id), BACKGROUNDS[b.background]!.feat.id]);
+  const training = trainingFor(b);
+  if (training) feats.add(training.id);
   if (b.second) feats.add(b.second);
   if (ARMORS[b.armor]?.category === 'unarmored') feats.add('unarmored');
   if (b.second === 'experimental-spellshaping') feats.add('reach-spell');

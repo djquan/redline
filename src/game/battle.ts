@@ -769,7 +769,7 @@ export class Battle {
             groups.aid = legal.filter(x => x.side === c.side).flatMap(x => e.cells(x));
             groups.reach = legal.filter(x => x.side !== c.side).flatMap(x => e.cells(x));
           } else {
-            const helps = (a.group === 'item' && !a.splash) || (a.spell && SPELLS[a.spell]!.beneficial) || a.id === 'battle-medicine' || a.id === 'send-medicine' || a.id === 'share-supper' || a.id === 'watch' || a.id === 'guard-ally' || a.id === 'relay' || a.id === 'emergency-parcel' || a.destination;
+            const helps = (a.group === 'item' && !a.splash) || (a.spell && SPELLS[a.spell]!.beneficial) || a.id === 'battle-medicine' || a.id === 'send-medicine' || a.id === 'share-supper' || a.id === 'watch' || a.id === 'guard-ally' || a.id === 'relay' || a.id === 'emergency-parcel' || (a.destination && !a.attack);
             groups[helps || a.id === 'free-ray' ? 'aid' : 'reach'] = legal.flatMap(x => e.cells(x));
           }
           if (over && a.destination && legal.includes(over)) {
@@ -788,6 +788,12 @@ export class Battle {
             }
             if (hud.touch && !why && a.id === 'throw-ticket') {
               hud.tip({ x: hover.x, y: hover.y, title: over.name + ' · ' + a.effect!(over), lines: [] });
+            } else if (hud.touch && !why && a.destination && rolled) {
+              // Leave room to see the landing square above the confirmation.
+              const p = rolled(over), odds = percent(p.odds[0] + p.odds[1]);
+              const hit = p.damage ? ' · ~' + Math.round(p.damage[0]) + ' damage' : '';
+              hud.tip({ x: hover.x, y: hover.y, title: over.name + ' · ' + over.hp + ' HP',
+                lines: [odds + ' to hit' + hit, ...(p.also ? [p.also] : [])], warn: risks });
             } else hud.creatureTip(over, hover, { preview: !why && rolled ? rolled(over) : null, effect: !why && !rolled ? a.effect?.(over) : undefined, why, warn: risks });
           } else hud.tip(null);
         } else if (a.aim.kind !== 'none') {
@@ -957,6 +963,12 @@ export class Battle {
             const fetch = selected?.id === 'throw-ticket';
             if (does) hud.offer(does.name, does.cost, c.turn.actions, () => act(meant), selected && !selected.splash && !fetch ? undefined : () => select(null));
             if (does && over && fetch && p.named) stage.lookAtUnit(over.id);
+            if (does && over && selected?.attack && selected.destination) {
+              const to = selected.destination(over);
+              hud.measure();
+              if (p.named) stage.keepInView(over.id);
+              stage.uncover(to ? [over.pos, to] : [over.pos]);
+            }
             if (does && cell && (selected?.aim.kind === 'burst' || selected?.aim.kind === 'cone')) clearOf(splash(selected, cell).foes);
             return;
           }

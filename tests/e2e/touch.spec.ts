@@ -15102,6 +15102,9 @@ test('four tickets can be punched peacefully and both new talents chosen on a fo
   const pick = (id: string) => reach(page, '[data-choice=' + id + ']');
   const learn = async (id: string) => {
     await reach(page, '[data-grow=you] [data-talent=' + id + ']');
+    if (id === 'signal-runner') {
+      await expect(page.locator('[data-grow=you] .class-training')).toContainText('Drive Back');
+    }
     await page.locator('.growth .primary').tap();
   };
   await pick('blue');
@@ -17193,4 +17196,63 @@ test('the depot dog reaches Salt even when the solo patrol has no hound of its o
   await page.locator('.open-pack').tap();
   await page.locator('.pack-views').getByText('Story').tap();
   await expect(page.locator('[data-icon=paper-dot]')).toContainText('Two paper dots');
+});
+
+async function trainingFight(page: Page, plan: FightPlan) {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await open(page, plan.seed, { lessons: false, reduceMotion: true, largeText: true, pace: 1 });
+  await page.evaluate(f => {
+    const key = 'redline.save.v1';
+    localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key)!), fights: { sandbox: f } }));
+  }, new Timeline(plan).save());
+  const resume = async () => {
+    await page.reload();
+    await page.getByRole('button', { name: /Back to the fight/ }).tap();
+    await expect(page.locator('.end:visible')).toBeVisible();
+  };
+  await resume();
+  return resume;
+}
+
+test('Maren can see the collision before using Drive Back and cannot repeat it after Continue', async ({ page }) => {
+  const resume = await trainingFight(page, {
+    scene: 'metro', time: 'night', seed: 1, challenge: 'easy',
+    party: [{ build: { ...PREMADES[0]!, level: 5 }, at: { x: 9, y: 6 } }],
+    foes: [{ id: 'orc-veteran', name: 'Gus', hp: 120, at: { x: 10, y: 6 } }],
+  });
+  const drive = page.locator('[data-action=drive-back]');
+  await drive.tap();
+  await page.locator('.line button', { hasText: 'Gus' }).tap();
+  await settled(page);
+  expect(await page.evaluate(() => {
+    const { stage } = window.redline;
+    const landing = stage.screenOf({ x: 11, y: 6 });
+    return [stage.project(stage.middle('foe-0')), landing].map(p => document.elementFromPoint(p.x, p.y)?.tagName);
+  })).toEqual(['CANVAS', 'CANVAS']);
+  await expect(page.locator('.tip')).toContainText('falls prone');
+  expect(await lost(page, '.tip')).toEqual([]);
+  await page.locator('.tip .go').tap();
+  const hit = () => page.evaluate(() => {
+    const guard = window.redline.battle!.e.get('foe-0');
+    return [guard.pos.x, guard.effects.some(x => x.id === 'prone')];
+  });
+  await expect.poll(hit).toEqual([11, true]);
+  await resume();
+  expect(await hit()).toEqual([11, true]);
+  await expect(drive).toHaveAttribute('aria-disabled', 'true');
+});
+
+test('a fifth-level class move lives on the character sheet even after the level-up screen closes', async ({ page }) => {
+  await page.setViewportSize({ width: 344, height: 570 });
+  await openStory(page, 'shift-1', tale(['maren', 'pip', 'grukka'], w => {
+    w.tale.level = 6;
+    w.end('open');
+  }), 7, { largeText: true, reduceMotion: true });
+  await page.locator('.open-pack').tap();
+  const pack = page.locator('.pack'), card = pack.locator('.pack-profile .class-training');
+  await pack.getByRole('button', { name: 'Character sheet' }).tap();
+  await expect(card).toContainText('Drive Back');
+  await card.scrollIntoViewIfNeeded();
+  await expect(card).toBeInViewport({ ratio: 0.99 });
+  expect(await lost(page, '.class-training')).toEqual([]);
 });
