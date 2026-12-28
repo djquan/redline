@@ -78,6 +78,12 @@ export function unfinishedFavors(t: Tale, until: string) {
 export function cityPapers(t: Tale) {
   const has = (key: string) => t.flags.includes(key);
   const items = companionFavors(t).map(({ icon, name, who, text }) => ({ icon, name: name + ' · ' + who, text }));
+  if (has('kavi-rope') && !has('rope-used')) items.push({ icon: 'knots', name: 'Kavi’s coil of rope', text: 'Two turns around a post. Heavy gloves for the one who has to hold it.' });
+  if (has('thirty-names')) {
+    const crew = has('crew-divers') ? 'Nine divers can get under the mill.' : has('crew-operators') ? 'Luz can call houses cut off by the flood.' : 'Kavi has a bridge in pieces.';
+    const terms = has('terms-pairs') ? 'Each pupil will ask a friend to learn next.' : has('terms-open-book') ? 'The relief book is open at the market.' : 'The volunteers asked for a public vote before each trip.';
+    items.push({ icon: 'register', name: 'Thirty volunteers', text: crew + ' ' + terms });
+  }
   if (has('ada-enrolled')) items.push({ icon: 'route', name: 'Roll of Room Nine',
     text: has('driver-lesson') ? 'Each driver can teach an adult to take over. They must make one journey together.'
       : has('press-stopped') ? 'Ada is safe. The thirty drivers still need someone to take their shifts.'

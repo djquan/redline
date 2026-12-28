@@ -15594,3 +15594,28 @@ test('find the blue winch, hold it and reload between pulls', async ({ page }) =
   await settled(page);
   expect(await lost(page, '.find-winch')).toEqual([]);
 });
+
+test('at Union Market the volunteers bring pears, a coil of rope and a crew from the Nine Locks', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 395, height: 656 });
+  await openStory(page, 'volunteers', tale(['grukka'], w => {
+    w.end('open');
+    w.tale.level = 9;
+    for (const id of ['blue-ration', 'suds-pipe', 'green-library', 'city-roof', 'light-rail', 'pledge-kept', 'driver-lesson', 'pupil-student']) w.flag(id);
+  }), 22, { reduceMotion: true });
+  await reach(page, '[data-choice=public-roll]');
+  await reach(page, '.marker:has-text("Fresh pears")');
+  await reach(page, '[data-choice=grow-pear]');
+  await reach(page, '.marker:has-text("Rescue gear")');
+  await reach(page, '.marker:has-text("Call the Nine Locks")');
+  await reach(page, '.dialogue:has-text("borrow the air") .next');
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.dialogue')).toContainText('team of nine');
+  await page.setViewportSize({ width: 736, height: 390 });
+  await reach(page, '.marker:has-text("Choose a crew")');
+  await reach(page, '[data-choice=divers]');
+  await expect(page.locator('.dialogue')).toContainText('storm drain');
+  await reach(page, '.dialogue:has-text("sticky hands") .next');
+  await expect.poll(async () => (await saved(page)).tale.flags).toEqual(expect.arrayContaining(['terms-public-roll', 'crew-divers', 'thirty-pears', 'kavi-rope', 'borrowed-air', 'thirty-names']));
+});
