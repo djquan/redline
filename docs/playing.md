@@ -16,7 +16,7 @@ Choose **Begin the story**. Pick one of the three strangers, choose **Other stra
 6. **At the Night Window, take a look before you ring the bell.** The slip from the crypt fits a claim in **Drawer W**. Follow the instructions across the tear. If you find a ticket for two, keep the peace on M Street and let Carol show you the first step. If you have an Emergency Exit Map or its taxi receipt, look for a red seam in the cabinets. You can also uncover it by inspecting the lunch tin, telephone and file. Keep an eye on the return address.
 7. **On Local Service, choose your stops carefully.** If Grukka is with you, take her to Two Rivers. Look at the marks in the snow before you cross. At Eckington Yard, check the dents in Nell’s chessboard before you write back. If the board lists more stops than you can visit, a Ticket Punch or the taxi receipt for returning one lets you **Ask for an extra stop**. Pick a destination or save the six paper moons for later.
 
-If a speech fades out at the bottom, tap the text to read the next part. On a phone held sideways, look for **More ↓**. When the game asks a question, tap the reply count to see your choices without picking one.
+If a speech fades out at the bottom, tap the text to read the next part. On a phone held sideways, tap **More ↓** to read on or **Loot ↓** to see what you found. When the game asks a question, tap the reply count to see your choices without picking one.
 
 When you’re free to explore, the camera pulls back to show where you can go. Tap a label or the object itself. Try the paper boat on the bench, the lamps by the pool or the brass bell at Lost Property. Drag to look around and pinch to get closer.
 

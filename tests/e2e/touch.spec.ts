@@ -7662,9 +7662,13 @@ test('Thornwood spoils and the chest survive Continue without paying twice', asy
   await expect(award.locator('canvas')).toHaveAttribute('data-stamp', won.loot!.stamps![parcel]!);
   await expect(recap.locator('.deeds li', { hasText: 'Express Boots' }).first().locator('svg')).toBeVisible();
   await recap.getByRole('button', { name: 'Close' }).tap();
-  // A tap on the story reveals the rest of the parcel before leaving the chest.
-  await page.setViewportSize({ width: 568, height: 320 });
+  // The parcel fits beside Continue on the fold. On a shorter screen,
+  // tapping the story must reveal the item before leaving the chest.
   const panel = page.locator('.dialogue');
+  await page.setViewportSize({ width: 751, height: 390 });
+  await expect(panel.locator('.drop')).toBeInViewport({ ratio: 1 });
+  await expect(panel.locator('.next')).toBeInViewport({ ratio: 1 });
+  await page.setViewportSize({ width: 520, height: 295 });
   await expect.poll(() => panel.evaluate(p => p.scrollHeight - p.clientHeight)).toBeGreaterThan(1);
   await panel.tap({ position: { x: 30, y: 22 } });
   await expect(panel.locator('.drop')).toBeInViewport();
@@ -14961,4 +14965,27 @@ test('Fizzwick steps clear of the cousins to introduce himself after the watch i
   await reach(page, '.marker:has-text("Open chest")');
   await expect(page.locator('.dialogue')).toContainText('Lucky Token');
   expect(await page.evaluate(() => ['foe-0', 'foe-1'].every(id => window.redline.stage.units.get(id)?.actor.root.visible))).toBe(true);
+});
+
+test('a short phone points to the loot below the chest story until the last tap', async ({ page }) => {
+  await page.setViewportSize({ width: 568, height: 320 });
+  await openStory(page, 'thornwood', tale(['maren'], w => w.flag('tern-knock')), 7, { largeText: true, reduceMotion: true });
+  await reach(page, '[data-choice=knock]');
+  await reach(page, '[data-choice=relieve]');
+  await reach(page, '.marker:has-text("Open chest")');
+  const panel = page.locator('.dialogue'), choices = panel.locator('.choices');
+  const cue = () => choices.evaluate(el => {
+    const style = getComputedStyle(el, '::before');
+    return style.opacity === '1' && style.content.includes('Loot');
+  });
+  await expect(panel).toContainText('Lucky Token');
+  await expect.poll(cue).toBe(true);
+  const box = (await choices.boundingBox())!;
+  await page.touchscreen.tap(box.x + box.width / 2, (await panel.boundingBox())!.y + 32);
+  await expect(panel.locator('.drop')).toBeInViewport({ ratio: 1 });
+  await expect.poll(cue).toBe(false);
+  await expect(panel.locator('.next')).toBeInViewport({ ratio: 1 });
+  expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth && el.scrollHeight - el.scrollTop - el.clientHeight <= 1)).toBe(true);
+  await panel.locator('.next').tap();
+  await expect(page.locator('.marker:has-text("Go down")')).toBeVisible();
 });

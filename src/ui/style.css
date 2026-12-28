@@ -1203,16 +1203,17 @@ dialog.import .row, dialog.graphics-recovery .row { margin-top: 12px; flex-wrap:
   .large-text .choices:has(button:nth-child(3)) { grid-template-columns: 1fr; }
 }
 
-/* Keep Continue beside the speaker in landscape. A name, roll, party
-   update and spoken line can use up to four rows. Loot keeps the full width. */
+/* Keep Continue beside the speaker in landscape. A name, roll,
+   spoken line and any loot can use up to four rows. */
 @media (min-width: 520px) and (max-height: 480px) {
-  .dialogue:has(.next):not(:has(.winnings)) { padding-block: 8px; }
-  .large-text .dialogue:has(.next):not(:has(.winnings)) { line-height: 1.31; }
-  .dialogue .words:has(.next):not(:has(.winnings)) {
+  .dialogue:has(.next) { padding-block: 8px; }
+  .large-text .dialogue:has(.next) { line-height: 1.31; }
+  .dialogue .words:has(.next) {
+    min-width: 0;
     grid-template-columns: minmax(0, 1fr) auto;
     row-gap: 2px;
   }
-  .dialogue .words:not(:has(.winnings)) > .choices:has(.next) {
+  .dialogue .words > .choices:has(.next) {
     grid-area: 1 / 2 / span 4;
     grid-template: 1fr / 1fr;
     margin: 0;
@@ -1221,7 +1222,7 @@ dialog.import .row, dialog.graphics-recovery .row { margin-top: 12px; flex-wrap:
   /* A tap anywhere in the panel pages through unread lines. Keep the
      hint in the space above Continue, outside the fading text. */
   @keyframes more-lines { 0%, 98% { opacity: 1; } 100% { opacity: 0; } }
-  .dialogue .words:not(:has(.winnings)) > .choices:has(.next)::before {
+  .dialogue .words > .choices:has(.next)::before {
     content: "More ↓";
     position: sticky;
     top: 4px;
@@ -1234,6 +1235,7 @@ dialog.import .row, dialog.graphics-recovery .row { margin-top: 12px; flex-wrap:
     animation: more-lines linear;
     animation-timeline: scroll(nearest);
   }
+  .dialogue .winnings + .choices:has(.next)::before { content: "Loot ↓"; }
 }
 
 /* Brass counters in the glove box */
