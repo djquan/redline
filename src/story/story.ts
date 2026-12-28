@@ -1,3 +1,4 @@
+import { COMMON } from './common';
 import { LOW_FELL } from './low-fell';
 import { DRIVING } from './driving';
 import { VOLUNTEERS } from './volunteers';
@@ -29,7 +30,7 @@ export const ENDINGS = Object.keys(NAMES).length;
 
 export const ACT_TWO: Chapter[] = [OTHER_SIDE, ...OTHER_LINES];
 export const ACT_THREE: Chapter[] = [BLUE_DOOR, HEAVY_CUP, UNION_MARKET, ...CITY_JOBS, HEARING, RESCUE, LAYOVER, DEPOT];
-export const ACT_FOUR: Chapter[] = [SCHOOL, RECESS, COMPOSING, FILE_ROOM, VOLUNTEERS, DRIVING, LOW_FELL];
+export const ACT_FOUR: Chapter[] = [SCHOOL, RECESS, COMPOSING, FILE_ROOM, VOLUNTEERS, DRIVING, LOW_FELL, COMMON];
 export const STORY: Chapter[] = [...ACT_ONE, ...ACT_TWO, ...ACT_THREE, ...ACT_FOUR];
 
 /** A completed pre-expansion save still has its final tale. Keep the old journal

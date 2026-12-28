@@ -89,7 +89,7 @@ export function mailCar() {
   return batchSolids(g, [iron, ivory, enamel, brass, slate, black, trim]);
 }
 
-export function mailCart(variant: number) {
+export function mailCart(variant: number, empty = false) {
   const g = new THREE.Group(), frame = mat('#214249'), wheel = mat('#23212b'), paint = mat('#dd9e41');
   g.name = 'mail-cart';
   box(g, 3.56, 0.2, 1.52, 0, 0.48, 0, frame);
@@ -97,6 +97,10 @@ export function mailCart(variant: number) {
     for (const x of [-1.18, 1.18]) cyl(g, 0.32, 0.32, 0.18, x, 0.23, z, wheel, 10).rotation.x = Math.PI / 2;
     for (const x of [-1.7, 1.7]) box(g, 0.12, 0.92, 0.12, x, 0.66, z, frame);
     for (const y of [0.73, 1.2]) box(g, 3.56, 0.23, 0.1, 0, y, z, paint);
+  }
+  if (empty) {
+    g.name = 'fell-cart';
+    return g;
   }
   const sack = mat('#d2b28b'), cord = mat('#852f2b'), leather = mat('#85492f'), paper = mat('#ffdf9e');
   const desk = variant === 7;

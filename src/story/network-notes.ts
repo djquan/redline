@@ -79,6 +79,12 @@ export function cityPapers(t: Tale) {
   const has = (key: string) => t.flags.includes(key);
   const items = companionFavors(t).map(({ icon, name, who, text }) => ({ icon, name: name + ' · ' + who, text }));
   if (has('kavi-rope') && !has('rope-used')) items.push({ icon: 'knots', name: 'Kavi’s coil of rope', text: 'Two turns around a post. Heavy gloves for the one who has to hold it.' });
+  if (has('coat-aboard')) items.push({ icon: 'note', name: 'Sela’s coat', text: 'Pella stitched her niece’s name in the collar in green thread. Still dry on the inside.' });
+  if (has('coat-mark')) items.push({ icon: 'route', name: 'A message for Sela', text: 'You hung the coat on the clock at Low Fell. Pinned to the left pocket, directions to the school train.' });
+  if (has('hill-loaded')) {
+    const left = has('high-flock') ? 'The ewes are on the high pasture.' : has('high-seed') ? 'The seed boxes are buried in the bank.' : has('high-plates') ? 'The glass negatives are in the loft.' : 'You brought the ewes, the seed potatoes and the photographs.';
+    items.push({ icon: 'register', name: 'The list from Low Fell', text: 'Forty-seven names. One written in a different hand. ' + left });
+  }
   if (has('thirty-names')) {
     const crew = has('crew-divers') ? 'Nine divers can get under the mill.' : has('crew-operators') ? 'Luz can call houses cut off by the flood.' : 'Kavi has a bridge in pieces.';
     const terms = has('terms-pairs') ? 'Each pupil will ask a friend to learn next.' : has('terms-open-book') ? 'The relief book is open at the market.' : 'The volunteers asked for a public vote before each trip.';

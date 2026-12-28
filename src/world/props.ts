@@ -26,6 +26,8 @@ export const PROPS = {
   'desk-pair': b('desk-pair', 2, 1, 'low'), 'school-board': b('school-board', 6, 1, 'solid'),
   'classroom-door': b('classroom-door', 2, 1, 'solid'), 'lesson-clock': b('lesson-clock', 1, 1, 'solid'),
   'alarm-bell': b('alarm-bell', 1, 1, 'solid'),
+  handcart: b('handcart', 2, 1, 'low'), hurdles: b('hurdles', 3, 2, 'low'), 'fallen-clock': b('fallen-clock', 4, 2, 'solid'),
+  'seed-bins': b('seed-bins', 2, 1, 'low'), 'field-camera': b('field-camera', 2, 1, 'low'),
   mill: b('mill', 6, 4, 'solid'), 'fell-house': b('fell-house', 3, 2, 'solid'),
   'motor-car': b('motor-car', 6, 3, 'solid'), 'check-board': b('check-board', 4, 1, 'solid'),
   'school-car': b('school-car', 6, 3, 'solid'), 'tool-trolley': b('tool-trolley', 2, 1, 'low'),

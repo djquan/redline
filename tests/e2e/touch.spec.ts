@@ -15691,3 +15691,43 @@ test('Low Fell on foot · recover a stamped find and lead the little chimneys ho
   expect(t.pack?.filter(f => f.source === 'Mill chest')).toHaveLength(1);
   expect(t.flags).toEqual(expect.arrayContaining(['crabs-spared', 'mill-chest', 'mill-open', 'sela-home']));
 });
+
+test('the village common · the coat, crew, cart and last load stay where you put them', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 390, height: 674 });
+  await openStory(page, 'common', tale(['grukka'], w => {
+    w.end('dark'); w.tale.level = 9;
+    for (const id of ['crew-operators', 'thimble', 'selas-coat', 'last-driver', 'kavi-rope']) w.flag(id);
+  }), 53, { reduceMotion: true });
+  const green = () => page.evaluate(() => {
+    const scene = window.redline.stage.world;
+    return ['coat', 'cart', 'plates', 'seed', 'flock'].map(k => scene.getObjectByName('fell-' + k)?.visible);
+  });
+  await reach(page, '[data-choice=birth-ask]');
+  await reach(page, '[data-choice=coat-mark]');
+  await reach(page, '.marker:has-text("Three ewes")');
+  await expect(page.locator('.dialogue')).toContainText('brass in their ears', { timeout: 15_000 });
+  expect(await green()).toEqual([true, true, true, true, true]);
+  await reach(page, '.marker:has-text("Glass negatives")');
+  await expect(page.locator('.dialogue')).toContainText('weddings', { timeout: 15_000 });
+  await page.setViewportSize({ width: 719, height: 390 });
+  await reach(page, '.marker:has-text("Seed potatoes")');
+  await expect(page.locator('.dialogue')).toContainText('Six kinds', { timeout: 15_000 });
+  await reach(page, '.marker:has-text("Choose one load")');
+  await reach(page, '[data-choice=cart-seed]');
+  await expect(page.locator('[data-choice=try-flock]')).toBeVisible();
+  expect(await green()).toEqual([true, false, false, false, true]);
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('[data-choice=sledge]')).toBeVisible();
+  expect(await green()).toEqual([true, false, false, false, true]);
+  await page.locator('[data-choice=chimney]').tap();
+  await expect(page.locator('.dialogue')).toContainText('silver thimble');
+  await reach(page, '.dialogue:has-text("a trot") .next');
+  await expect(page.locator('.dialogue')).toContainText('clean plate');
+  expect(await green()).toEqual([true, false, false, false, false]);
+  await reach(page, '.dialogue:has-text("black sleeve") .next');
+  await expect.poll(async () => (await saved(page)).tale.flags).toEqual(expect.arrayContaining([
+    'birth-ask', 'coat-mark', 'saw-flagman', 'hill-photo', 'rescued-seed', 'rescued-flock', 'rescued-plates',
+  ]));
+});
