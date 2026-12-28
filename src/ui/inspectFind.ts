@@ -32,7 +32,7 @@ export function inspectFind(w: World, find: Find, done: (showHero?: string) => v
     reading.scrollTop = 0;
   } }, 'Turn over');
   const reading = h('div', { class: 'find-reading', 'aria-live': 'polite' }, details, reverse);
-  const card = h('section', { class: 'inspect-find', 'aria-label': name },
+  const card = h('section', { class: 'inspect-find', 'data-tier': quality(id), 'aria-label': name },
     h('header', {}, h('small', {}, quality(id) + ' · ' + (scene ? SCENES[scene]!.name : source)), h('h2', {}, name), holder),
     h('div', { class: 'find-studio' }, photo), reading,
     h('footer', {}, turn, h('button', { 'data-back': true, onclick: () => done() }, 'Put back')));

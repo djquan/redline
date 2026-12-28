@@ -1,10 +1,9 @@
 import { expect, test } from 'vitest';
 import { suggest } from '../../src/story/outfit';
-import { FINDS } from '../../src/rules/boons';
 import { SeededRng } from '../../src/rules/core';
 import { PREMADES } from '../../src/rules/premades';
 import { World, newTale, buildOf } from '../../src/story/world';
-import { equip, gear, spoils, storyItems, supplies, validPack, whistleForMilo } from '../../src/story/pack';
+import { SHARED_FINDS, equip, gear, spoils, storyItems, supplies, validPack, whistleForMilo } from '../../src/story/pack';
 import { validEntry } from '../../src/game/saved';
 import { rider } from '../../src/game/run';
 
@@ -244,7 +243,7 @@ test('every proposed find can be equipped and a second pass leaves a filled part
   for (const you of PREMADES) {
     const w = new World(newTale({ ...you, id: 'you' }));
     w.join('maren'); w.join('pip'); w.join('ilyrene');
-    w.tale.pack = FINDS.filter(id => id !== 'boots').map(id => ({ id, source: 'Battle' }));
+    w.tale.pack = SHARED_FINDS.map(id => ({ id, source: 'Battle' }));
     const plan = suggest(w.tale, w.party());
     expect(plan).toHaveLength(4);
     for (const { hero, items } of plan) {

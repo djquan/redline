@@ -1,7 +1,8 @@
 import { LAST_STOPS } from '../../src/story/last-word';
 import type { Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry } from 'three';
 import { toCreature } from '../../src/rules/character';
-import { BOONS, FINDS } from '../../src/rules/boons';
+import { BOONS } from '../../src/rules/boons';
+import { SHARED_FINDS } from '../../src/story/pack';
 import { TRACES } from '../../src/story/receipts';
 import type { End } from '../../src/story/letters';
 import { JOBS, acceptJob, jobIds, mailTicket } from '../../src/game/jobs';
@@ -11359,7 +11360,7 @@ test('on the last night the change lands in the tray with the receipt', async ({
 
 test('every shared find can be picked up and read on both sides on a small phone', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 640 });
-  const ids = FINDS.filter(id => id !== 'boots');
+  const ids = SHARED_FINDS;
   await openStory(page, 'siding', tale(['pip'], w => {
     w.tale.pack = ids.map(id => ({ id, source: 'Battle', stamp: 'sprint' }));
     w.flag('taxi');
@@ -18027,4 +18028,43 @@ test('fight the Mudhook on a foldable, resume the battle and give the ferry a de
   await reach(page, '[data-choice=ferry-river]');
   await reach(page, '.dialogue:has-text("complain about the wait") .next');
   await expect.poll(async () => (await saved(page)).tale.flags).toContain('broke-iron');
+});
+
+test('a pair of Masterworks can be inspected, worn, and carried into a fight on a folding phone', async ({ page }) => {
+  await page.setViewportSize({ width: 350, height: 610 });
+  await openStory(page, 'night-ferry', tale([], w => {
+    w.end('open'); w.tale.level = 9;
+    w.you.items = { 'healing-potion': 1 };
+    w.tale.pack = [{ id: 'glasshouse', source: 'Battle', stamp: 'aid' }, { id: 'mitt', source: 'Battle', stamp: 'porter' }];
+  }), 53, { reduceMotion: true, lessons: false });
+  await reach(page, '[data-choice=step-aboard]');
+  await reach(page, '.dialogue:has-text("End with a sound") .next');
+  await page.locator('.open-pack').tap();
+  const pack = page.locator('.pack');
+  await expect(pack.locator('.pack-item[data-tier=Masterwork]')).toHaveCount(2);
+  for (const id of ['mitt', 'glasshouse']) {
+    const name = BOONS[id]!.name;
+    await pack.getByRole('button', { name: 'Inspect ' + name, exact: true }).tap();
+    await expect(page.locator('.inspect-find')).toHaveAttribute('data-tier', 'Masterwork');
+    await page.getByRole('button', { name: 'Put back' }).tap();
+    await pack.getByRole('button', { name: 'Equip ' + name, exact: true }).tap();
+  }
+  await expect(pack.locator('.pack-items')).toContainText('Minor Healing Potion ×3');
+  await pack.locator('[data-back]').tap();
+  await reach(page, '.marker:has-text("Fight the Mudhook")');
+  await reach(page, '[data-choice=fight-iron]');
+  await expect(page.locator('.end:visible')).toBeVisible({ timeout: 15000 });
+  await page.setViewportSize({ width: 747, height: 361 });
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.end:visible')).toBeVisible({ timeout: 15000 });
+  const gear = await page.evaluate(() => {
+    const { stage, battle } = window.redline;
+    const actor = stage.units.get('you')!.actor.root;
+    const hero = battle!.e.get('you');
+    return [hero.items['healing-potion'], ...['glasshouse', 'mitt'].map(id => hero.feats.has(id)),
+      !!actor.getObjectByName('worn-glasshouse')?.getObjectByName('ink-aid'),
+      !!actor.getObjectByName('worn-mitt')?.getObjectByName('ink-porter')];
+  });
+  expect(gear).toEqual([3, true, true, true, true]);
 });

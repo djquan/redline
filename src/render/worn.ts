@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { Stamps } from '../rules/stamps';
+import { workBags } from './masterworks';
 import { inkFind } from './ink';
 import { release } from './assets';
 import { handle, safetyVest, token } from './keepsakes';
@@ -207,6 +208,7 @@ function doorstop() {
 }
 
 const baggage = [
+  ...workBags,
   ['doorstop', doorstop],
   ['kit', aidKit], ['lantern', lantern], ['punch', punch], ['exits', exitMap],
   ['radio', radio], ['thermos', thermos], ['coil', spareCoil], ['tiffin', lunchTin],

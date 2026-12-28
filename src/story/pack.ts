@@ -13,6 +13,7 @@ import { TOLL_NOTICE } from './toll';
 import { firstName, namesOf } from './companions';
 import { type Recipe, recipeFor } from './recipes';
 import { type Stamp, type Stamps, STAMPS, isStamp, validStamps } from '../rules/stamps';
+import { MASTERWORKS } from '../rules/masterworks';
 import { activeSets } from '../rules/sets';
 import { BOONS, FINDS } from '../rules/boons';
 import { toCreature, type Build } from '../rules/character';
@@ -107,7 +108,7 @@ export function storyItems(tale: Tale) {
   });
   const chalk = chalkNote(tale);
   if (chalk) items.push(chalk);
-  for (const id of pool) if (has('returned-' + id)) items.push({
+  for (const id of SHARED_FINDS) if (has('returned-' + id)) items.push({
     icon: id, name: 'Receipt · ' + BOONS[id]!.name, text: 'In pencil. “' + RECEIPTS[id] + '”',
   });
   if (has('orchard-post-key') || has('orchard-tie-line')) items.push({
@@ -255,11 +256,11 @@ export function storyItems(tale: Tale) {
 }
 
 // Express Boots and the personal keepsakes have their own scenes.
-const pool = FINDS.filter(id => id !== 'boots');
+export const SHARED_FINDS = [...FINDS.filter(id => id !== 'boots'), ...Object.keys(MASTERWORKS)];
 const rare = new Set(['spark', 'token', 'whistle', 'deadman', 'scratcher', 'blindspot']);
-export const quality = (id: string) => rare.has(id) ? 'Rare' : 'Uncommon';
-export const returnValue = (f: Find) => (rare.has(f.id) ? 12 : 8) + (f.stamp ? 4 : 0);
-const known = (id: string) => pool.includes(id);
+export const quality = (id: string) => Object.hasOwn(MASTERWORKS, id) ? 'Masterwork' : rare.has(id) ? 'Rare' : 'Uncommon';
+export const returnValue = (f: Find) => (Object.hasOwn(MASTERWORKS, f.id) ? 16 : rare.has(f.id) ? 12 : 8) + (f.stamp ? 4 : 0);
+const known = (id: string) => SHARED_FINDS.includes(id);
 const validScene = (id?: string) => id === undefined || (typeof id === 'string' && Object.hasOwn(SCENES, id));
 export const validSpoils = (s: Spoils) => Array.isArray(s?.drops) && validScene(s.scene) && s.drops.length <= 2 && s.drops.every(known)
   && (s.chest === undefined || (known(s.chest) && !s.drops.includes(s.chest))) && new Set(s.drops).size === s.drops.length
@@ -267,7 +268,7 @@ export const validSpoils = (s: Spoils) => Array.isArray(s?.drops) && validScene(
 
 export function validPack(t: Tale) {
   const { pack = [], equipped = {} } = t;
-  return Array.isArray(pack) && pack.length <= pool.length && pack.every(f => known(f?.id) && (f.stamp === undefined || isStamp(f.stamp)) && validScene(f.scene) && SOURCES.includes(f.source))
+  return Array.isArray(pack) && pack.length <= SHARED_FINDS.length && pack.every(f => known(f?.id) && (f.stamp === undefined || isStamp(f.stamp)) && validScene(f.scene) && SOURCES.includes(f.source))
     && new Set(pack.map(f => f.id)).size === pack.length && !!equipped && typeof equipped === 'object' && !Array.isArray(equipped)
     && Object.entries(equipped).every(([id, who]) => known(id) && typeof who === 'string' && (who === t.you.id || Object.hasOwn(t.bonds, who))
       && Object.values(equipped).filter(v => v === who).length <= SLOTS);
@@ -277,11 +278,17 @@ export function validPack(t: Tale) {
 export function spoils(rng: Rng, tale: Tale, party: Build[], defeated: number, chest: boolean): Spoils {
   const owned = new Set([...Object.values(tale.finds).flat(), ...(tale.pack ?? []).map(f => f.id)]);
   const heroes = party.map(b => toCreature(b));
-  const available = pool.filter(id => !owned.has(id) && !tale.flags.includes('returned-' + id) && heroes.some(c => BOONS[id]!.fits(c)));
+  const available = SHARED_FINDS.filter(id => (MASTERWORKS[id]?.from ?? 1) <= tale.level && !owned.has(id) && !tale.flags.includes('returned-' + id) && heroes.some(c => BOONS[id]!.fits(c)));
+  const firstWork = !(tale.pack ?? []).some(f => MASTERWORKS[f.id]);
+  let awarded = false;
   function draw(chance: number) {
     const special = rng.next() < chance;
-    const tier = available.filter(id => rare.has(id) === special);
-    const choices = tier.length ? tier : available;
+    const works = available.filter(id => MASTERWORKS[id]);
+    const regular = available.filter(id => !MASTERWORKS[id]);
+    const drawWork = works.length && (!regular.length || (!awarded && (firstWork || rng.next() < (chest ? 0.65 : 0.32))));
+    if (drawWork) awarded = true;
+    const tier = drawWork ? works : regular.filter(id => rare.has(id) === special);
+    const choices = tier.length ? tier : regular;
     const pick = choices[Math.floor(rng.next() * choices.length)];
     if (pick) available.splice(available.indexOf(pick), 1);
     return pick;
@@ -298,7 +305,7 @@ export function spoils(rng: Rng, tale: Tale, party: Build[], defeated: number, c
   const seen = new Set(tale.pack?.map(f => f.stamp));
   const all = Object.keys(STAMPS).filter(isStamp);
   for (const id of bonus ? [bonus, ...drops] : drops) {
-    if (id !== bonus && rng.next() >= 0.35) continue;
+    if (id !== bonus && !MASTERWORKS[id] && rng.next() >= 0.35) continue;
     const fresh = all.filter(key => !seen.has(key));
     const choices = fresh.length ? fresh : all;
     const stamp = choices[Math.floor(rng.next() * choices.length)]!;

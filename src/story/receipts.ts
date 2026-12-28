@@ -1,5 +1,7 @@
 /** Written on the cab's receipts. One reply for each returnable find. */
 export const RECEIPTS: Record<string, string> = {
+  glasshouse: 'It opened in the post. The man who brought it round had three little yellow flowers growing out of his shirt.',
+  mitt: 'You’ll be pleased to hear I caught the next one. We’re having the window put back in on Tuesday.',
   whistle: 'I blew it and the whole platform turned round. Then the dog came. Thank you for both.',
   dash: 'Caught the 6:14. First time in eleven years. It’s all the same people, only awake.',
   coat: 'There’s a bus ticket in the lining. My daughter went to the sea on it. I was more worried about that bit than the coat.',
@@ -27,6 +29,8 @@ export const CHANGE = 'THIS ONE IS CHOCOLATE. I CHECKED.';
 
 /** What you can discover before deciding whether to give a find back. */
 export const TRACES: Record<string, string> = {
+  glasshouse: 'On the bottom in green enamel, a watering can and a little line to fill it to. Under that, a second line for August.',
+  mitt: 'A child’s hand traced on the lining in blue pen. Each of the last three fingers has been lengthened in pencil.',
   whistle: 'A white hair caught in the cord. Wind it round your finger and it springs straight back into a curl.',
   dash: 'A strip of paper stitched inside the collar. 6:14, in ink. Three later trains in pencil.',
   coat: 'There’s a bus ticket sewn into the lining. One child, return. The little square for the trip home is punched.',

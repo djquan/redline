@@ -3,6 +3,7 @@ import { type Attack, type Creature, alive, attackLimit, condition, fortune, has
 import { CONSUMABLES } from './data/gear';
 import type { Encounter, Flow, StrikeOptions } from './encounter';
 import { type Pt, type Walk, distance, key, unkey } from './grid';
+import { bloom, BLOOM, WATERING } from './masterworks';
 import { BELLWIRE, cutThrough, roundTrip } from './field-lessons';
 import { courierActions } from './courier';
 import { driveBack, lightFingers, reelIn } from './training';
@@ -510,19 +511,21 @@ export function actionsFor(e: Encounter, c: Creature): Action[] {
   });
   for (const [id, n] of Object.entries(c.items)) if (n > 0) {
     const item = CONSUMABLES[id]!, bomb = item.bomb;
-    add({ id: `item:${id}`, name: item.name, cost: 1, group: 'item', badge: `×${n}`, desc: item.desc, provokes: !bomb,
+    const water = item.heal && has(c, 'glasshouse') && !c.used.has('glasshouse');
+    add({ id: `item:${id}`, name: item.name, cost: 1, group: 'item', badge: `×${n}`, desc: water ? item.desc + ' ' + WATERING : item.desc, provokes: !bomb,
       aim: bomb ? { kind: 'creature', count: 1, why: (x) => (x.side === c.side || !alive(x) ? 'Not a foe' : e.gap(c, x) > 40 ? 'Out of range' : e.sees(c, x) ? null : 'No line of sight') } : { kind: 'creature', count: 1, why: (x) => (x.side !== c.side || x.dead ? 'Not a friend' : x.hp >= x.maxHp ? 'Unhurt' : x === c || e.inReach(c, x, 5) ? null : 'Out of reach') },
       ...(bomb ? { splash: bomb.splash, preview: (x: Creature) => ({
         ...strikePreview(e, c, bombAttack(c, item.name, bomb.type), x),
         damage: bombDamage(e, x, bomb), ...aftermath(e, x, [bomb.type]),
       }) } : {}),
-      ...(item.heal ? { effect: () => restores(item.heal!) } : {}),
+      ...(item.heal ? { effect: () => restores(item.heal!) + (water ? ` · +${BLOOM} HP in 10 feet` : '') } : {}),
       run: function* (x) {
         c.items[id]!--;
         if (bomb) return yield* throwBomb(e, c, one(x), item.name, bomb);
         if (yield* e.provoke(c, 'reaches for a potion', true)) return;
         yield { event: { t: 'pose', id: c.id, pose: 'interact' } };
         yield* e.heal(one(x), rollDice(e.rng, item.heal!), item.name, c);
+        if (water) yield* bloom(e, c, one(x));
       } });
   }
 

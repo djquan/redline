@@ -4,6 +4,8 @@ import type { Build } from '../rules/character';
 import { type Find, equip, gear, quality, SLOTS } from './pack';
 import type { Tale } from './world';
 
+const rank = { Uncommon: 0, Rare: 1, Masterwork: 2 };
+
 export interface Suggestion { hero: Build; items: Find[] }
 
 /** Place restricted finds first. Reconsider matches after each piece so a pair can go together. */
@@ -36,7 +38,7 @@ export function suggest(tale: Tale, party: Build[]): Suggestion[] {
     });
     const pick = options.sort((a, b) => a.choices - b.choices || b.pair - a.pair ||
       Number(!!b.item.stamp) - Number(!!a.item.stamp) ||
-      Number(quality(b.item.id) === 'Rare') - Number(quality(a.item.id) === 'Rare'))[0];
+      rank[quality(b.item.id)] - rank[quality(a.item.id)])[0];
     if (!pick) break;
     const { slot, item } = pick;
     slot.items.push(item);

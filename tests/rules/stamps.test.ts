@@ -2,9 +2,8 @@ import { expect, test } from 'vitest';
 import { SeededRng } from '../../src/rules/core';
 import { PREMADES } from '../../src/rules/premades';
 import { isStamp, STAMPS, type Stamp, validStamps } from '../../src/rules/stamps';
-import { FINDS } from '../../src/rules/boons';
 import { RECEIPTS, TRACES } from '../../src/story/receipts';
-import { equip, gear, lostSet, replacements, returnValue, spoils, storyItems, validPack, validSpoils } from '../../src/story/pack';
+import { SHARED_FINDS, equip, gear, lostSet, replacements, returnValue, spoils, storyItems, validPack, validSpoils } from '../../src/story/pack';
 import { newTale, World } from '../../src/story/world';
 import { rider } from '../../src/game/run';
 import type { Creature } from '../../src/rules/creature';
@@ -67,7 +66,7 @@ test('old items stay plain and stamps can only modify an actual piece of loot', 
 
 test('every shared find has an owner and returned items stay out of later chests and drops', () => {
   const w = new World(newTale(a));
-  const ids = FINDS.filter(id => id !== 'boots');
+  const ids = SHARED_FINDS;
   expect(Object.keys(RECEIPTS).sort()).toEqual([...ids].sort());
   expect(Object.keys(TRACES).sort()).toEqual([...ids].sort());
   expect(new Set(Object.values(TRACES)).size).toBe(ids.length);

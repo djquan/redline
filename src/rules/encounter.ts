@@ -1,3 +1,4 @@
+import { catchMissile } from './masterworks';
 import { TicketRoll } from './ticket-roll';
 import { Trolley } from './trolley';
 import { MemoryBelt, type Belts } from './memory-belt';
@@ -805,6 +806,12 @@ export class Encounter {
 
   /** Applies a hit's damage and whatever rides on it. Paired strikes combine before landing. */
   *land(c: Creature, attack: Attack, target: Creature, parts: DamagePart[], crit: boolean, cause?: Cause): Flow<number> {
+    if (!attack.melee && catchMissile(target, c)) {
+      target.used.add('mitt');
+      yield this.log(`${target.name} catches ${c.name}’s ${attack.name} in the Fielder’s Mitt.`, 'good');
+      yield this.float(target, 'Caught!', 'good');
+      return 0;
+    }
     const dealt = yield* this.harm(target, parts, c, { crit, strike: true, cause });
     if (dealt > 0) {
       if (!this.winner && has(c, 'time-cards')) yield* this.timeCards.catch(this, c, target);

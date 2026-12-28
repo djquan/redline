@@ -36,6 +36,8 @@ export function impression(stamp: Stamp) {
 // Local to the piece, so the print goes with a cuff, tool or shoulder strap
 // even as the character casts a spell or hands the item to another rider.
 const placement: Record<string, [x: number, y: number, z: number, width: number, yaw?: number]> = {
+  glasshouse: [0, -0.156, 0.139, 0.09],
+  mitt: [0.014, -0.156, 0.094, 0.089],
   vest: [-0.25, -0.029, 0.484, 0.172, -0.545],
   coat: [-0.284, -0.385, 0.446, 0.181, -0.61],
   dash: [-0.29, 0.182, 0.486, 0.155, -0.55],

@@ -10,7 +10,7 @@ export interface GearSet {
 /** A keepsake counts just like an equipped find. The two pieces must belong to one person. */
 export const SETS: GearSet[] = [
   {
-    name: 'Night Watch', pieces: ['whistle', 'sneer', 'badge', 'lantern', 'blindspot', 'wraps', 'earpiece', 'last-match'],
+    name: 'Night Watch', pieces: ['whistle', 'sneer', 'badge', 'lantern', 'blindspot', 'wraps', 'earpiece', 'last-match', 'mitt'],
     text: '+1 Armor Class.', grant(c) { c.ac++; },
   },
   {
@@ -18,7 +18,7 @@ export const SETS: GearSet[] = [
     text: '+5 feet of Speed and +1 to Reflex saves.', grant(c) { c.speed += 5; c.saves.ref++; },
   },
   {
-    name: 'House Call', pieces: ['vest', 'umbrella', 'kit', 'gloves', 'thermos', 'tiffin', 'front-key', 'mail-tube', 'quilt', 'fox-stitch', 'doorstop'],
+    name: 'House Call', pieces: ['vest', 'umbrella', 'kit', 'gloves', 'thermos', 'tiffin', 'front-key', 'mail-tube', 'quilt', 'fox-stitch', 'glasshouse', 'doorstop'],
     text: 'Each time you receive healing in a fight, recover 2 extra HP.', grant(c) { c.feats.add('house-call'); },
   },
   {
