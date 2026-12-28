@@ -8,6 +8,7 @@ import { returnAddress } from './air-mail';
 import { openDrawing, foxDrawer } from './fox-drawer';
 import { thursdayPaper } from './thursday';
 import { reversePhoto } from './instant';
+import { viaduct } from './mile-zero';
 import { highRoad } from './high-road';
 import { bellRooms, roadCut } from './plover';
 import { blueHouse, chalkRoad, postAtSlate, turnSlate } from './blue-house';
@@ -295,6 +296,7 @@ export class Stage {
       this.set.add(this.gate.gate);
     }
     if (scene.id === 'recess') this.set.add(winners());
+    if (scene.id === 'zero') this.set.add(viaduct(scene.map));
     if (scene.id === 'roofs') this.set.add(highRoad());
     if (scene.id === 'kitchen') this.set.add(bellRooms());
     if (scene.id === 'plover') this.set.add(roadCut(scene.map));
@@ -529,6 +531,17 @@ export class Stage {
     if (!cars) return;
     const length = propDef('motor-car').foot[0] * UNIT;
     await this.transition(animate, 2.1, t => { cars.position.x = moving ? length * t * t : 0; });
+  }
+
+  async lineClear(clear: boolean, animate: boolean) {
+    const arm = this.set.getObjectByName('zero-arm');
+    if (!arm) return;
+    const from = arm.rotation.z, to = clear ? -1.02 : 0;
+    await this.transition(animate, 0.67, t => {
+      arm.rotation.z = from + (to - from) * t;
+      arm.getObjectByName('zero-red')!.visible = arm.rotation.z > -0.6;
+      arm.getObjectByName('zero-green')!.visible = arm.rotation.z <= -0.6;
+    });
   }
 
   async millGate(open: boolean, animate: boolean) {
@@ -960,6 +973,7 @@ export class Stage {
   }
 
   showObject(name: string, visible: boolean, lead?: string, animate = true) {
+    if (name === 'zero-clear') { void this.lineClear(visible, false); return; }
     if (name === 'mill-open') { void this.millGate(visible, false); return; }
     if (name === 'school-run') { void this.schoolRun(visible, false); return; }
     if (name === 'sisters-aboard') {

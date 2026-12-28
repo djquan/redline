@@ -80,10 +80,11 @@ export async function read(seed: number, o: { fullCampaign?: boolean; through?: 
         if (!present || !through.every(p => grid.open(p))) wrong('impossible walk');
       },
       cue: async sound => {
-        const places = { 'all-clear': ['runout'], 'two-rings': ['window', 'yard', 'carriage'], ringback: ['window'], service: ['window'], bell: ['tavern', 'ruin', 'mall', 'school', 'runout'], knock: ['tavern', 'ruin', 'georgetown'], watch: ['georgetown'], doors: ['crypt', 'siding', 'georgetown', 'metro', 'runout'], answer: ['carriage'] };
+        const places = { 'all-clear': ['runout', 'zero'], 'two-rings': ['window', 'yard', 'carriage'], ringback: ['window'], service: ['window'], bell: ['tavern', 'ruin', 'mall', 'school', 'runout', 'zero'], knock: ['tavern', 'ruin', 'georgetown'], watch: ['georgetown'], doors: ['crypt', 'siding', 'georgetown', 'metro', 'runout', 'zero'], answer: ['carriage'] };
         if (!places[sound].includes(scene) || (sound === 'answer' && !world.along('fizzwick'))) wrong('the wrong sound');
       },
       showObject: async item => {
+        if (item === 'zero-clear' && scene !== 'zero') wrong('no signal arm here');
         if (item.startsWith('fell-') && scene !== 'green') wrong('no rescue on the green here');
         if (item === 'mill-open' && scene !== 'lowfell') wrong('no floodgate here');
         if ((item === 'last-brake' || item === 'school-run') && scene !== 'runout') wrong('not at the school train');

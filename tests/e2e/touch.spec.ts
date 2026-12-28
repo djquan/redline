@@ -15731,3 +15731,42 @@ test('the village common · the coat, crew, cart and last load stay where you pu
     'birth-ask', 'coat-mark', 'saw-flagman', 'hill-photo', 'rescued-seed', 'rescued-flock', 'rescued-plates',
   ]));
 });
+
+test('one bell at Mile Zero · a missed signal, the photograph and the all clear', async ({ page }) => {
+  test.setTimeout(140_000);
+  await page.setViewportSize({ width: 374, height: 638 });
+  await openStory(page, 'mile-zero', tale(['maren'], w => {
+    w.end('dean'); w.tale.level = 9;
+    for (const id of ['pupil-student', 'tail-wire', 'saw-flagman', 'rescued-plates', 'hound-friend', 'delivered-maren']) w.flag(id);
+  }), 57);
+  const lights = () => page.evaluate(() => {
+    const s = window.redline.stage.world;
+    return ['zero-red', 'zero-green'].map(k => s.getObjectByName(k)?.visible);
+  });
+  await expect(page.locator('.dialogue')).toContainText('last car', { timeout: 20_000 });
+  expect(await lights()).toEqual([false, true]);
+  await reach(page, '[data-choice=reset]');
+  expect(await lights()).toEqual([true, false]);
+  await expect(page.locator('.dialogue')).toContainText('Only Mila');
+  await reach(page, '[data-choice=acknowledge]:has-text("earpiece")');
+  await reach(page, '.dialogue:has-text("Show me your feet") .next');
+  await reach(page, '[data-choice=why-track]');
+  await reach(page, '.dialogue:has-text("towards him") [data-choice=decoy-plate]');
+  await expect(page.locator('.dialogue')).toContainText('out of the picture');
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.dialogue')).toContainText('out of the picture');
+  expect(await lights()).toEqual([true, false]);
+  await page.setViewportSize({ width: 740, height: 395 });
+  await reach(page, '[data-choice=salt-cabin]');
+  await reach(page, '.dialogue:has-text("little salute") .next');
+  await expect(page.locator('.dialogue')).toContainText('red arm lifts', { timeout: 12_000 });
+  expect(await lights()).toEqual([false, true]);
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.dialogue')).toContainText('red arm lifts');
+  expect(await lights()).toEqual([false, true]);
+  await page.locator('.dialogue .next').tap();
+  await expect.poll(async () => (await saved(page)).tale.flags).toEqual(expect.arrayContaining(['heard-mila', 'clear-glass', 'salt-cabin', 'mile-clear']));
+  expect((await saved(page)).tale.flags).not.toContain('answered-first');
+});

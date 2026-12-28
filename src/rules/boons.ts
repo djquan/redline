@@ -15,7 +15,7 @@ const KIT_MEDICINE = 7;
 
 export const BOONS: Record<string, Boon> = {
   skipper: { ...feat('skipper', 'Hopscotch Pin', 'Your first Stand each turn is free and safe from reactions while you still have an action.', c => -c.saves.ref), storyOnly: true },
-  doorstop: { ...feat('doorstop', 'Sylvie’s Doorstop', 'You can’t be pushed. This includes pushes toward pits and fires.', c => -c.saves.ref), storyOnly: true },
+  doorstop: { ...feat('doorstop', 'Sylvie’s Doorstop', 'You can’t be pushed or pulled, even toward pits and fires.', c => -c.saves.ref), storyOnly: true },
   'mail-tube': { ...feat('send-medicine', 'Blue Mail Tube', 'Send Medicine under Gear. Once a fight, spend one action to restore 6 HP to yourself or a friend in sight within 30 feet.', c => c.speed), storyOnly: true },
   quilt: { ...feat('patchwork', 'Patchwork Quilt', 'When you restore HP to yourself or a friend, they get +2 status to AC until your next turn.', c => c.skills.medicine), storyOnly: true },
   'green-laces': { ...feat('green-laces', 'Signal Green Laces', 'Your first Step each turn is free while you still have an action.', c => -c.speed), storyOnly: true },

@@ -353,3 +353,22 @@ test('lift the Low Fell gate with the winch, then open the mill chest', async ({
   await expect(page.locator('.dialogue')).toContainText('oiled silk');
   expect(await page.evaluate(() => window.redline.stage.world.getObjectByName('mill-gate')!.position.y)).toBeCloseTo(2.96);
 });
+
+test('Mile Zero · defend Salt from the kites, then wait for Mila to lift the signal', async ({ page }) => {
+  test.setTimeout(240_000);
+  await openStory(page, 'mile-zero', tale(['grukka', 'pip', 'maren'], w => {
+    w.end('open'); w.tale.level = 9;
+    for (const id of ['pupil-mother', 'tail-hand', 'right-of-stop', 'saw-flagman', 'rescued-plates', 'paid-omission']) w.flag(id);
+  }), 62, { reduceMotion: true, challenge: 'easy' });
+  await tell(page, [/Put your palm/, /receipt/, /Get between Salt/], async () => !!await page.locator('.end:visible').count());
+  const battlefield = await page.evaluate(() => {
+    const s = window.redline.stage, b = window.redline.battle!;
+    return { bird: !!s.units.get('foe-1')?.actor.root.getObjectByName('red-kite'), guest: b.e.get('foe-0').name, goal: b.e.goal };
+  });
+  expect(battlefield).toEqual({ bird: true, guest: 'Enoch Salt', goal: { kind: 'hold', rounds: 4, guard: 'foe-0' } });
+  await tell(page, [/Only if you want/], async () => !!await page.locator('.dialogue:visible:has-text("little salute")').count());
+  expect(await page.evaluate(() => window.redline.stage.units.get('extra-mila')?.actor.root.position.y)).toBeCloseTo(1.49);
+  await page.locator('.dialogue .next').click();
+  await expect(page.locator('.dialogue')).toContainText('red arm lifts');
+  expect(await page.evaluate(() => window.redline.stage.world.getObjectByName('zero-arm')!.rotation.z)).toBeCloseTo(-1.02);
+});

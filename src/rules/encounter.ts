@@ -750,6 +750,7 @@ export class Encounter {
       if (alive(target) && attack.onHit) {
         if (attack.onHit === 'grab' || attack.onHit === 'knockdown') c.turn.followUp = { kind: attack.onHit, target: target.id };
         else if (attack.onHit === 'blot') yield* this.afflict(target, 'dazzled', 1, c, { when: 'end', who: target.id, turns: 1 });
+        else if (attack.onHit === 'reel') yield* this.push(c, target, 5, 'toward');
         else if (attack.onHit === 'scoop') yield* this.push(c, target, 5);
         else if (attack.onHit === 'imp-venom') {
           const d = yield* this.save(target, 'fort', 16, ['poison']);
@@ -975,21 +976,27 @@ export class Encounter {
   }
 
   /** Pushes straight away from the source until something solid stops it. */
-  *push(source: Creature, c: Creature, feet: number): Flow {
+  *push(source: Creature, c: Creature, feet: number, direction: 'away' | 'toward' = 'away'): Flow {
     if (has(c, 'doorstop')) {
       yield this.float(c, 'Braced', 'good');
       yield this.log(`${c.name} holds firm with Sylvie’s Doorstop`, 'info');
       return;
     }
-    const { path, hazard } = this.shoved(source, c, feet);
+    const { path, hazard } = this.shoved(source, c, feet, direction);
+    const step = this.forceStep(source, c, direction);
     yield* this.walk(c, path, { forced: true });
-    if (hazard && alive(c)) yield* this.tumbleInto(c, hazard, path.at(-1)!, path.length > 1 ? path.at(-2)! : source.pos, source);
+    if (hazard && alive(c)) yield* this.tumbleInto(c, hazard, path.at(-1)!, step, source);
   }
 
-  /** Where a push would send someone, and what they would fall into at the end of it. */
-  shoved(source: Creature, c: Creature, feet: number): { path: Pt[]; hazard?: Hazard } {
+  private forceStep(source: Creature, c: Creature, direction: 'away' | 'toward') {
+    const sign = direction === 'away' ? 1 : -1;
+    return { x: sign * Math.sign(c.pos.x - source.pos.x), y: sign * Math.sign(c.pos.y - source.pos.y) };
+  }
+
+  /** Preview forced movement and the hazard at its end without rolling the save. */
+  shoved(source: Creature, c: Creature, feet: number, direction: 'away' | 'toward' = 'away'): { path: Pt[]; hazard?: Hazard } {
     if (has(c, 'doorstop')) return { path: [c.pos] };
-    const dx = Math.sign(c.pos.x - source.pos.x), dy = Math.sign(c.pos.y - source.pos.y);
+    const { x: dx, y: dy } = this.forceStep(source, c, direction);
     const path = [c.pos];
     for (let i = 0; i < feet / 5; i++) {
       const last = path.at(-1)!;
@@ -1003,11 +1010,11 @@ export class Encounter {
   }
 
   /** Nobody stays down there. They haul themselves back to the edge, hurt and on the floor. */
-  private *tumbleInto(c: Creature, hazard: Hazard, edge: Pt, from: Pt, source: Creature): Flow {
+  private *tumbleInto(c: Creature, hazard: Hazard, edge: Pt, step: Pt, source: Creature): Flow {
     const degree = hazard.flat ? 1 : yield* this.save(c, 'ref', hazard.dc, []);
     if (degree >= 2) { yield this.float(c, 'Just in time', 'good'); yield this.log(`${c.name} stops just short of ${hazard.name}`, 'info'); return; }
     yield this.log(`${c.name} ${hazard.falls}`, 'crit');
-    yield { event: { t: 'plunge', id: c.id, to: { x: edge.x + Math.sign(edge.x - from.x), y: edge.y + Math.sign(edge.y - from.y) }, edge, flat: !!hazard.flat } };
+    yield { event: { t: 'plunge', id: c.id, to: { x: edge.x + step.x, y: edge.y + step.y }, edge, flat: !!hazard.flat } };
     yield* this.harm(c, [{ amount: rollDice(this.rng, hazard.dice) * (degree === 0 ? 2 : 1), type: hazard.type }], source);
     if (alive(c)) yield* this.afflict(c, 'prone', 1, c);
   }

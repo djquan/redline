@@ -4,7 +4,7 @@ import { batchSolids, box, cyl, glow, mat, sign } from './solids';
 
 /** A cutaway driving school car on a rolling road. The pupils can work the
  * pedals, but there is no track at either end of the machine. */
-export function schoolCar(car = 0) {
+export function schoolCar(car = 0, returning = false) {
   const g = new THREE.Group();
   const enamel = mat(car === 1 ? '#9a3328' : '#17665b'), glass = mat('#173142'), red = mat('#b34123'), paper = mat('#f8d995');
   const iron = mat('#272532'), gold = mat('#e5a82e'), rubber = mat('#1a1720'), alloy = mat('#9a9688');
@@ -61,7 +61,7 @@ export function schoolCar(car = 0) {
     box(g, 3.47, 0.82, 0.12, 3.43, 5.97, 2.1, sign([{ text: 'CAR  ' + car, size: 94 }], 3.47, 0.82, '#282138'));
   }
   box(g, 4.2, 0.81, 0.07, -1.22, 4.91, 2.37, sign([{ text: 'DRIVING SCHOOL', size: 63 }], 4.2, 0.81, '#952812'));
-  box(g, 2.97, 0.91, 0.07, 3.41, 2.6, 2.2, sign([{ text: car ? 'LOW FELL' : 'FIRST STATION', size: car ? 98 : 84 }], 2.97, 0.91, '#164337'));
+  box(g, 2.97, 0.91, 0.07, 3.41, 2.6, 2.2, sign([{ text: car && !returning ? 'LOW FELL' : 'FIRST STATION', size: car && !returning ? 98 : 84 }], 2.97, 0.91, '#164337'));
   return batchSolids(g, [enamel, glass, red, paper, iron, gold, rubber, alloy]);
 }
 

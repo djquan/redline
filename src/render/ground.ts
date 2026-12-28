@@ -578,7 +578,7 @@ function loadingBay(g: Ctx, width: number) {
 
 function markings(s: Scene, g: Ctx, w: number) {
   if (s.id === 'ruin' || s.id === 'creek' || s.id === 'orchard') forestFloor(s, g, PX);
-  if (s.id === 'ruin') contactShadows(s, g);
+  if (s.id === 'ruin' || s.id === 'zero') contactShadows(s, g);
   if (s.id === 'composing') {
     g.save();
     g.scale(PX, PX);
@@ -697,6 +697,12 @@ export function buildGround(s: Scene): THREE.Group {
   for (const [x, y] of holes) g.clearRect(x * PX - 0.5, y * PX - 0.5, PX + 1, PX + 1);
 
   const fade = (x0: number, y0: number, x1: number, y1: number, edge: [number, number, number, number]) => { const grad = g.createLinearGradient(x0 * PX, y0 * PX, x1 * PX, y1 * PX); grad.addColorStop(0, '#000f'); grad.addColorStop(1, '#0000'); g.globalCompositeOperation = 'destination-out'; g.fillStyle = grad; g.fillRect(edge[0] * PX, edge[1] * PX, edge[2] * PX, edge[3] * PX); g.globalCompositeOperation = 'source-over'; };
+  if (s.id === 'zero') {
+    g.clearRect(left * PX, top * PX, (right - left) * PX, -top * PX);
+    g.clearRect(left * PX, h * PX, (right - left) * PX, (bottom - h) * PX);
+    g.clearRect(left * PX, 0, -left * PX, h * PX);
+    g.clearRect(w * PX, 0, (right - w) * PX, h * PX);
+  }
   const span = s.walls ? 1.2 : MARGIN - 1, W = right - left, H = bottom - top;
   if (!s.walls) { fade(left, 0, left + span, 0, [left, top, span, H]); fade(0, top, 0, top + span, [left, top, W, span]); }
   fade(right, 0, right - span, 0, [right - span, top, span, H]); fade(0, bottom, 0, bottom - span, [left, bottom - span, W, span]);

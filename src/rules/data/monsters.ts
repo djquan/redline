@@ -1,6 +1,6 @@
 import type { DamageType, Skill } from '../core';
 
-export type OnHit = 'grab' | 'knockdown' | 'scoop' | 'blot' | 'imp-venom';
+export type OnHit = 'reel' | 'grab' | 'knockdown' | 'scoop' | 'blot' | 'imp-venom';
 export interface MonsterAttack { name: string; bonus: number; dice: string; type: DamageType; traits: string[]; range?: number; reload?: number; extra?: { dice: string; type: DamageType }[]; onHit?: OnHit; model?: string }
 export interface MonsterDef {
   id: string; name: string; level: number; size: 'small' | 'medium' | 'large'; traits: string[]; hp: number; ac: number; fort: number; ref: number; will: number; perception: number; speed: number;
@@ -63,6 +63,12 @@ export const RUN_FOES: MonsterDef[] = [
 
 // These original opponents are available in practice. Keep the Last Train's seeded pool intact.
 const otherLines: MonsterDef[] = [
+  { id: 'red-kite', name: 'Red Kite', level: 2, size: 'medium', traits: ['construct', 'mindless'],
+    hp: 31, ac: 16, fort: 6, ref: 10, will: 5, perception: 9, speed: 30, abil: [2, 4, 1, -5, 2, 0], skills: { acrobatics: 10 },
+    attacks: [atk('Bill', 9, '1d6+3', 'piercing', 'agile unarmed'), atk('Towline', 9, '1d6+2', 'slashing', 'unarmed', { range: 40, reload: 0, onHit: 'reel' })],
+    feats: [], immune: ['disease', 'poison', 'bleed', 'mental'], weak: { fire: 5 },
+    vision: 'darkvision', role: 'archer', world: 'both', body: 'red-kite',
+    desc: 'A track clearer folded from old orders. Its towline pulls you five feet toward it, even over a drop. Close in or set its wings on fire.' },
   { id: 'hearth-crab', name: 'Hearth Crab', level: 3, size: 'large', traits: ['animal', 'amphibious'],
     hp: 48, ac: 18, fort: 11, ref: 7, will: 5, perception: 8, speed: 25, abil: [5, 1, 4, -4, 2, -1], skills: { athletics: 11 },
     attacks: [atk('Sweeping claw', 11, '1d8+4', 'bludgeoning', 'unarmed', { onHit: 'scoop' })],
@@ -114,7 +120,7 @@ export const FOE_TRAITS: Record<string, [name: string, text: string]> = {
   'fiendish-healing': ['Fiendish Healing', 'Spends an action to regain 1d6 Hit Points.'],
   'burn-it': ['Burn It', 'Its fire hurts a little more.'],
 };
-export const ON_HIT: Record<OnHit, string> = { blot: 'dazzles through the end of your next turn on a damaging hit', scoop: 'pushes you back 5 feet on a damaging hit', grab: 'can follow a hit with a grab', knockdown: 'can follow a hit with a knockdown', 'imp-venom': 'poisons on a hit' };
+export const ON_HIT: Record<OnHit, string> = { reel: 'pulls you 5 feet closer on a damaging hit', blot: 'dazzles through the end of your next turn on a damaging hit', scoop: 'pushes you back 5 feet on a damaging hit', grab: 'can follow a hit with a grab', knockdown: 'can follow a hit with a knockdown', 'imp-venom': 'poisons on a hit' };
 
 const XP_BY_GAP: Record<number, number> = { [-4]: 10, [-3]: 15, [-2]: 20, [-1]: 30, 0: 40, 1: 60, 2: 80, 3: 120, 4: 160 };
 export const THREATS = ['trivial', 'low', 'moderate', 'severe', 'extreme'] as const;

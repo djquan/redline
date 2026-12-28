@@ -10,7 +10,7 @@ const LINN: Required<Speaker> = {
   name: 'Linn Rusk', look: { ...TRAVELLER, hair: '#e8e2d5', cloth: '#843747', accent: '#e9bc80', features: ['glasses', 'post-coat'] },
 };
 const DIVER: Required<Speaker> = {
-  name: 'Kit of the Nine Locks', look: { ...WORKER, hair: '#333529', cloth: '#15787a', accent: '#f0a51b', features: ['oilskin'] },
+  name: 'Otta of the Nine Locks', look: { ...WORKER, hair: '#333529', cloth: '#15787a', accent: '#f0a51b', features: ['oilskin'] },
 };
 
 function green(w: World) {
@@ -87,7 +87,7 @@ async function muster(d: Director, w: World): Promise<Load> {
     await d.say(LUZ, 'I got the picture lady on the phone. We can take a box of her glass each in our switchboard cases. My wife’s portrait came through in one.');
     cargo = 'plates';
   } else if (w.has('crew-divers')) {
-    await d.say(DIVER, 'Kit. Fin sent us. There’s a tunnel under the mill. You can get a flat boat right up to the back of the green.');
+    await d.say(DIVER, 'Otta. Fin sent us. There’s a tunnel under the mill. You can get a flat boat right up to the back of the green.');
     await d.say(DIVER, 'We’ll take the family down in it. Room for the seed boxes under the seats. Nothing heavier.');
     cargo = 'seed';
   } else {

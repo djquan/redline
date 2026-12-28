@@ -8,8 +8,12 @@ import { FOURTH_ACT, GIRL } from './school';
 import { ARTHUR } from './window';
 import type { World } from './world';
 
+export function student(w: World) {
+  return w.has('pupil-print') ? SUTTER : w.has('pupil-mother') ? SYLVIE : w.has('pupil-her-choice') ? ARTHUR : undefined;
+}
+
 function pupils(w: World): Bystander[] {
-  const pupil = w.has('pupil-print') ? SUTTER : w.has('pupil-mother') ? SYLVIE : w.has('pupil-her-choice') ? ARTHUR : undefined;
+  const pupil = student(w);
   return [
     here(GIRL, 'driver', 14, 3, 13, 4),
     ...(pupil ? [here(pupil, 'pupil', 13, 4, 14, 3)] : []),

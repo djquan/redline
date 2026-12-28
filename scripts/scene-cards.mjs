@@ -32,6 +32,7 @@ for (const id of selected.length ? selected : ids) {
       lecture: [10.65, 3.78, 0.93],
       roofs: [10.5, 5.4, 1.7],
       exchange: [9.3, 1.6, 1.25],
+      zero: [10.25, 2.5, 1.81],
       green: [10.6, 3.2, 1.51],
       lowfell: [11, 3.55, 1.58],
       runout: [13.65, 2, 1.43],
