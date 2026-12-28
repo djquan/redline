@@ -26,7 +26,7 @@ import { validChapters, type ChapterLog } from '../story/history';
 import { STORY } from '../story/story';
 import { CHALLENGES, type Challenge } from '../rules/monster';
 import { UNION, type Ride, type Run, STATIONS } from './run';
-import { BODY_MODELS } from '../rules/look';
+import { BODY_MODELS, OTHER_BODIES } from '../rules/look';
 import { type SavedFight, Timeline } from './timeline';
 
 export interface Settings { largeText: boolean; reduceMotion: boolean; pace: number; quality: 'high' | 'low'; volume: number; music: number; reactions: 'ask' | 'always'; autoEnd: boolean; lessons: boolean; buzz: boolean; /** Whether the player can write notes as they go. */ notes: boolean; challenge: Challenge }
@@ -67,7 +67,7 @@ const known = (h: Hands) => Object.hasOwn(WEAPONS, h.main) && (!h.off || Object.
 const unique = (ids: string[]) => new Set(ids).size === ids.length;
 const legal = (b: Build) => {
   try {
-    return typeof b.id === 'string' && !!b.id && typeof b.name === 'string' && [...BODY_MODELS, 'wolf', 'rat', 'ooze', 'imp'].includes(b.look?.body) &&
+    return typeof b.id === 'string' && !!b.id && typeof b.name === 'string' && [...BODY_MODELS, ...OTHER_BODIES].includes(b.look?.body) &&
       strings(b.look.features) && Number.isFinite(b.look.scale) && b.look.scale > 0 &&
       Object.hasOwn(ARMORS, b.armor) && known(b.hands) && (!b.altHands || known(b.altHands)) &&
       inventory(b.items) && !problems(b).length;

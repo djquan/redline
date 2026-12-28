@@ -15168,3 +15168,44 @@ test('settle the club bill, help the clinic and hear all three sides of the hear
   expect(t.silver).toBe(14);
   expect(t.flags).toEqual(expect.arrayContaining(['clinic-load', 'club-paid', 'heard-alba', 'heard-kavi']));
 });
+
+test('take two city shifts, trace a phone number and settle a washer without combat', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await openStory(page, 'shift-1', tale(['grukka', 'maren', 'pip'], w => {
+    w.end('forward');
+    w.tale.level = 6;
+    w.flag('market-hearing');
+  }), 7, { reduceMotion: true });
+  await reach(page, '[data-choice=exchange]');
+  await reach(page, '.marker:has-text("Trace the patch cord")');
+  await reach(page, '[data-choice="314"]');
+  await reach(page, '[data-choice=live]');
+  await reach(page, '[data-choice=laundry]');
+  await reach(page, '.marker:has-text("Check the coin return")');
+  await reach(page, '[data-choice=refund]');
+  await reach(page, '[data-grow=you] [data-talent=opening-gambit]');
+  await page.locator('.growth .primary').tap();
+  await expect.poll(async () => (await saved(page)).tale.level).toBe(7);
+  const t = (await saved(page)).tale;
+  expect(t.learned.you?.at(-1)).toBe('opening-gambit');
+  expect(t.flags).toEqual(expect.arrayContaining(['shift-laundry', 'shift-exchange', 'suds-open', 'live-witness']));
+  expect(t.flags).not.toContain('shift-roofs');
+  expect(t.silver).toBe(20);
+});
+
+test('the far receiver points to a safe rooftop test on a landscape phone', async ({ page }) => {
+  await page.setViewportSize({ width: 640, height: 360 });
+  await openStory(page, 'shift-1', tale(['brannoch'], w => {
+    w.end('open');
+    w.tale.level = 6;
+  }), 7, { reduceMotion: true });
+  await reach(page, '[data-choice=roofs]');
+  await reach(page, '.marker:has-text("Try the far phone")');
+  await reach(page, '[data-choice=call]');
+  await reach(page, '.dialogue:has-text("One more shift") .next');
+  await expect.poll(async () => (await saved(page)).chapter).toBe('shift-2');
+  expect((await saved(page)).tale.flags).toEqual(expect.arrayContaining(['far-phone', 'high-rail']));
+  await page.locator('.dialogue .next').tap();
+  await expect(page.locator('[data-choice=exchange]')).toBeVisible();
+  await expect(page.locator('[data-choice=roofs]')).toHaveCount(0);
+});

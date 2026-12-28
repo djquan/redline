@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { Stamp, Stamps } from '../rules/stamps';
-import type { Look } from '../rules/look';
+import { usesRig, type Look } from '../rules/look';
 import { release } from './assets';
 import { showTrace } from './findTraces';
 import { inkFind } from './ink';
@@ -74,7 +74,7 @@ export function portrait(look: Look, gear: Wardrobe = {}, shot: Shot = 'bust'): 
         actor.tick(0.4, !!outfit);
         const full = shot === 'full' || !!outfit;
         renderer.setSize(full ? 460 : 192, full ? 560 : 192, false);
-        if (full || ['wolf', 'rat', 'ooze', 'imp'].includes(look.body)) {
+        if (full || !usesRig(look.body)) {
           renderer.render(scene, frameOutfit(actor, full ? 460 / 560 : 1));
         } else {
           const [height, distance] = headshot(look);

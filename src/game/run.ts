@@ -9,7 +9,7 @@ import { type Carried, MOST_HERO_POINTS, carried, carry, restoreSpell } from '..
 import { type Build, toCreature } from '../rules/character';
 import { type Rng, SeededRng } from '../rules/core';
 import type { Creature } from '../rules/creature';
-import { MONSTERS, type MonsterDef, type Threat, THREATS, budgetFor, encounterRoll, threatOf, xpValue } from '../rules/data/monsters';
+import { MONSTERS, RUN_FOES, type MonsterDef, type Threat, THREATS, budgetFor, encounterRoll, threatOf, xpValue } from '../rules/data/monsters';
 import { MONSTER_LOOKS } from '../rules/data/monster-looks';
 import type { Goal } from '../rules/encounter';
 import { type GoalKind, arrange, led } from '../rules/goals';
@@ -148,7 +148,7 @@ export const MOTORMAN = { name: 'The Motorman', look: MONSTER_LOOKS.motorman!, f
 
 const pick = <T>(rng: Rng, from: readonly T[]): T => from[Math.floor(rng.next() * from.length)]!;
 
-const UNDEAD = Object.values(MONSTERS).filter((m) => m.traits.includes('undead') && m.size !== 'large').sort((a, b) => b.level - a.level);
+const UNDEAD = RUN_FOES.filter((m) => m.traits.includes('undead') && m.size !== 'large').sort((a, b) => b.level - a.level);
 /** The strongest thing the Motorman can be without leaving a small party no chance. */
 const bossFor = (size: number) => UNDEAD.find((m) => xpValue(m.level, 1) <= budgetFor('severe', size) * 0.7) ?? UNDEAD.at(-1)!;
 /** Whoever is left on the last train, up to what the threat allows after the boss. */
@@ -200,7 +200,7 @@ export function stops(run: Run): Stop[] {
         ? { round: 2, driverHp: Math.round(boss.hp * (heroes.length === 3 ? 1.1 : 1.35)) } : undefined;
       return { ...(lateCrew && { lateCrew }), ...(cardReady && { cardReady }), scene: scene.id, time, goal: 'leader', threat: rating(foes), foes, twist: null, reward: { kind: 'end' } };
     }
-    const pool = Object.values(MONSTERS).filter((m) => scene.world === 'rift' || m.world === 'both' || m.world === scene.world);
+    const pool = RUN_FOES.filter((m) => scene.world === 'rift' || m.world === 'both' || m.world === scene.world);
     const cost = (m: MonsterDef) => xpValue(m.level, 1), room = budgetFor(threat, run.riders.length) - Math.min(...pool.map(cost)), accompanied = pool.filter((m) => cost(m) <= room);
     let roll = encounterRoll(accompanied, threat, heroes.length, 1);
     // Try the whole pool, then the closest cheaper tier. Solo Low is below even the weakest foe.

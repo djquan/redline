@@ -13,6 +13,7 @@ export const MONSTER_LOOKS: Record<string, Look> = {
   motorman: look('Rogue', { skin: '#a9b0b8', hair: '#dfe3ea', cloth: '#1e2a48', accent: '#d8b13a', scale: 1.14, features: ['cap', 'tie', 'glow'] }),
   'zombie-brute': look('Barbarian', { skin: '#7d8c70', hair: '#33332a', cloth: '#4a4538', scale: 1.75, features: ['shackles'] }),
   ghoul: look('Rogue', { skin: '#b7b3a4', hair: '#8b8778', cloth: '#473f45', features: ['goblin-ears', 'stalker'], scale: 0.95 }), wight: look('Skeleton_Mage', { headgear: true, scale: 1.1, features: ['glow'] }),
+  washer: look('washer', { tint: '#a6d6cf' }),
   rat: look('rat', { tint: '#6e5d52' }), wolf: look('wolf', { tint: '#6d6f74' }), ooze: look('ooze', { tint: '#7fae3d' }), imp: look('imp', { tint: '#a02c2c' }),
   cultist: look('Rogue_Hooded', { cloth: '#4b2b5e', accent: '#2a1838', cape: true }), adept: look('Mage', { cloth: '#38215a', accent: '#c23b8a', headgear: true, cape: true, features: ['glow'] }),
   looter: look('Rogue_Hooded', { cloth: '#3d4a3a', accent: '#2b2b2b' }), bruiser: look('Barbarian', { skin: '#e0a878', cloth: '#2f3540', accent: '#2f3540' }), archer: look('Rogue', { skin: '#8d5a36', cloth: '#2f4858', accent: '#20303a' }),

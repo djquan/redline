@@ -1,9 +1,11 @@
 export const BODY_MODELS = ['Knight', 'Barbarian', 'Mage', 'Rogue', 'Rogue_Hooded', 'Skeleton_Minion', 'Skeleton_Warrior', 'Skeleton_Mage', 'Skeleton_Rogue'] as const;
+export const OTHER_BODIES = ['wolf', 'rat', 'ooze', 'imp', 'washer'] as const;
+export const usesRig = (body: Look['body']) => BODY_MODELS.some(id => id === body);
 export type BodyModel = (typeof BODY_MODELS)[number];
 
 /** Everything the renderer needs to draw someone. Colors are CSS hex. */
 export interface Look {
-  body: BodyModel | 'wolf' | 'rat' | 'ooze' | 'imp';
+  body: BodyModel | typeof OTHER_BODIES[number];
   skin: string; hair: string; cloth: string; accent: string; scale: number; headgear: boolean; cape: boolean;
   features: ('ears' | 'goblin-ears' | 'tusks' | 'beard' | 'horns' | 'glow' | 'tie' | 'satchel' | 'harness' | 'pockets' | 'braids' | 'scholar-hat' | 'mantle' | 'lute' | 'instant-camera' | 'radio-vest' | 'hard-hat' | 'driver-jacket' | 'post-coat' | 'mail-cap' | 'war-crown' | 'shackles' | 'rush-hour' | 'shroud' | 'stalker' | 'boxing-band' | 'racing-pigeon' | 'kettle-apron' | 'academy-stole' | 'wet-hat' | 'oilskin' | 'inked-oilskin' | 'station-coat' | 'tin-relief' | 'red-scarf' | 'winter-wraps' | 'glasses' | 'cap' | 'floppy-ears' | 'collar' | 'inked-paw' | 'red-sneakers' | 'mittens')[]; tint?: string;
 }

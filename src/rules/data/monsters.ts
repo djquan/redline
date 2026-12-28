@@ -14,7 +14,7 @@ const UNDEAD = ['death-effects', 'disease', 'paralyzed', 'poison', 'unconscious'
 const BONES = { cold: 5, electricity: 5, fire: 5, piercing: 5, slashing: 5 };
 
 /** Stat blocks follow Pathfinder Monster Core and NPC Core. "Reskins" keep the numbers and change the story. */
-export const MONSTERS: Record<string, MonsterDef> = Object.fromEntries(([
+export const RUN_FOES: MonsterDef[] = [
   { id: 'goblin-warrior', name: 'Goblin Warrior', level: -1, size: 'small', traits: ['goblin', 'humanoid'], hp: 6, ac: 16, fort: 5, ref: 7, will: 3, perception: 2, speed: 25, abil: [0, 3, 1, 0, -1, 1], skills: { acrobatics: 5, athletics: 2, stealth: 5 },
     attacks: [atk('Dogslicer', 7, '1d6', 'slashing', 'agile backstabber finesse', { model: 'shortsword' }), atk('Shortbow', 7, '1d6', 'piercing', 'deadly-d10', { range: 60, reload: 0, model: 'bow' })], feats: [], vision: 'darkvision', role: 'skirmisher', world: 'old', body: 'goblin', desc: 'Small, sharp, and numerous.' },
   { id: 'goblin-commando', name: 'Goblin Commando', level: 1, size: 'small', traits: ['goblin', 'humanoid'], hp: 18, ac: 17, fort: 7, ref: 8, will: 5, perception: 5, speed: 25, abil: [3, 3, 2, -1, 0, 2], skills: { acrobatics: 6, athletics: 6, intimidation: 5, stealth: 6 },
@@ -59,7 +59,19 @@ export const MONSTERS: Record<string, MonsterDef> = Object.fromEntries(([
     attacks: [atk('Glaive', 12, '1d8+7', 'slashing', 'deadly-d8 forceful reach', { model: 'glaive' }), atk('Horns', 12, '1d10+5', 'piercing', 'agile')], feats: [], vision: 'darkvision', role: 'brute', world: 'both', body: 'skeleton-giant', desc: 'Large. Ten feet of reach, and it uses all of it.' },
   { id: 'zombie-brute', name: 'Zombie Brute', level: 2, size: 'large', traits: ['mindless', 'undead', 'unholy', 'zombie'], hp: 70, ac: 15, fort: 10, ref: 3, will: 6, perception: 4, speed: 25, abil: [5, -3, 4, -5, 0, -2], skills: { athletics: 11 }, immune: UNDEAD, weak: { vitality: 10, slashing: 10 },
     attacks: [atk('Fist', 11, '1d12+5', 'bludgeoning', 'reach unarmed')], feats: ['zombie-slow'], vision: 'darkvision', role: 'brute', world: 'both', body: 'zombie-brute', desc: 'Those arms can reach across a ten-foot gap.' },
-] satisfies MonsterDef[]).map((m) => [m.id, m]));
+];
+
+// These original opponents are available in practice. Keep the Last Train's seeded pool intact.
+const otherLines: MonsterDef[] = [
+  { id: 'spin-cycle', name: 'Runaway Washer', level: 2, size: 'medium', traits: ['construct', 'mindless'],
+    hp: 29, ac: 17, fort: 10, ref: 5, will: 4, perception: 6, speed: 20, abil: [4, 1, 3, -5, 0, -5], skills: { athletics: 9 },
+    attacks: [atk('Spin cycle', 10, '1d8+4', 'bludgeoning', 'unarmed', { onHit: 'knockdown' })],
+    feats: [], immune: ['disease', 'poison', 'bleed', 'mental'], weak: { electricity: 5 }, resist: { piercing: 3 },
+    vision: 'darkvision', role: 'brute', world: 'dc', body: 'washer',
+    desc: 'The drum turns until it gets its quarter back. Can knock you down after a hit. Resistant to piercing, weak to electricity.' },
+];
+
+export const MONSTERS: Record<string, MonsterDef> = Object.fromEntries([...RUN_FOES, ...otherLines].map(m => [m.id, m]));
 
 /** What a foe's special abilities do, in the words the player sees. */
 export const FOE_TRAITS: Record<string, [name: string, text: string]> = {

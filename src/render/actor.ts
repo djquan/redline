@@ -10,7 +10,7 @@ import { naturalStrike } from './unarmed';
 import type { Stamps } from '../rules/stamps';
 import { lastingMoves, type LastingMove, pin } from './signatures';
 import type { Attack, Creature, Effect } from '../rules/creature';
-import type { Look } from '../rules/look';
+import { usesRig, type Look } from '../rules/look';
 import type { Bystander } from '../story/director';
 import { sneaker } from './last-car';
 import { loadBody, loadClips, release } from './assets';
@@ -38,7 +38,7 @@ export const wardrobeOf = (c: Pick<Creature, 'attacks' | 'shield'> & Partial<Pic
 
 const TWO_HANDED = ['greatsword', 'greataxe', 'maul', 'glaive', 'staff'];
 const STABBERS = ['dagger', 'shortsword', 'rapier', 'spear'];
-const isBeast = (l: Look) => ['wolf', 'rat', 'ooze', 'imp'].includes(l.body);
+const isBeast = (l: Look) => !usesRig(l.body);
 
 function feature(kind: Look['features'][number], look: Look): THREE.Object3D {
   const g = new THREE.Group();

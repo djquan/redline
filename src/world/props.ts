@@ -21,6 +21,8 @@ export const PROPS = {
   barrier: m('dungeon/barrier', 2, 1, 'low'), candles: m('dungeon/candle_triple', 1, 1, 'deco'), coins: m('dungeon/coin_stack_large', 1, 1, 'deco', { scale: 0.7 }), bed: m('dungeon/bed_decorated', 1, 2, 'low', { scale: 0.8 }), suitcase: b('suitcase', 1, 1, 'low'),
   'wall-broken': m('dungeon/wall_broken', 2, 1, 'solid', { tall: true }), 'wall-cracked': m('dungeon/wall_cracked', 2, 1, 'solid', { tall: true }), 'wall-window': m('dungeon/wall_archedwindow_open', 2, 1, 'solid', { tall: true }), 'wall-stub': m('dungeon/wall_half', 1, 1, 'solid', { tall: true }),
   armchair: m('furniture/armchair', 1, 1, 'low'), rug: m('furniture/rug_rectangle_A', 2, 1, 'deco', { scale: 1.3 }), 'rug-oval': m('furniture/rug_oval_A', 2, 1, 'deco', { scale: 1.4 }), lamp: m('furniture/lamp_standing', 1, 1, 'post', { scale: 1.2 }),
+  switchboard: b('switchboard', 8, 1, 'solid', { tall: true }),
+  washer: b('washer', 1, 1, 'low'), 'soap-box': b('soap-box', 2, 1, 'solid', { tall: true }),
   produce: b('produce', 3, 1, 'low', { tall: true }), 'market-sign': b('market-sign', 10, 1, 'solid'),
   'number-six': b('number-six', 4, 3, 'solid'), breakfast: b('breakfast', 5, 1, 'solid', { tall: true }),
   holly: b('holly', 1, 1, 'low'),

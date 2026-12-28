@@ -246,3 +246,27 @@ test('breaking the Iron Jaw brings Ada and the forewoman back to the same street
   await tell(page, [], async () => (await saved(page)).chapter === 'heavy-cup');
   expect((await saved(page)).tale.flags).toEqual(expect.arrayContaining(['jaw-broken', 'ada-home']));
 });
+
+for (const [job, plan, result] of [
+  ['Suds on Eighth', [/Clear the laundry/, /Help Alba/, /Break up the machines/], 'suds-scrapped'],
+  ['The High Road', [/Test the high road/, /Test the trolley/, /Throw both signals/], 'high-rail'],
+] as const) {
+  test(`${job} has a combat route through the shift`, async ({ page }) => {
+    test.setTimeout(260_000);
+    await openStory(page, 'shift-1', tale(['maren', 'grukka', 'pip'], w => {
+      w.end('open');
+      w.tale.level = 6;
+    }), 7, { challenge: 'easy', reduceMotion: true });
+    await tell(page, [...plan], async () => !!(await page.locator('.end:visible').count()));
+    if (result === 'high-rail') await lightSignals(page);
+    else {
+      expect(await page.evaluate(() => window.redline.stage.world.getObjectsByProperty('name', 'runaway').length)).toBeGreaterThanOrEqual(2);
+      await playFight(page);
+    }
+    await expect(page.locator('.dialogue')).toBeVisible();
+    await tell(page, [], async () => (await saved(page)).chapter === 'shift-2');
+    const t = (await saved(page)).tale;
+    expect(t.flags).toContain(result);
+    expect(t.silver).toBeGreaterThanOrEqual(10);
+  });
+}

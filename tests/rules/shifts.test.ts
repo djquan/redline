@@ -1,0 +1,48 @@
+import { expect, test } from 'vitest';
+import { RUN_FOES } from '../../src/rules/data/monsters';
+import { SCENES, buildGrid } from '../../src/world/scenes';
+import { SHIFTS } from '../../src/story/shifts';
+import { arena, foe, hero } from './harness';
+import { read } from './reader';
+
+test('runaway washers respect damage types without changing the Last Train roster', () => {
+  const c = foe('spin-cycle'), e = arena([[c, 3, 3], [hero('maren'), 4, 4]]);
+  expect(c.look.body).toBe('washer');
+  expect(RUN_FOES.some(f => f.id === 'spin-cycle')).toBe(false);
+  expect(e.soak(c, [{ type: 'electricity', amount: 10 }]).total).toBe(15);
+  expect(e.soak(c, [{ type: 'piercing', amount: 10 }]).total).toBe(7);
+  expect(e.soak(c, [{ type: 'mental', amount: 10 }]).total).toBe(0);
+  expect(c.attacks[0]?.onHit).toBe('knockdown');
+});
+
+test('all six shift orders lead to the same level with the right allies and surviving reloads', async () => {
+  for (const a of SHIFTS) for (const b of SHIFTS) {
+    if (a === b) continue;
+    const plan = [a.id, b.id, 'refund', 'splice', '314', 'live'];
+    const trip = await read(81, {
+      fullCampaign: true, through: 'shift-2', quit: 0.19,
+      lean: (cs, w) => w.has('market-hearing') ? plan.find(id => cs.some(c => c.id === id)) : undefined,
+      visit: ids => ['soap', 'flower', 'cord'].find(id => ids.includes(id)),
+    });
+    expect(trip.problems).toEqual([]);
+    expect(trip.tale.level).toBe(7);
+    expect(trip.tale.flags.filter(f => f.startsWith('shift-'))).toEqual(['shift-' + a.id, 'shift-' + b.id]);
+    for (const [job, flag] of [['laundry', 'suds-open'], ['exchange', 'live-witness'], ['roofs', 'high-rail']] as const) {
+      expect(trip.tale.flags.includes(flag)).toBe(a.id === job || b.id === job);
+    }
+    expect(trip.fights.some(f => f.chapter.startsWith('shift-'))).toBe(false);
+  }
+});
+
+test('both special signal encounters put lamps on open squares', async () => {
+  const trip = await read(17, {
+    fullCampaign: true, through: 'shift-2',
+    lean: (cs, w) => w.has('ada-ticket') ? ['orange', 'furnace', 'roofs', 'lights'].find(id => cs.some(c => c.id === id)) : undefined,
+  });
+  for (const scene of ['kiln', 'roofs']) {
+    const grid = buildGrid(SCENES[scene]!);
+    const goal = trip.fights.find(f => f.scene === scene)?.goal;
+    if (goal?.kind !== 'signal' || !goal.sites) throw new Error('Missing lamps in ' + scene);
+    for (const site of goal.sites) expect(grid.open(site)).toBe(true);
+  }
+});

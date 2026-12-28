@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { holly } from './creek';
 import { gatehouse } from './bridge';
+import { switchboard } from './high-road';
+import { washer, soapBox } from './laundry';
 import { produce, marketSign } from './market';
 import { breakfast } from './plover';
 import { rowhouse } from './georgetown';
@@ -87,6 +89,8 @@ const BUILDERS: Record<string, (variant: number) => THREE.Group> = {
   train: metroTrain,
   vault,
   obelisk: monument, 'ghost-tower': ghostTower, memorial,
+  switchboard,
+  washer: () => washer().root, 'soap-box': soapBox,
   produce, 'market-sign': marketSign,
   rowhouse, 'number-six': () => rowhouse(5, true), breakfast, 'bridge-gate': gatehouse,
   rift: () => {

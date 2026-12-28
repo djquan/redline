@@ -615,7 +615,7 @@ function markings(s: Scene, g: Ctx, w: number) {
     g.restore();
     contactShadows(s, g);
   }
-  if (s.id === 'market' || s.id === 'kitchen' || s.id === 'plover' || s.id === 'tidecourt' || s.id === 'annuity' || s.id === 'kiln' || s.id === 'tavern' || s.id === 'siding' || s.id === 'metro' || s.id === 'mall' || s.id === 'georgetown') contactShadows(s, g);
+  if (s.id === 'exchange' || s.id === 'laundry' || s.id === 'market' || s.id === 'kitchen' || s.id === 'plover' || s.id === 'tidecourt' || s.id === 'annuity' || s.id === 'kiln' || s.id === 'tavern' || s.id === 'siding' || s.id === 'metro' || s.id === 'mall' || s.id === 'georgetown') contactShadows(s, g);
   if (s.id === 'tavern') innFloor(g);
   if (s.id === 'lecture') { academyFloor(g); contactShadows(s, g); }
   if (s.id === 'crypt') funeralWalk(g);
@@ -684,10 +684,16 @@ function water(s: Scene, left: number, right: number): THREE.Mesh {
   const y0 = rows[0]!, y1 = rows.at(-1)! + 1;
   const m = new THREE.Mesh(new THREE.PlaneGeometry((right - left) * UNIT, (y1 - y0) * UNIT, 1, 1), new THREE.MeshStandardMaterial({ color: '#4f7f96', roughness: 0.18, metalness: 0.35, transparent: true, opacity: 0.8 }));
   m.name = 'water';
+  if (s.id === 'laundry' || s.id === 'tidecourt') {
+    m.material.opacity = 0.94;
+    m.material.metalness = 0.14;
+    m.material.color.set(s.id === 'laundry' ? '#58b8cb' : '#288c9e');
+    m.material.emissive.set('#123743');
+  }
   // Draw the pool and its glints before the alpha-cut path can write depth over them.
-  if (s.id === 'mall' || s.id === 'tidecourt') m.renderOrder = -2;
+  m.renderOrder = -2;
   m.rotation.x = -Math.PI / 2;
-  m.position.set(((left + right) / 2) * UNIT, -0.22, ((y0 + y1) / 2) * UNIT);
+  m.position.set(((left + right) / 2) * UNIT, s.id === 'laundry' ? -0.04 : -0.22, ((y0 + y1) / 2) * UNIT);
   m.receiveShadow = true;
   return m;
 }
