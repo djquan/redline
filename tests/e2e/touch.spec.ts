@@ -17790,3 +17790,46 @@ test('Brannoch can ward Pip, see the ticket after a reload and save him on a cri
   await resume();
   expect(await check()).toEqual([25, 0, false]);
 });
+
+for (const reduceMotion of [false, true]) test('Fold the Map shows the shock at departure' + (reduceMotion ? ' with reduced motion' : ''), async ({ page }) => {
+  const resume = await trainingFight(page, {
+    scene: 'metro', time: 'night', seed: 2, challenge: 'easy',
+    party: [
+      { build: { ...PREMADES[3]!, level: 9, learned: ['fold-the-map'] }, at: { x: 6, y: 6 } },
+      { build: PREMADES[0]!, at: { x: 6, y: 7 } },
+    ],
+    foes: [
+      { id: 'orc-veteran', name: 'Gus', hp: 120, at: { x: 7, y: 6 } },
+      { id: 'orc-veteran', name: 'Tess', hp: 120, at: { x: 11, y: 7 } },
+    ],
+  }, reduceMotion);
+  await page.getByRole('tab', { name: 'Magic' }).tap();
+  const card = page.locator('[data-action="cast:fold-the-map:0"]');
+  await expect(card.locator('svg[data-spell="fold-the-map"]')).toBeVisible();
+  await card.tap();
+  await settled(page, { x: 11, y: 6 });
+  const to = await page.evaluate(() => window.redline.stage.screenOf({ x: 11, y: 6 }));
+  await page.touchscreen.tap(to.x, to.y);
+  const tip = page.locator('.tip');
+  await expect(tip).toContainText('4d6 force where you leave · Gus');
+  await expect(tip).not.toContainText(/Tess|Maren|Reactive Strike/);
+  expect(await lost(page, '.tip')).toEqual([]);
+  await tip.locator('.go').tap();
+  if (!reduceMotion) await page.waitForFunction(() => window.redline.stage.effects.root.getObjectsByProperty('name', 'fold-the-map').filter(g => g.visible).length === 2);
+  if (!reduceMotion) {
+    await page.waitForFunction(() => window.redline.stage.units.get('foe-0')!.plate.style.visibility === 'hidden',
+      undefined, { timeout: 1400 });
+  }
+  const result = () => page.evaluate(() => {
+    const { stage, battle } = window.redline;
+    const { e } = battle!, w = e.get('ilyrene'), m = e.get('maren'), gus = e.get('foe-0'), tess = e.get('foe-1');
+    return [w.pos.x, w.turn.actions, stage.units.get(w.id)!.actor.root.position.x === stage.units.get(tess.id)!.actor.root.position.x,
+      gus.hp < gus.maxHp, tess.hp === tess.maxHp, m.hp === m.maxHp, !stage.effects.root.getObjectByName('fold-the-map')];
+  });
+  const expected = [11, 2, true, true, true, true, true];
+  await expect.poll(result).toEqual(expected);
+  await expect(card).toHaveAttribute('aria-disabled', 'true');
+  expect(await page.evaluate(() => [...window.redline.stage.units.values()].some(u => u.plate.style.visibility === 'hidden'))).toBe(false);
+  await resume();
+  expect(await result()).toEqual(expected);
+});

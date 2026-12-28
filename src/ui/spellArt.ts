@@ -11,6 +11,7 @@ const sword = 'M12 4L16 2L20 4V19H26V23H19V30H13V23H6V19H12Z';
 const note = 'M9 8L27 3V21C27 30 13 29 17 22Q18 19 23 19V11L13 14V25C13 32 0 31 3 25Q4 22 9 22Z';
 const eye = 'M2 16Q16 -2 30 16Q16 34 2 16Z';
 const marks: Record<string, Mark> = {
+  'fold-the-map': ['M2 7L11 3L21 7L30 3V25L21 29L11 25L2 29Z', 'M10 5H12V24H10ZM20 8H22V27H20ZM3 17L8 10V14H24V10L29 17L24 22V18H8V22Z'],
   'promised-return': ['M2 5H30V12Q23 16 30 20V27H2V20Q9 16 2 12Z', 'M14 9H18V14H23V18H18V23H14V18H9V14H14Z'],
   'whistle-stop': ['M1 7H22A10 10 0 1 1 12 17H1ZM7 7V11H12V7Z', 'M17 17A5 5 0 1 1 27 17A5 5 0 1 1 17 17Z'],
   'gravity-well': ['M6 21C-8 10 13 1 21 5C34 9 33 22 21 27C11 31 1 25 5 16Q6 25 17 23C34 18 21 2 9 12Q3 15 6 21Z', 'M10 16A6 6 0 1 1 22 16A6 6 0 1 1 10 16M22 7A3 3 0 1 1 28 7A3 3 0 1 1 22 7'],
@@ -95,6 +96,7 @@ export function spellRange(target: Target) {
     case 'self': return 'Self';
     case 'cone': return target.length + '-foot cone';
     case 'emanation': return 'Within ' + target.radius + ' ft of you';
+    case 'fold': return 'Teleport ' + target.range + ' ft';
     case 'burst': return target.radius + '-foot burst within ' + target.range + ' ft';
     case 'creature': return target.range === 5 ? 'Touch' : target.range + ' ft';
   }

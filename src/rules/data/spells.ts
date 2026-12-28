@@ -5,6 +5,7 @@ export type Tradition = 'arcane' | 'divine' | 'occult';
 export type Target =
   | { kind: 'self' }
   | { kind: 'creature'; range: number; who: 'foe' | 'ally' | 'any'; count?: number; undeadOnly?: boolean; livingOnly?: boolean }
+  | { kind: 'fold'; range: number; radius: number }
   | { kind: 'burst'; range: number; radius: number }
   | { kind: 'cone'; length: number }
   | { kind: 'emanation'; radius: number };
@@ -40,6 +41,9 @@ export const WARD = `Stay at 1 HP on the next lethal blow, then heal ${RETURN_HP
 const M = 'concentrate manipulate';
 
 export const SPELLS: Record<string, Spell> = Object.fromEntries([
+  s('fold-the-map', 'Fold the Map', 5, 'a', { once: true, traits: 'force concentrate', actions: 1, target: { kind: 'fold', range: 30, radius: 10 },
+    defense: 'ref', damage: [{ dice: '4d6', type: 'force' }], fx: ['burst', '#c28bff'],
+    desc: 'Teleport up to 30 feet to an open square you see. Escape grabs without provoking reactions. Foes within 10 feet of where you left take 4d6 force, half on a Reflex save.' }),
   s('promised-return', 'Promised Return', 5, 'd', { once: true, traits: 'healing concentrate', target: ally(30), actions: 1,
     beneficial: true, fx: ['touch', '#ffbf75'],
     desc: `Ward yourself or a friend within 30 feet. The next blow that would drop them leaves 1 HP and heals ${RETURN_HP} HP. If already down, heal ${RETURN_HP} HP now instead.` }),

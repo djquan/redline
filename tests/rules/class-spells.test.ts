@@ -250,3 +250,54 @@ test('the ward respects line of sight and works on the cleric and escorted passe
     expect(target.dead).toBe(false);
   }
 });
+
+test('Fold the Map frees the wizard and only hits foes at the departure point', () => {
+  const id = 'fold-the-map', w = apprentice(3, id), m = student('maren'), x = foe('orc-veteran'), y = foe('orc-veteran', 1);
+  const e = arena([[w, 3, 5], [m, 3, 6], [x, 4, 5], [y, 9, 6]],
+    new LoadedDice([[2, 6], [4, 6], [3, 6], [1, 6], d20(1)]));
+  const to = { x: 9, y: 5 };
+  x.reaction = true;
+  drive(e.afflict(w, 'grabbed', 1, x));
+  e.grid.at({ x: 6, y: 5 })!.blocked = true;
+  const cast = actionsFor(e, w).find(a => a.id === action(id))!;
+  expect(cast.aim.kind).toBe('move');
+  expect(cast.provokes).toBe(false);
+  const cells = areaCells(e, w, cast.aim, to);
+  expect(caughtIn(e, w, SPELLS[id]!, cast.aim, cells)).toEqual({ foes: [x], friends: [] });
+  const hp = x.hp, before = carried(w);
+  const result = act(e, w, action(id), { point: to });
+  expect(result.events).toContainEqual(expect.objectContaining({ t: 'cast', targets: [x.id], point: to }));
+  expect(result.asks).toEqual([]);
+  expect([x.hp, y.hp, m.hp, x.reaction, condition(w, 'grabbed')]).toEqual([hp - 20, y.maxHp, m.maxHp, true, 0]);
+  expect(w.pos).toEqual(to);
+  expect(carried(w)).toEqual(before);
+  expect(w.turn.actions).toBe(2);
+  expect(w.used.has(id)).toBe(true);
+});
+
+test('a wizard can cross a pit, but not a solid wall or a crowded landing, and fire still burns', () => {
+  const id = 'fold-the-map', w = apprentice(3, id), x = foe('wolf');
+  const e = arena([[w, 4, 5], [x, 8, 5]]);
+  const pit = { x: 6, y: 5 }, wall = { x: 4, y: 7 }, to = { x: 10, y: 5 };
+  e.grid.at(pit)!.blocked = true;
+  e.grid.at(wall)!.sight = true;
+  for (const point of [w.pos, pit, wall, x.pos, { x: 4, y: 8 }, { x: 11, y: 5 }]) {
+    act(e, w, action(id), { point });
+    expect(w.used.has(id)).toBe(false);
+  }
+  e.slicken([to], 15, 'oil');
+  drive(e.ignite([to]));
+  act(e, w, action(id), { point: to });
+  expect(w.pos).toEqual(to);
+  expect(w.hp).toBeLessThan(w.maxHp);
+});
+
+test('a cornered wizard jumps into clear casting range without drawing strikes', () => {
+  const id = 'fold-the-map', w = apprentice(3, id), x = foe('orc-veteran'), y = foe('orc-veteran', 1);
+  const e = arena([[w, 4, 5], [x, 4, 4], [y, 4, 6]]);
+  x.reaction = y.reaction = true;
+  const pick = decide(e, w);
+  expect(pick.action).toBe(action(id));
+  expect([x, y].every(v => e.gap(w, v, pick.target!.point) > 10)).toBe(true);
+  expect([x, y].some(v => e.gap(w, v, pick.target!.point) <= 30 && e.sees(w, v, pick.target!.point))).toBe(true);
+});

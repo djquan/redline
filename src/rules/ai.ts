@@ -330,6 +330,22 @@ function scoreSpell(e: Encounter, c: Creature, a: Action, foes: Creature[], cons
     consider(a, restored + wave.foes.reduce((sum, x) => sum + worth(x), 0));
     return;
   }
+  if (a.aim.kind === 'move' && a.aim.departureRadius) {
+    if (e.operator === c || !foes.some(x => e.gap(c, x) <= 10)) return;
+    const pulse = area(areaCells(e, c, a.aim, c.pos));
+    let score = 0, point: Pt | undefined;
+    for (const { path, cost } of a.aim.walks().values()) {
+      const to = path.at(-1)!;
+      if (e.burning(c, to) || e.inLane(c, to) || e.playback.danger(c, to)) continue;
+      const closest = Math.min(...foes.map(x => e.gap(c, x, to)));
+      if (closest <= 10) continue;
+      const seen = foes.filter(x => e.gap(c, x, to) <= 30 && e.sees(c, x, to));
+      const safety = seen.length * 6 + Math.min(25, closest) / 5 - cost / 30;
+      if (seen.length && safety > score) { point = to; score = safety; }
+    }
+    if (point) consider(a, pulse + score, { point });
+    return;
+  }
   if (spell.id === 'promised-return') {
     for (const x of [c, ...allies]) {
       if (x.effects.some(f => f.id === spell.id)) continue;

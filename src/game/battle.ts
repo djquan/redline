@@ -300,6 +300,12 @@ export class Battle {
           hud.measure();
           return stage.vault(ev.id, ev.to, ev.over, ev.leaving);
         }
+        if (ev.kind === 'fold') {
+          stage.place(ev.id, ev.to);
+          stage.keepInView(ev.id);
+          stage.effects.ring(stage.middle(ev.id), '#c28bff', 1.4, 0.52);
+          return stage.wait(0.28);
+        }
         if (ev.kind === 'return') {
           if (!stage.reduced) stage.effects.ring(stage.middle(ev.id), '#9ce8fe', 0.65, 0.32);
           actor(ev.id)?.step();
@@ -374,6 +380,7 @@ export class Battle {
         if (spell.id === 'miss-a-beat') sound.play('watch');
         if (spell.id === 'whistle-stop') sound.play('whistle');
         if (spell.id === 'promised-return') sound.play('service');
+        if (spell.id === 'fold-the-map') sound.play('pages');
         return stage.wait(stage.effects.spell(spell, from, targets, ev.cells, point, cast));
       }
       case 'float': stage.float(ev.id, ev.text, ev.tone); this.refresh(ev.id); return stage.wait(0.18);
@@ -790,6 +797,12 @@ export class Battle {
               const action = a ?? quickStep(at!) ?? stride;
               const lines = legs.length > 1 ? [`${legs.length} actions`] : [...(tiles.angles.get(key(at!)) ?? [])];
               const risks = warn(path, action.aim.kind === 'move' && action.aim.safe);
+              if (action.aim.kind === 'move' && action.aim.departureRadius) {
+                const { foes } = splash(action, at!);
+                groups.danger = foes.flatMap(x => e.cells(x));
+                lines.unshift(foes.length ? '4d6 force where you leave · ' + foes.map(x => x.name).join(', ') : 'No foes at departure');
+                if (condition(c, 'grabbed')) lines.push('Escape the grab');
+              }
               if (action.id === 'round-trip') lines.unshift('Free return · ' + action.badge + ' Momentum');
               if (action.id === 'cut-through') {
                 const foes = crossedFoes(e, c, path);

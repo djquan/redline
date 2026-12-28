@@ -10,6 +10,7 @@ const paint = (color: string) => {
 const BELL = 3.8, DIAL = 1.55, CENTER = 1.12, TICKET = 2.2;
 
 export function signCenters(id: string, from: THREE.Vector3, targets: THREE.Vector3[], point?: THREE.Vector3) {
+  if (id === 'fold-the-map' && point) return [from.clone().setY(3.6), point.clone().setY(1.45)];
   if (id === 'promised-return') return targets.map(t => t.clone().setY(t.y + TICKET));
   if (id === 'whistle-stop') return [from.clone().setY(from.y + 1.4), ...targets];
   if (id === 'dawn-bell') return [from.clone().setY(from.y + BELL)];
@@ -20,6 +21,8 @@ export function signCenters(id: string, from: THREE.Vector3, targets: THREE.Vect
 
 export class CastSign extends THREE.Group {
   readonly center = new THREE.Vector3();
+  /** Half-size in world units for paper signs that briefly cover a rider. */
+  mask?: { w: number; h: number };
 
   constructor(name: string, at: THREE.Vector3) {
     super();
@@ -208,5 +211,50 @@ export function promisedReturn(at: THREE.Vector3, still: boolean, color: string)
     root.rotation.z = -0.18 + 0.42 * (1 - t) ** 3;
     cross.visible = t > 0.22;
     cross.scale.setScalar(1 + 2 * Math.max(0, 1 - 6 * (t - 0.22)));
+  } };
+}
+
+/** The violet route joins the two edges on alternating mountain and valley folds. */
+export function foldMap(at: THREE.Vector3, arriving: boolean, still: boolean, color: string) {
+  const { root, light, ink, trim, phase } = sign('fold-the-map', at, still, color);
+  root.mask = { w: 1.6, h: 1 };
+  // The map passes in front of the staff and anything the rider is carrying.
+  light.depthTest = ink.depthTest = trim.depthTest = false;
+  trim.color.set('#ae40de');
+  root.position.y = 1.45;
+  root.center.copy(root.position);
+  root.lookAt(root.position.clone().add(CAMERA_OFFSET));
+  root.translateZ(1.16);
+  const panels = Array.from({ length: 4 }, (_, i) => {
+    const leaf = new THREE.Object3D(), slope = i === 1 ? 1 : i === 2 ? -1 : 0;
+    const edge = new THREE.Mesh(new THREE.PlaneGeometry(0.76, 1.88), ink);
+    const paper = new THREE.Mesh(new THREE.PlaneGeometry(0.72, 1.79), light);
+    paper.position.z = 0.016;
+    const line = new THREE.Mesh(new THREE.PlaneGeometry(slope ? 1.055 : 0.75, 0.14), trim);
+    edge.renderOrder = 1;
+    paper.renderOrder = 2;
+    line.renderOrder = 3;
+    line.rotation.z = slope * Math.PI / 4;
+    line.position.set(0, slope ? 0 : -0.373, 0.033);
+    leaf.add(edge, paper, line);
+    if (!slope) {
+      const dot = new THREE.Mesh(new THREE.CircleGeometry(0.195, 16), ink);
+      dot.renderOrder = 4;
+      dot.position.set(0, -0.373, 0.05);
+      leaf.add(dot);
+    }
+    root.add(leaf);
+    return leaf;
+  });
+  return { root, life: 1.12, tick(k: number) {
+    const t = phase(k);
+    const open = still ? 1 : Math.max(0, Math.min(1, (t - (arriving ? 0.26 : 0)) * 4.8, ((arriving ? 1 : 0.72) - t) * 5));
+    root.visible = open > 0.01;
+    const turn = 1.48 - 1.14 * open;
+    for (const [i, leaf] of panels.entries()) {
+      leaf.rotation.y = i % 2 ? turn : -turn;
+      leaf.position.x = (i - 1.5) * 0.75 * Math.cos(turn);
+    }
+    root.scale.setScalar(0.55 + open * 0.45);
   } };
 }

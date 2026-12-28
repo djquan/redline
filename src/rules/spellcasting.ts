@@ -5,7 +5,7 @@ import { aftermath, luckNote, misaimed, odds, restores } from './actions';
 import { type Creature, type Expiry, alive, condition, fortune, has, isUndead } from './creature';
 import { RETURN_HP, SPELLS, WARD, spellText, type Spell, type SpellForm } from './data/spells';
 import type { DamagePart, Encounter, Flow } from './encounter';
-import { type Pt, burst, cone, key } from './grid';
+import { type Pt, type Walk, burst, cone, distance, key } from './grid';
 
 type Pick = (ids: string[] | undefined) => Creature[];
 
@@ -39,6 +39,7 @@ function spend(c: Creature, spell: Spell) {
 export function areaCells(e: Encounter, c: Creature, aim: Aim, point: Pt | undefined): Pt[] {
   let cells: Pt[] = [], from = c.pos;
   if (aim.kind === 'burst' && point) { from = point; cells = burst(point, aim.radius); }
+  if (aim.kind === 'move' && aim.departureRadius) cells = burst(c.pos, aim.departureRadius);
   if (aim.kind === 'cone' && point) cells = cone(c.pos, point, aim.length);
   if (aim.kind === 'emanation') cells = burst(c.pos, aim.radius === 5 ? 7.5 : aim.radius);
   return cells.filter((p) => e.grid.inside(p) && !e.grid.at(p)!.sight && e.grid.sees(from, p));
@@ -58,7 +59,7 @@ export function caughtIn(e: Encounter, c: Creature, spell: Spell, aim: Aim, cell
     friends: [c, ...hit.filter(x => x.side === c.side)],
     foes: hit.filter(x => x.side !== c.side && alive(x) && isUndead(x)),
   };
-  const spares = spell.id === 'whistle-stop' || (aim.kind === 'emanation' && !spell.damage && !spell.beneficial) || (spell.id === 'gravity-well' && has(c, 'still-point'));
+  const spares = spell.id === 'fold-the-map' || spell.id === 'whistle-stop' || (aim.kind === 'emanation' && !spell.damage && !spell.beneficial) || (spell.id === 'gravity-well' && has(c, 'still-point'));
   return { foes: hit.filter((x) => alive(x) && x.side !== c.side), friends: spares ? [] : [...(spell.beneficial ? [c] : []), ...hit.filter((x) => x.side === c.side)] };
 }
 
@@ -116,6 +117,19 @@ function aimFor(e: Encounter, c: Creature, form: SpellForm): Aim {
   switch (t.kind) {
     case 'self': return { kind: 'none' };
     case 'emanation': return t;
+    case 'fold': return {
+      kind: 'move', safe: true, departureRadius: t.radius,
+      walks: () => {
+        const landings = new Map<string, Walk>();
+        for (const p of burst(c.pos, t.range)) {
+          const cost = distance(c.pos, p);
+          if (!cost || !e.grid.sees(c.pos, p)) continue;
+          if (!e.cells(c, p).every(q => e.grid.open(q) && !e.grid.at(q)?.sight && !e.grid.at(q)?.hazard && !e.occupant(q, c))) continue;
+          landings.set(key(p), { cost, path: [c.pos, p] });
+        }
+        return landings;
+      },
+    };
     case 'burst': return { ...t, range: t.range + reach, radius: t.radius + (widen && t.radius >= 10 ? 5 : 0) };
     case 'cone': return { kind: 'cone', length: t.length + (widen ? 5 : 0) };
     case 'creature': return {
@@ -214,7 +228,7 @@ function* cast(e: Encounter, c: Creature, spell: Spell, form: SpellForm, t: Acti
   const caught = cells.length ? e.creatures.filter((x) => alive(x) && x !== c && e.cells(x).some((p) => inArea.has(key(p)))) : [];
   let targets = cells.length ? caught : pick(t.creatures);
   if (form.target.kind === 'self') targets = [c];
-  if (spell.id === 'gravity-well' && has(c, 'still-point')) targets = caughtIn(e, c, spell, aim, cells).foes;
+  if (spell.id === 'fold-the-map' || (spell.id === 'gravity-well' && has(c, 'still-point'))) targets = caughtIn(e, c, spell, aim, cells).foes;
   if (spell.id === 'whistle-stop') {
     // Clear the outer edge first so the nearer foes have somewhere to slide.
     targets = caughtIn(e, c, spell, aim, cells).foes.sort((a, b) => e.gap(c, b) - e.gap(c, a));
@@ -311,6 +325,10 @@ export function morningCall(t: Creature) {
 }
 
 const EFFECTS: Record<string, Handler> = {
+  'fold-the-map': function* (x) {
+    yield* x.e.fold(x.c, x.point!);
+    yield* basic()(x);
+  },
   'promised-return': function* ({ e, c, spell, targets }) {
     const friend = targets[0]!;
     if (!alive(friend)) return yield* e.heal(friend, RETURN_HP, spell.name, c);

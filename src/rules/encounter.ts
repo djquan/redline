@@ -39,7 +39,7 @@ export type GameEvent =
   | { t: 'playback'; id: string; cells: readonly Pt[] }
   | { t: 'round'; round: number }
   | { t: 'turn'; id: string }
-  | { t: 'step'; id: string; to: Pt; kind: 'walk' | 'step' | 'forced' | 'crawl' | 'vault' | 'return'; over?: string; leaving?: string }
+  | { t: 'step'; id: string; to: Pt; kind: 'walk' | 'step' | 'forced' | 'crawl' | 'vault' | 'return' | 'fold'; over?: string; leaving?: string }
   | { t: 'bellwire'; id: string }
   | { t: 'signature'; id: string; move: SignatureMove; targets: string[] }
   | { t: 'exchange'; id: string; target: string; onFoot?: true }
@@ -1044,6 +1044,17 @@ export class Encounter {
   *slip(c: Creature, dc: number): Flow {
     const degree = yield* this.save(c, 'ref', dc, ['magical']);
     if (degree < 2) { yield* this.afflict(c, 'prone', 1, c); yield this.log(`${c.name} slips and goes down`, 'info'); }
+  }
+
+  *fold(c: Creature, to: Pt): Flow {
+    const lit = this.burning(c);
+    this.releaseBy(c);
+    this.drop(c, 'grabbed');
+    this.drop(c, 'cover');
+    this.reveal(c);
+    c.pos = to;
+    yield { event: { t: 'step', id: c.id, kind: 'fold', to } };
+    if (!lit && this.burning(c)) yield* this.scorch(c);
   }
 
   /** Two people trade squares. Nobody gets a swing at them, and whatever is burning over there burns. */

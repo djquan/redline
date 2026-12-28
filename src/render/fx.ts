@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { dawnBell, gravityWell, missedBeat, promisedReturn, whistleStop } from './class-magic';
+import { dawnBell, foldMap, gravityWell, missedBeat, promisedReturn, whistleStop } from './class-magic';
 import { SeededRng } from '../rules/core';
 import type { Pt } from '../rules/grid';
 import type { Spell } from '../rules/data/spells';
@@ -162,6 +162,15 @@ export class Effects {
       : spell.traits.includes('cold') ? 'frost' : spell.traits.includes('sonic') ? 'chime'
       : spell.beneficial || shape === 'bolt' ? 'light' : 'shadow';
     this.flash(focus, color, 1.6, 0.3);
+    if (spell.id === 'fold-the-map' && point) {
+      const still = this.reduced();
+      for (const [at, arriving] of [[from, false], [point, true]] as const) {
+        const map = foldMap(at, arriving, still, color);
+        this.track(map.root, map.life, map.tick);
+      }
+      this.ring(from, color, 4, 0.75);
+      return 0.57;
+    }
     if (spell.id === 'promised-return' && targets[0]) {
       const t = targets[0], stamp = promisedReturn(t, this.reduced(), color);
       if (!from.equals(t)) this.beam(focus, t, color, true);

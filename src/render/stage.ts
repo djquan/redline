@@ -2408,6 +2408,14 @@ export class Stage {
     // Read the viewport once before writing any transforms. Health bars are hidden outside combat.
     const bounds = this.grid?.visible ? this.host.getBoundingClientRect() : null;
     const arrows: Pt[] = [];
+    const masks: { x: number; y: number; w: number; h: number }[] = [];
+    const scale = bounds ? bounds.height / (2 * this.zoom) : 0;
+    if (bounds) for (const cue of this.effects.root.children) {
+      if (!(cue instanceof CastSign) || !cue.mask || !cue.visible) continue;
+      const p = this.project(cue.center.clone(), bounds);
+      const bar = Math.max(8, Math.min(24, scale * UNIT * Math.SQRT1_2 / 2));
+      masks.push({ x: p.x, y: p.y, w: bar + cue.mask.w * scale, h: 6 + cue.mask.h * scale });
+    }
     // Reserve space for the active hero and the objective regardless of model load order.
     if (bounds && this.returnTo) this.point(this.returnTo, arrows, bounds);
     if (bounds && this.leader && this.leader !== this.returnTo && !this.leader.plate.hidden) this.point(this.leader, arrows, bounds);
@@ -2416,8 +2424,11 @@ export class Stage {
       if (u.ring.userData.active) u.ring.scale.setScalar(instant ? 1.08 : 1.08 + Math.sin(t * 4) * 0.06);
       if (!bounds || u.plate.hidden) continue;
       const p = this.project(u.actor.root.position.clone().setY(u.actor.labelHeight - 0.25), bounds);
+      if (masks.length || u.plate.style.visibility) {
+        const covered = masks.some(m => Math.abs(p.x - m.x) < m.w && Math.abs(p.y - m.y) < m.h);
+        u.plate.style.visibility = covered ? 'hidden' : '';
+      }
       if (this.outcomes.active) {
-        const scale = bounds.height / (2 * this.zoom);
         const half = Math.max(8, Math.min(24, scale * UNIT * Math.SQRT1_2 / 2), scale * u.actor.look.scale * 0.72);
         this.outcomes.mark(id, p, half, (u.actor.labelHeight - 0.25) * Math.cos(PITCH) * scale);
       }

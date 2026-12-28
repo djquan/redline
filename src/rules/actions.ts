@@ -18,7 +18,7 @@ export interface Command { action: string; target?: ActionTarget }
 
 export type Aim =
   | { kind: 'none' }
-  | { kind: 'move'; safe?: boolean; walks: () => Map<string, Walk> }
+  | { kind: 'move'; safe?: boolean; departureRadius?: number; walks: () => Map<string, Walk> }
   | { kind: 'creature'; count: number; why: (c: Creature) => string | null }
   | { kind: 'track'; targets: Pt[] }
   | { kind: 'oil'; targets: Pt[] }
