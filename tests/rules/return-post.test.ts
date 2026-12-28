@@ -1,0 +1,58 @@
+import { expect, test } from 'vitest';
+import { fresh, importSave, parse } from '../../src/game/saved';
+import { markEnding } from '../../src/story/letters';
+import { cardWord, fileCard, newsFromEm } from '../../src/story/return-post';
+import { newTale } from '../../src/story/world';
+
+function post() {
+  const book = fresh(), t = newTale(book.party[0]!);
+  t.ending = 'open';
+  t.flags = ['wire-calls', 'loft-directory', 'em-local', 'city-flats', 'drove-one'];
+  return { book, t };
+}
+
+test('the newest card for each last choice survives a new party without changing the original envelope', () => {
+  const { book, t } = post();
+  markEnding(book, t);
+  expect(fileCard(book, t)).toBeUndefined();
+  t.flags.push('last-word-rope');
+  const first = fileCard(book, t)!;
+  expect(cardWord(first).title).toBe('All together');
+  expect(newsFromEm(first).back.join(' ')).toMatch(/Eighth.*pupil/);
+  t.flags.pop();
+  t.flags.push('last-word-gangway', 'early-brannoch');
+  const other = fileCard(book, t)!;
+  expect(newsFromEm(other).back.join(' ')).toContain('Brannoch');
+  t.flags = ['wire-radio', 'loft-quilt', 'em-family', 'city-roof', 'last-word-rope'];
+  t.you.name = 'Irene';
+  const latest = fileCard(book, t)!;
+  const saved = importSave(JSON.stringify(book));
+  expect(saved.post.open).toBe(first.to);
+  expect(saved.returns).toEqual([latest, other]);
+  expect(newsFromEm(saved.returns[0]!).front.join(' ')).toMatch(/Radio Plover.*quilt/);
+  expect(newsFromEm(saved.returns[0]!).signed).toBe('Your family,');
+});
+
+test('a guest can keep a card without unlocking the host’s Act I envelope', () => {
+  const { book, t } = post();
+  t.flags.push('last-word-gangway', 'early-pip');
+  t.bonds.pip.standing = 'dead';
+  const card = fileCard(book, t)!;
+  expect(card.guest).toBeUndefined();
+  expect(book.endings).toEqual([]);
+  expect(importSave(JSON.stringify(book)).returns).toEqual([card]);
+});
+
+test('legacy saves need no cards, bad cards are dropped locally and rejected at import', () => {
+  const { book, t } = post();
+  expect(importSave(JSON.stringify({ ...book, returns: undefined })).returns).toEqual([]);
+  t.flags.push('last-word-gangway');
+  const c = fileCard(book, t)!;
+  for (const returns of [null, {}, [c, null], [c, c], ...[{ word: 'weather' }, { end: 'unknown' }, { to: '' },
+    { guest: 'constructor' }, { sign: 'constructor' }, { city: ['flats'] }, { room: 'tower' }, { desk: 'telephone' },
+    { drove: 1 }].map(changes => [c, { ...c, word: 'rope', ...changes }])]) {
+    const raw = JSON.stringify({ ...book, returns });
+    expect(() => importSave(raw)).toThrow();
+    expect(parse(raw).returns).toEqual(Array.isArray(returns) ? [c] : []);
+  }
+});

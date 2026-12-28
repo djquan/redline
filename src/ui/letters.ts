@@ -6,6 +6,7 @@ import { CALLS } from '../story/radio';
 import { ENDINGS } from '../story/finale';
 import { CHANNELS, LETTERS, type CarriedLetter, type Delivery, type Post, isEnding } from '../story/letters';
 import { h } from './dom';
+import { postBox } from './return-post';
 
 export function journeyTicket(delivery: Delivery, found: number) {
   const { id, passenger, first, to, reply } = delivery;
@@ -20,7 +21,7 @@ export function journeyTicket(delivery: Delivery, found: number) {
 }
 
 /** The outsides of unclaimed envelopes don't give away an ending. */
-export function letters(book: Post, back: () => void, addressed: string | null | undefined, carry: (letter: CarriedLetter) => void, last: ChapterLog[]) {
+export function letters(book: Post, back: () => void, addressed: string | null | undefined, carry: (letter: CarriedLetter) => void, last: ChapterLog[], showPost = false) {
   const ids = Object.keys(LETTERS).filter(isEnding);
   const replies = ids.reduce((n, id) => n + CHANNELS.filter(c => book.replies[id]?.[c]).length, 0);
   const paper = h('article', { 'aria-live': 'polite', tabIndex: -1 });
@@ -29,6 +30,7 @@ export function letters(book: Post, back: () => void, addressed: string | null |
     h('div', { class: 'post-office' },
       h('header', { class: 'head' }, h('h1', {}, 'Dead Letters'), h('button', { 'data-back': true, onclick: back }, 'Main menu')),
       h('p', {}, `${book.endings.length} of ${ids.length} delivered · ${replies} of ${ids.length * CHANNELS.length} replies. `, book.endings.length < ids.length ? 'Ask for a clue on any sealed letter.' : 'Nothing left on the shelf.'),
+      postBox(book.returns, showPost),
       h('div', { class: 'sorting' }, box, paper), transcript(last)?.log));
   function read(id: keyof typeof LETTERS) {
     const mail = LETTERS[id], seen = book.endings.includes(id);

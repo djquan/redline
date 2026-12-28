@@ -16492,7 +16492,7 @@ for (const end of Object.keys(LAST_STOPS) as End[]) for (const [i, way] of LAST_
       else { w.flag('selas-coat'); w.flag(note ? 'coat-mark' : 'coat-aboard'); }
       if (signed) w.flag('em-signed');
       if (note && end === 'open') w.flag('early-pip');
-      for (const f of ['em-home', 'wire-radio', 'loft-quilt', 'em-family', 'birthday-list', 'bring-recipe', 'cooked-pies',
+      for (const f of ['city-roof', 'em-home', 'wire-radio', 'loft-quilt', 'em-family', 'birthday-list', 'bring-recipe', 'cooked-pies',
         'yellow-gloves', 'kept-trace', note ? 'pupil-mother' : 'pupil-student']) w.flag(f);
     }), 75, { reduceMotion: end !== 'seated' || note });
     const line = page.locator('.dialogue');
@@ -16531,5 +16531,60 @@ for (const end of Object.keys(LAST_STOPS) as End[]) for (const [i, way] of LAST_
     const result = (await saved(page)).tale;
     expect(result.ending).toBe(end);
     expect(result.flags).toEqual(expect.arrayContaining(['relief-shift', 'first-arrival', 'last-word-' + way.id]));
+    await line.locator('.next').tap();
+    const modal = page.getByRole('dialog', { name: 'Journey complete' });
+    await expect(modal).toContainText('Level 10');
+    await expect(modal).toContainText(way.title);
+    await expect(modal).toContainText('Radio Plover');
+    expect(await lost(page, '.modal .panel')).toEqual([]);
+    await modal.locator(note ? '[data-answer=post]' : '[data-answer=home]').tap();
+    if (note) {
+      await expect(page.locator('.night-mail[open]')).toContainText(way.answer);
+      if (end === 'open') await expect(page.locator('.post-back')).toContainText('Pip came early');
+      await page.locator('.post-office [data-back]').tap();
+    }
+    await expect(page.locator('.title')).toBeVisible();
+    expect((await saved(page)).tale.flags).toContain('network-complete');
+    await expect(page.getByRole('button', { name: /^Continue/ })).toHaveCount(0);
   });
 }
+
+test('postcards from Em stay in Dead Letters across a new story on the small cover and its side', async ({ page }) => {
+  const book = fresh();
+  book.returns = [
+    { end: 'seated', word: 'births', to: 'Cassandra Longfellow', desk: 'post', room: 'lantern', city: 'divide', sign: 'friends', drove: true },
+    { end: 'dean', word: 'vowels', to: 'Robin', desk: 'calls', room: 'directory', city: 'flats', sign: 'local', drove: false },
+  ];
+  book.endings = ['dean'];
+  book.post.dean = 'Robin';
+  book.settings.largeText = true;
+  await page.setViewportSize({ width: 344, height: 545 });
+  await open(page);
+  await page.evaluate(s => localStorage.setItem('redline.save.v1', JSON.stringify(s)), book);
+  await page.reload();
+  const mail = page.getByRole('button', { name: 'Dead Letters' });
+  await mail.tap();
+  const summary = page.locator('.night-mail summary');
+  await summary.tap();
+  for (const [width, height] of [[344, 545], [751, 390], [704, 850]] as const) {
+    await page.setViewportSize({ width, height });
+    await expect(page.locator('.post-stack')).toContainText('Cassandra Longfellow');
+    await page.locator('.post-nav button').last().tap();
+    await expect(page.locator('.post-stack')).toContainText('Dear Robin');
+    await expect(page.locator('.post-stack')).toContainText('Luz and me');
+    expect(await page.locator('.depot').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await page.locator('.post-nav button').first().tap();
+    await expect(page.locator('.post-stack')).toContainText('Your pupil');
+    await summary.scrollIntoViewIfNeeded();
+  }
+  await summary.tap();
+  await page.locator('.depot [data-back]').tap();
+  await page.getByRole('button', { name: /Begin the story/ }).tap();
+  await page.locator('.member[data-hero] button').first().tap();
+  await expect(page.locator('.dialogue')).toBeVisible();
+  await page.reload();
+  await mail.tap();
+  await summary.tap();
+  await expect(page.locator('.post-stack')).toContainText('Cassandra Longfellow');
+  await expect(page.locator('.post-nav')).toContainText('1 of 2');
+});

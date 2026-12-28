@@ -20,6 +20,10 @@ import { willing } from '../story/doors';
 import type { Chapter, Cut, Director, Fought, Prompt, Speaker, StoryObject } from '../story/director';
 import { type Stage as Staged, encounterKey, fightResult, journaled, luckOf } from '../story/journal';
 import { type CarriedLetter, type Channel, markEnding } from '../story/letters';
+import { HOME_SERVICE } from '../story/home-service';
+import { fileCard, type ReturnCard } from '../story/return-post';
+import { fromEm } from '../ui/return-post';
+import { tagline } from '../ui/sheet';
 import { journeyTicket, letters } from '../ui/letters';
 import { resumeChapter, STORY } from '../story/story';
 import { DOORS } from '../story/finale';
@@ -148,17 +152,21 @@ export class App {
 
   // ---- screens ----
 
-  private mail(id?: string, reply?: Channel | 'enclosure') {
-    const depot = letters(save, () => void this.home(), id, letter => void this.begin(letter), save.chapter ? [] : save.chapters);
+  private mail(id?: string, reply?: Channel | 'enclosure' | 'card') {
+    const depot = letters(save, () => void this.home(), id, letter => void this.begin(letter), save.chapter ? [] : save.chapters, reply === 'card');
     this.show(depot);
-    if (id) {
+    if (reply === 'card') {
+      const target = depot.querySelector<HTMLElement>('.night-mail summary');
+      target?.focus({ preventScroll: true });
+      target?.scrollIntoView({ block: 'start' });
+    } else if (id) {
       const target = depot.querySelector<HTMLElement>(reply === 'enclosure' ? '.enclosure' : reply ? `[data-reply="${reply}"]` : 'article');
       target?.focus({ preventScroll: true });
       target?.scrollIntoView({ block: reply ? 'center' : 'start' });
     }
   }
   async home() {
-    this.show(title({ chapter: resumeChapter(save)?.title ?? null, intermission: !save.chapter, endings: save.endings.length, letters: () => this.mail(), fight: save.fights.sandbox ? SCENES[save.fights.sandbox.plan.scene]!.name : null, resume: () => void this.resumeSandbox(), story: (fresh) => void (fresh ? this.begin() : this.story()), line: save.run ? resumeLabel(save.run) : save.farthest ? `Six stops, one party. Best so far, ${save.farthest}` : 'Six stops, one party, no going back', together: () => this.together(), notes: () => this.notebook(), ride: () => this.line(), sandbox: () => this.sandbox(), party: () => this.party(), settings: () => this.show(settings(this.sound, () => void this.home())), credits: () => this.show(credits(() => void this.home())) }));
+    this.show(title({ chapter: resumeChapter(save)?.title ?? null, intermission: !save.chapter, endings: save.endings.length, cards: save.returns.length, letters: () => this.mail(), fight: save.fights.sandbox ? SCENES[save.fights.sandbox.plan.scene]!.name : null, resume: () => void this.resumeSandbox(), story: (fresh) => void (fresh ? this.begin() : this.story()), line: save.run ? resumeLabel(save.run) : save.farthest ? `Six stops, one party. Best so far, ${save.farthest}` : 'Six stops, one party, no going back', together: () => this.together(), notes: () => this.notebook(), ride: () => this.line(), sandbox: () => this.sandbox(), party: () => this.party(), settings: () => this.show(settings(this.sound, () => void this.home())), credits: () => this.show(credits(() => void this.home())) }));
     if (this.scene.id !== 'rift' || !this.heroes.length) {
       // Draw the title formation before Continue can advance the story RNG.
       const loading = this.load('rift', 'night');
@@ -233,7 +241,18 @@ export class App {
       this.company.hidden = false;
     };
   }
-  private rise() { this.table?.leave(); this.table = null; this.company.hidden = true; }
+  private rise() {
+    this.table?.leave(); this.table = null; this.company.hidden = true;
+    // Once the guest leaves, reloading should no longer offer the old invitation.
+    const url = new URL(location.href), fragment = new URLSearchParams(url.hash.slice(1));
+    if (!url.searchParams.has('join') && !fragment.has('join')) return;
+    url.searchParams.delete('join');
+    if (fragment.has('join')) {
+      fragment.delete('join');
+      url.hash = fragment.toString();
+    }
+    history.replaceState(history.state, '', url);
+  }
   /** Shows what everybody at the table would pick, including anybody who got to this choice first. */
   private leaning() {
     if (!this.table) return;
@@ -856,13 +875,28 @@ export class App {
       }
       this.table?.send({ t: 'tale', chapter: null, trail: save.trail });
       this.world!.flag('network-complete');
+      const card = fileCard(save, this.world!.tale);
       save.chapter = null;
       await persist();
-      await this.ask('Journey complete', 'Your journey is in Dead Letters on the main menu.', [['home', 'Main menu']]);
+      const more = await this.lastPost(card);
+      if (more && card) {
+        this.world = null;
+        this.mail(card.end, 'card');
+        return;
+      }
     } catch (e) { if (!(e instanceof Left)) throw e; }
     this.quit = null; this.world = null;
     this.exit.hidden = true;
     await this.home();
+  }
+
+  private async lastPost(card?: ReturnCard) {
+    this.quit = null; this.exit.hidden = true;
+    const { level, you } = this.world!.tale;
+    const line = 'Level ' + level + ' · ' + tagline(you) + (card ? '\nFiled in Dead Letters' : '');
+    const choice = await this.ask('Journey complete', line, card ? [['post', 'Read the back'], ['home', 'Main menu']] : [['home', 'Main menu']],
+      card ? fromEm(card) : null);
+    return choice === 'post';
   }
 
   private storyObject(item: StoryObject, visible: boolean, animate = true) {
@@ -1336,6 +1370,7 @@ export class App {
     lend();
     let left = false, last: Telling | undefined, fresh = true;
     let delivery: ReturnType<typeof markEnding>;
+    let card: ReturnCard | undefined;
     try {
       for (;;) {
         const leaving = new Promise<never>((_, no) => { this.quit = () => { left = true; this.walk?.leave(); this.dialogue.close(); no(new Left()); }; });
@@ -1364,11 +1399,22 @@ export class App {
             // A guest can leave at intermission. Their own campaign stays in storage.
             delivery = markEnding(save, this.world.tale);
             if (delivery) await persist();
+          } else if (chapter === HOME_SERVICE) {
+            card = fileCard(save, this.world.tale);
+            if (card) await persist();
           }
         } catch (e) { if (!(e instanceof Left) || left) throw e; fresh = true; }
         finally { this.reading = null; }
       }
       reclaim();
+      if (card) {
+        const more = await this.lastPost(card);
+        this.world = null;
+        this.rise();
+        if (more) this.mail(card.end, 'card');
+        else await this.home();
+        return;
+      }
       await this.ask('End of the line', delivery ? 'Your copy is in Dead Letters on the main menu.' : 'The journey is over.',
         [['home', 'Main menu']], delivery ? journeyTicket(delivery, save.endings.length) : null);
     } catch (e) { if (!(e instanceof Left)) throw e; } finally { reclaim(); }

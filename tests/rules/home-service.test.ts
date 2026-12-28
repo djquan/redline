@@ -1,3 +1,4 @@
+import { fileCard, validReturnCard } from '../../src/story/return-post';
 import { expect, test } from 'vitest';
 import { LAST_STOPS, lastWord } from '../../src/story/last-word';
 import type { End } from '../../src/story/letters';
@@ -46,6 +47,9 @@ for (const end of Object.keys(trips) as End[]) {
     expect(t.level).toBe(10);
     expect(t.ending).toBe(end);
     expect(lastWord(t)).toEqual(word);
+    const card = fileCard({ returns: [] }, t)!;
+    expect(validReturnCard(card)).toBe(true);
+    expect(card.word).toBe(word.id);
     expect(a.lines).toContain(word.answer);
     expect(t.flags).toEqual(expect.arrayContaining(['nine-today', 'em-home', 'first-arrival', 'relief-shift']));
     expect(t.flags.includes('drove-one')).toBe(!i);

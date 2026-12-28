@@ -14,7 +14,7 @@ test.afterEach(async ({ browser, context }) => {
 });
 const slow = { timeout: 120_000 };
 /** The host has a story going and a table open, and a friend has sat down at it. */
-async function sitDown(host: Page, browser: Browser, chapter: string, mates: Parameters<typeof tale>[0] = ['maren', 'brannoch', 'pip'], shape?: Parameters<typeof tale>[1]) {
+async function sitDown(host: Page, browser: Browser, chapter: string, mates: Parameters<typeof tale>[0] = ['maren', 'brannoch', 'pip'], shape?: Parameters<typeof tale>[1], guestChapter?: string) {
   await prepareStory(host, chapter, tale(mates, shape));
   await host.getByRole('button', { name: /^Play together/ }).click();
   await host.getByLabel('Your name').fill('Ann');
@@ -22,8 +22,9 @@ async function sitDown(host: Page, browser: Browser, chapter: string, mates: Par
   const code = await host.locator('.code').innerText(), errors: string[] = [];
   const friend = await (await browser.newContext({ viewport })).newPage();
   friend.on('pageerror', (e) => errors.push(e.message));
-  await open(friend, 9);
-  await friend.goto(`/?join=${code}`);
+  if (guestChapter) await prepareStory(friend, guestChapter, tale(['grukka']), 12);
+  else await open(friend, 9);
+  await friend.goto(guestChapter ? `/?seed=9#join=${code}` : `/?join=${code}`);
   await friend.getByLabel('Your name').fill('Bob');
   await friend.getByRole('button', { name: 'Sit down' }).click();
   await expect(friend.locator('.dialogue')).toContainText('You’ve got a chair.', slow);
@@ -268,6 +269,9 @@ test('sitting at somebody’s table leaves your own story where it was', async (
   await expect(friend.getByRole('button', { name: /^Begin the story/ })).toBeVisible();
   expect(await friend.evaluate(() => JSON.parse(localStorage.getItem('redline.save.v1')!).chapter)).toBeNull();
   await expect(host.locator('.company')).toContainText('stepped away', slow);
+  expect(new URL(friend.url()).searchParams.has('join')).toBe(false);
+  await friend.reload();
+  await expect(friend.getByRole('button', { name: /^Begin the story/ })).toBeVisible();
 });
 
 test('a guest sees both red knots after rejoining at the fire', async ({ page: host, browser }) => {
@@ -1109,5 +1113,38 @@ test('a shared table keeps its seats into Act II and posts both letters at inter
   }));
   await host.locator('[data-choice=platform]').click();
   await expect(friend.locator('.dialogue')).toContainText('supervisor', slow);
+  expect(errors).toEqual([]);
+});
+
+test('a guest at the last stop gets Em’s postcard while keeping their own story', async ({ page: host, browser }) => {
+  test.setTimeout(tableTimeout);
+  const { friend, errors } = await sitDown(host, browser, 'home-service', ['pip'], w => {
+    w.tale.level = 10;
+    w.end('dark');
+    for (const flag of ['wire-post', 'em-friends', 'loft-directory', 'city-divide', 'em-home', 'pupil-student']) w.flag(flag);
+  }, 'crypt');
+  const both = [host, friend];
+  for (const choice of ['send-sign', 'company']) {
+    await Promise.all(both.map(page => pages(page, () => page.locator('[data-choice=' + choice + ']').isVisible())));
+    await host.locator('[data-choice=' + choice + ']').click();
+  }
+  await Promise.all(both.map(async page => {
+    await pages(page, () => page.locator('.modal .return-post').isVisible());
+    await expect(page.locator('.return-post')).toContainText('Seven down');
+    await expect(page.locator('.return-post')).toContainText('The Letter Train');
+  }));
+  await friend.locator('[data-answer=post]').click();
+  await expect(friend.locator('.night-mail[open]')).toContainText('Your pupil');
+  expect((await saved(friend)).chapter).toBe('crypt');
+  expect(new URL(friend.url()).hash).toBe('');
+  expect(new URL(friend.url()).search).toBe('?seed=9');
+  expect((await saved(friend)).endings).toEqual([]);
+  expect((await saved(host)).tale.flags).toContain('network-complete');
+  await host.locator('[data-answer=home]').click();
+  await friend.reload();
+  await expect(friend.getByRole('button', { name: /^Continue/ })).toContainText('Doors Opening');
+  await friend.getByRole('button', { name: 'Dead Letters' }).click();
+  await friend.locator('.night-mail summary').click();
+  await expect(friend.locator('.post-back')).toContainText('first trunk');
   expect(errors).toEqual([]);
 });

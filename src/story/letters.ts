@@ -1,6 +1,7 @@
 import { MATES, type Mate } from './companions';
 import { ENCLOSURES, UNDER_SEAT } from './enclosures';
 import { ENDINGS } from './finale';
+import type { ReturnCard } from './return-post';
 import type { Tale } from './world';
 
 export type End = keyof typeof ENDINGS;
@@ -10,6 +11,7 @@ export interface CarriedLetter { id: End; to: string; enclosure?: string; farewe
 export const CHANNELS = ['line', 'air'] as const;
 export type Channel = typeof CHANNELS[number];
 export interface Post {
+  returns: ReturnCard[];
   endings: string[];
   post: Partial<Record<End, string>>;
   farewell?: Farewell | null;
