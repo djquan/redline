@@ -1,3 +1,4 @@
+import { receivePhoto } from './second-print';
 import { atTheSlate, drawRoad, firstBed } from './blue-house';
 import * as THREE from 'three';
 import type { Neighbor } from '../story/street-names';
@@ -300,6 +301,7 @@ function waveBack(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, id: s
 export function performanceFor(shot: ActingShot, at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, hero: string, set: THREE.Object3D): Performance | undefined {
   const player = cast.get(hero), elf = cast.get('ilyrene')?.actor, dean = cast.get('foe-0')?.actor;
   if (typeof shot === 'object') {
+    if ('secondPrint' in shot) return receivePhoto(shot.secondPrint, at, cast);
     if ('neighbor' in shot) return addName(shot.neighbor, at, cast);
     if ('artists' in shot) return atTheSlate(at, cast, set, shot.artists);
     if ('knots' in shot) return tieKnots(shot, at, cast, set);
@@ -312,7 +314,7 @@ export function performanceFor(shot: ActingShot, at: THREE.Vector3, cast: Readon
   }
   switch (shot) {
     case 'on-three': {
-      const june = cast.get('june')?.actor;
+      const june = (cast.get('june') ?? cast.get('extra-june'))?.actor;
       if (!june) return;
       at.copy(june.root.position);
       const restore = june.takeMark(at.x, at.z, 0.64, {

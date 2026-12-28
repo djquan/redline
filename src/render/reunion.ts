@@ -107,7 +107,8 @@ export function emberhands(beat: Family, at: THREE.Vector3, cast: Cast, set: THR
   if (!wife || !child) return;
   const traces = beat === 'on-her-palm';
   const captain = traces || beat === 'come-here';
-  const guest = beat === 'flash-of-red' ? undefined : cast.get(captain ? 'maren' : 'brannoch')?.actor;
+  const guest = beat === 'flash-of-red' ? undefined : captain ? cast.get('maren')?.actor
+    : (cast.get('brannoch') ?? cast.get('extra-late-brannoch'))?.actor;
   const reset = [
     wife.takeMark(17.58, 8.97, 0.04, traces ? {
       'upperarmr.quaternion': e(2.24, 0, 0.89), 'lowerarmr.quaternion': e(0.11, 0, -0.26),

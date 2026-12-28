@@ -1,4 +1,4 @@
-import { inPhoto } from './photograph';
+import { inPhoto, photoBack } from './photograph';
 import { streetNames } from './street-names';
 import { chalkNote } from './blue-house';
 import { requestedStop } from './request-stop';
@@ -34,10 +34,13 @@ export function whistleForMilo(w: World) {
 export function storyItems(tale: Tale) {
   const has = (key: string) => tale.flags.includes(key);
   const items: { icon: string; name: string; text: string }[] = [];
-  if (has('mall-photo')) items.push({
-    icon: 'photo', name: 'June’s photograph',
-    text: new Intl.ListFormat('en').format(inPhoto(tale).map(b => b.name)) + ' by the Reflecting Pool. June kept the other print.',
-  });
+  if (has('mall-photo')) {
+    const who = new Intl.ListFormat('en').format(inPhoto(tale).map(b => b.name));
+    const ink = photoBack(tale)?.ink;
+    const note = ink ? `${ink.from} wrote “${ink.message}”` + (has('photo-delivered') ? '' : ' June kept the other print.')
+      : has('june-truth') || has('june-ahead') ? 'You’re carrying June’s copy to the train.' : 'June kept the other print.';
+    items.push({ icon: 'photo', name: 'June’s photograph', text: `${who} by the Reflecting Pool. ${note}` });
+  }
   const register = streetNames(tale);
   if (register.length) items.push({
     icon: 'register', name: 'M Street register',

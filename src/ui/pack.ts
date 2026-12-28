@@ -1,5 +1,5 @@
-import { inPhoto } from '../story/photograph';
-import { instantPhoto } from '../render/instant';
+import { inPhoto, photoBack } from '../story/photograph';
+import { instantPhoto, reversePhoto } from '../render/instant';
 import type { Stamp } from '../rules/stamps';
 import { setOf } from '../rules/sets';
 import { BOONS } from '../rules/boons';
@@ -45,6 +45,17 @@ export function pack(w: World, close: () => void, save: (() => void) | null, not
       void photo.then(print => {
         print.setAttribute('aria-hidden', 'true');
         entry.append(print);
+        const writing = photoBack(tale);
+        if (!writing) return;
+        const reverse = reversePhoto(writing);
+        reverse.setAttribute('aria-hidden', 'true');
+        const turn = h('button', { class: 'turn-photo', onclick: () => {
+          const front = entry.contains(print);
+          if (front) print.replaceWith(reverse);
+          else reverse.replaceWith(print);
+          turn.textContent = front ? 'See the photograph' : 'Read the back';
+        } }, 'Read the back');
+        entry.append(turn);
       });
     } else if (picture || item.icon === 'register') {
       const key = picture || item.icon;

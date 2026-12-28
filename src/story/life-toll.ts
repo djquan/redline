@@ -60,6 +60,7 @@ export async function handOver(d: Director, w: World, m: Mate) {
   await d.say(speaker, love ? 'Oh. It’s me. Look at me while you do it, then. You owe me that.' : { maren: 'I see. Somebody has to be on the wrong side of the gate. I do see.', brannoch: 'If it gets me to her, I’ll not even argue. But you didn’t ask me that, did you. You just pointed.', grukka: 'You’d better hope it takes.', pip: 'That’s a joke. It’s a joke, isn’t it? Tell him it’s a joke.', fizzwick: 'Who’s going to do the last verse?', ilyrene: 'I’d like it noted that I’d have found another way.' }[m]);
   await d.look({ x: 10.1, y: 7.65 }, 0.62);
   await d.say(null, `The Tollkeeper offers ${firstName(m)} his arm, quite courteously. The door at the water’s edge closes behind the two of them. For a moment you can still hear the keys.`);
+  w.flag('june-witness');
   w.bury(m); w.part(m, 'dead'); w.flag(`paid-${m}`); w.board(1); w.did(`You paid the toll with ${firstName(m)}.`);
   for (const x of w.mates) w.regard(x, w.along(x) ? -4 : -3);
   await d.meet([]);

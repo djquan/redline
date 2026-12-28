@@ -1,3 +1,4 @@
+import { atTheBench, deliverPrint, paidFriend } from './second-print';
 import { type Neighbor, streetNames } from './street-names';
 import { houseAddress } from './blue-house';
 import { recipeFor } from './recipes';
@@ -12,7 +13,7 @@ import { RITA } from './yard';
 import { ARTHUR } from './window';
 import { HEAVY, canForward, hands, julesHelps, willing } from './doors';
 import { mutiny } from './city';
-import { ABERNATHY, ALDIS, CAROL, MOTHER, DENISE, DREG, EDE, HESSA, HOB, JULES, MOTORMAN, NETTLE, RAY, TOMAS, TRAVELLER, VANE, VELL, VOICE, VOLUNTEERS, WET_HAT, WORKER, as, battle, chorus, crowd, only, spoken } from './people';
+import { ABERNATHY, ALDIS, CAROL, MOTHER, DENISE, DREG, EDE, HESSA, HOB, JULES, JUNE, MOTORMAN, NETTLE, RAY, TOMAS, TRAVELLER, VANE, VELL, VOICE, VOLUNTEERS, WET_HAT, WORKER, as, battle, chorus, crowd, only, spoken } from './people';
 import { MATES, type Mate, type World, firstName, namesOf } from './world';
 
 const LAST_CREW: Cast[] = [{ id: 'wight', ...DRIVER, at: { x: 14, y: 4 }, feats: [...DRIVER.feats, 'timetable'], hp: 20 }, { id: 'skeleton-guard' }, { id: 'zombie-shambler', round: 3 }];
@@ -46,6 +47,7 @@ function platform(w: World, boarded = 0) {
     features: signed ? ['floppy-ears', 'collar', 'inked-paw'] : rewarded ? ['floppy-ears', 'collar'] : ['floppy-ears'] } };
   return [
     { ...DENISE, id: 'extra-denise', at: { x: 8, y: 10 }, facing },
+    ...(w.has('mall-photo') || paidFriend(w) ? [{ ...JUNE, id: 'extra-june', at: { x: 8, y: 9 }, facing }] : []),
     ...(w.has('riders-saved') ? [{ ...RAY, at: { x: 9, y: 7 }, facing }] : []),
     { ...MILO, look: milo, id: 'extra-milo', at: boyAt, facing: dogAt },
     { ...dog, id: 'extra-biscuit', at: dogAt, facing: { x: dogAt.x + 1, y: dogAt.y + 0.46 } },
@@ -82,7 +84,7 @@ export const LAST_TRAIN: Chapter = {
     await d.say(null, 'The same platform. The lights at the edge are blinking, all of them together, the way they do when something’s coming.', 'There are people here now. Forty or fifty. A boy in a yellow coat has a dog on a piece of string. Denise has brought them down, because it’s the only place in the city where the lights are on.');
     if (w.has('red-collar')) await biscuit(d, w);
     await d.say(DENISE, `I heard about M Street. It was on the radio. ${streetReport(w)}`);
-    if (MATES.some((m) => w.has(`paid-${m}`))) await d.say(DENISE, 'There’s a kid down here keeps asking what happened to your friend. I told her they went on ahead. You want to tell her something different, you go and do it.');
+    await atTheBench(d, w);
     await serveDenise(d, w);
     if (w.has('denise-trusts')) await placed(d, w);
     if (!w.has('hands')) { w.flag('hands'); await d.say(DENISE, w.full ? 'One seat left. That makes it an express. Once it gets going, there’s no holding those doors.' : 'Ever see a whole family hold the doors for the one kid who’s running late? Get four people to pull with you and I can’t close those doors. Believe me, I’ve tried.'); }
@@ -331,8 +333,10 @@ async function faces(d: Director, w: World) {
         await d.say(null, 'Maren gets down on one knee to ask how to spell Wren. Hessa traces the letters on her palm.');
       } else await theVoice(d, w);
     }
+  } else if (w.dead('brannoch')) {
+    await d.say({ ...HESSA, acting: 'flash-of-red' }, 'My husband’s here somewhere. I can hear him apologizing to people.');
   } else if (w.along('maren') && w.has('hessa-forgave')) await d.say({ ...HESSA, acting: 'come-here' }, 'You shouted, then. Good. I’d have been cross. If you see my husband, tell him to drink the other cup.');
-  else if (w.has('scarf') || w.bond('brannoch').standing !== 'unmet') await d.say({ ...HESSA, acting: 'flash-of-red' }, w.dead('brannoch') ? 'My husband’s here somewhere. I can hear him apologizing to people.' : 'If you meet a smith who can’t stop talking, tell him the goat came back.');
+  else if (w.has('scarf') || w.bond('brannoch').standing !== 'unmet') await d.say({ ...HESSA, acting: 'flash-of-red' }, 'If you meet a smith who can’t stop talking, tell him the goat came back.');
   if (w.has('marcus')) {
     const sister = w.dead('denise') ? ghost(DENISE) : DENISE;
     await d.say({ ...MARCUS, acting: 'neecy', to: sister }, w.dead('denise') ? 'Neecy? How’d you get in here? You’re supposed to be on the other side of that door.' : 'Neecy! Before you say a word, I was on time. I got on at eight forty-seven. I can prove it.');
@@ -367,7 +371,15 @@ async function faces(d: Director, w: World) {
   }
   if (w.dead('vell')) await d.say(ghost(VELL), 'I had the names right, but not the order. It’s alphabetical by who missed them. Isn’t that extraordinary?');
   if (w.dead('vane')) await d.say(ghost(VANE), 'I’m standing with my four. They let me. I didn’t ask them to.');
-  for (const m of MATES.filter((x) => w.dead(x) && x !== 'brannoch')) await d.say(ghost(as(m)), { maren: 'It’s all right. Somebody has to stand by the door.', brannoch: '', grukka: 'I tracked you here. It took no time at all.', pip: 'I picked your pocket again. There was something in it this time. I put it back.', fizzwick: 'I found the rhyme. Do you want to hear it? You don’t get to hear it.', ilyrene: 'It’s fascinating in here. I’m extremely angry with you.' }[m]);
+  for (const m of MATES.filter(x => w.dead(x))) {
+    const spirit = ghost(as(m));
+    if (w.has('mall-photo') && w.has('photo-' + m) && w.has('paid-' + m) && w.has('photo-names') && (w.has('june-truth') || w.has('june-ahead'))) {
+      await deliverPrint(d, w, m, spirit);
+    } else if (m === 'brannoch') {
+      await d.say({ ...spirit, to: HESSA, acting: 'the-other-cup' }, 'Sorry. Sorry, if I could just get by. Sorry, that’s my wife.');
+      await d.say({ ...HESSA, to: spirit, acting: 'there-you-are' }, 'Bran. I knew it was you. I’d know you in a crowd of ten thousand, getting out of everybody’s way.');
+    } else await d.say(spirit, { maren: 'It’s all right. Somebody has to stand by the door.', grukka: 'I tracked you here. It took no time at all.', pip: 'I picked your pocket again. There was something in it this time. I put it back.', fizzwick: 'I found the rhyme. Do you want to hear it? You don’t get to hear it.', ilyrene: 'It’s fascinating in here. I’m extremely angry with you.' }[m]);
+  }
   if (w.along('grukka') && w.has('grukka-waits')) await d.say(as('grukka'), 'Finished?');
 }
 
@@ -415,7 +427,7 @@ export const DOORS: Chapter = {
       ...(w.dead('nettle') ? [{ ...ghost(NETTLE), id: 'extra-Nettle' }] : []),
       ...(w.dead('vell') ? [ghost(VELL)] : []),
       ...(w.dead('vane') ? [ghost(VANE)] : []),
-      ...MATES.filter(m => w.dead(m)).map(m => ghost(as(m))),
+      ...MATES.filter(m => w.dead(m)).map(m => ({ ...ghost(as(m)), id: 'extra-late-' + m })),
     ];
     // Living helpers wait by the doors. The dead are already in the car.
     const helpers = [

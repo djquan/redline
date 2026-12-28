@@ -13391,3 +13391,125 @@ for (const [width, height, party] of [[344, 545, ['maren', 'pip', 'ilyrene']], [
     await expect.poll(() => card.locator('canvas').evaluate((c: HTMLCanvasElement) => c.toDataURL().length)).toBeGreaterThan(50000);
   });
 }
+
+for (const [mate, response, width, height] of [
+  ['pip', 'truth', 344, 545], ['brannoch', 'ahead', 751, 390], ['maren', 'quiet', 320, 480],
+  ['ilyrene', 'truth', 704, 850], ['grukka', 'ahead', 412, 570], ['fizzwick', 'truth', 320, 480],
+] as const) {
+  test(`June asks about ${mate} at the platform and remembers the answer`, async ({ page }) => {
+    const name = PREMADES.find(b => b.id === mate)!.name;
+    const settings = { largeText: true, reduceMotion: mate !== 'pip' };
+    await page.setViewportSize({ width, height });
+    await openStory(page, 'last-train', tale([mate], w => {
+      w.flag('mall-photo'); w.flag('photo-' + mate);
+      w.part(mate, 'dead'); w.bury(mate); w.board(1); w.flag('paid-' + mate);
+    }), 7, settings);
+    const line = page.locator('.dialogue:visible'), next = line.locator('.next');
+    await reach(page, '.dialogue:has-text("what happened to your friend") .next');
+    const speaker = page.locator('.speaker-name');
+    await expect(speaker).toHaveText('June');
+    await expect(line).toContainText(name.split(' ')[0]!);
+    await expect.poll(() => page.evaluate(() => {
+      const stage = window.redline.stage, actor = stage.units.get('extra-june')!.actor;
+      const head = actor.root.getObjectByName('head')!;
+      const p = stage.project(head.getWorldPosition(head.position.clone()));
+      return actor.root.visible && document.elementFromPoint(p.x, p.y) === stage.renderer.domElement;
+    })).toBe(true);
+    await line.locator('[data-choice=june-' + response + ']').tap();
+    await expect(line).toContainText(response === 'quiet' ? 'keep mine' : 'give');
+    await next.tap();
+    await expect(line).toContainText('hold the doors');
+    const after = (await saved(page)).tale;
+    expect(after.flags).toContain('june-' + response);
+    await openStory(page, 'doors', after, 9, settings);
+    await expect(line).toContainText('rain on coats');
+    for (let i = 0; i < 5; i++) await next.tap();
+    if (response === 'quiet') {
+      await expect(speaker).toHaveText(name);
+      await expect(line).toContainText('stand by the door');
+      return;
+    }
+    if (mate === 'brannoch') {
+      await expect(line).toContainText('apologizing');
+      await next.tap();
+    }
+    await expect(line).toContainText('other print');
+    await expect.poll(() => readableInsert(page, 'mall-photograph')).toBe(true);
+    await next.tap();
+    await expect(speaker).toHaveText(name);
+    await expect.poll(() => page.evaluate(m => {
+      const stage = window.redline.stage, a = stage.units.get('extra-late-' + m)!.actor;
+      const head = a.root.getObjectByName('head')!, print = a.root.getObjectByName('second-print');
+      return a.root.visible && a.look.features.includes('glow') && !!print && [head, print].every(o => {
+        const p = stage.project(o.getWorldPosition(o.position.clone()));
+        return document.elementFromPoint(p.x, p.y) === stage.renderer.domElement;
+      });
+    }, mate)).toBe(true);
+    await next.tap();
+    if (mate === 'brannoch') {
+      await expect(speaker).toHaveText('Hessa Emberhand');
+      await expect(line).toContainText('didn’t ask for this');
+      await next.tap();
+    }
+    await expect.poll(() => readableInsert(page, 'photo-message')).toBe(true);
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+    await expect.poll(() => readableInsert(page, 'photo-message')).toBe(true);
+    await page.locator('.open-pack').tap();
+    const card = page.locator('.souvenir[data-icon=photo]');
+    await expect(card).toContainText(name);
+    await expect(card).toContainText('wrote');
+    await card.getByRole('button', { name: 'Read the back' }).tap();
+    await expect(card.locator('canvas[data-side=back]')).toBeVisible();
+    await card.getByRole('button', { name: 'See the photograph' }).tap();
+    await expect(card.locator('canvas[data-side=front]')).toBeVisible();
+  });
+}
+
+for (const [where, width, height] of [['along', 344, 545], ['camp', 751, 390]] as const) {
+  test(`the friend spared at the pool signs June’s picture only when present • ${where}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await openStory(page, 'last-train', tale(['maren', 'pip'], w => {
+      for (const id of ['mall-photo', 'photo-maren', 'photo-pip', 'withdrew-pip', 'two-knots']) w.flag(id);
+      w.tale.aid = { patient: 'pip', healer: 'maren', method: 'quilt', raised: true };
+      w.bond('pip').standing = where;
+    }), 11, { largeText: true, reduceMotion: true });
+    await reach(page, '.dialogue:has-text("drawer full") .next');
+    const line = page.locator('.dialogue:visible');
+    await expect(line).toContainText(where === 'along' ? 'Still here' : 'June checks');
+    await expect.poll(() => readableInsert(page, 'photo-message')).toBe(true);
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+    await expect(line).toContainText(where === 'along' ? 'Still here' : 'June checks');
+    await page.locator('.open-pack').tap();
+    const card = page.locator('.souvenir[data-icon=photo]');
+    await expect(card).toContainText('Pip Underlark');
+    expect((await card.innerText()).includes('Still here')).toBe(where === 'along');
+    await card.getByRole('button', { name: 'Read the back' }).tap();
+    await expect(card.locator('[data-side=back]')).toBeVisible();
+  });
+}
+
+for (const legacy of [false, true]) test(`a life paid without a photograph • ${legacy ? 'older save' : 'new witness'}`, async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 570 });
+  await openStory(page, 'last-train', tale(['brannoch'], w => {
+    w.part('brannoch', 'dead'); w.bury('brannoch'); w.board(1); w.flag('paid-brannoch');
+    if (!legacy) w.flag('june-witness');
+  }), 21, { largeText: true, reduceMotion: true });
+  await reach(page, '.dialogue:has-text("what happened to your friend") .next');
+  await expect(page.locator('.speaker-name')).toHaveText('June');
+  if (legacy) await expect(page.locator('[data-choice]')).toHaveCount(0);
+  else await page.locator('[data-choice=june-truth]').tap();
+  await expect(page.locator('.dialogue:visible')).toContainText(legacy ? 'saw the door close' : 'put my camera down');
+  await page.locator('.dialogue:visible .next').tap();
+  await expect(page.locator('.dialogue')).toContainText('hold the doors');
+  await openStory(page, 'doors', (await saved(page)).tale, 9, { reduceMotion: true });
+  await reach(page, '.dialogue:has-text("apologizing") .next');
+  await expect(page.locator('.speaker-name')).toHaveText('Brannoch Emberhand');
+  await expect(page.locator('.dialogue')).toContainText('that’s my wife');
+  await page.locator('.dialogue:visible .next').tap();
+  await expect(page.locator('.speaker-name')).toHaveText('Hessa Emberhand');
+  await expect(page.locator('.dialogue')).toContainText('getting out of everybody’s way');
+  await page.locator('.open-pack').tap();
+  await expect(page.locator('.souvenir[data-icon=photo]')).toHaveCount(0);
+});

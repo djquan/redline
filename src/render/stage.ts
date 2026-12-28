@@ -1,3 +1,4 @@
+import { reversePhoto } from './instant';
 import { blueHouse, chalkRoad, postAtSlate, turnSlate } from './blue-house';
 import * as THREE from 'three';
 import { sneaker } from './last-car';
@@ -725,6 +726,7 @@ export class Stage {
   }
 
   perform(shot: StoryShot | { print: HTMLCanvasElement }, hero: string) {
+    const reverse = typeof shot === 'object' && 'photoBack' in shot;
     const photo = typeof shot === 'object' && 'print' in shot;
     const street = typeof shot === 'object' && 'register' in shot;
     const ticket = typeof shot === 'object' && 'request' in shot;
@@ -735,11 +737,12 @@ export class Stage {
     const bench = shot === 'collar-tag' || shot === 'timetable';
     const evidence = shot === 'lunch-note' || shot === 'phone-plate' || shot === 'claim-form' || shot === 'matched-claim' || shot === 'dance-card' || shot === 'orchard-envelope' || shot === 'orchard-note';
     const mail = shot === 'nell-envelope' || shot === 'pencil-rubbing' || shot === 'found-tag';
-    if (photo || street || ticket || lamp || receipt || rescue || shot === 'chocolate-coin' || parcel || bench || mail || evidence || shot === 'glass' || shot === 'chip' || shot === 'one-way') {
+    if (reverse || photo || street || ticket || lamp || receipt || rescue || shot === 'chocolate-coin' || parcel || bench || mail || evidence || shot === 'glass' || shot === 'chip' || shot === 'one-way') {
       const owner = this.units.get(shot === 'chip' ? 'foe-1' : hero);
       if (!owner) return;
       this.dismissCloseup();
-      const { view, page } = photo ? showPrint(shot.print, 'mall-photograph', 3.65)
+      const { view, page } = reverse ? showPrint(reversePhoto(shot.photoBack), 'photo-message', 3.65)
+        : photo ? showPrint(shot.print, 'mall-photograph', 3.65)
         : street ? showPrint(registerPaper(shot.register), 'street-register', 3.9)
         : ticket ? issueTicket(shot.request)
         : lamp ? signalLamp(shot.stamp)

@@ -1419,6 +1419,7 @@ canvas[data-stamp] { width: 21px; height: 21px; margin-right: 5px; vertical-alig
 .souvenir { display: flex; align-items: start; gap: 12px; border-top: 1px solid var(--edge); padding: 10px 0; }
 .souvenir .pack-info { margin: 0; padding: 0; border: 0; min-width: 0; }
 .souvenir canvas:not([data-stamp]) { display: block; margin: 12px auto 5px; width: min(100%, 300px); height: auto; box-shadow: 0 3px 7px #09091180; }
+.souvenir .turn-photo { display: block; width: min(100%, 300px); margin: 8px auto 0; }
 .souvenir .find-art { width: 46px; height: 46px; padding: 3px; flex: none; }
 .turn-outfit {
   position: relative; padding: 0; width: 100%; overflow: hidden;

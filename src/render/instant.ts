@@ -1,3 +1,4 @@
+import type { PhotoBack } from '../story/photograph';
 import type { Look } from '../rules/look';
 import { groupPortrait } from './portrait';
 
@@ -52,6 +53,7 @@ function pool(g: CanvasRenderingContext2D, x: number) {
 export async function instantPhoto(looks: readonly Look[]) {
   const sheet = document.createElement('canvas');
   sheet.width = 1072; sheet.height = 946;
+  sheet.dataset.side = 'front';
   const g = sheet.getContext('2d')!;
   g.fillStyle = '#fff3da'; g.fillRect(0, 0, sheet.width, sheet.height);
   g.save(); g.translate(36, 36);
@@ -66,5 +68,37 @@ export async function instantPhoto(looks: readonly Look[]) {
   g.font = 'italic bold 66px serif';
   g.fillText('Washington, D.C.', 0, 0);
   g.font = 'italic 59px serif'; g.fillText('— June', 748, -3);
+  return sheet;
+}
+
+/** Blue ink at the station, soft pencil on the train. */
+export function reversePhoto({ names, ink }: PhotoBack) {
+  const sheet = document.createElement('canvas');
+  sheet.width = 1072; sheet.height = 946;
+  sheet.dataset.side = 'back';
+  const g = sheet.getContext('2d')!;
+  const paper = g.createLinearGradient(0, 0, 1072, 946);
+  paper.addColorStop(0, '#f9ead0'); paper.addColorStop(0.66, '#fff7e4'); paper.addColorStop(1, '#e3c6a5');
+  g.fillStyle = paper; g.fillRect(0, 0, 1072, 946);
+  g.fillStyle = '#392e39'; g.fillRect(0, 24, 1072, 29); g.fillRect(0, 870, 1072, 58);
+  g.fillStyle = '#e7c5a5'; g.font = 'bold 34px monospace'; g.fillText('08   47', 846, 911);
+  g.save(); g.translate(90, 157); g.rotate(-0.029);
+  g.fillStyle = '#24406b'; g.font = 'bold 64px sans-serif'; g.fillText(names.length > 1 ? 'Left to right' : 'By the pool', 0, 0);
+  for (const [i, name] of names.entries()) {
+    g.font = 'italic bold 76px serif';
+    g.fillText(name, 22 + i * 7, 110 + 92 * i, 820);
+  }
+  g.restore();
+  g.save(); g.translate(80, 684); g.rotate(0.02);
+  if (ink) {
+    g.fillStyle = '#423842'; g.font = 'italic bold 82px serif';
+    g.fillText(ink.message, 0, 0, 906);
+    g.font = 'italic 67px serif'; g.textAlign = 'right'; g.fillText('— ' + ink.from, 860, 103);
+  } else {
+    g.fillStyle = '#24406b'; g.font = 'italic bold 72px serif';
+    g.fillText('Behind the camera', 26, 1); g.fillText('June', 700, 82);
+    g.lineWidth = 7; g.strokeStyle = '#24406b'; g.stroke(new Path2D('M688 106 Q760 88 883 98 M716 122 L829 109'));
+  }
+  g.restore();
   return sheet;
 }
