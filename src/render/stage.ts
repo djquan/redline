@@ -1636,21 +1636,40 @@ export class Stage {
   private follow() {
     const u = this.bubble && this.units.get(this.bubble.id);
     if (!this.bubble || !u) return;
-    const { el } = this.bubble, at = this.project(u.actor.root.position.clone().setY(u.actor.root.position.y + u.actor.labelHeight)), i = this.insets, half = el.offsetWidth / 2 + 8;
-    const right = this.host.clientWidth - i.right, top = i.top + this.groupClearance() + el.offsetHeight + 8;
+    const { el } = this.bubble, bounds = this.host.getBoundingClientRect(), i = this.insets;
+    const at = this.project(u.actor.root.position.clone().setY(u.actor.root.position.y + u.actor.labelHeight), bounds);
+    const height = el.offsetHeight, half = el.offsetWidth / 2 + 8;
+    const right = bounds.width - i.right, top = i.top + this.groupClearance() + height + 8;
     // On short screens a clamped name can completely cover the speaker.
-    const space = this.speakerSpace(u.actor);
+    const space = this.speakerSpace(u.actor), speaker = el.classList.contains('speaker-name');
+    const x = (side: number) => Math.max(i.left + half, Math.min(right - half, at.x + side * (space + half)));
+    const y = (side: number) => Math.max(top, side ? at.y + space + height / 2 : at.y - 14);
+    const roomRight = at.x + space + 2 * half < right, roomLeft = at.x - space - 2 * half > i.left;
     let side = 0;
-    if (el.classList.contains('speaker-name') && this.performance?.nameSide !== 'above' && (at.y < top || this.performance?.nameSide)) {
+    if (speaker && this.performance?.nameSide !== 'above' && (at.y < top || this.performance?.nameSide)) {
       if (this.performance?.nameSide === 'left') side = -1;
-      else if (at.x + space + 2 * half < right) side = 1;
-      else if (at.y < top && at.x - space - 2 * half > i.left) side = -1;
+      else if (roomRight) side = 1;
+      else if (at.y < top && roomLeft) side = -1;
+    }
+    // In tight groups the listener can be directly behind the speaker.
+    // Sample stable origins so an idle animation can't flip the label back and forth.
+    if (speaker && !this.performance?.nameSide && (roomRight || roomLeft) && y(1) < bounds.height - i.bottom) {
+      const faces: Pt[] = [];
+      for (const other of this.units.values()) {
+        const { root, height } = other.actor;
+        if (other === u || !root.visible) continue;
+        faces.push(this.project(root.position.clone().setY(root.position.y + height * 0.74), bounds));
+      }
+      const blocked = (dir: number) => faces.some(p => Math.abs(p.x - x(dir)) < half && Math.abs(p.y - y(dir) + height / 2) < height / 2 + 6);
+      if (blocked(side)) {
+        if (roomRight && !blocked(1)) side = 1;
+        else if (roomLeft && !blocked(-1)) side = -1;
+      }
     }
     el.classList.toggle('name-right', side === 1);
     el.classList.toggle('name-left', side === -1);
-    const x = at.x + side * (space + half);
-    el.style.left = `${Math.max(i.left + half, Math.min(right - half, x))}px`;
-    el.style.top = `${Math.max(top, side ? at.y + space + el.offsetHeight / 2 : at.y - 14)}px`;
+    el.style.left = `${x(side)}px`;
+    el.style.top = `${y(side)}px`;
   }
 
   project(v: THREE.Vector3, r = this.host.getBoundingClientRect()): { x: number; y: number } { const p = v.project(this.camera); return { x: ((p.x + 1) / 2) * r.width, y: ((1 - p.y) / 2) * r.height }; }

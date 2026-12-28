@@ -6379,6 +6379,58 @@ for (const wolf of [false, true]) {
   });
 }
 
+test('Brannoch’s last line about Hessa fits above the fold on a short phone', async ({ page }) => {
+  await page.setViewportSize({ width: 568, height: 320 });
+  await openStory(page, 'kettle', tale([]), 7, { largeText: true, reduceMotion: true });
+  await reach(page, '.marker:has-text("dwarf by the fire")');
+  await reach(page, '[data-choice=pray]');
+  await page.locator('.dialogue .next').tap();
+  const panel = page.locator('.dialogue');
+  await expect(panel).toContainText('I still save up things to tell her.');
+  await expect.poll(() => panel.evaluate(el => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
+  await panel.locator('.next').tap();
+  await expect(panel.locator('[data-choice=sorry]')).toBeVisible();
+});
+
+test('a short phone shows Fizzwick’s whole warning and Continue at large text', async ({ page }) => {
+  await page.setViewportSize({ width: 568, height: 320 });
+  await openStory(page, 'thornwood', tale(['maren']), 7, { largeText: true, reduceMotion: true });
+  await reach(page, '.dialogue:has-text("Goblins, by the far wall") .next');
+  const panel = page.locator('.dialogue'), next = panel.locator('.next');
+  await expect(panel).toContainText('Dreg, take it OUT');
+  for (const [width, height] of [[568, 320], [751, 390], [344, 545], [704, 850]] as const) {
+    await page.setViewportSize({ width, height });
+    await expect.poll(() => panel.evaluate(el => el.scrollHeight - el.clientHeight), { message: String(width) }).toBeLessThanOrEqual(1);
+    await expect(next).toBeInViewport({ ratio: 1 });
+    await expect(panel.locator('.words > p')).toBeInViewport({ ratio: 1 });
+  }
+  await page.setViewportSize({ width: 568, height: 320 });
+  await next.tap();
+  await expect(page.locator('.speaker-name')).toHaveText('Maren Holt');
+  await next.tap();
+  await expect(panel.locator('[data-choice=talk]')).toBeVisible();
+});
+
+test('Maren’s name leaves the other side of the conversation visible at Thornwood', async ({ page }) => {
+  await page.setViewportSize({ width: 751, height: 390 });
+  await openStory(page, 'thornwood', tale(['maren']), 7, { largeText: true, reduceMotion: true });
+  await reach(page, '.dialogue:has-text("Dreg, take it OUT") .next');
+  const name = page.locator('.speaker-name');
+  await expect(name).toHaveText('Maren Holt');
+  for (const [width, height] of [[751, 390], [568, 320], [344, 545], [704, 850]] as const) {
+    await page.setViewportSize({ width, height });
+    await expect.poll(() => name.evaluate(el => {
+      const { stage } = window.redline, tag = el.getBoundingClientRect();
+      return ['maren', 'you'].every(id => {
+        const actor = stage.units.get(id)!.actor;
+        const { x, y } = stage.project(actor.root.position.clone().setY(actor.height * 0.74));
+        return document.elementFromPoint(x, y)?.tagName === 'CANVAS' &&
+          (x < tag.left || x > tag.right || y < tag.top || y > tag.bottom);
+      });
+    }), { message: String(width) }).toBe(true);
+  }
+});
+
 test('Dreg has the glowing phone in his mouth until Fizzwick objects, even after Continue', async ({ page }) => {
   await page.setViewportSize({ width: 412, height: 570 });
   await openStory(page, 'thornwood', tale([]));
