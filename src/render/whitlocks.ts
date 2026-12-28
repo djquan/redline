@@ -3,7 +3,7 @@ import { closeUp, e, frame, turn, type Performer, type Performance } from './per
 import { mat } from './solids';
 
 const { smoothstep } = THREE.MathUtils;
-type Call = 'dial-home' | 'pick-up' | 'yes-love' | 'the-kitchen' | 'nine-seconds' | 'hang-up';
+type Call = 'left-at-the-phone' | 'dial-home' | 'pick-up' | 'yes-love' | 'the-kitchen' | 'nine-seconds' | 'hang-up';
 
 /** One flexible lead, including the loop of slack when the receiver is back on the hook. */
 export class PhoneCord extends THREE.InstancedMesh {
@@ -71,15 +71,17 @@ export function yardLine(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>
 }
 
 export function whitlocks(shot: Call, at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, set: THREE.Object3D): Performance | undefined {
-  const clerk = cast.get('extra-arthur')?.actor;
+  const echo = shot === 'left-at-the-phone';
+  const clerk = cast.get(echo ? 'extra-reflection' : 'extra-arthur')?.actor;
   const phone = set.getObjectByName('payphone');
   const receiver = phone?.getObjectByName('blue-receiver'), cord = phone?.getObjectByName('phone-cord');
   const watch = phone?.getObjectByName('whitlocks-minute');
   const hand = clerk?.grip('main');
   if (!clerk || !phone || !receiver || !(cord instanceof PhoneCord) || !hand || !watch) return;
-  watch.visible = true;
+  watch.visible = !echo;
   const home = receiver.position.clone(), rest = receiver.quaternion.clone();
-  const reset = clerk.takeMark(phone.position.x - 1.23, phone.position.z + 0.8, 1.35, {
+  const booth = phone.getWorldPosition(new THREE.Vector3());
+  const reset = clerk.takeMark(booth.x - 1.23, booth.z + 0.8, 1.35, {
     'lowerarml.quaternion': e(-0.18, 0, 0.62),
   });
   const arm = turn(clerk, 'upperarmr', e(2.88, 0, 0.37), e(1.96, 0, 0.72));
@@ -89,15 +91,15 @@ export function whitlocks(shot: Call, at: THREE.Vector3, cast: ReadonlyMap<strin
   const held = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.64, 1.35, 0, 'YXZ'))
     .multiply(new THREE.Quaternion().setFromEuler(e(0, -Math.PI / 2)));
   let time = 0, second = false;
-  at.copy(phone.position).add(new THREE.Vector3(-0.64, 1.42, 0.54));
+  at.copy(booth).add(new THREE.Vector3(echo ? -1.38 : -0.64, 1.42, 0.54));
   return closeUp(cast, [clerk], {
-    featured: phone, nameSide: 'above', framing: frame(4.36, 3.96),
+    featured: phone, nameSide: 'above', framing: echo ? frame(5.68, 4.48) : frame(4.36, 3.96),
     page(n) { second = n === 2; time = 0; },
     tick(dt, still) {
       time += dt;
       const replace = shot === 'hang-up' || (shot === 'dial-home' && second);
       const lift = replace ? (still ? 0 : 1 - smoothstep(time, 0, 0.52))
-        : shot === 'pick-up' && !still ? smoothstep(time, 0.06, 0.55) : 1;
+        : (shot === 'pick-up' || echo) && !still ? smoothstep(time, 0.06, 0.55) : 1;
       const laugh = !still && shot === 'nine-seconds' && second ? Math.sin(time * 16) * Math.exp(-time) : 0;
       const nod = !still && shot === 'yes-love' ? Math.sin(Math.min(Math.PI, time * 4)) : 0;
       arm(lift); elbow(lift); listen(lift + laugh * 0.42 - nod * 0.71);

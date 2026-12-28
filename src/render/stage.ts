@@ -1,3 +1,4 @@
+import { otherPlatform } from './other-platform';
 import { outfielder, partyBreeze, toss } from './ball-field';
 import { eveningService } from './market';
 import { littleField, lunchBag, seedPrint } from './barley';
@@ -1048,6 +1049,7 @@ export class Stage {
       this.set.traverse(o => { if (o.name === 'home-board') o.visible = visible; });
       return;
     }
+    if (visible && name === 'other-platform' && !this.set.getObjectByName(name)) this.set.add(otherPlatform());
     if (visible && name.startsWith('service-') && !this.set.getObjectByName(name)) this.set.add(eveningService(name));
     if (name === 'first-controls' && visible && !this.set.getObjectByName(name)) this.set.add(spillways());
     if (name === 'lock-closed') { void this.sealGate(visible, false); return; }

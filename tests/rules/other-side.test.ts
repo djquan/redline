@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { fresh, importSave } from '../../src/game/saved';
 import { ENDINGS } from '../../src/story/finale';
 import { markEnding } from '../../src/story/letters';
-import { openingCall, OTHER_SIDE } from '../../src/story/other-side';
+import { openingCall, OTHER_SIDE, sleeve } from '../../src/story/other-side';
 import { resumeChapter } from '../../src/story/story';
 import { newTale, World } from '../../src/story/world';
 import { read } from './reader';
@@ -36,4 +36,20 @@ test('the crossing survives closing the game during dialogue', async () => {
     expect(resumed.tale).toEqual(trip.tale);
     expect(trip.tale.flags).toContain('ada-ticket');
   }
+});
+
+test('the last note remembers whose hand caught the passenger three weeks ago', () => {
+  const w = new World(newTale(fresh().party[0]!));
+  w.end('terminus');
+  w.join('fizzwick');
+  expect(sleeve(w)).toBeUndefined();
+  w.regard('fizzwick', 10);
+  expect(sleeve(w)).toBe('fizzwick');
+  w.flag('last-note-alone');
+  expect(sleeve(w)).toBeUndefined();
+  expect(openingCall(w)).toContain('wherever here is');
+  w.unflag('last-note-alone');
+  w.flag('last-note-fizzwick');
+  w.regard('fizzwick', -10);
+  expect(sleeve(w)).toBe('fizzwick');
 });

@@ -1,10 +1,22 @@
-import type { Chapter, Speaker } from './director';
+import type { Chapter, Director, Speaker } from './director';
 import { type End, isEnding } from './letters';
 import { DENISE, TRAVELLER, WORKER, chorus } from './people';
 import { MATES, firstName, type World } from './world';
 
 export const JOAN: Required<Speaker> = { name: 'Joan Bird', look: { ...WORKER, cloth: '#445d67', features: ['glasses', 'radio-vest'] } };
 export const ADA: Required<Speaker> = { name: 'Ada Bell', look: { ...TRAVELLER, scale: 0.75, hair: '#38201b', cloth: '#fed459', accent: '#164c56', features: ['satchel'] } };
+
+// New friends can be made after the crossing. They can't reach back and change
+// who was holding the passenger when the last note sounded.
+export function sleeve(w: World) {
+  if (w.has('last-note-alone')) return;
+  return MATES.find(m => w.has('last-note-' + m)) ?? w.sweetheart ?? (w.trusts('fizzwick') ? 'fizzwick' : undefined);
+}
+
+export async function platform(d: Director, w: World) {
+  if (w.tale.ending === 'terminus' || w.tale.ending === 'dark') await d.showObject('train-cars', false, false);
+  await d.showObject('other-platform', true);
+}
 
 const calls: Record<End, (w: World) => string> = {
   open: () => 'Your wrist has almost healed. You’re trying to open a jar of pickles with the other hand when the phone rings.',
@@ -17,7 +29,7 @@ const calls: Record<End, (w: World) => string> = {
     const absent = MATES.find(m => w.has('exchanged-' + m));
     return `The phone rings. For one lovely, stupid second you think it might be ${absent ? firstName(absent) : 'the person who took your seat'}.`;
   },
-  terminus: w => w.sweetheart || w.trusts('fizzwick')
+  terminus: w => sleeve(w)
     ? 'You still feel a tug at your sleeve sometimes. Today it’s the cord of a telephone. The cord goes down between two bare rails.'
     : 'You went with the last note. There’s a pay phone here, wherever here is. You’ve never seen it take a coin. It rings.',
   dean: () => 'The first envelope from Osric Vell contains a pressed ivy leaf and a phone number. You dial. At the other end somebody’s laughing.',
@@ -34,9 +46,11 @@ export const OTHER_SIDE: Chapter = {
   lead: w => w.has('ada-ticket') ? 'Find the four stops on Ada’s ticket.' : 'Find out who called from Farragut North.',
   async play(d, w) {
     const end = w.tale.ending, lost = end === 'forward';
+    if (end === 'terminus') w.flag('last-note-' + (sleeve(w) ?? 'alone'));
     const attendant = w.dead('denise') ? JOAN : DENISE;
     const phone = { ...attendant, name: attendant.name + ' · on the phone' };
     await d.scene('metro', 'night', 'none');
+    await platform(d, w);
     const booth = { ...attendant, id: 'extra-night-clerk', at: { x: 8, y: 7 }, facing: { x: 6, y: 8 } };
     await d.crowd([booth]);
     await d.look(booth.at, 0.55);
@@ -50,13 +64,19 @@ export const OTHER_SIDE: Chapter = {
     ]);
     await d.say(phone, ask.id === 'cross' ? 'I tried. Listen to me. Yesterday there wasn’t another platform.' : 'Thank you. Would you mind telling my supervisor that?');
     await d.cue('doors');
-    await d.look({ x: 12, y: 5 }, 1.42);
-    await d.say(null, 'A window in the train goes dark. The tile floor runs straight through the glass and out the other side.',
-      end === 'relieved' ? 'The second hand on your watch stops. You leave the cap on the controls. Eighty-six seconds to go.'
+    await d.look({ x: 9, y: 3 }, 0.84);
+    const echo = { id: 'extra-reflection', name: 'Your reflection', look: w.you.look, at: { x: 10, y: 3 }, facing: { x: 11, y: 4 } };
+    await d.crowd([booth, echo]);
+    await d.say(null, end === 'dark' || end === 'terminus'
+      ? 'The tracks are empty. A glass door slides out over the rails. Through it you can see the station name, backwards.'
+      : 'A glass door slides out in front of the train. On the other side the tiles go on where the tracks should be.');
+    await d.look({ x: 10, y: 3 }, 0.55, { acting: 'left-at-the-phone' });
+    await d.say(null, end === 'relieved' ? 'The second hand on your watch stops. You leave the cap on the controls. Your reflection stays with the phone. Eighty-six seconds to go.'
         : 'You put one foot through. Your reflection stays where it is, holding the phone.');
     await d.scene('metro', 'night', 'solo');
+    await platform(d, w);
     const child = { ...ADA, id: 'extra-ada', at: { x: 8, y: 7 }, facing: { x: 5, y: 9 } };
-    await d.crowd([child]);
+    await d.crowd([child, echo]);
     await d.look(child.at, 0.64);
     await d.say(ADA, 'Before you ask, I know where I live. It’s the station that’s lost.');
     await d.say(null, 'She opens a lunch tin. Inside are four ticket stubs and half a pear. Each stub has the same address in a different hand.');

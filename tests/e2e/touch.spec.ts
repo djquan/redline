@@ -16433,3 +16433,43 @@ for (const [present, contact, link] of [
   await expect(line).toContainText('getting back');
   expect((await saved(page)).tale.flags).toEqual(expect.arrayContaining(['em-home', 'loft-' + present, contact]));
 });
+
+for (const ending of ['dark', 'terminus', 'relieved'] as const) test('crossing the glass after ' + ending + ' leaves a reflection by the phone', async ({ page }) => {
+  await page.setViewportSize(ending === 'dark' ? { width: 405, height: 705 } : { width: 890, height: 610 });
+  await openStory(page, 'other-side', tale(['fizzwick'], w => {
+    w.end(ending); w.tale.level = 4;
+    if (ending === 'dark') w.bury('denise');
+  }), 6, { reduceMotion: true });
+  const crossing = () => page.evaluate(() => {
+    const { world, units } = window.redline.stage;
+    return [world.getObjectByName('train-cars')?.visible, world.getObjectByName('other-platform')?.visible,
+      units.get('extra-reflection')?.actor.root.visible ?? false];
+  });
+  await expect(page.locator('.dialogue')).toContainText('Three weeks later');
+  expect(await crossing()).toEqual([ending === 'relieved', true, false]);
+  await reach(page, '[data-choice=platform]');
+  await page.locator('.dialogue .next').tap();
+  await expect(page.locator('.dialogue')).toContainText(ending === 'relieved' ? 'in front of the train' : 'tracks are empty');
+  expect(await crossing()).toEqual([ending === 'relieved', true, true]);
+  if (ending === 'terminus') {
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+    await expect(page.locator('.dialogue')).toContainText('tracks are empty');
+    expect(await crossing()).toEqual([false, true, true]);
+  }
+  await page.locator('.dialogue .next').tap();
+  await expect(page.locator('.dialogue')).toContainText('reflection stays');
+  await expect.poll(() => page.evaluate(() => {
+    const { stage } = window.redline;
+    const echo = stage.units.get('extra-reflection')!.actor;
+    const receiver = stage.world.getObjectByName('blue-receiver')!, hand = echo.grip('main')!;
+    const held = receiver.getWorldPosition(receiver.position.clone());
+    const point = stage.project(held.clone());
+    return held.distanceTo(hand.getWorldPosition(hand.position.clone())) < 0.23 &&
+      document.elementFromPoint(point.x, point.y)?.tagName === 'CANVAS';
+  })).toBe(true);
+  await reach(page, '[data-choice=pear]');
+  await expect(page.locator('.dialogue')).toContainText('she offers you the stem');
+  expect(await crossing()).toEqual([ending === 'relieved', true, true]);
+  if (ending === 'terminus') expect((await saved(page)).tale.flags).toContain('last-note-alone');
+});

@@ -395,7 +395,7 @@ export function performanceFor(shot: ActingShot, at: THREE.Vector3, cast: Readon
     case 'tie-tag': case 'goodbye-rita': case 'stranger': return player && ritaAndYou(shot, at, cast, player.actor);
     case 'riders-out': case 'once-more': return player && lastPassengers(shot, at, cast, player.actor);
     case 'yard-line': return yardLine(at, cast, hero, set);
-    case 'dial-home': case 'pick-up': case 'yes-love': case 'the-kitchen': case 'nine-seconds': case 'hang-up':
+    case 'left-at-the-phone': case 'dial-home': case 'pick-up': case 'yes-love': case 'the-kitchen': case 'nine-seconds': case 'hang-up':
       return whitlocks(shot, at, cast, set);
     case 'dance-hob': case 'dance-you': return lesson(at, cast, shot === 'dance-hob' ? 'extra-hob' : hero);
     case 'return-shoe': case 'lost-shoe': return lastCar(at, cast, shot === 'return-shoe');

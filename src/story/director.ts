@@ -41,7 +41,7 @@ export type ActingShot = 'an-lunch' | 'an-address' | 'an-bard' | 'first-class' |
   | 'cousins' | 'two-notes' | { farewell: Farewell } | { watch: 'lit' | 'dark' }
   | 'flash-of-red' | 'there-you-are' | 'the-other-cup' | 'come-here' | 'on-her-palm'
   | 'cold-pocket' | 'pips-badge' | 'one-way' | 'chocolate-coin'
-  | 'dial-home' | 'pick-up' | 'yes-love' | 'the-kitchen' | 'nine-seconds' | 'hang-up' | 'yard-line'
+  | 'left-at-the-phone' | 'dial-home' | 'pick-up' | 'yes-love' | 'the-kitchen' | 'nine-seconds' | 'hang-up' | 'yard-line'
   | 'lunch-note' | 'phone-plate' | 'claim-form' | 'matched-claim' | 'dance-card' | 'orchard-envelope' | 'orchard-note' | 'dance-hob' | 'dance-you'
   | 'nell-envelope' | 'pencil-rubbing' | 'brass-catch'
   | 'tie-tag' | 'goodbye-rita' | 'riders-out' | 'once-more' | 'found-tag' | 'stranger'
@@ -71,7 +71,7 @@ export type StoryObject = `loft-${Gift}` | 'birthday-eight' | 'birthday-one' | '
   | 'barley-bag' | 'barley-field'
   | 'wash-line' | 'wrung-out' | 'stone-out' | 'stone-back'
   | 'bird-cart' | 'bird-near' | 'bird-far' | 'return-letter' | 'cart-seat' | 'yard-call' | 'tap-letter' | 'chess-letter' | 'five-legs' | 'brass-knight' | 'four-hole-button' | 'posted-letter' | 'open-coach'
-  | 'sisters-aboard' | 'play-lute' | 'pocket-watch' | 'hold-doors' | 'car-power' | 'take-seat' | 'all-seated' | 'ten-minutes' | 'operator' | 'dean-cap' | 'fanfare' | 'guarded-bow' | 'curtain-call' | 'creek-crossing' | 'wolves-fed' | 'vreka-tree' | 'river-stone' | 'portcullis' | 'caught-scarf' | 'bridge-torches' | 'lowered-bows' | 'dropped-permit' | 'dreg-phone' | 'camp-cups' | 'shared-log' | 'siding-dawn' | 'siding-platform' | 'bess-note' | 'spare-key' | 'supper-pot' | 'bread-pan' | 'maren-shield' | 'paper-boat' | 'pool-boat' | 'ghost-tower' | 'toll-door' | 'lost-collar' | 'taxi-radio' | 'on-air' | 'little-crown' | 'unclaimed-minute' | 'orchard-seam' | 'orchard-door' | 'orchard-post' | 'orchard-line' | 'unclaimed-sneaker' | 'train-cars' | 'tea-cart' | 'trapped-riders' | 'rescue-door' | 'platform-alert' | 'crowded-windows' | 'train-doors';
+  | 'sisters-aboard' | 'play-lute' | 'pocket-watch' | 'hold-doors' | 'car-power' | 'take-seat' | 'all-seated' | 'ten-minutes' | 'operator' | 'dean-cap' | 'fanfare' | 'guarded-bow' | 'curtain-call' | 'creek-crossing' | 'wolves-fed' | 'vreka-tree' | 'river-stone' | 'portcullis' | 'caught-scarf' | 'bridge-torches' | 'lowered-bows' | 'dropped-permit' | 'dreg-phone' | 'camp-cups' | 'shared-log' | 'siding-dawn' | 'siding-platform' | 'bess-note' | 'spare-key' | 'supper-pot' | 'bread-pan' | 'maren-shield' | 'paper-boat' | 'pool-boat' | 'ghost-tower' | 'toll-door' | 'lost-collar' | 'taxi-radio' | 'on-air' | 'little-crown' | 'unclaimed-minute' | 'orchard-seam' | 'orchard-door' | 'orchard-post' | 'orchard-line' | 'unclaimed-sneaker' | 'train-cars' | 'other-platform' | 'tea-cart' | 'trapped-riders' | 'rescue-door' | 'platform-alert' | 'crowded-windows' | 'train-doors';
 export interface Muster { who: Mate[]; teacher?: Mate }
 export interface Speaker { name: string; look?: Look }
 export interface Prompt extends Speaker { meter?: Fare; acting?: ActingShot; addressParty?: boolean }
