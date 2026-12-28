@@ -6,6 +6,7 @@ import type { Encounter } from './encounter';
 import { type Pt, burst, cone, distance, key } from './grid';
 import { signalRoute } from './signals';
 import { runCable } from './relay';
+import { vaultRoute } from './field-lessons';
 import { impact } from './training';
 import { areaCells, caughtIn, morningCall, shardDie } from './spellcasting';
 import { SIGNATURES } from './signatures';
@@ -34,7 +35,7 @@ export function decide(e: Encounter, c: Creature): Command {
   if (c.traits.includes('mindless')) return command;
   const unsafe = (at?: Pt) => e.inLane(c, at) || e.burning(c, at) || e.playback.danger(c, at);
   const chosen = actions.find(a => a.id === command.action);
-  const left = command.action === 'end' ? 0 : c.turn.actions - (chosen?.cost ?? 0), moves = command.action === 'stride' || command.action === 'step';
+  const left = command.action === 'end' ? 0 : c.turn.actions - (chosen?.cost ?? 0), moves = chosen?.aim.kind === 'move';
   if (isHero(c) && chosen?.provokes && c !== e.operator && e.threats(c).length) {
     const step = actions.find(a => a.id === 'step' && !a.blocked && a.cost <= left);
     if (step?.aim.kind === 'move') {
@@ -153,6 +154,11 @@ function choose(e: Encounter, c: Creature): Command {
 
   const best = options.sort((p, q) => q.score - p.score)[0];
   const attackReady = options.some((o) => /^(strike|cast|double|twin|hunted|vicious)/.test(o.command.action));
+  const vault = anchor !== c && find('cut-through');
+  if (vault && c.turn.actions >= 2 && !c.turn.attacks) {
+    const point = vaultRoute(e, c, vault);
+    if (point) return { action: vault.id, target: { point } };
+  }
   const charge = anchor !== c && find('sudden-charge');
   if (!attackReady && charge && charge.aim.kind === 'creature') {
     const f = foes.find((x) => charge.aim.kind === 'creature' && !charge.aim.why(x));

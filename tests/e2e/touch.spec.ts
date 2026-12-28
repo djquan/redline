@@ -17609,3 +17609,41 @@ test('Close Ranks shows the outcome before Maren spends her reaction and saves P
   await resume();
   expect(await safe()).toEqual([6, false, true, true]);
 });
+
+for (const reduceMotion of [false, true]) test('Pip clears a guard and previews the opening' + (reduceMotion ? ' with reduced motion' : ''), async ({ page }) => {
+  const resume = await trainingFight(page, {
+    scene: 'metro', time: 'night', seed: 1, challenge: 'easy',
+    party: [{ build: { ...PREMADES[1]!, level: 9, learned: ['cut-through'] }, at: { x: 8, y: 6 } }],
+    foes: [{ id: 'orc-veteran', name: 'Gus', hp: 120, at: { x: 9, y: 6 } }],
+  }, reduceMotion);
+  await page.getByRole('tab', { name: 'Move' }).tap();
+  const move = page.locator('[data-action=cut-through]');
+  await move.tap();
+  await settled(page, { x: 10, y: 6 });
+  const to = await page.evaluate(() => window.redline.stage.screenOf({ x: 10, y: 6 }));
+  await page.touchscreen.tap(to.x, to.y);
+  await expect(page.locator('.tip')).toContainText('Off-guard · Gus');
+  await expect(page.locator('.tip')).not.toContainText('Reactive Strike');
+  expect(await lost(page, '.tip')).toEqual([]);
+  await page.locator('.tip .go').tap();
+  if (!reduceMotion) {
+    await page.waitForFunction(() => {
+      const { stage } = window.redline;
+      const pip = stage.units.get('pip')!.actor, gus = stage.units.get('foe-0')!.actor;
+      return pip.root.position.y > gus.height && !stage.units.get('pip')!.ring.visible
+        && stage.units.get('pip')!.plate.hidden && stage.units.get('foe-0')!.plate.hidden;
+    }, undefined, { timeout: 4500 });
+  }
+  const check = () => page.evaluate(() => {
+    const { stage, battle } = window.redline;
+    const { e } = battle!;
+    const pip = stage.units.get('pip')!, gus = stage.units.get('foe-0')!;
+    return [e.get('pip').pos.x, e.get('foe-0').effects.some(f => f.id === 'off-guard'), pip.actor.root.position.y,
+      pip.ring.visible && !pip.plate.hidden && !gus.plate.hidden];
+  });
+  await expect.poll(check).toEqual([10, true, 0, true]);
+  await resume();
+  expect(await check()).toEqual([10, true, 0, true]);
+  await page.getByRole('tab', { name: 'Move' }).tap();
+  await expect(move).toHaveAttribute('aria-disabled', 'true');
+});

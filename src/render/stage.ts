@@ -1819,6 +1819,44 @@ export class Stage {
     } finally { shot.restore(); }
   }
 
+  /** Each occupied square is a handhold. Only land on an empty one. */
+  async vault(id: string, to: Pt, over?: string, leaving?: string) {
+    const unit = this.units.get(id);
+    if (!unit) return;
+    const { actor, space } = unit;
+    const from = actor.root.position.clone(), end = cellCenter(to, 0, space);
+    actor.face(end.x, end.z, this.reduced);
+    if (this.reduced) { if (!over) actor.root.position.copy(end); return; }
+    if (over) {
+      end.y = (this.units.get(over)?.actor.height ?? 2) + 0.12;
+      actor.vault();
+      this.frameAction([from, end.clone().setY(end.y + actor.height)]);
+    }
+    // Ground-level health bars would cut across the jump. Bring them back on landing.
+    const plates = new Set<HTMLElement>();
+    for (const who of [id, leaving, over]) {
+      const plate = who && this.units.get(who)?.plate;
+      if (plate && !plate.hidden) plates.add(plate);
+    }
+    const ring = unit.ring.visible;
+    try {
+      for (const p of plates) p.hidden = true;
+      unit.ring.visible = false;
+      const height = Math.abs(end.y - from.y);
+      const duration = 0.28 / this.pace;
+      for (let elapsed = 0; elapsed < duration;) {
+        elapsed += await this.nextFrame();
+        const t = Math.min(1, elapsed / duration);
+        actor.root.position.lerpVectors(from, end, t);
+        actor.root.position.y += Math.max(0.5, height) * t * (1 - t);
+      }
+      actor.root.position.copy(end);
+    } finally {
+      for (const p of plates) p.hidden = false;
+      unit.ring.visible = ring;
+    }
+  }
+
   async glide(id: string, to: Pt, seconds: number, turn = true) {
     const u = this.units.get(id);
     if (!u) return;
@@ -2086,7 +2124,9 @@ export class Stage {
   /** Frame the high point of each sign during the wind-up. A visible tile
    * can still put a bell above its caster behind the log on a small phone. */
   showSigns(id: string, from: THREE.Vector3, targets: THREE.Vector3[], point?: THREE.Vector3) {
-    const points = signCenters(id, from, targets, point);
+    this.frameAction(signCenters(id, from, targets, point));
+  }
+  private frameAction(points: THREE.Vector3[]) {
     if (!points.length) return;
     const { top, bottom, left, right } = this.insets;
     const h = this.host.clientHeight, scale = h / (this.zoom * 2);

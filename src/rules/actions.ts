@@ -3,6 +3,7 @@ import { type Attack, type Creature, alive, attackLimit, condition, fortune, has
 import { CONSUMABLES } from './data/gear';
 import type { Encounter, Flow, StrikeOptions } from './encounter';
 import { type Pt, type Walk, distance, key, unkey } from './grid';
+import { cutThrough } from './field-lessons';
 import { courierActions } from './courier';
 import { driveBack, lightFingers, reelIn } from './training';
 import { changePlaces, makeRoom, speakName } from './reflection';
@@ -230,6 +231,7 @@ export function actionsFor(e: Encounter, c: Creature): Action[] {
       yield* e.walk(c, w.path, { step: true });
     },
   });
+  if (has(c, 'cut-through')) add(cutThrough(e, c, immobile || (prone && 'Stand up first') || null));
   const trade = c.cookWith && makeRoom(e, c);
   if (trade) add(trade);
   if (has(c, 'out-the-back')) add({

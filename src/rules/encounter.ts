@@ -38,7 +38,7 @@ export type GameEvent =
   | { t: 'playback'; id: string; cells: readonly Pt[] }
   | { t: 'round'; round: number }
   | { t: 'turn'; id: string }
-  | { t: 'step'; id: string; to: Pt; kind: 'walk' | 'step' | 'forced' | 'crawl' }
+  | { t: 'step'; id: string; to: Pt; kind: 'walk' | 'step' | 'forced' | 'crawl' | 'vault'; over?: string; leaving?: string }
   | { t: 'signature'; id: string; move: SignatureMove; targets: string[] }
   | { t: 'exchange'; id: string; target: string; onFoot?: true }
   /** Over an edge and back. The body ends where it started. */
@@ -206,7 +206,7 @@ export class Encounter {
 
   occupant(p: Pt, except?: Creature) { return this.creatures.find((c) => c !== except && !c.dead && this.cells(c).some((q) => q.x === p.x && q.y === p.y)); }
 
-  walks(c: Creature, budget: number, from = c.pos, parity = c.turn.diagonal): Map<string, Walk> {
+  walks(c: Creature, budget: number, from = c.pos, parity = c.turn.diagonal, passFoes = false): Map<string, Walk> {
     const ignore = new Set<Terrain>();
     if (has(c, 'river-stride')) ignore.add('water');
     if (has(c, 'ink-swimmer')) ignore.add('ink');
@@ -214,7 +214,7 @@ export class Encounter {
     if (has(c, 'wildwood-halfling')) ignore.add('undergrowth');
     return reachable({
       grid: this.grid, from, space: this.space(c), budget, ignore, parity, risky: (a, b) => !!this.slickAt(a, b) || this.burning(c, b),
-      occupancy: (p) => { const o = this.occupant(p, c); return !o ? 'free' : o.side === c.side || !alive(o) ? 'pass' : 'block'; },
+      occupancy: (p) => { const o = this.occupant(p, c); return !o ? 'free' : passFoes || o.side === c.side || !alive(o) ? 'pass' : 'block'; },
     });
   }
 
@@ -909,7 +909,7 @@ export class Encounter {
 
   // ---- movement ----
 
-  *walk(c: Creature, path: Pt[], o: { step?: boolean; forced?: boolean; fetch?: boolean } = {}): Flow {
+  *walk(c: Creature, path: Pt[], o: { step?: boolean; forced?: boolean; fetch?: boolean; vault?: boolean } = {}): Flow {
     if (path.length < 2) return;
     this.releaseBy(c);
     this.drop(c, 'cover');
@@ -924,7 +924,10 @@ export class Encounter {
       const from = c.pos, to = path[i]!;
       c.pos = to;
       if (from.x !== to.x && from.y !== to.y) c.turn.diagonal++;
-      yield { event: { t: 'step', id: c.id, to, kind: o.forced && !o.fetch ? 'forced' : o.step ? 'step' : 'walk' } };
+      const over = o.vault && this.occupant(to, c);
+      const leaving = o.vault && this.occupant(from, c);
+      const kind = over || leaving ? 'vault' : o.forced && !o.fetch ? 'forced' : o.step ? 'step' : 'walk';
+      yield { event: { t: 'step', id: c.id, to, kind, ...(over && { over: over.id }), ...(leaving && { leaving: leaving.id }) } };
       if (!o.forced && !o.step && c === this.active && has(c, 'running-start') && i === runUp(c) && !momentum(c)) {
         const dice = delivery(c, i);
         if (dice) {

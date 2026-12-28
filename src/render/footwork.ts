@@ -22,6 +22,20 @@ export const brace = motion('Brace', {
   lowerarml: [[0.1, 0, 0.17], [0.13, 0, 0.91], [0.05, 0, 0.39]],
 });
 
+// Reach with one knee and tuck the other foot behind the coat.
+export const hurdle = motion('Hurdle', {
+  spine: [[0.35], [0.48, -0.22], [0.24]],
+  head: [[-0.12], [-0.24, 0.22], [-0.07]],
+  upperarmr: [[3.01, 0, 0.47], [2.76, -0.45, 1.19], [2.47, 0, 0.55]],
+  upperarml: [[2.45, 0, -0.48], [1.83, 0.1, -1.08], [2.97, 0, -0.65]],
+  upperlegl: [[2.46], [1.53, 0.16, -0.27], [2.88]],
+  lowerlegl: [[1.09], [1.26], [0.49]],
+  upperlegr: [[2.84], [3.34, -0.16, 0.31], [2.56]],
+  lowerlegr: [[0.53], [1.94], [0.95]],
+  footl: [[-0.95], [-0.61], [-0.98]],
+  footr: [[-1.05], [-0.48], [-0.96]],
+});
+
 export const shieldDrive = motion('Bash', {
   spine: [[-0.11], [0.18, -0.78], [0.04]],
   head: [[0.15], [-0.16, 0.68], [0]],

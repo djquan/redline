@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { Maneuver } from '../rules/encounter';
 import { Lasso } from './lasso';
 import { discharge, loadBolt, loose, RELEASE_AT } from './archery';
-import { brace, leftThrow, maneuvers, shieldDrive, toast } from './footwork';
+import { brace, hurdle, leftThrow, maneuvers, shieldDrive, toast } from './footwork';
 import type { Degree } from '../rules/core';
 import { type Lunge, driveInto, stepInto, weaponStroke } from './melee';
 import { shackles, warCrown } from './giants';
@@ -589,6 +589,10 @@ export class Actor {
   }
   walk() { this.setMood('walk'); this.start('Running_A', false, 0.12, 1.15); }
   stroll() { this.setMood('walk'); this.start('Walking_A', false, 0.1); }
+  vault() {
+    this.setMood('walk');
+    this.start(hurdle, true, 0.05, hurdle.duration / 0.56);
+  }
   step() {
     this.setMood('walk');
     const duration = this.clips?.get('Walking_A')?.duration ?? 0.56;

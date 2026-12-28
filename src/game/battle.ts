@@ -1,4 +1,5 @@
 import { momentum, recipients } from '../rules/courier';
+import { crossedFoes } from '../rules/field-lessons';
 import { KAVI } from '../story/market';
 import type { TrolleyRoute } from '../rules/trolley';
 import { usesTimeCard } from '../rules/time-cards';
@@ -294,6 +295,11 @@ export class Battle {
       case 'turn': { const c = e.get(ev.id); this.march = null; this.aimedAt = null; this.score(); hud.shut(); if (isHero(c)) { sound.play('turn'); buzz(12); } stage.setActive(c.id); if (isHero(c)) { this.face(c); if (alive(c) && e.inLane(c)) stage.float(c.id, 'In its way', 'bad'); else if (alive(c) && e.playback.danger(c)) stage.float(c.id, e.playback.action(e, c)?.blocked ? 'Move off red' : 'Return or move', 'bad'); } else stage.keepInView(c.id); const hurry = !isHero(c) && stage.haste === 1 ? () => { stage.haste = 3; stage.onClick = () => {}; hud.turn(c); } : null; hud.turn(c, hurry); stage.paint({}); stage.onClick = hurry ?? (() => {}); return stage.wait(isHero(c) ? 0.15 : 0.45); }
       case 'step': {
         if (this.walker !== ev.id || ev.kind !== 'walk') this.settle();
+        if (ev.kind === 'vault') {
+          if (!ev.over) sound.play('step');
+          hud.measure();
+          return stage.vault(ev.id, ev.to, ev.over, ev.leaving);
+        }
         if (ev.kind === 'walk') {
           if (!this.walker) { this.walker = ev.id; actor(ev.id)?.walk(); }
           sound.play('step');
@@ -771,6 +777,10 @@ export class Battle {
               const action = a ?? quickStep(at!) ?? stride;
               const lines = legs.length > 1 ? [`${legs.length} actions`] : [...(tiles.angles.get(key(at!)) ?? [])];
               const risks = warn(path, action.aim.kind === 'move' && action.aim.safe);
+              if (action.id === 'cut-through') {
+                const foes = crossedFoes(e, c, path);
+                lines.unshift(foes.length ? 'Off-guard · ' + foes.map(x => x.name).join(', ') : 'No foes crossed');
+              }
               if (threatened && action.id === 'step') {
                 const waiting = e.threatsAt(c, at!);
                 if (waiting.length) risks.push('Still in reach of ' + waiting.map(x => x.name).join(', '));
