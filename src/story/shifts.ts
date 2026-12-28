@@ -38,6 +38,8 @@ async function roofs(d: Director, w: World) {
     w.flag('far-phone');
     await d.say(null, 'You ring the market. Over the sizzle of onions a man says, “Take the brake off both ends this time.”');
   } else await d.say(null, 'The handle is still warm. The car has been out here a long time.');
+  await d.regroup([{ x: 9, y: 8 }, { x: 9, y: 7 }, { x: 9, y: 9 }, { x: 8, y: 8 }]);
+  await d.look({ x: 8.9, y: 7.6 }, 0.96);
   if (w.has('shift-exchange')) await d.say(KAVI, 'You got a voice through? All I ever heard was the wheels. I didn’t know if there was anybody left.');
   await d.say(KAVI, 'I was up here with Sylvie when the last test failed. I lost my nerve. I told her the line wasn’t safe.');
   const test = await d.choose(KAVI, 'I’d like to be the one to send it across this time.', [

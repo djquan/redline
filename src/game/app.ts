@@ -1139,6 +1139,10 @@ export class App {
         if (id === null) throw new Left();
         return id;
       },
+      regroup: async marks => {
+        const others = [...this.met, ...[...this.figures.values()].map(f => ({ pos: f.at }))];
+        await orLeave(new Explore(this.stage, buildGrid(this.scene), this.heroes, others).regroup(marks));
+      },
       walk: async (who, through) => {
         const hero = this.heroes.find(c => c.id === who);
         const visitor = this.figures.get(who);

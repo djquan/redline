@@ -145,6 +145,8 @@ export interface Director {
   meet(foes: Cast[]): Promise<void>;
   /** Follow a companion or a named bystander to the last point. */
   walk(who: Mate | `extra-${string}`, through: Pt[]): Promise<void>;
+  /** Walk everyone to assigned places in roster order before the next beat. */
+  regroup(marks: Pt[]): Promise<void>;
   /** The two cooks have already walked up to opposite sides of the fire. */
   circleFire(first: Mate, second: Mate): Promise<void>;
   showObject(item: StoryObject, visible: boolean, animate?: boolean): Promise<void>;

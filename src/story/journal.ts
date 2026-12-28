@@ -140,6 +140,12 @@ export function journaled(d: Director, log: Entry[], hand: Stagehand): Director 
       if (isMate(who)) (stage.moved ??= new Map()).set(who, end);
       else if (stage.crowd) stage.crowd = stage.crowd.map(p => p.id === who ? { ...p, at: end } : p);
     },
+    async regroup(marks) {
+      if (!stage) return d.regroup(marks);
+      stage.at = marks;
+      delete stage.moved;
+      delete stage.view;
+    },
     async circleFire(first, second) {
       if (!stage) return d.circleFire(first, second);
       const a = stage.moved?.get(first), b = stage.moved?.get(second);

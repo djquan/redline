@@ -19275,3 +19275,26 @@ test('Nico can invite Sutter and the dog even after giving up his proof', async 
   await reach(page, '.dialogue:has-text("loose tooth") .next');
   await expect(page.locator('.dialogue')).toContainText('Keep the key');
 });
+
+test('the whole party returns from the far phone to the west brake before combat and on reload', async ({ page }) => {
+  await page.setViewportSize({ width: 384, height: 688 });
+  await openStory(page, 'shift-1', tale(['pip', 'maren', 'grukka'], w => {
+    w.end('open');
+    w.tale.level = 6;
+  }), 7);
+  await reach(page, '[data-choice=roofs]');
+  await reach(page, '.marker:has-text("Try the far phone")');
+  await reach(page, '[data-choice=lights]');
+  const west = [[9, 8], [9, 7], [9, 9], [8, 8]];
+  for (const again of [false, true]) {
+    if (again) {
+      await page.reload();
+      await page.getByRole('button', { name: /^Continue/ }).tap();
+    }
+    await expect(page.locator('.dialogue')).toContainText('toll collectors');
+    expect(await page.evaluate(() => window.redline.heroes.map(c => [c.pos.x, c.pos.y]))).toEqual(west);
+  }
+  await reach(page, '.dialogue:has-text("Three good pushes") .next');
+  await expect(page.locator('.end:visible')).toBeVisible({ timeout: 60_000 });
+  expect(await page.evaluate(() => window.redline.battle!.line.plan.party.map(c => [c.at.x, c.at.y]))).toEqual(west);
+});

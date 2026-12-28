@@ -91,8 +91,8 @@ export class Explore {
   }
   leave() { this.over = true; this.finish(null); }
 
-  private routes(c: Walker) {
-    const friends = new Set(this.party.filter(x => x !== c).map(x => key(x.pos)));
+  private routes(c: Walker, movingTogether = false) {
+    const friends = new Set(movingTogether ? [] : this.party.filter(x => x !== c).map(x => key(x.pos)));
     return reachable({ grid: this.grid, from: c.pos, space: 1, budget: 2000,
       occupancy: p => this.blocked.has(key(p)) ? 'block' : friends.has(key(p)) ? 'pass' : 'free' });
   }
@@ -105,6 +105,17 @@ export class Explore {
       const path = [...this.routes(c).values()].filter(w => !reserved.has(key(w.path.at(-1)!))).sort((a, b) => a.cost - b.cost)[0];
       if (path) await this.walk(c, path.path, this.trip, 0);
     }
+  }
+
+  /** All walkers leave together, so a companion can take a square another is vacating. */
+  async regroup(marks: Pt[]) {
+    this.stage.approach();
+    await Promise.all(this.party.map((c, i) => {
+      const to = marks[i];
+      const route = to && this.routes(c, true).get(key(to));
+      if (!route) throw new Error('Unreachable mark for ' + c.id);
+      return this.walk(c, route.path, this.trip, 0.09 * i);
+    }));
   }
 
   /** A scripted walk uses the same obstacles and pace as exploration. */

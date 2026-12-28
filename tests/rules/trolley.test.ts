@@ -97,3 +97,15 @@ test('when a fresh hero can reach the brake, the crew shares the load and keeps 
   expect(trip.problems).toEqual([]);
   expect(trip.tale.flags).toEqual(expect.arrayContaining(['brake-crew', 'city-roof', 'four-brakes']));
 });
+
+test.each(['flower', 'wire', 'weight'])('after checking %s, even an interrupted trip starts the fight on the west brake', async place => {
+  for (const quit of [0, 0.21]) {
+    const trip = await read(17, { fullCampaign: true, through: 'shift-1', quit,
+      visit: ids => ids.includes('weight') ? place : undefined,
+      lean: (cs, w) => w.has('market-hearing') ? ['roofs', 'lights'].find(id => cs.some(c => c.id === id)) : undefined });
+    expect(trip.problems).toEqual([]);
+    const roof = trip.fights.find(f => f.goal?.kind === 'trolley');
+    expect(roof?.gatherAt?.[0]).toEqual({ x: 9, y: 8 });
+    expect(roof?.gatherAt?.every(p => p.x <= 9 && p.x >= 8 && p.y >= 7 && p.y <= 9)).toBe(true);
+  }
+});

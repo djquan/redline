@@ -91,6 +91,12 @@ export async function read(seed: number, o: { play?: Play; fullCampaign?: boolea
       circleFire: async (first, second) => {
         if (scene !== 'siding' || first === second || !world.ours(first) || !world.ours(second)) wrong('missing cook at the fire');
       },
+      regroup: async marks => {
+        const grid = buildGrid(SCENES[scene]!);
+        if (marks.length < world.party().length || new Set(marks.map(p => p.x + ',' + p.y)).size < marks.length ||
+            marks.some(p => !grid.open(p) || bystanders.some(b => b.at.x === p.x && b.at.y === p.y))) wrong('blocked rendezvous');
+        gatherAt = marks;
+      },
       walk: async (who, through) => {
         const grid = buildGrid(SCENES[scene]!);
         const present = bystanders.some(p => p.id === who) || (isMate(who) && (scene === 'siding' ? world.ours(who) : world.along(who)));
