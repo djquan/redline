@@ -15209,3 +15209,26 @@ test('the far receiver points to a safe rooftop test on a landscape phone', asyn
   await expect(page.locator('[data-choice=exchange]')).toBeVisible();
   await expect(page.locator('[data-choice=roofs]')).toHaveCount(0);
 });
+
+test('question the witnesses and vote on the plans the party actually made possible', async ({ page }) => {
+  await page.setViewportSize({ width: 344, height: 585 });
+  await openStory(page, 'hearing', tale(['maren', 'pip', 'grukka'], w => {
+    w.end('forward');
+    w.tale.level = 7;
+    for (const id of ['pledge-count', 'shift-exchange', 'live-witness', 'shift-roofs', 'light-rail']) w.flag(id);
+  }), 7, { reduceMotion: true, largeText: true });
+  const ask = (id: string) => reach(page, '[data-choice=' + id + ']');
+  await ask('crew');
+  await ask('loss');
+  await ask('hitch');
+  await ask('voice');
+  await expect(page.getByRole('heading', { name: 'May Flowers · on the phone' })).toBeVisible();
+  await ask('vote');
+  await expect(page.locator('[data-choice=flats]')).toHaveCount(0);
+  await expect(page.locator('[data-choice=roof]')).toContainText('Half the passengers');
+  await expect(page.locator('[data-choice=divide]')).toContainText('Four luggage cars');
+  await ask('divide');
+  await reach(page, '.dialogue:has-text("Get me to the door") .next');
+  await expect.poll(async () => (await saved(page)).tale.flags).toContain('city-divide');
+  expect((await saved(page)).tale.flags).toContain('pledge-kept');
+});
