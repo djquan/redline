@@ -1,3 +1,4 @@
+import { concourseFloor } from './first-station';
 import { highWater } from './low-fell';
 import { playground } from './recess';
 import * as THREE from 'three';
@@ -579,6 +580,7 @@ function loadingBay(g: Ctx, width: number) {
 function markings(s: Scene, g: Ctx, w: number) {
   if (s.id === 'ruin' || s.id === 'creek' || s.id === 'orchard') forestFloor(s, g, PX);
   if (s.id === 'ruin' || s.id === 'zero') contactShadows(s, g);
+  if (s.id === 'first') concourseFloor(g, PX);
   if (s.id === 'composing') {
     g.save();
     g.scale(PX, PX);
@@ -697,7 +699,7 @@ export function buildGround(s: Scene): THREE.Group {
   for (const [x, y] of holes) g.clearRect(x * PX - 0.5, y * PX - 0.5, PX + 1, PX + 1);
 
   const fade = (x0: number, y0: number, x1: number, y1: number, edge: [number, number, number, number]) => { const grad = g.createLinearGradient(x0 * PX, y0 * PX, x1 * PX, y1 * PX); grad.addColorStop(0, '#000f'); grad.addColorStop(1, '#0000'); g.globalCompositeOperation = 'destination-out'; g.fillStyle = grad; g.fillRect(edge[0] * PX, edge[1] * PX, edge[2] * PX, edge[3] * PX); g.globalCompositeOperation = 'source-over'; };
-  if (s.id === 'zero') {
+  if (s.id === 'zero' || s.id === 'first') {
     g.clearRect(left * PX, top * PX, (right - left) * PX, -top * PX);
     g.clearRect(left * PX, h * PX, (right - left) * PX, (bottom - h) * PX);
     g.clearRect(left * PX, 0, -left * PX, h * PX);

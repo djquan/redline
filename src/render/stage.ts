@@ -8,6 +8,7 @@ import { returnAddress } from './air-mail';
 import { openDrawing, foxDrawer } from './fox-drawer';
 import { thursdayPaper } from './thursday';
 import { reversePhoto } from './instant';
+import { firstStation } from './first-station';
 import { viaduct } from './mile-zero';
 import { highRoad } from './high-road';
 import { bellRooms, roadCut } from './plover';
@@ -104,6 +105,7 @@ const OUTDOOR: Record<TimeOfDay, Mood> = {
 const INDOOR: Record<string, Mood> = {
   exchange: { sky: '#1a1528', fog: '#100b2e', hemi: ['#e1d0ff', '#693345', 1.64], sun: ['#ceb3fc', 1.61, [9, 18, 12]], lamps: 28, exposure: 1.08 },
   composing: { sky: '#191a25', fog: '#242845', hemi: ['#dcdffd', '#805545', 1.49], sun: ['#ffeabb', 2.12, [11, 17, 12]], lamps: 33, exposure: 1.08 },
+  first: { sky: '#19172c', fog: '#532c42', hemi: ['#fff5e5', '#8976a9', 1.58], sun: ['#ffe1ab', 2.12, [7, 15, 9]], lamps: 24, exposure: 1.04 },
   school: { sky: '#191122', fog: '#37243a', hemi: ['#fff9ec', '#b07365', 1.69], sun: ['#ffebbb', 2.42, [-11, 18, -12]], lamps: 25, exposure: 1.07 },
   depot: { sky: '#141420', fog: '#10202c', hemi: ['#c2eafa', '#77464a', 1.52], sun: ['#d0efff', 1.84, [8, 13, 16]], lamps: 34, exposure: 1.09 },
   laundry: { sky: '#051423', fog: '#12383e', hemi: ['#bbe7ef', '#68958c', 1.9], sun: ['#d9f8fc', 2.14, [10, 17, 12]], lamps: 28, exposure: 1.06 },
@@ -296,6 +298,7 @@ export class Stage {
       this.set.add(this.gate.gate);
     }
     if (scene.id === 'recess') this.set.add(winners());
+    if (scene.id === 'first') this.set.add(firstStation());
     if (scene.id === 'zero') this.set.add(viaduct(scene.map));
     if (scene.id === 'roofs') this.set.add(highRoad());
     if (scene.id === 'kitchen') this.set.add(bellRooms());
@@ -531,6 +534,13 @@ export class Stage {
     if (!cars) return;
     const length = propDef('motor-car').foot[0] * UNIT;
     await this.transition(animate, 2.1, t => { cars.position.x = moving ? length * t * t : 0; });
+  }
+
+  async openSix(open: boolean, animate: boolean) {
+    const hinge = this.set.getObjectByName('first-hinge');
+    if (!hinge) return;
+    const from = hinge.rotation.y, to = open ? -1.32 : 0;
+    await this.transition(animate, 1.2, t => { hinge.rotation.y = from + (to - from) * t; });
   }
 
   async firstMinute(passed: boolean, animate: boolean) {
@@ -987,6 +997,7 @@ export class Stage {
       this.set.traverse(o => { if (o.name === 'home-board') o.visible = visible; });
       return;
     }
+    if (name === 'first-open') { void this.openSix(visible, false); return; }
     if (name === 'school-minute') { void this.firstMinute(visible, false); return; }
     if (name === 'zero-clear') { void this.lineClear(visible, false); return; }
     if (name === 'mill-open') { void this.millGate(visible, false); return; }

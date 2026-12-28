@@ -62,7 +62,7 @@ export type Cut = { line: number; at: Pt; wide: number; reveal?: StoryObject }
   | { shots: readonly (StreetShot | null)[] }
   | { photograph: Look[] }
   | { keepsakes: readonly Mate[]; pending: readonly Mate[] };
-export type StoryObject = 'school-minute' | 'home-board' | 'zero-clear' | 'fell-coat' | 'fell-cart' | 'fell-flock' | 'fell-seed' | 'fell-plates' | 'mill-open' | 'last-brake' | 'school-run' | 'drawer-147' | 'ink-gate' | 'press-stopped' | 'hop-fish' | 'hop-key' | 'hop-star' | 'hop-boot' | 'bell-extension' | 'inside-handle' | 'fast-mirror' | 'fox-drawer' | 'watch-pane' | BedStory | 'sleeping-archer' | 'chalk-road' | `blue-house:${Mate}:${Mate}` | `house-address:${string}` | 'house-curtains' | 'house-note' | 'house-smudge' | 'house-request' | 'house-path' | 'house-light' | CampDetail | 'check-pockets' | 'kettle-patrons' | 'feed-tern' | 'watch-tally' | 'wardens-pay' | 'borrowed-purse' | 'lift-cloth' | 'hob-card' | 'card-back'
+export type StoryObject = 'first-open' | 'first-alarm' | 'school-minute' | 'home-board' | 'zero-clear' | 'fell-coat' | 'fell-cart' | 'fell-flock' | 'fell-seed' | 'fell-plates' | 'mill-open' | 'last-brake' | 'school-run' | 'drawer-147' | 'ink-gate' | 'press-stopped' | 'hop-fish' | 'hop-key' | 'hop-star' | 'hop-boot' | 'bell-extension' | 'inside-handle' | 'fast-mirror' | 'fox-drawer' | 'watch-pane' | BedStory | 'sleeping-archer' | 'chalk-road' | `blue-house:${Mate}:${Mate}` | `house-address:${string}` | 'house-curtains' | 'house-note' | 'house-smudge' | 'house-request' | 'house-path' | 'house-light' | CampDetail | 'check-pockets' | 'kettle-patrons' | 'feed-tern' | 'watch-tally' | 'wardens-pay' | 'borrowed-purse' | 'lift-cloth' | 'hob-card' | 'card-back'
   | `stamp-press:${string}` | 'wet-trail' | 'window-one' | 'watch-train'
   | 'loose-stone' | 'watch-whistle' | 'coyle-whistle' | 'by-crate' | 'fizzwick-surrenders' | 'fallen-fizzwick'
   | 'thornwood-spoils' | 'fare-spoils' | 'volunteer-list' | 'tag-jingle' | 'give-paw' | 'milo-kit' | 'bench-paw' | 'milo-paw' | 'milo-portrait' | 'milo-signed'
@@ -111,8 +111,8 @@ export interface Director {
   look(at: Pt, wide?: number, cut?: Cut): Promise<void>;
   /** Puts foes on the map before the talking starts. An empty cast sends them away. */
   meet(foes: Cast[]): Promise<void>;
-  /** Follow a companion through the scene, stopping at the last point. */
-  walk(who: Mate, through: Pt[]): Promise<void>;
+  /** Follow a companion or a named bystander to the last point. */
+  walk(who: Mate | `extra-${string}`, through: Pt[]): Promise<void>;
   /** The two cooks have already walked up to opposite sides of the fire. */
   circleFire(first: Mate, second: Mate): Promise<void>;
   showObject(item: StoryObject, visible: boolean, animate?: boolean): Promise<void>;

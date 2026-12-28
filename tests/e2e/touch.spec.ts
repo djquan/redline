@@ -15810,3 +15810,60 @@ test('at eleven past ten the classroom clock finally moves and the party reaches
   expect(t.flags).toEqual(expect.arrayContaining(['class-off', 'out-blocks', 'salt-witness', 'shoe-home', 'sutter-heard', 'eleven-past']));
   expect(t.ending).toBe('relieved');
 });
+
+test('Birdie can walk up to her dad and go through Number Six before the call for help', async ({ page }) => {
+  test.setTimeout(170_000);
+  await page.setViewportSize({ width: 390, height: 664 });
+  await openStory(page, 'first-station', tale(['pip', 'maren', 'brannoch'], w => {
+    w.end('forward'); w.tale.level = 10;
+    for (const id of ['shoe-home', 'two-sylvies', 'city-flats', 'voice-home', 'post-here', 'salt-witness']) w.flag(id);
+  }), 327);
+  const cast = () => page.evaluate(() => {
+    const s = window.redline.stage;
+    const child = s.units.get('extra-driver')?.actor.root.position;
+    return {
+      family: ['driver', 'niles', 'sylvie', 'ada'].filter(who => s.units.has('extra-' + who)),
+      child: child && [Math.round(child.x), Math.round(child.z)], open: s.world.getObjectByName('first-hinge')?.rotation.y,
+      light: s.world.getObjectByName('first-alarm')?.visible,
+    };
+  });
+  const resume = async () => {
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+  };
+  await reach(page, '[data-choice=two-notes]');
+  await expect(page.locator('.dialogue')).toContainText('two fingers', { timeout: 15_000 });
+  const intro = await cast();
+  expect(intro.family).toHaveLength(4);
+  expect(intro.child).toEqual([13, 5]);
+  await resume();
+  await expect(page.locator('.dialogue')).toContainText('two fingers');
+  expect(await cast()).toEqual(intro);
+  await reach(page, '.dialogue:has-text("counts them") .next');
+  await reach(page, '.dialogue:has-text("Of course.") .next');
+  await reach(page, '.marker:has-text("Mila and her mum")');
+  await expect(page.locator('.dialogue')).toContainText('bell disconnected', { timeout: 13_000 });
+  await reach(page, '.marker:has-text("Nico and Shoe")');
+  await expect(page.locator('.dialogue')).toContainText('dog when I was thirty', { timeout: 13_000 });
+  await page.setViewportSize({ width: 740, height: 390 });
+  await reach(page, '.marker:has-text("Miss Keene")');
+  await expect(page.locator('.dialogue')).toContainText('library', { timeout: 13_000 });
+  await reach(page, '.marker:has-text("Open Number Six")');
+  await reach(page, '.dialogue:has-text("cat flap") .next');
+  await expect(page.locator('.dialogue')).toContainText('our bus', { timeout: 12_000 });
+  expect((await cast()).open).toBeCloseTo(-1.32);
+  await resume();
+  await expect(page.locator('.dialogue')).toContainText('our bus');
+  expect((await cast()).open).toBeCloseTo(-1.32);
+  await reach(page, '.marker:has-text("Answer the call")');
+  await expect(page.locator('.dialogue')).toContainText('nine hundred people sign', { timeout: 15_000 });
+  expect(await cast()).toMatchObject({ family: [], open: 0, light: true });
+  await reach(page, '[data-choice=call-home]');
+  await resume();
+  await expect(page.locator('.dialogue')).toContainText('wish I was');
+  expect(await cast()).toMatchObject({ family: [], open: 0, light: true });
+  await reach(page, '.dialogue:has-text("on the wet side") .next');
+  await expect.poll(async () => (await saved(page)).tale.flags).toEqual(expect.arrayContaining([
+    'told-mum', 'staying-late', 'spare-room', 'bells-home', 'esther-called', 'call-home',
+  ]));
+});

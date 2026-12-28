@@ -1,3 +1,4 @@
+import { isMate } from '../../src/story/companions';
 import { isCampDetail } from '../../src/world/camp';
 import type { Twist } from '../../src/rules/twists';
 import { toCreature } from '../../src/rules/character';
@@ -76,14 +77,15 @@ export async function read(seed: number, o: { fullCampaign?: boolean; through?: 
       },
       walk: async (who, through) => {
         const grid = buildGrid(SCENES[scene]!);
-        const present = bystanders.some(p => p.id === who) || (scene === 'siding' ? world.ours(who) : world.along(who));
+        const present = bystanders.some(p => p.id === who) || (isMate(who) && (scene === 'siding' ? world.ours(who) : world.along(who)));
         if (!present || !through.every(p => grid.open(p))) wrong('impossible walk');
       },
       cue: async sound => {
-        const places = { 'all-clear': ['runout', 'zero'], 'two-rings': ['window', 'yard', 'carriage'], ringback: ['window'], service: ['window'], bell: ['tavern', 'ruin', 'mall', 'school', 'runout', 'zero'], knock: ['tavern', 'ruin', 'georgetown'], watch: ['georgetown'], doors: ['crypt', 'siding', 'georgetown', 'metro', 'runout', 'zero'], answer: ['carriage'] };
+        const places = { 'all-clear': ['runout', 'zero'], 'two-rings': ['window', 'yard', 'carriage'], ringback: ['window', 'first'], service: ['window'], bell: ['tavern', 'ruin', 'mall', 'school', 'runout', 'zero'], knock: ['tavern', 'ruin', 'georgetown'], watch: ['georgetown'], doors: ['crypt', 'siding', 'georgetown', 'metro', 'runout', 'zero'], answer: ['carriage'] };
         if (!places[sound].includes(scene) || (sound === 'answer' && !world.along('fizzwick'))) wrong('the wrong sound');
       },
       showObject: async item => {
+        if (item.startsWith('first-') && scene !== 'first') wrong('no front doors or call point here');
         if (item === 'home-board' && scene !== 'runout') wrong('no returning train here');
         if (item === 'school-minute' && scene !== 'school') wrong('no classroom clock here');
         if (item === 'zero-clear' && scene !== 'zero') wrong('no signal arm here');

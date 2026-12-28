@@ -1,0 +1,183 @@
+import type { Chapter, Director, Speaker } from './director';
+import { SHOE } from './eleven-past';
+import { NILES } from './fire-and-silver';
+import { type End, isEnding } from './letters';
+import { SALT } from './mile-zero';
+import { SYLVIE, here } from './number-six';
+import { ADA } from './other-side';
+import { TRAVELLER, VOICE, crowd, only } from './people';
+import { MILA, NICO } from './recess';
+import { FOURTH_ACT, GIRL, MISS_KEENE } from './school';
+import { MATES, firstName, type World } from './world';
+
+const mother: Required<Speaker> = {
+  name: 'Mila’s mother', look: { ...TRAVELLER, cloth: '#954464', hair: '#d5d1d0', features: ['glasses', 'braids'] },
+};
+const parents = crowd(10, [14, 1, 4, 5], { x: 10, y: 4 }).map((p, i) => ({ ...p, id: 'extra-family-' + i }));
+const keene = here(MISS_KEENE, 'keene', 4, 5, 7, 4);
+const bells = [
+  here(NILES, 'niles', 6, 1, 6, 2), here(ADA, 'ada', 5, 3, 6, 2), here(SYLVIE, 'sylvie', 8, 2, 6, 2),
+];
+const neighbors = (w: World) => [
+  here(NICO, 'nico', 7, 7, 8, 6), ...(w.has('shoe-home') ? [here(SHOE, 'shoe', 8, 6, 7, 7)] : []),
+  here(MILA, 'mila', 12, 3, 12, 2), here(mother, 'mother', 12, 2, 12, 3),
+  ...(w.has('salt-witness') ? [here(SALT, 'salt', 13, 3, 12, 2)] : []),
+];
+
+async function arrivals(d: Director, w: World) {
+  await d.scene('first', 'day');
+  await d.crowd([...bells, here(GIRL, 'driver', 8, 5, 6, 1), keene, ...neighbors(w), ...parents]);
+  await d.look({ x: 9, y: 1 }, 1.72);
+  await d.say(null, 'First Station, upstairs. A whole street of front doors. The families are waiting in little knots, keys out, like people about to be let into a new house.');
+  await d.look({ x: 7.4, y: 3.4 }, 0.98);
+  await d.say(GIRL, w.has('margin-boats') ? 'See? Just like the picture. He’s got his hat in his hands.' : 'I told you he’d be early.');
+  await d.say(NILES, 'Sylvie?');
+  await d.say(null, 'Both of them look up.');
+  const hand = await d.choose(null, 'Niles starts to put his hat on again. It takes him two goes.', [
+    { id: 'own-intro', text: 'Give her room to introduce herself.' },
+    { id: 'first-tooth', text: '“Mr. Bell, you owe this young lady some money.”' },
+    ...only(w.has('two-sylvies'), { id: 'two-notes', text: '“She’d like to know if you can whistle yet.”' }),
+    ...only(w.has('margin-boats'), { id: 'quay', text: 'Roll up your sleeve. Show him who’s been waiting at the quay.' }),
+  ]);
+  w.flag(hand.id);
+  await d.walk('extra-driver', [{ x: 6, y: 3 }, { x: 6, y: 2 }]);
+  await d.look({ x: 6.3, y: 1.9 }, 0.5);
+  if (hand.id === 'two-notes') {
+    await d.say(null, 'He brings two fingers to his mouth. Every head on the concourse turns.');
+    await d.say(NILES, 'A hundred and fourteen Christmases. I had to do something between courses.');
+  } else if (hand.id === 'quay') {
+    await d.say(null, 'He puts his little finger on the drawing. The end of it fits in the boat.');
+    await d.say(NILES, 'That’s my hat.');
+  } else if (hand.id === 'first-tooth') await d.say(NILES, 'Good heavens. Have you been playing cards with me?');
+  await d.say(GIRL, 'It’s Birdie now, Dad. This came out.');
+  await d.say(null, 'She holds it up. He gets his glasses out to have a proper look.');
+  await d.say(NILES, 'Bottom left. You’ve done very well with that one. I make it two silver.');
+  await d.say(GIRL, 'Can you afford it?');
+  await d.say(NILES, 'I’ve got two silver.');
+  await d.say(null, 'He counts them out onto her palm. He closes her fingers round the coins.');
+  if (w.has('bell-cards')) await d.say(GIRL, 'I know what you’re doing. I’m counting them again later.');
+  await d.say(ADA, 'If you’re Mum’s sister, you’re my aunt.');
+  await d.say(GIRL, 'What do I have to do?');
+  await d.say(ADA, 'You come on Saturday. You let me win things.');
+  await d.look({ x: 6.6, y: 2.1 }, 0.62);
+  await d.say(SYLVIE, w.has('city-flats') ? 'We’re on Eighth now. You can have the room at the back. There’s a bus stop right under the window.'
+    : 'Your room’s got all my sewing things in it. We can clear it tonight.');
+  await d.say(GIRL, 'Could I see it first?');
+  await d.say(SYLVIE, 'Of course.');
+  w.flag('met-niles');
+  w.did('Niles paid Birdie two silver for her first tooth. Ada has an aunt to invite to her birthday.');
+}
+
+async function concourse(d: Director, w: World) {
+  for (;;) {
+    await d.look({ x: 8, y: 3.6 }, 1.4);
+    const spot = await d.roam([
+      { id: 'tell-mum', label: 'Mila and her mum', at: { x: 12, y: 3 }, actor: 'extra-mila', done: w.has('told-mum') },
+      { id: 'pick-up', label: 'Miss Keene · Staying late', at: keene.at, actor: keene.id, done: w.has('staying-late') },
+      { id: 'pick-nico', label: w.has('shoe-home') ? 'Nico and Shoe' : 'Nico’s key', at: { x: 7, y: 7 }, actor: 'extra-nico', done: w.has('spare-room') },
+      { id: 'six', label: 'Open Number Six', at: { x: 6, y: 0 }, height: 3.5, purpose: 'lead', gatherAt: [{ x: 7, y: 1 }, { x: 8, y: 1 }, { x: 9, y: 2 }, { x: 9, y: 1 }] },
+    ]);
+    if (spot === 'six') break;
+    if (spot === 'tell-mum') {
+      await d.look({ x: 12.4, y: 2.5 }, 0.74);
+      if (w.has('salt-witness')) {
+        await d.say(SALT, 'I had her bell disconnected, ma’am. She rang for help. It was my fault nobody came.');
+        await d.say(mother, 'Then it’s you that’s been answering my letters.');
+        await d.say(null, 'He looks at Mila. She nods. He turns back to her mother.');
+        await d.say(SALT, 'Yes.');
+      } else {
+        await d.say(MILA, 'I tried to stop. There was a man on the line. They let me ring the bell and nobody could hear it.');
+        await d.say(mother, 'All those letters saying you were having such a lovely time.');
+      }
+      await d.say(mother, 'I’ve still got every one of them. Will you come and help me write back?');
+      await d.say(MILA, 'We’ll need the big pen.');
+      w.flag('told-mum');
+    } else if (spot === 'pick-up') {
+      await d.look(keene.at, 0.72);
+      await d.say(MISS_KEENE, 'Six of mine are coming back downstairs with me. We’ve made up beds in the library. Two more might come after supper.');
+      if (w.has('home-visit')) await d.say(MISS_KEENE, 'Remember the man who was sick in the garden? Brought the boy a tent. They’re going to try a night in the garden first.');
+      await d.say(MISS_KEENE, 'I’m going to have to learn to cook something besides lunch.');
+      if (w.has('rescued-seed')) await d.say(null, 'You put her in touch with the woman from Low Fell who knows six ways of growing a potato.');
+      w.flag('staying-late');
+    } else {
+      await d.look({ x: 7.4, y: 6.7 }, 0.67);
+      await d.say(NICO, w.has('shoe-home') ? 'Mum said I could have a dog when I was thirty. I’ve shown her the date on the blackboard.'
+        : 'Dad’s given me my own key. Says I can come in any time. I’ve been in and out five times.');
+      await d.say(NICO, 'Got a spare bed in our room. If you get stuck you can stop with us.');
+      w.flag('spare-room');
+      w.did('Nico offered you a bed at the Parks’ house.');
+    }
+  }
+  await d.look({ x: 6.4, y: 0.9 }, 0.61);
+  await d.say(null, w.has('salvage-door') ? 'The same blue paint. Even the same scratch under the knob. From the other side of the door, a cat lifts the flap with his nose.'
+    : 'The key turns. A little pink nose pokes out through the cat flap.');
+  await d.showObject('first-open', true);
+  await d.say(ADA, w.has('city-flats') ? 'It worked! There’s our bus!' : 'That’s home. Look, somebody’s left the toast down.');
+  await d.say(GIRL, 'Is the cat allowed in my room?');
+  await d.say(SYLVIE, 'See if you can keep him out.');
+  await d.crowd([keene, ...neighbors(w), ...parents]);
+  await d.say(null, 'The four Bells step through. A small hand reaches back and pulls the door shut.');
+  await d.showObject('first-open', false);
+  w.flag('bells-home');
+  w.did(w.has('city-flats') ? 'Birdie went to see the new flat on Eighth.' : 'Birdie went to see her room on Plover Street.');
+}
+
+const greetings: Record<End, (w: World) => string> = {
+  open: () => 'How is your wrist? I can still see the print of it from the last car. There are nine hundred people in there with very good reason to remember your hand.',
+  forward: () => 'I watched nine hundred people sign the tag on your coat. I’ve read them all. I’m sorry. I can’t tell you who you are.',
+  dark: () => 'Forty-one thousand passengers in the dark. I’ve been reading them the names of the stops. Some of them have started telling me what to look for.',
+  exchange: w => {
+    const absent = MATES.find(m => w.has('exchanged-' + m));
+    return 'I know your voice. I had to announce the name of the person who died in your place.' + (absent ? ' ' + firstName(absent) + '.' : '');
+  },
+  seated: () => 'I can hear the man with the flask. Your ten minutes are nearly up. Can you spare me the last one?',
+  nonstop: () => 'I’ve been going down the list again. Everyone got home. You did it. The last eighteen went out very slowly.',
+  relieved: w => w.full ? 'Good evening, operator. Everybody off? Then we’ve a little time before the next run.'
+    : 'Good evening, operator. Your passengers are still aboard. I’ve stopped the clock at eighty-six seconds.',
+  terminus: () => 'We haven’t got a train anymore. I went on announcing the stops for a week. Habit, I suppose.',
+  dean: () => 'The professor’s teaching a night class in the cab. I have to time my announcements for when he stops to draw breath.',
+};
+
+export function greeting(w: World) {
+  const end = w.tale.ending;
+  return greetings[isEnding(end) ? end : 'open'](w);
+}
+
+async function request(d: Director, w: World) {
+  await d.showObject('first-alarm', true);
+  await d.cue('ringback');
+  await d.look({ x: 10, y: 2 }, 0.71);
+  await d.say(null, 'The red light on the call box comes on. Everyone else goes on talking.');
+  await d.say(VOICE, 'Would the passenger who got off at Thornwood please come to the telephone?');
+  await d.roam([{ id: 'answer-box', label: 'Answer the call', at: { x: 10, y: 2 }, height: 4, purpose: 'lead', gatherAt: [{ x: 9, y: 3 }, { x: 8, y: 3 }, { x: 9, y: 4 }, { x: 8, y: 4 }] }]);
+  await d.look({ x: 10, y: 2.4 }, 0.62);
+  await d.say(VOICE, greeting(w));
+  if (w.has('post-help')) await d.say(VOICE, 'You sent a note asking for help with a train. I’m afraid mine got all the way to the sorting office before I remembered to put a stamp on it.');
+  else if (w.has('post-sorry')) await d.say(VOICE, w.tale.ending === 'terminus' ? 'Your letter went to the end of the track. I walked out there to get it.'
+    : 'Your letter went through the box in the last car. I can tell you it got there. I can’t accept an apology for anybody else.');
+  else if (w.has('post-here')) await d.say(VOICE, 'You asked if I got here. Well. I’m still at work.');
+  const reply = await d.choose(VOICE, 'I have a passenger to report. One. Stranded in the signal box below First Station.', [
+    { id: 'call-name', text: 'What’s the passenger’s name?' },
+    { id: 'call-locate', text: 'Can you see them from where you are?' },
+    ...only(w.has('voice-home') || w.has('asked-voice'), { id: 'call-home', text: '“Welcome home.”', why: 'The voice at the Siding' }),
+  ]);
+  w.flag(reply.id);
+  if (reply.id === 'call-locate') await d.say(VOICE, 'Yes. If I stand on this chair I can see her in the glass.');
+  if (reply.id === 'call-home') await d.say(VOICE, 'Oh. I wish I was.');
+  await d.say(VOICE, 'Esther Lane. I’m the passenger.');
+  await d.say(null, 'For the first time you can hear the room she’s in. A kettle coming to the boil. Water running down a flight of stairs.');
+  await d.say(VOICE, 'The river at Low Fell broke through into the tunnels. I’ve shut the flood doors. The school’s quite safe. So are the platforms.');
+  await d.say(VOICE, 'I’m on the wet side.');
+  w.flag('esther-called');
+  w.did('Esther Lane makes the announcements. She shut the flood doors from inside the signal box. The river is coming in.');
+}
+
+export const FIRST_STATION: Chapter = {
+  id: 'first-station', title: 'The Last One Waiting', place: FOURTH_ACT,
+  lead: w => w.has('bells-home') ? 'Answer the red call box.' : w.has('met-niles') ? 'Open the blue door for Birdie.' : 'Find the Bells at First Station.',
+  async play(d, w) {
+    await arrivals(d, w);
+    await concourse(d, w);
+    await request(d, w);
+  },
+};

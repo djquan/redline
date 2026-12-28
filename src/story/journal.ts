@@ -1,4 +1,4 @@
-import type { Mate } from './world';
+import { isMate, type Mate } from './companions';
 import type { Hotspot } from '../game/explore';
 import type { Creature } from '../rules/creature';
 import { same, type Pt } from '../rules/grid';
@@ -132,7 +132,9 @@ export function journaled(d: Director, log: Entry[], hand: Stagehand): Director 
     async walk(who, through) {
       if (!stage) return d.walk(who, through);
       const end = through.at(-1);
-      if (end) (stage.moved ??= new Map()).set(who, end);
+      if (!end) return;
+      if (isMate(who)) (stage.moved ??= new Map()).set(who, end);
+      else if (stage.crowd) stage.crowd = stage.crowd.map(p => p.id === who ? { ...p, at: end } : p);
     },
     async circleFire(first, second) {
       if (!stage) return d.circleFire(first, second);
