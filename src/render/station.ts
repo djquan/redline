@@ -141,8 +141,11 @@ export function faregate() {
   for (const x of [0.3, 0.84]) box(arm, 0.23, 0.29, 0.15, x, -0.145, 0, mat('#f6ebd4'));
 
   cyl(g, 0.14, 0.14, 0.22, 0, 0.68, 0.96, steel).rotation.x = Math.PI / 2;
-  box(g, 0.44, 0.1, 0.09, 0.18, 0.74, 1.07, trim);
-  cyl(g, 0.089, 0.089, 0.34, 0.37, 0.62, 1.22, brass).rotation.x = Math.PI / 2;
+  const crank = new THREE.Group();
+  crank.name = 'fare-crank'; crank.position.set(0, 0.79, 1.07); g.add(crank);
+  box(crank, 0.44, 0.1, 0.09, 0.18, -0.05, 0, trim);
+  const pin = cyl(crank, 0.089, 0.089, 0.34, 0.37, -0.17, 0.15, brass);
+  pin.name = 'crank-pin'; pin.rotation.x = Math.PI / 2;
   return batchSolids(g, [trim, panel, brass]);
 }
 

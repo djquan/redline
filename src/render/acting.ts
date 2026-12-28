@@ -25,6 +25,7 @@ import { lastEvening } from './last-evening';
 import { atTheFire, shieldWork, tieKnots } from './camp-acting';
 import { kettleShot } from './kettle-acting';
 import { lastCar } from './last-car';
+import { fareGate } from './fare-gate';
 import { bellAnswer, thornwoodShot } from './thornwood-acting';
 
 const { smoothstep } = THREE.MathUtils;
@@ -391,6 +392,7 @@ export function performanceFor(shot: ActingShot, at: THREE.Vector3, cast: Readon
       return whitlocks(shot, at, cast, set);
     case 'dance-hob': case 'dance-you': return lesson(at, cast, shot === 'dance-hob' ? 'extra-hob' : hero);
     case 'return-shoe': case 'lost-shoe': return lastCar(at, cast, shot === 'return-shoe');
+    case 'hand-crank': case 'gate-up': return fareGate(at, cast, set, shot === 'gate-up');
     case 'broken-wave': case 'listening': return brokenWave(at, cast, shot === 'listening');
     case 'finished-wave': case 'reply-jo': return onTheTrain(at, cast, hero, shot === 'reply-jo');
     case 'listen-again': case 'gray-coat': return player && rememberYou(shot === 'listen-again', at, cast, player.actor);

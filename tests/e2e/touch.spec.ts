@@ -7569,6 +7569,24 @@ test('the passenger Denise points out repeats a broken wave and the glass is in 
   const before = await page.evaluate(() => window.redline.stage.units.get('foe-0')!.actor.root.position.toArray());
   await radio.tap();
   await expect(page.locator('.dialogue p').first()).toContainText('Denise Okafor');
+  const crank = () => page.evaluate(() => {
+    const { stage } = window.redline;
+    const operator = stage.units.get('foe-1')!.actor.root;
+    const pin = stage.world.getObjectByName('crank-pin');
+    if (!pin) return null;
+    const seen = ['station-radio', 'head'].map(n => operator.getObjectByName(n)!).concat(pin).every(o => {
+      const p = stage.project(o.getWorldPosition(operator.position.clone()));
+      return document.elementFromPoint(p.x, p.y) === stage.renderer.domElement;
+    });
+    return { seen, angle: pin.parent!.rotation.z, distance: operator.getObjectByName('handr')!.getWorldPosition(operator.position.clone()).distanceTo(pin.getWorldPosition(operator.position.clone())) };
+  });
+  const angles: number[] = [];
+  await expect.poll(async () => {
+    const state = await crank();
+    if (!state?.seen || state.distance > 0.24) return false;
+    angles.push(state.angle);
+    return Math.max(...angles) - Math.min(...angles) > 0.4;
+  }).toBe(true);
   await next.tap();
   const rider = () => page.evaluate(() => {
     const { stage } = window.redline;
@@ -13759,6 +13777,31 @@ for (const use of [true, false]) test(`Mouse’s two minutes at Farragut · ${us
   await next.tap();
   await expect(talk.locator('h2')).toContainText('Robin · on the radio');
   expect(await readableInsert(page, 'delay-slip')).toBe(false);
+  await next.tap();
+  await expect(talk).toContainText('You haven’t missed me');
+  await next.tap();
+  await expect(talk).toContainText('click of the crank');
+  const operating = () => page.evaluate(() => {
+    const stage = window.redline.stage, crank = stage.world.getObjectByName('fare-crank'), pin = crank?.getObjectByName('crank-pin');
+    const actor = stage.units.get('foe-1')?.actor;
+    if (!actor || !pin || !crank) return false;
+    const grip = actor.root.getObjectByName('handr')!, point = pin.getWorldPosition(pin.position.clone());
+    const { x, y } = stage.project(point.clone());
+    return actor.root.visible && grip.getWorldPosition(point.clone()).distanceTo(point) < 0.21 &&
+      document.elementFromPoint(x, y) === stage.renderer.domElement && crank.rotation.z > 0.7;
+  });
+  await expect.poll(operating).toBe(true);
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect.poll(operating).toBe(true);
+  await next.tap();
+  await expect(talk).toContainText('Gate’s up');
+  await expect.poll(() => page.evaluate(() => {
+    const { world, units } = window.redline.stage;
+    return world.getObjectByName('fare-crank')?.rotation.z === 0 &&
+      Math.abs(world.getObjectByName('gate-arm')!.rotation.z - Math.PI / 2) < 0.01 &&
+      [...units.values()].filter(u => u.actor.root.visible).length === 1;
+  })).toBe(true);
   await reach(page, '.dialogue:has-text("Gate’s up") .next');
   await expect(talk).toContainText('runs down the platform');
   expect(await page.evaluate(() => {

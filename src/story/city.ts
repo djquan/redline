@@ -45,7 +45,7 @@ async function delayAtGate(d: Director, w: World) {
   await d.say({ name: `${operator} · on the radio` }, 'For you, Denise? Put me on the speakers.', 'Passengers at Farragut North, this is your driver. I’m running two minutes late. You haven’t missed me. Take your time.');
   w.flag('delay-used'); w.flag('denise-trusts');
   w.did(`${operator} held the train for two minutes. Mouse’s slip got the gate open without a fight.`);
-  await d.look(crank, 0.64);
+  await d.look(crank, 0.64, { acting: 'hand-crank' });
   await d.say(null, 'The running stops. You can hear the click of the crank, one tooth at a time.');
   await d.meet([]);
   return true;
@@ -79,7 +79,7 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
       await d.showObject('lost-collar', false);
       await d.showObject('paper-boat', false);
       await d.look(crank, 0.58);
-      await d.say(DENISE, 'Farragut North, Denise Okafor speaking. Station’s closed. Station is extremely closed. If you’re with a convention, the convention is over.');
+      await d.say({ ...DENISE, acting: 'hand-crank' }, 'Farragut North, Denise Okafor speaking. Station’s closed. Station is extremely closed. If you’re with a convention, the convention is over.');
       await d.look({ x: 15, y: 4 }, 0.6, { acting: 'broken-wave' });
       await d.say(null, 'By the train, a passenger in red headphones starts to wave. The hand drops halfway up. Starts again.');
       await d.look(crank, 0.58);
@@ -106,7 +106,7 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
       await d.crowd([station]);
       await d.look(crank);
       await d.openExit();
-      await d.say(DENISE, w.has('delay-used') ? 'Gate’s up. Nineteen years on this job. First time I’ve thanked a driver for being late.' : 'Gate’s up! Go, go, go. Nineteen years I’ve been telling people not to hold the doors.');
+      await d.say({ ...DENISE, acting: 'gate-up' }, w.has('delay-used') ? 'Gate’s up. Nineteen years on this job. First time I’ve thanked a driver for being late.' : 'Gate’s up! Go, go, go. Nineteen years I’ve been telling people not to hold the doors.');
       await d.crowd([station, driver]);
       await d.showObject('trapped-riders', true);
       await d.look({ x: 8.55, y: 2.92 }, 0.5);
