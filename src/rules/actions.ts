@@ -237,7 +237,15 @@ export function actionsFor(e: Encounter, c: Creature): Action[] {
     },
   });
   if (prone) {
-    add({ id: 'stand', name: 'Stand', cost: 1, group: 'move', desc: 'Get up. This provokes reactions.', provokes: true, blocked: immobile, aim: { kind: 'none' }, run: function* () { yield* e.provoke(c, 'stands up'); if (alive(c)) { e.drop(c, 'prone'); yield { event: { t: 'revived', id: c.id } }; } } });
+    const hop = has(c, 'skipper') && t.actions > 0 && !t.free.has('skipper');
+    add({ id: 'stand', name: 'Stand', cost: hop ? 0 : 1, group: 'move', provokes: !hop, blocked: immobile, aim: { kind: 'none' },
+      desc: hop ? 'Hopscotch Pin · Stand for free without provoking reactions.' : 'Get up. This provokes reactions.',
+      run: function* () {
+        if (hop) t.free.add('skipper');
+        else yield* e.provoke(c, 'stands up');
+        if (alive(c)) { e.drop(c, 'prone'); yield { event: { t: 'revived', id: c.id } }; }
+      },
+    });
   }
   if (stuck) add({ id: 'escape', name: 'Escape', cost: 1, group: 'move', desc: 'Break free with Athletics or Acrobatics. Counts as an attack.', aim: { kind: 'none' }, run: () => escape(e, c) });
   add({ id: 'tumble', name: 'Tumble Through', cost: 1, group: 'move', desc: 'Acrobatics against Reflex to slip through a foe’s space and out the far side.', blocked: immobile || (prone && 'Stand up first'), aim: { kind: 'creature', count: 1, why: (x) => (x.side === c.side || !alive(x) ? 'Not a foe' : tumblePath(e, c, x) ? null : 'No room behind it') }, route: (x) => tumblePath(e, c, x), effect: (x) => `${Math.round((([crit, hit]) => crit + hit)(odds(c.skills.acrobatics + e.mods(c, 'skill', { skill: 'acrobatics' }).total, 10 + x.saves.ref + e.mods(x, 'ref').total, fortune(c))) * 100)}% to get past${has(c, 'tumble-behind') ? ', and then it’s off-guard to your next attack' : ''}`, run: (x) => tumble(e, c, one(x)) });

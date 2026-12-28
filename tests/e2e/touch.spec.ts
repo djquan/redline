@@ -15395,3 +15395,41 @@ test('the journal tracks favors while the pack keeps the story after you move on
   await expect.poll(async () => (await saved(page)).tale.flags).toContain('find-nico');
   expect((await saved(page)).tale.flags).not.toContain('delivered-maren');
 });
+
+test('play the chalk railway, miss, recover and finish both schoolyard favors on a foldable', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 662 });
+  await openStory(page, 'recess', tale(['fizzwick', 'grukka'], w => {
+    w.end('forward');
+    w.tale.level = 8;
+    w.flag('carry-fizzwick');
+    w.flag('carry-grukka');
+  }), 39, { reduceMotion: true });
+  await reach(page, '.marker:has-text("Follow the white prints")');
+  await expect(page.locator('.dialogue')).toContainText('Bare footprints');
+  await reach(page, '.marker:has-text("Learn the rhyme")');
+  await expect(page.locator('.dialogue')).toContainText('bread and butter');
+  await reach(page, '.marker:has-text("Play for a pin")');
+  await reach(page, '.marker:has-text("Star")');
+  await expect(page.locator('.dialogue')).toContainText('sock');
+  await reach(page, '.marker:has-text("Boot")');
+  await expect(page.locator('.dialogue')).toContainText('scales');
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.dialogue')).toContainText('scales');
+  const lit = (id: string) => page.evaluate(s => window.redline.stage.world.getObjectByName('hop-' + s)?.visible, id);
+  expect(await lit('boot')).toBe(true);
+  expect(await lit('star')).toBe(false);
+  await reach(page, '.marker:has-text("Fish")');
+  await expect(page.locator('.dialogue')).toContainText('Teeth');
+  await page.setViewportSize({ width: 704, height: 850 });
+  await reach(page, '.marker:has-text("Key")');
+  await reach(page, '[data-choice=grukka]');
+  expect(await lit('key')).toBe(true);
+  await reach(page, '.marker:has-text("Look over the fence")');
+  await reach(page, '[data-choice=heel]');
+  await reach(page, '.dialogue:has-text("in a sack") .next');
+  await expect.poll(async () => (await saved(page)).tale.flags).toContain('beyond-fence');
+  const t = (await saved(page)).tale;
+  expect(t.finds.grukka).toEqual(['skipper']);
+  expect(t.flags).toEqual(expect.arrayContaining(['delivered-grukka', 'delivered-fizzwick', 'nico-heel', 'second-go']));
+});

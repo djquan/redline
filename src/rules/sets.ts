@@ -14,7 +14,7 @@ export const SETS: GearSet[] = [
     text: '+1 Armor Class.', grant(c) { c.ac++; },
   },
   {
-    name: 'Express Service', pieces: ['boots', 'dash', 'shoulder', 'coat', 'reins', 'back-stair-key', 'compass', 'green-laces'],
+    name: 'Express Service', pieces: ['boots', 'dash', 'shoulder', 'coat', 'reins', 'back-stair-key', 'compass', 'skipper', 'green-laces'],
     text: '+5 feet of Speed and +1 to Reflex saves.', grant(c) { c.speed += 5; c.saves.ref++; },
   },
   {

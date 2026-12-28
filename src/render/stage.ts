@@ -1,5 +1,6 @@
 import { littleField, lunchBag, seedPrint } from './barley';
 import { rollBook } from './night-class';
+import { winners } from './recess';
 import { laundry, nameTape, signedStone } from './wash';
 import { returnAddress } from './air-mail';
 import { openDrawing, foxDrawer } from './fox-drawer';
@@ -282,6 +283,7 @@ export class Stage {
       if (!scene.indoor || l.height < 2) { const halo = new THREE.Sprite(new THREE.SpriteMaterial({ color: l.color, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false, map: haloTexture() })); halo.scale.setScalar(3.4 * l.power); halo.position.copy(light.position); this.set.add(halo); }
     }
     this.set.add(buildGround(scene));
+    if (scene.id === 'recess') this.set.add(winners());
     if (scene.id === 'roofs') this.set.add(highRoad());
     if (scene.id === 'kitchen') this.set.add(bellRooms());
     if (scene.id === 'plover') this.set.add(roadCut(scene.map));

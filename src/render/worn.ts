@@ -177,7 +177,20 @@ function matchSafe() {
   return finish();
 }
 
+function hopscotchPin() {
+  const { panel, round, finish } = swatch('hopscotch-pin');
+  panel('#218e89', 0.26, 0.19, 0.05, 0, 0, 0);
+  panel(brass, 0.28, 0.034, 0.065, 0, 0.1, 0);
+  for (const x of [-0.061, 0.061]) {
+    panel('#fff4bd', 0.093, 0.076, 0.025, x, 0.032, 0.029);
+    round(navy, 0.042, 0.042, 0.064, x, -0.092, 0).rotation.x = Math.PI / 2;
+    round(brass, 0.021, 0.021, 0.028, x, -0.04, 0.034).rotation.x = Math.PI / 2;
+  }
+  return finish();
+}
+
 const fasteners = [
+  ['skipper', hopscotchPin],
   ['last-match', matchSafe],
   ['badge', badge], ['token', token], ['transfer', slip], ['sneer', glare], ['scratcher', scratcher], ['whistle', whistle],
   ['half-ticket', halfTicket], ['compass', () => dial(false)], ['minute', () => dial(true)],

@@ -1,3 +1,4 @@
+import { playground } from './recess';
 import * as THREE from 'three';
 import { forestFloor } from './woodland';
 import { SeededRng } from '../rules/core';
@@ -577,6 +578,7 @@ function loadingBay(g: Ctx, width: number) {
 function markings(s: Scene, g: Ctx, w: number) {
   if (s.id === 'ruin' || s.id === 'creek' || s.id === 'orchard') forestFloor(s, g, PX);
   if (s.id === 'ruin') contactShadows(s, g);
+  if (s.id === 'recess') { playground(g, PX); contactShadows(s, g); }
   if (s.id === 'yard') { loadingBay(g, w); contactShadows(s, g); }
   if (s.id === 'siding') clearing(g);
   if (s.id === 'metro') platformFloor(g, w);
