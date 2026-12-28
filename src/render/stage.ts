@@ -1,3 +1,4 @@
+import { eveningService } from './market';
 import { littleField, lunchBag, seedPrint } from './barley';
 import { rollBook } from './night-class';
 import { millRace } from './low-fell';
@@ -1027,6 +1028,7 @@ export class Stage {
       this.set.traverse(o => { if (o.name === 'home-board') o.visible = visible; });
       return;
     }
+    if (visible && name.startsWith('service-') && !this.set.getObjectByName(name)) this.set.add(eveningService(name));
     if (name === 'first-controls' && visible && !this.set.getObjectByName(name)) this.set.add(spillways());
     if (name === 'lock-closed') { void this.sealGate(visible, false); return; }
     if (visible && name.startsWith('lock-') && !this.set.getObjectByName(name)) this.set.add(lockPath(name));

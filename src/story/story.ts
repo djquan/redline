@@ -1,3 +1,4 @@
+import { EVENING_HOUR } from './evening-hour';
 import { RECEIVER } from './receiver';
 import { LONG_DISTANCE } from './long-distance';
 import { KEEP_TALKING } from './keep-talking';
@@ -38,7 +39,7 @@ export const ENDINGS = Object.keys(NAMES).length;
 
 export const ACT_TWO: Chapter[] = [OTHER_SIDE, ...OTHER_LINES];
 export const ACT_THREE: Chapter[] = [BLUE_DOOR, HEAVY_CUP, UNION_MARKET, ...CITY_JOBS, HEARING, RESCUE, LAYOVER, DEPOT];
-export const ACT_FOUR: Chapter[] = [SCHOOL, RECESS, COMPOSING, FILE_ROOM, VOLUNTEERS, DRIVING, LOW_FELL, COMMON, MILE_ZERO, ELEVEN_PAST, FIRST_STATION, ...DIVERSION, SIGNAL_BOX, KEEP_TALKING, LONG_DISTANCE, RECEIVER];
+export const ACT_FOUR: Chapter[] = [SCHOOL, RECESS, COMPOSING, FILE_ROOM, VOLUNTEERS, DRIVING, LOW_FELL, COMMON, MILE_ZERO, ELEVEN_PAST, FIRST_STATION, ...DIVERSION, SIGNAL_BOX, KEEP_TALKING, LONG_DISTANCE, RECEIVER, EVENING_HOUR];
 export const STORY: Chapter[] = [...ACT_ONE, ...ACT_TWO, ...ACT_THREE, ...ACT_FOUR];
 
 /** A completed pre-expansion save still has its final tale. Keep the old journal

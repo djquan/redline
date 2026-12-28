@@ -5,10 +5,10 @@ import { swatch } from './wardrobe';
 
 export function sneaker(name: string) {
   const { oval, round, panel, cord, finish } = swatch(name);
-  const red = '#da332d', white = '#fff7dc';
+  const cloth = name === 'green-boot' ? '#52bc69' : '#da332d', white = '#fff7dc';
   oval(white, 0.207, 0.081, 0.352, 0, -0.086, 0.105);
-  oval(red, 0.202, 0.148, 0.329, 0, -0.004, 0.098);
-  round(red, 0.196, 0.193, 0.178, 0, 0.073, -0.016);
+  oval(cloth, 0.202, 0.148, 0.329, 0, -0.004, 0.098);
+  round(cloth, 0.196, 0.193, 0.178, 0, 0.073, -0.016);
   round(white, 0.202, 0.2, 0.037, 0, 0.168, -0.016);
   round('#6d2a28', 0.155, 0.155, 0.01, 0, 0.19, -0.016);
   for (let i = 0; i < 3; i++) panel(white, 0.204, 0.03, 0.041, 0, 0.153 - i * 0.025, 0.183 + i * 0.054);

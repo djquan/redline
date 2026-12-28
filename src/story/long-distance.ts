@@ -11,7 +11,10 @@ import type { World } from './world';
 
 export function reflection(w: World): Required<Speaker> {
   const look = w.you.look;
-  return { name: 'Em', look: { ...look, features: [...new Set([...look.features, 'red-scarf' as const])] } };
+  const features = new Set(look.features);
+  features.add('red-scarf');
+  if (w.has('new-boots')) features.add('green-boots');
+  return { name: 'Em', look: { ...look, features: [...features] } };
 }
 
 export const spareLine = (w: World) => TRANSFERS.find(l => w.has('spillway-' + l.id) && !w.has('cross-' + l.id))?.id;

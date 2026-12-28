@@ -52,3 +52,54 @@ export function marketSign() {
     sign([{ text: 'U N I O N   M A R K E T', size: 49, color: '#fff1d1', weight: 900 }], 19, 2.71, '#aa2826'));
   return batchSolids(g, [roof, brick, trim]);
 }
+
+/** The same blue phone gains a privacy screen, a copying pen or a pair of horns. */
+export function eveningService(name: string) {
+  const g = new THREE.Group(), brass = mat('#cb8848'), pine = mat('#32464b'), blue = mat('#21788b');
+  const red = mat('#a3263d'), folds = mat('#7b2540'), cream = mat('#ffe4ac'), light = glow('#ffbe56', 0.65);
+  g.name = name;
+  g.position.set(5, 0, 11);
+  const radio = name === 'service-radio', post = name === 'service-post';
+  const title = radio ? 'RADIO PLOVER' : post ? 'LETTER TRAIN' : 'NIGHT WINDOW';
+  const forward = radio || post ? 0 : 0.88;
+  box(g, 2.48, 0.64, 0.57, 0, 2.62, 0.09 + forward, brass);
+  box(g, 2.36, 0.51, 0.11, 0, 2.68, 0.39 + forward, sign([{ text: title, size: 75 }], 2.36, 0.51, radio ? '#89213a' : '#12625d'));
+  for (const x of [-1.06, 1.06]) cyl(g, 0.065, 0.065, 0.05, x, 2.885, 0.46 + forward, light).rotation.x = Math.PI / 2;
+  if (radio) {
+    for (const side of [-1, 1]) {
+      const horn = new THREE.Group();
+      horn.position.set(side * 0.22, 3.53, 0);
+      horn.rotation.z = -side * 1.17;
+      horn.rotation.y = -side * 0.54;
+      cyl(horn, 0.16, 0.19, 0.47, 0, -0.3, 0, pine);
+      cyl(horn, 0.53, 0.14, 0.67, 0, 0.17, 0, red);
+      cyl(horn, 0.55, 0.55, 0.08, 0, 0.81, 0, brass);
+      cyl(horn, 0.48, 0.48, 0.03, 0, 0.88, 0, pine);
+      cyl(horn, 0.12, 0.14, 0.19, 0, 0.9, 0, cream);
+      g.add(horn);
+    }
+    cyl(g, 0.06, 0.06, 1.76, 0, 3.13, 0, brass);
+    cyl(g, 0.12, 0.11, 0.2, 0, 4.88, 0, light);
+  } else if (post) {
+    box(g, 2.35, 0.16, 1.26, 0, 1.05, 0.48, brass);
+    box(g, 1.79, 0.39, 0.78, 0, 1.21, 0.48, blue);
+    box(g, 1.24, 0.19, 0.03, 0, 1.34, 0.88, pine);
+    for (let j = 0; j < 6; j++) {
+      box(g, 1.11, 0.29, 0.02, 0, 1.14 - 0.225 * j, 1.07 + j * 0.11, cream).rotation.x = -0.45;
+      if (j < 5) box(g, 0.42 + (j % 3) * 0.18, 0.04, 0.04, -0.08, 1.29 - 0.225 * j, 1.1 + j * 0.11, pine).rotation.x = -0.45;
+    }
+    cyl(g, 0.061, 0.05, 1.24, 0.19, 1.31, 1.07, brass).rotation.z = -0.5;
+    box(g, 0.21, 0.54, 0.045, 0.54, 2.24, 1.07, red).rotation.z = -0.48;
+  } else {
+    box(g, 2.49, 0.13, 1.91, 0, 3.21, 0.22, blue);
+    for (const side of [-1, 1]) {
+      cyl(g, 0.048, 0.048, 3.21, side * 1.1, 0, 1.11, brass);
+      for (let j = 0; j < 7; j++) {
+        const x = side * (1.02 + 0.06 * (j % 2));
+        cyl(g, 0.18, 0.21, 2.61, x, 0.45, j * 0.25 - 0.63, j % 2 ? red : folds, 6);
+        cyl(g, 0.191, 0.19, 0.096, x, 0.58, j * 0.25 - 0.63, brass, 6);
+      }
+    }
+  }
+  return batchSolids(g, [pine, brass, red, cream, blue, folds]);
+}

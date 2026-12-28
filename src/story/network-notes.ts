@@ -1,3 +1,4 @@
+import { service, SERVICES } from './services';
 import type { End } from './letters';
 import { MATES, firstName, type Mate } from './companions';
 import { TRANSFERS, type Line } from './plover';
@@ -86,6 +87,9 @@ const crossing: Record<Line, string> = {
 export function cityPapers(t: Tale) {
   const has = (key: string) => t.flags.includes(key);
   const items = companionFavors(t).map(({ icon, name, who, text }) => ({ icon, name: name + ' · ' + who, text }));
+  const link = service(t.flags);
+  if (link) items.push({ icon: 'route', name: SERVICES[link].name, text: SERVICES[link].note });
+  if (has('deliver-bag') && !has('bag-home')) items.push({ icon: 'note', name: 'Sylvie’s school bag', text: 'Bring it to the birthday party. Luz needs a signature.' });
   if (has('lock-open')) {
     const name = has('em-called') ? 'Em · Farragut North' : 'Esther Lane · The signal box';
     const text = has('em-out') ? 'Em has a phone number, a red scarf and a way out of the glass. They’re looking for somewhere to live.'

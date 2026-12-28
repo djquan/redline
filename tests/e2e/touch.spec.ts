@@ -16168,3 +16168,56 @@ for (const twins of [true, false]) test('Please Hold · ' + (twins ? 'two voices
   expect(flags).toEqual(expect.arrayContaining(['quiet-line', 'say-sorry', twins ? 'proved-two' : 'em-dialled']));
   expect(flags).not.toContain('cut-tape');
 });
+
+for (const link of ['calls', 'post', 'radio'] as const) test('The Evening Hour · ' + link + ' across the glass', async ({ page }) => {
+  test.setTimeout(95_000);
+  await page.setViewportSize(link === 'calls' ? { width: 748, height: 390 } : { width: 400, height: 734 });
+  await openStory(page, 'evening-hour', tale(['pip', 'ilyrene', 'maren'], w => {
+    w.end('seated'); w.tale.level = 10; w.earn(10);
+    for (const f of ['em-out', 'saw-em', 'bag-waiting', 'city-divide', 'sack-letters', link === 'calls' ? 'answer-later' : 'answer-listen']) w.flag(f);
+    if (link === 'radio') w.bury('denise');
+  }), 75, { reduceMotion: true });
+  const shoes = link === 'calls' ? 'find-boot' : link === 'post' ? 'swap-boot' : 'new-boots';
+  await reach(page, '[data-choice=' + shoes + ']');
+  if (link === 'post') {
+    await reach(page, '.marker:has-text("Alba and Kavi")');
+    await expect(page.locator('.dialogue')).toContainText('Bees');
+    await reach(page, '.marker:has-text("Joe’s offer")');
+    await reach(page, '[data-choice=joe-wages]');
+    await reach(page, '.marker:has-text("Lost Property")');
+    await reach(page, '[data-choice=deliver-bag]');
+  }
+  await reach(page, '.marker:has-text("blue phone")');
+  if (link === 'calls') await reach(page, '[data-choice=esther-pass]');
+  await reach(page, '.dialogue:has-text("sound of somebody") .next');
+  await expect(page.locator('.dialogue')).toContainText(link === 'radio' ? 'Joan Bird' : 'Denise Okafor');
+  await reach(page, '[data-choice=' + link + ']');
+  const view = () => page.evaluate(() => {
+    const { stage } = window.redline;
+    return ['calls', 'post', 'radio'].filter(l => stage.world.getObjectByName('service-' + l)?.visible);
+  });
+  if (link === 'calls') await reach(page, '.dialogue:has-text("hang up round") .next');
+  expect(await page.evaluate(() => !!window.redline.stage.units.get('extra-em')?.actor.root.getObjectByName('green-boot'))).toBe(link === 'radio');
+  const hint = link === 'radio' ? 'Radio Plover' : link === 'calls' ? 'white apron' : 'draws a fish';
+  await expect(page.locator('.dialogue')).toContainText(hint);
+  await expect.poll(view).toEqual([link]);
+  if (link === 'calls') {
+    const caller = await page.evaluate(() => {
+      const p = window.redline.stage.units.get('extra-apples')!.actor.root.position;
+      return [p.x, p.z];
+    });
+    expect(caller).toEqual([5, 13]);
+  }
+  if (link === 'post') {
+    await page.setViewportSize({ width: 772, height: 390 });
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+    await expect(page.locator('.dialogue')).toContainText(hint, { timeout: 15_000 });
+    expect(await view()).toEqual([link]);
+  }
+  await reach(page, '.dialogue:has-text("tomorrow evening") .next');
+  await expect(page.locator('.dialogue')).toContainText('BRING EM');
+  const flags = (await saved(page)).tale.flags;
+  expect(flags).toEqual(expect.arrayContaining([shoes, 'wire-' + link, 'esther-answered']));
+  if (link === 'post') expect(flags).toEqual(expect.arrayContaining(['street-news', 'joe-offer', 'deliver-bag', 'luz-news']));
+});

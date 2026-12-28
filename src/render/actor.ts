@@ -169,9 +169,9 @@ export class Actor {
       else if (f === 'mittens') {
         for (const hand of Object.values(a.hands)) hand.add(yellowMitten());
       }
-      else if (f === 'red-sneakers') {
+      else if (f === 'red-sneakers' || f === 'green-boots') {
         for (const foot of ['footr', 'footl']) {
-          const shoe = sneaker('red-sneaker');
+          const shoe = sneaker(f === 'green-boots' ? 'green-boot' : 'red-sneaker');
           shoe.rotation.x = -2.374;
           bones.get(foot)?.add(shoe);
         }
