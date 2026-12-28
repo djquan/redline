@@ -505,6 +505,13 @@ export class Battle {
           hud.refresh();
           await stage.wait(0.42);
         }
+        if (e.paidWasher && e.get(ev.id).look.body === 'washer') {
+          stage.effects.ring(stage.middle(ev.id), '#ffd55a', 1, 0.4);
+          stage.float(ev.id, 'Paid in full', 'good');
+          sound.play('arrive');
+          hud.refresh();
+          await stage.wait(0.28);
+        }
         if (e.shoal) {
           stage.effects.ring(stage.middle(ev.id), '#64e6ce', 1.15, 0.6);
           stage.float(ev.id, 'Swims free', 'good');
@@ -883,7 +890,7 @@ export class Battle {
             groups.reach = legal.filter(x => x.side !== c.side).flatMap(x => e.cells(x));
           } else {
             const helps = (a.group === 'item' && legal.every(x => x.side === c.side)) || (a.spell && SPELLS[a.spell]!.beneficial) || a.id === 'battle-medicine' || a.id === 'send-medicine' || a.id === 'share-supper' || a.id === 'watch' || a.id === 'guard-ally' || a.id === 'relay' || a.id === 'emergency-parcel' || (a.destination && !a.attack);
-            groups[helps || a.id === 'free-ray' ? 'aid' : 'reach'] = legal.flatMap(x => e.cells(x));
+            groups[helps || a.id === 'free-ray' || a.id === 'return-quarter' ? 'aid' : 'reach'] = legal.flatMap(x => e.cells(x));
           }
           if (over && a.destination && legal.includes(over)) {
             const to = a.destination(over);
@@ -1173,6 +1180,10 @@ export class Battle {
       hud.measure(); stage.keepInView(c.id);
       /** A second swing at the same foe is the usual next move, so it starts lined up. A third rarely lands, so it doesn't. */
       const again = c.turn.attacks === 1 && !lesson && e.creatures.find((x) => x.id === this.aimedAt);
+      // A hit can open the coin slot. Leave Skills visible instead of covering
+      // the newly available alternative with an automatic second strike.
+      const slot = e.sockQuarter && actions.find(a => a.id === 'return-quarter' && !a.blocked)?.aim;
+      if (hud.touch && again && alive(again) && slot && slot.kind === 'creature' && !slot.why(again)) return;
       if (hud.touch && again && alive(again) && strikeAt(again)) stage.onClick({ cell: null, unit: again.id, named: true, touch: true, ...stage.screenOf(again.pos) }, 0);
     });
   }

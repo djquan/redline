@@ -19067,3 +19067,38 @@ test('Find winch prices the approach, leaves a spare action and explains when th
   await expect(tip.locator('.go')).toHaveCount(0);
   expect(await page.evaluate(() => window.redline.battle!.e.active!.turn.actions)).toBe(2);
 });
+
+test('dent a washer, give it the only sock quarter and keep it off the board after a fold', async ({ page }) => {
+  const plan: FightPlan = {
+    scene: 'laundry', time: 'day', seed: 1, challenge: 'easy',
+    goal: { kind: 'slay', quarter: true },
+    party: [{ build: { ...PREMADES[0]!, level: 6 }, at: { x: 6, y: 6 } }],
+    foes: [{ id: 'spin-cycle', name: 'Big Red', at: { x: 7, y: 6 }, hp: 74 },
+      { id: 'spin-cycle', name: 'Delicates', at: { x: 14, y: 7 } }],
+  };
+  const resume = await trainingFight(page, plan);
+  await expect(page.locator('.goal')).toContainText('Stop the washers');
+  const red = page.locator('.line button', { hasText: 'Big Red' });
+  await page.locator('[data-action="strike:main:longsword"]').tap();
+  await red.tap();
+  await page.locator('.tip .go').tap();
+  const tab = page.getByRole('tab', { name: 'Skills' });
+  await tab.tap();
+  const coin = page.locator('[data-action=return-quarter]');
+  await expect(coin).toHaveClass(/suggested/);
+  await coin.tap();
+  await red.tap();
+  await expect(page.locator('.tip')).toContainText('No damage');
+  expect(await lost(page, '.tip')).toEqual([]);
+  await page.locator('.tip .go').tap();
+  await expect(red).toHaveCount(0);
+  await page.setViewportSize({ width: 724, height: 389 });
+  await resume();
+  await tab.tap();
+  await expect(coin).toHaveCount(0);
+  await expect(red).toHaveCount(0);
+  expect(await page.evaluate(() => {
+    const { battle, stage } = window.redline;
+    return [battle!.e.paidWasher, stage.units.has('foe-0'), battle!.e.get('foe-0').hp > 0];
+  })).toEqual(['Big Red', false, true]);
+});

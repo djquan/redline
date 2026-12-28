@@ -361,6 +361,25 @@ export function actionsFor(e: Encounter, c: Creature): Action[] {
   if (sendBack) add(sendBack);
   if (isHero(c) && e.trolley) add(e.trolley.action(e, c));
   if (isHero(c) && e.relay) add(e.relay.action(e, c));
+  if (isHero(c) && e.sockQuarter) {
+    const withinReach = foeInReach(5);
+    add({
+      id: 'return-quarter', name: 'Return quarter', group: 'skill', cost: 1,
+      aim: { kind: 'creature', count: 1, why: x => withinReach(x) ??
+        (x.look.body !== 'washer' ? 'Needs a washer' : x.hp < x.maxHp || condition(x, 'prone') ? null : 'First damage or trip it') },
+      desc: 'Stop one washer beside you without breaking it. Damage or trip it first to open the coin slot. The party shares one quarter.',
+      effect: () => 'Stops immediately. No damage or drop. Uses the only quarter.',
+      run: function* (target) {
+        const machine = one(target);
+        e.paidWasher = machine.name;
+        yield { event: { t: 'pose', id: c.id, pose: 'interact' } };
+        machine.dead = true;
+        e.checkOver();
+        yield e.log(c.name + ' feeds the quarter into ' + machine.name + '. It rolls back to the wall.', 'good');
+        yield { event: { t: 'fled', id: machine.id } };
+      },
+    });
+  }
   if (isHero(c) && e.shoal && e.signaled) {
     add({
       id: 'free-ray', name: 'Free ray', group: 'skill', cost: 1, blocked: null,

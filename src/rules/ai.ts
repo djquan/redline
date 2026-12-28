@@ -86,6 +86,13 @@ function choose(e: Encounter, c: Creature): Command {
   if (find('chain-letter')) return { action: 'chain-letter' };
   if (find('return-call')) return { action: 'return-call' };
   if (find('clock-out')) return { action: 'clock-out' };
+  if (e.sockQuarter) {
+    const slot = find('return-quarter')?.aim;
+    if (slot?.kind === 'creature') {
+      const washer = foes.filter(x => !slot.why(x)).sort((a, b) => b.hp - a.hp)[0];
+      if (washer) return { action: 'return-quarter', target: { creatures: [washer.id] } };
+    }
+  }
   const ticket = find('throw-ticket')?.aim;
   if (ticket?.kind === 'creature') {
     const dog = foes.find(x => !ticket.why(x));

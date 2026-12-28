@@ -14,6 +14,11 @@ const inReach = (e: Encounter, c: Creature) => { const strikes = armed(e, c); re
 
 /** Most urgent first. Only one is shown at a time. */
 export const LESSONS: Record<string, Lesson> = {
+  quarter: {
+    title: 'One sock quarter',
+    text: () => 'Damage a washer or trip it to open its coin slot. Stand beside it and use Return quarter under Skills to stop it intact. The party has one quarter.',
+    when: e => e.sockQuarter,
+  },
   'time-cards': {
     title: 'A time card came loose',
     text: (_, __, e) => `Open Gear. Clock ${e.timeCards.waiting} out to hurt the stove and slow it down. Or borrow an hour for one extra action. The party shares this card.`,

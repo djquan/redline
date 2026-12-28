@@ -50,18 +50,28 @@ async function laundry(d: Director, w: World) {
   ]);
   if (fix.id === 'scrap' || fix.passed === false) {
     if (fix.passed === false) await d.say(null, 'You get the fuse. A second later it springs out of your hand and shoots back into the box.');
-    await d.say(ALBA, 'Here they come. Mind your knees. They’ll knock you flat. Anything electrical ought to short them out.');
+    await d.say(ALBA, 'Mind your knees. They’ll knock you flat. Anything electrical ought to short them out.');
+    await d.say(null, w.has('suds-coin') ? 'One of the sock quarters is still warm. The others have turned back into buttons.'
+      : 'The coin return rattles. A single quarter rolls across the floor to you. In place of a head it has a little red sock.');
+    await d.say(ALBA, 'Hit one or tip it over and the slot pops open. Get beside it and give it the quarter. That’ll stop one, anyway.');
     await d.crowd([]);
     const washers: Cast[] = [
-      { id: 'spin-cycle', name: 'Big Red', hp: 36, look: { ...ALBA.look, body: 'washer', tint: '#cf493a', scale: 1.14, features: [] } },
-      { id: 'spin-cycle', name: 'Permanent Press' },
-      { id: 'spin-cycle', name: 'Delicates', hp: 18, round: 2 },
+      { id: 'spin-cycle', name: 'Big Red', at: { x: 13, y: 7 }, hp: 36, look: { ...ALBA.look, body: 'washer', tint: '#cf493a', scale: 1.14, features: [] } },
+      { id: 'spin-cycle', name: 'Permanent Press', at: { x: 16, y: 4 } },
+      { id: 'spin-cycle', name: 'Delicates', at: { x: 17, y: 2 }, hp: 18, round: 2 },
     ];
     await d.meet(washers);
-    w.afterFight(await d.fight(washers, { kind: 'slay' }));
+    const result = await d.fight(washers, { kind: 'slay', quarter: true });
+    w.afterFight(result);
     await d.crowd([boss]);
-    w.flag('suds-scrapped');
-    await d.say(null, 'One last sock arcs out of the wreckage. The key ring is inside it.');
+    if (result.defeated !== 0) w.flag('suds-scrapped');
+    if (result.paidWasher) {
+      w.flag('suds-spared');
+      if (result.paidWasher === 'Big Red') w.flag('red-returned');
+      await d.say(ALBA, result.paidWasher + ' is back against the wall. Still plugged in. I’d love to know where it went to get the extension cord.');
+    }
+    await d.say(null, w.has('red-returned') ? 'Big Red gives a little cough. A long blue sock lands in Alba’s lap. The key ring is inside it.'
+      : 'One last sock arcs out of the wreckage. The key ring is inside it.');
   } else if (fix.id === 'cut') {
     w.flag('dry-flats');
     await d.say(null, 'The drums slow to a stop. Alba wrings out a pair of trousers and tips thirty front-door keys onto the table.');

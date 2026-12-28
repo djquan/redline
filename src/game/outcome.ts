@@ -1,7 +1,8 @@
 import { alive, isHero } from '../rules/creature';
 import type { Encounter } from '../rules/encounter';
 
-export function won({ goal, tickets, trolley, belt, relay, creatures, retired, signaled, reunited, pulls }: Encounter) {
+export function won({ goal, paidWasher, tickets, trolley, belt, relay, creatures, retired, signaled, reunited, pulls }: Encounter) {
+  if (paidWasher) return paidWasher + ' gives a satisfied click. The water settles.';
   if (tickets) return (signaled ? 'Two green lights. The tram rolls to a stop.' : 'The depot is clear. You stop the tram.') +
     (tickets.punches ? ' A hound waits by the steps.' : '');
   if (trolley) return trolley.arrived ? 'Three catches. Kavi throws the brake on the far roof.' : 'The track is clear. You push the trolley to the far roof.';
@@ -25,6 +26,7 @@ export function won({ goal, tickets, trolley, belt, relay, creatures, retired, s
 
 /** The objective can fail even when the last visible foe is down. */
 function defeat({ creatures, goal, signals, pulls, round }: Encounter) {
+  if (goal.kind === 'slay' && goal.quarter) return 'Try electricity. When a washer is hurt or prone, use Return quarter beside it under Skills to stop it. You have one quarter.';
   if (goal.kind === 'trolley') return 'Use Find to reach the trolley. Push from beside it for two actions. Kavi can reset the brake once a round.';
   if (goal.kind === 'relay') return 'The line went dead. Use Take cable near the gold plug or its carrier, then Plug in beside the blue socket. Both actions are under Gear.';
   if (goal.kind === 'winch') return `${pulls ? 'One pull short.' : 'The gate stayed shut.'} Keep a conscious hero on a blue square at the end of any two rounds. You can take turns.`;

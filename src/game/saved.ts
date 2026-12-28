@@ -59,6 +59,7 @@ export function validEntry(e: Entry) {
       && (e.caught === undefined || (!e.yielded && e.caught === true))
       && (e.aid === undefined || (!e.yielded && validAid(e.aid)))
       && (e.lifted === undefined || (!e.yielded && e.defeated !== undefined && count(e.lifted) && e.lifted > 0 && e.lifted <= 16))
+      && (e.paidWasher === undefined || (!e.yielded && validName(e.paidWasher)))
       && (e.fetcher === undefined || (!e.yielded && validName(e.fetcher)))
       && (e.trainedCrew === undefined || (!e.yielded && e.trainedCrew === true))
       && (e.records === undefined || (!e.yielded && validSleeves(e.records)))
@@ -123,7 +124,8 @@ function validGoal({ goal, scene, party, foes }: SavedFight['plan'], inside: (p:
   const pair = (sites: readonly Pt[]) => Array.isArray(sites) && sites.length === 2 && sites.every(inside) && unique(sites.map(key));
   const knownFoe = (id: string) => foes.some((_, i) => id === 'foe-' + i);
   switch (goal.kind) {
-    case 'slay': return true;
+    case 'slay': return goal.quarter === undefined || (goal.quarter === true && scene === 'laundry' &&
+      foes.every(p => p.id === 'spin-cycle' && !p.build && !p.guest));
     case 'leader': return knownFoe(goal.id);
     case 'hold': return count(goal.rounds) && goal.rounds > 0 && (goal.guard === undefined || knownFoe(goal.guard));
     case 'winch': return goal.sites === undefined || (Array.isArray(goal.sites) && goal.sites.length > 0 && goal.sites.every(inside));

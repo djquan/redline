@@ -103,6 +103,7 @@ export interface Fought {
   records?: Sleeve[];
   trainedCrew?: true;
   fetcher?: string;
+  paidWasher?: string;
   lifted?: number;
 }
 

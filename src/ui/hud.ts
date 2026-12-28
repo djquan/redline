@@ -78,6 +78,7 @@ const goalText = (e: Encounter): string | null => {
   if (e.retiringDriver) return 'Stop the Motorman or give him the card';
   if (goal.kind === 'leader') return `Defeat ${e.get(goal.id).name.replace(/^The /, 'the ')}`;
   if (goal.kind === 'hold') { const left = goal.rounds - Math.max(1, e.round) + 1, who = goal.guard ? `Protect ${guardName(e.get(goal.guard).name)} ·` : 'Hold out'; return `${who} ${left > 1 ? `${left} rounds` : 'one more round'}`; }
+  if (goal.kind === 'slay' && goal.quarter) return 'Stop the washers';
   return goal.kind === 'slay' ? 'Defeat enemies' : null;
 };
 
@@ -536,8 +537,10 @@ export class Hud {
     const push = list.find(a => a.id === 'push-trolley' && !a.blocked);
     const phone = list.find(a => a.id === 'return-call' && !a.blocked);
     const signature = !c.turn.actions ? list.find(a => a.id === 'signature' && !a.blocked && !controls.idle(a)) : undefined;
+    const quarter = list.find(a => a.id === 'return-quarter' && !a.blocked && !controls.idle(a));
     const warning = this.e?.tickets ? this.e.tickets.ready(this.e) ? 'Skills → Throw ticket. A hound can light a lamp for you.' : 'Fresh ticket next round. One lamp left.'
       : this.e?.trolley ? !this.e.trolley.ready(this.e) ? 'Kavi resets the brake next round.' : push ? 'Gear → Push trolley. Three pushes win.' : 'Get beside the trolley. Save two actions to push.'
+      : quarter ? 'Skills → Return quarter. Stop one washer intact.'
       : timeCard ? `Gear → ${timeCard.name} ${timeCard.cost ? "or borrow an hour." : "for one more action."}`
       : this.e?.belt && this.e.signaled ? (this.e.belt.records.length ? 'End the round beside a blue record to save it.' : 'Stay alive until the belt stops.')
       : this.e?.shoal && this.e.signaled ? 'Fin guides one ray each round. Free another beside you under Skills.'
@@ -545,7 +548,7 @@ export class Hud {
       : this.e?.playback.danger(c) ? 'Move off red. Playback strikes at round end.' : null;
     const cable = list.find(a => (a.id === 'take-cable' || a.id === 'plug-in') && !a.blocked);
     const signal = list.find(a => a.id === 'light-signal' && !a.blocked);
-    const release = list.find(a => (a.id === 'free-ray' || a.id === 'throw-ticket') && !a.blocked && !controls.idle(a));
+    const release = quarter ?? list.find(a => (a.id === 'free-ray' || a.id === 'throw-ticket') && !a.blocked && !controls.idle(a));
     const greeting = list.find(a => a.id === 'speak-name' && !a.blocked && !controls.idle(a));
     const card = list.find(a => a.id === 'give-card' && !a.blocked && !controls.idle(a));
     const remedy = list.find(a => {
