@@ -175,7 +175,7 @@ export function journaled(d: Director, log: Entry[], hand: Stagehand): Director 
       await write({ k: 'fight', encounter, ...r });
       return r;
     },
-    async gather() { if (!stage) await d.gather(); },
+    async gather() { if (stage) stage.arrival = 'party'; else await d.gather(); },
     async grow() { const e = past('grow'); if (e) return e.picks; await live(); const picks = await d.grow(); await write({ k: 'grow', picks }); return picks; },
     async muster() { const e = past('muster'); if (e) return e; await live(); const choice = await d.muster(); await write({ k: 'muster', ...choice }); return choice; },
   };

@@ -2,7 +2,7 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { Browser, Page } from '@playwright/test';
 import { relay } from '../../server/relay';
-import { expect, open, openStory, playFight, prepareStory, tale, test, worn } from './play';
+import { expect, open, openStory, playFight, prepareStory, saved, tale, test, worn } from './play';
 
 // On hosted runners up to three WebGL scenes share a software renderer.
 const tableTimeout = process.env.GITHUB_ACTIONS ? 600_000 : 300_000;
@@ -1086,5 +1086,28 @@ test('the guest can read the pay slip, vote for Room 7 and see Isaac take off hi
     await p.locator('.open-pack').click();
     await expect(p.locator('.story-items')).toContainText('the register in Room 7');
   }
+  expect(errors).toEqual([]);
+});
+
+
+test('a shared table keeps its seats into Act II and posts both letters at intermission', async ({ page: host, browser }) => {
+  test.setTimeout(tableTimeout);
+  const { friend, errors } = await sitDown(host, browser, 'doors', [], w => { w.tale.level = 4; });
+  await Promise.all([pages(host, asked(host)), pages(friend, asked(friend))]);
+  await host.locator('[data-choice=break]').click();
+  await Promise.all([
+    pages(host, () => host.locator('[data-answer=continue]').isVisible()),
+    pages(friend, async () => (await saved(friend)).endings.includes('dark')),
+  ]);
+  expect((await saved(friend)).chapter).toBeNull();
+  expect((await saved(host)).endings).toEqual(['dark']);
+  await host.locator('[data-answer=continue]').click();
+  await Promise.all([host, friend].map(async page => {
+    await expect(page.locator('.dialogue')).toContainText('floorboards', slow);
+    await pages(page, asked(page));
+    await expect(page.locator('.dialogue')).toContainText('Tuesday');
+  }));
+  await host.locator('[data-choice=platform]').click();
+  await expect(friend.locator('.dialogue')).toContainText('supervisor', slow);
   expect(errors).toEqual([]);
 });

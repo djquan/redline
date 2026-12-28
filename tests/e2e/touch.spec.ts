@@ -2976,6 +2976,27 @@ test.describe('Dead Letters', () => {
     await expect(page.locator('.story-items')).toContainText('Delay slip from Mouse');
   });
 
+  test('the last train posts the letter before the same party crosses into Act II', async ({ page }) => {
+    await openStory(page, 'doors', tale([], w => { w.tale.level = 4; }));
+    await advance(page, 'Tear out the lever');
+    await advance(page, 'Continue to Act II');
+    await expect(page.locator('.dialogue')).toContainText('Three weeks later');
+    await expect(page.locator('.dialogue')).toContainText('floorboards');
+    const after = await saved(page);
+    expect(after.chapter).toBe('other-side');
+    expect(after.tale.ending).toBe('dark');
+    expect(after.endings).toEqual(['dark']);
+    expect(after.chapters.at(-1)?.id).toBe('doors');
+    await reach(page, '[data-choice=platform]');
+    await reach(page, '[data-choice=pear]');
+    await expect(page.locator('.dialogue')).toContainText('stem');
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+    await expect(page.locator('.dialogue')).toContainText('stem');
+    await expect.poll(() => page.evaluate(() => window.redline.stage.units.has('extra-ada'))).toBe(true);
+    expect((await saved(page)).endings).toEqual(['dark']);
+  });
+
   test('the final choice posts a letter, other envelopes are sealed and a reload keeps the name', async ({ page }) => {
     await openStory(page, 'doors', tale([]));
     await advance(page, 'Tear out the lever');
@@ -15014,4 +15035,33 @@ test('Vane comes into focus for her account of the six Wardens on M Street', asy
   await page.locator('.dialogue .next').tap();
   await expect(page.locator('.dialogue')).toContainText('Coyle asked');
   await close();
+});
+
+test('a completed old save can follow the call with a replacement for Denise', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 660 });
+  const original = tale(['grukka'], w => {
+    w.bury('denise');
+    w.tale.level = 4;
+    w.end('forward');
+    w.tale.silver = 57;
+  });
+  await open(page);
+  await page.evaluate(t => {
+    const k = 'redline.save.v1';
+    localStorage.setItem(k, JSON.stringify({ ...JSON.parse(localStorage.getItem(k)!), chapter: null, tale: t, endings: ['forward'], post: { forward: t.you.name }, trail: { tale: t, entries: [], luck: [] } }));
+  }, original);
+  await page.reload();
+  await page.getByRole('button', { name: /Continue.*Act II/ }).tap();
+  const talk = page.locator('.dialogue');
+  await expect(talk).toContainText('introducing yourself');
+  await talk.locator('.next').tap();
+  await expect(talk).toContainText('Joan Bird');
+  await reach(page, '[data-choice=cross]');
+  await reach(page, '[data-choice=rent]');
+  await expect(talk).toContainText('smell of toast');
+  const after = await saved(page);
+  expect(after.tale.silver).toBe(57);
+  expect(after.tale.slain).toContain('denise');
+  expect(after.tale.bonds.grukka.standing).toBe('along');
+  expect(after.tale.ending).toBe('forward');
 });

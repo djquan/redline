@@ -1,5 +1,5 @@
 import { type Page, expect } from '@playwright/test';
-import { STORY } from '../../src/story/story';
+import { ACT_ONE, STORY } from '../../src/story/story';
 import type { Mate } from '../../src/story/world';
 import { begin, lightSignals, open, openStory, playFight, saved, tale, test } from './play';
 
@@ -30,7 +30,7 @@ test('the whole story plays from the tavern to an ending', async ({ page }) => {
   await begin(page);
   await tell(page, [/Take the north road/, /soldier drinking|dwarf by the fire|orc watching/, /taken\./, /Think about it on the way|Come with us|walk with us/, /^Warden Vane/, /Go back for them/, /Lie down/], over(page));
   const { tale: told, chapter, endings, chapters } = await saved(page);
-  expect(chapters.map(c => c.id)).toEqual(STORY.map(c => c.id));
+  expect(chapters.map(c => c.id)).toEqual(ACT_ONE.map(c => c.id));
   // Even a player who never asks Hob or Pip gets both halves of the mystery.
   const lines = (id: string) => chapters.find(c => c.id === id)!.history.flatMap(turn => turn.lines).join(' ');
   expect(lines('kettle')).toMatch(/Warden Vane’s notice on the door says WORK.*PLEASE.*You wrote it/);

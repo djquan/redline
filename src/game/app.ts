@@ -21,7 +21,8 @@ import type { Chapter, Cut, Director, Fought, Prompt, Speaker, StoryObject } fro
 import { type Stage as Staged, encounterKey, fightResult, journaled, luckOf } from '../story/journal';
 import { type CarriedLetter, type Channel, markEnding } from '../story/letters';
 import { journeyTicket, letters } from '../ui/letters';
-import { STORY } from '../story/story';
+import { resumeChapter, STORY } from '../story/story';
+import { DOORS } from '../story/finale';
 import type { Muster } from '../story/director';
 import { KEEPSAKES } from '../story/gifts';
 import { World, newTale, MATES, buildOf } from '../story/world';
@@ -157,7 +158,7 @@ export class App {
     }
   }
   async home() {
-    this.show(title({ chapter: save.chapter ? STORY.find((c) => c.id === save.chapter)?.title ?? null : null, endings: save.endings.length, letters: () => this.mail(), fight: save.fights.sandbox ? SCENES[save.fights.sandbox.plan.scene]!.name : null, resume: () => void this.resumeSandbox(), story: (fresh) => void (fresh ? this.begin() : this.story()), line: save.run ? resumeLabel(save.run) : save.farthest ? `Six stops, one party. Best so far, ${save.farthest}` : 'Six stops, one party, no going back', together: () => this.together(), notes: () => this.notebook(), ride: () => this.line(), sandbox: () => this.sandbox(), party: () => this.party(), settings: () => this.show(settings(this.sound, () => void this.home())), credits: () => this.show(credits(() => void this.home())) }));
+    this.show(title({ chapter: resumeChapter(save)?.title ?? null, intermission: !save.chapter, endings: save.endings.length, letters: () => this.mail(), fight: save.fights.sandbox ? SCENES[save.fights.sandbox.plan.scene]!.name : null, resume: () => void this.resumeSandbox(), story: (fresh) => void (fresh ? this.begin() : this.story()), line: save.run ? resumeLabel(save.run) : save.farthest ? `Six stops, one party. Best so far, ${save.farthest}` : 'Six stops, one party, no going back', together: () => this.together(), notes: () => this.notebook(), ride: () => this.line(), sandbox: () => this.sandbox(), party: () => this.party(), settings: () => this.show(settings(this.sound, () => void this.home())), credits: () => this.show(credits(() => void this.home())) }));
     if (this.scene.id !== 'rift' || !this.heroes.length) {
       // Draw the title formation before Continue can advance the story RNG.
       const loading = this.load('rift', 'night');
@@ -185,7 +186,7 @@ export class App {
     await home;
   }
   private tableRecovery(host: boolean) {
-    const chapter = STORY.find(c => c.id === save.chapter)?.title;
+    const chapter = resumeChapter(save)?.title;
     if (!host) return 'Your own story is where you left it. Go to the main menu or ask the host for another code.';
     if (!chapter) return 'Open a new table to play again.';
     return `Open a new table to continue ${chapter} from your last saved move, or play on your own from the main menu.`;
@@ -195,7 +196,7 @@ export class App {
     const { table } = this;
     const named = (name: string) => { save.name = name; persist(); };
     this.show(together({
-      name: save.name, notice, code, table, chapter: save.chapter ? STORY.find((c) => c.id === save.chapter)?.title ?? null : null,
+      name: save.name, notice, code, table, chapter: resumeChapter(save)?.title ?? null,
       open: async (name) => {
         named(name);
         const made = await Table.open(name).catch(() => null);
@@ -213,7 +214,7 @@ export class App {
         if (!found) return cloud ? 'There’s no table with that code. Ask the host for a new link.' : 'There’s no table with that code. Codes stop working when the host has been gone for half a day.';
         this.sit(found); void this.sitIn(found); return null;
       },
-      play: () => void (save.chapter ? this.story() : this.begin()), stop: () => { this.rise(); this.together(); }, back: () => void this.home(),
+      play: () => void (resumeChapter(save) ? this.story() : this.begin()), stop: () => { this.rise(); this.together(); }, back: () => void this.home(),
     }));
   }
   private sit(table: Table) {
@@ -826,7 +827,9 @@ export class App {
     leaving.catch(() => {});
     const d = this.director(leaving, () => left);
     try {
-      for (let i = Math.max(0, STORY.findIndex((c) => c.id === save.chapter)); i < STORY.length; i++) {
+      const from = resumeChapter(save);
+      if (!from) throw new Left();
+      for (let i = STORY.indexOf(from); i < STORY.length; i++) {
         const chapter = STORY[i]!;
         if (save.chapter !== chapter.id) {
           save.chapter = chapter.id; save.trail = { tale: structuredClone(save.tale), luck: luckOf(save.trail.entries, save.trail.luck), entries: [] }; persist();
@@ -836,21 +839,31 @@ export class App {
         this.table?.send({ t: 'tale', chapter: chapter.id, trail: save.trail });
         await chapter.play(this.pickedUp(chapter, d), this.world);
         save.chapters.push({ id: chapter.id, history: this.history });
+        if (chapter === DOORS) {
+          const delivery = markEnding(save, save.tale!);
+          save.chapter = null;
+          await persist();
+          const enclosed = delivery?.enclosure && !delivery.first;
+          const choices: [string, string][] = [['mail', enclosed ? 'Read the enclosure' : delivery && delivery.to !== delivery.passenger ? 'Read original letter' : 'Read your letter']];
+          if (delivery?.reply) choices.push(['reply', 'Read your reply']);
+          choices.push(['continue', 'Continue to Act II'], ['again', 'Be somebody else'], ['home', 'Main menu']);
+          const next = await this.ask('End of the line', 'Act I is complete. You can return to this party from the main menu.', choices,
+            delivery ? journeyTicket(delivery, save.endings.length) : null);
+          if (next === 'continue') continue;
+          this.table?.send({ t: 'tale', chapter: null, trail: save.trail });
+          this.quit = null; this.world = null; this.exit.hidden = true;
+          if (next === 'mail') { this.mail(delivery?.id, enclosed ? 'enclosure' : undefined); return; }
+          if (next === 'reply' && delivery?.reply) { this.mail(delivery.reply.id, delivery.reply.channel); return; }
+          await this.home();
+          if (next === 'again') await this.begin();
+          return;
+        }
       }
       this.table?.send({ t: 'tale', chapter: null, trail: save.trail });
-      const delivery = markEnding(save, save.tale!);
+      this.world!.flag('network-complete');
       save.chapter = null;
       await persist();
-      const enclosed = delivery?.enclosure && !delivery.first;
-      const choices: [string, string][] = [['mail', enclosed ? 'Read the enclosure' : delivery && delivery.to !== delivery.passenger ? 'Read original letter' : 'Read your letter']];
-      if (delivery?.reply) choices.push(['reply', 'Read your reply']);
-      choices.push(['again', 'Be somebody else'], ['home', 'Main menu']);
-      const next = await this.ask('End of the line', 'You can carry a letter into your next story.', choices,
-        delivery ? journeyTicket(delivery, save.endings.length) : null);
-      this.quit = null; this.world = null; this.exit.hidden = true;
-      if (next === 'mail') { this.mail(delivery?.id, enclosed ? 'enclosure' : undefined); return; }
-      if (next === 'reply' && delivery?.reply) { this.mail(delivery.reply.id, delivery.reply.channel); return; }
-      if (next === 'again') { await this.home(); await this.begin(); return; }
+      await this.ask('Journey complete', 'Your journey is in Dead Letters on the main menu.', [['home', 'Main menu']]);
     } catch (e) { if (!(e instanceof Left)) throw e; }
     this.quit = null; this.world = null;
     this.exit.hidden = true;
@@ -1309,6 +1322,7 @@ export class App {
     this.show(null);
     lend();
     let left = false, last: Telling | undefined, fresh = true;
+    let delivery: ReturnType<typeof markEnding>;
     try {
       for (;;) {
         const leaving = new Promise<never>((_, no) => { this.quit = () => { left = true; this.walk?.leave(); this.dialogue.close(); no(new Left()); }; });
@@ -1333,13 +1347,15 @@ export class App {
         try {
           await chapter.play(this.pickedUp(chapter, this.director(leaving, () => left, { table, telling })), this.world);
           save.chapters.push({ id: chapter.id, history: this.history });
+          if (chapter === DOORS) {
+            // A guest can leave at intermission. Their own campaign stays in storage.
+            delivery = markEnding(save, this.world.tale);
+            if (delivery) await persist();
+          }
         } catch (e) { if (!(e instanceof Left) || left) throw e; fresh = true; }
         finally { this.reading = null; }
       }
-      const guestTale = save.tale;
       reclaim();
-      const delivery = guestTale && markEnding(save, guestTale);
-      if (delivery) await persist();
       await this.ask('End of the line', delivery ? 'Your copy is in Dead Letters on the main menu.' : 'The journey is over.',
         [['home', 'Main menu']], delivery ? journeyTicket(delivery, save.endings.length) : null);
     } catch (e) { if (!(e instanceof Left)) throw e; } finally { reclaim(); }

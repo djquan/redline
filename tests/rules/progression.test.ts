@@ -50,7 +50,7 @@ test('training affects speed, HP, trained skills, saves and incoming damage', ()
 });
 
 test('positioning, target health and critical hits change the damage forecast', () => {
-  const c = veteran('pip', 10, 'side-by-side', 'ticket-punch', 'cut-the-line', 'brass-knuckles');
+  const c = veteran('pip', 10, 'side-by-side', 'opening-gambit', 'cut-the-line', 'brass-knuckles');
   const friend = veteran('maren', 10), target = foe('wolf');
   const e = arena([[c, 2, 2], [friend, 1, 2], [target, 3, 2]]);
   expect(e.ac(c).total).toBe(c.ac + 1);

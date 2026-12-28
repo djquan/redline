@@ -149,7 +149,7 @@ export function growth(w: World, done: (picks: Record<string, string>) => void):
 /** The story so far: who is with you, and what you'll be remembered for. */
 export function reckoning(w: World, back: () => void, recent: Recap, note: HTMLButtonElement): HTMLElement {
   const dialogue = transcript(recent.past, recent.history, recent.reply);
-  const notes = doorNotes(w), radio = radioNotes(w);
+  const notes = w.tale.ending ? [] : doorNotes(w), radio = w.tale.ending ? [] : radioNotes(w);
   const known = MATES.filter((m) => w.bond(m).standing !== 'unmet'), { tale } = w;
   const learned = [w.you, ...w.mates.map(buildOf)].flatMap((b) => w.grown(b).learned!.map((id) => ({ who: b.name, ...talent(id) })));
   const signed = w.mates.filter(m => w.trusts(m)).map(m => ({

@@ -27,7 +27,7 @@ const LEARNABLE: Learnable[] = [
   { id: 'night-porter', name: 'Night Porter', text: 'Gain 2 HP per level, including levels you already earned.', level: 5, classes: EVERYONE },
   { id: 'side-by-side', name: 'Side by Side', text: 'Gain +1 status to AC next to a friend who can act.', level: 6, classes: EVERYONE },
   { id: 'cut-the-line', name: 'Cut the Line', text: 'Your Strikes deal 1d6 extra damage against foes at half HP or less.', level: 6, classes: EVERYONE },
-  { id: 'ticket-punch', name: 'Ticket Punch', text: 'Your Strikes deal 1d6 extra damage to foes at full HP.', level: 7, classes: EVERYONE },
+  { id: 'opening-gambit', name: 'Opening Gambit', text: 'Your Strikes deal 1d6 extra damage to foes at full HP.', level: 7, classes: EVERYONE },
   { id: 'rain-or-shine', name: 'Rain or Shine', text: 'Gain +2 to Fortitude and Reflex saves.', level: 7, classes: EVERYONE },
   { id: 'second-bell', name: 'Second Bell', text: 'The first time you start a turn at half HP or less and can act, recover 20 HP.', level: 8, classes: EVERYONE },
   { id: 'early-service', name: 'Early Service', text: 'Gain +4 initiative. Your first turn in round one has an extra action.', level: 8, classes: EVERYONE },

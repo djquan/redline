@@ -775,7 +775,7 @@ export class Encounter {
     const add = (dice: string, kind: DamageType, label?: string, once = false) => out.push({ dice: parseDice(dice), type: kind, ...(label ? { label } : {}), once });
     const precision = (dice: string, label: string) => { if (!target.immune.includes('precision')) add(dice, type, label); };
     const sneaky = attack.range !== undefined || attack.traits.includes('agile') || attack.traits.includes('finesse') || (has(c, 'ruffian') && d.faces <= 8);
-    if (target.hp === target.maxHp && has(c, 'ticket-punch')) add('1d6', type, 'Ticket Punch');
+    if (target.hp === target.maxHp && has(c, 'opening-gambit')) add('1d6', type, 'Opening Gambit');
     if (target.hp * 2 <= target.maxHp && has(c, 'cut-the-line')) add('1d6', type, 'Cut the Line');
     if (crit && has(c, 'brass-knuckles')) add('2d8', type, 'Brass Knuckles', true);
     if (offGuard && has(c, 'sneak-attack') && sneaky) precision('1d6', 'sneak attack');

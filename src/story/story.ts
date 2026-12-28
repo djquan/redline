@@ -1,3 +1,6 @@
+import { OTHER_SIDE } from './other-side';
+import { isEnding } from './letters';
+import type { Tale } from './world';
 import { WINDOW } from './window';
 import { CITY } from './city';
 import type { Chapter } from './director';
@@ -6,6 +9,14 @@ import { LOCAL } from './local';
 import { SIDING } from './siding';
 import { TOLLGATE } from './tollgate';
 
-/** The whole story, in order. */
-export const STORY: Chapter[] = [...TOLLGATE, SIDING.first, CITY.farragut, CITY.mall, SIDING.second, WINDOW, LOCAL, CITY.street, SIDING.third, LAST_TRAIN, DOORS];
+export const ACT_ONE: Chapter[] = [...TOLLGATE, SIDING.first, CITY.farragut, CITY.mall, SIDING.second, WINDOW, LOCAL, CITY.street, SIDING.third, LAST_TRAIN, DOORS];
 export const ENDINGS = Object.keys(NAMES).length;
+
+export const STORY: Chapter[] = [...ACT_ONE, OTHER_SIDE];
+
+/** A completed pre-expansion save still has its final tale. Keep the old journal
+ * intact until the player elects to cross, so Dead Letters can show the trip. */
+export function resumeChapter(save: { chapter: string | null; tale: Tale | null }): Chapter | undefined {
+  if (save.chapter) return STORY.find(c => c.id === save.chapter);
+  if (save.tale && isEnding(save.tale.ending) && !save.tale.flags.includes('network-complete')) return OTHER_SIDE;
+}

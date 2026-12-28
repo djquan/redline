@@ -61,7 +61,7 @@ export function currentPage(w: World, { scene, chapter, lead, choice, reply }: R
       h('small', {}, chapter && chapter !== scene.name ? chapter : scene.place),
       h('h3', {}, scene.name),
       h('div', { class: 'journey-facts' }, h('span', {}, 'Level ', level), h('span', {}, findArt('silver'), silver, ' silver'),
-        w.has('seats') && h('span', {}, w.full ? 'Every seat taken' : `${w.seats} empty seats`))),
+        !w.tale.ending && w.has('seats') && h('span', {}, w.full ? 'Every seat taken' : `${w.seats} empty seats`))),
     lead && h('p', { class: 'lead' }, lead),
     choice && h('p', { class: 'answer' }, h('b', {}, 'You chose '), `“${choice}”`),
     reply && h('p', { class: 'last-line' }, reply.speaker && h('span', { class: 'attribution' },
