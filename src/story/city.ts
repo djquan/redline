@@ -100,7 +100,9 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
       await d.say(null, 'Her eyes go to the way you’re holding your hand. “Didn’t you used to—” A shoe scrapes on the platform.');
       if (!await delayAtGate(d, w)) {
         await d.look(crank, 0.58, { line: 1, at: { x: 4.84, y: 8.29 }, wide: 0.78 });
-        await d.say(DENISE, 'They heard us. This gate’s the only way upstairs. Keep them off me for six rounds while I crank it open. Watch the puddles. I put in a ticket about that pipe in October.');
+        await d.say(DENISE, 'They heard us. Watch the puddles. I put in a ticket about that pipe in October.');
+        await d.look(crank, 0.58);
+        await d.say({ ...DENISE, acting: 'hand-crank' }, 'This gate’s the only way upstairs. Keep them off me for six rounds while I crank it open.');
         await d.look(crank, 1);
         await battle(d, w, COMMUTERS, { kind: 'hold', rounds: 6, guard: 'foe-1' }, 'wet');
       }

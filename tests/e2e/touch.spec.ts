@@ -7903,6 +7903,36 @@ test('the passenger Denise points out repeats a broken wave and the glass is in 
   await expect(page.locator('.dialogue')).toContainText('She reads the glass');
 });
 
+test('Denise shows the crank as she asks for six rounds, including after Continue', async ({ page }) => {
+  await page.setViewportSize({ width: 568, height: 320 });
+  await openStory(page, 'farragut', tale(['maren', 'brannoch', 'grukka'], w => w.grow({})), 11,
+    { largeText: true, reduceMotion: true, lessons: false });
+  await reach(page, '.marker:has-text("woman with a radio")');
+  await reach(page, '[data-choice=yes]');
+  await reach(page, '.dialogue:has-text("shoe scrapes") .next');
+  const panel = page.locator('.dialogue');
+  await expect(panel).toContainText('that pipe in October');
+  await panel.locator('.next').tap();
+  for (const [width, height] of [[568, 320], [344, 545], [704, 850]] as const) {
+    await page.setViewportSize({ width, height });
+    if (width === 344) {
+      await page.reload();
+      await page.getByRole('button', { name: /^Continue/ }).tap();
+    }
+    await expect(panel).toContainText('six rounds', { timeout: 30_000 });
+    await expect.poll(() => page.evaluate(() => {
+      const { stage } = window.redline, actor = stage.units.get('foe-1')!.actor;
+      const pin = stage.world.getObjectByName('crank-pin')!;
+      const grip = actor.root.getObjectByName('handr')!, point = pin.getWorldPosition(pin.position.clone());
+      return actor.root.visible && grip.getWorldPosition(point.clone()).distanceTo(point) < 0.21 &&
+        [actor.root.getObjectByName('head')!, pin].every(part => {
+          const { x, y } = stage.project(part.getWorldPosition(point.clone()));
+          return document.elementFromPoint(x, y) === stage.renderer.domElement;
+        });
+    })).toBe(true);
+  }
+});
+
 test('Denise and the October repair tag stay in view while she warns about the leak', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 412, height: 570 });
