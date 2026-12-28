@@ -54,7 +54,7 @@ import { together } from '../ui/together';
 import { jot, notebook, offerNotes, write } from '../ui/notes';
 import { SCENES, THORNWOOD_STEPS, type Scene, type TimeOfDay, buildGrid, seat } from '../world/scenes';
 import { Battle } from './battle';
-import { Explore, type Hotspot } from './explore';
+import { Explore, type Hotspot, occupiedBy } from './explore';
 import type { Venue } from './saved';
 import { collectRide } from './album';
 import type { Setting } from './notes';
@@ -452,7 +452,7 @@ export class App {
     this.dressStory();
     const now = storyCrew(this.world!).map(rider), here = new Map(this.heroes.map((c) => [c.id, c]));
     for (const c of this.heroes) if (!now.some((x) => x.id === c.id)) this.stage.removeUnit(c.id);
-    const spare = seat(this.scene, 'party', now.map(() => 1), () => this.rng.next(), [...this.heroes, ...this.met].map((c) => c.pos));
+    const spare = seat(this.scene, 'party', now.map(() => 1), () => this.rng.next(), [...this.heroes, ...this.met].flatMap(occupiedBy));
     const fresh = now.filter((c) => !here.has(c.id));
     this.heroes = now.map((c, i) => { const known = here.get(c.id), spot = this.figures.get(c.id)?.at; return known ?? { ...c, pos: spot ?? spare[i]! }; });
     for (const c of fresh) { this.stage.removeUnit(c.id); this.figures.delete(c.id); }
@@ -471,7 +471,7 @@ export class App {
       seat(this.scene, side === 'foe' ? 'foes' : 'party', group.map((f) => (f.size === 'large' ? 2 : 1)), () => this.rng.next(), taken, { assigned }).forEach((p, i) => {
         const c = group[i]!;
         c.pos = here[foes.indexOf(c)]?.pos ?? p;
-        taken.push(c.pos);
+        taken.push(...occupiedBy(c));
       });
     }
     return foes;
@@ -1112,8 +1112,12 @@ export class App {
       roam: async (spots) => {
         this.dressStory();
         spots = spots.map(s => {
-          const at = s.actor && (this.met.find(c => c.id === s.actor)?.pos ?? this.figures.get(s.actor)?.at);
-          return at ? { ...s, at } : s;
+          if (!s.actor) return s;
+          const c = this.met.find(c => c.id === s.actor);
+          const at = c?.pos ?? this.figures.get(s.actor)?.at;
+          if (!at) return s;
+          if (c?.size === 'large' && !s.footprint) return { ...s, at, footprint: occupiedBy(c) };
+          return { ...s, at };
         });
         for (const id of [...this.figures.keys()]) if (!id.startsWith('extra-') && !spots.some((s) => s.id === id && s.look)) { this.stage.removeUnit(id); this.figures.delete(id); }
         this.walk = new Explore(this.stage, buildGrid(this.scene), this.heroes, [...this.met, ...[...this.figures].filter(([id]) => id.startsWith('extra-')).map(([, f]) => ({ pos: f.at }))]);
@@ -1216,6 +1220,7 @@ export class App {
           this.stage.removeUnit(id); this.figures.delete(id);
         }
         const grid = buildGrid(this.scene);
+        const occupied = [...this.heroes, ...this.met].flatMap(occupiedBy);
         for (const [i, person] of people.entries()) {
           const { id: actor, name, look, at, facing, lift } = person;
           const id = actor ?? `extra-${i}`;
@@ -1225,7 +1230,7 @@ export class App {
             const prior = this.fought?.e.creatures.find(c => !isHero(c) && c.name === name);
             if (prior) this.stage.removeUnit(prior.id);
           }
-          const free = (p: Pt) => grid.open(p) && ![...this.heroes, ...this.met].some(c => c.pos.x === p.x && c.pos.y === p.y)
+          const free = (p: Pt) => grid.open(p) && !occupied.some(q => same(p, q))
             && ![...this.figures].some(([other, f]) => other !== id && f.at.x === p.x && f.at.y === p.y);
           const onBench = person.seated && person.seated !== 'curb' && this.scene.props.some(p => p.prop === 'bench' && same(p, at));
           const spot = lift || onBench || free(at) ? at : (actor || name) && grid.cells.map((_, n) => ({ x: n % grid.w, y: Math.floor(n / grid.w) }))

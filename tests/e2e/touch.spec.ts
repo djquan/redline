@@ -17869,3 +17869,136 @@ test('the character sheet explains where to find a field lesson and the spellboo
     expect(await entry.evaluate(t => t.scrollWidth <= t.clientWidth)).toBe(true);
   }
 });
+
+test('the night ferry · open the chest, correct a missed light, fold and finish the return trip', async ({ page }) => {
+  test.setTimeout(150_000);
+  await page.setViewportSize({ width: 344, height: 605 });
+  await openStory(page, 'night-ferry', tale(['pip', 'grukka', 'brannoch'], w => {
+    w.end('relieved'); w.tale.level = 9; w.flag('ferry-crossed'); w.flag('ferry-pass');
+  }), 37, { largeText: true, reduceMotion: true });
+  const lit = () => page.evaluate(() => ['star', 'gull', 'bell'].map(id => window.redline.stage.world.getObjectByName('lit-' + id)?.visible));
+  await reach(page, '.dialogue:has-text("platform blinks") .next');
+  await expect(page.locator('.dialogue')).toContainText('Saucer!');
+  await reach(page, '[data-choice=step-aboard]');
+  await reach(page, '.dialogue:has-text("read backwards") .next');
+  await expect(page.locator('.marker:visible')).toHaveCount(5);
+  await reach(page, '.marker:has-text("Open ferry chest")');
+  await expect(page.locator('.dialogue')).toContainText('eight silver', { timeout: 15_000 });
+  await reach(page, '.dialogue:has-text("Stamp") .next');
+  await reach(page, '.dialogue:has-text("blow bubbles") .next');
+  await expect(page.locator('.marker:has-text("Fight the Mudhook")')).toBeVisible();
+  // A tap passing through the gap under a large creature still hits its far foot.
+  await page.evaluate(() => window.redline.stage.onClick({ cell: { x: 13, y: 5 }, unit: null, x: 0, y: 0, touch: true }, 0));
+  await expect(page.locator('[data-choice=use-lamps]')).toBeVisible({ timeout: 15_000 });
+  expect(await page.evaluate(() => window.redline.heroes.filter(({ pos: p }) =>
+    (p.x === 12 || p.x === 13) && (p.y === 4 || p.y === 5)).map(c => c.name))).toEqual([]);
+  await reach(page, '[data-choice=use-lamps]');
+  await reach(page, '.marker:has-text("Star lamp")');
+  await expect(page.locator('.dialogue')).toContainText('point of light', { timeout: 15_000 });
+  expect(await lit()).toEqual([true, false, false]);
+  await reach(page, '.marker:has-text("Bell lamp")');
+  await expect(page.locator('.dialogue')).toContainText('bird before the bell', { timeout: 15_000 });
+  await page.setViewportSize({ width: 720, height: 382 });
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.dialogue')).toContainText('bird before the bell');
+  expect(await lit()).toEqual([true, false, false]);
+  await reach(page, '.dialogue:has-text("bird before the bell") .next');
+  await expect(page.locator('.marker:has-text("Open ferry chest")')).toHaveCount(0);
+  await reach(page, '.marker:has-text("Gull lamp")');
+  await expect(page.locator('.dialogue')).toContainText('brass gull', { timeout: 15_000 });
+  expect(await lit()).toEqual([true, true, false]);
+  await reach(page, '.marker:has-text("Bell lamp")');
+  await expect(page.locator('.dialogue')).toContainText('tremendous clang', { timeout: 15_000 });
+  expect(await lit()).toEqual([true, true, true]);
+  await reach(page, '[data-choice=ferry-hill]');
+  await reach(page, '.dialogue:has-text("complain about the wait") .next');
+  await expect.poll(async () => (await saved(page)).tale.flags).toContain('ferry-hill');
+  const t = (await saved(page)).tale;
+  expect(t.pack?.filter(item => item.source === 'Ferry chest')).toHaveLength(1);
+  expect(t.flags).toEqual(expect.arrayContaining(['ferry-box', 'cast-off']));
+});
+
+test('Saucer can take the last load up on the common', async ({ page }) => {
+  await page.setViewportSize({ width: 368, height: 626 });
+  await openStory(page, 'common', tale(['grukka'], w => {
+    w.end('dark'); w.tale.level = 9;
+    for (const f of ['crew-operators', 'selas-coat', 'last-driver', 'ferry-hill', 'cast-off']) w.flag(f);
+  }), 53, { reduceMotion: true });
+  await reach(page, '[data-choice=birth-ask]');
+  await reach(page, '[data-choice=coat-mark]');
+  await reach(page, '.marker:has-text("Choose one load")');
+  await reach(page, '[data-choice=cart-seed]');
+  await reach(page, '[data-choice=deck-load]');
+  await expect(page.locator('.dialogue')).toContainText('top of the hill');
+  await reach(page, '.dialogue:has-text("a trot") .next');
+  expect(await page.evaluate(() => window.redline.stage.world.getObjectByName('fell-flock')?.visible)).toBe(false);
+});
+
+test('the bell sent downriver calls off the eels without a fight', async ({ page }) => {
+  await page.setViewportSize({ width: 716, height: 360 });
+  await openStory(page, 'keep-talking', tale([], w => {
+    w.end('open'); w.tale.level = 10;
+    for (const f of ['ferry-river', 'broke-iron', 'free-hand', 'wet-wire', 'lock-open', 'em-called']) w.flag(f);
+  }), 191, { reduceMotion: true });
+  await reach(page, '[data-choice=em-ask]');
+  await reach(page, '[data-choice=listen-eels]');
+  await reach(page, '[data-choice=ring-buoy]');
+  await expect(page.locator('.dialogue')).toContainText('bright tails');
+  await reach(page, '.dialogue:has-text("through the stars") .next');
+  await expect(page.locator('.dialogue')).toContainText('last tail');
+  expect(await page.evaluate(() => window.redline.stage.units.has('foe-0'))).toBe(false);
+});
+
+test('leave the night ferry to the boatmen and stay on the school train', async ({ page }) => {
+  await page.setViewportSize({ width: 740, height: 355 });
+  await openStory(page, 'night-ferry', tale([], w => { w.end('open'); w.tale.level = 9; }), 17);
+  await reach(page, '[data-choice=next-boat]');
+  await reach(page, '.dialogue:has-text("bolt cutter") .next');
+  await expect.poll(async () => (await saved(page)).tale.flags).toContain('sent-launch');
+});
+
+test('a solo passenger can light the return lamps and send Saucer downriver', async ({ page }) => {
+  await page.setViewportSize({ width: 347, height: 573 });
+  await openStory(page, 'night-ferry', tale([], w => { w.end('open'); w.tale.level = 9; }), 77);
+  await reach(page, '[data-choice=step-aboard]');
+  for (const [name, clue] of [['Star', 'point of light'], ['Gull', 'brass gull'], ['Bell', 'tremendous clang']] as const) {
+    await reach(page, '.marker:has-text("' + name + ' lamp")');
+    await expect(page.locator('.dialogue')).toContainText(clue, { timeout: 15_000 });
+  }
+  await reach(page, '[data-choice=last-pay]');
+  await expect(page.locator('.dialogue')).toContainText('eight silver');
+  await reach(page, '.dialogue:has-text("blow bubbles") .next');
+  await expect(page.locator('[data-choice=last-pay]')).toHaveCount(0);
+  await reach(page, '[data-choice=ferry-river]');
+  await reach(page, '.dialogue:has-text("six little boats") .next');
+  await expect.poll(async () => (await saved(page)).tale.flags).toContain('ferry-river');
+});
+
+test('fight the Mudhook on a foldable, resume the battle and give the ferry a destination', async ({ page }) => {
+  test.setTimeout(240_000);
+  await page.setViewportSize({ width: 752, height: 810 });
+  await openStory(page, 'night-ferry', tale(['pip', 'ilyrene', 'grukka'], w => {
+    w.end('open'); w.tale.level = 9;
+  }), 31, { reduceMotion: true, challenge: 'easy' });
+  await reach(page, '[data-choice=step-aboard]');
+  await reach(page, '.marker:has-text("Fight the Mudhook")');
+  await reach(page, '[data-choice=fight-iron]');
+  const endTurn = page.locator('.end:visible');
+  await expect(endTurn).toBeVisible({ timeout: 20_000 });
+  const anchor = () => page.evaluate(() => {
+    const { battle, stage } = window.redline;
+    return { goal: battle?.e.goal, winch: !!stage.units.get('foe-0')?.actor.root.getObjectByName('winding-drum'),
+      passengers: stage.units.has('extra-nico') || stage.units.has('extra-flowers') };
+  });
+  expect(await anchor()).toEqual({ goal: { kind: 'leader', id: 'foe-0' }, winch: true, passengers: false });
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(endTurn).toBeVisible({ timeout: 20_000 });
+  expect((await anchor()).winch).toBe(true);
+  await playFight(page);
+  await expect(page.locator('.dialogue')).toContainText('drum splits');
+  await reach(page, '[data-choice=ferry-river]');
+  await reach(page, '.dialogue:has-text("complain about the wait") .next');
+  await expect.poll(async () => (await saved(page)).tale.flags).toContain('broke-iron');
+});

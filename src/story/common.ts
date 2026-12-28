@@ -146,6 +146,7 @@ async function loadCart(d: Director, w: World, crew: Load) {
   const f = freight[extra];
   const roll: Choice = { id: 'try-' + extra, text: f.try, check: f.check, why: 'On a miss, leave them on high ground' };
   const result = await d.choose(null, f.label + '. One last trip down the hill.', [
+    ...only(w.has('ferry-hill'), { id: 'deck-load', text: 'Walk it out to the end of the platform.', why: 'Saucer can take the whole load' }),
     ...only(w.has('kavi-rope') && !w.has('rope-used'), { id: 'sledge', text: 'Use Kavi’s rope to tow a gate as a sledge.', why: 'Guaranteed safe' }),
     ...only(w.has('thimble') || w.has('clean-winch'), { id: 'chimney', text: 'Follow the hearth crabs down the shallow side.', why: 'Cross on foot with the whole load' }),
     roll, { id: 'leave-high', text: 'Leave them somewhere dry. Mark it on the map.', why: 'Come back for them later' },
@@ -154,7 +155,10 @@ async function loadCart(d: Director, w: World, crew: Load) {
     await d.say(null, f.missed);
     w.flag('high-' + extra);
   } else {
-    if (result.id === 'sledge') {
+    if (result.id === 'deck-load') {
+      w.flag('deck-load');
+      await d.say(null, 'A brass gull and a little star come up over the hedge. For the first time in its long history, Low Fell Station calls at the top of the hill.');
+    } else if (result.id === 'sledge') {
       w.flag('rope-used');
       await d.say(null, 'Two turns round a gatepost. You lower the gate a foot at a time, hand over hand.');
     } else if (result.id === 'chimney') {

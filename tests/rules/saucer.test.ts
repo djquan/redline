@@ -2,6 +2,9 @@ import { expect, test } from 'vitest';
 import { key, reachable } from '../../src/rules/grid';
 import { RETURN_LIGHTS } from '../../src/world/ferry';
 import { SCENES, buildGrid, spawnPoints } from '../../src/world/scenes';
+import { fresh, importSave } from '../../src/game/saved';
+import { cityPapers } from '../../src/story/network-notes';
+import { read } from './reader';
 
 test('the three return lamps have working freestanding posts with space to reach them on foot', () => {
   const deck = SCENES.saucer!;
@@ -14,4 +17,65 @@ test('the three return lamps have working freestanding posts with space to reach
     expect(grid.open(at)).toBe(false);
     expect(paths.has(key({ x: at.x, y: at.y - 1 })) || paths.has(key({ x: at.x, y: at.y + 1 }))).toBe(true);
   }
+});
+
+
+const lamps = ['home-star', 'home-gull', 'home-bell'];
+const pick = (ids: string[], want: string[]) => want.find(x => ids.includes(x));
+
+test('an incorrect light gives a clue and keeps the other lamps, even through interruptions', async () => {
+  const visit = ['ferry-box', 'home-gull', 'home-star', 'home-bell', 'home-gull', 'home-bell'];
+  const trip = await read(781, { fullCampaign: true, through: 'common', quit: 0.19,
+    lean: cs => pick(cs.map(c => c.id), ['step-aboard', 'ferry-hill', 'deck-load']),
+    visit: ids => ids.includes(visit[0]!) ? visit.shift() : undefined });
+  expect(trip.problems).toEqual([]);
+  expect(visit).toEqual([]);
+  expect(trip.lines.join(' ')).toContain('start with the star');
+  expect(trip.lines.join(' ')).toContain('bird before the bell');
+  expect(trip.fights.some(f => f.scene === 'saucer')).toBe(false);
+  expect(trip.tale.flags).toEqual(expect.arrayContaining(['ferry-box', 'cast-off', 'ferry-hill', 'deck-load', 'rescued-flock', 'rescued-seed', 'rescued-plates']));
+  const s = fresh();
+  s.tale = trip.tale;
+  s.trail.tale = structuredClone(trip.tale);
+  const back = importSave(JSON.stringify(s)).tale!;
+  const prizes = back.pack?.filter(f => f.source === 'Ferry chest');
+  expect(prizes).toHaveLength(1);
+  expect(prizes![0]?.stamp).toBeTruthy();
+  expect(cityPapers(back).find(p => p.name === 'Saucer’s timetable')?.text).toContain('third load');
+});
+
+test('fight the Mudhook on Saucer or send a boat to recover her on the next shift', async () => {
+  for (const cross of [true, false]) {
+    const trip = await read(128, { fullCampaign: true, through: 'home-service', quit: 0.09,
+      lean: cs => pick(cs.map(c => c.id), [cross ? 'step-aboard' : 'next-boat', 'fight-iron', 'ferry-river', 'listen-eels', 'ring-buoy']),
+      visit: ids => pick(ids, ['ferry-box', 'iron']) });
+    expect(trip.problems).toEqual([]);
+    const fights = trip.fights.filter(f => f.scene === 'saucer');
+    expect(fights).toHaveLength(cross ? 1 : 0);
+    expect(trip.tale.flags.some(f => f.startsWith('last-word-'))).toBe(true);
+    if (cross) {
+      expect(fights[0]).toMatchObject({ goal: { kind: 'leader', id: 'foe-0' }, level: 9 });
+      expect(fights[0]!.foes[0]?.id).toBe('mudhook');
+      expect(trip.tale.flags).toEqual(expect.arrayContaining(['broke-iron', 'ferry-river', 'ring-buoy', 'led-eels']));
+      expect(trip.tale.flags).not.toContain('deck-load');
+      expect(trip.lines.join(' ')).toContain('didn’t charge the boats');
+      expect(trip.tale.pack?.filter(f => f.source === 'Ferry chest')).toHaveLength(1);
+    } else {
+      expect(trip.tale.flags).toContain('sent-launch');
+      expect(trip.tale.flags).not.toContain('ferry-box');
+      expect(trip.lines.join(' ')).toContain('boatmen got her loose');
+    }
+  }
+});
+
+test('a return crossing does not depend on remembering the paper boat in Washington', async () => {
+  const trip = await read(29, { fullCampaign: true, through: 'night-ferry',
+    lean: cs => pick(cs.map(c => c.id), ['step-aboard', 'last-pay', 'ferry-river']),
+    visit: ids => pick(ids, ['denise', ...lamps]) });
+  expect(trip.problems).toEqual([]);
+  expect(trip.tale.flags).not.toContain('ferry-pass');
+  expect(trip.tale.flags).toEqual(expect.arrayContaining(['cast-off', 'ferry-river']));
+  expect(trip.tale.pack?.filter(f => f.source === 'Ferry chest')).toHaveLength(1);
+  expect(trip.lines.join(' ')).toMatch(/tremendous clang.*LAMPLIGHTERS’ PAY/);
+  expect(trip.lines.join(' ')).toContain('Start in the sky');
 });

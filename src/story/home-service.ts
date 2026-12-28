@@ -60,6 +60,9 @@ async function oneShift(d: Director, w: World) {
   await d.say(FLOWERS, w.has('terms-pairs') ? 'I rang my sister. We had our first row before I’d finished giving her the directions. She’s coming.'
     : w.has('terms-public-roll') ? 'We took the vote. One wanted off. Had three offers of a replacement before I got round to asking.'
     : 'First page of the book’s full. I’ve put a rubber on the other end of the pencil. If you change your mind, you rub your own name out.');
+  if (w.has('sent-launch')) await d.say(FLOWERS, 'Those boatmen got her loose. They’ve made a start on the bridge, too. What do you feed a turtle that size?');
+  else if (w.has('ferry-river')) await d.say(FLOWERS, 'She didn’t charge the boats a penny. Went round after and collected a lettuce from each.');
+  else if (w.has('ferry-hill')) await d.say(MILLER, 'We’re going to build the new platform a bit higher up. Leave her a gap to come and go as she likes.');
   if (w.has('sela-home')) await d.say(MILLER, 'Sela’s drawn us a lovely plan for the new mill. I’ll show you. There’s a boat tied to the chimney.');
   else if (w.has('coat-mark')) await d.say(MILLER, 'We’ll go up to the clock first. If she’s picked her coat up I’ll know to come back here and look for her.');
   else if (w.has('coat-aboard')) await d.say(MILLER, 'If my niece doesn’t turn up, you can leave the coat with the porter. Tell them to feel inside the collar for her name.');

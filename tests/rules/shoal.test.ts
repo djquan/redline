@@ -70,7 +70,9 @@ test('Fin leads one ray home at each round end even when the party just waits', 
 });
 
 test('a late school stays in the fight until the last ray swims clear, even across reloads', async () => {
-  const trip = await read(57, { fullCampaign: true });
+  const trip = await read(57, { fullCampaign: true, through: 'spillway-1',
+    visit: ids => ids.find(id => id === 'inspect-blue'),
+    lean: cs => cs.find(c => c.id === 'pipe-blue' || c.id === 'lights')?.id });
   const channel = trip.fights.find(f => f.foes[0]?.id === 'bell-ray')!;
   const fight = playTrial(trialPlan(channel, PREMADES.slice(0, 4), 5, 'normal'));
   expect(fight.win).toBe(true);

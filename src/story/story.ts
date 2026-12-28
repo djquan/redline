@@ -12,6 +12,7 @@ import { FIRST_STATION } from './first-station';
 import { ELEVEN_PAST } from './eleven-past';
 import { MILE_ZERO } from './mile-zero';
 import { COMMON } from './common';
+import { NIGHT_FERRY } from './night-ferry';
 import { LOW_FELL } from './low-fell';
 import { DRIVING } from './driving';
 import { VOLUNTEERS } from './volunteers';
@@ -43,7 +44,7 @@ export const ENDINGS = Object.keys(NAMES).length;
 
 export const ACT_TWO: Chapter[] = [OTHER_SIDE, ...OTHER_LINES];
 export const ACT_THREE: Chapter[] = [BLUE_DOOR, HEAVY_CUP, UNION_MARKET, ...CITY_JOBS, HEARING, RESCUE, LAYOVER, DEPOT];
-export const ACT_FOUR: Chapter[] = [SCHOOL, RECESS, COMPOSING, FILE_ROOM, VOLUNTEERS, DRIVING, LOW_FELL, COMMON, MILE_ZERO, ELEVEN_PAST, FIRST_STATION, ...DIVERSION, SIGNAL_BOX, KEEP_TALKING, LONG_DISTANCE, RECEIVER, EVENING_HOUR, BIRTHDAY, SATURDAY, CLOCK_ROOM, HOME_SERVICE];
+export const ACT_FOUR: Chapter[] = [SCHOOL, RECESS, COMPOSING, FILE_ROOM, VOLUNTEERS, DRIVING, NIGHT_FERRY, LOW_FELL, COMMON, MILE_ZERO, ELEVEN_PAST, FIRST_STATION, ...DIVERSION, SIGNAL_BOX, KEEP_TALKING, LONG_DISTANCE, RECEIVER, EVENING_HOUR, BIRTHDAY, SATURDAY, CLOCK_ROOM, HOME_SERVICE];
 export const STORY: Chapter[] = [...ACT_ONE, ...ACT_TWO, ...ACT_THREE, ...ACT_FOUR];
 
 /** A completed pre-expansion save still has its final tale. Keep the old journal

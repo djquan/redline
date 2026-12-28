@@ -41,7 +41,9 @@ async function lure(d: Director, w: World) {
   await d.say(EM, 'When you speak I can hear them biting the cord. When I speak…');
   await d.say(null, 'In the sudden quiet you hear the faint, unmistakable sound of somebody trying to whistle.');
   await d.say(EM, 'They only bite on the way out. Can you give them something else to listen to?');
+  if (w.has('ferry-river')) await d.say(ESTHER, 'See that life ring under the phone? The boatmen left it for me. They said you’d know who tied the bell on.');
   const pick = await d.choose(null, 'The red phone has a loose mouthpiece and an old hand generator.', [
+    ...only(w.has('ferry-river'), { id: 'ring-buoy', text: 'Drop the mouthpiece into the life ring. Ring May’s bell.', why: 'The boats brought you a lifeline' }),
     ...only(w.has('free-hand'), { id: 'ring-crank', text: 'Wind the generator. Ring the spare line under the river.', why: 'Brass crank' }),
     ...only(w.has('wet-wire'), { id: 'ring-twist', text: 'Run the outgoing signal down the twist of spare copper.', why: 'You traced the wire' }),
     { id: 'ring-sing', text: 'Lower the mouthpiece on its own cord. Sing into it as it goes.' },
@@ -51,6 +53,10 @@ async function lure(d: Director, w: World) {
   if (pick.id === 'ring-em') {
     await d.say(null, 'Em manages three clear notes. The eels don’t move an inch. The moment you say “Well done” the biggest one charges.');
     return false;
+  }
+  if (pick.id === 'ring-buoy') {
+    await d.say(null, 'The little bell rings twice into the phone. A hundred bright tails turn to follow the ring down the tunnel.');
+    await d.say(EM, 'I can see them on my side. They’re going through the stars.');
   }
   if (pick.id === 'ring-crank') await d.say(null, 'The crank fits. Every turn makes a small bell ring on the riverbed. A procession of orange lights goes down after it.');
   if (pick.id === 'ring-twist') await d.say(null, 'You wind the loose copper around the outgoing terminal. The eels race one another downstream after the sound of your breathing.');

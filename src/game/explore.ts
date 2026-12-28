@@ -1,5 +1,5 @@
 import type { Creature } from '../rules/creature';
-import { type Grid, type Pt, type Walk, distance, key, reachable } from '../rules/grid';
+import { type Grid, type Pt, type Walk, distance, footprint, key, reachable } from '../rules/grid';
 import type { Look } from '../rules/look';
 import type { Stage } from '../render/stage';
 
@@ -23,6 +23,11 @@ export interface Hotspot {
 }
 
 type Walker = Pick<Creature, 'id' | 'pos'>;
+type Bystander = Pick<Creature, 'pos'> & Partial<Pick<Creature, 'size'>>;
+
+export function occupiedBy(c: Bystander) {
+  return footprint(c.pos, c.size === 'large' ? 2 : 1);
+}
 
 /** Free movement outside a fight. The first hero leads and the rest keep up. */
 export class Explore {
@@ -35,7 +40,9 @@ export class Explore {
   private over = false;
   private finish: (id: string | null) => void = () => {};
 
-  constructor(private readonly stage: Stage, private readonly grid: Grid, private readonly party: Walker[], private readonly others: Pick<Creature, 'pos'>[] = []) {}
+  constructor(private readonly stage: Stage, private readonly grid: Grid, private readonly party: Walker[], others: Bystander[] = []) {
+    for (const p of others.flatMap(occupiedBy)) this.blocked.add(key(p));
+  }
 
   /** Lets the player wander until they reach a hotspot. Resolves with its id, or null if they leave. */
   async roam(spots: Hotspot[]): Promise<string | null> {
@@ -44,7 +51,7 @@ export class Explore {
     this.markers.clear();
     this.destination = undefined;
     this.preview = null;
-    this.blocked = new Set([...this.others.map(c => key(c.pos)), ...spots.filter(s => s.look).map(s => key(s.at))]);
+    for (const s of spots) if (s.look) this.blocked.add(key(s.at));
     const occupied = spots.flatMap(s => s.footprint ?? []);
     if (occupied.length) {
       await this.clearPath(occupied);
@@ -102,7 +109,6 @@ export class Explore {
 
   /** A scripted walk uses the same obstacles and pace as exploration. */
   async follow(through: Pt[], track = true) {
-    this.blocked = new Set(this.others.map(c => key(c.pos)));
     const lead = this.party[0]!;
     // A visitor leaving after a battle can find a hero standing on the exit.
     if (!track) await this.clearPath(through, lead);

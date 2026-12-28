@@ -116,6 +116,13 @@ export function cityPapers(t: Tale) {
     items.push({ icon: 'route', name: 'Esther Lane · ' + open.length + ' of 2 lines open',
       text: 'She’s in the signal box, behind the floodgate. ' + note + open.map(line => ' ' + line.line + ' · ' + crossing[line.id]).join('') });
   }
+  if (has('ferry-hill') || has('ferry-river')) items.push({
+    icon: 'boat', name: 'Saucer’s timetable', text: has('ferry-river')
+      ? has('ring-buoy') ? 'The eels followed May’s bell downriver.' : has('ran-cable') || has('led-eels')
+        ? 'The boatmen carried May’s life ring to the signal box.' : 'Follow the lights to First Station. May sent a life ring and a bell into the tunnels.'
+      : has('deck-load') ? 'Saucer took the third load down from the hill.' : has('hill-loaded')
+        ? 'The night ferry is back at Low Fell.' : 'One extra load from the hill at Low Fell. Take it all the way to the platform.',
+  });
   if (has('kavi-rope') && !has('rope-used')) items.push({ icon: 'knots', name: 'Kavi’s coil of rope', text: 'Two turns around a post. Heavy gloves for the one who has to hold it.' });
   if (has('sela-found') || has('sela-reached') || has('sela-waiting')) {
     const text = has('sela-found') ? 'Sela arrived at First Station. You sent word up to her aunt at the mill.'

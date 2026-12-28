@@ -28,6 +28,8 @@ function stockFor(w: World, source: Find['source'], scene: string, count: number
 export const unclaimed = (w: World) => stockFor(w, 'Lost Property', 'window', 3);
 export const signalChest = (w: World) => stockFor(w, 'Signal chest', 'lock', 1,
   ['lock', ...w.tale.flags.filter(f => f.startsWith('spillway-'))])[0];
+export const ferryChest = (w: World) => stockFor(w, 'Ferry chest', 'saucer', 1,
+  ['saucer', ...w.tale.flags.filter(f => f.startsWith('tail-'))])[0];
 export const millChest = (w: World) => stockFor(w, 'Mill chest', 'lowfell', 1,
   ['lowfell', ...w.tale.flags.filter(f => f.startsWith('pupil-') || f.startsWith('crew-'))])[0];
 
