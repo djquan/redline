@@ -901,7 +901,7 @@ export const SCENES: Record<string, Scene> = {
       at('suitcase', 7, 10), at('suitcase', 16, 3), at('parcel', 15, 3), at('park-bench', 14, 10),
       at('litter', 2, 6), at('payphone', 19, 6, 1), at('coins', 9, 1),
     ],
-    lamps: [lamp(9, 1, '#ff9254'), lamp(1, 4, '#88e9ff', 3.6), lamp(12, 5, '#a4e7fd', 3.1, 1.8), lamp(5, 10, '#faffa3')],
+    lamps: [lamp(9, 2.2, '#ff9254', 4.4, 0.72), lamp(1, 4, '#88e9ff', 3.6), lamp(12, 5, '#a4e7fd', 3.1, 1.8), lamp(5, 10, '#faffa3')],
   },
   roofs: {
     id: 'roofs', name: 'The High Road', place: 'The Unfinished City · Free Platforms', world: 'dc',

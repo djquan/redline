@@ -48,8 +48,9 @@ import { expressWarning } from './express';
 import { type Pt, same } from '../rules/grid';
 import type { Look } from '../rules/look';
 import { greenMove, stormDrains } from './six-fifteen';
+import { suds } from './suds';
 import { tideCourt } from './tidecourt';
-import type { BlueMove, GreenMove, SupperShot, Bystander, StoryShot } from '../story/director';
+import type { SudsMove, BlueMove, GreenMove, SupperShot, Bystander, StoryShot } from '../story/director';
 import { type Placed, footprintOf, propDef } from '../world/props';
 import type { Scene, TimeOfDay } from '../world/scenes';
 import { arrangeMarkers, edgeButton, explorationFrame, tipReaches } from './markers';
@@ -234,6 +235,7 @@ export class Stage {
   private leaveLog?: () => void;
   private performance?: Performance;
   private cutCamera = false;
+  private washers?: ReturnType<typeof suds>;
   private locks?: ReturnType<typeof tideCourt>;
   private orchard?: ReturnType<typeof orchardDoor>;
   private dawn?: ReturnType<typeof daybreak>;
@@ -484,6 +486,7 @@ export class Stage {
     if (scene.id === 'birthday') this.breeze = partyBreeze(this.set);
     if (scene.id === 'saucer') this.terrapin = saucer(this.set);
     if (scene.id === 'lowfell') this.flood = millRace(this.set, scene.map);
+    if (scene.id === 'laundry') this.washers = suds(this.set, time === 'night');
     if (scene.id === 'tidecourt') this.locks = tideCourt(this.set);
     if (scene.id === 'tavern') this.dust = moonlight(this.set);
     this.set.traverse(o => {
@@ -706,6 +709,7 @@ export class Stage {
     this.leaveLog?.();
     this.leaveLog = undefined;
     this.camp = undefined;
+    this.washers = undefined;
     this.locks = undefined;
     this.orchard = undefined;
     this.dawn = undefined;
@@ -1108,6 +1112,11 @@ export class Stage {
 
   campDetail(item: CampDetail, visible: boolean, hero: string) {
     this.camp?.detail(item, visible, hero);
+  }
+
+  async laundryMove(name: SudsMove, animate: boolean) {
+    const room = this.washers;
+    if (room) await this.transition(animate, name === 'snail-reward' ? 1.64 : name === 'found-socks' ? 1.25 : 0.78, t => room.move(name, t));
   }
 
   async courtMove(cue: BlueMove, animate: boolean) {
@@ -2540,6 +2549,7 @@ export class Stage {
     this.recorded.tick(t, instant);
     this.track.material.opacity = instant ? 0.92 : 0.85 + Math.sin(t * 5) * 0.14;
     this.dawn?.tick(dt, instant);
+    this.washers?.tick(t, instant);
     this.locks?.tick(t, dt, instant);
     this.orchard?.tick(dt, instant);
     this.ford?.tick();

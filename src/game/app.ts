@@ -18,7 +18,7 @@ import { Sound } from '../audio/sound';
 import { Stage } from '../render/stage';
 import { recipeFor } from '../story/recipes';
 import { willing } from '../story/doors';
-import { isBlueMove, isGreenMove } from '../story/director';
+import { isBlueMove, isGreenMove, isSudsMove } from '../story/director';
 import type { Chapter, Cut, Director, Fought, Prompt, Speaker, StoryObject } from '../story/director';
 import { type Stage as Staged, encounterKey, fightResult, journaled, luckOf } from '../story/journal';
 import { type CarriedLetter, type Channel, markEnding } from '../story/letters';
@@ -911,6 +911,7 @@ export class App {
       }
       this.stage.showTreasure(visible, parcel && BOONS[parcel.id]?.name, animate, parcel?.stamp);
     } else if (item === 'hold-doors') this.stage.brace([w.you.id, ...willing(w).map(person => person.id)]);
+    else if (visible && isSudsMove(item)) void this.stage.laundryMove(item, animate);
     else if (visible && isBlueMove(item)) void this.stage.courtMove(item, animate);
     else if (visible && isGreenMove(item)) void this.stage.orchardMove(item, animate);
     else this.stage.showObject(item, visible, w.you.id, animate);
@@ -1171,6 +1172,8 @@ export class App {
         } else if (animate && item === 'first-open') {
           this.sound.play('doors');
           await orLeave(this.stage.openSix(visible, true));
+        } else if (animate && visible && isSudsMove(item)) {
+          await orLeave(this.stage.laundryMove(item, true));
         } else if (animate && visible && isBlueMove(item)) {
           await orLeave(this.stage.courtMove(item, true));
         } else if (animate && visible && isGreenMove(item)) {

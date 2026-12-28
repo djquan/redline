@@ -24,7 +24,7 @@ import { SCENES } from '../world/scenes';
 import type { Tale, World } from './world';
 
 export const SLOTS = 2;
-const SOURCES = ['Battle', 'Thornwood chest', 'Crypt chest', 'Lost Property', 'Mill chest', 'Signal chest', 'Ferry chest', 'May Flowers'] as const;
+const SOURCES = ['Battle', 'Thornwood chest', 'Crypt chest', 'Lost Property', 'Mill chest', 'Signal chest', 'Ferry chest', 'May Flowers', 'Suds on Eighth'] as const;
 export type Find = { id: string; stamp?: Stamp; source: typeof SOURCES[number]; scene?: string };
 export interface Spoils { drops: string[]; stamps?: Stamps; chest?: string; scene?: string }
 

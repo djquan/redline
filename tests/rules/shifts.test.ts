@@ -67,3 +67,18 @@ test('both pairs of brake stands leave the trolley rail free and the west crank 
   expect(grid.sees(east, west)).toBe(true);
   for (let x = 7; x <= 14; x++) expect(grid.open({ x, y: 6 })).toBe(true);
 });
+
+test('both clues at Suds lead to a found pair and one Tin Snail, even after a wrong match or a reload', async () => {
+  for (const first of ['soap', 'pipes']) for (const wrong of [false, true]) {
+    const picks = ['laundry', 'more-suds', 'match-sock', ...(wrong ? ['dots'] : []), 'stripes'];
+    const trip = await read(81, { fullCampaign: true, through: 'shift-1', quit: 0.19,
+      lean: (cs, w) => w.has('market-hearing') ? picks.find(id => cs.some(c => c.id === id)) : undefined,
+      visit: ids => [first, 'soap', 'pipes'].find(id => ids.includes(id)),
+    });
+    expect(trip.problems).toEqual([]);
+    expect(trip.tale.flags).toEqual(expect.arrayContaining(['suds-coin', 'suds-pipe', 'matched-pair', 'suds-open', 'shift-laundry']));
+    expect(trip.lines.some(l => l.includes('polka dots'))).toBe(wrong);
+    expect(trip.fights.some(f => f.scene === 'laundry')).toBe(false);
+    expect(trip.tale.pack?.filter(item => item.id === 'snail')).toEqual([{ id: 'snail', stamp: 'sprint', source: 'Suds on Eighth', scene: 'laundry' }]);
+  }
+});

@@ -253,7 +253,7 @@ function bandstand() {
   return finish();
 }
 
-function snailPin() {
+export function snailPin() {
   const { round, panel, oval, cord, finish } = swatch('tin-snail');
   const mint = '#5ec59b';
   oval(mint, 0.196, 0.046, 0.062, -0.004, -0.089, 0);

@@ -19102,3 +19102,90 @@ test('dent a washer, give it the only sock quarter and keep it off the board aft
     return [battle!.e.paidWasher, stage.units.has('foe-0'), battle!.e.get('foe-0').hp > 0];
   })).toEqual(['Big Red', false, true]);
 });
+
+for (const first of ['coin', 'water']) {
+  test('follow the ' + first + ' first at Suds and reunite the striped socks across a reload', async ({ page }) => {
+    const wet = first === 'water';
+    await page.setViewportSize(wet ? { width: 720, height: 392 } : { width: 360, height: 660 });
+    await openStory(page, 'shift-1', tale(['grukka', 'pip'], w => {
+      w.end('forward'); w.tale.level = 6; w.flag('market-hearing');
+      if (wet) { w.flag('blue-ration'); w.openChest({ id: 'snail', source: 'Battle' }); }
+    }), 7, { reduceMotion: wet });
+    await reach(page, '[data-choice=laundry]');
+    await expect(page.locator('.dialogue')).toContainText('LOOSE CHANGE');
+    await page.locator('.dialogue .next').tap();
+    await expect(page.locator('.dialogue')).toContainText('trousers');
+    const red = () => page.evaluate(() => {
+      const object = (name: string) => window.redline.stage.world.getObjectByName(name);
+      return [object('big-red')?.visible, object('washer-keys')?.visible, object('found-socks')?.visible];
+    });
+    expect(await red()).toEqual([true, false, false]);
+    const soap = '.marker:has-text("Check the coin return")', pipes = '.marker:has-text("Follow the water")';
+    await reach(page, wet ? pipes : soap);
+    await reach(page, '[data-choice=more-suds]');
+    await reach(page, wet ? soap : pipes);
+    await reach(page, '[data-choice=match-sock]');
+    await expect(page.locator('[data-choice=stripes]')).toBeVisible();
+    await page.locator(wet ? '[data-choice=heels]' : '[data-choice=dots]').tap();
+    await expect(page.locator('.dialogue')).toContainText(wet ? 'black heel' : 'polka dots');
+    await reach(page, '[data-choice=stripes]');
+    await expect(page.locator('.dialogue')).toContainText('side by side');
+    expect(await red()).toEqual([true, false, true]);
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+    await expect(page.locator('.dialogue')).toContainText('side by side');
+    expect(await red()).toEqual([true, false, true]);
+    await reach(page, '.dialogue:has-text("Something jingles") .next');
+    await expect(page.locator('.dialogue')).toContainText('Tin Snail');
+    expect(await red()).toEqual([true, true, true]);
+    if (wet) await expect(page.locator('.dialogue')).toContainText('16 silver');
+    else await expect(page.locator('.dialogue [data-drop=snail]')).toContainText('Late transfer');
+    await reach(page, '.dialogue:has-text("One more shift") .next');
+    await expect.poll(async () => (await saved(page)).chapter).toBe('shift-2');
+    await expect.poll(async () => (await saved(page)).tale.flags).toContain('matched-pair');
+    const result = (await saved(page)).tale;
+    expect(result.pack?.filter(f => f.id === 'snail')).toHaveLength(1);
+    expect(result.silver).toBe(wet ? 26 : 10);
+  });
+}
+
+test('inspect Big Red up close, open the slot in the real shift and find the same washer at the wall', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 786 });
+  await openStory(page, 'shift-1', tale([], w => {
+    w.end('forward'); w.tale.level = 6; w.flag('market-hearing');
+  }), 6, { reduceMotion: true, challenge: 'easy' });
+  await reach(page, '[data-choice=laundry]');
+  await reach(page, '.marker:has-text("Look inside Big Red")');
+  await expect(page.locator('.dialogue')).toContainText('striped sock');
+  await reach(page, '[data-choice=scrap]');
+  await reach(page, '.dialogue:has-text("slot pops open") .next');
+  await expect(page.locator('.goal')).toContainText('Stop the washers');
+  const red = page.locator('.line button', { hasText: 'Big Red' });
+  await expect(red).toHaveCount(1);
+  expect(await page.evaluate(() => window.redline.stage.world.getObjectByName('big-red')?.visible)).toBe(false);
+  const lesson = page.locator('.lesson button');
+  if (await lesson.isVisible()) await lesson.tap();
+  await page.getByRole('tab', { name: 'Attack' }).tap();
+  await page.locator('[data-action^="strike:main:"]').first().tap();
+  await red.tap();
+  await page.locator('.tip .go').tap();
+  await page.getByRole('tab', { name: 'Skills' }).tap();
+  await expect(page.locator('[data-action=return-quarter]')).toHaveClass(/suggested/);
+  await page.locator('[data-action=return-quarter]').tap();
+  await red.tap();
+  await page.locator('.tip .go').tap();
+  await expect(page.locator('.dialogue')).toContainText('Big Red is back against the wall');
+  const check = () => page.evaluate(() => ['big-red', 'red-return', 'white-return'].map(id => window.redline.stage.world.getObjectByName(id)?.visible));
+  expect(await check()).toEqual([false, true, false]);
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.dialogue')).toContainText('extension cord');
+  expect(await check()).toEqual([false, true, false]);
+  await page.locator('.dialogue .next').tap();
+  await expect(page.locator('.dialogue')).toContainText('long blue sock');
+  await reach(page, '.dialogue:has-text("One more shift") .next');
+  await expect.poll(async () => (await saved(page)).chapter).toBe('shift-2');
+  const flags = (await saved(page)).tale.flags;
+  expect(flags).toEqual(expect.arrayContaining(['red-returned', 'suds-spared', 'shift-laundry']));
+  expect(flags).not.toContain('suds-scrapped');
+});

@@ -1,6 +1,7 @@
 import { RAIL_START, RAIL_END } from '../rules/trolley';
 import type { Cast } from '../rules/monster';
 import type { Chapter, Director } from './director';
+import { laundry } from './suds';
 import { KAVI, LUZ } from './market';
 import { ALBA, CITY_ACT, here } from './number-six';
 import { as, only } from './people';
@@ -14,81 +15,6 @@ export const SHIFTS = [
 
 export function remaining(w: World) {
   return SHIFTS.filter(job => !w.has('shift-' + job.id));
-}
-
-async function laundry(d: Director, w: World) {
-  await d.scene('laundry', 'day');
-  const boss = here(ALBA, 'alba', 6, 5, 9, 5);
-  await d.crowd([boss]);
-  await d.look({ x: 8, y: 4.6 }, 1.1);
-  await d.say(null, 'Suds on Eighth. A sign over the machines says PLEASE REMOVE ALL LOOSE CHANGE. Everything in the room is vibrating.');
-  await d.say(ALBA, 'The keys to the flats are in the big red one. I know this because those are my trousers.');
-  await d.say(ALBA, 'I went home for lunch and the laundry came after me. Had to climb a tree.');
-  const find = await d.roam([
-    { id: 'soap', label: 'Check the coin return', at: { x: 9, y: 1 }, height: 1.4 },
-    { id: 'pipes', label: 'Follow the water', at: { x: 11, y: 10 } },
-    { id: 'dryer', actor: boss.id, label: 'Help Alba', at: boss.at, height: 3.2, purpose: 'lead' },
-  ]);
-  if (find === 'soap') {
-    w.flag('suds-coin');
-    await d.say(null, 'A stack of quarters. Each bears a small red sock instead of a head. Every time a machine gets to the rinse cycle, another quarter comes out.');
-    await d.say(ALBA, 'It’s been trying to pay us to take the washing out.');
-  }
-  if (find === 'pipes') {
-    w.flag('suds-pipe');
-    await d.say(null, 'The inlet pipe is sputtering. A beat, a breath, another beat.');
-    if (w.has('blue-ration')) await d.say(ALBA, 'That’s the other ward coming on. They get ten minutes of air, we get ten minutes of hot water.');
-    else await d.say(null, 'A little of the school choir makes it through. They’re getting to the hard part.');
-  }
-  const fix = await d.choose(ALBA, 'There it goes again. What do you want to try?', [
-    ...only(w.has('suds-coin'), { id: 'refund', text: 'Take the refund. Open the door at the end of the rinse.' }),
-    ...only(w.has('suds-pipe') && !w.has('blue-ration'), { id: 'purge', text: 'Open the air valve on the downbeat.', why: 'Fin’s choir' }),
-    ...only(w.along('pip'), { id: 'pockets', text: 'Pip, can you pick a moving pocket?' }),
-    { id: 'stop', text: 'Pull out the fuse without getting wet.', check: { skill: 'crafting', dc: 21 } },
-    { id: 'scrap', text: 'Break up the machines.', why: 'Fight the runaway washers' },
-    { id: 'cut', text: 'Shut off the main. Empty the tanks.', why: 'The new flats won’t have running water' },
-  ]);
-  if (fix.id === 'scrap' || fix.passed === false) {
-    if (fix.passed === false) await d.say(null, 'You get the fuse. A second later it springs out of your hand and shoots back into the box.');
-    await d.say(ALBA, 'Mind your knees. They’ll knock you flat. Anything electrical ought to short them out.');
-    await d.say(null, w.has('suds-coin') ? 'One of the sock quarters is still warm. The others have turned back into buttons.'
-      : 'The coin return rattles. A single quarter rolls across the floor to you. In place of a head it has a little red sock.');
-    await d.say(ALBA, 'Hit one or tip it over and the slot pops open. Get beside it and give it the quarter. That’ll stop one, anyway.');
-    await d.crowd([]);
-    const washers: Cast[] = [
-      { id: 'spin-cycle', name: 'Big Red', at: { x: 13, y: 7 }, hp: 36, look: { ...ALBA.look, body: 'washer', tint: '#cf493a', scale: 1.14, features: [] } },
-      { id: 'spin-cycle', name: 'Permanent Press', at: { x: 16, y: 4 } },
-      { id: 'spin-cycle', name: 'Delicates', at: { x: 17, y: 2 }, hp: 18, round: 2 },
-    ];
-    await d.meet(washers);
-    const result = await d.fight(washers, { kind: 'slay', quarter: true });
-    w.afterFight(result);
-    await d.crowd([boss]);
-    if (result.defeated !== 0) w.flag('suds-scrapped');
-    if (result.paidWasher) {
-      w.flag('suds-spared');
-      if (result.paidWasher === 'Big Red') w.flag('red-returned');
-      await d.say(ALBA, result.paidWasher + ' is back against the wall. Still plugged in. I’d love to know where it went to get the extension cord.');
-    }
-    await d.say(null, w.has('red-returned') ? 'Big Red gives a little cough. A long blue sock lands in Alba’s lap. The key ring is inside it.'
-      : 'One last sock arcs out of the wreckage. The key ring is inside it.');
-  } else if (fix.id === 'cut') {
-    w.flag('dry-flats');
-    await d.say(null, 'The drums slow to a stop. Alba wrings out a pair of trousers and tips thirty front-door keys onto the table.');
-  } else {
-    if (fix.id === 'pockets') {
-      await d.say(as('pip'), 'Yes. Can you keep a straight face? This used to be my first act.');
-      w.regard('pip', 1);
-    }
-    await d.say(null, 'The door swings open. In the middle of a great warm ball of towels is a pair of work trousers, folded neatly in half. Something jingles.');
-    w.flag('suds-open');
-  }
-  await d.say(ALBA, 'I’ve been putting people on buses all week. Tonight I get to give them a key.');
-  if (w.has('clinic-load')) {
-    w.flag('clinic-rooms');
-    await d.say(ALBA, 'Joe says you won’t need the bed he saved you. I can put a nurse in it. That gives us a night shift.');
-  }
-  w.did(w.has('dry-flats') ? 'Alba has thirty keys. The flats on Eighth still need water.' : 'Alba can offer every household on Plover Street a flat on Eighth.');
 }
 
 async function roofs(d: Director, w: World) {
