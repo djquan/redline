@@ -1,3 +1,4 @@
+import { dinner } from './club';
 import * as THREE from 'three';
 import { batchSolids, box, cyl, glow, mat } from './solids';
 
@@ -43,7 +44,7 @@ export function gallery() {
 }
 
 /** Leave the middle of the banquet table free for the singer. */
-export function banquet() {
+export function banquet(service = 0) {
   const g = new THREE.Group(), oak = mat('#794232'), cloth = mat('#962d43');
   for (const x of [-0.67, 0.67]) for (const z of [-1.6, 1.6]) {
     box(g, 0.15, 1.04, 0.15, x, 0, z, oak);
@@ -54,6 +55,11 @@ export function banquet() {
     box(g, 0.065, 0.52, 3.95, x, 0.65, 0, cloth);
     box(g, 0.09, 0.069, 3.96, x, 0.71, 0, gold);
     for (let i = -2; i <= 2; i++) box(g, 0.095, 0.16, 0.16, x, 0.91, i * 0.75, gold).rotation.x = Math.PI / 4;
+  }
+  if (service) {
+    batchSolids(g, [oak, cloth, gold]);
+    dinner(g, service);
+    return g;
   }
   for (const z of [-1.55, 1.55]) {
     const bird = new THREE.Group();

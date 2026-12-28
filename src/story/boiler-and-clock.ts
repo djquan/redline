@@ -1,7 +1,7 @@
 import type { Cast } from '../rules/monster';
 import type { Chapter, Speaker } from './director';
-import { VERA } from './fire-and-silver';
-import { JOE } from './market';
+import { VERA } from './furnace';
+import { JOE } from './long-table';
 import { here } from './number-six';
 import { TRAVELLER, as, only } from './people';
 
@@ -103,19 +103,24 @@ const waiters = [here(JOE, 'joe', 9, 6, 10, 5), here(host, 'host', 10, 5, 9, 6)]
 export const LONG_HOUR: Chapter['play'] = async (d, w) => {
   await d.scene('annuity', 'night');
   await d.crowd(waiters);
+  if (w.has('joe-dinner')) {
+    await d.showObject('last-plate', false);
+    await d.showObject('joe-place', false);
+  }
   await d.look({ x: 9.4, y: 5.3 }, 0.81);
-  await d.say(null, w.has('silver-twelve') ? 'The Long Table. Twelve napkins still lying on the chairs. A woman in red is collecting the engraved place cards.'
+  await d.say(null, w.has('silver-twelve') ? 'The Long Table. All twelve chairs are empty. A woman in red is collecting the engraved place cards.'
     : w.has('silver-broken') ? 'The Long Table. A woman in red is picking splinters out of the tablecloth.'
-    : 'The Long Table. In Niles Bell’s place sits a woman in red. She’s eating a potato with a little silver fork.');
+    : 'The Long Table. A woman in red stands between the tables, eating a potato with a little silver fork.');
   await d.say(JOE, 'Mrs. Glass. She owns the minutes between the courses. Tell her about the water.');
   await d.say(host, 'A river? How unusually straightforward. Give it an hour between the fish and the meat. It can take a hundred years to run through that hour. We’ll serve the trout tomorrow.');
   await d.look({ x: 10, y: 0.7 }, 0.62);
   await d.say(null, 'There is room on the clock for a thirteenth hour. There’s a small keyhole beside it.');
   await d.look({ x: 9.3, y: 5.5 }, 0.82);
-  if (w.has('soup-witness')) await d.say(JOE, 'I said I’d be your witness. I’ve got my old deed right here. The bit they didn’t let me keep a copy of.');
+  if (w.has('joe-dinner')) await d.say(JOE, 'I brought the deed. Turn it over. That’s a receipt for a potato. First meal break I’ve had in eight years.');
+  else if (w.has('soup-witness')) await d.say(JOE, 'I said I’d be your witness. I’ve got my old deed right here. The bit they didn’t let me keep a copy of.');
   if (w.has('silver-tab') && !w.has('club-paid')) await d.say(host, 'You still owe us a dinner. We’ll settle that now. Joe, take it out of my share.');
   const hour = await d.choose(host, 'I need an hour somebody owns. You can give me the first hour of your next day off. You can hardly call that dear.', [
-    ...only(w.has('soup-witness'), { id: 'deed-hour', text: '“Joe, show her what you signed.”', why: 'The promise at the soup kettle' }),
+    ...only(w.has('soup-witness'), { id: 'deed-hour', text: '“Joe, show her what you signed.”', why: w.has('joe-dinner') ? 'You served the twelfth dinner' : 'The promise at the soup kettle' }),
     ...only(w.has('club-offset') || w.has('orange-bill'), { id: 'heat-hour', text: 'Take an hour from the club’s unpaid heating bill.' }),
     ...only(w.has('silver-twelve'), { id: 'all-hour', text: 'Ask each of the twelve who walked out for five minutes.' }),
     { id: 'day-off', text: 'Give up an hour. Use it to hold the river.', why: 'Lose an hour on your next day off' },

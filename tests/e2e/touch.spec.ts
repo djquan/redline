@@ -15108,6 +15108,60 @@ test('a completed old save can follow the call with a replacement for Denise', a
   expect(after.tale.ending).toBe('forward');
 });
 
+test('Joe’s dinner · eleven seated guests, one empty place and a warm plate after a reload', async ({ page }) => {
+  test.setTimeout(105_000);
+  await page.setViewportSize({ width: 356, height: 650 });
+  await openStory(page, 'line-1', tale(['maren', 'pip', 'grukka'], w => {
+    w.tale.level = 4; w.end('open'); w.flag('ada-ticket');
+  }), 7, { reduceMotion: true, largeText: true });
+  const pick = (id: string) => reach(page, '[data-choice=' + id + ']');
+  const marker = (label: string) => reach(page, '.marker:has-text("' + label + '")');
+  const guests = () => page.evaluate(() => {
+    const { stage } = window.redline;
+    return {
+      seated: [...stage.units.values()].filter(u => u.actor.root.getObjectByName('bench-seat')).length,
+      joe: !!stage.units.get('extra-joe')?.actor.root.getObjectByName('bench-seat'),
+      book: !!stage.world.getObjectByName('club-orders'), cover: !!stage.world.getObjectByName('last-plate'),
+    };
+  });
+  await pick('silver');
+  await reach(page, '.dialogue:has-text("new cook") .next');
+  expect(await guests()).toEqual({ seated: 11, joe: false, book: true, cover: true });
+  await pick('menu');
+  await pick('last-order');
+  await marker('Order book');
+  await expect(page.locator('.dialogue')).toContainText('Eleven served');
+  await marker('Empty chair');
+  await expect(page.locator('.dialogue')).toContainText('J. THURSDAY');
+  expect(await page.evaluate(() => window.redline.heroes.some(c => c.pos.x === 12 && c.pos.y === 8))).toBe(false);
+  await page.setViewportSize({ width: 760, height: 412 });
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.dialogue')).toContainText('J. THURSDAY');
+  expect((await guests()).seated).toBe(11);
+  await marker('The waiter');
+  await marker('Serve supper');
+  const meal = () => page.evaluate(() => ['last-plate', 'club-potato', 'joe-place', 'joe-supper'].map(name =>
+    window.redline.stage.world.getObjectByName(name)?.visible));
+  await expect.poll(meal).toEqual([false, true, true, false]);
+  await pick('serve-clock');
+  await reach(page, '.dialogue:has-text("minute hand peels") .next');
+  await expect(page.locator('.dialogue')).toContainText('Eleven served');
+  expect(await meal()).toEqual([true, false, true, false]);
+  await marker('Serve supper');
+  await pick('serve-joe');
+  await reach(page, '.dialogue:has-text("twelve forks") .next');
+  expect(await guests()).toMatchObject({ seated: 12, joe: true });
+  expect(await meal()).toEqual([false, false, false, true]);
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.dialogue')).toContainText('still hot');
+  expect(await meal()).toEqual([false, false, false, true]);
+  expect((await guests()).seated).toBe(12);
+  await reach(page, '.dialogue:has-text("six silver") .next');
+  await expect.poll(async () => (await saved(page)).tale.flags).toEqual(expect.arrayContaining(['silver-twelve', 'joe-dinner', 'punch-silver']));
+});
+
 test('four tickets can be punched peacefully and both new talents chosen on a folded phone', async ({ page }) => {
   test.setTimeout(240_000);
   await page.setViewportSize({ width: 360, height: 640 });
@@ -15184,6 +15238,23 @@ test('bring Ada home, open the trunk and give a companion the doorstop on a narr
   const t = (await saved(page)).tale;
   expect(t.finds.pip).toEqual(['doorstop']);
   expect(t.flags).toEqual(expect.arrayContaining(['neighbors-called', 'crew-help', 'ada-home', 'plover-trunk', 'measured', 'clock-read', 'pledge-count']));
+});
+
+test('the twelfth guest keeps his coat and promises to testify at Union Market', async ({ page }) => {
+  await page.setViewportSize({ width: 344, height: 626 });
+  await openStory(page, 'union-market', tale(['pip'], w => {
+    w.end('open');
+    w.tale.level = 6;
+    for (const id of ['silver-twelve', 'joe-dinner', 'market-hearing']) w.flag(id);
+  }), 7, { reduceMotion: true, largeText: true });
+  await reach(page, '.dialogue:has-text("camp bed") .next');
+  await expect(page.locator('.speaker-name')).toHaveText('Joe Thursday');
+  await expect(page.locator('.dialogue')).toContainText('my place');
+  await page.locator('.dialogue .next').tap();
+  await expect(page.locator('.dialogue')).toContainText('copy of the deed');
+  await reach(page, '.marker:has-text("Read the jobs board")');
+  await reach(page, '.dialogue:has-text("two jobs") .next');
+  await expect.poll(async () => (await saved(page)).tale.flags).toContain('soup-witness');
 });
 
 test('settle the club bill, help the clinic and hear all three sides of the hearing at Union Market', async ({ page }) => {

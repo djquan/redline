@@ -1,4 +1,5 @@
 import type { Chapter, Director, Speaker } from './director';
+import { JOE } from './long-table';
 import { ALBA, CITY_ACT, here } from './number-six';
 import { TRAVELLER, WORKER, as, only } from './people';
 import type { World } from './world';
@@ -9,10 +10,6 @@ export const KAVI: Required<Speaker> = {
 export const LUZ: Required<Speaker> = {
   name: 'Luz', look: { ...TRAVELLER, skin: '#c0734e', cloth: '#6d3d99', accent: '#ffb450', features: ['red-sneakers', 'post-coat'] },
 };
-export const JOE: Required<Speaker> = {
-  name: 'Joe Thursday', look: { ...TRAVELLER, cloth: '#892e28', accent: '#efaa42', features: ['cap', 'glasses'] },
-};
-
 function atMarket() {
   return [here(ALBA, 'alba', 17, 4, 15, 6), here(KAVI, 'kavi', 8, 3, 7, 6),
     here(LUZ, 'luz', 3, 5, 5, 7), here(JOE, 'joe', 13, 10, 11, 7)] as const;
@@ -20,7 +17,7 @@ function atMarket() {
 
 async function bill(d: Director, w: World) {
   await d.look({ x: 13, y: 10 }, 0.78);
-  await d.say(JOE, 'Pardon me. Annuity Club. You left before I could bring your change.');
+  await d.say(JOE, 'Pardon me. Annuity Club. They let me out to collect the bill. I’ve been taking the long way round.');
   await d.say(null, 'Joe lays a knife and fork on either side of your signature.');
   const settle = await d.choose(JOE, 'One dinner, twelve places. Eighteen silver, or you can work it off on the lunch shift.', [
     ...only(w.tale.silver >= 18, { id: 'settle', text: 'Pay the bill.', why: '18 silver' }),
@@ -35,7 +32,7 @@ async function bill(d: Director, w: World) {
     w.flag('club-offset');
   } else {
     await d.say(null, 'You work the soup kettle. Joe takes the bread. The line goes around the market twice.');
-    await d.say(JOE, 'They took my house the same way. Let me know when you need a witness.');
+    await d.say(JOE, 'They took my kitchen the same way. Let me know when you need a witness.');
     w.flag('soup-witness');
   }
   w.flag('club-paid');
@@ -79,6 +76,18 @@ export const UNION_MARKET: Chapter = {
     await d.look({ x: 10.5, y: 4 }, 1.54);
     await d.say(null, 'Union Market. Fourteen stalls selling apples. One selling your own furniture back to you.');
     await d.say(null, 'A cook is reading out addresses. At each one somebody gets up, collects a key, and goes to lie down on a camp bed.');
+    if (w.has('joe-dinner')) {
+      await d.look(joe.at, 0.78);
+      await d.say(JOE, 'I turned up at the union hall this morning. My coat was on the peg. Eight years, and somebody kept my place.',
+        'I’ve still got my copy of the deed. If anyone asks you how the club gets its houses, I’ll stand up and tell them.');
+      w.flag('soup-witness');
+      w.did('Joe Thursday has his old job back. He offered to be your witness against the club.');
+    } else if (w.has('silver-left') || w.has('silver-broken') || w.has('silver-twelve')) {
+      await d.look(joe.at, 0.78);
+      await d.say(JOE, w.has('silver-left') ? 'Remember the waiter at the club? I took Mr. Bell’s chair when he left. Had my supper, put on my coat and came straight here.'
+        : w.has('silver-broken') ? 'Joe Thursday. I was the waiter at the club. When you broke the clock I told the manager my shift was over.'
+        : 'Remember the waiter at the club? One of the gentlemen walked me all the way here. Turned out we used to live on the same street.');
+    }
     if (w.has('silver-tab') && !w.has('club-paid')) await bill(d, w);
     for (;;) {
       const where = await d.roam([

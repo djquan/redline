@@ -39,7 +39,8 @@ test.each([
   [23, 'metro', 'wight'], [40, 'metro', 'ruffian-foe'], [57, 'window', 'skeletal-champion'],
   [57, 'annuity', 'skeletal-champion'], [108, 'tidecourt', 'skeletal-champion'],
 ] as const)('solo spellcasters have a fighting chance at %s · %s · %s without any loot', async (seed, scene, foe) => {
-  const trip = await read(seed, { fullCampaign: true });
+  const trip = await read(seed, { fullCampaign: true,
+    lean: choices => scene === 'annuity' ? choices.find(c => c.id === 'chimes')?.id : undefined });
   const fight = trip.fights.find(f => f.scene === scene && f.foes[0]?.id === foe)!;
   const full = fit(fight.foes, 4, fight.level);
   expect(full[0]!.against).toBe(fight.level);

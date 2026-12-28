@@ -1,5 +1,6 @@
 import type { Chapter, Director } from './director';
-import { ORANGE, SILVER } from './fire-and-silver';
+import { ORANGE } from './furnace';
+import { SILVER } from './long-table';
 import { ADA } from './other-side';
 import { type Line, TRANSFERS, unpunched } from './plover';
 import { as, only, setOut } from './people';

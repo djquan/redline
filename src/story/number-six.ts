@@ -1,7 +1,7 @@
 import type { Cast } from '../rules/monster';
 import { BOONS } from '../rules/boons';
 import type { Bystander, Chapter, Director, Speaker } from './director';
-import { NILES } from './fire-and-silver';
+import { NILES } from './long-table';
 import { ADA } from './other-side';
 import { TRAVELLER, WORKER, as, chorus, only } from './people';
 import type { World } from './world';

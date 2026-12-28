@@ -1,6 +1,6 @@
 import type { Chapter, Director, Speaker } from './director';
 import { EM } from './keep-talking';
-import { NILES } from './fire-and-silver';
+import { NILES } from './long-table';
 import { here } from './number-six';
 import { JOAN } from './other-side';
 import { DENISE, chorus, only } from './people';

@@ -1,7 +1,7 @@
 import { ballPlayers, BIRD } from './birthday-photo';
 import type { Chapter, Choice, Director, Speaker } from './director';
 import { SHOE } from './eleven-past';
-import { NILES } from './fire-and-silver';
+import { NILES } from './long-table';
 import { reflection } from './long-distance';
 import { SYLVIE, here } from './number-six';
 import { ADA } from './other-side';

@@ -93,6 +93,10 @@ export function cityPapers(t: Tale) {
   const has = (key: string) => t.flags.includes(key);
   const items = companionFavors(t).map(({ icon, name, who, text }) => ({ icon, name: name + ' · ' + who, text }));
   const link = service(t.flags);
+  if (has('joe-dinner')) items.push({ icon: 'note', name: 'Dinner for twelve', text: has('joe-home')
+    ? 'Joe Thursday has his kitchen back. Mrs. Glass kept the good pan.'
+    : has('soup-witness') ? 'Joe Thursday, the twelfth guest, offered to be a witness against the club.'
+    : 'The order book is closed. Joe Thursday kept the last slip for you. Twelve paid, twelve served.' });
   const ray = rayName(t);
   if (ray) items.push({ icon: 'silver-bell', name: 'Silver bell · ' + ray, text: has('call-ray')
     ? ray + ' led the wire eels away from the phone. Two rings to go home. Two rings back.'

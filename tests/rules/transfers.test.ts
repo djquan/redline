@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
 import { TRANSFERS, ticketText, unpunched } from '../../src/story/plover';
+import { cityPapers } from '../../src/story/network-notes';
 import { read, type Lean } from './reader';
 
 function orders(lines: string[]): string[][] {
@@ -13,6 +14,45 @@ const choose = (plan: string[]): Lean => (choices, w) => {
   if (w.has('ada-ticket')) return plan.find(id => choices.some(c => c.id === id));
 };
 const peaceful = ['flap', 'water', 'lumber', 'strike', 'menu', 'walk', 'write', 'low'];
+
+test('the twelfth dinner can be solved in any order and Joe recognizes you at the market', async () => {
+  const clues = ['clerk-book', 'empty-cover', 'waiter'];
+  for (const order of orders(clues)) {
+    const stops = [...order, 'serve-last'];
+    const trip = await read(57, { fullCampaign: true, through: 'union-market', quit: 0.13,
+      lean: choose(['silver', 'menu', 'last-order', 'serve-joe', ...peaceful]),
+      visit: ids => ids.includes(stops[0]!) ? stops.shift() : visit(ids) });
+    expect(trip.problems).toEqual([]);
+    expect(stops).toEqual([]);
+    expect(trip.fights.some(f => f.scene === 'annuity')).toBe(false);
+    expect(trip.tale.flags).toEqual(expect.arrayContaining(['joe-dinner', 'silver-twelve', 'soup-witness']));
+    expect(trip.lines.join(' ')).toContain('somebody kept my place');
+    expect(cityPapers(trip.tale).find(p => p.name === 'Dinner for twelve')?.text).toContain('witness');
+  }
+});
+
+test('giving Joe his dinner opens a way to buy back his kitchen in Act IV', async () => {
+  const trip = await read(83, { fullCampaign: true, through: 'spillway-1', quit: 0.14,
+    lean: choose(['silver', 'last-order', 'serve-joe', 'pipe-silver', 'deed-hour', ...peaceful]),
+    visit: ids => ['serve-last', 'inspect-silver'].find(id => ids.includes(id)) ?? visit(ids) });
+  expect(trip.problems).toEqual([]);
+  expect(trip.tale.flags).toEqual(expect.arrayContaining(['joe-dinner', 'soup-witness', 'deed-hour', 'joe-home']));
+  expect(trip.lines.join(' ')).toContain('receipt for a potato');
+  expect(cityPapers(trip.tale).find(p => p.name === 'Dinner for twelve')?.text).toContain('his kitchen back');
+});
+
+test('a wrong supper restarts only the course and the guests can still leave together', async () => {
+  const order = ['serve-last', 'empty-cover', 'serve-last'];
+  const guests = ['serve-clock', 'serve-joe'];
+  const trip = await read(18, { fullCampaign: true, through: 'line-1', quit: 0.22,
+    lean: cs => cs.some(c => c.id === 'serve-joe') ? guests.shift() : ['silver', 'family', 'last-order'].find(id => cs.some(c => c.id === id)),
+    visit: ids => ids.includes(order[0]!) ? order.shift() : undefined });
+  expect(trip.problems).toEqual([]);
+  expect(order).toEqual([]);
+  expect(guests).toEqual([]);
+  expect(trip.lines.join(' ')).toContain('Eleven served');
+  expect(trip.tale.flags).toContain('joe-dinner');
+});
 
 test('each of the 24 orders reaches level six without fighting or repeating a line', async () => {
   expect(routes).toHaveLength(24);

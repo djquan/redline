@@ -1,7 +1,8 @@
 import { SERVICES, type Service } from './services';
 import type { Chapter, Director, Speaker } from './director';
 import { reflection } from './long-distance';
-import { JOE, KAVI, LUZ } from './market';
+import { JOE } from './long-table';
+import { KAVI, LUZ } from './market';
 import { ALBA, here } from './number-six';
 import { JOAN } from './other-side';
 import { DENISE, WORKER, only } from './people';

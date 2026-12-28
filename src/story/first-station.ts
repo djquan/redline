@@ -1,6 +1,6 @@
 import type { Chapter, Director, Speaker } from './director';
 import { SHOE } from './eleven-past';
-import { NILES } from './fire-and-silver';
+import { NILES } from './long-table';
 import { type End, isEnding } from './letters';
 import { SALT } from './mile-zero';
 import { SYLVIE, here } from './number-six';
