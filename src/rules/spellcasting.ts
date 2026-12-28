@@ -132,7 +132,7 @@ function aimFor(e: Encounter, c: Creature, form: SpellForm): Aim {
 /** Each odd level adds a die. Keep the original shard rolls for pre-expansion replays. */
 const castingLevel = (c: Creature) => c.side === 'foe' ? Math.min(c.level, 4) : c.level;
 const heightened = (c: Creature, dice: string) => c.level >= 3 ? boosted(dice, { dice: spellRank(castingLevel(c)) - 1 }) : dice;
-const shardDie = (c: Creature) => castingLevel(c) < 5 ? '1d4+1' : boosted('1d4+1', { dice: Math.floor(c.level / 4) });
+export const shardDie = (c: Creature) => castingLevel(c) < 5 ? '1d4+1' : boosted('1d4+1', { dice: Math.floor(c.level / 4) });
 
 /** What a casting rolls for damage against one target. */
 const damageOf = (e: Encounter, c: Creature, spell: Spell, form: SpellForm, t: Creature) => baseDamage(e, c, spell, form, t).map((d, i) => (i || spell.id === 'heal' || spell.id === 'force-barrage' ? d : { ...d, dice: heightened(c, d.dice) }));

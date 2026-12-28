@@ -6,6 +6,7 @@ import type { Encounter } from './encounter';
 import { type Pt, burst, cone, distance, key } from './grid';
 import { signalRoute } from './signals';
 import { runCable } from './relay';
+import { shardDie } from './spellcasting';
 import { SIGNATURES } from './signatures';
 
 interface Option { command: Command; score: number }
@@ -19,6 +20,9 @@ function value(e: Encounter, c: Creature, target: Creature, expected: number): n
   const share = Math.min(1, expected / target.hp);
   const head = e.goal.kind === 'leader' && e.goal.id === target.id ? 4 : 0;
   const focus = e.creatures.some((x) => x.side === c.side && x !== c && e.inReach(x, target, 5)) ? 1 : 0;
+  // A flat bonus per attack made the party swing a staff at the leader
+  // three times rather than spend two actions on a much stronger spell.
+  if (isHero(c)) return (Math.min(expected, target.hp) + share * 5) * (1 + (focus + head) / 8);
   return (Math.min(expected, target.hp) + share * 5 + focus + head) * (spared(e, c, target) ? MERCY : 1);
 }
 
@@ -245,16 +249,23 @@ function scoreSpell(e: Encounter, c: Creature, a: Action, foes: Creature[], cons
   const damage = (f: Creature) => {
     if (!spell.damage) return 0;
     if ((spell.traits.includes('void') && isUndead(f)) || (spell.traits.includes('mental') && e.immuneTo(f, 'mental'))) return 0;
+    if (isHero(c) && spell.id === 'force-barrage') return e.soak(f, [{ type: 'force', amount: average(shardDie(c)) }]).total;
+    const preview = a.preview?.(f);
+    if (isHero(c) && preview?.damage) {
+      const [normal, critical] = preview.damage, [crit, hit, rest] = preview.odds;
+      return crit * critical + normal * (hit + (spell.defense === 'ac' ? 0 : rest * 0.4));
+    }
     const raw = spell.damage.reduce((s, d) => s + (f.immune.includes(d.type) ? 0 : Math.max(0, average(d.dice) + (f.weak[d.type] ?? 0) - (f.resist[d.type] ?? 0))), 0);
-    if (!a.preview) return raw;
-    const [crit, hit, rest] = a.preview(f).odds;
+    if (!preview) return raw;
+    const [crit, hit, rest] = preview.odds;
     return raw * (crit * 2 + hit + (spell.defense === 'ac' ? 0 : rest * 0.4));
   };
   /** What the floor does to everybody else, friends counting against it. */
   const spread = (f: Creature) => [...new Set(spell.damage?.map((d) => d.type))].flatMap((type) => e.stirs(f, type).caught).reduce((s, x) => s + (x.side === c.side ? -5 : 3), 0);
   const debuff: Record<string, number> = { fear: 7, enfeeble: 5, 'dizzying-colors': 7, sleep: 7, command: 5, bane: 3, 'charming-push': 3, 'phantom-pain': 3, grease: 5, daze: 0.5 };
   const worth = (f: Creature) => {
-    let v = damage(f) > 0 ? value(e, c, f, damage(f)) + spread(f) : 0;
+    const expected = damage(f);
+    let v = expected > 0 ? value(e, c, f, expected) + spread(f) : 0;
     const bonus = debuff[spell.id];
     if (bonus && a.preview && !e.immuneTo(f, 'mental') && !(spell.id === 'fear' && condition(f, 'frightened')) && !(spell.id === 'enfeeble' && condition(f, 'enfeebled')) && !(spell.id === 'grease' && condition(f, 'prone')) && !condition(f, 'unconscious')) { const [crit, hit, rest] = a.preview(f).odds; v += bonus * (crit * 1.5 + hit + rest * 0.25); }
     return v;
@@ -287,7 +298,9 @@ function scoreSpell(e: Encounter, c: Creature, a: Action, foes: Creature[], cons
       if (!ranked.length) return;
       const chosen = spell.id === 'force-barrage' ? ranked.slice(0, 1) : ranked.slice(0, aim.count);
       const shards = spell.id === 'force-barrage' ? a.cost : 1;
-      consider(a, chosen.reduce((s, x) => s + (shards > 1 ? value(e, c, x.f, 3.5 * shards) : x.v), 0) * scarce, { creatures: chosen.map((x) => x.f.id) });
+      // All three volleys spend a slot. Prefer more shards while they're useful.
+      const saved = isHero(c) ? (shards - 1) * 0.08 : 0;
+      consider(a, chosen.reduce((s, x) => s + (shards > 1 ? value(e, c, x.f, damage(x.f) * shards) : x.v), 0) * (scarce + saved), { creatures: chosen.map((x) => x.f.id) });
       return;
     }
     case 'burst': { const aim = a.aim; for (const f of foes) if (distance(c.pos, f.pos) <= aim.range) consider(a, area(burst(f.pos, aim.radius)) * scarce, { point: f.pos }); return; }
