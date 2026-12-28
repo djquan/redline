@@ -96,6 +96,8 @@ const OUTDOOR: Record<TimeOfDay, Mood> = {
   night: { sky: '#0d131f', fog: '#0d131f', hemi: ['#8ba6d8', '#3a4358', 1.7], sun: ['#a8c2f2', 1.7, [12, 24, -4]], lamps: 46, exposure: 1.15 },
 };
 const INDOOR: Record<string, Mood> = {
+  kiln: { sky: '#28100e', fog: '#341818', hemi: ['#d5ac92', '#782b22', 1.35], sun: ['#ffe0a3', 1.36, [10, 21, 8]], lamps: 34, exposure: 1.12 },
+  annuity: { sky: '#0f1223', fog: '#242641', hemi: ['#dbe5ff', '#72524b', 1.7], sun: ['#feefe2', 1.9, [-12, 24, 8]], lamps: 39, exposure: 1.08 },
   tavern: { sky: '#120c09', fog: '#120c09', hemi: ['#e5defb', '#724333', 1.27], sun: ['#e5deff', 1.06, [8, 24, 14]], lamps: 34, exposure: 1.1 },
   hall: { sky: '#120a0a', fog: '#120a0a', hemi: ['#ffe6c4', '#5c3a34', 1.45], sun: ['#ffd9a0', 1.3, [8, 24, 14]], lamps: 34, exposure: 1.1 },
   studio: { sky: '#100d1c', fog: '#191025', hemi: ['#e1d0ff', '#64352c', 1.5], sun: ['#cde4ff', 1.15, [14, 22, 11]], lamps: 38, exposure: 1.15 },
@@ -284,7 +286,7 @@ export class Stage {
       this.rain = windows.rain;
       this.set.add(windows.group, lectureDesk());
     }
-    if (scene.id === 'ruin' || scene.id === 'creek') {
+    if (scene.id === 'ruin' || scene.id === 'creek' || scene.id === 'orchard') {
       this.woods = woodland(scene, time, UNIT);
       this.set.add(this.woods.group);
     }

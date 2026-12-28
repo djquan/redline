@@ -30,6 +30,10 @@ for (const id of selected.length ? selected : ids) {
       bridge: [6, 6.1, 1.08],
       hall: [10.8, 4.35, 1.13],
       lecture: [10.65, 3.78, 0.93],
+      tidecourt: [9.6, 4, 1.15],
+      orchard: [7.8, 3.9, 1.26],
+      kiln: [9.4, 2.9, 1.12],
+      annuity: [9.4, 4.2, 1.28],
       yard: [10.8, 3.16, 1.1],
     }[scene];
     if (view) stage.survey({ x: view[0], y: view[1] }, view[2]);

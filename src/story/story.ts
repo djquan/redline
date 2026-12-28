@@ -1,3 +1,4 @@
+import { OTHER_LINES } from './transfers';
 import { OTHER_SIDE } from './other-side';
 import { isEnding } from './letters';
 import type { Tale } from './world';
@@ -12,7 +13,7 @@ import { TOLLGATE } from './tollgate';
 export const ACT_ONE: Chapter[] = [...TOLLGATE, SIDING.first, CITY.farragut, CITY.mall, SIDING.second, WINDOW, LOCAL, CITY.street, SIDING.third, LAST_TRAIN, DOORS];
 export const ENDINGS = Object.keys(NAMES).length;
 
-export const STORY: Chapter[] = [...ACT_ONE, OTHER_SIDE];
+export const STORY: Chapter[] = [...ACT_ONE, OTHER_SIDE, ...OTHER_LINES];
 
 /** A completed pre-expansion save still has its final tale. Keep the old journal
  * intact until the player elects to cross, so Dead Letters can show the trip. */

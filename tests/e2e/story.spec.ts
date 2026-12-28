@@ -205,3 +205,29 @@ test('finish another adventure with the same ending and return to the signed rep
   await expect(page.locator('.reply-slip')).not.toContainText('On air');
   expect((await saved(page)).endings).toEqual(['dark']);
 });
+
+for (const [line, plan, after] of [
+  ['Blue', [/Blue Line/, /Help the Queen/, /Take my watch/], 'divers break'],
+  ['Orange', [/Orange Line/, /Play a sleeve/, /Turn the belt/], 'A whole shift'],
+  ['Green', [/Green Line/, /Follow Leon/, /Face the pack/], 'handful of pips'],
+  ['Silver', [/Silver Line/, /I know a girl/, /Break the clock/], 'The minute hand'],
+] as const) {
+  test(`the ${line} Line battle returns to the person whose ticket we need`, async ({ page }) => {
+    test.setTimeout(360_000);
+    await openStory(page, 'line-1', tale(['maren', 'grukka', 'pip'], w => {
+      w.end('open');
+      w.flag('ada-ticket');
+      w.tale.level = 4;
+    }), 7, { reduceMotion: true, challenge: 'easy' });
+    await tell(page, [...plan], async () => !!(await page.locator('.end:visible').count()));
+    if (line === 'Orange') await lightSignals(page);
+    else await playFight(page);
+    await expect(page.locator('.dialogue')).toBeVisible();
+    await expect(page.locator('.dialogue')).toContainText(after);
+    expect((await saved(page)).trail.entries.some(e => e.k === 'fight')).toBe(true);
+    await tell(page, [], async () => (await saved(page)).chapter === 'line-2');
+    const t = (await saved(page)).tale;
+    expect(t.flags).toContain('punch-' + line.toLowerCase());
+    expect(t.aboard).toBe(0);
+  });
+}

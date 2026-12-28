@@ -1,0 +1,136 @@
+import type { Chapter, Director } from './director';
+import { ORANGE, SILVER } from './fire-and-silver';
+import { ADA } from './other-side';
+import { type Line, TRANSFERS, unpunched } from './plover';
+import { as, only, setOut } from './people';
+import { campers } from './siding';
+import { BLUE, GREEN } from './water-and-wood';
+import type { World } from './world';
+
+const journeys: Record<Line, Chapter['play']> = { blue: BLUE, green: GREEN, orange: ORANGE, silver: SILVER };
+const sceneFor: Record<Line, string> = { blue: 'tidecourt', green: 'orchard', orange: 'kiln', silver: 'annuity' };
+const favors: Record<Line, string> = {
+  blue: 'The cuttings will reach the surface.',
+  green: 'Blue water might wake the roots.',
+  orange: 'The club can pay the heat bill.',
+  silver: 'Niles might know the tune.',
+};
+
+function advice(w: World, id: Line) {
+  if ((id === 'blue' && w.has('punch-green')) || (id === 'green' && w.has('punch-blue')) ||
+      (id === 'orange' && w.has('punch-silver')) || (id === 'silver' && w.has('orange-song'))) return favors[id];
+  if (id === 'orange' && w.has('punch-green')) return 'Try the pear cuttings as fuel.';
+  if (id === 'silver' && w.has('punch-green')) return 'Show them the height marks.';
+  return undefined;
+}
+
+const routeNames = ['Four Fares', 'A Hole in the Ticket', 'The Return Half', 'The Last Punch'];
+
+export const TRANSFER_CHAPTERS: Chapter[] = routeNames.map((title, index) => ({
+  id: 'line-' + (index + 1), title, place: 'Act II · The Other Lines',
+  lead(w, scene) {
+    const route = TRANSFERS.find(r => sceneFor[r.id] === scene);
+    if (route && !w.has('punch-' + route.id)) return route.line + ' Line · ' + route.purpose;
+    return unpunched(w.tale).length ? 'Ride each of the four lines to restore Plover Street.' : 'Take the punched tickets back to Ada.';
+  },
+  async play(d, w) {
+    await d.scene('glass');
+    await d.crowd([{ ...ADA, id: 'extra-ada', at: { x: 7, y: 6 }, facing: { x: 5, y: 6 } }]);
+    await d.look({ x: 7.5, y: 5.7 }, 0.93);
+    const left = unpunched(w.tale);
+    if (index === 0) {
+      await d.say(null, 'Behind the glass, the rails go on for miles. Trains climb between platforms like stitches. Below your feet a porter wheels a cart across the sky.');
+      await d.say(ADA, 'I’ll stay right here by the clock. When the hands meet I can hear Mum at the other end.');
+    } else if (index === 1) {
+      await d.say(ADA, 'I tried calling your station. A nice lady answered. She said you’d only been gone a second.');
+    } else if (index === 2) {
+      await d.say(ADA, 'Good news. Mum’s found the cat. Bad news. He can get through the flap and she can’t.');
+    } else {
+      await d.say(null, 'Ada has drawn a plan of her kitchen in the dust. She adds a chair for you.');
+    }
+    const pick = await d.choose(ADA, left.length === 1 ? 'Just this one left. Then we can go home.' : 'Which ticket do you want?', left.map(route => ({
+      id: route.id, text: route.line + ' Line · ' + route.stop, why: advice(w, route.id) ?? route.purpose,
+    })));
+    const route = left.find(r => r.id === pick.id)!;
+    if (!index) w.flag('first-' + route.id);
+    await journeys[route.id](d, w);
+    w.flag('punch-' + route.id);
+    w.tell(`${route.line} ticket punched · ${5 - left.length} of 4`);
+    w.earn(6);
+    await d.say(null, 'The punch spits six silver into the change tray. Stamped along the rim of each coin is the same address. 6 Plover Street.');
+  },
+}));
+
+async function layover(d: Director, w: World) {
+  await d.scene('siding', 'night', 'solo');
+  await d.crowd(campers(w));
+  await d.look({ x: 9.5, y: 7.5 }, 0.91);
+}
+
+export const MIDWAY: Chapter = {
+  id: 'halfway', title: 'Half a House', place: 'The Siding · Act II',
+  lead: () => 'Pick a new talent and choose who rides the next two lines.',
+  async play(d, w) {
+    await layover(d, w);
+    await d.say(null, 'There’s a bit of a kitchen at the Siding. Just two pieces of it.',
+      [w.has('punch-green') && 'A patch of floor with a clean rectangle where the stove stood.',
+        w.has('punch-blue') && 'A running tap, at just the right height for a child.',
+        w.has('punch-orange') && 'The smell of toast, getting steadily darker.',
+        w.has('punch-silver') && 'An old man’s good coat hanging from a peg in thin air.'].filter(Boolean).join(' '));
+    const search = await d.choose(null, 'A piece of paper is working its way out of the earth between them.', [
+      { id: 'lift', text: 'Pull it free.' },
+      { id: 'write', text: 'Write to Ada’s mother on the bit you can see.' },
+      ...only(w.ours('pip'), { id: 'pip', text: 'Pip, can you get a hand underneath?' }),
+    ]);
+    if (search.id === 'pip') {
+      w.regard('pip', 1);
+      w.flag('half-key');
+      await d.say(as('pip'), 'Cold. Somebody’s holding the other end. Here, take this. She’s pushed a little brass key into my hand.');
+      w.did('A hand below the Siding passed Pip a brass key.');
+    } else if (search.id === 'write') {
+      w.flag('half-note');
+      await d.say(null, 'You write SHE’S WITH US. A brown circle soaks through the paper. A moment later someone traces a heart in the coffee.');
+    } else {
+      w.flag('half-plan');
+      await d.say(null, 'A street plan. The rooms of Number Six are drawn in blue. Red pencil marks the load-bearing walls. Someone’s circled a little door under the stairs.');
+    }
+    await d.say(null, 'Printed on the bottom edge in tiny letters. “Compulsory purchase. Property required for construction of First Station.”');
+    w.did('The railway wants the Bells’ house for something called First Station.');
+    w.grow(await d.grow());
+    if (w.mates.length) await setOut(d, w);
+    await d.gather();
+    await d.departures('PLATFORM ZERO', unpunched(w.tale).map(r => r.line.toUpperCase() + ' LINE'));
+    await d.say(null, 'The coins in your pocket roll to the same side. Time to go.');
+  },
+};
+
+export const CROSSING: Chapter = {
+  id: 'plover-map', title: 'The Missing Street', place: 'Platform Zero · Act II',
+  lead: () => 'Fit the four tickets together and find Number Six.',
+  async play(d, w) {
+    await d.scene('glass');
+    await d.crowd([{ ...ADA, id: 'extra-ada', at: { x: 7, y: 6 }, facing: { x: 5, y: 6 } }]);
+    await d.look({ x: 7.4, y: 5.8 }, 0.72);
+    await d.say(null, 'Ada lays the four tickets on the glass. The holes line up. Through them you can see a blue door.');
+    await d.say(ADA, 'Mum? We did it. You can let go now.');
+    await d.say(null, 'A hand reaches under the door and makes the smallest possible beckoning movement. The door gets smaller. The street beneath it is moving away.');
+    const call = await d.choose(ADA, 'She’s trying to tell us something.', [
+      { id: 'low', text: 'Knock low, down by the cat flap.' },
+      ...only(w.has('half-key'), { id: 'brass', text: 'Put the brass key through the holes.', why: 'Pip took it from her hand' }),
+      { id: 'map', text: 'Turn all four tickets over.' },
+    ]);
+    if (call.id === 'brass') {
+      w.flag('plover-under');
+      await d.say(null, 'A staircase lights up under the street, one step at a time. A way in without going past the guards.');
+    } else if (call.id === 'low') {
+      w.flag('plover-knock');
+      await d.say(null, 'Three knocks come back. A voice, hoarse with dust. “Send for the tenants. All of them.”');
+    }
+    await d.say(null, 'On the backs, a map. A hundred streets have been cut from a hundred towns and stitched into a city. Plover Street is a thin blue line at the edge. A crew is already taking up the pavement.');
+    await d.say(ADA, 'We’re going down there. I know the way from the market. You can come too if you like.');
+    w.did('The four tickets make a map. Find Ada’s mother before the demolition crew takes Plover Street.');
+    w.grow(await d.grow());
+  },
+};
+
+export const OTHER_LINES = [...TRANSFER_CHAPTERS.slice(0, 2), MIDWAY, ...TRANSFER_CHAPTERS.slice(2), CROSSING];

@@ -15065,3 +15065,42 @@ test('a completed old save can follow the call with a replacement for Denise', a
   expect(after.tale.bonds.grukka.standing).toBe('along');
   expect(after.tale.ending).toBe('forward');
 });
+
+test('four tickets can be punched peacefully and both new talents chosen on a folded phone', async ({ page }) => {
+  test.setTimeout(240_000);
+  await page.setViewportSize({ width: 360, height: 640 });
+  await openStory(page, 'line-1', tale(['maren', 'pip'], w => {
+    w.tale.level = 4;
+    w.end('forward');
+    w.flag('ada-ticket');
+    w.flag('ada-mother');
+  }), 7, { reduceMotion: true });
+  const pick = (id: string) => reach(page, '[data-choice=' + id + ']');
+  const learn = async (id: string) => {
+    await reach(page, '[data-grow=you] [data-talent=' + id + ']');
+    await page.locator('.growth .primary').tap();
+  };
+  await pick('blue');
+  await reach(page, '.marker:has-text("Listen at the window")');
+  await pick('flap');
+  await pick('green');
+  await reach(page, '.marker:has-text("Read the bench")');
+  await pick('water');
+  await pick('write');
+  await learn('signal-runner');
+  await page.locator('.muster .primary').tap();
+  await pick('orange');
+  await reach(page, '.marker:has-text("Read the time cards")');
+  await pick('strike');
+  await pick('silver');
+  await pick('menu');
+  await pick('walk');
+  await pick('low');
+  await learn('side-by-side');
+  await expect.poll(async () => (await saved(page)).tale.level).toBe(6);
+  const { tale: t } = await saved(page);
+  expect(t.learned.you?.slice(-2)).toEqual(['signal-runner', 'side-by-side']);
+  expect(t.flags).toEqual(expect.arrayContaining(['blue-air', 'green-library', 'orange-union', 'silver-left', 'plover-knock']));
+  expect(t.silver).toBe(24);
+  expect(t.ending).toBe('forward');
+});

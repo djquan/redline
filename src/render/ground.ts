@@ -575,7 +575,7 @@ function loadingBay(g: Ctx, width: number) {
 }
 
 function markings(s: Scene, g: Ctx, w: number) {
-  if (s.id === 'ruin' || s.id === 'creek') forestFloor(s, g, PX);
+  if (s.id === 'ruin' || s.id === 'creek' || s.id === 'orchard') forestFloor(s, g, PX);
   if (s.id === 'ruin') contactShadows(s, g);
   if (s.id === 'yard') { loadingBay(g, w); contactShadows(s, g); }
   if (s.id === 'siding') clearing(g);
@@ -615,7 +615,7 @@ function markings(s: Scene, g: Ctx, w: number) {
     g.restore();
     contactShadows(s, g);
   }
-  if (s.id === 'tavern' || s.id === 'siding' || s.id === 'metro' || s.id === 'mall' || s.id === 'georgetown') contactShadows(s, g);
+  if (s.id === 'tidecourt' || s.id === 'annuity' || s.id === 'kiln' || s.id === 'tavern' || s.id === 'siding' || s.id === 'metro' || s.id === 'mall' || s.id === 'georgetown') contactShadows(s, g);
   if (s.id === 'tavern') innFloor(g);
   if (s.id === 'lecture') { academyFloor(g); contactShadows(s, g); }
   if (s.id === 'crypt') funeralWalk(g);
@@ -671,7 +671,7 @@ export function buildGround(s: Scene): THREE.Group {
   mesh.rotation.x = -Math.PI / 2;
   mesh.position.set(((left + right) / 2) * UNIT, 0, ((top + bottom) / 2) * UNIT);
   // Draw the transparent floor before the moonlight, snow and fireflies.
-  if (s.id === 'tavern' || s.id === 'ruin' || s.id === 'creek') mesh.renderOrder = -1;
+  if (s.id === 'tavern' || s.id === 'ruin' || s.id === 'creek' || s.id === 'orchard') mesh.renderOrder = -1;
   mesh.receiveShadow = true;
   const out = new THREE.Group();
   out.add(mesh);
@@ -685,7 +685,7 @@ function water(s: Scene, left: number, right: number): THREE.Mesh {
   const m = new THREE.Mesh(new THREE.PlaneGeometry((right - left) * UNIT, (y1 - y0) * UNIT, 1, 1), new THREE.MeshStandardMaterial({ color: '#4f7f96', roughness: 0.18, metalness: 0.35, transparent: true, opacity: 0.8 }));
   m.name = 'water';
   // Draw the pool and its glints before the alpha-cut path can write depth over them.
-  if (s.id === 'mall') m.renderOrder = -2;
+  if (s.id === 'mall' || s.id === 'tidecourt') m.renderOrder = -2;
   m.rotation.x = -Math.PI / 2;
   m.position.set(((left + right) / 2) * UNIT, -0.22, ((y0 + y1) / 2) * UNIT);
   m.receiveShadow = true;

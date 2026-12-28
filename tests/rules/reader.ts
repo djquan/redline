@@ -25,7 +25,7 @@ const NAMES = new Map(PREMADES.map((b) => [b.name, b.id as Mate]));
 class Left extends Error {}
 
 /** Reads the whole story one random way, noting everything that isn't right. With `quit`, it puts the book down that often and picks it up again. */
-export async function read(seed: number, o: { fullCampaign?: boolean; lootSeed?: number; letter?: Parameters<typeof newTale>[1]; cls?: string; bring?: Mate; lean?: Lean; visit?: (ids: string[]) => string | undefined; luck?: number; quit?: number } = {}) {
+export async function read(seed: number, o: { fullCampaign?: boolean; through?: string; lootSeed?: number; letter?: Parameters<typeof newTale>[1]; cls?: string; bring?: Mate; lean?: Lean; visit?: (ids: string[]) => string | undefined; luck?: number; quit?: number } = {}) {
   const rng: Rng = new SeededRng(seed), quits: Rng = new SeededRng(seed + 1), luck = o.luck ?? 0.6;
   const problems: string[] = [], fights: Fight[] = [], lines: string[] = [], roll = () => rng.next();
   let tale = newTale(randomBuild('you', roll, o.cls ? { cls: o.cls } : {}), o.letter);
@@ -146,6 +146,7 @@ export async function read(seed: number, o: { fullCampaign?: boolean; lootSeed?:
     if (tale.silver < 0) wrong('spent silver nobody had');
     if (MATES.filter((m) => tale.bonds[m].heart === 'together').length > 1) wrong('together with two people');
     for (const m of MATES) if (tale.bonds[m].standing === 'dead' !== tale.slain.includes(m)) wrong(`${buildOf(m).name} is only half dead`);
+    if (o.through === chapter.id) break;
   }
   if (!tale.ending) problems.push('no ending');
   return { tale, problems, fights, lines };

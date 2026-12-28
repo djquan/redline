@@ -1,0 +1,132 @@
+import type { Cast } from '../rules/monster';
+import type { Chapter, Speaker } from './director';
+import { TRAVELLER, WORKER, as, chorus, only } from './people';
+
+export const FIN: Required<Speaker> = {
+  name: 'Fin of the Nine Locks', look: { ...TRAVELLER, hair: '#d8efe7', cloth: '#14797c', accent: '#fae9aa', features: ['braids', 'mantle'] },
+};
+export const LEON: Required<Speaker> = {
+  name: 'Leon Moss', look: { ...WORKER, skin: '#613c2d', hair: '#daece0', cloth: '#427148', accent: '#ffb046', features: ['glasses', 'pockets'] },
+};
+
+export const BLUE: Chapter['play'] = async (d, w) => {
+  await d.scene('tidecourt');
+  const queen = { ...FIN, id: 'extra-fin', at: { x: 9, y: 4 }, facing: { x: 7, y: 8 } };
+  await d.crowd([queen]);
+  await d.look({ x: 9.6, y: 4.4 }, 1.03);
+  await d.say(null, 'Blue Line. The Drowned Court.', 'The Queen of the Nine Locks is on her knees, trying to get a wrench around a red fire hydrant.');
+  await d.say(FIN, 'Hold the hem, please. There. That’s better. I have to wear this to open Parliament in half an hour.');
+  const sound = await d.roam([
+    { id: 'vent', label: 'Listen at the window', at: { x: 7, y: 1 }, height: 2.7 },
+    { id: 'fin', label: 'Help the Queen', actor: queen.id, at: queen.at, height: 3.3, purpose: 'lead' },
+  ]);
+  if (sound === 'vent') {
+    w.flag('blue-breath');
+    await d.say(null, 'Beyond the arch a school of children floats past in pairs. They open their mouths together. Ten perfect silver bubbles run up the wall.',
+      'At the top of the window a little brass flap opens. The bubbles go out. The flap sticks.');
+    await d.say(FIN, 'School choir. You should hear them do a round.');
+  }
+  await d.say(FIN, 'We took the taps off Plover Street to keep the current turning down here. The young have gills. The old still need air.',
+    'I can let you have one pipe back. Tell me which ward you’re willing to put on short breath.');
+  await chorus(d, w, {
+    brannoch: 'I’ve done that sum in a field tent. You go on counting it for the rest of your life.',
+    ilyrene: w.has('blue-breath') ? 'Those bubbles are going the wrong way. Who put a one-way valve on the sky?' : 'Your Majesty, supposing we could get the current to turn the other way?',
+  }, 1);
+  const tide = await d.choose(FIN, 'East or west?', [
+    ...only(w.has('blue-breath'), { id: 'flap', text: 'Free the brass flap. Let the choir pump the air.', why: 'You followed the bubbles' }),
+    ...only(w.has('punch-green'), { id: 'reed', text: 'Run a breathing root all the way to the surface.', why: 'Cuttings from Leon' }),
+    ...only(w.has('ada-mother'), { id: 'note', text: 'Send a note through the pipe. Ask Mrs Bell to work the tap in time with you.', why: 'Ada told you the notes came through wet' }),
+    { id: 'valve', text: 'Reverse the flow at low tide.', check: { skill: 'crafting', dc: 18 } },
+    { id: 'divers', text: 'Take my watch until your divers return.', why: 'Defend the pump for three rounds' },
+    { id: 'rota', text: 'Alternate the wards. Publish the schedule under your own name.', why: 'Both districts ration air' },
+  ]);
+  if (tide.id === 'divers' || tide.passed === false) {
+    if (tide.passed === false) await d.say(null, 'The wrench slips. A gush of black water hits you in the chest. Behind it, the drowned guards come up the steps.');
+    await d.say(FIN, 'I’ll get the divers. Don’t follow the guards into deep water. Keep them busy for three bells.');
+    await d.crowd([]);
+    const drowned: Cast[] = [
+      { id: 'skeletal-champion', name: 'Keeper of the Sluice', hp: 24 },
+      { id: 'skeleton-guard', name: 'Sluice Guard' }, { id: 'sewer-ooze', name: 'Black Tide', round: 2 },
+      { id: 'skeleton-guard', name: 'Sluice Guard', round: 3 },
+    ];
+    await d.meet(drowned);
+    w.afterFight(await d.fight(drowned, { kind: 'hold', rounds: 3 }, 'wet'));
+    await d.crowd([queen]);
+    await d.say(null, 'On the third bell, divers break the surface with a coil of green copper. One salutes with his feet.');
+  } else if (tide.id === 'note') {
+    await d.say(null, 'You write LEFT on a strip of cloth. A long wait. Then, from the far end of the pipe, a careful quarter turn to the left.');
+  } else if (tide.id === 'flap') {
+    await d.say(FIN, 'Who knows a song with a long chorus?');
+    if (w.along('fizzwick')) await d.say(as('fizzwick'), 'Your Majesty, how long is the school day?');
+  } else if (tide.id === 'reed') {
+    await d.say(null, 'The root goes up quick as a startled eel. A moment later, from the mouth of the hydrant, you hear a bus braking on wet leaves.');
+  }
+  if (tide.id === 'rota') {
+    w.flag('blue-ration');
+    await d.say(null, 'Fin writes her own address at the top of the first list. At noon the throne room goes quiet. You can hear the clocks across the water.');
+  } else {
+    w.flag('blue-air');
+    w.judged({ brannoch: 1 });
+    await d.say(FIN, 'Oh. Listen to that. Somebody’s whistling. You have to have a little left over to whistle.');
+  }
+  await d.say(null, 'Fin crimps the blue ticket with her wrench. A line of clear water wells up along the crease.');
+  w.did(w.has('blue-air') ? 'The Nine Locks can breathe without the pipes from Plover Street.' : 'Fin signed the ration order. Each ward loses its air in turn.');
+};
+
+export const GREEN: Chapter['play'] = async (d, w) => {
+  await d.scene('orchard', 'dusk');
+  const gardener = { ...LEON, id: 'extra-leon', at: { x: 8, y: 5 }, facing: { x: 5, y: 8 } };
+  await d.crowd([gardener]);
+  await d.look({ x: 7.8, y: 4.3 }, 1.08);
+  await d.say(null, 'Green Line. The Walking Orchard.', 'A bus stop leans out of the weeds. Someone has taped a new timetable over the old one. It gives the arrival times of individual trees.');
+  await d.say(LEON, 'Mind your toes. That’s the six-fifteen pear backing in. She’s got a wide turn.');
+  const found = await d.roam([
+    { id: 'bench', label: 'Read the bench', at: { x: 13, y: 9 } },
+    { id: 'car', label: 'Try the car radio', at: { x: 4, y: 4 }, footprint: [{ x: 4, y: 4 }, { x: 5, y: 4 }] },
+    { id: 'roots', actor: gardener.id, label: 'Follow Leon', at: gardener.at, height: 3, purpose: 'lead' },
+  ]);
+  if (found === 'bench') {
+    w.flag('green-bench');
+    await d.say(null, 'On the underside of the seat somebody has written in marker. “If found outside Anacostia, please water thoroughly and point toward home.”');
+  } else if (found === 'car') {
+    w.flag('green-radio');
+    await d.say(null, 'The radio plays the traffic report. The announcer is crying with laughter. “It’s a whole block now. It just ran the light at Good Hope Road.”');
+    if (w.has('radio-air')) await d.say(null, 'You know Lou’s laugh. He’s left the microphone on. A voice behind him says, “Send the trucks down to Plover.”');
+  }
+  await d.say(LEON, 'That house was a seed library. We were going to move it on a flatbed. Got as far as taking the wheels off the truck.',
+    'It grew legs. Now it’s walking on somebody’s floorboards. I could get them off if it would stand still for five minutes.');
+  const move = await d.choose(LEON, 'The dogs think it’s a great big stick. They’re about to pull the place apart.', [
+    ...only(w.has('ada-pear'), { id: 'stem', text: 'Plant the stem outside the library.', why: 'Ada gave you the key' }),
+    ...only(w.has('punch-blue') && w.has('green-bench'), { id: 'water', text: 'Water it with the Blue ticket. Point toward home.', why: 'The inscription on the bench' }),
+    ...only(w.along('grukka'), { id: 'track', text: 'Grukka, lead the pack away.', why: 'A ranger at your side' }),
+    { id: 'graft', text: 'Graft a new set of feet from the roots.', check: { skill: 'nature', dc: 18 } },
+    { id: 'stand', text: 'Face the pack while Leon frees the boards.', why: 'Drive off the lead hound' },
+    { id: 'lumber', text: 'Give it the bench to walk on.', why: 'Leave the bus stop without a seat' },
+  ]);
+  if (move.id === 'stand' || move.passed === false) {
+    await d.say(LEON, 'That big one with the collar is calling the shots. Once she’s out of it the others will scatter.');
+    const pack: Cast[] = [
+      { id: 'wolf', name: 'The Orchard Hound', hp: 34, look: { ...WORKER, body: 'wolf', features: ['collar'], scale: 1.18 } },
+      { id: 'wolf', name: 'Windfall' }, { id: 'wolf', name: 'Bramble', round: 2 },
+    ];
+    await d.crowd([]);
+    await d.meet(pack);
+    w.afterFight(await d.fight(pack, { kind: 'leader', id: 'foe-0' }));
+    await d.crowd([gardener]);
+    await d.say(LEON, 'Here. A handful of pips for your pocket. If one comes up a dogwood, you let me know.');
+    w.flag('green-hounds');
+  } else if (move.id === 'track') {
+    await d.say(as('grukka'), 'They’re following the grease on the axles. Take that rag. Run. Yes, Leon, I mean you.');
+    w.regard('grukka', 1);
+  } else if (move.id === 'lumber') {
+    w.flag('green-bench-gone');
+    await d.say(LEON, 'I hope you’re good at writing letters. I’m going to need one for every old lady on this route.');
+  } else {
+    await d.say(null, move.id === 'stem' ? 'The stem turns a quarter turn in the soil. You hear a bolt slide back. A little green door opens in the library wall.'
+      : 'The house settles with a long wooden sigh. Upstairs, a bottle rolls the full length of a shelf and stops.');
+    w.flag('green-library');
+  }
+  await d.say(LEON, 'Look at this. Someone’s been measuring a kid against the skirting. See that last pencil mark? She’s just passed the windowsill.');
+  await d.say(null, 'You take a rubbing of the marks. Leon bites a hole in the ticket and threads a pear cutting through it. The boards start home in single file.');
+  w.did('Leon returned the floor of Number Six. A cutting from the walking pear travels with your ticket.');
+};
