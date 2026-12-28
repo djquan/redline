@@ -16,7 +16,7 @@ function stockFor(w: World, source: Find['source'], scene: string, count: number
   const rng = new SeededRng(seed), party = w.party(), stock: Find[] = [];
   const pack = [...(w.tale.pack ?? [])];
   for (let i = 0; i < count; i++) {
-    const { chest, stamps } = spoils(rng, { ...w.tale, pack }, party, 0, true);
+    const { chest, stamps } = spoils(rng, { ...w.tale, pack }, party, 0, source === 'Lost Property' ? true : 'river');
     if (!chest) break;
     const item: Find = { id: chest, stamp: stamps?.[chest], source, scene };
     stock.push(item);

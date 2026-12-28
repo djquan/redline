@@ -1,4 +1,6 @@
 import { momentum, recipients } from '../rules/courier';
+import { stormPath } from '../rules/masterworks';
+import { swoop } from '../render/masterworks';
 import { crossedFoes } from '../rules/field-lessons';
 import { KAVI } from '../story/market';
 import type { TrolleyRoute } from '../rules/trolley';
@@ -503,6 +505,19 @@ export class Battle {
         return stage.flee(ev.id);
       }
       case 'revived': { const a = actor(ev.id); this.refresh(ev.id); return stage.wait((a?.getUp() ?? 0) * 0.6); }
+      case 'kingfisher':
+        stage.showBoth(ev.id, ev.target);
+        sound.play('whistle');
+        swoop(stage.effects, stage.middle(ev.id), stage.middle(ev.target), stage.reduced);
+        return stage.wait(stage.reduced ? 0.24 : 0.67);
+      case 'stormjar': {
+        const targets = ev.targets.map(id => stage.middle(id));
+        stage.showBoth(ev.id, ev.targets[0]!);
+        sound.play('cast');
+        stage.effects.lightning([stage.middle(ev.id), ...targets], '#acdcff', 0.55);
+        for (const at of targets) stage.effects.sparks(at, '#ffe5a1');
+        return stage.wait(0.28);
+      }
       case 'bellwire':
         sound.play('bell');
         stage.effects.ring(stage.middle(ev.id), '#ffca56', 1.3, 0.5);
@@ -839,7 +854,7 @@ export class Battle {
             groups.aid = legal.filter(x => x.side === c.side).flatMap(x => e.cells(x));
             groups.reach = legal.filter(x => x.side !== c.side).flatMap(x => e.cells(x));
           } else {
-            const helps = (a.group === 'item' && !a.splash) || (a.spell && SPELLS[a.spell]!.beneficial) || a.id === 'battle-medicine' || a.id === 'send-medicine' || a.id === 'share-supper' || a.id === 'watch' || a.id === 'guard-ally' || a.id === 'relay' || a.id === 'emergency-parcel' || (a.destination && !a.attack);
+            const helps = (a.group === 'item' && legal.every(x => x.side === c.side)) || (a.spell && SPELLS[a.spell]!.beneficial) || a.id === 'battle-medicine' || a.id === 'send-medicine' || a.id === 'share-supper' || a.id === 'watch' || a.id === 'guard-ally' || a.id === 'relay' || a.id === 'emergency-parcel' || (a.destination && !a.attack);
             groups[helps || a.id === 'free-ray' ? 'aid' : 'reach'] = legal.flatMap(x => e.cells(x));
           }
           if (over && a.destination && legal.includes(over)) {
@@ -850,6 +865,12 @@ export class Battle {
           if (over) {
             const why = aim.why(over), rolled = (over.side !== c.side || a.group === 'skill') && a.preview;
             const risks = why ? [] : a.route ? warn(a.route(over) ?? undefined) : a.provokes || a.splash ? warn() : [];
+            if (!why && a.id === 'uncork-storm') {
+              const { targets, wet } = stormPath(e, c, over);
+              groups.danger = [...new Set([...targets, ...wet])].flatMap(x => e.cells(x));
+              const friends = wet.filter(x => x.side === c.side);
+              if (friends.length) risks.push('Water can shock ' + friends.map(x => x.name).join(', '));
+            }
             if (!why && a.splash) {
               const nearby = splashTargets(e, over);
               groups.danger = [over, ...nearby].flatMap(x => e.cells(x));

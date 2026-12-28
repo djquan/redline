@@ -18068,3 +18068,62 @@ test('a pair of Masterworks can be inspected, worn, and carried into a fight on 
   });
   expect(gear).toEqual([3, true, true, true, true]);
 });
+
+test('launch the Clockwork Kingfisher, then aim a Storm Jar at two foes after a reload', async ({ page }) => {
+  await trainingFight(page, {
+    scene: 'metro', time: 'night', seed: 1,
+    party: [{ build: { ...PREMADES[4]!, level: 9 }, boons: ['kingfisher', 'stormjar'], at: { x: 8, y: 6 } }],
+    foes: [{ id: 'orc-veteran', name: 'Gus', at: { x: 11, y: 6 }, hp: 90 },
+      { id: 'orc-veteran', name: 'Tess', at: { x: 12, y: 6 }, hp: 90 }],
+  }, false);
+  const gear = page.getByRole('tab', { name: 'Gear' });
+  await gear.tap();
+  const send = page.locator('[data-action=fly-kingfisher]');
+  await send.tap();
+  const gus = page.locator('.line button', { hasText: 'Gus' });
+  await gus.tap();
+  await expect(page.locator('.tip')).toContainText('No reactions');
+  expect(await lost(page, '.tip')).toEqual([]);
+  await page.locator('.tip .go').tap();
+  await page.waitForFunction(() => window.redline.stage.effects.root.getObjectByName('swooping-kingfisher')?.visible, null, { timeout: 4000 });
+  await expect(send).toHaveAttribute('aria-disabled', 'true');
+  await page.setViewportSize({ width: 727, height: 371 });
+  await page.reload();
+  await page.getByRole('button', { name: /Back to the fight/ }).tap();
+  await gear.tap();
+  await expect(send).toHaveAttribute('aria-disabled', 'true');
+  expect(await page.evaluate(() => {
+    const { e } = window.redline.battle!;
+    const c = e.get('foe-0');
+    return c.effects.some(f => f.id === 'kingfisher') && !e.canReact(c);
+  })).toBe(true);
+  await page.locator('[data-action=uncork-storm]').tap();
+  await gus.tap();
+  await expect(page.locator('.tip')).toContainText('Half to Tess');
+  expect(await lost(page, '.tip')).toEqual([]);
+  await page.locator('.tip .go').tap();
+  await expect.poll(() => page.evaluate(() => {
+    const { e } = window.redline.battle!;
+    return ['foe-0', 'foe-1'].every(id => e.get(id).hp < e.get(id).maxHp);
+  })).toBe(true);
+});
+
+test('the jar warns when water carries its second arc back to the thrower', async ({ page }) => {
+  await trainingFight(page, {
+    scene: 'lowfell', time: 'day', seed: 1,
+    party: [{ build: { ...PREMADES[4]!, level: 9 }, boons: ['stormjar'], at: { x: 6, y: 4 } }],
+    foes: [{ id: 'orc-veteran', name: 'Gus', at: { x: 11, y: 4 }, hp: 90 },
+      { id: 'orc-veteran', name: 'Tess', at: { x: 8, y: 4 }, hp: 90 }],
+  });
+  await page.getByRole('tab', { name: 'Gear' }).tap();
+  await page.locator('[data-action=uncork-storm]').tap();
+  await page.locator('.line button', { hasText: 'Gus' }).tap();
+  await expect(page.locator('.tip')).toContainText('Half to Tess');
+  await expect(page.locator('.tip')).toContainText('Water can shock Grukka');
+  expect(await lost(page, '.tip')).toEqual([]);
+  await page.locator('.tip .go').tap();
+  await expect.poll(() => page.evaluate(() => {
+    const c = window.redline.battle!.e.get('grukka');
+    return c.hp < c.maxHp;
+  })).toBe(true);
+});

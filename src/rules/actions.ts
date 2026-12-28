@@ -3,7 +3,7 @@ import { type Attack, type Creature, alive, attackLimit, condition, fortune, has
 import { CONSUMABLES } from './data/gear';
 import type { Encounter, Flow, StrikeOptions } from './encounter';
 import { type Pt, type Walk, distance, key, unkey } from './grid';
-import { bloom, BLOOM, WATERING } from './masterworks';
+import { bloom, BLOOM, WATERING, flyKingfisher, uncorkStorm } from './masterworks';
 import { BELLWIRE, cutThrough, roundTrip } from './field-lessons';
 import { courierActions } from './courier';
 import { driveBack, lightFingers, reelIn } from './training';
@@ -429,6 +429,8 @@ export function actionsFor(e: Encounter, c: Creature): Action[] {
     },
   });
 
+  if (has(c, 'kingfisher')) add(flyKingfisher(e, c));
+  if (has(c, 'stormjar')) add(uncorkStorm(e, c));
   if (has(c, 'call-ahead')) add({
     id: 'call-ahead', name: 'Call Ahead', cost: 1, group: 'item',
     desc: 'Once a fight. Save this action for your next turn or give it to an ally on theirs. The radio works through walls.',

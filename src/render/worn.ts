@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { Stamps } from '../rules/stamps';
-import { workBags } from './masterworks';
+import { workBags, workPins } from './masterworks';
 import { inkFind } from './ink';
 import { release } from './assets';
 import { handle, safetyVest, token } from './keepsakes';
@@ -191,6 +191,7 @@ function hopscotchPin() {
 }
 
 const fasteners = [
+  ...workPins,
   ['skipper', hopscotchPin],
   ['last-match', matchSafe],
   ['badge', badge], ['token', token], ['transfer', slip], ['sneer', glare], ['scratcher', scratcher], ['whistle', whistle],

@@ -7,6 +7,7 @@ import { type Pt, burst, distance, key } from './grid';
 import { signalRoute } from './signals';
 import { runCable } from './relay';
 import { vaultRoute } from './field-lessons';
+import { stormPath } from './masterworks';
 import { impact } from './training';
 import { areaCells, caughtIn, morningCall, shardDie } from './spellcasting';
 import { SIGNATURES } from './signatures';
@@ -123,6 +124,20 @@ function choose(e: Encounter, c: Creature): Command {
   if (plan) return plan;
 
   for (const a of actions) {
+    if (a.id === 'uncork-storm' && a.aim.kind === 'creature') {
+      for (const f of foes) {
+        if (a.aim.why(f)) continue;
+        const { targets, wet } = stormPath(e, c, f);
+        if (wet.some(x => x.side === c.side)) continue;
+        let score = 0;
+        for (const x of targets) {
+          const amount = (10.5 + c.level) / (x === f ? 1 : 2);
+          score += value(e, c, x, e.soak(x, [{ type: 'electricity', amount }]).total);
+        }
+        consider(a, score, { creatures: [f.id] });
+      }
+      continue;
+    }
     if (a.id === 'follow-up') { consider(a, 9); continue; }
     if (a.id === 'stand') { consider(a, 7); continue; }
     if (a.id === 'escape') { consider(a, c.attacks.some((x) => x.melee && foes.some((f) => e.inReach(c, f, x.reach))) ? 2 : 6); continue; }
@@ -153,6 +168,7 @@ function choose(e: Encounter, c: Creature): Command {
   }
 
   const best = options.sort((p, q) => q.score - p.score)[0];
+  if (best?.command.action === 'uncork-storm' && best.score > WORTHWHILE) return best.command;
   const attackReady = options.some((o) => /^(strike|cast|double|twin|hunted|vicious)/.test(o.command.action));
   const vault = anchor !== c && find('cut-through');
   if (vault && c.turn.actions >= 2 && !c.turn.attacks) {
@@ -205,6 +221,13 @@ function maneuver(e: Encounter, c: Creature, foes: Creature[], find: (id: string
     const [pick] = foes.filter((f) => !why(f) && want(f)).map((f) => ({ f, odds: a.preview!(f).odds })).filter((x) => x.odds[0] + x.odds[1] >= least).sort((p, q) => q.odds[0] + q.odds[1] - p.odds[0] - p.odds[1]);
     return pick ? { action: a.id, target: { creatures: [pick.f.id] } } : null;
   };
+  const bird = find('fly-kingfisher')?.aim;
+  if (bird?.kind === 'creature' && !attacks && actions >= 2) {
+    const inSight = foes.filter(f => !bird.why(f));
+    const guard = inSight.find(f => e.canReact(f) && has(f, 'reactive-strike'));
+    const mark = guard ?? inSight.find(f => !e.immuneTo(f, 'off-guard') && !e.offGuardReason(f, c, c.attacks[0]) && e.gap(c, f) <= e.speed(c) + 5);
+    if (mark) return { action: 'fly-kingfisher', target: { creatures: [mark.id] } };
+  }
   const rope = find('reel-in')?.aim;
   if (rope?.kind === 'creature') {
     const hunted = foes.find(f => !rope.why(f));

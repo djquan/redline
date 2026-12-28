@@ -1,3 +1,5 @@
+import { decide } from '../../src/rules/ai';
+import { ferryChest, millChest, signalChest } from '../../src/story/relief-fund';
 import { expect, test } from 'vitest';
 import { actionsFor } from '../../src/rules/actions';
 import { BOONS, FINDS } from '../../src/rules/boons';
@@ -86,4 +88,102 @@ test('one potion waters the Pocket Greenhouse around the recipient, even if the 
   expect(benefit()).not.toContain('Greenhouse');
   drink();
   expect([c.hp, friend.hp, near.hp, far.hp, wolf.hp]).toEqual([9, 13, 9, 1, 1]);
+});
+
+test('combat can never drain the three rescue chests, even on a fighting solo run', () => {
+  const orders = new Set<string>();
+  for (let i = 0; i < 30; i++) {
+    const w = maker(), rng = new SeededRng(i + 5);
+    w.tale.level = 9;
+    w.you.name = 'Driver ' + i;
+    for (let j = 0; j < 50; j++) {
+      const loot = spoils(rng, w.tale, w.party(), 5, false);
+      if (!loot.drops.length) break;
+      for (const id of loot.drops) w.openChest({ id, source: 'Battle' });
+    }
+    const found = [];
+    for (const open of [ferryChest, millChest, signalChest]) {
+      const gift = open(w)!;
+      expect(gift).toBeDefined();
+      expect(gift).toEqual(open(w));
+      expect(gift.stamp).toBeTruthy();
+      expect(quality(gift.id)).toBe('Masterwork');
+      expect(w.tale.pack?.some(f => f.id === gift.id)).toBe(false);
+      w.openChest(gift);
+      found.push(gift.id);
+      expect(validPack(w.tale)).toBe(true);
+    }
+    orders.add(found.join('-'));
+  }
+  expect(orders.size).toBeGreaterThan(3);
+});
+
+test('the clockwork kingfisher spoils reactions, costs one action, and lifts off next turn', () => {
+  const c = hero('pip'), guard = foe('skeleton-guard'), dog = foe('wolf', 1);
+  const e = arena([[c, 2, 2], [guard, 11, 2], [dog, 16, 2]]);
+  BOONS.kingfisher!.grant(c);
+  guard.reaction = true;
+  const send = (id: string) => act(e, c, 'fly-kingfisher', { creatures: [id] });
+  send(c.id); send(dog.id);
+  e.grid.at({ x: 7, y: 2 })!.sight = true;
+  send(guard.id);
+  expect(c.turn.actions).toBe(3);
+  e.grid.at({ x: 7, y: 2 })!.sight = false;
+  const ac = e.ac(guard, c).total;
+  expect(e.canReact(guard)).toBe(true);
+  expect(send(guard.id).events).toContainEqual({ t: 'kingfisher', id: c.id, target: guard.id });
+  expect(e.canReact(guard)).toBe(false);
+  expect(e.ac(guard, c).total).toBe(ac - 2);
+  expect(guard.effects.find(x => x.id === 'kingfisher')?.expires).toEqual({ when: 'start', who: c.id, turns: 1 });
+  send(guard.id);
+  expect(c.turn.actions).toBe(2);
+});
+
+test('the Storm Jar shows the second foe, skips friends, and rolls damage only once', () => {
+  const c = hero('pip'), first = foe('wolf'), next = foe('wolf', 1), other = foe('wolf', 2), friend = hero('brannoch');
+  const e = arena([[c, 2, 2], [first, 7, 2], [friend, 7, 3], [next, 7, 4], [other, 10, 2]],
+    new LoadedDice([[2, 6], [3, 6], [5, 6]]));
+  BOONS.stormjar!.grant(c);
+  const tip = () => actionsFor(e, c).find(a => a.id === 'uncork-storm')!.effect!(first);
+  expect(tip()).toContain(next.name);
+  const hp = [first, next, other, friend].map(x => x.hp);
+  const use = () => act(e, c, 'uncork-storm', { creatures: [first.id] });
+  const cast = use();
+  expect(cast.events).toContainEqual({ t: 'stormjar', id: c.id, targets: [first.id, next.id] });
+  expect(c.turn.actions).toBe(1);
+  expect([first, next, other, friend].map((x, i) => hp[i]! - x.hp)).toEqual([11, 5, 0, 0]);
+  c.turn.actions = 3; use();
+  expect(c.turn.actions).toBe(3);
+});
+
+test('the pilot pin lets the wearer wade and shelters them from fire and lightning without reducing better resistance', () => {
+  const c = hero('pip');
+  c.resist.fire = 11;
+  BOONS.pilot!.grant(c);
+  const e = arena([[c, 2, 2], [foe('wolf'), 9, 2]]);
+  expect(e.soak(c, [{ type: 'fire', amount: 12 }, { type: 'electricity', amount: 12 }]).total).toBe(5);
+  e.grid.at({ x: 3, y: 2 })!.difficult = 'water';
+  expect(e.walks(c, 5).has('3,2')).toBe(true);
+});
+
+test('a hero will uncork a useful storm but will not send a second arc through a friend standing in water', () => {
+  const c = hero('pip'), first = foe('wolf'), next = foe('wolf', 1), friend = hero('brannoch');
+  const e = arena([[c, 1, 2], [first, 6, 2], [next, 9, 2], [friend, 10, 2]]);
+  BOONS.stormjar!.grant(c);
+  c.turn.actions = 2;
+  expect(decide(e, c)).toMatchObject({ action: 'uncork-storm', target: { creatures: [first.id] } });
+  for (const x of [first, next, friend]) e.grid.at(x.pos)!.difficult = 'water';
+  expect(decide(e, c).action).not.toBe('uncork-storm');
+});
+
+test('a hero sends the bird ahead before crossing a guard’s reach', () => {
+  const c = hero('pip'), guard = foe('skeleton-guard'), dog = foe('wolf', 1);
+  const e = arena([[c, 2, 2], [dog, 8, 3], [guard, 8, 2]]);
+  BOONS.kingfisher!.grant(c);
+  guard.reaction = true;
+  guard.feats.add('reactive-strike');
+  const pick = decide(e, c);
+  expect(pick).toMatchObject({ action: 'fly-kingfisher', target: { creatures: [guard.id] } });
+  act(e, c, pick.action, pick.target);
+  expect(decide(e, c).action).not.toBe('fly-kingfisher');
 });

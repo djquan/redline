@@ -42,6 +42,8 @@ export type GameEvent =
   | { t: 'round'; round: number }
   | { t: 'turn'; id: string }
   | { t: 'step'; id: string; to: Pt; kind: 'walk' | 'step' | 'forced' | 'crawl' | 'vault' | 'return' | 'fold'; over?: string; leaving?: string }
+  | { t: 'kingfisher'; id: string; target: string }
+  | { t: 'stormjar'; id: string; targets: string[] }
   | { t: 'bellwire'; id: string }
   | { t: 'signature'; id: string; move: SignatureMove; targets: string[] }
   | { t: 'exchange'; id: string; target: string; onFoot?: true }
@@ -373,7 +375,7 @@ export class Encounter {
     this.drop(c, 'guard-ally');
   }
 
-  canReact(c: Creature) { return c.reaction && canAct(c) && !condition(c, 'stunned') && !condition(c, 'fleeing') && !has(c, 'zombie-slow') && !c.effects.some((e) => e.id === 'commanded'); }
+  canReact(c: Creature) { return c.reaction && canAct(c) && !condition(c, 'stunned') && !condition(c, 'fleeing') && !has(c, 'zombie-slow') && !c.effects.some((e) => e.id === 'commanded' || e.id === 'kingfisher'); }
 
   check(bonus: number, dc: number, notes: string[] = [], base = bonus, luck = 0): CheckResult {
     let die = rollDie(this.rng, 20);

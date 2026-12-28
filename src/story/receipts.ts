@@ -1,5 +1,8 @@
 /** Written on the cab's receipts. One reply for each returnable find. */
 export const RECEIPTS: Record<string, string> = {
+  pilot: 'He wore it on his cap. Every morning he’d salute the kettle before he put it on. We’re doing that now.',
+  kingfisher: 'Thank you for winding her. She came home under her own steam. I found the parcel halfway up the tree.',
+  stormjar: 'The only jar in the cellar with a childproof lid. My eldest can open it, if you ever get stuck.',
   glasshouse: 'It opened in the post. The man who brought it round had three little yellow flowers growing out of his shirt.',
   mitt: 'You’ll be pleased to hear I caught the next one. We’re having the window put back in on Tuesday.',
   whistle: 'I blew it and the whole platform turned round. Then the dog came. Thank you for both.',
@@ -29,6 +32,9 @@ export const CHANGE = 'THIS ONE IS CHOCOLATE. I CHECKED.';
 
 /** What you can discover before deciding whether to give a find back. */
 export const TRACES: Record<string, string> = {
+  pilot: 'A white boat on blue enamel. Someone has dotted in the little faces at the windows with the end of a needle.',
+  kingfisher: 'A round hole in one wing, carefully mended in gold. A much smaller hole in the same place on the other wing.',
+  stormjar: 'The label used to say APRICOTS. Now it says AUGUST, BETWEEN THREE AND FOUR IN THE AFTERNOON.',
   glasshouse: 'On the bottom in green enamel, a watering can and a little line to fill it to. Under that, a second line for August.',
   mitt: 'A child’s hand traced on the lining in blue pen. Each of the last three fingers has been lengthened in pencil.',
   whistle: 'A white hair caught in the cord. Wind it round your finger and it springs straight back into a curl.',

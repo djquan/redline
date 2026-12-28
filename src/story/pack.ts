@@ -275,19 +275,24 @@ export function validPack(t: Tale) {
 }
 
 /** Draw once when a fight ends. The journal keeps the item IDs, including the still-closed chest. */
-export function spoils(rng: Rng, tale: Tale, party: Build[], defeated: number, chest: boolean): Spoils {
+export function spoils(rng: Rng, tale: Tale, party: Build[], defeated: number, chest: boolean | 'river'): Spoils {
   const owned = new Set([...Object.values(tale.finds).flat(), ...(tale.pack ?? []).map(f => f.id)]);
   const heroes = party.map(b => toCreature(b));
-  const available = SHARED_FINDS.filter(id => (MASTERWORKS[id]?.from ?? 1) <= tale.level && !owned.has(id) && !tale.flags.includes('returned-' + id) && heroes.some(c => BOONS[id]!.fits(c)));
+  const available = SHARED_FINDS.filter(id => {
+    const from = MASTERWORKS[id]?.from ?? 1;
+    const ready = from === 'river' ? chest === 'river' : from <= tale.level;
+    return ready && !owned.has(id) && !tale.flags.includes('returned-' + id) && heroes.some(c => BOONS[id]!.fits(c));
+  });
   const firstWork = !(tale.pack ?? []).some(f => MASTERWORKS[f.id]);
   let awarded = false;
   function draw(chance: number) {
     const special = rng.next() < chance;
     const works = available.filter(id => MASTERWORKS[id]);
     const regular = available.filter(id => !MASTERWORKS[id]);
+    const reserved = works.filter(id => MASTERWORKS[id]!.from === 'river');
     const drawWork = works.length && (!regular.length || (!awarded && (firstWork || rng.next() < (chest ? 0.65 : 0.32))));
-    if (drawWork) awarded = true;
-    const tier = drawWork ? works : regular.filter(id => rare.has(id) === special);
+    if (drawWork || reserved.length) awarded = true;
+    const tier = reserved.length ? reserved : drawWork ? works : regular.filter(id => rare.has(id) === special);
     const choices = tier.length ? tier : regular;
     const pick = choices[Math.floor(rng.next() * choices.length)];
     if (pick) available.splice(available.indexOf(pick), 1);

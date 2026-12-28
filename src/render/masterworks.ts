@@ -1,3 +1,5 @@
+import * as THREE from 'three';
+import type { Effects } from './fx';
 import { swatch } from './wardrobe';
 
 const brass = '#efad45', cream = '#ffedbf', navy = '#193447', strap = '#773338';
@@ -50,4 +52,81 @@ function mitt() {
   return finish();
 }
 
-export const workBags = [['glasshouse', glasshouse], ['mitt', mitt]] as const;
+export const workPins = [['pilot', pilotPin]] as const;
+export const workBags = [['glasshouse', glasshouse], ['mitt', mitt], ['kingfisher', kingfisher], ['stormjar', stormJar]] as const;
+
+function pilotPin() {
+  const { round, panel, finish } = swatch('pilot-shield');
+  round(brass, 0.175, 0.175, 0.063, 0, 0, 0).rotation.x = Math.PI / 2;
+  round('#306094', 0.148, 0.148, 0.02, 0, 0, 0.036).rotation.x = Math.PI / 2;
+  panel(cream, 0.21, 0.05, 0.017, 0, 0.006, 0.052);
+  panel(cream, 0.126, 0.061, 0.018, -0.014, 0.057, 0.052);
+  for (let i = 0; i < 3; i++) panel(navy, 0.018, 0.022, 0.016, 0.037 * i - 0.052, 0.056, 0.067);
+  panel('#d44136', 0.047, 0.035, 0.018, -0.031, 0.103, 0.049);
+  panel('#5cf5d9', 0.192, 0.018, 0.013, 0, -0.033, 0.051);
+  panel(brass, 0.103, 0.081, 0.026, 0, -0.087, 0.058);
+  panel(navy, 0.206, 0.033, 0.03, 0, 0.003, -0.046);
+  return finish();
+}
+
+function stormJar() {
+  const { round, panel, cord, finish } = swatch('summer-storm');
+  round('#48367c', 0.128, 0.132, 0.291, 0, -0.026, 0);
+  round('#9067d3', 0.093, 0.128, 0.055, 0, 0.139, 0);
+  round(strap, 0.093, 0.092, 0.085, 0, 0.186, 0);
+  for (const h of [-0.155, 0.126, 0.179]) round(brass, 0.147, 0.147, 0.033, 0, h, 0);
+  for (const s of [-1, 1]) {
+    panel('#93c8ff', 0.011, 0.155, 0.011, 0.112 * s, 0.015, 0.07);
+    cord('#ffda64', 0.013, [[0.039, 0.125, s * 0.132], [-0.07, -0.011, s * 0.14],
+      [0.055, 0.005, s * 0.14], [-0.032, -0.128, s * 0.134]]);
+  }
+  panel('#3c2257', 0.122, 0.127, 0.013, 0, 0.005, 0.156);
+  return finish();
+}
+
+function kingfisher() {
+  const { oval, round, panel, finish } = swatch('golden-wing');
+  const blue = '#1ea0b9', sea = '#16437e';
+  oval(blue, 0.141, 0.147, 0.094, 0, 0, 0);
+  oval('#f78833', 0.109, 0.106, 0.074, -0.018, -0.03, 0.025);
+  oval(sea, 0.109, 0.107, 0.106, -0.051, 0.135, 0);
+  round(brass, 0, 0.052, 0.186, -0.204, 0.114, 0).rotation.z = 1.55;
+  for (const s of [-1, 1]) {
+    oval(cream, 0.041, 0.041, 0.023, -0.082, 0.159, 0.093 * s);
+    oval(navy, 0.026, 0.027, 0.019, -0.093, 0.16, 0.109 * s);
+    panel(blue, 0.155, 0.05, 0.041, 0.167, -0.061, s * 0.035, -0.48);
+    round(brass, 0.014, 0.017, 0.064, s * 0.048, -0.137, 0);
+  }
+  panel(brass, 0.206, 0.028, 0.065, 0, -0.176, 0.012);
+  panel(sea, 0.12, 0.095, 0.025, 0, -0.116, 0.09);
+  const bird = finish();
+  for (const s of [-1, 1]) {
+    const wing = swatch(s < 0 ? 'left-wing' : 'right-wing');
+    for (let j = 0; j < 4; j++) wing.oval(j === 2 ? brass : j % 2 ? sea : blue, 0.072, 0.033, 0.113 - j * 0.009,
+      0.05 + 0.032 * j, 0, s * (0.018 + 0.045 * j)).rotation.y = s * 0.41;
+    const blade = wing.finish();
+    blade.position.set(0, 0.061, s * 0.067);
+    blade.rotation.x = s * 0.93;
+    bird.add(blade);
+  }
+  return bird;
+}
+
+export function swoop(fx: Effects, start: THREE.Vector3, end: THREE.Vector3, still: boolean) {
+  const bird = kingfisher();
+  bird.name = 'swooping-kingfisher';
+  bird.scale.setScalar(3.25);
+  const left = bird.getObjectByName('left-wing')!, right = bird.getObjectByName('right-wing')!;
+  const yaw = Math.atan2(end.z - start.z, start.x - end.x);
+  function flap(u: number) {
+    const t = still ? 1 : Math.min(1, u * 1.3);
+    bird.position.lerpVectors(start, end, t);
+    bird.position.y += 1.75 * t + 2.4 * Math.sin(t * Math.PI);
+    bird.rotation.y = yaw;
+    bird.rotation.z = still ? 0 : -0.48 * Math.cos(t * Math.PI);
+    left.rotation.x = still ? 0.25 : Math.sin(u * Math.PI * 10) * 0.89;
+    right.rotation.x = -left.rotation.x;
+  }
+  flap(0);
+  fx.track(bird, still ? 0.41 : 0.85, flap);
+}

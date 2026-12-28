@@ -10,11 +10,11 @@ export interface GearSet {
 /** A keepsake counts just like an equipped find. The two pieces must belong to one person. */
 export const SETS: GearSet[] = [
   {
-    name: 'Night Watch', pieces: ['whistle', 'sneer', 'badge', 'lantern', 'blindspot', 'wraps', 'earpiece', 'last-match', 'mitt'],
+    name: 'Night Watch', pieces: ['whistle', 'sneer', 'badge', 'lantern', 'blindspot', 'wraps', 'earpiece', 'last-match', 'mitt', 'kingfisher'],
     text: '+1 Armor Class.', grant(c) { c.ac++; },
   },
   {
-    name: 'Express Service', pieces: ['boots', 'dash', 'shoulder', 'coat', 'reins', 'back-stair-key', 'compass', 'skipper', 'green-laces'],
+    name: 'Express Service', pieces: ['boots', 'dash', 'shoulder', 'coat', 'reins', 'back-stair-key', 'compass', 'skipper', 'green-laces', 'pilot'],
     text: '+5 feet of Speed and +1 to Reflex saves.', grant(c) { c.speed += 5; c.saves.ref++; },
   },
   {
@@ -22,7 +22,7 @@ export const SETS: GearSet[] = [
     text: 'Each time you receive healing in a fight, recover 2 extra HP.', grant(c) { c.feats.add('house-call'); },
   },
   {
-    name: 'Line Crew', pieces: ['spark', 'maul', 'punch', 'overhead', 'coil', 'radio'],
+    name: 'Line Crew', pieces: ['spark', 'maul', 'punch', 'overhead', 'coil', 'radio', 'stormjar'],
     text: 'Strikes deal 1 extra electricity damage.',
     grant(c) {
       for (const a of [...c.attacks, ...(c.altAttacks ?? [])]) a.extra = [...(a.extra ?? []), { dice: '1', type: 'electricity' }];

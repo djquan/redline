@@ -36,6 +36,9 @@ export function impression(stamp: Stamp) {
 // Local to the piece, so the print goes with a cuff, tool or shoulder strap
 // even as the character casts a spell or hands the item to another rider.
 const placement: Record<string, [x: number, y: number, z: number, width: number, yaw?: number]> = {
+  kingfisher: [0, -0.116, 0.106, 0.094],
+  pilot: [0, -0.088, 0.074, 0.075],
+  stormjar: [0, 0.005, 0.168, 0.125],
   glasshouse: [0, -0.156, 0.139, 0.09],
   mitt: [0.014, -0.156, 0.094, 0.089],
   vest: [-0.25, -0.029, 0.484, 0.172, -0.545],

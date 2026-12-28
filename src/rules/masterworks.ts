@@ -1,13 +1,15 @@
+import type { Action } from './actions';
+import { rollDice } from './core';
 import type { Boon } from './boons';
-import { type Creature, canAct, has } from './creature';
+import { type Creature, alive, canAct, has } from './creature';
 import type { Encounter, Flow } from './encounter';
 
 interface Masterwork extends Boon {
-  from: number;
+  from: number | 'river';
   storyOnly: true;
 }
 
-function piece(from: number, id: string, name: string, text: string, suits: Boon['suits'], supply?: (c: Creature) => void): Masterwork {
+function piece(from: Masterwork['from'], id: string, name: string, text: string, suits: Boon['suits'], supply?: (c: Creature) => void): Masterwork {
   return { from, name, text, storyOnly: true, suits, fits: c => !has(c, id),
     grant(c) { c.feats.add(id); supply?.(c); } };
 }
@@ -17,6 +19,15 @@ export const WATERING = `Pocket Greenhouse · Also heals the drinker and friends
 
 /** Campaign treasures have a level of arrival. They never change the deals in a seeded Ride. */
 export const MASTERWORKS: Record<string, Masterwork> = {
+  pilot: piece('river', 'pilot', 'River Pilot’s Pin',
+    'Resist 8 fire and 8 electricity damage. Wade through water at full speed.', c => -c.saves.ref, c => {
+      c.feats.add('river-stride');
+      for (const t of ['fire', 'electricity'] as const) c.resist[t] = Math.max(8, c.resist[t] ?? 0);
+    }),
+  kingfisher: piece('river', 'kingfisher', 'Clockwork Kingfisher',
+    'Send the Bird under Gear. One action, once a fight. A foe in sight within 60 feet is off-guard and can’t react until your next turn.', c => c.initiative),
+  stormjar: piece('river', 'stormjar', 'Storm Jar',
+    'Uncork under Gear. Two actions, once a fight. Deal 3d6 + your level in electricity damage to a foe within 30 feet. Half as much jumps to the nearest other foe within 15 feet of it.', c => c.level),
   glasshouse: piece(5, 'glasshouse', 'Pocket Greenhouse',
     `One extra Minor Healing Potion. Your first healing drink each fight heals ${BLOOM} more HP and restores ${BLOOM} HP to friends the drinker sees within 10 feet.`,
     c => c.speed, c => { c.items['healing-potion'] = (c.items['healing-potion'] ?? 0) + 1; }),
@@ -36,4 +47,64 @@ export function* bloom(e: Encounter, user: Creature, drinker: Creature): Flow {
       yield* e.heal(friend, BLOOM, 'Pocket Greenhouse', user);
     }
   }
+}
+
+const foeInSight = (e: Encounter, c: Creature, feet: number) => (x: Creature) =>
+  x.side === c.side ? 'Choose a foe' : !alive(x) ? 'Already down' : e.gap(c, x) > feet ? 'Out of range' : !e.sees(c, x) ? 'No line of sight' : null;
+
+export function flyKingfisher(e: Encounter, c: Creature): Action {
+  return {
+    id: 'fly-kingfisher', name: 'Send the Bird', group: 'item', cost: 1, desc: MASTERWORKS.kingfisher!.text,
+    blocked: c.used.has('kingfisher') ? 'Used this fight' : null,
+    aim: { kind: 'creature', count: 1, why: foeInSight(e, c, 60) },
+    effect: x => (e.immuneTo(x, 'off-guard') ? '' : 'Off-guard · ') + 'No reactions until your next turn',
+    *run({ creatures }) {
+      const x = e.get(creatures![0]!);
+      c.used.add('kingfisher');
+      yield { event: { t: 'kingfisher', id: c.id, target: x.id } };
+      const expires = { when: 'start' as const, who: c.id, turns: 1 };
+      e.apply(x, { id: 'kingfisher', source: c.id, name: 'Clockwork Kingfisher', about: 'Cannot take reactions.', expires,
+        ...(!e.immuneTo(x, 'off-guard') && { condition: { id: 'off-guard' as const, value: 1 } }) });
+      yield e.float(x, 'No reactions', 'bad');
+      yield e.log(`${c.name} sends the bird. ${x.name} can’t react until ${c.name}’s next turn.`, 'good');
+    },
+  };
+}
+
+/** Resolve ties in encounter order, both on hover and on release. */
+function arcTarget(e: Encounter, c: Creature, first: Creature) {
+  let best: Creature | undefined, distance = 16;
+  for (const other of e.enemies(c)) {
+    if (other === first || !alive(other)) continue;
+    const gap = e.gap(first, other);
+    if (gap < distance && e.sees(first, other)) { distance = gap; best = other; }
+  }
+  return best;
+}
+
+export function stormPath(e: Encounter, c: Creature, first: Creature) {
+  const next = arcTarget(e, c, first);
+  const targets = next ? [first, next] : [first];
+  const wet = [...new Set(targets.flatMap(x => e.stirs(x, 'electricity').caught))];
+  return { targets, wet, next };
+}
+
+export function uncorkStorm(e: Encounter, c: Creature): Action {
+  return {
+    id: 'uncork-storm', name: 'Uncork', group: 'item', cost: 2, desc: MASTERWORKS.stormjar!.text,
+    blocked: c.used.has('stormjar') ? 'Used this fight' : null,
+    aim: { kind: 'creature', count: 1, why: foeInSight(e, c, 30) },
+    effect: first => {
+      const next = arcTarget(e, c, first);
+      return `3d6 + ${c.level} electricity` + (next ? ' · Half to ' + next.name : '');
+    },
+    *run({ creatures }) {
+      const first = e.get(creatures![0]!), { targets, next } = stormPath(e, c, first);
+      c.used.add('stormjar');
+      yield { event: { t: 'stormjar', id: c.id, targets: targets.map(x => x.id) } };
+      const amount = rollDice(e.rng, '3d6') + c.level;
+      yield e.log(c.name + ' uncorks a storm' + (next ? '. It jumps to ' + next.name : '') + '.', 'good');
+      for (const x of targets) if (alive(x)) yield* e.harm(x, [{ type: 'electricity', amount: x === first ? amount : Math.floor(amount / 2) }], c, { magical: true });
+    },
+  };
 }
