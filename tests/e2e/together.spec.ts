@@ -303,10 +303,15 @@ test('the host and guest see both cooks give each other room at the fire', async
     const pos = window.redline.stage.units.get(id)!.actor.root.position;
     return [pos.x, pos.z];
   }));
-  await arrive('.dialogue:has-text("Three carrots")');
-  for (const p of party) expect(await positions(p)).toEqual([[17, 15], [21, 15]]);
-  await arrive('.dialogue:has-text("scrap of bark")');
-  for (const p of party) expect(await positions(p)).toEqual([[21, 15], [17, 15]]);
+  // Wait for both tables before turning each page. Polling for the next button
+  // separately could skip the line that arrived between the two checks.
+  for (const line of ['Three carrots', 'onions', 'a fourth', 'scrap of bark']) {
+    const pages = party.map(p => p.locator('.dialogue').filter({ hasText: line }));
+    for (const page of pages) await expect(page).toBeVisible(slow);
+    const after = line === 'scrap of bark';
+    for (const p of party) expect(await positions(p)).toEqual(after ? [[21, 15], [17, 15]] : [[17, 15], [21, 15]]);
+    await Promise.all(pages.map(page => page.locator('.next').click()));
+  }
   await arrive('.marker:has-text("Lie down")');
   for (const p of party) {
     await p.locator('.open-pack').click();
