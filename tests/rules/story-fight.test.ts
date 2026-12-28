@@ -8,7 +8,7 @@ import { PREMADES, randomBuild } from '../../src/rules/premades';
 import { equip, gear } from '../../src/story/pack';
 import { encounterKey } from '../../src/story/journal';
 import { World, newTale } from '../../src/story/world';
-import { playTrial, travellingParty, trialPlan } from './balance';
+import { campaigns, playTrial, travellingParty, trialPlan } from './balance';
 import { read } from './reader';
 
 test('leaving camp alone guarantees a first decision, and bringing a friend retires the single fare', () => {
@@ -90,3 +90,11 @@ test('a journey with real fights gives the same loot and decisions after interru
   }
   expect(await travel(0.15)).toEqual(await travel(0));
 });
+
+test('the balance sweep covers every level including both Motorman routes without drafting rivals from another party', async () => {
+  const samples = await campaigns();
+  expect(new Set(samples.map(f => f.level))).toEqual(new Set([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]));
+  const drivers = samples.filter(f => f.chapter === 'last-train' && f.foes[0]?.id === 'wight');
+  expect(drivers).toHaveLength(2);
+  expect(samples.some(f => f.foes.some(c => c.build))).toBe(false);
+}, 30_000);

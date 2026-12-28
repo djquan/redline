@@ -7,12 +7,9 @@ import { CLASSES } from '../../src/rules/data/options';
 import { fit, spawnGroup, type Challenge } from '../../src/rules/monster';
 import { PREMADES, randomBuild } from '../../src/rules/premades';
 import { equip } from '../../src/story/pack';
-import { ACT_ONE } from '../../src/story/story';
 import { newTale, World } from '../../src/story/world';
 import { SCENES, seat } from '../../src/world/scenes';
 import { read, type Fight, type Play } from './reader';
-
-const firstAct = new Set(ACT_ONE.map(c => c.id));
 
 /** Discover the real fights, keeping the same four transfers at different levels separate. */
 export async function campaigns() {
@@ -21,8 +18,9 @@ export async function campaigns() {
     const trip = await read(i * 17 + 6, { fullCampaign: true, luck: i % 3 ? 0.5 : 0 });
     if (trip.problems.length) throw new Error('Story seed ' + (i * 17 + 6) + ' · ' + trip.problems.join(', '));
     for (const f of trip.fights) {
-      if (firstAct.has(f.chapter)) continue;
-      const id = [f.level, f.scene, JSON.stringify(f.goal), f.twist, ...f.foes.map(c => [c.id, c.hp, c.hpByParty, c.round, c.guest, c.feats].join('/'))].join('.');
+      // A quarrel with former companions only makes sense with the actual travelling party.
+      if (f.foes.some(c => c.build)) continue;
+      const id = [f.level, f.scene, JSON.stringify(f.goal), f.twist, ...f.foes.map(c => [c.id, c.hp, c.hpByParty, c.easeBy, c.round, c.guest, c.feats].join('/'))].join('.');
       if (!cases.has(id)) cases.set(id, f);
     }
   }
@@ -89,7 +87,9 @@ export async function measure(runs: number, match: string, mode: 'sizes' | 'clas
       wins += Number(result.win); down += result.down; actions += result.actions;
       rounds += result.rounds; caps += Number(result.rounds >= 60);
     }
-    console.log([f.level, f.scene, f.foes.find(x => !x.guest)?.id + (f.foes[0]?.feats?.includes('slow-reel') ? ' (free return)' : ''), f.goal?.kind ?? 'slay', group, runs, wins, down, (rounds / runs).toFixed(2), (actions / runs).toFixed(2), caps].join('\t'));
+    const lead = f.foes.find(x => !x.guest)!;
+    const variant = lead.feats?.includes('slow-reel') ? ' (free return)' : lead.feats?.includes('timetable') ? ' (express)' : '';
+    console.log([f.level, f.scene, lead.id + variant, f.goal?.kind ?? 'slay', group, runs, wins, down, (rounds / runs).toFixed(2), (actions / runs).toFixed(2), caps].join('\t'));
   }
 }
 
