@@ -6,16 +6,18 @@ import { reflection } from './long-distance';
 import { SYLVIE, here } from './number-six';
 import { ADA } from './other-side';
 import { as, only } from './people';
+import { toys, partyGame } from './playground';
 import { NICO } from './recess';
 import { FOURTH_ACT } from './school';
 import type { World } from './world';
 
-function guests(w: World, em: Required<Speaker>, rings = false) {
+function guests(w: World, em: Required<Speaker>, game?: 'rings' | 'toys') {
   return [
     here(SYLVIE, 'sylvie', 12, 4, 10, 5), here(NILES, 'niles', 17, 4, 15, 5),
     here(NICO, 'nico', 4, 4, 3, 3), ...(w.has('shoe-home') ? [here(SHOE, 'shoe', 3, 4, 4, 4)] : []),
     here(em, 'em', 9, 6, 10, 5),
-    ...(rings ? [here(ADA, 'ada', 14, 12, 15, 9), here(BIRD, 'bird', 13, 12, 15, 9)]
+    ...(game === 'toys' ? [here(ADA, 'ada', 5, 6, 5, 8), here(BIRD, 'bird', 4, 6, 5, 8)]
+      : game === 'rings' ? [here(ADA, 'ada', 14, 12, 15, 9), here(BIRD, 'bird', 13, 12, 15, 9)]
       : [here(ADA, 'ada', 10, 5, 11, 5), here(BIRD, 'bird', 11, 5, 10, 5)]),
   ];
 }
@@ -105,7 +107,7 @@ async function pitch(d: Director, w: World, turn: 'first' | 'last', first: Peg =
 }
 
 async function game(d: Director, w: World, em: Required<Speaker>) {
-  await d.crowd(guests(w, em, true));
+  await d.crowd(guests(w, em, 'rings'));
   await d.look({ x: 15, y: 10.8 }, 0.82);
   await d.say(ADA, 'Aunt Birdie. You said you’d let me win.');
   await d.say(BIRD, 'I let you win at cards. I’ve only got two silver, you know.');
@@ -190,9 +192,46 @@ async function outfield(d: Director, w: World) {
   w.flag('party-nico');
 }
 
+async function thirdBase(d: Director, w: World, em: Required<Speaker>) {
+  const bag = toys(w.tale);
+  await d.crowd(guests(w, em, 'toys'));
+  const base = { x: 4.6, y: 6.8 };
+  await d.look(base, 0.76);
+  await d.say(ADA, 'I can make up a game with anything. Birdie says I can’t. Have you got something we can try?');
+  let start = 0;
+  for (;;) {
+    const next = start + 3;
+    const pick = await d.choose(null, 'Lend the girls one thing for a few minutes. You’ll get it back.', [
+      ...bag.slice(start, next).map(p => ({ id: 'show-' + p.id, text: p.name, why: p.game.title })),
+      ...only(next < bag.length, { id: 'show-more', text: 'Look deeper in the pack.' }),
+      ...only(start > 0 && next >= bag.length, { id: 'show-first', text: 'Back to the top.' }),
+      { id: 'show-later', text: '“Let’s play later.”' },
+    ]);
+    if (pick.id === 'show-later') break;
+    if (pick.id === 'show-more') { start = next; continue; }
+    if (pick.id === 'show-first') { start = 0; continue; }
+    const toy = bag.find(p => 'show-' + p.id === pick.id)!;
+    const { title, rule, play, birdie } = toy.game;
+    await d.look(base, 0.76, { acting: { toy: toy.id, title, rule, stamp: toy.stamp } });
+    await d.say(null, 'Ada writes on the back of a scorecard. “' + title + '. ' + rule + '”');
+    await d.look(base, 0.69);
+    await d.say(null, play);
+    await d.say(BIRD, birdie);
+    await d.say(ADA, 'Here you are. Keep the rules. I know them now.');
+    w.flag('ball-game-' + toy.id);
+    w.did('You played ' + title + ' with Ada and Birdie at third base.');
+    break;
+  }
+  await d.crowd(guests(w, em));
+}
+
 async function visit(d: Director, w: World, em: Required<Speaker>) {
   for (;;) {
     const spot = await d.roam([
+      ...toys(w.tale).length ? [{
+        id: 'party-show', label: 'Make up a game', at: { x: 4, y: 7 }, done: !!partyGame(w.tale),
+        gatherAt: [{ x: 5, y: 8 }, { x: 6, y: 8 }, { x: 5, y: 9 }, { x: 6, y: 9 }],
+      }] : [],
       { id: 'party-rings', label: 'Play ring toss', at: { x: 15, y: 9 }, height: 2.39, done: w.has('played-rings'),
         gatherAt: [{ x: 16, y: 12 }, { x: 16, y: 13 }, { x: 17, y: 12 }, { x: 17, y: 13 }] },
       { id: 'party-photo', label: 'Niles · Photograph', at: { x: 17, y: 4 }, actor: 'extra-niles', done: w.has('ball-photo') },
@@ -202,6 +241,7 @@ async function visit(d: Director, w: World, em: Required<Speaker>) {
         gatherAt: [{ x: 10, y: 6 }, { x: 11, y: 6 }, { x: 11, y: 7 }, { x: 10, y: 7 }] },
     ]);
     if (spot === 'party-cake') break;
+    if (spot === 'party-show') await thirdBase(d, w, em);
     if (spot === 'party-rings') await game(d, w, em);
     if (spot === 'party-bag') await bag(d, w);
     if (spot === 'party-photo') await picture(d, w, em);

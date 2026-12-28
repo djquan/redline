@@ -29,6 +29,7 @@ export interface KnotsShot { knots: [Mate, Mate]; moment: 'thread' | 'offer' | '
 export interface CookingShot { cooks: Recipe['cooks']; speaking: Mate }
 export interface SupperShot { meal: Recipe['id'] | undefined; moment: 'gate' | 'steam' | 'stay' }
 export interface LampShot { lamp: true; stamp?: Stamp }
+export interface GameShot { toy: string; title: string; rule: string; stamp?: Stamp }
 export interface ReceiptShot { receipt: string; silver: number; note: string; stamp?: Stamp }
 export type Farewell = Exclude<Mate, 'brannoch'> | 'ray' | 'vell';
 export type ActingShot = 'an-lunch' | 'an-address' | 'an-bard' | 'first-class' | 'map-lesson' | 'sum-lesson' | 'fox-glove' | 'tap-reply' | 'star-reply'
@@ -58,7 +59,7 @@ export type NewspaperShot = { thursday: string; publicCall: boolean } | 'window-
 export type RollBook = 'faces' | 'maps' | 'sums' | 'pupil' | 'tutor';
 export type SeedPrint = 'coffee' | 'bag' | 'seed' | 'bread' | 'flower';
 export type PaySlip = { paySlip: string; copy: 'pencil' | 'book' | 'door' };
-export type StoryShot = ActingShot | { homeGlass: 'ink' | 'clock' } | { cakeNote: string; signed: string } | PaySlip | { barley: SeedPrint } | { rollBook: RollBook } | { stone: string } | { nameTape: 'inside' | 'outside' } | { airMail: string; from?: Mate } | { palm: string } | NewspaperShot | { crossword: 'blank' | 'light' | 'steps' } | 'first-snow' | { delaySlip: string } | { photoBack: PhotoBack } | { register: StreetName[] } | ReceiptShot | { rescueTicket: [string, string] } | LampShot | { request: string };
+export type StoryShot = ActingShot | { homeGlass: 'ink' | 'clock' } | { cakeNote: string; signed: string } | PaySlip | { barley: SeedPrint } | { rollBook: RollBook } | { stone: string } | { nameTape: 'inside' | 'outside' } | { airMail: string; from?: Mate } | { palm: string } | NewspaperShot | { crossword: 'blank' | 'light' | 'steps' } | 'first-snow' | { delaySlip: string } | { photoBack: PhotoBack } | { register: StreetName[] } | GameShot | ReceiptShot | { rescueTicket: [string, string] } | LampShot | { request: string };
 export type StreetShot = 'glove' | 'star-glove' | 'first-rain' | 'last-car' | 'clearing' | 'pulse';
 /** Change the framing between pages while keeping the whole speech one save point. */
 export type Cut = { line: number; at: Pt; wide: number; reveal?: StoryObject }

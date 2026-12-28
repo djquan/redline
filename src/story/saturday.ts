@@ -4,6 +4,7 @@ import type { Chapter, Director, Speaker } from './director';
 import { reflection } from './long-distance';
 import { here } from './number-six';
 import { as, only } from './people';
+import { partyGame } from './playground';
 import { recipeFor } from './recipes';
 import { FOURTH_ACT } from './school';
 import { campers } from './siding';
@@ -121,14 +122,16 @@ async function fire(d: Director, w: World, em: Speaker) {
 }
 
 async function sign(d: Director, w: World, em: Speaker) {
-  const recipe = recipeFor(w.tale);
+  const recipe = recipeFor(w.tale), game = partyGame(w.tale);
   const answer = await d.choose(em, 'I’m making my own cake. Can I put you down for anything?', [
+    ...only(!!game, { id: 'bring-game', text: 'I’ll teach everyone ' + game?.title + '.', why: 'Ada’s game' }),
     ...only(!!recipe, { id: 'bring-recipe', text: recipe?.name + '. I learned here, by this fire.' }),
     { id: 'bring-flame', text: 'One candle. I’ll find a way to get it here.' },
     { id: 'send-word', text: 'I don’t know if I can get back. I’ll try to send word.' },
   ]);
   w.flag(answer.id);
   await d.say(em, answer.id === 'bring-flame' ? 'One. I’ve always wanted to be one. I don’t think you usually know at the time.'
+    : answer.id === 'bring-game' ? 'I saw you playing. I thought you had to be nine. Put me down for the first go.'
     : answer.id === 'bring-recipe' ? 'You can use the good pan. If my cake comes out of the other one in two pieces I’ll stick them together with jam.'
     : 'All right. I’ll tell you how to get a message to me. I think I’ve found a place.');
   await d.say(null, 'Your copy of the list goes in your pocket. Under the date, where it says who’s invited, Em has written ANYBODY WHO CAN GET HERE.');

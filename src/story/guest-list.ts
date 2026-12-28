@@ -1,5 +1,6 @@
 import { houseAddress } from './blue-house';
 import { MATES, type Mate, firstName, namesOf } from './companions';
+import { partyGame } from './playground';
 import { recipeFor } from './recipes';
 import type { Tale } from './world';
 
@@ -14,7 +15,7 @@ export function invitation(t: Tale) {
   const menu = MATES.filter(m => has('supper-' + m)).map(m => firstName(m) + ' brings ' + dishes[m] + '.');
   const dear = MATES.find(m => has('early-' + m));
   const absent = MATES.filter(m => t.bonds[m].standing === 'dead');
-  const mine = has('bring-recipe') ? recipeFor(t)?.name : has('bring-flame') ? 'One candle' : undefined;
+  const mine = has('bring-game') ? partyGame(t)?.title : has('bring-recipe') ? recipeFor(t)?.name : has('bring-flame') ? 'One candle' : undefined;
   return [
     'Em’s first birthday. A year from yesterday, by the fire at ' + address + '.',
     ...menu, mine ? mine + ' from you.' : 'Send a word if you can.',

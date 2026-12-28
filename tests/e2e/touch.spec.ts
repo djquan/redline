@@ -18271,3 +18271,47 @@ test('turn on a pocket sky and pay back the Fast Clock after a reload', async ({
   await page.locator('.end:visible').tap();
   await expect.poll(turn, { timeout: 15000 }).toEqual([2, 2, false, false]);
 });
+
+test('Nine Today · make up a game with the Tin Snail and promise a rematch at Em’s party', async ({ page }) => {
+  test.setTimeout(100_000);
+  await page.setViewportSize({ width: 390, height: 676 });
+  await openStory(page, 'birthday', tale(['maren'], w => {
+    w.end('nonstop'); w.tale.level = 10;
+    w.flag('em-out');
+    w.tale.pack = ['snail', 'token', 'pencil', 'mitt', 'theatre'].map(id =>
+      ({ id, source: 'Battle', stamp: id === 'snail' ? 'dawn' : undefined }));
+    w.tale.equipped = { snail: 'maren' };
+  }), 321, { reduceMotion: true });
+  await reach(page, '[data-choice=sit-ten]');
+  await reach(page, '.marker:has-text("Make up a game")');
+  await reach(page, '[data-choice=show-more]');
+  await expect(page.locator('[data-choice=show-snail]')).toContainText('Tin Snail');
+  await expect(page.locator('[data-choice=show-token]')).toHaveCount(0);
+  await page.locator('[data-choice=show-first]').tap();
+  await page.locator('[data-choice=show-more]').tap();
+  await page.locator('[data-choice=show-snail]').tap();
+  await expect.poll(() => readableInsert(page, 'playground-rules')).toBe(true);
+  const model = () => page.evaluate(() => !!window.redline.stage.world.getObjectByName('toy-snail'));
+  expect(await model()).toBe(true);
+  await page.setViewportSize({ width: 730, height: 372 });
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect.poll(() => readableInsert(page, 'playground-rules'), { timeout: 15_000 }).toBe(true);
+  expect(await model()).toBe(true);
+  await reach(page, '.marker:has-text("candles")');
+  await page.locator('.open-pack').tap();
+  const rule = page.locator('.souvenir').filter({ hasText: 'Last One Home' });
+  await expect(rule).toContainText('Tin Snail');
+  await expect(rule.locator('canvas')).toHaveAttribute('data-game', 'snail');
+  await page.locator('.pack [data-back]').tap();
+  await reach(page, '[data-choice=cake-stay]');
+  await reach(page, '.marker:has-text("Sign and leave")');
+  await reach(page, '[data-choice=bring-game]');
+  await reach(page, '.dialogue:has-text("ANYBODY WHO CAN GET HERE") .next');
+  const t = (await saved(page)).tale;
+  expect(t.flags).toEqual(expect.arrayContaining(['ball-game-snail', 'bring-game']));
+  expect(t.equipped?.snail).toBe('maren');
+  expect(t.pack?.find(item => item.id === 'snail')?.stamp).toBe('dawn');
+  await page.locator('.open-pack').tap();
+  await expect(page.locator('.souvenir').filter({ hasText: 'Em’s guest list' })).toContainText('Last One Home');
+});

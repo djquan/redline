@@ -58,6 +58,7 @@ import { showPrint, type Closeup } from './closeup';
 import { registerPaper } from './street-register';
 import { inspectEvidence } from './window-clues';
 import { inspectPane, lostWindow } from './watchlight';
+import { scorecard } from './scorecard';
 import { chocolateCoin, delaySlip, rescueTicket, returnedFind } from './receipt';
 import { inspectMail, paySlip } from './nell';
 import { firstSnow } from './first-snow';
@@ -930,6 +931,7 @@ export class Stage {
   }
 
   perform(shot: StoryShot | { print: HTMLCanvasElement }, hero: string) {
+    if (typeof shot === 'object' && 'toy' in shot) return this.insert(scorecard(shot));
     if (typeof shot === 'object' && 'cakeNote' in shot) return this.insert(cakeNote(shot.signed, shot.cakeNote).view);
     if (typeof shot === 'object' && 'homeGlass' in shot) { const { view, page } = homeGlass(shot.homeGlass); return this.insert(view, page); }
     if (typeof shot === 'object' && 'barley' in shot) return this.insert(seedPrint(shot.barley));

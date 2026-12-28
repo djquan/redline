@@ -23,7 +23,8 @@ import { ruthsDrawing } from '../render/bedtime';
 import { moonTicket } from '../render/moon-ticket';
 import { miloPaper } from '../render/milo';
 import { inspectFind } from './inspectFind';
-import { findArt } from './findArt';
+import { paintRules } from '../render/scorecard';
+import { drawFind, findArt } from './findArt';
 import { dishArt } from '../render/dish';
 
 export function pack(w: World, close: () => void, save: (() => void) | null, note: HTMLButtonElement) {
@@ -52,7 +53,21 @@ export function pack(w: World, close: () => void, save: (() => void) | null, not
     const entry = info(item.name, item.text);
     if (item.stamp) entry.append(stampLine(item.stamp));
     const picture = item.icon === 'chalk' && bedStory(tale);
-    if (item.picture === 'pool' || item.picture === 'birthday') {
+    if (item.game) {
+      const { toy, title, rule } = item.game;
+      let card = papers.get('game');
+      if (!card) {
+        card = document.createElement('canvas');
+        card.width = 1200; card.height = 750;
+        card.dataset.game = toy;
+        card.setAttribute('aria-hidden', 'true');
+        const g = card.getContext('2d')!;
+        paintRules(g, title, rule);
+        drawFind(g, toy, 759, 238, 383);
+        papers.set('game', card);
+      }
+      entry.append(card);
+    } else if (item.picture === 'pool' || item.picture === 'birthday') {
       const birthday = item.picture === 'birthday';
       const photo = photos.get(item.picture) ?? instantPhoto((birthday ? ballPlayers(w) : inPhoto(tale)).map(b => b.look), item.picture);
       photos.set(item.picture, photo);

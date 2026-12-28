@@ -1,3 +1,4 @@
+import { partyGame } from './playground';
 import { cityPapers } from './network-notes';
 import { ticketText } from './plover';
 import { paySlipWaiting, PAY_SLIP_CLUE } from './room-seven';
@@ -60,7 +61,7 @@ interface RecipeCard {
 /** These descriptions only reveal what the party has learned so far. */
 export function storyItems(tale: Tale) {
   const has = (key: string) => tale.flags.includes(key);
-  const items: { icon: string; picture?: 'pool' | 'birthday' | 'street'; dish?: RecipeCard; name: string; text: string }[] = [];
+  const items: { icon: string; picture?: 'pool' | 'birthday' | 'street'; dish?: RecipeCard; game?: ReturnType<typeof partyGame>; name: string; text: string }[] = [];
   items.push(...cityPapers(tale));
   if (has('blue-whistle')) items.push({ icon: 'blue-record', name: 'Blue record · Come Home, Clancy',
     text: has('clancy-home') ? 'Clancy knew the call. Two square paw prints on the sleeve.' : 'Two short whistles and a long one. You can hear metal paws on the stairs.' });
@@ -90,6 +91,9 @@ export function storyItems(tale: Tale) {
     icon: 'knots', name: 'Orange ribbon', text: has('won-ribbon') ? 'Ada pinned it to your coat after the ring toss. The safety pin is still open.'
       : 'You and Ada tied at ring toss. A grass stain at each end from the victory lap.',
   });
+  const game = partyGame(tale);
+  if (game) items.push({ icon: 'note', game, name: 'Game rules · ' + game.title,
+    text: 'Ada Bell, in pencil on a scorecard. “' + game.rule + '” You played with the ' + game.tool + '.' });
   if (has('ball-photo')) items.push({
     icon: 'photo', picture: 'birthday', name: 'Ada’s birthday',
     text: has('em-left') ? 'Em, Birdie, Ada and you. Niles took the picture.' : 'You, Ada, Birdie and Em. Niles took the picture.',

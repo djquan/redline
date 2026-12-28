@@ -1,6 +1,7 @@
 import { firstName, MATES } from './companions';
 import type { Bystander, Chapter, Director, Speaker } from './director';
 import { student } from './driving';
+import { partyGame } from './playground';
 import { LAST_STOPS } from './last-word';
 import { isEnding, type End } from './letters';
 import { reflection } from './long-distance';
@@ -199,7 +200,9 @@ async function window(d: Director, w: World) {
     await d.say(null, 'A year later a piece of paper finds its way into your pocket, sticky along one edge.');
     const early = MATES.find(m => w.has('early-' + m));
     const signed = early ? firstName(early) : 'Em';
+    const game = w.has('bring-game') && partyGame(w.tale);
     const message = early ? 'I’m an hour early. I think everybody is. Meet me at the edge of the light.'
+      : game ? game.rematch
       : w.has('bring-flame') ? 'The candle came. It took two goes. Wish you’d seen it.'
       : w.has('bring-recipe') ? 'I fed twenty on your recipe. I had to do the washing up in the bath.'
       : 'Save this bit. It’s the corner of the cake with the E on it.';
