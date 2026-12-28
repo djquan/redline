@@ -1,7 +1,7 @@
-import { averageOf, type DamageType, DEGREE_NAMES, type Degree, type Mod, SAVE_NAMES, type Skill, rollDice, signed } from './core';
+import { averageOf, type DamageType, DEGREE_NAMES, type Degree, type Mod, type Save, SAVE_NAMES, type Skill, rollDice, signed } from './core';
 import { type Attack, type Creature, alive, attackLimit, condition, fortune, has, isHero, recoveryDC } from './creature';
 import { CONSUMABLES } from './data/gear';
-import type { Encounter, Flow, StrikeOptions } from './encounter';
+import type { Adjustment, Encounter, Flow, StrikeOptions } from './encounter';
 import { type Pt, type Walk, distance, key, unkey } from './grid';
 import { MASTERWORKS, bloom, BLOOM, WATERING, starShow, LAMP_HEAL, lampPatient, northWind, narrowMiss, pencilReady, takePicture, castShadow, startParade, flyKingfisher, uncorkStorm } from './masterworks';
 import { BELLWIRE, cutThrough, roundTrip } from './field-lessons';
@@ -43,7 +43,7 @@ export interface Action {
   provokes?: boolean;
 }
 /** `damage` is the average from a hit and from a critical, or from a failed save and a critical failure. */
-export interface Preview { title: string; bonus: number; dc: number; notes: string[]; damage?: [number, number]; odds: [crit: number, hit: number, miss: number]; kind: 'attack' | 'save'; /** What else comes with it. */ also?: string }
+export interface Preview { title: string; bonus: number; dc: number; notes: string[]; damage?: [number, number]; adjustments?: Adjustment[]; onSave?: number; odds: [crit: number, hit: number, miss: number]; kind: 'attack' | 'save'; save?: Save; /** What else comes with it. */ also?: string }
 
 /** Chance of each outcome on a d20, as fractions: critical success, success, anything worse. `luck` keeps the better of two rolls, or the worse if it's below 0. */
 export function odds(bonus: number, dc: number, luck = 0, pencil = false): [number, number, number] {
@@ -57,6 +57,13 @@ export function odds(bonus: number, dc: number, luck = 0, pencil = false): [numb
     if (d >= 3) crit += ways; else if (d === 2 || (pencil && narrowMiss(d, total, dc))) hit += ways;
   }
   return [crit / of, hit / of, (of - crit - hit) / of];
+}
+
+export function attackOdds(target: Creature, bonus: number, dc: number, luck: number, flat: number, pencil = false): Preview['odds'] {
+  const [crit, hit] = odds(bonus, dc, luck, pencil);
+  const seen = flat ? (21 - flat) / 20 : 1;
+  const good = (crit + hit) * seen;
+  return target.immune.includes('critical-hits') ? [0, good, 1 - good] : [crit * seen, hit * seen, 1 - good];
 }
 
 export const luckNote = (luck: number) => (luck ? [luck > 0 ? 'rolls twice' : 'rolls twice, keeps the worse'] : []);
@@ -76,9 +83,7 @@ export function strikePreview(e: Encounter, c: Creature, attack: Attack, target:
   const ac = e.ac(target, c, attack, o.offGuard);
   const sure = c.effects.some((x) => x.id === 'sure-strike'), luck = fortune(c, sure), flat = sure ? 0 : e.flatDc(c, target);
   const pencil = pencilReady(c);
-  const [crit, hit] = odds(b.total, ac.total, luck, pencil);
-  const seen = flat ? (21 - flat) / 20 : 1;
-  return { title: attack.name, kind: 'attack', bonus: b.total, dc: ac.total, notes: [...b.notes, ...(pencil ? ['Red Pencil corrects a miss by 1 or 2'] : []), ...ac.notes.map((n) => `AC ${n}`), ...luckNote(luck), ...(flat ? [`hard to see, so ${(flat - 1) * 5}% go wide`] : [])], damage: e.expected(c, attack, target, o), odds: [crit * seen, hit * seen, 1 - (crit + hit) * seen] };
+  return { title: attack.name, kind: 'attack', bonus: b.total, dc: ac.total, notes: [...b.notes, ...(pencil ? ['Red Pencil corrects a miss by 1 or 2'] : []), ...ac.notes.map((n) => `AC ${n}`), ...luckNote(luck), ...(flat ? [`hard to see, so ${(flat - 1) * 5}% go wide`] : [])], ...e.strikeForecast(c, attack, target, o), odds: attackOdds(target, b.total, ac.total, luck, flat, pencil) };
 }
 
 export function strikeBlocked(e: Encounter, c: Creature, attack: Attack, target: Creature, at = c.pos): string | null {
@@ -538,7 +543,7 @@ export function actionsFor(e: Encounter, c: Creature): Action[] {
       aim: bomb ? { kind: 'creature', count: 1, why: (x) => (x.side === c.side || !alive(x) ? 'Not a foe' : e.gap(c, x) > 40 ? 'Out of range' : e.sees(c, x) ? null : 'No line of sight') } : { kind: 'creature', count: 1, why: (x) => (x.side !== c.side || x.dead ? 'Not a friend' : x.hp >= x.maxHp ? 'Unhurt' : x === c || e.inReach(c, x, 5) ? null : 'Out of reach') },
       ...(bomb ? { splash: bomb.splash, preview: (x: Creature) => ({
         ...strikePreview(e, c, bombAttack(c, item.name, bomb.type), x),
-        damage: bombDamage(e, x, bomb), ...aftermath(e, x, [bomb.type]),
+        ...bombDamage(e, c, x, bomb), ...aftermath(e, x, [bomb.type]),
       }) } : {}),
       ...(item.heal ? { effect: () => restores(item.heal!) + (water ? ` · +${BLOOM} HP in 10 feet` : '') } : {}),
       run: function* (x) {
@@ -736,7 +741,12 @@ function* battleMedicine(e: Encounter, c: Creature, target: Creature): Flow {
   else if (r.degree === 0) yield* e.harm(target, [{ amount: rollDice(e.rng, '1d8'), type: 'slashing' }], c);
 }
 type Bomb = NonNullable<(typeof CONSUMABLES)[string]['bomb']>;
-const bombDamage = (e: Encounter, target: Creature, b: Bomb): [number, number] => { const of = (n: number) => e.soak(target, [{ amount: averageOf(b.dice) * n + b.splash, type: b.type }]).total; return [of(1), of(2)]; };
+const zeal = (c: Creature, b: Bomb) => has(c, 'burn-it') && b.type === 'fire' ? 1 : 0;
+function bombDamage(e: Encounter, c: Creature, target: Creature, b: Bomb): Pick<Preview, 'damage' | 'adjustments'> {
+  const of = (n: number) => e.soak(target, [{ amount: (averageOf(b.dice) + zeal(c, b)) * n + b.splash, type: b.type }]);
+  const hit = of(1);
+  return { damage: [hit.total, target.immune.includes('critical-hits') ? hit.total : of(2).total], adjustments: hit.adjustments };
+}
 const bombAttack = (c: Creature, name: string, type: DamageType): Attack => ({ id: 'bomb', name, bonus: c.bombBonus, dice: '1', type, traits: ['bomb'], melee: false, reach: 5, range: 20, ability: 'dex', hand: 'main', model: 'bomb' });
 export function splashTargets(e: Encounter, target: Creature) {
   return e.creatures.filter((q) => q !== target && alive(q) && e.gap(q, target) <= 5);
@@ -744,12 +754,12 @@ export function splashTargets(e: Encounter, target: Creature) {
 function* throwBomb(e: Encounter, c: Creature, target: Creature, name: string, bomb: Bomb): Flow {
   const attack = bombAttack(c, name, bomb.type);
   const r = yield* e.strike(c, attack, target, { hold: true });
-  const zeal = has(c, 'burn-it') && bomb.type === 'fire' ? 1 : 0;
+  const bonus = zeal(c, bomb);
   if (r.degree >= 2) {
     if (yield* e.intercept(c, attack, target)) return;
     const crit = r.degree === 3;
-    if (!target.immune.includes(bomb.type)) target.persistent[bomb.type] = zeal ? String(+bomb.persistent + zeal) : bomb.persistent;
-    yield* e.harm(target, [{ amount: (rollDice(e.rng, bomb.dice) + zeal) * (crit ? 2 : 1) + bomb.splash, type: bomb.type }], c, { crit });
+    if (!target.immune.includes(bomb.type)) target.persistent[bomb.type] = bonus ? String(+bomb.persistent + bonus) : bomb.persistent;
+    yield* e.harm(target, [{ amount: (rollDice(e.rng, bomb.dice) + bonus) * (crit ? 2 : 1) + bomb.splash, type: bomb.type }], c, { crit });
   } else if (r.degree === 1) yield* e.harm(target, [{ amount: bomb.splash, type: bomb.type, label: 'splash' }], c);
   if (r.degree >= 1) for (const x of splashTargets(e, target)) yield* e.harm(x, [{ amount: bomb.splash, type: bomb.type, label: 'splash' }], c);
 }

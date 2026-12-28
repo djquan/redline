@@ -320,6 +320,8 @@ button.waiting { border-color: transparent; } .waiting small { display: block; m
 .tip { position: fixed; left: var(--x); top: var(--y); z-index: 5; max-width: 300px; display: grid; gap: 5px; padding: 11px 13px; background: #0f1116f5; border: 1px solid var(--edge); border-radius: 4px; font: 400 13.5px/1.35 var(--sign); pointer-events: none; }
 .tip b { font-size: 15px; } .tip small { color: var(--muted); font-size: 12.5px; } .tip em { color: var(--bad); font-style: normal; }
 .tip .effect { font-weight: 700; }
+.tip .impact { color: var(--gold); font-weight: 700; }
+.tip .traits:empty { display: none; }
 .odds { display: flex; gap: 8px; align-items: baseline; } .odds strong { font: 900 26px/1 var(--sign); color: var(--gold); }
 .prompt { position: absolute; left: 50%; bottom: 200px; transform: translateX(-50%); width: min(520px, 92vw); display: flex; gap: 18px; padding: 18px; background: var(--panel); border: 2px solid var(--gold); border-radius: 6px; }
 .prompt .face { width: 84px; height: 84px; border-radius: 4px; } .prompt p { margin: 6px 0 14px; font: 400 15px/1.35 var(--sign); }

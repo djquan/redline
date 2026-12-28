@@ -1,3 +1,4 @@
+import { SAVE_NAMES } from '../rules/core';
 import { usesTimeCard } from '../rules/time-cards';
 import { trackMoves, type TrackMove } from '../rules/rescue';
 import { guardName } from '../game/lessons';
@@ -107,9 +108,40 @@ export function conditionsOf(c: Creature): { label: string; about: string; good:
 }
 
 const list = (x: Partial<Record<string, number>>) => Object.entries(x).map(([k, v]) => `${k} ${v}`).join(', ');
+const reactive = (c: Creature) => c.feats.has('reactive-strike') ? [c.reaction ? 'Reactive Strike ready' : 'Reactive Strike spent'] : [];
 /** What hurts a foe, what doesn't, and whether it can punish you. */
 export function traitsOf(c: Creature): string[] {
-  return [Object.keys(c.weak).length && `Weak to ${list(c.weak)}`, Object.keys(c.resist).length && `Resists ${list(c.resist)}`, c.feats.has('reactive-strike') && (c.reaction ? 'Reactive Strike ready' : 'Reactive Strike spent')].filter((x) => typeof x === 'string');
+  return [Object.keys(c.weak).length && `Weak to ${list(c.weak)}`, Object.keys(c.resist).length && `Resists ${list(c.resist)}`, ...reactive(c)].filter((x) => typeof x === 'string');
+}
+
+function impactOf(c: Creature, p: Preview) {
+  const changes = p.adjustments?.map(x => {
+    if (x.kind === 'immune') return 'Immune to ' + x.type;
+    if (x.kind === 'resist') return `Resists ${x.amount} ${x.type}`;
+    return `Includes +${x.amount} from ${x.type}`;
+  }) ?? [];
+  if (p.kind === 'attack' && c.immune.includes('critical-hits')) changes.push('No critical hits');
+  return changes.join(' · ');
+}
+
+function expectedDamage(c: Creature, p: Preview) {
+  const [hit, crit] = p.damage!;
+  const normal = Math.round(hit);
+  if (!crit) return p.adjustments?.some(x => x.kind === 'immune') ? 'No direct damage' : 'Little or no damage';
+  if (p.onSave !== undefined) return `About ${normal} damage, ${Math.round(p.onSave)} on a save`;
+  if (c.immune.includes('critical-hits')) return `About ${normal} damage`;
+  return `About ${normal} damage, ${Math.round(crit)} on a critical`;
+}
+
+function targetTraits(c: Creature, p: Preview | null) {
+  if (!p?.adjustments) return traitsOf(c);
+  if (!p.adjustments.length) return [...(Object.keys(c.weak).length ? ['Weak to ' + list(c.weak)] : []), ...reactive(c)];
+  const alternatives: string[] = [];
+  if (p.adjustments.some(x => x.kind !== 'weak')) {
+    if (c.traits.includes('skeleton') && !c.resist.bludgeoning) alternatives.push('Bludgeoning gets through');
+    else if (Object.keys(c.weak).length) alternatives.push('Weak to ' + list(c.weak));
+  }
+  return [...alternatives, ...reactive(c)];
 }
 
 /** Everything on screen during a fight except the stage itself. */
@@ -350,6 +382,10 @@ export class Hud {
     if (!this.card.hidden && this.card.dataset.id === c.id) { this.card.hidden = true; return; }
     const row = (label: string, value: string | number) => h('div', {}, h('dt', {}, label), h('dd', {}, value));
     const abilities = !isHero(c) ? [...c.feats].flatMap((f) => (FOE_TRAITS[f] ? [FOE_TRAITS[f]] : [])) : [];
+    const traits = traitsOf(c);
+    const immune = new Set(c.immune);
+    if (c.traits.includes('mindless')) immune.add('mental');
+    if (immune.size) traits.push('Immune to ' + [...immune].map(t => t === 'paralyzed' ? 'paralysis' : t.replaceAll('-', ' ')).join(', '));
     const player = this.controller?.(c.id);
     this.card.dataset.id = c.id;
     this.card.replaceChildren(
@@ -360,7 +396,7 @@ export class Hud {
       triage(this.e!, c) ?? '',
       h('dl', { class: 'vitals' }, row('AC', c.ac), row('Fortitude', signed(c.saves.fort)), row('Reflex', signed(c.saves.ref)), row('Will', signed(c.saves.will))),
       ...teamwork(this.e!, c),
-      c.side === 'foe' && traitsOf(c).length ? h('p', { class: 'traits' }, traitsOf(c).join('. ')) : '',
+      c.side === 'foe' && traits.length ? h('p', { class: 'traits' }, traits.join('. ')) : '',
       ...c.attacks.filter(a => !pairedCopy(a, c.attacks)).map((a) => h('p', {}, h('b', {}, a.name), ` ${signed(a.bonus)}, ${a.dice} ${a.type}${a.range ? `, ${a.range} feet` : a.reach > 5 ? ', 10-foot reach' : ''}${a.onHit ? `, ${ON_HIT[a.onHit]}` : ''}`)),
       c.caster && !isHero(c) ? h('p', {}, h('b', {}, 'Spells'), ` ${[...(c.caster.classSpells ?? []), ...c.caster.cantrips, ...c.caster.spells].map((s) => SPELLS[s]!.name).join(', ')}, DC ${c.caster.dc}`) : '',
       ...abilities.map(([name, text]) => h('p', {}, h('b', {}, name), ` ${text}`)),
@@ -442,11 +478,12 @@ export class Hud {
   }
   creatureTip(c: Creature, at: Aimed, { preview: p, effect, why, warn }: { preview: Preview | null; effect?: string | undefined; why: string | null; warn: string[] }) {
     this.tipBox.hidden = false;
-    const odds = p && h('div', { class: 'odds' }, p.kind === 'attack' ? [h('strong', {}, percent(p.odds[0] + p.odds[1])), h('span', {}, `${p.title === 'medicine' ? 'to succeed' : 'to hit'}, ${percent(p.odds[0])} critical`)] : [h('strong', {}, percent(p.odds[0] + p.odds[1])), h('span', {}, `to fail, ${percent(p.odds[0])} critically`)]);
-    const [hit, crit] = (p?.damage ?? []).map(Math.round);
+    const odds = p && h('div', { class: 'odds' }, p.kind === 'attack' ? [h('strong', {}, percent(p.odds[0] + p.odds[1])), h('span', {}, `${p.title === 'medicine' ? 'to succeed' : 'to hit'}, ${percent(p.odds[0])} critical`)] : [h('strong', {}, percent(p.odds[0] + p.odds[1])), h('span', {}, `they fail, ${percent(p.odds[0])} critically`)]);
+    const changes = p?.damage ? impactOf(c, p) : '';
     this.tipBox.replaceChildren(h('b', {}, c.name), h('span', { class: 'hp', style: `--hp:${c.hp / c.maxHp}` }, `${c.hp} / ${c.maxHp}`), odds ?? '', effect ? h('span', { class: 'effect' }, effect) : '',
-      hit === undefined ? '' : h('span', { class: 'effect' }, !crit ? 'No damage gets through' : p!.kind === 'attack' ? `About ${hit} damage, ${crit} on a critical` : `About ${hit} damage if they fail, half if they don’t`), p?.also ? h('span', { class: 'effect' }, p.also) : '',
-      p ? h('small', {}, [p.kind === 'attack' ? `${p.title} ${signed(p.bonus)} vs ${p.dc}` : `Their save ${signed(p.bonus)} vs DC ${p.dc}`, ...(p.notes ?? [])].join(', ')) : '', !p && why ? h('em', {}, why) : '', ...warn.map((l) => h('em', {}, l)), c.side === 'foe' ? h('small', { class: 'traits' }, traitsOf(c).join('. ')) : '', h('span', { class: 'tags' }, conditionsOf(c).map((x) => h('i', { class: x.good ? 'good' : 'bad' }, x.label))));
+      p?.damage ? h('span', { class: 'effect' }, expectedDamage(c, p)) : '',
+      changes ? h('span', { class: 'impact' }, changes) : '', p?.also ? h('span', { class: 'effect' }, p.also) : '',
+      p ? h('small', {}, [p.kind === 'attack' ? `${p.title} ${signed(p.bonus)} vs ${p.dc}` : `Their ${p.save ? SAVE_NAMES[p.save] : 'save'} ${signed(p.bonus)} vs DC ${p.dc}`, ...(p.notes ?? [])].join(', ')) : '', !p && why ? h('em', {}, why) : '', ...warn.map((l) => h('em', {}, l)), c.side === 'foe' ? h('small', { class: 'traits' }, targetTraits(c, p).join('. ')) : '', h('span', { class: 'tags' }, conditionsOf(c).map((x) => h('i', { class: x.good ? 'good' : 'bad' }, x.label))));
     this.placeTip(at.x, at.y);
   }
 

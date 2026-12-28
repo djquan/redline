@@ -85,6 +85,7 @@ export type Answer = Command | boolean | undefined;
 /** The whole fight is one generator. It yields events to show and questions to answer. */
 export type Flow<T = void> = Generator<Step, T, Answer>;
 
+export type Adjustment = { type: DamageType; kind: 'immune' } | { type: DamageType; kind: 'resist' | 'weak'; amount: number };
 export interface DamagePart { amount: number; type: DamageType; label?: string }
 export interface CheckResult { die: number; total: number; dc: number; degree: Degree; detail: string }
 export interface StrikeOptions { /** Preview of the second blow in a pair. */ followThrough?: boolean; runUp?: number; map?: number; extraDie?: boolean; offGuard?: boolean; bonus?: Mod[]; countAs?: number; keepMapOnMiss?: boolean; reaction?: boolean; /** Swung by somebody already falling. */ parting?: boolean; hold?: boolean; label?: string }
@@ -400,18 +401,24 @@ export class Encounter {
     return r;
   }
 
-  *save(c: Creature, save: Save, dc: number, traits: readonly string[], source?: Creature): Flow<Degree> {
+  saveMods(c: Creature, save: Save, traits: readonly string[], source?: Creature, blood = false) {
     const extra: Mod[] = [];
     const push = (value: number, label: string) => extra.push({ stat: save, type: 'circumstance', value, label });
     if (has(c, 'forlorn') && traits.includes('emotion')) push(1, 'forlorn');
     if (has(c, 'well-versed') && traits.some((t) => ['auditory', 'illusion', 'linguistic', 'sonic', 'visual'].includes(t))) push(1, 'well-versed');
     if (save === 'ref' && source && this.cover(source, c) === 2) push(2, 'cover');
     if (save === 'ref' && traits.includes('metal-bane')) push(-1, 'metal armor');
+    if (blood) push(1, 'ancient blood');
+    return this.mods(c, save, { traits, extra });
+  }
+
+  *save(c: Creature, save: Save, dc: number, traits: readonly string[], source?: Creature): Flow<Degree> {
+    let blood = false;
     if (has(c, 'ancient-blooded-dwarf') && traits.includes('magical') && this.canReact(c) && (yield* this.ask(c, 'Call on Ancient Blood', `+1 to this ${SAVE_NAMES[save]} save? It uses up your reaction.`))) {
       this.spendReaction(c);
-      push(1, 'ancient blood');
+      blood = true;
     }
-    const m = this.mods(c, save, { traits, extra });
+    const m = this.saveMods(c, save, traits, source, blood);
     const notes = m.used.map((x) => `${signed(x.value)} ${x.label}`);
     let r = this.check(c.saves[save] + m.total, dc, notes, c.saves[save], this.luck(c));
     this.drop(c, 'guidance');
@@ -460,25 +467,25 @@ export class Encounter {
   // ---- damage and healing ----
 
   /** What gets through a target's immunities, weaknesses, and resistances. */
-  soak(target: Creature, parts: DamagePart[]): { total: number; main: DamageType; notes: string[]; types: DamageType[] } {
+  soak(target: Creature, parts: DamagePart[]): { total: number; main: DamageType; adjustments: Adjustment[]; types: DamageType[] } {
     const byType = new Map<DamageType, number>();
     for (const p of parts) byType.set(p.type, (byType.get(p.type) ?? 0) + Math.max(0, p.amount));
     let total = 0, main: DamageType = parts[0]?.type ?? 'bludgeoning', mainAmount = -1;
-    const notes: string[] = [];
+    const adjustments: Adjustment[] = [];
     for (const [type, raw] of byType) {
       if (raw <= 0) continue;
       const undead = isUndead(target);
-      if (target.immune.includes(type) || (type === 'mental' && this.immuneTo(target, 'mental')) || (type === 'void' && undead) || (type === 'vitality' && !undead)) { notes.push(`immune to ${type}`); continue; }
+      if (target.immune.includes(type) || (type === 'mental' && this.immuneTo(target, 'mental')) || (type === 'void' && undead) || (type === 'vitality' && !undead)) { adjustments.push({ type, kind: 'immune' }); continue; }
       let amount = raw;
       const chilled = type === 'bludgeoning' && target.effects.some((e) => e.id === 'brittle') ? 1 : 0;
       const weak = Math.max(target.weak[type] ?? 0, chilled);
-      if (weak) { amount += weak; notes.push(`weakness ${weak} to ${type}`); }
+      if (weak) { amount += weak; adjustments.push({ type, kind: 'weak', amount: weak }); }
       const resist = Math.max(target.resist[type] ?? 0, target.resist.all ?? 0);
-      if (resist) { amount = Math.max(0, amount - resist); notes.push(`resists ${resist} ${type}`); }
+      if (resist) { amount = Math.max(0, amount - resist); adjustments.push({ type, kind: 'resist', amount: resist }); }
       total += amount;
       if (amount > mainAmount) { main = type; mainAmount = amount; }
     }
-    return { total, main, notes, types: [...byType.keys()] };
+    return { total, main, adjustments, types: [...byType.keys()] };
   }
 
   private *block(bearer: Creature, damage: number, target: Creature, source: Creature | undefined): Flow<number> {
@@ -494,7 +501,7 @@ export class Encounter {
 
   *harm(target: Creature, parts: DamagePart[], source: Creature | undefined, o: { crit?: boolean; strike?: boolean; magical?: boolean; cause?: Cause } = {}): Flow<number> {
     if (!alive(target)) return 0;
-    const { total: soaked, main, notes, types } = this.soak(target, parts);
+    const { total: soaked, main, adjustments, types } = this.soak(target, parts);
     let total = soaked;
     const physical = types.some((t) => PHYSICAL.includes(t));
     if (total > 0 && this.canReact(target)) {
@@ -562,6 +569,8 @@ export class Encounter {
     const dealt = Math.min(target.hp, total);
     target.hp -= dealt;
     yield { event: { t: 'hurt', source: source?.id, ...(o.cause && { cause: o.cause }), id: target.id, amount: total, dealt, type: main, crit: !!o.crit } };
+    const notes = adjustments.map(x => x.kind === 'immune' ? `immune to ${x.type}` :
+      x.kind === 'weak' ? `weakness ${x.amount} to ${x.type}` : `resists ${x.amount} ${x.type}`);
     yield this.log(`${target.name} takes ${total} damage`, target.side === 'party' ? 'bad' : 'good', [parts.map((p) => `${p.amount} ${p.label ?? p.type}`).join(' + '), ...notes].join(', '));
     if (dealt > 0 && o.strike && source && source.side !== target.side && has(target, 'last-match') && !target.used.has('last-match')) {
       target.used.add('last-match');
@@ -928,9 +937,15 @@ export class Encounter {
   }
   /** Average damage from a hit and from a critical, after resistances. */
   expected(c: Creature, attack: Attack, target: Creature, o: StrikeOptions = {}): [hit: number, crit: number] {
+    return this.strikeForecast(c, attack, target, o).damage;
+  }
+
+  strikeForecast(c: Creature, attack: Attack, target: Creature, o: StrikeOptions = {}) {
     const surge = attack.hand !== 'body' && c.effects.some((e) => e.id === 'weapon-surge'), offGuard = o.offGuard || this.offGuardReason(target, c, attack) !== null;
-    const of = (crit: boolean) => this.soak(target, this.hitDice(c, attack, target, crit, offGuard, !!o.extraDie, surge, o.runUp).map((x) => ({ amount: averageDice(x.dice) * (crit && !x.once ? 2 : 1), type: x.type }))).total;
-    return [of(false), of(!target.immune.includes('critical-hits'))];
+    const of = (crit: boolean) => this.soak(target, this.hitDice(c, attack, target, crit, offGuard, !!o.extraDie, surge, o.runUp).map((x) => ({ amount: averageDice(x.dice) * (crit && !x.once ? 2 : 1), type: x.type })));
+    const hit = of(false), crit = target.immune.includes('critical-hits') ? hit : of(true);
+    const damage: [number, number] = [hit.total, crit.total];
+    return { damage, adjustments: hit.adjustments };
   }
 
   reveal(c: Creature) { this.drop(c, 'hidden'); }

@@ -292,7 +292,9 @@ export function uncorkStorm(e: Encounter, c: Creature): Action {
     aim: { kind: 'creature', count: 1, why: foeInSight(e, c, 30) },
     effect: first => {
       const next = arcTarget(e, c, first);
-      return `3d6 + ${c.level} electricity` + (next ? ' · Half to ' + next.name : '');
+      const main = first.immune.includes('electricity') ? 'Immune to electricity' : `3d6 + ${c.level} electricity`;
+      if (!next) return main;
+      return main + ' · ' + (next.immune.includes('electricity') ? next.name + ' is immune' : 'Half to ' + next.name);
     },
     *run({ creatures }) {
       const first = e.get(creatures![0]!), { targets, next } = stormPath(e, c, first);

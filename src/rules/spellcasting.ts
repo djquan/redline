@@ -1,8 +1,8 @@
 import { heightenedDice } from './progression';
 import { type DamageType, DEGREE_NAMES, type Degree, averageOf, boosted, clampDegree, rollDice, signed } from './core';
 import type { Action, ActionTarget, Aim, Preview } from './actions';
-import { aftermath, luckNote, misaimed, odds, restores } from './actions';
-import { type Creature, type Expiry, alive, condition, fortune, has, isUndead } from './creature';
+import { aftermath, attackOdds, luckNote, misaimed, restores } from './actions';
+import { type Creature, type Expiry, alive, condition, fortune, has, isHero, isUndead } from './creature';
 import { RETURN_HP, SPELLS, WARD, spellText, type Spell, type SpellForm } from './data/spells';
 import type { DamagePart, Encounter, Flow } from './encounter';
 import { type Pt, type Walk, burst, cone, distance, key } from './grid';
@@ -187,18 +187,28 @@ function effectOf(e: Encounter, c: Creature, spell: Spell, form: SpellForm): { e
 /** For saves, the odds are the target's: critical failure, failure, anything better. */
 function spellPreview(e: Encounter, c: Creature, spell: Spell, form: SpellForm, x: Creature): Preview {
   const s = c.caster!, dice = damageOf(e, c, spell, form, x);
-  const through = (n: number) => e.soak(x, dice.map((d) => ({ amount: (averageOf(d.dice) + burning(c, d.type)) * n, type: d.type }))).total;
   const stirred = aftermath(e, x, dice.map((d) => d.type));
-  const damage: Partial<Preview> = dice.length ? { damage: [through(1), through(2)] } : {};
+  const damage: Partial<Preview> = {};
+  if (dice.length) {
+    const parts = dice.map(d => ({ amount: averageOf(d.dice) + burning(c, d.type), type: d.type }));
+    const hit = e.soak(x, parts);
+    const fixed = spell.id === 'phantom-pain';
+    const normalCrit = fixed || (spell.defense === 'ac' && x.immune.includes('critical-hits'));
+    damage.damage = [hit.total, normalCrit ? hit.total : e.soak(x, parts.map(p => ({ ...p, amount: p.amount * 2 }))).total];
+    damage.adjustments = hit.adjustments;
+    if (spell.defense !== 'ac') damage.onSave = fixed ? hit.total : e.soak(x, scale(parts, 0.5)).total;
+  }
   if (spell.defense === 'ac') {
     const map = e.mapPenalty(c, { traits: [] });
     const m = e.mods(c, 'attack', { target: x, extra: map ? [{ stat: 'attack', type: 'untyped', value: map, label: 'multiple attacks' }] : [] });
-    const ac = e.ac(x, c), sure = c.effects.some((q) => q.id === 'sure-strike'), luck = fortune(c, sure), flat = sure ? 0 : e.flatDc(c, x), seen = flat ? (21 - flat) / 20 : 1;
-    const [crit, hit] = odds(s.attack + m.total, ac.total, luck);
-    return { title: spell.name, kind: 'attack', bonus: s.attack + m.total, dc: ac.total, ...damage, notes: [...m.used.map((q) => `${signed(q.value)} ${q.label}`), ...ac.notes.map((n) => `AC ${n}`), ...luckNote(luck), ...(flat ? [`hard to see, so ${(flat - 1) * 5}% go wide`] : [])], odds: [crit * seen, hit * seen, 1 - (crit + hit) * seen], ...stirred };
+    const ac = e.ac(x, c), sure = c.effects.some((q) => q.id === 'sure-strike'), luck = fortune(c, sure), flat = sure ? 0 : e.flatDc(c, x);
+    return { title: spell.name, kind: 'attack', bonus: s.attack + m.total, dc: ac.total, ...damage, notes: [...m.used.map((q) => `${signed(q.value)} ${q.label}`), ...ac.notes.map((n) => `AC ${n}`), ...luckNote(luck), ...(flat ? [`hard to see, so ${(flat - 1) * 5}% go wide`] : [])], odds: attackOdds(x, s.attack + m.total, ac.total, luck, flat), ...stirred };
   }
   const save = spell.defense!;
-  const m = e.mods(x, save, { traits: spell.traits });
+  const traits = [...spell.traits, 'magical'];
+  if (spell.id === 'thunderstrike' && x.metal) traits.push('metal-bane');
+  // Saved fights recalculate enemy moves. Their targeting has always ignored situational save bonuses.
+  const m = isHero(c) ? e.saveMods(x, save, traits, c) : e.mods(x, save, { traits: spell.traits });
   const bonus = x.saves[save] + m.total;
   const luck = fortune(x), rolls = luck ? 400 : 20;
   let critFail = 0, fail = 0;
@@ -209,7 +219,7 @@ function spellPreview(e: Encounter, c: Creature, spell: Spell, form: SpellForm, 
     const d = clampDegree(base + (die === 20 ? 1 : die === 1 ? -1 : 0) + (spell.traits.includes('incapacitation') && x.level > 2 ? 1 : 0));
     if (d === 0) critFail += ways; else if (d === 1) fail += ways;
   }
-  return { title: spell.name, kind: 'save', bonus, dc: s.dc, ...damage, notes: [...m.used.map((q) => `${signed(q.value)} ${q.label}`), ...luckNote(luck)], odds: [critFail / rolls, fail / rolls, 1 - (critFail + fail) / rolls], ...stirred };
+  return { title: spell.name, kind: 'save', save, bonus, dc: s.dc, ...damage, notes: [...m.used.map((q) => `${signed(q.value)} ${q.label}`), ...luckNote(luck)], odds: [critFail / rolls, fail / rolls, 1 - (critFail + fail) / rolls], ...stirred };
 }
 
 function* cast(e: Encounter, c: Creature, spell: Spell, form: SpellForm, t: ActionTarget, pick: Pick): Flow {

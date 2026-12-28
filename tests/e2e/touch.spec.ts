@@ -18395,3 +18395,55 @@ test('a named bell ray follows you to the signal box and gives Em a quiet minute
   await reach(page, '.dialogue:has-text("Market to First Station") .next');
   await expect.poll(async () => (await saved(page)).tale.flags).toEqual(expect.arrayContaining(['call-ray', 'connected-em']));
 });
+
+test('check an eel’s immunity before spending the storm jar, then see how cold gets through a save', async ({ page }) => {
+  await trainingFight(page, {
+    scene: 'metro', time: 'night', seed: 1, challenge: 'easy',
+    party: [{ build: { ...PREMADES[3]!, level: 9 }, boons: ['stormjar'], at: { x: 6, y: 6 } }],
+    foes: [{ id: 'wire-eel', name: 'Copper', hp: 100, at: { x: 9, y: 6 } }],
+  });
+  const tip = page.locator('.tip'), eel = page.locator('.line button', { hasText: 'Copper' });
+  await eel.tap();
+  await expect(page.locator('.dossier .traits')).toContainText('Immune to electricity');
+  await page.locator('.dossier [data-back]').tap();
+  await page.getByRole('tab', { name: 'Gear' }).tap();
+  await page.locator('[data-action=uncork-storm]').tap();
+  await eel.tap();
+  await expect(tip).toContainText('Immune to electricity');
+  expect(await lost(page, '.tip')).toEqual([]);
+  await page.locator('.bar [data-back]').tap();
+  await page.getByRole('tab', { name: 'Magic' }).tap();
+  await page.locator('[data-action="cast:frostbite:0"]').tap();
+  await eel.tap();
+  await expect(tip).toContainText('Includes +5 from cold');
+  await expect(tip).toContainText('on a save');
+  await expect(tip).not.toContainText('half if');
+  expect(await lost(page, '.tip')).toEqual([]);
+  await page.setViewportSize({ width: 710, height: 362 });
+  await expect(tip).toContainText('Includes +5 from cold');
+  expect(await lost(page, '.tip')).toEqual([]);
+  await tip.locator('.go').tap();
+  await expect(tip).toBeHidden();
+  expect(await page.evaluate(() => window.redline.battle!.e.get('ilyrene').used.has('stormjar'))).toBe(false);
+});
+
+test('a sword preview singles out the resistance that matters and a way around it', async ({ page }) => {
+  await trainingFight(page, {
+    scene: 'metro', time: 'day', seed: 1, challenge: 'easy',
+    party: [{ build: { ...PREMADES[0]!, level: 4 }, at: { x: 6, y: 6 } }],
+    foes: [{ id: 'skeletal-champion', name: 'The Mainspring', hp: 40, at: { x: 7, y: 6 } }],
+  });
+  const tip = page.locator('.tip'), clock = page.locator('.line button', { hasText: 'The Mainspring' });
+  await page.locator('.acts [data-action^="strike:main:"]').first().tap();
+  await clock.tap();
+  await expect(tip).toContainText('Resists 5 slashing');
+  await expect(tip).toContainText('Bludgeoning gets through');
+  await expect(tip).not.toContainText('piercing');
+  expect(await lost(page, '.tip')).toEqual([]);
+  await page.locator('.bar [data-back]').tap();
+  await page.locator('.acts [data-action]', { hasText: 'Fist' }).first().tap();
+  await clock.tap();
+  await expect(tip.locator('.go')).toBeVisible();
+  await expect(tip).not.toContainText('Resists');
+  expect(await lost(page, '.tip')).toEqual([]);
+});
