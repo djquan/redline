@@ -13358,3 +13358,36 @@ test('the creator and the expanded sheet use the same spell drawings and leave r
     await expect(entry.locator('summary')).toBeInViewport({ ratio: 1 });
   }
 });
+
+for (const [width, height, party] of [[344, 545, ['maren', 'pip', 'ilyrene']], [751, 390, []], [320, 480, ['grukka']], [704, 850, ['brannoch', 'fizzwick']]] as const) {
+  test(`June takes one photograph by the pool at ${width}`, async ({ page }) => {
+    const boat = width === 344 || width === 704;
+    await page.setViewportSize({ width, height });
+    await openStory(page, 'mall', tale([...party], w => { if (boat) w.flag('paper-boat'); }), 7, { largeText: true, reduceMotion: width !== 344 });
+    const camera = '.marker:has-text("photograph")';
+    await reach(page, camera);
+    const line = page.locator('.dialogue:visible');
+    await expect(page.locator('.speaker-name')).toHaveText('June');
+    await expect.poll(() => page.evaluate(() => {
+      const stage = window.redline.stage, prop = stage.units.get('june')?.actor.root.getObjectByName('instant-camera');
+      if (!prop) return false;
+      const p = stage.project(prop.getWorldPosition(prop.position.clone()));
+      return document.elementFromPoint(p.x, p.y) === stage.renderer.domElement;
+    })).toBe(true);
+    await line.locator('.next').tap();
+    await expect(line).toContainText('two prints');
+    await expect.poll(() => readableInsert(page, 'mall-photograph')).toBe(true);
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+    await expect(line).toContainText('two prints');
+    await expect.poll(() => readableInsert(page, 'mall-photograph')).toBe(true);
+    await line.locator('.next').tap();
+    await expect(page.locator('.marker:has-text("Denise")')).toBeVisible();
+    await expect(page.locator(camera)).toHaveCount(0);
+    await page.locator('.open-pack').tap();
+    const card = page.locator('.souvenir[data-icon=photo]');
+    await expect(card.locator('canvas')).toBeVisible();
+    for (const name of party) await expect(card).toContainText(name[0]!.toUpperCase() + name.slice(1));
+    await expect.poll(() => card.locator('canvas').evaluate((c: HTMLCanvasElement) => c.toDataURL().length)).toBeGreaterThan(50000);
+  });
+}

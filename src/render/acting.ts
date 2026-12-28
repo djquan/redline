@@ -311,6 +311,20 @@ export function performanceFor(shot: ActingShot, at: THREE.Vector3, cast: Readon
     return player && friend && lastEvening(shot, at, cast, player.actor, friend, set);
   }
   switch (shot) {
+    case 'on-three': {
+      const june = cast.get('june')?.actor;
+      if (!june) return;
+      at.copy(june.root.position);
+      const restore = june.takeMark(at.x, at.z, 0.64, {
+        'head.quaternion': e(-0.21, 0.08, 0.15),
+        'upperarmr.quaternion': e(1.51, 0.12, 0.4),
+        'upperarml.quaternion': e(1.46, -0.14, -0.35),
+        'lowerarmr.quaternion': e(0.18, 0, -0.5),
+        'lowerarml.quaternion': e(0.13, 0, 0.6),
+      });
+      at.y += 0.91;
+      return closeUp(cast, [june], { framing: frame(3.2, 2.63), nameSide: 'right', tick() {}, dispose: restore });
+    }
     case 'first-bed': case 'bed-asleep': return firstBed(at, cast, shot === 'bed-asleep');
     case 'first-archer': case 'chalk-road': return drawRoad(at, cast, set, shot === 'first-archer');
     case 'blue-slate': return atTheSlate(at, cast, set);

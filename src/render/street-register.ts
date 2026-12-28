@@ -1,6 +1,4 @@
-import * as THREE from 'three';
 import type { StreetName } from '../story/street-names';
-import { closeup } from './closeup';
 
 /** The machine prints in black. The only marks in blue are the ones
  * passengers add themselves after the train pulls in. */
@@ -52,19 +50,4 @@ export function registerPaper(names: StreetName[]) {
     g.restore();
   }
   return paper;
-}
-
-export function readRegister(names: StreetName[]) {
-  const slip = new THREE.Group();
-  const paper = registerPaper(names);
-  const map = new THREE.CanvasTexture(paper);
-  map.colorSpace = THREE.SRGBColorSpace;
-  const face = new THREE.Mesh(new THREE.PlaneGeometry(3.9, 3.9 * paper.height / paper.width), new THREE.MeshBasicMaterial({ map, toneMapped: false }));
-  face.name = 'street-register';
-  slip.add(face);
-  const view = closeup(slip, true, (_, lift) => {
-    slip.position.y = -1.2 * (1 - lift);
-    slip.rotation.set(0.6 * (1 - lift), 0, -0.024);
-  });
-  return { view, page: undefined };
 }

@@ -20,6 +20,7 @@ export const TRAVELLER = look({ body: 'Rogue', skin: SKINS[4]!, hair: HAIRS[0]!,
 export const ALDIS: Person = { name: 'Aldis Marsh', look: { ...VANE.look, cape: false, hair: '#48291e', accent: '#d69a42' } };
 export const MOTHER: Person = { name: 'The woman with the girl', look: { ...TRAVELLER, cloth: '#7a4d8f' } };
 export const GIRL = { name: 'The girl with the rake', look: { ...MOTHER.look, scale: 0.63, cloth: '#bc8532' }, holding: { off: 'garden-rake' } };
+export const JUNE: Person = { name: 'June', look: look({ body: 'Rogue', skin: SKINS[3]!, hair: HAIRS[0]!, scale: 0.72, cloth: '#d55032', accent: '#fbb443', features: ['instant-camera'] }) };
 export const DENISE: Person = { name: 'Denise Okafor', look: { ...TRAVELLER, features: ['radio-vest'] } };
 export const VELL: Person = { name: 'The Conductor', look: look({ body: 'Rogue_Hooded', skin: SKINS[0]!, cloth: '#7a1428', accent: '#e8c15a', cape: true, features: ['glow', 'academy-stole'] }) };
 export const TOMAS: Person = { name: 'Tomas', look: look({ body: 'Mage', hair: '#e9e1cd', features: ['beard'], cloth: '#377770', accent: '#e4ba7c' }) };

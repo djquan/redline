@@ -131,3 +131,31 @@ function frameOutfit(actor: Actor, aspect: number) {
   camera.updateProjectionMatrix();
   return camera;
 }
+
+/** June's camera. Load everyone before touching the shared studio. A
+ * character-sheet portrait can be taken while the others are loading. */
+export async function groupPortrait(looks: readonly Look[], print: CanvasRenderingContext2D) {
+  const cast: Actor[] = [];
+  try {
+    for (const look of looks) cast.push(await Actor.create(look));
+    const { renderer, scene } = open();
+    const tallest = Math.max(...looks.map(l => (l.headgear && l.body === 'Mage' ? 3.04 : 2.42) * l.scale));
+    const span = Math.max(2.45, tallest + 0.62, cast.length * 1.07 + 0.39);
+    const lens = new THREE.OrthographicCamera(-span / 2, span / 2, 0.78 * span, 0, 0.1, 20);
+    lens.position.set(0, Math.max(0.13, tallest + 0.25 - span * 0.78), 8);
+    cast.forEach((actor, i) => {
+      const step = i - (cast.length - 1) / 2;
+      actor.root.position.set(step * 1.04 + (cast.length === 1 ? -0.4 : 0), 0, -Math.abs(step) * 0.28);
+      actor.face(i === 0 ? 0.47 : -0.16, 6, true);
+      if (actor.look.features.includes('pockets')) actor.gesture('wait');
+      if (actor.look.features.includes('lute')) actor.playLute(true);
+      actor.tick(0.22 + i * 0.29);
+      scene.add(actor.root);
+    });
+    renderer.setSize(1000, 780, false);
+    renderer.render(scene, lens);
+    print.drawImage(renderer.domElement, 0, 0);
+  } finally {
+    for (const actor of cast) actor.dispose();
+  }
+}

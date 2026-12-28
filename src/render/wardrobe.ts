@@ -254,3 +254,17 @@ export function commuterKit(tie: string) {
   bag.oval(steel, 0.025, 0.026, 0.015, -0.093, -0.146, 0.434);
   return { headphones: phones.finish(), bag: bag.finish() };
 }
+
+export function instantCamera() {
+  const { cord, panel, round, finish } = swatch('instant-camera');
+  const black = '#242037', ivory = '#ffebbf';
+  cord(black, 0.023, [[-0.24, 0.03, 0.5], [-0.33, 0.28, 0], [0, 0.3, -0.25], [0.33, 0.28, 0], [0.24, 0.03, 0.5]]);
+  panel(ivory, 0.66, 0.38, 0.25, 0, -0.06, 0.5);
+  panel(black, 0.66, 0.11, 0.29, 0, -0.2, 0.51);
+  panel(ivory, 0.48, 0.018, 0.02, 0, -0.19, 0.66);
+  panel('#e34d38', 0.115, 0.07, 0.08, -0.21, 0.14, 0.51);
+  panel('#efad45', 0.13, 0.1, 0.05, 0.22, 0.04, 0.63);
+  round(black, 0.135, 0.135, 0.1, 0, -0.02, 0.65).rotation.x = Math.PI / 2;
+  round('#497399', 0.086, 0.086, 0.04, 0, -0.02, 0.7).rotation.x = Math.PI / 2;
+  return finish();
+}

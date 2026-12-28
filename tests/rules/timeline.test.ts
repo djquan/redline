@@ -113,7 +113,7 @@ describe('a chapter can be put down and picked up', () => {
     // Once the party has walked to Denise, Continue follows the party and
     // skips the establishing shot of the lawn.
     const cues = [
-      ['Sky, at last', 0], ['roam 1', 1], ['That’s the Monument', 2],
+      ['Sky, at last', 0], ['roam 2', 1], ['That’s the Monument', 2],
       ['It hangs in the dusk', 2], ['One of them opens at the edge of the pool', 3],
     ] as const;
     for (const [cue, i] of cues) {

@@ -1,6 +1,7 @@
 import { BOAT_BENCH, FERRY_LIGHTS, RHYME } from '../world/ferry';
 import type { Director } from './director';
-import { DENISE } from './people';
+import { inPhoto, takePhoto } from './photograph';
+import { DENISE, JUNE } from './people';
 import type { World } from './world';
 
 export const boat = { id: 'boat', label: 'Paper boat', model: 'paper-boat', at: BOAT_BENCH, height: 2.6 };
@@ -16,8 +17,19 @@ export async function takeBoat(d: Director, w: World) {
 /** A remembered rhyme. After a miss, the boat points out the next lamp. */
 export async function crossing(d: Director, w: World) {
   const denise = { id: 'denise', label: DENISE.name, at: { x: 10, y: 10 }, look: DENISE.look, facing: { x: 4, y: 14 }, purpose: 'lead' as const };
+  const june = { id: 'june', label: 'A photograph', at: { x: 7, y: 9 }, look: JUNE.look, facing: { x: 6, y: 12 } };
+  const visit = async (lamps: Parameters<Director['roam']>[0]) => {
+    for (;;) {
+      const id = await d.roam([denise, ...lamps, { ...june, done: w.has('mall-photo') }]);
+      if (id !== june.id) return id;
+      await d.say({ ...JUNE, acting: 'on-three' }, w.beside.length ? 'Squeeze in. I can get all of you and the pointy bit. On three. One—' : 'Stand right there. I can get you and the pointy bit. On three. One—');
+      takePhoto(w);
+      await d.look(june.at, 0.8, { photograph: inPhoto(w.tale).map(b => b.look) });
+      await d.say(null, 'Click. Click. June fans two prints in the air. “If I get to three, people start doing things with their faces.” She hands you one.');
+    }
+  };
   if (!w.has('paper-boat')) {
-    await d.roam([denise]);
+    await visit([]);
     return;
   }
   await d.ferry(0);
@@ -25,9 +37,9 @@ export async function crossing(d: Director, w: World) {
   await d.say(null, 'The wind lifts the paper boat out of your pocket. It lands on the pool, right side up. Three lamps stand on the bank.', '“' + RHYME + '” Try the lamps, or go on to Denise.');
   let lit = 0, hint = false;
   for (;;) {
-    const id = await d.roam([denise, ...FERRY_LIGHTS.map((lamp, i) => ({
+    const id = await visit(FERRY_LIGHTS.map((lamp, i) => ({
       ...lamp, model: 'beacon-' + lamp.id, footprint: [lamp.at], height: 4.1, done: i < lit || (hint && i !== lit),
-    }))]);
+    })));
     if (id === denise.id) break;
     const lamp = FERRY_LIGHTS[lit]!;
     await d.look({ x: lamp.at.x, y: 7 }, 0.65);

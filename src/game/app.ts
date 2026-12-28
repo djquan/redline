@@ -1,3 +1,4 @@
+import { instantPhoto } from '../render/instant';
 import { CAMP_ENTRANCE, isCampDetail } from '../world/camp';
 import { cloud, unavailable } from './cloud';
 import { type Build, toCreature } from '../rules/character';
@@ -1040,12 +1041,13 @@ export class App {
         if (morning) for (const m of morning.pending) this.onDisplay.set(m, KEEPSAKES[m]);
         this.dressStory();
         const gifts = morning && this.stage.presentKeepsakes(morning.keepsakes);
-        const shot = cut && 'acting' in cut ? cut.acting : who?.acting;
+        const shot = cut && 'photograph' in cut ? { print: await orLeave(instantPhoto(cut.photograph)) }
+          : cut && 'acting' in cut ? cut.acting : who?.acting;
         const act = shot && this.stage.perform(shot, this.world!.you.id);
         try {
           await orLeave(this.dialogue.say(who, lines, noted(), this.world!.notices(), line => {
             act?.page?.(line);
-            if (!cut || 'keepsakes' in cut || 'acting' in cut) return;
+            if (!cut || 'keepsakes' in cut || 'acting' in cut || 'photograph' in cut) return;
             if ('shots' in cut) { street?.show(cut.shots[line - 1] ?? null); return; }
             if (line !== cut.line) return;
             this.stage.survey(cut.at, cut.wide);

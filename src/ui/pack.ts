@@ -1,3 +1,5 @@
+import { inPhoto } from '../story/photograph';
+import { instantPhoto } from '../render/instant';
 import type { Stamp } from '../rules/stamps';
 import { setOf } from '../rules/sets';
 import { BOONS } from '../rules/boons';
@@ -33,11 +35,18 @@ export function pack(w: World, close: () => void, save: (() => void) | null, not
   let view: typeof views[number] = 'All';
   const info = (title: string, text: string) => h('div', { class: 'pack-info' }, h('b', {}, title), h('p', {}, text));
   const papers = new Map<string, HTMLCanvasElement>();
+  let photo: Promise<HTMLCanvasElement> | undefined;
   function souvenir(item: ReturnType<typeof storyItems>[number] & { stamp?: Stamp }) {
     const entry = info(item.name, item.text);
     if (item.stamp) entry.append(stampLine(item.stamp));
     const picture = item.icon === 'chalk' && bedStory(tale);
-    if (picture || item.icon === 'register') {
+    if (item.icon === 'photo') {
+      photo ??= instantPhoto(inPhoto(tale).map(b => b.look));
+      void photo.then(print => {
+        print.setAttribute('aria-hidden', 'true');
+        entry.append(print);
+      });
+    } else if (picture || item.icon === 'register') {
       const key = picture || item.icon;
       const slate = papers.get(key) ?? (picture ? ruthsDrawing(picture) : registerPaper(streetNames(tale)));
       slate.setAttribute('aria-hidden', 'true');

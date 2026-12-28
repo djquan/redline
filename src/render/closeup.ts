@@ -52,3 +52,17 @@ export function printedFace(name: string, geometry: THREE.BufferGeometry, width:
   side.name = name;
   return side;
 }
+
+export function showPrint(paper: HTMLCanvasElement, name: string, width: number) {
+  const slip = new THREE.Group();
+  const map = new THREE.CanvasTexture(paper);
+  map.colorSpace = THREE.SRGBColorSpace;
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(width, width * paper.height / paper.width), new THREE.MeshBasicMaterial({ map, toneMapped: false }));
+  face.name = name;
+  slip.add(face);
+  const view = closeup(slip, true, (_, lift) => {
+    slip.position.y = -1.2 * (1 - lift);
+    slip.rotation.set(0.6 * (1 - lift), 0, -0.024);
+  });
+  return { view, page: undefined };
+}

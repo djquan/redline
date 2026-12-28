@@ -610,6 +610,12 @@ test('both players see a companion intervene and can agree to withdraw the order
   });
   const party = [host, friend];
   const arrive = (selector: string) => Promise.all(party.map(p => pages(p, () => p.locator(selector).isVisible())));
+  const camera = '.marker:has-text("photograph")';
+  await arrive(camera);
+  await host.locator(camera).click();
+  await arrive('.dialogue:has-text("two prints")');
+  for (const p of party) await expect.poll(() => p.evaluate(() =>
+    !!window.redline.stage.world.getObjectByName('mall-photograph')), slow).toBe(true);
   for (const selector of ['.marker:has-text("Denise")', '[data-choice=so]', '[data-choice=one]', '[data-choice=ilyrene]']) {
     await arrive(selector);
     await host.locator(selector).click();
@@ -630,6 +636,7 @@ test('both players see a companion intervene and can agree to withdraw the order
     expect((await worn(p)).filter(id => id.includes('/knots/'))).toHaveLength(2);
     await p.locator('.open-pack').click();
     await expect(p.locator('.story-items')).toContainText('Toll receipt');
+    await expect(p.locator('.souvenir[data-icon=photo]')).toContainText('Brannoch Emberhand, and Ilyrene Vash');
   }
   expect(errors).toEqual([]);
 });

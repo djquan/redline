@@ -25,7 +25,8 @@ import { watchInHand } from './watch';
 import { readParcel } from './helping';
 import { readTicket } from './one-way';
 import { inspectFind, signalLamp, teaCart } from './platform-finds';
-import { readRegister } from './street-register';
+import { showPrint, type Closeup } from './closeup';
+import { registerPaper } from './street-register';
 import { inspectEvidence } from './window-clues';
 import { chocolateCoin, rescueTicket, returnedFind } from './receipt';
 import { inspectMail } from './nell';
@@ -35,7 +36,6 @@ import { emptySeat, reflection } from './reflection';
 import { departure, driverShot, retirementCard, type Shift } from './last-shift';
 import { markedSeat, openReward, pencilCase } from './autograph';
 import type { Keepsake, Sitter } from './milo';
-import type { Closeup } from './closeup';
 import { treasure } from './treasure';
 import { lapBook, lectureDesk, rainWindows } from './lecture';
 import { innWindow, kettleNotice, lastOrders, nightGlass } from './kettle';
@@ -724,7 +724,8 @@ export class Stage {
     return this.present(morningGifts(mates, id => this.units.get(id)?.actor));
   }
 
-  perform(shot: StoryShot, hero: string) {
+  perform(shot: StoryShot | { print: HTMLCanvasElement }, hero: string) {
+    const photo = typeof shot === 'object' && 'print' in shot;
     const street = typeof shot === 'object' && 'register' in shot;
     const ticket = typeof shot === 'object' && 'request' in shot;
     const lamp = typeof shot === 'object' && 'lamp' in shot;
@@ -734,11 +735,12 @@ export class Stage {
     const bench = shot === 'collar-tag' || shot === 'timetable';
     const evidence = shot === 'lunch-note' || shot === 'phone-plate' || shot === 'claim-form' || shot === 'matched-claim' || shot === 'dance-card' || shot === 'orchard-envelope' || shot === 'orchard-note';
     const mail = shot === 'nell-envelope' || shot === 'pencil-rubbing' || shot === 'found-tag';
-    if (street || ticket || lamp || receipt || rescue || shot === 'chocolate-coin' || parcel || bench || mail || evidence || shot === 'glass' || shot === 'chip' || shot === 'one-way') {
+    if (photo || street || ticket || lamp || receipt || rescue || shot === 'chocolate-coin' || parcel || bench || mail || evidence || shot === 'glass' || shot === 'chip' || shot === 'one-way') {
       const owner = this.units.get(shot === 'chip' ? 'foe-1' : hero);
       if (!owner) return;
       this.dismissCloseup();
-      const { view, page } = street ? readRegister(shot.register)
+      const { view, page } = photo ? showPrint(shot.print, 'mall-photograph', 3.65)
+        : street ? showPrint(registerPaper(shot.register), 'street-register', 3.9)
         : ticket ? issueTicket(shot.request)
         : lamp ? signalLamp(shot.stamp)
         : receipt ? returnedFind(shot)
@@ -757,7 +759,7 @@ export class Stage {
     if (!act) return;
     this.cutCamera = true;
     if (shot === 'first-bed' || shot === 'bed-asleep') return this.bounceLight(act, new THREE.Vector3(1.7, 2.25, 3.75));
-    if (shot === 'first-archer' || shot === 'chalk-road') return this.bounceLight(act, new THREE.Vector3(1.5, 2.1, 2.4));
+    if (shot === 'first-archer' || shot === 'chalk-road' || shot === 'on-three') return this.bounceLight(act, new THREE.Vector3(1.5, 2.1, 2.4));
     return this.present(act);
   }
 

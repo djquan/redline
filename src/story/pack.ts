@@ -1,3 +1,4 @@
+import { inPhoto } from './photograph';
 import { streetNames } from './street-names';
 import { chalkNote } from './blue-house';
 import { requestedStop } from './request-stop';
@@ -33,6 +34,10 @@ export function whistleForMilo(w: World) {
 export function storyItems(tale: Tale) {
   const has = (key: string) => tale.flags.includes(key);
   const items: { icon: string; name: string; text: string }[] = [];
+  if (has('mall-photo')) items.push({
+    icon: 'photo', name: 'June’s photograph',
+    text: new Intl.ListFormat('en').format(inPhoto(tale).map(b => b.name)) + ' by the Reflecting Pool. June kept the other print.',
+  });
   const register = streetNames(tale);
   if (register.length) items.push({
     icon: 'register', name: 'M Street register',
