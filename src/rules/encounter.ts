@@ -1,4 +1,4 @@
-import { catchMissile } from './masterworks';
+import { catchMissile, tinSnail } from './masterworks';
 import { TicketRoll } from './ticket-roll';
 import { Trolley } from './trolley';
 import { MemoryBelt, type Belts } from './memory-belt';
@@ -43,6 +43,7 @@ export type GameEvent =
   | { t: 'turn'; id: string }
   | { t: 'step'; id: string; to: Pt; kind: 'walk' | 'step' | 'forced' | 'crawl' | 'vault' | 'return' | 'fold'; over?: string; leaving?: string }
   | { t: 'kingfisher'; id: string; target: string }
+  | { t: 'parade'; id: string; targets: string[] }
   | { t: 'stormjar'; id: string; targets: string[] }
   | { t: 'bellwire'; id: string }
   | { t: 'signature'; id: string; move: SignatureMove; targets: string[] }
@@ -816,6 +817,7 @@ export class Encounter {
     }
     const dealt = yield* this.harm(target, parts, c, { crit, strike: true, cause });
     if (dealt > 0) {
+      if (attack.melee && has(target, 'snail') && !this.winner) yield* tinSnail(this, target, c);
       if (!this.winner && has(c, 'time-cards')) yield* this.timeCards.catch(this, c, target);
       const anthem = c.effects.find((e) => e.id === 'anthem' && e.source === c.id);
       if (has(c, 'martial-performance') && anthem && !c.used.has('anthem-extended')) {

@@ -1,5 +1,5 @@
 import { momentum, recipients } from '../rules/courier';
-import { stormPath } from '../rules/masterworks';
+import { marchers, stormPath } from '../rules/masterworks';
 import { swoop } from '../render/masterworks';
 import { crossedFoes } from '../rules/field-lessons';
 import { KAVI } from '../story/market';
@@ -518,6 +518,11 @@ export class Battle {
         for (const at of targets) stage.effects.sparks(at, '#ffe5a1');
         return stage.wait(0.28);
       }
+      case 'parade':
+        stage.showBoth(ev.id, ev.targets.at(-1)!);
+        sound.play('bell');
+        for (const id of ev.targets) stage.effects.ring(stage.middle(id), '#8ae7db', 0.85, 0.48);
+        return stage.wait(0.25);
       case 'bellwire':
         sound.play('bell');
         stage.effects.ring(stage.middle(ev.id), '#ffca56', 1.3, 0.5);
@@ -903,7 +908,7 @@ export class Battle {
           }
           else {
             const { cells, foes, friends, fire } = splash(a, point);
-            const kind = a.spell ? SPELLS[a.spell]!.beneficial : a.id === 'signature' || a.id === 'chain-letter';
+            const kind = a.spell ? SPELLS[a.spell]!.beneficial : a.id === 'signature' || a.id === 'chain-letter' || a.id === 'start-parade';
             groups[kind ? 'aid' : 'danger'] = fire ? [...cells, ...fire.cells] : cells;
             const said = (x: Creature) => {
               const p = a.preview?.(x), hurt = p?.damage && Math.round(p.damage[0]);
@@ -949,8 +954,8 @@ export class Battle {
 
       const splash = (a: Action, point: Pt) => {
         if (a.aim.kind === 'oil') return { cells: [point], fire: e.flash([point]), foes: [], friends: [] };
-        if (a.id === 'chain-letter') {
-          const friends = [c, ...recipients(e, c)];
+        if (a.id === 'chain-letter' || a.id === 'start-parade') {
+          const friends = a.id === 'start-parade' ? marchers(e, c) : [c, ...recipients(e, c)];
           return { cells: friends.flatMap(x => e.cells(x)), friends, foes: [], fire: null };
         }
         // Nonmagical emanations use distance, including around cover, just like their effects.

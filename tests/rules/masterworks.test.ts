@@ -187,3 +187,70 @@ test('a hero sends the bird ahead before crossing a guard’s reach', () => {
   act(e, c, pick.action, pick.target);
   expect(decide(e, c).action).not.toBe('fly-kingfisher');
 });
+
+test('the bandstand chases out fear and starts a march for nearby friends only', () => {
+  const c = hero('grukka'), near = hero('maren'), far = hero('brannoch'), dog = foe('wolf');
+  const e = arena([[c, 1, 3], [near, 4, 3], [far, 5, 3], [dog, 2, 3]]);
+  BOONS.bandstand!.grant(c);
+  for (const x of [near, far, dog]) {
+    drive(e.afflict(x, 'frightened', 2, dog));
+    drive(e.afflict(x, 'fleeing', 1, dog));
+    drive(e.afflict(x, 'clumsy', 1, dog));
+  }
+  expect(decide(e, c).action).toBe('start-parade');
+  const play = () => act(e, c, 'start-parade');
+  expect(play().events).toContainEqual({ t: 'parade', id: c.id, targets: [c.id, near.id] });
+  for (const x of [near, c]) {
+    expect(e.speed(x)).toBe(x.speed + 15);
+    expect(x.effects.find(f => f.id === 'parade')?.expires).toEqual({ when: 'start', who: c.id, turns: 1 });
+  }
+  expect(near.effects.map(f => f.id)).toEqual(['clumsy', 'parade']);
+  for (const x of [far, dog]) expect(x.effects.map(f => f.id)).toEqual(['frightened', 'fleeing', 'clumsy']);
+  play();
+  expect(c.turn.actions).toBe(2);
+});
+
+test('the Tin Snail stuns the first foe to deal melee Strike damage, even on a critical hit', () => {
+  const c = hero('grukka'), friend = hero('pip'), hook = foe('mudhook'), dog = foe('wolf', 1);
+  const e = arena([[c, 2, 3], [friend, 2, 4], [hook, 4, 3], [dog, 3, 3]]);
+  BOONS.snail!.grant(c);
+  const hit = (x: typeof c, amount: number, melee = true) => drive(e.land(x, x.attacks.find(a => a.melee === melee)!, c, [{ type: 'slashing', amount }], true));
+  hit(friend, 1);
+  hit(hook, 2, false);
+  c.resist.slashing = 3;
+  hit(dog, 3);
+  expect(c.used.has('snail')).toBe(false);
+  dog.reaction = true;
+  hit(dog, 4);
+  expect(e.canReact(dog)).toBe(false);
+  expect(dog.effects.find(f => f.id === 'stunned')?.condition?.value).toBe(1);
+  expect(c.used.has('snail')).toBe(true);
+  hit(hook, 4);
+  expect(hook.effects.find(f => f.id === 'stunned')).toBeUndefined();
+});
+
+test('even a collector with every prior drop still has fresh treasures to look for at each stop', () => {
+  const w = maker();
+  w.tale.pack = previous.slice();
+  const rng = new SeededRng(10);
+  for (const [level, names] of [
+    [5, ['glasshouse', 'mitt']],
+    [6, ['bandstand', 'snail']],
+  ] as const) {
+    w.tale.level = level;
+    const draw = () => spoils(rng, w.tale, w.party(), 1, false);
+    const found: string[] = [];
+    for (const _ of names) {
+      const loot = draw(), id = loot.drops[0]!;
+      expect(validSpoils(loot)).toBe(true);
+      expect(loot.stamps?.[id]).toBeDefined();
+      expect(setOf(id)).toBeDefined();
+      expect(quality(id)).toBe('Masterwork');
+      expect(FINDS).not.toContain(id);
+      w.openChest({ id, stamp: loot.stamps![id], source: 'Battle' });
+      found.push(id);
+    }
+    expect(new Set(found)).toEqual(new Set(names));
+    expect(draw().drops).toEqual([]);
+  }
+});

@@ -52,8 +52,47 @@ function mitt() {
   return finish();
 }
 
-export const workPins = [['pilot', pilotPin]] as const;
-export const workBags = [['glasshouse', glasshouse], ['mitt', mitt], ['kingfisher', kingfisher], ['stormjar', stormJar]] as const;
+export const workPins = [['pilot', pilotPin], ['snail', snailPin]] as const;
+export const workBags = [['bandstand', bandstand], ['glasshouse', glasshouse], ['mitt', mitt], ['kingfisher', kingfisher], ['stormjar', stormJar]] as const;
+
+function bandstand() {
+  const { round, panel, oval, finish } = swatch('little-drummer');
+  const scarlet = '#c83a3b', green = '#076659';
+  round(green, 0.201, 0.212, 0.068, 0, -0.155, 0);
+  round(brass, 0.205, 0.205, 0.018, 0, -0.117, 0);
+  for (const sign of [-1, 1]) {
+    for (const z of [-0.085, 0.085]) round(brass, 0.012, 0.012, 0.25, 0.14 * sign, 0.009, z);
+    panel(strap, 0.046, 0.283, 0.035, 0.073 * sign, -0.017, -0.143);
+    panel(navy, 0.036, 0.067, 0.047, 0.035 * sign, -0.076, 0);
+    panel(cream, 0.041, 0.025, 0.073, 0.035 * sign, -0.094, 0.018);
+    panel(brass, 0.012, 0.09, 0.011, 0.055 * sign, 0.016, 0.103, -sign * 0.53);
+  }
+  round(scarlet, 0.063, 0.054, 0.1, 0, -0.014, 0);
+  oval(cream, 0.045, 0.043, 0.045, 0, 0.061, 0);
+  round(navy, 0.058, 0.055, 0.033, 0, 0.093, 0);
+  round(brass, 0.072, 0.072, 0.067, 0, -0.036, 0.078);
+  round(cream, 0.071, 0.071, 0.013, 0, 0.001, 0.078);
+  round(scarlet, 0.028, 0.239, 0.096, 0, 0.19, 0);
+  round(cream, 0.111, 0.158, 0.022, 0, 0.19, 0);
+  round(brass, 0.23, 0.23, 0.022, 0, 0.132, 0);
+  oval(brass, 0.028, 0.032, 0.028, 0, 0.245, 0);
+  return finish();
+}
+
+function snailPin() {
+  const { round, panel, oval, cord, finish } = swatch('tin-snail');
+  const mint = '#5ec59b';
+  oval(mint, 0.196, 0.046, 0.062, -0.004, -0.089, 0);
+  oval(mint, 0.054, 0.074, 0.052, 0.13, -0.036, 0);
+  for (const s of [-1, 1]) {
+    panel(mint, 0.012, 0.081, 0.012, 0.13 + s * 0.032, 0.056, 0, -0.32 * s);
+    oval(navy, 0.019, 0.019, 0.019, 0.13 + s * 0.044, 0.097, 0);
+  }
+  round(brass, 0.117, 0.117, 0.118, -0.042, 0.024, 0).rotation.x = Math.PI / 2;
+  round('#b1473d', 0.099, 0.099, 0.018, -0.042, 0.024, 0.067).rotation.x = Math.PI / 2;
+  cord(cream, 0.011, [[0.047,0.026,0.08],[0.032,0.071,0.08],[-0.03,0.11,0.08],[-0.11,0.067,0.08],[-0.11,0,0.08],[-0.041,-0.041,0.08],[0.002,0,0.08],[-0.019,0.057,0.08],[-0.061,0.031,0.08]]);
+  return finish();
+}
 
 function pilotPin() {
   const { round, panel, finish } = swatch('pilot-shield');

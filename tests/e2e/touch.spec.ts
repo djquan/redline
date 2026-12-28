@@ -18127,3 +18127,33 @@ test('the jar warns when water carries its second arc back to the thrower', asyn
     return c.hp < c.maxHp;
   })).toBe(true);
 });
+
+test('wind the bandstand, preview the march and keep the Speed after unfolding and resuming', async ({ page }) => {
+  const resume = await trainingFight(page, {
+    scene: 'metro', time: 'night', seed: 1,
+    party: [
+      { build: { ...PREMADES[4]!, level: 6 }, boons: ['bandstand', 'snail'], at: { x: 8, y: 6 } },
+      { build: PREMADES[2]!, at: { x: 10, y: 6 } },
+    ],
+    foes: [{ id: 'zombie-shambler', name: 'Gus', at: { x: 15, y: 6 }, hp: 90 }],
+  });
+  const gear = page.getByRole('tab', { name: 'Gear' });
+  await gear.tap();
+  const parade = page.locator('[data-action=start-parade]');
+  await parade.tap({ timeout: 4000 });
+  const tip = page.locator('.tip');
+  await expect(tip).toContainText('Brannoch');
+  await expect(tip).toContainText('+15');
+  await expect(tip).not.toContainText('Gus');
+  expect(await lost(page, '.tip')).toEqual([]);
+  await page.getByRole('button', { name: 'Use Start the Parade' }).tap();
+  await expect(parade).toHaveAttribute('aria-disabled', 'true');
+  await page.setViewportSize({ width: 720, height: 356 });
+  await resume();
+  await gear.tap();
+  await expect(parade).toHaveAttribute('aria-disabled', 'true');
+  expect(await page.evaluate(() => {
+    const { e } = window.redline.battle!;
+    return ['grukka', 'brannoch', 'foe-0'].map(id => e.speed(e.get(id)) - e.get(id).speed);
+  })).toEqual([15, 15, 0]);
+});

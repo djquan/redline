@@ -1,5 +1,7 @@
 /** Written on the cab's receipts. One reply for each returnable find. */
 export const RECEIPTS: Record<string, string> = {
+  bandstand: 'My brother played the big drum. He’d come out of the factory at six and I’d march him home down the middle of the street.',
+  snail: 'We put him out by the lettuces on Monday. Today’s Friday and he’s got as far as the peas.',
   pilot: 'He wore it on his cap. Every morning he’d salute the kettle before he put it on. We’re doing that now.',
   kingfisher: 'Thank you for winding her. She came home under her own steam. I found the parcel halfway up the tree.',
   stormjar: 'The only jar in the cellar with a childproof lid. My eldest can open it, if you ever get stuck.',
@@ -32,6 +34,8 @@ export const CHANGE = 'THIS ONE IS CHOCOLATE. I CHECKED.';
 
 /** What you can discover before deciding whether to give a find back. */
 export const TRACES: Record<string, string> = {
+  bandstand: 'The roof lifts off for repairs. The drummer is wearing a pair of work boots with the toes painted silver.',
+  snail: 'Two spots of black enamel for eyes. Underneath, a little wheel with an inch of green thread wound round it.',
   pilot: 'A white boat on blue enamel. Someone has dotted in the little faces at the windows with the end of a needle.',
   kingfisher: 'A round hole in one wing, carefully mended in gold. A much smaller hole in the same place on the other wing.',
   stormjar: 'The label used to say APRICOTS. Now it says AUGUST, BETWEEN THREE AND FOUR IN THE AFTERNOON.',

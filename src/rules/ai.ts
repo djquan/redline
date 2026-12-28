@@ -7,7 +7,7 @@ import { type Pt, burst, distance, key } from './grid';
 import { signalRoute } from './signals';
 import { runCable } from './relay';
 import { vaultRoute } from './field-lessons';
-import { stormPath } from './masterworks';
+import { marchers, stormPath } from './masterworks';
 import { impact } from './training';
 import { areaCells, caughtIn, morningCall, shardDie } from './spellcasting';
 import { SIGNATURES } from './signatures';
@@ -70,6 +70,12 @@ function choose(e: Encounter, c: Creature): Command {
     if (find('push-trolley')) return { action: 'push-trolley' };
     const leg = find('stride') && e.trolley.route(e, c)?.legs[0];
     if (leg) return { action: 'stride', target: { point: leg.path.at(-1)! } };
+  }
+  if (find('start-parade')) {
+    const nearby = marchers(e, c);
+    const scared = nearby.some(x => condition(x, 'frightened') || condition(x, 'fleeing'));
+    const outOfReach = foes.every(x => e.gap(c, x) > e.speed(c));
+    if (scared || (nearby.length > 1 && outOfReach && c.turn.actions >= 2)) return { action: 'start-parade' };
   }
   if (find('chain-letter')) return { action: 'chain-letter' };
   if (find('return-call')) return { action: 'return-call' };

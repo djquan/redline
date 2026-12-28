@@ -19,6 +19,10 @@ export const WATERING = `Pocket Greenhouse · Also heals the drinker and friends
 
 /** Campaign treasures have a level of arrival. They never change the deals in a seeded Ride. */
 export const MASTERWORKS: Record<string, Masterwork> = {
+  bandstand: piece(6, 'bandstand', 'Wind-up Bandstand',
+    'Start the Parade under Gear. One action, once a fight. You and friends within 15 feet stop fleeing, lose frightened and gain +15 feet of Speed until your next turn.', c => c.initiative),
+  snail: piece(6, 'snail', 'Tin Snail',
+    'Once a fight, stun the first foe to hurt you with a melee Strike. It can’t react and loses one action on its next turn.', c => -c.ac),
   pilot: piece('river', 'pilot', 'River Pilot’s Pin',
     'Resist 8 fire and 8 electricity damage. Wade through water at full speed.', c => -c.saves.ref, c => {
       c.feats.add('river-stride');
@@ -34,6 +38,43 @@ export const MASTERWORKS: Record<string, Masterwork> = {
   mitt: piece(5, 'mitt', 'Fielder’s Mitt',
     'Once a fight, catch the first enemy ranged Strike that hits you while conscious. Ignore its damage and effects, even on a critical hit.', c => -c.ac),
 };
+
+export function* tinSnail(e: Encounter, wearer: Creature, foe: Creature): Flow {
+  if (foe.side === wearer.side || !alive(foe) || wearer.used.has('snail')) return;
+  wearer.used.add('snail');
+  if (e.immuneTo(foe, 'stunned')) {
+    yield e.log(foe.name + ' shakes off the Tin Snail. Immune to stun.', 'info');
+    return;
+  }
+  yield e.log(wearer.name + '’s Tin Snail catches ' + foe.name + ' by the heel.', 'good');
+  yield* e.afflict(foe, 'stunned', 1, wearer);
+}
+
+const MARCH = 15;
+export function marchers(e: Encounter, c: Creature) {
+  return [c, ...e.allies(c)].filter(x => alive(x) && e.gap(c, x) <= MARCH);
+}
+
+export function startParade(e: Encounter, c: Creature): Action {
+  return {
+    id: 'start-parade', name: 'Start the Parade', group: 'item', cost: 1,
+    desc: 'Clear frightened and fleeing. +15 feet of Speed until your next turn. Once a fight.',
+    blocked: c.used.has('bandstand') ? 'Used this fight' : null,
+    aim: { kind: 'emanation', radius: MARCH },
+    *run() {
+      const friends = marchers(e, c);
+      c.used.add('bandstand');
+      yield { event: { t: 'parade', id: c.id, targets: friends.map(x => x.id) } };
+      yield e.log(c.name + ' winds the bandstand. The drummer counts you in.', 'good');
+      for (const x of friends) {
+        x.effects = x.effects.filter(f => f.condition?.id !== 'frightened' && f.condition?.id !== 'fleeing');
+        e.apply(x, { id: 'parade', name: 'On parade', good: true, source: c.id, expires: { when: 'start', who: c.id, turns: 1 },
+          mods: [{ stat: 'speed', type: 'status', value: 15, label: 'on parade' }] });
+        yield e.float(x, '+15 Speed', 'good');
+      }
+    },
+  };
+}
 
 export function catchMissile(c: Creature, source: Creature) {
   return c.side !== source.side && canAct(c) && has(c, 'mitt') && !c.used.has('mitt');

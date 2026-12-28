@@ -14,7 +14,7 @@ export const SETS: GearSet[] = [
     text: '+1 Armor Class.', grant(c) { c.ac++; },
   },
   {
-    name: 'Express Service', pieces: ['boots', 'dash', 'shoulder', 'coat', 'reins', 'back-stair-key', 'compass', 'skipper', 'green-laces', 'pilot'],
+    name: 'Express Service', pieces: ['boots', 'dash', 'shoulder', 'coat', 'reins', 'back-stair-key', 'compass', 'skipper', 'green-laces', 'pilot', 'bandstand'],
     text: '+5 feet of Speed and +1 to Reflex saves.', grant(c) { c.speed += 5; c.saves.ref++; },
   },
   {
@@ -29,7 +29,7 @@ export const SETS: GearSet[] = [
     },
   },
   {
-    name: 'Last Chance', pieces: ['deadman', 'scratcher', 'token', 'exits', 'transfer', 'minute', 'half-ticket', 'band'],
+    name: 'Last Chance', pieces: ['deadman', 'scratcher', 'token', 'exits', 'transfer', 'minute', 'half-ticket', 'band', 'snail'],
     text: 'Your first critical failure on a saving throw each fight becomes a failure.', grant(c) { c.feats.add('last-chance'); },
   },
 ];
