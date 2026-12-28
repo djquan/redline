@@ -8,7 +8,8 @@ import { PREMADES, randomBuild } from '../../src/rules/premades';
 import { equip, gear } from '../../src/story/pack';
 import { encounterKey } from '../../src/story/journal';
 import { World, newTale } from '../../src/story/world';
-import { campaigns, playTrial, travellingParty, trialPlan } from './balance';
+import { suggest } from '../../src/story/outfit';
+import { campaigns, journeyOutfit, playTrial, travellingParty, trialPlan } from './balance';
 import { read } from './reader';
 
 test('leaving camp alone guarantees a first decision, and bringing a friend retires the single fare', () => {
@@ -79,7 +80,7 @@ test('a journey with real fights gives the same loot and decisions after interru
       expect(restored.answers).toEqual(timeline.answers);
       if (timeline.plan.party.some(p => p.stamps && Object.keys(p.stamps).length)) equipped = true;
       if (result.win) wins.push([fight.scene, attempt, timeline.mark].join('/'));
-    }, true);
+    }, 'geared');
     const trip = await read(6, { fullCampaign: true, play, quit });
     expect(trip.problems).toEqual([]);
     expect(trip.tale.level).toBe(10);
@@ -114,4 +115,17 @@ test('one traveller can face the rush-hour passenger before the second zombie ar
     expect(role).not.toHaveProperty('soloRound');
     expect(role).not.toHaveProperty('hpByParty');
   }
+});
+
+test('journey simulations can try new finds or the pack’s own suggestions without changing the save', () => {
+  const w = new World(newTale({ ...PREMADES[0]!, id: 'you' }));
+  w.tale.level = 10;
+  w.tale.pack = ['mitt', 'snail', 'boxcamera', 'planetarium'].map(id => ({ id, source: 'Battle' }));
+  const before = structuredClone(w.tale);
+  const fit = (mode: 'geared' | 'newest' | 'outfit') => journeyOutfit(w, mode).tale.equipped;
+  expect(fit('geared')).toEqual({ mitt: 'you', snail: 'you' });
+  expect(fit('newest')).toEqual({ planetarium: 'you', boxcamera: 'you' });
+  const planned = suggest(w.tale, w.party()).flatMap(p => p.items.map(i => [i.id, p.hero.id]));
+  expect(fit('outfit')).toEqual(Object.fromEntries(planned));
+  expect(w.tale).toEqual(before);
 });

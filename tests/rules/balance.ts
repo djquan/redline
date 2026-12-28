@@ -6,6 +6,7 @@ import { SeededRng } from '../../src/rules/core';
 import { CLASSES } from '../../src/rules/data/options';
 import { fit, spawnGroup, type Challenge } from '../../src/rules/monster';
 import { PREMADES, randomBuild } from '../../src/rules/premades';
+import { suggest } from '../../src/story/outfit';
 import { equip } from '../../src/story/pack';
 import { newTale, World } from '../../src/story/world';
 import { SCENES, seat } from '../../src/world/scenes';
@@ -70,8 +71,27 @@ export function playTrial(plan: FightPlan) {
   return { timeline: t, win: t.step.winner === 'party', down, rounds: t.e.round, actions };
 }
 
-export async function measure(runs: number, match: string, mode: 'sizes' | 'classes' | 'difficulty' | 'journeys' | 'geared') {
-  if (mode === 'journeys' || mode === 'geared') return journeys(runs, match, mode === 'geared');
+type JourneyMode = 'journeys' | 'geared' | 'newest' | 'outfit';
+
+export function journeyOutfit(world: World, mode: JourneyMode) {
+  if (mode === 'journeys') return world;
+  const dressed = new World({ ...world.tale, equipped: { ...world.tale.equipped } });
+  const heroes = dressed.party();
+  if (mode === 'outfit') {
+    for (const { hero, items } of suggest(dressed.tale, heroes)) {
+      for (const { id } of items) equip(dressed.tale, hero, id);
+    }
+  } else {
+    const bag = dressed.tale.pack ?? [];
+    for (const { id } of mode === 'newest' ? [...bag].reverse() : bag) {
+      if (!dressed.tale.equipped?.[id]) heroes.some(hero => equip(dressed.tale, hero, id));
+    }
+  }
+  return dressed;
+}
+
+export async function measure(runs: number, match: string, mode: 'sizes' | 'classes' | 'difficulty' | JourneyMode) {
+  if (mode !== 'sizes' && mode !== 'classes' && mode !== 'difficulty') return journeys(runs, match, mode);
   const groups = mode === 'classes' ? Object.keys(CLASSES) : mode === 'difficulty' ? ['easy', 'normal', 'hard'] as const : [1, 2, 3, 4];
   const fights = (await campaigns()).filter(f => f.scene.includes(match));
   if (!fights.length) throw new Error('No fights matched ' + match);
@@ -105,19 +125,10 @@ export class Stranded extends Error {}
 /** Run real encounters with the party the reader recruited and the choices it
  * made so far. Start at the scene's marks, without the player's free-roam moves.
  * A defeat costs a new roll. Never turn an unwinnable fight into a scripted win. */
-export function travellingParty(seed: number, observe: (trial: Observation) => void, geared = false): Play {
+export function travellingParty(seed: number, observe: (trial: Observation) => void, mode: JourneyMode = 'journeys'): Play {
   const rng = new SeededRng(seed);
   return (fight, world, luck, defeat) => {
-    // The pack is a player choice. Compare leaving it alone with handing each
-    // find, oldest first, to the first current hero who can wear it.
-    const dressed = geared ? new World({ ...world.tale, equipped: { ...world.tale.equipped } }) : world;
-    if (geared) {
-      const heroes = dressed.party();
-      for (const { id } of dressed.tale.pack ?? []) {
-        if (!dressed.tale.equipped?.[id]) heroes.some(hero => equip(dressed.tale, hero, id));
-      }
-    }
-    const party = storyCrew(dressed, luck);
+    const party = storyCrew(journeyOutfit(world, mode), luck);
     for (let falls = 0; falls < 5; falls++) {
       const roll = Math.floor(rng.next() * 2 ** 31);
       const result = playTrial(seatTrial(fight, party, roll, 'normal'));
@@ -129,7 +140,7 @@ export function travellingParty(seed: number, observe: (trial: Observation) => v
   };
 }
 
-async function journeys(runs: number, match: string, geared: boolean) {
+async function journeys(runs: number, match: string, mode: JourneyMode) {
   let stranded = 0;
   console.log(['story', 'level', 'scene', 'foe', 'goal', 'size', 'hero', 'boons', 'attempt', 'win', 'knockdowns', 'rounds', 'actions', 'hp%', 'battle'].join('\t'));
   for (let i = 0; i < runs; i++) {
@@ -141,7 +152,7 @@ async function journeys(runs: number, match: string, geared: boolean) {
       console.log([seed, f.level, f.scene, f.foes.find(x => !x.guest)?.id, f.goal?.kind ?? 'slay', plan.party.length,
         plan.party[0]!.build.cls, plan.party.flatMap(p => p.boons ?? []).length,
         attempt, Number(result.win), result.down, result.rounds, result.actions, hp, roll].join('\t'));
-    }, geared);
+    }, mode);
     try {
       const trip = await read(seed, { fullCampaign: true, play });
       if (trip.problems.length) throw new Error('Story seed ' + seed + ' · ' + trip.problems.join(', '));
