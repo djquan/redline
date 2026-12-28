@@ -71,7 +71,9 @@ test('old saves need no reply book, invalid replies are salvaged locally and rej
 
 test('an unknown letter in either snapshot cannot crash the next camp', () => {
   const save = fresh(), good = newTale(save.party[0]!);
-  for (const letter of [null, { id: 'constructor', to: 'Midnight' }, { id: 'dean', to: ' ' }]) {
+  for (const letter of [null, { id: 'constructor', to: 'Midnight' }, { id: 'dean', to: ' ' },
+    { id: 'relieved', to: 'Molly', enclosure: ' ' }, { id: 'relieved', to: 'Molly', enclosure: ['Robin'] },
+    { id: 'dean', to: 'Molly', enclosure: 'Robin' }]) {
     const bad = { ...good, letter };
     for (const [tale, start] of [[good, bad], [bad, good]]) {
       const raw = JSON.stringify({ ...save, chapter: 'siding', tale, trail: { ...save.trail, tale: start } });
@@ -97,4 +99,34 @@ test('the delivery identifies the passenger, the original addressee and only new
   delete book.post.dark;
   expect(markEnding(book, tale)?.to).toBe('the passenger');
   expect(book.post.dark).toBeUndefined();
+});
+
+test('Mouse can add her delay slip to an old letter without changing the original addressee', () => {
+  const book = fresh(), tale = newTale({ ...book.party[0]!, name: 'Molly' });
+  tale.ending = 'relieved';
+  expect(markEnding(book, tale)?.enclosure).toBeUndefined();
+  expect(book.enclosures?.relieved).toBeUndefined();
+  tale.you.name = 'Robin';
+  tale.flags.push('eleven-off');
+  expect(markEnding(book, tale)).toMatchObject({ first: false, to: 'Molly', passenger: 'Robin', enclosure: 'Delay slip from Mouse' });
+  tale.you.name = 'Tern';
+  expect(markEnding(book, tale)?.enclosure).toBeUndefined();
+  const carried = newTale(book.party[0]!, { id: 'relieved', to: 'Molly', enclosure: 'Robin' });
+  const saved = importSave(JSON.stringify({ ...book, chapter: 'farragut', tale: carried, trail: { ...book.trail, tale: carried } }));
+  expect(saved.tale?.letter).toEqual(carried.letter);
+  expect(saved.trail.tale?.letter).toEqual(carried.letter);
+  expect(saved.post.relieved).toBe('Molly');
+  expect(saved.enclosures).toEqual({ relieved: 'Robin' });
+});
+
+test('old saves and unearned or damaged enclosures cannot invent a second passenger', () => {
+  const old = { ...fresh(), endings: ['relieved', 'open'], enclosures: undefined };
+  const previous = { ...fresh(), enclosures: { relieved: 'Robin' } };
+  Object.assign(previous, importSave(JSON.stringify(old)));
+  expect(previous.enclosures).toEqual({});
+  for (const enclosures of [null, [], { relieved: '' }, { open: 5 }, { nowhere: 'Robin' }, { relieved: 'Robin', dark: 'Al' }]) {
+    const raw = JSON.stringify({ ...old, enclosures });
+    expect(() => importSave(raw)).toThrow();
+    expect(parse(raw).enclosures?.relieved).toBe(enclosures && 'relieved' in enclosures && enclosures.relieved ? 'Robin' : undefined);
+  }
 });

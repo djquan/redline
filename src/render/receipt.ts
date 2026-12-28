@@ -142,3 +142,50 @@ export function rescueTicket(names: [string, string]) {
   });
   return { view, page: undefined };
 }
+
+/** A school excuse written on transit stationery, still creased from the envelope. */
+export function delaySlip(operator: string) {
+  const slip = new THREE.Group();
+  const face = printedFace('delay-slip', new THREE.PlaneGeometry(3.84, 2.48), 1152, 744, g => {
+    const paper = g.createLinearGradient(0, 0, 1152, 20);
+    paper.addColorStop(0, '#f4cd8d'); paper.addColorStop(0.47, '#ffedc0');
+    paper.addColorStop(0.495, '#ebce98'); paper.addColorStop(0.501, '#fff1d2'); paper.addColorStop(1, '#ffdf9c');
+    g.fillStyle = paper; g.fillRect(0, 0, 1152, 744);
+    g.fillStyle = '#862238'; g.fillRect(0, 0, 1152, 116);
+    g.font = 'bold 64px monospace'; g.fillStyle = '#fff1d0';
+    g.fillText('RED LINE', 64, 81); g.fillText('DELAY SLIP', 705, 81);
+    g.fillStyle = '#502832'; g.font = 'bold 46px monospace';
+    g.fillText('DRIVER', 68, 187); g.fillText('LATE BY', 827, 187);
+    g.fillStyle = '#233f69'; g.font = 'italic bold 87px serif';
+    g.fillText(operator, 70, 279, 702); g.font = 'bold 75px monospace'; g.fillText('2 MIN', 827, 279);
+    g.fillStyle = '#9a563e';
+    for (const y of [300, 424, 542, 663]) g.fillRect(66, y, 1019, 3);
+    g.save(); g.translate(75, 404); g.rotate(-0.017);
+    g.fillStyle = '#244678'; g.font = 'italic bold 84px serif';
+    g.fillText('Please excuse the driver.', 0, 0, 988);
+    g.fillText('We were saying goodnight.', 0, 120, 991);
+    g.fillText('Mouse', 647, 242);
+    g.restore();
+    for (const [x, y, size] of [[132, 611, 1], [256, 629, 0.81]] as const) {
+      g.save(); g.translate(x, y); g.scale(size, size); g.rotate(x === 132 ? -0.28 : 0.28);
+      g.fillStyle = '#ffbf15'; g.strokeStyle = '#94531a'; g.lineWidth = 5;
+      const glove = new Path2D('M-34 39 L-40 -16 C-42 -79 42 -78 39 -9 Q78 -29 54 11 L36 39 Z');
+      g.fill(glove); g.stroke(glove);
+      g.fillStyle = '#bd5b1d'; g.fillRect(-36, 30, 74, 21);
+      g.strokeStyle = '#fffde1'; g.lineWidth = 6;
+      for (let i = 0; i < 4; i++) {
+        g.beginPath(); g.moveTo(0, -24); g.lineTo(0, 24); g.stroke(); g.rotate(Math.PI / 4);
+      }
+      g.restore();
+    }
+    g.globalCompositeOperation = 'destination-out';
+    for (let x = 14; x < 1152; x += 32) { g.beginPath(); g.arc(x, 744, 9, 0, Math.PI * 2); g.fill(); }
+  });
+  face.material.alphaTest = 0.5;
+  slip.add(face);
+  const view = closeup(slip, true, (_, lift) => {
+    slip.rotation.set(0.41 * (1 - lift), -0.06 * (1 - lift), 0.033);
+    slip.position.y = -1.67 * (1 - lift);
+  });
+  return { view, page: undefined };
+}

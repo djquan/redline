@@ -1,14 +1,16 @@
+import { ENCLOSURES } from './enclosures';
 import { ENDINGS } from './finale';
 import type { Tale } from './world';
 
 export type End = keyof typeof ENDINGS;
 export const isEnding = (key: unknown): key is End => typeof key === 'string' && Object.hasOwn(ENDINGS, key);
-export interface CarriedLetter { id: End; to: string }
+export interface CarriedLetter { id: End; to: string; enclosure?: string }
 export const CHANNELS = ['line', 'air'] as const;
 export type Channel = typeof CHANNELS[number];
 export interface Post {
   endings: string[];
   post: Partial<Record<End, string>>;
+  enclosures?: Partial<Record<End, string>>;
   replies: Partial<Record<End, Partial<Record<Channel, string>>>>;
 }
 
@@ -18,6 +20,7 @@ export interface Delivery {
   passenger: string;
   to: string;
   first: boolean;
+  enclosure?: string;
   /** Only a newly signed slip. It belongs to the letter brought from an earlier trip. */
   reply?: { id: End; channel: Channel };
 }
@@ -39,7 +42,13 @@ export function markEnding(book: Post, tale: Tale): Delivery | undefined {
     book.endings.push(id);
     book.post[id] = you.name;
   }
-  return { id, passenger: you.name, to: book.post[id] ?? 'the passenger', first, reply };
+  const slip = ENCLOSURES[id];
+  const delivery: Delivery = { id, passenger: you.name, to: book.post[id] ?? 'the passenger', first, reply };
+  if (slip && tale.flags.includes(slip.earned) && !book.enclosures?.[id]) {
+    (book.enclosures ??= {})[id] = you.name;
+    delivery.enclosure = slip.title;
+  }
+  return delivery;
 }
 
 interface Letter { from: string; clue: string; body: string[] }

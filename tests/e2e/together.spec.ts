@@ -784,3 +784,34 @@ test('both players see the same sisters leave with two helpers and wave at the c
   }
   expect(errors).toEqual([]);
 });
+
+test('a guest can suggest Mouse’s slip and hear the previous driver at the same gate', async ({ page: host, browser }) => {
+  test.setTimeout(tableTimeout);
+  const { friend, errors } = await sitDown(host, browser, 'farragut', ['brannoch', 'grukka'], w => {
+    w.tale.letter = { id: 'relieved', to: 'Molly', enclosure: 'Robin' };
+  });
+  const both = [host, friend];
+  const arrive = (selector: string) => Promise.all(both.map(p => pages(p, () => p.locator(selector).isVisible())));
+  for (const selector of ['.marker:has-text("woman with a radio")', '[data-choice=yes]']) {
+    await arrive(selector);
+    await host.locator(selector).click();
+  }
+  const slip = '[data-choice=show-slip]';
+  await arrive(slip);
+  await friend.locator(slip).click();
+  await expect(host.locator(slip)).toContainText('Bob would do this', slow);
+  await host.locator(slip).click();
+  for (const p of both) {
+    await expect(p.locator('.dialogue:visible')).toContainText('Please excuse the driver', slow);
+    await expect.poll(() => p.evaluate(() => !!window.redline.stage.world.getObjectByName('delay-slip'))).toBe(true);
+  }
+  await arrive('.dialogue:has-text("You haven’t missed me")');
+  for (const p of both) await expect(p.locator('.dialogue h2')).toContainText('Robin');
+  await arrive('[data-choice=announce]');
+  for (const p of both) {
+    await expect.poll(() => p.evaluate(() => window.redline.stage.world.getObjectByName('gate-arm')!.rotation.z)).toBeCloseTo(Math.PI / 2);
+    await p.locator('.open-pack').click();
+    await expect(p.locator('.story-items')).toContainText('Robin held');
+  }
+  expect(errors).toEqual([]);
+});

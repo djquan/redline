@@ -2843,6 +2843,31 @@ test.describe('Dead Letters', () => {
     await expect(page.locator('.depot .address')).toContainText('Orrin Slate');
   });
 
+  test('carry the late slip from Mouse out of Dead Letters and into a fresh campaign', async ({ page }) => {
+    await page.setViewportSize({ width: 344, height: 545 });
+    await openStory(page, 'doors', tale([], w => w.flag('denise-trusts')), 4, { reduceMotion: true, largeText: true });
+    await reach(page, '[data-choice=try]');
+    await advance(page, 'Read your letter', false);
+    await expect(page.locator('.journey-ticket')).toContainText('Delay slip from Mouse');
+    await page.locator('.modal .primary').tap();
+    const slip = page.locator('.enclosure');
+    await expect(slip).toContainText('Tam Ashby');
+    await expect(slip).toContainText('two minutes');
+    await page.reload();
+    await page.setViewportSize({ width: 751, height: 390 });
+    await page.getByRole('button', { name: 'Dead Letters' }).tap();
+    await expect(slip).toContainText('Farragut North');
+    await page.locator('[data-letter=sealed]').first().tap();
+    await expect(slip).toHaveCount(0);
+    await page.locator('[data-letter=relieved]').tap();
+    await page.locator('[data-carry=relieved]').tap();
+    await page.locator('.member[data-hero] button').first().tap();
+    await expect(page.locator('.dialogue')).toContainText('Copper Kettle');
+    expect((await saved(page)).tale.letter).toEqual({ id: 'relieved', to: 'Tam Ashby', enclosure: 'Tam Ashby' });
+    await page.locator('.open-pack').tap();
+    await expect(page.locator('.story-items')).toContainText('Delay slip from Mouse');
+  });
+
   test('the final choice posts a letter, other envelopes are sealed and a reload keeps the name', async ({ page }) => {
     await openStory(page, 'doors', tale([]));
     await advance(page, 'Tear out the lever');
@@ -13697,3 +13722,56 @@ for (const [width, height, extra] of [[344, 545, false], [751, 390, true]] as co
     await expect.poll(() => page.evaluate(() => !!window.redline.stage.world.getObjectByName('first-snow'))).toBe(false);
   });
 }
+
+for (const use of [true, false]) test(`Mouse’s two minutes at Farragut · ${use ? 'call the previous driver' : 'guard the gate'}`, async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.setViewportSize(use ? { width: 344, height: 545 } : { width: 751, height: 390 });
+  await openStory(page, 'farragut', tale(['maren', 'brannoch', 'pip'], w => {
+    w.grow({});
+    w.tale.letter = { id: 'relieved', to: 'Molly', enclosure: 'Robin' };
+  }), 7, { challenge: 'easy', lessons: false, largeText: use, reduceMotion: !use });
+  await reach(page, '.marker:has-text("woman with a radio")');
+  await reach(page, '[data-choice=yes]');
+  const talk = page.locator('.dialogue'), next = talk.locator('.next');
+  await reach(page, '.dialogue:has-text("A shoe scrapes") .next');
+  await expect(page.locator('[data-choice=show-slip]')).toContainText('Robin');
+  await expect(page.locator('[data-choice=defend]')).toContainText('six rounds');
+  if (!use) {
+    await page.locator('[data-choice=defend]').tap();
+    await reach(page, '.dialogue:has-text("six rounds") .next');
+    await expect(page.locator('.goal button')).toContainText('Denise');
+    await playFight(page);
+    await expect(talk).toContainText('Gate’s up');
+    expect((await saved(page)).tale.flags).not.toContain('delay-used');
+    await page.locator('.open-pack').tap();
+    await expect(page.locator('.story-items')).toContainText('kept the slip');
+    return;
+  }
+  await page.locator('[data-choice=show-slip]').tap();
+  await expect(talk).toContainText('Robin');
+  await expect.poll(() => readableInsert(page, 'delay-slip')).toBe(true);
+  await expect(page.locator('.speaker-name')).toHaveCount(0);
+  await page.reload();
+  await page.setViewportSize({ width: 751, height: 390 });
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect.poll(() => readableInsert(page, 'delay-slip')).toBe(true);
+  await expect(page.locator('.speaker-name')).toHaveCount(0);
+  await next.tap();
+  await expect(talk.locator('h2')).toContainText('Robin · on the radio');
+  expect(await readableInsert(page, 'delay-slip')).toBe(false);
+  await reach(page, '.dialogue:has-text("Gate’s up") .next');
+  await expect(talk).toContainText('runs down the platform');
+  expect(await page.evaluate(() => {
+    const { world, units } = window.redline.stage;
+    return { foes: [...units.keys()].filter(id => id.startsWith('foe-')), denise: world.getObjectsByProperty('name', 'station-radio').length };
+  })).toEqual({ foes: [], denise: 1 });
+  await reach(page, '[data-choice=announce]');
+  await reach(page, '.dialogue:has-text("airport") .next');
+  await expect(talk).toContainText('Escalator');
+  const s = await saved(page);
+  expect(s.tale.flags).toEqual(expect.arrayContaining(['delay-used', 'denise-trusts', 'boarding-call', 'riders-saved']));
+  expect(s.tale.deeds.filter(d => d.includes('Robin'))).toHaveLength(1);
+  expect(s.trail.entries.filter(e => e.k === 'fight')).toHaveLength(0);
+  await page.locator('.open-pack').tap();
+  await expect(page.locator('.story-items')).toContainText('Robin held');
+});

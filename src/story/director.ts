@@ -46,8 +46,8 @@ export type ActingShot = { eleven: string[] } | { secondPrint: Mate } | 'on-thre
   | 'sit-close' | 'three-cups'
   | 'third-cup' | 'tea-for-two' | 'sip' | 'shared-sip' | 'hessa-cup' | 'cup-by-the-fire' | 'red-wool'
   | 'across-camp' | 'red-scarf' | 'the-child' | 'sit-down' | 'walk-home'
-  | 'glass' | 'chip' | 'call-back' | 'voice-note' | 'returned-phone' | 'listen-again' | 'gray-coat' | 'collar-tag' | 'timetable' | 'broken-wave' | 'finished-wave' | 'reply-jo' | 'return-shoe' | 'lost-shoe' | 'sole' | 'bells' | 'promise' | 'sleeve' | 'chant' | 'register' | 'route-end' | 'ink-blot' | 'warning' | 'first' | 'erased';
-export type StoryShot = ActingShot | 'first-snow' | { photoBack: PhotoBack } | { register: StreetName[] } | ReceiptShot | { rescueTicket: [string, string] } | LampShot | { request: string };
+  | 'glass' | 'chip' | 'call-back' | 'voice-note' | 'returned-phone' | 'listen-again' | 'gray-coat' | 'collar-tag' | 'timetable' | 'broken-wave' | 'listening' | 'finished-wave' | 'reply-jo' | 'return-shoe' | 'lost-shoe' | 'sole' | 'bells' | 'promise' | 'sleeve' | 'chant' | 'register' | 'route-end' | 'ink-blot' | 'warning' | 'first' | 'erased';
+export type StoryShot = ActingShot | 'first-snow' | { delaySlip: string } | { photoBack: PhotoBack } | { register: StreetName[] } | ReceiptShot | { rescueTicket: [string, string] } | LampShot | { request: string };
 export type StreetShot = 'glove' | 'first-rain' | 'last-car' | 'clearing' | 'pulse';
 /** Change the framing between pages while keeping the whole speech one save point. */
 export type Cut = { line: number; at: Pt; wide: number; reveal?: StoryObject }

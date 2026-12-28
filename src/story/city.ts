@@ -28,6 +28,29 @@ const WARDENS: Cast[] = [{ id: 'archer-sentry', ...VANE, hp: 19 }, { id: 'cultis
 const archer = { ...ALDIS, at: { x: 12, y: 5 }, facing: { x: 10, y: 7 } };
 const WATCH: Cast[] = [{ id: 'ruffian-foe', name: 'Neighborhood watch captain' }, { id: 'archer-sentry', name: VANE.name, look: VANE.look, guest: true }, { id: 'bandit' }, { id: 'cultist', name: 'A man with a golf club', look: WORKER }];
 
+/** The held train is still up the line. Ray’s stranded car is already here. */
+async function delayAtGate(d: Director, w: World) {
+  const letter = w.tale.letter;
+  if (letter?.id !== 'relieved' || !letter.enclosure) return false;
+  const operator = letter.enclosure;
+  const choice = await d.choose(DENISE, 'They’re running for the next train. If I could get them to wait, I could get this gate up.', [
+    { id: 'show-slip', text: `Show her Mouse’s slip. “Ask ${operator} to hold the train.”`, why: 'Two minutes to open the gate without a fight' },
+    { id: 'defend', text: 'Keep the slip. “We’ll hold them here.”', why: 'Guard Denise for six rounds' },
+  ]);
+  if (choice.id === 'defend') { w.flag('delay-kept'); return false; }
+  await d.look(crank, 0.58, { acting: { delaySlip: operator } });
+  await d.say(DENISE, `“Please excuse the driver.” Bless her. ${operator}? Farragut North. Can you give me two minutes?`);
+  await d.cue('doors');
+  await d.look({ x: 15, y: 4 }, 0.6, { acting: 'listening' });
+  await d.say({ name: `${operator} · on the radio` }, 'For you, Denise? Put me on the speakers.', 'Passengers at Farragut North, this is your driver. I’m running two minutes late. You haven’t missed me. Take your time.');
+  w.flag('delay-used'); w.flag('denise-trusts');
+  w.did(`${operator} held the train for two minutes. Mouse’s slip got the gate open without a fight.`);
+  await d.look(crank, 0.64);
+  await d.say(null, 'The running stops. You can hear the click of the crank, one tooth at a time.');
+  await d.meet([]);
+  return true;
+}
+
 export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
   farragut: {
     id: 'farragut', title: 'Farragut North', place: 'Washington, D.C.',
@@ -74,14 +97,16 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
       else await d.say(DENISE, 'Farragut North. Washington, D.C. It’s Tuesday. Any of that helping?');
       await d.say(DENISE, 'I let those people through the gate myself. Five minutes later the 8:47 came around again and there they were, getting off. Third time through I noticed nobody was breathing.');
       await d.say(null, 'Her eyes go to the way you’re holding your hand. “Didn’t you used to—” A shoe scrapes on the platform.');
-      await d.look(crank, 0.58, { line: 1, at: { x: 4.84, y: 8.29 }, wide: 0.78 });
-      await d.say(DENISE, 'They heard us. This gate’s the only way upstairs. Keep them off me for six rounds while I crank it open. Watch the puddles. I put in a ticket about that pipe in October.');
-      await d.look(crank, 1);
-      await battle(d, w, COMMUTERS, { kind: 'hold', rounds: 6, guard: 'foe-1' }, 'wet');
+      if (!await delayAtGate(d, w)) {
+        await d.look(crank, 0.58, { line: 1, at: { x: 4.84, y: 8.29 }, wide: 0.78 });
+        await d.say(DENISE, 'They heard us. This gate’s the only way upstairs. Keep them off me for six rounds while I crank it open. Watch the puddles. I put in a ticket about that pipe in October.');
+        await d.look(crank, 1);
+        await battle(d, w, COMMUTERS, { kind: 'hold', rounds: 6, guard: 'foe-1' }, 'wet');
+      }
       await d.crowd([station]);
       await d.look(crank);
       await d.openExit();
-      await d.say(DENISE, 'Gate’s up! Go, go, go. Nineteen years I’ve been telling people not to hold the doors.');
+      await d.say(DENISE, w.has('delay-used') ? 'Gate’s up. Nineteen years on this job. First time I’ve thanked a driver for being late.' : 'Gate’s up! Go, go, go. Nineteen years I’ve been telling people not to hold the doors.');
       await d.crowd([station, driver]);
       await d.showObject('trapped-riders', true);
       await d.look({ x: 8.55, y: 2.92 }, 0.5);
@@ -108,6 +133,8 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
               : 'That’s my lamp! Hang on to it. Three short ones down the tunnel for a stranded train. My crew’ll see it.');
             await d.look(driver.at, 0.55, { acting: { lamp: true, stamp: lantern?.stamp } });
             await d.say(null, 'Three short flashes. In the dark, the squeak of a wheel. Then a voice. “Somebody bring me another sleeve of cups.”');
+          } else if (w.has('delay-used')) {
+            await d.say(DENISE, 'Two minutes. I can get them to the other end in two minutes.');
           } else {
             await d.say(DENISE, 'Give me a second. I’ve never told them a train was coming when it wasn’t.');
           }
@@ -129,14 +156,14 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
         if (call) {
           w.flag('boarding-call');
           await d.say(RAY, tea ? 'Ray Castellano. That wheel’s needed oil since the day we got the cart.' : 'Ray Castellano. That was a good call, Denise. I’ll stay and take the line.');
-          await d.say(DENISE, tea ? 'Ray. Ask the man at the front what he wants.' : 'Ray, there isn’t a train.');
+          await d.say(DENISE, tea ? 'Ray. Ask the man at the front what he wants.' : w.has('delay-used') ? 'Ray, they’ll be back in five minutes.' : 'Ray, there isn’t a train.');
           const at = { x: 16, y: 4 }, first = { name: 'First in line' };
           await d.crowd([station, { ...driver, at, facing: { x: 17, y: 5 } },
             ...line.map(p => ({ ...p, facing: at, ...(p.at.y === 4 && first) }))]);
           const queue = tea ? { x: 17.25, y: 4.64 } : { x: 17.35, y: 5.85 };
           const wide = tea ? 0.44 : 0.72;
           await d.look(queue, wide, { line: 1, at: queue, wide });
-          await d.say({ ...RAY, to: first }, tea ? 'Sir? One to take home? Sure. I’ll double up the cups. Long way to go.' : 'Then somebody ought to be here to explain the delay.');
+          await d.say({ ...RAY, to: first }, tea ? 'Sir? One to take home? Sure. I’ll double up the cups. Long way to go.' : w.has('delay-used') ? 'Then I’ve got five minutes to learn their names.' : 'Then somebody ought to be here to explain the delay.');
         } else {
           await d.say(RAY, 'Ray Castellano. Normally I’d offer you a lift. Cover me till those three are clear of the stairs.');
           await d.meet(LAST_CAR);

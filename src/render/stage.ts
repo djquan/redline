@@ -29,7 +29,7 @@ import { inspectFind, signalLamp, teaCart } from './platform-finds';
 import { showPrint, type Closeup } from './closeup';
 import { registerPaper } from './street-register';
 import { inspectEvidence } from './window-clues';
-import { chocolateCoin, rescueTicket, returnedFind } from './receipt';
+import { chocolateCoin, delaySlip, rescueTicket, returnedFind } from './receipt';
 import { inspectMail } from './nell';
 import { firstSnow } from './first-snow';
 import { phoneInHand } from './phone';
@@ -733,13 +733,14 @@ export class Stage {
     const ticket = typeof shot === 'object' && 'request' in shot;
     const lamp = typeof shot === 'object' && 'lamp' in shot;
     const rescue = typeof shot === 'object' && 'rescueTicket' in shot;
+    const delay = typeof shot === 'object' && 'delaySlip' in shot;
     const receipt = typeof shot === 'object' && 'receipt' in shot;
     const parcel = shot === 'for-denise' || shot === 'for-marcus';
     const bench = shot === 'collar-tag' || shot === 'timetable';
     const evidence = shot === 'lunch-note' || shot === 'phone-plate' || shot === 'claim-form' || shot === 'matched-claim' || shot === 'dance-card' || shot === 'orchard-envelope' || shot === 'orchard-note';
     const mail = shot === 'nell-envelope' || shot === 'pencil-rubbing' || shot === 'found-tag';
     const returning = shot === 'returned-phone' || shot === 'voice-note';
-    if (reverse || photo || street || ticket || lamp || receipt || rescue || shot === 'chocolate-coin' || parcel || bench || mail || evidence || shot === 'first-snow' || returning || shot === 'call-back' || shot === 'glass' || shot === 'chip' || shot === 'one-way') {
+    if (reverse || photo || street || ticket || lamp || receipt || rescue || delay || shot === 'chocolate-coin' || parcel || bench || mail || evidence || shot === 'first-snow' || returning || shot === 'call-back' || shot === 'glass' || shot === 'chip' || shot === 'one-way') {
       const owner = this.units.get(shot === 'chip' ? 'foe-1' : returning ? 'extra-denise' : hero);
       if (!owner) return;
       this.dismissCloseup();
@@ -750,6 +751,7 @@ export class Stage {
         : lamp ? signalLamp(shot.stamp)
         : receipt ? returnedFind(shot)
         : rescue ? rescueTicket(shot.rescueTicket)
+        : delay ? delaySlip(shot.delaySlip)
         : shot === 'chocolate-coin' ? chocolateCoin()
         : bench ? inspectFind(shot)
         : mail ? inspectMail(shot)
@@ -757,6 +759,8 @@ export class Stage {
         : parcel ? readParcel(shot === 'for-denise' ? 'DENISE' : 'MARCUS')
         : shot === 'first-snow' ? firstSnow()
         : shot === 'one-way' ? readTicket() : phoneInHand(owner.actor.look, shot);
+      // The dialogue already names the reader. Their floating tag would cover the page.
+      this.clearSpeaker();
       this.closeup = view;
       this.set.add(view.group);
       return { page, dispose: () => { if (this.closeup === view) this.dismissCloseup(); } };

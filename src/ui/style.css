@@ -1102,6 +1102,10 @@ dialog.import .row, dialog.graphics-recovery .row { margin-top: 12px; flex-wrap:
 .depot article small { text-transform: uppercase; font: 700 12px var(--sign); color: #7a343a; letter-spacing: .13em; }
 .depot article h2 { font-size: 32px; margin-top: 5px; }
 .depot article p { margin-top: 18px; }
+.depot .enclosure { margin: 22px 0; padding: 16px 18px; border-block: 2px dashed #ac783a; background: #ffe6a9; box-shadow: 1px 3px 4px #3c250524; }
+.depot .enclosure b { display: block; margin-top: 6px; }
+.depot .enclosure p { margin-top: 8px; }
+.depot .enclosure p:last-child { font: 700 15px/1.35 var(--sign); color: #59381d; }
 .depot article .address { font-weight: 700; }
 .depot article footer { text-align: right; margin-top: 24px; font: 700 19px var(--caps); }
 .modal .panel:has(.journey-ticket) { width: min(480px, 94vw); max-height: 95dvh; overflow: auto; }

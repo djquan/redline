@@ -1,3 +1,4 @@
+import { ENCLOSURES } from '../story/enclosures';
 import type { ChapterLog } from '../story/history';
 import { transcript } from './recap';
 import { CALLS } from '../story/radio';
@@ -13,6 +14,7 @@ export function journeyTicket(delivery: Delivery, found: number) {
         h('strong', {}, ENDINGS[id]), h('span', {}, passenger)),
       h('b', {}, 'Red Line', h('span', {}, '8:47'))),
     !first && to !== passenger ? h('div', { class: 'journey-note' }, 'Original letter addressed to ', h('b', {}, to), '.') : null,
+    delivery.enclosure ? h('div', { class: 'journey-note' }, 'Enclosed · ', h('b', {}, delivery.enclosure)) : null,
     reply ? h('div', { class: 'journey-note' }, 'New reply filed with ', h('b', {}, ENDINGS[reply.id]), '.') : null);
 }
 
@@ -38,6 +40,9 @@ export function letters(book: Post, back: () => void, addressed: string | null |
       ...(seen ? mail.body : [mail.clue]).map(text => h('p', {}, text)),
       seen ? h('footer', {}, mail.from) : '');
     if (!seen) return;
+    const enclosure = book.enclosures?.[id], slip = ENCLOSURES[id];
+    if (enclosure && slip) paper.append(h('aside', { class: 'enclosure' },
+      h('small', {}, slip.title), h('b', {}, 'For ' + enclosure), h('p', {}, slip.body), h('p', {}, slip.hint)));
     const slips = book.replies[id];
     const card = h('section', { class: 'reply-slip' }, h('small', {}, 'Below the Dial · Studio B'));
     for (const channel of CHANNELS) {
@@ -51,7 +56,7 @@ export function letters(book: Post, back: () => void, addressed: string | null |
       card.append(h('p', {}, `On your second night at the Siding, ${missing}. Collect both replies to read Lou’s last note.`));
     }
     card.append(
-      h('button', { 'data-carry': id, onclick: () => carry({ id, to: book.post[id] ?? 'the passenger' }) }, 'Bring this letter into a new story'));
+      h('button', { 'data-carry': id, onclick: () => carry({ id, to: book.post[id] ?? 'the passenger', ...(enclosure && { enclosure }) }) }, 'Bring this letter into a new story'));
     paper.append(card);
   }
   for (const [i, id] of ids.entries()) {

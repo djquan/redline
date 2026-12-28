@@ -254,7 +254,7 @@ function first(at: THREE.Vector3, tomas: Actor, page: THREE.Mesh): Performance {
 
 /** A greeting caught in the same loop as the train. The passenger returns
  * to the original encounter square when Denise speaks. */
-function brokenWave(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>): Performance | undefined {
+function brokenWave(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, listening: boolean): Performance | undefined {
   const rider = cast.get('foe-0')?.actor;
   if (!rider) return;
   const reset = rider.takeMark(31, 9, 0.42, {});
@@ -262,12 +262,20 @@ function brokenWave(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>): Pe
   const elbow = turn(rider, 'lowerarmr', e(0.13, 0, -0.12), e(0.12, 0, -0.7));
   const head = turn(rider, 'head', e(0.32, -0.15), e(0.03, 0.15, 0.13));
   at.set(31, 1.22, 9);
-  let time = 0;
+  const listen = turn(rider, 'head', e(0.03, 0.15, 0.13), e(-0.39, -0.42, -0.09));
+  let time = 0, broadcast = false;
   return closeUp(cast, [rider], {
     framing: frame(4.6, 3.66),
+    page(line) { broadcast = line > 1; },
     tick(dt, still) {
-      time = (time + dt) % 1.85;
-      const up = still ? 1 : smoothstep(time, 0, 0.79) * (1 - smoothstep(time, 1.14, 1.39));
+      if (listening && broadcast) {
+        time = still ? 1 : Math.min(1, time + dt);
+        const hear = smoothstep(time, 0, 0.7);
+        arm(1 - hear); elbow(1 - hear); listen(hear);
+        return;
+      }
+      time = listening ? 0 : (time + dt) % 1.85;
+      const up = still || listening ? 1 : smoothstep(time, 0, 0.79) * (1 - smoothstep(time, 1.14, 1.39));
       arm(up); elbow(up); head(up);
     },
     dispose: reset,
@@ -383,7 +391,7 @@ export function performanceFor(shot: ActingShot, at: THREE.Vector3, cast: Readon
       return whitlocks(shot, at, cast, set);
     case 'dance-hob': case 'dance-you': return lesson(at, cast, shot === 'dance-hob' ? 'extra-hob' : hero);
     case 'return-shoe': case 'lost-shoe': return lastCar(at, cast, shot === 'return-shoe');
-    case 'broken-wave': return brokenWave(at, cast);
+    case 'broken-wave': case 'listening': return brokenWave(at, cast, shot === 'listening');
     case 'finished-wave': case 'reply-jo': return onTheTrain(at, cast, hero, shot === 'reply-jo');
     case 'listen-again': case 'gray-coat': return player && rememberYou(shot === 'listen-again', at, cast, player.actor);
     case 'another-denise': case 'missed-dinner':
