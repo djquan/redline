@@ -9,7 +9,7 @@ import { RHYME } from '../world/ferry';
 import { CHANGE, RECEIPTS } from './receipts';
 import { TOLL_NOTICE } from './toll';
 import { firstName, namesOf } from './companions';
-import { recipeFor } from './recipes';
+import { type Recipe, recipeFor } from './recipes';
 import { type Stamp, type Stamps, STAMPS, isStamp, validStamps } from '../rules/stamps';
 import { activeSets } from '../rules/sets';
 import { BOONS, FINDS } from '../rules/boons';
@@ -48,7 +48,7 @@ export const gloveWaiting = (tale: Tale) => tale.letter?.id === 'open' && atLost
 /** These descriptions only reveal what the party has learned so far. */
 export function storyItems(tale: Tale) {
   const has = (key: string) => tale.flags.includes(key);
-  const items: { icon: string; name: string; text: string }[] = [];
+  const items: { icon: string; dish?: Recipe['id']; name: string; text: string }[] = [];
   if (has('sow-siding') || has('sow-train')) items.push({
     icon: 'note', name: 'An’s seed packet',
     text: has('sow-siding') ? 'The first green shoots of barley came up between the tiles at the Siding.'
@@ -105,7 +105,7 @@ export function storyItems(tale: Tale) {
     const note = has('supper-lesson') ? recipe.lesson : 'Leave space for improvements. Check the fire at your next camp.';
     const pair = recipe.cooks.every(m => ['camp', 'along'].includes(tale.bonds[m].standing))
       ? ' ' + namesOf(recipe.cooks) + ' can use Make Room under Move. Once a fight, trade squares within 10 feet for one action. No reactions. Your partner gets a +1 circumstance bonus to AC until your next turn.' : ' A recipe by ' + namesOf(recipe.cooks) + '.';
-    items.push({ icon: 'recipe', name: recipe.name, text: note + (has('supper-shared') ? ' You shared the last helping by the fire.' : '') + pair });
+    items.push({ icon: 'recipe', dish: recipe.id, name: recipe.name, text: note + (has('supper-shared') ? ' You shared the last helping by the fire.' : '') + pair });
     if (has('supper-packed') && !has('supper-served')) items.push({ icon: 'supper', name: 'A plate for ' + (has('supper-marcus') ? 'Marcus' : 'Denise'), text: 'Wrapped in cloth. “Still warm.”' });
   }
   if (has('violet-door')) items.push({ icon: 'umbrella', name: 'Thursday’s Passenger', text: has('forecast-delivered')

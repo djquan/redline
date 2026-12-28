@@ -23,6 +23,7 @@ import { moonTicket } from '../render/moon-ticket';
 import { miloPaper } from '../render/milo';
 import { inspectFind } from './inspectFind';
 import { findArt } from './findArt';
+import { dishArt } from '../render/dish';
 
 export function pack(w: World, close: () => void, save: (() => void) | null, note: HTMLButtonElement) {
   const { tale } = w, builds = [w.you, ...w.mates.map(buildOf)].map(b => w.grown(b));
@@ -70,7 +71,7 @@ export function pack(w: World, close: () => void, save: (() => void) | null, not
       papers.set(kind, paper);
       entry.append(paper);
     }
-    return h('div', { class: 'souvenir', 'data-icon': item.icon }, findArt(item.icon), entry);
+    return h('div', { class: 'souvenir', 'data-icon': item.icon }, item.dish ? dishArt(item.dish) : findArt(item.icon), entry);
   }
   let reading: ReturnType<typeof inspectFind> | undefined;
   let selected = builds[0]!, inventory = true, back = false;

@@ -330,7 +330,7 @@ async function camp(d: Director, w: World, night: 0 | 1 | 2, title: string, late
       await d.look({ x: 9.5, y: 7.5 }, 0.83);
     } else if (spot === 'house' && kept) await lastSlate(d, w, kept);
     else if (spot === 'supper') {
-      await supper(d, w, night);
+      await supper(d, w, night, talked);
       for (const m of recipeFor(w.tale)?.cooks ?? []) if (w.ours(m)) await d.walk(m, [place(m).at]);
       await d.look({ x: 9.5, y: 7.5 }, 0.83);
     } else if (spot === 'trunk') await trunk(d, w, night);

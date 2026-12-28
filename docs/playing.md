@@ -47,7 +47,7 @@ After an ending, find the transcript below the envelopes in **Dead Letters**. Ch
 
 ### Supper and the taxi
 
-On the first or second night, talk to a companion and check the fire. Any two companions at camp can cook together, including friends waiting at the Siding. Pick a dish or choose **Pick any two companions** to see who can cook with a particular friend. With three or fewer companions, every available dish is on the first menu.
+On the first or second night, talk to a companion and check the fire. Any two companions at camp can cook together, including friends waiting at the Siding. At a busy camp, the last two friends you spoke to suggest a dish. If you’ve only spoken to one, look for the friend who pulled them out of trouble or someone in your traveling party. Choose **Pick any two companions** to try a different pairing. With three or fewer companions, every available dish is on the first menu.
 
 You can start one recipe per story. Read it under **Pack → Story**. Check the fire at the next camp to see what the cooks add to the recipe. On the last night, decide who gets the extra helping.
 

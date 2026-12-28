@@ -10585,6 +10585,42 @@ test('the last two friends can cook straight from the fire without going through
   await serving(page, 'pies', 'bread-pan');
 });
 
+test('tonight’s dish follows the conversation and keeps its illustration from the fire to the pack', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 480 });
+  await openStory(page, 'siding', tale(['maren', 'brannoch', 'grukka', 'pip', 'ilyrene', 'fizzwick']), 7, { largeText: true });
+  await reach(page, '.marker:has-text("Maren")');
+  await reach(page, '[data-choice=why]');
+  await reach(page, '.marker:has-text("Cook together")');
+  const panel = page.locator('.dialogue');
+  await expect(panel.locator('[data-choice]').first()).toContainText('Grukka and Maren suggest');
+  const pick = (id: string) => panel.locator(`[data-choice="${id}"]`).tap();
+  const print = (dish: string) => page.locator(`canvas[data-dish="${dish}"]`).evaluate((el: HTMLCanvasElement) => el.toDataURL());
+  const trout = await print('trout');
+  await pick('pair');
+  const seen = new Set<string>();
+  for (const cook of ['pip', 'maren', 'grukka', 'brannoch', 'ilyrene', 'fizzwick']) {
+    await pick('cook-' + cook);
+    const dishes = panel.locator('canvas[data-dish]');
+    await expect(dishes).toHaveCount(5);
+    for (const picture of await dishes.evaluateAll((plates: HTMLCanvasElement[]) => plates.map(p => p.toDataURL()))) seen.add(picture);
+    expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await pick('back');
+  }
+  expect(seen.size).toBe(15);
+  await pick('back');
+  await page.setViewportSize({ width: 704, height: 850 });
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(panel.locator('[data-choice]').first()).toContainText('River trout');
+  await pick('trout');
+  await serving(page, 'trout', 'bread-pan');
+  await reach(page, '.dialogue:has-text("scrap of bark") .next');
+  await expect(page.locator('.marker:has-text("Lie down")')).toBeVisible();
+  await page.locator('.open-pack').tap();
+  await expect(page.locator('.story-items canvas[data-dish=trout]')).toBeVisible();
+  expect(await print('trout')).toBe(trout);
+});
+
 test('a different pair can take the pan, back out, fold and resume at the second cook', async ({ page }) => {
   await page.setViewportSize({ width: 344, height: 545 });
   await openStory(page, 'siding', tale(['maren', 'brannoch', 'grukka', 'pip', 'ilyrene', 'fizzwick']), 7, { largeText: true });

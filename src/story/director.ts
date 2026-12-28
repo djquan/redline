@@ -74,7 +74,7 @@ export interface Speaker { name: string; look?: Look }
 export interface Prompt extends Speaker { meter?: Fare; acting?: ActingShot; addressParty?: boolean }
 /** `flirt` and `blood` are marked on screen, so nobody starts a romance or a killing by accident. */
 export type Tone = 'flirt' | 'blood';
-export interface Choice { id: string; text: string; gearHint?: () => string; stamp?: Stamp; coin?: number; check?: { skill: Skill; dc: number; by?: string }; tone?: Tone; /** Why this one is on offer at all, such as your background or a friend. */ why?: string }
+export interface Choice { id: string; text: string; gearHint?: () => string; dish?: Recipe['id']; stamp?: Stamp; coin?: number; check?: { skill: Skill; dc: number; by?: string }; tone?: Tone; /** Why this one is on offer at all, such as your background or a friend. */ why?: string }
 /** `passed` is set only when the choice called for a roll. */
 export interface Chosen { id: string; passed?: boolean; by?: Creature }
 /** How a won fight went. `falls` counts the times the party lost first, `fallen` names everyone with a name who died, on either side, and `living` counts everyone who died and was alive to begin with, not counting beasts. */

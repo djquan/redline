@@ -44,19 +44,35 @@ async function exchange(d: Director, w: World, recipe: Recipe, first: boolean) {
   await speak(one, two, c);
 }
 
-async function pickRecipe(d: Director, w: World) {
+// Keep all three old shortcuts for replays. With more cooks, offer a dish from
+// the two friends we just visited, even when it normally takes three menus.
+export function supperMenu(w: World, talked: ReadonlySet<string>) {
   const options = availableRecipes(w);
+  if (options.length <= 3) return { options, menu: options, special: undefined };
   const regulars = options.filter(r => ['bread', 'stew', 'dumplings'].includes(r.id));
-  const menu = options.length <= 3 ? options : regulars;
+  const here = w.mates;
+  const [last, previous] = [...talked].reverse().filter((id): id is Mate => here.some(m => m === id));
+  if (!last) return { options, menu: regulars, special: undefined };
+  const partner = previous ?? w.knotPartner(last);
+  const pairs = options.filter(r => r.cooks.includes(last));
+  const newDishes = pairs.filter(r => !regulars.includes(r));
+  const special = partner ? pairs.find(r => r.cooks.includes(partner))
+    : newDishes.find(r => r.cooks.some(m => m !== last && w.along(m))) ?? newDishes[0];
+  return { options, menu: regulars.filter(r => r !== special), special };
+}
+
+async function pickRecipe(d: Director, w: World, talked: ReadonlySet<string>) {
+  const { options, menu, special } = supperMenu(w, talked);
   const intro = w.has('phone') ? '“Save me a plate.” Who’s cooking?' : 'The pot’s boiling. Who’s cooking?';
   const back = { id: 'back', text: 'Go back.' };
   for (;;) {
-    const pick = await d.choose(null, intro + ' Make Room lets the cooks swap places once a fight.', [
+    const pick = await d.choose(null, intro + ' Bring both cooks to a fight and Make Room lets them swap places once.', [
+      ...(special ? [{ id: special.id, dish: special.id, text: special.name, why: namesOf(special.cooks) + ' suggest' }] : []),
       ...only(menu.length < options.length, { id: 'pair', text: 'Pick any two companions.' }),
-      ...menu.map(r => ({ id: r.id, text: r.name, why: namesOf(r.cooks) })),
+      ...menu.map(r => ({ id: r.id, dish: r.id, text: r.name, why: namesOf(r.cooks) })),
       { id: 'pass', text: 'Leave them to it.' },
     ]);
-    if (pick.id !== 'pair') return menu.find(r => r.id === pick.id);
+    if (pick.id !== 'pair') return options.find(r => r.id === pick.id);
     for (;;) {
       const lead = await d.choose(null, 'Who takes the first spoon?', [
         ...w.mates.map(m => ({ id: 'cook-' + m, text: firstName(m) })), back,
@@ -65,18 +81,18 @@ async function pickRecipe(d: Director, w: World) {
       if (!first) break;
       const dishes = options.filter(r => r.cooks.includes(first));
       const choice = await d.choose(null, 'Who’s cooking with ' + firstName(first) + '?', [
-        ...dishes.map(r => ({ id: r.id, text: r.name, why: firstName(r.cooks.find(m => m !== first)!) })), back,
+        ...dishes.map(r => ({ id: r.id, dish: r.id, text: r.name, why: firstName(r.cooks.find(m => m !== first)!) })), back,
       ]);
       if (choice.id !== 'back') return dishes.find(r => r.id === choice.id);
     }
   }
 }
 
-export async function supper(d: Director, w: World, night: number) {
+export async function supper(d: Director, w: World, night: number, talked: ReadonlySet<string>) {
   await d.look({ x: 9.5, y: 7.5 }, 0.74);
   const meal = recipeFor(w.tale);
   if (!meal) {
-    const recipe = await pickRecipe(d, w);
+    const recipe = await pickRecipe(d, w, talked);
     if (!recipe) {
       w.flag('skip-pot-' + night);
       await setSupper(d, w, false);

@@ -3,9 +3,40 @@ import { SIDING } from '../../src/story/siding';
 import { expect, test } from 'vitest';
 import { PREMADES } from '../../src/rules/premades';
 import { MATES, World, newTale } from '../../src/story/world';
-import { availableRecipes, supperLabel } from '../../src/story/supper';
+import { availableRecipes, supperLabel, supperMenu } from '../../src/story/supper';
 import { RECIPES } from '../../src/story/recipes';
 import { storyItems } from '../../src/story/pack';
+
+test('every camp pairing can suggest supper without hiding an old journal choice', () => {
+  const w = new World(newTale({ ...PREMADES[0]!, id: 'you' }));
+  for (const m of MATES) w.join(m);
+  for (const meal of RECIPES) {
+    const [a, b] = meal.cooks;
+    const earlier = MATES.find(m => !meal.cooks.includes(m))!;
+    const { special, menu } = supperMenu(w, new Set([earlier, b, 'taxi', a, 'supper']));
+    expect(special).toBe(meal);
+    expect([special?.id, ...menu.map(r => r.id)]).toEqual(expect.arrayContaining(['stew', 'bread', 'dumplings']));
+    expect(menu).not.toContain(special);
+    expect(storyItems({ ...w.tale, flags: ['cooked-' + meal.id] })[0]?.dish).toBe(meal.id);
+  }
+});
+
+test('one conversation suggests a road companion, or the friend who rescued you', () => {
+  const w = new World(newTale({ ...PREMADES[0]!, id: 'you' }));
+  for (const m of MATES) w.join(m);
+  const withMaren = () => supperMenu(w, new Set(['maren', 'supper'])).special?.id;
+  expect(withMaren()).toBe('trout');
+  w.tale.aid = { healer: 'pip', patient: 'maren', method: 'mail-tube', raised: true };
+  w.flag('two-knots');
+  expect(withMaren()).toBe('pies');
+  w.part('pip', 'gone');
+  expect(withMaren()).toBe('trout');
+  w.part('grukka', 'gone');
+  w.part('fizzwick', 'gone');
+  const { special, menu } = supperMenu(w, new Set(['maren']));
+  expect(special).toBeUndefined();
+  expect(menu).toEqual(availableRecipes(w));
+});
 
 for (const r of RECIPES) test(r.name + ' needs both cooks to start and survives losing either of them', () => {
   const w = new World(newTale({ ...PREMADES[0]!, id: 'you' }));
