@@ -38,8 +38,8 @@ export function trialPlan(f: Fight, team: Build[], seed: number, challenge: Chal
   const cast = fit(f.foes, party.length, f.level), bodies = spawnGroup(cast);
   for (const side of ['foe', 'party'] as const) {
     const group = bodies.filter(b => b.side === side);
-    const preferred = group.flatMap(b => cast[bodies.indexOf(b)]?.at ?? []);
-    const marks = seat(scene, side === 'foe' ? 'foes' : 'party', group.map(b => b.size === 'large' ? 2 : 1), roll, taken, preferred);
+    const assigned = group.map(b => cast[bodies.indexOf(b)]?.at);
+    const marks = seat(scene, side === 'foe' ? 'foes' : 'party', group.map(b => b.size === 'large' ? 2 : 1), roll, taken, { assigned });
     for (const [i, body] of group.entries()) body.pos = marks[i]!;
     taken.push(...marks);
   }

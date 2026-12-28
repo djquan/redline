@@ -42,3 +42,16 @@ describe.each(Object.values(SCENES).map((s) => [s.name, s] as const))('%s', (_, 
     }
   });
 });
+
+test('each actor keeps their mark even if a neighbor has to move, without rerolling the opposition', () => {
+  const court = SCENES.tidecourt!, dice = new SeededRng(41), same = new SeededRng(41);
+  const assigned = [{ x: 11, y: 6 }, { x: 14, y: 4 }, { x: 11, y: 7 }];
+  expect(seat(court, 'foes', [1, 1, 1], () => dice.next(), [], { assigned })).toEqual(assigned);
+  seat(court, 'foes', [1, 1, 1], () => same.next());
+  expect(dice.next()).toBe(same.next());
+  const next = seat(court, 'foes', [1, 1, 1], () => dice.next(), [assigned[0]!], { assigned });
+  expect(next.slice(1)).toEqual(assigned.slice(1));
+  expect(assigned).not.toContainEqual(next[0]);
+  const around = seat(court, 'foes', [1, 1, 1], () => dice.next(), [], { assigned: [assigned[0], undefined, undefined] });
+  expect(around).toEqual([assigned[0], { x: 11, y: 7 }, { x: 10, y: 7 }]);
+});

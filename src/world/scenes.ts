@@ -1045,7 +1045,7 @@ export function spawnPoints(s: Scene, side: keyof Scene['starts'], g = buildGrid
 }
 
 /** Seats bodies on their spawn marks, biggest first, spread out, without overlap. */
-export function seat(s: Scene, side: keyof Scene['starts'], spaces: number[], random: () => number, occupied: Pt[] = [], preferred: Pt[] = []): Pt[] {
+export function seat(s: Scene, side: keyof Scene['starts'], spaces: number[], random: () => number, occupied: Pt[] = [], preferred: Pt[] | { assigned: (Pt | undefined)[] } = []): Pt[] {
   const g = buildGrid(s), taken = new Set(occupied.map(key)), marks = spawnPoints(s, side, g);
   const spots: Pt[] = [];
   const cellsOf = (p: Pt, n: number) => Array.from({ length: n * n }, (_, i) => ({ x: p.x + (i % n), y: p.y + Math.floor(i / n) }));
@@ -1053,12 +1053,27 @@ export function seat(s: Scene, side: keyof Scene['starts'], spaces: number[], ra
   const nearby = g.cells.map((_, i) => ({ x: i % g.w, y: Math.floor(i / g.w) })).sort((a, b) => Math.hypot(a.x - center.x, a.y - center.y) - Math.hypot(b.x - center.x, b.y - center.y));
   const order = spaces.map((n, i) => ({ n, i })).sort((a, b) => b.n - a.n);
   const shuffled = marks.map((p) => ({ p, r: random() })).sort((a, b) => a.r - b.r).map((x) => x.p);
+  const available = (p: Pt, n: number) => cellsOf(p, n).every(c => g.open(c) && !taken.has(key(c)));
+  const place = (p: Pt, n: number, i: number) => {
+    for (const c of cellsOf(p, n)) taken.add(key(c));
+    spots[i] = { x: p.x, y: p.y };
+  };
+  // Reserve each actor's exact mark before allowing anyone to use a neighboring
+  // square. A lone mark still forms a group around its leader as in the Last Train.
+  const assigned = Array.isArray(preferred) ? [] : preferred.assigned;
+  const anchors = assigned.filter((p): p is Pt => !!p);
+  if (anchors.length > 1) for (const { n, i } of order) {
+    const at = assigned[i];
+    if (at && available(at, n)) place(at, n, i);
+  }
+  const cluster = (at: Pt) => [at, ...[1, 0, -1].flatMap(dy => (dy ? [0, -1, 1] : [-1, 1]).map(dx => ({ x: at.x + dx, y: at.y + dy })))];
+  const shared = Array.isArray(preferred) ? preferred : anchors.length === 1 ? cluster(anchors[0]!) : [];
   for (const { n, i } of order) {
-    // Draw the same marks even with a plan so changing formation never rerolls the opposition.
-    const spot = [...preferred, ...shuffled, ...nearby].find((p) => cellsOf(p, n).every((c) => g.open(c) && !taken.has(key(c))));
+    if (spots[i]) continue;
+    const at = assigned[i], priority = at && anchors.length > 1 ? cluster(at) : shared;
+    const spot = [...priority, ...shuffled, ...nearby].find(p => available(p, n));
     if (!spot) throw new Error(`${s.id} has no room`);
-    for (const c of cellsOf(spot, n)) taken.add(key(c));
-    spots[i] = spot;
+    place(spot, n, i);
   }
   return spots;
 }

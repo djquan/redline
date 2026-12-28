@@ -457,13 +457,8 @@ export class App {
     const taken = [...this.heroes.map((c) => c.pos), ...[...this.figures.values()].map(f => f.at)];
     for (const side of ['foe', 'party'] as const) {
       const group = foes.filter((f) => f.side === side);
-      const preferred = group.flatMap(c => {
-        const at = cast[foes.indexOf(c)]!.at;
-        if (!at) return [];
-        const near = [1, 0, -1].flatMap(dy => (dy ? [0, -1, 1] : [-1, 1]).map(dx => ({ x: at.x + dx, y: at.y + dy })));
-        return [at, ...near];
-      });
-      seat(this.scene, side === 'foe' ? 'foes' : 'party', group.map((f) => (f.size === 'large' ? 2 : 1)), () => this.rng.next(), taken, preferred).forEach((p, i) => {
+      const assigned = group.map(c => cast[foes.indexOf(c)]!.at);
+      seat(this.scene, side === 'foe' ? 'foes' : 'party', group.map((f) => (f.size === 'large' ? 2 : 1)), () => this.rng.next(), taken, { assigned }).forEach((p, i) => {
         const c = group[i]!;
         c.pos = here[foes.indexOf(c)]?.pos ?? p;
         taken.push(c.pos);
