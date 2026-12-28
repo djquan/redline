@@ -75,4 +75,5 @@ export function talentsFor(b: Build, boons: string[] = []): Talent[] {
 
 const NAMES = new Map<string, Talent>([...Object.values(CLASSES).flatMap((c) => c.feats), ...GENERAL_FEATS].map((f) => [f.id, { id: f.id, name: f.name, text: f.desc }] as const).concat(LEARNABLE.map((t) => [t.id, t] as const)));
 for (const t of [BATTLE_MEDICINE, ...RESERVE]) NAMES.set(t.id, t);
+export const knownTalent = (id: unknown): id is string => typeof id === 'string' && NAMES.has(id);
 export const talent = (id: string): Talent => NAMES.get(id)!;

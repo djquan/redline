@@ -209,3 +209,15 @@ test('each rider gets a distinct level seven specialty and can defer it for an e
     expect(toCreature(restored.grown(restored.you)).feats.has(choice)).toBe(true);
   }
 });
+
+test('a partially recorded rider keeps an explicit choice even if an earlier level would suggest it', () => {
+  const w = new World(newTale({ ...build('maren'), id: 'you' }));
+  w.tale.level = 8;
+  w.tale.learned.you = ['', '', '', '', 'signal-runner'];
+  const before = w.grown(w.you).learned!;
+  expect(before[4]).toBe('signal-runner');
+  expect(new Set(before).size).toBe(7);
+  w.grow({ you: 'brass-knuckles' });
+  expect(w.tale.learned.you).toEqual([...before, 'brass-knuckles']);
+  expect(w.grown(w.you).learned).toEqual([...before, 'brass-knuckles']);
+});

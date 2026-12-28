@@ -17570,3 +17570,18 @@ for (const [who, skill, spell] of [
   await resume();
   expect(await check()).toEqual(result);
 });
+
+test('a damaged early lesson still leaves the later character sheet readable', async ({ page }) => {
+  await page.setViewportSize({ width: 344, height: 570 });
+  await openStory(page, 'shift-1', tale(['maren'], w => {
+    w.end('open');
+    w.tale.level = 6;
+    w.tale.learned.you = ['retired-talent', '', '', 'night-porter', 'cut-the-line'];
+  }), 7, { largeText: true, reduceMotion: true });
+  await page.locator('.open-pack').tap();
+  const pack = page.locator('.pack');
+  await pack.getByRole('button', { name: 'Character sheet' }).tap();
+  await expect(pack.locator('.pack-profile')).toContainText('Cut the Line');
+  await expect(pack.locator('.pack-profile')).toContainText('Night Porter');
+  await expect(pack.locator('.pack-profile')).not.toContainText('undefined');
+});

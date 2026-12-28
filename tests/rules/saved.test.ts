@@ -134,3 +134,29 @@ test('a level ten save loads, but growth cannot loop over an invalid level', () 
     expect(() => importSave(JSON.stringify(s))).toThrow();
   }
 });
+
+test('a missing lesson never costs a whole campaign or moves a later choice to another level', () => {
+  const s = fresh(), t = newTale({ ...s.party[0]!, id: 'you' });
+  s.tale = s.trail.tale = t;
+  t.level = 7;
+  t.learned.you = ['retired-talent', '', '', 'night-porter', '', 'rain-or-shine'];
+  const text = JSON.stringify(s);
+  const loaded = parse(text);
+  expect(loaded.tale?.level).toBe(7);
+  expect(loaded.tale?.learned.you).toEqual(['', '', '', 'night-porter', '', 'rain-or-shine']);
+  expect(loaded.trail.tale?.learned).toEqual(loaded.tale?.learned);
+  expect(() => importSave(text)).toThrow();
+  expect(validEntry({ k: 'grow', picks: { you: 'retired-talent' } })).toBe(false);
+  expect(validEntry({ k: 'grow', picks: { you: 'stolen-second' } })).toBe(true);
+  expect(importSave(JSON.stringify(loaded)).tale?.level).toBe(7);
+});
+
+test('a malformed talent row is recovered separately from the other riders', () => {
+  const s = fresh(), t = newTale({ ...s.party[0]!, id: 'you' });
+  s.tale = s.trail.tale = t;
+  t.level = 7;
+  t.learned = { you: ['battle-medicine'], maren: ['lunge'] };
+  const text = JSON.stringify(s, (key, value) => key === 'you' && Array.isArray(value) ? 'bogus' : value);
+  expect(parse(text).tale?.learned).toEqual({ maren: ['lunge'] });
+  expect(() => importSave(text)).toThrow();
+});

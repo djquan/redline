@@ -1,6 +1,7 @@
 import { RAIL_START, RAIL_END } from '../rules/trolley';
 import { footprint, key, type Pt } from '../rules/grid';
 import { validSleeves } from '../rules/memory-belt';
+import { knownTalent } from '../rules/talents';
 import { TOP_LEVEL } from '../rules/progression';
 import { validTimeSheet } from '../rules/time-cards';
 import { validReturnCard } from '../story/return-post';
@@ -67,7 +68,7 @@ export function validEntry(e: Entry) {
       && (e.yielded === undefined || (e.yielded === true && e.falls > 0 && !e.fallen.length && !e.living && !e.defeated));
     case 'muster': return strings(e.who) && e.who.every(id => MATES.includes(id)) &&
       (e.teacher === undefined || (MATES.includes(e.teacher) && !e.who.includes(e.teacher)));
-    case 'grow': return record(e.picks) && strings(Object.values(e.picks));
+    case 'grow': return record(e.picks) && Object.values(e.picks).every(knownTalent);
     case 'roam': return typeof e.to === 'string' && Array.isArray(e.at) && e.at.every(p => p && count(p.x) && count(p.y));
     default: return false;
   }
@@ -91,7 +92,30 @@ const validLetter = (letter: Tale['letter']) => letter === undefined || (
   (letter.farewell === undefined || (letter.id === 'exchange' && signed(letter.farewell))) &&
   (letter.enclosure === undefined || (Object.hasOwn(ENCLOSURES, letter.id) && validName(letter.enclosure)))
 );
-const told = (t: Tale | null | undefined) => (t && legal(t.you) && (t.aid === undefined || validAid(t.aid)) && validLetter(t.letter) && (t.teacher === undefined || MATES.includes(t.teacher)) && MATES.every((m) => t.bonds?.[m]) && Number.isInteger(t.level) && t.level > 0 && t.level <= TOP_LEVEL && t.learned && validPack(t) && record(t.finds) && Object.values(t.finds).every(ids => strings(ids) && ids.every(id => Object.hasOwn(BOONS, id))) && [t.flags, t.slain, t.deeds].every(Array.isArray) ? t : null);
+// A blank marks a missed lesson. Keep the position so later choices stay at their original levels.
+function lessons(t: Tale, importing: boolean) {
+  if (!record(t.learned)) return false;
+  for (const [who, ids] of Object.entries(t.learned)) {
+    if (!Array.isArray(ids)) {
+      if (importing) return false;
+      delete t.learned[who];
+      continue;
+    }
+    if (ids.length >= t.level) {
+      if (importing) return false;
+      ids.length = t.level - 1;
+    }
+    const seen = new Set<string>();
+    for (const [i, id] of ids.entries()) {
+      if (id === '') continue;
+      if (knownTalent(id) && !seen.has(id)) seen.add(id);
+      else if (importing) return false;
+      else ids[i] = '';
+    }
+  }
+  return true;
+}
+const told = (t: Tale | null | undefined, importing: boolean) => (t && legal(t.you) && (t.aid === undefined || validAid(t.aid)) && validLetter(t.letter) && (t.teacher === undefined || MATES.includes(t.teacher)) && MATES.every((m) => t.bonds?.[m]) && Number.isInteger(t.level) && t.level > 0 && t.level <= TOP_LEVEL && lessons(t, importing) && validPack(t) && record(t.finds) && Object.values(t.finds).every(ids => strings(ids) && ids.every(id => Object.hasOwn(BOONS, id))) && [t.flags, t.slain, t.deeds].every(Array.isArray) ? t : null);
 const list = <T>(x: T[] | undefined): T[] => (Array.isArray(x) ? x : []);
 function validGoal({ goal, scene, party, foes }: SavedFight['plan'], inside: (p: Pt) => boolean) {
   if (goal === undefined) return true;
@@ -180,7 +204,7 @@ export function parse(text: string, importing = false): Save {
   if (!raw || typeof raw !== 'object' || !('party' in raw || 'settings' in raw)) throw new Error('Not a Red Line save');
   const log = list(raw.trail?.entries), broken = log.findIndex(e => !validEntry(e));
   const entries = broken === -1 ? log : log.slice(0, broken);
-  const party = list(raw.party).filter(legal).slice(0, 4), tale = told(raw.trail?.tale) && told(raw.tale), run = recoveredRun(raw.run);
+  const party = list(raw.party).filter(legal).slice(0, 4), tale = told(raw.trail?.tale, importing) && told(raw.tale, importing), run = recoveredRun(raw.run);
   const endings = [...new Set(list(raw.endings).filter(isEnding))];
   const returns: Save['returns'] = [];
   for (const card of list(raw.returns)) {

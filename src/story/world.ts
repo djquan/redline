@@ -147,8 +147,18 @@ export class World {
   party(): Build[] { return [this.you, ...this.beside.map(buildOf)].map((b) => this.grown(b)); }
   /** Somebody as they are by now. Whoever joined late has kept pace without you. */
   grown(b: Build): Build {
-    const { level, learned } = this.tale, out: Build = { ...b, level: 1, learned: [] };
-    for (let i = 0; i + 1 < level; i++) { const id = learned[b.id]?.[i] || talentsFor(out, this.finds(b))[0]?.id; out.level = i + 2; if (id) out.learned!.push(id); }
+    const { level, learned } = this.tale, saved = learned[b.id] ?? [];
+    const chosen: string[] = [], out: Build = { ...b, level: 1, learned: chosen };
+    for (let i = 0; i + 1 < level; i++) {
+      let id = saved[i];
+      if (!id) {
+        // A rider joining late gets default choices. Reserve any later explicit picks.
+        const offers = talentsFor(out, this.finds(b));
+        id = (offers.find(t => !saved.includes(t.id)) ?? offers[0])?.id;
+      }
+      if (id) chosen.push(id);
+      out.level = i + 2;
+    }
     return out;
   }
   private finds(b: Build) { return (this.tale.finds[b.id] ?? []).flatMap((x) => BOONS[x]!.teaches ?? []); }
@@ -159,8 +169,9 @@ export class World {
     if (this.tale.level >= TOP_LEVEL) return;
     const heroes = [this.you, ...this.mates.map(buildOf)];
     for (const b of heroes) {
-      const learned = this.tale.learned[b.id] ??= Array.from({ length: this.tale.level - 1 }, (_, i) => this.grown(b).learned![i] ?? '');
-      learned.push(picks[b.id] ?? this.offers(b)[0]?.id ?? '');
+      const grown = this.grown(b);
+      const next = picks[b.id] ?? talentsFor(grown, this.finds(b))[0]?.id ?? '';
+      this.tale.learned[b.id] = [...grown.learned!, next];
     }
     this.tale.level++;
     // The journal may already contain assignments for finds earned later in the chapter.
