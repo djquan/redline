@@ -15295,6 +15295,7 @@ test('the Siding between floors remembers every errand, including friends who st
   for (const id of friends) {
     await reach(page, '.marker:has-text("' + id + '")');
     await reach(page, '[data-choice=carry-' + id + ']');
+    expect(await page.evaluate(mates => mates.filter(m => !window.redline.stage.units.get(m)?.actor.root.visible), friends)).toEqual([]);
     if (id === 'pip') {
       await expect(page.locator('.dialogue')).toContainText('locksmith');
       await page.reload();

@@ -102,7 +102,7 @@ export const LAYOVER: Chapter = {
     const talked = new Set<string>();
     for (;;) {
       const spot = await d.roam([
-        ...company.map(p => ({ id: p.id, actor: p.id, label: firstName(p.id), at: p.at, height: 3, done: talked.has(p.id) })),
+        ...company.map(p => ({ id: p.id, look: p.look, facing: p.facing, label: firstName(p.id), at: p.at, height: 3, done: talked.has(p.id) })),
         { id: 'coals', at: { x: 9, y: 7 }, label: 'Tend the fire', done: talked.has('coals') },
         { id: 'school-lift', at: { x: 20, y: 11 }, label: 'Back to the lift', purpose: 'lead' },
       ]);
