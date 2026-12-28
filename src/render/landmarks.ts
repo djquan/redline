@@ -13,7 +13,7 @@ import { letterpress, typeCase } from './composing';
 import { slide, swings } from './recess';
 import { alarmBell, classroomDoor, desk, lessonClock, timetable } from './school';
 import { checkBoard, schoolCar, tools } from './depot';
-import { ballastWagon, switchboard } from './high-road';
+import { ballastWagon, brakeStand, switchboard } from './high-road';
 import { washer, soapBox } from './laundry';
 import { produce, marketSign } from './market';
 import { breakfast } from './plover';
@@ -112,7 +112,7 @@ const BUILDERS: Record<string, (variant: number) => THREE.Group> = {
   mill, 'fell-house': fellHouse,
   'check-board': checkBoard, 'motor-car': schoolCar,
   'school-car': () => schoolCar(), 'tool-trolley': tools,
-  switchboard, 'ballast-wagon': ballastWagon,
+  switchboard, 'ballast-wagon': ballastWagon, 'brake-stand': brakeStand,
   washer: () => washer().root, 'soap-box': soapBox,
   produce, 'market-sign': marketSign,
   'bedside-phone': bedsidePhone,

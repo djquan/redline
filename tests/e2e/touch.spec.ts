@@ -15243,7 +15243,7 @@ test('find Kavi on the roof from the goal after a solo save and reload', async (
     w.flag('high-rail');
   }), 32, { reduceMotion: true, challenge: 'easy' });
   await reach(page, '[data-choice=shield]');
-  await reach(page, '.dialogue:has-text("Four turns of the crank") .next');
+  await reach(page, '.dialogue:has-text("One turn of the crank for each") .next');
   const goal = page.locator('.goal button');
   for (let i = 0; i < 2; i++) {
     if (i) {
@@ -17063,6 +17063,20 @@ test('the qualified brake crew takes the fourth handle above Plover Street', asy
   await expect(page.locator('.dialogue')).toContainText('weight through the handle');
   await page.locator('.dialogue .next').tap();
   await expect(page.locator('.dialogue')).toContainText('second green stripe');
+  await page.locator('.dialogue .next').tap();
+  await expect(page.locator('.dialogue')).toContainText('first car');
+  const passengersVisible = () => page.evaluate(() => {
+    const stage = window.redline.stage;
+    const train = stage.world.getObjectByName('roof-train');
+    if (!train || stage.world.getObjectsByProperty('name', 'brake-set').filter(o => o.visible).length !== 4) return false;
+    const { x, y } = stage.project(train.position.clone().setY(3.5).setZ(9.9));
+    return x > 0 && x < innerWidth && y > 0 && y < document.querySelector('.dialogue')!.getBoundingClientRect().top;
+  });
+  await expect.poll(passengersVisible).toBe(true);
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.dialogue')).toContainText('first car');
+  await expect.poll(passengersVisible).toBe(true);
 });
 
 test('throw a ticket on a folded phone and resume with the same lamp and the dog off duty', async ({ page }) => {

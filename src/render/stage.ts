@@ -20,7 +20,7 @@ import { longDistance } from './long-distance';
 import { lockPath, signalBox } from './signal-box';
 import { firstStation } from './first-station';
 import { viaduct } from './mile-zero';
-import { highRoad, trolleyTrack } from './high-road';
+import { highRoad, highCoach, trolleyTrack } from './high-road';
 import { clockRoom } from './clock-room';
 import { bellRooms, roadCut } from './plover';
 import { blueHouse, chalkRoad, postAtSlate, turnSlate } from './blue-house';
@@ -538,7 +538,7 @@ export class Stage {
     if (blind) blind.visible = on;
     if (this.grid) this.grid.visible = on;
     if (!on) {
-      this.outcomes.clear();
+      this.clearCombatText();
       this.track.visible = false;
       for (const unit of this.units.values()) {
         unit.actor.defend(false, false);
@@ -1004,13 +1004,17 @@ export class Stage {
   }
 
   private endBattleShot() {
+    this.clearCombatText();
+    this.cutCamera = true;
+  }
+
+  private clearCombatText() {
     // Barks and damage numbers were projected against the combat camera.
     this.outcomes.clear();
     if (this.bubble && !this.bubble.el.classList.contains('speaker-name')) {
       this.bubble.el.remove();
       this.bubble = null;
     }
-    this.cutCamera = true;
   }
 
   driverShot(shift: Shift) {
@@ -1092,6 +1096,8 @@ export class Stage {
     if (name === 'school-minute') { void this.firstMinute(visible, false); return; }
     if (name === 'zero-clear') { void this.lineClear(visible, false); return; }
     if (name === 'tram-stopped') { this.rollers?.brake(visible ? 1 : 0); return; }
+    if (name === 'roof-brakes') { void this.setBrakes(visible ? 4 : 0, false); return; }
+    if (name === 'roof-passengers') { void this.highTrain(visible, false); return; }
     if (name === 'roof-crossed') { void this.rollTrolley(visible ? RAIL_END : RAIL_START.x, false); return; }
     if (name === 'mill-open') { void this.millGate(visible, false); return; }
     if (name === 'school-run') { void this.schoolRun(visible, false); return; }
@@ -1479,6 +1485,50 @@ export class Stage {
     } finally {
       this.world.remove(paper);
       release(paper);
+    }
+  }
+
+  async setBrakes(count: number, animate: boolean) {
+    const brakes = this.set.getObjectsByProperty('name', 'brake-arm');
+    const start = brakes.map(arm => arm.rotation.z);
+    const close = brakes.filter((arm, i) => i < count && arm.rotation.z < 0);
+    if (animate && !this.reduced) {
+      for (const arm of close) this.effects.sparks(arm.getWorldPosition(new THREE.Vector3()), '#ff9832', 21, 3.7);
+    }
+    await this.transition(animate && close.length > 0, 0.46, t => {
+      for (const [i, arm] of brakes.entries()) {
+        arm.rotation.z = start[i]! + ((i < count ? 0.61 : -0.61) - start[i]!) * t;
+        arm.parent!.getObjectByName('brake-open')!.visible = arm.rotation.z < 0;
+        arm.parent!.getObjectByName('brake-set')!.visible = arm.rotation.z >= 0;
+      }
+    });
+  }
+
+  /** Hold the nearest windows over the gap while the narrator speaks. */
+  async highTrain(visible: boolean, animate: boolean) {
+    let train = this.set.getObjectByName('roof-train');
+    if (!train) {
+      if (!visible) return;
+      train = new THREE.Group();
+      train.name = 'roof-train';
+      const coach = highCoach();
+      for (let i = -1; i <= 1; i++) {
+        const car = i ? coach.clone() : coach;
+        car.position.x = i * 17.56;
+        train.add(car);
+      }
+      this.set.add(train);
+    }
+    const consist = train;
+    const wheels = consist.getObjectsByProperty('name', 'roof-wheel');
+    await this.transition(animate, visible ? 2.25 : 1.95, t => {
+      const distance = 58 * (visible ? t - 1 : t);
+      consist.position.set(22 - distance, 0.03, 8);
+      for (const wheel of wheels) wheel.rotation.z = distance / 0.59;
+    });
+    if (!visible) {
+      consist.removeFromParent();
+      release(consist);
     }
   }
 

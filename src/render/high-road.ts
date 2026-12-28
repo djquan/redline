@@ -21,6 +21,10 @@ export function highRoad() {
       for (let i = 0; i < 7; i++) box(g, 1, 0.07, 0.27, x - 6 + i * 2, 0.21, z, white);
     }
   }
+  for (const z of [6.79, 9.21]) {
+    box(g, 40, 0.07, 0.16, 22, 0.02, z, iron);
+    box(g, 40, 0.04, 0.12, 22, 0.09, z, rim);
+  }
   for (const z of [12, 19.91, 6.1, 9.89]) box(g, 12, 0.54, 0.2, 22, -0.57, z, iron);
   for (const z of [12.18, 19.82]) {
     for (const x of [16, 19, 22, 25, 28]) box(g, 0.1, 0.97, 0.1, x, 0, z, red);
@@ -129,4 +133,89 @@ export function trolleyTrack(pushes: number, ready: boolean) {
     }
   }
   return batchSolids(group, [rail, stop]);
+}
+
+/** Four lever frames flank the test track. The counterweight and painted
+ * grip turn on the same pivot, below the archers' line of sight. */
+export function brakeStand() {
+  const g = new THREE.Group(), arm = new THREE.Group();
+  const iron = mat('#303a49'), red = mat('#a23921'), rim = mat('#c8954b'), green = mat('#3bc489');
+  const ivory = mat('#f5db9e'), amber = glow('#ff9037', 1.12), safe = glow('#54efb3', 1.31);
+  g.name = 'brake-stand';
+  box(g, 1.52, 0.16, 1.31, 0, 0.02, 0, iron);
+  box(g, 1.24, 0.68, 1.08, 0, 0.15, 0, red);
+  for (const z of [-0.53, 0.53]) {
+    box(g, 1.34, 0.14, 0.08, 0, 0.55, z, rim);
+    box(g, 1.33, 0.21, 0.13, 0, 0.81, z, iron);
+    for (const x of [-0.48, 0, 0.48]) {
+      cyl(g, 0.067, 0.067, 0.18, x, 0.81, z, ivory, 7).rotation.x = Math.PI / 2;
+    }
+  }
+  arm.name = 'brake-arm';
+  arm.position.set(0, 0.79, 0);
+  arm.rotation.z = -0.61;
+  g.add(arm);
+  box(arm, 0.18, 1.52, 0.18, 0, -0.31, 0, rim);
+  box(arm, 0.29, 0.27, 0.86, 0, -0.45, 0, iron);
+  cyl(arm, 0.152, 0.152, 1.07, 0, 0.65, 0, green, 10).rotation.x = Math.PI / 2;
+  for (const z of [-0.53, 0.53]) cyl(arm, 0.16, 0.16, 0.09, 0, 1.14, z, iron, 9).rotation.x = Math.PI / 2;
+  batchSolids(arm, [iron, rim, green]);
+  for (const [i, lens] of [amber, safe].entries()) {
+    const lamp = box(g, 0.66, 0.23, 0.1, 0, 0.25, 0.56, lens);
+    lamp.name = i ? 'brake-set' : 'brake-open';
+    lamp.visible = !i;
+  }
+  return batchSolids(g, [iron, red, rim, ivory]);
+}
+
+/** A passing coach, seen through the front windows from the brake crew's roof. */
+export function highCoach() {
+  const car = new THREE.Group(), hands = new THREE.Group();
+  const burgundy = mat('#9c3035'), iron = mat('#2f303c'), roof = mat('#4c5362'), cream = mat('#f0ce8c');
+  const aureole = glow('#ffbd60', 1.12), shadow = mat('#53323a'), palm = mat('#804438'), cuff = mat('#33646a');
+  const wheels = new THREE.Group();
+  wheels.name = 'roof-bogies';
+  hands.name = 'hands-at-glass';
+  car.add(hands, wheels);
+  box(car, 16.96, 0.42, 3.48, 0, 0.87, 0, iron);
+  box(car, 16.64, 3.47, 3.24, 0, 1.26, 0, burgundy);
+  box(car, 16.74, 0.15, 3.35, 0, 1.84, 0, cream);
+  box(car, 16.66, 2.14, 3.31, 0, 2.35, 0, cream);
+  box(car, 16.98, 0.22, 3.63, 0, 4.66, 0, iron);
+  box(car, 16.81, 0.29, 3.43, 0, 4.87, 0, roof);
+  box(car, 17.52, 2.69, 2.36, 0, 1.41, 0, iron);
+  for (const x of [-6, 6]) {
+    box(car, 3.3, 0.45, 2.94, x, 0.58, 0, iron);
+    box(car, 2.61, 0.35, 1.73, x, 5.1, 0, iron);
+    for (let vent = -2; vent <= 2; vent++) box(car, 0.12, 0.11, 1.46, x + vent * 0.44, 5.44, 0, roof);
+    for (const dx of [-0.92, 0.92]) {
+      const hub = new THREE.Group();
+      hub.position.set(x + dx, 0.68, 1.5);
+      hub.name = 'roof-wheel';
+      wheels.add(hub);
+      cyl(hub, 0.59, 0.59, 0.35, 0, -0.175, 0, iron, 12).rotation.x = Math.PI / 2;
+      cyl(hub, 0.22, 0.22, 0.39, 0, -0.195, 0, cream, 10).rotation.x = Math.PI / 2;
+      box(hub, 0.88, 0.08, 0.08, 0, -0.04, 0.2, roof);
+      batchSolids(hub, [cream, iron, roof]);
+    }
+  }
+  for (let i = 0; i < 7; i++) {
+    const x = 2.31 * (i - 3), h = 3.14 + (i * 4 % 5) * 0.12;
+    box(car, 2.19, 1.86, 0.09, x, 2.5, 1.68, iron);
+    box(car, 2.03, 1.65, 0.06, x, 2.6, 1.74, aureole);
+    cyl(car, 0.39, 0.38, 0.12, x, h - 0.06, 1.78, shadow, 10).rotation.x = Math.PI / 2;
+    box(car, 0.63, h - 2.68, 0.09, x, 2.59, 1.79, shadow);
+    for (const side of [-1, 1]) {
+      const cx = x + side * 0.65, y = h - 0.02 + 0.1 * side * (i % 2 ? 1 : -1);
+      box(hands, 0.23, y - 2.67, 0.09, cx, 2.59, 1.85, cuff);
+      box(hands, 0.33, 0.34, 0.09, cx, y - 0.19, 1.88, palm);
+      for (let j = 0; j < 4; j++) {
+        const t = 0.09 * (j - 1.5);
+        box(hands, 0.068, 0.28 - Math.abs(t) * 0.69, 0.07, cx + t, y + 0.1, 1.89, palm).rotation.z = -t * 1.9;
+      }
+      box(hands, 0.1, 0.23, 0.07, cx - 0.2 * side, y - 0.08, 1.89, palm).rotation.z = side * 0.79;
+    }
+  }
+  batchSolids(hands, [palm, cuff]);
+  return batchSolids(car, [burgundy, iron, roof, cream, shadow]);
 }

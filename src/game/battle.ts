@@ -171,6 +171,7 @@ export class Battle {
     const { goal } = this.e;
     const marked = goal.kind === 'leader' ? goal.id : goal.kind === 'hold' && goal.guard;
     if (marked) stage.crown(marked, this.e.get(marked).name);
+    if (line.plan.scene === 'roofs' && goal.kind === 'hold' && goal.guard) await stage.setBrakes(Math.max(0, this.e.round - 1), false);
     stage.showSignals(this.e.signals, this.e);
     const { seats } = this;
     hud.begin(this.e, seats ? id => {
@@ -266,6 +267,11 @@ export class Battle {
       case 'round': {
         hud.round(ev.round);
         if (e.trolley) stage.showSignals([], e);
+        if (this.line.plan.scene === 'roofs' && e.goal.kind === 'hold' && e.goal.guard && ev.round > 1) {
+          sound.play('block');
+          await stage.setBrakes(ev.round - 1, true);
+          stage.float(e.goal.guard, 'Brake ' + (ev.round - 1) + '/4', 'good');
+        }
         this.shift();
         if (e.goal.kind === 'hold' && ev.round === e.goal.rounds) { hud.log('Last round. Stay up and it’s over', 'good'); sound.play('arrive'); return stage.wait(0.9); }
         if (e.pitch) stage.say(BUSKER.id, BUSKER.patter[(ev.round - 1) % BUSKER.patter.length]!);

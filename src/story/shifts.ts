@@ -91,7 +91,7 @@ async function roofs(d: Director, w: World) {
   await d.say(KAVI, 'That trolley’s loaded with iron. Weighs as much as a full car. If we can send it to the other side, we can bring the train this way.');
   const study = await d.roam([
     { id: 'flower', label: 'Inspect the rooftop garden', at: { x: 3, y: 11 } },
-    { id: 'wire', label: 'Try the far phone', at: { x: 19, y: 3 }, height: 2.8 },
+    { id: 'wire', label: 'Try the far phone', at: { x: 19, y: 2 }, height: 2.8 },
     { id: 'weight', label: 'Test the trolley', at: RAIL_START, footprint: [RAIL_START, { ...RAIL_START, x: RAIL_START.x + 1 }], purpose: 'lead' },
   ]);
   if (study === 'flower') {

@@ -295,7 +295,7 @@ for (const [job, plan, result] of [
   });
 }
 
-test('Kavi survives the crossing and can speak once both brakes are released', async ({ page }) => {
+test('Kavi survives the crossing and can speak once the passenger train has gone by', async ({ page }) => {
   test.setTimeout(270_000);
   await openStory(page, 'rescue', tale(['pip', 'maren', 'grukka'], w => {
     w.end('open');
@@ -304,10 +304,23 @@ test('Kavi survives the crossing and can speak once both brakes are released', a
     w.tale.level = 7;
   }), 33, { reduceMotion: true, challenge: 'easy' });
   await tell(page, [/keep them off you/], async () => !!(await page.locator('.end:visible').count()));
+  const crossing = () => page.evaluate(() => {
+    const { world } = window.redline.stage;
+    const levers = world.getObjectsByProperty('name', 'brake-arm');
+    return [levers.length, levers.filter(arm => arm.rotation.z > 0).length, !!world.getObjectByName('hands-at-glass')];
+  });
+  expect(await crossing()).toEqual([4, 0, false]);
   await playFight(page);
   await expect(page.locator('.dialogue')).toContainText('first car');
+  expect(await crossing()).toEqual([4, 4, true]);
+  expect(await page.locator('.bubble:not(.speaker-name)').count()).toBe(0);
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).click();
+  await expect(page.locator('.dialogue')).toContainText('first car');
+  expect(await crossing()).toEqual([4, 4, true]);
   await tell(page, [], async () => !!(await page.locator('.dialogue:has-text("going to look down")').count()));
   await expect(page.locator('.dialogue h2')).toHaveText('Kavi Dayal');
+  expect(await crossing()).toEqual([4, 4, false]);
   expect(await page.evaluate(() => window.redline.stage.units.get('extra-kavi')?.actor.root.visible)).toBe(true);
 });
 

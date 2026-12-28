@@ -54,3 +54,16 @@ test('the Works lamps are on open ground and the rooftop trolley starts on its o
     for (const site of goal.sites) expect(grid.open(site)).toBe(true);
   }
 });
+
+test('both pairs of brake stands leave the trolley rail free and the west crank shelters Kavi', () => {
+  const grid = buildGrid(SCENES.roofs!);
+  for (const x of [8, 13]) for (const y of [7, 9]) {
+    expect(grid.at({ x, y })).toMatchObject({ blocked: true, cover: true, sight: false });
+  }
+  for (let x = 1; x < 21; x++) for (const y of [3, 4]) expect(grid.open({ x, y })).toBe(true);
+  const east = { x: 16, y: 6 }, west = { x: 7, y: 7 };
+  expect(grid.open(west)).toBe(true);
+  expect(grid.coverBetween(east, west)).toBe(true);
+  expect(grid.sees(east, west)).toBe(true);
+  for (let x = 7; x <= 14; x++) expect(grid.open({ x, y: 6 })).toBe(true);
+});

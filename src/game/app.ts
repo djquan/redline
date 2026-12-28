@@ -1172,6 +1172,12 @@ export class App {
         } else if (animate && item === 'tram-stopped') {
           this.sound.play('doors');
           await orLeave(this.stage.stopTram(visible));
+        } else if (animate && item === 'roof-brakes') {
+          this.sound.play('block');
+          await orLeave(this.stage.setBrakes(visible ? 4 : 0, true));
+        } else if (animate && item === 'roof-passengers') {
+          this.sound.play(visible ? 'arrive' : 'doors');
+          await orLeave(this.stage.highTrain(visible, true));
         } else if (animate && item === 'roof-crossed') {
           this.sound.play('doors');
           await orLeave(this.stage.rollTrolley(visible ? RAIL_END : RAIL_START.x, true));
