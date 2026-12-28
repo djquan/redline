@@ -195,3 +195,42 @@ test('a long pull stops at the right edge and pitches the victim straight into t
   expect(prey.pos).toEqual({ x: 8, y: 5 });
   expect(condition(prey, 'prone')).toBe(1);
 });
+
+test('Pile Driver previews and deals a separate impact only when the target collides', () => {
+  const build = { level: 7, learned: ['pile-driver'] };
+  const wall = duel(build, 7), open = duel(build, 7), missed = duel(build, 1);
+  for (const d of [wall, missed]) d.e.grid.at({ x: 8, y: 5 })!.blocked = true;
+  expect(wall.drive()?.preview?.(wall.guard).also).toContain('12 bludgeoning');
+  expect(open.drive()?.preview?.(open.guard).also).not.toContain('12 bludgeoning');
+  wall.use(); open.use(); missed.use();
+  expect(wall.guard.hp).toBe(open.guard.hp - 12);
+  expect(condition(wall.guard, 'prone')).toBe(1);
+  expect(missed.guard.hp).toBe(120);
+});
+
+test('Stolen Second makes Light Fingers free and slows just the next enemy turn', () => {
+  const p = trained('pip', { level: 7, learned: ['stolen-second'] }), guard = foe('orc-veteran');
+  const e = arena([[p, 5, 5], [guard, 6, 5]]);
+  p.turn.actions = 1;
+  const pick = actionsFor(e, p).find(a => a.id === 'light-fingers')!;
+  expect(pick.cost).toBe(0);
+  expect(pick.effect?.(guard)).toContain('Slowed 1');
+  expect(decide(e, p).action).toBe(pick.id);
+  act(e, p, pick.id, { creatures: [guard.id] });
+  expect(p.turn.actions).toBe(1);
+  expect(guard.effects).toContainEqual(expect.objectContaining({ id: 'slowed', expires: { who: guard.id, when: 'end', turns: 1 } }));
+  expect(actionsFor(e, p).find(a => a.id === pick.id)?.blocked).toMatch(/Used/);
+});
+
+test('Trip Line leaves the quarry prone even when the ranger releases the rope', () => {
+  const { e, g, mark, rope, pull, prey } = hunter();
+  g.feats.add('trip-line');
+  mark();
+  expect(rope()?.effect?.(prey)).toContain('prone');
+  pull();
+  expect(condition(prey, 'grabbed')).toBe(1);
+  expect(condition(prey, 'prone')).toBe(1);
+  act(e, g, 'step', { point: { x: 4, y: 5 } });
+  expect(condition(prey, 'grabbed')).toBe(0);
+  expect(condition(prey, 'prone')).toBe(1);
+});

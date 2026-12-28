@@ -192,9 +192,9 @@ function maneuver(e: Encounter, c: Creature, foes: Creature[], find: (id: string
       return { action: 'reel-in', target: { creatures: [hunted.id] } };
     }
   }
-  const trick = find('light-fingers')?.aim;
-  if (trick?.kind === 'creature' && actions >= 2 && attacks === 0) {
-    const mark = foes.find(f => !trick.why(f) && (!e.offGuardReason(f, c, c.attacks[0]) || e.canReact(f)));
+  const lift = find('light-fingers'), trick = lift?.aim;
+  if (lift && trick?.kind === 'creature' && (!lift.cost || (actions >= 2 && attacks === 0))) {
+    const mark = foes.find(f => !trick.why(f) && (!lift.cost || !e.offGuardReason(f, c, c.attacks[0]) || e.canReact(f)));
     if (mark) return { action: 'light-fingers', target: { creatures: [mark.id] } };
   }
   const drive = likely(find('drive-back'), 0.5, f => {

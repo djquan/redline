@@ -162,3 +162,17 @@ test('a letter copies the original die to visible friends only, including after 
   expect(momentum(busy)).toEqual(parcel(other, busy, '1d6'));
   expect([w, far, hidden].some(charged)).toBe(false);
 });
+
+test('Priority Mail improves the aim of just the people carrying a Chain Letter', () => {
+  const c = toCreature({ ...courier(), level: 7, learned: ['priority-mail'] }), m = hero('maren'), p = hero('pip'), x = foe('orc-veteran');
+  const e = arena([[c, 2, 5], [m, 6, 6], [p, 10, 5], [x, 6, 5]]);
+  const bonuses = () => [c, m, p].map(who => e.mods(who, 'attack').total);
+  act(e, c, 'stride', { point: { x: 5, y: 5 } });
+  expect(bonuses()).toEqual([0, 0, 0]);
+  expect(actionsFor(e, c).find(a => a.id === 'chain-letter')?.effect?.(m)).toContain('+2 to hit');
+  act(e, c, 'chain-letter');
+  expect(bonuses()).toEqual([2, 2, 0]);
+  x.ac = 0;
+  drive(e.strike(c, c.attacks[0]!, x));
+  expect(bonuses()).toEqual([0, 2, 0]);
+});

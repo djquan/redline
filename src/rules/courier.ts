@@ -1,5 +1,5 @@
 import type { Action } from './actions';
-import { TRAINING } from './data/training';
+import { technique } from './data/training';
 import { rollDice } from './core';
 import { type Creature, type Effect, alive, has } from './creature';
 import type { Encounter } from './encounter';
@@ -15,9 +15,10 @@ export function delivery(c: Creature, squares = 0) {
   return has(c, 'post-road') ? '1d8' : '1d6';
 }
 
-export function parcel(from: Creature, to: Creature, dice: string): Effect {
+export function parcel(from: Creature, to: Creature, dice: string, priority = false): Effect {
   return { id: 'momentum', name: 'Momentum', source: from.id, momentum: dice, good: true,
-    about: `+${dice} damage on the next Strike that hits. Lasts to the end of ${to.name}’s turn.`,
+    about: (priority ? '+2 status to hit. ' : '') + `+${dice} damage on the next Strike that hits. Lasts to the end of ${to.name}’s turn.`,
+    ...(priority && { mods: [{ stat: 'attack', type: 'status', value: 2, label: 'Priority Mail' }] }),
     expires: { when: 'end', who: to.id, turns: 1 } };
 }
 
@@ -31,18 +32,19 @@ export function courierActions(e: Encounter, c: Creature): Action[] {
     ? 'Already spent this turn' : `Run ${runUp(c)} squares in one move first`;
   const out: Action[] = [];
   if (has(c, 'chain-letter')) {
-    const { id, name, text, cost } = TRAINING.courier!;
+    const { id, name, text, cost } = technique('courier', c.feats);
+    const priority = has(c, 'priority-mail');
     const double = bonus === '1d8' ? '2d8' : '2d6';
     out.push({
       id, name, cost, group: 'class', blocked: c.used.has(id) ? 'Used this fight' : blocked,
       desc: text + ' Once a fight.', aim: { kind: 'emanation', radius: ROUTE },
-      effect: x => '+' + (x === c ? double : bonus) + ' on hit',
+      effect: x => (priority ? '+2 to hit · ' : '') + '+' + (x === c ? double : bonus) + ' on hit',
       run: function* () {
         if (!bonus) return;
         const friends = recipients(e, c);
         c.used.add(id);
-        e.apply(c, parcel(c, c, double));
-        for (const x of friends) e.apply(x, parcel(c, x, bonus));
+        e.apply(c, parcel(c, c, double, priority));
+        for (const x of friends) e.apply(x, parcel(c, x, bonus, priority));
         yield { event: { t: 'letters', id: c.id, targets: friends.map(x => x.id) } };
         const sent = friends.length ? ' Sends +' + bonus + ' to ' + friends.map(x => x.name).join(', ') + '.' : '';
         yield e.log(c.name + ' doubles Momentum to +' + double + '.' + sent, 'good');

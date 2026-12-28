@@ -30,6 +30,21 @@ export const TRAINING: Record<string, Training> = {
     text: 'Strike and push your target 10 feet on a hit. If the way is blocked, they fall prone.' },
 };
 
-export function trainingFor(b: { cls: string; level?: number }) {
-  return (b.level ?? 1) >= TRAINING_LEVEL ? TRAINING[b.cls] : undefined;
+/** Optional seventh-level refinements of a move the player already knows. */
+export const SPECIALTIES: Record<string, { id: string; name: string; text: string }> = {
+  fighter: { id: 'pile-driver', name: 'Pile Driver', text: 'When a wall or another creature stops Drive Back short, the target takes 12 bludgeoning damage.' },
+  rogue: { id: 'stolen-second', name: 'Stolen Second', text: 'Light Fingers costs no actions. Your victim also loses one action next turn.' },
+  ranger: { id: 'trip-line', name: 'Trip Line', text: 'Reel In knocks your prey prone. They stay down even if you let go.' },
+  courier: { id: 'priority-mail', name: 'Priority Mail', text: 'Chain Letter gives you and each recipient +2 status to hit while holding that Momentum.' },
+};
+
+export function technique(cls: string, feats: ReadonlySet<string>): Training {
+  const base = TRAINING[cls]!, extra = SPECIALTIES[cls];
+  if (!extra || !feats.has(extra.id)) return base;
+  return { ...base, cost: extra.id === 'stolen-second' ? 0 : base.cost, text: base.text + ' ' + extra.text };
+}
+
+export function trainingFor(b: { cls: string; level?: number; learned?: string[] }) {
+  if ((b.level ?? 1) < TRAINING_LEVEL) return;
+  return b.learned?.length ? technique(b.cls, new Set(b.learned)) : TRAINING[b.cls];
 }

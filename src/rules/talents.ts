@@ -1,6 +1,7 @@
 import { type Build, featSet, toCreature, trainedSkills } from './character';
 import type { Creature } from './creature';
 import { CLASSES, GENERAL_FEATS } from './data/options';
+import { SPECIALTIES } from './data/training';
 import { idleFeats } from './premades';
 import { TOP_LEVEL } from './progression';
 
@@ -27,6 +28,7 @@ const LEARNABLE: Learnable[] = [
   { id: 'night-porter', name: 'Night Porter', text: 'Gain 2 HP per level, including levels you already earned.', level: 5, classes: EVERYONE },
   { id: 'side-by-side', name: 'Side by Side', text: 'Gain +1 status to AC next to a friend who can act.', level: 6, classes: EVERYONE },
   { id: 'cut-the-line', name: 'Cut the Line', text: 'Your Strikes deal 1d6 extra damage against foes at half HP or less.', level: 6, classes: EVERYONE },
+  ...Object.entries(SPECIALTIES).map(([cls, t]) => ({ ...t, level: 7, classes: [cls] })),
   { id: 'opening-gambit', name: 'Opening Gambit', text: 'Your Strikes deal 1d6 extra damage to foes at full HP.', level: 7, classes: EVERYONE },
   { id: 'rain-or-shine', name: 'Rain or Shine', text: 'Gain +2 to Fortitude and Reflex saves.', level: 7, classes: EVERYONE },
   { id: 'second-bell', name: 'Second Bell', text: 'The first time you start a turn at half HP or less and can act, recover 20 HP.', level: 8, classes: EVERYONE },
@@ -48,7 +50,7 @@ const LEARNABLE: Learnable[] = [
   { id: 'disrupt-prey', name: 'Disrupt Prey', text: 'Reactive Strike, but only against your prey.', level: 4, classes: ['ranger'], fits: melee },
   { id: 'shared-light', name: 'Shared Light', text: 'When you Heal one friend, you get half of it back yourself.', level: 2, classes: ['cleric'], fits: (c) => [c.caster?.font?.spell, ...c.caster!.spells].includes('heal') },
   { id: 'rallying-anthem', name: 'Rallying Anthem', text: 'Your Courageous Anthem also gives +1 AC.', level: 2, classes: ['bard'] },
-  { id: 'overflow', name: 'Overflow', text: 'The first spell you cast in each fight doesn’t use anything up.', level: 2, classes: CASTERS },
+  { id: 'overflow', name: 'Overflow', text: 'Your first spell each fight from a prepared copy, shared slot or divine font leaves that use available.', level: 2, classes: CASTERS },
   { id: 'showstopper', name: 'Showstopper', text: 'A foe your spell hits hardest frightens every foe within 10 feet of it.', level: 4, classes: CASTERS },
 ];
 

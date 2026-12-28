@@ -15212,11 +15212,21 @@ test('take two city shifts, trace a phone number and settle a washer without com
   await reach(page, '[data-choice=laundry]');
   await reach(page, '.marker:has-text("Check the coin return")');
   await reach(page, '[data-choice=refund]');
-  await reach(page, '[data-grow=you] [data-talent=opening-gambit]');
+  await reach(page, '[data-grow=you] [data-talent=pile-driver]');
+  for (const [hero, skill] of [['grukka', 'trip-line'], ['maren', 'pile-driver'], ['pip', 'stolen-second']]) {
+    await page.locator(`[data-grow=${hero}] [data-talent=${skill}]`).tap();
+  }
+  await page.getByRole('button', { name: 'Review all 4' }).tap();
+  await expect(page.locator('[data-review=pip]')).toContainText('Stolen Second');
+  await page.locator('[data-review=you]').tap();
+  await page.locator('[data-grow=you] [data-talent=opening-gambit]').tap();
   await page.locator('.growth .primary').tap();
   await expect.poll(async () => (await saved(page)).tale.level).toBe(7);
   const t = (await saved(page)).tale;
   expect(t.learned.you?.at(-1)).toBe('opening-gambit');
+  expect(t.learned.grukka?.at(-1)).toBe('trip-line');
+  expect(t.learned.pip?.at(-1)).toBe('stolen-second');
+  expect(t.learned.maren?.at(-1)).toBe('pile-driver');
   expect(t.flags).toEqual(expect.arrayContaining(['shift-laundry', 'shift-exchange', 'suds-open', 'live-witness']));
   expect(t.flags).not.toContain('shift-roofs');
   expect(t.silver).toBe(20);
@@ -17451,3 +17461,61 @@ for (const [id, spell, dice] of [
     expect(await training.evaluate(t => t.scrollWidth <= t.clientWidth)).toBe(true);
   });
 }
+
+for (const [who, skill, move, result, condition] of [
+  ['maren', 'pile-driver', 'drive-back', '12 bludgeoning', 'prone'],
+  ['pip', 'stolen-second', 'light-fingers', 'Slowed 1', 'slowed'],
+  ['grukka', 'trip-line', 'reel-in', 'prone', 'prone'],
+] as const) test('a seventh-level rider previews and keeps ' + skill, async ({ page }) => {
+  const resume = await trainingFight(page, {
+    scene: 'metro', time: 'night', seed: 1, challenge: 'easy',
+    party: [{ build: { ...PREMADES.find(b => b.id === who)!, level: 7, learned: [skill] }, at: { x: 9, y: 6 } }],
+    foes: [{ id: 'orc-veteran', name: 'Gus', hp: 120, at: { x: 10, y: 6 } }],
+  });
+  const mark = page.locator('.line button', { hasText: 'Gus' });
+  if (who === 'grukka') {
+    await page.locator('[data-action=hunt-prey]').tap();
+    await mark.tap();
+    await page.locator('.tip .go').tap();
+  }
+  const action = page.locator('[data-action=' + move + ']');
+  await expect(action).not.toHaveAttribute('aria-disabled', 'true');
+  await action.tap();
+  await mark.tap();
+  await expect(page.locator('.tip')).toContainText(result);
+  expect(await lost(page, '.tip')).toEqual([]);
+  await page.locator('.tip .go').tap();
+  const applied = () => page.evaluate(id => window.redline.battle!.e.get('foe-0').effects.some(x => x.id === id), condition);
+  await expect.poll(applied).toBe(true);
+  await resume();
+  expect(await applied()).toBe(true);
+  await expect(action).toHaveAttribute('aria-disabled', 'true');
+  if (who === 'pip') expect(await page.evaluate(() => window.redline.battle!.e.get('pip').turn.actions)).toBe(3);
+});
+
+test('the courier can read the Priority Mail bonus before sending it', async ({ page }) => {
+  const resume = await trainingFight(page, {
+    scene: 'metro', time: 'night', seed: 3,
+    party: [
+      { build: { ...deliveryHero(), level: 7, learned: ['priority-mail'] }, at: { x: 2, y: 8 } },
+      { build: PREMADES[0]!, at: { x: 6, y: 8 } },
+    ],
+    foes: [{ id: 'wolf', at: { x: 14, y: 8 } }],
+  });
+  await settled(page, { x: 5, y: 8 });
+  const to = await page.evaluate(() => window.redline.stage.screenOf({ x: 5, y: 8 }));
+  await page.touchscreen.tap(to.x, to.y);
+  await page.locator('.tip .go').tap();
+  await expect(page.locator('.whose .running')).toHaveText('+1d8');
+  await page.getByRole('tab', { name: 'Attack' }).tap();
+  await page.locator('[data-action=chain-letter]').tap();
+  await expect(page.locator('.tip')).toContainText('Maren Holt · +2 to hit · +1d8');
+  expect(await lost(page, '.tip, .bar .confirm')).toEqual([]);
+  await page.getByRole('button', { name: 'Use Chain Letter' }).tap();
+  await expect(page.locator('.whose .running')).toHaveText('+2d8');
+  await resume();
+  expect(await page.evaluate(() => {
+    const { e } = window.redline.battle!;
+    return e.mods(e.get('maren'), 'attack').total;
+  })).toBe(2);
+});

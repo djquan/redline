@@ -44,7 +44,7 @@ function spellList(c: CasterState, level: number) {
 
 interface Profile { picture: HTMLElement; status?: HTMLElement; move: HTMLElement | null }
 
-export function trainingCard(b: Pick<Build, 'level' | 'cls'>, learned = false) {
+export function trainingCard(b: Pick<Build, 'level' | 'cls' | 'learned'>, learned = false) {
   const move = trainingFor(b);
   if (!move) return null;
   const cost = move.cost === 0 ? 'Free' : move.cost === 1 ? '1 action' : move.cost + ' actions';
