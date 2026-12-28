@@ -34,7 +34,12 @@ You can bring three of six companions into the field. Talk to someone at camp, t
 | --- | --- |
 | [![At Thornwood, choose whether to attack, negotiate or scare off the goblins](docs/images/thornwood.jpg)](docs/images/thornwood.jpg) | [![Denise asks about a sword at Farragut North, with Diplomacy and Medicine checks available](docs/images/farragut.jpg)](docs/images/farragut.jpg) |
 
-Open **The story so far** to check your next lead, find something a companion said or review your choices in the current chapter. The story spans 13 chapters and nine endings. Each ending leaves a letter addressed to the first hero who reached it. Bring that letter into another story to hear from someone waiting on the radio at Studio B.
+Open **The story so far** to check your next lead, find something a companion said or review your choices in the current chapter. The story spans 13 chapters and nine endings. Each ending leaves a letter addressed to the first hero who reached it. Bring a letter into a new story and listen for a caller on the taxi radio. A piece of mail can get you past a fight, send you looking for a missing glove or put you in charge of a night class. [How to follow a letter](docs/playing.md#a-letter-for-your-next-hero).
+
+| The friends who stayed behind | The friends you took with you |
+| --- | --- |
+| [![Pip and Ilyrene show each other where to meet if they get separated](docs/images/blue-house.jpg)](docs/images/blue-house.jpg) | [![June’s photograph of the field party by the Reflecting Pool at sunset](docs/images/photograph.jpg)](docs/images/photograph.jpg) |
+| On the second night, look for a blue house drawn in chalk. The initials depend on who stayed at camp. | Ask June for a photograph before you pay the toll. She keeps the second print. |
 
 ## Three actions, one reaction
 

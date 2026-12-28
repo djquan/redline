@@ -1,6 +1,6 @@
 # Playing Red Line
 
-[Run the game](../README.md#play-locally) · [Controls](#controls) · [Last Train](#last-train) · [Playing together](#playing-together) · [Saves and notes](#saves-and-notes)
+[Run the game](../README.md#play-locally) · [Camp](#friends-at-the-siding) · [Dead Letters](#a-letter-for-your-next-hero) · [Controls](#controls) · [Last Train](#last-train) · [Playing together](#playing-together) · [Saves and notes](#saves-and-notes)
 
 ## Your first trip
 
@@ -10,9 +10,9 @@ Choose **Begin the story**. Pick one of the three strangers, choose **Other stra
 
 1. **Ask around the Copper Kettle.** Choose a label to walk over and talk. Green marks a lead and gold marks the way out. Warden Vane explains the job. Follow the tapping spoon to hear Warden Tern’s side of the story. Ask the other patrons to come along before taking the north road. If you change your mind, look for **Ask … again**. A full field party is you and three friends. If you send everyone ahead to camp, you can call them back at the road.
 2. **Decide how to approach the goblins at Thornwood.** You can fight them or win them over. If you learned Tern’s signal, try it here. You might get everyone through the night without a fight. Choose **Open chest** before **Go down**. Your hero puts on the Express Boots for ten extra feet of Speed. Check **Pack** to equip the second find.
-3. **In the crypt, decide what to do about the Conductor.** You can ask why he’s reading names. Study his sheet before you try talking him down. If you decipher the route, keep the sketch in mind at the toll. If you fight him, select the objective to find the man in the red hood. Dropping him ends the fight. If you spare him, the Conductor joins your side against the fare collector. Before you go through the doors, **Open fare chest** for a find and a torn claim slip. Look for **Drawer W** at Lost Property later on.
+3. **In the crypt, decide what to do about the Conductor.** You can ask why he’s reading names. Study his sheet before you try talking him down. If you decipher the route, keep the sketch in mind at the toll. If you fight him, select the objective to find the man in the red hood. Dropping him ends the fight. Talk him down and he’ll join your side against the fare collector. On a later trip, a letter in his own handwriting can get everyone through peacefully. Before you go through the doors, **Open fare chest** for a find and a torn claim slip. Look for **Drawer W** at Lost Property later on.
 4. **At the Siding, talk before you sleep.** Once you’ve spoken to a companion, check the fire for **Cook together**. If Vell made it through, ask him about the people on his list. Tap **Your trunk** or its lid. If you write back, check the trunk again when you return. You can browse the taxi’s keepsakes before spending 25 silver, or play Last Fare for free. A trusted friend who stays at camp can lend you a move.
-5. **At Farragut North, protect Denise at the gate.** Before you approach her, look for a red collar and a paper boat on separate benches. Read the rhyme again in **Pack** when you reach the reflecting pool. Light the three lamps for a single crossing. You can use it at the toll or save the pass for a larger crowd on M Street. You can walk straight to Denise at either place. Select **Protect Denise** to center the camera on her. Keep her alive through round six or clear all the waves sooner. Once the gate opens, you can cover the driver while he rescues the last passengers. If Denise trusts you, ask her to make an announcement to draw the dead away instead. Showing her the black glass or succeeding at the Medicine or Diplomacy check earns that trust. If a passenger leaves something behind, check Lost Property at the Night Window.
+5. **At Farragut North, protect Denise at the gate.** Before you approach her, look for a red collar and a paper boat on separate benches. Read the rhyme again in **Pack** when you reach the reflecting pool. Light the three lamps for a single crossing. You can use it at the toll or save the pass for a larger crowd on M Street. You can walk straight to Denise at either place. If you fight at the gate, select **Protect Denise** to center the camera on her. Keep her alive through round six or clear all the waves sooner. Once the gate opens, you can cover the driver while he rescues the last passengers. If Denise trusts you, ask her to make an announcement to draw the dead away instead. Showing her the black glass or succeeding at the Medicine or Diplomacy check earns that trust. If a passenger leaves something behind, check Lost Property at the Night Window.
 6. **At the Night Window, take a look before you ring the bell.** The slip from the crypt fits a claim in **Drawer W**. Follow the instructions across the tear. If you find a ticket for two, keep the peace on M Street and let Carol show you the first step. If you have an Emergency Exit Map or its taxi receipt, look for a red seam in the cabinets. You can also uncover it by inspecting the lunch tin, telephone and file. Keep an eye on the return address.
 7. **On Local Service, choose your stops carefully.** If Grukka is with you, take her to Two Rivers. Look at the marks in the snow before you cross. At Eckington Yard, check the dents in Nell’s chessboard before you write back.
 
@@ -39,6 +39,12 @@ After an ending, find the transcript below the envelopes in **Dead Letters**. Ch
 - **Personal keepsakes** stay with their owner and use no slots. If a new keepsake or talent gives you a benefit you already get from shared gear, the gear returns to the pack and frees up its slot.
 - **Story items** update as you discover what they mean. You can show them to people in conversation without equipping them.
 
+### Friends at the Siding
+
+**Two Knots** starts when one companion heals another in a fight. Watch them by the fire when you get back to the Siding. Once they’ve tied red thread around each other’s wrists, the friend who received help can protect the healer. Keep both within 10 feet and in sight. Once per fight, if a hit would leave the healer at half health or less, their friend can stop up to four damage automatically.
+
+**Blue house** appears on the second night if two friends stayed at camp and are on good terms with you. Look for their initials on a slate. If you draw a path, take the chalk to the girl with the rake on M Street. If you light the window, check the slate again on the last night. Try leaving a different pair behind next time.
+
 ### Supper and the taxi
 
 On the first or second night, talk to a companion and check the fire. Any two companions at camp can cook together, including friends waiting at the Siding. Pick a dish or choose **Pick any two companions** to see who can cook with a particular friend. With three or fewer companions, every available dish is on the first menu.
@@ -59,13 +65,41 @@ After Denise opens the gate, the driver needs help with a jammed door. You can d
 
 ### The crossing on the Mall
 
-Read the notice on the taxi at the first camp before spending your silver. You can check it again under **Pack → Story** on the way to the pool. The Tollkeeper charges 50 silver per companion traveling with you. Your own ticket is paid. If you rescued the people in the last car, Denise can get the whole crew across for 50. The payment choice shows your remaining silver. You may also find a way through with a friend’s help or by following the paper boat. Using the map or calling on Religion can make a fight easier.
+Before you talk to Denise at the pool, look for **A photograph**. June takes two prints of the people travelling with you. You can see yours in **Pack → Story**. Remember who was there when you took it.
+
+Read the notice on the taxi at the first camp before spending your silver. You can check it again under **Pack → Story** on the way to the pool. The Tollkeeper charges 50 silver per companion traveling with you. Your own ticket is paid. If you rescued the people in the last car, Denise can get the whole crew across for 50. She’ll offer the same fare if Two Knots kept the healer on their feet through a hit that would have dropped them. Bring both friends to the toll. The payment choice shows your remaining silver. You may also find a way through with a friend’s help or by following the paper boat. Using the map or calling on Religion can make a fight easier.
 
 ## A letter for your next hero
 
 Your final ticket shows the ending and the hero who got there. Choose **Read your letter** or open **Dead Letters** later from the main menu. Each envelope stays addressed to the first hero who reached that ending. On a return trip, the ticket names the original recipient. A sealed letter offers a clue. Choose **Bring this letter into a new story** to have a different hero answer it.
 
-Listen to the radio on the taxi at the Siding. On your second night, visit Studio B. The blue telephone and dispatch case each hold part of the answer. If you lose track of a clue, check **The story so far**. You can take the call in private, solve it on air, or defend the studio while Lou reads. Finish the story to file your reply. **Read your reply** takes you straight to the new signature, even if you reached a different ending. Answer the same letter both privately and on air across two journeys to read Lou’s last note.
+Listen to the radio on the taxi at the Siding. On your second night, visit Studio B. The blue telephone and dispatch case each hold part of the answer. If you lose track of a clue, check **The story so far**. Take the call in private to keep Lou’s earpiece (+2 initiative and +1 Will). To get Lou’s help at the doors, solve the problem on air or defend the studio while Lou reads.
+
+Finish the story to file your reply. **Read your reply** takes you straight to the new signature, even if you reached a different ending. Answer the same letter both privately and on air across two journeys to read Lou’s last note.
+
+<details>
+<summary>Where to look on a return trip (minor spoilers for all nine letters)</summary>
+
+Some clues turn up before you get to Studio B. Check the envelope for anything tucked inside.
+
+| Letter | First lead |
+| --- | --- |
+| The Dean’s Lecture | Ask the Conductor why he’s trying to fill the train. Show him his handwriting. |
+| Relieved of Duty | If Mouse enclosed a delay slip, show it to Denise at the gate. An older letter can still earn the slip on a later trip. |
+| Non-stop | At the Reflecting Pool, follow the washing line to Mr Tuesday. Check the water again before you leave. |
+
+After you answer the caller, check **The story so far** for the next stop. These leads work with either a private or a public reply.
+
+| Letter | Where to look |
+| --- | --- |
+| Hold the Door | Investigate Lost Property. Open the Fox drawer before ringing the bell. |
+| Lights Out | Look for fogged glass at Lost Property. Vic’s crossword has more than one answer. |
+| One in, one out | Take the local to Eckington Yard. Sixpence can carry a letter over the tracks. |
+| No Return Address | Ask Rita at Eckington Yard for a pay slip. Remember how Nell read the envelope. |
+| End of the Line | Check the yellow line for a paper bag on the last night at the Siding. |
+| Please Remain Seated | Keep at least two seats free on the train. Look for Thursday’s paper at Farragut North before stepping aboard. |
+
+</details>
 
 ## Reading a turn
 
