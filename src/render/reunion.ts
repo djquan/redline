@@ -1,3 +1,4 @@
+import type { Farewell } from '../story/director';
 import * as THREE from 'three';
 import type { Actor } from './actor';
 import { holdScarf } from './bridge-acting';
@@ -148,5 +149,37 @@ export function emberhands(beat: Family, at: THREE.Vector3, cast: Cast, set: THR
       scarf.tick();
     },
     dispose() { scarf.dispose(); for (const leave of reset) leave(); },
+  });
+}
+
+// Mark in the aisle, the two ends of the glance, and the final hand gesture.
+const farewells = {
+  ray: [24.9, e(-0.16, 0.2), e(-0.09, -0.48), e(2.8, 0, 0.32)],
+  vell: [34.8, e(0.25, 0.4), e(-0.29, -0.23, 0.12), e(1.59, 0, 0.93)],
+  maren: [30.5, e(0.2, -0.46), e(-0.19), e(1.3, 0.2, 0.98)],
+  grukka: [14.7, e(0.16), e(-0.49, -0.12), e(2.8, 0, 0.32)],
+  pip: [24.2, e(0.43, -0.33), e(-0.18, 0.17, 0.24), e(1.54, -0.27, 0.35)],
+  fizzwick: [19.3, e(-0.12, -0.3), e(-0.35, 0.31, -0.26), e(1.02, 0, 0.61)],
+  ilyrene: [36.7, e(0.13, 0.63), e(-0.22, -0.2), e(2.42, 0, 0.7)],
+} satisfies Record<Farewell, [number, THREE.Euler, THREE.Euler, THREE.Euler]>;
+
+/** Look up from the aisle into the face of the person you lost. */
+export function farewell(who: Farewell, at: THREE.Vector3, cast: Cast) {
+  const actor = cast.get('extra-late-' + who)?.actor;
+  if (!actor) return;
+  const [x, from, to, hand] = farewells[who];
+  const reset = actor.takeMark(x, 8.97, 0.85, {});
+  const look = turn(actor, 'head', from, to);
+  const lift = turn(actor, 'upperarmr', e(2.85, 0, 0.32), hand);
+  at.set(x, actor.height * 0.53, 8.97);
+  let time = 0;
+  return closeUp(cast, [actor], {
+    framing: frame(3.42, Math.max(3.12, actor.labelHeight + 0.75)), nameSide: 'right',
+    tick(dt, still) {
+      time = still ? 2 : time + dt;
+      look(smoothstep(time, 0.09, 0.83));
+      lift(smoothstep(time, 0.32, 1.1));
+    },
+    dispose: reset,
   });
 }

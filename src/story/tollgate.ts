@@ -404,7 +404,7 @@ export const TOLLGATE: Chapter[] = [
         if (lost.length) {
           await d.say({ ...fizz, acting: 'promise' }, 'Fizzwick. The Loud. Give me a minute, then I’m coming down those steps with you. I want to see what did this.');
           await byBox();
-        } else await d.say(fizz, 'Fizzwick. Fizzwick the Loud. You’ll have heard of me, or heard me. I’m coming with you, because whatever that is, it has verses.');
+        } else await d.say({ ...fizz, acting: 'verses' }, 'Fizzwick. Fizzwick the Loud. You’ll have heard of me, or heard me. I’m coming with you, because whatever that is, it has verses.');
         await recruit(d, w, 'fizzwick'); if (friends) w.regard('fizzwick', 2);
         if (w.along('pip')) {
           await d.look({ x: 14, y: 9.5 }, 0.48, { acting: 'sole' });

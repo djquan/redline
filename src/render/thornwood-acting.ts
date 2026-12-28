@@ -6,6 +6,21 @@ import { closeUp, e, frame, turn, type Performance, type Performer } from './per
 
 const { smoothstep } = THREE.MathUtils;
 
+function greeting(fizz: Actor, angle: number) {
+  const leave = fizz.takeMark(28.79, 19.21, angle, {
+    'upperarml.quaternion': e(2.49, 0.08, -0.68),
+    'lowerarml.quaternion': e(0.1, 0.21, 0.66),
+  });
+  const light = new THREE.PointLight('#ffcf98', 4.6, 5.2, 1.7);
+  light.position.set(1.29, 2.18, 1.84);
+  fizz.root.add(light);
+  return {
+    salute: turn(fizz, 'upperarmr', e(0.68, 0.09, 1.53), e(2.16, 0.02, 0.89)),
+    elbow: turn(fizz, 'lowerarmr', e(0.16, 0.05, -1.16), e(0.05, 0.12, -0.46)),
+    dispose() { light.removeFromParent(); leave(); },
+  };
+}
+
 /** Fizzwick breaks off mid-greeting. Pip, a beat too late, finds something
  * interesting on his boot and puts out a hand to keep his balance. */
 function sole(at: THREE.Vector3, pip: Actor, fizz: Actor): Performance {
@@ -14,13 +29,8 @@ function sole(at: THREE.Vector3, pip: Actor, fizz: Actor): Performance {
     'upperarml.quaternion': e(2.29, 0.07, -0.96),
     'lowerarml.quaternion': e(0.02, -0.21, 0.73),
   });
-  const singer = fizz.takeMark(28.79, 19.21, 0.21, {
-    'upperarml.quaternion': e(2.49, 0.08, -0.68),
-    'lowerarml.quaternion': e(0.1, 0.21, 0.66),
-  });
+  const singer = greeting(fizz, 0.21);
   const notice = turn(fizz, 'head', e(-0.18, 0.33), e(-0.1, -0.62, 0.14));
-  const salute = turn(fizz, 'upperarmr', e(0.68, 0.09, 1.53), e(2.16, 0.02, 0.89));
-  const elbow = turn(fizz, 'lowerarmr', e(0.16, 0.05, -1.16), e(0.05, 0.12, -0.46));
   const lookAway = turn(pip, 'head', e(-0.23, 0.68), e(0.4, -0.14, -0.09));
   const steady = turn(pip, 'upperarmr', e(2.52, -0.08, 0.52), e(1.49, 0.21, 1.32));
   const tilt = turn(pip, 'spine', e(0), e(-0.055, 0.03, 0.13));
@@ -33,14 +43,14 @@ function sole(at: THREE.Vector3, pip: Actor, fizz: Actor): Performance {
     tick(dt, still) {
       t = still ? 2 : t + dt;
       notice(smoothstep(t, 0.06, 0.46));
-      salute(smoothstep(t, 0.46, 1.57));
-      elbow(smoothstep(t, 0.68, 1.51));
+      singer.salute(smoothstep(t, 0.46, 1.57));
+      singer.elbow(smoothstep(t, 0.68, 1.51));
       lookAway(smoothstep(t, 0.51, 0.87));
       tilt(smoothstep(t, 0.7, 1.11));
       steady(smoothstep(t, 0.85, 1.27));
       leg.quaternion.slerpQuaternions(rest, raised, smoothstep(t, 0.73, 1.27));
     },
-    dispose() { thief(); singer(); },
+    dispose() { thief(); singer.dispose(); },
   };
 }
 
@@ -125,9 +135,29 @@ function collect(at: THREE.Vector3, fizz: Actor, cousins: Cousin[], promise: boo
   };
 }
 
-export function thornwoodShot(shot: 'sole' | 'bells' | 'promise', at: THREE.Vector3, cast: ReadonlyMap<string, Performer>): Performance | undefined {
+export function thornwoodShot(shot: 'verses' | 'sole' | 'bells' | 'promise', at: THREE.Vector3, cast: ReadonlyMap<string, Performer>): Performance | undefined {
   const fizz = cast.get('fizzwick')?.actor;
   if (!fizz) return;
+  if (shot === 'verses') {
+    // Finish the bow in the pose Pip interrupts in the next shot.
+    const singer = greeting(fizz, 0.66);
+    const bow = turn(fizz, 'spine', e(0), e(0.55, 0, -0.16));
+    const head = turn(fizz, 'head', e(0.25, -0.21), e(-0.18, 0.33));
+    at.set(28.79, 0.94, 19.21);
+    let t = 0;
+    return closeUp(cast, [fizz], {
+      framing: frame(3.65, 2.76), nameSide: 'right',
+      tick(dt, still) {
+        t = still ? 2 : t + dt;
+        const rise = smoothstep(t, 0.41, 0.98);
+        bow(smoothstep(t, 0, 0.35) * (1 - rise));
+        head(rise);
+        singer.salute(1 - rise);
+        singer.elbow(1 - rise);
+      },
+      dispose: singer.dispose,
+    });
+  }
   const pip = cast.get('pip')?.actor;
   const cousins = lostCousins(cast);
   const act = shot === 'sole' ? pip && sole(at, pip, fizz)

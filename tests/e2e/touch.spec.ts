@@ -14895,3 +14895,70 @@ for (const book of [false, true]) test(`Room 7 saves two names in the ${book ? '
   if (!book) await resume();
   await picture(book ? 'book' : 'door');
 });
+
+for (const lit of [false, true]) test('the last car makes room for each farewell and all four of Vane’s watch · lamp ' + lit, async ({ page }) => {
+  const mates = ['maren', 'grukka', 'pip', 'fizzwick', 'ilyrene'] as const;
+  await page.setViewportSize(lit ? { width: 344, height: 545 } : { width: 751, height: 390 });
+  await openStory(page, 'doors', tale([...mates], w => {
+    w.flag('riders-lost'); w.bury('vell'); w.bury('vane');
+    if (lit) w.flag('pike-light');
+    for (const m of mates) { w.part(m, 'dead'); w.bury(m); }
+  }), 7, { largeText: true, reduceMotion: lit });
+  await reach(page, '.dialogue:has-text("empty seat") .next');
+  const next = page.locator('.dialogue .next'), name = page.locator('.speaker-name');
+  const visible = () => page.evaluate(() => [...window.redline.stage.units].filter(([, u]) => u.actor.root.visible).map(([id]) => id).sort());
+  const single = async (id: string, who: string) => {
+    await expect(name).toHaveText(who);
+    await expect.poll(visible).toEqual([id]);
+    await expectCastInView(page, [id]);
+    await next.tap();
+  };
+  await single('extra-late-ray', 'Ray Castellano');
+  await single('extra-late-vell', 'The Conductor');
+  await expect(page.locator('.dialogue')).toContainText('four I left under Thornwood');
+  const watch = ['extra-vane', 'extra-pike', 'extra-watch-1', 'extra-watch-2', 'extra-watch-3'];
+  for (const size of [{ width: 568, height: 320 }, { width: 344, height: 545 }, { width: 704, height: 850 }]) {
+    await page.setViewportSize(size);
+    await expect(name).toHaveText('Warden Vane');
+    await expect.poll(visible).toEqual([...watch].sort());
+    await expectCastInView(page, watch);
+    expect(await page.evaluate(() => !!window.redline.stage.world.getObjectByName('pike-lamp'))).toBe(lit);
+  }
+  await next.tap();
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await page.setViewportSize({ width: 320, height: 480 });
+  for (const m of mates) await single('extra-late-' + m, PREMADES.find(b => b.id === m)!.name);
+  await expect(page.locator('.dialogue')).toContainText('Doors closing');
+  await expect.poll(async () => (await visible()).length).toBeGreaterThan(20);
+  expect(await page.evaluate(() => !!window.redline.stage.world.getObjectByName('pike-lamp'))).toBe(false);
+});
+
+test('Fizzwick steps clear of the cousins to introduce himself after the watch is relieved', async ({ page }) => {
+  await page.setViewportSize({ width: 568, height: 320 });
+  await openStory(page, 'thornwood', tale(['maren'], w => w.flag('tern-knock')), 7, { largeText: true });
+  await reach(page, '[data-choice=knock]');
+  await reach(page, '[data-choice=relieve]');
+  await reach(page, '.dialogue:has-text("one copper for the whole night") .next');
+  const greeting = async () => {
+    await expect(page.locator('.dialogue')).toContainText('it has verses');
+    await expect(page.locator('.speaker-name')).toHaveText('Fizzwick the Loud');
+    await expectCastInView(page, ['fizzwick']);
+    await expect.poll(() => page.evaluate(() => {
+      const stage = window.redline.stage, actor = stage.units.get('fizzwick')!.actor;
+      const face = stage.project(actor.root.position.clone().setY(actor.height * 0.74));
+      const palm = actor.root.getObjectByName('handr')!;
+      const hand = stage.project(palm.getWorldPosition(palm.position.clone()));
+      return Math.abs(hand.x - face.x) > 15 && document.elementFromPoint(hand.x, hand.y) === stage.renderer.domElement &&
+        [...stage.units.values()].every(u => u.actor === actor || !u.actor.root.visible);
+    })).toBe(true);
+  };
+  await greeting();
+  await page.setViewportSize({ width: 344, height: 545 });
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await greeting();
+  await reach(page, '.marker:has-text("Open chest")');
+  await expect(page.locator('.dialogue')).toContainText('Lucky Token');
+  expect(await page.evaluate(() => ['foe-0', 'foe-1'].every(id => window.redline.stage.units.get(id)?.actor.root.visible))).toBe(true);
+});

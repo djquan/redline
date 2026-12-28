@@ -71,7 +71,7 @@ You build one hero. The six premade heroes are companions, each with a secret, a
 10. **M Street.** Two crowds, one street, and whatever you did to the people who could have calmed them. Hob can put the whole town on an unused ferry pass. A punched pass still brings him a weekly delivery of letters. Talking works in two steps. Saving the Dean or the riders gives you an answer to the second, and failing it still sends the warden home.
 11. **The Siding.** Third camp and the last night. Choose a key if Bess has written back. Trusted companions receive keepsakes. Level 4.
 12. **The Last Train.** Return the collar to Milo and Biscuit for a drawing or a paw print. Denise works out where she knows you from. If you ask for volunteers, you decide whether to read the names. Violet Reed can find her husband Len in the last car.
-13. **The doors.** Hessa knows Maren's voice, and Brannoch asks how long you've known. Decide who runs the line and whether the worlds part. With space aboard, four hands, Arthur’s call and Rita’s promise, you can ask Rita to send you to the far side of the doors. Confirm to reach No Return Address, or decline to keep your name.
+13. **The doors.** Hessa knows Maren's voice, and Brannoch asks how long you've known. If Vane died, the four Wardens she left under Thornwood find her in the last car. Pick LIGHT on Vic’s crossword and Pike still has her lamp burning. Decide who runs the line and whether the worlds part. With space aboard, four hands, Arthur’s call and Rita’s promise, you can ask Rita to send you to the far side of the doors. Confirm to reach No Return Address, or decline to keep your name.
 
 ## Stories that span camps
 

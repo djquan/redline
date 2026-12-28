@@ -1,3 +1,4 @@
+import { lostWatch } from './watchlight';
 import { passenger, passItOn } from './barley';
 import { enrolled } from './night-class';
 import { handAtDoor } from './dot';
@@ -353,7 +354,7 @@ async function faces(d: Director, w: World) {
     }
   }
   if (w.has('riders-lost')) {
-    await d.say(ghost(RAY), w.has('riders-counted')
+    await d.say({ ...ghost(RAY), acting: { farewell: 'ray' } }, w.has('riders-counted')
       ? 'Four fewer to find. You were halfway up the stairs when you said it. Sound carries down here.'
       : 'I kept thinking you’d turn round. Right up till I saw my own face go by in the next window.');
   }
@@ -379,8 +380,8 @@ async function faces(d: Director, w: World) {
       ? 'Fizzwick lifts his wrist. Two little bells. Two pairs of boots tap out the answer on the floor of the car.'
       : `A little bell rings inside Fizzwick’s cuff. ${w.dead('dreg') ? 'Dreg' : 'Nettle'} stamps twice on the floor of the car, exactly in time.`);
   }
-  if (w.dead('vell')) await d.say(ghost(VELL), 'I had the names right, but not the order. It’s alphabetical by who missed them. Isn’t that extraordinary?');
-  if (w.dead('vane')) await d.say(ghost(VANE), 'I’m standing with my four. They let me. I didn’t ask them to.');
+  if (w.dead('vell')) await d.say({ ...ghost(VELL), acting: { farewell: 'vell' } }, 'I had the names right, but not the order. It’s alphabetical by who missed them. Isn’t that extraordinary?');
+  if (w.dead('vane')) await d.say({ ...ghost(VANE), acting: { watch: w.has('pike-light') ? 'lit' : 'dark' } }, 'These are the four I left under Thornwood. I got on at the other end of the car. They came and found me.');
   for (const m of MATES.filter(x => w.dead(x))) {
     const spirit = ghost(as(m));
     if (w.has('mall-photo') && w.has('photo-' + m) && w.has('paid-' + m) && w.has('photo-names') && (w.has('june-truth') || w.has('june-ahead'))) {
@@ -388,7 +389,7 @@ async function faces(d: Director, w: World) {
     } else if (m === 'brannoch') {
       await d.say({ ...spirit, to: HESSA, acting: 'the-other-cup' }, 'Sorry. Sorry, if I could just get by. Sorry, that’s my wife.');
       await d.say({ ...HESSA, to: spirit, acting: 'there-you-are' }, 'Bran. I knew it was you. I’d know you in a crowd of ten thousand, getting out of everybody’s way.');
-    } else await d.say(spirit, { maren: 'It’s all right. Somebody has to stand by the door.', grukka: 'I tracked you here. It took no time at all.', pip: 'I picked your pocket again. There was something in it this time. I put it back.', fizzwick: 'I found the rhyme. Do you want to hear it? You don’t get to hear it.', ilyrene: 'It’s fascinating in here. I’m extremely angry with you.' }[m]);
+    } else await d.say({ ...spirit, acting: { farewell: m } }, { maren: 'It’s all right. Somebody has to stand by the door.', grukka: 'I tracked you here. It took no time at all.', pip: 'I picked your pocket again. There was something in it this time. I put it back.', fizzwick: 'I found the rhyme. Do you want to hear it? You don’t get to hear it.', ilyrene: 'It’s fascinating in here. I’m extremely angry with you.' }[m]);
   }
   if (w.along('grukka') && w.has('grukka-waits')) await d.say(as('grukka'), 'Finished?');
 }
@@ -438,12 +439,12 @@ export const DOORS: Chapter = {
       ...(w.has('names-read') ? VOLUNTEERS.map(person => ({ ...ghost(person), id: 'extra-' + person.name.toLowerCase() })) : []),
       ...(w.has('red-wave') ? [{ ...ghost(JO), id: 'extra-jo' }] : []),
       ...(w.has('marcus') ? [{ ...MARCUS, id: 'extra-marcus' }] : []),
-      ...(w.has('riders-lost') ? [ghost(RAY)] : []),
+      ...(w.has('riders-lost') ? [{ ...ghost(RAY), id: 'extra-late-ray' }] : []),
       ...(w.dead('denise') ? [{ ...ghost(DENISE), id: 'extra-denise' }] : []),
       ...(w.dead('dreg') ? [{ ...ghost(DREG), id: 'extra-Dreg' }] : []),
       ...(w.dead('nettle') ? [{ ...ghost(NETTLE), id: 'extra-Nettle' }] : []),
-      ...(w.dead('vell') ? [ghost(VELL)] : []),
-      ...(w.dead('vane') ? [ghost(VANE)] : []),
+      ...(w.dead('vell') ? [{ ...ghost(VELL), id: 'extra-late-vell' }] : []),
+      ...(w.dead('vane') ? [{ ...ghost(VANE), id: 'extra-vane' }, ...lostWatch] : []),
       ...MATES.filter(m => w.dead(m)).map(m => ({ ...ghost(as(m)), id: 'extra-late-' + m })),
     ];
     // Living helpers wait by the doors. The dead are already in the car.

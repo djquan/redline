@@ -155,3 +155,39 @@ export function watchKeeper(shot: 'pike' | 'pike-lit' | 'pike-oil', at: THREE.Ve
     dispose() { lamp.removeFromParent(); release(lamp); reset(); },
   });
 }
+
+/** Pike makes room for the warden. A torch left burning at the steps is still lit. */
+export function watchReunited(lit: boolean, at: THREE.Vector3, cast: ReadonlyMap<string, Performer>) {
+  const vane = cast.get('extra-vane')?.actor, pike = cast.get('extra-pike')?.actor;
+  const left = cast.get('extra-watch-1')?.actor, right = cast.get('extra-watch-2')?.actor, last = cast.get('extra-watch-3')?.actor;
+  if (!vane || !pike || !left || !right || !last) return;
+  const actors = [left, pike, vane, right, last];
+  const reset = actors.map((actor, i) => {
+    const side = i - 2, depth = side * side * 0.16;
+    return actor.takeMark(26 + side * 1.13 + depth, 10.75 - side * 1.13 + depth, 0.78 - side * 0.36, {});
+  });
+  const lower = turn(vane, 'head', e(0.28, -0.52), e(-0.18, 0.08));
+  const glance = turn(pike, 'head', e(-0.07, -0.26), e(0.02, 0.56));
+  const lift = turn(pike, 'upperarmr', e(2.56, 0, 0.34), e(1.46, 0, 0.62));
+  const lamp = lit ? watchLamp(true) : undefined;
+  if (lamp) pike.root.add(lamp);
+  const hand = pike.root.getObjectByName('handr')!;
+  at.set(26, 1.1, 10.75);
+  let time = 0;
+  return closeUp(cast, actors, {
+    framing: frame(8.77, 4.24), nameSide: 'above',
+    tick(dt, still) {
+      time = still ? 2 : time + dt;
+      glance(THREE.MathUtils.smoothstep(time, 0.12, 0.65));
+      lower(THREE.MathUtils.smoothstep(time, 0.57, 1.32));
+      if (lamp) {
+        lift(THREE.MathUtils.smoothstep(time, 0.21, 0.94));
+        pike.root.worldToLocal(hand.getWorldPosition(lamp.position));
+      }
+    },
+    dispose() {
+      if (lamp) { lamp.removeFromParent(); release(lamp); }
+      for (const leave of reset) leave();
+    },
+  });
+}

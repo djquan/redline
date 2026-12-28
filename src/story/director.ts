@@ -26,6 +26,7 @@ export interface CookingShot { cooks: Recipe['cooks']; speaking: Mate }
 export interface SupperShot { meal: Recipe['id'] | undefined; moment: 'gate' | 'steam' | 'stay' }
 export interface LampShot { lamp: true; stamp?: Stamp }
 export interface ReceiptShot { receipt: string; silver: number; note: string; stamp?: Stamp }
+export type Farewell = Exclude<Mate, 'brannoch'> | 'ray' | 'vell';
 export type ActingShot = 'an-lunch' | 'an-address' | 'an-bard' | 'first-class' | 'map-lesson' | 'sum-lesson' | 'fox-glove' | 'tap-reply' | 'star-reply'
   | 'violet-reads' | 'len-reads' | 'violet-replies' | 'late-edition' | 'whistle-home'
   | 'pike' | 'pike-lit' | 'pike-oil' | { eleven: string[] } | { secondPrint: Mate } | 'on-three' | 'first-bed' | 'bed-asleep' | 'first-archer' | 'chalk-road' | 'blue-slate' | { artists: readonly [Mate, Mate] } | 'local-board' | { wave: string } | { atKettle: Recipe['id'] } | KnotsShot | CampShot | CookingShot | SupperShot | 'watch-floor' | 'clean-boots' | 'tracker' | 'dent' | 'salute' | 'chair'
@@ -35,7 +36,7 @@ export type ActingShot = 'an-lunch' | 'an-address' | 'an-bard' | 'first-class' |
   | 'names-at-the-wall' | 'notebook' | 'in-ink' | 'signature' | 'apology' | 'thesis' | 'five-fingers' | 'hat-off'
   | { neighbor: Neighbor } | 'len' | 'violet' | 'between-seats' | 'by-window' | 'a-story' | 'sisters' | 'neecy' | 'off-the-clock'
   | 'for-marcus' | 'for-denise' | 'another-denise' | 'missed-dinner'
-  | 'cousins' | 'two-notes'
+  | 'cousins' | 'two-notes' | { farewell: Farewell } | { watch: 'lit' | 'dark' }
   | 'flash-of-red' | 'there-you-are' | 'the-other-cup' | 'come-here' | 'on-her-palm'
   | 'cold-pocket' | 'pips-badge' | 'one-way' | 'chocolate-coin'
   | 'dial-home' | 'pick-up' | 'yes-love' | 'the-kitchen' | 'nine-seconds' | 'hang-up' | 'yard-line'
@@ -48,7 +49,7 @@ export type ActingShot = 'an-lunch' | 'an-address' | 'an-bard' | 'first-class' |
   | 'sit-close' | 'three-cups'
   | 'third-cup' | 'tea-for-two' | 'sip' | 'shared-sip' | 'hessa-cup' | 'cup-by-the-fire' | 'red-wool'
   | 'across-camp' | 'red-scarf' | 'the-child' | 'sit-down' | 'walk-home'
-  | 'glass' | 'chip' | 'call-back' | 'voice-note' | 'returned-phone' | 'listen-again' | 'gray-coat' | 'collar-tag' | 'timetable' | 'broken-wave' | 'hand-crank' | 'gate-up' | 'listening' | 'finished-wave' | 'reply-jo' | 'return-shoe' | 'lost-shoe' | 'sole' | 'bells' | 'promise' | 'sleeve' | 'chant' | 'register' | 'route-end' | 'ink-blot' | 'warning' | 'first' | 'erased';
+  | 'glass' | 'chip' | 'call-back' | 'voice-note' | 'returned-phone' | 'listen-again' | 'gray-coat' | 'collar-tag' | 'timetable' | 'broken-wave' | 'hand-crank' | 'gate-up' | 'listening' | 'finished-wave' | 'reply-jo' | 'return-shoe' | 'lost-shoe' | 'verses' | 'sole' | 'bells' | 'promise' | 'sleeve' | 'chant' | 'register' | 'route-end' | 'ink-blot' | 'warning' | 'first' | 'erased';
 export type NewspaperShot = { thursday: string; publicCall: boolean } | 'window-note' | { latePaper: [string, string] };
 export type RollBook = 'faces' | 'maps' | 'sums' | 'pupil' | 'tutor';
 export type SeedPrint = 'coffee' | 'bag' | 'seed' | 'bread' | 'flower';

@@ -9,6 +9,13 @@ const pike = {
   look: { ...VANE.look, cape: false, hair: '#b04930', cloth: '#296575', accent: '#e7af4e', features: ['glow' as const] },
 };
 
+export const lostWatch = [
+  pike,
+  ...([['#4d3528', '#ae6a51'], ['#c3af98', '#70473e'], ['#272131', '#ecbc8b']] as const).map(([hair, skin], i) => ({
+    id: 'extra-watch-' + (i + 1), look: { ...pike.look, hair, skin },
+  })),
+];
+
 /** Vic and his correspondent disagree about one down. Either word will fit. */
 export async function crossword(d: Director, w: World, clerk: Bystander) {
   await d.look(oneDown.at, 0.6, { acting: { crossword: 'blank' } });

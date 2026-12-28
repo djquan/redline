@@ -6,7 +6,7 @@ import { elevenOff } from './eleven';
 import { rememberYou } from './phone';
 import { receivePhoto } from './second-print';
 import { atTheSlate, drawRoad, firstBed } from './blue-house';
-import { watchKeeper } from './watchlight';
+import { watchKeeper, watchReunited } from './watchlight';
 import * as THREE from 'three';
 import type { Neighbor } from '../story/street-names';
 import type { ActingShot } from '../story/director';
@@ -23,7 +23,7 @@ import { teaWithBrannoch, teaOnTheLog } from './tea';
 import { goodbye, stillUp, underGate } from './bridge-acting';
 import { credit, fiveFingers } from './notebook';
 import { atThePool, checkRoute, offDuty, onTheStep } from './relief';
-import { atWindow, emberhands, okafors, reeds } from './reunion';
+import { atWindow, emberhands, farewell, okafors, reeds } from './reunion';
 import { atSupper, cooking, missedDinner, supperForTwo } from './helping';
 import { coldPocket } from './one-way';
 import { lastEvening } from './last-evening';
@@ -350,6 +350,8 @@ export function performanceFor(shot: ActingShot, at: THREE.Vector3, cast: Readon
   const player = cast.get(hero), elf = cast.get('ilyrene')?.actor, dean = cast.get('foe-0')?.actor;
   if (typeof shot === 'object') {
     if ('eleven' in shot) return elevenOff(at, cast, [hero, ...shot.eleven], set);
+    if ('farewell' in shot) return farewell(shot.farewell, at, cast);
+    if ('watch' in shot) return watchReunited(shot.watch === 'lit', at, cast);
     if ('secondPrint' in shot) return receivePhoto(shot.secondPrint, at, cast);
     if ('neighbor' in shot) return addName(shot.neighbor, at, cast);
     if ('artists' in shot) return atTheSlate(at, cast, set, shot.artists);
@@ -461,7 +463,7 @@ export function performanceFor(shot: ActingShot, at: THREE.Vector3, cast: Readon
     }
     case 'watch-floor': case 'tracker': case 'clean-boots': case 'dent': case 'salute': case 'chair':
       return player && kettleShot(shot, at, cast, player, set);
-    case 'bells': case 'promise': case 'sole': return thornwoodShot(shot, at, cast);
+    case 'verses': case 'bells': case 'promise': case 'sole': return thornwoodShot(shot, at, cast);
     case 'an-lunch': case 'an-address': case 'an-bard': return anOnBoard(shot, at, cast, hero, set);
     case 'first-class': case 'map-lesson': case 'sum-lesson': return schoolDesk(shot, at, cast, set);
     case 'sleeve': return player && elf && sleeve(at, player, elf);
