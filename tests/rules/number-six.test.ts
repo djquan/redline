@@ -67,6 +67,14 @@ test('a lone hero can face the Jaw and defend Kavi, with the same opponents they
   for (const chapter of ['plover-street', 'rescue']) {
     const f = trip.fights.find(x => x.chapter === chapter)!;
     expect(f).toBeDefined();
+    if (chapter === 'rescue') {
+      expect(f.gatherAt).toHaveLength(4);
+      const plan = trialPlan(f, PREMADES.slice(0, 4), 17, 'normal');
+      expect(plan.party.map(p => p.at)).toEqual(f.gatherAt);
+      expect(plan.foes[0]?.at).toEqual({ x: 7, y: 7 });
+      expect(plan.party.every(p => Math.max(Math.abs(p.at.x - 7), Math.abs(p.at.y - 7)) === 1)).toBe(true);
+      expect(plan.foes[0]?.hp).toBeGreaterThanOrEqual(30);
+    }
     const health: number[] = [];
     for (const size of [1, 2, 3, 4]) {
       const cast = fit(f.foes, size, f.level);

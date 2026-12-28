@@ -153,6 +153,26 @@ function lunchBasket() {
   return { basket, drummer, change };
 }
 
+function plankWalk() {
+  const g = new THREE.Group();
+  g.name = 'plank-walk';
+  g.visible = false;
+  const timber = mat('#d89a5f'), steel = mat('#2c394b'), rope = mat('#f4ca64'), red = mat('#dd4534');
+  for (const z of [24.36, 25.49]) {
+    box(g, 13.28, 0.34, 0.19, 22, -0.38, z, steel);
+    for (let i = 0; i < 3; i++) box(g, 4.31, 0.18, 0.51, 17.67 + i * 4.33, -0.05, z === 24.36 ? 24.7 : 25.29, timber);
+  }
+  for (const x of [15.59, 19.91, 24.24, 28.57]) {
+    cyl(g, 0.061, 0.074, 1.42, x, 0, 24.36, red, 6);
+    cyl(g, 0.087, 0.097, 0.17, x, 1.25, 24.36, rope);
+    box(g, 0.18, 0.05, 1.45, x, 0.12, 24.96, steel);
+  }
+  for (const x of [15.59, 19.91, 24.24]) {
+    tube(g, [[x, 1.31, 24.36], [x + 2.16, 1.09, 24.36], [x + 4.33, 1.31, 24.36]], 0.034, rope);
+  }
+  return batchSolids(g, [timber, steel, rope, red]);
+}
+
 export function lunchLine(set: THREE.Group) {
   const { shop, pan, onions } = kitchen();
   const { basket, drummer, change } = lunchBasket();
@@ -163,7 +183,7 @@ export function lunchLine(set: THREE.Group) {
   cyl(arm, 0.25, 0.25, 0.17, 17.42, 4.33, 22.25, rope, 9).rotation.x = Math.PI / 2;
   batchSolids(arm, [iron, rope]);
   const cord = cyl(arm, 0.034, 0.034, 1, 17.42, 0, 22.19, rope, 5);
-  set.add(shop, arm, basket);
+  set.add(shop, arm, basket, plankWalk());
   const bell = set.getObjectByName('lunch-bell')!, bean = set.getObjectByName('roof-bean')!, mend = set.getObjectByName('roof-mended')!;
   const ballast = set.getObjectByName('extra-ballast')!;
   function haul(t: number) {
@@ -189,7 +209,7 @@ export function lunchLine(set: THREE.Group) {
         ballast.position.y = Math.sin(t * Math.PI) * 1.2;
         ballast.position.z = t * 2.14;
         ballast.visible = t < 1;
-      } else bell.rotation.z = Math.sin(t * Math.PI * (cue === 'roof-hot' ? 6 : 2)) * 0.89;
+      } else if (cue === 'roof-hot' || cue === 'roof-mild') bell.rotation.z = Math.sin(t * Math.PI * (cue === 'roof-hot' ? 6 : 2)) * 0.89;
     },
     tick(time: number, atWork: boolean) {
       const phase = atWork ? (time * 0.54) % 1 : 0;

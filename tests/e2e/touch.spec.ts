@@ -15516,6 +15516,7 @@ test('find Kavi on the roof from the goal after a solo save and reload', async (
     w.flag('high-rail');
   }), 32, { reduceMotion: true, challenge: 'easy' });
   await reach(page, '[data-choice=shield]');
+  await expect(page.locator('.dialogue')).toContainText('healing potion');
   await reach(page, '.dialogue:has-text("One turn of the crank for each") .next');
   const goal = page.locator('.goal button');
   for (let i = 0; i < 2; i++) {
@@ -17662,6 +17663,7 @@ test('the qualified brake crew takes the fourth handle above Plover Street', asy
   }), 23);
   await reach(page, '[data-choice=paint]');
   await expect(page.locator('.dialogue')).toContainText('weight through the handle');
+  expect(await page.evaluate(() => window.redline.heroes[0]!.pos)).toEqual({ x: 12, y: 9 });
   await page.locator('.dialogue .next').tap();
   await expect(page.locator('.dialogue')).toContainText('second green stripe');
   await page.locator('.dialogue .next').tap();
@@ -19347,4 +19349,41 @@ for (const hot of [true, false]) test('the rooftop lunch line brings up ' + (hot
   const band = (await saved(page)).tale.pack!.filter(f => f.id === 'bandstand');
   expect(band).toHaveLength(1);
   expect(band[0]?.source).toBe(hot ? 'The High Road' : 'Battle');
+});
+
+test('a line of phone lights crosses the beam and Sanjay brings his frying pan to the roof', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 685 });
+  await openStory(page, 'rescue', tale(['grukka', 'maren'], w => {
+    w.end('open'); w.tale.level = 7;
+    for (const f of ['city-roof', 'light-rail', 'shift-roofs', 'far-phone', 'lunch-hot']) w.flag(f);
+  }), 33);
+  const crossing = () => page.evaluate(() => {
+    const { stage } = window.redline;
+    const actor = (id: string) => stage.units.get('extra-' + id)?.actor.root;
+    const blade = actor('sanjay')?.getObjectByName('frying-pan');
+    const lit = ['walker-1', 'walker-2', 'walker-3'].filter(id => {
+      const root = actor(id);
+      if (!root?.getObjectByName('lit-phone')?.getObjectByName('torch-beam')) return false;
+      const p = stage.project(root.position.clone().setY(1.2));
+      return p.x > 0 && p.x < innerWidth && p.y > 0 && p.y < document.querySelector('.dialogue')!.getBoundingClientRect().top;
+    });
+    return {
+      path: !!stage.world.getObjectByName('plank-walk')?.visible, lit: lit.length,
+      pan: !!blade, east: (actor('sanjay')?.position.x ?? 0) > 26,
+      ladle: !!actor('soup')?.getObjectByName('ladle'), cleaver: !!actor('chop')?.getObjectByName('cleaver'),
+      last: actor('walker-1')?.position.x,
+    };
+  });
+  await reach(page, '.dialogue:has-text("little white lights") .next');
+  await expect.poll(crossing).toMatchObject({ path: true, lit: 3 });
+  await reach(page, '[data-choice=brother]');
+  await expect(page.locator('.dialogue')).toContainText('frying pan');
+  await expect.poll(crossing).toMatchObject({ pan: true, east: true, ladle: true, cleaver: true });
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.dialogue')).toContainText('frying pan');
+  await expect.poll(crossing).toMatchObject({ pan: true, east: true, ladle: true, cleaver: true });
+  await reach(page, '.dialogue:has-text("first car") .next');
+  await expect(page.locator('.dialogue')).toContainText('last walker');
+  expect((await crossing()).last).toBeLessThan(16);
 });

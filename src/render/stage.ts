@@ -845,6 +845,20 @@ export class Stage {
     }
     u.figure = true; u.plate.hidden = true; u.ring.visible = false;
     const to = cellCenter(facing); u.actor.face(to.x, to.z, true);
+    if (holding?.main === 'lit-phone' || holding?.off === 'lit-phone') {
+      const phone = u.actor.root.getObjectByName('lit-phone');
+      const lens = new THREE.Sprite(new THREE.SpriteMaterial({ color: '#d1fdff', map: haloTexture(), blending: THREE.AdditiveBlending, depthWrite: false }));
+      lens.name = 'torch-beam';
+      lens.position.y = 0.42;
+      lens.scale.setScalar(1.68);
+      phone?.add(lens);
+      const pool = new THREE.Mesh(new THREE.PlaneGeometry(3.1, 1.29), new THREE.MeshBasicMaterial({
+        color: '#b9ffff', map: haloTexture(), transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending, depthWrite: false,
+      }));
+      pool.rotation.x = -Math.PI / 2;
+      pool.position.set(holding.off ? 1.18 : -0.88, 0.064, 0);
+      u.actor.root.add(pool);
+    }
     if (id === 'extra-pilot') {
       u.actor.root.add(pilotBoat());
       u.proxy.visible = false;
@@ -1169,6 +1183,28 @@ export class Stage {
 
   async roofMove(name: RoofMove, animate: boolean) {
     const roof = this.rooftop;
+    if (name === 'roof-walkers' || name === 'roof-last' || name === 'roof-cooks') {
+      const cooks = name === 'roof-cooks';
+      const ids = cooks ? ['sanjay', 'soup', 'chop'] : name === 'roof-last' ? ['walker-1'] : ['walker-1', 'walker-2', 'walker-3'];
+      const line = ids.map(id => this.units.get('extra-' + id)?.actor);
+      // Earlier movements replay only when their actors are still on stage.
+      if (!line.every(a => !!a)) return;
+      if (animate && !this.reduced) for (const actor of line) cooks ? actor.walk() : actor.stroll();
+      await this.transition(animate, cooks ? 1.33 : 2.38, t => {
+        for (const [i, actor] of line.entries()) {
+          const finish = cooks ? [31.3, 33, 34.35][i]! : name === 'roof-last' ? 14.79 : 19.02 + i * 2.93;
+          const start = (cooks ? 37 : 27) + i * 2;
+          actor.root.position.x = start + (finish - start) * t;
+        }
+      });
+      for (const [i, actor] of line.entries()) {
+        actor.rest();
+        const { x, z } = actor.root.position;
+        const lookBack = name === 'roof-last' || (!cooks && i === 0);
+        actor.face(x + (lookBack ? 1 : -0.3), z + (lookBack ? 0.7 : 1), !animate || this.reduced);
+      }
+      return;
+    }
     if (roof) await this.transition(animate, name === 'roof-hot' || name === 'roof-bandstand' || name === 'roof-change' ? 1.65 : 0.75, t => roof.move(name, t));
   }
 
@@ -1224,6 +1260,15 @@ export class Stage {
     if (name === 'school-minute') { void this.firstMinute(visible, false); return; }
     if (name === 'zero-clear') { void this.lineClear(visible, false); return; }
     if (name === 'tram-stopped') { this.rollers?.brake(visible ? 1 : 0); return; }
+    if (name === 'roof-clear') {
+      for (const id of this.units.keys()) if (id.startsWith('foe-') && id !== 'foe-0') this.removeUnit(id);
+      return;
+    }
+    if (name === 'stove-empty') {
+      const pan = this.set.getObjectByName('onion-pan');
+      if (pan) pan.visible = !visible;
+      return;
+    }
     if (name === 'roof-brakes') { void this.setBrakes(visible ? 4 : 0, false); return; }
     if (name === 'roof-passengers') { void this.highTrain(visible, false); return; }
     if (name === 'roof-crossed') { void this.rollTrolley(visible ? RAIL_END : RAIL_START.x, false); return; }

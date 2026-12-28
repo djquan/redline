@@ -100,3 +100,14 @@ test.each(['flower', 'wire'])('a second look after %s finds the lunch line and t
     expect(trip.fights.some(f => f.scene === 'roofs')).toBe(false);
   }
 });
+
+test('Sanjay remembers the three bells and brings the kitchen crew while half the train walks', async () => {
+  const plan = ['roofs', 'more-roof', 'lunch-hot', 'crawl', 'laundry', 'vote', 'roof', 'brother'];
+  const trip = await read(81, { fullCampaign: true, through: 'rescue', quit: 0.19,
+    lean: (cs, w) => w.has('market-hearing') ? plan.find(id => cs.some(c => c.id === id)) : undefined,
+    visit: ids => ids.includes('weight') ? ['wire', 'flower'].find(id => ids.includes(id)) : undefined });
+  expect(trip.problems).toEqual([]);
+  expect(trip.tale.flags).toEqual(expect.arrayContaining(['lunch-hot', 'city-roof', 'light-rail', 'market-crew', 'walkers-across']));
+  expect(trip.lines.some(l => l.includes('Three bells'))).toBe(true);
+  expect(trip.fights.some(f => f.scene === 'roofs')).toBe(false);
+});

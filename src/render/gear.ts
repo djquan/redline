@@ -24,6 +24,24 @@ const SHAPES: Record<string, () => Part[]> = {
   maul: () => [[rod(0.06, 2), wood, 0.5], [new THREE.BoxGeometry(0.9, 0.42, 0.42), steel, 1.5]],
   spear: () => [[rod(0.045, 2.5), wood, 0.4], [new THREE.ConeGeometry(0.11, 0.42, 6), steel, 1.85]],
   rapier: () => [[rod(0.03, 1.5), steel, 0.85], [new THREE.TorusGeometry(0.13, 0.03, 6, 12), gold, 0.12, Math.PI / 2], [rod(0.04, 0.3), wood, -0.05]],
+  'lit-phone': () => [
+    [new THREE.BoxGeometry(0.24, 0.45, 0.082), wood, 0.16],
+    [new THREE.BoxGeometry(0.213, 0.35, 0.091), new THREE.MeshBasicMaterial({ color: '#e0ffff' }), 0.16],
+    [new THREE.SphereGeometry(0.072, 7, 6), new THREE.MeshBasicMaterial({ color: '#ffffff' }), 0.42],
+  ],
+  'frying-pan': () => [
+    [rod(0.073, 0.93), wood, 0.25], [rod(0.091, 0.14), gold, 0.52],
+    [new THREE.CylinderGeometry(0.59, 0.48, 0.175, 12), steel, 1.14, Math.PI / 2],
+    [rod(0.519, 0.202), new THREE.MeshStandardMaterial({ color: '#232a38' }), 1.14, Math.PI / 2],
+  ],
+  ladle: () => [
+    [rod(0.05, 1.27), steel, 0.47], [rod(0.072, 0.51), wood, 0.012],
+    [new THREE.SphereGeometry(0.29, 9, 6, 0, 2 * Math.PI, 0, Math.PI / 2), steel, 1.18, Math.PI / 2],
+  ],
+  cleaver: () => [
+    [rod(0.063, 0.53), wood, 0.043], [new THREE.BoxGeometry(0.44, 0.68, 0.085), steel, 0.61, 0, 0.161],
+    [new THREE.BoxGeometry(0.049, 0.68, 0.052), bone, 0.61, 0, 0.389],
+  ],
   'pipe-wrench': () => [
     [new THREE.BoxGeometry(0.128, 0.91, 0.129), wood, 0.104],
     [new THREE.BoxGeometry(0.19, 0.44, 0.176), steel, 0.62],

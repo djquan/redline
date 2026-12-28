@@ -59,7 +59,8 @@ async function shelter(d: Director, w: World) {
 async function streets(d: Director, w: World) {
   await d.look({ x: 16.4, y: 4.7 }, 0.69);
   if (w.has('city-roof')) {
-    await d.say(KAVI, w.has('toll-jobs') ? 'Remember those collectors up on the roof? We put them on wages. Every morning, six sharp, they come round and collect me.'
+    await d.say(KAVI, w.has('market-crew') ? 'My brother’s taking the early shift now. He rings down for breakfast. I’ve got very good at frying onions.'
+      : w.has('toll-jobs') ? 'Remember those collectors up on the roof? We put them on wages. Every morning, six sharp, they come round and collect me.'
       : w.has('guarded-kavi') ? 'I went and looked at that beam in daylight. Found an arrow in it right where my neck was. I owe you.' : 'We’re running a car every half hour over Plover. Good views. You get used to the laundry.');
     await d.say(ALBA, w.has('light-rail') ? 'We’ve kept the footpath alongside it. It’s where people go to do their courting.' : 'I’m getting complaints about a man who keeps leaning out of the cab to water his tomatoes.');
     await d.say(KAVI, 'I should go.');

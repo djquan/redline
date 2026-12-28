@@ -64,7 +64,8 @@ export async function read(seed: number, o: { play?: Play; fullCampaign?: boolea
       if (!set.times.includes(time)) wrong(`${id} has no ${time}`);
       if (typeof arrival === 'object') {
         const grid = buildGrid(set);
-        gatherAt = arrival.marks.slice(0, world.party().length);
+        // The balance trials replay the encounter with all four party sizes.
+        gatherAt = arrival.marks;
         if (gatherAt.some(p => !grid.open(p)) || new Set(gatherAt.map(p => p.x + ',' + p.y)).size < gatherAt.length) wrong('blocked arrival');
       }
     };
