@@ -15,7 +15,7 @@ export interface Fx { shape: 'bolt' | 'arc' | 'cone' | 'burst' | 'beam' | 'aura'
 export interface SpellForm { actions: 0 | 1 | 2 | 3; target: Target; label?: string }
 
 export interface Spell {
-  id: string; name: string; rank: 0 | 1 | 3; once?: true; traditions: Tradition[]; traits: string[]; forms: SpellForm[]; desc: string; fx: Fx;
+  id: string; name: string; rank: 0 | 1 | 3 | 5; once?: true; traditions: Tradition[]; traits: string[]; forms: SpellForm[]; desc: string; fx: Fx;
   defense?: 'ac' | Save; damage?: { dice: string; type: DamageType }[]; focus?: boolean; beneficial?: boolean;
 }
 
@@ -37,6 +37,9 @@ function s(id: string, name: string, rank: Spell['rank'], trad: string, o: Opts)
 const M = 'concentrate manipulate';
 
 export const SPELLS: Record<string, Spell> = Object.fromEntries([
+  s('whistle-stop', 'Whistle Stop', 5, 'o', { once: true, traits: 'auditory sonic concentrate', target: cone(20),
+    defense: 'fort', damage: [{ dice: '5d8', type: 'sonic' }], fx: ['cone', '#59e2cf'],
+    desc: 'Foes in a 20-foot cone take 5d8 sonic damage, lose their reaction and slide back 10 feet. A Fortitude save halves damage and stops the slide. A critical save avoids all effects.' }),
   s('gravity-well', 'Gravity Well', 3, 'a', { once: true, traits: `force ${M}`, target: { kind: 'burst', radius: 10, range: 60 },
     defense: 'ref', damage: [{ dice: '4d6', type: 'force' }], fx: ['burst', '#bf92ff'],
     desc: 'A 10-foot burst deals 4d6 force to friends and foes. A Reflex save halves the damage. On a failure, pull them 10 feet toward the center.' }),

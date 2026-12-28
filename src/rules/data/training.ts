@@ -16,6 +16,10 @@ function magic(id: string): Training {
   return { id, name: spell.name, tab: 'Magic', cost: spell.forms[0]!.actions, text: spell.desc };
 }
 
+export const FIELD_MAGIC = [
+  { cls: 'bard', ...magic('whistle-stop') },
+];
+
 export const TRAINING: Record<string, Training> = {
   wizard: magic('gravity-well'),
   cleric: magic('dawn-bell'),

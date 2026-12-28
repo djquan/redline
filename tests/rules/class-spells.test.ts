@@ -156,3 +156,45 @@ test('Counterpoint starts a two-round anthem with Miss a Beat and never shortens
   expect(anthem(x)).toBeUndefined();
   expect(e.mods(b, 'ac').total).toBe(1);
 });
+
+const apprentice = (i: number, lesson: string) => toCreature({ ...PREMADES[i]!, level: 9, learned: [lesson] });
+
+test('Whistle Stop drives the far foe first so the nearer one has room, leaving friends alone', () => {
+  const id = 'whistle-stop', b = apprentice(5, id), m = student('maren'), o = foe('orc-veteran'), p = foe('orc-veteran', 1);
+  const dice = new LoadedDice([[2, 8], [3, 8], [4, 8], [3, 8], [2, 8], d20(1), d20(1)]);
+  const e = arena([[b, 3, 5], [m, 5, 6], [o, 4, 5], [p, 5, 5]], dice);
+  o.hp = p.hp = 80;
+  m.reaction = o.reaction = p.reaction = true;
+  const card = () => actionsFor(e, b).find(a => a.id === action(id))!;
+  expect(b.caster!.classSpells).toEqual(['miss-a-beat', id]);
+  expect(card().provokes).toBe(false);
+  const cells = areaCells(e, b, card().aim, p.pos);
+  expect(cells).toContainEqual(m.pos);
+  expect(caughtIn(e, b, SPELLS[id]!, card().aim, cells)).toEqual({ friends: [], foes: [o, p] });
+  const before = carried(b);
+  const result = act(e, b, action(id), { point: p.pos });
+  expect(result.asks).toEqual([]);
+  expect([o.pos.x, p.pos.x, o.hp, p.hp]).toEqual([6, 7, 52, 52]);
+  expect([m.hp, m.reaction, o.reaction, p.reaction]).toEqual([m.maxHp, true, false, false]);
+  expect(carried(b)).toEqual(before);
+  expect(card().blocked).toBe('Used this fight');
+  expect(b.turn.actions).toBe(1);
+  expect(dice.left).toBe(0);
+});
+
+test('a save halves the sound wave and holds ground, a critical save keeps the reaction too', () => {
+  const id = 'whistle-stop', b = apprentice(5, id), x = foe('orc-veteran'), y = foe('orc-veteran', 1);
+  const e = arena([[b, 3, 5], [x, 5, 5], [y, 6, 5]], new LoadedDice([[4, 8], [4, 8], [4, 8], [4, 8], [4, 8], d20(20), d20(12)]));
+  x.saves.fort = y.saves.fort = b.caster!.dc - 10;
+  x.hp = y.hp = 50;
+  x.reaction = y.reaction = true;
+  act(e, b, action(id), { point: x.pos });
+  expect([x.pos.x, x.hp, x.reaction, y.pos.x, y.hp, y.reaction]).toEqual([5, 40, false, 6, 50, true]);
+});
+
+test('an automated bard picks the safe cone when a passenger is standing in the middle', () => {
+  const b = apprentice(5, 'whistle-stop'), m = student('maren'), o = foe('orc-veteran'), p = foe('orc-veteran', 1);
+  const e = arena([[b, 3, 5], [m, 5, 6], [o, 4, 5], [p, 5, 5]]);
+  o.hp = p.hp = 100;
+  expect(decide(e, b).action).toBe(action('whistle-stop'));
+});

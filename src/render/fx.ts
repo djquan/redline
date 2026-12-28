@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { dawnBell, gravityWell, missedBeat } from './class-magic';
+import { dawnBell, gravityWell, missedBeat, whistleStop } from './class-magic';
 import { SeededRng } from '../rules/core';
 import type { Pt } from '../rules/grid';
 import type { Spell } from '../rules/data/spells';
@@ -162,6 +162,11 @@ export class Effects {
       : spell.traits.includes('cold') ? 'frost' : spell.traits.includes('sonic') ? 'chime'
       : spell.beneficial || shape === 'bolt' ? 'light' : 'shadow';
     this.flash(focus, color, 1.6, 0.3);
+    if (spell.id === 'whistle-stop' && point && cells.length) {
+      const wave = whistleStop(from, point, cells.map(p => cellCenter(p)), UNIT, this.reduced(), color);
+      this.track(wave.root, wave.life, wave.tick);
+      return 0.68;
+    }
     if (spell.id === 'miss-a-beat') {
       for (const t of targets) {
         this.bolt(focus, t, color, 'chime', 0, 0.24);

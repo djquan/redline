@@ -372,6 +372,7 @@ export class Battle {
         }
         if (spell.id === 'dawn-bell') sound.play('bell');
         if (spell.id === 'miss-a-beat') sound.play('watch');
+        if (spell.id === 'whistle-stop') sound.play('whistle');
         return stage.wait(stage.effects.spell(spell, from, targets, ev.cells, point, cast));
       }
       case 'float': stage.float(ev.id, ev.text, ev.tone); this.refresh(ev.id); return stage.wait(0.18);
@@ -893,6 +894,7 @@ export class Battle {
             else if (kind) hud.tip({ ...here, title: a.name, lines: [a.effect ? `${a.effect(c)} each` : a.desc, eased.length ? names(eased) : 'Nobody here is hurt', ...(a.effect && foes.length ? [`Burns ${names(foes)}`] : [])] });
             else {
               const lines = foes.map(said), risks = friends.map(x => `Hits ${said(x)}`);
+              if (a.spell === 'whistle-stop') lines.unshift('Foes only · lose reaction unless critical save · push 10 feet on failure');
               if (a.spell === 'gravity-well') lines.unshift(c.feats.has('still-point') ? 'Foes only · pull 10 feet and trip on a failed save' : 'Pull 10 feet on a failed save');
               if (fire?.cells.length) {
                 lines.push('Oil burns for two rounds');

@@ -1,4 +1,4 @@
-import { classMove } from './data/training';
+import { classMove, FIELD_MAGIC } from './data/training';
 import { weaponDice } from './progression';
 import { ABILITIES, type Ability, type DamageType, type Rank, SKILLS, SKILL_IDS, type Save, type Skill, proficiency } from './core';
 import type { Attack, CasterState, Creature, HeldShield } from './creature';
@@ -279,8 +279,11 @@ function casterState(b: Build, mods: Record<Ability, number>, feats: Set<string>
   }
   const focusMax = focusSpells.length ? 1 : 0;
   const training = classMove(b);
+  const classSpells = training?.tab === 'Magic' ? [training.id] : [];
+  const field = FIELD_MAGIC.find(m => m.cls === b.cls && feats.has(m.id));
+  if (level >= 9 && field) classSpells.push(field.id);
   return {
-    ...(training?.tab === 'Magic' && { classSpells: [training.id] }),
+    ...(classSpells.length && { classSpells }),
     cantrips, spells, slots: c.kind === 'spontaneous' ? c.slots + more : 0, kind: c.kind, dc: 10 + mod + prof, attack: mod + prof, mod, focus: focusMax, focusMax, focusSpells, spent: [],
     ...(b.font && b.cls === 'cleric' ? { font: { spell: b.font, left: 4 } } : {}), ...(b.cls === 'wizard' ? { bonded: true } : {}),
   };

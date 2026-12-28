@@ -1,3 +1,4 @@
+import { FIELD_MAGIC } from './data/training';
 import { rollDice } from './core';
 import type { Action } from './actions';
 import { momentum, parcel } from './courier';
@@ -26,6 +27,7 @@ const TRIP = { id: 'round-trip', cls: 'courier', name: 'Round Trip',
   text: 'Free once a fight. Return to the start of this turn’s Momentum run within one Stride. No reactions. Regain Momentum if spent.' };
 
 export const FIELD_LESSONS = [
+  ...FIELD_MAGIC.map(({ cls, id, name, text }) => ({ cls, id, name, text: text + ' Once a fight.' })),
   TRIP,
   BELLWIRE,
   CUT,

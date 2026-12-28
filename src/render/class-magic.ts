@@ -10,6 +10,7 @@ const paint = (color: string) => {
 const BELL = 3.8, DIAL = 1.55, CENTER = 1.12;
 
 export function signCenters(id: string, from: THREE.Vector3, targets: THREE.Vector3[], point?: THREE.Vector3) {
+  if (id === 'whistle-stop') return [from.clone().setY(from.y + 1.4), ...targets];
   if (id === 'dawn-bell') return [from.clone().setY(from.y + BELL)];
   if (id === 'miss-a-beat') return targets.map(t => t.clone().setY(t.y + DIAL));
   if (id === 'gravity-well' && point) return [point.clone().setY(CENTER)];
@@ -128,5 +129,47 @@ export function missedBeat(at: THREE.Vector3, still: boolean, color: string) {
     root.scale.setScalar(Math.min(1, t * 7, (1 - t) * 5));
     hand.rotation.z = t < 0.4 ? 2.6 - t * 5.5 : t < 0.6 ? 0.4 : -0.4 - (t - 0.6) * 6;
     rim.scale.setScalar(1 + Math.max(0, t - 0.55) * 0.7);
+  } };
+}
+
+/** Three pressure waves fan out from the whistle. Stop each ray at the edge of the spell's actual footprint. */
+export function whistleStop(from: THREE.Vector3, point: THREE.Vector3, cells: THREE.Vector3[], unit: number, still: boolean, color: string) {
+  const { root, light, trim, phase } = sign('whistle-stop', from, still, color);
+  const bearing = Math.atan2(point.x - from.x, point.z - from.z);
+  const facing = Math.round(bearing / (Math.PI / 4)) * Math.PI / 4;
+  const count = 32, step = Math.PI / (count * 2);
+  const rays = Array.from({ length: count }, (_, i) => {
+    const angle = facing + (i - count / 2 + 0.5) * step;
+    const x = Math.sin(angle), z = Math.cos(angle);
+    let limit = unit * 0.5;
+    for (const cell of cells) {
+      const dx = cell.x - from.x, dz = cell.z - from.z;
+      if (Math.abs(dx * z - dz * x) <= unit * 0.6) limit = Math.max(limit, dx * x + dz * z + 0.42);
+    }
+    return { x, z, angle, limit };
+  });
+  const main = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.18, 0.32), trim, count * 3);
+  const rim = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.09, 0.09), light, count * 3);
+  main.frustumCulled = rim.frustumCulled = false;
+  root.add(main, rim);
+  const pose = new THREE.Object3D();
+  const span = Math.max(...rays.map(r => r.limit));
+  return { root, life: 0.88, tick(k: number) {
+    const t = phase(k);
+    for (let i = 0; i < 3; i++) {
+      const d = span * (1.42 * t - i * 0.18);
+      for (const [j, ray] of rays.entries()) {
+        const fade = Math.max(0, Math.min(1, d - 0.35, ray.limit - d));
+        pose.rotation.y = ray.angle;
+        pose.position.set(ray.x * d, 0.3 + 0.18 * i, ray.z * d);
+        pose.scale.set(Math.max(0, d * step * 1.04), fade, fade);
+        pose.updateMatrix();
+        main.setMatrixAt(i * count + j, pose.matrix);
+        pose.translateZ(-0.27);
+        pose.updateMatrix();
+        rim.setMatrixAt(i * count + j, pose.matrix);
+      }
+    }
+    main.instanceMatrix.needsUpdate = rim.instanceMatrix.needsUpdate = true;
   } };
 }

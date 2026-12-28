@@ -3,7 +3,7 @@ import { type Action, type ActionTarget, type Command, actionsFor, aimed, approa
 import { type Creature, alive, condition, has, isHero, isUndead } from './creature';
 import { SPELLS } from './data/spells';
 import type { Encounter } from './encounter';
-import { type Pt, burst, cone, distance, key } from './grid';
+import { type Pt, burst, distance, key } from './grid';
 import { signalRoute } from './signals';
 import { runCable } from './relay';
 import { vaultRoute } from './field-lessons';
@@ -229,6 +229,10 @@ function maneuver(e: Encounter, c: Creature, foes: Creature[], find: (id: string
     if (trip) return trip;
   }
 
+  // Don't step out of a clear shot through a crowd to flank with a backup weapon.
+  const whistle = find('cast:whistle-stop:0');
+  if (whistle && foes.some(f => caughtIn(e, c, SPELLS[whistle.spell!]!, whistle.aim,
+    areaCells(e, c, whistle.aim, f.pos)).foes.length >= 2)) return null;
   const step = find('step');
   if (step?.aim.kind !== 'move') return null;
   const spots = [...step.aim.walks().values()].filter((w) => w.cost > 0).map((w) => w.path.at(-1)!);
@@ -305,6 +309,7 @@ function scoreSpell(e: Encounter, c: Creature, a: Action, foes: Creature[], cons
   const worth = (f: Creature) => {
     const expected = damage(f);
     let v = expected > 0 ? value(e, c, f, expected) + spread(f) : 0;
+    if (spell.id === 'whistle-stop' && e.canReact(f) && e.inReach(c, f, 5)) v += 6;
     const bonus = debuff[spell.id];
     if (bonus && a.preview && !e.immuneTo(f, 'mental') && !(spell.id === 'fear' && condition(f, 'frightened')) && !(spell.id === 'enfeeble' && condition(f, 'enfeebled')) && !(spell.id === 'grease' && condition(f, 'prone')) && !condition(f, 'unconscious')) { const [crit, hit, rest] = a.preview(f).odds; v += bonus * (crit * 1.5 + hit + rest * 0.25); }
     return v;
@@ -353,7 +358,7 @@ function scoreSpell(e: Encounter, c: Creature, a: Action, foes: Creature[], cons
       return;
     }
     case 'burst': { const aim = a.aim; for (const f of foes) if (distance(c.pos, f.pos) <= aim.range) consider(a, area(burst(f.pos, aim.radius)) * scarce, { point: f.pos }); return; }
-    case 'cone': { const aim = a.aim; for (const f of foes) if (e.gap(c, f) <= aim.length) consider(a, area(cone(c.pos, f.pos, aim.length)) * scarce, { point: f.pos }); return; }
+    case 'cone': { const aim = a.aim; for (const f of foes) if (e.gap(c, f) <= aim.length) consider(a, area(areaCells(e, c, aim, f.pos)) * scarce, { point: f.pos }); return; }
     case 'emanation': consider(a, area(burst(c.pos, a.aim.radius)) * scarce); return;
     default: return;
   }

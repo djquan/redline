@@ -58,7 +58,7 @@ export function caughtIn(e: Encounter, c: Creature, spell: Spell, aim: Aim, cell
     friends: [c, ...hit.filter(x => x.side === c.side)],
     foes: hit.filter(x => x.side !== c.side && alive(x) && isUndead(x)),
   };
-  const spares = (aim.kind === 'emanation' && !spell.damage && !spell.beneficial) || (spell.id === 'gravity-well' && has(c, 'still-point'));
+  const spares = spell.id === 'whistle-stop' || (aim.kind === 'emanation' && !spell.damage && !spell.beneficial) || (spell.id === 'gravity-well' && has(c, 'still-point'));
   return { foes: hit.filter((x) => alive(x) && x.side !== c.side), friends: spares ? [] : [...(spell.beneficial ? [c] : []), ...hit.filter((x) => x.side === c.side)] };
 }
 
@@ -212,6 +212,10 @@ function* cast(e: Encounter, c: Creature, spell: Spell, form: SpellForm, t: Acti
   let targets = cells.length ? caught : pick(t.creatures);
   if (form.target.kind === 'self') targets = [c];
   if (spell.id === 'gravity-well' && has(c, 'still-point')) targets = caughtIn(e, c, spell, aim, cells).foes;
+  if (spell.id === 'whistle-stop') {
+    // Clear the outer edge first so the nearer foes have somewhere to slide.
+    targets = caughtIn(e, c, spell, aim, cells).foes.sort((a, b) => e.gap(c, b) - e.gap(c, a));
+  }
   if (spell.id === 'dawn-bell') {
     const { friends, foes } = caughtIn(e, c, spell, aim, cells);
     targets = [...friends, ...foes];
@@ -304,6 +308,12 @@ export function morningCall(t: Creature) {
 }
 
 const EFFECTS: Record<string, Handler> = {
+  'whistle-stop': basic(function* ({ e, c }, t, d) {
+    if (d === 3) return;
+    if (e.canReact(t)) yield e.float(t, 'Reaction lost', 'bad');
+    e.spendReaction(t);
+    if (d < 2) yield* e.push(c, t, 10);
+  }),
   'gravity-well': basic(function* (x, t, d) {
     if (d >= 2 || !x.point) return;
     yield* x.e.push(x.c, t, 10, { toward: x.point });

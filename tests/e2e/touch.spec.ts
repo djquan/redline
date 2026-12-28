@@ -17718,3 +17718,40 @@ test('a courier can hand off a parcel, reload and follow the free Round Trip hom
   await move.tap();
   await expect(ticket).toHaveAttribute('aria-disabled', 'true');
 });
+
+test('Whistle Stop clears two foes past a friend and previews the safe cone', async ({ page }) => {
+  const resume = await trainingFight(page, {
+    scene: 'metro', time: 'night', seed: 2, challenge: 'easy',
+    party: [
+      { build: { ...PREMADES[5]!, level: 9, learned: ['whistle-stop'] }, at: { x: 6, y: 6 } },
+      { build: PREMADES[0]!, at: { x: 8, y: 7 } },
+    ],
+    foes: [
+      { id: 'orc-veteran', name: 'Gus', hp: 120, at: { x: 7, y: 6 } },
+      { id: 'orc-veteran', name: 'Tess', hp: 120, at: { x: 8, y: 6 } },
+    ],
+  }, false);
+  const magic = page.getByRole('tab', { name: 'Magic' }), card = page.locator('[data-action="cast:whistle-stop:0"]');
+  await magic.tap();
+  await expect(card.locator('svg[data-spell="whistle-stop"]')).toBeVisible();
+  await card.tap();
+  await settled(page, { x: 10, y: 6 });
+  const to = await page.evaluate(() => window.redline.stage.screenOf({ x: 10, y: 6 }));
+  await page.touchscreen.tap(to.x, to.y);
+  const tip = page.locator('.tip');
+  await expect(tip).toContainText('2 foes caught');
+  await expect(tip).toContainText('Foes only');
+  await expect(tip).not.toContainText(/Maren|Reactive Strike/);
+  expect(await lost(page, '.tip')).toEqual([]);
+  await tip.locator('.go').tap();
+  await page.waitForFunction(() => window.redline.stage.effects.root.getObjectByName('whistle-stop')?.visible);
+  const outcome = () => page.evaluate(() => {
+    const { e } = window.redline.battle!, m = e.get('maren');
+    return [e.active!.turn.actions, e.get('foe-0').pos.x, e.get('foe-1').pos.x, m.hp === m.maxHp,
+      !window.redline.stage.effects.root.getObjectByName('whistle-stop')];
+  });
+  await expect.poll(outcome, { timeout: 8500 }).toEqual([1, 9, 10, true, true]);
+  await expect(card).toHaveAttribute('aria-disabled', 'true');
+  await resume();
+  expect(await outcome()).toEqual([1, 9, 10, true, true]);
+});

@@ -111,6 +111,10 @@ const SOUNDS = {
     k.sweep(3150, 1250, 0.035, 0.13);
     for (const hz of [1292, 1311, 2548, 3542]) k.tone(hz, hz - 2, 1.3, hz < 1500 ? 0.095 : 0.028, { attack: 0.003 });
   },
+  whistle: (k: Kit) => {
+    k.sweep(1800, 570, 0.55, 0.18, { q: 1.5 });
+    for (const f of [977, 995]) k.tone(f, f * 1.09, 0.48, 0.066, { attack: 0.07 });
+  },
   bell: (k: Kit) => bell(k, 0),
   'all-clear': (k: Kit) => { bell(k, 0); bell(k, 0.38); },
   knock: (k: Kit) => {
