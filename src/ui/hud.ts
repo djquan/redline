@@ -527,11 +527,12 @@ export class Hud {
     });
     const signalShot = c.turn.attacks >= 2 ? list.find(a => a.id === 'crossfire' && !a.blocked && !controls.idle(a)) : undefined;
     const bonus = momentum(c)?.momentum;
+    const letter = list.find(a => a.id === 'chain-letter' && !a.blocked);
     const pass = list.find(a => a.id === 'relay' && !a.blocked && !controls.idle(a));
     const parcel = list.find(a => a.id === 'emergency-parcel' && !a.blocked && !controls.idle(a));
-    const runHint = bonus ? `+${bonus} on hit${pass ? ' · Attack → Relay' : ''}${parcel ? ' · Parcel heals' : ''}`
+    const runHint = letter ? `+${bonus} on hit · Attack → Chain Letter` : bonus ? `+${bonus} on hit${pass ? ' · Attack → Relay' : ''}${parcel ? ' · Parcel heals' : ''}`
       : has(c, 'running-start') && c.turn.actions && !c.turn.free.has('running-start') ? `Move ${runUp(c)} squares at once for Momentum` : null;
-    const cue = (tab: Tab) => tab === 'attack' ? parcel ?? pass ?? signalShot : tab === 'skill' ? release ?? greeting ?? aid : tab === 'move' ? rescue ?? room : tab === 'gear' ? push ?? timeCard ?? cable ?? signal ?? card ?? points ?? remedy : undefined;
+    const cue = (tab: Tab) => tab === 'attack' ? letter ?? parcel ?? pass ?? signalShot : tab === 'skill' ? release ?? greeting ?? aid : tab === 'move' ? rescue ?? room : tab === 'gear' ? push ?? timeCard ?? cable ?? signal ?? card ?? points ?? remedy : undefined;
     const inTab = (t: Tab) => list.filter((a) => (TABS.find((x) => x[0] === t)![2] as readonly string[]).includes(a.group));
     if (selected) this.tab = TABS.find(([, , groups]) => (groups as readonly string[]).includes(selected.group))![0];
     if (!inTab(this.tab).length) this.tab = 'attack';

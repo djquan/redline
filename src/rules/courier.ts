@@ -1,4 +1,5 @@
 import type { Action } from './actions';
+import { TRAINING } from './data/training';
 import { rollDice } from './core';
 import { type Creature, type Effect, alive, has } from './creature';
 import type { Encounter } from './encounter';
@@ -20,11 +21,34 @@ export function parcel(from: Creature, to: Creature, dice: string): Effect {
     expires: { when: 'end', who: to.id, turns: 1 } };
 }
 
+const ROUTE = 15;
+export const recipients = (e: Encounter, c: Creature) => e.allies(c).filter(x =>
+  alive(x) && !momentum(x) && e.gap(c, x) <= ROUTE && e.sees(c, x));
+
 export function courierActions(e: Encounter, c: Creature): Action[] {
   const held = momentum(c), bonus = held?.source === c.id && held.momentum;
   const blocked = bonus ? null : held ? 'Use the delivery you received first' : c.turn.free.has('running-start')
     ? 'Already spent this turn' : `Run ${runUp(c)} squares in one move first`;
   const out: Action[] = [];
+  if (has(c, 'chain-letter')) {
+    const { id, name, text, cost } = TRAINING.courier!;
+    const double = bonus === '1d8' ? '2d8' : '2d6';
+    out.push({
+      id, name, cost, group: 'class', blocked: c.used.has(id) ? 'Used this fight' : blocked,
+      desc: text + ' Once a fight.', aim: { kind: 'emanation', radius: ROUTE },
+      effect: x => '+' + (x === c ? double : bonus) + ' on hit',
+      run: function* () {
+        if (!bonus) return;
+        const friends = recipients(e, c);
+        c.used.add(id);
+        e.apply(c, parcel(c, c, double));
+        for (const x of friends) e.apply(x, parcel(c, x, bonus));
+        yield { event: { t: 'letters', id: c.id, targets: friends.map(x => x.id) } };
+        const sent = friends.length ? ' Sends +' + bonus + ' to ' + friends.map(x => x.name).join(', ') + '.' : '';
+        yield e.log(c.name + ' doubles Momentum to +' + double + '.' + sent, 'good');
+      },
+    });
+  }
   if (has(c, 'relay')) {
     const range = has(c, 'long-throw') ? 20 : 5;
     out.push({

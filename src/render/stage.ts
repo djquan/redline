@@ -1,3 +1,4 @@
+import { post } from './sixpence';
 import { cyl, glow } from './solids';
 import { rollingRoad, transferSlip } from './depot';
 import { RAIL_START, RAIL_END } from '../rules/trolley';
@@ -1479,6 +1480,34 @@ export class Stage {
   async stopTram(stopped: boolean) {
     const rollers = this.rollers;
     if (rollers) await this.transition(true, 1.35, t => rollers.brake(stopped ? t : 1 - t));
+  }
+
+  async sendLetters(id: string, targets: string[]) {
+    if (this.reduced) return;
+    const start = this.middle(id);
+    const routes = [id, ...targets].map(to => {
+      const plane = post('plane'), end = this.middle(to);
+      plane.name = 'chain-letter';
+      plane.position.copy(start);
+      this.world.add(plane);
+      return { plane, end };
+    });
+    try {
+      await this.transition(true, 0.79, t => {
+        const angle = 2 * Math.PI * t;
+        for (const [i, { plane, end }] of routes.entries()) {
+          const pos = plane.position.clone().lerpVectors(start, end, t);
+          pos.y += Math.sin(t * Math.PI) * (i ? 1.65 : 2.1);
+          if (!i) { pos.x += 1.35 * Math.sin(angle); pos.z += 1 - Math.cos(angle); }
+          plane.lookAt(pos);
+          plane.rotateZ(Math.sin(angle) * 0.55);
+          plane.position.copy(pos);
+          plane.scale.setScalar(Math.min(1, 6 * t, 6 * (1 - t)));
+        }
+      });
+    } finally {
+      for (const { plane } of routes) { plane.removeFromParent(); release(plane); }
+    }
   }
 
   async throwRope(id: string, target: string) {

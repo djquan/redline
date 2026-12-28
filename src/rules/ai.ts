@@ -69,6 +69,7 @@ function choose(e: Encounter, c: Creature): Command {
     const leg = find('stride') && e.trolley.route(e, c)?.legs[0];
     if (leg) return { action: 'stride', target: { point: leg.path.at(-1)! } };
   }
+  if (find('chain-letter')) return { action: 'chain-letter' };
   if (find('return-call')) return { action: 'return-call' };
   if (find('clock-out')) return { action: 'clock-out' };
   const ticket = find('throw-ticket')?.aim;

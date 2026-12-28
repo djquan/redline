@@ -10,6 +10,8 @@ export interface Training {
 }
 
 export const TRAINING: Record<string, Training> = {
+  courier: { id: 'chain-letter', name: 'Chain Letter', tab: 'Attack', cost: 0,
+    text: 'Build Momentum, then double your bonus and send the original die to each friend you can see within 15 feet. Each delivery lasts for one hit.' },
   ranger: { id: 'reel-in', name: 'Reel In', tab: 'Attack', cost: 1,
     text: 'Use Hunt Prey first. Pull your prey up to 15 feet from within 30. They’re grabbed until they Escape, you move or your next turn starts.' },
   rogue: { id: 'light-fingers', name: 'Light Fingers', tab: 'Attack', cost: 1,

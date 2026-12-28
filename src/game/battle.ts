@@ -1,3 +1,4 @@
+import { momentum, recipients } from '../rules/courier';
 import { KAVI } from '../story/market';
 import type { TrolleyRoute } from '../rules/trolley';
 import { usesTimeCard } from '../rules/time-cards';
@@ -425,6 +426,15 @@ export class Battle {
         this.lit(null); hud.refresh();
         return;
       }
+      case 'letters': {
+        stage.keepInView(ev.id);
+        actor(ev.id)?.once('Throw');
+        sound.play('pages');
+        await stage.sendLetters(ev.id, ev.targets);
+        for (const id of [ev.id, ...ev.targets]) stage.float(id, '+' + momentum(e.get(id))!.momentum, 'good');
+        hud.refresh();
+        return stage.wait(0.32);
+      }
       case 'rope': {
         stage.showBoth(ev.id, ev.target);
         sound.play('swing');
@@ -589,8 +599,9 @@ export class Battle {
     const actions = actionsFor(e, c);
     stage.keepInView(c.id);
     if (this.settings.autoEnd && this.undoTo === null && c.turn.actions === 0 && !actions.some(a => a.id === 'borrow-hour' && !a.blocked)) {
+      const send = actions.some(a => a.id === 'chain-letter' && !a.blocked) && recipients(e, c).length;
       const relay = actions.find(a => a.id === 'relay' && !a.blocked)?.aim;
-      if (relay?.kind !== 'creature' || !e.creatures.some(x => !relay.why(x))) return Promise.resolve({ action: 'end' });
+      if (!send && (relay?.kind !== 'creature' || !e.creatures.some(x => !relay.why(x)))) return Promise.resolve({ action: 'end' });
     }
     const stride = actions.find((a) => a.id === 'stride')!, stand = actions.find((a) => a.id === 'stand' && !a.blocked);
     if (this.march?.id === c.id) {
@@ -831,7 +842,7 @@ export class Battle {
           }
           else {
             const { cells, foes, friends, fire } = splash(a, point);
-            const kind = a.spell ? SPELLS[a.spell]!.beneficial : a.id === 'signature';
+            const kind = a.spell ? SPELLS[a.spell]!.beneficial : a.id === 'signature' || a.id === 'chain-letter';
             groups[kind ? 'aid' : 'danger'] = fire ? [...cells, ...fire.cells] : cells;
             const said = (x: Creature) => {
               const p = a.preview?.(x), hurt = p?.damage && Math.round(p.damage[0]);
@@ -839,7 +850,9 @@ export class Battle {
             };
             const names = (xs: Creature[]) => xs.map((x) => (a.effect && x.side === c.side ? `${x.name} (${x.hp} of ${x.maxHp})` : x.name)).join(', ');
             const eased = a.effect ? friends.filter((x) => x.hp < x.maxHp) : friends;
-            if (kind) hud.tip({ ...here, title: a.name, lines: [a.effect ? `${a.effect(c)} each` : a.desc, eased.length ? names(eased) : 'Nobody here is hurt', ...(a.effect && foes.length ? [`Burns ${names(foes)}`] : [])] });
+            if (a.id === 'chain-letter') hud.tip({ ...here, title: a.name,
+              lines: friends.map(x => (x === c ? 'You' : x.name) + ' · ' + a.effect!(x)) });
+            else if (kind) hud.tip({ ...here, title: a.name, lines: [a.effect ? `${a.effect(c)} each` : a.desc, eased.length ? names(eased) : 'Nobody here is hurt', ...(a.effect && foes.length ? [`Burns ${names(foes)}`] : [])] });
             else {
               const lines = foes.map(said), risks = friends.map(x => `Hits ${said(x)}`);
               if (fire?.cells.length) {
@@ -860,6 +873,10 @@ export class Battle {
 
       const splash = (a: Action, point: Pt) => {
         if (a.aim.kind === 'oil') return { cells: [point], fire: e.flash([point]), foes: [], friends: [] };
+        if (a.id === 'chain-letter') {
+          const friends = [c, ...recipients(e, c)];
+          return { cells: friends.flatMap(x => e.cells(x)), friends, foes: [], fire: null };
+        }
         // Nonmagical emanations use distance, including around cover, just like their effects.
         if (!a.spell && a.aim.kind === 'emanation') {
           const { radius } = a.aim;

@@ -24,6 +24,7 @@ export type Maneuver = 'shove' | 'trip' | 'grapple';
 export type SignatureMove = 'gate' | 'cups' | 'cornered' | 'encore' | 'foretold';
 export type GameEvent =
   | { t: 'log'; text: string; detail?: string; tone: Tone }
+  | { t: 'letters'; id: string; targets: string[] }
   | { t: 'rope'; id: string; target: string }
   | { t: 'lift'; id: string; target: string; silver: number }
   | { t: 'ticket'; id: string; dog: string }

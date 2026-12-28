@@ -1,4 +1,6 @@
 import { expect, test } from 'vitest';
+import { decide } from '../../src/rules/ai';
+import { momentum, parcel } from '../../src/rules/courier';
 import { actionsFor, sortie } from '../../src/rules/actions';
 import { problems, toCreature } from '../../src/rules/character';
 import { SeededRng } from '../../src/rules/core';
@@ -121,4 +123,42 @@ test('a spare delivery expires at the end of the recipient’s turn, even if unu
   expect(charged(m)).toBe(true);
   s = flow.next({ action: 'end' }); next();
   expect(charged(m)).toBe(false);
+});
+
+test('Chain Letter doubles a solo delivery without spending an action or a second run', () => {
+  const c = toCreature({ ...courier('back-streets'), level: 5 }), w = foe('wolf');
+  const e = arena([[c, 2, 5], [w, 5, 5]]);
+  const letters = () => actionsFor(e, c).find(a => a.id === 'chain-letter');
+  expect(letters()?.blocked).toMatch(/Run 2/);
+  act(e, c, 'stride', { point: { x: 4, y: 5 } });
+  expect(momentum(c)?.momentum).toBe('1d6');
+  const ordinary = e.expected(c, c.attacks[0]!, w)[0];
+  expect(decide(e, c)).toEqual({ action: 'chain-letter' });
+  act(e, c, 'chain-letter');
+  expect(c.turn.actions).toBe(2);
+  expect(e.expected(c, c.attacks[0]!, w)[0]).toBe(ordinary + 3.5);
+  expect(letters()?.blocked).toContain('Used');
+  act(e, c, 'chain-letter');
+  expect(momentum(c)?.momentum).toBe('2d6');
+  drive(e.strike(c, c.attacks[0]!, w));
+  expect(momentum(c)).toBeUndefined();
+});
+
+test('a letter copies the original die to visible friends only, including after the last action', () => {
+  const c = toCreature({ ...courier(), level: 5 }), w = foe('wolf'), near = hero('maren'), far = hero('grukka');
+  const other = toCreature({ ...courier(), id: 'runner2', level: 5 }), busy = hero('pip'), hidden = hero('ilyrene');
+  const e = arena([[c, 1, 5], [near, 7, 5], [far, 8, 5], [other, 4, 4], [busy, 4, 6], [hidden, 4, 2], [w, 5, 5]]);
+  e.grid.at({ x: 4, y: 3 })!.sight = true;
+  e.apply(busy, parcel(other, busy, '1d6'));
+  c.turn.actions = 1;
+  act(e, c, 'stride', { point: { x: 4, y: 5 } });
+  expect(c.turn.actions).toBe(0);
+  const { events } = act(e, c, 'chain-letter');
+  expect(events).toContainEqual({ t: 'letters', id: c.id, targets: [near.id, other.id] });
+  expect(momentum(c)?.momentum).toBe('2d8');
+  expect(momentum(near)).toEqual(parcel(c, near, '1d8'));
+  expect(momentum(other)).toEqual(parcel(c, other, '1d8'));
+  expect(actionsFor(e, other).find(a => a.id === 'chain-letter')?.blocked).toContain('received');
+  expect(momentum(busy)).toEqual(parcel(other, busy, '1d6'));
+  expect([w, far, hidden].some(charged)).toBe(false);
 });

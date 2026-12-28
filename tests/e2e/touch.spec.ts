@@ -17321,3 +17321,37 @@ test('Grukka can rope marked prey, Continue with a taut line and let go by stepp
   await page.locator('.tip .go').tap();
   await expect.poll(pulled).toEqual([8, false, false]);
 });
+
+test('Chain Letter shows the two bonuses before a courier launches the planes', async ({ page }) => {
+  const resume = await trainingFight(page, {
+    scene: 'metro', time: 'night', seed: 3,
+    party: [
+      { build: { ...deliveryHero(), level: 5 }, at: { x: 2, y: 8 } },
+      { build: PREMADES[0]!, at: { x: 6, y: 8 } },
+    ],
+    foes: [{ id: 'wolf', at: { x: 14, y: 8 } }],
+  }, false);
+  const send = page.locator('[data-action=chain-letter]');
+  await expect(send).toHaveAttribute('aria-disabled', 'true');
+  await settled(page, { x: 5, y: 8 });
+  const to = await page.evaluate(() => window.redline.stage.screenOf({ x: 5, y: 8 }));
+  await page.touchscreen.tap(to.x, to.y);
+  await page.locator('.tip .go').tap();
+  await expect(page.locator('.whose .running')).toHaveText('+1d8');
+  await page.getByRole('tab', { name: 'Attack' }).tap();
+  await send.tap();
+  await expect(page.locator('.tip')).toContainText('You · +2d8');
+  await expect(page.locator('.tip')).toContainText('Maren Holt · +1d8');
+  expect(await lost(page, '.tip, .bar .confirm')).toEqual([]);
+  await page.getByRole('button', { name: 'Use Chain Letter' }).tap();
+  await page.waitForFunction(() => window.redline.stage.world.getObjectsByProperty('name', 'chain-letter').length === 2);
+  await expect(page.locator('.whose .running')).toHaveText('+2d8');
+  const check = () => page.evaluate(() => {
+    const { stage, battle } = window.redline, e = battle!.e;
+    return [e.active!.turn.actions, e.get('maren').effects.find(x => x.id === 'momentum')?.momentum, !!stage.world.getObjectByName('chain-letter')];
+  });
+  expect(await check()).toEqual([2, '1d8', false]);
+  await resume();
+  expect(await check()).toEqual([2, '1d8', false]);
+  await expect(send).toHaveAttribute('aria-disabled', 'true');
+});
