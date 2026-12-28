@@ -1629,6 +1629,9 @@ export class Stage {
     if (!this.bubble?.el.classList.contains('speaker-name')) return;
     this.bubble.el.remove(); this.bubble = null;
   }
+  private speakerSpace(actor: Actor) {
+    return Math.max(18, actor.height * 0.45 * this.host.clientHeight / (2 * this.zoom));
+  }
   /** Keeps what somebody is saying over their head while either of them moves. */
   private follow() {
     const u = this.bubble && this.units.get(this.bubble.id);
@@ -1636,7 +1639,7 @@ export class Stage {
     const { el } = this.bubble, at = this.project(u.actor.root.position.clone().setY(u.actor.root.position.y + u.actor.labelHeight)), i = this.insets, half = el.offsetWidth / 2 + 8;
     const right = this.host.clientWidth - i.right, top = i.top + this.groupClearance() + el.offsetHeight + 8;
     // On short screens a clamped name can completely cover the speaker.
-    const space = Math.max(18, u.actor.height * 0.45 * this.host.clientHeight / (2 * this.zoom));
+    const space = this.speakerSpace(u.actor);
     let side = 0;
     if (el.classList.contains('speaker-name') && this.performance?.nameSide !== 'above' && (at.y < top || this.performance?.nameSide)) {
       if (this.performance?.nameSide === 'left') side = -1;
@@ -1920,11 +1923,20 @@ export class Stage {
       if (actor) {
         const room = this.host.clientHeight - this.insets.top - this.insets.bottom;
         const head = actor.labelHeight * Math.cos(PITCH) * this.host.clientHeight / (2 * this.zoom);
-        const above = this.bubble.el.offsetHeight + head + 22;
+        const name = this.bubble.el.offsetHeight + 8;
+        const above = name + head + 14;
         // A cut to a prop can already put the speaker near the bottom edge.
         // Don't reserve headroom twice and push their body under the text.
         const offset = Math.max(0, this.across(actor.root.position.clone().sub(this.goal)).y);
         want.y += Math.max(0, Math.min(room - 10, above) - room / 2 - offset);
+        // If the name won't fit above a close-up, give it just enough room
+        // on the right. Leave deliberate pans and two-person shots alone.
+        if (room - 10 < name + head && actor.root.position.equals(this.goal)) {
+          const width = this.host.clientWidth - this.insets.left - this.insets.right;
+          const space = this.speakerSpace(actor);
+          const beside = space + this.bubble.el.offsetWidth + 18;
+          if (beside + space <= width) want.x -= Math.max(0, beside - width / 2);
+        }
       }
     }
     if (cut) { Object.assign(this.shift, want); this.frameCamera(); }

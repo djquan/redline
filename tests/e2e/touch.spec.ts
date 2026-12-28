@@ -8423,6 +8423,26 @@ test('the Motorman counts the passenger who escaped through the blackboard', asy
   await expect(page.locator('.dialogue')).toContainText('where’s the fellow in the wet hat');
 });
 
+test('the Motorman stays clear of his name while you weigh his offer on a small screen', async ({ page }) => {
+  await page.setViewportSize({ width: 344, height: 545 });
+  await openStory(page, 'last-train', tale([], w => w.flag('hands')), 7, { largeText: true, reduceMotion: true });
+  await reach(page, '.dialogue:has-text("You’re late.") .next');
+  await expect(page.locator('[data-choice=tired]')).toBeVisible();
+  await expect(page.locator('.speaker-name')).toHaveText('The Motorman');
+  for (const [width, height] of [[344, 545], [320, 480], [568, 320], [704, 850]] as const) {
+    await page.setViewportSize({ width, height });
+    await expect.poll(() => page.evaluate(() => {
+      const stage = window.redline.stage, actor = stage.units.get('foe-0')!.actor;
+      const face = stage.project(actor.root.position.clone().setY(actor.height * 0.74));
+      const label = document.querySelector('.speaker-name')!.getBoundingClientRect();
+      const gap = Math.max(label.left - face.x, face.x - label.right, face.y - label.bottom);
+      return gap > 8 && label.left >= 0 && label.right <= innerWidth &&
+        document.elementFromPoint(face.x, face.y)?.tagName === 'CANVAS' &&
+        document.elementFromPoint(label.left + label.width / 2, label.top + label.height / 2)?.tagName === 'CANVAS';
+    }), { message: String(width), timeout: 3000 }).toBe(true);
+  }
+});
+
 test('saved riders are at the return platform and lost riders are in the last car', async ({ page }) => {
   await page.setViewportSize({ width: 751, height: 390 });
   await openStory(page, 'last-train', tale([], w => w.flag('riders-saved')));
