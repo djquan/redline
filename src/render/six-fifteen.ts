@@ -144,7 +144,7 @@ export function greenMove(set: THREE.Object3D, route: GreenMove) {
 }
 
 /** The sign stays when the stop lends the library a bench. */
-export function greenStop() {
+export function greenStop(young = false) {
   const stop = new THREE.Group(), bench = new THREE.Group(), buds = new THREE.Group();
   bench.name = 'green-bench';
   buds.name = 'bench-sprouts';
@@ -167,6 +167,12 @@ export function greenStop() {
     const x = Math.cos(i * 2.36) * 0.86;
     const bud = cyl(buds, 0.023, 0.156, 0.45, x, 1.54, -0.24 + Math.cos(i) * 0.089, i % 3 ? shade : leaf, 5);
     bud.rotation.z = Math.sin(i * 2.1) * 1.06;
+  }
+  if (young) {
+    buds.visible = true;
+    batchSolids(bench, paints);
+    batchSolids(buds, paints);
+    return stop;
   }
   const post = new THREE.Group();
   post.position.set(1.33, 0, -0.37);

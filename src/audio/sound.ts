@@ -116,6 +116,7 @@ const SOUNDS = {
     for (const f of [977, 995]) k.tone(f, f * 1.09, 0.48, 0.066, { attack: 0.07 });
   },
   bell: (k: Kit) => bell(k, 0),
+  'three-bells': (k: Kit) => { for (const delay of [0, 0.5, 1]) bell(k, delay); },
   'all-clear': (k: Kit) => { bell(k, 0); bell(k, 0.38); },
   knock: (k: Kit) => {
     for (const delay of [0, 0.19]) {

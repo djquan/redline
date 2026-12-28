@@ -52,6 +52,7 @@ export const PROPS = {
   'lantern-post': m('halloween/post_lantern', 1, 1, 'post'), lantern: m('halloween/lantern_standing', 1, 1, 'deco'), altar: b('altar', 2, 1, 'low'), 'skull-candle': m('halloween/skull_candle', 1, 1, 'deco'), 'skull-post': m('halloween/post_skull', 1, 1, 'post'),
   'choir-window': b('choir-window', 4, 1, 'solid', { tall: true }), 'air-pump': b('air-pump', 4, 1, 'solid', { tall: true }),
   'summer-chair': b('summer-chair', 1, 1, 'low'), 'lock-tower': b('lock-tower', 1, 1, 'solid', { tall: true }),
+  'bean-patch': b('bean-patch', 2, 1, 'low'),
   'green-stop': b('green-stop', 1, 1, 'low'),
   'walking-pear': b('walking-pear', 1, 1, 'post', { tall: true }), 'seed-library': b('seed-library', 4, 3, 'solid'),
   'dead-tree': m('halloween/tree_dead_large', 1, 1, 'post', { tall: true }), pine: m('halloween/tree_pine_orange_large', 1, 1, 'post', { tall: true }), 'pine-small': m('halloween/tree_pine_orange_medium', 1, 1, 'post', { tall: true }), 'pine-gold': m('halloween/tree_pine_yellow_large', 1, 1, 'post', { tall: true }), 'pine-gold-small': m('halloween/tree_pine_yellow_medium', 1, 1, 'post', { tall: true }),

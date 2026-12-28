@@ -930,7 +930,7 @@ export const SCENES: Record<string, Scene> = {
       at('brake-stand', 8, 7), at('brake-stand', 13, 7), at('brake-stand', 8, 9), at('brake-stand', 13, 9),
       at('streetlight', 7, 5), at('streetlight', 14, 5), at('ballast-wagon', RAIL_START.x, RAIL_START.y), at('barrier', 3, 5),
       at('barrier', 17, 9), at('stairRail', 16, 2), at('stairRail', 17, 2), at('crates', 19, 11),
-      at('streetlight', 7, 10), at('streetlight', 14, 10), at('bush', 2, 11), at('bush', 3, 11),
+      at('streetlight', 7, 10), at('streetlight', 14, 10), at('bean-patch', 2, 11),
       at('holly', 1, 11), at('payphone', 19, 2, 1), at('suitcase', 6, 11), at('mail-cart', 15, 11),
     ],
     lamps: [lamp(7, 5), lamp(14, 5), lamp(7, 10), lamp(14, 10)],

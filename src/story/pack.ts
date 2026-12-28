@@ -24,12 +24,17 @@ import { SCENES } from '../world/scenes';
 import type { Tale, World } from './world';
 
 export const SLOTS = 2;
-const SOURCES = ['Battle', 'Thornwood chest', 'Crypt chest', 'Lost Property', 'Mill chest', 'Signal chest', 'Ferry chest', 'May Flowers', 'Suds on Eighth'] as const;
+const SOURCES = ['Battle', 'Thornwood chest', 'Crypt chest', 'Lost Property', 'Mill chest', 'Signal chest', 'Ferry chest', 'May Flowers', 'Suds on Eighth', 'The High Road'] as const;
 export type Find = { id: string; stamp?: Stamp; source: typeof SOURCES[number]; scene?: string };
 export interface Spoils { drops: string[]; stamps?: Stamps; chest?: string; scene?: string }
 
 export const carriesBadge = (t: Tale) => !t.flags.includes('motorman-badge') &&
   (t.flags.includes('badge') || t.flags.includes('badge-used'));
+
+// A quest can also award a random find. Honor past returns and old saves with personal packs.
+export function foundBefore(t: Tale, id: string) {
+  return t.flags.includes('returned-' + id) || t.pack?.some(f => f.id === id) || Object.values(t.finds).some(ids => ids.includes(id));
+}
 
 /** Shared finds travel with the pack. A personal whistle stays with its owner. */
 export function whistleForMilo(w: World) {

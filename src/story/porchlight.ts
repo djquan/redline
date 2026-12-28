@@ -1,5 +1,6 @@
 import type { Director, Speaker } from './director';
 import { FLOWERS } from './rescue';
+import { foundBefore } from './pack';
 import type { World } from './world';
 
 export const BARBARA: Required<Speaker> = {
@@ -14,8 +15,7 @@ export async function tomatoSeeds(d: Director, w: World) {
   if (w.has('city-divide')) await d.say(FLOWERS, 'My six jars are still down there. I’ve got enough in the hem of my coat to get us started.');
   else await d.say(FLOWERS, 'I came all this way with six jars and nothing to plant. Those tomatoes won’t grow in anything else.');
   await d.say(FLOWERS, 'My sister Barbara’s the one that saved the seed every year. Last thing I said to her was to mind her own business. She has.');
-  const cash = w.has('returned-glasshouse') || w.tale.pack?.some(f => f.id === 'glasshouse')
-    || Object.values(w.tale.finds).some(ids => ids.includes('glasshouse'));
+  const cash = foundBefore(w.tale, 'glasshouse');
   const give = await d.choose(FLOWERS, 'Two seeds. What would you do?', [
     { id: 'one-each', text: '“Put one in the post to Barbara. Keep the other.”', ...(!cash && { stamp: 'sprint', why: 'Pocket Greenhouse · +5 feet of Speed' }) },
     { id: 'market-box', text: '“Plant them here. There’s a whole street full of empty windows.”', ...(!cash && { stamp: 'aid', why: 'Pocket Greenhouse · Extra potion' }) },

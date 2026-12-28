@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 import { RUN_FOES } from '../../src/rules/data/monsters';
 import { SCENES, buildGrid } from '../../src/world/scenes';
+import { validPack } from '../../src/story/pack';
 import { SHIFTS } from '../../src/story/shifts';
 import { arena, foe, hero } from './harness';
 import { read } from './reader';
@@ -80,5 +81,22 @@ test('both clues at Suds lead to a found pair and one Tin Snail, even after a wr
     expect(trip.lines.some(l => l.includes('polka dots'))).toBe(wrong);
     expect(trip.fights.some(f => f.scene === 'laundry')).toBe(false);
     expect(trip.tale.pack?.filter(item => item.id === 'snail')).toEqual([{ id: 'snail', stamp: 'sprint', source: 'Suds on Eighth', scene: 'laundry' }]);
+  }
+});
+
+test.each(['flower', 'wire'])('a second look after %s finds the lunch line and the little drummer exactly once', async first => {
+  for (const heat of ['mild', 'hot']) {
+    const plan = ['roofs', 'more-roof', 'lunch-' + heat, 'splice'];
+    const trip = await read(81, { fullCampaign: true, through: 'shift-1', quit: 0.22,
+      lean: (cs, w) => w.has('market-hearing') ? plan.find(id => cs.some(c => c.id === id)) : undefined,
+      visit: ids => ids.includes('weight') ? [first, 'flower', 'wire'].find(id => ids.includes(id)) : undefined,
+    });
+    expect(trip.problems).toEqual([]);
+    expect(trip.tale.flags).toEqual(expect.arrayContaining(['garden-wire', 'far-phone', 'lunch-' + heat, 'high-rail', 'shift-roofs']));
+    expect(trip.tale.pack?.filter(f => f.id === 'bandstand')).toEqual([{
+      id: 'bandstand', stamp: heat === 'hot' ? 'cargo' : 'aid', source: 'The High Road', scene: 'roofs',
+    }]);
+    expect(validPack(trip.tale)).toBe(true);
+    expect(trip.fights.some(f => f.scene === 'roofs')).toBe(false);
   }
 });

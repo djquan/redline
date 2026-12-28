@@ -19298,3 +19298,53 @@ test('the whole party returns from the far phone to the west brake before combat
   await expect(page.locator('.end:visible')).toBeVisible({ timeout: 60_000 });
   expect(await page.evaluate(() => window.redline.battle!.line.plan.party.map(c => [c.at.x, c.at.y]))).toEqual(west);
 });
+
+for (const hot of [true, false]) test('the rooftop lunch line brings up ' + (hot ? 'three bells and a little drummer' : 'one bell and spare change'), async ({ page }) => {
+  await page.setViewportSize(hot ? { width: 360, height: 713 } : { width: 695, height: 344 });
+  await openStory(page, 'shift-1', tale(['grukka', 'maren'], w => {
+    w.end('open');
+    w.tale.level = 6;
+    if (!hot) w.openChest({ id: 'bandstand', source: 'Battle' });
+    w.flag('green-bench-gone');
+  }), 7, { reduceMotion: !hot });
+  await reach(page, '[data-choice=roofs]');
+  const view = () => page.evaluate(() => {
+    const { stage } = window.redline;
+    function visible(name: string) {
+      const model = stage.world.getObjectByName(name);
+      if (!model) return false;
+      for (let part = model.parent; part; part = part.parent) if (!part.visible) return false;
+      const p = stage.project(model.getWorldPosition(model.position.clone()));
+      return model.visible && p.x > 0 && p.x < innerWidth && p.y > 0 && p.y < document.querySelector('.dialogue')!.getBoundingClientRect().top;
+    }
+    return {
+      bell: visible('lunch-bell'), bean: visible('roof-bean'), bench: visible('roof-bench'),
+      basket: visible('lunch-basket'), pan: visible('onion-pan'), drum: visible('basket-bandstand'),
+      driver: stage.units.get('extra-brakeman')?.actor.root.position.toArray(),
+      car: stage.world.getObjectByName('ballast-wagon')?.position.x,
+    };
+  });
+  await reach(page, '.marker:has-text("Inspect the rooftop garden")');
+  await expect(page.locator('.dialogue')).toContainText('runner bean');
+  await expect.poll(view).toMatchObject({ bean: true, bell: true, bench: true });
+  await reach(page, '[data-choice=more-roof]');
+  await reach(page, '.marker:has-text("Try the far phone")');
+  await reach(page, '.dialogue:has-text("both ends") .next');
+  await expect(page.locator('.dialogue')).toContainText('three');
+  await expect.poll(view).toMatchObject({ pan: true });
+  await reach(page, hot ? '[data-choice=lunch-hot]' : '[data-choice=lunch-mild]');
+  await expect(page.locator('.dialogue')).toContainText(hot ? 'drummer' : 'silver');
+  await expect.poll(view).toMatchObject({ basket: true, drum: hot });
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.dialogue')).toContainText(hot ? 'drummer' : 'silver');
+  await expect.poll(view).toMatchObject({ basket: true, drum: hot });
+  await reach(page, '[data-choice=splice]');
+  await reach(page, '.dialogue:has-text("winding motion") .next');
+  await expect.poll(view).toMatchObject({ car: 34, driver: [34.52, 0.82, 17] });
+  await reach(page, '.dialogue:has-text("One more shift") .next');
+  await expect.poll(async () => (await saved(page)).chapter).toBe('shift-2');
+  const band = (await saved(page)).tale.pack!.filter(f => f.id === 'bandstand');
+  expect(band).toHaveLength(1);
+  expect(band[0]?.source).toBe(hot ? 'The High Road' : 'Battle');
+});

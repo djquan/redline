@@ -229,7 +229,7 @@ function catPin() {
   return finish();
 }
 
-function bandstand() {
+export function bandstand() {
   const { round, panel, oval, finish } = swatch('little-drummer');
   const scarlet = '#c83a3b', green = '#076659';
   round(green, 0.201, 0.212, 0.068, 0, -0.155, 0);

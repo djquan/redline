@@ -2,6 +2,7 @@ import type { Cast } from '../rules/monster';
 import type { Director } from './director';
 import { ALBA, here } from './number-six';
 import { as, only } from './people';
+import { foundBefore } from './pack';
 import type { World } from './world';
 
 const red = { x: 13, y: 7 }, boss = here(ALBA, 'alba', 6, 5, 9, 5);
@@ -79,7 +80,7 @@ async function matchSocks(d: Director, w: World) {
 }
 
 async function reward(d: Director, w: World) {
-  if (w.has('returned-snail') || w.tale.pack?.some(f => f.id === 'snail') || Object.values(w.tale.finds).some(ids => ids.includes('snail'))) {
+  if (foundBefore(w.tale, 'snail')) {
     w.earn(16);
     await d.say(ALBA, 'You already found the Tin Snail? Then this is yours. 16 silver. That’s the reward for finding the other sock.');
   } else {

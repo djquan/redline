@@ -48,9 +48,10 @@ import { expressWarning } from './express';
 import { type Pt, same } from '../rules/grid';
 import type { Look } from '../rules/look';
 import { greenMove, stormDrains } from './six-fifteen';
+import { lunchLine } from './lunch-line';
 import { suds } from './suds';
 import { tideCourt } from './tidecourt';
-import type { SudsMove, BlueMove, GreenMove, SupperShot, Bystander, StoryShot } from '../story/director';
+import type { RoofMove, SudsMove, BlueMove, GreenMove, SupperShot, Bystander, StoryShot } from '../story/director';
 import { type Placed, footprintOf, propDef } from '../world/props';
 import type { Scene, TimeOfDay } from '../world/scenes';
 import { arrangeMarkers, edgeButton, explorationFrame, tipReaches } from './markers';
@@ -235,6 +236,7 @@ export class Stage {
   private leaveLog?: () => void;
   private performance?: Performance;
   private cutCamera = false;
+  private rooftop?: ReturnType<typeof lunchLine>;
   private washers?: ReturnType<typeof suds>;
   private locks?: ReturnType<typeof tideCourt>;
   private orchard?: ReturnType<typeof orchardDoor>;
@@ -486,6 +488,7 @@ export class Stage {
     if (scene.id === 'birthday') this.breeze = partyBreeze(this.set);
     if (scene.id === 'saucer') this.terrapin = saucer(this.set);
     if (scene.id === 'lowfell') this.flood = millRace(this.set, scene.map);
+    if (scene.id === 'roofs') this.rooftop = lunchLine(this.set);
     if (scene.id === 'laundry') this.washers = suds(this.set, time === 'night');
     if (scene.id === 'tidecourt') this.locks = tideCourt(this.set);
     if (scene.id === 'tavern') this.dust = moonlight(this.set);
@@ -758,6 +761,7 @@ export class Stage {
     this.leaveLog?.();
     this.leaveLog = undefined;
     this.camp = undefined;
+    this.rooftop = undefined;
     this.washers = undefined;
     this.locks = undefined;
     this.orchard = undefined;
@@ -1161,6 +1165,11 @@ export class Stage {
 
   campDetail(item: CampDetail, visible: boolean, hero: string) {
     this.camp?.detail(item, visible, hero);
+  }
+
+  async roofMove(name: RoofMove, animate: boolean) {
+    const roof = this.rooftop;
+    if (roof) await this.transition(animate, name === 'roof-hot' || name === 'roof-bandstand' || name === 'roof-change' ? 1.65 : 0.75, t => roof.move(name, t));
   }
 
   async laundryMove(name: SudsMove, animate: boolean) {
@@ -2599,6 +2608,7 @@ export class Stage {
     this.recorded.tick(t, instant);
     this.track.material.opacity = instant ? 0.92 : 0.85 + Math.sin(t * 5) * 0.14;
     this.dawn?.tick(dt, instant);
+    this.rooftop?.tick(t, !instant && this.units.has('extra-sanjay'));
     this.washers?.tick(t, instant);
     this.locks?.tick(t, dt, instant);
     this.orchard?.tick(dt, instant);

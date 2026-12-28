@@ -96,8 +96,11 @@ export function ballastWagon() {
     box(g, 0.16, 0.15, 1.64, side * 1.78, 1.37, 0, brass);
     box(g, 0.18, 0.17, 1.2, side * 1.78, 1.36, 0, green);
   }
+  const extra = new THREE.Group();
+  extra.name = 'extra-ballast';
+  g.add(extra);
   for (let n = 0; n < 4; n++) {
-    box(g, 1.44, 0.142, 1.4, -0.88, 0.82 + n * 0.158, 0, n % 2 ? iron : edge);
+    box(n < 2 ? g : extra, 1.44, 0.142, 1.4, -0.88, 0.82 + n * 0.158, 0, n % 2 ? iron : edge);
   }
   for (const x of [-1.3, -0.46]) box(g, 0.147, 0.69, 1.47, x, 0.82, 0, brass);
   cyl(g, 0.072, 0.1, 1.08, 1.41, 0.82, 0, iron);
