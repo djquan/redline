@@ -18069,6 +18069,38 @@ test('a solo passenger can light the return lamps and send Saucer downriver', as
   await expect.poll(async () => (await saved(page)).tale.flags).toContain('ferry-river');
 });
 
+test('two lamps strip the Mudhook’s armour and the weaker fight survives a fold and reload', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 620 });
+  await openStory(page, 'night-ferry', tale(['pip', 'ilyrene', 'grukka'], w => {
+    w.end('open'); w.tale.level = 9;
+  }), 31, { reduceMotion: true, lessons: false });
+  const plates = () => page.evaluate(() => [1, 2].map(i =>
+    window.redline.stage.units.get('foe-0')?.actor.root.getObjectByName('drum-plate-' + i)?.visible));
+  await reach(page, '[data-choice=step-aboard]');
+  await reach(page, '.dialogue:has-text("End with a sound") .next');
+  expect(await plates()).toEqual([true, true]);
+  await reach(page, '.marker:has-text("Star lamp")');
+  await expect(page.locator('.dialogue')).toContainText('point of light');
+  expect(await plates()).toEqual([false, true]);
+  await reach(page, '.marker:has-text("Gull lamp")');
+  await expect(page.locator('.dialogue')).toContainText('brass gull');
+  expect(await plates()).toEqual([false, false]);
+  await reach(page, '.marker:has-text("Fight the Mudhook")');
+  await expect(page.locator('[data-choice=fight-iron]')).toContainText('Both plates off');
+  await reach(page, '[data-choice=fight-iron]');
+  const inspect = async () => {
+    await expect(page.locator('.end:visible')).toBeVisible({ timeout: 20_000 });
+    expect(await plates()).toEqual([false, false]);
+    expect(await page.evaluate(() => window.redline.battle!.e.get('foe-0').maxHp)).toBe(114);
+    expect(await page.evaluate(() => window.redline.battle!.e.late.map(w => w.round))).toEqual([3, 4]);
+  };
+  await inspect();
+  await page.setViewportSize({ width: 750, height: 815 });
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await inspect();
+});
+
 test('fight the Mudhook on a foldable, resume the battle and give the ferry a destination', async ({ page }) => {
   test.setTimeout(240_000);
   await page.setViewportSize({ width: 752, height: 810 });

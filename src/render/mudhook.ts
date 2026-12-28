@@ -2,6 +2,23 @@ import * as THREE from 'three';
 import type { Beast } from './beasts';
 import { batchSolids, box, cyl, glow, mat } from './solids';
 
+/** The lamp state is also the state of the armour when a fight is restaged. */
+export function shedPlates(root: THREE.Object3D, lit: number) {
+  const loose: { plate: THREE.Object3D; side: number }[] = [];
+  for (const side of [-1, 1]) {
+    const number = side === -1 ? 1 : 2;
+    const plate = root.getObjectByName('drum-plate-' + number);
+    if (plate?.visible && number <= lit) loose.push({ plate, side });
+  }
+  return (t: number) => {
+    for (const { plate, side } of loose) {
+      plate.position.set(side * (0.6 + 5.2 * t), 1.5 + 1.5 * Math.sin(Math.PI * t) - 2.9 * t * t, 0.21 + 2 * t);
+      plate.rotation.z = side * (-0.53 - t * 9);
+      plate.visible = t < 1;
+    }
+  };
+}
+
 /** The same two flukes on the mooring iron and the little grapnel it casts.
  * The shaft points along local +Z. */
 export function grapnel() {
@@ -51,6 +68,15 @@ export function mudhook(tint: string): Beast {
   const pincers: THREE.Group[] = [];
   const feet: { boot: THREE.Group; side: number; front: number }[] = [];
   for (const s of [-1, 1]) {
+    const plate = new THREE.Group();
+    plate.name = 'drum-plate-' + (s === -1 ? 1 : 2);
+    plate.position.set(0.6 * s, 1.5, 0.21);
+    plate.rotation.z = -0.53 * s;
+    box(plate, 0.76, 0.21, 1.04, 0, -0.06, 0, copper);
+    box(plate, 0.69, 0.18, 0.98, 0, 0.11, 0, cream);
+    cyl(plate, 0.19, 0.21, 0.16, 0, 0.29, 0, iron, 6);
+    cyl(plate, 0.1, 0.1, 0.08, 0, 0.45, 0, copper, 6);
+    cap.add(batchSolids(plate, palette));
     for (const [r, z, m] of [[0.26, 0.75, copper], [0.2, 0.82, dark], [0.156, 0.87, lamp]] as const) {
       cyl(cap, r, r, 0.11, s * 0.36, 1.01, z, m, 10).rotation.x = Math.PI / 2;
     }

@@ -25,6 +25,25 @@ test('the three return lamps have working freestanding posts with space to reach
 const lamps = ['home-star', 'home-gull', 'home-bell'];
 const pick = (ids: string[], want: string[]) => want.find(x => ids.includes(x));
 
+test('each correct lamp weakens the Mudhook for every party size, even if you switch plans', async () => {
+  for (const n of [0, 1, 2]) {
+    const stops = [...lamps.slice(0, n), 'iron'];
+    const trip = await read(781, { fullCampaign: true, through: 'night-ferry', quit: 0.14,
+      lean: cs => pick(cs.map(c => c.id), ['step-aboard', 'fight-iron', 'ferry-hill']),
+      visit: ids => ids.includes(stops[0]!) ? stops.shift() : undefined });
+    expect(trip.problems).toEqual([]);
+    expect(stops).toEqual([]);
+    const fight = trip.fights.find(f => f.scene === 'saucer')!;
+    expect(fight.foes.map(f => f.round ?? 1)).toEqual([1, 1, 3, 4]);
+    for (const size of [1, 2, 3, 4]) {
+      const { foes } = trialPlan(fight, PREMADES.slice(0, size), 31, 'normal');
+      expect(foes[0]?.hp).toBe(16 + 9 * size - (3 + size) * n);
+    }
+    expect(trip.tale.flags).toContain('broke-iron');
+    expect(trip.tale.flags).not.toContain('cast-off');
+  }
+});
+
 test('an incorrect light gives a clue and keeps the other lamps, even through interruptions', async () => {
   const visit = ['ferry-box', 'home-gull', 'home-star', 'home-bell', 'home-gull', 'home-bell'];
   const trip = await read(781, { fullCampaign: true, through: 'common', quit: 0.19,

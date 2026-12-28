@@ -11,6 +11,7 @@ import { eveningService } from './market';
 import { littleField, lunchBag, seedPrint } from './barley';
 import { rollBook } from './night-class';
 import { followBell, hillLanding, lifeline, saucer } from './saucer';
+import { shedPlates } from './mudhook';
 import { millRace } from './low-fell';
 import { drivePress, inkGate } from './composing';
 import { winners } from './recess';
@@ -256,7 +257,7 @@ export class Stage {
   private gate?: ReturnType<typeof inkGate>;
   private reflections?: THREE.Texture;
   private breeze?: ReturnType<typeof partyBreeze>;
-  private terrapin?: { swim(t: number): void; light?(count: number): void };
+  private terrapin?: { swim(t: number): void; light?(count: number): void; readonly lit?: number };
   private brightTails?: (t: number) => void;
   private flood?: ReturnType<typeof millRace>;
   private printing?: ReturnType<typeof drivePress>;
@@ -753,6 +754,7 @@ export class Stage {
     this.removeUnit(c.id);
     const outfit = this.outfits.get(c.id);
     if (outfit) actor.dress(outfit.finds, outfit.stamps);
+    if (c.id === 'foe-0' && this.terrapin?.lit) shedPlates(actor.root, this.terrapin.lit)(1);
     actor.root.position.copy(cellCenter(c.pos, 0, space));
     const color = c.guest ? '#9be08a' : c.side === 'party' ? '#7fd6ff' : '#ff5b55';
     const ring = new THREE.Mesh(new THREE.RingGeometry(0.74 * space, 0.86 * space, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.55, depthWrite: false }));
@@ -810,7 +812,12 @@ export class Stage {
   }
 
   async ferry(count: number | null, animate = true) {
-    if (this.terrapin?.light) return this.terrapin.light(count ?? 0);
+    if (this.terrapin?.light) {
+      this.terrapin.light(count ?? 0);
+      const anchor = this.units.get('foe-0');
+      if (anchor && count && count <= 2) await this.transition(animate, 0.87, shedPlates(anchor.actor.root, count));
+      return;
+    }
     if (count === null) {
       if (this.crossing) this.crossing.group.visible = false;
       return;

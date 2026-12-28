@@ -14,12 +14,16 @@ const crew = [here(FLOWERS, 'flowers', 4, 1, 6, 3), here(NICO, 'nico', 4, 2, 7, 
 const chest = { x: 15, y: 2 };
 const behindCargo = [{ x: 9, y: 4 }, { x: 9, y: 5 }, { x: 8, y: 3 }, { x: 8, y: 6 }];
 const eel: Cast = { id: 'wire-eel', hpByParty: [20, 24, 24, 26], easeBy: [0, 1] };
-const cast: Cast[] = [
-  { id: 'mudhook', at: { x: 12, y: 4 }, hpByParty: [25, 34, 43, 55], easeBy: [2, 1] },
-  { ...eel, at: { x: 14, y: 6 } },
-  { ...eel, at: { x: 11, y: 2 }, round: 2 },
-  { ...eel, at: { x: 15, y: 7 } },
-];
+const anchor = { x: 12, y: 4 };
+function mooring(lamps: number): Cast[] {
+  const hp = (size: number) => 16 + 9 * size - (3 + size) * lamps;
+  return [
+    { id: 'mudhook', at: anchor, hpByParty: [hp(1), hp(2), hp(3), hp(4)], easeBy: [2, 1] },
+    { ...eel, at: { x: 14, y: 6 } },
+    { ...eel, at: { x: 11, y: 2 }, round: 3 },
+    { ...eel, at: { x: 15, y: 7 }, round: 4 },
+  ];
+}
 
 async function boarding(d: Director, w: World) {
   await d.scene('saucer', 'dusk', 'none');
@@ -34,7 +38,7 @@ async function boarding(d: Director, w: World) {
   if (w.has('town-ferry')) await d.say(FLOWERS, 'I heard about this one. Carried the whole of Tollgate, didn’t she? On one ticket.');
   else if (w.has('ferry-crossed')) await d.say(null, 'A notch in the edge of her shell. Exactly the shape of the bite out of your ferry pass.');
   else if (w.has('ferry-pass')) await d.say(null, 'Your paper boat paddles round and round in your pocket.');
-  await d.meet(cast);
+  await d.meet(mooring(0));
   await d.look({ x: 12.7, y: 4 }, 0.91);
   await d.say(null, 'A great iron anchor walks across her back, winding in a chain. Every turn of the drum pulls her a little closer to the bridge.');
   await d.say(FLOWERS, 'That thing’s putting her to bed. She’s trying to get up to the village.');
@@ -63,10 +67,10 @@ async function payBox(d: Director, w: World) {
 async function free(d: Director, w: World) {
   await d.scene('saucer', 'dusk');
   await d.crowd(crew);
-  await d.meet(cast);
+  await d.meet(mooring(0));
   await d.look({ x: 8.5, y: 3.2 }, 1.32);
-  if (w.beside.length) await d.say(FLOWERS, 'See those sparks on the deck? Wire eels. They’ll follow the chain back into the river if you get it loose.');
-  await d.say(NICO, 'Light the lamps in the right order and the Mudhook lets go. If it gets too close, knock it over. It’ll take the whole chain with it.');
+  if (w.beside.length) await d.say(FLOWERS, 'That spark on the deck is a wire eel. Get the chain loose and it’ll follow it back into the river.');
+  await d.say(NICO, 'See those two brass plates? The first two lamps knock them off. Makes it easier to break the Mudhook. Light all three in order and it’ll let go on its own.');
   await d.say(null, 'A brass plate under the clock. RETURN TRIP. Start in the sky. Wake the bird. End with a sound.');
   if (w.has('ferry-pass')) await d.say(null, 'The rhyme from the pool in Washington, read backwards.');
   w.flag('read-lamps');
@@ -80,7 +84,7 @@ async function free(d: Director, w: World) {
         done: i < count || (guide && i !== count),
       })),
       { id: 'ferry-box', label: 'Open ferry chest', at: chest, done: w.has('ferry-box') },
-      { id: 'iron', label: 'Fight the Mudhook', actor: 'foe-0', at: cast[0]!.at!, gatherAt: behindCargo, height: 4.5 },
+      { id: 'iron', label: 'Fight the Mudhook', actor: 'foe-0', at: anchor, gatherAt: behindCargo, height: 4.5 },
     ]);
     if (stop === 'ferry-box') {
       await payBox(d, w);
@@ -88,11 +92,13 @@ async function free(d: Director, w: World) {
     }
     if (stop === 'iron') {
       const pick = await d.choose(FLOWERS, 'Keep that crate between you and the hook. If it reels you in and the chain jams, it’ll kick its own teeth in.', [
-        { id: 'fight-iron', text: 'Break the Mudhook.', why: 'Fight · Defeat the anchor to free Saucer' },
-        { id: 'use-lamps', text: 'Go back to the lamps.', why: 'Star, gull, then bell' },
+        { id: 'fight-iron', text: 'Break the Mudhook.', why: count ? (count === 1 ? 'One plate off' : 'Both plates off') + ' · Lower HP' : 'Fight · Defeat the anchor to free Saucer' },
+        { id: 'use-lamps', text: 'Go back to the lamps.', why: ['Star, gull, then bell', 'Gull, then bell', 'Just the bell left'][count]! },
       ]);
       if (pick.id === 'use-lamps') { guide = true; continue; }
       await d.crowd([]);
+      const cast = mooring(count);
+      if (count) await d.meet(cast);
       w.afterFight(await d.fight(cast, { kind: 'leader', id: 'foe-0' }));
       await d.crowd(crew);
       await d.say(null, 'The drum splits in two. Fifty yards of wet chain pour over the rail and vanish in a violent little whirlpool.');
@@ -110,9 +116,10 @@ async function free(d: Director, w: World) {
     }
     guide = false;
     if (next.id === 'bell') await d.cue('bell');
+    else await d.look({ x: 12.5, y: 4.5 }, 0.7);
     await d.ferry(++count);
-    if (next.id === 'star') await d.say(null, 'A little point of light. Its reflection hurries along beside the train.');
-    if (next.id === 'gull') await d.say(null, 'The brass gull yawns. The chain slips back a link.');
+    if (next.id === 'star') await d.say(null, 'A little point of light. A bolt springs loose and one of the Mudhook’s brass plates goes spinning over the rail.');
+    if (next.id === 'gull') await d.say(null, 'The brass gull yawns. Off comes the second plate. The chain slips back a link.');
   }
   await d.look({ x: 12.3, y: 4.7 }, 0.9);
   await d.say(null, 'One tremendous clang. The Mudhook lets out the whole chain, walks to the edge and steps off.');

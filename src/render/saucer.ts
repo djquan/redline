@@ -237,9 +237,12 @@ export function saucer(stage: THREE.Group) {
   }
   stage.add(turtle.shell, landing(true), batchSolids(water, [foam, glint]));
   turtle.swim(0);
+  let lit = 0;
   return {
     swim: turtle.swim,
+    get lit() { return lit; },
     light(count: number) {
+      lit = count;
       RETURN_LIGHTS.forEach(({ id }, i) => { stage.getObjectByName('lit-' + id)!.visible = i < count; });
     },
   };
