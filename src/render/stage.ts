@@ -17,6 +17,7 @@ import { lockPath, signalBox } from './signal-box';
 import { firstStation } from './first-station';
 import { viaduct } from './mile-zero';
 import { highRoad } from './high-road';
+import { clockRoom } from './clock-room';
 import { bellRooms, roadCut } from './plover';
 import { blueHouse, chalkRoad, postAtSlate, turnSlate } from './blue-house';
 import * as THREE from 'three';
@@ -118,6 +119,7 @@ const INDOOR: Record<string, Mood> = {
   school: { sky: '#191122', fog: '#37243a', hemi: ['#fff9ec', '#b07365', 1.69], sun: ['#ffebbb', 2.42, [-11, 18, -12]], lamps: 25, exposure: 1.07 },
   depot: { sky: '#141420', fog: '#10202c', hemi: ['#c2eafa', '#77464a', 1.52], sun: ['#d0efff', 1.84, [8, 13, 16]], lamps: 34, exposure: 1.09 },
   laundry: { sky: '#051423', fog: '#12383e', hemi: ['#bbe7ef', '#68958c', 1.9], sun: ['#d9f8fc', 2.14, [10, 17, 12]], lamps: 28, exposure: 1.06 },
+  loft: { sky: '#15152c', fog: '#292542', hemi: ['#d0d5ff', '#75587b', 1.14], sun: ['#ffddaa', 1.56, [6, 15, 9]], lamps: 39, exposure: 1.03 },
   kitchen: { sky: '#180f16', fog: '#2d1b19', hemi: ['#fff4e1', '#976551', 1.65], sun: ['#ffd59a', 2.2, [-14, 15, -10]], lamps: 25, exposure: 1.1 },
   kiln: { sky: '#28100e', fog: '#341818', hemi: ['#d5ac92', '#782b22', 1.35], sun: ['#ffe0a3', 1.36, [10, 21, 8]], lamps: 34, exposure: 1.12 },
   annuity: { sky: '#0f1223', fog: '#242641', hemi: ['#dbe5ff', '#72524b', 1.7], sun: ['#feefe2', 1.9, [-12, 24, 8]], lamps: 39, exposure: 1.08 },
@@ -320,6 +322,7 @@ export class Stage {
     if (scene.id === 'first') this.set.add(firstStation());
     if (scene.id === 'zero') this.set.add(viaduct(scene.map));
     if (scene.id === 'roofs') this.set.add(highRoad());
+    if (scene.id === 'loft') this.set.add(clockRoom());
     if (scene.id === 'kitchen') this.set.add(bellRooms());
     if (scene.id === 'plover') this.set.add(roadCut(scene.map));
     if (scene.id === 'yard') {

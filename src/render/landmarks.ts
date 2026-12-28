@@ -1,3 +1,4 @@
+import { bedsidePhone } from './clock-room';
 import { birthdayCake, outfielder, partyPost, pennantRail, ringToss } from './ball-field';
 import * as THREE from 'three';
 import { callBank, listeningWindow } from './long-distance';
@@ -114,6 +115,7 @@ const BUILDERS: Record<string, (variant: number) => THREE.Group> = {
   switchboard,
   washer: () => washer().root, 'soap-box': soapBox,
   produce, 'market-sign': marketSign,
+  'bedside-phone': bedsidePhone,
   rowhouse, 'number-six': () => rowhouse(5, true), breakfast, 'bridge-gate': gatehouse,
   rift: () => {
     const g = new THREE.Group();

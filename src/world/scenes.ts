@@ -1,3 +1,4 @@
+import { CAMP_ENTRANCE } from './camp';
 import { type Hazard, type Pt, type Terrain, Grid, key } from '../rules/grid';
 import type { Lighting } from '../rules/encounter';
 import { type Placed, type PropId, footprintOf, propDef } from './props';
@@ -13,6 +14,8 @@ export interface Scene {
   ground: Ground; walls?: 'stone' | 'plaster'; indoor: boolean; dark?: boolean; times: TimeOfDay[];
   /** Where each side stands at the start, as [x, y, width, height]. Squares something blocks are skipped. */
   starts: { party: Area[]; foes: Area[] };
+  /** A fixed entrance for scenes played without the party. */
+  solo?: Pt;
   map: string[]; props: Placed[]; lamps: Lamp[]; backdrop?: Placed[];
   /** A detour, still available for practice but outside the seeded ticket rotation. */
   sideTrip?: boolean;
@@ -244,6 +247,7 @@ export const SCENES: Record<string, Scene> = {
   },
 
   siding: {
+    solo: CAMP_ENTRANCE,
     id: 'siding', name: 'The Siding', place: 'Between stops', world: 'rift', ground: 'forest', indoor: false, times: ['night'],
     blurb: 'Where the line keeps what it hasn’t found a use for. Somebody left the fire going.',
     starts: { party: [[4, 8, 5, 4]], foes: [[13, 3, 5, 4]] },
@@ -1004,6 +1008,22 @@ export const SCENES: Record<string, Scene> = {
     backdrop: [at('rowhouse', 0, -3, 0, { variant: 3 }), at('rowhouse', 4, -3, 0, { variant: 1 }),
       at('number-six', 8, -3), at('rowhouse', 12, -3, 0, { variant: 3 }), at('wall-broken', 16, -1)],
     lamps: [lamp(11, 0, '#ffb763', 2, 1.7), lamp(3, 2), lamp(16, 2), lamp(6, 10), lamp(15, 3, '#ff4a33', 1.3, 1.4)],
+  },
+  loft: {
+    solo: { x: 5, y: 3 },
+    id: 'loft', name: 'The Clock Room', place: 'Union Market · Up three flights', world: 'dc',
+    ground: 'planks', indoor: true, times: ['night'], sideTrip: true,
+    blurb: 'They took the clock out and left the window. A tight little space with a clear shot down the middle.',
+    starts: { party: [[3, 4, 3, 4]], foes: [[9, 2, 3, 5]] },
+    map: Array.from({ length: 10 }, () => '.............'),
+    props: [
+      at('shelves', 1, 0), at('shelves', 2, 0), at('lamp', 3, 0), at('table-bare', 6, 0, 1),
+      at('stool', 7, 1), at('bed', 11, 0, 0, { scale: 1.28 }), at('lamp', 10, 0), at('bedside-phone', 10, 1), at('rug-oval', 10, 2, 0, { scale: 1.12 }),
+      at('armchair', 1, 3, 1, { scale: 1.28 }), at('suitcase', 2, 7),
+      at('parcel', 8, 5), at('cardboard-box', 8, 6), at('cardboard-box', 9, 6),
+      at('lamp', 1, 8), at('armchair', 11, 8, 2, { scale: 1.2 }), at('parcel', 12, 8),
+    ],
+    lamps: [lamp(3, 0), lamp(10, 0, '#ffd08f', 2.9, 1.4), lamp(1, 8), lamp(6, 1, '#70cbff', 4.6, 1.65)],
   },
   kitchen: {
     id: 'kitchen', name: 'Number Six', place: 'Plover Street · The Bell household', world: 'dc',

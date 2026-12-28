@@ -47,6 +47,7 @@ for (const id of selected.length ? selected : ids) {
       laundry: [8.4, 1.5, 1.1],
       market: [10.7, 1, 1.5],
       plover: [10.1, 0.3, 1.16],
+      loft: [5.25, 1.25, 0.97],
       kitchen: [7.5, 2.4, 0.95],
       tidecourt: [9.6, 4, 1.15],
       orchard: [7.8, 3.9, 1.26],

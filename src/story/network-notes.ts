@@ -1,5 +1,5 @@
 import { invitation } from './guest-list';
-import { service, SERVICES } from './services';
+import { service, SERVICES, gift, GIFTS } from './services';
 import type { End } from './letters';
 import { MATES, firstName, type Mate } from './companions';
 import { TRANSFERS, type Line } from './plover';
@@ -96,8 +96,10 @@ export function cityPapers(t: Tale) {
   if (link) items.push({ icon: 'route', name: SERVICES[link].name, text: SERVICES[link].note });
   if (has('deliver-bag') && !has('bag-home')) items.push({ icon: 'note', name: 'Sylvie’s school bag', text: 'Bring it to the birthday party. Luz needs a signature.' });
   if (has('lock-open')) {
-    const name = has('em-called') ? 'Em · Farragut North' : 'Esther Lane · The signal box';
-    const text = has('em-out') ? 'Em has a phone number, a red scarf and a way out of the glass. They’re looking for somewhere to live.'
+    const present = gift(t.flags);
+    const name = has('em-home') ? 'Em · The Clock Room' : has('em-called') ? 'Em · Farragut North' : 'Esther Lane · The signal box';
+    const text = has('em-home') && present ? 'Night porter, Union Market. Three flights up. ' + GIFTS[present].home
+      : has('em-out') ? 'Em has a phone number, a red scarf and a way out of the glass. They’re looking for somewhere to live.'
       : has('called-zero') ? 'The Receiver thinks Em is a message you left on the phone. The dial has reached zero.'
       : has('heard-blue') ? 'A rule for twins. If two people can speak at the same time, they each get a line.'
       : has('saw-em') ? 'Em is behind the window at Long Distance. Try the platform phone for help.'

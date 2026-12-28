@@ -1,5 +1,5 @@
 import { instantPhoto } from '../render/instant';
-import { CAMP_ENTRANCE, isCampDetail } from '../world/camp';
+import { isCampDetail } from '../world/camp';
 import { cloud, unavailable } from './cloud';
 import { type Build, toCreature } from '../rules/character';
 import { BOONS } from '../rules/boons';
@@ -380,7 +380,7 @@ export class App {
   }
   private async add(who: Creature[], toward: 'party' | 'foes') {
     const [look] = seat(this.scene, toward, [1], () => 0.5);
-    const resting = this.world && ['tavern', 'siding', 'studio', 'window', 'carriage', 'birthday', 'market', 'kitchen', 'first'].includes(this.scene.id);
+    const resting = this.world && ['tavern', 'siding', 'studio', 'window', 'carriage', 'birthday', 'market', 'loft', 'kitchen', 'first'].includes(this.scene.id);
     await Promise.all(who.map(async c => {
       const holding = this.facing[this.met.indexOf(c)]?.holding;
       const unit = await this.stage.addUnit(c, holding ?? (resting && c.side === 'party' ? {} : undefined));
@@ -1037,7 +1037,7 @@ export class App {
         if (id === 'siding') this.stage.addressTrunk(this.world!.you.name);
         if (arrival !== 'none') {
           const all = this.crew().map(rider);
-          const landing = id === 'siding' && arrival === 'solo' ? { at: CAMP_ENTRANCE } : {};
+          const landing = arrival === 'solo' && this.scene.solo ? { at: this.scene.solo } : {};
           await orLeave(this.enter(arrival === 'solo' ? all.slice(0, 1) : all, landing));
           this.stage.lookAtUnit(this.heroes[0]!.id);
         }

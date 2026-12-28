@@ -16394,3 +16394,42 @@ test('the Siding leaves an empty place for the person who took your seat', async
   await reach(page, '.dialogue:has-text("ANYBODY WHO CAN GET HERE") .next');
   expect((await saved(page)).tale.flags).toEqual(expect.arrayContaining(['supper-toast', 'send-word']));
 });
+
+for (const [present, contact, link] of [
+  ['lantern', 'em-family', 'calls'], ['directory', 'em-local', 'radio'], ['quilt', 'em-friends', 'post'],
+] as const) test('The Night Porter · ' + present + ' in Em’s room and ' + link + ' at the market', async ({ page }) => {
+  await page.setViewportSize(link === 'radio' ? { width: 750, height: 396 } : { width: 390, height: 675 });
+  await openStory(page, 'clock-room', tale(['brannoch', 'grukka'], w => {
+    w.end('open'); w.tale.level = 10;
+    for (const f of ['wire-' + link, 'em-out', 'lock-open', 'joe-offer', 'birthday-list', 'new-boots']) w.flag(f);
+    if (link === 'radio') w.bury('denise');
+  }), 13, { reduceMotion: true });
+  const line = page.locator('.dialogue'), shown = () => page.evaluate(() => {
+    const { stage } = window.redline;
+    return ['loft-lantern', 'loft-directory', 'loft-quilt', 'service-calls', 'service-radio', 'service-post'].filter(id => stage.world.getObjectByName(id)?.visible);
+  });
+  await expect(line).toContainText('NIGHT PORTER');
+  await expect.poll(shown).toEqual([]);
+  await reach(page, '[data-choice=' + present + ']');
+  await expect.poll(shown).toEqual(['loft-' + present]);
+  expect(await page.evaluate(() => ['you', 'extra-em'].map(id => {
+    const v = window.redline.stage.units.get(id)!.actor.root.position;
+    return [v.x, v.z];
+  }))).toEqual([[11, 7], [13, 5]]);
+  if (link === 'post') {
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+    await expect(line).toContainText('bakery');
+    await expect.poll(shown).toEqual(['loft-quilt']);
+  }
+  await reach(page, '[data-choice=' + contact + ']');
+  await reach(page, '.dialogue:has-text("doing the insides") .next');
+  await expect.poll(shown).toEqual(['service-' + link]);
+  await expect.poll(() => page.evaluate(() => ['extra-em', 'extra-luz'].every(id => window.redline.stage.units.get(id)?.actor.root.visible))).toBe(true);
+  if (link !== 'post') {
+    await reach(page, '.dialogue:has-text("' + (link === 'radio' ? 'Joan Bird' : 'Denise Okafor') + '") .next');
+  }
+  await reach(page, '.dialogue:has-text("last digit") .next');
+  await expect(line).toContainText('getting back');
+  expect((await saved(page)).tale.flags).toEqual(expect.arrayContaining(['em-home', 'loft-' + present, contact]));
+});
