@@ -8,14 +8,15 @@ import type { Cast } from '../../src/rules/monster';
 import { MONSTERS } from '../../src/rules/data/monsters';
 import { PREMADES, randomBuild } from '../../src/rules/premades';
 import type { Hotspot } from '../../src/game/explore';
-import type { Bystander, Choice, Director } from '../../src/story/director';
-import { type Entry, journaled } from '../../src/story/journal';
+import type { Bystander, Choice, Director, Fought } from '../../src/story/director';
+import { type Entry, journaled, luckOf } from '../../src/story/journal';
 import { spoils } from '../../src/story/pack';
 import { ACT_ONE, STORY } from '../../src/story/story';
 import { MATES, type Mate, World, buildOf, newTale } from '../../src/story/world';
 import { SCENES, type TimeOfDay, buildGrid } from '../../src/world/scenes';
 
 export interface Fight { chapter: string; scene: string; time: TimeOfDay; foes: Cast[]; goal: Goal | undefined; twist: Twist | undefined; level: number }
+export type Play = (fight: Fight, world: World, luck: string[], defeat?: 'let-go') => Fought | undefined;
 /** What a reader leans towards. Anything the lean has no view on is decided at random. */
 export type Lean = (choices: Choice[], w: World) => string | undefined;
 export const kind: Lean = (cs) => cs.find((c) => ['back', 'keys', 'badge', 'talk', 'tell', 'hold', 'sorry', 'come', 'share'].includes(c.id) && !c.tone)?.id;
@@ -26,9 +27,10 @@ const NAMES = new Map(PREMADES.map((b) => [b.name, b.id as Mate]));
 class Left extends Error {}
 
 /** Reads the whole story one random way, noting everything that isn't right. With `quit`, it puts the book down that often and picks it up again. */
-export async function read(seed: number, o: { fullCampaign?: boolean; through?: string; lootSeed?: number; letter?: Parameters<typeof newTale>[1]; cls?: string; bring?: Mate; lean?: Lean; visit?: (ids: string[]) => string | undefined; luck?: number; quit?: number } = {}) {
+export async function read(seed: number, o: { play?: Play; fullCampaign?: boolean; through?: string; lootSeed?: number; letter?: Parameters<typeof newTale>[1]; cls?: string; bring?: Mate; lean?: Lean; visit?: (ids: string[]) => string | undefined; luck?: number; quit?: number } = {}) {
   const rng: Rng = new SeededRng(seed), quits: Rng = new SeededRng(seed + 1), luck = o.luck ?? 0.6;
   const problems: string[] = [], fights: Fight[] = [], lines: string[] = [], roll = () => rng.next();
+  let carried: string[] = [];
   let tale = newTale(randomBuild('you', roll, o.cls ? { cls: o.cls } : {}), o.letter);
   for (const chapter of o.fullCampaign ? STORY : ACT_ONE) {
     let world = new World(tale), met: Cast[] = [], scene = '', time: TimeOfDay = 'night';
@@ -123,15 +125,18 @@ export async function read(seed: number, o: { fullCampaign?: boolean; through?: 
       },
       ferry: async n => { if (scene !== 'mall' || (n !== null && (n < 0 || n > 3))) wrong('invalid crossing'); },
       look: async () => {}, openExit: async () => { if (scene !== 'ruin' && scene !== 'metro' && scene !== 'crypt' && scene !== 'carriage' && scene !== 'lecture') wrong('no exit here'); }, signals: async () => { if (scene !== 'yard') wrong('no signals here'); }, departures: async () => { if (scene !== 'siding' && scene !== 'georgetown') wrong('no pylon here'); }, crowd: async people => { bystanders = people; }, gather: async () => {}, meet: async (foes) => { met = foes; },
-      fight: async (foes, goal, twist) => {
+      fight: async (foes, goal, twist, defeat) => {
         beat();
         if (foes.some((f) => !met.some((m) => m.name === f.name && m.id === f.id)) && !foes.some((f) => f.build)) wrong(`${scene} fights someone nobody saw`);
         if (foes.some((f) => f.build && world.along(f.build.id as Mate))) wrong('somebody fights beside themself');
         const guests = foes.flatMap((f, i) => (f.guest ? [i] : []));
         if (foes[0]!.guest && goal?.kind === 'leader') wrong('the leader is a friend');
         if (goal?.kind === 'hold' && goal.guard && !guests.includes(Number(goal.guard.slice(4)))) wrong('nobody to guard');
-        fights.push({ chapter: chapter.id, scene, time, foes, goal, twist, level: world.tale.level });
+        const fight = { chapter: chapter.id, scene, time, foes, goal, twist, level: world.tale.level };
+        fights.push(fight);
         met = []; bystanders = []; markers = [];
+        const played = o.play?.(fight, world, luckOf(log, carried), defeat);
+        if (played) return played;
         const fallen = foes.filter((f, i) => (goal?.kind === 'leader' && i === 0) || (!(goal?.kind === 'hold' && goal.guard === `foe-${i}`) && roll() < (f.guest ? 0.4 : 0.8)));
         const defeated = fallen.filter(f => !f.guest).length;
         const loot = o.lootSeed === undefined || foes.some(f => f.build) ? undefined :
@@ -156,6 +161,7 @@ export async function read(seed: number, o: { fullCampaign?: boolean; through?: 
         world = new World(structuredClone(start));
       }
     }
+    if (o.play) carried = luckOf(log, carried);
     ({ tale } = world);
     if (world.beside.length > 3) wrong('too many along');
     if (tale.silver < 0) wrong('spent silver nobody had');

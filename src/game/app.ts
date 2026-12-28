@@ -3,7 +3,7 @@ import { isCampDetail } from '../world/camp';
 import { cloud, unavailable } from './cloud';
 import { type Build, toCreature } from '../rules/character';
 import { BOONS } from '../rules/boons';
-import type { Carried } from '../rules/carry';
+import { storyCrew, storyVictory } from './story-fight';
 import { SeededRng } from '../rules/core';
 import { type Creature, type Ties, alive, isHero, isUndead } from '../rules/creature';
 import { same, type Pt } from '../rules/grid';
@@ -34,7 +34,7 @@ import { planner } from '../ui/formation';
 import { REWARDS, line } from '../ui/line';
 import { creator } from '../ui/creator';
 import { pack } from '../ui/pack';
-import { gear, spoils, supplies } from '../story/pack';
+import { gear } from '../story/pack';
 import { growth, muster, protagonist, reckoning } from '../ui/camp';
 import type { Exchange } from '../story/history';
 import { credits } from '../ui/credits';
@@ -425,7 +425,8 @@ export class App {
     }
     const spots = at ?? this.heroes.map((c) => c.pos);
     for (const c of this.heroes) this.stage.removeUnit(c.id);
-    this.heroes = this.heroes.map((c, i) => ({ ...rider(this.crew().find((r) => r.build.id === c.id)!), pos: spots[i]! }));
+    const crew = storyCrew(this.world!);
+    this.heroes = this.heroes.map((c, i) => ({ ...rider(crew.find((r) => r.build.id === c.id)!), pos: spots[i]! }));
     await this.add(this.heroes, 'foes');
   }
   /** Include the people staying at camp, and respect the same limits as
@@ -444,22 +445,10 @@ export class App {
     }
   }
 
-  /** The story's party, with whatever they have picked up. */
-  private crew(): (Rider & Ties & { knotted?: true })[] {
-    const w = this.world!, love = w.sweetheart, you = w.you.id;
-    return w.party().map(build => {
-      const sworn = love && w.along(love) ? (build.id === you ? love : build.id === love ? you : null) : null;
-      const bond = w.tie(build.id), guardedBy = w.guardedBy(build.id), cookWith = w.cookWith(build.id), { fixed, worn, stamps } = gear(w.tale, build);
-      return {
-        build, state: {}, boons: [...fixed, ...worn], ...(Object.keys(stamps).length && { stamps }),
-        ...(w.wearsKnot(build.id) && { knotted: true as const }), ...(guardedBy && { guardedBy }), ...(sworn && { sworn }), ...(bond && { bond }), ...(cookWith && { cookWith }), ...(build.id === you && w.teacher && { teacher: w.teacher }),
-      };
-    });
-  }
   /** Brings the people on the map in line with the party. Somebody who was standing there already joins from where they are. */
   private async gather() {
     this.dressStory();
-    const now = this.crew().map(rider), here = new Map(this.heroes.map((c) => [c.id, c]));
+    const now = storyCrew(this.world!).map(rider), here = new Map(this.heroes.map((c) => [c.id, c]));
     for (const c of this.heroes) if (!now.some((x) => x.id === c.id)) this.stage.removeUnit(c.id);
     const spare = seat(this.scene, 'party', now.map(() => 1), () => this.rng.next(), [...this.heroes, ...this.met].map((c) => c.pos));
     const fresh = now.filter((c) => !here.has(c.id));
@@ -999,12 +988,6 @@ export class App {
     };
   }
 
-  /** Checks passed in conversation come back as Hero Points in the next fight. The Warden's flasks are extra. */
-  private earned(c: Creature): Partial<Carried> {
-    const luck = luckOf(save.trail.entries, save.trail.luck).filter((id) => id === c.id).length;
-    return { heroPoints: c.heroPoints + luck, ...(this.world!.has('flasks') ? { items: supplies(this.world!.tale, c) } : {}) };
-  }
-
   private director(leaving: Promise<never>, left: () => boolean, following: { table: Table; telling: Telling } | null = null): Director {
     const orLeave = <T>(p: Promise<T>) => Promise.race([p, leaving]);
     let note: string | undefined;
@@ -1070,7 +1053,7 @@ export class App {
         this.dressStory();
         if (id === 'siding') this.stage.addressTrunk(this.world!.you.name);
         if (arrival !== 'none') {
-          const all = this.crew().map(rider);
+          const all = storyCrew(this.world!).map(rider);
           const landing = arrival === 'solo' && this.scene.solo ? { at: this.scene.solo } : {};
           await orLeave(this.enter(arrival === 'solo' ? all.slice(0, 1) : all, landing));
           this.stage.lookAtUnit(this.heroes[0]!.id);
@@ -1257,14 +1240,12 @@ export class App {
           // The player may have changed equipment since the party entered the scene.
           const saved = save.fights.story;
           const winner = saved ? await this.pickUp(saved, 'story') : await this.fight(foes, 'story', goal,
-            this.crew().map(r => ({ ...r, state: this.earned(rider(r)) })), twist, storyKey);
+            storyCrew(this.world!, luckOf(save.trail.entries, save.trail.luck)), twist, storyKey);
           if (left() || !winner) throw new Left();
           if (winner === 'party') {
-            const { e, plan, report: { aid, caught } } = this.fought!, dead = e.creatures.filter((c) => !isHero(c) && c.hp <= 0), named = (c: Creature) => { const x = plan.foes[Number(c.id.slice(4))]!; return x.name ?? x.build?.name; };
+            const result = storyVictory(this.world!, this.fought!, save.chapter, falls, defeat);
             await this.recover(); exit();
-            const defeated = dead.filter(c => c.side === 'foe').length;
-            const loot = defeat === 'let-go' ? null : spoils(new SeededRng(plan.seed ^ 0x71c4), this.world!.tale, this.world!.party(), defeated, save.chapter === 'thornwood' || save.chapter === 'crypt');
-            return { falls, defeated, ...(caught && { caught }), ...(aid && { aid }), ...(loot && { loot: { ...loot, scene: plan.scene } }), fallen: dead.flatMap((c) => named(c) ?? []), living: dead.filter((c) => c.traits.includes('humanoid') && !isUndead(c)).length };
+            return result;
           }
           falls++;
           const again = defeat === 'let-go'

@@ -1,14 +1,16 @@
 import { Timeline, type FightPlan } from '../../src/game/timeline';
+import { storyCrew, storyVictory } from '../../src/game/story-fight';
 import { decide } from '../../src/rules/ai';
 import { type Build } from '../../src/rules/character';
 import { SeededRng } from '../../src/rules/core';
 import { CLASSES } from '../../src/rules/data/options';
 import { fit, spawnGroup, type Challenge } from '../../src/rules/monster';
 import { PREMADES, randomBuild } from '../../src/rules/premades';
+import { equip } from '../../src/story/pack';
 import { ACT_ONE } from '../../src/story/story';
 import { newTale, World } from '../../src/story/world';
 import { SCENES, seat } from '../../src/world/scenes';
-import { read, type Fight } from './reader';
+import { read, type Fight, type Play } from './reader';
 
 const firstAct = new Set(ACT_ONE.map(c => c.id));
 
@@ -32,9 +34,13 @@ export async function campaigns() {
 export function trialPlan(f: Fight, team: Build[], seed: number, challenge: Challenge): FightPlan {
   const w = new World(newTale(team[0]!));
   for (let i = 1; i < f.level; i++) w.grow({});
+  return seatTrial(f, team.map(b => ({ build: w.grown(b) })), seed, challenge);
+}
+
+function seatTrial(f: Fight, team: Omit<FightPlan['party'][number], 'at'>[], seed: number, challenge: Challenge): FightPlan {
   const rng = new SeededRng(seed), scene = SCENES[f.scene]!, roll = () => rng.next();
   const taken = seat(scene, 'party', team.map(() => 1), roll);
-  const party = team.map((b, i) => ({ build: w.grown(b), at: taken[i]! }));
+  const party = team.map((hero, i) => ({ ...hero, at: taken[i]! }));
   const cast = fit(f.foes, party.length, f.level), bodies = spawnGroup(cast);
   for (const side of ['foe', 'party'] as const) {
     const group = bodies.filter(b => b.side === side);
@@ -43,7 +49,7 @@ export function trialPlan(f: Fight, team: Build[], seed: number, challenge: Chal
     for (const [i, body] of group.entries()) body.pos = marks[i]!;
     taken.push(...marks);
   }
-  return { scene: f.scene, time: f.time, goal: f.goal, twist: f.twist, challenge, party, seed, foes: cast.map((c, i) => ({ ...c, at: bodies[i]!.pos })) };
+  return { sets: true, scene: f.scene, time: f.time, goal: f.goal, twist: f.twist, challenge, party, seed, foes: cast.map((c, i) => ({ ...c, at: bodies[i]!.pos })) };
 }
 
 export function playTrial(plan: FightPlan) {
@@ -63,10 +69,11 @@ export function playTrial(plan: FightPlan) {
     if (ask.kind === 'turn') actions++;
     t.answer(answer);
   }
-  return { win: t.step.winner === 'party', down, rounds: t.e.round, actions };
+  return { timeline: t, win: t.step.winner === 'party', down, rounds: t.e.round, actions };
 }
 
-export async function measure(runs: number, match: string, mode: 'sizes' | 'classes' | 'difficulty') {
+export async function measure(runs: number, match: string, mode: 'sizes' | 'classes' | 'difficulty' | 'journeys' | 'geared') {
+  if (mode === 'journeys' || mode === 'geared') return journeys(runs, match, mode === 'geared');
   const groups = mode === 'classes' ? Object.keys(CLASSES) : mode === 'difficulty' ? ['easy', 'normal', 'hard'] as const : [1, 2, 3, 4];
   const fights = (await campaigns()).filter(f => f.scene.includes(match));
   if (!fights.length) throw new Error('No fights matched ' + match);
@@ -84,4 +91,64 @@ export async function measure(runs: number, match: string, mode: 'sizes' | 'clas
     }
     console.log([f.level, f.scene, f.foes.find(x => !x.guest)?.id + (f.foes[0]?.feats?.includes('slow-reel') ? ' (free return)' : ''), f.goal?.kind ?? 'slay', group, runs, wins, down, (rounds / runs).toFixed(2), (actions / runs).toFixed(2), caps].join('\t'));
   }
+}
+
+export interface Observation {
+  fight: Fight;
+  seed: number;
+  attempt: number;
+  result: ReturnType<typeof playTrial>;
+}
+
+export class Stranded extends Error {}
+
+/** Run real encounters with the party the reader recruited and the choices it
+ * made so far. Start at the scene's marks, without the player's free-roam moves.
+ * A defeat costs a new roll. Never turn an unwinnable fight into a scripted win. */
+export function travellingParty(seed: number, observe: (trial: Observation) => void, geared = false): Play {
+  const rng = new SeededRng(seed);
+  return (fight, world, luck, defeat) => {
+    // The pack is a player choice. Compare leaving it alone with handing each
+    // find, oldest first, to the first current hero who can wear it.
+    const dressed = geared ? new World({ ...world.tale, equipped: { ...world.tale.equipped } }) : world;
+    if (geared) {
+      const heroes = dressed.party();
+      for (const { id } of dressed.tale.pack ?? []) {
+        if (!dressed.tale.equipped?.[id]) heroes.some(hero => equip(dressed.tale, hero, id));
+      }
+    }
+    const party = storyCrew(dressed, luck);
+    for (let falls = 0; falls < 5; falls++) {
+      const roll = Math.floor(rng.next() * 2 ** 31);
+      const result = playTrial(seatTrial(fight, party, roll, 'normal'));
+      observe({ fight, seed: roll, attempt: falls + 1, result });
+      if (result.win) return storyVictory(world, result.timeline, fight.chapter, falls, defeat);
+      if (defeat === 'let-go') return { yielded: true, falls: 1, fallen: [], living: 0, defeated: 0 };
+    }
+    throw new Stranded('Lost five times at ' + fight.chapter);
+  };
+}
+
+async function journeys(runs: number, match: string, geared: boolean) {
+  let stranded = 0;
+  console.log(['story', 'level', 'scene', 'foe', 'goal', 'size', 'hero', 'boons', 'attempt', 'win', 'knockdowns', 'rounds', 'actions', 'hp%', 'battle'].join('\t'));
+  for (let i = 0; i < runs; i++) {
+    const seed = i * 17 + 6;
+    const play = travellingParty(seed, ({ fight: f, seed: roll, attempt, result }) => {
+      if (!f.scene.includes(match)) return;
+      const { heroes, plan } = result.timeline;
+      const hp = Math.round(100 * heroes.reduce((n, c) => n + c.hp, 0) / heroes.reduce((n, c) => n + c.maxHp, 0));
+      console.log([seed, f.level, f.scene, f.foes.find(x => !x.guest)?.id, f.goal?.kind ?? 'slay', plan.party.length,
+        plan.party[0]!.build.cls, plan.party.flatMap(p => p.boons ?? []).length,
+        attempt, Number(result.win), result.down, result.rounds, result.actions, hp, roll].join('\t'));
+    }, geared);
+    try {
+      const trip = await read(seed, { fullCampaign: true, play });
+      if (trip.problems.length) throw new Error('Story seed ' + seed + ' · ' + trip.problems.join(', '));
+    } catch (e) {
+      if (!(e instanceof Stranded)) throw e;
+      stranded++;
+    }
+  }
+  console.error(runs - stranded + ' of ' + runs + ' complete. ' + stranded + ' stopped after five defeats.');
 }
