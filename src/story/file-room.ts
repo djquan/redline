@@ -1,0 +1,147 @@
+import type { Chapter, Director } from './director';
+import { chooseParcel } from './relief-fund';
+import { trace } from './network-notes';
+import { SYLVIE, here } from './number-six';
+import { chorus, only } from './people';
+import { NICO } from './recess';
+import { FOURTH_ACT, GIRL } from './school';
+import { ARTHUR } from './window';
+import type { World } from './world';
+
+const clerk = here(ARTHUR, 'arthur', 9, 4, 9, 6);
+const guests = [clerk, here(GIRL, 'driver', 9, 6, 9, 4), here(NICO, 'nico', 10, 6, 9, 4), here(SYLVIE, 'sylvie', 10, 7, 9, 4)];
+const counter = { x: 9.4, y: 5.4 };
+
+async function ticket(d: Director, w: World) {
+  await d.look({ x: 4, y: 3.1 }, 0.61);
+  const end = w.tale.ending;
+  const item = trace(end);
+  await d.say(null, 'A green suitcase. It opens to the first three letters of your name.');
+  await d.say(null, item.name + '. ' + item.note);
+  const reply = await d.choose(null, 'Under the lining you find a stamped envelope. IF YOU HAVE LEFT SOMETHING ON THE TRAIN.', [
+    { id: 'claim', text: 'Put it in your pocket.', why: 'Carry the reminder with you' },
+    { id: 'return-claim', text: 'Send it back to the last car.', why: 'Write a note for whoever finds it' },
+  ]);
+  if (reply.id === 'claim') {
+    w.flag('kept-trace');
+    await d.say(null, 'For the first time in three weeks you remember the smell of the last car. Wet wool and coffee.');
+  } else {
+    const send = await d.choose(null, 'You write on the back of the envelope.', [
+      { id: 'sorry', text: '“I’m sorry. I wish I’d asked.”' },
+      { id: 'here', text: '“I got here. Did you?”' },
+      { id: 'help', text: '“We’ve got another train to bring in. Can you help?”' },
+    ]);
+    w.flag('post-' + send.id);
+    await d.say(null, end === 'terminus' ? 'The address vanishes. Then, in the same ink, a forwarding address appears. Two bare rails and a patch of sky.'
+      : 'The envelope grows warm in your hand. A machine somewhere beyond the wall punches a small crescent out of the corner.');
+  }
+  w.flag('opened-case');
+}
+
+async function hunt(d: Director, w: World) {
+  for (;;) {
+    await d.look({ x: 9.4, y: 4.3 }, 1.41);
+    const at = await d.roam([
+      { id: 'past', at: { x: 4, y: 3 }, label: 'A case with your initials', height: 2, done: w.has('opened-case') },
+      { id: 'fund', at: { x: 5, y: 6 }, label: 'Drivers’ relief fund', height: 2.3, done: w.has('fund-opened') },
+      { id: 'index', at: { x: 10, y: 0 }, model: 'drawer-w', label: 'Check the W index', height: 4.9, done: w.has('index-read') },
+      { id: 'claim-order', at: { x: 14, y: 0 }, label: 'Find the missing words', height: 4.4, purpose: 'lead' },
+    ]);
+    if (at === 'past') await ticket(d, w);
+    else if (at === 'fund') {
+      await d.look({ x: 6.4, y: 5.8 }, 0.68);
+      await d.say(NICO, 'We had a bring and buy. We bought each other’s stuff back. This is for anybody who comes to get us.');
+      await chooseParcel(d, w);
+      w.flag('fund-opened');
+    } else if (at === 'index') {
+      w.flag('index-read');
+      await d.look({ x: 10, y: 0.5 }, 0.49);
+      await d.say(null, 'W. Watches, Wedding rings, Whistles. A tab in a different hand. WORDS, OMITTED IN PRINT. See Drawer 147.');
+      await d.say(NICO, 'He’s put the missing words in alphabetical order. How did he know what they were?');
+    } else break;
+  }
+  await d.look({ x: 14, y: 0.6 }, 0.56);
+  const shortcut = w.has('plate-address') || w.has('index-read');
+  if (shortcut) await d.say(null, w.has('plate-address') ? 'You follow the address on Ada’s nameplate. Drawer 147.' : 'The index sends you straight to 147.');
+  else {
+    await d.say(null, 'The brass pulls are numbered. Three labels stick out. Someone has filed the things people leave out when they print a book.');
+    const search = await d.choose(null, 'You’re looking for the second half of a sentence.', [
+      { id: 'mistakes', text: '146 · Mistakes made in good faith' },
+      { id: 'omissions', text: '147 · Words omitted in print' },
+      { id: 'lies', text: '148 · Things the printer was paid to leave out' },
+    ]);
+    if (search.id === 'mistakes') await d.say(null, 'Only one entry. A map with two towns in the same place. A slip redirects you to 147.');
+    if (search.id === 'lies') {
+      await d.say(null, 'A fee of six silver for omitting a line from a school rule. The receipt is signed by the first superintendent. The words themselves are in 147.');
+      w.flag('paid-omission');
+    }
+    if (search.id === 'omissions') await d.say(null, 'The drawer is heavier than it looks. A lot of people seem to have made the same mistake.');
+  }
+  await d.showObject('drawer-147', true);
+  w.flag('found-clause');
+  await d.say(null, 'Inside 147, a slip as narrow as a shoelace. One edge is torn. Seven little teeth, and a spot of plum jam.');
+}
+
+async function lesson(d: Director, w: World) {
+  await d.look(counter, 0.92);
+  await d.say(GIRL, 'That’s mine. I was eating my lunch when they passed the rules round.');
+  await d.say(null, 'Birdie fits the edges together. The stain becomes a thumbprint.');
+  await d.say(GIRL, '“A driver may give up the wheel to a pupil …”');
+  await d.say(SYLVIE, '“… of that driver, after one journey made together.”');
+  if (w.has('paid-omission')) await d.say(SYLVIE, 'Six silver. Somebody paid six silver to keep us from reading the rest of that.');
+  await d.say(ARTHUR, 'That’s the trouble with us. If it says pupil, we go looking for a school.');
+  const pupil = await d.choose(GIRL, 'I’ve taught people before. I taught Nico to tie his laces.', [
+    { id: 'student', text: '“Will you teach me to drive?”' },
+    { id: 'mother', text: '“Sylvie, would you let Birdie teach you?”' },
+    ...only(w.has('sutter-with'), { id: 'print', text: '“Sutter said he’d come to class. Give him the first lesson.”' }),
+    { id: 'her-choice', text: '“Who do you want to teach?”' },
+  ]);
+  w.flag('pupil-' + pupil.id);
+  if (pupil.id === 'mother') {
+    await d.say(SYLVIE, 'I was going to say I know how. Then I remembered who taught me.');
+    await d.say(GIRL, 'Feet on the floor. You’re going to have to move the seat back quite a long way.');
+  } else if (pupil.id === 'print') {
+    await d.say(GIRL, 'He’ll have to put his hands up if he wants to speak.');
+    await d.say(NICO, 'And we’ll have a fire drill just when he gets comfortable.');
+  } else if (pupil.id === 'her-choice') {
+    await d.say(GIRL, 'Him. Mr. Whitlock.');
+    await d.say(ARTHUR, 'My wife’s been trying to get me to take lessons since we were married. She’s been doing all the driving.');
+  } else await d.say(GIRL, 'Yes. You’ll need both hands free. Whatever you’ve got in your pockets, you’re going to want to leave it there.');
+  await d.say(SYLVIE, 'Thirty drivers. Thirty adults. We need a whole train for the lesson.');
+  await d.say(ARTHUR, 'There’s a school train in the yard. Thirty little motor cars, coupled nose to tail. I’ve just had a destination in for it.');
+  await d.say(null, 'He lays down a station sign, still wet at one end. The last few letters are coming off on his hands.');
+  await d.say(ARTHUR, 'Low Fell. Came in five minutes ago. If you want to pick up the people who live there, you’ll have to do it without a platform.');
+  await chorus(d, w, {
+    brannoch: 'My first day in the mine I went down with a man who’d been there fifty years. He held my hand all the way down.',
+    maren: 'Thirty volunteers. Let’s start with the people who’ve already said yes.',
+    grukka: 'If the sign’s still wet, the water’s rising. We’ll need rope.',
+    pip: 'A whole train out the back and he didn’t think to mention it.',
+    fizzwick: 'Low Fell. Don’t say it like that or they’ll know you’re a tourist. You want to swallow the first half of it.',
+    ilyrene: 'If the station’s here, what’s holding the other end of the line up?',
+  }, 1);
+  w.flag('driver-lesson');
+  w.did('A pupil can be any age. Each driver must teach one journey. Low Fell has lost its platform.');
+  w.grow(await d.grow());
+}
+
+export const FILE_ROOM: Chapter = {
+  id: 'file-room', title: 'Words Omitted in Print', place: FOURTH_ACT,
+  lead: w => w.has('found-clause') ? 'Put the torn sentence back together at the counter.'
+    : w.has('index-read') || w.has('plate-address') ? 'Open drawer 147.' : 'Find the missing words in the file room. Check the W index for a clue.',
+  async play(d, w) {
+    await d.scene('window', 'night');
+    await d.crowd(guests);
+    await d.look(counter, 1.01);
+    await d.say(null, 'The key turns. Down a flight of iron steps, through a door marked FILE ROOM, and once again you’re on the wrong side of Arthur Whitlock’s counter.');
+    if (w.tale.ending === 'forward') await d.say(ARTHUR, 'I’m told we’ve met. I wrote down what to say in case you ever came back. “Hello again.”');
+    else if (w.has('minute-returned')) await d.say(ARTHUR, 'Come and see the kitchen. Well, a picture of the kitchen. Carol did it in yellow. I told her that corner would be a problem.');
+    else if (w.has('minute-kept')) await d.say(ARTHUR, 'How’s my watch? Still gaining? Well, don’t bring it in for repair. I’m off in a minute.');
+    else await d.say(ARTHUR, 'Here for a collection?');
+    await d.say(SYLVIE, 'The rule about who can drive. The one Sutter’s got pinned up by the press.');
+    await d.say(ARTHUR, 'You’ll want the bit that came off. I’ve got a whole bank of drawers for words that went missing in print.');
+    await d.say(NICO, 'You keep all the wrong letters.');
+    await d.say(ARTHUR, 'Where do you think I’d be if I only kept the right ones?');
+    await hunt(d, w);
+    await lesson(d, w);
+  },
+};

@@ -1,5 +1,50 @@
+import type { End } from './letters';
 import { MATES, firstName, type Mate } from './companions';
 import type { Tale } from './world';
+
+/** A trace of each original ending. No entry reverses what the passenger paid. */
+export const CLAIMS: Record<End, { name: string; note: string }> = {
+  open: {
+    name: 'A strip of rubber',
+    note: 'Taken from a train door. It carries the print of your wrist and, on the other side, three overlapping thumbs.',
+  },
+  dark: {
+    name: 'A warm battery',
+    note: 'Recovered from a passenger’s torch on the dark train. He kept it warm in his armpit. There are still people knocking on the windows.',
+  },
+  exchange: {
+    name: 'A corner of upholstery',
+    note: 'Someone in your old seat has been picking at a loose thread. It goes on unravelling as you hold it.',
+  },
+  relieved: {
+    name: 'A driver’s pencil',
+    note: 'It rolled off the console just before you answered the phone. The clock in the cab has only moved four seconds since.',
+  },
+  nonstop: {
+    name: 'A paper cup',
+    note: 'From the last car of the empty train. Inside, in pencil, the names of the last eighteen people to walk past your seat.',
+  },
+  seated: {
+    name: 'A flask lid',
+    note: 'From the man who took the next ten minutes. Somebody has soldered a little spout onto the rim so you can pour on the bends.',
+  },
+  terminus: {
+    name: 'A tuning peg',
+    note: 'Found between the empty rails after the last note. It still turns quite easily. Only the wood remembers the strain.',
+  },
+  dean: {
+    name: 'An attendance book',
+    note: 'Professor Vell has given up marking people absent. In the margin beside each name he writes how to get to their house.',
+  },
+  forward: {
+    name: 'A photograph of a stranger',
+    note: 'Everyone in the picture has signed the back beside a little drawing of their face. You recognize every one of them. Only your own face has no name.',
+  },
+};
+
+export function trace(ending: string | null) {
+  return ending && Object.hasOwn(CLAIMS, ending) ? CLAIMS[ending as End] : CLAIMS.open;
+}
 
 interface Favor {
   icon: string;
@@ -34,14 +79,21 @@ export function cityPapers(t: Tale) {
   const has = (key: string) => t.flags.includes(key);
   const items = companionFavors(t).map(({ icon, name, who, text }) => ({ icon, name: name + ' · ' + who, text }));
   if (has('ada-enrolled')) items.push({ icon: 'route', name: 'Roll of Room Nine',
-    text: has('press-stopped') ? 'Ada is safe. The thirty drivers still need someone to take their shifts.'
+    text: has('driver-lesson') ? 'Each driver can teach an adult to take over. They must make one journey together.'
+      : has('press-stopped') ? 'Ada is safe. The thirty drivers still need someone to take their shifts.'
       : has('carbon-class') ? 'Thirty pupils drive the rescue trains. Mr. Sutter must print a replacement before a child can leave. Ada is next.'
       : has('met-driver') ? 'The school driver is nine years old. Her name is Sylvie Bell, just like Ada’s mother.'
       : 'Thirty names in ink. The last name is in pencil. Ada Bell, starting on her ninth birthday.' });
   if (has('beyond-fence') && !has('proof-returned')) items.push({ icon: 'note', name: 'Nico’s proof',
     text: 'The form for Ada bears her grandfather’s old signature. Even the drawing of the glasses is there.' });
   if (has('rubbing')) items.push({ icon: 'note', name: 'Nico’s rubbing', text: 'Miss Keene kept a copy of the signature on Ada’s form.' });
-  if (has('press-stopped')) items.push({ icon: 'front-key', name: 'Sutter’s key', text: 'The press is stopped. This brass key opens the file room downstairs.' });
+  if (has('kept-trace')) {
+    const item = trace(t.ending);
+    items.push({ icon: 'note', name: item.name, text: item.note });
+  }
+  if (has('found-clause')) items.push({ icon: 'receipt', name: 'Drawer 147', text: has('driver-lesson')
+    ? 'A driver may give up the wheel to a pupil of that driver, after one journey made together.' : 'Half a sentence. Seven teeth and a jam stain.' });
+  if (has('press-stopped') && !has('found-clause')) items.push({ icon: 'front-key', name: 'Sutter’s key', text: 'The press is stopped. This brass key opens the file room downstairs.' });
   if (has('stop-lift-type')) items.push({ icon: 'register', name: 'Thirty nameplates', text: 'The names of the children who would have taken over from Room Nine.' });
   if (has('market-hearing')) {
     const promise = has('pledge-houses') ? 'You promised to speak for Plover Street.' : has('pledge-riders') ? 'You promised to speak for the riders.' : 'You wanted the passengers to have a say.';

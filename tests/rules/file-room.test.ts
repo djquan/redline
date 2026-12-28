@@ -1,0 +1,68 @@
+import { expect, test } from 'vitest';
+import { fresh, importSave } from '../../src/game/saved';
+import { BOONS, FINDS } from '../../src/rules/boons';
+import { PREMADES } from '../../src/rules/premades';
+import { CLAIMS } from '../../src/story/network-notes';
+import { unclaimed } from '../../src/story/relief-fund';
+import { ENDINGS } from '../../src/story/finale';
+import { equip, gear, storyItems, validPack } from '../../src/story/pack';
+import { newTale, World } from '../../src/story/world';
+import { read } from './reader';
+
+const start = () => new World(newTale({ ...PREMADES[0]!, id: 'you' }));
+
+test('each original ending has a different object and leaves its own outcome intact', () => {
+  const traces = new Set<string>();
+  for (const [key, item] of Object.entries(CLAIMS)) {
+    const w = start();
+    w.end(key);
+    w.flag('kept-trace');
+    expect(storyItems(w.tale)).toContainEqual({ icon: 'note', name: item.name, text: item.note });
+    traces.add(item.name);
+    expect(w.tale.ending).toBe(key);
+  }
+  expect(traces.size).toBe(Object.keys(ENDINGS).length);
+});
+
+test('three different stamped offers survive reloading, exclude returns, and vary with the journey', () => {
+  const choices = new Set<string>();
+  for (const ending of Object.keys(ENDINGS)) {
+    const w = start();
+    w.end(ending);
+    w.flag('punch-green');
+    const [first, second] = unclaimed(w);
+    w.flag('returned-' + first!.id);
+    w.openChest(second);
+    const stock = unclaimed(w);
+    expect(new Set(stock.map(f => f.id)).size).toBe(3);
+    expect(new Set(stock.map(f => f.stamp)).size).toBe(3);
+    expect(stock.every(f => f.stamp && f.id !== first!.id && f.id !== second!.id && BOONS[f.id]!.fits(gear(w.tale, w.you).c))).toBe(true);
+    const save = fresh();
+    save.tale = w.tale;
+    save.trail.tale = structuredClone(w.tale);
+    const copy = importSave(JSON.stringify(save));
+    expect(unclaimed(new World(copy.tale!))).toEqual(stock);
+    choices.add(stock.map(f => f.id).join(' '));
+    w.openChest(stock[0]);
+    equip(w.tale, w.you, stock[0]!.id);
+    expect(gear(w.tale, w.you).stamps[stock[0]!.id]).toBe(stock[0]!.stamp);
+    expect(validPack(w.tale)).toBe(true);
+  }
+  expect(choices.size).toBeGreaterThan(4);
+  const w = start();
+  for (const id of FINDS) w.flag('returned-' + id);
+  expect(unclaimed(w)).toEqual([]);
+});
+
+test('the file room gives a single parcel even if interrupted, and teaches a new pupil', async () => {
+  const trip = await read(427, { fullCampaign: true, through: 'file-room', quit: 0.19,
+    visit: ids => ['past', 'fund', 'index'].find(id => ids.includes(id)),
+    lean: (cs, w) => w.has('press-stopped') ? (cs.find(c => c.id.startsWith('parcel-'))?.id ??
+      ['take-parcel', 'return-claim', 'help', 'her-choice'].find(id => cs.some(c => c.id === id))) : undefined });
+  expect(trip.problems).toEqual([]);
+  expect(trip.tale.level).toBe(9);
+  expect(trip.tale.flags).toEqual(expect.arrayContaining(['post-help', 'claimed-parcel', 'driver-lesson', 'pupil-her-choice']));
+  expect(trip.tale.pack?.filter(f => f.source === 'Lost Property')).toHaveLength(1);
+  expect(storyItems(trip.tale).find(x => x.name === 'Roll of Room Nine')?.text).toContain('teach an adult');
+  expect(storyItems(trip.tale).some(x => x.name === 'Sutter’s key')).toBe(false);
+});

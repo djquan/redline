@@ -28,6 +28,22 @@ export function cabinets(first: number) {
   front.position.set(0, 1.92, 0.74); front.receiveShadow = true; g.add(front);
   box(g, 6, 0.14, 1.6, 0, 3.7, 0, mat('#995d37'));
   if (first === 31) g.name = 'orchard-bank';
+  if (first === 121) {
+    const drawer = new THREE.Group();
+    drawer.name = 'drawer-147';
+    drawer.visible = false;
+    drawer.position.set(-0.48, 0.24, 0.89);
+    g.add(drawer);
+    const brass = mat('#e1ac58'), oak = mat('#91432b');
+    box(drawer, 0.92, 0.12, 1.31, 0, 0, 0.46, oak);
+    for (const x of [-0.42, 0.42]) box(drawer, 0.09, 0.45, 1.3, x, 0.1, 0.46, oak);
+    box(drawer, 0.71, 0.43, 1.1, 0, 0.12, 0.45, mat('#faeec5'));
+    box(drawer, 0.3, 0.03, 0.99, 0, 0.56, 0.46, mat('#6799ea')).rotation.y = 0.16;
+    box(drawer, 0.96, 0.63, 0.16, 0, 0, 1.14, oak);
+    box(drawer, 0.83, 0.36, 0.05, 0, 0.23, 1.25, sign([{ text: '147', size: 163, color: '#24181a' }], 0.83, 0.36, '#ffda8e'));
+    box(drawer, 0.49, 0.08, 0.16, 0, 0.1, 1.29, brass);
+    batchSolids(drawer, [oak, brass]);
+  }
   if (first === 91) {
     const drawer = box(g, 0.94, 0.62, 0.36, -1.52, 2.3, 0.91, mat('#995d37'));
     drawer.name = 'drawer-w';

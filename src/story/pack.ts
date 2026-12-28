@@ -22,7 +22,7 @@ import { SCENES } from '../world/scenes';
 import type { Tale, World } from './world';
 
 export const SLOTS = 2;
-export type Find = { id: string; stamp?: Stamp; source: 'Battle' | 'Thornwood chest' | 'Crypt chest'; scene?: string };
+export type Find = { id: string; stamp?: Stamp; source: 'Battle' | 'Thornwood chest' | 'Crypt chest' | 'Lost Property'; scene?: string };
 export interface Spoils { drops: string[]; stamps?: Stamps; chest?: string; scene?: string }
 
 export const carriesBadge = (t: Tale) => !t.flags.includes('motorman-badge') &&
@@ -251,7 +251,7 @@ export const validSpoils = (s: Spoils) => Array.isArray(s?.drops) && validScene(
 
 export function validPack(t: Tale) {
   const { pack = [], equipped = {} } = t;
-  return Array.isArray(pack) && pack.length <= pool.length && pack.every(f => known(f?.id) && (f.stamp === undefined || isStamp(f.stamp)) && validScene(f.scene) && (f.source === 'Battle' || f.source === 'Thornwood chest' || f.source === 'Crypt chest'))
+  return Array.isArray(pack) && pack.length <= pool.length && pack.every(f => known(f?.id) && (f.stamp === undefined || isStamp(f.stamp)) && validScene(f.scene) && (f.source === 'Battle' || f.source === 'Thornwood chest' || f.source === 'Crypt chest' || f.source === 'Lost Property'))
     && new Set(pack.map(f => f.id)).size === pack.length && !!equipped && typeof equipped === 'object' && !Array.isArray(equipped)
     && Object.entries(equipped).every(([id, who]) => known(id) && typeof who === 'string' && (who === t.you.id || Object.hasOwn(t.bonds, who))
       && Object.values(equipped).filter(v => v === who).length <= SLOTS);
