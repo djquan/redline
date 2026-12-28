@@ -67,7 +67,7 @@ export const worn = (page: Page) => page.evaluate(() => {
 interface Spot { x: number; y: number }
 
 /** Scrolls a square to the middle of the screen, the way a player would drag the map, and returns where it is. */
-async function reveal(page: Page, cell: Spot): Promise<Spot> {
+export async function reveal(page: Page, cell: Spot): Promise<Spot> {
   await page.evaluate((p) => { window.redline.stage.look(p, true); return new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); }, cell);
   return page.evaluate((p) => window.redline.stage.screenOf(p), cell);
 }

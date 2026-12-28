@@ -1,4 +1,4 @@
-import { enter, clickSquare, lightSignals, expect, open, playFight, test } from './play';
+import { enter, clickSquare, reveal, lightSignals, expect, open, playFight, test } from './play';
 
 
 for (const scene of ['tavern', 'ruin', 'crypt', 'metro', 'mall', 'georgetown', 'rift']) {
@@ -112,8 +112,7 @@ test('one click walks two actions, and says so first', async ({ page }) => {
     for (const w of [...e.walks(me, e.speed(me) * 2).values()].reverse()) { const to = w.path.at(-1)!; if (e.journey(me, to, 3)?.length === 2) return { to, id: me.id }; }
     throw new Error('Nowhere two actions away');
   });
-  await page.evaluate((p) => { window.redline.stage.look(p, true); return new Promise((r) => setTimeout(r, 100)); }, goal.to);
-  const at = await page.evaluate((p) => window.redline.stage.screenOf(p), goal.to);
+  const at = await reveal(page, goal.to);
   await page.mouse.move(at.x, at.y);
   await expect(page.locator('.tip')).toContainText('2 actions');
   await page.mouse.click(at.x, at.y);
