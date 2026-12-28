@@ -70,7 +70,7 @@ export interface StrikeResult { degree: Degree; parts: DamagePart[]; dealt: numb
 export interface Lighting { dim: boolean; lamps: Pt[] }
 
 /** How the party wins. Dropping everyone always works. */
-export type Goal = { kind: 'relay'; sites?: CableSites } | { kind: 'winch'; sites?: readonly Pt[] } | { kind: 'signal'; sites?: readonly [Pt, Pt] } | { kind: 'slay' } | { kind: 'leader'; id: string } | { kind: 'hold'; rounds: number; /** Somebody who has to live through it too. */ guard?: string };
+export type Goal = { kind: 'relay'; sites?: CableSites } | { kind: 'winch'; sites?: readonly Pt[] } | { kind: 'signal'; sites?: readonly [Pt, Pt]; shoal?: true } | { kind: 'slay' } | { kind: 'leader'; id: string } | { kind: 'hold'; rounds: number; /** Somebody who has to live through it too. */ guard?: string };
 interface Terms { goal?: Goal; late?: { c: Creature; round: number }[] }
 
 /** Something spilled. Water carries lightning, and oil burns. */
@@ -117,6 +117,20 @@ export class Encounter {
     return this.creatures.find(c => isHero(c) && canAct(c) && this.winch.some(p => key(c.pos) === key(p)));
   }
   readonly signals: Signal[];
+  get shoal() { return this.goal.kind === 'signal' && this.goal.shoal === true; }
+  get shoalLeft() {
+    return this.creatures.filter(x => x.side === 'foe' && alive(x)).length + this.late.filter(x => x.c.side === 'foe').length;
+  }
+  /** Like foes fleeing at victory, a ray leaves the board at positive HP.
+   * Neither the purse nor the story should count it among the fallen. */
+  *freeRay(ray: Creature, helper?: Creature): Flow {
+    if (!this.shoal || !this.signaled || ray.side !== 'foe' || !alive(ray)) return;
+    if (helper) yield { event: { t: 'pose', id: helper.id, pose: 'interact' } };
+    ray.dead = true;
+    this.checkOver();
+    yield this.log(helper ? `${helper.name} slips off the harness. ${ray.name} swims free.` : `Fin rings the channel bell. ${ray.name} follows her out.`, 'good');
+    yield { event: { t: 'fled', id: ray.id } };
+  }
   get signaled() { return this.signals.length > 0 && this.signals.every(s => s.lit); }
   nearbySignal(at: Pt) {
     return this.signals.find(s => !s.lit && distance(at, s.at) <= 5 && this.grid.sees(at, s.at));
@@ -1081,6 +1095,10 @@ export class Encounter {
         if (yield* this.turn(next)) this.taken.add(next.id);
       }
       if (!this.winner) yield* this.playback.discharge(this);
+      if (!this.winner && this.shoal && this.signaled) {
+        const ray = this.creatures.find(x => x.side === 'foe' && alive(x));
+        if (ray) yield* this.freeRay(ray);
+      }
       const operator = !this.winner && this.operator;
       if (operator) {
         this.pulls++;

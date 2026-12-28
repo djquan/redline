@@ -61,6 +61,13 @@ function choose(e: Encounter, c: Creature): Command {
   const find = (id: string) => actions.find((a) => a.id === id);
   if (find('return-call')) return { action: 'return-call' };
   if (find('light-signal')) return { action: 'light-signal' };
+  if (e.shoal && e.signaled && isHero(c)) {
+    const guide = find('free-ray')?.aim;
+    const ray = guide?.kind === 'creature' && foes.find(x => !guide.why(x));
+    if (ray) return { action: 'free-ray', target: { creatures: [ray.id] } };
+    const point = find('stride') && advance(e, c, foes, true);
+    return point ? { action: 'stride', target: { point } } : { action: 'end' };
+  }
   if (e.signals.length && find('stride')) {
     const step = signalRoute(e, c)?.legs[0];
     if (step) return { action: 'stride', target: { point: step.path.at(-1)! } };

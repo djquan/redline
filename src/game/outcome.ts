@@ -6,6 +6,10 @@ export function won({ goal, relay, creatures, retired, signaled, reunited, pulls
   if (reunited) return '“That’s what they called me too.” Your double presses half a ticket into your hand. Two trains leave the platform, one going each way.';
   if (creatures.some(c => c.echoOf)) return 'The clock starts up again. The glass is full of empty seats. There’s half a ticket under your shoe.';
   if (goal.kind === 'winch') return pulls === 2 ? 'The catch holds. The gate is up and the way is clear.' : 'The winch is yours. You raise the gate in peace.';
+  if (goal.kind === 'signal' && goal.shoal) {
+    const lost = creatures.filter(c => c.side === 'foe' && c.hp <= 0).length;
+    return !lost ? 'Every bell is ringing on the far side of the gate.' : 'The gate is clear. Fin counts the bells that went quiet.';
+  }
   if (signaled) return 'Two green signals. The way is clear, and you’re through.';
   if (retired) return 'The Motorman has made his last run.';
   if (goal.kind === 'leader') {
@@ -19,6 +23,7 @@ export function won({ goal, relay, creatures, retired, signaled, reunited, pulls
 function defeat({ creatures, goal, signals, pulls, round }: Encounter) {
   if (goal.kind === 'relay') return 'The line went dead. Use Take cable near the gold plug or its carrier, then Plug in beside the blue socket. Both actions are under Gear.';
   if (goal.kind === 'winch') return `${pulls ? 'One pull short.' : 'The gate stayed shut.'} Keep a conscious hero on a blue square at the end of any two rounds. You can take turns.`;
+  if (goal.kind === 'signal' && goal.shoal && signals.every(s => s.lit)) return 'The lamps were green. Fin can lead one ray out each round. Get beside the others and use Free ray under Skills.';
   if (goal.kind === 'signal' && signals.length) return `${signals.some(s => s.lit) ? 'One signal was still dark.' : 'Neither signal was lit.'} Stand beside a gold lamp and pick Light signal under Gear.`;
   if (goal.kind === 'hold') {
     const guard = creatures.find(c => c.id === goal.guard);

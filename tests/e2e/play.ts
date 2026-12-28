@@ -133,7 +133,7 @@ export async function lightSignals(page: Page) {
       const unlit = e.signals.filter(s => !s.lit);
       const gap = (p: {x:number; y:number}) => Math.min(...unlit.map(s => Math.hypot(p.x - s.at.x, p.y - s.at.y)));
       const steps = [...e.walks(c, e.speed(c)).values()].map(w => w.path.at(-1)!).sort((a,b) => gap(a) - gap(b));
-      return { can: !!e.nearbySignal(c.pos), step: steps[0], moves: b.line.answers.length, left: c.turn.actions };
+      return { can: !!e.nearbySignal(c.pos), step: unlit.length ? steps[0] : null, moves: b.line.answers.length, left: c.turn.actions };
     });
     if (turn.can && turn.left) {
       await page.getByRole('tab', { name: 'Gear' }).click();

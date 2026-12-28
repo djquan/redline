@@ -395,6 +395,7 @@ for (const [line, route, model, goal] of [
     await expect(page.locator('.dialogue')).toBeVisible();
     await tell(page, [], async () => (await saved(page)).chapter === 'spillway-2');
     expect((await saved(page)).tale.flags).toContain('spillway-' + line.toLowerCase());
+    if (line === 'Blue') expect((await saved(page)).tale.flags).toContain('all-rays');
   });
 }
 

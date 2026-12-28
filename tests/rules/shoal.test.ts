@@ -1,0 +1,84 @@
+import { expect, test } from 'vitest';
+import { lessonFor } from '../../src/game/lessons';
+import { lost, won } from '../../src/game/outcome';
+import { storyVictory } from '../../src/game/story-fight';
+import { Timeline } from '../../src/game/timeline';
+import { actionsFor } from '../../src/rules/actions';
+import { decide } from '../../src/rules/ai';
+import { SeededRng } from '../../src/rules/core';
+import { Encounter } from '../../src/rules/encounter';
+import { Grid } from '../../src/rules/grid';
+import { PREMADES } from '../../src/rules/premades';
+import { newTale, World } from '../../src/story/world';
+import { playTrial, trialPlan } from './balance';
+import { act, drive, foe, hero } from './harness';
+import { read } from './reader';
+
+const channel = () => {
+  const runner = hero('grukka'), guard = hero('pip'), first = foe('bell-ray'), last = foe('bell-ray', 1);
+  runner.pos = { x: 3, y: 2 }; guard.pos = { x: 7, y: 4 };
+  first.pos = { x: 4, y: 2 }; last.pos = { x: 8, y: 5 };
+  const e = new Encounter(new Grid(10, 8), [runner, guard, first, last], new SeededRng(5), { dim: false, lamps: [] },
+    { goal: { kind: 'signal', shoal: true, sites: [runner.pos, guard.pos] } });
+  runner.turn.actions = guard.turn.actions = 3;
+  return { e, runner, guard, first, last };
+};
+
+test('green lights open the channel, then a neighbour can free a ray without dealing damage', () => {
+  const { e, runner, guard, first, last } = channel();
+  expect(lessonFor(e, runner, ['signals'])).toBe('shoal');
+  act(e, runner, 'light-signal');
+  expect(actionsFor(e, runner).some(a => a.id === 'free-ray' && !a.blocked)).toBe(false);
+  act(e, guard, 'light-signal');
+  expect(e.signaled).toBe(true);
+  expect(e.winner).toBeUndefined();
+  expect(e.shoalLeft).toBe(2);
+  expect(lost(e)).toContain('lamps were green');
+  const release = (id: string) => act(e, runner, 'free-ray', { creatures: [id] });
+  release(last.id);
+  release(guard.id);
+  expect(runner.turn.actions).toBe(2);
+  expect(decide(e, runner)).toEqual({ action: 'free-ray', target: { creatures: [first.id] } });
+  expect(release(first.id).events).toContainEqual({ t: 'fled', id: first.id });
+  expect(first.hp).toBe(first.maxHp);
+  expect(e.occupant(first.pos)).toBeUndefined();
+  expect(e.shoalLeft).toBe(1);
+  release(first.id);
+  expect(runner.turn.actions).toBe(1);
+  act(e, guard, 'free-ray', { creatures: [last.id] });
+  expect(e.winner).toBe('party');
+  expect(won(e)).toContain('Every bell');
+});
+
+test('the party can still fight its way through, but Fin hears the missing bell', () => {
+  const { e, runner, first, last } = channel();
+  drive(e.harm(first, [{ type: 'piercing', amount: first.hp }], runner));
+  expect(e.shoalLeft).toBe(1);
+  expect(e.winner).toBeUndefined();
+  drive(e.harm(last, [{ type: 'piercing', amount: last.hp }], runner));
+  expect(e.winner).toBe('party');
+  expect(won(e)).toContain('bells that went quiet');
+});
+
+test('Fin leads one ray home at each round end even when the party just waits', () => {
+  const { e, first, last } = channel();
+  for (const ray of [first, last]) ray.attacks = [];
+  for (const s of e.signals) s.lit = true;
+  const { result, events } = drive(e.run(), () => ({ action: 'end' }));
+  expect(result).toBe('party');
+  expect(events.filter(x => x.t === 'round' || x.t === 'fled').map(x => x.t)).toEqual(['round', 'fled', 'round', 'fled']);
+});
+
+test('a late school stays in the fight until the last ray swims clear, even across reloads', async () => {
+  const trip = await read(57, { fullCampaign: true });
+  const channel = trip.fights.find(f => f.foes[0]?.id === 'bell-ray')!;
+  const fight = playTrial(trialPlan(channel, PREMADES.slice(0, 4), 5, 'normal'));
+  expect(fight.win).toBe(true);
+  expect(fight.rounds).toBeGreaterThanOrEqual(3);
+  const t = Timeline.resume(JSON.parse(JSON.stringify(fight.timeline.save())));
+  expect(t.answers).toEqual(fight.timeline.answers);
+  expect(t.e.creatures.filter(c => c.side === 'foe' && c.hp && c.dead)).toHaveLength(4);
+  const world = new World(newTale(PREMADES[0]!));
+  const outcome = storyVictory(world, t, channel.chapter, 0);
+  expect(outcome).toMatchObject({ defeated: 0, fallen: [], living: 0 });
+});

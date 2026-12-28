@@ -308,17 +308,31 @@ export function actionsFor(e: Encounter, c: Creature): Action[] {
   const sendBack = e.playback.action(e, c);
   if (sendBack) add(sendBack);
   if (isHero(c) && e.relay) add(e.relay.action(e, c));
-  if (isHero(c) && e.signals.length) {
+  if (isHero(c) && e.shoal && e.signaled) {
+    add({
+      id: 'free-ray', name: 'Free ray', group: 'skill', cost: 1, blocked: null,
+      aim: { kind: 'creature', count: 1, why: foeInReach(5) },
+      desc: 'Unbuckle a ray beside you and guide it out alive. Fin leads one more out at the end of each round.',
+      effect: () => 'Swims free immediately. No roll or damage.',
+      run: x => e.freeRay(one(x), c),
+    });
+  } else if (isHero(c) && e.signals.length) {
     const lamp = e.nearbySignal(c.pos);
     add({
       id: 'light-signal', name: 'Light signal', group: 'item', cost: 1, aim: { kind: 'none' },
-      desc: 'Turn a gold signal green. It lights 20 feet around it. Light both to win, even with enemies standing.',
+      desc: e.shoal ? 'Turn both signals green. Fin guides one ray out each round. Free others beside you under Skills.'
+        : 'Turn a gold signal green. It lights 20 feet around it. Light both to win, even with enemies standing.',
       blocked: !lamp && 'Stand on or beside a gold signal',
       run: function* () {
         if (!lamp) return;
         lamp.lit = true;
-        if (e.signaled) e.winner = 'party';
+        if (e.signaled && !e.shoal) e.winner = 'party';
         yield { event: { t: 'pose', id: c.id, pose: 'interact' } };
+        if (e.signaled && e.shoal) {
+          yield e.float(c, 'Channel open', 'good');
+          yield e.log('Both lamps are green. Fin leads one ray out at round end. Use Free ray under Skills beside another.', 'good');
+          return;
+        }
         yield e.float(c, e.signaled ? 'Line clear' : 'Signal lit', 'good');
         yield e.log(e.signaled ? `${c.name} lights the second signal. The way is clear.` : `${c.name} lights a signal. One to go.`, 'good');
       },

@@ -152,11 +152,14 @@ export class Battle {
       const knots = knotted || guardedBy || line.plan.party.some(p => p.guardedBy === build.id);
       stage.dress(build.id, knots ? [...boons, 'knots'] : boons, stamps);
     }
-    const here = new Set(this.e.creatures.map((c) => c.id));
+    // The log still attributes earlier hits to foes who have since escaped.
+    for (const c of this.e.creatures) this.tallies.set(c.id, blank());
+    const present = this.e.creatures.filter(c => !c.dead || c.hp <= 0);
+    const here = new Set(present.map((c) => c.id));
     const { pitch } = this.e;
     for (const id of [...stage.units.keys()]) if (!here.has(id) && id !== BUSKER.id) stage.removeUnit(id);
     if (pitch && !stage.units.has(BUSKER.id)) await stage.addFigure(BUSKER.id, BUSKER.look, pitch, this.e.creatures[0]!.pos);
-    for (const c of this.e.creatures) { this.tallies.set(c.id, blank()); if (!stage.units.has(c.id)) await stage.addUnit(c); }
+    for (const c of present) if (!stage.units.has(c.id)) await stage.addUnit(c);
     const { goal } = this.e;
     const marked = goal.kind === 'leader' ? goal.id : goal.kind === 'hold' && goal.guard;
     if (marked) stage.crown(marked, this.e.get(marked).name);
@@ -172,7 +175,7 @@ export class Battle {
     if (reel) stage.units.get(reel.id)?.actor.wind(true, this.e.playback.expanded);
     this.wetted = null; this.wet(); stage.wire(this.e.wires); this.lit(this.e.express);
     for (const ev of events) this.note(ev);
-    for (const c of this.e.creatures) {
+    for (const c of present) {
       const actor = stage.units.get(c.id)?.actor;
       stage.place(c.id, c.pos); stage.setHealth(c.id, c.hp / c.maxHp);
       if (!alive(c)) actor?.fall(true); else actor?.rest();
@@ -397,7 +400,16 @@ export class Battle {
         this.lit(null); hud.refresh();
         return;
       }
-      case 'fled': stage.hideRing(ev.id); return stage.flee(ev.id);
+      case 'fled': {
+        stage.hideRing(ev.id);
+        if (e.shoal) {
+          stage.effects.ring(stage.middle(ev.id), '#64e6ce', 1.15, 0.6);
+          stage.float(ev.id, 'Swims free', 'good');
+          sound.play('arrive');
+          hud.refresh();
+        }
+        return stage.flee(ev.id);
+      }
       case 'revived': { const a = actor(ev.id); this.refresh(ev.id); return stage.wait((a?.getUp() ?? 0) * 0.6); }
       case 'knots': {
         const guard = actor(ev.id), friend = actor(ev.target);
@@ -573,7 +585,9 @@ export class Battle {
         if (!aim && p.touch && p.cell && !e.occupant(p.cell) && under[0] && !strikeAt(under[0]) && stage.behind(p, p.cell, under[0].id) && !stride.blocked && e.journey(c, p.cell, c.turn.actions)) return undefined;
         return under.find((x) => (aim?.kind === 'creature' ? aim.why(x) === null : !aim && x.side === 'foe' && alive(x))) ?? under[0];
       };
-      const strikeAt = (x: Creature) => strikes.find((a) => !a.blocked && a.aim.kind === 'creature' && a.aim.why(x) === null);
+      const freeRay = actions.find(a => a.id === 'free-ray' && !a.blocked);
+      const strikeAt = (x: Creature) => freeRay?.aim.kind === 'creature' && !freeRay.aim.why(x) ? freeRay
+        : strikes.find((a) => !a.blocked && a.aim.kind === 'creature' && a.aim.why(x) === null);
       const sorties = new Map<string, Sortie | null>();
       /** The walk and Strike a foe out of reach would take, when there's time for both. */
       const reachFor = (x: Creature) => { if (!sorties.has(x.id)) sorties.set(x.id, x.side === 'foe' && alive(x) && !strikeAt(x) ? sortie(e, c, x) : null); return sorties.get(x.id)!; };
@@ -608,7 +622,7 @@ export class Battle {
       const showLamp = (route: SignalRoute) => {
         const path = route.legs.flatMap(leg => leg.path.slice(1));
         const last = e.signals.some(s => s.lit);
-        const note = route.light ? last ? 'Light the last signal to win.' : 'One more signal after this.'
+        const note = route.light ? last ? (e.shoal ? 'Open the channel for Fin.' : 'Light the last signal to win.') : 'One more signal after this.'
           : e.nearbySignal(route.to) === route.signal ? 'Reach it now. Light it next turn.' : 'Keep going next turn.';
         const feet = route.legs.reduce((sum, leg) => sum + leg.cost, 0);
         const title = hud.touch ? (last ? 'Last signal' : 'First signal') + (feet ? ' · ' + feet + ' ft' : '')
@@ -657,8 +671,11 @@ export class Battle {
             if (walk && route) {
               groups.path = route.slice(1);
               hud.creatureTip(over, hover, { preview: walk.preview, effect: `${walk.legs.reduce((t, l) => t + l.cost, 0)} feet first, ${walk.legs.length + 1} actions in all`, why: null, warn: warn(route) });
+            } else if (s && s === freeRay) {
+              hud.creatureTip(over, hover, { preview: null, effect: 'Free ray · ' + s.effect!(over), why, warn: [] });
+              groups.aid = [...(groups.aid ?? []), ...e.cells(over)];
             } else hud.creatureTip(over, hover, { preview: s && !why ? s.preview!(over) : null, why, warn: s?.provokes && !why ? warn() : [] });
-            groups.danger = walk || (s && !why) ? e.cells(over) : [];
+            groups.danger = walk || (s && s !== freeRay && !why) ? e.cells(over) : [];
           }
         } else if (a.aim.kind === 'creature') {
           const aim = a.aim, legal = e.creatures.filter((x) => aim.why(x) === null);
@@ -668,7 +685,7 @@ export class Battle {
             groups.reach = legal.filter(x => x.side !== c.side).flatMap(x => e.cells(x));
           } else {
             const helps = (a.group === 'item' && !a.splash) || (a.spell && SPELLS[a.spell]!.beneficial) || a.id === 'battle-medicine' || a.id === 'send-medicine' || a.id === 'share-supper' || a.id === 'watch' || a.id === 'guard-ally' || a.id === 'relay' || a.id === 'emergency-parcel' || a.destination;
-            groups[helps ? 'aid' : 'reach'] = legal.flatMap(x => e.cells(x));
+            groups[helps || a.id === 'free-ray' ? 'aid' : 'reach'] = legal.flatMap(x => e.cells(x));
           }
           if (over && a.destination && legal.includes(over)) {
             const to = a.destination(over);

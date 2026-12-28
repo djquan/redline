@@ -57,14 +57,15 @@ export const NINE_LOCKS: Chapter['play'] = async (d, w) => {
   }
   if (lights) {
     await d.look({ x: 10.4, y: 6 }, 1.23);
-    await d.say(FIN, 'Mind the shocks. Leave fifteen feet of dry stone between you if you can. Light both lamps and I can get them through the gate.');
+    await d.say(FIN, 'Keep apart on the wet stones. One shock can catch you both. Get those lamps green and I can lead them out, one at the end of each round.',
+      'See that buckle under the chin? Get close and slip it loose. They’ll swim right past me. Saves us both a trip.');
     await d.crowd([]);
-    const result = await d.fight(rays, { kind: 'signal', sites: [{ x: 15, y: 2 }, { x: 15, y: 11 }] });
+    const result = await d.fight(rays, { kind: 'signal', shoal: true, sites: [{ x: 15, y: 2 }, { x: 15, y: 11 }] });
     w.afterFight(result);
     w.flag('ray-signals');
     if (result.defeated === 0) w.flag('all-rays');
     await d.crowd(court);
-    await d.say(null, w.has('all-rays') ? 'The last ray goes by with the loop of an old harness still round its nose. A diver slips it free.'
+    await d.say(null, w.has('all-rays') ? 'The last ray swims back through the gate. Fin groans. It nudges her palm with the tip of its nose and swims out again.'
       : 'Fin collects the little bells. She takes the time to dry each one.');
   } else {
     await d.meet([]);

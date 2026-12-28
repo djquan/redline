@@ -16683,3 +16683,82 @@ for (const [width, height] of [[344, 545], [751, 390]] as const) {
     await expect.poll(state).toEqual([destination, 2, true, 0, [{ action: 'step', target: { point: destination } }]]);
   });
 }
+
+const channelFight = (seed: number): FightPlan => ({
+  scene: 'tidecourt', time: 'night', seed,
+  party: ['maren', 'grukka', 'pip'].map((id, i) => ({ build: PREMADES.find(b => b.id === id)!, at: { x: 7 + i, y: 7 } })),
+  foes: [7, 8, 13].map(x => ({ id: 'bell-ray', at: { x, y: 6 } })),
+  goal: { kind: 'signal', shoal: true, sites: [{ x: 7, y: 8 }, { x: 8, y: 8 }] },
+});
+
+test('open the channel, free two Bell Rays by hand and keep them off the board on reload', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 570 });
+  await open(page, 104, { reduceMotion: true });
+  const fight = new Timeline(channelFight(104));
+  await page.evaluate(f => {
+    const k = 'redline.save.v1', s = JSON.parse(localStorage.getItem(k)!);
+    localStorage.setItem(k, JSON.stringify({ ...s, fights: { sandbox: f } }));
+  }, fight.save());
+  const resume = async () => {
+    await page.reload();
+    await page.getByRole('button', { name: /Back to the fight/ }).tap();
+    await expect(page.locator('.end:visible')).toBeVisible();
+  };
+  await resume();
+  await expect(page.locator('.lesson')).toContainText('Guide the rays home');
+  await page.getByRole('button', { name: 'Got it' }).tap();
+  await page.getByRole('tab', { name: 'Gear' }).tap();
+  await page.locator('[data-action=light-signal]').tap();
+  await expect(page.locator('.find-signal')).toContainText('1/2');
+  await page.locator('[data-action=light-signal]').tap();
+  await expect(page.locator('.goal')).toHaveText('3 rays left');
+  await page.getByRole('tab', { name: 'Skills' }).tap();
+  const rescue = page.locator('[data-action=free-ray]');
+  await expect(rescue).toHaveClass(/suggested/);
+  await rescue.tap();
+  await page.locator('.line button', { hasText: 'Bell Ray 1' }).tap();
+  const tip = page.locator('.tip');
+  await expect(tip).toContainText('No roll or damage');
+  await tip.locator('.go').tap();
+  await expect(page.locator('.whose')).toContainText('Grukka');
+  await expect(page.locator('.goal')).toHaveText('2 rays left');
+  await page.setViewportSize({ width: 751, height: 390 });
+  await resume();
+  await expect(page.locator('.goal')).toHaveText('2 rays left');
+  await expect(page.locator('.line .foe')).toHaveCount(2);
+  const left = () => page.evaluate(() => {
+    const { stage, battle } = window.redline;
+    return battle!.e.creatures.filter(c => c.side === 'foe' && !stage.units.has(c.id)).map(c => [c.id, c.hp > 0]);
+  });
+  expect(await left()).toEqual([['foe-0', true]]);
+  const at = { x: 8, y: 6 };
+  await settled(page, at);
+  const cell = await page.evaluate(p => window.redline.stage.screenOf(p), at);
+  await page.touchscreen.tap(cell.x, cell.y);
+  await expect(tip.locator('.go')).toHaveText('Free ray');
+  expect(await lost(page, '.tip')).toEqual([]);
+  await tip.locator('.go').tap();
+  await expect.poll(left).toEqual([['foe-0', true], ['foe-1', true]]);
+  await expect(page.locator('.goal')).toHaveText('1 ray left');
+});
+
+test('a ray that shocked a hero before swimming away stays in the log after reloading', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 570 });
+  await open(page, 1, { lessons: false, reduceMotion: true });
+  const fight = new Timeline(channelFight(1), [
+    { action: 'light-signal', target: {} }, { action: 'light-signal', target: {} },
+    { action: 'end' }, { action: 'end' }, { action: 'end' },
+  ]);
+  expect(fight.e.round).toBe(2);
+  expect(fight.e.get('foe-0').dead).toBe(true);
+  await page.evaluate(f => {
+    const k = 'redline.save.v1', s = JSON.parse(localStorage.getItem(k)!);
+    localStorage.setItem(k, JSON.stringify({ ...s, fights: { sandbox: f } }));
+  }, fight.save());
+  await page.reload();
+  await page.getByRole('button', { name: /Back to the fight/ }).tap();
+  await expect(page.locator('.whose')).toContainText('Maren');
+  await expect(page.locator('#combat-log')).toContainText('Fin rings the channel bell');
+  expect(await page.evaluate(() => window.redline.stage.units.has('foe-0'))).toBe(false);
+  await expect(page.locator('.goal')).toHaveText('2 rays left');
+});
