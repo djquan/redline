@@ -176,7 +176,7 @@ export function cityPapers(t: Tale) {
       : has('city-divide') ? 'Passengers up through the market. Four cars of belongings left below.'
       : has('city-roof') ? 'The train took the high road over Plover Street.'
       : 'Two shifts before the vote. Each crew you help can put a proposal to the market.';
-    items.push({ icon: 'receipt', name: 'The night hearing', text: promise + ' ' + vote });
+    items.push({ icon: 'receipt', name: 'The night hearing', text: promise + ' ' + vote + (has('guest-roll') ? ' The clerk read every promise back to the room.' : '') });
   }
   return items;
 }

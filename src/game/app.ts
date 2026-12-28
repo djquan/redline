@@ -384,11 +384,11 @@ export class App {
     this.sound.scene(id, this.time); this.sound.mood('calm');
     return this.stage.load(this.scene, this.time, dark);
   }
-  private async enter(who: Creature[], { plan, loading, at }: { plan?: Formation; loading?: Promise<boolean>; at?: Pt } = {}) {
-    const order = plan?.order ?? automatic(who);
-    const preferred = plan ? positions(this.scene, plan) : at ? [{ ...at }] : [];
+  private async enter(who: Creature[], { plan, loading, at }: { plan?: Formation; loading?: Promise<boolean>; at?: Pt[] } = {}) {
+    const order = plan?.order ?? (at ? who.map(c => c.id) : automatic(who));
+    const preferred = plan ? positions(this.scene, plan) : at ?? [];
     const spots = seat(this.scene, 'party', who.map(() => 1), () => this.rng.next(), [], preferred);
-    if (!plan) {
+    if (!plan && !at) {
       const [foes] = seat(this.scene, 'foes', [1], () => 0.5), gap = (p: Pt) => Math.hypot(p.x - foes!.x, p.y - foes!.y);
       spots.sort((a, b) => gap(a) - gap(b));
     }
@@ -1057,7 +1057,8 @@ export class App {
         if (id === 'siding') this.stage.addressTrunk(this.world!.you.name);
         if (arrival !== 'none') {
           const all = storyCrew(this.world!).map(rider);
-          const landing = arrival === 'solo' && this.scene.solo ? { at: this.scene.solo } : {};
+          const landing = typeof arrival === 'object' ? { at: arrival.marks }
+            : arrival === 'solo' && this.scene.solo ? { at: [this.scene.solo] } : {};
           await orLeave(this.enter(arrival === 'solo' ? all.slice(0, 1) : all, landing));
           this.stage.lookAtUnit(this.heroes[0]!.id);
         }
@@ -1167,6 +1168,8 @@ export class App {
         } else if (animate && item === 'first-open') {
           this.sound.play('doors');
           await orLeave(this.stage.openSix(visible, true));
+        } else if (animate && visible && item === 'motion-carried') {
+          await orLeave(this.stage.carryVote(true));
         } else if (animate && visible && item.startsWith('quoit-')) {
           await orLeave(this.stage.pitchRing(item, true));
         } else if (animate && item === 'school-minute') {

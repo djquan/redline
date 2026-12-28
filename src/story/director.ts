@@ -32,7 +32,7 @@ export interface LampShot { lamp: true; stamp?: Stamp }
 export interface GameShot { toy: string; title: string; rule: string; stamp?: Stamp }
 export interface ReceiptShot { receipt: string; silver: number; note: string; stamp?: Stamp }
 export type Farewell = Exclude<Mate, 'brannoch'> | 'ray' | 'vell';
-export type ActingShot = 'an-lunch' | 'an-address' | 'an-bard' | 'first-class' | 'map-lesson' | 'sum-lesson' | 'fox-glove' | 'tap-reply' | 'star-reply'
+export type ActingShot = 'still-hot' | 'twelve-lines' | 'read-back' | 'an-lunch' | 'an-address' | 'an-bard' | 'first-class' | 'map-lesson' | 'sum-lesson' | 'fox-glove' | 'tap-reply' | 'star-reply'
   | 'violet-reads' | 'len-reads' | 'violet-replies' | 'late-edition' | 'whistle-home'
   | 'pike' | 'pike-lit' | 'pike-oil' | { eleven: string[] } | { secondPrint: Mate } | 'on-three' | 'first-bed' | 'bed-asleep' | 'first-archer' | 'chalk-road' | 'blue-slate' | { artists: readonly [Mate, Mate] } | 'local-board' | { wave: string } | { atKettle: Recipe['id'] } | KnotsShot | CampShot | CookingShot | SupperShot | 'watch-floor' | 'clean-boots' | 'tracker' | 'dent' | 'salute' | 'chair'
   | 'dry-bank' | 'spotted-fish' | 'room-for-two' | 'bank-supper' | 'bench-supper'
@@ -68,6 +68,7 @@ export type Cut = { line: number; at: Pt; wide: number; reveal?: StoryObject }
   | { photograph: Look[]; location?: 'birthday' }
   | { keepsakes: readonly Mate[]; pending: readonly Mate[] };
 export type StoryObject = 'roof-brakes' | 'roof-passengers' | 'tram-stopped' | 'roof-crossed' | `loft-${Gift}` | 'birthday-eight' | 'birthday-one' | 'birthday-pear' | `quoit-${'ada' | 'first' | 'last'}-${0 | 1 | 2 | 3}` | `service-${Service}` | 'distance-home' | 'distance-platform' | 'lock-buoy' | 'lock-floating' | 'lock-wire' | 'lock-live' | `lock-${Line}` | 'lock-closed' | 'first-controls' | `spillway-${Line}` | 'first-open' | 'first-alarm' | 'school-minute' | 'home-board' | 'zero-clear' | 'fell-landing' | `fell-aboard-${'flock' | 'plates' | 'seed'}` | 'fell-coat' | 'fell-cart' | 'fell-flock' | 'fell-seed' | 'fell-plates' | 'mill-open' | 'last-brake' | 'school-run' | 'drawer-147' | 'ink-gate' | 'press-stopped' | 'hop-fish' | 'hop-key' | 'hop-star' | 'hop-boot' | 'bell-extension' | 'inside-handle' | 'fast-mirror' | 'fox-drawer' | 'watch-pane' | BedStory | 'sleeping-archer' | 'chalk-road' | `blue-house:${Mate}:${Mate}` | `house-address:${string}` | 'house-curtains' | 'house-note' | 'house-smudge' | 'house-request' | 'house-path' | 'house-light' | CampDetail | 'check-pockets' | 'kettle-patrons' | 'feed-tern' | 'watch-tally' | 'wardens-pay' | 'borrowed-purse' | 'lift-cloth' | 'hob-card' | 'card-back'
+  | 'town-hall' | 'guest-book' | 'motion-carried'
   | `stamp-press:${string}` | 'last-plate' | 'club-potato' | 'joe-place' | 'joe-supper' | 'wet-trail' | 'window-one' | 'watch-train'
   | 'loose-stone' | 'watch-whistle' | 'coyle-whistle' | 'by-crate' | 'fizzwick-surrenders' | 'fallen-fizzwick'
   | 'thornwood-spoils' | 'fare-spoils' | 'volunteer-list' | 'tag-jingle' | 'give-paw' | 'milo-kit' | 'bench-paw' | 'milo-paw' | 'milo-portrait' | 'milo-signed'
@@ -109,13 +110,13 @@ export interface Bystander {
   lift?: number;
   holding?: Cast['holding'];
   seated?: 'curb' | 'bench' | 'reader' | 'scribe' | 'timetable';
-  gesture?: 'cap-off' | 'salute' | 'fallen' | 'halt' | 'sing' | 'listen' | 'trumpet' | 'pocket' | 'buckle' | 'inhale' | 'wait' | 'track';
+  gesture?: 'cap-off' | 'salute' | 'fallen' | 'halt' | 'vote' | 'sing' | 'listen' | 'trumpet' | 'pocket' | 'buckle' | 'inhale' | 'wait' | 'track';
   /** Shift within the square to line up with the scenery, in tile units. */
   offset?: Pt;
 }
 
-/** A scene usually brings the party. Camp places the others by hand. */
-export type Arrival = 'party' | 'solo' | 'none';
+/** Explicit marks seat the party in roster order for a staged scene. */
+export type Arrival = 'party' | 'solo' | 'none' | { marks: Pt[] };
 
 /** What a chapter can do. The game supplies this, so chapters read like a script. */
 export interface Director {

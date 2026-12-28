@@ -20,7 +20,7 @@ import { captainsHarness, pipPockets, scholarsHat, smithsBeard, trackersMantle, 
 import { redScarf } from './bridge';
 import { borrowedCoat, heraldTrumpet } from './coronation';
 import { winterWraps } from './creek';
-import { academicStole, apron, boxingBand, commuterKit, driverJacket, hardHat, instantCamera, mailCap, oilskin, postCoat, radioVest, rainHat, yellowMitten } from './wardrobe';
+import { academicStole, apron, boxingBand, commuterKit, cookHat, driverJacket, hardHat, instantCamera, mailCap, oilskin, postCoat, radioVest, rainHat, yellowMitten } from './wardrobe';
 import { operatorCap, pinRelief, pocketWatch, serviceBadge, stationCoat } from './uniform';
 import { sixpence } from './sixpence';
 import { fitFinds } from './worn';
@@ -185,6 +185,7 @@ export class Actor {
         if (look.features.includes('tie')) chest?.add(serviceBadge());
       }
       else if (f === 'hard-hat') head?.add(hardHat());
+      else if (f === 'cook-hat') head?.add(cookHat());
       else if (f === 'mail-cap') head?.add(mailCap(look.cloth));
       else if (f === 'driver-jacket') chest?.add(driverJacket());
       else if (f === 'racing-pigeon') chest?.add(sixpence());
@@ -461,6 +462,13 @@ export class Actor {
         'upperarml.quaternion': new THREE.Euler(0.49, 0, -1.32),
         'lowerarmr.quaternion': new THREE.Euler(0.12, 0, -0.58),
         'lowerarml.quaternion': new THREE.Euler(0.12, 0, 0.58),
+      });
+      return;
+    }
+    if (action === 'vote') {
+      this.pose('Idle', {
+        'upperarmr.quaternion': new THREE.Euler(0.16, 0.1, 0.69),
+        'lowerarmr.quaternion': new THREE.Euler(-0.07, 0, -0.38),
       });
       return;
     }

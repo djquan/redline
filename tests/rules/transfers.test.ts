@@ -33,10 +33,10 @@ test('the twelfth dinner can be solved in any order and Joe recognizes you at th
 
 test('giving Joe his dinner opens a way to buy back his kitchen in Act IV', async () => {
   const trip = await read(83, { fullCampaign: true, through: 'spillway-1', quit: 0.14,
-    lean: choose(['silver', 'last-order', 'serve-joe', 'pipe-silver', 'deed-hour', ...peaceful]),
+    lean: choose(['silver', 'last-order', 'serve-joe', 'guest-roll', 'pipe-silver', 'deed-hour', ...peaceful]),
     visit: ids => ['serve-last', 'inspect-silver'].find(id => ids.includes(id)) ?? visit(ids) });
   expect(trip.problems).toEqual([]);
-  expect(trip.tale.flags).toEqual(expect.arrayContaining(['joe-dinner', 'soup-witness', 'deed-hour', 'joe-home']));
+  expect(trip.tale.flags).toEqual(expect.arrayContaining(['joe-dinner', 'soup-witness', 'guest-roll', 'deed-hour', 'joe-home']));
   expect(trip.lines.join(' ')).toContain('receipt for a potato');
   expect(cityPapers(trip.tale).find(p => p.name === 'Dinner for twelve')?.text).toContain('his kitchen back');
 });

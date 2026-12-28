@@ -9,7 +9,7 @@ import type { Cast } from '../../src/rules/monster';
 import { MONSTERS } from '../../src/rules/data/monsters';
 import { PREMADES, randomBuild } from '../../src/rules/premades';
 import type { Hotspot } from '../../src/game/explore';
-import type { Bystander, Choice, Director, Fought } from '../../src/story/director';
+import type { Arrival, Bystander, Choice, Director, Fought } from '../../src/story/director';
 import { type Entry, journaled, luckOf } from '../../src/story/journal';
 import { spoils } from '../../src/story/pack';
 import { ACT_ONE, STORY } from '../../src/story/story';
@@ -57,9 +57,19 @@ export async function read(seed: number, o: { play?: Play; fullCampaign?: boolea
       if (standing === 'dead' || standing === 'gone') wrong(`${who.name} speaks while ${standing}`);
       if (standing === 'camp' && scene !== 'siding' && scene !== 'tavern') wrong(`${who.name} speaks from camp`);
     };
-    const enter = (id: string, t?: TimeOfDay) => { gatherAt = []; bystanders = []; markers = []; scene = id; time = t ?? SCENES[id]!.times[0]!; met = []; if (!SCENES[id]!.times.includes(time)) wrong(`${id} has no ${time}`); };
+    const enter = (id: string, t?: TimeOfDay, arrival?: Arrival) => {
+      gatherAt = []; bystanders = []; markers = []; scene = id; met = [];
+      const set = SCENES[id]!;
+      time = t ?? set.times[0]!;
+      if (!set.times.includes(time)) wrong(`${id} has no ${time}`);
+      if (typeof arrival === 'object') {
+        const grid = buildGrid(set);
+        gatherAt = arrival.marks.slice(0, world.party().length);
+        if (gatherAt.some(p => !grid.open(p)) || new Set(gatherAt.map(p => p.x + ',' + p.y)).size < gatherAt.length) wrong('blocked arrival');
+      }
+    };
     const director: Director = {
-      scene: async (id, t) => { beat(); enter(id, t); },
+      scene: async (id, t, arrival) => { beat(); enter(id, t, arrival); },
       say: async (who, ...said) => { beat(); speaks(who); said.forEach(clean); lines.push(...said); world.hear().forEach(clean); },
       choose: async (who, line, choices) => {
         beat(); speaks(who); clean(line); for (const c of choices) { clean(c.text); if (c.why) clean(c.why); }
@@ -91,6 +101,7 @@ export async function read(seed: number, o: { play?: Play; fullCampaign?: boolea
         if (!places[sound].includes(scene) || (sound === 'answer' && !world.along('fizzwick'))) wrong('the wrong sound');
       },
       showObject: async item => {
+        if (['town-hall', 'guest-book', 'motion-carried'].includes(item) && scene !== 'market') wrong('no hearing here');
         if (item.startsWith('loft-') && scene !== 'loft') wrong('no clock window here');
         if ((item.startsWith('birthday-') || item.startsWith('quoit-')) && scene !== 'birthday') wrong('no birthday here');
         if (item.startsWith('service-') && scene !== 'market') wrong('no market phone here');
@@ -158,7 +169,7 @@ export async function read(seed: number, o: { play?: Play; fullCampaign?: boolea
     };
     for (;;) {
       try {
-        await chapter.play(journaled(director, log, { hero: () => toCreature(world.you), spots: () => gatherAt, restore: async (s) => { enter(s.id, s.time); gatherAt = s.at ?? []; met = s.foes ?? []; bystanders = s.crowd ?? []; markers = s.spots ?? []; world.hear(); }, wrote: () => {} }), world);
+        await chapter.play(journaled(director, log, { hero: () => toCreature(world.you), spots: () => gatherAt, restore: async (s) => { enter(s.id, s.time, s.arrival); gatherAt = s.at ?? gatherAt; met = s.foes ?? []; bystanders = s.crowd ?? []; markers = s.spots ?? []; world.hear(); }, wrote: () => {} }), world);
         break;
       } catch (e) {
         if (!(e instanceof Left)) throw e;

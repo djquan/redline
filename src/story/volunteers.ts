@@ -34,7 +34,7 @@ async function firstTwenty(d: Director, w: World) {
   const terms = await d.choose(FLOWERS, 'We don’t want to do to somebody else what they did to her.', [
     { id: 'pairs', text: '“Pick somebody you trust. Ask them in person.”', why: 'Train a friend on the return trip' },
     { id: 'open-book', text: '“Leave the book here. Anybody can put their name down.”', why: 'Recruit at the market' },
-    ...only(w.has('pledge-kept') || w.has('soup-witness'), { id: 'public-roll', text: '“Let’s read every name and every condition aloud.”', why: 'Hold a public vote before each trip' }),
+    ...only(w.has('pledge-kept') || w.has('soup-witness'), { id: 'public-roll', text: '“Let’s read every name and every condition aloud.”', why: w.has('guest-roll') ? 'Read each promise back, as Joe asked' : 'Hold a public vote before each trip' }),
   ]);
   w.flag('terms-' + terms.id);
   if (terms.id === 'pairs') await d.say(FLOWERS, 'I’ll ask my sister. We don’t speak, but I’m the only one she’ll get in a car with.');

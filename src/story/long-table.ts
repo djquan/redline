@@ -8,7 +8,7 @@ export const NILES: Required<Speaker> = {
 };
 
 export const JOE: Required<Speaker> = {
-  name: 'Joe Thursday', look: { ...TRAVELLER, cloth: '#892e28', accent: '#efaa42', features: ['cap', 'glasses'] },
+  name: 'Joe Thursday', look: { ...TRAVELLER, cloth: '#a43727', accent: '#efaa42', hair: '#695148', features: ['cook-hat', 'glasses', 'kettle-apron'] },
 };
 
 const NILES_SEAT = { x: 12, y: 3 };
@@ -92,7 +92,7 @@ async function supper(d: Director, w: World) {
   await d.say(JOE, 'I’ll just get you a fork.');
   await d.say(NILES, 'Joe. That one’s yours.');
   await d.say(null, 'Joe sits with both hands round the potato. For a minute the loudest sound in the room is twelve forks on china.');
-  await d.say(JOE, 'It’s still hot.');
+  await d.say({ ...JOE, acting: 'still-hot' }, 'It’s still hot.');
   w.flag('joe-dinner');
   w.flag('silver-twelve');
   w.did('You served the twelfth dinner to Joe Thursday. All twelve guests can go home.');

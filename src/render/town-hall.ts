@@ -1,0 +1,131 @@
+import * as THREE from 'three';
+import { openBook } from './lecture';
+import { e, frame, turn, type Performance, type Performer } from './performance';
+import { batchSolids, box, cyl, glow, mat } from './solids';
+
+/** Two fruit tables and a missing trestle at the Union Market hearing. */
+export function townHall() {
+  const hall = new THREE.Group();
+  hall.name = 'town-hall';
+  hall.position.set(30, 0, 15);
+  const oak = mat('#a85e39'), edge = mat('#633544'), iron = mat('#202637'), green = mat('#296866');
+  const brass = mat('#f3b847'), paper = mat('#fff0d0'), phone = mat('#be322e'), blue = mat('#5dbbe7');
+  const paint = [oak, edge, iron, green, brass, paper, phone, blue];
+  const top = new THREE.Group();
+  top.name = 'hearing-table';
+  top.position.y = 1.34;
+  hall.add(top);
+  for (const x of [-1.93, 1.93]) {
+    for (let i = -2; i <= 2; i++) box(top, 3.81, 0.13, 0.46, x, -0.13, i * 0.48, x > 0 ? oak : green);
+    for (const side of [-1, 1]) {
+      box(top, 3.83, 0.21, 0.09, x, -0.23, side * 1.17, edge);
+      box(hall, 0.12, 1.21, 0.13, x - 0.72, 0, side * 0.82, iron).rotation.z = 0.29 * side;
+    }
+    box(hall, 0.24, 0.17, 2.13, x - 0.72, 1.04, 0, edge);
+  }
+  for (const [x, side] of [[-1, 1], [3, -1]] as const) {
+    const seat = new THREE.Group();
+    seat.position.set(x, 0, 2 * side);
+    box(seat, 1.26, 0.17, 1.02, 0, 0.58, 0, oak);
+    for (const s of [-1, 1]) {
+      box(seat, 0.14, 1.52, 0.14, 0.48 * s, 0, side * 0.39, edge);
+      box(seat, 0.14, 0.62, 0.14, 0.48 * s, 0, -side * 0.39, edge);
+    }
+    box(seat, 1.18, 0.37, 0.13, 0, 1.13, side * 0.38, green);
+    hall.add(seat);
+  }
+  for (let i = 0; i < 4; i++) {
+    const form = new THREE.Group();
+    form.position.set(-1.02 + i * 0.35, i * 0.021, -0.46 + (i % 2) * 0.75);
+    form.rotation.y = i * 0.37 - 0.78;
+    box(form, 0.74, 0.017, 1.06, 0, 0, 0, paper);
+    box(form, 0.49, 0.003, 0.1, 0, 0.018, -0.36, phone);
+    for (let j = 0; j < 5; j++) box(form, 0.46, 0.003, 0.026, 0, 0.018, -0.19 + j * 0.109, iron);
+    top.add(form);
+  }
+  box(top, 0.74, 0.23, 0.7, 1.03, 0, 0.65, phone);
+  cyl(top, 0.21, 0.24, 0.068, 1.03, 0.23, 0.78, iron);
+  cyl(top, 0.14, 0.14, 0.07, 1.03, 0.23, 0.78, paper);
+  box(top, 0.99, 0.14, 0.21, 1.03, 0.48, 0.45, phone);
+  for (const x of [0.62, 1.44]) cyl(top, 0.12, 0.18, 0.33, x, 0.29, 0.45, phone, 8);
+  const lamp = glow('#ffcb76', 1.12);
+  for (const x of [-2.08, 3.4]) {
+    cyl(top, 0.18, 0.25, 0.11, x, 0, 0.7, iron);
+    cyl(top, 0.19, 0.19, 0.52, x, 0.11, 0.7, lamp, 8);
+    cyl(top, 0.09, 0.27, 0.19, x, 0.63, 0.7, iron);
+  }
+  const light = new THREE.PointLight('#ffdc9a', 3.2, 7, 1.65);
+  light.position.set(0, 3.95, 0);
+  hall.add(light);
+
+  const orders = openBook('#982332', true);
+  orders.name = 'guest-book';
+  orders.position.set(-2.12, 0.017, -0.57);
+  orders.rotation.y = -0.44;
+  orders.scale.setScalar(1.28);
+  orders.visible = false;
+  top.add(orders);
+  const keys = new THREE.Group();
+  keys.name = 'hearing-keys';
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.049, 6, 24), brass);
+  ring.rotation.x = 1.571;
+  keys.add(ring);
+  for (let i = 0; i < 10; i++) {
+    const key = new THREE.Group();
+    key.rotation.y = i * 0.57;
+    const metal = i % 2 ? paper : brass;
+    box(key, 0.105, 0.055, 0.55, 0, 0, 0.62, metal);
+    box(key, 0.21, 0.064, 0.15, 0.06, 0, 0.81, metal);
+    cyl(key, 0.11, 0.11, 0.06, 0, 0, 0.42, i % 3 ? brass : blue, 6);
+    keys.add(key);
+  }
+  keys.position.set(1.75, 0.087, -0.31);
+  keys.scale.setScalar(0.77);
+  top.add(batchSolids(keys, paint));
+  batchSolids(top, paint);
+  return batchSolids(hall, paint);
+}
+
+export function carryMotion(scene: THREE.Object3D) {
+  const top = scene.getObjectByName('hearing-table'), keys = top?.getObjectByName('hearing-keys');
+  if (top && keys) return (t: number) => {
+    const tip = Math.min(1, t * 2.8), slip = t * t;
+    top.rotation.z = -0.075 * tip;
+    top.rotation.x = 0.077 * tip;
+    keys.position.set(1.75 + 1.24 * slip, 0.087 - 0.19 * Math.max(0, (t - 0.87) / 0.13), -0.31 - 1.13 * slip);
+    keys.rotation.y = -slip * 1.6;
+    keys.rotation.x = -Math.max(0, t - 0.79) * 1.75;
+  };
+}
+
+export function testimony(shot: 'twelve-lines' | 'read-back', at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, set: THREE.Object3D): Performance | undefined {
+  const joe = cast.get('extra-joe')?.actor, sylvie = cast.get('extra-sylvie')?.actor;
+  const book = set.getObjectByName('guest-book');
+  if (!joe || !sylvie || !book) return;
+  const offer = shot === 'twelve-lines';
+  const reset = joe.takeMark(27.26, 13.55, 0.62, {
+    'upperarml.quaternion': e(1.7, 0, -0.36), 'lowerarml.quaternion': e(0.16, 0.08, 0.39),
+  });
+  const follow = turn(sylvie, 'head', e(0.33, 0, 0.04), e(-0.21, -0.67, 0.08));
+  const glance = turn(joe, 'head', e(-0.02, 0.11), e(-0.54, -0.07, -0.085));
+  const point = turn(joe, 'upperarmr', e(2.3, 0, 0.34), e(1.58, 0, 0.23));
+  const hand = turn(joe, 'lowerarmr', e(0.08, 0.15, -0.57), e(-0.11, 0, -0.17));
+  const target = book.position.clone();
+  const slide = new THREE.Vector3(-0.42, 0.055, -0.25);
+  let elapsed = 0, second = false;
+  at.set(28.07, 1.39, 13.64);
+  return {
+    framing: frame(5.16, 3.86), nameSide: 'above',
+    page(n) { second = n === 2; },
+    tick(dt, still) {
+      elapsed = still ? 2 : elapsed + dt;
+      const lead = THREE.MathUtils.smoothstep(elapsed, 0.04, 0.65);
+      const glanceUp = THREE.MathUtils.smoothstep(elapsed, 0.11, 0.63);
+      if (offer) book.position.copy(target).addScaledVector(slide, 1 - lead);
+      glance(second ? 1 : glanceUp * 0.82);
+      follow(glanceUp);
+      point(lead); hand(lead);
+    },
+    dispose() { book.position.copy(target); reset(); },
+  };
+}

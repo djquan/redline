@@ -1,4 +1,7 @@
 import * as THREE from 'three';
+import { release } from './assets';
+import { steamRibbon } from './steam';
+import { e, frame, turn, type Performance, type Performer } from './performance';
 import { batchSolids, box, cyl, glow, mat } from './solids';
 
 /** On the two sideboards sit the ledger and the hot dish. Each dining
@@ -6,20 +9,22 @@ import { batchSolids, box, cyl, glow, mat } from './solids';
 export function dinner(table: THREE.Group, service: number) {
   const white = mat('#fff6da'), gold = mat('#ebac48'), silver = mat('#c5e2ee'), dark = mat('#392c46');
   const wine = mat('#5e1335'), crust = mat('#a65327'), green = mat('#649562'), butter = mat('#ffd955');
-  const paints = [white, gold, silver, dark, wine, crust, green, butter];
+  const flesh = mat('#ffcf7b');
+  const paints = [white, gold, silver, dark, wine, crust, green, butter, flesh];
   const top = new THREE.Group();
   top.position.y = 1.21;
   table.add(top);
   function potato(name: string, x: number, z: number) {
     const meal = new THREE.Group();
     meal.name = name;
+    meal.position.set(x, 0, z);
     meal.visible = false;
     top.add(meal);
     for (const side of [-1, 1]) {
-      cyl(meal, 0.21, 0.16, 0.19, x + side * 0.14, 0.12, z, crust, 7);
-      cyl(meal, 0.17, 0.21, 0.08, x + side * 0.14, 0.31, z, white, 7);
+      cyl(meal, 0.21, 0.16, 0.19, side * 0.14, 0.12, 0, crust, 7);
+      cyl(meal, 0.17, 0.21, 0.08, side * 0.14, 0.31, 0, flesh, 7);
     }
-    box(meal, 0.18, 0.075, 0.19, x, 0.39, z, butter).rotation.y = 0.3;
+    box(meal, 0.18, 0.075, 0.19, 0, 0.39, 0, butter).rotation.y = 0.3;
     batchSolids(meal, paints);
   }
   function plates(z: number) {
@@ -85,4 +90,41 @@ export function dinner(table: THREE.Group, service: number) {
     }
   }
   batchSolids(top, paints);
+}
+
+/** Joe has spent a century leaning over other people's suppers. */
+export function firstBite(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, set: THREE.Object3D): Performance | undefined {
+  const joe = cast.get('extra-joe')?.actor;
+  const spud = set.getObjectByName('joe-supper');
+  if (!joe || !spud?.visible) return;
+  const steam = new THREE.Group();
+  spud.add(steam);
+  const curl = steamRibbon(steam, 'hot-potato', 0, 0, 0);
+  steam.scale.setScalar(0.45);
+  steam.position.y = 0.42;
+  spud.getWorldPosition(at);
+  at.lerp(joe.root.position, 0.59);
+  at.y = 1.64;
+  const look = turn(joe, 'head', e(0.19, -0.05, 0.08), e(-0.44, 0.5, -0.08));
+  const arms = [-1, 1].map(sign => {
+    const side = sign < 0 ? 'l' : 'r';
+    return [
+      turn(joe, 'upperarm' + side, e(2.4, 0, 0.42 * sign), e(1.73, 0, 0.27 * sign)),
+      turn(joe, 'lowerarm' + side, e(-0.32, 0, -0.6 * sign), e(-0.24, 0, -0.18 * sign)),
+    ] as const;
+  });
+  let elapsed = 0;
+  return {
+    framing: frame(4.29, 3.64), nameSide: 'above',
+    tick(dt, still) {
+      elapsed = still ? 2 : elapsed + dt;
+      if (!still) curl(elapsed);
+      look(THREE.MathUtils.smoothstep(elapsed, 0.47, 1.18));
+      arms.forEach(([upper, lower], i) => {
+        const touch = THREE.MathUtils.smoothstep(elapsed, 0.04 + i * 0.112, 0.61 + i * 0.112);
+        upper(touch); lower(touch);
+      });
+    },
+    dispose() { steam.removeFromParent(); release(steam); },
+  };
 }

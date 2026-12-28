@@ -1,7 +1,8 @@
-import type { Chapter, Choice, Director } from './director';
+import type { Bystander, Chapter, Choice, Director } from './director';
+import { JOE } from './long-table';
 import { KAVI, LUZ } from './market';
 import { ALBA, CITY_ACT, SYLVIE, here } from './number-six';
-import { as, chorus, only } from './people';
+import { TRAVELLER, WORKER, as, chorus, only } from './people';
 import { MAY } from './shifts';
 import type { World } from './world';
 
@@ -27,6 +28,7 @@ async function questions(d: Director, w: World) {
       ...only(!heard.has('loss'), { id: 'loss', text: 'Sylvie, what would you lose?' }),
       ...only(!heard.has('hitch'), { id: 'hitch', text: 'Kavi, what would it take to cross on the roofs?' }),
       ...only(!heard.has('voice') && w.has('shift-exchange'), { id: 'voice', text: 'May, what does the train want?' }),
+      ...only(!heard.has('guest-roll') && w.has('soup-witness'), { id: 'guest-roll', text: 'Joe, why put all twelve names on the record?' }),
       { id: 'vote', text: 'Put the proposals to a vote.' },
     ]);
     if (who.id === 'vote') return;
@@ -44,6 +46,10 @@ async function questions(d: Director, w: World) {
       else if (w.has('light-rail')) await d.say(KAVI, 'The ones who can walk will have to. It’s four hundred yards on a beam. You can see the pavement through it.');
       else await d.say(KAVI, 'Me. Two people on each brake. Four of us holding the weight of a train in our hands. We have to stay till it clears.');
       w.flag('roof-cost');
+    } else if (who.id === 'guest-roll') {
+      await d.say({ ...JOE, acting: 'read-back' }, 'They said I’d agreed to give up my kitchen for good. I made them read it back. “Joe Thursday, one helping of duck.”',
+        'You get the names down and what each one agreed to. Read the whole thing out while we’re still here.');
+      w.flag('guest-roll');
     } else {
       await d.say(MAY, w.has('cut-cars') ? 'We’ve voted. Leave the last four cars down here. We’d like a receipt, please. You’d be surprised how much we’ve got between us.'
         : 'I asked a little boy what he’d leave behind. He said the moon. I don’t think he understood the question. I think about his answer quite a lot.');
@@ -86,18 +92,39 @@ async function aftermath(d: Director, w: World, id: string) {
   else if (w.has('pledge-riders')) await d.say(ALBA, 'You said those people had waited long enough. I hope you’re quick.');
 }
 
+function assembly(w: World, voted = false): Bystander[] {
+  const neighbors: Bystander[] = [
+    { id: 'extra-balance', look: { ...TRAVELLER, cloth: '#276e60', features: ['beard', 'glasses'] },
+      at: { x: 13, y: 7 }, facing: { x: 12, y: 7 }, seated: 'bench', lift: 0.61 },
+    { id: 'extra-nurse', look: { ...TRAVELLER, cloth: '#638fac', features: ['glasses'] }, at: { x: 14, y: 5 }, facing: { x: 15, y: 7 } },
+    { id: 'extra-mir', look: { ...WORKER, cloth: '#df692c', features: ['beard'] }, at: { x: 12, y: 8 }, facing: { x: 16, y: 7 } },
+    { id: 'extra-clerk', look: { ...TRAVELLER, cloth: '#72426c', features: ['braids'] }, at: { x: 14, y: 8 }, facing: { x: 14, y: 7 }, seated: 'scribe' },
+  ];
+  if (voted) {
+    neighbors[0] = { id: 'extra-balance', look: neighbors[0]!.look, at: { x: 12, y: 7 }, facing: { x: 16, y: 7 } };
+    for (const voter of neighbors) if (!voter.seated) voter.gesture = 'vote';
+  }
+  if (w.has('soup-witness')) neighbors.push(here(JOE, 'joe', 13, 6, 15, 7));
+  return [...neighbors, { ...here(ALBA, 'alba', 16, 6, 16, 7), seated: 'bench' },
+    here(SYLVIE, 'sylvie', 14, 6, 16, 7), here(LUZ, 'luz', 15, 8, 16, 6), here(KAVI, 'kavi', 17, 7, 14, 7)];
+}
+
 export const HEARING: Chapter = {
   id: 'hearing', place: CITY_ACT, title: 'A Show of Hands',
   lead: () => 'Hear the witnesses and choose how to bring up the lost train.',
   async play(d, w) {
-    await d.scene('market', 'night');
-    await d.crowd([here(ALBA, 'alba', 16, 6, 14, 8), here(SYLVIE, 'sylvie', 14, 7, 16, 6),
-      here(LUZ, 'luz', 15, 8, 16, 6), here(KAVI, 'kavi', 17, 7, 14, 7)]);
-    await d.look({ x: 15.5, y: 6.5 }, 0.89);
+    await d.scene('market', 'night', { marks: [{ x: 16, y: 8 }, { x: 17, y: 8 }, { x: 17, y: 9 }, { x: 18, y: 8 }] });
+    await d.showObject('town-hall', true);
+    await d.crowd(assembly(w));
+    await d.look({ x: 15.5, y: 7.5 }, 0.67);
     await d.say(null, 'They put two tables together and call it a town hall. Somebody has to sit on the short end to stop the other one tipping up.');
-    await d.say(SYLVIE, 'It’s my kitchen they want to take down. I’d like that in the minutes. I’d also like the minutes taken on something other than the back of a demolition order.');
+    await d.say({ ...SYLVIE, to: ALBA }, 'It’s my kitchen they want to take down. I’d like that in the minutes. I’d also like the minutes taken on something other than the back of a demolition order.');
     await d.say(ALBA, 'Fair enough. Who’s got a clean sheet?');
-    if (w.has('soup-witness')) await d.say(null, 'Joe gets up in his cook’s whites. By the time he sits down, the names of all twelve guests of the Annuity Club are in the minutes.');
+    if (w.has('soup-witness')) {
+      await d.showObject('guest-book', true);
+      await d.say({ ...JOE, to: LUZ, acting: 'twelve-lines' }, 'Back of my order book’s clean. Leave me the first twelve lines.');
+      await d.say(null, 'Joe gives the name of every guest who signed the club’s order book. He puts his own name last.');
+    }
     if (w.has('shift-laundry')) await d.say(ALBA, 'I have keys for every family. The street lift can take the entire train once the houses are down.');
     else await d.say(ALBA, 'The flats on Eighth are still sealed. I can’t move a single family until I have somewhere to put them.');
     if (w.has('shift-roofs')) await d.say(KAVI, w.has('light-rail') ? 'The high road held half a load. We can take the train over if half the people walk.'
@@ -116,9 +143,13 @@ export const HEARING: Chapter = {
     }, 1);
     await questions(d, w);
     const plan = await d.choose(ALBA, 'You’ve done the work. Make a motion and I’ll put it to the room.', motions(w));
-    await d.say(null, 'The first hand goes up. Another, across the aisle. The man on the short end of the table gets to his feet. The keys slide into Alba’s lap. The motion carries.');
+    await d.look({ x: 15.5, y: 7.5 }, 0.65);
+    await d.crowd(assembly(w, true));
+    await d.showObject('motion-carried', true);
+    await d.say(null, 'The first hand goes up. Then another. The man on the short end gets to his feet. A ring of keys slides into Alba’s lap. The motion carries.');
+    if (w.has('guest-roll')) await d.say(null, 'The clerk reads each promise back. Once for the room.' + (w.has('shift-exchange') ? ' Once more into the telephone.' : ''));
     await aftermath(d, w, plan.id);
-    await d.say(null, 'Under your feet a great machine begins to turn. One by one the keys stand up on their teeth.');
+    await d.say(null, 'Under your feet a great machine begins to turn. The keys in Alba’s lap start to rattle.');
     await d.say(ALBA, 'The lift’s going down. There’s a call from the bottom. Who the hell is down there?');
     await d.say(SYLVIE, 'I know. Get me to the door.');
   },

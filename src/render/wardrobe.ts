@@ -89,6 +89,25 @@ export function driverJacket() {
   return finish();
 }
 
+/** The paper side cap folds flat in Joe Thursday’s pocket. */
+export function cookHat() {
+  const { panel, finish } = swatch('cook-hat');
+  const paper = '#fff2db', fold = '#e6cbb9', piping = '#a12431';
+  panel(fold, 0.75, 0.3, 0.81, 0, 0.97, -0.025);
+  for (const side of [-1, 1]) {
+    panel(paper, 0.51, 0.12, 0.85, 0.22 * side, 1.115, -0.025, side * 0.21);
+    panel(paper, 0.95, 0.26, 0.045, 0, 1.026, side * 0.438 - 0.025);
+    for (const y of [0.938, 1.098]) panel(piping, 0.954, 0.028, 0.048, 0, y, side * 0.438 - 0.025);
+    panel(paper, 0.055, 0.28, 0.9, side * 0.455, 1.033, -0.025, -side * 0.08);
+    for (const y of [0.938, 1.098]) panel(piping, 0.059, 0.028, 0.9, side * (0.455 + (y - 1.033) * 0.08), y, -0.025, -side * 0.08);
+  }
+  const cap = finish();
+  cap.position.y = -0.071;
+  cap.rotation.y = 0.43;
+  cap.rotation.z = -0.107;
+  return cap;
+}
+
 export function apron() {
   const { panel, round, finish } = swatch('kettle-apron');
   const canvas = '#d9b781', tie = '#805035';

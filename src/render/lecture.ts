@@ -144,7 +144,7 @@ export function rainWindows() {
   return { group: batchSolids(group, [oak, edge, iron]), rain };
 }
 
-function openBook(binding: string, writing: boolean, schedule = false) {
+export function openBook(binding: string, writing: boolean, schedule = false) {
   const book = new THREE.Group();
   const leather = mat(binding), pages = mat('#ffe6af'), ink = mat('#664139'), gilt = mat('#d99745');
   for (const side of [-1, 1]) {
