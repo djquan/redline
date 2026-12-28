@@ -1103,6 +1103,8 @@ dialog.import .row, dialog.graphics-recovery .row { margin-top: 12px; flex-wrap:
 .depot article h2 { font-size: 32px; margin-top: 5px; }
 .depot article p { margin-top: 18px; }
 .depot .enclosure { margin: 22px 0; padding: 16px 18px; border-block: 2px dashed #ac783a; background: #ffe6a9; box-shadow: 1px 3px 4px #3c250524; }
+.depot .enclosure:focus { outline: 3px solid #863c2e; outline-offset: 3px; }
+.depot .postscript { color: #693425; font-style: italic; }
 .depot .enclosure b { display: block; margin-top: 6px; }
 .depot .enclosure p { margin-top: 8px; }
 .depot .enclosure p:last-child { font: 700 15px/1.35 var(--sign); color: #59381d; }
@@ -1123,8 +1125,16 @@ dialog.import .row, dialog.graphics-recovery .row { margin-top: 12px; flex-wrap:
   .modal .panel:has(.journey-ticket) { padding: 14px; gap: 8px; }
   .journey-ticket + .row { margin-top: 0; }
 }
-@media (max-height: 380px) and (min-width: 530px) {
-  .modal .panel:has(.journey-ticket) { width: min(680px, 94vw); grid-template-columns: 1fr minmax(142px, 32%); }
+@media (max-height: 585px), (max-width: 480px) {
+  .modal .panel:has(.journey-ticket) { grid-template-rows: auto auto minmax(0, 1fr) auto; }
+  .journey-ticket { min-height: 0; overflow: auto; }
+  .journey-ticket + .row { gap: 6px; }
+  .journey-ticket + .row button { font-size: 14px; padding: 5px; }
+  .journey-note { padding: 5px 12px; font-size: 15px; }
+  .journey-face { padding: 9px 12px; }
+}
+@media (max-height: 460px) and (min-width: 530px) {
+  .modal .panel:has(.journey-ticket) { width: min(680px, 94vw); grid-template-columns: 1fr minmax(142px, 32%); grid-template-rows: auto auto minmax(0, 1fr); }
   .journey-ticket + .row { grid-column: 2; grid-row: 1 / 4; grid-template-columns: 1fr; }
 }
 .reply-slip { border-top: 1px dashed #97785e; padding-top: 16px; margin-top: 24px; }

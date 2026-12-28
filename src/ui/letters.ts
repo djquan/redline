@@ -41,8 +41,9 @@ export function letters(book: Post, back: () => void, addressed: string | null |
       seen ? h('footer', {}, mail.from) : '');
     if (!seen) return;
     const enclosure = book.enclosures?.[id], slip = ENCLOSURES[id];
-    if (enclosure && slip) paper.append(h('aside', { class: 'enclosure' },
+    if (enclosure && slip) paper.append(h('aside', { class: 'enclosure', tabIndex: -1 },
       h('small', {}, slip.title), h('b', {}, 'For ' + enclosure), h('p', {}, slip.body), h('p', {}, slip.hint)));
+    else if (slip) paper.append(h('p', { class: 'postscript' }, 'P.S. ' + slip.clue));
     const slips = book.replies[id];
     const card = h('section', { class: 'reply-slip' }, h('small', {}, 'Below the Dial · Studio B'));
     for (const channel of CHANNELS) {
@@ -62,7 +63,8 @@ export function letters(book: Post, back: () => void, addressed: string | null |
   for (const [i, id] of ids.entries()) {
     const seen = book.endings.includes(id);
     const slip = book.replies[id];
-    const stamp = slip?.line && slip.air ? 'Both replies' : slip?.line ? 'Private call' : slip?.air ? 'On air' : 'Unanswered';
+    const response = slip?.line && slip.air ? 'Both replies' : slip?.line ? 'Private call' : slip?.air ? 'On air' : 'Unanswered';
+    const stamp = book.enclosures?.[id] ? response + ' · Enclosed' : response;
     box.append(h('li', {}, h('button', {
       ...(seen && { 'aria-description': stamp }),
       'data-letter': seen ? id : 'sealed', 'aria-label': seen ? ENDINGS[id] : `Clue for sealed letter ${i + 1}`,

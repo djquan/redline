@@ -2843,6 +2843,44 @@ test.describe('Dead Letters', () => {
     await expect(page.locator('.depot .address')).toContainText('Orrin Slate');
   });
 
+  test('the old driver’s letter hints at a second delivery and jumps to it on a return trip', async ({ page }) => {
+    await page.setViewportSize({ width: 344, height: 545 });
+    const t = tale([], w => {
+      w.flag('denise-trusts');
+      w.tale.letter = { id: 'dark', to: 'Fran' };
+      w.flag('radio-air');
+    });
+    await prepareStory(page, 'doors', t, 7, { largeText: true, reduceMotion: true });
+    await page.evaluate(() => {
+      const key = 'redline.save.v1', s = JSON.parse(localStorage.getItem(key)!);
+      localStorage.setItem(key, JSON.stringify({ ...s, endings: ['dark', 'relieved'], post: { dark: 'Fran', relieved: 'Molly' } }));
+    });
+    await page.reload();
+    await page.getByRole('button', { name: 'Dead Letters' }).tap();
+    await expect(page.locator('.depot article')).toContainText('one other pair of hands');
+    await expect(page.locator('.enclosure')).toHaveCount(0);
+    await page.locator('[data-letter=sealed]').first().tap();
+    await expect(page.locator('.depot article')).not.toContainText('one other pair of hands');
+    await page.locator('.depot [data-back]').tap();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+    await reach(page, '[data-choice=try]');
+    await advance(page, 'Read the enclosure', false);
+    await expect(page.locator('.journey-ticket')).toContainText('Molly');
+    await expect(page.locator('.journey-ticket')).toContainText('Tam Ashby');
+    for (const [width, height] of [[344, 545], [568, 320], [751, 390]] as const) {
+      await page.setViewportSize({ width, height });
+      await expect.poll(() => lost(page, '.modal .panel')).toEqual([]);
+    }
+    await page.getByRole('button', { name: 'Read the enclosure' }).tap();
+    await expect(page.locator('.enclosure')).toBeFocused();
+    await expect(page.locator('.enclosure small')).toBeInViewport();
+    await expect(page.locator('.enclosure')).toContainText('Tam Ashby');
+    await expect(page.locator('.depot .address')).toContainText('Molly');
+    await expect(page.locator('[data-letter=relieved]')).toContainText('Enclosed');
+    await expect(page.locator('[data-letter=dark]')).toContainText('On air');
+    await expect(page.locator('.depot article')).not.toContainText('one other pair of hands');
+  });
+
   test('carry the late slip from Mouse out of Dead Letters and into a fresh campaign', async ({ page }) => {
     await page.setViewportSize({ width: 344, height: 545 });
     await openStory(page, 'doors', tale([], w => w.flag('denise-trusts')), 4, { reduceMotion: true, largeText: true });

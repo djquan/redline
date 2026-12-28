@@ -147,11 +147,11 @@ export class App {
 
   // ---- screens ----
 
-  private mail(id?: string, reply?: Channel) {
+  private mail(id?: string, reply?: Channel | 'enclosure') {
     const depot = letters(save, () => void this.home(), id, letter => void this.begin(letter), save.chapter ? [] : save.chapters);
     this.show(depot);
     if (id) {
-      const target = depot.querySelector<HTMLElement>(reply ? `[data-reply="${reply}"]` : 'article');
+      const target = depot.querySelector<HTMLElement>(reply === 'enclosure' ? '.enclosure' : reply ? `[data-reply="${reply}"]` : 'article');
       target?.focus({ preventScroll: true });
       target?.scrollIntoView({ block: reply ? 'center' : 'start' });
     }
@@ -841,13 +841,14 @@ export class App {
       const delivery = markEnding(save, save.tale!);
       save.chapter = null;
       await persist();
-      const choices: [string, string][] = [['mail', delivery && delivery.to !== delivery.passenger ? 'Read original letter' : 'Read your letter']];
+      const enclosed = delivery?.enclosure && !delivery.first;
+      const choices: [string, string][] = [['mail', enclosed ? 'Read the enclosure' : delivery && delivery.to !== delivery.passenger ? 'Read original letter' : 'Read your letter']];
       if (delivery?.reply) choices.push(['reply', 'Read your reply']);
       choices.push(['again', 'Be somebody else'], ['home', 'Main menu']);
       const next = await this.ask('End of the line', 'You can carry a letter into your next story.', choices,
         delivery ? journeyTicket(delivery, save.endings.length) : null);
       this.quit = null; this.world = null; this.exit.hidden = true;
-      if (next === 'mail') { this.mail(delivery?.id); return; }
+      if (next === 'mail') { this.mail(delivery?.id, enclosed ? 'enclosure' : undefined); return; }
       if (next === 'reply' && delivery?.reply) { this.mail(delivery.reply.id, delivery.reply.channel); return; }
       if (next === 'again') { await this.home(); await this.begin(); return; }
     } catch (e) { if (!(e instanceof Left)) throw e; }
