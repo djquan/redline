@@ -7,7 +7,7 @@ import { type Pt, burst, distance, key } from './grid';
 import { signalRoute } from './signals';
 import { runCable } from './relay';
 import { vaultRoute } from './field-lessons';
-import { gustTargets, marchers, stormPath } from './masterworks';
+import { stargazers, gustTargets, marchers, stormPath } from './masterworks';
 import { impact } from './training';
 import { areaCells, caughtIn, morningCall, shardDie } from './spellcasting';
 import { SIGNATURES } from './signatures';
@@ -131,6 +131,9 @@ function choose(e: Encounter, c: Creature): Command {
       }
       for (const p of cells) checked.add(key(p));
     }
+  }
+  if (find('star-show') && stargazers(e, c).filter(x => !e.immuneTo(x, 'dazzled') && !condition(x, 'dazzled')).length >= 2) {
+    return { action: 'star-show' };
   }
   if (find('north-wind')) {
     const nearby = gustTargets(e, c);

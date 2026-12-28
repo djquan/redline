@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { Effects } from './fx';
+import { LITTLE_BEAR } from './star-show';
 import { swatch } from './wardrobe';
 
 const brass = '#efad45', cream = '#ffedbf', navy = '#193447', strap = '#773338';
@@ -52,8 +53,51 @@ function mitt() {
   return finish();
 }
 
-export const workPins = [['pilot', pilotPin], ['snail', snailPin], ['alleycat', catPin], ['pencil', pencil]] as const;
-export const workBags = [['bellows', bellows], ['rescue-lamp', rescueLamp], ['boxcamera', boxCamera], ['theatre', theatre], ['bandstand', bandstand], ['glasshouse', glasshouse], ['mitt', mitt], ['kingfisher', kingfisher], ['stormjar', stormJar]] as const;
+export const workPins = [['fastclock', fastClock], ['pilot', pilotPin], ['snail', snailPin], ['alleycat', catPin], ['pencil', pencil]] as const;
+export const workBags = [['planetarium', planetarium], ['bellows', bellows], ['rescue-lamp', rescueLamp], ['boxcamera', boxCamera], ['theatre', theatre], ['bandstand', bandstand], ['glasshouse', glasshouse], ['mitt', mitt], ['kingfisher', kingfisher], ['stormjar', stormJar]] as const;
+
+function planetarium() {
+  const { round, oval, finish } = swatch('seven-holes');
+  const violet = '#443979';
+  round(strap, 0.182, 0.213, 0.076, 0, -0.147, 0);
+  round(brass, 0.204, 0.207, 0.024, 0, -0.107, 0);
+  round(violet, 0.171, 0.173, 0.181, 0, -0.01, 0);
+  oval(violet, 0.171, 0.131, 0.171, 0, 0.081, 0);
+  round(brass, 0.174, 0.174, 0.021, 0, 0.086, 0);
+  round(brass, 0.035, 0.049, 0.027, 0, 0.212, 0);
+  for (const [x, y] of LITTLE_BEAR) {
+    const angle = x * 0.69;
+    oval(cream, 0.015, 0.015, 0.015, 0.173 * Math.sin(angle), y * 0.097, 0.173 * Math.cos(angle));
+  }
+  for (let i = 0; i < 11; i++) {
+    const a = i * 2.4;
+    oval(brass, 0.009, 0.009, 0.009, 0.134 * Math.sin(a), 0.161, 0.134 * Math.cos(a));
+  }
+  return finish();
+}
+
+function fastClock() {
+  const { round, oval, panel, finish } = swatch('the-three-oclock-train');
+  round('#106666', 0.181, 0.181, 0.071, 0, 0, 0).rotation.x = Math.PI / 2;
+  round(brass, 0.163, 0.163, 0.018, 0, 0, 0.041).rotation.x = Math.PI / 2;
+  round(cream, 0.144, 0.144, 0.013, 0, 0, 0.051).rotation.x = Math.PI / 2;
+  for (let i = 0; i < 12; i++) {
+    const a = i * Math.PI / 6;
+    panel(navy, 0.009, 0.021, 0.01, -Math.sin(a) * 0.121, Math.cos(a) * 0.121, 0.061, a);
+  }
+  panel(navy, 0.013, 0.113, 0.013, -0.031, 0.048, 0.068, 0.59);
+  panel('#b13638', 0.09, 0.024, 0.015, 0.043, 0.022, 0.076, 0.53);
+  panel('#b13638', 0.023, 0.038, 0.016, 0.04, 0.036, 0.077, 0.53);
+  for (const x of [0.034, 0.071]) oval(navy, 0.009, 0.009, 0.01, x, x * 0.54 - 0.017, 0.083);
+  // White terrier waiting at three.
+  oval(navy, 0.026, 0.019, 0.009, 0.119, -0.002, 0.071);
+  oval('#ffffff', 0.022, 0.015, 0.009, 0.119, -0.001, 0.077);
+  panel('#ffffff', 0.015, 0.012, 0.01, 0.111, 0.014, 0.077, -0.22);
+  oval(navy, 0.006, 0.005, 0.005, 0.097, 0.002, 0.087);
+  oval(navy, 0.003, 0.004, 0.004, 0.113, 0.005, 0.088);
+  oval(brass, 0.019, 0.019, 0.014, 0, 0, 0.089);
+  return finish();
+}
 
 function rescueLamp() {
   const { cord, oval, round, panel, finish } = swatch('rescue-lamp');

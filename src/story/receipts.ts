@@ -1,5 +1,7 @@
 /** Written on the cab's receipts. One reply for each returnable find. */
 export const RECEIPTS: Record<string, string> = {
+  fastclock: 'It used to get us both to work on time. I’ve put it on the mantelpiece now. Every afternoon at three it makes the dog get up to go and meet her.',
+  planetarium: 'It was a present for a little boy who wanted to sleep outside. He’s six foot three now and I’ve just had to move his bed back under the window.',
   bellows: 'The chimney’s clear. I also have my cap back. Would whoever finds the weathercock please let me know which way it’s pointing?',
   'rescue-lamp': 'The children spotted it before the boat did. We all did the long, short, long together. I thought you’d like to know.',
   pencil: 'He sent me a postcard every week I was away. I kept one because he’d put a little red heart over the i in my name. I’ve got the other ninety-six as well.',
@@ -40,6 +42,8 @@ export const CHANGE = 'THIS ONE IS CHOCOLATE. I CHECKED.';
 
 /** What you can discover before deciding whether to give a find back. */
 export const TRACES: Record<string, string> = {
+  fastclock: 'The hour hand is a very small train. Someone has painted a white terrier waiting for it at three.',
+  planetarium: 'A tin drum with seven holes punched in one side. Someone has scratched the words LITTLE BEAR into the wood underneath.',
   bellows: 'An old weathercock, flattened out and nailed to the boards. A few drops of cold rain come out of the nozzle.',
   'rescue-lamp': 'Three thumb marks worn into the shutter. One long, one short, one long. A woollen thread tied round the handle.',
   pencil: 'Worn down to three inches. A tiny brass collar so you can keep writing when it gets too short to hold.',

@@ -1,5 +1,6 @@
 import { momentum, recipients } from '../rules/courier';
-import { LAMP_HEAL, gustTargets, lampPatient, marchers, stormPath } from '../rules/masterworks';
+import { stargazers, LAMP_HEAL, gustTargets, lampPatient, marchers, stormPath } from '../rules/masterworks';
+import { starShow } from '../render/star-show';
 import { swoop } from '../render/masterworks';
 import { crossedFoes } from '../rules/field-lessons';
 import { KAVI } from '../story/market';
@@ -518,6 +519,15 @@ export class Battle {
         for (const at of targets) stage.effects.sparks(at, '#ffe5a1');
         return stage.wait(0.28);
       }
+      case 'star-show':
+        stage.lookAtUnit(ev.id);
+        sound.play('cast');
+        for (const id of ev.targets) {
+          const at = stage.middle(id);
+          stage.effects.ring(at, '#d6c7ff', 1.05, 0.75);
+          starShow(stage.effects, at, stage.reduced);
+        }
+        return stage.wait(stage.reduced ? 0.27 : 0.68);
       case 'gust':
         stage.lookAtUnit(ev.id);
         sound.play('surge');
@@ -964,6 +974,7 @@ export class Battle {
             else if (kind) hud.tip({ ...here, title: a.name, lines: [a.effect ? `${a.effect(c)} each` : a.desc, eased.length ? names(eased) : 'Nobody here is hurt', ...(a.effect && foes.length ? [`Burns ${names(foes)}`] : [])] });
             else {
               const lines = foes.map(said), risks = friends.map(x => `Hits ${said(x)}`);
+              if (a.id === 'star-show') lines.unshift('Dazzled and off-guard until your next turn');
               if (a.id === 'north-wind') {
                 if (foes.length === 1) {
                   const foe = foes[0]!;
@@ -997,8 +1008,8 @@ export class Battle {
           const friends = a.id === 'start-parade' ? marchers(e, c) : [c, ...recipients(e, c)];
           return { cells: friends.flatMap(x => e.cells(x)), friends, foes: [], fire: null };
         }
-        if (a.id === 'north-wind') {
-          const foes = gustTargets(e, c);
+        if (a.id === 'north-wind' || a.id === 'star-show') {
+          const foes = a.id === 'north-wind' ? gustTargets(e, c) : stargazers(e, c);
           return { cells: foes.flatMap(x => e.cells(x)), friends: [], foes, fire: null };
         }
         // Nonmagical emanations use distance, including around cover, just like their effects.

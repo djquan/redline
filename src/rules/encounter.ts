@@ -1,4 +1,4 @@
-import { catchMissile, developPicture, hideCat, narrowMiss, pencilReady, tinSnail } from './masterworks';
+import { catchMissile, developPicture, fastClock, hideCat, narrowMiss, pencilReady, tinSnail } from './masterworks';
 import { TicketRoll } from './ticket-roll';
 import { Trolley } from './trolley';
 import { MemoryBelt, type Belts } from './memory-belt';
@@ -45,6 +45,7 @@ export type GameEvent =
   | { t: 'kingfisher'; id: string; target: string }
   | { t: 'snapshot'; id: string }
   | { t: 'shadow'; id: string; torn: boolean }
+  | { t: 'star-show'; id: string; targets: string[] }
   | { t: 'gust'; id: string; targets: string[] }
   | { t: 'parade'; id: string; targets: string[] }
   | { t: 'stormjar'; id: string; targets: string[] }
@@ -1283,6 +1284,7 @@ export class Encounter {
       yield this.log(`${c.name} gains an action from ${service}.`, 'good');
     }
 
+    if (has(c, 'fastclock')) yield* fastClock(this, c);
     for (const foe of this.enemies(c)) if (has(foe, 'stench') && this.gap(foe, c) <= 10 && !isUndead(c) && !c.used.has('stench')) {
       c.used.add('stench');
       if ((yield* this.save(c, 'fort', 14, ['olfactory'])) < 2) yield* this.afflict(c, 'sickened', 1, foe);

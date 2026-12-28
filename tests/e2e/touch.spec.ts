@@ -18243,3 +18243,31 @@ test('take the North Wind out of the bag and see who the Rescue Lamp will heal b
   await resume();
   expect(await health()).toBe(46);
 });
+
+test('turn on a pocket sky and pay back the Fast Clock after a reload', async ({ page }) => {
+  const resume = await trainingFight(page, {
+    scene: 'metro', time: 'night', seed: 1,
+    party: [{ build: { ...PREMADES[4]!, level: 10 }, boons: ['planetarium', 'fastclock'], at: { x: 8, y: 6 } }],
+    foes: [{ id: 'zombie-shambler', name: 'Gus', at: { x: 11, y: 6 }, hp: 90 }],
+  });
+  const turn = () => page.evaluate(() => {
+    const { e } = window.redline.battle!, c = e.get('grukka'), foe = e.get('foe-0');
+    return [e.round, c.turn.actions, c.effects.some(f => f.id === 'on-loan'), e.flatDc(foe, c) > 0];
+  });
+  expect(await turn()).toEqual([1, 4, true, false]);
+  await page.getByRole('tab', { name: 'Gear' }).tap();
+  await page.locator('[data-action=star-show]').tap();
+  await expect(page.locator('.tip')).toContainText('Gus');
+  await expect(page.locator('.tip')).toContainText('off-guard');
+  expect(await lost(page, '.tip')).toEqual([]);
+  await page.getByRole('button', { name: 'Use Star Show' }).tap();
+  const sky = () => page.evaluate(() => !!window.redline.stage.effects.root.getObjectByName('little-bear'));
+  await expect.poll(sky, { intervals: [40, 80, 80, 80], timeout: 3500 }).toBe(true);
+  await expect.poll(sky).toBe(false);
+  await expect.poll(turn).toEqual([1, 2, true, true]);
+  await page.setViewportSize({ width: 728, height: 358 });
+  await resume();
+  expect(await turn()).toEqual([1, 2, true, true]);
+  await page.locator('.end:visible').tap();
+  await expect.poll(turn, { timeout: 15000 }).toEqual([2, 2, false, false]);
+});

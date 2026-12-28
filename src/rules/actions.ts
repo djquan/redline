@@ -3,7 +3,7 @@ import { type Attack, type Creature, alive, attackLimit, condition, fortune, has
 import { CONSUMABLES } from './data/gear';
 import type { Encounter, Flow, StrikeOptions } from './encounter';
 import { type Pt, type Walk, distance, key, unkey } from './grid';
-import { MASTERWORKS, bloom, BLOOM, WATERING, LAMP_HEAL, lampPatient, northWind, narrowMiss, pencilReady, takePicture, castShadow, startParade, flyKingfisher, uncorkStorm } from './masterworks';
+import { MASTERWORKS, bloom, BLOOM, WATERING, starShow, LAMP_HEAL, lampPatient, northWind, narrowMiss, pencilReady, takePicture, castShadow, startParade, flyKingfisher, uncorkStorm } from './masterworks';
 import { BELLWIRE, cutThrough, roundTrip } from './field-lessons';
 import { courierActions } from './courier';
 import { driveBack, lightFingers, reelIn } from './training';
@@ -444,6 +444,7 @@ export function actionsFor(e: Encounter, c: Creature): Action[] {
     },
   });
 
+  if (has(c, 'planetarium')) add(starShow(e, c));
   if (has(c, 'bellows')) add(northWind(e, c));
   if (has(c, 'boxcamera')) add(takePicture(e, c));
   if (has(c, 'theatre')) add(castShadow(e, c));

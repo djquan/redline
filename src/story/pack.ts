@@ -283,6 +283,9 @@ export function spoils(rng: Rng, tale: Tale, party: Build[], defeated: number, c
     const ready = from === 'river' ? chest === 'river' : from <= tale.level;
     return ready && !owned.has(id) && !tale.flags.includes('returned-' + id) && heroes.some(c => BOONS[id]!.fits(c));
   });
+  // Give a party coming back to combat after a quiet level something new to try.
+  const debut = !chest && !Object.keys(MASTERWORKS).some(id => MASTERWORKS[id]!.from === tale.level &&
+    (owned.has(id) || tale.flags.includes('returned-' + id)));
   const firstWork = !(tale.pack ?? []).some(f => MASTERWORKS[f.id]);
   let awarded = false;
   function draw(chance: number) {
@@ -290,9 +293,10 @@ export function spoils(rng: Rng, tale: Tale, party: Build[], defeated: number, c
     const works = available.filter(id => MASTERWORKS[id]);
     const regular = available.filter(id => !MASTERWORKS[id]);
     const reserved = works.filter(id => MASTERWORKS[id]!.from === 'river');
+    const fresh = debut && !awarded ? works.filter(id => MASTERWORKS[id]!.from === tale.level) : [];
     const drawWork = works.length && (!regular.length || (!awarded && (firstWork || rng.next() < (chest ? 0.65 : 0.32))));
-    if (drawWork || reserved.length) awarded = true;
-    const tier = reserved.length ? reserved : drawWork ? works : regular.filter(id => rare.has(id) === special);
+    if (drawWork || reserved.length || fresh.length) awarded = true;
+    const tier = reserved.length ? reserved : fresh.length ? fresh : drawWork ? works : regular.filter(id => rare.has(id) === special);
     const choices = tier.length ? tier : regular;
     const pick = choices[Math.floor(rng.next() * choices.length)];
     if (pick) available.splice(available.indexOf(pick), 1);

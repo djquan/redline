@@ -20,6 +20,10 @@ export const WATERING = `Pocket Greenhouse · Also heals the drinker and friends
 
 /** Campaign treasures have a level of arrival. They never change the deals in a seeded Ride. */
 export const MASTERWORKS: Record<string, Masterwork> = {
+  planetarium: piece(10, 'planetarium', 'Pocket Planetarium',
+    'Star Show under Gear. Two actions, once a fight. Foes in sight within 30 feet are dazzled and off-guard until your next turn.', c => c.initiative),
+  fastclock: piece(10, 'fastclock', 'Fast Clock',
+    'Borrow an action from your second turn each fight. Gain one extra action on your first turn and lose one on your second.', c => c.initiative),
   bellows: piece(9, 'bellows', 'Bellows of the North Wind',
     'North Wind under Gear. One action, once a fight. Push every foe in sight within 10 feet up to 15 feet away, farthest first. Watch for ledges.', c => -c.ac),
   'rescue-lamp': piece(9, 'rescue-lamp', 'Rescue Lamp',
@@ -51,6 +55,45 @@ export const MASTERWORKS: Record<string, Masterwork> = {
   mitt: piece(5, 'mitt', 'Fielder’s Mitt',
     'Once a fight, catch the first enemy ranged Strike that hits you while conscious. Ignore its damage and effects, even on a critical hit.', c => -c.ac),
 };
+
+export function* fastClock(e: Encounter, c: Creature): Flow {
+  if (!c.used.has('fastclock')) {
+    c.used.add('fastclock');
+    c.turn.actions++;
+    e.apply(c, { id: 'on-loan', name: 'Loan', source: c.id, about: 'Fast Clock takes one action back next turn.' });
+    yield e.log(c.name + ' winds the Fast Clock. One extra action now, one fewer next turn.', 'good');
+    yield e.float(c, '+1 action', 'good');
+  } else if (c.effects.some(f => f.id === 'on-loan')) {
+    e.drop(c, 'on-loan');
+    if (!c.turn.actions) return;
+    c.turn.actions--;
+    yield e.log('The Fast Clock takes one action back from ' + c.name + '.', 'turn');
+    yield e.float(c, '−1 action', 'info');
+  }
+}
+
+export const stargazers = (e: Encounter, c: Creature) =>
+  e.enemies(c).filter(x => alive(x) && e.gap(c, x) <= 30 && e.sees(c, x));
+
+export function starShow(e: Encounter, c: Creature): Action {
+  return {
+    id: 'star-show', name: 'Star Show', group: 'item', cost: 2, desc: MASTERWORKS.planetarium!.text,
+    blocked: c.used.has('planetarium') ? 'Used this fight' : !stargazers(e, c).length ? 'No foes in sight within 30 feet' : null,
+    aim: { kind: 'emanation', radius: 30 },
+    *run() {
+      const foes = stargazers(e, c);
+      c.used.add('planetarium');
+      yield { event: { t: 'star-show', id: c.id, targets: foes.map(x => x.id) } };
+      yield e.log(c.name + ' lifts the lid. Seven stars hang in the air.', 'good');
+      for (const x of foes) {
+        const applied = (['dazzled', 'off-guard'] as const).filter(id =>
+          e.apply(x, { id: 'star-' + id, name: id, condition: { id, value: 1 }, source: c.id,
+            expires: { when: 'start', who: c.id, turns: 1 } }));
+        yield e.float(x, applied.join(' · ') || 'Immune', applied.length ? 'bad' : 'info');
+      }
+    },
+  };
+}
 
 export const LAMP_HEAL = 15;
 

@@ -239,6 +239,7 @@ test('even a collector with every prior drop still has fresh treasures to look f
     [7, ['theatre', 'alleycat']],
     [8, ['pencil', 'boxcamera']],
     [9, ['bellows', 'rescue-lamp']],
+    [10, ['planetarium', 'fastclock']],
   ] as const) {
     w.tale.level = level;
     const draw = () => spoils(rng, w.tale, w.party(), 1, false);
@@ -464,4 +465,57 @@ test('the lamp forecast respects missing HP, House Call and the one use of Secon
   expect(e.healing(c, 15).amount).toBe(17);
   c.hp = 38;
   expect(e.healing(c, 15).amount).toBe(2);
+});
+
+test('the first battle drop at a new level draws from that level, even after a peaceful stretch', () => {
+  for (const [level, pair] of [
+    [6, ['bandstand', 'snail']], [7, ['theatre', 'alleycat']], [8, ['boxcamera', 'pencil']],
+    [9, ['bellows', 'rescue-lamp']], [10, ['fastclock', 'planetarium']],
+  ] as const) {
+    const w = maker();
+    w.tale.level = level;
+    w.tale.pack = [{ id: 'mitt', source: 'Battle' }];
+    const seen = new Set<string>();
+    for (let seed = 0; seed < 15; seed++) {
+      const loot = spoils(new SeededRng(104 * seed + 7), w.tale, w.party(), 1, false);
+      const id = loot.drops[0]!;
+      expect(pair).toContain(id);
+      expect(loot.stamps?.[id]).toBeDefined();
+      seen.add(id);
+    }
+    expect(seen.size).toBe(2);
+  }
+});
+
+test('the Fast Clock advances an action from the next turn and then runs on time again', () => {
+  const c = hero('maren'), slow = foe('zombie-shambler');
+  c.initiative = 50;
+  const e = arena([[c, 1, 1], [slow, 18, 18]]);
+  BOONS.fastclock!.grant(c);
+  const game = e.run(), turns = [];
+  for (let s = game.next(); !s.done && turns.length < 3; s = game.next({ action: 'end' })) {
+    if ('ask' in s.value && s.value.ask.kind === 'turn') {
+      turns.push([c.turn.actions, c.effects.some(f => f.id === 'on-loan')]);
+    }
+  }
+  expect(turns).toEqual([[4, true], [2, false], [3, false]]);
+});
+
+test('the planetarium shines on foes in sight, skips immune conditions, and leaves friends alone', () => {
+  const c = hero('grukka'), ally = hero('maren'), wolf = foe('wolf'), far = foe('wolf', 1), hidden = foe('wolf', 2), immune = foe('wolf', 3);
+  const e = arena([[c, 3, 3], [ally, 3, 4], [wolf, 9, 3], [far, 10, 3], [hidden, 3, 8], [immune, 2, 2]]);
+  e.grid.at({ x: 3, y: 5 })!.sight = true;
+  immune.immune.push('dazzled');
+  BOONS.planetarium!.grant(c);
+  const show = () => act(e, c, 'star-show');
+  expect(show().events).toContainEqual({ t: 'star-show', id: c.id, targets: [wolf.id, immune.id] });
+  expect(e.flatDc(wolf, c)).toBeGreaterThan(0);
+  expect(e.offGuardReason(wolf, c)).toBe('off-guard');
+  expect(e.flatDc(immune, c)).toBe(0);
+  expect(e.offGuardReason(immune, c)).toBe('off-guard');
+  for (const x of [ally, far, hidden, c]) expect(x.effects).toEqual([]);
+  for (const f of wolf.effects) expect(f.expires).toEqual({ when: 'start', who: c.id, turns: 1 });
+  c.turn.actions = 3;
+  show();
+  expect(c.turn.actions).toBe(3);
 });

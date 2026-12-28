@@ -22,14 +22,14 @@ export const SETS: GearSet[] = [
     text: 'Each time you receive healing in a fight, recover 2 extra HP.', grant(c) { c.feats.add('house-call'); },
   },
   {
-    name: 'Line Crew', pieces: ['spark', 'maul', 'punch', 'overhead', 'coil', 'radio', 'stormjar', 'pencil'],
+    name: 'Line Crew', pieces: ['spark', 'maul', 'punch', 'overhead', 'coil', 'radio', 'stormjar', 'pencil', 'planetarium'],
     text: 'Strikes deal 1 extra electricity damage.',
     grant(c) {
       for (const a of [...c.attacks, ...(c.altAttacks ?? [])]) a.extra = [...(a.extra ?? []), { dice: '1', type: 'electricity' }];
     },
   },
   {
-    name: 'Last Chance', pieces: ['deadman', 'scratcher', 'token', 'exits', 'transfer', 'minute', 'half-ticket', 'band', 'snail', 'theatre'],
+    name: 'Last Chance', pieces: ['deadman', 'scratcher', 'token', 'exits', 'transfer', 'minute', 'half-ticket', 'band', 'snail', 'theatre', 'fastclock'],
     text: 'Your first critical failure on a saving throw each fight becomes a failure.', grant(c) { c.feats.add('last-chance'); },
   },
 ];
