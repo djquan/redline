@@ -1,4 +1,5 @@
-import { ENCLOSURES } from '../story/enclosures';
+import { firstName } from '../story/companions';
+import { ENCLOSURES, LAST_WORD, UNDER_SEAT } from '../story/enclosures';
 import type { ChapterLog } from '../story/history';
 import { transcript } from './recap';
 import { CALLS } from '../story/radio';
@@ -44,6 +45,9 @@ export function letters(book: Post, back: () => void, addressed: string | null |
     if (enclosure && slip) paper.append(h('aside', { class: 'enclosure', tabIndex: -1 },
       h('small', {}, slip.title), h('b', {}, 'For ' + enclosure), h('p', {}, slip.body), h('p', {}, slip.hint)));
     else if (slip) paper.append(h('p', { class: 'postscript' }, 'P.S. ' + slip.clue));
+    const farewell = id === 'exchange' && book.farewell;
+    if (farewell) paper.append(h('aside', { class: 'enclosure', tabIndex: -1 },
+      h('small', {}, UNDER_SEAT), h('b', {}, `From ${firstName(farewell.from)} to ${farewell.to}`), h('p', {}, LAST_WORD[farewell.from])));
     const slips = book.replies[id];
     const card = h('section', { class: 'reply-slip' }, h('small', {}, 'Below the Dial · Studio B'));
     for (const channel of CHANNELS) {
@@ -57,14 +61,14 @@ export function letters(book: Post, back: () => void, addressed: string | null |
       card.append(h('p', {}, `On your second night at the Siding, ${missing}. Collect both replies to read Lou’s last note.`));
     }
     card.append(
-      h('button', { 'data-carry': id, onclick: () => carry({ id, to: book.post[id] ?? 'the passenger', ...(enclosure && { enclosure }) }) }, 'Bring this letter into a new story'));
+      h('button', { 'data-carry': id, onclick: () => carry({ id, to: book.post[id] ?? 'the passenger', ...(enclosure && { enclosure }), ...(farewell && { farewell }) }) }, 'Bring this letter into a new story'));
     paper.append(card);
   }
   for (const [i, id] of ids.entries()) {
     const seen = book.endings.includes(id);
     const slip = book.replies[id];
     const response = slip?.line && slip.air ? 'Both replies' : slip?.line ? 'Private call' : slip?.air ? 'On air' : 'Unanswered';
-    const stamp = book.enclosures?.[id] ? response + ' · Enclosed' : response;
+    const stamp = book.enclosures?.[id] || (id === 'exchange' && book.farewell) ? response + ' · Enclosed' : response;
     box.append(h('li', {}, h('button', {
       ...(seen && { 'aria-description': stamp }),
       'data-letter': seen ? id : 'sealed', 'aria-label': seen ? ENDINGS[id] : `Clue for sealed letter ${i + 1}`,

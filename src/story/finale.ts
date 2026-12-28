@@ -578,6 +578,7 @@ const ENDS: Record<End, Chapter['play']> = {
     const love = w.sweetheart!, who = firstName(love);
     await d.say(null, `You don’t say anything. You don’t have to. ${who} looks at the seat, and at you, and waits for you to say you didn’t mean it.`);
     await d.say(as(love), { maren: 'It’s a post. I’ve held worse. Go on, get off. Get OFF, before I think about it.', brannoch: 'Hessa’s here. I’ll have company. Oh, love. You might have asked.', grukka: 'So that’s the end of the trail. Huh. It was me.', pip: 'The one time. The one time I’d have given it to you.', fizzwick: 'I didn’t write this one.', ilyrene: 'I did say that you’d changed the answer.' }[love]);
+    w.flag('exchanged-' + love);
     w.bury(love); w.part(love, 'dead');
     await d.scene('metro', 'night', 'none');
     if (w.has('biscuit-print')) await d.showObject('bench-paw', true);

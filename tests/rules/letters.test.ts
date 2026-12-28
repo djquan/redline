@@ -130,3 +130,43 @@ test('old saves and unearned or damaged enclosures cannot invent a second passen
     expect(parse(raw).enclosures?.relieved).toBe(enclosures && 'relieved' in enclosures && enclosures.relieved ? 'Robin' : undefined);
   }
 });
+
+test('the first known passenger who took a lover’s seat can sign an old or new exchange letter', () => {
+  for (const from of ['maren', 'brannoch', 'grukka', 'pip', 'fizzwick', 'ilyrene'] as const) {
+    const book = fresh(), tale = newTale({ ...book.party[0]!, name: 'Robin' });
+    tale.ending = 'exchange';
+    if (from === 'brannoch') {
+      book.endings.push('exchange');
+      book.post.exchange = 'Molly';
+    }
+    tale.flags.push('exchanged-' + from);
+    expect(markEnding(book, tale)?.enclosure).toBe('A note under the seat');
+    expect(book.farewell).toEqual({ from, to: 'Robin' });
+    tale.you.name = 'Tern';
+    tale.flags = ['exchanged-pip'];
+    expect(markEnding(book, tale)?.enclosure).toBeUndefined();
+    const carried = newTale(book.party[0]!, { id: 'exchange', to: book.post.exchange!, farewell: book.farewell! });
+    const saved = importSave(JSON.stringify({ ...book, chapter: 'local', tale: carried, trail: { ...book.trail, tale: carried } }));
+    expect(saved.farewell).toEqual({ from, to: 'Robin' });
+    expect(saved.tale?.letter).toEqual(carried.letter);
+    expect(saved.trail.tale?.letter?.farewell).toEqual(saved.farewell);
+    expect(saved.post.exchange).toBe(from === 'brannoch' ? 'Molly' : 'Robin');
+  }
+});
+
+test('an unsigned seat stays unsigned and a broken signature cannot be carried into another story', () => {
+  const book = fresh(), tale = newTale(book.party[0]!);
+  tale.ending = 'exchange';
+  markEnding(book, tale);
+  const old = JSON.stringify({ ...book, farewell: undefined });
+  expect(importSave(old).farewell).toBeNull();
+  for (const farewell of [{ from: 'vane', to: 'Kim' }, { from: 'maren', to: '  ' }, 3]) {
+    const raw = JSON.stringify({ ...book, farewell });
+    expect(() => importSave(raw)).toThrow();
+    expect(parse(raw).farewell).toBeNull();
+  }
+  const farewell = { from: 'pip', to: 'Robin' };
+  expect(() => importSave(JSON.stringify({ ...fresh(), farewell }))).toThrow();
+  const bad = { ...tale, letter: { id: 'open', to: 'Robin', farewell } };
+  expect(() => importSave(JSON.stringify({ ...book, tale: bad, trail: { ...book.trail, tale: bad } }))).toThrow();
+});

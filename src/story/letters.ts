@@ -1,15 +1,18 @@
-import { ENCLOSURES } from './enclosures';
+import { MATES, type Mate } from './companions';
+import { ENCLOSURES, UNDER_SEAT } from './enclosures';
 import { ENDINGS } from './finale';
 import type { Tale } from './world';
 
 export type End = keyof typeof ENDINGS;
 export const isEnding = (key: unknown): key is End => typeof key === 'string' && Object.hasOwn(ENDINGS, key);
-export interface CarriedLetter { id: End; to: string; enclosure?: string }
+export interface Farewell { from: Mate; to: string }
+export interface CarriedLetter { id: End; to: string; enclosure?: string; farewell?: Farewell }
 export const CHANNELS = ['line', 'air'] as const;
 export type Channel = typeof CHANNELS[number];
 export interface Post {
   endings: string[];
   post: Partial<Record<End, string>>;
+  farewell?: Farewell | null;
   enclosures?: Partial<Record<End, string>>;
   replies: Partial<Record<End, Partial<Record<Channel, string>>>>;
 }
@@ -44,6 +47,13 @@ export function markEnding(book: Post, tale: Tale): Delivery | undefined {
   }
   const slip = ENCLOSURES[id];
   const delivery: Delivery = { id, passenger: you.name, to: book.post[id] ?? 'the passenger', first, reply };
+  if (id === 'exchange' && !book.farewell) {
+    const from = MATES.find(m => tale.flags.includes('exchanged-' + m));
+    if (from) {
+      book.farewell = { from, to: you.name };
+      delivery.enclosure = UNDER_SEAT;
+    }
+  }
   if (slip && tale.flags.includes(slip.earned) && !book.enclosures?.[id]) {
     (book.enclosures ??= {})[id] = you.name;
     delivery.enclosure = slip.title;

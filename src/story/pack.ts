@@ -1,4 +1,4 @@
-import { ENCLOSURES } from './enclosures';
+import { ENCLOSURES, LAST_WORD, UNDER_SEAT } from './enclosures';
 import { inPhoto, photoBack } from './photograph';
 import { streetNames } from './street-names';
 import { chalkNote } from './blue-house';
@@ -167,6 +167,10 @@ export function storyItems(tale: Tale) {
         : ' Rita can get the doors open, but she needs someone at Lost Property to reach the last car.'),
   });
   if (has('thornwood-chest')) items.push({ icon: 'note', name: 'Note from the left boot', text: '“If the bell rings twice, run.”' });
+  if (tale.letter?.farewell) {
+    const { from, to } = tale.letter.farewell;
+    items.push({ icon: 'mail', name: UNDER_SEAT, text: `From ${firstName(from)} to ${to}. “${LAST_WORD[from]}”` });
+  }
   if (tale.letter?.enclosure) {
     const { id, enclosure } = tale.letter, slip = ENCLOSURES[id];
     if (slip) items.push({ icon: 'note', name: slip.title, text: has('delay-used')

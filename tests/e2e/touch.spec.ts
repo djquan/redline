@@ -2881,6 +2881,28 @@ test.describe('Dead Letters', () => {
     await expect(page.locator('.depot article')).not.toContainText('one other pair of hands');
   });
 
+  test('the note under the seat follows the next passenger through Dead Letters and into their pack', async ({ page }) => {
+    await page.setViewportSize({ width: 344, height: 545 });
+    await openStory(page, 'doors', tale(['ilyrene', 'pip'], w => {
+      w.flag('cause'); w.board(18); w.heart('ilyrene', 'together');
+    }), 7, { reduceMotion: true, largeText: true });
+    await reach(page, '[data-choice=love]');
+    await advance(page, 'Read your letter', false);
+    await expect(page.locator('.journey-ticket')).toContainText('A note under the seat');
+    await page.locator('.modal .primary').tap();
+    await expect(page.locator('.enclosure')).toContainText('From Ilyrene to Tam Ashby');
+    await page.reload();
+    await page.setViewportSize({ width: 751, height: 390 });
+    await page.getByRole('button', { name: 'Dead Letters' }).tap();
+    await expect(page.locator('.enclosure')).toContainText('They’re standing together');
+    await page.locator('[data-carry=exchange]').tap();
+    await page.locator('.member[data-hero] button').first().tap();
+    await expect(page.locator('.dialogue')).toContainText('Copper Kettle');
+    expect((await saved(page)).tale.letter?.farewell).toEqual({ from: 'ilyrene', to: 'Tam Ashby' });
+    await page.locator('.open-pack').tap();
+    await expect(page.locator('.story-items')).toContainText('Put a one on a cold window');
+  });
+
   test('carry the late slip from Mouse out of Dead Letters and into a fresh campaign', async ({ page }) => {
     await page.setViewportSize({ width: 344, height: 545 });
     await openStory(page, 'doors', tale([], w => w.flag('denise-trusts')), 4, { reduceMotion: true, largeText: true });
