@@ -1,3 +1,4 @@
+import { handAtDoor } from './dot';
 import { beforeBoarding, LEN, VIOLET, weatherDesk } from './thursday';
 import { JO, MARCUS, returnPhone } from './lost-call';
 import { atTheBench, deliverPrint, paidFriend } from './second-print';
@@ -628,8 +629,8 @@ const ENDS: Record<End, Chapter['play']> = {
   },
   async open(d, w) {
     await holdTogether(d, w);
-    await d.look({ x: 3.64, y: 3.45 }, 0.66, { shots: ['glove', 'first-rain', 'last-car', 'clearing', 'pulse'] });
-    await d.say(null, 'A little girl with a pocketful of crayons ducks under your arm. Your left glove is caught in the door. She works your hand free, one finger at a time.',
+    await d.look({ x: 3.64, y: 3.45 }, w.has('fox-drawer') ? 0.49 : 0.66, { shots: [w.has('fox-star') ? 'star-glove' : 'glove', 'first-rain', 'last-car', 'clearing', 'pulse'] });
+    await d.say(null, handAtDoor(w),
       'At ninety-eight stations and one bell tower, more than forty thousand people walk up the stairs into the evening. They stand there with their faces turned up. It’s raining. They’ve missed it.',
       'The last car slips past the end of the platform. Nine hundred people still standing, their hands flat against the glass.',
       'The rain stops a little before dawn. One by one the people on the steps finish looking, and go.',

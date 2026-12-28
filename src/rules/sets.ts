@@ -18,7 +18,7 @@ export const SETS: GearSet[] = [
     text: '+5 feet of Speed and +1 to Reflex saves.', grant(c) { c.speed += 5; c.saves.ref++; },
   },
   {
-    name: 'House Call', pieces: ['vest', 'umbrella', 'kit', 'gloves', 'thermos', 'tiffin', 'front-key', 'mail-tube', 'quilt'],
+    name: 'House Call', pieces: ['vest', 'umbrella', 'kit', 'gloves', 'thermos', 'tiffin', 'front-key', 'mail-tube', 'quilt', 'fox-stitch'],
     text: 'Each time you receive healing in a fight, recover 2 extra HP.', grant(c) { c.feats.add('house-call'); },
   },
   {

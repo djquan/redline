@@ -33,11 +33,15 @@ export function whistleForMilo(w: World) {
 
 const pastVane = (tale: Tale) => tale.flags.includes('street-peace') || tale.flags.includes('street-blood') || tale.slain.includes('vane');
 
-export function crosswordWaiting(tale: Tale) {
+function atLostProperty(tale: Tale) {
   const has = (key: string) => tale.flags.includes(key);
-  return tale.letter?.id === 'dark' && (has('radio-line') || has('radio-air')) &&
-    !['pane-passed', 'pike-light', 'pike-steps', 'minute-kept', 'minute-returned'].some(has) && !pastVane(tale) && !tale.ending;
+  return (has('radio-line') || has('radio-air')) && !has('minute-kept') && !has('minute-returned') && !pastVane(tale) && !tale.ending;
 }
+
+export const crosswordWaiting = (tale: Tale) => tale.letter?.id === 'dark' && atLostProperty(tale) &&
+  !['pane-passed', 'pike-light', 'pike-steps'].some(key => tale.flags.includes(key));
+export const gloveWaiting = (tale: Tale) => tale.letter?.id === 'open' && atLostProperty(tale) &&
+  !tale.flags.includes('fox-passed') && !tale.flags.includes('fox-drawer');
 
 /** These descriptions only reveal what the party has learned so far. */
 export function storyItems(tale: Tale) {
@@ -90,6 +94,7 @@ export function storyItems(tale: Tale) {
   if (has('violet-door')) items.push({ icon: 'umbrella', name: 'Thursday’s Passenger', text: has('forecast-delivered')
     ? 'Len read the note. Violet stayed on the platform to hold the door.'
     : '“It’s raining, Len. Your turn.” Pass Violet’s note to Len on the train. She’ll help hold the door.' });
+  if (gloveWaiting(tale)) items.push({ icon: 'gloves', name: 'Dot’s drawing', text: 'A white scar shaped like a fishhook. Look in the Fox drawer at Lost Property.' });
   if (crosswordWaiting(tale)) {
     items.push({ icon: 'mail', name: 'Vic’s crossword', text: 'Look for fogged glass at Lost Property. One down has two answers.' });
   }

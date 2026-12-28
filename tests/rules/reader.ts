@@ -99,7 +99,7 @@ export async function read(seed: number, o: { lootSeed?: number; letter?: Parame
         if ((item === 'fanfare' || item === 'guarded-bow' || item === 'curtain-call') && scene !== 'hall') wrong('no coronation here');
         if (['sisters-aboard', 'play-lute', 'hold-doors', 'car-power', 'take-seat', 'all-seated', 'ten-minutes', 'operator', 'dean-cap'].includes(item) && scene !== 'carriage') wrong('not on the last car');
         if (['pocket-watch', 'train-cars', 'train-doors', 'rescue-door', 'trapped-riders', 'platform-alert', 'crowded-windows'].includes(item) && scene !== 'metro') wrong('no train here');
-        if ((item === 'unclaimed-minute' || item === 'unclaimed-sneaker' || item === 'watch-pane') && scene !== 'window') wrong('no lost property here');
+        if ((item === 'unclaimed-minute' || item === 'unclaimed-sneaker' || item === 'watch-pane' || item === 'fox-drawer') && scene !== 'window') wrong('no lost property here');
       },
       lid: async at => {
         const prop = SCENES[scene]!.props.find(p => p.x === at.x && p.y === at.y);

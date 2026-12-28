@@ -153,6 +153,21 @@ function liveWire() {
   return finish();
 }
 
+function foxStitch() {
+  const { round, panel, oval, finish } = swatch('fox-knot');
+  const red = '#ec5526', pale = '#ffdf95', black = '#261620';
+  round(red, 0.162, 0.16, 0.069, 0, 0.116, 0);
+  round(pale, 0.164, 0.165, 0.016, 0, 0.117, 0);
+  for (const side of [-1, 1]) {
+    panel(red, 0.082, 0.13, 0.04, 0.155, 0.165, side * 0.072, 0.13 * side).rotation.x = side * 0.26;
+    oval(pale, 0.032, 0.05, 0.055, 0.177, 0.089, side * 0.042);
+    oval(black, 0.016, 0.018, 0.017, 0.208, 0.12, side * 0.049);
+  }
+  oval(red, 0.051, 0.068, 0.114, 0.149, 0.125, 0);
+  oval(black, 0.023, 0.021, 0.022, 0.207, 0.061, 0);
+  return finish();
+}
+
 function matchSafe() {
   const { panel, oval, finish } = swatch('match-safe');
   panel('#914128', 0.195, 0.22, 0.068, 0, -0.016, 0);
@@ -186,6 +201,7 @@ export function looseFind(id: string, otherGlove = false) {
     case 'blindspot': return mirror();
     case 'overhead': return overhead();
     case 'spark': return liveWire();
+    case 'fox-stitch': return foxStitch();
     case 'gloves': return glove(otherGlove);
     case 'maul': return railSpike(false);
     case 'umbrella': return umbrella();
@@ -241,6 +257,10 @@ export function fitFinds(root: THREE.Object3D, ids: readonly string[], shirt: st
     }
     if (has('gloves')) wear('gloves', glove(side > 0), 'hand' + suffix);
     if (has('wraps')) wear('wraps', wraps(has('gloves')), 'hand' + suffix);
+  }
+  if (has('fox-stitch')) {
+    const loop = wear('fox-stitch', foxStitch(), 'handl');
+    if (has('wraps') || has('gloves')) loop.scale.set(1.24, 1, 1.24);
   }
   if (has('band')) {
     const band = wear('band', racingBand(), 'handl');

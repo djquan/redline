@@ -587,6 +587,15 @@ export class Encounter {
       if (target.dying > 0) target.wounded++;
       target.dying = 0;
       this.drop(target, 'down');
+      if (condition(target, 'prone') && !condition(target, 'grabbed') && !condition(target, 'restrained')) {
+        // Use the patient's loop first so a healer can still catch someone else.
+        const stitch = [target, source].find(c => c && c.side === target.side && has(c, 'fox-stitch') && !c.used.has('fox-stitch'));
+        if (stitch) {
+          stitch.used.add('fox-stitch');
+          this.drop(target, 'prone');
+          yield this.log(`Fox Stitch pulls ${target.name} to their feet.`, 'good');
+        }
+      }
       yield { event: { t: 'revived', id: target.id } };
       yield this.log(`${target.name} comes around, wounded ${target.wounded}`, 'good');
     }

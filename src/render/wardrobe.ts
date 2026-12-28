@@ -275,3 +275,15 @@ export function instantCamera() {
   round('#497399', 0.086, 0.086, 0.04, 0, -0.02, 0.7).rotation.x = Math.PI / 2;
   return finish();
 }
+
+export function crayons() {
+  const { round, panel, finish } = swatch('crayon-pocket');
+  for (const [x, y, color] of [[0.18, -0.16, '#cf2437'], [0.26, -0.09, '#3e84b7'], [0.34, -0.14, '#438157']] as const) {
+    round(color, 0.038, 0.038, 0.22, x, y, 0.469);
+    round(color, 0.006, 0.038, 0.068, x, y + 0.144, 0.469);
+    round('#f6d597', 0.039, 0.039, 0.035, x, y + 0.04, 0.469);
+  }
+  panel('#df7124', 0.322, 0.269, 0.159, 0.256, -0.283, 0.453);
+  panel('#ffcc5b', 0.332, 0.059, 0.18, 0.256, -0.166, 0.453);
+  return finish();
+}

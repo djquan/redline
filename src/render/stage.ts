@@ -1,3 +1,4 @@
+import { openDrawing, foxDrawer } from './fox-drawer';
 import { thursdayPaper } from './thursday';
 import { reversePhoto } from './instant';
 import { blueHouse, chalkRoad, postAtSlate, turnSlate } from './blue-house';
@@ -738,6 +739,7 @@ export class Stage {
   }
 
   perform(shot: StoryShot | { print: HTMLCanvasElement }, hero: string) {
+    if (typeof shot === 'object' && 'palm' in shot) return this.insert(openDrawing(shot.palm));
     // The newspaper also arrives at the Kettle in endings where the hero is absent.
     if (shot === 'window-note' || (typeof shot === 'object' && ('thursday' in shot || 'latePaper' in shot))) return this.insert(thursdayPaper(shot));
     const reverse = typeof shot === 'object' && 'photoBack' in shot;
@@ -779,6 +781,7 @@ export class Stage {
     if (!act) return;
     this.cutCamera = true;
     if (shot === 'violet-reads') return this.bounceLight(act, new THREE.Vector3(1.35, 1.6, 3.3));
+    if (shot === 'fox-glove' || shot === 'tap-reply' || shot === 'star-reply') return this.bounceLight(act, new THREE.Vector3(1.2, 1.56, 2.36));
     if (shot === 'pike' || shot === 'pike-lit' || shot === 'pike-oil') return this.bounceLight(act, new THREE.Vector3(1.4, 1.8, 2.9));
     if (shot === 'hand-crank' || shot === 'gate-up') return this.bounceLight(act, new THREE.Vector3(1.45, 1.72, 2.92));
     if (shot === 'first-bed' || shot === 'bed-asleep') return this.bounceLight(act, new THREE.Vector3(1.7, 2.25, 3.75));
@@ -928,6 +931,10 @@ export class Stage {
       cart.position.copy(cellCenter({ x: 18, y: 4 }));
       this.steam = steamRibbon(cart, 'tea-steam', 0.4, 2.12, 0);
       this.set.add(cart);
+      return;
+    }
+    if (name === 'fox-drawer' && visible && !this.set.getObjectByName(name)) {
+      this.set.add(foxDrawer());
       return;
     }
     if (name === 'watch-pane' && visible && !this.set.getObjectByName(name)) {

@@ -1,4 +1,5 @@
-import { crosswordWaiting } from './pack';
+import { foxDrawer, oldGlove } from './dot';
+import { crosswordWaiting, gloveWaiting } from './pack';
 import { crossword, oneDown } from './watchlight';
 import { dialZero } from './lost-call';
 import { BOONS } from '../rules/boons';
@@ -29,6 +30,8 @@ const evidence = [
 
 async function office(d: Director, w: World) {
   const seen = new Set<string>();
+  const glove = gloveWaiting(w.tale);
+  if (glove) await d.showObject('fox-drawer', true);
   const pane = crosswordWaiting(w.tale);
   if (pane) await d.showObject('watch-pane', true);
   const missing = w.has('riders-saved') && !w.has('boarding-call');
@@ -38,6 +41,7 @@ async function office(d: Director, w: World) {
     const found = !knowsOrchard(w) && (map || evidence.every(clue => seen.has(clue.id)));
     if (found) await d.showObject('orchard-seam', true);
     const id = await d.roam([
+      ...(glove && !seen.has(foxDrawer.id) ? [foxDrawer] : []),
       ...(pane && !seen.has(oneDown.id) ? [oneDown] : []),
       ...(found ? [seam] : []),
       ...(missing && !seen.has('sneaker') ? [{ id: 'sneaker', label: 'Red sneaker', model: 'unclaimed-sneaker', at: { x: 9, y: 11 }, height: 2.6 }] : []),
@@ -47,6 +51,12 @@ async function office(d: Director, w: World) {
       ...(seen.has('tin') && w.has('claim-matched') && !seen.has('tray') ? [{ ...evidence[0], id: 'tray', label: 'Lift the tray' }] : []),
       { id: 'bell', label: 'Ring for service', model: 'service-bell', purpose: 'lead', height: 6.8, at: COUNTER, gatherAt: customers },
     ]);
+    if (id === foxDrawer.id) {
+      seen.add(id);
+      await oldGlove(d, w, clerk);
+      await d.look(COUNTER);
+      continue;
+    }
     if (id === oneDown.id) {
       seen.add(id);
       await crossword(d, w, clerk);
@@ -94,6 +104,10 @@ async function office(d: Director, w: World) {
     await d.say(null, match ? 'The torn edge fits Carol Whitlock’s claim. Under DESCRIPTION, “One minute. He said he’d be one minute.” Across the tear, in green ink, “LIFT THE TRAY.”' : clue.line);
     if (id === 'phone' && w.along('pip')) await d.say(as('pip'), 'I like this country.');
     await d.look(clue.at);
+  }
+  if (glove && !seen.has(foxDrawer.id)) {
+    await d.showObject('fox-drawer', false);
+    w.flag('fox-passed');
   }
   if (pane && !seen.has(oneDown.id)) {
     await d.showObject('watch-pane', false);
@@ -181,10 +195,11 @@ export const WINDOW: Chapter = {
     await d.look({ x: 9.8, y: 5.5 }, 0.8);
     await d.say(null, 'LOST PROPERTY. The clock above the counter says 8:46. Beside the bell is a watch on a string, with a little card that says ONE MINUTE, UNCLAIMED.');
     const c = await d.choose(null, 'Your train’s still here. A man in a green waistcoat is trying to wind the watch with a pair of pliers.', [
-      { id: 'investigate', text: 'Look around. Find out who lost a minute.', why: crosswordWaiting(w.tale) ? 'Vic left you a crossword on a fogged window' : 'Optional stop' },
+      { id: 'investigate', text: 'Look around. Find out who lost a minute.', why: gloveWaiting(w.tale) ? 'Look for Dot’s glove in the Fox drawer' : crosswordWaiting(w.tale) ? 'Vic left you a crossword on a fogged window' : 'Optional stop' },
       { id: 'pass-window', text: 'Get back on the train.' },
     ]);
     if (c.id === 'investigate') await office(d, w);
+    else if (gloveWaiting(w.tale)) w.flag('fox-passed');
     else if (crosswordWaiting(w.tale)) w.flag('pane-passed');
   },
 };

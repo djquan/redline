@@ -13973,3 +13973,78 @@ test('Thursday’s paper lets Violet speak to Len and lend a fourth hand without
   await page.locator('.dialogue:visible .next').tap();
   await expect.poll(() => page.evaluate(() => !!window.redline.stage.world.getObjectByName('late-paper'))).toBe(false);
 });
+
+for (const star of [false, true]) test(`Dot’s Fox drawer gives the other passenger a hand and leaves the Whitlock claim alone · ${star ? 'star' : 'taps'}`, async ({ page }) => {
+  await page.setViewportSize({ width: 344, height: 545 });
+  await openStory(page, 'window', tale(['maren', 'brannoch'], w => {
+    w.tale.letter = { id: 'open', to: 'Robin' };
+    w.flag(star ? 'radio-air' : 'radio-line'); w.flag('claim-slip');
+  }), 7, { largeText: true, reduceMotion: true });
+  await reach(page, '[data-choice=investigate]');
+  await reach(page, '.marker:has-text("Fox drawer")');
+  await expect.poll(() => readableInsert(page, 'fox-palm')).toBe(true);
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect.poll(() => readableInsert(page, 'fox-palm')).toBe(true);
+  await page.setViewportSize({ width: 751, height: 390 });
+  await page.locator('.dialogue:visible .next').tap();
+  await expect(page.locator('.speaker-name')).toHaveText('Dot');
+  await expect.poll(() => page.evaluate(() => window.redline.stage.units.get('extra-dot')?.actor.root.visible)).toBe(true);
+  const showingStar = () => page.evaluate(() => !!window.redline.stage.world.getObjectByName('dot-star')?.visible);
+  await reach(page, star ? '[data-choice=fox-star]' : '[data-choice=fox-knock]');
+  await expect(page.locator('.dialogue:visible')).toContainText(star ? 'yellow star' : 'taps her back');
+  await expect.poll(showingStar).toBe(star);
+  await reach(page, '.marker:has-text("Drawer W")');
+  await expect(page.locator('.dialogue:visible')).toContainText('Carol');
+  const after = (await saved(page)).tale;
+  expect(after.flags).toContain('fox-drawer');
+  expect(await worn(page)).toContain('you/fox-stitch/handl');
+  after.flags.push('denise-trusts', 'riders-saved', 'street-peace', 'alighted');
+  await page.setViewportSize({ width: 412, height: 680 });
+  await openStory(page, 'doors', after, 7, { reduceMotion: true });
+  await reach(page, '[data-choice=hold]');
+  await reach(page, '.dialogue:has-text("Doors opening. On the left") .next');
+  await expect(page.locator('.dialogue:visible')).toContainText(star ? 'yellow star goes up' : 'Two taps on your palm');
+  await expect.poll(showingStar).toBe(star);
+  await page.locator('.dialogue:visible .next').tap();
+  await expect.poll(showingStar).toBe(false);
+  await reach(page, '.dialogue:has-text("in the reply") .next');
+  await expect(page.locator('.dialogue:visible')).toContainText(star ? 'another one on your thumb' : 'envelope taps twice');
+});
+
+test('Fox Stitch brings Maren back to her feet when Ilyrene feeds her a potion', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 570 });
+  await open(page, 12);
+  const fight = new Timeline({
+    scene: 'metro', time: 'night', seed: 12,
+    party: [
+      { build: PREMADES.find(b => b.id === 'ilyrene')!, at: { x: 4, y: 6 }, state: { items: { 'healing-potion': 1 } }, boons: ['fox-stitch'] },
+      { build: PREMADES.find(b => b.id === 'maren')!, at: { x: 5, y: 6 }, state: { hp: 1 } },
+    ],
+    foes: [{ id: 'orc-scrapper', at: { x: 6, y: 6 } }],
+  });
+  await page.evaluate(f => {
+    const k = 'redline.save.v1', s = JSON.parse(localStorage.getItem(k)!);
+    s.fights = { sandbox: f };
+    localStorage.setItem(k, JSON.stringify(s));
+  }, fight.save());
+  const resume = async () => {
+    await page.reload();
+    await page.getByRole('button', { name: /Back to the fight/ }).tap();
+    await expect(page.locator('.whose')).toContainText('Ilyrene');
+  };
+  const status = () => page.evaluate(() => {
+    const e = window.redline.battle!.e, m = e.get('maren');
+    return { up: m.hp > 0, prone: m.effects.some(f => f.condition?.id === 'prone'), wounded: m.wounded, used: e.get('ilyrene').used.has('fox-stitch') };
+  });
+  await resume();
+  expect(await status()).toMatchObject({ up: false, prone: true, used: false });
+  await page.getByRole('tab', { name: 'Gear' }).tap();
+  await page.locator('[data-action="item:healing-potion"]').tap();
+  await page.locator('.party-rail .hero', { hasText: 'Maren' }).tap();
+  await page.locator('.tip .go').tap();
+  const rescued = { up: true, prone: false, wounded: 1, used: true };
+  await expect.poll(status).toEqual(rescued);
+  await resume();
+  expect(await status()).toEqual(rescued);
+});

@@ -883,3 +883,32 @@ test('both players can read Thursday’s second edition and the late news when t
   }
   expect(errors).toEqual([]);
 });
+
+test('a guest can choose Dot’s star and both riders see the answer in the wool', async ({ page: host, browser }) => {
+  test.setTimeout(tableTimeout);
+  const { friend, errors } = await sitDown(host, browser, 'window', ['maren', 'brannoch'], w => {
+    w.tale.letter = { id: 'open', to: 'Robin' };
+    w.flag('radio-air');
+  });
+  const both = [host, friend];
+  const arrive = (selector: string) => Promise.all(both.map(p => pages(p, () => p.locator(selector).isVisible())));
+  for (const selector of ['[data-choice=investigate]', '.marker:has-text("Fox drawer")']) {
+    await arrive(selector);
+    await host.locator(selector).click();
+  }
+  const choice = '[data-choice=fox-star]';
+  await arrive(choice);
+  await friend.locator(choice).click();
+  await expect(host.locator(choice)).toContainText('Bob would do this', slow);
+  await host.locator(choice).click();
+  for (const p of both) {
+    await expect(p.locator('.dialogue:visible')).toContainText('yellow star', slow);
+    await expect.poll(() => p.evaluate(() => window.redline.stage.world.getObjectByName('dot-star')?.visible)).toBe(true);
+  }
+  await arrive('.marker:has-text("Ring for service")');
+  for (const p of both) {
+    await expect(p.locator('.marker:has-text("Fox drawer")')).toHaveCount(0);
+    await expect.poll(() => worn(p)).toContain('you/fox-stitch/handl');
+  }
+  expect(errors).toEqual([]);
+});

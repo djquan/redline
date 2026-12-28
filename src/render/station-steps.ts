@@ -2,11 +2,13 @@ import * as THREE from 'three';
 import { SeededRng } from '../rules/core';
 import type { Look } from '../rules/look';
 import type { StreetShot } from '../story/director';
+import { DOT } from '../story/dot';
 import { Actor } from './actor';
 import { release } from './assets';
+import { yellowStar } from './fox-drawer';
 import { batchSolids, box, cyl, glow, mat } from './solids';
 import type { Insets } from './stage';
-import { swatch } from './wardrobe';
+import { crayons } from './wardrobe';
 
 function canvasMap(w: number, h: number, paint: (g: CanvasRenderingContext2D) => void) {
   const canvas = document.createElement('canvas');
@@ -248,18 +250,6 @@ function passingCar() {
   return batchSolids(car, [steel, dark, red, edge]);
 }
 
-function crayons() {
-  const { round, panel, finish } = swatch('crayon-pocket');
-  for (const [x, y, color] of [[0.18, -0.16, '#cf2437'], [0.26, -0.09, '#3e84b7'], [0.34, -0.14, '#438157']] as const) {
-    round(color, 0.038, 0.038, 0.22, x, y, 0.469);
-    round(color, 0.006, 0.038, 0.068, x, y + 0.144, 0.469);
-    round('#f6d597', 0.039, 0.039, 0.035, x, y + 0.04, 0.469);
-  }
-  panel('#df7124', 0.322, 0.269, 0.159, 0.256, -0.283, 0.453);
-  panel('#ffcc5b', 0.332, 0.059, 0.18, 0.256, -0.166, 0.453);
-  return finish();
-}
-
 function commuter(body: Look['body'], skin: string, hair: string, cloth: string, scale: number, ...features: Look['features']): Look {
   return { body, skin, hair, cloth, accent: '#e5b573', scale, headgear: false, cape: false, features };
 }
@@ -268,7 +258,7 @@ function commuter(body: Look['body'], skin: string, hair: string, cloth: string,
  * epilogue. No collision squares, new map or changes to the party's poses. */
 export async function stationSteps(lead: Look, atDoor: THREE.Group | undefined, onDispose: () => void) {
   const cast: [look: Look, x: number, y: number, z: number, faceX: number][] = [
-    [commuter('Rogue', '#ab6a49', '#301f2a', '#b92038', 0.71, 'oilskin'), 0, 0, 0.81, -1.3],
+    [DOT.look, 0, 0, 0.81, -1.3],
     [commuter('Knight', '#643524', '#201b24', '#406e79', 1.05, 'station-coat'), -1.78, 0, -0.38, 2],
     [commuter('Mage', '#f3b17b', '#8b4936', '#6f4365', 0.91, 'glasses', 'red-scarf'), 1.83, 0, -0.23, -3.8],
     [commuter('Barbarian', '#e7c292', '#cdc5b4', '#305482', 0.9, 'beard'), 1.86, 1.55, -5.13, 5],
@@ -329,6 +319,16 @@ export async function stationSteps(lead: Look, atDoor: THREE.Group | undefined, 
     scene.add(actor.root);
   });
   const landing = child.root.position.clone();
+  let star: ReturnType<typeof yellowStar> | undefined;
+  const wrist = child.root.getObjectByName('handl')!;
+  const above = new THREE.Vector3(0.11, child.height + 0.92, 0.09);
+  function signal(rise: number) {
+    if (!star?.visible) return;
+    child.root.worldToLocal(wrist.getWorldPosition(star.position));
+    star.position.lerp(above, rise);
+    star.scale.setScalar(1 + 1.92 * rise);
+    star.rotation.set(-0.54, Math.PI / 4, 0.48 - 0.65 * rise, 'YXZ');
+  }
   const focus = new THREE.Vector3();
   let time = 0, shot: StreetShot | null = null, disposed = false;
   return {
@@ -339,7 +339,12 @@ export async function stationSteps(lead: Look, atDoor: THREE.Group | undefined, 
       time = 0;
       const dawn = shot === 'clearing' || shot === 'pulse';
       for (const actor of actors) actor.root.visible = actor === hero ? dawn : shot === 'first-rain';
-      if (shot === 'glove' && atDoor) {
+      if (shot === 'star-glove' && !star) {
+        star = yellowStar();
+        child.root.add(star);
+      }
+      if (star) star.visible = shot === 'star-glove';
+      if ((shot === 'glove' || shot === 'star-glove') && atDoor) {
         atDoor.add(child.root);
         child.root.visible = true;
         child.root.position.set(0.86, 0.013, -0.44);
@@ -365,8 +370,9 @@ export async function stationSteps(lead: Look, atDoor: THREE.Group | undefined, 
     },
     draw(renderer: THREE.WebGLRenderer, w: number, h: number, i: Insets, dt: number, still: boolean) {
       if (!shot || disposed || !w || !h) return false;
-      if (shot === 'glove') {
-        if (!still) child.tick(dt);
+      if (shot === 'glove' || shot === 'star-glove') {
+        if (!still) { child.tick(dt); time += dt; }
+        signal(still ? 1 : THREE.MathUtils.smoothstep(time, 0.15, 0.93));
         return false;
       }
       if (!still) time += dt;

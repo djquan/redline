@@ -29,6 +29,7 @@ export const BOONS: Record<string, Boon> = {
   wraps: { name: 'Mae’s Wraps', text: 'Resist 2 bludgeoning, piercing and slashing damage.', storyOnly: true, fits: () => true, suits: c => -c.ac,
     grant: c => { for (const t of ['bludgeoning', 'piercing', 'slashing'] as const) c.resist[t] = Math.max(2, c.resist[t] ?? 0); } },
   tiffin: { ...feat('share-supper', 'Tomas’s Lunch Tin', 'Share Supper under Gear. Once a fight, heal yourself or an adjacent ally for 1d8+5 HP.', c => c.speed), storyOnly: true },
+  'fox-stitch': { ...feat('fox-stitch', 'Fox Stitch', 'Once a fight, when you recover from 0 HP or heal an ally from 0 HP, the revived hero stands for free without provoking reactions unless held.', c => c.skills.medicine), storyOnly: true },
   'last-match': { ...feat('last-match', 'Pike’s Last Match', 'Once a fight, dazzle the first foe whose Strike damages you until the end of their turn.', c => -c.ac), storyOnly: true },
   earpiece: { name: 'Lou’s Earpiece', text: '+2 to initiative and +1 to Will saves.', storyOnly: true, fits: () => true, suits: () => 0, grant: c => { c.initiative += 2; c.saves.will++; } },
   'half-ticket': { ...feat('change-places', 'Half a Ticket', 'Change Places under Gear. Once a fight, trade squares with a Small or Medium foe within 20 feet for one action.', c => -c.speed), storyOnly: true },

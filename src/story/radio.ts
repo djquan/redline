@@ -1,5 +1,5 @@
 import { lateEdition, weatherWaiting } from './thursday';
-import { crosswordWaiting } from './pack';
+import { crosswordWaiting, gloveWaiting } from './pack';
 import { BOONS } from '../rules/boons';
 import type { Cast } from '../rules/monster';
 import type { Director } from './director';
@@ -30,7 +30,7 @@ export const CALLS: Record<End, Call> = {
     private: 'Fox drawer, did you say? Wait. If I put my hand in the other glove, will they feel me squeeze?',
     answer: 'Fox.', alternatives: ['Hare.', 'Wren.'],
     line: 'It fits. I could tell because the hand took mine and we walked all the way to school.',
-    air: 'We read out the drawer names. People turned up with their right gloves on, waving. I’ve got it down to a hundred and six.',
+    air: 'We read out the drawer names. A hundred and six people turned up with their right gloves on, waving. I had to use both hands to wave back.',
     after: 'Dot’s school photograph came in today. A hundred and six left hands tucked inside a hundred and six right ones. The photographer had to stand on a tram.',
   },
   nonstop: {
@@ -236,6 +236,7 @@ export function radioNotes(w: World): string[] {
     ? `You put ${call.caller} on the air. Lou will help hold the doors.`
     : `You answered ${call.caller} in private. You kept Lou’s earpiece.`,
     ...(weatherWaiting(w) ? ['Look for Thursday’s paper on the platform at Farragut North before boarding the last train.'] : []),
+    ...(gloveWaiting(w.tale) ? ['Look in the Fox drawer at Lost Property. Dot is still waiting for her friend.'] : []),
     ...(crosswordWaiting(w.tale)
       ? ['Vic left you a crossword on a fogged pane at Lost Property.'] : []),
     'Finish this story to file the reply in Dead Letters.'];
@@ -253,6 +254,9 @@ export async function postscript(d: Director, w: World) {
     ? `A pigeon drops a reply for ${letter.to} in your lap. After CARE OF, the paper’s rubbed nearly through. The pigeon found you anyway.`
     : `A pigeon has come in through the chimney. Under its wing, a reply for ${letter.to}, care of ${w.you.name}.`);
   await d.say({ name: `${call.caller} · in the reply` }, w.has('radio-air') ? call.air : call.line);
+  if (w.has('fox-drawer')) await d.say(null, w.has('fox-star')
+    ? 'A yellow star is drawn beside the stamp. There’s another one on your thumb. It won’t wash off.'
+    : 'The envelope taps twice against your palm. You tap back. It goes still.');
   const latePaper = lateEdition(w);
   if (latePaper) {
     await d.look({ x: 7, y: 6 }, 0.6, { acting: { latePaper } });
