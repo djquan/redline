@@ -1,3 +1,4 @@
+import { weaponDice } from './progression';
 import { ABILITIES, type Ability, type DamageType, type Rank, SKILLS, SKILL_IDS, type Save, type Skill, proficiency } from './core';
 import type { Attack, CasterState, Creature, HeldShield } from './creature';
 import { freshTurn } from './creature';
@@ -171,6 +172,7 @@ function dieStep(die: number) { return Math.min(12, die + 2); }
 function weaponAttacks(b: Build, hands: Hands, mods: Record<Ability, number>): Attack[] {
   const feats = featSet(b);
   const out: Attack[] = [];
+  const count = weaponDice(b.level ?? 1);
   const add = (w: Weapon, hand: Attack['hand'], empty: boolean) => {
     const prof = proficiency(weaponRank(b, w), b.level ?? 1);
     const twoHand = w.traits.find((t) => t.startsWith('two-hand-d'));
@@ -178,12 +180,12 @@ function weaponAttacks(b: Build, hands: Hands, mods: Record<Ability, number>): A
     if (b.subclass === 'warpriest' && DEITIES[b.deity ?? '']?.weapon === w.id && w.category === 'simple') die = dieStep(die);
     const base = { name: w.name, type: w.type, traits: w.traits, hand, group: w.group, model: w.model } as const;
     if (w.range) {
-      out.push({ ...base, id: `${hand}:${w.id}`, bonus: mods.dex + prof, dice: `1d${die}`, melee: false, reach: 5, range: w.range, ability: 'dex', ...(w.reload ? { reload: w.reload } : {}), ...(w.traits.includes('volley-30') ? { volley: 30 } : {}) });
+      out.push({ ...base, id: `${hand}:${w.id}`, bonus: mods.dex + prof, dice: `${count}d${die}`, melee: false, reach: 5, range: w.range, ability: 'dex', ...(w.reload ? { reload: w.reload } : {}), ...(w.traits.includes('volley-30') ? { volley: 30 } : {}) });
       return;
     }
     const ability: Ability = w.traits.includes('finesse') && mods.dex > mods.str ? 'dex' : 'str';
     const dmg = feats.has('thief') && w.traits.includes('finesse') ? Math.max(mods.dex, mods.str) : mods.str;
-    const dice = (n: number) => `1d${die}${n === 0 ? '' : n > 0 ? `+${n}` : n}`;
+    const dice = (n: number) => `${count}d${die}${n === 0 ? '' : n > 0 ? `+${n}` : n}`;
     out.push({ ...base, id: `${hand}:${w.id}`, bonus: mods[ability] + prof, dice: dice(dmg), melee: true, reach: w.traits.includes('reach') ? 10 : 5, ability });
     const thrown = w.traits.find((t) => t.startsWith('thrown-'));
     if (thrown) out.push({ ...base, id: `${hand}:${w.id}:thrown`, name: `${w.name} (thrown)`, bonus: mods.dex + prof, dice: dice(mods.str), melee: false, reach: 5, range: +thrown.slice(7), ability: 'dex' });
@@ -219,28 +221,31 @@ export function toCreature(b: Build): Creature {
   const trained = trainedSkills(b);
   const skills = Object.fromEntries(SKILL_IDS.map((s) => {
     const ability = SKILLS[s];
-    return [s, mods[ability] + (trained.includes(s) ? proficiency(1, level) : 0) + (ability === 'str' || ability === 'dex' ? checkPenalty : 0)];
+    return [s, mods[ability] + (trained.includes(s) ? proficiency(1, level) + (feats.has('night-school') ? 2 : 0) : 0) + (ability === 'str' || ability === 'dex' ? checkPenalty : 0)];
   })) as Record<Skill, number>;
 
   if (level >= EXPERT) { const best = trained.reduce((x, y) => (skills[y] > skills[x] ? y : x)); skills[best] += 2; }
 
   const saveRank = (s: Save): Rank => (feats.has(`canny-${s}`) || (s === 'fort' && b.subclass === 'warpriest') ? 2 : cls.saves[s]);
-  const save = (s: Save, a: Ability) => mods[a] + proficiency(saveRank(s), level);
+  const save = (s: Save, a: Ability) => mods[a] + proficiency(saveRank(s), level)
+    + (feats.has(s === 'will' ? 'night-school' : 'rain-or-shine') ? 2 : 0);
   const perception = mods.wis + proficiency(cls.perception, level);
   const ancestryHp = b.heritage === 'unbreakable-goblin' ? 10 : b.heritage === 'hold-scarred-orc' ? 12 : anc.hp;
-  const maxHp = ancestryHp + (cls.hp + mods.con) * level + (feats.has('toughness') ? level : 0);
-  const speed = anc.speed + (feats.has('fleet') ? 5 : 0) + (feats.has('nimble-elf') ? 5 : 0) + Math.min(0, armor.speed + (strong ? 5 : 0));
+  const maxHp = ancestryHp + (cls.hp + mods.con + (feats.has('night-porter') ? 2 : 0)) * level + (feats.has('toughness') ? level : 0);
+  const speed = anc.speed + (feats.has('signal-runner') ? 10 : 0) + (feats.has('fleet') ? 5 : 0) + (feats.has('nimble-elf') ? 5 : 0) + Math.min(0, armor.speed + (strong ? 5 : 0));
   const shield = shieldFrom(b.hands);
   const altShield = shieldFrom(b.altHands);
   const caster = casterState(b, mods, feats);
   const resist: Partial<Record<DamageType, number>> = {};
   if (b.heritage === 'charhide-goblin') resist.fire = 1;
+  if (feats.has('double-lining')) resist.fire = resist.cold = 4;
+  if (feats.has('iron-rail')) resist.bludgeoning = resist.piercing = resist.slashing = 6;
   if (b.heritage === 'strong-blooded-dwarf') resist.poison = 1;
 
   return {
     id: b.id, name: b.name, side: 'party', level, size: anc.size, traits: [b.ancestry, 'humanoid'], look: b.look, portraitKey: b.id, pos: { x: 0, y: 0 }, hp: maxHp, maxHp,
     ac: 10 + Math.min(mods.dex, armor.dexCap) + proficiency(armorRank(b, armor.category), level) + armor.ac,
-    saves: { fort: save('fort', 'con'), ref: save('ref', 'dex'), will: save('will', 'wis') }, perception, initiative: perception + (feats.has('incredible-initiative') ? 2 : 0), speed, mods, skills, trained,
+    saves: { fort: save('fort', 'con'), ref: save('ref', 'dex'), will: save('will', 'wis') }, perception, initiative: perception + (feats.has('early-service') ? 4 : 0) + (feats.has('incredible-initiative') ? 2 : 0), speed, mods, skills, trained,
     vision: b.heritage === 'cavern-elf' ? 'darkvision' : anc.vision, metal: armor.metal, classDc: 10 + mods[b.keyAbility] + proficiency(1, level),
     bombBonus: mods.dex + proficiency(feats.has('weapon-proficiency') ? (Math.max(1, cls.weapons.martial) as Rank) : cls.weapons.martial, level),
     attacks: weaponAttacks(b, b.hands, mods), ...(b.altHands ? { altAttacks: weaponAttacks(b, b.altHands, mods), altFreeHand: handsFree(b.altHands) } : {}), ...(shield ? { shield } : {}), ...(altShield ? { altShield } : {}),

@@ -248,6 +248,9 @@ export class Encounter {
     const extra: Mod[] = [];
     const reason = forceOffGuard ? 'off-guard' : attacker ? this.offGuardReason(target, attacker, attack) : isOffGuard(target) ? 'off-guard' : null;
     if (this.round === 1 && !target.acted && has(target, 'first-watch')) extra.push({ stat: 'ac', type: 'circumstance', value: 1, label: 'First Watch' });
+    if (has(target, 'side-by-side') && this.allies(target).some(a => canAct(a) && this.inReach(a, target, 5))) {
+      extra.push({ stat: 'ac', type: 'status', value: 1, label: 'Side by Side' });
+    }
     if (reason) extra.push({ stat: 'ac', type: 'circumstance', value: -2, label: reason });
     if (target.shield?.raised && target.shield.hp * 2 > target.shield.maxHp) extra.push({ stat: 'ac', type: 'circumstance', value: target.shield.ac, label: 'shield' });
     if (attacker) {
@@ -500,6 +503,12 @@ export class Encounter {
       yield* this.fall(target, source, !!o.crit);
       if (target.side === 'party' && !alive(target)) {
         this.lastFall = { id: target.id, round: this.round, damage: total, crit: !!o.crit && !!o.strike, attacker: source?.name, cause: o.cause };
+      }
+    }
+    if (dealt > 0 && has(target, 'all-aboard') && !target.used.has('all-aboard')) {
+      target.used.add('all-aboard');
+      for (const friend of [target, ...this.allies(target)]) {
+        if (alive(friend) && friend.hp < friend.maxHp && this.gap(target, friend) <= 15) yield* this.heal(friend, 15, 'All Aboard', target);
       }
     }
     if (source) for (const p of parts) if (p.amount > 0) yield* this.stir(target, p);
@@ -766,6 +775,9 @@ export class Encounter {
     const add = (dice: string, kind: DamageType, label?: string, once = false) => out.push({ dice: parseDice(dice), type: kind, ...(label ? { label } : {}), once });
     const precision = (dice: string, label: string) => { if (!target.immune.includes('precision')) add(dice, type, label); };
     const sneaky = attack.range !== undefined || attack.traits.includes('agile') || attack.traits.includes('finesse') || (has(c, 'ruffian') && d.faces <= 8);
+    if (target.hp === target.maxHp && has(c, 'ticket-punch')) add('1d6', type, 'Ticket Punch');
+    if (target.hp * 2 <= target.maxHp && has(c, 'cut-the-line')) add('1d6', type, 'Cut the Line');
+    if (crit && has(c, 'brass-knuckles')) add('2d8', type, 'Brass Knuckles', true);
     if (offGuard && has(c, 'sneak-attack') && sneaky) precision('1d6', 'sneak attack');
     if (offGuard && attack.traits.includes('backstabber')) precision('1', 'backstabber');
     if (has(c, 'precision') && !c.turn.free.has('precision') && target.effects.some((e) => e.id === 'prey' && e.source === c.id)) precision('1d8', 'hunter’s edge');
@@ -1071,6 +1083,16 @@ export class Encounter {
     }
     c.turn.actions = Math.max(0, 3 - Math.max(lost, condition(c, 'slowed'), has(c, 'zombie-slow') ? 1 : 0)) + (c.effects.some((e) => e.id === 'encore') ? 1 : 0);
     this.drop(c, 'encore');
+    if (has(c, 'second-bell') && c.hp * 2 <= c.maxHp && !c.used.has('second-bell')) {
+      c.used.add('second-bell');
+      yield* this.heal(c, 20, 'Second Bell', c);
+    }
+    const service = this.round === 1 && has(c, 'early-service') ? 'Early Service'
+      : (this.round === 2 || this.round === 3) && has(c, 'through-service') ? 'Through Service' : null;
+    if (service) {
+      c.turn.actions++;
+      yield this.log(`${c.name} gains an action from ${service}.`, 'good');
+    }
 
     for (const foe of this.enemies(c)) if (has(foe, 'stench') && this.gap(foe, c) <= 10 && !isUndead(c) && !c.used.has('stench')) {
       c.used.add('stench');

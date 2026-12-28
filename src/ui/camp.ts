@@ -12,7 +12,8 @@ import { BOONS } from '../rules/boons';
 import type { Creature } from '../rules/creature';
 import { SPELLS } from '../rules/data/spells';
 import { SIGNATURES } from '../rules/signatures';
-import { talent, TOP_LEVEL } from '../rules/talents';
+import { LAST_TRAIN_LEVEL, spellRank, weaponDice } from '../rules/progression';
+import { talent } from '../rules/talents';
 import { h } from './dom';
 import { feeling, moveArt } from './bond';
 import { portraitOf, tagline } from './sheet';
@@ -60,7 +61,7 @@ export function muster(w: World, done: (choice: Muster) => void): HTMLElement {
     const pair = cookPair(w, chosen);
     const guard = guardPair(w, chosen);
     const waiting = w.mates.filter(m => !chosen.has(m) && w.trusts(m));
-    const lastCall = w.tale.level === TOP_LEVEL && w.ours('fizzwick') && w.has('song') && !w.full;
+    const lastCall = w.tale.level === LAST_TRAIN_LEVEL && !w.tale.ending && w.ours('fizzwick') && w.has('song') && !w.full;
     const lessons = waiting.length > 0 && h('section', { class: 'lessons', 'aria-label': 'Learn from a friend' },
       h('h3', {}, 'One thing before you go'),
       h('p', {}, 'Borrow one move while its owner stays at camp. Look under Attack. One action, once a fight.'),
@@ -107,7 +108,12 @@ export function growth(w: World, done: (picks: Record<string, string>) => void):
   const people = [w.you, ...w.mates.map(buildOf)].map((b) => ({ b, offers: w.offers(b) })).filter((x) => x.offers.length), picks: Record<string, string> = Object.fromEntries(people.map(({ b, offers }) => [b.id, offers[0]!.id]));
   const caster = people.some(({ b }) => toCreature(b).caster?.spells.length);
   const many = people.length > 1;
-  const benefits = `Everyone is tougher and a point better at everything they do well.${caster ? ' Casters can cast one more spell.' : ''}${level === 3 ? ' Spells roll one more die, and everyone’s best skill goes up by 2 more.' : ''}`;
+  const gains = [
+    weaponDice(level) > weaponDice(level - 1) && 'Weapons roll one more damage die.',
+    caster && spellRank(level) > spellRank(level - 1) && 'Damage and healing spells gain a die.',
+    level === 3 && 'Everyone’s best skill goes up by 2 more.',
+  ].filter(Boolean).join(' ');
+  const benefits = `Everyone is tougher and a point better at everything they do well.${caster ? ' Casters can cast one more spell.' : ''} ${gains}`;
   const draw = (review = false) => {
     const jump = (i: number) => {
       draw();

@@ -2,12 +2,13 @@ import { type Build, featSet, toCreature, trainedSkills } from './character';
 import type { Creature } from './creature';
 import { CLASSES, GENERAL_FEATS } from './data/options';
 import { idleFeats } from './premades';
+import { TOP_LEVEL } from './progression';
+
+export { TOP_LEVEL };
 
 export interface Talent { id: string; name: string; text: string }
 interface Learnable extends Talent { level: number; classes: string[]; fits?: (c: Creature) => boolean }
 
-/** The highest level the story reaches. */
-export const TOP_LEVEL = 4;
 /** Everybody gets at least this many to pick from. */
 const CHOICES = 3;
 const BATTLE_MEDICINE: Talent = { id: 'battle-medicine', name: 'Battle Medicine', text: 'One action: patch up somebody next to you, once each per fight.' };
@@ -19,7 +20,22 @@ const CASTERS = ['cleric', 'wizard', 'bard'];
 const melee = (c: Creature) => c.attacks.some((a) => a.melee && a.hand === 'main');
 const bow = (c: Creature) => c.attacks.some((a) => a.range && a.hand === 'main' && !a.traits.some((t) => t.startsWith('thrown')));
 
+const EVERYONE = Object.keys(CLASSES);
 const LEARNABLE: Learnable[] = [
+  { id: 'signal-runner', name: 'Signal Runner', text: 'Move 10 feet farther with every Stride.', level: 5, classes: EVERYONE },
+  { id: 'double-lining', name: 'Double Lining', text: 'Resist 4 fire and 4 cold damage from each hit.', level: 5, classes: EVERYONE },
+  { id: 'night-porter', name: 'Night Porter', text: 'Gain 2 HP per level, including levels you already earned.', level: 5, classes: EVERYONE },
+  { id: 'side-by-side', name: 'Side by Side', text: 'Gain +1 status to AC next to a friend who can act.', level: 6, classes: EVERYONE },
+  { id: 'cut-the-line', name: 'Cut the Line', text: 'Your Strikes deal 1d6 extra damage against foes at half HP or less.', level: 6, classes: EVERYONE },
+  { id: 'ticket-punch', name: 'Ticket Punch', text: 'Your Strikes deal 1d6 extra damage to foes at full HP.', level: 7, classes: EVERYONE },
+  { id: 'rain-or-shine', name: 'Rain or Shine', text: 'Gain +2 to Fortitude and Reflex saves.', level: 7, classes: EVERYONE },
+  { id: 'second-bell', name: 'Second Bell', text: 'The first time you start a turn at half HP or less and can act, recover 20 HP.', level: 8, classes: EVERYONE },
+  { id: 'early-service', name: 'Early Service', text: 'Gain +4 initiative. Your first turn in round one has an extra action.', level: 8, classes: EVERYONE },
+  { id: 'night-school', name: 'Night School', text: 'Gain +2 to all trained skills and Will saves.', level: 9, classes: EVERYONE },
+  { id: 'brass-knuckles', name: 'Brass Knuckles', text: 'Your critical Strikes deal an extra 2d8 damage after doubling.', level: 9, classes: EVERYONE },
+  { id: 'all-aboard', name: 'All Aboard', text: 'Once a fight, the first time you take damage, restore 15 HP to each living friend within 15 feet and yourself if still standing.', level: 10, classes: EVERYONE },
+  { id: 'through-service', name: 'Through Service', text: 'Start rounds two and three with an extra action.', level: 10, classes: EVERYONE },
+  { id: 'iron-rail', name: 'Iron Rail', text: 'Resist 6 bludgeoning, piercing and slashing damage.', level: 10, classes: EVERYONE },
   { id: 'intimidating-strike', name: 'Intimidating Strike', text: 'Two actions: a melee Strike that frightens whoever it hits.', level: 2, classes: ['fighter'], fits: melee },
   { id: 'lunge', name: 'Lunge', text: 'One action: a melee Strike that reaches 5 feet further.', level: 2, classes: ['fighter'], fits: melee },
   { id: 'swipe', name: 'Swipe', text: 'Two actions: one swing at two foes within reach, both at your best.', level: 4, classes: ['fighter'], fits: melee },
@@ -40,6 +56,7 @@ export const levelOf = (b: Build) => b.level ?? 1;
 
 /** What a hero can pick on reaching the next level. Third level is a general feat, and the others come from the class. A class with little left to teach is topped up with general feats. Nothing is offered that they already have or couldn't use. */
 export function talentsFor(b: Build, boons: string[] = []): Talent[] {
+  if (levelOf(b) >= TOP_LEVEL) return [];
   const level = levelOf(b) + 1, c = toCreature(b), cls = CLASSES[b.cls]!, known = featSet(b), has = (id: string) => known.has(id) || boons.includes(id);
   const useless = (id: string) => has(id) || id.endsWith('-proficiency') || (id === 'shield-block' && !(c.shield ?? c.altShield)) || (id.startsWith('canny-') && cls.saves[id.slice(6) as 'fort'] === 2);
   const general = GENERAL_FEATS.filter((f) => !useless(f.id)).map((f) => ({ id: f.id, name: f.name, text: f.desc }));
@@ -49,6 +66,8 @@ export function talentsFor(b: Build, boons: string[] = []): Talent[] {
   const other = (id: string) => idleFeats({ ...b, altHands: undefined, classFeats: [id] })[0]?.needs;
   const first = cls.feats.filter((f) => !has(f.id) && (!f.needs || f.needs === `font-${b.font}`) && !idleFeats({ ...b, classFeats: [f.id] }).length).sort((x, y) => Number(!!other(x.id)) - Number(!!other(y.id)));
   const offers = [...own.map(({ id, name, text }) => ({ id, name, text })), ...first.map((f) => ({ id: f.id, name: f.name, text: other(f.id) ? `${f.desc} Needs ${other(f.id)}, so swap weapons first.` : f.desc }))];
+  // Keep a few earlier lessons in reach without burying this level’s new choices.
+  if (level >= 5) return offers.slice(0, 6);
   return [...offers, ...general.slice(0, Math.max(0, CHOICES - offers.length))];
 }
 

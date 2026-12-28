@@ -121,3 +121,16 @@ test('a saved conversation may skip a chapter on an older journey but cannot dup
     expect(recovered.chapter).toBe('crypt');
   }
 });
+
+test('a level ten save loads, but growth cannot loop over an invalid level', () => {
+  const s = fresh();
+  const tale = newTale(s.party[0]!);
+  s.tale = s.trail.tale = tale;
+  tale.level = 10;
+  expect(importSave(JSON.stringify(s)).tale?.level).toBe(10);
+  for (const level of [4.5, 11, 1e20]) {
+    tale.level = level;
+    expect(parse(JSON.stringify(s)).tale).toBeNull();
+    expect(() => importSave(JSON.stringify(s))).toThrow();
+  }
+});

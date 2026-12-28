@@ -73,7 +73,17 @@ describe('what there is to learn', () => {
     const pip = w.grown(buildOf('pip')).learned!;
     w.grow({});
     expect(w.grown(buildOf('pip')).learned!.slice(0, 2)).toEqual(pip);
-    w.grow({}); expect(w.tale.level).toBe(TOP_LEVEL);
+    for (let i = 5; i <= 10; i++) w.grow({});
+    expect(w.tale.level).toBe(10);
+    w.join('grukka');
+    for (const b of w.party()) {
+      expect(b.level).toBe(10);
+      expect(new Set(b.learned).size).toBe(9);
+      expect(w.offers(b)).toEqual([]);
+    }
+    const max = structuredClone(w.tale);
+    w.grow({});
+    expect(w.tale).toEqual(max);
   });
 });
 

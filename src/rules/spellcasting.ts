@@ -1,3 +1,4 @@
+import { spellRank } from './progression';
 import { type DamageType, DEGREE_NAMES, type Degree, averageOf, boosted, clampDegree, rollDice, signed } from './core';
 import type { Action, ActionTarget, Aim, Preview } from './actions';
 import { aftermath, luckNote, misaimed, odds, restores } from './actions';
@@ -87,7 +88,7 @@ export function spellActions(e: Encounter, c: Creature, pick: Pick): Omit<Action
       out.push({
         id: `cast:${id}:${i}`, name: spell.name + (form.label ? ` (${form.label})` : ''), cost: actions, group: spell.focus ? 'focus' : spell.rank === 0 ? 'cantrip' : 'spell', spell: id,
         ...(spell.forms.length > 1 && { variant: castingChoice(c, spell, form) }),
-        aim: aimFor(e, c, form), desc: spell.desc, badge: left === null ? '' : `×${left}`,
+        aim: aimFor(e, c, form), desc: id === 'force-barrage' ? spell.desc.replace('1d4+1', shardDie(c)) : spell.desc, badge: left === null ? '' : `×${left}`,
         blocked: silenced || (left === 0 ? (spell.focus ? 'No Focus Points' : 'None left') : null) || immune || (actions > c.turn.actions ? `Needs ${actions} action${actions > 1 ? 's' : ''}` : null),
         ...(spell.defense ? { preview: (x: Creature) => spellPreview(e, c, spell, form, x) } : {}), ...(effectOf(e, c, spell, form)),
         provokes: spell.traits.includes('manipulate'), run: (t) => cast(e, c, spell, form, t, pick),
@@ -128,14 +129,16 @@ function aimFor(e: Encounter, c: Creature, form: SpellForm): Aim {
   }
 }
 
-/** From this level a caster's spells all roll one more die. */
-const HEIGHTENED = 3;
-const heightened = (c: Creature, dice: string) => (c.level >= HEIGHTENED ? boosted(dice, { dice: 1 }) : dice);
+/** Each odd level adds a die. Keep the original shard rolls for pre-expansion replays. */
+const castingLevel = (c: Creature) => c.side === 'foe' ? Math.min(c.level, 4) : c.level;
+const heightened = (c: Creature, dice: string) => c.level >= 3 ? boosted(dice, { dice: spellRank(castingLevel(c)) - 1 }) : dice;
+const shardDie = (c: Creature) => castingLevel(c) < 5 ? '1d4+1' : boosted('1d4+1', { dice: Math.floor(c.level / 4) });
 
 /** What a casting rolls for damage against one target. */
-const damageOf = (e: Encounter, c: Creature, spell: Spell, form: SpellForm, t: Creature) => baseDamage(e, c, spell, form, t).map((d, i) => (i || spell.id === 'heal' ? d : { ...d, dice: heightened(c, d.dice) }));
+const damageOf = (e: Encounter, c: Creature, spell: Spell, form: SpellForm, t: Creature) => baseDamage(e, c, spell, form, t).map((d, i) => (i || spell.id === 'heal' || spell.id === 'force-barrage' ? d : { ...d, dice: heightened(c, d.dice) }));
 function baseDamage(e: Encounter, c: Creature, spell: Spell, form: SpellForm, t: Creature): { dice: string; type: DamageType }[] {
   switch (spell.id) {
+    case 'force-barrage': return [{ dice: shardDie(c), type: 'force' }];
     case 'ignition': return [{ dice: e.inReach(c, t, 5) ? '2d6' : '2d4', type: 'fire' }];
     case 'telekinetic-projectile': return [{ dice: '2d6', type: (['bludgeoning', 'piercing', 'slashing'] as const).reduce((a, b) => ((t.weak[b] ?? 0) - (t.resist[b] ?? 0) > (t.weak[a] ?? 0) - (t.resist[a] ?? 0) ? b : a)) }];
     case 'concordant-choir': return [{ dice: form.actions === 1 ? '1d4' : '2d4', type: 'sonic' }];
@@ -324,7 +327,7 @@ const EFFECTS: Record<string, Handler> = {
   'force-barrage': function* (x) {
     const shards = x.form.actions;
     const each = new Map<Creature, DamagePart[]>();
-    for (let i = 0; i < shards; i++) { const t = x.targets[i % x.targets.length]!; each.set(t, [...(each.get(t) ?? []), { amount: rollDice(x.e.rng, '1d4+1'), type: 'force' }]); }
+    for (let i = 0; i < shards; i++) { const t = x.targets[i % x.targets.length]!; each.set(t, [...(each.get(t) ?? []), { amount: rollDice(x.e.rng, shardDie(x.c)), type: 'force' }]); }
     for (const [t, parts] of each) yield* x.e.harm(t, parts, x.c, { magical: true });
   },
   grease: function* (x) {

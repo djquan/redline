@@ -1,3 +1,4 @@
+import { TOP_LEVEL } from '../rules/progression';
 import { ENCLOSURES } from '../story/enclosures';
 import { albumFrom, postcardsFrom, RIDES_KEPT, validAlbum, validPostcards } from './album';
 import { validClaim } from './claims';
@@ -80,7 +81,7 @@ const validLetter = (letter: Tale['letter']) => letter === undefined || (
   (letter.farewell === undefined || (letter.id === 'exchange' && signed(letter.farewell))) &&
   (letter.enclosure === undefined || (Object.hasOwn(ENCLOSURES, letter.id) && validName(letter.enclosure)))
 );
-const told = (t: Tale | null | undefined) => (t && legal(t.you) && (t.aid === undefined || validAid(t.aid)) && validLetter(t.letter) && (t.teacher === undefined || MATES.includes(t.teacher)) && MATES.every((m) => t.bonds?.[m]) && t.level > 0 && t.learned && validPack(t) && record(t.finds) && Object.values(t.finds).every(ids => strings(ids) && ids.every(id => Object.hasOwn(BOONS, id))) && [t.flags, t.slain, t.deeds].every(Array.isArray) ? t : null);
+const told = (t: Tale | null | undefined) => (t && legal(t.you) && (t.aid === undefined || validAid(t.aid)) && validLetter(t.letter) && (t.teacher === undefined || MATES.includes(t.teacher)) && MATES.every((m) => t.bonds?.[m]) && Number.isInteger(t.level) && t.level > 0 && t.level <= TOP_LEVEL && t.learned && validPack(t) && record(t.finds) && Object.values(t.finds).every(ids => strings(ids) && ids.every(id => Object.hasOwn(BOONS, id))) && [t.flags, t.slain, t.deeds].every(Array.isArray) ? t : null);
 const list = <T>(x: T[] | undefined): T[] => (Array.isArray(x) ? x : []);
 export function playable(f: SavedFight | undefined) {
   const plan = f?.plan, scene = plan && SCENES[plan.scene];
