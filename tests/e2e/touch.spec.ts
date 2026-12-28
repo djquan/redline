@@ -14989,3 +14989,29 @@ test('a short phone points to the loot below the chest story until the last tap'
   await panel.locator('.next').tap();
   await expect(page.locator('.marker:has-text("Go down")')).toBeVisible();
 });
+
+test('Vane comes into focus for her account of the six Wardens on M Street', async ({ page }) => {
+  await page.setViewportSize({ width: 568, height: 320 });
+  await openStory(page, 'street', tale(['grukka', 'maren', 'brannoch'], w => w.flag('vane-truth')), 7, { largeText: true, reduceMotion: true });
+  await reach(page, '.dialogue:has-text("bows strung") .next');
+  await expect(page.locator('.dialogue')).toContainText('six I told');
+  const close = async () => {
+    await expect(page.locator('.speaker-name')).toHaveText('Warden Vane');
+    await expect.poll(() => page.evaluate(() => {
+      const stage = window.redline.stage, vane = stage.units.get('foe-0')!.actor;
+      const face = stage.project(vane.root.position.clone().setY(vane.height * 0.74));
+      const feet = stage.project(vane.root.position);
+      const label = document.querySelector('.speaker-name')!.getBoundingClientRect();
+      return feet.y - face.y > 30 && document.elementFromPoint(face.x, face.y) === stage.renderer.domElement &&
+        (face.x < label.left || face.x > label.right || face.y > label.bottom);
+    })).toBe(true);
+  };
+  await close();
+  await page.setViewportSize({ width: 344, height: 545 });
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.dialogue')).toContainText('six I told');
+  await page.locator('.dialogue .next').tap();
+  await expect(page.locator('.dialogue')).toContainText('Coyle asked');
+  await close();
+});

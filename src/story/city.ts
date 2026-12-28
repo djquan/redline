@@ -349,6 +349,7 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
         : w.tale.aboard ? ` She’s still using this morning’s count. ${spoken(w.seats)} seats are empty now. One of them is yours.`
         : ' One of those seats is yours.';
       await d.say(null, 'Warden Vane has lined her people up along the curb, bows strung. You can see her lips moving as she counts the people across the street. She stops at nineteen.' + count);
+      await d.look({ x: 15.23, y: 5.18 }, 0.48);
       await d.say(VANE, w.has('vane-truth')
         ? 'The six I told you about. I sent them down to fill six seats. I told them it was a rescue.'
         : 'The first night the bell rang, I sent six Wardens down to fill six seats. I told them it was a rescue. Two came back.',
@@ -356,6 +357,7 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
       await d.say(VANE, w.has('vane-truth') ? 'Remember the two marks I left in the ale? There should’ve been three. I hired Grukka to find the third.' : 'My watchman counted three coming up the stairs. Only two were mine. I hired Grukka to find the third.');
       w.earn(25);
       await d.say(VANE, 'And there you were at my table, taking a flask out of my hand. Here. The other half of your fifty. ' + (w.dead('keeper') || w.has('badge-used') ? 'You stopped the bell.' : 'You went down. That’s what I was paying for.'));
+      await d.look({ x: 15.23, y: 5.18 }, 1.04);
       await d.say(VANE, 'I can still get my town home if I fill that train. All I have to do is give the order. Those people across the street are somebody else’s to look after.');
       await chorus(d, w, { maren: 'I know that voice. That’s what I sounded like.', brannoch: 'There’s a wee girl over there with a rake.', grukka: 'She’s hunting a pen of sheep, and she wants me to call it hunting.', pip: 'That lady’s only got a sign. She’s going up against longbows with a sign.', ilyrene: 'It’s the same sum. She’s only drawn a line around who counts.' });
       if (nettle) await d.say(NETTLE, w.has('watch-relieved')
