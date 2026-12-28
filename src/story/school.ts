@@ -1,3 +1,5 @@
+import { namesOf } from './companions';
+import { unfinishedFavors } from './network-notes';
 import { BIRDIE, deliver } from './depot';
 import type { Chapter, Director, Speaker } from './director';
 import { SYLVIE, here } from './number-six';
@@ -75,7 +77,16 @@ async function explore(d: Director, w: World) {
       { id: 'drawing', at: { x: 6, y: 5 }, label: 'Birdie’s exercise book', done: w.has('school-margins') },
       { id: 'class', actor: 'extra-keene', at: { x: 11, y: 3 }, height: 3.1, label: 'Ask about Ada', purpose: 'lead' },
     ]);
-    if (target === 'class') break;
+    if (target === 'class') {
+      const pending = unfinishedFavors(w.tale, 'find-nico');
+      if (!pending.length) break;
+      const ready = await d.choose(null, `You still have something to do here for ${namesOf(pending)}.`, [
+        { id: 'wait-here', text: 'Give me a moment.', why: 'Look around Room Nine' },
+        { id: 'ask-now', text: 'I need to know about Ada.', why: 'Leave those promises unfulfilled' },
+      ]);
+      if (ready.id === 'ask-now') break;
+      continue;
+    }
     if (target === 'drawing') {
       w.flag('school-margins');
       await d.look({ x: 6.4, y: 5 }, 0.5);

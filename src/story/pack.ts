@@ -1,3 +1,4 @@
+import { cityPapers } from './network-notes';
 import { ticketText } from './plover';
 import { paySlipWaiting, PAY_SLIP_CLUE } from './room-seven';
 import { PIGEON_CLUE, pigeonWaiting } from './pigeon';
@@ -58,6 +59,7 @@ interface RecipeCard {
 export function storyItems(tale: Tale) {
   const has = (key: string) => tale.flags.includes(key);
   const items: { icon: string; dish?: RecipeCard; name: string; text: string }[] = [];
+  items.push(...cityPapers(tale));
   if (has('ada-ticket')) items.push({ icon: 'note', name: 'Ada’s lunch tin', text: ticketText(tale) });
   if (has('half-key')) items.push({ icon: 'front-key', name: 'Key from below', text: 'Pip found this in the earth at the Siding. The teeth match the holes in Ada’s tickets.' });
   if (has('sow-siding') || has('sow-train')) items.push({

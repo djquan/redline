@@ -1,3 +1,4 @@
+import { companionFavors } from '../story/network-notes';
 import { recipeFor } from '../story/recipes';
 import { radioNotes } from '../story/radio';
 import { currentPage, type Recap, transcript } from './recap';
@@ -165,6 +166,7 @@ export function reckoning(w: World, back: () => void, recent: Recap, note: HTMLB
         h('span', {}, h('b', {}, `${x.name}, ${x.who}. `), x.text)))));
   return h('div', { class: 'modal bench', role: 'dialog', 'aria-label': 'The story so far' }, h('div', { class: 'panel story-so-far' }, h('header', { class: 'head' }, h('h2', {}, 'The story so far'), note, h('button', { 'data-back': true, onclick: back }, 'Close')),
     currentPage(w, recent, dialogue?.recall),
+    group('Promises to keep', companionFavors(tale).filter(f => f.open).map(f => ({ ...f, icon: findArt(f.icon) }))),
     dialogue?.log,
     radio.length > 0 && h('section', { class: 'door-notes', 'aria-label': 'Below the Dial' },
       h('h3', {}, 'Below the Dial'), radio.map(line => h('p', {}, line))),

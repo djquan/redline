@@ -15362,3 +15362,36 @@ test('Room Nine keeps the handle, low bell rope and mirror in place after a relo
   const t = (await saved(page)).tale;
   expect(t.flags).toEqual(expect.arrayContaining(['carbon-class', 'delivered-maren', 'delivered-ilyrene', 'delivered-pip', 'bell-cards']));
 });
+
+test('the journal tracks favors while the pack keeps the story after you move on', async ({ page }) => {
+  await page.setViewportSize({ width: 667, height: 344 });
+  await openStory(page, 'school', tale(['pip', 'grukka', 'maren'], w => {
+    w.tale.level = 8;
+    w.end('open');
+    for (const f of ['carry-pip', 'carry-maren', 'carry-grukka', 'ada-enrolled', 'met-driver', 'market-hearing', 'pledge-houses', 'city-roof']) w.flag(f);
+  }), 7, { reduceMotion: true, largeText: true });
+  await reach(page, '[data-choice=private]');
+  await reach(page, '.marker:has-text("Ask about Ada")');
+  await reach(page, '[data-choice=wait-here]');
+  await reach(page, '.marker:has-text("Fit Pip")');
+  await reach(page, '.dialogue:has-text("put it back") .next');
+  await expect(page.locator('.marker:has-text("Ask about Ada")')).toBeVisible();
+  await page.getByRole('button', { name: 'The story so far' }).tap();
+  const promises = page.locator('.journal-group:has-text("Promises to keep")');
+  await expect(promises).toContainText('Maren');
+  await expect(promises).toContainText('Grukka');
+  await expect(promises).not.toContainText('Pip');
+  await page.locator('.story-so-far [data-back]').tap();
+  await page.locator('.open-pack').tap();
+  await page.locator('.pack').getByRole('button', { name: 'Story', exact: true }).tap();
+  await expect(page.locator('.souvenir:has-text("Brass doorknob")')).toContainText('either side');
+  await expect(page.locator('.souvenir:has-text("The night hearing")')).toContainText('high road');
+  await expect(page.locator('.souvenir:has-text("Roll of Room Nine")')).toContainText('Ada’s mother');
+  await page.locator('.pack [data-back]').tap();
+  await reach(page, '.marker:has-text("Ask about Ada")');
+  await reach(page, '[data-choice=ask-now]');
+  await reach(page, '[data-choice=paper]');
+  await reach(page, '.dialogue:has-text("over the fence") .next');
+  await expect.poll(async () => (await saved(page)).tale.flags).toContain('find-nico');
+  expect((await saved(page)).tale.flags).not.toContain('delivered-maren');
+});
