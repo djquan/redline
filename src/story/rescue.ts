@@ -73,7 +73,7 @@ async function above(d: Director, w: World) {
     await d.say(KAVI, 'Four turns of the crank. Get between me and those archers. I need both hands.');
     await d.crowd([]);
     const cast: Cast[] = [
-      { id: 'ruffian-foe', ...KAVI, guest: true, hp: 24, duty: 'Holding the west brake. Keep Kavi alive through round four.', at: { x: 7, y: 7 } },
+      { id: 'ruffian-foe', ...KAVI, guest: true, hpByParty: [36, 31, 27, 24], duty: 'Holding the west brake. Keep Kavi alive through round four.', at: { x: 7, y: 7 } },
       { id: 'archer-sentry', name: 'Roof Tax Collector' }, { id: 'orc-scrapper', name: 'Railbreaker' },
       { id: 'imp', name: 'The Small Print', round: 2 }, { id: 'archer-sentry', name: 'Roof Tax Collector', round: 3 },
     ];

@@ -2,7 +2,11 @@ import { expect, test } from 'vitest';
 import { FINDS } from '../../src/rules/boons';
 import { World } from '../../src/story/world';
 import { gear } from '../../src/story/pack';
-import { arena, drive, foe } from './harness';
+import { RUN_FOES } from '../../src/rules/data/monsters';
+import { fit, introduce, spawnGroup } from '../../src/rules/monster';
+import { PREMADES } from '../../src/rules/premades';
+import { playTrial, trialPlan } from './balance';
+import { arena, drive, foe, hero } from './harness';
 import { read } from './reader';
 
 test('the kitchen trunk gives one party member a working doorstop, including after reloading', async () => {
@@ -36,5 +40,43 @@ test('help from the neighbors, a truck and breaking the jaw have different conse
     expect(trip.problems).toEqual([]);
     expect(trip.tale.flags).toEqual(expect.arrayContaining(['neighbors-called', flag, 'ada-home', 'pledge-count']));
     expect(trip.fights.some(f => f.chapter === 'plover-street')).toBe(job === 'jaw');
+  }
+});
+
+test('the shovel pushes on damaging hits and a brace stops it', () => {
+  const c = foe('iron-jaw'), target = hero('pip'), scoop = c.attacks[0]!;
+  const e = arena([[c, 4, 5], [target, 6, 5]]);
+  expect(c.look.body).toBe('excavator');
+  expect(RUN_FOES.some(f => f.id === 'iron-jaw')).toBe(false);
+  expect(e.soak(c, [{ type: 'electricity', amount: 5 }]).total).toBe(10);
+  expect(scoop.reach).toBe(10);
+  const land = (amount: number) => drive(e.land(c, scoop, target, [{ amount, type: scoop.type }], false));
+  land(0);
+  expect(target.pos).toEqual({ x: 6, y: 5 });
+  land(1);
+  expect(target.pos).toEqual({ x: 7, y: 5 });
+  target.feats.add('doorstop');
+  land(1);
+  expect(target.pos).toEqual({ x: 7, y: 5 });
+});
+
+test('a lone hero can face the Jaw and defend Kavi, with the same opponents they saw on the approach', async () => {
+  const trip = await read(52, { fullCampaign: true, through: 'rescue',
+    lean: (cs, w) => w.has('ada-ticket') ? ['jaw', 'laundry', 'roofs', 'vote', 'roof', 'shield'].find(id => cs.some(c => c.id === id)) : undefined });
+  expect(trip.problems).toEqual([]);
+  for (const chapter of ['plover-street', 'rescue']) {
+    const f = trip.fights.find(x => x.chapter === chapter)!;
+    expect(f).toBeDefined();
+    const health: number[] = [];
+    for (const size of [1, 2, 3, 4]) {
+      const cast = fit(f.foes, size, f.level);
+      expect(introduce(f.foes, size, f.level).slice(0, cast.length)).toEqual(cast);
+      expect(cast[0]).not.toHaveProperty('hpByParty');
+      health.push(spawnGroup(cast)[0]!.hp);
+    }
+    const order = chapter === 'rescue' ? -1 : 1;
+    expect(health).toEqual([...new Set(health)].sort((a, b) => order * (a - b)));
+    const wins = Array.from({ length: 16 }, (_, i) => playTrial(trialPlan(f, PREMADES.slice(0, 1), 31 * i + 5, 'normal')).win);
+    expect(wins.filter(Boolean).length, chapter).toBeGreaterThanOrEqual(8);
   }
 });

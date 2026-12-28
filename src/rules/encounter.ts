@@ -739,6 +739,7 @@ export class Encounter {
       }
       if (alive(target) && attack.onHit) {
         if (attack.onHit === 'grab' || attack.onHit === 'knockdown') c.turn.followUp = { kind: attack.onHit, target: target.id };
+        else if (attack.onHit === 'scoop') yield* this.push(c, target, 5);
         else if (attack.onHit === 'imp-venom') {
           const d = yield* this.save(target, 'fort', 16, ['poison']);
           if (d < 2) { yield* this.harm(target, [{ amount: rollDice(this.rng, '1d6'), type: 'poison' }], c); yield* this.afflict(target, 'clumsy', 1, c, { when: 'end', who: target.id, turns: 2 }); }

@@ -41,7 +41,7 @@ export function toughen(c: Creature, challenge: Challenge = 'normal'): Creature 
 }
 
 /** Somebody else in a particular fight. They can have a name, a face, tricks, and Hit Points of their own, and they can turn up late. With a `build` they fight as that hero would, and `id` is only what to call the part. A `guest` is on your side. */
-export interface Cast { id: string; echoOf?: string; build?: Build; guest?: boolean; duty?: string; name?: string; look?: Look; hp?: number; feats?: string[]; round?: number; /** The level of the heroes it faces, when they are past their first. */ against?: number; /** Where they are standing, if it matters. */ at?: Pt; /** What they carry before drawing weapons. */ holding?: { main?: string; off?: string } }
+export interface Cast { id: string; echoOf?: string; build?: Build; guest?: boolean; duty?: string; name?: string; look?: Look; hp?: number; /** Override automatic size adjustment with base HP for 1–4 heroes, before level growth. */ hpByParty?: [number, number, number, number]; feats?: string[]; round?: number; /** The level of the heroes it faces, when they are past their first. */ against?: number; /** Where they are standing, if it matters. */ at?: Pt; /** What they carry before drawing weapons. */ holding?: { main?: string; off?: string } }
 
 /** Party size every story fight is written for. */
 const FULL = 4;
@@ -51,7 +51,17 @@ export function fit(cast: Cast[], heroes: number, level = 1): Cast[] {
   const kept = [...cast];
   for (let i = cast.length - 1; i > 0 && missing > 0 && kept.filter((x) => !x.guest).length > 1; i--) if (!cast[i]!.guest) { kept.splice(i, 1); missing--; }
   const short = Math.max(0, FULL - heroes);
-  return kept.map((x, i) => { const less = missing * 0.2 + (i ? 0 : short * short * 0.045); return x.guest || !less ? x : { ...x, hp: Math.max(1, Math.round((x.hp ?? spawnGroup([x])[0]!.maxHp) * (1 - Math.min(0.75, less)))) }; }).map((x) => (level > 1 ? { ...x, against: level } : x));
+  return kept.map(({ hpByParty, ...role }, i) => {
+    const hp = hpByParty?.[heroes - 1];
+    const less = missing * 0.2 + (i ? 0 : short * short * 0.045);
+    if (hp !== undefined) role.hp = hp;
+    else if (!role.guest && less) {
+      const base = role.hp ?? spawnGroup([role])[0]!.maxHp;
+      role.hp = Math.max(1, Math.round(base * (1 - Math.min(0.75, less))));
+    }
+    if (level > 1) role.against = level;
+    return role;
+  });
 }
 
 /** Small parties still meet named speakers. Keep combatants first so they hold their places when a fight starts. */

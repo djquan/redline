@@ -68,10 +68,10 @@ export const BLUE_DOOR: Chapter = {
       ]);
       if (job.id === 'jaw' || job.passed === false) {
         if (job.passed === false) await d.say(null, 'The clutch eats the bottom inch of the paper. Teeth break the surface of the road.');
-        await d.say(ALBA, 'That big thing with the shovel for a chin. Break the hinge and the rest of the rig will stop.');
+        await d.say(ALBA, 'See that shovel? It’ll knock you back a good five feet. Hit the hinge with a spark if you’ve got one. Once the jaw goes, the whole rig stops.');
         await d.crowd([]);
         const crew: Cast[] = [
-          { id: 'skeletal-giant', name: 'The Iron Jaw', hp: 42, feats: ['reactive-strike'] },
+          { id: 'iron-jaw', hpByParty: [17, 31, 40, 51] },
           { id: 'skeleton-guard', name: 'Pinion' }, { id: 'archer-sentry', name: 'Rivet Gun' },
           { id: 'skeleton-guard', name: 'Counterweight', round: 2 },
         ];

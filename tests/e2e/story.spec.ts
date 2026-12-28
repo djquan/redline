@@ -240,6 +240,10 @@ test('breaking the Iron Jaw brings Ada and the forewoman back to the same street
     w.flag('ada-ticket');
   }), 9, { reduceMotion: true, challenge: 'easy' });
   await tell(page, [/Through the street/, /Take out the iron jaw/], async () => !!(await page.locator('.end:visible').count()));
+  await expect.poll(() => page.evaluate(() => {
+    const machine = window.redline.stage.units.get('foe-0')?.actor.root.getObjectByName('iron-jaw');
+    return machine?.getObjectByName('jaw-hinge')?.visible;
+  })).toBe(true);
   await playFight(page);
   await expect(page.locator('.dialogue')).toContainText('insurance man');
   expect(await page.evaluate(() => ['extra-ada', 'extra-alba'].every(id => window.redline.stage.units.has(id)))).toBe(true);
