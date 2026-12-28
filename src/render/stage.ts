@@ -27,7 +27,7 @@ import { sneaker } from './last-car';
 import type { Stamp, Stamps } from '../rules/stamps';
 import { brassPress } from './press';
 import type { Attack, Creature } from '../rules/creature';
-import type { Maneuver } from '../rules/encounter';
+import type { Encounter, Maneuver } from '../rules/encounter';
 import type { Degree } from '../rules/core';
 import { impact } from './shields';
 import { readyShot } from './stunts';
@@ -100,9 +100,8 @@ import { longbow } from './gear';
 import { Actor, wardrobeOf } from './actor';
 import { loadModel, release } from './assets';
 import { Effects, cellCenter } from './fx';
-import type { Relay } from '../rules/relay';
 import type { Signal } from '../rules/signals';
-import { capstan, lantern, relayMarkers, winchFloor } from './signals';
+import { capstan, lantern, recordMarker, relayMarkers, winchFloor } from './signals';
 import { UNIT, buildGround } from './ground';
 import { buildLandmark, departureBoard, wallRun } from './landmarks';
 
@@ -256,6 +255,7 @@ export class Stage {
   private crossing?: ReturnType<typeof nightFerry>;
   private readonly landing = landingSquare();
   private cable?: () => void;
+  private records?: (dt: number, t: number, instant: boolean) => void;
   readonly recorded = recordedFloor();
   private readonly signals = new THREE.Group();
   private cables?: ReturnType<typeof liveCables>;
@@ -637,9 +637,29 @@ export class Stage {
     post.add(departureBoard(destination, stops));
   }
 
-  showSignals(lamps: readonly Signal[], winch: readonly Pt[] = [], pulls = 0, relay?: Relay) {
+  showSignals(lamps: readonly Signal[], scene?: Pick<Encounter, 'winch' | 'pulls' | 'relay' | 'belt'>) {
+    const { winch = [], pulls = 0, relay, belt } = scene ?? {};
+    const sleeves = belt?.records.map(({ id, at }) => ({
+      ...recordMarker(id), to: cellCenter(at), from: this.signals.getObjectByName('record-' + id)?.position.clone(),
+    }));
+    this.records = undefined;
     this.cable = undefined;
     if (this.signals.children.length) { release(this.signals); this.signals.clear(); }
+    if (sleeves?.length) {
+      for (const { marker, to } of sleeves) {
+        marker.position.copy(to);
+        this.signals.add(marker);
+      }
+      let elapsed = 0;
+      this.records = (dt, t, instant) => {
+        elapsed = instant ? 1 : Math.min(1, elapsed + dt * 1.75);
+        for (const { marker, vinyl, disk, from, to } of sleeves) {
+          if (from) marker.position.lerpVectors(from, to, elapsed * elapsed * (3 - 2 * elapsed));
+          vinyl.position.y = 1.12 + (instant ? 0 : 0.09 * Math.sin(t * 3));
+          disk.rotation.y = instant ? 0 : t * 1.5;
+        }
+      };
+    }
     if (relay) this.cable = relayMarkers(this.signals, relay, id => this.units.get(id)?.actor.root.position);
     for (const lamp of lamps) this.signals.add(lantern(lamp));
     for (const at of winch) this.signals.add(winchFloor(at, pulls));
@@ -2154,6 +2174,7 @@ export class Stage {
     this.leash?.();
     this.positionMarkers();
     this.cable?.();
+    this.records?.(dt * this.pace, t, instant);
     this.cables?.tick(t, instant);
     this.firelight?.tick(t, instant);
     this.recorded.tick(t, instant);

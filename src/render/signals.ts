@@ -119,3 +119,32 @@ export function relayMarkers(group: THREE.Group, relay: Relay, feet: (id: string
   place();
   return place;
 }
+
+/** The grooves turn inside the blue sleeve. The brass label is still visible at
+ * the widest zoom. Keep the middle of the square open for the hero's feet. */
+export function recordMarker(id: string) {
+  const marker = new THREE.Group(), vinyl = new THREE.Group();
+  marker.name = 'record-' + id;
+  const blue = new THREE.MeshBasicMaterial({ color: '#5ae4ff', toneMapped: false });
+  const label = new THREE.MeshBasicMaterial({ color: '#ffd677', toneMapped: false });
+  const dark = mat('#142444'), paper = mat('#1674c3', { emissive: '#103270' });
+  for (const s of [-1, 1]) {
+    box(marker, 1.7, 0.035, 0.067, 0, 0.053, 0.85 * s, blue);
+    box(marker, 0.067, 0.035, 1.7, 0.85 * s, 0.053, 0, blue);
+  }
+  marker.add(vinyl);
+  vinyl.position.set(-0.48, 1.12, -0.5);
+  vinyl.rotation.y = Math.PI / 4;
+  const disk = new THREE.Group();
+  vinyl.add(disk);
+  disk.rotation.x = Math.PI / 2;
+  cyl(disk, 0.55, 0.55, 0.05, 0, 0, 0, blue, 24);
+  cyl(disk, 0.49, 0.49, 0.05, 0, 0.03, 0, dark, 24);
+  cyl(disk, 0.19, 0.19, 0.02, 0, 0.085, 0, label);
+  cyl(disk, 0.05, 0.05, 0.02, 0, 0.107, 0, dark);
+  box(disk, 0.18, 0.016, 0.06, 0.34, 0.085, 0, blue);
+  box(vinyl, 1.13, 0.38, 0.15, 0, -0.65, 0.06, paper);
+  box(vinyl, 1.15, 0.048, 0.17, 0, -0.29, 0.065, blue);
+  box(vinyl, 0.34, 0.045, 0.02, -0.24, -0.44, 0.14, label);
+  return { marker, disk, vinyl };
+}

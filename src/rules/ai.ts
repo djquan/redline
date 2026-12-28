@@ -62,6 +62,10 @@ function choose(e: Encounter, c: Creature): Command {
   if (find('return-call')) return { action: 'return-call' };
   if (find('clock-out')) return { action: 'clock-out' };
   if (find('light-signal')) return { action: 'light-signal' };
+  if (e.belt && e.signaled && isHero(c) && find('stride')) {
+    const collect = e.belt.collect(e, c);
+    if (collect) return collect;
+  }
   if (e.shoal && e.signaled && isHero(c)) {
     const guide = find('free-ray')?.aim;
     const ray = guide?.kind === 'creature' && foes.find(x => !guide.why(x));

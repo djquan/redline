@@ -35,23 +35,43 @@ export const ORANGE: Chapter['play'] = async (d, w) => {
     ...only(w.has('punch-green'), { id: 'prunings', text: 'Burn the cuttings. Leon’s trees grow back every six minutes.', why: 'Walking Orchard' }),
     ...only(w.has('orange-ledger'), { id: 'strike', text: 'Show the crew their cards. Shut this line down together.', why: 'The hospital has an emergency boiler' }),
     ...only(w.has('punch-silver'), { id: 'wine', text: 'Send the heat bill to the Long Table.', why: 'You have the club’s account number' }),
-    { id: 'furnace', text: 'Turn the belt around. I’ll hold off the stokers.', why: 'Reach both switches during combat' },
+    { id: 'furnace', text: 'Turn the belt around. I’ll hold off the stokers.', why: 'Light both signals and survive two turns of the belt' },
     { id: 'tune', text: 'Give them a new morning. Sing one into the microphone.', check: { skill: 'performance', dc: w.has('orange-song') ? 15 : 20 } },
     { id: 'memory', text: 'Take my first morning in Washington.', why: 'Give up the memory for good' },
   ]);
   if (trade.id === 'furnace' || trade.passed === false) {
     if (trade.passed === false) await d.say(VERA, 'That got us a minute. Do you know a longer one? Oh hell, here come the stokers.');
-    await d.say(VERA, 'Switches at either end of the belt. Get beside each gold lamp and choose Light signal under Gear. I’ll go start the spare boiler.');
+    await d.say(VERA, 'Light both lamps. First one starts the belt going backwards. Takes two turns to get that breakfast out. I’ll go start the spare boiler.');
+    await d.say(VERA, 'And look, two blue records got in with the coal. Stand by one when the belt moves and you can catch it. If you’ve got a hand free.');
     await d.crowd([]);
     const stokers: Cast[] = [
       { id: 'zombie-brute', name: 'Clinker' }, { id: 'goblin-pyro', name: 'A spark off the forge' },
       { id: 'skeleton-guard', name: 'Iron Teeth' }, { id: 'skeleton-guard', name: 'Iron Teeth', round: 3 },
     ];
     await d.meet(stokers);
-    w.afterFight(await d.fight(stokers, { kind: 'signal', sites: [{ x: 4, y: 3 }, { x: 17, y: 9 }] }, 'oil'));
+    const result = await d.fight(stokers, {
+      kind: 'signal', sites: [{ x: 4, y: 3 }, { x: 17, y: 9 }],
+      belt: {
+        whistle: [{ x: 11, y: 3 }, { x: 8, y: 3 }],
+        waltz: [{ x: 9, y: 9 }, { x: 12, y: 9 }],
+      },
+    }, 'oil');
+    w.afterFight(result);
     await d.crowd([foreman]);
     w.flag('orange-reversed');
     await d.say(null, 'A whole shift pours back into the workers at once. One man puts down his shovel and runs for a bus that left in February.');
+    if (result.records?.includes('whistle')) {
+      w.flag('blue-whistle');
+      await d.say(null, 'You wipe the coal off a blue record. COME HOME, CLANCY. Two short whistles and a long one. Something metal running up the stairs.');
+      w.did('You saved the sound of somebody calling Clancy home.');
+    }
+    if (result.records?.includes('waltz')) {
+      w.flag('blue-waltz');
+      await d.say(null, 'The label says FIRST DANCE. Vera holds the record up to the light. There’s a deep scratch just before the end.');
+      await d.say(VERA, 'That’s where Imogen took her shoes off. She was a head taller than me and I wanted to see what color her eyes were.');
+      await d.say(VERA, 'Keep it for me, will you? I’ve put it in the fire once already.');
+      w.did('Vera trusted you to keep her first dance safe.');
+    }
   } else if (trade.id === 'memory') {
     w.flag('orange-forgot');
     await d.say(null, 'You smell coffee. Cold metal. A train braking.',

@@ -28,6 +28,7 @@ export const TURBINE: Chapter['play'] = async (d, w) => {
   await d.say(VERA, 'All the hours the night crew fed the fire. We went home. They kept going.');
   await d.look({ x: 9.4, y: 5.4 }, 1.07);
   const choose = await d.choose(VERA, 'They’ve never heard the end of a shift.', [
+    ...only(w.has('blue-waltz'), { id: 'dance-out', text: '“Vera, how did you and Imogen get round that scratch?”', why: 'Play the first dance you saved' }),
     ...only(w.has('orange-union') || w.has('orange-reversed'), { id: 'march', text: 'Get the other shift to come in and take over.', why: 'Your friends at the Works' }),
     ...only(w.has('playground-song'), { id: 'meal-bell', text: 'Teach them the song the children sing at recess.', why: 'Give the hands a break' }),
     { id: 'whistle', text: 'Let the steam out through the six o’clock whistle.', check: { skill: 'crafting', dc: 27 }, why: 'On a miss, fight the stove' },
@@ -74,6 +75,12 @@ export const TURBINE: Chapter['play'] = async (d, w) => {
       w.flag(ask.id);
       await d.say(null, ask.id === 'ward-hands' ? 'The nurse puts a word down the pipe. The first two hands out go straight through the wall to help a boy who’s learning to walk.'
         : 'Ten minutes later the babies come out of their baths into hot towels. The nurse rings back to see if they’d like to stay.');
+    } else if (choose.id === 'dance-out') {
+      await d.say(VERA, 'She’d lift the needle. I’d sing the missing bit. Here, give me that.');
+      await d.say(null, 'The old loudspeakers come on. At the first skip Vera starts to sing. Forty-six hands reach out through the grate and take one another by the wrist.');
+      await d.say(null, 'By the last bar the shovel is lying on the floor. Vera picks up the record and puts it inside her jacket.');
+      w.flag('waltz-home');
+      w.did('You gave Vera back her first dance. The night crew knew the steps.');
     } else if (choose.id === 'meal-bell') {
       await d.say(null, 'At the word “bum” the shoveling stops. Twenty-three pairs of hands come out to clap.');
     } else if (choose.id === 'march') {

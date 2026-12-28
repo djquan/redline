@@ -317,18 +317,24 @@ export function actionsFor(e: Encounter, c: Creature): Action[] {
       effect: () => 'Swims free immediately. No roll or damage.',
       run: x => e.freeRay(one(x), c),
     });
-  } else if (isHero(c) && e.signals.length) {
+  } else if (isHero(c) && e.signals.length && !e.signaled) {
     const lamp = e.nearbySignal(c.pos);
     add({
       id: 'light-signal', name: 'Light signal', group: 'item', cost: 1, aim: { kind: 'none' },
-      desc: e.shoal ? 'Turn both signals green. Fin guides one ray out each round. Free others beside you under Skills.'
+      desc: e.belt ? 'Light both lamps and survive two turns of the belt. The first lamp starts it.'
+        : e.shoal ? 'Turn both signals green. Fin guides one ray out each round. Free others beside you under Skills.'
         : 'Turn a gold signal green. It lights 20 feet around it. Light both to win, even with enemies standing.',
       blocked: !lamp && 'Stand on or beside a gold signal',
       run: function* () {
         if (!lamp) return;
         lamp.lit = true;
-        if (e.signaled && !e.shoal) e.winner = 'party';
+        if (e.signaled && !e.shoal && (!e.belt || e.belt.ready)) e.winner = 'party';
         yield { event: { t: 'pose', id: c.id, pose: 'interact' } };
+        if (e.belt && !e.winner) {
+          yield e.float(c, e.signaled ? 'Both lit' : 'Belt moving', 'good');
+          yield e.log(e.signaled ? 'Both lamps are green. Hold out until the belt stops.' : 'The belt starts up. Light the other signal to open the chute.', 'good');
+          return;
+        }
         if (e.signaled && e.shoal) {
           yield e.float(c, 'Channel open', 'good');
           yield e.log('Both lamps are green. Fin leads one ray out at round end. Use Free ray under Skills beside another.', 'good');

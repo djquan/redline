@@ -34,6 +34,11 @@ export const LESSONS: Record<string, Lesson> = {
     text: () => 'Select Winch to see the blue squares. A conscious hero on any one of them pulls the winch at the end of the round. Get two pulls or defeat every foe.',
     when: e => e.winch.length > 0,
   },
+  belt: {
+    title: 'Turn the belt around',
+    text: () => 'Use Find to light both signals. The first starts the belt. Survive two turns of it to win. For a bonus, stand beside a blue record at round end.',
+    when: e => !!e.belt && !e.belt.ready,
+  },
   shoal: {
     title: 'Guide the rays home',
     text: () => 'Use Find to reach both lamps. Turn both green and Fin leads one ray out at the end of each round. Use Free ray under Skills beside another to help it out sooner.',
@@ -44,7 +49,7 @@ export const LESSONS: Record<string, Lesson> = {
     text: touch => touch
       ? 'Tap Find to preview a route to each gold lamp. Confirm the move or use Gear beside a lamp. Turn both green or defeat every foe.'
       : 'Use Find to locate each gold lamp. Point at a lamp to check the cost, then click to move and light it. Turn both green or defeat every foe.',
-    when: e => !e.shoal && e.signals.length > 0,
+    when: e => !e.shoal && !e.belt && e.signals.length > 0,
   },
   leader: {
     title: 'Defeat the leader to win',

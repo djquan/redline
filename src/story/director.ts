@@ -1,3 +1,4 @@
+import type { Sleeve } from '../rules/memory-belt';
 import type { Gift, Service } from './services';
 import type { PhotoBack } from './photograph';
 import type { Neighbor, StreetName } from './street-names';
@@ -89,6 +90,7 @@ export interface Fought {
   /** Accepted defeat and let the other side leave. */
   yielded?: true;
   hours?: TimeSheet;
+  records?: Sleeve[];
 }
 
 /** Somebody who is only standing there. */

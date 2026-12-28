@@ -69,6 +69,7 @@ const goalText = (e: Encounter): string | null => {
   if (e.relay) return e.relay.connected ? 'Connected' : e.relay.holder ? 'Find socket' : 'Find cable';
   if (e.winch.length) return `Winch ${e.pulls}/2 · ${e.pulls === 2 ? 'Open' : e.operator ? 'Ready' : 'Find'}`;
   if (e.shoal && e.signaled) return e.shoalLeft === 1 ? '1 ray left' : e.shoalLeft + ' rays left';
+  if (e.belt && e.signaled) return e.belt.turns === 1 ? 'Hold 1 round' : 'Hold 2 rounds';
   if (e.signals.length) return e.signaled ? 'Line clear' : 'Find a signal';
   if (e.creatures.some(x => x.echoOf && alive(x))) return 'Skills · Speak your name beside your double';
   if (e.retiringDriver) return 'Stop the Motorman or give him the card';
@@ -215,6 +216,13 @@ export class Hud {
         class: 'find-signal find-winch', title: 'Show the winch. Keep a hero here at the end of any two rounds.',
         onclick: () => this.onSignal({ x: at.x + center, y: at.y + center }),
       }, goal));
+    }
+    const records = e.belt?.records;
+    if (e.signaled && records?.length && goal) {
+      this.goal.replaceChildren(h('button', {
+        class: 'find-signal find-winch', 'aria-label': goal + ' · Find a blue record',
+        onclick: () => this.onSignal(records[this.nextSignal++ % records.length]!.at),
+      }, goal, h('span', { class: 'find-record' }, 'Find record')));
     }
     if (e.signals.length && !e.signaled) {
       const unlit = e.signals.filter(s => !s.lit);
@@ -489,6 +497,7 @@ export class Hud {
     const points = list.find(a => a.id === 'switch-track' && !a.blocked);
     const timeCard = list.find(a => usesTimeCard(a) && !a.blocked);
     const warning = timeCard ? `Gear → ${timeCard.name} ${timeCard.cost ? "or borrow an hour." : "for one more action."}`
+      : this.e?.belt && this.e.signaled ? (this.e.belt.records.length ? 'End the round beside a blue record to save it.' : 'Stay alive until the belt stops.')
       : this.e?.shoal && this.e.signaled ? 'Fin guides one ray each round. Free another beside you under Skills.'
       : list.some(a => a.id === 'return-call' && !a.blocked) ? 'Gear → Return call shocks the Receiver and clears your square.'
       : this.e?.playback.danger(c) ? 'Move off red. Playback strikes at round end.' : null;
@@ -556,7 +565,7 @@ export class Hud {
               onclick: () => { this.tab = id; draw(true); this.bar.querySelector<HTMLButtonElement>('[aria-selected=true]')?.focus(); },
             }, label, tip && h('span', { class: 'cue', 'aria-hidden': 'true' }, tip === remedy || tip === aid || tip === parcel ? '+' : '!'));
           })),
-          h('p', { class: 'hint' }, controls.hint ?? warning ?? (cable ? 'Gear → ' + cable.name + (cable.id === 'plug-in' ? ' to win.' : ' · Carry it to the blue socket.') : null) ?? runHint ?? (greeting ? 'Skills → Speak your name ends the fight.' : signal ? (this.e?.shoal ? 'Gear → Light signal. Open the channel.' : 'Gear → Light signal. Both green wins.') : card ? 'Gear → Give the card to finish the ride.' : points ? 'Gear → Throw the switch to divert the train.' : rescue ? 'Move → Pull Clear gets a friend out of danger.' : remedy ? `Gear → ${remedy.name} heals you or a friend nearby.` : c.turn.actions ? this.touch ? 'Tap a square to move or a foe to strike' : 'Click to move or strike. G to aim with the keyboard.' : 'No actions left')),
+          h('p', { class: 'hint' }, controls.hint ?? warning ?? (cable ? 'Gear → ' + cable.name + (cable.id === 'plug-in' ? ' to win.' : ' · Carry it to the blue socket.') : null) ?? runHint ?? (greeting ? 'Skills → Speak your name ends the fight.' : signal ? (this.e?.belt ? 'Gear → Light signal. Survive two turns of the belt.' : this.e?.shoal ? 'Gear → Light signal. Open the channel.' : 'Gear → Light signal. Both green wins.') : card ? 'Gear → Give the card to finish the ride.' : points ? 'Gear → Throw the switch to divert the train.' : rescue ? 'Move → Pull Clear gets a friend out of danger.' : remedy ? `Gear → ${remedy.name} heals you or a friend nearby.` : c.turn.actions ? this.touch ? 'Tap a square to move or a foe to strike' : 'Click to move or strike. G to aim with the keyboard.' : 'No actions left')),
           h('div', { class: 'row' }, controls.confirm && h('button', { class: controls.guided ? 'primary confirm track-confirm' : 'primary confirm',
             ...(this.touch && selected && { 'aria-label': controls.confirm[0], 'aria-description': budget(selected.cost, c.turn.actions) }),
             disabled: !controls.confirm[1], onclick: controls.confirm[1] }, controls.confirm[0], h('kbd', {}, 'Enter')), selected && h('button', { 'data-back': true, onclick: () => pick(null) }, 'Cancel', h('kbd', {}, 'Esc')), !selected && controls.undo && h('button', { onclick: controls.undo }, 'Undo', h('kbd', {}, 'U')), !selected && controls.delay && h('button', { onclick: controls.delay }, 'Delay'), !selected && h('button', { class: 'end', disabled: performance.now() < this.settling, onclick: controls.end }, 'End turn', h('kbd', {}, 'E')))),

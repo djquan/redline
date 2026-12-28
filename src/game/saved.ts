@@ -1,3 +1,4 @@
+import { validSleeves } from '../rules/memory-belt';
 import { TOP_LEVEL } from '../rules/progression';
 import { validTimeSheet } from '../rules/time-cards';
 import { validReturnCard } from '../story/return-post';
@@ -54,6 +55,7 @@ export function validEntry(e: Entry) {
     case 'fight': return count(e.falls) && strings(e.fallen) && count(e.living)
       && (e.caught === undefined || (!e.yielded && e.caught === true))
       && (e.aid === undefined || (!e.yielded && validAid(e.aid)))
+      && (e.records === undefined || (!e.yielded && validSleeves(e.records)))
       && (e.hours === undefined || (!e.yielded && validTimeSheet(e.hours)))
       && (e.loot === undefined || (validSpoils(e.loot) && !e.yielded && e.defeated !== undefined && e.loot.drops.length <= e.defeated))
       && (e.defeated === undefined || count(e.defeated))

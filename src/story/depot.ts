@@ -26,6 +26,7 @@ async function hounds(d: Director, w: World) {
   await d.say(null, 'A steel dog trots out from under the tram. A scrap of yellow paper flutters down. The dog snaps a neat round hole in it and sits.');
   await d.say(SYLVIE, 'Ticket hounds. Keep your fingers out of those jaws. We need both green lights before the tram will stop.');
   const choice = await d.choose(SYLVIE, 'I used to keep a pocketful of old tickets just to get to the staff room.', [
+    ...only(w.has('blue-whistle'), { id: 'call-clancy', text: 'Whistle twice, then hold the last note. “Come home, Clancy.”', why: 'The blue record from the Works' }),
     { id: 'dog-test', text: 'Show me what’s in your pockets. I’ll draw them off.', why: 'Work out what the hounds want' },
     ...only(w.has('suds-scrapped'), { id: 'motor', text: 'Look for the same weak spot as the washers. Bridge the contacts.', why: 'You know how to stop a runaway machine' }),
     { id: 'dog-race', text: 'Get to the lights before they get to us.', why: 'Fight until you light both signals or defeat the hounds' },
@@ -57,6 +58,14 @@ async function hounds(d: Director, w: World) {
     w.afterFight(await d.fight(cast, { kind: 'signal', sites: [{ x: 7, y: 3 }, { x: 15, y: 10 }] }));
     w.flag('hound-race');
   } else {
+    if (choice.id === 'call-clancy') {
+      w.flag('clancy-home');
+      w.flag('hound-friend');
+      await d.say(null, 'The dog runs at you so hard you have to sit down. Its front paws make two square dents in your coat.');
+      await d.say(SYLVIE, 'Clancy? Oh, you great lump. I used to have to carry you down the stairs.');
+      await d.say(null, 'She whistles again. Clancy races the length of the tram, noses both lamps green and comes back with a lead in his mouth.');
+      w.did('Clancy remembered the way home. He brought his own lead.');
+    }
     if (choice.id === 'motor') await d.say(null, 'There’s a flash of light. The dog folds its feet under itself. Both signals go green.');
     await d.meet([]);
   }

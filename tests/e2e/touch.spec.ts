@@ -16814,3 +16814,87 @@ for (const borrow of [true, false]) test('the night shift · ' + (borrow ? 'borr
   await gear.tap();
   await expect(page.locator('[data-action=clock-out], [data-action=borrow-hour]')).toHaveCount(0);
 });
+
+test('two turns of the belt · find a record, save one, reload, save the other', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 640 });
+  await open(page, 2, { reduceMotion: true });
+  const sites = [{ x: 4, y: 3 }, { x: 17, y: 9 }] as const;
+  const fight = new Timeline({
+    scene: 'kiln', seed: 2, time: 'night',
+    party: ['maren', 'pip', 'grukka'].map((id, i) => ({
+      build: { ...PREMADES.find(b => b.id === id)!, level: 5 }, at: sites[i] ?? { x: 8, y: 8 },
+    })),
+    foes: [{ id: 'zombie-brute', at: { x: 16, y: 5 } }],
+    goal: { kind: 'signal', sites, belt: {
+      whistle: [{ x: 11, y: 3 }, { x: 8, y: 3 }], waltz: [{ x: 9, y: 9 }, { x: 12, y: 9 }],
+    } },
+  }, [{ action: 'light-signal' }, { action: 'end' }, { action: 'light-signal' }]);
+  await page.evaluate(f => {
+    const k = 'redline.save.v1', s = JSON.parse(localStorage.getItem(k)!);
+    localStorage.setItem(k, JSON.stringify({ ...s, fights: { sandbox: f } }));
+  }, fight.save());
+  const resume = async () => {
+    await page.reload();
+    await page.getByRole('button', { name: /Back to the fight/ }).tap();
+    await expect(page.locator('.end:visible')).toBeVisible();
+  };
+  await resume();
+  await expect(page.locator('.lesson')).toContainText('Turn the belt around');
+  await page.getByRole('button', { name: 'Got it' }).tap();
+  const find = page.getByRole('button', { name: /Find a blue record/ });
+  const markers = () => page.evaluate(() => {
+    const { stage, battle } = window.redline;
+    return ['whistle', 'waltz'].map(k => stage.world.getObjectByName('record-' + k)?.position.x ?? null)
+      .concat(battle!.e.belt!.rescued.length);
+  });
+  await expect(find).toContainText('Hold 2 rounds');
+  await find.tap();
+  expect(await lost(page, '.goal')).toEqual([]);
+  expect(await markers()).toEqual([23, 19, 0]);
+  expect(await find.evaluate(b => b.getBoundingClientRect().right <= document.querySelector('.line')!.getBoundingClientRect().left)).toBe(true);
+  await page.locator('.end:visible').tap();
+  await expect(page.locator('.whose')).toContainText('Grukka');
+  await page.locator('.end:visible').tap();
+  await expect(page.locator('.whose')).toContainText('Maren');
+  expect(await markers()).toEqual([17, null, 1]);
+  await page.setViewportSize({ width: 751, height: 390 });
+  await resume();
+  await expect(find).toContainText('Hold 1 round');
+  expect(await markers()).toEqual([17, null, 1]);
+  await find.tap();
+  const dest = { x: 8, y: 3 };
+  await settled(page, dest);
+  const point = await page.evaluate(p => window.redline.stage.screenOf(p), dest);
+  await page.touchscreen.tap(point.x, point.y);
+  await expect(page.locator('.tip')).toContainText('Catch a record');
+  await page.locator('.tip .go').tap();
+  for (const who of ['Maren', 'Pip', 'Grukka']) {
+    await expect(page.locator('.whose')).toContainText(who);
+    await page.locator('.end:visible').tap();
+  }
+  await expect(page.locator('.modal')).toContainText('Extra records saved · 2');
+});
+
+test('the blue records bring Clancy home and give Vera back her first dance', async ({ page }) => {
+  test.setTimeout(100_000);
+  await page.setViewportSize({ width: 412, height: 570 });
+  await openStory(page, 'depot', tale(['pip'], w => {
+    w.end('open'); w.tale.level = 7; w.flag('blue-whistle');
+  }), 7, { reduceMotion: true });
+  await reach(page, '[data-choice=call-clancy]');
+  await expect(page.locator('.dialogue')).toContainText('square dents');
+  await reach(page, '.dialogue:has-text("down the stairs") .next');
+  await expect(page.locator('.dialogue')).toContainText('lead in his mouth');
+  await page.locator('.open-pack').tap();
+  await page.locator('.pack-views').getByText('Story').tap();
+  await expect(page.locator('[data-icon=blue-record]')).toContainText('Clancy knew the call');
+  await openStory(page, 'spillway-1', tale(['pip'], w => {
+    w.end('open'); w.tale.level = 10; w.flag('blue-waltz'); w.flag('esther-called');
+  }), 7, { reduceMotion: true });
+  await reach(page, '.marker:has-text("Orange ·")');
+  await reach(page, '[data-choice=pipe-orange]');
+  await reach(page, '[data-choice=dance-out]');
+  await expect(page.locator('.dialogue')).toContainText('missing bit');
+  await reach(page, '.dialogue:has-text("Forty-six hands") .next');
+  await expect(page.locator('.dialogue')).toContainText('inside her jacket');
+});

@@ -61,6 +61,10 @@ export function storyItems(tale: Tale) {
   const has = (key: string) => tale.flags.includes(key);
   const items: { icon: string; picture?: 'pool' | 'birthday' | 'street'; dish?: RecipeCard; name: string; text: string }[] = [];
   items.push(...cityPapers(tale));
+  if (has('blue-whistle')) items.push({ icon: 'blue-record', name: 'Blue record · Come Home, Clancy',
+    text: has('clancy-home') ? 'Clancy knew the call. Two square paw prints on the sleeve.' : 'Two short whistles and a long one. You can hear metal paws on the stairs.' });
+  if (has('blue-waltz') && !has('waltz-home')) items.push({ icon: 'blue-record', name: 'Blue record · First Dance',
+    text: 'Vera and Imogen’s wedding waltz. You promised to keep it safe. The needle skips near the end.' });
   if (has('ada-ticket')) items.push({ icon: 'note', name: 'Ada’s lunch tin', text: ticketText(tale) });
   if (has('half-key')) items.push({ icon: 'front-key', name: 'Key from below', text: 'Pip found this in the earth at the Siding. The teeth match the holes in Ada’s tickets.' });
   if (has('sow-siding') || has('sow-train')) items.push({

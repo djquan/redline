@@ -1,7 +1,8 @@
 import { alive, isHero } from '../rules/creature';
 import type { Encounter } from '../rules/encounter';
 
-export function won({ goal, relay, creatures, retired, signaled, reunited, pulls }: Encounter) {
+export function won({ goal, belt, relay, creatures, retired, signaled, reunited, pulls }: Encounter) {
+  if (belt) return 'Ada’s breakfast comes back down the chute.' + (belt.rescued.length ? ' Extra records saved · ' + belt.rescued.length : '');
   if (relay) return relay.connected ? 'The plug clicks home. The line is live.' : 'With the way clear, you carry the cable across and plug it in.';
   if (reunited) return '“That’s what they called me too.” Your double presses half a ticket into your hand. Two trains leave the platform, one going each way.';
   if (creatures.some(c => c.echoOf)) return 'The clock starts up again. The glass is full of empty seats. There’s half a ticket under your shoe.';
@@ -23,6 +24,7 @@ export function won({ goal, relay, creatures, retired, signaled, reunited, pulls
 function defeat({ creatures, goal, signals, pulls, round }: Encounter) {
   if (goal.kind === 'relay') return 'The line went dead. Use Take cable near the gold plug or its carrier, then Plug in beside the blue socket. Both actions are under Gear.';
   if (goal.kind === 'winch') return `${pulls ? 'One pull short.' : 'The gate stayed shut.'} Keep a conscious hero on a blue square at the end of any two rounds. You can take turns.`;
+  if (goal.kind === 'signal' && goal.belt) return 'Light both lamps and survive two turns of the belt. The first lamp starts it. The blue records are optional.';
   if (goal.kind === 'signal' && goal.shoal && signals.every(s => s.lit)) return 'The lamps were green. Fin can lead one ray out each round. Get beside the others and use Free ray under Skills.';
   if (goal.kind === 'signal' && signals.length) return `${signals.some(s => s.lit) ? 'One signal was still dark.' : 'Neither signal was lit.'} Stand beside a gold lamp and pick Light signal under Gear.`;
   if (goal.kind === 'hold') {

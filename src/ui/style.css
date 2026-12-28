@@ -1197,7 +1197,8 @@ dialog.import .row, dialog.graphics-recovery .row { margin-top: 12px; flex-wrap:
   .depot article h2 { font-size: 26px; }
 }
 
-.goal .find-signal { color: var(--gold); border-color: #916d37; padding: 7px 6px; white-space: nowrap; background: #28221c; font-size: 12px; }
+.goal .find-signal { color: var(--gold); border-color: #916d37; padding: 7px 6px; max-width: 100%; white-space: normal; background: #28221c; font-size: 12px; }
+.goal .find-record { display: block; color: var(--bone); }
 .goal .find-winch { color: #9defff; background: #10334b; border-color: #3286a3; }
 @media (max-width: 760px) { .goal .find-signal { font-size: 11px; padding: 4px; } .track .state:has(.find-signal) { gap: 2px; } }
 

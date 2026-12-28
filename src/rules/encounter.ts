@@ -1,3 +1,4 @@
+import { MemoryBelt, type Belts } from './memory-belt';
 import {
   type Ability, type DamageType, DEGREE_NAMES, type Degree, type Dice, type Mod, PHYSICAL, type Rng, SAVE_NAMES, SKILLS, type Save, type Skill, type Stat, averageDice, clampDegree, degreeOf, parseDice, rollDice, rollDie, rollParsed, signed, stack,
 } from './core';
@@ -21,6 +22,7 @@ export type Maneuver = 'shove' | 'trip' | 'grapple';
 export type SignatureMove = 'gate' | 'cups' | 'cornered' | 'encore' | 'foretold';
 export type GameEvent =
   | { t: 'log'; text: string; detail?: string; tone: Tone }
+  | { t: 'belt' }
   | { t: 'winch'; id: string }
   | { t: 'return-call'; id: string; target: string }
   | { t: 'record'; id: string; wide: boolean }
@@ -71,7 +73,7 @@ export interface StrikeResult { degree: Degree; parts: DamagePart[]; dealt: numb
 export interface Lighting { dim: boolean; lamps: Pt[] }
 
 /** How the party wins. Dropping everyone always works. */
-export type Goal = { kind: 'relay'; sites?: CableSites } | { kind: 'winch'; sites?: readonly Pt[] } | { kind: 'signal'; sites?: readonly [Pt, Pt]; shoal?: true } | { kind: 'slay' } | { kind: 'leader'; id: string } | { kind: 'hold'; rounds: number; /** Somebody who has to live through it too. */ guard?: string };
+export type Goal = { kind: 'relay'; sites?: CableSites } | { kind: 'winch'; sites?: readonly Pt[] } | { kind: 'signal'; sites?: readonly [Pt, Pt]; shoal?: true; belt?: Belts } | { kind: 'slay' } | { kind: 'leader'; id: string } | { kind: 'hold'; rounds: number; /** Somebody who has to live through it too. */ guard?: string };
 interface Terms { goal?: Goal; late?: { c: Creature; round: number }[] }
 
 /** Something spilled. Water carries lightning, and oil burns. */
@@ -119,6 +121,7 @@ export class Encounter {
     return this.creatures.find(c => isHero(c) && canAct(c) && this.winch.some(p => key(c.pos) === key(p)));
   }
   readonly signals: Signal[];
+  readonly belt?: MemoryBelt;
   get shoal() { return this.goal.kind === 'signal' && this.goal.shoal === true; }
   get shoalLeft() {
     return this.creatures.filter(x => x.side === 'foe' && alive(x)).length + this.late.filter(x => x.c.side === 'foe').length;
@@ -144,6 +147,7 @@ export class Encounter {
   constructor(readonly grid: Grid, readonly creatures: Creature[], readonly rng: Rng, readonly lighting: Lighting = { dim: false, lamps: [] }, terms: Terms = {}) {
     this.goal = terms.goal ?? { kind: 'slay' }; this.late = terms.late ?? [];
     this.winch = this.goal.kind !== 'winch' ? [] : this.goal.sites ?? winchSites(grid, [...creatures, ...this.late.map(l => l.c)]);
+    if (this.goal.kind === 'signal' && this.goal.belt) this.belt = new MemoryBelt(this.goal.belt);
     this.signals = this.goal.kind !== 'signal' ? [] : this.goal.sites?.map(at => ({ at, lit: false }))
       ?? signalSites(grid, [...creatures, ...this.late.map(l => l.c)]);
     if (this.goal.kind === 'relay') {
@@ -1098,6 +1102,7 @@ export class Encounter {
         if (yield* this.turn(next)) this.taken.add(next.id);
       }
       if (!this.winner) yield* this.playback.discharge(this);
+      if (!this.winner && this.belt) yield* this.belt.advance(this);
       if (!this.winner && this.shoal && this.signaled) {
         const ray = this.creatures.find(x => x.side === 'foe' && alive(x));
         if (ray) yield* this.freeRay(ray);
