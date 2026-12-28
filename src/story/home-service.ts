@@ -11,6 +11,7 @@ import { trace } from './network-notes';
 import { here } from './number-six';
 import { JOAN, platform, sleeve } from './other-side';
 import { as, DENISE, TRAVELLER, VELL } from './people';
+import { BARBARA, lastDelivery, sprouts } from './porchlight';
 import { FLOWERS } from './rescue';
 import { FOURTH_ACT } from './school';
 import { gift, service } from './services';
@@ -23,6 +24,7 @@ const late: Required<Speaker> = {
 async function lastCall(d: Director, w: World) {
   const em = reflection(w);
   await d.scene('market', 'night', 'solo');
+  await sprouts(d, w);
   await d.showObject(`service-${service(w.tale.flags) ?? 'calls'}`, true, false);
   const desk = here(LUZ, 'luz', 4, 5, 2, 6);
   await d.crowd([here(em, 'em', 2, 6, 4, 6), desk]);
@@ -53,7 +55,8 @@ async function oneShift(d: Director, w: World) {
   await d.scene('runout', 'night', 'solo');
   await d.showObject('home-board', true);
   const pupil = student(w);
-  const crew = [here(FLOWERS, 'flowers', 9, 4, 7, 6), here(MILLER, 'pella', 7, 5, 9, 4)];
+  const crew: Bystander[] = [here(FLOWERS, 'flowers', 9, 4, w.has('one-each') ? 10 : 7, w.has('one-each') ? 4 : 6), here(MILLER, 'pella', 7, 5, 9, 4)];
+  if (w.has('one-each')) crew.push({ ...here(BARBARA, 'barbara', 10, 4, 9, 4), holding: { off: 'truck-book' } });
   if (pupil) crew.push(here(pupil, 'pupil', 12, 4, 9, 4));
   await d.crowd(crew);
   await d.look({ x: 8, y: 4 }, 1.21);
@@ -61,6 +64,7 @@ async function oneShift(d: Director, w: World) {
   await d.say(FLOWERS, w.has('terms-pairs') ? 'I rang my sister. We had our first row before I’d finished giving her the directions. She’s coming.'
     : w.has('terms-public-roll') ? 'We took the vote. One wanted off. Had three offers of a replacement before I got round to asking.'
     : 'First page of the book’s full. I’ve put a rubber on the other end of the pencil. If you change your mind, you rub your own name out.');
+  await lastDelivery(d, w);
   if (w.has('sent-launch')) await d.say(FLOWERS, 'Those boatmen got her loose. They’ve made a start on the bridge, too. What do you feed a turtle that size?');
   else if (w.has('ferry-river')) await d.say(FLOWERS, 'She didn’t charge the boats a penny. Went round after and collected a lettuce from each.');
   else if (w.has('ferry-hill')) await d.say(MILLER, 'We’re going to build the new platform a bit higher up. Leave her a gap to come and go as she likes.');

@@ -3,11 +3,12 @@ import { post } from './sixpence';
 import { cyl, glow } from './solids';
 import { rollingRoad, transferSlip } from './depot';
 import { RAIL_START, RAIL_END } from '../rules/trolley';
+import { lastPages } from './truck-book';
 import { homeGlass, cakeNote } from './home-service';
 import { otherPlatform } from './other-platform';
 import { pilotBoat, tallyLights } from './pilot-boat';
 import { outfielder, partyBreeze, toss } from './ball-field';
-import { eveningService } from './market';
+import { eveningService, porchlight } from './market';
 import { littleField, lunchBag, seedPrint } from './barley';
 import { rollBook } from './night-class';
 import { followBell, hillLanding, lifeline, saucer } from './saucer';
@@ -945,6 +946,7 @@ export class Stage {
   }
 
   perform(shot: StoryShot | { print: HTMLCanvasElement }, hero: string) {
+    if (shot === 'truck-book') { const { view, page } = lastPages(); return this.insert(view, page); }
     if (typeof shot === 'object' && 'toy' in shot) return this.insert(scorecard(shot));
     if (typeof shot === 'object' && 'cakeNote' in shot) return this.insert(cakeNote(shot.signed, shot.cakeNote).view);
     if (typeof shot === 'object' && 'homeGlass' in shot) { const { view, page } = homeGlass(shot.homeGlass); return this.insert(view, page); }
@@ -1132,6 +1134,7 @@ export class Stage {
       return;
     }
     if (visible && name === 'other-platform' && !this.set.getObjectByName(name)) this.set.add(otherPlatform());
+    if (visible && name.startsWith('porchlight-') && !this.set.getObjectByName(name)) this.set.add(porchlight(name));
     if (visible && name.startsWith('service-') && !this.set.getObjectByName(name)) this.set.add(eveningService(name));
     if (name === 'first-controls' && visible && !this.set.getObjectByName(name)) this.set.add(spillways());
     if (name === 'lock-closed') { void this.sealGate(visible, false); return; }

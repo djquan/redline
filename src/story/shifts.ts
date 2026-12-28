@@ -187,6 +187,11 @@ async function exchange(d: Director, w: World) {
   await d.say(LUZ, 'Hello? Can you hear me?');
   await d.say(MAY, 'I can hear you just fine. Stop ringing me, please. There’s a baby in the next seat and I’ve just got her off.');
   if (w.has('flowers-book')) await d.say(MAY, 'Yes, that’s me. May Flowers. My mother had a wonderful sense of humor. Her name was April.');
+  if (w.has('porchlight')) {
+    await d.say(null, 'You read her the name on the tomato packet. For a moment the only sound on the line is a little snore at the other end.');
+    await d.say(MAY, 'That’s my mother. Was there any seed left? Will you bring it to me? I’ll be the one in two coats.');
+    w.flag('heard-flowers');
+  }
   await d.say(MAY, 'We’ve got a view of your street from under the floor. I can see the nails in the soles of your shoes.');
   await d.say(MAY, 'Twelve cars. Eight full of people. The other four are full of their things.');
   const word = await d.choose(MAY, 'They’ve asked me to speak for the whole train. What are my options?', [
@@ -199,7 +204,7 @@ async function exchange(d: Director, w: World) {
     await d.say(null, 'You tape the receiver to the switchboard. On the other end, May takes the first vote. Somebody asks her to count the baby.');
   } else if (word.id === 'break') {
     w.flag('cut-cars');
-    await d.say(MAY, 'I’ll ask. You’ll have to send somebody after the rest. I’ve got my husband in one of those jars.');
+    await d.say(MAY, 'I’ll ask. You’ll have to send somebody after the rest. Six jars in my case. Five full of soil. My husband’s in the other one.');
   } else {
     w.flag('flowers-witness');
     await d.say(MAY, 'Well. Some of us are carrying the last things there are of the places we came from. I’ve got six jars of soil. Nothing else will grow our tomatoes.');

@@ -2,6 +2,7 @@ import type { Chapter, Director } from './director';
 import { KAVI, LUZ } from './market';
 import { ALBA, here } from './number-six';
 import { TRAVELLER, WORKER, as, only } from './people';
+import { tomatoSeeds } from './porchlight';
 import { FLOWERS } from './rescue';
 import { FOURTH_ACT, GIRL } from './school';
 import { FIN } from './water-and-wood';
@@ -103,12 +104,15 @@ export const VOLUNTEERS: Chapter = {
     for (;;) {
       await d.look({ x: 10, y: 5 }, 1.46);
       const stop = await d.roam([
+        ...(w.has('porchlight') ? [{ id: 'tomato', label: 'May · Tomato seeds', at: market[0].at, actor: market[0].id,
+          height: 3.2, done: w.has('one-each') || w.has('market-box') }] : []),
         { id: 'stall', label: 'Fresh pears', at: { x: 10, y: 1 }, height: 2.8, done: w.has('ripe-pear') },
         { id: 'river-phone', label: 'Luz · Call the Nine Locks', actor: market[3].id, at: market[3].at, height: 3.2, done: w.has('phoned-locks') },
         { id: 'coil', label: 'Kavi · Rescue gear', actor: market[2].id, at: market[2].at, height: 3.1, done: w.has('kavi-rope') },
         { id: 'last-nine', label: 'Alba · Choose a crew', actor: market[4].id, at: market[4].at, height: 3.3, purpose: 'lead' },
       ]);
-      if (stop === 'stall') await fruit(d, w);
+      if (stop === 'tomato') await tomatoSeeds(d, w);
+      else if (stop === 'stall') await fruit(d, w);
       else if (stop === 'river-phone') await call(d, w);
       else if (stop === 'coil') await tools(d, w);
       else break;

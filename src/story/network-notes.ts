@@ -94,7 +94,14 @@ export function cityPapers(t: Tale) {
   const items = companionFavors(t).map(({ icon, name, who, text }) => ({ icon, name: name + ' · ' + who, text }));
   const link = service(t.flags);
   if (has('porchlight')) items.push({ icon: 'note', name: 'Porchlight tomatoes',
-    text: 'Two seeds from the Walking Orchard. Find the daughters of April Flowers. They used to read to the dogs.' });
+    text: has('barbara-here') ? 'May and Barbara have one seed each. They finished the truck book on the way to Low Fell.'
+      : has('one-each') ? (has('porchlight-up') ? 'A green shoot in May’s tin. Barbara wrote back to say it’s right side up.' : 'May planted one seed on the mail cart. Barbara’s went by post.')
+      : has('market-box') ? (has('porchlight-up') ? 'Two shoots on the mail cart at Union Market. Fourteen names on the market waiting list.' : 'May is growing tomatoes for the market. The first cutting goes to the night nurse.')
+      : has('porchlight-post') ? 'May put both seeds in the post to her sister. Barbara still has the front steps.'
+      : has('thirty-names') ? 'May is driving Car Two. Give her the seeds on her next trip to Low Fell.'
+      : has('first-twenty') ? 'May is by the mail cart at Union Market. Show her the packet before choosing a crew.'
+      : has('heard-flowers') ? 'You spoke with April’s daughter May on the phone. Bring the packet when you meet her at Union Market.'
+      : 'Two seeds from the Walking Orchard. Find the daughters of April Flowers. They used to read to the dogs.' });
   if (has('joe-dinner')) items.push({ icon: 'note', name: 'Dinner for twelve', text: has('joe-home')
     ? 'Joe Thursday has his kitchen back. Mrs. Glass kept the good pan.'
     : has('soup-witness') ? 'Joe Thursday, the twelfth guest, offered to be a witness against the club.'

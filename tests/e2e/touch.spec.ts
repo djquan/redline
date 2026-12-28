@@ -15879,6 +15879,58 @@ test('find the blue winch, hold it and reload between pulls', async ({ page }) =
   expect(await lost(page, '.find-winch')).toEqual([]);
 });
 
+for (const garden of ['one-each', 'market-box'] as const) {
+  test('Porchlight tomatoes · ' + garden + ' · May and Barbara remember reading to the dogs', async ({ page }) => {
+    const split = garden === 'one-each';
+    await page.setViewportSize(split ? { width: 360, height: 640 } : { width: 720, height: 392 });
+    await openStory(page, 'volunteers', tale(['ilyrene', 'pip'], w => {
+      w.end('dark'); w.tale.level = 9; w.flag('porchlight'); w.flag('green-library');
+      if (split) { w.flag('city-divide'); w.flag('heard-flowers'); }
+      else w.flag('city-roof');
+    }), 28, { reduceMotion: !split });
+    await reach(page, '[data-choice=pairs]');
+    await reach(page, '.marker:has-text("May · Tomato seeds")');
+    await expect(page.locator('.dialogue')).toContainText(split ? 'over the phone' : 'the tail on the P', { timeout: 12_000 });
+    await reach(page, '[data-choice=' + garden + ']');
+    await expect(page.locator('.dialogue')).toContainText(split ? 'what am I doing wrong' : 'six inches');
+    const pots = () => page.evaluate(() => window.redline.stage.world.getObjectByName('porchlight-pots')?.children.filter(p => p.visible).length);
+    expect(await pots()).toBe(split ? 1 : 2);
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+    await expect(page.locator('.dialogue')).toContainText(split ? 'what am I doing wrong' : 'six inches');
+    expect(await pots()).toBe(split ? 1 : 2);
+    await page.locator('.dialogue .next').tap();
+    await expect(page.locator('.dialogue')).toContainText(split ? 'upside down' : 'waiting list already');
+    await page.locator('.dialogue .next').tap();
+    await expect(page.locator('.dialogue [data-drop=glasshouse]')).toContainText(split ? 'Late transfer' : 'First aid');
+    await page.locator('.dialogue .next').tap();
+    await reach(page, '.marker:has-text("Choose a crew")');
+    await reach(page, '[data-choice=riggers]');
+    await reach(page, '.dialogue:has-text("big hat") .next');
+    await expect.poll(async () => (await saved(page)).tale.pack?.filter(f => f.id === 'glasshouse')).toEqual([
+      { id: 'glasshouse', stamp: split ? 'sprint' : 'aid', source: 'May Flowers', scene: 'market' },
+    ]);
+  });
+}
+
+test('May pays the reward in silver if the crew already owns the greenhouse', async ({ page }) => {
+  await page.setViewportSize({ width: 366, height: 683 });
+  const prior = tale(['pip'], w => {
+    w.end('seated'); w.tale.level = 9; w.flag('porchlight'); w.flag('city-roof');
+    w.openChest({ id: 'glasshouse', source: 'Battle', stamp: 'dawn' });
+  });
+  await openStory(page, 'volunteers', prior);
+  await reach(page, '[data-choice=pairs]');
+  await reach(page, '.marker:has-text("Tomato seeds")');
+  await reach(page, '[data-choice=market-box]');
+  await reach(page, '.dialogue:has-text("Twenty silver") .next');
+  await reach(page, '.marker:has-text("Choose a crew")');
+  await reach(page, '[data-choice=operators]');
+  await reach(page, '.dialogue:has-text("big hat") .next');
+  await expect.poll(async () => (await saved(page)).tale.silver).toBe(prior.silver + 20);
+  expect((await saved(page)).tale.pack).toEqual(prior.pack);
+});
+
 test('at Union Market the volunteers bring pears, a coil of rope and a crew from the Nine Locks', async ({ page }) => {
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 395, height: 656 });
@@ -16533,6 +16585,7 @@ for (const link of ['calls', 'post', 'radio'] as const) test('The Evening Hour �
     w.end('seated'); w.tale.level = 10; w.earn(10);
     for (const f of ['em-out', 'saw-em', 'bag-waiting', 'city-divide', 'sack-letters', link === 'calls' ? 'answer-later' : 'answer-listen']) w.flag(f);
     if (link === 'radio') w.bury('denise');
+    if (link === 'post') { w.flag('porchlight'); w.flag('market-box'); }
   }), 75, { reduceMotion: true });
   const shoes = link === 'calls' ? 'find-boot' : link === 'post' ? 'swap-boot' : 'new-boots';
   await reach(page, '[data-choice=' + shoes + ']');
@@ -16540,6 +16593,8 @@ for (const link of ['calls', 'post', 'radio'] as const) test('The Evening Hour �
     await reach(page, '.marker:has-text("Alba and Kavi")');
     await expect(page.locator('.dialogue')).toContainText('Bees');
     await reach(page, '.marker:has-text("Joe’s offer")');
+    await expect(page.locator('.dialogue')).toContainText('Two new shoots');
+    expect(await page.evaluate(() => window.redline.stage.world.getObjectsByProperty('name', 'porchlight-leaves').length)).toBe(2);
     await reach(page, '[data-choice=joe-wages]');
     await reach(page, '.marker:has-text("Lost Property")');
     await reach(page, '[data-choice=deliver-bag]');
@@ -16848,6 +16903,7 @@ for (const end of Object.keys(LAST_STOPS) as End[]) for (const [i, way] of LAST_
       else { w.flag('selas-coat'); w.flag(note ? 'coat-mark' : 'coat-aboard'); }
       if (signed) w.flag('em-signed');
       if (note && end === 'open') w.flag('early-pip');
+      if (note && end === 'forward') for (const key of ['terms-pairs', 'porchlight', 'one-each']) w.flag(key);
       for (const f of ['city-roof', 'em-home', 'wire-radio', 'loft-quilt', 'em-family', 'birthday-list', 'bring-recipe', 'cooked-pies',
         'yellow-gloves', 'kept-trace', note ? 'pupil-mother' : 'pupil-student']) w.flag(f);
     }), 75, { reduceMotion: end !== 'seated' || note });
@@ -16855,6 +16911,27 @@ for (const end of Object.keys(LAST_STOPS) as End[]) for (const [i, way] of LAST_
     const part = (id: string) => page.evaluate(id => window.redline.stage.world.getObjectByName(id)?.visible, id);
     await reach(page, note ? '[data-choice=stay-minute]' : '[data-choice=send-sign]');
     await reach(page, '.dialogue:has-text("ADULTS ONLY") .next');
+    if (note && end === 'forward') {
+      await reach(page, '.dialogue:has-text("truck book") .next');
+      await expect(line).toContainText('Barbara Flowers');
+      expect(await page.evaluate(() => !!window.redline.stage.units.get('extra-barbara')?.actor.root.getObjectByName('truck-book'))).toBe(true);
+      expect(await page.evaluate(() => {
+        const s = window.redline.stage;
+        return ['extra-flowers', 'extra-barbara'].map(id => {
+          const p = s.project(s.middle(id));
+          return document.elementFromPoint(p.x, p.y)?.tagName;
+        });
+      })).toEqual(['CANVAS', 'CANVAS']);
+      await line.locator('.next').tap();
+      await expect(line).toContainText('book opens');
+      const turn = () => page.evaluate(() => window.redline.stage.world.getObjectByName('truck-cover')?.rotation.y);
+      await expect.poll(turn).toBe(0);
+      await line.locator('.next').tap();
+      await expect(line).toContainText('drive us home');
+      await expect.poll(turn).toBeLessThan(-3);
+      await line.locator('.next').tap();
+      expect(await turn()).toBeUndefined();
+    }
     await reach(page, '.dialogue:has-text("same pane of glass") .next');
     const choice = page.locator('[data-choice=' + way.id + ']');
     for (let n = 0; n < 6 && !await choice.isVisible(); n++) {

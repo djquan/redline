@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { truckBook } from './truck-book';
 import { gardenRake, raisedPermit } from './georgetown';
 import { loadModel } from './assets';
 import { swatch } from './wardrobe';
@@ -108,6 +109,7 @@ export function longbow(strung = true) {
 export async function buildGear(model: string): Promise<THREE.Object3D | null> {
   if (model === 'bow') return longbow();
   if (model === 'glaive') return glaive();
+  if (model === 'truck-book') return truckBook();
   if (model === 'permit-sign') return raisedPermit();
   if (model === 'garden-rake') return gardenRake();
   const file = FILES[model];

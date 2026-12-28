@@ -1,5 +1,6 @@
 import { SERVICES, type Service } from './services';
 import type { Chapter, Director, Speaker } from './director';
+import { sprouts } from './porchlight';
 import { reflection } from './long-distance';
 import { JOE } from './long-table';
 import { KAVI, LUZ } from './market';
@@ -22,6 +23,7 @@ const esther = here(ESTHER, 'esther', 3, 5, 4, 5);
 async function shelter(d: Director, w: World) {
   const em = reflection(w);
   await d.scene('market', 'dusk');
+  await sprouts(d, w);
   await d.crowd(market(em));
   await d.look({ x: 3.3, y: 5 }, 0.91);
   await d.say(null, 'Friday evening. On the way back to Union Market, Em stops at every shop window. Sometimes there’s a face in the glass. Sometimes there are two.');
@@ -81,6 +83,11 @@ async function streets(d: Director, w: World) {
 }
 
 async function soup(d: Director, w: World) {
+  if (w.has('porchlight-up')) {
+    await d.look({ x: 11.6, y: 4.85 }, 0.5);
+    await d.say(null, w.has('one-each') ? 'One green hook has broken the surface of May’s coffee tin. An envelope lies beside it. “Right side up. B.”'
+      : 'Two new shoots on the mail cart. There are four leaves between them and fourteen names on the waiting list.');
+  }
   await d.look(stall.at, 0.67);
   await d.say(JOE, w.has('joe-home') ? 'I tried the old stove when I got home. There was a pot of water on it, just coming to the boil.'
     : w.has('day-off') ? 'I heard what you gave up to keep the water back. Here. Strongest coffee I can make without a permit.'
