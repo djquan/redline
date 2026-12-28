@@ -1,6 +1,6 @@
 import type { Action } from './actions';
 import { rollDice } from './core';
-import { key, unkey } from './grid';
+import { type Pt, distance, key, unkey } from './grid';
 import type { Boon } from './boons';
 import { type Creature, alive, canAct, has } from './creature';
 import type { Encounter, Flow } from './encounter';
@@ -20,6 +20,10 @@ export const WATERING = `Pocket Greenhouse · Also heals the drinker and friends
 
 /** Campaign treasures have a level of arrival. They never change the deals in a seeded Ride. */
 export const MASTERWORKS: Record<string, Masterwork> = {
+  bellows: piece(9, 'bellows', 'Bellows of the North Wind',
+    'North Wind under Gear. One action, once a fight. Push every foe in sight within 10 feet up to 15 feet away, farthest first. Watch for ledges.', c => -c.ac),
+  'rescue-lamp': piece(9, 'rescue-lamp', 'Rescue Lamp',
+    'End a Stride at least 15 feet from its start. Heal 15 HP for the friend in sight within 10 feet missing the most HP, yourself included. Fallen friends come first. Once a fight.', c => c.speed),
   pencil: piece(8, 'pencil', 'Proofreader’s Red Pencil',
     'Once a fight, turn a Strike that misses by 1 or 2 into a hit. Won’t fix a critical miss.', c => Math.max(...c.attacks.map(a => a.bonus))),
   boxcamera: piece(8, 'boxcamera', 'Box Camera',
@@ -47,6 +51,35 @@ export const MASTERWORKS: Record<string, Masterwork> = {
   mitt: piece(5, 'mitt', 'Fielder’s Mitt',
     'Once a fight, catch the first enemy ranged Strike that hits you while conscious. Ignore its damage and effects, even on a critical hit.', c => -c.ac),
 };
+
+export const LAMP_HEAL = 15;
+
+export function lampPatient(e: Encounter, c: Creature, from: Pt, to: Pt) {
+  if (!has(c, 'rescue-lamp') || c.used.has('rescue-lamp') || !canAct(c) || distance(from, to) < 15) return;
+  return [c, ...e.allies(c)]
+    .filter(x => x.hp < x.maxHp && (x === c || (e.gap(c, x, to) <= 10 && e.sees(c, x, to))))
+    .sort((a, b) => Number(alive(a)) - Number(alive(b)) || (b.maxHp - b.hp) - (a.maxHp - a.hp))[0];
+}
+
+export function gustTargets(e: Encounter, c: Creature) {
+  return e.enemies(c).filter(x => alive(x) && e.gap(c, x) <= 10 && e.sees(c, x))
+    .sort((a, b) => e.gap(c, b) - e.gap(c, a));
+}
+
+export function northWind(e: Encounter, c: Creature): Action {
+  return {
+    id: 'north-wind', name: 'North Wind', cost: 1, group: 'item', desc: MASTERWORKS.bellows!.text,
+    blocked: c.used.has('bellows') ? 'Used this fight' : !gustTargets(e, c).length ? 'No foes in sight within 10 feet' : null,
+    aim: { kind: 'emanation', radius: 10 },
+    *run() {
+      const foes = gustTargets(e, c);
+      c.used.add('bellows');
+      yield { event: { t: 'gust', id: c.id, targets: foes.map(x => x.id) } };
+      yield e.log(c.name + ' opens the bellows. The north wind blows.', 'good');
+      for (const foe of foes) if (alive(foe) && !e.winner) yield* e.push(c, foe, 15);
+    },
+  };
+}
 
 export const pencilReady = (c: Creature) => has(c, 'pencil') && !c.used.has('pencil');
 export const narrowMiss = (degree: number, total: number, dc: number) => degree === 1 && total < dc && total >= dc - 2;

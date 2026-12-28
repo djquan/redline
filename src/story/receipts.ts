@@ -1,5 +1,7 @@
 /** Written on the cab's receipts. One reply for each returnable find. */
 export const RECEIPTS: Record<string, string> = {
+  bellows: 'The chimney’s clear. I also have my cap back. Would whoever finds the weathercock please let me know which way it’s pointing?',
+  'rescue-lamp': 'The children spotted it before the boat did. We all did the long, short, long together. I thought you’d like to know.',
   pencil: 'He sent me a postcard every week I was away. I kept one because he’d put a little red heart over the i in my name. I’ve got the other ninety-six as well.',
   boxcamera: 'I looked at the last photo. I’d forgotten she took it. It’s all of us, one hand up, trying to show her which button.',
   theatre: 'It was for a girl in the next bed. I was in traction and she’d been in a fire. Between us we could work all four strings.',
@@ -38,6 +40,8 @@ export const CHANGE = 'THIS ONE IS CHOCOLATE. I CHECKED.';
 
 /** What you can discover before deciding whether to give a find back. */
 export const TRACES: Record<string, string> = {
+  bellows: 'An old weathercock, flattened out and nailed to the boards. A few drops of cold rain come out of the nozzle.',
+  'rescue-lamp': 'Three thumb marks worn into the shutter. One long, one short, one long. A woollen thread tied round the handle.',
   pencil: 'Worn down to three inches. A tiny brass collar so you can keep writing when it gets too short to hold.',
   boxcamera: 'A piece of sticking plaster beside the shutter. Three words in square capitals. YOU WERE HERE.',
   theatre: 'A playbill folded under the stage. THE MAN IN THE MOON. In the cast list, two different hands have written “me.”',

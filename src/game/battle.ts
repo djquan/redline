@@ -1,5 +1,5 @@
 import { momentum, recipients } from '../rules/courier';
-import { marchers, stormPath } from '../rules/masterworks';
+import { LAMP_HEAL, gustTargets, lampPatient, marchers, stormPath } from '../rules/masterworks';
 import { swoop } from '../render/masterworks';
 import { crossedFoes } from '../rules/field-lessons';
 import { KAVI } from '../story/market';
@@ -518,6 +518,12 @@ export class Battle {
         for (const at of targets) stage.effects.sparks(at, '#ffe5a1');
         return stage.wait(0.28);
       }
+      case 'gust':
+        stage.lookAtUnit(ev.id);
+        sound.play('surge');
+        stage.effects.ring(stage.middle(ev.id), '#bcf5fd', 4.75, 0.45);
+        for (const id of ev.targets) stage.effects.sparks(stage.middle(id), '#beedfa', 10);
+        return stage.wait(0.27);
       case 'snapshot':
         stage.lookAtUnit(ev.id);
         sound.play('click');
@@ -839,6 +845,14 @@ export class Battle {
                 lines.unshift(foes.length ? '4d6 force where you leave · ' + foes.map(x => x.name).join(', ') : 'No foes at departure');
                 if (condition(c, 'grabbed')) lines.push('Escape the grab');
               }
+              if (action.id === 'stride') {
+                for (const leg of legs) {
+                  const patient = lampPatient(e, c, leg.path[0]!, leg.path.at(-1)!);
+                  if (!patient) continue;
+                  lines.unshift('Lamp · ' + patient.name + ' +' + e.healing(patient, LAMP_HEAL).amount + ' HP');
+                  break;
+                }
+              }
               if (action.id === 'round-trip') lines.unshift('Free return · ' + action.badge + ' Momentum');
               if (action.id === 'cut-through') {
                 const foes = crossedFoes(e, c, path);
@@ -950,6 +964,15 @@ export class Battle {
             else if (kind) hud.tip({ ...here, title: a.name, lines: [a.effect ? `${a.effect(c)} each` : a.desc, eased.length ? names(eased) : 'Nobody here is hurt', ...(a.effect && foes.length ? [`Burns ${names(foes)}`] : [])] });
             else {
               const lines = foes.map(said), risks = friends.map(x => `Hits ${said(x)}`);
+              if (a.id === 'north-wind') {
+                if (foes.length === 1) {
+                  const foe = foes[0]!;
+                  const { path, hazard } = e.shoved(c, foe, 15);
+                  groups.path = path.slice(1);
+                  const feet = (path.length - 1) * 5;
+                  lines[0] = foe.name + ' · ' + (hazard ? hazard.name : feet ? feet + ' feet' : 'Blocked');
+                } else lines.unshift('Push up to 15 feet · farthest first');
+              }
               if (a.spell === 'whistle-stop') lines.unshift('Foes only · lose reaction unless critical save · push 10 feet on failure');
               if (a.spell === 'gravity-well') lines.unshift(c.feats.has('still-point') ? 'Foes only · pull 10 feet and trip on a failed save' : 'Pull 10 feet on a failed save');
               if (fire?.cells.length) {
@@ -973,6 +996,10 @@ export class Battle {
         if (a.id === 'chain-letter' || a.id === 'start-parade') {
           const friends = a.id === 'start-parade' ? marchers(e, c) : [c, ...recipients(e, c)];
           return { cells: friends.flatMap(x => e.cells(x)), friends, foes: [], fire: null };
+        }
+        if (a.id === 'north-wind') {
+          const foes = gustTargets(e, c);
+          return { cells: foes.flatMap(x => e.cells(x)), friends: [], foes, fire: null };
         }
         // Nonmagical emanations use distance, including around cover, just like their effects.
         if (!a.spell && a.aim.kind === 'emanation') {

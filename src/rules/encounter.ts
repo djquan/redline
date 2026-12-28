@@ -45,6 +45,7 @@ export type GameEvent =
   | { t: 'kingfisher'; id: string; target: string }
   | { t: 'snapshot'; id: string }
   | { t: 'shadow'; id: string; torn: boolean }
+  | { t: 'gust'; id: string; targets: string[] }
   | { t: 'parade'; id: string; targets: string[] }
   | { t: 'stormjar'; id: string; targets: string[] }
   | { t: 'bellwire'; id: string }
@@ -661,19 +662,26 @@ export class Encounter {
     this.checkOver();
   }
 
+  /** The same bonuses in a movement preview and at the end of the actual run. */
+  healing(target: Creature, base: number) {
+    const missing = target.maxHp - target.hp;
+    const canHeal = !target.dead && base > 0 && missing > 0;
+    const call = canHeal && has(target, 'house-call');
+    const extra = canHeal && has(target, 'second-helping') && !target.used.has('second-helping');
+    const amount = canHeal ? Math.min(missing, base + (call ? 2 : 0) + (extra ? 4 : 0)) : 0;
+    return { amount, call, extra };
+  }
+
   *heal(target: Creature, amount: number, label = '', source?: Creature, remedy?: 'tiffin' | 'mail-tube'): Flow {
     if (target.dead) return;
     const before = target.hp;
-    if (amount > 0 && before < target.maxHp && has(target, 'house-call')) {
-      amount += 2;
-      label = [label, 'House Call +2'].filter(Boolean).join(' · ');
-    }
-    if (amount > 0 && before < target.maxHp && has(target, 'second-helping') && !target.used.has('second-helping')) {
+    const result = this.healing(target, amount);
+    if (result.call) label = [label, 'House Call +2'].filter(Boolean).join(' · ');
+    if (result.extra) {
       target.used.add('second-helping');
-      amount += 4;
       label = [label, 'Second Helping +4'].filter(Boolean).join(' · ');
     }
-    target.hp = Math.min(target.maxHp, target.hp + amount);
+    target.hp += result.amount;
     yield { event: { t: 'healed', ...(remedy && { remedy }), source: source?.id, id: target.id, amount: target.hp - before } };
     if (target.hp > before) yield this.log(`${target.name} regains ${target.hp - before} HP`, 'good', label);
     if (target.hp > before && source && source.side === target.side && has(source, 'patchwork')) {

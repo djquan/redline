@@ -18214,3 +18214,32 @@ test('the Box Camera can send its owner back at the end of a turn, even after a 
   await expect.poll(pos).toEqual({ x: 8, y: 6 });
   await expect.poll(framed).toBe(false);
 });
+
+test('take the North Wind out of the bag and see who the Rescue Lamp will heal before moving', async ({ page }) => {
+  const resume = await trainingFight(page, {
+    scene: 'metro', time: 'night', seed: 1,
+    party: [{ build: { ...PREMADES[4]!, level: 9 }, boons: ['bellows', 'rescue-lamp'], at: { x: 8, y: 6 }, state: { hp: 31 } }],
+    foes: [{ id: 'zombie-shambler', name: 'Gus', at: { x: 10, y: 6 }, hp: 90 }],
+  });
+  await page.getByRole('tab', { name: 'Gear' }).tap();
+  await page.locator('[data-action=north-wind]').tap();
+  const tip = page.locator('.tip');
+  await expect(tip).toContainText('Gus');
+  await expect(tip).toContainText('Gus · 5 feet');
+  expect(await lost(page, '.tip')).toEqual([]);
+  await page.getByRole('button', { name: 'Use North Wind' }).tap();
+  await expect.poll(() => page.evaluate(() => window.redline.battle!.e.get('foe-0').pos.x)).toBe(11);
+  await page.getByRole('tab', { name: 'Move' }).tap();
+  await page.locator('[data-action=stride]').tap();
+  const spot = await page.evaluate(() => window.redline.stage.screenOf({ x: 11, y: 5 }));
+  await page.touchscreen.tap(spot.x, spot.y);
+  await expect(tip).toContainText('Lamp');
+  await expect(tip).toContainText('Grukka Two-Rivers +15 HP');
+  expect(await lost(page, '.tip')).toEqual([]);
+  await tip.locator('.go').tap();
+  const health = () => page.evaluate(() => window.redline.battle!.e.get('grukka').hp);
+  await expect.poll(health).toBe(46);
+  await page.setViewportSize({ width: 742, height: 361 });
+  await resume();
+  expect(await health()).toBe(46);
+});

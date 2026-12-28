@@ -238,6 +238,7 @@ test('even a collector with every prior drop still has fresh treasures to look f
     [6, ['bandstand', 'snail']],
     [7, ['theatre', 'alleycat']],
     [8, ['pencil', 'boxcamera']],
+    [9, ['bellows', 'rescue-lamp']],
   ] as const) {
     w.tale.level = level;
     const draw = () => spoils(rng, w.tale, w.party(), 1, false);
@@ -402,4 +403,65 @@ test('photograph a charging melee foe with the last action and send it back afte
   expect(stepped).toBe(true);
   expect(dog.pos).toEqual({ x: 11, y: 3 });
   expect(dog.effects.find(f => f.id === 'snapshot')).toBeUndefined();
+});
+
+test('the bellows reach the far foe first, so the near one can follow, but spare friends and anyone behind cover', () => {
+  const c = hero('grukka'), ally = hero('maren'), near = foe('wolf'), far = foe('wolf', 1), out = foe('wolf', 2), hidden = foe('wolf', 3);
+  const e = arena([[c, 4, 4], [near, 5, 4], [far, 6, 4], [out, 4, 7], [hidden, 4, 2], [ally, 3, 4]]);
+  BOONS.bellows!.grant(c);
+  e.grid.at({ x: 4, y: 3 })!.sight = true;
+  const wind = () => act(e, c, 'north-wind');
+  expect(wind().events).toContainEqual({ t: 'gust', id: c.id, targets: [far.id, near.id] });
+  expect([far.pos.x, near.pos.x]).toEqual([9, 8]);
+  expect([ally.pos.x, out.pos.y, hidden.pos.y]).toEqual([3, 7, 2]);
+  wind();
+  expect(c.turn.actions).toBe(2);
+});
+
+test('the Rescue Lamp waits for a full run, then saves a fallen friend once before helping the walking wounded', () => {
+  const c = hero('grukka'), ally = hero('maren'), far = hero('brannoch'), dog = foe('wolf');
+  const e = arena([[c, 2, 4], [ally, 6, 5], [far, 12, 4], [dog, 7, 1]]);
+  BOONS['rescue-lamp']!.grant(c);
+  ally.hp = far.hp = 0;
+  ally.dying = far.dying = 1;
+  c.hp = 1;
+  const stride = (x: number) => act(e, c, 'stride', { point: { x, y: 4 } });
+  stride(4);
+  expect(c.used.has('rescue-lamp')).toBe(false);
+  stride(7);
+  expect(ally.dying).toBe(0);
+  expect(ally.hp).toBe(15);
+  expect(c.hp).toBe(1);
+  expect(c.used.has('rescue-lamp')).toBe(true);
+  stride(10);
+  expect(far.hp).toBe(0);
+});
+
+test('a lamp stays lit if nobody in sight is hurt and can heal the wearer on a later Stride', () => {
+  const c = hero('grukka'), ally = hero('maren'), dog = foe('wolf');
+  const e = arena([[c, 2, 4], [ally, 5, 6], [dog, 11, 2]]);
+  BOONS['rescue-lamp']!.grant(c);
+  ally.hp = 1;
+  e.grid.at({ x: 5, y: 5 })!.sight = true;
+  act(e, c, 'stride', { point: { x: 5, y: 4 } });
+  expect(c.used.has('rescue-lamp')).toBe(false);
+  c.hp = 1;
+  act(e, c, 'stride', { point: { x: 8, y: 4 } });
+  expect(c.hp).toBe(16);
+  expect(ally.hp).toBe(1);
+});
+
+test('the lamp forecast respects missing HP, House Call and the one use of Second Helping without spending it', () => {
+  const c = hero('maren'), e = arena([[c, 2, 2], [foe('wolf'), 11, 1]]);
+  c.maxHp = 40;
+  c.hp = 2;
+  c.feats.add('second-helping');
+  c.feats.add('house-call');
+  expect(e.healing(c, 15).amount).toBe(21);
+  expect(c.used.has('second-helping')).toBe(false);
+  drive(e.heal(c, 15));
+  expect(c.hp).toBe(23);
+  expect(e.healing(c, 15).amount).toBe(17);
+  c.hp = 38;
+  expect(e.healing(c, 15).amount).toBe(2);
 });

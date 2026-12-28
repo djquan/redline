@@ -53,7 +53,56 @@ function mitt() {
 }
 
 export const workPins = [['pilot', pilotPin], ['snail', snailPin], ['alleycat', catPin], ['pencil', pencil]] as const;
-export const workBags = [['boxcamera', boxCamera], ['theatre', theatre], ['bandstand', bandstand], ['glasshouse', glasshouse], ['mitt', mitt], ['kingfisher', kingfisher], ['stormjar', stormJar]] as const;
+export const workBags = [['bellows', bellows], ['rescue-lamp', rescueLamp], ['boxcamera', boxCamera], ['theatre', theatre], ['bandstand', bandstand], ['glasshouse', glasshouse], ['mitt', mitt], ['kingfisher', kingfisher], ['stormjar', stormJar]] as const;
+
+function rescueLamp() {
+  const { cord, oval, round, panel, finish } = swatch('rescue-lamp');
+  const sea = '#108877';
+  round(sea, 0.153, 0.168, 0.072, 0, -0.169, 0);
+  round(brass, 0.155, 0.154, 0.022, 0, -0.119, 0);
+  round('#ffbd41', 0.107, 0.114, 0.227, 0, -0.001, 0);
+  oval('#fff7c5', 0.072, 0.096, 0.046, -0.016, -0.001, 0.075);
+  round(brass, 0.173, 0.17, 0.024, 0, 0.111, 0);
+  round(sea, 0.102, 0.163, 0.072, 0, 0.151, 0);
+  round(navy, 0.068, 0.072, 0.029, 0, 0.195, 0);
+  for (const s of [-1, 1]) {
+    panel(sea, 0.025, 0.239, 0.058, 0.132 * s, 0, 0);
+    panel(navy, 0.016, 0.314, 0.014, 0, 0, 0.124, s * 0.78);
+  }
+  cord(navy, 0.014, [[-0.135,0.08,0],[-0.142,0.193,0],[0,0.288,0],[0.142,0.193,0],[0.135,0.08,0]]);
+  cord('#e23942', 0.013, [[-0.1,0.264,0],[-0.032,0.285,0],[0.015,0.289,0]]);
+  return finish();
+}
+
+function bellows() {
+  const { oval, round, panel, finish } = swatch('north-wind');
+  const mahogany = '#99412d', russet = '#c95b39';
+  for (const side of [-1, 1]) {
+    panel(mahogany, 0.064, 0.167, 0.092, 0.083 * side, 0.185, 0, -0.34 * side);
+    panel(brass, 0.076, 0.026, 0.098, 0.105 * side, 0.241, 0, -0.34 * side);
+  }
+  for (const z of [-0.054, 0, 0.054]) {
+    oval(z ? mahogany : strap, 0.181, 0.181, 0.046, 0, 0.023, z);
+  }
+  oval(russet, 0.151, 0.155, 0.025, 0, 0.023, 0.074);
+  for (let i = 0; i < 9; i++) {
+    const a = 0.2 + i * 0.654;
+    oval(brass, 0.014, 0.014, 0.013, 0.131 * Math.cos(a), 0.02 + 0.132 * Math.sin(a), 0.094);
+  }
+  oval(brass, 0.053, 0.034, 0.01, 0, 0.05, 0.106);
+  oval(brass, 0.026, 0.036, 0.011, -0.036, 0.075, 0.106);
+  panel(cream, 0.029, 0.012, 0.011, -0.069, 0.081, 0.105, 0.17);
+  oval(navy, 0.006, 0.006, 0.004, -0.043, 0.088, 0.118);
+  for (let i = 0; i < 3; i++) {
+    panel(brass, 0.055, 0.013, 0.012, 0.055, 0.054 + 0.013 * i, 0.105, 0.29 + 0.3 * i);
+    oval('#d42723', 0.008, 0.012, 0.009, -0.049 + i * 0.013, 0.111, 0.104);
+  }
+  panel(brass, 0.012, 0.031, 0.013, 0, 0.011, 0.104);
+  round(brass, 0.082, 0.032, 0.11, 0, -0.193, 0);
+  round(navy, 0.037, 0.037, 0.032, 0, -0.252, 0);
+  round(brass, 0.046, 0.046, 0.022, 0, -0.27, 0);
+  return finish();
+}
 
 function pencil() {
   const { panel, round, finish } = swatch('proofreader');

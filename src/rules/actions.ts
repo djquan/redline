@@ -3,7 +3,7 @@ import { type Attack, type Creature, alive, attackLimit, condition, fortune, has
 import { CONSUMABLES } from './data/gear';
 import type { Encounter, Flow, StrikeOptions } from './encounter';
 import { type Pt, type Walk, distance, key, unkey } from './grid';
-import { bloom, BLOOM, WATERING, narrowMiss, pencilReady, takePicture, castShadow, startParade, flyKingfisher, uncorkStorm } from './masterworks';
+import { MASTERWORKS, bloom, BLOOM, WATERING, LAMP_HEAL, lampPatient, northWind, narrowMiss, pencilReady, takePicture, castShadow, startParade, flyKingfisher, uncorkStorm } from './masterworks';
 import { BELLWIRE, cutThrough, roundTrip } from './field-lessons';
 import { courierActions } from './courier';
 import { driveBack, lightFingers, reelIn } from './training';
@@ -231,7 +231,21 @@ export function actionsFor(e: Encounter, c: Creature): Action[] {
 
   // ---- movement ----
   const immobile = stuck && 'You’re held in place';
-  add({ id: 'stride', name: 'Stride', cost: 1, group: 'move', desc: `Move up to ${e.speed(c)} feet.`, blocked: immobile || (prone && 'Stand up first'), aim: { kind: 'move', walks: () => e.walks(c, e.speed(c)) }, run: function* (x) { const w = e.walks(c, e.speed(c)).get(key(x.point!)); if (w) yield* e.walk(c, w.path); } });
+  add({ id: 'stride', name: 'Stride', cost: 1, group: 'move', desc: `Move up to ${e.speed(c)} feet.` +
+      (has(c, 'rescue-lamp') && !c.used.has('rescue-lamp') ? ' ' + MASTERWORKS['rescue-lamp']!.text : ''),
+    blocked: immobile || (prone && 'Stand up first'), aim: { kind: 'move', walks: () => e.walks(c, e.speed(c)) },
+    *run(x) {
+      const w = e.walks(c, e.speed(c)).get(key(x.point!));
+      if (!w) return;
+      const start = c.pos;
+      yield* e.walk(c, w.path);
+      const patient = lampPatient(e, c, start, c.pos);
+      if (patient) {
+        c.used.add('rescue-lamp');
+        yield* e.heal(patient, LAMP_HEAL, 'Rescue Lamp', c);
+      }
+    },
+  });
   const freeStep = has(c, 'green-laces') && t.actions > 0 && !t.free.has('green-laces');
   add({ id: 'step', name: 'Step', cost: freeStep ? 0 : 1, group: 'move',
     desc: (freeStep ? 'Signal Green Laces · Free this turn. ' : '') + 'Move 5 feet without provoking reactions.',
@@ -430,6 +444,7 @@ export function actionsFor(e: Encounter, c: Creature): Action[] {
     },
   });
 
+  if (has(c, 'bellows')) add(northWind(e, c));
   if (has(c, 'boxcamera')) add(takePicture(e, c));
   if (has(c, 'theatre')) add(castShadow(e, c));
   if (has(c, 'bandstand')) add(startParade(e, c));
