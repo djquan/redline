@@ -147,7 +147,8 @@ export function pennantRail() {
 }
 
 /** The sycamore was planted on second base. Another tree can arrive on foot. */
-export function outfielder(pear = false) {
+export function outfielder(kind: 'sycamore' | 'pear' | 'walking' = 'sycamore') {
+  const pear = kind !== 'sycamore';
   const g = new THREE.Group(), bark = mat('#895239'), trunk = mat('#583229'), fruit = mat('#fcd25c');
   const leaves = (pear ? ['#0c654c', '#69ae44', '#3d934b', '#b2cf66'] : ['#b04c29', '#ed8c2e', '#d7562c', '#ffbd45']).map(c => mat(c));
   cyl(g, 0.29, 0.63, 4.68, 0, 0, 0, bark, 8);
@@ -155,7 +156,7 @@ export function outfielder(pear = false) {
     const arm = new THREE.Group();
     arm.rotation.y = 1.0472 * i;
     const h = 3.91 + (i % 3) * 0.48;
-    cyl(arm, 0.109, 0.43, 1.35, 0.65, -0.141, 0, trunk, 6).rotation.z = -1.89;
+    if (kind !== 'walking') cyl(arm, 0.109, 0.43, 1.35, 0.65, -0.141, 0, trunk, 6).rotation.z = -1.89;
     cyl(arm, 0.13, 0.25, 2.52, 0.76, h - 1.83, 0, bark, 7).rotation.z = -0.82;
     for (let n = 0; n < 3; n++) {
       const x = 1.61 + n * 0.47, y = h + Math.sin(n * 2.2) * 0.52;
@@ -165,14 +166,25 @@ export function outfielder(pear = false) {
       crown.castShadow = crown.receiveShadow = true;
       arm.add(crown);
       if (pear) {
-        orb(arm, x, y - 0.71, -0.65 + n * 0.68, 0.19, fruit).scale.y = 1.23;
-        cyl(arm, 0.025, 0.045, 0.37, x, y - 0.49, -0.65 + n * 0.68, bark, 5);
+        const px = n === 2 ? x + 1.3 : x + 0.19, pz = n ? n * 0.78 - 0.39 : -1.91;
+        const py = n === 2 ? y + 0.38 : y - 0.81;
+        orb(arm, px, py, pz, 0.23, fruit).scale.y = 1.11;
+        orb(arm, px, py + 0.21, pz, 0.151, fruit).scale.y = 1.22;
+        const branch = new THREE.Vector3(x - px, y + 0.31 - py, n * 0.52 - 0.8 - pz);
+        const stem = cyl(arm, 0.069, 0.042, branch.length(), px, 0, pz, bark, 5);
+        stem.position.set(px, py + 0.29, pz).addScaledVector(branch, 0.5);
+        stem.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), branch.normalize());
       }
     }
     g.add(arm);
   }
   orb(g, 0, 6.18, 0, 1.98, leaves[1]!);
   if (pear) {
+    const height = kind === 'walking' ? 0.82 : 1.08;
+    box(g, 2.22, 1.08, 0.07, 0, height - 0.06, 0.65, fruit);
+    box(g, 2.11, 0.96, 0.08, 0, height, 0.72, sign([{ text: '6:15', size: 182 }], 2.11, 0.96, '#15583e'));
+  }
+  if (kind === 'pear') {
     g.name = 'birthday-pear';
     const mitt = new THREE.Group(), hide = mat('#cc6528'), ball = mat('#fff1de');
     cyl(g, 0.07, 0.18, 2.21, 1.13, 1.47, 0.55, bark, 7).rotation.z = -1.23;
@@ -186,7 +198,6 @@ export function outfielder(pear = false) {
     mitt.rotation.y = 0.69;
     mitt.rotation.z = -0.47;
     g.add(batchSolids(mitt, [hide, ball]));
-    box(g, 1.71, 0.8, 0.08, 0, 1.42, 0.6, sign([{ text: '6:15', size: 172 }], 1.71, 0.8, '#15583e'));
   }
   return batchSolids(g, [trunk, bark, fruit, ...leaves]);
 }

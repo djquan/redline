@@ -1,3 +1,5 @@
+import { seedLibrary } from './seed-library';
+import { greenStop, walkingPear } from './six-fifteen';
 import { bedsidePhone } from './clock-room';
 import { birthdayCake, outfielder, partyPost, pennantRail, ringToss } from './ball-field';
 import * as THREE from 'three';
@@ -103,6 +105,7 @@ const BUILDERS: Record<string, (variant: number) => THREE.Group> = {
   vault,
   obelisk: monument, 'ghost-tower': ghostTower, memorial,
   slide, swings, cake: birthdayCake, balloons: partyPost, bunting: pennantRail,
+  'seed-library': seedLibrary, 'walking-pear': walkingPear, 'green-stop': greenStop,
   sycamore: () => outfielder(), 'ring-toss': ringToss,
   letterpress, 'type-case': typeCase,
   'desk-pair': desk, 'school-board': timetable, 'classroom-door': classroomDoor, 'alarm-bell': alarmBell, 'lesson-clock': lessonClock,

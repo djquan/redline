@@ -15108,6 +15108,47 @@ test('a completed old save can follow the call with a replacement for Denise', a
   expect(after.tale.ending).toBe('forward');
 });
 
+test('the six-fifteen pear walks in and the seed library steps off the borrowed floor', async ({ page }) => {
+  await page.setViewportSize({ width: 725, height: 417 });
+  await openStory(page, 'line-1', tale(['maren', 'pip'], w => {
+    w.tale.level = 4; w.end('forward'); w.flag('ada-ticket');
+  }), 27, { pace: 1.25 });
+  const grove = () => page.evaluate(() => {
+    const set = window.redline.stage.world;
+    const feet = set.getObjectByName('six-fifteen');
+    return {
+      pear: feet?.visible, moving: (feet?.position.z ?? 0) > 0.01,
+      bench: set.getObjectByName('green-bench')?.visible,
+      house: set.getObjectByName('seed-library')?.position.y,
+      boards: set.getObjectByName('plover-boards')?.visible,
+    };
+  });
+  await reach(page, '[data-choice=green]');
+  await reach(page, '.dialogue:has-text("wide turn") .next');
+  await expect.poll(grove).toMatchObject({ pear: true, moving: true });
+  await expect(page.locator('.dialogue')).toContainText('Right on time');
+  await page.locator('.dialogue .next').tap();
+  await expect(page.locator('.marker:has-text("Read the bench")')).toBeVisible();
+  const before = await grove();
+  expect(before).toMatchObject({ pear: true, moving: false, boards: true, bench: true });
+  expect(before.house).toBeGreaterThan(1);
+  await reach(page, '.marker:has-text("Read the bench")');
+  await reach(page, '[data-choice=lumber]');
+  await reach(page, '.dialogue:has-text("every old lady") .next');
+  await expect(page.locator('.dialogue')).toContainText('pencil mark');
+  await reach(page, '.dialogue:has-text("pencil mark") .next');
+  await expect(page.locator('.dialogue')).toContainText('boards start home');
+  expect(await grove()).toMatchObject({ bench: false, boards: false, house: 0 });
+  await expect.poll(() => page.evaluate(() => window.redline.stage.world.getObjectByName('home-parade')?.visible)).toBe(true);
+  await page.setViewportSize({ width: 345, height: 655 });
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.dialogue')).toContainText('boards start home');
+  expect(await grove()).toEqual({ pear: true, moving: false, bench: false, boards: false, house: 0 });
+  await reach(page, '.dialogue:has-text("six silver") .next');
+  await expect.poll(async () => (await saved(page)).tale.flags).toContain('green-bench-gone');
+});
+
 test('Joe’s dinner · eleven seated guests, one empty place and a warm plate after a reload', async ({ page }) => {
   test.setTimeout(105_000);
   await page.setViewportSize({ width: 356, height: 650 });
@@ -16050,6 +16091,40 @@ test('Birdie can walk up to her dad and go through Number Six before the call fo
   ]));
 });
 
+test('a thirsty pear follows the storm drains under the bike path to left field', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 721, height: 458 });
+  await openStory(page, 'spillway-2', tale(['grukka'], w => {
+    w.end('seated'); w.tale.level = 10;
+    w.flag('spillway-blue'); w.flag('found-spillways');
+  }), 283, { pace: 1 });
+  await reach(page, '.marker:has-text("Green ·")');
+  await reach(page, '[data-choice=pipe-green]');
+  await reach(page, '.marker:has-text("Water the pear")');
+  await expect(page.locator('.dialogue')).toContainText('hydrant', { timeout: 12_000 });
+  const street = () => page.evaluate(() => {
+    const set = window.redline.stage.world;
+    const covers = set.getObjectByName('pear-drains')?.children ?? [];
+    return {
+      pear: set.getObjectByName('six-fifteen')?.visible,
+      drinking: set.getObjectByName('drinking-root')?.visible,
+      bag: set.getObjectByName('lunch-sack')?.visible,
+      covers: covers.length,
+      raised: covers.some(c => c.position.y > 0.3),
+    };
+  });
+  expect(await street()).toEqual({ pear: true, drinking: true, bag: true, covers: 5, raised: false });
+  await reach(page, '.marker:has-text("Set the lights")');
+  await reach(page, '[data-choice=root-route]');
+  await expect.poll(street).toMatchObject({ raised: true });
+  await expect(page.locator('.dialogue')).toContainText('left field');
+  expect(await street()).toEqual({ pear: false, drinking: false, bag: false, covers: 5, raised: false });
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.dialogue')).toContainText('left field');
+  expect(await street()).toMatchObject({ pear: false, drinking: false, covers: 5, raised: false });
+});
+
 test('two of four lines take the river, including a detour to compare and a reload between handles', async ({ page }) => {
   test.setTimeout(160_000);
   await page.setViewportSize({ width: 390, height: 670 });
@@ -16073,6 +16148,8 @@ test('two of four lines take the river, including a detour to compare and a relo
   await reach(page, '[data-choice=pipe-green]');
   await reach(page, '.marker:has-text("Bench · Timetable")');
   await expect(page.locator('.dialogue')).toContainText('ball field', { timeout: 12_000 });
+  expect(await page.evaluate(() => window.redline.stage.world.getObjectByName('bench-sprouts')?.visible)).toBe(true);
+  expect(await page.evaluate(() => window.redline.stage.world.getObjectByName('home-parade')?.visible)).toBe(false);
   await reach(page, '.marker:has-text("Car radio")');
   await expect(page.locator('.dialogue')).toContainText('traffic report', { timeout: 12_000 });
   await reach(page, '.marker:has-text("Water the pear")');

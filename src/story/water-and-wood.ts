@@ -75,11 +75,16 @@ export const BLUE: Chapter['play'] = async (d, w) => {
 
 export const GREEN: Chapter['play'] = async (d, w) => {
   await d.scene('orchard', 'dusk');
+  await d.showObject('six-fifteen', false);
   const gardener = { ...LEON, id: 'extra-leon', at: { x: 8, y: 5 }, facing: { x: 5, y: 8 } };
   await d.crowd([gardener]);
   await d.look({ x: 7.8, y: 4.3 }, 1.08);
   await d.say(null, 'Green Line. The Walking Orchard.', 'A bus stop leans out of the weeds. Someone has taped a new timetable over the old one. It gives the arrival times of individual trees.');
   await d.say(LEON, 'Mind your toes. That’s the six-fifteen pear backing in. She’s got a wide turn.');
+  await d.look({ x: 16.7, y: 1.1 }, 0.84);
+  await d.showObject('pear-arrives', true);
+  await d.look({ x: 15.5, y: 0.15 }, 0.71);
+  await d.say(null, 'The pear tests the curb with one long toe. A green sign swings round on her trunk. “6:15.” Right on time.');
   const found = await d.roam([
     { id: 'bench', label: 'Read the bench', at: { x: 13, y: 9 } },
     { id: 'car', label: 'Try the car radio', at: { x: 4, y: 4 }, footprint: [{ x: 4, y: 4 }, { x: 5, y: 4 }] },
@@ -87,14 +92,17 @@ export const GREEN: Chapter['play'] = async (d, w) => {
   ]);
   if (found === 'bench') {
     w.flag('green-bench');
+    await d.look({ x: 13.5, y: 9.5 }, 0.56);
     await d.say(null, 'On the underside of the seat somebody has written in marker. “If found outside Anacostia, please water thoroughly and point toward home.”');
   } else if (found === 'car') {
     w.flag('green-radio');
     await d.say(null, 'The radio plays the traffic report. The announcer is crying with laughter. “It’s a whole block now. It just ran the light at Good Hope Road.”');
     if (w.has('radio-air')) await d.say(null, 'You know Lou’s laugh. He’s left the microphone on. A voice behind him says, “Send the trucks down to Plover.”');
   }
-  await d.say(LEON, 'That house was a seed library. We were going to move it on a flatbed. Got as far as taking the wheels off the truck.',
-    'It grew legs. Now it’s walking on somebody’s floorboards. I could get them off if it would stand still for five minutes.');
+  await d.look({ x: 10, y: 1 }, 0.75);
+  await d.say(null, 'The seed library has four legs. Each foot wears a shoe made of green floorboards.');
+  await d.say(LEON, 'We were going to move it on a flatbed. Got as far as taking the wheels off the truck. Then it grew legs.',
+    'Those boards came out of a kitchen on Plover Street. I could get them off if it would stand still for five minutes.');
   const move = await d.choose(LEON, 'The dogs think it’s a great big stick. They’re about to pull the place apart.', [
     ...only(w.has('ada-pear'), { id: 'stem', text: 'Plant the stem outside the library.', why: 'Ada gave you the key' }),
     ...only(w.has('punch-blue') && w.has('green-bench'), { id: 'water', text: 'Water it with the Blue ticket. Point toward home.', why: 'The inscription on the bench' }),
@@ -120,6 +128,7 @@ export const GREEN: Chapter['play'] = async (d, w) => {
     w.regard('grukka', 1);
   } else if (move.id === 'lumber') {
     w.flag('green-bench-gone');
+    await d.showObject('green-bench', false);
     await d.say(LEON, 'I hope you’re good at writing letters. I’m going to need one for every old lady on this route.');
   } else {
     await d.say(null, move.id === 'stem' ? 'The stem turns a quarter turn in the soil. You hear a bolt slide back. A little green door opens in the library wall.'
@@ -127,6 +136,8 @@ export const GREEN: Chapter['play'] = async (d, w) => {
     w.flag('green-library');
   }
   await d.say(LEON, 'Look at this. Someone’s been measuring a kid against the skirting. See that last pencil mark? She’s just passed the windowsill.');
+  await d.look({ x: 11.4, y: 2.87 }, 0.9);
+  await d.showObject('floor-home', true);
   await d.say(null, 'You take a rubbing of the marks. Leon bites a hole in the ticket and threads a pear cutting through it. The boards start home in single file.');
   w.did('Leon returned the floor of Number Six. A cutting from the walking pear travels with your ticket.');
 };

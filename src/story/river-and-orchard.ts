@@ -121,7 +121,8 @@ async function busRoute(d: Director, w: World) {
       await d.say(null, '“Water main’s gone at the river. Take the local. Repeat, the express road’s closed to all traffic, including trees.”');
       w.flag('pear-traffic');
     } else {
-      await d.look({ x: 12, y: 5 }, 0.68);
+      await d.look({ x: 12.6, y: 5.02 }, 0.53);
+      await d.showObject('pear-sips', true);
       await d.say(null, 'You open the hydrant a crack. A root creeps out from under the sidewalk and takes a long drink. A brown paper lunch bag floats out of the drain.');
       await d.say(null, 'Inside, a game schedule. The home team hasn’t won a game since somebody planted a sycamore on second base.');
       w.flag('pear-drink');
@@ -134,7 +135,14 @@ async function busRoute(d: Director, w: World) {
     { id: 'express-pear', text: 'Straight through on the green. Express.', why: w.has('pear-traffic') ? 'The main is broken' : undefined },
     { id: 'slow-pear', text: 'Hold the red light and walk out in front of her.', check: { skill: 'survival', dc: 27 }, why: 'Lead her into the park by hand' },
   ]);
-  if (turn.id === 'express-pear' || turn.passed === false) {
+  const express = turn.id === 'express-pear' || turn.passed === false;
+  if (w.has('pear-drink')) {
+    await d.showObject('drinking-root', false);
+    await d.showObject('lunch-sack', false);
+  }
+  await d.look(turn.id === 'root-route' ? { x: 14.2, y: 2.8 } : { x: 15.5, y: 1.5 }, 0.98);
+  await d.showObject(express ? 'pear-straight' : turn.id === 'root-route' ? 'pear-dives' : 'pear-turns', true);
+  if (express) {
     await d.say(null, turn.passed === false ? 'She nudges you gently onto the verge and goes straight ahead.' : 'The block goes straight through the light at a good clip.');
     await d.say(LEON, 'Broken main. She’ll sit in that puddle for a week. Pass me that wrench.');
     const backup = await d.choose(LEON, 'If we pull up the water pipe we can run it right into her roots. Takes the drinking fountains out of service.', [
@@ -154,6 +162,10 @@ async function busRoute(d: Director, w: World) {
 
 export const BALL_FIELD: Chapter['play'] = async (d, w) => {
   await d.scene('orchard', 'day');
+  await d.showObject('floor-home', true, false);
+  await d.showObject('home-parade', false);
+  await d.showObject('bike-path', true);
+  if (w.has('green-bench-gone')) await d.showObject('bench-sprouts', true);
   await d.crowd([here(LEON, 'leon', 8, 5, 7, 4)]);
   await d.look({ x: 8, y: 5 }, 0.93);
   await d.say(LEON, 'Get the six-fifteen pear off this street and I can give her a river to drink. She’ll send a root through the tunnel. Thick as a footbridge.');

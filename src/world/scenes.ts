@@ -1099,10 +1099,10 @@ export const SCENES: Record<string, Scene> = {
       '........""".....""..', '.""...""..........""',
     ],
     props: [
-      ...[0, 2, 6, 7, 12, 15, 18].map((x, i) => at(i % 3 ? 'pine' : 'pine-gold', x, i % 2)),
-      at('rowhouse', 8, 0), at('traffic-light', 7, 4), at('sedan', 4, 4, 1, { tint: '#71875e' }),
+      ...[0, 2, 6, 7, 12, 15, 18].map((x, i) => at(x === 15 ? 'walking-pear' : i % 3 ? 'pine' : 'pine-gold', x, i % 2)),
+      at('seed-library', 8, 0), at('traffic-light', 7, 4), at('sedan', 4, 4, 1, { tint: '#71875e' }),
       at('pine-small', 2, 6), at('holly', 3, 5), at('park-bench', 6, 6), at('bush', 7, 6), at('litter', 6, 7),
-      at('hydrant', 12, 5), at('pine-gold', 18, 6), at('bush', 17, 7), at('park-bench', 13, 9, 2),
+      at('hydrant', 12, 5), at('pine-gold', 18, 6), at('bush', 17, 7), at('green-stop', 13, 9),
       at('dead-tree', 1, 9), at('bush', 9, 11), at('bush', 10, 11), at('bush', 15, 11), at('streetlight', 16, 10),
       at('pine-gold-small', 19, 12), at('pine-small', 1, 13), at('pine-gold-small', 12, 13), at('pine', 19, 2),
     ],

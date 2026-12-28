@@ -51,7 +51,7 @@ for (const id of selected.length ? selected : ids) {
       loft: [5.25, 1.25, 0.97],
       kitchen: [7.5, 2.4, 0.95],
       tidecourt: [9.6, 4, 1.15],
-      orchard: [7.8, 3.9, 1.26],
+      orchard: [10.05, 3.78, 1.24],
       kiln: [9.4, 2.9, 1.12],
       annuity: [9.4, 4.2, 1.28],
       yard: [10.8, 3.16, 1.1],

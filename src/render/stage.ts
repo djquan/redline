@@ -46,7 +46,8 @@ import { spill } from './spills';
 import { expressWarning } from './express';
 import { type Pt, same } from '../rules/grid';
 import type { Look } from '../rules/look';
-import type { SupperShot, Bystander, StoryShot } from '../story/director';
+import { greenMove, stormDrains } from './six-fifteen';
+import type { GreenMove, SupperShot, Bystander, StoryShot } from '../story/director';
 import { type Placed, footprintOf, propDef } from '../world/props';
 import type { Scene, TimeOfDay } from '../world/scenes';
 import { arrangeMarkers, edgeButton, explorationFrame, tipReaches } from './markers';
@@ -1103,17 +1104,23 @@ export class Stage {
     this.camp?.detail(item, visible, hero);
   }
 
+  async orchardMove(route: GreenMove, animate: boolean) {
+    const move = greenMove(this.set, route);
+    if (move) await this.transition(animate, route === 'floor-home' || route === 'pear-sips' ? 1.46 : 2.4, move);
+  }
+
   async carryVote(animate: boolean) {
     const slide = carryMotion(this.set);
     if (slide) await this.transition(animate, 0.78, slide);
   }
 
   showObject(name: string, visible: boolean, lead?: string, animate = true) {
+    if (visible && name === 'bike-path' && !this.set.getObjectByName(name)) this.set.add(stormDrains());
     if (visible && name === 'town-hall' && !this.set.getObjectByName(name)) this.set.add(townHall());
     if (visible && name === 'motion-carried') { void this.carryVote(animate); return; }
     if (name.startsWith('quoit-') && visible) { void this.pitchRing(name, false); return; }
     if (name === 'birthday-pear' && visible && !this.set.getObjectByName(name)) {
-      const tree = outfielder(true);
+      const tree = outfielder('pear');
       tree.position.set(5, 0, 5);
       this.set.add(tree);
       this.makeTall(tree);
