@@ -63,6 +63,19 @@ export const RUN_FOES: MonsterDef[] = [
 
 // These original opponents are available in practice. Keep the Last Train's seeded pool intact.
 const otherLines: MonsterDef[] = [
+  { id: 'night-shift', name: 'Night Shift', level: 3, size: 'large', traits: ['construct', 'mindless'],
+    hp: 55, ac: 18, fort: 11, ref: 6, will: 7, perception: 8, speed: 20, abil: [5, 1, 4, -5, 1, 0], skills: { athletics: 10 },
+    attacks: [atk('Clinker', 10, '1d8+4', 'bludgeoning', 'reach unarmed', { extra: [{ dice: '1d4', type: 'fire' }] }),
+      atk('Hot coals', 9, '1d8+2', 'fire', 'unarmed', { range: 25, reload: 0 })],
+    feats: [], immune: ['disease', 'poison', 'bleed', 'mental', 'fire'], weak: { cold: 6 },
+    vision: 'darkvision', role: 'brute', world: 'old', body: 'night-shift',
+    desc: 'A walking stove with a long shovel. Both attacks can set oil alight. Fireproof, weak to cold.' },
+  { id: 'bell-ray', name: 'Bell Ray', level: 2, size: 'medium', traits: ['animal', 'amphibious'],
+    hp: 34, ac: 16, fort: 6, ref: 10, will: 7, perception: 8, speed: 30, abil: [1, 4, 1, -3, 2, 1], skills: { acrobatics: 10 },
+    attacks: [atk('Tail barb', 9, '1d6+2', 'piercing', 'agile finesse unarmed'), atk('Discharge', 9, '1d6+1', 'electricity', 'unarmed', { range: 35, reload: 0 })],
+    feats: ['river-stride'], immune: ['electricity'], weak: { piercing: 4 },
+    vision: 'low-light', role: 'archer', world: 'both', body: 'bell-ray',
+    desc: 'Skims over water. A shock in the shallows jumps to other waders within 15 feet. Keep to dry ground. Immune to electricity, weak to piercing.' },
   { id: 'red-kite', name: 'Red Kite', level: 2, size: 'medium', traits: ['construct', 'mindless'],
     hp: 31, ac: 16, fort: 6, ref: 10, will: 5, perception: 9, speed: 30, abil: [2, 4, 1, -5, 2, 0], skills: { acrobatics: 10 },
     attacks: [atk('Bill', 9, '1d6+3', 'piercing', 'agile unarmed'), atk('Towline', 9, '1d6+2', 'slashing', 'unarmed', { range: 40, reload: 0, onHit: 'reel' })],

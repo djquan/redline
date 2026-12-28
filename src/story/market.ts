@@ -9,7 +9,7 @@ export const KAVI: Required<Speaker> = {
 export const LUZ: Required<Speaker> = {
   name: 'Luz', look: { ...TRAVELLER, skin: '#c0734e', cloth: '#6d3d99', accent: '#ffb450', features: ['red-sneakers', 'post-coat'] },
 };
-const JOE: Required<Speaker> = {
+export const JOE: Required<Speaker> = {
   name: 'Joe Thursday', look: { ...TRAVELLER, cloth: '#892e28', accent: '#efaa42', features: ['cap', 'glasses'] },
 };
 

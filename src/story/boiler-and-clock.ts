@@ -1,0 +1,127 @@
+import type { Cast } from '../rules/monster';
+import type { Chapter, Speaker } from './director';
+import { VERA } from './fire-and-silver';
+import { JOE } from './market';
+import { here } from './number-six';
+import { TRAVELLER, as, only } from './people';
+
+const firebox: Cast[] = [
+  { id: 'night-shift', hpByParty: [21, 35, 43, 58], at: { x: 12, y: 6 } },
+  { id: 'ticket-hound', at: { x: 14, y: 5 } },
+  { id: 'ticket-hound', at: { x: 15, y: 7 }, round: 2 },
+  { id: 'red-kite', at: { x: 14, y: 2 }, round: 2 },
+];
+
+export const TURBINE: Chapter['play'] = async (d, w) => {
+  const crew = [here(VERA, 'vera', 8, 6, 12, 6)];
+  await d.scene('kiln', 'night');
+  await d.crowd(crew);
+  await d.look({ x: 8, y: 4.5 }, 1.14);
+  await d.say(null, 'Furnace No. 3. An empty work jacket hangs from every hook. Inside each collar a name and a number of hours.');
+  await d.say(VERA, 'Steam. That’s what you do with a river when you’ve got a furnace. I can get the lights on downstairs too, if I can get near that boiler.');
+  if (w.has('orange-union')) await d.say(VERA, 'They locked us out. We’ve had three weeks on the picket and one of the lads is getting quite good at the banjo.');
+  else if (w.has('orange-reversed')) await d.say(VERA, 'When we turned the belt round, the day shift got their hours back. We came in at midnight to do the same for the rest.');
+  else if (w.has('orange-forgot')) await d.say(VERA, 'I looked for your morning. All I found was the sleeve. Somebody’d left a coffee ring on it.');
+  await d.meet(firebox);
+  await d.look({ x: 12, y: 5.6 }, 0.95);
+  await d.say(null, 'A stove walks out of the dark. There are twenty-three time cards caught between the bars of the grate. Inside, twenty-three pairs of hands are still shoveling.');
+  await d.say(VERA, 'All the hours the night crew fed the fire. We went home. They kept going.');
+  await d.look({ x: 9.4, y: 5.4 }, 1.07);
+  const choose = await d.choose(VERA, 'They’ve never heard the end of a shift.', [
+    ...only(w.has('orange-union') || w.has('orange-reversed'), { id: 'march', text: 'Get the other shift to come in and take over.', why: 'Your friends at the Works' }),
+    ...only(w.has('playground-song'), { id: 'meal-bell', text: 'Teach them the song the children sing at recess.', why: 'Give the hands a break' }),
+    { id: 'whistle', text: 'Let the steam out through the six o’clock whistle.', check: { skill: 'crafting', dc: 27 }, why: 'On a miss, fight the stove' },
+    { id: 'firebox', text: 'Break the grate. Let the hands out.', why: 'Fight · Defeat the Night Shift' },
+    { id: 'punch-out', text: 'Find the hours a better job.', why: 'Ask the hospital what they need' },
+  ]);
+  if (choose.id === 'firebox' || choose.passed === false) {
+    if (choose.passed === false) await d.say(null, 'A ragged puff. The whistle comes off in your hand.');
+    await d.say(VERA, 'Its shovel throws hot coals. Stay off the oil. Take the stove down and the yard dogs will go quiet.');
+    await d.crowd([]);
+    w.afterFight(await d.fight(firebox, { kind: 'leader', id: 'foe-0' }, 'oil'));
+    await d.crowd(crew);
+    w.flag('grate-down');
+    await d.say(null, 'Out come the cards in a scatter of hot ash. You pick one up by the edge. A little handprint in the soot on your thumb.');
+  } else {
+    if (choose.id === 'punch-out') {
+      await d.look({ x: 1, y: 12 }, 0.64);
+      await d.say(null, 'You call the children’s ward. The night nurse answers on the first ring.');
+      const ask = await d.choose({ name: 'Night nurse · on the phone' }, 'Hands? Lord, yes. What can they do?', [
+        { id: 'ward-hands', text: '“Most of them can hold on to something.”' },
+        { id: 'ward-heat', text: '“I’ve never known a pair of warmer hands.”' },
+      ]);
+      w.flag(ask.id);
+      await d.say(null, ask.id === 'ward-hands' ? 'The nurse puts a word down the pipe. The first two hands out go straight through the wall to help a boy who’s learning to walk.'
+        : 'Ten minutes later the babies come out of their baths into hot towels. The nurse rings back to see if they’d like to stay.');
+    } else if (choose.id === 'meal-bell') {
+      await d.say(null, 'At the word “bum” the shoveling stops. Twenty-three pairs of hands come out to clap.');
+    } else if (choose.id === 'march') {
+      await d.say(null, 'At the sound of boots on the stairs the hands set their shovels down and brush one another off.');
+    } else await d.say(null, 'Six o’clock, loud and long. One by one the time cards drop into the tray.');
+    await d.meet([]);
+  }
+  await d.look({ x: 8.6, y: 5 }, 0.94);
+  await d.say(VERA, 'I used to go home with my hands shaking. I thought it was the weight of the shovel.');
+  await d.say(null, 'Vera turns the wheel on the inlet. For a few seconds the whole building is full of cloud. Then a line of little yellow lights comes on, all the way down the stairs.');
+  w.flag('turbine');
+  w.did('The Memory Works took half the river. The night shift clocked out. The signal box has power.');
+};
+
+const host: Required<Speaker> = {
+  name: 'Mrs. Glass', look: { ...TRAVELLER, hair: '#e2ceaf', cloth: '#521635', accent: '#efbb48', features: ['glasses', 'mantle'] },
+};
+const waiters = [here(JOE, 'joe', 9, 6, 10, 5), here(host, 'host', 10, 5, 9, 6)];
+
+export const LONG_HOUR: Chapter['play'] = async (d, w) => {
+  await d.scene('annuity', 'night');
+  await d.crowd(waiters);
+  await d.look({ x: 9.4, y: 5.3 }, 0.81);
+  await d.say(null, w.has('silver-twelve') ? 'The Long Table. Twelve napkins still lying on the chairs. A woman in red is collecting the engraved place cards.'
+    : w.has('silver-broken') ? 'The Long Table. A woman in red is picking splinters out of the tablecloth.'
+    : 'The Long Table. In Niles Bell’s place sits a woman in red. She’s eating a potato with a little silver fork.');
+  await d.say(JOE, 'Mrs. Glass. She owns the minutes between the courses. Tell her about the water.');
+  await d.say(host, 'A river? How unusually straightforward. Give it an hour between the fish and the meat. It can take a hundred years to run through that hour. We’ll serve the trout tomorrow.');
+  await d.look({ x: 10, y: 0.7 }, 0.62);
+  await d.say(null, 'There is room on the clock for a thirteenth hour. There’s a small keyhole beside it.');
+  await d.look({ x: 9.3, y: 5.5 }, 0.82);
+  if (w.has('soup-witness')) await d.say(JOE, 'I said I’d be your witness. I’ve got my old deed right here. The bit they didn’t let me keep a copy of.');
+  if (w.has('silver-tab') && !w.has('club-paid')) await d.say(host, 'You still owe us a dinner. We’ll settle that now. Joe, take it out of my share.');
+  const hour = await d.choose(host, 'I need an hour somebody owns. You can give me the first hour of your next day off. You can hardly call that dear.', [
+    ...only(w.has('soup-witness'), { id: 'deed-hour', text: '“Joe, show her what you signed.”', why: 'The promise at the soup kettle' }),
+    ...only(w.has('club-offset') || w.has('orange-bill'), { id: 'heat-hour', text: 'Take an hour from the club’s unpaid heating bill.' }),
+    ...only(w.has('silver-twelve'), { id: 'all-hour', text: 'Ask each of the twelve who walked out for five minutes.' }),
+    { id: 'day-off', text: 'Give up an hour. Use it to hold the river.', why: 'Lose an hour on your next day off' },
+    { id: 'clock-deal', text: '“What would you do with your own hour, Mrs. Glass?”' },
+  ]);
+  if (hour.id === 'clock-deal') {
+    await d.say(host, 'I’d have liked to finish my dinner. My husband always ordered for us. Then he died and I carried on having what he liked.');
+    const meal = await d.choose(JOE, 'What shall I put on the stove?', [
+      { id: 'glass-ask', text: '“Why don’t you ask her?”' },
+      { id: 'glass-soup', text: '“Have we got any of that soup left?”' },
+      ...only(w.has('rescued-seed'), { id: 'glass-seed', text: '“How do you feel about growing your own, Mrs. Glass?”', why: 'Six kinds of potatoes' }),
+    ]);
+    w.flag(meal.id);
+    if (meal.id === 'glass-ask') await d.say(host, 'A fried egg. On bread. And leave the butter here.');
+    else if (meal.id === 'glass-soup') await d.say(JOE, 'There’s no end to it. I’ve tried.');
+    else await d.say(host, 'Oh, I’d need an allotment. And some boots. What a very good idea.');
+    await d.say(null, 'Mrs. Glass draws a line under the last course and signs for the hour herself.');
+  } else if (hour.id === 'deed-hour') {
+    await d.say(JOE, 'An hour for lunch every day. You sold my kitchen but it says here I kept the hour. I’ll let you have today’s if you give me the kitchen back.');
+    await d.say(host, 'I’ll throw in the little pan. I’m keeping the good one.');
+    w.flag('joe-home');
+  } else if (hour.id === 'all-hour') {
+    await d.say(null, 'Twelve little oyster forks laid down five minutes apart. It’s the first time you’ve ever heard an hour go by.');
+  } else if (hour.id === 'heat-hour') {
+    await d.say(host, 'I knew that little box would be the death of me.');
+  } else {
+    await d.say(null, 'Something small and warm slides out from under your sleeve. There’s an hour’s sleep gone.');
+    if (w.along('brannoch')) await d.say(as('brannoch'), 'I’ll have the tea ready when you get up.');
+  }
+  w.flag(hour.id);
+  if (w.has('silver-tab')) w.flag('club-paid');
+  await d.look({ x: 10, y: 0.7 }, 0.68);
+  await d.say(null, 'Joe fits the little key into the face of the clock and turns it. The hands go very slowly past twelve. Beyond the wall, a waterfall dwindles to a trickle.');
+  await d.say(JOE, 'Keep the key. One turn left on it. If something’s coming after you, that’ll buy you a minute.');
+  w.flag('glass-key');
+  w.did('The Annuity Club put half the river between courses. Joe gave you one last turn of the key.');
+};

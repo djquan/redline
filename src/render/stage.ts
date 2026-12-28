@@ -8,6 +8,7 @@ import { returnAddress } from './air-mail';
 import { openDrawing, foxDrawer } from './fox-drawer';
 import { thursdayPaper } from './thursday';
 import { reversePhoto } from './instant';
+import { spillways } from './spillways';
 import { firstStation } from './first-station';
 import { viaduct } from './mile-zero';
 import { highRoad } from './high-road';
@@ -997,6 +998,7 @@ export class Stage {
       this.set.traverse(o => { if (o.name === 'home-board') o.visible = visible; });
       return;
     }
+    if (name === 'first-controls' && visible && !this.set.getObjectByName(name)) this.set.add(spillways());
     if (name === 'first-open') { void this.openSix(visible, false); return; }
     if (name === 'school-minute') { void this.firstMinute(visible, false); return; }
     if (name === 'zero-clear') { void this.lineClear(visible, false); return; }

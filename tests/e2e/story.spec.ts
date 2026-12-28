@@ -347,7 +347,9 @@ test('lift the Low Fell gate with the winch, then open the mill chest', async ({
   await expect(page.locator('.dialogue')).toContainText('gate rattles up');
   expect((await saved(page)).trail.entries.find(row => row.k === 'fight')).toMatchObject({ defeated: 0 });
   expect(await page.evaluate(() => window.redline.stage.world.getObjectByName('mill-gate')!.position.y)).toBeCloseTo(2.96);
-  await tell(page, [/Open mill chest/], async () => !!await page.locator('.dialogue:has-text("oiled silk")').count());
+  await tell(page, [], async () => !!await page.locator('.marker:visible').count());
+  await page.locator('.marker:has-text("Open mill chest")').click({ timeout: 10_000 });
+  await expect(page.locator('.dialogue')).toContainText('oiled silk', { timeout: 15_000 });
   await page.reload();
   await page.getByRole('button', { name: /^Continue/ }).click();
   await expect(page.locator('.dialogue')).toContainText('oiled silk');
@@ -372,3 +374,26 @@ test('Mile Zero · defend Salt from the kites, then wait for Mila to lift the si
   await expect(page.locator('.dialogue')).toContainText('red arm lifts');
   expect(await page.evaluate(() => window.redline.stage.world.getObjectByName('zero-arm')!.rotation.z)).toBeCloseTo(-1.02);
 });
+
+for (const [line, route, model, goal] of [
+  ['Blue', /Light the two channel signals/, 'bell-ray', 'signal'],
+  ['Orange', /Break the grate/, 'night-shift', 'leader'],
+] as const) {
+  test('First Station · ' + line + ' can take half the flood after a level ten fight', async ({ page }) => {
+    test.setTimeout(260_000);
+    await openStory(page, 'spillway-1', tale(['maren', 'grukka', 'pip'], w => {
+      w.end('open'); w.tale.level = 10; w.flag('esther-called');
+    }), 124, { reduceMotion: true, challenge: 'easy' });
+    await tell(page, [new RegExp(line + ' · '), route], async () => !!await page.locator('.end:visible').count());
+    const battle = await page.evaluate(id => {
+      const { stage, battle } = window.redline;
+      return { model: !!stage.units.get('foe-0')?.actor.root.getObjectByName(id), goal: battle!.e.goal.kind, level: battle!.e.creatures.find(c => c.side === 'party')!.level };
+    }, model);
+    expect(battle).toEqual({ model: true, goal, level: 10 });
+    if (line === 'Blue') await lightSignals(page);
+    else await playFight(page);
+    await expect(page.locator('.dialogue')).toBeVisible();
+    await tell(page, [], async () => (await saved(page)).chapter === 'spillway-2');
+    expect((await saved(page)).tale.flags).toContain('spillway-' + line.toLowerCase());
+  });
+}

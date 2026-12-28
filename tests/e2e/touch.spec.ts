@@ -15867,3 +15867,54 @@ test('Birdie can walk up to her dad and go through Number Six before the call fo
     'told-mum', 'staying-late', 'spare-room', 'bells-home', 'esther-called', 'call-home',
   ]));
 });
+
+test('two of four lines take the river, including a detour to compare and a reload between handles', async ({ page }) => {
+  test.setTimeout(160_000);
+  await page.setViewportSize({ width: 390, height: 670 });
+  await openStory(page, 'spillway-1', tale(['grukka'], w => {
+    w.end('seated'); w.tale.level = 10;
+    for (const id of ['esther-called', 'green-bench-gone', 'silver-tab', 'soup-witness', 'club-paid']) w.flag(id);
+  }), 283);
+  const opened = () => page.evaluate(() => {
+    const s = window.redline.stage.world;
+    return ['blue', 'green', 'orange', 'silver'].filter(k => s.getObjectByName('spillway-' + k)?.visible);
+  });
+  await reach(page, '.dialogue:has-text("connection") .next');
+  await expect(page.locator('.marker:visible')).toHaveCount(4);
+  await reach(page, '.marker:has-text("Blue ·")');
+  await expect(page.locator('[data-choice=pipe-blue]')).toBeVisible({ timeout: 12_000 });
+  await page.locator('[data-choice=compare]').tap();
+  await reach(page, '.marker:has-text("Orange ·")');
+  await expect(page.locator('[data-choice=pipe-orange]')).toBeVisible({ timeout: 12_000 });
+  await page.locator('[data-choice=compare]').tap();
+  await reach(page, '.marker:has-text("Green ·")');
+  await reach(page, '[data-choice=pipe-green]');
+  await reach(page, '.marker:has-text("Bench · Timetable")');
+  await expect(page.locator('.dialogue')).toContainText('ball field', { timeout: 12_000 });
+  await reach(page, '.marker:has-text("Car radio")');
+  await expect(page.locator('.dialogue')).toContainText('traffic report', { timeout: 12_000 });
+  await reach(page, '.marker:has-text("Water the pear")');
+  await expect(page.locator('.dialogue')).toContainText('hydrant', { timeout: 12_000 });
+  await reach(page, '.marker:has-text("Set the lights")');
+  await reach(page, '[data-choice=ball-field]');
+  await reach(page, '.dialogue:has-text("running under") .next');
+  await expect(page.locator('.dialogue')).toContainText('marked it with a pencil', { timeout: 15_000 });
+  expect(await opened()).toEqual(['green']);
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.dialogue')).toContainText('seat of my chair');
+  expect(await opened()).toEqual(['green']);
+  await page.setViewportSize({ width: 718, height: 392 });
+  await reach(page, '.dialogue:has-text("different line") .next');
+  await expect(page.locator('.marker:visible')).toHaveCount(3);
+  await expect(page.locator('.marker:has-text("Green ·")')).toHaveCount(0);
+  await reach(page, '.marker:has-text("Silver ·")');
+  await reach(page, '[data-choice=pipe-silver]');
+  await reach(page, '[data-choice=deed-hour]');
+  await reach(page, '.dialogue:has-text("Both handles") .next');
+  expect(await opened()).toEqual(['green', 'silver']);
+  await reach(page, '.dialogue:has-text("Take this headset") .next');
+  await expect.poll(async () => (await saved(page)).tale.flags).toEqual(expect.arrayContaining([
+    'drained', 'tree-ball', 'root-bridge', 'joe-home', 'glass-key', 'spillway-green', 'spillway-silver',
+  ]));
+});

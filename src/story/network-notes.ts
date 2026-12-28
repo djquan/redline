@@ -1,5 +1,6 @@
 import type { End } from './letters';
 import { MATES, firstName, type Mate } from './companions';
+import { TRANSFERS, type Line } from './plover';
 import type { Tale } from './world';
 
 /** A trace of each original ending. No entry reverses what the passenger paid. */
@@ -75,9 +76,22 @@ export function unfinishedFavors(t: Tale, until: string) {
   return MATES.filter(m => favors[m].until === until && t.flags.includes('carry-' + m) && !t.flags.includes('delivered-' + m));
 }
 
+const crossing: Record<Line, string> = {
+  blue: 'Fin’s air hose reaches under the gate.',
+  green: 'Walk across on the roots of the pear tree.',
+  orange: 'Vera’s turbine can run the lift.',
+  silver: 'Use Joe’s key to stop the gate for one minute.',
+};
+
 export function cityPapers(t: Tale) {
   const has = (key: string) => t.flags.includes(key);
   const items = companionFavors(t).map(({ icon, name, who, text }) => ({ icon, name: name + ' · ' + who, text }));
+  if (has('esther-called')) {
+    const open = TRANSFERS.filter(line => has('spillway-' + line.id));
+    const note = has('drained') ? 'The stairwell is clear.' : has('found-spillways') ? 'Give half the river to each of two lines.' : 'Find a way to drain the stairs below First Station.';
+    items.push({ icon: 'route', name: 'Esther Lane · ' + open.length + ' of 2 lines open',
+      text: 'She’s in the signal box, behind the floodgate. ' + note + open.map(line => ' ' + line.line + ' · ' + crossing[line.id]).join('') });
+  }
   if (has('kavi-rope') && !has('rope-used')) items.push({ icon: 'knots', name: 'Kavi’s coil of rope', text: 'Two turns around a post. Heavy gloves for the one who has to hold it.' });
   if (has('coat-aboard')) items.push({ icon: 'note', name: 'Sela’s coat', text: 'Pella stitched her niece’s name in the collar in green thread. Still dry on the inside.' });
   if (has('coat-mark')) items.push({ icon: 'route', name: 'A message for Sela', text: 'You hung the coat on the clock at Low Fell. Pinned to the left pocket, directions to the school train.' });

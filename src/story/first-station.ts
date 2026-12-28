@@ -123,7 +123,7 @@ async function concourse(d: Director, w: World) {
 }
 
 const greetings: Record<End, (w: World) => string> = {
-  open: () => 'How is your wrist? I can still see the print of it from the last car. There are nine hundred people in there with very good reason to remember your hand.',
+  open: () => 'How is your wrist? Nine hundred people saw you hold that door. The eleven who got off on Tuesday asked me to thank you.',
   forward: () => 'I watched nine hundred people sign the tag on your coat. I’ve read them all. I’m sorry. I can’t tell you who you are.',
   dark: () => 'Forty-one thousand passengers in the dark. I’ve been reading them the names of the stops. Some of them have started telling me what to look for.',
   exchange: w => {
