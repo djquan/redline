@@ -18470,3 +18470,47 @@ for (const cold of [true, false]) test(cold ? 'Chilling Spray can catch a resist
     await expect(tip).toBeHidden();
   } else await expect(tip.locator('.go')).toHaveCount(0);
 });
+
+test('Find cable prices the pickup, remembers the runner and finishes the last few feet after a fold', async ({ page }) => {
+  const resume = await trainingFight(page, {
+    scene: 'metro', time: 'night', seed: 1, challenge: 'easy',
+    party: [{ build: { ...PREMADES[4]!, level: 10 }, at: { x: 4, y: 5 } }],
+    foes: [{ id: 'giant-rat', at: { x: 19, y: 5 }, hp: 90 }],
+    goal: { kind: 'relay', sites: [{ x: 7, y: 5 }, { x: 13, y: 5 }] },
+  });
+  const find = page.locator('.find-cable'), tip = page.locator('.tip'), go = tip.locator('.go');
+  const answers = () => page.evaluate(() => window.redline.battle!.line.answers.length);
+  const start = await answers();
+  await find.tap();
+  await expect(go).toHaveText('Move and take');
+  await page.getByRole('tab', { name: 'Gear' }).tap();
+  await expect(tip).toBeHidden();
+  await expect(page.locator('[data-action=take-cable]')).toBeVisible();
+  expect(await answers()).toBe(start);
+  await find.tap();
+  await expect(tip).toContainText('2 actions · 1 left');
+  expect(await lost(page, '.tip')).toEqual([]);
+  await tip.locator('.cancel-preview').tap();
+  expect(await answers()).toBe(start);
+  await find.tap();
+  await go.tap();
+  await expect(find).toHaveText('Find socket');
+  await expect.poll(answers).toBe(start + 2);
+  await page.setViewportSize({ width: 712, height: 363 });
+  await resume();
+  await expect(find).toHaveText('Find socket');
+  await find.tap();
+  await expect(go).toHaveText('Move toward socket');
+  await expect(tip).toContainText('1 action');
+  expect(await lost(page, '.tip')).toEqual([]);
+  await go.tap();
+  await expect(page.locator('.whose [aria-label="0 actions"]')).toBeVisible();
+  await page.locator('.end:visible').tap();
+  await expect.poll(() => page.evaluate(() => window.redline.battle?.e.round), { timeout: 20_000 }).toBe(2);
+  await expect(page.locator('.end:visible')).toBeVisible();
+  await find.tap();
+  await expect(go).toHaveText('Move and plug in');
+  expect(await lost(page, '.tip')).toEqual([]);
+  await go.tap();
+  await expect(page.locator('.modal')).toContainText('line is live');
+});

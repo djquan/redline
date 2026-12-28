@@ -6,6 +6,7 @@ import { crossedFoes } from '../rules/field-lessons';
 import { PILOT } from '../story/river-and-orchard';
 import { tallyLights } from '../render/pilot-boat';
 import { KAVI } from '../story/market';
+import type { CableRoute } from '../rules/relay';
 import type { TrolleyRoute } from '../rules/trolley';
 import { usesTimeCard } from '../rules/time-cards';
 import { type Action, type ActionTarget, type Command, type Sortie, actionsFor, aimed, misaimed, sortie, splashTargets, strikeBlocked } from '../rules/actions';
@@ -58,7 +59,7 @@ export class Battle {
   /** Who the active hero last swung at this turn. */
   private aimedAt: string | null = null;
   /** Where a hero is headed when a walk takes more than one action. Getting hurt on the way cancels it. */
-  private march: { id: string; to: Pt; signal?: Pt; push?: boolean; then?: { strike: string; at: string } } | null = null;
+  private march: { id: string; to: Pt; signal?: Pt; push?: boolean; cable?: 'take-cable' | 'plug-in'; then?: { strike: string; at: string } } | null = null;
   readonly tallies = new Map<string, Tally>();
   rounds = 0;
   private wetted: string | null = null;
@@ -698,6 +699,11 @@ export class Battle {
     if (this.march?.id === c.id) {
       const { to, then } = this.march, legs = stride.blocked ? null : e.journey(c, to, c.turn.actions);
       if (legs) return Promise.resolve({ action: 'stride', target: { point: legs[0]!.path.at(-1)! } });
+      const cable = this.march.cable;
+      if (cable && key(c.pos) === key(to) && actions.some(a => a.id === cable && !a.blocked)) {
+        this.march = null;
+        return Promise.resolve({ action: cable });
+      }
       if (this.march.push && key(c.pos) === key(to) && actions.some(a => a.id === 'push-trolley' && !a.blocked)) {
         this.march = null;
         return Promise.resolve({ action: 'push-trolley' });
@@ -788,33 +794,54 @@ export class Battle {
         if (path && e.inLane(c, path.at(-1))) risks.push('The express is coming through here');
         return risks;
       };
-      type Route = SignalRoute | TrolleyRoute;
+      type Route = SignalRoute | TrolleyRoute | CableRoute;
       const switches = new Map<string, Route | undefined>();
       const push = actions.find(a => a.id === 'push-trolley' && !a.blocked);
       const light = actions.find(a => a.id === 'light-signal' && !a.blocked);
+      const cable = actions.find(a => (a.id === 'take-cable' || a.id === 'plug-in') && !a.blocked);
+      const actionAt = (route: Route) => 'end' in route ? cable : 'push' in route ? push : light;
       const routeToObjective = (at: Pt | null, over?: Creature) => {
         if (!at || selected || (over && over !== c)) return;
-        const car = e.trolley;
-        if (car ? !car.cells.some(p => key(p) === key(at)) : !e.signals.some(s => !s.lit && key(s.at) === key(at))) return;
-        if (!switches.has(key(at))) switches.set(key(at), car ? car.route(e, c) : signalRoute(e, c, at));
+        const car = e.trolley, line = e.relay;
+        const here = (p: Pt) => key(at) === key(p);
+        if (line) {
+          if (!here(line.holder ? line.socket : line.plug)) return;
+        } else if (car ? !car.cells.some(here) : !e.signals.some(s => !s.lit && here(s.at))) return;
+        if (!switches.has(key(at))) switches.set(key(at), line ? line.route(e, c) : car ? car.route(e, c) : signalRoute(e, c, at));
         const route = switches.get(key(at));
-        if (!route || (route.legs.length ? stride.blocked : !(car ? push : light))) return;
+        if (!route || (route.legs.length ? stride.blocked : !actionAt(route))) return;
         return route;
       };
-      const routeLabel = (route: Route) => 'push' in route
-        ? !route.push ? 'Move to trolley' : route.legs.length ? 'Move and push' : 'Push trolley'
-        : !route.light ? 'Move toward signal' : route.legs.length ? 'Move and light' : 'Light signal';
+      const routeLabel = (route: Route) => {
+        if ('end' in route) {
+          if (!route.use) return route.end === 'plug' ? 'Move toward cable' : 'Move toward socket';
+          if (route.use === 'take-cable') return route.legs.length ? 'Move and take' : 'Take cable';
+          return route.legs.length ? 'Move and plug in' : 'Plug in';
+        }
+        if ('push' in route) return !route.push ? 'Move to trolley' : route.legs.length ? 'Move and push' : 'Push trolley';
+        return !route.light ? 'Move toward signal' : route.legs.length ? 'Move and light' : 'Light signal';
+      };
       const takeRoute = (route: Route) => {
         if (!route.legs.length) {
-          const use = 'push' in route ? push : light;
+          const use = actionAt(route);
           if (use) commit(use);
           return;
         }
-        this.march = { id: c.id, to: route.to, ...('push' in route ? { push: route.push } : route.light && { signal: route.signal.at }) };
+        this.march = { id: c.id, to: route.to };
+        if ('end' in route) this.march.cable = route.use;
+        else if ('push' in route) this.march.push = route.push;
+        else if (route.light) this.march.signal = route.signal.at;
         commit(stride, { point: route.legs[0]!.path.at(-1)! });
       };
       const showRoute = (route: Route) => {
         const path = route.legs.flatMap(leg => leg.path.slice(1));
+        if ('end' in route) {
+          const brief = route.use === 'take-cable' ? 'Gold plug · −10 ft Speed' : route.use === 'plug-in' ? 'Connect to win'
+            : route.end === 'plug' ? 'Pick up next turn' : 'Keep going next turn';
+          const title = routeLabel(route) + ' · ' + route.cost + (route.cost === 1 ? ' action' : ' actions');
+          hud.tip({ x: hover.x, y: hover.y, title: hud.touch ? brief : title, lines: hud.touch ? [] : [brief], warn: path.length ? warn([c.pos, ...path]) : [] });
+          return path;
+        }
         if ('push' in route) {
           const title = routeLabel(route) + ' · ' + route.cost + (route.cost === 1 ? ' action' : ' actions');
           const effect = route.push ? e.trolley!.pushes === 2 ? 'Get Kavi across to win.' : 'Move the trolley 10 feet. One push per round.'
@@ -1122,10 +1149,15 @@ export class Battle {
       };
 
       // The round display can find a lamp even under an actor or outside the viewport.
-      if (hud.touch && (e.signals.length || e.trolley)) hud.onSignalPlan = at => {
+      if (hud.touch && (e.signals.length || e.trolley || e.relay)) hud.onSignalPlan = at => {
         if (selected || guided) return;
         const lamp = routeToObjective(at);
-        if (!lamp) { hud.tip(null); return; }
+        if (!lamp) {
+          const holder = e.relay?.holder;
+          hud.tip(holder && holder !== c ? { x: 0, y: 0, title: holder.name + ' has the cable',
+            lines: ['Stand beside them and use Gear → Take cable to take over.'] } : null);
+          return;
+        }
         armed = null;
         const path = showRoute(lamp);
         stage.paint({ hover: [at], aid: [lamp.to], path, danger: alarm });

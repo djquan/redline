@@ -1,7 +1,13 @@
+import { approachSite } from './approach';
 import type { Action, Command } from './actions';
 import { canAct, type Creature, isHero } from './creature';
 import type { Encounter } from './encounter';
-import { distance, footprint, key, type Pt, reachable } from './grid';
+import { distance, footprint, key, type Pt, type Walk, reachable } from './grid';
+
+export interface CableRoute {
+  end: 'plug' | 'socket'; to: Pt; legs: Walk[]; cost: number;
+  use?: 'take-cable' | 'plug-in';
+}
 
 export type CableSites = readonly [Pt, Pt];
 
@@ -41,6 +47,17 @@ export class Relay {
     if (!this.holder) return;
     this.loose = { ...this.holder.pos };
     this.holder = undefined;
+  }
+
+  /** Find never takes the plug from a teammate. Passing it is an explicit choice under Gear. */
+  route(e: Encounter, c: Creature): CableRoute | undefined {
+    if (this.connected || (this.holder && this.holder !== c)) return;
+    const site = this.holder ? this.socket : this.plug;
+    const plan = approachSite(e, c, p => close(e, p, site) ? site : undefined, 1);
+    if (!plan) return;
+    const { to, legs, cost, ready } = plan;
+    return { to, legs, cost, end: this.holder ? 'socket' : 'plug',
+      ...(ready && { use: this.holder ? 'plug-in' : 'take-cable' }) };
   }
 
   action(e: Encounter, c: Creature): Action {

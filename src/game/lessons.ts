@@ -26,7 +26,9 @@ export const LESSONS: Record<string, Lesson> = {
   },
   relay: {
     title: 'Run the cable',
-    text: () => 'Use Find to locate the gold plug. Under Gear, pick Take cable beside it, then Plug in beside the blue socket. Carrying it slows you by 10 feet. Another hero can take it from you.',
+    text: touch => touch
+      ? 'Tap Find cable to plan the pickup. Have the carrier use Find socket to run the plug across. Confirm each move. A hero beside you can take over under Gear.'
+      : 'Use Find to locate the gold plug. Click it to pick it up, then click the blue socket to connect. Carrying it slows you by 10 feet. A friend beside you can take over under Gear.',
     when: e => !!e.relay,
   },
   winch: {

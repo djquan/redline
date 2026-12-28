@@ -222,7 +222,11 @@ export class Hud {
       this.goal.replaceChildren(h('button', {
         class: 'find-signal find-cable' + (carrying ? ' find-winch' : ''),
         title: carrying ? relay.holder!.name + ' has the cable. Show the blue socket.' : 'Show the gold plug. Take it under Gear.',
-        onclick: () => this.onSignal(carrying ? relay.socket : relay.plug),
+        onclick: () => {
+          const at = carrying ? relay.socket : relay.plug;
+          this.onSignal(at);
+          this.onSignalPlan?.(at);
+        },
       }, goal));
     }
     if (e.winch.length && goal) {
@@ -597,7 +601,13 @@ export class Hud {
           h('nav', { class: 'tabs', role: 'tablist' }, TABS.filter(([id]) => inTab(id).length).map(([id, label]) => {
             const tip = cue(id);
             return h('button', { role: 'tab', 'aria-selected': id === this.tab, title: tip?.name, 'aria-description': tip?.desc,
-              onclick: () => { this.tab = id; draw(true); this.bar.querySelector<HTMLButtonElement>('[aria-selected=true]')?.focus(); },
+              onclick: () => {
+                this.tab = id;
+                // A pending map move can cover the action list on narrow screens.
+                if (!selected && !this.tipBox.hidden && this.tipBox.querySelector('.cancel-preview')) pick(null);
+                else draw(true);
+                this.bar.querySelector<HTMLButtonElement>('[aria-selected=true]')?.focus();
+              },
             }, label, tip && h('span', { class: 'cue', 'aria-hidden': 'true' }, tip === remedy || tip === aid || tip === parcel ? '+' : '!'));
           })),
           h('p', { class: 'hint' }, controls.hint ?? warning ?? (cable ? 'Gear → ' + cable.name + (cable.id === 'plug-in' ? ' to win.' : ' · Carry it to the blue socket.') : null) ?? runHint ?? (greeting ? 'Skills → Speak your name ends the fight.' : signal ? (this.e?.belt ? 'Gear → Light signal. Survive two turns of the belt.' : this.e?.shoal ? 'Gear → Light signal. Open the channel.' : 'Gear → Light signal. Both green wins.') : card ? 'Gear → Give the card to finish the ride.' : points ? 'Gear → Throw the switch to divert the train.' : rescue ? 'Move → Pull Clear gets a friend out of danger.' : remedy ? `Gear → ${remedy.name} heals you or a friend nearby.` : c.turn.actions ? this.touch ? 'Tap a square to move or a foe to strike' : 'Click to move or strike. G to aim with the keyboard.' : 'No actions left')),

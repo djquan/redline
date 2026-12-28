@@ -1,3 +1,5 @@
+import { Timeline } from '../../src/game/timeline';
+import { PREMADES } from '../../src/rules/premades';
 import type { Page } from '@playwright/test';
 import { enter, expect, open, tale, test } from './play';
 
@@ -159,4 +161,33 @@ test('closing a note returns to the leave question without dismissing it', async
   await page.keyboard.press('Escape');
   await expect(leave).toBeFocused();
   expect(await page.evaluate(() => window.redline.battle!.line.answers)).toEqual([]);
+});
+
+test('a keyboard runner can collect the plug and connect from beside the socket', async ({ page }) => {
+  await open(page, 1, { lessons: false, reduceMotion: true });
+  const fight = new Timeline({
+    scene: 'metro', time: 'night', seed: 1, challenge: 'easy',
+    party: [{ build: { ...PREMADES[4]!, level: 10 }, at: { x: 4, y: 5 } }],
+    foes: [{ id: 'giant-rat', at: { x: 19, y: 5 } }],
+    goal: { kind: 'relay', sites: [{ x: 5, y: 5 }, { x: 8, y: 5 }] },
+  });
+  await page.evaluate(f => {
+    const key = 'redline.save.v1';
+    localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key)!), fights: { sandbox: f } }));
+  }, fight.save());
+  await page.reload();
+  await page.getByRole('button', { name: /^Back to the fight/ }).click();
+  const find = page.locator('.find-cable');
+  await expect(find).toHaveText('Find cable');
+  await expect(page.locator('.end:visible')).toBeVisible();
+  await page.keyboard.press('g');
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByRole('application')).toContainText('Take cable · 1 action');
+  await page.keyboard.press('Enter');
+  await expect(find).toHaveText('Find socket');
+  await page.keyboard.press('g');
+  for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowRight');
+  await expect(page.getByRole('application')).toContainText('Move and plug in · 2 actions');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.modal')).toContainText('line is live');
 });

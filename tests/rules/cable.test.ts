@@ -159,3 +159,53 @@ test('a wire eel can strip the plug only on a damaging critical hit', () => {
     }
   }
 });
+
+test('the cable preview budgets for the slow carrier and never takes a cable out of a friend’s hands', () => {
+  const { a, b, relay, e } = cable();
+  expect(relay.route(e, a)).toMatchObject({ legs: [], cost: 1, use: 'take-cable', end: 'plug' });
+  const reach = relay.route(e, b)!;
+  expect(reach).toMatchObject({ cost: 2, use: 'take-cable', end: 'plug' });
+  expect(reach.legs).toHaveLength(1);
+  expect(relay.holder).toBeUndefined();
+  act(e, a, 'take-cable');
+  expect(relay.route(e, b)).toBeUndefined();
+  const limited = relay.route(e, a)!;
+  expect(limited.end).toBe('socket');
+  expect(limited.use).toBeUndefined();
+  expect(limited.cost).toBe(2);
+  expect(limited.legs.every(leg => leg.cost <= e.speed(a))).toBe(true);
+  expect(a.pos).toEqual({ x: 1, y: 2 });
+  expect(e.winner).toBeUndefined();
+});
+
+test('a runner can confirm the entire walk and connect without a free last action', () => {
+  const { e, a, b, relay } = cable();
+  b.pos = { x: 2, y: 5 };
+  act(e, a, 'take-cable');
+  a.turn = freshTurn(3);
+  const run = relay.route(e, a)!;
+  expect(run).toMatchObject({ use: 'plug-in', end: 'socket', cost: 3 });
+  expect(run.legs).toHaveLength(2);
+  for (const leg of run.legs) act(e, a, 'stride', { point: leg.path.at(-1)! });
+  expect(a.pos).toEqual(run.to);
+  expect(e.winner).toBeUndefined();
+  expect(relay.route(e, a)).toMatchObject({ use: 'plug-in', cost: 1, legs: [] });
+  act(e, a, 'plug-in');
+  expect(relay.route(e, a)).toBeUndefined();
+  expect(e.winner).toBe('party');
+});
+
+test('unreachable, exhausted and dropped cable previews leave the encounter unchanged', () => {
+  const { e, a, b, relay } = cable();
+  a.turn.actions = 0;
+  expect(relay.route(e, a)).toBeUndefined();
+  a.turn.actions = 1;
+  for (let y = 0; y < 6; y++) e.grid.at({ x: 3, y })!.blocked = true;
+  expect(relay.route(e, b)).toBeUndefined();
+  act(e, a, 'take-cable');
+  a.pos = { x: 5, y: 2 };
+  relay.drop();
+  expect(relay.route(e, b)).toMatchObject({ legs: [], cost: 1, use: 'take-cable' });
+  expect(relay.plug).toEqual(a.pos);
+  expect(relay.holder).toBeUndefined();
+});

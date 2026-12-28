@@ -1,7 +1,8 @@
+import { approachSite } from './approach';
 import type { Action } from './actions';
 import { canAct, isHero, type Creature } from './creature';
 import type { Encounter, Flow } from './encounter';
-import { distance, type Grid, key, type Pt, type Walk } from './grid';
+import { distance, type Grid, type Pt, type Walk } from './grid';
 
 export interface TrolleyRoute { to: Pt; legs: Walk[]; push: boolean; cost: number }
 
@@ -76,19 +77,8 @@ export class Trolley {
   }
 
   route(e: Encounter, c: Creature): TrolleyRoute | undefined {
-    if (!isHero(c) || !canAct(c) || !this.ready(e) || !c.turn.actions) return;
-    if (this.near(c.pos)) return c.turn.actions >= PRICE ? { to: c.pos, legs: [], push: true, cost: PRICE } : undefined;
-    const options = [...e.walks(c, 2000).values()].filter(w => this.near(w.path.at(-1)!));
-    const best = options.sort((a, b) => a.cost - b.cost)[0];
-    if (!best) return;
-    const reach = e.walks(c, c.turn.actions * e.speed(c));
-    for (let n = best.path.length - 1; n > 0; n--) {
-      const to = best.path[n]!;
-      if (!reach.has(key(to))) continue;
-      const legs = e.journey(c, to, c.turn.actions);
-      if (!legs) continue;
-      const push = this.near(to) && legs.length + PRICE <= c.turn.actions;
-      return { to, legs, push, cost: legs.length + (push ? PRICE : 0) };
-    }
+    if (!this.ready(e)) return;
+    const route = approachSite(e, c, p => this.near(p) ? this : undefined, PRICE, false);
+    if (route) return { to: route.to, legs: route.legs, push: route.ready, cost: route.cost };
   }
 }
