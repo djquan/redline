@@ -15232,3 +15232,51 @@ test('question the witnesses and vote on the plans the party actually made possi
   await expect.poll(async () => (await saved(page)).tale.flags).toContain('city-divide');
   expect((await saved(page)).tale.flags).toContain('pledge-kept');
 });
+
+test('find Kavi on the roof from the goal after a solo save and reload', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await openStory(page, 'rescue', tale([], w => {
+    w.end('forward');
+    w.tale.level = 7;
+    w.flag('city-roof');
+    w.flag('high-rail');
+  }), 32, { reduceMotion: true, challenge: 'easy' });
+  await reach(page, '[data-choice=shield]');
+  await reach(page, '.dialogue:has-text("Four turns of the crank") .next');
+  const goal = page.locator('.goal button');
+  for (let i = 0; i < 2; i++) {
+    if (i) {
+      await page.reload();
+      await page.getByRole('button', { name: /^Continue/ }).tap();
+    }
+    await expect(page.locator('.end:visible')).toBeVisible({ timeout: 60_000 });
+    await expect(goal).toContainText('Protect Kavi');
+    await goal.tap();
+    await settled(page);
+    await expect(page.locator('.target-name')).toHaveText('Kavi Dayal');
+    await expect(page.locator('.target-name')).toBeInViewport();
+    expect(await page.evaluate(() => {
+      const { stage, battle } = window.redline;
+      const guest = battle!.e.get('foe-0');
+      return !!guest.guest && !!guest.duty && stage.units.get('foe-0')?.actor.root.visible &&
+        battle!.e.creatures.every(c => c === guest || c.pos.x !== guest.pos.x || c.pos.y !== guest.pos.y);
+    })).toBe(true);
+  }
+});
+
+for (const [motion, action, deed] of [
+  ['flats', 'strip', 'salvage-strip'], ['divide', 'roll', 'bag-home'], ['brake', 'answer', 'tapping-back'],
+] as const) {
+  test(`the rescue follows the ${motion} vote`, async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 640 });
+    await openStory(page, 'rescue', tale(['pip'], w => {
+      w.end('forward');
+      w.tale.level = 7;
+      for (const id of ['city-' + motion, 'measured', 'live-witness']) w.flag(id);
+    }), 7, { reduceMotion: true });
+    await reach(page, '[data-choice=' + action + ']');
+    await reach(page, '.dialogue:has-text("thirty of us") .next');
+    await expect.poll(async () => (await saved(page)).tale.flags).toContain('drivers-class');
+    expect((await saved(page)).tale.flags).toContain(deed);
+  });
+}

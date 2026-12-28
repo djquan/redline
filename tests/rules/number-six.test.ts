@@ -27,7 +27,7 @@ test('the kitchen trunk gives one party member a working doorstop, including aft
   expect(e.shoved(attacker, c, 10).hazard).toBe(pit);
 });
 
-test('a plan, the neighbors, and pulling a truck all have different consequences', async () => {
+test('help from the neighbors, a truck and breaking the jaw have different consequences', async () => {
   for (const [job, flag] of [['line', 'crew-help'], ['crane', 'lost-truck'], ['jaw', 'jaw-broken']] as const) {
     const trip = await read(8, {
       fullCampaign: true, through: 'heavy-cup',

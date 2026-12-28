@@ -1,0 +1,166 @@
+import type { Cast } from '../rules/monster';
+import type { Chapter, Director } from './director';
+import { KAVI, LUZ } from './market';
+import { ALBA, CITY_ACT, SYLVIE, here } from './number-six';
+import { ADA } from './other-side';
+import { as, only } from './people';
+import { MAY } from './shifts';
+import type { World } from './world';
+
+export const FLOWERS = { ...MAY, name: 'May Flowers' };
+
+async function onEighth(d: Director, w: World) {
+  await d.scene('plover', 'night');
+  const family = [here(SYLVIE, 'sylvie', 10, 1, 11, 1), here(ADA, 'ada', 11, 1, 10, 1), here(ALBA, 'alba', 9, 3, 10, 1)];
+  await d.crowd(family);
+  await d.look({ x: 10.5, y: 1.1 }, 0.87);
+  await d.say(null, 'The families on Plover Street leave in order of house number. When the fifth door closes, Ada still hasn’t got her second shoe on.');
+  await d.say(ADA, 'If we leave the flap open he’ll come in by himself.');
+  await d.say(SYLVIE, 'He’s right there on the step, sweetheart. Look.');
+  const take = await d.choose(SYLVIE, 'There’s room on the bus for one more thing.', [
+    { id: 'plank', text: 'Save the green floorboards.', why: w.has('green-floor') ? 'Sylvie laid them before Ada was born' : 'A piece of their kitchen' },
+    { id: 'door', text: 'Take the blue door off its hinges.' },
+    ...only(w.has('measured'), { id: 'strip', text: 'Take the strip of wood where she marked Ada’s height.' }),
+  ]);
+  w.flag('salvage-' + take.id);
+  await d.say(null, take.id === 'plank' ? 'You pry up the first board. The rest follow it out into the street, one after another.'
+    : take.id === 'door' ? 'Three neighbors lift the door onto the bus. Ada opens it and goes through to her seat.'
+    : 'Each pencil mark makes the journey. Even the one for Anchovy.');
+  await d.say(ALBA, 'That’s thirty. Bring them up.');
+  await d.scene('laundry', 'night');
+  await d.crowd([here(ALBA, 'alba', 6, 5, 9, 5), here(SYLVIE, 'sylvie', 7, 6, 6, 5), here(ADA, 'ada', 7, 7, 6, 5)]);
+  await d.say(null, 'The windows of the laundry go white. A train stands where the houses stood. The noise takes a long time to arrive.');
+  await d.say(ALBA, 'All twelve cars. They’re getting out at both ends.');
+  if (w.has('dry-flats')) {
+    const water = await d.choose(ALBA, 'The clinic’s got enough water for one more night. After that we’re carrying it up from the canal.', [
+      ...only(w.has('blue-air'), { id: 'fin', text: 'Ask Fin to lend a team of divers.', why: 'Both wards can breathe' }),
+      ...only(w.tale.silver >= 16, { id: 'pipes', text: 'Buy new piping for the clinic.', why: '16 silver' }),
+      { id: 'canal', text: 'Put my name down for the morning shift.' },
+    ]);
+    if (water.id === 'canal') {
+      w.flag('water-shift');
+      await d.say(ALBA, 'Four in the morning. I’ll knock. You can swear at me through the door. Most people do.');
+    } else {
+      if (water.id === 'pipes') w.earn(-16);
+      w.flag('water-fixed');
+      await d.say(null, 'The pipes cough up a button. Then a steady stream of water. Somebody on the third floor starts to applaud.');
+    }
+  } else {
+    await d.say(ADA, 'It’s very noisy here. I like it. You can hear everybody having a bath.');
+  }
+  w.flag('moved-street');
+  w.did('The Bells live on Eighth now. All twelve cars made it to the surface.');
+}
+
+async function above(d: Director, w: World) {
+  await d.scene('roofs', 'night');
+  const crew = [here(KAVI, 'kavi', 7, 7, 9, 8), here(SYLVIE, 'sylvie', 9, 7, 7, 7)];
+  await d.crowd(crew);
+  await d.look({ x: 9, y: 7 }, 1.03);
+  await d.say(null, 'Two cups of tea have gone cold on the roof. Kavi has his eyes shut. The rail under his boots is singing.');
+  await d.say(KAVI, w.has('light-rail') ? 'First group’s on the beam. See the little white lights? They’re using their phones.'
+    : 'Four brakes. Three people to work them. I knew I’d forgotten something.');
+  await d.say(SYLVIE, 'Toll collectors on the east roof. They’ll take the front wheels off for the steel if we let them.');
+  const hold = await d.choose(KAVI, 'I can’t leave this handle. Help me out here.', [
+    ...only(w.has('far-phone'), { id: 'brother', text: 'Call your brother. Get everyone in the market up here.' }),
+    ...only(w.has('shift-laundry'), { id: 'flat', text: 'Offer the collectors work guarding the new flats.' }),
+    { id: 'union', text: 'Promise them a share of the fares.', check: { skill: 'diplomacy', dc: 22 } },
+    { id: 'shield', text: 'I’ll keep them off you.', why: 'Protect Kavi for four rounds' },
+    ...only(w.tale.silver >= 14, { id: 'toll', text: 'Pay for everyone to cross.', why: '14 silver' }),
+  ]);
+  if (hold.id === 'shield' || hold.passed === false) {
+    if (hold.passed === false) await d.say(SYLVIE, 'We’re the Free Platforms. They’ve just worked out what that means.');
+    await d.say(KAVI, 'Four turns of the crank. Get between me and those archers. I need both hands.');
+    await d.crowd([]);
+    const cast: Cast[] = [
+      { id: 'ruffian-foe', ...KAVI, guest: true, hp: 24, duty: 'Holding the west brake. Keep Kavi alive through round four.', at: { x: 7, y: 7 } },
+      { id: 'archer-sentry', name: 'Roof Tax Collector' }, { id: 'orc-scrapper', name: 'Railbreaker' },
+      { id: 'imp', name: 'The Small Print', round: 2 }, { id: 'archer-sentry', name: 'Roof Tax Collector', round: 3 },
+    ];
+    await d.meet(cast);
+    w.afterFight(await d.fight(cast, { kind: 'hold', rounds: 4, guard: 'foe-0' }));
+    await d.crowd(crew);
+    w.flag('guarded-kavi');
+  } else if (hold.id === 'brother') {
+    await d.say(null, 'A line of people in white aprons comes running over the roof with ladles, cleavers, and one enormous frying pan. The east roof empties.');
+  } else if (hold.id === 'toll') {
+    w.earn(-14);
+    await d.say(null, 'You get fourteen receipts. Kavi spikes them on the handle and lets the wind take them.');
+  } else {
+    w.flag('toll-jobs');
+    await d.say(null, 'Someone on the other side raises a thumb. Then an entire crew sets down its tools and comes over to help.');
+  }
+  await d.say(null, 'A child in the first car presses both hands up against the glass. A moment later, another. Hundreds of little hands. The whole train goes by like that.');
+  if (w.has('light-rail')) await d.say(SYLVIE, 'There goes the last walker. You can let go now, Kav.');
+  await d.say(KAVI, 'Give me a minute. I think I’m going to look down.');
+  w.did('The train crossed above the street. Every brake held.');
+}
+
+async function lostProperty(d: Director, w: World) {
+  await d.scene('market', 'night');
+  await d.crowd([here(LUZ, 'luz', 9, 7, 10, 7), here(FLOWERS, 'may', 10, 7, 9, 7), here(SYLVIE, 'sylvie', 9, 6, 10, 7)]);
+  await d.look({ x: 9.5, y: 6.7 }, 0.85);
+  await d.say(null, 'The pavement lifts. Eight cars empty onto the cobbles. There are so many people the ones at the front have to step into the apple stalls.');
+  await d.say(FLOWERS, 'I thought you’d be taller. Over the phone you sounded tall.');
+  await d.say(LUZ, 'Four cars still below. Nobody’s hurt. May, you’re squeezing my arm.');
+  await d.say(FLOWERS, 'I got a hand in as the doors closed. Just one hand.');
+  const bag = await d.choose(FLOWERS, 'It’s somebody else’s bag. Oh, Lord. What do I do?', [
+    ...only(w.has('live-witness'), { id: 'roll', text: 'Ask over the open line. The whole train can hear us.' }),
+    ...only(w.has('measured'), { id: 'chalk', text: 'Compare the pencil marks on the handle to Ada’s.', why: 'A familiar hand' }),
+    { id: 'search', text: 'Read the initials. Find the owner in the crowd.', check: { skill: 'society', dc: 21 } },
+    { id: 'list', text: 'Leave it with Luz. There’s time to get this right.' },
+  ]);
+  if (bag.id === 'list' || bag.passed === false) {
+    w.flag('bag-waiting');
+    await d.say(LUZ, 'I’ll take the first watch. That way if somebody comes back for it I can tell them what happened to the rest.');
+  } else {
+    w.flag('bag-home');
+    await d.say(SYLVIE, 'It’s got my name on it. In my handwriting. This is my school bag.');
+    await d.say(null, 'Inside, a pot of glue, a biscuit wrapped in wax paper, and a permission slip for a school trip to First Station. The date is tomorrow.');
+  }
+  await d.say(FLOWERS, 'Promise me the ones on your list won’t have to wait another sixty years.');
+  w.did('Eight passenger cars reached the market. Four carriages of lost property remain below.');
+}
+
+async function stopped(d: Director, w: World) {
+  await d.scene('plover', 'night');
+  await d.crowd([here(ALBA, 'alba', 8, 3, 10, 2), here(SYLVIE, 'sylvie', 10, 2, 8, 3)]);
+  await d.look({ x: 9, y: 2.5 }, 0.92);
+  await d.say(null, 'Alba pulls the emergency brake. Every light in Plover Street goes out. Under your feet, something skids for nearly a minute.');
+  await d.say(ALBA, 'It’s stopped. Four feet short of Number Six.');
+  await d.say(SYLVIE, 'There are people on the other side of that floor. Get down. Put your ear to it.');
+  const listen = await d.choose(null, 'Someone is tapping. One tap for every person in a seat. There are gaps.', [
+    { id: 'answer', text: 'Tap once for each person here. Let them know we’re coming.' },
+    ...only(w.along('ilyrene'), { id: 'count', text: 'Ilyrene, can you work out who’s missing?' }),
+    { id: 'cut', text: 'Pry up the floor now. Let some air down there.' },
+  ]);
+  if (listen.id === 'count') {
+    await d.say(as('ilyrene'), 'No gaps in the middle. Always one at the front, one at the back. They’re leaving room for the drivers.');
+    w.regard('ilyrene', 1);
+    w.flag('empty-cabs');
+  } else if (listen.id === 'cut') {
+    await d.say(null, 'A gust of hot air. Someone reaches up to touch the cold floor. A set of keys falls through your fingers.');
+    w.flag('cold-air');
+  } else {
+    await d.say(null, 'When you run out of people you keep tapping. When your knuckles hurt Sylvie takes over.');
+    w.flag('tapping-back');
+  }
+  w.did('The passenger train stopped four feet below Plover Street. Its riders know you are coming.');
+}
+
+export const RESCUE: Chapter = {
+  id: 'rescue', title: 'The Weight of a Train', place: CITY_ACT,
+  lead: w => w.has('city-flats') ? 'Help the Bells move to Eighth.' : w.has('city-roof') ? 'Keep the brake crew safe on the high road.'
+    : w.has('city-divide') ? 'Find May among the passengers.' : 'Make contact with the stopped train.',
+  async play(d, w) {
+    if (w.has('city-flats')) await onEighth(d, w);
+    else if (w.has('city-roof')) await above(d, w);
+    else if (w.has('city-divide')) await lostProperty(d, w);
+    else await stopped(d, w);
+    await d.say(SYLVIE, 'That call from the lift. The one we heard at the market. That’s our school bell. Someone’s calling the roll.');
+    await d.say(SYLVIE, 'I was nine the first time I went down there. My dad signed the permission slip. When I came back I knew how to drive a train.');
+    await d.say(SYLVIE, 'All of us did. There were thirty of us in my class.');
+    w.flag('drivers-class');
+    w.did('Sylvie’s school took thirty children to First Station. Every one of them came back a driver.');
+  },
+};

@@ -1,3 +1,4 @@
+import { RESCUE } from './rescue';
 import { HEARING } from './hearing';
 import { CITY_JOBS } from './shifts';
 import { UNION_MARKET } from './market';
@@ -17,7 +18,7 @@ import { TOLLGATE } from './tollgate';
 export const ACT_ONE: Chapter[] = [...TOLLGATE, SIDING.first, CITY.farragut, CITY.mall, SIDING.second, WINDOW, LOCAL, CITY.street, SIDING.third, LAST_TRAIN, DOORS];
 export const ENDINGS = Object.keys(NAMES).length;
 
-export const STORY: Chapter[] = [...ACT_ONE, OTHER_SIDE, ...OTHER_LINES, BLUE_DOOR, HEAVY_CUP, UNION_MARKET, ...CITY_JOBS, HEARING];
+export const STORY: Chapter[] = [...ACT_ONE, OTHER_SIDE, ...OTHER_LINES, BLUE_DOOR, HEAVY_CUP, UNION_MARKET, ...CITY_JOBS, HEARING, RESCUE];
 
 /** A completed pre-expansion save still has its final tale. Keep the old journal
  * intact until the player elects to cross, so Dead Letters can show the trip. */

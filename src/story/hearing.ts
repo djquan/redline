@@ -25,7 +25,7 @@ async function questions(d: Director, w: World) {
     const who = await d.choose(null, 'There’s time for questions before the vote.', [
       ...only(!heard.has('crew'), { id: 'crew', text: 'Alba, why here? Why Number Six?' }),
       ...only(!heard.has('loss'), { id: 'loss', text: 'Sylvie, what would you lose?' }),
-      ...only(!heard.has('hitch'), { id: 'hitch', text: 'Kavi, who would have to stay up there?' }),
+      ...only(!heard.has('hitch'), { id: 'hitch', text: 'Kavi, what would it take to cross on the roofs?' }),
       ...only(!heard.has('voice') && w.has('shift-exchange'), { id: 'voice', text: 'May, what does the train want?' }),
       { id: 'vote', text: 'Put the proposals to a vote.' },
     ]);
@@ -65,7 +65,7 @@ async function aftermath(d: Director, w: World, id: string) {
     await d.say(SYLVIE, 'I’m getting a coat. You still take two sugars?');
     if (w.has('light-rail')) await d.say(LUZ, 'We’ll string a rope the length of the crossing. If you can see, take the hand of somebody who can’t.');
     else await d.say(ALBA, 'Find me a pair of gloves. Nobody holds a brake alone.');
-    w.did('Kavi and Sylvie took the train over the houses. The Free Platforms will run the brakes.');
+    w.did('Kavi and Sylvie will take the train over the houses. The Free Platforms will run the brakes.');
   } else if (id === 'divide') {
     await d.say(MAY, w.has('cut-cars') ? 'We’ve been packing the last few things we can carry. Send that lift when you’re ready.'
       : 'I’ll tell the others. Do me a favor. Write down what you’re leaving. If nobody writes it down there’s never going to be a reason to go back.');
@@ -116,7 +116,7 @@ export const HEARING: Chapter = {
     }, 1);
     await questions(d, w);
     const plan = await d.choose(ALBA, 'You’ve done the work. Make a motion and I’ll put it to the room.', motions(w));
-    await d.say(null, 'The first hand goes up. Another, across the aisle. The man on the short end of the table gets to his feet. The keys slide into Alba’s lap.');
+    await d.say(null, 'The first hand goes up. Another, across the aisle. The man on the short end of the table gets to his feet. The keys slide into Alba’s lap. The motion carries.');
     await aftermath(d, w, plan.id);
     await d.say(null, 'Under your feet a great machine begins to turn. One by one the keys stand up on their teeth.');
     await d.say(ALBA, 'The lift’s going down. There’s a call from the bottom. Who the hell is down there?');

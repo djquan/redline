@@ -270,3 +270,19 @@ for (const [job, plan, result] of [
     expect(t.silver).toBeGreaterThanOrEqual(10);
   });
 }
+
+test('Kavi survives the crossing and can speak once both brakes are released', async ({ page }) => {
+  test.setTimeout(270_000);
+  await openStory(page, 'rescue', tale(['pip', 'maren', 'grukka'], w => {
+    w.end('open');
+    w.flag('city-roof');
+    w.flag('light-rail');
+    w.tale.level = 7;
+  }), 33, { reduceMotion: true, challenge: 'easy' });
+  await tell(page, [/keep them off you/], async () => !!(await page.locator('.end:visible').count()));
+  await playFight(page);
+  await expect(page.locator('.dialogue')).toContainText('first car');
+  await tell(page, [], async () => !!(await page.locator('.dialogue:has-text("going to look down")').count()));
+  await expect(page.locator('.dialogue h2')).toHaveText('Kavi Dayal');
+  expect(await page.evaluate(() => window.redline.stage.units.get('extra-kavi')?.actor.root.visible)).toBe(true);
+});
