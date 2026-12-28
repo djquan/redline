@@ -1,3 +1,4 @@
+import { CastSign, signCenters } from './class-magic';
 import { post } from './sixpence';
 import { cyl, glow } from './solids';
 import { rollingRoad, transferSlip } from './depot';
@@ -2082,6 +2083,28 @@ export class Stage {
     const gap = this.across(b.clone().sub(a)), lean = (d: number, most: number) => Math.max(-most, Math.min(most, d / 2));
     this.goal.copy(a).setY(0); this.pan(lean(gap.x, room.x), lean(gap.y, room.y));
   }
+  /** Frame the high point of each sign during the wind-up. A visible tile
+   * can still put a bell above its caster behind the log on a small phone. */
+  showSigns(id: string, from: THREE.Vector3, targets: THREE.Vector3[], point?: THREE.Vector3) {
+    const points = signCenters(id, from, targets, point);
+    if (!points.length) return;
+    const { top, bottom, left, right } = this.insets;
+    const h = this.host.clientHeight, scale = h / (this.zoom * 2);
+    const margin = Math.max(28, scale * 1.2);
+    const roomX = Math.max(0, (this.host.clientWidth - left - right) / 2 - margin);
+    const roomY = (h - top - bottom) / 2 - margin;
+    const xs: number[] = [], ys: number[] = [];
+    for (const point of points) {
+      const { x, y } = this.across(point.clone().sub(this.goal));
+      xs.push(x);
+      ys.push(y - point.y * Math.cos(PITCH) * scale);
+    }
+    // Pan only as far as needed. Prefer the upper edge when space is tight.
+    const dx = Math.min(Math.min(...xs) + roomX, Math.max(0, Math.max(...xs) - roomX));
+    const dy = Math.min(Math.min(...ys) + roomY, Math.max(0, Math.max(...ys) - roomY));
+    if (dx || dy) this.pan(dx, dy);
+  }
+
   /** Slides the map just far enough that no panel or note covers these squares. If they can't all fit, the ones furthest up win. */
   uncover(cells: Pt[]) {
     if (!cells.length) return;
@@ -2361,7 +2384,13 @@ export class Stage {
       u.plate.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px)`;
       if (u.side === 'foe' && u !== this.leader) this.point(u, arrows, bounds);
     }
-    if (bounds && this.outcomes.active) this.outcomes.place(bounds, this.insets, arrows, this.leader?.plate.querySelector<HTMLElement>('.target-name'), this.bubble?.el);
+    if (bounds && this.outcomes.active) {
+      // A hit from a reaction can still be floating above the caster when the spell lands.
+      for (const cue of this.effects.root.children) {
+        if (cue instanceof CastSign && cue.visible) arrows.push(this.project(cue.center.clone(), bounds));
+      }
+      this.outcomes.place(bounds, this.insets, arrows, this.leader?.plate.querySelector<HTMLElement>('.target-name'), this.bubble?.el);
+    }
     this.leash?.();
     this.positionMarkers();
     this.cable?.();

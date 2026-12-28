@@ -17397,6 +17397,26 @@ for (const [id, spell, dice] of [
       await expect(page.getByRole('button', { name: 'Cast at 1 target' })).toBeVisible();
       await page.locator('.line button', { hasText: 'Tess' }).tap();
     }
+    await page.waitForFunction(id => window.redline.stage.effects.root.getObjectByName(id)?.visible, spell);
+    const margins = await page.evaluate(async id => {
+      // Let the combat text settle into the frame containing the sign.
+      const info = window.redline.stage.renderer.info;
+      const next = info.render.frame + 2;
+      while (info.render.frame < next) await new Promise(requestAnimationFrame);
+      const stage = window.redline.stage, sign = stage.effects.root.getObjectByName(id);
+      if (!sign?.visible) return [];
+      const bottom = document.querySelector('.hud .log')!.getBoundingClientRect().bottom;
+      const signs = stage.effects.root.getObjectsByProperty('name', id);
+      return signs.map(s => {
+        const center = (id === 'dawn-bell' ? s.children[0]! : s).getWorldPosition(stage.world.position.clone());
+        const p = stage.project(center);
+        const labels = [...document.querySelectorAll('.combat-text')].map(el => el.getBoundingClientRect());
+        const clear = labels.map(r => Math.max(r.left - p.x, p.x - r.right, r.top - p.y, p.y - r.bottom));
+        return Math.min(p.y - bottom, p.x, innerWidth - p.x, ...clear);
+      });
+    }, spell);
+    expect(margins).toHaveLength(mage || bell ? 1 : 2);
+    expect(Math.min(...margins)).toBeGreaterThan(12);
     const result = () => page.evaluate(() => {
       const { e } = window.redline.battle!, first = e.get('foe-0'), second = e.creatures.find(c => c.id === 'foe-1');
       return [e.active!.turn.actions, first.pos.x, first.hp < first.maxHp, first.effects.some(f => f.id === 'slowed'),

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { dawnBell, gravityWell, missedBeat } from './class-magic';
 import { SeededRng } from '../rules/core';
 import type { Pt } from '../rules/grid';
 import type { Spell } from '../rules/data/spells';
@@ -161,6 +162,14 @@ export class Effects {
       : spell.traits.includes('cold') ? 'frost' : spell.traits.includes('sonic') ? 'chime'
       : spell.beneficial || shape === 'bolt' ? 'light' : 'shadow';
     this.flash(focus, color, 1.6, 0.3);
+    if (spell.id === 'miss-a-beat') {
+      for (const t of targets) {
+        this.bolt(focus, t, color, 'chime', 0, 0.24);
+        const dial = missedBeat(t, this.reduced(), color);
+        this.track(dial.root, dial.life, dial.tick, this.reduced() ? 0 : 0.21);
+      }
+      return 0.68;
+    }
     switch (shape) {
       case 'bolt': {
         const hit = 0.32;
@@ -208,6 +217,11 @@ export class Effects {
         if (center !== from) this.bolt(focus, center, color, kind, 0, flight);
         if (cells.length) this.field(cells, center, color, kind, delay);
         else for (const t of targets) this.ring(t, color, 1.35);
+        if (spell.id === 'dawn-bell' || spell.id === 'gravity-well') {
+          const cue = (spell.id === 'dawn-bell' ? dawnBell : gravityWell)(center, this.reduced(), color);
+          this.track(cue.root, cue.life, cue.tick, delay);
+          return 0.57 + delay;
+        }
         if (spell.id === 'sleep') this.sign(center, 'moon', delay);
         if (kind === 'chime') this.sign(cells.length ? center : targets[0] ?? center, 'resonance', delay);
         return shape === 'aura' ? 0.25 : shape === 'cone' ? 0.3 : 0.35;

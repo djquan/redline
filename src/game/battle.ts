@@ -351,12 +351,15 @@ export class Battle {
         const look = point ?? targets.find((t) => t.distanceTo(from) > 0.5);
         if (a && look) a.face(look.x, look.z);
         sound.play('cast');
+        if (spell.once) { hud.measure(); stage.showSigns(spell.id, from, targets, point); }
         const cast = a?.cast(spell.fx.shape === 'burst' || spell.fx.shape === 'aura');
         if (cast) {
           stage.effects.gather(cast.focus, spell.fx.color, cast.hit);
           await stage.wait(cast.hit);
           if (actor(ev.id) !== a) return;
         }
+        if (spell.id === 'dawn-bell') sound.play('bell');
+        if (spell.id === 'miss-a-beat') sound.play('watch');
         return stage.wait(stage.effects.spell(spell, from, targets, ev.cells, point, cast));
       }
       case 'float': stage.float(ev.id, ev.text, ev.tone); this.refresh(ev.id); return stage.wait(0.18);

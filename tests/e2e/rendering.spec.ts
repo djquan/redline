@@ -1698,3 +1698,57 @@ test('a returning staff strikes with its head, follows the moving hand back, and
     }
   }
 });
+
+test('class spells have separate silhouettes, settle under reduced motion and release their geometry', async ({ page }) => {
+  const { SCENES } = await import('../../src/world/scenes');
+  const { burst } = await import('../../src/rules/grid');
+  const { SPELLS } = await import('../../src/rules/data/spells');
+  const spells = ['gravity-well', 'dawn-bell', 'miss-a-beat'].map(id => SPELLS[id]!);
+  await open(page, 5, { pace: 0.1 });
+  const results = await page.evaluate(async ({ spells, scene, cells }) => {
+    const { stage } = window.redline;
+    await stage.load(scene, 'night');
+    const { world, effects, renderer } = stage;
+    const at = { x: 8, y: 6 };
+    stage.look(at, true);
+    const frame = async () => {
+      const start = renderer.info.render.frame;
+      while (renderer.info.render.frame < start + 2) await new Promise(requestAnimationFrame);
+      return renderer.info.render.calls;
+    };
+    const base = await frame(), start = renderer.info.memory.geometries;
+    const center = world.position.clone().set(17, 1, 13);
+    const results = [];
+    for (const still of [false, true]) for (const spell of spells) {
+      stage.options.reduceMotion = still;
+      const point = spell.id === 'gravity-well' ? center.clone().setY(0.4) : undefined;
+      const bard = spell.id === 'miss-a-beat';
+      effects.spell(spell, center, [center.clone().setX(19), center.clone().setZ(15)], bard ? [] : cells, point);
+      effects.tick(0.48);
+      const extra = (await frame()) - base;
+      const models = effects.root.getObjectsByProperty('name', spell.id);
+      // The map floor uses transparent cutouts. A nested group with a
+      // lower render order is painted under it, even at the right height.
+      const orders: number[] = [];
+      for (const model of models) model.traverse(o => { if (o.type === 'Group') orders.push(o.renderOrder); });
+      const overFloor = orders.every(n => n >= effects.root.renderOrder);
+      const poses = () => models.flatMap(m => m.children.map(obj => obj.matrixWorld.toArray()));
+      const first = JSON.stringify(poses());
+      effects.tick(0.15);
+      await frame();
+      const moving = JSON.stringify(poses()) !== first;
+      effects.tick(4);
+      await frame();
+      results.push({ spell: spell.id, models: models.length, overFloor, extra, still, moving, left: effects.root.children.length, leaked: renderer.info.memory.geometries - start });
+    }
+    return results;
+  }, { spells, scene: SCENES.metro!, cells: burst({ x: 8, y: 6 }, 10) });
+  for (const result of results) {
+    expect(result.models, result.spell).toBe(result.spell === 'miss-a-beat' ? 2 : 1);
+    expect(result.overFloor, result.spell).toBe(true);
+    expect(result.moving, result.spell).toBe(!result.still);
+    expect(result.extra, result.spell).toBeLessThanOrEqual(18);
+    expect(result.left).toBe(0);
+    expect(result.leaked).toBeLessThanOrEqual(1);
+  }
+});
