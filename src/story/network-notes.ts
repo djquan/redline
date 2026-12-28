@@ -1,3 +1,4 @@
+import { rayName } from './bell-pup';
 import { invitation } from './guest-list';
 import { service, SERVICES, gift, GIFTS } from './services';
 import type { End } from './letters';
@@ -92,6 +93,11 @@ export function cityPapers(t: Tale) {
   const has = (key: string) => t.flags.includes(key);
   const items = companionFavors(t).map(({ icon, name, who, text }) => ({ icon, name: name + ' · ' + who, text }));
   const link = service(t.flags);
+  const ray = rayName(t);
+  if (ray) items.push({ icon: 'silver-bell', name: 'Silver bell · ' + ray, text: has('call-ray')
+    ? ray + ' led the wire eels away from the phone. Two rings to go home. Two rings back.'
+    : has('connected-em') ? 'A friend at the Nine Locks. You sometimes hear her bell when you turn on a tap.'
+    : 'One ring to ask ' + ray + ' to play. Two to go home. She can hear you from the signal box.' });
   if (has('birthday-list')) items.unshift({ icon: 'note', name: 'Em’s guest list', text: invitation(t) });
   if (link) items.push({ icon: 'route', name: SERVICES[link].name, text: SERVICES[link].note });
   if (has('deliver-bag') && !has('bag-home')) items.push({ icon: 'note', name: 'Sylvie’s school bag', text: 'Bring it to the birthday party. Luz needs a signature.' });

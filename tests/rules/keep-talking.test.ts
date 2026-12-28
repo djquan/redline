@@ -22,3 +22,20 @@ test.each(['ring-twist', 'ring-crank', 'ring-sing', 'ring-em', 'run-cable'])('%s
   expect(fights).toHaveLength(safe ? 0 : 1);
   if (!safe) expect(fights[0]?.goal).toEqual({ kind: 'relay', sites: [{ x: 5, y: 4 }, { x: 16, y: 3 }] });
 });
+
+test.each(['Button', 'Monday', 'Velvet'])('a rescued bell ray called %s can answer the phone', async name => {
+  const picks = ['pipe-blue', 'pipe-silver', 'choir', 'sing', 'name-' + name.toLowerCase(),
+    'cross-silver', 'bolts', 'em-ask', 'call-ray'];
+  const talk = (quit: number) => read(31, { fullCampaign: true, through: 'keep-talking', quit,
+    visit: ids => ['inspect-blue', 'inspect-silver', 'esther'].find(id => ids.includes(id)),
+    lean: (cs, w) => w.has('esther-called') ? picks.find(id => cs.some(c => c.id === id)) : undefined });
+  const a = await talk(0), b = await talk(0.22);
+  expect(a.problems).toEqual([]);
+  expect(b.problems).toEqual([]);
+  expect(b.tale).toEqual(a.tale);
+  expect(a.tale.flags).toEqual(expect.arrayContaining(['all-rays', 'cross-silver', 'call-ray', 'connected-em', 'esther-out']));
+  expect(a.fights.some(f => f.scene === 'lock')).toBe(false);
+  const bell = cityPapers(a.tale).find(i => i.icon === 'silver-bell');
+  expect(bell?.name).toContain(name);
+  expect(bell?.text).toContain('eels');
+});

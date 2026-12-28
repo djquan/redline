@@ -17,7 +17,7 @@ import { type FightPlan, Timeline } from '../../src/game/timeline';
 import { SeededRng } from '../../src/rules/core';
 import { PREMADES, randomBuild, outfit, restyle, settle } from '../../src/rules/premades';
 import type { Page } from '@playwright/test';
-import { begin, enter, expect, open, openStory, playFight, prepareStory, saved, tale, test, worn } from './play';
+import { begin, enter, expect, lightSignals, open, openStory, playFight, prepareStory, saved, tale, test, worn } from './play';
 
 /** Viewports in CSS pixels, browser bars already taken off. A Fold's width changes with its display size setting, so both ends are here. */
 const SCREENS = { 'cover, small text': [475, 660], 'cover, large text': [412, 570], 'cover on its side': [751, 390], 'unfolded upright': [704, 850], 'unfolded on its side': [933, 610], phone: [390, 660] } as const;
@@ -16740,9 +16740,58 @@ const channelFight = (seed: number): FightPlan => ({
   goal: { kind: 'signal', shoal: true, sites: [{ x: 7, y: 8 }, { x: 8, y: 8 }] },
 });
 
+const pilotBoat = (page: Page) => page.evaluate(() => {
+  const { stage, battle } = window.redline;
+  const fin = stage.units.get('extra-pilot');
+  const boat = fin?.actor.root.getObjectByName('channel-boat');
+  if (!boat || !fin) return;
+  const p = fin.actor.root.position, point = stage.project(p.clone().setY(p.y + 1));
+  return {
+    lamps: boat.getObjectsByProperty('name', 'pilot-lamp').filter(l => l.visible).length,
+    active: !!battle?.e.creatures.some(c => c.id === 'extra-pilot'),
+    free: !fin.proxy.visible && !fin.ring.visible,
+    visible: document.elementFromPoint(point.x, point.y) === stage.renderer.domElement,
+  };
+});
+
+test('Fin boards the pilot boat and comes ashore again after the last ray', async ({ page }) => {
+  test.setTimeout(150_000);
+  await page.setViewportSize({ width: 396, height: 704 });
+  await openStory(page, 'spillway-1', tale(['maren', 'grukka', 'pip'], w => {
+    w.end('open'); w.tale.level = 10; w.flag('esther-called');
+  }), 104, { reduceMotion: true, challenge: 'easy', lessons: false });
+  await reach(page, '.marker:has-text("Blue ·")');
+  await reach(page, '[data-choice=pipe-blue]');
+  await reach(page, '[data-choice=lights]');
+  await expect(page.locator('.dialogue')).toContainText('wet stones');
+  await expect.poll(() => pilotBoat(page)).toEqual({ lamps: 0, active: false, free: true, visible: true });
+  await page.setViewportSize({ width: 752, height: 381 });
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.dialogue')).toContainText('wet stones');
+  await expect.poll(() => pilotBoat(page)).toMatchObject({ visible: true });
+  await reach(page, '.dialogue:has-text("buckle") .next');
+  await expect(page.locator('.end:visible')).toBeVisible();
+  expect(await pilotBoat(page)).toMatchObject({ active: false, lamps: 0 });
+  await lightSignals(page);
+  await expect(page.locator('.dialogue')).toContainText('last ray');
+  expect(await pilotBoat(page)).toBeUndefined();
+  expect(await page.evaluate(() => window.redline.stage.units.has('extra-fin'))).toBe(true);
+  await expect.poll(() => page.evaluate(() => !!window.redline.stage.units.get('extra-pup')?.actor.root.getObjectByName('bell-ray'))).toBe(true);
+  await reach(page, '[data-choice=name-monday]');
+  await expect(page.locator('.dialogue')).toContainText('Monday');
+  await reach(page, '.dialogue:has-text("silver bell") .next');
+  await page.locator('.open-pack').tap();
+  const bell = page.locator('.souvenir[data-icon=silver-bell]');
+  await expect(bell).toContainText('Monday');
+  await expect(bell.locator('svg')).toHaveCount(1);
+  await page.locator('.pack [data-back]').tap();
+  expect((await saved(page)).tale.flags).toContain('name-monday');
+});
+
 test('open the channel, free two Bell Rays by hand and keep them off the board on reload', async ({ page }) => {
   await page.setViewportSize({ width: 412, height: 570 });
-  await open(page, 104, { reduceMotion: true });
+  await open(page, 104, { pace: 5 });
   const fight = new Timeline(channelFight(104));
   await page.evaluate(f => {
     const k = 'redline.save.v1', s = JSON.parse(localStorage.getItem(k)!);
@@ -16755,6 +16804,7 @@ test('open the channel, free two Bell Rays by hand and keep them off the board o
   };
   await resume();
   await expect(page.locator('.lesson')).toContainText('Guide the rays home');
+  expect(await pilotBoat(page)).toMatchObject({ lamps: 0, active: false, free: true });
   await page.getByRole('button', { name: 'Got it' }).tap();
   await page.getByRole('tab', { name: 'Gear' }).tap();
   await page.locator('[data-action=light-signal]').tap();
@@ -16780,6 +16830,7 @@ test('open the channel, free two Bell Rays by hand and keep them off the board o
     return battle!.e.creatures.filter(c => c.side === 'foe' && !stage.units.has(c.id)).map(c => [c.id, c.hp > 0]);
   });
   expect(await left()).toEqual([['foe-0', true]]);
+  expect(await pilotBoat(page)).toMatchObject({ lamps: 1, active: false });
   const at = { x: 8, y: 6 };
   await settled(page, at);
   const cell = await page.evaluate(p => window.redline.stage.screenOf(p), at);
@@ -16789,6 +16840,7 @@ test('open the channel, free two Bell Rays by hand and keep them off the board o
   await tip.locator('.go').tap();
   await expect.poll(left).toEqual([['foe-0', true], ['foe-1', true]]);
   await expect(page.locator('.goal')).toHaveText('1 ray left');
+  expect(await pilotBoat(page)).toMatchObject({ lamps: 2 });
 });
 
 test('a ray that shocked a hero before swimming away stays in the log after reloading', async ({ page }) => {
@@ -18314,4 +18366,32 @@ test('Nine Today · make up a game with the Tin Snail and promise a rematch at E
   expect(t.pack?.find(item => item.id === 'snail')?.stamp).toBe('dawn');
   await page.locator('.open-pack').tap();
   await expect(page.locator('.souvenir').filter({ hasText: 'Em’s guest list' })).toContainText('Last One Home');
+});
+
+test('a named bell ray follows you to the signal box and gives Em a quiet minute', async ({ page }) => {
+  test.setTimeout(100_000);
+  await page.setViewportSize({ width: 406, height: 714 });
+  await openStory(page, 'keep-talking', tale(['brannoch', 'pip', 'grukka'], w => {
+    w.end('relieved'); w.tale.level = 10;
+    for (const flag of ['all-rays', 'name-velvet', 'cross-silver', 'em-called', 'lock-open']) w.flag(flag);
+  }), 124, { reduceMotion: true });
+  await reach(page, '[data-choice=em-ask]');
+  await reach(page, '[data-choice=call-ray]');
+  await expect(page.locator('.dialogue')).toContainText('Two little eyes break the surface. Velvet');
+  const ray = () => page.evaluate(() => {
+    const { stage } = window.redline;
+    const pup = stage.units.get('extra-pup')?.actor;
+    return { pup: !!pup?.root.getObjectByName('bell-ray'), desk: stage.units.has('extra-esther'),
+      eels: [...stage.units.keys()].filter(k => k.startsWith('foe-')).length };
+  });
+  expect(await ray()).toMatchObject({ pup: true, desk: true, eels: 4 });
+  await page.setViewportSize({ width: 710, height: 362 });
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.dialogue')).toContainText('Two little eyes break the surface. Velvet', { timeout: 15_000 });
+  expect(await ray()).toMatchObject({ pup: true, desk: true, eels: 4 });
+  await reach(page, '.dialogue:has-text("plug home") .next');
+  expect(await ray()).toEqual({ pup: false, desk: true, eels: 0 });
+  await reach(page, '.dialogue:has-text("Market to First Station") .next');
+  await expect.poll(async () => (await saved(page)).tale.flags).toEqual(expect.arrayContaining(['call-ray', 'connected-em']));
 });

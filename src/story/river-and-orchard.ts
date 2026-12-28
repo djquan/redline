@@ -1,9 +1,12 @@
 import type { Cast } from '../rules/monster';
 import type { Chapter, Director } from './director';
+import { nicknames, pup } from './bell-pup';
 import { here } from './number-six';
 import { as, only } from './people';
 import { FIN, LEON } from './water-and-wood';
 import type { World } from './world';
+
+export const PILOT = { ...here(FIN, 'pilot', 20.36, 4.75, 18, 12), lift: 0.43 };
 
 const rays: Cast[] = [
   { id: 'bell-ray', at: { x: 11, y: 6 }, hpByParty: [24, 35, 42, 48] },
@@ -56,20 +59,37 @@ export const NINE_LOCKS: Chapter['play'] = async (d, w) => {
       : 'The bell rings once in the air, once under water. By the time it hits the bottom there’s a blue wing over it.');
   }
   if (lights) {
-    await d.look({ x: 10.4, y: 6 }, 1.23);
-    await d.say(FIN, 'Keep apart on the wet stones. One shock can catch you both. Get those lamps green and I can lead them out, one at the end of each round.',
-      'See that buckle under the chin? Get close and slip it loose. They’ll swim right past me. Saves us both a trip.');
+    await d.crowd([PILOT]);
+    await d.look(PILOT.at, 0.52);
+    await d.say(FIN, 'Keep apart on the wet stones. One shock can catch you both. I’ll take the boat. See the lamps on the rail? I’ll light one for every ray that gets home.');
+    await d.look({ x: 14.9, y: 6 }, 1.19);
+    await d.say(FIN, 'Get both shore signals green. Then I can lead one out at the end of each round. You can unfasten the buckle on any others beside you. Look under the chin.');
     await d.crowd([]);
     const result = await d.fight(rays, { kind: 'signal', shoal: true, sites: [{ x: 15, y: 2 }, { x: 15, y: 11 }] });
     w.afterFight(result);
     w.flag('ray-signals');
     if (result.defeated === 0) w.flag('all-rays');
-    await d.crowd(court);
-    await d.say(null, w.has('all-rays') ? 'The last ray swims back through the gate. Fin groans. It nudges her palm with the tip of its nose and swims out again.'
-      : 'Fin collects the little bells. She takes the time to dry each one.');
+    if (!w.has('all-rays')) {
+      await d.crowd(court);
+      await d.look({ x: 9.3, y: 4 }, 0.72);
+      await d.say(null, 'Fin collects the little bells. She takes the time to dry each one.');
+    }
   } else {
     await d.meet([]);
     w.flag('all-rays');
+  }
+  if (w.has('all-rays')) {
+    await d.crowd([...court, pup(9, 5, 9, 4)]);
+    await d.look({ x: 9, y: 5 }, 0.58);
+    await d.say(null, 'The last ray swims back through the gate. Fin groans. A small blue nose pushes its way into her palm.');
+    const pick = await d.choose(FIN, 'I’ve been calling this one Number Four. She’s off the books now. Any ideas?', nicknames.map(({ id, text }) => ({ id, text })));
+    w.flag(pick.id);
+    const { name, reply } = nicknames.find(n => n.id === pick.id)!;
+    await d.say(FIN, reply);
+    await d.say(null, 'Fin puts a silver bell in your hand. You shake it once. Under the water, an answer.');
+    await d.say(FIN, 'One ring to ask if she wants to play. Two means it’s time to go home. She can hear you all the way down to the signal box.');
+    w.did('You named a bell ray ' + name + '. Ring her bell in the signal box if you need a friend.');
+    await d.crowd(court);
   }
   await d.look({ x: 9.4, y: 4 }, 0.83);
   await d.say(null, 'The wheel goes round. Air rushes through the windows. On the far bank somebody takes a breath, stops, takes another.');

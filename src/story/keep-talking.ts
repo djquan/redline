@@ -1,5 +1,6 @@
 import type { Cast } from '../rules/monster';
 import type { Chapter, Director, Speaker } from './director';
+import { pup, rayName } from './bell-pup';
 import { chorus, only } from './people';
 import { TRANSFERS } from './plover';
 import { FOURTH_ACT } from './school';
@@ -81,11 +82,28 @@ async function lure(d: Director, w: World) {
 async function connect(d: Director, w: World) {
   await d.look({ x: 10, y: 5 }, 1.53);
   await d.say(ESTHER, 'There’s a spare cable under the red phone. Bring the gold plug over to the blue socket by my desk. I’ll switch us over.');
+  const friend = rayName(w.tale);
   const pick = await d.choose(null, 'Another strand parts. The line is humming in your teeth.', [
+    ...only(!!friend, { id: 'call-ray', text: 'Ring once. Ask ' + friend + ' to come and play.', why: 'Fin’s silver bell · Draw the eels away' }),
     { id: 'listen-eels', text: '“Em, what can you hear on your end?”', why: 'Find a way to draw the eels off' },
     { id: 'run-cable', text: 'Grab the spare cable and run.', why: 'Fight · Plug in across the river or defeat the eels' },
   ]);
-  if (pick.id === 'listen-eels' && await lure(d, w)) {
+  if (pick.id === 'call-ray' && friend) {
+    await d.cue('bell');
+    await d.crowd([atDesk, pup(9, 5, 10, 6)]);
+    await d.look({ x: 8.7, y: 4.8 }, 0.7);
+    await d.say(null, 'Two little eyes break the surface. ' + friend + ' waits until the nearest eel turns her way, then flicks it on the nose with the tip of a wing.');
+    await d.walk('extra-pup', [{ x: 9, y: 3 }, { x: 10, y: 1 }]);
+    await d.meet([]);
+    await d.look({ x: 10, y: 1.8 }, 0.69);
+    await d.say(ESTHER, 'Look at them go! I’ve never seen them chase anything without a plug on it.');
+    await d.crowd([atDesk]);
+    await d.look(atDesk.at, 0.73);
+    await d.say(null, 'You run the fresh cable across and push the plug home. Two rings to send ' + friend + ' home. She gives you two back.');
+    await d.cue('two-rings');
+    w.flag('call-ray');
+    w.flag('led-eels');
+  } else if (pick.id === 'listen-eels' && await lure(d, w)) {
     w.flag('led-eels');
   } else {
     await d.say(EM, 'There’s another one swimming up by the desk. Watch their teeth. They can yank that plug right out of your hands.');
@@ -101,7 +119,7 @@ async function connect(d: Director, w: World) {
   await d.showObject('lock-wire', false, false);
   await d.showObject('lock-live', true, false);
   w.flag('connected-em');
-  w.did('You ran a fresh line to Farragut North. ' + (w.has('led-eels') ? 'Em helped you lure the eels away.' : 'You got the plug across under attack.'));
+  w.did('You ran a fresh line to Farragut North. ' + (w.has('call-ray') ? friend + ' led the eels away.' : w.has('led-eels') ? 'Em helped you lure the eels away.' : 'You got the plug across under attack.'));
 }
 
 async function relief(d: Director, w: World) {

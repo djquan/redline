@@ -5,6 +5,7 @@ import { rollingRoad, transferSlip } from './depot';
 import { RAIL_START, RAIL_END } from '../rules/trolley';
 import { homeGlass, cakeNote } from './home-service';
 import { otherPlatform } from './other-platform';
+import { pilotBoat, tallyLights } from './pilot-boat';
 import { outfielder, partyBreeze, toss } from './ball-field';
 import { eveningService } from './market';
 import { littleField, lunchBag, seedPrint } from './barley';
@@ -778,6 +779,10 @@ export class Stage {
     }
     u.figure = true; u.plate.hidden = true; u.ring.visible = false;
     const to = cellCenter(facing); u.actor.face(to.x, to.z, true);
+    if (id === 'extra-pilot') {
+      u.actor.root.add(pilotBoat());
+      u.proxy.visible = false;
+    }
     if (id === 'extra-biscuit') {
       const milo = this.units.get('extra-milo');
       if (milo) this.leash = dogLead(milo.actor.root, u.actor.root);
@@ -1946,6 +1951,34 @@ export class Stage {
     if (row === null) return;
     this.track.material.map!.repeat.x = width / 2;
     this.track.scale.set(width * UNIT, 1, rows * UNIT); this.track.position.set((width * UNIT) / 2, 0.042, (row + rows / 2) * UNIT);
+  }
+
+  /** Dive under the flagstones and surface beyond the last pillar, in open water. */
+  async swimFree(id: string, count: number) {
+    const swimmer = this.units.get(id), pilot = this.units.get('extra-pilot');
+    if (!swimmer || !pilot) return this.flee(id);
+    const { root } = swimmer.actor, from = root.position.clone(), scale = root.scale.clone();
+    const skiff = pilot.actor.root, water = skiff.position.clone();
+    this.showBoth(id, 'extra-pilot');
+    swimmer.actor.walk();
+    swimmer.actor.face(water.x, water.z);
+    await this.transition(true, 0.46, t => {
+      root.position.copy(from);
+      root.position.y += Math.sin(t * Math.PI) * 0.44 - 2.1 * t * t;
+      root.scale.copy(scale).multiplyScalar(1 - t);
+    });
+    if (this.units.get(id) !== swimmer || this.units.get('extra-pilot') !== pilot) return;
+    pilot.actor.once('Interact');
+    tallyLights(skiff, count);
+    const at = water.clone().setY(0).add(new THREE.Vector3(-0.9, 0, 3.7));
+    this.effects.ring(at, '#64e6ce', 1.4, 0.58);
+    swimmer.actor.face(at.x + 10, at.z - 1, true);
+    await this.transition(true, 0.61, t => {
+      const lift = Math.sin(Math.PI * t);
+      root.position.set(at.x - 0.8 + 4.6 * t, -1.6 + 2.2 * lift, at.z - 0.62 * t);
+      root.scale.copy(scale).multiplyScalar(Math.min(1, lift * 2.65));
+    });
+    if (this.units.get(id) === swimmer) this.removeUnit(id);
   }
 
   /** Runs for the far edge and is gone. */

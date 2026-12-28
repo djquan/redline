@@ -410,6 +410,7 @@ export class App {
   }
   /** Everyone gets their Hit Points, spells, and lives back. */
   private async recover(at?: Pt[]) {
+    if (this.stage.units.has('extra-pilot')) this.stage.removeUnit('extra-pilot');
     if (this.stage.units.has('extra-brakeman')) this.stage.removeUnit('extra-brakeman');
     // Liberated passengers and defeated guards must not still look like targets.
     this.stage.slicken([], []); this.stage.burn([]); this.stage.wire([]);

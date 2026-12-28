@@ -3,6 +3,8 @@ import { stargazers, LAMP_HEAL, gustTargets, lampPatient, marchers, stormPath } 
 import { starShow } from '../render/star-show';
 import { swoop } from '../render/masterworks';
 import { crossedFoes } from '../rules/field-lessons';
+import { PILOT } from '../story/river-and-orchard';
+import { tallyLights } from '../render/pilot-boat';
 import { KAVI } from '../story/market';
 import type { TrolleyRoute } from '../rules/trolley';
 import { usesTimeCard } from '../rules/time-cards';
@@ -166,6 +168,11 @@ export class Battle {
     const here = new Set(present.map((c) => c.id));
     const { pitch } = this.e;
     for (const id of [...stage.units.keys()]) if (!here.has(id) && id !== BUSKER.id) stage.removeUnit(id);
+    if (this.e.shoal) {
+      await stage.addFigure(PILOT.id, PILOT.look, PILOT.at, PILOT.facing, PILOT);
+      const boat = stage.units.get(PILOT.id)?.actor.root;
+      if (boat) tallyLights(boat, this.e.creatures.filter(c => c.side === 'foe' && c.dead && c.hp > 0).length);
+    }
     if (this.e.trolley) {
       const { at } = this.e.trolley;
       await stage.addFigure('extra-brakeman', KAVI.look, at, { ...at, x: at.x + 3 });
@@ -502,6 +509,8 @@ export class Battle {
           stage.float(ev.id, 'Swims free', 'good');
           sound.play('arrive');
           hud.refresh();
+          const saved = e.creatures.filter(c => c.side === 'foe' && c.dead && c.hp > 0).length;
+          return stage.swimFree(ev.id, saved);
         }
         return stage.flee(ev.id);
       }
