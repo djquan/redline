@@ -1,4 +1,5 @@
 import { BOAT_BENCH, FERRY_LIGHTS, RHYME } from '../world/ferry';
+import { skip, skipStone, stitching, washDay, washer } from './tuesday';
 import type { Director } from './director';
 import { inPhoto, takePhoto } from './photograph';
 import { DENISE, JUNE } from './people';
@@ -18,9 +19,16 @@ export async function takeBoat(d: Director, w: World) {
 export async function crossing(d: Director, w: World) {
   const denise = { id: 'denise', label: DENISE.name, at: { x: 10, y: 10 }, look: DENISE.look, facing: { x: 4, y: 14 }, purpose: 'lead' as const };
   const june = { id: 'june', label: 'A photograph', at: { x: 7, y: 9 }, look: JUNE.look, facing: { x: 6, y: 12 } };
+  const laundry = w.tale.letter?.id === 'nonstop';
+  if (laundry) await d.showObject('wash-line', true);
   const visit = async (lamps: Parameters<Director['roam']>[0]) => {
     for (;;) {
-      const id = await d.roam([denise, ...lamps, { ...june, done: w.has('mall-photo') }]);
+      const guests = laundry ? [{ ...washer, done: !!stitching(w) }] : [];
+      const stones = stitching(w) && !w.has('stone-back') ? [skip] : [];
+      const id = await d.roam([denise, ...lamps, { ...june, done: w.has('mall-photo') }, ...guests, ...stones]);
+      if (id === washer.id) { await washDay(d, w); continue; }
+      if (id === skip.id) { await skipStone(d, w); continue; }
+      if (laundry && id === denise.id) await d.showObject('wash-line', false);
       if (id !== june.id) return id;
       await d.say({ ...JUNE, acting: 'on-three' }, w.beside.length ? 'Squeeze in. I can get all of you and the pointy bit. On three. One—' : 'Stand right there. I can get you and the pointy bit. On three. One—');
       takePhoto(w);

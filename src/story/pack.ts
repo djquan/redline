@@ -48,6 +48,15 @@ export const gloveWaiting = (tale: Tale) => tale.letter?.id === 'open' && atLost
 export function storyItems(tale: Tale) {
   const has = (key: string) => tale.flags.includes(key);
   const items: { icon: string; name: string; text: string }[] = [];
+  if (has('inside-collar') || has('outside-collar')) {
+    const signed = has('stone-back') ? `“Still here. ${tale.letter?.to}.” ` : '';
+    const side = has('inside-collar') ? 'inside' : 'outside';
+    const onAir = has('stone-air') ? 'Eighteen passengers heard you read it aloud. ' : '';
+    const sent = has('radio-line') || has('radio-air');
+    const line = sent ? `Mr Saye is stitching Silas’s name on the ${side} of his collar.`
+      : `Third week of the wash. Ask Mr Saye to sew “Silas” on the ${side} of the collar.`;
+    items.push({ icon: 'blue-stone', name: 'River stone', text: signed + onAir + line });
+  }
   if (has('mall-photo')) {
     const who = new Intl.ListFormat('en').format(inPhoto(tale).map(b => b.name));
     const ink = photoBack(tale)?.ink;

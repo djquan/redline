@@ -395,6 +395,7 @@ async function away(d: Director, w: World, lastNight: boolean) {
 
 const campLead = (night: number) => (w: World, scene: string, exploring: boolean) => {
   if (!exploring) return '';
+  if (scene === 'studio' && w.has('stone-back')) return 'Take the stone straight to the microphone to read it on air, or call Mr Saye in private.';
   if (scene === 'studio') return 'Go to the microphone to answer the caller. You can check the phone and case as often as you like.';
   const recipe = recipeFor(w.tale);
   if (night === 1 && recipe && !w.has('late-supper') && !w.has('supper-lesson')) {

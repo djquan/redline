@@ -14145,3 +14145,114 @@ for (const signed of [true, false]) test(`Sixpence carries the all-clear and a $
   await reach(page, '.dialogue:has-text("in the reply") .next');
   await expect(page.locator('.dialogue:visible')).toContainText(signed ? 'another one beside mine' : 'both sides now');
 });
+
+for (const boat of [true, false]) test(`Mr Tuesday gets his name back ${boat ? 'between ferry lamps' : 'without a paper boat'}`, async ({ page }) => {
+  test.setTimeout(85_000);
+  await page.setViewportSize({ width: 344, height: 545 });
+  await openStory(page, 'mall', tale(boat ? ['maren', 'pip', 'ilyrene'] : [], w => {
+    w.tale.letter = { id: 'nonstop', to: 'Alexandria Northwind' };
+    w.tale.level = 2;
+    w.flag('radio-invited');
+    if (boat) w.flag('paper-boat');
+  }), 7, { largeText: true, reduceMotion: !boat, pace: 3 });
+  const resume = async () => {
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+  };
+  const next = page.locator('.dialogue:visible .next');
+  const line = page.locator('.dialogue:visible');
+  const laundry = () => page.evaluate(() => {
+    const stage = window.redline.stage;
+    return [stage.world.getObjectByName('wash-line')?.visible, stage.units.get('tuesday')?.actor.root.visible];
+  });
+  if (boat) {
+    await reach(page, '.marker:has-text("Bell lamp")');
+    await expect(line).toContainText('One clear note');
+  }
+  await reach(page, '.marker:has-text("Mr Tuesday")');
+  await expect(page.locator('.speaker-name')).toHaveText('Mr Tuesday');
+  expect(await laundry()).toEqual([true, true]);
+  await next.tap();
+  await expect(line).toContainText('stone rolls out');
+  await expect.poll(() => page.evaluate(() => {
+    const stage = window.redline.stage, small = stage.world.getObjectByName('striped-pebble');
+    if (!small?.parent?.visible || small.position.z < 18) return false;
+    const p = stage.project(small.position.clone());
+    return document.elementFromPoint(p.x, p.y) === stage.renderer.domElement;
+  })).toBe(true);
+  await reach(page, '.dialogue:has-text("last person to call") .next');
+  await expect(page.locator('.speaker-name')).toHaveText('Silas');
+  await page.setViewportSize({ width: 751, height: 390 });
+  await page.locator(boat ? '[data-choice=outside-collar]' : '[data-choice=inside-collar]').tap();
+  await expect(line).toContainText(boat ? 'five minutes' : 'in the dark');
+  await reach(page, '.marker:has-text("Skip the stone")');
+  const wakes = () => page.evaluate(() => {
+    const stage = window.redline.stage;
+    const print = stage.world.getObjectByName('wet-hand');
+    if (!print?.visible) return 0;
+    const p = stage.project(print.getWorldPosition(print.position.clone()));
+    if (document.elementFromPoint(p.x, p.y) !== stage.renderer.domElement) return 0;
+    return stage.world.getObjectsByProperty('name', 'stone-skip').filter(o => o.visible).length;
+  });
+  await expect(line).toContainText('Three skips');
+  await expect.poll(wakes).toBe(3);
+  if (boat) {
+    await resume();
+    await expect(line).toContainText('Three skips');
+    await expect.poll(wakes).toBe(3);
+  }
+  await next.tap();
+  await expect(line).toContainText('Four skips');
+  await expect.poll(wakes).toBe(4);
+  await page.setViewportSize({ width: 320, height: 480 });
+  await next.tap();
+  await expect(line).toContainText('Still here. Alexandria Northwind.');
+  await expect.poll(() => readableInsert(page, 'stone-message')).toBe(true);
+  if (!boat) {
+    await resume();
+    await expect.poll(() => readableInsert(page, 'stone-message')).toBe(true);
+  }
+  await next.tap();
+  await expect(page.locator('.speaker-name')).toHaveText('Silas');
+  await reach(page, '.dialogue:has-text("Tell everybody") .next');
+  await page.locator('.marker:has-text("Denise")').waitFor();
+  await expect(page.locator('.marker:has-text("Skip the stone")')).toHaveCount(0);
+  await page.locator('.open-pack').tap();
+  await expect(page.locator('.souvenir[data-icon=blue-stone]')).toContainText('Alexandria Northwind');
+  await page.locator('.pack [data-back]').tap();
+  if (boat) {
+    await reach(page, '.marker:has-text("Gull lamp")');
+    await expect(line).toContainText('reflection keeps');
+    await reach(page, '.marker:has-text("Star lamp")');
+    await expect(line).toContainText('NIGHT FERRY PASS');
+  }
+  await reach(page, '.marker:has-text("Denise")');
+  await expect(line).toBeVisible();
+  expect(await laundry()).toEqual([false, false]);
+  await reach(page, '[data-choice=so]');
+  const { tale: after } = await saved(page);
+  expect(after.flags).toContain('stone-back');
+  if (boat) {
+    expect(after.flags).toContain('ferry-pass');
+    return;
+  }
+  await page.setViewportSize({ width: 704, height: 850 });
+  await openStory(page, 'siding-2', after, 32, { reduceMotion: true, largeText: true });
+  await reach(page, '.marker:has-text("Lie down")');
+  await reach(page, '[data-choice=no]');
+  await reach(page, '.bench .primary');
+  await reach(page, '.marker:has-text("Open microphone")');
+  await expect(page.locator('[data-choice=match]')).toHaveCount(0);
+  await page.locator('[data-choice=read-stone]').tap();
+  await expect.poll(() => readableInsert(page, 'stone-message')).toBe(true);
+  await reach(page, '.dialogue:has-text("inside of the collar") .next');
+  await expect(line).toContainText('silk over the knots');
+  expect(await page.evaluate(() => window.redline.stage.world.getObjectByName('on-air')?.visible)).toBe(false);
+  const aired = (await saved(page)).tale;
+  expect(aired.flags).toEqual(expect.arrayContaining(['stone-air', 'radio-air']));
+  await openStory(page, 'doors', aired, 7, { reduceMotion: true });
+  await reach(page, '[data-choice=drive]');
+  await reach(page, '.dialogue:has-text("in the reply") .next');
+  await expect(line).toContainText('thumb over his name');
+  await expect.poll(() => readableInsert(page, 'tailor-sample')).toBe(true);
+});

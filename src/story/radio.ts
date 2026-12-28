@@ -1,3 +1,4 @@
+import { stitching } from './tuesday';
 import { PIGEON_CLUE, pigeonReply, pigeonWaiting } from './pigeon';
 import { lateEdition, weatherWaiting } from './thursday';
 import { crosswordWaiting, gloveWaiting } from './pack';
@@ -141,6 +142,7 @@ export async function invitation(d: Director, w: World) {
   await d.say(null, 'There’s a little red radio on the hood of the taxi. A woman is halfway through reading a list of birthdays.');
   await d.say({ name: 'Lou Finch · on the radio' }, `And a message for whoever’s carrying a letter for ${letter.to}. I’ve got ${CALLS[letter.id].caller} holding on the other line.`,
     'Come by Studio B tomorrow night. Just below the eight on your dial. Give the knob a good pull.');
+  if (letter.id === 'nonstop') await d.say({ name: 'Lou Finch · on the radio' }, 'Mr Saye, your curtains have turned up by the Reflecting Pool. There’s a gentleman on the bank hanging them out.');
   w.flag('radio-invited');
   w.did('Lou Finch has a caller for you in Studio B on your second night at the Siding.');
 }
@@ -149,6 +151,7 @@ export async function studio(d: Director, w: World) {
   const letter = w.tale.letter;
   if (!letter) return;
   const call = CALLS[letter.id];
+  const side = stitching(w);
   const caller = { name: `${call.caller} · on the phone` };
   await d.showObject('taxi-radio', true);
   await d.look({ x: 18.5, y: 6.5 }, 0.65);
@@ -157,7 +160,7 @@ export async function studio(d: Director, w: World) {
   await d.crowd([host]);
   await d.look({ x: 9, y: 5 }, 1.15);
   await d.say(LOU, 'You’re on Below the Dial. I’m Lou Finch. If you can hear me, you’re within walking distance of home.',
-    'That last bit’s a station policy. I’ve put in for a change. Your caller’s on the blue phone. Their things came in the red case.');
+    w.has('stone-back') ? 'Is that writing on a stone? Take it straight to the microphone if you want to read it out. Or pick up the blue phone for Mr Saye.' : 'That last bit’s a station policy. I’ve put in for a change. Your caller’s on the blue phone. Their things came in the red case.');
   const seen = new Set<string>();
   let reply: Channel;
   for (;;) {
@@ -180,7 +183,10 @@ export async function studio(d: Director, w: World) {
       await d.say(null, call.exhibit);
       continue;
     }
-    const answer = await d.choose(LOU, 'I can put you through in private. On air, the dead come looking for the sound. Give me the answer from the phone and the case, or keep them off me while I read.', [
+    const answer = await d.choose(LOU, w.has('stone-back')
+      ? 'You’ve got a voice from the other side. That’ll keep the dead quiet. You can read it out, or I can leave you alone with Mr Saye.'
+      : 'I can put you through in private. On air, the dead come looking for the sound. Give me the answer from the phone and the case, or keep them off me while I read.', [
+      ...only(w.has('stone-back'), { id: 'read-stone', text: 'Read the message from the far bank on air.', why: 'River stone · No fight · Lou helps at the doors' }),
       { id: 'private', text: 'Put me through to the caller alone.', why: 'Keep Lou’s earpiece. +2 initiative, +1 Will' },
       ...only(w.has('radio-heard') && w.has('radio-read'), { id: 'match', text: 'I’ve got both halves. Let’s go on the air.', why: 'Solve the caller’s problem. Lou will help at the doors' }),
       { id: 'defend', text: 'Read it. We’ll hold the studio.', why: 'Survive three rounds. Lou will help at the doors' },
@@ -202,7 +208,13 @@ export async function studio(d: Director, w: World) {
       reply = 'line';
       break;
     }
-    if (answer.id === 'match') {
+    if (answer.id === 'read-stone') {
+      await d.look({ x: 9, y: 5 }, 0.88, { acting: { stone: letter.to } });
+      await d.say(null, `You tell them about the pool. Three skips out. Four back. You read the words. “Still here. ${letter.to}.”`);
+      await d.look({ x: 9, y: 5 }, 0.88);
+      await d.say(caller, 'Oh, thank God. There’s eighteen of us been ringing up to ask what became of the person who sat down last.');
+      w.flag('stone-air');
+    } else if (answer.id === 'match') {
       const options = call.alternatives.map((text, i) => ({ id: 'guess-' + i, text }));
       options.splice(Object.keys(CALLS).indexOf(letter.id) % 3, 0, { id: 'answer', text: call.answer });
       const detail = await d.choose(caller, call.question, options);
@@ -224,6 +236,13 @@ export async function studio(d: Director, w: World) {
     break;
   }
   w.flag('radio-' + reply);
+  if (side) {
+    await d.showObject('on-air', false);
+    await d.look({ x: 9, y: 0.5 }, 0.95);
+    await d.say(null, `You tell Mr Saye on the private line. Third week. Blue stone in the pocket. SILAS, on the ${side} of the collar.`);
+    await d.say(caller, side === 'inside' ? 'I can do that. I’ll put a bit of silk over the knots. You don’t want a name that scratches.'
+      : 'I’ll use the yellow thread we do the car numbers in. He’ll get a wave from the length of the platform.');
+  }
   if (letter.id === 'exchange') await d.say(LOU, 'Kit says to take the local to Eckington Yard. Sixpence will meet you by the mail cart. Keep an eye on your sandwiches.');
   w.did(reply === 'line' ? `You answered ${call.caller} in private at Studio B.` : `You put ${call.caller} on the air at Studio B. Lou promised a hand.`);
   await d.scene('siding', 'night', 'solo');
@@ -243,6 +262,7 @@ export function radioNotes(w: World): string[] {
     ...(crosswordWaiting(w.tale)
       ? ['Vic left you a crossword on a fogged pane at Lost Property.'] : []),
     'Finish this story to file the reply in Dead Letters.'];
+  if (w.has('stone-back')) return [to, 'Take the stone straight to the microphone in Studio B to read the message on air, or call Mr Saye in private.'];
   if (w.has('radio-invited')) return [to, `${call.caller} is waiting at Studio B. Check the phone and the dispatch case before opening the microphone.`,
     ...(w.has('radio-heard') ? [`On the phone · ${call.request}`] : []),
     ...(w.has('radio-read') ? [`In the case · ${call.exhibit}`] : [])];
@@ -257,6 +277,14 @@ export async function postscript(d: Director, w: World) {
     ? `A pigeon drops a reply for ${letter.to} in your lap. After CARE OF, the paper’s rubbed nearly through. The pigeon found you anyway.`
     : `A pigeon has come in through the chimney. Under its wing, a reply for ${letter.to}, care of ${w.you.name}.`);
   await d.say({ name: `${call.caller} · in the reply` }, w.has('radio-air') ? call.air : call.line);
+  const side = stitching(w);
+  if (side) {
+    await d.look({ x: 7, y: 6 }, 0.6, { acting: { nameTape: side } });
+    await d.say({ name: 'Mr Saye · P.S.' }, side === 'inside'
+      ? 'Silas has worn the stitching out already. I thought it was the thread until I saw him on the platform, running his thumb over his name.'
+      : 'A woman called “Morning, Silas!” across the tracks. “Morning,” he said. “I can’t see yours.” Now I’ve got another coat to do.');
+    await d.look({ x: 7, y: 6 }, 0.6);
+  }
   await pigeonReply(d, w);
   if (w.has('fox-drawer')) await d.say(null, w.has('fox-star')
     ? 'A yellow star is drawn beside the stamp. There’s another one on your thumb. It won’t wash off.'

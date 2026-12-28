@@ -948,3 +948,33 @@ test('both riders can read the return address and watch Sixpence carry a guestâ€
   }
   expect(errors).toEqual([]);
 });
+
+test('both sides of the table see the far bank answer after agreeing on Silasâ€™s collar', async ({ page: host, browser }) => {
+  test.setTimeout(tableTimeout);
+  const { friend, errors } = await sitDown(host, browser, 'mall', ['grukka', 'pip'], w => {
+    w.tale.letter = { id: 'nonstop', to: 'Rowan' };
+  });
+  const both = [host, friend];
+  const arrive = (selector: string) => Promise.all(both.map(p => pages(p, () => p.locator(selector).isVisible())));
+  const meet = '.marker:has-text("Mr Tuesday")', collar = '[data-choice=outside-collar]', skip = '.marker:has-text("Skip the stone")';
+  await arrive(meet);
+  await host.locator(meet).click();
+  await arrive(collar);
+  await friend.locator(collar).click();
+  await expect(host.locator(collar)).toContainText('Bob would do this', slow);
+  await host.locator(collar).click();
+  await arrive(skip);
+  await host.locator(skip).click();
+  await arrive('.dialogue:has-text("Still here. Rowan.")');
+  for (const p of both) {
+    await expect.poll(() => p.evaluate(() => !!window.redline.stage.world.getObjectByName('stone-message'))).toBe(true);
+  }
+  await arrive('.marker:has-text("Denise")');
+  for (const p of both) {
+    await expect(p.locator(skip)).toHaveCount(0);
+    await p.locator('.open-pack').click();
+    await expect(p.locator('.story-items')).toContainText('Still here. Rowan.');
+    await expect(p.locator('.story-items')).toContainText('outside of the collar');
+  }
+  expect(errors).toEqual([]);
+});

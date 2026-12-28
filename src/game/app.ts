@@ -1121,6 +1121,8 @@ export class App {
           await orLeave(this.stage.feedPack(true));
         } else if (animate && item === 'portcullis' && visible) {
           await orLeave(this.stage.lowerGate(true));
+        } else if (animate && visible && (item === 'stone-out' || item === 'stone-back')) {
+          await orLeave(this.stage.skipStone(this.world!.you.id, item === 'stone-back', true));
         } else if (animate && item === 'toll-door') {
           await orLeave(this.stage.moveTollDoor(visible));
         } else if (animate && item === 'train-cars') {

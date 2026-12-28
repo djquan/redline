@@ -1,3 +1,4 @@
+import { laundry, nameTape, signedStone } from './wash';
 import { returnAddress } from './air-mail';
 import { openDrawing, foxDrawer } from './fox-drawer';
 import { thursdayPaper } from './thursday';
@@ -213,6 +214,7 @@ export class Stage {
   private street?: Awaited<ReturnType<typeof stationSteps>>;
   private readonly fires = new THREE.Group();
   private firelight?: ReturnType<typeof burningOil>;
+  private washing?: ReturnType<typeof laundry>;
   private crossing?: ReturnType<typeof nightFerry>;
   private readonly landing = landingSquare();
   private readonly signals = new THREE.Group();
@@ -543,6 +545,7 @@ export class Stage {
     this.alertLights = undefined;
     this.mist = undefined;
     this.leak = undefined;
+    this.washing = undefined;
     this.crossing = undefined;
     this.showSignals([]);
     this.arriving.clear();
@@ -612,6 +615,18 @@ export class Stage {
       feet.addScaledVector(to.sub(feet).normalize(), 0.59 * look.scale);
       u.actor.sit(lapBook(seated, look.cloth));
     }
+  }
+
+  async skipStone(hero: string, back: boolean, animate: boolean) {
+    const line = this.washing, actor = this.units.get(hero)?.actor;
+    if (!actor || !line?.group.visible) return;
+    const p = actor.root.position;
+    actor.face(15.65, 9.42, true);
+    if (!back && animate && !this.reduced) {
+      const duration = actor.once('Throw');
+      await this.wait(duration * 0.4);
+    }
+    await this.transition(animate, back ? 1.86 : 1.55, line.flight(p, back));
   }
 
   async ferry(count: number | null, animate = true) {
@@ -740,6 +755,8 @@ export class Stage {
   }
 
   perform(shot: StoryShot | { print: HTMLCanvasElement }, hero: string) {
+    if (typeof shot === 'object' && 'nameTape' in shot) return this.insert(nameTape(shot.nameTape));
+    if (typeof shot === 'object' && 'stone' in shot) return this.insert(signedStone(shot.stone));
     if (typeof shot === 'object' && 'airMail' in shot) return this.insert(returnAddress(shot.airMail, shot.from));
     if (typeof shot === 'object' && 'palm' in shot) return this.insert(openDrawing(shot.palm));
     // The newspaper also arrives at the Kettle in endings where the hero is absent.
@@ -1106,6 +1123,25 @@ export class Stage {
     }
     if (name === 'siding-platform') {
       this.camp?.pave(visible);
+      return;
+    }
+    if (name === 'wash-line') {
+      if (visible && !this.washing) {
+        this.washing = laundry();
+        this.set.add(this.washing.group);
+      }
+      if (this.washing) this.washing.group.visible = visible;
+      const silas = this.units.get('tuesday');
+      if (silas) silas.actor.root.visible = visible;
+      return;
+    }
+    if (name === 'wrung-out') {
+      this.washing?.wring(visible, !animate || this.reduced);
+      return;
+    }
+    if (name === 'stone-out' || name === 'stone-back') {
+      if (visible && lead) void this.skipStone(lead, name === 'stone-back', false);
+      else if (this.washing) this.washing.pebble.visible = false;
       return;
     }
     if (name === 'toll-door') {
@@ -1926,6 +1962,7 @@ export class Stage {
     this.camp?.tick(t, instant);
     this.woods?.tick?.(t, instant);
     this.mall?.tick(t, instant);
+    this.washing?.tick(t, dt, instant);
     if (!instant) this.river?.tick(dt);
     if (!instant && this.rain) this.rain.offset.y = (this.rain.offset.y + dt * 0.62) % 1;
     if (this.alertLights?.visible) this.alertLights.material.opacity = instant ? 0.82 : 0.55 + 0.43 * Math.sin(t * 3.5);
