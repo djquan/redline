@@ -1,0 +1,125 @@
+import * as THREE from 'three';
+import type { Beast } from './beasts';
+import { batchSolids, box, cyl, glow, mat, sign } from './solids';
+
+/** A cutaway driving school car on a rolling road. The pupils can work the
+ * pedals, but there is no track at either end of the machine. */
+export function schoolCar() {
+  const g = new THREE.Group();
+  const enamel = mat('#17665b'), glass = mat('#173142'), red = mat('#b34123'), paper = mat('#f8d995');
+  const iron = mat('#272532'), gold = mat('#e5a82e'), rubber = mat('#1a1720'), alloy = mat('#9a9688');
+  const lamp = glow('#ffcb64', 1.35), sky = glow('#ffedbd', 0.83);
+  for (const z of [-1.54, 1.54]) {
+    box(g, 11.9, 0.13, 0.23, 0, 0.02, z, iron);
+    for (const x of [-3.58, 3.58]) {
+      for (const dx of [-1, 1]) {
+        cyl(g, 0.48, 0.48, 0.65, x + dx, 0.08, z, red, 12).rotation.x = Math.PI / 2;
+        cyl(g, 0.73, 0.73, 0.51, x + dx * 0.53, 0.92, z, iron, 12).rotation.x = Math.PI / 2;
+        cyl(g, 0.38, 0.38, 0.61, x + dx * 0.53, 0.87, z, alloy, 12).rotation.x = Math.PI / 2;
+      }
+      box(g, 2.84, 0.28, 0.36, x, 0.14, z * 1.33, gold);
+    }
+  }
+  box(g, 10.96, 0.48, 4.32, 0, 1.57, 0, iron);
+  box(g, 10.87, 1.88, 4.31, 0, 2, 0, enamel);
+  box(g, 10.91, 0.12, 4.35, 0, 2.37, 0, gold);
+  box(g, 10.89, 2.12, 4.33, 0, 3.66, 0, paper);
+  box(g, 11.27, 0.32, 4.56, 0, 5.75, 0, enamel);
+  box(g, 10.86, 0.29, 4.19, 0, 6.04, 0, alloy);
+  for (const x of [-3.38, 0.2, 3.38]) {
+    box(g, 2.28, 0.31, 2.44, x, 6.31, 0, iron);
+    for (let i = -3; i <= 3; i++) box(g, 0.16, 0.08, 2.18, x + i * 0.31, 6.62, 0, alloy);
+  }
+  for (const x of [-4.28, -2.25, -0.22, 1.81, 4.17]) {
+    box(g, 1.76, 1.37, 0.09, x, 3.91, 2.17, rubber);
+    box(g, 1.63, 1.23, 0.09, x, 3.98, 2.22, x === 4.17 ? glass : sky);
+    box(g, 1.69, 0.09, 0.08, x, 4.75, 2.28, enamel);
+  }
+  for (const x of [-2.25, -0.22]) {
+    box(g, 1.9, 1.8, 0.1, x, 2.03, 2.2, paper);
+    box(g, 1.47, 1.34, 0.1, x, 2.22, 2.26, enamel);
+  }
+  box(g, 3.9, 0.14, 0.63, -1.235, 1.79, 2.36, gold);
+  box(g, 3.9, 0.14, 0.63, -1.235, 1.32, 2.65, iron);
+  for (const side of [-1, 1]) {
+    box(g, 0.15, 1.55, 1.78, 5.46, 3.83, side, glass);
+    const lens = cyl(g, 0.33, 0.33, 0.13, 5.56, 2.72, 1.37 * side, lamp);
+    lens.rotation.z = Math.PI / 2;
+    box(g, 0.61, 0.38, 0.73, 5.63, 1.69, side * 1.24, iron);
+  }
+  box(g, 4.2, 0.81, 0.07, -1.22, 4.91, 2.37, sign([{ text: 'DRIVING SCHOOL', size: 63 }], 4.2, 0.81, '#952812'));
+  box(g, 2.97, 0.91, 0.07, 3.41, 2.6, 2.2, sign([{ text: 'FIRST STATION', size: 84 }], 2.97, 0.91, '#164337'));
+  return batchSolids(g, [enamel, glass, red, paper, iron, gold, rubber, alloy]);
+}
+
+export function tools() {
+  const g = new THREE.Group(), red = mat('#b13924'), steel = mat('#b5ae9f'), rubber = mat('#302639');
+  for (const x of [-1.28, 1.28]) for (const z of [-0.53, 0.53]) {
+    cyl(g, 0.22, 0.22, 0.19, x, 0.13, z, rubber, 9).rotation.x = Math.PI / 2;
+  }
+  box(g, 3.28, 1.17, 1.55, 0, 0.37, 0, red);
+  box(g, 3.42, 0.12, 1.62, 0, 1.54, 0, steel);
+  for (let i = 0; i < 3; i++) {
+    box(g, 3.05, 0.06, 0.09, 0, 0.62 + i * 0.33, 0.79, rubber);
+    box(g, 1.35, 0.065, 0.12, 0, 0.68 + i * 0.33, 0.8, steel);
+  }
+  box(g, 1.3, 0.1, 0.21, 0.47, 1.67, -0.15, rubber).rotation.y = 0.4;
+  box(g, 0.39, 0.28, 0.69, -0.17, 1.66, 0.11, steel).rotation.y = 0.4;
+  cyl(g, 0.21, 0.19, 0.55, -1.2, 1.66, -0.31, red);
+  return batchSolids(g, [red, steel, rubber]);
+}
+
+/** A ticket punch with four jointed arms. Opposite feet lift together. */
+export function punchDog(tint: string): Beast {
+  const root = new THREE.Group(), frame = new THREE.Group(), head = new THREE.Group(), jaw = new THREE.Group();
+  root.name = 'ticket-hound';
+  root.add(frame);
+  const shell = mat(tint), iron = mat('#273141'), brass = mat('#e2aa45'), white = mat('#e8dfc7');
+  const eye = glow('#ff4f1e', 1.5);
+  box(frame, 1.22, 0.73, 1.63, 0, 0.69, -0.18, shell);
+  box(frame, 1.26, 0.11, 1.67, 0, 1.17, -0.18, brass);
+  for (let i = 0; i < 4; i++) box(frame, 0.75, 0.09, 0.12, 0, 1.39, -0.79 + i * 0.23, iron);
+  const legs: THREE.Group[] = [];
+  for (const x of [-0.62, 0.62]) for (const z of [-0.69, 0.46]) {
+    const leg = new THREE.Group();
+    leg.position.set(x, 0.89, z);
+    frame.add(leg);
+    legs.push(leg);
+    cyl(leg, 0.24, 0.24, 0.22, 0, -0.11, 0, brass, 9).rotation.z = Math.PI / 2;
+    box(leg, 0.28, 0.61, 0.28, 0, -0.53, -0.14, iron).rotation.x = 0.46;
+    box(leg, 0.22, 0.37, 0.23, 0, -0.77, -0.19, white);
+    box(leg, 0.38, 0.17, 0.55, 0, -0.89, -0.09, iron);
+  }
+  frame.add(head);
+  head.position.set(0, 1.17, 0.61);
+  box(head, 1.09, 0.74, 0.94, 0, 0, 0, shell);
+  for (const side of [-1, 1]) {
+    box(head, 0.29, 0.46, 0.2, side * 0.36, 0.62, -0.2, brass).rotation.x = -0.36;
+    box(head, 0.26, 0.14, 0.1, side * 0.3, 0.36, 0.47, eye);
+    cyl(head, 0.059, 0.059, 0.31, side * 0.21, -0.29, 0.98, white);
+  }
+  box(head, 0.86, 0.24, 0.77, 0, -0.04, 0.77, iron);
+  head.add(jaw);
+  box(jaw, 0.77, 0.14, 0.88, 0, -0.54, 0.74, brass);
+  for (const part of [...legs, head, jaw, frame]) {
+    part.name = 'punch-joint';
+    batchSolids(part, [shell, brass, iron, white]);
+  }
+  return { root, reach: 1.59, tick(time, mood, since) {
+    const down = mood === 'dead' || mood === 'prone', phase = time * 13;
+    const stride = mood === 'walk' ? 1 : 0;
+    const bite = mood === 'attack' ? Math.sin(Math.min(1, since / 0.48) * Math.PI) : 0;
+    const fold = down ? Math.min(1, since * 3.6) : 0;
+    for (const [i, leg] of legs.entries()) {
+      const step = stride * (i === 1 || i === 2 ? 1 : -1);
+      leg.rotation.x = step * Math.sin(phase) * 0.66 + fold * 1.2;
+      leg.position.y = 0.89 + Math.max(0, step * Math.cos(phase)) * 0.17;
+    }
+    frame.position.y = Math.abs(stride * Math.cos(phase)) * 0.05 - fold * 0.58 + bite * 0.24;
+    frame.rotation.x = bite * 0.3;
+    frame.rotation.z = mood === 'hurt' ? Math.sin(since * 26) * Math.max(0, 0.35 - since) : 0;
+    head.rotation.y = mood === 'idle' ? 0.28 * Math.sin(time * 1.9) : 0;
+    jaw.rotation.x = (mood === 'idle' ? 0.06 * Math.sin(time * 3) : 0) - bite * 0.26;
+    eye.emissiveIntensity = down ? 0 : 1.32 + bite;
+  } };
+}

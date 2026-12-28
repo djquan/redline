@@ -286,3 +286,18 @@ test('Kavi survives the crossing and can speak once both brakes are released', a
   await expect(page.locator('.dialogue h2')).toHaveText('Kavi Dayal');
   expect(await page.evaluate(() => window.redline.stage.units.get('extra-kavi')?.actor.root.visible)).toBe(true);
 });
+
+test('race the ticket hounds past the service pits to stop the school tram', async ({ page }) => {
+  test.setTimeout(240_000);
+  await openStory(page, 'depot', tale(['maren', 'pip', 'grukka'], w => {
+    w.end('open');
+    w.tale.level = 7;
+    w.flag('city-roof');
+  }), 17, { reduceMotion: true, challenge: 'easy' });
+  await tell(page, [/Get to the lights/], async () => !!(await page.locator('.end:visible').count()));
+  expect(await page.evaluate(() => window.redline.stage.world.getObjectsByProperty('name', 'ticket-hound').length)).toBeGreaterThanOrEqual(3);
+  await lightSignals(page);
+  await expect(page.locator('.dialogue')).toContainText('brake up on the roof');
+  await tell(page, [], async () => !!(await page.locator('.dialogue:has-text("You made me miss my stop")').count()));
+  await expect(page.locator('.dialogue h2')).toHaveText('Driver Bell');
+});

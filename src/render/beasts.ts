@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { punchDog } from './depot';
 import { runaway } from './laundry';
 import { batchSolids } from './solids';
 import type { Look } from '../rules/look';
@@ -299,6 +300,7 @@ function imp(tint: string): Beast {
 export function buildBeast(look: Look): Beast {
   const tint = look.tint ?? '#777777';
   switch (look.body) {
+    case 'punch-dog': return punchDog(tint);
     case 'washer': return runaway(tint);
     case 'wolf': return quadruped(tint, look.features);
     case 'rat': return quadruped(tint, look.features, true);

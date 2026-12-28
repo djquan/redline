@@ -99,6 +99,7 @@ const OUTDOOR: Record<TimeOfDay, Mood> = {
 };
 const INDOOR: Record<string, Mood> = {
   exchange: { sky: '#1a1528', fog: '#100b2e', hemi: ['#e1d0ff', '#693345', 1.64], sun: ['#ceb3fc', 1.61, [9, 18, 12]], lamps: 28, exposure: 1.08 },
+  depot: { sky: '#141420', fog: '#10202c', hemi: ['#c2eafa', '#77464a', 1.52], sun: ['#d0efff', 1.84, [8, 13, 16]], lamps: 34, exposure: 1.09 },
   laundry: { sky: '#051423', fog: '#12383e', hemi: ['#bbe7ef', '#68958c', 1.9], sun: ['#d9f8fc', 2.14, [10, 17, 12]], lamps: 28, exposure: 1.06 },
   kitchen: { sky: '#180f16', fog: '#2d1b19', hemi: ['#fff4e1', '#976551', 1.65], sun: ['#ffd59a', 2.2, [-14, 15, -10]], lamps: 25, exposure: 1.1 },
   kiln: { sky: '#28100e', fog: '#341818', hemi: ['#d5ac92', '#782b22', 1.35], sun: ['#ffe0a3', 1.36, [10, 21, 8]], lamps: 34, exposure: 1.12 },

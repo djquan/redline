@@ -15308,3 +15308,25 @@ test('the Siding between floors remembers every errand, including friends who st
   await expect.poll(async () => (await saved(page)).tale.flags).toContain('ada-enrolled');
   expect((await saved(page)).tale.flags).toEqual(expect.arrayContaining(['margin-boats', ...friends.map(m => 'carry-' + m)]));
 });
+
+test('the emergency brake leads to a passenger rescue, two visible Bells and level eight', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await openStory(page, 'depot', tale(['brannoch'], w => {
+    w.end('dark');
+    w.tale.level = 7;
+    for (const f of ['carry-brannoch', 'city-brake', 'tapping-back']) w.flag(f);
+  }), 33, { reduceMotion: true });
+  await reach(page, '[data-choice=dog-test]');
+  await reach(page, '[data-choice=blank]');
+  await reach(page, '[data-choice=pass-taps]');
+  await reach(page, '.dialogue:has-text("very fast, like a dancer") .next');
+  expect(await page.evaluate(() => ['extra-driver', 'extra-sylvie'].every(id =>
+    window.redline.stage.units.get(id)?.actor.root.visible))).toBe(true);
+  await reach(page, '[data-grow=you] [data-talent=early-service]');
+  await page.locator('.growth .primary').tap();
+  await expect.poll(async () => (await saved(page)).tale.level).toBe(8);
+  const t = (await saved(page)).tale;
+  expect(t.ending).toBe('dark');
+  expect(t.flags).toEqual(expect.arrayContaining(['met-driver', 'riders-walked', 'lift-jammed', 'delivered-brannoch', 'hound-friend']));
+  expect(t.learned.you?.at(-1)).toBe('early-service');
+});

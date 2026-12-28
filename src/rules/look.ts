@@ -1,5 +1,5 @@
 export const BODY_MODELS = ['Knight', 'Barbarian', 'Mage', 'Rogue', 'Rogue_Hooded', 'Skeleton_Minion', 'Skeleton_Warrior', 'Skeleton_Mage', 'Skeleton_Rogue'] as const;
-export const OTHER_BODIES = ['wolf', 'rat', 'ooze', 'imp', 'washer'] as const;
+export const OTHER_BODIES = ['wolf', 'rat', 'ooze', 'imp', 'punch-dog', 'washer'] as const;
 export const usesRig = (body: Look['body']) => BODY_MODELS.some(id => id === body);
 export type BodyModel = (typeof BODY_MODELS)[number];
 

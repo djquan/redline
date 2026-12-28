@@ -63,6 +63,12 @@ export const RUN_FOES: MonsterDef[] = [
 
 // These original opponents are available in practice. Keep the Last Train's seeded pool intact.
 const otherLines: MonsterDef[] = [
+  { id: 'ticket-hound', name: 'Ticket Hound', level: 1, size: 'medium', traits: ['construct', 'mindless'],
+    hp: 22, ac: 16, fort: 7, ref: 9, will: 3, perception: 7, speed: 35, abil: [3, 4, 2, -5, 1, -5], skills: { athletics: 8, acrobatics: 8 },
+    attacks: [atk('Punch and hold', 9, '1d6+3', 'piercing', 'unarmed', { onHit: 'grab' })],
+    feats: [], immune: ['disease', 'poison', 'bleed', 'mental'], weak: { electricity: 4 }, resist: { slashing: 3 },
+    vision: 'darkvision', role: 'skirmisher', world: 'dc', body: 'punch-dog',
+    desc: 'A ticket punch on four legs. Its jaws can hold you in place. Try electricity, or a blunt instrument.' },
   { id: 'spin-cycle', name: 'Runaway Washer', level: 2, size: 'medium', traits: ['construct', 'mindless'],
     hp: 29, ac: 17, fort: 10, ref: 5, will: 4, perception: 6, speed: 20, abil: [4, 1, 3, -5, 0, -5], skills: { athletics: 9 },
     attacks: [atk('Spin cycle', 10, '1d8+4', 'bludgeoning', 'unarmed', { onHit: 'knockdown' })],
