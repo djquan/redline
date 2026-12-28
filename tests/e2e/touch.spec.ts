@@ -16588,3 +16588,38 @@ test('postcards from Em stay in Dead Letters across a new story on the small cov
   await expect(page.locator('.post-stack')).toContainText('Cassandra Longfellow');
   await expect(page.locator('.post-nav')).toContainText('1 of 2');
 });
+
+test('a lamp preview costs nothing until confirmed, then walks and lights exactly once', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 660 });
+  await enter(page);
+  await page.locator('[data-goal=signal]').tap();
+  await page.getByRole('button', { name: 'Fight', exact: true }).tap();
+  await page.getByRole('button', { name: 'Got it' }).tap();
+  const find = page.locator('.find-signal');
+  const record = () => page.evaluate(() => window.redline.battle!.line.answers);
+  const before = await record();
+  await find.tap();
+  const tip = page.locator('.tip');
+  await expect(tip.locator('.go')).toHaveText('Move and light');
+  await expect(tip).toContainText('2 actions');
+  await expect(tip).toContainText('First signal');
+  expect(await lost(page, '.tip')).toEqual([]);
+  await settled(page);
+  await tip.locator('.cancel-preview').tap();
+  expect(await record()).toEqual(before);
+  await page.setViewportSize({ width: 751, height: 390 });
+  await find.tap();
+  await expect(tip.locator('.go')).toBeVisible();
+  await settled(page);
+  await find.tap();
+  await expect(tip.locator('.go')).toHaveText('Move and light');
+  expect(await lost(page, '.tip')).toEqual([]);
+  await tip.locator('.go').tap();
+  await expect(find).toContainText('1/2 lit');
+  const after = await record();
+  expect(after.slice(before.length)).toMatchObject([{ action: 'stride' }, { action: 'light-signal' }]);
+  await page.reload();
+  await page.getByRole('button', { name: /^Back to the fight/ }).tap();
+  await expect(find).toContainText('1/2 lit');
+  expect(await record()).toEqual(after);
+});

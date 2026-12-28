@@ -139,6 +139,7 @@ export class Hud {
   private hotkeys = new Map<string, () => void>();
   onSquare: (cell: Pt, commit: boolean) => void = () => {};
   private nextSignal = 0;
+  onSignalPlan?: (at: Pt) => void;
   onSignal: (at: Pt) => void = () => {};
   onLook: (id: string) => void = () => {};
   /** Offers a portrait as a target. Returns false when nobody is being picked, and then it opens their card. */
@@ -217,7 +218,11 @@ export class Hud {
       const unlit = e.signals.filter(s => !s.lit);
       this.goal.replaceChildren(h('button', {
         class: 'find-signal', 'aria-label': `Find a signal, ${2 - unlit.length} of 2 lit`,
-        onclick: () => this.onSignal(unlit[this.nextSignal++ % unlit.length]!.at),
+        onclick: () => {
+          const at = unlit[this.nextSignal++ % unlit.length]!.at;
+          this.onSignal(at);
+          this.onSignalPlan?.(at);
+        },
       }, `${2 - unlit.length}/2 lit · Find`));
     }
     const driver = e.express !== null && e.creatures.find((c) => has(c, 'conducts'));

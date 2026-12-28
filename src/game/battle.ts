@@ -1,4 +1,5 @@
 import { type Action, type ActionTarget, type Command, type Sortie, actionsFor, aimed, misaimed, sortie, splashTargets, strikeBlocked } from '../rules/actions';
+import { type SignalRoute, signalRoute } from '../rules/signals';
 import type { TrackMove } from '../rules/rescue';
 import type { DamageType } from '../rules/core';
 import { type Creature, alive, canAct, condition, isHero } from '../rules/creature';
@@ -46,7 +47,7 @@ export class Battle {
   /** Who the active hero last swung at this turn. */
   private aimedAt: string | null = null;
   /** Where a hero is headed when a walk takes more than one action. Getting hurt on the way cancels it. */
-  private march: { id: string; to: Pt; then?: { strike: string; at: string } } | null = null;
+  private march: { id: string; to: Pt; signal?: Pt; then?: { strike: string; at: string } } | null = null;
   readonly tallies = new Map<string, Tally>();
   rounds = 0;
   private wetted: string | null = null;
@@ -505,6 +506,11 @@ export class Battle {
     if (this.march?.id === c.id) {
       const { to, then } = this.march, legs = stride.blocked ? null : e.journey(c, to, c.turn.actions);
       if (legs) return Promise.resolve({ action: 'stride', target: { point: legs[0]!.path.at(-1)! } });
+      const lamp = this.march.signal, light = actions.find(a => a.id === 'light-signal' && !a.blocked);
+      if (lamp && light && key(c.pos) === key(to) && e.nearbySignal(to)?.at === lamp) {
+        this.march = null;
+        return Promise.resolve({ action: light.id, target: {} });
+      }
       const strike = then && actions.find((a) => a.id === then.strike), target = then && { creatures: [then.at] };
       if (strike && !strike.blocked && key(c.pos) === key(to) && !condition(c, 'prone') && aimed(e, c, strike, target!)) { this.march = null; this.aimedAt = then!.at; return Promise.resolve({ action: strike.id, target: target! }); }
     }
@@ -547,7 +553,7 @@ export class Battle {
         hud.teach({ title, text: text(hud.touch, actions, e, this.taught) });
         this.taught.push(lesson);
       }
-      const finish = (command: Command | 'undo') => { hud.onPick = () => false; stage.paint({}); hud.tip(null); hud.teach(null); hud.actions(c, [], null, () => {}); resolve(command); };
+      const finish = (command: Command | 'undo') => { hud.onSignalPlan = undefined; hud.onPick = () => false; stage.paint({}); hud.tip(null); hud.teach(null); hud.actions(c, [], null, () => {}); resolve(command); };
       this.wake = () => finish({ action: 'end' });
       const commit = (a: Action, target: ActionTarget = {}) => { if (!aimed(e, c, a, target)) return; this.aimedAt = a.id.startsWith('strike:') ? target.creatures![0]! : null; finish({ action: a.id, target }); };
       /** A body can stand in front of another square. Whoever the current action can reach wins, then an open square over a friend. */
@@ -579,6 +585,32 @@ export class Battle {
         if (path && e.inLane(c, path.at(-1))) risks.push('The express is coming through here');
         return risks;
       };
+      const switches = new Map<string, SignalRoute | undefined>();
+      const light = actions.find(a => a.id === 'light-signal' && !a.blocked);
+      const routeToLamp = (at: Pt | null, over?: Creature) => {
+        if (!at || selected || (over && over !== c) || !e.signals.some(s => !s.lit && key(s.at) === key(at))) return;
+        if (!switches.has(key(at))) switches.set(key(at), signalRoute(e, c, at));
+        const route = switches.get(key(at));
+        if (!route || (route.legs.length ? stride.blocked : !light)) return;
+        return route;
+      };
+      const lampLabel = (route: SignalRoute) => !route.light ? 'Move toward signal' : route.legs.length ? 'Move and light' : 'Light signal';
+      const takeRoute = (route: SignalRoute) => {
+        if (!route.legs.length) { if (light) commit(light); return; }
+        this.march = { id: c.id, to: route.to, ...(route.light && { signal: route.signal.at }) };
+        commit(stride, { point: route.legs[0]!.path.at(-1)! });
+      };
+      const showLamp = (route: SignalRoute) => {
+        const path = route.legs.flatMap(leg => leg.path.slice(1));
+        const last = e.signals.some(s => s.lit);
+        const note = route.light ? last ? 'Light the last signal to win.' : 'One more signal after this.'
+          : e.nearbySignal(route.to) === route.signal ? 'Reach it now. Light it next turn.' : 'Keep going next turn.';
+        const feet = route.legs.reduce((sum, leg) => sum + leg.cost, 0);
+        const title = hud.touch ? (last ? 'Last signal' : 'First signal') + (feet ? ' · ' + feet + ' ft' : '')
+          : lampLabel(route) + ' · ' + route.cost + (route.cost === 1 ? ' action' : ' actions');
+        hud.tip({ x: hover.x, y: hover.y, title, lines: hud.touch && route.light ? [] : [note], warn: path.length ? warn([c.pos, ...path]) : [] });
+        return path;
+      };
       let alarm: Pt[] = [];
       const repaint = () => {
         alarm = [];
@@ -586,8 +618,11 @@ export class Battle {
         const a = selected;
         if (at) groups.hover = [at];
         if (!a || a.aim.kind === 'move') {
-          const move = a ?? stride;
-          if (!move.blocked) {
+          const move = a ?? stride, lamp = routeToLamp(at, over);
+          if (lamp) {
+            groups.path = showLamp(lamp);
+            groups.aid = [lamp.to];
+          } else if (!move.blocked) {
             const w = walks(move);
             const tiles = routes(move);
             groups.move = tiles.move;
@@ -760,6 +795,8 @@ export class Battle {
       const proposal = ({ over, cell }: Meant) => {
         const a = selected;
         if (!a) {
+          const lamp = routeToLamp(cell, over);
+          if (lamp) return { name: lampLabel(lamp), cost: lamp.cost };
           if (over?.side === 'foe' && alive(over)) {
             const walk = reachFor(over);
             if (walk) return { name: `Move, then ${walk.strike.name}`, cost: walk.legs.length + walk.strike.cost };
@@ -774,6 +811,16 @@ export class Battle {
         return cell && lands(a, cell) ? a : null;
       };
 
+      // The round display can find a lamp even under an actor or outside the viewport.
+      if (hud.touch && e.signals.length) hud.onSignalPlan = at => {
+        if (selected || guided) return;
+        const lamp = routeToLamp(at);
+        if (!lamp) { hud.tip(null); return; }
+        armed = null;
+        const path = showLamp(lamp);
+        stage.paint({ hover: [at], aid: [lamp.to], path, danger: alarm });
+        hud.offer(lampLabel(lamp), lamp.cost, c.turn.actions, () => takeRoute(lamp), () => select(null));
+      };
       hud.onPick = (x, at) => { if (selected?.aim.kind !== 'creature') return false; stage.onClick({ ...at, cell: null, unit: x.id, named: true }, 0); return true; };
       stage.onHover = (p) => { if (!guided) { hover = p; repaint(); } };
       stage.onClick = (p, button) => {
@@ -797,6 +844,8 @@ export class Battle {
       const act = ({ over, cell }: Meant) => {
         const a = selected;
         if (!a) {
+          const lamp = routeToLamp(cell, over);
+          if (lamp) return takeRoute(lamp);
           if (over?.side === 'foe' && alive(over)) {
             const walk = reachFor(over), s = bestStrike(over);
             if (walk) { this.march = { id: c.id, to: walk.legs.at(-1)!.path.at(-1)!, then: { strike: walk.strike.id, at: over.id } }; commit(stride, { point: walk.legs[0]!.path.at(-1)! }); }

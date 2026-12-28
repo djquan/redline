@@ -289,3 +289,18 @@ test('a bloodless mail run earns a permanent star and offers the challenge again
   await expect(card).toContainText('Light both lamps without dropping an enemy.');
   await expect(page.locator('.marks .star')).toHaveCount(1);
 });
+
+test('clicking the gold lamp itself spends the quoted Stride and interaction', async ({ page }) => {
+  await enter(page);
+  await page.locator('[data-goal=signal]').click();
+  await page.getByRole('button', { name: 'Fight', exact: true }).click();
+  await page.getByRole('button', { name: 'Got it' }).click();
+  const first = await page.evaluate(() => window.redline.battle!.e.signals[0]!.at);
+  const at = await reveal(page, first);
+  await page.mouse.move(at.x, at.y);
+  await expect(page.locator('.tip')).toContainText('Move and light · 2 actions');
+  await expect(page.locator('.find-signal')).toContainText('0/2 lit');
+  await page.mouse.click(at.x, at.y);
+  await expect(page.locator('.find-signal')).toContainText('1/2 lit');
+  expect(await page.evaluate(() => window.redline.battle!.line.answers.slice(-2))).toMatchObject([{ action: 'stride' }, { action: 'light-signal' }]);
+});

@@ -4,6 +4,7 @@ import { type Creature, alive, condition, has, isUndead } from './creature';
 import { SPELLS } from './data/spells';
 import type { Encounter } from './encounter';
 import { type Pt, burst, cone, distance, key } from './grid';
+import { signalRoute } from './signals';
 import { runCable } from './relay';
 import { SIGNATURES } from './signatures';
 
@@ -49,9 +50,9 @@ function choose(e: Encounter, c: Creature): Command {
   const find = (id: string) => actions.find((a) => a.id === id);
   if (find('return-call')) return { action: 'return-call' };
   if (find('light-signal')) return { action: 'light-signal' };
-  if (e.signals.length && find('stride') && c.turn.actions > 1 && c.side === 'party' && !c.guest) {
-    const step = [...e.walks(c, e.speed(c)).values()].filter(w => e.nearbySignal(w.path.at(-1)!)).sort((a, b) => a.cost - b.cost)[0];
-    if (step && step.cost) return { action: 'stride', target: { point: step.path.at(-1)! } };
+  if (e.signals.length && find('stride')) {
+    const step = signalRoute(e, c)?.legs[0];
+    if (step) return { action: 'stride', target: { point: step.path.at(-1)! } };
   }
   const anchor = e.operator;
   if (!anchor && e.winch.length && c.side === 'party' && !c.guest && find('stride')) {

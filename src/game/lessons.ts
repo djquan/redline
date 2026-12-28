@@ -31,7 +31,9 @@ export const LESSONS: Record<string, Lesson> = {
   },
   signals: {
     title: 'Two green lights',
-    text: () => 'Use Find to see each gold lamp. Stand on or beside it, then use Light signal under Gear. Turn both green or defeat every foe.',
+    text: touch => touch
+      ? 'Tap Find to preview a route to each gold lamp. Confirm the move or use Gear beside a lamp. Turn both green or defeat every foe.'
+      : 'Use Find to locate each gold lamp. Point at a lamp to check the cost, then click to move and light it. Turn both green or defeat every foe.',
     when: e => e.signals.length > 0,
   },
   leader: {

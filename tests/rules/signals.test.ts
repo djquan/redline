@@ -1,10 +1,12 @@
 import { expect, test } from 'vitest';
 import { Timeline } from '../../src/game/timeline';
+import { decide } from '../../src/rules/ai';
 import { actionsFor } from '../../src/rules/actions';
 import { SeededRng } from '../../src/rules/core';
 import { Encounter } from '../../src/rules/encounter';
 import { arrange } from '../../src/rules/goals';
 import { Grid, distance, key, reachable } from '../../src/rules/grid';
+import { signalRoute } from '../../src/rules/signals';
 import { PREMADES } from '../../src/rules/premades';
 import { SCENES, seat } from '../../src/world/scenes';
 import { act, drive, foe, hero } from './harness';
@@ -76,4 +78,55 @@ test('eliminating the opposition remains a way to win', () => {
   const { e, monster } = opening();
   monster.hp = 0; monster.dead = true;
   expect(drive(e.run()).result).toBe('party');
+});
+
+test('the automatic traveller moves toward a distant unlit signal even with only one action left', () => {
+  const wizard = hero('ilyrene'), rat = foe('giant-rat');
+  wizard.pos = { x: 8, y: 3 }; rat.pos = { x: 2, y: 3 };
+  const sites = [{ x: 4, y: 3 }, { x: 22, y: 3 }] as const;
+  const e = new Encounter(new Grid(24, 7), [wizard, rat], new SeededRng(3), { dim: false, lamps: [] }, { goal: { kind: 'signal', sites } });
+  e.signals[0]!.lit = true;
+  wizard.turn.actions = 1;
+  const command = decide(e, wizard);
+  expect(command.action).toBe('stride');
+  expect(command.target!.point!.x).toBeGreaterThan(wizard.pos.x);
+});
+
+test('a route quotes the steps and the light, even if someone is on the lamp', () => {
+  const { e, a, b, monster } = opening();
+  a.turn.actions = 3;
+  const first = e.signals[0]!;
+  b.pos = first.at;
+  const route = signalRoute(e, a, first.at)!;
+  expect(route.to).not.toEqual(first.at);
+  expect(e.nearbySignal(route.to)).toBe(first);
+  expect(route.cost).toBe(route.legs.length + 1);
+  expect(route.light).toBe(true);
+  expect(first.lit).toBe(false);
+  expect(signalRoute(e, monster)).toBeUndefined();
+  for (const leg of route.legs) act(e, a, 'stride', { point: leg.path.at(-1)! });
+  expect(a.pos).toEqual(route.to);
+  expect(signalRoute(e, a, first.at)).toMatchObject({ legs: [], light: true, cost: 1 });
+  act(e, a, 'light-signal');
+  expect(a.turn.actions).toBe(3 - route.cost);
+  expect(signalRoute(e, a, first.at)).toBeUndefined();
+});
+
+test('a signal on the far side of a wall gets a partial route, never spends tomorrow’s actions', () => {
+  const { e, a, b } = opening();
+  b.pos = { x: 0, y: 0 };
+  const site = e.signals[1]!;
+  site.at = { x: 14, y: 3 };
+  for (let y = 0; y < 7; y++) e.grid.at({ x: 3, y })!.blocked = true;
+  a.turn.actions = 1;
+  const route = signalRoute(e, a, site.at)!;
+  expect(route.cost).toBe(1);
+  expect(route.legs).toHaveLength(1);
+  expect(route.light).toBe(false);
+  expect(route.to.y).toBeGreaterThan(a.pos.y);
+  expect(e.walks(a, e.speed(a)).has(key(route.to))).toBe(true);
+  for (let y = 7; y < 10; y++) e.grid.at({ x: 3, y })!.blocked = true;
+  expect(signalRoute(e, a, site.at)).toBeUndefined();
+  a.turn.actions = 0;
+  expect(signalRoute(e, a)).toBeUndefined();
 });
