@@ -41,6 +41,8 @@ After an ending, find the transcript below the envelopes in **Dead Letters**. Ch
 
 ### Friends at the Siding
 
+Choose up to three friends to travel with you. If the party is full, tap a checked name to make room for someone else. You can borrow a move from one trusted friend who stays behind. Check the names and borrowed move beside **Go with…** before you leave.
+
 **Two Knots** starts when one companion heals another in a fight. Watch them by the fire when you get back to the Siding. Once they’ve tied red thread around each other’s wrists, the friend who received help can protect the healer. Keep both within 10 feet and in sight. Once per fight, if a hit would leave the healer at half health or less, their friend can stop up to four damage automatically.
 
 **Blue house** appears on the second night if two friends stayed at camp and are on good terms with you. Look for their initials on a slate. If you draw a path, take the chalk to the girl with the rake on M Street. If you light the window, check the slate again on the last night. Try leaving a different pair behind next time.

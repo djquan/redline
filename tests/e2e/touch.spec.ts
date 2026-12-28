@@ -4887,6 +4887,10 @@ test('a trusted friend teaches a move at the Siding and it survives camp and com
   await who('grukka').tap();
   await expect(bench.locator('.cook-pair')).toContainText('Make Room under Move');
   await lesson('maren').tap();
+  await page.setViewportSize({ width: 320, height: 480 });
+  await expect(bench.locator('.row .learned')).toHaveText('Borrowed · Hold the Gate');
+  await expect(bench.locator('.row .lineup')).toBeInViewport({ ratio: 1 });
+  await expect(bench.locator('.row .learned')).toBeInViewport({ ratio: 1 });
   await page.setViewportSize({ width: 704, height: 850 });
   await expect(lesson('maren')).toHaveAttribute('aria-pressed', 'true');
   await page.setViewportSize({ width: 1160, height: 820 });
@@ -8536,9 +8540,20 @@ test('the two promises at the Siding follow different companions when choosing t
   const guard = page.locator('.bench .guard-pair');
   await expect(guard).toContainText('Bring Pip and Maren');
   await expect(page.locator('.bench .cook-pair')).toContainText('Make Room under Move');
-  await page.setViewportSize({ width: 751, height: 390 });
+  const roster = page.locator('.bench .panel');
+  for (const [width, height] of [[320, 480], [568, 320], [751, 390]] as const) {
+    await page.setViewportSize({ width, height });
+    await roster.evaluate(el => { el.scrollTop = 0; });
+    await expect.poll(() => roster.evaluate(el =>
+      el.querySelector('[data-mate]')!.getBoundingClientRect().bottom <= el.querySelector('.row')!.getBoundingClientRect().top
+    ), { message: `First companion is clear of the footer at ${width}`, timeout: 1500 }).toBe(true);
+  }
+  const lineup = roster.locator('.row .lineup');
+  await expect(lineup).toHaveText('Maren and Brannoch');
   await page.locator('.bench [data-mate=brannoch]').tap();
   await page.locator('.bench [data-mate=pip]').tap();
+  await expect(lineup).toHaveText('Maren and Pip');
+  await expect(lineup).toBeInViewport({ ratio: 1 });
   await expect(guard).toContainText('Maren can shield Pip');
   await expect(page.locator('.bench .cook-pair')).toContainText('Bring Maren and Brannoch');
   await page.getByRole('button', { name: 'Go with 2' }).tap();

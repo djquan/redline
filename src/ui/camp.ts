@@ -73,10 +73,10 @@ export function muster(w: World, done: (choice: Muster) => void): HTMLElement {
         }, moveArt(m), h('b', {}, `${move.name} · ${firstName(m)}`), h('span', {}, move.text),
         needsFriend && h('small', {}, 'Needs a friend in the fight.'));
       }));
-    redraw(root, 'data-slot', h('div', { class: 'panel' },
+    redraw(root, 'data-slot', h('div', { class: 'panel muster' },
       h('h2', {}, 'Who’s coming with you?'),
       h('p', {}, pair || guard ? `Choose up to ${ALONG}. Tap again to leave someone at camp.` : w.mates.length ? `Choose up to ${ALONG}. Tap again to leave a friend at camp. Someone who trusts you can teach you a move.` : 'There’s nobody left to ask.'),
-      pair, guard,
+      (pair || guard) && h('div', { class: 'promises' }, pair, guard),
       h('div', { class: 'bench-row' }, w.mates.map(m => h('div', { class: 'benched' },
         h('button', {
           'data-mate': m, 'data-slot': m, 'aria-pressed': chosen.has(m), disabled: !chosen.has(m) && chosen.size >= ALONG,
@@ -93,7 +93,9 @@ export function muster(w: World, done: (choice: Muster) => void): HTMLElement {
       h('div', { class: 'row' }, h('button', {
         class: 'primary', onclick: () => { root.remove(); done({ who: [...chosen], ...(teacher && { teacher }) }); },
       }, chosen.size ? `Go with ${chosen.size}` : 'Go alone'),
-      teacher && h('span', { class: 'learned', role: 'status' }, 'Learning ', SIGNATURES[teacher]!.name))));
+      h('div', { class: 'departing', role: 'status' },
+        chosen.size > 0 && h('span', { class: 'lineup' }, namesOf([...chosen])),
+        teacher && h('span', { class: 'learned' }, 'Borrowed · ', SIGNATURES[teacher]!.name)))));
   };
   draw();
   return root;
