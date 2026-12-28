@@ -1,3 +1,4 @@
+import { schoolDesk } from './night-class';
 import { foundFriend } from './fox-drawer';
 import { weatherDesk } from './thursday';
 import { elevenOff } from './eleven';
@@ -460,6 +461,7 @@ export function performanceFor(shot: ActingShot, at: THREE.Vector3, cast: Readon
     case 'watch-floor': case 'tracker': case 'clean-boots': case 'dent': case 'salute': case 'chair':
       return player && kettleShot(shot, at, cast, player, set);
     case 'bells': case 'promise': case 'sole': return thornwoodShot(shot, at, cast);
+    case 'first-class': case 'map-lesson': case 'sum-lesson': return schoolDesk(shot, at, cast, set);
     case 'sleeve': return player && elf && sleeve(at, player, elf);
     case 'chant': return dean && chant(dean);
     case 'erased':

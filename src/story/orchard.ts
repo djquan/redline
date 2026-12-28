@@ -12,7 +12,8 @@ export const knowsOrchard = (w: World) => w.has('orchard-post-key') || w.has('or
 export async function orchard(d: Director, w: World) {
   const door = { x: 5.29, y: 0.32 };
   await d.look(door, 0.36);
-  const opening = w.has('returned-exits') ? 'The taxi receipt was right. There’s a door behind that red line.'
+  const opening = w.has('teach-maps') ? 'Here’s the red seam Ellis drew in his first lesson. You can feel a draught.'
+    : w.has('returned-exits') ? 'The taxi receipt was right. There’s a door behind that red line.'
     : w.tale.pack?.some(f => f.id === 'exits') ? 'The red line on your Emergency Exit Map ends here.'
     : 'You’ve crossed this floor three times now. That red line keeps getting longer.';
   await d.say(null, opening + ' A letter sticks out of drawer 41. The envelope smells of apples.');

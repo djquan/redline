@@ -1,3 +1,4 @@
+import { enrolled } from './night-class';
 import { handAtDoor } from './dot';
 import { beforeBoarding, LEN, VIOLET, weatherDesk } from './thursday';
 import { JO, MARCUS, returnPhone } from './lost-call';
@@ -678,14 +679,18 @@ const ENDS: Record<End, Chapter['play']> = {
     const love = w.sweetheart, kept = love || w.trusts('fizzwick');
     await d.say(null, kept ? `You were a passenger, so you ought to go with them. You can feel yourself starting to. But ${firstName(love ?? 'fizzwick')} has got hold of your sleeve, and ${STAY[love ?? 'fizzwick']}.` : 'You were a passenger. You feel it on the last note, a kind of loosening. It isn’t bad. It’s like remembering that you left the door unlocked, and then that it doesn’t matter.');
   },
-  async dean(d) {
+  async dean(d, w) {
     const dean = { ...VELL, name: 'Osric Vell' };
     await d.say(dean, 'I’ll want the lights up. I can’t lecture in the dark.');
     await d.showObject('dean-cap', true);
     await d.look({ x: 8.88, y: 5.49 }, 0.66);
     await d.say(null, 'He puts the cap on over what’s left of his hair. He takes out his folded sheet of colored lines, thinks better of it and turns to a student with rain dripping off her satchel.');
     await d.say({ ...dean, to: SELA }, 'Good evening. May I ask your name? Take your time. I can wait.');
-    await d.say({ ...SELA, to: dean }, 'Sela. I get off at Low Fell. Oh, you’ll never get it from the spelling. Put the pencil down, sir. Watch my mouth.');
+    if (enrolled(w)) {
+      await d.say({ ...SELA, to: dean }, 'Sela.');
+      await d.say({ ...dean, to: SELA }, 'Of Low Fell. I’ve got your walking guide right here.');
+      await d.say({ ...SELA, to: dean }, 'You’ve got the book, sir. You haven’t got the vowels. Watch my mouth.');
+    } else await d.say({ ...SELA, to: dean }, 'Sela. I get off at Low Fell. Oh, you’ll never get it from the spelling. Put the pencil down, sir. Watch my mouth.');
     await d.say(null, 'You ride with them for three evenings. On the third, Osric Vell gets the vowels right. Ivy brushes the windows. Somebody’s waiting on the platform with a dry coat.',
       'Vell holds the door for you on your way out. Over his shoulder you can see the list. Beside the first name he’s written, in very small letters, HOME.');
   },

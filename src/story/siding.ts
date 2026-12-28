@@ -1,3 +1,4 @@
+import { enrolled, secondLesson, student } from './night-class';
 import { BESIDE_SMITH, CAMP_DETAILS, type CampDetail, MORNING_MARK, SLATE, WALL } from '../world/camp';
 import { bedtime, firstBed, lodgers } from './bedtime';
 import { TRUNK, trunk, trunkLabel } from './bell-street';
@@ -297,6 +298,7 @@ async function camp(d: Director, w: World, night: 0 | 1 | 2, title: string, late
       ...(label ? [{ id: 'trunk', label, at: TRUNK }] : []),
       ...(pot ? [{ id: 'supper', label: pot, at: FIRE, gatherAt: [{ x: 8, y: 9 }], footprint: [FIRE, ...COOKS], height: 3.1, purpose: 'lead' as const }] : []),
       ...w.mates.map((m) => ({ id: m, label: firstName(m), look: as(m).look, ...place(m), done: talked.has(m) })),
+      ...(night === 1 && enrolled(w) ? [{ ...student, done: talked.has(student.id) }] : []),
       ...(w.has('vell-spared') && !w.dead('vell') ? [{ id: 'vell', done: talked.has('vell'), label: 'Osric Vell', at: { x: 17, y: 11 }, look: VELL.look, facing: { x: 9, y: 7 } }] : []),
       ...(w.has(`taxi-${night}`) || talked.has('taxi') ? [] : [{ id: 'taxi', label: parcelWaiting(w) ? 'A parcel in the taxi' : 'The horseless carriage', at: { x: 17, y: 6 } }]), { id: 'rest', label: 'Lie down', purpose: 'exit', at: { x: 2, y: 8 } },
     ]);
@@ -314,6 +316,7 @@ async function camp(d: Director, w: World, night: 0 | 1 | 2, title: string, late
     }
     talked.add(spot);
     if (spot === 'house' && artists) await blueHouse(d, w, artists);
+    else if (spot === student.id) await secondLesson(d, w);
     else if (spot === firstBed.id) await bedtime(d, w);
     else if (spot === 'ruth') {
       await d.look(SLATE, 0.32, { acting: 'blue-slate' });
@@ -352,7 +355,8 @@ async function camp(d: Director, w: World, night: 0 | 1 | 2, title: string, late
 async function vell(d: Director, w: World, night: number) {
   const osric = { ...VELL, name: 'Osric Vell', acting: 'names-at-the-wall' as const };
   if (night === 0) {
-    if (w.has('names-spared')) await d.say(osric, 'Did you hear Lisbet on the stairs? Tomas kept apologizing. Holding the two of them up. She said, “We’ve got all night.”', 'Nine years I’ve been at this. I’d forgotten you could give somebody all night.');
+    if (enrolled(w)) await d.say(osric, 'Ellis has asked what to do if he’s late for class tomorrow. He’s got a shift to finish. He hasn’t missed a day in ninety years.', 'I said we’d wait.');
+    else if (w.has('names-spared')) await d.say(osric, 'Did you hear Lisbet on the stairs? Tomas kept apologizing. Holding the two of them up. She said, “We’ve got all night.”', 'Nine years I’ve been at this. I’d forgotten you could give somebody all night.');
     else if (w.has('names-read')) await d.say(osric, 'Ede and Lisbet. You said their names together, just as they asked. I thought that would be enough.', 'Now I’m lying here trying to remember if there were two seats left side by side.');
     else await d.say(osric, 'Do you know what the hardest part was? It wasn’t the nineteen. It was that I started seeing everyone as a number between one and nineteen. The baker. Children. I’d catch myself.', 'I’m glad you made me put it down. I’m not certain that I should be.');
     return;
@@ -397,6 +401,7 @@ const campLead = (night: number) => (w: World, scene: string, exploring: boolean
   if (!exploring) return '';
   if (scene === 'studio' && w.has('stone-back')) return 'Take the stone straight to the microphone to read it on air, or call Mr Saye in private.';
   if (scene === 'studio') return 'Go to the microphone to answer the caller. You can check the phone and case as often as you like.';
+  if (night === 1 && enrolled(w) && !w.has('sketch-pupil') && !w.has('sketch-tutor')) return 'Ellis brought a pencil. Find him by the taxi for his second lesson before you lie down.';
   const recipe = recipeFor(w.tale);
   if (night === 1 && recipe && !w.has('late-supper') && !w.has('supper-lesson')) {
     return `There’s room for one more line on the recipe for ${recipe.name.toLowerCase()}. Choose “${recipe.pan ? 'Tend the pan' : 'Tend the pot'}” at the fire.`;

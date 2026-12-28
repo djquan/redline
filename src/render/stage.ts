@@ -1,3 +1,4 @@
+import { rollBook } from './night-class';
 import { laundry, nameTape, signedStone } from './wash';
 import { returnAddress } from './air-mail';
 import { openDrawing, foxDrawer } from './fox-drawer';
@@ -755,6 +756,7 @@ export class Stage {
   }
 
   perform(shot: StoryShot | { print: HTMLCanvasElement }, hero: string) {
+    if (typeof shot === 'object' && 'rollBook' in shot) return this.insert(rollBook(shot.rollBook));
     if (typeof shot === 'object' && 'nameTape' in shot) return this.insert(nameTape(shot.nameTape));
     if (typeof shot === 'object' && 'stone' in shot) return this.insert(signedStone(shot.stone));
     if (typeof shot === 'object' && 'airMail' in shot) return this.insert(returnAddress(shot.airMail, shot.from));

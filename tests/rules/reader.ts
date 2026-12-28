@@ -76,7 +76,7 @@ export async function read(seed: number, o: { lootSeed?: number; letter?: Parame
       },
       walk: async (who, through) => {
         const grid = buildGrid(SCENES[scene]!);
-        const present = scene === 'siding' ? world.ours(who) : world.along(who);
+        const present = bystanders.some(p => p.id === who) || (scene === 'siding' ? world.ours(who) : world.along(who));
         if (!present || !through.every(p => grid.open(p))) wrong('impossible walk');
       },
       cue: async sound => {

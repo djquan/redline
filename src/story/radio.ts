@@ -266,6 +266,8 @@ export function radioNotes(w: World): string[] {
   if (w.has('radio-invited')) return [to, `${call.caller} is waiting at Studio B. Check the phone and the dispatch case before opening the microphone.`,
     ...(w.has('radio-heard') ? [`On the phone · ${call.request}`] : []),
     ...(w.has('radio-read') ? [`In the case · ${call.exhibit}`] : [])];
+  if (letter.id === 'dean' && !w.has('vell-spared') && !w.dead('vell')) return [to,
+    'In the crypt, ask the Conductor why he needs a full train. He might recognize the handwriting on your letter.'];
   return [to, 'Listen for a voice in the taxi on your first night at the Siding.'];
 }
 
@@ -283,6 +285,15 @@ export async function postscript(d: Director, w: World) {
     await d.say({ name: 'Mr Saye · P.S.' }, side === 'inside'
       ? 'Silas has worn the stitching out already. I thought it was the thread until I saw him on the platform, running his thumb over his name.'
       : 'A woman called “Morning, Silas!” across the tracks. “Morning,” he said. “I can’t see yours.” Now I’ve got another coat to do.');
+    await d.look({ x: 7, y: 6 }, 0.6);
+  }
+  if (w.has('sketch-pupil') || w.has('sketch-tutor')) {
+    const pupil = w.has('sketch-pupil');
+    await d.look({ x: 7, y: 6 }, 0.6, { acting: { rollBook: pupil ? 'pupil' : 'tutor' } });
+    await d.say({ name: 'Sela · in the margin' }, pupil
+      ? 'Ellis has been helping the professor with the vowels. You wouldn’t think a fellow with no lips would be so good at them.'
+      : !w.ours('ilyrene') ? 'Ellis gave me the front desk. He says the woman in the pointed hat taught him everything he knows. He can write her name with his eyes shut.'
+      : 'I’m in the class with the woman in the pointed hat. First day she asked us to mark everything the professor got wrong. We’re on page six.');
     await d.look({ x: 7, y: 6 }, 0.6);
   }
   await pigeonReply(d, w);

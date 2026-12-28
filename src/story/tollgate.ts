@@ -1,3 +1,4 @@
+import { nightClass, schoolParcel } from './night-class';
 import { THORNWOOD_STEPS } from '../world/scenes';
 import { BOONS } from '../rules/boons';
 import { type Cast, fit } from '../rules/monster';
@@ -513,8 +514,10 @@ export const TOLLGATE: Chapter[] = [
         const { greeting, question, appeal } = VELL_PAGE[sheet];
         const inspected = sheet !== 'unread';
         const c = await d.choose(VELL, heard ? question : greeting, [
-          ...only(!heard, { id: 'ask', text: 'Why are you trying to fill this train?' }),
+          ...only(!heard, { id: 'ask', text: 'Why are you trying to fill this train?',
+            ...(w.tale.letter?.id === 'dean' ? { why: 'Ask first to show him your letter' } : {}) }),
           ...only(!inspected, { id: 'what', text: 'What is on that sheet?', check: { skill: 'occultism', dc: 15 } }),
+          ...only(heard && w.tale.letter?.id === 'dean', { id: 'night-class', text: '“Professor, you got one of them home.” Show him his own letter.', why: 'Sela of Low Fell · No fight' }),
           ...only(heard, { id: 'help', text: `${spoken(w.seats)} lives to free forty-one thousand. I’ll help you fill the train.`, why: 'Join Vell · Decide about the names next' }),
           ...only(heard, { id: 'stop', text: appeal, why: 'Fight Vell if he refuses', check: { skill: 'diplomacy', dc: inspected ? 13 : 16 } }),
           ...only(w.has('vane-truth') || w.has('tern-knock'), { id: 'doors', text: 'Break the chant. “Doors closing.”', why: `${w.has('vane-truth') ? 'Vane' : 'Tern'}’s words · ${interruption.effect}`, tone: 'blood' }),
@@ -538,6 +541,11 @@ export const TOLLGATE: Chapter[] = [
             await d.say(ily, 'Eleven years ago, when I drew that map, his exact word was “premature.” I see he kept it.');
           } else await d.say(null, 'You can’t make sense of the lines. But there’s a blot of ink on the T in Tomas. Vell held his pen there long enough to soak through the page.');
           continue;
+        }
+        if (c.id === 'night-class') {
+          await nightClass(d, w, stairs.at);
+          await byStairs();
+          break;
         }
         const joined = c.id === 'help';
         if (joined || (c.id === 'stop' && c.passed)) {
@@ -627,7 +635,7 @@ export const TOLLGATE: Chapter[] = [
       if (await d.roam([fare, through]) === fare.id) {
         await d.lid(fare.at, true);
         await d.look({ x: 7.2, y: 1.2 }, 0.4);
-        const extra = w.openChest();
+        const extra = w.openChest(schoolParcel(w));
         w.flag('claim-slip');
         w.did(`You found a torn claim slip in the crypt${extra ? `, tied to a parcel marked “${extra.name}”` : ''}. Look for Drawer W at Lost Property.`);
         await d.showObject('fare-spoils', true);

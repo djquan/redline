@@ -978,3 +978,35 @@ test('both sides of the table see the far bank answer after agreeing on Silas’
   }
   expect(errors).toEqual([]);
 });
+
+test('both riders see Ellis come up from the pit and agree on his first lesson', async ({ page: host, browser }) => {
+  test.setTimeout(tableTimeout);
+  const { friend, errors } = await sitDown(host, browser, 'crypt', ['maren'], w => {
+    w.tale.letter = { id: 'dean', to: 'Rowan' };
+  });
+  const both = [host, friend];
+  const arrive = (selector: string) => Promise.all(both.map(p => pages(p, () => p.locator(selector).isVisible())));
+  for (const selector of ['[data-choice=ask]', '[data-choice=night-class]']) {
+    await arrive(selector);
+    await host.locator(selector).click();
+  }
+  const lesson = '[data-choice=teach-sums]';
+  await arrive(lesson);
+  for (const p of both) {
+    expect(await p.evaluate(() => {
+      const stage = window.redline.stage;
+      return [stage.units.get('extra-collector')?.actor.root.visible, stage.units.get('ilyrene')?.actor.root.visible,
+        stage.world.getObjectByName('night-desk')?.visible];
+    })).toEqual([true, true, true]);
+  }
+  await friend.locator(lesson).click();
+  await expect(host.locator(lesson)).toContainText('Bob would do this', slow);
+  await host.locator(lesson).click();
+  await arrive('.dialogue:has-text("Vell writes ELLIS")');
+  for (const p of both) {
+    await expect.poll(() => p.evaluate(() => window.redline.stage.world.getObjectByName('night-register')?.visible)).toBe(true);
+    await p.locator('.open-pack').click();
+    await expect(p.locator('.story-items')).toContainText('Fee paid · 50 silver');
+  }
+  expect(errors).toEqual([]);
+});

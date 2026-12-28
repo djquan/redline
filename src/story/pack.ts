@@ -112,6 +112,12 @@ export function storyItems(tale: Tale) {
     ? 'Vane took the lamp and gave the order to fill it to the lip.'
     : pastVane(tale) ? 'An empty Warden’s lamp from the stairs under Thornwood.' : 'Show it to Vane on M Street. Ask her how much oil would have brought the watch home.' });
   if (has('watch-whistle') && !has('watch-returned')) items.push({ icon: 'watch', name: 'Coyle’s watch whistle', text: 'Two knocks and a scrape. Tern asked you to give this to the other Warden Coyle, the one who stayed behind.' });
+  if (has('teach-maps') || has('teach-sums')) items.push({
+    icon: 'note', name: 'Night school register',
+    text: 'Tutor · Ilyrene Vash. First pupil · Ellis.' + (has('teach-maps') ? ' He marked a red seam at Lost Property.' : ' Fee paid · 50 silver.')
+      + (has('sketch-pupil') ? ' Ellis signed his own smiling portrait.' : has('sketch-tutor') ? ' Ellis drew Professor Vash in her best hat.'
+        : tale.level < 3 && !tale.ending ? ' Meet Ellis at the Siding on your second night, before you lie down.' : ''),
+  });
   if (has('knows-map')) items.push({
     icon: 'route', name: 'Sketch of the red line',
     text: 'Glenmont at one end, Shady Grove at the other. Copied from the altar at Thornwood.'

@@ -36,7 +36,7 @@ async function office(d: Director, w: World) {
   if (pane) await d.showObject('watch-pane', true);
   const missing = w.has('riders-saved') && !w.has('boarding-call');
   if (missing) await d.showObject('unclaimed-sneaker', true);
-  const map = w.has('returned-exits') || w.tale.pack?.some(f => f.id === 'exits');
+  const map = w.has('teach-maps') || w.has('returned-exits') || w.tale.pack?.some(f => f.id === 'exits');
   for (;;) {
     const found = !knowsOrchard(w) && (map || evidence.every(clue => seen.has(clue.id)));
     if (found) await d.showObject('orchard-seam', true);

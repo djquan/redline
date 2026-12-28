@@ -14256,3 +14256,95 @@ for (const boat of [true, false]) test(`Mr Tuesday gets his name back ${boat ? '
   await expect(line).toContainText('thumb over his name');
   await expect.poll(() => readableInsert(page, 'tailor-sample')).toBe(true);
 });
+
+for (const maps of [true, false]) test(`Ellis goes to night school for ${maps ? 'maps' : 'sums'} and signs the register`, async ({ page }) => {
+  test.setTimeout(95_000);
+  const phone = { width: 344, height: 545 }, open = { width: 751, height: 390 };
+  const settings = { reduceMotion: !maps, largeText: true, pace: 4 };
+  await page.setViewportSize(phone);
+  await openStory(page, 'crypt', tale(['maren'], w => {
+    w.tale.letter = { id: 'dean', to: 'Rowan' };
+  }), 7, settings);
+  const next = page.locator('.dialogue:visible .next'), line = page.locator('.dialogue:visible');
+  const resume = async () => {
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+  };
+  const atDesk = () => page.evaluate(() => {
+    const stage = window.redline.stage;
+    if (!stage.world.getObjectByName('night-desk')?.visible) return false;
+    const positions: number[] = [];
+    for (const id of ['ilyrene', 'extra-collector']) {
+      const actor = stage.units.get(id)?.actor;
+      if (!actor?.root.visible) return false;
+      const p = stage.project(actor.root.position.clone().setY(1.3));
+      if (document.elementFromPoint(p.x, p.y) !== stage.renderer.domElement) return false;
+      positions.push(p.x);
+    }
+    return positions[1]! - positions[0]! > 40;
+  });
+  const register = () => expect.poll(() => readableInsert(page, 'night-register')).toBe(true);
+  await reach(page, '.dialogue:has-text("every empty seat") .next');
+  await expect(page.locator('[data-choice=ask]')).toContainText('show him your letter');
+  await reach(page, '[data-choice=ask]');
+  await reach(page, '[data-choice=night-class]');
+  await reach(page, '.dialogue:has-text("I can’t.") .next');
+  await expect(line).toContainText('drawing of each face');
+  await register();
+  await reach(page, '.dialogue:has-text("School visits go free") .next');
+  await expect.poll(atDesk).toBe(true);
+  if (maps) {
+    await resume();
+    await expect.poll(atDesk).toBe(true);
+  }
+  await page.setViewportSize(open);
+  await expect.poll(atDesk).toBe(true);
+  await page.locator(maps ? '[data-choice=teach-maps]' : '[data-choice=teach-sums]').tap();
+  if (!maps) await next.tap();
+  await expect(line).toContainText(maps ? 'red seam' : 'fresh sheet');
+  await expect.poll(atDesk).toBe(true);
+  await reach(page, '.dialogue:has-text("Will there be another class") .next');
+  await expect(line).toContainText('ELLIS');
+  await register();
+  if (!maps) {
+    await resume();
+    await register();
+  }
+  await page.setViewportSize(phone);
+  await reach(page, '.marker:has-text("Open fare chest")');
+  await expect(line).toContainText('LOST PROPERTY');
+  await expect(line).toContainText('parcel marked');
+  await next.tap();
+  await page.locator('.marker:has-text("Through the doors")').waitFor();
+  const { tale: after } = await saved(page);
+  expect(after.silver).toBe(maps ? 0 : 50);
+  expect(after.pack?.find(f => f.source === 'Crypt chest')?.stamp).toBe(maps ? 'sprint' : 'porter');
+  await page.locator('.open-pack').tap();
+  await expect(page.locator('.souvenir:has-text("Night school register")')).toContainText('second night');
+  await page.locator('.pack [data-back]').tap();
+  after.level = 2;
+  await openStory(page, 'siding-2', after, 7, settings);
+  await reach(page, '.marker:has-text("Ellis")');
+  await expect(line).toContainText('pencils');
+  await reach(page, maps ? '[data-choice=sketch-pupil]' : '[data-choice=sketch-tutor]');
+  await register();
+  await page.setViewportSize({ width: 320, height: 480 });
+  await register();
+  await resume();
+  await register();
+  await next.tap();
+  await expect(line).toContainText(maps ? 'smiling' : 'Professor Vash');
+  await reach(page, '.dialogue:has-text("' + (maps ? 'I am.' : 'bigger book') + '") .next');
+  await page.locator('.marker:has-text("Lie down")').waitFor();
+  const { tale: signed } = await saved(page);
+  expect(signed.flags).toContain(maps ? 'sketch-pupil' : 'sketch-tutor');
+  await page.setViewportSize({ width: 704, height: 850 });
+  signed.flags.push('radio-line', 'vell-relief');
+  await openStory(page, 'doors', signed, 7, settings);
+  await reach(page, '[data-choice=vell]');
+  await reach(page, '.dialogue:has-text("I’ve got your walking guide") .next');
+  await expect(line).toContainText('vowels');
+  await reach(page, '.dialogue:has-text("in the reply") .next');
+  await expect(line).toContainText(maps ? 'no lips' : 'pointed hat');
+  await register();
+});
