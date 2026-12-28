@@ -3,6 +3,7 @@ import { post } from './sixpence';
 import { cyl, glow } from './solids';
 import { rollingRoad, transferSlip } from './depot';
 import { RAIL_START, RAIL_END } from '../rules/trolley';
+import { flowersCase } from './flowers-case';
 import { lastPages } from './truck-book';
 import { homeGlass, cakeNote } from './home-service';
 import { otherPlatform } from './other-platform';
@@ -1212,6 +1213,11 @@ export class Stage {
     if (roof) await this.transition(animate, name === 'roof-hot' || name === 'roof-bandstand' || name === 'roof-change' ? 1.65 : 0.75, t => roof.move(name, t));
   }
 
+  async openFlowers(animate: boolean) {
+    const lid = this.set.getObjectByName('red-lid');
+    if (lid) await this.transition(animate, 0.76, t => { lid.rotation.x = -1.95 * t; });
+  }
+
   async switchboard(name: 'call-lamps' | 'call-receiver', animate: boolean) {
     if (!this.calls) return;
     if (name === 'call-lamps') return this.transition(animate, 1.47, this.calls.lights);
@@ -1254,6 +1260,15 @@ export class Stage {
       this.makeTall(tree);
       return;
     }
+    if (visible && (name === 'flowers-case' || name === 'porter-case') && !this.set.getObjectByName(name)) {
+      if (name === 'flowers-case') {
+        const parcel = this.set.getObjectByName('lunch-tin');
+        if (parcel) parcel.visible = false;
+      }
+      this.set.add(flowersCase(name === 'flowers-case'));
+      return;
+    }
+    if (name === 'flowers-open') { void this.openFlowers(false); return; }
     if (name === 'home-board') {
       this.set.traverse(o => { if (o.name === 'home-board') o.visible = visible; });
       return;

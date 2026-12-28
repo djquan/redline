@@ -104,12 +104,20 @@ async function walkway(d: Director, w: World) {
     else await d.say(null, 'By the last car you’ve answered the same question a hundred times. Yes, you say again. I’ll stay till you’re out.');
     await d.crowd([sylvie, here(FLOWERS, 'may', 9, 4, 10, 4)]);
     await d.say(FLOWERS, 'I sent my bag on ahead in sixty-four. Has anybody seen a little red case?');
+    if (w.has('flowers-claim')) {
+      w.flag('flowers-sent');
+      await d.say(null, 'There’s a red umbrella painted on the baggage rack. Your ticket fits the brass slot. May lifts the case out with both hands.');
+    }
     await d.say(null, 'May Flowers is the last one up the steps. The train sits empty under Plover Street. The lift won’t run again with twelve cars wedged in it.');
     w.flag('riders-walked');
     w.flag('lift-jammed');
     w.did('You walked everyone out through the service tunnel. The empty train blocks the street lift.');
   } else if (w.has('city-divide')) {
     await d.say(null, 'Beyond the tram, four luggage cars rest on a slope. Someone has already opened the nearest door a crack.');
+    if (w.has('flowers-claim')) {
+      w.flag('flowers-sent');
+      await d.say(null, 'The umbrella on your ticket matches a little red case by the door. One person on each step, hand to hand, all the way up to May.');
+    }
     const send = await d.choose(SYLVIE, 'We can send a sack up to Luz on the dumbwaiter. Just the one. What do we put in it?', [
       { id: 'labels', text: 'Every luggage tag, in order. People can claim their things.' },
       { id: 'letters', text: 'The post. Sixty years is long enough.' },

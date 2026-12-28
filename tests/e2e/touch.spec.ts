@@ -15590,7 +15590,7 @@ test('the emergency brake leads to a passenger rescue, two visible Bells and lev
   await openStory(page, 'depot', tale(['brannoch'], w => {
     w.end('dark');
     w.tale.level = 7;
-    for (const f of ['carry-brannoch', 'city-brake', 'tapping-back']) w.flag(f);
+    for (const f of ['carry-brannoch', 'city-brake', 'tapping-back', 'flowers-claim']) w.flag(f);
   }), 33, { reduceMotion: true });
   await reach(page, '[data-choice=dog-test]');
   await reach(page, '[data-choice=blank]');
@@ -15603,7 +15603,7 @@ test('the emergency brake leads to a passenger rescue, two visible Bells and lev
   await expect.poll(async () => (await saved(page)).tale.level).toBe(8);
   const t = (await saved(page)).tale;
   expect(t.ending).toBe('dark');
-  expect(t.flags).toEqual(expect.arrayContaining(['met-driver', 'riders-walked', 'lift-jammed', 'delivered-brannoch', 'hound-friend']));
+  expect(t.flags).toEqual(expect.arrayContaining(['met-driver', 'riders-walked', 'lift-jammed', 'delivered-brannoch', 'hound-friend', 'flowers-sent']));
   expect(t.learned.you?.at(-1)).toBe('early-service');
 });
 
@@ -19456,4 +19456,53 @@ test('pick up the ringing receiver and ask the whole car to vote', async ({ page
   await expect(page.locator('.dialogue')).toContainText('My husband');
   await reach(page, '[data-choice=laundry]');
   expect((await saved(page)).tale.flags).toEqual(expect.arrayContaining(['party-line', 'cut-cars', 'shift-exchange']));
+});
+
+for (const early of [true, false]) test('the sixth jar comes home ' + (early ? 'with the umbrella ticket' : 'on May’s own train'), async ({ page }) => {
+  await page.setViewportSize(early ? { width: 360, height: 660 } : { width: 710, height: 359 });
+  await openStory(page, 'home-service', tale(['pip'], w => {
+    w.tale.level = 10;
+    w.end('open');
+    for (const f of ['city-divide', 'flowers-witness', 'terms-pairs', 'porchlight', 'one-each', 'em-home', 'wire-radio', 'loft-quilt', 'em-family', 'pupil-student']) w.flag(f);
+    if (early) for (const f of ['flowers-claim', 'flowers-sent']) w.flag(f);
+  }), 75, { reduceMotion: !early });
+  const jars = () => page.evaluate(() => {
+    const { stage } = window.redline;
+    const inside = stage.world.getObjectsByProperty('name', 'flowers-jar').filter(j => {
+      const p = stage.project(j.getWorldPosition(j.position.clone()));
+      return j.visible && p.x > 0 && p.x < innerWidth && p.y > 0 && p.y < document.querySelector('.dialogue')!.getBoundingClientRect().top;
+    });
+    return { count: inside.length, lid: stage.world.getObjectByName('red-lid')?.rotation.x };
+  });
+  await reach(page, '[data-choice=send-sign]');
+  await reach(page, '.dialogue:has-text("ADULTS ONLY") .next');
+  await reach(page, '.dialogue:has-text("' + (early ? 'umbrella ticket' : 'went back for him') + '") .next');
+  await expect(page.locator('.dialogue')).toContainText('ROY.');
+  await expect.poll(jars).toEqual({ count: 6, lid: -1.95 });
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.dialogue')).toContainText('ROY.');
+  await expect.poll(jars).toEqual({ count: 6, lid: -1.95 });
+  await reach(page, '.dialogue:has-text("truck book") .next');
+  await expect(page.locator('.dialogue')).toContainText('Barbara Flowers');
+});
+
+test('the porter keeps the case upright for May before the school run', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 644 });
+  await openStory(page, 'volunteers', tale(['maren'], w => {
+    w.end('open');
+    w.tale.level = 9;
+    for (const f of ['flowers-claim', 'flowers-sent', 'city-divide', 'sack-letters']) w.flag(f);
+  }), 28, { reduceMotion: true });
+  await reach(page, '.dialogue:has-text("following me all morning") .next');
+  await expect(page.locator('.dialogue')).toContainText('keep it upright');
+  await expect.poll(() => page.evaluate(() => {
+    const stage = window.redline.stage;
+    const box = stage.world.getObjectByName('porter-case'), porter = stage.units.get('extra-queue-5')?.actor.root;
+    return !!box && !!porter && [box, porter].every(model => {
+      const p = stage.project(model.getWorldPosition(model.position.clone()));
+      return model.visible && p.x > 0 && p.x < innerWidth && p.y > 0 && p.y < document.querySelector('.dialogue')!.getBoundingClientRect().top;
+    });
+  })).toBe(true);
+  await reach(page, '[data-choice=pairs]');
 });

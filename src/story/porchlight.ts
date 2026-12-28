@@ -12,8 +12,8 @@ export async function tomatoSeeds(d: Director, w: World) {
   await d.say(FLOWERS, w.has('heard-flowers') ? 'You can’t smell a thing over the phone. Here, give me the envelope. Shut your eyes.'
     : 'Look at the tail on the P. My mother used to leave one of those on the fridge every morning. “Please put the milk back.”');
   await d.say(null, 'She breathes into the open packet and holds it to your nose. The hot, sharp smell of tomato leaves.');
-  if (w.has('city-divide')) await d.say(FLOWERS, 'My six jars are still down there. I’ve got enough in the hem of my coat to get us started.');
-  else await d.say(FLOWERS, 'I came all this way with six jars and nothing to plant. Those tomatoes won’t grow in anything else.');
+  if (!w.has('flowers-sent') && (w.has('city-divide') || w.has('city-brake'))) await d.say(FLOWERS, 'My six jars are still down there. I’ve got enough in the hem of my coat to get us started.');
+  else await d.say(FLOWERS, 'Five jars of garden soil in my case, all this time, waiting for something to plant.');
   await d.say(FLOWERS, 'My sister Barbara’s the one that saved the seed every year. Last thing I said to her was to mind her own business. She has.');
   const cash = foundBefore(w.tale, 'glasshouse');
   const give = await d.choose(FLOWERS, 'Two seeds. What would you do?', [

@@ -70,7 +70,8 @@ async function streets(d: Director, w: World) {
     await d.say(KAVI, 'I promised a woman on Eighth I’d get her garden back. We’re going to have a go at it on the roof.');
     await d.say(ALBA, 'Put it over my kitchen. I miss the sound of people digging.');
   } else if (w.has('city-divide')) {
-    await d.say(ALBA, 'First case came up from the luggage train this morning. Opened it to see whose it was. Bees.');
+    await d.say(ALBA, w.has('flowers-sent') ? 'After May’s we thought we’d try another case. Opened it to see whose it was. Bees.'
+      : 'First case came up from the luggage train this morning. Opened it to see whose it was. Bees.');
     await d.say(KAVI, w.has('sack-labels') ? 'Number thirty-seven on your list. The owner met them outside. Got nearly all of them back.'
       : 'Lucky you sent up the letters. One for the postman said what to do about the bees.');
     await d.say(ALBA, 'Four cars still to unload. We’ve sent for a bit more netting.');

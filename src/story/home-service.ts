@@ -55,15 +55,29 @@ async function oneShift(d: Director, w: World) {
   await d.scene('runout', 'night', 'solo');
   await d.showObject('home-board', true);
   const pupil = student(w);
-  const crew: Bystander[] = [here(FLOWERS, 'flowers', 9, 4, w.has('one-each') ? 10 : 7, w.has('one-each') ? 4 : 6), here(MILLER, 'pella', 7, 5, 9, 4)];
-  if (w.has('one-each')) crew.push({ ...here(BARBARA, 'barbara', 10, 4, 9, 4), holding: { off: 'truck-book' } });
+  const crew: Bystander[] = [here(FLOWERS, 'flowers', 10, 3, w.has('one-each') ? 10 : 7, w.has('one-each') ? 4 : 6), here(MILLER, 'pella', 7, 5, 9, 4)];
+  if (w.has('one-each')) crew.push({ ...here(BARBARA, 'barbara', 10, 4, 10, 3), holding: { off: 'truck-book' } });
   if (pupil) crew.push(here(pupil, 'pupil', 12, 4, 9, 4));
   await d.crowd(crew);
+  await d.showObject('flowers-case', true);
   await d.look({ x: 8, y: 4 }, 1.21);
   await d.say(null, 'One more stop before you go. The school train is taking a work party back to Low Fell. There’s a new sign on the first car. ADULTS ONLY.');
-  await d.say(FLOWERS, w.has('terms-pairs') ? 'I rang my sister. We had our first row before I’d finished giving her the directions. She’s coming.'
+  await d.say(FLOWERS, w.has('terms-pairs') ? w.has('one-each') ? 'Barbara drove us here. We had our first row about where to park.'
+    : w.has('market-box') ? 'I’m picking my sister up after her shift. We’ve agreed we can get as far as the first stop without a row.'
+    : 'I rang my sister. We had our first row before I’d finished giving her the directions. She’s coming.'
     : w.has('terms-public-roll') ? 'We took the vote. One wanted off. Had three offers of a replacement before I got round to asking.'
     : 'First page of the book’s full. I’ve put a rubber on the other end of the pencil. If you change your mind, you rub your own name out.');
+  if (w.has('flowers-claim') || w.has('flowers-witness') || w.has('cut-cars') || w.has('city-brake') || w.has('city-divide')) {
+    await d.look({ x: 9.01, y: 3.15 }, 0.39);
+    await d.say(null, w.has('flowers-sent') ? 'On the little red case, your half of the umbrella ticket. May has stitched the two halves back together.'
+      : w.has('city-divide') || w.has('city-brake') ? 'There’s a red case by May’s feet. “I went back for him,” she says. “Took the train down myself.”'
+      : 'May has a little red case on the platform beside her. A red umbrella on the tag. She turns both keys at once.');
+    await d.showObject('flowers-open', true);
+    await d.say(null, 'Five jars of garden soil, each wrapped in a sock. A sixth holds her husband’s ashes. A strip of tape on the lid in his own handwriting. ROY.');
+    await d.look({ x: 9.41, y: 3.43 }, 0.66);
+    await d.say(FLOWERS, 'Roy used to say, “The day they let you drive, I’ll sit up front.” Well, scoot over, sweetheart. I’ll need to get at the brake.');
+    w.flag('flowers-home');
+  }
   await lastDelivery(d, w);
   if (w.has('sent-launch')) await d.say(FLOWERS, 'Those boatmen got her loose. They’ve made a start on the bridge, too. What do you feed a turtle that size?');
   else if (w.has('ferry-river')) await d.say(FLOWERS, 'She didn’t charge the boats a penny. Went round after and collected a lettuce from each.');

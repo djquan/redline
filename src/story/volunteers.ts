@@ -25,11 +25,16 @@ const queue = [
 async function firstTwenty(d: Director, w: World) {
   await d.look({ x: 11, y: 6 }, 0.92);
   await d.say(null, 'Back at Union Market. The line at the mail cart stretches out into the street. The woman at the front is wearing two coats.');
-  await d.say(FLOWERS, 'May Flowers. Car Three. I know, I’m signing up again. Last time they kept the coat.');
+  await d.say(FLOWERS, 'May Flowers. I was a passenger on Car Three. I’d like a turn in the front.');
   if (w.has('city-brake')) await d.say(FLOWERS, w.has('tapping-back') ? 'I was the one tapping back with my wedding ring. Here, feel the little flat side.' : 'I walked all the way out under Plover. If you think I’m going to walk back you’re badly mistaken.');
   else if (w.has('city-roof')) await d.say(FLOWERS, w.has('light-rail') ? 'You can see all the way to Virginia from up on that beam. I’d have enjoyed it more with a handrail.' : 'My car went over the roofs. I saw the nest on top of the water tower. Three little blue eggs.');
   else if (w.has('city-flats')) await d.say(FLOWERS, 'I came up right through somebody’s kitchen. A green tile fell in my lap. Who do I give it back to?');
-  else if (w.has('city-divide')) await d.say(FLOWERS, w.has('sack-labels') ? 'Luz found my bag tag. Even had the number of a house I haven’t lived in since I was sixteen.' : 'There’s four cars of luggage downstairs. When I can drive I’m going back for mine.');
+  else if (w.has('city-divide') && !w.has('flowers-sent')) await d.say(FLOWERS, w.has('sack-labels') ? 'Luz found my bag tag. Even had the number of a house I haven’t lived in since I was sixteen.' : 'There’s four cars of luggage downstairs. When I can drive I’m going back for mine.');
+  if (w.has('flowers-sent')) {
+    await d.say(FLOWERS, 'There’s a man at the end of the line with my case. Been following me all morning.');
+    await d.look({ x: 17.44, y: 7.09 }, 0.63);
+    await d.say(null, 'The porter straightens the handle. “They said keep it upright.”');
+  } else if (w.has('city-brake')) await d.say(FLOWERS, 'Once I’ve got my license, I’m going back down for my red case.');
   await d.say(GIRL, 'I told them about the rule. They can go home when they’ve taught somebody else. It might take a long time.');
   await d.say(FLOWERS, 'That part she told us twice. What I want to know is, do we get to pick who we teach?');
   const terms = await d.choose(FLOWERS, 'We don’t want to do to somebody else what they did to her.', [
@@ -99,6 +104,7 @@ export const VOLUNTEERS: Chapter = {
     : 'Choose nine volunteers at Alba’s table. Call the Nine Locks to ask for divers.',
   async play(d, w) {
     await d.scene('market', 'day');
+    if (w.has('flowers-sent')) await d.showObject('porter-case', true);
     await d.crowd([...market, ...queue]);
     await firstTwenty(d, w);
     for (;;) {

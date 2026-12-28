@@ -1183,6 +1183,8 @@ export class App {
         } else if (animate && visible && isRoofMove(item)) {
           if (item === 'roof-mild' || item === 'roof-hot') this.sound.play(item === 'roof-hot' ? 'three-bells' : 'bell');
           await orLeave(this.stage.roofMove(item, true));
+        } else if (animate && visible && item === 'flowers-open') {
+          await orLeave(this.stage.openFlowers(true));
         } else if (animate && visible && (item === 'call-lamps' || item === 'call-receiver')) {
           await orLeave(this.stage.switchboard(item, true));
         } else if (animate && visible && isSudsMove(item)) {
