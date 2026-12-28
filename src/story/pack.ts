@@ -1,3 +1,4 @@
+import { paySlipWaiting, PAY_SLIP_CLUE } from './room-seven';
 import { PIGEON_CLUE, pigeonWaiting } from './pigeon';
 import { ENCLOSURES, LAST_WORD, UNDER_SEAT } from './enclosures';
 import { inPhoto, photoBack } from './photograph';
@@ -189,6 +190,9 @@ export function storyItems(tale: Tale) {
         : ' Rita can get the doors open, but she needs someone at Lost Property to reach the last car.'),
   });
   if (has('thornwood-chest')) items.push({ icon: 'note', name: 'Note from the left boot', text: '“If the bell rings twice, run.”' });
+  if (paySlipWaiting(tale)) items.push({ icon: 'mail', name: 'Nell’s pencil', text: PAY_SLIP_CLUE });
+  if (tale.letter && (has('name-door') || has('name-book'))) items.push({ icon: 'mail', name: 'First pay slip',
+    text: `Isaac Green, signed out by ${tale.letter.to}. Both names are on ${has('name-door') ? 'the brass plate of the mail coach' : 'the register in Room 7'}.` });
   if (pigeonWaiting(tale)) items.push({ icon: 'mail', name: 'Kit’s racing card', text: PIGEON_CLUE });
   if (has('next-line') || has('blank-page')) items.push({ icon: 'mail', name: 'Sixpence’s receipt',
     text: 'Two orders delivered. Both signals green. ' + (has('next-line') ? 'One letter about breakfast.' : 'One blank sheet, folded very small.') });

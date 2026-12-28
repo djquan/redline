@@ -1042,3 +1042,38 @@ test('both riders see the same harvest after a guest asks for the Siding', async
   }
   expect(errors).toEqual([]);
 });
+
+test('the guest can read the pay slip, vote for Room 7 and see Isaac take off his cap', async ({ page: host, browser }) => {
+  test.setTimeout(tableTimeout);
+  const { friend, errors } = await sitDown(host, browser, 'local', ['maren', 'pip'], w => {
+    w.tale.letter = { id: 'forward', to: 'Rowan' };
+    w.flag('radio-line');
+  });
+  const both = [host, friend];
+  const arrive = (selector: string) => Promise.all(both.map(p => pages(p, () => p.locator(selector).isVisible())));
+  for (const selector of ['[data-choice=yard]', '[data-choice=rub-list]']) {
+    await arrive(selector);
+    await host.locator(selector).click();
+  }
+  await arrive('.dialogue:has-text("Signed out by Rowan")');
+  for (const p of both) {
+    await expect.poll(() => p.evaluate(() => !!window.redline.stage.world.getObjectByName('pay-pencil'))).toBe(true);
+  }
+  const vote = '[data-choice=name-book]';
+  await arrive(vote);
+  await friend.locator(vote).click();
+  await expect(host.locator(vote)).toContainText('Bob would do this', slow);
+  await host.locator(vote).click();
+  await arrive('.dialogue:has-text("Am I coming back tomorrow")');
+  for (const p of both) {
+    await expect(p.locator('.speaker-name')).toHaveText('Isaac Green');
+    await expect.poll(() => p.evaluate(() => window.redline.stage.world.getObjectsByProperty('name', 'mail-cap')
+      .filter(c => c.parent?.name === 'handr').length)).toBe(1);
+  }
+  await arrive('[data-choice=send-on]');
+  for (const p of both) {
+    await p.locator('.open-pack').click();
+    await expect(p.locator('.story-items')).toContainText('the register in Room 7');
+  }
+  expect(errors).toEqual([]);
+});

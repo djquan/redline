@@ -1,3 +1,4 @@
+import { paySlipWaiting, PAY_SLIP_CLUE, secondDay } from './room-seven';
 import { stitching } from './tuesday';
 import { barleyWaiting, cropReport } from './barley';
 import { PIGEON_CLUE, pigeonReply, pigeonWaiting } from './pigeon';
@@ -245,6 +246,7 @@ export async function studio(d: Director, w: World) {
       : 'I’ll use the yellow thread we do the car numbers in. He’ll get a wave from the length of the platform.');
   }
   if (letter.id === 'terminus') await d.say(LOU, 'An’s sending your pay in a paper bag. Look for it by the yellow line on your last night at the Siding.');
+  if (letter.id === 'forward') await d.say(LOU, 'Nell says to keep the pencil. Take the local to Eckington Yard and ask Rita Bell for the last pay slip.');
   if (letter.id === 'exchange') await d.say(LOU, 'Kit says to take the local to Eckington Yard. Sixpence will meet you by the mail cart. Keep an eye on your sandwiches.');
   w.did(reply === 'line' ? `You answered ${call.caller} in private at Studio B.` : `You put ${call.caller} on the air at Studio B. Lou promised a hand.`);
   await d.scene('siding', 'night', 'solo');
@@ -259,6 +261,7 @@ export function radioNotes(w: World): string[] {
     ? `You put ${call.caller} on the air. Lou will help hold the doors.`
     : `You answered ${call.caller} in private. You kept Lou’s earpiece.`,
     ...(barleyWaiting(w.tale) ? ['An left a paper bag by the yellow line. Look for it on your last night at the Siding.'] : []),
+    ...(paySlipWaiting(w.tale) ? [PAY_SLIP_CLUE] : []),
     ...(pigeonWaiting(w.tale) ? [PIGEON_CLUE] : []),
     ...(weatherWaiting(w) ? ['Look for Thursday’s paper on the platform at Farragut North before boarding the last train.'] : []),
     ...(gloveWaiting(w.tale) ? ['Look in the Fox drawer at Lost Property. Dot is still waiting for her friend.'] : []),
@@ -300,6 +303,7 @@ export async function postscript(d: Director, w: World) {
     await d.look({ x: 7, y: 6 }, 0.6);
   }
   await cropReport(d, w);
+  await secondDay(d, w);
   await pigeonReply(d, w);
   if (w.has('fox-drawer')) await d.say(null, w.has('fox-star')
     ? 'A yellow star is drawn beside the stamp. There’s another one on your thumb. It won’t wash off.'

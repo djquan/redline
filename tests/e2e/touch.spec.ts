@@ -14452,3 +14452,54 @@ for (const take of [false, true]) test(`An’s barley grows ${take ? 'on the las
   await page.setViewportSize({ width: 320, height: 480 });
   await picture(take ? 'flower' : 'bread');
 });
+
+for (const book of [false, true]) test(`Room 7 saves two names in the ${book ? 'register' : 'coach door'} and gets Isaac a second day`, async ({ page }) => {
+  await page.setViewportSize({ width: 344, height: 545 });
+  await openStory(page, 'local', tale(['ilyrene', 'maren', 'pip'], w => {
+    w.tale.letter = { id: 'forward', to: 'Alexandria Northwind' };
+    w.flag(book ? 'radio-air' : 'radio-line');
+  }), 7, { largeText: true, reduceMotion: book });
+  const next = page.locator('.dialogue:visible .next');
+  const picture = (face: string) => expect.poll(() => readableInsert(page, 'pay-' + face)).toBe(true);
+  const resume = async () => {
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+  };
+  await reach(page, '.dialogue:has-text("doors will open") .next');
+  await expect(page.locator('[data-choice=yard]')).toContainText('Room 7');
+  await page.locator('[data-choice=yard]').tap();
+  await reach(page, '[data-choice=rub-list]');
+  await reach(page, '.dialogue:has-text("stand a pin") .next');
+  await expect(page.locator('.dialogue')).toContainText('Alexandria Northwind');
+  await picture('pencil');
+  if (book) {
+    await resume();
+    await picture('pencil');
+  }
+  await page.setViewportSize({ width: 751, height: 390 });
+  await next.tap();
+  await page.locator(book ? '[data-choice=name-book]' : '[data-choice=name-door]').tap();
+  await expect(page.locator('.dialogue')).toContainText('Isaac Green!');
+  await next.tap();
+  await expect(page.locator('.dialogue')).toContainText('tomorrow');
+  await page.setViewportSize({ width: 412, height: 735 });
+  await next.tap();
+  await expect(page.locator('.dialogue')).toContainText('Second day');
+  await reach(page, '[data-choice=pencil-rubbing]');
+  await reach(page, '[data-choice=send-button]');
+  await reach(page, '.dialogue:has-text("when I was seven") .next');
+  await expect(page.locator('.dialogue')).toContainText('Rita puts it in the slot');
+  const after = (await saved(page)).tale;
+  expect(after.flags).toEqual(expect.arrayContaining(['night-mail', book ? 'name-book' : 'name-door', 'sent-button', 'brass-catch']));
+  await page.locator('.open-pack').tap();
+  await expect(page.locator('.souvenir:has-text("First pay slip")')).toContainText(book ? 'register' : 'brass plate');
+  await page.locator('.pack [data-back]').tap();
+  await openStory(page, 'doors', after, 7, { largeText: true, reduceMotion: book });
+  await reach(page, '[data-choice=drive]');
+  await reach(page, '.dialogue:has-text("in the reply") .next');
+  await expect(page.locator('.dialogue')).toContainText(book ? 'corridor' : 'two hands');
+  await picture(book ? 'book' : 'door');
+  await page.setViewportSize({ width: 320, height: 480 });
+  if (!book) await resume();
+  await picture(book ? 'book' : 'door');
+});

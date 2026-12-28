@@ -37,7 +37,7 @@ import { registerPaper } from './street-register';
 import { inspectEvidence } from './window-clues';
 import { inspectPane, lostWindow } from './watchlight';
 import { chocolateCoin, delaySlip, rescueTicket, returnedFind } from './receipt';
-import { inspectMail } from './nell';
+import { inspectMail, paySlip } from './nell';
 import { firstSnow } from './first-snow';
 import { phoneInHand } from './phone';
 import { atGate, type GateBeat } from './farewell';
@@ -760,6 +760,7 @@ export class Stage {
 
   perform(shot: StoryShot | { print: HTMLCanvasElement }, hero: string) {
     if (typeof shot === 'object' && 'barley' in shot) return this.insert(seedPrint(shot.barley));
+    if (typeof shot === 'object' && 'paySlip' in shot) return this.insert(paySlip(shot));
     if (typeof shot === 'object' && 'rollBook' in shot) return this.insert(rollBook(shot.rollBook));
     if (typeof shot === 'object' && 'nameTape' in shot) return this.insert(nameTape(shot.nameTape));
     if (typeof shot === 'object' && 'stone' in shot) return this.insert(signedStone(shot.stone));

@@ -1,3 +1,4 @@
+import { paySlipWaiting, signOutShift } from './room-seven';
 import { MAIL_SIGNALS as sites } from '../world/yard';
 import { dispatchSlip, pigeonWaiting } from './pigeon';
 import type { Look } from '../rules/look';
@@ -40,6 +41,7 @@ export async function nightMail(d: Director, w: World) {
   await d.look(signalView.at, signalView.wide, signalView);
   await d.say(RITA, 'Now I can take it off the car. I need two green lamps for that. Our boys see anybody cross the line before the green and they do their level best to kill them.', 'They’ve been sorting mail since 1912. They’re very good at the first part of an instruction.');
   const c = await d.choose(RITA, 'I’d take it kindly if you could get all four back to me. I’m short as it is.', [
+    ...only(paySlipWaiting(w.tale), { id: 'rub-list', text: '“Have you got a pay slip? Nell showed me a trick with a pencil.”', why: 'Room 7 · No fight' }),
     ...only(hen, { id: 'bird-post', text: '“Could Sixpence take the all-clear over their heads?”', why: 'Kit’s pigeon · No fight' }),
     ...only(knowsOrchard(w), { id: 'orchard-order', text: '“I’ve got an address for you. Fourteen Orchard Place.”', why: 'Kit’s envelope · No fight' }),
     ...only(w.is('courier'), { id: 'countersign', text: '“Write out the order to stand down. Send it registered.”', why: 'Courier · No fight' }),
@@ -49,6 +51,7 @@ export async function nightMail(d: Director, w: World) {
     { id: 'walk-away', text: 'Let the mail go by.' },
   ]);
   await d.showObject('cart-seat', false);
+  if (paySlipWaiting(w.tale)) w.flag('pay-slip-closed');
   if (hen && c.id !== 'bird-post') {
     w.flag('bird-passed');
     await d.showObject('bird-cart', false);
@@ -65,7 +68,21 @@ export async function nightMail(d: Director, w: World) {
     await d.signals(sites.map(at => ({ at, lit: true })));
   };
   if (c.id === 'countersign' || c.passed) await clear();
-  if (c.id === 'bird-post') {
+  if (c.id === 'rub-list') {
+    await d.say(RITA, 'I can turn both lamps green once the whole shift’s signed out. See that last line? I’ve had my pen on it since nineteen twelve.');
+    await signOutShift(d, w);
+    const isaac = { ...shift[3]!, name: 'Isaac Green', at: { x: 10, y: 3 }, gesture: 'cap-off' as const };
+    const pair = { line: 1, at: { x: 9.5, y: 3.51 }, wide: 0.39 };
+    await d.crowd([{ ...rita, facing: isaac.at }, ...shift.slice(0, 3), isaac]);
+    await d.look(pair.at, pair.wide, pair);
+    await d.say({ ...RITA, to: isaac }, 'Isaac Green! Time to knock off. Take the others with you.');
+    await d.look(pair.at, pair.wide, pair);
+    await d.say({ ...isaac, to: RITA }, 'Am I coming back tomorrow, Mrs. Bell?');
+    await clear();
+    await d.look(signalView.at, signalView.wide, signalView);
+    w.did(`Isaac Green went off duty at last. ${w.tale.letter!.to} signed him out.`);
+    await d.say({ ...RITA, to: isaac }, 'Of course you are. Bring a sandwich. Second day you only get half an hour.');
+  } else if (c.id === 'bird-post') {
     await dispatchSlip(d, w);
     const positions = [{ x: 7, y: 5 }, { x: 11, y: 9 }, { x: 12, y: 8 }, { x: 13, y: 8 }];
     const onDuty = shift.map((person, i) => ({ ...person, at: positions[i]!, facing: sites[i ? 1 : 0] }));

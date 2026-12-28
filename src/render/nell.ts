@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import type { PaySlip } from '../story/director';
+import { swatch } from './wardrobe';
 import { closeup, printedFace } from './closeup';
 
 type Ink = CanvasRenderingContext2D;
@@ -54,6 +56,13 @@ function envelope(g: Ink) {
   }
   g.fillStyle = '#632d51bf';
   g.font = 'bold 48px monospace'; g.fillText('8:46', 645, 158);
+  drawPony(g);
+  g.fillStyle = '#343952';
+  print(g, 'NELL', 676, 517, 67);
+  print(g, 'ROOM 7', 669, 578, 45);
+}
+
+function drawPony(g: Ink) {
   // Four legs. Her father's version, if it comes back, has five.
   g.fillStyle = '#b56b3c';
   g.strokeStyle = '#502c39';
@@ -62,9 +71,6 @@ function envelope(g: Ink) {
   g.fill(pony); g.stroke(pony);
   g.stroke(new Path2D('M264 327 Q166 244 110 388 Q160 344 185 360 Q207 367 237 343 M305 416 L354 491 H325 M492 379 L486 502 H517 M489 157 L412 201 L447 211 L377 258 L432 252'));
   g.fillStyle = '#352733'; g.beginPath(); g.arc(552, 198, 10, 0, Math.PI * 2); g.fill();
-  g.fillStyle = '#343952';
-  print(g, 'NELL', 676, 517, 67);
-  print(g, 'ROOM 7', 669, 578, 45);
 }
 
 function letter(g: Ink) {
@@ -202,4 +208,111 @@ function foundTag() {
     tag.position.y = -1.24 * (1 - lift);
   });
   return { view, page(line: number) { turn = line > 1; } };
+}
+
+function namePlate(g: Ink, name: string) {
+  g.fillStyle = '#6e1724';
+  g.fillRect(0, 0, 960, 640);
+  const brass = g.createLinearGradient(0, 0, 955, 320);
+  for (const [i, shade] of ['#ac5c1e', '#f4bd5a', '#ffedac', '#d99337', '#fadd7f', '#9e4914'].entries()) {
+    brass.addColorStop(i / 5, shade);
+  }
+  g.fillStyle = brass;
+  g.beginPath(); g.roundRect(24, 26, 912, 588, 52); g.fill();
+  g.strokeStyle = '#70421e'; g.lineWidth = 8; g.stroke();
+  g.beginPath(); g.roundRect(47, 48, 866, 544, 36); g.stroke();
+  g.lineWidth = 4;
+  for (const x of [93, 867]) for (const y of [94, 546]) {
+    g.save();
+    g.translate(x, y); g.rotate(Math.cos(2 * x + y));
+    g.fillStyle = '#ffd881';
+    g.beginPath(); g.arc(0, 0, 20, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.fillStyle = '#562c18'; g.fillRect(-16, -4, 32, 8);
+    g.restore();
+  }
+  g.textAlign = 'center';
+  for (const [offset, fill] of [[4, '#fff1af'], [0, '#462427']] as const) {
+    g.fillStyle = fill;
+    g.font = 'bold 48px Overpass, sans-serif';
+    g.fillText('E C K I N G T O N', 480, 149 + offset);
+    g.fillText('N I G H T   M A I L', 480, 536 + offset);
+    g.font = 'bold 95px serif';
+    g.fillText('Isaac Green', 480, 283 + offset);
+    g.fillText(name, 480, 424 + offset, 755);
+    g.fillRect(298, 332 + offset, 364, 5);
+  }
+}
+
+function rollBook(g: Ink, name: string) {
+  stock(g);
+  g.fillStyle = '#20594e'; g.fillRect(0, 0, 45, 640);
+  g.fillStyle = '#ad413e'; g.fillRect(134, 0, 5, 640);
+  g.fillStyle = '#47858d77';
+  for (let y = 135; y < 640; y += 112) g.fillRect(45, y, 915, 4);
+  g.fillStyle = '#4d3158'; print(g, 'ROOM 7', 202, 108, 80);
+  g.save();
+  g.translate(725, -6); g.scale(0.28, 0.28);
+  drawPony(g);
+  g.restore();
+  g.fillStyle = '#16305b';
+  g.font = 'bold italic 88px serif';
+  g.fillText('Nell', 184, 233); g.fillText('Isaac Green', 184, 345);
+  g.fillText(name, 184, 457, 597);
+  g.strokeStyle = '#b9333b'; g.lineWidth = 13;
+  for (const y of [209, 319, 433]) {
+    g.beginPath(); g.moveTo(819, y); g.lineTo(843, y + 21); g.lineTo(903, y - 43); g.stroke();
+  }
+  g.fillStyle = '#a22737'; print(g, 'ALL HERE', 250, 557, 62);
+}
+
+function graphite(g: Ink, name: string) {
+  stock(g);
+  g.fillStyle = '#79312b'; g.textAlign = 'center';
+  g.font = 'bold 51px monospace'; g.fillText('ECKINGTON  /  PAY  № 4', 480, 91);
+  g.fillRect(48, 120, 864, 5);
+  g.lineWidth = 11;
+  for (let i = 0; i < 400; i++) {
+    g.strokeStyle = 'rgba(50,42,62,' + (0.16 + 0.076 * Math.cos(i * 7.1)) + ')';
+    const y = 181 + i, x = 99 + 24 * Math.sin(i * 2.7);
+    g.beginPath(); g.moveTo(x, y); g.lineTo(854 + 26 * Math.cos(i * 0.43), y - 22 + 13 * Math.sin(i)); g.stroke();
+  }
+  g.fillStyle = '#fff1ce'; g.font = 'italic bold 108px serif';
+  g.fillText('Isaac Green', 480, 302, 726);
+  g.font = 'bold 45px monospace'; g.fillText('SIGNED OUT BY', 480, 389);
+  g.font = 'italic bold 100px serif'; g.fillText(name, 480, 509, 718);
+}
+
+/** A soft pencil picks out the two indentations. The register and the coach plate keep them. */
+export function paySlip({ paySlip: name, copy }: PaySlip) {
+  const group = new THREE.Group();
+  const face = printedFace('pay-' + copy, new THREE.PlaneGeometry(3.84, 2.56), 960, 640,
+    g => ({ book: rollBook, door: namePlate, pencil: graphite })[copy](g, name));
+  group.add(face);
+  if (copy !== 'pencil') return closeup(group, true, (_, lift) => {
+    group.rotation.set(0.48 * (1 - lift), 0, copy === 'book' ? -0.047 : 0);
+    group.position.y = (lift - 1) * 1.2;
+  });
+
+  const blank = printedFace('unmarked', new THREE.PlaneGeometry(3.84, 2.56), 960, 640, stock);
+  blank.position.z = 0.008;
+  const { round, finish } = swatch('nell-pencil');
+  round('#d98816', 0.069, 0.069, 1.11, 0, 0.75, 0);
+  round('#fce6b7', 0.069, 0.019, 0.16, 0, 0.115, 0);
+  round('#433740', 0.019, 0.009, 0.035, 0, 0.017, 0);
+  round('#3c5f77', 0.074, 0.074, 0.085, 0, 1.29, 0);
+  round('#e16c67', 0.069, 0.069, 0.09, 0, 1.37, 0);
+  const pencil = finish();
+  group.add(blank, pencil);
+  return closeup(group, true, (seconds, lift) => {
+    group.rotation.z = -0.04;
+    group.position.y = (lift - 1) * 0.74;
+    const t = THREE.MathUtils.smoothstep(seconds, 0.11, 0.94);
+    const y = 0.76 - t * 2.04;
+    blank.scale.y = (1 - t) * 0.796875;
+    blank.position.y = (y - 1.28) / 2;
+    blank.visible = t < 1;
+    const sweep = Math.sin(t * Math.PI * 8);
+    pencil.rotation.z = -Math.PI / 2 + 0.22 * sweep;
+    pencil.position.set(0.86 * sweep - 0.49, y + 0.1 * t, 0.09);
+  });
 }

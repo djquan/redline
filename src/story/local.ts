@@ -1,3 +1,4 @@
+import { paySlipWaiting } from './room-seven';
 import { pigeonWaiting } from './pigeon';
 import type { Goal } from '../rules/encounter';
 import type { Cast } from '../rules/monster';
@@ -451,8 +452,11 @@ export const LOCAL: Chapter = {
     await d.scene('siding', 'night');
     await d.crowd(campers(w));
     const hen = pigeonWaiting(w.tale);
-    const mailClue = hen ? 'Sixpence · Carry the all-clear' : knowsOrchard(w) ? '14 Orchard Place · A letter for your seat' : 'A letter addressed to your seat';
-    if (!left.length || w.has('minute-returned') || w.has('riders-saved') || knowsOrchard(w) || hen) left.push(MAIL);
+    const slip = paySlipWaiting(w.tale);
+    const mailClue = slip ? 'Room 7 · Rub the pay slip'
+      : hen ? 'Sixpence · Carry the all-clear'
+      : knowsOrchard(w) ? '14 Orchard Place · A letter for your seat' : 'A letter addressed to your seat';
+    if (!left.length || w.has('minute-returned') || w.has('riders-saved') || knowsOrchard(w) || hen || slip) left.push(MAIL);
     const board = async () => {
       await d.departures('GEORGETOWN', left.map(stop => LOCAL_STOPS[stop.id]));
       await d.look({ x: 19.5, y: 10.5 }, 0.75);
@@ -511,6 +515,7 @@ export const LOCAL: Chapter = {
       await board();
       if (times) await d.say(null, 'The fire’s still going. Nobody has been away for any time at all. One name has gone from the pylon.');
     }
+    if (paySlipWaiting(w.tale)) w.flag('pay-slip-closed');
     if (pigeonWaiting(w.tale)) w.flag('bird-passed');
     for (const s of left) if (s.whose.some((m) => w.ours(m))) await s.missed(d, w);
     await setOut(d, w);
