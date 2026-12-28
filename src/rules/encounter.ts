@@ -156,6 +156,7 @@ export class Encounter {
 
   walks(c: Creature, budget: number, from = c.pos, parity = c.turn.diagonal): Map<string, Walk> {
     const ignore = new Set<Terrain>();
+    if (has(c, 'ink-swimmer')) ignore.add('ink');
     if (has(c, 'rock-runner')) ignore.add('rubble');
     if (has(c, 'wildwood-halfling')) ignore.add('undergrowth');
     return reachable({
@@ -739,6 +740,7 @@ export class Encounter {
       }
       if (alive(target) && attack.onHit) {
         if (attack.onHit === 'grab' || attack.onHit === 'knockdown') c.turn.followUp = { kind: attack.onHit, target: target.id };
+        else if (attack.onHit === 'blot') yield* this.afflict(target, 'dazzled', 1, c, { when: 'end', who: target.id, turns: 1 });
         else if (attack.onHit === 'scoop') yield* this.push(c, target, 5);
         else if (attack.onHit === 'imp-venom') {
           const d = yield* this.save(target, 'fort', 16, ['poison']);

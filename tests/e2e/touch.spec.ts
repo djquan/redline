@@ -15433,3 +15433,71 @@ test('play the chalk railway, miss, recover and finish both schoolyard favors on
   expect(t.finds.grukka).toEqual(['skipper']);
   expect(t.flags).toEqual(expect.arrayContaining(['delivered-grukka', 'delivered-fizzwick', 'nico-heel', 'second-go']));
 });
+
+test('sneak past the ink, stop the wheel and resume beside Sutter on a folding phone', async ({ page }) => {
+  test.setTimeout(130_000);
+  await page.setViewportSize({ width: 344, height: 695 });
+  await openStory(page, 'composing', tale(['ilyrene', 'maren'], w => {
+    w.end('dark');
+    w.tale.level = 8;
+    for (const id of ['nico-star', 'won-recess', 'window-key', 'delivered-ilyrene', 'delivered-maren', 'beyond-fence', 'ada-enrolled']) w.flag(id);
+  }), 47, { reduceMotion: false });
+  await expect(page.locator('.dialogue')).toContainText('loading bay');
+  const shown = (name: string) => page.evaluate(id => window.redline.stage.world.getObjectByName(id)?.visible, name);
+  const wheel = () => page.evaluate(() => window.redline.stage.world.getObjectByName('press-wheel')!.rotation.x);
+  expect(await shown('ink-gate')).toBe(true);
+  const first = await wheel();
+  await expect.poll(wheel).toBeGreaterThan(first);
+  await reach(page, '[data-choice=pass]');
+  await expect(page.locator('.dialogue')).toContainText('little tram');
+  expect(await shown('ink-gate')).toBe(false);
+  await reach(page, '.marker:has-text("Read the type")');
+  await expect(page.locator('.dialogue')).toContainText('brass strips');
+  await reach(page, '.marker:has-text("Lift the blue")');
+  await expect(page.locator('.dialogue')).toContainText('allergies');
+  await page.setViewportSize({ width: 734, height: 631 });
+  await reach(page, '.marker:has-text("Inspect the press")');
+  await expect(page.locator('.dialogue')).toContainText('keyholes');
+  await reach(page, '.marker:has-text("Confront Sutter")');
+  await expect(page.locator('.speaker-name')).toHaveText('Amos Sutter');
+  expect(await page.evaluate(() => ['sutter', 'sylvie', 'nico', 'driver'].every(who => window.redline.stage.units.has('extra-' + who)))).toBe(true);
+  await reach(page, '[data-choice=proof]');
+  await reach(page, '[data-choice=brake-press]');
+  await reach(page, '.dialogue:has-text("loose tooth") .next');
+  await expect(page.locator('.dialogue')).toContainText('Keep the key');
+  expect(await shown('press-stopped')).toBe(true);
+  const stopped = await wheel();
+  await page.waitForTimeout(220);
+  expect(await wheel()).toBe(stopped);
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.dialogue')).toContainText('Keep the key');
+  expect(await shown('press-stopped')).toBe(true);
+  expect(await shown('ink-gate')).toBe(false);
+  await reach(page, '.dialogue:has-text("key between your teeth") .next');
+  await expect(page.locator('.dialogue')).toContainText('reflection');
+});
+
+test('Mila can reach the alarm and bring the press crew outside', async ({ page }) => {
+  await page.setViewportSize({ width: 731, height: 392 });
+  await openStory(page, 'composing', tale(['maren'], w => {
+    w.end('forward');
+    w.tale.level = 8;
+    w.flag('delivered-maren');
+  }), 125, { reduceMotion: true });
+  await reach(page, '[data-choice=fire]');
+  await reach(page, '.dialogue:has-text("smell toast") .next');
+  await expect(page.locator('.dialogue')).toContainText('Maren’s loop');
+  const present = () => page.evaluate(() => {
+    const s = window.redline.stage;
+    return s.units.get('extra-mila')?.actor.root.visible && s.world.getObjectByName('bell-extension')?.visible;
+  });
+  expect(await present()).toBe(true);
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.dialogue')).toContainText('Maren’s loop');
+  expect(await present()).toBe(true);
+  await reach(page, '.dialogue:has-text("counting heads") .next');
+  await expect(page.locator('.dialogue')).toContainText('scorch marks');
+  expect(await page.evaluate(() => window.redline.stage.world.getObjectByName('ink-gate')?.visible)).toBe(false);
+});

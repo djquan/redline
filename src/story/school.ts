@@ -1,7 +1,7 @@
 import { namesOf } from './companions';
 import { unfinishedFavors } from './network-notes';
 import { BIRDIE, deliver } from './depot';
-import type { Chapter, Director, Speaker } from './director';
+import type { Arrival, Chapter, Director, Speaker } from './director';
 import { SYLVIE, here } from './number-six';
 import { TRAVELLER, only } from './people';
 import type { World } from './world';
@@ -14,8 +14,8 @@ export const MISS_KEENE: Required<Speaker> = {
 export const GIRL = { ...BIRDIE, name: 'Birdie Bell' };
 
 /** Restore the work of the party on every return to Room Nine. */
-export async function roomNine(d: Director, w: World) {
-  await d.scene('school', 'day');
+export async function roomNine(d: Director, w: World, arrival: Arrival = 'party') {
+  await d.scene('school', 'day', arrival);
   if (w.has('delivered-pip')) await d.showObject('inside-handle', true);
   if (w.has('delivered-maren')) await d.showObject('bell-extension', true);
   if (w.has('delivered-ilyrene')) await d.showObject('fast-mirror', true);

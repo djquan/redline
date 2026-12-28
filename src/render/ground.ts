@@ -578,6 +578,24 @@ function loadingBay(g: Ctx, width: number) {
 function markings(s: Scene, g: Ctx, w: number) {
   if (s.id === 'ruin' || s.id === 'creek' || s.id === 'orchard') forestFloor(s, g, PX);
   if (s.id === 'ruin') contactShadows(s, g);
+  if (s.id === 'composing') {
+    g.save();
+    g.scale(PX, PX);
+    const r = new SeededRng(369);
+    for (const [y, row] of s.map.entries()) for (let x = 0; x < row.length; x++) {
+      if (row[x] !== 'i') continue;
+      g.fillStyle = '#241844e6';
+      g.fillRect(x, y, 1, 1);
+      for (let i = 0; i < 24; i++) {
+        g.fillStyle = i % 5 ? '#251838cc' : '#6297dd7a';
+        g.beginPath();
+        g.ellipse(x - 0.13 + 1.26 * r.next(), y - 0.13 + 1.26 * r.next(), 0.025 + r.next() ** 2 * 0.19, 0.07, r.next(), 0, 7);
+        g.fill();
+      }
+    }
+    g.restore();
+    contactShadows(s, g);
+  }
   if (s.id === 'recess') { playground(g, PX); contactShadows(s, g); }
   if (s.id === 'yard') { loadingBay(g, w); contactShadows(s, g); }
   if (s.id === 'siding') clearing(g);

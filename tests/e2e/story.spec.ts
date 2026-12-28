@@ -305,3 +305,18 @@ test('race the ticket hounds past the service pits to stop the school tram', asy
   await tell(page, [], async () => !!(await page.locator('.dialogue:has-text("You made me miss my stop")').count()));
   await expect(page.locator('.dialogue h2')).toHaveText('Driver Bell');
 });
+
+test('spill the ink and get the nameplates out of the press', async ({ page }) => {
+  test.setTimeout(240_000);
+  await openStory(page, 'composing', tale(['pip', 'maren', 'grukka'], w => {
+    w.end('open');
+    w.tale.level = 8;
+    w.flag('beyond-fence');
+  }), 77, { reduceMotion: true, challenge: 'easy' });
+  await tell(page, [/Step over the chain/], async () => !!(await page.locator('.end:visible').count()));
+  expect(await page.evaluate(() => !!window.redline.stage.units.get('foe-0')?.actor.root.getObjectByName('ooze-body'))).toBe(true);
+  await playFight(page);
+  await expect(page.locator('.dialogue')).toContainText('Wednesday');
+  await tell(page, [/Confront Sutter/, /Let Birdie tell/, /Take all thirty/], async () => !!(await page.locator('.dialogue:visible:has-text("Keep the key")').count()));
+  expect(await page.evaluate(() => window.redline.stage.world.getObjectByName('press-stopped')?.visible)).toBe(true);
+});

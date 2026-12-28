@@ -28,7 +28,7 @@ export const THORNWOOD_STEPS: Pt[] = [{ x: 11, y: 10 }, { x: 12, y: 10 }, { x: 1
 /**
  * Map legend.
  *   .  floor      =  second surface (path, road, carpet)    -  third surface (curb, platform edge)
- *   ,  rubble     "  undergrowth     ~  shallow water       x  a drop, only by accident   #  solid wall
+ *   ,  rubble     "  undergrowth     i  ink     ~  shallow water       x  a drop, only by accident   #  solid wall
  */
 export const SCENES: Record<string, Scene> = {
   tavern: {
@@ -461,6 +461,39 @@ export const SCENES: Record<string, Scene> = {
     lamps: [lamp(9.8, 6.5, '#ffe6a0', 3.1, 1.6), lamp(14.3, 8.6, '#9ee7ff', 2.9, 1.15),
       lamp(5.5, 6.6, '#fca352', 2, 1.25), lamp(2.4, 1.5, '#ffb566', 2.5), lamp(16.5, 2.4, '#b7d8c8', 3.8)],
   },
+  composing: {
+    id: 'composing', name: 'The Composing Room', place: 'First Station · Printing works', world: 'rift',
+    ground: 'planks', walls: 'plaster', indoor: true, times: ['night'], sideTrip: true,
+    blurb: 'Three tons of cast iron and a floor slick with ink. Keep the type cases between you and the loading bay.',
+    starts: { party: [[3, 6, 4, 4]], foes: [[13, 4, 5, 5]] },
+    map: [
+      '......................',
+      '......................',
+      '......................',
+      '......................',
+      '......................',
+      '........ii............',
+      '........iii...........',
+      '.........ii...........',
+      '......................',
+      '..............ii......',
+      '..............ii......',
+      '......................',
+      '......................',
+      '......................',
+    ],
+    props: [
+      at('letterpress', 7, 0), at('classroom-door', 2, 0), at('lamp', 4, 0), at('lesson-clock', 15, 0),
+      ...[16, 17, 18, 19, 20].map(x => at('shelves', x, 0)), at('drawers', 0, 2, 3), at('drawers', 0, 5, 3),
+      at('type-case', 3, 3, 1, { variant: 1 }), at('type-case', 6, 5), at('type-case', 11, 5, 0, { variant: 1 }),
+      at('type-case', 16, 3, 1), at('type-case', 7, 9, 2, { variant: 1 }), at('type-case', 12, 10, 2),
+      at('type-case', 2, 12), at('type-case', 16, 12, 0, { variant: 1 }), at('parcel', 1, 11),
+      at('tool-trolley', 19, 6, 1), at('lamp', 0, 8), at('barrel', 14, 0), at('barrel', 14, 1),
+      at('barrel-stack', 5, 1), at('crates', 20, 9), at('parcel', 19, 10), at('litter', 6, 4),
+    ],
+    lamps: [lamp(10, 3, '#83faff', 4.4, 2.2), lamp(3, 1, '#ffc259'), lamp(16, 4, '#ffbd87', 3.8, 1.5),
+      lamp(6, 10, '#ffad53', 3.5, 1.6), lamp(16, 11, '#79c3ff', 4.5, 1.9)],
+  },
   recess: {
     id: 'recess', name: 'The Chalk Railway', place: 'First Station · The schoolyard', world: 'dc',
     ground: 'rift', indoor: false, times: ['day', 'dusk'], sideTrip: true,
@@ -797,7 +830,7 @@ export const SCENES: Record<string, Scene> = {
   },
 };
 
-const TERRAIN: Record<string, Terrain> = { ',': 'rubble', '"': 'undergrowth', '~': 'water' };
+const TERRAIN: Record<string, Terrain> = { i: 'ink', ',': 'rubble', '"': 'undergrowth', '~': 'water' };
 
 export function buildGrid(s: Scene): Grid {
   const g = new Grid(s.map[0]!.length, s.map.length);

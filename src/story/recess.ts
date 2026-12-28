@@ -12,7 +12,7 @@ import type { World } from './world';
 export const NICO: Required<Speaker> = {
   name: 'Nico Park', look: { ...WORKER, body: 'Rogue', cloth: '#e07435', accent: '#fff6ae', scale: 0.74, hair: '#231b20', features: ['glasses', 'pockets'] },
 };
-const MILA: Required<Speaker> = {
+export const MILA: Required<Speaker> = {
   name: 'Mila', look: { ...TRAVELLER, cloth: '#844594', accent: '#a8e74c', scale: 0.71, hair: '#392c20', features: ['red-sneakers', 'satchel'] },
 };
 const yard = [here(GIRL, 'driver', 9, 7, 11, 9), here(MILA, 'mila', 11, 9, 9, 7), here(SYLVIE, 'sylvie', 6, 4, 9, 7)];

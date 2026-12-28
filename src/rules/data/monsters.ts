@@ -1,6 +1,6 @@
 import type { DamageType, Skill } from '../core';
 
-export type OnHit = 'grab' | 'knockdown' | 'scoop' | 'imp-venom';
+export type OnHit = 'grab' | 'knockdown' | 'scoop' | 'blot' | 'imp-venom';
 export interface MonsterAttack { name: string; bonus: number; dice: string; type: DamageType; traits: string[]; range?: number; reload?: number; extra?: { dice: string; type: DamageType }[]; onHit?: OnHit; model?: string }
 export interface MonsterDef {
   id: string; name: string; level: number; size: 'small' | 'medium' | 'large'; traits: string[]; hp: number; ac: number; fort: number; ref: number; will: number; perception: number; speed: number;
@@ -63,6 +63,12 @@ export const RUN_FOES: MonsterDef[] = [
 
 // These original opponents are available in practice. Keep the Last Train's seeded pool intact.
 const otherLines: MonsterDef[] = [
+  { id: 'printers-ink', name: 'Printer’s Ink', level: 2, size: 'medium', traits: ['mindless', 'ooze'],
+    hp: 38, ac: 12, fort: 8, ref: 5, will: 4, perception: 6, speed: 20, abil: [3, 0, 3, -5, 1, -5], skills: { stealth: 6 },
+    attacks: [atk('Blot', 9, '1d6+2', 'bludgeoning', 'unarmed', { onHit: 'blot' })],
+    feats: ['ink-swimmer'], immune: ['critical-hits', 'precision', 'visual', 'bleed', 'mental'], weak: { cold: 5 },
+    vision: 'darkvision', role: 'brute', world: 'dc', body: 'ink',
+    desc: 'Glides through ink and splashes your eyes. Cold sets it solid. Immune to critical hits and precision damage.' },
   { id: 'iron-jaw', name: 'The Iron Jaw', level: 2, size: 'large', traits: ['construct', 'mindless'],
     hp: 36, ac: 16, fort: 10, ref: 4, will: 6, perception: 5, speed: 20, abil: [5, -1, 4, -5, 0, -5], skills: { athletics: 10 },
     attacks: [atk('Scoop', 9, '1d10+4', 'bludgeoning', 'reach unarmed', { onHit: 'scoop' })],
@@ -102,7 +108,7 @@ export const FOE_TRAITS: Record<string, [name: string, text: string]> = {
   'fiendish-healing': ['Fiendish Healing', 'Spends an action to regain 1d6 Hit Points.'],
   'burn-it': ['Burn It', 'Its fire hurts a little more.'],
 };
-export const ON_HIT: Record<OnHit, string> = { scoop: 'pushes you back 5 feet on a damaging hit', grab: 'can follow a hit with a grab', knockdown: 'can follow a hit with a knockdown', 'imp-venom': 'poisons on a hit' };
+export const ON_HIT: Record<OnHit, string> = { blot: 'dazzles through the end of your next turn on a damaging hit', scoop: 'pushes you back 5 feet on a damaging hit', grab: 'can follow a hit with a grab', knockdown: 'can follow a hit with a knockdown', 'imp-venom': 'poisons on a hit' };
 
 const XP_BY_GAP: Record<number, number> = { [-4]: 10, [-3]: 15, [-2]: 20, [-1]: 30, 0: 40, 1: 60, 2: 80, 3: 120, 4: 160 };
 export const THREATS = ['trivial', 'low', 'moderate', 'severe', 'extreme'] as const;

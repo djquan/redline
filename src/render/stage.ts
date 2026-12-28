@@ -1,5 +1,6 @@
 import { littleField, lunchBag, seedPrint } from './barley';
 import { rollBook } from './night-class';
+import { drivePress, inkGate } from './composing';
 import { winners } from './recess';
 import { laundry, nameTape, signedStone } from './wash';
 import { returnAddress } from './air-mail';
@@ -100,6 +101,7 @@ const OUTDOOR: Record<TimeOfDay, Mood> = {
 };
 const INDOOR: Record<string, Mood> = {
   exchange: { sky: '#1a1528', fog: '#100b2e', hemi: ['#e1d0ff', '#693345', 1.64], sun: ['#ceb3fc', 1.61, [9, 18, 12]], lamps: 28, exposure: 1.08 },
+  composing: { sky: '#191a25', fog: '#242845', hemi: ['#dcdffd', '#805545', 1.49], sun: ['#ffeabb', 2.12, [11, 17, 12]], lamps: 33, exposure: 1.08 },
   school: { sky: '#191122', fog: '#37243a', hemi: ['#fff9ec', '#b07365', 1.69], sun: ['#ffebbb', 2.42, [-11, 18, -12]], lamps: 25, exposure: 1.07 },
   depot: { sky: '#141420', fog: '#10202c', hemi: ['#c2eafa', '#77464a', 1.52], sun: ['#d0efff', 1.84, [8, 13, 16]], lamps: 34, exposure: 1.09 },
   laundry: { sky: '#051423', fog: '#12383e', hemi: ['#bbe7ef', '#68958c', 1.9], sun: ['#d9f8fc', 2.14, [10, 17, 12]], lamps: 28, exposure: 1.06 },
@@ -227,6 +229,8 @@ export class Stage {
   private readonly fires = new THREE.Group();
   private firelight?: ReturnType<typeof burningOil>;
   private barley?: ReturnType<typeof littleField>;
+  private gate?: ReturnType<typeof inkGate>;
+  private printing?: ReturnType<typeof drivePress>;
   private washing?: ReturnType<typeof laundry>;
   private crossing?: ReturnType<typeof nightFerry>;
   private readonly landing = landingSquare();
@@ -265,7 +269,8 @@ export class Stage {
     const mine = ++this.generation;
     this.clear();
     this.bounds = { w: scene.map[0]!.length, h: scene.map.length };
-    const mood = scene.world === 'rift' && scene.id !== 'creek' ? RIFT : scene.indoor ? INDOOR[scene.id] ?? OUTDOOR.night : OUTDOOR[time];
+    const base = scene.world === 'rift' && scene.id !== 'creek' ? RIFT : OUTDOOR[scene.indoor ? 'night' : time];
+    const mood = scene.indoor ? INDOOR[scene.id] ?? base : base;
     this.world.background = new THREE.Color(mood.sky);
     this.renderer.toneMappingExposure = mood.exposure;
     const sky = new THREE.HemisphereLight(...mood.hemi); this.set.add(sky);
@@ -283,6 +288,10 @@ export class Stage {
       if (!scene.indoor || l.height < 2) { const halo = new THREE.Sprite(new THREE.SpriteMaterial({ color: l.color, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false, map: haloTexture() })); halo.scale.setScalar(3.4 * l.power); halo.position.copy(light.position); this.set.add(halo); }
     }
     this.set.add(buildGround(scene));
+    if (scene.id === 'composing') {
+      this.gate = inkGate();
+      this.set.add(this.gate.gate);
+    }
     if (scene.id === 'recess') this.set.add(winners());
     if (scene.id === 'roofs') this.set.add(highRoad());
     if (scene.id === 'kitchen') this.set.add(bellRooms());
@@ -381,6 +390,7 @@ export class Stage {
         boat.position.set(-0.75, 1.03, 0);
         b.o.add(boat);
       }
+      if (b.p.prop === 'letterpress') this.printing = drivePress(b.o);
       if (b.p.prop === 'brazier') {
         const pot = b.o.getObjectByName('supper-pot');
         if (pot) this.steam = steamRibbon(pot, 'supper-steam', 0.24, 2.28, 0);
@@ -563,6 +573,8 @@ export class Stage {
     this.mist = undefined;
     this.leak = undefined;
     this.barley = undefined;
+    this.gate = undefined;
+    this.printing = undefined;
     this.washing = undefined;
     this.crossing = undefined;
     this.showSignals([]);
@@ -2032,6 +2044,8 @@ export class Stage {
     this.woods?.tick?.(t, instant);
     this.mall?.tick(t, instant);
     this.barley?.tick(t, dt, instant);
+    if (!instant) this.gate?.tick(t);
+    this.printing?.(dt, instant);
     this.washing?.tick(t, dt, instant);
     if (!instant) this.river?.tick(dt);
     if (!instant && this.rain) this.rain.offset.y = (this.rain.offset.y + dt * 0.62) % 1;

@@ -1,0 +1,193 @@
+import type { Cast } from '../rules/monster';
+import type { Chapter, Director, Speaker } from './director';
+import { SYLVIE, here } from './number-six';
+import { WORKER, chorus, only } from './people';
+import { MILA, NICO } from './recess';
+import { FOURTH_ACT, GIRL, roomNine } from './school';
+import type { World } from './world';
+
+export const SUTTER: Required<Speaker> = {
+  name: 'Amos Sutter', look: { ...WORKER, body: 'Mage', skin: '#88442b', hair: '#aca597', cloth: '#1e4f5a', accent: '#e69a58', features: ['glasses', 'inked-oilskin'] },
+};
+const atBay = [here(NICO, 'nico', 4, 5, 7, 6), here(SYLVIE, 'sylvie', 5, 4, 7, 6), here(GIRL, 'driver', 5, 5, 7, 6)];
+const byPress = [here(SUTTER, 'sutter', 11, 3, 10, 4), here(SYLVIE, 'sylvie', 10, 4, 11, 3),
+  here(GIRL, 'driver', 9, 3, 11, 3), here(NICO, 'nico', 8, 4, 11, 3)];
+
+async function bay(d: Director, w: World) {
+  await d.showObject('ink-gate', true);
+  await d.crowd(atBay);
+  await d.look({ x: 6.7, y: 5 }, 0.98);
+  await d.say(null, 'The loading bay smells like Nico’s sleeve. A chain stretches across the floor at knee height. In the spill beyond it a dozen blue eyes blink.');
+  await d.say(NICO, 'Don’t let the ink see you without a pass. It gets in your eyes and then the little devils go through your pockets.');
+  const way = await d.choose(SYLVIE, 'There’s a slot for returning stolen work. We could feed it the proof.', [
+    ...only(w.has('nico-star'), { id: 'pass', text: 'Show the driver’s pin to the ink.', why: 'Nico’s shortcut' }),
+    ...only(w.has('window-key'), { id: 'ledge', text: 'Get the spare key from the ledge. Use the side door.' }),
+    ...only(w.has('delivered-maren'), { id: 'fire', text: 'Ask Birdie to have someone ring the school alarm.', why: 'Maren’s bell rope' }),
+    { id: 'pay-paper', text: 'Return the proof.', why: 'Safe passage. Give up the only print of the forgery.' },
+    { id: 'copy-pass', text: 'Fold a scrap into a driver’s pass.', check: { skill: 'crafting', dc: 23 }, why: 'Fight if the ink spots the fake' },
+    { id: 'spill', text: 'Step over the chain. Keep the proof.', why: 'Fight the ink and the printer’s devils' },
+  ]);
+  await d.showObject('ink-gate', false);
+  if (way.id === 'pay-paper') {
+    w.flag('proof-returned');
+    await d.say(null, 'The paper disappears into the slot. A moment later it comes back out as a neat, wet ball. The ink rolls aside.');
+    if (w.has('nico-teacher')) {
+      await d.say(NICO, 'That’s all right. I did a rubbing of the front for Miss Keene. She’s got the bit with the name.');
+      w.flag('rubbing');
+    } else await d.say(NICO, 'I’ll draw it again. I’m very good at his B now.');
+  } else if (way.id === 'spill' || way.passed === false) {
+    if (way.passed === false) await d.say(NICO, 'You got it exactly right. It’s just that it’s Thursday on this side of the fence.');
+    await d.say(GIRL, 'Get behind the type cases. The ink can go fast in the puddles. We can’t.');
+    await d.crowd([]);
+    const foes: Cast[] = [
+      { id: 'printers-ink', name: 'Indigo', hpByParty: [19, 29, 34, 38] },
+      { id: 'imp', name: 'Comma' }, { id: 'printers-ink', name: 'Violet', hp: 24 },
+      { id: 'imp', name: 'Full Stop', round: 2 },
+    ];
+    await d.meet(foes);
+    w.afterFight(await d.fight(foes, { kind: 'slay' }));
+    w.flag('spilled-ink');
+    await d.crowd(atBay);
+    await d.say(NICO, 'Stand still a second. You’ve got a little bit of Wednesday on your collar.');
+  } else {
+    if (way.id === 'fire') {
+      await d.say(GIRL, 'Mila! Pull the rope. If anyone asks, you smelled toast.');
+      await roomNine(d, w, 'none');
+      await d.crowd([{ ...here(MILA, 'mila', 5, 1, 5, 0), gesture: 'track' }]);
+      await d.look({ x: 5, y: 0.7 }, 0.56);
+      await d.say(MILA, 'Toast! I can smell toast!');
+      await d.cue('bell');
+      await d.say(null, 'Mila puts both hands in Maren’s loop and takes her feet off the floor. The bell can be heard in every office in the building.');
+      await d.scene('composing', 'night');
+      await d.crowd(atBay);
+      await d.look({ x: 6.7, y: 5 }, 0.98);
+      await d.say(null, 'Two little devils run past with tin buckets. The ink gets in. You slip under the chain while Sutter is outside counting heads.');
+    } else if (way.id === 'ledge') {
+      await d.look({ x: 2.6, y: 0.8 }, 0.56);
+      await d.say(null, 'Birdie stands on your shoulders and fishes a small steel key off the ledge. The door opens behind the chain.');
+    } else if (way.id === 'pass') {
+      await d.say(null, 'Nico angles the little tram toward the light. The eyes close one by one. The chain sinks into the floor.');
+    } else await d.say(null, 'A blue tongue tastes the date on your ticket. It hands it back with a hole punched in Thursday.');
+    w.flag('bay-' + way.id);
+  }
+  if (!w.has('proof-returned')) w.flag('kept-proof');
+  w.flag('behind-chain');
+}
+
+async function cases(d: Director, w: World) {
+  await d.crowd(byPress);
+  await d.look({ x: 10, y: 2.5 }, 0.94);
+  await d.say(null, w.has('bay-fire') ? 'Sutter comes back in, checks the floor for scorch marks and starts up the press. With every stroke he raises one foot. A mouse is eating crumbs under his heel.'
+    : 'There’s a man feeding the press a sheet at a time. With every stroke he raises one foot. A mouse is eating crumbs under his heel.');
+  await d.say(SYLVIE, 'Sutter. Take your hands off that machine.');
+  await d.say(SUTTER, 'In a minute. I’m printing the lunch menus. We’ve got twenty minutes before I have to put the new class through.');
+  for (;;) {
+    await d.look({ x: 9, y: 3.7 }, 1.03);
+    const at = await d.roam([
+      { id: 'letters', at: { x: 6, y: 5 }, footprint: [{ x: 6, y: 5 }, { x: 7, y: 5 }], label: 'Read the type backwards', done: w.has('read-type') },
+      { id: 'tray', at: { x: 12, y: 5 }, footprint: [{ x: 11, y: 5 }, { x: 12, y: 5 }], label: 'Lift the blue sheet', done: w.has('under-copy') },
+      { id: 'machine', at: { x: 8, y: 2 }, label: 'Inspect the press', height: 5, done: w.has('press-lock') },
+      { id: 'sutter', at: byPress[0]!.at, actor: 'extra-sutter', label: 'Confront Sutter', height: 3.3, purpose: 'lead' },
+    ]);
+    if (at === 'sutter') break;
+    if (at === 'letters') {
+      w.flag('read-type');
+      await d.look({ x: 6.5, y: 5 }, 0.54);
+      await d.say(null, 'Thirty brass strips, one for each new pupil. The letters stand up in reverse. You pick out ADA even before you turn it around.');
+      if (w.has('nico-heel')) {
+        await d.say(NICO, 'Now read the back. Go on. Press it into the clay like I did.');
+        await d.say(null, 'A second name on the other side. NILES BELL. An address underneath it for returning the plate.');
+        w.flag('plate-address');
+      }
+      await d.say(SYLVIE, 'My dad couldn’t have written that. He broke his hand the year I turned ten. He’s used his left ever since.');
+    } else if (at === 'tray') {
+      w.flag('under-copy');
+      await d.look({ x: 11.6, y: 5 }, 0.55);
+      await d.say(null, 'The top sheet is a lunch menu. The blue one is a list of allergies. Each child’s name has a second line under it.');
+      await d.say(GIRL, 'That’s what we want when we get home. I put pears. I don’t like the ones in syrup.');
+      await d.say(NICO, 'I put a dog. Nobody told me it was meant to be food.');
+    } else {
+      w.flag('press-lock');
+      await d.look({ x: 10.5, y: 1.7 }, 0.73);
+      await d.say(null, 'Two keyholes. One opens the lid. The other disengages the wheel. In tiny lettering by the second one, KEEP BOTH HANDS ON THE BRAKE.');
+      await d.say(GIRL, 'It’s like a tram. Take one hand off and it starts up again.');
+    }
+  }
+}
+
+async function stop(d: Director, w: World) {
+  await d.look({ x: 10, y: 3.2 }, 0.83);
+  await d.say(SUTTER, 'Miss Bell. You’re down for a house with a blue door. Your father is to meet you on the platform.');
+  await d.say(SYLVIE, 'My father’s at home with my daughter.');
+  await d.say(SUTTER, 'I was talking to the little one.');
+  const evidence = w.has('kept-proof') || w.has('plate-address');
+  const answer = await d.choose(SUTTER, 'The class goes home tonight. I’ve been waiting a long time to tell them that.', [
+    ...only(evidence, { id: 'proof', text: w.has('kept-proof') ? 'Lay out Nico’s proof. “Whose signature is this?”' : 'Show him the back of Ada’s plate.' }),
+    ...only(w.has('rubbing'), { id: 'rubbing', text: '“Miss Keene has a copy of what you’re printing.”' }),
+    ...only(w.has('under-copy'), { id: 'pears', text: 'Ask him what Birdie wants for supper.' }),
+    { id: 'listen', text: '“What if the next thirty families say no?”' },
+    { id: 'tell-birdie', text: 'Let Birdie tell him who’s taking her place.' },
+  ]);
+  if (answer.id === 'pears') {
+    await d.say(SUTTER, 'Pears. And since you ask, I’ve found a dog for the Park boy. He’s in my office eating a shoe.');
+    await d.say(NICO, 'My other shoe?');
+    w.flag('parks-dog');
+  } else if (answer.id === 'proof' || answer.id === 'rubbing') {
+    await d.say(SUTTER, 'Niles Bell. I cut it myself. Took three tries to get the glasses right. I can show you every signature I’ve forged in this building.');
+    w.flag('admission');
+  } else if (answer.id === 'tell-birdie') {
+    await d.say(GIRL, 'She’s called Ada. She’s my daughter. I’ve only just found out.');
+    await d.say(null, 'Sutter looks from one Bell to the other. His raised foot comes down very slowly, beside the mouse.');
+    w.flag('birdie-spoke');
+  } else await d.say(SUTTER, 'They did. Every one of them.');
+  await d.say(SUTTER, 'When our station fell in, a little girl drove a train down the main street and got us out. My brother was still in his bath. She let him bring it.');
+  await d.say(GIRL, 'You were the one who held the plug in.');
+  await d.say(SUTTER, 'That was forty years ago. Your teacher sends me a photograph every Christmas. The first year I got one I was younger than you.');
+  await d.say(SYLVIE, 'And forty years from now somebody else can stand here and do this for Ada.');
+  await d.say(null, 'The last menu slides out. The mouse carries a crumb into the wall.');
+  const action = await d.choose(SUTTER, 'If I stop the press, those children have to go back to work. One new driver for every one who leaves.', [
+    ...only(w.has('press-lock') || w.has('delivered-ilyrene'), { id: 'brake-press', text: 'Hold the brake. Have Sutter give you the brass key.', why: 'Leave the press in working order' }),
+    ...only(w.has('admission') || w.has('birdie-spoke'), { id: 'help-stop', text: '“Come to the classroom with us. Tell them yourself.”', why: 'Ask Sutter to stand with you' }),
+    { id: 'lift-type', text: 'Take all thirty nameplates out of the press.', why: 'Stop the printing. Carry the plates with you.' },
+    { id: 'spoil', text: 'Tip the wash water into the ink.', why: 'Ruin the press for good. Leave the papers intact.' },
+  ]);
+  w.flag('stop-' + action.id);
+  if (action.id === 'spoil') {
+    await d.say(null, 'You take the bucket in both hands. Sutter pulls a brass key off its string and tells you to get the lid open.');
+    await d.say(null, 'The first splash turns the ink to stone. The wheel comes round one last time and cracks clean through.');
+  } else {
+    if (action.id === 'help-stop') {
+      w.flag('sutter-with');
+      await d.say(SUTTER, 'She’s invited me every Christmas. I’ve always thought I’d come with good news.');
+    }
+    await d.say(null, 'Sutter slips the key from around his neck. You turn it in the first lock. The lid lifts. Under it, thirty names waiting to go through.');
+    await d.say(null, action.id === 'lift-type' ? 'You lift the rack of names clear. Sutter puts his shoulder under the other end.' : 'You pull down the brake. Sutter turns the key in the second lock. The belt slips off the wheel.');
+  }
+  await d.showObject('press-stopped', true);
+  w.flag('press-stopped');
+  await d.say(GIRL, w.has('paper-hurts') ? 'My elbow’s all right. See? It was just the machine.' : 'I can still feel my loose tooth. Is it meant to come out now?');
+  await d.say(SUTTER, 'Keep the key. It opens the file room downstairs too. The order I work from is in there. It says a pupil has to take the wheel.');
+  await d.say(NICO, w.has('plate-address') ? 'That’s the address on the back of Ada’s plate.' : 'I know where that is. They send the wrong letters down there.');
+  await d.say(null, 'Nico slips on the stairs. You catch him with one arm and grab the rail with the other. For a second you have the brass key between your teeth.');
+  if (w.has('delivered-ilyrene')) await d.say(null, 'Through the classroom window, your reflection looks back at you. Behind it, the hands of the clock still say ten past ten.');
+  await chorus(d, w, {
+    ilyrene: w.has('delivered-ilyrene') ? 'I was rather hoping we’d see what happens a minute later.' : 'Let’s have a look at that order. I’m interested in the date.',
+    pip: 'If anybody asks, he gave us the key. I’m going to enjoy saying that.',
+    maren: 'Someone’s found a very good reason to do a very bad thing. I’d like to meet the person who gave him the order.',
+    grukka: 'Ink’s wet on these stairs. Someone else went down ahead of us.',
+    brannoch: 'That poor little girl. I had a tooth like that once. A year before it went.',
+    fizzwick: w.has('playground-song') ? 'Nobody tell the children he’s met us. I’d like to hear the next verse.' : 'Twenty minutes for lunch. Imagine getting a different menu every five.',
+  }, 1);
+  w.did('Nobody printed a replacement class. Ada is safe. The thirty drivers still need relief. Sutter gave you the key to the file room.');
+}
+
+export const COMPOSING: Chapter = {
+  id: 'composing', title: 'The Back of the Form', place: FOURTH_ACT,
+  lead: w => w.has('press-stopped') ? 'Take the brass key down to the file room.' : w.has('behind-chain') ? 'Find a way to stop the press before it prints Ada’s class.' : 'Get past the ink without losing Nico’s evidence.',
+  async play(d, w) {
+    await d.scene('composing', 'night');
+    await bay(d, w);
+    await cases(d, w);
+    await stop(d, w);
+  },
+};

@@ -5,7 +5,7 @@ export const same = (a: Pt, b: Pt) => a.x === b.x && a.y === b.y;
 export const key = (p: Pt) => `${p.x},${p.y}`;
 export const unkey = (k: string): Pt => { const [x, y] = k.split(',').map(Number); return { x: x!, y: y! }; };
 
-export type Terrain = 'rubble' | 'undergrowth' | 'water';
+export type Terrain = 'rubble' | 'undergrowth' | 'water' | 'ink';
 /** Somewhere nobody walks but anybody can be pushed. A Reflex save against `dc` avoids it. */
 export interface Hazard { name: string; dice: string; type: DamageType; dc: number; falls: string; /** Lies on the floor, so there's nothing to drop into. */ flat?: boolean }
 export interface Cell { blocked: boolean; sight: boolean; cover: boolean; difficult?: Terrain; hazard?: Hazard }

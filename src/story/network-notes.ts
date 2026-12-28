@@ -34,9 +34,15 @@ export function cityPapers(t: Tale) {
   const has = (key: string) => t.flags.includes(key);
   const items = companionFavors(t).map(({ icon, name, who, text }) => ({ icon, name: name + ' · ' + who, text }));
   if (has('ada-enrolled')) items.push({ icon: 'route', name: 'Roll of Room Nine',
-    text: has('carbon-class') ? 'Thirty pupils drive the rescue trains. Mr. Sutter must print a replacement before a child can leave. Ada is next.'
+    text: has('press-stopped') ? 'Ada is safe. The thirty drivers still need someone to take their shifts.'
+      : has('carbon-class') ? 'Thirty pupils drive the rescue trains. Mr. Sutter must print a replacement before a child can leave. Ada is next.'
       : has('met-driver') ? 'The school driver is nine years old. Her name is Sylvie Bell, just like Ada’s mother.'
       : 'Thirty names in ink. The last name is in pencil. Ada Bell, starting on her ninth birthday.' });
+  if (has('beyond-fence') && !has('proof-returned')) items.push({ icon: 'note', name: 'Nico’s proof',
+    text: 'The form for Ada bears her grandfather’s old signature. Even the drawing of the glasses is there.' });
+  if (has('rubbing')) items.push({ icon: 'note', name: 'Nico’s rubbing', text: 'Miss Keene kept a copy of the signature on Ada’s form.' });
+  if (has('press-stopped')) items.push({ icon: 'front-key', name: 'Sutter’s key', text: 'The press is stopped. This brass key opens the file room downstairs.' });
+  if (has('stop-lift-type')) items.push({ icon: 'register', name: 'Thirty nameplates', text: 'The names of the children who would have taken over from Room Nine.' });
   if (has('market-hearing')) {
     const promise = has('pledge-houses') ? 'You promised to speak for Plover Street.' : has('pledge-riders') ? 'You promised to speak for the riders.' : 'You wanted the passengers to have a say.';
     const vote = has('city-brake') ? has('riders-walked') ? 'The passengers walked out. The lift is jammed.' : 'Emergency stop. Get the passengers out below Plover Street.'
