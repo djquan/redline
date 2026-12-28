@@ -103,7 +103,7 @@ export class Battle {
       this.changed();
     }
     this.settle();
-    stage.paint({}); stage.tactical(false); stage.showSignals([]); stage.setActive(null); hud.end(); stage.setInsets({ top: 0, right: 0, bottom: 0, left: 0 });
+    stage.paint({}); stage.tactical(false); stage.showSignals([]); stage.recorded.show([]); stage.setActive(null); hud.end(); stage.setInsets({ top: 0, right: 0, bottom: 0, left: 0 });
     stage.onClick = () => {}; stage.onHover = () => {}; stage.haste = 1;
     return winner;
   }
@@ -166,6 +166,9 @@ export class Battle {
       if (i < 0) return;
       return { mine: seats.holds(i), by: seats.holder(i), away: seats.covering(i) };
     } : undefined);
+    stage.recorded.show(this.e.playback.marks);
+    const reel = this.e.playback.recorder;
+    if (reel) stage.units.get(reel.id)?.actor.wind(true, this.e.playback.expanded);
     this.wetted = null; this.wet(); stage.wire(this.e.wires); this.lit(this.e.express);
     for (const ev of events) this.note(ev);
     for (const c of this.e.creatures) {
@@ -258,7 +261,7 @@ export class Battle {
         stage.look({ x: foes.reduce((t, c) => t + c.pos.x, 0) / foes.length + 0.5, y: foes.reduce((t, c) => t + c.pos.y, 0) / foes.length + 0.5 });
         return stage.wait(1.3);
       }
-      case 'turn': { const c = e.get(ev.id); this.march = null; this.aimedAt = null; this.score(); hud.shut(); if (isHero(c)) { sound.play('turn'); buzz(12); } stage.setActive(c.id); if (isHero(c)) { this.face(c); if (alive(c) && e.inLane(c)) stage.float(c.id, 'In its way', 'bad'); } else stage.keepInView(c.id); const hurry = !isHero(c) && stage.haste === 1 ? () => { stage.haste = 3; stage.onClick = () => {}; hud.turn(c); } : null; hud.turn(c, hurry); stage.paint({}); stage.onClick = hurry ?? (() => {}); return stage.wait(isHero(c) ? 0.15 : 0.45); }
+      case 'turn': { const c = e.get(ev.id); this.march = null; this.aimedAt = null; this.score(); hud.shut(); if (isHero(c)) { sound.play('turn'); buzz(12); } stage.setActive(c.id); if (isHero(c)) { this.face(c); if (alive(c) && e.inLane(c)) stage.float(c.id, 'In its way', 'bad'); else if (alive(c) && e.playback.danger(c)) stage.float(c.id, e.playback.action(e, c)?.blocked ? 'Move off red' : 'Return or move', 'bad'); } else stage.keepInView(c.id); const hurry = !isHero(c) && stage.haste === 1 ? () => { stage.haste = 3; stage.onClick = () => {}; hud.turn(c); } : null; hud.turn(c, hurry); stage.paint({}); stage.onClick = hurry ?? (() => {}); return stage.wait(isHero(c) ? 0.15 : 0.45); }
       case 'step': {
         if (this.walker !== ev.id || ev.kind !== 'walk') this.settle();
         if (ev.kind === 'walk') {
@@ -328,7 +331,7 @@ export class Battle {
       }
       case 'float': stage.float(ev.id, ev.text, ev.tone); this.refresh(ev.id); return stage.wait(0.18);
       case 'down': actor(ev.id)?.fall(); sound.play('fall'); this.refresh(ev.id); return stage.wait(0.6);
-      case 'died': actor(ev.id)?.fall(); if (e.get(ev.id).side === 'foe') sound.play('fall'); stage.hideRing(ev.id); this.refresh(ev.id); return stage.wait(0.55);
+      case 'died': if (!e.playback.marks.length) stage.recorded.show([]); actor(ev.id)?.fall(); if (e.get(ev.id).side === 'foe') sound.play('fall'); stage.hideRing(ev.id); this.refresh(ev.id); return stage.wait(0.55);
       case 'arrive': {
         const c = e.get(ev.id), near = e.enemies(c)[0];
         this.tallies.set(c.id, blank());
@@ -343,6 +346,31 @@ export class Battle {
         for (const x of e.trackAt(ev.row).caught) stage.float(x.id, 'In its way', 'bad');
         stage.look({ x: e.get(ev.id).pos.x, y: ev.row + 1 });
         return stage.wait(0.8);
+      }
+      case 'return-call': {
+        stage.recorded.show(e.playback.marks);
+        if (!e.playback.marks.length) actor(ev.target)?.wind(false);
+        hud.refresh();
+        sound.hit('electricity', false);
+        stage.effects.lightning([stage.middle(ev.id), stage.middle(ev.target)], '#ffe678', 0.39);
+        stage.float(ev.id, 'Returned', 'good');
+        return stage.wait(0.39);
+      }
+      case 'record': {
+        actor(ev.id)?.wind(true, ev.wide);
+        stage.recorded.show(e.playback.marks);
+        hud.refresh();
+        sound.play('doors');
+        stage.say(ev.id, ev.wide ? 'Recording · Wide' : 'Recording');
+        return stage.wait(0.55);
+      }
+      case 'playback': {
+        actor(ev.id)?.wind(false);
+        stage.recorded.show([]);
+        hud.refresh();
+        sound.hit('electricity', false);
+        stage.effects.field([...ev.cells], stage.middle(ev.id), '#ff5667', 'chime');
+        return stage.wait(0.44);
       }
       case 'called': {
         this.lit(ev.row); hud.refresh(); sound.play('doors'); stage.say(ev.id, 'Stand clear. Doors closing.');
@@ -547,6 +575,7 @@ export class Battle {
         const risks = by.map(x => `${x.name} gets a Reactive Strike`);
         if (!step && path && e.slippery(path)) risks.push('Slick floor. They could slip and fall');
         if (path?.some((p, i) => i > 0 && e.burning(c, p))) risks.push('That’s on fire');
+        if (path && e.playback.danger(c, path.at(-1))) risks.push('Playback shocks this square at the end of the round');
         if (path && e.inLane(c, path.at(-1))) risks.push('The express is coming through here');
         return risks;
       };

@@ -40,6 +40,7 @@ function turningPoint(e: Encounter) {
   if (!fall || alive(e.get(fall.id))) return;
   const { name, maxHp } = e.get(fall.id), { round, attacker, cause, damage, crit } = fall;
   const when = `Round ${round}. `;
+  if (cause === 'playback') return when + `Playback caught ${name} for ${damage} damage. Move off the red circles before the round ends. The Receiver can get caught too.`;
   if (cause === 'express') return when + `The express caught ${name} for ${damage} damage. Leave the marked lane before the driver’s next turn.`;
   if (cause === 'oil') return when + `Burning oil dropped ${name} for ${damage} damage. Stay off the flames for two rounds.`;
   if (cause === 'reaction') return when + `${attacker} dropped ${name} with a reaction for ${damage} damage. Step away before running or casting.`;

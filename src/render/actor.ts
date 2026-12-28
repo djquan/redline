@@ -122,10 +122,12 @@ export class Actor {
     this.spin.name = 'actor-body';
     this.root.add(this.spin);
     this.spin.scale.setScalar(look.scale);
-    this.height = (look.body === 'rat' ? 0.9 : look.body === 'wolf' || look.body === 'ooze' ? 1.5 : 2.25) * look.scale;
+    this.height = (look.body === 'receiver' ? 2.99 : look.body === 'rat' ? 0.9 : look.body === 'wolf' || look.body === 'ooze' ? 1.5 : 2.25) * look.scale;
     const tall = look.features.includes('war-crown') || (look.headgear && look.features.includes('scholar-hat'));
     this.labelHeight = this.height + (tall ? 1.39 : 0.5);
   }
+
+  wind(active: boolean, wide = false) { this.beast?.wind?.(active, wide); }
 
   static async create(look: Look, gear: Wardrobe = {}, large = false): Promise<Actor> {
     const a = new Actor(look, large);

@@ -26,9 +26,9 @@ export function decide(e: Encounter, c: Creature): Command {
   if (c.duty) return { action: 'end' };
   const command = choose(e, c), actions = actionsFor(e, c), stride = actions.find((a) => a.id === 'stride' && !a.blocked);
   if (c.traits.includes('mindless')) return command;
-  const unsafe = (at?: Pt) => e.inLane(c, at) || e.burning(c, at);
+  const unsafe = (at?: Pt) => e.inLane(c, at) || e.burning(c, at) || e.playback.danger(c, at);
   const left = command.action === 'end' ? 0 : c.turn.actions - (actions.find((a) => a.id === command.action)?.cost ?? 0), moves = command.action === 'stride' || command.action === 'step';
-  if (left > 0 || !unsafe((moves && command.target?.point) || c.pos)) return command;
+  if (command.action === 'return-call' || left > 0 || !unsafe((moves && command.target?.point) || c.pos)) return command;
   const out = stride && [...e.walks(c, e.speed(c)).values()].filter((w) => w.cost > 0 && !unsafe(w.path.at(-1)!)).sort((p, q) => p.cost - q.cost)[0];
   return unsafe() ? (out ? { action: 'stride', target: { point: out.path.at(-1)! } } : command) : { action: 'end' };
 }
@@ -47,6 +47,7 @@ function choose(e: Encounter, c: Creature): Command {
   }
   if (!foes.length) return { action: 'end' };
   const find = (id: string) => actions.find((a) => a.id === id);
+  if (find('return-call')) return { action: 'return-call' };
   if (find('light-signal')) return { action: 'light-signal' };
   if (e.signals.length && find('stride') && c.turn.actions > 1 && c.side === 'party' && !c.guest) {
     const step = [...e.walks(c, e.speed(c)).values()].filter(w => e.nearbySignal(w.path.at(-1)!)).sort((a, b) => a.cost - b.cost)[0];

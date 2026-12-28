@@ -14,6 +14,11 @@ const inReach = (e: Encounter, c: Creature) => { const strikes = armed(e, c); re
 
 /** Most urgent first. Only one is shown at a time. */
 export const LESSONS: Record<string, Lesson> = {
+  playback: {
+    title: 'Turn the shock against it',
+    text: () => 'Once per round, one hero on red can use Gear → Return call to shock the Receiver and clear their square. Move everyone else off red before the round ends.',
+    when: e => !!e.playback.marks.length,
+  },
   relay: {
     title: 'Run the cable',
     text: () => 'Use Find to locate the gold plug. Under Gear, pick Take cable beside it, then Plug in beside the blue socket. Carrying it slows you by 10 feet. Another hero can take it from you.',

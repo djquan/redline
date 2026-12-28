@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { receiver } from './receiver';
 import { wireEel } from './wire-eel';
 import { nightShift } from './night-shift';
 import { bellRay } from './bell-ray';
@@ -12,7 +13,7 @@ import type { Look } from '../rules/look';
 
 export type Mood = 'idle' | 'walk' | 'attack' | 'hurt' | 'prone' | 'dead';
 export interface DogCue { kind: 'tag-jingle' | 'give-paw'; elapsed: number }
-export interface Beast { root: THREE.Group; reach: number; tick(time: number, mood: Mood, since: number, cue?: DogCue): void }
+export interface Beast { root: THREE.Group; reach: number; wind?(active: boolean, wide: boolean): void; tick(time: number, mood: Mood, since: number, cue?: DogCue): void }
 
 // The lunge follows the same clock as the jaws, stinger and pseudopod.
 export const POUNCE = { hit: 0.24, end: 0.51 };
@@ -307,6 +308,7 @@ export function buildBeast(look: Look): Beast {
   const tint = look.tint ?? '#777777';
   switch (look.body) {
     case 'punch-dog': return punchDog(tint);
+    case 'receiver': return receiver(tint);
     case 'wire-eel': return wireEel(tint);
     case 'night-shift': return nightShift(tint);
     case 'bell-ray': return bellRay(tint);

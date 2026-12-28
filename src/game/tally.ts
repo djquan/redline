@@ -41,7 +41,7 @@ export class FightReport {
     const source = ev.source ? e.get(ev.source) : undefined;
     if (e.get(ev.id).side === 'party') {
       const name = source?.name ?? 'Other damage';
-      const label = ev.cause === 'express' ? 'The express' : ev.cause === 'oil' ? 'Burning oil'
+      const label = ev.cause === 'playback' ? 'Playback' : ev.cause === 'express' ? 'The express' : ev.cause === 'oil' ? 'Burning oil'
         : ev.cause === 'reaction' ? name + ' · Reaction' : ev.cause === 'parting' ? name + ' · Parting blow' : name;
       this.lost += ev.dealt;
       if (source && ev.cause !== 'express' && ev.cause !== 'oil') this.attackers.set(label, source.look);

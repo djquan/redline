@@ -60,7 +60,7 @@ function teamwork(e: Encounter, c: Creature) {
 function safeSwap(e: Encounter, c: Creature) {
   const partner = c.cookWith && e.allies(c).find(x => x.id === c.cookWith);
   if (!partner) return false;
-  return [c, partner].every(x => !e.burning(x) && !e.inLane(x) && !e.grid.at(x.pos)?.hazard);
+  return [c, partner].every(x => !e.burning(x) && !e.inLane(x) && !e.playback.danger(x) && !e.grid.at(x.pos)?.hazard);
 }
 
 const goalText = (e: Encounter): string | null => {
@@ -248,10 +248,10 @@ export class Hud {
           h('span', { class: 'stop' }, this.faceOf('line', c)), role && h('span', { class: 'ally-tag' }, 'Ally'), h('b', {}, c.name)));
     }));
     this.party.replaceChildren(...e.creatures.filter(isHero).map((c) => {
-      const tags = conditionsOf(c), danger = alive(c) && e.inLane(c), player = this.controller?.(c.id);
+      const tags = conditionsOf(c), recorded = alive(c) && e.playback.danger(c), danger = recorded || (alive(c) && e.inLane(c)), player = this.controller?.(c.id);
       const hp = c.dead ? 'Dead' : `${c.hp} / ${c.maxHp}`;
       return h('button', {
-        'aria-label': [c.name, hp, player && labelFor(player), ...tags.map(t => t.label), danger && 'In the train’s path'].filter(Boolean).join(', '),
+        'aria-label': [c.name, hp, player && labelFor(player), ...tags.map(t => t.label), recorded ? 'Playback strikes at round end' : danger && 'In the train’s path'].filter(Boolean).join(', '),
         class: `hero${c === e.active ? ' here' : ''}${c.dead ? ' dead' : c.hp ? '' : ' down'}${danger ? ' in-lane' : ''}`,
         'data-more': tags.length > 1 ? `+${tags.length - 1}` : null, onclick: (ev: MouseEvent) => this.look(c, ev),
       }, this.faceOf('rail', c), h('span', { class: 'who' }, h('b', {}, c.name),
@@ -480,6 +480,8 @@ export class Hud {
     const room = list.find(a => a.id === 'make-room' && !a.blocked && !controls.idle(a) && safeSwap(this.e!, c));
     const rescue = list.find(a => a.id === 'pull-clear' && !a.blocked && !controls.idle(a));
     const points = list.find(a => a.id === 'switch-track' && !a.blocked);
+    const warning = list.some(a => a.id === 'return-call' && !a.blocked) ? 'Gear → Return call shocks the Receiver and clears your square.'
+      : this.e?.playback.danger(c) ? 'Move off red. Playback strikes at round end.' : null;
     const cable = list.find(a => (a.id === 'take-cable' || a.id === 'plug-in') && !a.blocked);
     const signal = list.find(a => a.id === 'light-signal' && !a.blocked);
     const greeting = list.find(a => a.id === 'speak-name' && !a.blocked && !controls.idle(a));
@@ -542,7 +544,7 @@ export class Hud {
               onclick: () => { this.tab = id; draw(true); this.bar.querySelector<HTMLButtonElement>('[aria-selected=true]')?.focus(); },
             }, label, tip && h('span', { class: 'cue', 'aria-hidden': 'true' }, tip === remedy || tip === aid || tip === parcel ? '+' : '!'));
           })),
-          h('p', { class: 'hint' }, controls.hint ?? (cable ? 'Gear → ' + cable.name + (cable.id === 'plug-in' ? ' to win.' : ' · Carry it to the blue socket.') : null) ?? runHint ?? (greeting ? 'Skills → Speak your name ends the fight.' : signal ? 'Gear → Light signal. Both green wins.' : card ? 'Gear → Give the card to finish the ride.' : points ? 'Gear → Throw the switch to divert the train.' : rescue ? 'Move → Pull Clear gets a friend out of danger.' : remedy ? `Gear → ${remedy.name} heals you or a friend nearby.` : c.turn.actions ? this.touch ? 'Tap a square to move or a foe to strike' : 'Click to move or strike. G to aim with the keyboard.' : 'No actions left')),
+          h('p', { class: 'hint' }, controls.hint ?? warning ?? (cable ? 'Gear → ' + cable.name + (cable.id === 'plug-in' ? ' to win.' : ' · Carry it to the blue socket.') : null) ?? runHint ?? (greeting ? 'Skills → Speak your name ends the fight.' : signal ? 'Gear → Light signal. Both green wins.' : card ? 'Gear → Give the card to finish the ride.' : points ? 'Gear → Throw the switch to divert the train.' : rescue ? 'Move → Pull Clear gets a friend out of danger.' : remedy ? `Gear → ${remedy.name} heals you or a friend nearby.` : c.turn.actions ? this.touch ? 'Tap a square to move or a foe to strike' : 'Click to move or strike. G to aim with the keyboard.' : 'No actions left')),
           h('div', { class: 'row' }, controls.confirm && h('button', { class: controls.guided ? 'primary confirm track-confirm' : 'primary confirm',
             ...(this.touch && selected && { 'aria-label': controls.confirm[0], 'aria-description': budget(selected.cost, c.turn.actions) }),
             disabled: !controls.confirm[1], onclick: controls.confirm[1] }, controls.confirm[0], h('kbd', {}, 'Enter')), selected && h('button', { 'data-back': true, onclick: () => pick(null) }, 'Cancel', h('kbd', {}, 'Esc')), !selected && controls.undo && h('button', { onclick: controls.undo }, 'Undo', h('kbd', {}, 'U')), !selected && controls.delay && h('button', { onclick: controls.delay }, 'Delay'), !selected && h('button', { class: 'end', disabled: performance.now() < this.settling, onclick: controls.end }, 'End turn', h('kbd', {}, 'E')))),

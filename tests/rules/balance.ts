@@ -20,7 +20,7 @@ export async function campaigns() {
     if (trip.problems.length) throw new Error('Story seed ' + (i * 17 + 6) + ' · ' + trip.problems.join(', '));
     for (const f of trip.fights) {
       if (firstAct.has(f.chapter)) continue;
-      const id = [f.level, f.scene, JSON.stringify(f.goal), f.twist, ...f.foes.map(c => [c.id, c.hp, c.round, c.guest].join('/'))].join('.');
+      const id = [f.level, f.scene, JSON.stringify(f.goal), f.twist, ...f.foes.map(c => [c.id, c.hp, c.hpByParty, c.round, c.guest, c.feats].join('/'))].join('.');
       if (!cases.has(id)) cases.set(id, f);
     }
   }
@@ -82,6 +82,6 @@ export async function measure(runs: number, match: string, mode: 'sizes' | 'clas
       wins += Number(result.win); down += result.down; actions += result.actions;
       rounds += result.rounds; caps += Number(result.rounds >= 60);
     }
-    console.log([f.level, f.scene, f.foes.find(x => !x.guest)?.id, f.goal?.kind ?? 'slay', group, runs, wins, down, (rounds / runs).toFixed(2), (actions / runs).toFixed(2), caps].join('\t'));
+    console.log([f.level, f.scene, f.foes.find(x => !x.guest)?.id + (f.foes[0]?.feats?.includes('slow-reel') ? ' (free return)' : ''), f.goal?.kind ?? 'slay', group, runs, wins, down, (rounds / runs).toFixed(2), (actions / runs).toFixed(2), caps].join('\t'));
   }
 }

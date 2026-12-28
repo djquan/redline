@@ -63,6 +63,13 @@ export const RUN_FOES: MonsterDef[] = [
 
 // These original opponents are available in practice. Keep the Last Train's seeded pool intact.
 const otherLines: MonsterDef[] = [
+  { id: 'receiver', name: 'The Receiver', level: 3, size: 'large', traits: ['construct', 'mindless'],
+    hp: 58, ac: 18, fort: 10, ref: 5, will: 8, perception: 6, speed: 20, abil: [5, 0, 5, -5, 2, 0], skills: { athletics: 11 },
+    attacks: [atk('Cable jaws', 11, '1d10+4', 'piercing', 'unarmed reach'),
+      atk('Reel hook', 9, '1d6+2', 'slashing', 'unarmed', { range: 30, reload: 0, onHit: 'reel' })],
+    feats: ['playback'], immune: ['disease', 'poison', 'bleed', 'mental'], weak: { electricity: 7 },
+    vision: 'darkvision', role: 'brute', world: 'both', body: 'receiver',
+    desc: 'Marks each hero’s square at the start of the round, also marking the four squares beside it at half health or less. At round’s end the marks shock anyone there, even the Receiver. Weak to electricity.' },
   { id: 'wire-eel', name: 'Wire Eel', level: 2, size: 'medium', traits: ['animal', 'amphibious'],
     hp: 32, ac: 16, fort: 7, ref: 10, will: 6, perception: 8, speed: 25, abil: [3, 3, 2, -4, 2, 1], skills: { acrobatics: 8 },
     attacks: [atk('Hook teeth', 9, '1d6+3', 'piercing', 'agile unarmed', { onHit: 'snag' })],

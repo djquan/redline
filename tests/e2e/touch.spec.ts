@@ -16095,3 +16095,76 @@ test('Long Distance · Em and both calls stay visible across a fold and a reload
   expect(t.flags).toEqual(expect.arrayContaining(['ride-orange', 'saw-em', 'heard-red', 'heard-blue', 'bag-returned', 'bag-home', 'twin-line']));
   expect(t.flags).not.toContain('bag-waiting');
 });
+
+test('Please Hold · return a shock, reload, then move out of the next recording', async ({ page }) => {
+  test.setTimeout(110_000);
+  await page.setViewportSize({ width: 404, height: 730 });
+  await openStory(page, 'receiver', tale(['grukka', 'maren', 'pip'], w => {
+    w.end('open'); w.tale.level = 10;
+    for (const f of ['saw-em', 'heard-red', 'em-cut', 'called-zero']) w.flag(f);
+  }), 84, { reduceMotion: true, challenge: 'easy' });
+  await reach(page, '.dialogue:has-text("Your call is important") .next');
+  await expect(page.locator('.dialogue')).toContainText('each word');
+  await reach(page, '[data-choice=cut-first]');
+  await reach(page, '.dialogue:has-text("first Return call") .next');
+  await expect(page.locator('.end:visible')).toBeVisible({ timeout: 45_000 });
+  await expect(page.locator('.lesson')).toContainText('Return call');
+  const record = () => page.evaluate(() => {
+    const { stage, battle } = window.redline, e = battle!.e;
+    return { round: e.round, hp: e.get('foe-0').hp, visible: stage.recorded.root.visible,
+      cells: e.playback.marks.length, danger: e.playback.danger(e.active!), blind: stage.world.getObjectByName('telephone-blind')?.visible,
+      model: !!stage.units.get('foe-0')?.actor.root.getObjectByName('take-up-1'), actions: e.active!.turn.actions };
+  });
+  const first = await record();
+  expect(first).toMatchObject({ round: 1, danger: true, actions: 3, cells: 4, visible: true, blind: true, model: true });
+  await page.getByRole('button', { name: 'Got it' }).tap();
+  await page.getByRole('tab', { name: 'Gear' }).tap();
+  await page.locator('[data-action=return-call]').tap();
+  await expect.poll(record).toMatchObject({ cells: 3, actions: 3, danger: false });
+  await expect.poll(async () => (await record()).hp).toBeLessThan(first.hp);
+  await expect(page.locator('.end:visible')).toBeVisible();
+  const savedTurn = await record();
+  await page.setViewportSize({ width: 750, height: 390 });
+  await page.reload();
+  await page.getByRole('button', { name: /^(Continue|Back to the fight)/ }).first().tap();
+  await expect(page.locator('.end:visible')).toBeVisible({ timeout: 30_000 });
+  expect(await record()).toEqual(savedTurn);
+  await page.getByRole('tab', { name: 'Gear' }).tap();
+  await expect(page.locator('[data-action=return-call]')).toHaveAttribute('aria-disabled', 'true');
+  await page.locator('.end:visible').tap();
+  await expect(page.locator('.end:visible')).toBeVisible({ timeout: 20_000 });
+  await expect.poll(record).toMatchObject({ danger: true });
+  const step = await page.evaluate(() => {
+    const e = window.redline.battle!.e, c = e.active!;
+    return [...e.walks(c, e.speed(c)).values()].find(w => !e.playback.danger(c, w.path.at(-1)))!.path.at(-1)!;
+  });
+  await page.getByRole('tab', { name: 'Move' }).tap();
+  await page.locator('[data-action=stride]').tap();
+  await settled(page, step);
+  const spot = await page.evaluate(p => window.redline.stage.screenOf(p), step);
+  await page.touchscreen.tap(spot.x, spot.y);
+  await page.locator('.tip .go').tap({ timeout: 5000 });
+  await expect.poll(record).toMatchObject({ danger: false });
+});
+
+for (const twins of [true, false]) test('Please Hold · ' + (twins ? 'two voices on the line' : 'answer Em in person'), async ({ page }) => {
+  await page.setViewportSize(twins ? { width: 390, height: 748 } : { width: 748, height: 390 });
+  await openStory(page, 'receiver', tale([], w => {
+    w.end('open'); w.tale.level = 10;
+    w.flag('saw-em'); w.flag('called-zero');
+    if (twins) w.flag('heard-blue');
+  }), 84, { reduceMotion: true });
+  await reach(page, '[data-choice=ask-message]');
+  await reach(page, '[data-choice=say-sorry]');
+  await reach(page, twins ? '[data-choice=twin-rule]' : '[data-choice=call-back]');
+  await reach(page, twins ? '[data-choice=lost-wood]' : '[data-choice=answer-own]');
+  await reach(page, '.dialogue:has-text("It ends in three") .next');
+  await expect(page.locator('.dialogue')).toContainText('little door');
+  expect(await page.evaluate(() => {
+    const { stage, battle } = window.redline;
+    return [!!battle, stage.units.has('foe-0'), stage.units.has('extra-em')];
+  })).toEqual([false, false, true]);
+  const flags = (await saved(page)).tale.flags;
+  expect(flags).toEqual(expect.arrayContaining(['quiet-line', 'say-sorry', twins ? 'proved-two' : 'em-dialled']));
+  expect(flags).not.toContain('cut-tape');
+});

@@ -9,9 +9,10 @@ import { intercept } from './watch';
 import { delivery, momentum, parcel, runUp } from './courier';
 import { type Signal, signalSites, winchSites } from './signals';
 import { cableSites, type CableSites, Relay } from './relay';
+import { Playback } from './playback';
 import { decide } from './ai';
 
-type Cause = 'express' | 'oil' | 'reaction' | 'parting';
+type Cause = 'playback' | 'express' | 'oil' | 'reaction' | 'parting';
 interface Fall { id: string; round: number; damage: number; crit: boolean; attacker?: string; cause?: Cause }
 
 export type Tone = 'info' | 'good' | 'bad' | 'crit' | 'turn' | 'magic';
@@ -20,6 +21,9 @@ export type SignatureMove = 'gate' | 'cups' | 'cornered' | 'encore' | 'foretold'
 export type GameEvent =
   | { t: 'log'; text: string; detail?: string; tone: Tone }
   | { t: 'winch'; id: string }
+  | { t: 'return-call'; id: string; target: string }
+  | { t: 'record'; id: string; wide: boolean }
+  | { t: 'playback'; id: string; cells: readonly Pt[] }
   | { t: 'round'; round: number }
   | { t: 'turn'; id: string }
   | { t: 'step'; id: string; to: Pt; kind: 'walk' | 'step' | 'forced' | 'crawl' }
@@ -79,6 +83,7 @@ export const LANE = 3;
 
 export class Encounter {
   round = 0;
+  readonly playback = new Playback();
   order: Creature[] = [];
   active: Creature | undefined;
   winner: 'party' | 'foe' | undefined;
@@ -1063,12 +1068,14 @@ export class Encounter {
       if (this.goal.kind === 'hold' && this.round > this.goal.rounds) { this.winner = 'party'; break; }
       yield { event: { t: 'round', round: this.round } };
       yield* this.arrivals();
+      yield* this.playback.record(this);
       for (;;) {
         const next = this.order.find((c) => !this.taken.has(c.id) && !c.dead);
         if (!next || this.winner) break;
         this.active = next;
         if (yield* this.turn(next)) this.taken.add(next.id);
       }
+      if (!this.winner) yield* this.playback.discharge(this);
       const operator = !this.winner && this.operator;
       if (operator) {
         this.pulls++;

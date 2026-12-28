@@ -21,6 +21,15 @@ export function listeningWindow() {
     for (let i = 0; i < 2; i++) box(g, 0.81, 0.81, 0.08, 3.03 * side, 1.63 + i * 0.21, 0.1, i ? jade : brass).rotation.z = Math.PI / 4;
     for (let i = 0; i < 2; i++) box(g, 0.024, 2.89, 0.015, side * (1.77 + i * 0.21), 0.72, 0.07, pearl).rotation.z = -0.33;
   }
+  const blind = new THREE.Group();
+  blind.name = 'telephone-blind';
+  for (let i = 0; i < 14; i++) {
+    box(blind, 6.95, 0.25, 0.12, 0, 0.55 + i * 0.25, -0.09, jade);
+    box(blind, 6.98, 0.044, 0.17, 0, 0.55 + i * 0.25, -0.07, i % 4 === 0 ? brass : ink);
+  }
+  box(blind, 2.65, 0.65, 0.14, 0, 1.79, 0.04, sign([{ text: ' LINE IN USE', size: 68 }], 2.65, 0.65, '#811c25', [], 0.2));
+  g.add(batchSolids(blind, paint));
+  blind.visible = false;
   const glass = mat('#79efff', { transparent: true, opacity: 0.18, depthWrite: false, roughness: 0.3 });
   box(g, 7.12, 3.68, 0.04, 0, 0.48, 0, glass).castShadow = false;
   for (const side of [-1, 1]) {

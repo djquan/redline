@@ -9,6 +9,7 @@ import { openDrawing, foxDrawer } from './fox-drawer';
 import { thursdayPaper } from './thursday';
 import { reversePhoto } from './instant';
 import { spillways } from './spillways';
+import { recordedFloor } from './playback';
 import { longDistance } from './long-distance';
 import { lockPath, signalBox } from './signal-box';
 import { firstStation } from './first-station';
@@ -248,6 +249,7 @@ export class Stage {
   private crossing?: ReturnType<typeof nightFerry>;
   private readonly landing = landingSquare();
   private cable?: () => void;
+  readonly recorded = recordedFloor();
   private readonly signals = new THREE.Group();
   private cables?: ReturnType<typeof liveCables>;
   private readonly track = expressWarning();
@@ -262,7 +264,7 @@ export class Stage {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     host.append(this.renderer.domElement, this.overlay);
     this.overlay.className = 'stage-overlay';
-    this.world.add(this.set, this.effects.root, this.signals, this.track, this.landing);
+    this.world.add(this.set, this.effects.root, this.signals, this.recorded.root, this.track, this.landing);
     for (const t of Object.keys(TINTS) as Tint[]) {
       const [color, opacity] = TINTS[t];
       const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(UNIT * 0.93, UNIT * 0.93).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, toneMapped: false }), 600);
@@ -519,6 +521,8 @@ export class Stage {
   }
   /** The grid and health bars belong to fights. */
   tactical(on: boolean) {
+    const blind = this.set.getObjectByName('telephone-blind');
+    if (blind) blind.visible = on;
     if (this.grid) this.grid.visible = on;
     if (!on) {
       this.outcomes.clear();
@@ -668,7 +672,7 @@ export class Stage {
     release(this.set);
     for (const id of [...this.units.keys()]) this.removeUnit(id);
     this.returnTo = undefined;
-    this.clearMarkers(); this.chests = []; this.bell = undefined; this.set.clear(); this.talls = []; this.flicker = []; this.movers = []; this.paint({}); this.slicken([], []); this.burn([]); this.wire([]); this.track.visible = false;
+    this.clearMarkers(); this.chests = []; this.bell = undefined; this.set.clear(); this.talls = []; this.flicker = []; this.movers = []; this.paint({}); this.slicken([], []); this.burn([]); this.wire([]); this.recorded.show([]); this.track.visible = false;
     this.overlay.replaceChildren(); this.tactical(false);
   }
 
@@ -2125,6 +2129,7 @@ export class Stage {
     this.cable?.();
     this.cables?.tick(t, instant);
     this.firelight?.tick(t, instant);
+    this.recorded.tick(t, instant);
     this.track.material.opacity = instant ? 0.92 : 0.85 + Math.sin(t * 5) * 0.14;
     this.dawn?.tick(dt, instant);
     this.orchard?.tick(dt, instant);

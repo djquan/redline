@@ -420,3 +420,23 @@ test('Keep Talking · meet the wire eels, finish the relay and walk Esther out',
   expect(save.tale.flags).toEqual(expect.arrayContaining(['em-afraid', 'ran-cable', 'connected-em']));
   expect(await page.evaluate(() => window.redline.stage.units.get('extra-esther')?.actor.root.position.x)).toBeCloseTo(15);
 });
+
+test('Please Hold · defeat the Receiver, lift the blind and see Em walk out', async ({ page }) => {
+  test.setTimeout(235_000);
+  await openStory(page, 'receiver', tale(['maren', 'grukka', 'pip'], w => {
+    w.end('forward'); w.tale.level = 10;
+    for (const flag of ['saw-em', 'heard-red', 'em-ring', 'called-zero']) w.flag(flag);
+  }), 127, { reduceMotion: true, challenge: 'easy' });
+  await tell(page, [/Press one/, /didn’t think/, /Keep the white wire clear/], async () => !!await page.locator('.end:visible').count());
+  const battle = () => page.evaluate(() => {
+    const { stage, battle } = window.redline;
+    return { em: stage.units.has('extra-em'), role: battle?.e.goal, shutter: stage.world.getObjectByName('telephone-blind')?.visible };
+  });
+  expect(await battle()).toMatchObject({ em: false, role: { kind: 'leader', id: 'foe-0' }, shutter: true });
+  await page.getByRole('button', { name: 'Got it' }).click();
+  await playFight(page);
+  await tell(page, [], async () => !!await page.locator('.dialogue:visible:has-text("show me how to get home")').count());
+  expect(await battle()).toMatchObject({ em: true, shutter: false });
+  expect(await page.evaluate(() => window.redline.stage.units.get('extra-em')?.actor.root.position.z)).toBeCloseTo(13);
+  expect((await saved(page)).tale.flags).toEqual(expect.arrayContaining(['say-truth', 'cut-tape']));
+});
