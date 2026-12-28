@@ -38,6 +38,7 @@ for (const id of selected.length ? selected : ids) {
       first: [10, 0.8, 1.75],
       zero: [10.25, 2.5, 1.81],
       green: [10.6, 3.2, 1.51],
+      saucer: [14.65, 4.8, 1.35],
       lowfell: [11, 3.55, 1.58],
       runout: [13.65, 2, 1.43],
       composing: [9.45, 2.25, 1.14],

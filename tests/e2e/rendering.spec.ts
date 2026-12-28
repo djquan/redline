@@ -1752,3 +1752,20 @@ test('class spells have separate silhouettes, settle under reduced motion and re
     expect(result.leaked).toBeLessThanOrEqual(1);
   }
 });
+
+test('the night ferry swims under the platform, with an independent return light for each lamp', async ({ page }) => {
+  const { SCENES } = await import('../../src/world/scenes');
+  await open(page);
+  await page.evaluate(async scene => {
+    const { stage } = window.redline;
+    await stage.load(scene, 'dusk');
+    await stage.ferry(2, false);
+  }, SCENES.saucer!);
+  const deck = () => page.evaluate(() => {
+    const { world } = window.redline.stage;
+    return ['saucer-head', 'saucer-paddle', 'lit-star', 'lit-gull', 'lit-bell'].map(id => world.getObjectByName(id)?.visible);
+  });
+  expect(await deck()).toEqual([true, true, true, true, false]);
+  await page.evaluate(() => window.redline.stage.ferry(3, false));
+  expect(await deck()).toEqual([true, true, true, true, true]);
+});

@@ -1,0 +1,179 @@
+import * as THREE from 'three';
+import { SeededRng } from '../rules/core';
+import { RETURN_LIGHTS } from '../world/ferry';
+import { batchSolids, box, cyl, mat, sign } from './solids';
+
+function oval(g: THREE.Object3D, m: THREE.Material, x: number, y: number, z: number, w: number, h: number, d: number) {
+  const o = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), m);
+  o.castShadow = o.receiveShadow = true;
+  o.position.set(x, y, z);
+  o.scale.set(w, h, d);
+  g.add(o);
+  return o;
+}
+
+/** A terrapin with the old landing still lashed to her back. Only her neck and
+ * flippers move, so even a moving ferry has a steady grid to fight on. */
+function terrapin() {
+  const shell = new THREE.Group(), neck = new THREE.Group(), eyes = new THREE.Group();
+  neck.name = 'saucer-head';
+  eyes.name = 'saucer-eyes';
+  const skin = mat('#4aa790'), chin = mat('#ffda88'), stripe = mat('#fe9c43'), dark = mat('#173442');
+  const horn = mat('#235655'), green = mat('#347872'), rim = mat('#82bd8b'), pupil = mat('#101522'), glint = mat('#fff8dd');
+  const palette = [skin, chin, stripe, dark, horn, green, rim, pupil, glint];
+  shell.position.set(17, -1.94, 10);
+  oval(shell, dark, 0, -0.15, 0, 18.44, 1.65, 12.6);
+  oval(shell, chin, -16.9, -0.32, 0, 4.93, 0.86, 1.1);
+  oval(shell, skin, -17.15, 0.05, 0, 4.92, 0.69, 1.18);
+  for (let i = 0; i < 36; i++) {
+    const a = i * Math.PI / 18, x = 18 * Math.cos(a), z = 12 * Math.sin(a);
+    const plate = new THREE.Group();
+    plate.position.set(x, 0.02, z);
+    plate.rotation.y = Math.atan2(Math.cos(a) * 12, Math.sin(a) * 18);
+    plate.rotation.x = 0.27;
+    const half = 1.22 + 0.58 * Math.abs(Math.sin(a));
+    oval(plate, chin, 0, 0, 0, half, 0.38, 1.25);
+    oval(plate, horn, 0, 0.21, -0.24, half, 0.52, 1.36);
+    oval(plate, i % 2 ? green : rim, 0, 0.42, -0.14, half * 0.72, 0.4, 0.87);
+    shell.add(plate);
+  }
+  neck.position.set(16.2, 0.25, 0);
+  shell.add(neck);
+  oval(neck, skin, 2.7, 0.75, 0, 4.4, 1.62, 1.88).rotation.z = 0.26;
+  oval(neck, chin, 6.3, 1.06, 0, 3.28, 1.8, 2.66);
+  oval(neck, dark, 6.7, 1.67, 0, 3.04, 1.14, 2.57);
+  oval(neck, skin, 6.18, 2.32, 0, 3.56, 2.14, 2.95);
+  oval(neck, rim, 7.94, 2.24, 0, 1.93, 1, 2.18);
+  neck.add(eyes);
+  for (const s of [-1, 1]) {
+    oval(neck, dark, 9.52, 2.73, s * 0.51, 0.15, 0.12, 0.16);
+    oval(neck, stripe, 5.5, 2.53, s * 2.78, 1.19, 0.36, 0.17).rotation.z = 0.19;
+    oval(neck, chin, 5.19, 1.89, s * 2.72, 1.27, 0.12, 0.15).rotation.z = 0.24;
+    oval(neck, horn, 7.25, 3.08, s * 2.32, 0.96, 0.95, 0.73);
+    oval(eyes, chin, 7.4, 0, s * 2.48, 0.8, 0.77, 0.68);
+    oval(eyes, pupil, 7.61, 0.04, s * 2.64, 0.64, 0.68, 0.59);
+    oval(eyes, glint, 7.97, 0.39, s * 3, 0.16, 0.16, 0.16);
+    for (let i = 0; i < 4; i++) {
+      oval(neck, green, 4.71 + i * 0.83, 4.18 - Math.abs(i - 2) * 0.09, s * (i % 2 ? 0.57 : 1.13), 0.36, 0.18, 0.33);
+    }
+  }
+  eyes.position.y = 3.18;
+  batchSolids(eyes, palette);
+  batchSolids(neck, palette);
+  const fins: { paddle: THREE.Group; side: number; front: number }[] = [];
+  for (const side of [-1, 1]) for (const front of [-1, 1]) {
+    const paddle = new THREE.Group();
+    paddle.name = 'saucer-paddle';
+    paddle.position.set(11 * front, -0.32, side * 8.1);
+    shell.add(paddle);
+    for (const [x, z, w, d] of [[0, 2.8, 2.1, 4], [0.43, 5.79, 2.4, 3.78], [-0.54, 8.2, 1.93, 2.45]] as const) {
+      oval(paddle, chin, x, 0, z * side, w, 0.91, d);
+      oval(paddle, skin, x, 0.32, z * side, w, 0.95, d);
+    }
+    for (let k = 0; k < 6; k++) {
+      const p = k % 2, col = k >> 1;
+      oval(paddle, p ? green : rim, p * 1.74 - 0.58 - col * 0.19, 1.09, side * (4.97 + 1.69 * col + 0.29 * p), 0.8, 0.29, 0.95);
+    }
+    for (const i of [-1, 0, 1]) {
+      oval(paddle, chin, -0.68 + i * 0.92, 0.39, side * (10.1 - 0.38 * Math.abs(i)), 0.39, 0.27, 0.94);
+    }
+    if (front < 0) paddle.scale.setScalar(0.82);
+    fins.push({ paddle: batchSolids(paddle, palette), side, front });
+  }
+  return {
+    shell: batchSolids(shell, palette),
+    swim(t: number) {
+      neck.position.y = 0.25 + Math.sin(t * 1.4) * 0.24;
+      neck.rotation.z = Math.sin(t * 1.4 - 0.42) * 0.046;
+      neck.rotation.y = -0.21 + 0.067 * Math.sin(0.68 * t);
+      eyes.scale.y = 1 - 0.98 * Math.max(0, 1 - Math.abs(t % 5 - 3.4) * 8);
+      for (const { paddle, side, front } of fins) {
+        const phase = t * 1.7 + Math.PI * (front * side < 0 ? 1 : 0);
+        paddle.rotation.y = side * (front * 0.62 + 0.32 * Math.sin(phase));
+        paddle.rotation.x = side * (0.025 + Math.cos(phase) * 0.087);
+      }
+    },
+  };
+}
+
+function landing() {
+  const g = new THREE.Group();
+  const boards = mat('#864a34'), iron = mat('#382935'), post = mat('#266b66'), trim = mat('#dfab64'), paper = mat('#f3da9a');
+  box(g, 34.2, 0.74, 20.2, 17, -0.77, 10, boards);
+  for (const z of [0, 20]) {
+    box(g, 34.37, 0.13, 0.18, 17, -0.61, z, trim);
+    box(g, 34.37, 0.16, 0.28, 17, -0.13, z, post);
+  }
+  for (const x of [0, 34]) {
+    box(g, 0.23, 0.13, 20.3, x, -0.61, 10, trim);
+    box(g, 0.32, 0.16, 20.3, x, -0.13, 10, post);
+  }
+  for (let i = 0; i <= 17; i++) {
+    for (const x of [0.57, 33.43]) if (i < 10) box(g, 0.136, 0.024, 1.12, x, 0.005, 1 + i * 2, paper);
+    if (i < 17) box(g, 1.17, 0.024, 0.136, 1 + i * 2, 0.005, 19.43, paper);
+    if (i % 2 || i === 4 || i === 6) continue;
+    for (const z of [0, 20]) {
+      cyl(g, 0.2, 0.24, 1.66, i * 2, -0.89, z, post, 8);
+      cyl(g, 0.27, 0.27, 0.17, i * 2, 0.77, z, trim, 8);
+      for (let h = 0; h < 3; h++) cyl(g, 0.26, 0.25, 0.083, i * 2, 0.23 + 0.1 * h, z, paper, 8);
+    }
+  }
+  const vermilion = mat('#e33924');
+  for (const x of [4, 17, 30]) {
+    const ring = new THREE.Group();
+    ring.position.set(x, 0.06, 20.48);
+    ring.rotation.x = -0.35;
+    for (let i = 0; i < 16; i++) {
+      const a = Math.PI * i / 8;
+      box(ring, 0.32, 0.3, 0.32, 0.66 * Math.cos(a), 0.66 * Math.sin(a) - 0.15, 0, i % 4 < 3 ? vermilion : paper).rotation.z = a;
+    }
+    g.add(ring);
+  }
+  // The nameboard stands beyond the playable edge, opposite the gangplank.
+  for (const x of [22.2, 29.8]) box(g, 0.27, 5.14, 0.27, x, -0.63, 0, post);
+  box(g, 8.9, 2.64, 0.34, 26, 2.1, 0, trim);
+  const plate = sign([{ text: 'LOW FELL', size: 89, weight: 800 }], 8.6, 2.39, '#154952', [], 0.21);
+  box(g, 8.6, 2.39, 0.1, 26, 2.23, 0.18, plate);
+  // The school train runs on piles along the river.
+  box(g, 82, 0.84, 6, 17, -0.85, -5, iron);
+  for (const z of [-7.8, -2.13]) {
+    box(g, 82, 0.13, 0.17, 17, -0.18, z, trim);
+    for (let i = -5; i < 15; i++) box(g, 0.58, 2.32, 0.59, 4 * i, -3, z, iron);
+  }
+  for (let i = -12; i < 30; i++) {
+    box(g, 0.38, 0.13, 4.8, i * 2, -0.07, -5, boards);
+    if (i % 3 === 2) {
+      box(g, 0.39, 3.89, 0.39, i * 2, -1.01, -7.7, post);
+      cyl(g, 0.31, 0.32, 0.28, i * 2, 2.79, -7.7, trim);
+    }
+  }
+  for (const z of [-6.35, -3.65]) box(g, 82, 0.14, 0.14, 17, 0.04, z, paper);
+  for (let i = 0; i < 8; i++) box(g, 3.78, 0.16, 0.32, 9, -0.12, -0.13 - i * 0.34, i % 2 ? boards : trim);
+  return batchSolids(g, [boards, iron, post, trim, paper, vermilion]);
+}
+
+export function saucer(stage: THREE.Group) {
+  const turtle = terrapin();
+  const water = new THREE.Group(), foam = mat('#abe2cc'), glint = mat('#77c4ca');
+  const rng = new SeededRng(149);
+  for (let i = 0; i < 116; i++) {
+    const x = -7 + 51 * rng.next(), z = 10 + (i % 2 ? -1 : 1) * (14.2 + 5.6 * rng.next());
+    const rip = oval(water, i % 3 === 0 ? foam : glint, x, -2.12, z, 0.18 + rng.next() * 1.43, 0.047, 0.06 + rng.next() * 0.12);
+    rip.castShadow = false;
+  }
+  for (const side of [-1, 1]) for (let i = 0; i < 44; i++) {
+    const u = (i + rng.next()) / 44, a = 1.98 * u;
+    const curl = oval(water, i % 4 === 3 ? glint : foam, 37.5 + (6.4 + rng.next()) * Math.cos(a), -2.12,
+      10 + side * (5.2 * Math.sin(a) + 6.9 * u + rng.next() * 0.62), 0.09 + rng.next() * 0.56, 0.069, 0.11);
+    curl.rotation.y = side * (1.48 - 1.04 * u);
+    curl.castShadow = false;
+  }
+  stage.add(turtle.shell, landing(), batchSolids(water, [foam, glint]));
+  turtle.swim(0);
+  return {
+    swim: turtle.swim,
+    light(count: number) {
+      RETURN_LIGHTS.forEach(({ id }, i) => { stage.getObjectByName('lit-' + id)!.visible = i < count; });
+    },
+  };
+}

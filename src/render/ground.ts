@@ -578,9 +578,31 @@ function loadingBay(g: Ctx, width: number) {
   g.restore();
 }
 
+function compass(g: Ctx) {
+  g.save();
+  g.scale(PX, PX);
+  g.translate(8.5, 5.5);
+  g.globalAlpha = 0.57;
+  for (const r of [1.58, 1.44, 0.3]) {
+    g.strokeStyle = '#ffe598';
+    g.lineWidth = 0.047;
+    g.beginPath(); g.arc(0, 0, r, 0, 2 * Math.PI); g.stroke();
+  }
+  for (let i = 0; i < 8; i++) {
+    const radius = i % 2 ? 1.18 : 1.82;
+    for (const side of [-1, 1]) {
+      g.fillStyle = side > 0 ? '#479995' : '#ffde8b';
+      g.beginPath(); g.moveTo(0, 0.29); g.lineTo(0, radius); g.lineTo(0.16 * side, 0.43); g.fill();
+    }
+    g.rotate(Math.PI / 4);
+  }
+  g.restore();
+}
+
 function markings(s: Scene, g: Ctx, w: number) {
+  if (s.id === 'saucer') compass(g);
   if (s.id === 'ruin' || s.id === 'creek' || s.id === 'orchard') forestFloor(s, g, PX);
-  if (s.id === 'ruin' || s.id === 'zero') contactShadows(s, g);
+  if (s.id === 'ruin' || s.id === 'zero' || s.id === 'saucer') contactShadows(s, g);
   if (s.id === 'distance') {
     contactShadows(s, g);
     g.save();
@@ -719,7 +741,7 @@ export function buildGround(s: Scene): THREE.Group {
   for (const [x, y] of holes) g.clearRect(x * PX - 0.5, y * PX - 0.5, PX + 1, PX + 1);
 
   const fade = (x0: number, y0: number, x1: number, y1: number, edge: [number, number, number, number]) => { const grad = g.createLinearGradient(x0 * PX, y0 * PX, x1 * PX, y1 * PX); grad.addColorStop(0, '#000f'); grad.addColorStop(1, '#0000'); g.globalCompositeOperation = 'destination-out'; g.fillStyle = grad; g.fillRect(edge[0] * PX, edge[1] * PX, edge[2] * PX, edge[3] * PX); g.globalCompositeOperation = 'source-over'; };
-  if (s.id === 'zero' || s.id === 'first' || s.id === 'lock') {
+  if (s.id === 'saucer' || s.id === 'zero' || s.id === 'first' || s.id === 'lock') {
     g.clearRect(left * PX, top * PX, (right - left) * PX, -top * PX);
     g.clearRect(left * PX, h * PX, (right - left) * PX, (bottom - h) * PX);
     g.clearRect(left * PX, 0, -left * PX, h * PX);
@@ -740,7 +762,7 @@ export function buildGround(s: Scene): THREE.Group {
   mesh.receiveShadow = true;
   const out = new THREE.Group();
   out.add(mesh);
-  if (s.id !== 'creek' && !shallowFlood(s) && s.map.some((r) => r.includes('~'))) out.add(water(s, left, right));
+  if (s.id === 'saucer' || (s.id !== 'creek' && !shallowFlood(s) && s.map.some((r) => r.includes('~')))) out.add(water(s, left, right));
   return out;
 }
 
@@ -769,12 +791,14 @@ function reflections(w: number, h: number) {
 
 function water(s: Scene, left: number, right: number): THREE.Mesh {
   const rows = s.map.map((r, y) => (r.includes('~') ? y : -1)).filter((y) => y >= 0);
-  const court = s.id === 'tidecourt';
+  const ferry = s.id === 'saucer', openRiver = s.id === 'tidecourt' || ferry;
+  const margin = ferry ? 16 : MARGIN;
+  if (ferry) { left = -margin; right = s.map[0]!.length + margin; }
   if (s.id === 'lock' || s.id === 'laundry') { left = 0; right = s.map[0]!.length; }
-  const y0 = court ? -MARGIN : rows[0]!, y1 = court ? s.map.length + MARGIN : rows.at(-1)! + 1;
+  const y0 = openRiver ? -margin : rows[0]!, y1 = openRiver ? s.map.length + margin : rows.at(-1)! + 1;
   const m = new THREE.Mesh(new THREE.PlaneGeometry((right - left) * UNIT, (y1 - y0) * UNIT, 1, 1), new THREE.MeshStandardMaterial({ color: '#4f7f96', roughness: 0.18, metalness: 0.35, transparent: true, opacity: 0.8 }));
   m.name = 'water';
-  if (court) {
+  if (openRiver) {
     const mask = document.createElement('canvas');
     mask.width = mask.height = 256;
     const ctx = mask.getContext('2d')!;
@@ -783,7 +807,7 @@ function water(s: Scene, left: number, right: number): THREE.Mesh {
     ctx.fillStyle = gradient; ctx.fillRect(0, 0, 256, 256);
     m.material.alphaMap = new THREE.CanvasTexture(mask);
   }
-  if (s.id === 'lock' || s.id === 'laundry' || court) {
+  if (s.id === 'lock' || s.id === 'laundry' || openRiver) {
     m.material.map = reflections(right - left, y1 - y0);
     m.material.opacity = 0.94;
     m.material.metalness = 0.14;
@@ -794,6 +818,10 @@ function water(s: Scene, left: number, right: number): THREE.Mesh {
   m.renderOrder = -2;
   m.rotation.x = -Math.PI / 2;
   m.position.set(((left + right) / 2) * UNIT, s.id === 'laundry' ? -0.04 : -0.22, ((y0 + y1) / 2) * UNIT);
+  if (ferry) {
+    m.position.y = -2.15;
+    m.material.emissive.set('#135064');
+  }
   m.receiveShadow = true;
   return m;
 }

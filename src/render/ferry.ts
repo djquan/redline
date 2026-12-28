@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { type Beacon, FERRY_LIGHTS } from '../world/ferry';
+import { type Beacon, FERRY_LIGHTS, RETURN_LIGHTS } from '../world/ferry';
 import { UNIT } from './ground';
 import { batchSolids, box, cyl, glow, mat } from './solids';
 
@@ -73,6 +73,14 @@ function beacon(id: Beacon) {
   top.position.y = 3.1;
   g.add(top);
   return { g: batchSolids(g), lit };
+}
+
+export function returnLamp(index: number) {
+  const { id } = RETURN_LIGHTS[index]!;
+  const { g, lit } = beacon(id);
+  lit.visible = false;
+  g.name = 'beacon-' + id;
+  return g;
 }
 
 /** The gull flies over the pool. Its reflection stays behind to guide the boat. */

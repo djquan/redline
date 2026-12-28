@@ -5,5 +5,11 @@ export const FERRY_LIGHTS = [
   { id: 'star', label: 'Star lamp', at: { x: 16, y: 8 } },
 ] as const;
 export type Beacon = typeof FERRY_LIGHTS[number]['id'];
+// Inbound ferries read the landing lights in reverse.
+export const RETURN_LIGHTS = [
+  { ...FERRY_LIGHTS[2], at: { x: 13, y: 7 } },
+  { ...FERRY_LIGHTS[1], at: { x: 5, y: 8 } },
+  { ...FERRY_LIGHTS[0], at: { x: 8, y: 2 } },
+] as const;
 export const RHYME = 'Ring the bell to wake the gull. Follow her to the first star.';
 export const BOAT_BENCH = { x: 8, y: 12 };

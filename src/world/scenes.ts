@@ -1,4 +1,5 @@
 import { RAIL_START } from '../rules/trolley';
+import { RETURN_LIGHTS } from './ferry';
 import { CAMP_ENTRANCE } from './camp';
 import { type Hazard, type Pt, type Terrain, Grid, key } from '../rules/grid';
 import type { Lighting } from '../rules/encounter';
@@ -669,6 +670,27 @@ export const SCENES: Record<string, Scene> = {
     ],
     lamps: [lamp(8, 2), lamp(12, 2), lamp(19, 3), lamp(3, 6), lamp(9, 7), lamp(11, 10), lamp(6, 12),
       lamp(2.2, 3.5, '#ffb172', 3.3, 0.82), lamp(15, 2.5, '#ffd894', 3.1, 0.92)],
+  },
+  saucer: {
+    id: 'saucer', name: 'The Night Ferry', place: 'The old world · Below Low Fell', world: 'old',
+    ground: 'planks', indoor: false, times: ['dusk', 'day', 'night'], sideTrip: true,
+    blurb: 'Low Fell’s platform has gone for a swim. Take cover behind the luggage or cut straight across the deck.',
+    starts: { party: [[2, 3, 4, 4]], foes: [[11, 3, 5, 4]] },
+    map: Array<string>(10).fill('.................'),
+    props: [
+      ...RETURN_LIGHTS.map(({ at: p }, variant) => at('return-lamp', p.x, p.y, 0, { variant })),
+      at('bench', 1, 1), at('box', 0, 6), at('barrel', 1, 7),
+      at('park-bench', 6, 1), at('suitcase', 7, 1), at('mail-clock', 10, 1),
+      at('box', 6, 5), at('suitcase', 6, 6), at('crates', 10, 4), at('barrel', 10, 5),
+      at('park-bench', 14, 1), at('chest-gold', 15, 2), at('barrel', 16, 7),
+      at('lantern', 1, 4), at('lantern', 15, 1), at('lantern', 9, 8),
+    ],
+    backdrop: [
+      at('motor-car', 0, -4, 0, { variant: 3 }), at('motor-car', 6, -4, 0, { variant: 2 }),
+      at('motor-car', 12, -4, 0, { variant: 1 }),
+    ],
+    lamps: [lamp(1, 4), lamp(15, 1), lamp(9, 8), lamp(3.5, 0.2, '#ffb258', 3.4, 0.84),
+      lamp(18.8, 6.5, '#9dffeb', 4, 0.85)],
   },
   lowfell: {
     id: 'lowfell', name: 'Low Fell Mill', place: 'The old world · The high water', world: 'old',
