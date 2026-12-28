@@ -33,7 +33,8 @@ export default defineConfig({
     watch: { ignored: ['**/.assets-src/**', '**/.release/**', '**/.wrangler/**', '**/dist-cloud/**'] },
   },
   preview: { port: 5181, strictPort: true },
-  // Art and dialogue updates can reuse both the renderer and the rules engine.
+  // Each release changes the entry point's build ID. Keep the much larger scene
+  // and story files reusable when their content and dependencies are unchanged.
   build: {
     chunkSizeWarningLimit: 1200,
     rolldownOptions: {
@@ -42,6 +43,8 @@ export default defineConfig({
           groups: [
             { name: 'three', test: /node_modules[\\/]three[\\/]/ },
             { name: 'rules', test: /[\\/]src[\\/]rules[\\/]/ },
+            { name: 'scenes', test: /[\\/]src[\\/](render|world)[\\/]/ },
+            { name: 'story', test: /[\\/]src[\\/]story[\\/]/ },
           ],
         },
       },
