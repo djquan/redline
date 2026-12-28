@@ -2050,6 +2050,7 @@ function trainDue(redirect = false, retirement = false) {
     scene: 'metro', time: 'night', seed: 9,
     party: ['maren', 'ilyrene', 'pip', 'brannoch'].map((id, i) => ({
       build: PREMADES.find(b => b.id === id)!, at: { x: Math.min(i + 1, 3), y: (redirect ? [6, 6, 11, 7] : [6, 6, 8, 9])[i]! },
+      ...(!redirect && (id === 'pip' || id === 'brannoch') && { cookWith: id === 'pip' ? 'brannoch' : 'pip' }),
       state: !redirect && id === 'brannoch' ? { hp: 3, items: { 'healing-potion': 1 } } : {},
     })),
     ...(retirement && { goal: { kind: 'leader' as const, id: 'foe-0' } }),
@@ -2151,6 +2152,10 @@ test('the Move and Gear tabs point to a rescue and a potion while the express is
   await expect(move).toHaveAttribute('title', /Pull Clear/);
   await expect(gear).toHaveAttribute('title', /Healing Potion/);
   await move.tap();
+  // Trading places is legal, but would put Brannoch under the train.
+  const swap = page.locator('[data-action=make-room]');
+  await expect(swap).toBeEnabled();
+  await expect(swap).not.toHaveClass(/suggested/);
   await page.locator('[data-action=pull-clear]').tap();
   await pip.tap();
   await expect(page.locator('.tip')).toContainText('to safety');
@@ -4503,8 +4508,17 @@ test('Make Room changes places without crossing through the other cook and stays
     await page.getByRole('tab', { name: 'Move' }).tap();
   };
   const action = page.locator('[data-action=make-room]');
+  const move = page.getByRole('tab', { name: 'Move' });
   await resume();
+  await expect(move).toHaveAttribute('title', 'Make Room');
+  await expect(action).toHaveClass(/suggested/);
   await expect(action).toBeVisible();
+  await page.setViewportSize({ width: 320, height: 480 });
+  await page.getByRole('tab', { name: 'Attack' }).tap();
+  await expect(move.locator('.cue')).toBeInViewport({ ratio: .99 });
+  await move.tap();
+  await expect(action).toBeInViewport({ ratio: .99 });
+  await page.setViewportSize({ width: 704, height: 850 });
   await action.tap();
   await page.locator('.party-rail .hero', { hasText: partner }).tap();
   await expect(page.locator('.tip')).toContainText('Trade squares');
@@ -4525,6 +4539,9 @@ test('Make Room changes places without crossing through the other cook and stays
   await page.setViewportSize({ width: 344, height: 545 });
   await resume();
   await expect(action).toHaveAttribute('aria-disabled', 'true');
+  await expect(move.locator('.cue')).toHaveCount(0);
+  await page.locator('.party-rail .hero', { hasText: partner }).tap();
+  await expect(page.locator('.dossier .teamwork')).toContainText('Used this fight');
   const after = await page.evaluate(() => window.redline.battle!.e.creatures.filter(c => c.side === 'party').map(c => [c.pos, c.used.has('make-room')]));
   expect(after).toEqual([[b, true], [a, true]]);
 });
@@ -8505,6 +8522,14 @@ for (const [width, height] of [[344, 545], [751, 390]] as const) {
     await page.reload();
     await page.getByRole('button', { name: /Back to the fight/ }).tap();
     await expect(page.locator('.whose')).toContainText('Pip');
+    const threadNote = page.locator('.dossier .teamwork');
+    for (const friend of ['Maren', 'Pip']) {
+      await page.locator('.party-rail .hero', { hasText: friend }).tap();
+      await expect(threadNote).toContainText('Maren shields Pip');
+      await expect(threadNote).toContainText('10 feet');
+      await expect(threadNote).toContainText('4 damage');
+      await page.locator('.dossier [data-back]').tap();
+    }
     const caught = page.evaluate(() => new Promise(resolve => {
       const { stage } = window.redline;
       let thread = false;
@@ -8532,6 +8557,8 @@ for (const [width, height] of [[344, 545], [751, 390]] as const) {
     await expect(page.locator('.whose')).toContainText('Maren');
     expect(await page.evaluate(() => window.redline.battle!.line.report.caught)).toBe(true);
     await expect(page.locator('.bubble')).toHaveCount(0);
+    await page.locator('.party-rail .hero', { hasText: 'Pip' }).tap();
+    await expect(threadNote).toContainText('Used this fight');
   });
 }
 

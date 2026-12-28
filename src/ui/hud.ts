@@ -11,6 +11,7 @@ import type { Aimed, Insets } from '../render/stage';
 import { face, h, percent, pips, signed } from './dom';
 import { momentum, runUp } from '../rules/courier';
 import { triage } from './triage';
+import { makeRoom } from '../rules/reflection';
 import { gearArt } from './gearArt';
 import { spellArt } from './spellArt';
 import { moveArt } from './bond';
@@ -39,6 +40,29 @@ interface Tip { x: number; y: number; title: string; lines: string[]; warn?: str
 interface TurnControls { guided: boolean; previewTrack: (route: TrackMove) => void; hint: string | null; end: () => void; undo: (() => void) | null; delay: (() => void) | null; confirm: [label: string, go: (() => void) | null] | null; idle: (a: Action) => string | null }
 /** Kept clear under the action on small screens, because a preview will land there after the first tap. */
 const NOTE_ROOM = 84;
+function teamwork(e: Encounter, c: Creature) {
+  if (!isHero(c)) return [];
+  const notes: HTMLElement[] = [];
+  const note = (title: string, text: string, blocked: string | null) => notes.push(
+    h('p', { class: 'teamwork' }, h('b', {}, title), blocked && h('em', {}, blocked), text));
+  const target = c.guardedBy ? c : e.allies(c).find(x => x.guardedBy === c.id);
+  const guard = target && e.knotGuard(target);
+  if (guard && target) {
+    const who = guardName(target.name);
+    note('Two Knots', `${guardName(guard.friend.name)} shields ${who} within 10 feet and in sight. Stops up to 4 damage once a fight if a hit would leave ${who} at half HP or less.`, guard.blocked);
+  }
+  const room = c.cookWith && makeRoom(e, c);
+  if (room) note('Move → Make Room', room.desc, room.blocked);
+  return notes;
+}
+
+/** A legal swap can still put a friend under the train. Never recommend that one. */
+function safeSwap(e: Encounter, c: Creature) {
+  const partner = c.cookWith && e.allies(c).find(x => x.id === c.cookWith);
+  if (!partner) return false;
+  return [c, partner].every(x => !e.burning(x) && !e.inLane(x) && !e.grid.at(x.pos)?.hazard);
+}
+
 const goalText = (e: Encounter): string | null => {
   const { goal } = e;
   if (e.signals.length) return e.signaled ? 'Line clear' : 'Find a signal';
@@ -291,6 +315,7 @@ export class Hud {
         ? 'Keep this ally alive to win.' : 'Fights on your side and takes their own turn.') : '',
       triage(this.e!, c) ?? '',
       h('dl', { class: 'vitals' }, row('AC', c.ac), row('Fortitude', signed(c.saves.fort)), row('Reflex', signed(c.saves.ref)), row('Will', signed(c.saves.will))),
+      ...teamwork(this.e!, c),
       c.side === 'foe' && traitsOf(c).length ? h('p', { class: 'traits' }, traitsOf(c).join('. ')) : '',
       ...c.attacks.filter(a => !pairedCopy(a, c.attacks)).map((a) => h('p', {}, h('b', {}, a.name), ` ${signed(a.bonus)}, ${a.dice} ${a.type}${a.range ? `, ${a.range} feet` : a.reach > 5 ? ', 10-foot reach' : ''}${a.onHit ? `, ${ON_HIT[a.onHit]}` : ''}`)),
       c.caster && !isHero(c) ? h('p', {}, h('b', {}, 'Spells'), ` ${[...c.caster.cantrips, ...c.caster.spells].map((s) => SPELLS[s]!.name).join(', ')}, DC ${c.caster.dc}`) : '',
@@ -298,6 +323,7 @@ export class Hud {
       ...(c.finds ?? []).map((f) => h('p', {}, h('b', {}, f.name), ` ${f.text}`)),
       ...conditionsOf(c).map((x) => h('p', { class: x.good ? 'good' : 'bad' }, h('b', {}, x.label), ` ${x.about}`)));
     this.card.hidden = false;
+    this.card.scrollTop = 0;
   }
 
   private expandLog(open: boolean) {
@@ -433,6 +459,7 @@ export class Hud {
     }, `Preview ${move.action.name} · ${move.who.name}`));
     list = list.filter(a => !a.id.startsWith('strike:') || !a.attack || !pairedCopy(a.attack, c.attacks));
     const aid = list.find(a => a.id === 'first-aid' && !a.blocked && !controls.idle(a));
+    const room = list.find(a => a.id === 'make-room' && !a.blocked && !controls.idle(a) && safeSwap(this.e!, c));
     const rescue = list.find(a => a.id === 'pull-clear' && !a.blocked && !controls.idle(a));
     const points = list.find(a => a.id === 'switch-track' && !a.blocked);
     const signal = list.find(a => a.id === 'light-signal' && !a.blocked);
@@ -449,11 +476,11 @@ export class Hud {
     const parcel = list.find(a => a.id === 'emergency-parcel' && !a.blocked && !controls.idle(a));
     const runHint = bonus ? `+${bonus} on hit${pass ? ' · Attack → Relay' : ''}${parcel ? ' · Parcel heals' : ''}`
       : has(c, 'running-start') && c.turn.actions && !c.turn.free.has('running-start') ? `Move ${runUp(c)} squares at once for Momentum` : null;
-    const cue = (tab: Tab) => tab === 'attack' ? parcel ?? pass ?? signalShot : tab === 'skill' ? greeting ?? aid : tab === 'move' ? rescue : tab === 'gear' ? signal ?? card ?? points ?? remedy : undefined;
+    const cue = (tab: Tab) => tab === 'attack' ? parcel ?? pass ?? signalShot : tab === 'skill' ? greeting ?? aid : tab === 'move' ? rescue ?? room : tab === 'gear' ? signal ?? card ?? points ?? remedy : undefined;
     const inTab = (t: Tab) => list.filter((a) => (TABS.find((x) => x[0] === t)![2] as readonly string[]).includes(a.group));
     if (selected) this.tab = TABS.find(([, , groups]) => (groups as readonly string[]).includes(selected.group))![0];
     if (!inTab(this.tab).length) this.tab = 'attack';
-    const draw = () => {
+    const draw = (browsing = false) => {
       const shown = inTab(this.tab), was = this.bar.querySelector('.acts')?.scrollTop ?? 0;
       for (let n = 1; n <= 9; n++) this.hotkeys.delete(String(n));
       const explain = (a: Action, x: number, y: number) => {
@@ -465,7 +492,7 @@ export class Hud {
         const i = shown.indexOf(a);
         if (i < 9) this.hotkeys.set(String(i + 1), () => pick(a));
         const label = a.variant && `${SPELLS[a.spell!]!.name}, ${a.variant}, ${a.cost} action${a.cost === 1 ? '' : 's'}`;
-        return h('button', { 'aria-label': label, class: `${look}${a === greeting || a === aid || a === rescue || a === points || a === remedy || a === signal || a === card || a === parcel || a === pass || a === signalShot ? ' suggested' : ''}${a === selected ? ' chosen' : ''}${controls.idle(a) ? ' idle' : ''}`, 'aria-disabled': a.blocked ? 'true' : null, 'data-action': a.id, onclick: (ev: MouseEvent) => use(a, ev), onpointerenter: (ev: PointerEvent) => { if (ev.pointerType !== 'touch') explain(a, ev.clientX, ev.clientY - 30); }, onpointerleave: (ev: PointerEvent) => { if (ev.pointerType !== 'touch') this.tip(null); } },
+        return h('button', { 'aria-label': label, class: `${look}${a === greeting || a === aid || a === rescue || a === room || a === points || a === remedy || a === signal || a === card || a === parcel || a === pass || a === signalShot ? ' suggested' : ''}${a === selected ? ' chosen' : ''}${controls.idle(a) ? ' idle' : ''}`, 'aria-disabled': a.blocked ? 'true' : null, 'data-action': a.id, onclick: (ev: MouseEvent) => use(a, ev), onpointerenter: (ev: PointerEvent) => { if (ev.pointerType !== 'touch') explain(a, ev.clientX, ev.clientY - 30); }, onpointerleave: (ev: PointerEvent) => { if (ev.pointerType !== 'touch') this.tip(null); } },
           ...inside, i < 9 ? h('kbd', {}, i + 1) : null);
       };
       const left = (a: Action) => (a.spell && c.caster ? castingsLeft(c, SPELLS[a.spell]!) : null);
@@ -493,7 +520,7 @@ export class Hud {
           h('nav', { class: 'tabs', role: 'tablist' }, TABS.filter(([id]) => inTab(id).length).map(([id, label]) => {
             const tip = cue(id);
             return h('button', { role: 'tab', 'aria-selected': id === this.tab, title: tip?.name, 'aria-description': tip?.desc,
-              onclick: () => { this.tab = id; draw(); this.bar.querySelector<HTMLButtonElement>('[aria-selected=true]')?.focus(); },
+              onclick: () => { this.tab = id; draw(true); this.bar.querySelector<HTMLButtonElement>('[aria-selected=true]')?.focus(); },
             }, label, tip && h('span', { class: 'cue', 'aria-hidden': 'true' }, tip === remedy || tip === aid || tip === parcel ? '+' : '!'));
           })),
           h('p', { class: 'hint' }, controls.hint ?? runHint ?? (greeting ? 'Skills → Speak your name ends the fight.' : signal ? 'Gear → Light signal. Both green wins.' : card ? 'Gear → Give the card to finish the ride.' : points ? 'Gear → Throw the switch to divert the train.' : rescue ? 'Move → Pull Clear gets a friend out of danger.' : remedy ? `Gear → ${remedy.name} heals you or a friend nearby.` : c.turn.actions ? this.touch ? 'Tap a square to move or a foe to strike' : 'Click to move or strike. G to aim with the keyboard.' : 'No actions left')),
@@ -502,7 +529,12 @@ export class Hud {
             disabled: !controls.confirm[1], onclick: controls.confirm[1] }, controls.confirm[0], h('kbd', {}, 'Enter')), selected && h('button', { 'data-back': true, onclick: () => pick(null) }, 'Cancel', h('kbd', {}, 'Esc')), !selected && controls.undo && h('button', { onclick: controls.undo }, 'Undo', h('kbd', {}, 'U')), !selected && controls.delay && h('button', { onclick: controls.delay }, 'Delay'), !selected && h('button', { class: 'end', disabled: performance.now() < this.settling, onclick: controls.end }, 'End turn', h('kbd', {}, 'E')))),
         h('div', { class: 'acts', onscroll: () => this.scrollCue() }, buttons), this.more);
       const acts = this.bar.querySelector<HTMLElement>('.acts')!;
-      acts.scrollTop = was;
+      // Opening a marked tab should reveal the action behind its cue, even
+      // when only one row fits. Don't move the list while the player aims.
+      const tip = browsing && cue(this.tab);
+      const target = tip && acts.querySelector<HTMLElement>(`[data-action="${tip.id}"]`);
+      if (target) acts.scrollTop = target.getBoundingClientRect().bottom - acts.getBoundingClientRect().bottom;
+      else if (!browsing) acts.scrollTop = was;
       this.scrollCue();
     };
     if (this.settling === Infinity) { this.settling = performance.now() + 450; setTimeout(() => { const end = this.bar.querySelector<HTMLButtonElement>('.end'); if (end) end.disabled = performance.now() < this.settling; }, 460); }

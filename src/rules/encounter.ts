@@ -125,6 +125,18 @@ export class Encounter {
   }
   enemies(c: Creature) { return this.creatures.filter((x) => x.side !== c.side && alive(x)); }
   allies(c: Creature) { return this.creatures.filter((x) => x.side === c.side && x !== c && !x.dead); }
+  /** The same range and sight check for inspecting the thread and catching a blow. */
+  knotGuard(target: Creature) {
+    if (!target.guardedBy) return;
+    const friend = this.allies(target).find(c => c.id === target.guardedBy);
+    if (!friend) return;
+    const blocked = target.used.has('two-knots') ? 'Used this fight'
+      : target.hp <= 0 ? target.name + ' is down'
+      : !canAct(friend) ? friend.name + ' is unable to act'
+      : this.gap(friend, target) > 10 ? 'Get within 10 feet'
+      : !this.sees(friend, target) ? 'Out of sight' : null;
+    return { friend, blocked };
+  }
   space(c: Creature) { return c.size === 'large' ? 2 : 1; }
   cells(c: Creature, at = c.pos) { return footprint(at, this.space(c)); }
 
@@ -452,9 +464,10 @@ export class Encounter {
       yield this.log(`Frank’s Spare Coil absorbs ${blocked} damage for ${target.name}.`, 'good');
       yield this.float(target, `Coil −${blocked}`, 'good');
     }
-    if (target.guardedBy && target.hp > 0 && total > 0 && (target.hp - total) * 2 <= target.maxHp && !target.used.has('two-knots')) {
-      const friend = this.allies(target).find(c => c.id === target.guardedBy);
-      if (friend && canAct(friend) && this.gap(friend, target) <= 10 && this.sees(friend, target)) {
+    if (target.guardedBy && total > 0 && (target.hp - total) * 2 <= target.maxHp) {
+      const guard = this.knotGuard(target);
+      if (guard && !guard.blocked) {
+        const { friend } = guard;
         const blocked = Math.min(4, total);
         const saved = total >= target.hp && total - blocked < target.hp &&
           !(has(target, 'orc-ferocity') && !target.used.has('orc-ferocity'));

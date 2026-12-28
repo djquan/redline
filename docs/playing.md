@@ -53,6 +53,8 @@ You can start one recipe per story. Look under **Pack → Story** for the cooks�
 
 Bring both cooks into a fight to unlock **Move → Make Room**. Either cook can spend one action to swap places with the other within 10 feet. Both must be standing and free to move with a clear path between them. The swap draws no reactions and gives the other cook +1 to Armor Class until the acting cook’s next turn. They share one use per fight.
 
+Tap either friend’s portrait in the party list to check **Two Knots** or **Make Room**. If you’re too far apart or you’ve already used the ability, the portrait tells you. When the express is due, look for **Pull Clear**. Swapping places with someone on the tracks puts you in front of the train.
+
 At the taxi, **Return a find** shows the reward and warns you if someone would lose a set bonus. You can hand in one shared find per night. The owner pays eight silver for an uncommon find or twelve for a rare one, plus four for a stamp. This permanently removes the item, even if someone is wearing it. The meter prints the owner’s note on your receipt. You can read it again in **Pack → Story**. On your next visit, check for a parcel.
 
 **Browse keepsakes** shows which purchases would complete a set for your hero. Choose **Browse for a friend** to see what a companion can use, including friends staying at camp. One purchase per night, 25 silver. A gift belongs to that companion for the rest of the story. You can open **Pack** while you’re deciding. If you move gear, the taxi updates the bonuses you’d gain or lose for everyone at the table.
