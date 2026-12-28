@@ -360,6 +360,23 @@ button.waiting { border-color: transparent; } .waiting small { display: block; m
   .dialogue:not(.fare-game) .choices > button[data-choice]:nth-child(odd):last-child { grid-column: 1 / -1; }
 }
 
+/* Give the taxi shelf a separate row for browsing and backing out. */
+.dialogue .words .choices:has(> [data-choice=gift]) { display: flex; flex-wrap: wrap; }
+.dialogue .words .choices:has(> [data-choice=gift]) > button { flex: 1 1 100%; min-width: 0; }
+@media (min-width: 680px) {
+  .dialogue .words .choices:has(> [data-choice=gift]) > button { flex-basis: 30%; }
+}
+.dialogue .words .choices:has(> [data-choice=gift]) > :is([data-choice=gift], [data-choice=back]) {
+  flex: 1 1 45%; text-align: center; align-content: center; color: var(--gold);
+}
+@media (max-width: 500px), (max-height: 480px) {
+  .dialogue .words .choices:has(> :is([data-choice=gift], [data-choice^="for-"])) button { padding: 5px 8px; line-height: 1.2; }
+}
+@media (min-width: 390px) {
+  .dialogue .words .choices:has(> [data-choice^="for-"]) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .choices:has(> [data-choice^="for-"]) > :is(.note, [data-choice=back]:nth-child(odd)) { grid-column: 1 / -1; }
+}
+
 /* On the cover screen, keep the portrait alongside the name so the
    conversation and replies can use the full width below them. */
 @media (max-width: 500px) and (orientation: portrait) {

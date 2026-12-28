@@ -129,10 +129,12 @@ export async function taxi(d: Director, w: World, night: 0 | 1 | 2) {
       'The back door opens one last time. Just a few things left on the seat. There’s a clean patch in the dust where a small hand has been.',
     ] as const)[night]);
     for (;;) {
-      const pick = await d.choose(null, `Choose one for ${TAXI} silver. A keepsake stays with its owner and takes no pack slot.`, [
+      const shelf = fits.length ? `Buy one for ${TAXI} silver. Yours for good, no pack slot needed.`
+        : `Only your friends can use what’s left. ${TAXI} silver each.`;
+      const pick = await d.choose(null, shelf, [
         ...fits.map(id => ({ id, text: `${BOONS[id]!.name}. ${BOONS[id]!.text}`, gearHint: () => keepsakeHint(w, id) })),
-        ...only(gifts.length > 0, { id: 'gift', text: 'Browse for a friend.', why: 'Choose who gets the keepsake' }),
-        { id: 'back', text: 'Close the door. Keep your silver.' },
+        ...only(gifts.length > 0, { id: 'gift', text: 'For a friend…' }),
+        { id: 'back', text: 'Back to meter' },
       ]);
       if (pick.id === 'back') break;
       if (pick.id !== 'gift') {
@@ -154,9 +156,9 @@ export async function taxi(d: Director, w: World, night: 0 | 1 | 2) {
 
 async function chooseGift(d: Director, w: World, gifts: { friend: Mate; items: Present[] }[]) {
   for (;;) {
-    const tag = await d.choose(null, 'A little paper tag slides out of the meter. Who’s it for?', [
+    const tag = await d.choose(null, 'A tag slips out. Who’s it for?', [
       ...gifts.map(({ friend, items }) => ({
-        id: 'for-' + friend, text: buildOf(friend).name,
+        id: 'for-' + friend, text: firstName(friend),
         why: (w.along(friend) ? '' : 'In camp · ') + (items.length === 1 ? '1 keepsake' : items.length + ' keepsakes'),
       })),
       { id: 'back', text: 'Go back to the shelf.' },

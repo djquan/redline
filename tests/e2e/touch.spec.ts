@@ -11021,6 +11021,27 @@ test('every shared find can be picked up and read on both sides on a small phone
   expect((await saved(page)).tale.equipped ?? {}).toEqual({});
 });
 
+test('the first taxi shelf and gift tags fit the cover together with their exits', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 570 });
+  await openStory(page, 'siding', tale(['maren', 'pip', 'brannoch', 'fizzwick', 'grukka', 'ilyrene'], w => w.earn(30)), 7, { largeText: true });
+  await reach(page, '.marker:has-text("horseless")');
+  await reach(page, '[data-choice=pay]');
+  await reach(page, '.dialogue:has-text("back door") .next');
+  const check = async (count: number) => {
+    await expect(page.locator('.dialogue [data-choice]')).toHaveCount(count);
+    await expect.poll(() => lost(page, '.dialogue')).toEqual([]);
+    await expect(page.locator('.dialogue [data-choice=back]')).toBeInViewport({ ratio: .99 });
+  };
+  await check(5);
+  await page.locator('[data-choice=gift]').tap();
+  await check(7);
+  await page.locator('[data-choice=back]').tap();
+  await page.setViewportSize({ width: 751, height: 390 });
+  await check(5);
+  await page.locator('[data-choice=back]').tap();
+  await expect(page.locator('[data-choice=pay]')).toContainText('30');
+});
+
 test('shop for a friend, leave the gift wrapped, then give it once across Continue', async ({ page }) => {
   await page.setViewportSize({ width: 344, height: 545 });
   await openStory(page, 'siding', tale(['maren', 'pip', 'brannoch', 'fizzwick', 'grukka', 'ilyrene'], w => {
