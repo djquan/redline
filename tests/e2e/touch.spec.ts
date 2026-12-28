@@ -18183,3 +18183,34 @@ test('cast a shadow over a friend and see its badge after the game is reopened',
   await expect(shadow).toHaveAttribute('aria-disabled', 'true');
   await expect.poll(badge).toBe(true);
 });
+
+test('the Box Camera can send its owner back at the end of a turn, even after a reload', async ({ page }) => {
+  const resume = await trainingFight(page, {
+    scene: 'metro', time: 'night', seed: 1,
+    party: [{ build: { ...PREMADES[4]!, level: 8 }, boons: ['boxcamera', 'pencil'], at: { x: 8, y: 6 } }],
+    foes: [{ id: 'zombie-shambler', name: 'Gus', at: { x: 17, y: 6 }, hp: 90 }],
+  });
+  await page.getByRole('tab', { name: 'Gear' }).tap();
+  await page.locator('[data-action=take-picture]').tap();
+  await page.locator('.line button', { hasText: 'Grukka' }).tap();
+  const tip = page.locator('.tip');
+  await expect(tip).toContainText('this square');
+  expect(await lost(page, '.tip')).toEqual([]);
+  await tip.locator('.go').tap();
+  const pos = () => page.evaluate(() => window.redline.battle!.e.get('grukka').pos);
+  await expect.poll(() => page.evaluate(() => !!window.redline.stage.units.get('grukka')!.actor.root.getObjectByName('mark-snapshot'))).toBe(true);
+  await page.getByRole('tab', { name: 'Move' }).tap();
+  await page.locator('[data-action=stride]').tap();
+  const spot = await page.evaluate(() => window.redline.stage.screenOf({ x: 10, y: 6 }));
+  await page.touchscreen.tap(spot.x, spot.y);
+  await tip.locator('.go').tap({ timeout: 5000 });
+  await expect.poll(pos).toEqual({ x: 10, y: 6 });
+  await page.setViewportSize({ width: 730, height: 360 });
+  await resume();
+  expect(await pos()).toEqual({ x: 10, y: 6 });
+  const framed = () => page.evaluate(() => !!window.redline.stage.world.getObjectByName('photo-floor')?.visible);
+  expect(await framed()).toBe(true);
+  await page.locator('.end:visible').tap();
+  await expect.poll(pos).toEqual({ x: 8, y: 6 });
+  await expect.poll(framed).toBe(false);
+});

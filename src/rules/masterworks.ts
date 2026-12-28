@@ -1,5 +1,6 @@
 import type { Action } from './actions';
 import { rollDice } from './core';
+import { key, unkey } from './grid';
 import type { Boon } from './boons';
 import { type Creature, alive, canAct, has } from './creature';
 import type { Encounter, Flow } from './encounter';
@@ -19,6 +20,10 @@ export const WATERING = `Pocket Greenhouse · Also heals the drinker and friends
 
 /** Campaign treasures have a level of arrival. They never change the deals in a seeded Ride. */
 export const MASTERWORKS: Record<string, Masterwork> = {
+  pencil: piece(8, 'pencil', 'Proofreader’s Red Pencil',
+    'Once a fight, turn a Strike that misses by 1 or 2 into a hit. Won’t fix a critical miss.', c => Math.max(...c.attacks.map(a => a.bonus))),
+  boxcamera: piece(8, 'boxcamera', 'Box Camera',
+    'Take a Picture under Gear. One action, once a fight. At the end of the subject’s turn, they return to the photographed square if it’s clear. Works on you, friends and foes within 45 feet.', c => c.initiative),
   theatre: piece(7, 'theatre', 'Paper Theatre',
     'Cast a Shadow under Gear. One action, once a fight. Cover yourself or a friend in sight within 30 feet. The shadow takes the damage of the next enemy Strike to hit before your next turn.', c => c.initiative),
   alleycat: piece(7, 'alleycat', 'Alley Cat Brooch',
@@ -42,6 +47,43 @@ export const MASTERWORKS: Record<string, Masterwork> = {
   mitt: piece(5, 'mitt', 'Fielder’s Mitt',
     'Once a fight, catch the first enemy ranged Strike that hits you while conscious. Ignore its damage and effects, even on a critical hit.', c => -c.ac),
 };
+
+export const pencilReady = (c: Creature) => has(c, 'pencil') && !c.used.has('pencil');
+export const narrowMiss = (degree: number, total: number, dc: number) => degree === 1 && total < dc && total >= dc - 2;
+
+export function takePicture(e: Encounter, c: Creature): Action {
+  return {
+    id: 'take-picture', name: 'Take a Picture', group: 'item', cost: 1, desc: MASTERWORKS.boxcamera!.text,
+    blocked: c.used.has('boxcamera') ? 'Used this fight' : null,
+    aim: { kind: 'creature', count: 1, why: x =>
+      !alive(x) ? 'Already down' : x.effects.some(f => f.id === 'snapshot') ? 'Already photographed' :
+      e.gap(c, x) > 45 ? 'Out of range' : !e.sees(c, x) ? 'No line of sight' : null },
+    effect: x => 'Return to this square if clear at the end of ' + (x === c ? 'your turn' : x.name + '’s turn'),
+    *run({ creatures }) {
+      const x = e.get(creatures![0]!);
+      c.used.add('boxcamera');
+      e.apply(x, { id: 'snapshot', name: 'Photo', source: c.id, good: c.side === x.side, note: key(x.pos),
+        about: 'Returns to the camera mark at the end of their turn if it’s clear.' });
+      yield { event: { t: 'snapshot', id: x.id } };
+      yield e.float(x, 'Photographed', 'info');
+      yield e.log(x.name + ' returns to the camera mark at turn’s end if it’s clear.', 'info');
+    },
+  };
+}
+
+export function* developPicture(e: Encounter, c: Creature): Flow {
+  const spot = c.effects.find(f => f.id === 'snapshot')?.note;
+  if (!spot) return;
+  e.drop(c, 'snapshot');
+  if (!alive(c) || key(c.pos) === spot) return;
+  const to = unkey(spot);
+  if (e.cells(c, to).some(p => !e.grid.open(p) || e.grid.at(p)?.hazard || e.occupant(p, c))) {
+    yield e.log('The picture fades. There’s no room for ' + c.name + ' to go back.', 'info');
+    return;
+  }
+  yield e.log(c.name + ' snaps back into the picture.', 'info');
+  yield* e.fold(c, to);
+}
 
 export function castShadow(e: Encounter, c: Creature): Action {
   return {

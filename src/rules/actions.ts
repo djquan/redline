@@ -3,7 +3,7 @@ import { type Attack, type Creature, alive, attackLimit, condition, fortune, has
 import { CONSUMABLES } from './data/gear';
 import type { Encounter, Flow, StrikeOptions } from './encounter';
 import { type Pt, type Walk, distance, key, unkey } from './grid';
-import { bloom, BLOOM, WATERING, castShadow, startParade, flyKingfisher, uncorkStorm } from './masterworks';
+import { bloom, BLOOM, WATERING, narrowMiss, pencilReady, takePicture, castShadow, startParade, flyKingfisher, uncorkStorm } from './masterworks';
 import { BELLWIRE, cutThrough, roundTrip } from './field-lessons';
 import { courierActions } from './courier';
 import { driveBack, lightFingers, reelIn } from './training';
@@ -46,7 +46,7 @@ export interface Action {
 export interface Preview { title: string; bonus: number; dc: number; notes: string[]; damage?: [number, number]; odds: [crit: number, hit: number, miss: number]; kind: 'attack' | 'save'; /** What else comes with it. */ also?: string }
 
 /** Chance of each outcome on a d20, as fractions: critical success, success, anything worse. `luck` keeps the better of two rolls, or the worse if it's below 0. */
-export function odds(bonus: number, dc: number, luck = 0): [number, number, number] {
+export function odds(bonus: number, dc: number, luck = 0, pencil = false): [number, number, number] {
   let crit = 0, hit = 0;
   const of = luck ? 400 : 20;
   for (let die = 1; die <= 20; die++) {
@@ -54,7 +54,7 @@ export function odds(bonus: number, dc: number, luck = 0): [number, number, numb
     let d = total >= dc + 10 ? 3 : total >= dc ? 2 : total <= dc - 10 ? 0 : 1;
     if (die === 20) d++; if (die === 1) d--;
     const ways = luck ? 2 * (luck > 0 ? die : 21 - die) - 1 : 1;
-    if (d >= 3) crit += ways; else if (d === 2) hit += ways;
+    if (d >= 3) crit += ways; else if (d === 2 || (pencil && narrowMiss(d, total, dc))) hit += ways;
   }
   return [crit / of, hit / of, (of - crit - hit) / of];
 }
@@ -75,9 +75,10 @@ export function strikePreview(e: Encounter, c: Creature, attack: Attack, target:
   const b = e.attackBonus(c, attack, target, o);
   const ac = e.ac(target, c, attack, o.offGuard);
   const sure = c.effects.some((x) => x.id === 'sure-strike'), luck = fortune(c, sure), flat = sure ? 0 : e.flatDc(c, target);
-  const [crit, hit] = odds(b.total, ac.total, luck);
+  const pencil = pencilReady(c);
+  const [crit, hit] = odds(b.total, ac.total, luck, pencil);
   const seen = flat ? (21 - flat) / 20 : 1;
-  return { title: attack.name, kind: 'attack', bonus: b.total, dc: ac.total, notes: [...b.notes, ...ac.notes.map((n) => `AC ${n}`), ...luckNote(luck), ...(flat ? [`hard to see, so ${(flat - 1) * 5}% go wide`] : [])], damage: e.expected(c, attack, target, o), odds: [crit * seen, hit * seen, 1 - (crit + hit) * seen] };
+  return { title: attack.name, kind: 'attack', bonus: b.total, dc: ac.total, notes: [...b.notes, ...(pencil ? ['Red Pencil corrects a miss by 1 or 2'] : []), ...ac.notes.map((n) => `AC ${n}`), ...luckNote(luck), ...(flat ? [`hard to see, so ${(flat - 1) * 5}% go wide`] : [])], damage: e.expected(c, attack, target, o), odds: [crit * seen, hit * seen, 1 - (crit + hit) * seen] };
 }
 
 export function strikeBlocked(e: Encounter, c: Creature, attack: Attack, target: Creature, at = c.pos): string | null {
@@ -205,7 +206,7 @@ export function actionsFor(e: Encounter, c: Creature): Action[] {
     const weapons = o.ranged ? (bow && !bow.reload ? [bow, bow] : null) : main && off ? [main, off] : null;
     add({ id, name, cost, group: 'class', desc, blocked: (o.flourish && flourish) || (!weapons && (o.ranged ? 'Needs a bow' : 'Needs a melee weapon in each hand')),
       aim: { kind: 'creature', count: 1, why: (x) => (o.prey && !isPrey(x) ? 'Hunt it first' : weapons ? (strikeBlocked(e, c, weapons[0]!, x) ?? strikeBlocked(e, c, weapons[1]!, x)) : 'No weapons') },
-      provokes: !!o.ranged, ...(weapons ? { attack: weapons[0]!, preview: (x: Creature) => { const [crit, hit] = strikePreview(e, c, weapons[1]!, x, { map: e.mapPenalty(c, weapons[1]!, x, t.attacks + 1), ...o.opts(1, weapons[1]!), followThrough: true }).odds; return { ...strikePreview(e, c, weapons[0]!, x), also: `Then ${weapons[1] === weapons[0] ? 'again' : weapons[1]!.name} at ${Math.round((crit + hit) * 100)}%` }; } } : {}),
+      provokes: !!o.ranged, ...(weapons ? { attack: weapons[0]!, preview: (x: Creature) => { const [crit, hit] = strikePreview(e, c, weapons[1]!, x, { map: e.mapPenalty(c, weapons[1]!, x, t.attacks + 1), ...o.opts(1, weapons[1]!), followThrough: true }).odds; return { ...strikePreview(e, c, weapons[0]!, x), also: `Then ${weapons[1] === weapons[0] ? 'again' : weapons[1]!.name} at ${Math.round((crit + hit) * 100)}%${pencilReady(c) ? ' if the pencil is still ready' : ''}` }; } } : {}),
       run: function* (x) {
         if (o.flourish) t.flourish = true;
         const target = one(x);
@@ -429,6 +430,7 @@ export function actionsFor(e: Encounter, c: Creature): Action[] {
     },
   });
 
+  if (has(c, 'boxcamera')) add(takePicture(e, c));
   if (has(c, 'theatre')) add(castShadow(e, c));
   if (has(c, 'bandstand')) add(startParade(e, c));
   if (has(c, 'kingfisher')) add(flyKingfisher(e, c));

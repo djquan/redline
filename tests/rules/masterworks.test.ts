@@ -1,7 +1,7 @@
 import { decide } from '../../src/rules/ai';
 import { ferryChest, millChest, signalChest } from '../../src/story/relief-fund';
 import { expect, test } from 'vitest';
-import { actionsFor } from '../../src/rules/actions';
+import { actionsFor, strikePreview } from '../../src/rules/actions';
 import { BOONS, FINDS } from '../../src/rules/boons';
 import { SeededRng } from '../../src/rules/core';
 import { PREMADES } from '../../src/rules/premades';
@@ -237,6 +237,7 @@ test('even a collector with every prior drop still has fresh treasures to look f
     [5, ['glasshouse', 'mitt']],
     [6, ['bandstand', 'snail']],
     [7, ['theatre', 'alleycat']],
+    [8, ['pencil', 'boxcamera']],
   ] as const) {
     w.tale.level = level;
     const draw = () => spoils(rng, w.tale, w.party(), 1, false);
@@ -319,4 +320,86 @@ for (const item of ['mitt', 'theatre']) test(item + ' intercepts a direct flask 
   expect(target.persistent).toEqual({});
   expect(events.filter(ev => ev.t === 'hurt')).toEqual([]);
   expect(thrower.items['alchemists-fire']).toBe(0);
+});
+
+test('a Red Pencil corrects one narrow Strike miss and the forecast counts just those rolls', () => {
+  for (const luck of [-1, 0, 1]) {
+    const tally = [0, 0, 0];
+    let chance: number[] = [];
+    for (let i = 1; i <= 20; i++) for (let j = 1; j <= (luck ? 20 : 1); j++) {
+      const c = hero('maren'), dog = foe('wolf'), sword = c.attacks[0]!;
+      BOONS.pencil!.grant(c);
+      const dice: [number, number][] = [[i, 20]];
+      if (luck) dice.push([j, 20]);
+      if (luck) c.effects.push({ id: luck === 1 ? 'inspired' : 'foretold', source: c.id, name: 'Fortune' });
+      const e = arena([[c, 2, 2], [dog, 3, 2]], new LoadedDice([...dice, [3, 8]]));
+      dog.ac = e.attackBonus(c, sword, dog).total + 12;
+      const tip = strikePreview(e, c, sword, dog);
+      chance = tip.odds;
+      expect(tip.notes.join(' ')).toContain('Red Pencil');
+      const r = drive(e.strike(c, sword, dog, { hold: true })).result;
+      const die = luck ? (luck === 1 ? Math.max(i, j) : Math.min(i, j)) : i;
+      expect(c.used.has('pencil')).toBe(die === 10 || die === 11);
+      expect(r.degree >= 2).toBe(die >= 10);
+      tally[r.degree === 3 ? 0 : r.degree === 2 ? 1 : 2]!++;
+    }
+    tally.forEach((n, i) => expect(chance[i]).toBeCloseTo(n / (luck ? 400 : 20)));
+  }
+});
+
+test('a second miss stays a miss, even when the turn is fresh', () => {
+  const c = hero('maren'), dog = foe('wolf'), sword = c.attacks[0]!;
+  const e = arena([[c, 1, 1], [dog, 2, 1]], new LoadedDice([[9, 20], [3, 8], [9, 20]]));
+  dog.ac = e.attackBonus(c, sword, dog).total + 10;
+  BOONS.pencil!.grant(c);
+  expect(drive(e.strike(c, sword, dog, { hold: true })).result.degree).toBe(2);
+  c.turn.attacks = 0;
+  expect(strikePreview(e, c, sword, dog).notes.join(' ')).not.toContain('Red Pencil');
+  expect(drive(e.strike(c, sword, dog, { hold: true })).result.degree).toBe(1);
+});
+
+test('the Box Camera returns its subject at the end of their turn and never displaces another occupant', () => {
+  for (const occupied of [false, true]) {
+    const c = hero('grukka'), ally = hero('maren'), dog = foe('wolf');
+    const e = arena([[c, 2, 2], [ally, 3, 3], [dog, 14, 2]]);
+    c.initiative = 100; ally.initiative = 70;
+    BOONS.boxcamera!.grant(c);
+    const shoot = (id: string) => act(e, c, 'take-picture', { creatures: [id] });
+    shoot(dog.id);
+    expect(c.turn.actions).toBe(3);
+    shoot(ally.id);
+    expect(ally.effects.find(f => f.id === 'snapshot')?.note).toBe('3,3');
+    shoot(c.id);
+    expect(c.turn.actions).toBe(2);
+    ally.pos = { x: 6, y: 3 };
+    if (occupied) c.pos = { x: 3, y: 3 };
+    const game = e.run();
+    for (let n = game.next(); !n.done; n = game.next({ action: 'end' })) {
+      if ('event' in n.value && n.value.event.t === 'turn' && n.value.event.id === dog.id) break;
+    }
+    expect(ally.effects.some(f => f.id === 'snapshot')).toBe(false);
+    expect(ally.pos).toEqual({ x: occupied ? 6 : 3, y: 3 });
+  }
+});
+
+test('photograph a charging melee foe with the last action and send it back after its turn', () => {
+  const c = hero('grukka'), dog = foe('wolf');
+  const e = arena([[c, 3, 3], [dog, 11, 3]]);
+  BOONS.boxcamera!.grant(c);
+  c.turn.actions = 1;
+  c.initiative = 90;
+  const a = decide(e, c);
+  expect(a).toMatchObject({ action: 'take-picture', target: { creatures: [dog.id] } });
+  act(e, c, a.action, a.target);
+  const game = e.run();
+  let stepped = false;
+  for (let n = game.next(); !n.done; n = game.next({ action: 'end' })) {
+    if (!('event' in n.value)) continue;
+    const ev = n.value.event;
+    if (ev.t === 'step' && ev.id === dog.id && ev.kind !== 'fold') stepped = true;
+    if (ev.t === 'round' && ev.round === 4) break;
+  }
+  expect(stepped).toBe(true);
+  expect(dog.pos).toEqual({ x: 11, y: 3 });
+  expect(dog.effects.find(f => f.id === 'snapshot')).toBeUndefined();
 });

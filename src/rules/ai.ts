@@ -132,6 +132,13 @@ function choose(e: Encounter, c: Creature): Command {
       for (const p of cells) checked.add(key(p));
     }
   }
+  const camera = find('take-picture')?.aim;
+  if (camera?.kind === 'creature' && c.turn.actions === 1 && !e.threats(c).length) {
+    const party = [c, ...e.allies(c)];
+    const runner = foes.find(f => !camera.why(f) && f.attacks.every(a => a.melee) &&
+      f.role !== 'caster' && e.speed(f) > 10 && party.every(x => e.gap(f, x) >= 20));
+    if (runner) return { action: 'take-picture', target: { creatures: [runner.id] } };
+  }
   const plan = anchor !== c && maneuver(e, c, foes, find);
   if (plan) return plan;
 

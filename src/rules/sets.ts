@@ -14,7 +14,7 @@ export const SETS: GearSet[] = [
     text: '+1 Armor Class.', grant(c) { c.ac++; },
   },
   {
-    name: 'Express Service', pieces: ['boots', 'dash', 'shoulder', 'coat', 'reins', 'back-stair-key', 'compass', 'skipper', 'green-laces', 'pilot', 'bandstand'],
+    name: 'Express Service', pieces: ['boots', 'dash', 'shoulder', 'coat', 'reins', 'back-stair-key', 'compass', 'skipper', 'green-laces', 'pilot', 'bandstand', 'boxcamera'],
     text: '+5 feet of Speed and +1 to Reflex saves.', grant(c) { c.speed += 5; c.saves.ref++; },
   },
   {
@@ -22,7 +22,7 @@ export const SETS: GearSet[] = [
     text: 'Each time you receive healing in a fight, recover 2 extra HP.', grant(c) { c.feats.add('house-call'); },
   },
   {
-    name: 'Line Crew', pieces: ['spark', 'maul', 'punch', 'overhead', 'coil', 'radio', 'stormjar'],
+    name: 'Line Crew', pieces: ['spark', 'maul', 'punch', 'overhead', 'coil', 'radio', 'stormjar', 'pencil'],
     text: 'Strikes deal 1 extra electricity damage.',
     grant(c) {
       for (const a of [...c.attacks, ...(c.altAttacks ?? [])]) a.extra = [...(a.extra ?? []), { dice: '1', type: 'electricity' }];

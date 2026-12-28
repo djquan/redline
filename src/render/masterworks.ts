@@ -52,8 +52,45 @@ function mitt() {
   return finish();
 }
 
-export const workPins = [['pilot', pilotPin], ['snail', snailPin], ['alleycat', catPin]] as const;
-export const workBags = [['theatre', theatre], ['bandstand', bandstand], ['glasshouse', glasshouse], ['mitt', mitt], ['kingfisher', kingfisher], ['stormjar', stormJar]] as const;
+export const workPins = [['pilot', pilotPin], ['snail', snailPin], ['alleycat', catPin], ['pencil', pencil]] as const;
+export const workBags = [['boxcamera', boxCamera], ['theatre', theatre], ['bandstand', bandstand], ['glasshouse', glasshouse], ['mitt', mitt], ['kingfisher', kingfisher], ['stormjar', stormJar]] as const;
+
+function pencil() {
+  const { panel, round, finish } = swatch('proofreader');
+  const part = (color: string, top: number, base: number, y: number, height: number) => {
+    const piece = round(color, top, base, height, 0.63 * y, 0.78 * y, 0);
+    piece.rotation.z = -0.68;
+  };
+  part('#cd3441', 0.039, 0.039, -0.038, 0.217);
+  part('#f2c692', 0.039, 0.009, -0.178, 0.069);
+  part('#990f3c', 0.011, 0, -0.221, 0.021);
+  part(brass, 0.048, 0.048, 0.112, 0.131);
+  part(cream, 0.049, 0.049, 0.166, 0.012);
+  part('#c43f59', 0.041, 0.041, 0.195, 0.037);
+  panel(navy, 0.019, 0.134, 0.03, -0.007, 0.088, 0, -0.68);
+  panel(brass, 0.026, 0.124, 0.036, -0.014, 0.094, 0, -0.68);
+  return finish();
+}
+
+function boxCamera() {
+  const { panel, oval, round, cord, finish } = swatch('you-were-here');
+  const sea = '#205561';
+  cord(strap, 0.019, [[-0.214,0,0],[-0.224,0.152,-0.062],[0,0.236,-0.039],[0.246,0.149,-0.063],[0.214,0,0]]);
+  panel(sea, 0.447, 0.251, 0.192, 0, -0.02, 0);
+  panel(brass, 0.459, 0.025, 0.201, 0, -0.156, 0);
+  panel(cream, 0.461, 0.061, 0.203, 0, 0.084, 0);
+  panel(navy, 0.101, 0.049, 0.109, 0, 0.138, 0);
+  panel('#85d7ec', 0.078, 0.026, 0.02, 0, 0.138, 0.059);
+  round('#e1384c', 0.036, 0.036, 0.038, -0.149, 0.131, 0);
+  round(brass, 0.05, 0.05, 0.062, 0.138, 0.131, 0);
+  for (const [color, radius, depth] of [[brass,0.113,0.116],[navy,0.102,0.149],[cream,0.091,0.166],['#2c2c5d',0.078,0.181]] as const) {
+    round(color, radius, radius, 0.04, 0, -0.019, depth).rotation.x = Math.PI / 2;
+  }
+  oval('#65bdda', 0.047, 0.048, 0.018, 0, -0.02, 0.195);
+  oval(cream, 0.017, 0.017, 0.008, -0.02, 0.002, 0.212);
+  panel(cream, 0.069, 0.034, 0.012, 0.157, -0.071, 0.101, -0.13);
+  return finish();
+}
 
 function theatre() {
   const { panel, round, oval, finish } = swatch('man-in-the-moon');

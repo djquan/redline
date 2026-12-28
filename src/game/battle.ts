@@ -518,6 +518,12 @@ export class Battle {
         for (const at of targets) stage.effects.sparks(at, '#ffe5a1');
         return stage.wait(0.28);
       }
+      case 'snapshot':
+        stage.lookAtUnit(ev.id);
+        sound.play('click');
+        if (!stage.reduced) stage.effects.flash(stage.middle(ev.id), '#ffdf94', 2, 0.26);
+        stage.effects.ring(stage.middle(ev.id), '#ffdc93', 1.1, 0.32);
+        return stage.wait(0.29);
       case 'shadow':
         stage.lookAtUnit(ev.id);
         sound.play(ev.torn ? 'block' : 'cast');
@@ -631,6 +637,7 @@ export class Battle {
   // through the next event or decision, including a restored turn.
   private postures() {
     const { e, stage } = this;
+    const photographs: Pt[] = [];
     for (const c of e.creatures) {
       const live = alive(c), shield = c.shield;
       const ready = live && shield && shield.hp * 2 > shield.maxHp;
@@ -641,9 +648,12 @@ export class Battle {
       if (live) actor?.lie(condition(c, 'prone') > 0);
       const line = live && c.effects.find(f => f.rope);
       actor?.ropedBy(line ? stage.units.get(line.source)?.actor : undefined);
+      const photo = live && c.effects.find(f => f.id === 'snapshot')?.note;
+      if (photo) photographs.push(...e.cells(c, unkey(photo)));
       actor?.mark(c.dead ? [] : c.effects);
       actor?.defend(!!ready && shield.raised, live && c.effects.some(x => x.id === 'shield-spell'), guard);
     }
+    if (photographs.length || stage.photographs.root.visible) stage.photographs.show(photographs);
   }
   private refresh(id: string) { const c = this.e.get(id); this.stage.setHealth(id, c.hp / c.maxHp); this.hud.refresh(); }
 
@@ -860,8 +870,8 @@ export class Battle {
           }
         } else if (a.aim.kind === 'creature') {
           const aim = a.aim, legal = e.creatures.filter((x) => aim.why(x) === null);
-          if (a.id === 'signature') {
-            // Change Places accepts both friends and foes, with different consequences.
+          if (a.id === 'signature' || a.id === 'take-picture') {
+            // The same action can target either side.
             groups.aid = legal.filter(x => x.side === c.side).flatMap(x => e.cells(x));
             groups.reach = legal.filter(x => x.side !== c.side).flatMap(x => e.cells(x));
           } else {

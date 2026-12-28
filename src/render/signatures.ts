@@ -12,16 +12,21 @@ const gold = '#ffcc67', ivory = '#fff4c9', navy = '#212b4d';
 const front = CAMERA_OFFSET.clone().normalize();
 const right = new THREE.Vector3(1, 0, -1).normalize();
 
-export const lastingMoves = ['gate', 'cornered', 'encore', 'foretold', 'bellwire', 'promised-return', 'paper-shadow'] as const satisfies readonly (SignatureMove | 'bellwire' | 'promised-return' | 'paper-shadow')[];
+export const lastingMoves = ['gate', 'cornered', 'encore', 'foretold', 'bellwire', 'promised-return', 'paper-shadow', 'snapshot'] as const satisfies readonly (SignatureMove | 'bellwire' | 'promised-return' | 'paper-shadow' | 'snapshot')[];
 export type LastingMove = typeof lastingMoves[number];
 
 /** Small enamel pins on the near rim of the base, one per active effect. */
 export function pin(move: LastingMove) {
   const { round, panel, finish } = swatch('mark-' + move);
-  const colors = { 'paper-shadow': '#423075', gate: '#245685', cornered: '#75162c', encore: navy, foretold: '#593089', bellwire: '#135455', 'promised-return': '#943351' };
+  const colors = { snapshot: '#286677', 'paper-shadow': '#423075', gate: '#245685', cornered: '#75162c', encore: navy, foretold: '#593089', bellwire: '#135455', 'promised-return': '#943351' };
   round(gold, 0.32, 0.32, 0.04, 0, 0, 0).rotation.x = Math.PI / 2;
   round(colors[move], 0.277, 0.277, 0.04, 0, 0, 0.03).rotation.x = Math.PI / 2;
   switch (move) {
+    case 'snapshot':
+      panel(ivory, 0.376, 0.231, 0.028, 0, -0.018, 0.067);
+      panel(gold, 0.125, 0.056, 0.035, -0.085, 0.123, 0.076);
+      round(navy, 0.088, 0.088, 0.05, 0, -0.014, 0.11).rotation.x = Math.PI / 2;
+      break;
     case 'paper-shadow':
       panel(gold, 0.285, 0.298, 0.026, 0.049, 0.028, 0.073);
       panel(navy, 0.288, 0.284, 0.018, -0.044, -0.026, 0.098);

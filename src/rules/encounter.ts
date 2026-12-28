@@ -1,4 +1,4 @@
-import { catchMissile, hideCat, tinSnail } from './masterworks';
+import { catchMissile, developPicture, hideCat, narrowMiss, pencilReady, tinSnail } from './masterworks';
 import { TicketRoll } from './ticket-roll';
 import { Trolley } from './trolley';
 import { MemoryBelt, type Belts } from './memory-belt';
@@ -43,6 +43,7 @@ export type GameEvent =
   | { t: 'turn'; id: string }
   | { t: 'step'; id: string; to: Pt; kind: 'walk' | 'step' | 'forced' | 'crawl' | 'vault' | 'return' | 'fold'; over?: string; leaving?: string }
   | { t: 'kingfisher'; id: string; target: string }
+  | { t: 'snapshot'; id: string }
   | { t: 'shadow'; id: string; torn: boolean }
   | { t: 'parade'; id: string; targets: string[] }
   | { t: 'stormjar'; id: string; targets: string[] }
@@ -790,6 +791,12 @@ export class Encounter {
         this.spendReaction(target); target.shield.raised = true; dc += target.shield.ac; r.degree = raised; r.dc = dc;
       }
     }
+    if (pencilReady(c) && narrowMiss(r.degree, r.total, dc)) {
+      c.used.add('pencil');
+      r.degree = 2;
+      r.detail += ' · Red Pencil corrects a miss by ' + (dc - r.total);
+      yield this.log(c.name + ' crosses out the miss with the Red Pencil.', 'good');
+    }
     if (r.degree === 3 && target.immune.includes('critical-hits')) r.degree = 2;
     yield { event: { t: 'swing', id: c.id, target: target.id, attack, degree: r.degree, ...(crossfire && { crossfire }), parting: !!o.parting } };
     const verb = ['fumbles against', 'misses', 'hits', 'critically hits'][r.degree]!;
@@ -1414,6 +1421,7 @@ export class Encounter {
     if (this.burning(c)) yield* this.scorch(c);
     const ease = has(c, 'dwarven-doughtiness') ? 2 : 1;
     c.effects = c.effects.flatMap((e) => (e.condition?.id !== 'frightened' ? [e] : e.condition.value > ease ? [{ ...e, condition: { ...e.condition, value: e.condition.value - ease } }] : []));
+    yield* developPicture(this, c);
     this.expire(c, 'end');
     c.acted = true;
     this.checkOver();

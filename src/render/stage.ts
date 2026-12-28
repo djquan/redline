@@ -19,7 +19,7 @@ import { openDrawing, foxDrawer } from './fox-drawer';
 import { thursdayPaper } from './thursday';
 import { reversePhoto } from './instant';
 import { spillways } from './spillways';
-import { recordedFloor } from './playback';
+import { photoFloor, recordedFloor } from './playback';
 import { longDistance } from './long-distance';
 import { lockPath, signalBox } from './signal-box';
 import { firstStation } from './first-station';
@@ -266,6 +266,7 @@ export class Stage {
   private cable?: () => void;
   private records?: (dt: number, t: number, instant: boolean) => void;
   readonly recorded = recordedFloor();
+  readonly photographs = photoFloor();
   private readonly signals = new THREE.Group();
   private cables?: ReturnType<typeof liveCables>;
   private readonly track = expressWarning();
@@ -280,7 +281,7 @@ export class Stage {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     host.append(this.renderer.domElement, this.overlay);
     this.overlay.className = 'stage-overlay';
-    this.world.add(this.set, this.effects.root, this.signals, this.recorded.root, this.track, this.landing);
+    this.world.add(this.set, this.effects.root, this.signals, this.recorded.root, this.photographs.root, this.track, this.landing);
     for (const t of Object.keys(TINTS) as Tint[]) {
       const [color, opacity] = TINTS[t];
       const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(UNIT * 0.93, UNIT * 0.93).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, toneMapped: false }), 600);
@@ -546,6 +547,7 @@ export class Stage {
     if (this.grid) this.grid.visible = on;
     if (!on) {
       this.clearCombatText();
+      this.photographs.show([]);
       this.track.visible = false;
       for (const unit of this.units.values()) {
         unit.actor.defend(false, false);
