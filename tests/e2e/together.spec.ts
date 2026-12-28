@@ -1010,3 +1010,35 @@ test('both riders see Ellis come up from the pit and agree on his first lesson',
   }
   expect(errors).toEqual([]);
 });
+
+test('both riders see the same harvest after a guest asks for the Siding', async ({ page: host, browser }) => {
+  test.setTimeout(tableTimeout);
+  const { friend, errors } = await sitDown(host, browser, 'siding-3', ['fizzwick'], w => {
+    w.tale.letter = { id: 'terminus', to: 'Rowan' };
+    w.tale.level = 3;
+    w.flag('radio-line');
+  });
+  const both = [host, friend];
+  const arrive = (selector: string) => Promise.all(both.map(p => pages(p, () => p.locator(selector).isVisible())));
+  const marker = '.marker:has-text("Paper bag")', choice = '[data-choice=sow-siding]';
+  await arrive(marker);
+  await host.locator(marker).click();
+  await arrive(choice);
+  await friend.locator(choice).click();
+  await expect(host.locator(choice)).toContainText('Bob would do this', slow);
+  await host.locator(choice).click();
+  for (const p of both) {
+    await expect(p.locator('.dialogue:visible')).toContainText('grain is bending', slow);
+    await expect.poll(() => p.evaluate(() => {
+      const world = window.redline.stage.world;
+      return [world.getObjectByName('barley-bag')?.visible, world.getObjectByName('barley-field')?.visible];
+    })).toEqual([false, true]);
+  }
+  await arrive('.marker:has-text("Lie down")');
+  for (const p of both) {
+    await expect(p.locator(marker)).toHaveCount(0);
+    await p.locator('.open-pack').click();
+    await expect(p.locator('.story-items')).toContainText('first green shoots');
+  }
+  expect(errors).toEqual([]);
+});

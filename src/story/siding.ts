@@ -1,3 +1,4 @@
+import { barleyWaiting, harvest, packet } from './barley';
 import { enrolled, secondLesson, student } from './night-class';
 import { BESIDE_SMITH, CAMP_DETAILS, type CampDetail, MORNING_MARK, SLATE, WALL } from '../world/camp';
 import { bedtime, firstBed, lodgers } from './bedtime';
@@ -257,6 +258,7 @@ async function camp(d: Director, w: World, night: 0 | 1 | 2, title: string, late
   if (paid && paid !== 'pip') await d.showObject(MEMORIAL[paid], true);
   if (night === 2) {
     await d.showObject('siding-platform', true);
+    if (barleyWaiting(w.tale)) await d.showObject('barley-bag', true);
     await d.departures('LAST TRAIN');
   }
   if (night === 0) await d.look({ x: 15.35, y: 7.65 }, 1.47);
@@ -293,6 +295,7 @@ async function camp(d: Director, w: World, night: 0 | 1 | 2, title: string, late
     const slate = picture ? { id: 'ruth', label: 'Ruth’s drawing', done: talked.has('ruth') }
       : { id: 'house', label: kept ? slateLabel(w, kept) : 'Blue house', done: sheltered || talked.has('house') };
     const spot = await d.roam([
+      ...(night === 2 && (barleyWaiting(w.tale) || w.has('sow-siding')) ? [{ ...packet, done: w.has('sow-siding') }] : []),
       ...(sheltered ? [{ ...firstBed, done: talked.has(firstBed.id) }] : []),
       ...(drawing ? [{ ...slate, model: 'blue-house', at: SLATE, height: 2.65, footprint: [SLATE] }] : []),
       ...(label ? [{ id: 'trunk', label, at: TRUNK }] : []),
@@ -316,6 +319,7 @@ async function camp(d: Director, w: World, night: 0 | 1 | 2, title: string, late
     }
     talked.add(spot);
     if (spot === 'house' && artists) await blueHouse(d, w, artists);
+    else if (spot === packet.id) await harvest(d, w, SPOTS.fizzwick.at);
     else if (spot === student.id) await secondLesson(d, w);
     else if (spot === firstBed.id) await bedtime(d, w);
     else if (spot === 'ruth') {
@@ -407,6 +411,7 @@ const campLead = (night: number) => (w: World, scene: string, exploring: boolean
     return `There’s room for one more line on the recipe for ${recipe.name.toLowerCase()}. Choose “${recipe.pan ? 'Tend the pan' : 'Tend the pot'}” at the fire.`;
   }
   if (night < 2 && !recipe && !w.has('skip-pot-' + night) && availableRecipes(w).length) return 'Talk to a companion, then check the fire to cook together. You can also visit the taxi and your trunk before you lie down.';
+  if (night === 2 && barleyWaiting(w.tale)) return 'Look for An’s paper bag by the yellow line before you lie down.';
   if (night === 2 && recipe && !w.has('supper-packed') && !w.has('supper-shared')) return 'There’s one helping left by the fire. Decide who should have it before you lie down.';
   return 'Talk to your companions, check your trunk or visit the taxi. Lie down when you’re ready to leave camp.';
 };

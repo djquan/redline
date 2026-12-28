@@ -92,6 +92,7 @@ export async function read(seed: number, o: { lootSeed?: number; letter?: Parame
         if ((item === 'dropped-permit' || item === 'lowered-bows') && scene !== 'georgetown') wrong('not on M Street');
         if (item === 'maren-shield' && scene !== 'tavern') wrong('no chair here');
         if (item === 'dreg-phone' && scene !== 'ruin') wrong('no Dreg here');
+        if ((item === 'barley-bag' || item === 'barley-field') && scene !== 'siding') wrong('no furrow here');
         if (item === 'taxi-radio' && scene !== 'siding') wrong('no taxi here');
         if ((isCampDetail(item) || item === 'check-pockets' || item === 'siding-dawn' || item === 'siding-platform' || item === 'camp-cups' || item === 'bess-note' || item === 'spare-key') && scene !== 'siding') wrong('no camp here');
         if (item === 'on-air' && scene !== 'studio') wrong('no studio here');

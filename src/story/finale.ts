@@ -1,3 +1,4 @@
+import { passenger, passItOn } from './barley';
 import { enrolled } from './night-class';
 import { handAtDoor } from './dot';
 import { beforeBoarding, LEN, VIOLET, weatherDesk } from './thursday';
@@ -422,6 +423,7 @@ export const DOORS: Chapter = {
     ] : [];
     // Leave the first stretch of aisle clear for the two reunions.
     const waiting = [
+      ...(w.has('sow-train') ? [passenger] : []),
       ...(w.has('vell-relief') && !w.dead('vell') && !w.full ? [{ ...SELA, id: 'extra-sela', at: { x: 10, y: 6 }, facing }] : []),
       ...(w.along('ilyrene') ? [{ ...ABERNATHY, id: 'abernathy', at: { x: 9, y: 7 }, facing }] : []),
       ...(w.has('scarf') || w.bond('brannoch').standing !== 'unmet' || w.has('hessa-forgave') ? [
@@ -473,6 +475,7 @@ export const DOORS: Chapter = {
     await d.say(null, 'It smells like rain on coats. All the way down the aisle, people are turning to look at you.', 'You know these hands. They passed you over their heads to a crack of torchlight. Four of them held the doors apart while you crawled out onto the stone steps at Thornwood.', '“Go and get help,” somebody called after you. “Please.”', 'You remember borrowing a pencil from Hob. There was just room on the notice for the last word.', w.full ? 'There’s one empty seat. There’s a paper cup beside it, still warm.' : 'Among all those people standing, here and there an empty seat. Nobody’s even put a bag down. There’s a paper cup beside yours, still warm.');
     await d.look({ x: 10.3, y: 6.25 }, 0.84);
     await faces(d, w);
+    await passItOn(d, w);
     await d.say(VOICE, 'Doors closing.');
     const love = w.sweetheart, held = hands(w), door = held >= HEAVY;
     if (love && w.along(love)) await d.say(as(love), partingWords(love, w));

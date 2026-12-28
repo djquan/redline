@@ -30,3 +30,6 @@ export const WALL = { x: 3, y: 4 }, BESIDE_SMITH = { x: 8, y: 5 };
 
 /** A slate on the open ground near the lantern post. */
 export const SLATE = { x: 8, y: 12 };
+
+/** By the platform edge, between the crate and the blue house. */
+export const FURROW = { x: 11, y: 12 };

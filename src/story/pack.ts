@@ -48,6 +48,12 @@ export const gloveWaiting = (tale: Tale) => tale.letter?.id === 'open' && atLost
 export function storyItems(tale: Tale) {
   const has = (key: string) => tale.flags.includes(key);
   const items: { icon: string; name: string; text: string }[] = [];
+  if (has('sow-siding') || has('sow-train')) items.push({
+    icon: 'note', name: 'An’s seed packet',
+    text: has('sow-siding') ? 'The first green shoots of barley came up between the tiles at the Siding.'
+      : has('seed-delivered') ? 'An passed the barley down the car to the man with the geranium.'
+      : 'Envelopes for the passengers on the last train. Each one says “To whoever gets off here.”',
+  });
   if (has('inside-collar') || has('outside-collar')) {
     const signed = has('stone-back') ? `“Still here. ${tale.letter?.to}.” ` : '';
     const side = has('inside-collar') ? 'inside' : 'outside';

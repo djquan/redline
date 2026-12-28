@@ -1,3 +1,4 @@
+import { littleField, lunchBag, seedPrint } from './barley';
 import { rollBook } from './night-class';
 import { laundry, nameTape, signedStone } from './wash';
 import { returnAddress } from './air-mail';
@@ -215,6 +216,7 @@ export class Stage {
   private street?: Awaited<ReturnType<typeof stationSteps>>;
   private readonly fires = new THREE.Group();
   private firelight?: ReturnType<typeof burningOil>;
+  private barley?: ReturnType<typeof littleField>;
   private washing?: ReturnType<typeof laundry>;
   private crossing?: ReturnType<typeof nightFerry>;
   private readonly landing = landingSquare();
@@ -546,6 +548,7 @@ export class Stage {
     this.alertLights = undefined;
     this.mist = undefined;
     this.leak = undefined;
+    this.barley = undefined;
     this.washing = undefined;
     this.crossing = undefined;
     this.showSignals([]);
@@ -756,6 +759,7 @@ export class Stage {
   }
 
   perform(shot: StoryShot | { print: HTMLCanvasElement }, hero: string) {
+    if (typeof shot === 'object' && 'barley' in shot) return this.insert(seedPrint(shot.barley));
     if (typeof shot === 'object' && 'rollBook' in shot) return this.insert(rollBook(shot.rollBook));
     if (typeof shot === 'object' && 'nameTape' in shot) return this.insert(nameTape(shot.nameTape));
     if (typeof shot === 'object' && 'stone' in shot) return this.insert(signedStone(shot.stone));
@@ -1126,6 +1130,11 @@ export class Stage {
     if (name === 'siding-platform') {
       this.camp?.pave(visible);
       return;
+    }
+    if (name === 'barley-bag' && visible && !this.set.getObjectByName(name)) this.set.add(lunchBag());
+    if (name === 'barley-field' && visible && !this.barley) {
+      this.barley = littleField(animate && !this.reduced);
+      this.set.add(this.barley.group);
     }
     if (name === 'wash-line') {
       if (visible && !this.washing) {
@@ -1964,6 +1973,7 @@ export class Stage {
     this.camp?.tick(t, instant);
     this.woods?.tick?.(t, instant);
     this.mall?.tick(t, instant);
+    this.barley?.tick(t, dt, instant);
     this.washing?.tick(t, dt, instant);
     if (!instant) this.river?.tick(dt);
     if (!instant && this.rain) this.rain.offset.y = (this.rain.offset.y + dt * 0.62) % 1;

@@ -14362,3 +14362,93 @@ for (const maps of [true, false]) test(`Ellis goes to night school for ${maps ? 
   await expect(line).toContainText(maps ? 'no lips' : 'pointed hat');
   await register();
 });
+
+for (const take of [false, true]) test(`An’s barley grows ${take ? 'on the last train' : 'at the Siding'} after a folded-screen save`, async ({ page }) => {
+  test.setTimeout(100_000);
+  const folded = { width: 344, height: 545 }, landscape = { width: 751, height: 390 };
+  const settings = { largeText: true, pace: 4, reduceMotion: take };
+  await page.setViewportSize(folded);
+  await openStory(page, 'siding-3', tale(take ? ['fizzwick', 'maren', 'brannoch', 'ilyrene'] : [], w => {
+    w.tale.letter = { id: 'terminus', to: 'Rowan' };
+    w.tale.level = 3;
+    w.flag(take ? 'radio-line' : 'radio-air');
+    if (!take) { w.bury('fizzwick'); w.part('fizzwick', 'dead'); }
+  }), 7, settings);
+  const next = page.locator('.dialogue:visible .next'), line = page.locator('.dialogue:visible');
+  const resume = async () => {
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+  };
+  const picture = (kind: string) => expect.poll(() => readableInsert(page, 'barley-' + kind + '-print')).toBe(true);
+  const visible = (name: string) => page.evaluate(key => {
+    const stage = window.redline.stage, item = stage.world.getObjectByName(key);
+    if (!item?.visible) return false;
+    const point = stage.project(item.getWorldPosition(item.position.clone()));
+    return document.elementFromPoint(point.x, point.y) === stage.renderer.domElement;
+  }, name);
+  const ripe = () => page.evaluate(() => {
+    const field = window.redline.stage.world.getObjectByName('barley-field');
+    return field?.children.filter(c => c.name === 'barley-tuft' && c.scale.y === 1).length;
+  });
+  await reach(page, '.marker:has-text("Paper bag")');
+  await expect(line).toContainText('lunch bag');
+  await expect.poll(() => visible('barley-bag')).toBe(true);
+  await next.tap();
+  await expect(line).toContainText('chair goes back');
+  await picture('bag');
+  await page.setViewportSize(landscape);
+  await picture('bag');
+  await next.tap();
+  await expect(line).toContainText(take ? 'Was it the tune?' : 'out loud for Fizzwick');
+  await reach(page, take ? '[data-choice=sow-train]' : '[data-choice=sow-siding]');
+  await page.setViewportSize(folded);
+  if (take) await picture('seed');
+  else {
+    await expect.poll(() => visible('barley-field')).toBe(true);
+    await expect.poll(ripe).toBe(5);
+  }
+  await resume();
+  if (take) {
+    await picture('seed');
+    await next.tap();
+    await expect(line).toContainText('Covers everybody');
+  } else {
+    await expect.poll(ripe).toBe(5);
+    await expect.poll(() => visible('barley-field')).toBe(true);
+  }
+  await next.tap();
+  await page.locator('.marker:has-text("Lie down")').waitFor();
+  await expect(page.locator('.marker:has-text("Paper bag")')).toHaveCount(0);
+  await page.locator('.open-pack').tap();
+  await expect(page.locator('.souvenir:has-text("An’s seed packet")')).toContainText(take ? 'Envelopes' : 'green shoots');
+  await page.locator('.pack [data-back]').tap();
+  const { tale: after } = await saved(page);
+  expect(after.flags.includes('song')).toBe(take);
+  await openStory(page, 'doors', after, 7, settings);
+  if (take) {
+    await reach(page, '.dialogue:has-text("Two little grease spots") .next');
+    await expect(line).toContainText('That’s my lunch');
+    await expect.poll(() => visible('barley-bag')).toBe(true);
+    await expect.poll(() => visible('an-envelope')).toBe(true);
+    await next.tap();
+    await expect(line).toContainText('coffee ring');
+    await picture('coffee');
+    await picture('lunch');
+    await resume();
+    await picture('coffee');
+    await picture('lunch');
+    await next.tap();
+    await expect(line).toContainText('I’m An.');
+    await page.setViewportSize(landscape);
+    await next.tap();
+    await expect(line).toContainText('Do you like barley?');
+    await expect.poll(() => visible('barley-bag')).toBe(true);
+    await reach(page, '[data-choice=song]');
+  } else await reach(page, '[data-choice=drive]');
+  await page.setViewportSize({ width: 704, height: 850 });
+  await reach(page, '.dialogue:has-text("in the reply") .next');
+  await expect(line).toContainText(take ? 'dental floss' : 'first harvest');
+  await picture(take ? 'flower' : 'bread');
+  await page.setViewportSize({ width: 320, height: 480 });
+  await picture(take ? 'flower' : 'bread');
+});
