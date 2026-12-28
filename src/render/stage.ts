@@ -1653,23 +1653,35 @@ export class Stage {
     }
     // In tight groups the listener can be directly behind the speaker.
     // Sample stable origins so an idle animation can't flip the label back and forth.
-    if (speaker && !this.performance?.nameSide && (roomRight || roomLeft) && y(1) < bounds.height - i.bottom) {
+    let below = 0;
+    if (speaker && !this.performance?.nameSide && y(1) < bounds.height - i.bottom) {
       const faces: Pt[] = [];
       for (const other of this.units.values()) {
         const { root, height } = other.actor;
         if (other === u || !root.visible) continue;
         faces.push(this.project(root.position.clone().setY(root.position.y + height * 0.74), bounds));
       }
-      const blocked = (dir: number) => faces.some(p => Math.abs(p.x - x(dir)) < half && Math.abs(p.y - y(dir) + height / 2) < height / 2 + 6);
+      const blocked = (dir: number, bottom = y(dir)) => faces.some(p => Math.abs(p.x - x(dir)) < half && Math.abs(p.y - bottom + height / 2) < height / 2 + 6);
       if (blocked(side)) {
         if (roomRight && !blocked(1)) side = 1;
         else if (roomLeft && !blocked(-1)) side = -1;
+        else if (side && at.y >= top - 4 && !blocked(0)) side = 0;
+        else {
+          // On a narrow phone a long name can span the entire back row.
+          // Point up from the speaker's feet if the foreground is clear.
+          const bottom = this.project(u.actor.root.position.clone(), bounds).y + 12 + height;
+          if (bottom < bounds.height - i.bottom && !blocked(0, bottom)) {
+            side = 0;
+            below = bottom;
+          }
+        }
       }
     }
     el.classList.toggle('name-right', side === 1);
     el.classList.toggle('name-left', side === -1);
+    el.classList.toggle('name-below', below > 0);
     el.style.left = `${x(side)}px`;
-    el.style.top = `${y(side)}px`;
+    el.style.top = `${below || y(side)}px`;
   }
 
   project(v: THREE.Vector3, r = this.host.getBoundingClientRect()): { x: number; y: number } { const p = v.project(this.camera); return { x: ((p.x + 1) / 2) * r.width, y: ((1 - p.y) / 2) * r.height }; }

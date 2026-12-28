@@ -6411,24 +6411,54 @@ test('a short phone shows Fizzwick’s whole warning and Continue at large text'
   await expect(panel.locator('[data-choice=talk]')).toBeVisible();
 });
 
+async function checkConversation(page: Page, ...ids: string[]) {
+  for (const [width, height] of [[344, 545], [568, 320], [751, 390], [704, 850]] as const) {
+    await page.setViewportSize({ width, height });
+    await expect.poll(() => page.locator('.speaker-name').evaluate((el, ids) => {
+      const { stage } = window.redline, tag = el.getBoundingClientRect();
+      if (tag.top < 0 || tag.bottom > document.querySelector('.dialogue')!.getBoundingClientRect().top ||
+          document.elementFromPoint(tag.left + tag.width / 2, tag.top + tag.height / 2)?.tagName !== 'CANVAS') return false;
+      return ids.every(id => {
+        const actor = stage.units.get(id)!.actor;
+        if (!actor.root.visible) return false;
+        const { x, y } = stage.project(actor.root.position.clone().setY(actor.root.position.y + actor.height * 0.74));
+        return document.elementFromPoint(x, y)?.tagName === 'CANVAS' &&
+          (x < tag.left || x > tag.right || y < tag.top || y > tag.bottom);
+      });
+    }, ids), { message: String(width) }).toBe(true);
+  }
+}
+
 test('Maren’s name leaves the other side of the conversation visible at Thornwood', async ({ page }) => {
   await page.setViewportSize({ width: 751, height: 390 });
   await openStory(page, 'thornwood', tale(['maren']), 7, { largeText: true, reduceMotion: true });
   await reach(page, '.dialogue:has-text("Dreg, take it OUT") .next');
   const name = page.locator('.speaker-name');
   await expect(name).toHaveText('Maren Holt');
-  for (const [width, height] of [[751, 390], [568, 320], [344, 545], [704, 850]] as const) {
-    await page.setViewportSize({ width, height });
-    await expect.poll(() => name.evaluate(el => {
-      const { stage } = window.redline, tag = el.getBoundingClientRect();
-      return ['maren', 'you'].every(id => {
-        const actor = stage.units.get(id)!.actor;
-        const { x, y } = stage.project(actor.root.position.clone().setY(actor.height * 0.74));
-        return document.elementFromPoint(x, y)?.tagName === 'CANVAS' &&
-          (x < tag.left || x > tag.right || y < tag.top || y > tag.bottom);
-      });
-    }), { message: String(width) }).toBe(true);
-  }
+  await checkConversation(page, 'maren', 'you');
+});
+
+test('Grukka’s invitation leaves the listener in view above the three replies', async ({ page }) => {
+  await page.setViewportSize({ width: 344, height: 545 });
+  await openStory(page, 'kettle', tale([]), 7, { largeText: true, reduceMotion: true });
+  await reach(page, '.marker:has-text("orc watching")');
+  await reach(page, '[data-choice=boots]');
+  await reach(page, '.dialogue:has-text("Six Wardens went into that ruin") .next');
+  await expect(page.locator('[data-choice=share]')).toBeVisible();
+  await checkConversation(page, 'grukka', 'you');
+  await page.locator('[data-choice=share]').tap();
+  await expect(page.locator('.dialogue')).toContainText('I’ll cook');
+});
+
+test('Brannoch can see Maren when she lets the bridge go by', async ({ page }) => {
+  await page.setViewportSize({ width: 344, height: 545 });
+  await openStory(page, 'local', tale(['maren', 'brannoch', 'grukka']), 3, { largeText: true, reduceMotion: true });
+  await reach(page, '[data-choice=skip]');
+  await expect(page.locator('.dialogue')).toContainText('Tollgate Bridge.');
+  await checkConversation(page, 'brannoch', 'maren');
+  await reach(page, '[data-choice=later]');
+  await expect(page.locator('.dialogue')).toContainText('We never have');
+  await checkConversation(page, 'brannoch', 'maren');
 });
 
 test('Dreg has the glowing phone in his mouth until Fizzwick objects, even after Continue', async ({ page }) => {

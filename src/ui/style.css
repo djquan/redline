@@ -88,6 +88,7 @@ kbd { font: 700 11px/1 var(--sign); color: var(--muted); margin-left: 8px; }
 .speaker-name:is(.name-right, .name-left)::after { top: 50%; margin-top: -5px; bottom: auto; }
 .speaker-name.name-right::after { left: 0; }
 .speaker-name.name-left::after { left: 100%; }
+.speaker-name.name-below::after { top: -5px; bottom: auto; }
 @keyframes speak { from { opacity: 0; margin-top: 6px; } }
 @keyframes rise { 0% { opacity: 0; transform: scale(0.8); } 10%, 86% { opacity: 1; transform: scale(1); } 100% { opacity: 0.6; } }
 .marker { position: absolute; left: 0; top: 0; pointer-events: auto; background: #14161ce6; border-color: var(--gold); padding: 9px 12px 7px; white-space: nowrap; }
