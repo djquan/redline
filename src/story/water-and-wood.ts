@@ -45,7 +45,7 @@ export const BLUE: Chapter['play'] = async (d, w) => {
     await d.say(FIN, 'I’ll get the divers. Don’t follow the guards into deep water. Keep them busy for three bells.');
     await d.crowd([]);
     const drowned: Cast[] = [
-      { id: 'skeletal-champion', name: 'Keeper of the Sluice', hp: 24 },
+      { id: 'skeletal-champion', name: 'Keeper of the Sluice', hp: 24, easeBy: [1, 0] },
       { id: 'skeleton-guard', name: 'Sluice Guard' }, { id: 'sewer-ooze', name: 'Black Tide', round: 2 },
       { id: 'skeleton-guard', name: 'Sluice Guard', round: 3 },
     ];

@@ -22,10 +22,10 @@ import { mutiny } from './city';
 import { ABERNATHY, ALDIS, CAROL, MOTHER, DENISE, DREG, EDE, HESSA, HOB, JULES, JUNE, MOTORMAN, NETTLE, RAY, TOMAS, TRAVELLER, VANE, VELL, VOICE, VOLUNTEERS, WET_HAT, WORKER, as, battle, chorus, crowd, only, spoken } from './people';
 import { MATES, type Mate, type World, firstName, namesOf } from './world';
 
-const LAST_CREW: Cast[] = [{ id: 'wight', ...DRIVER, at: { x: 14, y: 4 }, feats: [...DRIVER.feats, 'timetable'], hp: 20 }, { id: 'skeleton-guard' }, { id: 'zombie-shambler', round: 3 }];
+const LAST_CREW: Cast[] = [{ id: 'wight', ...DRIVER, easeBy: [2, 1], at: { x: 14, y: 4 }, feats: [...DRIVER.feats, 'timetable'], hp: 20 }, { id: 'skeleton-guard' }, { id: 'zombie-shambler', round: 3 }];
 const MILO: Required<Speaker> = { name: 'Milo', look: { ...WORKER, body: 'Rogue', hair: '#432d27', cloth: '#efaa38', scale: 0.72, features: ['oilskin'] } };
 const NURSE: Required<Speaker> = { name: 'A nurse, still in scrubs', look: { ...TRAVELLER, cloth: '#3f8f8a' } };
-const PLATFORM: Cast[] = [{ id: 'ruffian-foe', name: DENISE.name, look: DENISE.look, hp: 27 }, { id: 'cultist', hp: 13, name: 'Somebody’s father', look: VANE.look }, { id: 'cultist', hp: 13, ...NURSE }];
+const PLATFORM: Cast[] = [{ id: 'ruffian-foe', name: DENISE.name, look: DENISE.look, hp: 27, easeBy: [1, 0] }, { id: 'cultist', hp: 13, name: 'Somebody’s father', look: VANE.look }, { id: 'cultist', hp: 13, ...NURSE }];
 export const SELA: Required<Speaker> = { name: 'Sela', look: { ...TRAVELLER, body: 'Rogue', cloth: '#3f6374', hair: '#52271c', accent: '#d6a54c', features: ['glow', 'satchel'] } };
 const ghost = (who: Required<Speaker>): Required<Speaker> => ({ name: who.name, look: { ...who.look, features: [...who.look.features, 'glow'] } });
 
@@ -145,7 +145,7 @@ export const LAST_TRAIN: Chapter = {
       await d.meet([LAST_CREW[0]!, { id: 'skeleton-guard', name: 'Ticket collector' }]);
       await d.look({ x: 14, y: 4 }, 0.5, { acting: 'on-the-step' });
       await d.say(null, 'Behind him, the skeleton with the ticket punch sits down on the step, and the two passengers holding the rail let go of it.');
-    } else await battle(d, w, eased ? [{ ...LAST_CREW[0]!, feats: DRIVER.feats }, ...LAST_CREW.slice(1)] : LAST_CREW, { kind: 'leader', id: 'foe-0' });
+    } else await battle(d, w, eased ? [{ ...LAST_CREW[0]!, feats: DRIVER.feats, easeBy: [1, 0] }, ...LAST_CREW.slice(1)] : LAST_CREW, { kind: 'leader', id: 'foe-0' });
     await d.meet([]);
     await d.crowd([...platform(w), { ...driver(w), id: 'extra-driver', at: { x: 13, y: 5 }, facing: { x: 9, y: 7 } }]);
     await d.look({ x: 13, y: 5 }, 0.8, { acting: 'step-aside' });

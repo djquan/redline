@@ -116,7 +116,7 @@ export const SILVER: Chapter['play'] = async (d, w) => {
     await d.say(NILES, 'You’ll want the brass fellow with the key. I’ll get the others clear. Ladies and gentlemen, the smoking room is this way.');
     await d.crowd([]);
     const staff: Cast[] = [
-      { id: 'skeletal-champion', name: 'The Mainspring', hp: 29, feats: ['reactive-strike'] },
+      { id: 'skeletal-champion', name: 'The Mainspring', hp: 29, easeBy: [2, 1], feats: ['reactive-strike'] },
       { id: 'archer-sentry', name: 'Minute Hand', hp: 14 }, { id: 'cultist', name: 'Hour Hand', hp: 14, round: 2 },
     ];
     await d.meet(staff);

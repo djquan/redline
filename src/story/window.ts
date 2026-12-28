@@ -13,7 +13,7 @@ export const ARTHUR = { name: 'Arthur Whitlock', look: { ...HOB.look, features: 
 const clerk = { at: { x: 9, y: 4 }, ...ARTHUR, id: 'extra-arthur', facing: { x: 9, y: 6 } };
 const CLERK = { ...ARTHUR, addressParty: true };
 const CLERKS: Cast[] = [
-  { id: 'skeletal-champion', name: 'The Night Auditor' },
+  { id: 'skeletal-champion', name: 'The Night Auditor', easeBy: [1, 0] },
   { id: 'skeleton-guard', name: 'Original' }, { id: 'skeleton-guard', name: 'Duplicate' },
   { id: 'skeleton-guard', name: 'Triplicate', round: 2 },
 ];
