@@ -18,6 +18,7 @@ import { Playback } from './playback';
 import { TimeCards } from './time-cards';
 import { decide } from './ai';
 
+interface Shove { path: Pt[]; hazard?: Hazard }
 type Direction = 'away' | 'toward' | { toward: Pt };
 type Cause = 'playback' | 'express' | 'oil' | 'reaction' | 'parting';
 interface Fall { id: string; round: number; damage: number; crit: boolean; attacker?: string; cause?: Cause }
@@ -822,6 +823,7 @@ export class Encounter {
           } else yield* this.afflict(target, 'off-guard', 1, c, { when: 'start', who: target.id, turns: 1 });
         }
         else if (attack.onHit === 'blot') yield* this.afflict(target, 'dazzled', 1, c, { when: 'end', who: target.id, turns: 1 });
+        else if (attack.onHit === 'haul') yield* this.haul(c, target);
         else if (attack.onHit === 'reel') yield* this.push(c, target, 5, 'toward');
         else if (attack.onHit === 'scoop') yield* this.push(c, target, 5);
         else if (attack.onHit === 'imp-venom') {
@@ -1067,17 +1069,29 @@ export class Encounter {
     for (const [i, x] of [a, b].entries()) if (!was[i] && alive(x) && this.burning(x)) yield* this.scorch(x);
   }
 
+  /** Bracing or catching the chain on cover makes the winch take the strain. */
+  private *haul(source: Creature, target: Creature): Flow {
+    if (this.gap(source, target) <= 5) return;
+    const { path, hazard } = yield* this.push(source, target, 15, 'toward');
+    if (this.winner || hazard || path.length === 4 || this.gap(source, target) <= 5 || !alive(source)) return;
+    yield this.float(source, 'Chain jammed', 'good');
+    yield this.log(source.name + '’s chain catches. The drum kicks back.', 'good');
+    yield* this.harm(source, [{ type: 'bludgeoning', amount: rollDice(this.rng, '2d6'), label: 'Chain jammed' }], target);
+  }
+
   /** Pushes straight away from the source until something solid stops it. */
-  *push(source: Creature, c: Creature, feet: number, direction: Direction = 'away'): Flow {
+  *push(source: Creature, c: Creature, feet: number, direction: Direction = 'away'): Flow<Shove> {
+    const result = this.shoved(source, c, feet, direction);
     if (has(c, 'doorstop')) {
       yield this.float(c, 'Braced', 'good');
       yield this.log(`${c.name} holds firm with Sylvie’s Doorstop`, 'info');
-      return;
+      return result;
     }
-    const { path, hazard } = this.shoved(source, c, feet, direction);
+    const { path, hazard } = result;
     const step = this.forceStep(source, path.at(-1)!, direction);
     yield* this.walk(c, path, { forced: true });
     if (hazard && alive(c)) yield* this.tumbleInto(c, hazard, path.at(-1)!, step, source);
+    return result;
   }
 
   private forceStep(source: Creature, from: Pt, direction: Direction) {
@@ -1087,7 +1101,7 @@ export class Encounter {
   }
 
   /** Preview forced movement and the hazard at its end without rolling the save. */
-  shoved(source: Creature, c: Creature, feet: number, direction: Direction = 'away'): { path: Pt[]; hazard?: Hazard } {
+  shoved(source: Creature, c: Creature, feet: number, direction: Direction = 'away'): Shove {
     if (has(c, 'doorstop')) return { path: [c.pos] };
     const path = [c.pos];
     for (let i = 0; i < feet / 5; i++) {

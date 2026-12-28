@@ -722,7 +722,7 @@ export class Actor {
     this.setMood('attack');
     if (this.beast) {
       this.restAt = this.time + POUNCE.end;
-      if (!reduced && !this.low && !this.fallen) {
+      if (!a.range && !reduced && !this.low && !this.fallen) {
         const stride = target.clone().sub(this.root.position).setY(0);
         stride.setLength(Math.max(0, stride.length() - this.beast.reach * this.look.scale - 0.36));
         this.lunge = { stride, ...POUNCE };

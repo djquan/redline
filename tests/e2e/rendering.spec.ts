@@ -1769,3 +1769,41 @@ test('the night ferry swims under the platform, with an independent return light
   await page.evaluate(() => window.redline.stage.ferry(3, false));
   expect(await deck()).toEqual([true, true, true, true, true]);
 });
+
+test('ranged creatures stay on their squares while a hook, coal or spark crosses the gap', async ({ page }) => {
+  const { SCENES } = await import('../../src/world/scenes');
+  const { spawnMonster } = await import('../../src/rules/monster');
+  const monsters = ['mudhook', 'receiver', 'red-kite', 'night-shift', 'bell-ray'].map((name, i) => spawnMonster(name, i));
+  await open(page, 7, { pace: 1 });
+  const shots = await page.evaluate(async ({ scene, monsters }) => {
+    const { stage } = window.redline;
+    await stage.load(scene, 'dusk');
+    await stage.addUnit({ ...monsters[1]!, id: 'target', pos: { x: 2, y: 3 } });
+    const result = [];
+    for (const monster of monsters) {
+      const { actor } = (await stage.addUnit({ ...monster, pos: { x: 13, y: 4 } }))!;
+      const body = actor.root.getObjectByName('actor-body')!;
+      const flight: string[] = [];
+      const capture = () => {
+        const shot = stage.effects.root.children.find(o => o.name.startsWith('flying-'));
+        if (shot) flight.push(shot.name);
+      };
+      stage.effects.root.addEventListener('childadded', capture);
+      let travel = 0;
+      const swing = stage.strike(monster.id, 'target', monster.attacks.find(a => a.range)!, 2, () => {});
+      let done = false;
+      void swing.then(() => { done = true; });
+      do {
+        await new Promise(requestAnimationFrame);
+        travel = Math.max(travel, body.position.length());
+      } while (!done);
+      await swing;
+      stage.effects.root.removeEventListener('childadded', capture);
+      result.push({ model: !!actor.root.getObjectByName(monster.look.body), flight, stayed: travel < 1 });
+      stage.removeUnit(monster.id);
+    }
+    return result;
+  }, { scene: SCENES.saucer!, monsters });
+  expect(shots).toEqual(['anchor', 'hook', 'towline', 'coal', 'spark'].map(name =>
+    ({ model: true, flight: ['flying-' + name], stayed: true })));
+});

@@ -21,6 +21,7 @@ export const MONSTER_LOOKS: Record<string, Look> = {
   'bell-ray': look('bell-ray', { tint: '#185eaa', scale: 1.08 }),
   'red-kite': look('red-kite', { tint: '#d33b22' }),
   'hearth-crab': look('hearth-crab', { tint: '#b03b26', scale: 1.33 }),
+  mudhook: look('mudhook', { tint: '#208080', scale: 1.31 }),
   excavator: look('excavator', { tint: '#e79726', scale: 1.42 }),
   washer: look('washer', { tint: '#a6d6cf' }),
   rat: look('rat', { tint: '#6e5d52' }), wolf: look('wolf', { tint: '#6d6f74' }), ooze: look('ooze', { tint: '#7fae3d' }), imp: look('imp', { tint: '#a02c2c' }),
