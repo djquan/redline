@@ -12718,6 +12718,12 @@ for (const answer of ['yes', 'no'] as const) test(`the three people on the curb 
   await page.locator('.dialogue:visible .next').tap();
   await expect(page.locator('.dialogue:visible')).toContainText('last syllable');
   await expect.poll(() => readableInsert(page, 'street-register')).toBe(read);
+  if (read) {
+    for (const [width, height] of [[344, 545], [751, 390], [1024, 768], [933, 610]] as const) {
+      await page.setViewportSize({ width, height });
+      await expect.poll(() => readableInsert(page, 'street-register'), { message: String(width) }).toBe(true);
+    }
+  }
   await page.locator('.dialogue:visible .next').tap();
   await expect.poll(async () => (await saved(page)).tale.flags).toEqual(expect.arrayContaining(flags));
   await openStory(page, 'doors', tale([], w => {

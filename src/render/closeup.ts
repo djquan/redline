@@ -28,14 +28,16 @@ export function closeup(subject: THREE.Group, animate: boolean, pose: (seconds: 
       pose(elapsed, lift, dt, still);
       veil.material.opacity = 0.6 * lift;
 
-      // Stay inside the dialogue-safe rectangle even as the underlying camera pans.
+      // A wide page can reach under the story buttons even when a face
+      // at the centre of the same shot would clear them.
+      const top = Math.max(inset.top, inset.controls ?? 0);
       const unit = (camera.top - camera.bottom) / h;
-      const size = Math.max(1, Math.min((w - inset.left - inset.right) / 4.25, (h - inset.top - inset.bottom) / 3.52, 160));
+      const size = Math.max(1, Math.min((w - inset.left - inset.right) / 4.25, (h - top - inset.bottom) / 3.52, 160));
       group.scale.setScalar(unit * size);
       group.quaternion.copy(camera.quaternion);
       group.position.set(
         (camera.left + camera.right + (inset.left - inset.right) * unit) / 2,
-        (camera.top + camera.bottom + (inset.bottom - inset.top) * unit) / 2, -20,
+        (camera.top + camera.bottom + (inset.bottom - top) * unit) / 2, -20,
       ).applyMatrix4(camera.matrixWorld);
       veil.scale.set(2 * w / size, 2 * h / size, 1);
     },
