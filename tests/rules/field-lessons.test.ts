@@ -183,3 +183,11 @@ test('a hit breaks the wire without ringing the bell', () => {
   expect(x.effects.some(f => f.id === 'bellwire')).toBe(false);
   expect(x.hp).toBe(hp);
 });
+
+test('a snared enemy still risks one low-odds swing instead of passing forever', () => {
+  const g = hunter(), x = foe('orc-veteran');
+  const e = arena([[g, 4, 5], [x, 5, 5]]);
+  act(e, g, 'hunt-prey', { creatures: [x.id] });
+  e.active = x;
+  expect(decide(e, x)).toEqual({ action: expect.stringMatching(/^strike:/), target: { creatures: [g.id] } });
+});

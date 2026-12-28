@@ -178,6 +178,11 @@ function choose(e: Encounter, c: Creature): Command {
   }
   const reluctant = best?.command.target?.creatures?.some((id) => spared(e, c, e.get(id)));
   if (best && best.score > WORTHWHILE * (reluctant ? MERCY : 1)) return best.command;
+  // A low chance on the first swing can persist all fight, unlike a multiple attack penalty.
+  if (!c.turn.attacks) {
+    const chance = options.find(o => o.command.action.startsWith('strike:'));
+    if (chance) return chance.command;
+  }
   return { action: 'end' };
 }
 
