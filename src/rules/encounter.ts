@@ -8,7 +8,7 @@ import { type Attack, type Condition, type Creature, type Effect, type Expiry, a
 import { type Grid, type Hazard, type Pt, type Terrain, type Walk, distance, footprint, key, opposite, reachable, unkey } from './grid';
 import { type Command, runCommand } from './actions';
 import { crossfireBonus } from './crossfire';
-import { closeRanks } from './field-lessons';
+import { BELLWIRE, closeRanks, ringBell } from './field-lessons';
 import { intercept } from './watch';
 import { delivery, momentum, parcel, runUp } from './courier';
 import { type Signal, signalSites, winchSites } from './signals';
@@ -39,6 +39,7 @@ export type GameEvent =
   | { t: 'round'; round: number }
   | { t: 'turn'; id: string }
   | { t: 'step'; id: string; to: Pt; kind: 'walk' | 'step' | 'forced' | 'crawl' | 'vault'; over?: string; leaving?: string }
+  | { t: 'bellwire'; id: string }
   | { t: 'signature'; id: string; move: SignatureMove; targets: string[] }
   | { t: 'exchange'; id: string; target: string; onFoot?: true }
   /** Over an edge and back. The body ends where it started. */
@@ -335,6 +336,7 @@ export class Encounter {
   attackBonus(c: Creature, attack: Attack, target: Creature, o: StrikeOptions = {}) {
     const extra: Mod[] = [...(o.bonus ?? [])];
     const push = (type: Mod['type'], value: number, label: string) => extra.push({ stat: 'attack', type, value, label });
+    if (c.effects.some(f => f.id === BELLWIRE.id)) push('circumstance', -4, BELLWIRE.name);
     const signal = !o.followThrough && crossfireBonus(this, c, target);
     if (signal) push('circumstance', signal, 'Crossfire');
     if (attack.traits.includes('sweep') && c.turn.struck.some((id) => id !== target.id)) push('circumstance', 1, 'sweep');
@@ -728,6 +730,8 @@ export class Encounter {
     const bonusMods = [...(o.bonus ?? [])];
     if (surge) bonusMods.push({ stat: 'attack', type: 'status', value: 1, label: 'weapon surge' });
     const atk = this.attackBonus(c, attack, target, { ...o, bonus: bonusMods });
+    const bell = c.effects.find(f => f.id === BELLWIRE.id);
+    if (bell) this.drop(c, bell.id, bell.source);
     const flat = sure ? 0 : this.flatDc(c, target);
     const offGuard = o.offGuard || this.offGuardReason(target, c, attack) !== null;
 
@@ -753,6 +757,7 @@ export class Encounter {
         yield { event: { t: 'swing', id: c.id, target: target.id, attack, degree: 1, parting: !!o.parting } };
         yield this.log(`${c.name} can’t make out ${target.name} and misses`, 'info', `flat check ${f} vs ${flat}`);
         this.reveal(c); this.drop(c, 'guidance');
+        if (bell) yield* ringBell(this, c, bell.source);
         return miss;
       }
     }
@@ -775,6 +780,7 @@ export class Encounter {
     if (r.degree < 2) {
       yield { event: { t: 'dodge', id: target.id, ...(r.degree === 1 && attack.traits.includes('bomb') && { splash: true }) } };
       if (o.keepMapOnMiss && r.degree === 1) c.turn.attacks -= o.countAs ?? 1;
+      if (bell) yield* ringBell(this, c, bell.source);
       return { degree: r.degree, parts: [], dealt: 0 };
     }
 

@@ -1,3 +1,4 @@
+import { rollDice } from './core';
 import type { Action } from './actions';
 import { key, type Pt } from './grid';
 import { type Creature, alive, has } from './creature';
@@ -9,7 +10,19 @@ const HEAVY_HIT = 12;
 const CUT = { id: 'cut-through', cls: 'rogue', name: 'Cut Through',
   text: 'Move up to 20 feet through foes without provoking reactions. Leave each foe you cross off-guard until your next turn. Once a fight.' };
 
+export const BELLWIRE = { id: 'bellwire', cls: 'ranger', name: 'Bellwire',
+  text: 'Your first Hunt Prey each fight sets a bell. −4 to that foe’s next Strike. If it misses, the foe takes 3d6 sonic damage.' };
+
+export function* ringBell(e: Encounter, foe: Creature, source: string): Flow {
+  if (!alive(foe)) return;
+  const ranger = e.get(source);
+  yield { event: { t: 'bellwire', id: foe.id } };
+  yield e.log(foe.name + ' trips ' + ranger.name + '’s Bellwire.', 'good');
+  yield* e.harm(foe, [{ type: 'sonic', amount: rollDice(e.rng, '3d6') }], ranger);
+}
+
 export const FIELD_LESSONS = [
+  BELLWIRE,
   CUT,
   { id: 'close-ranks', cls: 'fighter', name: 'Close Ranks',
     text: `Once a fight, use your reaction to stop up to ${COVER} damage to you or a friend within 10 feet. Triggers when a foe would deal ${HEAVY_HIT} or more or put someone down.` },

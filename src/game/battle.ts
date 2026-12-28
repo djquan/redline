@@ -488,6 +488,11 @@ export class Battle {
         return stage.flee(ev.id);
       }
       case 'revived': { const a = actor(ev.id); this.refresh(ev.id); return stage.wait((a?.getUp() ?? 0) * 0.6); }
+      case 'bellwire':
+        sound.play('bell');
+        stage.effects.ring(stage.middle(ev.id), '#ffca56', 1.3, 0.5);
+        stage.float(ev.id, 'Bellwire!', 'bad');
+        return stage.wait(0.35);
       case 'knots': {
         const guard = actor(ev.id), friend = actor(ev.target);
         if (!guard || !friend) return;

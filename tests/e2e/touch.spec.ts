@@ -17647,3 +17647,30 @@ for (const reduceMotion of [false, true]) test('Pip clears a guard and previews 
   await page.getByRole('tab', { name: 'Move' }).tap();
   await expect(move).toHaveAttribute('aria-disabled', 'true');
 });
+
+test('Bellwire shows its cost to the prey, persists through reload and rings on a miss', async ({ page }) => {
+  const resume = await trainingFight(page, {
+    scene: 'metro', time: 'night', seed: 1,
+    party: [{ build: { ...PREMADES[4]!, level: 9, learned: ['bellwire'] }, at: { x: 8, y: 6 } }],
+    foes: [{ id: 'orc-scrapper', against: 8, name: 'Gus', at: { x: 9, y: 6 } }],
+  }, false);
+  await page.locator('[data-action=hunt-prey]').tap();
+  await page.locator('.line button', { hasText: 'Gus' }).tap();
+  await expect(page.locator('.tip')).toContainText('Bellwire · −4 to next Strike');
+  expect(await lost(page, '.tip')).toEqual([]);
+  await page.locator('.tip .go').tap();
+  const bell = () => page.evaluate(() => {
+    const { stage, battle } = window.redline;
+    const gus = battle!.e.get('foe-0');
+    return [battle!.e.get('grukka').used.has('bellwire'), gus.maxHp - gus.hp,
+      !!stage.units.get(gus.id)!.actor.root.getObjectByName('mark-bellwire')];
+  });
+  await expect.poll(bell).toEqual([true, 0, true]);
+  await resume();
+  expect(await bell()).toEqual([true, 0, true]);
+  await page.locator('.end').tap();
+  await expect.poll(bell).toEqual([true, 14, false]);
+  await expect(page.locator('.end:visible')).toBeVisible();
+  await resume();
+  expect(await bell()).toEqual([true, 14, false]);
+});

@@ -3,7 +3,7 @@ import { type Attack, type Creature, alive, attackLimit, condition, fortune, has
 import { CONSUMABLES } from './data/gear';
 import type { Encounter, Flow, StrikeOptions } from './encounter';
 import { type Pt, type Walk, distance, key, unkey } from './grid';
-import { cutThrough } from './field-lessons';
+import { BELLWIRE, cutThrough } from './field-lessons';
 import { courierActions } from './courier';
 import { driveBack, lightFingers, reelIn } from './training';
 import { changePlaces, makeRoom, speakName } from './reflection';
@@ -151,13 +151,23 @@ export function actionsFor(e: Encounter, c: Creature): Action[] {
   }
 
   // ---- class actions ----
-  if (has(c, 'hunt-prey')) add({ id: 'hunt-prey', name: 'Hunt Prey', cost: 1, group: 'class', desc: 'Name one foe as your prey. Your edge applies to it until you name another.', aim: { kind: 'creature', count: 1, why: (x) => (x.side === c.side || !alive(x) ? 'Not prey' : isPrey(x) ? 'Already your prey' : e.sees(c, x) ? null : 'No line of sight') },
+  const wire = has(c, BELLWIRE.id) && !c.used.has(BELLWIRE.id);
+  if (has(c, 'hunt-prey')) add({
+    id: 'hunt-prey', name: 'Hunt Prey', cost: 1, group: 'class',
+    desc: 'Name one foe as your prey. Your edge applies to it until you name another.' + (wire ? ' ' + BELLWIRE.text : ''),
+    ...(wire && { effect: () => 'Bellwire · −4 to next Strike. On a miss, prey takes 3d6 sonic.' }),
+    aim: { kind: 'creature', count: 1, why: (x) => (x.side === c.side || !alive(x) ? 'Not prey' : isPrey(x) ? 'Already your prey' : e.sees(c, x) ? null : 'No line of sight') },
     run: function* (x) {
       const target = one(x);
       for (const y of e.creatures) e.drop(y, 'prey', c.id);
       e.apply(target, { id: 'prey', name: `${c.name}’s prey`, source: c.id });
       yield { event: { t: 'pose', id: c.id, pose: 'taunt' } };
       yield e.log(`${c.name} marks ${target.name} as prey`, 'turn');
+      if (wire) {
+        c.used.add(BELLWIRE.id);
+        e.apply(target, { id: BELLWIRE.id, name: BELLWIRE.name, source: c.id, about: '−4 to next Strike. Takes 3d6 sonic damage on a miss.' });
+        yield e.float(target, 'Bellwire −4', 'bad');
+      }
       if (has(c, 'monster-hunter')) {
         const skill: Skill = target.traits.includes('undead') ? 'religion' : target.traits.some((q) => ['humanoid'].includes(q)) ? 'society' : target.traits.includes('animal') ? 'nature' : 'occultism';
         const r = yield* e.skillCheck(c, skill, 14 + Math.max(0, target.level), [], true), weakest = (['fort', 'ref', 'will'] as const).reduce((a, b) => (target.saves[b] < target.saves[a] ? b : a));

@@ -6,7 +6,7 @@ import { key } from '../../src/rules/grid';
 import { toCreature } from '../../src/rules/character';
 import { PREMADES } from '../../src/rules/premades';
 import { talentsFor } from '../../src/rules/talents';
-import { act, arena, drive, foe, hero } from './harness';
+import { act, arena, d20, drive, foe, hero, LoadedDice } from './harness';
 
 const fighter = (id = 'maren') => toCreature({ ...PREMADES[0]!, id, level: 9, learned: ['close-ranks'] });
 
@@ -132,4 +132,54 @@ test('the rogue sees a way to set up a sneak attack when two guards block a narr
   const { e, p, point } = passage();
   p.used.add('light-fingers');
   expect(decide(e, p)).toEqual({ action: 'cut-through', target: { point } });
+});
+
+const hunter = (id = 'grukka') => toCreature({ ...PREMADES[4]!, id, level: 9, learned: ['bellwire'] });
+
+test('Bellwire stays where the ranger set it even when they change prey', () => {
+  const g = hunter(), x = foe('orc-veteran'), y = foe('wolf', 1);
+  const dice = new LoadedDice([d20(1), [4, 6], [6, 6], [2, 6], d20(1)]);
+  const e = arena([[g, 4, 5], [x, 5, 5], [y, 6, 5]], dice);
+  const hunt = () => actionsFor(e, g).find(a => a.id === 'hunt-prey')!;
+  const bonus = () => e.attackBonus(x, x.attacks[0]!, g).total;
+  const normal = bonus(), hp = x.hp;
+  expect(hunt().effect?.(x)).toContain('Bellwire');
+  act(e, g, 'hunt-prey', { creatures: [x.id] });
+  expect(hunt().effect?.(y)).toBeUndefined();
+  act(e, g, 'hunt-prey', { creatures: [y.id] });
+  expect(y.effects.some(f => f.id === 'bellwire')).toBe(false);
+  expect(bonus()).toBe(normal - 4);
+  const strike = () => drive(e.strike(x, x.attacks[0]!, g, { reaction: true })).events;
+  expect(strike()).toContainEqual(expect.objectContaining({ t: 'hurt', source: g.id, id: x.id, type: 'sonic', amount: 12 }));
+  expect(bonus()).toBe(normal);
+  strike();
+  expect(x.hp).toBe(hp - 12);
+  expect(dice.left).toBe(0);
+});
+
+test('two rangers rig successive Strikes, even a miss from being blinded', () => {
+  const g = hunter(), h = hunter('second'), x = foe('orc-veteran');
+  const dice = new LoadedDice([d20(2), [2, 6], [2, 6], [2, 6], d20(3), [1, 6], [2, 6], [3, 6]]);
+  const e = arena([[g, 4, 5], [x, 5, 5], [h, 6, 5]], dice);
+  drive(e.afflict(x, 'blinded', 1, g));
+  const bonus = () => e.attackBonus(x, x.attacks[0]!, g).total;
+  const normal = bonus();
+  for (const c of [g, h]) { e.active = c; act(e, c, 'hunt-prey', { creatures: [x.id] }); }
+  for (const c of [g, h]) {
+    expect(bonus()).toBe(normal - 4);
+    const events = drive(e.strike(x, x.attacks[0]!, g, { reaction: true })).events;
+    expect(events.filter(f => f.t === 'hurt')).toEqual([expect.objectContaining({ source: c.id, amount: 6 })]);
+  }
+  expect(bonus()).toBe(normal);
+});
+
+test('a hit breaks the wire without ringing the bell', () => {
+  const g = hunter(), x = foe('orc-veteran');
+  const e = arena([[g, 4, 5], [x, 5, 5]], new LoadedDice([d20(20), ...Array.from({ length: 8 }, () => d20(1))]));
+  const hp = x.hp;
+  act(e, g, 'hunt-prey', { creatures: [x.id] });
+  expect(g.used.has('bellwire')).toBe(true);
+  expect(drive(e.strike(x, x.attacks[0]!, g)).result.degree).toBeGreaterThanOrEqual(2);
+  expect(x.effects.some(f => f.id === 'bellwire')).toBe(false);
+  expect(x.hp).toBe(hp);
 });
