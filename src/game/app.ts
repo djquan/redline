@@ -1142,6 +1142,8 @@ export class App {
           await orLeave(this.stage.skipStone(this.world!.you.id, item === 'stone-back', true));
         } else if (animate && item === 'toll-door') {
           await orLeave(this.stage.moveTollDoor(visible));
+        } else if (animate && item === 'school-run') {
+          await orLeave(this.stage.schoolRun(visible, true));
         } else if (animate && item === 'train-cars') {
           await orLeave(this.stage.moveTrain(visible));
         } else if (item === 'train-doors' || item === 'rescue-door') {

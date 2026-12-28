@@ -4,20 +4,20 @@ import { batchSolids, box, cyl, glow, mat, sign } from './solids';
 
 /** A cutaway driving school car on a rolling road. The pupils can work the
  * pedals, but there is no track at either end of the machine. */
-export function schoolCar() {
+export function schoolCar(car = 0) {
   const g = new THREE.Group();
-  const enamel = mat('#17665b'), glass = mat('#173142'), red = mat('#b34123'), paper = mat('#f8d995');
+  const enamel = mat(car === 1 ? '#9a3328' : '#17665b'), glass = mat('#173142'), red = mat('#b34123'), paper = mat('#f8d995');
   const iron = mat('#272532'), gold = mat('#e5a82e'), rubber = mat('#1a1720'), alloy = mat('#9a9688');
   const lamp = glow('#ffcb64', 1.35), sky = glow('#ffedbd', 0.83);
   for (const z of [-1.54, 1.54]) {
     box(g, 11.9, 0.13, 0.23, 0, 0.02, z, iron);
     for (const x of [-3.58, 3.58]) {
       for (const dx of [-1, 1]) {
-        cyl(g, 0.48, 0.48, 0.65, x + dx, 0.08, z, red, 12).rotation.x = Math.PI / 2;
+        if (!car) cyl(g, 0.48, 0.48, 0.65, x + dx, 0.08, z, red, 12).rotation.x = Math.PI / 2;
         cyl(g, 0.73, 0.73, 0.51, x + dx * 0.53, 0.92, z, iron, 12).rotation.x = Math.PI / 2;
         cyl(g, 0.38, 0.38, 0.61, x + dx * 0.53, 0.87, z, alloy, 12).rotation.x = Math.PI / 2;
       }
-      box(g, 2.84, 0.28, 0.36, x, 0.14, z * 1.33, gold);
+      if (!car) box(g, 2.84, 0.28, 0.36, x, 0.14, z * 1.33, gold);
     }
   }
   box(g, 10.96, 0.48, 4.32, 0, 1.57, 0, iron);
@@ -47,8 +47,21 @@ export function schoolCar() {
     lens.rotation.z = Math.PI / 2;
     box(g, 0.61, 0.38, 0.73, 5.63, 1.69, side * 1.24, iron);
   }
+  if (car) {
+    g.name = 'motor-' + car;
+    box(g, 1.48, 0.28, 0.5, -5.42, 1.57, 0, iron);
+    box(g, 1.42, 0.24, 0.42, 5.42, 1.57, 0, iron);
+    box(g, 0.44, 0.36, 0.82, 5.82, 1.52, 0, alloy);
+    for (const x of [-3.47, 1.11]) {
+      box(g, 0.09, 2.29, 0.09, x, 2.21, 2.38, gold);
+      for (const y of [2.26, 4.46]) box(g, 0.09, 0.1, 0.28, x, y, 2.26, gold);
+    }
+    for (const x of [-4.18, 2.89]) box(g, 0.11, 1.28, 0.11, x, 6.55, 0, iron).rotation.z = 0.68;
+    box(g, 7.32, 0.14, 0.24, -1.06, 7.64, 0, iron);
+    box(g, 3.47, 0.82, 0.12, 3.43, 5.97, 2.1, sign([{ text: 'CAR  ' + car, size: 94 }], 3.47, 0.82, '#282138'));
+  }
   box(g, 4.2, 0.81, 0.07, -1.22, 4.91, 2.37, sign([{ text: 'DRIVING SCHOOL', size: 63 }], 4.2, 0.81, '#952812'));
-  box(g, 2.97, 0.91, 0.07, 3.41, 2.6, 2.2, sign([{ text: 'FIRST STATION', size: 84 }], 2.97, 0.91, '#164337'));
+  box(g, 2.97, 0.91, 0.07, 3.41, 2.6, 2.2, sign([{ text: car ? 'LOW FELL' : 'FIRST STATION', size: car ? 98 : 84 }], 2.97, 0.91, '#164337'));
   return batchSolids(g, [enamel, glass, red, paper, iron, gold, rubber, alloy]);
 }
 
@@ -122,4 +135,28 @@ export function punchDog(tint: string): Beast {
     jaw.rotation.x = (mood === 'idle' ? 0.06 * Math.sin(time * 3) : 0) - bite * 0.26;
     eye.emissiveIntensity = down ? 0 : 1.32 + bite;
   } };
+}
+
+/** One return wire from each car. The thirtieth can be switched in after a failed brake test. */
+export function checkBoard() {
+  const g = new THREE.Group(), frame = mat('#25303a'), enamel = mat('#185249'), trim = mat('#c28839');
+  const lamp = glow('#8bffc6', 1.36);
+  for (const x of [-2.98, 2.98]) {
+    box(g, 0.46, 1.92, 0.54, x, 0, 0, frame);
+    box(g, 1.05, 0.18, 1.03, x, 0, 0, trim);
+    box(g, 0.58, 0.3, 0.6, x, 0.49, 0, trim);
+  }
+  box(g, 7.73, 3.32, 0.73, 0, 1.35, 0, frame);
+  box(g, 7.9, 0.21, 1.13, 0, 4.68, 0, enamel);
+  box(g, 7.46, 3.08, 0.12, 0, 1.46, 0.39, trim);
+  box(g, 7.26, 2.95, 0.12, 0, 1.53, 0.46, enamel);
+  box(g, 6.98, 0.83, 0.09, 0, 3.56, 0.55, sign([{ text: 'LOW FELL     /     BRAKE TEST', size: 39 }], 6.98, 0.83, '#142729'));
+  for (let i = 0; i < 30; i++) {
+    const x = (i % 10 - 4.5) * 0.692, y = 3.22 - Math.floor(i / 10) * 0.59;
+    cyl(g, 0.26, 0.26, 0.12, x, y, 0.62, frame, 10).rotation.x = Math.PI / 2;
+    const bulb = cyl(g, 0.17, 0.19, 0.09, x, y, 0.74, lamp, 10);
+    bulb.rotation.x = Math.PI / 2;
+    if (i === 29) { bulb.name = 'last-brake'; bulb.visible = false; }
+  }
+  return batchSolids(g, [frame, enamel, trim]);
 }

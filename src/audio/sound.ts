@@ -45,6 +45,13 @@ const HITS: Partial<Record<DamageType, (k: Kit) => void>> = {
   void: (k) => k.tone(130, 45, 0.5, 0.5, { type: 'triangle' }),
 };
 
+function bell(k: Kit, delay: number) {
+  k.sweep(750, 170, 0.09, 0.11, { delay });
+  for (const [hz, length, gain] of [[228, 3.2, 0.20], [471, 2.4, 0.13], [592, 1.8, 0.07], [926, 1, 0.055], [1251, 0.47, 0.035]] as const) {
+    k.tone(hz + 1, hz, length, gain, { attack: 0.006, delay });
+  }
+}
+
 const SOUNDS = {
   step: (k: Kit) => { k.sweep(1100, 380, 0.07, 0.3, { filter: 'lowpass' }); k.tone(120, 70, 0.05, 0.1); },
   swing: (k: Kit) => k.sweep(500, 1700, 0.19, 0.75, { q: 0.9, attack: 0.07 }),
@@ -104,12 +111,8 @@ const SOUNDS = {
     k.sweep(3150, 1250, 0.035, 0.13);
     for (const hz of [1292, 1311, 2548, 3542]) k.tone(hz, hz - 2, 1.3, hz < 1500 ? 0.095 : 0.028, { attack: 0.003 });
   },
-  bell: (k: Kit) => {
-    k.sweep(750, 170, 0.09, 0.11);
-    for (const [hz, length, gain] of [[228, 3.2, 0.20], [471, 2.4, 0.13], [592, 1.8, 0.07], [926, 1, 0.055], [1251, 0.47, 0.035]] as const) {
-      k.tone(hz + 1, hz, length, gain, { attack: 0.006 });
-    }
-  },
+  bell: (k: Kit) => bell(k, 0),
+  'all-clear': (k: Kit) => { bell(k, 0); bell(k, 0.38); },
   knock: (k: Kit) => {
     for (const delay of [0, 0.19]) {
       k.sweep(1350, 230, 0.074, 0.21, { delay });

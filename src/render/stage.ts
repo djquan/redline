@@ -334,9 +334,12 @@ export class Stage {
     const placed = [...scene.props.map((p) => ({ p, back: false })), ...(scene.backdrop ?? []).map((p) => ({ p, back: true }))];
     const built = await Promise.all([...placed.map(async ({ p, back }) => ({ p, back, o: await this.build(p) })), ...(scene.walls ? [this.walls(scene)] : [])]);
     if (mine !== this.generation) return false;
+    const motors = scene.id === 'runout' ? new THREE.Group() : undefined;
+    if (motors) { motors.name = 'school-train'; this.set.add(motors); }
     for (const b of built) {
       if (b instanceof THREE.Group) { this.set.add(b); continue; }
-      if (this.camp && b.back) this.camp.pines.add(b.o);
+      if (motors && b.p.prop === 'motor-car') motors.add(b.o);
+      else if (this.camp && b.back) this.camp.pines.add(b.o);
       else this.set.add(b.o);
       if (scene.id === 'studio' && b.p.prop === 'parcel') b.o.name = 'dispatch-case';
       if (scene.id === 'creek' && b.p.y < 7 && b.p.prop.startsWith('pine')) frostPine(b.o);
@@ -515,6 +518,14 @@ export class Stage {
       cars.position.x = arriving ? 52 * (1 - t) ** 2 : -52 * t * t;
     });
     cars.visible = arriving;
+  }
+
+  /** One car length past the board, then cut to the valley. */
+  async schoolRun(moving: boolean, animate: boolean) {
+    const cars = this.set.getObjectByName('school-train');
+    if (!cars) return;
+    const length = propDef('motor-car').foot[0] * UNIT;
+    await this.transition(animate, 2.1, t => { cars.position.x = moving ? length * t * t : 0; });
   }
 
   async trainDoors(open: boolean, animate: boolean, pair: 'train' | 'rescue' = 'train') {
@@ -938,6 +949,7 @@ export class Stage {
   }
 
   showObject(name: string, visible: boolean, lead?: string, animate = true) {
+    if (name === 'school-run') { void this.schoolRun(visible, false); return; }
     if (name === 'sisters-aboard') {
       for (const id of ['extra-sister-ten', 'extra-sister-eleven']) {
         const actor = this.units.get(id)?.actor;

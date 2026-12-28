@@ -15619,3 +15619,38 @@ test('at Union Market the volunteers bring pears, a coil of rope and a crew from
   await reach(page, '.dialogue:has-text("sticky hands") .next');
   await expect.poll(async () => (await saved(page)).tale.flags).toEqual(expect.arrayContaining(['terms-public-roll', 'crew-divers', 'thirty-pears', 'kavi-rope', 'borrowed-air', 'thirty-names']));
 });
+
+test('Mila stops the school train until the last brake lights up, even across reloads', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 704, height: 850 });
+  await openStory(page, 'driving', tale(['pip'], w => {
+    w.end('open'); w.tale.level = 9;
+    for (const id of ['crew-operators', 'pupil-print', 'sutter-with', 'thirty-pears', 'delivered-brannoch']) w.flag(id);
+  }), 31);
+  const board = () => page.evaluate(() => {
+    const set = window.redline.stage.world;
+    const x = (n: number) => {
+      const car = set.getObjectByName('motor-' + n)!;
+      return car.getWorldPosition(car.position.clone()).x;
+    };
+    return { lit: set.getObjectByName('last-brake')?.visible, red: x(1), green: x(2) };
+  });
+  await reach(page, '.dialogue:has-text("Yes, Amos") .next');
+  await reach(page, '[data-choice=check-light]');
+  await expect.poll(board).toEqual({ lit: false, red: 30, green: 18 });
+  await reach(page, '[data-choice=wire]');
+  await reach(page, '.dialogue:has-text("paper cup") .next');
+  await expect(page.locator('.dialogue')).toContainText('thirty lights');
+  expect((await board()).lit).toBe(true);
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.dialogue')).toContainText('thirty lights');
+  await expect.poll(board).toEqual({ lit: true, red: 30, green: 18 });
+  await reach(page, '.dialogue:has-text("Let it up easy") .next');
+  await expect(page.locator('.dialogue')).toContainText('springs sing');
+  await expect.poll(board).toEqual({ lit: true, red: 42, green: 30 });
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.dialogue')).toContainText('springs sing');
+  await expect.poll(board).toEqual({ lit: true, red: 42, green: 30 });
+});

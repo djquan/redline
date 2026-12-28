@@ -80,10 +80,11 @@ export async function read(seed: number, o: { fullCampaign?: boolean; through?: 
         if (!present || !through.every(p => grid.open(p))) wrong('impossible walk');
       },
       cue: async sound => {
-        const places = { 'two-rings': ['window', 'yard', 'carriage'], ringback: ['window'], service: ['window'], bell: ['tavern', 'ruin', 'mall', 'school'], knock: ['tavern', 'ruin', 'georgetown'], watch: ['georgetown'], doors: ['crypt', 'siding', 'georgetown', 'metro'], answer: ['carriage'] };
+        const places = { 'all-clear': ['runout'], 'two-rings': ['window', 'yard', 'carriage'], ringback: ['window'], service: ['window'], bell: ['tavern', 'ruin', 'mall', 'school', 'runout'], knock: ['tavern', 'ruin', 'georgetown'], watch: ['georgetown'], doors: ['crypt', 'siding', 'georgetown', 'metro', 'runout'], answer: ['carriage'] };
         if (!places[sound].includes(scene) || (sound === 'answer' && !world.along('fizzwick'))) wrong('the wrong sound');
       },
       showObject: async item => {
+        if ((item === 'last-brake' || item === 'school-run') && scene !== 'runout') wrong('not at the school train');
         if ((item === 'ink-gate' || item === 'press-stopped') && scene !== 'composing') wrong('not at the print shop');
         if (['inside-handle', 'bell-extension', 'fast-mirror'].includes(item) && scene !== 'school') wrong('not in Room Nine');
         if ((item === 'supper-pot' || item === 'bread-pan') && scene !== 'siding') wrong('no cooking pot here');

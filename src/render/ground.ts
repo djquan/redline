@@ -648,6 +648,18 @@ function markings(s: Scene, g: Ctx, w: number) {
     }
     for (const y of [5, 6, 7, 8]) line(1, y, 16, y, '#c7a77f', 2);
   }
+  if (s.id === 'runout') {
+    contactShadows(s, g);
+    for (const y of [0.73, 2.27]) {
+      line(-MARGIN, y, w + MARGIN, y, '#392c25', 10);
+      line(-MARGIN, y, w + MARGIN, y, '#a29688', 4);
+    }
+    for (const x of [2, 8, 14]) {
+      line(x - 0.54, 3.06, x - 0.54, 3.92, '#ebdfab', 3);
+      line(x + 0.54, 3.06, x + 0.54, 3.92, '#ebdfab', 3);
+    }
+    for (const y of [6.01, 7.97]) line(0, y, w, y, '#b9aa84', 2, [18, 16]);
+  }
   if (s.id === 'carriage') for (const y of [4.04, 4.16, 8.84, 8.96]) line(-MARGIN, y, w + MARGIN, y, '#c39854', 2);
   if (s.id === 'hall') { royalRunner(g); contactShadows(s, g); }
   if (s.id === 'rift') for (let i = 0; i < 6; i++) line(17 + i * 1.1, 15.2, 17 + i * 1.1, 17, '#cfcdc4', 26);

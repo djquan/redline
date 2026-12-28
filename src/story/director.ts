@@ -19,7 +19,7 @@ import type { Hotspot } from '../game/explore';
 import type { TimeOfDay } from '../world/scenes';
 import type { Mate, World } from './world';
 
-export type StoryCue = 'two-rings' | 'ringback' | 'service' | 'bell' | 'knock' | 'watch' | 'doors' | 'answer';
+export type StoryCue = 'all-clear' | 'two-rings' | 'ringback' | 'service' | 'bell' | 'knock' | 'watch' | 'doors' | 'answer';
 export interface CampShot { companion: Mate; moment: 'ask' | 'stay' | 'friends' | 'part' }
 export interface KnotsShot { knots: [Mate, Mate]; moment: 'thread' | 'offer' | 'reply' | 'bound' | 'vouch' | 'confirm' | 'hold' | 'alone' }
 export interface CookingShot { cooks: Recipe['cooks']; speaking: Mate }
@@ -62,7 +62,7 @@ export type Cut = { line: number; at: Pt; wide: number; reveal?: StoryObject }
   | { shots: readonly (StreetShot | null)[] }
   | { photograph: Look[] }
   | { keepsakes: readonly Mate[]; pending: readonly Mate[] };
-export type StoryObject = 'drawer-147' | 'ink-gate' | 'press-stopped' | 'hop-fish' | 'hop-key' | 'hop-star' | 'hop-boot' | 'bell-extension' | 'inside-handle' | 'fast-mirror' | 'fox-drawer' | 'watch-pane' | BedStory | 'sleeping-archer' | 'chalk-road' | `blue-house:${Mate}:${Mate}` | `house-address:${string}` | 'house-curtains' | 'house-note' | 'house-smudge' | 'house-request' | 'house-path' | 'house-light' | CampDetail | 'check-pockets' | 'kettle-patrons' | 'feed-tern' | 'watch-tally' | 'wardens-pay' | 'borrowed-purse' | 'lift-cloth' | 'hob-card' | 'card-back'
+export type StoryObject = 'last-brake' | 'school-run' | 'drawer-147' | 'ink-gate' | 'press-stopped' | 'hop-fish' | 'hop-key' | 'hop-star' | 'hop-boot' | 'bell-extension' | 'inside-handle' | 'fast-mirror' | 'fox-drawer' | 'watch-pane' | BedStory | 'sleeping-archer' | 'chalk-road' | `blue-house:${Mate}:${Mate}` | `house-address:${string}` | 'house-curtains' | 'house-note' | 'house-smudge' | 'house-request' | 'house-path' | 'house-light' | CampDetail | 'check-pockets' | 'kettle-patrons' | 'feed-tern' | 'watch-tally' | 'wardens-pay' | 'borrowed-purse' | 'lift-cloth' | 'hob-card' | 'card-back'
   | `stamp-press:${string}` | 'wet-trail' | 'window-one' | 'watch-train'
   | 'loose-stone' | 'watch-whistle' | 'coyle-whistle' | 'by-crate' | 'fizzwick-surrenders' | 'fallen-fizzwick'
   | 'thornwood-spoils' | 'fare-spoils' | 'volunteer-list' | 'tag-jingle' | 'give-paw' | 'milo-kit' | 'bench-paw' | 'milo-paw' | 'milo-portrait' | 'milo-signed'
