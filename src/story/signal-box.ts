@@ -264,6 +264,7 @@ export const SIGNAL_BOX: Chapter = {
     await d.scene('lock', 'night');
     await d.showObject('lock-closed', true, false);
     await d.showObject('lock-wire', true, false);
+    if (w.has('ferry-river')) await d.showObject('lock-buoy', true, false);
     await d.crowd([atDesk]);
     await through(d, w);
     await search(d, w);

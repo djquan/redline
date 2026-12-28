@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { SeededRng } from '../rules/core';
 import { RETURN_LIGHTS } from '../world/ferry';
+import { returnLamp } from './ferry';
+import { mayBell } from './mementos';
 import { batchSolids, box, cyl, mat, sign } from './solids';
 
 function oval(g: THREE.Object3D, m: THREE.Material, x: number, y: number, z: number, w: number, h: number, d: number) {
@@ -96,7 +98,75 @@ function terrapin() {
   };
 }
 
-function landing() {
+function lifeRing(red: THREE.Material, cream: THREE.Material) {
+  const ring = new THREE.Group();
+  for (let i = 0; i < 16; i++) {
+    const a = Math.PI * i / 8;
+    box(ring, 0.32, 0.3, 0.32, 0.66 * Math.cos(a), 0.66 * Math.sin(a), 0, i % 4 < 3 ? red : cream).rotation.z = a;
+  }
+  return ring;
+}
+
+export function lifeline() {
+  const ring = lifeRing(mat('#ea3324'), mat('#ffe5ad'));
+  const bell = mayBell();
+  bell.scale.setScalar(1.85);
+  bell.position.set(0.49, 0.4, 0.24);
+  ring.add(bell);
+  ring.name = 'lock-buoy';
+  ring.rotation.x = -0.44;
+  ring.position.set(13.25, 0.77, 7.89);
+  return ring;
+}
+
+/** One moving ribbon mesh for the hundred tails in the channel. */
+export function followBell(stage: THREE.Group) {
+  const group = new THREE.Group(), ring = lifeline();
+  ring.name = 'drifting-ring';
+  group.name = 'lock-floating';
+  stage.add(group);
+  const seed = new SeededRng(616), geometry = new THREE.BufferGeometry();
+  const school = Array.from({ length: 100 }, () => ({
+    phase: seed.next() * Math.PI * 2, offset: seed.next(), lane: seed.next() * 2 - 1,
+    size: 0.4 + seed.next() * 0.85,
+  }));
+  const points = 7, indices = [], colors = [];
+  const pos = new THREE.BufferAttribute(new Float32Array(school.length * points * 6), 3).setUsage(THREE.DynamicDrawUsage);
+  for (let i = 0; i < school.length * points; i++) {
+    const n = i * 2, u = (i % points) / (points - 1);
+    if (u) indices.push(n - 2, n - 1, n, n, n - 1, n + 1);
+    for (let side = 0; side < 2; side++) colors.push(1, 0.84 - 0.69 * u, 0.24 - 0.21 * u);
+  }
+  geometry.setIndex(indices);
+  geometry.setAttribute('position', pos);
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+  mesh.name = 'bright-tails';
+  mesh.frustumCulled = false;
+  group.add(ring, mesh);
+  function swim(t: number) {
+    if (!group.visible) return;
+    ring.position.set(16.62 + 0.24 * Math.sin(t), 0.03 + 0.09 * Math.cos(2 * t), 9.36);
+    ring.rotation.x = -1.35 + 0.09 * Math.sin(2 * t);
+    let n = 0;
+    for (const f of school) {
+      const a = f.phase + t * 4, d = f.offset * 6.4 + 0.28 * Math.sin(a * 0.43);
+      for (let j = 0; j < points; j++) {
+        const u = j / (points - 1), v = d + u * f.size;
+        const bend = f.lane * (0.56 + 0.25 * v) + 0.14 * Math.sin(a - 5 * u);
+        const x = 17.48 + v * 0.82 + bend * 0.54, z = 8.98 - v * 0.65 + bend * 0.78;
+        const w = 0.078 * f.size * (1 - u), y = -0.165 + 0.095 * Math.cos(a - u * 2);
+        pos.setXYZ(n++, x - w, y, z - w);
+        pos.setXYZ(n++, x + w, y, z + w);
+      }
+    }
+    pos.needsUpdate = true;
+  }
+  swim(0);
+  return swim;
+}
+
+function landing(rail: boolean) {
   const g = new THREE.Group();
   const boards = mat('#864a34'), iron = mat('#382935'), post = mat('#266b66'), trim = mat('#dfab64'), paper = mat('#f3da9a');
   box(g, 34.2, 0.74, 20.2, 17, -0.77, 10, boards);
@@ -120,13 +190,9 @@ function landing() {
   }
   const vermilion = mat('#e33924');
   for (const x of [4, 17, 30]) {
-    const ring = new THREE.Group();
-    ring.position.set(x, 0.06, 20.48);
+    const ring = lifeRing(vermilion, paper);
+    ring.position.set(x, -0.08, 20.53);
     ring.rotation.x = -0.35;
-    for (let i = 0; i < 16; i++) {
-      const a = Math.PI * i / 8;
-      box(ring, 0.32, 0.3, 0.32, 0.66 * Math.cos(a), 0.66 * Math.sin(a) - 0.15, 0, i % 4 < 3 ? vermilion : paper).rotation.z = a;
-    }
     g.add(ring);
   }
   // The nameboard stands beyond the playable edge, opposite the gangplank.
@@ -134,6 +200,7 @@ function landing() {
   box(g, 8.9, 2.64, 0.34, 26, 2.1, 0, trim);
   const plate = sign([{ text: 'LOW FELL', size: 89, weight: 800 }], 8.6, 2.39, '#154952', [], 0.21);
   box(g, 8.6, 2.39, 0.1, 26, 2.23, 0.18, plate);
+  if (!rail) return batchSolids(g, [boards, iron, post, trim, paper, vermilion]);
   // The school train runs on piles along the river.
   box(g, 82, 0.84, 6, 17, -0.85, -5, iron);
   for (const z of [-7.8, -2.13]) {
@@ -168,7 +235,7 @@ export function saucer(stage: THREE.Group) {
     curl.rotation.y = side * (1.48 - 1.04 * u);
     curl.castShadow = false;
   }
-  stage.add(turtle.shell, landing(), batchSolids(water, [foam, glint]));
+  stage.add(turtle.shell, landing(true), batchSolids(water, [foam, glint]));
   turtle.swim(0);
   return {
     swim: turtle.swim,
@@ -176,4 +243,38 @@ export function saucer(stage: THREE.Group) {
       RETURN_LIGHTS.forEach(({ id }, i) => { stage.getObjectByName('lit-' + id)!.visible = i < count; });
     },
   };
+}
+
+/** Moor to the flooded edge of the green. Reuse the actual cargo from the hill. */
+export function hillLanding(stage: THREE.Group) {
+  const ferry = new THREE.Group(), turtle = terrapin();
+  ferry.name = 'fell-landing';
+  ferry.position.set(-34.7, 0, 17.5);
+  ferry.add(landing(false), turtle.shell);
+  const water = mat('#33788c'), wood = mat('#995e40'), sun = mat('#ac7451'), pine = mat('#ca9964');
+  oval(ferry, water, 18.7, -2.62, 10, 31.3, 2.12, 17.5);
+  const planks = new THREE.Group();
+  for (let i = 0; i < 34; i++) for (let j = 0; j < 4; j++) {
+    box(planks, 0.96, 0.29, 4.93, 0.5 + i, -0.14, 2.5 + j * 5, (i + j * 2) % 5 < 2 ? sun : wood);
+  }
+  for (let i = 0; i < 4; i++) box(planks, 10.2, 0.18, 0.62, 38.4, 0.13, 4 + i * 0.67, pine);
+  for (let i = 0; i < 9; i++) box(planks, 0.21, 0.13, 2.75, 34 + i * 1.1, 0.27, 5, sun);
+  ferry.add(batchSolids(planks, [wood, sun, pine]));
+  for (const [i, x] of [32.9, 23, 11].entries()) {
+    const lamp = returnLamp(i);
+    lamp.position.set(x, 0, 1.3);
+    lamp.getObjectByName('lit-' + RETURN_LIGHTS[i]!.id)!.visible = true;
+    ferry.add(lamp);
+  }
+  for (const kind of ['flock', 'seed', 'plates']) {
+    const load = stage.getObjectByName('fell-' + kind)?.clone();
+    if (!load) continue;
+    load.name = 'fell-aboard-' + kind;
+    load.position.set(30.3, kind === 'seed' ? -0.95 : kind === 'flock' ? 0.29 : 0, 7.9);
+    load.visible = false;
+    ferry.add(load);
+  }
+  stage.add(ferry);
+  turtle.swim(0);
+  return { swim: turtle.swim };
 }

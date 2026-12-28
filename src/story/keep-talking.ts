@@ -41,7 +41,10 @@ async function lure(d: Director, w: World) {
   await d.say(EM, 'When you speak I can hear them biting the cord. When I speak…');
   await d.say(null, 'In the sudden quiet you hear the faint, unmistakable sound of somebody trying to whistle.');
   await d.say(EM, 'They only bite on the way out. Can you give them something else to listen to?');
-  if (w.has('ferry-river')) await d.say(ESTHER, 'See that life ring under the phone? The boatmen left it for me. They said you’d know who tied the bell on.');
+  if (w.has('ferry-river')) {
+    await d.say(ESTHER, 'See that life ring under the phone? The boatmen left it for me. They said you’d know who tied the bell on.');
+    await d.look({ x: 6.35, y: 4.25 }, 0.57);
+  }
   const pick = await d.choose(null, 'The red phone has a loose mouthpiece and an old hand generator.', [
     ...only(w.has('ferry-river'), { id: 'ring-buoy', text: 'Drop the mouthpiece into the life ring. Ring May’s bell.', why: 'The boats brought you a lifeline' }),
     ...only(w.has('free-hand'), { id: 'ring-crank', text: 'Wind the generator. Ring the spare line under the river.', why: 'Brass crank' }),
@@ -55,6 +58,11 @@ async function lure(d: Director, w: World) {
     return false;
   }
   if (pick.id === 'ring-buoy') {
+    await d.meet([]);
+    await d.showObject('lock-buoy', false);
+    await d.look({ x: 9, y: 4.2 }, 0.88);
+    await d.showObject('lock-floating', true);
+    await d.cue('bell');
     await d.say(null, 'The little bell rings twice into the phone. A hundred bright tails turn to follow the ring down the tunnel.');
     await d.say(EM, 'I can see them on my side. They’re going through the stars.');
   }
@@ -64,7 +72,8 @@ async function lure(d: Director, w: World) {
     await d.say(null, 'You get halfway through a song about a tinker’s wife before you run out of words. A row of little bright eyes hangs in the water, waiting.');
     await d.say(EM, 'The next bit’s filthy. Go on. They’ll love it.');
   }
-  await d.meet([]);
+  if (pick.id === 'ring-buoy') await d.showObject('lock-floating', false);
+  else await d.meet([]);
   await d.say(null, 'The last tail slips under. You run the fresh cable across the footway and push the plug home.');
   return true;
 }
@@ -124,6 +133,7 @@ export const KEEP_TALKING: Chapter = {
   async play(d, w) {
     await d.scene('lock', 'night');
     await d.showObject('lock-wire', true, false);
+    if (w.has('ferry-river')) await d.showObject('lock-buoy', true, false);
     for (const line of TRANSFERS) if (w.has('cross-' + line.id)) await d.showObject(`lock-${line.id}`, true, false);
     if (w.has('signal-chest')) await d.lid({ x: 7, y: 9 }, true);
     await d.crowd([atDesk]);

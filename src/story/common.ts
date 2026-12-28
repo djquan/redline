@@ -69,12 +69,15 @@ type Load = 'flock' | 'seed' | 'plates';
 const freight = {
   flock: { label: 'Three ewes', at: { x: 2, y: 5 }, saved: 'the ewes', check: { skill: 'nature', dc: 23 },
     try: 'Teach them to follow a trail of oats.', safe: 'All three make it down at a trot. The last one tries to get into the cab.',
+    deck: 'The first ewe walks the plank at a trot. The other two follow. Saucer waits for all twelve feet to settle before she moves.',
     missed: 'They’ll be all right on the high pasture. The shepherd opens the far gate and watches until they’re over the ridge.' },
   seed: { label: 'Seed potatoes', at: { x: 18, y: 4 }, saved: 'next year’s crop', check: { skill: 'survival', dc: 23 },
     try: 'Cut the eyes out. Carry them in your pockets.', safe: 'All six varieties, enough to plant a field. The farmer keeps a hand over the shoots on the bumps.',
+    deck: 'The farmer sets the trays where the shoots can get the sun. “Leave those alone,” she tells Saucer. “I know what you’re like.”',
     missed: 'The farmer buries two boxes high in the bank. If she’s back by spring they might still be good.' },
   plates: { label: 'Glass negatives', at: { x: 13, y: 10 }, saved: 'the photographs', check: { skill: 'crafting', dc: 23 },
     try: 'Pad the case with strips of sheepskin.', safe: 'The plates make it down without a chip. Linn wraps her own wedding in a stocking.',
+    deck: 'Linn puts the plates on the deck. From below, you can see the whole village going by against the sky.',
     missed: 'Linn locks the plates in the loft and leaves the key in the door. She takes one glass picture with her.' },
 } as const;
 const loads: Load[] = ['flock', 'seed', 'plates'];
@@ -131,7 +134,7 @@ async function loadCart(d: Director, w: World, crew: Load) {
     if (!item) break;
     await inspect(d, w, item);
   }
-  const take = await d.choose(null, 'The crew can take ' + freight[crew].saved + '. Which load gets the cart? You can try to save the last one by hand.', free.map(k => ({
+  const take = await d.choose(null, 'The crew can take ' + freight[crew].saved + '. Which load gets the cart? ' + (w.has('ferry-hill') ? 'Saucer can take the last one.' : 'You can try to save the last one by hand.'), free.map(k => ({
     id: 'cart-' + k, text: freight[k].label, why: 'Guaranteed safe',
   })));
   const cart = free.find(k => take.id === 'cart-' + k)!;
@@ -157,7 +160,10 @@ async function loadCart(d: Director, w: World, crew: Load) {
   } else {
     if (result.id === 'deck-load') {
       w.flag('deck-load');
-      await d.say(null, 'A brass gull and a little star come up over the hedge. For the first time in its long history, Low Fell Station calls at the top of the hill.');
+      await d.showObject('fell-landing', true);
+      await d.look({ x: 0.5, y: 13 }, 0.99);
+      await d.cue('bell');
+      await d.say(null, 'A brass gull and a little star come round the bend. For the first time in its long history, Low Fell Station calls at the top of the hill.');
     } else if (result.id === 'sledge') {
       w.flag('rope-used');
       await d.say(null, 'Two turns round a gatepost. You lower the gate a foot at a time, hand over hand.');
@@ -165,8 +171,12 @@ async function loadCart(d: Director, w: World, crew: Load) {
       await d.say(null, w.has('thimble') ? 'A little silver thimble picks out the path. You have to take very small steps.' : 'The washhouse wades ashore. The water hardly comes up to the bottom of its door.');
     }
     await d.showObject(`fell-${extra}`, false);
+    if (result.id === 'deck-load') {
+      await d.showObject(`fell-aboard-${extra}`, true);
+      await d.look({ x: -2.7, y: 12.2 }, 0.75);
+    }
     w.flag('rescued-' + extra);
-    await d.say(null, f.safe);
+    await d.say(null, result.id === 'deck-load' ? f.deck : f.safe);
   }
   w.flag('hill-loaded');
 }

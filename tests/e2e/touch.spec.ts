@@ -17931,6 +17931,18 @@ test('Saucer can take the last load up on the common', async ({ page }) => {
   await reach(page, '[data-choice=cart-seed]');
   await reach(page, '[data-choice=deck-load]');
   await expect(page.locator('.dialogue')).toContainText('top of the hill');
+  const landing = () => page.evaluate(() => {
+    const ferry = window.redline.stage.world.getObjectByName('fell-landing');
+    return [ferry?.visible, !!ferry?.getObjectByName('saucer-head'), !!ferry?.getObjectByName('beacon-gull'), ferry?.getObjectByName('fell-aboard-flock')?.visible ?? false];
+  });
+  expect(await landing()).toEqual([true, true, true, false]);
+  await reach(page, '.dialogue:has-text("top of the hill") .next');
+  await expect(page.locator('.dialogue')).toContainText('all twelve feet');
+  expect(await landing()).toEqual([true, true, true, true]);
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.dialogue')).toContainText('a trot');
+  expect(await landing()).toEqual([true, true, true, true]);
   await reach(page, '.dialogue:has-text("a trot") .next');
   expect(await page.evaluate(() => window.redline.stage.world.getObjectByName('fell-flock')?.visible)).toBe(false);
 });
@@ -17943,10 +17955,24 @@ test('the bell sent downriver calls off the eels without a fight', async ({ page
   }), 191, { reduceMotion: true });
   await reach(page, '[data-choice=em-ask]');
   await reach(page, '[data-choice=listen-eels]');
+  await reach(page, '.dialogue:has-text("life ring under the phone") .next');
+  const buoy = () => page.evaluate(() => {
+    const world = window.redline.stage.world;
+    return ['lock-buoy', 'lock-floating'].map(n => !!world.getObjectByName(n)?.visible);
+  });
+  expect(await buoy()).toEqual([true, false]);
   await reach(page, '[data-choice=ring-buoy]');
   await expect(page.locator('.dialogue')).toContainText('bright tails');
+  expect(await buoy()).toEqual([false, true]);
+  const shoal = () => page.evaluate(() => {
+    const { world, units } = window.redline.stage;
+    const fish = world.getObjectByName('lock-floating')?.getObjectByName('bright-tails');
+    return !!fish && !units.has('foe-0');
+  });
+  expect(await shoal()).toBe(true);
   await reach(page, '.dialogue:has-text("through the stars") .next');
   await expect(page.locator('.dialogue')).toContainText('last tail');
+  expect(await buoy()).toEqual([false, false]);
   expect(await page.evaluate(() => window.redline.stage.units.has('foe-0'))).toBe(false);
 });
 
