@@ -1214,10 +1214,26 @@ dialog.import .row, dialog.graphics-recovery .row { margin-top: 12px; flex-wrap:
   }
   .dialogue .words:not(:has(.winnings)) > .choices:has(.next) {
     grid-area: 1 / 2 / span 4;
-    align-self: end;
+    grid-template: 1fr / 1fr;
     margin: 0;
   }
-  .dialogue .next { min-height: 44px; }
+  .dialogue .next { min-height: 44px; grid-area: 1 / 1; align-self: end; }
+  /* A tap anywhere in the panel pages through unread lines. Keep the
+     hint in the space above Continue, outside the fading text. */
+  @keyframes more-lines { 0%, 98% { opacity: 1; } 100% { opacity: 0; } }
+  .dialogue .words:not(:has(.winnings)) > .choices:has(.next)::before {
+    content: "More ↓";
+    position: sticky;
+    top: 4px;
+    grid-area: 1 / 1;
+    place-self: start center;
+    font: 700 14px/44px var(--sign);
+    color: var(--gold);
+    pointer-events: none;
+    opacity: 0;
+    animation: more-lines linear;
+    animation-timeline: scroll(nearest);
+  }
 }
 
 /* Brass counters in the glove box */

@@ -142,8 +142,11 @@ export class Dialogue {
           if (ev.timeStamp <= opened) return;
           // On short screens a tap turns the page before it dismisses unread lines or loot.
           const panel = this.root;
-          if (ev.target !== next && panel.scrollTop + panel.clientHeight < panel.scrollHeight - 1) {
-            panel.scrollTop += Math.max(1, panel.clientHeight - 32);
+          const remaining = panel.scrollHeight - panel.clientHeight - panel.scrollTop;
+          if (ev.target !== next && remaining > 1) {
+            // Keep a line of overlap, but don't leave a sliver of padding for another tap.
+            const step = Math.max(1, panel.clientHeight - 32);
+            panel.scrollTop += remaining <= step + 12 ? remaining : step;
             return;
           }
           resolve();

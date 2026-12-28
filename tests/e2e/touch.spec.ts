@@ -6392,6 +6392,31 @@ test('Brannoch’s last line about Hessa fits above the fold on a short phone', 
   await expect(panel.locator('[data-choice=sorry]')).toBeVisible();
 });
 
+test('a short phone points to the rest of Vane’s briefing and a tap reveals the last line', async ({ page }) => {
+  await page.setViewportSize({ width: 520, height: 295 });
+  await openStory(page, 'kettle', tale([]), 7, { largeText: true, reduceMotion: true });
+  await reach(page, '.marker:has-text("Warden Vane")');
+  const panel = page.locator('.dialogue'), choices = panel.locator('.choices');
+  await panel.locator('.next').tap();
+  await expect(panel).toContainText('Ninety years');
+  const cue = () => choices.evaluate(el => {
+    const style = getComputedStyle(el, '::before');
+    return style.opacity === '1' && style.content.includes('More');
+  });
+  await expect.poll(cue).toBe(true);
+  const box = (await choices.boundingBox())!;
+  await page.touchscreen.tap(box.x + box.width / 2, box.y + 22);
+  await expect.poll(cue).toBe(false);
+  await expect(panel).toContainText('The goblins are the ones I understand.');
+  expect(await panel.evaluate(el => {
+    const end = el.getBoundingClientRect().bottom;
+    return el.scrollHeight - el.clientHeight - el.scrollTop <= 1 && end <= innerHeight &&
+      el.querySelector('.next')!.getBoundingClientRect().bottom <= end;
+  })).toBe(true);
+  await panel.locator('.next').tap();
+  await expect(page.locator('[data-choice=press]')).toBeVisible();
+});
+
 test('a short phone shows Fizzwick’s whole warning and Continue at large text', async ({ page }) => {
   await page.setViewportSize({ width: 568, height: 320 });
   await openStory(page, 'thornwood', tale(['maren']), 7, { largeText: true, reduceMotion: true });
