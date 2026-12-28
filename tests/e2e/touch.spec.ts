@@ -16898,3 +16898,47 @@ test('the blue records bring Clancy home and give Vera back her first dance', as
   await reach(page, '.dialogue:has-text("Forty-six hands") .next');
   await expect(page.locator('.dialogue')).toContainText('inside her jacket');
 });
+
+test('Vera brings the overtime sheet back after the fight, including on reload', async ({ page }) => {
+  test.setTimeout(210_000);
+  await page.setViewportSize({ width: 751, height: 470 });
+  await openStory(page, 'spillway-1', tale(['maren', 'grukka', 'pip'], w => {
+    w.end('open'); w.tale.level = 10; w.flag('esther-called');
+  }), 124, { reduceMotion: true, challenge: 'easy', lessons: false });
+  await reach(page, '.marker:has-text("Orange ·")');
+  await reach(page, '[data-choice=pipe-orange]');
+  await reach(page, '[data-choice=firebox]');
+  await reach(page, '.dialogue:has-text("loose card") .next');
+  const end = page.locator('.end:visible');
+  await expect(end).toBeVisible();
+  for (let i = 0; i < 10; i++) {
+    const state = await page.evaluate(() => {
+      const b = window.redline.battle!;
+      return { card: b.e.timeCards.waiting, n: b.line.answers.length };
+    });
+    if (state.card) break;
+    await end.tap();
+    await expect.poll(() => page.evaluate(() => window.redline.battle!.line.answers.length)).toBeGreaterThan(state.n);
+    await expect(end).toBeVisible();
+  }
+  await page.getByRole('tab', { name: 'Gear' }).tap();
+  await page.locator('[data-action=borrow-hour]').tap();
+  await page.locator('.tip .go').tap();
+  await expect(page.locator('[data-action=borrow-hour]')).toHaveCount(0);
+  await page.setViewportSize({ width: 933, height: 710 });
+  await playFight(page);
+  await reach(page, '.dialogue:has-text("soot on your thumb") .next');
+  await expect(page.locator('.dialogue')).toContainText('Rosa. Red ink.');
+  const save = await page.evaluate(() => localStorage.getItem('redline.save.v1')!);
+  const sheet = (await saved(page)).trail.entries.find(e => e.k === 'fight');
+  expect(sheet).toMatchObject({ hours: { borrowed: ['Rosa'] } });
+  await page.locator('[data-choice=leave-shift]').tap();
+  await expect(page.locator('.dialogue')).toContainText('make the calls');
+  await page.evaluate(data => localStorage.setItem('redline.save.v1', data), save);
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.dialogue')).toContainText('Rosa. Red ink.');
+  await page.locator('[data-choice=cover-shift]').tap();
+  await expect(page.locator('.dialogue')).toContainText('Lunch pail');
+  expect((await saved(page)).trail.entries.filter(e => e.k === 'fight')).toHaveLength(1);
+});
