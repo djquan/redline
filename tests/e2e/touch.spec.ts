@@ -15104,3 +15104,39 @@ test('four tickets can be punched peacefully and both new talents chosen on a fo
   expect(t.silver).toBe(24);
   expect(t.ending).toBe('forward');
 });
+
+test('bring Ada home, open the trunk and give a companion the doorstop on a narrow phone', async ({ page }) => {
+  await page.setViewportSize({ width: 344, height: 585 });
+  await openStory(page, 'plover-street', tale(['brannoch', 'pip'], w => {
+    w.end('open');
+    w.tale.level = 6;
+    for (const id of ['ada-ticket', 'punch-blue', 'punch-green', 'punch-orange', 'punch-silver', 'half-note', 'plover-knock']) w.flag(id);
+  }), 7, { reduceMotion: true, largeText: true });
+  const pick = (id: string) => reach(page, '[data-choice=' + id + ']');
+  await expect(page.locator('.dialogue')).toContainText('Six houses');
+  await expect.poll(() => page.evaluate(() => !!window.redline.stage.world.getObjectByName('anchovy'))).toBe(true);
+  await pick('tenants');
+  await pick('line');
+  await reach(page, '.dialogue:has-text("just got that floor back") .next');
+  await expect(page.locator('.dialogue')).toContainText('Ada gets one shoe off');
+  expect(await page.evaluate(() => ['extra-sylvie', 'extra-ada'].every(id => window.redline.stage.units.has(id)))).toBe(true);
+  await pick('explain');
+  await reach(page, '.marker:has-text("Open the green trunk")');
+  await pick('pip');
+  await reach(page, '.marker:has-text("Read the height marks")');
+  await expect(page.locator('.dialogue')).toContainText('rubbing');
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.dialogue')).toContainText('rubbing');
+  expect(await page.evaluate(() => window.redline.stage.world.getObjectByName('chest_lid')?.rotation.x)).toBeLessThan(-1);
+  await reach(page, '.marker:has-text("Check the clock")');
+  await expect(page.locator('.dialogue')).toContainText('ten past ten');
+  await reach(page, '.marker:has-text("Sit with Sylvie")');
+  await pick('count');
+  await expect(page.locator('.dialogue')).toContainText('Unclaimed');
+  await reach(page, '.dialogue:has-text("potatoes") .next');
+  await expect.poll(async () => (await saved(page)).tale.flags).toContain('market-hearing');
+  const t = (await saved(page)).tale;
+  expect(t.finds.pip).toEqual(['doorstop']);
+  expect(t.flags).toEqual(expect.arrayContaining(['neighbors-called', 'crew-help', 'ada-home', 'plover-trunk', 'measured', 'clock-read', 'pledge-count']));
+});

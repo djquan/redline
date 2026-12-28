@@ -615,7 +615,7 @@ function markings(s: Scene, g: Ctx, w: number) {
     g.restore();
     contactShadows(s, g);
   }
-  if (s.id === 'tidecourt' || s.id === 'annuity' || s.id === 'kiln' || s.id === 'tavern' || s.id === 'siding' || s.id === 'metro' || s.id === 'mall' || s.id === 'georgetown') contactShadows(s, g);
+  if (s.id === 'kitchen' || s.id === 'plover' || s.id === 'tidecourt' || s.id === 'annuity' || s.id === 'kiln' || s.id === 'tavern' || s.id === 'siding' || s.id === 'metro' || s.id === 'mall' || s.id === 'georgetown') contactShadows(s, g);
   if (s.id === 'tavern') innFloor(g);
   if (s.id === 'lecture') { academyFloor(g); contactShadows(s, g); }
   if (s.id === 'crypt') funeralWalk(g);

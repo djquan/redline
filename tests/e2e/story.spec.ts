@@ -231,3 +231,18 @@ for (const [line, plan, after] of [
     expect(t.aboard).toBe(0);
   });
 }
+
+test('breaking the Iron Jaw brings Ada and the forewoman back to the same street', async ({ page }) => {
+  test.setTimeout(240_000);
+  await openStory(page, 'plover-street', tale(['maren', 'grukka', 'brannoch'], w => {
+    w.end('seated');
+    w.tale.level = 6;
+    w.flag('ada-ticket');
+  }), 9, { reduceMotion: true, challenge: 'easy' });
+  await tell(page, [/Through the street/, /Take out the iron jaw/], async () => !!(await page.locator('.end:visible').count()));
+  await playFight(page);
+  await expect(page.locator('.dialogue')).toContainText('insurance man');
+  expect(await page.evaluate(() => ['extra-ada', 'extra-alba'].every(id => window.redline.stage.units.has(id)))).toBe(true);
+  await tell(page, [], async () => (await saved(page)).chapter === 'heavy-cup');
+  expect((await saved(page)).tale.flags).toEqual(expect.arrayContaining(['jaw-broken', 'ada-home']));
+});

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { holly } from './creek';
 import { gatehouse } from './bridge';
+import { breakfast } from './plover';
 import { rowhouse } from './georgetown';
 import { ghostTower, memorial, monument } from './mall';
 import { metroTrain } from './metro';
@@ -85,7 +86,7 @@ const BUILDERS: Record<string, (variant: number) => THREE.Group> = {
   train: metroTrain,
   vault,
   obelisk: monument, 'ghost-tower': ghostTower, memorial,
-  rowhouse, 'bridge-gate': gatehouse,
+  rowhouse, 'number-six': () => rowhouse(5, true), breakfast, 'bridge-gate': gatehouse,
   rift: () => {
     const g = new THREE.Group();
     const shape = (s: number) => { const p = new THREE.Shape(); const pts: [number, number][] = [[0, 6.4], [0.55, 4.6], [0.2, 3.7], [0.95, 2.4], [0.4, 1.2], [0, -0.4], [-0.5, 1], [-0.3, 2.2], [-0.95, 3.2], [-0.35, 4.4]]; pts.forEach(([x, y], i) => (i ? p.lineTo(x * s, y) : p.moveTo(x * s, y))); return new THREE.ShapeGeometry(p); };

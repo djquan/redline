@@ -30,6 +30,8 @@ for (const id of selected.length ? selected : ids) {
       bridge: [6, 6.1, 1.08],
       hall: [10.8, 4.35, 1.13],
       lecture: [10.65, 3.78, 0.93],
+      plover: [10.1, 0.3, 1.16],
+      kitchen: [7.5, 2.4, 0.95],
       tidecourt: [9.6, 4, 1.15],
       orchard: [7.8, 3.9, 1.26],
       kiln: [9.4, 2.9, 1.12],

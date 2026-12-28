@@ -21,6 +21,7 @@ export const PROPS = {
   barrier: m('dungeon/barrier', 2, 1, 'low'), candles: m('dungeon/candle_triple', 1, 1, 'deco'), coins: m('dungeon/coin_stack_large', 1, 1, 'deco', { scale: 0.7 }), bed: m('dungeon/bed_decorated', 1, 2, 'low', { scale: 0.8 }), suitcase: b('suitcase', 1, 1, 'low'),
   'wall-broken': m('dungeon/wall_broken', 2, 1, 'solid', { tall: true }), 'wall-cracked': m('dungeon/wall_cracked', 2, 1, 'solid', { tall: true }), 'wall-window': m('dungeon/wall_archedwindow_open', 2, 1, 'solid', { tall: true }), 'wall-stub': m('dungeon/wall_half', 1, 1, 'solid', { tall: true }),
   armchair: m('furniture/armchair', 1, 1, 'low'), rug: m('furniture/rug_rectangle_A', 2, 1, 'deco', { scale: 1.3 }), 'rug-oval': m('furniture/rug_oval_A', 2, 1, 'deco', { scale: 1.4 }), lamp: m('furniture/lamp_standing', 1, 1, 'post', { scale: 1.2 }),
+  'number-six': b('number-six', 4, 3, 'solid'), breakfast: b('breakfast', 5, 1, 'solid', { tall: true }),
   holly: b('holly', 1, 1, 'low'),
   'bridge-gate': b('bridge-gate', 2, 1, 'deco', { tall: true }),
   arch: m('halloween/arch', 2, 1, 'deco', { tall: true }), bench: m('halloween/bench', 1, 1, 'low'), bones: m('halloween/bone_A', 1, 1, 'deco'), ribcage: m('halloween/ribcage', 1, 1, 'deco'), coffin: m('halloween/coffin', 1, 2, 'low', { scale: 0.85 }), 'coffin-dressed': m('halloween/coffin_decorated', 1, 2, 'low', { scale: 0.85 }),

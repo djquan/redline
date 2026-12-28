@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { doorstep } from './plover';
 import { SeededRng } from '../rules/core';
 import { batchSolids, box, cyl, glow, mat } from './solids';
 
@@ -113,13 +114,13 @@ function storefront(v: number) {
 
 /** Seven attached houses. Window light is shared per building and the painted
  * timber, masonry, slate and metalwork are baked into a handful of meshes. */
-export function rowhouse(v: number) {
+export function rowhouse(v: number, bells = false) {
   const g = new THREE.Group(), rng = new SeededRng(v * 31 + 5);
   const wall = mat(['#994b39', '#c8a777', '#597886', '#a35646', '#d3c0a8', '#79866b', '#914646'][v % 7]!);
   const trim = mat('#f2e3c9'), slate = mat('#303348'), iron = mat('#272334');
   const stone = mat('#92857e'), brass = mat('#d3a85b'), glass = mat('#384558');
   const business = businesses[v / 2];
-  const paint = mat(business?.color ?? (v === 1 ? '#305c48' : '#732538'));
+  const paint = mat(bells ? '#1666c4' : business?.color ?? (v === 1 ? '#305c48' : '#732538'));
   const lit = glow('#ffbf72', 0.82);
   const h = 8.72 + (v % 3) * 0.58;
   box(g, 7.97, h, 5.6, 0, 0, 0, wall);
@@ -190,6 +191,7 @@ export function rowhouse(v: number) {
   box(g, 0.54, 0.11, 0.1, 2.62, 1.37, 3.06, brass);
   box(g, 0.14, 0.14, 0.1, 3.12, 1.45, 3.08, brass);
   for (let i = 0; i < 2; i++) box(g, 1.85, 0.23 * (2 - i), 0.56, 2.62, 0, 3.2 + i * 0.53, stone);
+  if (bells) doorstep(g);
   return batchSolids(g, [wall, trim, slate, iron, stone, brass, glass, paint]);
 }
 

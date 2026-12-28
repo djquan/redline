@@ -5,6 +5,7 @@ import { returnAddress } from './air-mail';
 import { openDrawing, foxDrawer } from './fox-drawer';
 import { thursdayPaper } from './thursday';
 import { reversePhoto } from './instant';
+import { bellRooms, roadCut } from './plover';
 import { blueHouse, chalkRoad, postAtSlate, turnSlate } from './blue-house';
 import * as THREE from 'three';
 import { sneaker } from './last-car';
@@ -96,6 +97,7 @@ const OUTDOOR: Record<TimeOfDay, Mood> = {
   night: { sky: '#0d131f', fog: '#0d131f', hemi: ['#8ba6d8', '#3a4358', 1.7], sun: ['#a8c2f2', 1.7, [12, 24, -4]], lamps: 46, exposure: 1.15 },
 };
 const INDOOR: Record<string, Mood> = {
+  kitchen: { sky: '#180f16', fog: '#2d1b19', hemi: ['#fff4e1', '#976551', 1.65], sun: ['#ffd59a', 2.2, [-14, 15, -10]], lamps: 25, exposure: 1.1 },
   kiln: { sky: '#28100e', fog: '#341818', hemi: ['#d5ac92', '#782b22', 1.35], sun: ['#ffe0a3', 1.36, [10, 21, 8]], lamps: 34, exposure: 1.12 },
   annuity: { sky: '#0f1223', fog: '#242641', hemi: ['#dbe5ff', '#72524b', 1.7], sun: ['#feefe2', 1.9, [-12, 24, 8]], lamps: 39, exposure: 1.08 },
   tavern: { sky: '#120c09', fog: '#120c09', hemi: ['#e5defb', '#724333', 1.27], sun: ['#e5deff', 1.06, [8, 24, 14]], lamps: 34, exposure: 1.1 },
@@ -275,6 +277,8 @@ export class Stage {
       if (!scene.indoor || l.height < 2) { const halo = new THREE.Sprite(new THREE.SpriteMaterial({ color: l.color, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false, map: haloTexture() })); halo.scale.setScalar(3.4 * l.power); halo.position.copy(light.position); this.set.add(halo); }
     }
     this.set.add(buildGround(scene));
+    if (scene.id === 'kitchen') this.set.add(bellRooms());
+    if (scene.id === 'plover') this.set.add(roadCut(scene.map));
     if (scene.id === 'yard') {
       this.mail = nightPost();
       this.set.add(this.mail.root);

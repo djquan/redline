@@ -964,6 +964,11 @@ export class Encounter {
 
   /** Pushes straight away from the source until something solid stops it. */
   *push(source: Creature, c: Creature, feet: number): Flow {
+    if (has(c, 'doorstop')) {
+      yield this.float(c, 'Braced', 'good');
+      yield this.log(`${c.name} holds firm with Sylvie’s Doorstop`, 'info');
+      return;
+    }
     const { path, hazard } = this.shoved(source, c, feet);
     yield* this.walk(c, path, { forced: true });
     if (hazard && alive(c)) yield* this.tumbleInto(c, hazard, path.at(-1)!, path.length > 1 ? path.at(-2)! : source.pos, source);
@@ -971,6 +976,7 @@ export class Encounter {
 
   /** Where a push would send someone, and what they would fall into at the end of it. */
   shoved(source: Creature, c: Creature, feet: number): { path: Pt[]; hazard?: Hazard } {
+    if (has(c, 'doorstop')) return { path: [c.pos] };
     const dx = Math.sign(c.pos.x - source.pos.x), dy = Math.sign(c.pos.y - source.pos.y);
     const path = [c.pos];
     for (let i = 0; i < feet / 5; i++) {

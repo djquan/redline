@@ -182,7 +182,19 @@ const fasteners = [
   ['badge', badge], ['token', token], ['transfer', slip], ['sneer', glare], ['scratcher', scratcher], ['whistle', whistle],
   ['half-ticket', halfTicket], ['compass', () => dial(false)], ['minute', () => dial(true)],
 ] as const;
+function doorstop() {
+  const { panel, finish } = swatch('sylvie-wedge');
+  for (let i = 0; i < 5; i++) {
+    const h = 0.054 * (i + 1);
+    panel(i === 0 ? '#b5e892' : '#168461', 0.068, h, 0.14, (i - 2) * 0.067, h / 2 - 0.125, 0);
+    panel('#104736', 0.048, 0.014, 0.13, (i - 2) * 0.067, h - 0.121, 0);
+  }
+  panel('#f7c455', 0.036, 0.3, 0.164, 0.115, 0, 0);
+  return finish();
+}
+
 const baggage = [
+  ['doorstop', doorstop],
   ['kit', aidKit], ['lantern', lantern], ['punch', punch], ['exits', exitMap],
   ['radio', radio], ['thermos', thermos], ['coil', spareCoil], ['tiffin', lunchTin],
   ['front-key', () => bellStreetKey(true)], ['back-stair-key', () => bellStreetKey(false)], ['reins', mayBell],
