@@ -78,6 +78,7 @@ Saves live in this browser at this address. Use **Settings → Download a copy**
 | `npm run deploy:cloud` | Manually build and publish to the signed-in Cloudflare account |
 | `npm run preview` | Serve the built game and relay on port 5181 |
 | `npm test` | Run the rules, simulation, save and relay tests |
+| `npm run balance -- 24` | Simulate later campaign fights at four party sizes. Add a scene ID and `classes` or `difficulty` to focus a run, e.g. `npm run balance -- 60 plover classes` |
 | `npm run test:tools` | Check asset downloads and release safeguards |
 | `npm run e2e` | Build and play the game in Google Chrome |
 | `npm run assets` | Rebuild models from six pinned KayKit packs |
