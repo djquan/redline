@@ -8104,6 +8104,29 @@ test('Denise can make a boarding call to get Ray and the passengers out without 
   expect((await saved(page)).trail.entries.filter(e => e.k === 'fight')).toHaveLength(1);
 });
 
+test('alone at Farragut, Denise lifts the gate one notch per round and the next commuter arrives on three', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await openStory(page, 'farragut', tale([], w => w.grow({})), 7, { challenge: 'easy', lessons: false });
+  await reach(page, '.marker:has-text("woman with a radio")');
+  await reach(page, '[data-choice=yes]');
+  await reach(page, '.dialogue:has-text("six rounds") .next');
+  const end = page.locator('.end:visible');
+  await expect(end).toBeVisible();
+  const gate = () => page.evaluate(() => window.redline.stage.world.getObjectByName('gate-arm')!.rotation.z);
+  expect(await gate()).toBe(0);
+  await end.tap();
+  await expect.poll(gate).toBeCloseTo(Math.PI / 12);
+  await expect(end).toBeVisible();
+  await expect(page.getByRole('button', { name: /1 arriving in round 3/ })).toBeVisible();
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(end).toBeVisible();
+  expect(await gate()).toBeCloseTo(Math.PI / 12);
+  await end.tap();
+  await expect.poll(gate).toBeCloseTo(Math.PI / 6);
+  await expect.poll(() => page.evaluate(() => window.redline.stage.units.has('foe-2'))).toBe(true);
+});
+
 test('Denise stays at the gate through the briefing, a saved fight and the rescue', async ({ page }) => {
   test.setTimeout(300_000);
   await page.setViewportSize({ width: 704, height: 850 });

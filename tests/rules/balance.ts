@@ -20,7 +20,7 @@ export async function campaigns() {
     for (const f of trip.fights) {
       // A quarrel with former companions only makes sense with the actual travelling party.
       if (f.foes.some(c => c.build)) continue;
-      const id = [f.level, f.scene, JSON.stringify(f.goal), f.twist, ...f.foes.map(c => [c.id, c.hp, c.hpByParty, c.easeBy, c.round, c.guest, c.feats].join('/'))].join('.');
+      const id = [f.level, f.scene, JSON.stringify(f.goal), f.twist, ...f.foes.map(c => [c.id, c.hp, c.hpByParty, c.easeBy, c.round, c.soloRound, c.guest, c.feats].join('/'))].join('.');
       if (!cases.has(id)) cases.set(id, f);
     }
   }

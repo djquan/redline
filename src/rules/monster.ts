@@ -51,13 +51,15 @@ export interface Cast {
   look?: Look;
   hp?: number;
   /** Override automatic size adjustment with base HP for 1–4 heroes, before level growth. */
-  hpByParty?: [number, number, number, number];
+  hpByParty?: [number, number?, number?, number?];
   /** Levels of extra growth to leave off this opponent against one or two heroes. */
   easeBy?: [solo: number, duo: number];
   /** Keep a participant required by the objective, even for a solo hero. */
   essential?: true;
   feats?: string[];
   round?: number;
+  /** Stagger the same wave for someone making the trip alone. */
+  soloRound?: number;
   /** The level of the heroes it faces, when they are past their first. */
   against?: number;
   /** Where they are standing, if it matters. */
@@ -74,7 +76,8 @@ export function fit(cast: Cast[], heroes: number, level = 1): Cast[] {
   const kept = [...cast];
   for (let i = cast.length - 1; i > 0 && missing > 0 && kept.filter((x) => !x.guest).length > 1; i--) if (!cast[i]!.guest && !cast[i]!.essential) { kept.splice(i, 1); missing--; }
   const short = Math.max(0, FULL - heroes);
-  return kept.map(({ hpByParty, easeBy, ...role }, i) => {
+  return kept.map(({ hpByParty, easeBy, soloRound, ...role }, i) => {
+    if (heroes === 1 && soloRound) role.round = soloRound;
     const hp = hpByParty?.[heroes - 1];
     const less = missing * 0.2 + (i ? 0 : short * short * 0.045);
     if (hp !== undefined) role.hp = hp;

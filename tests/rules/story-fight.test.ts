@@ -98,3 +98,20 @@ test('the balance sweep covers every level including both Motorman routes withou
   expect(drivers).toHaveLength(2);
   expect(samples.some(f => f.foes.some(c => c.build))).toBe(false);
 }, 30_000);
+
+test('one traveller can face the rush-hour passenger before the second zombie arrives', async () => {
+  const hold = (await read(6)).fights.find(f => f.foes[0]?.id === 'plague-zombie')!;
+  const solo = fit(hold.foes, 1, hold.level);
+  expect(solo).toHaveLength(3);
+  expect(solo[2]).toMatchObject({ id: 'zombie-shambler', round: 3 });
+  expect(spawnGroup(solo)[0]).toMatchObject({ level: 1, maxHp: 23 });
+  for (const size of [2, 3, 4]) {
+    const group = fit(hold.foes, size, hold.level);
+    expect(group[2]?.round ?? 1).toBe(1);
+    expect(spawnGroup(group)[0]).toMatchObject({ level: 2, maxHp: [51, 60, 63][size - 2] });
+  }
+  for (const role of solo) {
+    expect(role).not.toHaveProperty('soloRound');
+    expect(role).not.toHaveProperty('hpByParty');
+  }
+});

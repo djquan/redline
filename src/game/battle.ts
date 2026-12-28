@@ -171,7 +171,6 @@ export class Battle {
     const { goal } = this.e;
     const marked = goal.kind === 'leader' ? goal.id : goal.kind === 'hold' && goal.guard;
     if (marked) stage.crown(marked, this.e.get(marked).name);
-    if (line.plan.scene === 'roofs' && goal.kind === 'hold' && goal.guard) await stage.setBrakes(Math.max(0, this.e.round - 1), false);
     stage.showSignals(this.e.signals, this.e);
     const { seats } = this;
     hud.begin(this.e, seats ? id => {
@@ -191,6 +190,7 @@ export class Battle {
       if (c.dead) stage.hideRing(c.id); else stage.showRing(c.id);
       await actor?.equip(wardrobeOf(c));
     }
+    await this.guardProgress(Math.max(0, this.e.round - 1), false);
     const { active } = this.e;
     if (active) { stage.setActive(active.id); hud.turn(active); }
     hud.round(this.rounds);
@@ -199,6 +199,20 @@ export class Battle {
 
   private shift() {
     this.hud.shift(this.ride && onShift(this.ride, { round: this.e.round, healed: this.line.report.healed }));
+  }
+
+  private async guardProgress(done: number, animate: boolean) {
+    const { goal } = this.e;
+    if (goal.kind !== 'hold' || !goal.guard || !this.e.get(goal.guard).duty) return;
+    const { scene } = this.line.plan;
+    if (scene === 'metro') {
+      if (animate) this.sound.play('click');
+      await this.stage.crankGate(goal.guard, done / goal.rounds, animate);
+    } else if (scene === 'roofs') {
+      if (animate) this.sound.play('block');
+      await this.stage.setBrakes(done, animate);
+      if (animate) this.stage.float(goal.guard, 'Brake ' + done + '/' + goal.rounds, 'good');
+    }
   }
 
   private credit(source: string | undefined, target: string, what: keyof Tally, n: number) {
@@ -267,11 +281,7 @@ export class Battle {
       case 'round': {
         hud.round(ev.round);
         if (e.trolley) stage.showSignals([], e);
-        if (this.line.plan.scene === 'roofs' && e.goal.kind === 'hold' && e.goal.guard && ev.round > 1) {
-          sound.play('block');
-          await stage.setBrakes(ev.round - 1, true);
-          stage.float(e.goal.guard, 'Brake ' + (ev.round - 1) + '/4', 'good');
-        }
+        if (ev.round > 1) await this.guardProgress(ev.round - 1, true);
         this.shift();
         if (e.goal.kind === 'hold' && ev.round === e.goal.rounds) { hud.log('Last round. Stay up and it’s over', 'good'); sound.play('arrive'); return stage.wait(0.9); }
         if (e.pitch) stage.say(BUSKER.id, BUSKER.patter[(ev.round - 1) % BUSKER.patter.length]!);

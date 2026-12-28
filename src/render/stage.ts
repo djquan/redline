@@ -1403,6 +1403,19 @@ export class Stage {
     });
   }
 
+  async crankGate(id: string, progress: number, animate: boolean) {
+    const arm = this.set.getObjectByName('gate-arm'), crank = this.set.getObjectByName('fare-crank');
+    if (!arm || !crank) return;
+    const actor = this.units.get(id)?.actor, handle = crank.getWorldPosition(new THREE.Vector3());
+    actor?.face(handle.x, handle.z, !animate || this.reduced);
+    if (animate && !this.reduced) actor?.once('Interact');
+    const from = arm.rotation.z;
+    await this.transition(animate, 0.44, t => {
+      arm.rotation.z = from + (progress * Math.PI / 2 - from) * t;
+      crank.rotation.z = 1.04 * Math.sin(t * Math.PI);
+    });
+  }
+
   async openExit(animate: boolean) {
     const hatch = this.set.getObjectByName('toll-hatch');
     if (hatch) {
@@ -1447,8 +1460,9 @@ export class Stage {
     }
     if (!arm && !left) return;
     const lightOnFloor = this.set.getObjectsByProperty('name', 'platform-light');
+    const from = arm?.rotation.z ?? 0;
     const move = (t: number) => {
-      if (arm) arm.rotation.z = Math.PI / 2 * t;
+      if (arm) arm.rotation.z = from + (Math.PI / 2 - from) * t;
       if (left && right) {
         left.position.x = -1.65 * t;
         right.position.x = 1.65 * t;

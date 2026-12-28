@@ -18,8 +18,11 @@ const passengers: Bystander[] = [
   { id: 'extra-rider-boy', look: { ...TRAVELLER, cloth: '#292039', scale: 0.71 }, at: { x: 7, y: 4 }, facing: crank },
   { id: 'extra-rider-green', look: JULES.look, at: { x: 7, y: 3 }, facing: driver.at },
 ];
-const COMMUTERS: Cast[] = [{ id: 'plague-zombie' },
-  { id: 'ruffian-foe', ...DENISE, guest: true, at: station.facing, duty: 'Turning the hand crank at the fare gate. She needs both hands.' }, { id: 'zombie-shambler' }, { id: 'giant-rat', round: 2 }, { id: 'giant-rat', round: 2 }, { id: 'zombie-shambler', round: 3 }];
+const COMMUTERS: Cast[] = [
+  { id: 'plague-zombie', hpByParty: [23], easeBy: [1, 0] },
+  { id: 'ruffian-foe', ...DENISE, guest: true, at: station.facing, duty: 'Turning the hand crank at the fare gate. She needs both hands.' },
+  { id: 'zombie-shambler', soloRound: 3 }, { id: 'giant-rat', round: 2 }, { id: 'giant-rat', round: 2 }, { id: 'zombie-shambler', round: 3 },
+];
 /** Ray comes first, because he is the one to keep alive. */
 const LAST_CAR: Cast[] = [{ id: 'ruffian-foe', name: RAY.name, look: RAY.look, guest: true, holding: { main: 'axe' } }, { id: 'zombie-shambler' }, { id: 'giant-rat' }, { id: 'zombie-shambler', round: 2 }, { id: 'zombie-shambler', round: 3 }];
 /** One more answers each time the bell rings. */
