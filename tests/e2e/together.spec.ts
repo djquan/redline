@@ -849,3 +849,37 @@ test('a guest can send the watch up Vic’s steps and see the same word and lamp
   }
   expect(errors).toEqual([]);
 });
+
+test('both players can read Thursday’s second edition and the late news when their passenger stays aboard', async ({ page: host, browser }) => {
+  test.setTimeout(tableTimeout);
+  const { friend, errors } = await sitDown(host, browser, 'last-train', ['maren', 'pip'], w => {
+    w.tale.letter = { id: 'seated', to: 'Robin' };
+    w.flag('radio-air');
+    w.flag('badge');
+  });
+  const both = [host, friend];
+  const arrive = (selector: string) => Promise.all(both.map(p => pages(p, () => p.locator(selector).isVisible())));
+  const pick = async (selector: string) => {
+    await arrive(selector);
+    await host.locator(selector).click();
+  };
+  await pick('[data-choice=badge]');
+  await pick('.marker:has-text("Thursday")');
+  for (const p of both) {
+    await expect(p.locator('.dialogue:visible')).toContainText('second edition', slow);
+    await expect.poll(() => p.evaluate(() => !!window.redline.stage.world.getObjectByName('thursday-paper'))).toBe(true);
+  }
+  await pick('.marker:has-text("Step aboard")');
+  await arrive('.dialogue:has-text("I did shut it")');
+  for (const p of both) {
+    await expect(p.locator('.dialogue h2')).toHaveText('Len Reed');
+    await expect.poll(() => p.evaluate(() => !!window.redline.stage.units.get('extra-len')?.actor.root.getObjectByName('folded-passenger'))).toBe(true);
+  }
+  await pick('[data-choice=sit]');
+  await arrive('.dialogue:has-text("Late edition")');
+  for (const p of both) {
+    await expect(p.locator('.dialogue:visible')).toContainText('TEN MINUTES EACH');
+    await expect.poll(() => p.evaluate(() => !!window.redline.stage.world.getObjectByName('late-paper'))).toBe(true);
+  }
+  expect(errors).toEqual([]);
+});

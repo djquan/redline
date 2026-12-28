@@ -1081,8 +1081,8 @@ export class App {
       roam: async (spots) => {
         this.dressStory();
         spots = spots.map(s => {
-          const actor = s.actor && this.met.find(c => c.id === s.actor);
-          return actor ? { ...s, at: actor.pos } : s;
+          const at = s.actor && (this.met.find(c => c.id === s.actor)?.pos ?? this.figures.get(s.actor)?.at);
+          return at ? { ...s, at } : s;
         });
         for (const id of [...this.figures.keys()]) if (!id.startsWith('extra-') && !spots.some((s) => s.id === id && s.look)) { this.stage.removeUnit(id); this.figures.delete(id); }
         this.walk = new Explore(this.stage, buildGrid(this.scene), this.heroes, [...this.met, ...[...this.figures].filter(([id]) => id.startsWith('extra-')).map(([, f]) => ({ pos: f.at }))]);

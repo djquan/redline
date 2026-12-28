@@ -1,3 +1,4 @@
+import { beforeBoarding, LEN, VIOLET, weatherDesk } from './thursday';
 import { JO, MARCUS, returnPhone } from './lost-call';
 import { atTheBench, deliverPrint, paidFriend } from './second-print';
 import { type Neighbor, streetNames } from './street-names';
@@ -12,7 +13,7 @@ import type { Chapter, Director, Speaker } from './director';
 import { carriesBadge, whistleForMilo } from './pack';
 import { RITA } from './yard';
 import { ARTHUR } from './window';
-import { HEAVY, canForward, hands, julesHelps, willing } from './doors';
+import { HEAVY, canForward, hands, julesHelps, violetHelps, willing } from './doors';
 import { mutiny } from './city';
 import { ABERNATHY, ALDIS, CAROL, MOTHER, DENISE, DREG, EDE, HESSA, HOB, JULES, JUNE, MOTORMAN, NETTLE, RAY, TOMAS, TRAVELLER, VANE, VELL, VOICE, VOLUNTEERS, WET_HAT, WORKER, as, battle, chorus, crowd, only, spoken } from './people';
 import { MATES, type Mate, type World, firstName, namesOf } from './world';
@@ -21,8 +22,6 @@ const LAST_CREW: Cast[] = [{ id: 'wight', ...DRIVER, at: { x: 14, y: 4 }, feats:
 const MILO: Required<Speaker> = { name: 'Milo', look: { ...WORKER, body: 'Rogue', hair: '#432d27', cloth: '#efaa38', scale: 0.72, features: ['oilskin'] } };
 const NURSE: Required<Speaker> = { name: 'A nurse, still in scrubs', look: { ...TRAVELLER, cloth: '#3f8f8a' } };
 const PLATFORM: Cast[] = [{ id: 'ruffian-foe', name: DENISE.name, look: DENISE.look, hp: 27 }, { id: 'cultist', hp: 13, name: 'Somebody’s father', look: VANE.look }, { id: 'cultist', hp: 13, ...NURSE }];
-const VIOLET: Required<Speaker> = { name: 'Violet Reed', look: { ...TRAVELLER, hair: '#dad7ca', cloth: '#8c4471', accent: '#efa745', scale: 0.94 } };
-const LEN: Required<Speaker> = { name: 'Len Reed', look: { ...WORKER, hair: '#d6cdc3', cloth: '#435f67', features: ['beard'] } };
 const SELA: Required<Speaker> = { name: 'Sela', look: { ...TRAVELLER, body: 'Rogue', cloth: '#3f6374', hair: '#52271c', accent: '#d6a54c', features: ['glow', 'satchel'] } };
 const ghost = (who: Required<Speaker>): Required<Speaker> => ({ name: who.name, look: { ...who.look, features: [...who.look.features, 'glow'] } });
 
@@ -148,7 +147,7 @@ export const LAST_TRAIN: Chapter = {
     await d.look({ x: 13, y: 5 }, 0.8, { acting: 'step-aside' });
     await d.say(null, 'The Motorman steps aside. He looks at his hands. They’ve stopped shaking.');
     await d.say({ ...MOTORMAN, acting: 'go-look' }, 'It’ll go again in a minute, with me or without me. Go on and look, if you’re going to. They’ll be so glad to have somebody to talk to.');
-    await d.roam([{ id: 'board', label: 'Step aboard', at: { x: 14, y: 4 } }]);
+    await beforeBoarding(d, w);
   },
 };
 
@@ -305,11 +304,11 @@ async function inTheMargins(d: Director, w: World) {
 /** Anybody riding whom you or your friends would know. */
 async function faces(d: Director, w: World) {
   if (w.has('volunteers')) {
-    await d.say({ ...ghost(LEN), acting: 'len', to: VIOLET }, 'I did get up and close it, Vi. Before I left.');
+    await d.say({ ...LEN, acting: 'len', to: VIOLET }, 'I did get up and close it, Vi. Before I left.');
     await d.say({ ...ghost(VIOLET), acting: 'violet', to: LEN }, 'I know. I had to get up and open it again.');
     await d.look({ x: 12, y: 4 }, 0.48, { acting: 'between-seats' });
     await d.say(null, 'They’re holding hands in the gap between the seats.');
-  }
+  } else if (violetHelps(w)) await weatherDesk(d, w);
   await inTheMargins(d, w);
   if (w.has('names-read')) {
     await d.look({ x: 20, y: 4 }, 0.55, { acting: 'by-window' });
@@ -430,7 +429,8 @@ export const DOORS: Chapter = {
     ];
     const familiar = [
       ...streetNames(w.tale).map(({ id }) => ({ ...ghost(neighbors[id]), id: 'extra-street-' + id })),
-      ...(w.has('volunteers') ? [{ ...ghost(VIOLET), id: 'extra-violet' }, { ...ghost(LEN), id: 'extra-len' }] : []),
+      ...(w.has('volunteers') ? [{ ...ghost(VIOLET), id: 'extra-violet' }] : []),
+      ...(w.has('volunteers') || violetHelps(w) ? [{ ...LEN, id: 'extra-len' }] : []),
       ...(w.has('names-read') ? VOLUNTEERS.map(person => ({ ...ghost(person), id: 'extra-' + person.name.toLowerCase() })) : []),
       ...(w.has('red-wave') ? [{ ...ghost(JO), id: 'extra-jo' }] : []),
       ...(w.has('marcus') ? [{ ...MARCUS, id: 'extra-marcus' }] : []),
@@ -448,6 +448,7 @@ export const DOORS: Chapter = {
       ...(w.has('night-mail') ? [{ ...RITA, id: 'extra-rita' }] : []),
       ...(w.has('riders-saved') ? [{ ...RAY, id: 'extra-ray' }] : []),
       ...(julesHelps(w) ? [jules] : []),
+      ...(violetHelps(w) ? [{ ...VIOLET, id: 'extra-violet' }] : []),
       ...(w.has('radio-air') ? [{ ...LOU, id: 'extra-lou' }] : []),
       ...(w.has('vell-relief') && !w.dead('vell') ? [{ ...VELL, id: 'extra-dean' }] : []),
       { ...driver(w), id: 'extra-driver' },

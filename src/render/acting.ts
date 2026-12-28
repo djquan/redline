@@ -1,3 +1,4 @@
+import { weatherDesk } from './thursday';
 import { elevenOff } from './eleven';
 import { rememberYou } from './phone';
 import { receivePhoto } from './second-print';
@@ -393,6 +394,7 @@ export function performanceFor(shot: ActingShot, at: THREE.Vector3, cast: Readon
       return whitlocks(shot, at, cast, set);
     case 'dance-hob': case 'dance-you': return lesson(at, cast, shot === 'dance-hob' ? 'extra-hob' : hero);
     case 'return-shoe': case 'lost-shoe': return lastCar(at, cast, shot === 'return-shoe');
+    case 'violet-reads': case 'len-reads': case 'violet-replies': case 'late-edition': case 'whistle-home': return weatherDesk(shot, at, cast, set);
     case 'pike': case 'pike-lit': case 'pike-oil': return watchKeeper(shot, at, cast);
     case 'hand-crank': case 'gate-up': return fareGate(at, cast, set, shot === 'gate-up');
     case 'broken-wave': case 'listening': return brokenWave(at, cast, shot === 'listening');

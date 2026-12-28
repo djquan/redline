@@ -87,6 +87,9 @@ export function storyItems(tale: Tale) {
     items.push({ icon: 'recipe', name: recipe.name, text: note + (has('supper-shared') ? ' You shared the last helping by the fire.' : '') + pair });
     if (has('supper-packed') && !has('supper-served')) items.push({ icon: 'supper', name: 'A plate for ' + (has('supper-marcus') ? 'Marcus' : 'Denise'), text: 'Wrapped in cloth. “Still warm.”' });
   }
+  if (has('violet-door')) items.push({ icon: 'umbrella', name: 'Thursday’s Passenger', text: has('forecast-delivered')
+    ? 'Len read the note. Violet stayed on the platform to hold the door.'
+    : '“It’s raining, Len. Your turn.” Pass Violet’s note to Len on the train. She’ll help hold the door.' });
   if (crosswordWaiting(tale)) {
     items.push({ icon: 'mail', name: 'Vic’s crossword', text: 'Look for fogged glass at Lost Property. One down has two answers.' });
   }

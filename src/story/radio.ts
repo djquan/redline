@@ -1,3 +1,4 @@
+import { lateEdition, weatherWaiting } from './thursday';
 import { crosswordWaiting } from './pack';
 import { BOONS } from '../rules/boons';
 import type { Cast } from '../rules/monster';
@@ -234,6 +235,7 @@ export function radioNotes(w: World): string[] {
   if (w.has('radio-air') || w.has('radio-line')) return [to, w.has('radio-air')
     ? `You put ${call.caller} on the air. Lou will help hold the doors.`
     : `You answered ${call.caller} in private. You kept Lou’s earpiece.`,
+    ...(weatherWaiting(w) ? ['Look for Thursday’s paper on the platform at Farragut North before boarding the last train.'] : []),
     ...(crosswordWaiting(w.tale)
       ? ['Vic left you a crossword on a fogged pane at Lost Property.'] : []),
     'Finish this story to file the reply in Dead Letters.'];
@@ -251,4 +253,9 @@ export async function postscript(d: Director, w: World) {
     ? `A pigeon drops a reply for ${letter.to} in your lap. After CARE OF, the paper’s rubbed nearly through. The pigeon found you anyway.`
     : `A pigeon has come in through the chimney. Under its wing, a reply for ${letter.to}, care of ${w.you.name}.`);
   await d.say({ name: `${call.caller} · in the reply` }, w.has('radio-air') ? call.air : call.line);
+  const latePaper = lateEdition(w);
+  if (latePaper) {
+    await d.look({ x: 7, y: 6 }, 0.6, { acting: { latePaper } });
+    await d.say(null, `Late edition of The Passenger. “${latePaper.join('. ')}.” Two names under the weather now. Len and Violet Reed.`);
+  }
 }

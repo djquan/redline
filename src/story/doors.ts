@@ -4,6 +4,8 @@ export const HEAVY = 4;
 
 export const julesHelps = (w: World) => w.has('jules-door') && !w.has('platform-blood');
 
+export const violetHelps = (w: World) => w.has('violet-door') && !w.has('volunteers') && !w.has('platform-blood');
+
 /** A promise is worth one hand, even if the person who made it brings friends. */
 export function willing(w: World): { id: string; name: string; arrival?: string; mate?: Mate }[] {
   const friends = MATES.filter(m =>
@@ -14,6 +16,7 @@ export function willing(w: World): { id: string; name: string; arrival?: string;
     ...(w.has('denise-trusts') && !w.dead('denise') ? [{ id: 'extra-denise', name: 'Denise' }] : []),
     ...(w.has('riders-saved') ? [{ id: 'extra-ray', name: 'Ray' }] : []),
     ...(julesHelps(w) ? [{ id: 'extra-jules', name: 'Jules Porter', arrival: 'Jules Porter, digging two red heels into the floor' }] : []),
+    ...(violetHelps(w) ? [{ id: 'extra-violet', name: 'Violet Reed', arrival: 'Violet Reed, with newspaper ink on her fingers' }] : []),
     ...(w.has('street-peace') ? [{ id: 'extra-hob', name: 'Hob Arden', arrival: 'Hob Arden, with Carol Whitlock hanging on to his belt' }] : []),
     ...(w.has('alighted') ? [{ id: 'wet-hat', name: 'The man in the wet hat', arrival: 'An old man in a wet hat, who got off eleven years ago, and thought that he ought to come back and help' }] : []),
     ...(w.has('radio-air') ? [{ id: 'extra-lou', name: 'Lou Finch', arrival: 'Lou Finch, with one hand still on the fader' }] : []),

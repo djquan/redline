@@ -1,3 +1,4 @@
+import { thursdayPaper } from './thursday';
 import { reversePhoto } from './instant';
 import { blueHouse, chalkRoad, postAtSlate, turnSlate } from './blue-house';
 import * as THREE from 'three';
@@ -727,7 +728,18 @@ export class Stage {
     return this.present(morningGifts(mates, id => this.units.get(id)?.actor));
   }
 
+  private insert(view: Closeup, page?: (line: number) => void) {
+    this.dismissCloseup();
+    // The dialogue already names the reader. Their floating tag would cover the page.
+    this.clearSpeaker();
+    this.closeup = view;
+    this.set.add(view.group);
+    return { page, dispose: () => { if (this.closeup === view) this.dismissCloseup(); } };
+  }
+
   perform(shot: StoryShot | { print: HTMLCanvasElement }, hero: string) {
+    // The newspaper also arrives at the Kettle in endings where the hero is absent.
+    if (shot === 'window-note' || (typeof shot === 'object' && ('thursday' in shot || 'latePaper' in shot))) return this.insert(thursdayPaper(shot));
     const reverse = typeof shot === 'object' && 'photoBack' in shot;
     const photo = typeof shot === 'object' && 'print' in shot;
     const street = typeof shot === 'object' && 'register' in shot;
@@ -745,7 +757,6 @@ export class Stage {
     if (reverse || photo || street || ticket || lamp || receipt || rescue || crossword || delay || shot === 'chocolate-coin' || parcel || bench || mail || evidence || shot === 'first-snow' || returning || shot === 'call-back' || shot === 'glass' || shot === 'chip' || shot === 'one-way') {
       const owner = this.units.get(shot === 'chip' ? 'foe-1' : returning ? 'extra-denise' : hero);
       if (!owner) return;
-      this.dismissCloseup();
       const { view, page } = reverse ? showPrint(reversePhoto(shot.photoBack), 'photo-message', 3.65)
         : photo ? showPrint(shot.print, 'mall-photograph', 3.65)
         : street ? showPrint(registerPaper(shot.register), 'street-register', 3.9)
@@ -762,15 +773,12 @@ export class Stage {
         : parcel ? readParcel(shot === 'for-denise' ? 'DENISE' : 'MARCUS')
         : shot === 'first-snow' ? firstSnow()
         : shot === 'one-way' ? readTicket() : phoneInHand(owner.actor.look, shot);
-      // The dialogue already names the reader. Their floating tag would cover the page.
-      this.clearSpeaker();
-      this.closeup = view;
-      this.set.add(view.group);
-      return { page, dispose: () => { if (this.closeup === view) this.dismissCloseup(); } };
+      return this.insert(view, page);
     }
     const act = performanceFor(shot, this.goal, this.units, hero, this.set);
     if (!act) return;
     this.cutCamera = true;
+    if (shot === 'violet-reads') return this.bounceLight(act, new THREE.Vector3(1.35, 1.6, 3.3));
     if (shot === 'pike' || shot === 'pike-lit' || shot === 'pike-oil') return this.bounceLight(act, new THREE.Vector3(1.4, 1.8, 2.9));
     if (shot === 'hand-crank' || shot === 'gate-up') return this.bounceLight(act, new THREE.Vector3(1.45, 1.72, 2.92));
     if (shot === 'first-bed' || shot === 'bed-asleep') return this.bounceLight(act, new THREE.Vector3(1.7, 2.25, 3.75));

@@ -13918,3 +13918,58 @@ for (const light of [true, false]) test(`Vic’s crossword at Lost Property · $
   await reach(page, '.dialogue:has-text("the arrow off") .next');
   await expect.poll(async () => (await saved(page)).tale.flags).toEqual(expect.arrayContaining(['street-peace', 'oil-returned']));
 });
+
+test('Thursday’s paper lets Violet speak to Len and lend a fourth hand without boarding', async ({ page }) => {
+  await page.setViewportSize({ width: 344, height: 545 });
+  await openStory(page, 'last-train', tale([], w => {
+    w.tale.letter = { id: 'seated', to: 'Robin' };
+    for (const flag of ['radio-line', 'badge', 'street-peace', 'denise-trusts', 'riders-saved']) w.flag(flag);
+  }), 7, { largeText: true, reduceMotion: true });
+  await reach(page, '[data-choice=nice]');
+  await reach(page, '[data-choice=badge]');
+  const paper = page.locator('.marker:has-text("Thursday")'), board = page.locator('.marker:has-text("Step aboard")');
+  await reach(page, '.marker:has-text("Thursday")');
+  await expect(page.locator('.dialogue:visible')).toContainText('first edition');
+  await expect.poll(() => readableInsert(page, 'thursday-paper')).toBe(true);
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect.poll(() => readableInsert(page, 'thursday-paper')).toBe(true);
+  await page.locator('.dialogue:visible .next').tap();
+  await expect(page.locator('.speaker-name')).toHaveText('Violet Reed');
+  await expect.poll(() => page.evaluate(() => !!window.redline.stage.units.get('extra-violet')?.actor.root.getObjectByName('folded-passenger'))).toBe(true);
+  await page.locator('.dialogue:visible .next').tap();
+  await page.locator('.dialogue:visible .next').tap();
+  await expect.poll(() => readableInsert(page, 'violet-note')).toBe(true);
+  await page.setViewportSize({ width: 751, height: 390 });
+  await expect.poll(() => readableInsert(page, 'violet-note')).toBe(true);
+  await reach(page, '.marker:has-text("Step aboard")');
+  await expect(paper).toHaveCount(0);
+  await expect(board).toHaveCount(0);
+  await reach(page, '.dialogue:has-text("Len Reed") .next');
+  const after = (await saved(page)).tale;
+  expect(after.flags).toContain('violet-door');
+  expect(after.flags).not.toContain('volunteers');
+  await expect.poll(() => page.evaluate(() => ['extra-len', 'extra-violet'].every(id => window.redline.stage.units.has(id)))).toBe(true);
+  await expect.poll(() => page.evaluate(() => !!window.redline.stage.units.get('extra-len')?.actor.root.getObjectByName('folded-passenger'))).toBe(true);
+  await reach(page, '.dialogue:has-text("Len whistles") .next');
+  await reach(page, '.dialogue:has-text("Doors closing.") .next');
+  const hold = page.locator('[data-choice=hold]');
+  await expect(hold).toContainText('4 people will help');
+  await hold.tap();
+  await expect.poll(() => page.evaluate(() => !window.redline.stage.world.getObjectByName('folded-passenger'))).toBe(true);
+  await reach(page, '.dialogue:has-text("Violet Reed") .next');
+  await expect.poll(() => page.evaluate(() => {
+    const vi = window.redline.stage.units.get('extra-violet')?.actor.root;
+    return !!vi?.visible && Math.abs(vi.position.x - 8) < 3 && Math.abs(vi.position.z - 7) < 4;
+  })).toBe(true);
+  await reach(page, '.dialogue:has-text("The Copper Kettle, an hour past closing") .next');
+  await page.setViewportSize({ width: 344, height: 545 });
+  await reach(page, '.dialogue:has-text("in the reply") .next');
+  await expect(page.locator('.dialogue:visible')).toContainText('900 STILL ABOARD');
+  await expect.poll(() => readableInsert(page, 'late-paper')).toBe(true);
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect.poll(() => readableInsert(page, 'late-paper')).toBe(true);
+  await page.locator('.dialogue:visible .next').tap();
+  await expect.poll(() => page.evaluate(() => !!window.redline.stage.world.getObjectByName('late-paper'))).toBe(false);
+});
