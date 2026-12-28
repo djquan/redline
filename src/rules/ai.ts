@@ -7,7 +7,7 @@ import { type Pt, burst, cone, distance, key } from './grid';
 import { signalRoute } from './signals';
 import { runCable } from './relay';
 import { impact } from './training';
-import { areaCells, caughtIn, shardDie } from './spellcasting';
+import { areaCells, caughtIn, morningCall, shardDie } from './spellcasting';
 import { SIGNATURES } from './signatures';
 
 interface Option { command: Command; score: number }
@@ -290,14 +290,18 @@ function scoreSpell(e: Encounter, c: Creature, a: Action, foes: Creature[], cons
     return v;
   };
   const area = (cells: Pt[]) => {
-    const set = new Set(cells.map(key));
-    const caught = e.creatures.filter((x) => x !== c && alive(x) && e.cells(x).some((p) => set.has(key(p))));
-    return caught.reduce((s, x) => s + (x.side === c.side ? -2 * Math.max(2, damage(x)) : worth(x)), 0);
+    const wave = caughtIn(e, c, spell, a.aim, cells);
+    return wave.foes.reduce((sum, f) => sum + worth(f), 0)
+      - wave.friends.reduce((sum, x) => sum + 2 * Math.max(2, damage(x)), 0);
   };
 
   if (spell.id === 'dawn-bell') {
     const wave = caughtIn(e, c, spell, a.aim, areaCells(e, c, a.aim, c.pos));
-    const restored = wave.friends.reduce((sum, x) => sum + (x.hp === 0 ? 34 : Math.min(14, x.maxHp - x.hp)) + condition(x, 'frightened') * 3, 0);
+    const restored = wave.friends.reduce((sum, x) => {
+      const extra = has(c, 'morning-call') && morningCall(x);
+      return sum + (x.hp === 0 ? 34 : Math.min(14, x.maxHp - x.hp)) + condition(x, 'frightened') * 3
+        + (extra && extra.clear ? 8 : 0) + (extra && extra.stand ? 4 : 0);
+    }, 0);
     consider(a, restored + wave.foes.reduce((sum, x) => sum + worth(x), 0));
     return;
   }

@@ -1,4 +1,4 @@
-import { trainingFor } from './data/training';
+import { classMove } from './data/training';
 import { weaponDice } from './progression';
 import { ABILITIES, type Ability, type DamageType, type Rank, SKILLS, SKILL_IDS, type Save, type Skill, proficiency } from './core';
 import type { Attack, CasterState, Creature, HeldShield } from './creature';
@@ -32,7 +32,7 @@ export function featSet(b: Build): Set<string> {
   const cls = CLASSES[b.cls]!;
   const sub = cls.subclasses.find((x) => x.id === b.subclass);
   const feats = new Set([b.heritage, b.ancestryFeat, b.subclass, ...b.generalFeats, ...b.classFeats, ...(b.learned ?? []), ...(sub?.grants ?? []), ...cls.features.map((x) => x.id), BACKGROUNDS[b.background]!.feat.id]);
-  const training = trainingFor(b);
+  const training = classMove(b);
   if (training) feats.add(training.id);
   if (b.second) feats.add(b.second);
   if (ARMORS[b.armor]?.category === 'unarmored') feats.add('unarmored');
@@ -278,7 +278,7 @@ function casterState(b: Build, mods: Record<Ability, number>, feats: Set<string>
     if (domain) focusSpells.push(domain.spell);
   }
   const focusMax = focusSpells.length ? 1 : 0;
-  const training = trainingFor(b);
+  const training = classMove(b);
   return {
     ...(training?.tab === 'Magic' && { classSpells: [training.id] }),
     cantrips, spells, slots: c.kind === 'spontaneous' ? c.slots + more : 0, kind: c.kind, dc: 10 + mod + prof, attack: mod + prof, mod, focus: focusMax, focusMax, focusSpells, spent: [],

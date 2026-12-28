@@ -186,3 +186,26 @@ test('each unnamed duplicate keeps its own overrides', () => {
   expect(first!.feats.has('stench')).toBe(true);
   expect(second!.feats.has('stench')).toBe(false);
 });
+
+test('each rider gets a distinct level seven specialty and can defer it for an earlier lesson', () => {
+  const rng = new SeededRng(481);
+  const crew = [...PREMADES, randomBuild('runner', () => rng.next(), { cls: 'courier' })];
+  const specialties = ['pile-driver', 'stolen-second', 'morning-call', 'still-point', 'trip-line', 'counterpoint', 'priority-mail'];
+  for (const [i, rider] of crew.entries()) {
+    const w = new World(newTale({ ...rider, id: 'you' }));
+    const offered = () => w.offers(w.you).map(t => t.id);
+    while (w.tale.level < 6) {
+      expect(offered().some(id => specialties.includes(id))).toBe(false);
+      w.grow({});
+    }
+    const choice = specialties[i]!;
+    expect(offered().filter(id => specialties.includes(id))).toEqual([choice]);
+    expect(offered()[0]).toBe(choice);
+    w.grow({ you: 'rain-or-shine' });
+    expect(offered()).toContain(choice);
+    w.grow({ you: choice });
+    expect(offered()).not.toContain(choice);
+    const restored = new World(structuredClone(w.tale));
+    expect(toCreature(restored.grown(restored.you)).feats.has(choice)).toBe(true);
+  }
+});

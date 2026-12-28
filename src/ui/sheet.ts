@@ -14,7 +14,7 @@ export const tagline = (b: Build) => `${ANCESTRIES[b.ancestry]!.name} ${CLASSES[
 export const portraitOf = (b: Build, shot: 'bust' | 'full' = 'bust') => face(b.look, shot === 'full' ? wardrobeOf(toCreature(b)) : {}, shot, b.name);
 
 /** Prepared copies belong to one spell. A bard spends from a single pool. */
-function spellList(c: CasterState, level: number) {
+function spellList(c: CasterState, level: number, feats: ReadonlySet<string>) {
   const group = (label: string, spells: string[], count?: string) => {
     if (!spells.length) return null;
     const copies = new Map<string, number>();
@@ -26,7 +26,7 @@ function spellList(c: CasterState, level: number) {
         const entry = h('details', {},
           h('summary', {}, spellArt(spell), h('span', {}, spell.name, n > 1 && ` ×${n}`), h('small', {}, castingCost(spell))),
           h('p', { class: 'casting-range' }, ranges.join(' · ')),
-          h('p', {}, spellText(spell, level)));
+          h('p', {}, spellText(spell, level, feats)));
         entry.addEventListener('toggle', () => {
           if (entry.open) entry.scrollIntoView({ block: 'nearest' });
         });
@@ -51,7 +51,7 @@ export function trainingCard(b: Pick<Build, 'level' | 'cls' | 'learned'>, learne
   return h('div', { class: 'class-training' },
     h('b', {}, learned && 'Unlocked · ', move.name),
     h('small', {}, move.tab + ' · ' + cost + ' · Once a fight'),
-    h('span', {}, move.tab === 'Magic' ? spellText(SPELLS[move.id]!, b.level ?? 1) : move.text));
+    h('span', {}, move.text));
 }
 
 /** The numbers a build produces, in the order a player looks for them. */
@@ -75,5 +75,5 @@ export function sheet(b: Build, c = toCreature(b), profile?: Profile): HTMLEleme
       ...attacks.map(a => row(a.name, `${signed(a.bonus)} to hit · ${a.dice}`)),
       c.caster && row('Spell attack', signed(c.caster.attack)), c.caster && row('Spell DC', c.caster.dc)),
     h('div', { class: 'trained' }, h('h3', {}, 'Trained skills'), h('dl', {}, trained.map(s => row(titleCase(s), signed(c.skills[s]))))),
-    c.caster && spellList(c.caster, c.level));
+    c.caster && spellList(c.caster, c.level, c.feats));
 }

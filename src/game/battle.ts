@@ -11,7 +11,7 @@ import { crossfireBonus } from '../rules/crossfire';
 import { SPELLS } from '../rules/data/spells';
 import { type Answer, type GameEvent, LANE, type Spill } from '../rules/encounter';
 import { type Pt, type Walk, key, unkey } from '../rules/grid';
-import { areaCells, areaReach, caughtIn } from '../rules/spellcasting';
+import { areaCells, areaReach, caughtIn, morningCall } from '../rules/spellcasting';
 import { cellCenter } from '../render/fx';
 import type { Aimed, Stage, Tint } from '../render/stage';
 import { wardrobeOf } from '../render/actor';
@@ -856,9 +856,14 @@ export class Battle {
             if (a.id === 'chain-letter') hud.tip({ ...here, title: a.name,
               lines: friends.map(x => (x === c ? 'You' : x.name) + ' · ' + a.effect!(x)) });
             else if (a.spell === 'dawn-bell') {
-              const helped = friends.filter(x => x.hp < x.maxHp || condition(x, 'frightened'));
+              const call = c.feats.has('morning-call');
+              const helped = friends.filter(x => {
+                const extra = call && morningCall(x);
+                return x.hp < x.maxHp || condition(x, 'frightened') || (extra && (extra.stand || extra.clear));
+              });
               hud.tip({ ...here, title: a.name, lines: [
-                a.effect!(c) + ' · clears fear', ...(helped.length ? [names(helped)] : []),
+                a.effect!(c) + ' · clears fear', ...(call ? ['Stand if free · end persistent damage'] : []),
+                ...(helped.length ? [names(helped)] : []),
                 ...(foes.length ? ['Burns ' + names(foes)] : []),
                 ...(!helped.length && !foes.length ? ['Nobody needs help here'] : []),
               ], warn: a.provokes ? warn() : [] });
@@ -866,7 +871,7 @@ export class Battle {
             else if (kind) hud.tip({ ...here, title: a.name, lines: [a.effect ? `${a.effect(c)} each` : a.desc, eased.length ? names(eased) : 'Nobody here is hurt', ...(a.effect && foes.length ? [`Burns ${names(foes)}`] : [])] });
             else {
               const lines = foes.map(said), risks = friends.map(x => `Hits ${said(x)}`);
-              if (a.spell === 'gravity-well') lines.unshift('Pull 10 feet on a failed save');
+              if (a.spell === 'gravity-well') lines.unshift(c.feats.has('still-point') ? 'Foes only · pull 10 feet and trip on a failed save' : 'Pull 10 feet on a failed save');
               if (fire?.cells.length) {
                 lines.push('Oil burns for two rounds');
                 for (const x of fire.caught) {

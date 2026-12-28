@@ -1,4 +1,4 @@
-import { SPELLS } from './spells';
+import { SPELLS, spellText } from './spells';
 
 /** Class actions the party picks up halfway through the four transfers. */
 export const TRAINING_LEVEL = 5;
@@ -32,6 +32,9 @@ export const TRAINING: Record<string, Training> = {
 
 /** Optional seventh-level refinements of a move the player already knows. */
 export const SPECIALTIES: Record<string, { id: string; name: string; text: string }> = {
+  wizard: { id: 'still-point', name: 'Still Point', text: 'Gravity Well spares your friends. Foes who fail their save also fall prone.' },
+  cleric: { id: 'morning-call', name: 'Morning Call', text: 'Dawn Bell ends persistent damage and lifts you and your friends to your feet unless held.' },
+  bard: { id: 'counterpoint', name: 'Counterpoint', text: 'Miss a Beat also starts a two-round Courageous Anthem for free.' },
   fighter: { id: 'pile-driver', name: 'Pile Driver', text: 'When a wall or another creature stops Drive Back short, the target takes 12 bludgeoning damage.' },
   rogue: { id: 'stolen-second', name: 'Stolen Second', text: 'Light Fingers costs no actions. Your victim also loses one action next turn.' },
   ranger: { id: 'trip-line', name: 'Trip Line', text: 'Reel In knocks your prey prone. They stay down even if you let go.' },
@@ -44,7 +47,14 @@ export function technique(cls: string, feats: ReadonlySet<string>): Training {
   return { ...base, cost: extra.id === 'stolen-second' ? 0 : base.cost, text: base.text + ' ' + extra.text };
 }
 
+export function classMove(b: { cls: string; level?: number }) {
+  return (b.level ?? 1) >= TRAINING_LEVEL ? TRAINING[b.cls] : undefined;
+}
+
 export function trainingFor(b: { cls: string; level?: number; learned?: string[] }) {
-  if ((b.level ?? 1) < TRAINING_LEVEL) return;
-  return b.learned?.length ? technique(b.cls, new Set(b.learned)) : TRAINING[b.cls];
+  const base = classMove(b);
+  if (!base) return;
+  const feats = new Set(b.learned);
+  if (base.tab === 'Magic') return { ...base, text: spellText(SPELLS[base.id]!, b.level!, feats) };
+  return technique(b.cls, feats);
 }

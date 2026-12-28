@@ -98,3 +98,61 @@ test('Miss a Beat denies one action next turn only to foes who miss the Will sav
   expect(condition(y, 'slowed')).toBe(0);
   expect(y.hp).toBe(y.maxHp);
 });
+
+test('Still Point spares friends in the preview and actual burst, and trips foes drawn to the center', () => {
+  const w = student('ilyrene', 7), m = student('maren', 7), o = foe('orc-veteran');
+  w.feats.add('still-point');
+  o.maxHp = o.hp = 160;
+  const e = arena([[w, 2, 5], [m, 8, 6], [o, 10, 5]], new LoadedDice([[2, 6], [3, 6], [4, 6], [1, 6], [2, 6], d20(3)]));
+  const point = { x: 8, y: 5 }, spell = SPELLS['gravity-well']!;
+  const cast = actionsFor(e, w).find(a => a.id === action(spell.id))!;
+  expect(cast.desc).toContain('foes only');
+  expect(cast.desc).not.toContain('friends and foes');
+  expect(caughtIn(e, w, spell, cast.aim, areaCells(e, w, cast.aim, point)).friends).toHaveLength(0);
+  const { events } = act(e, w, cast.id, { point });
+  expect(events).toContainEqual(expect.objectContaining({ t: 'cast', targets: [o.id] }));
+  expect(m.hp).toBe(m.maxHp);
+  expect(condition(m, 'prone')).toBe(0);
+  expect(o.pos).toEqual(point);
+  expect(condition(o, 'prone')).toBe(1);
+});
+
+test('Morning Call ends persistent damage, keeps Fox Stitch in reserve and respects a grip', () => {
+  const b = student('brannoch', 7), m = student('maren', 7), p = student('pip', 7), x = foe('orc-veteran');
+  b.feats.add('morning-call');
+  m.feats.add('fox-stitch');
+  const e = arena([[b, 4, 4], [m, 6, 4], [p, 5, 4], [x, 6, 5]]);
+  m.hp = 0; m.dying = 1;
+  for (const f of [m, p]) e.apply(f, { id: 'prone', name: 'Prone', condition: { id: 'prone', value: 1 }, source: x.id });
+  e.apply(p, { id: 'grabbed', name: 'Grabbed', condition: { id: 'grabbed', value: 1 }, source: x.id });
+  b.persistent = { bleed: '1d4', fire: '1d6' }; x.persistent = { fire: '1d6' };
+  const id = action('dawn-bell');
+  expect(actionsFor(e, b).find(a => a.id === id)?.desc).toContain('persistent damage');
+  act(e, b, id);
+  expect(m.hp).toBeGreaterThan(0);
+  expect(m.used.has('fox-stitch')).toBe(false);
+  expect(condition(m, 'prone')).toBe(0);
+  expect(condition(p, 'prone')).toBe(1);
+  expect(b.persistent).toEqual({});
+  expect(x.persistent).toEqual({ fire: '1d6' });
+});
+
+test('Counterpoint starts a two-round anthem with Miss a Beat and never shortens a longer one', () => {
+  const b = student('fizzwick', 7), m = student('maren', 7), p = student('pip', 7), x = foe('orc-veteran');
+  b.feats.add('counterpoint'); b.feats.add('rallying-anthem');
+  const e = arena([[b, 2, 4], [m, 6, 4], [p, 16, 4], [x, 5, 5]]);
+  const anthem = (c: Creature) => c.effects.find(f => f.id === 'anthem')?.expires;
+  b.turn.lingering = 3;
+  act(e, b, action('courageous-anthem'));
+  expect(anthem(m)?.turns).toBe(3);
+  e.drop(b, 'anthem');
+  const id = action('miss-a-beat');
+  expect(actionsFor(e, b).find(a => a.id === id)?.desc).toContain('Courageous Anthem');
+  act(e, b, id, { creatures: [x.id] });
+  expect(b.turn.actions).toBe(0);
+  expect(anthem(b)).toEqual({ when: 'start', who: b.id, turns: 2 });
+  expect(anthem(m)?.turns).toBe(3);
+  expect(anthem(p)).toBeUndefined();
+  expect(anthem(x)).toBeUndefined();
+  expect(e.mods(b, 'ac').total).toBe(1);
+});

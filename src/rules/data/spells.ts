@@ -94,9 +94,17 @@ export const SPELLS: Record<string, Spell> = Object.fromEntries([
   s('moonbeam', 'Moonbeam', 1, '', { traits: 'attack concentrate fire light manipulate', focus: true, target: foe(120), defense: 'ac', damage: [{ dice: '2d6', type: 'fire' }], fx: ['beam', '#dfe8ff'], desc: 'Spell attack for 2d6 fire. The target is dazzled for a round, or for the encounter on a critical hit.' }),
 ].map((x) => [x.id, x]));
 
-export function spellText(spell: Spell, level: number) {
+export function spellText(spell: Spell, level: number, feats?: ReadonlySet<string>) {
   const roll = spell.damage?.[0]?.dice;
-  return spell.once && roll ? spell.desc.replace(roll, heightenedDice(level, roll, spell.rank)) : spell.desc;
+  if (!spell.once || !roll) return spell.desc;
+  const dice = heightenedDice(level, roll, spell.rank);
+  if (spell.id === 'gravity-well' && feats?.has('still-point')) {
+    return `A 10-foot burst deals ${dice} force to foes only. A Reflex save halves damage. On a failure, pull them 10 feet toward the center and knock them prone.`;
+  }
+  const text = spell.desc.replace(roll, dice);
+  if (spell.id === 'dawn-bell' && feats?.has('morning-call')) return text + ' Ends persistent damage and lifts friends to their feet unless held.';
+  if (spell.id === 'miss-a-beat' && feats?.has('counterpoint')) return text + ' Starts Courageous Anthem for two rounds.';
+  return text;
 }
 
 export const spellsFor = (trad: Tradition, rank: 0 | 1) => Object.values(SPELLS).filter((x) => x.rank === rank && !x.focus && x.traditions.includes(trad));

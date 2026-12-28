@@ -17453,9 +17453,12 @@ for (const [id, spell, dice] of [
     const entry = pack.locator('.spell-list details:has(svg[data-spell="' + spell + '"])');
     await entry.locator('summary').tap();
     await expect(entry).toContainText(dice);
+    const upgrade = id === 'ilyrene' ? 'foes only' : id === 'brannoch' ? 'persistent damage' : 'Courageous Anthem';
+    await expect(entry).toContainText(upgrade);
     await expect(entry).toBeInViewport({ ratio: 0.98 });
     const training = pack.locator('.class-training');
     await expect(training).toContainText(dice);
+    await expect(training).toContainText(upgrade);
     await training.scrollIntoViewIfNeeded();
     await expect(training).toBeInViewport({ ratio: 0.98 });
     expect(await training.evaluate(t => t.scrollWidth <= t.clientWidth)).toBe(true);
@@ -17518,4 +17521,52 @@ test('the courier can read the Priority Mail bonus before sending it', async ({ 
     const { e } = window.redline.battle!;
     return e.mods(e.get('maren'), 'attack').total;
   })).toBe(2);
+});
+
+for (const [who, skill, spell] of [
+  ['ilyrene', 'still-point', 'gravity-well'],
+  ['brannoch', 'morning-call', 'dawn-bell'],
+  ['fizzwick', 'counterpoint', 'miss-a-beat'],
+] as const) test('the caster previews and keeps ' + skill, async ({ page }) => {
+  const well = who === 'ilyrene', bell = who === 'brannoch';
+  const resume = await trainingFight(page, {
+    scene: 'metro', time: 'night', seed: 1, challenge: 'easy',
+    party: [
+      { build: { ...PREMADES.find(b => b.id === who)!, level: 7, learned: [skill] }, at: { x: 6, y: 6 } },
+      { build: PREMADES[0]!, at: { x: 7, y: 7 }, state: { hp: 16 } },
+    ],
+    foes: [
+      { id: bell ? 'zombie-shambler' : 'orc-veteran', name: 'Gus', hp: 120, at: { x: bell ? 8 : 10, y: 6 } },
+      ...(!well ? [{ id: 'orc-veteran', name: 'Tess', hp: 120, at: { x: 8, y: 5 } }] : []),
+    ],
+  });
+  await page.getByRole('tab', { name: 'Magic' }).tap();
+  await page.locator('[data-action="cast:' + spell + ':0"]').tap();
+  const tip = page.locator('.tip');
+  if (well) {
+    await settled(page, { x: 8, y: 6 });
+    const point = await page.evaluate(() => window.redline.stage.screenOf({ x: 8, y: 6 }));
+    await page.touchscreen.tap(point.x, point.y);
+    await expect(tip).toContainText('Foes only');
+    await expect(tip).not.toContainText('Hits Maren');
+    expect(await lost(page, '.tip')).toEqual([]);
+    await tip.locator('.go').tap();
+  } else if (bell) {
+    await expect(tip).toContainText('end persistent damage');
+    expect(await lost(page, '.tip, .bar .confirm')).toEqual([]);
+    await page.getByRole('button', { name: 'Use Dawn Bell' }).tap();
+  } else {
+    await page.locator('.line button', { hasText: 'Gus' }).tap();
+    await page.locator('.line button', { hasText: 'Tess' }).tap();
+    await expect(page.locator('#combat-log')).toContainText('Counterpoint');
+  }
+  const check = () => page.evaluate(() => {
+    const { e } = window.redline.battle!, m = e.get('maren'), x = e.get('foe-0');
+    return [e.active!.turn.actions, m.hp >= 16, m.hp > 16, m.effects.some(f => f.id === 'anthem'),
+      x.effects.some(f => f.id === 'prone'), x.effects.some(f => f.id === 'slowed')];
+  });
+  const result = [1, true, bell, !well && !bell, well, !well && !bell];
+  await expect.poll(check).toEqual(result);
+  await resume();
+  expect(await check()).toEqual(result);
 });

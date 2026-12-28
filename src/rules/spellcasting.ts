@@ -58,7 +58,7 @@ export function caughtIn(e: Encounter, c: Creature, spell: Spell, aim: Aim, cell
     friends: [c, ...hit.filter(x => x.side === c.side)],
     foes: hit.filter(x => x.side !== c.side && alive(x) && isUndead(x)),
   };
-  const spares = aim.kind === 'emanation' && !spell.damage && !spell.beneficial;
+  const spares = (aim.kind === 'emanation' && !spell.damage && !spell.beneficial) || (spell.id === 'gravity-well' && has(c, 'still-point'));
   return { foes: hit.filter((x) => alive(x) && x.side !== c.side), friends: spares ? [] : [...(spell.beneficial ? [c] : []), ...hit.filter((x) => x.side === c.side)] };
 }
 
@@ -94,7 +94,7 @@ export function spellActions(e: Encounter, c: Creature, pick: Pick): Omit<Action
       out.push({
         id: `cast:${id}:${i}`, name: spell.name + (form.label ? ` (${form.label})` : ''), cost: actions, group: spell.focus ? 'focus' : spell.rank === 0 ? 'cantrip' : 'spell', spell: id,
         ...(spell.forms.length > 1 && { variant: castingChoice(c, spell, form) }),
-        aim: aimFor(e, c, form), desc: id === 'force-barrage' ? spell.desc.replace('1d4+1', shardDie(c)) : spellText(spell, castingLevel(c)) + (spell.once ? ' Once a fight.' : ''), badge: left === null ? '' : `×${left}`,
+        aim: aimFor(e, c, form), desc: id === 'force-barrage' ? spell.desc.replace('1d4+1', shardDie(c)) : spellText(spell, castingLevel(c), c.feats) + (spell.once ? ' Once a fight.' : ''), badge: left === null ? '' : `×${left}`,
         blocked: silenced || (left === 0 ? (spell.once ? 'Used this fight' : spell.focus ? 'No Focus Points' : 'None left') : null) || immune || (actions > c.turn.actions ? `Needs ${actions} action${actions > 1 ? 's' : ''}` : null),
         ...(spell.defense ? { preview: (x: Creature) => spellPreview(e, c, spell, form, x) } : {}), ...(effectOf(e, c, spell, form)),
         provokes: spell.traits.includes('manipulate'), run: (t) => cast(e, c, spell, form, t, pick),
@@ -211,6 +211,7 @@ function* cast(e: Encounter, c: Creature, spell: Spell, form: SpellForm, t: Acti
   const caught = cells.length ? e.creatures.filter((x) => alive(x) && x !== c && e.cells(x).some((p) => inArea.has(key(p)))) : [];
   let targets = cells.length ? caught : pick(t.creatures);
   if (form.target.kind === 'self') targets = [c];
+  if (spell.id === 'gravity-well' && has(c, 'still-point')) targets = caughtIn(e, c, spell, aim, cells).foes;
   if (spell.id === 'dawn-bell') {
     const { friends, foes } = caughtIn(e, c, spell, aim, cells);
     targets = [...friends, ...foes];
@@ -282,13 +283,42 @@ const attack = (after?: (x: Ctx, t: Creature, degree: Degree) => Flow): Handler 
 
 function* mend(x: Ctx, t: Creature, amount: number): Flow { yield* x.e.heal(t, amount + (x.spell.id === 'heal' && t.effects.some((q) => q.id === 'healers-blessing') ? 2 : 0), x.spell.name, x.c); }
 
+function anthem(c: Creature, e: Encounter, targets: Creature[], turns: number) {
+  for (const t of targets) {
+    if (t.side !== c.side || t.dead) continue;
+    const singing = t.effects.find(f => f.id === 'anthem' && f.source === c.id);
+    if ((singing?.expires?.turns ?? 0) >= turns) continue;
+    e.apply(t, { id: 'anthem', name: 'Courageous Anthem', source: c.id, good: true, expires: { when: 'start', who: c.id, turns },
+      mods: [{ stat: ['attack', 'damage', 'will'], type: 'status', value: 1, label: 'anthem' }, ...(has(c, 'rallying-anthem') ? [{ stat: 'ac' as const, type: 'status' as const, value: 1, label: 'anthem' }] : [])] });
+  }
+}
+
+const missedBeat = basic(function* (x, t, d) {
+  if (d < 2) yield* x.e.afflict(t, 'slowed', 1, x.c, { when: 'end', who: t.id, turns: 1 });
+});
+
+export function morningCall(t: Creature) {
+  const stand = !!condition(t, 'prone') && !condition(t, 'grabbed') && !condition(t, 'restrained');
+  const clear = Object.keys(t.persistent).length > 0;
+  return { stand, clear };
+}
+
 const EFFECTS: Record<string, Handler> = {
   'gravity-well': basic(function* (x, t, d) {
-    if (d < 2 && x.point) yield* x.e.push(x.c, t, 10, { toward: x.point });
+    if (d >= 2 || !x.point) return;
+    yield* x.e.push(x.c, t, 10, { toward: x.point });
+    if (has(x.c, 'still-point')) yield* x.e.afflict(t, 'prone', 1, x.c);
   }),
-  'miss-a-beat': basic(function* (x, t, d) {
-    if (d < 2) yield* x.e.afflict(t, 'slowed', 1, x.c, { when: 'end', who: t.id, turns: 1 });
-  }),
+  'miss-a-beat': function* (x) {
+    yield* missedBeat(x);
+    if (!has(x.c, 'counterpoint') || !alive(x.c)) return;
+    const song = SPELLS['courageous-anthem']!, aim = aimFor(x.e, x.c, song.forms[0]!);
+    const cells = areaCells(x.e, x.c, aim, x.c.pos);
+    const { friends } = caughtIn(x.e, x.c, song, aim, cells);
+    anthem(x.c, x.e, friends, 2);
+    yield x.e.log('Counterpoint carries Courageous Anthem for two rounds.', 'good');
+    yield x.e.float(x.c, 'Courageous Anthem', 'good');
+  },
   'dawn-bell': function* (x) {
     const parts = rollParts(x);
     for (const t of x.targets) {
@@ -296,6 +326,18 @@ const EFFECTS: Record<string, Handler> = {
         if (condition(t, 'frightened')) {
           t.effects = t.effects.filter(f => f.condition?.id !== 'frightened');
           yield x.e.float(t, 'Fear lifted', 'good');
+        }
+        if (has(x.c, 'morning-call')) {
+          const { clear, stand } = morningCall(t);
+          if (clear) {
+            t.persistent = {};
+            yield x.e.log('Morning Call ends persistent damage on ' + t.name + '.', 'good');
+          }
+          if (stand) {
+            x.e.drop(t, 'prone');
+            if (alive(t)) yield { event: { t: 'revived', id: t.id } };
+            yield x.e.log('Morning Call lifts ' + t.name + ' to their feet.', 'good');
+          }
         }
         yield* mend(x, t, parts[0]!.amount);
       } else if (alive(t)) {
@@ -422,8 +464,7 @@ const EFFECTS: Record<string, Handler> = {
     const turns = x.c.turn.lingering ?? 1;
     delete x.c.turn.lingering;
     x.c.used.delete('anthem-extended');
-    for (const t of x.targets.filter((q) => q.side === x.c.side)) x.e.apply(t, { id: 'anthem', name: 'Courageous Anthem', source: x.c.id, good: true, expires: { when: 'start', who: x.c.id, turns },
-      mods: [{ stat: ['attack', 'damage', 'will'], type: 'status', value: 1, label: 'anthem' }, ...(has(x.c, 'rallying-anthem') ? [{ stat: 'ac' as const, type: 'status' as const, value: 1, label: 'anthem' }] : [])] });
+    anthem(x.c, x.e, x.targets, turns);
   },
   'lingering-composition': function* (x) {
     const r = yield* x.e.skillCheck(x.c, 'performance', 15);
