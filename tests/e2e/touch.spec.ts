@@ -2,6 +2,7 @@ import { LAST_STOPS } from '../../src/story/last-word';
 import type { Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry } from 'three';
 import { toCreature } from '../../src/rules/character';
 import { BOONS } from '../../src/rules/boons';
+import { MONSTERS } from '../../src/rules/data/monsters';
 import { SHARED_FINDS } from '../../src/story/pack';
 import { TRACES } from '../../src/story/receipts';
 import type { End } from '../../src/story/letters';
@@ -1024,6 +1025,20 @@ test.describe('keeping edits and context on the cover', () => {
       await expect(about.locator('.region')).toHaveText(scene.place);
       await expect(about.locator('button')).toHaveCount(scene.times.length === 1 ? 0 : scene.times.length);
       expect(await about.evaluate(el => el.scrollHeight <= el.clientHeight + 1), scene.name).toBe(true);
+    }
+  });
+
+  test('roll an extreme practice fight with a front line and ranged support on a folded phone', async ({ page }) => {
+    await page.setViewportSize({ width: 350, height: 615 });
+    await enter(page);
+    for (const scene of ['crypt', 'metro', 'rift']) {
+      await page.locator('[data-scene=' + scene + ']').tap();
+      await page.locator('[data-roll=extreme]').tap();
+      await expect(page.locator('.threat b')).toHaveText('Extreme');
+      const ids = await page.locator('.foes [data-remove]').evaluateAll(els => els.map(el => el.getAttribute('data-remove')!));
+      const roles = ids.map(id => MONSTERS[id]!.role);
+      expect(roles).toContain('brute');
+      expect(roles.some(role => role === 'archer' || role === 'caster')).toBe(true);
     }
   });
 

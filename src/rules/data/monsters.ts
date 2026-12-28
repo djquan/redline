@@ -180,7 +180,7 @@ export function threatOf(xp: number, partySize: number): Threat | 'beyond extrem
 }
 
 /** An available roll must be able to finish in the requested tier with at most ten foes. */
-export function encounterRoll(pool: MonsterDef[], threat: Threat, partySize: number, partyLevel: number) {
+export function encounterRoll(pool: MonsterDef[], threat: Threat, partySize: number, partyLevel: number, mode: 'practice' | 'ride' = 'practice') {
   const budget = budgetFor(threat, partySize), cost = (m: MonsterDef) => xpValue(m.level, partyLevel);
   const costs = [...new Set(pool.map(cost))].filter(n => n > 0);
   const reachable = (xp: number, slots: number): boolean => xp <= budget &&
@@ -188,10 +188,17 @@ export function encounterRoll(pool: MonsterDef[], threat: Threat, partySize: num
   const options = (xp: number, slots: number) => pool.filter(m => cost(m) > 0 && reachable(xp + cost(m), slots - 1));
   const first = options(0, 10);
   if (!first.length) return;
+  // Extreme practice fights need someone to engage the party while the
+  // front line closes. Keep the Ride's existing seeded draws intact.
+  const formation = mode === 'practice' && threat === 'extreme' && partySize >= 3;
   return (random: () => number) => {
     const picks: string[] = [];
     let xp = 0, fits = first;
     while (fits.length) {
+      if (formation && picks.length < 2) {
+        const specialists = fits.filter(m => picks.length ? m.role === 'brute' : m.role === 'archer' || m.role === 'caster');
+        if (specialists.length) fits = specialists;
+      }
       const pick = fits[Math.floor(random() * fits.length)]!;
       picks.push(pick.id);
       xp += cost(pick);

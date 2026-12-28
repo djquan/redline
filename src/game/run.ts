@@ -202,9 +202,9 @@ export function stops(run: Run): Stop[] {
     }
     const pool = RUN_FOES.filter((m) => scene.world === 'rift' || m.world === 'both' || m.world === scene.world);
     const cost = (m: MonsterDef) => xpValue(m.level, 1), room = budgetFor(threat, run.riders.length) - Math.min(...pool.map(cost)), accompanied = pool.filter((m) => cost(m) <= room);
-    let roll = encounterRoll(accompanied, threat, heroes.length, 1);
+    let roll = encounterRoll(accompanied, threat, heroes.length, 1, 'ride');
     // Try the whole pool, then the closest cheaper tier. Solo Low is below even the weakest foe.
-    for (let i = THREATS.indexOf(threat); !roll && i >= 0; i--) roll = encounterRoll(pool, THREATS[i]!, heroes.length, 1);
+    for (let i = THREATS.indexOf(threat); !roll && i >= 0; i--) roll = encounterRoll(pool, THREATS[i]!, heroes.length, 1, 'ride');
     const foes = roll ? roll(() => rng.next()) : [pool.reduce((a, b) => (b.level < a.level ? b : a)).id];
     const goal: GoalKind = foes.length < 3 ? 'slay' : draw(goals, (g) => g !== 'leader' || led(foes))!;
     const find = hard || run.express ? draw(finds, (id) => !run.seen.includes(id)) ?? draw(finds) : undefined;

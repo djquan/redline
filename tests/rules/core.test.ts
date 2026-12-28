@@ -99,6 +99,21 @@ describe('encounter budgets', () => {
   });
 });
 
+test('an extreme practice roll fields a ranged threat with a front line when both fit', () => {
+  const rng = new SeededRng(71);
+  for (const world of ['old', 'dc', 'rift']) {
+    const pool = Object.values(MONSTERS).filter(m => world === 'rift' || m.world === world || m.world === 'both');
+    for (let n = 0; n < 60; n++) {
+      const ids = rollEncounter(pool, 'extreme', 4, 1, () => rng.next());
+      const roles = ids.map(id => MONSTERS[id]!.role);
+      expect(roles.some(role => role === 'archer' || role === 'caster'), ids.join(', ')).toBe(true);
+      expect(roles).toContain('brute');
+    }
+  }
+  // Small pools still work even if they cannot fill both roles.
+  expect(rollEncounter([MONSTERS.wolf!], 'extreme', 4, 1, () => rng.next())).toEqual(Array(4).fill('wolf'));
+});
+
 test.each([1, 2, 3, 4])('rolls only attainable encounter tiers for %i heroes in each world', (size) => {
   const rng = new SeededRng(61);
   for (const world of ['old', 'dc', 'rift']) {
