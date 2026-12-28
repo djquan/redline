@@ -36,7 +36,7 @@ function actionArt(a: Action, c: Creature) {
 }
 
 const budget = (cost: number, now: number) => `${cost} action${cost === 1 ? '' : 's'} · ${now - cost} left`;
-interface Tip { x: number; y: number; title: string; lines: string[]; warn?: string[] }
+interface Tip { x: number; y: number; title: string; lines: string[]; warn?: string[]; movement?: boolean }
 interface TurnControls { guided: boolean; previewTrack: (route: TrackMove) => void; hint: string | null; end: () => void; undo: (() => void) | null; delay: (() => void) | null; confirm: [label: string, go: (() => void) | null] | null; idle: (a: Action) => string | null }
 /** Kept clear under the action on small screens, because a preview will land there after the first tap. */
 const NOTE_ROOM = 84;
@@ -412,7 +412,7 @@ export class Hud {
   tip(t: Tip | null) {
     this.tipBox.hidden = !t;
     if (!t) return;
-    this.tipBox.replaceChildren(h('b', {}, t.title), ...t.lines.map((l) => h('span', {}, l)), ...(t.warn ?? []).map((l) => h('em', {}, l)));
+    this.tipBox.replaceChildren(h('b', { class: t.movement ? 'move-note' : '' }, t.title), ...t.lines.map((l) => h('span', {}, l)), ...(t.warn ?? []).map((l) => h('em', {}, l)));
     this.placeTip(t.x, t.y);
   }
   private placeTip(x: number, y: number) {

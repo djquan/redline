@@ -8,6 +8,15 @@ import { World, newTale } from '../../src/story/world';
 import { travellingParty } from './balance';
 import { read } from './reader';
 
+test('leaving camp alone guarantees a first decision, and bringing a friend retires the single fare', () => {
+  const w = new World(newTale({ ...PREMADES[0]!, id: 'you' }));
+  w.join('pip');
+  w.muster([]);
+  expect(storyCrew(w, []).map(rider)[0]!.feats.has('single-fare')).toBe(true);
+  w.muster(['pip']);
+  expect(storyCrew(w, []).map(rider).every(c => !c.feats.has('single-fare'))).toBe(true);
+});
+
 test('equipment, bonus supplies and earned Hero Points enter a fight exactly once', () => {
   const w = new World(newTale({ ...PREMADES[0]!, id: 'you' }));
   w.join('pip');

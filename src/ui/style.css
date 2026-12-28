@@ -919,6 +919,18 @@ button.waiting { border-color: transparent; } .waiting small { display: block; m
      camera and the square under the finger stay put for a second tap. */
   .hud.touch:has(.tip:not([hidden]) > b + .commit .cancel-preview) .bar :is(.acts, .more-actions) { visibility: hidden; }
   .touch .tip:has(> b + .commit .cancel-preview) { bottom: calc(5px + var(--sab)); }
+  /* The Step and Stride buttons stay accessible while comparing squares.
+     Put the cost next to the distance so the warning fits below both. */
+  .touch .tip:has(.move-note ~ .commit):not(:has(.cancel-preview)) {
+    grid-template-columns: auto 1fr auto; gap: 0 7px; padding: 6px 9px;
+    min-height: 58px; align-items: center; line-height: 1.2;
+  }
+  .tip:has(.move-note):not(:has(.cancel-preview)) .commit { display: contents; }
+  .tip:has(.move-note):not(:has(.cancel-preview)) .budget { grid-area: 1 / 2; text-align: right; color: var(--muted); }
+  .tip:has(.move-note):not(:has(.cancel-preview)) .go { grid-area: 1 / 3 / span 4; min-width: 74px; }
+  .tip:has(.move-note) > :is(span, em) { grid-column: 1 / 3; }
+  .hud.touch:has(.tip:not([hidden]) .move-note ~ .commit .cancel-preview) .bar :is(.acts, .more-actions) { visibility: hidden; }
+  .touch .tip:has(.move-note ~ .commit .cancel-preview) { bottom: calc(5px + var(--sab)); }
   .hud.touch:has(.tip:not([hidden]) > .hp ~ .commit .cancel-preview) .bar .whose { visibility: hidden; }
 }
 

@@ -518,6 +518,11 @@ export class Battle {
     const strikes = actions.filter((a) => a.id.startsWith('strike:'));
     const walksFor = new Map<string, Map<string, Walk>>();
     const walks = (a: Action) => { let w = walksFor.get(a.id); if (!w) walksFor.set(a.id, (w = a.aim.kind === 'move' ? a.aim.walks() : new Map())); return w; };
+    // A one-square map tap should never offer a free hit when a Step can
+    // make the same move. An explicit Stride still does exactly what it says.
+    const threatened = e.threats(c).length > 0;
+    const step = threatened && actions.find(a => a.id === 'step' && !a.blocked);
+    const quickStep = (to: Pt) => step && key(to) !== key(c.pos) && walks(step).has(key(to)) ? step : null;
 
     const far = stride.blocked || c.turn.actions < 2 ? [] : [...e.walks(c, e.speed(c) * c.turn.actions).values()]
       .map(w => w.path.at(-1)!).filter(p => !walks(stride).has(key(p)));
@@ -632,8 +637,16 @@ export class Battle {
             if (legs.length) {
               groups.path = legs.flatMap(l => l.path.slice(1));
               const path = [c.pos, ...groups.path];
-              hud.tip({ x: hover.x, y: hover.y, title: `${legs.reduce((t, l) => t + l.cost, 0)} feet`,
-                lines: legs.length > 1 ? [`${legs.length} actions`] : tiles.angles.get(key(at!)) ?? [], warn: warn(path, move.aim.kind === 'move' && move.aim.safe) });
+              const action = a ?? quickStep(at!) ?? stride;
+              const lines = legs.length > 1 ? [`${legs.length} actions`] : [...(tiles.angles.get(key(at!)) ?? [])];
+              const risks = warn(path, action.aim.kind === 'move' && action.aim.safe);
+              if (threatened && action.id === 'step') {
+                const waiting = e.threatsAt(c, at!);
+                if (waiting.length) risks.push('Still in reach of ' + waiting.map(x => x.name).join(', '));
+                else lines.push('Clear of Reactive Strike');
+              }
+              const feet = legs.reduce((t, l) => t + l.cost, 0);
+              hud.tip({ x: hover.x, y: hover.y, title: (action !== move ? 'Step · ' : '') + feet + ' feet', lines, warn: risks, movement: true });
             }
             else if (!over) hud.tip(null);
           } else if (!over) hud.tip(at && !a && stand ? { ...hover, title: `${c.name} is on the ground`, lines: ['Standing up takes one action.'], warn: warn() } : null);
@@ -803,6 +816,8 @@ export class Battle {
             return strikeAt(over) ?? null;
           }
           if (cell && !over && stand) return { name: 'Stand up', cost: stand.cost };
+          const safe = cell && !over && quickStep(cell);
+          if (safe) return safe;
           const legs = cell && !over && !stride.blocked && e.journey(c, cell, c.turn.actions);
           return legs ? { name: 'Move here', cost: legs.length } : null;
         }
@@ -852,6 +867,8 @@ export class Battle {
             else if (s && !s.blocked) commit(s, { creatures: [over.id] });
           } else if (cell && !over && stand) commit(stand);
           else if (cell && !over && !stride.blocked) {
+            const safe = quickStep(cell);
+            if (safe) { commit(safe, { point: cell }); return; }
             const legs = e.journey(c, cell, c.turn.actions);
             if (!legs) return;
             if (legs.length > 1) this.march = { id: c.id, to: cell };

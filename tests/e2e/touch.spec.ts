@@ -16119,6 +16119,10 @@ test('Please Hold · return a shock, reload, then move out of the next recording
   const first = await record();
   expect(first).toMatchObject({ round: 1, danger: true, actions: 3, cells: 4, visible: true, blind: true, model: true });
   await page.getByRole('button', { name: 'Got it' }).tap();
+  await page.locator('.line .foe button', { hasText: 'Receiver' }).tap();
+  await expect(page.locator('.dossier')).toContainText('marks spread into crosses');
+  await expect(page.locator('.dossier')).toContainText('free in round one');
+  await page.locator('.dossier [data-back]').tap();
   await page.getByRole('tab', { name: 'Gear' }).tap();
   await page.locator('[data-action=return-call]').tap();
   await expect.poll(record).toMatchObject({ cells: 3, actions: 3, danger: false });
@@ -16623,3 +16627,59 @@ test('a lamp preview costs nothing until confirmed, then walks and lights exactl
   await expect(find).toContainText('1/2 lit');
   expect(await record()).toEqual(after);
 });
+
+for (const [width, height] of [[344, 545], [751, 390]] as const) {
+  test(`tap a square to Step clear of Denise before casting · ${width}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await open(page, 1, { lessons: false, reduceMotion: true });
+    const fight = new Timeline({
+      scene: 'metro', time: 'night', seed: 3,
+      party: [{ build: PREMADES.find(b => b.id === 'ilyrene')!, at: { x: 4, y: 7 } }],
+      foes: [{ id: 'ruffian-foe', name: 'Denise', at: { x: 5, y: 7 } }],
+    });
+    await page.evaluate(f => {
+      const k = 'redline.save.v1', s = JSON.parse(localStorage.getItem(k)!);
+      localStorage.setItem(k, JSON.stringify({ ...s, fights: { sandbox: f } }));
+    }, fight.save());
+    await page.reload();
+    await page.getByRole('button', { name: /Back to the fight/ }).tap();
+    await expect(page.locator('.whose')).toContainText('Ilyrene');
+    const tip = page.locator('.tip'), destination = { x: 3, y: 8 };
+    const tap = async (at: { x: number; y: number }) => {
+      await settled(page, at);
+      const p = await page.evaluate(cell => window.redline.stage.screenOf(cell), at);
+      expect(await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.tagName, p)).toBe('CANVAS');
+      await page.touchscreen.tap(p.x, p.y);
+    };
+    await tap(destination);
+    await expect(tip.locator('.go')).toHaveText('Step', { timeout: 3000 });
+    await expect(tip).toContainText('Clear of Reactive Strike');
+    expect(await lost(page, '.tip')).toEqual([]);
+    await tip.locator('.cancel-preview').tap();
+    await page.getByRole('tab', { name: 'Move' }).tap();
+    await page.locator('[data-action=stride]').tap();
+    await tap(destination);
+    await expect(tip).toContainText('Denise gets a Reactive Strike');
+    await page.locator('[data-action=step]').tap();
+    await tap({ x: 4, y: 8 });
+    await expect(tip).toContainText('Still in reach of Denise');
+    await tap(destination);
+    await expect(tip).toContainText('Clear of Reactive Strike');
+    if (width === 344) {
+      // A direct tap chooses the same Step as the Move tab.
+      await page.locator('.bar [data-back]').tap();
+      await tap(destination);
+      await expect(tip.locator('.go')).toHaveText('Step');
+    }
+    await tip.locator('.go').tap();
+    const state = () => page.evaluate(() => {
+      const { e, line } = window.redline.battle!, hero = e.get('ilyrene');
+      return [hero.pos, hero.turn.actions, e.get('foe-0').reaction, e.threats(hero).length, line.answers];
+    });
+    await expect.poll(state).toEqual([destination, 2, true, 0, [{ action: 'step', target: { point: destination } }]]);
+    await page.reload();
+    await page.getByRole('button', { name: /Back to the fight/ }).tap();
+    await expect(page.locator('.whose')).toContainText('Ilyrene');
+    await expect.poll(state).toEqual([destination, 2, true, 0, [{ action: 'step', target: { point: destination } }]]);
+  });
+}

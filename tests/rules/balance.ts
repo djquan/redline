@@ -34,7 +34,7 @@ export async function campaigns() {
 export function trialPlan(f: Fight, team: Build[], seed: number, challenge: Challenge): FightPlan {
   const w = new World(newTale(team[0]!));
   for (let i = 1; i < f.level; i++) w.grow({});
-  return seatTrial(f, team.map(b => ({ build: w.grown(b) })), seed, challenge);
+  return seatTrial(f, team.map(b => ({ build: w.grown(b), ...(team.length === 1 && { single: true as const }) })), seed, challenge);
 }
 
 function seatTrial(f: Fight, team: Omit<FightPlan['party'][number], 'at'>[], seed: number, challenge: Challenge): FightPlan {

@@ -1,6 +1,6 @@
 import { averageOf as average, parseDice } from './core';
 import { type Action, type ActionTarget, type Command, actionsFor, aimed, approach } from './actions';
-import { type Creature, alive, condition, has, isUndead } from './creature';
+import { type Creature, alive, condition, has, isHero, isUndead } from './creature';
 import { SPELLS } from './data/spells';
 import type { Encounter } from './encounter';
 import { type Pt, burst, cone, distance, key } from './grid';
@@ -28,7 +28,18 @@ export function decide(e: Encounter, c: Creature): Command {
   const command = choose(e, c), actions = actionsFor(e, c), stride = actions.find((a) => a.id === 'stride' && !a.blocked);
   if (c.traits.includes('mindless')) return command;
   const unsafe = (at?: Pt) => e.inLane(c, at) || e.burning(c, at) || e.playback.danger(c, at);
-  const left = command.action === 'end' ? 0 : c.turn.actions - (actions.find((a) => a.id === command.action)?.cost ?? 0), moves = command.action === 'stride' || command.action === 'step';
+  const chosen = actions.find(a => a.id === command.action);
+  const left = command.action === 'end' ? 0 : c.turn.actions - (chosen?.cost ?? 0), moves = command.action === 'stride' || command.action === 'step';
+  if (isHero(c) && chosen?.provokes && c !== e.operator && e.threats(c).length) {
+    const step = actions.find(a => a.id === 'step' && !a.blocked && a.cost <= left);
+    if (step?.aim.kind === 'move') {
+      const targets = (command.target?.creatures ?? []).filter(id => id !== c.id).map(id => e.get(id));
+      const clear = [...step.aim.walks().values()].map(w => w.path.at(-1)!).find(p =>
+        !unsafe(p) && !e.threatsAt(c, p).length && targets.every(x =>
+          e.sees(c, x, p) && (x.side !== c.side || e.gap(c, x, p) <= e.gap(c, x))));
+      if (clear) return { action: 'step', target: { point: clear } };
+    }
+  }
   if (command.action === 'return-call' || left > 0 || !unsafe((moves && command.target?.point) || c.pos)) return command;
   const out = stride && [...e.walks(c, e.speed(c)).values()].filter((w) => w.cost > 0 && !unsafe(w.path.at(-1)!)).sort((p, q) => p.cost - q.cost)[0];
   return unsafe() ? (out ? { action: 'stride', target: { point: out.path.at(-1)! } } : command) : { action: 'end' };
@@ -241,7 +252,7 @@ function scoreSpell(e: Encounter, c: Creature, a: Action, foes: Creature[], cons
   }
   if (spell.id === 'soothe') { for (const x of [c, ...allies]) if (x.hp < x.maxHp * 0.45) consider(a, x.hp === 0 ? 30 : 16, { creatures: [x.id] }); return; }
   if (spell.id === 'courageous-anthem') { consider(a, c.effects.some((x) => x.id === 'anthem') ? 0 : 1.2 * allies.filter(alive).length + 2); return; }
-  if (spell.id === 'shield') { consider(a, !c.effects.some((x) => x.id === 'shield-spell') && foes.some((f) => e.gap(c, f) <= 30) ? 1.8 : 0); return; }
+  if (spell.id === 'shield') { consider(a, !c.shield?.raised && !c.effects.some((x) => x.id === 'shield-spell') && foes.some((f) => e.gap(c, f) <= 30) ? 1.8 : 0); return; }
   if (spell.id === 'bless') { consider(a, e.round <= 2 && !c.effects.some((x) => x.id === 'bless') ? 3 * allies.filter((x) => alive(x) && e.gap(c, x) <= 15).length : 0); return; }
   if (spell.id === 'mystic-armor') { consider(a, e.round === 1 && has(c, 'unarmored') ? 5 : 0); return; }
   if (spell.id === 'runic-weapon') { for (const x of allies) if (alive(x) && !x.caster && !x.effects.some((q) => q.id === 'runic-weapon')) consider(a, 16, { creatures: [x.id] }); return; }

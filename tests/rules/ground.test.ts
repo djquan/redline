@@ -104,6 +104,49 @@ describe('warnings', () => {
   });
 });
 
+describe('travellers under pressure', () => {
+  test('a wounded wizard steps out of reach before tending a wound or casting', () => {
+    const wizard = hero('ilyrene'), guard = foe('ruffian-foe');
+    const e = arena([[wizard, 5, 5], [guard, 6, 5]]);
+    wizard.hp = 2;
+    wizard.feats.add('battle-medicine');
+    expect(e.threats(wizard)).toEqual([guard]);
+    const command = decide(e, wizard);
+    expect(command.action).toBe('step');
+    act(e, wizard, command.action, command.target);
+    expect(guard.reaction).toBe(true);
+    expect(e.threats(wizard)).toHaveLength(0);
+    expect(decide(e, wizard).action).toMatch(/^(battle-medicine|item:|cast:)/);
+  });
+
+  test('a spent reaction leaves the wizard free to cast in place', () => {
+    const wizard = hero('ilyrene'), guard = foe('ruffian-foe');
+    const e = arena([[wizard, 5, 5], [guard, 6, 5]]);
+    guard.reaction = false;
+    expect(decide(e, wizard).action).toMatch(/^cast:/);
+  });
+
+  test('a safe Step can still end within reach of a different foe', () => {
+    const wizard = hero('ilyrene'), first = foe('ruffian-foe'), second = foe('ruffian-foe', 1);
+    const e = arena([[wizard, 5, 5], [first, 6, 5], [second, 3, 5]]);
+    const point = { x: 4, y: 5 };
+    expect(e.threatsAt(wizard, point).map(x => x.id)).toEqual([second.id]);
+    expect(wizard.pos).toEqual({ x: 5, y: 5 });
+    act(e, wizard, 'step', { point });
+    expect(e.threats(wizard)).toEqual([second]);
+    expect(first.reaction).toBe(true);
+  });
+
+  test('a warpriest with a raised shield does not spend the last action on a second shield', () => {
+    const priest = hero('brannoch');
+    const e = arena([[priest, 5, 5], [foe('giant-rat'), 8, 5]]);
+    priest.turn.actions = 2;
+    act(e, priest, 'raise-shield');
+    expect(priest.shield?.raised).toBe(true);
+    expect(decide(e, priest).action).not.toBe('cast:shield:0');
+  });
+});
+
 describe('foes fight like themselves', () => {
   const turn = (e: ReturnType<typeof arena>, c: ReturnType<typeof foe>) => { e.active = c; return decide(e, c); };
   test('a commando hooks a leg first', () => {

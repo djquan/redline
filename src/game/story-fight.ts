@@ -12,7 +12,8 @@ type TravellingHero = Rider & Ties & { knotted?: true };
  * and at initiative. Only bring expended resources and earned luck into a fight. */
 export function storyCrew(w: World, luck?: readonly string[]): TravellingHero[] {
   const love = w.sweetheart, you = w.you.id;
-  return w.party().map(build => {
+  const party = w.party();
+  return party.map(build => {
     const sworn = love && w.along(love) ? (build.id === you ? love : build.id === love ? you : null) : null;
     const bond = w.tie(build.id), guardedBy = w.guardedBy(build.id), cookWith = w.cookWith(build.id);
     const { fixed, worn, stamps } = gear(w.tale, build);
@@ -22,6 +23,7 @@ export function storyCrew(w: World, luck?: readonly string[]): TravellingHero[] 
       ...(bond && { bond }), ...(cookWith && { cookWith }), ...(build.id === you && w.teacher && { teacher: w.teacher }),
     };
     if (luck) {
+      if (party.length === 1) hero.single = true;
       const c = rider(hero);
       hero.state.heroPoints = c.heroPoints + luck.filter(id => id === c.id).length;
       if (w.has('flasks')) hero.state.items = supplies(w.tale, c);

@@ -131,6 +131,10 @@ export const MONSTERS: Record<string, MonsterDef> = Object.fromEntries([...RUN_F
 
 /** What a foe's special abilities do, in the words the player sees. */
 export const FOE_TRAITS: Record<string, [name: string, text: string]> = {
+  playback: ['Playback', 'Records your squares at the start of each round. Move off red before the shock at round end. At half health the marks spread into crosses. Once a round, one hero can use Return call under Gear to clear their square and shock the Receiver.'],
+  'slow-reel': ['Slow reel', 'Your first Return call is free in round one.'],
+  'river-stride': ['River Stride', 'Moves at full speed through water.'],
+  'ink-swimmer': ['Ink Swimmer', 'Moves at full speed through spilled ink.'],
   conducts: ['Stand Clear', 'Lights up a lane, and on its next turn a train comes down it. Anyone still in the lane takes 2d8. A Reflex save halves it, a critical success avoids it, and a critical failure doubles it.'],
   nonstop: ['Non-Stop Service', 'As soon as one train has gone through, it calls the next.'],
   timetable: ['It Always Leaves', 'The first time it would drop, it gets up at half its Hit Points, shakes off what was done to it, and runs its trains without a gap.'],

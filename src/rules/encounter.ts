@@ -845,10 +845,15 @@ export class Encounter {
   }
   /** Whether this walk is short enough for somebody light on their feet to make without drawing a blow. */
   private slipsBy(c: Creature, path: Pt[]) { return has(c, 'mobility') && path.length > 1 && (path.length - 1) * 10 <= this.speed(c); }
+  /** Once the walk is over, who could interrupt a spell or a shot here? */
+  threatsAt(c: Creature, at: Pt): Creature[] {
+    return this.enemies(c).filter(foe => this.riposte(foe, c, at));
+  }
   /** Who would get a Reactive Strike if `c` walked this path, or did something careless where it stands. */
   threats(c: Creature, path: Pt[] = []): Creature[] {
+    if (path.length < 2) return this.threatsAt(c, c.pos);
     if (this.slipsBy(c, path)) return [];
-    const exposed = path.length > 1 ? path.slice(0, -1) : [c.pos];
+    const exposed = path.slice(0, -1);
     return this.enemies(c).filter((foe) => exposed.some((p) => this.riposte(foe, c, p)));
   }
 
