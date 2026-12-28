@@ -15280,3 +15280,31 @@ for (const [motion, action, deed] of [
     expect((await saved(page)).tale.flags).toContain(deed);
   });
 }
+
+test('the Siding between floors remembers every errand, including friends who stay behind', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  const friends = ['maren', 'brannoch', 'grukka', 'pip', 'fizzwick', 'ilyrene'] as const;
+  await openStory(page, 'layover', tale([...friends], w => {
+    w.end('forward');
+    w.tale.level = 7;
+    w.flag('city-brake');
+    w.heart('pip', 'together');
+  }), 6, { reduceMotion: true });
+  await reach(page, '.marker:has-text("Tend the fire")');
+  await reach(page, '[data-choice=boats]');
+  for (const id of friends) {
+    await reach(page, '.marker:has-text("' + id + '")');
+    await reach(page, '[data-choice=carry-' + id + ']');
+    if (id === 'pip') {
+      await expect(page.locator('.dialogue')).toContainText('locksmith');
+      await page.reload();
+      await page.getByRole('button', { name: /^Continue/ }).tap();
+      await expect(page.locator('.dialogue')).toContainText('locksmith');
+    }
+  }
+  await reach(page, '.marker:has-text("Back to the lift")');
+  await page.locator('.muster .primary').tap();
+  await reach(page, '.dialogue:has-text("ninth birthday") .next');
+  await expect.poll(async () => (await saved(page)).tale.flags).toContain('ada-enrolled');
+  expect((await saved(page)).tale.flags).toEqual(expect.arrayContaining(['margin-boats', ...friends.map(m => 'carry-' + m)]));
+});
