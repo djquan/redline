@@ -86,7 +86,14 @@ const crossing: Record<Line, string> = {
 export function cityPapers(t: Tale) {
   const has = (key: string) => t.flags.includes(key);
   const items = companionFavors(t).map(({ icon, name, who, text }) => ({ icon, name: name + ' · ' + who, text }));
-  if (has('esther-called')) {
+  if (has('lock-open')) {
+    const name = has('em-called') ? 'Em · Farragut North' : 'Esther Lane · The signal box';
+    const text = has('em-called') ? 'Your reflection stayed behind to hold the phone. Em wants to know what will happen when you go back through the glass.'
+      : has('met-esther') ? 'Esther made the announcements on the eight forty-seven. The call from Farragut North is still connected.'
+      : 'The gate is open. Find the woman in the red sweater by the desk.';
+    items.push({ icon: 'route', name, text });
+    if (has('free-hand')) items.push({ icon: 'front-key', name: 'Brass crank', text: 'You caught it as the floodgate opened. A square socket, worn at the corners.' });
+  } else if (has('esther-called')) {
     const open = TRANSFERS.filter(line => has('spillway-' + line.id));
     const note = has('drained') ? 'The stairwell is clear.' : has('found-spillways') ? 'Give half the river to each of two lines.' : 'Find a way to drain the stairs below First Station.';
     items.push({ icon: 'route', name: 'Esther Lane · ' + open.length + ' of 2 lines open',

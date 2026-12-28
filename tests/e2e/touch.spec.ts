@@ -15918,3 +15918,53 @@ test('two of four lines take the river, including a detour to compare and a relo
     'drained', 'tree-ball', 'root-bridge', 'joe-home', 'glass-key', 'spillway-green', 'spillway-silver',
   ]));
 });
+
+for (const [line, method, kept] of [
+  ['blue', 'chain-mid', true], ['green', 'through-wheel', false],
+  ['orange', 'bleed', true], ['silver', 'both', false],
+] as const) {
+  test('The Other Cup · ' + line + ' leaves a crossing and a caller after a reload', async ({ page }) => {
+    test.setTimeout(150_000);
+    await page.setViewportSize({ width: 390, height: 688 });
+    await openStory(page, 'signal-box', tale(['grukka', 'pip', 'brannoch'], w => {
+      w.end(line === 'silver' ? 'relieved' : 'forward'); w.tale.level = 10;
+      for (const f of ['esther-called', 'drained', 'voice-home', 'spillway-' + line, line === 'green' ? 'spillway-silver' : 'spillway-green']) w.flag(f);
+    }), 187);
+    const view = () => page.evaluate(line => {
+      const { world, units } = window.redline.stage;
+      return { hatch: world.getObjectByName('lock-gate')!.position.y, path: world.getObjectByName('lock-' + line)?.visible,
+        esther: units.has('extra-esther'), width: (world.getObjectByName('water') as Mesh<PlaneGeometry>).geometry.parameters.width };
+    }, line);
+    await expect(page.locator('.dialogue')).toContainText('footway', { timeout: 15_000 });
+    expect(await view()).toEqual({ hatch: 0, esther: true, width: 44, path: undefined });
+    await reach(page, '[data-choice=cross-' + line + ']');
+    await reach(page, '[data-choice=' + method + ']');
+    await reach(page, '.dialogue:has-text("gate settles") .next');
+    await expect(page.locator('.marker:visible')).toHaveCount(3);
+    expect(await view()).toMatchObject({ hatch: -4.5, path: true, esther: true });
+    if (line === 'blue') {
+      await reach(page, '.marker:has-text("Open signal chest")');
+      await reach(page, '.dialogue:has-text("peppermint") .next');
+      await expect(page.locator('.dialogue')).toContainText('NIGHT CREW');
+      await reach(page, '.marker:has-text("Trace the wire")');
+      await expect(page.locator('.dialogue')).toContainText('little bulbs', { timeout: 12_000 });
+    }
+    await page.setViewportSize({ width: 741, height: 390 });
+    await reach(page, '.marker:has-text("Esther Lane")');
+    await expect(page.locator('.dialogue')).toContainText('Tea?', { timeout: 15_000 });
+    await reach(page, '[data-choice=' + (kept ? 'seats' : 'practice') + ']');
+    await reach(page, '[data-choice=listen]');
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+    await expect(page.locator('.dialogue')).toContainText('hum runs', { timeout: 12_000 });
+    expect(await view()).toMatchObject({ hatch: -4.5, path: true, esther: true });
+    await reach(page, '[data-choice=' + (kept ? 'ada-name' : 'thanks-hand') + ']');
+    await reach(page, '.dialogue:has-text("EMERGENCY TELEPHONE") .next');
+    const snapshot = (await saved(page)).tale;
+    expect(snapshot.flags).toEqual(expect.arrayContaining(['answer-listen', kept ? 'free-hand' : 'hand-help', 'cross-' + line]));
+    if (line === 'blue') {
+      expect(snapshot.flags).toContain('wet-wire');
+      expect(snapshot.pack?.filter(f => f.source === 'Signal chest')).toHaveLength(1);
+    }
+  });
+}

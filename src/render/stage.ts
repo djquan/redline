@@ -9,6 +9,7 @@ import { openDrawing, foxDrawer } from './fox-drawer';
 import { thursdayPaper } from './thursday';
 import { reversePhoto } from './instant';
 import { spillways } from './spillways';
+import { lockPath, signalBox } from './signal-box';
 import { firstStation } from './first-station';
 import { viaduct } from './mile-zero';
 import { highRoad } from './high-road';
@@ -106,6 +107,7 @@ const OUTDOOR: Record<TimeOfDay, Mood> = {
 const INDOOR: Record<string, Mood> = {
   exchange: { sky: '#1a1528', fog: '#100b2e', hemi: ['#e1d0ff', '#693345', 1.64], sun: ['#ceb3fc', 1.61, [9, 18, 12]], lamps: 28, exposure: 1.08 },
   composing: { sky: '#191a25', fog: '#242845', hemi: ['#dcdffd', '#805545', 1.49], sun: ['#ffeabb', 2.12, [11, 17, 12]], lamps: 33, exposure: 1.08 },
+  lock: { sky: '#081929', fog: '#0b3440', hemi: ['#d6fffa', '#8d779e', 1.33], sun: ['#a7e2ff', 1.74, [14, 22, 8]], lamps: 39, exposure: 1.09 },
   first: { sky: '#19172c', fog: '#532c42', hemi: ['#fff5e5', '#8976a9', 1.58], sun: ['#ffe1ab', 2.12, [7, 15, 9]], lamps: 24, exposure: 1.04 },
   school: { sky: '#191122', fog: '#37243a', hemi: ['#fff9ec', '#b07365', 1.69], sun: ['#ffebbb', 2.42, [-11, 18, -12]], lamps: 25, exposure: 1.07 },
   depot: { sky: '#141420', fog: '#10202c', hemi: ['#c2eafa', '#77464a', 1.52], sun: ['#d0efff', 1.84, [8, 13, 16]], lamps: 34, exposure: 1.09 },
@@ -235,6 +237,7 @@ export class Stage {
   private firelight?: ReturnType<typeof burningOil>;
   private barley?: ReturnType<typeof littleField>;
   private gate?: ReturnType<typeof inkGate>;
+  private reflections?: THREE.Texture;
   private flood?: ReturnType<typeof millRace>;
   private printing?: ReturnType<typeof drivePress>;
   private washing?: ReturnType<typeof laundry>;
@@ -299,6 +302,7 @@ export class Stage {
       this.set.add(this.gate.gate);
     }
     if (scene.id === 'recess') this.set.add(winners());
+    if (scene.id === 'lock') this.set.add(signalBox());
     if (scene.id === 'first') this.set.add(firstStation());
     if (scene.id === 'zero') this.set.add(viaduct(scene.map));
     if (scene.id === 'roofs') this.set.add(highRoad());
@@ -442,6 +446,7 @@ export class Stage {
     if (scene.id === 'lowfell') this.flood = millRace(this.set, scene.map);
     if (scene.id === 'tavern') this.dust = moonlight(this.set);
     this.set.traverse(o => {
+      if (o.name === 'water' && o instanceof THREE.Mesh && o.material instanceof THREE.MeshStandardMaterial && o.material.map) this.reflections = o.material.map;
       if (o.name === 'floating' || o.name === 'flame' || o.name === 'tear') {
         this.movers.push({ o, y: o.position.y, seed: this.movers.length });
       }
@@ -535,6 +540,13 @@ export class Stage {
     if (!cars) return;
     const length = propDef('motor-car').foot[0] * UNIT;
     await this.transition(animate, 2.1, t => { cars.position.x = moving ? length * t * t : 0; });
+  }
+
+  async sealGate(closed: boolean, animate: boolean) {
+    const gate = this.set.getObjectByName('lock-gate');
+    if (!gate) return;
+    const from = gate.position.y, to = closed ? 0 : -4.5;
+    await this.transition(animate, 1.72, t => { gate.position.y = from + (to - from) * t; });
   }
 
   async openSix(open: boolean, animate: boolean) {
@@ -632,6 +644,7 @@ export class Stage {
     this.barley = undefined;
     this.gate = undefined;
     this.flood = undefined;
+    this.reflections = undefined;
     this.printing = undefined;
     this.washing = undefined;
     this.crossing = undefined;
@@ -999,6 +1012,8 @@ export class Stage {
       return;
     }
     if (name === 'first-controls' && visible && !this.set.getObjectByName(name)) this.set.add(spillways());
+    if (name === 'lock-closed') { void this.sealGate(visible, false); return; }
+    if (visible && name.startsWith('lock-') && !this.set.getObjectByName(name)) this.set.add(lockPath(name));
     if (name === 'first-open') { void this.openSix(visible, false); return; }
     if (name === 'school-minute') { void this.firstMinute(visible, false); return; }
     if (name === 'zero-clear') { void this.lineClear(visible, false); return; }
@@ -2113,6 +2128,7 @@ export class Stage {
     this.mall?.tick(t, instant);
     this.barley?.tick(t, dt, instant);
     if (!instant) this.gate?.tick(t);
+    if (!instant && this.reflections) this.reflections.offset.set((this.reflections.offset.x + dt * 0.018) % 1, Math.sin(t * 0.49) * 0.024);
     if (!instant) this.flood?.(t, dt);
     this.printing?.(dt, instant);
     this.washing?.tick(t, dt, instant);

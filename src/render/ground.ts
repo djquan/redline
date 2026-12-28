@@ -699,7 +699,7 @@ export function buildGround(s: Scene): THREE.Group {
   for (const [x, y] of holes) g.clearRect(x * PX - 0.5, y * PX - 0.5, PX + 1, PX + 1);
 
   const fade = (x0: number, y0: number, x1: number, y1: number, edge: [number, number, number, number]) => { const grad = g.createLinearGradient(x0 * PX, y0 * PX, x1 * PX, y1 * PX); grad.addColorStop(0, '#000f'); grad.addColorStop(1, '#0000'); g.globalCompositeOperation = 'destination-out'; g.fillStyle = grad; g.fillRect(edge[0] * PX, edge[1] * PX, edge[2] * PX, edge[3] * PX); g.globalCompositeOperation = 'source-over'; };
-  if (s.id === 'zero' || s.id === 'first') {
+  if (s.id === 'zero' || s.id === 'first' || s.id === 'lock') {
     g.clearRect(left * PX, top * PX, (right - left) * PX, -top * PX);
     g.clearRect(left * PX, h * PX, (right - left) * PX, (bottom - h) * PX);
     g.clearRect(left * PX, 0, -left * PX, h * PX);
@@ -724,12 +724,47 @@ export function buildGround(s: Scene): THREE.Group {
   return out;
 }
 
+/** A tiled layer of broken reflections. Its UVs drift independently of the shoreline. */
+function reflections(w: number, h: number) {
+  const c = document.createElement('canvas');
+  c.width = c.height = 512;
+  const g = c.getContext('2d')!, rng = new SeededRng(117);
+  g.fillStyle = '#94bed4';
+  g.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 260; i++) {
+    const x = rng.next() * 512, y = rng.next() * 512, len = 4 + rng.next() * 30, hi = rng.next() * 2 + 0.9;
+    g.fillStyle = ['#3b658555', '#d6fcff77', '#59a6ac44', '#faffffaa'][i % 4]!;
+    for (const offset of [-512, 0, 512]) {
+      g.beginPath();
+      g.ellipse(x + offset, y, len, hi, -0.19, 0, Math.PI * 2);
+      g.fill();
+    }
+  }
+  const map = new THREE.CanvasTexture(c);
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  map.repeat.set(w / 5.2, h / 5.2);
+  map.anisotropy = 4;
+  return map;
+}
+
 function water(s: Scene, left: number, right: number): THREE.Mesh {
   const rows = s.map.map((r, y) => (r.includes('~') ? y : -1)).filter((y) => y >= 0);
-  const y0 = rows[0]!, y1 = rows.at(-1)! + 1;
+  const court = s.id === 'tidecourt';
+  if (s.id === 'lock' || s.id === 'laundry') { left = 0; right = s.map[0]!.length; }
+  const y0 = court ? -MARGIN : rows[0]!, y1 = court ? s.map.length + MARGIN : rows.at(-1)! + 1;
   const m = new THREE.Mesh(new THREE.PlaneGeometry((right - left) * UNIT, (y1 - y0) * UNIT, 1, 1), new THREE.MeshStandardMaterial({ color: '#4f7f96', roughness: 0.18, metalness: 0.35, transparent: true, opacity: 0.8 }));
   m.name = 'water';
-  if (s.id === 'laundry' || s.id === 'tidecourt') {
+  if (court) {
+    const mask = document.createElement('canvas');
+    mask.width = mask.height = 256;
+    const ctx = mask.getContext('2d')!;
+    const gradient = ctx.createRadialGradient(128, 128, 0, 128, 128, 128);
+    gradient.addColorStop(0.61, '#fff'); gradient.addColorStop(0.98, '#000');
+    ctx.fillStyle = gradient; ctx.fillRect(0, 0, 256, 256);
+    m.material.alphaMap = new THREE.CanvasTexture(mask);
+  }
+  if (s.id === 'lock' || s.id === 'laundry' || court) {
+    m.material.map = reflections(right - left, y1 - y0);
     m.material.opacity = 0.94;
     m.material.metalness = 0.14;
     m.material.color.set(s.id === 'laundry' ? '#58b8cb' : '#288c9e');

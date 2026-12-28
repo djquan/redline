@@ -1137,6 +1137,9 @@ export class App {
           await orLeave(this.stage.skipStone(this.world!.you.id, item === 'stone-back', true));
         } else if (animate && item === 'toll-door') {
           await orLeave(this.stage.moveTollDoor(visible));
+        } else if (animate && item === 'lock-closed') {
+          this.sound.play('doors');
+          await orLeave(this.stage.sealGate(visible, true));
         } else if (animate && item === 'first-open') {
           this.sound.play('doors');
           await orLeave(this.stage.openSix(visible, true));
