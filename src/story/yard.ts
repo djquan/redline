@@ -1,3 +1,5 @@
+import { MAIL_SIGNALS as sites } from '../world/yard';
+import { dispatchSlip, pigeonWaiting } from './pigeon';
 import type { Look } from '../rules/look';
 import type { Cast } from '../rules/monster';
 import type { Director } from './director';
@@ -14,7 +16,6 @@ const SORTERS = [
   { id: 'cultist', name: 'Eddie from Parcel Post', hp: 8, round: 2, look: { ...WORKER, features: ['mail-cap'], cloth: '#263c47', hair: '#805535' } },
   { id: 'cultist', name: 'The new man', hp: 8, round: 2, look: { ...WORKER, features: ['mail-cap'], cloth: '#36554b', hair: '#151917' } },
 ] satisfies Cast[];
-const sites = [{ x: 8, y: 5 }, { x: 12, y: 9 }] as const;
 const rita = { ...RITA, at: { x: 9, y: 4 }, facing: { x: 8, y: 6 } };
 const atSlot = { ...RITA, at: { x: 9, y: 2 }, offset: { x: 0.56, y: 0.32 }, facing: { x: 9, y: 1 } };
 const signalView = { line: 1, at: { x: 10.5, y: 6.67 }, wide: 1.19 };
@@ -31,12 +32,15 @@ export async function nightMail(d: Director, w: World) {
   await d.say(null, 'NIGHT MAIL. A red coach, very fine and very old, steaming at the joints. A woman in a green coat is trying to get a letter into the slot in its side. It keeps spitting it back.');
   await d.showObject('return-letter', false);
   await d.say(RITA, `Are you ${w.you.name}? Oh, good. Would you mind sitting down? It’s addressed to the occupant of your seat.`);
+  const hen = pigeonWaiting(w.tale);
+  if (hen) await d.showObject('bird-cart', true);
   await d.showObject('cart-seat', true);
   await d.look({ x: 8.21, y: 3.29 }, 0.48);
   await d.say(null, 'You sit on the edge of a cart. The envelope goes quite still.');
   await d.look(signalView.at, signalView.wide, signalView);
   await d.say(RITA, 'Now I can take it off the car. I need two green lamps for that. Our boys see anybody cross the line before the green and they do their level best to kill them.', 'They’ve been sorting mail since 1912. They’re very good at the first part of an instruction.');
   const c = await d.choose(RITA, 'I’d take it kindly if you could get all four back to me. I’m short as it is.', [
+    ...only(hen, { id: 'bird-post', text: '“Could Sixpence take the all-clear over their heads?”', why: 'Kit’s pigeon · No fight' }),
     ...only(knowsOrchard(w), { id: 'orchard-order', text: '“I’ve got an address for you. Fourteen Orchard Place.”', why: 'Kit’s envelope · No fight' }),
     ...only(w.is('courier'), { id: 'countersign', text: '“Write out the order to stand down. Send it registered.”', why: 'Courier · No fight' }),
     ...only(w.has('minute-returned'), { id: 'show-receipt', text: 'Call Arthur. Two rings on the yard phone mean all clear.', why: 'The Night Window · No fight' }),
@@ -45,6 +49,10 @@ export async function nightMail(d: Director, w: World) {
     { id: 'walk-away', text: 'Let the mail go by.' },
   ]);
   await d.showObject('cart-seat', false);
+  if (hen && c.id !== 'bird-post') {
+    w.flag('bird-passed');
+    await d.showObject('bird-cart', false);
+  }
   if (c.id === 'walk-away') {
     await d.showObject('tap-letter', true);
     await d.look({ x: 8.24, y: 2.91 }, 0.36);
@@ -57,7 +65,23 @@ export async function nightMail(d: Director, w: World) {
     await d.signals(sites.map(at => ({ at, lit: true })));
   };
   if (c.id === 'countersign' || c.passed) await clear();
-  if (c.id === 'orchard-order') {
+  if (c.id === 'bird-post') {
+    await dispatchSlip(d, w);
+    const positions = [{ x: 7, y: 5 }, { x: 11, y: 9 }, { x: 12, y: 8 }, { x: 13, y: 8 }];
+    const onDuty = shift.map((person, i) => ({ ...person, at: positions[i]!, facing: sites[i ? 1 : 0] }));
+    await d.crowd([rita, { ...onDuty[0]!, gesture: 'salute' }, ...onDuty.slice(1)]);
+    await d.look({ x: 7.56, y: 4.64 }, 0.39);
+    await d.showObject('bird-near', true);
+    await d.signals(sites.map((at, i) => ({ at, lit: i === 0 })));
+    await d.say(null, 'The first lamp goes green. Mr. Louis salutes the pigeon.');
+    await d.crowd([rita, ...onDuty.map(person => ({ ...person, gesture: 'cap-off' as const }))]);
+    await d.look({ x: 10.64, y: 7.12 }, 0.84);
+    await d.showObject('bird-far', true);
+    await d.signals(sites.map(at => ({ at, lit: true })));
+    await d.say(null, 'A beat of wings. The second lamp goes green. All four sorters take their caps off.');
+    await d.showObject('bird-far', false);
+    await d.look({ x: 9.7, y: 4.3 }, 0.61);
+  } else if (c.id === 'orchard-order') {
     await d.say(RITA, 'Oh, bless you. We’ve got four sacks for that street. One each. What are you waiting for, boys?');
     await clear();
     await d.say(null, 'The lamps go green. Four people who’ve been waiting a hundred years for a forwarding address get to work.');

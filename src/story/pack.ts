@@ -1,3 +1,4 @@
+import { PIGEON_CLUE, pigeonWaiting } from './pigeon';
 import { ENCLOSURES, LAST_WORD, UNDER_SEAT } from './enclosures';
 import { inPhoto, photoBack } from './photograph';
 import { streetNames } from './street-names';
@@ -167,6 +168,9 @@ export function storyItems(tale: Tale) {
         : ' Rita can get the doors open, but she needs someone at Lost Property to reach the last car.'),
   });
   if (has('thornwood-chest')) items.push({ icon: 'note', name: 'Note from the left boot', text: '“If the bell rings twice, run.”' });
+  if (pigeonWaiting(tale)) items.push({ icon: 'mail', name: 'Kit’s racing card', text: PIGEON_CLUE });
+  if (has('next-line') || has('blank-page')) items.push({ icon: 'mail', name: 'Sixpence’s receipt',
+    text: 'Two orders delivered. Both signals green. ' + (has('next-line') ? 'One letter about breakfast.' : 'One blank sheet, folded very small.') });
   if (tale.letter?.farewell) {
     const { from, to } = tale.letter.farewell;
     items.push({ icon: 'mail', name: UNDER_SEAT, text: `From ${firstName(from)} to ${to}. “${LAST_WORD[from]}”` });

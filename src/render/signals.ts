@@ -3,6 +3,9 @@ import type { Signal } from '../rules/signals';
 import { cellCenter } from './fx';
 import { box, cyl, mat } from './solids';
 
+const corner = -0.6;
+export const signalCap = (at: Signal['at']) => cellCenter(at).add(new THREE.Vector3(corner, 1.8, corner));
+
 /** A railway lantern sits on a corner so the square itself stays walkable. */
 export function lantern({ at, lit }: Signal) {
   const group = new THREE.Group();
@@ -10,7 +13,7 @@ export function lantern({ at, lit }: Signal) {
   group.position.copy(cellCenter(at));
   const iron = mat('#26313e'), trim = mat('#e6cca2');
   const light = new THREE.MeshBasicMaterial({ color: lit ? '#5affb4' : '#ffc342', toneMapped: false });
-  const x = -0.6, z = -0.6;
+  const x = corner, z = corner;
   cyl(group, 0.18, 0.28, 0.2, x, 0, z, iron);
   cyl(group, 0.08, 0.1, 0.82, x, 0.15, z, trim);
   cyl(group, 0.31, 0.24, 0.18, x, 0.9, z, iron);

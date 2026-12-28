@@ -1,3 +1,4 @@
+import { PIGEON_CLUE, pigeonReply, pigeonWaiting } from './pigeon';
 import { lateEdition, weatherWaiting } from './thursday';
 import { crosswordWaiting, gloveWaiting } from './pack';
 import { BOONS } from '../rules/boons';
@@ -223,6 +224,7 @@ export async function studio(d: Director, w: World) {
     break;
   }
   w.flag('radio-' + reply);
+  if (letter.id === 'exchange') await d.say(LOU, 'Kit says to take the local to Eckington Yard. Sixpence will meet you by the mail cart. Keep an eye on your sandwiches.');
   w.did(reply === 'line' ? `You answered ${call.caller} in private at Studio B.` : `You put ${call.caller} on the air at Studio B. Lou promised a hand.`);
   await d.scene('siding', 'night', 'solo');
 }
@@ -235,6 +237,7 @@ export function radioNotes(w: World): string[] {
   if (w.has('radio-air') || w.has('radio-line')) return [to, w.has('radio-air')
     ? `You put ${call.caller} on the air. Lou will help hold the doors.`
     : `You answered ${call.caller} in private. You kept Lou’s earpiece.`,
+    ...(pigeonWaiting(w.tale) ? [PIGEON_CLUE] : []),
     ...(weatherWaiting(w) ? ['Look for Thursday’s paper on the platform at Farragut North before boarding the last train.'] : []),
     ...(gloveWaiting(w.tale) ? ['Look in the Fox drawer at Lost Property. Dot is still waiting for her friend.'] : []),
     ...(crosswordWaiting(w.tale)
@@ -254,6 +257,7 @@ export async function postscript(d: Director, w: World) {
     ? `A pigeon drops a reply for ${letter.to} in your lap. After CARE OF, the paper’s rubbed nearly through. The pigeon found you anyway.`
     : `A pigeon has come in through the chimney. Under its wing, a reply for ${letter.to}, care of ${w.you.name}.`);
   await d.say({ name: `${call.caller} · in the reply` }, w.has('radio-air') ? call.air : call.line);
+  await pigeonReply(d, w);
   if (w.has('fox-drawer')) await d.say(null, w.has('fox-star')
     ? 'A yellow star is drawn beside the stamp. There’s another one on your thumb. It won’t wash off.'
     : 'The envelope taps twice against your palm. You tap back. It goes still.');

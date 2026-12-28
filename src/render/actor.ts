@@ -381,6 +381,22 @@ export class Actor {
   gesture(action: NonNullable<Bystander['gesture']> | 'bow' | 'reach' | 'surrender' | 'write' | 'pulse' | 'pockets') {
     if (action === 'fallen') return this.fall(true);
     if (action === 'buckle' || action === 'pocket') this.tipBrim();
+    if (action === 'cap-off' || action === 'salute') {
+      const doff = action === 'cap-off';
+      const cap = this.spin.getObjectByName('mail-cap');
+      const palm = this.spin.getObjectByName('handr');
+      if (doff && cap && palm) {
+        palm.add(cap);
+        cap.rotation.x = -Math.PI / 2;
+        cap.position.set(0, 0, 0.88);
+      }
+      this.pose('Idle', {
+        'head.quaternion': new THREE.Euler(doff ? 0.22 : -0.1, -0.12, 0),
+        'upperarmr.quaternion': doff ? new THREE.Euler(2.35, 0, 0.51) : new THREE.Euler(0.86, 0, 0.84),
+        'lowerarmr.quaternion': doff ? new THREE.Euler(0.25, 0, -0.23) : new THREE.Euler(-0.7, 0, -0.74),
+      });
+      return;
+    }
     if (action === 'write') {
       this.pose('Idle', {
         'head.quaternion': new THREE.Euler(0.06, 0.16, 0),

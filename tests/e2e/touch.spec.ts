@@ -14070,3 +14070,78 @@ test('Fox Stitch brings Maren back to her feet when Ilyrene feeds her a potion',
   await resume();
   expect(await status()).toEqual(rescued);
 });
+
+for (const signed of [true, false]) test(`Sixpence carries the all-clear and a ${signed ? 'signed line' : 'blank page'} for the old passenger`, async ({ page }) => {
+  await page.setViewportSize({ width: 344, height: 545 });
+  await openStory(page, 'local', tale(['ilyrene', 'maren', 'pip'], w => {
+    w.tale.letter = signed
+      ? { id: 'exchange', to: 'Molly', farewell: { from: 'ilyrene', to: 'Alexandria Northwind' } }
+      : { id: 'exchange', to: 'Robin' };
+    w.flag(signed ? 'radio-air' : 'radio-line');
+  }), 7, { largeText: true, reduceMotion: signed });
+  const next = page.locator('.dialogue:visible .next');
+  await reach(page, '.dialogue:has-text("doors will open") .next');
+  await expect(page.locator('[data-choice=yard]')).toContainText('Sixpence');
+  await page.locator('[data-choice=yard]').tap();
+  await reach(page, '[data-choice=bird-post]');
+  await expect(page.locator('.dialogue')).toContainText('silver band');
+  const perched = (lamp: number) => page.evaluate(index => {
+    const stage = window.redline.stage, hen = stage.world.getObjectByName('sixpence-hen');
+    if (!hen?.visible) return false;
+    const head = hen.getObjectByName('sixpence-head')!;
+    const p = stage.project(head.getWorldPosition(head.position.clone()));
+    if (document.elementFromPoint(p.x, p.y) !== stage.renderer.domElement) return false;
+    if (!index) return hen.position.z < 8;
+    const lamps = stage.world.getObjectsByProperty('name', 'signal-green');
+    const post = lamps[index - 1];
+    return lamps.length === index && !!post &&
+      hen.position.distanceTo(post.position.clone().add(hen.position.clone().set(-0.6, 1.8, -0.6))) < 0.02;
+  }, lamp);
+  await expect.poll(() => perched(0)).toBe(true);
+  await next.tap();
+  await expect(page.locator('.dialogue')).toContainText(signed ? 'Alexandria Northwind' : 'No signature');
+  await expect.poll(() => readableInsert(page, 'pigeon-post')).toBe(true);
+  const resume = async () => {
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+  };
+  if (signed) {
+    await resume();
+    await expect.poll(() => readableInsert(page, 'pigeon-post')).toBe(true);
+    await next.tap();
+    await expect(page.locator('.speaker-name')).toHaveText('Ilyrene Vash');
+    await expect(page.locator('.dialogue')).toContainText('little foot');
+  }
+  await page.setViewportSize({ width: 751, height: 390 });
+  await next.tap();
+  await page.locator(signed ? '[data-choice=next-line]' : '[data-choice=blank-page]').tap();
+  await expect(page.locator('.dialogue')).toContainText(signed ? 'butter' : 'pea');
+  await next.tap();
+  await expect.poll(() => perched(1)).toBe(true);
+  await page.setViewportSize({ width: 412, height: 684 });
+  await next.tap();
+  await expect.poll(() => perched(2)).toBe(true);
+  const caps = () => page.evaluate(() => window.redline.stage.world.getObjectsByProperty('name', 'mail-cap').filter(c => c.parent?.name === 'handr').length);
+  expect(await caps()).toBe(4);
+  if (!signed) {
+    await resume();
+    await expect.poll(() => perched(2)).toBe(true);
+    expect(await caps()).toBe(4);
+  }
+  await next.tap();
+  await expect(page.locator('.dialogue')).toContainText('pianos');
+  expect(await perched(2)).toBe(false);
+  await reach(page, '[data-choice=send-button]');
+  await reach(page, '.dialogue:has-text("when I was seven") .next');
+  await expect(page.locator('.dialogue')).toContainText('Rita puts it in the slot');
+  const after = (await saved(page)).tale;
+  expect(after.flags).toEqual(expect.arrayContaining(['night-mail', signed ? 'next-line' : 'blank-page', 'sent-button']));
+  await page.locator('.open-pack').tap();
+  const items = page.locator('.story-items');
+  await expect(items).toContainText('Sixpence’s receipt');
+  await expect(items).not.toContainText('Kit’s racing card');
+  await openStory(page, 'doors', after, 7, { reduceMotion: true });
+  await reach(page, '[data-choice=drive]');
+  await reach(page, '.dialogue:has-text("in the reply") .next');
+  await expect(page.locator('.dialogue:visible')).toContainText(signed ? 'another one beside mine' : 'both sides now');
+});

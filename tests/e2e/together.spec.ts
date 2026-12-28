@@ -912,3 +912,39 @@ test('a guest can choose Dot’s star and both riders see the answer in the wool
   }
   expect(errors).toEqual([]);
 });
+
+test('both riders can read the return address and watch Sixpence carry a guest’s blank page', async ({ page: host, browser }) => {
+  test.setTimeout(tableTimeout);
+  const { friend, errors } = await sitDown(host, browser, 'local', ['brannoch', 'pip'], w => {
+    w.tale.letter = { id: 'exchange', to: 'Fran', farewell: { from: 'brannoch', to: 'Tern' } };
+    w.flag('radio-line');
+  });
+  const both = [host, friend];
+  const arrive = (selector: string) => Promise.all(both.map(p => pages(p, () => p.locator(selector).isVisible())));
+  for (const selector of ['[data-choice=yard]', '[data-choice=bird-post]']) {
+    await arrive(selector);
+    await host.locator(selector).click();
+  }
+  await arrive('.dialogue:has-text("envelope for Tern")');
+  for (const p of both) {
+    await expect.poll(() => p.evaluate(() => !!window.redline.stage.world.getObjectByName('pigeon-post'))).toBe(true);
+  }
+  const send = '[data-choice=blank-page]';
+  await arrive(send);
+  await friend.locator(send).click();
+  await expect(host.locator(send)).toContainText('Bob would do this', slow);
+  await host.locator(send).click();
+  await arrive('.dialogue:has-text("second lamp goes green")');
+  for (const p of both) {
+    await expect.poll(() => p.evaluate(() => {
+      const world = window.redline.stage.world;
+      return [world.getObjectsByProperty('name', 'signal-green').length, world.getObjectByName('sixpence-hen')?.position.z];
+    })).toEqual([2, 18.4]);
+  }
+  await arrive('[data-choice=send-on]');
+  for (const p of both) {
+    await p.locator('.open-pack').click();
+    await expect(p.locator('.story-items')).toContainText('One blank sheet');
+  }
+  expect(errors).toEqual([]);
+});

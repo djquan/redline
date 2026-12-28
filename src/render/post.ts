@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { yardPigeon } from './air-mail';
 import type { Actor } from './actor';
 import { batchSolids, box, cyl, mat } from './solids';
 import { steamRibbon } from './steam';
@@ -115,6 +116,7 @@ export function nightPost() {
   const { cabinet, hammer } = yardPhone();
   root.add(cabinet);
   let call = Infinity;
+  let pigeon: ReturnType<typeof yardPigeon> | undefined;
   const vents = [-9.62, -2.38, 2.38, 9.62].map(x => {
     const joint = new THREE.Group();
     joint.position.set(20 + x, 0.67, 3.98);
@@ -145,8 +147,19 @@ export function nightPost() {
   let phase: 'quiet' | 'rejected' | 'tapping' | 'posted' = 'quiet', elapsed = 0;
   let restore: (() => void) | undefined;
 
-  function show(name: string, visible: boolean, hero: Player | undefined, rita: Actor | undefined) {
+  function show(name: string, visible: boolean, hero: Player | undefined, rita: Actor | undefined, animate: boolean) {
     switch (name) {
+      case 'bird-cart':
+      case 'bird-near':
+      case 'bird-far':
+        if (visible) {
+          if (!pigeon) {
+            pigeon = yardPigeon();
+            root.add(pigeon.bird);
+          }
+          pigeon.land(name === 'bird-cart' ? 0 : name === 'bird-near' ? 1 : 2, animate);
+        } else if (pigeon) pigeon.bird.visible = false;
+        break;
       case 'open-coach':
         if (visible && !root.getObjectByName('open-coach')) root.add(openCoach());
         break;
@@ -226,6 +239,7 @@ export function nightPost() {
     }
   }
   function tick(time: number, dt: number, still: boolean) {
+    pigeon?.tick(dt, still);
     if (!still) for (let i = 0; i < vents.length; i++) vents[i]!(time * 0.78 + i * 2.8);
     if (call < 1.15) {
       call += dt;

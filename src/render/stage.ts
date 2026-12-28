@@ -1,3 +1,4 @@
+import { returnAddress } from './air-mail';
 import { openDrawing, foxDrawer } from './fox-drawer';
 import { thursdayPaper } from './thursday';
 import { reversePhoto } from './instant';
@@ -739,6 +740,7 @@ export class Stage {
   }
 
   perform(shot: StoryShot | { print: HTMLCanvasElement }, hero: string) {
+    if (typeof shot === 'object' && 'airMail' in shot) return this.insert(returnAddress(shot.airMail, shot.from));
     if (typeof shot === 'object' && 'palm' in shot) return this.insert(openDrawing(shot.palm));
     // The newspaper also arrives at the Kettle in endings where the hero is absent.
     if (shot === 'window-note' || (typeof shot === 'object' && ('thursday' in shot || 'latePaper' in shot))) return this.insert(thursdayPaper(shot));
@@ -1030,7 +1032,7 @@ export class Stage {
     }
     if (this.patrons?.show(name, visible)) return;
     if (this.mail) {
-      this.mail.show(name, visible, lead ? this.units.get(lead) : undefined, this.units.get('extra-0')?.actor);
+      this.mail.show(name, visible, lead ? this.units.get(lead) : undefined, this.units.get('extra-0')?.actor, animate);
       return;
     }
     if (name === 'play-lute') {
