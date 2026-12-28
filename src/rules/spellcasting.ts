@@ -196,6 +196,7 @@ function spellPreview(e: Encounter, c: Creature, spell: Spell, form: SpellForm, 
     const normalCrit = fixed || (spell.defense === 'ac' && x.immune.includes('critical-hits'));
     damage.damage = [hit.total, normalCrit ? hit.total : e.soak(x, parts.map(p => ({ ...p, amount: p.amount * 2 }))).total];
     damage.adjustments = hit.adjustments;
+    damage.immuneToDamage = hit.types.every(type => hit.adjustments.some(a => a.kind === 'immune' && a.type === type));
     if (spell.defense !== 'ac') damage.onSave = fixed ? hit.total : e.soak(x, scale(parts, 0.5)).total;
   }
   if (spell.defense === 'ac') {

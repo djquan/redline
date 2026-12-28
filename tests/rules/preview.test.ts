@@ -46,6 +46,7 @@ test('Reflex previews count cover and explain electricity immunity even on a leg
   expect(arc.preview!(x).notes).toContain('+2 cover');
   expect(clear.adjustments).toEqual([{ type: 'electricity', kind: 'immune' }]);
   expect(clear.damage).toEqual([0, 0]);
+  expect(clear.immuneToDamage).toBe(true);
 });
 
 test('the storm jar distinguishes an immune target from an immune neighbour', () => {
@@ -70,6 +71,7 @@ test('a mixed spell keeps its sonic damage against an eel and counts the penalty
   const e = arena([[c, 5, 5], [x, 9, 5]]);
   const spell = actionsFor(e, c).find(a => a.spell === 'thunderstrike')!;
   expect(spell.preview!(x).damage).toEqual([2.5, 5]);
+  expect(spell.preview!(x).immuneToDamage).toBe(false);
   expect(spell.preview!(x).adjustments).toEqual([{ type: 'electricity', kind: 'immune' }]);
   x.metal = true;
   expect(spell.preview!(x).bonus).toBe(x.saves.ref - 1);
@@ -92,4 +94,17 @@ test('bomb odds account for the fire bonus, undoubled splash and ooze immunity',
   const p = actionsFor(e, c).find(a => a.id === 'item:alchemists-fire')!.preview!(x);
   expect(p.odds[0]).toBe(0);
   expect(p.damage).toEqual([6.5, 6.5]);
+});
+
+test('a hit that rounds down to zero can still slow and damage a skeleton', () => {
+  const c = hero('ilyrene'), x = foe('skeleton-guard');
+  c.caster!.spells.push('chilling-spray');
+  const e = arena([[c, 5, 5], [x, 7, 5]], new LoadedDice([[4, 4], [4, 4], d20(6)]));
+  const spell = actionsFor(e, c).find(a => a.spell === 'chilling-spray')!;
+  const p = spell.preview!(x);
+  expect(p.damage).toEqual([0, 5]);
+  expect(p.immuneToDamage).toBe(false);
+  act(e, c, spell.id, { point: { x: 6, y: 5 } });
+  expect(x.maxHp - x.hp).toBe(3);
+  expect(x.effects.some(f => f.id === 'chilled')).toBe(true);
 });

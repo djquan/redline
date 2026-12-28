@@ -18447,3 +18447,26 @@ test('a sword preview singles out the resistance that matters and a way around i
   await expect(tip).not.toContainText('Resists');
   expect(await lost(page, '.tip')).toEqual([]);
 });
+
+for (const cold of [true, false]) test(cold ? 'Chilling Spray can catch a resistant skeleton on a high roll' : 'aiming at a fireproof stove explains why the cone cannot land', async ({ page }) => {
+  const spell = cold ? 'chilling-spray' : 'breathe-fire';
+  await trainingFight(page, {
+    scene: 'metro', time: 'night', seed: 1, challenge: 'easy',
+    party: [{ build: { ...PREMADES[3]!, spells: [spell, 'fear'] }, at: { x: 6, y: 6 } }],
+    foes: [{ id: cold ? 'skeleton-guard' : 'night-shift', name: 'Gus', at: { x: 8, y: 6 }, hp: 90 }],
+  });
+  await page.getByRole('tab', { name: 'Magic' }).tap();
+  await page.locator('[data-action="cast:' + spell + ':0"]').tap();
+  await settled(page);
+  const at = await page.evaluate(() => window.redline.stage.screenOf({ x: 7, y: 6 }));
+  await page.touchscreen.tap(at.x, at.y);
+  const tip = page.locator('.tip');
+  await expect(tip).toContainText('Gus');
+  await expect(tip).toContainText(cold ? 'Resists 5 cold' : 'Immune to fire');
+  expect(await lost(page, '.tip')).toEqual([]);
+  if (cold) {
+    await expect(tip.locator('.go')).toHaveText('Chilling Spray');
+    await tip.locator('.go').tap();
+    await expect(tip).toBeHidden();
+  } else await expect(tip.locator('.go')).toHaveCount(0);
+});

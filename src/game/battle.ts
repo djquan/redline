@@ -26,6 +26,7 @@ import { signature } from '../render/signatures';
 import { type Tally, blank } from './tally';
 import { percent } from '../ui/dom';
 import type { Hud } from '../ui/hud';
+import { impactOf } from '../ui/impact';
 import { buzz } from '../ui/phone';
 import type { Sound } from '../audio/sound';
 import { Barks, type Cue } from './barks';
@@ -961,7 +962,10 @@ export class Battle {
             groups[kind ? 'aid' : 'danger'] = fire ? [...cells, ...fire.cells] : cells;
             const said = (x: Creature) => {
               const p = a.preview?.(x), hurt = p?.damage && Math.round(p.damage[0]);
-              return p ? `${x.name}, ${percent(p.odds[0] + p.odds[1])} to fail${hurt ? `, ~${hurt} damage` : ''}` : x.name;
+              if (!p) return x.name;
+              const change = impactOf(x, p);
+              if (p.immuneToDamage) return x.name + ' · ' + change;
+              return `${x.name}, ${percent(p.odds[0] + p.odds[1])} to fail${hurt ? `, ~${hurt} damage` : ''}` + (change ? ' · ' + change : '');
             };
             const names = (xs: Creature[]) => xs.map((x) => (a.effect && x.side === c.side ? `${x.name} (${x.hp} of ${x.maxHp})` : x.name)).join(', ');
             const eased = a.effect ? friends.filter((x) => x.hp < x.maxHp) : friends;
@@ -1031,13 +1035,13 @@ export class Battle {
         const spell = SPELLS[a.spell!]!, cells = areaCells(e, c, a.aim, point);
         const { foes, friends } = caughtIn(e, c, spell, a.aim, cells);
         const fire = spell.traits.includes('fire') && e.spills.length ? e.flash(cells) : null;
-        return { cells, friends, fire, foes: foes.filter(x => a.preview?.(x).damage?.[0] !== 0) };
+        return { cells, friends, fire, foes };
       };
       const lands = (a: Action, point: Pt) => {
         if (!aimed(e, c, a, { point })) return false;
         if (!a.spell || !SPELLS[a.spell]!.damage) return true;
         const { foes, fire } = splash(a, point);
-        return foes.length > 0 || !!fire?.cells.length;
+        return foes.some(x => !a.preview?.(x).immuneToDamage) || !!fire?.cells.length;
       };
 
       const idles = new Map<string, string | null>();

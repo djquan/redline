@@ -43,7 +43,16 @@ export interface Action {
   provokes?: boolean;
 }
 /** `damage` is the average from a hit and from a critical, or from a failed save and a critical failure. */
-export interface Preview { title: string; bonus: number; dc: number; notes: string[]; damage?: [number, number]; adjustments?: Adjustment[]; onSave?: number; odds: [crit: number, hit: number, miss: number]; kind: 'attack' | 'save'; save?: Save; /** What else comes with it. */ also?: string }
+export interface Preview {
+  title: string; bonus: number; dc: number; notes: string[];
+  kind: 'attack' | 'save'; save?: Save;
+  odds: [crit: number, hit: number, miss: number];
+  damage?: [number, number]; onSave?: number; adjustments?: Adjustment[];
+  /** All damage types of the spell are ineffective, regardless of the roll. */
+  immuneToDamage?: boolean;
+  /** What else comes with it. */
+  also?: string;
+}
 
 /** Chance of each outcome on a d20, as fractions: critical success, success, anything worse. `luck` keeps the better of two rolls, or the worse if it's below 0. */
 export function odds(bonus: number, dc: number, luck = 0, pencil = false): [number, number, number] {
