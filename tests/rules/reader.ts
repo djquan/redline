@@ -84,6 +84,7 @@ export async function read(seed: number, o: { fullCampaign?: boolean; through?: 
         if (!places[sound].includes(scene) || (sound === 'answer' && !world.along('fizzwick'))) wrong('the wrong sound');
       },
       showObject: async item => {
+        if (item === 'mill-open' && scene !== 'lowfell') wrong('no floodgate here');
         if ((item === 'last-brake' || item === 'school-run') && scene !== 'runout') wrong('not at the school train');
         if ((item === 'ink-gate' || item === 'press-stopped') && scene !== 'composing') wrong('not at the print shop');
         if (['inside-handle', 'bell-extension', 'fast-mirror'].includes(item) && scene !== 'school') wrong('not in Room Nine');

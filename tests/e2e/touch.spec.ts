@@ -15654,3 +15654,40 @@ test('Mila stops the school train until the last brake lights up, even across re
   await expect(page.locator('.dialogue')).toContainText('springs sing');
   await expect.poll(board).toEqual({ lit: true, red: 42, green: 30 });
 });
+
+test('Low Fell on foot · recover a stamped find and lead the little chimneys home', async ({ page }) => {
+  test.setTimeout(130_000);
+  await page.setViewportSize({ width: 389, height: 646 });
+  await openStory(page, 'low-fell', tale(['grukka'], w => {
+    w.end('dean'); w.tale.level = 9; w.flag('kavi-rope');
+  }), 45, { reduceMotion: true });
+  await reach(page, '.dialogue:has-text("the vowels") .next');
+  await reach(page, '.marker:has-text("Open mill chest")');
+  await expect(page.locator('.dialogue')).toContainText('oiled silk');
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.dialogue')).toContainText('oiled silk');
+  await page.locator('.dialogue .next').tap();
+  await expect(page.locator('.dialogue')).toContainText('Nine silver');
+  const first = await page.locator('.dialogue').textContent();
+  expect(first).toContain('Stamp');
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.dialogue')).toContainText('Nine silver');
+  expect(await page.locator('.dialogue').textContent()).toBe(first);
+  await reach(page, '.marker:has-text("Broken chimney pots")');
+  await expect(page.locator('.dialogue')).toContainText('knitting needles', { timeout: 15_000 });
+  await reach(page, '.marker:has-text("Check the wheel")');
+  await expect(page.locator('.dialogue')).toContainText('a paddle', { timeout: 15_000 });
+  await reach(page, '.marker:has-text("Reach the floodgate")');
+  await reach(page, '.dialogue:has-text("Blue ironwork") .next');
+  await expect(page.locator('[data-choice=sling]')).toBeVisible();
+  await page.locator('[data-choice=nest]').tap();
+  await reach(page, '.dialogue:has-text("gate rattles up") .next');
+  await expect(page.locator('.dialogue')).toContainText('houses');
+  await reach(page, '.dialogue:has-text("like a king") .next');
+  await expect.poll(async () => (await saved(page)).tale.flags).toContain('thimble');
+  const t = (await saved(page)).tale;
+  expect(t.pack?.filter(f => f.source === 'Mill chest')).toHaveLength(1);
+  expect(t.flags).toEqual(expect.arrayContaining(['crabs-spared', 'mill-chest', 'mill-open', 'sela-home']));
+});

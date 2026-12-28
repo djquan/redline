@@ -1,5 +1,6 @@
 import { littleField, lunchBag, seedPrint } from './barley';
 import { rollBook } from './night-class';
+import { millRace } from './low-fell';
 import { drivePress, inkGate } from './composing';
 import { winners } from './recess';
 import { laundry, nameTape, signedStone } from './wash';
@@ -230,6 +231,7 @@ export class Stage {
   private firelight?: ReturnType<typeof burningOil>;
   private barley?: ReturnType<typeof littleField>;
   private gate?: ReturnType<typeof inkGate>;
+  private flood?: ReturnType<typeof millRace>;
   private printing?: ReturnType<typeof drivePress>;
   private washing?: ReturnType<typeof laundry>;
   private crossing?: ReturnType<typeof nightFerry>;
@@ -431,6 +433,7 @@ export class Stage {
       if (view instanceof THREE.Mesh && view.material instanceof THREE.MeshBasicMaterial) this.windows = view.material.map;
       if (propDef(b.p.prop).tall && !b.back) this.makeTall(b.o);
     }
+    if (scene.id === 'lowfell') this.flood = millRace(this.set, scene.map);
     if (scene.id === 'tavern') this.dust = moonlight(this.set);
     this.set.traverse(o => {
       if (o.name === 'floating' || o.name === 'flame' || o.name === 'tear') {
@@ -528,6 +531,13 @@ export class Stage {
     await this.transition(animate, 2.1, t => { cars.position.x = moving ? length * t * t : 0; });
   }
 
+  async millGate(open: boolean, animate: boolean) {
+    const gate = this.set.getObjectByName('mill-gate');
+    if (!gate) return;
+    const from = gate.position.y, to = open ? 2.96 : 0;
+    await this.transition(animate, 1.35, t => { gate.position.y = from + (to - from) * t; });
+  }
+
   async trainDoors(open: boolean, animate: boolean, pair: 'train' | 'rescue' = 'train') {
     const left = this.set.getObjectByName(`${pair}-left`), right = this.set.getObjectByName(`${pair}-right`);
     if (!left || !right) return;
@@ -587,6 +597,7 @@ export class Stage {
     this.leak = undefined;
     this.barley = undefined;
     this.gate = undefined;
+    this.flood = undefined;
     this.printing = undefined;
     this.washing = undefined;
     this.crossing = undefined;
@@ -949,6 +960,7 @@ export class Stage {
   }
 
   showObject(name: string, visible: boolean, lead?: string, animate = true) {
+    if (name === 'mill-open') { void this.millGate(visible, false); return; }
     if (name === 'school-run') { void this.schoolRun(visible, false); return; }
     if (name === 'sisters-aboard') {
       for (const id of ['extra-sister-ten', 'extra-sister-eleven']) {
@@ -2059,6 +2071,7 @@ export class Stage {
     this.mall?.tick(t, instant);
     this.barley?.tick(t, dt, instant);
     if (!instant) this.gate?.tick(t);
+    if (!instant) this.flood?.(t, dt);
     this.printing?.(dt, instant);
     this.washing?.tick(t, dt, instant);
     if (!instant) this.river?.tick(dt);

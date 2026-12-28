@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mill, fellHouse } from './low-fell';
 import { holly } from './creek';
 import { gatehouse } from './bridge';
 import { letterpress, typeCase } from './composing';
@@ -96,6 +97,7 @@ const BUILDERS: Record<string, (variant: number) => THREE.Group> = {
   slide, swings,
   letterpress, 'type-case': typeCase,
   'desk-pair': desk, 'school-board': timetable, 'classroom-door': classroomDoor, 'alarm-bell': alarmBell, 'lesson-clock': lessonClock,
+  mill, 'fell-house': fellHouse,
   'check-board': checkBoard, 'motor-car': schoolCar,
   'school-car': () => schoolCar(), 'tool-trolley': tools,
   switchboard,

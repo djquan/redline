@@ -63,6 +63,12 @@ export const RUN_FOES: MonsterDef[] = [
 
 // These original opponents are available in practice. Keep the Last Train's seeded pool intact.
 const otherLines: MonsterDef[] = [
+  { id: 'hearth-crab', name: 'Hearth Crab', level: 3, size: 'large', traits: ['animal', 'amphibious'],
+    hp: 48, ac: 18, fort: 11, ref: 7, will: 5, perception: 8, speed: 25, abil: [5, 1, 4, -4, 2, -1], skills: { athletics: 11 },
+    attacks: [atk('Sweeping claw', 11, '1d8+4', 'bludgeoning', 'unarmed', { onHit: 'scoop' })],
+    feats: ['river-stride'], resist: { piercing: 4 }, weak: { cold: 5 },
+    vision: 'low-light', role: 'brute', world: 'old', body: 'hearth-crab',
+    desc: 'Wears a salvaged roof for a shell. Wades at full speed and pushes you back five feet with its claw. Cold slows its heart. Resists piercing.' },
   { id: 'printers-ink', name: 'Printer’s Ink', level: 2, size: 'medium', traits: ['mindless', 'ooze'],
     hp: 38, ac: 12, fort: 8, ref: 5, will: 4, perception: 6, speed: 20, abil: [3, 0, 3, -5, 1, -5], skills: { stealth: 6 },
     attacks: [atk('Blot', 9, '1d6+2', 'bludgeoning', 'unarmed', { onHit: 'blot' })],

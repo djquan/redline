@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { hearthCrab } from './hearth-crab';
 import { excavator } from './excavator';
 import { punchDog } from './depot';
 import { runaway } from './laundry';
@@ -302,6 +303,7 @@ export function buildBeast(look: Look): Beast {
   const tint = look.tint ?? '#777777';
   switch (look.body) {
     case 'punch-dog': return punchDog(tint);
+    case 'hearth-crab': return hearthCrab(tint);
     case 'excavator': return excavator(tint);
     case 'washer': return runaway(tint);
     case 'wolf': return quadruped(tint, look.features);

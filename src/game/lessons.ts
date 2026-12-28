@@ -16,7 +16,7 @@ const inReach = (e: Encounter, c: Creature) => { const strikes = armed(e, c); re
 export const LESSONS: Record<string, Lesson> = {
   winch: {
     title: 'Two pulls raise the gate',
-    text: () => 'Use Find to see the blue squares. A conscious hero on any one of them pulls the winch at the end of the round. Get two pulls or defeat every foe.',
+    text: () => 'Select Winch to see the blue squares. A conscious hero on any one of them pulls the winch at the end of the round. Get two pulls or defeat every foe.',
     when: e => e.winch.length > 0,
   },
   signals: {

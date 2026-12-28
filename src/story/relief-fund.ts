@@ -8,22 +8,26 @@ import type { World } from './world';
 
 /** A stable selection for this journey, independent of combat rolls and changes of outfit.
  * Each draw excludes the parcels already on the counter as well as returned finds. */
-export function unclaimed(w: World) {
+function stockFor(w: World, source: Find['source'], scene: string, count: number, salt: string[] = []) {
   const route = w.tale.flags.filter(f => f.startsWith('punch-') || f.startsWith('city-'));
-  const ticket = [w.you.name, w.you.cls, w.tale.ending, ...route].join('/');
+  const ticket = [w.you.name, w.you.cls, w.tale.ending, ...route, ...salt].join('/');
   let seed = 17;
   for (const letter of ticket) seed = (31 * seed + letter.codePointAt(0)!) | 0;
   const rng = new SeededRng(seed), party = w.party(), stock: Find[] = [];
   const pack = [...(w.tale.pack ?? [])];
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < count; i++) {
     const { chest, stamps } = spoils(rng, { ...w.tale, pack }, party, 0, true);
     if (!chest) break;
-    const item: Find = { id: chest, stamp: stamps?.[chest], source: 'Lost Property', scene: 'window' };
+    const item: Find = { id: chest, stamp: stamps?.[chest], source, scene };
     stock.push(item);
     pack.push(item);
   }
   return stock;
 }
+
+export const unclaimed = (w: World) => stockFor(w, 'Lost Property', 'window', 3);
+export const millChest = (w: World) => stockFor(w, 'Mill chest', 'lowfell', 1,
+  ['lowfell', ...w.tale.flags.filter(f => f.startsWith('pupil-') || f.startsWith('crew-'))])[0];
 
 export async function chooseParcel(d: Director, w: World) {
   const stock = unclaimed(w);

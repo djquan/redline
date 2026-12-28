@@ -164,6 +164,7 @@ export class Encounter {
 
   walks(c: Creature, budget: number, from = c.pos, parity = c.turn.diagonal): Map<string, Walk> {
     const ignore = new Set<Terrain>();
+    if (has(c, 'river-stride')) ignore.add('water');
     if (has(c, 'ink-swimmer')) ignore.add('ink');
     if (has(c, 'rock-runner')) ignore.add('rubble');
     if (has(c, 'wildwood-halfling')) ignore.add('undergrowth');

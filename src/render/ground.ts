@@ -1,3 +1,4 @@
+import { highWater } from './low-fell';
 import { playground } from './recess';
 import * as THREE from 'three';
 import { forestFloor } from './woodland';
@@ -648,6 +649,7 @@ function markings(s: Scene, g: Ctx, w: number) {
     }
     for (const y of [5, 6, 7, 8]) line(1, y, 16, y, '#c7a77f', 2);
   }
+  if (s.id === 'lowfell') contactShadows(s, g);
   if (s.id === 'runout') {
     contactShadows(s, g);
     for (const y of [0.73, 2.27]) {
@@ -679,12 +681,13 @@ export function buildGround(s: Scene): THREE.Group {
   const holes: [number, number][] = [];
   for (let y = Math.floor(top); y < bottom; y++) for (let x = Math.floor(left); x < right; x++) {
     const ch = charAt(x, y);
-    if (ch === 'x' || ch === '~') { holes.push([x, y]); continue; }
+    if (ch === 'x' || (ch === '~' && s.id !== 'lowfell')) { holes.push([x, y]); continue; }
     const paint = s.id === 'siding' && ch === '-' ? sidingEdge : PAINT[s.ground];
     paint(g, x * PX, y * PX, ch, rng);
     TERRAIN_PAINT[ch]?.(g, x * PX, y * PX, ch, rng);
   }
   if (s.ground === 'forest') s.map.forEach((row, y) => [...row].forEach((ch, x) => { if (ch === '=') trodden(g, x * PX, y * PX, rng); }));
+  if (s.id === 'lowfell') highWater(g, charAt, PX, left, top, right, bottom);
   markings(s, g, w);
   for (let i = 0; i < 34; i++) { const x = (left + rng.next() * (right - left)) * PX, y = (top + rng.next() * (bottom - top)) * PX, rad = PX * (1 + rng.next() * 2.4); const grad = g.createRadialGradient(x, y, 0, x, y, rad); grad.addColorStop(0, rng.next() < 0.6 ? '#0000002a' : '#ffffff10'); grad.addColorStop(1, '#00000000'); g.fillStyle = grad; g.fillRect(x - rad, y - rad, rad * 2, rad * 2); }
   // The stone cover under the arch slides away to reveal stairs below floor level.
@@ -707,7 +710,7 @@ export function buildGround(s: Scene): THREE.Group {
   mesh.receiveShadow = true;
   const out = new THREE.Group();
   out.add(mesh);
-  if (s.id !== 'creek' && s.map.some((r) => r.includes('~'))) out.add(water(s, left, right));
+  if (s.id !== 'creek' && s.id !== 'lowfell' && s.map.some((r) => r.includes('~'))) out.add(water(s, left, right));
   return out;
 }
 

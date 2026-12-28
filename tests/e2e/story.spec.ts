@@ -1,7 +1,7 @@
 import { type Page, expect } from '@playwright/test';
 import { ACT_ONE, STORY } from '../../src/story/story';
 import type { Mate } from '../../src/story/world';
-import { begin, lightSignals, open, openStory, playFight, saved, tale, test } from './play';
+import { begin, clickSquare, lightSignals, open, openStory, playFight, saved, tale, test } from './play';
 
 const slow = { timeout: 60_000 };
 /** Answers whatever the story asks, until `done`. Choices and places are picked by the text they carry, or else the last one on offer. */
@@ -319,4 +319,37 @@ test('spill the ink and get the nameplates out of the press', async ({ page }) =
   await expect(page.locator('.dialogue')).toContainText('Wednesday');
   await tell(page, [/Confront Sutter/, /Let Birdie tell/, /Take all thirty/], async () => !!(await page.locator('.dialogue:visible:has-text("Keep the key")').count()));
   expect(await page.evaluate(() => window.redline.stage.world.getObjectByName('press-stopped')?.visible)).toBe(true);
+});
+
+test('lift the Low Fell gate with the winch, then open the mill chest', async ({ page }) => {
+  test.setTimeout(200_000);
+  await openStory(page, 'low-fell', tale(['pip', 'grukka', 'maren'], w => {
+    w.end('dark');
+    w.tale.level = 9;
+    w.flag('crew-divers');
+  }), 31, { reduceMotion: true, challenge: 'easy' });
+  await tell(page, [/Reach the floodgate/, /Take the winch/], async () => !!(await page.locator('.end:visible').count()));
+  expect(await page.evaluate(() => !!window.redline.stage.units.get('foe-0')?.actor.root.getObjectByName('hearth-crab'))).toBe(true);
+  const ready = page.locator('.end:visible, .modal:visible, .dialogue:visible').first();
+  for (let i = 0; i < 42; i++) {
+    await ready.waitFor(slow);
+    if (await page.locator('.dialogue:visible, .modal:visible').count()) break;
+    const turn = await page.evaluate(() => {
+      const b = window.redline.battle!, e = b.e, c = e.active!;
+      const spot = e.operator !== c && !c.effects.some(f => f.condition?.id === 'grabbed') &&
+        e.winch.find(p => e.journey(c, p, c.turn.actions));
+      return { spot, moves: b.line.answers.length };
+    });
+    if (turn.spot) await clickSquare(page, turn.spot);
+    else await page.keyboard.press('e');
+    await expect.poll(() => page.evaluate(() => window.redline.battle?.line.answers.length ?? 500)).toBeGreaterThan(turn.moves);
+  }
+  await expect(page.locator('.dialogue')).toContainText('gate rattles up');
+  expect((await saved(page)).trail.entries.find(row => row.k === 'fight')).toMatchObject({ defeated: 0 });
+  expect(await page.evaluate(() => window.redline.stage.world.getObjectByName('mill-gate')!.position.y)).toBeCloseTo(2.96);
+  await tell(page, [/Open mill chest/], async () => !!await page.locator('.dialogue:has-text("oiled silk")').count());
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).click();
+  await expect(page.locator('.dialogue')).toContainText('oiled silk');
+  expect(await page.evaluate(() => window.redline.stage.world.getObjectByName('mill-gate')!.position.y)).toBeCloseTo(2.96);
 });

@@ -15,6 +15,7 @@ export const MONSTER_LOOKS: Record<string, Look> = {
   ghoul: look('Rogue', { skin: '#b7b3a4', hair: '#8b8778', cloth: '#473f45', features: ['goblin-ears', 'stalker'], scale: 0.95 }), wight: look('Skeleton_Mage', { headgear: true, scale: 1.1, features: ['glow'] }),
   'punch-dog': look('punch-dog', { tint: '#ad4533' }),
   ink: look('ooze', { tint: '#4d37a3', scale: 1.12 }),
+  'hearth-crab': look('hearth-crab', { tint: '#b03b26', scale: 1.33 }),
   excavator: look('excavator', { tint: '#e79726', scale: 1.42 }),
   washer: look('washer', { tint: '#a6d6cf' }),
   rat: look('rat', { tint: '#6e5d52' }), wolf: look('wolf', { tint: '#6d6f74' }), ooze: look('ooze', { tint: '#7fae3d' }), imp: look('imp', { tint: '#a02c2c' }),
