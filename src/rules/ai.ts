@@ -60,6 +60,7 @@ function choose(e: Encounter, c: Creature): Command {
   if (!foes.length) return { action: 'end' };
   const find = (id: string) => actions.find((a) => a.id === id);
   if (find('return-call')) return { action: 'return-call' };
+  if (find('clock-out')) return { action: 'clock-out' };
   if (find('light-signal')) return { action: 'light-signal' };
   if (e.shoal && e.signaled && isHero(c)) {
     const guide = find('free-ray')?.aim;

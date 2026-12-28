@@ -6,6 +6,7 @@ import type { Aid } from './aid';
 import type { Line } from './plover';
 import type { Recipe } from './recipes';
 import type { Stamp } from '../rules/stamps';
+import type { TimeSheet } from '../rules/time-cards';
 import type { CampDetail } from '../world/camp';
 import type { Spoils } from './pack';
 import type { Fare } from '../rules/meter';
@@ -81,7 +82,14 @@ export interface Choice { id: string; text: string; gearHint?: () => string; dis
 /** `passed` is set only when the choice called for a roll. */
 export interface Chosen { id: string; passed?: boolean; by?: Creature }
 /** How a won fight went. `falls` counts the times the party lost first, `fallen` names everyone with a name who died, on either side, and `living` counts everyone who died and was alive to begin with, not counting beasts. */
-export interface Fought { caught?: true; aid?: Aid; loot?: Spoils; falls: number; fallen: string[]; living: number; /** Hostiles reduced to zero HP. Absent in older journals. */ defeated?: number; /** Accepted defeat and let the other side leave. */ yielded?: true }
+export interface Fought {
+  caught?: true; aid?: Aid; loot?: Spoils; falls: number; fallen: string[]; living: number;
+  /** Hostiles reduced to zero HP. Absent in older journals. */
+  defeated?: number;
+  /** Accepted defeat and let the other side leave. */
+  yielded?: true;
+  hours?: TimeSheet;
+}
 
 /** Somebody who is only standing there. */
 export interface Bystander {

@@ -1,3 +1,4 @@
+import { usesTimeCard } from '../rules/time-cards';
 import { trackMoves, type TrackMove } from '../rules/rescue';
 import { guardName } from '../game/lessons';
 import type { Pt } from '../rules/grid';
@@ -35,7 +36,7 @@ function actionArt(a: Action, c: Creature) {
   return h('span', { class: 'next-set', role: 'img', 'aria-label': a.desc }, ids.map(gearArt));
 }
 
-const budget = (cost: number, now: number) => `${cost} action${cost === 1 ? '' : 's'} · ${now - cost} left`;
+const budget = (cost: number, now: number) => cost < 0 ? `+1 action · ${now + 1} left` : `${cost} action${cost === 1 ? '' : 's'} · ${now - cost} left`;
 interface Tip { x: number; y: number; title: string; lines: string[]; warn?: string[]; movement?: boolean }
 interface TurnControls { guided: boolean; previewTrack: (route: TrackMove) => void; hint: string | null; end: () => void; undo: (() => void) | null; delay: (() => void) | null; confirm: [label: string, go: (() => void) | null] | null; idle: (a: Action) => string | null }
 /** Kept clear under the action on small screens, because a preview will land there after the first tap. */
@@ -486,7 +487,9 @@ export class Hud {
     const room = list.find(a => a.id === 'make-room' && !a.blocked && !controls.idle(a) && safeSwap(this.e!, c));
     const rescue = list.find(a => a.id === 'pull-clear' && !a.blocked && !controls.idle(a));
     const points = list.find(a => a.id === 'switch-track' && !a.blocked);
-    const warning = this.e?.shoal && this.e.signaled ? 'Fin guides one ray each round. Free another beside you under Skills.'
+    const timeCard = list.find(a => usesTimeCard(a) && !a.blocked);
+    const warning = timeCard ? `Gear → ${timeCard.name} ${timeCard.cost ? "or borrow an hour." : "for one more action."}`
+      : this.e?.shoal && this.e.signaled ? 'Fin guides one ray each round. Free another beside you under Skills.'
       : list.some(a => a.id === 'return-call' && !a.blocked) ? 'Gear → Return call shocks the Receiver and clears your square.'
       : this.e?.playback.danger(c) ? 'Move off red. Playback strikes at round end.' : null;
     const cable = list.find(a => (a.id === 'take-cable' || a.id === 'plug-in') && !a.blocked);
@@ -505,12 +508,13 @@ export class Hud {
     const parcel = list.find(a => a.id === 'emergency-parcel' && !a.blocked && !controls.idle(a));
     const runHint = bonus ? `+${bonus} on hit${pass ? ' · Attack → Relay' : ''}${parcel ? ' · Parcel heals' : ''}`
       : has(c, 'running-start') && c.turn.actions && !c.turn.free.has('running-start') ? `Move ${runUp(c)} squares at once for Momentum` : null;
-    const cue = (tab: Tab) => tab === 'attack' ? parcel ?? pass ?? signalShot : tab === 'skill' ? release ?? greeting ?? aid : tab === 'move' ? rescue ?? room : tab === 'gear' ? cable ?? signal ?? card ?? points ?? remedy : undefined;
+    const cue = (tab: Tab) => tab === 'attack' ? parcel ?? pass ?? signalShot : tab === 'skill' ? release ?? greeting ?? aid : tab === 'move' ? rescue ?? room : tab === 'gear' ? timeCard ?? cable ?? signal ?? card ?? points ?? remedy : undefined;
     const inTab = (t: Tab) => list.filter((a) => (TABS.find((x) => x[0] === t)![2] as readonly string[]).includes(a.group));
     if (selected) this.tab = TABS.find(([, , groups]) => (groups as readonly string[]).includes(selected.group))![0];
     if (!inTab(this.tab).length) this.tab = 'attack';
     const draw = (browsing = false) => {
       const shown = inTab(this.tab), was = this.bar.querySelector('.acts')?.scrollTop ?? 0;
+      if (timeCard && this.tab === 'gear') shown.sort((a, b) => Number(usesTimeCard(b)) - Number(usesTimeCard(a)));
       for (let n = 1; n <= 9; n++) this.hotkeys.delete(String(n));
       const explain = (a: Action, x: number, y: number) => {
         const why = a.blocked ?? controls.idle(a);
@@ -521,7 +525,7 @@ export class Hud {
         const i = shown.indexOf(a);
         if (i < 9) this.hotkeys.set(String(i + 1), () => pick(a));
         const label = a.variant && `${SPELLS[a.spell!]!.name}, ${a.variant}, ${a.cost} action${a.cost === 1 ? '' : 's'}`;
-        return h('button', { 'aria-label': label, class: `${look}${a === release || a === greeting || a === aid || a === rescue || a === room || a === points || a === remedy || a === signal || a === card || a === parcel || a === pass || a === signalShot ? ' suggested' : ''}${a === selected ? ' chosen' : ''}${controls.idle(a) ? ' idle' : ''}`, 'aria-disabled': a.blocked ? 'true' : null, 'data-action': a.id, onclick: (ev: MouseEvent) => use(a, ev), onpointerenter: (ev: PointerEvent) => { if (ev.pointerType !== 'touch') explain(a, ev.clientX, ev.clientY - 30); }, onpointerleave: (ev: PointerEvent) => { if (ev.pointerType !== 'touch') this.tip(null); } },
+        return h('button', { 'aria-label': label, class: `${look}${usesTimeCard(a) || a === release || a === greeting || a === aid || a === rescue || a === room || a === points || a === remedy || a === signal || a === card || a === parcel || a === pass || a === signalShot ? ' suggested' : ''}${a === selected ? ' chosen' : ''}${controls.idle(a) ? ' idle' : ''}`, 'aria-disabled': a.blocked ? 'true' : null, 'data-action': a.id, onclick: (ev: MouseEvent) => use(a, ev), onpointerenter: (ev: PointerEvent) => { if (ev.pointerType !== 'touch') explain(a, ev.clientX, ev.clientY - 30); }, onpointerleave: (ev: PointerEvent) => { if (ev.pointerType !== 'touch') this.tip(null); } },
           ...inside, i < 9 ? h('kbd', {}, i + 1) : null);
       };
       const left = (a: Action) => (a.spell && c.caster ? castingsLeft(c, SPELLS[a.spell]!) : null);

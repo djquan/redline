@@ -68,10 +68,15 @@ async function lift(d: Director, w: World) {
   await d.say(headset, 'The lift’s at the bottom. Gate’s at the top. One goes up, the other comes down. The needle has to stay in the white.');
   const pick = await d.choose(null, 'The needle climbs through the white. It’s just touching the red above it.', [
     ...only(w.has('ward-hands') || w.has('ward-heat'), { id: 'steady', text: 'Ask the ward to draw off some steam for the baths.', why: 'Friends at the hospital' }),
+    ...only(w.has('clocked-out'), { id: 'valve', text: 'Offer a finger to one of the little hands.', why: 'You clocked them out at the Works' }),
     { id: 'stoke', text: 'Give it more steam.' },
     { id: 'bleed', text: 'Crack the vent. Let a little steam out.' },
     { id: 'shut-down', text: 'Shut off the turbine.' },
   ]);
+  if (pick.id === 'valve') {
+    await d.say(null, 'Five sooty fingers close round yours. Together you turn the valve a quarter inch. The little hand draws a house in the steam before it lets go.');
+    return true;
+  }
   if (pick.id === 'stoke' || pick.id === 'shut-down') {
     await d.say(null, pick.id === 'stoke' ? 'The needle goes right round. The ladybird flies.' : 'The lift sinks. The water closes over the gauge.');
     await d.say(null, 'A small hand appears in the reflection on the glass. It works the valve until the needle stands in the white.');

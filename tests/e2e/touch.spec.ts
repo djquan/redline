@@ -16762,3 +16762,55 @@ test('a ray that shocked a hero before swimming away stays in the log after relo
   expect(await page.evaluate(() => window.redline.stage.units.has('foe-0'))).toBe(false);
   await expect(page.locator('.goal')).toHaveText('2 rays left');
 });
+
+for (const borrow of [true, false]) test('the night shift · ' + (borrow ? 'borrow one last action before auto-end' : 'clock Rosa out and slow the stove'), async ({ page }) => {
+  await page.setViewportSize(borrow ? { width: 344, height: 545 } : { width: 751, height: 390 });
+  await open(page, 9, { reduceMotion: true, autoEnd: true });
+  const plan: FightPlan = {
+    scene: 'kiln', time: 'night', seed: 9,
+    party: [{ build: { ...PREMADES.find(b => b.id === 'maren')!, level: 10 }, at: { x: 10, y: 6 } }],
+    foes: [{ id: 'night-shift', against: 10, hp: 21, feats: ['time-cards'], at: { x: 12, y: 6 } }],
+  };
+  const fight = new Timeline(plan, borrow ? [
+    { action: 'step', target: { point: { x: 11, y: 6 } } },
+    { action: 'strike:main:longsword', target: { creatures: ['foe-0'] } },
+    { action: 'raise-shield' },
+  ] : []);
+  await page.evaluate(f => {
+    const k = 'redline.save.v1', s = JSON.parse(localStorage.getItem(k)!);
+    localStorage.setItem(k, JSON.stringify({ ...s, fights: { sandbox: f } }));
+  }, fight.save());
+  const resume = async () => {
+    await page.reload();
+    await page.getByRole('button', { name: /Back to the fight/ }).tap();
+    await expect(page.locator('.end:visible')).toBeVisible();
+  };
+  await resume();
+  await expect(page.locator('.lesson')).toContainText('Clock Rosa out');
+  await page.getByRole('button', { name: 'Got it' }).tap();
+  const gear = page.getByRole('tab', { name: 'Gear' });
+  await expect(gear.locator('.cue')).toHaveText('!');
+  await gear.tap();
+  const action = page.locator(borrow ? '[data-action=borrow-hour]' : '[data-action=clock-out]');
+  const tip = page.locator('.tip');
+  await expect(action).toBeInViewport({ ratio: 0.96 });
+  await action.tap();
+  await expect(tip).toContainText(borrow ? 'Rosa has to work an extra hour' : 'Send Rosa home');
+  await expect(tip.locator('.budget')).toHaveText(borrow ? '+1 action · 1 left' : '1 action · 2 left');
+  expect(await lost(page, '.tip')).toEqual([]);
+  await tip.locator('.cancel-preview').tap();
+  expect(await page.evaluate(() => window.redline.battle!.e.timeCards.waiting)).toBe('Rosa');
+  await action.tap();
+  await tip.locator('.go').tap();
+  const state = () => page.evaluate(() => {
+    const e = window.redline.battle!.e;
+    return [e.get('maren').turn.actions, e.timeCards.report(), e.get('foe-0').effects.some(f => f.condition?.id === 'slowed')];
+  });
+  const expected = borrow ? [1, { borrowed: ['Rosa'], clocked: [] }, false] : [2, { borrowed: [], clocked: ['Rosa'] }, true];
+  await expect.poll(state).toEqual(expected);
+  await expect(action).toHaveCount(0);
+  await resume();
+  expect(await state()).toEqual(expected);
+  await gear.tap();
+  await expect(page.locator('[data-action=clock-out], [data-action=borrow-hour]')).toHaveCount(0);
+});

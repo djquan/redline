@@ -131,6 +131,7 @@ export const MONSTERS: Record<string, MonsterDef> = Object.fromEntries([...RUN_F
 
 /** What a foe's special abilities do, in the words the player sees. */
 export const FOE_TRAITS: Record<string, [name: string, text: string]> = {
+  'time-cards': ['Time cards', 'When the stove hurts a hero, a card comes loose. Anyone can use it under Gear. Clock a worker out to chill and slow the stove, or borrow their hour for one extra action. One card per round. Hold one at a time.'],
   playback: ['Playback', 'Records your squares at the start of each round. Move off red before the shock at round end. At half health the marks spread into crosses. Once a round, one hero can use Return call under Gear to clear their square and shock the Receiver.'],
   'slow-reel': ['Slow reel', 'Your first Return call is free in round one.'],
   'river-stride': ['River Stride', 'Moves at full speed through water.'],

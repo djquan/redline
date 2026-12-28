@@ -14,6 +14,11 @@ const inReach = (e: Encounter, c: Creature) => { const strikes = armed(e, c); re
 
 /** Most urgent first. Only one is shown at a time. */
 export const LESSONS: Record<string, Lesson> = {
+  'time-cards': {
+    title: 'A time card came loose',
+    text: (_, __, e) => `Open Gear. Clock ${e.timeCards.waiting} out to hurt the stove and slow it down. Or borrow an hour for one extra action. The party shares this card.`,
+    when: e => !!e.timeCards.waiting,
+  },
   playback: {
     title: 'Turn the shock against it',
     text: () => 'Once per round, one hero on red can use Gear → Return call to shock the Receiver and clear their square. Move everyone else off red before the round ends.',

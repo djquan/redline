@@ -6,7 +6,7 @@ import { here } from './number-six';
 import { TRAVELLER, as, only } from './people';
 
 const firebox: Cast[] = [
-  { id: 'night-shift', hpByParty: [21, 35, 43, 58], at: { x: 12, y: 6 } },
+  { id: 'night-shift', hpByParty: [21, 35, 43, 58], feats: ['time-cards'], at: { x: 12, y: 6 } },
   { id: 'ticket-hound', at: { x: 14, y: 5 } },
   { id: 'ticket-hound', at: { x: 15, y: 7 }, round: 2 },
   { id: 'red-kite', at: { x: 14, y: 2 }, round: 2 },
@@ -37,11 +37,32 @@ export const TURBINE: Chapter['play'] = async (d, w) => {
   if (choose.id === 'firebox' || choose.passed === false) {
     if (choose.passed === false) await d.say(null, 'A ragged puff. The whistle comes off in your hand.');
     await d.say(VERA, 'Its shovel throws hot coals. Stay off the oil. Take the stove down and the yard dogs will go quiet.');
+    await d.say(VERA, 'If it hits you, look for a loose card. Clock somebody out, you cool the fire. Borrow an hour and you’ll move like lightning. Mind who’s working that hour.');
     await d.crowd([]);
-    w.afterFight(await d.fight(firebox, { kind: 'leader', id: 'foe-0' }, 'oil'));
+    const result = await d.fight(firebox, { kind: 'leader', id: 'foe-0' }, 'oil');
+    w.afterFight(result);
     await d.crowd(crew);
     w.flag('grate-down');
     await d.say(null, 'Out come the cards in a scatter of hot ash. You pick one up by the edge. A little handprint in the soot on your thumb.');
+    const { clocked, borrowed } = result.hours ?? { clocked: [], borrowed: [] };
+    if (clocked.length) {
+      await d.say(VERA, `${clocked[0]} was first out. Look at the back of the card. See that little square with the chimney?`);
+      await d.say(null, 'A house in pencil. Two black fingerprints where the windows ought to be. Somebody inside is waving.');
+      w.flag('clocked-out');
+      w.did('You rang out the end of a shift for ' + clocked.join(', ') + '.');
+    }
+    if (borrowed.length) {
+      const names = borrowed.join(', ');
+      const cover = await d.choose(VERA, `${names}. Red ink. Means they’ll be called back in on Saturday to make up the time. Who do I put down on the sheet?`, [
+        { id: 'cover-shift', text: '“Give me the early shift. I can still get to the party.”', why: 'Work off the borrowed time yourself' },
+        { id: 'leave-shift', text: '“Leave the sheet the way it is.”', why: 'The crew will have to come in' },
+      ]);
+      w.flag(cover.id);
+      const early = cover.id === 'cover-shift';
+      await d.say(VERA, early ? 'Lunch pail’s on the hook by the door. I don’t know what you like, so it’s going to be egg.'
+        : 'Right. I’ll make the calls. I know one of them’s got a wedding.');
+      w.did(`You borrowed time from ${names}. ` + (early ? 'You signed up to work it off on Saturday.' : 'The crew owes a Saturday shift.'));
+    }
   } else {
     if (choose.id === 'punch-out') {
       await d.look({ x: 1, y: 12 }, 0.64);

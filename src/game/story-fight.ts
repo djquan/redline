@@ -44,6 +44,7 @@ export function storyVictory(w: World, fight: Timeline, chapter: string | null, 
     const part = plan.foes[Number(c.id.slice(4))]!;
     return part.name ?? part.build?.name ?? [];
   });
-  return { falls, defeated, ...(caught && { caught }), ...(aid && { aid }), ...(loot && { loot: { ...loot, scene: plan.scene } }),
+  const hours = e.timeCards.report();
+  return { falls, defeated, ...(hours && { hours }), ...(caught && { caught }), ...(aid && { aid }), ...(loot && { loot: { ...loot, scene: plan.scene } }),
     fallen, living: dead.filter(c => c.traits.includes('humanoid') && !isUndead(c)).length };
 }

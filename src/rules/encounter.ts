@@ -10,6 +10,7 @@ import { delivery, momentum, parcel, runUp } from './courier';
 import { type Signal, signalSites, winchSites } from './signals';
 import { cableSites, type CableSites, Relay } from './relay';
 import { Playback } from './playback';
+import { TimeCards } from './time-cards';
 import { decide } from './ai';
 
 type Cause = 'playback' | 'express' | 'oil' | 'reaction' | 'parting';
@@ -84,6 +85,7 @@ export const LANE = 3;
 export class Encounter {
   round = 0;
   readonly playback = new Playback();
+  readonly timeCards = new TimeCards();
   order: Creature[] = [];
   active: Creature | undefined;
   winner: 'party' | 'foe' | undefined;
@@ -768,6 +770,7 @@ export class Encounter {
   *land(c: Creature, attack: Attack, target: Creature, parts: DamagePart[], crit: boolean, cause?: Cause): Flow<number> {
     const dealt = yield* this.harm(target, parts, c, { crit, strike: true, cause });
     if (dealt > 0) {
+      if (!this.winner && has(c, 'time-cards')) yield* this.timeCards.catch(this, c, target);
       const anthem = c.effects.find((e) => e.id === 'anthem' && e.source === c.id);
       if (has(c, 'martial-performance') && anthem && !c.used.has('anthem-extended')) {
         c.used.add('anthem-extended');

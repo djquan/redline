@@ -1,4 +1,5 @@
 import { TOP_LEVEL } from '../rules/progression';
+import { validTimeSheet } from '../rules/time-cards';
 import { validReturnCard } from '../story/return-post';
 import { ENCLOSURES } from '../story/enclosures';
 import { albumFrom, postcardsFrom, RIDES_KEPT, validAlbum, validPostcards } from './album';
@@ -53,6 +54,7 @@ export function validEntry(e: Entry) {
     case 'fight': return count(e.falls) && strings(e.fallen) && count(e.living)
       && (e.caught === undefined || (!e.yielded && e.caught === true))
       && (e.aid === undefined || (!e.yielded && validAid(e.aid)))
+      && (e.hours === undefined || (!e.yielded && validTimeSheet(e.hours)))
       && (e.loot === undefined || (validSpoils(e.loot) && !e.yielded && e.defeated !== undefined && e.loot.drops.length <= e.defeated))
       && (e.defeated === undefined || count(e.defeated))
       && (e.yielded === undefined || (e.yielded === true && e.falls > 0 && !e.fallen.length && !e.living && !e.defeated));

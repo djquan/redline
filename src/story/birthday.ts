@@ -31,6 +31,12 @@ async function saturday(d: Director, w: World, em: Required<Speaker>) {
     if (w.along('brannoch')) await d.say(as('brannoch'), 'Tea. Mind the rim. Aye, it’s supposed to be that color.');
     w.flag('hour-paid');
   }
+  if (w.has('cover-shift')) {
+    await d.say(null, 'You got here straight from the Works. On your lunch pail, in half a dozen different hands, somebody has written THANKS. Vera has left the shell on the egg.');
+    w.flag('shift-paid');
+  } else if (w.has('leave-shift')) {
+    await d.say(null, 'Somewhere beyond the bleachers a whistle calls the night crew back to work. You know the names on the sheet.');
+  }
   if (w.has('water-shift')) {
     await d.say(null, 'You’ve been on the pump since four. You can hardly close your hands. The tops of both gloves are wet from people shaking them.');
     w.flag('pump-done');

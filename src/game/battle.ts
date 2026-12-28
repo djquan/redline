@@ -1,3 +1,4 @@
+import { usesTimeCard } from '../rules/time-cards';
 import { type Action, type ActionTarget, type Command, type Sortie, actionsFor, aimed, misaimed, sortie, splashTargets, strikeBlocked } from '../rules/actions';
 import { type SignalRoute, signalRoute } from '../rules/signals';
 import type { TrackMove } from '../rules/rescue';
@@ -510,7 +511,7 @@ export class Battle {
     const { stage, hud, e } = this;
     const actions = actionsFor(e, c);
     stage.keepInView(c.id);
-    if (this.settings.autoEnd && this.undoTo === null && c.turn.actions === 0) {
+    if (this.settings.autoEnd && this.undoTo === null && c.turn.actions === 0 && !actions.some(a => a.id === 'borrow-hour' && !a.blocked)) {
       const relay = actions.find(a => a.id === 'relay' && !a.blocked)?.aim;
       if (relay?.kind !== 'creature' || !e.creatures.some(x => !relay.why(x))) return Promise.resolve({ action: 'end' });
     }
@@ -805,9 +806,10 @@ export class Battle {
         if (a && (a.blocked || idle(a))) return;
         if (a?.aim.kind === 'none') {
           const risks = a.provokes && hud.touch && armed !== a.id ? warn() : [];
-          if (!risks.length) { commit(a); return; }
+          if (!risks.length && !(usesTimeCard(a) && hud.touch && armed !== a.id)) { commit(a); return; }
           armed = a.id;
-          hud.tip({ x: 0, y: 0, title: a.name, lines: [a.desc], warn: risks }); hud.offer(a.name, a.cost, c.turn.actions, () => commit(a), () => select(null));
+          hud.tip({ x: 0, y: 0, title: a.name, lines: [a.desc], warn: risks });
+          hud.offer(a.name, a.id === 'borrow-hour' ? -1 : a.cost, c.turn.actions, () => commit(a), () => select(null));
           return;
         }
         guided = route;
