@@ -5,7 +5,7 @@ import { KAVI, LUZ } from './market';
 import { ALBA, CITY_ACT, SYLVIE, here } from './number-six';
 import { ADA } from './other-side';
 import { as, only, TRAVELLER, WORKER } from './people';
-import { MAY } from './shifts';
+import { MAY } from './exchange';
 import type { World } from './world';
 
 export const FLOWERS = { ...MAY, name: 'May Flowers' };

@@ -912,6 +912,7 @@ export class App {
       this.stage.showTreasure(visible, parcel && BOONS[parcel.id]?.name, animate, parcel?.stamp);
     } else if (item === 'hold-doors') this.stage.brace([w.you.id, ...willing(w).map(person => person.id)]);
     else if (visible && isRoofMove(item)) void this.stage.roofMove(item, animate);
+    else if (visible && (item === 'call-lamps' || item === 'call-receiver')) void this.stage.switchboard(item, animate);
     else if (visible && isSudsMove(item)) void this.stage.laundryMove(item, animate);
     else if (visible && isBlueMove(item)) void this.stage.courtMove(item, animate);
     else if (visible && isGreenMove(item)) void this.stage.orchardMove(item, animate);
@@ -1182,6 +1183,8 @@ export class App {
         } else if (animate && visible && isRoofMove(item)) {
           if (item === 'roof-mild' || item === 'roof-hot') this.sound.play(item === 'roof-hot' ? 'three-bells' : 'bell');
           await orLeave(this.stage.roofMove(item, true));
+        } else if (animate && visible && (item === 'call-lamps' || item === 'call-receiver')) {
+          await orLeave(this.stage.switchboard(item, true));
         } else if (animate && visible && isSudsMove(item)) {
           if (item === 'eighth-train') this.sound.play('arrive');
           if (item === 'washer-quiet') this.sound.play('doors');

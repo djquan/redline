@@ -193,6 +193,8 @@ export function cityPapers(t: Tale) {
       : has('water-shift') ? 'Meet Alba for the four o’clock water run.' : '';
     items.push({ icon: 'front-key', name: 'Number Six on Eighth', text: [keep, water].filter(Boolean).join(' ') });
   }
+  if (has('flowers-claim')) items.push({ icon: 'receipt', name: 'May’s claim check',
+    text: 'A red umbrella marks May’s little case. Keep it upright.' });
   if (has('market-hearing')) {
     const promise = has('pledge-houses') ? 'You promised to speak for Plover Street.' : has('pledge-riders') ? 'You promised to speak for the riders.' : 'You wanted the passengers to have a say.';
     const vote = has('city-brake') ? has('riders-walked') ? 'The passengers walked out. The lift is jammed.' : 'Emergency stop. Get the passengers out below Plover Street.'

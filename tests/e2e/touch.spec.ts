@@ -19387,3 +19387,73 @@ test('a line of phone lights crosses the beam and Sanjay brings his frying pan t
   await expect(page.locator('.dialogue')).toContainText('last walker');
   expect((await crossing()).last).toBeLessThan(16);
 });
+
+for (const book of [true, false]) test('at the exchange, trace a call from the ' + (book ? 'ledger' : 'cord') + ' and recover from a misdial', async ({ page }) => {
+  await page.setViewportSize(book ? { width: 375, height: 690 } : { width: 695, height: 350 });
+  await openStory(page, 'shift-1', tale(['maren'], w => {
+    w.end('open');
+    w.tale.level = 6;
+    w.flag('market-hearing');
+  }), 7, { reduceMotion: !book });
+  await reach(page, '[data-choice=exchange]');
+  const props = () => page.evaluate(() => {
+    const { stage } = window.redline;
+    const lit = stage.world.getObjectsByProperty('name', 'call-lamp').filter(l => l.visible);
+    const visible = (name: string) => {
+      const model = stage.world.getObjectByName(name);
+      if (!model?.visible) return false;
+      const p = stage.project(model.getWorldPosition(model.position.clone()));
+      return p.x > 0 && p.x < innerWidth && p.y > 0 && p.y < document.querySelector('.dialogue')!.getBoundingClientRect().top;
+    };
+    const hand = stage.units.get('extra-luz')?.actor.grip('main'), phone = stage.world.getObjectByName('exchange-receiver');
+    const held = hand && phone && hand.getWorldPosition(hand.position.clone()).distanceTo(phone.getWorldPosition(phone.position.clone())) < 0.01;
+    return { held, pattern: ['car', 'row', 'seat'].map(id => lit.filter(l => l.parent?.name === 'jack-' + id).length),
+      board: visible('jack-car') && visible('jack-seat'), book: visible('call-book'), phone: visible('exchange-receiver') };
+  });
+  await expect(page.locator('.dialogue')).toContainText('The Telephone Exchange');
+  await expect.poll(props).toMatchObject({ pattern: [3, 1, 4], board: true });
+  const ledger = async () => {
+    await reach(page, '.marker:has-text("Read the call book")');
+    await expect(page.locator('.dialogue')).toContainText('Flowers, May');
+    await expect.poll(props).toMatchObject({ book: true });
+  };
+  const cord = async () => {
+    await reach(page, '.marker:has-text("Trace the patch cord")');
+    await expect(page.locator('.dialogue')).toContainText('CAR');
+    await expect.poll(props).toMatchObject({ board: true });
+  };
+  await (book ? ledger() : cord());
+  await reach(page, '[data-choice=more-exchange]');
+  await (book ? cord() : ledger());
+  await reach(page, '[data-choice="413"]');
+  await expect(page.locator('.dialogue')).toContainText('Car Four');
+  await expect.poll(props).toMatchObject({ phone: true, held: true });
+  if (book) {
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+    await expect(page.locator('.dialogue')).toContainText('Car Four');
+    await expect.poll(props).toMatchObject({ phone: true, held: true, pattern: [3, 1, 4] });
+  }
+  await reach(page, book ? '[data-choice=call-direct]' : '[data-choice=pass-phone]');
+  await reach(page, '[data-choice=wait]');
+  await expect(page.locator('.dialogue')).toContainText('Five jars of soil');
+  await reach(page, '[data-choice=laundry]');
+  expect((await saved(page)).tale.flags).toEqual(expect.arrayContaining(['flowers-claim', 'flowers-witness', 'shift-exchange']));
+});
+
+
+test('pick up the ringing receiver and ask the whole car to vote', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 664 });
+  await openStory(page, 'shift-1', tale(['fizzwick', 'maren', 'pip'], w => {
+    w.end('open');
+    w.tale.level = 6;
+    w.flag('market-hearing');
+  }), 7, { reduceMotion: true });
+  await reach(page, '[data-choice=exchange]');
+  await reach(page, '.marker:has-text("Take a receiver")');
+  await reach(page, '[data-choice=all]');
+  await reach(page, '[data-choice=break]');
+  await expect(page.locator('.dialogue')).toContainText('My husband');
+  await reach(page, '[data-choice=laundry]');
+  expect((await saved(page)).tale.flags).toEqual(expect.arrayContaining(['party-line', 'cut-cars', 'shift-exchange']));
+});

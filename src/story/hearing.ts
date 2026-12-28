@@ -3,7 +3,7 @@ import { JOE } from './long-table';
 import { KAVI, LUZ } from './market';
 import { ALBA, CITY_ACT, SYLVIE, here } from './number-six';
 import { TRAVELLER, WORKER, as, chorus, only } from './people';
-import { MAY } from './shifts';
+import { MAY } from './exchange';
 import type { World } from './world';
 
 /** Each shift puts a different proposal on the floor. A deadlock is a decision too. */
