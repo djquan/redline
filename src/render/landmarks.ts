@@ -1,3 +1,4 @@
+import { airPump, choirWindow, lockTower, summerChair } from './tidecourt';
 import { seedLibrary } from './seed-library';
 import { greenStop, walkingPear } from './six-fifteen';
 import { bedsidePhone } from './clock-room';
@@ -105,6 +106,7 @@ const BUILDERS: Record<string, (variant: number) => THREE.Group> = {
   vault,
   obelisk: monument, 'ghost-tower': ghostTower, memorial,
   slide, swings, cake: birthdayCake, balloons: partyPost, bunting: pennantRail,
+  'choir-window': choirWindow, 'air-pump': airPump, 'summer-chair': summerChair, 'lock-tower': lockTower,
   'seed-library': seedLibrary, 'walking-pear': walkingPear, 'green-stop': greenStop,
   sycamore: () => outfielder(), 'ring-toss': ringToss,
   letterpress, 'type-case': typeCase,

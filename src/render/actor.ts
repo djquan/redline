@@ -20,7 +20,7 @@ import { captainsHarness, pipPockets, scholarsHat, smithsBeard, trackersMantle, 
 import { redScarf } from './bridge';
 import { borrowedCoat, heraldTrumpet } from './coronation';
 import { winterWraps } from './creek';
-import { academicStole, apron, boxingBand, commuterKit, cookHat, driverJacket, hardHat, instantCamera, mailCap, oilskin, postCoat, radioVest, rainHat, yellowMitten } from './wardrobe';
+import { academicStole, apron, boxingBand, commuterKit, cookHat, lockCrown, driverJacket, hardHat, instantCamera, mailCap, oilskin, postCoat, radioVest, rainHat, yellowMitten } from './wardrobe';
 import { operatorCap, pinRelief, pocketWatch, serviceBadge, stationCoat } from './uniform';
 import { sixpence } from './sixpence';
 import { fitFinds } from './worn';
@@ -185,6 +185,7 @@ export class Actor {
         if (look.features.includes('tie')) chest?.add(serviceBadge());
       }
       else if (f === 'hard-hat') head?.add(hardHat());
+      else if (f === 'lock-crown') head?.add(lockCrown());
       else if (f === 'cook-hat') head?.add(cookHat());
       else if (f === 'mail-cap') head?.add(mailCap(look.cloth));
       else if (f === 'driver-jacket') chest?.add(driverJacket());

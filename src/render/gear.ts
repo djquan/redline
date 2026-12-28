@@ -24,6 +24,14 @@ const SHAPES: Record<string, () => Part[]> = {
   maul: () => [[rod(0.06, 2), wood, 0.5], [new THREE.BoxGeometry(0.9, 0.42, 0.42), steel, 1.5]],
   spear: () => [[rod(0.045, 2.5), wood, 0.4], [new THREE.ConeGeometry(0.11, 0.42, 6), steel, 1.85]],
   rapier: () => [[rod(0.03, 1.5), steel, 0.85], [new THREE.TorusGeometry(0.13, 0.03, 6, 12), gold, 0.12, Math.PI / 2], [rod(0.04, 0.3), wood, -0.05]],
+  'pipe-wrench': () => [
+    [new THREE.BoxGeometry(0.128, 0.91, 0.129), wood, 0.104],
+    [new THREE.BoxGeometry(0.19, 0.44, 0.176), steel, 0.62],
+    [new THREE.BoxGeometry(0.46, 0.132, 0.197), steel, 0.69, 0, 0.086],
+    [new THREE.BoxGeometry(0.152, 0.48, 0.171), steel, 0.92, 0, -0.108],
+    [new THREE.BoxGeometry(0.47, 0.142, 0.19), steel, 1.149, 0, 0.045],
+    [rod(0.134, 0.14), gold, 0.509],
+  ],
   'toll-book': () => [
     [new THREE.BoxGeometry(0.48, 0.78, 0.19), bone, 0.24],
     ...[-1, 1].map((side): Part => [new THREE.BoxGeometry(0.57, 0.86, 0.04).translate(0, 0, 0.11 * side), wood, 0.24]),

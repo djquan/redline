@@ -106,6 +106,13 @@ export function cityPapers(t: Tale) {
     ? 'Joe Thursday has his kitchen back. Mrs. Glass kept the good pan.'
     : has('soup-witness') ? 'Joe Thursday, the twelfth guest, offered to be a witness against the club.'
     : 'The order book is closed. Joe Thursday kept the last slip for you. Twelve paid, twelve served.' });
+  if (has('blue-ration')) items.push({ icon: 'note', name: 'Air rota', text: has('pumps-running')
+    ? 'Fin crossed out the schedule. The river pumps enough air for both wards, all day.'
+    : has('borrowed-air') ? 'The laundry on Eighth lent the wards enough air for the morning. Its dryers are out of service.'
+    : 'East and West take turns on reserve, ten minutes each. Fin put her own house first.' });
+  if (has('blue-rehearsal')) items.push({ icon: 'dance', name: 'Two knocks', text: has('sprat-solo')
+    ? 'Sprat conducted the school choir. Every bell ray made it home.'
+    : 'At the Nine Locks, two knocks on the glass mean it’s your turn to conduct. Sprat keeps a teaspoon handy.' });
   const ray = rayName(t);
   if (ray) items.push({ icon: 'silver-bell', name: 'Silver bell · ' + ray, text: has('call-ray')
     ? ray + ' led the wire eels away from the phone. Two rings to go home. Two rings back.'

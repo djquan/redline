@@ -1077,14 +1077,14 @@ export const SCENES: Record<string, Scene> = {
       '~~....========....~~', '~~~~~~~~~~~~~~~~~~~~',
     ],
     props: [
-      at('wall-window', 5, 1), at('wall-window', 7, 1), at('wall-broken', 11, 1), at('wall-window', 13, 1),
-      at('throne', 9, 1), at('candles', 10, 2), at('rug-oval', 9, 3), at('skull-candle', 7, 2), at('skull-candle', 12, 2),
-      ...[3, 16].flatMap(x => [at('pillar-carved', x, 3), at('pillar', x, 7), at('wall-stub', x, 10)]),
+      at('choir-window', 5, 1), at('air-pump', 11, 1),
+      at('summer-chair', 9, 1), at('candles', 10, 2),
+      ...[3, 16].flatMap(x => [at('lock-tower', x, 3), at('lock-tower', x, 7), at('wall-stub', x, 10)]),
       at('rubble', 1, 5), at('rubble-heap', 13, 9), at('rubble', 7, 10), at('dead-tree', 1, 2),
       at('barrel', 6, 5), at('keg', 12, 11), at('lantern', 6, 6), at('lantern', 13, 8),
       at('hydrant', 10, 4), at('chair', 8, 3, 1), at('chair', 11, 3, 3),
     ],
-    lamps: [lamp(9.6, 2.5, '#77ffea', 3.7, 1.8), lamp(6.5, 6.5, '#ffce83', 1.3), lamp(13.5, 8.5, '#ffce83', 1.3),
+    lamps: [lamp(7.5, 3.8, '#bdeeff', 4.6, 0.48), lamp(13, 3.5, '#ffd299', 4.2, 0.71), lamp(10.8, 5.8, '#fff2cc', 3.6, 0.54), lamp(6.5, 6.5, '#ffce83', 1.3), lamp(13.5, 8.5, '#ffce83', 1.3),
       lamp(3.5, 7, '#48c3ff', 2.3), lamp(16.5, 3, '#47e0ed', 2.3)],
   },
   orchard: {

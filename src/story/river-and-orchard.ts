@@ -17,12 +17,15 @@ const rays: Cast[] = [
 
 export const NINE_LOCKS: Chapter['play'] = async (d, w) => {
   await d.scene('tidecourt', 'night');
+  if (w.has('blue-ration') && !w.has('borrowed-air')) await d.showObject('ward-reserve', true, false);
+  if (w.has('blue-rehearsal')) await d.showObject('flap-open', true, false);
   const court = [here(FIN, 'fin', 9, 4, 11, 6)];
   await d.crowd(court);
   await d.meet(rays);
   await d.look({ x: 10.5, y: 4.7 }, 0.99);
   await d.say(null, 'The Drowned Court. A blue wing breaks the surface. From under the water comes the jingle of a little silver bell.');
-  await d.say(FIN, w.has('blue-ration') ? 'You’re just in time. It’s our ten minutes to speak. Do you have a river for me?'
+  await d.say(FIN, w.has('borrowed-air') ? 'Your laundry’s keeping us going till noon. My mother says the air smells of lavender.'
+    : w.has('blue-ration') ? 'We’ve got ten minutes until the east tank runs down. Do you have a river for me?'
     : 'I thought it was you. I looked up through the window and there you were, standing on a great big sun.');
   await d.say(FIN, 'Run the flood through the air pumps and I could fill the deep tanks. Enough for both wards. We could send air all the way down to your signal box.');
   if (w.has('borrowed-air')) await d.say(FIN, 'And the people on Eighth could have their dryers back.');
@@ -36,22 +39,41 @@ export const NINE_LOCKS: Chapter['play'] = async (d, w) => {
   ]);
   let lights = choice.passed === false || choice.id === 'lights';
   if (choice.id === 'choir') {
-    await d.look({ x: 7.6, y: 1.5 }, 0.77);
+    await d.look({ x: 6.35, y: 1 }, 0.54);
     await d.say(null, 'Through the window you can see children with their cheeks puffed out and their mouths tight shut.');
     await d.say(FIN, 'Palm up, they breathe in. Fist, they hold. Palm down, they sing.');
+    await d.look({ x: 6.35, y: 1 }, 0.59);
     const cue = await d.choose(null, 'They’re full of air already. A blue wing catches on the spokes.', [
+      ...only(w.has('blue-rehearsal'), { id: 'sprat', text: 'Knock twice on the glass. Point to Sprat.', why: 'Her turn to conduct' }),
       { id: 'inhale', text: 'Turn your palm up.' },
       { id: 'sing', text: 'Turn your palm down.' },
       { id: 'hold-air', text: 'Make a fist.' },
     ]);
-    lights = cue.id !== 'sing';
-    if (lights) await d.say(null, 'Ten little faces go purple. Somebody lets go early. A flock of enormous bubbles hits the window.');
-    else {
+    lights = cue.id !== 'sing' && cue.id !== 'sprat';
+    await d.look({ x: 6.35, y: 1 }, 0.54);
+    if (lights) {
+      await d.showObject('choir-miss', true);
+      await d.say(null, 'Someone runs out of breath. A flock of enormous bubbles hits the window. The rays pull hard against the wheel.');
+    } else {
       w.flag('fin-choir');
+      if (cue.id === 'sprat') {
+        w.flag('sprat-solo');
+        await d.look({ x: 6.72, y: 1.41 }, 0.265);
+        await d.cue('knock');
+        await d.showObject('choir-sprat', true);
+        await d.say(null, 'Sprat stands on the sill. She’s had the teaspoon ready in her fist the whole time. All nine wait for her to bring it down.');
+        await d.look({ x: 6.35, y: 1 }, 0.54);
+      }
+      await d.showObject('choir-sing', true);
       await d.say(null, 'One note comes up from the bottom of the court, so deep you can feel it in your teeth. The rays fold their wings like umbrellas and follow it down.');
+      if (cue.id === 'sprat') await d.say(FIN, 'We’ll have to see about getting her a bigger spoon.');
     }
+    await d.showObject('choir-rest', true);
   } else if (choice.id === 'rude') {
+    await d.look({ x: 8.55, y: 0.55 }, 0.69);
+    await d.showObject('chair-afloat', true);
     await d.say(null, 'The first verse gets them turned around. On the rude bit, a bubble the size of a mattress comes up and takes the Queen’s chair with it.');
+    await d.say(FIN, 'Leave it. I’ve got another one for summer.');
   } else if (choice.id === 'lead-ray') {
     await d.say(null, 'Nine divers lead them out. The smallest ray follows the biggest pair of feet.');
   } else if (choice.id === 'lure') {
@@ -91,8 +113,9 @@ export const NINE_LOCKS: Chapter['play'] = async (d, w) => {
     w.did('You named a bell ray ' + name + '. Ring her bell in the signal box if you need a friend.');
     await d.crowd(court);
   }
-  await d.look({ x: 9.4, y: 4 }, 0.83);
-  await d.say(null, 'The wheel goes round. Air rushes through the windows. On the far bank somebody takes a breath, stops, takes another.');
+  await d.look({ x: 12.3, y: 0.85 }, 0.59);
+  await d.showObject('pump-on', true);
+  await d.say(null, 'The wheel goes round. Both needles climb. On the far bank somebody takes a breath, stops, takes another.');
   await d.say(FIN, w.has('blue-ration') ? 'Oh, that feels good. Both wards. All day. I’ll have them put it in the paper.'
     : 'You’ll find a hose on the stairs. Hold the end over your mouth when you go under. Blow out before you breathe in.');
   w.flag('pumps-running');

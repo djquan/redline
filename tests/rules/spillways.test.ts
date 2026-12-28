@@ -50,3 +50,20 @@ test('the broken water main and the cost of the hour survive the trip back to Fi
   expect(tale.flags).toEqual(expect.arrayContaining(['pear-traffic', 'dry-park', 'day-off', 'drained']));
   expect(tale.flags).not.toContain('tree-ball');
 });
+
+for (const blue of ['flap', 'rota']) {
+  test(blue + ' · only a rehearsal at the brass flap earns Sprat’s two knocks', async () => {
+    const plan = ['blue', blue, 'pipe-blue', 'choir', 'sprat', 'sing', 'name-monday'];
+    const { tale, lines, problems, fights } = await read(83, { fullCampaign: true, through: 'spillway-1', quit: 0.18,
+      visit: ids => ['vent', 'inspect-blue'].find(id => ids.includes(id)),
+      lean: (cs, w) => w.has('ada-ticket') ? plan.find(id => cs.some(c => c.id === id)) : undefined });
+    expect(problems).toEqual([]);
+    expect(fights.filter(f => f.chapter === 'spillway-1')).toHaveLength(0);
+    expect(tale.flags).toEqual(expect.arrayContaining(['blue-breath', 'fin-choir', 'pumps-running', 'name-monday']));
+    expect(tale.flags.includes('blue-rehearsal')).toBe(blue === 'flap');
+    expect(tale.flags.includes('sprat-solo')).toBe(blue === 'flap');
+    expect(lines.some(line => line.includes('stands on the sill'))).toBe(blue === 'flap');
+    expect(cityPapers(tale).find(p => p.name === 'Two knocks')?.text).toBe(blue === 'flap'
+      ? 'Sprat conducted the school choir. Every bell ray made it home.' : undefined);
+  });
+}

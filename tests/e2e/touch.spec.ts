@@ -17134,6 +17134,123 @@ const pilotBoat = (page: Page) => page.evaluate(() => {
   };
 });
 
+const nineLocks = (page: Page) => page.evaluate(() => {
+  const stage = window.redline.stage, world = stage.world;
+  const kids = world.getObjectsByProperty('name', 'chorister');
+  const bubbles = world.getObjectsByProperty('name', 'singing-bubble');
+  const visible = kids.filter(k => {
+    const p = stage.project(k.getWorldPosition(k.position.clone()));
+    return document.elementFromPoint(p.x, p.y)?.tagName === 'CANVAS';
+  });
+  return {
+    children: kids.length, clear: visible.length, notes: bubbles.filter(b => b.visible).length,
+    free: Math.abs(world.getObjectByName('brass-flap')?.rotation.x ?? 0) > 1,
+    wheel: world.getObjectByName('pump-wheel')?.rotation.z,
+    hem: world.getObjectByName('court-train')?.visible,
+    valves: world.getObjectsByProperty('name', 'air-gauge').map(dial => dial.rotation.z > 0 ? 'low' : 'full'),
+    chair: world.getObjectByName('royal-seat')?.position.y,
+    solo: world.getObjectByName('sprat-baton')?.visible,
+    crown: !!world.getObjectByName('lock-crown'), wrench: !!world.getObjectByName('pipe-wrench'),
+  };
+});
+
+test('the ten singers at the window show where the brass flap sticks and who can conduct', async ({ page }) => {
+  await page.setViewportSize({ width: 735, height: 403 });
+  await openStory(page, 'line-1', tale(['pip', 'maren'], w => {
+    w.end('forward'); w.tale.level = 4; w.flag('ada-ticket');
+  }), 27, { pace: 1.5 });
+  await reach(page, '[data-choice=blue]');
+  await expect(page.locator('.dialogue')).toContainText('Drowned Court', { timeout: 9000 });
+  await expect.poll(() => nineLocks(page)).toMatchObject({ crown: true, wrench: true, children: 10, free: false, hem: true });
+  await reach(page, '.marker:has-text("Listen at the window")');
+  await expect(page.locator('.dialogue')).toContainText('silver bubbles', { timeout: 9000 });
+  await expect.poll(() => nineLocks(page)).toMatchObject({ clear: 10, notes: 10, hem: false });
+  await page.locator('.dialogue .next').tap();
+  await expect(page.locator('.dialogue')).toContainText('flap sticks');
+  expect(await nineLocks(page)).toMatchObject({ free: false, notes: 0 });
+  await reach(page, '[data-choice=flap]');
+  await expect(page.locator('.dialogue')).toContainText('two knocks');
+  await expect.poll(() => nineLocks(page)).toMatchObject({ free: true, solo: true });
+  await page.setViewportSize({ width: 390, height: 680 });
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.dialogue')).toContainText('two knocks', { timeout: 12_000 });
+  await expect.poll(() => nineLocks(page)).toMatchObject({ free: true, notes: 0, solo: true });
+});
+
+test('ten minutes of air for each ward switches one of the gauges to reserve', async ({ page }) => {
+  await page.setViewportSize({ width: 372, height: 680 });
+  await openStory(page, 'line-1', tale(['grukka'], w => {
+    w.end('open'); w.tale.level = 4; w.flag('ada-ticket');
+  }), 7, { reduceMotion: true });
+  await reach(page, '[data-choice=blue]');
+  await reach(page, '.marker:has-text("Help the Queen")');
+  await expect(page.locator('.dialogue')).toContainText('Plover Street');
+  expect((await nineLocks(page)).valves).toEqual(['full', 'full']);
+  await reach(page, '[data-choice=rota]');
+  await expect(page.locator('.dialogue')).toContainText('reserve');
+  expect((await nineLocks(page)).valves).toEqual(['low', 'full']);
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.dialogue')).toContainText('reserve', { timeout: 12_000 });
+  expect((await nineLocks(page)).valves).toEqual(['low', 'full']);
+  await page.locator('.open-pack').tap();
+  await expect(page.locator('.souvenir').filter({ hasText: 'Air rota' })).toContainText('ten minutes');
+});
+
+for (const cue of ['sprat', 'sing', 'rude', 'hold-air']) {
+  test('at the Nine Locks the choir answers ' + cue, async ({ page }) => {
+    test.setTimeout(90_000);
+    await page.setViewportSize({ width: 395, height: 730 });
+    await openStory(page, 'spillway-1', tale(['maren', 'pip'], w => {
+      w.end('open'); w.tale.level = 10; w.flag('esther-called');
+      if (cue === 'sprat') w.flag('blue-rehearsal');
+      if (cue === 'rude') w.flag('delivered-fizzwick');
+      if (cue === 'sing') w.flag('blue-ration');
+    }), 103, { reduceMotion: cue !== 'rude' });
+    await reach(page, '.marker:has-text("Blue ·")');
+    await reach(page, '[data-choice=pipe-blue]');
+    if (cue !== 'rude') {
+      await reach(page, '[data-choice=choir]');
+      await expect(page.locator('.dialogue')).toContainText('cheeks puffed');
+      await expect.poll(() => nineLocks(page)).toMatchObject({ clear: 10, free: cue === 'sprat', notes: 0 });
+      if (cue === 'sing') expect((await nineLocks(page)).valves).toEqual(['low', 'full']);
+      await reach(page, '.dialogue:has-text("Palm up") .next');
+      await expect(page.locator('[data-choice=sing]')).toBeVisible();
+      await expect(page.locator('[data-choice=sprat]')).toHaveCount(cue === 'sprat' ? 1 : 0);
+    }
+    await reach(page, '[data-choice=' + cue + ']');
+    if (cue === 'rude') {
+      await expect(page.locator('.dialogue')).toContainText('Queen’s chair');
+      await expect.poll(async () => (await nineLocks(page)).chair).toBeGreaterThan(2);
+    } else {
+      if (cue === 'sprat') {
+        await expect(page.locator('.dialogue')).toContainText('teaspoon');
+        expect(await nineLocks(page)).toMatchObject({ notes: 0, solo: true });
+        await page.locator('.dialogue .next').tap();
+      }
+      await expect.poll(() => nineLocks(page)).toMatchObject({ notes: 10, solo: cue === 'sprat' });
+      if (cue === 'hold-air') {
+        await reach(page, '.dialogue:has-text("enormous bubbles") .next');
+        await expect(page.locator('.dialogue')).toContainText('wet stones');
+        return;
+      }
+    }
+    await reach(page, '[data-choice=name-button]');
+    await reach(page, '.dialogue:has-text("One ring to ask") .next');
+    await expect(page.locator('.dialogue')).toContainText('wheel goes round');
+    expect((await nineLocks(page)).wheel).toBeGreaterThan(1);
+    expect((await nineLocks(page)).valves).toEqual(['full', 'full']);
+    await page.setViewportSize({ width: 710, height: 373 });
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+    await expect(page.locator('.dialogue')).toContainText('wheel goes round', { timeout: 12_000 });
+    expect((await nineLocks(page)).wheel).toBeGreaterThan(1);
+    expect((await nineLocks(page)).valves).toEqual(['full', 'full']);
+    expect((await nineLocks(page)).chair! > 2).toBe(cue === 'rude');
+  });
+}
+
 test('Fin boards the pilot boat and comes ashore again after the last ray', async ({ page }) => {
   test.setTimeout(150_000);
   await page.setViewportSize({ width: 396, height: 704 });

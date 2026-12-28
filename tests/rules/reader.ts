@@ -97,7 +97,7 @@ export async function read(seed: number, o: { play?: Play; fullCampaign?: boolea
         if (!present || !through.every(p => grid.open(p))) wrong('impossible walk');
       },
       cue: async sound => {
-        const places = { 'all-clear': ['runout', 'zero'], 'two-rings': ['lock', 'window', 'yard', 'carriage'], ringback: ['window', 'first', 'distance', 'market'], service: ['window'], bell: ['tavern', 'ruin', 'mall', 'school', 'runout', 'zero', 'saucer', 'green', 'lock'], knock: ['tavern', 'ruin', 'georgetown'], watch: ['georgetown'], doors: ['crypt', 'siding', 'georgetown', 'metro', 'runout', 'zero'], answer: ['carriage'] };
+        const places = { 'all-clear': ['runout', 'zero'], 'two-rings': ['lock', 'window', 'yard', 'carriage'], ringback: ['window', 'first', 'distance', 'market'], service: ['window'], bell: ['tavern', 'ruin', 'mall', 'school', 'runout', 'zero', 'saucer', 'green', 'lock'], knock: ['tavern', 'ruin', 'georgetown', 'tidecourt'], watch: ['georgetown'], doors: ['crypt', 'siding', 'georgetown', 'metro', 'runout', 'zero'], answer: ['carriage'] };
         if (!places[sound].includes(scene) || (sound === 'answer' && !world.along('fizzwick'))) wrong('the wrong sound');
       },
       showObject: async item => {

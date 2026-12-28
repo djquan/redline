@@ -306,3 +306,21 @@ export function crayons() {
   panel('#ffcc5b', 0.332, 0.059, 0.18, 0.256, -0.166, 0.453);
   return finish();
 }
+
+/** Nine brass keys with a pearl at the tip of each. */
+export function lockCrown() {
+  const { round, oval, panel, finish } = swatch('lock-crown');
+  const band = '#efae38', pearl = '#fffada';
+  round(band, 0.47, 0.44, 0.174, 0, 0.88, 0);
+  round('#046667', 0.425, 0.423, 0.06, 0, 0.98, 0);
+  for (let i = 0; i < 9; i++) {
+    const a = i * Math.PI * 2 / 9, x = Math.sin(a), z = Math.cos(a);
+    const h = i % 3 ? 0.25 : 0.4;
+    round(band, 0.04, 0.106, h, x * 0.42, 0.96 + h / 2, z * 0.42);
+    oval(pearl, 0.06, 0.064, 0.06, x * 0.42, 0.96 + h, z * 0.42);
+    panel('#00b7b3', 0.09, 0.09, 0.045, x * 0.46, 0.88, z * 0.46).rotation.set(0, a, Math.PI / 4, 'YXZ');
+  }
+  const crown = finish();
+  crown.rotation.z = 0.122;
+  return crown;
+}

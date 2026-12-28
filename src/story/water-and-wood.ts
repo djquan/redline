@@ -3,7 +3,7 @@ import type { Chapter, Speaker } from './director';
 import { TRAVELLER, WORKER, as, chorus, only } from './people';
 
 export const FIN: Required<Speaker> = {
-  name: 'Fin of the Nine Locks', look: { ...TRAVELLER, hair: '#d8efe7', cloth: '#14797c', accent: '#fae9aa', features: ['braids', 'mantle'] },
+  name: 'Fin of the Nine Locks', look: { ...TRAVELLER, hair: '#d8efe7', cloth: '#14797c', accent: '#fae9aa', features: ['braids', 'mantle', 'lock-crown'], cape: true },
 };
 export const LEON: Required<Speaker> = {
   name: 'Leon Moss', look: { ...WORKER, skin: '#613c2d', hair: '#daece0', cloth: '#427148', accent: '#ffb046', features: ['glasses', 'pockets'] },
@@ -11,23 +11,32 @@ export const LEON: Required<Speaker> = {
 
 export const BLUE: Chapter['play'] = async (d, w) => {
   await d.scene('tidecourt');
-  const queen = { ...FIN, id: 'extra-fin', at: { x: 9, y: 4 }, facing: { x: 7, y: 8 } };
+  const queen = { ...FIN, id: 'extra-fin', at: { x: 9, y: 4 }, facing: { x: 10, y: 5 }, holding: { main: 'pipe-wrench' } };
   await d.crowd([queen]);
-  await d.look({ x: 9.6, y: 4.4 }, 1.03);
-  await d.say(null, 'Blue Line. The Drowned Court.', 'The Queen of the Nine Locks is on her knees, trying to get a wrench around a red fire hydrant.');
+  await d.showObject('court-train', true);
+  await d.look({ x: 9.6, y: 3.3 }, 1.03);
+  await d.say(null, 'Blue Line. The Drowned Court.');
+  await d.look({ x: 9.65, y: 4.1 }, 0.49);
+  await d.say(null, 'The Queen of the Nine Locks has a wrench in one hand and half her coronation robes caught in a red fire hydrant.');
   await d.say(FIN, 'Hold the hem, please. There. That’s better. I have to wear this to open Parliament in half an hour.');
+  await d.showObject('court-train', false);
   const sound = await d.roam([
     { id: 'vent', label: 'Listen at the window', at: { x: 7, y: 1 }, height: 2.7 },
     { id: 'fin', label: 'Help the Queen', actor: queen.id, at: queen.at, height: 3.3, purpose: 'lead' },
   ]);
   if (sound === 'vent') {
     w.flag('blue-breath');
-    await d.say(null, 'Beyond the arch a school of children floats past in pairs. They open their mouths together. Ten perfect silver bubbles run up the wall.',
-      'At the top of the window a little brass flap opens. The bubbles go out. The flap sticks.');
-    await d.say(FIN, 'School choir. You should hear them do a round.');
+    await d.look({ x: 6.35, y: 1 }, 0.54);
+    await d.showObject('choir-breath', true);
+    await d.say(null, 'Ten children float up to the window in pairs. They open their mouths together. Ten perfect silver bubbles.');
+    await d.showObject('flap-sticks', true);
+    await d.say(null, 'At the top of the window a little brass flap opens. The bubbles go out. The flap sticks. A girl in a red cap gives it a thump.');
+    await d.say(FIN, 'School choir. That’s Sprat in the red cap. You should hear them do a round.');
   }
-  await d.say(FIN, 'We took the taps off Plover Street to keep the current turning down here. The young have gills. The old still need air.',
-    'I can let you have one pipe back. Tell me which ward you’re willing to put on short breath.');
+  await d.say(FIN, 'We took the water from Plover Street to turn the air pumps. The young have gills. My mother still needs a tank by her bed.');
+  await d.look({ x: 12.3, y: 0.85 }, 0.58);
+  await d.say(null, 'Two pressure gauges. East Ward and West Ward. Both needles just clear of the red.');
+  await d.say(FIN, 'I can give you one pipe back. One ward goes on reserve. There’ll be enough air if they sit still and keep quiet.');
   await chorus(d, w, {
     brannoch: 'I’ve done that sum in a field tent. You go on counting it for the rest of your life.',
     ilyrene: w.has('blue-breath') ? 'Those bubbles are going the wrong way. Who put a one-way valve on the sky?' : 'Your Majesty, supposing we could get the current to turn the other way?',
@@ -56,6 +65,13 @@ export const BLUE: Chapter['play'] = async (d, w) => {
   } else if (tide.id === 'note') {
     await d.say(null, 'You write LEFT on a strip of cloth. A long wait. Then, from the far end of the pipe, a careful quarter turn to the left.');
   } else if (tide.id === 'flap') {
+    await d.look({ x: 6.35, y: 1 }, 0.54);
+    await d.showObject('flap-free', true);
+    await d.look({ x: 6.72, y: 1.41 }, 0.265);
+    await d.cue('knock');
+    w.flag('blue-rehearsal');
+    await d.say(null, 'A twist of the wrench and the hinge comes free. Sprat gives the glass two knocks with a teaspoon. Nine pairs of eyes turn to her.');
+    await d.say(FIN, 'Two knocks means it’s your turn to conduct. She’s been carrying that spoon since September.');
     await d.say(FIN, 'Who knows a song with a long chorus?');
     if (w.along('fizzwick')) await d.say(as('fizzwick'), 'Your Majesty, how long is the school day?');
   } else if (tide.id === 'reed') {
@@ -63,14 +79,16 @@ export const BLUE: Chapter['play'] = async (d, w) => {
   }
   if (tide.id === 'rota') {
     w.flag('blue-ration');
-    await d.say(null, 'Fin writes her own address at the top of the first list. At noon the throne room goes quiet. You can hear the clocks across the water.');
+    await d.look({ x: 12.3, y: 0.85 }, 0.58);
+    await d.showObject('ward-reserve', true);
+    await d.say(null, 'Fin writes her own address first. The west needle drops to reserve. Ten minutes of silence. You can hear the clocks across the water.');
   } else {
     w.flag('blue-air');
     w.judged({ brannoch: 1 });
     await d.say(FIN, 'Oh. Listen to that. Somebody’s whistling. You have to have a little left over to whistle.');
   }
   await d.say(null, 'Fin crimps the blue ticket with her wrench. A line of clear water wells up along the crease.');
-  w.did(w.has('blue-air') ? 'The Nine Locks can breathe without the pipes from Plover Street.' : 'Fin signed the ration order. Each ward loses its air in turn.');
+  w.did(w.has('blue-air') ? 'The Nine Locks can breathe without the pipes from Plover Street.' : 'Fin signed the ration order. The wards take turns on reserve.');
 };
 
 export const GREEN: Chapter['play'] = async (d, w) => {
