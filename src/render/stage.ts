@@ -3,6 +3,7 @@ import { post } from './sixpence';
 import { cyl, glow } from './solids';
 import { rollingRoad, transferSlip } from './depot';
 import { RAIL_START, RAIL_END } from '../rules/trolley';
+import { marketLift, schoolBag } from './market-lift';
 import { flowersCase } from './flowers-case';
 import { lastPages } from './truck-book';
 import { homeGlass, cakeNote } from './home-service';
@@ -53,7 +54,7 @@ import { lunchLine } from './lunch-line';
 import { exchange } from './call-book';
 import { suds } from './suds';
 import { tideCourt } from './tidecourt';
-import type { RoofMove, SudsMove, BlueMove, GreenMove, SupperShot, Bystander, StoryShot } from '../story/director';
+import type { BagLocation, RoofMove, SudsMove, BlueMove, GreenMove, SupperShot, Bystander, StoryShot } from '../story/director';
 import { type Placed, footprintOf, propDef } from '../world/props';
 import type { Scene, TimeOfDay } from '../world/scenes';
 import { arrangeMarkers, edgeButton, explorationFrame, tipReaches } from './markers';
@@ -239,6 +240,7 @@ export class Stage {
   private performance?: Performance;
   private cutCamera = false;
   private rooftop?: ReturnType<typeof lunchLine>;
+  private satchel?: ReturnType<typeof schoolBag>;
   private calls?: ReturnType<typeof exchange>;
   private washers?: ReturnType<typeof suds>;
   private locks?: ReturnType<typeof tideCourt>;
@@ -399,6 +401,7 @@ export class Stage {
       else this.set.add(b.o);
       if (b.p.prop === 'school-car') this.rollers = rollingRoad(b.o);
       if (scene.id === 'studio' && b.p.prop === 'parcel') b.o.name = 'dispatch-case';
+      if (scene.id === 'market' && (b.p.prop === 'pylon' || b.p.prop === 'keg')) b.o.name = 'clear-for-lift';
       if (scene.id === 'creek' && b.p.y < 7 && b.p.prop.startsWith('pine')) frostPine(b.o);
       if (b.p.prop === 'ghost-tower') {
         const body = b.o.getObjectByName('thornwood-bell');
@@ -765,6 +768,7 @@ export class Stage {
     this.leaveLog?.();
     this.leaveLog = undefined;
     this.camp = undefined;
+    this.satchel = undefined;
     this.calls = undefined;
     this.rooftop = undefined;
     this.washers = undefined;
@@ -1211,6 +1215,19 @@ export class Stage {
       return;
     }
     if (roof) await this.transition(animate, name === 'roof-hot' || name === 'roof-bandstand' || name === 'roof-change' ? 1.65 : 0.75, t => roof.move(name, t));
+  }
+
+  async liftMarketTrain(animate: boolean) {
+    if (this.set.getObjectByName('market-lift')) return;
+    const move = marketLift(this.set, this.units);
+    move(0);
+    await this.transition(animate, 3.5, move);
+  }
+
+  async schoolBag(location: BagLocation, visible: boolean, animate: boolean) {
+    this.satchel ??= schoolBag(this.set, this.units);
+    const move = this.satchel.place(location, visible);
+    if (move) await this.transition(animate, 0.58, move);
   }
 
   async openFlowers(animate: boolean) {
@@ -2680,6 +2697,7 @@ export class Stage {
     this.track.material.opacity = instant ? 0.92 : 0.85 + Math.sin(t * 5) * 0.14;
     this.dawn?.tick(dt, instant);
     this.rooftop?.tick(t, !instant && this.units.has('extra-sanjay'));
+    this.satchel?.tick();
     this.calls?.tick();
     this.washers?.tick(t, instant);
     this.locks?.tick(t, dt, instant);

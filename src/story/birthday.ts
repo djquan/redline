@@ -136,7 +136,8 @@ async function game(d: Director, w: World, em: Required<Speaker>) {
 }
 
 async function bag(d: Director, w: World) {
-  await d.look({ x: 12, y: 4 }, 0.78);
+  await d.look({ x: 12, y: 4 }, w.has('deliver-bag') || w.has('bag-home') ? 0.54 : 0.78);
+  if (w.has('deliver-bag') || w.has('bag-home')) await d.showObject('schoolbag-sylvie', true);
   if (w.has('deliver-bag')) {
     await d.say(null, 'You hand Sylvie the bag May caught as the luggage cars went under. She puts her hand through the strap. It won’t go past her elbow.');
     await d.say(SYLVIE, 'Where do I sign?');
@@ -235,7 +236,7 @@ async function visit(d: Director, w: World, em: Required<Speaker>) {
       { id: 'party-rings', label: 'Play ring toss', at: { x: 15, y: 9 }, height: 2.39, done: w.has('played-rings'),
         gatherAt: [{ x: 16, y: 12 }, { x: 16, y: 13 }, { x: 17, y: 12 }, { x: 17, y: 13 }] },
       { id: 'party-photo', label: 'Niles · Photograph', at: { x: 17, y: 4 }, actor: 'extra-niles', done: w.has('ball-photo') },
-      { id: 'party-bag', label: w.has('deliver-bag') ? 'Give Sylvie her bag' : 'Sylvie', at: { x: 12, y: 4 }, actor: 'extra-sylvie', done: w.has('party-sylvie') },
+      { id: 'party-bag', label: w.has('deliver-bag') && !w.has('bag-home') ? 'Give Sylvie her bag' : 'Sylvie', at: { x: 12, y: 4 }, actor: 'extra-sylvie', done: w.has('party-sylvie') },
       { id: 'party-field', label: w.has('shoe-home') ? 'Nico and Shoe' : 'Nico', at: { x: 4, y: 4 }, actor: 'extra-nico', done: w.has('party-nico') },
       { id: 'party-cake', label: 'Blow out the candles', at: { x: 10, y: 4 }, height: 4.18, purpose: 'lead',
         gatherAt: [{ x: 10, y: 6 }, { x: 11, y: 6 }, { x: 11, y: 7 }, { x: 10, y: 7 }] },

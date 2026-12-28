@@ -24,6 +24,7 @@ async function shelter(d: Director, w: World) {
   const em = reflection(w);
   await d.scene('market', 'dusk');
   await sprouts(d, w);
+  if (w.has('bag-waiting')) await d.showObject('schoolbag-cart', true);
   await d.crowd(market(em));
   await d.look({ x: 3.3, y: 5 }, 0.91);
   await d.say(null, 'Friday evening. On the way back to Union Market, Em stops at every shop window. Sometimes there’s a face in the glass. Sometimes there are two.');
@@ -108,11 +109,13 @@ async function luggage(d: Director, w: World) {
   await d.look(luz.at, 0.66);
   await d.say(LUZ, 'We’ve got two shifts on the board downstairs now. One to take the calls and one to see the first one gets their dinner.');
   if (w.has('bag-waiting')) {
-    await d.say(null, 'On the cart is the school bag May rescued. A corner of the flap has come loose. Four letters in purple ink. SYLV.');
+    await d.look({ x: 11.52, y: 4.68 }, 0.51);
+    await d.say(null, 'Hanging from the cart is the school bag May rescued. A corner of the flap has come loose. Four letters in purple ink. SYLV.');
     const pick = await d.choose(LUZ, 'Know anybody?', [
       { id: 'deliver-bag', text: '“Sylvie Bell. I’m going there tomorrow.”' },
       { id: 'tell-bag', text: 'Leave the address. Let her come and claim it.' },
     ]);
+    if (pick.id === 'deliver-bag') await d.showObject('schoolbag-cart', false);
     w.unflag('bag-waiting');
     w.flag(pick.id);
     await d.say(LUZ, pick.id === 'deliver-bag' ? 'Get her to sign here for me, will you?' : 'I’ll have a word with her. Let her know there’s no charge.');

@@ -172,7 +172,7 @@ export function brakeStand() {
 }
 
 /** A passing coach, seen through the front windows from the brake crew's roof. */
-export function highCoach() {
+export function highCoach(atMarket = false) {
   const car = new THREE.Group(), hands = new THREE.Group();
   const burgundy = mat('#9c3035'), iron = mat('#2f303c'), roof = mat('#4c5362'), cream = mat('#f0ce8c');
   const aureole = glow('#ffbd60', 1.12), shadow = mat('#53323a'), palm = mat('#804438'), cuff = mat('#33646a');
@@ -203,9 +203,11 @@ export function highCoach() {
     }
   }
   for (let i = 0; i < 7; i++) {
+    if (atMarket && i === 3) continue;
     const x = 2.31 * (i - 3), h = 3.14 + (i * 4 % 5) * 0.12;
     box(car, 2.19, 1.86, 0.09, x, 2.5, 1.68, iron);
     box(car, 2.03, 1.65, 0.06, x, 2.6, 1.74, aureole);
+    if (atMarket) continue;
     cyl(car, 0.39, 0.38, 0.12, x, h - 0.06, 1.78, shadow, 10).rotation.x = Math.PI / 2;
     box(car, 0.63, h - 2.68, 0.09, x, 2.59, 1.79, shadow);
     for (const side of [-1, 1]) {

@@ -184,27 +184,53 @@ async function above(d: Director, w: World) {
   w.did('The train crossed above the street. Every brake held.');
 }
 
+function passengers(): Bystander[] {
+  return [
+    here({ name: 'A passenger in two coats', look: { ...WORKER, cloth: '#435c76', hair: '#d6c3a1', features: ['beard', 'glasses'] } }, 'rider-1', 7, 8, 6, 8),
+    here({ name: 'A girl from the train', look: { ...TRAVELLER, scale: 0.69, cloth: '#ffcb55', features: ['braids', 'red-sneakers'] } }, 'rider-2', 13, 8, 14, 8),
+    here({ name: 'A father', look: { ...WORKER, skin: '#74392e', cloth: '#558e73', features: ['beard'] } }, 'rider-3', 14, 8, 13, 8),
+    here({ name: 'A passenger in green', look: { ...TRAVELLER, skin: '#bd7856', cloth: '#277a73', features: ['cap'] } }, 'rider-4', 8, 8, 8, 10),
+    here({ name: 'An auction clerk', look: { ...WORKER, hair: '#c4875b', cloth: '#be5f37', features: ['pockets'] } }, 'rider-5', 16, 8, 17, 7),
+    here({ name: 'A passenger at the apple stall', look: { ...WORKER, hair: '#aca792', features: ['cap', 'glasses'] } }, 'rider-6', 8, 2, 9, 1),
+    here({ name: 'A passenger in yellow', look: { ...TRAVELLER, cloth: '#c99832', features: ['braids'] } }, 'rider-7', 10, 2, 10, 1),
+    here({ name: 'A boy counting apples', look: { ...TRAVELLER, scale: 0.73, cloth: '#614485', features: ['red-sneakers'] } }, 'rider-8', 11, 2, 10, 2),
+    here({ name: 'A streetcar driver', look: { ...WORKER, cloth: '#744d74', features: ['mail-cap'] } }, 'rider-9', 13, 3, 13, 2),
+  ];
+}
+
 async function lostProperty(d: Director, w: World) {
-  await d.scene('market', 'night');
-  await d.crowd([here(LUZ, 'luz', 9, 7, 10, 7), here(FLOWERS, 'may', 10, 7, 9, 7), here(SYLVIE, 'sylvie', 9, 6, 10, 7)]);
-  await d.look({ x: 9.5, y: 6.7 }, 0.85);
-  await d.say(null, 'The pavement lifts. Eight cars empty onto the cobbles. There are so many people the ones at the front have to step into the apple stalls.');
+  await d.scene('market', 'night', { marks: [{ x: 6, y: 8 }, { x: 5, y: 8 }, { x: 6, y: 9 }, { x: 5, y: 9 }] });
+  await d.crowd([{ ...here(LUZ, 'luz', 9, 8, 10, 8), offset: { x: -0.03, y: 0.42 },
+    ...(w.has('live-witness') && { holding: { main: 'lit-phone' } }) },
+    { ...here(SYLVIE, 'sylvie', 11, 8, 10, 8), offset: { x: 0.26, y: 0.52 } }, ...passengers(),
+    here(FLOWERS, 'may', 10, 8, 9, 8)]);
+  await d.look({ x: 10.1, y: 6.55 }, 0.99);
+  await d.showObject('market-lift', true);
+  await d.showObject('schoolbag-may', true);
+  await d.say(null, 'The pavement lifts. Eight cars empty onto the cobbles. The first people off the train are already buying apples.');
+  await d.look({ x: 10.1, y: 7.72 }, 0.55);
   await d.say(FLOWERS, 'I thought you’d be taller. Over the phone you sounded tall.');
   await d.say(LUZ, 'Four cars still below. Nobody’s hurt. May, you’re squeezing my arm.');
-  await d.say(FLOWERS, 'I got a hand in as the doors closed. Just one hand.');
-  const bag = await d.choose(FLOWERS, 'It’s somebody else’s bag. Oh, Lord. What do I do?', [
+  await d.say(FLOWERS, 'I reached for my red case as the doors shut. Look what came out instead.');
+  const bag = await d.choose(FLOWERS, 'A little blue school bag. What do I do with it?', [
     ...only(w.has('live-witness'), { id: 'roll', text: 'Ask over the open line. The whole train can hear us.' }),
     ...only(w.has('measured'), { id: 'chalk', text: 'Compare the pencil marks on the handle to Ada’s.', why: 'A familiar hand' }),
     { id: 'search', text: 'Read the initials. Find the owner in the crowd.', check: { skill: 'society', dc: 21 } },
     { id: 'list', text: 'Leave it with Luz. There’s time to get this right.' },
   ]);
   if (bag.id === 'list' || bag.passed === false) {
+    if (bag.passed === false) await d.say(null, 'You get three people with the right initials, all of whom insist they’ve never been to school.');
+    await d.showObject('schoolbag-luz', true);
     w.flag('bag-waiting');
     await d.say(LUZ, 'I’ll take the first watch. That way if somebody comes back for it I can tell them what happened to the rest.');
   } else {
+    await d.say(null, bag.id === 'roll' ? '“S. B.,” Luz calls into the phone. The initials come back from eight cars. A hand goes up right beside you.'
+      : bag.id === 'chalk' ? 'The same backward five as the one beside Ada’s height mark. Sylvie runs a finger over the pencil grooves.'
+      : 'You get as far as “S. B.” and someone in the front row says, “Can I see that?”');
+    await d.showObject('schoolbag-sylvie', true);
     w.flag('bag-home');
     await d.say(SYLVIE, 'It’s got my name on it. In my handwriting. This is my school bag.');
-    await d.say(null, 'Inside, a pot of glue, a biscuit wrapped in wax paper, and a permission slip for a school trip to First Station. The date is tomorrow.');
+    await d.say(null, 'Inside, a pot of glue, a biscuit wrapped in wax paper, a little locked tin and a permission slip for a school trip to First Station. The date is tomorrow.');
   }
   await d.say(FLOWERS, 'Promise me the ones on your list won’t have to wait another sixty years.');
   w.did('Eight passenger cars reached the market. Four carriages of lost property remain below.');

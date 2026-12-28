@@ -120,7 +120,15 @@ export function cityPapers(t: Tale) {
     : 'One ring to ask ' + ray + ' to play. Two to go home. She can hear you from the signal box.' });
   if (has('birthday-list')) items.unshift({ icon: 'note', name: 'Em’s guest list', text: invitation(t) });
   if (link) items.push({ icon: 'route', name: SERVICES[link].name, text: SERVICES[link].note });
-  if (has('deliver-bag') && !has('bag-home')) items.push({ icon: 'note', name: 'Sylvie’s school bag', text: 'Bring it to the birthday party. Luz needs a signature.' });
+  if (has('bag-waiting')) items.push({ icon: 'note', name: 'The blue school bag', text: has('two-invites')
+    ? 'May left it with Luz at Lost Property. The strap has two initials in purple ink.' : 'Luz has the bag May caught at the lift. Check back at Lost Property in Union Market.' });
+  else if (has('bag-home') || has('deliver-bag') || has('tell-bag')) {
+    const note = has('tell-bag') ? (has('party-sylvie') ? 'Sylvie wants the little tin from the bottom. Luz can keep the bag.' : 'Luz will get word to Sylvie about her bag.')
+      : has('deliver-bag') ? (has('bag-home') ? 'Sylvie gave you her signature at the ball field. The S still leans to the left.' : 'Bring it to the birthday party. Luz needs a signature.')
+      : has('party-sylvie') ? 'Birdie knew the combination on the tin. It was Niles’s birthday.'
+      : has('bag-returned') ? 'Luz found the name under the flap and took the bag to Sylvie.' : 'A permission slip from forty years ago. A school trip to First Station, dated tomorrow.';
+    items.push({ icon: 'note', name: 'Sylvie’s school bag', text: note });
+  }
   if (has('lock-open')) {
     const present = gift(t.flags);
     const name = has('em-home') ? 'Em · The Clock Room' : has('em-called') ? 'Em · Farragut North' : 'Esther Lane · The signal box';

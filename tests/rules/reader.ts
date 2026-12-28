@@ -112,6 +112,10 @@ export async function read(seed: number, o: { play?: Play; fullCampaign?: boolea
         if (item.startsWith('loft-') && scene !== 'loft') wrong('no clock window here');
         if ((item.startsWith('birthday-') || item.startsWith('quoit-')) && scene !== 'birthday') wrong('no birthday here');
         if (item.startsWith('service-') && scene !== 'market') wrong('no market phone here');
+        if ((item === 'market-lift' || item === 'schoolbag-may' || item === 'schoolbag-luz' || item === 'schoolbag-cart' || item === 'porter-case') && scene !== 'market') wrong('not at Union Market');
+        if (item === 'schoolbag-sylvie' && scene !== 'market' && scene !== 'birthday') wrong('no school bag here');
+        if ((item === 'flowers-case' || item === 'flowers-open') && scene !== 'runout') wrong('not at the school train');
+        if ((item === 'call-lamps' || item === 'call-receiver') && scene !== 'exchange') wrong('not at the exchange');
         if (item.startsWith('distance-') && scene !== 'distance') wrong('no dial here');
         if (item.startsWith('lock-') && scene !== 'lock') wrong('no lock chamber here');
         if ((item.startsWith('first-') || item.startsWith('spillway-')) && scene !== 'first') wrong('no front doors or call point here');

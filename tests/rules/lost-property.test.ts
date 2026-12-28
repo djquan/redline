@@ -1,0 +1,38 @@
+import { expect, test } from 'vitest';
+import { cityPapers } from '../../src/story/network-notes';
+import { read } from './reader';
+
+function market(bag: string, later: string, through: string, quit: number, luck = 1) {
+  const plan = ['exchange', '314', 'live', 'laundry', 'refund', 'vote', 'divide', bag, later, 'call-niles'];
+  return read(52, { fullCampaign: true, through, quit, luck,
+    lean: (cs, w) => w.has('market-hearing') ? plan.find(id => cs.some(c => c.id === id)) : undefined,
+    visit: ids => ['cord', 'luz-news', 'blue-wire', 'party-bag', 'party-cake'].find(id => ids.includes(id)) });
+}
+
+test('Car Three passes the initials along and Sylvie answers from in front of the train', async () => {
+  const trip = await market('roll', 'deliver-bag', 'rescue', 0.17);
+  expect(trip.problems).toEqual([]);
+  expect(trip.tale.flags).toEqual(expect.arrayContaining(['city-divide', 'bag-home']));
+  expect(trip.lines.join(' ')).toContain('S. B.');
+  expect(cityPapers(trip.tale).find(p => p.name === 'Sylvie’s school bag')?.text).toContain('First Station');
+});
+
+test('failed identification leaves a clue and the school bag for Luz', async () => {
+  const trip = await market('search', 'deliver-bag', 'rescue', 0.1, 0);
+  expect(trip.problems).toEqual([]);
+  expect(trip.tale.flags).toContain('bag-waiting');
+  expect(trip.lines.join(' ')).toContain('three people');
+  expect(cityPapers(trip.tale).find(p => p.name === 'The blue school bag')?.text).toContain('Luz');
+});
+
+test.each(['deliver-bag', 'tell-bag'])('the purple letters follow the bag from Car Three to Saturday · %s', async answer => {
+  const trip = await market('list', answer, 'birthday', 0.15);
+  expect(trip.problems).toEqual([]);
+  expect(trip.tale.flags).toEqual(expect.arrayContaining([answer, 'party-sylvie']));
+  expect(trip.tale.flags).not.toContain('bag-waiting');
+  expect(trip.tale.flags.includes('bag-home')).toBe(answer === 'deliver-bag');
+  const papers = cityPapers(trip.tale).filter(p => p.name.includes('school bag'));
+  expect(papers).toHaveLength(1);
+  expect(papers[0]?.text).toContain(answer === 'deliver-bag' ? 'signature' : 'tin');
+  expect((await market('list', answer, 'birthday', 0)).tale).toEqual(trip.tale);
+});
