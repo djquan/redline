@@ -29,6 +29,7 @@ import { inspectFind, signalLamp, teaCart } from './platform-finds';
 import { showPrint, type Closeup } from './closeup';
 import { registerPaper } from './street-register';
 import { inspectEvidence } from './window-clues';
+import { inspectPane, lostWindow } from './watchlight';
 import { chocolateCoin, delaySlip, rescueTicket, returnedFind } from './receipt';
 import { inspectMail } from './nell';
 import { firstSnow } from './first-snow';
@@ -733,6 +734,7 @@ export class Stage {
     const ticket = typeof shot === 'object' && 'request' in shot;
     const lamp = typeof shot === 'object' && 'lamp' in shot;
     const rescue = typeof shot === 'object' && 'rescueTicket' in shot;
+    const crossword = typeof shot === 'object' && 'crossword' in shot;
     const delay = typeof shot === 'object' && 'delaySlip' in shot;
     const receipt = typeof shot === 'object' && 'receipt' in shot;
     const parcel = shot === 'for-denise' || shot === 'for-marcus';
@@ -740,7 +742,7 @@ export class Stage {
     const evidence = shot === 'lunch-note' || shot === 'phone-plate' || shot === 'claim-form' || shot === 'matched-claim' || shot === 'dance-card' || shot === 'orchard-envelope' || shot === 'orchard-note';
     const mail = shot === 'nell-envelope' || shot === 'pencil-rubbing' || shot === 'found-tag';
     const returning = shot === 'returned-phone' || shot === 'voice-note';
-    if (reverse || photo || street || ticket || lamp || receipt || rescue || delay || shot === 'chocolate-coin' || parcel || bench || mail || evidence || shot === 'first-snow' || returning || shot === 'call-back' || shot === 'glass' || shot === 'chip' || shot === 'one-way') {
+    if (reverse || photo || street || ticket || lamp || receipt || rescue || crossword || delay || shot === 'chocolate-coin' || parcel || bench || mail || evidence || shot === 'first-snow' || returning || shot === 'call-back' || shot === 'glass' || shot === 'chip' || shot === 'one-way') {
       const owner = this.units.get(shot === 'chip' ? 'foe-1' : returning ? 'extra-denise' : hero);
       if (!owner) return;
       this.dismissCloseup();
@@ -751,6 +753,7 @@ export class Stage {
         : lamp ? signalLamp(shot.stamp)
         : receipt ? returnedFind(shot)
         : rescue ? rescueTicket(shot.rescueTicket)
+        : crossword ? inspectPane(shot.crossword)
         : delay ? delaySlip(shot.delaySlip)
         : shot === 'chocolate-coin' ? chocolateCoin()
         : bench ? inspectFind(shot)
@@ -768,6 +771,7 @@ export class Stage {
     const act = performanceFor(shot, this.goal, this.units, hero, this.set);
     if (!act) return;
     this.cutCamera = true;
+    if (shot === 'pike' || shot === 'pike-lit' || shot === 'pike-oil') return this.bounceLight(act, new THREE.Vector3(1.4, 1.8, 2.9));
     if (shot === 'hand-crank' || shot === 'gate-up') return this.bounceLight(act, new THREE.Vector3(1.45, 1.72, 2.92));
     if (shot === 'first-bed' || shot === 'bed-asleep') return this.bounceLight(act, new THREE.Vector3(1.7, 2.25, 3.75));
     if (shot === 'first-archer' || shot === 'chalk-road' || shot === 'on-three') return this.bounceLight(act, new THREE.Vector3(1.5, 2.1, 2.4));
@@ -916,6 +920,10 @@ export class Stage {
       cart.position.copy(cellCenter({ x: 18, y: 4 }));
       this.steam = steamRibbon(cart, 'tea-steam', 0.4, 2.12, 0);
       this.set.add(cart);
+      return;
+    }
+    if (name === 'watch-pane' && visible && !this.set.getObjectByName(name)) {
+      this.set.add(lostWindow());
       return;
     }
     if (name === 'unclaimed-sneaker' && visible && !this.set.getObjectByName(name)) {

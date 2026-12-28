@@ -815,3 +815,37 @@ test('a guest can suggest Mouse’s slip and hear the previous driver at the sam
   }
   expect(errors).toEqual([]);
 });
+
+test('a guest can send the watch up Vic’s steps and see the same word and lamp as the host', async ({ page: host, browser }) => {
+  test.setTimeout(tableTimeout);
+  const { friend, errors } = await sitDown(host, browser, 'window', ['maren', 'brannoch'], w => {
+    w.tale.letter = { id: 'dark', to: 'Robin' };
+    w.flag('radio-air');
+  });
+  const both = [host, friend];
+  const arrive = (selector: string) => Promise.all(both.map(p => pages(p, () => p.locator(selector).isVisible())));
+  for (const selector of ['[data-choice=investigate]', '.marker:has-text("Fogged glass")']) {
+    await arrive(selector);
+    await host.locator(selector).click();
+  }
+  const steps = '[data-choice=write-steps]';
+  await arrive(steps);
+  for (const p of both) {
+    await expect(p.locator('.dialogue h2')).toHaveText('Oona Pike');
+    await expect.poll(() => p.evaluate(() => !!window.redline.stage.units.get('extra-pike')?.actor.root.getObjectByName('pike-lamp'))).toBe(true);
+  }
+  await friend.locator(steps).click();
+  await expect(host.locator(steps)).toContainText('Bob would do this', slow);
+  await host.locator(steps).click();
+  for (const p of both) {
+    await expect(p.locator('.dialogue:visible')).toContainText('You write STEPS', slow);
+    await expect.poll(() => p.evaluate(() => !!window.redline.stage.world.getObjectByName('one-steps'))).toBe(true);
+  }
+  await arrive('.marker:has-text("Ring for service")');
+  for (const p of both) {
+    await expect(p.locator('.marker:has-text("Fogged glass")')).toHaveCount(0);
+    await p.locator('.open-pack').click();
+    await expect(p.locator('.story-items')).toContainText('Show it to Vane');
+  }
+  expect(errors).toEqual([]);
+});

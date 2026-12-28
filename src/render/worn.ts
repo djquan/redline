@@ -153,7 +153,17 @@ function liveWire() {
   return finish();
 }
 
+function matchSafe() {
+  const { panel, oval, finish } = swatch('match-safe');
+  panel('#914128', 0.195, 0.22, 0.068, 0, -0.016, 0);
+  panel('#ffb856', 0.218, 0.044, 0.079, 0, 0.083, 0);
+  panel('#fff2bc', 0.029, 0.136, 0.019, -0.01, -0.046, 0.038, -0.42);
+  oval('#fd4c32', 0.03, 0.039, 0.024, 0.023, 0.018, 0.05);
+  return finish();
+}
+
 const fasteners = [
+  ['last-match', matchSafe],
   ['badge', badge], ['token', token], ['transfer', slip], ['sneer', glare], ['scratcher', scratcher], ['whistle', whistle],
   ['half-ticket', halfTicket], ['compass', () => dial(false)], ['minute', () => dial(true)],
 ] as const;

@@ -1,3 +1,4 @@
+import { crosswordWaiting } from './pack';
 import { BOONS } from '../rules/boons';
 import type { Cast } from '../rules/monster';
 import type { Director } from './director';
@@ -232,7 +233,10 @@ export function radioNotes(w: World): string[] {
   const call = CALLS[letter.id];
   if (w.has('radio-air') || w.has('radio-line')) return [to, w.has('radio-air')
     ? `You put ${call.caller} on the air. Lou will help hold the doors.`
-    : `You answered ${call.caller} in private. You kept Lou’s earpiece.`, 'Finish this story to file the reply in Dead Letters.'];
+    : `You answered ${call.caller} in private. You kept Lou’s earpiece.`,
+    ...(crosswordWaiting(w.tale)
+      ? ['Vic left you a crossword on a fogged pane at Lost Property.'] : []),
+    'Finish this story to file the reply in Dead Letters.'];
   if (w.has('radio-invited')) return [to, `${call.caller} is waiting at Studio B. Check the phone and the dispatch case before opening the microphone.`,
     ...(w.has('radio-heard') ? [`On the phone · ${call.request}`] : []),
     ...(w.has('radio-read') ? [`In the case · ${call.exhibit}`] : [])];

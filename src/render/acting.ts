@@ -2,6 +2,7 @@ import { elevenOff } from './eleven';
 import { rememberYou } from './phone';
 import { receivePhoto } from './second-print';
 import { atTheSlate, drawRoad, firstBed } from './blue-house';
+import { watchKeeper } from './watchlight';
 import * as THREE from 'three';
 import type { Neighbor } from '../story/street-names';
 import type { ActingShot } from '../story/director';
@@ -392,6 +393,7 @@ export function performanceFor(shot: ActingShot, at: THREE.Vector3, cast: Readon
       return whitlocks(shot, at, cast, set);
     case 'dance-hob': case 'dance-you': return lesson(at, cast, shot === 'dance-hob' ? 'extra-hob' : hero);
     case 'return-shoe': case 'lost-shoe': return lastCar(at, cast, shot === 'return-shoe');
+    case 'pike': case 'pike-lit': case 'pike-oil': return watchKeeper(shot, at, cast);
     case 'hand-crank': case 'gate-up': return fareGate(at, cast, set, shot === 'gate-up');
     case 'broken-wave': case 'listening': return brokenWave(at, cast, shot === 'listening');
     case 'finished-wave': case 'reply-jo': return onTheTrain(at, cast, hero, shot === 'reply-jo');

@@ -13856,3 +13856,65 @@ for (const use of [true, false]) test(`Mouse’s two minutes at Farragut · ${us
   await page.locator('.open-pack').tap();
   await expect(page.locator('.story-items')).toContainText('Robin held');
 });
+
+for (const light of [true, false]) test(`Vic’s crossword at Lost Property · ${light ? 'light the watch' : 'return the lamp'}`, async ({ page }) => {
+  await page.setViewportSize(light ? { width: 344, height: 545 } : { width: 751, height: 390 });
+  const settings = { largeText: true, reduceMotion: light };
+  await openStory(page, 'window', tale(['maren', 'pip', 'brannoch'], w => {
+    w.tale.letter = { id: 'dark', to: 'Robin' };
+    w.flag(light ? 'radio-line' : 'radio-air');
+    if (light) w.find(w.you.id, 'earpiece', 'Lou’s Earpiece');
+  }), 7, settings);
+  await page.locator('.dialogue:visible .next').tap();
+  await expect(page.locator('[data-choice=investigate]')).toContainText('Vic left you a crossword');
+  await page.locator('[data-choice=investigate]').tap();
+  const pane = page.locator('.marker:has-text("Fogged glass")'), talk = page.locator('.dialogue:visible');
+  const next = talk.locator('.next');
+  await expect(pane).toBeVisible();
+  await expect(page.locator('.marker:has-text("Ring for service")')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => window.redline.stage.world.getObjectByName('watch-pane')?.visible)).toBe(true);
+  await pane.tap();
+  await expect(talk).toContainText('NIGHTLIGHT');
+  await expect.poll(() => readableInsert(page, 'one-down')).toBe(true);
+  await next.tap();
+  await expect(page.locator('.speaker-name')).toHaveText('Oona Pike');
+  await expect.poll(() => page.evaluate(() => {
+    const stage = window.redline.stage, root = stage.units.get('extra-pike')?.actor.root;
+    if (!root?.visible) return false;
+    return ['head', 'pike-lamp'].every(key => {
+      const part = root.getObjectByName(key);
+      if (!part) return false;
+      const p = stage.project(part.getWorldPosition(root.position.clone()));
+      return document.elementFromPoint(p.x, p.y) === stage.renderer.domElement;
+    });
+  })).toBe(true);
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.speaker-name')).toHaveText('Oona Pike');
+  await reach(page, light ? '[data-choice=write-light]' : '[data-choice=write-steps]');
+  await expect.poll(() => readableInsert(page, light ? 'one-light' : 'one-steps')).toBe(true);
+  await expect.poll(() => page.evaluate(() => window.redline.stage.world.getObjectsByProperty('visible', true)
+    .filter(part => part.name.startsWith('watch-signal-')).length)).toBe(light ? 4 : 3);
+  await next.tap();
+  await expect(page.locator('.speaker-name')).toHaveText('Oona Pike');
+  await next.tap();
+  await expect(page.locator('.marker:has-text("Ring for service")')).toBeVisible();
+  await expect(pane).toHaveCount(0);
+  const after = (await saved(page)).tale;
+  expect(after.flags).toContain(light ? 'pike-light' : 'pike-steps');
+  expect(await page.evaluate(() => window.redline.stage.units.has('extra-pike'))).toBe(false);
+  await page.locator('.open-pack').tap();
+  if (light) {
+    expect(await worn(page)).toContain('you/last-match/chest');
+    await expect(page.locator('.pack')).toContainText('Pike’s Last Match');
+    await expect(page.locator('.pack')).toContainText('Night Watch');
+    return;
+  }
+  await expect(page.locator('.story-items')).toContainText('Show it to Vane');
+  await openStory(page, 'street', after, 7, settings);
+  await reach(page, '[data-choice=lamp-oil]');
+  await expect(talk).toContainText('oil');
+  await expect.poll(() => page.evaluate(() => !!window.redline.stage.world.getObjectByName('pike-lamp'))).toBe(true);
+  await reach(page, '.dialogue:has-text("the arrow off") .next');
+  await expect.poll(async () => (await saved(page)).tale.flags).toEqual(expect.arrayContaining(['street-peace', 'oil-returned']));
+});

@@ -26,7 +26,7 @@ export interface CookingShot { cooks: Recipe['cooks']; speaking: Mate }
 export interface SupperShot { meal: Recipe['id'] | undefined; moment: 'gate' | 'steam' | 'stay' }
 export interface LampShot { lamp: true; stamp?: Stamp }
 export interface ReceiptShot { receipt: string; silver: number; note: string; stamp?: Stamp }
-export type ActingShot = { eleven: string[] } | { secondPrint: Mate } | 'on-three' | 'first-bed' | 'bed-asleep' | 'first-archer' | 'chalk-road' | 'blue-slate' | { artists: readonly [Mate, Mate] } | 'local-board' | { wave: string } | { atKettle: Recipe['id'] } | KnotsShot | CampShot | CookingShot | SupperShot | 'watch-floor' | 'clean-boots' | 'tracker' | 'dent' | 'salute' | 'chair'
+export type ActingShot = 'pike' | 'pike-lit' | 'pike-oil' | { eleven: string[] } | { secondPrint: Mate } | 'on-three' | 'first-bed' | 'bed-asleep' | 'first-archer' | 'chalk-road' | 'blue-slate' | { artists: readonly [Mate, Mate] } | 'local-board' | { wave: string } | { atKettle: Recipe['id'] } | KnotsShot | CampShot | CookingShot | SupperShot | 'watch-floor' | 'clean-boots' | 'tracker' | 'dent' | 'salute' | 'chair'
   | 'dry-bank' | 'spotted-fish' | 'room-for-two' | 'bank-supper' | 'bench-supper'
   | 'aldis' | 'under-gate' | 'find-wren' | 'hess' | 'bran' | 'take-stock' | 'last-touch'
   | 'still-up' | 'shout' | 'the-order' | 'shout-lass' | 'drop-it'
@@ -47,7 +47,7 @@ export type ActingShot = { eleven: string[] } | { secondPrint: Mate } | 'on-thre
   | 'third-cup' | 'tea-for-two' | 'sip' | 'shared-sip' | 'hessa-cup' | 'cup-by-the-fire' | 'red-wool'
   | 'across-camp' | 'red-scarf' | 'the-child' | 'sit-down' | 'walk-home'
   | 'glass' | 'chip' | 'call-back' | 'voice-note' | 'returned-phone' | 'listen-again' | 'gray-coat' | 'collar-tag' | 'timetable' | 'broken-wave' | 'hand-crank' | 'gate-up' | 'listening' | 'finished-wave' | 'reply-jo' | 'return-shoe' | 'lost-shoe' | 'sole' | 'bells' | 'promise' | 'sleeve' | 'chant' | 'register' | 'route-end' | 'ink-blot' | 'warning' | 'first' | 'erased';
-export type StoryShot = ActingShot | 'first-snow' | { delaySlip: string } | { photoBack: PhotoBack } | { register: StreetName[] } | ReceiptShot | { rescueTicket: [string, string] } | LampShot | { request: string };
+export type StoryShot = ActingShot | { crossword: 'blank' | 'light' | 'steps' } | 'first-snow' | { delaySlip: string } | { photoBack: PhotoBack } | { register: StreetName[] } | ReceiptShot | { rescueTicket: [string, string] } | LampShot | { request: string };
 export type StreetShot = 'glove' | 'first-rain' | 'last-car' | 'clearing' | 'pulse';
 /** Change the framing between pages while keeping the whole speech one save point. */
 export type Cut = { line: number; at: Pt; wide: number; reveal?: StoryObject }
@@ -55,7 +55,7 @@ export type Cut = { line: number; at: Pt; wide: number; reveal?: StoryObject }
   | { shots: readonly (StreetShot | null)[] }
   | { photograph: Look[] }
   | { keepsakes: readonly Mate[]; pending: readonly Mate[] };
-export type StoryObject = BedStory | 'sleeping-archer' | 'chalk-road' | `blue-house:${Mate}:${Mate}` | `house-address:${string}` | 'house-curtains' | 'house-note' | 'house-smudge' | 'house-request' | 'house-path' | 'house-light' | CampDetail | 'check-pockets' | 'kettle-patrons' | 'feed-tern' | 'watch-tally' | 'wardens-pay' | 'borrowed-purse' | 'lift-cloth' | 'hob-card' | 'card-back'
+export type StoryObject = 'watch-pane' | BedStory | 'sleeping-archer' | 'chalk-road' | `blue-house:${Mate}:${Mate}` | `house-address:${string}` | 'house-curtains' | 'house-note' | 'house-smudge' | 'house-request' | 'house-path' | 'house-light' | CampDetail | 'check-pockets' | 'kettle-patrons' | 'feed-tern' | 'watch-tally' | 'wardens-pay' | 'borrowed-purse' | 'lift-cloth' | 'hob-card' | 'card-back'
   | `stamp-press:${string}` | 'wet-trail' | 'window-one' | 'watch-train'
   | 'loose-stone' | 'watch-whistle' | 'coyle-whistle' | 'by-crate' | 'fizzwick-surrenders' | 'fallen-fizzwick'
   | 'thornwood-spoils' | 'fare-spoils' | 'volunteer-list' | 'tag-jingle' | 'give-paw' | 'milo-kit' | 'bench-paw' | 'milo-paw' | 'milo-portrait' | 'milo-signed'

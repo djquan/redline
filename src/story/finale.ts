@@ -63,6 +63,7 @@ function streetReport(w: World) {
   if (w.has('stood-aside')) return 'They said somebody just stood there. I keep hoping they meant somebody else.';
   if (w.has('street-blood')) return 'They said there were two of them doing it. They said one of them came up out of my station.';
   if (w.dead('vane')) return 'They said it’s over. They said the lady in charge is lying in the road, and nobody will let anybody move her.';
+  if (w.has('oil-returned')) return 'I saw that lady with the bow going down the escalator. One lamp in her hand and a whole can of oil in the other.';
   if (w.has('house-open')) return 'A little girl opened a road with blue chalk. Dispatch wanted to know who’s responsible for keeping it clear. I told them to ask her.';
   if (w.has('watch-returned')) return 'They played the tape. You hear a whistle, then you can hear somebody two blocks off calling a dog. That’s how quiet it went.';
   if (w.has('town-ferry')) return 'Somebody put a whole town on one ferry pass. I’m going to have to meet that man.';

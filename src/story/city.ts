@@ -1,3 +1,4 @@
+import { returnLamp } from './watchlight';
 import { type Cast, fit } from '../rules/monster';
 import type { Bystander, Chapter, Director, Speaker } from './director';
 import { ALDIS, CAROL, GIRL as girl, MOTHER as mother, COYLE, DENISE, HOB, JULES, KEEPER, NETTLE, RAY, TRAVELLER, VANE, VOICE, WORKER, as, battle, chorus, crowd, only, spoken } from './people';
@@ -363,6 +364,7 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
         ...only(w.has('ferry-pass') && !w.has('ferry-crossed') && !w.has('town-ferry'), {
           id: 'town-ferry', text: '“Hob, count heads. I’ve got a ticket for everyone in my care.”', why: 'Give Tollgate your unused ferry pass',
         }),
+        ...only(w.has('pike-steps'), { id: 'lamp-oil', text: 'Set Pike’s lamp between the two lines. “How much oil, Vane?”', why: 'A message from the four who never came back · No fight' }),
         ...only(w.has('watch-whistle'), { id: 'watch', text: 'Tap twice, scrape once. “Warden Coyle, this belonged to your brother.”', why: 'The whistle from Thornwood' }),
         ...only(w.has('minute-returned'), { id: 'neighbors', text: '“Carol, start with the children. Vane, send two of yours with each family.”', why: 'Arthur’s call' }),
         { id: 'expose', text: 'Tell her Wardens what happened to the six.', check: { skill: 'intimidation', dc: w.has('vane-truth') ? 12 : 16 } },
@@ -406,7 +408,8 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
         w.flag('watch-returned');
         w.did('You gave Coyle his brother’s whistle. He called the end of the watch on M Street.');
       }
-      const swayed = c.id === 'draw-road' || c.id === 'town-ferry' || c.id === 'watch' || c.id === 'neighbors' || c.id === 'keys' || (!!c.passed && (await persuade(d, w, c.id)));
+      if (c.id === 'lamp-oil') await returnLamp(d, w);
+      const swayed = c.id === 'lamp-oil' || c.id === 'draw-road' || c.id === 'town-ferry' || c.id === 'watch' || c.id === 'neighbors' || c.id === 'keys' || (!!c.passed && (await persuade(d, w, c.id)));
       if (swayed) {
         if (c.id === 'keys') w.flag('street-keys');
         if (c.id !== 'watch') await d.showObject('lowered-bows', true);

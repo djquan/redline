@@ -31,6 +31,14 @@ export function whistleForMilo(w: World) {
       [w.you.id, ...w.beside].some(id => w.tale.finds[id]?.includes('whistle'))) return 'whistle';
 }
 
+const pastVane = (tale: Tale) => tale.flags.includes('street-peace') || tale.flags.includes('street-blood') || tale.slain.includes('vane');
+
+export function crosswordWaiting(tale: Tale) {
+  const has = (key: string) => tale.flags.includes(key);
+  return tale.letter?.id === 'dark' && (has('radio-line') || has('radio-air')) &&
+    !['pane-passed', 'pike-light', 'pike-steps', 'minute-kept', 'minute-returned'].some(has) && !pastVane(tale) && !tale.ending;
+}
+
 /** These descriptions only reveal what the party has learned so far. */
 export function storyItems(tale: Tale) {
   const has = (key: string) => tale.flags.includes(key);
@@ -79,6 +87,12 @@ export function storyItems(tale: Tale) {
     items.push({ icon: 'recipe', name: recipe.name, text: note + (has('supper-shared') ? ' You shared the last helping by the fire.' : '') + pair });
     if (has('supper-packed') && !has('supper-served')) items.push({ icon: 'supper', name: 'A plate for ' + (has('supper-marcus') ? 'Marcus' : 'Denise'), text: 'Wrapped in cloth. “Still warm.”' });
   }
+  if (crosswordWaiting(tale)) {
+    items.push({ icon: 'mail', name: 'Vic’s crossword', text: 'Look for fogged glass at Lost Property. One down has two answers.' });
+  }
+  if (has('pike-steps')) items.push({ icon: 'lantern', name: 'Pike’s lamp', text: has('oil-returned')
+    ? 'Vane took the lamp and gave the order to fill it to the lip.'
+    : pastVane(tale) ? 'An empty Warden’s lamp from the stairs under Thornwood.' : 'Show it to Vane on M Street. Ask her how much oil would have brought the watch home.' });
   if (has('watch-whistle') && !has('watch-returned')) items.push({ icon: 'watch', name: 'Coyle’s watch whistle', text: 'Two knocks and a scrape. Tern asked you to give this to the other Warden Coyle, the one who stayed behind.' });
   if (has('knows-map')) items.push({
     icon: 'route', name: 'Sketch of the red line',

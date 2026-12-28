@@ -474,6 +474,14 @@ export class Encounter {
     target.hp -= dealt;
     yield { event: { t: 'hurt', source: source?.id, ...(o.cause && { cause: o.cause }), id: target.id, amount: total, dealt, type: main, crit: !!o.crit } };
     yield this.log(`${target.name} takes ${total} damage`, target.side === 'party' ? 'bad' : 'good', [parts.map((p) => `${p.amount} ${p.label ?? p.type}`).join(' + '), ...notes].join(', '));
+    if (dealt > 0 && o.strike && source && source.side !== target.side && has(target, 'last-match') && !target.used.has('last-match')) {
+      target.used.add('last-match');
+      // A short flash must never replace a longer effect from the same hero.
+      const dazzled = this.apply(source, { id: 'last-match', name: 'Pike’s Last Match', source: target.id,
+        condition: { id: 'dazzled', value: 1 }, expires: { when: 'end', who: source.id, turns: 1 } });
+      yield this.log(`Pike’s Last Match flashes. ${source.name} is ${dazzled ? 'dazzled' : 'immune'}.`, 'good');
+      if (dazzled) yield this.float(source, 'Dazzled', 'bad');
+    }
     if (total > 0 && target.effects.some((e) => e.id === 'asleep')) { this.drop(target, 'asleep'); yield this.log(`${target.name} wakes up`); }
     if (target.hp === 0) {
       yield* this.fall(target, source, !!o.crit);
