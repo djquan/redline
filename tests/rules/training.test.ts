@@ -1,4 +1,8 @@
 import { expect, test } from 'vitest';
+import { Timeline } from '../../src/game/timeline';
+import { storyVictory } from '../../src/game/story-fight';
+import { validEntry } from '../../src/game/saved';
+import { World, newTale } from '../../src/story/world';
 import { decide } from '../../src/rules/ai';
 import { actionsFor } from '../../src/rules/actions';
 import { toCreature, type Build } from '../../src/rules/character';
@@ -73,4 +77,63 @@ test('the fighter saves Drive Back for a collision rather than breaking contact 
   expect(decide(e, c).action).not.toBe('drive-back');
   e.grid.at({ x: 8, y: 5 })!.blocked = true;
   expect(decide(e, c)).toEqual({ action: 'drive-back', target: { creatures: [guard.id] } });
+});
+
+test('Light Fingers opens a foe to sneak attack and spends their reaction, once per rogue and per foe', () => {
+  const pip = trained('pip'), friend = trained('pip', { id: 'wisp' }), guard = foe('orc-veteran'), far = foe('orc-veteran', 1);
+  const e = arena([[pip, 5, 5], [guard, 6, 5], [friend, 6, 6], [far, 7, 5]], new LoadedDice([[3, 4]]));
+  guard.reaction = true;
+  const trick = (c = pip) => actionsFor(e, c).find(a => a.id === 'light-fingers');
+  expect(trick(trained('pip', { level: 4 }))).toBeUndefined();
+  expect(trick()?.cost).toBe(1);
+  for (const x of [friend, far]) act(e, pip, 'light-fingers', { creatures: [x.id] });
+  expect(pip.turn.actions).toBe(3);
+  const pick = { action: 'light-fingers', target: { creatures: [guard.id] } };
+  expect(decide(e, pip)).toEqual(pick);
+  const result = act(e, pip, pick.action, pick.target);
+  expect(result.events).toContainEqual({ t: 'lift', id: pip.id, target: guard.id, silver: 3 });
+  expect(pip.turn).toMatchObject({ actions: 2, attacks: 0 });
+  expect(guard.reaction).toBe(false);
+  expect(guard.effects).toContainEqual(expect.objectContaining({ id: 'off-guard', expires: { who: pip.id, when: 'start', turns: 1 } }));
+  expect(trick()?.blocked).toContain('Used');
+  act(e, friend, pick.action, pick.target);
+  expect(friend.turn.actions).toBe(3);
+});
+
+test('the same silver survives a reload mid-trick and pays out on a peaceful story victory only', () => {
+  const build = { ...PREMADES.find(b => b.id === 'pip')!, level: 5 };
+  const t = new Timeline({
+    scene: 'metro', time: 'night', seed: 1, challenge: 'easy', goal: { kind: 'hold', rounds: 1 },
+    party: [{ build, at: { x: 9, y: 6 } }],
+    foes: [{ id: 'orc-veteran', at: { x: 10, y: 6 } }],
+  });
+  const settle = (line: Timeline) => { while ('event' in line.step) line.proceed(); };
+  settle(t);
+  const move = { action: 'light-fingers', target: { creatures: ['foe-0'] } };
+  expect(t.canAnswer(move)).toBe(true);
+  t.answer(move);
+  const copy = Timeline.resume(structuredClone(t.save()));
+  for (const line of [t, copy]) {
+    settle(line);
+    while ('ask' in line.step) {
+      line.answer(line.step.ask.kind === 'turn' ? { action: 'end' } : false);
+      settle(line);
+    }
+    expect(line.e.winner).toBe('party');
+  }
+  const w = new World(newTale(build)), start = w.tale.silver;
+  const ride = storyVictory(w, t, null, 0);
+  expect(storyVictory(w, copy, null, 0)).toEqual(ride);
+  expect(ride.defeated).toBe(0);
+  expect(ride.lifted).toBeGreaterThan(0);
+  expect(ride.lifted).toBeLessThanOrEqual(4);
+  const entry = { k: 'fight' as const, ...ride };
+  expect(validEntry(entry)).toBe(true);
+  for (const lifted of [-1, 0, 3.5, 17]) expect(validEntry({ ...entry, lifted })).toBe(false);
+  expect(validEntry({ ...entry, yielded: true })).toBe(false);
+  expect(storyVictory(w, t, null, 0, 'let-go').lifted).toBeUndefined();
+  w.afterFight({ ...ride, yielded: true });
+  expect(w.tale.silver).toBe(start);
+  w.afterFight(ride);
+  expect(w.tale.silver).toBe(start + ride.lifted!);
 });

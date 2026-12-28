@@ -1,3 +1,4 @@
+import { cyl, glow } from './solids';
 import { rollingRoad, transferSlip } from './depot';
 import { RAIL_START, RAIL_END } from '../rules/trolley';
 import { homeGlass, cakeNote } from './home-service';
@@ -1478,6 +1479,29 @@ export class Stage {
   async stopTram(stopped: boolean) {
     const rollers = this.rollers;
     if (rollers) await this.transition(true, 1.35, t => rollers.brake(stopped ? t : 1 - t));
+  }
+
+  async liftFare(rogue: string, target: string, silver: number) {
+    if (this.reduced) return;
+    const start = this.middle(target), end = this.middle(rogue);
+    const arc = new THREE.Group(), rim = glow('#c2e8ff', 0.85);
+    const coins = Array.from({ length: silver }, () => cyl(arc, 0.12, 0.12, 0.036, start.x, start.y, start.z, rim));
+    arc.name = 'loose-fare';
+    this.world.add(arc);
+    try {
+      await this.transition(true, 0.64, t => {
+        coins.forEach((coin, i) => {
+          const u = Math.min(1, Math.max(0, t * (1 + 0.12 * (silver - 1)) - i * 0.12));
+          coin.position.lerpVectors(start, end, u);
+          coin.position.y += (4.3 + i * 0.7) * u * (1 - u);
+          coin.rotation.set(7 * u, 0.2, i + 5 * u);
+          coin.visible = u > 0 && u < 1;
+        });
+      });
+    } finally {
+      this.world.remove(arc);
+      release(arc);
+    }
   }
 
   async throwTicket(hero: string, dog: string) {

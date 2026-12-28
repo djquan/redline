@@ -10,6 +10,8 @@ export interface Training {
 }
 
 export const TRAINING: Record<string, Training> = {
+  rogue: { id: 'light-fingers', name: 'Light Fingers', tab: 'Attack', cost: 1,
+    text: 'Take a fare from an adjacent foe. They lose their reaction and stay off-guard until your next turn. Keep 1–4 silver if you win in Story.' },
   fighter: { id: 'drive-back', name: 'Drive Back', tab: 'Attack', cost: 1,
     text: 'Strike and push your target 10 feet on a hit. If the way is blocked, they fall prone.' },
 };

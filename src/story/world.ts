@@ -115,7 +115,7 @@ export class World {
   /** Nobody is standing but you. */
   get full() { return this.seats === 1; }
   /** Older journals recorded victories without a body count. Give those a single purse. */
-  afterFight({ falls, defeated, yielded, loot, aid, caught }: Fought) {
+  afterFight({ falls, defeated, yielded, loot, aid, caught, lifted = 0 }: Fought) {
     const tied = this.tale.aid;
     if (caught && !yielded && tied && this.guardedBy(tied.healer) && this.once('knot-held')) {
       this.did(`${firstName(tied.patient)} kept ${firstName(tied.healer)} standing. The red thread held.`);
@@ -126,10 +126,10 @@ export class World {
     const mark = (id: string) => loot?.stamps?.[id] ? { stamp: loot.stamps[id] } : {};
     this.chest = loot?.chest ? { id: loot.chest, ...mark(loot.chest), source: loot.scene === 'crypt' ? 'Crypt chest' : 'Thornwood chest' } : undefined;
     this.fell(falls);
-    if (yielded || defeated === 0) return;
-    const silver = defeated === undefined ? 5 : 3 * defeated;
+    if (yielded || (defeated === 0 && !lifted)) return;
+    const silver = (defeated === undefined ? 5 : 3 * defeated) + lifted;
     this.tale.silver += silver;
-    const text = `Battle loot · +${silver} silver`;
+    const text = `Battle loot · +${silver} silver` + (lifted ? ` (${lifted} from Light Fingers)` : '');
     this.tell({ kind: 'battle', text });
     this.did([text, ...(loot?.drops ?? []).map(id => BOONS[id]!.name)].join(' · '));
     for (const id of loot?.drops ?? []) this.stash({ id, ...mark(id), source: 'Battle', ...(loot?.scene && { scene: loot.scene }) });

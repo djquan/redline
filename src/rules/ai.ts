@@ -184,6 +184,11 @@ function maneuver(e: Encounter, c: Creature, foes: Creature[], find: (id: string
     const [pick] = foes.filter((f) => !why(f) && want(f)).map((f) => ({ f, odds: a.preview!(f).odds })).filter((x) => x.odds[0] + x.odds[1] >= least).sort((p, q) => q.odds[0] + q.odds[1] - p.odds[0] - p.odds[1]);
     return pick ? { action: a.id, target: { creatures: [pick.f.id] } } : null;
   };
+  const trick = find('light-fingers')?.aim;
+  if (trick?.kind === 'creature' && actions >= 2 && attacks === 0) {
+    const mark = foes.find(f => !trick.why(f) && (!e.offGuardReason(f, c, c.attacks[0]) || e.canReact(f)));
+    if (mark) return { action: 'light-fingers', target: { creatures: [mark.id] } };
+  }
   const drive = likely(find('drive-back'), 0.5, f => {
     const { collision, hazard } = impact(e, c, f);
     return !!hazard || (collision && !condition(f, 'prone'));

@@ -57,6 +57,7 @@ export function validEntry(e: Entry) {
     case 'fight': return count(e.falls) && strings(e.fallen) && count(e.living)
       && (e.caught === undefined || (!e.yielded && e.caught === true))
       && (e.aid === undefined || (!e.yielded && validAid(e.aid)))
+      && (e.lifted === undefined || (!e.yielded && e.defeated !== undefined && count(e.lifted) && e.lifted > 0 && e.lifted <= 16))
       && (e.fetcher === undefined || (!e.yielded && validName(e.fetcher)))
       && (e.trainedCrew === undefined || (!e.yielded && e.trainedCrew === true))
       && (e.records === undefined || (!e.yielded && validSleeves(e.records)))

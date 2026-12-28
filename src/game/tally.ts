@@ -1,5 +1,5 @@
 import type { Encounter, GameEvent } from '../rules/encounter';
-import { has } from '../rules/creature';
+import { has, isHero } from '../rules/creature';
 import { type Aid, rememberAid } from '../story/aid';
 import { MATES } from '../story/companions';
 import type { Look } from '../rules/look';
@@ -15,6 +15,7 @@ export class FightReport {
   readonly attackers = new Map<string, Look>();
   lost = 0;
   healed = 0;
+  lifted = 0;
   aid?: Aid;
   caught?: true;
   dealt = 0;
@@ -23,6 +24,7 @@ export class FightReport {
   hits = 0;
 
   record(e: Encounter, ev: GameEvent) {
+    if (ev.t === 'lift' && isHero(e.get(ev.id))) this.lifted += ev.silver;
     if (ev.t === 'knots' && ev.saved) this.caught = true;
     if (ev.t === 'swing' && e.get(ev.id).side === 'party') {
       this.strikes++;

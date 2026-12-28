@@ -93,6 +93,7 @@ export interface Fought {
   records?: Sleeve[];
   trainedCrew?: true;
   fetcher?: string;
+  lifted?: number;
 }
 
 /** Somebody who is only standing there. */

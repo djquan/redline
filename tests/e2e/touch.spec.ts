@@ -17198,9 +17198,9 @@ test('the depot dog reaches Salt even when the solo patrol has no hound of its o
   await expect(page.locator('[data-icon=paper-dot]')).toContainText('Two paper dots');
 });
 
-async function trainingFight(page: Page, plan: FightPlan) {
+async function trainingFight(page: Page, plan: FightPlan, reduceMotion = true) {
   await page.setViewportSize({ width: 360, height: 640 });
-  await open(page, plan.seed, { lessons: false, reduceMotion: true, largeText: true, pace: 1 });
+  await open(page, plan.seed, { lessons: false, reduceMotion, largeText: true, pace: 1 });
   await page.evaluate(f => {
     const key = 'redline.save.v1';
     localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key)!), fights: { sandbox: f } }));
@@ -17255,4 +17255,34 @@ test('a fifth-level class move lives on the character sheet even after the level
   await card.scrollIntoViewIfNeeded();
   await expect(card).toBeInViewport({ ratio: 0.99 });
   expect(await lost(page, '.class-training')).toEqual([]);
+  await pack.locator('.pack-roster').getByRole('button', { name: /Pip/ }).tap();
+  await expect(card).toContainText('Light Fingers');
+  await expect(card).toContainText('1–4 silver');
+  await card.scrollIntoViewIfNeeded();
+  expect(await lost(page, '.class-training')).toEqual([]);
+});
+
+test('Pip lifts a fare, leaves the target off-guard and keeps the same roll on Continue', async ({ page }) => {
+  const resume = await trainingFight(page, {
+    scene: 'metro', time: 'night', seed: 1, challenge: 'easy',
+    party: [{ build: { ...PREMADES.find(b => b.id === 'pip')!, level: 5 }, at: { x: 9, y: 6 } }],
+    foes: [{ id: 'orc-veteran', name: 'Gus', hp: 120, at: { x: 10, y: 6 } }],
+  }, false);
+  const lift = page.locator('[data-action=light-fingers]');
+  await lift.tap();
+  await page.locator('.line button', { hasText: 'Gus' }).tap();
+  await expect(page.locator('.tip')).toContainText('Off-guard');
+  expect(await lost(page, '.tip')).toEqual([]);
+  await page.locator('.tip .go').tap();
+  const coins = await page.waitForFunction(() => window.redline.stage.world.getObjectByName('loose-fare')?.children.length);
+  const amount = await coins.jsonValue();
+  expect(amount).toBeGreaterThan(0);
+  const effect = () => page.evaluate(() => {
+    const { line, e } = window.redline.battle!, guard = e.get('foe-0');
+    return [guard.reaction, guard.effects.some(x => x.id === 'off-guard'), line.report.lifted, !!window.redline.stage.world.getObjectByName('loose-fare')];
+  });
+  await expect.poll(effect).toEqual([false, true, amount, false]);
+  await resume();
+  expect(await effect()).toEqual([false, true, amount, false]);
+  await expect(lift).toHaveAttribute('aria-disabled', 'true');
 });

@@ -425,6 +425,16 @@ export class Battle {
         this.lit(null); hud.refresh();
         return;
       }
+      case 'lift': {
+        stage.showBoth(ev.id, ev.target);
+        actor(ev.id)?.once('Interact');
+        sound.play('click');
+        await stage.liftFare(ev.id, ev.target, ev.silver);
+        sound.play('cups');
+        stage.float(ev.id, ev.silver + ' silver', 'good');
+        this.refresh(ev.target);
+        return stage.wait(0.18);
+      }
       case 'ticket': {
         stage.showBoth(ev.id, ev.dog);
         actor(ev.id)?.once('Throw');

@@ -1,5 +1,6 @@
 import type { Action } from './actions';
 import { type Creature, alive, has } from './creature';
+import { rollDice } from './core';
 import { TRAINING } from './data/training';
 import type { Encounter } from './encounter';
 
@@ -33,6 +34,30 @@ export function driveBack(e: Encounter, c: Creature, strike: Action): Action {
       yield e.log(c.name + ' drives ' + target.name + ' back', 'turn');
       yield* e.push(c, target, 10);
       if (collision && alive(target)) yield* e.afflict(target, 'prone', 1, c);
+    },
+  };
+}
+
+export function lightFingers(e: Encounter, c: Creature): Action {
+  const { id, name, text, cost } = TRAINING.rogue!;
+  const why = (x: Creature) => {
+    if (x.side === c.side || !alive(x)) return 'Choose a foe';
+    if (x.used.has('picked-clean')) return 'Fare already taken';
+    return e.inReach(c, x, 5) ? null : 'Stand next to them';
+  };
+  return {
+    id, name, cost, group: 'class', desc: text + ' Once a fight.', blocked: spent(c, id),
+    aim: { kind: 'creature', count: 1, why },
+    effect: x => (e.canReact(x) ? 'Lose reaction · ' : '') + 'Off-guard until your next turn',
+    run: function* (t) {
+      const x = e.get(t.creatures![0]!);
+      c.used.add(id);
+      x.used.add('picked-clean');
+      e.spendReaction(x);
+      const silver = rollDice(e.rng, '1d4');
+      yield { event: { t: 'lift', id: c.id, target: x.id, silver } };
+      yield e.log(c.name + ' lifts ' + silver + ' silver from ' + x.name + '.', 'turn');
+      yield* e.afflict(x, 'off-guard', 1, c, { when: 'start', who: c.id, turns: 1 });
     },
   };
 }

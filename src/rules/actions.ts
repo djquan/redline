@@ -4,7 +4,7 @@ import { CONSUMABLES } from './data/gear';
 import type { Encounter, Flow, StrikeOptions } from './encounter';
 import { type Pt, type Walk, distance, key, unkey } from './grid';
 import { courierActions } from './courier';
-import { driveBack } from './training';
+import { driveBack, lightFingers } from './training';
 import { changePlaces, makeRoom, speakName } from './reflection';
 import { crossfire } from './crossfire';
 import { watch } from './watch';
@@ -136,6 +136,7 @@ export function actionsFor(e: Encounter, c: Creature): Action[] {
 
   const weapon = isHero(c) && c.attacks.find(a => a.hand === 'main');
   if (weapon) add(watch(e, c, weapon));
+  if (has(c, 'light-fingers')) add(lightFingers(e, c));
   if (has(c, 'drive-back')) {
     const strike = out.find(a => a.attack === (weapon || c.attacks[0]) && a.group === 'strike');
     if (strike?.attack) add(driveBack(e, c, strike));

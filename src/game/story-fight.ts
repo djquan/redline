@@ -35,7 +35,7 @@ export function storyCrew(w: World, luck?: readonly string[]): TravellingHero[] 
 /** Count the creatures who actually fell. A win by objective can leave both
  * friends and hostiles alive, even if they were in the original cast. */
 export function storyVictory(w: World, fight: Timeline, chapter: string | null, falls: number, defeat?: 'let-go'): Fought {
-  const { e, plan, report: { aid, caught } } = fight;
+  const { e, plan, report: { aid, caught, lifted } } = fight;
   const dead = e.creatures.filter(c => !isHero(c) && c.hp <= 0);
   const defeated = dead.filter(c => c.side === 'foe').length;
   const loot = defeat === 'let-go' ? null : spoils(new SeededRng(plan.seed ^ 0x71c4), w.tale, w.party(), defeated,
@@ -46,6 +46,7 @@ export function storyVictory(w: World, fight: Timeline, chapter: string | null, 
   });
   const hours = e.timeCards.report();
   const fetcher = e.tickets && e.creatures.find(c => e.tickets!.carried(c.id))?.name;
-  return { falls, defeated, ...(fetcher && { fetcher }), ...(e.trolley?.shared(e) && { trainedCrew: true as const }), ...(e.belt && { records: [...e.belt.rescued] }), ...(hours && { hours }), ...(caught && { caught }), ...(aid && { aid }), ...(loot && { loot: { ...loot, scene: plan.scene } }),
+  return { falls, defeated, ...(lifted && defeat !== 'let-go' && { lifted }),
+    ...(fetcher && { fetcher }), ...(e.trolley?.shared(e) && { trainedCrew: true as const }), ...(e.belt && { records: [...e.belt.rescued] }), ...(hours && { hours }), ...(caught && { caught }), ...(aid && { aid }), ...(loot && { loot: { ...loot, scene: plan.scene } }),
     fallen, living: dead.filter(c => c.traits.includes('humanoid') && !isUndead(c)).length };
 }
