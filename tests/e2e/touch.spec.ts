@@ -9139,9 +9139,36 @@ test('Hob and the patrons are in the Kettle before he reads your envelope', asyn
   await expect(page.locator('.dialogue')).toContainText('I can see it from my bed');
 });
 
+test('a hero named Warden Vane never takes the Warden’s place at the barrel', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 620 });
+  const hero = tale([]);
+  hero.you.name = 'Warden Vane';
+  await openStory(page, 'kettle', hero, 7, { reduceMotion: true });
+  await reach(page, '.marker:has-text("Warden Vane")');
+  const label = page.locator('.speaker-name');
+  const overWarden = () => label.evaluate(el => {
+    const { stage } = window.redline;
+    const actor = stage.units.get('vane')!.actor;
+    const x = stage.project(actor.root.position.clone()).x;
+    const rect = el.getBoundingClientRect();
+    return Math.abs(x - (rect.left + rect.width / 2)) < 3;
+  });
+  await expect(label).toHaveText('Warden Vane');
+  await expect.poll(overWarden).toBe(true);
+  await reach(page, '.dialogue:has-text("Ninety years") .next');
+  await expect(page.locator('[data-choice=yes]')).toBeVisible();
+  await page.setViewportSize({ width: 704, height: 850 });
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('[data-choice=yes]')).toBeVisible();
+  await expect.poll(overWarden).toBe(true);
+});
+
 test('leaving and returning to a conversation at the Kettle keeps the speaker at their table', async ({ page }) => {
   await page.setViewportSize({ width: 475, height: 660 });
-  await openStory(page, 'kettle', tale([]));
+  const hero = tale([]);
+  hero.you.name = 'Maren Holt';
+  await openStory(page, 'kettle', hero);
   await reach(page, '.marker:has-text("soldier drinking")');
   await page.locator('.dialogue .next').tap();
   const speaker = page.locator('.speaker-name');
@@ -9149,7 +9176,11 @@ test('leaving and returning to a conversation at the Kettle keeps the speaker at
   await page.reload();
   await page.getByRole('button', { name: /^Continue/ }).tap();
   await expect(speaker).toHaveText('Maren Holt', { timeout: 20_000 });
-  expect(await page.evaluate(() => window.redline.stage.units.has('maren'))).toBe(true);
+  const talker = () => page.evaluate(() => window.redline.stage['bubble']?.id);
+  expect(await talker()).toBe('maren');
+  await page.locator('[data-choice=drink]').tap();
+  await expect(page.locator('.dialogue')).toContainText('got a shield');
+  expect(await talker()).toBe('maren');
 });
 
 test('both sides of the yellow line stay visible and Carol has her permit at the taxi', async ({ page }) => {

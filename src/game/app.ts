@@ -997,11 +997,15 @@ export class App {
     const exit = () => this.offerExit('Leave story', () => this.quit?.(),
       h('button', { onclick: () => void over(recap) }, 'The story so far'),
       h('button', { class: 'open-pack', title: 'Inventory and character sheets', onclick: () => void over(inventory) }, 'Pack'));
-    const findSpeaker = (who: Speaker) => this.heroes.find(c => c.name === who.name)?.id
+    const findSpeaker = (who: Speaker) => {
+      // A player can choose any name, including the name of the person addressing them.
+      const player = this.world!.you.id;
+      return this.heroes.find(c => c.id !== player && c.name === who.name)?.id
         ?? this.met.find(c => c.name === who.name)?.id
         ?? MATES.find(id => this.figures.has(id) && buildOf(id).name === who.name)
-        ?? [...this.figures].find(([, f]) => f.name === who.name || f.look === who.look)?.[0]
+        ?? [...this.figures].find(([id, f]) => id !== player && (f.name === who.name || f.look === who.look))?.[0]
         ?? this.fought?.e.creatures.find(c => !isHero(c) && alive(c) && c.name === who.name)?.id;
+    };
     const focusSpeaker = (who: (Prompt & { to?: Speaker }) | null) => {
       this.stage.clearSpeaker();
       if (!who) return;
