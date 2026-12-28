@@ -1,0 +1,113 @@
+import type { Chapter, Director, Speaker } from './director';
+import { ALBA, CITY_ACT, here } from './number-six';
+import { TRAVELLER, WORKER, as, only } from './people';
+import type { World } from './world';
+
+export const KAVI: Required<Speaker> = {
+  name: 'Kavi Dayal', look: { ...WORKER, skin: '#965032', hair: '#a59a86', cloth: '#225453', accent: '#ffc052', features: ['driver-jacket', 'beard'] },
+};
+export const LUZ: Required<Speaker> = {
+  name: 'Luz', look: { ...TRAVELLER, skin: '#c0734e', cloth: '#6d3d99', accent: '#ffb450', features: ['red-sneakers', 'post-coat'] },
+};
+const JOE: Required<Speaker> = {
+  name: 'Joe Thursday', look: { ...TRAVELLER, cloth: '#892e28', accent: '#efaa42', features: ['cap', 'glasses'] },
+};
+
+function atMarket() {
+  return [here(ALBA, 'alba', 17, 4, 15, 6), here(KAVI, 'kavi', 8, 3, 7, 6),
+    here(LUZ, 'luz', 3, 5, 5, 7), here(JOE, 'joe', 13, 10, 11, 7)] as const;
+}
+
+async function bill(d: Director, w: World) {
+  await d.look({ x: 13, y: 10 }, 0.78);
+  await d.say(JOE, 'Pardon me. Annuity Club. You left before I could bring your change.');
+  await d.say(null, 'Joe lays a knife and fork on either side of your signature.');
+  const settle = await d.choose(JOE, 'One dinner, twelve places. Eighteen silver, or you can work it off on the lunch shift.', [
+    ...only(w.tale.silver >= 18, { id: 'settle', text: 'Pay the bill.', why: '18 silver' }),
+    { id: 'apron', text: 'Pass me an apron.', why: 'Serve lunch at the shelter' },
+    ...only(w.has('orange-bill'), { id: 'offset', text: 'Take it off the heat bill.', why: 'The club still owes the hospital' }),
+  ]);
+  if (settle.id === 'settle') {
+    w.earn(-18);
+    await d.say(null, 'He counts it twice. Then he slides across your change. A single slice of cold potato.');
+  } else if (settle.id === 'offset') {
+    await d.say(JOE, 'Ah. You’re the one who ticked the little box.');
+    w.flag('club-offset');
+  } else {
+    await d.say(null, 'You work the soup kettle. Joe takes the bread. The line goes around the market twice.');
+    await d.say(JOE, 'They took my house the same way. Let me know when you need a witness.');
+    w.flag('soup-witness');
+  }
+  w.flag('club-paid');
+  w.did('Your dinner at the Annuity Club is paid in full.');
+}
+
+async function luggage(d: Director, w: World) {
+  await d.say(JOE, 'Sixteen suitcases. Four wheels. One long hill. That’s the problem as I see it.');
+  if (w.has('lost-truck')) await d.say(JOE, 'We were expecting a truck. A woman brought us the steering wheel.');
+  else if (w.has('green-bench-gone')) await d.say(JOE, 'We were going to rest the cases on a bench. Would you believe somebody’s taken it?');
+  else await d.say(JOE, 'The truck’s on its way back for another load. These ones have got to go to the clinic now.');
+  const lift = await d.choose(JOE, 'Most of these are full of medicines. A few of them are full of cats.', [
+    ...only(w.along('brannoch'), { id: 'triage', text: 'Brannoch, what needs to get there first?' }),
+    ...only(w.has('green-library'), { id: 'roots', text: 'Lend the suitcases your cutting. Tell them which way to walk.' }),
+    { id: 'carry', text: 'Get a case under each arm and start walking.', check: { skill: 'athletics', dc: 20 } },
+    { id: 'sort', text: 'Lay the cases on their sides and listen for purring.' },
+  ]);
+  if (lift.id === 'triage') {
+    await d.say(as('brannoch'), 'About half of it, once we’ve thrown the glass stoppers away. Panic weighs a lot.');
+    w.regard('brannoch', 1);
+  } else if (lift.id === 'roots') {
+    await d.say(null, 'Sixteen suitcases go marching up the hill in order of size. Every so often one stops to hiss at a dog.');
+  } else if (lift.id === 'sort') {
+    await d.say(null, 'Nine cats. Seven cases of medicine. A woman in a nurse’s uniform takes one look at the pile and calls for a stretcher.');
+  } else if (!lift.passed) {
+    await d.say(null, 'At the top of the hill, a long zip gives way. Joe has to climb a sycamore to fetch the last of them.');
+  } else await d.say(null, 'On the last trip Joe jumps in the cart and you bring him up the hill too.');
+  w.flag('clinic-load');
+  w.earn(8);
+  await d.say(JOE, 'Eight silver from the clinic. And I’ll put your name on the list for a bed. You look as if you could use one.');
+  w.did('The clinic received its medicines. Joe put your name down for a bed.');
+}
+
+export const UNION_MARKET: Chapter = {
+  id: 'union-market', title: 'The Day Shelter', place: CITY_ACT,
+  lead: w => w.has('clinic-load') ? 'Go to the red pylon and read the jobs board.' : 'Talk to the people at the market, then read the jobs board by the red pylon.',
+  async play(d, w) {
+    await d.scene('market', 'day');
+    const [alba, kavi, luz, joe] = atMarket();
+    await d.crowd([alba, kavi, luz, joe]);
+    await d.look({ x: 10.5, y: 4 }, 1.54);
+    await d.say(null, 'Union Market. Fourteen stalls selling apples. One selling your own furniture back to you.');
+    await d.say(null, 'A cook is reading out addresses. At each one somebody gets up, collects a key, and goes to lie down on a camp bed.');
+    if (w.has('silver-tab') && !w.has('club-paid')) await bill(d, w);
+    for (;;) {
+      const where = await d.roam([
+        { id: 'vidal', at: alba.at, actor: alba.id, label: 'Alba · Transit Authority', height: 3.2, done: w.has('heard-alba') },
+        { id: 'dayal', at: kavi.at, actor: kavi.id, label: 'Kavi · Free Platforms', height: 3, done: w.has('heard-kavi') },
+        { id: 'unclaimed', at: luz.at, actor: luz.id, label: 'Luz · The Unclaimed', height: 3, done: w.has('heard-luz') },
+        { id: 'cases', at: joe.at, actor: joe.id, label: 'Joe needs a hand', height: 3, done: w.has('clinic-load') },
+        { id: 'shift', at: { x: 9, y: 9 }, label: 'Read the jobs board', height: 4.5, purpose: 'lead' },
+      ]);
+      if (where === 'shift') break;
+      if (where === 'vidal') {
+        w.flag('heard-alba');
+        await d.say(ALBA, w.has('back-stair') ? 'You disappeared on me. The little girl get home all right?' : 'Sleep all right? I got four hours. First time this month.');
+        await d.say(ALBA, 'Thirty families to move. Thirty empty flats above the laundry on Eighth. The catch is, the washing machines are still running up there.');
+        await d.say(ALBA, 'I mean running. One went straight through a wall. I’ve got a warrant to take the place if I can get inside.');
+      } else if (where === 'dayal') {
+        w.flag('heard-kavi');
+        await d.say(KAVI, 'Sylvie’s back on the list? Good. We’ll need somebody with a steady hand. And somebody who likes heights.');
+        await d.say(KAVI, 'Free Platforms. Drivers, mostly. We kept a spare track on the roof in case of floods. It’ll take the weight of a train if we can test the points.');
+        await d.say(KAVI, 'The houses can stay. I’m a little less sure about the roofs.');
+      } else if (where === 'unclaimed') {
+        w.flag('heard-luz');
+        await d.say(LUZ, 'I take messages for the Unclaimed. We’re the ones people forget when they do a head count. Plenty of us on that train.');
+        await d.say(LUZ, 'A woman’s been calling from the third car every day for a year. Every time I pick up all I get is the last word. “Please.”');
+        if (w.has('clock-read')) await d.say(LUZ, 'A clock that prints names? There should be a hole for a telephone jack. Little round one in the back.');
+      } else await luggage(d, w);
+    }
+    await d.say(null, 'The board lists three jobs. A laundry full of runaway machines. A railway on the roofs. A telephone call to a moving train.');
+    await d.say(null, 'You have time for two jobs before the hearing. The people you help will speak there tonight.');
+    w.did('Two shifts before the hearing. Choose which two groups to help.');
+  },
+};

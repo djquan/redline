@@ -15,7 +15,7 @@ export const ALBA: Required<Speaker> = {
   name: 'Alba Vidal', look: { ...WORKER, skin: '#af6b44', hair: '#252438', cloth: '#384454', accent: '#ff8540', features: ['hard-hat', 'radio-vest'] },
 };
 
-export function here(person: Required<Speaker>, id: string, x: number, y: number, faceX: number, faceY: number): Bystander {
+export function here(person: Required<Speaker>, id: string, x: number, y: number, faceX: number, faceY: number): Bystander & { id: string } {
   return { ...person, id: 'extra-' + id, at: { x, y }, facing: { x: faceX, y: faceY } };
 }
 

@@ -15140,3 +15140,31 @@ test('bring Ada home, open the trunk and give a companion the doorstop on a narr
   expect(t.finds.pip).toEqual(['doorstop']);
   expect(t.flags).toEqual(expect.arrayContaining(['neighbors-called', 'crew-help', 'ada-home', 'plover-trunk', 'measured', 'clock-read', 'pledge-count']));
 });
+
+test('settle the club bill, help the clinic and hear all three sides of the hearing at Union Market', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await openStory(page, 'union-market', tale(['brannoch', 'pip', 'ilyrene'], w => {
+    w.end('dark');
+    w.tale.level = 6;
+    w.earn(24);
+    for (const id of ['lost-truck', 'silver-tab', 'clock-read', 'pledge-count', 'market-hearing']) w.flag(id);
+  }), 7, { reduceMotion: true });
+  await reach(page, '[data-choice=settle]');
+  await reach(page, '.marker:has-text("Joe needs a hand")');
+  await reach(page, '[data-choice=triage]');
+  await reach(page, '.marker:has-text("Alba")');
+  await expect(page.locator('.speaker-name')).toHaveText('Alba Vidal');
+  await reach(page, '.marker:has-text("Kavi")');
+  await expect(page.locator('.speaker-name')).toHaveText('Kavi Dayal');
+  await reach(page, '.marker:has-text("Luz")');
+  await expect(page.locator('.speaker-name')).toHaveText('Luz');
+  await reach(page, '.marker:has-text("Read the jobs board")');
+  await expect(page.locator('.dialogue')).toContainText('three jobs');
+  await page.locator('.dialogue .next').tap();
+  await expect(page.locator('.dialogue')).toContainText('two jobs');
+  await page.locator('.dialogue .next').tap();
+  await expect.poll(async () => (await saved(page)).tale.flags).toContain('heard-luz');
+  const t = (await saved(page)).tale;
+  expect(t.silver).toBe(14);
+  expect(t.flags).toEqual(expect.arrayContaining(['clinic-load', 'club-paid', 'heard-alba', 'heard-kavi']));
+});
