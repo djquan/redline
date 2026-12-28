@@ -18157,3 +18157,29 @@ test('wind the bandstand, preview the march and keep the Speed after unfolding a
     return ['grukka', 'brannoch', 'foe-0'].map(id => e.speed(e.get(id)) - e.get(id).speed);
   })).toEqual([15, 15, 0]);
 });
+
+test('cast a shadow over a friend and see its badge after the game is reopened', async ({ page }) => {
+  const resume = await trainingFight(page, {
+    scene: 'metro', time: 'night', seed: 1,
+    party: [
+      { build: { ...PREMADES[4]!, level: 7 }, boons: ['theatre', 'alleycat'], at: { x: 8, y: 6 } },
+      { build: PREMADES[2]!, at: { x: 10, y: 6 } },
+    ],
+    foes: [{ id: 'zombie-shambler', name: 'Gus', at: { x: 15, y: 6 }, hp: 90 }],
+  });
+  const gear = page.getByRole('tab', { name: 'Gear' });
+  await gear.tap();
+  const shadow = page.locator('[data-action=cast-shadow]');
+  await shadow.tap();
+  await page.locator('.line button', { hasText: 'Brannoch' }).tap();
+  await expect(page.locator('.tip')).toContainText('next enemy Strike');
+  expect(await lost(page, '.tip')).toEqual([]);
+  await page.locator('.tip .go').tap();
+  const badge = () => page.evaluate(() => !!window.redline.stage.units.get('brannoch')!.actor.root.getObjectByName('mark-paper-shadow'));
+  await expect.poll(badge).toBe(true);
+  await page.setViewportSize({ width: 729, height: 359 });
+  await resume();
+  await gear.tap();
+  await expect(shadow).toHaveAttribute('aria-disabled', 'true');
+  await expect.poll(badge).toBe(true);
+});

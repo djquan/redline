@@ -38,6 +38,8 @@ export function impression(stamp: Stamp) {
 const placement: Record<string, [x: number, y: number, z: number, width: number, yaw?: number]> = {
   kingfisher: [0, -0.116, 0.106, 0.094],
   snail: [-0.042, 0.024, 0.109, 0.074],
+  theatre: [0, -0.154, 0.122, 0.091],
+  alleycat: [0, -0.071, 0.071, 0.066],
   bandstand: [0, -0.15, 0.215, 0.085],
   pilot: [0, -0.088, 0.074, 0.075],
   stormjar: [0, 0.005, 0.168, 0.125],

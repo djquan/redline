@@ -19,6 +19,10 @@ export const WATERING = `Pocket Greenhouse · Also heals the drinker and friends
 
 /** Campaign treasures have a level of arrival. They never change the deals in a seeded Ride. */
 export const MASTERWORKS: Record<string, Masterwork> = {
+  theatre: piece(7, 'theatre', 'Paper Theatre',
+    'Cast a Shadow under Gear. One action, once a fight. Cover yourself or a friend in sight within 30 feet. The shadow takes the damage of the next enemy Strike to hit before your next turn.', c => c.initiative),
+  alleycat: piece(7, 'alleycat', 'Alley Cat Brooch',
+    'Once a fight, when you take damage and have half your HP or less left, hide from all foes if conscious. Step to stay hidden. Striding or attacking reveals you.', c => -c.ac),
   bandstand: piece(6, 'bandstand', 'Wind-up Bandstand',
     'Start the Parade under Gear. One action, once a fight. You and friends within 15 feet stop fleeing, lose frightened and gain +15 feet of Speed until your next turn.', c => c.initiative),
   snail: piece(6, 'snail', 'Tin Snail',
@@ -38,6 +42,39 @@ export const MASTERWORKS: Record<string, Masterwork> = {
   mitt: piece(5, 'mitt', 'Fielder’s Mitt',
     'Once a fight, catch the first enemy ranged Strike that hits you while conscious. Ignore its damage and effects, even on a critical hit.', c => -c.ac),
 };
+
+export function castShadow(e: Encounter, c: Creature): Action {
+  return {
+    id: 'cast-shadow', name: 'Cast a Shadow', group: 'item', cost: 1, desc: MASTERWORKS.theatre!.text,
+    blocked: c.used.has('theatre') ? 'Used this fight' : null,
+    aim: { kind: 'creature', count: 1, why: x =>
+      x.side !== c.side ? 'Choose a friend' : !alive(x) ? 'Already down' :
+      x.effects.some(f => f.id === 'paper-shadow') ? 'Already covered' :
+      e.gap(c, x) > 30 ? 'Out of range' : !e.sees(c, x) ? 'No line of sight' : null },
+    effect: () => 'Absorb the next enemy Strike to hit before your next turn',
+    *run({ creatures }) {
+      const x = e.get(creatures![0]!);
+      c.used.add('theatre');
+      e.apply(x, { id: 'paper-shadow', name: 'Paper shadow', source: c.id, good: true,
+        about: 'Takes the damage of one enemy Strike.', expires: { when: 'start', who: c.id, turns: 1 } });
+      yield { event: { t: 'shadow', id: x.id, torn: false } };
+      yield e.log(c.name + ' sets up the Paper Theatre. ' + x.name + ' has a second shadow.', 'good');
+      yield e.float(x, 'Paper shadow', 'good');
+    },
+  };
+}
+
+export function* hideCat(e: Encounter, x: Creature): Flow {
+  if (x.used.has('alleycat') || x.hp * 2 > x.maxHp || !canAct(x)) return;
+  const foes = e.enemies(x);
+  if (!foes.length) return;
+  e.drop(x, 'hidden');
+  if (!e.apply(x, { id: 'hidden', name: 'Hidden', source: x.id, note: foes.map(f => f.id).join(' '),
+    condition: { id: 'hidden', value: 1 }, good: true })) return;
+  x.used.add('alleycat');
+  yield e.log('The Alley Cat arches its back. ' + x.name + ' slips out of sight.', 'good');
+  yield e.float(x, 'Hidden', 'good');
+}
 
 export function* tinSnail(e: Encounter, wearer: Creature, foe: Creature): Flow {
   if (foe.side === wearer.side || !alive(foe) || wearer.used.has('snail')) return;

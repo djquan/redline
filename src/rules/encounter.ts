@@ -1,4 +1,4 @@
-import { catchMissile, tinSnail } from './masterworks';
+import { catchMissile, hideCat, tinSnail } from './masterworks';
 import { TicketRoll } from './ticket-roll';
 import { Trolley } from './trolley';
 import { MemoryBelt, type Belts } from './memory-belt';
@@ -43,6 +43,7 @@ export type GameEvent =
   | { t: 'turn'; id: string }
   | { t: 'step'; id: string; to: Pt; kind: 'walk' | 'step' | 'forced' | 'crawl' | 'vault' | 'return' | 'fold'; over?: string; leaving?: string }
   | { t: 'kingfisher'; id: string; target: string }
+  | { t: 'shadow'; id: string; torn: boolean }
   | { t: 'parade'; id: string; targets: string[] }
   | { t: 'stormjar'; id: string; targets: string[] }
   | { t: 'bellwire'; id: string }
@@ -579,6 +580,7 @@ export class Encounter {
         this.lastFall = { id: target.id, round: this.round, damage: total, crit: !!o.crit && !!o.strike, attacker: source?.name, cause: o.cause };
       }
     }
+    if (dealt > 0 && has(target, 'alleycat')) yield* hideCat(this, target);
     if (dealt > 0 && has(target, 'all-aboard') && !target.used.has('all-aboard')) {
       target.used.add('all-aboard');
       for (const friend of [target, ...this.allies(target)]) {
@@ -807,14 +809,27 @@ export class Encounter {
     return { degree: r.degree, parts, dealt };
   }
 
-  /** Applies a hit's damage and whatever rides on it. Paired strikes combine before landing. */
-  *land(c: Creature, attack: Attack, target: Creature, parts: DamagePart[], crit: boolean, cause?: Cause): Flow<number> {
+  /** Resolve the catch before a weapon lands or a flask breaks. */
+  *intercept(c: Creature, attack: Attack, target: Creature): Flow<boolean> {
+    if (target.side !== c.side && target.effects.some(f => f.id === 'paper-shadow')) {
+      this.drop(target, 'paper-shadow');
+      yield { event: { t: 'shadow', id: target.id, torn: true } };
+      yield this.log(c.name + ' tears straight through ' + target.name + '’s paper shadow.', 'good');
+      yield this.float(target, 'Shadow torn', 'good');
+      return true;
+    }
     if (!attack.melee && catchMissile(target, c)) {
       target.used.add('mitt');
       yield this.log(`${target.name} catches ${c.name}’s ${attack.name} in the Fielder’s Mitt.`, 'good');
       yield this.float(target, 'Caught!', 'good');
-      return 0;
+      return true;
     }
+    return false;
+  }
+
+  /** Applies a hit's damage and whatever rides on it. Paired strikes combine before landing. */
+  *land(c: Creature, attack: Attack, target: Creature, parts: DamagePart[], crit: boolean, cause?: Cause): Flow<number> {
+    if (yield* this.intercept(c, attack, target)) return 0;
     const dealt = yield* this.harm(target, parts, c, { crit, strike: true, cause });
     if (dealt > 0) {
       if (attack.melee && has(target, 'snail') && !this.winner) yield* tinSnail(this, target, c);

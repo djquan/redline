@@ -518,6 +518,12 @@ export class Battle {
         for (const at of targets) stage.effects.sparks(at, '#ffe5a1');
         return stage.wait(0.28);
       }
+      case 'shadow':
+        stage.lookAtUnit(ev.id);
+        sound.play(ev.torn ? 'block' : 'cast');
+        if (ev.torn) stage.effects.sparks(stage.middle(ev.id), '#e1c8ff');
+        else stage.effects.ring(stage.middle(ev.id), '#c5a1ff', 1.25, 0.51);
+        return stage.wait(0.28);
       case 'parade':
         stage.showBoth(ev.id, ev.targets.at(-1)!);
         sound.play('bell');

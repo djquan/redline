@@ -1,5 +1,7 @@
 /** Written on the cab's receipts. One reply for each returnable find. */
 export const RECEIPTS: Record<string, string> = {
+  theatre: 'It was for a girl in the next bed. I was in traction and she’d been in a fire. Between us we could work all four strings.',
+  alleycat: 'Please keep the bell. He learned to walk without ringing it and I’ve had to put one on the cupboard door instead.',
   bandstand: 'My brother played the big drum. He’d come out of the factory at six and I’d march him home down the middle of the street.',
   snail: 'We put him out by the lettuces on Monday. Today’s Friday and he’s got as far as the peas.',
   pilot: 'He wore it on his cap. Every morning he’d salute the kettle before he put it on. We’re doing that now.',
@@ -34,6 +36,8 @@ export const CHANGE = 'THIS ONE IS CHOCOLATE. I CHECKED.';
 
 /** What you can discover before deciding whether to give a find back. */
 export const TRACES: Record<string, string> = {
+  theatre: 'A playbill folded under the stage. THE MAN IN THE MOON. In the cast list, two different hands have written “me.”',
+  alleycat: 'The little hole under his chin is empty. In your pocket, a brass bell no bigger than a pea.',
   bandstand: 'The roof lifts off for repairs. The drummer is wearing a pair of work boots with the toes painted silver.',
   snail: 'Two spots of black enamel for eyes. Underneath, a little wheel with an inch of green thread wound round it.',
   pilot: 'A white boat on blue enamel. Someone has dotted in the little faces at the windows with the end of a needle.',

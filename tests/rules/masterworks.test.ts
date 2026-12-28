@@ -236,6 +236,7 @@ test('even a collector with every prior drop still has fresh treasures to look f
   for (const [level, names] of [
     [5, ['glasshouse', 'mitt']],
     [6, ['bandstand', 'snail']],
+    [7, ['theatre', 'alleycat']],
   ] as const) {
     w.tale.level = level;
     const draw = () => spoils(rng, w.tale, w.party(), 1, false);
@@ -253,4 +254,69 @@ test('even a collector with every prior drop still has fresh treasures to look f
     expect(new Set(found)).toEqual(new Set(names));
     expect(draw().drops).toEqual([]);
   }
+});
+
+test('a shadow takes one enemy hit on behalf of a friend, and cannot be doubled up', () => {
+  const c = hero('grukka'), friend = hero('maren'), far = hero('pip'), dog = foe('wolf');
+  const e = arena([[c, 1, 2], [friend, 7, 2], [far, 8, 2], [dog, 7, 3]]);
+  BOONS.theatre!.grant(c);
+  BOONS.theatre!.grant(far);
+  const cast = (by: typeof c, on: typeof c) => act(e, by, 'cast-shadow', { creatures: [on.id] });
+  cast(c, far); cast(c, dog);
+  e.grid.at({ x: 6, y: 2 })!.sight = true;
+  cast(c, friend);
+  expect(c.turn.actions).toBe(3);
+  e.grid.at({ x: 6, y: 2 })!.sight = false;
+  friend.hp = 4;
+  expect(decide(e, c)).toMatchObject({ action: 'cast-shadow', target: { creatures: [friend.id] } });
+  cast(c, friend);
+  cast(far, friend);
+  expect(far.turn.actions).toBe(3);
+  expect(friend.effects.find(x => x.id === 'paper-shadow')?.expires).toEqual({ when: 'start', who: c.id, turns: 1 });
+  drive(e.harm(friend, [{ type: 'fire', amount: 1 }], dog, { magical: true }));
+  const hit = (by: typeof c) => drive(e.land(by, by.attacks[0]!, friend, [{ type: 'slashing', amount: 1 }], true));
+  expect(hit(far).result).toBe(1);
+  expect(hit(dog).result).toBe(0);
+  expect(friend.hp).toBe(2);
+  expect(friend.effects.find(x => x.id === 'paper-shadow')).toBeUndefined();
+  expect(hit(dog).result).toBe(1);
+  cast(c, c);
+  expect(c.turn.actions).toBe(2);
+  cast(far, far);
+  expect(far.effects.some(x => x.id === 'paper-shadow')).toBe(true);
+});
+
+test('the Alley Cat hides its wearer from every foe on a close call and respects the usual rules for hiding', () => {
+  const c = hero('pip'), dog = foe('wolf'), other = foe('wolf', 1);
+  const e = arena([[c, 1, 2], [dog, 2, 2], [other, 9, 3]]);
+  BOONS.alleycat!.grant(c);
+  c.hp = Math.floor(c.maxHp / 2) + 2;
+  const hit = () => drive(e.harm(c, [{ type: 'force', amount: 1 }], dog));
+  hit();
+  expect(c.used.has('alleycat')).toBe(false);
+  hit();
+  for (const x of [dog, other]) {
+    expect(e.hiddenFrom(c, x)).toBe(true);
+    expect(e.offGuardReason(x, c)).toBe('attacker hidden');
+    expect(e.flatDc(x, c)).toBeGreaterThan(0);
+  }
+  act(e, c, 'step', { point: { x: 1, y: 3 } });
+  expect(e.hiddenFrom(c, dog)).toBe(true);
+  act(e, c, 'stride', { point: { x: 1, y: 5 } });
+  expect(e.hiddenFrom(c, dog)).toBe(false);
+  hit();
+  expect(e.hiddenFrom(c, other)).toBe(false);
+});
+
+for (const item of ['mitt', 'theatre']) test(item + ' intercepts a direct flask hit before the contents can burn or splash', () => {
+  const thrower = hero('pip'), target = foe('orc-scrapper'), near = hero('maren');
+  const e = arena([[thrower, 3, 3], [target, 6, 3], [near, 6, 4]], new LoadedDice([[20, 20], [5, 8]]));
+  BOONS[item]!.grant(target);
+  if (item === 'theatre') act(e, target, 'cast-shadow', { creatures: [target.id] });
+  thrower.items['alchemists-fire'] = 1;
+  const { events } = act(e, thrower, 'item:alchemists-fire', { creatures: [target.id] });
+  expect(events.find(ev => ev.t === 'swing')).toMatchObject({ degree: 3 });
+  expect(target.persistent).toEqual({});
+  expect(events.filter(ev => ev.t === 'hurt')).toEqual([]);
+  expect(thrower.items['alchemists-fire']).toBe(0);
 });

@@ -52,8 +52,52 @@ function mitt() {
   return finish();
 }
 
-export const workPins = [['pilot', pilotPin], ['snail', snailPin]] as const;
-export const workBags = [['bandstand', bandstand], ['glasshouse', glasshouse], ['mitt', mitt], ['kingfisher', kingfisher], ['stormjar', stormJar]] as const;
+export const workPins = [['pilot', pilotPin], ['snail', snailPin], ['alleycat', catPin]] as const;
+export const workBags = [['theatre', theatre], ['bandstand', bandstand], ['glasshouse', glasshouse], ['mitt', mitt], ['kingfisher', kingfisher], ['stormjar', stormJar]] as const;
+
+function theatre() {
+  const { panel, round, oval, finish } = swatch('man-in-the-moon');
+  const velvet = '#a01a43', indigo = '#302659';
+  panel(velvet, 0.42, 0.326, 0.114, 0, -0.018, -0.026);
+  panel(indigo, 0.372, 0.238, 0.021, 0, 0.003, 0.042);
+  round(cream, 0.064, 0.064, 0.009, 0.047, 0.04, 0.058).rotation.x = Math.PI / 2;
+  round(indigo, 0.055, 0.055, 0.009, 0.071, 0.053, 0.065).rotation.x = Math.PI / 2;
+  panel(brass, 0.453, 0.028, 0.194, 0, -0.122, 0.007);
+  panel(velvet, 0.411, 0.058, 0.083, 0, -0.165, 0.067);
+  panel(brass, 0.44, 0.026, 0.171, 0, 0.139, 0);
+  for (const side of [-1, 1]) {
+    panel(strap, 0.049, 0.327, 0.029, 0.093 * side, -0.025, -0.095);
+    panel(brass, 0.237, 0.023, 0.143, 0.105 * side, 0.193, 0, -side * 0.385);
+    panel(velvet, 0.199, 0.057, 0.104, 0.086 * side, 0.172, 0, -side * 0.231);
+    panel(brass, 0.017, 0.254, 0.046, side * 0.202, 0.003, 0.081);
+    for (let j = 0; j < 3; j++) {
+      panel(j === 1 ? '#df4352' : velvet, 0.033, 0.164, 0.032, side * (0.173 - 0.024 * j), 0.057, 0.071, -side * 0.218 * j);
+    }
+    panel(velvet, 0.066, 0.091, 0.032, side * 0.158, -0.07, 0.075, side * 0.14);
+    panel(brass, 0.076, 0.017, 0.023, side * 0.162, -0.021, 0.093);
+  }
+  oval(cream, 0.022, 0.022, 0.013, -0.061, -0.018, 0.073);
+  panel(cream, 0.032, 0.071, 0.022, -0.064, -0.072, 0.077);
+  panel(cream, 0.077, 0.012, 0.015, -0.039, -0.039, 0.073, 0.6);
+  return finish();
+}
+
+function catPin() {
+  const { panel, oval, cord, finish } = swatch('the-cupboard-cat');
+  const fur = '#202035', jade = '#93ff9b';
+  oval(brass, 0.124, 0.154, 0.026, 0, -0.012, -0.013);
+  oval(fur, 0.082, 0.091, 0.054, 0, -0.076, 0.012);
+  oval(fur, 0.117, 0.085, 0.049, 0, 0.051, 0.023);
+  for (const side of [-1, 1]) {
+    panel(fur, 0.068, 0.063, 0.041, side * 0.077, 0.115, 0.012, 0.54 * side);
+    oval(jade, 0.022, 0.015, 0.009, side * 0.051, 0.054, 0.07).rotation.z = 0.36 * side;
+    oval(navy, 0.005, 0.012, 0.007, side * 0.05, 0.055, 0.078);
+  }
+  oval('#f78276', 0.012, 0.007, 0.009, 0, 0.028, 0.073);
+  panel('#d23233', 0.145, 0.024, 0.024, 0, -0.028, 0.049);
+  cord(fur, 0.023, [[-0.02,-0.125,0.033],[0.087,-0.143,0.028],[0.142,-0.092,0.022],[0.144,-0.017,0.024],[0.182,-0.014,0.022]]);
+  return finish();
+}
 
 function bandstand() {
   const { round, panel, oval, finish } = swatch('little-drummer');

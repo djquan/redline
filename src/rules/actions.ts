@@ -3,7 +3,7 @@ import { type Attack, type Creature, alive, attackLimit, condition, fortune, has
 import { CONSUMABLES } from './data/gear';
 import type { Encounter, Flow, StrikeOptions } from './encounter';
 import { type Pt, type Walk, distance, key, unkey } from './grid';
-import { bloom, BLOOM, WATERING, startParade, flyKingfisher, uncorkStorm } from './masterworks';
+import { bloom, BLOOM, WATERING, castShadow, startParade, flyKingfisher, uncorkStorm } from './masterworks';
 import { BELLWIRE, cutThrough, roundTrip } from './field-lessons';
 import { courierActions } from './courier';
 import { driveBack, lightFingers, reelIn } from './training';
@@ -429,6 +429,7 @@ export function actionsFor(e: Encounter, c: Creature): Action[] {
     },
   });
 
+  if (has(c, 'theatre')) add(castShadow(e, c));
   if (has(c, 'bandstand')) add(startParade(e, c));
   if (has(c, 'kingfisher')) add(flyKingfisher(e, c));
   if (has(c, 'stormjar')) add(uncorkStorm(e, c));
@@ -727,6 +728,7 @@ function* throwBomb(e: Encounter, c: Creature, target: Creature, name: string, b
   const r = yield* e.strike(c, attack, target, { hold: true });
   const zeal = has(c, 'burn-it') && bomb.type === 'fire' ? 1 : 0;
   if (r.degree >= 2) {
+    if (yield* e.intercept(c, attack, target)) return;
     const crit = r.degree === 3;
     if (!target.immune.includes(bomb.type)) target.persistent[bomb.type] = zeal ? String(+bomb.persistent + zeal) : bomb.persistent;
     yield* e.harm(target, [{ amount: (rollDice(e.rng, bomb.dice) + zeal) * (crit ? 2 : 1) + bomb.splash, type: bomb.type }], c, { crit });

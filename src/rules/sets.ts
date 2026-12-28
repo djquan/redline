@@ -10,7 +10,7 @@ export interface GearSet {
 /** A keepsake counts just like an equipped find. The two pieces must belong to one person. */
 export const SETS: GearSet[] = [
   {
-    name: 'Night Watch', pieces: ['whistle', 'sneer', 'badge', 'lantern', 'blindspot', 'wraps', 'earpiece', 'last-match', 'mitt', 'kingfisher'],
+    name: 'Night Watch', pieces: ['whistle', 'sneer', 'badge', 'lantern', 'blindspot', 'wraps', 'earpiece', 'last-match', 'mitt', 'kingfisher', 'alleycat'],
     text: '+1 Armor Class.', grant(c) { c.ac++; },
   },
   {
@@ -29,7 +29,7 @@ export const SETS: GearSet[] = [
     },
   },
   {
-    name: 'Last Chance', pieces: ['deadman', 'scratcher', 'token', 'exits', 'transfer', 'minute', 'half-ticket', 'band', 'snail'],
+    name: 'Last Chance', pieces: ['deadman', 'scratcher', 'token', 'exits', 'transfer', 'minute', 'half-ticket', 'band', 'snail', 'theatre'],
     text: 'Your first critical failure on a saving throw each fight becomes a failure.', grant(c) { c.feats.add('last-chance'); },
   },
 ];

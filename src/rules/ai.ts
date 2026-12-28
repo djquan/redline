@@ -71,6 +71,12 @@ function choose(e: Encounter, c: Creature): Command {
     const leg = find('stride') && e.trolley.route(e, c)?.legs[0];
     if (leg) return { action: 'stride', target: { point: leg.path.at(-1)! } };
   }
+  const shadow = find('cast-shadow')?.aim;
+  if (shadow?.kind === 'creature') {
+    const atRisk = [c, ...e.allies(c)].filter(x => !shadow.why(x) && foes.some(f => e.gap(f, x) <= 10));
+    const low = atRisk.sort((x, y) => x.hp / x.maxHp - y.hp / y.maxHp)[0];
+    if (low && (low.hp * 2 <= low.maxHp || c.turn.actions === 1)) return { action: 'cast-shadow', target: { creatures: [low.id] } };
+  }
   if (find('start-parade')) {
     const nearby = marchers(e, c);
     const scared = nearby.some(x => condition(x, 'frightened') || condition(x, 'fleeing'));
