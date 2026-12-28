@@ -81,10 +81,11 @@ export async function read(seed: number, o: { fullCampaign?: boolean; through?: 
         if (!present || !through.every(p => grid.open(p))) wrong('impossible walk');
       },
       cue: async sound => {
-        const places = { 'all-clear': ['runout', 'zero'], 'two-rings': ['window', 'yard', 'carriage'], ringback: ['window', 'first'], service: ['window'], bell: ['tavern', 'ruin', 'mall', 'school', 'runout', 'zero'], knock: ['tavern', 'ruin', 'georgetown'], watch: ['georgetown'], doors: ['crypt', 'siding', 'georgetown', 'metro', 'runout', 'zero'], answer: ['carriage'] };
+        const places = { 'all-clear': ['runout', 'zero'], 'two-rings': ['window', 'yard', 'carriage'], ringback: ['window', 'first', 'distance'], service: ['window'], bell: ['tavern', 'ruin', 'mall', 'school', 'runout', 'zero'], knock: ['tavern', 'ruin', 'georgetown'], watch: ['georgetown'], doors: ['crypt', 'siding', 'georgetown', 'metro', 'runout', 'zero'], answer: ['carriage'] };
         if (!places[sound].includes(scene) || (sound === 'answer' && !world.along('fizzwick'))) wrong('the wrong sound');
       },
       showObject: async item => {
+        if (item.startsWith('distance-') && scene !== 'distance') wrong('no dial here');
         if (item.startsWith('lock-') && scene !== 'lock') wrong('no lock chamber here');
         if ((item.startsWith('first-') || item.startsWith('spillway-')) && scene !== 'first') wrong('no front doors or call point here');
         if (item === 'home-board' && scene !== 'runout') wrong('no returning train here');

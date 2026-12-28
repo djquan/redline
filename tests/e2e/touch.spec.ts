@@ -16055,3 +16055,43 @@ test('Keep Talking · use the crank on a phone, resume and see Esther walk out',
   await reach(page, '.dialogue:has-text("scrape of a chair") .next');
   expect((await saved(page)).tale.flags).toEqual(expect.arrayContaining(['em-ask', 'ring-crank', 'led-eels', 'connected-em']));
 });
+
+test('Long Distance · Em and both calls stay visible across a fold and a reload', async ({ page }) => {
+  test.setTimeout(140_000);
+  await page.setViewportSize({ width: 390, height: 688 });
+  await openStory(page, 'long-distance', tale(['grukka', 'maren', 'pip'], w => {
+    w.end('dark'); w.tale.level = 10; w.bury('denise');
+    for (const f of ['em-called', 'esther-out', 'lock-open', 'spillway-blue', 'spillway-orange', 'cross-blue', 'bag-waiting', 'kept-trace', 'em-ask']) w.flag(f);
+  }), 193);
+  await reach(page, '.dialogue:has-text("I got the whistle") .next');
+  const view = () => page.evaluate(() => {
+    const { world, units } = window.redline.stage;
+    const em = units.get('extra-em')?.actor.root;
+    return { scarf: !!em?.getObjectByName('red-scarf'), dial: !!world.getObjectByName('number-wheel'),
+      home: world.getObjectByName('distance-home')?.visible, platform: world.getObjectByName('distance-platform')?.visible };
+  });
+  expect(await view()).toEqual({ scarf: true, dial: true, home: false, platform: false });
+  await reach(page, '[data-choice=em-glass]');
+  await reach(page, '.dialogue:has-text("Look at the wire going") .next');
+  await expect(page.locator('.marker:visible')).toHaveCount(3);
+  await reach(page, '.marker:has-text("A child’s voice")');
+  await reach(page, '[data-choice=call-luz]');
+  await reach(page, '.marker:has-text("Platform on hold")');
+  await expect(page.locator('.dialogue')).toContainText('on hold', { timeout: 15_000 });
+  await reach(page, '.dialogue:has-text("Joan Bird") .next');
+  await reach(page, '[data-choice=line-proof]');
+  await page.setViewportSize({ width: 760, height: 390 });
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.dialogue')).toContainText('pockets', { timeout: 15_000 });
+  expect(await view()).toEqual({ scarf: true, dial: true, home: true, platform: false });
+  await reach(page, '.marker:has-text("Em")');
+  await expect(page.locator('.dialogue')).toContainText('Twins', { timeout: 15_000 });
+  expect(await view()).toEqual({ scarf: true, dial: true, home: true, platform: true });
+  await reach(page, '[data-choice=twin-line]');
+  await reach(page, '.dialogue:has-text("Extension zero") .next');
+  await expect(page.locator('.dialogue')).toContainText('dial comes free');
+  const t = (await saved(page)).tale;
+  expect(t.flags).toEqual(expect.arrayContaining(['ride-orange', 'saw-em', 'heard-red', 'heard-blue', 'bag-returned', 'bag-home', 'twin-line']));
+  expect(t.flags).not.toContain('bag-waiting');
+});

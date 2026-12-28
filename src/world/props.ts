@@ -28,6 +28,7 @@ export const PROPS = {
   'alarm-bell': b('alarm-bell', 1, 1, 'solid'),
   'home-car': b('home-car', 6, 3, 'solid'), 'zero-post': b('zero-post', 1, 1, 'post', { tall: true }),
   'dispatch-desk': b('dispatch-desk', 4, 1, 'low'), 'iron-post': b('iron-post', 1, 1, 'post', { tall: true }),
+  'listening-window': b('listening-window', 4, 1, 'solid'), 'call-bank': b('call-bank', 3, 1, 'solid', { tall: true }),
   'call-point': b('call-point', 1, 1, 'post', { tall: true }),
   'lamp-room': b('lamp-room', 4, 2, 'solid'),
   handcart: b('handcart', 2, 1, 'low'), hurdles: b('hurdles', 3, 2, 'low'), 'fallen-clock': b('fallen-clock', 4, 2, 'solid'),

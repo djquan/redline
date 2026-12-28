@@ -3,7 +3,7 @@ import { type End, isEnding } from './letters';
 import { DENISE, TRAVELLER, WORKER, chorus } from './people';
 import { MATES, firstName, type World } from './world';
 
-const JOAN: Required<Speaker> = { name: 'Joan Bird', look: { ...WORKER, cloth: '#445d67', features: ['glasses', 'radio-vest'] } };
+export const JOAN: Required<Speaker> = { name: 'Joan Bird', look: { ...WORKER, cloth: '#445d67', features: ['glasses', 'radio-vest'] } };
 export const ADA: Required<Speaker> = { name: 'Ada Bell', look: { ...TRAVELLER, scale: 0.75, hair: '#38201b', cloth: '#fed459', accent: '#164c56', features: ['satchel'] } };
 
 const calls: Record<End, (w: World) => string> = {

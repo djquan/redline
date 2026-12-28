@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { callBank, listeningWindow } from './long-distance';
 import { dispatchDesk, ironPost } from './signal-box';
 import { callPoint } from './first-station';
 import { stopPost, lampRoom } from './mile-zero';
@@ -102,7 +103,7 @@ const BUILDERS: Record<string, (variant: number) => THREE.Group> = {
   letterpress, 'type-case': typeCase,
   'desk-pair': desk, 'school-board': timetable, 'classroom-door': classroomDoor, 'alarm-bell': alarmBell, 'lesson-clock': lessonClock,
   'dispatch-desk': dispatchDesk, 'iron-post': ironPost,
-  'call-point': callPoint,
+  'call-point': callPoint, 'listening-window': listeningWindow, 'call-bank': callBank,
   'home-car': n => schoolCar(n, true), 'zero-post': stopPost, 'lamp-room': lampRoom,
   handcart: () => mailCart(0, true), hurdles, 'fallen-clock': fallenClock, 'seed-bins': seedBins, 'field-camera': fieldCamera,
   mill, 'fell-house': fellHouse,

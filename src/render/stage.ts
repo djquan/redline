@@ -9,6 +9,7 @@ import { openDrawing, foxDrawer } from './fox-drawer';
 import { thursdayPaper } from './thursday';
 import { reversePhoto } from './instant';
 import { spillways } from './spillways';
+import { longDistance } from './long-distance';
 import { lockPath, signalBox } from './signal-box';
 import { firstStation } from './first-station';
 import { viaduct } from './mile-zero';
@@ -108,6 +109,7 @@ const OUTDOOR: Record<TimeOfDay, Mood> = {
 const INDOOR: Record<string, Mood> = {
   exchange: { sky: '#1a1528', fog: '#100b2e', hemi: ['#e1d0ff', '#693345', 1.64], sun: ['#ceb3fc', 1.61, [9, 18, 12]], lamps: 28, exposure: 1.08 },
   composing: { sky: '#191a25', fog: '#242845', hemi: ['#dcdffd', '#805545', 1.49], sun: ['#ffeabb', 2.12, [11, 17, 12]], lamps: 33, exposure: 1.08 },
+  distance: { sky: '#121328', fog: '#271831', hemi: ['#f9f1ff', '#695693', 1.49], sun: ['#ffd9ab', 1.78, [-16, 21, 13]], lamps: 37, exposure: 1.08 },
   lock: { sky: '#081929', fog: '#0b3440', hemi: ['#d6fffa', '#8d779e', 1.33], sun: ['#a7e2ff', 1.74, [14, 22, 8]], lamps: 39, exposure: 1.09 },
   first: { sky: '#19172c', fog: '#532c42', hemi: ['#fff5e5', '#8976a9', 1.58], sun: ['#ffe1ab', 2.12, [7, 15, 9]], lamps: 24, exposure: 1.04 },
   school: { sky: '#191122', fog: '#37243a', hemi: ['#fff9ec', '#b07365', 1.69], sun: ['#ffebbb', 2.42, [-11, 18, -12]], lamps: 25, exposure: 1.07 },
@@ -241,6 +243,7 @@ export class Stage {
   private reflections?: THREE.Texture;
   private flood?: ReturnType<typeof millRace>;
   private printing?: ReturnType<typeof drivePress>;
+  private longDistance?: ReturnType<typeof longDistance>;
   private washing?: ReturnType<typeof laundry>;
   private crossing?: ReturnType<typeof nightFerry>;
   private readonly landing = landingSquare();
@@ -304,6 +307,10 @@ export class Stage {
       this.set.add(this.gate.gate);
     }
     if (scene.id === 'recess') this.set.add(winners());
+    if (scene.id === 'distance') {
+      this.longDistance = longDistance();
+      this.set.add(this.longDistance.root);
+    }
     if (scene.id === 'lock') this.set.add(signalBox());
     if (scene.id === 'first') this.set.add(firstStation());
     if (scene.id === 'zero') this.set.add(viaduct(scene.map));
@@ -650,6 +657,7 @@ export class Stage {
     this.flood = undefined;
     this.reflections = undefined;
     this.printing = undefined;
+    this.longDistance = undefined;
     this.washing = undefined;
     this.crossing = undefined;
     this.showSignals([]);
@@ -2136,6 +2144,7 @@ export class Stage {
     if (!instant && this.reflections) this.reflections.offset.set((this.reflections.offset.x + dt * 0.018) % 1, Math.sin(t * 0.49) * 0.024);
     if (!instant) this.flood?.(t, dt);
     this.printing?.(dt, instant);
+    this.longDistance?.tick(t, instant);
     this.washing?.tick(t, dt, instant);
     if (!instant) this.river?.tick(dt);
     if (!instant && this.rain) this.rain.offset.y = (this.rain.offset.y + dt * 0.62) % 1;

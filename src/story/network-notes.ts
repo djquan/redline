@@ -88,7 +88,10 @@ export function cityPapers(t: Tale) {
   const items = companionFavors(t).map(({ icon, name, who, text }) => ({ icon, name: name + ' · ' + who, text }));
   if (has('lock-open')) {
     const name = has('em-called') ? 'Em · Farragut North' : 'Esther Lane · The signal box';
-    const text = has('esther-out') ? 'Luz has the board. Esther made it out. Somebody has opened the door at Em’s end of the line.'
+    const text = has('called-zero') ? 'The Receiver thinks Em is a message you left on the phone. The dial has reached zero.'
+      : has('heard-blue') ? 'A rule for twins. If two people can speak at the same time, they each get a line.'
+      : has('saw-em') ? 'Em is behind the window at Long Distance. Try the platform phone for help.'
+      : has('esther-out') ? 'Luz has the board. Esther made it out. Somebody has opened the door at Em’s end of the line.'
       : has('connected-em') ? 'The new cable is live. Esther can get out of the signal box.'
       : has('em-called') ? 'Your reflection stayed behind to hold the phone. Em wants to know what will happen when you go back through the glass.'
       : has('met-esther') ? 'Esther made the announcements on the eight forty-seven. The call from Farragut North is still connected.'

@@ -580,6 +580,24 @@ function loadingBay(g: Ctx, width: number) {
 function markings(s: Scene, g: Ctx, w: number) {
   if (s.id === 'ruin' || s.id === 'creek' || s.id === 'orchard') forestFloor(s, g, PX);
   if (s.id === 'ruin' || s.id === 'zero') contactShadows(s, g);
+  if (s.id === 'distance') {
+    contactShadows(s, g);
+    g.save();
+    g.scale(PX, PX);
+    g.translate(11, 7.48);
+    const circle = (r: number, color: string, width: number) => {
+      g.lineWidth = width; g.strokeStyle = color;
+      g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.stroke();
+    };
+    circle(2.04, '#12213fa1', 1.42);
+    for (const r of [0.97, 1.33, 2.67, 2.79]) circle(r, '#ecb561', 0.042);
+    for (let i = 0; i < 10; i++) {
+      g.save(); g.rotate(0.3 + i * 0.526); g.translate(1.99, 0);
+      circle(0.37, '#da9a56', 0.057); circle(0.29, '#329ca7', 0.18);
+      g.restore();
+    }
+    g.restore();
+  }
   if (s.id === 'first') concourseFloor(g, PX);
   if (s.id === 'composing') {
     g.save();
