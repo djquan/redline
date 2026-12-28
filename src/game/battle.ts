@@ -373,6 +373,7 @@ export class Battle {
         if (spell.id === 'dawn-bell') sound.play('bell');
         if (spell.id === 'miss-a-beat') sound.play('watch');
         if (spell.id === 'whistle-stop') sound.play('whistle');
+        if (spell.id === 'promised-return') sound.play('service');
         return stage.wait(stage.effects.spell(spell, from, targets, ev.cells, point, cast));
       }
       case 'float': stage.float(ev.id, ev.text, ev.tone); this.refresh(ev.id); return stage.wait(0.18);

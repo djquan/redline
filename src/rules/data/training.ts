@@ -18,6 +18,7 @@ function magic(id: string): Training {
 
 export const FIELD_MAGIC = [
   { cls: 'bard', ...magic('whistle-stop') },
+  { cls: 'cleric', ...magic('promised-return') },
 ];
 
 export const TRAINING: Record<string, Training> = {

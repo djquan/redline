@@ -17755,3 +17755,38 @@ test('Whistle Stop clears two foes past a friend and previews the safe cone', as
   await resume();
   expect(await outcome()).toEqual([1, 9, 10, true, true]);
 });
+
+test('Brannoch can ward Pip, see the ticket after a reload and save him on a critical hit', async ({ page }) => {
+  const resume = await trainingFight(page, {
+    scene: 'metro', time: 'night', seed: 107,
+    party: [
+      { build: { ...PREMADES[2]!, level: 9, learned: ['promised-return'] }, at: { x: 4, y: 7 } },
+      { build: { ...PREMADES[1]!, level: 9 }, at: { x: 5, y: 7 }, state: { hp: 3 } },
+    ],
+    foes: [{ id: 'orc-scrapper', name: 'Gus', against: 6, at: { x: 6, y: 7 } }],
+  }, false);
+  await page.getByRole('tab', { name: 'Magic' }).tap();
+  const card = page.locator('[data-action="cast:promised-return:0"]');
+  await expect(card.locator('svg[data-spell="promised-return"]')).toBeVisible();
+  await card.tap();
+  await page.locator('.party-rail .hero', { hasText: 'Pip' }).tap();
+  const tip = page.locator('.tip');
+  await expect(tip).toContainText('Stay at 1 HP');
+  expect(await lost(page, '.tip')).toEqual([]);
+  await tip.locator('.go').tap();
+  await page.waitForFunction(() => window.redline.stage.effects.root.getObjectByName('promised-return')?.visible);
+  const check = () => page.evaluate(() => {
+    const { stage, battle } = window.redline;
+    const pip = battle!.e.get('pip');
+    return [pip.hp, pip.wounded, !!stage.units.get('pip')!.actor.root.getObjectByName('mark-promised-return')];
+  });
+  await expect.poll(check).toEqual([3, 0, true]);
+  await expect(card).toHaveAttribute('aria-disabled', 'true');
+  await resume();
+  expect(await check()).toEqual([3, 0, true]);
+  await page.locator('.end').tap();
+  await expect(page.locator('.whose')).toContainText('Pip', { timeout: 14000 });
+  expect(await check()).toEqual([25, 0, false]);
+  await resume();
+  expect(await check()).toEqual([25, 0, false]);
+});

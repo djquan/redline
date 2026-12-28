@@ -7,9 +7,10 @@ const paint = (color: string) => {
   return m;
 };
 
-const BELL = 3.8, DIAL = 1.55, CENTER = 1.12;
+const BELL = 3.8, DIAL = 1.55, CENTER = 1.12, TICKET = 2.2;
 
 export function signCenters(id: string, from: THREE.Vector3, targets: THREE.Vector3[], point?: THREE.Vector3) {
+  if (id === 'promised-return') return targets.map(t => t.clone().setY(t.y + TICKET));
   if (id === 'whistle-stop') return [from.clone().setY(from.y + 1.4), ...targets];
   if (id === 'dawn-bell') return [from.clone().setY(from.y + BELL)];
   if (id === 'miss-a-beat') return targets.map(t => t.clone().setY(t.y + DIAL));
@@ -171,5 +172,41 @@ export function whistleStop(from: THREE.Vector3, point: THREE.Vector3, cells: TH
       }
     }
     main.instanceMatrix.needsUpdate = rim.instanceMatrix.needsUpdate = true;
+  } };
+}
+
+/** A clipped return ticket. A cross stamps the middle as the ward takes hold. */
+export function promisedReturn(at: THREE.Vector3, still: boolean, color: string) {
+  const { root, light, ink, trim, phase } = sign('promised-return', at, still, color);
+  root.position.y += TICKET;
+  root.center.copy(root.position);
+  root.lookAt(root.position.clone().add(CAMERA_OFFSET));
+  const outline = new THREE.Shape();
+  outline.moveTo(-1, -0.62);
+  outline.lineTo(1, -0.62);
+  outline.lineTo(1, -0.19);
+  outline.absarc(1, 0, 0.19, -Math.PI / 2, Math.PI / 2, true);
+  outline.lineTo(1, 0.62);
+  outline.lineTo(-1, 0.62);
+  outline.lineTo(-1, 0.19);
+  outline.absarc(-1, 0, 0.19, Math.PI / 2, -Math.PI / 2, true);
+  outline.closePath();
+  const face = new THREE.Mesh(new THREE.ShapeGeometry(outline, 6), trim);
+  const back = new THREE.Mesh(face.geometry, ink);
+  back.scale.set(1.08, 1.13, 1);
+  back.position.z = -0.06;
+  const medallion = new THREE.Mesh(new THREE.CircleGeometry(0.49, 24), ink);
+  medallion.position.z = 0.04;
+  const cross = new THREE.Object3D();
+  cross.add(new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.72, 0.03), light),
+    new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.22, 0.03), light));
+  cross.position.z = 0.08;
+  root.add(back, face, medallion, cross);
+  return { root, life: 1.03, tick(k: number) {
+    const t = phase(k);
+    root.scale.setScalar(Math.min(1, 6 * t, 4 * (1 - t)));
+    root.rotation.z = -0.18 + 0.42 * (1 - t) ** 3;
+    cross.visible = t > 0.22;
+    cross.scale.setScalar(1 + 2 * Math.max(0, 1 - 6 * (t - 0.22)));
   } };
 }

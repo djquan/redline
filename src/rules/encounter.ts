@@ -8,6 +8,7 @@ import { type Attack, type Condition, type Creature, type Effect, type Expiry, a
 import { type Grid, type Hazard, type Pt, type Terrain, type Walk, distance, footprint, key, opposite, reachable, unkey } from './grid';
 import { type Command, runCommand } from './actions';
 import { crossfireBonus } from './crossfire';
+import { RETURN_HP } from './data/spells';
 import { BELLWIRE, closeRanks, ringBell } from './field-lessons';
 import { intercept } from './watch';
 import { delivery, momentum, parcel, runUp } from './courier';
@@ -544,6 +545,11 @@ export class Encounter {
       yield this.log(`${target.name} holds on at 1 HP. A single fare guarantees a first turn.`, 'good');
       yield this.float(target, 'Single fare', 'good');
     }
+    const promise = total >= target.hp && target.effects.find(f => f.id === 'promised-return');
+    if (promise) {
+      this.drop(target, promise.id, promise.source);
+      total = target.hp - 1;
+    }
     const dealt = Math.min(target.hp, total);
     target.hp -= dealt;
     yield { event: { t: 'hurt', source: source?.id, ...(o.cause && { cause: o.cause }), id: target.id, amount: total, dealt, type: main, crit: !!o.crit } };
@@ -557,6 +563,11 @@ export class Encounter {
       if (dazzled) yield this.float(source, 'Dazzled', 'bad');
     }
     if (total > 0 && target.effects.some((e) => e.id === 'asleep')) { this.drop(target, 'asleep'); yield this.log(`${target.name} wakes up`); }
+    if (promise) {
+      yield this.log(`Promised Return saves ${target.name} at 1 HP.`, 'good');
+      yield this.float(target, 'Promised Return', 'good');
+      yield* this.heal(target, RETURN_HP, promise.name, this.get(promise.source));
+    }
     if (target.hp === 0) {
       yield* this.fall(target, source, !!o.crit);
       if (target.side === 'party' && !alive(target)) {

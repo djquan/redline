@@ -3,7 +3,7 @@ import { type DamageType, DEGREE_NAMES, type Degree, averageOf, boosted, clampDe
 import type { Action, ActionTarget, Aim, Preview } from './actions';
 import { aftermath, luckNote, misaimed, odds, restores } from './actions';
 import { type Creature, type Expiry, alive, condition, fortune, has, isUndead } from './creature';
-import { SPELLS, spellText, type Spell, type SpellForm } from './data/spells';
+import { RETURN_HP, SPELLS, WARD, spellText, type Spell, type SpellForm } from './data/spells';
 import type { DamagePart, Encounter, Flow } from './encounter';
 import { type Pt, burst, cone, key } from './grid';
 
@@ -159,6 +159,9 @@ const soothing = (c: Creature) => heightened(c, '1d10+4');
 
 /** What a casting does when nobody rolls against it. */
 function effectOf(e: Encounter, c: Creature, spell: Spell, form: SpellForm): { effect?: Action['effect'] & {} } {
+  if (spell.id === 'promised-return') return { effect: x => alive(x)
+    ? WARD
+    : `Heal ${RETURN_HP} HP now instead of placing a ward.` };
   if (spell.id === 'dawn-bell') return { effect: () => restores(heightened(c, '3d8', spell.rank)) };
   if (spell.id === 'heal') return { effect: () => restores(healDie(c) + (form.actions === 2 ? '+8' : '')) };
   if (spell.id === 'soothe') return { effect: () => restores(soothing(c)) };
@@ -308,6 +311,12 @@ export function morningCall(t: Creature) {
 }
 
 const EFFECTS: Record<string, Handler> = {
+  'promised-return': function* ({ e, c, spell, targets }) {
+    const friend = targets[0]!;
+    if (!alive(friend)) return yield* e.heal(friend, RETURN_HP, spell.name, c);
+    e.apply(friend, { id: spell.id, name: spell.name, source: c.id, good: true, about: WARD });
+    yield e.float(friend, 'Warded', 'good');
+  },
   'whistle-stop': basic(function* ({ e, c }, t, d) {
     if (d === 3) return;
     if (e.canReact(t)) yield e.float(t, 'Reaction lost', 'bad');

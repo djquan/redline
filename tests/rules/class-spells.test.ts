@@ -8,7 +8,7 @@ import { SPELLS, spellsFor } from '../../src/rules/data/spells';
 import { trainingFor } from '../../src/rules/data/training';
 import { PREMADES } from '../../src/rules/premades';
 import { areaCells, caughtIn, castingsLeft } from '../../src/rules/spellcasting';
-import { act, arena, d20, foe, LoadedDice } from './harness';
+import { act, arena, d20, drive, foe, LoadedDice } from './harness';
 
 const student = (id: string, level = 5) => toCreature({ ...PREMADES.find(b => b.id === id)!, level });
 const action = (spell: string) => 'cast:' + spell + ':0';
@@ -197,4 +197,56 @@ test('an automated bard picks the safe cone when a passenger is standing in the 
   const e = arena([[b, 3, 5], [m, 5, 6], [o, 4, 5], [p, 5, 5]]);
   o.hp = p.hp = 100;
   expect(decide(e, b).action).toBe(action('whistle-stop'));
+});
+
+test('Promised Return holds until a blow would drop the rider, even if the cleric is down by then', () => {
+  const id = 'promised-return', b = apprentice(2, id), g = student('grukka', 9), x = foe('wolf');
+  const e = arena([[b, 1, 5], [g, 7, 5], [x, 8, 5]]);
+  const hit = (t: Creature, amount: number) => drive(e.harm(t, [{ type: 'force', amount }], x));
+  g.hp = 10;
+  const card = () => actionsFor(e, b).find(a => a.id === action(id))!;
+  expect(card().effect?.(g)).toContain('Stay at 1 HP');
+  act(e, b, action(id), { creatures: [g.id] });
+  expect(card().blocked).toBe('Used this fight');
+  expect(b.turn.actions).toBe(2);
+  hit(g, 9);
+  expect(g.hp).toBe(1);
+  expect(g.effects.some(f => f.id === id)).toBe(true);
+  hit(b, b.hp);
+  expect(b.hp).toBe(0);
+  const saved = hit(g, 77);
+  expect(saved.events.some(f => f.t === 'down' || f.t === 'revived')).toBe(false);
+  expect(saved.events).toContainEqual({ t: 'healed', id: g.id, source: b.id, amount: 24 });
+  expect([g.hp, g.wounded, g.used.has('orc-ferocity'), g.effects.some(f => f.id === id)]).toEqual([25, 0, false, false]);
+  hit(g, 77);
+  expect([g.hp, g.wounded, g.used.has('orc-ferocity')]).toEqual([1, 1, true]);
+});
+
+test('Promised Return brings a fallen ally around immediately instead of warding them', () => {
+  const id = 'promised-return', b = apprentice(2, id), m = student('maren', 9), x = foe('wolf');
+  const e = arena([[b, 1, 5], [m, 7, 5], [x, 8, 5]]);
+  drive(e.harm(m, [{ type: 'piercing', amount: m.hp }], x));
+  const card = actionsFor(e, b).find(a => a.id === action(id))!;
+  expect(card.effect?.(m)).toMatch(/24 HP/);
+  expect(decide(e, b)).toEqual({ action: action(id), target: { creatures: [m.id] } });
+  act(e, b, action(id), { creatures: [m.id] });
+  expect([m.hp, m.dying, m.wounded, m.effects.some(f => f.id === id)]).toEqual([24, 0, 1, false]);
+});
+
+test('the ward respects line of sight and works on the cleric and escorted passengers', () => {
+  for (const self of [true, false]) {
+    const id = 'promised-return', b = apprentice(2, id), guest = foe('ruffian-foe'), x = foe('wolf', 1);
+    guest.side = 'party'; guest.guest = true;
+    const e = arena([[b, 5, 5], [guest, 7, 5], [x, 8, 5]]);
+    e.grid.at({ x: 6, y: 5 })!.sight = true;
+    act(e, b, action(id), { creatures: [guest.id] });
+    act(e, b, action(id), { creatures: [x.id] });
+    expect(b.used.has(id)).toBe(false);
+    e.grid.at({ x: 6, y: 5 })!.sight = false;
+    const target = self ? b : guest;
+    act(e, b, action(id), { creatures: [target.id] });
+    drive(e.harm(target, [{ type: 'force', amount: target.hp }], undefined));
+    expect(target.hp).toBe(Math.min(25, target.maxHp));
+    expect(target.dead).toBe(false);
+  }
 });

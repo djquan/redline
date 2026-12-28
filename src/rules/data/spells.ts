@@ -34,9 +34,15 @@ function s(id: string, name: string, rank: Spell['rank'], trad: string, o: Opts)
   };
 }
 
+export const RETURN_HP = 24;
+export const WARD = `Stay at 1 HP on the next lethal blow, then heal ${RETURN_HP} HP.`;
+
 const M = 'concentrate manipulate';
 
 export const SPELLS: Record<string, Spell> = Object.fromEntries([
+  s('promised-return', 'Promised Return', 5, 'd', { once: true, traits: 'healing concentrate', target: ally(30), actions: 1,
+    beneficial: true, fx: ['touch', '#ffbf75'],
+    desc: `Ward yourself or a friend within 30 feet. The next blow that would drop them leaves 1 HP and heals ${RETURN_HP} HP. If already down, heal ${RETURN_HP} HP now instead.` }),
   s('whistle-stop', 'Whistle Stop', 5, 'o', { once: true, traits: 'auditory sonic concentrate', target: cone(20),
     defense: 'fort', damage: [{ dice: '5d8', type: 'sonic' }], fx: ['cone', '#59e2cf'],
     desc: 'Foes in a 20-foot cone take 5d8 sonic damage, lose their reaction and slide back 10 feet. A Fortitude save halves damage and stops the slide. A critical save avoids all effects.' }),

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { dawnBell, gravityWell, missedBeat, whistleStop } from './class-magic';
+import { dawnBell, gravityWell, missedBeat, promisedReturn, whistleStop } from './class-magic';
 import { SeededRng } from '../rules/core';
 import type { Pt } from '../rules/grid';
 import type { Spell } from '../rules/data/spells';
@@ -162,6 +162,12 @@ export class Effects {
       : spell.traits.includes('cold') ? 'frost' : spell.traits.includes('sonic') ? 'chime'
       : spell.beneficial || shape === 'bolt' ? 'light' : 'shadow';
     this.flash(focus, color, 1.6, 0.3);
+    if (spell.id === 'promised-return' && targets[0]) {
+      const t = targets[0], stamp = promisedReturn(t, this.reduced(), color);
+      if (!from.equals(t)) this.beam(focus, t, color, true);
+      this.track(stamp.root, stamp.life, stamp.tick);
+      return 0.67;
+    }
     if (spell.id === 'whistle-stop' && point && cells.length) {
       const wave = whistleStop(from, point, cells.map(p => cellCenter(p)), UNIT, this.reduced(), color);
       this.track(wave.root, wave.life, wave.tick);

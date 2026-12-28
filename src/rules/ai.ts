@@ -1,7 +1,7 @@
 import { averageOf as average, parseDice } from './core';
 import { type Action, type ActionTarget, type Command, actionsFor, aimed, approach } from './actions';
 import { type Creature, alive, condition, has, isHero, isUndead } from './creature';
-import { SPELLS } from './data/spells';
+import { RETURN_HP, SPELLS } from './data/spells';
 import type { Encounter } from './encounter';
 import { type Pt, burst, distance, key } from './grid';
 import { signalRoute } from './signals';
@@ -328,6 +328,15 @@ function scoreSpell(e: Encounter, c: Creature, a: Action, foes: Creature[], cons
         + (extra && extra.clear ? 8 : 0) + (extra && extra.stand ? 4 : 0);
     }, 0);
     consider(a, restored + wave.foes.reduce((sum, x) => sum + worth(x), 0));
+    return;
+  }
+  if (spell.id === 'promised-return') {
+    for (const x of [c, ...allies]) {
+      if (x.effects.some(f => f.id === spell.id)) continue;
+      const risk = foes.some(f => e.inReach(f, x, 10));
+      const urgency = !alive(x) ? 42 : x.guest && risk ? 21 : x.hp <= RETURN_HP && risk ? 17 : x.hp * 2 < x.maxHp ? 8 : 0;
+      consider(a, urgency, { creatures: [x.id] });
+    }
     return;
   }
   if (spell.id === 'heal') {
