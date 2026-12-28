@@ -17210,9 +17210,9 @@ test('the depot dog reaches Salt even when the solo patrol has no hound of its o
   await expect(page.locator('[data-icon=paper-dot]')).toContainText('Two paper dots');
 });
 
-async function trainingFight(page: Page, plan: FightPlan, reduceMotion = true) {
+async function trainingFight(page: Page, plan: FightPlan, reduceMotion = true, reactions: 'ask' | 'always' = 'always') {
   await page.setViewportSize({ width: 360, height: 640 });
-  await open(page, plan.seed, { lessons: false, reduceMotion, largeText: true, pace: 1 });
+  await open(page, plan.seed, { lessons: false, reduceMotion, largeText: true, pace: 1, reactions });
   await page.evaluate(f => {
     const key = 'redline.save.v1';
     localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key)!), fights: { sandbox: f } }));
@@ -17584,4 +17584,28 @@ test('a damaged early lesson still leaves the later character sheet readable', a
   await expect(pack.locator('.pack-profile')).toContainText('Cut the Line');
   await expect(pack.locator('.pack-profile')).toContainText('Night Porter');
   await expect(pack.locator('.pack-profile')).not.toContainText('undefined');
+});
+
+test('Close Ranks shows the outcome before Maren spends her reaction and saves Pip', async ({ page }) => {
+  const resume = await trainingFight(page, {
+    scene: 'metro', time: 'night', seed: 69,
+    party: [
+      { build: { ...PREMADES[0]!, level: 9, learned: ['close-ranks'] }, at: { x: 4, y: 7 } },
+      { build: { ...PREMADES[1]!, level: 9 }, at: { x: 5, y: 7 }, state: { hp: 6 } },
+    ],
+    foes: [{ id: 'orc-scrapper', against: 6, at: { x: 6, y: 7 } }],
+  }, false, 'ask');
+  await page.locator('.end').tap();
+  const cover = page.getByRole('button', { name: /Use Close Ranks/ });
+  await expect(cover).toBeInViewport({ ratio: 1 });
+  await expect(page.getByText(/Stop 16 of 16 damage to Pip Underlark.*6 HP left/)).toBeInViewport({ ratio: 1 });
+  await cover.tap();
+  await expect(page.locator('.whose')).toContainText('Pip');
+  const safe = () => page.evaluate(() => {
+    const { e } = window.redline.battle!, m = e.get('maren');
+    return [e.get('pip').hp, m.reaction, m.used.has('close-ranks'), m.shield?.hp === m.shield?.maxHp];
+  });
+  expect(await safe()).toEqual([6, false, true, true]);
+  await resume();
+  expect(await safe()).toEqual([6, false, true, true]);
 });

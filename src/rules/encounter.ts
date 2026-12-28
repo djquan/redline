@@ -8,6 +8,7 @@ import { type Attack, type Condition, type Creature, type Effect, type Expiry, a
 import { type Grid, type Hazard, type Pt, type Terrain, type Walk, distance, footprint, key, opposite, reachable, unkey } from './grid';
 import { type Command, runCommand } from './actions';
 import { crossfireBonus } from './crossfire';
+import { closeRanks } from './field-lessons';
 import { intercept } from './watch';
 import { delivery, momentum, parcel, runUp } from './courier';
 import { type Signal, signalSites, winchSites } from './signals';
@@ -513,6 +514,7 @@ export class Encounter {
         }
       }
     }
+    const shieldUsed = total < soaked;
     if (total > 0 && has(target, 'spare-coil') && !target.used.has('spare-coil')) {
       const blocked = Math.min(5, total);
       target.used.add('spare-coil');
@@ -534,6 +536,7 @@ export class Encounter {
         yield this.float(target, `Two Knots −${blocked}`, 'good');
       }
     }
+    if (!shieldUsed && source && source.side !== target.side) total = yield* closeRanks(this, target, source, total);
     if (has(target, 'single-fare') && !target.used.has('single-fare') && target.hp > 0 && total >= target.hp) {
       total = target.hp - 1;
       yield this.log(`${target.name} holds on at 1 HP. A single fare guarantees a first turn.`, 'good');

@@ -1,6 +1,7 @@
 import { type Build, featSet, toCreature, trainedSkills } from './character';
 import type { Creature } from './creature';
 import { CLASSES, GENERAL_FEATS } from './data/options';
+import { FIELD_LESSONS } from './field-lessons';
 import { SPECIALTIES } from './data/training';
 import { idleFeats } from './premades';
 import { TOP_LEVEL } from './progression';
@@ -33,6 +34,7 @@ const LEARNABLE: Learnable[] = [
   { id: 'rain-or-shine', name: 'Rain or Shine', text: 'Gain +2 to Fortitude and Reflex saves.', level: 7, classes: EVERYONE },
   { id: 'second-bell', name: 'Second Bell', text: 'The first time you start a turn at half HP or less and can act, recover 20 HP.', level: 8, classes: EVERYONE },
   { id: 'early-service', name: 'Early Service', text: 'Gain +4 initiative. Your first turn in round one has an extra action.', level: 8, classes: EVERYONE },
+  ...FIELD_LESSONS.map(({ cls, ...t }) => ({ ...t, level: 9, classes: [cls] })),
   { id: 'night-school', name: 'Night School', text: 'Gain +2 to all trained skills and Will saves.', level: 9, classes: EVERYONE },
   { id: 'brass-knuckles', name: 'Brass Knuckles', text: 'Your critical Strikes deal an extra 2d8 damage after doubling.', level: 9, classes: EVERYONE },
   { id: 'all-aboard', name: 'All Aboard', text: 'Once a fight, the first time you take damage, restore 15 HP to each living friend within 15 feet and yourself if still standing.', level: 10, classes: EVERYONE },
