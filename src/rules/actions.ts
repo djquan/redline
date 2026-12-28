@@ -3,7 +3,7 @@ import { type Attack, type Creature, alive, attackLimit, condition, fortune, has
 import { CONSUMABLES } from './data/gear';
 import type { Encounter, Flow, StrikeOptions } from './encounter';
 import { type Pt, type Walk, distance, key, unkey } from './grid';
-import { BELLWIRE, cutThrough } from './field-lessons';
+import { BELLWIRE, cutThrough, roundTrip } from './field-lessons';
 import { courierActions } from './courier';
 import { driveBack, lightFingers, reelIn } from './training';
 import { changePlaces, makeRoom, speakName } from './reflection';
@@ -241,7 +241,9 @@ export function actionsFor(e: Encounter, c: Creature): Action[] {
       yield* e.walk(c, w.path, { step: true });
     },
   });
-  if (has(c, 'cut-through')) add(cutThrough(e, c, immobile || (prone && 'Stand up first') || null));
+  const stopped = immobile || (prone && 'Stand up first') || null;
+  if (has(c, 'cut-through')) add(cutThrough(e, c, stopped));
+  if (has(c, 'round-trip')) add(roundTrip(e, c, stopped));
   const trade = c.cookWith && makeRoom(e, c);
   if (trade) add(trade);
   if (has(c, 'out-the-back')) add({

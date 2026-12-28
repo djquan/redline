@@ -17674,3 +17674,47 @@ test('Bellwire shows its cost to the prey, persists through reload and rings on 
   await resume();
   expect(await bell()).toEqual([true, 14, false]);
 });
+
+test('a courier can hand off a parcel, reload and follow the free Round Trip home', async ({ page }) => {
+  const resume = await trainingFight(page, {
+    scene: 'metro', time: 'night', seed: 3,
+    party: [
+      { build: { ...deliveryHero(), level: 9, learned: ['round-trip'] }, at: { x: 2, y: 8 } },
+      { build: PREMADES[0]!, at: { x: 6, y: 8 } },
+    ],
+    foes: [{ id: 'wolf', at: { x: 14, y: 8 } }],
+  }, false);
+  const square = async (x: number) => {
+    await settled(page, { x, y: 8 });
+    const p = await page.evaluate(x => window.redline.stage.screenOf({ x, y: 8 }), x);
+    await page.touchscreen.tap(p.x, p.y);
+  };
+  await square(5);
+  await page.locator('.tip .go').tap();
+  await expect(page.locator('.whose .running')).toHaveText('+1d8');
+  await page.getByRole('tab', { name: 'Attack' }).tap();
+  await page.locator('[data-action=relay]').tap();
+  await page.locator('.party-rail .hero', { hasText: 'Maren' }).tap();
+  await page.locator('.tip .go').tap();
+  await expect(page.locator('.whose .running')).toHaveText('Return');
+  await resume();
+  const move = page.getByRole('tab', { name: 'Move' });
+  await expect(move).toHaveAttribute('title', 'Round Trip');
+  await move.tap();
+  const ticket = page.locator('[data-action=round-trip]');
+  await ticket.tap();
+  await square(2);
+  await expect(page.locator('.tip')).toContainText('Free return · +1d8 Momentum');
+  expect(await lost(page, '.tip')).toEqual([]);
+  await page.locator('.tip .go').tap();
+  await expect(page.locator('.whose .running')).toHaveText('+1d8');
+  const check = () => page.evaluate(() => {
+    const e = window.redline.battle!.e, c = e.get('you');
+    return [c.pos.x, c.turn.actions, c.used.has('round-trip'), e.get('maren').effects.some(f => f.id === 'momentum')];
+  });
+  expect(await check()).toEqual([2, 2, true, true]);
+  await resume();
+  expect(await check()).toEqual([2, 2, true, true]);
+  await move.tap();
+  await expect(ticket).toHaveAttribute('aria-disabled', 'true');
+});

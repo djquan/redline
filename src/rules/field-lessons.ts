@@ -1,5 +1,6 @@
 import { rollDice } from './core';
 import type { Action } from './actions';
+import { momentum, parcel } from './courier';
 import { key, type Pt } from './grid';
 import { type Creature, alive, has } from './creature';
 import type { Encounter, Flow } from './encounter';
@@ -21,7 +22,11 @@ export function* ringBell(e: Encounter, foe: Creature, source: string): Flow {
   yield* e.harm(foe, [{ type: 'sonic', amount: rollDice(e.rng, '3d6') }], ranger);
 }
 
+const TRIP = { id: 'round-trip', cls: 'courier', name: 'Round Trip',
+  text: 'Free once a fight. Return to the start of this turn’s Momentum run within one Stride. No reactions. Regain Momentum if spent.' };
+
 export const FIELD_LESSONS = [
+  TRIP,
   BELLWIRE,
   CUT,
   { id: 'close-ranks', cls: 'fighter', name: 'Close Ranks',
@@ -46,6 +51,29 @@ export function* closeRanks(e: Encounter, target: Creature, source: Creature, da
     return damage - amount;
   }
   return damage;
+}
+
+export function roundTrip(e: Encounter, c: Creature, stopped: string | null): Action {
+  const start = c.turn.returnTo;
+  const route = start && !stopped && !c.used.has(TRIP.id) && e.walks(c, e.speed(c)).get(key(start));
+  const dice = has(c, 'post-road') ? '1d8' : '1d6';
+  return {
+    id: TRIP.id, name: TRIP.name, desc: TRIP.text, group: 'move', cost: 0,
+    blocked: c.used.has(TRIP.id) ? 'Used this fight' : stopped ?? (!start ? 'Build Momentum this turn first'
+      : key(start) === key(c.pos) ? 'Already back at the start' : e.occupant(start, c) ? 'Start square occupied'
+      : !route ? 'Cannot get back in one Stride' : null),
+    aim: { kind: 'move', safe: true, walks: () => start && route ? new Map([[key(start), route]]) : new Map() },
+    badge: '+' + (momentum(c)?.momentum ?? dice),
+    *run() {
+      if (!route || !start) return;
+      c.used.add(TRIP.id);
+      yield e.log(c.name + ' runs the return leg.', 'turn');
+      yield* e.walk(c, route.path, { step: true, returning: true });
+      if (!alive(c) || key(c.pos) !== key(start) || momentum(c)) return;
+      e.apply(c, parcel(c, c, dice));
+      yield e.float(c, 'Momentum +' + dice, 'good');
+    },
+  };
 }
 
 export function crossedFoes(e: Encounter, c: Creature, path: Pt[]) {

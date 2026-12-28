@@ -176,3 +176,66 @@ test('Priority Mail improves the aim of just the people carrying a Chain Letter'
   drive(e.strike(c, c.attacks[0]!, x));
   expect(bonuses()).toEqual([0, 2, 0]);
 });
+
+const runner = (route = 'post-road') => toCreature({ ...courier(route), level: 9, learned: ['round-trip'] });
+
+test('Round Trip returns to the start of the run for free and replaces spent Momentum', () => {
+  const c = runner(), m = hero('maren'), x = foe('orc-veteran');
+  const e = arena([[c, 1, 5], [m, 4, 6], [x, 5, 5]]);
+  const start = c.pos;
+  const trip = () => actionsFor(e, c).find(a => a.id === 'round-trip')!;
+  expect(trip().blocked).toMatch(/Momentum/);
+  act(e, c, 'stride', { point: { x: 4, y: 5 } });
+  act(e, c, 'relay', { creatures: [m.id] });
+  expect(charged(c)).toBe(false);
+  expect(trip().blocked).toBeNull();
+  x.reaction = true;
+  const before = c.turn.actions;
+  act(e, c, 'round-trip', { point: { x: 2, y: 5 } });
+  expect(c.pos.x).toBe(4);
+  act(e, c, 'round-trip', { point: start });
+  expect([x.reaction, c.pos, c.turn.actions]).toEqual([true, start, before]);
+  expect([momentum(c)?.momentum, momentum(m)?.momentum]).toEqual(['1d8', '1d8']);
+  expect(trip().blocked).toBe('Used this fight');
+});
+
+test('a courier cannot return from a forced move, a vanished opening or a previous turn', () => {
+  const c = runner('back-streets'), w = foe('wolf');
+  const e = arena([[c, 1, 5], [w, 12, 5]]);
+  const trip = () => actionsFor(e, c).find(a => a.id === 'round-trip')!;
+  drive(e.walk(c, path(1, 2), { forced: true }));
+  expect(trip().blocked).toMatch(/Momentum/);
+  drive(e.walk(c, path(3, 2)));
+  expect(trip().blocked).toBeNull();
+  w.pos.x = 3;
+  expect(trip().blocked).toMatch(/occupied/);
+  w.pos.x = 6;
+  drive(e.afflict(c, 'grabbed', 1, w));
+  expect(trip().blocked).toContain('held');
+  e.drop(c, 'grabbed');
+  c.turn = freshTurn();
+  expect(trip().blocked).toMatch(/Momentum/);
+});
+
+test('the free return keeps the doubled delivery and works with no actions left', () => {
+  const c = runner('back-streets'), w = foe('wolf');
+  const e = arena([[c, 1, 5], [w, 5, 5]]);
+  const start = c.pos;
+  drive(e.walk(c, path(1, 2)));
+  act(e, c, 'chain-letter');
+  c.turn.actions = 0;
+  act(e, c, 'round-trip', { point: start });
+  expect(c.pos).toEqual(start);
+  expect(momentum(c)?.momentum).toBe('2d6');
+  expect(c.turn.actions).toBe(0);
+});
+
+test('an automated courier can disengage after spending Momentum and deliver again', () => {
+  const c = runner(), m = hero('maren'), w = foe('wolf');
+  const e = arena([[c, 1, 5], [m, 4, 6], [w, 5, 5]]);
+  const start = c.pos;
+  drive(e.walk(c, path(1, 3)));
+  act(e, c, 'relay', { creatures: [m.id] });
+  c.turn.actions = 0;
+  expect(decide(e, c)).toEqual({ action: 'round-trip', target: { point: start } });
+});

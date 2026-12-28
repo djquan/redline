@@ -82,6 +82,7 @@ export interface Creature extends Ties {
 
 export interface TurnState {
   actions: number; attacks: number; struck: string[]; weaponSwings: Record<string, number>; flourish: boolean; followUp?: { kind: 'grab' | 'knockdown'; target: string };
+  returnTo?: Pt;
   shape?: 'reach' | 'widen'; lingering?: number; diagonal: number; free: Set<string>;
 }
 

@@ -300,6 +300,12 @@ export class Battle {
           hud.measure();
           return stage.vault(ev.id, ev.to, ev.over, ev.leaving);
         }
+        if (ev.kind === 'return') {
+          if (!stage.reduced) stage.effects.ring(stage.middle(ev.id), '#9ce8fe', 0.65, 0.32);
+          actor(ev.id)?.step();
+          sound.play('step');
+          return stage.glide(ev.id, ev.to, 0.14, true);
+        }
         if (ev.kind === 'walk') {
           if (!this.walker) { this.walker = ev.id; actor(ev.id)?.walk(); }
           sound.play('step');
@@ -612,7 +618,7 @@ export class Battle {
     const { stage, hud, e } = this;
     const actions = actionsFor(e, c);
     stage.keepInView(c.id);
-    if (this.settings.autoEnd && this.undoTo === null && c.turn.actions === 0 && !actions.some(a => a.id === 'borrow-hour' && !a.blocked)) {
+    if (this.settings.autoEnd && this.undoTo === null && c.turn.actions === 0 && !actions.some(a => (a.id === 'borrow-hour' || a.id === 'round-trip') && !a.blocked)) {
       const send = actions.some(a => a.id === 'chain-letter' && !a.blocked) && recipients(e, c).length;
       const relay = actions.find(a => a.id === 'relay' && !a.blocked)?.aim;
       if (!send && (relay?.kind !== 'creature' || !e.creatures.some(x => !relay.why(x)))) return Promise.resolve({ action: 'end' });
@@ -782,6 +788,7 @@ export class Battle {
               const action = a ?? quickStep(at!) ?? stride;
               const lines = legs.length > 1 ? [`${legs.length} actions`] : [...(tiles.angles.get(key(at!)) ?? [])];
               const risks = warn(path, action.aim.kind === 'move' && action.aim.safe);
+              if (action.id === 'round-trip') lines.unshift('Free return · ' + action.badge + ' Momentum');
               if (action.id === 'cut-through') {
                 const foes = crossedFoes(e, c, path);
                 lines.unshift(foes.length ? 'Off-guard · ' + foes.map(x => x.name).join(', ') : 'No foes crossed');
@@ -958,7 +965,7 @@ export class Battle {
           hud.measure();
           stage.look({ x: (point.x + to.x) / 2, y: (point.y + to.y) / 2 });
         },
-        hint: guided ? (guided.who === c ? 'Move off the tracks to the marked square' : `Pull ${guided.who.name} onto the marked square`) : !selected ? null : selected.aim.kind === 'creature' ? (selected.aim.count > 1 ? `Pick up to ${selected.aim.count} targets, then confirm` : 'Pick a target') : selected.aim.kind === 'track' ? 'Pick the middle row of the new lane' : selected.aim.kind === 'oil' ? 'Pick oil within 15 feet' : selected.aim.kind === 'move' ? (!selected.blocked && routes(selected).aid.length ? 'Green squares give +3 Crossfire' : 'Pick a square') : selected.aim.kind === 'emanation' ? 'Everyone in the marked area' : 'Pick where to aim',
+        hint: guided ? (guided.who === c ? 'Move off the tracks to the marked square' : `Pull ${guided.who.name} onto the marked square`) : !selected ? null : selected.aim.kind === 'creature' ? (selected.aim.count > 1 ? `Pick up to ${selected.aim.count} targets, then confirm` : 'Pick a target') : selected.aim.kind === 'track' ? 'Pick the middle row of the new lane' : selected.aim.kind === 'oil' ? 'Pick oil within 15 feet' : selected.id === 'round-trip' ? 'Pick your starting square' : selected.aim.kind === 'move' ? (!selected.blocked && routes(selected).aid.length ? 'Green squares give +3 Crossfire' : 'Pick a square') : selected.aim.kind === 'emanation' ? 'Everyone in the marked area' : 'Pick where to aim',
         end: () => finish({ action: 'end' }), undo: this.undoTo !== null ? () => finish('undo') : null, delay: e.canDelay(c) ? () => finish({ action: 'delay' }) : null, confirm: confirm(selected), idle,
       });
 

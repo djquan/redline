@@ -38,7 +38,7 @@ export type GameEvent =
   | { t: 'playback'; id: string; cells: readonly Pt[] }
   | { t: 'round'; round: number }
   | { t: 'turn'; id: string }
-  | { t: 'step'; id: string; to: Pt; kind: 'walk' | 'step' | 'forced' | 'crawl' | 'vault'; over?: string; leaving?: string }
+  | { t: 'step'; id: string; to: Pt; kind: 'walk' | 'step' | 'forced' | 'crawl' | 'vault' | 'return'; over?: string; leaving?: string }
   | { t: 'bellwire'; id: string }
   | { t: 'signature'; id: string; move: SignatureMove; targets: string[] }
   | { t: 'exchange'; id: string; target: string; onFoot?: true }
@@ -915,7 +915,7 @@ export class Encounter {
 
   // ---- movement ----
 
-  *walk(c: Creature, path: Pt[], o: { step?: boolean; forced?: boolean; fetch?: boolean; vault?: boolean } = {}): Flow {
+  *walk(c: Creature, path: Pt[], o: { step?: boolean; forced?: boolean; fetch?: boolean; vault?: boolean; returning?: boolean } = {}): Flow {
     if (path.length < 2) return;
     this.releaseBy(c);
     this.drop(c, 'cover');
@@ -932,12 +932,13 @@ export class Encounter {
       if (from.x !== to.x && from.y !== to.y) c.turn.diagonal++;
       const over = o.vault && this.occupant(to, c);
       const leaving = o.vault && this.occupant(from, c);
-      const kind = over || leaving ? 'vault' : o.forced && !o.fetch ? 'forced' : o.step ? 'step' : 'walk';
+      const kind = o.returning ? 'return' : over || leaving ? 'vault' : o.forced && !o.fetch ? 'forced' : o.step ? 'step' : 'walk';
       yield { event: { t: 'step', id: c.id, to, kind, ...(over && { over: over.id }), ...(leaving && { leaving: leaving.id }) } };
       if (!o.forced && !o.step && c === this.active && has(c, 'running-start') && i === runUp(c) && !momentum(c)) {
         const dice = delivery(c, i);
         if (dice) {
           c.turn.free.add('running-start');
+          if (has(c, 'round-trip') && !c.used.has('round-trip')) c.turn.returnTo = path[0]!;
           this.apply(c, parcel(c, c, dice));
           yield this.float(c, 'Momentum', 'good');
           yield this.log(`${c.name} builds Momentum. +${dice} on the next hit or Relay it.`, 'good');

@@ -530,9 +530,10 @@ export class Hud {
     const letter = list.find(a => a.id === 'chain-letter' && !a.blocked);
     const pass = list.find(a => a.id === 'relay' && !a.blocked && !controls.idle(a));
     const parcel = list.find(a => a.id === 'emergency-parcel' && !a.blocked && !controls.idle(a));
+    const trip = list.find(a => a.id === 'round-trip' && !a.blocked);
     const runHint = letter ? `+${bonus} on hit · Attack → Chain Letter` : bonus ? `+${bonus} on hit${pass ? ' · Attack → Relay' : ''}${parcel ? ' · Parcel heals' : ''}`
-      : has(c, 'running-start') && c.turn.actions && !c.turn.free.has('running-start') ? `Move ${runUp(c)} squares at once for Momentum` : null;
-    const cue = (tab: Tab) => tab === 'attack' ? letter ?? parcel ?? pass ?? signalShot : tab === 'skill' ? release ?? greeting ?? aid : tab === 'move' ? rescue ?? room : tab === 'gear' ? push ?? timeCard ?? cable ?? signal ?? card ?? points ?? remedy : undefined;
+      : trip ? 'Move → Round Trip to regain Momentum' : has(c, 'running-start') && c.turn.actions && !c.turn.free.has('running-start') ? `Move ${runUp(c)} squares at once for Momentum` : null;
+    const cue = (tab: Tab) => tab === 'attack' ? letter ?? parcel ?? pass ?? signalShot : tab === 'skill' ? release ?? greeting ?? aid : tab === 'move' ? rescue ?? room ?? trip : tab === 'gear' ? push ?? timeCard ?? cable ?? signal ?? card ?? points ?? remedy : undefined;
     const inTab = (t: Tab) => list.filter((a) => (TABS.find((x) => x[0] === t)![2] as readonly string[]).includes(a.group));
     if (selected) this.tab = TABS.find(([, , groups]) => (groups as readonly string[]).includes(selected.group))![0];
     if (!inTab(this.tab).length) this.tab = 'attack';
@@ -572,7 +573,7 @@ export class Hud {
         h('div', { class: 'bar-top' },
           h('div', { class: 'whose' }, this.faceOf('bar', c), h('div', {}, h('b', {},
             player && h('span', { class: 'turn-owner' }, player.away ? `Covering for ${player.away} · ` : 'Your turn · '),
-            runHint && h('span', { class: 'running', 'aria-label': runHint }, bonus ? `+${bonus}` : `Run ${runUp(c)}`), c.name), h('span', { class: 'left' }, pips(c.turn.actions, Math.max(3, c.turn.actions)), h('button', { 'aria-label': c.reaction ? 'Reaction ready' : 'Reaction spent', class: `react${c.reaction ? ' on' : ''}`, title: c.reaction ? 'Reaction ready' : 'Reaction spent', onclick: (ev: MouseEvent) => this.tip({ x: ev.clientX, y: ev.clientY - 30, title: c.reaction ? 'Reaction ready' : 'Reaction spent', lines: ['One quick response between your turns, like blocking with a shield or swinging at someone who walks away. The game asks when there’s a chance.'] }) }, 'R', h('span', {}, 'eaction'))))),
+            runHint && h('span', { class: 'running', 'aria-label': runHint }, bonus ? `+${bonus}` : trip ? 'Return' : `Run ${runUp(c)}`), c.name), h('span', { class: 'left' }, pips(c.turn.actions, Math.max(3, c.turn.actions)), h('button', { 'aria-label': c.reaction ? 'Reaction ready' : 'Reaction spent', class: `react${c.reaction ? ' on' : ''}`, title: c.reaction ? 'Reaction ready' : 'Reaction spent', onclick: (ev: MouseEvent) => this.tip({ x: ev.clientX, y: ev.clientY - 30, title: c.reaction ? 'Reaction ready' : 'Reaction spent', lines: ['One quick response between your turns, like blocking with a shield or swinging at someone who walks away. The game asks when there’s a chance.'] }) }, 'R', h('span', {}, 'eaction'))))),
           h('div', { class: 'luck' }, !selected && list.filter((a) => a.group === 'hero').map((a) => h('button', { 'data-action': a.id, title: a.desc, onclick: () => { if (!this.touch) { pick(a); return; } this.tip({ x: 0, y: 0, title: a.name, lines: [a.desc] }); this.offer('Use it', a.cost, c.turn.actions, () => pick(a), () => pick(null)); } }, 'Hero Point', c.heroPoints > 1 && ` ×${c.heroPoints}`))),
           h('nav', { class: 'tabs', role: 'tablist' }, TABS.filter(([id]) => inTab(id).length).map(([id, label]) => {
             const tip = cue(id);

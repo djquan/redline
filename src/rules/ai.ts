@@ -176,6 +176,15 @@ function choose(e: Encounter, c: Creature): Command {
     const friend = e.allies(c).filter(x => !relay.why(x)).sort((a, b) => (b.attacks[0]?.bonus ?? 0) - (a.attacks[0]?.bonus ?? 0))[0];
     if (friend) return { action: 'relay', target: { creatures: [friend.id] } };
   }
+  const trip = anchor !== c && find('round-trip'), start = c.turn.returnTo;
+  if (trip && trip.aim.kind === 'move' && start && !e.inLane(c, start) && !e.playback.danger(c, start)) {
+    const route = trip.aim.walks().get(key(start));
+    const safer = foes.every(x => !e.inReach(c, x, 5, start)) && foes.some(x => e.inReach(c, x, 5));
+    const canHit = c.turn.actions > 0 && foes.some(x => e.inReach(c, x, 5, start));
+    if (!attackReady && (safer || canHit) && route && !route.path.slice(1).some(at => e.burning(c, at))) {
+      return { action: trip.id, target: { point: start } };
+    }
+  }
   const reluctant = best?.command.target?.creatures?.some((id) => spared(e, c, e.get(id)));
   if (best && best.score > WORTHWHILE * (reluctant ? MERCY : 1)) return best.command;
   // A low chance on the first swing can persist all fight, unlike a multiple attack penalty.
