@@ -4,6 +4,7 @@ import type { Twist } from '../../src/rules/twists';
 import { toCreature } from '../../src/rules/character';
 import { type Rng, SeededRng } from '../../src/rules/core';
 import type { Goal } from '../../src/rules/encounter';
+import type { Pt } from '../../src/rules/grid';
 import type { Cast } from '../../src/rules/monster';
 import { MONSTERS } from '../../src/rules/data/monsters';
 import { PREMADES, randomBuild } from '../../src/rules/premades';
@@ -15,7 +16,7 @@ import { ACT_ONE, STORY } from '../../src/story/story';
 import { MATES, type Mate, World, buildOf, newTale } from '../../src/story/world';
 import { SCENES, type TimeOfDay, buildGrid } from '../../src/world/scenes';
 
-export interface Fight { chapter: string; scene: string; time: TimeOfDay; foes: Cast[]; goal: Goal | undefined; twist: Twist | undefined; level: number }
+export interface Fight { chapter: string; scene: string; time: TimeOfDay; gatherAt?: Pt[]; foes: Cast[]; goal: Goal | undefined; twist: Twist | undefined; level: number }
 export type Play = (fight: Fight, world: World, luck: string[], defeat?: 'let-go') => Fought | undefined;
 /** What a reader leans towards. Anything the lean has no view on is decided at random. */
 export type Lean = (choices: Choice[], w: World) => string | undefined;
@@ -35,6 +36,7 @@ export async function read(seed: number, o: { play?: Play; fullCampaign?: boolea
   for (const chapter of o.fullCampaign ? STORY : ACT_ONE) {
     let world = new World(tale), met: Cast[] = [], scene = '', time: TimeOfDay = 'night';
     let bystanders: Bystander[] = [], markers: Hotspot[] = [];
+    let gatherAt: Pt[] = [];
     const log: Entry[] = [], start = structuredClone(tale);
     const wrong = (what: string) => problems.push(`${chapter.id}: ${what}`);
     const clean = (l: string) => { if (!l.trim() || /undefined|\[object|NaN|null/.test(l)) wrong(l); };
@@ -55,7 +57,7 @@ export async function read(seed: number, o: { play?: Play; fullCampaign?: boolea
       if (standing === 'dead' || standing === 'gone') wrong(`${who.name} speaks while ${standing}`);
       if (standing === 'camp' && scene !== 'siding' && scene !== 'tavern') wrong(`${who.name} speaks from camp`);
     };
-    const enter = (id: string, t?: TimeOfDay) => { bystanders = []; markers = []; scene = id; time = t ?? SCENES[id]!.times[0]!; met = []; if (!SCENES[id]!.times.includes(time)) wrong(`${id} has no ${time}`); };
+    const enter = (id: string, t?: TimeOfDay) => { gatherAt = []; bystanders = []; markers = []; scene = id; time = t ?? SCENES[id]!.times[0]!; met = []; if (!SCENES[id]!.times.includes(time)) wrong(`${id} has no ${time}`); };
     const director: Director = {
       scene: async (id, t) => { beat(); enter(id, t); },
       say: async (who, ...said) => { beat(); speaks(who); said.forEach(clean); lines.push(...said); world.hear().forEach(clean); },
@@ -72,7 +74,9 @@ export async function read(seed: number, o: { play?: Play; fullCampaign?: boolea
         for (const s of spots) { if (!near(s.at)) wrong(`nobody can reach ${s.label}`); if (s.look && !grid.open(s.at)) wrong(`${s.label} is standing in something`); }
         const open = spots.filter((s) => !s.done);
         const want = o.visit?.(open.map(s => s.id));
-        return open.find(s => s.id === want)?.id ?? open[Math.floor(roll() * open.length)]!.id;
+        const spot = open.find(s => s.id === want) ?? open[Math.floor(roll() * open.length)]!;
+        gatherAt = spot.gatherAt ?? [];
+        return spot.id;
       },
       circleFire: async (first, second) => {
         if (scene !== 'siding' || first === second || !world.ours(first) || !world.ours(second)) wrong('missing cook at the fire');
@@ -132,8 +136,9 @@ export async function read(seed: number, o: { play?: Play; fullCampaign?: boolea
         const guests = foes.flatMap((f, i) => (f.guest ? [i] : []));
         if (foes[0]!.guest && goal?.kind === 'leader') wrong('the leader is a friend');
         if (goal?.kind === 'hold' && goal.guard && !guests.includes(Number(goal.guard.slice(4)))) wrong('nobody to guard');
-        const fight = { chapter: chapter.id, scene, time, foes, goal, twist, level: world.tale.level };
+        const fight = { chapter: chapter.id, scene, time, foes, goal, twist, level: world.tale.level, ...(gatherAt.length && { gatherAt }) };
         fights.push(fight);
+        gatherAt = [];
         met = []; bystanders = []; markers = [];
         const played = o.play?.(fight, world, luckOf(log, carried), defeat);
         if (played) return played;
@@ -153,7 +158,7 @@ export async function read(seed: number, o: { play?: Play; fullCampaign?: boolea
     };
     for (;;) {
       try {
-        await chapter.play(journaled(director, log, { hero: () => toCreature(world.you), spots: () => [], restore: async (s) => { enter(s.id, s.time); met = s.foes ?? []; bystanders = s.crowd ?? []; markers = s.spots ?? []; world.hear(); }, wrote: () => {} }), world);
+        await chapter.play(journaled(director, log, { hero: () => toCreature(world.you), spots: () => gatherAt, restore: async (s) => { enter(s.id, s.time); gatherAt = s.at ?? []; met = s.foes ?? []; bystanders = s.crowd ?? []; markers = s.spots ?? []; world.hear(); }, wrote: () => {} }), world);
         break;
       } catch (e) {
         if (!(e instanceof Left)) throw e;

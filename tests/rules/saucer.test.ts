@@ -4,6 +4,8 @@ import { RETURN_LIGHTS } from '../../src/world/ferry';
 import { SCENES, buildGrid, spawnPoints } from '../../src/world/scenes';
 import { fresh, importSave } from '../../src/game/saved';
 import { cityPapers } from '../../src/story/network-notes';
+import { PREMADES } from '../../src/rules/premades';
+import { trialPlan } from './balance';
 import { read } from './reader';
 
 test('the three return lamps have working freestanding posts with space to reach them on foot', () => {
@@ -56,6 +58,9 @@ test('fight the Mudhook on Saucer or send a boat to recover her on the next shif
     if (cross) {
       expect(fights[0]).toMatchObject({ goal: { kind: 'leader', id: 'foe-0' }, level: 9 });
       expect(fights[0]!.foes[0]?.id).toBe('mudhook');
+      // In the game everyone gathers behind the cargo before initiative.
+      const plan = trialPlan(fights[0]!, PREMADES.slice(0, 4), 31, 'normal');
+      expect(plan.party.map(hero => hero.at)).toEqual([{ x: 9, y: 4 }, { x: 9, y: 5 }, { x: 8, y: 3 }, { x: 8, y: 6 }]);
       expect(trip.tale.flags).toEqual(expect.arrayContaining(['broke-iron', 'ferry-river', 'ring-buoy', 'led-eels']));
       expect(trip.tale.flags).not.toContain('deck-load');
       expect(trip.lines.join(' ')).toContain('didn’t charge the boats');

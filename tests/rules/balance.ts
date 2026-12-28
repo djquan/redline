@@ -21,7 +21,7 @@ export async function campaigns() {
     for (const f of trip.fights) {
       // A quarrel with former companions only makes sense with the actual travelling party.
       if (f.foes.some(c => c.build)) continue;
-      const id = [f.level, f.scene, JSON.stringify(f.goal), f.twist, ...f.foes.map(c => [c.id, c.hp, c.hpByParty, c.easeBy, c.round, c.soloRound, c.guest, c.feats].join('/'))].join('.');
+      const id = [f.level, f.scene, JSON.stringify(f.goal), JSON.stringify(f.gatherAt), f.twist, ...f.foes.map(c => [c.id, c.hp, c.hpByParty, c.easeBy, c.round, c.soloRound, c.guest, c.feats].join('/'))].join('.');
       if (!cases.has(id)) cases.set(id, f);
     }
   }
@@ -29,7 +29,7 @@ export async function campaigns() {
 }
 
 /** Compare default level choices at full HP without loot, cooking or friendship bonuses.
- * Play from the scene's start squares. Guests keep their authored positions when free. */
+ * Use the party’s last meeting point or the scene’s start squares. Guests keep their authored positions when free. */
 export function trialPlan(f: Fight, team: Build[], seed: number, challenge: Challenge): FightPlan {
   const w = new World(newTale(team[0]!));
   for (let i = 1; i < f.level; i++) w.grow({});
@@ -38,7 +38,7 @@ export function trialPlan(f: Fight, team: Build[], seed: number, challenge: Chal
 
 function seatTrial(f: Fight, team: Omit<FightPlan['party'][number], 'at'>[], seed: number, challenge: Challenge): FightPlan {
   const rng = new SeededRng(seed), scene = SCENES[f.scene]!, roll = () => rng.next();
-  const taken = seat(scene, 'party', team.map(() => 1), roll);
+  const taken = seat(scene, 'party', team.map(() => 1), roll, [], f.gatherAt);
   const party = team.map((hero, i) => ({ ...hero, at: taken[i]! }));
   const cast = fit(f.foes, party.length, f.level), bodies = spawnGroup(cast);
   for (const side of ['foe', 'party'] as const) {
