@@ -49,7 +49,7 @@ After an ending, find the transcript below the envelopes in **Dead Letters**. Ch
 
 On the first or second night, talk to a companion and check the fire. Any two companions at camp can cook together, including friends waiting at the Siding. At a busy camp, the last two friends you spoke to suggest a dish. If you’ve only spoken to one, look for the friend who pulled them out of trouble or someone in your traveling party. Choose **Pick any two companions** to try a different pairing. With three or fewer companions, every available dish is on the first menu.
 
-You can start one recipe per story. Read it under **Pack → Story**. Check the fire at the next camp to see what the cooks add to the recipe. On the last night, decide who gets the extra helping.
+You can start one recipe per story. Look under **Pack → Story** for the cooks’ illustrated recipe on a scrap of bark. Check the fire at the next camp to fill in the blank at the bottom. On the last night, decide who gets the extra helping.
 
 Bring both cooks into a fight to unlock **Move → Make Room**. Either cook can spend one action to swap places with the other within 10 feet. Both must be standing and free to move with a clear path between them. The swap draws no reactions and gives the other cook +1 to Armor Class until the acting cook’s next turn. They share one use per fight.
 

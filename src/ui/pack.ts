@@ -38,6 +38,16 @@ export function pack(w: World, close: () => void, save: (() => void) | null, not
   const papers = new Map<string, HTMLCanvasElement>();
   let photo: Promise<HTMLCanvasElement> | undefined;
   function souvenir(item: ReturnType<typeof storyItems>[number] & { stamp?: Stamp }) {
+    if (item.dish) {
+      const { id, by, method, improvement, dedication } = item.dish;
+      return h('div', { class: 'souvenir recipe', 'data-icon': item.icon },
+        h('article', { class: 'recipe-bark' },
+          h('header', {}, dishArt(id), h('div', {}, h('b', {}, item.name), h('p', {}, by))),
+          h('p', {}, method),
+          h('div', { class: 'amendment' }, h('span', {}, 'Improvements'), h('p', {}, improvement)),
+          dedication && h('p', { class: 'dedication' }, dedication)),
+        item.text && h('p', {}, item.text));
+    }
     const entry = info(item.name, item.text);
     if (item.stamp) entry.append(stampLine(item.stamp));
     const picture = item.icon === 'chalk' && bedStory(tale);
@@ -71,7 +81,7 @@ export function pack(w: World, close: () => void, save: (() => void) | null, not
       papers.set(kind, paper);
       entry.append(paper);
     }
-    return h('div', { class: 'souvenir', 'data-icon': item.icon }, item.dish ? dishArt(item.dish) : findArt(item.icon), entry);
+    return h('div', { class: 'souvenir', 'data-icon': item.icon }, findArt(item.icon), entry);
   }
   let reading: ReturnType<typeof inspectFind> | undefined;
   let selected = builds[0]!, inventory = true, back = false;

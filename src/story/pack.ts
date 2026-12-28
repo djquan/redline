@@ -45,10 +45,18 @@ export const crosswordWaiting = (tale: Tale) => tale.letter?.id === 'dark' && at
 export const gloveWaiting = (tale: Tale) => tale.letter?.id === 'open' && atLostProperty(tale) &&
   !tale.flags.includes('fox-passed') && !tale.flags.includes('fox-drawer');
 
+interface RecipeCard {
+  id: Recipe['id'];
+  by: string;
+  method: string;
+  improvement?: string;
+  dedication?: string;
+}
+
 /** These descriptions only reveal what the party has learned so far. */
 export function storyItems(tale: Tale) {
   const has = (key: string) => tale.flags.includes(key);
-  const items: { icon: string; dish?: Recipe['id']; name: string; text: string }[] = [];
+  const items: { icon: string; dish?: RecipeCard; name: string; text: string }[] = [];
   if (has('sow-siding') || has('sow-train')) items.push({
     icon: 'note', name: 'An’s seed packet',
     text: has('sow-siding') ? 'The first green shoots of barley came up between the tiles at the Siding.'
@@ -102,10 +110,23 @@ export function storyItems(tale: Tale) {
   }
   const recipe = recipeFor(tale);
   if (recipe) {
-    const note = has('supper-lesson') ? recipe.lesson : 'Leave space for improvements. Check the fire at your next camp.';
-    const pair = recipe.cooks.every(m => ['camp', 'along'].includes(tale.bonds[m].standing))
-      ? ' ' + namesOf(recipe.cooks) + ' can use Make Room under Move. Once a fight, trade squares within 10 feet for one action. No reactions. Your partner gets a +1 circumstance bonus to AC until your next turn.' : ' A recipe by ' + namesOf(recipe.cooks) + '.';
-    items.push({ icon: 'recipe', dish: recipe.id, name: recipe.name, text: note + (has('supper-shared') ? ' You shared the last helping by the fire.' : '') + pair });
+    const by = namesOf(recipe.cooks);
+    const dedication = has('supper-shared') ? 'You shared the last helping by the fire.'
+      : has('supper-served') ? (has('supper-marcus') ? 'For Marcus on the 8:47' : 'For Denise at the gate') : undefined;
+    const dish: RecipeCard = {
+      id: recipe.id, by, method: recipe.method,
+      ...(has('supper-lesson') && { improvement: recipe.lesson }), ...(dedication && { dedication }),
+    };
+    const both = recipe.cooks.every(m => ['camp', 'along'].includes(tale.bonds[m].standing));
+    const together = recipe.cooks.every(m => tale.bonds[m].standing === 'along');
+    const text = [
+      ...(!dish.improvement && !tale.ending ? ['Tend the fire on another night to add a note.'] : []),
+      ...(both ? [
+        together ? by + ' can use Make Room under Move.' : 'Bring ' + by + ' together to use Make Room under Move.',
+        'Once a fight, trade squares within 10 feet for one action. No reactions. Your partner gets a +1 circumstance bonus to AC until your next turn.',
+      ] : []),
+    ].join(' ');
+    items.push({ icon: 'recipe', dish, name: recipe.name, text });
     if (has('supper-packed') && !has('supper-served')) items.push({ icon: 'supper', name: 'A plate for ' + (has('supper-marcus') ? 'Marcus' : 'Denise'), text: 'Wrapped in cloth. “Still warm.”' });
   }
   if (has('violet-door')) items.push({ icon: 'umbrella', name: 'Thursday’s Passenger', text: has('forecast-delivered')

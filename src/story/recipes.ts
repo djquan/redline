@@ -8,6 +8,7 @@ export interface Recipe {
   cooks: [Mate, Mate];
   start: [string, string, string];
   next: [string, string, string];
+  method: string;
   lesson: string;
   thanks: string;
 }
@@ -15,6 +16,7 @@ export interface Recipe {
 export const RECIPES: Recipe[] = [
   {
     id: 'dumplings', name: 'Watch dumplings', cooks: ['maren', 'brannoch'],
+    method: 'Rub cold fat into flour. Add a little broth. Roll six rounds and one long one for the sentry.',
     start: [
       'You make a long one for whoever’s on watch. Slide it onto a knife and you can eat it with your gloves on.',
       'Whoever’s on watch gets the round ones. A round dumpling stays hot in your pocket.',
@@ -30,6 +32,7 @@ export const RECIPES: Recipe[] = [
   },
   {
     id: 'stew', name: 'Rabbit stew', cooks: ['grukka', 'pip'],
+    method: 'Brown the rabbit. Add onions, three carrots and enough water to cover. Four carrots if Pip’s on board.',
     start: [
       'Three carrots. I left three carrots on that board. Pip.',
       'Look at the bottom of the pot. You put them in first so the onions don’t stick. I did know how to do a few things before I got arrested.',
@@ -45,6 +48,7 @@ export const RECIPES: Recipe[] = [
   },
   {
     id: 'bread', pan: true, name: 'Pan bread', cooks: ['ilyrene', 'fizzwick'],
+    method: 'A fist of flour, a pinch of salt and as much water as the flour will take. Pat it flat. Sing.',
     start: [
       'He says to turn it after two verses. I have just watched him sing the second one twice as fast.',
       'Well, it’s a hot fire. I’m hardly going to stand there and let the bread burn.',
@@ -60,6 +64,7 @@ export const RECIPES: Recipe[] = [
   },
   {
     id: 'pies', pan: true, name: 'Gate pies', cooks: ['maren', 'pip'],
+    method: 'Fold the beef into little parcels. Pinch the edges shut. Set the cleanest pie aside for the stamp.',
     start: [
       'That’s the seal of the South Gate. Where did you get it?',
       'Off the bottom of a pie. You could get one for a penny if you waited till they shut up for the night.',
@@ -75,6 +80,7 @@ export const RECIPES: Recipe[] = [
   },
   {
     id: 'trout', name: 'River trout', cooks: ['grukka', 'maren'], pan: true,
+    method: 'Salt the skin. Lay the fish in hot butter, tail over the cool edge. Squeeze the lemon last.',
     start: [
       'Your fish is burning on one side.',
       'If I turn round to see to it I’ve got my back to the trees.',
@@ -90,6 +96,7 @@ export const RECIPES: Recipe[] = [
   },
   {
     id: 'beans', name: 'Marching beans', cooks: ['fizzwick', 'maren'],
+    method: 'Soak a tin cup of beans overnight. Cook them soft with a heel of bacon. Pass the cup to the left.',
     start: [
       'I know the song about your bridge. Is this a good time?',
       'You can sing it if you put a bean in that cup for every soldier you mention.',
@@ -105,6 +112,7 @@ export const RECIPES: Recipe[] = [
   },
   {
     id: 'eggs', name: 'Folded eggs', cooks: ['maren', 'ilyrene'], pan: true,
+    method: 'Beat three eggs with a fork. Pour into a buttered pan. Fold the far bank over the near one.',
     start: [
       'Hand me that book a minute. I’ve got to turn these.',
       'This is the only surviving copy.',
@@ -120,6 +128,7 @@ export const RECIPES: Recipe[] = [
   },
   {
     id: 'pears', name: 'Spiced pears', cooks: ['brannoch', 'grukka'],
+    method: 'Peel the pears in one long curl. Simmer in cider till the blunt end of a spoon goes in.',
     start: [
       'Would you mind cutting those up for me? There’s a tooth I’m trying to keep till we get home.',
       'Which side?',
@@ -135,6 +144,7 @@ export const RECIPES: Recipe[] = [
   },
   {
     id: 'potatoes', name: 'Coal potatoes', cooks: ['pip', 'brannoch'], pan: true,
+    method: 'Bank the coals round the pan. Rub the skins with salt. Allow three extra if Pip’s about.',
     start: [
       'What do you want for these? Only I ate three while you were out.',
       'A hand with the pan, lad. Two, if you can spare them.',
@@ -150,6 +160,7 @@ export const RECIPES: Recipe[] = [
   },
   {
     id: 'rice', name: 'Milk rice', cooks: ['brannoch', 'fizzwick'],
+    method: 'One cup of rice to four of milk. Stir until the spoon leaves a little road behind it.',
     start: [
       'There’s a song my wife used to sing to keep the spoon going. Goes up a bit here. Or she did, anyway.',
       'Go on. I’ll find you the tune.',
@@ -165,6 +176,7 @@ export const RECIPES: Recipe[] = [
   },
   {
     id: 'tarts', name: 'Thumbprint tarts', cooks: ['ilyrene', 'brannoch'], pan: true,
+    method: 'Press a thumb into each round of short crust. Fill with bramble jam. Use the larger thumb.',
     start: [
       'The instructions say a thumbful of jam. May I borrow your thumb?',
       'Aye. What’s wrong with yours?',
@@ -180,6 +192,7 @@ export const RECIPES: Recipe[] = [
   },
   {
     id: 'cakes', name: 'Hush cakes', cooks: ['grukka', 'fizzwick'], pan: true,
+    method: 'Beat honey into the corn batter. Slip a spoonful at a time into hot oil. Hold the wooden handle.',
     start: [
       'Hear that? When the oil goes quiet you can take them out.',
       'I’ve got a whistle in this ear. Been there since I was little. Is it quiet yet?',
@@ -195,6 +208,7 @@ export const RECIPES: Recipe[] = [
   },
   {
     id: 'cress', name: 'Spring cress soup', cooks: ['ilyrene', 'grukka'],
+    method: 'Soften a leek and a potato in broth. Mash well. Drop the cress in just before you take it off the fire.',
     start: [
       'I’d like to know where you found running water. I’ve walked the length of this platform twice.',
       'Get down here. See the line of ants? Follow it the other way.',
@@ -210,6 +224,7 @@ export const RECIPES: Recipe[] = [
   },
   {
     id: 'twists', name: 'Fairground twists', cooks: ['pip', 'fizzwick'], pan: true,
+    method: 'Roll the dough out as long as a fiddle bow. Double it back, twist and fry. Shake in a bag of sugar.',
     start: [
       'Did you ever play the autumn fair? By the stall that sold these, with the blue awning?',
       'Till they ran me off. Someone kept taking the money out of my hat.',
@@ -225,6 +240,7 @@ export const RECIPES: Recipe[] = [
   },
   {
     id: 'apples', name: 'Apple rings', cooks: ['pip', 'ilyrene'], pan: true,
+    method: 'Slice the reddest apples thin. Dry them in a warm pan. Give the end pieces to the person with the knife.',
     start: [
       'If I cut this one straight through the middle you’ll see a star. Bet you half your apple.',
       'I have dissected a great many apples.',

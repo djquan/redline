@@ -10619,6 +10619,13 @@ test('tonight’s dish follows the conversation and keeps its illustration from 
   await page.locator('.open-pack').tap();
   await expect(page.locator('.story-items canvas[data-dish=trout]')).toBeVisible();
   expect(await print('trout')).toBe(trout);
+  const bark = page.locator('.recipe-bark');
+  await expect(bark).toContainText('Grukka and Maren');
+  await expect(bark).toContainText('lemon');
+  await expect(bark).not.toContainText('right angles');
+  await expect(bark).toContainText('Improvements');
+  await page.setViewportSize({ width: 320, height: 480 });
+  await expect.poll(() => bark.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
 });
 
 test('a different pair can take the pan, back out, fold and resume at the second cook', async ({ page }) => {
@@ -10717,7 +10724,8 @@ test('two cooks remember the first supper, improve the recipe and share it after
   for (const m of ['maren', 'brannoch'] as const) expect(last.bonds[m].regard).toBe(second.bonds[m].regard + 1);
   await page.locator('.open-pack').tap();
   await page.locator('.pack').getByRole('button', { name: 'Story', exact: true }).tap();
-  await expect(page.locator('.story-items')).toContainText('Watch dumplings');
+  await expect(page.locator('.recipe-bark')).toContainText('Watch dumplings');
+  await expect(page.locator('.recipe-bark')).toContainText('waxed cloth');
   await expect(page.locator('.story-items')).toContainText('Make Room');
   await expect(page.locator('.story-items')).toContainText('You shared the last helping');
 });
@@ -10763,6 +10771,10 @@ for (const guest of ['platform', 'brother']) test('the saved plate reaches the i
   }, guest)).toBe(true);
   const served = (await saved(page)).tale;
   expect(served.flags).toContain('supper-served');
+  await page.locator('.open-pack').tap();
+  await expect(page.locator('.recipe-bark')).toContainText(guest === 'platform' ? 'Denise at the gate' : 'Marcus on the 8:47');
+  await expect(page.locator('.recipe-bark')).toContainText('Rabbit stew');
+  await page.locator('.pack [data-back]').tap();
   if (guest === 'platform') {
     expect(served.flags).toContain('denise-trusts');
     await page.locator('.dialogue .next').tap();

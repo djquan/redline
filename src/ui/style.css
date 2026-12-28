@@ -1458,7 +1458,27 @@ canvas[data-stamp] { width: 21px; height: 21px; margin-right: 5px; vertical-alig
 .souvenir { display: flex; align-items: start; gap: 12px; border-top: 1px solid var(--edge); padding: 10px 0; }
 .souvenir .pack-info { margin: 0; padding: 0; border: 0; min-width: 0; }
 .souvenir canvas:not([data-stamp], [data-dish]) { display: block; margin: 12px auto 5px; width: min(100%, 300px); height: auto; box-shadow: 0 3px 7px #09091180; }
-.souvenir [data-dish] { flex: none; width: 50px; height: 50px; }
+.souvenir.recipe { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.recipe-bark {
+  padding: 14px 19px 17px; color: #422517; font: 400 17px/1.32 var(--tale);
+  background:
+    radial-gradient(ellipse at 100% 12%, #fff1c9aa, transparent 45%),
+    repeating-linear-gradient(178deg, #84380408 0 1px, transparent 1px 5px, #fffae119 5px 7px, transparent 7px 10px),
+    linear-gradient(98deg, #b46f3e, #f1cd90 4%, #f5d89d 52%, #e8ba78 96%, #9d582f);
+  border-block: 3px solid #ad6935;
+  clip-path: polygon(0 1%, 26% 0, 32% 2%, 67% 0, 69% 1%, 100% 0, 99% 21%, 100% 43%, calc(100% - 12px) 44%, 100% 45%, 99% 100%, 56% 99%, 52% 100%, 51% 98%, 0 100%, 1% 75%, 0 60%, 12px 59%, 0 58%, 1% 27%);
+}
+.recipe-bark header { display: flex; gap: 10px; align-items: center; margin-bottom: 5px; }
+.recipe-bark [data-dish] { width: clamp(58px, 18vw, 86px); height: auto; flex: none; }
+.recipe-bark header b { display: block; font: 700 23px/1.05 var(--caps); color: #732d1a; }
+.recipe-bark header p { font: 700 14px/1.25 var(--sign); margin-top: 4px; }
+.recipe-bark .amendment { margin-top: 9px; border-top: 1px solid #6f391b70; }
+.amendment span { font: 700 13px var(--sign); color: #733920; }
+.amendment p { min-height: 1.3em; font-style: italic; color: #193e53; }
+.amendment p:empty { border-bottom: 1px dashed #79452c88; }
+.recipe-bark .dedication { text-align: right; margin-top: 10px; font-weight: 700; color: #783028; }
+.large-text .recipe-bark { font-size: 19px; }
+.large-text .recipe-bark :is(header p, .amendment span) { font-size: 16px; }
 .souvenir .turn-photo { display: block; width: min(100%, 300px); margin: 8px auto 0; }
 .souvenir .find-art { width: 46px; height: 46px; padding: 3px; flex: none; }
 .turn-outfit {

@@ -17,7 +17,7 @@ test('every camp pairing can suggest supper without hiding an old journal choice
     expect(special).toBe(meal);
     expect([special?.id, ...menu.map(r => r.id)]).toEqual(expect.arrayContaining(['stew', 'bread', 'dumplings']));
     expect(menu).not.toContain(special);
-    expect(storyItems({ ...w.tale, flags: ['cooked-' + meal.id] })[0]?.dish).toBe(meal.id);
+    expect(storyItems({ ...w.tale, flags: ['cooked-' + meal.id] })[0]?.dish?.id).toBe(meal.id);
   }
 });
 
@@ -50,18 +50,23 @@ for (const r of RECIPES) test(r.name + ' needs both cooks to start and survives 
   w.flag('cooked-' + r.id);
   w.part(a, 'dead');
   expect(supperLabel(w, 1, new Set())).toBe(r.pan ? 'Tend the pan' : 'Tend the pot');
-  expect(storyItems(w.tale)[0]!.text).not.toContain(r.lesson);
+  const slip = () => storyItems(w.tale)[0]!.dish;
+  expect(slip()?.method).toBe(r.method);
+  expect(slip()?.improvement).toBeUndefined();
+  expect(JSON.stringify(slip())).not.toContain(r.lesson);
   w.flag('supper-lesson');
   w.part(b, 'gone');
   expect(supperLabel(w, 2, new Set())).toBe('The last helping');
   expect(supperLabel(w, 2, new Set(['supper']))).toBeUndefined();
-  expect(storyItems(w.tale)[0]!.text).toContain(r.lesson);
+  expect(slip()?.improvement).toBe(r.lesson);
   w.flag('supper-packed');
   expect(supperLabel(w, 2, new Set())).toBeUndefined();
   expect(storyItems(w.tale)[1]!.name).toBe('A plate for Denise');
   w.flag('supper-marcus');
   expect(storyItems(w.tale)[1]!.name).toBe('A plate for Marcus');
+  expect(slip()?.dedication).toBeUndefined();
   w.flag('supper-served');
+  expect(slip()?.dedication).toContain('Marcus');
   expect(storyItems(w.tale).map(x => x.name)).toEqual([r.name]);
 });
 
