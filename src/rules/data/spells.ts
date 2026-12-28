@@ -1,3 +1,4 @@
+import { heightenedDice } from '../progression';
 import type { DamageType, Save } from '../core';
 
 export type Tradition = 'arcane' | 'divine' | 'occult';
@@ -14,7 +15,7 @@ export interface Fx { shape: 'bolt' | 'arc' | 'cone' | 'burst' | 'beam' | 'aura'
 export interface SpellForm { actions: 0 | 1 | 2 | 3; target: Target; label?: string }
 
 export interface Spell {
-  id: string; name: string; rank: 0 | 1; traditions: Tradition[]; traits: string[]; forms: SpellForm[]; desc: string; fx: Fx;
+  id: string; name: string; rank: 0 | 1 | 3; once?: true; traditions: Tradition[]; traits: string[]; forms: SpellForm[]; desc: string; fx: Fx;
   defense?: 'ac' | Save; damage?: { dice: string; type: DamageType }[]; focus?: boolean; beneficial?: boolean;
 }
 
@@ -24,7 +25,7 @@ const self: Target = { kind: 'self' };
 const cone = (length: number): Target => ({ kind: 'cone', length });
 
 type Opts = Omit<Partial<Spell>, 'fx' | 'traits'> & { traits: string; fx: [Fx['shape'], string]; actions?: 1 | 2 | 3; target?: Target };
-function s(id: string, name: string, rank: 0 | 1, trad: string, o: Opts): Spell {
+function s(id: string, name: string, rank: Spell['rank'], trad: string, o: Opts): Spell {
   const { traits, fx, actions = 2, target = self, ...rest } = o;
   return {
     id, name, rank, desc: '', forms: [{ actions, target }], ...rest,
@@ -36,6 +37,15 @@ function s(id: string, name: string, rank: 0 | 1, trad: string, o: Opts): Spell 
 const M = 'concentrate manipulate';
 
 export const SPELLS: Record<string, Spell> = Object.fromEntries([
+  s('gravity-well', 'Gravity Well', 3, 'a', { once: true, traits: `force ${M}`, target: { kind: 'burst', radius: 10, range: 60 },
+    defense: 'ref', damage: [{ dice: '4d6', type: 'force' }], fx: ['burst', '#bf92ff'],
+    desc: 'A 10-foot burst deals 4d6 force to friends and foes. A Reflex save halves the damage. On a failure, pull them 10 feet toward the center.' }),
+  s('dawn-bell', 'Dawn Bell', 3, 'd', { once: true, traits: `healing vitality ${M}`, target: { kind: 'emanation', radius: 15 },
+    beneficial: true, defense: 'fort', damage: [{ dice: '3d8', type: 'vitality' }], fx: ['aura', '#ffd079'],
+    desc: 'You and friends within 15 feet recover 3d8 HP and shake off fear. Undead foes take that much damage, half on a Fortitude save.' }),
+  s('miss-a-beat', 'Miss a Beat', 3, 'o', { once: true, traits: `sonic ${M}`, target: foe(60, 2),
+    defense: 'will', damage: [{ dice: '3d6', type: 'sonic' }], fx: ['bolt', '#ff83b4'],
+    desc: 'Up to two foes take 3d6 sonic damage. A Will save halves the damage. On a failure, lose one action next turn.' }),
   s('caustic-blast', 'Caustic Blast', 0, 'a', { traits: `acid ${M}`, target: { kind: 'burst', range: 30, radius: 5 }, defense: 'ref', damage: [{ dice: '1d8', type: 'acid' }], fx: ['burst', '#9bd13c'], desc: 'Acid detonates in a 5-foot burst. 1d8 acid, half on a Reflex save. A critical failure adds 1 persistent acid.' }),
   s('daze', 'Daze', 0, 'ado', { traits: `mental nonlethal ${M}`, target: foe(60), defense: 'will', damage: [{ dice: '1d6', type: 'mental' }], fx: ['strike', '#c68cff'], desc: 'A mental jolt. 1d6 mental, half on a Will save. Stunned 1 on a critical failure.' }),
   s('divine-lance', 'Divine Lance', 0, 'd', { traits: `attack spirit ${M}`, target: foe(60), defense: 'ac', damage: [{ dice: '2d4', type: 'spirit' }], fx: ['beam', '#ffe39a'], desc: 'A beam of divine energy. Spell attack for 2d4 spirit.' }),
@@ -83,5 +93,10 @@ export const SPELLS: Record<string, Spell> = Object.fromEntries([
   s('weapon-surge', 'Weapon Surge', 1, '', { traits: 'manipulate', focus: true, actions: 1, beneficial: true, fx: ['touch', '#ffe39a'], desc: 'Your next Strike before your next turn gains +1 status to hit and +1d6 spirit damage.' }),
   s('moonbeam', 'Moonbeam', 1, '', { traits: 'attack concentrate fire light manipulate', focus: true, target: foe(120), defense: 'ac', damage: [{ dice: '2d6', type: 'fire' }], fx: ['beam', '#dfe8ff'], desc: 'Spell attack for 2d6 fire. The target is dazzled for a round, or for the encounter on a critical hit.' }),
 ].map((x) => [x.id, x]));
+
+export function spellText(spell: Spell, level: number) {
+  const roll = spell.damage?.[0]?.dice;
+  return spell.once && roll ? spell.desc.replace(roll, heightenedDice(level, roll, spell.rank)) : spell.desc;
+}
 
 export const spellsFor = (trad: Tradition, rank: 0 | 1) => Object.values(SPELLS).filter((x) => x.rank === rank && !x.focus && x.traditions.includes(trad));

@@ -2,7 +2,7 @@ import { type Build, abilityMods, toCreature } from '../rules/character';
 import { ABILITIES, ABILITY_NAMES, SAVE_NAMES, SKILL_IDS } from '../rules/core';
 import { ANCESTRIES, BACKGROUNDS, CLASSES } from '../rules/data/options';
 import type { CasterState } from '../rules/creature';
-import { SPELLS } from '../rules/data/spells';
+import { SPELLS, spellText } from '../rules/data/spells';
 import { trainingFor } from '../rules/data/training';
 import { wardrobeOf } from '../render/actor';
 import { castingCost, spellArt, spellRange } from './spellArt';
@@ -14,7 +14,7 @@ export const tagline = (b: Build) => `${ANCESTRIES[b.ancestry]!.name} ${CLASSES[
 export const portraitOf = (b: Build, shot: 'bust' | 'full' = 'bust') => face(b.look, shot === 'full' ? wardrobeOf(toCreature(b)) : {}, shot, b.name);
 
 /** Prepared copies belong to one spell. A bard spends from a single pool. */
-function spellList(c: CasterState) {
+function spellList(c: CasterState, level: number) {
   const group = (label: string, spells: string[], count?: string) => {
     if (!spells.length) return null;
     const copies = new Map<string, number>();
@@ -26,7 +26,7 @@ function spellList(c: CasterState) {
         const entry = h('details', {},
           h('summary', {}, spellArt(spell), h('span', {}, spell.name, n > 1 && ` ×${n}`), h('small', {}, castingCost(spell))),
           h('p', { class: 'casting-range' }, ranges.join(' · ')),
-          h('p', {}, spell.desc));
+          h('p', {}, spellText(spell, level)));
         entry.addEventListener('toggle', () => {
           if (entry.open) entry.scrollIntoView({ block: 'nearest' });
         });
@@ -35,6 +35,7 @@ function spellList(c: CasterState) {
   };
   return h('div', { class: 'spell-list' }, h('h3', {}, 'Spells'),
     h('p', {}, 'Open a spell for its range and base effect. Gear and training can change the roll.'),
+    c.classSpells && group('Class spells', c.classSpells, 'Once per fight'),
     c.kind === 'prepared' ? group('Prepared', c.spells) : group('Repertoire', c.spells, c.slots + ' shared slots'),
     c.font && group('Divine font', Array<string>(c.font.left).fill(c.font.spell)),
     group('Focus', c.focusSpells, c.focusMax + (c.focusMax === 1 ? ' point' : ' points')),
@@ -50,7 +51,7 @@ export function trainingCard(b: Pick<Build, 'level' | 'cls'>, learned = false) {
   return h('div', { class: 'class-training' },
     h('b', {}, learned && 'Unlocked · ', move.name),
     h('small', {}, move.tab + ' · ' + cost + ' · Once a fight'),
-    h('span', {}, move.text));
+    h('span', {}, move.tab === 'Magic' ? spellText(SPELLS[move.id]!, b.level ?? 1) : move.text));
 }
 
 /** The numbers a build produces, in the order a player looks for them. */
@@ -74,5 +75,5 @@ export function sheet(b: Build, c = toCreature(b), profile?: Profile): HTMLEleme
       ...attacks.map(a => row(a.name, `${signed(a.bonus)} to hit · ${a.dice}`)),
       c.caster && row('Spell attack', signed(c.caster.attack)), c.caster && row('Spell DC', c.caster.dc)),
     h('div', { class: 'trained' }, h('h3', {}, 'Trained skills'), h('dl', {}, trained.map(s => row(titleCase(s), signed(c.skills[s]))))),
-    c.caster && spellList(c.caster));
+    c.caster && spellList(c.caster, c.level));
 }

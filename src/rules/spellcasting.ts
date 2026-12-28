@@ -1,9 +1,9 @@
-import { spellRank } from './progression';
+import { heightenedDice } from './progression';
 import { type DamageType, DEGREE_NAMES, type Degree, averageOf, boosted, clampDegree, rollDice, signed } from './core';
 import type { Action, ActionTarget, Aim, Preview } from './actions';
 import { aftermath, luckNote, misaimed, odds, restores } from './actions';
 import { type Creature, type Expiry, alive, condition, fortune, has, isUndead } from './creature';
-import { SPELLS, type Spell, type SpellForm } from './data/spells';
+import { SPELLS, spellText, type Spell, type SpellForm } from './data/spells';
 import type { DamagePart, Encounter, Flow } from './encounter';
 import { type Pt, burst, cone, key } from './grid';
 
@@ -15,6 +15,7 @@ const free = (c: Creature) => c.traits.length > 0 && c.side === 'foe';
 /** How many castings are left, or null when it's free to cast. */
 export function castingsLeft(c: Creature, spell: Spell): number | null {
   const s = c.caster!;
+  if (spell.once) return c.used.has(spell.id) ? 0 : 1;
   if (spell.rank === 0) return null;
   if (spell.focus) return s.focus;
   if (free(c)) return s.spent.includes(spell.id) ? 0 : 1;
@@ -25,6 +26,7 @@ export function castingsLeft(c: Creature, spell: Spell): number | null {
 
 function spend(c: Creature, spell: Spell) {
   const s = c.caster!;
+  if (spell.once) { c.used.add(spell.id); return; }
   if (spell.rank === 0) return;
   if (spell.focus) { s.focus--; return; }
   if (has(c, 'overflow') && !c.used.has('overflow')) { c.used.add('overflow'); return; }
@@ -52,6 +54,10 @@ export function areaReach(e: Encounter, c: Creature, aim: Aim): Pt[] {
 /** Who an area spell would touch. Auras that only bother foes leave friends out. */
 export function caughtIn(e: Encounter, c: Creature, spell: Spell, aim: Aim, cells: Pt[]): { foes: Creature[]; friends: Creature[] } {
   const inside = new Set(cells.map(key)), hit = e.creatures.filter((x) => (spell.beneficial ? !x.dead : alive(x)) && x !== c && e.cells(x).some((p) => inside.has(key(p))));
+  if (spell.id === 'dawn-bell') return {
+    friends: [c, ...hit.filter(x => x.side === c.side)],
+    foes: hit.filter(x => x.side !== c.side && alive(x) && isUndead(x)),
+  };
   const spares = aim.kind === 'emanation' && !spell.damage && !spell.beneficial;
   return { foes: hit.filter((x) => alive(x) && x.side !== c.side), friends: spares ? [] : [...(spell.beneficial ? [c] : []), ...hit.filter((x) => x.side === c.side)] };
 }
@@ -73,7 +79,7 @@ function castingChoice(c: Creature, spell: Spell, form: SpellForm): string {
 
 export function spellActions(e: Encounter, c: Creature, pick: Pick): Omit<Action, never>[] {
   const s = c.caster!;
-  const ids = [...new Set([...s.cantrips, ...(s.font ? [s.font.spell] : []), ...s.spells, ...s.focusSpells])];
+  const ids = [...new Set([...(s.classSpells ?? []), ...s.cantrips, ...(s.font ? [s.font.spell] : []), ...s.spells, ...s.focusSpells])];
   const out: Action[] = [];
   const shape = c.turn.shape;
   const silenced = c.effects.some((x) => x.condition?.id === 'restrained') ? 'Restrained' : null;
@@ -88,8 +94,8 @@ export function spellActions(e: Encounter, c: Creature, pick: Pick): Omit<Action
       out.push({
         id: `cast:${id}:${i}`, name: spell.name + (form.label ? ` (${form.label})` : ''), cost: actions, group: spell.focus ? 'focus' : spell.rank === 0 ? 'cantrip' : 'spell', spell: id,
         ...(spell.forms.length > 1 && { variant: castingChoice(c, spell, form) }),
-        aim: aimFor(e, c, form), desc: id === 'force-barrage' ? spell.desc.replace('1d4+1', shardDie(c)) : spell.desc, badge: left === null ? '' : `×${left}`,
-        blocked: silenced || (left === 0 ? (spell.focus ? 'No Focus Points' : 'None left') : null) || immune || (actions > c.turn.actions ? `Needs ${actions} action${actions > 1 ? 's' : ''}` : null),
+        aim: aimFor(e, c, form), desc: id === 'force-barrage' ? spell.desc.replace('1d4+1', shardDie(c)) : spellText(spell, castingLevel(c)) + (spell.once ? ' Once a fight.' : ''), badge: left === null ? '' : `×${left}`,
+        blocked: silenced || (left === 0 ? (spell.once ? 'Used this fight' : spell.focus ? 'No Focus Points' : 'None left') : null) || immune || (actions > c.turn.actions ? `Needs ${actions} action${actions > 1 ? 's' : ''}` : null),
         ...(spell.defense ? { preview: (x: Creature) => spellPreview(e, c, spell, form, x) } : {}), ...(effectOf(e, c, spell, form)),
         provokes: spell.traits.includes('manipulate'), run: (t) => cast(e, c, spell, form, t, pick),
       });
@@ -131,11 +137,11 @@ function aimFor(e: Encounter, c: Creature, form: SpellForm): Aim {
 
 /** Each odd level adds a die. Keep the original shard rolls for pre-expansion replays. */
 const castingLevel = (c: Creature) => c.side === 'foe' ? Math.min(c.level, 4) : c.level;
-const heightened = (c: Creature, dice: string) => c.level >= 3 ? boosted(dice, { dice: spellRank(castingLevel(c)) - 1 }) : dice;
+const heightened = (c: Creature, dice: string, rank = 1) => heightenedDice(castingLevel(c), dice, rank);
 export const shardDie = (c: Creature) => castingLevel(c) < 5 ? '1d4+1' : boosted('1d4+1', { dice: Math.floor(c.level / 4) });
 
 /** What a casting rolls for damage against one target. */
-const damageOf = (e: Encounter, c: Creature, spell: Spell, form: SpellForm, t: Creature) => baseDamage(e, c, spell, form, t).map((d, i) => (i || spell.id === 'heal' || spell.id === 'force-barrage' ? d : { ...d, dice: heightened(c, d.dice) }));
+const damageOf = (e: Encounter, c: Creature, spell: Spell, form: SpellForm, t: Creature) => baseDamage(e, c, spell, form, t).map((d, i) => (i || spell.id === 'heal' || spell.id === 'force-barrage' ? d : { ...d, dice: heightened(c, d.dice, spell.rank) }));
 function baseDamage(e: Encounter, c: Creature, spell: Spell, form: SpellForm, t: Creature): { dice: string; type: DamageType }[] {
   switch (spell.id) {
     case 'force-barrage': return [{ dice: shardDie(c), type: 'force' }];
@@ -153,6 +159,7 @@ const soothing = (c: Creature) => heightened(c, '1d10+4');
 
 /** What a casting does when nobody rolls against it. */
 function effectOf(e: Encounter, c: Creature, spell: Spell, form: SpellForm): { effect?: Action['effect'] & {} } {
+  if (spell.id === 'dawn-bell') return { effect: () => restores(heightened(c, '3d8', spell.rank)) };
   if (spell.id === 'heal') return { effect: () => restores(healDie(c) + (form.actions === 2 ? '+8' : '')) };
   if (spell.id === 'soothe') return { effect: () => restores(soothing(c)) };
   if (spell.defense || !spell.damage) return {};
@@ -204,7 +211,10 @@ function* cast(e: Encounter, c: Creature, spell: Spell, form: SpellForm, t: Acti
   const caught = cells.length ? e.creatures.filter((x) => alive(x) && x !== c && e.cells(x).some((p) => inArea.has(key(p)))) : [];
   let targets = cells.length ? caught : pick(t.creatures);
   if (form.target.kind === 'self') targets = [c];
-  if (form.target.kind === 'emanation' && spell.beneficial) targets = e.creatures.filter((x) => !x.dead && (x === c || inArea.has(key(x.pos))));
+  if (spell.id === 'dawn-bell') {
+    const { friends, foes } = caughtIn(e, c, spell, aim, cells);
+    targets = [...friends, ...foes];
+  } else if (form.target.kind === 'emanation' && spell.beneficial) targets = e.creatures.filter((x) => !x.dead && (x === c || inArea.has(key(x.pos))));
   yield { event: { t: 'cast', id: c.id, spell: spell.id, targets: targets.map((x) => x.id), cells, ...(t.point ? { point: t.point } : {}) } };
   yield e.log(`${c.name} casts ${spell.name}`, 'magic');
   yield* EFFECTS[spell.id]!({ e, c, spell, form, targets, cells, dc: s.dc, point: t.point });
@@ -273,6 +283,27 @@ const attack = (after?: (x: Ctx, t: Creature, degree: Degree) => Flow): Handler 
 function* mend(x: Ctx, t: Creature, amount: number): Flow { yield* x.e.heal(t, amount + (x.spell.id === 'heal' && t.effects.some((q) => q.id === 'healers-blessing') ? 2 : 0), x.spell.name, x.c); }
 
 const EFFECTS: Record<string, Handler> = {
+  'gravity-well': basic(function* (x, t, d) {
+    if (d < 2 && x.point) yield* x.e.push(x.c, t, 10, { toward: x.point });
+  }),
+  'miss-a-beat': basic(function* (x, t, d) {
+    if (d < 2) yield* x.e.afflict(t, 'slowed', 1, x.c, { when: 'end', who: t.id, turns: 1 });
+  }),
+  'dawn-bell': function* (x) {
+    const parts = rollParts(x);
+    for (const t of x.targets) {
+      if (t.side === x.c.side) {
+        if (condition(t, 'frightened')) {
+          t.effects = t.effects.filter(f => f.condition?.id !== 'frightened');
+          yield x.e.float(t, 'Fear lifted', 'good');
+        }
+        yield* mend(x, t, parts[0]!.amount);
+      } else if (alive(t)) {
+        const d = yield* x.e.save(t, 'fort', x.dc, traitsOf(x), x.c);
+        if (d < 3) yield* x.e.harm(t, scale(parts, RESIST_DEGREE[d]), x.c, { crit: d === 0, magical: true });
+      }
+    }
+  },
   'caustic-blast': basic(function* (_, t, d) { if (d === 0) persist(t, 'acid', '1'); }),
   daze: basic(function* (x, t, d) { if (d === 0) yield* x.e.afflict(t, 'stunned', 1, x.c); }),
   'divine-lance': attack(),

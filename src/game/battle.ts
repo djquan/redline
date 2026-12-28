@@ -852,9 +852,18 @@ export class Battle {
             const eased = a.effect ? friends.filter((x) => x.hp < x.maxHp) : friends;
             if (a.id === 'chain-letter') hud.tip({ ...here, title: a.name,
               lines: friends.map(x => (x === c ? 'You' : x.name) + ' · ' + a.effect!(x)) });
+            else if (a.spell === 'dawn-bell') {
+              const helped = friends.filter(x => x.hp < x.maxHp || condition(x, 'frightened'));
+              hud.tip({ ...here, title: a.name, lines: [
+                a.effect!(c) + ' · clears fear', ...(helped.length ? [names(helped)] : []),
+                ...(foes.length ? ['Burns ' + names(foes)] : []),
+                ...(!helped.length && !foes.length ? ['Nobody needs help here'] : []),
+              ], warn: a.provokes ? warn() : [] });
+            }
             else if (kind) hud.tip({ ...here, title: a.name, lines: [a.effect ? `${a.effect(c)} each` : a.desc, eased.length ? names(eased) : 'Nobody here is hurt', ...(a.effect && foes.length ? [`Burns ${names(foes)}`] : [])] });
             else {
               const lines = foes.map(said), risks = friends.map(x => `Hits ${said(x)}`);
+              if (a.spell === 'gravity-well') lines.unshift('Pull 10 feet on a failed save');
               if (fire?.cells.length) {
                 lines.push('Oil burns for two rounds');
                 for (const x of fire.caught) {

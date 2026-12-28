@@ -362,7 +362,7 @@ export class Hud {
       ...teamwork(this.e!, c),
       c.side === 'foe' && traitsOf(c).length ? h('p', { class: 'traits' }, traitsOf(c).join('. ')) : '',
       ...c.attacks.filter(a => !pairedCopy(a, c.attacks)).map((a) => h('p', {}, h('b', {}, a.name), ` ${signed(a.bonus)}, ${a.dice} ${a.type}${a.range ? `, ${a.range} feet` : a.reach > 5 ? ', 10-foot reach' : ''}${a.onHit ? `, ${ON_HIT[a.onHit]}` : ''}`)),
-      c.caster && !isHero(c) ? h('p', {}, h('b', {}, 'Spells'), ` ${[...c.caster.cantrips, ...c.caster.spells].map((s) => SPELLS[s]!.name).join(', ')}, DC ${c.caster.dc}`) : '',
+      c.caster && !isHero(c) ? h('p', {}, h('b', {}, 'Spells'), ` ${[...(c.caster.classSpells ?? []), ...c.caster.cantrips, ...c.caster.spells].map((s) => SPELLS[s]!.name).join(', ')}, DC ${c.caster.dc}`) : '',
       ...abilities.map(([name, text]) => h('p', {}, h('b', {}, name), ` ${text}`)),
       ...(c.finds ?? []).map((f) => h('p', {}, h('b', {}, f.name), ` ${f.text}`)),
       ...conditionsOf(c).map((x) => h('p', { class: x.good ? 'good' : 'bad' }, h('b', {}, x.label), ` ${x.about}`)));

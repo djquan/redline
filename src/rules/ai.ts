@@ -7,7 +7,7 @@ import { type Pt, burst, cone, distance, key } from './grid';
 import { signalRoute } from './signals';
 import { runCable } from './relay';
 import { impact } from './training';
-import { shardDie } from './spellcasting';
+import { areaCells, caughtIn, shardDie } from './spellcasting';
 import { SIGNATURES } from './signatures';
 
 interface Option { command: Command; score: number }
@@ -295,6 +295,12 @@ function scoreSpell(e: Encounter, c: Creature, a: Action, foes: Creature[], cons
     return caught.reduce((s, x) => s + (x.side === c.side ? -2 * Math.max(2, damage(x)) : worth(x)), 0);
   };
 
+  if (spell.id === 'dawn-bell') {
+    const wave = caughtIn(e, c, spell, a.aim, areaCells(e, c, a.aim, c.pos));
+    const restored = wave.friends.reduce((sum, x) => sum + (x.hp === 0 ? 34 : Math.min(14, x.maxHp - x.hp)) + condition(x, 'frightened') * 3, 0);
+    consider(a, restored + wave.foes.reduce((sum, x) => sum + worth(x), 0));
+    return;
+  }
   if (spell.id === 'heal') {
     const hurt = [c, ...allies].filter((x) => x.hp < x.maxHp * 0.5);
     if (a.cost === 3) { consider(a, hurt.length >= 3 ? hurt.length * 7 : 0); return; }

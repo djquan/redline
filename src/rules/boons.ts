@@ -9,7 +9,7 @@ const swing = (c: Creature) => Math.max(...c.attacks.filter((a) => a.melee && a.
 const sly = (a: Creature['attacks'][number]) => a.hand !== 'body' && (a.range !== undefined || a.traits.includes('agile') || a.traits.includes('finesse'));
 const feat = (id: string, name: string, text: string, suits: Boon['suits'], also: (c: Creature) => boolean = () => true): Boon => ({ name, text, suits, teaches: id, fits: (c) => !c.feats.has(id) && also(c), grant: (c) => { c.feats.add(id); } });
 
-const casts = (ok: (s: Spell) => boolean) => (c: Creature) => !!c.caster && [...c.caster.spells, ...c.caster.cantrips, ...(c.caster.font ? [c.caster.font.spell] : [])].some((id) => ok(SPELLS[id]!));
+const casts = (ok: (s: Spell) => boolean) => (c: Creature) => !!c.caster && [...c.caster.spells, ...c.caster.cantrips, ...(c.caster.classSpells ?? []), ...(c.caster.font ? [c.caster.font.spell] : [])].some((id) => ok(SPELLS[id]!));
 
 const KIT_MEDICINE = 7;
 

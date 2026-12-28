@@ -40,6 +40,7 @@ export function attackLimit(attack: Attack) {
 }
 
 export interface CasterState {
+  classSpells?: string[];
   cantrips: string[]; spells: string[]; slots: number; font?: { spell: 'heal' | 'harm'; left: number }; kind: 'prepared' | 'spontaneous';
   dc: number; attack: number; mod: number; focus: number; focusMax: number; focusSpells: string[]; spent: string[]; bonded?: boolean;
 }

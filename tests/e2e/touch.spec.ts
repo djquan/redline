@@ -17355,3 +17355,77 @@ test('Chain Letter shows the two bonuses before a courier launches the planes', 
   expect(await check()).toEqual([2, '1d8', false]);
   await expect(send).toHaveAttribute('aria-disabled', 'true');
 });
+
+for (const [id, spell, dice] of [
+  ['ilyrene', 'gravity-well', '6d6'], ['brannoch', 'dawn-bell', '5d8'], ['fizzwick', 'miss-a-beat', '5d6'],
+] as const) {
+  test('class spell on a cover screen · ' + spell, async ({ page }) => {
+    const mage = id === 'ilyrene', bell = id === 'brannoch';
+    const resume = await trainingFight(page, {
+      scene: 'metro', time: 'night', seed: 1, challenge: 'easy',
+      party: [
+        { build: { ...PREMADES.find(b => b.id === id)!, level: 5 }, at: { x: 6, y: 6 } },
+        ...(bell ? [{ build: PREMADES[0]!, at: { x: 7, y: 7 }, state: { hp: 3 } }] : []),
+      ],
+      foes: [
+        { id: bell ? 'zombie-shambler' : 'orc-veteran', name: 'Gus', hp: 120, at: { x: bell ? 8 : 10, y: 6 } },
+        ...(!mage ? [{ id: 'orc-veteran', name: 'Tess', hp: 120, at: { x: 8, y: 5 } }] : []),
+      ],
+    }, false);
+    const magic = page.getByRole('tab', { name: 'Magic' }), card = page.locator('[data-action="cast:' + spell + ':0"]');
+    await magic.tap();
+    await expect(card.locator('svg[data-spell="' + spell + '"]')).toBeVisible();
+    await card.tap();
+    const tip = page.locator('.tip');
+    if (mage) {
+      await settled(page, { x: 8, y: 6 });
+      const point = await page.evaluate(() => window.redline.stage.screenOf({ x: 8, y: 6 }));
+      await page.touchscreen.tap(point.x, point.y);
+      await expect(tip).toContainText('Gus');
+      await expect(tip).toContainText('Pull');
+      expect(await lost(page, '.tip')).toEqual([]);
+      await tip.locator('.go').tap();
+    } else if (bell) {
+      await expect(tip).toContainText('Maren');
+      await expect(tip).toContainText('Gus');
+      await expect(tip).toContainText('Burns Gus');
+      await expect(tip).toContainText('Tess gets a Reactive Strike');
+      expect(await lost(page, '.tip, .bar .confirm')).toEqual([]);
+      await page.getByRole('button', { name: 'Use Dawn Bell' }).tap();
+    } else {
+      await page.locator('.line button', { hasText: 'Gus' }).tap();
+      await expect(page.getByRole('button', { name: 'Cast at 1 target' })).toBeVisible();
+      await page.locator('.line button', { hasText: 'Tess' }).tap();
+    }
+    const result = () => page.evaluate(() => {
+      const { e } = window.redline.battle!, first = e.get('foe-0'), second = e.creatures.find(c => c.id === 'foe-1');
+      return [e.active!.turn.actions, first.pos.x, first.hp < first.maxHp, first.effects.some(f => f.id === 'slowed'),
+        !!second && second.hp < second.maxHp, e.creatures.some(x => x.id === 'maren' && x.hp > 3)];
+    });
+    const expected = [1, mage || bell ? 8 : 10, true, !mage && !bell, !mage && !bell, bell];
+    await expect.poll(result).toEqual(expected);
+    await expect(card).toHaveAttribute('aria-disabled', 'true');
+    await resume();
+    await magic.tap();
+    expect(await result()).toEqual(expected);
+    await expect(card).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  test('level ten spellbook shows the actual dice for ' + spell, async ({ page }) => {
+    await page.setViewportSize({ width: 344, height: 570 });
+    await openStory(page, 'shift-1', tale([id], w => { w.tale.level = 10; w.end('open'); }), 7, { largeText: true, reduceMotion: true });
+    await page.locator('.open-pack').tap();
+    const pack = page.locator('.pack');
+    await pack.getByRole('button', { name: 'Character sheet' }).tap();
+    await pack.getByRole('button', { name: PREMADES.find(b => b.id === id)!.name }).tap();
+    const entry = pack.locator('.spell-list details:has(svg[data-spell="' + spell + '"])');
+    await entry.locator('summary').tap();
+    await expect(entry).toContainText(dice);
+    await expect(entry).toBeInViewport({ ratio: 0.98 });
+    const training = pack.locator('.class-training');
+    await expect(training).toContainText(dice);
+    await training.scrollIntoViewIfNeeded();
+    await expect(training).toBeInViewport({ ratio: 0.98 });
+    expect(await training.evaluate(t => t.scrollWidth <= t.clientWidth)).toBe(true);
+  });
+}

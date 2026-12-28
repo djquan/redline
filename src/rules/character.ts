@@ -278,7 +278,9 @@ function casterState(b: Build, mods: Record<Ability, number>, feats: Set<string>
     if (domain) focusSpells.push(domain.spell);
   }
   const focusMax = focusSpells.length ? 1 : 0;
+  const training = trainingFor(b);
   return {
+    ...(training?.tab === 'Magic' && { classSpells: [training.id] }),
     cantrips, spells, slots: c.kind === 'spontaneous' ? c.slots + more : 0, kind: c.kind, dc: 10 + mod + prof, attack: mod + prof, mod, focus: focusMax, focusMax, focusSpells, spent: [],
     ...(b.font && b.cls === 'cleric' ? { font: { spell: b.font, left: 4 } } : {}), ...(b.cls === 'wizard' ? { bonded: true } : {}),
   };

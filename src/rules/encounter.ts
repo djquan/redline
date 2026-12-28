@@ -16,6 +16,7 @@ import { Playback } from './playback';
 import { TimeCards } from './time-cards';
 import { decide } from './ai';
 
+type Direction = 'away' | 'toward' | { toward: Pt };
 type Cause = 'playback' | 'express' | 'oil' | 'reaction' | 'parting';
 interface Fall { id: string; round: number; damage: number; crit: boolean; attacker?: string; cause?: Cause }
 
@@ -1032,7 +1033,7 @@ export class Encounter {
   }
 
   /** Pushes straight away from the source until something solid stops it. */
-  *push(source: Creature, c: Creature, feet: number, direction: 'away' | 'toward' = 'away'): Flow {
+  *push(source: Creature, c: Creature, feet: number, direction: Direction = 'away'): Flow {
     if (has(c, 'doorstop')) {
       yield this.float(c, 'Braced', 'good');
       yield this.log(`${c.name} holds firm with Sylvie’s Doorstop`, 'info');
@@ -1044,18 +1045,20 @@ export class Encounter {
     if (hazard && alive(c)) yield* this.tumbleInto(c, hazard, path.at(-1)!, step, source);
   }
 
-  private forceStep(source: Creature, from: Pt, direction: 'away' | 'toward') {
+  private forceStep(source: Creature, from: Pt, direction: Direction) {
+    const focus = typeof direction === 'object' ? direction.toward : source.pos;
     const sign = direction === 'away' ? 1 : -1;
-    return { x: sign * Math.sign(from.x - source.pos.x), y: sign * Math.sign(from.y - source.pos.y) };
+    return { x: sign * Math.sign(from.x - focus.x), y: sign * Math.sign(from.y - focus.y) };
   }
 
   /** Preview forced movement and the hazard at its end without rolling the save. */
-  shoved(source: Creature, c: Creature, feet: number, direction: 'away' | 'toward' = 'away'): { path: Pt[]; hazard?: Hazard } {
+  shoved(source: Creature, c: Creature, feet: number, direction: Direction = 'away'): { path: Pt[]; hazard?: Hazard } {
     if (has(c, 'doorstop')) return { path: [c.pos] };
     const path = [c.pos];
     for (let i = 0; i < feet / 5; i++) {
       const last = path.at(-1)!;
       const { x: dx, y: dy } = this.forceStep(source, last, direction);
+      if (!dx && !dy) break;
       const next = this.cells(c, { x: last.x + dx, y: last.y + dy });
       const hazard = next.map((p) => this.grid.at(p)?.hazard).find((x) => x);
       if (hazard) return { path, hazard };
