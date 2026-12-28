@@ -1142,6 +1142,9 @@ export class App {
           await orLeave(this.stage.skipStone(this.world!.you.id, item === 'stone-back', true));
         } else if (animate && item === 'toll-door') {
           await orLeave(this.stage.moveTollDoor(visible));
+        } else if (animate && item === 'school-minute') {
+          this.sound.play('watch');
+          await orLeave(this.stage.firstMinute(visible, true));
         } else if (animate && item === 'zero-clear') {
           await orLeave(this.stage.lineClear(visible, true));
         } else if (animate && item === 'mill-open') {

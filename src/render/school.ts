@@ -87,10 +87,25 @@ export function lessonClock() {
   box(g, 1.1, 2.44, 0.34, 0, 0.35, 0.25, rim);
   cyl(g, 0.92, 0.92, 0.41, 0, 3.28, 0.06, rim, 24).rotation.x = Math.PI / 2;
   cyl(g, 0.78, 0.78, 0.11, 0, 3.43, 0.3, face, 24).rotation.x = Math.PI / 2;
-  for (const angle of [-Math.PI / 3, Math.PI / 3]) {
-    const length = angle < 0 ? 0.64 : 0.45;
-    box(g, 0.08, length, 0.06, -Math.sin(angle) * length / 2, 3.5 + (Math.cos(angle) - 1) * length / 2, 0.4, dark).rotation.z = angle;
+  for (let i = 0; i < 12; i++) {
+    const a = i * Math.PI / 6;
+    box(g, 0.039, 0.1, 0.03, Math.sin(a) * 0.69, 3.45 + Math.cos(a) * 0.69, 0.38, dark).rotation.z = -a;
   }
+  for (const angle of [-Math.PI / 3, Math.PI / 3]) {
+    const pivot = new THREE.Group();
+    pivot.position.set(0, 3.5, 0.4);
+    pivot.rotation.z = angle;
+    if (angle < 0) pivot.name = 'school-minute';
+    box(pivot, 0.08, angle < 0 ? 0.64 : 0.45, 0.06, 0, 0, 0, dark);
+    g.add(pivot);
+  }
+  const seconds = new THREE.Group();
+  seconds.position.set(0, 3.5, 0.48);
+  seconds.name = 'school-second';
+  const tip = mat('#b9351c');
+  box(seconds, 0.038, 0.79, 0.04, 0, -0.11, 0, tip);
+  cyl(seconds, 0.067, 0.067, 0.12, 0, -0.06, 0.02, tip, 12).rotation.x = Math.PI / 2;
+  g.add(seconds);
   box(g, 0.99, 0.67, 0.04, 0, 1.56, 0.44, sign([{ text: 'THU', size: 187 }], 1, 0.67, '#ce4827'));
   const mirror = new THREE.Group();
   mirror.name = 'fast-mirror';

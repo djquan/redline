@@ -15770,3 +15770,43 @@ test('one bell at Mile Zero · a missed signal, the photograph and the all clear
   await expect.poll(async () => (await saved(page)).tale.flags).toEqual(expect.arrayContaining(['heard-mila', 'clear-glass', 'salt-cabin', 'mile-clear']));
   expect((await saved(page)).tale.flags).not.toContain('answered-first');
 });
+
+test('at eleven past ten the classroom clock finally moves and the party reaches level ten', async ({ page }) => {
+  test.setTimeout(150_000);
+  await page.setViewportSize({ width: 390, height: 670 });
+  await openStory(page, 'eleven-past', tale([], w => {
+    w.end('relieved'); w.tale.level = 9;
+    for (const id of ['pupil-print', 'sutter-with', 'sutter-invited', 'parks-dog', 'salt-class', 'birth-ask', 'delivered-brannoch', 'terms-open-book']) w.flag(id);
+  }), 45);
+  await reach(page, '.dialogue:has-text("Give us the hat") .next');
+  const boards = await page.evaluate(() => {
+    const signs: boolean[] = [];
+    window.redline.stage.world.traverse(o => { if (o.name === 'home-board') signs.push(o.visible); });
+    return signs;
+  });
+  expect(boards).toEqual([true, true, true, true]);
+  await reach(page, '[data-choice=out-blocks]');
+  await reach(page, '.dialogue:has-text("You can speak now") .next');
+  await reach(page, '.dialogue:has-text("got a name") .next');
+  const clock = () => page.evaluate(() => {
+    const stage = window.redline.stage;
+    return { dog: stage.units.has('extra-shoe'), minute: stage.world.getObjectByName('school-minute')?.rotation.z };
+  });
+  expect(await clock()).toEqual({ dog: true, minute: -Math.PI / 3 });
+  await page.setViewportSize({ width: 715, height: 390 });
+  await reach(page, '.dialogue:has-text("expensive sound") .next');
+  await expect(page.locator('.dialogue')).toContainText('Eleven minutes', { timeout: 12_000 });
+  expect((await clock()).minute).toBeCloseTo(-11 * Math.PI / 30);
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.dialogue')).toContainText('Eleven minutes');
+  expect((await clock()).minute).toBeCloseTo(-11 * Math.PI / 30);
+  expect((await clock()).dog).toBe(true);
+  await reach(page, '[data-grow=you] [data-talent=through-service]');
+  await page.locator('.growth .primary').tap();
+  await expect.poll(async () => (await saved(page)).tale.level).toBe(10);
+  const t = (await saved(page)).tale;
+  expect(t.learned.you!.at(-1)).toBe('through-service');
+  expect(t.flags).toEqual(expect.arrayContaining(['class-off', 'out-blocks', 'salt-witness', 'shoe-home', 'sutter-heard', 'eleven-past']));
+  expect(t.ending).toBe('relieved');
+});

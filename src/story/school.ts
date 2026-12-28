@@ -18,7 +18,8 @@ export async function roomNine(d: Director, w: World, arrival: Arrival = 'party'
   await d.scene('school', 'day', arrival);
   if (w.has('delivered-pip')) await d.showObject('inside-handle', true);
   if (w.has('delivered-maren')) await d.showObject('bell-extension', true);
-  if (w.has('delivered-ilyrene')) await d.showObject('fast-mirror', true);
+  if (w.has('delivered-ilyrene') && !w.has('tail-watch-ahead')) await d.showObject('fast-mirror', true);
+  if (w.has('eleven-past')) await d.showObject('school-minute', true, false);
 }
 
 async function permission(d: Director, w: World) {

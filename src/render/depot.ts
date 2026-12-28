@@ -62,6 +62,11 @@ export function schoolCar(car = 0, returning = false) {
   }
   box(g, 4.2, 0.81, 0.07, -1.22, 4.91, 2.37, sign([{ text: 'DRIVING SCHOOL', size: 63 }], 4.2, 0.81, '#952812'));
   box(g, 2.97, 0.91, 0.07, 3.41, 2.6, 2.2, sign([{ text: car && !returning ? 'LOW FELL' : 'FIRST STATION', size: car && !returning ? 98 : 84 }], 2.97, 0.91, '#164337'));
+  if (car > 0 && car <= 3 && !returning) {
+    const reverse = box(g, 2.98, 0.92, 0.07, 3.41, 2.6, 2.25, sign([{ text: 'FIRST STATION', size: 84 }], 2.98, 0.92, '#164337'));
+    reverse.name = 'home-board';
+    reverse.visible = false;
+  }
   return batchSolids(g, [enamel, glass, red, paper, iron, gold, rubber, alloy]);
 }
 
@@ -151,6 +156,9 @@ export function checkBoard() {
   box(g, 7.46, 3.08, 0.12, 0, 1.46, 0.39, trim);
   box(g, 7.26, 2.95, 0.12, 0, 1.53, 0.46, enamel);
   box(g, 6.98, 0.83, 0.09, 0, 3.56, 0.55, sign([{ text: 'LOW FELL     /     BRAKE TEST', size: 39 }], 6.98, 0.83, '#142729'));
+  const home = box(g, 7, 0.86, 0.09, 0, 3.55, 0.63, sign([{ text: 'FIRST STATION    /    RELIEF', size: 39 }], 7, 0.86, '#142729'));
+  home.name = 'home-board';
+  home.visible = false;
   for (let i = 0; i < 30; i++) {
     const x = (i % 10 - 4.5) * 0.692, y = 3.22 - Math.floor(i / 10) * 0.59;
     cyl(g, 0.26, 0.26, 0.12, x, y, 0.62, frame, 10).rotation.x = Math.PI / 2;

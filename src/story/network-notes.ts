@@ -86,12 +86,14 @@ export function cityPapers(t: Tale) {
     items.push({ icon: 'register', name: 'The list from Low Fell', text: 'Forty-seven names. One written in a different hand. ' + left });
   }
   if (has('thirty-names')) {
-    const crew = has('crew-divers') ? 'Nine divers can get under the mill.' : has('crew-operators') ? 'Luz can call houses cut off by the flood.' : 'Kavi has a bridge in pieces.';
+    const crew = has('class-off') ? 'All thirty adults signed for a shift. The children are free to go.' : has('crew-divers') ? 'Nine divers can get under the mill.' : has('crew-operators') ? 'Luz can call houses cut off by the flood.' : 'Kavi has a bridge in pieces.';
     const terms = has('terms-pairs') ? 'Each pupil will ask a friend to learn next.' : has('terms-open-book') ? 'The relief book is open at the market.' : 'The volunteers asked for a public vote before each trip.';
     items.push({ icon: 'register', name: 'Thirty volunteers', text: crew + ' ' + terms });
   }
   if (has('ada-enrolled')) items.push({ icon: 'route', name: 'Roll of Room Nine',
-    text: has('driver-lesson') ? 'Each driver can teach an adult to take over. They must make one journey together.'
+    text: has('eleven-past') ? 'Eleven minutes past ten. Tomorrow, Miss Keene has asked everyone to bring a clean shirt for pictures.'
+      : has('class-off') ? 'All thirty drivers stepped down after teaching their pupils. The class is due back at school.'
+      : has('driver-lesson') ? 'Each driver can teach an adult to take over. They must make one journey together.'
       : has('press-stopped') ? 'Ada is safe. The thirty drivers still need someone to take their shifts.'
       : has('carbon-class') ? 'Thirty pupils drive the rescue trains. Mr. Sutter must print a replacement before a child can leave. Ada is next.'
       : has('met-driver') ? 'The school driver is nine years old. Her name is Sylvie Bell, just like Ada’s mother.'

@@ -533,6 +533,16 @@ export class Stage {
     await this.transition(animate, 2.1, t => { cars.position.x = moving ? length * t * t : 0; });
   }
 
+  async firstMinute(passed: boolean, animate: boolean) {
+    const minute = this.set.getObjectByName('school-minute'), seconds = this.set.getObjectByName('school-second');
+    if (!minute || !seconds) return;
+    await this.transition(animate && passed, 1.85, t => {
+      const progress = passed ? t : 0;
+      seconds.rotation.z = -2 * Math.PI * progress;
+      minute.rotation.z = -(10 + progress) * Math.PI / 30;
+    });
+  }
+
   async lineClear(clear: boolean, animate: boolean) {
     const arm = this.set.getObjectByName('zero-arm');
     if (!arm) return;
@@ -973,6 +983,11 @@ export class Stage {
   }
 
   showObject(name: string, visible: boolean, lead?: string, animate = true) {
+    if (name === 'home-board') {
+      this.set.traverse(o => { if (o.name === 'home-board') o.visible = visible; });
+      return;
+    }
+    if (name === 'school-minute') { void this.firstMinute(visible, false); return; }
     if (name === 'zero-clear') { void this.lineClear(visible, false); return; }
     if (name === 'mill-open') { void this.millGate(visible, false); return; }
     if (name === 'school-run') { void this.schoolRun(visible, false); return; }
