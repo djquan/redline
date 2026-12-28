@@ -15331,3 +15331,34 @@ test('the emergency brake leads to a passenger rescue, two visible Bells and lev
   expect(t.flags).toEqual(expect.arrayContaining(['met-driver', 'riders-walked', 'lift-jammed', 'delivered-brannoch', 'hound-friend']));
   expect(t.learned.you?.at(-1)).toBe('early-service');
 });
+
+test('Room Nine keeps the handle, low bell rope and mirror in place after a reload', async ({ page }) => {
+  await page.setViewportSize({ width: 344, height: 667 });
+  await openStory(page, 'school', tale(['pip', 'maren', 'ilyrene'], w => {
+    w.tale.level = 8;
+    w.end('seated');
+    for (const f of ['carry-pip', 'carry-maren', 'carry-ilyrene', 'margin-boats']) w.flag(f);
+  }), 52, { reduceMotion: true });
+  const items = () => page.evaluate(() => ['inside-handle', 'bell-extension', 'fast-mirror'].map(n => window.redline.stage.world.getObjectByName(n)?.visible));
+  await reach(page, '[data-choice=truth]');
+  await reach(page, '.marker:has-text("Fit Pip")');
+  await expect(page.locator('.dialogue')).toContainText('brass knob');
+  expect(await items()).toEqual([true, false, false]);
+  await reach(page, '.marker:has-text("Tie Maren")');
+  await expect(page.locator('.dialogue')).toContainText('extra rope');
+  expect(await items()).toEqual([true, true, false]);
+  await reach(page, '.marker:has-text("Test the mirror")');
+  await reach(page, '.dialogue:has-text("brass key") .next');
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.dialogue')).toContainText('not to tell me');
+  expect(await items()).toEqual([true, true, true]);
+  await reach(page, '.marker:has-text("exercise book")');
+  await expect(page.locator('.dialogue')).toContainText('a quay');
+  await reach(page, '.marker:has-text("Ask about Ada")');
+  await reach(page, '[data-choice=younger]');
+  await reach(page, '.dialogue:has-text("over the fence") .next');
+  await expect.poll(async () => (await saved(page)).tale.flags).toContain('find-nico');
+  const t = (await saved(page)).tale;
+  expect(t.flags).toEqual(expect.arrayContaining(['carbon-class', 'delivered-maren', 'delivered-ilyrene', 'delivered-pip', 'bell-cards']));
+});

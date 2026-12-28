@@ -461,6 +461,22 @@ export const SCENES: Record<string, Scene> = {
     lamps: [lamp(9.8, 6.5, '#ffe6a0', 3.1, 1.6), lamp(14.3, 8.6, '#9ee7ff', 2.9, 1.15),
       lamp(5.5, 6.6, '#fca352', 2, 1.25), lamp(2.4, 1.5, '#ffb566', 2.5), lamp(16.5, 2.4, '#b7d8c8', 3.8)],
   },
+  school: {
+    id: 'school', name: 'Room Nine', place: 'First Station · The practice class', world: 'rift',
+    ground: 'planks', walls: 'plaster', indoor: true, times: ['day'], sideTrip: true,
+    blurb: 'The same five minutes before home time. Low desks for cover and a wide aisle to the bell.',
+    starts: { party: [[3, 6, 4, 5]], foes: [[13, 3, 5, 5]] },
+    map: Array<string>(15).fill('......................'),
+    props: [
+      at('school-board', 7, 0), at('classroom-door', 2, 0), at('alarm-bell', 5, 0), at('lesson-clock', 14, 0),
+      at('shelves', 17, 0), at('shelves', 18, 0), at('shelves', 19, 0), at('lamp', 16, 0),
+      ...[5, 9, 13].flatMap((y, row) => [2, 6, 10, 14, 18].map((x, i) => at('desk-pair', x, y, 0, { variant: 5 * row + i }))),
+      at('desk-pair', 12, 2, 2, { variant: 2 }), at('lamp', 0, 3), at('drawers', 0, 6, 3),
+      at('drawers', 0, 10, 3), at('suitcase', 19, 12), at('parcel', 15, 12), at('shelves', 20, 0),
+    ],
+    lamps: [lamp(10, 3, '#ffbc67', 3.6, 1.64), lamp(3, 2, '#ffbf5f', 2.6, 1.42), lamp(19, 5, '#ffcd7b', 4, 1.44),
+      lamp(6, 11, '#acd6ff', 4.5, 1.21), lamp(14, 11, '#ffe6c3', 4, 1.13)],
+  },
   depot: {
     id: 'depot', name: 'The Rolling Road', place: 'Below the market · Driving school', world: 'dc',
     ground: 'yard', indoor: true, times: ['night'], sideTrip: true,
