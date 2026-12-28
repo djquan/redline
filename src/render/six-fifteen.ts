@@ -89,7 +89,12 @@ function stepTree(tree: THREE.Object3D, route: GreenMove) {
 
 export function greenMove(set: THREE.Object3D, route: GreenMove) {
   const covers = set.getObjectByName('pear-drains')?.children;
-  if (route === 'pear-sips') {
+  if (route === 'drawer-out' || route === 'drawer-in') {
+    const drawer = set.getObjectByName('seed-drawer');
+    if (drawer) return (t: number) => {
+      drawer.position.z = route === 'drawer-out' ? 1.17 * t + Math.sin(t * Math.PI) * 0.54 : 1.17 * (1 - t);
+    };
+  } else if (route === 'pear-sips') {
     const root = set.getObjectByName('drinking-root'), bag = set.getObjectByName('lunch-sack');
     if (root && bag && covers) return (t: number) => {
       root.visible = true;

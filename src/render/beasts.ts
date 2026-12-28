@@ -13,7 +13,7 @@ import { batchSolids } from './solids';
 import type { Look } from '../rules/look';
 
 export type Mood = 'idle' | 'walk' | 'attack' | 'hurt' | 'prone' | 'dead';
-export interface DogCue { kind: 'tag-jingle' | 'give-paw'; elapsed: number }
+export interface DogCue { kind: 'tag-jingle' | 'give-paw' | 'story-time'; elapsed: number }
 export interface Beast { root: THREE.Group; reach: number; wind?(active: boolean, wide: boolean): void; tick(time: number, mood: Mood, since: number, cue?: DogCue): void }
 
 // The lunge follows the same clock as the jaws, stinger and pseudopod.
@@ -106,6 +106,18 @@ function quadruped(tint: string, features: Look['features'], rat = false): Beast
       collar.position.set(0, 1.1, 0.757);
       collar.rotation.x = -0.61;
       body.add(collar);
+    } else if (features.includes('collar')) {
+      const collar = new THREE.Group(), brass = mat('#ffbd36', { emissive: '#7f4505', metalness: 0.13 });
+      collar.name = 'brass-collar';
+      add(collar, new THREE.TorusGeometry(0.395, 0.106, 7, 18), brass, 0, 0, 0);
+      for (let i = 0; i < 6; i++) {
+        const a = Math.PI * i / 3;
+        add(collar, new THREE.SphereGeometry(0.067, 7, 4), nose, Math.sin(a) * 0.49, Math.cos(a) * 0.49, 0);
+      }
+      add(collar, new THREE.BoxGeometry(0.24, 0.24, 0.09), brass, 0, -0.53, 0.04, 0, 0, 0.78);
+      collar.position.set(0, 1.1, 0.711);
+      collar.rotation.x = -0.61;
+      body.add(batchSolids(collar, [nose]));
     }
     tail.position.set(0, height + 0.115, -0.715);
     add(tail, new THREE.CylinderGeometry(0.147, 0.092, 0.414, 7), fur, 0, 0, -0.203, -Math.PI / 2);
@@ -161,11 +173,18 @@ function quadruped(tint: string, features: Look['features'], rat = false): Beast
     root.position.y = (rat ? 0.34 : 0.398) * down;
     const lower = (rat ? 0.09 : 0.39) * low + height * 0.15 * crouch;
     const hop = mood === 'walk' ? Math.abs(Math.sin(time * 11)) * 0.1 : bite * (rat ? 0.36 : 0.146);
-    body.position.set(0, hop - lower, -0.22 * hurt);
+    const sit = cue?.kind === 'story-time' ? ease(cue.elapsed, 0.04, 0.61) : 0;
+    // Rotate about the shoulder line. Bring the rear paws forward while
+    // keeping the forelegs upright and the front paws on their original marks.
+    const tilt = -0.425 * sit;
+    body.rotation.x = tilt;
+    body.position.set(0, hop - lower + height * (1 - Math.cos(tilt)) + half * Math.sin(tilt),
+      -0.22 * hurt + half * (1 - Math.cos(tilt)) - height * Math.sin(tilt));
     legs.forEach((leg, i) => {
       const gait = mood === 'walk' ? Math.sin(time * 11 + (i === 0 || i === 3 ? 0 : Math.PI)) : 0;
       const bend = i < 2 ? -1 : 1;
       leg.rotation.x = gait * 0.72 + bend * (bite * (i % 2 ? 0.73 : 1.06) + 0.69 * crouch + 1.21 * low + 0.48 * down);
+      leg.rotation.x += i < 2 ? -tilt : -0.79 * sit;
       leg.position.y = height + Math.max(0, gait) * 0.084;
     });
     head.rotation.x = Math.sin(time * 1.7) * 0.08 * (1 - down) * (1 - bite) - 0.37 * crouch - 0.22 * bite + 0.23 * down;
@@ -174,7 +193,12 @@ function quadruped(tint: string, features: Look['features'], rat = false): Beast
     if (!dog) eye.visible = down < 0.52;
     tail.rotation.y = Math.sin(time * (dog ? 6.5 : 3)) * (dog ? 0.68 : 0.24) * (1 - down);
     tail.rotation.x = (rat ? 0 : dog ? 0.46 : -0.62) + 0.47 * (crouch + bite + low);
-    if (cue?.kind === 'tag-jingle') {
+    if (sit) {
+      head.rotation.x -= tilt * 0.54;
+      head.rotation.z = sit * Math.sin(1.75 * time + (features.includes('collar') ? 1 : 3)) * 0.36;
+      tail.rotation.y = Math.sin(time * 6.8) * 0.55;
+      tail.rotation.x = 0.08;
+    } else if (cue?.kind === 'tag-jingle') {
       // A questioning tilt, then one the other way when they try it again.
       const t = cue.elapsed;
       head.rotation.x = -0.28 * THREE.MathUtils.smoothstep(t, 0, 0.2);

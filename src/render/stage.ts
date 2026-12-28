@@ -1106,7 +1106,8 @@ export class Stage {
 
   async orchardMove(route: GreenMove, animate: boolean) {
     const move = greenMove(this.set, route);
-    if (move) await this.transition(animate, route === 'floor-home' || route === 'pear-sips' ? 1.46 : 2.4, move);
+    const duration = route.startsWith('drawer-') ? 0.52 : route === 'floor-home' || route === 'pear-sips' ? 1.46 : 2.4;
+    if (move) await this.transition(animate, duration, move);
   }
 
   async carryVote(animate: boolean) {
@@ -1229,6 +1230,10 @@ export class Stage {
         hero.rest();
         hero.face(hero.root.position.x, 3, !animate || this.reduced);
       }
+      return;
+    }
+    if (name === 'story-time') {
+      for (const id of ['foe-0', 'foe-1']) this.units.get(id)?.actor.dogCue(name, visible, animate);
       return;
     }
     if (name === 'tag-jingle' || name === 'give-paw') {

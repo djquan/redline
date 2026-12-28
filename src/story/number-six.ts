@@ -33,7 +33,7 @@ export const BLUE_DOOR: Chapter = {
     await d.say(null, 'Six houses left on Plover Street. The seventh is a hole in the road.');
     await d.say(ADA, 'Anchovy! You rotten old thing. Here, look. I brought somebody.');
     await d.say(ALBA, 'Stay behind the yellow line, please. I’ve already had to fish your cat out twice.');
-    if (w.has('green-radio')) await d.say(null, 'The voice behind Lou on the car radio. You’d know it anywhere.');
+    if (w.has('green-radio')) await d.say(null, 'The voice from the car radio. The woman who ordered the trucks.');
     await d.say(ALBA, 'Alba Vidal, Transit Authority. I’m trying to get these people out. There’s a train coming up through the street.');
     const question = await d.choose(ALBA, 'Can I put you down for a truck?', [
       { id: 'through', text: 'Through the street?' },

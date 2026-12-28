@@ -93,6 +93,8 @@ export function cityPapers(t: Tale) {
   const has = (key: string) => t.flags.includes(key);
   const items = companionFavors(t).map(({ icon, name, who, text }) => ({ icon, name: name + ' · ' + who, text }));
   const link = service(t.flags);
+  if (has('porchlight')) items.push({ icon: 'note', name: 'Porchlight tomatoes',
+    text: 'Two seeds from the Walking Orchard. Find the daughters of April Flowers. They used to read to the dogs.' });
   if (has('joe-dinner')) items.push({ icon: 'note', name: 'Dinner for twelve', text: has('joe-home')
     ? 'Joe Thursday has his kitchen back. Mrs. Glass kept the good pan.'
     : has('soup-witness') ? 'Joe Thursday, the twelfth guest, offered to be a witness against the club.'

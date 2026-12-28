@@ -15,6 +15,38 @@ const choose = (plan: string[]): Lean => (choices, w) => {
 };
 const peaceful = ['flap', 'water', 'lumber', 'strike', 'menu', 'walk', 'write', 'low'];
 
+test('the orchard radio lets first-time passengers recognize Alba before she introduces herself', async () => {
+  for (const stop of ['car', 'bench']) {
+    const trip = await read(28, { fullCampaign: true, through: 'plover-street', lean: choose(['green', ...peaceful]),
+      visit: ids => ids.includes(stop) ? stop : visit(ids) });
+    expect(trip.problems).toEqual([]);
+    expect(trip.tale.flags).not.toContain('radio-air');
+    const directions = trip.lines.findIndex(l => l.includes('Send the trucks down to Plover'));
+    const recognition = trip.lines.findIndex(l => l.includes('voice from the car radio'));
+    if (stop === 'car') {
+      expect(directions).toBeGreaterThan(-1);
+      expect(recognition).toBeGreaterThan(directions);
+      expect(trip.lines[recognition]).not.toContain('Lou');
+    } else expect([directions, recognition]).toEqual([-1, -1]);
+  }
+});
+
+test('a story for Peaches frees the boards without losing the bench, including after interruptions', async () => {
+  const plan = { fullCampaign: true, through: 'line-1', visit, lean: choose(['green', 'drawer-card', 'read-peaches', 'stand']) };
+  const trip = await read(15, plan);
+  expect(trip.problems).toEqual([]);
+  expect(trip.tale.flags).toEqual(expect.arrayContaining(['porchlight', 'green-library', 'punch-green']));
+  expect(trip.tale.flags).not.toContain('green-bench-gone');
+  expect(trip.fights.some(f => f.scene === 'orchard')).toBe(false);
+  expect(cityPapers(trip.tale).find(p => p.name === 'Porchlight tomatoes')?.text).toContain('April Flowers');
+  const resumed = await read(15, { ...plan, quit: 0.23 });
+  expect(resumed.tale).toEqual(trip.tale);
+  expect(resumed.problems).toEqual([]);
+  const other = await read(15, { ...plan, lean: choose(['green', 'drawer-card', 'stand']) });
+  expect(other.tale.flags).not.toContain('porchlight');
+  expect(other.fights.some(f => f.scene === 'orchard')).toBe(true);
+});
+
 test('the twelfth dinner can be solved in any order and Joe recognizes you at the market', async () => {
   const clues = ['clerk-book', 'empty-cover', 'waiter'];
   for (const order of orders(clues)) {

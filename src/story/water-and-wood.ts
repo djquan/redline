@@ -97,13 +97,24 @@ export const GREEN: Chapter['play'] = async (d, w) => {
   } else if (found === 'car') {
     w.flag('green-radio');
     await d.say(null, 'The radio plays the traffic report. The announcer is crying with laughter. “It’s a whole block now. It just ran the light at Good Hope Road.”');
-    if (w.has('radio-air')) await d.say(null, 'You know Lou’s laugh. He’s left the microphone on. A voice behind him says, “Send the trucks down to Plover.”');
+    if (w.has('radio-air') || w.has('radio-line')) await d.say(null, 'You know Lou’s laugh. He’s left the microphone on again.');
+    await d.say(null, 'A woman cuts in. “Send the trucks down to Plover. And could you please stop laughing? My house is on that block.”');
   }
   await d.look({ x: 10, y: 1 }, 0.75);
   await d.say(null, 'The seed library has four legs. Each foot wears a shoe made of green floorboards.');
   await d.say(LEON, 'We were going to move it on a flatbed. Got as far as taking the wheels off the truck. Then it grew legs.',
     'Those boards came out of a kitchen on Plover Street. I could get them off if it would stand still for five minutes.');
-  const move = await d.choose(LEON, 'The dogs think it’s a great big stick. They’re about to pull the place apart.', [
+  const pack: Cast[] = [
+    { id: 'wolf', name: 'The Orchard Hound', at: { x: 12, y: 3 }, hp: 34, look: { ...WORKER, body: 'wolf', tint: '#8f4929', features: ['collar'], scale: 1.18 } },
+    { id: 'wolf', name: 'Windfall', at: { x: 13, y: 4 } }, { id: 'wolf', name: 'Bramble', round: 2 },
+  ];
+  await d.meet(pack);
+  await d.look({ x: 12.1, y: 2.9 }, 0.74);
+  await d.showObject('drawer-out', true);
+  await d.say(null, 'A hound in a brass collar barks at the loose board. A drawer shoots open.');
+  const respond = (read: boolean) => d.choose(LEON, read ? 'She’s waiting. You going to read her something?' : 'She thinks it’s a stick. In a minute the whole pack will be on it.', [
+    read ? { id: 'read-peaches', text: 'Read Peaches the packet with the big red tomato.', why: 'Keep the pack busy while Leon works' }
+      : { id: 'drawer-card', text: 'Look at the card on the drawer.', why: 'Take a closer look first' },
     ...only(w.has('ada-pear'), { id: 'stem', text: 'Plant the stem outside the library.', why: 'Ada gave you the key' }),
     ...only(w.has('punch-blue') && w.has('green-bench'), { id: 'water', text: 'Water it with the Blue ticket. Point toward home.', why: 'The inscription on the bench' }),
     ...only(w.along('grukka'), { id: 'track', text: 'Grukka, lead the pack away.', why: 'A ranger at your side' }),
@@ -111,18 +122,38 @@ export const GREEN: Chapter['play'] = async (d, w) => {
     { id: 'stand', text: 'Face the pack while Leon frees the boards.', why: 'Drive off the lead hound' },
     { id: 'lumber', text: 'Give it the bench to walk on.', why: 'Leave the bus stop without a seat' },
   ]);
-  if (move.id === 'stand' || move.passed === false) {
+  let move = await respond(false);
+  if (move.id === 'drawer-card') {
+    await d.look({ x: 11.3, y: 2.84 }, 0.42);
+    await d.say(null, 'THURSDAYS AT 6:15. READ TO A DOG. Beginners welcome. Your dog today is Peaches.',
+      'The last line is in pencil. “She knows if you turn two pages at once.”');
+    move = await respond(true);
+  }
+  if (move.id === 'read-peaches') {
+    await d.showObject('april-packet', false);
+    await d.showObject('story-time', true);
+    await d.look({ x: 12.3, y: 3.05 }, 0.49);
+    await d.say(null, '“Porchlight tomatoes. Start indoors six weeks before the last frost.” Both dogs sit down.',
+      'You get all the way through the planting instructions. Peaches nudges your hand. There’s a story on the back.');
+    await d.say(null, '“My girls used to sit on the steps with the salt shaker and eat them like apples. I kept waiting for enough to put up. Never did get a jarful.”',
+      'Signed, April Flowers. Two seeds left in the packet.');
+    await d.say(LEON, 'Take it. Her girls used to come here to read to the dogs. One of them still owes me a book about trucks.');
+    w.flag('porchlight');
+    w.did('Peaches lent you two tomato seeds. Look for April Flowers’ daughters.');
+  }
+  await d.showObject('drawer-in', true);
+  const fight = move.id === 'stand' || move.passed === false;
+  if (!fight) await d.meet([]);
+  if (fight) {
     await d.say(LEON, 'That big one with the collar is calling the shots. Once she’s out of it the others will scatter.');
-    const pack: Cast[] = [
-      { id: 'wolf', name: 'The Orchard Hound', hp: 34, look: { ...WORKER, body: 'wolf', features: ['collar'], scale: 1.18 } },
-      { id: 'wolf', name: 'Windfall' }, { id: 'wolf', name: 'Bramble', round: 2 },
-    ];
     await d.crowd([]);
-    await d.meet(pack);
     w.afterFight(await d.fight(pack, { kind: 'leader', id: 'foe-0' }));
     await d.crowd([gardener]);
     await d.say(LEON, 'Here. A handful of pips for your pocket. If one comes up a dogwood, you let me know.');
     w.flag('green-hounds');
+  } else if (move.id === 'read-peaches') {
+    w.flag('green-library');
+    await d.say(null, 'By the time you finish the second reading, Leon has the last nail out.');
   } else if (move.id === 'track') {
     await d.say(as('grukka'), 'They’re following the grease on the axles. Take that rag. Run. Yes, Leon, I mean you.');
     w.regard('grukka', 1);

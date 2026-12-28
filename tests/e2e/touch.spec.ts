@@ -15108,6 +15108,56 @@ test('a completed old save can follow the call with a replacement for Denise', a
   expect(after.tale.ending).toBe('forward');
 });
 
+test('Peaches listens at the open drawer and lends the party April’s last tomato seeds', async ({ page }) => {
+  test.setTimeout(100_000);
+  await page.setViewportSize({ width: 360, height: 651 });
+  await openStory(page, 'line-1', tale(['grukka'], w => {
+    w.tale.level = 4; w.end('open'); w.flag('ada-ticket');
+  }), 65, { pace: 2 });
+  await reach(page, '[data-choice=green]');
+  await reach(page, '.marker:has-text("Try the car radio")');
+  await reach(page, '.dialogue:has-text("Send the trucks") .next');
+  await reach(page, '.dialogue:has-text("five minutes") .next');
+  await expect(page.locator('.dialogue')).toContainText('brass collar');
+  const drawer = () => page.evaluate(() => {
+    const s = window.redline.stage;
+    const collar = s.units.get('foe-0')?.actor.root.getObjectByName('brass-collar');
+    const pocket = s.world.getObjectByName('april-packet');
+    return {
+      hound: !!collar?.visible,
+      packet: pocket?.visible,
+      open: (s.world.getObjectByName('seed-drawer')?.position.z ?? 0) > 0.9,
+    };
+  });
+  expect(await drawer()).toEqual({ hound: true, packet: true, open: true });
+  await reach(page, '[data-choice=drawer-card]');
+  await expect(page.locator('.dialogue')).toContainText('READ TO A DOG');
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.dialogue')).toContainText('READ TO A DOG');
+  expect(await drawer()).toEqual({ hound: true, packet: true, open: true });
+  await reach(page, '[data-choice=read-peaches]');
+  await expect(page.locator('.dialogue')).toContainText('Porchlight');
+  const sitting = () => page.evaluate(() => ['foe-0', 'foe-1'].map(id => {
+    const head = window.redline.stage.units.get(id)?.actor.root.getObjectByName('animal-head');
+    return (head?.parent?.rotation.x ?? 0) < -0.4;
+  }));
+  await expect.poll(sitting, { timeout: 2500 }).toEqual([true, true]);
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.dialogue')).toContainText('Porchlight');
+  expect(await sitting()).toEqual([true, true]);
+  await reach(page, '.dialogue:has-text("pencil mark") .next');
+  await expect(page.locator('.dialogue')).toContainText('boards start home');
+  expect(await drawer()).toEqual({ hound: false, packet: false, open: false });
+  await page.locator('.open-pack').tap();
+  await page.locator('.pack-views').getByText('Story').tap();
+  await expect(page.locator('.story-items')).toContainText('April Flowers');
+  await page.locator('.pack [data-back]').tap();
+  await reach(page, '.dialogue:has-text("six silver") .next');
+  await expect.poll(async () => (await saved(page)).tale.flags).toEqual(expect.arrayContaining(['porchlight', 'green-library', 'green-radio']));
+});
+
 test('the six-fifteen pear walks in and the seed library steps off the borrowed floor', async ({ page }) => {
   await page.setViewportSize({ width: 725, height: 417 });
   await openStory(page, 'line-1', tale(['maren', 'pip'], w => {
@@ -15133,8 +15183,19 @@ test('the six-fifteen pear walks in and the seed library steps off the borrowed 
   expect(before).toMatchObject({ pear: true, moving: false, boards: true, bench: true });
   expect(before.house).toBeGreaterThan(1);
   await reach(page, '.marker:has-text("Read the bench")');
+  const hounds = () => page.evaluate(() => {
+    const stage = window.redline.stage;
+    return ['foe-0', 'foe-1', 'foe-2'].map(id => {
+      if (!stage.units.has(id)) return 'absent';
+      const p = stage.project(stage.middle(id));
+      return document.elementFromPoint(p.x, p.y)?.tagName;
+    });
+  });
+  await reach(page, '.dialogue:has-text("five minutes") .next');
+  await expect.poll(hounds, { timeout: 3500 }).toEqual(['CANVAS', 'CANVAS', 'absent']);
   await reach(page, '[data-choice=lumber]');
   await reach(page, '.dialogue:has-text("every old lady") .next');
+  expect(await hounds()).toEqual(['absent', 'absent', 'absent']);
   await expect(page.locator('.dialogue')).toContainText('pencil mark');
   await reach(page, '.dialogue:has-text("pencil mark") .next');
   await expect(page.locator('.dialogue')).toContainText('boards start home');

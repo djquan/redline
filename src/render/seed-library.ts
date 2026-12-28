@@ -22,9 +22,27 @@ export function seedLibrary() {
     box(shop, 2.28, 2.17, 0.17, x, 1.12, 2.57, sun);
     for (let col = -1; col < 2; col++) {
       const dx = x + col * 0.75;
-      box(shop, 0.71, 0.51, 0.38, dx, 0.58, 2.64, planks);
-      box(shop, 0.37, 0.16, 0.055, dx, 0.85, 2.86, cream);
-      box(shop, 0.17, 0.087, 0.15, dx, 0.68, 2.92, wood);
+      const drawer = new THREE.Group();
+      shop.add(drawer);
+      box(drawer, 0.71, 0.51, 0.38, dx, 0.58, 2.64, planks);
+      box(drawer, 0.37, 0.16, 0.055, dx, 0.85, 2.86, cream);
+      box(drawer, 0.17, 0.087, 0.15, dx, 0.68, 2.92, wood);
+      if (x > 0 && col === 1) {
+        drawer.name = 'seed-drawer';
+        box(drawer, 0.68, 0.13, 1.25, dx, 0.61, 1.91, wood);
+        for (const side of [-1, 1]) box(drawer, 0.094, 0.37, 1.25, dx + side * 0.29, 0.63, 1.91, planks);
+        for (let i = 0; i < 4; i++) box(drawer, 0.5, 0.54, 0.093, dx, 0.74, 1.47 + i * 0.17, i % 2 ? lime : cream).rotation.z = i % 2 ? 0.12 : -0.12;
+        const packet = new THREE.Group();
+        packet.name = 'april-packet';
+        packet.position.set(dx, 0.84, 2.29);
+        packet.rotation.z = -0.19;
+        box(packet, 0.66, 1.01, 0.086, 0, 0, 0, cream);
+        box(packet, 0.67, 0.15, 0.11, 0, 0.9, 0, gold);
+        cyl(packet, 0.232, 0.228, 0.076, 0, 0.53, 0.065, copper, 10).rotation.x = 1.57;
+        box(packet, 0.22, 0.098, 0.08, 0, 0.674, 0.077, ivy).rotation.z = 0.28;
+        drawer.add(batchSolids(packet, paint));
+        batchSolids(drawer, paint);
+      }
       box(shop, 0.062, 2.27, 0.15, dx - 0.372, 1.1, 2.67, trim);
     }
     for (const y of [1.11, 2.57, 3.24]) box(shop, 2.43, 0.092, 0.19, x, y, 2.65, cream);
