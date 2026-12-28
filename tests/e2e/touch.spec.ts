@@ -6021,6 +6021,20 @@ test('the Conductor encounter explains the stakes and identifies the target on a
   await expect(page.getByRole('button', { name: /^Return to Brannoch/ }).locator('b')).toHaveText('Brann');
   await expect(arrow).toHaveAccessibleName(/Show The Conductor/);
   await expect(arrow.locator('b')).toHaveText('Vell');
+  // The side fits three pointers here. The fourth still needs its own usable spot.
+  const checkPointers = async () => {
+    await settled(page, { x: 1, y: 16 });
+    const pins = page.locator('.pointer:visible');
+    await expect(pins).toHaveCount(4);
+    expect(await pins.evaluateAll(items => {
+      const boxes = items.map(item => item.getBoundingClientRect());
+      return boxes.every((a, i) => items[i]!.contains(document.elementFromPoint(a.x + 22, a.y + 22)) &&
+        boxes.every((b, j) => i === j || Math.abs(a.x - b.x) >= 44 || Math.abs(a.y - b.y) >= 44));
+    })).toBe(true);
+  };
+  await checkPointers();
+  await page.setViewportSize({ width: 344, height: 545 });
+  await checkPointers();
   const guard = page.getByRole('button', { name: /Show Skeleton Guard 1 off-screen/ });
   await expect(guard.locator('b span')).toHaveText('1');
   expect(await guard.evaluate(el => {

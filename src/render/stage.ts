@@ -2006,9 +2006,21 @@ export class Stage {
     // Equal slots can differ by a floating-point rounding error as the camera settles.
     // Rank at the same precision as the rendered transform so ties keep insertion order.
     const distance = (q: Pt) => Math.round((Math.abs(q.x - x) + Math.abs(q.y - y)) * 10);
-    const at = choices.sort((a, b) => distance(a) - distance(b)).find(q =>
-      q.x >= left && q.x <= limit(q.y) && q.y >= top && q.y <= bottom &&
-      arrows.every(a => Math.abs(a.x - q.x) >= 44 || Math.abs(a.y - q.y) >= 44));
+    const free = (q: Pt) => q.x >= left && q.x <= limit(q.y) && q.y >= top && q.y <= bottom &&
+      arrows.every(a => Math.abs(a.x - q.x) >= 44 || Math.abs(a.y - q.y) >= 44);
+    let at = choices.sort((a, b) => distance(a) - distance(b)).find(free);
+    // The action bar can leave only two or three slots down a phone's side.
+    // Wrap around the nearer corner while keeping the arrow pointed at the foe.
+    if (!at && vertical) {
+      for (const row of [top, bottom]) {
+        for (let n = 1; n <= arrows.length; n++) {
+          const q = { x: x === left ? left + 45 * n : limit(row) - 45 * n, y: row };
+          if (!free(q)) continue;
+          if (!at || distance(q) < distance(at)) at = q;
+          break;
+        }
+      }
+    }
     const hidden = !at;
     if (u.pointer.hidden !== hidden) u.pointer.hidden = hidden;
     if (!at) return;
