@@ -7,6 +7,7 @@ export const GOALS: Record<GoalKind, { name: string; about: string }> = {
   signal: { name: 'Light the way', about: 'Reach both gold signals. Spend one action under Gear beside each lamp, or defeat the opposition.' },
   slay: { name: 'Clear them out', about: 'Drop everyone. The last of a big group may run.' },
   leader: { name: 'Stop the leader', about: 'The fight ends when the strongest foe falls.' },
+  winch: { name: 'Raise the gate', about: 'End two rounds with a conscious hero on any blue winch square, or defeat every foe.' },
   hold: { name: 'Hold out', about: 'Last five rounds. Half of them arrive late.' },
 };
 const HOLD_ROUNDS = 5;

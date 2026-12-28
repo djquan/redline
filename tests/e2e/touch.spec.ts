@@ -15554,3 +15554,43 @@ test('open a case from the first ending, compare real parcels, resume on the tor
   expect(t.pack).toEqual([expect.objectContaining({ source: 'Lost Property', id, stamp: expect.any(String) })]);
   expect(t.flags).toEqual(expect.arrayContaining(['kept-trace', 'claimed-parcel', 'driver-lesson', 'pupil-student']));
 });
+
+test('find the blue winch, hold it and reload between pulls', async ({ page }) => {
+  await page.setViewportSize({ width: 704, height: 850 });
+  await enter(page);
+  await page.locator('[data-goal=winch]').tap();
+  await page.getByRole('button', { name: 'Fight', exact: true }).tap();
+  await expect(page.locator('.end:visible')).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator('.lesson')).toContainText('Two pulls raise the gate');
+  await page.getByRole('button', { name: 'Got it' }).tap();
+  const find = page.locator('.find-winch');
+  await expect(find).toHaveText('Winch 0/2 · Find');
+  await find.tap();
+  await settled(page);
+  expect(await page.evaluate(() => !!window.redline.stage.world.getObjectByName('gate-drum'))).toBe(true);
+  const point = await page.evaluate(() => {
+    const { stage, battle } = window.redline, e = battle!.e, c = e.active!;
+    const at = e.winch.find(p => e.journey(c, p, c.turn.actions));
+    return at && stage.screenOf(at);
+  });
+  expect(point).toBeTruthy();
+  await page.touchscreen.tap(point!.x, point!.y);
+  await page.locator('.tip .go').tap({ timeout: 4000 });
+  await expect(find).toContainText('Ready');
+  for (let i = 0; i < 5; i++) {
+    await expect(page.locator('.end:visible')).toBeVisible();
+    if (await page.evaluate(() => window.redline.battle!.e.pulls === 1)) break;
+    const n = await page.evaluate(() => window.redline.battle!.line.answers.length);
+    await page.locator('.end:visible').tap();
+    await expect.poll(() => page.evaluate(() => window.redline.battle!.line.answers.length)).toBeGreaterThan(n);
+  }
+  await expect(find).toContainText('1/2');
+  await page.reload();
+  await page.getByRole('button', { name: /^Back to the fight/ }).tap();
+  await expect(find).toContainText('1/2');
+  expect(await page.evaluate(() => !!window.redline.stage.world.getObjectByName('winch-1'))).toBe(true);
+  await page.setViewportSize({ width: 390, height: 660 });
+  await find.tap();
+  await settled(page);
+  expect(await lost(page, '.find-winch')).toEqual([]);
+});

@@ -22,3 +22,16 @@ export function signalSites(grid: Grid, people: Creature[]): Signal[] {
   if (!first || !second || first === second) return [];
   return [{ at: first, lit: false }, { at: second, lit: false }];
 }
+
+/** An open patch of floor halfway between the two sides. Never consumes a combat roll. */
+export function winchSites(grid: Grid, people: Creature[]): Pt[] {
+  const start = people.find(isHero)?.pos, end = people.find(c => c.side === 'foe')?.pos;
+  if (!start || !end) return [];
+  const walks = reachable({ grid, from: start, space: 1, budget: 2000, occupancy: () => 'free' });
+  const taken = new Set(people.flatMap(c => footprint(c.pos, c.size === 'large' ? 2 : 1).map(key)));
+  const free = (p: Pt) => walks.has(key(p)) && !taken.has(key(p)) && !grid.at(p)?.hazard;
+  const score = (p: Pt) => Math.hypot(2 * p.x + 1 - start.x - end.x, 2 * p.y + 1 - start.y - end.y);
+  const options = [...walks.values()].map(w => w.path.at(-1)!).filter(free).sort((a, b) => score(a) - score(b));
+  const patch = options.find(at => footprint(at, 2).every(free));
+  return patch ? footprint(patch, 2) : options.slice(0, 1);
+}

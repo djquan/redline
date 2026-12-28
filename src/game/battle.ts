@@ -159,7 +159,7 @@ export class Battle {
     const { goal } = this.e;
     const marked = goal.kind === 'leader' ? goal.id : goal.kind === 'hold' && goal.guard;
     if (marked) stage.crown(marked, this.e.get(marked).name);
-    stage.showSignals(this.e.signals);
+    stage.showSignals(this.e.signals, this.e.winch, this.e.pulls);
     const { seats } = this;
     hud.begin(this.e, seats ? id => {
       const i = line.plan.party.findIndex(p => p.build.id === id);
@@ -418,6 +418,14 @@ export class Battle {
           if (strum) a.playLute(false);
         }
         return;
+      }
+      case 'winch': {
+        stage.keepInView(ev.id);
+        actor(ev.id)?.once('Interact');
+        stage.showSignals([], e.winch, e.pulls);
+        hud.refresh();
+        sound.play(e.pulls === 2 ? 'arrive' : 'block');
+        return stage.wait(0.65);
       }
       case 'pose': {
         if (ev.pose === 'interact' && e.signals.length) stage.showSignals(e.signals);

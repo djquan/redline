@@ -14,6 +14,11 @@ const inReach = (e: Encounter, c: Creature) => { const strikes = armed(e, c); re
 
 /** Most urgent first. Only one is shown at a time. */
 export const LESSONS: Record<string, Lesson> = {
+  winch: {
+    title: 'Two pulls raise the gate',
+    text: () => 'Use Find to see the blue squares. A conscious hero on any one of them pulls the winch at the end of the round. Get two pulls or defeat every foe.',
+    when: e => e.winch.length > 0,
+  },
   signals: {
     title: 'Two green lights',
     text: () => 'Use Find to see each gold lamp. Stand on or beside it, then use Light signal under Gear. Turn both green or defeat every foe.',

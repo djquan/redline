@@ -89,7 +89,7 @@ import { Actor, wardrobeOf } from './actor';
 import { loadModel, release } from './assets';
 import { Effects, cellCenter } from './fx';
 import type { Signal } from '../rules/signals';
-import { lantern } from './signals';
+import { capstan, lantern, winchFloor } from './signals';
 import { UNIT, buildGround } from './ground';
 import { buildLandmark, departureBoard, wallRun } from './landmarks';
 
@@ -543,9 +543,11 @@ export class Stage {
     post.add(departureBoard(destination, stops));
   }
 
-  showSignals(lamps: readonly Signal[]) {
+  showSignals(lamps: readonly Signal[], winch: readonly Pt[] = [], pulls = 0) {
     if (this.signals.children.length) { release(this.signals); this.signals.clear(); }
     for (const lamp of lamps) this.signals.add(lantern(lamp));
+    for (const at of winch) this.signals.add(winchFloor(at, pulls));
+    if (winch.length === 4) this.signals.add(capstan(winch[0]!, pulls));
   }
 
   private clear() {

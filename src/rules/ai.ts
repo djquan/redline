@@ -47,6 +47,14 @@ function choose(e: Encounter, c: Creature): Command {
     const step = [...e.walks(c, e.speed(c)).values()].filter(w => e.nearbySignal(w.path.at(-1)!)).sort((a, b) => a.cost - b.cost)[0];
     if (step && step.cost) return { action: 'stride', target: { point: step.path.at(-1)! } };
   }
+  const anchor = e.operator;
+  if (!anchor && e.winch.length && c.side === 'party' && !c.guest && find('stride')) {
+    const walks = e.walks(c, e.speed(c));
+    const route = (paths: typeof walks) => [...paths.values()].filter(w => e.winch.some(p => key(p) === key(w.path.at(-1)!))).sort((a, b) => a.cost - b.cost)[0];
+    const path = route(walks) ?? route(e.walks(c, 600));
+    const point = path?.path.slice(1).reverse().find(p => walks.has(key(p)));
+    if (point) return { action: 'stride', target: { point } };
+  }
   const parcel = find('emergency-parcel')?.aim;
   if (parcel?.kind === 'creature') {
     const patient = e.creatures.filter(x => x.hp < x.maxHp * 0.4 && !parcel.why(x)).sort((a, b) => a.hp - b.hp)[0];
@@ -64,7 +72,7 @@ function choose(e: Encounter, c: Creature): Command {
       for (const p of cells) checked.add(key(p));
     }
   }
-  const plan = maneuver(e, c, foes, find);
+  const plan = anchor !== c && maneuver(e, c, foes, find);
   if (plan) return plan;
 
   for (const a of actions) {
@@ -99,7 +107,7 @@ function choose(e: Encounter, c: Creature): Command {
 
   const best = options.sort((p, q) => q.score - p.score)[0];
   const attackReady = options.some((o) => /^(strike|cast|double|twin|hunted|vicious)/.test(o.command.action));
-  const charge = find('sudden-charge');
+  const charge = anchor !== c && find('sudden-charge');
   if (!attackReady && charge && charge.aim.kind === 'creature') {
     const f = foes.find((x) => charge.aim.kind === 'creature' && !charge.aim.why(x));
     if (f) return { action: charge.id, target: { creatures: [f.id] } };
@@ -107,7 +115,7 @@ function choose(e: Encounter, c: Creature): Command {
   const stride = find('stride');
   const wantsMelee = c.attacks.some((a) => a.melee && a.hand === 'main') && c.role !== 'archer' && c.role !== 'caster' && !(c.caster && c.side === 'party' && c.caster.cantrips.length > 2);
   const engaged = foes.some((f) => c.attacks.some((a) => a.melee && a.hand !== 'body' ? e.inReach(c, f, a.reach) : a.melee && c.side === 'foe' && e.inReach(c, f, a.reach)));
-  if (stride && (!attackReady || (wantsMelee && !engaged && c.turn.attacks === 0 && c.turn.actions >= 2))) {
+  if (anchor !== c && stride && (!attackReady || (wantsMelee && !engaged && c.turn.attacks === 0 && c.turn.actions >= 2))) {
     const to = advance(e, c, foes, wantsMelee);
     if (to) return { action: 'stride', target: { point: to } };
   }

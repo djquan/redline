@@ -32,3 +32,37 @@ export function lantern({ at, lit }: Signal) {
   }
   return group;
 }
+
+/** Blue chevrons and two ratchet teeth. Keep the middle of each square clear for feet. */
+export function winchFloor(at: Signal['at'], pulls: number) {
+  const g = new THREE.Group();
+  g.name = 'winch-' + pulls;
+  g.position.copy(cellCenter(at));
+  const rim = new THREE.MeshBasicMaterial({ color: '#66eaff', toneMapped: false });
+  const lit = new THREE.MeshBasicMaterial({ color: '#fff3b5', toneMapped: false });
+  const plate = mat('#184768', { emissive: '#062b49' });
+  box(g, 1.88, 0.044, 1.88, 0, 0.035, 0, plate);
+  for (const side of [-1, 1]) {
+    box(g, 0.08, 0.02, 1.80, side * 0.87, 0.08, 0, rim);
+    box(g, 1.8, 0.02, 0.08, 0, 0.08, 0.87 * side, rim);
+    for (const z of [-0.43, 0.02]) box(g, 0.66, 0.026, 0.13, side * 0.255, 0.09, z, rim).rotation.y = -side * 0.55;
+    const filled = pulls >= (side === -1 ? 1 : 2);
+    box(g, 0.50, 0.04, 0.21, side * 0.33, 0.09, 0.55, filled ? lit : mat('#131d32'));
+  }
+  return g;
+}
+
+/** The drum sits at the intersection, so a figure can still stand on any tread. */
+export function capstan(at: Signal['at'], pulls: number) {
+  const g = new THREE.Group(), iron = mat('#28394f'), brass = mat('#ebb75d'), hemp = mat('#e7d5b1');
+  g.name = 'gate-drum';
+  g.position.copy(cellCenter(at, 0.1, 2));
+  cyl(g, 0.48, 0.55, 0.2, 0, 0, 0, iron, 8);
+  cyl(g, 0.33, 0.33, 0.72, 0, 0.18, 0, brass);
+  for (let i = 0; i < 2 + pulls * 2; i++) cyl(g, 0.38, 0.38, 0.088, 0, 0.25 + 0.096 * i, 0, hemp);
+  cyl(g, 0.47, 0.43, 0.15, 0, 0.88, 0, iron, 8);
+  box(g, 1.57, 0.11, 0.14, 0, 1.02, 0, brass);
+  for (const side of [-1, 1]) cyl(g, 0.09, 0.09, 0.29, side * 0.73, 1.12, 0, iron);
+  g.rotation.y = 0.36 + pulls * 1.13;
+  return g;
+}

@@ -65,6 +65,7 @@ function safeSwap(e: Encounter, c: Creature) {
 
 const goalText = (e: Encounter): string | null => {
   const { goal } = e;
+  if (e.winch.length) return `Winch ${e.pulls}/2 · ${e.pulls === 2 ? 'Open' : e.operator ? 'Ready' : 'Find'}`;
   if (e.signals.length) return e.signaled ? 'Line clear' : 'Find a signal';
   if (e.creatures.some(x => x.echoOf && alive(x))) return 'Skills · Speak your name beside your double';
   if (e.retiringDriver) return 'Stop the Motorman or give him the card';
@@ -194,6 +195,13 @@ export class Hud {
     this.goal.hidden = !goal; this.goal.textContent = goal;
     if (leader && goal) {
       this.goal.replaceChildren(h('button', { class: 'find-leader', title: 'Show on the map', onclick: () => this.onLook(leader) }, goal));
+    }
+    if (e.winch.length && goal) {
+      const at = e.winch[0]!, center = e.winch.length === 4 ? 1 : 0.5;
+      this.goal.replaceChildren(h('button', {
+        class: 'find-signal find-winch', title: 'Show the winch. Keep a hero here at the end of any two rounds.',
+        onclick: () => this.onSignal({ x: at.x + center, y: at.y + center }),
+      }, goal));
     }
     if (e.signals.length && !e.signaled) {
       const unlit = e.signals.filter(s => !s.lit);

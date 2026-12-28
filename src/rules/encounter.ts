@@ -7,7 +7,7 @@ import { type Command, runCommand } from './actions';
 import { crossfireBonus } from './crossfire';
 import { intercept } from './watch';
 import { delivery, momentum, parcel, runUp } from './courier';
-import { type Signal, signalSites } from './signals';
+import { type Signal, signalSites, winchSites } from './signals';
 import { decide } from './ai';
 
 type Cause = 'express' | 'oil' | 'reaction' | 'parting';
@@ -18,6 +18,7 @@ export type Maneuver = 'shove' | 'trip' | 'grapple';
 export type SignatureMove = 'gate' | 'cups' | 'cornered' | 'encore' | 'foretold';
 export type GameEvent =
   | { t: 'log'; text: string; detail?: string; tone: Tone }
+  | { t: 'winch'; id: string }
   | { t: 'round'; round: number }
   | { t: 'turn'; id: string }
   | { t: 'step'; id: string; to: Pt; kind: 'walk' | 'step' | 'forced' | 'crawl' }
@@ -64,7 +65,7 @@ export interface StrikeResult { degree: Degree; parts: DamagePart[]; dealt: numb
 export interface Lighting { dim: boolean; lamps: Pt[] }
 
 /** How the party wins. Dropping everyone always works. */
-export type Goal = { kind: 'signal'; sites?: readonly [Pt, Pt] } | { kind: 'slay' } | { kind: 'leader'; id: string } | { kind: 'hold'; rounds: number; /** Somebody who has to live through it too. */ guard?: string };
+export type Goal = { kind: 'winch'; sites?: readonly Pt[] } | { kind: 'signal'; sites?: readonly [Pt, Pt] } | { kind: 'slay' } | { kind: 'leader'; id: string } | { kind: 'hold'; rounds: number; /** Somebody who has to live through it too. */ guard?: string };
 interface Terms { goal?: Goal; late?: { c: Creature; round: number }[] }
 
 /** Something spilled. Water carries lightning, and oil burns. */
@@ -102,6 +103,12 @@ export class Encounter {
   private taken = new Set<string>();
   private delayed = new Set<string>();
   readonly goal: Goal;
+  readonly winch: readonly Pt[];
+  pulls = 0;
+  get operator() {
+    if (!this.winch.length) return;
+    return this.creatures.find(c => isHero(c) && canAct(c) && this.winch.some(p => key(c.pos) === key(p)));
+  }
   readonly signals: Signal[];
   get signaled() { return this.signals.length > 0 && this.signals.every(s => s.lit); }
   nearbySignal(at: Pt) {
@@ -113,6 +120,7 @@ export class Encounter {
 
   constructor(readonly grid: Grid, readonly creatures: Creature[], readonly rng: Rng, readonly lighting: Lighting = { dim: false, lamps: [] }, terms: Terms = {}) {
     this.goal = terms.goal ?? { kind: 'slay' }; this.late = terms.late ?? [];
+    this.winch = this.goal.kind !== 'winch' ? [] : this.goal.sites ?? winchSites(grid, [...creatures, ...this.late.map(l => l.c)]);
     this.signals = this.goal.kind !== 'signal' ? [] : this.goal.sites?.map(at => ({ at, lit: false }))
       ?? signalSites(grid, [...creatures, ...this.late.map(l => l.c)]);
     this.opposition = creatures.filter((c) => c.side === 'foe').length + this.late.length;
@@ -1039,13 +1047,21 @@ export class Encounter {
         this.active = next;
         if (yield* this.turn(next)) this.taken.add(next.id);
       }
+      const operator = !this.winner && this.operator;
+      if (operator) {
+        this.pulls++;
+        if (this.pulls === 2) this.winner = 'party';
+        yield { event: { t: 'winch', id: operator.id } };
+        yield this.float(operator, `Winch · ${this.pulls}/2`, 'good');
+        yield this.log(this.winner ? `${operator.name} locks the winch in place. The gate is up!` : `${operator.name} hauls on the winch. One more pull to raise the gate.`, 'good');
+      }
       if (this.round >= 60 && !this.winner) this.winner = 'foe';
     }
     this.active = undefined;
     if (this.winner === 'party') for (const c of this.creatures.filter((x) => x.side === 'foe' && alive(x))) {
       if (this.reunited || (this.retired && c === this.retiringDriver)) continue;
       c.dead = true;
-      yield this.log(`${c.name} ${this.retired ? 'steps off at Fort Totten' : this.signaled ? 'loses the trail' : this.goal.kind === 'hold' ? 'is left behind' : isUndead(c) ? 'comes apart' : 'breaks and runs'}`, 'good');
+      yield this.log(`${c.name} ${this.retired ? 'steps off at Fort Totten' : this.pulls === 2 ? 'falls behind the gate' : this.signaled ? 'loses the trail' : this.goal.kind === 'hold' ? 'is left behind' : isUndead(c) ? 'comes apart' : 'breaks and runs'}`, 'good');
       yield { event: { t: 'fled', id: c.id } };
     }
     yield { event: { t: 'over', winner: this.winner } };

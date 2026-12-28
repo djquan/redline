@@ -84,7 +84,7 @@ describe('whole fights', () => {
       }
       expect(t.e.creatures.some((c) => c.side !== t.e.winner && alive(c))).toBe(false);
     }
-    for (const what of ['arrive', 'fled', 'plunge']) expect(seen).toContain(what);
+    for (const what of ['arrive', 'fled', 'plunge', 'winch']) expect(seen).toContain(what);
   });
 
   test('the same seed replays the same fight', () => {
