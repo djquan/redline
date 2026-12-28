@@ -147,7 +147,10 @@ async function stop(d: Director, w: World) {
   await d.say(null, 'The last menu slides out. The mouse carries a crumb into the wall.');
   const action = await d.choose(SUTTER, 'If I stop the press, those children have to go back to work. One new driver for every one who leaves.', [
     ...only(w.has('press-lock') || w.has('delivered-ilyrene'), { id: 'brake-press', text: 'Hold the brake. Have Sutter give you the brass key.', why: 'Leave the press in working order' }),
-    ...only(w.has('admission') || w.has('birdie-spoke'), { id: 'help-stop', text: '“Come to the classroom with us. Tell them yourself.”', why: 'Ask Sutter to stand with you' }),
+    ...only(w.has('admission') || w.has('birdie-spoke') || w.has('parks-dog'), {
+      id: 'help-stop', text: w.has('parks-dog') ? '“Bring the dog to class. We’ll save you a seat.”' : '“Come to the classroom with us. Tell them yourself.”',
+      why: 'Ask Sutter to stand with you',
+    }),
     { id: 'lift-type', text: 'Take all thirty nameplates out of the press.', why: 'Stop the printing. Carry the plates with you.' },
     { id: 'spoil', text: 'Tip the wash water into the ink.', why: 'Ruin the press for good. Leave the papers intact.' },
   ]);
@@ -158,6 +161,11 @@ async function stop(d: Director, w: World) {
   } else {
     if (action.id === 'help-stop') {
       w.flag('sutter-with');
+      if (w.has('parks-dog')) {
+        await d.say(NICO, 'I can hold his leash. You’ll need both hands.');
+        await d.say(SUTTER, 'What for?');
+        await d.say(NICO, 'One to put up when you want to talk. One to put over your mouth till she calls on you.');
+      }
       await d.say(SUTTER, 'She’s invited me every Christmas. I’ve always thought I’d come with good news.');
     }
     await d.say(null, 'Sutter slips the key from around his neck. You turn it in the first lock. The lid lifts. Under it, thirty names waiting to go through.');

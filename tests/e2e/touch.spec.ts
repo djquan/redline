@@ -19258,3 +19258,20 @@ for (const home of ['plank', 'strip', 'door', 'kitchen']) {
     await expect.poll(setup).not.toContain('six-cat');
   });
 }
+
+test('Nico can invite Sutter and the dog even after giving up his proof', async ({ page }) => {
+  await page.setViewportSize({ width: 344, height: 695 });
+  await openStory(page, 'composing', tale(['pip'], w => {
+    w.end('open');
+    w.tale.level = 8;
+  }), 47);
+  await reach(page, '[data-choice=pay-paper]');
+  await reach(page, '.marker:has-text("Lift the blue")');
+  await expect(page.locator('.dialogue')).toContainText('allergies');
+  await reach(page, '.marker:has-text("Confront Sutter")');
+  await reach(page, '[data-choice=pears]');
+  await reach(page, '[data-choice=help-stop]:has-text("dog")');
+  await expect(page.locator('.dialogue')).toContainText('leash');
+  await reach(page, '.dialogue:has-text("loose tooth") .next');
+  await expect(page.locator('.dialogue')).toContainText('Keep the key');
+});
