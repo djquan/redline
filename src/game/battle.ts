@@ -1,4 +1,5 @@
 import { momentum, recipients } from '../rules/courier';
+import { freeMove } from './auto-end';
 import { stargazers, LAMP_HEAL, gustTargets, lampPatient, marchers, stormPath } from '../rules/masterworks';
 import { starShow } from '../render/star-show';
 import { swoop } from '../render/masterworks';
@@ -688,10 +689,8 @@ export class Battle {
     const { stage, hud, e } = this;
     const actions = actionsFor(e, c);
     stage.keepInView(c.id);
-    if (this.settings.autoEnd && this.undoTo === null && c.turn.actions === 0 && !actions.some(a => (a.id === 'borrow-hour' || a.id === 'round-trip') && !a.blocked)) {
-      const send = actions.some(a => a.id === 'chain-letter' && !a.blocked) && recipients(e, c).length;
-      const relay = actions.find(a => a.id === 'relay' && !a.blocked)?.aim;
-      if (!send && (relay?.kind !== 'creature' || !e.creatures.some(x => !relay.why(x)))) return Promise.resolve({ action: 'end' });
+    if (this.settings.autoEnd && this.undoTo === null && c.turn.actions === 0 && !actions.some(a => freeMove(e, c, a))) {
+      return Promise.resolve({ action: 'end' });
     }
     const stride = actions.find((a) => a.id === 'stride')!, stand = actions.find((a) => a.id === 'stand' && !a.blocked);
     if (this.march?.id === c.id) {

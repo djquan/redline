@@ -1,10 +1,24 @@
 import { expect, test } from 'vitest';
+import { freeMove } from '../../src/game/auto-end';
 import { actionsFor } from '../../src/rules/actions';
 import { BOONS } from '../../src/rules/boons';
 import { problems, toCreature } from '../../src/rules/character';
 import type { Answer } from '../../src/rules/encounter';
 import { PREMADES, idleFeats } from '../../src/rules/premades';
 import { act, arena, d20, foe, hero, LoadedDice } from './harness';
+
+test('at zero actions, only a usable free move keeps the turn open', () => {
+  const bard = hero('fizzwick'), friend = hero('maren');
+  bard.bond = 'devoted';
+  const e = arena([[bard, 3, 4], [friend, 14, 4], [foe('wolf'), 7, 4]]);
+  bard.turn.actions = 0;
+  const ready = () => actionsFor(e, bard).filter(a => freeMove(e, bard, a)).map(a => a.id);
+  expect(ready()).toEqual([]);
+  friend.pos = { x: 3, y: 5 };
+  expect(ready()).toEqual(['signature']);
+  act(e, bard, 'signature', { creatures: [friend.id] });
+  expect(ready()).toEqual([]);
+});
 
 test.each([
   { hands: { main: 'greatsword' }, free: false },

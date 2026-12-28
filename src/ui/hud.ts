@@ -534,12 +534,14 @@ export class Hud {
     const points = list.find(a => a.id === 'switch-track' && !a.blocked);
     const timeCard = list.find(a => usesTimeCard(a) && !a.blocked);
     const push = list.find(a => a.id === 'push-trolley' && !a.blocked);
+    const phone = list.find(a => a.id === 'return-call' && !a.blocked);
+    const signature = !c.turn.actions ? list.find(a => a.id === 'signature' && !a.blocked && !controls.idle(a)) : undefined;
     const warning = this.e?.tickets ? this.e.tickets.ready(this.e) ? 'Skills → Throw ticket. A hound can light a lamp for you.' : 'Fresh ticket next round. One lamp left.'
       : this.e?.trolley ? !this.e.trolley.ready(this.e) ? 'Kavi resets the brake next round.' : push ? 'Gear → Push trolley. Three pushes win.' : 'Get beside the trolley. Save two actions to push.'
       : timeCard ? `Gear → ${timeCard.name} ${timeCard.cost ? "or borrow an hour." : "for one more action."}`
       : this.e?.belt && this.e.signaled ? (this.e.belt.records.length ? 'End the round beside a blue record to save it.' : 'Stay alive until the belt stops.')
       : this.e?.shoal && this.e.signaled ? 'Fin guides one ray each round. Free another beside you under Skills.'
-      : list.some(a => a.id === 'return-call' && !a.blocked) ? 'Gear → Return call shocks the Receiver and clears your square.'
+      : phone ? 'Gear → Return call shocks the Receiver and clears your square.'
       : this.e?.playback.danger(c) ? 'Move off red. Playback strikes at round end.' : null;
     const cable = list.find(a => (a.id === 'take-cable' || a.id === 'plug-in') && !a.blocked);
     const signal = list.find(a => a.id === 'light-signal' && !a.blocked);
@@ -559,7 +561,9 @@ export class Hud {
     const trip = list.find(a => a.id === 'round-trip' && !a.blocked);
     const runHint = letter ? `+${bonus} on hit · Attack → Chain Letter` : bonus ? `+${bonus} on hit${pass ? ' · Attack → Relay' : ''}${parcel ? ' · Parcel heals' : ''}`
       : trip ? 'Move → Round Trip to regain Momentum' : has(c, 'running-start') && c.turn.actions && !c.turn.free.has('running-start') ? `Move ${runUp(c)} squares at once for Momentum` : null;
-    const cue = (tab: Tab) => tab === 'attack' ? letter ?? parcel ?? pass ?? signalShot : tab === 'skill' ? release ?? greeting ?? aid : tab === 'move' ? rescue ?? room ?? trip : tab === 'gear' ? push ?? timeCard ?? cable ?? signal ?? card ?? points ?? remedy : undefined;
+    const suggested = new Set([phone, signature, push, release, greeting, aid, rescue, room, points, remedy,
+      signal, card, cable, parcel, pass, signalShot, trip, letter]);
+    const cue = (tab: Tab) => tab === 'attack' ? signature ?? letter ?? parcel ?? pass ?? signalShot : tab === 'skill' ? release ?? greeting ?? aid : tab === 'move' ? rescue ?? room ?? trip : tab === 'gear' ? push ?? phone ?? timeCard ?? cable ?? signal ?? card ?? points ?? remedy : undefined;
     const inTab = (t: Tab) => list.filter((a) => (TABS.find((x) => x[0] === t)![2] as readonly string[]).includes(a.group));
     if (selected) this.tab = TABS.find(([, , groups]) => (groups as readonly string[]).includes(selected.group))![0];
     if (!inTab(this.tab).length) this.tab = 'attack';
@@ -576,7 +580,7 @@ export class Hud {
         const i = shown.indexOf(a);
         if (i < 9) this.hotkeys.set(String(i + 1), () => pick(a));
         const label = a.variant && `${SPELLS[a.spell!]!.name}, ${a.variant}, ${a.cost} action${a.cost === 1 ? '' : 's'}`;
-        return h('button', { 'aria-label': label, class: `${look}${a === push || usesTimeCard(a) || a === release || a === greeting || a === aid || a === rescue || a === room || a === points || a === remedy || a === signal || a === card || a === parcel || a === pass || a === signalShot ? ' suggested' : ''}${a === selected ? ' chosen' : ''}${controls.idle(a) ? ' idle' : ''}`, 'aria-disabled': a.blocked ? 'true' : null, 'data-action': a.id, onclick: (ev: MouseEvent) => use(a, ev), onpointerenter: (ev: PointerEvent) => { if (ev.pointerType !== 'touch') explain(a, ev.clientX, ev.clientY - 30); }, onpointerleave: (ev: PointerEvent) => { if (ev.pointerType !== 'touch') this.tip(null); } },
+        return h('button', { 'aria-label': label, class: `${look}${suggested.has(a) || usesTimeCard(a) ? ' suggested' : ''}${a === selected ? ' chosen' : ''}${controls.idle(a) ? ' idle' : ''}`, 'aria-disabled': a.blocked ? 'true' : null, 'data-action': a.id, onclick: (ev: MouseEvent) => use(a, ev), onpointerenter: (ev: PointerEvent) => { if (ev.pointerType !== 'touch') explain(a, ev.clientX, ev.clientY - 30); }, onpointerleave: (ev: PointerEvent) => { if (ev.pointerType !== 'touch') this.tip(null); } },
           ...inside, i < 9 ? h('kbd', {}, i + 1) : null);
       };
       const left = (a: Action) => (a.spell && c.caster ? castingsLeft(c, SPELLS[a.spell]!) : null);

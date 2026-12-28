@@ -16161,6 +16161,38 @@ test('Long Distance · Em and both calls stay visible across a fold and a reload
   expect(t.flags).not.toContain('bag-waiting');
 });
 
+for (const call of [true, false]) test('auto-end waits for ' + (call ? 'a free Return call' : 'a devoted companion’s free move'), async ({ page }) => {
+  await page.setViewportSize({ width: 344, height: 570 });
+  await open(page, 6, { lessons: false, autoEnd: true, reduceMotion: true, largeText: true });
+  const strike = { action: 'strike:main:longsword', target: { creatures: ['foe-0'] } };
+  const fight = new Timeline({
+    scene: 'distance', time: 'night', seed: 6,
+    party: [{ build: { ...PREMADES.find(b => b.id === 'maren')!, level: 10 }, at: { x: 11, y: 8 }, ...(call ? {} : { bond: 'devoted' }) }],
+    foes: [{ id: 'receiver', against: 10, hp: 110, feats: call ? ['slow-reel'] : [], at: { x: 12, y: 8 } }],
+  }, [strike, strike, { action: 'raise-shield' }]);
+  await page.evaluate(f => {
+    const k = 'redline.save.v1';
+    localStorage.setItem(k, JSON.stringify({ ...JSON.parse(localStorage.getItem(k)!), fights: { sandbox: f } }));
+  }, fight.save());
+  await page.reload();
+  await page.getByRole('button', { name: /Back to the fight/ }).tap();
+  await expect(page.locator('.end:visible')).toBeVisible();
+  expect(await page.evaluate(() => {
+    const e = window.redline.battle!.e;
+    return [e.round, e.active!.turn.actions];
+  })).toEqual([1, 0]);
+  const tab = page.getByRole('tab', { name: call ? 'Gear' : 'Attack' });
+  await expect(tab.locator('.cue')).toHaveText('!');
+  await tab.tap();
+  const move = page.locator('[data-action=' + (call ? 'return-call' : 'signature') + ']');
+  await expect(move).toHaveClass(/suggested/);
+  await expect(move).toBeInViewport({ ratio: 0.95 });
+  await move.tap();
+  if (!call) await page.locator('.confirm').tap();
+  await expect.poll(() => page.evaluate(() => window.redline.battle!.e.round)).toBe(2);
+  expect(await page.evaluate(() => window.redline.battle!.e.get('maren').used.has('signature'))).toBe(!call);
+});
+
 test('Please Hold · return a shock, reload, then move out of the next recording', async ({ page }) => {
   test.setTimeout(110_000);
   await page.setViewportSize({ width: 404, height: 730 });
@@ -16187,6 +16219,7 @@ test('Please Hold · return a shock, reload, then move out of the next recording
   await expect(page.locator('.dossier')).toContainText('marks spread into crosses');
   await expect(page.locator('.dossier')).toContainText('free in round one');
   await page.locator('.dossier [data-back]').tap();
+  await expect(page.getByRole('tab', { name: 'Gear' })).toHaveAttribute('title', 'Return call');
   await page.getByRole('tab', { name: 'Gear' }).tap();
   await page.locator('[data-action=return-call]').tap();
   await expect.poll(record).toMatchObject({ cells: 3, actions: 3, danger: false });
