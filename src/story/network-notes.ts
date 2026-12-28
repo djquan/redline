@@ -1,3 +1,4 @@
+import { invitation } from './guest-list';
 import { service, SERVICES } from './services';
 import type { End } from './letters';
 import { MATES, firstName, type Mate } from './companions';
@@ -69,7 +70,10 @@ export function companionFavors(t: Tale) {
   return MATES.filter(m => t.flags.includes('carry-' + m)).map(m => {
     const { icon, name, request, outcome, until } = favors[m];
     const kept = t.flags.includes('delivered-' + m), open = !kept && !t.flags.includes(until);
-    return { icon, name, open, who: firstName(m), text: open ? request : kept ? outcome : 'You left before you could keep this promise.' };
+    const text = open ? request : kept ? outcome : t.flags.includes('settled-' + m)
+      ? 'You told ' + firstName(m) + ' why you couldn’t keep your promise. There’s a place for you both at supper.'
+      : 'You left before you could keep this promise.';
+    return { icon, name, open, who: firstName(m), text };
   });
 }
 
@@ -88,6 +92,7 @@ export function cityPapers(t: Tale) {
   const has = (key: string) => t.flags.includes(key);
   const items = companionFavors(t).map(({ icon, name, who, text }) => ({ icon, name: name + ' · ' + who, text }));
   const link = service(t.flags);
+  if (has('birthday-list')) items.unshift({ icon: 'note', name: 'Em’s guest list', text: invitation(t) });
   if (link) items.push({ icon: 'route', name: SERVICES[link].name, text: SERVICES[link].note });
   if (has('deliver-bag') && !has('bag-home')) items.push({ icon: 'note', name: 'Sylvie’s school bag', text: 'Bring it to the birthday party. Luz needs a signature.' });
   if (has('lock-open')) {

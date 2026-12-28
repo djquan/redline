@@ -16,6 +16,9 @@ test('only accepted favors are listed and completed favors never become missed o
   expect(companionFavors(w.tale).filter(f => f.open).map(f => f.who)).toEqual(['Grukka', 'Fizzwick']);
   expect(storyItems(w.tale).find(x => x.name.endsWith('· Pip'))?.text).toContain('either side');
   expect(storyItems(w.tale).find(x => x.name.endsWith('· Maren'))?.text).toContain('left before');
+  w.flag('settled-maren');
+  expect(storyItems(w.tale).find(x => x.name.endsWith('· Maren'))?.text).toContain('told Maren');
+  expect(w.has('delivered-maren')).toBe(false);
 });
 
 test('a rescued passenger is no longer on the list of things to do', () => {

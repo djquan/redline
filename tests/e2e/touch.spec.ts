@@ -16337,3 +16337,60 @@ test('Nine Today · read the flags with Grukka and share the prize in a tie', as
     return ['quoit-first', 'quoit-last', 'birthday-pear'].map(id => g.getObjectByName(id)?.position.x ?? null);
   })).toEqual([-2, 0, null]);
 });
+
+test('A Year from Yesterday · all six friends sign, a lost love starts again and Em keeps the list', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  const friends = ['maren', 'brannoch', 'grukka', 'pip', 'fizzwick', 'ilyrene'] as const;
+  await openStory(page, 'saturday', tale([...friends], w => {
+    w.end('forward');
+    w.tale.level = 10;
+    w.heart('pip', 'together');
+    for (const f of ['nine-today', 'carry-maren', 'delivered-maren', 'carry-ilyrene', 'margin-boats']) w.flag(f);
+  }), 5, { reduceMotion: true });
+  const line = page.locator('.dialogue');
+  await reach(page, '.marker:has-text("Sit with Em")');
+  await expect(line).toContainText('drawing on the hearth');
+  await reach(page, '.dialogue:has-text("little boat") .next');
+  for (const [m, text] of [
+    ['Maren', 'both feet'], ['Brannoch', 'fine price'], ['Grukka', 'tracks'], ['Pip', 'strongbox'], ['Fizzwick', 'audience'], ['Ilyrene', 'round to at school'],
+  ]) {
+    await reach(page, '.marker:has-text("' + m + '")');
+    await expect(line).toContainText(text!);
+    expect(await page.evaluate(ids => ids.filter(id => !window.redline.stage.units.get(id)?.actor.root.visible), [...friends, 'extra-em'])).toEqual([]);
+    if (m === 'Pip') {
+      await reach(page, '[data-choice=early-pip]');
+      await expect(line).toContainText('receipt');
+      await page.reload();
+      await page.getByRole('button', { name: /^Continue/ }).tap();
+      await expect(line).toContainText('receipt');
+    }
+  }
+  await reach(page, '.marker:has-text("Sign and leave")');
+  await reach(page, '[data-choice=bring-flame]');
+  await expect(line).toContainText('wanted to be one');
+  await reach(page, '.dialogue:has-text("ANYBODY WHO CAN GET HERE") .next');
+  await expect(line).toContainText('round window');
+  const flags = (await saved(page)).tale.flags;
+  expect(flags).toEqual(expect.arrayContaining(['early-pip', 'settled-ilyrene', 'em-signed', 'bring-flame', ...friends.map(m => 'supper-' + m)]));
+  expect(flags).not.toContain('settled-maren');
+});
+
+test('the Siding leaves an empty place for the person who took your seat', async ({ page }) => {
+  await page.setViewportSize({ width: 690, height: 580 });
+  await openStory(page, 'saturday', tale([], w => {
+    w.end('exchange');
+    w.tale.level = 10;
+    w.flag('exchanged-grukka');
+    w.bond('grukka').standing = 'dead';
+    w.bond('maren').standing = 'gone';
+  }), 6, { reduceMotion: true });
+  await reach(page, '.marker:has-text("Sit with Em")');
+  await expect(page.locator('.dialogue')).toContainText('Grukka took your seat');
+  expect(await page.evaluate(() => [...window.redline.stage.units.keys()])).toEqual(['you', 'extra-em']);
+  await reach(page, '[data-choice=supper-toast]');
+  await expect(page.locator('.dialogue')).toContainText('bit that made you laugh');
+  await reach(page, '.marker:has-text("Sign and leave")');
+  await reach(page, '[data-choice=send-word]');
+  await reach(page, '.dialogue:has-text("ANYBODY WHO CAN GET HERE") .next');
+  expect((await saved(page)).tale.flags).toEqual(expect.arrayContaining(['supper-toast', 'send-word']));
+});
