@@ -1210,7 +1210,18 @@ export class App {
           const again = defeat === 'let-go'
             ? 'Time slips back to the first blow. You can let your companions walk away alive and continue without them.'
             : 'Then it’s a little while ago, and you’re on your feet, and nobody else seems to find that strange.';
-          const lighter = eased(foes, goal), next = await this.ask('The party falls', `${this.outcome} ${again}`, [['again', 'Try again'], ...(defeat === 'let-go' ? [['yield', 'Let them go alive'] as [string, string]] : []), ...(lighter ? [['ease', 'Try with one fewer foe'] as [string, string]] : []), ...(save.settings.challenge === 'easy' ? [] : [['gentle', 'Play on Gentle'] as [string, string]]), ['leave', 'Main menu']], this.scorecard());
+          const lighter = eased(foes, goal), answers: [string, string][] = [['again', 'Try again']];
+          if (defeat === 'let-go') answers.push(['yield', 'Let them go alive']);
+          if (this.world!.tale.pack?.length) answers.push(['gear', 'Change gear']);
+          if (lighter) answers.push(['ease', 'Try with one fewer foe']);
+          if (save.settings.challenge !== 'easy') answers.push(['gentle', 'Play on Gentle']);
+          answers.push(['leave', 'Main menu']);
+          const report = this.scorecard();
+          let next: string;
+          do {
+            next = await this.ask('The party falls', `${this.outcome} ${again}`, answers, report);
+            if (next === 'gear') await orLeave(over(inventory));
+          } while (next === 'gear');
           delete save.fights.story; persist();
           if (next === 'leave') throw new Left();
           if (next === 'yield') {

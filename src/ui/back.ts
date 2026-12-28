@@ -18,7 +18,7 @@ export function handleBack() {
   addEventListener('keydown', ev => {
     if (ev.key !== 'Escape' || ev.defaultPrevented || ev.repeat || ev.isComposing || document.querySelector('dialog[open]')) return;
     const out = wayOut();
-    if (out?.closest('.screen:not(.title)') && !unanswered()) {
+    if (out?.closest('.screen:not(.title), .modal[role=dialog]') && !unanswered()) {
       ev.preventDefault();
       out.click();
     }

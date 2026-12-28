@@ -659,6 +659,49 @@ test('nearby giants clear the initiative log and their own health bars after a f
   }
 });
 
+test('change gear after falling in the crypt, then retry with the vest on', async ({ page }) => {
+  await page.setViewportSize({ width: 344, height: 545 });
+  await openStory(page, 'crypt', tale(['pip'], w => {
+    w.tale.pack = [{ id: 'vest', source: 'Thornwood chest' }];
+  }), 7, { lessons: false, largeText: true, reduceMotion: true });
+  await reach(page, '[data-choice=fight]');
+  const end = page.locator('.end:visible'), report = page.getByRole('dialog', { name: 'The party falls' });
+  await reach(page, '.end:visible');
+  const health = () => page.evaluate(() => window.redline.battle!.e.get('you').maxHp);
+  const base = await health();
+  for (let turns = 0; turns < 40; turns++) {
+    await end.or(report).first().waitFor({ timeout: 30_000 });
+    if (await report.count()) break;
+    await end.tap();
+  }
+  const change = report.getByRole('button', { name: 'Change gear' });
+  await expect(change).toBeVisible();
+  await expect(report.getByRole('button', { name: 'Try with one fewer foe' })).toBeVisible();
+  for (const [width, height] of [[320, 480], [751, 390], [704, 850], [568, 320], [344, 545]] as const) {
+    await page.setViewportSize({ width, height });
+    expect.soft(await lost(page, 'dialog.modal .recap + .row'), String(width)).toEqual([]);
+    await expect(report.locator('h2')).toBeInViewport({ ratio: 1 });
+  }
+  await change.tap();
+  const pack = page.getByRole('dialog', { name: 'Party inventory' });
+  await pack.getByRole('button', { name: 'Equip Safety Vest' }).tap();
+  await expect(pack.getByRole('status')).toContainText('equipped Safety Vest');
+  await pack.getByRole('button', { name: 'Close', exact: true }).tap();
+  await expect(report).toBeVisible();
+  await change.tap();
+  await expect(pack.locator('[data-find=vest]')).toContainText('Equipped · Tam Ashby');
+  await page.keyboard.press('Escape');
+  await expect(report).toBeVisible();
+  await report.getByRole('button', { name: 'Try again', exact: true }).tap();
+  await end.waitFor({ timeout: 30_000 });
+  expect(await health()).toBe(base + 6);
+  expect((await saved(page)).tale.equipped).toEqual({ vest: 'you' });
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await end.waitFor({ timeout: 30_000 });
+  expect(await health()).toBe(base + 6);
+});
+
 test('the defeat report leaves every rematch choice on screen and retries the same opening', async ({ page }) => {
   await resumeGiants(page);
   const opening = () => page.evaluate(() => {
@@ -12418,6 +12461,8 @@ test('a long conversation reveals older exchanges a page at a time and can searc
   await log.getByRole('searchbox').press('Escape');
   await expect(log.getByRole('searchbox')).toHaveValue('');
   await expect(rows).toHaveCount(30);
+  await log.getByRole('searchbox').press('Escape');
+  await expect(page.locator('.story-so-far')).toHaveCount(0);
 });
 
 for (const [width, height] of [[344, 600], [751, 390], [933, 620]] as const) {

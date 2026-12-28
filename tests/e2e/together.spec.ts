@@ -521,7 +521,9 @@ test('a friend who reloads in the middle of a fight is straight back in it, and 
 
 test('after a lost fight a friend can leave while the host decides, and a second try has them both', async ({ page: host, browser }) => {
   test.setTimeout(Math.max(tableTimeout, 400_000));
-  const { friend, errors } = await sitDown(host, browser, 'crypt', []);
+  const { friend, errors } = await sitDown(host, browser, 'crypt', [], w => {
+    w.tale.pack = [{ id: 'vest', source: 'Thornwood chest' }];
+  });
   await pages(host, asked(host));
   await host.locator('[data-choice=fight]').click();
   await Promise.all([pages(host, fighting(host)), pages(friend, fighting(friend))]);
@@ -529,12 +531,16 @@ test('after a lost fight a friend can leave while the host decides, and a second
   const fallen = host.locator('.modal', { hasText: 'The party falls' });
   await giveUp(host, async () => (await fallen.count()) > 0);
   await expect(friend.locator('.dialogue')).toContainText('Ann is getting ready.', slow);
+  await fallen.getByRole('button', { name: 'Change gear' }).click();
+  await host.getByRole('button', { name: 'Equip Safety Vest' }).click();
   await expect(friend.getByRole('button', { name: 'Leave the table' })).toBeVisible();
-  await fallen.getByRole('button').first().click();
+  await host.locator('.pack [data-back]').click();
+  await fallen.getByRole('button', { name: 'Try again', exact: true }).click();
   await expect.poll(fighting(host), slow).toBe(true);
   await expect.poll(fighting(friend), slow).toBe(true);
   const plan = (page: Page) => page.evaluate(() => window.redline.battle!.line.plan);
   expect(await plan(friend)).toEqual(await plan(host));
+  expect((await plan(friend)).party[0]!.boons).toContain('vest');
   expect(errors).toEqual([]);
 });
 
