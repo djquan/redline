@@ -1,4 +1,6 @@
 import { expect, test } from 'vitest';
+import { fit, spawnGroup } from '../../src/rules/monster';
+import { read } from './reader';
 import { PREMADES } from '../../src/rules/premades';
 import { storyItems } from '../../src/story/pack';
 import { TOLL_NOTICE, lastChance, tollFare } from '../../src/story/toll';
@@ -95,4 +97,15 @@ test('the last chance at the toll only offers ways out the party can actually us
   expect(lastChance(w, 'maren').find(c => c.id === 'give')).toMatchObject({ tone: 'blood', why: expect.stringContaining('Maren dies') });
   w.flag('riders-saved');
   expect(lastChance(w, 'maren').find(c => c.id === 'spend')?.text).toContain('50 silver');
+});
+
+test('a lone traveller or pair meets the original Tollkeeper while a full crew meets his stronger form', async () => {
+  const { fights } = await read(839, { through: 'mall' });
+  const f = fights.find(f => f.scene === 'mall' && f.foes[0]?.id === 'wight')!;
+  expect(f.level).toBe(2);
+  const guards = (n: number) => spawnGroup(fit(f.foes, n, f.level));
+  expect(guards(1)).toMatchObject([{ level: 3, maxHp: 12 }]);
+  expect(guards(2)).toMatchObject([{ level: 3, maxHp: 29 }, { name: 'Skeleton Guard' }]);
+  expect(guards(3)[0]).toMatchObject({ level: 4, maxHp: 41 });
+  expect(guards(4)[0]).toMatchObject({ level: 4, maxHp: 44 });
 });

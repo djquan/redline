@@ -1362,6 +1362,7 @@ test.describe('the field medic', () => {
     await page.locator('.party-rail .hero').nth(2).tap();
     await page.locator('.tip .go').tap();
     await expect.poll(() => page.evaluate(() => window.redline.battle!.e.get('brannoch').used.has('battle-medicine'))).toBe(true);
+    await expect(page.locator('#combat-log')).toContainText('Brannoch Emberhand tends to their own wounds');
   });
 });
 
@@ -12184,6 +12185,7 @@ for (const [mates, consequence, arriving] of [
   await reach(page, '.dialogue:has-text("Stop the Tollkeeper") .next');
   await expect(page.locator('.goal')).toHaveText('Defeat the Tollkeeper');
   expect(await page.evaluate(() => window.redline.battle!.e.late.map(x => x.round))).toEqual(arriving);
+  if (!mates.length) expect(await page.evaluate(() => window.redline.battle!.e.get('foe-0').maxHp)).toBe(10);
 });
 
 test('the route map leaves no imaginary reinforcements at a two-person toll', async ({ page }) => {

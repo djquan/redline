@@ -26,7 +26,13 @@ const COMMUTERS: Cast[] = [
 /** Ray comes first, because he is the one to keep alive. */
 const LAST_CAR: Cast[] = [{ id: 'ruffian-foe', name: RAY.name, look: RAY.look, guest: true, holding: { main: 'axe' } }, { id: 'zombie-shambler' }, { id: 'giant-rat' }, { id: 'zombie-shambler', round: 2 }, { id: 'zombie-shambler', round: 3 }];
 /** One more answers each time the bell rings. */
-const ANSWERING: Cast[] = [{ id: 'wight', ...KEEPER, hp: 35, at: { x: 10, y: 8 }, holding: { main: 'toll-keys', off: 'toll-book' } }, { id: 'skeleton-guard' }, { id: 'skeleton-guard', round: 2 }, { id: 'skeleton-guard', round: 3 }];
+function answering(short = false): Cast[] {
+  const guards: Cast[] = [{ id: 'skeleton-guard' }, { id: 'skeleton-guard', round: 2 }];
+  if (!short) guards.push({ id: 'skeleton-guard', round: 3 });
+  // With nobody left to send away, a successful appeal shakes the Keeper himself.
+  return [{ id: 'wight', ...KEEPER, hp: 35, hpByParty: [short ? 10 : 12], easeBy: [1, 1],
+    at: { x: 10, y: 8 }, holding: { main: 'toll-keys', off: 'toll-book' } }, ...guards];
+}
 const permit = { off: 'permit-sign' };
 const WARDENS: Cast[] = [{ id: 'archer-sentry', ...VANE, hp: 19 }, { id: 'cultist', ...COYLE, hp: 16 }, { id: 'cultist', name: 'Warden Tam', hp: 12, look: { ...VANE.look, cape: false, skin: '#e0a878', hair: '#ae5e30' } }];
 const archer = { ...ALDIS, at: { x: 12, y: 5 }, facing: { x: 10, y: 7 } };
@@ -210,7 +216,7 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
       await d.look({ x: 7.93, y: -4.5 }, 1.88);
       await d.cue('bell');
       await d.say(null, 'It hangs in the dusk over the far trees, faint as breath on glass, one arch and no rope. Thornwood. While you watch, it gets a little less faint.', 'The bell rings. All over the city, doors open.');
-      await d.meet(ANSWERING);
+      await d.meet(answering());
       await d.look({ x: 10.1, y: 7.65 }, 0.58);
       await d.showObject('toll-door', true);
       await d.say(null, 'One of them opens at the edge of the pool, with no wall around it. What steps out wears a hat and coat ninety years out of fashion, with only bones to hang them on. He carries a ring of keys and a very long book.');
@@ -229,7 +235,7 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
         ? 'They usually ask me whether it hurt.' : 'For you, nothing. The woman’s on duty.' + count);
       const pip = w.along('pip') && w.bond('pip').regard >= 1 && !w.has('badge-used');
       const { fare, crew } = tollFare(w), rescue = rescueCrew(w);
-      const guard = fit(ANSWERING, passengers + 1).slice(1).at(-1);
+      const guard = fit(answering(), passengers + 1).slice(1).at(-1);
       const advantage = guard?.round ? `Block reinforcements in round ${guard.round}` : guard ? 'Face the Tollkeeper alone' : 'Weaken the Tollkeeper';
       if (crew) {
         if (rescue) {
@@ -565,7 +571,7 @@ async function byName(d: Director, w: World) {
 }
 
 async function toll(d: Director, w: World, short = false) {
-  const cast = short ? ANSWERING.slice(0, -1) : ANSWERING;
+  const cast = answering(short);
   if (short) await d.meet(cast);
   await d.say(null, 'He lifts the keys and the bell answers. He lowers them and it cuts off in the middle of a note. Stop the Tollkeeper and the bell goes quiet for good.');
   await d.showObject('toll-door', false);

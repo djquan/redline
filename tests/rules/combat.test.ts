@@ -256,6 +256,14 @@ describe('skill actions', () => {
     f.grid.at({ x: 8, y: 5 })!.blocked = true;
     act(f, g2, 'shove', { creatures: [o2.id] }); expect(o2.pos).toEqual({ x: 7, y: 5 });
   });
+  test('the log distinguishes treating your own wounds from helping a friend', () => {
+    const b = hero('brannoch'), m = hero('maren');
+    b.freeHand = true; b.hp = m.hp = 5;
+    const e = arena([[b, 5, 5], [m, 6, 5], [foe('orc-veteran'), 15, 15]]);
+    const treat = (id: string) => act(e, b, 'battle-medicine', { creatures: [id] }).events.filter(x => x.t === 'log').map(x => x.text).join(' ');
+    expect(treat(b.id)).toContain('Brannoch Emberhand tends to their own wounds');
+    expect(treat(m.id)).toContain('Brannoch Emberhand patches up Maren Holt');
+  });
   test('Battle Medicine works once per person', () => {
     const b = hero('brannoch'), m = hero('maren'), o = foe('orc-veteran');
     b.freeHand = true; m.hp = 3;

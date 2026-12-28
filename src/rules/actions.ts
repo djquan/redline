@@ -692,7 +692,7 @@ function* battleMedicine(e: Encounter, c: Creature, target: Creature): Flow {
   yield { event: { t: 'pose', id: c.id, pose: 'interact' } };
   const r = yield* e.skillCheck(c, 'medicine', 15);
   target.used.add('battle-medicine');
-  yield e.log(`${c.name} patches up ${target === c ? 'themself' : target.name}: ${DEGREE_NAMES[r.degree]}`, r.degree >= 2 ? 'good' : 'bad', r.detail);
+  yield e.log(`${c.name} ${target === c ? 'tends to their own wounds' : `patches up ${target.name}`}: ${DEGREE_NAMES[r.degree]}`, r.degree >= 2 ? 'good' : 'bad', r.detail);
   if (r.degree >= 2) yield* e.heal(target, rollDice(e.rng, r.degree === 3 ? '4d8' : '2d8'), 'Battle Medicine', c);
   else if (r.degree === 0) yield* e.harm(target, [{ amount: rollDice(e.rng, '1d8'), type: 'slashing' }], c);
 }
