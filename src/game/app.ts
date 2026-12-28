@@ -380,7 +380,7 @@ export class App {
   }
   private async add(who: Creature[], toward: 'party' | 'foes') {
     const [look] = seat(this.scene, toward, [1], () => 0.5);
-    const resting = this.world && ['tavern', 'siding', 'studio', 'window', 'carriage'].includes(this.scene.id);
+    const resting = this.world && ['tavern', 'siding', 'studio', 'window', 'carriage', 'birthday', 'market', 'kitchen', 'first'].includes(this.scene.id);
     await Promise.all(who.map(async c => {
       const holding = this.facing[this.met.indexOf(c)]?.holding;
       const unit = await this.stage.addUnit(c, holding ?? (resting && c.side === 'party' ? {} : undefined));
@@ -1054,7 +1054,7 @@ export class App {
         if (morning) for (const m of morning.pending) this.onDisplay.set(m, KEEPSAKES[m]);
         this.dressStory();
         const gifts = morning && this.stage.presentKeepsakes(morning.keepsakes);
-        const shot = cut && 'photograph' in cut ? { print: await orLeave(instantPhoto(cut.photograph)) }
+        const shot = cut && 'photograph' in cut ? { print: await orLeave(instantPhoto(cut.photograph, cut.location)) }
           : cut && 'acting' in cut ? cut.acting : who?.acting;
         const act = shot && this.stage.perform(shot, this.world!.you.id);
         try {
@@ -1143,6 +1143,8 @@ export class App {
         } else if (animate && item === 'first-open') {
           this.sound.play('doors');
           await orLeave(this.stage.openSix(visible, true));
+        } else if (animate && visible && item.startsWith('quoit-')) {
+          await orLeave(this.stage.pitchRing(item, true));
         } else if (animate && item === 'school-minute') {
           this.sound.play('watch');
           await orLeave(this.stage.firstMinute(visible, true));

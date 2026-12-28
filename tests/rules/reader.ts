@@ -85,6 +85,7 @@ export async function read(seed: number, o: { fullCampaign?: boolean; through?: 
         if (!places[sound].includes(scene) || (sound === 'answer' && !world.along('fizzwick'))) wrong('the wrong sound');
       },
       showObject: async item => {
+        if ((item.startsWith('birthday-') || item.startsWith('quoit-')) && scene !== 'birthday') wrong('no birthday here');
         if (item.startsWith('service-') && scene !== 'market') wrong('no market phone here');
         if (item.startsWith('distance-') && scene !== 'distance') wrong('no dial here');
         if (item.startsWith('lock-') && scene !== 'lock') wrong('no lock chamber here');

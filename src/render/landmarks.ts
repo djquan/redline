@@ -1,3 +1,4 @@
+import { birthdayCake, outfielder, partyPost, pennantRail, ringToss } from './ball-field';
 import * as THREE from 'three';
 import { callBank, listeningWindow } from './long-distance';
 import { dispatchDesk, ironPost } from './signal-box';
@@ -99,7 +100,8 @@ const BUILDERS: Record<string, (variant: number) => THREE.Group> = {
   train: metroTrain,
   vault,
   obelisk: monument, 'ghost-tower': ghostTower, memorial,
-  slide, swings,
+  slide, swings, cake: birthdayCake, balloons: partyPost, bunting: pennantRail,
+  sycamore: () => outfielder(), 'ring-toss': ringToss,
   letterpress, 'type-case': typeCase,
   'desk-pair': desk, 'school-board': timetable, 'classroom-door': classroomDoor, 'alarm-bell': alarmBell, 'lesson-clock': lessonClock,
   'dispatch-desk': dispatchDesk, 'iron-post': ironPost,

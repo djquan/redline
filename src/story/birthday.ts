@@ -1,0 +1,251 @@
+import { ballPlayers, BIRD } from './birthday-photo';
+import type { Chapter, Choice, Director, Speaker } from './director';
+import { SHOE } from './eleven-past';
+import { NILES } from './fire-and-silver';
+import { reflection } from './long-distance';
+import { SYLVIE, here } from './number-six';
+import { ADA } from './other-side';
+import { as, only } from './people';
+import { NICO } from './recess';
+import { FOURTH_ACT } from './school';
+import type { World } from './world';
+
+function guests(w: World, em: Required<Speaker>, rings = false) {
+  return [
+    here(SYLVIE, 'sylvie', 12, 4, 10, 5), here(NILES, 'niles', 17, 4, 15, 5),
+    here(NICO, 'nico', 4, 4, 3, 3), ...(w.has('shoe-home') ? [here(SHOE, 'shoe', 3, 4, 4, 4)] : []),
+    here(em, 'em', 9, 6, 10, 5),
+    ...(rings ? [here(ADA, 'ada', 14, 12, 15, 9), here(BIRD, 'bird', 13, 12, 15, 9)]
+      : [here(ADA, 'ada', 10, 5, 11, 5), here(BIRD, 'bird', 11, 5, 10, 5)]),
+  ];
+}
+
+async function saturday(d: Director, w: World, em: Required<Speaker>) {
+  await d.scene('birthday', 'day');
+  if (w.has('tree-ball')) await d.showObject('birthday-pear', true);
+  await d.crowd(guests(w, em));
+  await d.look({ x: 10.5, y: 3.7 }, 1.44);
+  await d.say(null, 'Saturday. The ball field south of Plover Street. Somebody’s tied a balloon to every place the ball can get stuck.');
+  if (w.has('day-off')) {
+    await d.say(null, 'The first hour of your day off went to Mrs. Glass. Your eyes were shut when it happened. You’re fairly sure they still are.');
+    if (w.along('brannoch')) await d.say(as('brannoch'), 'Tea. Mind the rim. Aye, it’s supposed to be that color.');
+    w.flag('hour-paid');
+  }
+  if (w.has('water-shift')) {
+    await d.say(null, 'You’ve been on the pump since four. You can hardly close your hands. The tops of both gloves are wet from people shaking them.');
+    w.flag('pump-done');
+  }
+  await d.look({ x: 10.8, y: 5 }, 0.72);
+  await d.say(ADA, 'You came! Did you bring Em?');
+  await d.say(em, 'I brought myself. I was told there was cake.');
+  await d.say(BIRD, 'You have to wait. I’ve been here since eight.');
+  await d.say(null, 'Birdie’s in blue. She keeps reaching up to straighten a cap she isn’t wearing.');
+  await d.say(SYLVIE, w.has('city-flats') ? 'We were going to have it on Eighth. Then we counted how many children wanted to come.'
+    : 'We were going to have it in the kitchen. Then Ada invited the whole of Room Nine.');
+  if (w.has('dry-park')) await d.say(SYLVIE, 'No drinking fountains. Leon brought the water round in a milk float. Are you all right for a glass?');
+  if (w.has('tree-ball')) {
+    await d.look({ x: 2.4, y: 1.7 }, 1.04);
+    await d.say(null, 'The six-fifteen pear is still out in left field. One of the branches has a catcher’s mitt on it.');
+  }
+  await d.look({ x: 10, y: 5 }, 0.74);
+  await d.say(ADA, 'What time is it?');
+  await d.say(SYLVIE, 'Quarter to ten. Same as it was when you asked me a minute ago.');
+  await d.say(ADA, 'Only I think we’d better do everything before ten past.');
+  const answer = await d.choose(null, 'The old permission slip said she’d be collected on her ninth birthday.', [
+    { id: 'show-date', text: '“We stopped the press. Nobody’s coming for you.”' },
+    { id: 'sit-ten', text: '“Where would you like me to be at ten past?”' },
+    ...only(w.has('stop-lift-type'), { id: 'birthday-type', text: 'Let her hold the metal letters of her own name.', why: 'From the printing press' }),
+  ]);
+  w.flag(answer.id);
+  await d.say(ADA, answer.id === 'sit-ten' ? 'Right behind me. Mum and Birdie have got the sides.'
+    : answer.id === 'birthday-type' ? 'It’s backwards. Oh. You have to read it in the spoon.'
+    : 'I know. I told my stomach that. It wants a second opinion.');
+  await d.say(BIRD, 'We’ll do the candles at ten past. You can have hold of my hand the whole time.');
+  w.flag('party-started');
+}
+
+const pegs = ['off the board', 'one', 'two', 'three'];
+type Peg = 0 | 1 | 2 | 3;
+
+function offers(w: World, first: Peg): Choice[] {
+  const wind = first === 2 || w.has('read-wind');
+  return [
+    ...only(first !== 1, { id: 'peg-1', text: 'Drop it over the little green peg.', why: '1 point · Sure thing' }),
+    ...only(first !== 2, { id: 'peg-2', text: 'Skim it onto the red peg.', why: '2 points · Sure thing' }),
+    ...only(first !== 3, { id: 'peg-3', text: wind ? 'Wait for the flags to fall. Aim for gold.' : 'Try for gold through the crosswind.',
+      ...(wind ? { why: '3 points · You know the wind' } : { check: { skill: 'acrobatics', dc: 28 }, why: '3 points · A miss scores nothing' }) }),
+    ...only(first === 0 && w.along('grukka') && !wind, { id: 'peg-wind', text: '“Grukka, which way’s the wind blowing?”' }),
+  ];
+}
+
+async function pitch(d: Director, w: World, turn: 'first' | 'last', first: Peg = 0): Promise<Peg> {
+  const pick = await d.choose(null, turn === 'first' ? 'Two rings. Three points to beat. You can’t score on the same peg twice.'
+    : `Last throw. You have ${first}. Ada has 3.`, offers(w, first));
+  if (pick.id === 'peg-wind') {
+    w.flag('read-wind');
+    await d.say(as('grukka'), 'Watch the flags, not the trees. Every fourth breath they go slack. There.');
+    return pitch(d, w, turn, first);
+  }
+  const peg = (pick.passed === false ? 0 : Number(pick.id.at(-1))) as Peg;
+  if (turn === 'first' && !peg) w.flag('wide-ring');
+  await d.look({ x: 15.05, y: 10.46 }, 0.84);
+  await d.showObject(`quoit-${turn}-${peg}`, true);
+  if (peg === 0) await d.say(null, turn === 'last' && w.has('wide-ring')
+    ? 'It clips the top of the peg and comes down beside the first ring. At least you’ve got a matched pair.'
+    : 'A gust catches it. The ring bounces off the edge of the board.');
+  else if (peg === 2 && turn === 'first') await d.say(BIRD, 'See the flags when you threw that? Wait till they go slack again and you could get the three.');
+  else await d.say(null, 'It rattles on the peg. A clean ' + pegs[peg] + '.');
+  return peg;
+}
+
+async function game(d: Director, w: World, em: Required<Speaker>) {
+  await d.crowd(guests(w, em, true));
+  await d.look({ x: 15, y: 10.8 }, 0.82);
+  await d.say(ADA, 'Aunt Birdie. You said you’d let me win.');
+  await d.say(BIRD, 'I let you win at cards. I’ve only got two silver, you know.');
+  await d.say(ADA, 'I’m one ring down. First one went over the fence.');
+  await d.look({ x: 15.05, y: 10.46 }, 0.84);
+  await d.showObject('quoit-ada-3', true);
+  await d.say(null, 'Her second one goes straight onto the tallest peg. Birdie lets out a terrific yell.');
+  const first = await pitch(d, w, 'first');
+  const score = first + await pitch(d, w, 'last', first);
+  w.flag('rings-' + score);
+  if (score > 3) {
+    await d.say(ADA, 'I didn’t say you had to let me win.');
+    await d.say(null, 'She takes an orange ribbon out of her pocket and pins it on you, very carefully, so the point comes out again.');
+    w.flag('won-ribbon');
+  } else if (score === 3) {
+    await d.say(BIRD, 'Dead heat. One end each.');
+    await d.say(null, 'You and Ada make an extremely slow lap of the diamond holding opposite ends of a very short ribbon.');
+    w.flag('shared-ribbon');
+  } else {
+    await d.say(ADA, 'I WON. I mean. You played very well.');
+    await d.say(BIRD, 'She’s been practising that last bit all morning.');
+    w.flag('ada-ribbon');
+  }
+  w.flag('played-rings');
+  await d.crowd(guests(w, em));
+}
+
+async function bag(d: Director, w: World) {
+  await d.look({ x: 12, y: 4 }, 0.78);
+  if (w.has('deliver-bag')) {
+    await d.say(null, 'You hand Sylvie the bag May caught as the luggage cars went under. She puts her hand through the strap. It won’t go past her elbow.');
+    await d.say(SYLVIE, 'Where do I sign?');
+    await d.say(null, 'She signs beside the little purple letters under the flap. The S still tilts to the left.');
+    w.flag('bag-home');
+  } else if (w.has('tell-bag')) {
+    await d.say(SYLVIE, 'I had a note from Luz about my bag. I told her she could keep the bag. I’d just like the little tin from the bottom.');
+  } else if (w.has('bag-home')) {
+    await d.say(SYLVIE, 'We opened my old bag last night. Birdie knew the combination on the tin. I’d been trying my birthday. It was Dad’s.');
+  } else await d.say(SYLVIE, 'We sat up till midnight going through my old sewing things. One of us knew what everything was for and it took years off the other one.');
+  if (w.has('call-niles')) await d.say(SYLVIE, 'Dad rang in the middle of it. Asked me if I was warm enough.');
+  if (w.has('call-sylvie')) await d.say(SYLVIE, 'I played the message for Birdie. She’d like it known she’s never lost a coat in her life.');
+  if (w.has('bag-home') || w.has('tell-bag')) await d.say(SYLVIE, 'I used to put teeth in that tin. I’ve got a use for it again.');
+  await d.say(SYLVIE, w.has('city-flats') ? 'She likes having the buses right outside. Got up at six to wave at the drivers.'
+    : 'She tried the little room. Came and got in with me about three. I was very glad she did.');
+  w.flag('party-sylvie');
+}
+
+async function picture(d: Director, w: World, em: Required<Speaker>) {
+  await d.look({ x: 16.5, y: 3.4 }, 0.83);
+  await d.say(NILES, w.has('rescued-plates') ? 'Borrowed this from the people at Low Fell. They brought a whole box of plates on the train.'
+    : 'If you’d all come over here. My two girls have gone through a whole packet of film between them. I’ve got one left.');
+  await d.say(em, 'Will I be in it?');
+  const side = await d.choose(em, 'There’s a little mirror in the back of a camera. I don’t know which side of it I’ll come out on.', [
+    { id: 'em-left', text: '“You stand on the left. I’ll take the right.”' },
+    { id: 'em-right', text: '“I’m by Ada. You take the far side of Birdie.”' },
+  ]);
+  w.flag(side.id);
+  await d.say(NILES, 'All four of you. Look at my nose.');
+  await d.look({ x: 16.5, y: 3 }, 0.67, { photograph: ballPlayers(w).map(p => p.look), location: 'birthday' });
+  await d.say(null, 'The picture comes up slowly in the sun. The flags first. Then four pairs of eyes.');
+  await d.say(em, side.id === 'em-left' ? 'That’s me on the left. I’m going to write it down for you.' : 'I’m on the right. Here, lend me a pen.');
+  w.flag('ball-photo');
+  w.did('Niles took a photograph of you, Em, Birdie and Ada. Em signed the back.');
+}
+
+async function outfield(d: Director, w: World) {
+  await d.look({ x: 3.3, y: 3.2 }, 0.86);
+  if (w.has('shoe-home')) {
+    await d.say(NICO, 'He won’t fetch. Here, you try.');
+    await d.say(null, 'You throw the ball. Shoe watches it go. A moment later a small boy comes tearing across the grass with the ball in his mouth.');
+    await d.say(NICO, 'I think I might have done the lesson backwards.');
+  } else {
+    await d.say(NICO, 'Want to see my picture from yesterday?');
+    await d.say(null, 'The whole of Room Nine, standing in rows. In the front, a little space between two boys.');
+    await d.say(NICO, 'That’s for anybody who comes to school on Monday.');
+  }
+  if (w.has('tree-ball')) {
+    await d.say(null, 'A pear drops into the grass. It rolls over to Nico and waits.');
+    await d.say(NICO, 'I don’t like playing against her. She can get to first and keep one foot on third.');
+  }
+  if (w.has('spare-room')) await d.say(NICO, 'We still have that spare bed. I’ve put my name on the bottom bunk, though.');
+  w.flag('party-nico');
+}
+
+async function visit(d: Director, w: World, em: Required<Speaker>) {
+  for (;;) {
+    const spot = await d.roam([
+      { id: 'party-rings', label: 'Play ring toss', at: { x: 15, y: 9 }, height: 2.39, done: w.has('played-rings'),
+        gatherAt: [{ x: 16, y: 12 }, { x: 16, y: 13 }, { x: 17, y: 12 }, { x: 17, y: 13 }] },
+      { id: 'party-photo', label: 'Niles · Photograph', at: { x: 17, y: 4 }, actor: 'extra-niles', done: w.has('ball-photo') },
+      { id: 'party-bag', label: w.has('deliver-bag') ? 'Give Sylvie her bag' : 'Sylvie', at: { x: 12, y: 4 }, actor: 'extra-sylvie', done: w.has('party-sylvie') },
+      { id: 'party-field', label: w.has('shoe-home') ? 'Nico and Shoe' : 'Nico', at: { x: 4, y: 4 }, actor: 'extra-nico', done: w.has('party-nico') },
+      { id: 'party-cake', label: 'Blow out the candles', at: { x: 10, y: 4 }, height: 4.18, purpose: 'lead',
+        gatherAt: [{ x: 10, y: 6 }, { x: 11, y: 6 }, { x: 11, y: 7 }, { x: 10, y: 7 }] },
+    ]);
+    if (spot === 'party-cake') break;
+    if (spot === 'party-rings') await game(d, w, em);
+    if (spot === 'party-bag') await bag(d, w);
+    if (spot === 'party-photo') await picture(d, w, em);
+    if (spot === 'party-field') await outfield(d, w);
+  }
+  if (w.has('deliver-bag') && !w.has('bag-home')) await bag(d, w);
+}
+
+async function candles(d: Director, w: World, em: Required<Speaker>) {
+  await d.look({ x: 10.55, y: 4.28 }, 0.69);
+  await d.say(null, 'Nine candles. Eight in a ring and a tall one in the middle. The candles are leaning in the wind.');
+  await d.say(ADA, 'Mum, I can hear a train.');
+  await d.say(SYLVIE, 'I can too.');
+  await d.say(null, w.has('city-roof') ? 'A carriage goes rattling overhead on the new rail. Out of a cab window comes the spout of a watering can.'
+    : 'It’s a long way off. A whistle. The slow, heavy sound of wheels coming to a stop.');
+  const hold = await d.choose(null, 'Ten past ten. Ada takes Birdie’s hand.', [
+    { id: 'cake-stay', text: w.has('sit-ten') ? 'Stand behind her, where she asked.' : 'Stay beside her. Hold out a hand.' },
+    { id: 'cake-sound', text: 'Listen with her until you hear where it’s going.' },
+    ...only(w.has('ada-pear'), { id: 'cake-stem', text: '“Remember your pear? Look what I’ve got on my ticket.”', why: 'The key to Number Six' }),
+  ]);
+  w.flag(hold.id);
+  if (hold.id === 'cake-stem') await d.say(ADA, 'Your own key! Turn it over. Look. It’s got a leaf.');
+  if (hold.id === 'cake-stay') await d.say(null, 'A small, sticky hand finds yours. The fingers squeeze once.');
+  await d.say(null, 'Over the park fence, a voice you know very well. “This is May Flowers. Next stop, Low Fell.”');
+  await d.say(BIRD, 'Nice and slow. She’s got it.');
+  await d.say(null, 'The wheels pick up again. The last car goes by.');
+  await d.look({ x: 10.33, y: 4.2 }, 0.49);
+  await d.showObject('birthday-eight', false);
+  await d.say(null, 'Ada blows hard. Eight little threads of smoke. One flame still going.');
+  await d.say(ADA, 'Your turn.');
+  await d.say(BIRD, 'It’s your birthday.');
+  await d.say(ADA, 'You missed yours.');
+  await d.look({ x: 10.33, y: 4.2 }, 0.49);
+  await d.showObject('birthday-one', false);
+  await d.say(null, 'Birdie blows out the last one. At eleven past ten on Saturday morning, Ada Bell is nine. So is her aunt.');
+  w.flag('nine-today');
+  await d.say(em, 'Can I ask when my birthday is?');
+  await d.say(ADA, 'When do you want it?');
+  await d.say(em, 'I’ll have yesterday. There’s enough happened today.');
+  w.did('May drove past the ball field. Ada and Birdie blew out nine candles between them.');
+}
+
+export const BIRTHDAY: Chapter = {
+  id: 'birthday', title: 'Nine Today', place: FOURTH_ACT,
+  lead: w => w.has('nine-today') ? 'Stay for cake.' : w.has('deliver-bag') && !w.has('bag-home')
+    ? 'Bring Sylvie her bag, then join Ada at the cake.' : 'Visit the party. Join Ada at the cake when you’re ready.',
+  async play(d, w) {
+    const em = reflection(w);
+    await saturday(d, w, em);
+    await visit(d, w, em);
+    await candles(d, w, em);
+  },
+};

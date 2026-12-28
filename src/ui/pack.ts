@@ -1,3 +1,4 @@
+import { ballPhotoBack, ballPlayers } from '../story/birthday-photo';
 import { inPhoto, photoBack } from '../story/photograph';
 import { instantPhoto, reversePhoto } from '../render/instant';
 import type { Stamp } from '../rules/stamps';
@@ -36,7 +37,7 @@ export function pack(w: World, close: () => void, save: (() => void) | null, not
   let view: typeof views[number] = 'All';
   const info = (title: string, text: string) => h('div', { class: 'pack-info' }, h('b', {}, title), h('p', {}, text));
   const papers = new Map<string, HTMLCanvasElement>();
-  let photo: Promise<HTMLCanvasElement> | undefined;
+  const photos = new Map<string, Promise<HTMLCanvasElement>>();
   function souvenir(item: ReturnType<typeof storyItems>[number] & { stamp?: Stamp }) {
     if (item.dish) {
       const { id, by, method, improvement, dedication } = item.dish;
@@ -51,12 +52,14 @@ export function pack(w: World, close: () => void, save: (() => void) | null, not
     const entry = info(item.name, item.text);
     if (item.stamp) entry.append(stampLine(item.stamp));
     const picture = item.icon === 'chalk' && bedStory(tale);
-    if (item.icon === 'photo') {
-      photo ??= instantPhoto(inPhoto(tale).map(b => b.look));
+    if (item.picture === 'pool' || item.picture === 'birthday') {
+      const birthday = item.picture === 'birthday';
+      const photo = photos.get(item.picture) ?? instantPhoto((birthday ? ballPlayers(w) : inPhoto(tale)).map(b => b.look), item.picture);
+      photos.set(item.picture, photo);
       void photo.then(print => {
         print.setAttribute('aria-hidden', 'true');
         entry.append(print);
-        const writing = photoBack(tale);
+        const writing = birthday ? ballPhotoBack(w) : photoBack(tale);
         if (!writing) return;
         const reverse = reversePhoto(writing);
         reverse.setAttribute('aria-hidden', 'true');
@@ -68,7 +71,7 @@ export function pack(w: World, close: () => void, save: (() => void) | null, not
         } }, 'Read the back');
         entry.append(turn);
       });
-    } else if (picture || item.icon === 'register') {
+    } else if (picture || item.picture === 'street') {
       const key = picture || item.icon;
       const slate = papers.get(key) ?? (picture ? ruthsDrawing(picture) : registerPaper(streetNames(tale)));
       slate.setAttribute('aria-hidden', 'true');

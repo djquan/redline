@@ -59,7 +59,7 @@ interface RecipeCard {
 /** These descriptions only reveal what the party has learned so far. */
 export function storyItems(tale: Tale) {
   const has = (key: string) => tale.flags.includes(key);
-  const items: { icon: string; dish?: RecipeCard; name: string; text: string }[] = [];
+  const items: { icon: string; picture?: 'pool' | 'birthday' | 'street'; dish?: RecipeCard; name: string; text: string }[] = [];
   items.push(...cityPapers(tale));
   if (has('ada-ticket')) items.push({ icon: 'note', name: 'Ada’s lunch tin', text: ticketText(tale) });
   if (has('half-key')) items.push({ icon: 'front-key', name: 'Key from below', text: 'Pip found this in the earth at the Siding. The teeth match the holes in Ada’s tickets.' });
@@ -78,16 +78,24 @@ export function storyItems(tale: Tale) {
       : `Third week of the wash. Ask Mr Saye to sew “Silas” on the ${side} of the collar.`;
     items.push({ icon: 'blue-stone', name: 'River stone', text: signed + onAir + line });
   }
+  if (has('won-ribbon') || has('shared-ribbon')) items.push({
+    icon: 'knots', name: 'Orange ribbon', text: has('won-ribbon') ? 'Ada pinned it to your coat after the ring toss. The safety pin is still open.'
+      : 'You and Ada tied at ring toss. A grass stain at each end from the victory lap.',
+  });
+  if (has('ball-photo')) items.push({
+    icon: 'photo', picture: 'birthday', name: 'Ada’s birthday',
+    text: has('em-left') ? 'Em, Birdie, Ada and you. Niles took the picture.' : 'You, Ada, Birdie and Em. Niles took the picture.',
+  });
   if (has('mall-photo')) {
     const who = new Intl.ListFormat('en').format(inPhoto(tale).map(b => b.name));
     const ink = photoBack(tale)?.ink;
     const note = ink ? `${ink.from} wrote “${ink.message}”` + (has('photo-delivered') ? '' : ' June kept the other print.')
       : has('june-truth') || has('june-ahead') ? 'You’re carrying June’s copy to the train.' : 'June kept the other print.';
-    items.push({ icon: 'photo', name: 'June’s photograph', text: `${who} by the Reflecting Pool. ${note}` });
+    items.push({ icon: 'photo', picture: 'pool', name: 'June’s photograph', text: `${who} by the Reflecting Pool. ${note}` });
   }
   const register = streetNames(tale);
   if (register.length) items.push({
-    icon: 'register', name: 'M Street register',
+    icon: 'register', picture: 'street', name: 'M Street register',
     text: has('street-margins') ? register.map(p => `${p.name} wrote “${p.note}”`).join(' ') : register.map(p => p.name).join(' · '),
   });
   const chalk = chalkNote(tale);

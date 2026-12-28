@@ -1,0 +1,48 @@
+import { expect, test } from 'vitest';
+import { ballPhotoBack, ballPlayers } from '../../src/story/birthday-photo';
+import { storyItems } from '../../src/story/pack';
+import { World } from '../../src/story/world';
+import { read } from './reader';
+
+async function party(seed: number, order: string[], luck: number, quit = 0) {
+  return read(seed, { fullCampaign: true, through: 'birthday', quit, luck,
+    visit: ids => ['party-photo', 'party-field', 'party-bag', 'party-rings', 'party-cake'].find(id => ids.includes(id)),
+    lean: (cs, w) => {
+      if (!w.has('two-invites')) return;
+      if (order.includes('retry-2') && w.has('wide-ring') && cs.some(c => c.id === 'peg-2')) return 'peg-2';
+      return order.find(id => cs.some(c => c.id === id));
+    } });
+}
+
+test.each([
+  { picks: ['peg-1', 'peg-3'], luck: 0, score: 1, prize: 'ada' },
+  { picks: ['peg-3', 'peg-2'], luck: 0, score: 0, prize: 'ada' },
+  { picks: ['peg-3', 'retry-2'], luck: 0, score: 2, prize: 'ada' },
+  { picks: ['peg-1', 'peg-2'], luck: 1, score: 3, prize: 'shared' },
+  { picks: ['peg-3', 'peg-1'], luck: 1, score: 4, prize: 'won' },
+  { picks: ['peg-2', 'peg-3'], luck: 0, score: 5, prize: 'won' },
+])('two throws for $score points · $prize', async ({ picks, luck, score, prize }) => {
+  const order = ['sit-ten', 'em-right', ...picks, 'cake-sound'];
+  const a = await party(52, order, luck), b = await party(52, order, luck, 0.19);
+  expect(a.problems).toEqual([]);
+  expect(b.problems).toEqual([]);
+  expect(a.tale).toEqual(b.tale);
+  expect(a.tale.flags).toEqual(expect.arrayContaining(['ball-photo', 'em-right', 'party-nico', 'party-sylvie', 'nine-today', 'sit-ten', 'cake-sound', 'rings-' + score, prize + '-ribbon']));
+  expect(a.fights.some(f => f.chapter === 'birthday')).toBe(false);
+});
+
+test.each(['em-left', 'em-right'])('a birthday picture identifies both of you · %s', async side => {
+  const { tale, problems } = await party(81, [side], 1, 0.12);
+  expect(problems).toEqual([]);
+  const w = new World(tale), back = ballPhotoBack(w);
+  const names = [w.you.name, 'Ada Bell', 'Birdie Bell', 'Em'];
+  expect(back.names).toEqual(side === 'em-left' ? names.reverse() : names);
+  expect(back.ink?.message).toContain(side.slice(3));
+  const people = ballPlayers(w);
+  expect(people.find(c => c.name === 'Em')!.look.features).toContain('red-scarf');
+  expect(people.find(c => c.name === 'Birdie Bell')!.look.features).not.toContain('driver-jacket');
+  const pictures = storyItems(tale);
+  expect(pictures.filter(p => p.picture === 'birthday')).toHaveLength(1);
+  expect(pictures.filter(p => p.picture === 'street').every(p => p.name === 'M Street register')).toBe(true);
+  expect(pictures.find(p => p.name === 'The list from Low Fell')?.picture).toBeUndefined();
+});

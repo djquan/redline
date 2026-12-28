@@ -50,15 +50,43 @@ function pool(g: CanvasRenderingContext2D, x: number) {
   }
 }
 
-export async function instantPhoto(looks: readonly Look[]) {
+function field(g: CanvasRenderingContext2D) {
+  const sky = g.createLinearGradient(0, 0, 0, 780);
+  sky.addColorStop(0, '#6db9ca'); sky.addColorStop(0.46, '#ffeac9');
+  sky.addColorStop(0.48, '#517b50'); sky.addColorStop(1, '#acb75a');
+  g.fillStyle = sky; g.fillRect(0, 0, 1000, 780);
+  const disc = (x: number, y: number, r: number, color: string) => {
+    g.fillStyle = color; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+  };
+  for (let i = 0; i < 12; i++) disc(83 * i + 41, 362, 72 + (i * 37) % 46, i % 2 ? '#3e785f' : '#537c4d');
+  for (let i = 0; i < 36; i++) {
+    const x = 940 + Math.cos(i * 2) * (i * 19 % 238), y = 111 + Math.sin(i * 2) * (i * 7 % 178);
+    disc(x, y, 72, ['#d1662f', '#ed993b', '#ecb44b'][i % 3]!);
+  }
+  g.strokeStyle = '#6f3c35'; g.lineWidth = 5;
+  for (let i = 0; i < 15; i++) {
+    const x = i * 69 - 17, y = 120 - 0.00052 * (x - 500) ** 2;
+    g.save(); g.translate(x, y); g.rotate(0.00104 * (500 - x));
+    g.fillStyle = ['#c83b52', '#f9b240', '#fff1cf', '#226874'][i % 4]!;
+    g.beginPath(); g.moveTo(1, 0); g.lineTo(65, 0); g.lineTo(34, 79); g.fill();
+    g.beginPath(); g.moveTo(-3, 0); g.lineTo(73, 0); g.stroke();
+    g.restore();
+  }
+  g.strokeStyle = '#ffe9c4'; g.lineWidth = 13;
+  g.beginPath(); g.moveTo(0, 590); g.lineTo(450, 410); g.lineTo(1000, 615); g.stroke();
+}
+
+export async function instantPhoto(looks: readonly Look[], location: 'pool' | 'birthday' = 'pool') {
   const sheet = document.createElement('canvas');
   sheet.width = 1072; sheet.height = 946;
   sheet.dataset.side = 'front';
+  sheet.dataset.location = location;
   const g = sheet.getContext('2d')!;
   g.fillStyle = '#fff3da'; g.fillRect(0, 0, sheet.width, sheet.height);
   g.save(); g.translate(36, 36);
   g.beginPath(); g.rect(0, 0, 1000, 780); g.clip();
-  pool(g, looks.length < 3 ? 810 : looks.length === 3 ? 660 : 510);
+  if (location === 'birthday') field(g);
+  else pool(g, looks.length < 3 ? 810 : looks.length === 3 ? 660 : 510);
   await groupPortrait(looks, g);
   const lens = g.createRadialGradient(500, 380, 220, 500, 380, 680);
   lens.addColorStop(0, '#ff915014'); lens.addColorStop(1, '#3a173679');
@@ -66,8 +94,8 @@ export async function instantPhoto(looks: readonly Look[]) {
   g.restore();
   g.fillStyle = '#35365e'; g.translate(73, 906); g.rotate(-0.019);
   g.font = 'italic bold 66px serif';
-  g.fillText('Washington, D.C.', 0, 0);
-  g.font = 'italic 59px serif'; g.fillText('— June', 748, -3);
+  g.fillText(location === 'birthday' ? 'Saturday. Ada is nine.' : 'Washington, D.C.', 0, 0, 731);
+  g.font = 'italic 59px serif'; g.fillText(location === 'birthday' ? '— Niles' : '— June', 748, -3);
   return sheet;
 }
 

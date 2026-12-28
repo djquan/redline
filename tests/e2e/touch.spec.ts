@@ -16221,3 +16221,119 @@ for (const link of ['calls', 'post', 'radio'] as const) test('The Evening Hour �
   expect(flags).toEqual(expect.arrayContaining([shoes, 'wire-' + link, 'esther-answered']));
   if (link === 'post') expect(flags).toEqual(expect.arrayContaining(['street-news', 'joe-offer', 'deliver-bag', 'luz-news']));
 });
+
+test('Nine Today · ring toss, a family photograph, then two birthdays with nine candles', async ({ page }) => {
+  test.setTimeout(135_000);
+  await page.setViewportSize({ width: 404, height: 740 });
+  await openStory(page, 'birthday', tale(['maren', 'brannoch', 'grukka'], w => {
+    w.end('nonstop'); w.tale.level = 10;
+    for (const f of ['hill-loaded', 'rescued-plates', 'city-divide', 'em-out', 'new-boots', 'deliver-bag', 'tree-ball', 'day-off', 'mall-photo', 'photo-maren', 'photo-names', 'ada-pear', 'shoe-home']) w.flag(f);
+  }), 301, { reduceMotion: true });
+  const line = page.locator('.dialogue:visible');
+  const field = () => page.evaluate(() => {
+    const { stage } = window.redline;
+    const shown = (name: string) => !!stage.world.getObjectByName(name)?.visible;
+    const ring = (name: string) => {
+      const item = stage.world.getObjectByName('quoit-' + name);
+      return item?.visible ? item.position.x : null;
+    };
+    return { lights: (shown('birthday-eight') ? 8 : 0) + (shown('birthday-one') ? 1 : 0),
+      rings: ['ada', 'first', 'last'].map(ring), pear: shown('birthday-pear'), boots: shown('green-boot') };
+  });
+  const reload = async (words: string) => {
+    const before = await field();
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+    await expect(line).toContainText(words, { timeout: 15_000 });
+    expect(await field()).toEqual(before);
+  };
+  await expect(line).toContainText('ball field', { timeout: 15_000 });
+  expect(await field()).toEqual({ lights: 9, rings: [null, null, null], pear: true, boots: true });
+  await reach(page, '[data-choice=sit-ten]');
+  await reach(page, '.marker:has-text("ring toss")');
+  await reach(page, '[data-choice=peg-2]');
+  await expect(line).toContainText('flags');
+  await line.locator('.next').tap();
+  await expect(line).toContainText('Last throw');
+  expect((await field()).rings).toEqual([2, 0, null]);
+  await reload('Last throw');
+  await expect(page.locator('[data-choice=peg-2]')).toHaveCount(0);
+  await page.locator('[data-choice=peg-3]').tap();
+  await expect(line).toContainText('clean three');
+  expect((await field()).rings).toEqual([2, 0, 2]);
+  await reach(page, '.marker:has-text("Nico and Shoe")');
+  await expect(line).toContainText('won’t fetch');
+  await reach(page, '.marker:has-text("Give Sylvie")');
+  await expect(line).toContainText('luggage');
+  await reach(page, '.marker:has-text("Photograph")');
+  await reach(page, '[data-choice=em-left]');
+  await reach(page, '.dialogue:has-text("Look at my nose") .next');
+  await expect(line).toContainText('pairs of eyes');
+  await expect.poll(() => readableInsert(page, 'ball-photograph')).toBe(true);
+  await reload('pairs of eyes');
+  await expect.poll(() => readableInsert(page, 'ball-photograph')).toBe(true);
+  await reach(page, '.marker:has-text("candles")');
+  await expect(line).toContainText('Nine candles');
+  expect(await page.evaluate(() => window.redline.heroes.some(c => {
+    const actor = window.redline.stage.units.get(c.id)!.actor;
+    return [actor.grip('main'), actor.grip('off')].some(grip => grip?.children.some(p => p.userData.gear && p.visible));
+  }))).toBe(false);
+  await page.locator('.open-pack').tap();
+  await expect(page.locator('.souvenir').filter({ hasText: 'Orange ribbon' })).toHaveCount(1);
+  const photos = page.locator('.souvenir[data-icon=photo]');
+  await expect(photos).toHaveCount(2);
+  for (const [title, where] of [['Ada’s birthday', 'birthday'], ['June’s photograph', 'pool']] as const) {
+    const card = photos.filter({ hasText: title });
+    await expect(card.locator('canvas')).toHaveAttribute('data-location', where);
+    await card.locator('.turn-photo').tap();
+    await expect(card.locator('canvas')).toHaveAttribute('data-side', 'back');
+    await card.locator('.turn-photo').tap();
+    await expect(card.locator('canvas')).toHaveAttribute('data-location', where);
+  }
+  await expect(page.locator('.souvenir').filter({ hasText: 'list from Low Fell' }).locator('canvas')).toHaveCount(0);
+  await page.locator('.pack [data-back]').tap();
+  await reach(page, '[data-choice=cake-stem]');
+  await reach(page, '.dialogue:has-text("last car goes by") .next');
+  await expect(line).toContainText('One flame');
+  expect((await field()).lights).toBe(1);
+  await page.setViewportSize({ width: 748, height: 390 });
+  await reload('One flame');
+  await reach(page, '.dialogue:has-text("You missed yours") .next');
+  await expect(line).toContainText('So is her aunt');
+  expect((await field()).lights).toBe(0);
+  await reload('So is her aunt');
+  await line.locator('.next').tap();
+  await expect(line).toContainText('my birthday');
+  const t = (await saved(page)).tale;
+  expect(['em-left', 'ball-photo', 'played-rings', 'won-ribbon', 'rings-5', 'bag-home', 'cake-stem', 'party-nico', 'hour-paid'].filter(f => !t.flags.includes(f))).toEqual([]);
+});
+
+test('Nine Today · read the flags with Grukka and share the prize in a tie', async ({ page }) => {
+  test.setTimeout(85_000);
+  await page.setViewportSize({ width: 744, height: 384 });
+  await openStory(page, 'birthday', tale(['grukka'], w => {
+    w.end('open'); w.tale.level = 10;
+    for (const f of ['city-flats', 'water-shift', 'stop-lift-type', 'dry-park', 'deliver-bag']) w.flag(f);
+  }), 476, { reduceMotion: false, pace: 4 });
+  const line = page.locator('.dialogue:visible');
+  await reach(page, '[data-choice=birthday-type]');
+  await reach(page, '.marker:has-text("ring toss")');
+  await reach(page, '[data-choice=peg-wind]');
+  await expect(line).toContainText('Watch the flags');
+  await line.locator('.next').tap();
+  await expect(page.locator('[data-choice=peg-3]')).toContainText('know the wind');
+  await page.locator('[data-choice=peg-1]').tap();
+  await reach(page, '[data-choice=peg-2]');
+  await reach(page, '.dialogue:has-text("Dead heat") .next');
+  await expect(line).toContainText('lap of the diamond');
+  await reach(page, '.marker:has-text("candles")');
+  await expect(line).toContainText('hand Sylvie the bag');
+  await reach(page, '[data-choice=cake-stay]');
+  await reach(page, '.dialogue:has-text("One flame") .next');
+  const t = (await saved(page)).tale;
+  expect(t.flags).toEqual(expect.arrayContaining(['party-sylvie', 'bag-home', 'pump-done', 'shared-ribbon', 'rings-3', 'read-wind']));
+  expect(await page.evaluate(() => {
+    const g = window.redline.stage.world;
+    return ['quoit-first', 'quoit-last', 'birthday-pear'].map(id => g.getObjectByName(id)?.position.x ?? null);
+  })).toEqual([-2, 0, null]);
+});

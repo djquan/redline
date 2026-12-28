@@ -1,3 +1,4 @@
+import { outfielder, partyBreeze, toss } from './ball-field';
 import { eveningService } from './market';
 import { littleField, lunchBag, seedPrint } from './barley';
 import { rollBook } from './night-class';
@@ -243,6 +244,7 @@ export class Stage {
   private barley?: ReturnType<typeof littleField>;
   private gate?: ReturnType<typeof inkGate>;
   private reflections?: THREE.Texture;
+  private breeze?: ReturnType<typeof partyBreeze>;
   private flood?: ReturnType<typeof millRace>;
   private printing?: ReturnType<typeof drivePress>;
   private longDistance?: ReturnType<typeof longDistance>;
@@ -455,6 +457,7 @@ export class Stage {
       if (view instanceof THREE.Mesh && view.material instanceof THREE.MeshBasicMaterial) this.windows = view.material.map;
       if (propDef(b.p.prop).tall && !b.back) this.makeTall(b.o);
     }
+    if (scene.id === 'birthday') this.breeze = partyBreeze(this.set);
     if (scene.id === 'lowfell') this.flood = millRace(this.set, scene.map);
     if (scene.id === 'tavern') this.dust = moonlight(this.set);
     this.set.traverse(o => {
@@ -570,6 +573,11 @@ export class Stage {
     await this.transition(animate, 1.2, t => { hinge.rotation.y = from + (to - from) * t; });
   }
 
+  async pitchRing(name: string, animate: boolean) {
+    const flight = toss(this.set, name);
+    if (flight) await this.transition(animate, 0.79, flight);
+  }
+
   async firstMinute(passed: boolean, animate: boolean) {
     const minute = this.set.getObjectByName('school-minute'), seconds = this.set.getObjectByName('school-second');
     if (!minute || !seconds) return;
@@ -659,6 +667,7 @@ export class Stage {
     this.leak = undefined;
     this.barley = undefined;
     this.gate = undefined;
+    this.breeze = undefined;
     this.flood = undefined;
     this.reflections = undefined;
     this.printing = undefined;
@@ -900,7 +909,7 @@ export class Stage {
       const owner = this.units.get(shot === 'chip' ? 'foe-1' : returning ? 'extra-denise' : hero);
       if (!owner) return;
       const { view, page } = reverse ? showPrint(reversePhoto(shot.photoBack), 'photo-message', 3.65)
-        : photo ? showPrint(shot.print, 'mall-photograph', 3.65)
+        : photo ? showPrint(shot.print, shot.print.dataset.location === 'birthday' ? 'ball-photograph' : 'mall-photograph', 3.65)
         : street ? showPrint(registerPaper(shot.register), 'street-register', 3.9)
         : ticket ? issueTicket(shot.request)
         : lamp ? signalLamp(shot.stamp)
@@ -1024,6 +1033,14 @@ export class Stage {
   }
 
   showObject(name: string, visible: boolean, lead?: string, animate = true) {
+    if (name.startsWith('quoit-') && visible) { void this.pitchRing(name, false); return; }
+    if (name === 'birthday-pear' && visible && !this.set.getObjectByName(name)) {
+      const tree = outfielder(true);
+      tree.position.set(5, 0, 5);
+      this.set.add(tree);
+      this.makeTall(tree);
+      return;
+    }
     if (name === 'home-board') {
       this.set.traverse(o => { if (o.name === 'home-board') o.visible = visible; });
       return;
@@ -2149,6 +2166,7 @@ export class Stage {
     this.barley?.tick(t, dt, instant);
     if (!instant) this.gate?.tick(t);
     if (!instant && this.reflections) this.reflections.offset.set((this.reflections.offset.x + dt * 0.018) % 1, Math.sin(t * 0.49) * 0.024);
+    if (!instant) this.breeze?.(t);
     if (!instant) this.flood?.(t, dt);
     this.printing?.(dt, instant);
     this.longDistance?.tick(t, instant);

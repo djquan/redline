@@ -1,3 +1,4 @@
+import { ballField } from './ball-field';
 import { concourseFloor } from './first-station';
 import { highWater } from './low-fell';
 import { playground } from './recess';
@@ -617,6 +618,7 @@ function markings(s: Scene, g: Ctx, w: number) {
     g.restore();
     contactShadows(s, g);
   }
+  if (s.id === 'birthday') { ballField(g, PX); contactShadows(s, g); }
   if (s.id === 'recess') { playground(g, PX); contactShadows(s, g); }
   if (s.id === 'yard') { loadingBay(g, w); contactShadows(s, g); }
   if (s.id === 'siding') clearing(g);
