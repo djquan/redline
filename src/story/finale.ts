@@ -1,3 +1,4 @@
+import { JO, MARCUS, returnPhone } from './lost-call';
 import { atTheBench, deliverPrint, paidFriend } from './second-print';
 import { type Neighbor, streetNames } from './street-names';
 import { houseAddress } from './blue-house';
@@ -20,7 +21,6 @@ const LAST_CREW: Cast[] = [{ id: 'wight', ...DRIVER, at: { x: 14, y: 4 }, feats:
 const MILO: Required<Speaker> = { name: 'Milo', look: { ...WORKER, body: 'Rogue', hair: '#432d27', cloth: '#efaa38', scale: 0.72, features: ['oilskin'] } };
 const NURSE: Required<Speaker> = { name: 'A nurse, still in scrubs', look: { ...TRAVELLER, cloth: '#3f8f8a' } };
 const PLATFORM: Cast[] = [{ id: 'ruffian-foe', name: DENISE.name, look: DENISE.look, hp: 27 }, { id: 'cultist', hp: 13, name: 'Somebody’s father', look: VANE.look }, { id: 'cultist', hp: 13, ...NURSE }];
-const MARCUS: Required<Speaker> = { name: 'Marcus Okafor', look: { ...TRAVELLER, hair: '#17130f', cloth: '#8a8f99', features: ['glow'] } };
 const VIOLET: Required<Speaker> = { name: 'Violet Reed', look: { ...TRAVELLER, hair: '#dad7ca', cloth: '#8c4471', accent: '#efa745', scale: 0.94 } };
 const LEN: Required<Speaker> = { name: 'Len Reed', look: { ...WORKER, hair: '#d6cdc3', cloth: '#435f67', features: ['beard'] } };
 const SELA: Required<Speaker> = { name: 'Sela', look: { ...TRAVELLER, body: 'Rogue', cloth: '#3f6374', hair: '#52271c', accent: '#d6a54c', features: ['glow', 'satchel'] } };
@@ -85,6 +85,7 @@ export const LAST_TRAIN: Chapter = {
     if (w.has('red-collar')) await biscuit(d, w);
     await d.say(DENISE, `I heard about M Street. It was on the radio. ${streetReport(w)}`);
     await atTheBench(d, w);
+    await returnPhone(d, w);
     await serveDenise(d, w);
     if (w.has('denise-trusts')) await placed(d, w);
     if (!w.has('hands')) { w.flag('hands'); await d.say(DENISE, w.full ? 'One seat left. That makes it an express. Once it gets going, there’s no holding those doors.' : 'Ever see a whole family hold the doors for the one kid who’s running late? Get four people to pull with you and I can’t close those doors. Believe me, I’ve tried.'); }
@@ -152,7 +153,7 @@ export const LAST_TRAIN: Chapter = {
 
 /** She has worked out where she knows you from. */
 async function placed(d: Director, w: World) {
-  await d.say(DENISE, 'I’ve been trying to place you. You didn’t look like this. You had a gray coat. But it’s how you stand. Weekdays, far end, paper cup.', 'You fell asleep on my bench. I’m supposed to wake people up and send them home. So I walked you on, half asleep, and sat you down, and put your coffee by your foot. I thought I was being nice.');
+  await d.say({ ...DENISE, acting: 'gray-coat' }, 'I’ve been trying to place you. You didn’t look like this. You had a gray coat. But it’s how you stand. Weekdays, far end, paper cup.', 'You fell asleep on my bench. I’m supposed to wake people up and send them home. So I walked you on, half asleep, and sat you down, and put your coffee by your foot. I thought I was being nice.');
   await d.say(null, 'She has to stop for a second.');
   const c = await d.choose(DENISE, 'That was the 8:47.', [{ id: 'nice', text: 'You were being nice.' }, { id: 'sleep', text: 'You could have let me sleep.' }, ...only(w.has('cause'), { id: 'cost', text: 'Then you know what one person costs.', why: 'Fill the train', tone: 'blood' as const })]);
   if (c.id === 'nice') await d.say(DENISE, 'Yeah. Okay. Yeah. Then I’m holding the damn door.');
@@ -342,6 +343,11 @@ async function faces(d: Director, w: World) {
     await d.say({ ...MARCUS, acting: 'neecy', to: sister }, w.dead('denise') ? 'Neecy? How’d you get in here? You’re supposed to be on the other side of that door.' : 'Neecy! Before you say a word, I was on time. I got on at eight forty-seven. I can prove it.');
     await d.say({ ...sister, acting: 'off-the-clock', to: MARCUS }, w.dead('denise') ? 'Move over, Marcus. I’m off the clock.' : 'I know, baby. I got your message.');
     await serveMarcus(d, w, MARCUS);
+    if (w.has('red-wave')) {
+      await d.say({ ...ghost(JO), acting: 'finished-wave' }, 'You used to save me the seat by the window. Tonight I saved yours. That’s what I was trying to tell you back at Farragut North.');
+      await d.look({ x: 15, y: 5 }, 0.65, { acting: 'reply-jo' });
+      await d.say(null, 'You wave back. At last you can put your hand down. So can Jo.');
+    }
   }
   if (w.has('riders-lost')) {
     await d.say(ghost(RAY), w.has('riders-counted')
@@ -362,6 +368,7 @@ async function faces(d: Director, w: World) {
   }
   if (w.dead('nettle')) await d.say({ ...ghost(NETTLE), acting: 'cousins' }, w.dead('dreg')
     ? 'He’s been saving that up. All the way here. Every stop, “Is this where I get to tell them?”'
+    : w.has('phone-returned') ? 'That lady had the glass. I saw it in her hand when she let us on. I knew you’d get it back to her.'
     : 'If you see Dreg, tell him I found a clock as big as a house. Still says eight forty-seven.');
   if (w.has('goblin-friends') && seesFizz && (w.dead('dreg') || w.dead('nettle'))) {
     await d.look({ x: 11, y: 4 }, 0.48, { acting: 'two-notes' });
@@ -420,6 +427,7 @@ export const DOORS: Chapter = {
       ...streetNames(w.tale).map(({ id }) => ({ ...ghost(neighbors[id]), id: 'extra-street-' + id })),
       ...(w.has('volunteers') ? [{ ...ghost(VIOLET), id: 'extra-violet' }, { ...ghost(LEN), id: 'extra-len' }] : []),
       ...(w.has('names-read') ? VOLUNTEERS.map(person => ({ ...ghost(person), id: 'extra-' + person.name.toLowerCase() })) : []),
+      ...(w.has('red-wave') ? [{ ...ghost(JO), id: 'extra-jo' }] : []),
       ...(w.has('marcus') ? [{ ...MARCUS, id: 'extra-marcus' }] : []),
       ...(w.has('riders-lost') ? [ghost(RAY)] : []),
       ...(w.dead('denise') ? [{ ...ghost(DENISE), id: 'extra-denise' }] : []),

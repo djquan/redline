@@ -1,3 +1,4 @@
+import { dialZero } from './lost-call';
 import { BOONS } from '../rules/boons';
 import type { Cast } from '../rules/monster';
 import type { Chapter, Director } from './director';
@@ -18,7 +19,7 @@ const evidence = [
   { id: 'tin', label: 'Red lunch tin', model: 'lunch-tin', height: 2.3, at: { x: 5, y: 6 },
     line: 'A dented red tin. Under the lid, in green ink, “A. Whitlock. Night shift. Two rings when you get in, please. I don’t care how late. C.”' },
   { id: 'phone', label: 'Blue telephone', model: 'payphone', height: 4.6, at: PHONE,
-    line: 'LOCAL CALLS. 10¢. Below that, somebody has scratched a little triumph into the paint. “They can’t charge you if nobody picks up.”' },
+    line: 'LOCAL CALLS. 10¢. LOST PROPERTY. DIAL 0. Scratched into the paint, “They can’t charge you if nobody picks up.”' },
   { id: 'file', label: 'Drawer W', model: 'drawer-w', height: 5.1, at: { x: 10, y: 0 },
     line: 'WHITLOCK, Carol. M Street. Under DESCRIPTION she’s put, “One minute. He said he’d be one minute.” Under VALUE she’s worn through the paper.' },
 ] as const;
@@ -35,9 +36,16 @@ async function office(d: Director, w: World) {
       ...(found ? [seam] : []),
       ...(missing && !seen.has('sneaker') ? [{ id: 'sneaker', label: 'Red sneaker', model: 'unclaimed-sneaker', at: { x: 9, y: 11 }, height: 2.6 }] : []),
       ...evidence.filter(s => !seen.has(s.id)),
+      ...(seen.has('phone') && w.has('phone') && !w.has('called-marcus')
+        ? [{ ...evidence[1], id: 'call-back', label: 'Dial zero' }] : []),
       ...(seen.has('tin') && w.has('claim-matched') && !seen.has('tray') ? [{ ...evidence[0], id: 'tray', label: 'Lift the tray' }] : []),
       { id: 'bell', label: 'Ring for service', model: 'service-bell', purpose: 'lead', height: 6.8, at: COUNTER, gatherAt: customers },
     ]);
+    if (id === 'call-back') {
+      await dialZero(d, w, CLERK);
+      await d.look(PHONE);
+      continue;
+    }
     if (id === 'orchard') {
       await orchard(d, w);
       await d.look(COUNTER);

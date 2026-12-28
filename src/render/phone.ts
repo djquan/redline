@@ -1,5 +1,8 @@
 import * as THREE from 'three';
 import type { Look } from '../rules/look';
+import type { Actor } from './actor';
+import { release } from './assets';
+import { closeUp, e, frame, turn, type Performer } from './performance';
 import { closeup } from './closeup';
 import { swatch } from './wardrobe';
 
@@ -62,7 +65,9 @@ function face(g: CanvasRenderingContext2D) {
   g.moveTo(512, 592); g.lineTo(488, 614); g.lineTo(437, 628); g.stroke();
 }
 
-function handset() {
+type PhoneShot = 'glass' | 'chip' | 'call-back' | 'returned-phone' | 'voice-note';
+
+function handset(shot: PhoneShot) {
   const { panel, round, finish } = swatch('black-glass');
   const dark = '#0d1322', steel = '#68728a';
   panel(steel, 1.81, 3.21, 0.19, 0, 0, 0);
@@ -80,18 +85,25 @@ function handset() {
     g.beginPath(); g.roundRect(0, 0, 512, 210, 27); g.fill();
     g.fillStyle = '#0b2435';
     g.font = '700 54px Overpass, sans-serif';
-    g.fillText('Train’s being weird.', 23, 84, 466);
-    g.fillText('Save me a plate.', 23, 158, 466);
+    g.fillText(shot === 'call-back' || shot === 'voice-note' ? 'Marcus Okafor' : 'Train’s being weird.', 23, 84, 466);
+    if (shot === 'voice-note') {
+      g.fillStyle = '#176992';
+      for (let i = 0; i < 46; i++) {
+        const h = 9 + 66 * Math.abs(Math.sin(i * 1.37) * Math.cos(i * 0.31));
+        g.fillRect(28 + i * 10, 143 - h / 2, 6, h);
+      }
+    } else g.fillText(shot === 'call-back' ? 'Incoming call' : 'Save me a plate.', 23, 158, 466);
   });
-  message.name = 'save-me-a-plate';
+  message.name = shot === 'call-back' ? 'marcus-calling' : shot === 'voice-note' ? 'marcus-recording' : 'save-me-a-plate';
   message.position.set(0, 0.038, 0.129);
   phone.add(screen, message);
   return { phone, message };
 }
 
 /** Denise feels for the same chip you saw at Thornwood. */
-export function phoneInHand(look: Look, denise: boolean) {
-  const { phone, message } = handset();
+export function phoneInHand(look: Look, shot: PhoneShot) {
+  const denise = shot === 'chip' || shot === 'returned-phone' || shot === 'voice-note';
+  const { phone, message } = handset(shot);
   const { panel, round, oval, finish } = swatch(denise ? 'denise-hand' : 'rider-hand');
   const skin = denise ? '#' + new THREE.Color(look.skin).multiplyScalar(1.55).getHexString() : '#ac5c35', seam = denise ? '#1a2b43' : '#713628';
   const sleeve = denise ? '#ed5a21' : look.cloth, tape = denise ? '#fff7e7' : look.accent;
@@ -114,7 +126,7 @@ export function phoneInHand(look: Look, denise: boolean) {
   else for (let i = -1; i <= 1; i++) grip.panel('#ffbc73', 0.063, 0.018, 0.024, i * 0.088, 0.155, 0.429 - i * i * 0.021);
   const thumb = grip.finish();
   hand.add(phone, thumb);
-  message.visible = denise;
+  message.visible = shot !== 'glass';
   const view = closeup(hand, true, (t, lift) => {
     const touch = denise ? THREE.MathUtils.smoothstep(t, 0.35, 0.92) : 0;
     thumb.rotation.z = 0.212 + 0.36 * touch;
@@ -122,5 +134,43 @@ export function phoneInHand(look: Look, denise: boolean) {
     hand.position.set(-0.05, -0.009 - 1.78 * (1 - lift), 0);
     hand.rotation.set(-0.04 + 0.83 * (1 - lift), -0.118 + 0.21 * touch, denise ? -0.07 : 0.063);
   });
-  return { view, page(line: number) { message.visible = denise || line > 1; } };
+  return { view, page(line: number) { message.visible = shot !== 'glass' || line > 1; } };
+}
+
+/** From the message in her hand to the passenger she put on that train. */
+export function rememberYou(listen: boolean, at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, player: Actor) {
+  const denise = cast.get('extra-denise')?.actor;
+  const hand = denise?.grip('main');
+  if (!denise || !hand) return;
+  const left = player.takeMark(15.36, 21.65, 1.63, { 'head.quaternion': e(0.11, 0.38) });
+  const right = denise.takeMark(16.64, 20.66, 0.14, listen ? {
+    'upperarmr.quaternion': e(1.67, 0, 0.55), 'lowerarmr.quaternion': e(-0.17, 0, -0.64),
+  } : {});
+  const phone = listen ? handset('voice-note').phone : undefined;
+  if (phone) {
+    phone.name = 'denise-listening';
+    phone.position.copy(hand.getWorldPosition(new THREE.Vector3()));
+    phone.rotation.set(-0.38, 0.26, -0.12, 'YXZ');
+    phone.scale.setScalar(0.15);
+    phone.translateY(0.13);
+    hand.attach(phone);
+  }
+  const glance = turn(denise, 'head', e(0.55, -0.19), e(-0.11, -0.56, 0.09));
+  const nod = turn(player, 'head', e(0.11, 0.38), e(0.46, 0.13));
+  at.set(16.02, 1.15, 21.18);
+  let t = 0, coffee = false;
+  return closeUp(cast, [player, denise], {
+    nameSide: 'above', framing: frame(4.23, 3.62),
+    page(line) { coffee = line > 1; t = 0; },
+    tick(dt, still) {
+      t += dt;
+      const shift = still ? 1 : THREE.MathUtils.smoothstep(t, 0.42, 1.31);
+      glance(coffee ? 1 - shift : shift);
+      nod(coffee ? shift : 0);
+    },
+    dispose() {
+      if (phone) { phone.removeFromParent(); release(phone); }
+      left(); right();
+    },
+  });
 }

@@ -103,8 +103,10 @@ export function storyItems(tale: Tale) {
   if (has('biscuit-print')) items.push({ icon: 'paw', name: 'Paw print', text: 'One paw in purple ink on a station receipt. Milo has signed as a witness.' });
   if (has('biscuit-signed')) items.push({ icon: 'portrait', name: 'Milo and Biscuit’s drawing', text: 'Milo drew you both. Biscuit signed in purple. One short whistle for sit, two for shake.' });
   else if (has('biscuit-picture')) items.push({ icon: 'portrait', name: 'Milo’s drawing', text: 'You, on the back of a timetable. Biscuit comes up to your shoulder. She has all the medals.' });
-  if (has('phone')) items.push(has('marcus')
-    ? { icon: 'phone', name: 'Denise’s phone', text: 'Marcus sent the message at 8:47. His sister Denise saved him a plate.' }
+  if (has('phone') && !has('phone-returned')) items.push(has('called-marcus')
+    ? { icon: 'phone', name: 'Denise’s phone', text: 'A call from the 8:47. Bring the recording to Denise at Farragut North.' }
+    : has('marcus')
+    ? { icon: 'phone', name: 'Denise’s phone', text: 'Marcus sent the message at 8:47. Hold on to this for Denise until she has a hand free.' }
     : { icon: 'phone', name: 'Black glass from Thornwood', text: '8:47 · NO SERVICE. “Train’s being weird. Save me a plate.”' });
   if (has('keys')) items.push({ icon: 'ring', name: 'The Tollkeeper’s keys', text: has('badge-used')
     ? 'He pressed the ring into your hand when Pip returned the tin badge.'

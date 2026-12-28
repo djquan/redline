@@ -737,8 +737,9 @@ export class Stage {
     const bench = shot === 'collar-tag' || shot === 'timetable';
     const evidence = shot === 'lunch-note' || shot === 'phone-plate' || shot === 'claim-form' || shot === 'matched-claim' || shot === 'dance-card' || shot === 'orchard-envelope' || shot === 'orchard-note';
     const mail = shot === 'nell-envelope' || shot === 'pencil-rubbing' || shot === 'found-tag';
-    if (reverse || photo || street || ticket || lamp || receipt || rescue || shot === 'chocolate-coin' || parcel || bench || mail || evidence || shot === 'glass' || shot === 'chip' || shot === 'one-way') {
-      const owner = this.units.get(shot === 'chip' ? 'foe-1' : hero);
+    const returning = shot === 'returned-phone' || shot === 'voice-note';
+    if (reverse || photo || street || ticket || lamp || receipt || rescue || shot === 'chocolate-coin' || parcel || bench || mail || evidence || returning || shot === 'call-back' || shot === 'glass' || shot === 'chip' || shot === 'one-way') {
+      const owner = this.units.get(shot === 'chip' ? 'foe-1' : returning ? 'extra-denise' : hero);
       if (!owner) return;
       this.dismissCloseup();
       const { view, page } = reverse ? showPrint(reversePhoto(shot.photoBack), 'photo-message', 3.65)
@@ -753,7 +754,7 @@ export class Stage {
         : mail ? inspectMail(shot)
         : evidence ? inspectEvidence(shot)
         : parcel ? readParcel(shot === 'for-denise' ? 'DENISE' : 'MARCUS')
-        : shot === 'one-way' ? readTicket() : phoneInHand(owner.actor.look, shot === 'chip');
+        : shot === 'one-way' ? readTicket() : phoneInHand(owner.actor.look, shot);
       this.closeup = view;
       this.set.add(view.group);
       return { page, dispose: () => { if (this.closeup === view) this.dismissCloseup(); } };

@@ -726,3 +726,29 @@ test('the guest can finish the bedtime story with Aldis and find him still aslee
   }
   expect(errors).toEqual([]);
 });
+
+test('a guest can ask Marcus about the passenger and carry the same recording', async ({ page: host, browser }) => {
+  test.setTimeout(tableTimeout);
+  const { friend, errors } = await sitDown(host, browser, 'window', ['grukka', 'pip'], w => w.flag('phone'));
+  const both = [host, friend];
+  const arrive = (selector: string) => Promise.all(both.map(p => pages(p, () => p.locator(selector).isVisible())));
+  for (const selector of ['[data-choice=investigate]', '.marker:has-text("Blue telephone")', '.marker:has-text("Dial zero")']) {
+    await arrive(selector);
+    await host.locator(selector).click();
+  }
+  await arrive('.dialogue:has-text("It rings anyway")');
+  for (const p of both) await expect.poll(() => p.evaluate(() => !!window.redline.stage.world.getObjectByName('marcus-calling'))).toBe(true);
+  const jo = '[data-choice=red-wave]';
+  await arrive(jo);
+  await friend.locator(jo).click();
+  await expect(host.locator(jo)).toContainText('Bob would do this', slow);
+  await host.locator(jo).click();
+  await arrive('.dialogue:has-text("She says it was you")');
+  await arrive('.marker:has-text("Ring for service")');
+  for (const p of both) {
+    await expect(p.locator('.marker:has-text("Dial zero")')).toHaveCount(0);
+    await p.locator('.open-pack').click();
+    await expect(p.locator('.souvenir[data-icon=phone]')).toContainText('Bring the recording to Denise');
+  }
+  expect(errors).toEqual([]);
+});

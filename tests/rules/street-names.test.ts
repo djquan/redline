@@ -6,7 +6,13 @@ import { buildOf, newTale } from '../../src/story/world';
 test.each([[2, 'first arrow'], [5, 'an uncle']] as const)('the names you read on M Street get the last word on the train, seed %i', async (seed, memory) => {
   const r = await read(seed, {
     quit: 0.2,
-    lean: (choices, w) => w.has('street-blood') && choices.some(c => c.id === 'no') && choices.some(c => c.id === 'yes') ? 'yes' : cruel(choices, w),
+    lean: (choices, w) => {
+      const has = (id: string) => choices.some(c => c.id === id);
+      if (has('bridge') && has('skip')) return memory === 'an uncle' ? 'bridge' : 'skip';
+      if (has('out') && has('watch')) return 'out';
+      if (w.has('street-blood') && has('no') && has('yes')) return 'yes';
+      return cruel(choices, w);
+    },
   });
   expect(r.problems).toEqual([]);
   expect(r.tale.flags).toEqual(expect.arrayContaining(['aldis-dead', 'carol-read', 'miriam-read', 'street-names']));

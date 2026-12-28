@@ -13513,3 +13513,122 @@ for (const legacy of [false, true]) test(`a life paid without a photograph • $
   await page.locator('.open-pack').tap();
   await expect(page.locator('.souvenir[data-icon=photo]')).toHaveCount(0);
 });
+
+for (const [width, height, reply] of [[344, 545, 'red-wave'], [751, 390, 'say-it']] as const) {
+  test(`dial zero from Lost Property and reach the 8:47 at ${width}`, async ({ page }) => {
+    const settings = { largeText: true, reduceMotion: true };
+    await page.setViewportSize({ width, height });
+    await openStory(page, 'window', tale([], w => {
+      w.flag('phone');
+      if (reply === 'say-it') { w.flag('marcus'); w.flag('denise-trusts'); }
+    }), 1, settings);
+    await reach(page, '[data-choice=investigate]');
+    await reach(page, '.marker:has-text("Blue telephone")');
+    await reach(page, '.marker:has-text("Dial zero")');
+    const line = page.locator('.dialogue:visible');
+    await expect(line).toContainText('whoever called it last');
+    await line.locator('.next').tap();
+    await expect.poll(() => readableInsert(page, 'marcus-calling')).toBe(true);
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+    await expect.poll(() => readableInsert(page, 'marcus-calling')).toBe(true);
+    await reach(page, '[data-choice=' + reply + ']');
+    await expect(line).toContainText(reply === 'red-wave' ? 'Jo' : 'Neecy');
+    await reach(page, '.marker:has-text("Ring for service")');
+    const after = (await saved(page)).tale;
+    expect(after.flags).toEqual(expect.arrayContaining(['called-marcus', 'marcus', reply]));
+    await openStory(page, 'last-train', after, 1, settings);
+    await reach(page, '.dialogue:has-text("I heard about M Street") .next');
+    await expect(line).toContainText('phone back');
+    await expect.poll(() => readableInsert(page, 'marcus-recording')).toBe(true);
+    await line.locator('.next').tap();
+    await expect(line).toContainText(reply === 'red-wave' ? 'headphones' : 'Play it again');
+    const together = () => page.evaluate(() => {
+      const { stage } = window.redline;
+      const denise = stage.units.get('extra-denise')!.actor;
+      const phone = denise.grip('main')!.getObjectByName('denise-listening');
+      const inView = (o: ReturnType<typeof denise.root.getObjectByName>) => {
+        if (!o) return false;
+        const p = stage.project(o.getWorldPosition(o.position.clone()));
+        return document.elementFromPoint(p.x, p.y) === stage.renderer.domElement;
+      };
+      return {
+        faces: ['extra-denise', 'you'].every(id => {
+          const root = stage.units.get(id)!.actor.root;
+          return root.visible && inView(root.getObjectByName('head'));
+        }),
+        phone: inView(phone), lowered: denise.root.getObjectByName('head')!.rotation.x > 0.3,
+      };
+    });
+    await expect.poll(together).toEqual({ faces: true, phone: true, lowered: false });
+    await line.locator('.next').tap();
+    await expect(line).toContainText('gray coat');
+    await expect.poll(together).toEqual({ faces: true, phone: false, lowered: false });
+    await line.locator('.next').tap();
+    await expect(line).toContainText('coffee by your foot');
+    await expect.poll(together).toEqual({ faces: true, phone: false, lowered: true });
+    await page.locator('.open-pack').tap();
+    await expect(page.locator('.souvenir[data-icon=phone]')).toHaveCount(0);
+  });
+}
+
+for (const [width, height, still] of [[344, 545, true], [751, 390, false]] as const) {
+  test(`Jo finally gets an answer to the broken wave at ${width}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await openStory(page, 'doors', tale([], w => {
+      for (const flag of ['phone', 'phone-returned', 'marcus', 'called-marcus', 'denise-trusts', 'red-wave']) w.flag(flag);
+    }), 7, { largeText: true, reduceMotion: still });
+    const line = page.locator('.dialogue:visible');
+    const gestures = () => page.evaluate(() => {
+      const { stage } = window.redline;
+      const raised = (id: string, hand: string) => {
+        const root = stage.units.get(id)!.actor.root;
+        const at = (bone: string) => root.getObjectByName(bone)!.getWorldPosition(root.position.clone());
+        const visible = [at(id === 'you' ? 'head' : 'rush-hour-headphones'), at(hand)].every(point => {
+          const p = stage.project(point);
+          return document.elementFromPoint(p.x, p.y) === stage.renderer.domElement;
+        });
+        return root.visible && visible ? at(hand).y > at('head').y : null;
+      };
+      return { jo: raised('extra-jo', 'handr'), hero: raised('you', 'handl'), crowd: stage.units.get('extra-denise')!.actor.root.visible };
+    });
+    await reach(page, '.dialogue:has-text("I got your message") .next');
+    await expect(line).toContainText('seat by the window');
+    await expect.poll(gestures).toEqual({ jo: true, hero: false, crowd: false });
+    await line.locator('.next').tap();
+    await expect(line).toContainText('You wave back');
+    await expect.poll(gestures, { intervals: [50, 100] }).toEqual({ jo: true, hero: true, crowd: false });
+    if (!still) await expect.poll(gestures).toEqual({ jo: false, hero: false, crowd: false });
+    else {
+      await page.reload();
+      await page.getByRole('button', { name: /^Continue/ }).tap();
+      await expect(line).toContainText('You wave back');
+      await expect.poll(gestures).toEqual({ jo: true, hero: true, crowd: false });
+    }
+    await line.locator('.next').tap();
+    await expect.poll(() => page.evaluate(() => window.redline.stage.units.get('extra-denise')!.actor.root.visible)).toBe(true);
+  });
+}
+
+test('Fizzwick keeps his promise to Nettle even if you passed Lost Property', async ({ page }) => {
+  await page.setViewportSize({ width: 344, height: 545 });
+  const party = tale(['fizzwick'], w => {
+    w.bury('nettle');
+    w.flag('phone'); w.flag('marcus'); w.flag('denise-trusts');
+  });
+  await openStory(page, 'last-train', party, 1, { largeText: true, reduceMotion: true });
+  await reach(page, '.dialogue:has-text("I heard about M Street") .next');
+  await expect(page.locator('.dialogue:visible')).toContainText('Nettle');
+  await expect(page.locator('.speaker-name')).toContainText('Fizzwick');
+  await page.locator('.dialogue:visible .next').tap();
+  await expect(page.locator('.dialogue:visible')).toContainText('phone back');
+  await expect.poll(() => readableInsert(page, 'save-me-a-plate')).toBe(true);
+  await page.locator('.open-pack').tap();
+  await expect(page.locator('.souvenir[data-icon=phone]')).toHaveCount(0);
+  await openStory(page, 'doors', tale([], w => {
+    w.bury('nettle'); w.flag('phone-returned'); w.flag('marcus');
+  }), 1, { largeText: true, reduceMotion: true });
+  await reach(page, '.dialogue:has-text("I got your message") .next');
+  await expect(page.locator('.dialogue:visible')).toContainText('the glass');
+  expect(await page.evaluate(() => window.redline.stage.units.has('extra-jo'))).toBe(false);
+});

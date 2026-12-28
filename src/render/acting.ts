@@ -1,3 +1,4 @@
+import { rememberYou } from './phone';
 import { receivePhoto } from './second-print';
 import { atTheSlate, drawRoad, firstBed } from './blue-house';
 import * as THREE from 'three';
@@ -298,6 +299,38 @@ function waveBack(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, id: s
   });
 }
 
+// Across the aisle, the gesture that kept starting over on the platform
+// finally has an end. Freeze on the answer if motion is reduced.
+function onTheTrain(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, hero: string, answered: boolean): Performance | undefined {
+  const jo = cast.get('extra-jo')?.actor, you = cast.get(hero)?.actor;
+  if (!jo || !you) return;
+  const leave = you.takeMark(29.6, 9.51, 1.54, {});
+  const resetJo = jo.takeMark(31.4, 8.43, -0.1, {});
+  const greet = (actor: Actor, hand: 'l' | 'r') => {
+    const side = hand === 'r' ? 1 : -1;
+    const arm = turn(actor, 'upperarm' + hand, e(2.76, 0, side * 0.38), e(0.96, 0, side * 1.32));
+    const elbow = turn(actor, 'lowerarm' + hand, e(0.13, 0, -side * 0.08), e(0.12, 0, -side * 0.88));
+    return (up: number, bend: number) => { arm(up); elbow(up * bend); };
+  };
+  const wave = greet(jo, 'r'), reply = greet(you, 'l');
+  at.set(30.5, 1.28, 8.97);
+  let t = 0;
+  return closeUp(cast, [jo, you], {
+    framing: frame(4.9, 3.86), nameSide: 'above',
+    tick(dt, still) {
+      t += dt;
+      if (!answered) {
+        wave(still ? 1 : smoothstep(t, 0, 0.72), 0.8);
+        reply(0, 0);
+        return;
+      }
+      wave(still ? 1 : 1 - smoothstep(t, 1.46, 2.22), 0.8);
+      reply(still ? 1 : smoothstep(t, 0, 0.55) * (1 - smoothstep(t, 1.17, 1.91)), still ? 0.8 : 0.55 + 0.45 * Math.cos(t * 7));
+    },
+    dispose() { resetJo(); leave(); },
+  });
+}
+
 export function performanceFor(shot: ActingShot, at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, hero: string, set: THREE.Object3D): Performance | undefined {
   const player = cast.get(hero), elf = cast.get('ilyrene')?.actor, dean = cast.get('foe-0')?.actor;
   if (typeof shot === 'object') {
@@ -349,6 +382,8 @@ export function performanceFor(shot: ActingShot, at: THREE.Vector3, cast: Readon
     case 'dance-hob': case 'dance-you': return lesson(at, cast, shot === 'dance-hob' ? 'extra-hob' : hero);
     case 'return-shoe': case 'lost-shoe': return lastCar(at, cast, shot === 'return-shoe');
     case 'broken-wave': return brokenWave(at, cast);
+    case 'finished-wave': case 'reply-jo': return onTheTrain(at, cast, hero, shot === 'reply-jo');
+    case 'listen-again': case 'gray-coat': return player && rememberYou(shot === 'listen-again', at, cast, player.actor);
     case 'another-denise': case 'missed-dinner':
       return player && missedDinner(shot === 'missed-dinner', at, cast, player.actor, set);
     case 'cousins': case 'two-notes': return bellAnswer(shot === 'two-notes', at, cast);

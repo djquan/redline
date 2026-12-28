@@ -84,8 +84,10 @@ function telephone(group: THREE.Group) {
     g.fillText('LOCAL', 300, 151); g.fillText('CALLS', 300, 237);
     g.font = 'bold 180px Overpass, sans-serif';
     g.fillText('10¢', 648, 233);
+    g.font = 'bold 51px Overpass, sans-serif';
+    g.fillText('LOST PROPERTY  ·  DIAL 0', 478, 360);
     // Scratches in the enamel catch the light on one edge.
-    g.save(); g.translate(478, 436); g.rotate(-0.046);
+    g.save(); g.translate(478, 466); g.rotate(-0.046);
     g.shadowColor = '#0c1d35'; g.shadowOffsetY = 4; g.fillStyle = '#f7d597';
     g.font = 'italic bold 61px Alegreya, serif';
     g.fillText('They can’t charge you', 0, -17, 815);
