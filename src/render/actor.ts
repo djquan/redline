@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { Maneuver } from '../rules/encounter';
+import { Lasso } from './lasso';
 import { discharge, loadBolt, loose, RELEASE_AT } from './archery';
 import { brace, leftThrow, maneuvers, shieldDrive, toast } from './footwork';
 import type { Degree } from '../rules/core';
@@ -239,7 +240,21 @@ export class Actor {
     this.trick = active ? { kind, elapsed: animate ? 0 : 1 } : undefined;
   }
 
+  private lasso?: Lasso;
+  ropedBy(hunter?: Actor, flight = 1) {
+    if (this.lasso && this.lasso.hunter !== hunter) {
+      this.lasso.removeFromParent();
+      release(this.lasso);
+      this.lasso = undefined;
+    }
+    if (!hunter) return;
+    if (!this.lasso) this.root.add(this.lasso = new Lasso(hunter));
+    this.lasso.flight = flight;
+    this.lasso.follow(this);
+  }
+
   tick(dt: number, reduced = false, realSeconds = dt) {
+    this.lasso?.follow(this);
     if (this.time + dt >= this.dodgeAt) {
       this.dodgeAt = Infinity;
       if (!reduced) this.dodge();

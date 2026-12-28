@@ -4,7 +4,7 @@ import { CONSUMABLES } from './data/gear';
 import type { Encounter, Flow, StrikeOptions } from './encounter';
 import { type Pt, type Walk, distance, key, unkey } from './grid';
 import { courierActions } from './courier';
-import { driveBack, lightFingers } from './training';
+import { driveBack, lightFingers, reelIn } from './training';
 import { changePlaces, makeRoom, speakName } from './reflection';
 import { crossfire } from './crossfire';
 import { watch } from './watch';
@@ -165,6 +165,7 @@ export function actionsFor(e: Encounter, c: Creature): Action[] {
         if (r.degree === 3) for (const ally of [c, ...e.allies(c)]) e.apply(ally, { id: 'guidance', name: 'Weakness spotted', source: c.id, good: true, mods: [{ stat: 'attack', type: 'circumstance', value: 1, label: 'monster hunter' }] });
       }
     } });
+  if (has(c, 'reel-in')) add(reelIn(e, c, isPrey));
   if (has(c, 'running-start')) for (const action of courierActions(e, c)) add(action);
   if (has(c, 'sudden-charge')) add({ id: 'sudden-charge', name: 'Sudden Charge', cost: 2, group: 'class', desc: 'Stride up to twice your Speed to a foe and Strike it.', blocked: flourish || (stuck && 'You can’t move') || (prone && 'Stand up first') || (!main && 'Needs a melee weapon'),
     aim: { kind: 'creature', count: 1, why: (x) => (x.side === c.side || !alive(x) ? 'Not a foe' : approach(e, c, x, main?.reach ?? 5, e.speed(c) * 2) ? null : 'Too far') }, route: (x) => approach(e, c, x, main?.reach ?? 5, e.speed(c) * 2)?.path ?? null,

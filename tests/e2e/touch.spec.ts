@@ -17286,3 +17286,38 @@ test('Pip lifts a fare, leaves the target off-guard and keeps the same roll on C
   expect(await effect()).toEqual([false, true, amount, false]);
   await expect(lift).toHaveAttribute('aria-disabled', 'true');
 });
+
+test('Grukka can rope marked prey, Continue with a taut line and let go by stepping away', async ({ page }) => {
+  const resume = await trainingFight(page, {
+    scene: 'metro', time: 'night', seed: 1, challenge: 'easy',
+    party: [{ build: { ...PREMADES.find(b => b.id === 'grukka')!, level: 5 }, at: { x: 7, y: 6 } }],
+    foes: [{ id: 'orc-veteran', name: 'Gus', hp: 120, at: { x: 11, y: 6 } }],
+  }, false);
+  const rope = page.locator('[data-action=reel-in]'), gus = page.locator('.line button', { hasText: 'Gus' });
+  await expect(rope).toHaveAttribute('aria-disabled', 'true');
+  await page.locator('[data-action=hunt-prey]').tap();
+  await gus.tap();
+  await page.locator('.tip .go').tap();
+  await expect(rope).not.toHaveAttribute('aria-disabled', 'true');
+  await rope.tap();
+  await gus.tap();
+  await expect(page.locator('.tip')).toContainText('Pull 15 feet');
+  expect(await lost(page, '.tip')).toEqual([]);
+  await page.locator('.tip .go').tap();
+  const pulled = () => page.evaluate(() => {
+    const { battle, stage } = window.redline, guard = battle!.e.get('foe-0');
+    return [guard.pos.x, guard.effects.some(f => f.rope), !!stage.world.getObjectByName('ranger-line')];
+  });
+  await expect.poll(pulled).toEqual([8, true, true]);
+  await expect(rope).toHaveAttribute('aria-disabled', 'true');
+  await settled(page);
+  await resume();
+  await expect.poll(pulled).toEqual([8, true, true]);
+  await page.getByRole('tab', { name: 'Move' }).tap();
+  await page.locator('[data-action=step]').tap();
+  await settled(page);
+  const to = await page.evaluate(() => window.redline.stage.screenOf({ x: 6, y: 6 }));
+  await page.touchscreen.tap(to.x, to.y);
+  await page.locator('.tip .go').tap();
+  await expect.poll(pulled).toEqual([8, false, false]);
+});

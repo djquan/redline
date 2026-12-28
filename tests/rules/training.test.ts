@@ -137,3 +137,61 @@ test('the same silver survives a reload mid-trick and pays out on a peaceful sto
   w.afterFight(ride);
   expect(w.tale.silver).toBe(start + ride.lifted!);
 });
+
+function hunter() {
+  const g = trained('grukka'), prey = foe('orc-veteran'), far = foe('orc-veteran', 1);
+  const e = arena([[g, 5, 5], [prey, 9, 6], [far, 12, 5]], new LoadedDice([d20(20)]));
+  const mark = (x = prey) => act(e, g, 'hunt-prey', { creatures: [x.id] });
+  const pull = (x = prey) => act(e, g, 'reel-in', { creatures: [x.id] });
+  const rope = () => actionsFor(e, g).find(a => a.id === 'reel-in');
+  return { g, prey, far, e, mark, pull, rope };
+}
+
+test('Reel In follows the marked quarry, stops beside the hunter and leaves them a chance to escape', () => {
+  const { g, prey, far, e, mark, pull, rope } = hunter();
+  expect(rope()?.blocked).toContain('Hunt Prey');
+  pull();
+  mark(far);
+  pull(far);
+  pull(prey);
+  expect(g.turn.actions).toBe(2);
+  mark();
+  expect(rope()?.destination?.(prey)).toEqual({ x: 6, y: 5 });
+  expect(rope()?.effect?.(prey)).toContain('15 feet');
+  pull();
+  expect(prey.pos).toEqual({ x: 6, y: 5 });
+  expect(g.turn.attacks).toBe(0);
+  expect(condition(prey, 'grabbed')).toBe(1);
+  expect(prey.effects.find(x => x.id === 'grabbed')).toMatchObject({ source: g.id, note: String(g.classDc), expires: { when: 'start', who: g.id, turns: 1 } });
+  expect(rope()?.blocked).toContain('Used');
+  expect(actionsFor(e, prey).find(x => x.id === 'stride')?.blocked).toBeTruthy();
+  act(e, prey, 'escape');
+  expect(condition(prey, 'grabbed')).toBe(0);
+});
+
+test('a blocking friend shortens a pull and the ranger lets go to move', () => {
+  const { g, prey, e, mark, pull, rope } = hunter();
+  const friend = trained('maren');
+  friend.pos = { x: 7, y: 5 };
+  e.creatures.push(friend);
+  mark();
+  expect(rope()?.destination?.(prey)).toEqual({ x: 8, y: 5 });
+  expect(decide(e, g)).toEqual({ action: 'reel-in', target: { creatures: [prey.id] } });
+  pull();
+  expect(prey.pos).toEqual({ x: 8, y: 5 });
+  expect(condition(prey, 'grabbed')).toBe(1);
+  act(e, g, 'step', { point: { x: 4, y: 5 } });
+  expect(g.pos.x).toBe(4);
+  expect(condition(prey, 'grabbed')).toBe(0);
+});
+
+test('a long pull stops at the right edge and pitches the victim straight into the pit', () => {
+  const { e, prey, mark, pull, rope } = hunter();
+  e.grid.at({ x: 7, y: 5 })!.hazard = { flat: true, name: 'the grinder', dice: '1d6', type: 'bludgeoning', dc: 21, falls: 'falls' };
+  mark();
+  expect(rope()?.effect?.(prey)).toContain('the grinder');
+  const result = pull();
+  expect(result.events).toContainEqual(expect.objectContaining({ t: 'plunge', to: { x: 7, y: 5 } }));
+  expect(prey.pos).toEqual({ x: 8, y: 5 });
+  expect(condition(prey, 'prone')).toBe(1);
+});

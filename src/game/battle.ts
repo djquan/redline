@@ -425,6 +425,13 @@ export class Battle {
         this.lit(null); hud.refresh();
         return;
       }
+      case 'rope': {
+        stage.showBoth(ev.id, ev.target);
+        sound.play('swing');
+        await stage.throwRope(ev.id, ev.target);
+        sound.play('draw');
+        return;
+      }
       case 'lift': {
         stage.showBoth(ev.id, ev.target);
         actor(ev.id)?.once('Interact');
@@ -567,6 +574,8 @@ export class Battle {
       const guard = ally && alive(ally) && e.canReact(c) && e.inReach(c, ally, 5) ? stage.units.get(ally.id)?.actor : undefined;
       const actor = stage.units.get(c.id)?.actor;
       if (live) actor?.lie(condition(c, 'prone') > 0);
+      const line = live && c.effects.find(f => f.rope);
+      actor?.ropedBy(line ? stage.units.get(line.source)?.actor : undefined);
       actor?.mark(c.dead ? [] : c.effects);
       actor?.defend(!!ready && shield.raised, live && c.effects.some(x => x.id === 'shield-spell'), guard);
     }

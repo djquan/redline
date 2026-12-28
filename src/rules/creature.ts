@@ -26,7 +26,7 @@ export type Condition = keyof typeof CONDITIONS;
 
 /** Lasts until the start or end of `who`'s turn, `turns` turns from now. No expiry means the whole encounter. */
 export interface Expiry { when: 'start' | 'end'; who: string; turns: number }
-export interface Effect { momentum?: string; id: string; name: string; source: string; mods?: Mod[]; condition?: { id: Condition; value: number }; expires?: Expiry; note?: string; good?: boolean; /** What it does, for the player, when its numbers don't say. */ about?: string }
+export interface Effect { rope?: true; momentum?: string; id: string; name: string; source: string; mods?: Mod[]; condition?: { id: Condition; value: number }; expires?: Expiry; note?: string; good?: boolean; /** What it does, for the player, when its numbers don't say. */ about?: string }
 
 export interface Attack {
   id: string; name: string; bonus: number; dice: string; type: DamageType; traits: string[]; melee: boolean; reach: number; range?: number; reload?: number; ability: Ability;

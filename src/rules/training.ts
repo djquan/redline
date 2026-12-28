@@ -61,3 +61,36 @@ export function lightFingers(e: Encounter, c: Creature): Action {
     },
   };
 }
+
+export function reelIn(e: Encounter, c: Creature, isPrey: (x: Creature) => boolean): Action {
+  const { id, name, text, cost } = TRAINING.ranger!;
+  const why = (x: Creature) => {
+    if (!isPrey(x) || !alive(x) || x.side === c.side) return 'Choose your prey';
+    if (x.effects.some(f => f.id === 'grabbed')) return 'Already held';
+    if (e.immuneTo(x, 'grabbed')) return 'Can’t be grabbed';
+    if (e.gap(c, x) > 30) return 'Within 30 feet';
+    return e.sees(c, x) ? null : 'No line of sight';
+  };
+  const pull = (x: Creature) => e.shoved(c, x, 15, 'toward');
+  return {
+    id, name, cost, group: 'class', desc: text + ' Once a fight.',
+    blocked: spent(c, id) ?? (e.enemies(c).some(isPrey) ? null : 'Use Hunt Prey first'),
+    aim: { kind: 'creature', count: 1, why },
+    destination: x => pull(x).path.at(-1),
+    effect: x => {
+      const { path, hazard } = pull(x);
+      const lead = hazard ? 'Into ' + hazard.name : path.length > 1 ? 'Pull ' + 5 * (path.length - 1) + ' feet' : 'Hold in place';
+      return lead + ' · grabbed';
+    },
+    run: function* (t) {
+      const x = e.get(t.creatures![0]!);
+      c.used.add(id);
+      yield { event: { t: 'rope', id: c.id, target: x.id } };
+      e.apply(x, { id: 'grabbed', name: 'Reeled in', source: c.id, note: String(c.classDc), rope: true,
+        condition: { id: 'grabbed', value: 1 }, expires: { when: 'start', who: c.id, turns: 1 } });
+      yield e.log(c.name + ' ropes ' + x.name + '. Escape DC ' + c.classDc + '.', 'turn');
+      yield* e.push(c, x, 15, 'toward');
+      if (alive(x)) yield e.float(x, 'Grabbed', 'bad');
+    },
+  };
+}

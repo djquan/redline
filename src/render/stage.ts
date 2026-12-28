@@ -1481,6 +1481,15 @@ export class Stage {
     if (rollers) await this.transition(true, 1.35, t => rollers.brake(stopped ? t : 1 - t));
   }
 
+  async throwRope(id: string, target: string) {
+    const hunter = this.units.get(id)?.actor, prey = this.units.get(target)?.actor;
+    if (!hunter || !prey) return;
+    const at = prey.root.position;
+    hunter.face(at.x, at.z, true);
+    hunter.once('Throw');
+    await this.transition(true, 0.54, t => prey.ropedBy(hunter, t));
+  }
+
   async liftFare(rogue: string, target: string, silver: number) {
     if (this.reduced) return;
     const start = this.middle(target), end = this.middle(rogue);

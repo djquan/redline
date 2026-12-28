@@ -24,6 +24,7 @@ export type Maneuver = 'shove' | 'trip' | 'grapple';
 export type SignatureMove = 'gate' | 'cups' | 'cornered' | 'encore' | 'foretold';
 export type GameEvent =
   | { t: 'log'; text: string; detail?: string; tone: Tone }
+  | { t: 'rope'; id: string; target: string }
   | { t: 'lift'; id: string; target: string; silver: number }
   | { t: 'ticket'; id: string; dog: string }
   | { t: 'trolley'; id: string }
@@ -1037,23 +1038,23 @@ export class Encounter {
       return;
     }
     const { path, hazard } = this.shoved(source, c, feet, direction);
-    const step = this.forceStep(source, c, direction);
+    const step = this.forceStep(source, path.at(-1)!, direction);
     yield* this.walk(c, path, { forced: true });
     if (hazard && alive(c)) yield* this.tumbleInto(c, hazard, path.at(-1)!, step, source);
   }
 
-  private forceStep(source: Creature, c: Creature, direction: 'away' | 'toward') {
+  private forceStep(source: Creature, from: Pt, direction: 'away' | 'toward') {
     const sign = direction === 'away' ? 1 : -1;
-    return { x: sign * Math.sign(c.pos.x - source.pos.x), y: sign * Math.sign(c.pos.y - source.pos.y) };
+    return { x: sign * Math.sign(from.x - source.pos.x), y: sign * Math.sign(from.y - source.pos.y) };
   }
 
   /** Preview forced movement and the hazard at its end without rolling the save. */
   shoved(source: Creature, c: Creature, feet: number, direction: 'away' | 'toward' = 'away'): { path: Pt[]; hazard?: Hazard } {
     if (has(c, 'doorstop')) return { path: [c.pos] };
-    const { x: dx, y: dy } = this.forceStep(source, c, direction);
     const path = [c.pos];
     for (let i = 0; i < feet / 5; i++) {
       const last = path.at(-1)!;
+      const { x: dx, y: dy } = this.forceStep(source, last, direction);
       const next = this.cells(c, { x: last.x + dx, y: last.y + dy });
       const hazard = next.map((p) => this.grid.at(p)?.hazard).find((x) => x);
       if (hazard) return { path, hazard };
