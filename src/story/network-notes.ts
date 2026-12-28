@@ -185,12 +185,20 @@ export function cityPapers(t: Tale) {
     ? 'A driver may give up the wheel to a pupil of that driver, after one journey made together.' : 'Half a sentence. Seven teeth and a jam stain.' });
   if (has('press-stopped') && !has('found-clause')) items.push({ icon: 'front-key', name: 'Sutter’s key', text: 'The press is stopped. This brass key opens the file room downstairs.' });
   if (has('stop-lift-type')) items.push({ icon: 'register', name: 'Thirty nameplates', text: 'The names of the children who would have taken over from Room Nine.' });
+  if (has('moved-street')) {
+    const keep = has('salvage-strip') ? 'Ada’s height marks are up by the front door. Anchovy’s is the lowest.'
+      : has('salvage-plank') ? 'The green boards came on the bus. The one outside the kitchen still squeaks.'
+      : 'The blue door came off its hinges. Even the scratch under the knob made the trip.';
+    const water = has('water-fixed') ? 'The water is back on.' : has('pump-done') ? 'You took your turn at the pump.'
+      : has('water-shift') ? 'Meet Alba for the four o’clock water run.' : '';
+    items.push({ icon: 'front-key', name: 'Number Six on Eighth', text: [keep, water].filter(Boolean).join(' ') });
+  }
   if (has('market-hearing')) {
     const promise = has('pledge-houses') ? 'You promised to speak for Plover Street.' : has('pledge-riders') ? 'You promised to speak for the riders.' : 'You wanted the passengers to have a say.';
     const vote = has('city-brake') ? has('riders-walked') ? 'The passengers walked out. The lift is jammed.' : 'Emergency stop. Get the passengers out below Plover Street.'
-      : has('city-flats') ? 'The street gave way to a lift. The Bells now live on Eighth.'
-      : has('city-divide') ? 'Passengers up through the market. Four cars of belongings left below.'
-      : has('city-roof') ? 'The train took the high road over Plover Street.'
+      : has('city-flats') ? has('moved-street') || has('drivers-class') ? 'The street gave way to a lift. The Bells now live on Eighth.' : 'Help the Bells move before the street lift comes up.'
+      : has('city-divide') ? has('bag-home') || has('bag-waiting') || has('drivers-class') ? 'Passengers up through the market. Four cars of belongings left below.' : 'Meet the passengers at Union Market. The luggage has to stay below.'
+      : has('city-roof') ? has('drivers-class') ? 'The train took the high road over Plover Street.' : 'Help Kavi hold the brakes above Plover Street.'
       : 'Two shifts before the vote. Each crew you help can put a proposal to the market.';
     items.push({ icon: 'receipt', name: 'The night hearing', text: promise + ' ' + vote + (has('guest-roll') ? ' The clerk read every promise back to the room.' : '') });
   }

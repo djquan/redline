@@ -75,7 +75,7 @@ async function concourse(d: Director, w: World) {
       { id: 'tell-mum', label: 'Mila and her mum', at: { x: 12, y: 3 }, actor: 'extra-mila', done: w.has('told-mum') },
       { id: 'pick-up', label: 'Miss Keene · Staying late', at: keene.at, actor: keene.id, done: w.has('staying-late') },
       { id: 'pick-nico', label: w.has('shoe-home') ? 'Nico and Shoe' : 'Nico’s key', at: { x: 7, y: 7 }, actor: 'extra-nico', done: w.has('spare-room') },
-      { id: 'six', label: 'Open Number Six', at: { x: 6, y: 0 }, height: 3.5, purpose: 'lead', gatherAt: [{ x: 7, y: 1 }, { x: 8, y: 1 }, { x: 9, y: 2 }, { x: 9, y: 1 }] },
+      { id: 'six', label: 'Open Number Six', at: { x: 6, y: 0 }, height: 3.5, purpose: 'lead', gatherAt: [{ x: 8, y: 0 }, { x: 8, y: 1 }, { x: 9, y: 0 }, { x: 9, y: 1 }] },
     ]);
     if (spot === 'six') break;
     if (spot === 'tell-mum') {
@@ -108,13 +108,30 @@ async function concourse(d: Director, w: World) {
       w.did('Nico offered you a bed at the Parks’ house.');
     }
   }
-  await d.look({ x: 6.4, y: 0.9 }, 0.61);
+  const six = { x: 6.48, y: -0.15 };
+  await d.look({ x: 6.13, y: 1.04 }, 0.66);
+  await d.walk('extra-niles', [{ x: 5, y: 2 }]);
+  await d.walk('extra-ada', [{ x: 5, y: 1 }]);
+  await d.walk('extra-driver', [{ x: 6, y: 1 }]);
+  await d.look(six, 0.36);
+  if (w.has('salvage-strip')) await d.showObject('six-strip', true);
+  if (w.has('salvage-door')) await d.showObject('six-door', true);
+  if (w.has('salvage-plank')) await d.showObject('six-plank', true);
+  await d.showObject('six-cat', true);
   await d.say(null, w.has('salvage-door') ? 'The same blue paint. Even the same scratch under the knob. From the other side of the door, a cat lifts the flap with his nose.'
+    : w.has('salvage-strip') ? 'The strip of wood you saved has a new line on it. Ada gets Birdie to stand against the frame. Exactly the same height.'
+    : w.has('salvage-plank') ? 'A squeak under Birdie’s shoe. A second squeak in reply. The green boards have found their way back under the kitchen door.'
     : 'The key turns. A little pink nose pokes out through the cat flap.');
+  await d.showObject(w.has('city-flats') ? 'six-bus' : 'six-kitchen', true);
   await d.showObject('first-open', true);
+  const landing = { x: 6.22, y: 0.26 };
+  await d.look(landing, 0.47, { line: 1, at: landing, wide: 0.47 });
   await d.say(ADA, w.has('city-flats') ? 'It worked! There’s our bus!' : 'That’s home. Look, somebody’s left the toast down.');
   await d.say(GIRL, 'Is the cat allowed in my room?');
   await d.say(SYLVIE, 'See if you can keep him out.');
+  await d.look({ x: 6.44, y: 0.74 }, 0.57);
+  await d.showObject('bells-through', true);
+  await d.showObject('six-cat', false);
   await d.crowd([keene, ...neighbors(w), ...parents]);
   await d.say(null, 'The four Bells step through. A small hand reaches back and pulls the door shut.');
   await d.showObject('first-open', false);

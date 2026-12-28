@@ -1172,7 +1172,11 @@ export class App {
         } else if (animate && item === 'first-open') {
           this.sound.play('doors');
           await orLeave(this.stage.openSix(visible, true));
+        } else if (animate && visible && item === 'bells-through') {
+          await orLeave(this.stage.throughNumberSix());
         } else if (animate && visible && isSudsMove(item)) {
+          if (item === 'eighth-train') this.sound.play('arrive');
+          if (item === 'washer-quiet') this.sound.play('doors');
           await orLeave(this.stage.laundryMove(item, true));
         } else if (animate && visible && isBlueMove(item)) {
           await orLeave(this.stage.courtMove(item, true));

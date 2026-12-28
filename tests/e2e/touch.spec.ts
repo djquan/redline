@@ -16188,9 +16188,12 @@ test('Birdie can walk up to her dad and go through Number Six before the call fo
   await reach(page, '.dialogue:has-text("cat flap") .next');
   await expect(page.locator('.dialogue')).toContainText('our bus', { timeout: 12_000 });
   expect((await cast()).open).toBeCloseTo(-1.32);
+  const view = () => page.evaluate(() => ['six-cat', 'six-bus', 'six-kitchen'].map(id => window.redline.stage.world.getObjectByName(id)?.visible));
+  expect(await view()).toEqual([true, true, false]);
   await resume();
   await expect(page.locator('.dialogue')).toContainText('our bus');
   expect((await cast()).open).toBeCloseTo(-1.32);
+  expect(await view()).toEqual([true, true, false]);
   await reach(page, '.marker:has-text("Answer the call")');
   await expect(page.locator('.dialogue')).toContainText('nine hundred people sign', { timeout: 15_000 });
   expect(await cast()).toMatchObject({ family: [], open: 0, light: true });
@@ -19189,3 +19192,69 @@ test('inspect Big Red up close, open the slot in the real shift and find the sam
   expect(flags).toEqual(expect.arrayContaining(['red-returned', 'suds-spared', 'shift-laundry']));
   expect(flags).not.toContain('suds-scrapped');
 });
+
+for (const [take, machine, text] of [
+  ['plank', 'red-returned', 'boards'],
+  ['door', 'suds-spared', 'flap'],
+  ['strip', 'matched-pair', 'pencil'],
+] as const) {
+  test('move the ' + take + ' to Eighth with Anchovy and see the passenger train through the windows', async ({ page }) => {
+    await page.setViewportSize(take === 'door' ? { width: 734, height: 378 } : { width: 390, height: 740 });
+    await openStory(page, 'rescue', tale(['pip', 'brannoch', 'maren'], w => {
+      w.end('forward'); w.tale.level = 7;
+      for (const id of ['city-flats', 'shift-laundry', 'measured', 'market-hearing', machine]) w.flag(id);
+      if (take === 'plank') w.flag('suds-spared');
+    }), 7, { reduceMotion: take === 'door' });
+    await reach(page, '[data-choice=' + take + ']');
+    await reach(page, '.dialogue:has-text("Bring them up") .next');
+    await expect(page.locator('.dialogue')).toContainText('The windows');
+    const room = () => page.evaluate(() => {
+      const visible: string[] = [];
+      window.redline.stage.world.traverseVisible(o => {
+        if (['white-return', 'red-return', 'found-socks', 'anchovy', 'eighth-train'].includes(o.name) || o.name.startsWith('salvage-')) visible.push(o.name);
+      });
+      return visible.sort();
+    });
+    const expected = ['salvage-' + take, 'eighth-train', 'anchovy', take === 'door' ? 'white-return' : 'red-return'];
+    if (take === 'strip') expected.push('found-socks');
+    expect(await room()).toEqual(expected.sort());
+    await page.locator('.dialogue .next').tap();
+    await expect(page.locator('.dialogue')).toContainText('All twelve');
+    await page.locator('.dialogue .next').tap();
+    await expect(page.locator('.dialogue')).toContainText(text);
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+    await expect(page.locator('.dialogue')).toContainText(text);
+    expect(await room()).toEqual(expected.sort());
+    await reach(page, '.dialogue:has-text("thirty of us") .next');
+    await expect.poll(async () => (await saved(page)).tale.flags).toContain('moved-street');
+  });
+}
+
+for (const home of ['plank', 'strip', 'door', 'kitchen']) {
+  test('at Number Six Birdie recognizes the ' + home + ' and Anchovy greets her', async ({ page }) => {
+    const flat = home !== 'kitchen';
+    await page.setViewportSize(home === 'strip' ? { width: 748, height: 385 } : { width: 390, height: 740 });
+    await openStory(page, 'first-station', tale(['pip'], w => {
+      w.end('forward'); w.tale.level = 10;
+      w.flag('two-sylvies');
+      if (flat) { w.flag('city-flats'); w.flag('salvage-' + home); w.flag('moved-street'); }
+    }), 327, { reduceMotion: home === 'plank' });
+    await reach(page, '[data-choice=two-notes]');
+    await reach(page, '.dialogue:has-text("counts them") .next');
+    await reach(page, '.marker:has-text("Open Number Six")');
+    const reply = home === 'plank' ? 'squeak' : home === 'strip' ? 'same height' : home === 'door' ? 'scratch' : 'cat flap';
+    await expect(page.locator('.dialogue')).toContainText(reply, { timeout: 12_000 });
+    const setup = () => page.evaluate(() => {
+      const stage = window.redline.stage;
+      return ['six-plank', 'six-strip', 'six-door', 'six-kitchen', 'six-bus', 'six-cat'].filter(id => stage.world.getObjectByName(id)?.visible);
+    });
+    const keep = flat ? ['six-' + home] : [];
+    expect(await setup()).toEqual([...keep, 'six-cat']);
+    await page.locator('.dialogue .next').tap();
+    await expect(page.locator('.dialogue')).toContainText(flat ? 'our bus' : 'toast down');
+    expect(await setup()).toEqual([...keep, flat ? 'six-bus' : 'six-kitchen', 'six-cat']);
+    await reach(page, '.dialogue:has-text("pulls the door shut") .next');
+    await expect.poll(setup).not.toContain('six-cat');
+  });
+}

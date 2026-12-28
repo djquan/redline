@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { numberSix } from './eighth';
 import { batchSolids, box, cyl, glow, mat, sign } from './solids';
 
 const lines = ['#64d3fd', '#72e6a4', '#ff9c44', '#ded8ff'];
@@ -110,6 +111,7 @@ export function firstStation() {
         box(door, 0.82, 0.085, 0.19, 0.94, 0.7, 0.16, gilt);
         box(door, 0.48, 0.59, 0.17, 0.94, 2.34, 0.1, sign([{ text: ' 6', size: 415 }], 0.48, 0.59, '#193244'));
         batchSolids(door, palette);
+        numberSix(row, door);
       }
       row.add(door);
     }

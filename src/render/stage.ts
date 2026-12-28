@@ -599,8 +599,57 @@ export class Stage {
   async openSix(open: boolean, animate: boolean) {
     const hinge = this.set.getObjectByName('first-hinge');
     if (!hinge) return;
+    const cat = this.set.getObjectByName('six-cat');
     const from = hinge.rotation.y, to = open ? -1.32 : 0;
-    await this.transition(animate, 1.2, t => { hinge.rotation.y = from + (to - from) * t; });
+    await this.transition(animate, 1.2, t => {
+      hinge.rotation.y = from + (to - from) * t;
+      if (!cat) return;
+      const leap = Math.min(1, -hinge.rotation.y / 0.87);
+      cat.position.z = -0.17 + leap * 1.24;
+      cat.position.x = hinge.position.x + 0.94 + leap * 0.83;
+      cat.position.y = 0.11 + Math.sin(leap * Math.PI) * 0.29;
+      cat.rotation.y = 0.63 - leap * 0.29;
+      cat.scale.setScalar(0.56 + 0.39 * leap);
+    });
+  }
+
+  /** One at a time, with room for Anchovy to slip back in ahead of them. */
+  async throughNumberSix() {
+    const hinge = this.set.getObjectByName('first-hinge');
+    if (!hinge || this.reduced) return;
+    const cat = this.set.getObjectByName('six-cat');
+    const threshold = new THREE.Vector3(hinge.position.x + 1.14, 0, 0.61);
+    const riders = ['driver', 'ada', 'niles', 'sylvie'].map((id, i) => {
+      const actor = this.units.get('extra-' + id)?.actor;
+      if (!actor) return;
+      const from = actor.root.position.clone();
+      const approach = from.distanceTo(threshold);
+      // Stagger arrivals at the door, even for the two adults farther back.
+      const duration = (approach + 1.76) / 3.27;
+      return { actor, from, start: 1.99 + i * 0.74 - duration, approach, moving: false };
+    });
+    await this.transition(true, 4.63, t => {
+      const seconds = t * 4.63;
+      if (cat) {
+        const p = Math.min(1, seconds / 0.94);
+        cat.position.set(threshold.x + (1 - p) * 0.63, 0.11 + 0.17 * Math.sin(p * Math.PI), 1.07 - 2.04 * p);
+        cat.rotation.y = -2.8;
+      }
+      for (const ride of riders) {
+        if (!ride || seconds <= ride.start) continue;
+        const { actor, from, approach } = ride;
+        if (!ride.moving) { actor.stroll(); ride.moving = true; }
+        const distance = (seconds - ride.start) * 3.27;
+        if (distance < approach) {
+          actor.face(threshold.x, threshold.z);
+          actor.root.position.lerpVectors(from, threshold, distance / approach);
+        } else {
+          actor.face(threshold.x, -2);
+          actor.root.position.copy(threshold);
+          actor.root.position.z -= distance - approach;
+        }
+      }
+    });
   }
 
   async pitchRing(name: string, animate: boolean) {
@@ -1116,7 +1165,8 @@ export class Stage {
 
   async laundryMove(name: SudsMove, animate: boolean) {
     const room = this.washers;
-    if (room) await this.transition(animate, name === 'snail-reward' ? 1.64 : name === 'found-socks' ? 1.25 : 0.78, t => room.move(name, t));
+    const duration = name === 'eighth-train' ? 2.44 : name === 'snail-reward' ? 1.64 : name === 'found-socks' ? 1.25 : 0.78;
+    if (room) await this.transition(animate, duration, t => room.move(name, t));
   }
 
   async courtMove(cue: BlueMove, animate: boolean) {

@@ -31,3 +31,21 @@ test('a rescued passenger is no longer on the list of things to do', () => {
   expect(hearing()).toContain('passengers walked out');
   expect(hearing()).not.toContain('Get the passengers out');
 });
+
+test('the motion in your pocket is not a report that the train got through', () => {
+  for (const [result, task, settled] of [
+    ['flats', 'Help the Bells', 'live on Eighth'],
+    ['roof', 'Help Kavi', 'took the high road'],
+    ['divide', 'Meet the passengers', 'Four cars of belongings left below'],
+  ] as const) {
+    const w = new World(newTale(PREMADES[0]!));
+    w.flag('market-hearing');
+    w.flag('city-' + result);
+    const notice = () => storyItems(w.tale).find(x => x.name === 'The night hearing')!.text;
+    expect(notice()).toContain(task);
+    expect(notice()).not.toContain(settled);
+    w.flag('drivers-class');
+    expect(notice()).toContain(settled);
+    expect(notice()).not.toContain(task);
+  }
+});

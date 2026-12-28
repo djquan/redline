@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { batchSolids, box, cyl, glow, mat, sign } from './solids';
 
 /** Small enough to go through the flap. White toes and a clipped left ear. */
-function anchovy() {
+export function anchovy() {
   const cat = new THREE.Group();
   cat.name = 'anchovy';
   const fur = mat('#3a3241'), socks = mat('#fcf0d9'), eyes = glow('#cfea88', 0.6);
@@ -14,6 +14,7 @@ function anchovy() {
     cyl(cat, dx === 1 ? 0.07 : 0, 0.16, dx === 1 ? 0.17 : 0.24, dx * 0.19, 0.97, 0.06, fur, 4);
   }
   box(cat, 0.15, 0.15, 0.065, 0, 0.59, 0.35, socks);
+  box(cat, 0.097, 0.069, 0.048, 0, 0.69, 0.391, mat('#ff8c88'));
   box(cat, 0.17, 0.26, 0.095, 0, 0.35, 0.24, socks);
   box(cat, 0.66, 0.13, 0.13, -0.48, 0.04, -0.1, fur).rotation.y = 0.2;
   return batchSolids(cat, [fur, socks]);

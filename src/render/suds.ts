@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { SudsMove } from '../story/director';
+import { streetLift } from './eighth';
 import { snailPin } from './masterworks';
 import { washer } from './laundry';
 import { box, mat, sign } from './solids';
@@ -62,19 +63,20 @@ function filter() {
 function laundryWall(night: boolean) {
   const { panel, round, cord, finish } = swatch('suds-wall');
   const jade = '#296668', teak = '#8b552e';
-  panel(jade, 39.99, 6.21, 0.26, 20, 3.1, -0.2);
+  panel(jade, 39.99, 3.12, 0.26, 20, 1.55, -0.2);
+  panel(jade, 39.99, 0.7, 0.26, 20, 5.87, -0.2);
   for (let i = 0; i < 10; i++) {
     const x = 2 + 4 * i;
     panel(mint, 3.87, 2.8, 0.12, x, 1.5, -0.01);
-    panel(ink, 3.85, 2.62, 0.1, x, 4.35, -0.03);
-    panel(night ? '#234569' : '#83c9e1', 3.5, 2.38, 0.11, x, 4.35, 0.04);
-    panel(ink, 0.12, 2.36, 0.18, x, 4.35, 0.098);
+    for (const dx of [-1.88, 1.88]) panel(ink, 0.25, 2.62, 0.1, x + dx, 4.35, -0.03);
+    if (!night || i >= 4) panel(night ? '#234569' : '#83c9e1', 3.5, 2.41, 0.11, x, 4.35, 0.04);
+    if (!night || i >= 4) panel(ink, 0.12, 2.36, 0.18, x, 4.35, 0.098);
     panel(ink, 3.56, 0.1, 0.18, x, 4.86, 0.1);
     for (const y of [2.94, 5.76]) panel(china, 3.89, 0.11, 0.53, x, y, 0.09);
   }
   panel(ink, 40.1, 0.21, 0.68, 20, 6.21, -0.1);
   round(brass, 0.095, 0.095, 39.87, 20, 2.6, 0.22).rotation.z = Math.PI / 2;
-  for (const x of [5, 19, 27]) {
+  for (const x of night ? [19, 27] : [5, 19, 27]) {
     cord(ink, 0.028, [[x - 4, 5.71, 0.5], [x, 4.93, 0.65], [x + 4, 5.71, 0.5]]);
     for (let i = -2; i <= 2; i++) {
       const u = x + i * 1.4, y = 4.93 + i * i * 0.098;
@@ -202,6 +204,7 @@ function littleReward() {
 }
 
 export function suds(set: THREE.Group, night: boolean) {
+  const arrival = night && streetLift(set);
   const drums = set.getObjectsByProperty('name', 'washer-drum');
   const prize = littleReward(), big = runawayDoor(), coin = quarter(), trap = filter(), ring = keys();
   const paid = returned('red-return', '#cf493a'), white = returned('white-return', '#e0e7d3');
@@ -213,10 +216,23 @@ export function suds(set: THREE.Group, night: boolean) {
     stack.rotation.y = Math.sin(x) * 0.12;
     set.add(stack);
   }
+  if (night) {
+    const small = sock('dots');
+    small.position.set(0.01, 0, 0.18);
+    small.scale.setScalar(0.41);
+    box(small, 0.34, 0.48, 0.06, 0.35, 0.38, 0.16, mat('#fffbcb'));
+    big.pair.add(small);
+    big.pair.rotation.y = 0.66;
+    big.pair.position.z = 0.19;
+    paid.add(big.pair);
+  }
   let quiet = false;
   return {
     move(cue: SudsMove, t: number) {
       switch (cue) {
+        case 'eighth-train':
+          if (arrival) arrival(t);
+          break;
         case 'snail-reward':
           prize.g.visible = true;
           prize.g.position.x = 23 - (1 - t) * 0.79;

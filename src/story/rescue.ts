@@ -27,10 +27,27 @@ async function onEighth(d: Director, w: World) {
     : take.id === 'door' ? 'Three neighbors lift the door onto the bus. Ada opens it and goes through to her seat.'
     : 'Each pencil mark makes the journey. Even the one for Anchovy.');
   await d.say(ALBA, 'That’s thirty. Bring them up.');
-  await d.scene('laundry', 'night');
-  await d.crowd([here(ALBA, 'alba', 6, 5, 9, 5), here(SYLVIE, 'sylvie', 7, 6, 6, 5), here(ADA, 'ada', 7, 7, 6, 5)]);
+  await d.scene('laundry', 'night', { marks: [{ x: 10, y: 4 }, { x: 10, y: 3 }, { x: 9, y: 4 }, { x: 9, y: 3 }] });
+  await d.crowd([here(ALBA, 'alba', 10, 2, 7, 0), here(SYLVIE, 'sylvie', 13, 2, 12, 2), here(ADA, 'ada', 13, 3, 12, 1)]);
+  await d.showObject(take.id === 'plank' ? 'salvage-plank' : take.id === 'strip' ? 'salvage-strip' : 'salvage-door', true);
+  if (w.has('suds-spared') || w.has('suds-open') || w.has('matched-pair') || w.has('dry-flats')) {
+    await d.showObject(w.has('suds-spared') && !w.has('red-returned') ? 'white-return' : 'red-return', true);
+    if (w.has('matched-pair')) await d.showObject('found-socks', true, false);
+  }
+  await d.showObject('washer-quiet', true, false);
+  await d.look({ x: 3.1, y: -0.89 }, 0.73);
+  await d.showObject('eighth-train', true);
   await d.say(null, 'The windows of the laundry go white. A train stands where the houses stood. The noise takes a long time to arrive.');
   await d.say(ALBA, 'All twelve cars. They’re getting out at both ends.');
+  await d.look({ x: 11.9, y: 1.54 }, 0.4);
+  await d.say(null, take.id === 'plank' ? 'The boards have lined up outside the lift. Anchovy walks up and down until he finds the one that squeaks. He sits on it.'
+    : take.id === 'door' ? 'Ada props the door up in the middle of the laundry. Anchovy walks right round it to get to the flap.'
+    : 'Ada leans the strip against a suitcase. With the stub of a pencil she writes a date next to the lowest mark. Anchovy’s first night on Eighth.');
+  if (w.has('matched-pair') || w.has('suds-spared')) {
+    await d.look({ x: 14.37, y: 0.04 }, 0.46);
+    await d.say(null, w.has('matched-pair') ? 'The two little socks on Big Red have been joined by a third. It’s still got a price tag on it.'
+      : 'The machine you spared has come back with another extension cord. A woman on the fourth floor has plugged her reading lamp into it.');
+  }
   if (w.has('dry-flats')) {
     const water = await d.choose(ALBA, 'The clinic’s got enough water for one more night. After that we’re carrying it up from the canal.', [
       ...only(w.has('blue-air'), { id: 'fin', text: 'Ask Fin to lend a team of divers.', why: 'Both wards can breathe' }),
