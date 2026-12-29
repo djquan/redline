@@ -174,7 +174,10 @@ export const DEPOT: Chapter = {
       await d.look({ x: 2.6, y: 5.7 }, 0.93);
       await d.say(SYLVIE, 'There’s the passenger train, across the pit. When those wheels stop a walkway slides out. We can get them out.');
     }
-    if (w.has('bag-home')) await d.say(null, 'The handwriting on Ada’s form matches the slip in Sylvie’s school bag. Even the little blot where the pen caught on the B.');
+    if (w.has('bag-home')) {
+      await d.look({ x: 8.5, y: 3 }, 1.07, { acting: 'both-forms' });
+      await d.say(null, 'The handwriting on Ada’s form matches the slip in Sylvie’s school bag. Even the little blot where the pen caught on the B.');
+    }
     await hounds(d, w);
     await d.look({ x: 9.5, y: 3.5 }, 0.87);
     await walkway(d, w);

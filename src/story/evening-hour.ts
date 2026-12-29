@@ -117,7 +117,7 @@ async function luggage(d: Director, w: World) {
   await d.look(luz.at, 0.66);
   await d.say(LUZ, 'We’ve got two shifts on the board downstairs now. One to take the calls and one to see the first one gets their dinner.');
   if (w.has('bag-waiting')) {
-    await d.look({ x: 11.52, y: 4.68 }, 0.51);
+    await d.look({ x: 11.52, y: 4.68 }, 0.51, { acting: 'bag-corner' });
     await d.say(null, 'Hanging from the cart is the school bag May rescued. A corner of the flap has come loose. Four letters in purple ink. SYLV.');
     const pick = await d.choose(LUZ, 'Know anybody?', [
       { id: 'deliver-bag', text: '“Sylvie Bell. I’m going there tomorrow.”' },

@@ -15705,7 +15705,11 @@ test('Room Nine keeps the handle, low bell rope and mirror in place after a relo
   await reach(page, '.marker:has-text("exercise book")');
   await expect(page.locator('.dialogue')).toContainText('a quay');
   await reach(page, '.marker:has-text("Ask about Ada")');
+  await reach(page, '.dialogue:has-text("still on the trip") .next');
+  await expect(page.locator('.dialogue')).toContainText('making a fist');
+  for (const id of ['family-print', 'school-print']) await expect.poll(() => readableInsert(page, id)).toBe(true);
   await reach(page, '[data-choice=younger]');
+  expect(await readableInsert(page, 'school-print')).toBe(false);
   await reach(page, '.dialogue:has-text("over the fence") .next');
   await expect.poll(async () => (await saved(page)).tale.flags).toContain('find-nico');
   const t = (await saved(page)).tale;
@@ -15739,7 +15743,11 @@ test('the journal tracks favors while the pack keeps the story after you move on
   await page.locator('.pack [data-back]').tap();
   await reach(page, '.marker:has-text("Ask about Ada")');
   await reach(page, '[data-choice=ask-now]');
+  await reach(page, '.dialogue:has-text("still on the trip") .next');
+  await expect(page.locator('.dialogue')).toContainText('making a fist');
+  for (const id of ['family-print', 'school-print']) await expect.poll(() => readableInsert(page, id)).toBe(true);
   await reach(page, '[data-choice=paper]');
+  expect(await readableInsert(page, 'school-print')).toBe(false);
   await reach(page, '.dialogue:has-text("over the fence") .next');
   await expect.poll(async () => (await saved(page)).tale.flags).toContain('find-nico');
   expect((await saved(page)).tale.flags).not.toContain('delivered-maren');
@@ -16706,6 +16714,7 @@ for (const link of ['calls', 'post', 'radio'] as const) test('The Evening Hour �
     await reach(page, '.marker:has-text("Lost Property")');
     await reach(page, '.dialogue:has-text("two shifts on the board") .next');
     await expect(page.locator('.dialogue:visible')).toContainText('Four letters');
+    await expect.poll(() => readableInsert(page, 'sylv-label')).toBe(true);
     const onCart = () => page.evaluate(() => {
       const { stage } = window.redline;
       const bag = stage.world.getObjectByName('school-bag');
@@ -16863,6 +16872,9 @@ test('Nine Today · read the flags with Grukka and share the prize in a tie', as
     const bag = stage.world.getObjectByName('school-bag')!, hand = stage.units.get('extra-sylvie')!.actor.grip('off')!;
     return bag.getWorldPosition(bag.position.clone()).distanceTo(hand.getWorldPosition(hand.position.clone()));
   })).toBeLessThan(0.01);
+  await reach(page, '.dialogue:has-text("Where do I sign") .next');
+  await expect(line).toContainText('The S still tilts');
+  await expect.poll(() => readableInsert(page, 'sylvie-receipt')).toBe(true);
   await reach(page, '[data-choice=cake-stay]');
   await reach(page, '.dialogue:has-text("One flame") .next');
   const t = (await saved(page)).tale;
@@ -17660,8 +17672,11 @@ test('the blue records bring Clancy home and give Vera back her first dance', as
   test.setTimeout(100_000);
   await page.setViewportSize({ width: 412, height: 570 });
   await openStory(page, 'depot', tale(['pip'], w => {
-    w.end('open'); w.tale.level = 7; w.flag('blue-whistle');
+    w.end('open'); w.tale.level = 7; w.flag('blue-whistle'); w.flag('bag-home'); w.flag('city-divide');
   }), 7, { reduceMotion: true });
+  await reach(page, '.dialogue:has-text("I didn’t sign this") .next');
+  await expect(page.locator('.dialogue')).toContainText('little blot');
+  for (const id of ['ada-form', 'sylvie-form']) await expect.poll(() => readableInsert(page, id)).toBe(true);
   await reach(page, '[data-choice=call-clancy]');
   await expect(page.locator('.dialogue')).toContainText('square dents');
   await expect.poll(() => readableInsert(page, 'works-whistle')).toBe(true);
@@ -19754,6 +19769,14 @@ for (const width of [344, 740]) test('the backward five on the school bag matche
   await page.locator('.dialogue .next').tap();
   await expect(page.locator('.dialogue')).toContainText('my school bag');
   expect(await match()).toBe(false);
+  await page.locator('.dialogue .next').tap();
+  await expect(page.locator('.dialogue')).toContainText('a little locked tin');
+  await expect.poll(() => readableInsert(page, 'sylvie-trip')).toBe(true);
+  expect(await page.evaluate(() => ['glue-pot', 'wrapped-biscuit', 'tooth-tin'].every(id =>
+    window.redline.stage.world.getObjectByName(id)?.visible))).toBe(true);
+  await page.locator('.dialogue .next').tap();
+  await expect(page.locator('.dialogue')).toContainText('sixty years');
+  expect(await readableInsert(page, 'sylvie-trip')).toBe(false);
   await reach(page, '.dialogue:has-text("thirty of us") .next');
   await expect.poll(async () => (await saved(page)).tale.flags).toContain('bag-home');
 });
@@ -19780,6 +19803,8 @@ for (const radio of [true, false]) test('the market lift brings May, a crowd and
       car: visible(stage.world.getObjectByName('market-coach')), party: Array.from(stage.units.keys()).filter(id => id.startsWith('extra-rider-')).length,
       door: stage.world.getObjectByName('coach-door-right')?.position.x, may: visible(stage.units.get('extra-may')?.actor.root),
       bag: visible(bag), owner,
+      close: !!bag && Math.abs(stage.project(bag.localToWorld(bag.position.clone().set(0.5, 0, 0))).x -
+        stage.project(bag.localToWorld(bag.position.clone().set(-0.5, 0, 0))).x) > 45,
     };
   });
   const line = page.locator('.dialogue:visible');
@@ -19788,10 +19813,10 @@ for (const radio of [true, false]) test('the market lift brings May, a crowd and
   await reach(page, radio ? '[data-choice=roll]' : '[data-choice=list]');
   await expect(line).toContainText(radio ? 'S. B.' : 'first watch');
   if (radio) await line.locator('.next').tap();
-  await expect.poll(stage).toMatchObject({ owner: radio ? 'sylvie' : 'luz', bag: true });
+  await expect.poll(stage).toMatchObject({ owner: radio ? 'sylvie' : 'luz', bag: true, close: true });
   await page.reload();
   await page.getByRole('button', { name: /^Continue/ }).tap();
-  await expect.poll(stage).toMatchObject({ party: 9, owner: radio ? 'sylvie' : 'luz', bag: true, door: expect.closeTo(1.72) });
+  await expect.poll(stage).toMatchObject({ party: 9, owner: radio ? 'sylvie' : 'luz', bag: true, close: true, door: expect.closeTo(1.72) });
   await reach(page, '.dialogue:has-text("thirty of us") .next');
   await expect.poll(async () => (await saved(page)).tale.flags).toContain(radio ? 'bag-home' : 'bag-waiting');
 });

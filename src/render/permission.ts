@@ -51,11 +51,18 @@ function lunch(g: Pen, answer: boolean) {
   g.stroke(new Path2D('M710 440 q12 -29 27 -6 q15 -33 30 -6 q15 -30 27 -6 q16 -29 27 -7 q18 -30 29 -5 q18 -26 33 0'));
 }
 
-export function bellSignature(g: Pen) {
+export function bellSurname(g: Pen) {
   g.fillStyle = black; g.font = 'italic 75px Alegreya, serif';
-  g.fillText('Niles', 270, 204, 168); g.fillText('ell', 568, 204);
+  g.fillText('ell', 556, 204);
   g.lineWidth = 8; g.strokeStyle = black;
   g.stroke(new Path2D('M472 214 Q479 148 492 133 C560 107 579 151 480 168 C411 182 516 250 546 203 Q562 160 478 167'));
+  g.beginPath(); g.arc(486, 167, 11, 0, Math.PI * 2); g.fill();
+  g.beginPath(); g.arc(477, 151, 4, 0, Math.PI * 2); g.fill();
+}
+
+export function bellSignature(g: Pen) {
+  bellSurname(g);
+  g.fillText('Niles', 270, 204, 168);
   spectacles(g, 161, 168, 0.67); spectacles(g, 786, 168, 0.85);
 }
 

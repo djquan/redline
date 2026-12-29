@@ -11,6 +11,8 @@ import { cyl, glow } from './solids';
 import { type Cab, dressCars, lendCarriage, seatDrivers, takingTheStrain } from './school-train';
 import { rollingRoad, transferSlip } from './depot';
 import { RAIL_START, RAIL_END } from '../rules/trolley';
+import { separateCopies } from './carbon';
+import { compareForms, schoolThings, underFlap } from './school-bag';
 import { marketLift, matchingFives, schoolBag } from './market-lift';
 import { flowersCase } from './flowers-case';
 import { insoles, recordSleeve, timeCard } from './mornings';
@@ -1108,6 +1110,10 @@ export class Stage {
     if (typeof shot === 'object' && 'stationPrint' in shot) return this.insert(stationPrint(shot.stationPrint));
     if (typeof shot === 'object' && 'survey' in shot) return this.insert(purchaseOrder(shot.survey, shot.reading));
     if (shot === 'four-fares') return this.insert(fourFares());
+    if (shot === 'bag-contents') return this.insert(schoolThings());
+    if (shot === 'bag-corner' || shot === 'bag-signed') return this.insert(underFlap(shot === 'bag-signed'));
+    if (shot === 'separate-copies') return this.insert(separateCopies());
+    if (shot === 'both-forms') return this.insert(compareForms());
     if (shot === 'matching-fives') return this.insert(matchingFives());
     if (shot === 'street-map') return this.insert(streetMap());
     if (shot === 'noon-card') return this.insert(timeCard());
@@ -1166,7 +1172,7 @@ export class Stage {
     this.cutCamera = true;
     if (typeof shot === 'object' && 'pulling' in shot) return this.bounceLight(act, new THREE.Vector3(0.45, 3.15, 0.4));
     if (typeof shot === 'object' && 'homecoming' in shot) return this.bounceLight(act, new THREE.Vector3(1.37, 1.99, 2.48));
-    if (shot === 'cat-shoes' || shot === 'still-hot') return this.bounceLight(act, new THREE.Vector3(1.7, 1.4, 2.25));
+    if (shot === 'bag-luz' || shot === 'bag-sylvie' || shot === 'cat-shoes' || shot === 'still-hot') return this.bounceLight(act, new THREE.Vector3(1.7, 1.4, 2.25));
     if (shot === 'twelve-lines' || shot === 'read-back') return this.bounceLight(act, new THREE.Vector3(0.5, 1.3, 2.4));
     if (shot === 'violet-reads') return this.bounceLight(act, new THREE.Vector3(1.35, 1.6, 3.3));
     if (shot === 'fox-glove' || shot === 'tap-reply' || shot === 'star-reply') return this.bounceLight(act, new THREE.Vector3(1.2, 1.56, 2.36));

@@ -152,6 +152,7 @@ async function bag(d: Director, w: World) {
   if (w.has('deliver-bag')) {
     await d.say(null, 'You hand Sylvie the bag May caught as the luggage cars went under. She puts her hand through the strap. It won’t go past her elbow.');
     await d.say(SYLVIE, 'Where do I sign?');
+    await d.look({ x: 12, y: 4 }, 0.54, { acting: 'bag-signed' });
     await d.say(null, 'She signs beside the little purple letters under the flap. The S still tilts to the left.');
     w.flag('bag-home');
   } else if (w.has('tell-bag')) {

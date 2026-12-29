@@ -28,6 +28,7 @@ async function permission(d: Director, w: World) {
   await d.say(MISS_KEENE, 'Here. A white sheet for the family. A blue sheet underneath for the school. Whatever you put on the top comes through on the bottom.');
   await d.say(SYLVIE, 'Dad signed the white one. We went on the trip. We came back in time for lunch.');
   await d.say(GIRL, 'I signed the blue one. We’re still on the trip.');
+  await d.look({ x: 9.8, y: 2.6 }, 0.78, { acting: 'separate-copies' });
   await d.say(null, 'Etta separates the sheets. You can see the print of a small left hand on both. The white one has a cut across the thumb. The blue one is making a fist.');
   const ask = await d.choose(MISS_KEENE, 'It took me a year to work out there were two of each child. By then I knew this lot rather well.', [
     { id: 'family', text: 'Why haven’t you taken them home?' },

@@ -1,3 +1,4 @@
+import { receiveBag } from './school-bag';
 import { halfHouse } from './half-house';
 import { playFetch } from './fetch';
 import { firstBite } from './club';
@@ -376,6 +377,8 @@ export function performanceFor(shot: ActingShot, at: THREE.Vector3, cast: Readon
     return player && friend && lastEvening(shot, at, cast, player.actor, friend, set);
   }
   switch (shot) {
+    case 'bag-luz': case 'bag-sylvie':
+      return receiveBag(shot === 'bag-luz' ? 'luz' : 'sylvie', at, cast);
     case 'height-rubbing': case 'cat-shoes': case 'clock-roll': case 'reversed-roll':
       return kitchenClue(shot, at, cast, set);
     case 'fetch-boy': case 'fetch-roll': case 'fetch-bluff': case 'fetch-pear':
