@@ -1,3 +1,4 @@
+import { nightCounter } from './night-counter';
 import type { Director, Speaker } from './director';
 import { FLOWERS } from './rescue';
 import { foundBefore } from './pack';
@@ -43,6 +44,8 @@ export async function tomatoSeeds(d: Director, w: World) {
 }
 
 export async function dressMarket(d: Director, w: World) {
+  const counter = nightCounter(w.tale);
+  if (counter) await d.showObject(counter.id, true, false);
   if (w.has('market-back')) await d.showObject('glass-cord', true, false);
   if (w.has('first-catch')) await d.showObject('stall-fish', true, false);
   if (!w.has('one-each') && !w.has('market-box')) return;

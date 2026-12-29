@@ -1,3 +1,4 @@
+import { firstCustomer } from './night-counter';
 import { anHour } from './an-hour';
 import { workCar, yellowDog, type WorkCar } from './work-car';
 import { windowSign } from './window-sign';
@@ -80,6 +81,7 @@ async function lastCall(d: Director, w: World) {
   await d.say(visitor, present === 'quilt' ? 'They said there’s a place over the bakery. I can smell it from here. I wonder if I’ll be able to sleep.'
     : present === 'directory' ? 'Do you know the way up to the clock? I’m told there’s a lady wants bees on her roof. I’ve got the suit with me.'
     : 'I was walking the wrong way till the red light came on. Did you know you can see it in the glass from both sides?');
+  await firstCustomer(d, w, late);
   w.flag('first-arrival');
 }
 

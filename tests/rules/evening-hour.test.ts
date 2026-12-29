@@ -55,3 +55,23 @@ test.each(['calls', 'post', 'radio'] as const)('Harry finds his father through t
   expect(!!copy).toBe(link === 'post');
   if (copy) expect(copy.text).toContain('Harry');
 });
+
+for (const [order, silver, detail] of [
+  ['counter-tea', 0, 'blue cup'], ['counter-soup', 36, 'pepper'], ['counter-road', 90, 'second bag'],
+] as const) test('The night counter serves its first customer · ' + order, async () => {
+  let purse = 0;
+  const trip = (quit: number) => read(52, { fullCampaign: true, through: 'home-service', quit,
+    visit: ids => ['soup-news', 'blue-wire'].find(id => ids.includes(id)),
+    lean: (cs, w) => {
+      if (cs.some(c => c.id === 'joe-counter')) purse = w.tale.silver;
+      return ['joe-counter', order].find(id => cs.some(c => c.id === id));
+    } });
+  const a = await trip(0), b = await trip(0.18);
+  expect(a.problems).toEqual([]);
+  expect(b.problems).toEqual([]);
+  expect(b.tale).toEqual(a.tale);
+  expect(a.tale.flags).toEqual(expect.arrayContaining(['joe-offer', order, 'counter-open']));
+  expect(a.tale.silver).toBe(purse - silver);
+  expect(a.lines.join(' ')).toContain(detail);
+  expect(cityPapers(a.tale).find(x => x.name === 'Joe’s night counter')?.text).toContain(detail);
+});

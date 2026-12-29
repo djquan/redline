@@ -23,7 +23,7 @@ import { homeGlass, cakeNote } from './home-service';
 import { otherPlatform } from './other-platform';
 import { pilotBoat, tallyLights } from './pilot-boat';
 import { outfielder, partyBreeze, toss } from './ball-field';
-import { eveningService, porchlight } from './market';
+import { eveningService, porchlight, supperShelf } from './market';
 import { littleField, lunchBag, seedPrint } from './barley';
 import { rollBook } from './night-class';
 import { followBell, hillLanding, lifeline, saucer } from './saucer';
@@ -1453,6 +1453,7 @@ export class Stage {
     if (visible && name === 'other-platform' && !this.set.getObjectByName(name)) this.set.add(otherPlatform());
     if (visible && name.startsWith('porchlight-') && !this.set.getObjectByName(name)) this.set.add(porchlight(name));
     if (visible && name === 'glass-cord' && !this.set.getObjectByName(name)) this.set.add(glassCord());
+    if (visible && (name === 'counter-tea' || name === 'counter-road' || name === 'counter-soup') && !this.set.getObjectByName(name)) this.set.add(supperShelf(name));
     if (visible && name === 'stall-fish' && !this.set.getObjectByName(name)) this.set.add(pinnedFish());
     if (visible && name.startsWith('service-') && !this.set.getObjectByName(name)) this.set.add(eveningService(name));
     if (name === 'first-controls' && visible && !this.set.getObjectByName(name)) this.set.add(spillways());

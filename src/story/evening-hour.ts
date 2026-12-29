@@ -1,3 +1,4 @@
+import { setCounter } from './night-counter';
 import { SERVICES, type Service } from './services';
 import type { BootShot, Chapter, Director, Speaker } from './director';
 import { dressMarket } from './porchlight';
@@ -120,8 +121,10 @@ async function soup(d: Director, w: World) {
   const reply = await d.choose(JOE, 'Is it all right to ask?', [
     { id: 'joe-ask', text: '“Go on over. Their name’s Em.”' },
     { id: 'joe-wages', text: '“How much?”' },
+    { id: 'joe-counter', text: '“Ask Em. Can I help with the night shift?”', why: 'Sponsor meals or help out' },
   ]);
-  if (reply.id === 'joe-wages') await d.say(JOE, 'Six an hour and all the soup they can stand. I’ll go and see what they say.');
+  if (reply.id === 'joe-counter') await setCounter(d, w, JOE);
+  else if (reply.id === 'joe-wages') await d.say(JOE, 'Six an hour and all the soup they can stand. I’ll go and see what they say.');
   else await d.say(JOE, 'Em. Right. Half a second. I’ll take a sample.');
   w.flag('joe-offer');
 }

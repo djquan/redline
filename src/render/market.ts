@@ -1,3 +1,4 @@
+import type { Counter } from '../story/night-counter';
 import * as THREE from 'three';
 import { batchSolids, box, cyl, glow, mat, sign } from './solids';
 
@@ -163,4 +164,50 @@ export function porchlight(name: string) {
     stand.add(letter);
   }
   return batchSolids(stand, ink);
+}
+
+/** Joe folds a shelf out from the green awning once the fruit sellers close. */
+export function supperShelf(name: Counter) {
+  const g = new THREE.Group();
+  g.name = name;
+  g.position.set(22.1, 0, 4.23);
+  const oak = mat('#844627'), pine = mat('#e0a460'), enamel = mat('#fff1c4'), teal = mat('#19635a');
+  const berry = mat('#bf3721'), blue = mat('#317aca'), green = mat('#8bb832'), gold = mat('#e89e2d');
+  const tea = name === 'counter-tea', road = name === 'counter-road';
+  box(g, 3.87, 0.14, 0.86, 0, 1.14, 0, pine);
+  for (const x of [-1.68, 1.68]) box(g, 0.13, 1.06, 0.13, x, 0.22, -0.06, oak).rotation.x = 0.65;
+  const text = tea ? 'HOT TEA' : road ? 'BREAKFAST' : 'HOT SOUP';
+  const face = box(g, 3.36, 0.84, 0.1, 0, 0.32, 0.43,
+    sign([{ text, size: 90, color: '#ffefbc', weight: 900 }], 3.36, 0.84, tea ? '#15416a' : road ? '#236649' : '#a8241e'));
+  face.name = 'counter-sign';
+  face.rotation.x = -0.25;
+  if (road) {
+    for (const x of [-1.5, -0.88, -0.26, 0.36]) {
+      box(g, 0.55, 0.67, 0.48, x, 1.28, 0, pine);
+      box(g, 0.57, 0.15, 0.28, x, 1.89, 0.05, oak).rotation.z = 0.08 * x;
+      box(g, 0.28, 0.19, 0.02, x, 1.57, 0.25, enamel);
+    }
+    for (const x of [1, 1.48]) {
+      cyl(g, 0.23, 0.17, 0.36, x, 1.28, 0, x === 1 ? green : berry, 9);
+      cyl(g, 0.025, 0.03, 0.13, x, 1.62, 0, oak).rotation.z = -0.25;
+    }
+  } else {
+    cyl(g, 0.41, 0.34, 0.67, -1.33, 1.28, 0, teal);
+    cyl(g, 0.27, 0.44, 0.12, -1.33, 1.95, 0, gold);
+    cyl(g, 0.095, 0.095, 0.1, -1.33, 2.07, 0, oak);
+    if (tea) {
+      for (const x of [-0.54, 0.12, 0.78, 1.44]) {
+        const paint = x === 1.44 ? blue : enamel;
+        box(g, 0.18, 0.2, 0.07, x + 0.24, 1.35, 0, paint);
+        cyl(g, 0.23, 0.19, 0.35, x, 1.28, 0, paint);
+        cyl(g, 0.2, 0.2, 0.01, x, 1.63, 0, oak);
+      }
+    } else {
+      for (const x of [-0.38, 0.47, 1.32]) for (let i = 0; i < 4; i++) {
+        cyl(g, 0.38, 0.21, 0.24, x, 1.28 + i * 0.13, 0, berry);
+        cyl(g, 0.38, 0.38, 0.035, x, 1.51 + i * 0.13, 0, enamel);
+      }
+    }
+  }
+  return batchSolids(g, [oak, pine, enamel, teal, berry, blue, green, gold]);
 }

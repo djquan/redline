@@ -23632,3 +23632,53 @@ for (const [width, height] of [[344, 570], [750, 390]] as const) {
     }
   });
 }
+
+for (const [order, silver, width, height, detail] of [
+  ['tea', 0, 345, 647, 'blue cup'], ['soup', 36, 733, 345, 'pepper'], ['road', 90, 402, 710, 'second bag'],
+] as const) test('Joe’s night counter · ' + order + ' from the offer to the last arrival', async ({ page }) => {
+  await page.setViewportSize({ width, height });
+  await openStory(page, 'evening-hour', tale(['pip', 'maren'], w => {
+    w.end('seated'); w.tale.level = 10; w.tale.silver = silver;
+    for (const f of ['em-out', 'saw-em', 'city-divide', 'market-box', 'bag-waiting']) w.flag(f);
+  }), 83, { reduceMotion: true });
+  await reach(page, '[data-choice=find-boot]');
+  await reach(page, '.marker:has-text("Joe’s offer")');
+  await reach(page, '[data-choice=joe-counter]');
+  await advanceTo(page, '[data-choice=counter-tea]');
+  await expect(page.locator('[data-choice=counter-soup]')).toHaveCount(silver >= 36 ? 1 : 0);
+  await expect(page.locator('[data-choice=counter-road]')).toHaveCount(silver >= 90 ? 1 : 0);
+  await page.locator('[data-choice=counter-' + order + ']').tap();
+  await expect.poll(() => readableInsert(page, 'counter-sign')).toBe(true);
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect.poll(() => readableInsert(page, 'counter-sign')).toBe(true);
+  await reach(page, '.marker:has-text("blue phone")');
+  await expect(page.locator('.dialogue')).toContainText('I know that ring');
+  const t = (await saved(page)).tale;
+  expect(t.silver).toBe(0);
+  expect(t.flags).toContain('counter-' + order);
+  await openStory(page, 'home-service', t, 97, { reduceMotion: true });
+  await reach(page, '[data-choice=send-sign]');
+  await advanceTo(page, '.dialogue:has-text("' + detail + '") .next');
+  await expect.poll(() => readableInsert(page, 'counter-sign')).toBe(true);
+  await page.locator('.open-pack').tap();
+  await page.locator('.pack-views').getByText('Story').tap();
+  await expect(page.locator('.story-items')).toContainText(detail);
+});
+
+test('Joe still asks Em if you leave him to the night shift', async ({ page }) => {
+  await page.setViewportSize({ width: 720, height: 370 });
+  await openStory(page, 'evening-hour', tale(['maren'], w => {
+    w.end('dark'); w.tale.level = 10; w.tale.silver = 101; w.flag('em-out');
+  }), 91, { largeText: true });
+  await reach(page, '[data-choice=swap-boot]');
+  await reach(page, '.marker:has-text("Joe’s offer")');
+  await reach(page, '[data-choice=joe-counter]');
+  await reach(page, '[data-choice=counter-pass]');
+  await reach(page, '.marker:has-text("blue phone")');
+  await expect(page.locator('.dialogue')).toContainText('I know that ring');
+  const { silver, flags } = (await saved(page)).tale;
+  expect(silver).toBe(101);
+  expect(flags).toContain('joe-offer');
+  expect(flags.some(f => f.startsWith('counter-'))).toBe(false);
+});

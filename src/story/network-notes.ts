@@ -1,3 +1,4 @@
+import { nightCounter } from './night-counter';
 import { workCars, yellowDog } from './work-car';
 import { permission, paperText, paperAnswer } from './permission';
 import { windowSign } from './window-sign';
@@ -166,6 +167,8 @@ export function cityPapers(t: Tale) {
     : has('connected-em') ? 'A friend at the Nine Locks. You sometimes hear her bell when you turn on a tap.'
     : 'One ring to ask ' + ray + ' to play. Two to go home. She can hear you from the signal box.' });
   if (has('birthday-list')) items.unshift({ icon: 'note', name: 'Em’s guest list', text: invitation(t), picture: supperPair(t) ? 'chairs' : has('em-signed') || windowSign(t) ? 'charcoal' : undefined });
+  const counter = nightCounter(t);
+  if (counter) items.push({ icon: 'note', name: 'Joe’s night counter', text: counter.note + (has('counter-open') ? ' ' + counter.after : ' Joe will take the first night.') });
   if (has('first-catch')) items.push({ icon: 'note', name: 'Harry’s first catch', picture: 'first-catch',
     text: 'The carbon copy of the very first Letter Train delivery. Harry drew his father a fish. Two pounds. Three pounds. Five pounds.' });
   if (link === 'post' && has('yellow-gloves')) items.push({ icon: 'note', name: 'Six Fingers', picture: 'six-fingers',
