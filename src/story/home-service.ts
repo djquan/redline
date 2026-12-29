@@ -87,10 +87,11 @@ async function lastCall(d: Director, w: World) {
     await d.look(at, 0.34);
     await d.walk('extra-traveller', [{ x: 9, y: 3 }, { x: 9, y: 2 }]);
     await d.say(null, meal.first);
+    if (meal.id === 'counter-tea') await d.look(at, 0.34, { acting: 'blue-sailboat' });
     await d.say(late, meal.answer);
     w.flag('counter-open');
     if (meal.id === 'counter-road') {
-      const boy = { name: 'The boy from the window', look: { ...TRAVELLER, hair: '#391e16', cloth: '#d85d3d', scale: 0.69, features: ['cap' as const] }, holding: { main: 'green-apple' } };
+      const boy = { name: 'The boy from the window', look: { ...TRAVELLER, hair: '#391e16', cloth: '#d85d3d', scale: 0.69, features: ['cap' as const] }, holding: { off: 'green-apple' } };
       await d.crowd([desk, here(late, 'traveller', 9, 2, 10, 2), here(boy, 'apple-boy', 11, 2, 10, 2),
         ...(w.has('yellow-dog') ? [here(dog, 'yellow', 13, 5, 12, 4)] : [])]);
       await d.walk('extra-apple-boy', [{ x: 10, y: 2 }]);

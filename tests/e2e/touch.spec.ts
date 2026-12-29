@@ -23662,7 +23662,8 @@ for (const [order, silver, width, height, detail] of [
   await advanceTo(page, '.dialogue:has-text("' + detail + '") .next');
   await expect.poll(() => readableInsert(page, 'counter-sign')).toBe(true);
   await page.locator('.dialogue .next').tap();
-  await expect(page.locator('.speaker-name')).toHaveText('The man with the suitcase');
+  await expect(page.getByRole('heading', { name: 'The man with the suitcase' })).toBeVisible();
+  if (order === 'tea') await expect.poll(() => page.evaluate(() => !!window.redline.stage.world.getObjectByName('last-sip'))).toBe(true);
   await page.locator('.dialogue .next').tap();
   const focus = order === 'tea' ? 'silver-minnow' : order === 'soup' ? 'pepper-pot' : 'green-apple';
   await expect.poll(() => page.evaluate(key => {

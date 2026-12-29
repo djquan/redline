@@ -4,7 +4,7 @@ import { swatch } from './wardrobe';
 
 const milk = '#fff2c9', blue = '#1362ba', red = '#c93021';
 
-export function lastDrop() {
+export function lastDrop(empty: boolean) {
   const { cord, finish } = swatch('blue-mug');
   cord(blue, 0.114, [[0.82, 0.52, 0], [1.42, 0.43, 0], [1.39, -0.16, 0], [0.76, -0.49, 0]]);
   const cup = finish();
@@ -19,7 +19,7 @@ export function lastDrop() {
       g.restore();
     }
   });
-  const inside = new THREE.Mesh(new THREE.CylinderGeometry(0.867, 0.754, 1.44, 48, 1, true),
+  const inside = new THREE.Mesh(new THREE.CylinderGeometry(0.867, 0.749, 1.44, 48, 1, true),
     new THREE.MeshStandardMaterial({ color: milk, side: THREE.BackSide }));
   const rim = new THREE.Mesh(new THREE.TorusGeometry(0.905, 0.052, 10, 48), new THREE.MeshStandardMaterial({ color: milk }));
   rim.rotation.x = Math.PI / 2;
@@ -36,9 +36,14 @@ export function lastDrop() {
   fish.rotation.x = -Math.PI / 2;
   fish.position.y = -0.709;
   cup.add(paint, inside, rim, fish);
+  if (!empty) {
+    const tea = swatch('last-sip');
+    tea.round('#974317', 0.79, 0.75, 0.36, 0, -0.514, 0);
+    cup.add(tea.finish());
+  }
   return closeup(cup, true, (time, lift) => {
     cup.position.x = -0.23;
-    cup.rotation.set(0.25 + 1.18 * THREE.MathUtils.smoothstep(time, 0.29, 0.96), -0.42 * (1 - lift), 0.04);
+    cup.rotation.set(0.25 + Number(empty) * 1.18 * THREE.MathUtils.smoothstep(time, 0.29, 0.96), -0.42 * (1 - lift), 0.04);
   });
 }
 

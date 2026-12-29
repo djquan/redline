@@ -1109,7 +1109,7 @@ export class Stage {
     }
     if (typeof shot === 'object' && 'bird' in shot) return this.insert(paperBird(shot.bird));
     if (typeof shot === 'object' && 'whale' in shot) return this.insert(whalePage(shot.whale));
-    if (shot === 'last-drop') return this.insert(lastDrop());
+    if (shot === 'last-drop' || shot === 'blue-sailboat') return this.insert(lastDrop(shot === 'last-drop'));
     if (shot === 'eleven-sneezes') return this.insert(elevenSneezes());
     if (shot === 'shift-insoles') return this.insert(insoles());
     if (typeof shot === 'object' && 'nightRegister' in shot) return this.insert(nightRegister(shot.nightRegister, shot.borrowed));
