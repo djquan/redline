@@ -45,7 +45,7 @@ function palette() {
   return { blue, butter, berry, chocolate, orange, mint, wood, pink, all: [blue, butter, berry, chocolate, orange, mint, wood, pink] };
 }
 
-function orb(g: THREE.Group, x: number, y: number, z: number, r: number, m: THREE.Material) {
+export function orb(g: THREE.Group, x: number, y: number, z: number, r: number, m: THREE.Material) {
   const mesh = new THREE.Mesh(new THREE.SphereGeometry(r, 9, 7), m);
   mesh.position.set(x, y, z);
   mesh.castShadow = mesh.receiveShadow = true;
@@ -187,14 +187,17 @@ export function outfielder(kind: 'sycamore' | 'pear' | 'walking' = 'sycamore') {
   if (kind === 'pear') {
     g.name = 'birthday-pear';
     const mitt = new THREE.Group(), hide = mat('#cc6528'), ball = mat('#fff1de');
-    cyl(g, 0.07, 0.18, 2.21, 1.13, 1.47, 0.55, bark, 7).rotation.z = -1.23;
+    const branch = new THREE.Vector3(2.7, 0.39, 1.43);
+    const arm = cyl(g, 0.11, 0.18, branch.length(), 0, 0, 0, bark, 7);
+    arm.position.copy(branch).multiplyScalar(0.5).y += 1.86;
+    arm.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), branch.normalize());
     orb(mitt, 0, 0, 0, 0.45, hide).scale.z = 0.51;
     for (let i = -2; i < 3; i++) {
       const finger = orb(mitt, i * 0.228, 0.32 - 0.04 * i * i, 0.1, 0.141, hide);
       finger.rotation.z = -i * 0.22; finger.scale.y = 2.1;
     }
-    orb(mitt, 0.05, 0.17, 0.32, 0.212, ball);
-    mitt.position.set(2.2, 3.05, 0.57);
+    orb(mitt, 0.05, 0.17, 0.32, 0.212, ball).name = 'mitt-ball';
+    mitt.position.set(2.7, 2.25, 1.43);
     mitt.rotation.y = 0.69;
     mitt.rotation.z = -0.47;
     g.add(batchSolids(mitt, [hide, ball]));

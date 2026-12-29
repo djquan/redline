@@ -29,7 +29,10 @@ function guests(w: World, em: Required<Speaker>, game?: 'rings' | 'toys') {
 
 async function saturday(d: Director, w: World, em: Required<Speaker>) {
   await d.scene('birthday', 'day');
-  if (w.has('tree-ball')) await d.showObject('birthday-pear', true);
+  if (w.has('tree-ball')) {
+    await d.showObject('birthday-pear', true);
+    if (w.has('shoe-home')) await d.showObject('mitt-ball', false);
+  }
   await d.crowd(guests(w, em));
   await d.look({ x: 10.5, y: 3.7 }, 1.44);
   await d.say(null, 'Saturday. The ball field south of Plover Street. Somebody’s tied a balloon to every place the ball can get stuck.');
@@ -195,7 +198,8 @@ async function outfield(d: Director, w: World) {
   await d.look({ x: 3.3, y: 3.2 }, 0.86);
   if (w.has('shoe-home')) {
     await d.say(NICO, 'He won’t fetch. Here, you try.');
-    await d.say(null, 'You throw the ball. Shoe watches it go. A moment later a small boy comes tearing across the grass with the ball in his mouth.');
+    await d.look({ x: 4, y: 4 }, 0.68, { acting: 'fetch-boy' });
+    await d.say(null, 'You throw the ball. Shoe watches it go. Nico brings it back in his teeth.');
     await d.say(NICO, 'I think I might have done the lesson backwards.');
   } else {
     await d.say(NICO, 'Want to see my picture from yesterday?');
@@ -203,7 +207,8 @@ async function outfield(d: Director, w: World) {
     await d.say(NICO, 'That’s for anybody who comes to school on Monday.');
   }
   if (w.has('tree-ball')) {
-    await d.say(null, 'A pear drops into the grass. It rolls over to Nico and waits.');
+    await d.say(null, w.has('shoe-home') ? 'The six-fifteen pear has her mitt up. Nico pretends he hasn’t seen it.'
+      : 'A pear drops into the grass. It rolls over to Nico and waits.');
     await d.say(NICO, 'I don’t like playing against her. She can get to first and keep one foot on third.');
   }
   if (w.has('spare-room')) await d.say(NICO, 'We still have that spare bed. I’ve put my name on the bottom bunk, though.');
@@ -213,6 +218,30 @@ async function outfield(d: Director, w: World) {
     await d.say(null, 'Nico unfolds a matchbox on the grass. Both passengers are waiting for the return trip.');
   }
   w.flag('party-nico');
+}
+
+async function fetchAgain(d: Director, w: World) {
+  await d.look({ x: 4, y: 4 }, 0.7);
+  const pitch = await d.choose(NICO, 'Give us one more go. I’ll try to stay here this time.', [
+    { id: 'fetch-roll', text: 'Roll the ball to Shoe.' },
+    { id: 'fetch-bluff', text: 'Wind up for a great big throw. Keep the ball.' },
+    ...only(w.has('tree-ball'), { id: 'fetch-pear', text: 'Aim for the mitt on the six-fifteen pear.' }),
+  ]);
+  const play = pitch.id === 'fetch-roll' || pitch.id === 'fetch-pear' ? pitch.id : 'fetch-bluff';
+  w.flag(play);
+  w.flag('played-fetch');
+  await d.look({ x: 4, y: 4 }, 0.68, { acting: play });
+  if (play === 'fetch-roll') {
+    await d.say(null, 'Shoe rolls it back with his nose. Nico makes it half a step before he catches himself.');
+    await d.say(NICO, 'I’m getting good at this.');
+  } else if (play === 'fetch-bluff') {
+    await d.say(null, 'Nico’s halfway to first. Shoe hasn’t taken his eyes off your hand.');
+    await d.say(NICO, 'He knows that one. He does it to me with the good stick.');
+  } else {
+    await d.say(null, 'The ball goes into the mitt. A pear comes back, with one green leaf for a handle.');
+    await d.showObject('mitt-ball', true);
+    await d.say(NICO, 'Yesterday we got six of those and a bus transfer.');
+  }
 }
 
 async function thirdBase(d: Director, w: World, em: Required<Speaker>) {
@@ -261,7 +290,9 @@ async function visit(d: Director, w: World, em: Required<Speaker>) {
         gatherAt: [{ x: 16, y: 12 }, { x: 16, y: 13 }, { x: 17, y: 12 }, { x: 17, y: 13 }] },
       { id: 'party-photo', label: 'Niles · Photograph', at: { x: 17, y: 4 }, actor: 'extra-niles', done: w.has('ball-photo') },
       { id: 'party-bag', label: w.has('deliver-bag') && !w.has('bag-home') ? 'Give Sylvie her bag' : 'Sylvie', at: { x: 12, y: 4 }, actor: 'extra-sylvie', done: w.has('party-sylvie') },
-      { id: 'party-field', label: w.has('shoe-home') ? 'Nico and Shoe' : 'Nico', at: { x: 4, y: 4 }, actor: 'extra-nico', done: w.has('party-nico') },
+      w.has('party-nico') && w.has('shoe-home')
+        ? { id: 'party-fetch', label: 'Play fetch', at: { x: 3, y: 4 }, actor: 'extra-shoe', done: w.has('played-fetch') }
+        : { id: 'party-field', label: w.has('shoe-home') ? 'Nico and Shoe' : 'Nico', at: { x: 4, y: 4 }, actor: 'extra-nico', done: w.has('party-nico') },
       { id: 'party-cake', label: 'Blow out the candles', at: { x: 10, y: 4 }, height: 4.18, purpose: 'lead',
         gatherAt: [{ x: 10, y: 6 }, { x: 11, y: 6 }, { x: 11, y: 7 }, { x: 10, y: 7 }] },
     ]);
@@ -273,6 +304,7 @@ async function visit(d: Director, w: World, em: Required<Speaker>) {
     if (spot === 'party-bag') await bag(d, w);
     if (spot === 'party-photo') await picture(d, w, em);
     if (spot === 'party-field') await outfield(d, w);
+    if (spot === 'party-fetch') await fetchAgain(d, w);
   }
   if (w.has('deliver-bag') && !w.has('bag-home')) await bag(d, w);
 }

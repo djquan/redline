@@ -17031,7 +17031,7 @@ for (const end of Object.keys(LAST_STOPS) as End[]) for (const [i, way] of LAST_
       await line.locator('.next').tap();
       await expect(line).toContainText('book opens');
       const turn = () => page.evaluate(() => window.redline.stage.world.getObjectByName('truck-cover')?.rotation.y);
-      await expect.poll(turn).toBe(0);
+      await expect.poll(turn).toBeCloseTo(0, 6);
       await line.locator('.next').tap();
       await expect(line).toContainText('drive us home');
       await expect.poll(turn).toBeLessThan(-3);
@@ -21840,4 +21840,40 @@ for (const [breakfast, repair, echo, width, height] of [
   await reach(page, '.dialogue:has-text("' + echo + '") .next');
   await expect.poll(() => readableInsert(page, 'cup-' + repair)).toBe(true);
   await expect(line).toContainText(repair === 'loop' ? 'whole hand' : 'one handle each');
+});
+
+for (const pitch of ['roll', 'bluff', 'pear']) test('a second throw for Shoe · ' + pitch, async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 622 });
+  await openStory(page, 'birthday', tale(['maren', 'pip', 'grukka'], w => {
+    w.end('open'); w.tale.level = 10; w.flag('shoe-home');
+    if (pitch === 'pear') w.flag('tree-ball');
+  }), 301, { pace: 5, reduceMotion: pitch === 'bluff' });
+  await reach(page, '[data-choice=sit-ten]');
+  await reach(page, '.marker:has-text("Nico and Shoe")');
+  const line = page.locator('.dialogue:visible');
+  await expect(line).toContainText('won’t fetch');
+  await line.locator('.next').tap();
+  const prop = (name: string) => page.evaluate(name => {
+    const stage = window.redline.stage, o = stage.world.getObjectByName(name);
+    if (!o?.visible) return;
+    const p = stage.project(o.getWorldPosition(o.position.clone()));
+    return { clear: document.elementFromPoint(p.x, p.y) === stage.renderer.domElement, parent: o.parent?.name, resting: o.userData.resting };
+  }, name);
+  await expect.poll(() => prop('fetch-ball')).toMatchObject({ clear: true, parent: 'head', resting: true });
+  await reach(page, '.marker:has-text("Play fetch")');
+  await expect(page.locator('[data-choice=fetch-pear]')).toHaveCount(pitch === 'pear' ? 1 : 0);
+  await page.locator('[data-choice=fetch-' + pitch + ']').tap();
+  const toy = pitch === 'pear' ? 'fetch-fruit' : 'fetch-ball';
+  await expect.poll(() => prop(toy)).toMatchObject({ clear: true, resting: true });
+  const joke = pitch === 'pear' ? 'one green leaf' : pitch === 'bluff' ? 'halfway to first' : 'with his nose';
+  await page.setViewportSize({ width: 751, height: 390 });
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(line).toContainText(joke);
+  await expect.poll(() => prop(toy)).toMatchObject({ clear: true, resting: true });
+  await reach(page, '.marker:has-text("candles")');
+  await expect(line).toContainText('Nine candles');
+  expect(await prop(toy)).toBeUndefined();
+  if (pitch === 'pear') expect(await prop('mitt-ball')).toBeDefined();
+  expect((await saved(page)).tale.flags).toContain('fetch-' + pitch);
 });

@@ -1,3 +1,4 @@
+import { playFetch } from './fetch';
 import { firstBite } from './club';
 import { testimony } from './town-hall';
 import { anOnBoard } from './barley';
@@ -366,6 +367,8 @@ export function performanceFor(shot: ActingShot, at: THREE.Vector3, cast: Readon
     return player && friend && lastEvening(shot, at, cast, player.actor, friend, set);
   }
   switch (shot) {
+    case 'fetch-boy': case 'fetch-roll': case 'fetch-bluff': case 'fetch-pear':
+      return player && playFetch(shot, at, cast, player.actor, set);
     case 'on-three': {
       const june = (cast.get('june') ?? cast.get('extra-june'))?.actor;
       if (!june) return;

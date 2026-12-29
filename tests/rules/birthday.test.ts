@@ -46,3 +46,15 @@ test.each(['em-left', 'em-right'])('a birthday picture identifies both of you ·
   expect(pictures.filter(p => p.picture === 'street').every(p => p.name === 'M Street register')).toBe(true);
   expect(pictures.find(p => p.name === 'The list from Low Fell')?.picture).toBeUndefined();
 });
+
+test.each(['fetch-roll', 'fetch-bluff', 'fetch-pear'])('a second throw for Shoe · %s', async pick => {
+  const visit = (quit: number) => read(281, { fullCampaign: true, through: 'birthday', quit,
+    visit: ids => ['machine', 'tray', 'river-phone', 'stall', 'inspect-green', 'party-field', 'party-fetch', 'party-cake'].find(id => ids.includes(id)),
+    lean: cs => ['pipe-green', 'ball-field', pick, 'print', 'salt-class', 'out-pear', 'pears', 'help-stop', 'spill']
+      .find(id => cs.some(c => c.id === id)) });
+  const a = await visit(0);
+  expect(a.problems).toEqual([]);
+  expect(a.tale.flags).toEqual(expect.arrayContaining(['shoe-home', 'tree-ball', 'party-nico', pick, 'nine-today']));
+  expect(a.tale.flags.filter(id => id.startsWith('fetch-'))).toEqual([pick]);
+  expect((await visit(0.13)).tale).toEqual(a.tale);
+});
