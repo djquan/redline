@@ -1,0 +1,51 @@
+import { expect, test } from 'vitest';
+import { Timeline } from '../../src/game/timeline';
+import { actionsFor } from '../../src/rules/actions';
+import { condition } from '../../src/rules/creature';
+import { Encounter } from '../../src/rules/encounter';
+import { introduce } from '../../src/rules/monster';
+import { PREMADES } from '../../src/rules/premades';
+import { act, arena, foe, hero } from './harness';
+import { playTrial, trialPlan } from './balance';
+import { read } from './reader';
+
+test('Alba lends one pair of cables for the entire party. The near edge of the shovel counts.', () => {
+  const a = hero('brannoch'), b = hero('pip'), rig = foe('iron-jaw');
+  const room = arena([[a, 9, 3], [b, 6, 3], [rig, 4, 3]]);
+  const e = new Encounter(room.grid, room.creatures, room.rng, room.lighting, { goal: { kind: 'leader', id: rig.id } });
+  const wire = (c = a) => actionsFor(e, c).find(x => x.id === 'short-hinge');
+  expect(wire()).toBeUndefined();
+  rig.feats.add('jumper-cables');
+  expect(wire(rig)).toBeUndefined();
+  expect(wire()?.blocked).toContain('15 feet');
+  act(e, a, 'short-hinge');
+  expect(a.turn.actions).toBe(3);
+  a.pos.x--;
+  expect(wire()?.blocked).toBeNull();
+  expect(wire(b)?.blocked).toBeNull();
+  const short = act(e, a, 'short-hinge');
+  expect(short.events).toContainEqual({ t: 'short-hinge', id: a.id, target: rig.id });
+  expect(a.turn.actions).toBe(2);
+  expect(rig.hp).toBe(rig.maxHp - 10);
+  expect(condition(rig, 'stunned')).toBe(2);
+  expect(wire()).toBeUndefined();
+  expect(wire(b)).toBeUndefined();
+});
+
+test('the shock can win Notice to Quit and still counts on replay', async () => {
+  const trip = await read(8, { fullCampaign: true, through: 'plover-street', lean: cs => cs.find(c => c.id === 'jaw')?.id });
+  const fight = trip.fights.find(f => f.chapter === 'plover-street')!;
+  const plan = trialPlan(fight, PREMADES.slice(0, 1), 5, 'normal');
+  expect(plan.foes).toHaveLength(1);
+  expect(introduce(fight.foes, 1, fight.level)).toHaveLength(1);
+  expect(plan.foes[0]?.feats).toContain('jumper-cables');
+  plan.foes[0]!.at = { x: 8, y: 6 };
+  plan.foes[0]!.hp = 4;
+  const result = playTrial(plan);
+  expect(result.timeline.answers).toContainEqual({ action: 'short-hinge' });
+  expect(result.win).toBe(true);
+  const again = Timeline.resume(structuredClone(result.timeline.save()));
+  expect(again.e.winner).toBe('party');
+  expect(again.e.get('foe-0').hp).toBe(0);
+  expect(again.e.get('foe-0').used.has('short-hinge')).toBe(true);
+});

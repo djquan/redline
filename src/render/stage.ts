@@ -1964,6 +1964,21 @@ export class Stage {
     }
   }
 
+  shortHinge(id: string, spent: boolean, hero?: string) {
+    const root = this.units.get(id)?.actor.root;
+    const clips = root?.getObjectByName('burnt-clips'), live = root?.getObjectByName('live-terminals');
+    if (!clips || !live) return;
+    clips.visible = spent;
+    live.visible = !spent;
+    if (!hero || this.reduced) return;
+    const from = this.middle(hero);
+    for (const terminal of live.children) {
+      const at = terminal.getWorldPosition(new THREE.Vector3());
+      this.effects.lightning([from, at], '#92eaff', 0.43);
+      this.effects.sparks(at, '#ffbe53', 12, 2.7);
+    }
+  }
+
   jamClock(id: string, jammed: boolean) {
     const fork = this.units.get(id)?.actor.root.getObjectByName('oyster-fork');
     if (fork) fork.visible = jammed;

@@ -383,6 +383,23 @@ export function actionsFor(e: Encounter, c: Creature): Action[] {
       },
     });
   }
+  const jaw = e.ironJaw;
+  if (jaw && isHero(c) && alive(jaw) && !jaw.used.has('short-hinge')) {
+    const shock = { type: 'electricity', amount: 5, label: 'Short circuit' } as const;
+    add({
+      id: 'short-hinge', name: 'Short the hinge', group: 'item', cost: 1, aim: { kind: 'none' },
+      desc: 'Short out the Iron Jaw within 15 feet. It loses two actions next turn. The party shares one set of cables.',
+      badge: e.soak(jaw, [shock]).total + ' damage · Once',
+      blocked: !e.sees(c, jaw) ? 'Get the jaw in sight' : e.gap(c, jaw) > 15 && 'Get within 15 feet',
+      run: function* () {
+        jaw.used.add('short-hinge');
+        yield { event: { t: 'short-hinge', id: c.id, target: jaw.id } };
+        yield e.log(c.name + ' clips the cables to the hinge. The insulation melts away.', 'good');
+        yield* e.harm(jaw, [shock], c);
+        if (alive(jaw)) yield* e.afflict(jaw, 'stunned', 2, c);
+      },
+    });
+  }
   const fork = e.winding.action(e, c);
   if (fork) add(fork);
   if (e.timeCards.waiting) for (const action of e.timeCards.actions(e, c)) add(action);

@@ -32,11 +32,24 @@ export function excavator(tint: string): Beast {
   cyl(cab, 0.12, 0.16, 0.19, 0, 2.18, -0.55, red, 8);
   for (let i = -2; i <= 2; i++) box(cab, 0.094, 0.28, 0.072, i * 0.13, 0.94, 0.59, iron);
   boom.position.set(0, 1.08, 0.15);
+  const live = new THREE.Group(), clips = new THREE.Group();
+  live.name = 'live-terminals';
+  clips.name = 'burnt-clips';
+  clips.visible = false;
+  boom.add(live, clips);
   for (const side of [-1, 1]) {
     box(cab, 0.33, 0.14, 0.08, side * 0.56, 1.09, 0.6, headlight).rotation.z = 0.19 * side;
     box(boom, 0.18, 0.21, 1.2, side * 1.016, -0.36, 0.45, enamel).rotation.x = 0.46;
     cyl(boom, 0.23, 0.23, 0.21, side * 1.06, -0.105, 0, iron, 10).rotation.z = Math.PI / 2;
-    cyl(boom, 0.103, 0.103, 0.08, side * 1.174, -0.04, 0, wire, 6).rotation.z = Math.PI / 2;
+    cyl(live, 0.103, 0.103, 0.08, side * 1.174, -0.04, 0, wire, 6).rotation.z = Math.PI / 2;
+    const clamp = new THREE.Group();
+    clamp.position.set(side * 1.21, 0, 0);
+    clamp.rotation.x = -0.45;
+    for (const prong of [-1, 1]) {
+      box(clamp, 0.11, 0.23, 0.06, 0, -0.12, prong * 0.07, steel);
+      box(clamp, 0.12, 0.33, 0.09, 0, 0.07, prong * 0.06, side < 0 ? red : iron).rotation.x = prong * 0.19;
+    }
+    clips.add(clamp);
     box(boom, 0.116, 0.57, 0.36, side * 1.02, -0.76, 1.05, steel);
   }
   box(boom, 2.1, 0.56, 0.15, 0, -0.75, 0.92, iron).rotation.x = -0.23;
@@ -45,7 +58,7 @@ export function excavator(tint: string): Beast {
     box(boom, 0.14, 0.22, 0.055, 0.266 * i, -0.52, 1.009, enamel).rotation.z = 0.48;
     box(boom, 0.2, 0.12, 0.31, 0.312 * i, -0.8, 1.39, tooth).rotation.x = -0.29;
   }
-  for (const part of [boom, cab, root]) batchSolids(part, palette);
+  for (const part of [clips, boom, cab, root]) batchSolids(part, palette);
   return { root, reach: 1.72, tick(time, mood, since) {
     const down = mood === 'dead' || mood === 'prone';
     const flop = down ? Math.min(1, since * 3.6) : 0;

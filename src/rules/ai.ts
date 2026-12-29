@@ -87,6 +87,7 @@ function choose(e: Encounter, c: Creature): Command {
     if (scared || (nearby.length > 1 && outOfReach && c.turn.actions >= 2)) return { action: 'start-parade' };
   }
   if (find('chain-letter')) return { action: 'chain-letter' };
+  if (find('short-hinge')) return { action: 'short-hinge' };
   if (find('jam-clock') && e.winding.worthJamming(e, c)) return { action: 'jam-clock' };
   if (find('signal-mila')) return { action: 'signal-mila' };
   if (find('return-call')) return { action: 'return-call' };

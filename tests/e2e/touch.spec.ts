@@ -23129,3 +23129,46 @@ for (const [width, height, still] of [[350, 637, false], [738, 398, true]] as co
     await pack.getByRole('button', { name: 'Close', exact: true }).tap();
   });
 }
+
+for (const [width, height] of [[344, 662], [742, 381]] as const) {
+  test('Alba hands over the jumper cables · ' + width, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await openStory(page, 'plover-street', tale([], w => {
+      w.end('open'); w.tale.level = 6; w.flag('ada-ticket');
+    }), 6, { reduceMotion: width === 344, largeText: true });
+    await reach(page, '[data-choice=through]');
+    await reach(page, '.dialogue:has-text("kitchen beam") .next');
+    await expect(page.locator('[data-choice=jaw]')).toBeVisible();
+    await expect(page.locator('[data-choice=jaw]')).not.toContainText('crew of bones');
+    await page.locator('[data-choice=jaw]').tap();
+    await expect(page.locator('.dialogue')).toContainText('jumper cables');
+    await page.locator('.dialogue .next').tap();
+    await expect(page.locator('.lesson')).toContainText('Short the hinge');
+    await page.getByRole('button', { name: 'Got it' }).tap();
+    const gear = page.getByRole('tab', { name: 'Gear' });
+    const state = () => page.evaluate(() => {
+      const e = window.redline.battle!.e, jaw = e.get('foe-0');
+      const root = window.redline.stage.units.get(jaw.id)?.actor.root;
+      const lit = root?.getObjectByName('live-terminals')?.visible;
+      const clips = root?.getObjectByName('burnt-clips')?.visible;
+      return { hp: jaw.hp, actions: e.active?.turn.actions, spent: jaw.used.has('short-hinge'), foes: e.enemies(e.active!).length, clips, lit };
+    });
+    await expect(gear).toBeVisible();
+    if (await gear.getAttribute('title') !== 'Short the hinge') await page.locator('.end:visible').tap();
+    await expect(gear).toHaveAttribute('title', 'Short the hinge');
+    const before = await state();
+    expect(before).toMatchObject({ foes: 1, clips: false, lit: true });
+    await gear.tap();
+    const wire = page.locator('[data-action=short-hinge]');
+    await expect(wire).toContainText('10 damage');
+    await wire.tap();
+    await expect.poll(state).toMatchObject({ hp: before.hp - 10, actions: 2, spent: true, clips: true, lit: false });
+    await expect(wire).toHaveCount(0);
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+    await expect(gear).toBeVisible();
+    await expect.poll(state).toMatchObject({ hp: before.hp - 10, actions: 2, spent: true, clips: true, lit: false });
+    await gear.tap();
+    await expect(wire).toHaveCount(0);
+  });
+}

@@ -38,6 +38,7 @@ export type GameEvent =
   | { t: 'trolley'; id: string }
   | { t: 'belt' }
   | { t: 'winch'; id: string }
+  | { t: 'short-hinge'; id: string; target: string }
   | { t: 'return-call'; id: string; target: string }
   | { t: 'record'; id: string; wide: boolean }
   | { t: 'playback'; id: string; cells: readonly Pt[] }
@@ -120,6 +121,11 @@ export class Encounter {
   /** The driver accepted his card and stood down alive. */
   retired = false;
   reunited?: string;
+  get ironJaw() {
+    if (this.goal.kind !== 'leader') return;
+    const jaw = this.get(this.goal.id);
+    return has(jaw, 'jumper-cables') ? jaw : undefined;
+  }
   get retiringDriver() {
     if (this.goal.kind !== 'leader') return undefined;
     const driver = this.get(this.goal.id);

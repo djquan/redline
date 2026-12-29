@@ -565,6 +565,7 @@ export class Hud {
     const points = list.find(a => a.id === 'switch-track' && !a.blocked);
     const timeCard = list.find(a => usesTimeCard(a) && !a.blocked);
     const push = list.find(a => a.id === 'push-trolley' && !a.blocked);
+    const clips = list.find(a => a.id === 'short-hinge' && !a.blocked);
     const fork = list.find(a => a.id === 'jam-clock' && !a.blocked);
     const clear = list.find(a => a.id === 'all-clear' && !a.blocked);
     const bell = list.find(a => a.id === 'signal-mila' && !a.blocked);
@@ -579,6 +580,7 @@ export class Hud {
       : this.e?.belt && this.e.signaled ? (this.e.belt.records.length ? 'End the round beside a blue record to save it.' : 'Stay alive until the belt stops.')
       : callRay ? 'Skills → Ring ahead or wait. Keep one action to free the ray.'
       : this.e?.shoal && this.e.signaled ? 'Fin guides one ray each round. Free another beside you under Skills.'
+      : clips ? 'Gear → Short the hinge. One shock for the whole party.'
       : fork ? 'Gear → Jam clock to stop healing this round.'
       : clear ? 'Gear → All clear. Wave Ray through to win now.'
       : bell ? 'Gear → Signal Mila once to stop the machines on the track.'
@@ -603,9 +605,9 @@ export class Hud {
     const trip = list.find(a => a.id === 'round-trip' && !a.blocked);
     const runHint = letter ? `+${bonus} on hit · Attack → Chain Letter` : bonus ? `+${bonus} on hit${pass ? ' · Attack → Relay' : ''}${parcel ? ' · Parcel heals' : ''}`
       : trip ? 'Move → Round Trip to regain Momentum' : has(c, 'running-start') && c.turn.actions && !c.turn.free.has('running-start') ? `Move ${runUp(c)} squares at once for Momentum` : null;
-    const suggested = new Set([fork, clear, bell, phone, signature, push, release, greeting, aid, rescue, lamp?.action, room, points, remedy, wind,
+    const suggested = new Set([clips, fork, clear, bell, phone, signature, push, release, greeting, aid, rescue, lamp?.action, room, points, remedy, wind,
       signal, card, cable, parcel, pass, signalShot, trip, letter]);
-    const cue = (tab: Tab) => tab === 'attack' ? signature ?? letter ?? parcel ?? pass ?? signalShot : tab === 'skill' ? release ?? greeting ?? aid : tab === 'move' ? rescue ?? lamp?.action ?? room ?? trip : tab === 'gear' ? push ?? fork ?? clear ?? bell ?? phone ?? timeCard ?? cable ?? signal ?? card ?? points ?? remedy ?? wind : undefined;
+    const cue = (tab: Tab) => tab === 'attack' ? signature ?? letter ?? parcel ?? pass ?? signalShot : tab === 'skill' ? release ?? greeting ?? aid : tab === 'move' ? rescue ?? lamp?.action ?? room ?? trip : tab === 'gear' ? push ?? clips ?? fork ?? clear ?? bell ?? phone ?? timeCard ?? cable ?? signal ?? card ?? points ?? remedy ?? wind : undefined;
     const inTab = (t: Tab) => list.filter((a) => (TABS.find((x) => x[0] === t)![2] as readonly string[]).includes(a.group));
     if (selected) this.tab = TABS.find(([, , groups]) => (groups as readonly string[]).includes(selected.group))![0];
     if (!inTab(this.tab).length) this.tab = 'attack';

@@ -210,6 +210,7 @@ export class Battle {
     for (const c of present) {
       const actor = stage.units.get(c.id)?.actor;
       stage.place(c.id, c.pos); stage.setHealth(c.id, c.hp / c.maxHp);
+      if (c.look.body === 'excavator') stage.shortHinge(c.id, c.used.has('short-hinge'));
       if (c.look.body === 'grandfather') stage.jamClock(c.id, this.e.winding.jammed(c));
       if (!alive(c)) actor?.fall(true); else actor?.rest();
       if (c.dead) stage.hideRing(c.id); else stage.showRing(c.id);
@@ -446,6 +447,11 @@ export class Battle {
         stage.look({ x: e.get(ev.id).pos.x, y: ev.row + 1 });
         return stage.wait(0.8);
       }
+      case 'short-hinge':
+        sound.hit('electricity', false);
+        stage.shortHinge(ev.target, true, ev.id);
+        stage.float(ev.target, 'Short circuit', 'good');
+        return stage.wait(0.43);
       case 'return-call': {
         stage.recorded.show(e.playback.marks);
         if (!e.playback.marks.length) actor(ev.target)?.wind(false);

@@ -56,6 +56,8 @@ export interface Cast {
   easeBy?: [solo: number, duo: number];
   /** Keep a participant required by the objective, even for a solo hero. */
   essential?: true;
+  /** A named extra with no lines only appears if they fight. */
+  combatOnly?: true;
   feats?: string[];
   round?: number;
   /** Stagger the same wave for someone making the trip alone. */
@@ -99,7 +101,7 @@ export function fit(cast: Cast[], heroes: number, level = 1): Cast[] {
 export function introduce(cast: Cast[], heroes: number, level = 1): Cast[] {
   const fighting = fit(cast, heroes, level);
   const present = new Set(fighting.map(c => c.name));
-  return fighting.concat(cast.filter(c => c.name && !present.has(c.name) && (c.round ?? 1) <= 1));
+  return fighting.concat(cast.filter(c => !c.combatOnly && c.name && !present.has(c.name) && (c.round ?? 1) <= 1));
 }
 
 /** Keeps a foe worth fighting as the heroes grow. */

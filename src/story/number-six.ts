@@ -70,16 +70,16 @@ export const BLUE_DOOR: Chapter = {
         ...only(w.has('half-plan'), { id: 'brace', text: 'Brace the kitchen wall where the red pencil marks it.', why: 'Plan from the Siding' }),
         ...only(w.has('orange-union'), { id: 'break', text: 'Call Vera’s crew. They know how to stop a belt.' }),
         { id: 'key', text: 'Jam the clutch with the deed to the house.', check: { skill: 'thievery', dc: 20 } },
-        { id: 'jaw', text: 'Take out the iron jaw.', why: 'Fight the digging machine and its crew of bones' },
+        { id: 'jaw', text: 'Take out the iron jaw.', why: w.party().length === 1 ? 'Fight the digging machine' : 'Fight the digging machine and its crew of bones' },
         { id: 'crane', text: 'Use the truck to pull it clear.', why: 'The neighbors will have to carry their belongings' },
       ]);
       if (job.id === 'jaw' || job.passed === false) {
         if (job.passed === false) await d.say(null, 'The clutch eats the bottom inch of the paper. Teeth break the surface of the road.');
-        await d.say({ ...ALBA, acting: { rig: 'blocked' } }, 'See that shovel? It’ll knock you back a good five feet. Hit the hinge with a spark if you’ve got one. Once the jaw goes, the whole rig stops.');
+        await d.say({ ...ALBA, acting: { rig: 'blocked' } }, 'Take my jumper cables. Hit the hinge with both clips at once. You’ve got fifteen feet of cable and that shovel reaches ten. Once the jaw goes, the whole rig stops.');
         await d.crowd([]);
         const crew: Cast[] = [
-          { id: 'iron-jaw', hpByParty: [17, 31, 40, 51] },
-          { id: 'skeleton-guard', name: 'Pinion' }, { id: 'archer-sentry', name: 'Rivet Gun' },
+          { id: 'iron-jaw', feats: ['jumper-cables'], hpByParty: [17, 31, 40, 51] },
+          { id: 'skeleton-guard', name: 'Pinion', combatOnly: true }, { id: 'archer-sentry', name: 'Rivet Gun', combatOnly: true },
           { id: 'skeleton-guard', name: 'Counterweight', round: 2 },
         ];
         await d.meet(crew);

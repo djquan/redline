@@ -29,6 +29,11 @@ export const LESSONS: Record<string, Lesson> = {
     text: () => 'Damage a washer or trip it to open its coin slot. Stand beside it and use Return quarter under Skills to stop it intact. The party has one quarter.',
     when: e => e.sockQuarter,
   },
+  cables: {
+    title: 'Stop the Iron Jaw',
+    text: () => 'Destroy the jaw to win. Use Gear → Short the hinge once within 15 feet. It takes 10 damage and loses two actions next turn.',
+    when: e => !!e.ironJaw && !e.ironJaw.used.has('short-hinge'),
+  },
   winding: {
     title: 'Stop the clock',
     text: () => 'Grandfather heals up to a fifth of his health each round. One hero within 30 feet can use Gear → Jam clock to stop it for that round.',
@@ -94,7 +99,7 @@ export const LESSONS: Record<string, Lesson> = {
       const first = taught.includes('move') ? '' : ' ' + moveHint(touch);
       return `Bring ${name} to 0 HP.${others ? ' You can ignore the other enemies.' : ''} ${touch ? 'Tap' : 'Click'} “Defeat ${name}” to find the leader.${first}`;
     },
-    when: e => e.goal.kind === 'leader' && !e.retiringDriver,
+    when: e => e.goal.kind === 'leader' && !e.retiringDriver && !e.ironJaw,
   },
   move: {
     title: 'Three actions a turn',
