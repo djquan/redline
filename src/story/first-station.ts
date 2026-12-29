@@ -162,19 +162,24 @@ async function concourse(d: Director, w: World) {
     ]);
     if (spot === 'six') break;
     if (spot === 'tell-mum') {
-      await d.look({ x: 12.4, y: 2.5 }, 0.74);
+      const family = { x: 12.4, y: 2.5 };
+      await d.look(family, 0.74);
+      const mum = { ...mother, acting: { concourse: 'mum' } } as const;
+      const mila = { ...MILA, acting: { concourse: 'mum' } } as const;
       if (w.has('salt-witness')) {
-        await d.say(SALT, 'I had her bell disconnected, ma’am. She rang for help. It was my fault nobody came.');
-        await d.say(mother, 'Then it’s you that’s been answering my letters.');
+        const admit = { concourse: 'admit' } as const;
+        await d.say({ ...SALT, acting: admit }, 'Mila rang for help, ma’am. I’d had her bell disconnected. That’s why nobody came.');
+        await d.say({ ...mother, acting: admit }, 'Then you’re the one who answered my letters.');
+        await d.look(family, 0.74, { acting: { concourse: 'nod' } });
         await d.say(null, 'He looks at Mila. She nods. He turns back to her mother.');
-        await d.say(SALT, 'Yes.');
+        await d.say({ ...SALT, acting: admit }, 'Yes.');
       } else {
-        await d.say(MILA, 'I tried to stop. There was a man on the line. They let me ring the bell and nobody could hear it.');
-        await d.say(mother, 'All those letters saying you were having such a lovely time.');
+        await d.say(mila, 'I tried to stop. There was a man on the line. They let me ring the bell and nobody could hear it.');
+        await d.say(mum, 'All those letters saying you were having such a lovely time.');
       }
-      await d.say(mother, 'I’ve still got every one of them. Will you come and help me write back?');
-      await d.say(MILA, 'We’ll need the big pen.');
-      await readTogether(d, w, MILA, mother);
+      await d.say(mum, 'I’ve still got every one of them. Will you come and help me write back?');
+      await d.say(mila, 'We’ll need the big pen.');
+      await readTogether(d, w, mila, mum);
       w.flag('told-mum');
     } else if (spot === 'sixth-silver') {
       await sixthSilver(d, w);
@@ -203,9 +208,10 @@ async function concourse(d: Director, w: World) {
       await upstairs(d, w);
     } else {
       await d.look({ x: 7.4, y: 6.7 }, 0.67);
-      await d.say(NICO, w.has('shoe-home') ? 'Mum said I could have a dog when I was thirty. I’ve shown her the date on the blackboard.'
+      const boy = { ...NICO, acting: { concourse: 'nico' } } as const;
+      await d.say(boy, w.has('shoe-home') ? 'Mum said I could have a dog when I was thirty. I’ve shown her the date on the blackboard.'
         : 'Dad’s given me my own key. Says I can come in any time. I’ve been in and out five times.');
-      await d.say(NICO, 'Got a spare bed in our room. If you get stuck you can stop with us.');
+      await d.say(boy, 'Got a spare bed in our room. If you get stuck you can stop with us.');
       w.flag('spare-room');
       w.did('Nico offered you a bed at the Parks’ house.');
     }

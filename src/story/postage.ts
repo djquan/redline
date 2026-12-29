@@ -75,8 +75,9 @@ export async function readTogether(d: Director, w: World, mila: Speaker, mother:
   await d.say({ ...mother, to: mila }, 'Oh, love. I don’t know if I can do it to order.');
   await d.say({ ...mila, to: mother }, w.has('post-tear') ? 'It’s all right. I can wait. My bike’s still at the post office.'
     : 'You have to do the bit at the end where it comes out of your nose.');
+  await d.look({ x: 12.4, y: 2.5 }, 0.74, { acting: { concourse: 'laugh' } });
   await d.say(null, 'Her mother makes a little squeak. Then a much louder one. She takes her glasses off.');
   w.flag('letter-mum');
   w.did('Mila delivered her own letter. She got her answer on the spot.');
-  await d.say({ ...mila, to: mother }, 'There it is.');
+  await d.say({ ...mila, to: mother, acting: { concourse: 'answer' } }, 'There it is.');
 }

@@ -52,6 +52,7 @@ function feature(kind: Look['features'][number], look: Look): THREE.Object3D {
     if (kind === 'horns') put(new THREE.ConeGeometry(0.09, 0.5, 6), ivory, s * 0.32, 0.95, 0.05, 0, 0, -s * 0.5);
   }
   if (kind === 'glasses') {
+    g.name = 'spectacles';
     const frame = new THREE.MeshStandardMaterial({ color: '#603836', roughness: 0.38 });
     for (const side of [-1, 1]) {
       put(new THREE.TorusGeometry(0.134, 0.021, 5, 14), frame, side * 0.207, 0.398, 0.502, 0, side * 0.22);

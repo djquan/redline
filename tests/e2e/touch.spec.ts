@@ -17184,8 +17184,14 @@ test('Birdie can walk up to her dad and go through Number Six before the call fo
   await reach(page, '.dialogue:has-text("Of course.") .next');
   await reach(page, '.marker:has-text("Mila and her mum")');
   await expect(page.locator('.dialogue')).toContainText('bell disconnected', { timeout: 13_000 });
+  await expect.poll(() => schoolCast(page, ['mother', 'mila', 'salt'])).toBe(true);
+  await advanceTo(page, '.dialogue:has-text("She nods") .next');
+  await expect.poll(() => schoolCast(page, ['mother', 'mila', 'salt'])).toBe(true);
+  await advanceTo(page, '.dialogue:has-text("big pen") .next');
+  await expect.poll(() => schoolCast(page, ['mother', 'mila'])).toBe(true);
   await reach(page, '.marker:has-text("Nico and Shoe")');
   await expect(page.locator('.dialogue')).toContainText('dog when I was thirty', { timeout: 13_000 });
+  await expect.poll(() => schoolCast(page, ['nico', 'shoe'])).toBe(true);
   await page.setViewportSize({ width: 740, height: 390 });
   await reach(page, '.marker:has-text("Miss Keene")');
   await expect(page.locator('.dialogue')).toContainText('library', { timeout: 13_000 });
@@ -22508,6 +22514,7 @@ for (const ink of ['bike', 'bell']) test('The sixth silver · post the ' + ink +
   await reach(page, '.dialogue:has-text("counts them") .next');
   await reach(page, '.marker:has-text("Mila and her mum")');
   await expect(page.locator('.dialogue')).toContainText('bell disconnected');
+  await expect.poll(() => schoolCast(page, ['mother', 'mila', 'salt'])).toBe(true);
   const pail = () => page.evaluate(() => {
     const { stage } = window.redline;
     return ['extra-doolan', 'extra-salt'].flatMap(id => {
@@ -23548,6 +23555,12 @@ test('Mila takes her envelope and chooses to read it with her mother', async ({ 
   await page.reload();
   await page.getByRole('button', { name: /^Continue/ }).tap();
   await expect.poll(() => readableInsert(page, 'letter-to-mum')).toBe(true);
+  await advanceTo(page, '.dialogue:has-text("Oh, love") .next');
+  await expect.poll(() => schoolCast(page, ['mother', 'mila'])).toBe(true);
+  const glasses = () => page.evaluate(() => window.redline.stage.units.get('extra-mother')?.actor.root.getObjectByName('spectacles')?.parent?.name);
+  expect(await glasses()).toBe('head');
+  await advanceTo(page, '.dialogue:has-text("There it is") .next');
+  await expect.poll(glasses).toBe('handslotr');
   await reach(page, '.dialogue:has-text("There it is") .next');
   await expect.poll(async () => (await saved(page)).tale.flags).toContain('letter-mum');
 });
