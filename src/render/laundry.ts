@@ -1,5 +1,7 @@
 import * as THREE from 'three';
+import type { Placed } from '../world/props';
 import type { Beast } from './beasts';
+import { UNIT } from './ground';
 import { batchSolids, box, cyl, glow, mat, sign } from './solids';
 
 /** The washer on the floor is built from the same parts as the one that got away. */
@@ -33,6 +35,50 @@ export function washer(enamel = '#ccd9cb') {
   batchSolids(drum, palette);
   batchSolids(root, palette);
   return { root, drum };
+}
+
+/** Fixed machines share one housing and one moving drum. Keep nearby
+ * machines together so a close shot can still cull the other walls. */
+export function washerBanks(set: THREE.Group, cells: readonly Placed[]) {
+  const { root, drum } = washer();
+  const body = root.children.find(o => o instanceof THREE.Mesh)!;
+  const rotor = drum.children.find(o => o instanceof THREE.Mesh)!;
+  const rows = new Map<string, number[]>();
+  const positions = cells.map(({ x, y, turn }, i) => {
+    const key = Math.floor(x / 8) + ',' + Math.floor(y / 8);
+    const row = rows.get(key) ?? [];
+    row.push(i);
+    rows.set(key, row);
+    return new THREE.Matrix4().makeRotationY(-(turn ?? 0) * Math.PI / 2).setPosition((x + 0.5) * UNIT, 0, (y + 0.5) * UNIT);
+  });
+  const banks = Array.from(rows.values(), indices => {
+    const shells = new THREE.InstancedMesh(body.geometry, body.material, indices.length);
+    const drums = new THREE.InstancedMesh(rotor.geometry, rotor.material, indices.length);
+    shells.name = 'washer-bank';
+    drums.name = 'spinning-drums';
+    for (const mesh of [shells, drums]) mesh.castShadow = mesh.receiveShadow = true;
+    drums.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    indices.forEach((i, slot) => shells.setMatrixAt(slot, positions[i]!));
+    set.add(shells, drums);
+    return { drums, indices };
+  });
+  const matrix = new THREE.Matrix4();
+  let previous: number | undefined;
+  function spin(time: number) {
+    if (time === previous) return;
+    previous = time;
+    for (const { drums, indices } of banks) {
+      for (let slot = 0; slot < indices.length; slot++) {
+        const i = indices[slot]!;
+        matrix.makeRotationZ(-time * (0.68 + (i % 5) * 0.27) - i * 1.15);
+        matrix.setPosition(drum.position).premultiply(positions[i]!);
+        drums.setMatrixAt(slot, matrix);
+      }
+      drums.instanceMatrix.needsUpdate = true;
+    }
+  }
+  spin(0);
+  return spin;
 }
 
 export function runaway(enamel: string): Beast {

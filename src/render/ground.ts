@@ -723,9 +723,35 @@ function markings(s: Scene, g: Ctx, w: number) {
   if (s.id === 'rift') for (let i = 0; i < 6; i++) line(17 + i * 1.1, 15.2, 17 + i * 1.1, 17, '#cfcdc4', 26);
 }
 
-/** Paints the whole floor once. Chasms and water are left as holes for the surfaces beneath. */
+/** Scum sticks to the tile while the water below it moves. */
+function soapFoam(g: Ctx, puddles: [number, number][], at: (x: number, y: number) => string) {
+  const rng = new SeededRng(2308);
+  g.save();
+  for (const [x, y] of puddles) {
+    if (at(x, y) !== '~') continue;
+    for (const [dx, dy] of [[1, 0], [0, 1], [-1, 0], [0, -1]] as const) {
+      if (at(x + dx, y + dy) === '~') continue;
+      const startX = (x + 0.5 + dx * 0.5) * PX, startY = (y + 0.5 + dy * 0.5) * PX;
+      const size = 2 + rng.next() ** 2 * 7;
+      for (let i = 0; i < 15; i++) {
+        const along = PX * (rng.next() - 0.5), across = size * (rng.next() ** 2 * 2.4 - 0.5);
+        const u = startX + dy * along - dx * across, v = startY + dx * along - dy * across;
+        const r = 1.5 + rng.next() * size;
+        g.fillStyle = i % 3 ? '#d6f6f4' : '#9edbe1';
+        g.beginPath(); g.arc(u, v, r, 0, Math.PI * 2); g.fill();
+        if (r > 4) {
+          g.strokeStyle = '#ffffff'; g.lineWidth = 1.7;
+          g.beginPath(); g.arc(u, v, r * 0.68, Math.PI, Math.PI * 1.53); g.stroke();
+        }
+      }
+    }
+  }
+  g.restore();
+}
+
 const shallowFlood = (s: Scene) => s.id === 'lowfell' || s.id === 'green';
 
+/** Paints the whole floor once. Chasms and water are left as holes for the surfaces beneath. */
 export function buildGround(s: Scene): THREE.Group {
   const w = s.map[0]!.length, h = s.map.length;
   const north = s.walls ? 0 : MARGIN, west = s.walls ? 0 : MARGIN;
@@ -751,6 +777,7 @@ export function buildGround(s: Scene): THREE.Group {
   // The stone cover under the arch slides away to reveal stairs below floor level.
   if (s.id === 'ruin') g.clearRect(11.30 * PX, 9.43 * PX, 1.40 * PX, 1.54 * PX);
   for (const [x, y] of holes) g.clearRect(x * PX - 0.5, y * PX - 0.5, PX + 1, PX + 1);
+  if (s.id === 'laundry') soapFoam(g, holes, charAt);
 
   const fade = (x0: number, y0: number, x1: number, y1: number, edge: [number, number, number, number]) => { const grad = g.createLinearGradient(x0 * PX, y0 * PX, x1 * PX, y1 * PX); grad.addColorStop(0, '#000f'); grad.addColorStop(1, '#0000'); g.globalCompositeOperation = 'destination-out'; g.fillStyle = grad; g.fillRect(edge[0] * PX, edge[1] * PX, edge[2] * PX, edge[3] * PX); g.globalCompositeOperation = 'source-over'; };
   if (s.id === 'saucer' || s.id === 'zero' || s.id === 'first' || s.id === 'lock') {

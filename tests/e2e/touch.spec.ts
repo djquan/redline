@@ -1,6 +1,6 @@
 import { stairPlan } from '../rules/last-car';
 import { LAST_STOPS } from '../../src/story/last-word';
-import type { Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry } from 'three';
+import type { InstancedMesh, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry } from 'three';
 import { toCreature } from '../../src/rules/character';
 import { BOONS } from '../../src/rules/boons';
 import { MONSTERS } from '../../src/rules/data/monsters';
@@ -19848,6 +19848,32 @@ for (const first of ['coin', 'water']) {
     await expect(page.locator('.dialogue')).toContainText('LOOSE CHANGE');
     await page.locator('.dialogue .next').tap();
     await expect(page.locator('.dialogue')).toContainText('trousers');
+    const banks = () => page.evaluate(() => {
+      const { world } = window.redline.stage;
+      const rows = (name: string) => world.getObjectsByProperty('name', name) as InstancedMesh[];
+      const shells = rows('washer-bank'), drums = rows('spinning-drums');
+      const places = shells.flatMap(row => Array.from({ length: row.count }, (_, i) => {
+        const pose = row.matrix.clone();
+        row.getMatrixAt(i, pose);
+        return [Math.floor(pose.elements[12] / 2), Math.floor(pose.elements[14] / 2)].join(',');
+      }));
+      return { places: places.sort(), groups: shells.length, drums: drums.reduce((sum, row) => sum + row.count, 0),
+        revision: drums[0]?.instanceMatrix.version };
+    });
+    const machines = SCENES.laundry!.props.filter(p => p.prop === 'washer');
+    const rows = await banks();
+    expect(rows.places).toEqual(machines.map(p => [p.x, p.y].join(',')).sort());
+    expect(rows.drums).toBe(machines.length);
+    expect(rows.groups).toBeLessThanOrEqual(5);
+    await expect.poll(() => page.evaluate(() => {
+      const { stage } = window.redline;
+      const head = stage.units.get('extra-alba')?.actor.root.getObjectByName('head');
+      return [head, stage.world.getObjectByName('work-trousers')].every(part => {
+        if (!part) return false;
+        const { x, y } = stage.project(part.getWorldPosition(part.position.clone()));
+        return x > 22 && x < innerWidth - 22 && document.elementFromPoint(x, y) === stage.renderer.domElement;
+      });
+    })).toBe(true);
     const red = () => page.evaluate(() => {
       const object = (name: string) => window.redline.stage.world.getObjectByName(name);
       return [object('big-red')?.visible, object('washer-keys')?.visible, object('found-socks')?.visible];
@@ -19855,6 +19881,8 @@ for (const first of ['coin', 'water']) {
     expect(await red()).toEqual([true, false, false]);
     const soap = '.marker:has-text("Check the coin return")', pipes = '.marker:has-text("Follow the water")';
     await reach(page, wet ? pipes : soap);
+    const moving = (await banks()).revision !== rows.revision;
+    expect(moving).toBe(!wet);
     await reach(page, '[data-choice=more-suds]');
     await reach(page, wet ? soap : pipes);
     await reach(page, '[data-choice=match-sock]');

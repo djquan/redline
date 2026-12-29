@@ -5,7 +5,7 @@ import { as, only } from './people';
 import { foundBefore } from './pack';
 import type { World } from './world';
 
-const red = { x: 13, y: 7 }, boss = here(ALBA, 'alba', 6, 5, 9, 5);
+const red = { x: 13, y: 7 }, boss = here(ALBA, 'alba', 11, 7, 13, 7);
 const glass = { x: 13.25, y: 7.14 }, table = { x: 12.52, y: 3.91 };
 
 async function investigate(d: Director, w: World) {
@@ -17,7 +17,7 @@ async function investigate(d: Director, w: World) {
       { id: 'pipes', label: 'Follow the water', at: { x: 11, y: 10 }, footprint: [{ x: 11, y: 10 }], done: w.has('suds-pipe'),
         gatherAt: [{ x: 10, y: 10 }, { x: 9, y: 10 }, { x: 10, y: 9 }, { x: 9, y: 9 }] },
       { id: 'drum', label: 'Look inside Big Red', at: red, footprint: [red], height: 2.8, done: w.has('suds-glass'),
-        gatherAt: [{ x: 12, y: 7 }, { x: 11, y: 7 }, { x: 12, y: 6 }, { x: 11, y: 6 }] },
+        gatherAt: [{ x: 12, y: 7 }, { x: 12, y: 8 }, { x: 12, y: 6 }, { x: 10, y: 7 }] },
       { id: 'dryer', actor: boss.id, label: 'Help Alba', at: boss.at, height: 3.2, purpose: 'lead' },
     ]);
     if (find === 'soap') {
@@ -39,12 +39,12 @@ async function investigate(d: Director, w: World) {
       w.flag('suds-glass');
       await d.look(glass, 0.41);
       await d.say(null, 'A trouser leg. A towel. One little striped sock, pressed against the glass. It stays there while everything else goes round.');
-      await d.say(ALBA, 'Look at that. Last night it had the whole place to itself and one little sock. I could hear it knocking on my door at three.');
+      await d.say(ALBA, 'One sock. It got all the way to my front door last night to show me one little sock.');
     }
     const backAtAlba = find === 'dryer' && asked;
     asked = true;
     const match = w.has('suds-pipe') && w.has('suds-coin');
-    const fix = await d.choose(ALBA, match ? 'Hang on. What if that’s a picture of the one it’s looking for?' : 'There it goes again. What do you want to try?', [
+    const fix = await d.choose(ALBA, match ? 'That sock on the quarter. What if Big Red’s looking for its mate?' : 'How do we get those keys out of Big Red?', [
       ...only(match, { id: 'match-sock', text: 'Find the missing sock in the filter.', why: 'Compare the three socks with the coin' }),
       ...only(w.has('suds-coin'), { id: 'refund', text: 'Take the refund. Open the door at the end of the rinse.' }),
       ...only(w.has('suds-pipe') && !w.has('blue-ration'), { id: 'purge', text: 'Open the air valve on the downbeat.', why: 'Fin’s choir' }),
@@ -98,8 +98,9 @@ export async function laundry(d: Director, w: World) {
   await d.showObject('suds-filter', true);
   await d.look({ x: 11.7, y: -0.77 }, 0.74);
   await d.say(null, 'Suds on Eighth. A sign over the machines says PLEASE REMOVE ALL LOOSE CHANGE. Everything in the room is vibrating.');
-  await d.look(glass, 0.56, { line: 1, at: glass, wide: 0.41 });
-  await d.say(ALBA, 'The keys to the flats are in the big red one. I know this because those are my trousers.');
+  const beside = { x: 12.16, y: 7 };
+  await d.look(beside, 0.47, { line: 1, at: beside, wide: 0.47 });
+  await d.say(ALBA, 'See those blue trousers going round in Big Red? Mine. All thirty keys to the flats are in the pocket.');
   await d.say(ALBA, 'I went home for lunch and the laundry came after me. Had to climb a tree.');
   const fix = await investigate(d, w);
   if (fix.id === 'scrap' || fix.passed === false) {

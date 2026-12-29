@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import type { SudsMove } from '../story/director';
+import type { Placed } from '../world/props';
 import { streetLift } from './eighth';
 import { snailPin } from './masterworks';
-import { washer } from './laundry';
+import { washer, washerBanks } from './laundry';
 import { box, mat, sign } from './solids';
 import { swatch } from './wardrobe';
 
@@ -203,9 +204,9 @@ function littleReward() {
   return { g, ticket, pin };
 }
 
-export function suds(set: THREE.Group, night: boolean) {
+export function suds(set: THREE.Group, night: boolean, machines: readonly Placed[]) {
   const arrival = night && streetLift(set);
-  const drums = set.getObjectsByProperty('name', 'washer-drum');
+  const spin = washerBanks(set, machines);
   const prize = littleReward(), big = runawayDoor(), coin = quarter(), trap = filter(), ring = keys();
   const paid = returned('red-return', '#cf493a'), white = returned('white-return', '#e0e7d3');
   set.add(prize.g, laundryWall(night), big.root, coin, trap.g, ring, paid, white);
@@ -267,7 +268,7 @@ export function suds(set: THREE.Group, night: boolean) {
         big.root.position.y = Math.abs(big.root.rotation.z);
         big.drum.rotation.z = -t * 2.61;
       }
-      for (let i = 0; i < drums.length; i++) drums[i]!.rotation.z = -t * (0.68 + (i % 5) * 0.27) - i * 1.15;
+      spin(t);
     },
   };
 }

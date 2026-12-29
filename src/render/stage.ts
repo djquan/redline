@@ -435,7 +435,8 @@ export class Stage {
     }
     if (scene.id === 'tavern') this.set.add(lastOrders(scene.props), cardCloth());
     this.drawGrid(scene);
-    const placed = [...scene.props.map((p) => ({ p, back: false })), ...(scene.backdrop ?? []).map((p) => ({ p, back: true }))];
+    const bank = (p: Placed) => scene.id === 'laundry' && p.prop === 'washer' && !p.tint && !p.scale;
+    const placed = [...scene.props.filter(p => !bank(p)).map((p) => ({ p, back: false })), ...(scene.backdrop ?? []).map((p) => ({ p, back: true }))];
     const built = await Promise.all([...placed.map(async ({ p, back }) => ({ p, back, o: await this.build(p) })), ...(scene.walls ? [this.walls(scene)] : [])]);
     if (mine !== this.generation) return false;
     const motors = scene.id === 'runout' ? new THREE.Group() : undefined;
@@ -546,7 +547,7 @@ export class Stage {
       this.crank = brakeDrive(this.set, cellCenter({ x: 7, y: 7 }), 'west-crank');
     }
     if (scene.id === 'exchange') this.calls = exchange(this.set);
-    if (scene.id === 'laundry') this.washers = suds(this.set, time === 'night');
+    if (scene.id === 'laundry') this.washers = suds(this.set, time === 'night', scene.props.filter(bank));
     if (scene.id === 'tidecourt') this.locks = tideCourt(this.set);
     if (scene.id === 'tavern') this.dust = moonlight(this.set);
     this.set.traverse(o => {
