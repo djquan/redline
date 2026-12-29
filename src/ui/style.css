@@ -333,6 +333,7 @@ button.waiting { border-color: transparent; } .waiting small { display: block; m
 .dossier .teamwork b { display: block; color: #90ddd2; }
 .dossier .teamwork em { display: block; color: #ffce80; font-style: normal; }
 .dossier .triage { background: #2a2423; border-left: 3px solid var(--gold); padding: 10px 12px; }
+.dossier .lamp-plan { margin-top: 8px; width: 100%; color: var(--gold); border-color: currentColor; }
 .dossier .triage b { color: var(--gold); } .dossier .triage p { margin: 4px 0 0; }
 .dossier .bad b { color: var(--bad); } .dossier .good b { color: var(--good); } .traits { color: var(--gold) !important; } .traits:empty { display: none; }
 
@@ -961,6 +962,9 @@ button.waiting { border-color: transparent; } .waiting small { display: block; m
 /* Fight, docked on the right: a phone on its side */
 @media (max-height: 720px) and (min-width: 561px) and (max-width: 1100px) and (orientation: landscape) {
   .hud { --dock: right; --side: min(320px, 44vw); }
+  .dossier:has(.triage) { max-height: calc(100dvh - 72px - var(--sat) - var(--sab)); padding: 10px; }
+  .dossier:has(.triage) header { grid-template-columns: 48px 1fr auto; gap: 8px; }
+  .dossier:has(.triage) header .face { width: 48px; height: 48px; }
   .dossier { right: calc(var(--side) + 8px); width: min(370px, calc(100vw - var(--side) - 16px)); }
   @media (max-width: 676px) {
     .hero { min-width: 0; gap: 2px; padding: 3px; }

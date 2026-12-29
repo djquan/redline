@@ -11,7 +11,7 @@ import { footboard } from '../story/mile-zero';
 import { type Arrival, type ObjectiveRoute, findWinch, objectiveRoute } from './objective-route';
 import { usesTimeCard } from '../rules/time-cards';
 import { type Action, type ActionTarget, type Command, type Sortie, actionsFor, aimed, misaimed, sortie, splashTargets, strikeBlocked } from '../rules/actions';
-import type { TrackMove } from '../rules/rescue';
+import { type GuidedMove, lampRescues } from '../rules/rescue';
 import type { DamageType } from '../rules/core';
 import { type Creature, alive, canAct, condition, isHero } from '../rules/creature';
 import { crossfireBonus } from '../rules/crossfire';
@@ -32,7 +32,7 @@ import { buzz } from '../ui/phone';
 import type { Sound } from '../audio/sound';
 import { Barks, type Cue } from './barks';
 import { BUSKER } from './busker';
-import { LESSONS, lessonFor } from './lessons';
+import { LESSONS, guardName, lessonFor } from './lessons';
 import { onShift } from './jobs';
 import type { Run } from './run';
 import type { Settings } from './saved';
@@ -752,6 +752,7 @@ export class Battle {
 
     const far = stride.blocked || c.turn.actions < 2 ? [] : [...e.walks(c, e.speed(c) * c.turn.actions).values()]
       .map(w => w.path.at(-1)!).filter(p => !walks(stride).has(key(p)));
+    const lamps = lampRescues(e, c, actions);
     const marked = c.turn.actions < 2 ? [] : e.enemies(c).filter(foe => crossfireBonus(e, c, foe));
     // The board is fixed until a command is committed. Work out each route's angle only once.
     const destinations = new Map<string, { move: Pt[]; aid: Pt[]; angles: Map<string, string[]> }>();
@@ -1067,11 +1068,12 @@ export class Battle {
         }
         return idles.get(a.id)!;
       };
-      let guided: TrackMove | null = null;
+      let guided: GuidedMove | null = null;
       const confirm = (a: Action | null): [string, (() => void) | null] | null => {
         if (guided) {
           const { action, who, to } = guided;
-          return [action.name, () => commit(action, who === c ? { point: to } : { creatures: [who.id] })];
+          const name = 'patient' in guided ? 'Stride to wake ' + guardName(guided.patient.name) : action.name;
+          return [name, () => commit(action, who === c ? { point: to } : { creatures: [who.id] })];
         }
         if (a?.aim.kind === 'emanation') return [`Use ${a.name}`, () => commit(a)];
         if (a?.aim.kind !== 'creature' || a.aim.count < 2) return null;
@@ -1079,7 +1081,8 @@ export class Battle {
       };
       const controls = () => hud.actions(c, actions, selected, select, {
         guided: !!guided,
-        previewTrack: move => {
+        lamps,
+        previewMove: move => {
           const { action, who, to } = move;
           select(action, move);
           const point = who === c ? to : who.pos;
@@ -1087,13 +1090,15 @@ export class Battle {
           repaint();
           hud.tip(null);
           hud.measure();
-          stage.look({ x: (point.x + to.x) / 2, y: (point.y + to.y) / 2 });
+          const focus = 'patient' in move ? move.patient.pos : point;
+          stage.look({ x: (focus.x + to.x) / 2, y: (focus.y + to.y) / 2 });
         },
-        hint: guided ? (guided.who === c ? 'Move off the tracks to the marked square' : `Pull ${guided.who.name} onto the marked square`) : !selected ? null : selected.aim.kind === 'creature' ? (selected.aim.count > 1 ? `Pick up to ${selected.aim.count} targets, then confirm` : 'Pick a target') : selected.aim.kind === 'track' ? 'Pick the middle row of the new lane' : selected.aim.kind === 'oil' ? 'Pick oil within 15 feet' : selected.id === 'round-trip' ? 'Pick your starting square' : selected.aim.kind === 'move' ? (!selected.blocked && routes(selected).aid.length ? 'Green squares give +3 Crossfire' : 'Pick a square') : selected.aim.kind === 'emanation' ? 'Everyone in the marked area' : 'Pick where to aim',
+        hint: guided && 'patient' in guided ? `Rescue Lamp · +${guided.heal} HP` + (hud.touch ? '' : ' · 1 action')
+          : guided ? (guided.who === c ? 'Move off the tracks to the marked square' : `Pull ${guided.who.name} onto the marked square`) : !selected ? null : selected.aim.kind === 'creature' ? (selected.aim.count > 1 ? `Pick up to ${selected.aim.count} targets, then confirm` : 'Pick a target') : selected.aim.kind === 'track' ? 'Pick the middle row of the new lane' : selected.aim.kind === 'oil' ? 'Pick oil within 15 feet' : selected.id === 'round-trip' ? 'Pick your starting square' : selected.aim.kind === 'move' ? (!selected.blocked && routes(selected).aid.length ? 'Green squares give +3 Crossfire' : 'Pick a square') : selected.aim.kind === 'emanation' ? 'Everyone in the marked area' : 'Pick where to aim',
         end: () => finish({ action: 'end' }), undo: this.undoTo !== null ? () => finish('undo') : null, delay: e.canDelay(c) ? () => finish({ action: 'delay' }) : null, confirm: confirm(selected), idle,
       });
 
-      const select = (a: Action | null, route: TrackMove | null = null) => {
+      const select = (a: Action | null, route: GuidedMove | null = null) => {
         if (a && (a.blocked || idle(a))) return;
         if (a?.aim.kind === 'none') {
           const risks = a.provokes && hud.touch && armed !== a.id ? warn() : [];
@@ -1108,7 +1113,13 @@ export class Battle {
         chosen = []; armed = null; hover = { ...hover, cell: null, unit: null, named: false };
         controls();
         repaint();
-        if (selected && hud.touch && selected.aim.kind !== 'emanation') hud.tip({ x: 0, y: 0, title: selected.name, lines: [selected.desc], warn: selected.provokes ? warn() : [] });
+        if (selected && hud.touch && selected.aim.kind !== 'emanation') {
+          const lines = selected === stride && lamps.length
+            ? ['Tap a portrait to preview a rescue.', ...lamps.map(x => `Rescue Lamp · ${x.patient.name} +${x.heal} HP`)]
+            : [selected.desc];
+          const title = selected === stride && lamps.length ? `Stride · up to ${e.speed(c)} feet` : selected.name;
+          hud.tip({ x: 0, y: 0, title, lines, warn: selected.provokes ? warn() : [] });
+        }
         if (hud.touch && selected?.aim.kind === 'emanation') {
           const { foes, friends } = splash(selected, c.pos);
           clearOf([...foes, ...friends]);

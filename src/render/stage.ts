@@ -2332,7 +2332,10 @@ export class Stage {
 
   paint(groups: Partial<Record<Tint, Iterable<Pt>>>, landing?: Pt) {
     this.landing.visible = !!landing;
-    if (landing) this.landing.position.copy(cellCenter(landing, 0.06));
+    if (landing) {
+      this.clearCombatText();
+      this.landing.position.copy(cellCenter(landing, 0.06));
+    }
     const m = new THREE.Matrix4();
     for (const [tint, mesh] of this.cells) {
       let n = 0;

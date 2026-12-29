@@ -6,6 +6,7 @@ import type { Encounter } from './encounter';
 import { type Pt, burst, distance, key } from './grid';
 import { signalRoute } from './signals';
 import { runCable } from './relay';
+import { lampRescues } from './rescue';
 import { vaultRoute } from './field-lessons';
 import { stargazers, gustForecast, marchers, stormPath } from './masterworks';
 import { impact } from './training';
@@ -71,6 +72,8 @@ function choose(e: Encounter, c: Creature): Command {
     const leg = find('stride') && e.trolley.route(e, c)?.legs[0];
     if (leg) return { action: 'stride', target: { point: leg.path.at(-1)! } };
   }
+  const rescue = lampRescues(e, c, actions)[0];
+  if (rescue) return { action: 'stride', target: { point: rescue.to } };
   const shadow = find('cast-shadow')?.aim;
   if (shadow?.kind === 'creature') {
     const atRisk = [c, ...e.allies(c)].filter(x => !shadow.why(x) && foes.some(f => e.gap(f, x) <= 10));

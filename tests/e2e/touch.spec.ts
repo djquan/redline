@@ -17819,9 +17819,9 @@ test('the depot dog reaches Salt even when the solo patrol has no hound of its o
   await expect(page.locator('[data-icon=paper-dot]')).toContainText('Two paper dots');
 });
 
-async function trainingFight(page: Page, plan: FightPlan, reduceMotion = true, reactions: 'ask' | 'always' = 'always') {
+async function trainingFight(page: Page, plan: FightPlan, reduceMotion = true, reactions: 'ask' | 'always' = 'always', pace = 1) {
   await page.setViewportSize({ width: 360, height: 640 });
-  await open(page, plan.seed, { lessons: false, reduceMotion, largeText: true, pace: 1, reactions });
+  await open(page, plan.seed, { lessons: false, reduceMotion, largeText: true, pace, reactions });
   await page.evaluate(f => {
     const key = 'redline.save.v1';
     localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key)!), fights: { sandbox: f } }));
@@ -20900,4 +20900,58 @@ test('a spill can stop North Wind short of the rail and save the target from the
   await expect.poll(state).toEqual([13, 90, true, 2]);
   await resume();
   expect(await state()).toEqual([13, 90, true, 2]);
+});
+
+test('Maren’s portrait can guide the Rescue Lamp to her, with a chance to cancel before the Stride', async ({ page }) => {
+  const resume = await trainingFight(page, {
+    scene: 'metro', time: 'night', seed: 7,
+    party: [
+      { build: { ...PREMADES[4]!, level: 9 }, boons: ['rescue-lamp'], at: { x: 4, y: 8 } },
+      { build: PREMADES[0]!, at: { x: 10, y: 8 }, state: { hp: 1, heroPoints: 0 } },
+    ],
+    foes: [{ id: 'orc-scrapper', at: { x: 11, y: 8 } }],
+  }, true, 'always', 8);
+  const patient = page.locator('.party-rail .hero', { hasText: 'Maren' });
+  const move = page.getByRole('tab', { name: 'Move' });
+  const preview = page.getByRole('button', { name: /Preview Rescue Lamp/ });
+  const wake = page.getByRole('button', { name: 'Stride to wake Maren' });
+  const state = () => page.evaluate(() => {
+    const { e } = window.redline.battle!, m = e.get('maren'), c = e.get('grukka');
+    return [m.hp, m.dying, c.turn.actions, c.used.has('rescue-lamp')];
+  });
+  const before = [0, 1, 3, false];
+  await expect.poll(state).toEqual(before);
+  for (const [width, height] of [[320, 568], [568, 320], [720, 356]] as const) {
+    await page.setViewportSize({ width, height });
+    await expect(move).toHaveAttribute('title', 'Stride');
+    if (width !== 720) {
+      await move.tap();
+      await page.locator('[data-action=stride].suggested').tap();
+      await expect(page.locator('.tip')).toContainText('Maren');
+    }
+    await patient.tap();
+    await expect(preview).toContainText('+15 HP');
+    await expect(preview).toBeInViewport({ ratio: 1, timeout: 2000 });
+    await preview.tap();
+    await expect(page.locator('.dossier')).toBeHidden();
+    await expect(page.locator('.bubble:not(.speaker-name):visible')).toHaveCount(0, { timeout: 250 });
+    await expect(wake).toBeInViewport({ ratio: 1 });
+    await expect(page.locator('.bar .hint')).toContainText('+15 HP');
+    expect(await lost(page, '.bar .row')).toEqual([]);
+    expect(await page.evaluate(() => window.redline.stage.world.getObjectByName('track-exit')?.visible)).toBe(true);
+    expect(await state()).toEqual(before);
+    if (width !== 720) {
+      await page.locator('.bar .row [data-back]').tap();
+      await expect(wake).toHaveCount(0);
+      expect(await state()).toEqual(before);
+      await resume();
+    }
+  }
+  await wake.tap();
+  await expect.poll(state).toEqual([15, 0, 2, true]);
+  await resume();
+  await expect(move).not.toHaveAttribute('title', 'Stride');
+  expect(await state()).toEqual([15, 0, 2, true]);
+  await patient.tap();
+  await expect(page.locator('.dossier .triage')).toHaveCount(0);
 });

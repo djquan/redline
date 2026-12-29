@@ -1,5 +1,6 @@
+import { lampPatient, LAMP_HEAL } from './masterworks';
 import type { Action } from './actions';
-import { alive, condition, isHero, type Creature } from './creature';
+import { alive, canAct, condition, deathAt, has, isHero, type Creature } from './creature';
 import type { Encounter } from './encounter';
 import type { Pt } from './grid';
 
@@ -71,4 +72,28 @@ export function trackMoves(e: Encounter, c: Creature, actions: Action[]): TrackM
     }
   }
   return [];
+}
+
+export interface LampRescue extends TrackMove { patient: Creature; heal: number }
+export type GuidedMove = TrackMove | LampRescue;
+
+/** One uninterrupted Stride per patient. Check who gets the light at the destination,
+ * since a second fallen friend nearby might take priority. */
+export function lampRescues(e: Encounter, c: Creature, actions: Action[]): LampRescue[] {
+  if (!has(c, 'rescue-lamp') || c.used.has('rescue-lamp') || !canAct(c) || c === e.operator) return [];
+  const fallen = e.allies(c).filter(x => !alive(x) && isHero(x));
+  const action = actions.find(a => a.id === 'stride' && !a.blocked);
+  if (!fallen.length || action?.aim.kind !== 'move') return [];
+  const plans = new Map<Creature, LampRescue>();
+  for (const { path } of action.aim.walks().values()) {
+    const to = path.at(-1)!;
+    const patient = lampPatient(e, c, c.pos, to);
+    if (!patient || !fallen.includes(patient) || plans.has(patient)) continue;
+    if (e.inLane(c, to) || e.playback.danger(c, to) || e.slippery(path) ||
+      path.slice(1).some(p => e.burning(c, p)) || e.threats(c, path).length) continue;
+    plans.set(patient, { action, who: c, to, patient, heal: e.healing(patient, LAMP_HEAL).amount });
+    if (plans.size === fallen.length) break;
+  }
+  const remaining = ({ patient }: LampRescue) => patient.dying ? deathAt(patient) - patient.dying : Infinity;
+  return [...plans.values()].sort((a, b) => remaining(a) - remaining(b));
 }

@@ -1,5 +1,6 @@
+import { decide } from '../../src/rules/ai';
 import { expect, test } from 'vitest';
-import { trackMoves } from '../../src/rules/rescue';
+import { lampRescues, trackMoves } from '../../src/rules/rescue';
 import { actionsFor } from '../../src/rules/actions';
 import { condition } from '../../src/rules/creature';
 import { act, arena, drive, foe, hero } from './harness';
@@ -99,4 +100,60 @@ test('when a Step is too short, only offer a Stride free of hazards and reaction
   c.turn.actions = 3;
   drive(e.afflict(c, 'grabbed', 1, guard));
   expect(exits()).toEqual([]);
+});
+
+test('the lamp plans one legal Stride per fallen friend and starts with the one closest to death', () => {
+  const c = hero('grukka'), a = hero('maren'), b = hero('pip'), dog = foe('wolf');
+  const e = arena([[c, 8, 8], [a, 2, 8], [b, 14, 8], [dog, 8, 16]]);
+  c.feats.add('rescue-lamp');
+  a.hp = b.hp = 0;
+  a.dying = 1; b.dying = 3;
+  b.feats.add('house-call');
+  const plans = () => lampRescues(e, c, actionsFor(e, c));
+  const [first, second] = plans();
+  expect(first!.patient).toBe(b);
+  expect(second!.patient).toBe(a);
+  expect(first!.heal).toBe(Math.min(17, b.maxHp));
+  expect(c.turn.actions).toBe(3);
+  expect(c.used.has('rescue-lamp')).toBe(false);
+  expect(decide(e, c)).toEqual({ action: 'stride', target: { point: first!.to } });
+  act(e, c, first!.action.id, { point: first!.to });
+  expect([c.turn.actions, b.dying, b.hp, a.hp]).toEqual([2, 0, first!.heal, 0]);
+  expect(plans()).toEqual([]);
+});
+
+test('a rescue must actually reach its patient without provoking, crossing fire, slipping or landing under a train', () => {
+  const c = hero('grukka'), a = hero('maren'), guard = foe('wight');
+  const e = arena([[c, 3, 4], [a, 9, 4], [guard, 2, 4]]);
+  a.hp = 0;
+  const plans = () => lampRescues(e, c, actionsFor(e, c));
+  expect(plans()).toEqual([]);
+  c.feats.add('rescue-lamp');
+  guard.feats.add('reactive-strike');
+  expect(plans()).toEqual([]);
+  guard.reaction = false;
+  expect(plans()).toHaveLength(1);
+  e.express = 4;
+  expect(plans().every(move => !e.inLane(c, move.to))).toBe(true);
+  e.express = null;
+  const stripe = Array.from({ length: e.grid.h }, (_, y) => ({ x: 5, y }));
+  e.slicken(stripe, 15, 'oil');
+  expect(plans()).toEqual([]);
+  drive(e.ignite(stripe));
+  expect(plans()).toEqual([]);
+  e.spills.length = 0;
+  c.turn.actions = 0;
+  expect(plans()).toEqual([]);
+  c.turn.actions = 1;
+  a.dead = true;
+  expect(plans()).toEqual([]);
+});
+
+test('the route never promises the lamp to someone who would lose out to another patient', () => {
+  const c = hero('grukka'), maren = hero('maren'), pip = hero('pip');
+  const e = arena([[c, 2, 5], [maren, 7, 5], [pip, 8, 5], [foe('wolf'), 16, 9]]);
+  c.feats.add('rescue-lamp');
+  maren.hp = pip.hp = 0;
+  pip.dying = 3;
+  expect(lampRescues(e, c, actionsFor(e, c)).map(move => move.patient.id)).toEqual(['maren']);
 });
