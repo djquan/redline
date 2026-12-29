@@ -38,3 +38,18 @@ In Chrome we closed the taxi with five offers, turned the phone sideways and reo
 At the Nine Locks, the whole shoal can survive. The first camera angle left Number Four hovering an arm’s length from Fin. In the [touch tests](../../tests/e2e/touch.spec.ts) we now check the distance between her nose and Fin’s palm, the silver bell reaching the hero’s hand and the wing brushing the eel in the signal box. Reduced motion shows the moment of contact. We met her after conducting the choir and after lighting the signals in combat.
 
 After a date, we opened Dead Letters again on a phone and a foldable in landscape. The invitation used to displace the story of what happened at supper. Now Em can report what grew out of Ada’s bean game on the same postcard that carries a private note.
+
+## Can an old party carry on?
+
+At `c12ad1f` we used the story reader from `ede1490` to generate 240 completed Act I parties. We wrote each tale into that version’s save format and checked that both versions imported the same tale. The sample included all nine endings. Each party reached level 10 in the new story reader. We repeated each route with interruptions and compared the dialogue and final state. All 240 matched. The reader supplies fight results for this check. The combat trials above measure the fights separately.
+
+We also imported one file per ending through Settings in Chrome at 360 × 680. All nine parties got their own opening call in Act II with their hero, silver, deaths and relationships intact.
+
+For a repeatable check, [Bess Merrow’s save](../audit/last-seat-before.json) comes from the old reader on seed 112. Maren took the last seat and Denise died. This is a generated test party. Importing a save replaces the current party, so use a fresh browser profile.
+
+1. In Settings, import the file and choose **Replace save**.
+2. Choose **Continue** for Act II. Bess hopes the caller is Maren.
+3. Advance one line. Joan Bird has taken over Denise’s shift.
+4. Reload, continue and go across to ask Ada what was taken from the kitchen. Check for 136 silver, Brannoch and Grukka.
+
+The [touch suite](../../tests/e2e/touch.spec.ts) repeats these steps and compares the party’s equipment and learned abilities with the imported file.

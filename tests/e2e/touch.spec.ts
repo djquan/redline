@@ -15143,6 +15143,32 @@ test('Vane comes into focus for her account of the six Wardens on M Street', asy
   await close();
 });
 
+test('import the last seat from the original game and remember who took it', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 680 });
+  await open(page);
+  await page.getByRole('button', { name: /^Settings/ }).tap();
+  await page.locator('input[type=file]').setInputFiles('docs/audit/last-seat-before.json');
+  await page.getByRole('button', { name: 'Replace save' }).tap();
+  const resume = page.getByRole('button', { name: /Continue.*Act II/ });
+  await expect(resume).toBeVisible();
+  const before = (await saved(page)).tale;
+  expect(before.you.name).toBe('Bess Merrow');
+  expect(before.flags).toContain('exchanged-maren');
+  await resume.tap();
+  await expect(page.locator('.dialogue')).toContainText('you think it might be Maren');
+  await page.locator('.dialogue .next').tap();
+  await expect(page.locator('.dialogue')).toContainText('Joan Bird');
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.dialogue')).toContainText('Joan Bird');
+  await reach(page, '[data-choice=cross]');
+  await reach(page, '[data-choice=rent]');
+  await expect(page.locator('.dialogue')).toContainText('smell of toast');
+  const after = (await saved(page)).tale;
+  expect(after).toMatchObject({ level: 4, silver: 136, ending: 'exchange', bonds: before.bonds,
+    you: before.you, slain: before.slain, learned: before.learned, finds: before.finds });
+});
+
 test('a completed old save can follow the call with a replacement for Denise', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 660 });
   const original = tale(['grukka'], w => {
