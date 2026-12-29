@@ -25217,18 +25217,17 @@ for (const [m, key, reply, width, height] of [
     await expect.poll(() => keptAppointment(page, hourDetails[m])).toBe(true);
     if (key === 'wind') await expect.poll(train).toBeLessThan(-0.4);
     if (key === 'refill') {
-      await expect.poll(() => page.evaluate(() =>
-        window.redline.stage.world.getObjectByName('second-pouring')?.scale.y)).toBeGreaterThan(0.25);
-      const grip = await page.evaluate(() => {
+      await expect.poll(() => page.evaluate(() => {
         const s = window.redline.stage, kettle = s.world.getObjectByName('little-kettle')!;
+        const stream = s.world.getObjectByName('second-pouring')!;
         const hand = s.units.get('extra-you')!.actor.root.getObjectByName('handslotl')!;
-        return kettle.worldToLocal(hand.getWorldPosition(kettle.position.clone())).toArray();
-      });
-      expect(Math.hypot(grip[0] + 0.354, grip[1] + 0.084, grip[2]), JSON.stringify(grip)).toBeLessThan(0.12);
+        const grip = kettle.worldToLocal(hand.getWorldPosition(kettle.position.clone()));
+        return { pouring: stream.scale.y > 0.25, holding: Math.hypot(grip.x + 0.354, grip.y + 0.084, grip.z) < 0.12 };
+      })).toEqual({ pouring: true, holding: true });
     }
     if (m === 'grukka') expect(await page.evaluate(() =>
       window.redline.stage.world.getObjectByName('pool')?.parent?.children.filter(o => o.name.startsWith('otter-')).length)).toBe(5);
-    if (key === 'press') expect(await page.evaluate(() => {
+    if (key === 'press') await expect.poll(() => page.evaluate(() => {
       const s = window.redline.stage, book = s.world.getObjectByName('regulations')!;
       const hand = s.units.get('extra-early')!.actor.root.getObjectByName('handslotl')!;
       const grip = book.worldToLocal(hand.getWorldPosition(book.position.clone()));

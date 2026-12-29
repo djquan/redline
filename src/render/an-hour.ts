@@ -73,6 +73,7 @@ function secondCup(table: THREE.Group, you: Actor) {
   const pot = finish(), pour = swatch('second-pouring');
   pour.round('#d17c23', 0.03, 0.022, 1, 0, -0.5, 0);
   const stream = pour.finish();
+  stream.scale.y = 0;
   table.add(pot, stream);
   const grip = reachWith(you, 'l', new THREE.Vector3(0.1, -1, -0.91));
   const point = new THREE.Vector3(), handle = new THREE.Vector3(), rim = new THREE.Vector3(0.39, 0.832, 0);
