@@ -118,6 +118,8 @@ On the first trip back to Platform Zero, **ask the porter what she found** befor
 
 After two punches, **Half a House** brings you back to the Siding for level 5. Ask Pip to reach under the paper for a brass key. After four punches, **20. The Missing Street** reveals the map. Use the brass key for the back stairs or knock by the cat flap to hear Sylvie’s instructions. The party reaches level 6.
 
+**Two Knots.** A companion who heals another can start [a friendship](../src/story/knots.ts) at the Siding, even if you leave one of them in camp. Take both into a fight and keep them within 10 feet and in sight. Once per battle the patient can block up to 4 damage for the healer. If that keeps the healer on their feet, listen for a promise on your next visit. Come back again to see how they keep it. Half a House, Between Floors and A Year from Yesterday all count. A pair who took first watch together after the pool have their own version of the story.
+
 ## Act III · The Unfinished City
 
 **21. Notice to Quit.** [The survey crew](../src/story/number-six.ts) is digging under Number Six. Get Ada home by the back stairs or stop the machine. If you knocked low, call the tenants together and run the emergency cable through the windows. Vera’s crew can help if you backed the strike. Pulling the machine away with the truck costs the neighborhood a moving van.

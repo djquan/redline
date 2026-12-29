@@ -4,6 +4,7 @@ import { houseAddress } from './blue-house';
 import type { Chapter, Director } from './director';
 import { CITY_ACT } from './number-six';
 import { as, setOut } from './people';
+import { twoKnots } from './knots';
 import { campers } from './siding';
 import { firstName, type Mate, type World } from './world';
 
@@ -101,6 +102,7 @@ export const LAYOVER: Chapter = {
       : 'You can still see Sylvie through the gap. She was tossing a coin from hand to hand. It hangs in the air between them.');
     const address = houseAddress(w.tale);
     if (address) await d.say(null, 'Someone has chalked the address on a stone beside the fire. ' + address + '. You could find this place in your sleep.');
+    await twoKnots(d, w);
     const talked = new Set<string>();
     for (;;) {
       const spot = await d.roam([

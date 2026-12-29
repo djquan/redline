@@ -52,20 +52,72 @@ const price: Record<Mate, string> = {
   ilyrene: 'Read to me. Anything. I’d like to get to the bottom of a page without knowing what’s coming.',
 };
 
-export async function twoKnots(d: Director, w: World, leaving: readonly Mate[]) {
+const paid: Record<Mate, { deed: (friend: string) => string; reply: string }> = {
+  maren: {
+    deed: friend => `${friend} took the first hour of Maren’s watch. When she woke, the sun was on her arm.`,
+    reply: 'I counted the freckles from here to here. Lost count twice. Nobody came to get me.',
+  },
+  brannoch: {
+    deed: friend => `${friend} sat up with Brannoch while he mended his shirt. They got all the way down one sleeve.`,
+    reply: 'I did the other sleeve last week. Took me ten minutes. I reckon I can find us a pair of trousers for tomorrow.',
+  },
+  grukka: {
+    deed: friend => `${friend} gave Grukka an honest account of the snoring. With a demonstration.`,
+    reply: 'Both noises? At once? And you moved your bed closer?',
+  },
+  pip: {
+    deed: friend => `Somebody asked where Pip had been. One little nudge and ${friend} could account for every minute.`,
+    reply: 'Lovely work. One detail for next time. If we’d spent all morning fishing, at least one of us would smell of bait.',
+  },
+  fizzwick: {
+    deed: friend => `Fizzwick looked up halfway through the joke. ${friend} was already laughing.`,
+    reply: 'I had to stop. You do a little whistle when you laugh for real. I’ve been trying to get that whistle for weeks.',
+  },
+  ilyrene: {
+    deed: friend => `${friend} read Ilyrene a page from a book someone left on the train. It began halfway through a wedding.`,
+    reply: 'Slow down. She’s still got the ring on her tongue. How’s she going to say “I do”?',
+  },
+};
+
+async function settle(d: Director, w: World, { patient, healer }: Aid, named?: Mate) {
+  // The pool watch also counts as thanks. Only a separate conversation sets a price.
+  const watch = w.has('pool-watch') && !w.has('knot-price');
+  if (watch && !named) return;
+  if (!w.once('knot-paid')) return;
+  const speaker = watch && named ? named : patient, friend = speaker === patient ? healer : patient;
+  const acting: KnotsShot = { knots: [speaker, friend], moment: 'bound' };
+  const memory = watch
+    ? `${firstName(speaker)} writes both names in the watch book. The last stroke of ${firstName(friend)}’s name loops back round the pair of them.`
+    : paid[patient].deed(firstName(healer));
+  const reply = watch ? 'There. Let him try and rub one of us out of that. Go on, it’s your turn to sleep.' : paid[patient].reply;
+  await d.look({ x: 9, y: 9 }, 0.7, { acting });
+  await d.say(null, memory);
+  w.did(memory);
+  await d.say({ ...as(speaker), to: as(friend), acting }, reply);
+  await d.look({ x: 9.5, y: 7.5 }, 0.83);
+}
+
+/** Only the first three camps have a reckoning with departures and the pool. */
+export async function twoKnots(d: Director, w: World, leaving?: readonly Mate[]) {
   const aid = w.tale.aid;
   if (!aid) return;
   const { patient, healer } = aid;
   if (!w.ours(patient) || !w.ours(healer)) {
     if (!w.has('two-knots')) delete w.tale.aid;
-    else await emptyPlace(d, w, w.ours(patient) ? healer : patient, leaving);
+    else if (leaving) await emptyPlace(d, w, w.ours(patient) ? healer : patient, leaving);
     return;
   }
   const acting: KnotsShot = { knots: [patient, healer], moment: 'thread' };
   if (w.has('two-knots')) {
     const named = acting.knots.find(m => w.has('withdrew-' + m));
-    if (named && w.once('pool-watch')) return keepWatch(d, w, named, named === patient ? healer : patient);
-    if (!w.has('knot-held') || !w.once('knot-thanks')) return;
+    if (leaving && named && w.once('pool-watch')) return keepWatch(d, w, named, named === patient ? healer : patient);
+    if (!w.has('knot-held')) return;
+    if (w.has('knot-thanks')) {
+      if (!leaving) await settle(d, w, aid, named);
+      return;
+    }
+    w.flag('knot-thanks');
+    w.flag('knot-price');
     await d.say({ ...as(healer), to: as(patient), acting: { ...acting, moment: 'reply' } }, debt[healer]);
     await d.say({ ...as(patient), to: as(healer), acting: { ...acting, moment: 'bound' } }, price[patient]);
     await d.look({ x: 9.5, y: 7.5 }, 0.83);

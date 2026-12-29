@@ -20982,3 +20982,83 @@ test('Em sees two friends tie the cord from a late Rescue Lamp save at the Sidin
   await expect(talk).toContainText('Could I have my party here');
   await expect(page.locator('.speaker-name')).toHaveText('Em');
 });
+
+test('the red thread from the first transfers is ready before the party picks level five talents', async ({ page }) => {
+  await page.setViewportSize({ width: 740, height: 360 });
+  await openStory(page, 'halfway', tale(['maren', 'pip'], w => {
+    w.end('forward');
+    w.tale.level = 4;
+    w.flag('punch-blue'); w.flag('punch-green');
+    w.tale.aid = { healer: 'pip', patient: 'maren', method: 'mail-tube', raised: true };
+  }), 6, { largeText: true, reduceMotion: true });
+  await reach(page, '[data-choice=lift]');
+  await reach(page, '.dialogue:has-text("Compulsory purchase") .next');
+  const talk = page.locator('.dialogue:visible');
+  await expect(talk).toContainText('red string from the parcel');
+  await reach(page, '.dialogue:has-text("both your pockets") .next');
+  await expect(talk).toContainText('Two Knots');
+  expect((await saved(page)).tale.flags).toContain('two-knots');
+});
+
+test('a catch on the lines earns a promise between floors even from a benched friend', async ({ page }) => {
+  await page.setViewportSize({ width: 344, height: 575 });
+  await openStory(page, 'layover', tale(['maren', 'pip'], w => {
+    w.end('forward');
+    w.tale.level = 7;
+    w.tale.aid = { healer: 'pip', patient: 'maren', method: 'mail-tube', raised: true };
+    w.flag('two-knots'); w.flag('knot-held');
+    w.muster(['pip']);
+  }), 6, { largeText: true, reduceMotion: true });
+  await reach(page, '.dialogue:has-text("coin from hand") .next');
+  const talk = page.locator('.dialogue:visible');
+  await expect(talk).toContainText('both pockets');
+  await talk.locator('.next').tap();
+  await expect(talk).toContainText('wake up in daylight');
+  await expect(page.locator('.speaker-name')).toHaveText('Maren Holt');
+  await talk.locator('.next').tap();
+  await expect(page.locator('.marker:has-text("Back to the lift")')).toBeVisible();
+  expect((await saved(page)).tale.flags).toContain('knot-thanks');
+});
+
+test('an old promise of first watch comes due at Em’s party and survives Continue', async ({ page }) => {
+  await page.setViewportSize({ width: 344, height: 575 });
+  await openStory(page, 'saturday', tale(['maren', 'pip'], w => {
+    w.end('forward');
+    w.tale.level = 10;
+    w.tale.aid = { healer: 'pip', patient: 'maren', method: 'mail-tube', raised: true };
+    w.flag('two-knots'); w.flag('knot-held'); w.flag('knot-thanks');
+  }), 6, { largeText: true, reduceMotion: true });
+  await reach(page, '.dialogue:has-text("woodsmoke") .next');
+  const talk = page.locator('.dialogue:visible');
+  await expect(talk).toContainText('Pip took the first hour');
+  await talk.locator('.next').tap();
+  await expect(talk).toContainText('freckles');
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(talk).toContainText('freckles');
+  await expect(page.locator('.speaker-name')).toHaveText('Maren Holt');
+  await talk.locator('.next').tap();
+  await expect(talk).toContainText('Could I have my party here');
+  const { tale: after } = await saved(page);
+  expect(after.deeds.filter(s => s.includes('first hour'))).toHaveLength(1);
+  expect(after.flags).toContain('knot-paid');
+});
+
+test('the watch after the pool has its own answer, with no promise of a debt', async ({ page }) => {
+  await page.setViewportSize({ width: 751, height: 390 });
+  await openStory(page, 'layover', tale(['pip', 'maren'], w => {
+    w.end('forward');
+    w.tale.level = 7;
+    w.tale.aid = { healer: 'maren', patient: 'pip', method: 'healing', raised: false };
+    for (const flag of ['two-knots', 'knot-held', 'withdrew-maren', 'pool-watch', 'knot-thanks']) w.flag(flag);
+  }), 6, { largeText: true, reduceMotion: true });
+  await reach(page, '.dialogue:has-text("coin from hand") .next');
+  const talk = page.locator('.dialogue:visible');
+  await expect(talk).toContainText('Maren writes both names');
+  await talk.locator('.next').tap();
+  await expect(page.locator('.speaker-name')).toHaveText('Maren Holt');
+  await expect(talk).toContainText('your turn to sleep');
+  await talk.locator('.next').tap();
+  await expect(page.locator('.marker:has-text("Back to the lift")')).toBeVisible();
+  expect((await saved(page)).tale.deeds.join(' ')).not.toContain('every minute');
+});

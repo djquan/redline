@@ -6,6 +6,7 @@ import { SILVER } from './long-table';
 import { ADA } from './other-side';
 import { type Line, TRANSFERS, unpunched } from './plover';
 import { TRAVELLER, as, only, setOut } from './people';
+import { twoKnots } from './knots';
 import { campers } from './siding';
 import { BLUE, GREEN } from './water-and-wood';
 import type { World } from './world';
@@ -116,6 +117,7 @@ export const MIDWAY: Chapter = {
     }
     await d.say(null, 'Printed on the bottom edge in tiny letters. “Compulsory purchase. Property required for construction of First Station.”');
     w.did('The railway wants the Bells’ house for something called First Station.');
+    await twoKnots(d, w);
     w.grow(await d.grow());
     if (w.mates.length) await setOut(d, w);
     await d.gather();

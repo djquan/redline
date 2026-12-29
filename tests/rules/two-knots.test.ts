@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest';
+import { read } from './reader';
 import { FightReport } from '../../src/game/tally';
 import { fresh, parse, playable, validEntry } from '../../src/game/saved';
 import { type FightPlan, Timeline } from '../../src/game/timeline';
@@ -221,4 +222,28 @@ test('a Rescue Lamp revival remembers the light even after a transfer and reload
   const save = parse(JSON.stringify({ ...fresh(), chapter: 'saturday', tale: w.tale, trail: { tale: w.tale, entries: [], luck: [] } }));
   expect(save.tale?.aid).toEqual(record);
   expect(validEntry({ ...victory, aid: record })).toBe(true);
+});
+
+test.each([
+  [1, 'maren', 'first hour', 'freckles'],
+  [24, 'ilyrene', 'halfway through a wedding', 'ring on her tongue'],
+  [43, 'grukka', 'snoring', 'Both noises'],
+  [63, 'brannoch', 'mended his shirt', 'pair of trousers'],
+  [65, 'fizzwick', 'already laughing', 'little whistle'],
+  [153, 'pip', 'every minute', 'smell of bait'],
+] as const)('a rescue on the first two lines comes full circle for seed %i · %s', async (seed, patient, deed, answer) => {
+  const trip = (quit: number) => read(seed, { fullCampaign: true, through: 'saturday', quit, play: (fight, w) => {
+    if (!w.tale.aid && ['line-1', 'line-2'].includes(fight.chapter) && w.beside.includes(patient)) {
+      const healer = w.beside.find(m => m !== patient);
+      if (healer) return { ...victory, aid: { healer, patient, method: 'healing', raised: true } };
+    }
+    if (w.tale.aid && w.guardedBy(w.tale.aid.healer)) return { ...victory, caught: true };
+  } });
+  const original = await trip(0), resumed = await trip(0.16);
+  expect(original.problems).toEqual([]);
+  expect(resumed.problems).toEqual([]);
+  expect(resumed.tale).toEqual(original.tale);
+  expect(original.tale.flags).toEqual(expect.arrayContaining(['two-knots', 'knot-held', 'knot-thanks', 'knot-paid']));
+  expect(original.tale.deeds.filter(line => line.includes(deed))).toHaveLength(1);
+  expect(original.lines.filter(line => line.includes(answer))).toHaveLength(1);
 });
