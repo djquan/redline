@@ -9316,6 +9316,19 @@ for (const route of ['linnet', 'answer', 'hold'] as const) {
       await talk.locator('.next').tap();
       await expect(speaker).toHaveText('Ilyrene Vash');
       expect(await page.evaluate(() => window.redline.stage.units.get('ilyrene')?.actor.root.position.x)).toBe(33);
+      await advanceTo(page, '.dialogue:has-text("inside cover") .next');
+      for (const [width, height] of [[704, 850], [344, 585], [751, 390]] as const) {
+        await page.setViewportSize({ width, height });
+        if (width === 344) {
+          await page.reload();
+          await page.getByRole('button', { name: /^Continue/ }).tap();
+          await expect(talk).toContainText('inside cover');
+        }
+        await expect.poll(() => readableInsert(page, 'linnet-sketch')).toBe(true);
+        await expect.poll(() => readableInsert(page, 'wooden-rule')).toBe(true);
+      }
+      await talk.locator('.next').tap();
+      await expect.poll(() => readableInsert(page, 'linnet-sketch')).toBe(false);
       return;
     }
     if (route === 'hold') {

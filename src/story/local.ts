@@ -383,7 +383,7 @@ const LECTURE: Stop = {
     await d.look({ x: 10.5, y: 1.5 }, 0.76);
     await d.openExit();
     await d.crowd([passenger, ...audience]);
-    await d.say(null, 'The blackboard opens, down the middle, about as wide as a hand. There are people behind it, standing up.');
+    await d.say(null, 'The blackboard opens down the middle. Three inches of daylight. You can see a woman in a wet coat, both shoulders, and the people standing beside her.');
     await d.say(ABERNATHY, 'Excuse me, dear. Is this my stop?');
     const c = await d.choose(null, 'The young elf has gone white. She’s reaching for the edge of the door, to shut it.', [
       { id: 'hold', text: 'Get there first. Hold it open.' }, { id: 'answer', text: 'Let her shut it. But go and answer the question, Ilyrene.' }, { id: 'linnet', text: 'Never mind the door. Go and talk to the girl by the stairs.' },
@@ -396,7 +396,8 @@ const LECTURE: Stop = {
       await d.say(LINNET, 'For how long?');
       await d.say(who, 'Eleven years. Tell them anyway. It’s the best work that either of us ever does.');
       await d.say(LINNET, 'I’d rather like to do my best work a little later than nineteen. May I borrow your ruler?');
-      await d.say(null, 'Linnet steps down one stair for a better view. On the inside cover of her notebook she draws the gap in the blackboard, exactly to scale.');
+      await d.look({ x: 17, y: 11 }, 0.75, { acting: { nightRegister: 'lecture', borrowed: true } });
+      await d.say(null, 'On the inside cover of her notebook Linnet draws the gap to scale. Between the two lines she writes down what the woman said.');
       w.flag('linnet'); w.regard('ilyrene', 3); w.did('Ilyrene told her student to tell on her.');
       return;
     }

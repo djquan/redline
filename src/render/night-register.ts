@@ -41,6 +41,34 @@ function taps(g: CanvasRenderingContext2D) {
   g.fillText('Two gaps   ×   12 cars', 500, 553);
 }
 
+/** The same twelve quarter-inch ticks line up with Linnet’s drawing and the rule she returns. */
+function lecture(g: CanvasRenderingContext2D) {
+  g.fillStyle = '#314871'; g.fillRect(0, 0, 1000, 775);
+  g.fillStyle = '#faeccd'; g.fillRect(36, 16, 948, 742);
+  g.fillStyle = '#a7a69e';
+  for (let y = 134; y < 740; y += 65) g.fillRect(40, y, 938, 2);
+  g.fillStyle = blue; g.font = 'italic bold 68px Georgia, serif'; g.textAlign = 'center';
+  g.fillText('Lecture Hall B', 500, 118);
+  g.strokeStyle = blue; g.lineWidth = 6;
+  for (const x of [396, 600]) {
+    const side = x < 500 ? -1 : 1;
+    g.strokeRect(x, 182, side * 260, 250);
+    g.strokeRect(x + side * 18, 199, side * 224, 216);
+    g.beginPath(); g.moveTo(x, 442); g.lineTo(x, 592); g.stroke();
+  }
+  g.strokeStyle = red; g.lineWidth = 5;
+  g.beginPath();
+  g.moveTo(405, 522); g.lineTo(591, 522);
+  for (const x of [405, 591]) {
+    const dx = x < 500 ? 21 : -21;
+    g.moveTo(x + dx, 506); g.lineTo(x, 522); g.lineTo(x + dx, 538);
+  }
+  g.stroke();
+  g.fillStyle = red; g.font = 'italic bold 60px Georgia, serif'; g.fillText('3 in.', 498, 491);
+  g.fillStyle = blue; g.font = 'italic 52px Georgia, serif';
+  g.fillText('“Is this', 498, 286); g.fillText('my stop?”', 498, 354, 181);
+}
+
 function ruler(marked: boolean, borrowed: boolean) {
   const stick = new THREE.Group();
   const edge = new THREE.Mesh(new THREE.BoxGeometry(3.68, 0.52, 0.08), new THREE.MeshBasicMaterial({ color: '#774125' }));
@@ -67,11 +95,12 @@ function ruler(marked: boolean, borrowed: boolean) {
   return stick;
 }
 
-export function nightRegister(kind: 'beds' | 'taps', borrowed: boolean) {
+export function nightRegister(kind: 'lecture' | 'beds' | 'taps', borrowed: boolean) {
   const group = new THREE.Group(), marked = kind === 'taps';
-  const page = printedFace(marked ? 'tap-chart' : 'bunk-roll', new THREE.PlaneGeometry(4, 3.1), 1000, 775, g => {
+  const page = printedFace(kind === 'lecture' ? 'linnet-sketch' : marked ? 'tap-chart' : 'bunk-roll', new THREE.PlaneGeometry(4, 3.1), 1000, 775, g => {
     g.fillStyle = '#faeac6'; g.fillRect(0, 0, 1000, 775);
-    if (marked) taps(g);
+    if (kind === 'lecture') lecture(g);
+    else if (marked) taps(g);
     else beds(g);
   });
   const rule = ruler(marked, borrowed);
@@ -80,6 +109,6 @@ export function nightRegister(kind: 'beds' | 'taps', borrowed: boolean) {
     group.rotation.set(0.47 * (1 - lift), 0, -0.021);
     group.position.y = lift - 1;
     rule.position.set(0, -0.5 - 0.64 * lift, 0.07);
-    rule.rotation.z = 0.16 * (1 - lift) + 0.038;
+    rule.rotation.z = 0.16 * (1 - lift) + (kind === 'lecture' ? 0 : 0.038);
   });
 }
