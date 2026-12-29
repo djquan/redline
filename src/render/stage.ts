@@ -377,7 +377,7 @@ export class Stage {
     this.clear();
     this.bounds = { w: scene.map[0]!.length, h: scene.map.length };
     const base = scene.world === 'rift' && scene.id !== 'creek' ? RIFT : OUTDOOR[scene.indoor ? 'night' : time];
-    const mood = scene.id === 'recess' && time === 'day' ? SCHOOLYARD : scene.indoor ? INDOOR[scene.id] ?? base : base;
+    const mood = (scene.id === 'recess' || scene.id === 'birthday') && time === 'day' ? SCHOOLYARD : scene.indoor ? INDOOR[scene.id] ?? base : base;
     this.world.background = new THREE.Color(mood.sky);
     this.renderer.toneMappingExposure = mood.exposure;
     const sky = new THREE.HemisphereLight(...mood.hemi); this.set.add(sky);
@@ -741,7 +741,10 @@ export class Stage {
 
   async pitchRing(name: string, animate: boolean) {
     const flight = toss(this.set, name);
-    if (flight) await this.transition(animate, 0.79, flight);
+    if (!flight) return;
+    const shot = animate ? this.perform({ birthday: 'flight' }, 'you') : undefined;
+    try { await this.transition(animate, 0.79, flight); }
+    finally { shot?.dispose(); }
   }
 
   async firstMinute(passed: boolean, animate: boolean) {

@@ -3,7 +3,7 @@ import { byReturn } from './paper-birds';
 import { schoolBack } from './photograph';
 import { welcome } from './welcome';
 import { ballPlayers, BIRD, classPhoto } from './birthday-photo';
-import type { Chapter, Choice, Director, Speaker } from './director';
+import type { BirthdayBeat, Chapter, Choice, Director, Speaker } from './director';
 import { WINNIE, letter, reply } from './lending-library';
 import { SHOE } from './eleven-past';
 import { lostMorning, otherSide } from './mornings';
@@ -17,6 +17,8 @@ import { NICO } from './recess';
 import { across } from './snail-siding';
 import { FOURTH_ACT } from './school';
 import type { World } from './world';
+
+const atParty = (who: Required<Speaker>, birthday: BirthdayBeat) => ({ ...who, acting: { birthday } });
 
 function guests(w: World, em: Required<Speaker>, game?: 'rings' | 'toys') {
   return [
@@ -58,6 +60,7 @@ async function saturday(d: Director, w: World, em: Required<Speaker>) {
   await d.say(ADA, 'You came! Did you bring Em?');
   await d.say(em, 'I brought myself. I was told there was cake.');
   await d.say(BIRD, 'You have to wait. I’ve been here since eight.');
+  await d.look({ x: 10.8, y: 5 }, 0.72, { acting: { birthday: 'cap' } });
   await d.say(null, 'Birdie’s in blue. She keeps reaching up to straighten a cap she isn’t wearing.');
   await d.say(SYLVIE, w.has('city-flats') ? 'We were going to have it on Eighth. Then we counted how many children wanted to come.'
     : 'We were going to have it in the kitchen. Then Ada invited the whole of Room Nine.');
@@ -76,10 +79,10 @@ async function saturday(d: Director, w: World, em: Required<Speaker>) {
     ...only(w.has('stop-lift-type'), { id: 'birthday-type', text: 'Let her hold the metal letters of her own name.', why: 'From the printing press' }),
   ]);
   w.flag(answer.id);
-  await d.say(ADA, answer.id === 'sit-ten' ? 'Right behind me. Mum and Birdie have got the sides.'
+  await d.say(atParty(ADA, 'by-cake'), answer.id === 'sit-ten' ? 'Right behind me. Mum and Birdie have got the sides.'
     : answer.id === 'birthday-type' ? 'It’s backwards. Oh. You have to read it in the spoon.'
     : 'I know. I told my stomach that. It wants a second opinion.');
-  await d.say(BIRD, 'We’ll do the candles at ten past. You can have hold of my hand the whole time.');
+  await d.say(atParty(BIRD, 'by-cake'), 'We’ll do the candles at ten past. You can hold my hand the whole time.');
   w.flag('party-started');
 }
 
@@ -107,7 +110,7 @@ async function pitch(d: Director, w: World, turn: 'first' | 'last', first: Peg =
   }
   const peg = (pick.passed === false ? 0 : Number(pick.id.at(-1))) as Peg;
   if (turn === 'first' && !peg) w.flag('wide-ring');
-  await d.look({ x: 15.05, y: 10.46 }, 0.84);
+  await d.look({ x: 15.05, y: 10.46 }, 0.84, { acting: { birthday: peg === 2 && turn === 'first' ? 'rings' : 'score' } });
   await d.showObject(`quoit-${turn}-${peg}`, true);
   if (peg === 0) await d.say(null, turn === 'last' && w.has('wide-ring')
     ? 'It clips the top of the peg and comes down beside the first ring. At least you’ve got a matched pair.'
@@ -120,26 +123,26 @@ async function pitch(d: Director, w: World, turn: 'first' | 'last', first: Peg =
 async function game(d: Director, w: World, em: Required<Speaker>) {
   await d.crowd(guests(w, em, 'rings'));
   await d.look({ x: 15, y: 10.8 }, 0.82);
-  await d.say(ADA, 'Aunt Birdie. You said you’d let me win.');
-  await d.say(BIRD, 'I let you win at cards. I’ve only got two silver, you know.');
-  await d.say(ADA, 'I’m one ring down. First one went over the fence.');
-  await d.look({ x: 15.05, y: 10.46 }, 0.84);
+  await d.say(atParty(ADA, 'rings'), 'Aunt Birdie. You said you’d let me win.');
+  await d.say(atParty(BIRD, 'rings'), 'I let you win at cards. I’ve only got two silver, you know.');
+  await d.say(atParty(ADA, 'rings'), 'I’m one ring down. First one went over the fence.');
+  await d.look({ x: 15.05, y: 10.46 }, 0.84, { acting: { birthday: 'score' } });
   await d.showObject('quoit-ada-3', true);
   await d.say(null, 'Her second one goes straight onto the tallest peg. Birdie lets out a terrific yell.');
   const first = await pitch(d, w, 'first');
   const score = first + await pitch(d, w, 'last', first);
   w.flag('rings-' + score);
   if (score > 3) {
-    await d.say(ADA, 'I didn’t say you had to let me win.');
+    await d.say(atParty(ADA, 'rings'), 'I didn’t say you had to let me win.');
     await d.say(null, 'She takes an orange ribbon out of her pocket and pins it on you, very carefully, so the point comes out again.');
     w.flag('won-ribbon');
   } else if (score === 3) {
-    await d.say(BIRD, 'Dead heat. One end each.');
+    await d.say(atParty(BIRD, 'rings'), 'Dead heat. One end each.');
     await d.say(null, 'You and Ada make an extremely slow lap of the diamond holding opposite ends of a very short ribbon.');
     w.flag('shared-ribbon');
   } else {
-    await d.say(ADA, 'I WON. I mean. You played very well.');
-    await d.say(BIRD, 'She’s been practising that last bit all morning.');
+    await d.say(atParty(ADA, 'rings'), 'I WON. I mean. You played very well.');
+    await d.say(atParty(BIRD, 'rings'), 'She’s been practising that last bit all morning.');
     w.flag('ada-ribbon');
   }
   w.flag('played-rings');
@@ -347,8 +350,8 @@ async function visit(d: Director, w: World, em: Required<Speaker>) {
 }
 
 async function candles(d: Director, w: World, em: Required<Speaker>) {
-  await d.look({ x: 10.55, y: 4.28 }, 0.69);
-  await d.say(null, 'Nine candles. Eight in a ring and a tall one in the middle. The candles are leaning in the wind.');
+  await d.look({ x: 10.55, y: 4.28 }, 0.69, { acting: { birthday: 'cake' } });
+  await d.say(null, 'Nine candles. Eight in a ring and a tall one in the middle. The flames lean in the wind.');
   await d.say(ADA, 'Mum, I can hear a train.');
   await d.say(SYLVIE, 'I can too.');
   await d.say(null, w.has('city-roof') ? 'A carriage goes rattling overhead on the new rail. Out of a cab window comes the spout of a watering can.'
@@ -372,13 +375,13 @@ async function candles(d: Director, w: World, em: Required<Speaker>) {
   await d.say(null, 'Over the park fence, a voice you know very well. “This is May Flowers. Next stop, Low Fell.”');
   await d.say(BIRD, 'Nice and slow. She’s got it.');
   await d.say(null, 'The wheels pick up again. The last car goes by.');
-  await d.look({ x: 10.33, y: 4.2 }, 0.49);
+  await d.look({ x: 10.33, y: 4.2 }, 0.49, { acting: { birthday: 'eight' } });
   await d.showObject('birthday-eight', false);
   await d.say(null, 'Ada blows hard. Eight little threads of smoke. One flame still going.');
-  await d.say(ADA, 'Your turn.');
-  await d.say(BIRD, 'It’s your birthday.');
-  await d.say(ADA, 'You missed yours.');
-  await d.look({ x: 10.33, y: 4.2 }, 0.49);
+  await d.say(atParty(ADA, 'cake'), 'Your turn.');
+  await d.say(atParty(BIRD, 'cake'), 'It’s your birthday.');
+  await d.say(atParty(ADA, 'cake'), 'You missed yours.');
+  await d.look({ x: 10.33, y: 4.2 }, 0.49, { acting: { birthday: 'one' } });
   await d.showObject('birthday-one', false);
   await d.say(null, 'Birdie blows out the last one. At eleven past ten on Saturday morning, Ada Bell is nine. So is her aunt.');
   w.flag('nine-today');

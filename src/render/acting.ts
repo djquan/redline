@@ -17,6 +17,7 @@ import { lastMinute, twentyMiles, windHour } from './club-clock';
 import { firstBite } from './club';
 import { showOfHands, testimony } from './town-hall';
 import { anOnBoard } from './barley';
+import { nineToday } from './nine-today';
 import { families } from './families';
 import { dismissal } from './dismissal';
 import { stepDown } from './step-down';
@@ -383,6 +384,7 @@ function onTheTrain(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, her
 export function performanceFor(shot: ActingShot, at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, hero: string, set: THREE.Object3D): Performance | undefined {
   const player = cast.get(hero), elf = cast.get('ilyrene')?.actor, dean = cast.get('foe-0')?.actor;
   if (typeof shot === 'object') {
+    if ('birthday' in shot) return nineToday(at, cast, set, shot.birthday);
     if ('concourse' in shot) return families(at, cast, shot.concourse);
     if ('dismissal' in shot) return dismissal(at, cast, set, shot.dismissal);
     if ('stepDown' in shot) return stepDown(at, cast, set, hero, shot.stepDown);

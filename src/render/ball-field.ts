@@ -82,7 +82,9 @@ export function birthdayCake() {
   eight.name = 'birthday-eight'; one.name = 'birthday-one';
   g.add(eight, one);
   for (let i = 0; i < 9; i++) {
-    const r = i ? 0.52 : 0, x = r * Math.cos(i * Math.PI / 4), z = r * Math.sin(i * Math.PI / 4);
+    // Offset the ring from the camera diagonal so all nine wicks read separately.
+    const angle = (i + 0.25) * Math.PI / 4;
+    const r = i ? 0.54 : 0, x = r * Math.cos(angle), z = r * Math.sin(angle);
     const height = i ? 0.42 : 0.61;
     cyl(g, 0.047, 0.047, height, x, 2, z, i ? i % 2 ? blue : berry : orange, 8);
     cyl(g, 0.018, 0.018, 0.09, x, 2 + height, z, chocolate, 5);

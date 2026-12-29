@@ -17785,8 +17785,14 @@ test('Nine Today · ring toss, a family photograph, then two birthdays with nine
   };
   await expect(line).toContainText('ball field', { timeout: 15_000 });
   expect(await field()).toEqual({ lights: 9, rings: [null, null, null], pear: true, boots: true });
+  await advanceTo(page, '.dialogue:has-text("straighten a cap") .next');
+  await expect.poll(() => schoolCast(page, ['ada', 'bird'])).toBe(true);
   await reach(page, '[data-choice=sit-ten]');
   await reach(page, '.marker:has-text("ring toss")');
+  await advanceTo(page, '.dialogue:has-text("Aunt Birdie") .next');
+  await expect.poll(() => schoolCast(page, ['ada', 'bird'])).toBe(true);
+  await advanceTo(page, '.dialogue:has-text("tallest peg") .next');
+  await expect.poll(() => hillGuide(page, 'quoit-ada')).toBe(true);
   await reach(page, '[data-choice=peg-2]');
   await expect(line).toContainText('flags');
   await line.locator('.next').tap();
@@ -17797,6 +17803,8 @@ test('Nine Today · ring toss, a family photograph, then two birthdays with nine
   await page.locator('[data-choice=peg-3]').tap();
   await expect(line).toContainText('clean three');
   expect((await field()).rings).toEqual([2, 0, 2]);
+  await expect.poll(() => hillGuide(page, 'quoit-first')).toBe(true);
+  await expect.poll(() => hillGuide(page, 'quoit-last')).toBe(true);
   await reach(page, '.marker:has-text("Nico and Shoe")');
   await expect(line).toContainText('won’t fetch');
   await reach(page, '.marker:has-text("Give Sylvie")');
@@ -17810,6 +17818,16 @@ test('Nine Today · ring toss, a family photograph, then two birthdays with nine
   await expect.poll(() => readableInsert(page, 'ball-photograph')).toBe(true);
   await reach(page, '.marker:has-text("candles")');
   await expect(line).toContainText('Nine candles');
+  await expect.poll(() => schoolCast(page, ['ada', 'bird'])).toBe(true);
+  await expect.poll(() => page.evaluate(() => {
+    const { stage } = window.redline;
+    const flames = Array.from({ length: 9 }, (_, i) => {
+      const wick = stage.world.getObjectByName('cake-flame-' + i)!;
+      return stage.project(wick.getWorldPosition(wick.position.clone()));
+    });
+    return flames.every(p => document.elementFromPoint(p.x, p.y) === stage.renderer.domElement
+      && flames.every(q => p === q || Math.hypot(p.x - q.x, p.y - q.y) > 8));
+  })).toBe(true);
   expect(await page.evaluate(() => window.redline.heroes.some(c => {
     const actor = window.redline.stage.units.get(c.id)!.actor;
     return [actor.grip('main'), actor.grip('off')].some(grip => grip?.children.some(p => p.userData.gear && p.visible));
@@ -17834,10 +17852,14 @@ test('Nine Today · ring toss, a family photograph, then two birthdays with nine
   expect((await field()).lights).toBe(1);
   await page.setViewportSize({ width: 748, height: 390 });
   await reload('One flame');
+  await expect.poll(() => schoolCast(page, ['ada', 'bird'])).toBe(true);
+  await expect.poll(() => hillGuide(page, 'cake-flame-0')).toBe(true);
   await reach(page, '.dialogue:has-text("You missed yours") .next');
   await expect(line).toContainText('So is her aunt');
   expect((await field()).lights).toBe(0);
   await reload('So is her aunt');
+  await expect.poll(() => schoolCast(page, ['ada', 'bird'])).toBe(true);
+  expect(await page.evaluate(() => window.redline.stage.world.getObjectByName('candle-smoke')?.visible)).toBe(true);
   await line.locator('.next').tap();
   await expect(line).toContainText('my birthday');
   const t = (await saved(page)).tale;
