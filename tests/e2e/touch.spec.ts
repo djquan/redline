@@ -23358,7 +23358,7 @@ for (const [width, height, hero] of [[344, 671, 'maren'], [752, 392, 'pip']] as 
   });
 }
 
-for (const [width, height] of [[344, 677], [743, 375]] as const) {
+for (const [width, height] of [[344, 677], [601, 327], [743, 375]] as const) {
   test('check the angle before running for the bench · ' + width, async ({ page }) => {
     await trainingFight(page, {
       greaterCover: true, scene: 'metro', time: 'night', seed: 1, challenge: 'easy',
@@ -23374,6 +23374,15 @@ for (const [width, height] of [[344, 677], [743, 375]] as const) {
     const tip = page.locator('.tip:visible');
     await expect(tip).toContainText('+2 cover vs Maynard');
     await expect(tip).toContainText('Take Cover for +4');
+    await settled(page);
+    expect(await page.evaluate(p => document.elementFromPoint(p.x, p.y)?.tagName, spot)).toBe('CANVAS');
+    if (width > height) {
+      expect(await tip.evaluate(el => el.getBoundingClientRect().left >= document.querySelector('.bar')!.getBoundingClientRect().left)).toBe(true);
+      expect(await lost(page, '.bar .row')).toEqual([]);
+      await expect(page.locator('[data-action=step]')).toBeInViewport({ ratio: 0.95 });
+      expect(await page.locator('.acts').evaluate(el => el.clientHeight >= el.scrollHeight - 1 ||
+        !!document.querySelector('.more-actions:not([hidden])'))).toBe(true);
+    }
     expect(await lost(page, '.commit')).toEqual([]);
     await tip.locator('.go').tap();
     await expect.poll(() => page.evaluate(() => {

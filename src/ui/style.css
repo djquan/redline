@@ -962,6 +962,25 @@ button.waiting { border-color: transparent; } .waiting small { display: block; m
   .bar-top > .row { grid-area: row; margin: 0; flex-wrap: wrap; } .bar-top .confirm { flex: 1 0 100% !important; } .bar-top > .row button { flex: 1; min-height: 52px; }
   .map-cursor:focus { bottom: auto; top: 0; right: 0; z-index: 1; }
   .prompt { left: auto; right: 8px; transform: none; width: calc(var(--side) - 16px); }
+  /* Keep the destination under the finger. Put a movement preview above
+     Cancel or replace the turn buttons when the preview has its own. */
+  .hud.touch:has(.tip:not([hidden]) .move-note ~ .commit) .bar-top > .row { margin-top: var(--move-tray, 0px); }
+  .hud.touch:has(.tip:not([hidden]) .move-note ~ .commit .cancel-preview) .bar-top > .row { display: none; }
+  .hud.touch:has(.tip:not([hidden]) .move-note ~ .commit .cancel-preview) .bar { padding-bottom: calc(var(--move-tray, 0px) + 4px); }
+  .hud.touch .tip:has(.move-note ~ .commit) {
+    left: auto; right: 0; bottom: calc(64px + var(--sab)); transform: none; width: var(--side);
+    min-height: 0; max-height: 44dvh; overflow-y: auto; overflow-wrap: anywhere;
+    grid-template-columns: 1fr 1fr; align-items: center; gap: 4px 8px;
+    padding: 8px calc(10px + var(--sar)) 6px 10px; border-radius: 0;
+  }
+  .hud.touch .tip:has(.move-note ~ .commit .cancel-preview) { bottom: 0; padding-bottom: calc(8px + var(--sab)); }
+  .tip:has(.move-note) .commit { display: contents; }
+  .tip:has(.move-note) .budget { grid-area: 1 / 2; text-align: right; color: var(--muted); }
+  .tip:has(.move-note) > :is(span, em), .tip:has(.move-note) .go:only-of-type { grid-column: 1 / -1; }
+  .tip:has(.move-note) button { min-height: 44px; padding-block: 6px; }
+  @media (max-height: 360px) {
+    .hud.touch:has(.tip:not([hidden]) .move-note ~ .commit) .bar :is(.whose, .luck) { display: none; }
+  }
 }
 
 /* Fight, docked on the right: a phone on its side */

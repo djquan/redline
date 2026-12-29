@@ -438,7 +438,6 @@ export class Hud {
   /** The stylesheet decides where the bar docks and says so in `--dock`. */
   measure() {
     if (this.root.hidden) return;
-    this.scrollCue();
     const top = this.top.getBoundingClientRect();
     // A wrapped objective and the train warning can occupy the same turn.
     this.root.style.setProperty('--track-height', `${Math.ceil(top.bottom)}px`);
@@ -446,6 +445,11 @@ export class Hud {
     this.root.style.setProperty('--lift', `${innerHeight - bar.top}px`);
     const side = css.getPropertyValue('--dock').trim() === 'right', strip = css.getPropertyValue('--party').trim() === 'strip';
     const log = this.logBox.getBoundingClientRect(), notes = [this.lessonBox, ...(this.touch ? [this.tipBox] : [])].map((x) => x.getBoundingClientRect()).filter((r) => r.height);
+    // The landscape movement preview occupies the action tray. Keep its
+    // controls clear of the scrollable actions without moving the map.
+    const tray = side && this.touch && this.tipBox.querySelector('.move-note ~ .commit') ? this.tipBox.offsetHeight : 0;
+    this.root.style.setProperty('--move-tray', tray + 'px');
+    this.scrollCue();
     const covered = side ? (log.height ? innerHeight - log.top : 0) : Math.max(innerHeight - bar.top, strip && !this.prompt.hidden ? innerHeight - this.prompt.getBoundingClientRect().top : 0);
     this.onLayout({
       top: !strip ? top.bottom - 20 : side || this.logBox.classList.contains('open') || !log.height ? party.bottom : log.bottom,
@@ -455,7 +459,7 @@ export class Hud {
       // room for it before selection so adjacent targets stay under the finger.
       bottom: side ? (this.touch ? NOTE_ROOM : 0) : Math.max(covered, innerHeight - bar.top + (strip && this.touch ? NOTE_ROOM : 0)),
       covered,
-      sill: Math.max(0, ...notes.map((r) => innerHeight - r.top)),
+      sill: Math.max(0, ...notes.filter(r => !side || r.left < bar.left).map(r => innerHeight - r.top)),
     });
   }
 
