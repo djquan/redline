@@ -133,11 +133,11 @@ export function lastOrders(props: Placed[]) {
   const brass = mat('#d59b4f', { metalness: 0.24 }), clay = mat('#98442c'), glaze = mat('#336261');
   const ivory = mat('#f4d29b'), wine = mat('#8d233d'), dark = mat('#301f22');
   const flame = glow('#ffb247', 1.8);
-  function mug(g: THREE.Group, x: number, z: number, full: boolean) {
+  function mug(g: THREE.Group, x: number, z: number, full: boolean | 'kept') {
     const body = full ? glaze : clay;
     cyl(g, 0.2, 0.23, 0.41, x, 0, z, body, 10);
     for (const y of [0.04, 0.39]) cyl(g, 0.216, 0.216, 0.048, x, y, z, brass, 10);
-    cyl(g, 0.179, 0.179, 0.02, x, 0.427, z, full ? ivory : dark, 10);
+    cyl(g, 0.179, 0.179, 0.02, x, 0.427, z, full === true ? ivory : dark, 10);
     for (const y of [0.08, 0.29]) box(g, 0.17, 0.06, 0.07, x + 0.26, y, z, body);
     box(g, 0.06, 0.2, 0.07, x + 0.33, 0.11, z, body);
   }
@@ -162,7 +162,13 @@ export function lastOrders(props: Placed[]) {
       box(top, 11.2, 0.1, 0.11, 0, -0.87, 0.96, brass);
       for (const x of [-4.6, -3.94, -2.97]) mug(top, x, 0.27, false);
       candle(top, -1.78, -0.28);
-      mug(top, 2.72, 0.34, true);
+      const kept = new THREE.Group();
+      kept.name = 'first-ale';
+      kept.position.set(2.72, 0, 0.34);
+      mug(kept, 0, 0, 'kept');
+      cyl(kept, 0.18, 0.18, 0.015, 0, 0.448, 0, ivory, 10).name = 'froth';
+      batchSolids(kept, [glaze, brass, dark]);
+      top.add(kept);
       const book = new THREE.Group();
       book.position.set(4.38, 0, -0.13);
       book.rotation.y = -0.13;

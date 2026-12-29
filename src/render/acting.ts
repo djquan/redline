@@ -32,7 +32,7 @@ import { atSupper, cooking, missedDinner, supperForTwo } from './helping';
 import { coldPocket } from './one-way';
 import { lastEvening } from './last-evening';
 import { atTheFire, shieldWork, tieKnots } from './camp-acting';
-import { kettleShot } from './kettle-acting';
+import { closingTime, kettleShot, lastOrder, longTable } from './kettle-acting';
 import { lastCar } from './last-car';
 import { fareGate } from './fare-gate';
 import { bellAnswer, thornwoodShot } from './thornwood-acting';
@@ -362,6 +362,9 @@ export function performanceFor(shot: ActingShot, at: THREE.Vector3, cast: Readon
     if ('artists' in shot) return atTheSlate(at, cast, set, shot.artists);
     if ('knots' in shot) return tieKnots(shot, at, cast, set);
     if ('wave' in shot) return waveBack(at, cast, shot.wave);
+    if ('closing' in shot) return player && closingTime(shot, at, cast, player.actor, set);
+    if ('ale' in shot) return lastOrder(shot.ale, at, cast, set);
+    if ('longTable' in shot) return player && longTable(shot.longTable, at, cast, player.actor);
     if ('atKettle' in shot) return supperForTwo(shot.atKettle, at, cast, set);
     if ('cooks' in shot) return cooking(shot, at, cast);
     if ('meal' in shot) return player && atSupper(shot, at, cast, player.actor, set);

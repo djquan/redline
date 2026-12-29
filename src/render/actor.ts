@@ -70,7 +70,7 @@ function feature(kind: Look['features'][number], look: Look): THREE.Object3D {
  * the face atlas. Fold their vertices down to the lid line on a private
  * copy, so the other people in the same scene keep their eyes open. */
 export function shutEyes(actor: Actor) {
-  const head = actor.root.getObjectByName('Rogue_Head');
+  const head = actor.root.getObjectByName(actor.look.body + '_Head');
   if (!(head instanceof THREE.SkinnedMesh)) return;
   const original = head.geometry, copy = original.clone();
   const uv = copy.getAttribute('uv'), p = copy.getAttribute('position');

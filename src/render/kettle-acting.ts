@@ -1,6 +1,9 @@
 import * as THREE from 'three';
-import type { Actor } from './actor';
-import { e, frame, turn, type Performance, type Performer } from './performance';
+import type { ClosingTime, LastOrder } from '../story/director';
+import { type Actor, shutEyes } from './actor';
+import { release } from './assets';
+import { stool } from './patrons';
+import { closeUp, e, frame, turn, type Performance, type Performer } from './performance';
 
 const { smoothstep } = THREE.MathUtils;
 type Tracking = 'watch-floor' | 'tracker' | 'clean-boots';
@@ -109,4 +112,131 @@ export function kettleShot(shot: Tracking | Soldier, at: THREE.Vector3,
     player.ring.visible = ring;
     for (const actor of others) actor.root.visible = true;
   } };
+}
+
+/** Every face at the long table turns when the last chair fills. */
+export function longTable(friends: string[], at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, hero: Actor) {
+  const marks = [[11.07, 11.34, 0.12], [9.1, 15.2, 1.38], [12.52, 15, -1.49]] as const;
+  const guests = friends.flatMap(id => cast.get(id)?.actor ?? []).slice(0, marks.length);
+  const stand = hero.takeMark(9 + 0.59 * hero.look.scale, 13.04, 1.37, {}, 'Sit_Chair_Idle');
+  hero.root.position.y = 0.49 * (1 - hero.look.scale);
+  const leave = guests.map((actor, i) => {
+    const [x, z, angle] = marks[i]!;
+    const reset = actor.takeMark(x, z, angle, {}, i === 2 ? 'Sit_Chair_Idle' : 'Idle');
+    if (i === 2) actor.root.position.y = 0.49 * (1 - actor.look.scale);
+    return reset;
+  });
+  const watch = guests.map((actor, i) => turn(actor, 'head', e(0.05), e(0.06, i === 1 ? 0.52 : -0.56)));
+  at.set(10.8, 1.05, 13.7);
+  let t = 0;
+  return closeUp(cast, [hero, ...guests], {
+    framing: frame(7.1, 5.6),
+    tick(dt, still) {
+      t += dt;
+      watch.forEach((turnTo, i) => turnTo(still ? 1 : smoothstep(t, 0.14 * i, 0.52 + 0.14 * i)));
+    },
+    dispose() { stand(); leave.forEach(reset => reset()); },
+  });
+}
+
+/** The green mug has stood beside Hob’s ledger since the very first scene. */
+export function lastOrder(order: LastOrder, at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, set: THREE.Object3D) {
+  const hob = cast.get('extra-hob')?.actor;
+  const bar = set.getObjectByName('kettle-counter'), cup = set.getObjectByName('first-ale');
+  const foam = cup?.getObjectByName('froth');
+  if (!hob || !cup || !foam || !bar) return;
+  const second = order === 'another' ? cup.clone() : undefined;
+  if (second) {
+    second.name = 'another-ale';
+    second.rotation.y = Math.PI;
+    cup.parent!.add(second);
+  }
+  const pleased = order === 'empty' || order === 'another';
+  foam.visible = order === 'untouched';
+  const restore = hob.takeMark(18.13, 3.57, 0.34, {});
+  const glance = turn(hob, 'head', e(0.38, 0.12), e(pleased ? -0.12 : 0.24, -0.22));
+  const lean = turn(hob, 'spine', e(0.18), e(pleased ? -0.13 : 0.11));
+  at.set(18.32, 1.42, 4.57);
+  let t = 0;
+  return closeUp(cast, [hob], {
+    featured: bar, nameSide: 'above', framing: frame(4.48, 3.17),
+    tick(dt, still) {
+      t = still ? 3 : t + dt;
+      const progress = smoothstep(t, 0.27, 0.88);
+      glance(progress);
+      lean(progress);
+      if (second) second.position.set(1.85, 0, -0.41 + 0.88 * smoothstep(t, 0.1, 0.61));
+    },
+    dispose() {
+      foam.visible = true;
+      second?.removeFromParent();
+      restore();
+    },
+  });
+}
+
+/** The only company left to a stranger is the publican. A lover takes
+ * the stool on the near side, within reach of the hero’s shoulder. */
+export function closingTime(shot: ClosingTime, at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, hero: Actor, set: THREE.Object3D) {
+  const friend = cast.get('friend' in shot ? shot.friend : 'extra-hob')?.actor;
+  if (!friend) return;
+  const hearth = shot.closing === 'hearth', cold = shot.closing === 'shunned';
+  const resting = shot.closing === 'shoulder', hands = shot.closing === 'hands';
+  const props = new THREE.Group();
+  set.add(props);
+  const sit = (actor: Actor, x: number, z: number, heading: number, chair = false) => {
+    const leave = actor.takeMark(x, z, heading, {}, 'Sit_Chair_Idle');
+    actor.root.position.y = 0.5 * (1 - actor.look.scale);
+    if (!chair) {
+      const seat = stool();
+      seat.position.set(x, 0, z);
+      seat.rotation.y = heading;
+      props.add(seat);
+    }
+    return leave;
+  };
+  const gap = (friend.look.scale + hero.look.scale) * (resting ? 0.67 : 0.77);
+  const stand = hearth ? sit(hero, 5.76, 11.96, 0.18) : sit(hero, 9 + 0.59 * hero.look.scale, 13, 1.31, true);
+  const leave = hearth ? sit(friend, 5.04, 13.91, 1.65)
+    : cold ? friend.takeMark(11.19, 11.41, -0.48, {})
+    : sit(friend, 9.48, 13 + gap, 1.71);
+  const cup = set.getObjectByName('first-ale')?.clone();
+  if (cup) {
+    cup.name = 'table-ale';
+    if (hearth) {
+      const tray = stool();
+      tray.position.set(6.24, 0, 13.89);
+      props.add(tray);
+      cup.position.set(6.24, 0.49, 13.22);
+    } else cup.position.set(10.26, 1.01, 13.32);
+    props.add(cup);
+  }
+  const reopen = resting ? shutEyes(friend) : undefined;
+  const lean = turn(friend, 'spine', e(0.04), resting ? e(0.09, 0, -0.43) : e(0.23));
+  const head = turn(friend, 'head', e(0.14, 0.23), resting ? e(0.27, -0.06, -0.38) : e(0.12, 0.54));
+  const look = turn(hero, 'head', e(0.21, -0.19), e(0.08, cold ? 0.29 : -0.56, 0.1));
+  const left = turn(hero, 'upperarmr', e(2.53, 0, 0.35), e(1.61, 0, 0.71));
+  const right = turn(friend, 'upperarml', e(2.53, 0, -0.35), e(1.61, 0, -0.71));
+  if (hearth) at.set(5.32, 1.04, 12.69);
+  else if (cold) at.set(10.45, 1.15, 12.55);
+  else at.set(9.22, 1.12, 13.45);
+  let t = 0;
+  return closeUp(cast, [friend, hero], {
+    framing: hearth ? frame(5.66, 4.6) : cold ? frame(5.71, 4.38) : frame(4.42, 3.42),
+    tick(dt, still) {
+      t = still ? 3 : t + dt;
+      const settle = smoothstep(t, 0.12, 1.11);
+      lean(settle);
+      head(settle);
+      look(smoothstep(t, 0.55, 1.56));
+      if (hands) { left(settle); right(settle); }
+    },
+    dispose() {
+      reopen?.();
+      cup?.removeFromParent();
+      props.removeFromParent();
+      release(props);
+      leave(); stand();
+    },
+  });
 }

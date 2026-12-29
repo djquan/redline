@@ -22221,6 +22221,34 @@ for (const [part, width, height] of [
   for (let i = 0; i < 24; i++) {
     await next.or(onward).first().waitFor();
     if (await onward.isVisible()) break;
+    const line = await talk.innerText();
+    if (line.includes('at the long table')) {
+      await expect.poll(() => page.evaluate(() => {
+        const { stage } = window.redline;
+        return ['you', 'maren', 'pip', 'brannoch'].filter(id => {
+          const root = stage.units.get(id)?.actor.root;
+          if (!root?.visible) return true;
+          const p = stage.project(root.getObjectByName('head')!.getWorldPosition(root.position.clone()));
+          return document.elementFromPoint(p.x, p.y) !== stage.renderer.domElement;
+        });
+      }), { message: 'There’s a place kept for you at the long table' }).toEqual([]);
+    }
+    if (line.includes('finally drank') || line.includes('have another one')) {
+      await expect.poll(() => page.evaluate(() => {
+        const { stage } = window.redline;
+        const head = stage.units.get('extra-hob')?.actor.root.getObjectByName('head');
+        const mug = stage.world.getObjectByName('first-ale');
+        if (!head || !mug) return;
+        return {
+          clear: [head, mug].every(o => {
+            const p = stage.project(o.getWorldPosition(o.position.clone()));
+            return document.elementFromPoint(p.x, p.y) === stage.renderer.domElement;
+          }),
+          empty: !mug.getObjectByName('froth')?.visible,
+          another: !!stage.world.getObjectByName('another-ale'),
+        };
+      })).toEqual({ clear: true, empty: true, another: line.includes('have another one') });
+    }
     await next.tap();
   }
   await onward.tap();
@@ -22241,4 +22269,51 @@ for (const [part, width, height] of [
     await pageOfBook.locator('summary').tap();
     await expect(pageOfBook.locator('p').first()).toBeHidden();
   }
+});
+
+for (const [ending, phrase, width, height] of [
+  ['alone', 'after a while, he sits down', 354, 612],
+  ['dear', 'against your shoulder', 730, 383],
+  ['gone', 'I still pour one out', 360, 606],
+  ['shunned', 'It’s empty on both sides', 704, 822],
+  ['hands', 'holds your hand on top', 405, 648],
+  ['forgotten', 'I’m sorry, I’ve been staring', 390, 671],
+] as const) test('Closing time · ' + ending, async ({ page }) => {
+  await page.setViewportSize({ width, height });
+  await openStory(page, 'doors', tale(ending === 'alone' ? [] : ['maren'], w => {
+    w.tale.level = 4;
+    if (ending === 'dear' || ending === 'hands' || ending === 'forgotten') w.bond('maren').heart = 'together';
+    if (ending === 'shunned' || ending === 'hands') w.flag('street-blood');
+    if (ending === 'forgotten') for (const key of ['denise-trusts', 'riders-saved', 'night-mail', 'minute-returned']) w.flag(key);
+  }), 7, { largeText: true, reduceMotion: true });
+  if (ending === 'forgotten') {
+    await reach(page, '[data-choice=forward]');
+    await reach(page, '[data-choice=post]');
+  } else await reach(page, ending === 'gone' ? '[data-choice=sit]' : '[data-choice=break]');
+  const talk = page.locator('.dialogue:visible');
+  for (let i = 0; i < 40; i++) {
+    await talk.waitFor();
+    if ((await talk.innerText()).includes(phrase)) break;
+    await talk.locator('.next').tap();
+  }
+  await expect(talk).toContainText(phrase);
+  const partner = ending === 'dear' || ending === 'hands' || ending === 'forgotten';
+  const cast = ending === 'gone' ? ['extra-hob'] : ['you', partner ? 'maren' : 'extra-hob'];
+  await expect.poll(() => page.evaluate(ids => {
+    const { stage } = window.redline;
+    return ids.every(id => {
+      const root = stage.units.get(id)?.actor.root;
+      if (!root?.visible) return false;
+      const p = stage.project(root.getObjectByName('head')!.getWorldPosition(root.position.clone()));
+      return document.elementFromPoint(p.x, p.y) === stage.renderer.domElement;
+    });
+  }, cast)).toBe(true);
+  if (ending === 'dear') expect(await page.evaluate(() => {
+    const { units } = window.redline.stage;
+    return units.get('you')!.actor.root.position.distanceTo(units.get('maren')!.actor.root.position);
+  })).toBeLessThan(1.55);
+  if (ending === 'gone') expect(await page.evaluate(() => {
+    const { stage } = window.redline;
+    return !stage.units.get('you')?.actor.root.visible && !!stage.world.getObjectByName('first-ale')?.getObjectByName('froth')?.visible;
+  })).toBe(true);
 });

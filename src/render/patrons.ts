@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { Actor } from './actor';
 import { batchSolids, box, cyl, mat } from './solids';
 
-function stool() {
+export function stool() {
   const g = new THREE.Group(), oak = mat('#854321'), band = mat('#bb7138');
   for (const x of [-0.33, 0.33]) for (const z of [-0.34, 0.34]) {
     box(g, 0.095, 0.43, 0.095, x, 0, z - 0.67, oak);

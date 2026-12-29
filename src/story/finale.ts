@@ -742,7 +742,7 @@ async function epilogue(d: Director, w: World, end: End) {
   await d.scene('tavern', 'night', absent ? 'none' : 'party');
   if (w.has('crown')) { await d.showObject('little-crown', true); w.flag('crown-at-kettle'); }
   await d.crowd([
-    { ...HOB, at: { x: 9, y: 1 }, facing: { x: 9, y: 6 } },
+    { ...HOB, id: 'extra-hob', at: { x: 9, y: 1 }, facing: { x: 9, y: 6 } },
     ...w.mates.filter(m => absent || !w.along(m)).map((m, i) => ({
       id: m, ...as(m), at: { x: i % 2 ? 8 : 10, y: 4 + Math.floor(i / 2) }, facing: { x: 5, y: 8 },
     })),
@@ -772,6 +772,7 @@ async function epilogue(d: Director, w: World, end: End) {
       ...pages.map(key => ({ id: 'ledger-' + key, text: HEADINGS[key], why: book[key].length === 1 ? '1 story' : `${book[key].length} stories` })),
       { id: 'ledger-later', text: 'Save the reading for later.', why: 'The whole book stays in Pack · Story' },
     ]);
+    await d.look({ x: 7, y: 6 });
     if (reading.id !== 'ledger-all') told = pages.filter(key => reading.id === 'ledger-' + key).flatMap(key => book[key]);
   }
   if (told.length && bard) await d.say(teller, told === all
@@ -798,19 +799,28 @@ async function epilogue(d: Director, w: World, end: End) {
     await d.say(HOB, 'Evening. You’ll have to share a table. What do they call you?');
     await d.say(null, `You tell him. He shouts it down the room. “Budge up a bit for ${w.name}.”`);
     if (love) {
+      const together = () => d.look({ x: 5, y: 7 }, 0.55, { acting: { closing: 'strangers', friend: love } });
+      await together();
       await d.say(null, `${firstName(love)} makes room. You know exactly how much room there’ll be.`);
+      await together();
       await d.say(as(love), 'I’m sorry, I’ve been staring. Were you going to stay the night?');
+      await together();
       await d.say(null, 'You say you thought you might. You ask their name. You let them tell you.');
     } else {
       await d.say(null, 'Somebody slides an ale down to you. It’s awful. You drink it all, and you tell them a story they haven’t heard.');
     }
-  } else if (gone) await d.say(HOB, alone ? 'That one? Sat just there. Never touched the ale.' : 'I still pour one out for them. Every night. In the morning, I’ll swear to you, it’s down by about an inch.');
-  else if (end === 'relieved') await d.say(HOB, 'If you’re ever on a late train, and it’s raining, and there’s a voice that sounds as if it’d really like you to get home, well. Say good evening. It’s only polite.');
+  } else if (gone) await d.say({ ...HOB, acting: { ale: 'untouched' } }, alone ? 'That one? Sat just there. Never touched the ale.' : 'I still pour one out for them. Every night. In the morning, I’ll swear to you, it’s down by about an inch.');
+  else if (end === 'relieved') await d.say({ ...HOB, acting: { ale: 'untouched' } }, 'If you’re ever on a late train, and it’s raining, and there’s a voice that sounds as if it’d really like you to get home, well. Say good evening. It’s only polite.');
   else if (end === 'exchange') await d.say(null, 'You sit by the door. You drink the ale. It’s terrible, and you can taste all of it. Nobody has ever been so alive.');
   else {
+    await d.look({ x: 5, y: 7 }, 0.55, { acting: love ? { closing: evil ? 'hands' : 'shoulder', friend: love }
+      : evil ? { closing: 'shunned' } : alone ? { closing: 'hearth' }
+      : { longTable: [...w.beside, ...w.mates.filter(m => !w.along(m))] } });
     await d.say(null, evil ? (love ? `${firstName(love)} sits next to you, and holds your hand on top of the table, where everybody can see it. Nobody else sits down.` : 'There’s a place at the long table. It’s empty on both sides. Hob puts the cup down, and doesn’t let go of it straight away.') : love === 'fizzwick' ? 'Fizzwick finishes, and bows, and falls asleep on your arm in the middle of the applause. Your arm goes completely numb. It’s wonderful. You’re never going to move.' : love ? `${firstName(love)} is asleep against your shoulder, and has been for an hour, and your arm’s gone completely numb. It’s wonderful. You’re never going to move.` : alone ? 'You sit by yourself, near the fire. Hob puts down a cup in front of you without being asked, and after a while, he sits down, too.' : 'There’s a place kept for you at the long table. There’s always an argument going on at it. You sit down in the middle.');
-    await d.say(HOB, evil ? 'You drank it. Well. Somebody has to serve you, I suppose.' : 'You drank it! You finally drank it!');
+    await d.say({ ...HOB, acting: { ale: evil ? 'reluctant' : 'empty' } }, evil ? 'You drank it. Well. Somebody has to serve you, I suppose.' : 'You drank it! You finally drank it!');
+    await d.look({ x: 9, y: 2 }, 0.66, { acting: { ale: evil ? 'reluctant' : 'another' } });
     await d.say(null, evil ? 'It’s awful. You can taste all of it.' : 'It’s awful. You have another one.');
   }
+  await d.look({ x: 7, y: 6 });
   await d.say(null, `${ENDINGS[end]}.`);
 }

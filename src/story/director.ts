@@ -38,6 +38,8 @@ export interface CampShot { companion: Mate; moment: 'ask' | 'stay' | 'friends' 
 export interface KnotsShot { knots: [Mate, Mate]; moment: 'thread' | 'offer' | 'reply' | 'bound' | 'vouch' | 'confirm' | 'hold' | 'alone' }
 export interface CookingShot { cooks: Recipe['cooks']; speaking: Mate }
 export interface SupperShot { meal: Recipe['id'] | undefined; moment: 'gate' | 'steam' | 'stay' }
+export type ClosingTime = { closing: 'hearth' | 'shunned' } | { closing: 'shoulder' | 'hands' | 'strangers'; friend: Mate };
+export type LastOrder = 'untouched' | 'empty' | 'another' | 'reluctant';
 export interface LampShot { lamp: true; stamp?: Stamp }
 export interface GameShot { toy: string; title: string; rule: string; stamp?: Stamp }
 export interface ReceiptShot { receipt: string; silver: number; note: string; stamp?: Stamp }
@@ -45,7 +47,7 @@ export type Farewell = Exclude<Mate, 'brannoch'> | 'ray' | 'vell';
 export type FetchShot = 'fetch-boy' | 'fetch-roll' | 'fetch-bluff' | 'fetch-pear';
 export type ActingShot = FetchShot | 'still-hot' | 'twelve-lines' | 'read-back' | 'an-lunch' | 'an-address' | 'an-bard' | 'first-class' | 'map-lesson' | 'sum-lesson' | 'fox-glove' | 'tap-reply' | 'star-reply'
   | 'violet-reads' | 'len-reads' | 'violet-replies' | 'late-edition' | 'whistle-home'
-  | 'pike' | 'pike-lit' | 'pike-oil' | { eleven: string[] } | { pulling: string[] } | { secondPrint: Mate } | 'on-three' | 'first-bed' | 'bed-asleep' | 'first-archer' | 'chalk-road' | 'blue-slate' | { artists: readonly [Mate, Mate] } | 'local-board' | { wave: string } | { atKettle: Recipe['id'] } | KnotsShot | CampShot | CookingShot | SupperShot | 'watch-floor' | 'clean-boots' | 'tracker' | 'dent' | 'salute' | 'chair'
+  | 'pike' | 'pike-lit' | 'pike-oil' | { eleven: string[] } | { pulling: string[] } | { secondPrint: Mate } | 'on-three' | 'first-bed' | 'bed-asleep' | 'first-archer' | 'chalk-road' | 'blue-slate' | { artists: readonly [Mate, Mate] } | 'local-board' | { wave: string } | ClosingTime | { longTable: Mate[] } | { ale: LastOrder } | { atKettle: Recipe['id'] } | KnotsShot | CampShot | CookingShot | SupperShot | 'watch-floor' | 'clean-boots' | 'tracker' | 'dent' | 'salute' | 'chair'
   | 'dry-bank' | 'spotted-fish' | 'room-for-two' | 'bank-supper' | 'bench-supper'
   | 'aldis' | 'under-gate' | 'find-wren' | 'hess' | 'bran' | 'take-stock' | 'last-touch'
   | 'still-up' | 'shout' | 'the-order' | 'shout-lass' | 'drop-it'
