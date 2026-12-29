@@ -16698,18 +16698,59 @@ test('Mila stops the school train until the last brake lights up, even across re
   expect(await carLoad(page)).toEqual({ pears: 6, bitten: true, adults: 6, children: 6, signs: 0 });
 });
 
+test('Pella brings the coat to meet the school train when Sela is missing', async ({ page }) => {
+  test.setTimeout(105_000);
+  await page.setViewportSize({ width: 740, height: 376 });
+  await openStory(page, 'low-fell', tale(['brannoch', 'maren', 'pip'], w => {
+    w.end('dark'); w.tale.level = 9; w.flag('kavi-rope'); w.flag('thirty-pears');
+  }), 45, { largeText: true, pace: 1.7 });
+  await expect(page.locator('.dialogue')).toContainText('school train');
+  await expect.poll(() => page.evaluate(() => {
+    const { world } = window.redline.stage;
+    const front = world.getObjectByName('motor-1')!, next = world.getObjectByName('motor-2')!;
+    return front.getWorldPosition(front.position.clone()).x > 21.7 && !!front.getObjectByName('child-driver') && !!next.getObjectByName('bite');
+  })).toBe(true);
+  await advanceTo(page, '.dialogue:has-text("wrong way") .next');
+  await expect.poll(() => page.evaluate(() => {
+    const { world, units } = window.redline.stage;
+    const coat = world.getObjectByName('selas-raincoat')!;
+    const pella = units.get('extra-pella')!.actor;
+    return pella.root.visible && coat.position.y > pella.height + pella.root.position.y && !units.has('extra-sela');
+  })).toBe(true);
+  await advanceTo(page, '.dialogue:has-text("green stitches") .next');
+  await expect.poll(() => readableInsert(page, 'sela-stitches')).toBe(true);
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect.poll(() => readableInsert(page, 'sela-stitches')).toBe(true);
+  await page.setViewportSize({ width: 1260, height: 780 });
+  await reach(page, '.marker:has-text("Check the wheel")');
+  await expect(page.locator('.dialogue')).toContainText('a paddle', { timeout: 15_000 });
+  await reach(page, '.marker:has-text("Reach the floodgate")');
+  await reach(page, '[data-choice=sling]');
+  await expect(page.locator('.dialogue')).toContainText('get your hands out');
+  await reach(page, '.dialogue:has-text("gate rattles up") .next');
+  expect(await page.evaluate(() => window.redline.stage.world.getObjectByName('mill-gate')!.position.y)).toBeCloseTo(2.96);
+});
+
 test('Low Fell on foot · recover a stamped find and lead the little chimneys home', async ({ page }) => {
   test.setTimeout(130_000);
   await page.setViewportSize({ width: 389, height: 646 });
   await openStory(page, 'low-fell', tale(['grukka'], w => {
     w.end('dean'); w.tale.level = 9; w.flag('kavi-rope');
   }), 45, { reduceMotion: true });
+  await advanceTo(page, '.dialogue:has-text("forty-six") .next');
+  await expect.poll(() => schoolCast(page, ['driver', 'pella'])).toBe(true);
+  await expect(page.locator('.dialogue')).toContainText('baby’s born');
+  expect(await page.evaluate(() => !!window.redline.stage.world.getObjectByName('mill-ledge'))).toBe(false);
   await reach(page, '.dialogue:has-text("the vowels") .next');
+  await expect.poll(() => schoolCast(page, ['sela', 'pella'])).toBe(true);
   await reach(page, '.marker:has-text("Open mill chest")');
   await expect(page.locator('.dialogue')).toContainText('oiled silk');
+  await expect.poll(() => readableInsert(page, 'mill-silk')).toBe(true);
   await page.reload();
   await page.getByRole('button', { name: /^Continue/ }).tap();
   await expect(page.locator('.dialogue')).toContainText('oiled silk');
+  await expect.poll(() => readableInsert(page, 'mill-silk')).toBe(true);
   await page.locator('.dialogue .next').tap();
   await expect(page.locator('.dialogue')).toContainText('Nine silver');
   const first = await page.locator('.dialogue').textContent();
@@ -16718,6 +16759,12 @@ test('Low Fell on foot · recover a stamped find and lead the little chimneys ho
   await page.getByRole('button', { name: /^Continue/ }).tap();
   await expect(page.locator('.dialogue')).toContainText('Nine silver');
   expect(await page.locator('.dialogue').textContent()).toBe(first);
+  await advanceTo(page, '.dialogue:has-text("take the bus") .next');
+  expect(await page.evaluate(() => {
+    const { stage } = window.redline;
+    const sela = stage.units.get('extra-sela')!.actor;
+    return sela.root.visible && sela.root.position.z > 20 && !stage.world.getObjectByName('mill-silk');
+  })).toBe(true);
   await reach(page, '.marker:has-text("Broken chimney pots")');
   await expect(page.locator('.dialogue')).toContainText('knitting needles', { timeout: 15_000 });
   await reach(page, '.marker:has-text("Check the wheel")');

@@ -1,6 +1,7 @@
 import type { Cast } from '../rules/monster';
 import { footprint } from '../rules/grid';
-import type { Chapter, Director, Speaker } from './director';
+import type { Chapter, Director, MillBank, Speaker } from './director';
+import { trainCrew } from './driving';
 import { SELA } from './finale';
 import { here } from './number-six';
 import { TRAVELLER, as, chorus, only } from './people';
@@ -20,30 +21,35 @@ function bank(w: World) {
     ...(selaHome(w) ? [here(HOME_SELA, 'sela', 8, 7, 7, 6)] : [])];
 }
 
+const atMill = (person: Required<Speaker>, bank: MillBank['bank']) => ({ ...person, acting: { bank } });
+
 async function arrival(d: Director, w: World) {
-  await d.look({ x: 11.5, y: 3.4 }, 1.24);
+  const yard = { x: 11.5, y: 3.4 };
+  await d.look(yard, 1.24, { acting: { arriving: trainCrew(w, true).slice(0, 2), pears: w.has('thirty-pears') } });
   await d.say(null, 'Low Fell. A few roofs above the water. The school train comes to rest on a shelf of rock where the platform was.');
+  await d.look(yard, 1.24, { acting: { bank: 'water' } });
   await d.say(null, 'The mill wheel turns slowly the wrong way. A woman with a dry coat over her head is knee-deep in the yard.');
   await d.look({ x: 7, y: 6.5 }, 0.89);
-  await d.say(MILLER, 'Are you taking passengers? I’ve got forty-six up the hill. Forty-seven if I get the baby out before we go.');
-  await d.say(GIRL, 'I can warm a seat. Do you need towels?');
-  await d.say(MILLER, 'We’ve plenty of towels. Can you get that gate up? The river’s running back into the houses.');
+  await d.say(atMill(MILLER, 'towels'), 'How many can you take? I’ve got forty-six up the hill. Forty-seven if the baby’s born before we leave.');
+  await d.say(atMill(GIRL, 'towels'), 'We’ll take all of you. I can warm a seat for the mother. Do you need towels?');
+  await d.say(atMill(MILLER, 'gate'), 'I’ve got towels. Can you get that gate up? The river’s running back into the houses. We can’t get her down the hill.');
   if (selaHome(w)) {
-    await d.say(HOME_SELA, w.tale.ending === 'dean' ? 'You! From the night train. I’d know you anywhere. How’s the professor getting on with the vowels?'
+    await d.say(atMill(HOME_SELA, 'sela'), w.tale.ending === 'dean' ? 'You! From the night train. I’d know you anywhere. How’s the professor getting on with the vowels?'
       : w.tale.letter?.id === 'dean' ? 'I’m Sela. Did anybody ever find my walking guide? It’s green. The corners are a bit soft.'
       : 'I’m Sela. You brought us all home. I should have invited you for tea while we still had a kitchen.');
-    await d.say(MILLER, 'That’s my niece. She came back from school with a book for a pillow and half a dozen people who didn’t know where to go.');
-    await d.say(HOME_SELA, 'I know a way over the hill. I’ll start them down when I see the wheel turn.');
+    await d.say(atMill(MILLER, 'niece'), 'That’s my niece. She came back from school with a book for a pillow and half a dozen people who didn’t know where to go.');
+    await d.say(atMill(HOME_SELA, 'sela'), 'I know a way over the hill. I’ll start them down when I see the wheel turn the right way.');
     w.flag('sela-home');
   } else {
-    await d.say(MILLER, 'Pella Hurn. It’s my mill. I came down to meet my niece off the train. Have you seen her? Dark hair. Satchel she won’t let anybody carry.');
+    await d.say(atMill(MILLER, 'pella'), 'Pella Hurn. It’s my mill. I came down to meet my niece off the train. Have you seen her? Dark hair. Satchel she won’t let anybody carry.');
+    await d.look({ x: 7, y: 6.5 }, 0.89, { acting: 'sela-stitches' });
     await d.say(null, 'She turns the collar out. SELA, in tiny green stitches. The coat is dry on the inside.');
-    if (w.tale.ending === 'dark') await d.say(MILLER, 'If you do find that train tell her I’ve put a candle in the mill window. She’ll know which way to walk.');
-    else await d.say(MILLER, 'She knows the way home. We’ll have to leave word where home’s gone.');
+    if (w.tale.ending === 'dark') await d.say(atMill(MILLER, 'pella'), 'If you find her train, tell her I’ve put a candle in the mill window. She’ll know which way to walk.');
+    else await d.say(atMill(MILLER, 'pella'), 'She knows the way home. We’ll have to leave word where home’s gone.');
     w.flag('selas-coat');
   }
-  await d.say(MILLER, 'Mind the hearth crabs. They come down for the chimney pots. That big one’s walked off with the roof of my washhouse.');
-  await d.say(GIRL, 'There’s something in the chimney. I saw it move.');
+  await d.say(atMill(MILLER, 'pella'), 'Mind the hearth crabs. They come down for the chimney pots. That big one’s walked off with the roof of my washhouse.');
+  await d.say(atMill(GIRL, 'towels'), 'There’s something in the chimney. I saw it move.');
   w.flag('mill-bank');
 }
 
@@ -53,9 +59,10 @@ async function open(d: Director, w: World) {
   const item = w.openChest(millChest(w));
   w.earn(9);
   w.flag('mill-chest');
+  await d.look({ x: 11.4, y: 12.3 }, 0.62, { acting: 'mill-silk' });
   await d.say(null, 'The lid lifts with a sigh. Inside, a strip of oiled silk. A childish hand has written FOR THE PEOPLE WHO COME WHEN THE RIVER GETS IN.');
   await d.say(null, item ? `Nine silver and ${item.name}. ${item.text}` : 'Nine silver in a little purse shaped like a fish.');
-  if (w.has('sela-home')) await d.say(HOME_SELA, 'I put that in there when I was six. I thought you might have had to take the bus.');
+  if (w.has('sela-home')) await d.say(atMill(HOME_SELA, 'bus'), 'I put that in there when I was six. I thought you might have had to take the bus.');
 }
 
 async function watch(d: Director, w: World) {
