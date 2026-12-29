@@ -1,10 +1,38 @@
 import * as THREE from 'three';
 import type { BlueMove } from '../story/director';
+import type { Actor } from './actor';
+import { closeUp, e, frame, reachWith, turn, type Performer } from './performance';
 import { throne } from './coronation';
 import { box, glow, mat } from './solids';
 import { swatch } from './wardrobe';
 
 const iron = '#19475b', green = '#22978a', copper = '#bd6f3f', brass = '#f7ba56', cream = '#fff2b1';
+
+/** Fin keeps the wrench. Her train is anchored to the hydrant until the first meeting ends. */
+export function finAtWork(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, hero: Actor, caught: boolean) {
+  const queen = cast.get('extra-fin')?.actor;
+  if (!queen) return;
+  const regal = queen.takeMark(19, 9, caught ? 1.29 : 0.19, {});
+  const beside = caught ? hero.takeMark(20.99, 8.31, -0.73, {}) : hero.takeMark(17.51, 10.16, 1.72, {});
+  const look = turn(queen, 'head', e(0.35, 0.12), e(-0.15, caught ? 0.2 : -0.23, -0.08));
+  const hold = caught && reachWith(hero, 'r', new THREE.Vector3(-1, -0.4, 0));
+  const silk = new THREE.Vector3(20.46, 0.46, 8.87);
+  const bend = turn(hero, 'spine', e(0), e(0.65, 0.06));
+  const nod = turn(hero, 'head', e(0.09, 0.26), e(caught ? -0.52 : 0.21, 0.3));
+  at.set(caught ? 20.1 : 18.27, 1.22, caught ? 8.88 : 9.55);
+  let t = 0;
+  return closeUp(cast, [queen, hero], {
+    nameSide: 'above', framing: frame(5.1, 4.06),
+    tick(dt, still) {
+      t = still ? 2 : t + dt;
+      look(THREE.MathUtils.smoothstep(t, 0.25, 1.05));
+      const lower = THREE.MathUtils.smoothstep(t, 0, 0.62);
+      nod(lower);
+      if (hold) { bend(lower); hold(silk); }
+    },
+    dispose() { regal(); beside(); },
+  }, queen);
+}
 
 /** The two pressure vessels have the same stone shoes, copper seams and gauge marks. */
 function tank(name: string) {

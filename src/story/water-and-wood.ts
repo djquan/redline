@@ -18,7 +18,8 @@ export const BLUE: Chapter['play'] = async (d, w) => {
   await d.say(null, 'Blue Line. The Drowned Court.');
   await d.look({ x: 9.92, y: 4.14 }, 0.39);
   await d.say(null, 'The Queen of the Nine Locks has a wrench in one hand and half her coronation robes caught in a red fire hydrant.');
-  await d.say(FIN, 'Hold the hem, please. There. That’s better. I have to wear this to open Parliament in half an hour.');
+  const fin = { ...FIN, acting: 'ward-pressure' as const };
+  await d.say({ ...FIN, acting: 'snagged-hem' }, 'Hold the hem, please. Mind the gold thread. I open Parliament in half an hour. I’d rather stay here and fix the leak.');
   await d.showObject('court-train', false);
   const sound = await d.roam([
     { id: 'vent', label: 'Listen at the window', at: { x: 7, y: 1 }, height: 2.7 },
@@ -31,27 +32,27 @@ export const BLUE: Chapter['play'] = async (d, w) => {
     await d.say(null, 'Behind the glass, ten children in two neat rows take a breath. Out come ten silver bubbles.');
     await d.showObject('flap-sticks', true);
     await d.say(null, 'The bubbles lift a brass flap at the top of the window. The flap sticks halfway. A girl in a red cap gives it a thump.');
-    await d.say(FIN, 'School choir. That’s Sprat in the red cap. You should hear them do a round.');
+    await d.say(fin, 'School choir. Sprat’s the one in the red cap. When she holds a high note my office door blows open.');
   }
-  await d.say(FIN, 'Plover Street’s water turns that wheel. It pumps air into both wards. The children have gills. My mother still needs a tank by her bed.');
+  await d.say(fin, 'I diverted the water from Plover Street to drive that wheel. It pumps air to both wards. The children have gills. My mother sleeps with a tank beside her bed.');
   await d.look({ x: 12.48, y: 1.25 }, 0.44);
   await d.say(null, 'West Ward on the left. East Ward on the right. Both air gauges read half full.');
-  await d.say(FIN, 'If I give you back your water, one ward goes on reserve. They’ll have enough air if they sit still. Talking uses it up.');
+  await d.say(fin, 'Open the main to Plover Street and I can only run one pump at a time. The other ward gets ten minutes on reserve. Less if anyone talks.');
   await chorus(d, w, {
-    brannoch: 'I’ve done that sum in a field tent. You go on counting it for the rest of your life.',
+    brannoch: 'In the field tent I went to the ones who called for me first. Took me a day to learn to look for the quiet ones.',
     ilyrene: w.has('blue-breath') ? 'Those bubbles are going the wrong way. Who put a one-way valve on the sky?' : 'Your Majesty, supposing we could get the current to turn the other way?',
   }, 1);
-  const tide = await d.choose(FIN, 'How do we keep both wards breathing?', [
+  const tide = await d.choose(fin, 'How do we keep both wards breathing?', [
     ...only(w.has('blue-breath'), { id: 'flap', text: 'Free the flap. The choir can sing air into the pipes.', why: 'You followed the bubbles' }),
     ...only(w.has('punch-green'), { id: 'reed', text: 'Run a breathing root all the way to the surface.', why: 'Cuttings from Leon' }),
     ...only(w.has('ada-mother'), { id: 'note', text: 'Send Mrs Bell a note. We’ll turn both taps together.', why: 'Ada told you the notes came through wet' }),
     { id: 'valve', text: 'Reverse the flow at low tide.', why: 'A slip wakes the guards', check: { skill: 'crafting', dc: 18 } },
     { id: 'divers', text: 'Send divers for a new pipe. We’ll hold off the guards.', why: 'Fight · Survive three rounds' },
-    { id: 'rota', text: 'Take turns. Put your own name on the order.', why: 'Each ward rations air for ten minutes' },
+    { id: 'rota', text: 'Ration the air. Start with your own ward.', why: 'Each ward rations air for ten minutes' },
   ]);
   if (tide.id === 'divers' || tide.passed === false) {
     if (tide.passed === false) await d.say(null, 'The wrench slips. A gush of black water hits you in the chest. Behind it, the drowned guards come up the steps.');
-    await d.say(FIN, 'Give my divers three bells to lay a pipe. Stay on the stones. The guards will try to draw you into deep water.');
+    await d.say(fin, 'Give my divers three bells to lay a pipe. Stay on the stones. The guards will try to draw you into deep water.');
     await d.crowd([]);
     const drowned: Cast[] = [
       { id: 'skeletal-champion', name: 'Keeper of the Sluice', hp: 24, easeBy: [1, 0] },
@@ -65,7 +66,7 @@ export const BLUE: Chapter['play'] = async (d, w) => {
   } else if (tide.id === 'note') {
     await d.look({ x: 9.65, y: 4.1 }, 0.49, { acting: { hem: 'hem-left' } });
     await d.say(null, 'Fin tears a strip off her hem. You write LEFT on the silk and draw an arrow.');
-    const message = await d.choose(FIN, 'Anything for her on the other side? Mind you press hard. It’s a long way to that sink.', [
+    const message = await d.choose(fin, 'Anything for her on the other side? Mind you press hard. It’s a long way to that sink.', [
       { id: 'hem-safe', text: '“Ada is safe.” Let her mum breathe too.' },
       { id: 'hem-water', text: '“Two knocks for water.” Arrange a signal in case you need the pressure on the street.' },
     ]);
@@ -75,8 +76,8 @@ export const BLUE: Chapter['play'] = async (d, w) => {
     await d.say(null, 'Fin feeds one end into the pipe. The current takes the rest.');
     await d.look({ x: 9.65, y: 4.1 }, 0.49, { acting: { hem: 'tap' } });
     await d.say(null, 'A long wait. Then, from the far end of the pipe, a careful quarter turn to the left.');
-    if (hem === 'hem-safe') await d.say(FIN, 'Listen. She’s still there. I think she’s crying.');
-    else await d.say(FIN, 'Feel that? She’s left the main full for you. Knock twice on any pipe on Plover Street. She’ll open it all the way.');
+    if (hem === 'hem-safe') await d.say(fin, 'Listen. She’s still there. I think she’s crying.');
+    else await d.say(fin, 'Feel that? She’s left the main full for you. Knock twice on any pipe on Plover Street. She’ll open it all the way.');
   } else if (tide.id === 'flap') {
     await d.look({ x: 6.35, y: 1 }, 0.54);
     await d.showObject('flap-free', true);
@@ -84,8 +85,8 @@ export const BLUE: Chapter['play'] = async (d, w) => {
     await d.cue('knock');
     w.flag('blue-rehearsal');
     await d.say(null, 'A twist of the wrench and the hinge comes free. Sprat gives the glass two knocks with a teaspoon. Nine pairs of eyes turn to her.');
-    await d.say(FIN, 'Two knocks means it’s your turn to conduct. She’s been carrying that spoon since September.');
-    await d.say(FIN, 'Who knows a song with a long chorus?');
+    await d.say(fin, 'Two knocks means it’s your turn to conduct. She’s been carrying that spoon since September.');
+    await d.say(fin, 'Who knows a song with a long chorus?');
     if (w.along('fizzwick')) await d.say(as('fizzwick'), 'Your Majesty, how long is the school day?');
   } else if (tide.id === 'reed') {
     await d.say(null, 'The root goes up quick as a startled eel. A moment later, from the mouth of the hydrant, you hear a bus braking on wet leaves.');
@@ -94,11 +95,11 @@ export const BLUE: Chapter['play'] = async (d, w) => {
     w.flag('blue-ration');
     await d.look({ x: 12.48, y: 1.25 }, 0.44);
     await d.showObject('ward-reserve', true);
-    await d.say(null, 'Fin writes her own address first. The west needle drops to reserve. For ten minutes you can hear every clock across the water.');
+    await d.say(null, 'Fin writes her own address first. The west needle drops to reserve. For ten minutes you hear every clock across the water.');
   } else {
     w.flag('blue-air');
     w.judged({ brannoch: 1 });
-    await d.say(FIN, 'Oh. Listen to that. Somebody’s whistling. You have to have a little left over to whistle.');
+    await d.say(fin, 'Oh. Listen to that. Somebody’s whistling. You have to have a little left over to whistle.');
   }
   await d.say(null, 'Fin crimps the blue ticket with her wrench. A line of clear water wells up along the crease.');
   w.did(w.has('blue-air') ? 'Both wards have air. The water is running again on Plover Street.' : 'Plover Street has water again. Fin’s wards take turns on reserve, ten minutes each.');

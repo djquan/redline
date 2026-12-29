@@ -18974,6 +18974,15 @@ test('the ten singers at the window show where the brass flap sticks and who can
   await reach(page, '[data-choice=blue]');
   await expect(page.locator('.dialogue')).toContainText('Drowned Court', { timeout: 9000 });
   await expect.poll(() => nineLocks(page)).toMatchObject({ crown: true, wrench: true, children: 10, free: false, hem: true });
+  await advanceTo(page, '.dialogue:has-text("Hold the hem") .next');
+  await expectCastInView(page, ['extra-fin', 'you']);
+  await expect.poll(() => page.evaluate(() => {
+    const { stage } = window.redline;
+    const hand = stage.units.get('you')!.actor.grip('main')!;
+    const point = hand.getWorldPosition(hand.position.clone());
+    const wrench = stage.units.get('extra-fin')!.actor.root.getObjectByName('pipe-wrench');
+    return !!wrench?.visible && point.distanceTo(point.clone().set(20.46, 0.46, 8.87)) < 0.18;
+  })).toBe(true);
   await reach(page, '.marker:has-text("Listen at the window")');
   await expect(page.locator('.dialogue')).toContainText('silver bubbles', { timeout: 9000 });
   await expect.poll(() => nineLocks(page)).toMatchObject({ clear: 10, notes: 10, hem: false });
@@ -19002,6 +19011,7 @@ test('ten minutes of air for each ward switches one of the gauges to reserve', a
   await reach(page, '[data-choice=blue]');
   await reach(page, '.marker:has-text("Help the Queen")');
   await expect(page.locator('.dialogue')).toContainText('Plover Street');
+  await expectCastInView(page, ['extra-fin', 'you']);
   expect((await nineLocks(page)).valves).toEqual(['full', 'full']);
   await advanceTo(page, '[data-choice=rota]');
   await expect(page.locator('.dialogue')).toContainText('both wards breathing');

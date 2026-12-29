@@ -40,6 +40,7 @@ import { weatherDesk } from './thursday';
 import { takeHold } from './passengers';
 import { elevenOff } from './eleven';
 import { nightClerk, rememberYou } from './phone';
+import { finAtWork } from './tidecourt';
 import { onTheBench } from './other-platform';
 import { receivePhoto } from './second-print';
 import { atTheSlate, drawRoad, firstBed } from './blue-house';
@@ -543,6 +544,7 @@ export function performanceFor(shot: ActingShot, at: THREE.Vector3, cast: Readon
     case 'wet-scarf': case 'little-laugh': return windowAnswer(at, cast, shot === 'little-laugh');
     case 'yard-line': return yardLine(at, cast, hero, set);
     case 'market-plug': case 'market-call': case 'market-father': case 'porter-call':
+    case 'snagged-hem': case 'ward-pressure': return player && finAtWork(at, cast, player.actor, shot === 'snagged-hem');
     case 'night-clerk': return nightClerk(at, cast);
     case 'adas-bench': case 'pear-key': return player && onTheBench(at, cast, player.actor, shot === 'pear-key');
     case 'left-at-the-phone': case 'dial-home': case 'pick-up': case 'yes-love': case 'the-kitchen': case 'nine-seconds': case 'hang-up':
