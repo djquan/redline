@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest';
+import { fit } from '../../src/rules/monster';
 import { read } from './reader';
 
 for (const [signal, echo] of [['answer-rope', 'cord goes taut'], ['wire', 'turn away from the phone'], ['hand', 'hand in every window'], ['watch-ahead', 'both feet on the ground']] as const) {
@@ -31,7 +32,8 @@ test.each([['stand-guard', 1], ['trick-hook', 0], ['trick-hook', 1], ['punch-ord
   expect(trip.tale.flags.includes('held-zero')).toBe(fought);
   expect(trip.tale.flags.includes('dog-post')).toBe(choice === 'punch-order');
   if (fight) {
-    expect(fight.goal).toEqual({ kind: 'hold', guard: 'foe-0', rounds: 4 });
+    expect(fight.goal).toEqual({ kind: 'hold', guard: 'foe-0', rounds: 4, stopBell: 2 });
+    expect([1, 2, 3, 4].map(n => fit(fight.foes, n, 9)[1]?.against)).toEqual([8, 8, 9, 9]);
     expect(fight.foes[0]).toMatchObject({ name: 'Enoch Salt', guest: true });
   }
 });

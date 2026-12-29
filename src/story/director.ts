@@ -123,6 +123,7 @@ export interface Fought {
   trainedCrew?: true;
   fetcher?: string;
   paidWasher?: string;
+  signaledMila?: true;
   lifted?: number;
 }
 

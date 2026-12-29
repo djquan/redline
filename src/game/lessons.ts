@@ -14,6 +14,11 @@ const inReach = (e: Encounter, c: Creature) => { const strikes = armed(e, c); re
 
 /** Most urgent first. Only one is shown at a time. */
 export const LESSONS: Record<string, Lesson> = {
+  'stop-bell': {
+    title: 'One bell means stop',
+    text: (_, __, e) => e.goal.kind === 'hold' ? `Protect Salt for four rounds or defeat every wave. Use Signal Mila under Gear once. Each enemy already here loses ${e.goal.stopBell} actions next turn.` : '',
+    when: e => e.goal.kind === 'hold' && !!e.goal.stopBell && !e.signaledMila,
+  },
   quarter: {
     title: 'One sock quarter',
     text: () => 'Damage a washer or trip it to open its coin slot. Stand beside it and use Return quarter under Skills to stop it intact. The party has one quarter.',

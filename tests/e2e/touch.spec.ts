@@ -19630,3 +19630,39 @@ for (const choice of ['pa', 'lantern']) test('the service bridge brings May to t
   await reach(page, '.dialogue:has-text("wrench") .next');
   await expect.poll(bridge).toMatchObject({ riders: 0, may: false, claim: false });
 });
+
+for (const quick of [false, true]) test('Mile Zero · signal Mila after ' + (quick ? 'answering her first' : 'checking the track'), async ({ page }) => {
+  const upright = { width: 366, height: 710 }, wide = { width: 709, height: 360 };
+  await page.setViewportSize(quick ? wide : upright);
+  await openStory(page, 'mile-zero', tale(['grukka', 'pip', 'maren'], w => {
+    w.end('open'); w.tale.level = 9; w.flag('tail-hand');
+  }), 62, { reduceMotion: !quick, challenge: 'easy' });
+  if (!quick) await reach(page, '[data-choice=look-first]');
+  await reach(page, '[data-choice=acknowledge]');
+  await reach(page, '[data-choice=who-signed]');
+  await reach(page, '[data-choice=stand-guard]');
+  await reach(page, '.dialogue:has-text("Paper burns") .next');
+  await expect(page.locator('.end:visible')).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('.lesson')).toContainText('Signal Mila');
+  await page.getByRole('button', { name: 'Got it' }).tap();
+  const gear = page.getByRole('tab', { name: 'Gear' });
+  await expect(gear).toHaveAttribute('title', 'Signal Mila');
+  await gear.tap();
+  const action = page.locator('[data-action=signal-mila]');
+  await action.tap();
+  const view = () => page.evaluate(() => {
+    const e = window.redline.battle!.e;
+    const mila = window.redline.stage.units.get('extra-mila')?.actor.root;
+    return { lift: mila?.visible && mila.position.y, actions: e.active?.turn.actions, rang: e.signaledMila,
+      stopped: e.creatures.filter(c => c.side === 'foe').map(c => c.effects.find(f => f.id === 'stunned')?.condition?.value) };
+  });
+  await expect.poll(view).toEqual({ lift: 1.49, actions: 2, rang: true, stopped: quick ? [3, 3] : [2, 2] });
+  await expect(page.locator('.end:visible')).toBeVisible();
+  await page.setViewportSize(quick ? upright : wide);
+  await page.reload();
+  await page.getByRole('button', { name: /^(Continue|Back to the fight)/ }).first().tap();
+  await expect(page.locator('.end:visible')).toBeVisible({ timeout: 30_000 });
+  await expect.poll(view).toEqual({ lift: 1.49, actions: 2, rang: true, stopped: quick ? [3, 3] : [2, 2] });
+  await gear.tap();
+  await expect(action).toHaveAttribute('aria-disabled', 'true');
+});

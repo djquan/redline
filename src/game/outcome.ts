@@ -2,6 +2,7 @@ import { alive, isHero } from '../rules/creature';
 import type { Encounter } from '../rules/encounter';
 
 export function won({ goal, paidWasher, tickets, trolley, belt, relay, creatures, retired, signaled, reunited, pulls }: Encounter) {
+  if (goal.kind === 'hold' && goal.stopBell) return 'Salt crosses the t in his name. The brass hooks fold away.';
   if (paidWasher) return paidWasher + ' gives a satisfied click. The water settles.';
   if (tickets) return (signaled ? 'Two green lights. The tram rolls to a stop.' : 'The depot is clear. You stop the tram.') +
     (tickets.punches ? ' A hound waits by the steps.' : '');
@@ -38,6 +39,7 @@ function defeat({ creatures, goal, signals, pulls, round }: Encounter) {
     const guard = creatures.find(c => c.id === goal.guard);
     const why = guard && !alive(guard) ? `${guard.name} fell before help arrived.`
       : round === goal.rounds ? 'You made it to the last round.' : `The party fell in round ${round} of ${goal.rounds}.`;
+    if (goal.stopBell) return `${why} Signal Mila under Gear to stall the machines already on the track. Stand between Salt and the hooks. Fire burns the kites.`;
     return `${why} Keep ${guard ? guard.name + ' and ' : ''}at least one hero above 0 HP through round ${goal.rounds}.`;
   }
   const leader = goal.kind === 'leader' && creatures.find(c => c.id === goal.id);

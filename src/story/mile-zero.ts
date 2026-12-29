@@ -13,7 +13,7 @@ export const SALT: Required<Speaker> = {
 };
 const flagman = here(SALT, 'salt', 9, 1, 6, 1);
 const stopping = { ...flagman, gesture: 'halt' as const };
-const footboard = { ...here(MILA, 'mila', 5, -4, 7, 3), lift: 1.49, offset: { x: -0.11, y: 0.35 }, gesture: 'salute' as const };
+export const footboard = { ...here(MILA, 'mila', 5, -4, 7, 3), lift: 1.49, offset: { x: -0.11, y: 0.35 }, gesture: 'salute' as const };
 
 function cab(w: World) {
   const pupil = student(w);
@@ -110,15 +110,18 @@ function patrol(): Cast[] {
   return [
     { id: 'ruffian-foe', ...SALT, guest: true, hpByParty: [35, 34, 32, 30], at: { x: 6, y: 7 },
       duty: 'Undoing the order at Mile Zero. Protect him for four rounds or defeat the track clearers.' },
-    { id: 'red-kite', at: { x: 12, y: 7 } },
+    { id: 'red-kite', at: { x: 12, y: 7 }, easeBy: [1, 1] },
     { id: 'ticket-hound', at: { x: 13, y: 9 } },
-    { id: 'red-kite', at: { x: 15, y: 3 }, round: 2 },
-    { id: 'ticket-hound', at: { x: 14, y: 8 }, round: 3 },
+    { id: 'red-kite', at: { x: 11, y: 6 }, round: 2 },
+    { id: 'ticket-hound', at: { x: 10, y: 9 }, round: 3 },
   ];
 }
 
 async function clearers(d: Director, w: World) {
   await d.say(SALT, 'I can cancel the order now. You’ve stopped long enough for me to sign the bottom. Hold the paper flat, would you?');
+  await d.say(MILA, w.has('answered-first')
+    ? 'You saw me straight away. Let’s try it the other way round. Put your hand up and I’ll stop every machine on the track for one turn.'
+    : 'Give me a wave if you need a stop. It takes me a second to pick you out from back there. I can slow them down.');
   await d.say(null, 'You lead Salt off the main line to the service track. Birdie takes Mila back to the train.');
   await d.crowd([]);
   const cast = patrol();
@@ -134,8 +137,9 @@ async function clearers(d: Director, w: World) {
   ]);
   if (response.id === 'stand-guard' || response.passed === false) {
     await d.say(SALT, response.passed === false ? 'Look out! That’s your sleeve! Get back from the edge.' : 'Get in close. It can’t reel you in if you’re standing on its toes. Paper burns, too.');
-    const fight = await d.fight(cast, { kind: 'hold', rounds: 4, guard: 'foe-0' });
+    const fight = await d.fight(cast, { kind: 'hold', rounds: 4, guard: 'foe-0', stopBell: w.has('answered-first') ? 3 : 2 });
     w.afterFight(fight);
+    if (fight.signaledMila) w.flag('mila-rang');
     w.flag('held-zero');
   } else {
     if (response.id === 'decoy-plate') {
@@ -156,6 +160,10 @@ async function clearers(d: Director, w: World) {
   await d.crowd([...witnesses, flagman]);
   await d.look({ x: 9.6, y: 2.4 }, 0.8);
   await d.say(null, 'Back by the signal, Salt spreads the order out for the two girls to read.');
+  if (w.has('mila-rang')) {
+    await d.say(SALT, 'That was your bell? I felt it in the pen.');
+    await d.say(MILA, 'You ought to. I’ve been pulling that thing for forty years.');
+  }
   await d.say(SALT, 'There. They’ll have to let you take your pupils all the way in now.');
   await d.say(MILA, 'Give me that. You missed a bit.');
   await d.say(null, 'She guides the pen back to a little square. NOTIFY THE OTHER CARS. Thirty small claps of sound, like books closing.');

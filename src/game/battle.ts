@@ -7,6 +7,7 @@ import { crossedFoes } from '../rules/field-lessons';
 import { PILOT } from '../story/river-and-orchard';
 import { tallyLights } from '../render/pilot-boat';
 import { KAVI } from '../story/market';
+import { footboard } from '../story/mile-zero';
 import { type Arrival, type ObjectiveRoute, findWinch, objectiveRoute } from './objective-route';
 import { usesTimeCard } from '../rules/time-cards';
 import { type Action, type ActionTarget, type Command, type Sortie, actionsFor, aimed, misaimed, sortie, splashTargets, strikeBlocked } from '../rules/actions';
@@ -115,6 +116,7 @@ export class Battle {
       this.changed();
     }
     this.settle();
+    if (this.e.goal.kind === 'hold' && this.e.goal.stopBell) stage.removeUnit(footboard.id);
     stage.paint({}); stage.tactical(false); stage.showSignals([]); stage.recorded.show([]); stage.setActive(null); hud.end(); stage.setInsets({ top: 0, right: 0, bottom: 0, left: 0 });
     stage.onClick = () => {}; stage.onHover = () => {}; stage.haste = 1;
     return winner;
@@ -169,6 +171,9 @@ export class Battle {
     const here = new Set(present.map((c) => c.id));
     const { pitch } = this.e;
     for (const id of [...stage.units.keys()]) if (!here.has(id) && id !== BUSKER.id) stage.removeUnit(id);
+    if (this.e.goal.kind === 'hold' && this.e.goal.stopBell) {
+      await stage.addFigure(footboard.id, footboard.look, footboard.at, footboard.facing, footboard);
+    }
     if (this.e.shoal) {
       await stage.addFigure(PILOT.id, PILOT.look, PILOT.at, PILOT.facing, PILOT);
       const boat = stage.units.get(PILOT.id)?.actor.root;
@@ -563,6 +568,19 @@ export class Battle {
         if (ev.torn) stage.effects.sparks(stage.middle(ev.id), '#e1c8ff');
         else stage.effects.ring(stage.middle(ev.id), '#c5a1ff', 1.25, 0.51);
         return stage.wait(0.28);
+      case 'stop-bell':
+        if (!stage.reduced) {
+          stage.lookAtUnit(footboard.id);
+          await stage.wait(0.42);
+          stage.say(footboard.id, 'I see you!');
+          stage.effects.ring(stage.middle(footboard.id), '#ffcf64', 2.3, 0.55);
+          await stage.wait(0.62);
+        }
+        sound.play('bell');
+        stage.showBoth(ev.id, ev.targets[0]!);
+        stage.float(ev.id, 'Car Thirty · Stop', 'good');
+        for (const id of ev.targets) stage.effects.ring(stage.middle(id), '#ffac64', 1.8, 0.61);
+        return stage.wait(0.48);
       case 'parade':
         stage.showBoth(ev.id, ev.targets.at(-1)!);
         sound.play('bell');

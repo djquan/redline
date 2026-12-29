@@ -535,6 +535,7 @@ export class Hud {
     const points = list.find(a => a.id === 'switch-track' && !a.blocked);
     const timeCard = list.find(a => usesTimeCard(a) && !a.blocked);
     const push = list.find(a => a.id === 'push-trolley' && !a.blocked);
+    const bell = list.find(a => a.id === 'signal-mila' && !a.blocked);
     const phone = list.find(a => a.id === 'return-call' && !a.blocked);
     const signature = !c.turn.actions ? list.find(a => a.id === 'signature' && !a.blocked && !controls.idle(a)) : undefined;
     const quarter = list.find(a => a.id === 'return-quarter' && !a.blocked && !controls.idle(a));
@@ -544,6 +545,7 @@ export class Hud {
       : timeCard ? `Gear → ${timeCard.name} ${timeCard.cost ? "or borrow an hour." : "for one more action."}`
       : this.e?.belt && this.e.signaled ? (this.e.belt.records.length ? 'End the round beside a blue record to save it.' : 'Stay alive until the belt stops.')
       : this.e?.shoal && this.e.signaled ? 'Fin guides one ray each round. Free another beside you under Skills.'
+      : bell ? 'Gear → Signal Mila once to stop the machines on the track.'
       : phone ? 'Gear → Return call shocks the Receiver and clears your square.'
       : this.e?.playback.danger(c) ? 'Move off red. Playback strikes at round end.' : null;
     const cable = list.find(a => (a.id === 'take-cable' || a.id === 'plug-in') && !a.blocked);
@@ -564,9 +566,9 @@ export class Hud {
     const trip = list.find(a => a.id === 'round-trip' && !a.blocked);
     const runHint = letter ? `+${bonus} on hit · Attack → Chain Letter` : bonus ? `+${bonus} on hit${pass ? ' · Attack → Relay' : ''}${parcel ? ' · Parcel heals' : ''}`
       : trip ? 'Move → Round Trip to regain Momentum' : has(c, 'running-start') && c.turn.actions && !c.turn.free.has('running-start') ? `Move ${runUp(c)} squares at once for Momentum` : null;
-    const suggested = new Set([phone, signature, push, release, greeting, aid, rescue, room, points, remedy,
+    const suggested = new Set([bell, phone, signature, push, release, greeting, aid, rescue, room, points, remedy,
       signal, card, cable, parcel, pass, signalShot, trip, letter]);
-    const cue = (tab: Tab) => tab === 'attack' ? signature ?? letter ?? parcel ?? pass ?? signalShot : tab === 'skill' ? release ?? greeting ?? aid : tab === 'move' ? rescue ?? room ?? trip : tab === 'gear' ? push ?? phone ?? timeCard ?? cable ?? signal ?? card ?? points ?? remedy : undefined;
+    const cue = (tab: Tab) => tab === 'attack' ? signature ?? letter ?? parcel ?? pass ?? signalShot : tab === 'skill' ? release ?? greeting ?? aid : tab === 'move' ? rescue ?? room ?? trip : tab === 'gear' ? push ?? bell ?? phone ?? timeCard ?? cable ?? signal ?? card ?? points ?? remedy : undefined;
     const inTab = (t: Tab) => list.filter((a) => (TABS.find((x) => x[0] === t)![2] as readonly string[]).includes(a.group));
     if (selected) this.tab = TABS.find(([, , groups]) => (groups as readonly string[]).includes(selected.group))![0];
     if (!inTab(this.tab).length) this.tab = 'attack';

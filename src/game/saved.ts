@@ -59,6 +59,7 @@ export function validEntry(e: Entry) {
       && (e.caught === undefined || (!e.yielded && e.caught === true))
       && (e.aid === undefined || (!e.yielded && validAid(e.aid)))
       && (e.lifted === undefined || (!e.yielded && e.defeated !== undefined && count(e.lifted) && e.lifted > 0 && e.lifted <= 16))
+      && (e.signaledMila === undefined || (!e.yielded && e.signaledMila === true))
       && (e.paidWasher === undefined || (!e.yielded && validName(e.paidWasher)))
       && (e.fetcher === undefined || (!e.yielded && validName(e.fetcher)))
       && (e.trainedCrew === undefined || (!e.yielded && e.trainedCrew === true))
@@ -127,7 +128,10 @@ function validGoal({ goal, scene, party, foes }: SavedFight['plan'], inside: (p:
     case 'slay': return goal.quarter === undefined || (goal.quarter === true && scene === 'laundry' &&
       foes.every(p => p.id === 'spin-cycle' && !p.build && !p.guest));
     case 'leader': return knownFoe(goal.id);
-    case 'hold': return count(goal.rounds) && goal.rounds > 0 && (goal.guard === undefined || knownFoe(goal.guard));
+    case 'hold': return count(goal.rounds) && goal.rounds > 0 && (goal.guard === undefined || knownFoe(goal.guard))
+      && (goal.stopBell === undefined || (scene === 'zero' && (goal.stopBell === 2 || goal.stopBell === 3)
+        && goal.guard === 'foe-0' && foes[0]?.guest === true && foes.length > 1
+        && foes.slice(1).every(p => !p.guest && !p.build && (p.id === 'ticket-hound' || p.id === 'red-kite'))));
     case 'winch': return goal.sites === undefined || (Array.isArray(goal.sites) && goal.sites.length > 0 && goal.sites.every(inside));
     case 'relay': return goal.sites === undefined || pair(goal.sites);
     case 'signal': return (goal.sites === undefined || pair(goal.sites)) &&
