@@ -20880,3 +20880,24 @@ test('North Wind shows how a pair slides together and who risks the third rail b
   await resume();
   expect(await state()).toEqual([14, 13, 14, 2]);
 });
+
+test('a spill can stop North Wind short of the rail and save the target from the shock', async ({ page }) => {
+  const resume = await trainingFight(page, {
+    scene: 'metro', time: 'night', seed: 3, twist: 'oil', oilTrail: [{ x: 13, y: 13 }],
+    party: [{ build: { ...PREMADES[4]!, level: 9 }, boons: ['bellows'], at: { x: 13, y: 11 } }],
+    foes: [{ id: 'zombie-shambler', name: 'Jo', at: { x: 13, y: 12 }, hp: 90 }],
+  });
+  await page.getByRole('tab', { name: 'Gear' }).tap();
+  await page.locator('[data-action=north-wind]').tap();
+  const tip = page.locator('.tip');
+  await expect(tip).toContainText('the third rail');
+  await expect(tip).toContainText('Jo may slip and stop short');
+  await page.getByRole('button', { name: 'Use North Wind' }).tap();
+  const state = () => page.evaluate(() => {
+    const e = window.redline.battle!.e, jo = e.get('foe-0');
+    return [jo.pos.y, jo.hp, jo.effects.some(f => f.id === 'prone'), e.get('grukka').turn.actions];
+  });
+  await expect.poll(state).toEqual([13, 90, true, 2]);
+  await resume();
+  expect(await state()).toEqual([13, 90, true, 2]);
+});

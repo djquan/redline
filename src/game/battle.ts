@@ -1009,6 +1009,7 @@ export class Battle {
                     ? hazard.name + ' · ' + hazard.dice + ' ' + hazard.type + (hazard.flat ? '' : ' · DC ' + hazard.dc + ' Reflex')
                     : feet ? feet + ' feet' : 'Blocked';
                   lines.push(foe.name + ' · ' + effect);
+                  if (!condition(foe, 'prone') && e.slippery(path.slice(0, -1))) risks.push(foe.name + ' may slip and stop short');
                 }
               }
               if (a.spell === 'whistle-stop') lines.unshift('Foes only · lose reaction unless critical save · push 10 feet on failure');

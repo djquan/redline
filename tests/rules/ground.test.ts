@@ -41,6 +41,27 @@ describe('edges', () => {
     expect(o.hp).toBe(hp - 7); expect(condition(o, 'prone')).toBe(1); expect(o.pos).toEqual({ x: 6, y: 5 });
     expect(events.find((x) => x.t === 'plunge')).toMatchObject({ to: { x: 7, y: 5 }, edge: { x: 6, y: 5 } });
   });
+  test('a slip short of the brink stops a long push before the third rail', () => {
+    const m = hero('maren'), o = foe('orc-veteran');
+    const e = arena([[m, 5, 5], [o, 6, 5]], new LoadedDice([d20(1)]));
+    e.spills.push({ kind: 'water', cells: new Set([key({ x: 7, y: 5 })]), dc: 17 });
+    edgeAt(e, 9, 5);
+    const { events, result } = drive(e.push(m, o, 15));
+    expect(condition(o, 'prone')).toBe(1);
+    expect(o.pos).toEqual({ x: 7, y: 5 });
+    expect(events.some(x => x.t === 'plunge')).toBe(false);
+    expect(result).toEqual({ path: [{ x: 6, y: 5 }, o.pos] });
+  });
+  test('keeping your feet on the spill carries you all the way to the brink', () => {
+    const m = hero('maren'), o = foe('orc-veteran');
+    const e = arena([[m, 5, 5], [o, 6, 5]], new LoadedDice([d20(20), d20(2), [3, 6], [2, 6]]));
+    e.spills.push({ kind: 'water', cells: new Set([key({ x: 7, y: 5 })]), dc: 17 });
+    edgeAt(e, 9, 5);
+    const { events, result } = drive(e.push(m, o, 15));
+    expect(o.pos).toEqual({ x: 8, y: 5 });
+    expect(events.some(x => x.t === 'plunge')).toBe(true);
+    expect(result.hazard).toBe(rail);
+  });
   test('a good Reflex save catches the edge', () => {
     const m = hero('maren'), o = foe('orc-veteran');
     const e = arena([[m, 5, 5], [o, 6, 5]], new LoadedDice([d20(18), d20(15)]));

@@ -1157,7 +1157,9 @@ export class Encounter {
     const { path, hazard } = result;
     const step = this.forceStep(source, path.at(-1)!, direction);
     yield* this.walk(c, path, { forced: true });
-    if (hazard && alive(c)) yield* this.tumbleInto(c, hazard, path.at(-1)!, step, source);
+    // A spill or burning oil can end the walk before the projected edge.
+    if (c.pos !== path.at(-1)) return { path: path.slice(0, path.indexOf(c.pos) + 1) };
+    if (hazard && alive(c)) yield* this.tumbleInto(c, hazard, c.pos, step, source);
     return result;
   }
 
