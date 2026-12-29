@@ -23661,6 +23661,19 @@ for (const [order, silver, width, height, detail] of [
   await reach(page, '[data-choice=send-sign]');
   await advanceTo(page, '.dialogue:has-text("' + detail + '") .next');
   await expect.poll(() => readableInsert(page, 'counter-sign')).toBe(true);
+  await page.locator('.dialogue .next').tap();
+  await expect(page.locator('.speaker-name')).toHaveText('The man with the suitcase');
+  await page.locator('.dialogue .next').tap();
+  const focus = order === 'tea' ? 'silver-minnow' : order === 'soup' ? 'pepper-pot' : 'green-apple';
+  await expect.poll(() => page.evaluate(key => {
+    const { stage } = window.redline;
+    const part = stage.world.getObjectByName(key);
+    if (!part) return false;
+    let seen = false;
+    part.traverseVisible(node => { if (node === part) seen = true; });
+    const p = stage.project(part.getWorldPosition(part.position.clone()));
+    return seen && document.elementFromPoint(p.x, p.y) === stage.renderer.domElement;
+  }, focus)).toBe(true);
   await page.locator('.open-pack').tap();
   await page.locator('.pack-views').getByText('Story').tap();
   await expect(page.locator('.story-items')).toContainText(detail);

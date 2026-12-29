@@ -49,15 +49,3 @@ export async function setCounter(d: Director, w: World, joe: Speaker) {
   await d.say(null, item.laid);
   await d.say(joe, 'I’ll take the first night. I used to get off work at half past two. All I ever saw of a café was the chairs upside down on the tables.');
 }
-
-export async function firstCustomer(d: Director, w: World, guest: Speaker) {
-  const item = nightCounter(w.tale);
-  if (!item) return;
-  await d.look({ x: 10.52, y: 1.92 }, 0.34);
-  await d.walk('extra-traveller', [{ x: 10, y: 3 }, { x: 10, y: 2 }]);
-  w.flag('counter-open');
-  await d.say(null, item.first);
-  await d.say(guest, item.answer);
-  await d.say(null, item.id === 'counter-tea' ? 'You both look. There’s a fish.' : item.id === 'counter-soup'
-    ? 'Eleven sneezes. By the sixth he’s laughing too hard to get his handkerchief out.' : 'A small hand comes through the glass. The apple goes into it. Then the rest of the boy steps through.');
-}

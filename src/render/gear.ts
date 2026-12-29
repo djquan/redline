@@ -166,6 +166,13 @@ export async function buildGear(model: string): Promise<THREE.Object3D | null> {
   if (model === 'paste-pail') return pastePail();
   if (model === 'truck-book') return truckBook();
   if (model === 'permit-sign') return raisedPermit();
+  if (model === 'green-apple') {
+    const fruit = swatch('green-apple');
+    for (const x of [-0.083, 0.083]) fruit.oval('#a4cf27', 0.21, 0.266, 0.22, x, 0.15, 0.03);
+    fruit.round('#7a4727', 0.025, 0.035, 0.17, 0, 0.457, 0.03).rotation.z = 0.24;
+    fruit.oval('#238542', 0.127, 0.045, 0.067, 0.092, 0.473, 0.03).rotation.z = 0.33;
+    return fruit.finish();
+  }
   if (model === 'garden-rake') return gardenRake();
   const file = FILES[model];
   if (file) { const g = await loadModel(`adventurers/${file[0]}`); g.scale.setScalar(file[1] ?? 1); return g; }

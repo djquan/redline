@@ -130,6 +130,7 @@ import { purchaseOrder } from './half-house';
 import { fourFares, streetMap } from './fares';
 import { nightRegister } from './night-register';
 import { flagmanPrint } from './flagman';
+import { lastDrop, elevenSneezes } from './late-plates';
 import { setBreakfast, cupInHand } from './bell-cup';
 import { answerMila } from './car-thirty';
 import { printersMouse } from './pica';
@@ -1108,6 +1109,8 @@ export class Stage {
     }
     if (typeof shot === 'object' && 'bird' in shot) return this.insert(paperBird(shot.bird));
     if (typeof shot === 'object' && 'whale' in shot) return this.insert(whalePage(shot.whale));
+    if (shot === 'last-drop') return this.insert(lastDrop());
+    if (shot === 'eleven-sneezes') return this.insert(elevenSneezes());
     if (shot === 'shift-insoles') return this.insert(insoles());
     if (typeof shot === 'object' && 'nightRegister' in shot) return this.insert(nightRegister(shot.nightRegister, shot.borrowed));
     if (typeof shot === 'object' && 'flagman' in shot) return this.insert(showPrint(flagmanPrint(shot.flagman === 'empty-print'), shot.flagman, 3.85).view);

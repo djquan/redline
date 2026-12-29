@@ -1,4 +1,4 @@
-import { firstCustomer } from './night-counter';
+import { nightCounter } from './night-counter';
 import { anHour } from './an-hour';
 import { workCar, yellowDog, type WorkCar } from './work-car';
 import { windowSign } from './window-sign';
@@ -81,7 +81,27 @@ async function lastCall(d: Director, w: World) {
   await d.say(visitor, present === 'quilt' ? 'They said there’s a place over the bakery. I can smell it from here. I wonder if I’ll be able to sleep.'
     : present === 'directory' ? 'Do you know the way up to the clock? I’m told there’s a lady wants bees on her roof. I’ve got the suit with me.'
     : 'I was walking the wrong way till the red light came on. Did you know you can see it in the glass from both sides?');
-  await firstCustomer(d, w, late);
+  const meal = nightCounter(w.tale);
+  if (meal) {
+    const at = { x: 10.28, y: 1.98 };
+    await d.look(at, 0.34);
+    await d.walk('extra-traveller', [{ x: 9, y: 3 }, { x: 9, y: 2 }]);
+    await d.say(null, meal.first);
+    await d.say(late, meal.answer);
+    w.flag('counter-open');
+    if (meal.id === 'counter-road') {
+      const boy = { name: 'The boy from the window', look: { ...TRAVELLER, hair: '#391e16', cloth: '#d85d3d', scale: 0.69, features: ['cap' as const] }, holding: { main: 'green-apple' } };
+      await d.crowd([desk, here(late, 'traveller', 9, 2, 10, 2), here(boy, 'apple-boy', 11, 2, 10, 2),
+        ...(w.has('yellow-dog') ? [here(dog, 'yellow', 13, 5, 12, 4)] : [])]);
+      await d.walk('extra-apple-boy', [{ x: 10, y: 2 }]);
+      await d.look({ x: 9.48, y: 2.04 }, 0.35);
+      await d.say(null, 'A small hand comes through the glass. The apple goes into it. Then the rest of the boy steps through.');
+    } else {
+      const tea = meal.id === 'counter-tea';
+      await d.look(at, 0.34, { acting: tea ? 'last-drop' : 'eleven-sneezes' });
+      await d.say(null, tea ? 'You both look. There’s a fish.' : 'Eleven sneezes. By the sixth he’s laughing too hard to get his handkerchief out.');
+    }
+  }
   w.flag('first-arrival');
 }
 
