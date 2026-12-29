@@ -1159,7 +1159,7 @@ export const SCENES: Record<string, Scene> = {
       '....,,..............', '....................',
     ],
     props: [
-      ...[3, 9, 15].flatMap(x => [at('hearth', x, 0), at('pillar', x - 1, 0), at('pillar', x + 2, 0), at('brazier', x, 2)]),
+      ...[3, 9, 15].flatMap((x, i) => [at('hearth', x, 0, 0, { variant: i + 1 }), at('pillar', x - 1, 0), at('pillar', x + 2, 0), at('brazier', x, 2)]),
       at('mail-cart', 5, 3), at('mail-cart', 13, 3), at('mail-cart', 7, 9), at('mail-cart', 15, 9),
       at('parcel', 6, 4), at('barrel-stack', 1, 6), at('crates', 8, 4), at('barrier', 11, 4), at('mail-clock', 18, 5),
       at('mixing-desk', 8, 11), at('stool', 10, 12), at('drawers', 0, 1, 3), at('drawers', 19, 1, 1),

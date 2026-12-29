@@ -3,7 +3,7 @@ import { footprintOf, type Placed } from '../world/props';
 import { ridersHand } from './handwriting';
 import { UNIT } from './ground';
 import { littleCrown } from './coronation';
-import { batchSolids, box, cyl, glow, mat } from './solids';
+import { batchSolids, box, cyl, glow, mat, sign } from './solids';
 
 // Vane's broadside and the traveler's cramped red pencil have to read in the same close-up.
 function broadside() {
@@ -265,7 +265,7 @@ export function counter() {
   return bar;
 }
 
-export function hearth() {
+export function hearth(furnace = 0) {
   const g = new THREE.Group(), mortar = mat('#393033'), iron = mat('#322327');
   const brick = mat('#874733'), red = mat('#9e5742'), stone = mat('#76605a'), cap = mat('#ae8670');
   box(g, 2.2, 0.16, 1.55, 0, 0, 0, iron);
@@ -289,6 +289,26 @@ export function hearth() {
   }
   box(g, 2.92, 0.2, 1.5, 0, 5.15, 0.14, stone);
   box(g, 2.38, 0.04, 0.91, 0, 5.35, 0.14, iron);
+  if (furnace) {
+    const brass = mat('#eab25b'), steel = mat('#514952');
+    const plate = sign([{ text: 'Nº ' + furnace, size: 212, color: '#ffe1a4' }], 2.1, 1.14, '#251f28');
+    box(g, 2.29, 1.33, 0.15, 0, 3.23, 0.79, brass);
+    box(g, 2.1, 1.14, 0.06, 0, 3.33, 0.87, plate).name = 'furnace-' + furnace;
+    for (const y of [2.78, 4.84]) box(g, 2.71, 0.18, 1.38, 0, y, 0.14, iron);
+    for (const side of [-1, 1]) {
+      cyl(g, 0.14, 0.14, 2.42, side * 1.52, 0.13, 0.87, steel, 8);
+      for (const y of [0.4, 1.93]) cyl(g, 0.19, 0.19, 0.15, side * 1.52, y, 0.87, brass, 8);
+    }
+    box(g, 2.21, 1.9, 0.15, 0, 0.16, -0.5, glow('#db3911', 0.9)).castShadow = false;
+    for (let i = -1; i <= 1; i++) {
+      const flame = cyl(g, 0.04, 0.42, i ? 1.1 : 1.61, i * 0.62, 0.17, 0.11, glow(i ? '#ff841e' : '#ffcb55', 1.6), 6);
+      flame.castShadow = false;
+      flame.name = 'flame';
+    }
+    for (let i = -2; i <= 2; i++) box(g, 0.11, 1.05, 0.13, i * 0.43, 0.14, 0.69, iron);
+    box(g, 2.25, 0.17, 0.22, 0, 0.85, 0.69, iron);
+    return batchSolids(g, [mortar, iron, brick, red, stone, cap, steel, brass]);
+  }
   const coal = glow('#fd651c', 1.8), fire = glow('#ffb831', 2.2);
   for (let i = -2; i <= 2; i++) {
     const flame = cyl(g, 0.02, 0.27, 0.55 + Math.cos(i * 1.7) * 0.21, i * 0.37, 0.22, -0.39, i % 2 ? coal : fire, 6);
