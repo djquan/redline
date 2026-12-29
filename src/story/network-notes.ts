@@ -212,7 +212,10 @@ export function cityPapers(t: Tale) {
     const item = trace(t.ending);
     items.push({ icon: 'note', name: item.name, text: item.note });
   }
-  if (has('paid-omission')) items.push({ icon: 'receipt', name: 'Drawer 148', text: has('salt-debt')
+  if (has('paid-omission')) items.push({ icon: 'receipt', name: 'Drawer 148', text:
+    has('print-bike') ? 'Salt paid off his debt to Sid by putting up notices. Mila is looking for a bicycle teacher who can keep up.'
+    : has('print-bell') ? 'Salt paid off his debt to Sid by posting a correction at every stop. He had Mila’s bell disconnected.'
+    : has('salt-debt')
     ? 'Salt paid five silver out of his pocket. He borrowed the sixth from a man in the print shop. He still owes it.'
     : 'Six silver to leave out the rule about changing drivers. Signed by the first superintendent.' });
   if (has('found-clause')) items.push({ icon: 'receipt', name: 'Drawer 147', text: has('driver-lesson')

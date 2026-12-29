@@ -92,6 +92,7 @@ async function duplicate(d: Director, w: World) {
     { id: 'why-track', text: '“What were you doing on the track?”' },
   ]);
   if (ask.id === 'receipt') {
+    await d.look({ x: 8.6, y: 2.7 }, 0.93, { acting: { stationPrint: 'fee' } });
     await d.say(SALT, 'I remember the price. I had five in my pocket. I borrowed one from a fellow at the print shop. I still owe him.');
     w.flag('salt-debt');
   } else if (ask.id === 'who-signed') await d.say(SALT, 'I did. That’s what I was for.');

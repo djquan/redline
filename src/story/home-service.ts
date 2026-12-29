@@ -68,6 +68,15 @@ async function oneShift(d: Director, w: World) {
   await d.showObject('flowers-case', true);
   await d.look({ x: 8, y: 4 }, 1.21);
   await d.say(null, 'One more stop before you go. The school train is taking a work party back to Low Fell. There’s a new sign on the first car. ADULTS ONLY.');
+  if (w.has('print-bike') || w.has('print-bell')) {
+    await d.look({ x: 8, y: 4 }, 1.21, { acting: { stationPrint: w.has('print-bike') ? 'reply-bike' : 'reply-bell' } });
+    if (w.has('print-bike')) await d.say(null, 'Four replies pinned under Mila’s ad. The last one says, “I can run backwards, so you can see I’m still there.”');
+    else {
+      await d.cue('bell');
+      await d.say(null, 'Salt’s correction is pasted up by the steps. Before they board, the drivers go to the last car to test the bell. Someone waits up front to answer.');
+      await d.cue('all-clear');
+    }
+  }
   await d.say(FLOWERS, w.has('terms-pairs') ? w.has('one-each') ? 'Barbara drove us here. We had our first row about where to park.'
     : w.has('market-box') ? 'I’m picking my sister up after her shift. We’ve agreed we can get as far as the first stop without a row.'
     : 'I rang my sister. We had our first row before I’d finished giving her the directions. She’s coming.'

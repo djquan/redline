@@ -20543,3 +20543,73 @@ for (const plate of [false, true]) test('Drawer 148 · follow the ' + (plate ? '
   await page.locator('.pack-views').getByText('Story').tap();
   await expect(page.locator('.souvenir:has-text("Drawer 148")')).toContainText('superintendent');
 });
+
+for (const ink of ['bike', 'bell']) test('The sixth silver · post the ' + ink + ' notice', async ({ page }) => {
+  const bike = ink === 'bike';
+  await page.setViewportSize(bike ? { width: 360, height: 640 } : { width: 740, height: 390 });
+  await openStory(page, 'first-station', tale(['pip', 'maren', 'brannoch'], w => {
+    w.end('open'); w.tale.level = 10;
+    for (const f of ['paid-omission', 'salt-debt', 'salt-class', 'salt-witness']) w.flag(f);
+  }), 415, { reduceMotion: bike });
+  await reach(page, '[data-choice=own-intro]');
+  await reach(page, '.dialogue:has-text("counts them") .next');
+  await reach(page, '.marker:has-text("Mila and her mum")');
+  await expect(page.locator('.dialogue')).toContainText('bell disconnected');
+  await reach(page, '.marker:has-text("The sixth silver")');
+  await expect(page.locator('.dialogue')).toContainText('print shop');
+  await page.locator('.dialogue .next').tap();
+  await expect.poll(() => readableInsert(page, 'fee-stub')).toBe(true);
+  await page.locator('.dialogue .next').tap();
+  await expect(page.locator('.speaker-name')).toHaveText('Sid Doolan');
+  expect(await page.evaluate(() => {
+    const { stage, heroes } = window.redline;
+    const printer = stage.project(stage.middle('extra-doolan'));
+    return heroes.every(c => stage.project(stage.middle(c.id)).x < printer.x - 35);
+  })).toBe(true);
+  await reach(page, '[data-choice=print-' + ink + ']');
+  await reach(page, '.dialogue:has-text("pin it up") .next');
+  const copy = bike ? 'bicycle' : 'disconnected';
+  await expect(page.locator('.dialogue')).toContainText(copy);
+  await expect.poll(() => readableInsert(page, 'notice-' + ink)).toBe(true);
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.dialogue')).toContainText(copy);
+  await expect.poll(() => readableInsert(page, 'notice-' + ink)).toBe(true);
+  await reach(page, '.dialogue:has-text("paste") .next');
+  await expect(page.locator('.marker:has-text("Open Number Six")')).toBeVisible();
+  await expect(page.locator('.marker:has-text("The sixth silver")')).toHaveCount(0);
+  await page.locator('.open-pack').tap();
+  await page.locator('.pack-views').getByText('Story').tap();
+  await expect(page.locator('.souvenir:has-text("Drawer 148")')).toContainText(copy);
+});
+
+test('Mile Zero · the school fee has two signatures', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 620 });
+  await openStory(page, 'mile-zero', tale(['maren'], w => {
+    w.end('open'); w.tale.level = 9; w.flag('paid-omission');
+  }), 57);
+  await reach(page, '[data-choice=acknowledge]');
+  await reach(page, '.dialogue:has-text("Show me your feet") .next');
+  await reach(page, '[data-choice=receipt]');
+  await expect(page.locator('.dialogue')).toContainText('I still owe him');
+  await expect.poll(() => readableInsert(page, 'fee-stub')).toBe(true);
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect.poll(() => readableInsert(page, 'fee-stub')).toBe(true);
+  await page.locator('.dialogue .next').tap();
+  await expect(page.locator('.dialogue')).toContainText('Low Fell');
+  expect(await readableInsert(page, 'fee-stub')).toBe(false);
+});
+
+for (const bike of [false, true]) test('Sid’s last round · ' + (bike ? 'four replies' : 'bell check'), async ({ page }) => {
+  await page.setViewportSize(bike ? { width: 740, height: 360 } : { width: 368, height: 643 });
+  await openStory(page, 'home-service', tale(['pip'], w => {
+    w.tale.level = 10; w.end('open'); w.flag(bike ? 'print-bike' : 'print-bell');
+  }), 75, { reduceMotion: !bike });
+  await reach(page, '[data-choice=send-sign]');
+  await reach(page, '.dialogue:has-text("ADULTS ONLY") .next');
+  await expect(page.locator('.dialogue')).toContainText(bike ? 'run backwards' : 'test the bell');
+  await expect.poll(() => readableInsert(page, bike ? 'reply-bike' : 'reply-bell')).toBe(true);
+  await page.locator('.dialogue .next').tap();
+  await expect(page.locator('.speaker-name')).toContainText('Flowers');
+});

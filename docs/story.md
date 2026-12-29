@@ -163,13 +163,15 @@ The people under the kitchen were riding home when their stations disappeared. T
 
 Once the people are safe, [check all three loads](../src/story/common.ts) before choosing one. Your crew can take one and the cart another. Saucer, an unused rope or the crabs can save the last load without a roll. Otherwise you can risk a skill check or leave a cache on high ground. Look through Linn’s glass negatives even if someone else is carrying them.
 
-**39. One Bell.** Answer Mila first. The man she stopped for is Enoch Salt, the superintendent who silenced her bell. Show him the receipt from Drawer 148 to learn who lent him the last silver. Keep the track clearers away so he can cancel his order. Use Linn’s picture if you studied and saved it, send a ticket hound with the order or guard Salt for four rounds. Decide whether he should explain himself to the class.
+**39. One Bell.** Answer Mila first. The man she stopped for is Enoch Salt, the superintendent who silenced her bell. Show him the receipt from Drawer 148 to learn how he paid the printer. Keep the track clearers away so he can cancel his order. Use Linn’s picture if you studied and saved it, send a ticket hound with the order or guard Salt for four rounds. Decide whether he should explain himself to the class.
 
 **40. A Minute of Her Own.** Let the children hand over the train. When the clock moves from 10:10 to 10:11 the school trip is finally over. You reach **level 10** with twelve chapters left.
 
 ### First Station
 
 **41. The Last One Waiting.** Niles Bell recognizes Birdie as his daughter. Birdie is Ada’s nine-year-old aunt. Before opening Number Six, visit Mila and her mother, find Nico and talk to Miss Keene twice to get downstairs to the [lending library](../src/story/lending-library.ts). Read to the children and check in with Winnie at the birthday party.
+
+If you showed Salt the receipt and brought him to class, stay after he speaks to Mila’s mother. Look for **The sixth silver**. Sid Doolan will print one notice. Ask Salt to set the record straight about the bell or help Mila find someone to teach her to ride a bike. Check the platform when the school train goes back to Low Fell.
 
 **42–44. Where the Water Goes, The Other Half and The Other Cup.** Esther is trapped in the signal box. Inspect as many handles as you like. Commit [two lines](../src/story/spillways.ts) to take the flood and choose one of their routes to reach her.
 

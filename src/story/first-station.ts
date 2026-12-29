@@ -14,6 +14,11 @@ import { MATES, firstName, type World } from './world';
 const mother: Required<Speaker> = {
   name: 'Mila’s mother', look: { ...TRAVELLER, cloth: '#954464', hair: '#d5d1d0', features: ['glasses', 'braids'] },
 };
+const printer: Required<Speaker> = {
+  name: 'Sid Doolan', look: { ...TRAVELLER, cloth: '#428586', hair: '#d1b78a', features: ['inked-oilskin', 'beard'] },
+};
+const paid = (w: World) => w.has('print-bike') || w.has('print-bell');
+const canPay = (w: World) => w.has('salt-witness') && w.has('salt-debt') && !paid(w);
 const parents = crowd(10, [14, 1, 4, 5], { x: 10, y: 4 }).map((p, i) => ({ ...p, id: 'extra-family-' + i }));
 const keene = here(MISS_KEENE, 'keene', 4, 5, 7, 4);
 const bells = [
@@ -22,11 +27,16 @@ const bells = [
 const neighbors = (w: World) => [
   here(NICO, 'nico', 7, 7, 8, 6), ...(w.has('shoe-home') ? [here(SHOE, 'shoe', 8, 6, 7, 7)] : []),
   here(MILA, 'mila', 12, 3, 12, 2), here(mother, 'mother', 12, 2, 12, 3),
-  ...(w.has('salt-witness') ? [here(SALT, 'salt', 13, 3, 12, 2)] : []),
+  ...(canPay(w) ? [here(printer, 'doolan', 13, 2, 13, 3)] : []),
+  ...(w.has('salt-witness') && !paid(w) ? [here(SALT, 'salt', 13, 3, 12, 2)] : []),
 ];
 
 async function upstairs(d: Director, w: World) {
   await d.scene('first', 'day');
+  await families(d, w);
+}
+
+async function families(d: Director, w: World) {
   const girl = w.has('met-niles') ? here(GIRL, 'driver', 6, 2, 6, 1) : here(GIRL, 'driver', 8, 5, 6, 1);
   await d.crowd([...bells, girl, keene, ...neighbors(w), ...parents]);
 }
@@ -74,11 +84,45 @@ async function arrivals(d: Director, w: World) {
   w.did('Niles paid Birdie two silver for her first tooth. Ada has an aunt to invite to her birthday.');
 }
 
+async function sixthSilver(d: Director, w: World) {
+  const desk = { x: 12.6, y: 2.6 };
+  await d.look(desk, 0.64);
+  await d.say(SALT, 'That fellow from the print shop. The one who lent me the silver. He’s standing right there with a bucket of paste.');
+  await d.look(desk, 0.64, { acting: { stationPrint: 'fee' } });
+  await d.say(null, 'At the foot of your receipt, in pencil. “One short. S. Doolan to make it up.”');
+  await d.look({ x: 13, y: 2.2 }, 0.5);
+  await d.say(printer, 'I lent you my dinner money. You were going to put the notices up for me so I could get home for tea.');
+  await d.say(SALT, 'Give me the bucket, Sid.');
+  await d.say(null, 'Sid hangs the brush on one of Salt’s buttons. He keeps a little press in the lid of his case.');
+  await d.look(desk, 0.64);
+  await d.say(printer, 'I can fit one more in tonight. Goes up at every stop. Anything you’d like to say?');
+  await d.say(MILA, 'He could tell them I did ring. Or could I put in for lessons?');
+  const pick = await d.choose(MILA, 'I can drive a train. I can’t ride a bike.', [
+    { id: 'print-bell', text: '“Make him put his name to what he did.”', why: 'A public correction' },
+    { id: 'print-bike', text: '“What sort of teacher do you want?”', why: 'An ad of Mila’s own' },
+  ]);
+  const bike = pick.id === 'print-bike';
+  if (bike) await d.say(MILA, 'A fast one. Mum lets go as soon as I get going.');
+  else await d.say(SALT, 'Do you want your name on it?');
+  await d.say(MILA, bike ? 'I’ll put my name at the bottom. Will you pin it up where the tall people look?' : 'Just yours. And pin it up where the drivers can see.');
+  await d.look(desk, 0.64, { acting: { stationPrint: bike ? 'bike' : 'bell' } });
+  await d.say(null, bike ? 'Wanted. Someone to teach me to ride a bicycle. Must be able to run the length of our street. Mila, Room Nine.'
+    : 'Correction. The driver of Car Thirty rang for help. I had her bell disconnected. Enoch Salt, Superintendent.');
+  await d.look(desk, 0.64);
+  await d.say(null, 'Salt goes down the steps with thirty copies under his arm. The brush leaves a dab of paste on each step.');
+  w.flag(pick.id);
+  w.did(bike ? 'Salt put up Mila’s ad for a bicycle teacher at every stop.' : 'Salt signed a public correction. Mila did ring for help.');
+}
+
 async function concourse(d: Director, w: World) {
   for (;;) {
     await d.look({ x: 8, y: 3.6 }, 1.4);
     const spot = await d.roam([
       { id: 'tell-mum', label: 'Mila and her mum', at: { x: 12, y: 3 }, actor: 'extra-mila', done: w.has('told-mum') },
+      ...(canPay(w) && w.has('told-mum') ? [
+        { id: 'sixth-silver', label: 'The sixth silver', actor: 'extra-doolan', at: { x: 13, y: 2 }, height: 3.5,
+          gatherAt: [{ x: 11, y: 3 }, { x: 10, y: 4 }, { x: 11, y: 5 }, { x: 9, y: 5 }] },
+      ] : []),
       w.has('staying-late')
         ? { id: 'library', label: 'Read downstairs with Miss Keene', at: keene.at, actor: keene.id, done: w.has('whale-read') }
         : { id: 'pick-up', label: 'Miss Keene · Staying late', at: keene.at, actor: keene.id },
@@ -100,6 +144,9 @@ async function concourse(d: Director, w: World) {
       await d.say(mother, 'I’ve still got every one of them. Will you come and help me write back?');
       await d.say(MILA, 'We’ll need the big pen.');
       w.flag('told-mum');
+    } else if (spot === 'sixth-silver') {
+      await sixthSilver(d, w);
+      await families(d, w);
     } else if (spot === 'pick-up') {
       await d.look(keene.at, 0.72);
       await d.say(MISS_KEENE, 'Six of mine are coming back downstairs with me. We’ve made up beds in the library. Two more might come after supper.');

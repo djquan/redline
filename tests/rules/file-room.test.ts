@@ -86,3 +86,34 @@ test('following the W index still lets you find the printer’s fee and question
   expect(trip.tale.flags).toEqual(expect.arrayContaining(['index-read', 'found-clause', 'paid-omission', 'salt-debt']));
   expect(storyItems(trip.tale).find(i => i.name === 'Drawer 148')?.text).toContain('borrowed');
 });
+
+test.each([
+  ['print-bell', 'disconnected', 'test the bell'],
+  ['print-bike', 'bicycle', 'run backwards'],
+])('the sixth silver can buy %s after Salt faces Mila’s mother', async (notice, proof, answer) => {
+  const trip = await read(427, { fullCampaign: true, through: 'home-service', quit: 0.14,
+    visit: ids => ['index', 'printer-fee', 'tell-mum', 'sixth-silver'].find(id => ids.includes(id)),
+    lean: (choices, w) => w.has('paid-omission') ? ['receipt', 'salt-class', notice].find(id => choices.some(c => c.id === id)) : undefined });
+  expect(trip.problems).toEqual([]);
+  expect(trip.tale.flags).toEqual(expect.arrayContaining(['salt-debt', 'salt-witness', 'told-mum', notice]));
+  const receipt = storyItems(trip.tale).find(i => i.name === 'Drawer 148')!;
+  expect(receipt.text).toContain(proof);
+  expect(receipt.text).not.toContain('still owes');
+  expect(trip.lines.filter(line => line.includes(answer))).toHaveLength(1);
+});
+
+test.each([
+  ['receipt', 'salt-cabin', 'salt-debt'],
+  ['who-signed', 'salt-class', 'salt-witness'],
+])('the printer cannot approach the party with only %s and %s', async (question, verdict, flag) => {
+  const offered = new Set<string>();
+  const trip = await read(427, { fullCampaign: true, through: 'first-station',
+    visit: ids => {
+      for (const id of ids) offered.add(id);
+      return ['index', 'printer-fee', 'tell-mum', 'six'].find(id => ids.includes(id));
+    },
+    lean: (choices, w) => w.has('paid-omission') ? [question, verdict].find(id => choices.some(c => c.id === id)) : undefined });
+  expect(trip.problems).toEqual([]);
+  expect(trip.tale.flags).toEqual(expect.arrayContaining(['paid-omission', 'told-mum', 'bells-home', verdict, flag]));
+  expect(offered.has('sixth-silver')).toBe(false);
+});

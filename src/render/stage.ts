@@ -118,6 +118,7 @@ import type { Performance } from './performance';
 import { morningGifts } from './gifts';
 import { carryMotion, townHall } from './town-hall';
 import { fourFares, streetMap } from './fares';
+import { stationPrint } from './station-print';
 import { clockwork } from './glass';
 import { orchardDoor } from './orchard';
 import { daybreak } from './dawn';
@@ -1060,6 +1061,7 @@ export class Stage {
     if (typeof shot === 'object' && 'bird' in shot) return this.insert(paperBird(shot.bird));
     if (typeof shot === 'object' && 'whale' in shot) return this.insert(whalePage(shot.whale));
     if (shot === 'shift-insoles') return this.insert(insoles());
+    if (typeof shot === 'object' && 'stationPrint' in shot) return this.insert(stationPrint(shot.stationPrint));
     if (shot === 'four-fares') return this.insert(fourFares());
     if (shot === 'street-map') return this.insert(streetMap());
     if (shot === 'noon-card') return this.insert(timeCard());
