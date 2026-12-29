@@ -125,7 +125,7 @@ import { flagmanPrint } from './flagman';
 import { setBreakfast, cupInHand } from './bell-cup';
 import { answerMila } from './car-thirty';
 import { printersMouse } from './pica';
-import { charcoalDrawing } from './charcoal';
+import { charcoalDrawing, drawingTogether } from './charcoal';
 import { snailBoard } from './snail-siding';
 import { earlySunday } from './early-sunday';
 import { hillMap } from './hill-map';
@@ -1091,6 +1091,7 @@ export class Stage {
     if (typeof shot === 'object' && 'flagman' in shot) return this.insert(showPrint(flagmanPrint(shot.flagman === 'empty-print'), shot.flagman, 3.85).view);
     if (typeof shot === 'object' && 'mail' in shot) return this.insert(inHand(shot.mail));
     if (typeof shot === 'object' && 'pica' in shot) return this.insert(printersMouse(shot.pica, this.set.getObjectByName('press-wheel')));
+    if (typeof shot === 'object' && 'windowSign' in shot) return this.insert(drawingTogether(shot.windowSign, shot.complete));
     if (typeof shot === 'object' && 'charcoal' in shot) return this.insert(charcoalDrawing(shot));
     if (typeof shot === 'object' && 'snails' in shot) return this.insert(snailBoard(shot));
     if (typeof shot === 'object' && 'earlySunday' in shot) return this.insert(earlySunday(shot.earlySunday));
@@ -1102,8 +1103,8 @@ export class Stage {
     if (typeof shot === 'object' && 'sleeve' in shot) return this.insert(recordSleeve(shot.sleeve));
     if (shot === 'truck-book') { const { view, page } = lastPages(); return this.insert(view, page); }
     if (typeof shot === 'object' && 'toy' in shot) return this.insert(scorecard(shot));
-    if (typeof shot === 'object' && 'cakeNote' in shot) return this.insert(cakeNote(shot.signed, shot.cakeNote).view);
-    if (typeof shot === 'object' && 'homeGlass' in shot) { const { view, page } = homeGlass(shot.homeGlass); return this.insert(view, page); }
+    if (typeof shot === 'object' && 'cakeNote' in shot) return this.insert(cakeNote(shot.signed, shot.cakeNote, shot.mark).view);
+    if (typeof shot === 'object' && 'homeGlass' in shot) { const { view, page } = homeGlass(shot.homeGlass, shot.mark); return this.insert(view, page); }
     if (typeof shot === 'object' && 'barley' in shot) return this.insert(seedPrint(shot.barley));
     if (typeof shot === 'object' && 'paySlip' in shot) return this.insert(paySlip(shot));
     if (typeof shot === 'object' && 'rollBook' in shot) return this.insert(rollBook(shot.rollBook));

@@ -21966,3 +21966,51 @@ for (const [width, height, free] of [[360, 622, true], [740, 378, false], [568, 
     await expect(panel).toBeHidden();
   });
 }
+
+for (const [sign, memory, answer, result, width, height] of [
+  ['hound', 'lost-wood', 'say-sorry', 'three tails', 360, 640],
+  ['engine', 'lost-train', 'say-truth', 'boots', 740, 390],
+  ['moon', 'lost-town', 'say-gate', 'ladder', 690, 560],
+] as const) {
+  test('A sign of our own · ' + sign, async ({ page }) => {
+    const opts = { reduceMotion: sign !== 'hound', largeText: true, pace: sign === 'hound' ? 2 : 12 };
+    await page.setViewportSize({ width, height });
+    await openStory(page, 'saturday', tale([], w => {
+      w.end('open'); w.tale.level = 10;
+      for (const f of ['em-out', 'proved-two', 'city-roof', 'wire-radio', memory, answer]) w.flag(f);
+      if (sign === 'moon') w.flag('morning-map');
+      if (sign === 'engine') w.bond('maren').standing = 'dead';
+    }), 5, opts);
+    const line = page.locator('.dialogue');
+    await reach(page, '.marker:has-text("Sit with Em")');
+    if (sign === 'engine') await reach(page, '[data-choice=supper-toast]');
+    await reach(page, '.marker:has-text("Our sign")');
+    await expect(line).toContainText(sign === 'hound' ? 'sorry' : sign === 'engine' ? 'didn’t think' : 'gate');
+    await reach(page, '.dialogue:has-text("' + (sign === 'hound' ? 'yellow dog' : sign === 'engine' ? 'eight forty-seven' : 'morning you sold') + '") .next');
+    await reach(page, '[data-choice=draw-' + sign + ']');
+    await expect.poll(() => readableInsert(page, 'begin-' + sign)).toBe(true);
+    await line.locator('.next').tap();
+    await expect(line).toContainText(result);
+    await expect.poll(() => readableInsert(page, 'finish-' + sign)).toBe(true);
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+    await expect.poll(() => readableInsert(page, 'finish-' + sign)).toBe(true);
+    await reach(page, '.marker:has-text("Sign and leave")');
+    await reach(page, '[data-choice=bring-flame]');
+    await reach(page, '.dialogue:has-text("ANYBODY WHO CAN GET HERE") .next');
+    await page.locator('.open-pack').tap();
+    const invitation = page.locator('.souvenir').filter({ hasText: 'Em’s guest list' });
+    await expect(invitation).toContainText(result);
+    if (sign === 'engine') await expect(invitation).toContainText('toast is to Maren');
+    await invitation.locator('canvas').scrollIntoViewIfNeeded();
+    await expect(invitation.locator('canvas')).toBeInViewport();
+    const trip = (await saved(page)).tale;
+    await openStory(page, 'home-service', trip, 7, opts);
+    const note = sign === 'moon';
+    await reach(page, note ? '[data-choice=stay-minute]' : '[data-choice=send-sign]');
+    await reach(page, '[data-choice=gangway]');
+    await reach(page, '.dialogue:has-text("' + (note ? 'sticky along one edge' : 'circle of mist') + '") .next');
+    await expect(line).toContainText(result);
+    await expect.poll(() => readableInsert(page, note ? 'birthday-post' : sign === 'engine' ? 'home-clock' : 'home-ink')).toBe(true);
+  });
+}

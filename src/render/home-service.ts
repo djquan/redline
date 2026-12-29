@@ -1,3 +1,5 @@
+import type { WindowSign } from '../story/window-sign';
+import { drawSign } from './window-sign';
 import * as THREE from 'three';
 import { closeup, printedFace, showPrint } from './closeup';
 import { box, mat } from './solids';
@@ -56,7 +58,7 @@ function sign(g: CanvasRenderingContext2D, clock: boolean) {
   }
 }
 
-export function homeGlass(answer: 'ink' | 'clock') {
+export function homeGlass(answer: 'ink' | 'clock', mark?: WindowSign) {
   const pane = new THREE.Group(), frame = mat('#49384b'), brass = mat('#e5ae67');
   box(pane, 3.92, 2.69, 0.16, 0, -1.345, 0, frame);
   for (const y of [-1.28, 1.23]) box(pane, 3.8, 0.05, 0.056, 0, y, 0.081, brass);
@@ -89,6 +91,7 @@ export function homeGlass(answer: 'ink' | 'clock') {
       const map = face.material.map!;
       const g = (map.image as HTMLCanvasElement).getContext('2d')!;
       skyline(g); sign(g, answer === 'clock');
+      if (mark) drawSign(g, mark, 231, 31, 275);
       map.needsUpdate = true;
       face.name = 'home-' + answer;
       reply.visible = answer === 'ink';
@@ -105,7 +108,7 @@ export function homeGlass(answer: 'ink' | 'clock') {
   };
 }
 
-export function cakeNote(from: string, message: string) {
+export function cakeNote(from: string, message: string, mark?: WindowSign) {
   const note = document.createElement('canvas');
   note.width = 1024; note.height = 690;
   const g = note.getContext('2d')!;
@@ -131,5 +134,6 @@ export function cakeNote(from: string, message: string) {
     g.fillStyle = i % 3 ? '#b0702a9c' : '#792b1d66';
     g.beginPath(); g.arc(64 + (i * 73) % 910, 606 + i * 47 % 71, i % 5 + 1, 0, Math.PI * 2); g.fill();
   }
+  if (mark) { g.strokeStyle = '#483036'; drawSign(g, mark, 117, 439, 270); }
   return showPrint(note, 'birthday-post', 3.77);
 }

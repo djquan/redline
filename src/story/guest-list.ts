@@ -1,3 +1,4 @@
+import { windowSign } from './window-sign';
 import { houseAddress } from './blue-house';
 import { MATES, type Mate, firstName, namesOf } from './companions';
 import { partyGame } from './playground';
@@ -34,6 +35,7 @@ export function invitation(t: Tale) {
   const menu = MATES.filter(m => has('supper-' + m)).map(m => firstName(m) + ' brings ' + dishes[m] + '.');
   const dear = MATES.find(m => has('early-' + m));
   const absent = MATES.filter(m => t.bonds[m].standing === 'dead');
+  const picture = windowSign(t);
   const mine = has('bring-game') ? partyGame(t)?.title : has('bring-recipe') ? recipeFor(t)?.name : has('bring-flame') ? 'One candle' : undefined;
   return [
     'Em’s first birthday. A year from yesterday, by the fire at ' + address + '.',
@@ -42,6 +44,7 @@ export function invitation(t: Tale) {
     ...(dear ? ['Come early. ' + firstName(dear) + ' will be waiting.'] : []),
     ...(has('supper-toast') && absent.length ? ['The first toast is to ' + namesOf(absent) + '.'] : []),
     'Em brings cake.',
+    ...(picture ? ['Your private sign with Em is ' + picture.name + '.'] : []),
     ...(has('em-signed') ? ['A charcoal print on the back. Em’s name reads backwards again.'] : []),
   ].join(' ');
 }

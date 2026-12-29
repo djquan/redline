@@ -38,3 +38,19 @@ test.each([1, 2, 3, 8, 21, 52, 66, 111, 212, 281])('the friends and their dishes
   }
   expect(w.has('supper-toast')).toBe(MATES.some(m => w.bond(m).standing === 'dead'));
 });
+
+test.each(['hound', 'engine', 'moon'])('Em finishes a private drawing on the second visit · %s', async sign => {
+  const journey = (quit: number) => read(21, {
+    fullCampaign: true, through: 'home-service', quit,
+    visit: ids => ['embers', 'our-sign', 'guest-list'].find(id => ids.includes(id)),
+    lean: choices => choices.find(c => c.id === 'draw-' + sign)?.id,
+  });
+  const a = await journey(0), b = await journey(0.15);
+  expect(a.problems).toEqual([]);
+  expect(b.problems).toEqual([]);
+  expect(a.tale).toEqual(b.tale);
+  expect(a.tale.flags.filter(f => f.startsWith('draw-'))).toEqual(['draw-' + sign]);
+  const note = storyItems(a.tale).find(x => x.name === 'Em’s guest list')!;
+  expect(note.text).toContain(sign === 'hound' ? 'three tails' : sign === 'engine' ? 'boots' : 'ladder');
+  expect(note.picture).toBe('charcoal');
+});

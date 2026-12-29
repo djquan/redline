@@ -1,3 +1,4 @@
+import { windowSign } from './window-sign';
 import { welcome } from './welcome';
 import { firstName, MATES } from './companions';
 import type { Bystander, Chapter, Director, Speaker } from './director';
@@ -236,12 +237,12 @@ async function station(d: Director, w: World, end: End) {
 }
 
 async function window(d: Director, w: World) {
-  const at = { x: 8, y: 4 };
+  const at = { x: 8, y: 4 }, picture = windowSign(w.tale);
   if (w.has('send-sign')) {
-    await d.look(at, 0.61, { acting: { homeGlass: w.has('em-signed') ? 'ink' : 'clock' } });
+    await d.look(at, 0.61, { acting: { homeGlass: w.has('em-signed') ? 'ink' : 'clock', mark: picture?.mark } });
     await d.say(null, 'You remember your promise. Against the nearest pane of glass you breathe a little circle of mist and write HOME, backwards.',
-      w.has('em-signed') ? 'An E appears under it. The right way round on the very first try. Then a little m.'
-        : 'A hand wipes out the O. A fingertip puts a little round window in its place.');
+      (w.has('em-signed') ? 'An E appears under it. The right way round on the very first try. Then a little m.'
+        : 'A hand wipes out the O. A fingertip puts a little round window in its place.') + (picture ? ' Above the H, ' + picture.name + '.' : ''));
   } else {
     await d.say(null, 'A year later a piece of paper finds its way into your pocket, sticky along one edge.');
     const early = MATES.find(m => w.has('early-' + m));
@@ -252,8 +253,8 @@ async function window(d: Director, w: World) {
       : w.has('bring-flame') ? 'The candle came. It took two goes. Wish you’d seen it.'
       : w.has('bring-recipe') ? 'I fed twenty on your recipe. I had to do the washing up in the bath.'
       : 'Save this bit. It’s the corner of the cake with the E on it.';
-    await d.look(at, 0.61, { acting: { cakeNote: message, signed } });
-    await d.say(null, '“' + message + '” — ' + signed);
+    await d.look(at, 0.61, { acting: { cakeNote: message, signed, mark: picture?.mark } });
+    await d.say(null, '“' + message + '” — ' + signed + (picture ? '. In the corner, ' + picture.name + '.' : ''));
   }
 }
 

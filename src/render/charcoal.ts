@@ -1,3 +1,5 @@
+import type { WindowSign } from '../story/window-sign';
+import { drawSign } from './window-sign';
 import * as THREE from 'three';
 import type { Charcoal } from '../story/charcoal';
 import { closeup, printedFace } from './closeup';
@@ -73,12 +75,32 @@ function copybook(g: Pen, shot: Charcoal) {
   }
 }
 
-function hearth(g: Pen, shot: Charcoal) {
+function stone(g: Pen) {
   const glow = g.createLinearGradient(0, 0, 0, 480);
   glow.addColorStop(0, '#a8532e'); glow.addColorStop(0.21, '#ffb563'); glow.addColorStop(1, '#b37e61');
   g.fillStyle = glow; g.fillRect(0, 0, 960, 480);
   g.fillStyle = '#683b33'; g.fillRect(0, 458, 960, 22);
-  signature(g, shot);
+}
+
+export function drawingTogether(mark: WindowSign, complete: boolean) {
+  let add: ReturnType<typeof drawSign>;
+  const face = printedFace('begin-' + mark, new THREE.PlaneGeometry(3.84, 1.92), 960, 480, g => {
+    stone(g);
+    g.strokeStyle = '#321f24';
+    add = drawSign(g, mark, 87, 24, 780, false);
+    g.fillStyle = '#ffc37755';
+    for (let i = 0; i < 3900; i++) g.fillRect(6 + i * 193 % 945, i * i * 17.23 % 480, 4, 2);
+  });
+  const group = new THREE.Group();
+  group.add(face);
+  let progress = 0;
+  return closeup(group, !complete, (_, lift, dt, still) => {
+    group.position.y = (lift - 1) * 1.8;
+    if (!complete || progress === 1) return;
+    progress = still ? 1 : Math.min(1, progress + dt / 0.86);
+    if (add?.(progress)) face.material.map!.needsUpdate = true;
+    if (progress === 1) face.name = 'finish-' + mark;
+  });
 }
 
 function signature(g: Pen, shot: Charcoal) {
@@ -98,16 +120,20 @@ function signature(g: Pen, shot: Charcoal) {
   stroke(g, 'M607 224 L473 233 L482 392 L614 383 M484 312 L575 307 M668 301 L672 377 Q676 294 718 290 Q754 287 755 366 Q760 276 807 281 Q853 278 853 373', 23);
 }
 
-export function hearthPrint(shot: Charcoal) {
+export function hearthPrint(shot: Charcoal | null, mark?: WindowSign) {
   const paper = document.createElement('canvas');
-  paper.width = 960; paper.height = 480;
+  paper.width = 960; paper.height = shot && mark ? 900 : 480;
   const g = paper.getContext('2d')!;
-  g.fillStyle = '#ffe7b7'; g.fillRect(0, 0, 960, 480);
+  g.fillStyle = '#ffe7b7'; g.fillRect(0, 0, 960, paper.height);
   g.translate(960, 0); g.scale(-1, 1);
   g.globalAlpha = 0.73;
-  signature(g, shot);
+  if (shot) { g.save(); signature(g, shot); g.restore(); }
+  if (mark) {
+    g.strokeStyle = '#321f24';
+    drawSign(g, mark, 97, shot ? 450 : 34, 760);
+  }
   g.fillStyle = '#ffe7b7';
-  for (let i = 0; i < 7000; i++) g.fillRect(i * 241 % 960, i * i * 9.37 % 480, 5, 2);
+  for (let i = 0; i < 7000; i++) g.fillRect(i * 241 % 960, i * i * 9.37 % paper.height, 5, 2);
   return paper;
 }
 
@@ -160,7 +186,7 @@ export function charcoalDrawing(shot: Charcoal) {
   }
   const face = printedFace('charcoal-' + shot.charcoal + '-' + shot.sketch, geometry, 960, 480, g => {
     if (arm) wrist(g, shot);
-    else if (shot.charcoal === 'hearth') hearth(g, shot);
+    else if (shot.charcoal === 'hearth') { stone(g); signature(g, shot); }
     else copybook(g, shot);
     g.fillStyle = '#48251a1f';
     for (let i = 0; i < 3900; i++) g.fillRect(6 + i * 193 % 945, i * i * 17.23 % 480, 4, 2);

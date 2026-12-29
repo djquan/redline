@@ -1,3 +1,4 @@
+import { windowSign } from '../story/window-sign';
 import { envelope } from '../render/postage';
 import { drawerLabel } from '../render/pica';
 import { hearthPrint } from '../render/charcoal';
@@ -78,7 +79,7 @@ export function pack(w: World, close: () => void, save: (() => void) | null, not
     } else if (item.picture === 'postage' || item.picture === 'charcoal' || item.picture === 'pica') {
       const print = papers.get(item.picture) ?? (item.picture === 'postage'
         ? envelope(w.has('letter-mum') ? 'open' : w.has('post-tear') ? 'torn' : 'free')
-        : item.picture === 'pica' ? drawerLabel(w.has('pica-apprentice')) : hearthPrint(charcoal(w, 'hearth')));
+        : item.picture === 'pica' ? drawerLabel(w.has('pica-apprentice')) : hearthPrint(w.has('em-signed') ? charcoal(w, 'hearth') : null, windowSign(w.tale)?.mark));
       papers.set(item.picture, print);
       print.setAttribute('aria-hidden', 'true');
       entry.append(print);

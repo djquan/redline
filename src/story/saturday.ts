@@ -1,3 +1,4 @@
+import { ourSign, windowSign } from './window-sign';
 import { charcoal } from './charcoal';
 import { twoKnots } from './knots';
 import { invitationForBess } from './bakery';
@@ -140,10 +141,12 @@ async function sign(d: Director, w: World, em: Speaker) {
     : answer.id === 'bring-game' ? 'I saw you playing. I thought you had to be nine. Put me down for the first go.'
     : answer.id === 'bring-recipe' ? 'You can use the good pan. If my cake comes out of the other one in two pieces I’ll stick them together with jam.'
     : 'All right. I’ll tell you how to get a message to me. I think I’ve found a place.');
+  const picture = windowSign(w.tale);
   if (w.has('em-signed')) {
-    await d.say(null, 'Em presses your copy of the list to the hearth. The drawing comes away on the back. The E faces the wrong way again.');
+    await d.say(null, picture ? 'Em presses your copy of the list to the hearth. Both drawings come away neatly. The E faces the wrong way again.'
+      : 'Em presses your copy of the list to the hearth. The drawing comes away on the back. The E faces the wrong way again.');
     await d.say(em, 'It’s right from where I used to stand.');
-  }
+  } else if (picture) await d.say(null, 'Before you fold the list, Em rubs a copy of your drawing onto the back. A smudge of charcoal comes away on both your thumbs.');
   await d.say(null, 'Your copy of the list goes in your pocket. Under the date, where it says who’s invited, Em has written ANYBODY WHO CAN GET HERE.');
   w.flag('birthday-list');
   w.did('Em invited you to a birthday supper at the Siding, a year from yesterday.');
@@ -175,6 +178,7 @@ export const SATURDAY: Chapter = {
         ...friends.map(p => ({ id: p.id, look: p.look, facing: p.facing, label: firstName(p.id), at: p.at, height: 3, done: visited.has(p.id) })),
         ...breadOrder(w.tale) ? [{ id: 'bread-bag', at: TRUNK, label: 'Bread bag', height: 2.1, done: visited.has('bread-bag') }] : [],
         { id: 'embers', at: FIRE, label: 'Sit with Em', done: visited.has('embers') },
+        ...(visited.has('embers') ? [{ id: 'our-sign', at: FIRE, actor: 'extra-em', label: 'Our sign', done: visited.has('our-sign') }] : []),
         { id: 'guest-list', at: { x: 20, y: 11 }, label: 'Sign and leave', purpose: 'lead' },
       ]);
       if (spot === 'guest-list') break;
@@ -185,7 +189,8 @@ export const SATURDAY: Chapter = {
         await company(d, w, spot);
       } else {
         await d.look(FIRE, 0.72);
-        await fire(d, w, em);
+        if (spot === 'our-sign') await ourSign(d, w, em);
+        else await fire(d, w, em);
       }
       await d.look({ x: 9.5, y: 7.5 }, 0.94);
     }
