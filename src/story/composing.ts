@@ -217,7 +217,10 @@ async function stop(d: Director, w: World) {
   await d.say(SUTTER, 'Keep the key. It opens the file room downstairs too. The order I work from is in there. It says a pupil has to take the wheel.');
   await d.say(NICO, w.has('plate-address') ? 'That’s the address on the back of Ada’s plate.' : 'I know where that is. They send the wrong letters down there.');
   await d.say(null, 'Nico slips on the stairs. You catch him with one arm and grab the rail with the other. For a second you have the brass key between your teeth.');
-  if (w.has('delivered-ilyrene')) await d.say(null, 'Through the classroom window, your reflection looks back at you. Behind it, the hands of the clock still say ten past ten.');
+  if (w.has('delivered-ilyrene')) {
+    await d.look({ x: 9, y: 4 }, 0.52, { acting: 'key-in-glass' });
+    await d.say(null, 'There’s your reflection in the classroom window. The brass key, your face, the clock behind you. Still ten past ten.');
+  }
   await chorus(d, w, {
     ilyrene: w.has('delivered-ilyrene') ? 'I was rather hoping we’d see what happens a minute later.' : 'Let’s have a look at that order. I’m interested in the date.',
     pip: 'If anybody asks, he gave us the key. I’m going to enjoy saying that.',

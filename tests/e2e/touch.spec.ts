@@ -15898,6 +15898,32 @@ test('the emergency brake leads to a passenger rescue, two visible Bells and lev
   expect(t.learned.you?.at(-1)).toBe('early-service');
 });
 
+function atTheBoard(page: Page, teacher: boolean) {
+  return page.evaluate(withTeacher => {
+    const { stage } = window.redline;
+    const cast = withTeacher ? ['sylvie', 'driver', 'keene'] : ['sylvie', 'driver'];
+    let prev = -1;
+    for (const id of cast) {
+      const actor = stage.units.get('extra-' + id)?.actor;
+      if (!actor?.root.visible) return false;
+      const p = stage.project(actor.root.position.clone().setY(actor.height * 0.74));
+      if (p.x <= prev || document.elementFromPoint(p.x, p.y) !== stage.renderer.domElement) return false;
+      prev = p.x;
+    }
+    return !stage.units.get('you')?.actor.root.visible;
+  }, teacher);
+}
+
+function reflectedKey(page: Page) {
+  return page.evaluate(() => {
+    const { stage } = window.redline;
+    const key = stage.units.get('you')?.actor.root.getObjectByName('duplicator-key');
+    if (key?.parent?.name !== 'head' || !stage.world.getObjectByName('fast-reflection')?.visible) return false;
+    const p = stage.project(key.getWorldPosition(key.position.clone()));
+    return document.elementFromPoint(p.x, p.y) === stage.renderer.domElement;
+  });
+}
+
 test('Room Nine keeps the handle, low bell rope and mirror in place after a reload', async ({ page }) => {
   await page.setViewportSize({ width: 344, height: 667 });
   await openStory(page, 'school', tale(['pip', 'maren', 'ilyrene'], w => {
@@ -15906,7 +15932,17 @@ test('Room Nine keeps the handle, low bell rope and mirror in place after a relo
     for (const f of ['carry-pip', 'carry-maren', 'carry-ilyrene', 'margin-boats', 'clock-read']) w.flag(f);
   }), 52, { reduceMotion: true });
   const items = () => page.evaluate(() => ['inside-handle', 'bell-extension', 'fast-mirror'].map(n => window.redline.stage.world.getObjectByName(n)?.visible));
-  await reach(page, '[data-choice=truth]');
+  await advanceTo(page, '[data-choice=truth]');
+  await expect.poll(() => atTheBoard(page, false)).toBe(true);
+  expect(await page.evaluate(() => {
+    const { world } = window.redline.stage;
+    return ['pupil-desks', 'exercise-books'].map(name => (world.getObjectByName(name) as import('three').InstancedMesh).count);
+  })).toEqual([15, 30]);
+  await page.locator('[data-choice=truth]').tap();
+  await advanceTo(page, '.dialogue:has-text("school photograph") .next');
+  await expect.poll(() => readableInsert(page, 'ada-photograph')).toBe(true);
+  await advanceTo(page, '.dialogue:has-text("how tall") .next');
+  await expect.poll(() => atTheBoard(page, true)).toBe(true);
   await reach(page, '.marker:has-text("Fit Pip")');
   await expect(page.locator('.dialogue')).toContainText('brass knob');
   expect(await items()).toEqual([true, false, false]);
@@ -15917,7 +15953,13 @@ test('Room Nine keeps the handle, low bell rope and mirror in place after a relo
   await expect(page.locator('.dialogue')).toContainText('coming out in reverse');
   const reversed = () => readableInsert(page, 'reversed-roll');
   await expect.poll(reversed).toBe(true);
+  await advanceTo(page, '.dialogue:has-text("brass key") .next');
+  await expect.poll(() => reflectedKey(page)).toBe(true);
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect.poll(() => reflectedKey(page)).toBe(true);
   await reach(page, '.dialogue:has-text("brass key") .next');
+  expect(await reflectedKey(page)).toBe(false);
   expect(await reversed()).toBe(false);
   await page.reload();
   await page.getByRole('button', { name: /^Continue/ }).tap();
@@ -15944,7 +15986,9 @@ test('the journal tracks favors while the pack keeps the story after you move on
     w.end('open');
     for (const f of ['carry-pip', 'carry-maren', 'carry-grukka', 'ada-enrolled', 'met-driver', 'market-hearing', 'pledge-houses', 'city-roof', 'drivers-class']) w.flag(f);
   }), 7, { reduceMotion: true, largeText: true });
-  await reach(page, '[data-choice=private]');
+  await advanceTo(page, '[data-choice=private]');
+  await expect.poll(() => atTheBoard(page, false)).toBe(true);
+  await page.locator('[data-choice=private]').tap();
   await reach(page, '.marker:has-text("Ask about Ada")');
   await reach(page, '[data-choice=wait-here]');
   await reach(page, '.marker:has-text("Fit Pip")');
@@ -15967,7 +16011,9 @@ test('the journal tracks favors while the pack keeps the story after you move on
   await reach(page, '.dialogue:has-text("still on the trip") .next');
   await expect(page.locator('.dialogue')).toContainText('making a fist');
   for (const id of ['family-print', 'school-print']) await expect.poll(() => readableInsert(page, id)).toBe(true);
-  await reach(page, '[data-choice=paper]');
+  await advanceTo(page, '[data-choice=paper]');
+  await expect.poll(() => atTheBoard(page, true)).toBe(true);
+  await page.locator('[data-choice=paper]').tap();
   expect(await readableInsert(page, 'school-print')).toBe(false);
   await reach(page, '.dialogue:has-text("over the fence") .next');
   await expect.poll(async () => (await saved(page)).tale.flags).toContain('find-nico');
@@ -16060,6 +16106,7 @@ test('sneak past the ink, stop the wheel and resume beside Sutter on a folding p
   expect(await shown('ink-gate')).toBe(false);
   await reach(page, '.dialogue:has-text("key between your teeth") .next');
   await expect(page.locator('.dialogue')).toContainText('reflection');
+  await expect.poll(() => reflectedKey(page)).toBe(true);
 });
 
 test('Mila can reach the alarm and bring the press crew outside', async ({ page }) => {

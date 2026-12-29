@@ -1,7 +1,9 @@
 import * as THREE from 'three';
+import type { Placed } from '../world/props';
+import { UNIT } from './ground';
 import { batchSolids, box, cyl, glow, mat, sign } from './solids';
 
-export function desk(variant: number) {
+export function desk(variant: number, pupil = false) {
   const g = new THREE.Group();
   const wood = mat('#ac5c36'), rim = mat('#613431'), leg = mat('#314345'), page = mat('#fff0bb');
   const ink = mat(['#42487b', '#904331', '#3c5c46', '#ebac35'][variant % 4]!);
@@ -13,12 +15,60 @@ export function desk(variant: number) {
     box(g, 0.16, 0.61, 0.16, x, 0, 0.68, leg);
     box(g, 0.19, 0.11, 1.64, x, 0.05, 0.04, leg);
   }
+  if (pupil) {
+    for (const side of [-1, 1]) box(g, 0.054, 0.055, 0.76, side * 1.59, 1.23, -0.32, ink).rotation.y = 0.13 * side;
+    return batchSolids(g, [wood, rim, leg, ink]);
+  }
   box(g, 0.83, 0.11, 0.89, 0.98, 1.23, -0.24, ink).rotation.y = variant % 2 ? 0.21 : -0.11;
   if (variant % 3) {
     box(g, 0.69, 0.028, 0.94, -0.87, 1.23, -0.29, page).rotation.y = 0.16;
     box(g, 0.61, 0.074, 0.05, -0.81, 1.26, -0.28, ink).rotation.y = 0.67;
   }
   return batchSolids(g, [wood, rim, leg, page, ink]);
+}
+
+// The fifteen double desks share a model. All thirty books are open to the same sum.
+export function classDesks(places: Placed[]) {
+  const room = new THREE.Group();
+  if (!places.length) return room;
+  const body = desk(3, true).children.find(part => part instanceof THREE.Mesh)!;
+  const desks = new THREE.InstancedMesh(body.geometry, body.material, places.length);
+  desks.name = 'pupil-desks';
+  desks.castShadow = desks.receiveShadow = true;
+  const spread = document.createElement('canvas');
+  spread.width = 384; spread.height = 256;
+  const g = spread.getContext('2d')!;
+  g.fillStyle = '#3a5451'; g.fillRect(0, 0, 384, 256);
+  g.fillStyle = '#fff0be'; g.fillRect(9, 8, 366, 237);
+  g.fillStyle = '#856243'; g.fillRect(186, 8, 12, 237);
+  g.fillStyle = '#94adc5';
+  for (let y = 43; y < 240; y += 37) g.fillRect(9, y, 366, 2);
+  g.fillStyle = '#18203e'; g.font = 'italic bold 46px serif';
+  g.fillText('10 + 5 =', 24, 80);
+  g.fillText('15', 251, 80);
+  for (const y of [144, 180]) g.fillRect(29, y, 117, 7);
+  g.strokeStyle = '#9d312b'; g.lineWidth = 6;
+  g.stroke(new Path2D('M305 65 l13 13 32 -47'));
+  const map = new THREE.CanvasTexture(spread);
+  map.anisotropy = 4;
+  map.colorSpace = THREE.SRGBColorSpace;
+  const pages = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.24, 0.84), new THREE.MeshStandardMaterial({ map }), 2 * places.length);
+  pages.name = 'exercise-books';
+  pages.receiveShadow = true;
+  const point = new THREE.Object3D(), deskPose = new THREE.Matrix4();
+  for (const [i, place] of places.entries()) {
+    const x = (place.x + 1) * UNIT, z = (place.y + 0.5) * UNIT;
+    desks.setMatrixAt(i, deskPose.makeTranslation(x, 0, z));
+    for (let j = 0; j < 2; j++) {
+      const n = 2 * i + j;
+      point.position.set(x + (j ? 0.81 : -0.81), 1.245, z - 0.28 + 0.04 * Math.sin(n));
+      point.rotation.set(-Math.PI / 2, 0.14 * Math.sin(13 + n * 5), 0, 'YXZ');
+      point.updateMatrix();
+      pages.setMatrixAt(n, point.matrix);
+    }
+  }
+  room.add(desks, pages);
+  return room;
 }
 
 export function timetable() {

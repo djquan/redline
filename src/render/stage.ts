@@ -1,6 +1,7 @@
 import { glassCord } from './glass-cord';
 import { queensHem } from './queens-hem';
 import { workCar } from '../story/work-car';
+import { classDesks } from './school';
 import { schoolRoll, showProof } from './proof';
 import { permissionSlip } from './permission';
 import { inHand, postalScale } from './postage';
@@ -437,7 +438,9 @@ export class Stage {
     if (scene.id === 'tavern') this.set.add(lastOrders(scene.props), cardCloth());
     this.drawGrid(scene);
     const bank = (p: Placed) => scene.id === 'laundry' && p.prop === 'washer' && !p.tint && !p.scale;
-    const placed = [...scene.props.filter(p => !bank(p)).map((p) => ({ p, back: false })), ...(scene.backdrop ?? []).map((p) => ({ p, back: true }))];
+    const pupilDesk = (p: Placed) => scene.id === 'school' && p.prop === 'desk-pair' && !p.turn && !p.tint && !p.scale;
+    if (scene.id === 'school') this.set.add(classDesks(scene.props.filter(pupilDesk)));
+    const placed = [...scene.props.filter(p => !bank(p) && !pupilDesk(p)).map((p) => ({ p, back: false })), ...(scene.backdrop ?? []).map((p) => ({ p, back: true }))];
     const booth = scene.id === 'exchange' ? exchangeProps() : undefined;
     const built = await Promise.all([...placed.map(async ({ p, back }) => ({ p, back, o: await this.build(p, booth?.(p)) })), ...(scene.walls ? [this.walls(scene)] : [])]);
     if (mine !== this.generation) return false;
@@ -1193,7 +1196,8 @@ export class Stage {
       const owner = this.units.get(shot === 'chip' ? 'foe-1' : returning ? 'extra-denise' : hero);
       if (!owner) return;
       const { view, page } = reverse ? showPrint(reversePhoto(shot.photoBack), 'photo-message', 3.65)
-        : photo ? showPrint(shot.print, shot.print.dataset.location === 'school' ? 'class-photograph'
+        : photo ? showPrint(shot.print, shot.print.dataset.location === 'ada' ? 'ada-photograph'
+          : shot.print.dataset.location === 'school' ? 'class-photograph'
           : shot.print.dataset.location === 'birthday' ? 'ball-photograph' : 'mall-photograph', 3.65)
         : street ? showPrint(registerPaper(shot.register), 'street-register', 3.9)
         : ticket ? issueTicket(shot.request)

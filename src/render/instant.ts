@@ -80,7 +80,7 @@ function field(g: CanvasRenderingContext2D) {
 // The birthday scene and the Pack share a single exposure of the whole class.
 let classPrint: { key: string; image: HTMLCanvasElement } | undefined;
 
-export async function instantPhoto(looks: readonly Look[], location: 'pool' | 'birthday' | 'school' = 'pool') {
+export async function instantPhoto(looks: readonly Look[], location: 'pool' | 'birthday' | 'school' | 'ada' = 'pool') {
   const sheet = document.createElement('canvas');
   sheet.width = 1072; sheet.height = 946;
   sheet.dataset.side = 'front';
@@ -94,16 +94,28 @@ export async function instantPhoto(looks: readonly Look[], location: 'pool' | 'b
   g.fillStyle = '#fff3da'; g.fillRect(0, 0, sheet.width, sheet.height);
   g.save(); g.translate(36, 36);
   g.beginPath(); g.rect(0, 0, 1000, 780); g.clip();
-  if (location === 'school') classroom(g);
+  if (location === 'ada') {
+    const blue = g.createRadialGradient(460, 337, 80, 515, 433, 661);
+    blue.addColorStop(0, '#afdbcf'); blue.addColorStop(1, '#306275');
+    g.fillStyle = blue; g.fillRect(0, 0, 1000, 780);
+  } else if (location === 'school') classroom(g);
   else if (location === 'birthday') field(g);
   else pool(g, looks.length < 3 ? 810 : looks.length === 3 ? 660 : 510);
+  g.save();
+  if (location === 'ada') { g.translate(-68, -184); g.scale(1.66, 1.66); }
   await groupPortrait(looks, g, location === 'school');
+  g.restore();
   const lens = g.createRadialGradient(500, 380, 220, 500, 380, 680);
   lens.addColorStop(0, '#ff915014'); lens.addColorStop(1, '#3a173679');
   g.fillStyle = lens; g.fillRect(0, 0, 1000, 780);
   g.restore();
   g.fillStyle = '#35365e'; g.translate(73, 906); g.rotate(-0.019);
   g.font = 'italic bold 66px serif';
+  if (location === 'ada') {
+    g.fillText('Ada Bell', 0, 0);
+    g.font = 'italic 58px serif'; g.fillText('Age 8', 767, -4);
+    return sheet;
+  }
   g.fillText(location === 'school' ? 'Friday. Everybody here.' : location === 'birthday' ? 'Saturday. Ada is nine.' : 'Washington, D.C.', 0, 0, 731);
   g.font = 'italic 59px serif'; g.fillText(location === 'school' ? '— Nico' : location === 'birthday' ? '— Niles' : '— June', 748, -3);
   if (key) classPrint = { key, image: sheet };
