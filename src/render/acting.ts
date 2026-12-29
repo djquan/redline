@@ -543,10 +543,10 @@ export function performanceFor(shot: ActingShot, at: THREE.Vector3, cast: Readon
     case 'say-goodbye': case 'mirror-hands': case 'em-changes': case 'you-change': return handshake(shot, at, cast, hero);
     case 'wet-scarf': case 'little-laugh': return windowAnswer(at, cast, shot === 'little-laugh');
     case 'yard-line': return yardLine(at, cast, hero, set);
-    case 'market-plug': case 'market-call': case 'market-father': case 'porter-call':
     case 'snagged-hem': case 'ward-pressure': return player && finAtWork(at, cast, player.actor, shot === 'snagged-hem');
     case 'night-clerk': return nightClerk(at, cast);
     case 'adas-bench': case 'pear-key': return player && onTheBench(at, cast, player.actor, shot === 'pear-key');
+    case 'market-plug': case 'market-call': case 'market-father': case 'porter-call':
     case 'left-at-the-phone': case 'dial-home': case 'pick-up': case 'yes-love': case 'the-kitchen': case 'nine-seconds': case 'hang-up':
       return atPhone(shot, at, cast, set, hero);
     case 'six-wardens': case 'third-track': case 'other-half': return vanesAccount(at, cast, set, hero, shot);
