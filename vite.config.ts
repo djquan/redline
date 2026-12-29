@@ -43,7 +43,8 @@ export default defineConfig({
           groups: [
             { name: 'three', test: /node_modules[\\/]three[\\/]/ },
             { name: 'rules', test: /[\\/]src[\\/]rules[\\/]/ },
-            { name: 'scenes', test: /[\\/]src[\\/](render|world)[\\/]/ },
+            { name: 'maps', test: /[\\/]src[\\/]world[\\/]/ },
+            { name: 'scenes', test: /[\\/]src[\\/]render[\\/]/ },
             { name: 'story', test: /[\\/]src[\\/]story[\\/]/ },
           ],
         },
