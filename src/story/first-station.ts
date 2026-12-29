@@ -109,6 +109,10 @@ async function sixthSilver(d: Director, w: World) {
   await d.look({ x: 13, y: 2.7 }, 0.32);
   await d.say(null, 'Sid hands over the bucket, brush and all. He unbuttons a pocket of his yellow coat. Inside, a tiny printing press.');
   await d.look(desk, 0.64);
+  if (w.has('pica-apprentice')) {
+    await d.say(null, 'You show him the blue paw on your label. Sid turns his cuff back. The same little print, almost washed away.');
+    await d.say(printer, 'I was her first apprentice. She used to sit on my thumb till I got it right. Here, you set the type.');
+  }
   await d.say(printer, 'I can fit one more in tonight. Goes up at every stop. Anything you’d like to say?');
   await d.say(MILA, 'He could tell them I did ring. Or could I put in for lessons?');
   const pick = await d.choose(MILA, 'I can drive a train. I can’t ride a bike.', [
@@ -116,6 +120,9 @@ async function sixthSilver(d: Director, w: World) {
     { id: 'print-bike', text: '“What sort of teacher do you want?”', why: 'An ad of Mila’s own' },
   ]);
   const bike = pick.id === 'print-bike';
+  if (w.has('pica-apprentice')) await d.say(null, bike
+    ? 'You set WANTED in the biggest letters in the case. Mila finds the full stop and presses it in with her little finger.'
+    : 'You leave room for a signature. Salt spells his name out for you, very slowly, as you set it backwards.');
   if (bike) await d.say(MILA, 'A fast one. Mum lets go as soon as I get going.');
   else await d.say(SALT, 'Do you want your name on it?');
   await d.say(MILA, bike ? 'I’ll put my name at the bottom. Will you pin it up where the tall people look?' : 'Just yours. And pin it up where the drivers can see.');

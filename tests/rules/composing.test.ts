@@ -52,3 +52,36 @@ test.each([
   expect(papers.includes('Nico’s rubbing')).toBe(!fought);
   expect(papers.includes('Thirty nameplates')).toBe(stop === 'lift-type');
 });
+
+for (const proof of ['pica-148', 'pica-841', 'pica-184', 'pica-leave']) {
+  test('the smallest press sends you to the fees drawer · ' + proof, async () => {
+    const printed = proof !== 'pica-leave';
+    const trip = await read(114, { fullCampaign: true, through: 'file-room', quit: 0.18,
+      visit: ids => ['crumbs', 'sutter', 'printer-fee', 'claim-order'].find(id => ids.includes(id)),
+      lean: (cs, w) => w.has('beyond-fence') ? ['pay-paper', proof, 'tell-birdie', 'help-stop', 'omissions'].find(id => cs.some(c => c.id === id)) : undefined,
+    });
+    expect(trip.problems).toEqual([]);
+    expect(trip.tale.flags).toContain('met-pica');
+    for (const key of ['index-read', 'plate-address']) expect(trip.tale.flags).not.toContain(key);
+    for (const key of ['pica-proof', 'paid-omission']) expect(trip.tale.flags.includes(key)).toBe(printed);
+    expect(trip.tale.flags.includes('pica-apprentice')).toBe(proof === 'pica-148');
+    expect(trip.tale.flags).toContain('found-clause');
+    const keepsake = cityPapers(trip.tale).find(i => i.name === 'Pica’s proof');
+    expect(!!keepsake).toBe(printed);
+    if (printed) {
+      expect(keepsake?.text).toContain('148');
+      expect(trip.lines).toContain('She’s been asking me to put her name on that drawer for six years.');
+    }
+  });
+}
+
+test('the blue paw earns a first job with Sid, all the way from the matchbox to Mila’s ad', async () => {
+  const trip = await read(427, { fullCampaign: true, through: 'home-service', quit: 0.16,
+    visit: ids => ['crumbs', 'sutter', 'printer-fee', 'claim-order', 'tell-mum', 'sixth-silver'].find(id => ids.includes(id)),
+    lean: (cs, w) => w.has('beyond-fence') ? ['pica-148', 'receipt', 'salt-class', 'print-bike'].find(id => cs.some(c => c.id === id)) : undefined,
+  });
+  expect(trip.problems).toEqual([]);
+  expect(trip.tale.flags).toEqual(expect.arrayContaining(['pica-apprentice', 'paid-omission', 'salt-debt', 'salt-witness', 'print-bike']));
+  expect(trip.lines.filter(l => l.includes('first apprentice'))).toHaveLength(1);
+  expect(cityPapers(trip.tale).find(i => i.name === 'Pica’s proof')?.text).toContain('Mila’s ad');
+});

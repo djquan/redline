@@ -20584,6 +20584,7 @@ for (const ink of ['bike', 'bell']) test('The sixth silver · post the ' + ink +
   await page.setViewportSize(bike ? { width: 360, height: 640 } : { width: 740, height: 390 });
   await openStory(page, 'first-station', tale(['pip', 'maren', 'brannoch'], w => {
     w.end('open'); w.tale.level = 10;
+    if (bike) { w.flag('pica-proof'); w.flag('pica-apprentice'); }
     for (const f of ['paid-omission', 'salt-debt', 'salt-class', 'salt-witness']) w.flag(f);
   }), 415, { reduceMotion: bike });
   await reach(page, '[data-choice=own-intro]');
@@ -20616,6 +20617,10 @@ for (const ink of ['bike', 'bell']) test('The sixth silver · post the ' + ink +
   await expect.poll(pail).toEqual([{ id: 'extra-doolan', hung: true }]);
   await reach(page, '.dialogue:has-text("Give me the bucket") .next');
   await expect.poll(pail).toEqual([{ id: 'extra-salt', hung: true }]);
+  if (bike) {
+    await reach(page, '.dialogue:has-text("blue paw") .next');
+    await expect(page.locator('.dialogue')).toContainText('first apprentice');
+  }
   await reach(page, '[data-choice=print-' + ink + ']');
   await reach(page, '.dialogue:has-text("pin it up") .next');
   const copy = bike ? 'bicycle' : 'disconnected';
@@ -20655,7 +20660,8 @@ for (const ink of ['bike', 'bell']) test('The sixth silver · post the ' + ink +
   await expect(page.locator('.marker:has-text("The sixth silver")')).toHaveCount(0);
   await page.locator('.open-pack').tap();
   await page.locator('.pack-views').getByText('Story').tap();
-  await expect(page.locator('.souvenir:has-text("Drawer 148")')).toContainText(copy);
+  await expect(page.locator('.souvenir[data-icon="receipt"]:has-text("Drawer 148")')).toContainText(copy);
+  if (bike) await expect(page.locator('.souvenir:has-text("Pica’s proof")')).toContainText('Mila’s ad');
 });
 
 test('Mile Zero · the school fee has two signatures', async ({ page }) => {
@@ -21403,3 +21409,69 @@ test('Birdie draws passengers when you skip the pencil at the Siding', async ({ 
   await expect(page.locator('.dialogue')).toContainText('little windows');
   await expect.poll(() => readableInsert(page, 'charcoal-school-windows')).toBe(true);
 });
+
+for (const [answer, width, height] of [
+  ['148', 359, 665], ['841', 739, 412], ['184', 410, 684], ['leave', 730, 600],
+] as const) {
+  test('Pica at the little press · ' + answer, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    const still = answer !== '148';
+    const settings = { reduceMotion: still, largeText: still };
+    await openStory(page, 'composing', tale(['maren'], w => {
+      w.end('dark'); w.tale.level = 8; w.flag('nico-star'); w.flag('beyond-fence');
+    }), 47, settings);
+    const line = page.locator('.dialogue');
+    const heel = () => page.evaluate(() => window.redline.stage.world.getObjectByName('sutter-boot')?.rotation.z);
+    await reach(page, '[data-choice=pass]');
+    await reach(page, '.dialogue:has-text("little tram") .next');
+    await expect(line).toContainText('under his heel');
+    await expect.poll(() => readableInsert(page, 'pica-floor')).toBe(true);
+    const lifted = await heel();
+    expect(lifted).toBeDefined();
+    if (!still) await expect.poll(heel).not.toBe(lifted);
+    await reach(page, '.marker:has-text("Follow the crumbs")');
+    await expect(line).toContainText('matchbox');
+    await expect.poll(() => readableInsert(page, 'pica-type')).toBe(true);
+    await reach(page, '.dialogue:has-text("matchbox") .next');
+    await page.locator('.dialogue .next').tap();
+    await expect(page.locator('[data-choice=pica-148]')).toBeVisible();
+    await expect.poll(() => readableInsert(page, 'pica-type')).toBe(true);
+    await page.locator('[data-choice=pica-' + answer + ']').tap();
+    if (answer === 'leave') {
+      await expect(line).toContainText('overtime');
+      await reach(page, '.marker:has-text("Confront Sutter")');
+      expect((await saved(page)).tale.flags).not.toContain('pica-proof');
+      return;
+    }
+    await expect.poll(() => readableInsert(page, 'pica-paper')).toBe(true);
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+    await expect.poll(() => readableInsert(page, 'pica-paper')).toBe(true);
+    await expect(line).toContainText('148');
+    await reach(page, '.marker:has-text("Confront Sutter")');
+    await reach(page, '[data-choice=tell-birdie]');
+    await reach(page, '.dialogue:has-text("only just found out") .next');
+    await expect(line).toContainText('beside the mouse');
+    await expect.poll(heel).toBe(0);
+    await expect.poll(() => readableInsert(page, 'pica-floor')).toBe(true);
+    await reach(page, '.dialogue:has-text("forty years from now") .next');
+    await expect(line).toContainText('crumb into the wall');
+    await expect.poll(() => readableInsert(page, 'pica-floor')).toBe(true);
+    await reach(page, '[data-choice=lift-type]');
+    await reach(page, '.dialogue:has-text("loose tooth") .next');
+    const trip = (await saved(page)).tale;
+    expect(trip.flags).toContain('pica-proof');
+    expect(trip.flags.includes('pica-apprentice')).toBe(answer === '148');
+    await openStory(page, 'file-room', trip, 45, settings);
+    await reach(page, '.marker:has-text("Drawer 148")');
+    await expect(line).toContainText('six silver');
+    await reach(page, '.dialogue:has-text("six years") .next');
+    await reach(page, '.marker:has-text("Find the missing words")');
+    await expect(line).toContainText('147');
+    await page.locator('.open-pack').tap();
+    const print = page.locator('.souvenir').filter({ hasText: 'Pica’s proof' });
+    await expect(print).toContainText('148');
+    await print.locator('canvas').scrollIntoViewIfNeeded();
+    await expect(print.locator('canvas')).toBeInViewport();
+  });
+}

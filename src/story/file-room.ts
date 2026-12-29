@@ -18,6 +18,11 @@ async function receipt(d: Director, w: World) {
   await d.look({ x: 14.1, y: 1.5 }, 0.4);
   await d.showObject('drawer-148', true);
   await d.say(null, 'A fee of six silver for omitting a line from a school rule. The receipt is signed by the first superintendent. The words themselves are in 147.');
+  if (w.has('pica-proof')) {
+    await d.say(null, 'There’s a narrow brass frame on the front. You slip Pica’s label into it.' + (w.has('pica-apprentice') ? ' The paw print sits just above the handle.' : ''));
+    await d.say(ARTHUR, 'She’s been asking me to put her name on that drawer for six years.');
+    if (!w.has('pica-apprentice')) await d.say(null, 'He writes PICA in the corner in his smallest hand.');
+  }
   w.flag('paid-omission');
   await d.showObject('drawer-148', false);
 }
@@ -55,7 +60,7 @@ async function hunt(d: Director, w: World) {
       { id: 'past', at: { x: 4, y: 3 }, label: 'A case with your initials', height: 2, done: w.has('opened-case') },
       { id: 'fund', at: { x: 5, y: 6 }, label: 'Drivers’ relief fund', height: 2.3, done: w.has('fund-opened') },
       { id: 'index', at: { x: 10, y: 0 }, model: 'drawer-w', label: 'Check the W index', height: 4.9, done: w.has('index-read') },
-      ...(w.has('plate-address') || w.has('index-read') ? [
+      ...(w.has('plate-address') || w.has('index-read') || w.has('pica-proof') ? [
         { id: 'printer-fee', at: { x: 15, y: 0 }, label: 'Drawer 148 · Printer’s fees', gatherAt: besideDrawers, height: 0.95, done: w.has('paid-omission') },
       ] : []),
       { id: 'claim-order', at: { x: 14, y: 0 }, label: 'Find the missing words', gatherAt: besideDrawers, height: 4.4, purpose: 'lead' },
@@ -75,8 +80,8 @@ async function hunt(d: Director, w: World) {
     } else break;
   }
   await d.look({ x: 14, y: 0.6 }, 0.56);
-  const shortcut = w.has('plate-address') || w.has('index-read');
-  if (shortcut) await d.say(null, w.has('plate-address') ? 'You follow the address on Ada’s nameplate. Drawer 147.' : 'The index sends you straight to 147.');
+  if (w.has('paid-omission')) await d.say(null, 'The receipt sends you one drawer to the left. Number 147.');
+  else if (w.has('plate-address') || w.has('index-read')) await d.say(null, w.has('plate-address') ? 'You follow the address on Ada’s nameplate. Drawer 147.' : 'The index sends you straight to 147.');
   else {
     await d.say(null, 'The brass pulls are numbered. Three labels stick out. Someone has filed the things people leave out when they print a book.');
     const search = await d.choose(null, 'You’re looking for the second half of a sentence.', [
@@ -179,6 +184,8 @@ async function lesson(d: Director, w: World) {
 export const FILE_ROOM: Chapter = {
   id: 'file-room', title: 'Words Omitted in Print', place: FOURTH_ACT,
   lead: w => w.has('found-clause') ? 'Put the torn sentence back together at the counter.'
+    : w.has('paid-omission') ? 'Open drawer 147.'
+    : w.has('pica-proof') ? 'Look in drawer 148 for the printer’s fees, or find the missing words.'
     : w.has('index-read') || w.has('plate-address') ? 'Open drawer 147.' : 'Find the missing words in the file room. Check the W index for a clue.',
   async play(d, w) {
     await d.scene('window', 'night');

@@ -96,7 +96,7 @@ const crossing: Record<Line, string> = {
 
 export function cityPapers(t: Tale) {
   const has = (key: string) => t.flags.includes(key);
-  const items: { icon: string; name: string; text: string; picture?: 'charcoal' }[] = companionFavors(t).map(({ icon, name, who, text }) => ({ icon, name: name + ' · ' + who, text }));
+  const items: { icon: string; name: string; text: string; picture?: 'charcoal' | 'pica' }[] = companionFavors(t).map(({ icon, name, who, text }) => ({ icon, name: name + ' · ' + who, text }));
   const link = service(t.flags);
   const slate = welcomeNote(t);
   if (slate) items.push({ icon: 'note', ...slate });
@@ -222,6 +222,12 @@ export function cityPapers(t: Tale) {
     const item = trace(t.ending);
     items.push({ icon: 'note', name: item.name, text: item.note });
   }
+  if (has('pica-proof')) items.push({ icon: 'note', picture: 'pica', name: 'Pica’s proof',
+    text: (has('paid-omission') ? 'A copy of the label you put on drawer 148.' : 'Look for drawer 148 in the file room. Printer’s fees.') +
+      (!has('pica-apprentice') ? ' Printed on the smallest press at First Station.'
+        : has('print-bike') ? ' Your first job with Sid was setting the type for Mila’s ad.'
+        : has('print-bell') ? ' Your first job with Sid was setting the type for Salt’s correction.'
+        : ' One blue paw print makes you an apprentice.') });
   if (has('paid-omission')) items.push({ icon: 'receipt', name: 'Drawer 148', text:
     has('print-bike') ? 'Salt paid off his debt to Sid by putting up notices. Mila is looking for a bicycle teacher who can keep up.'
     : has('print-bell') ? 'Salt paid off his debt to Sid by posting a correction at every stop. He had Mila’s bell disconnected.'

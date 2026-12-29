@@ -74,9 +74,37 @@ async function bay(d: Director, w: World) {
   w.flag('behind-chain');
 }
 
+const mouseHole = { x: 13, y: 1 };
+
+async function matchbox(d: Director, w: World) {
+  w.flag('met-pica');
+  await d.look(mouseHole, 0.55, { acting: { pica: 'type' } });
+  await d.say(null, 'The crumbs lead to a matchbox under the skirting board. Somebody’s fitted it with a lever and three pieces of type.');
+  await d.say(SUTTER, 'That’s Pica’s press. She does the labels for the file room. She used to do the menus till the school complained about the size.');
+  const answer = await d.choose({ ...NICO, acting: { pica: 'type' } }, 'I see eight, four, one. What’ll it say on the paper?', [
+    { id: 'pica-841', text: '841' },
+    { id: 'pica-148', text: '148' },
+    { id: 'pica-184', text: '184' },
+    { id: 'pica-leave', text: 'Let her eat in peace.' },
+  ]);
+  if (answer.id === 'pica-leave') {
+    await d.say(SUTTER, 'Quite right. She’s already into overtime.');
+    return;
+  }
+  const right = answer.id === 'pica-148';
+  w.flag('pica-proof');
+  if (right) w.flag('pica-apprentice');
+  await d.look(mouseHole, 0.55, { acting: { pica: right ? 'apprentice' : 'proof' } });
+  await d.say(null, 'You press the lever twice. One for the drawer, one for your pocket. DRAWER 148. PRINTER’S FEES.' + (right
+    ? ' Pica signs both with a blue paw. You’re her apprentice now.'
+    : ' Nico holds one up to the light. From the back the eight comes first again.'));
+  await d.say(GIRL, 'We should look in there. If someone paid to put our names on that list, I’d like to know who.');
+  w.did('You printed a label for Drawer 148. Look for the printer’s fees in the file room.');
+}
+
 async function cases(d: Director, w: World) {
   await d.crowd(byPress);
-  await d.look({ x: 10, y: 2.5 }, 0.94);
+  await d.look({ x: 10, y: 2.5 }, 0.94, { acting: { pica: 'heel' } });
   await d.say(null, w.has('bay-fire') ? 'Sutter comes back in, checks the floor for scorch marks and starts up the press. With every stroke he raises one foot. A mouse is eating crumbs under his heel.'
     : 'There’s a man feeding the press a sheet at a time. With every stroke he raises one foot. A mouse is eating crumbs under his heel.');
   await d.say(SYLVIE, 'Sutter. Take your hands off that machine.');
@@ -87,10 +115,12 @@ async function cases(d: Director, w: World) {
       { id: 'letters', at: { x: 6, y: 5 }, footprint: [{ x: 6, y: 5 }, { x: 7, y: 5 }], label: 'Read the type backwards', done: w.has('read-type') },
       { id: 'tray', at: { x: 12, y: 5 }, footprint: [{ x: 11, y: 5 }, { x: 12, y: 5 }], label: 'Lift the blue sheet', done: w.has('under-copy') },
       { id: 'machine', at: { x: 8, y: 2 }, label: 'Inspect the press', height: 5, done: w.has('press-lock') },
+      { id: 'crumbs', at: mouseHole, label: 'Follow the crumbs', done: w.has('met-pica') },
       { id: 'sutter', at: byPress[0]!.at, actor: 'extra-sutter', label: 'Confront Sutter', height: 3.3, purpose: 'lead' },
     ]);
     if (at === 'sutter') break;
-    if (at === 'letters') {
+    if (at === 'crumbs') await matchbox(d, w);
+    else if (at === 'letters') {
       w.flag('read-type');
       await d.look({ x: 6.5, y: 5 }, 0.54);
       await d.say(null, 'Thirty brass strips, one for each new pupil. The letters stand up in reverse. You pick out ADA even before you turn it around.');
@@ -137,6 +167,7 @@ async function stop(d: Director, w: World) {
     w.flag('admission');
   } else if (answer.id === 'tell-birdie') {
     await d.say(GIRL, 'She’s called Ada. She’s my daughter. I’ve only just found out.');
+    await d.look({ x: 10, y: 3.2 }, 0.83, { acting: { pica: 'land' } });
     await d.say(null, 'Sutter looks from one Bell to the other. His raised foot comes down very slowly, beside the mouse.');
     w.flag('birdie-spoke');
   } else await d.say(SUTTER, 'They did. Every one of them.');
@@ -144,7 +175,8 @@ async function stop(d: Director, w: World) {
   await d.say(GIRL, 'You were the one who held the plug in.');
   await d.say(SUTTER, 'That was forty years ago. Your teacher sends me a photograph every Christmas. The first year I got one I was younger than you.');
   await d.say(SYLVIE, 'And forty years from now somebody else can stand here and do this for Ada.');
-  await d.say(null, 'The last menu slides out. The mouse carries a crumb into the wall.');
+  await d.look({ x: 10, y: 3.2 }, 0.83, { acting: { pica: 'crumb' } });
+  await d.say(null, 'The last menu slides out. ' + (w.has('met-pica') ? 'Pica' : 'The mouse') + ' carries a crumb into the wall.');
   const action = await d.choose(SUTTER, 'If I stop the press, those children have to go back to work. One new driver for every one who leaves.', [
     ...only(w.has('press-lock') || w.has('delivered-ilyrene'), { id: 'brake-press', text: 'Hold the brake. Have Sutter give you the brass key.', why: 'Leave the press in working order' }),
     ...only(w.has('admission') || w.has('birdie-spoke') || w.has('parks-dog'), {
