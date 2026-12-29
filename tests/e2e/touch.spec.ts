@@ -20357,3 +20357,65 @@ for (const sent of [true, false]) test('First wages · ' + (sent ? 'share tea be
   await page.locator('.pack-views').getByText('Story').tap();
   await expect(page.locator('.story-items')).toContainText(sent ? 'hot chocolate' : 'buttonhole');
 });
+
+for (const [sign, mate, width, height] of [
+  ['kettle', 'maren', 360, 638], ['nest', 'grukka', 750, 396], ['mitten', 'brannoch', 390, 670],
+  ['moon', 'ilyrene', 740, 570], ['chair', 'fizzwick', 412, 570], ['pear', 'pip', 760, 425],
+  ['blank', 'maren', 360, 640],
+] as const) test('Room for one more · ' + sign, async ({ page }) => {
+  await page.setViewportSize({ width, height });
+  const start = tale([mate, ...(mate === 'grukka' ? ['pip', 'fizzwick'] as const : [])], w => {
+    w.end('open'); w.tale.level = 6; w.flag('ada-home');
+  });
+  await openStory(page, 'heavy-cup', start, 53, { reduceMotion: sign !== 'nest' });
+  await reach(page, '[data-choice=explain]');
+  await reach(page, '.marker:has-text("Make a welcome sign")');
+  await expect(page.locator('.dialogue')).toContainText('middle of the night', { timeout: 12_000 });
+  await reach(page, '.dialogue:has-text("shopping list") .next');
+  await expect(page.locator('[data-choice=welcome-kettle]')).toHaveCount(1);
+  if (sign === 'blank') {
+    await page.locator('[data-choice=slate-blank]').tap();
+    await expect(page.locator('.dialogue')).toContainText('milk');
+    return;
+  }
+  const mark = 'welcome-' + sign;
+  await page.locator('[data-choice=' + mark + ']').tap();
+  const readable = () => readableInsert(page, mark + '-face');
+  await expect.poll(readable).toBe(true);
+  await reach(page, '.dialogue:has-text("if the wind") .next');
+  await expect(page.locator('.marker:has-text("Sit with Sylvie")')).toBeVisible();
+  const t = (await saved(page)).tale;
+  expect(t.bonds[mate].regard).toBe(start.bonds[mate].regard + 1);
+  expect(t.flags).toContain(mark);
+  if (sign !== 'kettle' && sign !== 'nest') return;
+  await openStory(page, 'union-market', t, 31, { reduceMotion: true });
+  await reach(page, '.marker:has-text("Joe needs a hand")');
+  await reach(page, '[data-choice=case-chain]');
+  await expect(page.locator('.dialogue')).toContainText('fifth house');
+  await reach(page, '.dialogue:has-text("Eight silver") .next');
+  const later = (await saved(page)).tale;
+  expect(later.flags).toContain('case-chain');
+  later.level = 10;
+  if (sign === 'nest') later.flags.push('city-flats', 'moved-street', 'salvage-door');
+  await openStory(page, 'clock-room', later, 17, { reduceMotion: true });
+  await reach(page, '.dialogue:has-text("little report") .next');
+  await expect(page.locator('.dialogue')).toContainText('copy of the sign');
+  await expect.poll(readable).toBe(true);
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.dialogue')).toContainText('copy of the sign');
+  await expect.poll(readable).toBe(true);
+  await page.locator('.dialogue .next').tap();
+  await expect(page.locator('.dialogue')).toContainText(sign === 'nest' ? 'drew the nest again' : 'loose brick');
+  await reach(page, '[data-choice=quilt]');
+  await page.locator('.open-pack').tap();
+  await page.locator('.pack-views').getByText('Story').tap();
+  await expect(page.locator('.story-items')).toContainText('night porter’s door');
+  await page.locator('.pack [data-back]').tap();
+  await openStory(page, 'home-service', (await saved(page)).tale, 97, { reduceMotion: true });
+  await reach(page, '[data-choice=stay-minute]');
+  await reach(page, '.dialogue:has-text("palm of his hand") .next');
+  await expect(page.locator('.speaker-name')).toHaveText('The man with the suitcase');
+  await expect(page.locator('.dialogue')).toContainText('look for a ' + sign);
+  await expect(page.locator('.dialogue')).toContainText(sign === 'nest' ? 'Above the laundry' : 'Plover Street');
+});

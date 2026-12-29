@@ -1,3 +1,4 @@
+import { porterSign } from './welcome';
 import type { Chapter, Director, Speaker } from './director';
 import { reflection } from './long-distance';
 import { LUZ } from './market';
@@ -20,6 +21,7 @@ async function upstairs(d: Director, w: World, em: Required<Speaker>) {
   if (w.has('penny-found')) await d.say(em, w.has('penny-sent')
     ? 'When I get paid I’m buying your tea. I want to see if I like the chocolate better. I watched you drink every drop.'
     : 'I’m buying red wool with my first pay. I’ve worked out a scarf with two buttonholes. One at each end.');
+  await porterSign(d, w, em);
   await d.say(null, 'You help unpack. Three boxes, mostly newspaper. At the very bottom of the last one, a brass plaque. PLEASE LEAVE THE ROOM AS YOU FOUND IT.');
   const choose = await d.choose(em, 'Well, that would be a shame. What shall we put up here?', (Object.keys(GIFTS) as Gift[]).map(key => ({
     id: key, text: GIFTS[key].offer, why: GIFTS[key].use,

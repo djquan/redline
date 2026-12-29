@@ -1,3 +1,4 @@
+import { welcome } from './welcome';
 import type { Chapter, Director, Speaker } from './director';
 import { JOE } from './long-table';
 import { ALBA, CITY_ACT, here } from './number-six';
@@ -44,9 +45,11 @@ async function luggage(d: Director, w: World) {
   if (w.has('lost-truck')) await d.say(JOE, 'We were expecting a truck. A woman brought us the steering wheel.');
   else if (w.has('green-bench-gone')) await d.say(JOE, 'We were going to rest the cases on a bench. Would you believe somebody’s taken it?');
   else await d.say(JOE, 'The truck’s on its way back for another load. These ones have got to go to the clinic now.');
+  const sign = welcome(w.tale);
   const lift = await d.choose(JOE, 'Most of these are full of medicines. A few of them are full of cats.', [
     ...only(w.along('brannoch'), { id: 'triage', text: 'Brannoch, what needs to get there first?' }),
     ...only(w.has('green-library'), { id: 'roots', text: 'Lend the suitcases your cutting. Tell them which way to walk.' }),
+    ...only(!!sign, { id: 'case-chain', text: 'Chalk the sign on a case. Ask the neighbors to pass it up the hill.', why: 'The sign from Number Six' }),
     { id: 'carry', text: 'Get a case under each arm and start walking.', check: { skill: 'athletics', dc: 20 } },
     { id: 'sort', text: 'Lay the cases on their sides and listen for purring.' },
   ]);
@@ -55,6 +58,10 @@ async function luggage(d: Director, w: World) {
     w.regard('brannoch', 1);
   } else if (lift.id === 'roots') {
     await d.say(null, 'Sixteen suitcases go marching up the hill in order of size. Every so often one stops to hiss at a dog.');
+  } else if (lift.id === 'case-chain' && sign) {
+    w.flag('case-chain');
+    await d.say(null, 'At the first door, a woman studies the ' + sign.symbol + '. She picks up the case and knocks next door. By the fifth house there’s a queue.');
+    await d.say(JOE, 'See that little fellow bringing the empty cases back down? He’s got quite a following. Listen to them purr.');
   } else if (lift.id === 'sort') {
     await d.say(null, 'Nine cats. Seven cases of medicine. A woman in a nurse’s uniform takes one look at the pile and calls for a stretcher.');
   } else if (!lift.passed) {

@@ -1,3 +1,4 @@
+import { drawWelcome, welcome } from './welcome';
 import { atBreakfast } from './paper-birds';
 import type { Cast } from '../rules/monster';
 import { BOONS } from '../rules/boons';
@@ -163,11 +164,14 @@ export const HEAVY_CUP: Chapter = {
       const place = await d.roam([
         { id: 'clock', label: 'Check the clock', at: { x: 13, y: 0 }, height: 3.9, done: w.has('clock-read') },
         { id: 'trunk', label: 'Open the green trunk', at: { x: 10, y: 10 }, done: w.has('plover-trunk') },
+        { id: 'slate', label: 'Make a welcome sign', at: { x: 0, y: 6 }, height: 3, done: !!welcome(w.tale) || w.has('slate-blank') },
         { id: 'heights', label: 'Read the height marks', at: { x: 0, y: 9 }, height: 2.4, done: w.has('measured') },
         { id: 'table', label: 'Sit with Sylvie', at: { x: 8, y: 3 }, actor: 'extra-sylvie', purpose: 'lead', height: 3.2 },
       ]);
       if (place === 'table') break;
-      if (place === 'trunk') {
+      if (place === 'slate') {
+        await drawWelcome(d, w, SYLVIE, ADA);
+      } else if (place === 'trunk') {
         w.flag('plover-trunk');
         await d.look({ x: 10.25, y: 10.15 }, 0.48);
         await d.lid({ x: 10, y: 10 }, true);

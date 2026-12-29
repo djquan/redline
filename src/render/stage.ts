@@ -35,6 +35,7 @@ import { lockPath, signalBox } from './signal-box';
 import { firstStation } from './first-station';
 import { viaduct } from './mile-zero';
 import { highRoad, highCoach, trolleyTrack } from './high-road';
+import { welcomeBoard } from './welcome';
 import { clockRoom } from './clock-room';
 import { serviceBridge, leaveTrain } from './service-bridge';
 import { streetBrake } from './street-brake';
@@ -363,7 +364,7 @@ export class Stage {
     if (scene.id === 'zero') this.set.add(viaduct(scene.map));
     if (scene.id === 'roofs') this.set.add(highRoad());
     if (scene.id === 'loft') this.set.add(clockRoom());
-    if (scene.id === 'kitchen') this.set.add(bellRooms());
+    if (scene.id === 'kitchen') this.set.add(bellRooms(), welcomeBoard(false));
     if (scene.id === 'plover') this.set.add(roadCut(scene.map));
     if (scene.id === 'yard') {
       this.mail = nightPost();
@@ -1315,6 +1316,11 @@ export class Stage {
   }
 
   showObject(name: string, visible: boolean, lead?: string, animate = true) {
+    if (name.startsWith('welcome-')) {
+      const board = this.set.getObjectByName('shopping-list');
+      if (board) board.visible = !visible;
+      if (visible && !this.set.getObjectByName(name)) this.set.add(welcomeBoard(!board, name));
+    }
     if (visible && name === 'bike-path' && !this.set.getObjectByName(name)) this.set.add(stormDrains());
     if (visible && name === 'town-hall' && !this.set.getObjectByName(name)) this.set.add(townHall());
     if (visible && name === 'motion-carried') { void this.carryVote(animate); return; }

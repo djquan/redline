@@ -1,3 +1,4 @@
+import { welcome } from './welcome';
 import { firstName, MATES } from './companions';
 import type { Bystander, Chapter, Director, Speaker } from './director';
 import { student } from './driving';
@@ -44,6 +45,11 @@ async function lastCall(d: Director, w: World) {
   await d.crowd([desk, here(late, 'traveller', 12, 4, 13, 4)]);
   await d.look({ x: 12.3, y: 4 }, 0.7);
   await d.say(null, 'By the time you reach the other end of the market, a man is standing by the luggage cart. He’s still got the phone number written on the palm of his hand.');
+  const sign = welcome(w.tale);
+  if (sign && w.has('loft-chalk')) {
+    const address = w.has('moved-street') ? 'Above the laundry on Eighth.' : 'Over on Plover Street.';
+    await d.say(late, 'They told me to look for a ' + sign.symbol + '. I saw one at Number Six last night. ' + address + ' First place I’ve slept in a bed since March.');
+  }
   const present = gift(w.tale.flags);
   await d.say(late, present === 'quilt' ? 'They said there’s a place over the bakery. I can smell it from here. I wonder if I’ll be able to sleep.'
     : present === 'directory' ? 'Do you know the way up to the clock? I’m told there’s a lady wants bees on her roof. I’ve got the suit with me.'
