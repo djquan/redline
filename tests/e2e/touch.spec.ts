@@ -16728,6 +16728,10 @@ test('Pella brings the coat to meet the school train when Sela is missing', asyn
   await reach(page, '.marker:has-text("Reach the floodgate")');
   await reach(page, '[data-choice=sling]');
   await expect(page.locator('.dialogue')).toContainText('get your hands out');
+  await expect.poll(() => page.evaluate(() => {
+    const { world } = window.redline.stage;
+    return !!world.getObjectByName('kavi-hitch') && !world.getObjectByName('gate-drum');
+  })).toBe(true);
   await reach(page, '.dialogue:has-text("gate rattles up") .next');
   expect(await page.evaluate(() => window.redline.stage.world.getObjectByName('mill-gate')!.position.y)).toBeCloseTo(2.96);
 });
@@ -16767,12 +16771,39 @@ test('Low Fell on foot · recover a stamped find and lead the little chimneys ho
   })).toBe(true);
   await reach(page, '.marker:has-text("Broken chimney pots")');
   await expect(page.locator('.dialogue')).toContainText('knitting needles', { timeout: 15_000 });
+  const onScreen = (name: string) => page.evaluate(id => {
+    const { stage } = window.redline, obj = stage.world.getObjectByName(id);
+    if (!obj || !obj.visible) return false;
+    const point = stage.project(obj.getWorldPosition(obj.position.clone()));
+    return document.elementFromPoint(point.x, point.y) === stage.renderer.domElement;
+  }, name);
+  await expect.poll(() => onScreen('clay-chimney')).toBe(true);
   await reach(page, '.marker:has-text("Check the wheel")');
   await expect(page.locator('.dialogue')).toContainText('a paddle', { timeout: 15_000 });
   await reach(page, '.marker:has-text("Reach the floodgate")');
+  await advanceTo(page, '.dialogue:has-text("black eyes") .next');
+  await expect.poll(() => onScreen('borrowed-roof')).toBe(true);
+  await advanceTo(page, '.dialogue:has-text("Blue ironwork") .next');
+  await expect.poll(() => onScreen('gate-drum')).toBe(true);
+  await expect.poll(() => schoolCast(page, ['pella'])).toBe(true);
   await reach(page, '.dialogue:has-text("Blue ironwork") .next');
   await expect(page.locator('[data-choice=sling]')).toBeVisible();
   await page.locator('[data-choice=nest]').tap();
+  await expect(page.locator('.dialogue')).toContainText('climb aboard');
+  const family = () => page.evaluate(() => {
+    const { world } = window.redline.stage;
+    const tiny = world.getObjectByName('silver-thimble');
+    return [world.getObjectsByProperty('name', 'clay-chimney').length, (tiny?.position.y ?? 0) > 3,
+      !!world.getObjectByName('gate-drum')];
+  });
+  await expect.poll(family).toEqual([2, true, false]);
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect.poll(family).toEqual([2, true, false]);
+  await expect.poll(() => onScreen('silver-thimble')).toBe(true);
+  await advanceTo(page, '.dialogue:has-text("gate rattles up") .next');
+  await expect.poll(() => onScreen('flood-birch')).toBe(true);
+  expect(await family()).toEqual([0, false, false]);
   await reach(page, '.dialogue:has-text("gate rattles up") .next');
   await expect(page.locator('.dialogue')).toContainText('houses');
   await reach(page, '.dialogue:has-text("like a king") .next');

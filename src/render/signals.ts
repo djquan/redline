@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { Relay } from '../rules/relay';
 import type { Signal } from '../rules/signals';
 import { cellCenter } from './fx';
-import { box, cyl, mat } from './solids';
+import { batchSolids, box, cyl, mat } from './solids';
 
 const corner = -0.6;
 export const signalCap = (at: Signal['at']) => cellCenter(at).add(new THREE.Vector3(corner, 1.8, corner));
@@ -50,7 +50,7 @@ export function winchFloor(at: Signal['at'], pulls: number) {
     const filled = pulls >= (side === -1 ? 1 : 2);
     box(g, 0.50, 0.04, 0.21, side * 0.33, 0.09, 0.55, filled ? lit : mat('#131d32'));
   }
-  return g;
+  return batchSolids(g);
 }
 
 /** The drum sits at the intersection, so a figure can still stand on any tread. */
@@ -65,7 +65,7 @@ export function capstan(at: Signal['at'], pulls: number) {
   box(g, 1.57, 0.11, 0.14, 0, 1.02, 0, brass);
   for (const side of [-1, 1]) cyl(g, 0.09, 0.09, 0.29, side * 0.73, 1.12, 0, iron);
   g.rotation.y = 0.36 + pulls * 1.13;
-  return g;
+  return batchSolids(g, [iron, brass, hemp]);
 }
 
 /** The drum travels with the carrier's feet, even when a shove interrupts the move. */

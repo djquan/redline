@@ -76,15 +76,15 @@ async function watch(d: Director, w: World) {
     ]);
     if (id === 'mill-box') await open(d, w);
     else if (id === 'pots') {
-      await d.look({ x: 4, y: 3.5 }, 0.63);
+      await d.look({ x: 4, y: 3.5 }, 0.63, { acting: { millYard: 'pot' } });
       await d.say(null, 'A tick like knitting needles. A chimney pot takes a short, brisk walk between two barrels. Eight tiny legs underneath.');
-      await d.say(MILLER, 'Young ones. They’ve been trying to get back to their mother all morning.');
-      if (w.along('grukka')) await d.say(as('grukka'), 'Leave a gap. Let her see them coming. A mother won’t know you’re helping till you take your hands away.');
+      await d.say(atMill(MILLER, 'pella'), 'Young ones. They’ve been trying to get back to their mother all morning.');
+      if (w.along('grukka')) await d.say({ ...as('grukka'), acting: { millYard: 'gap' } }, 'Leave a gap. Let her see them coming. A mother won’t know you’re helping till you take your hands away.');
       w.flag('crab-young');
     } else if (id === 'wheel') {
-      await d.look({ x: 12.5, y: 3.25 }, 0.74);
+      await d.look({ x: 12.5, y: 3.25 }, 0.74, { acting: { millYard: 'hook' } });
       await d.say(null, 'Every time a paddle comes up, its pin slips half an inch past an empty hook on the gate.');
-      await d.say(MILLER, 'We used to lift the gate like that. With a loop of rope around the hook. Then the river took the rope.');
+      await d.say(atMill(MILLER, 'gate'), 'My father could catch a pin with a loop of rope. One turn of the wheel and up came the gate. Then the river took the rope.');
       w.flag('mill-wheel');
     } else break;
   }
@@ -98,9 +98,9 @@ async function openGate(d: Director, w: World) {
     { id: 'giant-rat', at: { x: 14, y: 9 } },
   ];
   await d.meet(crabs);
-  await d.look({ x: 13.4, y: 6.1 }, 1.05);
+  await d.look({ x: 13.4, y: 6.1 }, 1.05, { acting: { millYard: 'mother' } });
   await d.say(null, 'A roof walks sideways out of the water. Two black eyes rise on stalks. The chimney starts to tick.');
-  await d.say(MILLER, 'Blue ironwork in the middle of the yard. The winch takes two good pulls. Watch your footing. One of those claws can send you flying.');
+  await d.say({ ...MILLER, acting: { millYard: 'winch' } }, 'Blue ironwork there, by my feet. Plant your boots on it and turn the winch. Two good pulls. Mind those claws.');
   const plan = await d.choose(null, 'The mill gate is holding the river in the village.', [
     ...only(w.has('crab-young'), { id: 'nest', text: 'Make a path for the little ones. Let them go to her.', why: 'Move the family away from the winch' }),
     ...only(w.has('kavi-rope') && w.has('mill-wheel'), { id: 'sling', text: 'Tie Kavi’s rope between the hook and a paddle.', why: 'Let the wheel lift the gate' }),
@@ -109,7 +109,7 @@ async function openGate(d: Director, w: World) {
   ]);
   if (plan.id === 'winch' || plan.passed === false) {
     if (plan.passed === false) await d.say(null, 'The ticking stops. All the little black eyes turn your way.');
-    await d.say(GIRL, 'You can take turns on the winch. I’ll keep the road clear.');
+    await d.say(atMill(GIRL, 'towels'), 'You can take turns on the winch. I’ll keep the road clear.');
     const report = await d.fight(crabs, { kind: 'winch', sites: footprint({ x: 10, y: 6 }, 2) });
     w.afterFight(report);
     if (report.defeated === 0) w.flag('clean-winch');
@@ -117,21 +117,23 @@ async function openGate(d: Director, w: World) {
     await d.crowd(bank(w));
   } else {
     if (plan.id === 'nest') {
+      await d.look({ x: 13, y: 6 }, 0.86, { acting: { millYard: 'nest' } });
       await d.say(null, 'One after another the little chimneys cross the yard. The last is a thimble. You wait for it to climb aboard.');
       w.flag('thimble');
       w.judged({ grukka: 1 });
     } else if (plan.id === 'sling') {
+      await d.look({ x: 12.5, y: 3.25 }, 0.74, { acting: { millYard: 'rope' } });
       await d.say(null, 'Two turns around the hook. The wheel takes up the slack. You get your hands out just in time.');
       w.flag('rope-used');
     } else await d.say(null, 'You click your tongue until it aches. The big crab follows you sideways down the bank. Pella runs for the winch.');
     await d.meet([]);
     w.flag('crabs-spared');
   }
-  await d.look({ x: 10, y: 3.5 }, 0.96);
+  await d.look({ x: 10, y: 3.5 }, 0.96, { acting: { millYard: 'wash' } });
   await d.showObject('mill-open', true);
   w.flag('mill-open');
-  await d.say(null, 'The gate rattles up. A whole tree goes through sideways. For half a turn the wheel stands still. Then it takes off, spinning the right way.');
-  await d.say(MILLER, 'There’s the road. Get up to the houses while the water’s falling.');
+  await d.say(null, 'The gate rattles up. A young birch comes through sideways, leaves and all. The wheel shudders, then spins the right way.');
+  await d.say(atMill(MILLER, 'pella'), 'There’s the road. Get up to the houses while the water’s falling.');
   await chorus(d, w, {
     brannoch: 'Someone’s waving a pillowcase. Where’s the woman who needs the towels?',
     pip: 'I can see something sticking out of the roof. The top of a station clock.',

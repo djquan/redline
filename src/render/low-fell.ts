@@ -61,7 +61,8 @@ export function mill() {
     box(wheel, 0.92, 0.14, 1.54, x * 2.55, y * 2.55 - 0.07, 0, i % 3 ? oak : trim).rotation.z = -a + 0.2;
     for (const z of [-0.67, 0.67]) {
       box(wheel, 1.33, 0.26, 0.19, x * 2.24, y * 2.24 - 0.13, z, tar).rotation.z = -a;
-      box(wheel, 0.11, 0.11, 0.21, x * 2.24, y * 2.24 - 0.055, z, brass);
+      if (z < 0) box(wheel, 0.11, 0.11, 0.21, x * 2.24, y * 2.24 - 0.055, z, brass);
+      else cyl(wheel, 0.103, 0.091, 0.63, x * 2.24, y * 2.24 - 0.315, 0.97, brass, 7).rotation.x = Math.PI / 2;
     }
   }
   cyl(wheel, 0.62, 0.62, 2.48, 0, -1.24, -0.19, iron, 12).rotation.x = Math.PI / 2;
@@ -81,6 +82,11 @@ export function mill() {
     box(gate, 4.03, 0.28, 0.16, -2.68, y, 3.45, iron);
     for (const x of [-4.23, -1.11]) box(gate, 0.13, 0.13, 0.22, x, y + 0.06, 3.54, brass);
   }
+  // The hitch on the moving leaf reaches out past the jamb, level with the pins.
+  box(gate, 0.42, 0.48, 0.85, -1.17, 1.93, 3.81, iron);
+  box(gate, 1.03, 0.16, 0.19, -0.89, 2.09, 4.16, brass);
+  box(gate, 0.16, 0.38, 0.19, -0.45, 2.18, 4.16, brass);
+  box(gate, 0.17, 0.26, 0.19, -0.52, 2.46, 4.16, brass).rotation.z = 0.66;
   g.add(batchSolids(gate, [iron, brass, oak, trim]));
   return batchSolids(g, [oak, tar, brass, trim, iron]);
 }

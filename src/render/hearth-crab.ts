@@ -47,6 +47,7 @@ export function hearthCrab(tint: string): Beast {
       box(leg, 0.63, 0.13, 0.14, 0.28 * side, 0.018, 0, red).rotation.z = 0.27 * side;
       box(leg, 0.15, 0.64, 0.14, 0.66 * side, -0.46, 0, coral).rotation.z = side * 0.37;
       cyl(leg, 0.084, 0.023, 0.19, 0.79 * side, -0.58, 0, dark, 6);
+      batchSolids(leg, shell);
       legs.push({ leg, phase: i * Math.PI + (side < 0 ? Math.PI : 0) });
     }
     const arm = new THREE.Group(), thumb = new THREE.Group();

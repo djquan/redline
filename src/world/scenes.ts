@@ -726,7 +726,7 @@ export const SCENES: Record<string, Scene> = {
       at('pine', 2, -3), at('pine-small', 1, -1), at('pine-gold', 7, -2), at('pine', 13, -3),
       at('pine-small', 17, -1), at('pine-gold-small', 20, -1), at('pine', 22, -2),
     ],
-    lamps: [lamp(3, 2.6, '#ffb66a', 3.1), lamp(7, 5), lamp(11.3, 4.6, '#a5f0fa', 3.7, 0.89), lamp(19, 3.6, '#ffe2a5', 3.8),
+    lamps: [lamp(3, 2.6, '#ffb66a', 3.1), lamp(7, 5), lamp(12.2, 5.3, '#a5f0fa', 4.4, 0.81), lamp(19, 3.6, '#ffe2a5', 3.8),
       lamp(12, 9), lamp(9, 12), lamp(20, 9)],
   },
   runout: {
