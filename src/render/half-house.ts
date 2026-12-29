@@ -49,11 +49,11 @@ function toast() {
   const face = panel('#ffbe5c', 0.69, 0.59, 0.13, 0, 0, 0.066);
   face.name = 'browning';
   oval('#ffbe5c', 0.42, 0.18, 0.074, 0, 0.24, 0.066).name = 'browning';
-  const dry = new THREE.Color('#ffe2a0'), burnt = new THREE.Color('#bf5c1a');
+  const dry = new THREE.Color('#ffe2a0'), burnt = new THREE.Color('#dd8134');
   const bread = face.material as THREE.MeshStandardMaterial;
   for (const x of [-0.2, 0.03, 0.16]) oval('#c36724', 0.033, 0.037, 0.014, x, 0.08 - x, 0.14);
   const g = finish();
-  g.rotation.z = -0.16;
+  g.rotation.set(-0.3, 0, -0.16);
   const wisps = [-0.17, 0.07, 0.24].map(x => {
     const puff = new THREE.Mesh(new THREE.SphereGeometry(0.074, 8, 5),
       new THREE.MeshBasicMaterial({ color: '#fff2cc', transparent: true, depthWrite: false }));
@@ -75,7 +75,7 @@ function toast() {
 
 function goodCoat() {
   const { panel, round, finish } = swatch('kitchen-silver');
-  const wool = '#344967';
+  const wool = '#475378';
   round('#74432c', 0.06, 0.06, 0.24, 0, 1.57, 0).rotation.x = Math.PI / 2;
   round('#e6ad51', 0.086, 0.086, 0.04, 0, 1.57, 0.13).rotation.x = Math.PI / 2;
   panel(wool, 0.74, 1.14, 0.27, 0, 0.84, 0);
@@ -104,16 +104,16 @@ export function halfHouse(lines: Line[], raised: boolean, at: THREE.Vector3, set
     piece.add(part.g);
     return part;
   });
-  const light = new THREE.PointLight('#ffe5b4', 8, 6);
-  light.position.set(0, 2.4, 1.46);
   const scrap = printedFace('kitchen-scrap', new THREE.PlaneGeometry(0.84, 0.9), 210, 225, g => {
     g.fillStyle = '#fff0bc'; g.fillRect(0, 0, 210, 225);
     g.strokeStyle = '#35436a'; g.lineWidth = 5; g.strokeRect(9, 10, 192, 207);
     g.fillStyle = '#205698'; g.font = 'bold 64px serif'; g.fillText('№ 6', 31, 80);
     g.strokeRect(28, 92, 154, 86);
+    g.beginPath(); g.moveTo(116, 92); g.lineTo(116, 125); g.lineTo(182, 125); g.stroke();
+    g.fillStyle = '#ac3026'; g.fillRect(26, 109, 8, 54);
   });
   scrap.rotation.set(-0.44, 0, 0.12);
-  piece.add(light, scrap);
+  piece.add(scrap);
   set.add(piece);
   at.y = 0.76;
   let t = raised ? 2.8 : 0;
@@ -142,35 +142,48 @@ export function purchaseOrder(choice: Survey, reading: boolean) {
   fold.position.set(0, -1.005, 0.012);
   hold.add(fold);
   const answer = new THREE.Group();
+  let trace: ((progress: number) => void) | undefined;
   if (choice === 'write') {
-    const stain = printedFace('coffee-heart', new THREE.PlaneGeometry(1.49, 1.49), 360, 360, g => {
+    const stain = printedFace('coffee-ring', new THREE.PlaneGeometry(1.49, 1.49), 360, 360, g => {
       g.fillStyle = '#aa602337'; g.strokeStyle = '#803910b0'; g.lineWidth = 12;
       g.beginPath(); g.ellipse(180, 180, 151, 143, 0, 0, 2 * Math.PI); g.stroke(); g.fill();
       g.beginPath(); g.ellipse(173, 176, 143, 142, 0, 1.8, Math.PI * 2.09); g.lineWidth = 4; g.stroke();
       for (const [x, y, r] of [[36, 288, 13], [67, 306, 6], [325, 68, 8]] as const) {
         g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); g.stroke();
       }
-      g.strokeStyle = '#833c22'; g.lineWidth = 16; g.lineJoin = 'round';
-      g.beginPath(); g.moveTo(186, 263); g.bezierCurveTo(31, 129, 119, 65, 180, 143);
-      g.bezierCurveTo(246, 38, 336, 162, 186, 263); g.stroke();
     });
     stain.material.transparent = true;
-    answer.add(stain);
-    answer.position.set(0.84, 0.045, 0.03);
+    // Let the ring soak through before the reply appears, without redrawing the texture.
+    const heart = new THREE.CurvePath<THREE.Vector3>();
+    const tip = new THREE.Vector3(0.02, -0.34, 0), dip = new THREE.Vector3(0, 0.15, 0);
+    heart.add(new THREE.CubicBezierCurve3(tip, new THREE.Vector3(-0.62, 0.21, 0), new THREE.Vector3(-0.26, 0.48, 0), dip));
+    heart.add(new THREE.CubicBezierCurve3(dip, new THREE.Vector3(0.27, 0.58, 0), new THREE.Vector3(0.64, 0.08, 0), tip));
+    const stroke = new THREE.Mesh(new THREE.TubeGeometry(heart, 48, 0.034, 6), new THREE.MeshBasicMaterial({ color: '#833c22' }));
+    stroke.name = 'coffee-heart';
+    stroke.position.z = 0.04;
+    answer.add(stain, stroke);
+    answer.position.set(0.89, 0.045, 0.03);
+    trace = progress => {
+      stain.material.opacity = THREE.MathUtils.smoothstep(progress, 0, 0.38);
+      const drawn = THREE.MathUtils.smoothstep(progress, 0.33, 1);
+      const { radialSegments, tubularSegments } = stroke.geometry.parameters;
+      stroke.geometry.setDrawRange(0, 6 * radialSegments * Math.round(tubularSegments * drawn));
+    };
   } else if (choice === 'pip') {
     const { panel, cord, finish } = swatch('sylvie-key');
-    const gold = '#eea539';
+    const gold = '#ffbd46';
     cord(gold, 0.061, Array.from({ length: 21 }, (_, i) => [-0.68 + Math.cos(i * Math.PI / 10) * 0.27, Math.sin(i * Math.PI / 10) * 0.27, 0]));
     panel(gold, 1.45, 0.113, 0.12, 0.27, 0, 0);
     for (const x of [-0.28, 0.44]) panel('#ffc954', 0.083, 0.21, 0.16, x, 0, 0);
     for (const x of [0.67, 0.88]) panel(gold, 0.105, 0.23, 0.11, x, -0.142, 0);
+    panel('#ffdf86', 1.28, 0.029, 0.015, 0.25, 0.028, 0.064);
     const key = finish();
     key.rotation.z = 0.25;
+    key.traverse(part => {
+      if (part instanceof THREE.Mesh && part.material instanceof THREE.MeshStandardMaterial) part.material.emissive.set('#874000');
+    });
     answer.add(key);
-    answer.position.set(-0.07, -0.12, 0.22);
-    const light = new THREE.PointLight('#ffeba7', 3, 4);
-    light.position.set(-0.5, 0.79, 1.54);
-    hold.add(light);
+    answer.position.set(0.52, 0, 0.22);
   }
   hold.add(answer);
   return closeup(hold, true, (t, lift) => {
@@ -181,7 +194,7 @@ export function purchaseOrder(choice: Survey, reading: boolean) {
     fold.position.y = -1.005 - 0.265 * open;
     fold.visible = open < 1;
     const give = reading ? 1 : THREE.MathUtils.smoothstep(t, 0.15, 0.93);
-    if (choice === 'write') answer.scale.setScalar(give);
-    if (choice === 'pip') answer.position.y = -0.12 + (1 - give) * 1.3;
+    trace?.(give);
+    if (choice === 'pip') answer.position.y = (1 - give) * 1.3;
   });
 }

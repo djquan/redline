@@ -23276,14 +23276,24 @@ for (const [width, height, lines, pick, result] of [
   expect(await visible('kitchen-scrap')).toBe(false);
   expect(await visible('survey-' + pick)).toBe(true);
   if (pick === 'write') {
+    const replied = () => page.evaluate(() => {
+      const ink = window.redline.stage.world.getObjectByName('coffee-heart') as Mesh;
+      return ink.geometry.drawRange.count === ink.geometry.index!.count;
+    });
+    await expect.poll(replied).toBe(true);
     await page.reload();
     await page.getByRole('button', { name: /^Continue/ }).tap();
     await expect(talk).toContainText(result);
     expect(await visible('survey-write')).toBe(true);
+    await expect.poll(replied).toBe(true);
   }
+  await expect.poll(() => readableInsert(page, 'survey-' + pick)).toBe(true);
+  expect(await visible('survey-fold')).toBe(true);
   await talk.locator('.next').tap();
   await expect(talk).toContainText('Compulsory purchase.');
   expect(await visible('survey-' + pick)).toBe(true);
+  await expect.poll(() => visible('survey-fold')).toBe(false);
+  await expect.poll(() => readableInsert(page, 'survey-' + pick)).toBe(true);
   if (pick === 'lift') {
     await page.getByRole('button', { name: 'Pack', exact: true }).tap();
     const pack = page.locator('.pack');
@@ -23292,6 +23302,14 @@ for (const [width, height, lines, pick, result] of [
     await expect(plan).toContainText('kitchen wall');
     await plan.locator('.pack-info canvas').scrollIntoViewIfNeeded();
     await expect(plan.locator('.pack-info canvas')).toBeInViewport();
+    // The kitchen wall you can brace on Plover Street is the one marked in red.
+    const marked = await plan.locator('.pack-info canvas').evaluate((c: HTMLCanvasElement) => {
+      const wall = c.getContext('2d')!.getImageData(284, 183, 60, 122).data;
+      let red = 0;
+      for (let i = 0; i < wall.length; i += 4) if (wall[i]! > 130 && wall[i + 1]! < 95) red++;
+      return red;
+    });
+    expect(marked).toBeGreaterThan(600);
     await pack.getByRole('button', { name: 'Close', exact: true }).tap();
   }
   await talk.locator('.next').tap();

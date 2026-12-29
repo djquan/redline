@@ -102,19 +102,19 @@ async function layover(d: Director, w: World) {
 
 export const MIDWAY: Chapter = {
   id: 'halfway', title: 'Half a House', place: 'The Siding · Act II',
-  lead: () => 'Pick a new talent and choose who rides the next two lines.',
+  lead: () => 'Check what came back from Number Six, then get ready for the last two lines.',
   async play(d, w) {
     await layover(d, w);
     const ground = { x: 8, y: 11 };
     const kitchen = TRANSFERS.filter(r => w.has('punch-' + r.id)).map(r => r.id);
     await d.look(ground, 0.6, { acting: { kitchen, raised: false } });
-    await d.say(null, 'Half of Ada’s kitchen has turned up at the Siding.',
+    await d.say(null, 'Two tickets punched. Half of Ada’s kitchen has turned up at the Siding.',
       [w.has('punch-green') && 'A patch of floor with a clean rectangle where the stove stood.',
-        w.has('punch-blue') && 'A running tap, at just the right height for a child.',
-        w.has('punch-orange') && 'The smell of toast, getting steadily darker.',
-        w.has('punch-silver') && 'An old man’s good coat hanging from a peg in thin air.'].filter(Boolean).join(' '));
-    const search = await d.choose({ name: '6 Plover Street', acting: { kitchen, raised: true } }, 'A piece of paper is working its way out of the earth between them.', [
-      { id: 'lift', text: 'Pull it free.' },
+        w.has('punch-blue') && 'Running water, just the right height for Ada to wash her hands.',
+        w.has('punch-orange') && 'A slice of toast, a shade darker each time you look.',
+        w.has('punch-silver') && 'Niles’s good coat hangs from a peg in thin air.'].filter(Boolean).join(' '));
+    const search = await d.choose({ name: '6 Plover Street', acting: { kitchen, raised: true } }, 'A sheet of paper is working its way out of the ground. Someone tugs from below.', [
+      { id: 'lift', text: 'Pull it free and study the plan.' },
       { id: 'write', text: 'Write to Ada’s mother on the bit you can see.' },
       ...only(w.ours('pip'), { id: 'pip', text: 'Pip, can you get a hand underneath?' }),
     ]);
@@ -123,25 +123,25 @@ export const MIDWAY: Chapter = {
     if (survey === 'pip') {
       w.regard('pip', 1);
       w.flag('half-key');
-      await d.say(as('pip'), 'Cold. Somebody’s holding the other end. Here, take this. She’s pushed a little brass key into my hand.');
+      await d.say(as('pip'), 'Cold fingers. Oh! She’s pressed a brass key into my hand. Look at the teeth. Same shape as the holes in Ada’s tickets.');
       w.did('A hand below the Siding passed Pip a brass key.');
     } else if (survey === 'write') {
       w.flag('half-note');
-      await d.say(null, 'You write SHE’S WITH US. A brown circle soaks through the paper. A moment later someone traces a heart in the coffee.');
+      await d.say(null, 'You write SHE’S WITH US. A wet ring soaks through from the other side. A fingertip traces a heart in the coffee.');
     } else {
-      await d.say(null, 'A floor plan. The rooms of Number Six are drawn in blue. Red pencil marks the load-bearing walls. Someone’s circled a little door under the stairs.');
+      await d.say(null, 'The kitchen wall marked in red holds up the house. Someone’s circled a little door under the stairs.');
       w.flag('half-plan');
     }
     await d.look(ground, 0.6, { acting: { survey, reading: true } });
-    await d.say(null, 'Across the bottom, in white on red. “Compulsory purchase. Property required for construction of First Station.”');
-    w.did('The railway wants the Bells’ house for something called First Station.');
+    await d.say(null, 'The bottom edge unfolds. “Compulsory purchase. Site of First Station.” The railway means to take Number Six whether the Bells agree to sell or not.');
+    w.did('The railway plans to build First Station on the site of the Bells’ house.');
     await d.look({ x: 9.5, y: 7.5 }, 0.91);
     await twoKnots(d, w);
     w.grow(await d.grow());
     if (w.mates.length) await setOut(d, w);
     await d.gather();
     await d.departures('PLATFORM ZERO', unpunched(w.tale).map(r => r.line.toUpperCase() + ' LINE'));
-    await d.say(null, 'The coins in your pocket roll to the same side. Time to go.');
+    await d.say(null, 'The coins in your pocket roll to the same side. Back to Platform Zero. Ada’s waiting with the last two tickets.');
   },
 };
 
