@@ -1,3 +1,4 @@
+import { lostMorning } from './mornings';
 import { rayName } from './bell-pup';
 import { invitation } from './guest-list';
 import { service, SERVICES, gift, GIFTS } from './services';
@@ -93,6 +94,10 @@ export function cityPapers(t: Tale) {
   const has = (key: string) => t.flags.includes(key);
   const items = companionFavors(t).map(({ icon, name, who, text }) => ({ icon, name: name + ' · ' + who, text }));
   const link = service(t.flags);
+  const morning = lostMorning(t);
+  if (morning && has('side-b')) items.push({ icon: 'dance', name: 'Side B', text: morning.note + ' Drawn by Em on the back of your empty sleeve.' });
+  else if (has('orange-forgot')) items.push({ icon: 'dance', name: 'Empty record sleeve', text: 'Your first morning in Washington heated the children’s ward. The other side is still blank.' +
+    (morning && has('party-started') && !has('nine-today') ? ' Sit with Em before the candles.' : '') });
   if (has('porchlight')) items.push({ icon: 'note', name: 'Porchlight tomatoes',
     text: has('barbara-here') ? 'May and Barbara have one seed each. They finished the truck book on the way to Low Fell.'
       : has('one-each') ? (has('porchlight-up') ? 'A green shoot in May’s tin. Barbara wrote back to say it’s right side up.' : 'May planted one seed on the mail cart. Barbara’s went by post.')

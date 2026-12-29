@@ -21,7 +21,7 @@ export const TURBINE: Chapter['play'] = async (d, w) => {
   await d.say(VERA, 'Steam. That’s what you do with a river when you’ve got a furnace. I can get the lights on downstairs too, if I can get near that boiler.');
   if (w.has('orange-union')) await d.say(VERA, 'They locked us out. We’ve had three weeks on the picket and one of the lads is getting quite good at the banjo.');
   else if (w.has('orange-reversed')) await d.say(VERA, 'When we turned the belt round, the day shift got their hours back. We came in at midnight to do the same for the rest.');
-  else if (w.has('orange-forgot')) await d.say(VERA, 'I looked for your morning. All I found was the sleeve. Somebody’d left a coffee ring on it.');
+  else if (w.has('orange-forgot')) await d.say(VERA, 'I traced your morning down the pipes. Bought the ward six minutes of hot water while we got the spare boiler lit. Enough for four baths.');
   await d.meet(firebox);
   await d.look({ x: 12, y: 5.6 }, 0.95);
   await d.say(null, 'A stove walks out of the dark. There are twenty-three time cards caught between the bars of the grate. Inside, twenty-three pairs of hands are still shoveling.');
@@ -76,6 +76,7 @@ export const TURBINE: Chapter['play'] = async (d, w) => {
       await d.say(null, ask.id === 'ward-hands' ? 'The nurse puts a word down the pipe. The first two hands out go straight through the wall to help a boy who’s learning to walk.'
         : 'Ten minutes later the babies come out of their baths into hot towels. The nurse rings back to see if they’d like to stay.');
     } else if (choose.id === 'dance-out') {
+      await d.look({ x: 8, y: 6 }, 0.74, { acting: { sleeve: 'waltz' } });
       await d.say(VERA, 'She’d lift the needle. I’d sing the missing bit. Here, give me that.');
       await d.say(null, 'The old loudspeakers come on. At the first skip Vera starts to sing. Forty-six hands reach out through the grate and take one another by the wrist.');
       await d.say(null, 'By the last bar the shovel is lying on the floor. Vera picks up the record and puts it inside her jacket.');

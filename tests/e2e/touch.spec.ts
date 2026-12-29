@@ -17501,6 +17501,7 @@ test('the blue records bring Clancy home and give Vera back her first dance', as
   }), 7, { reduceMotion: true });
   await reach(page, '[data-choice=call-clancy]');
   await expect(page.locator('.dialogue')).toContainText('square dents');
+  await expect.poll(() => readableInsert(page, 'works-whistle')).toBe(true);
   await reach(page, '.dialogue:has-text("down the stairs") .next');
   await expect(page.locator('.dialogue')).toContainText('lead in his mouth');
   await page.locator('.open-pack').tap();
@@ -17513,6 +17514,7 @@ test('the blue records bring Clancy home and give Vera back her first dance', as
   await reach(page, '[data-choice=pipe-orange]');
   await reach(page, '[data-choice=dance-out]');
   await expect(page.locator('.dialogue')).toContainText('missing bit');
+  await expect.poll(() => readableInsert(page, 'works-waltz')).toBe(true);
   await reach(page, '.dialogue:has-text("Forty-six hands") .next');
   await expect(page.locator('.dialogue')).toContainText('inside her jacket');
 });
@@ -19665,4 +19667,79 @@ for (const quick of [false, true]) test('Mile Zero · signal Mila after ' + (qui
   await expect.poll(view).toEqual({ lift: 1.49, actions: 2, rang: true, stopped: quick ? [3, 3] : [2, 2] });
   await gear.tap();
   await expect(action).toHaveAttribute('aria-disabled', 'true');
+});
+
+for (const [memory, width, height] of [['cup', 344, 680], ['map', 740, 374], ['seat', 700, 640]] as const) {
+  test('Side B · play the kitchen and trade the morning with the ' + memory, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await openStory(page, 'line-1', tale(['pip'], w => {
+      w.tale.level = 4; w.end('forward'); w.flag('ada-ticket');
+    }), 7, { reduceMotion: memory === 'map' });
+    await reach(page, '[data-choice=orange]');
+    await reach(page, '.marker:has-text("Read the time cards")');
+    await expect.poll(() => readableInsert(page, 'noon-time-card')).toBe(true);
+    await reach(page, '[data-choice=hear-breakfast]');
+    await expect.poll(() => readableInsert(page, 'works-sleeve')).toBe(true);
+    await expect.poll(() => readableInsert(page, 'works-record')).toBe(true);
+    await reach(page, '[data-choice=memory]');
+    await reach(page, '[data-choice=morning-' + memory + ']');
+    await expect(page.locator('.dialogue')).toContainText('You smell coffee');
+    await expect.poll(() => readableInsert(page, 'works-sleeve')).toBe(true);
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+    await expect.poll(() => readableInsert(page, 'works-sleeve')).toBe(true);
+    await reach(page, '.dialogue:has-text("six silver") .next');
+    await expect.poll(async () => (await saved(page)).tale.flags).toEqual(expect.arrayContaining(['punch-orange', 'orange-forgot', 'morning-' + memory]));
+    await openStory(page, 'birthday', tale(['pip'], w => {
+      w.tale.level = 10; w.end('forward');
+      for (const f of ['em-out', 'orange-forgot', 'morning-' + memory]) w.flag(f);
+    }), 7, { reduceMotion: memory === 'seat' });
+    await reach(page, '[data-choice=sit-ten]');
+    await reach(page, '.marker:has-text("Em · Empty sleeve")');
+    await reach(page, '.dialogue:has-text("other side") .next');
+    await expect.poll(() => readableInsert(page, 'works-sleeve')).toBe(true);
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+    await expect.poll(() => readableInsert(page, 'works-sleeve')).toBe(true);
+    await page.locator('.dialogue .next').tap();
+    await page.locator('.marker:has-text("Blow out")').waitFor();
+    await page.locator('.open-pack').tap();
+    await page.locator('.pack-views').getByText('Story').tap();
+    await expect(page.locator('.story-items')).toContainText('Side B');
+  });
+}
+
+test('Vera lets you keep your morning and read the shift cards after listening', async ({ page }) => {
+  await page.setViewportSize({ width: 351, height: 630 });
+  await openStory(page, 'line-1', tale(['maren'], w => {
+    w.tale.level = 4; w.end('open'); w.flag('ada-ticket');
+  }));
+  await reach(page, '[data-choice=orange]');
+  await reach(page, '.marker:has-text("Play a sleeve")');
+  await reach(page, '[data-choice=check-hours]');
+  await expect.poll(() => readableInsert(page, 'noon-time-card')).toBe(true);
+  await reach(page, '[data-choice=memory]');
+  await reach(page, '[data-choice=keep-morning]');
+  await expect(page.locator('[data-choice=memory]')).toHaveCount(0);
+  await reach(page, '[data-choice=strike]');
+  await reach(page, '.dialogue:has-text("six silver") .next');
+  await expect.poll(async () => (await saved(page)).tale.flags).toContain('orange-union');
+  expect((await saved(page)).tale.flags).not.toContain('orange-forgot');
+});
+
+test('Vera can tell you where your morning went before the night shift goes to the ward', async ({ page }) => {
+  await page.setViewportSize({ width: 370, height: 740 });
+  await openStory(page, 'spillway-1', tale(['pip'], w => {
+    w.end('open'); w.tale.level = 10;
+    for (const id of ['orange-forgot', 'morning-seat', 'esther-called']) w.flag(id);
+  }));
+  await reach(page, '.marker:has-text("Orange ·")');
+  await reach(page, '[data-choice=pipe-orange]');
+  await reach(page, '.dialogue:has-text("six minutes of hot water") .next');
+  await reach(page, '[data-choice=punch-out]');
+  await reach(page, '[data-choice=ward-heat]');
+  await expect(page.locator('.dialogue')).toContainText('hot towels');
+  await page.locator('.open-pack').tap();
+  await page.locator('.pack-views').getByText('Story').tap();
+  await expect(page.locator('.story-items')).toContainText('Empty record sleeve');
 });

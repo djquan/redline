@@ -1,6 +1,7 @@
 import { ballPlayers, BIRD } from './birthday-photo';
 import type { Chapter, Choice, Director, Speaker } from './director';
 import { SHOE } from './eleven-past';
+import { lostMorning, otherSide } from './mornings';
 import { NILES } from './long-table';
 import { reflection } from './long-distance';
 import { SYLVIE, here } from './number-six';
@@ -233,6 +234,7 @@ async function visit(d: Director, w: World, em: Required<Speaker>) {
         id: 'party-show', label: 'Make up a game', at: { x: 4, y: 7 }, done: !!partyGame(w.tale),
         gatherAt: [{ x: 5, y: 8 }, { x: 6, y: 8 }, { x: 5, y: 9 }, { x: 6, y: 9 }],
       }] : [],
+      ...lostMorning(w.tale) ? [{ id: 'party-sleeve', label: 'Em · Empty sleeve', at: { x: 9, y: 6 }, actor: 'extra-em', done: w.has('side-b') }] : [],
       { id: 'party-rings', label: 'Play ring toss', at: { x: 15, y: 9 }, height: 2.39, done: w.has('played-rings'),
         gatherAt: [{ x: 16, y: 12 }, { x: 16, y: 13 }, { x: 17, y: 12 }, { x: 17, y: 13 }] },
       { id: 'party-photo', label: 'Niles · Photograph', at: { x: 17, y: 4 }, actor: 'extra-niles', done: w.has('ball-photo') },
@@ -242,6 +244,7 @@ async function visit(d: Director, w: World, em: Required<Speaker>) {
         gatherAt: [{ x: 10, y: 6 }, { x: 11, y: 6 }, { x: 11, y: 7 }, { x: 10, y: 7 }] },
     ]);
     if (spot === 'party-cake') break;
+    if (spot === 'party-sleeve') await otherSide(d, w, em);
     if (spot === 'party-show') await thirdBase(d, w, em);
     if (spot === 'party-rings') await game(d, w, em);
     if (spot === 'party-bag') await bag(d, w);

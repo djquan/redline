@@ -1,0 +1,144 @@
+import * as THREE from 'three';
+import type { SleeveArt } from '../story/mornings';
+import { closeup, printedFace } from './closeup';
+
+type Ink = CanvasRenderingContext2D;
+const ink = '#173c42', red = '#b63821', cream = '#ffedc6', gold = '#f6a332';
+function text(g: Ink, words: string, x: number, y: number, size: number, color = ink) {
+  g.font = 'bold ' + size + 'px sans-serif';
+  g.fillStyle = color; g.textAlign = 'center'; g.fillText(words, x, y);
+}
+
+function circle(g: Ink, x: number, y: number, r: number, color: string) {
+  g.fillStyle = color; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+}
+
+export function timeCard() {
+  const sheet = new THREE.Group();
+  sheet.add(printedFace('noon-time-card', new THREE.PlaneGeometry(2.44, 3.04), 610, 760, g => {
+    g.fillStyle = '#f4d793'; g.fillRect(0, 0, 610, 760);
+    g.fillStyle = ink; g.fillRect(0, 0, 610, 103);
+    text(g, 'MEMORY WORKS', 305, 73, 54, cream);
+    text(g, 'VERA NOON', 305, 195, 75);
+    g.strokeStyle = ink; g.lineWidth = 4;
+    g.strokeRect(38, 244, 534, 240);
+    for (const y of [324, 404]) g.strokeRect(38, y, 534, 1);
+    g.strokeRect(287, 244, 1, 240);
+    text(g, 'MON', 160, 302, 49); text(g, 'NO. 3', 430, 302, 49);
+    text(g, 'IN', 160, 382, 49); text(g, '06:00', 430, 382, 49);
+    text(g, 'OUT', 160, 462, 49); text(g, '10:00', 430, 462, 49);
+    for (let i = 0; i < 10; i++) circle(g, 62 + 54 * i, 707, 14, '#59372c');
+    g.translate(310, 586); g.rotate(-0.11);
+    g.strokeStyle = red; g.lineWidth = 10; g.strokeRect(-245, -57, 490, 114);
+    text(g, '4 HRS   BURNED', 0, 21, 55, red);
+  }));
+  return closeup(sheet, true, (_, lift) => {
+    sheet.position.y = lift - 1;
+    sheet.rotation.set(0.35 * (1 - lift), 0, -0.043);
+  });
+}
+
+function picture(g: Ink, art: SleeveArt) {
+  const pen = (path: string, fill?: string) => {
+    const p = new Path2D(path);
+    if (fill) { g.fillStyle = fill; g.fill(p); }
+    g.stroke(p);
+  };
+  g.lineJoin = g.lineCap = 'round'; g.lineWidth = 14; g.strokeStyle = ink;
+  if (art === 'breakfast') {
+    pen('M252 536 L252 394 C120 225 655 188 549 394 L549 536 Z', '#d87729');
+    pen('M286 502 L286 385 C169 242 606 233 515 380 L515 502 Z', '#ffd384');
+    pen('M344 384 L447 357 L462 417 L360 441 Z', '#ffec73');
+    pen('M299 202 q-28 -34 3 -67 M398 189 q-27 -34 7 -68 M495 200 q-29 -33 1 -59');
+  } else if (art === 'whistle') {
+    pen('M254 323 L242 149 L370 236 L514 169 L492 308 L529 355 L598 370 L572 472 L416 502 L351 551 L240 502 Z', '#94aaba');
+    pen('M267 309 L341 252 L404 338 L321 411 Z', '#668194');
+    pen('M300 471 L367 541 L329 574 L250 502 Z', red);
+    pen('M543 366 L603 371 L589 410 L542 409 Z', ink);
+    circle(g, 446, 329, 33, ink); circle(g, 446, 329, 17, gold);
+    circle(g, 307, 519, 18, gold);
+  } else if (art === 'waltz') {
+    for (const x of [300, 500]) {
+      g.save(); g.translate(x, 368); g.rotate(x === 300 ? -0.32 : 0.32);
+      pen('M-74 -125 C-92 -238 85 -252 74 -125 L55 23 C91 245 -98 239 -66 23 Z', red);
+      pen('M-40 -127 C-42 -190 45 -190 41 -128 L33 54 Q-4 79 -34 53 Z', '#f8d3a2');
+      pen('M-58 12 L54 0 L53 34 L-59 46 Z', red);
+      circle(g, 37, 19, 15, gold);
+      g.restore();
+    }
+  } else if (art === 'spent') {
+    g.strokeStyle = '#85412180'; g.lineWidth = 17;
+    pen('M263 335 A159 147 0 1 0 345 222');
+    for (const [x, y, r] of [[219, 272, 20], [263, 211, 7], [559, 516, 6], [579, 485, 15]] as const) circle(g, x, y, r, '#8943308a');
+    g.translate(400, 378); g.rotate(-0.18); g.strokeStyle = red;
+    g.strokeRect(-187, -66, 374, 132);
+    text(g, 'USED', 0, 36, 101, red);
+  } else if (art === 'map') {
+    pen('M178 247 L336 189 L468 238 L612 179 L628 474 L464 526 L336 470 L188 537 Z', cream);
+    pen('M335 196 L336 470 M468 240 L464 526');
+    g.strokeStyle = red; g.setLineDash([17, 20]);
+    pen('M223 421 L269 403 L269 322 L373 294 L438 370 L561 327');
+    circle(g, 223, 421, 23, red); circle(g, 560, 327, 23, red);
+  } else if (art === 'seat') {
+    pen('M254 423 L231 521 M549 422 L578 518');
+    pen('M174 430 L201 364 L591 364 L627 430 Z M202 361 L203 217 L588 217 L590 361 Z', '#6fb593');
+    pen('M210 285 H583');
+    pen('M300 358 L462 364 L489 478 L291 476 Z', cream);
+    pen('M326 393 L443 394 M318 430 L457 433');
+  } else {
+    pen('M251 222 L547 222 L512 530 L289 530 Z', cream);
+    pen('M230 226 L240 166 L566 166 L579 226 Z', '#89b2ab');
+    pen('M333 375 Q389 434 458 371');
+    for (const x of [348, 441]) circle(g, x, 300, 16, ink);
+    pen('M272 432 L520 430 L527 478 L279 478 Z M520 448 L600 478 L606 520 L516 477 Z', red);
+  }
+}
+
+function cover(g: Ink, art: SleeveArt) {
+  const song = art === 'breakfast', used = art === 'spent', blue = art === 'whistle' || art === 'waltz';
+  g.fillStyle = blue ? '#226699' : song ? red : '#dbaf72'; g.fillRect(0, 0, 800, 800);
+  g.fillStyle = cream; g.fillRect(22, 22, 756, 756);
+  circle(g, 400, 355, 274, blue ? '#96dcf4' : song ? gold : '#f3d7a5');
+  g.save(); picture(g, art); g.restore();
+  g.fillStyle = ink; g.fillRect(22, 629, 756, 149);
+  const [title, line] = art === 'whistle' ? ['COME HOME', 'CLANCY']
+    : art === 'waltz' ? ['FIRST DANCE', 'VERA   &   IMOGEN']
+    : song ? ['PLOVER STREET', 'A   /   BREAKFAST']
+    : used ? ['WASHINGTON', 'A   /   FIRST MORNING'] : ['SATURDAY', 'B   /   EM'];
+  text(g, title, 400, 699, 64, cream);
+  text(g, line, 400, 752, 40, '#ffca69');
+}
+
+export function recordSleeve(art: SleeveArt) {
+  const group = new THREE.Group();
+  const blue = art === 'whistle' || art === 'waltz';
+  const jacket = printedFace(blue ? 'works-' + art : 'works-sleeve', new THREE.PlaneGeometry(2.7, 2.7), 800, 800, g => cover(g, art));
+  group.add(jacket);
+  const disc = blue || art === 'breakfast' ? printedFace('works-record', new THREE.CircleGeometry(1.3, 80), 800, 800, g => {
+    g.fillStyle = blue ? '#084d97' : '#171827'; g.fillRect(0, 0, 800, 800);
+    g.lineWidth = 6; g.strokeStyle = blue ? '#2979be' : '#384357';
+    for (let r = 178; r < 391; r += 19) {
+      g.beginPath(); g.arc(400, 400, r, 0, 2 * Math.PI); g.stroke();
+    }
+    for (const angle of [-0.7, 1.6, 3.5]) {
+      g.beginPath(); g.moveTo(400, 400); g.arc(400, 400, 391, angle, angle + 0.44);
+      g.fillStyle = '#92affb44'; g.fill();
+    }
+    if (art === 'waltz') {
+      g.strokeStyle = '#cbecff'; g.lineWidth = 5;
+      g.stroke(new Path2D('M563 346 L596 389 L614 387 L697 501'));
+    }
+    circle(g, 400, 400, 157, gold); circle(g, 400, 400, 24, ink);
+    text(g, 'A', 400, 367, 86);
+  }) : undefined;
+  if (disc) group.add(disc);
+  return closeup(group, true, (_, lift) => {
+    group.position.y = 0.94 * (lift - 1);
+    group.rotation.set(0.45 * (1 - lift), 0, -0.035);
+    if (disc) {
+      jacket.position.x = -0.57 * lift;
+      disc.position.set(0.62 * lift, 0.06, -0.05);
+      disc.rotation.z = 1.26 * (1 - lift);
+    }
+  });
+}

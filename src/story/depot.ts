@@ -66,6 +66,7 @@ async function hounds(d: Director, w: World) {
     if (choice.id === 'call-clancy') {
       w.flag('clancy-home');
       w.flag('hound-friend');
+      await d.look({ x: 13.7, y: 6.4 }, 0.83, { acting: { sleeve: 'whistle' } });
       await d.say(null, 'The dog runs at you so hard you have to sit down. Its front paws make two square dents in your coat.');
       await d.say(SYLVIE, 'Clancy? Oh, you great lump. I used to have to carry you down the stairs.');
       await d.say(null, 'She whistles again. Clancy races the length of the tram, noses both lamps green and comes back with a lead in his mouth.');
