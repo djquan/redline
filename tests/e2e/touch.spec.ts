@@ -7561,6 +7561,7 @@ for (const [method, words] of [
     await expect(page.locator('.speaker-name')).toHaveText('Denise Okafor');
     await expect(page.locator('.dialogue:visible')).toContainText(words);
     await expect(page.locator('.dialogue:visible')).not.toContainText('singing');
+    await expectCastInView(page, ['you', 'extra-denise']);
     await expect.poll(() => lost(page, '.dialogue')).toEqual([]);
   });
 }
@@ -8876,14 +8877,23 @@ test('the Motorman counts the passenger who escaped through the blackboard', asy
   await reach(page, '.dialogue:has-text("thirty-two thousand times") .next');
   await expect(page.locator('.dialogue')).toContainText('checks his watch');
   const checking = () => page.evaluate(() => {
-    const driver = window.redline.stage.units.get('foe-0')!.actor.root;
+    const stage = window.redline.stage, actor = stage.units.get('foe-0')!.actor;
+    const driver = actor.root;
     const watch = driver.getObjectByName('pocket-watch')!, hand = driver.getObjectByName('handslotr')!;
-    return watch.visible && watch.getWorldPosition(watch.position.clone()).distanceTo(hand.getWorldPosition(hand.position.clone())) < 0.2;
+    const point = watch.getWorldPosition(watch.position.clone());
+    if (!watch.visible || point.distanceTo(hand.getWorldPosition(hand.position.clone())) >= 0.2) return false;
+    const dial = stage.project(point), face = stage.project(driver.position.clone().setY(actor.height * 0.74));
+    return Math.hypot(dial.x - face.x, dial.y - face.y) > 14;
   });
   await expect.poll(checking).toBe(true);
   await page.locator('.dialogue .next').tap();
   await expect(page.locator('.speaker-name')).toHaveText('The Motorman');
   expect(await checking()).toBe(false);
+  await expectCastInView(page, ['foe-0']);
+  expect(await page.evaluate(() => {
+    const driver = window.redline.stage.units.get('foe-0')!.actor;
+    return driver.grip('main')!.children.some(part => part.userData.gear && part.visible);
+  })).toBe(false);
   await expect(page.locator('.dialogue')).toContainText('where’s the fellow in the wet hat');
 });
 

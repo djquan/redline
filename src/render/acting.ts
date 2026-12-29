@@ -579,7 +579,7 @@ export function performanceFor(shot: ActingShot, at: THREE.Vector3, cast: Readon
       const punch = cast.get('foe-1')?.actor;
       return dean && punch && onTheStep(at, cast, dean, punch, set);
     }
-    case 'go-look': case 'pin-relief': case 'any-night': case 'step-aside': case 'driver-salute': {
+    case 'go-look': case 'pin-relief': case 'any-night': case 'step-aside': case 'driver-salute': case 'last-call': {
       const driver = cast.get(shot === 'step-aside' || shot === 'go-look' ? 'extra-driver' : 'foe-0')?.actor;
       return driver && offDuty(shot, at, cast, driver);
     }

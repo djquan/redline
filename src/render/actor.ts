@@ -566,8 +566,8 @@ export class Actor {
     this.showWatch(checking);
     if (checking) {
       this.pose('Idle', {
-        'head.quaternion': new THREE.Euler(0.14, -0.15, 0),
-        'upperarmr.quaternion': new THREE.Euler(1.24, 0, 0.35),
+        'head.quaternion': new THREE.Euler(0.06, -0.15, 0),
+        'upperarmr.quaternion': new THREE.Euler(1.68, 0, 0.56),
         'lowerarmr.quaternion': new THREE.Euler(0.18, 0, -0.24),
       });
     } else this.rest();

@@ -136,11 +136,11 @@ export function checkRoute(at: THREE.Vector3, cast: ReadonlyMap<string, Performe
   }, keeper);
 }
 
-export function offDuty(shot: 'go-look' | 'pin-relief' | 'any-night' | 'step-aside' | 'driver-salute', at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, driver: Actor) {
+export function offDuty(shot: 'go-look' | 'pin-relief' | 'any-night' | 'step-aside' | 'driver-salute' | 'last-call', at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, driver: Actor) {
   const salute = shot === 'driver-salute', aside = shot === 'step-aside', part = shot === 'go-look';
   const { x, z } = driver.root.position;
-  const reset = driver.takeMark(x, z, 0.97, {});
-  const pin = aside || salute || part ? undefined : pinRelief(driver.root.getObjectByName('chest')!);
+  const reset = driver.takeMark(x, z, shot === 'last-call' ? 0.47 : 0.97, {});
+  const pin = shot === 'pin-relief' || shot === 'any-night' ? pinRelief(driver.root.getObjectByName('chest')!) : undefined;
   const glance = turn(driver, 'head', e(-0.22, 0.04), e(0.04, -0.17));
   const lift = turn(driver, 'upperarmr', e(2.61, 0, 0.49), salute ? e(0.51, 0, 0.69) : e(2.42, 0, 0.65));
   const finger = turn(driver, 'lowerarmr', e(0.14, 0, -0.13), salute ? e(-0.22, 0, -0.34) : e(-0.72, 0, -1.01));

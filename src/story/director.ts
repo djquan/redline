@@ -90,7 +90,7 @@ export type ActingShot = LectureShot | { porter: PorterBeat } | 'supper-list' | 
   | 'nell-envelope' | 'pencil-rubbing' | 'brass-catch'
   | 'tie-tag' | 'goodbye-rita' | 'riders-out' | 'once-more' | 'found-tag' | 'stranger'
   | 'paid-already' | 'no-pulse' | { atPool: Mate } | 'on-a-nail' | 'between-bones' | 'nobody-came' | 'ring-of-keys' | 'check-route' | 'on-the-step'
-  | 'pin-relief' | 'any-night' | 'step-aside' | 'go-look' | 'driver-salute'
+  | 'pin-relief' | 'any-night' | 'step-aside' | 'go-look' | 'driver-salute' | 'last-call'
   | 'mending' | 'hammer-stops' | 'face-down'
   | 'sit-close' | 'three-cups'
   | 'third-cup' | 'tea-for-two' | 'sip' | 'shared-sip' | 'hessa-cup' | 'cup-by-the-fire' | 'red-wool'

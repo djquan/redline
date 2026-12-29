@@ -84,14 +84,14 @@ export const LAST_TRAIN: Chapter = {
     await d.openExit();
     await d.crowd(platform(w));
     await d.look({ x: 11, y: 10 }, 1.2, { line: 2, at: { x: 11.5, y: 8 }, wide: 0.5 });
-    await d.say(null, 'The same platform. The lights at the edge are blinking, all of them together, the way they do when something’s coming.', 'There are people here now. Forty or fifty. A boy in a yellow coat has a dog on a piece of string. Denise has brought them down, because it’s the only place in the city where the lights are on.');
+    await d.say(null, 'Farragut North again. The lights at the edge of the platform blink in unison. Somewhere up the tunnel a rail starts to sing.', 'Denise has brought half a block down here. It’s the only place in the city with the lights on. A boy in a yellow coat has a dog on a piece of string. He keeps telling her it’s only a train.');
     if (w.has('red-collar')) await biscuit(d, w);
-    await d.say(DENISE, `I heard about M Street. It was on the radio. ${streetReport(w)}`);
+    await d.say({ ...DENISE, acting: 'gray-coat' }, `I heard about M Street. It was on the radio. ${streetReport(w)}`);
     await atTheBench(d, w);
     await returnPhone(d, w);
     await serveDenise(d, w);
     if (w.has('denise-trusts')) await placed(d, w);
-    if (!w.has('hands')) { w.flag('hands'); await d.say(DENISE, w.full ? 'One seat left. That makes it an express. Once it gets going, there’s no holding those doors.' : 'Ever see a whole family hold the doors for the one kid who’s running late? Get four people to pull with you and I can’t close those doors. Believe me, I’ve tried.'); }
+    if (!w.has('hands')) { w.flag('hands'); await d.say({ ...DENISE, acting: 'gray-coat' }, w.full ? 'One seat left. That makes it an express. Once it gets going, there’s no holding those doors.' : 'We lost eleven minutes once over a kid’s mitten. Whole family held the doors while he went back for it. Get four people to pull with you and I can’t close those doors.'); }
     const remaining = w.seats;
     if (w.has('cause') && !w.full) await fillIt(d, w);
     if (!w.has('platform-blood') && (w.has('red-sneaker') || w.has('boarding-call'))) await meetJules(d, w, remaining - w.seats);
@@ -106,33 +106,34 @@ export const LAST_TRAIN: Chapter = {
       await d.say(RAY, 'That’s my train. That is not my schedule.');
     }
     await d.look({ x: 10, y: 2 }, 0.86);
-    await d.say(null, 'The 8:47 comes in without a sound. The windows are lit, and in every window there are people standing, shoulder to shoulder, looking out. They’ve looked out at this platform thirty-two thousand times.');
+    await d.say(null, 'The 8:47 comes in without a sound. In every lit window, people stand shoulder to shoulder. They’ve passed this platform thirty-two thousand times. They still look out.');
     await d.showObject('train-doors', true);
     await d.meet(w.full ? LAST_CREW.slice(0, 1) : LAST_CREW);
     await d.look({ x: 14.44, y: 4.2 }, 0.47);
     await d.showObject('pocket-watch', true);
     await d.say(null, 'The doors open. A man in a navy cap steps down, checks his watch, and looks along the platform until he finds you.');
     await d.showObject('pocket-watch', false);
-    await d.say(MOTORMAN, w.full ? 'All seats taken but one. Ninety years. I’d started to think that I’d made up the end of the line.'
+    const onDuty = { ...MOTORMAN, acting: 'last-call' as const };
+    await d.say(onDuty, w.full ? 'All seats taken but one. Ninety years. I’d started to think that I’d made up the end of the line.'
       : w.has('alighted') ? 'You’re late. Two passengers missing in ninety years. I’ve got you. Now where’s the fellow in the wet hat?'
-      : 'You’re late. People step off this train all the time. You’re the first one who stayed off. I’ve had to write it up every night.');
+      : 'You’re late. People step off all the time. You’re the first one who stayed off. I have to write it up every night. In the margin. There’s no box for it.');
     if (w.full) {
       await d.look({ x: 14, y: 4 }, 0.5, { acting: 'driver-salute' });
       await d.say(null, 'He touches two fingers to the brim of his cap. Behind him, one after another, the dead move back from the doors to let you through.');
-      await d.say(VOICE, 'Please board. This train will not be stopping.');
+      await d.say({ ...VOICE, acting: 'last-call' }, 'Please board. This train will not be stopping.');
       return;
     }
     await chorus(d, w, { maren: 'He’s holding a post. I know what that looks like when it’s gone on too long.', pip: 'You’re not getting on that. I’m just saying it out loud, so that it’s been said.', grukka: 'There. That’s the one with the bell. That’s the end of the trail.', fizzwick: 'He’s got a hat! Nobody told me there’d be a hat!', brannoch: 'Can you see her? I can’t see. Somebody lift me up.', ilyrene: 'Good evening. I believe one of your passengers asked me a question once.' });
     const keeper = w.dead('keeper');
-    const c = await d.choose(MOTORMAN, 'Step aboard, please. The rest of you, stand clear. It’s nothing personal, it’s a schedule.', [
+    const c = await d.choose(onDuty, 'Step aboard, please. Everyone else, stand clear. I’ve got forty-one thousand people waiting to get home.', [
       ...only(w.has('keys'), { id: 'keys', text: keeper ? 'Show him the Tollkeeper’s keys. “Your friend’s stopped. I stopped him.”' : 'Show him the Tollkeeper’s keys. “Your friend’s gone home. He was relieved.”', why: 'You have the keys' }),
       ...only(carriesBadge(w.tale), { id: 'badge', text: 'Pin the tin badge on him. “RELIEF. It’s your turn.”', why: w.has('badge-used') ? 'The Tollkeeper pinned it on you' : 'Pip took it off a nail when he was nine' }),
       { id: 'tired', text: 'When did you last sit down?', check: { skill: 'diplomacy', dc: 16 } }, { id: 'rules', text: 'Where in the rules does it say you can’t stop?', check: { skill: 'society', dc: 16 } }, { id: 'no', text: 'I’m not getting on, and it isn’t leaving.', tone: 'blood' },
     ]);
     const eased = (c.id === 'keys' && !keeper) || !!c.passed;
     if (c.id === 'keys' && keeper) await d.say(MOTORMAN, 'That isn’t the same.');
-    if (eased) { await d.say(MOTORMAN, c.id === 'keys' ? 'Relieved. He got relieved. They said that was going to happen.' : c.id === 'tired' ? `Sit down? There aren’t any… no. There are ${spoken(w.seats).toLowerCase()}. I’ve never been allowed one.` : 'It says... it says “stand clear.” It says it over and over. I’d always taken that for the rule.'); await d.say(null, 'His hands are shaking. They go to the lever anyway, all by themselves, as they have every night since before you were born.'); await d.say(MOTORMAN, 'I can’t stop it. I don’t know how to stop. You’ll have to make me. I won’t get up twice, if you do.'); }
-    else if (c.id !== 'badge') await d.say(MOTORMAN, 'It’s leaving. It always leaves. Stand clear of the doors.');
+    if (eased) { await d.say(onDuty, c.id === 'keys' ? 'Relieved. He got relieved. They said that was going to happen.' : c.id === 'tired' ? `Sit down? There aren’t any… no. There are ${spoken(w.seats).toLowerCase()}. I’ve never been allowed one.` : 'It says... it says “stand clear.” It says it over and over. I’d always taken that for the rule.'); await d.say(null, 'His hands are shaking. They go to the lever anyway, all by themselves, as they have every night since before you were born.'); await d.say(MOTORMAN, 'I can’t stop it. I don’t know how to stop. You’ll have to make me. I won’t get up twice, if you do.'); }
+    else if (c.id !== 'badge') await d.say(onDuty, 'It’s leaving. It always leaves. Stand clear of the doors.');
     if (c.id === 'badge') {
       w.flag('motorman-badge');
       w.did('You told the Motorman that it was his turn.');
