@@ -17,6 +17,7 @@ import { lastMinute, twentyMiles, windHour } from './club-clock';
 import { firstBite } from './club';
 import { showOfHands, testimony } from './town-hall';
 import { anOnBoard } from './barley';
+import { onTheCommon } from './common-green';
 import { millYard } from './mill-yard';
 import { millArrival, millBank } from './mill-bank';
 import { lastDriver, waitForBells } from './last-driver';
@@ -377,6 +378,7 @@ function onTheTrain(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, her
 export function performanceFor(shot: ActingShot, at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, hero: string, set: THREE.Object3D): Performance | undefined {
   const player = cast.get(hero), elf = cast.get('ilyrene')?.actor, dean = cast.get('foe-0')?.actor;
   if (typeof shot === 'object') {
+    if ('common' in shot) return onTheCommon(at, cast, set, hero, shot.common);
     if ('millYard' in shot) return millYard(at, cast, set, shot.millYard);
     if ('arriving' in shot) return millArrival(at, cast, set, shot);
     if ('bank' in shot) return millBank(at, cast, set, hero, shot.bank);

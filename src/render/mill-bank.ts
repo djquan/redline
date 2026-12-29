@@ -83,7 +83,7 @@ export function millArrival(at: THREE.Vector3, cast: Cast, set: THREE.Object3D, 
   });
 }
 
-function foldedCoat() {
+export function foldedCoat() {
   const coat = swatch('selas-raincoat');
   coat.panel(orange, 0.77, 0.89, 0.28, 0, -0.29, 0);
   coat.round(wool, 0.154, 0.154, 0.77, 0, 0.12, 0).rotation.z = Math.PI / 2;

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { MillYard } from '../story/director';
+import { hearthCrab } from './hearth-crab';
 import { release } from './assets';
 import { closeUp, e, frame, reachWith, type Performer } from './performance';
 import { capstan, winchFloor } from './signals';
@@ -51,6 +52,40 @@ function hatchling(thimble: boolean) {
     feet[0]!.position.set(0.082 * step, Math.max(0, 0.099 * step), 0);
     feet[1]!.position.set(-0.082 * step, Math.max(0, -0.099 * step), 0);
   } };
+}
+
+/** The same family leads the last load through the shallows below the common. */
+export function guideAcross(at: THREE.Vector3, cast: Cast, set: THREE.Object3D, thimble: boolean) {
+  const child = thimble ? hatchling(true) : undefined;
+  const adult = thimble ? undefined : hearthCrab('#b03b26');
+  const guide = child?.root ?? adult!.root;
+  guide.scale.setScalar(thimble ? 0.6 : 1.33);
+  guide.rotation.y = thimble ? 0.93 : 0.45;
+  const trail = swatch('crab-trail');
+  for (let i = 0; i < 6; i++) {
+    const x = (i - 2) * 0.57;
+    trail.oval(i % 2 ? '#847171' : '#6e6470', 0.36, 0.12, 0.31, x, -0.045, -0.53 * x, 7);
+    trail.oval('#badcda', 0.23, 0.029, 0.048, x + 0.17, 0.021, 0.25 - 0.53 * x, 7);
+  }
+  const stones = trail.finish();
+  set.add(guide, stones);
+  stones.position.set(4.6, 0, 24.53);
+  at.set(4.75, thimble ? 0.36 : 1.47, 24.4);
+  let t = 0;
+  return closeUp(cast, [], {
+    framing: thimble ? frame(3.63, 2.66) : frame(6.8, 5.42),
+    tick(dt, still) {
+      t = still ? 2 : Math.min(2, t + dt);
+      const step = Math.min(1, t / 1.77);
+      const x = thimble ? 0.04 + 1.39 * (0.5 - step) : 2.15 * (step - 0.69);
+      guide.position.set(4.6 + x, thimble ? 0.07 : -0.29 * (1 - step), 24.53 - 0.53 * x);
+      child?.scuttle(step < 1 ? Math.sin(t * 28) : 0);
+      adult?.tick(t, step < 1 ? 'walk' : 'idle', t);
+    },
+    dispose() {
+      for (const part of [guide, stones]) { part.removeFromParent(); release(part); }
+    },
+  });
 }
 
 function inTheYard(at: THREE.Vector3, cast: Cast, set: THREE.Object3D, shot: 'pot' | 'mother' | 'nest') {

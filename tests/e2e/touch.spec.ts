@@ -16813,6 +16813,63 @@ test('Low Fell on foot · recover a stamped find and lead the little chimneys ho
   expect(t.flags).toEqual(expect.arrayContaining(['crabs-spared', 'mill-chest', 'mill-open', 'sela-home']));
 });
 
+function hillGuide(page: Page, name: string) {
+  return page.evaluate(key => {
+    const { stage } = window.redline;
+    const guide = stage.world.getObjectByName(key);
+    if (!guide) return false;
+    const p = stage.project(guide.getWorldPosition(guide.position.clone()));
+    return document.elementFromPoint(p.x, p.y) === stage.renderer.domElement;
+  }, name);
+}
+
+test('a birth at ten past ten · Otta has the seed, Sela leads the family and the Washhouse shows the way', async ({ page }) => {
+  test.setTimeout(115_000);
+  await page.setViewportSize({ width: 729, height: 354 });
+  await openStory(page, 'common', tale(['maren', 'pip', 'brannoch'], w => {
+    w.end('dean'); w.tale.level = 9;
+    for (const id of ['crew-divers', 'clean-winch', 'sela-home', 'last-driver']) w.flag(id);
+  }), 51, { largeText: true, pace: 2 });
+  await advanceTo(page, '.dialogue:has-text("thin, furious") .next');
+  await expect.poll(() => page.evaluate(() => {
+    const boots = window.redline.stage.world.getObjectsByProperty('name', 'brothers-boot');
+    return boots.length === 2 && Math.abs(boots[0]!.position.x - boots[1]!.position.x) > 1;
+  })).toBe(true);
+  await expect.poll(() => schoolCast(page, ['boy', 'pella'])).toBe(true);
+  await advanceTo(page, '.dialogue:has-text("for the time") .next');
+  await expect.poll(() => schoolCast(page, ['driver', 'pella'])).toBe(true);
+  expect(await page.evaluate(() => {
+    const { world, units } = window.redline.stage;
+    return !units.has('extra-boy') && !world.getObjectByName('brothers-boot') && !!world.getObjectByName('birdies-register');
+  })).toBe(true);
+  await advanceTo(page, '[data-choice=birth-first]');
+  await expect.poll(() => page.evaluate(() => {
+    const { stage } = window.redline;
+    const head = stage.world.getObjectByName('fell-coat')!.parent!;
+    return [-1.69, 1.69].every(d => {
+      const p = stage.project(head.localToWorld(head.position.clone().set(0, 2.55 + d, 0.69)));
+      return document.elementFromPoint(p.x, p.y) === stage.renderer.domElement;
+    });
+  })).toBe(true);
+  await page.locator('[data-choice=birth-first]').tap();
+  await expect(page.locator('.dialogue')).toContainText('a hundred years');
+  await advanceTo(page, '.dialogue:has-text("holly") .next');
+  await expect.poll(() => page.evaluate(() => window.redline.stage.units.get('extra-sela')?.actor.root.visible)).toBe(true);
+  await page.setViewportSize({ width: 1270, height: 815 });
+  await reach(page, '.dialogue:has-text("Fin sent") .next');
+  await expect(page.locator('.dialogue')).toContainText('under the seats');
+  await reach(page, '.marker:has-text("Choose one load")');
+  await reach(page, '[data-choice=cart-flock]');
+  await reach(page, '[data-choice=chimney]');
+  await expect(page.locator('.dialogue')).toContainText('wades ashore');
+  await expect.poll(() => hillGuide(page, 'borrowed-roof')).toBe(true);
+  await reach(page, '.dialogue:has-text("her own wedding") .next');
+  await reach(page, '.dialogue:has-text("black sleeve") .next');
+  await expect.poll(async () => (await saved(page)).tale.flags).toEqual(expect.arrayContaining([
+    'birth-first', 'hill-photo', 'rescued-seed', 'rescued-flock', 'rescued-plates',
+  ]));
+});
+
 test('the village common · the coat, crew, cart and last load stay where you put them', async ({ page }) => {
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 390, height: 674 });
@@ -16825,7 +16882,19 @@ test('the village common · the coat, crew, cart and last load stay where you pu
     return ['coat', 'cart', 'plates', 'seed', 'flock'].map(k => scene.getObjectByName('fell-' + k)?.visible);
   });
   await reach(page, '[data-choice=birth-ask]');
+  await expect.poll(() => readableInsert(page, 'birth-book')).toBe(true);
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect.poll(() => readableInsert(page, 'birth-book')).toBe(true);
+  await expect(page.locator('.dialogue')).toContainText('her brother lost his boots');
+  await advanceTo(page, '.dialogue:has-text("leaving that coat") .next');
+  expect(await page.evaluate(() => !!window.redline.stage.world.getObjectByName('selas-raincoat'))).toBe(true);
   await reach(page, '[data-choice=coat-mark]');
+  await expect(page.locator('.dialogue')).toContainText('left pocket');
+  expect(await page.evaluate(() => {
+    const { world } = window.redline.stage;
+    return world.getObjectByName('fell-coat')?.visible && !world.getObjectByName('selas-raincoat');
+  })).toBe(true);
   await reach(page, '.marker:has-text("Three ewes")');
   await expect(page.locator('.dialogue')).toContainText('brass in their ears', { timeout: 15_000 });
   expect(await green()).toEqual([true, true, true, true, true]);
@@ -16844,8 +16913,10 @@ test('the village common · the coat, crew, cart and last load stay where you pu
   expect(await green()).toEqual([true, false, false, false, true]);
   await page.locator('[data-choice=chimney]').tap();
   await expect(page.locator('.dialogue')).toContainText('silver thimble');
+  await expect.poll(() => hillGuide(page, 'silver-thimble')).toBe(true);
   await reach(page, '.dialogue:has-text("a trot") .next');
   await expect(page.locator('.dialogue')).toContainText('clean plate');
+  expect(await hillGuide(page, 'silver-thimble')).toBe(false);
   expect(await green()).toEqual([true, false, false, false, false]);
   await reach(page, '.dialogue:has-text("black sleeve") .next');
   await expect.poll(async () => (await saved(page)).tale.flags).toEqual(expect.arrayContaining([

@@ -1,4 +1,4 @@
-import type { Chapter, Choice, Director, Speaker } from './director';
+import type { Chapter, Choice, CommonBeat, Director, Speaker } from './director';
 import { loads, type Load } from './hill-map';
 import { MILLER, HOME_SELA } from './low-fell';
 import { KAVI, LUZ } from './market';
@@ -29,31 +29,34 @@ const villagers = [
   here({ name: 'A passenger', look: { ...TRAVELLER, cloth: '#8e5530', features: ['glasses'] } }, 'waiting', 7, 7, 9, 6),
 ];
 
+const onGreen = (who: Required<Speaker>, common: CommonBeat) => ({ ...who, acting: { common } });
+
 async function firstCry(d: Director, w: World) {
   await d.look({ x: 10.6, y: 2.8 }, 1.34);
-  await d.say(null, 'The village common. Low Fell has sunk right up to its clock. People stand about in all their clothes, waiting for the green door to open.');
-  await d.look({ x: 14.8, y: 2.7 }, 0.78);
-  await d.say(null, 'A thin, furious sound from the house. A boy outside jumps so hard his boots come off.');
-  await d.say(MILLER, 'You can come in and see her now. Come as you are. I’ll get the boots.');
+  await d.say(null, 'The village common. The station has sunk up to its clock. Pella’s counted forty-six. Everyone’s listening for a sound behind the green door.');
+  await d.look({ x: 14.8, y: 2.7 }, 0.78, { acting: { common: 'cry' } });
+  await d.say(null, 'A thin, furious cry. A boy on the doorstep jumps clear out of his boots.');
+  await d.say(onGreen(MILLER, 'boots'), 'Go on in and meet your sister. In your socks is fine. I’ll get the boots.');
   await d.crowd([...green(w), ...villagers.filter(p => p.id !== 'extra-boy')]);
-  await d.say(GIRL, 'What do I write down for the time?');
-  await d.say(MILLER, 'Oh, pick a nice one. Her mother’s been at it since Tuesday.');
-  await d.look({ x: 10.8, y: 1.2 }, 0.67);
-  const time = await d.choose(null, 'The clock on the common reads 10:10. The same five minutes Birdie has lived through for forty years.', [
+  await d.say(onGreen(GIRL, 'register'), 'I’ve got a line left in the book. What do I write down for the time?');
+  await d.say(onGreen(MILLER, 'reply'), 'Oh, pick a nice one. Her mother’s been at it since Tuesday.');
+  await d.look({ x: 9.1, y: -0.5 }, 0.72);
+  const time = await d.choose(null, '10:10. Birdie’s lived these five minutes for forty years. What should she write?', [
     { id: 'birth-here', text: '“Ten past ten. She was born here.”' },
     { id: 'birth-first', text: '“One minute old. We’ll count from there.”' },
     { id: 'birth-ask', text: '“Bring the book to her mother.”' },
   ]);
   w.flag(time.id);
-  await d.look({ x: 14, y: 3.2 }, 0.79);
-  if (time.id === 'birth-ask') await d.say(null, 'The book comes back with a correction in a shaky hand. Ten past ten, just after her brother lost his boots.');
-  else if (time.id === 'birth-first') await d.say(GIRL, 'Look at all that space to the right. She might get a hundred years in there.');
-  else await d.say(GIRL, 'I’ll draw a little picture of the house. She might want to come and see it.');
-  await d.say(MILLER, 'Forty-seven. That’s the whole hill. I’ll ride with the family.');
-  if (w.has('sela-home')) await d.say(HOME_SELA, 'I’ll take them down the way I used to go to school. Have to duck under the holly.');
+  await d.look({ x: 14, y: 3.2 }, 0.79, time.id === 'birth-ask' ? { acting: 'birth-book' } : undefined);
+  if (time.id === 'birth-ask') {
+    await d.say(null, 'The book comes back with a correction in a shaky hand. Ten past ten, just after her brother lost his boots.');
+  } else if (time.id === 'birth-first') await d.say(onGreen(GIRL, 'register'), 'Look at all that space to the right. She might get a hundred years in there.');
+  else await d.say(onGreen(GIRL, 'register'), 'I’ll draw a little picture of the house. She might want to come and see it.');
+  await d.say(onGreen(MILLER, 'count'), 'Forty-seven. That’s the whole hill. I’ll ride with the family.');
+  if (w.has('sela-home')) await d.say(onGreen(HOME_SELA, 'sela'), 'I’ll take them down the way I used to go to school. Have to duck under the holly.');
   else if (w.has('selas-coat')) {
-    await d.say(MILLER, 'I hate leaving that coat here. What if she goes straight to the station?');
-    const coat = await d.choose(null, 'Pella folds the coat over her arm.', [
+    await d.say(onGreen(MILLER, 'coat'), 'I hate leaving that coat here. I always told Sela, if you lose me, wait under the clock.');
+    const coat = await d.choose(null, 'What should Pella do with Sela’s coat?', [
       { id: 'coat-mark', text: '“Hang it on the clock. Pin our route inside.”', why: 'A sign for Sela' },
       { id: 'coat-aboard', text: '“Bring it. She’ll need something dry when we find her.”', why: 'Look for Sela on the line' },
     ]);
@@ -62,7 +65,7 @@ async function firstCry(d: Director, w: World) {
       await d.look({ x: 10, y: 2 }, 0.7);
       await d.showObject('fell-coat', true);
     }
-    await d.say(MILLER, coat.id === 'coat-mark' ? 'Pin it to the left pocket. That’s where she keeps her gloves.' : 'Here, you carry it. I need both hands for this little one.');
+    await d.say(onGreen(MILLER, coat.id === 'coat-mark' ? 'mark' : 'coat'), coat.id === 'coat-mark' ? 'Pin it to the left pocket. That’s where she keeps her gloves.' : 'Here, you carry it. I promised I’d help with the little one.');
   }
 }
 
@@ -85,20 +88,21 @@ async function muster(d: Director, w: World): Promise<Load> {
   await d.look({ x: 9.4, y: 5.4 }, 0.89);
   let cargo: Load;
   if (w.has('crew-operators')) {
-    await d.say(LUZ, 'Nine houses cut off. We’ve had a voice back from all nine. There’s a path between the gardens if you take down the wash.');
-    await d.say(LUZ, 'I got the picture lady on the phone. We can take a box of her glass each in our switchboard cases. My wife’s portrait came through in one.');
+    await d.say(onGreen(LUZ, 'crew'), 'Nine houses cut off. We’ve had a voice back from all nine. There’s a path between the gardens if you take down the wash.');
+    await d.say(onGreen(LUZ, 'crew'), 'I told Linn, the picture lady, we’d take her glass negatives in our switchboard cases. That’s how I got my wife’s portrait home.');
     cargo = 'plates';
   } else if (w.has('crew-divers')) {
-    await d.say(DIVER, 'Otta. Fin sent us. There’s a tunnel under the mill. You can get a flat boat right up to the back of the green.');
-    await d.say(DIVER, 'We’ll take the family down in it. Room for the seed boxes under the seats. Nothing heavier.');
+    await d.say(onGreen(DIVER, 'crew'), 'Otta. Fin sent us. There’s a tunnel under the mill. You can get a flat boat right up to the back of the green.');
+    await d.say(onGreen(DIVER, 'crew'), 'We’ll take the family down in it. Room for the seed boxes under the seats. Nothing heavier.');
     cargo = 'seed';
   } else {
-    await d.say(KAVI, 'Ninety sections of bridge and we needed eighty-nine. I laid the last one flat so you can get a chair up the step.');
-    await d.say(KAVI, 'The shepherd and I will walk his ewes down when the bridge clears. He’s promised me a sweater.');
+    await d.say(onGreen(KAVI, 'crew'), 'Ninety sections of bridge and we needed eighty-nine. I laid the last one flat so you can get a chair up the step.');
+    await d.say(onGreen(KAVI, 'crew'), 'The shepherd and I will walk his ewes down when the bridge clears. He’s promised me a sweater.');
     cargo = 'flock';
   }
   await d.crowd(green(w));
-  await d.say(null, 'Forty-seven names. Pella counts them twice. Everyone has a seat. There’s one handcart left for the things that won’t fit in a suitcase.');
+  await d.look({ x: 8, y: 6 }, 0.84, { acting: { common: 'cart' } });
+  await d.say(null, 'Forty-seven names. Pella counts them twice. Everyone has a seat. Three loads are still on the green. The crew can carry one, the handcart another.');
   w.flag('hill-safe');
   return cargo;
 }
@@ -141,7 +145,11 @@ async function loadCart(d: Director, w: World, crew: Load) {
     if (!item) break;
     await inspect(d, w, item);
   }
-  const take = await d.choose(null, 'The crew can take ' + freight[crew].saved + '. Which load gets the cart? ' + (w.has('ferry-hill') ? 'Saucer can take the last one.' : 'You can try to save the last one by hand.'), free.map(k => ({
+  const last = w.has('ferry-hill') ? 'Saucer can take the last load.'
+    : w.has('thimble') || w.has('clean-winch') ? 'The crabs know a shallow crossing for the last load.'
+    : w.has('kavi-rope') && !w.has('rope-used') ? 'You still have Kavi’s rope for the last load.'
+    : 'You can try to carry the last load yourselves.';
+  const take = await d.choose(null, 'The crew will take ' + freight[crew].saved + '. ' + last + ' Which load gets the cart?', free.map(k => ({
     id: 'cart-' + k, text: freight[k].label, why: 'Guaranteed safe',
   })));
   const cart = free.find(k => take.id === 'cart-' + k)!;
@@ -156,10 +164,10 @@ async function loadCart(d: Director, w: World, crew: Load) {
   const f = freight[extra];
   const roll: Choice = { id: 'try-' + extra, text: f.try, check: f.check, why: 'On a miss, leave them on high ground' };
   const result = await d.choose(null, f.label + '. One last trip down the hill.', [
-    ...only(w.has('ferry-hill'), { id: 'deck-load', text: 'Walk it out to the end of the platform.', why: 'Saucer can take the whole load' }),
+    ...only(w.has('ferry-hill'), { id: 'deck-load', text: 'Take the last load out to Saucer.', why: 'Saucer can take the whole load' }),
     ...only(w.has('kavi-rope') && !w.has('rope-used'), { id: 'sledge', text: 'Use Kavi’s rope to tow a gate as a sledge.', why: 'Guaranteed safe' }),
     ...only(w.has('thimble') || w.has('clean-winch'), { id: 'chimney', text: 'Follow the hearth crabs down the shallow side.', why: 'Cross on foot with the whole load' }),
-    roll, { id: 'leave-high', text: 'Leave them somewhere dry. Mark it on the map.', why: 'Come back for them later' },
+    roll, { id: 'leave-high', text: 'Leave this load on high ground. Mark it on the map.', why: 'Come back for them later' },
   ]);
   if (result.id === 'leave-high' || result.passed === false) {
     w.flag('high-' + extra);
@@ -176,7 +184,8 @@ async function loadCart(d: Director, w: World, crew: Load) {
       w.flag('rope-used');
       await d.say(null, 'Two turns round a gatepost. You lower the gate a foot at a time, hand over hand.');
     } else if (result.id === 'chimney') {
-      await d.say(null, w.has('thimble') ? 'A little silver thimble picks out the path. You have to take very small steps.' : 'The washhouse wades ashore. The water hardly comes up to the bottom of its door.');
+      await d.look({ x: 2.5, y: 11.8 }, 0.8, { acting: { common: w.has('thimble') ? 'thimble' : 'shallow' } });
+      await d.say(null, w.has('thimble') ? 'A little silver thimble picks out the path. You have to take very small steps.' : 'The Washhouse wades ashore. Where she sets her feet, the water barely reaches your ankles.');
     }
     await d.showObject(`fell-${extra}`, false);
     if (result.id === 'deck-load') {
