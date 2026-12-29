@@ -40,3 +40,19 @@ test('when the houses go, the welcome sign reaches the flats without taking up t
   expect(trip.lines.some(l => l.includes('Number Six last night. Above the laundry'))).toBe(true);
   expect(trip.lines.some(l => l.includes('loose brick'))).toBe(false);
 });
+
+test.each(['case-hum', 'case-clink', 'case-paw'])('the clinic gets its medicine whichever case you lift first · %s', async id => {
+  const plan = { fullCampaign: true, through: 'evening-hour', visit, lean: choose('sort', id, 'laundry', 'pockets', 'refund', 'tonic-boot', 'find-boot') };
+  const trip = await read(164, plan);
+  expect(trip.problems).toEqual([]);
+  expect(trip.tale.flags).toEqual(expect.arrayContaining(['clinic-load', 'clinic-rooms']));
+  expect(trip.lines.some(line => line.includes('count the bottles'))).toBe(true);
+  expect(trip.lines.filter(line => line.includes('Eight silver from the clinic'))).toHaveLength(1);
+  expect(trip.tale.flags.includes('tonic')).toBe(id === 'case-clink');
+  expect(trip.lines.some(line => line.includes('night nurse’s shoes'))).toBe(id === 'case-clink');
+  expect(trip.tale.flags.includes('tonic-boot')).toBe(id === 'case-clink');
+  expect(trip.lines.some(line => line.includes('bed went to the night nurse'))).toBe(true);
+  const resumed = await read(164, { ...plan, quit: 0.21 });
+  expect(resumed.problems).toEqual([]);
+  expect(resumed.tale).toEqual(trip.tale);
+});

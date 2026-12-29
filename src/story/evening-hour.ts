@@ -38,12 +38,18 @@ async function shelter(d: Director, w: World) {
   await d.say(ESTHER, 'They’re trying to work out who’s going to tell you about your shoes.');
   await d.say(null, 'Em looks down at two left boots.');
   const shoes = await d.choose(null, 'They’re both very good boots.', [
+    ...only(w.has('tonic'), { id: 'tonic-boot', text: 'Tap a spoon on a cup. See what Tonic brings.', why: 'The clinic’s orange cat' }),
     { id: 'swap-boot', text: 'Trade your right boot for one of theirs.' },
     { id: 'find-boot', text: 'Go to Lost Property. Ask for a right.' },
     ...only(w.tale.silver >= 5, { id: 'new-boots', text: 'Buy Em a pair at the market.', why: '5 silver' }),
   ]);
   w.flag(shoes.id);
-  if (shoes.id === 'swap-boot') {
+  if (shoes.id === 'tonic-boot') {
+    await d.look({ x: 3.3, y: 5 }, 0.72, { acting: { luggage: 'boot' } });
+    await d.say(null, 'Three taps. A right boot slides out from under the soup stall. Two bright eyes peer over the top.');
+    await d.say(em, 'Look at the heel. I wore it down waiting for you. Just like the other one.');
+    w.did('Tonic found Em’s missing boot under Joe’s stall.');
+  } else if (shoes.id === 'swap-boot') {
     await d.say(em, 'Now you’ve got two left ones. It’s a start.');
     await d.say(null, 'You take turns limping until a cobbler takes pity on you.');
   } else if (shoes.id === 'find-boot') {
@@ -54,7 +60,8 @@ async function shelter(d: Director, w: World) {
     await d.crowd(market(reflection(w)));
     await d.say(em, 'The green ones. Please. I’ve wanted the green ones every time you walked past.');
   }
-  await d.say(ESTHER, w.has('clinic-load') ? 'Joe had your name down for a bed. I asked if you could have the next one along as well.'
+  await d.say(ESTHER, w.has('clinic-rooms') ? 'Your bed went to the night nurse. I got you two more at the far end. You can put your things down.'
+    : w.has('clinic-load') ? 'Joe had your name down for a bed. I asked if you could have the next one along as well.'
     : 'There are two beds free at the end. Put your things on them. You’ll want somewhere to sleep tonight.');
   await d.say(em, 'I’ll take the one by the lamp. Is there a place I could get breakfast?');
   await d.say(ESTHER, 'Next stall over. He’ll give you a job if you stand still long enough.');

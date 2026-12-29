@@ -41,6 +41,27 @@ async function bill(d: Director, w: World) {
   w.did('Your dinner at the Annuity Club is paid in full.');
 }
 
+async function sortCases(d: Director, w: World) {
+  await d.say(null, 'Seven purr. Six clink. Three left. Joe has one space on the medicine cart.');
+  const pick = await d.choose({ ...JOE, acting: { luggage: 'sort' } }, 'Which one goes on the cart?', [
+    { id: 'case-hum', text: 'Left · It hums when I rub it.' },
+    { id: 'case-clink', text: 'Middle · Glass taps against glass.' },
+    { id: 'case-paw', text: 'Right · It’s stealing the chalk.' },
+  ]);
+  const medicine = pick.id === 'case-clink', paw = pick.id === 'case-paw';
+  await d.look({ x: 13, y: 10 }, 0.7, { acting: { luggage: medicine ? 'tonic' : paw ? 'paw' : 'sleeve' } });
+  if (medicine) {
+    w.flag('tonic');
+    await d.say(null, 'Between the bottles, a note. “Missing a shoe? Tap a spoon on a cup. Tonic will bring it back.” You try it. A small orange head pops out of the case on the left.');
+  } else {
+    await d.say(null, paw ? 'A paw comes out, draws a short white line on your wrist and takes the chalk back. Joe loads the middle case.'
+      : 'The hum travels up your sleeve. It settles in the crook of your elbow. Joe loads the middle case.');
+  }
+  await d.say(null, 'Nine cats. Seven cases of medicine. At the foot of the hill, a nurse whistles. All nine cats fall in behind her.');
+  await d.say(JOE, 'Well, most of it’s medicine if you count the bottles.');
+  if (medicine) w.did('Tonic, the clinic’s orange cat, brings back missing shoes when you tap a spoon on a cup.');
+}
+
 async function luggage(d: Director, w: World) {
   await d.say(JOE, 'Sixteen suitcases. Four wheels. One long hill. That’s the problem as I see it.');
   if (w.has('lost-truck')) await d.say(JOE, 'We were expecting a truck. A woman brought us the steering wheel.');
@@ -52,19 +73,21 @@ async function luggage(d: Director, w: World) {
     ...only(w.has('green-library'), { id: 'roots', text: 'Lend the suitcases your cutting. Tell them which way to walk.' }),
     ...only(!!sign, { id: 'case-chain', text: 'Chalk the sign on a case. Ask the neighbors to pass it up the hill.', why: 'The sign from Number Six' }),
     { id: 'carry', text: 'Get a case under each arm and start walking.', check: { skill: 'athletics', dc: 20 } },
-    { id: 'sort', text: 'Lay the cases on their sides and listen for purring.' },
+    { id: 'sort', text: 'Sort the cases. Listen for purring.' },
   ]);
   if (lift.id === 'triage') {
     await d.say(as('brannoch'), 'About half of it, once we’ve thrown the glass stoppers away. Panic weighs a lot.');
     w.regard('brannoch', 1);
   } else if (lift.id === 'roots') {
+    await d.look({ x: 13, y: 10 }, 0.7, { acting: { luggage: 'march' } });
     await d.say(null, 'Sixteen suitcases go marching up the hill in order of size. Every so often one stops to hiss at a dog.');
   } else if (lift.id === 'case-chain' && sign) {
     w.flag('case-chain');
+    await d.look({ x: 13, y: 10 }, 0.7, { acting: { luggage: 'sign', symbol: sign.symbol } });
     await d.say(null, 'At the first door, a woman studies the ' + sign.symbol + '. She picks up the case and knocks next door. By the fifth house there’s a queue.');
     await d.say(JOE, 'See that little fellow bringing the empty cases back down? He’s got quite a following. Listen to them purr.');
   } else if (lift.id === 'sort') {
-    await d.say(null, 'Nine cats. Seven cases of medicine. A woman in a nurse’s uniform takes one look at the pile and calls for a stretcher.');
+    await sortCases(d, w);
   } else if (!lift.passed) {
     await d.say(null, 'At the top of the hill, a long zip gives way. Joe has to climb a sycamore to fetch the last of them.');
   } else await d.say(null, 'On the last trip Joe jumps in the cart and you bring him up the hill too.');

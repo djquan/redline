@@ -20791,6 +20791,7 @@ for (const [sign, mate, width, height] of [
   await reach(page, '.marker:has-text("Joe needs a hand")');
   await reach(page, '[data-choice=case-chain]');
   await expect(page.locator('.dialogue')).toContainText('fifth house');
+  await expect.poll(() => readableInsert(page, 'clinic-' + sign)).toBe(true);
   await reach(page, '.dialogue:has-text("Eight silver") .next');
   const later = (await saved(page)).tale;
   expect(later.flags).toContain('case-chain');
@@ -22698,3 +22699,76 @@ test('One shoe off · Ada makes it up the back stairs into Sylvie’s arms', asy
   await expect(talk).toContainText('kitchen clock hasn’t moved');
   expect(await page.evaluate(() => !!window.redline.stage.world.getObjectByName('adas-shoe'))).toBe(false);
 });
+
+for (const [width, height, choice] of [
+  [349, 706, 'case-clink'], [741, 519, 'case-hum'], [355, 633, 'case-paw'], [738, 571, 'roots'],
+] as const) test(`Joe’s clinic cases · ${choice} at ${width}`, async ({ page }) => {
+  await page.setViewportSize({ width, height });
+  const start = tale(['maren', 'pip'], w => { w.end('open'); w.tale.level = 6; w.flag('green-library'); });
+  await openStory(page, 'union-market', start, 7, { largeText: true, reduceMotion: choice === 'case-hum', pace: 2 });
+  await reach(page, '.marker:has-text("Joe needs a hand")');
+  const talk = page.locator('.dialogue');
+  if (choice === 'roots') {
+    await reach(page, '[data-choice=roots]');
+    await expect(talk).toContainText('marching');
+    const parade = () => page.evaluate(() => {
+      const line = window.redline.stage.world.getObjectByName('market-parade');
+      return line?.children.map(bag => bag.rotation.z);
+    });
+    await expect.poll(parade).toHaveLength(16);
+    const first = await parade();
+    await expect.poll(parade).not.toEqual(first);
+  } else {
+    await reach(page, '[data-choice=sort]');
+    await reach(page, '.dialogue:has-text("Three left") .next');
+    const button = page.locator('[data-choice=' + choice + ']');
+    await expect(button).toBeVisible();
+    if (choice === 'case-clink') {
+      await page.reload();
+      await page.getByRole('button', { name: /^Continue/ }).tap();
+      await expect(button).toBeVisible();
+    }
+    for (const clue of ['humming-case', 'glass-case', 'scratching-case']) {
+      await expect.poll(() => readableInsert(page, clue), { message: clue }).toBe(true);
+    }
+    await button.tap();
+    await expect(talk).toContainText(choice === 'case-clink' ? 'spoon' : choice === 'case-paw' ? 'chalk' : 'sleeve');
+    await reach(page, '.dialogue:has-text("count the bottles") .next');
+  }
+  await reach(page, '.dialogue:has-text("Eight silver") .next');
+  await expect(page.locator('.marker:has-text("Read the jobs board")')).toBeVisible();
+  const t = (await saved(page)).tale;
+  expect(t.silver).toBe(start.silver + 8);
+  expect(t.flags.includes('tonic')).toBe(choice === 'case-clink');
+  expect(await page.evaluate(() => !!window.redline.stage.world.getObjectByName('story-closeup'))).toBe(false);
+});
+
+for (const [width, height, nurse] of [[358, 687, true], [721, 498, false]] as const) {
+  test(`Tonic finds Em a right boot · ${width}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    const start = tale(['maren', 'pip'], w => {
+      w.end('open'); w.tale.level = 10;
+      for (const id of ['em-out', 'clinic-load', 'tonic']) w.flag(id);
+      if (nurse) w.flag('clinic-rooms');
+    });
+    await openStory(page, 'evening-hour', start, 7, { largeText: true, reduceMotion: !nurse });
+    await reach(page, '[data-choice=tonic-boot]');
+    const talk = page.locator('.dialogue');
+    await expect(talk).toContainText('right boot');
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+    await expect(talk).toContainText('right boot');
+    await expect.poll(() => page.evaluate(() => {
+      const { stage } = window.redline;
+      return ['tonic', 'lost-boot'].every(name => {
+        const part = stage.world.getObjectByName(name);
+        if (!part) return false;
+        const p = stage.project(part.getWorldPosition(part.position.clone()));
+        return document.elementFromPoint(p.x, p.y) === stage.renderer.domElement;
+      });
+    })).toBe(true);
+    await reach(page, '.dialogue:has-text("other one") .next');
+    await expect(talk).toContainText(nurse ? 'bed went to the night nurse' : 'Joe had your name');
+    expect((await saved(page)).tale.flags).toContain('tonic-boot');
+  });
+}

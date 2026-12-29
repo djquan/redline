@@ -3,21 +3,24 @@ import { marks } from './height-marks';
 import { batchSolids, box, cyl, glow, mat, sign } from './solids';
 
 /** Small enough to go through the flap. White toes and a clipped left ear. */
-export function anchovy() {
+export function anchovy() { return houseCat('anchovy', '#3a3241'); }
+
+export function houseCat(name: string, color: string) {
   const cat = new THREE.Group();
-  cat.name = 'anchovy';
-  const fur = mat('#3a3241'), socks = mat('#fcf0d9'), eyes = glow('#cfea88', 0.6);
+  cat.name = name;
+  const fur = mat(color), socks = mat('#fcf0d9'), eyes = glow('#cfea88', 0.6);
   box(cat, 0.52, 0.63, 0.52, 0, 0.06, 0, fur);
   box(cat, 0.59, 0.45, 0.54, 0, 0.57, 0.08, fur);
   for (const dx of [-1, 1]) {
     box(cat, 0.16, 0.12, 0.26, dx * 0.15, 0, 0.24, socks);
     box(cat, 0.08, 0.09, 0.024, dx * 0.135, 0.78, 0.35, eyes);
-    cyl(cat, dx === 1 ? 0.07 : 0, 0.16, dx === 1 ? 0.17 : 0.24, dx * 0.19, 0.97, 0.06, fur, 4);
+    const clipped = name === 'anchovy' && dx === 1;
+    cyl(cat, clipped ? 0.07 : 0, 0.16, clipped ? 0.17 : 0.24, dx * 0.19, 0.97, 0.06, fur, 4);
   }
   box(cat, 0.15, 0.15, 0.065, 0, 0.59, 0.35, socks);
   box(cat, 0.097, 0.069, 0.048, 0, 0.69, 0.391, mat('#ff8c88'));
   box(cat, 0.17, 0.26, 0.095, 0, 0.35, 0.24, socks);
-  box(cat, 0.66, 0.13, 0.13, -0.48, 0.04, -0.1, fur).rotation.y = 0.2;
+  if (name === 'anchovy') box(cat, 0.66, 0.13, 0.13, -0.48, 0.04, -0.1, fur).rotation.y = 0.2;
   return batchSolids(cat, [fur, socks]);
 }
 

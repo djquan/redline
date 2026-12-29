@@ -54,14 +54,14 @@ export function cabinets(first: number) {
 }
 
 /** Unclaimed luggage and studio equipment cases have a different silhouette from loot. */
-export function suitcase(variant: number) {
+export function suitcase(variant: number, face = '') {
   const g = new THREE.Group(), trim = mat('#342729'), fabric = mat(['#477174', '#884744', '#876a38'][variant % 3]!);
   g.name = 'suitcase';
   for (const x of [-0.45, 0.45]) {
     box(g, 0.18, 0.2, 0.24, x, 0, 0, trim);
     box(g, 0.055, 0.53, 0.07, x * 0.58, 1.6, -0.22, trim);
   }
-  box(g, 1.28, 1.52, 0.72, 0, 0.16, 0, fabric);
+  box(g, 1.28, 1.52, 0.72, 0, 0.16, 0, fabric).name = face;
   box(g, 1.01, 0.76, 0.12, 0, 0.36, 0.4, fabric);
   box(g, 1.04, 0.05, 0.14, 0, 1.04, 0.4, trim);
   box(g, 0.66, 0.11, 0.12, 0, 2.11, -0.22, trim);

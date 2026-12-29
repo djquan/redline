@@ -46,7 +46,7 @@ export function welcomeChalk(symbol: Welcome) {
   return canvas;
 }
 
-function drawing(symbol: Welcome) {
+export function welcomeDrawing(symbol: Welcome) {
   const texture = new THREE.CanvasTexture(welcomeChalk(symbol));
   texture.colorSpace = THREE.SRGBColorSpace;
   return new THREE.MeshBasicMaterial({ map: texture });
@@ -65,7 +65,7 @@ export function welcomeBoard(loft: boolean, name?: string) {
   box(g, 0.55, 0.1, 0.09, -0.52, -1.15, 0.19, chalk);
   const symbol = name?.slice('welcome-'.length) as Welcome | undefined;
   const face = new THREE.Mesh(new THREE.PlaneGeometry(2.29, 2.29), symbol && Object.hasOwn(pictures, symbol)
-    ? drawing(symbol) : mat('#17383c'));
+    ? welcomeDrawing(symbol) : mat('#17383c'));
   face.name = g.name + '-face';
   face.position.z = 0.09;
   g.add(face);

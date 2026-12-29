@@ -133,6 +133,7 @@ import { setBreakfast, cupInHand } from './bell-cup';
 import { answerMila } from './car-thirty';
 import { printersMouse } from './pica';
 import { charcoalDrawing, drawingTogether } from './charcoal';
+import { clinicCases } from './clinic';
 import { snailBoard } from './snail-siding';
 import { earlySunday } from './early-sunday';
 import { hillMap } from './hill-map';
@@ -1105,6 +1106,7 @@ export class Stage {
     }
     if (typeof shot === 'object' && 'windowSign' in shot) return this.insert(drawingTogether(shot.windowSign, shot.complete));
     if (typeof shot === 'object' && 'charcoal' in shot) return this.insert(charcoalDrawing(shot));
+    if (typeof shot === 'object' && 'luggage' in shot) return this.insert(clinicCases(shot));
     if (typeof shot === 'object' && 'snails' in shot) return this.insert(snailBoard(shot));
     if (typeof shot === 'object' && 'earlySunday' in shot) return this.insert(earlySunday(shot.earlySunday));
     if (typeof shot === 'object' && 'hillMap' in shot) return this.insert(hillMap(shot.hillMap));

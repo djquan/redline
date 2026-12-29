@@ -157,6 +157,7 @@ export async function laundry(d: Director, w: World) {
   if (w.has('clinic-load')) {
     w.flag('clinic-rooms');
     await d.say(ALBA, 'Joe says you won’t need the bed he saved you. I can put a nurse in it. That gives us a night shift.');
+    if (w.has('tonic')) await d.say(ALBA, 'That orange cat of yours has the night nurse’s shoes. Joe had to carry her to work. The nurse, I mean.');
   }
   w.did(w.has('dry-flats') ? 'Alba has thirty keys. The flats on Eighth still need water.' : 'Alba can offer every household on Plover Street a flat on Eighth.');
 }
