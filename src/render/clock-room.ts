@@ -111,6 +111,20 @@ export function clockRoom() {
     item.visible = false;
     g.add(item);
   }
+  // The old hands left a spindle in the middle of the clock face.
+  lantern.position.y = 3.47;
+  cyl(lantern, 0.043, 0.043, 1.44, 0, 1.99, 0, oak, 8);
+  const pull = new THREE.Group();
+  pull.name = 'bell-pull';
+  pull.position.set(11.37, 3.58, 0.86);
+  cyl(pull, 0.034, 0.034, 3.62, 0, -1.72, 0, brass, 8);
+  cyl(pull, 0.149, 0.149, 0.15, 0, 1.77, 0, oak, 10).rotation.x = Math.PI / 2;
+  for (let i = 0; i < 8; i++) {
+    const t = i / 7;
+    box(pull, 0.18, 1.27 - t * 0.38, 0.095, -t * 0.92, -0.58 + t * 0.28, 0.087 + Math.cos(t * 9) * 0.036, cream).rotation.z = -0.09;
+  }
+  box(pull, 1.02, 0.057, 0.079, -0.46, -0.37, 0.186, blue).rotation.z = -0.28;
+  g.add(batchSolids(pull, [brass, oak, cream, blue]));
   cyl(lantern, 0.48, 0.44, 1.32, 0, 0.23, 0, light, 8);
   cyl(lantern, 0.52, 0.68, 0.24, 0, 0, 0, red, 8);
   cyl(lantern, 0.27, 0.74, 0.53, 0, 1.51, 0, red, 8);

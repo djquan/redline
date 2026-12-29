@@ -18005,11 +18005,19 @@ for (const [present, contact, link] of [
     return ['loft-lantern', 'loft-directory', 'loft-quilt', 'service-calls', 'service-radio', 'service-post'].filter(id => stage.world.getObjectByName(id)?.visible);
   });
   await expect(line).toContainText('NIGHT PORTER');
+  await expect.poll(() => readableInsert(page, 'night-porter')).toBe(true);
   await expect.poll(shown).toEqual([]);
+  await advanceTo(page, '.dialogue:has-text("A pillowcase.") .next');
+  await expect.poll(() => hillGuide(page, 'bell-pull')).toBe(true);
+  await expectCastInView(page, ['extra-em']);
   if (link === 'post') await reach(page, '.dialogue:has-text("two buttonholes") .next');
   if (link === 'radio') await reach(page, '.dialogue:has-text("buying your tea") .next');
+  await advanceTo(page, '.dialogue:has-text("brass plaque") .next');
+  await expect.poll(() => readableInsert(page, 'room-plaque')).toBe(true);
   await reach(page, '[data-choice=' + present + ']');
   await expect.poll(shown).toEqual(['loft-' + present]);
+  await expect.poll(() => hillGuide(page, 'loft-' + present)).toBe(true);
+  await expectCastInView(page, ['extra-em']);
   expect(await page.evaluate(() => ['you', 'extra-em'].map(id => {
     const v = window.redline.stage.units.get(id)!.actor.root.position;
     return [v.x, v.z];
