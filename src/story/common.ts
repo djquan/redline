@@ -109,25 +109,32 @@ async function muster(d: Director, w: World): Promise<Load> {
 
 async function inspect(d: Director, w: World, load: Load) {
   const f = freight[load];
-  await d.look(f.at, 0.66);
   if (load === 'flock') {
+    await d.look(f.at, 0.66, { acting: { hill: 'ewes' } });
     await d.say(null, 'Three ewes with brass in their ears. Mother, daughter, granddaughter. The oldest pulls at your sleeve with her lips.');
-    if (w.along('grukka')) await d.say(as('grukka'), 'That one knows what a cart is. Look. She’s making up her mind whether to get on it.');
+    if (w.along('grukka')) await d.say({ ...as('grukka'), acting: { hill: 'mind-cart' } }, 'That one knows what a cart is. Look. She’s making up her mind whether to get on it.');
   } else if (load === 'seed') {
+    await d.look(f.at, 0.66, { acting: { hill: 'bins' } });
     await d.say(null, 'Six kinds of potato, each in its own row. A green shoot on every one. The first row is marked EARLY SUNDAY.');
     if (w.tale.pack?.some(f => f.id === 'glasshouse') && w.once('sunday-eye')) {
       await d.look(f.at, 0.66, { acting: { earlySunday: 'case' } });
       await d.say(null, 'The farmer cuts out one eye with her thumbnail and beds it in your Pocket Greenhouse. “Take that one with you. It’ll grow on a windowsill.”');
     }
-    if (w.has('green-library')) await d.say(null, 'Several of the names are familiar from the Walking Orchard. One of them is yours.');
+    if (w.has('green-library')) {
+      await d.look(f.at, 0.66, { acting: { hill: 'bins' } });
+      await d.say(null, 'You know some of these names from the Walking Orchard. One of them is yours.');
+    }
   } else {
-    await d.say(LINN, 'Forty years of weddings. A few funerals. Nine crooked pictures of the same dog. I’ve never been able to get him to sit.');
-    await d.say(LINN, 'Here’s the last train that stopped at Low Fell. See that man in front with his hand up? I thought he was waving to me.');
+    await d.say({ ...LINN, acting: { hill: 'weddings' } }, 'Forty years of weddings. A few funerals. Nine crooked pictures of the same dog. I’ve never been able to get him to sit.');
+    await d.say({ ...LINN, acting: { hill: 'last-train' } }, 'Here’s the last train that stopped at Low Fell. See that man in front with his hand up? I thought he was waving to me.');
     if (w.tale.pack?.some(f => f.id === 'boxcamera') && w.once('flagman-print')) {
       await d.look(f.at, 0.66, { acting: { flagman: 'flagman-print' } });
       await d.say(null, 'Linn holds the glass up against a white cloud. You make a copy with the Box Camera. In the print you can see the two empty fingers of his glove.');
     }
-    if (w.has('last-driver')) await d.say(null, 'Mila saw an old man on the track the day she learned to drive.');
+    if (w.has('last-driver')) {
+      await d.look(f.at, 0.66, { acting: { hill: 'last-train' } });
+      await d.say(null, 'Mila saw an old man on the track that first Thursday. She rang and rang. The train went right through him.');
+    }
     w.flag('saw-flagman');
   }
   w.flag('checked-' + load);
@@ -182,7 +189,8 @@ async function loadCart(d: Director, w: World, crew: Load) {
       await d.say(null, 'A brass gull and a little star come round the bend. For the first time in its long history, Low Fell Station calls at the top of the hill.');
     } else if (result.id === 'sledge') {
       w.flag('rope-used');
-      await d.say(null, 'Two turns round a gatepost. You lower the gate a foot at a time, hand over hand.');
+      await d.look({ x: 7, y: 10 }, 0.81, { acting: { hill: { freight: extra, sledge: true } } });
+      await d.say(null, 'Two turns round the gatepost. You lower the loaded gate a foot at a time, hand over hand.');
     } else if (result.id === 'chimney') {
       await d.look({ x: 2.5, y: 11.8 }, 0.8, { acting: { common: w.has('thimble') ? 'thimble' : 'shallow' } });
       await d.say(null, w.has('thimble') ? 'A little silver thimble picks out the path. You have to take very small steps.' : 'The Washhouse wades ashore. Where she sets her feet, the water barely reaches your ankles.');
@@ -191,6 +199,8 @@ async function loadCart(d: Director, w: World, crew: Load) {
     if (result.id === 'deck-load') {
       await d.showObject(`fell-aboard-${extra}`, true);
       await d.look({ x: -2.7, y: 12.2 }, 0.75);
+    } else {
+      await d.look({ x: 7, y: 10 }, 0.81, { acting: { hill: { freight: extra, sledge: false } } });
     }
     w.flag('rescued-' + extra);
     await d.say(null, result.id === 'deck-load' ? f.deck : f.safe);
@@ -208,7 +218,8 @@ export const COMMON: Chapter = {
     const crew = await muster(d, w);
     await loadCart(d, w, crew);
     await d.look({ x: 12, y: 9.4 }, 0.69);
-    await d.say(LINN, 'Saved one clean plate. Will you stand still a moment? All of you. It’s for the little girl. People ought to know who came for them.');
+    await d.say({ ...LINN, acting: { hill: 'portrait' } }, 'Saved one clean plate. Will you stand still a moment? All of you. It’s for the baby. People ought to know who came for them.');
+    await d.look({ x: 12, y: 9.4 }, 0.69, { acting: { hill: 'sleeve' } });
     await d.say(null, 'A click. Linn slides the plate into a black sleeve. She’s the last one down the hill.');
     w.did('Forty-seven passengers from the hill. ' + (loads.every(k => w.has('rescued-' + k))
       ? 'The photographs, the sheep and next spring’s crop came with them.' : 'They left a mark on the map for the next trip.'));

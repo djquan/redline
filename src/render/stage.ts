@@ -1240,7 +1240,7 @@ export class Stage {
     const act = performanceFor(shot, this.goal, this.units, hero, this.set);
     if (!act) return;
     this.cutCamera = true;
-    if (typeof shot === 'object' && 'common' in shot) return this.bounceLight(act, new THREE.Vector3(1.63, 1.38, 2.14));
+    if (typeof shot === 'object' && ('common' in shot || 'hill' in shot)) return this.bounceLight(act, new THREE.Vector3(1.63, 1.38, 2.14));
     if (typeof shot === 'object' && 'millYard' in shot && shot.millYard !== 'rope' && shot.millYard !== 'hook') return this.bounceLight(act, new THREE.Vector3(1.9, 2.15, 2.1));
     if (typeof shot === 'object' && 'bank' in shot && shot.bank !== 'water') return this.bounceLight(act, new THREE.Vector3(1.82, 1.35, 2.42));
     if (shot === 'two-coats' || (typeof shot === 'object' && 'driving' in shot)) return this.bounceLight(act, new THREE.Vector3(1.43, 1.67, 2.61));

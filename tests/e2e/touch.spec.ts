@@ -16864,7 +16864,11 @@ test('a birth at ten past ten · Otta has the seed, Sela leads the family and th
   await expect(page.locator('.dialogue')).toContainText('wades ashore');
   await expect.poll(() => hillGuide(page, 'borrowed-roof')).toBe(true);
   await reach(page, '.dialogue:has-text("her own wedding") .next');
-  await reach(page, '.dialogue:has-text("black sleeve") .next');
+  await expectCastInView(page, ['you', 'maren', 'pip', 'brannoch', 'extra-linn']);
+  await advanceTo(page, '.dialogue:has-text("black sleeve") .next');
+  await expect.poll(() => hillGuide(page, 'black-sleeve')).toBe(true);
+  expect(await page.evaluate(() => window.redline.stage.world.getObjectByName('fell-bellows')?.rotation.y)).toBe(0);
+  await page.locator('.dialogue .next').tap();
   await expect.poll(async () => (await saved(page)).tale.flags).toEqual(expect.arrayContaining([
     'birth-first', 'hill-photo', 'rescued-seed', 'rescued-flock', 'rescued-plates',
   ]));
@@ -16900,9 +16904,14 @@ test('the village common · the coat, crew, cart and last load stay where you pu
   expect(await green()).toEqual([true, true, true, true, true]);
   await reach(page, '.marker:has-text("Glass negatives")');
   await expect(page.locator('.dialogue')).toContainText('weddings', { timeout: 15_000 });
+  await expect.poll(() => schoolCast(page, ['linn'])).toBe(true);
+  await page.locator('.dialogue .next').tap();
+  await expect(page.locator('.dialogue')).toContainText('waving to me');
+  await expect.poll(() => hillGuide(page, 'last-train-glass')).toBe(true);
   await page.setViewportSize({ width: 719, height: 390 });
   await reach(page, '.marker:has-text("Seed potatoes")');
   await expect(page.locator('.dialogue')).toContainText('Six kinds', { timeout: 15_000 });
+  await expect.poll(() => hillGuide(page, 'sunday-marker')).toBe(true);
   await reach(page, '.marker:has-text("Choose one load")');
   await reach(page, '[data-choice=cart-seed]');
   await expect(page.locator('[data-choice=try-flock]')).toBeVisible();
@@ -16914,14 +16923,46 @@ test('the village common · the coat, crew, cart and last load stay where you pu
   await page.locator('[data-choice=chimney]').tap();
   await expect(page.locator('.dialogue')).toContainText('silver thimble');
   await expect.poll(() => hillGuide(page, 'silver-thimble')).toBe(true);
-  await reach(page, '.dialogue:has-text("a trot") .next');
+  await advanceTo(page, '.dialogue:has-text("a trot") .next');
+  await expect.poll(() => hillGuide(page, 'ewe-1')).toBe(true);
+  await page.locator('.dialogue .next').tap();
   await expect(page.locator('.dialogue')).toContainText('clean plate');
+  await expect.poll(() => page.evaluate(() => {
+    const { units, world } = window.redline.stage;
+    return ['you', 'grukka', 'extra-linn'].every(id => units.get(id)?.actor.root.visible)
+      && world.getObjectByName('fell-bellows')?.rotation.y === -1.93;
+  })).toBe(true);
   expect(await hillGuide(page, 'silver-thimble')).toBe(false);
   expect(await green()).toEqual([true, false, false, false, false]);
-  await reach(page, '.dialogue:has-text("black sleeve") .next');
+  await advanceTo(page, '.dialogue:has-text("black sleeve") .next');
+  await expect.poll(() => hillGuide(page, 'black-sleeve')).toBe(true);
+  expect(await page.evaluate(() => window.redline.stage.world.getObjectByName('fell-bellows')?.rotation.y)).toBe(0);
+  await page.locator('.dialogue .next').tap();
   await expect.poll(async () => (await saved(page)).tale.flags).toEqual(expect.arrayContaining([
     'birth-ask', 'coat-mark', 'saw-flagman', 'hill-photo', 'rescued-seed', 'rescued-flock', 'rescued-plates',
   ]));
+});
+
+test('Kavi gets the flock to the train · the farm gate carries the last load', async ({ page }) => {
+  test.setTimeout(105_000);
+  await page.setViewportSize({ width: 390, height: 644 });
+  await openStory(page, 'common', tale(['brannoch', 'maren', 'grukka'], w => {
+    w.end('dark'); w.tale.level = 9;
+    for (const id of ['crew-riggers', 'selas-coat', 'kavi-rope', 'last-driver', 'green-library']) w.flag(id);
+  }), 52, { largeText: true, reduceMotion: true });
+  await reach(page, '[data-choice=birth-here]');
+  await reach(page, '[data-choice=coat-aboard]');
+  await advanceTo(page, '.dialogue:has-text("eighty-nine") .next');
+  await expectCastInView(page, ['you', 'extra-chief']);
+  await page.setViewportSize({ width: 761, height: 372 });
+  await reach(page, '.marker:has-text("Choose one load")');
+  await reach(page, '[data-choice=cart-plates]');
+  await reach(page, '[data-choice=sledge]');
+  await advanceTo(page, '.dialogue:has-text("hand over hand") .next');
+  await expect.poll(() => hillGuide(page, 'gate-sledge')).toBe(true);
+  await expect.poll(() => hillGuide(page, 'last-seed')).toBe(true);
+  await advanceTo(page, '.dialogue:has-text("plant a field") .next');
+  await expect.poll(() => hillGuide(page, 'last-seed')).toBe(true);
 });
 
 test('one bell at Mile Zero · a missed signal, the photograph and the all clear', async ({ page }) => {

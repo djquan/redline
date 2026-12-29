@@ -14,17 +14,39 @@ function lump(g: THREE.Group, x: number, y: number, z: number, w: number, h: num
 
 /** Three ewes with brass ear tags. The hurdles stand after the flock leaves. */
 export function hurdles() {
-  const fence = new THREE.Group(), flock = new THREE.Group();
-  const oak = mat('#a26e4f'), rail = mat('#775045'), coal = mat('#352b32'), eye = mat('#0f0e18'), tag = mat('#ffc542');
-  const wool = [mat('#f9ead3'), mat('#cba982'), mat('#fffbe7')];
+  const fence = new THREE.Group();
+  const oak = mat('#a26e4f'), rail = mat('#775045');
   for (const x of [-2.82, 0, 2.82]) for (const z of [-1.6, 1.6]) box(fence, 0.16, 1.22, 0.17, x, 0, z, oak);
   for (const z of [-1.6, 1.6]) for (const y of [0.26, 0.78]) box(fence, 5.8, 0.14, 0.11, 0, y, z, rail);
   for (const x of [-2.82, 2.82]) for (const y of [0.26, 0.78]) box(fence, 0.11, 0.14, 3.28, x, y, 0, rail);
+  const flock = ewes(false).flock;
+  flock.name = 'fell-flock';
+  fence.add(flock);
+  return batchSolids(fence, [oak, rail]);
+}
+
+export function ewes(trotting: boolean) {
+  const flock = new THREE.Group(), legs: { leg: THREE.Mesh; phase: number }[] = [];
+  const coal = mat('#352b32'), eye = mat('#0f0e18'), tag = mat('#ffc542');
+  const wool = [mat('#f9ead3'), mat('#cba982'), mat('#fffbe7')];
   for (const [i, fleece] of wool.entries()) {
     const e = new THREE.Group();
     e.position.set((i - 1) * 1.77, 0, i === 1 ? -0.6 : 0.29);
     e.rotation.y = [0.87, -0.55, -0.32][i]!;
-    for (const s of [-1, 1]) for (const f of [-1, 1]) cyl(e, 0.095, 0.069, 0.59, s * 0.31, 0, f * 0.45, coal, 6);
+    if (trotting) {
+      e.name = 'ewe-' + i;
+      e.position.set((i - 1) * 1.61, 0, i === 1 ? 0.73 : -0.34);
+      e.rotation.y = 0.17;
+    }
+    for (const s of [-1, 1]) for (const f of [-1, 1]) {
+      const leg = cyl(e, 0.095, 0.069, 0.59, s * 0.31, 0, f * 0.45, coal, 6);
+      if (trotting) {
+        leg.name = 'leg';
+        leg.geometry.translate(0, -0.295, 0);
+        leg.position.y += 0.295;
+        legs.push({ leg, phase: 1.21 * i + (s === f ? 0 : Math.PI) });
+      }
+    }
     lump(e, 0, 0.82, 0, 0.61, 0.61, 0.88, fleece);
     for (let j = 0; j < 3; j++) for (const s of [-1, 1]) lump(e, s * 0.35, 1.02, (j - 1) * 0.39, 0.29, 0.36, 0.41, fleece);
     lump(e, 0, 1.02, -0.83, 0.2, 0.25, 0.2, fleece);
@@ -35,11 +57,13 @@ export function hurdles() {
       lump(e, s * 0.21, 1.18, 1, 0.05, 0.065, 0.05, eye);
     }
     box(e, 0.12, 0.16, 0.05, 0.51, 1.07, 0.73, tag);
-    flock.add(e);
+    flock.add(trotting ? batchSolids(e, [fleece, coal, eye, tag]) : e);
   }
-  flock.name = 'fell-flock';
-  fence.add(batchSolids(flock, [...wool, coal, eye, tag]));
-  return batchSolids(fence, [oak, rail]);
+  if (!trotting) batchSolids(flock, [...wool, coal, eye, tag]);
+  return { flock, trot(t: number, strength: number) {
+    for (const { leg, phase } of legs) leg.rotation.x = Math.sin(13 * t + phase) * strength * 0.52;
+    for (const [i, body] of flock.children.entries()) body.position.y = Math.abs(Math.sin(13 * t + i * 1.21)) * 0.11 * strength;
+  } };
 }
 
 /** Some of the clocks installed in old-world stations still have the little red hand for missed connections. */
@@ -106,11 +130,16 @@ export function seedBins() {
 
 export function fieldCamera() {
   const g = new THREE.Group(), plates = new THREE.Group();
+  const bellows = new THREE.Group();
+  bellows.name = 'fell-bellows';
+  bellows.position.x = -0.82;
+  g.add(bellows);
   const iron = mat('#242032'), brass = mat('#dda551'), rose = mat('#763e2c'), glass = mat('#61969e');
   for (const x of [-0.81, 0.81]) box(g, 0.11, 1.95, 0.11, x - 0.82, 0, 0, rose).rotation.z = x * 0.55;
   box(g, 0.11, 2.02, 0.11, -0.82, -0.01, -0.32, rose).rotation.x = 0.38;
-  for (let i = 0; i < 8; i++) box(g, 1.25 - i * 0.05, 1.18 - i * 0.05, 0.14, -0.82, 1.71 + i * 0.025, i * 0.14 - 0.59, i % 2 ? iron : rose);
-  for (const [z, r, m] of [[0.5, 0.46, brass], [0.6, 0.35, iron], [0.76, 0.25, glass]] as const) cyl(g, r, r, 0.24, -0.82, 2.17, z, m, 10).rotation.x = Math.PI / 2;
+  for (let i = 0; i < 8; i++) box(bellows, 1.25 - i * 0.05, 1.18 - i * 0.05, 0.14, 0, 1.71 + i * 0.025, i * 0.14 - 0.59, i % 2 ? iron : rose);
+  for (const [z, r, m] of [[0.5, 0.46, brass], [0.6, 0.35, iron], [0.76, 0.25, glass]] as const) cyl(bellows, r, r, 0.24, 0, 2.17, z, m, 10).rotation.x = Math.PI / 2;
+  batchSolids(bellows, [iron, rose, brass, glass]);
   box(g, 1.45, 0.8, 1.68, 1, 0, 0, rose);
   for (let i = 0; i < 9; i++) box(plates, 1.14, 1.16, 0.08, 1, 0.73 + (i % 3) * 0.08, i * 0.16 - 0.67, i % 2 ? glass : iron).rotation.x = -0.12;
   plates.name = 'fell-plates';
