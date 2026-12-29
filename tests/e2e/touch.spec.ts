@@ -20510,7 +20510,7 @@ test('The Receiver hears what the furnace left behind', async ({ page }) => {
 
 for (const plate of [false, true]) test('Drawer 148 · follow the ' + (plate ? 'nameplate' : 'W index'), async ({ page }) => {
   await page.setViewportSize(plate ? { width: 360, height: 640 } : { width: 740, height: 384 });
-  await openStory(page, 'file-room', tale(['pip', 'maren'], w => {
+  await openStory(page, 'file-room', tale(['pip', 'maren', 'grukka'], w => {
     w.end('open'); w.tale.level = 8; w.flag('press-stopped');
     if (plate) w.flag('plate-address');
   }), 45, { reduceMotion: !plate });
@@ -20518,15 +20518,27 @@ for (const plate of [false, true]) test('Drawer 148 · follow the ' + (plate ? '
   await reach(page, '.marker:has-text("Drawer 148")');
   await expect(page.locator('.dialogue')).toContainText('six silver');
   const opened = () => page.evaluate(() => ['drawer-147', 'drawer-148'].map(id => window.redline.stage.world.getObjectByName(id)?.visible));
+  const clearance = (n: number) => page.evaluate(number => {
+    const { stage, heroes } = window.redline;
+    const drawer = stage.world.getObjectByName('drawer-' + number)!;
+    const center = drawer.localToWorld(drawer.position.clone().set(0, 0, 0.55));
+    return Math.min(...heroes.map(c => {
+      const p = stage.units.get(c.id)!.actor.root.position;
+      return Math.hypot(center.x - p.x, center.z - p.z);
+    }));
+  }, n);
   await expect.poll(opened).toEqual([false, true]);
+  expect(await clearance(148)).toBeGreaterThan(1.75);
   await page.reload();
   await page.getByRole('button', { name: /^Continue/ }).tap();
   await expect(page.locator('.dialogue')).toContainText('six silver');
   expect(await opened()).toEqual([false, true]);
+  expect(await clearance(148)).toBeGreaterThan(1.75);
   await reach(page, '.marker:has-text("Find the missing words")');
   await reach(page, '.dialogue:has-text("147") .next');
   await expect(page.locator('.dialogue')).toContainText('plum jam');
   expect(await opened()).toEqual([true, false]);
+  expect(await clearance(147)).toBeGreaterThan(1.75);
   await page.locator('.open-pack').tap();
   await page.locator('.pack-views').getByText('Story').tap();
   await expect(page.locator('.souvenir:has-text("Drawer 148")')).toContainText('superintendent');

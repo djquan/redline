@@ -12,8 +12,10 @@ const clerk = here(ARTHUR, 'arthur', 9, 4, 9, 6);
 const guests = [clerk, here(GIRL, 'driver', 9, 6, 9, 4), here(NICO, 'nico', 10, 6, 9, 4), here(SYLVIE, 'sylvie', 10, 7, 9, 4)];
 const counter = { x: 9.4, y: 5.4 };
 
+const besideDrawers = [{ x: 13, y: 2 }, { x: 16, y: 1 }, { x: 12, y: 2 }, { x: 16, y: 2 }];
+
 async function receipt(d: Director, w: World) {
-  await d.look({ x: 14.75, y: 1.3 }, 0.36);
+  await d.look({ x: 14.1, y: 1.5 }, 0.4);
   await d.showObject('drawer-148', true);
   await d.say(null, 'A fee of six silver for omitting a line from a school rule. The receipt is signed by the first superintendent. The words themselves are in 147.');
   w.flag('paid-omission');
@@ -54,9 +56,9 @@ async function hunt(d: Director, w: World) {
       { id: 'fund', at: { x: 5, y: 6 }, label: 'Drivers’ relief fund', height: 2.3, done: w.has('fund-opened') },
       { id: 'index', at: { x: 10, y: 0 }, model: 'drawer-w', label: 'Check the W index', height: 4.9, done: w.has('index-read') },
       ...(w.has('plate-address') || w.has('index-read') ? [
-        { id: 'printer-fee', at: { x: 15, y: 0 }, label: 'Drawer 148 · Printer’s fees', height: 0.95, done: w.has('paid-omission') },
+        { id: 'printer-fee', at: { x: 15, y: 0 }, label: 'Drawer 148 · Printer’s fees', gatherAt: besideDrawers, height: 0.95, done: w.has('paid-omission') },
       ] : []),
-      { id: 'claim-order', at: { x: 14, y: 0 }, label: 'Find the missing words', height: 4.4, purpose: 'lead' },
+      { id: 'claim-order', at: { x: 14, y: 0 }, label: 'Find the missing words', gatherAt: besideDrawers, height: 4.4, purpose: 'lead' },
     ]);
     if (at === 'past') await ticket(d, w);
     else if (at === 'printer-fee') await receipt(d, w);
