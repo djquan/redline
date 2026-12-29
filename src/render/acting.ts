@@ -17,6 +17,7 @@ import { lastMinute, twentyMiles, windHour } from './club-clock';
 import { firstBite } from './club';
 import { showOfHands, testimony } from './town-hall';
 import { anOnBoard } from './barley';
+import { drill, nightCounter } from './file-room';
 import { lastTurn, returnProof } from './composing';
 import { schoolyard } from './chalk-railway';
 import { atTheBoard, atThePress, fileKey, keyInGlass, ringAlarm, spareKey } from './room-nine';
@@ -405,6 +406,8 @@ export function performanceFor(shot: ActingShot, at: THREE.Vector3, cast: Readon
     case 'ray-bell': return askToPlay(at, cast, hero, set);
     case 'ray-flick': return noseFlick(at, cast);
     case 'hound-ticket': return punchTicket(at, cast, set);
+    case 'caught-ink': case 'nico-drill': return player && drill(at, cast, player, set, shot === 'caught-ink');
+    case 'file-counter': case 'file-nico': case 'file-teacher': return nightCounter(at, cast, shot);
     case 'last-turn': return lastTurn(at, cast, set);
     case 'return-proof': return returnProof(at, cast, set);
     case 'spare-key': return player && spareKey(at, cast, set, player);

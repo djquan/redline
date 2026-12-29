@@ -31,6 +31,7 @@ import { followBell, hillLanding, lifeline, saucer } from './saucer';
 import { lostMinutes } from './grandfather';
 import { shedPlates } from './mudhook';
 import { millRace } from './low-fell';
+import { driversRule, fileCard, parcelTag, wetSign } from './file-room';
 import { crackWheel, drivePress, inkGate } from './composing';
 import { driversPin, shoePrint } from './chalk-railway';
 import { winners } from './recess';
@@ -1133,6 +1134,10 @@ export class Stage {
     if (typeof shot === 'object' && 'shiftBoard' in shot) return this.insert(marketBoard(shot.shiftBoard));
     if (typeof shot === 'object' && 'flagman' in shot) return this.insert(showPrint(flagmanPrint(shot.flagman === 'empty-print'), shot.flagman, 3.85).view);
     if (typeof shot === 'object' && 'mail' in shot) return this.insert(inHand(shot.mail));
+    if (typeof shot === 'object' && 'reliefRule' in shot) return this.insert(driversRule(shot.reliefRule));
+    if (shot === 'w-index' || shot === 'fee-note') return this.insert(fileCard(shot === 'fee-note'));
+    if (shot === 'parcel-tag') return this.insert(parcelTag());
+    if (shot === 'low-fell-board') return this.insert(wetSign());
     if (shot === 'press-locks' || shot === 'unlock-lid' || shot === 'press-brake') return this.insert(pressLocks(shot));
     if (shot === 'type-case' || shot === 'lift-rack') return this.insert(typeCase(shot === 'lift-rack'));
     if (shot === 'plate-address') return this.insert(plateAddress());

@@ -59,6 +59,7 @@ export async function chooseParcel(d: Director, w: World) {
       w.openChest(item);
       w.flag('claimed-parcel');
       w.did('You brought ' + boon.name + ' back from the Night Window.');
+      await d.look({ x: 6.4, y: 5.8 }, 0.68, { acting: 'parcel-tag' });
       await d.say(null, 'Nico turns the tag over. On the back, thirty different attempts at the word “sincerely.”');
       return;
     }
