@@ -416,10 +416,12 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
         await d.showObject('coyle-whistle', true);
         await d.say(null, 'One archer steps out. You put the little whistle in his hand. His thumb covers one name exactly.');
         await d.showObject('coyle-whistle', false);
-        await d.say(COYLE, 'We shared it. Couldn’t afford two. You’d leave it in the arch when your watch was up.', 'Vane. You told me he went down there to save people. These are people.');
+        await d.look({ x: 15.23, y: 5.18 }, 0.36);
+        await d.say({ ...COYLE, to: VANE }, 'We shared it. Couldn’t afford two. That crooked Y’s mine. He made me laugh just as I struck it.', 'Vane. You told me he went down there to save people. These are people.');
+        await d.look({ x: 15.23, y: 5.18 }, 0.81);
         await d.cue('watch');
         await d.showObject('lowered-bows', true);
-        await d.say(null, 'He blows a long, ragged note. All along the line the Wardens unstring their bows. End of watch.');
+        await d.say(null, 'He blows a long, ragged note. One by one the Wardens lower their bows. End of watch.');
         w.flag('watch-returned');
         w.did('You gave Coyle his brother’s whistle. He called the end of the watch on M Street.');
       }

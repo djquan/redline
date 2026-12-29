@@ -7398,7 +7398,9 @@ test('the survivor by the Kettle fire teaches the watch knock once and stays in 
       return document.elementFromPoint(p.x, p.y)?.tagName === 'CANVAS';
     });
   })).toBe(true);
-  await reach(page, '.dialogue:has-text("Loose stone") .next');
+  await advanceTo(page, '.dialogue:has-text("Loose stone") .next');
+  await expect(page.locator('.dialogue')).toContainText('two heads would turn');
+  await page.locator('.dialogue .next').tap();
   await expect(page.locator('.marker:has-text("north road")')).toBeVisible();
   await page.reload();
   await page.getByRole('button', { name: /^Continue/ }).tap();
@@ -7449,11 +7451,14 @@ test('Tern’s knock can relieve the watch without a fight, including after a fo
   await page.getByRole('button', { name: /^Close/ }).first().tap();
   await stone.tap();
   await expect(page.locator('.dialogue')).toContainText('COYLE');
+  await expect(page.locator('.dialogue')).toContainText('One Y leans');
+  await expect.poll(() => whistleStamps(page)).toEqual(['brass', 'brass']);
   await reach(page, '.marker:has-text("Go down")');
   await expect(page.locator('.dialogue')).toContainText('Red hood');
   const { tale: t } = await saved(page);
   expect(t.bonds.fizzwick.standing).toBe('along');
   expect(t.flags).toEqual(expect.arrayContaining(['watch-relieved', 'goblin-friends', 'watch-whistle']));
+  expect(t.deeds).toContainEqual(expect.stringContaining('stayed behind with Vane'));
   expect(t.deeds.some(line => line.startsWith('Battle loot'))).toBe(false);
   expect(t.silver).toBe(0);
   expect(t.pack).toEqual([{ id: 'token', stamp: 'dawn', source: 'Thornwood chest' }]);
@@ -7633,7 +7638,17 @@ test('Coyle recognizes his brother’s whistle and stands down on M Street', asy
   await expect.poll(() => whistleStamps(page)).toEqual(['brass', 'covered']);
   await reach(page, '.dialogue:has-text("His thumb") .next');
   await expect(page.locator('.speaker-name')).toHaveText('Warden Coyle');
+  await expect(page.locator('.dialogue')).toContainText('crooked Y’s mine');
   expect(await whistleStamps(page)).toEqual([]);
+  await expect.poll(() => page.evaluate(() => {
+    const { stage } = window.redline;
+    const heads = ['foe-0', 'foe-1'].map(id => {
+      const head = stage.units.get(id)!.actor.root.getObjectByName('head')!;
+      return stage.project(head.getWorldPosition(head.position.clone()));
+    });
+    return heads.every(p => document.elementFromPoint(p.x, p.y) === stage.renderer.domElement)
+      && Math.abs(heads[0]!.x - heads[1]!.x) > 40;
+  })).toBe(true);
   const bows = () => page.evaluate(() => {
     const { stage } = window.redline;
     return {

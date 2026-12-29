@@ -242,7 +242,7 @@ export const TOLLGATE: Chapter[] = [
           await d.say(null, 'The man by the fire taps his spoon against the bowl. Two short knocks. A long scrape. When you tap it back, he looks straight at you.');
           w.flag('tern-knock');
           w.did('Warden Tern asked you to check the loose stone under the bell at Thornwood for Coyle’s whistle.');
-          await d.say(TERN, 'Change of watch. Coyle and me. I’d hear that scrape and know I could go home. Six of us went down. I got back. He didn’t.', 'His whistle’s in the arch at Thornwood. Loose stone under the bell. Would you take it to his brother? He’s a Warden too.');
+          await d.say(TERN, 'Change of watch. Coyle and me. I’d hear that scrape and know I could go home. Six of us went down. I got back. He didn’t.', 'His whistle’s in the arch at Thornwood. Loose stone under the bell. Take it to his brother, will you? Used to be you’d call “Warden Coyle” and two heads would turn.');
           await d.look({ x: 9, y: 7 });
           continue;
         }
@@ -478,8 +478,8 @@ export const TOLLGATE: Chapter[] = [
           await d.showObject('loose-stone', false);
           await d.showObject('watch-whistle', true);
           w.flag('watch-whistle');
-          w.did('You found a watch whistle at Thornwood. Find Warden Coyle’s brother.');
-          await d.say(null, 'Two knocks and a scrape. You feel something rattle inside the arch. A little brass whistle rolls into your palm. COYLE, stamped twice, once from each end.');
+          w.did('You found the brothers’ whistle at Thornwood. Give it to the Warden Coyle who stayed behind with Vane.');
+          await d.say(null, 'Two knocks and a scrape. A brass whistle rattles loose and rolls into your palm. COYLE, stamped twice, once from each end. One Y leans hard to the left.');
           await d.showObject('watch-whistle', false);
           await d.look({ x: 11, y: 8 });
           continue;

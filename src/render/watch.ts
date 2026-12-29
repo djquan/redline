@@ -18,11 +18,19 @@ function nameplate() {
   ctx.font = 'bold 67px Georgia, serif';
   ctx.textAlign = 'center';
   ctx.translate(256, 52);
+  // The brother on M Street leaves his own crooked stamp uncovered.
+  const pitch = 44;
   for (let i = 0; i < 2; i++) {
-    ctx.fillStyle = '#ffdf8d';
-    ctx.fillText('COYLE', -127, 26, 222);
-    ctx.fillStyle = '#471f13';
-    ctx.fillText('COYLE', -127, 22, 222);
+    for (const [slot, letter] of [...'COYLE'].entries()) {
+      ctx.save();
+      ctx.translate(-127 + (slot - 2) * pitch, 0);
+      if (i === 0 && letter === 'Y') ctx.rotate(-0.38);
+      ctx.fillStyle = '#ffdf8d';
+      ctx.fillText(letter, 0, 26, pitch);
+      ctx.fillStyle = '#471f13';
+      ctx.fillText(letter, 0, 22, pitch);
+      ctx.restore();
+    }
     ctx.rotate(Math.PI);
   }
   ctx.rotate(Math.PI / 4);
@@ -114,6 +122,7 @@ export function watchInHand(look: Look, returning: boolean, animate: boolean) {
   pad(thumb, 0, 0.5, 0.15, 0.363, 0.55, 0.3, palm);
   for (let i = -2; i <= 2; i++) box(thumb, 0.069, 0.022, 0.022, 0.099 * i, 0.33, 0.445 - i * i * 0.013, thread);
   hand.add(barrel, batchSolids(thumb, materials));
+  hand.scale.setScalar(1.25);
   return closeup(hand, animate, (elapsed, lift) => {
     const grip = returning ? THREE.MathUtils.smoothstep(elapsed, 0.33, 0.89) : 0;
     thumb.position.set(1.02 - 0.265 * grip, -0.49 + 0.34 * grip, 0.03 + 0.78 * grip);
