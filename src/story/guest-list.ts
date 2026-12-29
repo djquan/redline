@@ -42,5 +42,6 @@ export function invitation(t: Tale) {
     ...(dear ? ['Come early. ' + firstName(dear) + ' will be waiting.'] : []),
     ...(has('supper-toast') && absent.length ? ['The first toast is to ' + namesOf(absent) + '.'] : []),
     'Em brings cake.',
+    ...(has('em-signed') ? ['A charcoal print on the back. Em’s name reads backwards again.'] : []),
   ].join(' ');
 }

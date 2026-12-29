@@ -143,6 +143,8 @@ The people under the kitchen were riding home when their stations disappeared. T
 
 **28. Between Floors.** When the lift stops at the Siding, [talk to the crew](../src/story/layover.ts) before getting back in. Maren wants the alarm lowered. Pip wants an inside handle. Brannoch has blocks for little feet. Grukka needs a trail, Fizzwick a song and Ilyrene a clock to check her mirror against. Visit **Bell Street** at the trunk for breakfast with Bess.
 
+**The burnt pencil.** Tend the fire to draw on your wrist. At school, open Birdie’s exercise book to see what she makes of your drawing. A monster eats her fractions. Your name earns two gold stars. If you drew a boat, Birdie adds a harbor and a man with his hat in his hand. You can show him the picture at First Station even if you missed the book. Birdie finishes it on the stairs.
+
 **29. The Rolling Road.** Finish the rescue at the [depot](../src/story/depot.ts). The ticket hounds want an unpunched ticket. If you saved Clancy’s record, try the whistle. In combat, throw a ticket to get a hound to light a lamp. The driver you meet at the end is nine years old. She says she’s Sylvie Bell. The party reaches level 8.
 
 ## Act IV · The First Station
@@ -200,7 +202,7 @@ When Esther offers tea, listen to where her voice comes from. She’s the one wh
 
 **48. The Evening Hour.** Find out what became of the people at the hearing. Decide how Union Market will use the surviving wire. The Night Window can carry twenty private calls, the Letter Train can carry a hundred handwritten letters and Radio Plover gives a different host an hour each night.
 
-**49–50. Nine Today and A Year from Yesterday.** At the ball field, take time to play with Ada and Birdie. Check for the empty sleeve and the library card before blowing out the candles. At the Siding, talk to the companions about Em’s own birthday supper. If you placed an order at Bess’s bakery, check the bread bag at the trunk. If one companion healed another and nobody tied the red thread before, there’s still time for Two Knots. A rescue with the lamp can supply the red cord from its handle.
+**49–50. Nine Today and A Year from Yesterday.** At the ball field, take time to play with Ada and Birdie. Check for the empty sleeve and the library card before blowing out the candles. At the Siding, talk to the companions about Em’s own birthday supper. If you placed an order at Bess’s bakery, check the bread bag at the trunk. If one companion healed another and nobody tied the red thread before, there’s still time for Two Knots. A rescue with the lamp can supply the red cord from its handle. Sit with Em by the fire to remember a lost friend. If all six companions survived, Em practices signing their name. If you drew on your wrist, Em adds a sketch of their own. Look on the back of the guest list in your Pack after you sign.
 
 **51. The Night Porter.** Help Em settle in above the market. A lantern will guide arrivals, a quilt gives a late traveler a bed, and a directory can match people with rooms or work. Decide who Em can put down as an emergency contact.
 

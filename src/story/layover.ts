@@ -1,3 +1,4 @@
+import { charcoal } from './charcoal';
 import { bake } from './bakery';
 import { TRUNK } from './bell-street';
 import { houseAddress } from './blue-house';
@@ -125,7 +126,8 @@ export const LAYOVER: Chapter = {
           { id: 'own-name', text: 'I never went to school. I practiced my name in the dirt.' },
         ]);
         w.flag('margin-' + fuel.id);
-        await d.say(null, fuel.id === 'beasts' ? 'You draw one on the back of your hand. It could have the better part of a long division for breakfast.'
+        await d.look({ x: 9, y: 7 }, 0.66, { acting: charcoal(w, 'arm') });
+        await d.say(null, fuel.id === 'beasts' ? 'You draw one on your wrist. It could have the better part of a long division for breakfast.'
           : fuel.id === 'boats' ? 'You draw a little boat on your wrist. Top of the tide. A good wind behind it.'
           : 'You write your name on your arm. It’s a fine hand. Every stroke of it yours.');
       } else {

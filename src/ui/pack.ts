@@ -1,3 +1,5 @@
+import { hearthPrint } from '../render/charcoal';
+import { charcoal } from '../story/charcoal';
 import { snailTransfer } from '../render/snail-transfer';
 import { flagmanPrint } from '../render/flagman';
 import { ballPhotoBack, ballPlayers } from '../story/birthday-photo';
@@ -71,6 +73,11 @@ export function pack(w: World, close: () => void, save: (() => void) | null, not
         papers.set('game', card);
       }
       entry.append(card);
+    } else if (item.picture === 'charcoal') {
+      const print = papers.get(item.picture) ?? hearthPrint(charcoal(w, 'hearth'));
+      papers.set(item.picture, print);
+      print.setAttribute('aria-hidden', 'true');
+      entry.append(print);
     } else if (item.picture === 'flagman' || item.picture === 'snails') {
       const print = papers.get(item.picture) ?? (item.picture === 'flagman'
         ? flagmanPrint(w.has('empty-print'))

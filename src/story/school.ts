@@ -1,3 +1,4 @@
+import { charcoal } from './charcoal';
 import { namesOf } from './companions';
 import { unfinishedFavors } from './network-notes';
 import { BIRDIE, deliver } from './depot';
@@ -55,10 +56,10 @@ async function permission(d: Director, w: World) {
 
 async function margin(d: Director, w: World) {
   if (w.has('margin-beasts')) {
-    await d.say(null, 'Birdie copies the monster on your hand into her arithmetic book. She has it start with the fractions.');
+    await d.say(null, 'Birdie copies the monster on your wrist into her arithmetic book. She has it start with the fractions.');
     await d.say(GIRL, 'He’ll have to come back tomorrow. I’ve got pages.');
   } else if (w.has('margin-boats')) {
-    await d.say(null, 'Birdie lines up her wrist with yours. At the end of the little boat’s voyage she draws a quay, a crane and a man with his hat in his hand.');
+    await d.say(null, 'Birdie lines up her wrist with yours. Then she takes your pencil. A little way up your arm she draws a quay, a crane and a man with his hat in his hand.');
     await d.say(GIRL, 'That’s my dad. He’s always early.');
   } else if (w.has('margin-own-name')) {
     await d.say(null, 'Birdie reads the name on your arm. She tries it in her own hand. She puts a gold star beside each of them.');
@@ -90,7 +91,7 @@ async function explore(d: Director, w: World) {
     }
     if (target === 'drawing') {
       w.flag('school-margins');
-      await d.look({ x: 6.4, y: 5 }, 0.5);
+      await d.look({ x: 6.4, y: 5 }, 0.5, { acting: charcoal(w, 'school') });
       await margin(d, w);
     } else if (target === 'knob') {
       w.flag('door-checked');

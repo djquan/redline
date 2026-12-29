@@ -21341,3 +21341,65 @@ for (const route of ['red', 'blue', 'retry'] as const) test('the snail siding ·
   expect(await ink()).not.toBe(outbound);
   await page.locator('.pack [data-back]').tap();
 });
+
+for (const [ink, width, height, skin] of [
+  ['boats', 358, 635, '#3d271c'], ['beasts', 758, 440, '#8fb35a'], ['own-name', 408, 708, '#e0a878'],
+] as const) {
+  test('the charcoal on your wrist · ' + ink, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    const opts = { reduceMotion: true, largeText: true };
+    await openStory(page, 'layover', tale(['pip'], w => {
+      w.end('forward'); w.tale.level = 7;
+      w.you.name = 'Róisín Featherstonehaugh';
+      w.you.look.skin = skin;
+    }), 6, opts);
+    await reach(page, '.marker:has-text("Tend the fire")');
+    await reach(page, '[data-choice=' + ink + ']');
+    await expect.poll(() => readableInsert(page, 'charcoal-arm-' + ink)).toBe(true);
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+    await expect.poll(() => readableInsert(page, 'charcoal-arm-' + ink)).toBe(true);
+    await page.locator('.dialogue .next').tap();
+    await expect(page.locator('.marker:has-text("Back to the lift")')).toBeVisible();
+    const trip = (await saved(page)).tale;
+    expect(trip.flags).toContain('margin-' + ink);
+    trip.level = 8;
+    await openStory(page, 'school', trip, 52, opts);
+    await reach(page, '[data-choice=truth]');
+    await reach(page, '.marker:has-text("exercise book")');
+    await expect.poll(() => readableInsert(page, 'charcoal-school-' + ink)).toBe(true);
+    trip.level = 10;
+    if (ink === 'boats') {
+      await openStory(page, 'first-station', trip, 7, opts);
+      await reach(page, '.dialogue:has-text("a quay, a crane") .next');
+      await expect(page.locator('.dialogue')).toContainText('Just like the picture');
+      await reach(page, '[data-choice=quay]');
+      await expect.poll(() => readableInsert(page, 'charcoal-quay-boats')).toBe(true);
+    }
+    await openStory(page, 'saturday', trip, 5, opts);
+    await reach(page, '.marker:has-text("Sit with Em")');
+    await reach(page, '.dialogue:has-text("drawing on the hearth") .next');
+    await page.locator('.dialogue .next').tap();
+    await expect(page.locator('.dialogue')).toContainText('little m');
+    await expect.poll(() => readableInsert(page, 'charcoal-hearth-' + ink)).toBe(true);
+    await reach(page, '.marker:has-text("Sign and leave")');
+    await reach(page, '[data-choice=bring-flame]');
+    await reach(page, '.dialogue:has-text("ANYBODY WHO CAN GET HERE") .next');
+    await page.locator('.open-pack').tap();
+    const note = page.locator('.souvenir').filter({ hasText: 'Em’s guest list' });
+    await expect(note).toContainText('backwards');
+    await note.locator('canvas').scrollIntoViewIfNeeded();
+    await expect(note.locator('canvas')).toBeInViewport();
+    await page.locator('.pack [data-back]').tap();
+  });
+}
+
+test('Birdie draws passengers when you skip the pencil at the Siding', async ({ page }) => {
+  await page.setViewportSize({ width: 701, height: 553 });
+  const trip = tale([], w => { w.end('dark'); w.tale.level = 8; });
+  await openStory(page, 'school', trip, 52, { pace: 2 });
+  await reach(page, '[data-choice=truth]');
+  await reach(page, '.marker:has-text("exercise book")');
+  await expect(page.locator('.dialogue')).toContainText('little windows');
+  await expect.poll(() => readableInsert(page, 'charcoal-school-windows')).toBe(true);
+});

@@ -1,3 +1,4 @@
+import { charcoal } from './charcoal';
 import { twoKnots } from './knots';
 import { invitationForBess } from './bakery';
 import { breadOrder } from './guest-list';
@@ -121,6 +122,7 @@ async function fire(d: Director, w: World, em: Speaker) {
   else if (w.has('margin-boats')) await d.say(em, 'That little boat on your wrist. I put a roof on it in case it rains.');
   else if (w.has('margin-own-name')) await d.say(em, 'I watched you do your name here. Would you show me how you turn the pen at the end?');
   else await d.say(em, 'Have you ever tried to write a word the right way round after a lifetime of looking out through shop windows?');
+  await d.look(FIRE, 0.72, { acting: charcoal(w, 'hearth') });
   await d.say(null, 'A big black E, a little m. The E goes the right way on the third try.');
   w.flag('em-signed');
 }
@@ -138,6 +140,10 @@ async function sign(d: Director, w: World, em: Speaker) {
     : answer.id === 'bring-game' ? 'I saw you playing. I thought you had to be nine. Put me down for the first go.'
     : answer.id === 'bring-recipe' ? 'You can use the good pan. If my cake comes out of the other one in two pieces I’ll stick them together with jam.'
     : 'All right. I’ll tell you how to get a message to me. I think I’ve found a place.');
+  if (w.has('em-signed')) {
+    await d.say(null, 'Em presses your copy of the list to the hearth. The drawing comes away on the back. The E faces the wrong way again.');
+    await d.say(em, 'It’s right from where I used to stand.');
+  }
   await d.say(null, 'Your copy of the list goes in your pocket. Under the date, where it says who’s invited, Em has written ANYBODY WHO CAN GET HERE.');
   w.flag('birthday-list');
   w.did('Em invited you to a birthday supper at the Siding, a year from yesterday.');

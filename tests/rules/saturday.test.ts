@@ -27,7 +27,9 @@ test.each([1, 2, 3, 8, 21, 52, 66, 111, 212, 281])('the friends and their dishes
   expect(w.has('birthday-list')).toBe(true);
   expect(w.has('bring-flame') || w.has('bring-recipe')).toBe(true);
   const note = storyItems(w.tale).find(x => x.name === 'Em’s guest list')!;
-  expect(note.text).toContain('Em brings cake');
+  expect(note.text).toContain('Em brings cake.');
+  expect(note.picture).toBe(w.has('em-signed') ? 'charcoal' : undefined);
+  expect(note.text.includes('backwards')).toBe(w.has('em-signed'));
   for (const m of MATES) {
     expect(w.has('supper-' + m)).toBe(w.ours(m));
     expect(note.text.includes(firstName(m) + ' brings')).toBe(w.ours(m));

@@ -1,3 +1,4 @@
+import { charcoal } from './charcoal';
 import type { Chapter, Director, Speaker } from './director';
 import { library } from './lending-library';
 import { SHOE } from './eleven-past';
@@ -51,6 +52,10 @@ async function arrivals(d: Director, w: World) {
   await upstairs(d, w);
   await d.look({ x: 9, y: 1 }, 1.72);
   await d.say(null, 'First Station, upstairs. A whole street of front doors. The families are waiting in little knots, keys out, like people about to be let into a new house.');
+  if (w.has('margin-boats') && !w.has('school-margins')) {
+    await d.look({ x: 7.4, y: 3.4 }, 0.98, { acting: charcoal(w, 'school') });
+    await d.say(null, 'At the top of the stairs Birdie borrows your pencil. On your wrist, just ahead of the little boat, she draws a quay, a crane and a man holding his hat.');
+  }
   await d.look({ x: 7.4, y: 3.4 }, 0.98);
   await d.say(GIRL, w.has('margin-boats') ? 'See? Just like the picture. He’s got his hat in his hands.' : 'I told you he’d be early.');
   await d.say(NILES, 'Sylvie?');
@@ -68,6 +73,7 @@ async function arrivals(d: Director, w: World) {
     await d.say(null, 'He brings two fingers to his mouth. Every head on the concourse turns.');
     await d.say(NILES, 'A hundred and fourteen Christmases. I had to do something between courses.');
   } else if (hand.id === 'quay') {
+    await d.look({ x: 6.3, y: 1.9 }, 0.5, { acting: charcoal(w, 'quay', NILES.look.skin) });
     await d.say(null, 'He puts his little finger on the drawing. The end of it fits in the boat.');
     await d.say(NILES, 'That’s my hat.');
   } else if (hand.id === 'first-tooth') await d.say(NILES, 'Good heavens. Have you been playing cards with me?');

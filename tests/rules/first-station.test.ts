@@ -32,3 +32,20 @@ for (const intro of ['quay', 'first-tooth', 'two-notes', 'own-intro']) {
     expect(trip.lines.some(s => s.includes('our bus'))).toBe(trip.tale.flags.includes('city-flats'));
   });
 }
+
+for (const book of [true, false]) {
+  test('Birdie draws Dad exactly once before the reunion ' + (book ? 'in class' : 'on the stairs'), async () => {
+    const trip = await read(83, { fullCampaign: true, through: 'first-station', quit: 0.12,
+      visit: ids => ['coals', ...(book ? ['drawing'] : []), 'tell-mum', 'pick-up', 'pick-nico'].find(i => ids.includes(i)),
+      lean: cs => ['quay', 'private', 'boats', 'call-locate'].find(id => cs.some(c => c.id === id)),
+    });
+    expect(trip.problems).toEqual([]);
+    const lines = trip.lines;
+    expect(trip.tale.flags.includes('school-margins')).toBe(book);
+    expect(lines.filter(l => l.includes('a quay, a crane'))).toHaveLength(1);
+    const picture = lines.findIndex(l => l.includes('a quay, a crane'));
+    expect(lines[picture]).toContain(book ? 'lines up her wrist' : 'stairs');
+    expect(lines.findIndex(l => l.includes('Just like the picture'))).toBeGreaterThan(picture);
+    expect(lines).toContain('That’s my hat.');
+  });
+}
