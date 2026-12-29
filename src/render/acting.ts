@@ -491,7 +491,23 @@ export function performanceFor(shot: ActingShot, at: THREE.Vector3, cast: Readon
     case 'two-left-hands': return leftHands(at, cast, hero);
     case 'write-em': return writeEm(at, cast, set);
     case 'read-hand': case 'off-the-glass': case 'one-more': case 'woolly-hat': return firstArrival(at, cast, set, shot);
-    case 'mirror-hands': case 'em-changes': case 'you-change': return handshake(shot, at, cast, hero);
+    case 'sixth-jar': {
+      const jars = set.getObjectByName('flowers-case');
+      if (!jars) return;
+      jars.getWorldPosition(at);
+      at.y += 0.92;
+      return closeUp(cast, [], { featured: jars, framing: frame(2.93, 2.26), tick() {}, dispose() {} });
+    }
+    case 'lend-car': {
+      const pella = cast.get('extra-pella')?.actor, dog = cast.get('extra-yellow')?.actor;
+      if (!player || !pella) return;
+      at.copy(player.actor.root.position).lerp(pella.root.position, 0.5);
+      at.y += 1.22;
+      return closeUp(cast, dog ? [player.actor, pella, dog] : [player.actor, pella], {
+        nameSide: 'above', framing: frame(6.62, 4.21), tick() {}, dispose() {},
+      });
+    }
+    case 'say-goodbye': case 'mirror-hands': case 'em-changes': case 'you-change': return handshake(shot, at, cast, hero);
     case 'wet-scarf': case 'little-laugh': return windowAnswer(at, cast, shot === 'little-laugh');
     case 'yard-line': return yardLine(at, cast, hero, set);
     case 'market-plug': case 'market-call': case 'market-father': case 'porter-call':

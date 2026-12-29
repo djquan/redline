@@ -21118,10 +21118,12 @@ for (const early of [true, false]) test('the sixth jar comes home ' + (early ? '
   await reach(page, '.dialogue:has-text("' + (early ? 'umbrella ticket' : 'went back for him') + '") .next');
   await expect(page.locator('.dialogue')).toContainText('ROY.');
   await expect.poll(jars).toEqual({ count: 6, lid: -1.95 });
+  await expect.poll(() => readableInsert(page, 'roy-label')).toBe(true);
   await page.reload();
   await page.getByRole('button', { name: /^Continue/ }).tap();
   await expect(page.locator('.dialogue')).toContainText('ROY.');
   await expect.poll(jars).toEqual({ count: 6, lid: -1.95 });
+  await expect.poll(() => readableInsert(page, 'roy-label')).toBe(true);
   await reach(page, '.dialogue:has-text("truck book") .next');
   await expect(page.locator('.dialogue')).toContainText('Barbara Flowers');
 });
@@ -24052,9 +24054,24 @@ for (const [car, line, width, height] of [
   await openStory(page, 'home-service', tale(['maren'], w => {
     w.end('open'); w.tale.level = 10; w.flag('em-home'); w.flag('pupil-mother');
   }), 92, { reduceMotion: car !== 'dance', largeText: true });
+  await expect(page.locator('.dialogue')).toContainText('man with the suitcase');
+  await expectCastInView(page, ['you', 'extra-em']);
   await reach(page, '[data-choice=send-sign]');
+  await expectCastInView(page, ['you', 'extra-em']);
+  await advanceTo(page, '.dialogue:has-text("ADULTS ONLY") .next');
+  await expect.poll(() => page.evaluate(() => {
+    const { stage } = window.redline;
+    const sign = stage.world.getObjectByName('motor-1')?.getObjectByName('adults-only');
+    if (!sign?.visible) return false;
+    const corners = [-2, 2].map(x => stage.project(sign.localToWorld(sign.position.clone().set(x, 0, 0))));
+    return corners[1]!.x - corners[0]!.x > 90 &&
+      corners.every(p => document.elementFromPoint(p.x, p.y) === stage.renderer.domElement);
+  })).toBe(true);
+  await page.locator('.dialogue .next').tap();
+  await expectCastInView(page, ['extra-flowers']);
   await reach(page, '.dialogue:has-text("first page of the book") .next');
   await expect(page.locator('.dialogue')).toContainText('Car Two');
+  await expectCastInView(page, ['you', 'extra-pella']);
   await page.locator('[data-choice=car-' + car + ']').tap();
   const check = async () => {
     await expect(page.locator('.dialogue')).toContainText(line);

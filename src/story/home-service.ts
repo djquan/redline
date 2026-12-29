@@ -37,9 +37,10 @@ async function lastCall(d: Director, w: World) {
   await dressMarket(d, w);
   await d.showObject(`service-${service(w.tale.flags) ?? 'calls'}`, true, false);
   const desk = here(LUZ, 'luz', 4, 5, 2, 6);
-  await d.crowd([here(em, 'em', 2, 6, 4, 6), desk]);
-  await d.look({ x: 2.8, y: 5.4 }, 0.87);
-  const goodbye = await d.choose(em, 'He got through. He’s on his way. Will you be all right getting back?', [
+  await d.regroup([{ x: 3, y: 7 }]);
+  await d.crowd([here(em, 'em', 4, 6, 3, 7), desk]);
+  await d.look({ x: 3.5, y: 6.5 }, 0.44);
+  const goodbye = await d.choose({ ...em, acting: 'say-goodbye' }, 'The man with the suitcase got through. He’s on his way. Will you be all right getting back?', [
     { id: 'send-sign', text: '“I’ll let you know when I get there. Watch the window.”' },
     { id: 'stay-minute', text: '“In a minute. I don’t think we’ve ever said goodbye.”' },
   ]);
@@ -53,7 +54,7 @@ async function lastCall(d: Director, w: World) {
     await d.say(null, 'You offer your right hand. Em offers their left. ' + (traded
       ? 'Em changes hands first. “You gave up your right boot,” they say. “My turn.”'
       : 'You change hands. For the first time in your life you get to shake hands with your reflection.'));
-  } else await d.say(em, 'I’ll be looking. If there’s somebody else in the way, get them to pass it on.');
+  } else await d.say({ ...em, acting: 'say-goodbye' }, 'I’ll be looking. If there’s somebody else in the way, get them to pass it on.');
   await d.walk('extra-em', [{ x: 5, y: 3 }, { x: 6, y: 2 }]);
   const guests: Bystander[] = [desk, here(late, 'traveller', 12, 4, 13, 4)];
   await d.crowd(guests);
@@ -107,8 +108,8 @@ async function lastCall(d: Director, w: World) {
 }
 
 async function lendCar(d: Director, w: World): Promise<WorkCar> {
-  await d.look({ x: 7.5, y: 4.7 }, 0.79);
-  const use = await d.choose(MILLER, 'They’re letting us keep Car Two at Low Fell till the village dries out. If we take the seats out, what could we put in?', [
+  await d.look({ x: 7.42, y: 5.26 }, 0.55);
+  const use = await d.choose({ ...MILLER, acting: 'lend-car' }, 'We get to keep Car Two till the village dries out. Once we’ve got the seats out, what shall we put in?', [
     { id: 'car-kitchen', text: 'A kitchen. Feed everyone who comes to help.' },
     { id: 'car-repairs', text: 'A repair shop. See what we can save from the flood.' },
     { id: 'car-dance', text: 'Nothing. That’s a perfectly good dance floor.' },
@@ -144,9 +145,10 @@ async function oneShift(d: Director, w: World) {
   if (w.has('one-each')) crew.push({ ...here(BARBARA, 'barbara', 10, 4, 10, 3), holding: { off: 'truck-book' } });
   if (w.has('yellow-dog')) crew.push(here(dog, 'yellow', 8, 5, 8, 6));
   if (pupil) crew.push(here(pupil, 'pupil', 12, 4, 9, 4));
+  await d.regroup([{ x: 6, y: 6 }]);
   await d.crowd(crew);
   await d.showObject('flowers-case', true);
-  await d.look({ x: 8, y: 4 }, 1.21);
+  await d.look({ x: 11.84, y: 0.12 }, 0.4);
   await d.say(null, 'One more stop before you go. The school train is taking a work party back to Low Fell. There’s a new sign on the first car. ADULTS ONLY.');
   if (w.has('print-bike') || w.has('print-bell')) {
     await d.look({ x: 8, y: 4 }, 1.21, { acting: { stationPrint: w.has('print-bike') ? 'reply-bike' : 'reply-bell' } });
@@ -157,6 +159,7 @@ async function oneShift(d: Director, w: World) {
       await d.cue('all-clear');
     }
   }
+  await d.look({ x: 9.9, y: 3.64 }, 0.57);
   await d.say(FLOWERS, w.has('terms-pairs') ? w.has('one-each') ? 'Barbara drove us here. We had our first row about where to park.'
     : w.has('market-box') ? 'I’m picking my sister up after her shift. We’ve agreed we can get as far as the first stop without a row.'
     : 'I rang my sister. We had our first row before I’d finished giving her the directions. She’s coming.'
@@ -165,10 +168,11 @@ async function oneShift(d: Director, w: World) {
   if (w.has('flowers-claim') || w.has('flowers-witness') || w.has('cut-cars') || w.has('city-brake') || w.has('city-divide')) {
     await d.look({ x: 9.01, y: 3.15 }, 0.39);
     await d.say(null, w.has('flowers-sent') ? 'On the little red case, your half of the umbrella ticket. May has stitched the two halves back together.'
-      : w.has('city-divide') || w.has('city-brake') ? 'There’s a red case by May’s feet. “I went back for him,” she says. “Took the train down myself.”'
-      : 'May has a little red case on the platform beside her. A red umbrella on the tag. She turns both keys at once.');
+      : w.has('city-divide') || w.has('city-brake') ? 'The red case sits on a crate beside May. “I went back for him,” she says. “Took the train down myself.”'
+      : 'A little red case sits beside May. You know the umbrella on the tag. She turns both keys at once.');
     await d.showObject('flowers-open', true);
-    await d.say(null, 'Five jars of garden soil, each wrapped in a sock. A sixth holds her husband’s ashes. A strip of tape on the lid in his own handwriting. ROY.');
+    await d.look({ x: 9.01, y: 3.15 }, 0.39, { acting: 'sixth-jar' });
+    await d.say(null, 'Five jars of garden soil, each wrapped in a sock. In the sixth, her husband’s ashes. He wrote his own name on the tape. ROY.');
     await d.look({ x: 9.41, y: 3.43 }, 0.66);
     await d.say(FLOWERS, 'Roy used to say, “The day they let you drive, I’ll sit up front.” Well, scoot over, sweetheart. I’ll need to get at the brake.');
     w.flag('flowers-home');

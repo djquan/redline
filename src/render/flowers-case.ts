@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { batchSolids, box, cyl, mat, sign } from './solids';
+import { printedFace } from './closeup';
+import { batchSolids, box, cyl, mat } from './solids';
 
 export function flowersCase(platform: boolean) {
   const g = new THREE.Group(), lid = new THREE.Group();
@@ -59,8 +60,12 @@ export function flowersCase(platform: boolean) {
     cyl(jar, 0.206, 0.24, 0.12, 0, 0.47, 0, i === 5 ? brass : wood, 12);
     cyl(jar, 0.24, 0.24, 0.1, 0, 0.58, 0, i === 5 ? wine : brass, 12);
     if (i === 5) {
-      const label = new THREE.Mesh(new THREE.PlaneGeometry(0.49, 0.22), sign([{ text: 'ROY', size: 190, color: '#35203a' }], 0.49, 0.22, '#ffefd0'));
-      label.rotation.x = -Math.PI / 2;
+      const label = printedFace('roy-label', new THREE.PlaneGeometry(0.5, 0.29), 510, 240, g => {
+        g.fillStyle = '#ffefd0'; g.fillRect(0, 0, 510, 240);
+        g.strokeStyle = '#35203a'; g.lineWidth = 21; g.lineCap = 'round';
+        g.stroke(new Path2D('M62 201 L73 39 Q231 49 72 122 L157 196 M264 44 C182 22 160 210 247 196 C313 187 335 43 251 43 M356 47 L399 128 L456 36 M399 128 L389 200'));
+      });
+      label.rotation.set(-Math.PI / 2, 0.35, 0, 'YXZ');
       label.position.y = 0.684;
       jar.add(label);
     }

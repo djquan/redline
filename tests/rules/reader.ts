@@ -39,6 +39,7 @@ export async function read(seed: number, o: { afterActOne?: Tale; chapterLog?: (
     let world = new World(tale), met: Cast[] = [], scene = '', time: TimeOfDay = 'night';
     let bystanders: Bystander[] = [], markers: Hotspot[] = [];
     let gatherAt: Pt[] = [];
+    let solo = false;
     const log: Entry[] = [], start = structuredClone(tale);
     const wrong = (what: string) => problems.push(`${chapter.id}: ${what}`);
     const clean = (l: string) => { if (!l.trim() || /undefined|\[object|NaN|null/.test(l)) wrong(l); };
@@ -60,6 +61,7 @@ export async function read(seed: number, o: { afterActOne?: Tale; chapterLog?: (
       if (standing === 'camp' && scene !== 'siding' && scene !== 'tavern') wrong(`${who.name} speaks from camp`);
     };
     const enter = (id: string, t?: TimeOfDay, arrival?: Arrival) => {
+      solo = arrival === 'solo';
       gatherAt = []; bystanders = []; markers = []; scene = id; met = [];
       const set = SCENES[id]!;
       time = t ?? set.times[0]!;
@@ -98,7 +100,7 @@ export async function read(seed: number, o: { afterActOne?: Tale; chapterLog?: (
       },
       regroup: async marks => {
         const grid = buildGrid(SCENES[scene]!);
-        if (marks.length < world.party().length || new Set(marks.map(p => p.x + ',' + p.y)).size < marks.length ||
+        if (marks.length < (solo ? 1 : world.party().length) || new Set(marks.map(p => p.x + ',' + p.y)).size < marks.length ||
             marks.some(p => !grid.open(p) || bystanders.some(b => b.at.x === p.x && b.at.y === p.y))) wrong('blocked rendezvous');
         gatherAt = marks;
       },
@@ -161,7 +163,7 @@ export async function read(seed: number, o: { afterActOne?: Tale; chapterLog?: (
         if (!prop || !['chest', 'chest-gold', 'bell-trunk'].includes(prop.prop)) wrong('no lid here');
       },
       ferry: async n => { if (!['mall', 'saucer'].includes(scene) || (n !== null && (n < 0 || n > 3))) wrong('invalid crossing'); },
-      look: async () => {}, openExit: async () => { if (scene !== 'ruin' && scene !== 'metro' && scene !== 'crypt' && scene !== 'carriage' && scene !== 'lecture') wrong('no exit here'); }, signals: async () => { if (scene !== 'yard' && scene !== 'depot') wrong('no signals here'); }, departures: async () => { if (scene !== 'siding' && scene !== 'georgetown') wrong('no pylon here'); }, crowd: async people => { bystanders = people; }, gather: async () => {}, meet: async (foes) => { met = foes; },
+      look: async () => {}, openExit: async () => { if (scene !== 'ruin' && scene !== 'metro' && scene !== 'crypt' && scene !== 'carriage' && scene !== 'lecture') wrong('no exit here'); }, signals: async () => { if (scene !== 'yard' && scene !== 'depot') wrong('no signals here'); }, departures: async () => { if (scene !== 'siding' && scene !== 'georgetown') wrong('no pylon here'); }, crowd: async people => { bystanders = people; }, gather: async () => { solo = false; }, meet: async (foes) => { met = foes; },
       fight: async (foes, goal, twist, defeat) => {
         beat();
         if (foes.some((f) => !met.some((m) => m.name === f.name && m.id === f.id)) && !foes.some((f) => f.build)) wrong(`${scene} fights someone nobody saw`);

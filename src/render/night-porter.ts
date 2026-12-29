@@ -48,13 +48,20 @@ export function windowAnswer(at: THREE.Vector3, cast: ReadonlyMap<string, Perfor
 
 /** A reflection first puts out the opposite hand. Trading boots decides
  * which of the two breaks the symmetry for the handshake. */
-export function handshake(shot: 'mirror-hands' | 'em-changes' | 'you-change', at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, hero: string) {
+export function handshake(shot: 'say-goodbye' | 'mirror-hands' | 'em-changes' | 'you-change', at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, hero: string) {
   const rider = cast.get(hero)?.actor, em = cast.get('extra-em')?.actor;
   if (!rider || !em) return;
   const scale = rider.look.scale, span = 0.52 * scale;
   const x = 8.71, z = 14.98;
   const youBack = rider.takeMark(x - span, z + span, 2.34, { 'spine.quaternion': e(0.028) });
   const emBack = em.takeMark(x + span, z - span, -0.76, { 'spine.quaternion': e(0.028) });
+  if (shot === 'say-goodbye') {
+    at.set(x, 1.18 * scale, z);
+    return closeUp(cast, [rider, em], {
+      nameSide: 'above', framing: frame(5.24 * scale, 3.97 * scale),
+      tick() {}, dispose() { youBack(); emBack(); },
+    });
+  }
   const youLook = turn(rider, 'head', e(-0.08, -0.13), e(0.1, -0.22, -0.11));
   const emLooks = turn(em, 'head', e(-0.08, 0.13), e(0.1, 0.22, 0.14));
   const near = new THREE.Vector3(0.64, -1, 0.64), far = new THREE.Vector3(-0.64, -1, -0.64);
