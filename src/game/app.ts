@@ -18,7 +18,7 @@ import { Sound } from '../audio/sound';
 import { Stage } from '../render/stage';
 import { recipeFor } from '../story/recipes';
 import { willing } from '../story/doors';
-import { isPloverMove, isBagLocation, isBlueMove, isGreenMove, isRoofMove, isSudsMove } from '../story/director';
+import { DEFEAT_CHOICES, isPloverMove, isBagLocation, isBlueMove, isGreenMove, isRoofMove, isSudsMove } from '../story/director';
 import type { Chapter, Cut, Director, Fought, Prompt, Speaker, StoryObject } from '../story/director';
 import { type Stage as Staged, encounterKey, fightResult, journaled, luckOf } from '../story/journal';
 import { type CarriedLetter, type Channel, markEnding } from '../story/letters';
@@ -1313,11 +1313,10 @@ export class App {
             return result;
           }
           falls++;
-          const again = defeat === 'let-go'
-            ? 'Time slips back to the first blow. You can let your companions walk away alive and continue without them.'
-            : 'Then it’s a little while ago, and you’re on your feet, and nobody else seems to find that strange.';
+          const choice = defeat && DEFEAT_CHOICES[defeat];
+          const again = choice?.text ?? 'Then it’s a little while ago, and you’re on your feet, and nobody else seems to find that strange.';
           const lighter = eased(foes, goal), answers: [string, string][] = [['again', 'Try again']];
-          if (defeat === 'let-go') answers.push(['yield', 'Let them go alive']);
+          if (choice) answers.push(['yield', choice.button]);
           if (this.world!.tale.pack?.length) answers.push(['gear', 'Change gear']);
           if (lighter) answers.push(['ease', 'Try with one fewer foe']);
           if (save.settings.challenge !== 'easy') answers.push(['gentle', 'Play on Gentle']);

@@ -57,6 +57,9 @@ export const OTHER_SIDE: Chapter = {
     await d.say(null, `Three weeks later. ${openingCall(w)}`);
     if (attendant === JOAN) await d.say(phone, 'Joan Bird. I took over Denise Okafor’s shift. Your number’s on a piece of tape under her desk. It says “In case it happens again.”');
     else if (lost) await d.say(phone, 'Denise Okafor, Farragut North. Sorry, I don’t know who I’m calling. I found your number in my own handwriting. Three times.');
+    else if (w.has('denise-held')) await d.say(phone, end === 'relieved'
+      ? 'Driver, keep those doors shut. It’s Denise. The boy with the dog said I should call you. He saw you put your hands up.'
+      : 'It’s Denise. I tried four numbers before yours. The boy with the dog said to try you. He saw you put your hands up.');
     else await d.say(phone, end === 'relieved' ? 'Driver? Leave the doors shut. I mean it.' : 'It’s Denise. Can you come down here?');
     const ask = await d.choose(phone, 'There’s a little girl on the other platform. She’s been there since Tuesday.', [
       { id: 'cross', text: 'Go across and get her.' },

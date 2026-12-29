@@ -112,7 +112,21 @@ export type Tone = 'flirt' | 'blood';
 export interface Choice { id: string; text: string; gearHint?: () => string; dish?: Recipe['id']; stamp?: Stamp; coin?: number; check?: { skill: Skill; dc: number; by?: string }; tone?: Tone; /** Why this one is on offer at all, such as your background or a friend. */ why?: string }
 /** `passed` is set only when the choice called for a roll. */
 export interface Chosen { id: string; passed?: boolean; by?: Creature }
-/** How a won fight went. `falls` counts the times the party lost first, `fallen` names everyone with a name who died, on either side, and `living` counts everyone who died and was alive to begin with, not counting beasts. */
+
+/** Accept the loss and continue down a different branch of the story. */
+export const DEFEAT_CHOICES = {
+  'let-go': {
+    text: 'Time slips back to the first blow. You can let your companions walk away alive and continue without them.',
+    button: 'Let them go alive',
+  },
+  'stand-down': {
+    text: 'Time slips back to the first blow. You can back down. Denise and the passengers will live, but she won’t help you hold the doors.',
+    button: 'Leave the passengers alone',
+  },
+};
+export type DefeatChoice = keyof typeof DEFEAT_CHOICES;
+
+/** How a fight ended. `falls` counts the times the party lost first, `fallen` names everyone with a name who died, on either side, and `living` counts everyone who died and was alive to begin with, not counting beasts. */
 export interface Fought {
   caught?: true; aid?: Aid; loot?: Spoils; falls: number; fallen: string[]; living: number;
   /** Hostiles reduced to zero HP. Absent in older journals. */
@@ -180,7 +194,7 @@ export interface Director {
   /** Fills in the crowd. They leave when a fight starts. */
   crowd(people: Bystander[]): Promise<void>;
   /** The cast is written for four heroes and shrinks to fit fewer. */
-  fight(foes: Cast[], goal?: Goal, twist?: Twist, defeat?: 'let-go'): Promise<Fought>;
+  fight(foes: Cast[], goal?: Goal, twist?: Twist, defeat?: DefeatChoice): Promise<Fought>;
   /** Brings the people on the map in line with who is in the party now. */
   gather(): Promise<void>;
   /** Everyone is about to go up a level. The player picks what they learn, by who. */

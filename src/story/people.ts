@@ -6,7 +6,7 @@ import { SeededRng } from '../rules/core';
 import type { Pt } from '../rules/grid';
 import type { Goal } from '../rules/encounter';
 import type { Cast } from '../rules/monster';
-import type { Bystander, Choice, Director, Fought, Speaker } from './director';
+import type { Bystander, Choice, DefeatChoice, Director, Fought, Speaker } from './director';
 import { type Mate, type World, buildOf, firstName, namesOf } from './world';
 
 const look = (o: Partial<Look> & Pick<Look, 'body'>): Look => ({ skin: SKINS[1]!, hair: HAIRS[1]!, cloth: CLOTHS[7]!, accent: CLOTHS[8]!, scale: 1, headgear: false, cape: false, features: [], ...o });
@@ -53,8 +53,8 @@ export const as = (m: Mate): Person => { const { name, look: l } = buildOf(m); r
 const REMEMBERED: Record<string, string> = { [VANE.name]: 'vane', [DENISE.name]: 'denise', [VELL.name]: 'vell', [KEEPER.name]: 'keeper', [RAY.name]: 'ray', [DREG.name]: 'dreg', Nettle: 'nettle' };
 
 /** A fight, and everything the world learns from it. */
-export async function battle(d: Director, w: World, foes: Cast[], goal?: Goal, twist?: Twist): Promise<Fought> {
-  const r = await d.fight(foes, goal, twist);
+export async function battle(d: Director, w: World, foes: Cast[], goal?: Goal, twist?: Twist, defeat?: DefeatChoice): Promise<Fought> {
+  const r = await d.fight(foes, goal, twist, defeat);
   for (const name of r.fallen) if (REMEMBERED[name]) w.bury(REMEMBERED[name]);
   w.afterFight(r); w.board(r.living);
   return r;

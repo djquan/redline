@@ -9,7 +9,7 @@ import type { Cast } from '../../src/rules/monster';
 import { MONSTERS } from '../../src/rules/data/monsters';
 import { PREMADES, randomBuild } from '../../src/rules/premades';
 import type { Hotspot } from '../../src/game/explore';
-import type { Arrival, Bystander, Choice, Director, Fought } from '../../src/story/director';
+import type { Arrival, Bystander, Choice, DefeatChoice, Director, Fought } from '../../src/story/director';
 import { type Entry, journaled, luckOf } from '../../src/story/journal';
 import { spoils } from '../../src/story/pack';
 import { ACT_ONE, STORY } from '../../src/story/story';
@@ -17,7 +17,7 @@ import { MATES, type Mate, World, buildOf, newTale } from '../../src/story/world
 import { SCENES, type TimeOfDay, buildGrid } from '../../src/world/scenes';
 
 export interface Fight { chapter: string; scene: string; time: TimeOfDay; gatherAt?: Pt[]; foes: Cast[]; goal: Goal | undefined; twist: Twist | undefined; level: number }
-export type Play = (fight: Fight, world: World, luck: string[], defeat?: 'let-go') => Fought | undefined;
+export type Play = (fight: Fight, world: World, luck: string[], defeat?: DefeatChoice) => Fought | undefined;
 /** What a reader leans towards. Anything the lean has no view on is decided at random. */
 export type Lean = (choices: Choice[], w: World) => string | undefined;
 export const kind: Lean = (cs) => cs.find((c) => ['back', 'keys', 'badge', 'talk', 'tell', 'hold', 'sorry', 'come', 'share'].includes(c.id) && !c.tone)?.id;

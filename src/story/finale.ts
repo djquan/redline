@@ -22,10 +22,10 @@ import { mutiny } from './city';
 import { ABERNATHY, ALDIS, CAROL, MOTHER, DENISE, DREG, EDE, HESSA, HOB, JULES, JUNE, MOTORMAN, NETTLE, RAY, TOMAS, TRAVELLER, VANE, VELL, VOICE, VOLUNTEERS, WET_HAT, WORKER, as, battle, chorus, crowd, only, spoken } from './people';
 import { MATES, type Mate, type World, firstName, namesOf } from './world';
 
-const LAST_CREW: Cast[] = [{ id: 'wight', ...DRIVER, easeBy: [2, 1], at: { x: 14, y: 4 }, feats: [...DRIVER.feats, 'timetable'], hp: 20 }, { id: 'skeleton-guard' }, { id: 'zombie-shambler', round: 3 }];
+const LAST_CREW: Cast[] = [{ id: 'wight', ...DRIVER, easeBy: [3, 1], hpByParty: [11], at: { x: 14, y: 4 }, feats: [...DRIVER.feats, 'timetable'], hp: 20 }, { id: 'skeleton-guard' }, { id: 'zombie-shambler', round: 3 }];
 const MILO: Required<Speaker> = { name: 'Milo', look: { ...WORKER, body: 'Rogue', hair: '#432d27', cloth: '#efaa38', scale: 0.72, features: ['oilskin'] } };
 const NURSE: Required<Speaker> = { name: 'A nurse, still in scrubs', look: { ...TRAVELLER, cloth: '#3f8f8a' } };
-const PLATFORM: Cast[] = [{ id: 'ruffian-foe', name: DENISE.name, look: DENISE.look, hp: 27, easeBy: [1, 0] }, { id: 'cultist', hp: 13, name: 'Somebody’s father', look: VANE.look }, { id: 'cultist', hp: 13, ...NURSE }];
+const PLATFORM: Cast[] = [{ id: 'ruffian-foe', name: DENISE.name, look: DENISE.look, hp: 27, easeBy: [2, 0], hpByParty: [12] }, { id: 'cultist', hp: 13, name: 'Somebody’s father', look: VANE.look }, { id: 'cultist', hp: 13, ...NURSE }];
 export const SELA: Required<Speaker> = { name: 'Sela', look: { ...TRAVELLER, body: 'Rogue', cloth: '#3f6374', hair: '#52271c', accent: '#d6a54c', features: ['glow', 'satchel'] } };
 const ghost = (who: Required<Speaker>): Required<Speaker> => ({ name: who.name, look: { ...who.look, features: [...who.look.features, 'glow'] } });
 
@@ -145,7 +145,7 @@ export const LAST_TRAIN: Chapter = {
       await d.meet([LAST_CREW[0]!, { id: 'skeleton-guard', name: 'Ticket collector' }]);
       await d.look({ x: 14, y: 4 }, 0.5, { acting: 'on-the-step' });
       await d.say(null, 'Behind him, the skeleton with the ticket punch sits down on the step, and the two passengers holding the rail let go of it.');
-    } else await battle(d, w, eased ? [{ ...LAST_CREW[0]!, feats: DRIVER.feats, easeBy: [1, 0] }, ...LAST_CREW.slice(1)] : LAST_CREW, { kind: 'leader', id: 'foe-0' });
+    } else await battle(d, w, eased ? [{ ...LAST_CREW[0]!, feats: DRIVER.feats }, ...LAST_CREW.slice(1)] : LAST_CREW, { kind: 'leader', id: 'foe-0' });
     await d.meet([]);
     await d.crowd([...platform(w), { ...driver(w), id: 'extra-driver', at: { x: 13, y: 5 }, facing: { x: 9, y: 7 } }]);
     await d.look({ x: 13, y: 5 }, 0.8, { acting: 'step-aside' });
@@ -278,10 +278,27 @@ async function fillIt(d: Director, w: World) {
   await d.meet(PLATFORM);
   if (w.has('riders-lost')) await d.say(DENISE, 'I had a key to that car door, and I let you leave them. That’s mine. I’m not doing it twice.');
   else await d.say(DENISE, w.has('riders-saved') ? 'You went back for four strangers. I saw you do it. Where did you go?' : 'Then you come through me. I’ve held this platform for nineteen years.');
-  await battle(d, w, PLATFORM);
+  const result = await battle(d, w, PLATFORM, undefined, undefined, 'stand-down');
+  if (result.yielded) {
+    w.unflag('cause');
+    w.unflag('denise-trusts');
+    w.flag('denise-held');
+    w.did('Denise stopped you at Farragut North. You left the passengers alone.');
+    await d.crowd(platform(w));
+    await d.look({ x: 8, y: 10 }, 0.62);
+    await d.say(null, 'You’re back at the first blow. This time you show her two empty hands. She makes you turn them over.');
+    await d.say(DENISE, 'You stay where I can see you. I won’t be holding those doors for you. I’ve got people to look after.');
+    return;
+  }
   w.bury('denise'); w.flag('platform-blood'); w.did('You filled the last seats at Farragut North.');
+  const left = platform(w, need).filter(p => !p.name || p.id === 'extra-milo' || p.id === 'extra-biscuit');
+  await d.crowd(left);
   await d.say(null, 'She goes down holding the radio, and it goes on asking her, politely, to repeat that.');
-  if (!w.full) { w.board(w.seats - 1); await d.say(null, 'The others don’t fight. You ask their names. You hear yourself being gentle. You leave the boy, and the dog, and you’ll never know whether that was mercy or whether you’d only finished counting.'); }
+  if (!w.full) {
+    w.board(w.seats - 1);
+    await d.look(left.find(p => p.id === 'extra-milo')!.at, 0.51);
+    await d.say(null, 'The others don’t fight. You ask their names. You hear yourself being gentle. You leave the boy, and the dog, and you’ll never know whether that was mercy or whether you’d only finished counting.');
+  }
   await chorus(d, w, { ilyrene: 'It checks. It checks. I keep saying that. I’ve stopped being able to hear it.', brannoch: 'May the coals keep you. May the coals keep you. May the... give me a minute. There’s a lot of them.', grukka: 'I counted, too. I’ll carry half. Don’t argue.', maren: 'Look at them. No. Look. That’s the price, and you’re going to know what it was.', pip: 'I said I’d see it. I’ve seen it. Don’t talk to me tonight.', fizzwick: 'I’m going to write every name down. I’m going to make it scan.' }, 3);
 }
 const neighbors = { aldis: ALDIS, carol: CAROL, miriam: { ...MOTHER, name: 'Miriam' } };

@@ -98,6 +98,16 @@ test('the balance sweep covers every level including both Motorman routes withou
   expect(new Set(samples.map(f => f.level))).toEqual(new Set([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]));
   const drivers = samples.filter(f => f.chapter === 'last-train' && f.foes[0]?.id === 'wight');
   expect(drivers).toHaveLength(2);
+  const express = drivers.find(f => f.foes[0]!.feats?.includes('timetable'))!;
+  const relieved = drivers.find(f => !f.foes[0]!.feats?.includes('timetable'))!;
+  const platform = samples.find(f => f.chapter === 'last-train' && f.foes[0]?.id === 'ruffian-foe')!;
+  for (const size of [1, 2, 3, 4]) {
+    // Convincing him to stay down must never make him hit harder.
+    const boss = fit(express.foes, size, express.level)[0]!;
+    expect(fit(relieved.foes, size, relieved.level)[0]).toEqual({ ...boss, feats: ['conducts'] });
+    expect(spawnGroup([boss])[0]!.level).toBe([3, 5, 6, 6][size - 1]);
+    expect(fit(platform.foes, size, platform.level)[0]!.against).toBe(size === 1 ? 2 : 4);
+  }
   expect(samples.some(f => f.foes.some(c => c.build))).toBe(false);
 }, 30_000);
 
@@ -129,4 +139,24 @@ test('journey simulations can try new finds or the pack’s own suggestions with
   const planned = suggest(w.tale, w.party()).flatMap(p => p.items.map(i => [i.id, p.hero.id]));
   expect(fit('outfit')).toEqual(Object.fromEntries(planned));
   expect(w.tale).toEqual(before);
+});
+
+test('Denise can win the platform and remember it when she asks for help three weeks later', async () => {
+  const play = async (quit: number) => read(40, {
+    fullCampaign: true, through: 'other-side', quit,
+    play(f, w, _luck, defeat) {
+      if (f.chapter !== 'last-train' || f.foes[0]?.id !== 'ruffian-foe') return;
+      expect(defeat).toBe('stand-down');
+      expect(w.has('denise-trusts')).toBe(true);
+      return { yielded: true, falls: 1, living: 0, fallen: [] };
+    },
+  });
+  const trip = await play(0);
+  expect(trip.problems).toEqual([]);
+  expect(trip.tale.flags).toContain('denise-held');
+  for (const flag of ['denise-trusts', 'platform-blood', 'cause']) expect(trip.tale.flags).not.toContain(flag);
+  expect(trip.tale.slain).not.toContain('denise');
+  expect(trip.lines.join(' ')).toContain('empty hands');
+  expect(trip.lines.join(' ')).toContain('He saw you put your hands up');
+  expect((await play(0.15)).tale).toEqual(trip.tale);
 });

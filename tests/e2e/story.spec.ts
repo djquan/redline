@@ -557,3 +557,22 @@ test('two ticket deliveries open the cab, leave a keepsake and bring a real houn
   await expect(page.locator('.dialogue')).toContainText('need a hole');
   expect(await checkPlatform()).toEqual([1.94, true]);
 });
+
+test('the last passengers board under force but Milo and Biscuit stay behind', async ({ page }) => {
+  await openStory(page, 'last-train', tale([], w => { w.tale.level = 4; w.flag('cause'); }), 11, { challenge: 'easy' });
+  await tell(page, [/I’m taking them with me/], async () => !!await page.locator('.dialogue:has-text("She goes down")').count());
+  const line = page.locator('.dialogue');
+  await line.locator('.next').click();
+  await expect(line).toContainText('You leave the boy');
+  const witnesses = () => page.evaluate(() => ['extra-milo', 'extra-biscuit', 'extra-denise'].map(id =>
+    window.redline.stage.units.get(id)?.actor.root.visible ?? false));
+  expect(await witnesses()).toEqual([true, true, false]);
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).click();
+  await expect(line).toContainText('You leave the boy');
+  expect(await witnesses()).toEqual([true, true, false]);
+  const { tale: after } = await saved(page);
+  expect(after.slain).toContain('denise');
+  expect(after.flags).toContain('platform-blood');
+  expect(after.flags).not.toContain('denise-held');
+});

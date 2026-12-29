@@ -1,6 +1,6 @@
 import { SeededRng } from '../rules/core';
 import { isHero, isUndead, type Ties } from '../rules/creature';
-import type { Fought } from '../story/director';
+import type { DefeatChoice, Fought } from '../story/director';
 import { gear, spoils, supplies } from '../story/pack';
 import type { World } from '../story/world';
 import { rider, type Rider } from './run';
@@ -34,7 +34,7 @@ export function storyCrew(w: World, luck?: readonly string[]): TravellingHero[] 
 
 /** Count the creatures who actually fell. A win by objective can leave both
  * friends and hostiles alive, even if they were in the original cast. */
-export function storyVictory(w: World, fight: Timeline, chapter: string | null, falls: number, defeat?: 'let-go'): Fought {
+export function storyVictory(w: World, fight: Timeline, chapter: string | null, falls: number, defeat?: DefeatChoice): Fought {
   const { e, plan, report: { aid, caught, lifted } } = fight;
   const dead = e.creatures.filter(c => !isHero(c) && c.hp <= 0);
   const defeated = dead.filter(c => c.side === 'foe').length;

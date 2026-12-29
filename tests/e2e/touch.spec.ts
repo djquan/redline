@@ -19819,3 +19819,49 @@ test('the relief shift · take over from the stove and use the heel vent under t
   await expect(page.locator('.story-items')).toContainText('Rosa’s insoles');
   await expect(page.locator('.story-items')).toContainText('lift');
 });
+
+test('Denise holds the platform · stand down, leave the passengers free and face the driver', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 570 });
+  const start = tale([], w => { w.tale.level = 4; w.flag('cause'); w.flag('denise-trusts'); });
+  await openStory(page, 'last-train', start, 11, { challenge: 'hard' });
+  await reach(page, '[data-choice=nice]');
+  await reach(page, '[data-choice=do]');
+  await reach(page, '.dialogue:has-text("nineteen years") .next');
+  const end = page.locator('.end:visible'), loss = page.locator('.modal:visible');
+  for (let i = 0; i < 20; i++) {
+    await end.or(loss).first().waitFor();
+    if (await loss.count()) break;
+    await end.tap();
+    await page.waitForTimeout(300);
+  }
+  await expect(loss).toContainText('Denise');
+  await page.getByRole('button', { name: 'Leave the passengers alone' }).tap();
+  const talk = page.locator('.dialogue');
+  await expect(talk).toContainText('empty hands');
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(talk).toContainText('empty hands');
+  expect(await page.evaluate(() => ['extra-denise', 'extra-milo', 'extra-biscuit'].every(id =>
+    window.redline.stage.units.get(id)?.actor.root.visible))).toBe(true);
+  await talk.locator('.next').tap();
+  await expect(page.locator('.speaker-name')).toHaveText('Denise Okafor');
+  await expect(talk).toContainText('holding those doors');
+  await reach(page, '.dialogue:has-text("write it up") .next');
+  await expect(page.locator('[data-choice=tired]')).toBeVisible();
+  const { tale: after } = await saved(page);
+  expect(after.flags).toContain('denise-held');
+  expect(after.flags).not.toContain('denise-trusts');
+  expect(after.slain).toEqual([]);
+  expect([after.falls, after.aboard, after.silver]).toEqual([1, start.aboard, start.silver]);
+});
+
+test('Milo remembers the empty hands when Denise calls about the other platform', async ({ page }) => {
+  await page.setViewportSize({ width: 895, height: 615 });
+  await openStory(page, 'other-side', tale([], w => { w.tale.level = 4; w.end('open'); w.flag('denise-held'); }));
+  await page.locator('.dialogue .next').tap();
+  await expect(page.locator('.speaker-name')).toContainText('Denise Okafor');
+  await expect(page.locator('.dialogue')).toContainText('four numbers');
+  await expect(page.locator('.dialogue')).toContainText('He saw you put your hands up');
+  await reach(page, '[data-choice=platform]');
+  await expect(page.locator('.dialogue')).toContainText('my supervisor');
+});
