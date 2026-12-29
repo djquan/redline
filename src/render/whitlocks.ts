@@ -3,7 +3,7 @@ import { closeUp, e, frame, turn, type Performer, type Performance } from './per
 import { mat } from './solids';
 
 const { smoothstep } = THREE.MathUtils;
-type Call = 'market-plug' | 'market-call' | 'market-father' | 'left-at-the-phone' | 'dial-home' | 'pick-up' | 'yes-love' | 'the-kitchen' | 'nine-seconds' | 'hang-up';
+type Call = 'porter-call' | 'market-plug' | 'market-call' | 'market-father' | 'left-at-the-phone' | 'dial-home' | 'pick-up' | 'yes-love' | 'the-kitchen' | 'nine-seconds' | 'hang-up';
 
 /** One flexible lead, including the loop of slack when the receiver is back on the hook. */
 export class PhoneCord extends THREE.InstancedMesh {
@@ -72,15 +72,16 @@ export function yardLine(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>
 
 export function atPhone(shot: Call, at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, set: THREE.Object3D, hero: string): Performance | undefined {
   const echo = shot === 'left-at-the-phone';
-  const father = shot === 'market-father', market = shot === 'market-call' || shot === 'market-plug';
-  const clerk = cast.get(market ? hero : father ? 'extra-apples' : echo ? 'extra-reflection' : 'extra-arthur')?.actor;
+  const father = shot === 'market-father', privateCall = father || shot === 'porter-call';
+  const market = shot === 'market-call' || shot === 'market-plug';
+  const clerk = cast.get(market ? hero : father ? 'extra-apples' : privateCall ? 'extra-em' : echo ? 'extra-reflection' : 'extra-arthur')?.actor;
   const em = market ? cast.get('extra-em')?.actor : undefined;
   const phone = set.getObjectByName('payphone');
   const receiver = phone?.getObjectByName('blue-receiver'), cord = phone?.getObjectByName('phone-cord');
   const watch = phone?.getObjectByName('whitlocks-minute');
   const hand = clerk?.grip('main');
   if (!clerk || !phone || !receiver || !(cord instanceof PhoneCord) || !hand || !watch) return;
-  watch.visible = !echo && !market && !father;
+  watch.visible = !echo && !market && !privateCall;
   const home = receiver.position.clone(), rest = receiver.quaternion.clone();
   const booth = phone.getWorldPosition(new THREE.Vector3());
   const returnEm = em?.takeMark(booth.x - 2.63, booth.z + 1.26, 1.66, {
@@ -94,7 +95,7 @@ export function atPhone(shot: Call, at: THREE.Vector3, cast: ReadonlyMap<string,
     lead.position.z = 0.62 + distance / 2;
     lead.scale.y = 0.04 + distance;
   }
-  const reset = clerk.takeMark(booth.x - (father ? 0 : 1.23), booth.z + (father ? 2 : 0.8), father ? 1.97 : 1.35, {
+  const reset = clerk.takeMark(booth.x - (privateCall ? 0 : 1.23), booth.z + (privateCall ? 2 : 0.8), privateCall ? 1.97 : 1.35, {
     'lowerarml.quaternion': e(-0.18, 0, 0.62),
   });
   const arm = turn(clerk, 'upperarmr', e(2.88, 0, 0.37), e(1.96, 0, 0.72));
@@ -106,9 +107,9 @@ export function atPhone(shot: Call, at: THREE.Vector3, cast: ReadonlyMap<string,
   let time = 0, second = false;
   at.copy(booth).add(new THREE.Vector3(echo ? -1.38 : -0.64, 1.42, 0.54));
   if (market) at.copy(booth).add(new THREE.Vector3(-1.16, 1.36, 0.77));
-  if (father) at.copy(booth).add(new THREE.Vector3(0, 1.54, 1.21));
+  if (privateCall) at.copy(booth).add(new THREE.Vector3(0, 1.54, 1.21));
   return closeUp(cast, em ? [clerk, em] : [clerk], {
-    featured: phone, nameSide: 'above', framing: echo ? frame(5.68, 4.48) : market || father ? frame(5.32, 4.61) : frame(4.36, 3.96),
+    featured: phone, nameSide: 'above', framing: echo ? frame(5.68, 4.48) : market || privateCall ? frame(5.32, 4.61) : frame(4.36, 3.96),
     page(n) { second = n === 2; time = 0; },
     tick(dt, still) {
       time += dt;

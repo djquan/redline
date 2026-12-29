@@ -7,7 +7,7 @@ import { here } from './number-six';
 import { JOAN } from './other-side';
 import { DENISE } from './people';
 import { FOURTH_ACT } from './school';
-import { GIFTS, type Gift, service, type Service } from './services';
+import { PORTER_NUMBER, GIFTS, type Gift, service, type Service } from './services';
 import type { World } from './world';
 
 async function upstairs(d: Director, w: World, em: Required<Speaker>) {
@@ -49,16 +49,24 @@ async function gloves(d: Director, w: World, em: Speaker, link: Service) {
   const station = w.dead('denise') ? JOAN : DENISE;
   const agent = { ...station, name: station.name + ' · on the phone' };
   if (link === 'post') {
+    const counter = { x: 2.3, y: 5.15 };
+    await d.look(counter, 0.83, { acting: 'six-fingers' });
     await d.say(null, 'Em puts a piece of paper under the pen and draws a yellow glove. Six fingers. The pen draws it again. Five.');
+    await d.look(counter, 0.83, { acting: 'five-back' });
     await d.say(em, 'She’s there. Look. Every night I’d put an extra finger on the glass and she’d rub it out.');
-    await d.say(null, 'In beautiful backwards writing, “You owe me a week’s cleaning.”');
+    await d.look(counter, 0.83, { acting: 'cleaning-bill' });
+    await d.say(null, 'In beautiful backwards writing, “You owe me a week’s cleaning.” Em moves their thumb. Underneath, in much smaller letters, “Missed you.”');
+    await d.look(counter, 0.83);
   } else if (link === 'radio') {
     await d.say(em, 'Good evening. If you’re wearing yellow gloves and you work nights on the inside of a window, would you please bang on the glass?');
     await d.say(agent, 'I’ve got one here at Farragut North. Hold on, I’ll get the mike up to the window.');
+    await d.look({ x: 2, y: 6 }, 0.63, { acting: 'little-laugh' });
+    await d.cue('glass-taps');
     await d.say(null, 'Three sharp blows, an almighty squeak and a little laugh. Em puts both hands over their mouth.');
   } else {
-    await d.say(agent, 'Right. Phone against the window, just like you asked. If anybody needs me I’ll be over by the stairs.');
-    await d.say(em, 'Are you there? It’s me. Six Fingers.');
+    await d.say({ ...agent, acting: 'porter-call' }, 'Right. Phone against the window, just like you asked. If anybody needs me I’ll be over by the stairs.');
+    await d.say({ ...em, acting: 'porter-call' }, 'Are you there? It’s me. Six Fingers.');
+    await d.look({ x: 2, y: 6 }, 0.63, { acting: 'wet-scarf' });
     await d.say(null, 'Em turns away. When the curtain opens again there’s a wet patch on the shoulder of the red scarf.');
   }
 }
@@ -75,13 +83,14 @@ async function downstairs(d: Director, w: World, em: Required<Speaker>) {
   await d.say(em, 'There’s a woman at Farragut North. She cleans the windows. At the end of her shift she goes home, but her reflection goes on doing the insides.');
   await d.say(em, 'She used to come and sit with me. I never got to tell her I was leaving.');
   await gloves(d, w, em, link);
+  w.flag('yellow-gloves');
   await d.say(em, 'I asked if she wanted to come through. She likes it in there. She’s got the whole station to herself for four hours a night.');
   await d.say(em, 'But there’s a man seven windows down with a suitcase. He’s been trying to get our attention for a week.');
   await d.look({ x: 3, y: 5.62 }, 0.65);
-  await d.say(LUZ, 'Give him the number. I’ll put him straight through.');
-  await d.say(null, 'Em lays a finger on the last digit. Three.');
-  await d.say(em, 'I’ll go up and get it. Wait.');
-  w.flag('yellow-gloves');
+  await d.say(LUZ, 'Give him your number, Em. I’ll put him straight through to the clock room.');
+  await d.say(null, 'Em takes out the little slip from the Receiver. ' + PORTER_NUMBER + '. A finger on the last digit. Three. Somewhere above you a phone rings.');
+  await d.cue('ringback');
+  await d.say(em, 'That’s mine! I’ll go up and get it. Wait for me.');
   w.did('Em found the friend who kept them company behind the glass. Seven windows down, a man needs a hand.');
 }
 

@@ -7,7 +7,7 @@ import { birdNote } from './paper-birds';
 import { lostMorning } from './mornings';
 import { rayName } from './bell-pup';
 import { breadNote, invitation } from './guest-list';
-import { service, SERVICES, gift, GIFTS } from './services';
+import { PORTER_NUMBER, service, SERVICES, gift, GIFTS } from './services';
 import type { End } from './letters';
 import { MATES, firstName, type Mate } from './companions';
 import { TRANSFERS, type Line } from './plover';
@@ -96,7 +96,7 @@ const crossing: Record<Line, string> = {
   silver: 'Use Joe’s key to stop the gate for one minute.',
 };
 
-export type CityPicture = 'first-catch' | 'hem' | 'survey' | 'charcoal' | 'pica' | 'postage' | 'permission' | 'proof' | 'rubbing';
+export type CityPicture = 'six-fingers' | 'first-catch' | 'hem' | 'survey' | 'charcoal' | 'pica' | 'postage' | 'permission' | 'proof' | 'rubbing';
 
 export function cityPapers(t: Tale) {
   const has = (key: string) => t.flags.includes(key);
@@ -160,6 +160,8 @@ export function cityPapers(t: Tale) {
   if (has('birthday-list')) items.unshift({ icon: 'note', name: 'Em’s guest list', text: invitation(t), picture: has('em-signed') || windowSign(t) ? 'charcoal' : undefined });
   if (has('first-catch')) items.push({ icon: 'note', name: 'Harry’s first catch', picture: 'first-catch',
     text: 'The carbon copy of the very first Letter Train delivery. Harry drew his father a fish. Two pounds. Three pounds. Five pounds.' });
+  if (link === 'post' && has('yellow-gloves')) items.push({ icon: 'note', name: 'Six Fingers', picture: 'six-fingers',
+    text: 'Em drew six fingers. The woman inside the glass sent back five. “You owe me a week’s cleaning.” Down in the corner, “Missed you.”' });
   if (link) items.push({ icon: 'route', name: SERVICES[link].name, text: SERVICES[link].note });
   if (has('bag-waiting')) items.push({ icon: 'note', name: 'The blue school bag', text: has('two-invites')
     ? 'May left it with Luz at Lost Property. The strap has two initials in purple ink.' : 'Luz has the bag May caught at the lift. Check back at Lost Property in Union Market.' });
@@ -173,7 +175,7 @@ export function cityPapers(t: Tale) {
   if (has('lock-open')) {
     const present = gift(t.flags);
     const name = has('em-home') ? 'Em · The Clock Room' : has('em-called') ? 'Em · Farragut North' : 'Esther Lane · The signal box';
-    const text = has('em-home') && present ? 'Night porter, Union Market. Three flights up. ' + GIFTS[present].home
+    const text = has('em-home') && present ? 'Night porter, Union Market. Three flights up. Dial ' + PORTER_NUMBER + '. ' + GIFTS[present].home
       : has('em-out') ? 'Em has a phone number, a red scarf and a way out of the glass. They’re looking for somewhere to live.'
       : has('called-zero') ? 'The Receiver thinks Em is a message you left on the phone. The dial has reached zero.'
       : has('heard-blue') ? 'A rule for twins. If two people can speak at the same time, they each get a line.'

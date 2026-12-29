@@ -22914,3 +22914,117 @@ for (const [width, height, still] of [[344, 659, false], [731, 400, true]] as co
     await expect.poll(() => page.evaluate(() => window.redline.stage.world.getObjectByName('blue-receiver')!.position.toArray())).toEqual([-0.36, 1.84, 0.37]);
   });
 }
+
+for (const [width, height, still] of [[344, 681, false], [750, 397, true]] as const) {
+  test(`Six Fingers · turn the Letter Train reply over · ${width}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await openStory(page, 'clock-room', tale(['maren', 'grukka'], w => {
+      w.end('open'); w.tale.level = 10;
+      for (const f of ['wire-post', 'market-back', 'em-out', 'first-catch']) w.flag(f);
+    }), 42, { largeText: true, reduceMotion: still, pace: 2 });
+    await reach(page, '[data-choice=quilt]');
+    await reach(page, '[data-choice=em-family]');
+    await reach(page, '.dialogue:has-text("I was leaving") .next');
+    const talk = page.locator('.dialogue');
+    await expect(talk).toContainText('Six fingers');
+    const drawing = () => page.evaluate(() => {
+      const world = window.redline.stage.world;
+      const sheet = world.getObjectByName('six-fingers') as Mesh<PlaneGeometry, MeshBasicMaterial> | undefined;
+      if (!sheet || world.getObjectByName('copying-pen')?.visible) return;
+      const paper = sheet.material.map!.image as HTMLCanvasElement;
+      const row = paper.getContext('2d')!.getImageData(0, 207, paper.width, 1).data;
+      // Above the two thumbs, five fingers on Em’s glove and four on the reply.
+      const bands = [0, 0];
+      let inside = false;
+      for (let i = 0; i < row.length; i += 4) {
+        const yellow = row[i]! > 205 && row[i + 1]! > 144 && row[i + 2]! < 102;
+        if (yellow && !inside) bands[Number(i > row.length / 2)]!++;
+        inside = yellow;
+      }
+      return bands;
+    });
+    await expect.poll(() => readableInsert(page, 'six-fingers')).toBe(true);
+    if (!still) expect(await drawing()).toBeUndefined();
+    await expect.poll(drawing).toEqual([5, 4]);
+    await talk.locator('.next').tap();
+    await expect(talk).toContainText('rub it out');
+    await expect.poll(drawing).toEqual([5, 4]);
+    await talk.locator('.next').tap();
+    await expect(talk).toContainText('backwards writing');
+    await expect.poll(() => readableInsert(page, 'cleaning-bill')).toBe(true);
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+    await expect(talk).toContainText('Missed you');
+    await expect.poll(() => readableInsert(page, 'cleaning-bill')).toBe(true);
+    await talk.locator('.next').tap();
+    await expect(talk).toContainText('whole station');
+    await expect.poll(() => readableInsert(page, 'cleaning-bill')).toBe(false);
+    await page.getByRole('button', { name: 'Pack', exact: true }).tap();
+    const pack = page.locator('.pack');
+    await pack.getByRole('button', { name: 'Story', exact: true }).tap();
+    const letter = pack.locator('.souvenir', { hasText: 'Six Fingers' });
+    await expect(letter).toContainText('Missed you');
+    const art = () => letter.locator('canvas').evaluate(c => (c as HTMLCanvasElement).toDataURL());
+    const front = await art();
+    await letter.getByRole('button', { name: 'Read the back' }).tap();
+    expect(await art() === front).toBe(false);
+    await expect(letter.locator('canvas')).toBeInViewport();
+    await letter.getByRole('button', { name: 'See the front' }).tap();
+    expect(await art() === front).toBe(true);
+    await pack.getByRole('button', { name: 'Close', exact: true }).tap();
+  });
+}
+
+for (const [width, height, link, still] of [
+  [354, 669, 'calls', false], [748, 389, 'calls', true],
+  [356, 656, 'radio', true], [746, 401, 'radio', false],
+] as const) test(`The window cleaner answers Em · ${link} · ${width}`, async ({ page }) => {
+  await page.setViewportSize({ width, height });
+  await openStory(page, 'clock-room', tale([still ? 'pip' : 'maren', 'grukka'], w => {
+    w.end('open'); w.tale.level = 10;
+    if (still) {
+      const rng = new SeededRng(95);
+      w.tale.you = randomBuild('you', () => rng.next(), { cls: 'fighter', ancestry: 'halfling' });
+    }
+    for (const f of ['wire-' + link, 'market-back', 'em-out']) w.flag(f);
+    if (still) w.bury('denise');
+  }), 72, { reduceMotion: still, largeText: true, pace: 2 });
+  await reach(page, '[data-choice=lantern]');
+  await reach(page, '[data-choice=em-local]');
+  const talk = page.locator('.dialogue');
+  const hands = () => page.evaluate(() => {
+    const { stage } = window.redline, actor = stage.units.get('extra-em')!.actor;
+    const head = actor.root.getObjectByName('head')!, phone = stage.world.getObjectByName('blue-receiver')!;
+    const position = (o: typeof head) => o.getWorldPosition(o.position.clone());
+    const onScreen = (o: typeof head) => {
+      const p = stage.project(position(o));
+      return document.elementFromPoint(p.x, p.y) === stage.renderer.domElement;
+    };
+    const mark = actor.root.getObjectByName('wet-scarf');
+    const left = position(actor.grip('off')!), right = position(actor.grip('main')!);
+    return {
+      held: position(phone).distanceTo(right) < 0.15 && onScreen(phone),
+      wet: !!mark && onScreen(mark),
+      laugh: actor.root.visible && onScreen(head) && left.distanceTo(right) < 0.56 * actor.look.scale &&
+        Math.min(left.y, right.y) > actor.height * 0.53,
+    };
+  });
+  await reach(page, '.dialogue:has-text("' + (still ? 'Joan Bird' : 'Denise Okafor') + '") .next');
+  if (link === 'calls') {
+    await expect(talk).toContainText('Six Fingers');
+    await expect.poll(async () => (await hands()).held).toBe(true);
+    await talk.locator('.next').tap();
+    await expect(talk).toContainText('wet patch');
+    await expect.poll(async () => (await hands()).wet).toBe(true);
+  } else {
+    await expect(talk).toContainText('Three sharp blows');
+    await expect.poll(async () => (await hands()).laugh).toBe(true);
+  }
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(talk).toContainText(link === 'radio' ? 'little laugh' : 'wet patch');
+  await expect.poll(async () => (await hands())[link === 'radio' ? 'laugh' : 'wet']).toBe(true);
+  await talk.locator('.next').tap();
+  await expect(talk).toContainText('whole station');
+  await expect.poll(hands).toEqual({ held: false, wet: false, laugh: false });
+});

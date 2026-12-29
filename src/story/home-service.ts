@@ -18,7 +18,7 @@ import { as, DENISE, TRAVELLER, VELL } from './people';
 import { BARBARA, lastDelivery, dressMarket } from './porchlight';
 import { FLOWERS } from './rescue';
 import { FOURTH_ACT } from './school';
-import { gift, service } from './services';
+import { PORTER_NUMBER, gift, service } from './services';
 import type { World } from './world';
 
 const late: Required<Speaker> = {
@@ -33,7 +33,7 @@ async function lastCall(d: Director, w: World) {
   const desk = here(LUZ, 'luz', 4, 5, 2, 6);
   await d.crowd([here(em, 'em', 2, 6, 4, 6), desk]);
   await d.look({ x: 2.8, y: 5.4 }, 0.87);
-  const goodbye = await d.choose(em, 'Will you be all right getting back?', [
+  const goodbye = await d.choose(em, 'He got through. He’s on his way. Will you be all right getting back?', [
     { id: 'send-sign', text: '“I’ll let you know when I get there. Watch the window.”' },
     { id: 'stay-minute', text: '“In a minute. I don’t think we’ve ever said goodbye.”' },
   ]);
@@ -48,11 +48,11 @@ async function lastCall(d: Director, w: World) {
   await d.walk('extra-em', [{ x: 5, y: 3 }, { x: 6, y: 2 }]);
   await d.crowd([desk, here(late, 'traveller', 12, 4, 13, 4)]);
   await d.look({ x: 12.3, y: 4 }, 0.7);
-  await d.say(null, 'By the time you reach the other end of the market, a man is standing by the luggage cart. He’s still got the phone number written on the palm of his hand.');
+  await d.say(null, 'By the time you reach the other end of the market, a man is standing by the luggage cart. He’s written ' + PORTER_NUMBER + ' on the palm of his hand.');
   const sign = welcome(w.tale);
   if (sign && w.has('loft-chalk')) {
     const address = w.has('moved-street') ? 'Above the laundry on Eighth.' : 'Over on Plover Street.';
-    await d.say(late, 'They told me to look for a ' + sign.symbol + '. I saw one at Number Six last night. ' + address + ' First place I’ve slept in a bed since March.');
+    await d.say(late, 'They told me to look for a ' + sign.symbol + '. I saw one from the other side of the glass at Number Six last night. ' + address + ' A little girl drew it in the steam for me.');
   }
   const present = gift(w.tale.flags);
   await d.say(late, present === 'quilt' ? 'They said there’s a place over the bakery. I can smell it from here. I wonder if I’ll be able to sleep.'

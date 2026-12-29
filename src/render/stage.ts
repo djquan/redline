@@ -134,6 +134,7 @@ import { setBreakfast, cupInHand } from './bell-cup';
 import { answerMila } from './car-thirty';
 import { printersMouse } from './pica';
 import { charcoalDrawing, drawingTogether } from './charcoal';
+import { cleaningBill, gloveExchange } from './six-fingers';
 import { copyingPen, pinnedFish } from './first-catch';
 import { twoLeft } from './two-left';
 import { clinicCases } from './clinic';
@@ -1109,6 +1110,8 @@ export class Stage {
     }
     if (typeof shot === 'object' && 'windowSign' in shot) return this.insert(drawingTogether(shot.windowSign, shot.complete));
     if (typeof shot === 'object' && 'charcoal' in shot) return this.insert(charcoalDrawing(shot));
+    if (shot === 'six-fingers' || shot === 'five-back') return this.insert(gloveExchange(shot === 'five-back'));
+    if (shot === 'cleaning-bill') return this.insert(showPrint(cleaningBill(true), shot, 3.9).view);
     if (shot === 'first-catch' || shot === 'weighed-fish') return this.insert(copyingPen(shot === 'weighed-fish'));
     if (typeof shot === 'object' && 'shoes' in shot) return this.insert(twoLeft(shot.shoes));
     if (typeof shot === 'object' && 'luggage' in shot) return this.insert(clinicCases(shot));

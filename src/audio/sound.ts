@@ -118,6 +118,14 @@ const SOUNDS = {
   bell: (k: Kit) => bell(k, 0),
   'three-bells': (k: Kit) => { for (const delay of [0, 0.5, 1]) bell(k, delay); },
   'all-clear': (k: Kit) => { bell(k, 0); bell(k, 0.38); },
+  'glass-taps': (k: Kit) => {
+    for (const delay of [0, 0.16, 0.35]) {
+      k.sweep(2100, 450, 0.065, 0.21, { delay });
+      k.tone(1136, 1104, 0.15, 0.078, { delay });
+    }
+    k.sweep(740, 1920, 0.18, 0.16, { delay: 0.59, q: 7 });
+    k.sweep(1920, 620, 0.29, 0.14, { delay: 0.735, q: 7 });
+  },
   knock: (k: Kit) => {
     for (const delay of [0, 0.19]) {
       k.sweep(1350, 230, 0.074, 0.21, { delay });

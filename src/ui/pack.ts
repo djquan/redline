@@ -1,4 +1,5 @@
 import { HEADINGS, SECTIONS } from '../story/kettle-book';
+import { cleaningBill, glovesLetter } from '../render/six-fingers';
 import { firstCatch } from '../render/first-catch';
 import { silk } from '../render/queens-hem';
 import { floorPlan } from '../render/survey';
@@ -108,6 +109,14 @@ export function pack(w: World, close: () => void, save: (() => void) | null, not
         papers.set('game', card);
       }
       entry.append(card);
+    } else if (item.picture === 'six-fingers') {
+      const front = papers.get(item.picture) ?? glovesLetter();
+      const back = papers.get('cleaning-bill') ?? cleaningBill(false);
+      papers.set(item.picture, front);
+      papers.set('cleaning-bill', back);
+      front.setAttribute('aria-hidden', 'true');
+      entry.append(front);
+      twoSides(front, back, 'See the front');
     } else if (item.picture === 'hem') {
       const front = papers.get('hem') ?? silk('hem-left', w.has('ada-home'));
       const back = papers.get('hem-message') ?? silk(w.has('hem-safe') ? 'hem-safe' : 'hem-water', w.has('ada-home'));

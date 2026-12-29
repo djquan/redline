@@ -36,7 +36,7 @@ const strokes = [
   'M731 554C697 524 671 581 693 580Q710 579 730 550Q717 598 759 546L750 579Q763 543 784 545L795 578Q800 544 822 543L832 568Q846 579 871 534C864 629 808 618 851 586L895 559',
 ];
 
-function stationery() {
+export function stationery(number = '01') {
   const paper = document.createElement('canvas');
   paper.width = width; paper.height = height;
   const g = paper.getContext('2d')!;
@@ -48,7 +48,7 @@ function stationery() {
   g.fillRect(65, 0, 2, height);
   g.fillStyle = '#714231';
   g.font = 'bold 22px monospace';
-  g.fillText('01 / UNION MARKET', 377, 34);
+  g.fillText(number + ' / UNION MARKET', 377, 34);
   for (const x of [22, width - 22]) for (let y = 20; y < height; y += 40) {
     g.fillStyle = '#866350';
     g.beginPath(); g.arc(x, y, 7, 0, Math.PI * 2); g.fill();
@@ -79,11 +79,15 @@ export function pinnedFish() {
 }
 
 export function copyingPen(complete: boolean) {
-  const { paper, g } = stationery(), subject = new THREE.Group();
+  return penDrawing('first-catch', stationery(), strokes, complete);
+}
+
+export function penDrawing(name: string, { paper, g }: ReturnType<typeof stationery>, lines: string[], complete: boolean, fill?: string) {
+  const subject = new THREE.Group();
   const map = new THREE.CanvasTexture(paper);
   map.colorSpace = THREE.SRGBColorSpace;
   const face = new THREE.Mesh(new THREE.PlaneGeometry(3.9, 2.6), new THREE.MeshBasicMaterial({ map, toneMapped: false }));
-  face.name = 'first-catch';
+  face.name = name;
   const { round, finish } = swatch('copying-pen');
   round('#efbe58', 0.059, 0.009, 0.232, 0, 0.122, 0);
   round('#ae203c', 0.071, 0.056, 0.748, 0, 0.613, 0);
@@ -91,10 +95,10 @@ export function copyingPen(complete: boolean) {
   const pen = finish();
   pen.rotation.set(0.85, 0, -0.53);
   subject.add(face, pen);
-  const paths = strokes.map(d => {
+  const paths = lines.map(d => {
     const line = document.createElementNS('http://www.w3.org/2000/svg', 'path');
     line.setAttribute('d', d);
-    return { line, draw: new Path2D(d), length: line.getTotalLength() };
+    return { line, draw: new Path2D(d), length: line.getTotalLength(), closed: d.endsWith('Z') };
   });
   const total = paths.reduce((n, p) => n + p.length, 0);
   const blank = g.getImageData(0, 0, width, height);
@@ -109,7 +113,7 @@ export function copyingPen(complete: boolean) {
     pen.visible = frame < 48;
     g.putImageData(blank, 0, 0);
     let remaining = frame * total / 48;
-    for (const { line, length, draw } of paths) {
+    for (const { line, length, draw, closed } of paths) {
       if (remaining < length && pen.visible) {
         const tip = line.getPointAtLength(remaining);
         pen.position.set(3.9 * (tip.x / width - 0.5), 2.6 * (0.5 - tip.y / height), 0.04);
@@ -117,6 +121,10 @@ export function copyingPen(complete: boolean) {
         g.stroke(draw);
         g.setLineDash([]);
         break;
+      }
+      if (fill && closed) {
+        g.fillStyle = fill;
+        g.fill(draw);
       }
       g.stroke(draw);
       remaining -= length;

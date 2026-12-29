@@ -25,3 +25,15 @@ for (const [link, word, contact] of [['calls', 'Six Fingers', 'em-friends'], ['p
     expect(entry.text).not.toContain('looking for somewhere');
   });
 }
+
+test('the return letter reaches the Pack only on the Letter Train, with both sides of the exchange', async () => {
+  for (const link of ['post', 'calls', 'radio'] as const) {
+    const trip = await porter(link, 'quilt', 'em-family', 0.12);
+    const letter = cityPapers(trip.tale).find(p => p.name === 'Six Fingers');
+    if (link === 'post') {
+      expect(letter?.text).toContain('Missed you');
+      expect(letter?.picture).toBe('six-fingers');
+      expect(trip.lines.some(line => line.includes('Missed you'))).toBe(true);
+    } else expect(letter).toBeUndefined();
+  }
+});

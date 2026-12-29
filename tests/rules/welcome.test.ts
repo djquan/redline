@@ -13,7 +13,12 @@ test.each(Object.keys(ANCESTRIES))('a %s traveller can leave a sign from home an
   const trip = await read(164, plan);
   expect(trip.problems).toEqual([]);
   expect(trip.tale.flags).toEqual(expect.arrayContaining([sign, 'case-chain', 'loft-chalk', 'first-arrival']));
-  expect(trip.lines.some(line => line.includes('Number Six last night'))).toBe(true);
+  expect(trip.lines.some(line => line.includes('other side of the glass') && line.includes('Number Six last night'))).toBe(true);
+  expect(trip.lines.join(' ')).not.toContain('First place I’ve slept in a bed since March');
+  const calls = trip.lines.filter(line => line.includes('6 · 0 · 3'));
+  expect(calls.some(line => line.includes('ends in three'))).toBe(true);
+  expect(calls.some(line => line.includes('last digit'))).toBe(true);
+  expect(calls.some(line => line.includes('palm of his hand'))).toBe(true);
   const item = cityPapers(trip.tale).find(p => p.name === 'Room for one more');
   expect(item?.text).toContain(signs[ancestry]);
   expect(item?.text).toContain('porter');

@@ -6,6 +6,7 @@ import { lostMorning } from './mornings';
 import { here } from './number-six';
 import { chorus, only } from './people';
 import { FOURTH_ACT } from './school';
+import { PORTER_NUMBER } from './services';
 import { headset } from './signal-box';
 import type { World } from './world';
 
@@ -163,7 +164,7 @@ async function fight(d: Director, w: World, em: Required<Speaker>, cast: Cast[])
 async function numbers(d: Director, w: World, em: Required<Speaker>) {
   await d.look({ x: 10, y: 3 }, 0.69);
   await d.say(null, 'Two slips of paper slide out of the hatch. Each has a number. There’s a little strip of glue at the top for sticking it to your phone.');
-  await d.say(em, 'I want this one. It ends in three.');
+  await d.say(em, 'I want this one. ' + PORTER_NUMBER + '. It ends in three.');
   await chorus(d, w, {
     brannoch: 'Three’s a fine number. You can always spare one and you’ve still got company.',
     ilyrene: 'Put the number in your pocket. I’ll write a copy on the inside of my sleeve.',

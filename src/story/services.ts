@@ -1,3 +1,5 @@
+export const PORTER_NUMBER = '6 · 0 · 3';
+
 export const SERVICES = {
   calls: { name: 'The Night Window', note: 'Twenty calls home each evening. Three minutes in a blue booth with the curtain drawn.' },
   post: { name: 'The Letter Train', note: 'A hundred letters every evening. The wire carries the handwriting as well as the words.' },

@@ -1,3 +1,4 @@
+import { windowAnswer } from './night-porter';
 import { looseWire } from './glass-cord';
 import { releaseJaw } from './release-jaw';
 import { twoSilver } from './two-silver';
@@ -419,9 +420,9 @@ export function performanceFor(shot: ActingShot, at: THREE.Vector3, cast: Readon
     case 'tie-tag': case 'goodbye-rita': case 'stranger': return player && ritaAndYou(shot, at, cast, player.actor);
     case 'riders-out': case 'once-more': return player && lastPassengers(shot, at, cast, player.actor);
     case 'loose-wire': return looseWire(at, cast, hero);
-    case 'market-plug': case 'market-call': case 'market-father':
-      return atPhone(shot, at, cast, set, hero);
+    case 'wet-scarf': case 'little-laugh': return windowAnswer(at, cast, shot === 'little-laugh');
     case 'yard-line': return yardLine(at, cast, hero, set);
+    case 'market-plug': case 'market-call': case 'market-father': case 'porter-call':
     case 'left-at-the-phone': case 'dial-home': case 'pick-up': case 'yes-love': case 'the-kitchen': case 'nine-seconds': case 'hang-up':
       return atPhone(shot, at, cast, set, hero);
     case 'dance-hob': case 'dance-you': return lesson(at, cast, shot === 'dance-hob' ? 'extra-hob' : hero);
