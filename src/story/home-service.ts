@@ -15,7 +15,7 @@ import { trace } from './network-notes';
 import { here } from './number-six';
 import { JOAN, platform, sleeve } from './other-side';
 import { as, DENISE, TRAVELLER, VELL } from './people';
-import { BARBARA, lastDelivery, sprouts } from './porchlight';
+import { BARBARA, lastDelivery, dressMarket } from './porchlight';
 import { FLOWERS } from './rescue';
 import { FOURTH_ACT } from './school';
 import { gift, service } from './services';
@@ -28,7 +28,7 @@ const late: Required<Speaker> = {
 async function lastCall(d: Director, w: World) {
   const em = reflection(w);
   await d.scene('market', 'night', 'solo');
-  await sprouts(d, w);
+  await dressMarket(d, w);
   await d.showObject(`service-${service(w.tale.flags) ?? 'calls'}`, true, false);
   const desk = here(LUZ, 'luz', 4, 5, 2, 6);
   await d.crowd([here(em, 'em', 2, 6, 4, 6), desk]);

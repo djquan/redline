@@ -1,3 +1,4 @@
+import { dressMarket } from './porchlight';
 import { porterSign } from './welcome';
 import type { Chapter, Director, Speaker } from './director';
 import { reflection } from './long-distance';
@@ -65,6 +66,7 @@ async function gloves(d: Director, w: World, em: Speaker, link: Service) {
 async function downstairs(d: Director, w: World, em: Required<Speaker>) {
   const link = service(w.tale.flags) ?? 'calls';
   await d.scene('market', 'night', 'solo');
+  await dressMarket(d, w);
   await d.showObject(`service-${link}`, true, false);
   await d.crowd([here(em, 'em', 2, 6, 2, 5), here(LUZ, 'luz', 4, 5, 2, 6)]);
   await d.look({ x: 2.3, y: 5.15 }, 0.83);

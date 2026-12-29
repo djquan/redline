@@ -17004,6 +17004,7 @@ for (const [present, contact, link] of [
   await openStory(page, 'clock-room', tale(['brannoch', 'grukka'], w => {
     w.end('open'); w.tale.level = 10;
     for (const f of ['wire-' + link, 'em-out', 'lock-open', 'joe-offer', 'birthday-list', 'new-boots']) w.flag(f);
+    if (link === 'post') { w.flag('first-catch'); w.flag('market-box'); }
     if (link === 'radio') w.bury('denise');
     if (link !== 'calls') {
       w.flag('job-a'); w.flag('penny-found'); w.flag(link === 'post' ? 'penny-kept' : 'penny-sent');
@@ -17032,6 +17033,10 @@ for (const [present, contact, link] of [
   await reach(page, '[data-choice=' + contact + ']');
   await reach(page, '.dialogue:has-text("doing the insides") .next');
   await expect.poll(shown).toEqual(['service-' + link]);
+  expect(await page.evaluate(() => {
+    const world = window.redline.stage.world;
+    return [!!world.getObjectByName('stall-fish')?.visible, world.getObjectsByProperty('name', 'porchlight-leaves').length];
+  })).toEqual(link === 'post' ? [true, 2] : [false, 0]);
   await expect.poll(() => page.evaluate(() => ['extra-em', 'extra-luz'].every(id => window.redline.stage.units.get(id)?.actor.root.visible))).toBe(true);
   if (link !== 'post') {
     await reach(page, '.dialogue:has-text("' + (link === 'radio' ? 'Joan Bird' : 'Denise Okafor') + '") .next');
@@ -22808,3 +22813,45 @@ for (const [width, height, choice] of [
   expect(t.flags).toContain(choice);
   expect(t.silver).toBe(start.silver - (choice === 'new-boots' ? 5 : 0));
 });
+
+for (const [width, height] of [[353, 702], [762, 426]] as const) {
+  test(`The first Letter Train carries Harry’s fish · ${width}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    const start = tale(['maren', 'pip'], w => { w.end('open'); w.tale.level = 10; w.flag('em-out'); w.flag('answer-listen'); });
+    await openStory(page, 'evening-hour', start, 54, { largeText: true, pace: 3, reduceMotion: width > 700 });
+    await reach(page, '[data-choice=find-boot]');
+    await reach(page, '.marker:has-text("blue phone")');
+    await reach(page, '.dialogue:has-text("sound of somebody") .next');
+    await reach(page, '[data-choice=post]');
+    const talk = page.locator('.dialogue');
+    await expect(talk).toContainText('draws a fish');
+    const ink = () => page.evaluate(() => {
+      const { world } = window.redline.stage;
+      if (!world.getObjectByName('first-catch')) return;
+      return world.getObjectByName('copying-pen')?.visible ? 0 : 1;
+    });
+    if (width < 700) expect(await ink()).toBeLessThan(1);
+    await expect.poll(ink).toBe(1);
+    await expect.poll(() => readableInsert(page, 'first-catch')).toBe(true);
+    await talk.locator('.next').tap();
+    await expect(talk).toContainText('weight');
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+    await expect(talk).toContainText('weight');
+    await expect.poll(() => readableInsert(page, 'first-catch')).toBe(true);
+    expect(await ink()).toBe(1);
+    await talk.locator('.next').tap();
+    await expect(talk).toContainText('Mr. Brown');
+    await expect.poll(() => readableInsert(page, 'stall-fish')).toBe(true);
+    await expectCastInView(page, ['extra-apples']);
+    expect(await ink()).toBeUndefined();
+    await page.getByRole('button', { name: 'Pack', exact: true }).tap();
+    const pack = page.locator('.pack');
+    await pack.getByRole('button', { name: 'Story', exact: true }).tap();
+    const pageOne = pack.locator('.souvenir', { hasText: 'Harry’s first catch' });
+    await expect(pageOne).toContainText('carbon');
+    await pageOne.locator('canvas').scrollIntoViewIfNeeded();
+    await expect(pageOne.locator('canvas')).toBeInViewport();
+    await pack.getByRole('button', { name: 'Close', exact: true }).tap();
+  });
+}

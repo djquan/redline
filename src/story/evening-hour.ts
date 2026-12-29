@@ -1,6 +1,6 @@
 import { SERVICES, type Service } from './services';
 import type { BootShot, Chapter, Director, Speaker } from './director';
-import { sprouts } from './porchlight';
+import { dressMarket } from './porchlight';
 import { reflection } from './long-distance';
 import { announcement } from './receiver';
 import { JOE } from './long-table';
@@ -24,7 +24,7 @@ const esther = here(ESTHER, 'esther', 3, 5, 4, 5);
 async function shelter(d: Director, w: World) {
   const em = reflection(w);
   await d.scene('market', 'dusk');
-  await sprouts(d, w);
+  await dressMarket(d, w);
   if (w.has('bag-waiting')) await d.showObject('schoolbag-cart', true);
   await d.crowd(market(em));
   await d.look({ x: 3.3, y: 5 }, 0.91);
@@ -201,14 +201,21 @@ async function wire(d: Director, w: World, em: Required<Speaker>) {
   await d.look({ x: 1.76, y: 4.42 }, 0.61);
   if (key === 'calls') {
     await d.walk('extra-apples', [{ x: 6, y: 3 }, { x: 5, y: 4 }, { x: 2, y: 4 }, { x: 1, y: 5 }, { x: 2, y: 6 }]);
-    await d.say(null, 'A man in a white apron takes the phone. You turn your back. For three whole minutes you listen to him laughing.');
+    await d.say(null, 'Mr. Brown, the apple seller, wipes his hands on his white apron. You turn your back. For three whole minutes you listen to him laughing.');
   } else if (key === 'post') {
+    await d.look({ x: 1.76, y: 4.42 }, 0.61, { acting: 'first-catch' });
     await d.say(null, 'The pen on the counter kicks once. Very slowly it draws a fish. It’s as long as the paper, so the tail has to go round the corner.');
+    await d.look({ x: 1.76, y: 4.42 }, 0.61, { acting: 'weighed-fish' });
     await d.say(em, 'He’s put the weight underneath. Look how many times he’s changed it.');
+    await d.walk('extra-apples', [{ x: 7, y: 2 }]);
+    await d.look({ x: 6.5, y: 1.7 }, 0.38);
+    w.flag('first-catch');
+    await d.showObject('stall-fish', true);
+    await d.say(null, 'Mr. Brown, the apple seller, pins the drawing to his stall. “My boy Harry. Never told a lie in his life.” You keep the carbon copy.');
   } else {
     await d.say(phone, 'You’re listening to Radio Plover. Our first guest is Mr. Harry Brown. Harry, where did you catch it?');
     await d.look(seller.at, 0.58);
-    await d.say(null, 'A very soft voice says the name of a river. A man selling apples puts down his knife and looks straight up at the sky.');
+    await d.say(null, 'A very soft voice says the name of a river. Mr. Brown, the apple seller, puts down his knife and looks straight up at the sky.');
     await d.say(null, '“I taught him to fish there,” he says.');
   }
   await d.say(em, 'Could I have tomorrow evening? Just a little bit of it. I’ve got somebody I want to reach.');

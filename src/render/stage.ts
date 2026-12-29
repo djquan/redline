@@ -133,6 +133,7 @@ import { setBreakfast, cupInHand } from './bell-cup';
 import { answerMila } from './car-thirty';
 import { printersMouse } from './pica';
 import { charcoalDrawing, drawingTogether } from './charcoal';
+import { copyingPen, pinnedFish } from './first-catch';
 import { twoLeft } from './two-left';
 import { clinicCases } from './clinic';
 import { snailBoard } from './snail-siding';
@@ -1107,6 +1108,7 @@ export class Stage {
     }
     if (typeof shot === 'object' && 'windowSign' in shot) return this.insert(drawingTogether(shot.windowSign, shot.complete));
     if (typeof shot === 'object' && 'charcoal' in shot) return this.insert(charcoalDrawing(shot));
+    if (shot === 'first-catch' || shot === 'weighed-fish') return this.insert(copyingPen(shot === 'weighed-fish'));
     if (typeof shot === 'object' && 'shoes' in shot) return this.insert(twoLeft(shot.shoes));
     if (typeof shot === 'object' && 'luggage' in shot) return this.insert(clinicCases(shot));
     if (typeof shot === 'object' && 'snails' in shot) return this.insert(snailBoard(shot));
@@ -1432,6 +1434,7 @@ export class Stage {
     }
     if (visible && name === 'other-platform' && !this.set.getObjectByName(name)) this.set.add(otherPlatform());
     if (visible && name.startsWith('porchlight-') && !this.set.getObjectByName(name)) this.set.add(porchlight(name));
+    if (visible && name === 'stall-fish' && !this.set.getObjectByName(name)) this.set.add(pinnedFish());
     if (visible && name.startsWith('service-') && !this.set.getObjectByName(name)) this.set.add(eveningService(name));
     if (name === 'first-controls' && visible && !this.set.getObjectByName(name)) this.set.add(spillways());
     if (name === 'lock-closed') { void this.sealGate(visible, false); return; }

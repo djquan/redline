@@ -1,4 +1,5 @@
 import { HEADINGS, SECTIONS } from '../story/kettle-book';
+import { firstCatch } from '../render/first-catch';
 import { silk } from '../render/queens-hem';
 import { floorPlan } from '../render/survey';
 import { blueProof } from '../render/proof';
@@ -126,8 +127,8 @@ export function pack(w: World, close: () => void, save: (() => void) | null, not
         papers.set('signature', back);
         twoSides(slip, back, 'See the front');
       }
-    } else if (item.picture === 'postage' || item.picture === 'charcoal' || item.picture === 'pica') {
-      const print = papers.get(item.picture) ?? (item.picture === 'postage'
+    } else if (item.picture === 'first-catch' || item.picture === 'postage' || item.picture === 'charcoal' || item.picture === 'pica') {
+      const print = papers.get(item.picture) ?? (item.picture === 'first-catch' ? firstCatch() : item.picture === 'postage'
         ? envelope(w.has('letter-mum') ? 'open' : w.has('post-tear') ? 'torn' : 'free')
         : item.picture === 'pica' ? drawerLabel(w.has('pica-apprentice')) : hearthPrint(w.has('em-signed') ? charcoal(w, 'hearth') : null, windowSign(w.tale)?.mark));
       papers.set(item.picture, print);

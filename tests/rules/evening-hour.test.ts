@@ -44,3 +44,12 @@ test.each(['swap-boot', 'find-boot', 'new-boots'])('Em remembers who changed fir
   expect(trip.lines.some(line => line.includes('gave up your right boot'))).toBe(choice === 'swap-boot');
   expect(trip.lines.some(line => line.includes('two left boots'))).toBe(true);
 });
+
+test.each(['calls', 'post', 'radio'] as const)('Harry finds his father through the %s connection', async link => {
+  const trip = await market('divide', link, 0.22);
+  expect(trip.problems).toEqual([]);
+  expect(trip.lines.some(line => line.includes('Mr. Brown'))).toBe(true);
+  const copy = cityPapers(trip.tale).find(p => p.picture === 'first-catch');
+  expect(!!copy).toBe(link === 'post');
+  if (copy) expect(copy.text).toContain('Harry');
+});

@@ -42,7 +42,8 @@ export async function tomatoSeeds(d: Director, w: World) {
     : 'May started a nursery on the mail cart. The first cutting will go to the night nurse.');
 }
 
-export async function sprouts(d: Director, w: World) {
+export async function dressMarket(d: Director, w: World) {
+  if (w.has('first-catch')) await d.showObject('stall-fish', true, false);
   if (!w.has('one-each') && !w.has('market-box')) return;
   await d.showObject(w.has('one-each') ? 'porchlight-shoot' : 'porchlight-pair', true);
   w.flag('porchlight-up');

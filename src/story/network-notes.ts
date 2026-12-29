@@ -96,7 +96,7 @@ const crossing: Record<Line, string> = {
   silver: 'Use Joe’s key to stop the gate for one minute.',
 };
 
-export type CityPicture = 'hem' | 'survey' | 'charcoal' | 'pica' | 'postage' | 'permission' | 'proof' | 'rubbing';
+export type CityPicture = 'first-catch' | 'hem' | 'survey' | 'charcoal' | 'pica' | 'postage' | 'permission' | 'proof' | 'rubbing';
 
 export function cityPapers(t: Tale) {
   const has = (key: string) => t.flags.includes(key);
@@ -158,6 +158,8 @@ export function cityPapers(t: Tale) {
     : has('connected-em') ? 'A friend at the Nine Locks. You sometimes hear her bell when you turn on a tap.'
     : 'One ring to ask ' + ray + ' to play. Two to go home. She can hear you from the signal box.' });
   if (has('birthday-list')) items.unshift({ icon: 'note', name: 'Em’s guest list', text: invitation(t), picture: has('em-signed') || windowSign(t) ? 'charcoal' : undefined });
+  if (has('first-catch')) items.push({ icon: 'note', name: 'Harry’s first catch', picture: 'first-catch',
+    text: 'The carbon copy of the very first Letter Train delivery. Harry drew his father a fish. Two pounds. Three pounds. Five pounds.' });
   if (link) items.push({ icon: 'route', name: SERVICES[link].name, text: SERVICES[link].note });
   if (has('bag-waiting')) items.push({ icon: 'note', name: 'The blue school bag', text: has('two-invites')
     ? 'May left it with Luz at Lost Property. The strap has two initials in purple ink.' : 'Luz has the bag May caught at the lift. Check back at Lost Property in Union Market.' });
