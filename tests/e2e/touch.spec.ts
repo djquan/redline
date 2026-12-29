@@ -15782,6 +15782,49 @@ for (const [motion, action, deed] of [
   });
 }
 
+function liftPosition(page: Page, item: 'coin' | 'drop') {
+  return page.evaluate(kind => {
+    const { stage } = window.redline, sylvie = stage.units.get('extra-sylvie')?.actor;
+    const token = stage.world.getObjectByName('lift-' + kind);
+    if (!sylvie && !token) return 'gone';
+    if (!sylvie?.root.visible || !token?.visible) return 'missing';
+    const pos = token.getWorldPosition(token.position.clone());
+    const head = sylvie.root.getObjectByName('head')!.getWorldPosition(pos.clone());
+    if (![pos, head].every(v => {
+      const p = stage.project(v.clone());
+      return document.elementFromPoint(p.x, p.y) === stage.renderer.domElement;
+    })) return 'cropped';
+    if (kind === 'coin') {
+      const hand = sylvie.grip('off')!.getWorldPosition(pos.clone());
+      if (hand.distanceTo(pos) < 0.22) return 'landed';
+    } else if (pos.y < 0.25) return 'landed';
+    return pos.y > 1.5 ? 'held' : 'falling';
+  }, item);
+}
+
+test('time stops in the lift until you return from the Siding alone', async ({ page }) => {
+  await page.setViewportSize({ width: 746, height: 380 });
+  await openStory(page, 'layover', tale([], w => {
+    w.end('dark'); w.tale.level = 7; w.flag('city-divide');
+  }), 6, { largeText: true, pace: 1.25 });
+  await advanceTo(page, '.dialogue:has-text("tossing a coin") .next');
+  await expect.poll(() => liftPosition(page, 'coin')).toBe('held');
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect.poll(() => liftPosition(page, 'coin')).toBe('held');
+  await reach(page, '.marker:has-text("Back to the lift")');
+  await advanceTo(page, '.dialogue:has-text("Sylvie’s palm") .next');
+  await expect.poll(() => liftPosition(page, 'coin')).toBe('landed');
+  await advanceTo(page, '.dialogue:has-text("under the doors") .next');
+  await expect.poll(() => readableInsert(page, 'school-names')).toBe(true);
+  await advanceTo(page, '.dialogue:has-text("ninth birthday") .next');
+  await expect.poll(() => readableInsert(page, 'school-roll')).toBe(true);
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect.poll(() => readableInsert(page, 'school-roll')).toBe(true);
+  await expect(page.locator('.dialogue')).toContainText('Ada Bell');
+});
+
 test('the Siding between floors remembers every errand, including friends who stay behind', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 640 });
   const friends = ['maren', 'brannoch', 'grukka', 'pip', 'fizzwick', 'ilyrene'] as const;
@@ -15791,21 +15834,43 @@ test('the Siding between floors remembers every errand, including friends who st
     w.flag('city-brake');
     w.heart('pip', 'together');
   }), 6, { reduceMotion: true });
+  await advanceTo(page, '.dialogue:has-text("thirty") .next');
+  await expect.poll(() => liftPosition(page, 'drop')).toBe('held');
   await reach(page, '.marker:has-text("Tend the fire")');
+  expect(await liftPosition(page, 'drop')).toBe('gone');
   await reach(page, '[data-choice=boats]');
   for (const id of friends) {
     await reach(page, '.marker:has-text("' + id + '")');
-    await reach(page, '[data-choice=carry-' + id + ']');
+    const accept = await advanceTo(page, '[data-choice=carry-' + id + ']');
     expect(await page.evaluate(mates => mates.filter(m => !window.redline.stage.units.get(m)?.actor.root.visible), friends)).toEqual([]);
+    await accept.tap();
+    const inHand = () => page.evaluate(mate => {
+      const { stage } = window.redline;
+      const item = stage.world.getObjectByName('errand-' + mate);
+      const hero = stage.units.get('you')?.actor;
+      if (!hero?.root.visible || !stage.units.get(mate)?.actor.root.visible || !item?.visible) return false;
+      const pos = item.getWorldPosition(item.position.clone());
+      if (hero.grip('main')!.getWorldPosition(pos.clone()).distanceTo(pos) > 0.09) return false;
+      const p = stage.project(pos);
+      return document.elementFromPoint(p.x, p.y) === stage.renderer.domElement;
+    }, id);
+    if (id !== 'grukka' && id !== 'fizzwick') await expect.poll(inHand).toBe(true);
     if (id === 'pip') {
       await expect(page.locator('.dialogue')).toContainText('locksmith');
       await page.reload();
       await page.getByRole('button', { name: /^Continue/ }).tap();
       await expect(page.locator('.dialogue')).toContainText('locksmith');
+      await expect.poll(inHand).toBe(true);
     }
   }
   await reach(page, '.marker:has-text("Back to the lift")');
   await page.locator('.muster .primary').tap();
+  await advanceTo(page, '.dialogue:has-text("Sylvie’s boot") .next');
+  await expect.poll(() => liftPosition(page, 'drop')).toBe('landed');
+  await advanceTo(page, '.dialogue:has-text("under the doors") .next');
+  await expect.poll(() => readableInsert(page, 'school-names')).toBe(true);
+  await advanceTo(page, '.dialogue:has-text("ninth birthday") .next');
+  await expect.poll(() => readableInsert(page, 'school-roll')).toBe(true);
   await reach(page, '.dialogue:has-text("ninth birthday") .next');
   await expect.poll(async () => (await saved(page)).tale.flags).toContain('ada-enrolled');
   expect((await saved(page)).tale.flags).toEqual(expect.arrayContaining(['margin-boats', ...friends.map(m => 'carry-' + m)]));

@@ -1,7 +1,7 @@
 import { glassCord } from './glass-cord';
 import { queensHem } from './queens-hem';
 import { workCar } from '../story/work-car';
-import { showProof } from './proof';
+import { schoolRoll, showProof } from './proof';
 import { permissionSlip } from './permission';
 import { inHand, postalScale } from './postage';
 import { cushion } from './lending-library';
@@ -1121,6 +1121,7 @@ export class Stage {
     if (shot === 'eleven-sneezes') return this.insert(elevenSneezes());
     if (shot === 'shift-insoles') return this.insert(insoles());
     if (typeof shot === 'object' && 'nightRegister' in shot) return this.insert(nightRegister(shot.nightRegister, shot.borrowed));
+    if (shot === 'school-roll' || shot === 'school-names') return this.insert(schoolRoll(shot === 'school-roll'));
     if (shot === 'flowers-ledger' || shot === 'flowers-ticket') return this.insert(flowersEntry(shot));
     if (typeof shot === 'object' && 'shiftBoard' in shot) return this.insert(marketBoard(shot.shiftBoard));
     if (typeof shot === 'object' && 'flagman' in shot) return this.insert(showPrint(flagmanPrint(shot.flagman === 'empty-print'), shot.flagman, 3.85).view);
@@ -1213,6 +1214,7 @@ export class Stage {
     const act = performanceFor(shot, this.goal, this.units, hero, this.set);
     if (!act) return;
     this.cutCamera = true;
+    if (typeof shot === 'object' && 'lift' in shot) return this.bounceLight(act, new THREE.Vector3(1.61, 1.28, 2.35));
     if (typeof shot === 'object' && 'appointment' in shot) return this.bounceLight(act, new THREE.Vector3(1.8, 2.15, 2.7));
     if (typeof shot === 'object' && 'rig' in shot) return this.bounceLight(act, new THREE.Vector3(1.5, 2.6, 2.5));
     if (typeof shot === 'object' && 'pulling' in shot) return this.bounceLight(act, new THREE.Vector3(0.45, 3.15, 0.4));

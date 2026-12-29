@@ -108,3 +108,49 @@ export function showProof(side: ProofSide | 'turn') {
     sheet.rotation.set(-0.18 * Math.sin(Math.PI * turn), Math.PI * turn, -0.024, 'YXZ');
   });
 }
+
+/** The class roll at the lift precedes the blue proof in the print shop. */
+export function schoolRoll(unfolded: boolean) {
+  const sheet = new THREE.Group();
+  const h = unfolded ? 891 : 683;
+  sheet.add(printedFace(unfolded ? 'school-roll' : 'school-names', new THREE.PlaneGeometry(3.87, h / 300), 1161, h, g => {
+    const paper = g.createLinearGradient(0, 0, 1161, 0);
+    for (const [p, c] of [[0, '#d6ae72'], [0.1, '#f9e7bd'], [0.49, '#ffedc2'], [0.5, '#ddc49d'], [0.53, '#f8dfb4'], [1, '#eaca95']] as const) paper.addColorStop(p, c);
+    g.fillStyle = paper; g.fillRect(0, 0, 1161, 891);
+    g.fillStyle = ink; g.font = 'bold 69px Alegreya, serif';
+    g.fillText('FIRST STATION', 70, 92);
+    g.font = 'bold 46px Overpass, sans-serif'; g.fillText('SCHOOL ROLL', 747, 88);
+    g.fillRect(65, 111, 1031, 8); g.fillRect(65, 124, 1031, 2);
+    // Each signature is a separate pen stroke. Keep the pencilled addition legible at phone size.
+    g.strokeStyle = ink; g.lineWidth = 4; g.lineCap = 'round';
+    g.font = 'bold 26px monospace';
+    for (let i = 0; i < 30; i++) {
+      const x = 72 + Math.floor(i / 15) * 548, y = 163 + i % 15 * 32;
+      g.fillText(String(i + 1).padStart(2, '0'), x, y);
+      g.fillStyle = '#60687e61'; g.fillRect(x + 44, y + 4, 422, 2); g.fillStyle = ink;
+      g.beginPath();
+      let k = x + 65;
+      for (let word = 0; word < 2; word++) {
+        g.moveTo(k - 20, y - 10);
+        g.bezierCurveTo(k + 36, y - 36, k - 16, y + 12, k + 9, y - 3);
+        for (let n = 0; n < 5 + (i * 5 + word * 3) % 7; n++) {
+          const a = (i * 13 + n * 7 + word) % 16;
+          g.bezierCurveTo(k + 28, y - 9 - a, k + a - 4, y + a / 2, k + 16, y - 4);
+          k += 15;
+        }
+        k += 51;
+      }
+      g.stroke();
+    }
+    g.fillStyle = vermilion; g.fillRect(65, 638, 1031, 4);
+    if (!unfolded) return;
+    g.fillStyle = '#4c4552'; g.translate(88, 805); g.rotate(-0.03);
+    g.font = 'italic bold 139px Alegreya, serif'; g.fillText('Ada Bell', 0, 0, 478);
+    g.font = 'bold 39px Overpass, sans-serif'; g.fillText('FIRST DAY OF SERVICE', 537, -60, 460);
+    g.font = 'italic bold 74px Alegreya, serif'; g.fillText('9th birthday', 528, 17, 468);
+  }));
+  return closeup(sheet, !unfolded, (_, lift) => {
+    sheet.position.y = -1.15 * (1 - lift);
+    sheet.rotation.set(0.26 * (1 - lift), 0, -0.031);
+  });
+}

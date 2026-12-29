@@ -4,6 +4,7 @@ import { firstArrival, handshake, scratchEars, windowAnswer } from './night-port
 import { looseWire } from './glass-cord';
 import { releaseJaw } from './release-jaw';
 import { atTheCounter, twoSilver } from './two-silver';
+import { betweenFloors, passErrand } from './between-floors';
 import { punchTicket, matchingHands } from './depot';
 import { receiveBag } from './school-bag';
 import { halfHouse } from './half-house';
@@ -371,6 +372,8 @@ export function performanceFor(shot: ActingShot, at: THREE.Vector3, cast: Readon
     if ('tooth' in shot) return atTheCounter(shot.tooth, at, cast, set);
     if ('ride' in shot) return rideOtherLine(at, cast, hero, set, shot.ride);
     if ('gateSeconds' in shot) return countSeconds(at, set, shot.gateSeconds);
+    if ('errand' in shot) return player && passErrand(at, cast, set, shot.errand, player);
+    if ('lift' in shot) return betweenFloors(at, cast, set, shot);
     if ('appointment' in shot) return hourTogether(shot, at, cast, set);
     if ('rig' in shot) return releaseJaw(shot.rig, at, cast, set);
     if ('bells' in shot) return twoSilver(shot.bells, at, cast, set);
