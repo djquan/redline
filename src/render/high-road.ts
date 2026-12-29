@@ -116,6 +116,7 @@ export function ballastWagon() {
   for (let n = 0; n < 3; n++) box(brake, 0.85, 0.06, 0.06, 0, -0.02, 0, stripe).rotation.y = n * Math.PI / 3;
   cyl(brake, 0.12, 0.12, 0.12, 0, -0.04, 0, brass);
   cyl(brake, 0.07, 0.055, 0.18, 0.44, 0, 0, brass);
+  batchSolids(brake, [stripe, brass]);
   return batchSolids(g, [iron, edge, brass, stripe, paint, timber, green]);
 }
 

@@ -108,12 +108,12 @@ function kitchen() {
   cyl(pan, 0.95, 0.95, 0.051, 0, 0.27, 0, steel, 16);
   cyl(pan, 0.87, 0.87, 0.052, 0, 0.28, 0, iron, 16);
   box(pan, 0.17, 0.14, 1.03, -0.14, 0.14, -1.21, timber).rotation.y = 0.17;
-  const pink = mat('#ea9caf');
-  const onions = Array.from({ length: 10 }, (_, i) => {
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.147, 0.046, 5, 12), i % 2 ? bread : pink);
-    pan.add(ring);
-    return ring;
-  });
+  const onions = new THREE.InstancedMesh(new THREE.TorusGeometry(0.147, 0.046, 5, 12), mat('#ffffff'), 10);
+  const pink = new THREE.Color('#ea9caf');
+  for (let i = 0; i < onions.count; i++) onions.setColorAt(i, i % 2 ? bread.color : pink);
+  // Include the highest toss even when the first frame catches them lying flat.
+  onions.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1.2, 0), 1.5);
+  pan.add(onions);
   const light = new THREE.PointLight('#ffb860', 4.6, 6.2);
   light.position.set(0.4, 3.07, 1.74);
   shop.add(light);
@@ -195,6 +195,8 @@ export function lunchLine(set: THREE.Group) {
     drummer.rotation.y = 0.62 + (t - 1) * Math.PI * 2;
   }
   haul(0);
+  const ring = new THREE.Matrix4();
+  let resting = false;
   return {
     move(cue: RoofMove, t: number) {
       if (cue === 'roof-bandstand' || cue === 'roof-change') {
@@ -212,16 +214,20 @@ export function lunchLine(set: THREE.Group) {
       } else if (cue === 'roof-hot' || cue === 'roof-mild') bell.rotation.z = Math.sin(t * Math.PI * (cue === 'roof-hot' ? 6 : 2)) * 0.89;
     },
     tick(time: number, atWork: boolean) {
+      if (!pan.visible || (!atWork && resting)) return;
+      resting = !atWork;
       const phase = atWork ? (time * 0.54) % 1 : 0;
       const lift = Math.max(0, Math.min(1, phase * 3 - 0.47));
       pan.rotation.x = 0.36 * Math.sin(lift * Math.PI * 2);
       pan.position.y = 1.52 + Math.sin(lift * Math.PI) * 0.32;
-      for (const [i, ring] of onions.entries()) {
+      for (let i = 0; i < onions.count; i++) {
         const t = Math.max(0, Math.min(1, phase * 2.08 - 0.55 - i * 0.024));
         const h = 4 * t * (1 - t), r = Math.sqrt(i) * 0.197;
-        ring.position.set(r * Math.cos(i * 2.4), 0.39 + (i % 3) * 0.06 + h * (0.75 + i * 0.1), r * Math.sin(i * 2.4));
-        ring.rotation.x = 1.49 + Math.PI * 2 * t;
+        ring.makeRotationX(1.49 + Math.PI * 2 * t);
+        ring.setPosition(r * Math.cos(i * 2.4), 0.39 + (i % 3) * 0.06 + h * (0.75 + i * 0.1), r * Math.sin(i * 2.4));
+        onions.setMatrixAt(i, ring);
       }
+      onions.instanceMatrix.needsUpdate = true;
     },
   };
 }

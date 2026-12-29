@@ -20105,6 +20105,10 @@ for (const hot of [true, false]) test('the rooftop lunch line brings up ' + (hot
   await reach(page, '.dialogue:has-text("both ends") .next');
   await expect(page.locator('.dialogue')).toContainText('three');
   await expect.poll(view).toMatchObject({ pan: true });
+  await expect.poll(() => page.evaluate(() => {
+    const pan = window.redline.stage.world.getObjectByName('onion-pan')!;
+    return pan.children.filter((part): part is InstancedMesh => 'isInstancedMesh' in part).map(part => part.count);
+  })).toEqual([10]);
   await reach(page, hot ? '[data-choice=lunch-hot]' : '[data-choice=lunch-mild]');
   await expect(page.locator('.dialogue')).toContainText(hot ? 'drummer' : 'silver');
   await expect.poll(view).toMatchObject({ basket: true, drum: hot });
@@ -20115,6 +20119,13 @@ for (const hot of [true, false]) test('the rooftop lunch line brings up ' + (hot
   await reach(page, '[data-choice=splice]');
   await reach(page, '.dialogue:has-text("winding motion") .next');
   await expect.poll(view).toMatchObject({ car: 34, driver: [34.52, 0.82, 17] });
+  await expect.poll(() => page.evaluate(() => {
+    const { stage } = window.redline;
+    const cook = stage.units.get('extra-sanjay')!.actor.root, driver = stage.units.get('extra-brakeman')!.actor.root;
+    const toward = cook.position.clone().sub(driver.position).setY(0).normalize();
+    const front = (root: typeof cook) => root.getObjectByName('actor-body')!.getWorldDirection(root.position.clone());
+    return front(driver).dot(toward) > 0.98 && front(cook).dot(toward) < -0.98;
+  })).toBe(true);
   await reach(page, '.dialogue:has-text("One more shift") .next');
   await expect.poll(async () => (await saved(page)).chapter).toBe('shift-2');
   const band = (await saved(page)).tale.pack!.filter(f => f.id === 'bandstand');

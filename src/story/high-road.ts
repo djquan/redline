@@ -19,14 +19,14 @@ const shoulder = [{ x: 9, y: 8 }, { x: 9, y: 7 }, { x: 9, y: 9 }, { x: 8, y: 8 }
 async function lunch(d: Director, w: World) {
   const spare = foundBefore(w.tale, 'bandstand');
   await d.look({ x: 3.8, y: 10.8 }, 0.5);
-  const order = await d.choose(null, 'The little brass bell in the garden. A string runs all the way down to the kitchen.', [
+  const order = await d.choose(null, 'A string runs from the brass bell down to the kitchen.', [
     { id: 'lunch-mild', text: 'Ring once for mild.', ...(!spare && { stamp: 'aid', why: 'A healing potion each fight' }) },
     { id: 'lunch-hot', text: 'Ring three times for hot.', ...(!spare && { stamp: 'cargo', why: 'Alchemist’s Fire each fight' }) },
   ]);
   const hot = order.id === 'lunch-hot';
   w.flag(order.id);
   await d.showObject(hot ? 'roof-hot' : 'roof-mild', true);
-  await d.look({ x: 8.99, y: 10.73 }, 0.39);
+  await d.look({ x: 7.19, y: 9.77 }, 0.39);
   await d.showObject(spare ? 'roof-change' : 'roof-bandstand', true);
   if (spare) {
     w.earn(16);
@@ -67,7 +67,7 @@ async function inspect(d: Director, w: World) {
     } else {
       checked = true;
       await d.look({ x: 11.13, y: 7.8 }, 0.52);
-      await d.say(null, 'The handle is still warm. The car has been out here a long time.');
+      await d.say(null, 'The iron’s cold. The green grip is warm where Kavi’s been holding on.');
     }
     const both = w.has('garden-wire') && w.has('far-phone');
     if (both) await lunch(d, w);
@@ -75,16 +75,16 @@ async function inspect(d: Director, w: World) {
     await d.look({ x: 8.9, y: 7.6 }, 0.96);
     if (!told) {
       if (w.has('shift-exchange')) await d.say(KAVI, 'You got a voice through? All I ever heard was the wheels. I didn’t know if there was anybody left.');
-      await d.say(KAVI, 'I was up here with Sylvie when the last test failed. I lost my nerve. I told her the line wasn’t safe.');
+      await d.say(KAVI, 'I was up here with Sylvie when the last test failed. Told her I felt a rail give. It was my knees.');
     }
-    const test = await d.choose(KAVI, told ? 'Ready to give it a try?' : 'I’d like to be the one to send it across this time.', [
-      ...only(w.has('garden-wire'), { id: 'splice', text: 'Mend the brake cable first. Then let Kavi try.' }),
-      ...only(w.has('far-phone'), { id: 'call', text: 'Release the far brake on the cook’s signal.' }),
-      ...only(w.along('grukka'), { id: 'rope', text: 'Grukka, belay us from the garden.' }),
+    const test = await d.choose(KAVI, told ? 'Ready to give it a try?' : 'Let me ride it this time.', [
+      ...only(w.has('garden-wire'), { id: 'splice', text: 'Mend the cable and send Kavi across.' }),
+      ...only(w.has('far-phone'), { id: 'call', text: 'Release both brakes on the cook’s signal.' }),
+      ...only(w.along('grukka'), { id: 'rope', text: 'Grukka, hold the safety rope.' }),
       { id: 'run', text: 'Run alongside and catch the brake.', check: { skill: 'acrobatics', dc: 21 }, why: 'Fight if the test stalls' },
       ...only(!both, { id: 'more-roof', text: '“Let me check something first.”', why: w.has('garden-wire') ? 'Call the market' : w.has('far-phone') ? 'Find the lunch bell' : 'Inspect the line' }),
       { id: 'lights', text: '“You take the brake. I’ll push.”', why: 'Fight · Get the trolley across in three pushes' },
-      { id: 'crawl', text: 'Unload half the ballast. Walk the trolley across.', why: 'Test half a car’s weight at a time' },
+      { id: 'crawl', text: 'Take off half the iron and walk it across.', why: 'Some passengers will have to walk' },
     ]);
     if (test.id !== 'more-roof') return test;
     told = true;
@@ -97,8 +97,10 @@ export async function roofs(d: Director, w: World) {
   if (w.has('green-bench-gone')) await d.showObject('roof-bench', true);
   await d.look({ x: 10.3, y: 6.4 }, 1.4);
   await d.say(null, 'Above the market, the rails narrow to a bright line against the sky. Far below, a man is frying onions.');
-  await d.say(KAVI, 'I don’t look down. Sometimes I have to shut my eyes to tie my shoes.');
-  await d.say(KAVI, 'That trolley’s loaded with iron. Weighs as much as a full car. If we can send it to the other side, we can bring the train this way.');
+  await d.look(driver.at, 0.66);
+  await d.say({ ...KAVI, addressParty: true }, 'I don’t look down. Sometimes I have to shut my eyes to tie my shoes.');
+  await d.look(driver.at, 1.02);
+  await d.say(KAVI, 'That trolley’s loaded with iron. Weighs as much as a full car. Get it across and we can bring the train over these roofs.');
   const test = await inspect(d, w);
   const contested = test.id === 'lights' || test.passed === false;
   if (contested) {
@@ -141,13 +143,13 @@ export async function roofs(d: Director, w: World) {
   }
   if (test.id === 'crawl') {
     w.flag('light-rail');
-    await d.say(KAVI, 'Half loads. I can do that. We’ll have to put the other half on foot.');
+    await d.say(KAVI, 'Half loads. I can do that. If the train comes this way, half the passengers walk.');
     w.did('The high road will carry half a load. Some passengers will need to walk.');
   } else {
     w.flag('high-rail');
-    await d.say(KAVI, 'Go on. Look down. I’m doing it. There, the fellow with the big pan. That’s my brother.');
+    await d.say({ ...KAVI, to: SANJAY }, 'Go on. Look down. I’m doing it. There, the fellow with the big pan. That’s my brother.');
     await d.look(atStove.at, 0.49);
-    await d.say(cooking, w.has('far-phone') ? 'He’s looking! First time in nine years he’s seen me at work.' : 'Kav! Down here! I saved you a seat.');
+    await d.say({ ...SANJAY, to: KAVI }, w.has('far-phone') ? 'He’s looking! First time in nine years he’s seen me at work.' : 'Kav! Down here! I saved you a seat.');
     w.did('Kavi proved a full train can cross above the houses.');
   }
 }
