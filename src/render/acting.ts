@@ -1,3 +1,4 @@
+import { askToPlay, noseFlick, numberFour } from './bell-friend';
 import { hourTogether } from './an-hour';
 import { firstArrival, handshake, scratchEars, windowAnswer } from './night-porter';
 import { looseWire } from './glass-cord';
@@ -385,6 +386,9 @@ export function performanceFor(shot: ActingShot, at: THREE.Vector3, cast: Readon
     return player && friend && lastEvening(shot, at, cast, player.actor, friend, set);
   }
   switch (shot) {
+    case 'ray-arrives': case 'ray-pet': return numberFour(at, cast, shot === 'ray-arrives');
+    case 'ray-bell': return askToPlay(at, cast, hero, set);
+    case 'ray-flick': return noseFlick(at, cast);
     case 'bag-luz': case 'bag-sylvie':
       return receiveBag(shot === 'bag-luz' ? 'luz' : 'sylvie', at, cast);
     case 'height-rubbing': case 'cat-shoes': case 'clock-roll': case 'reversed-roll':

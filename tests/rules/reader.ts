@@ -107,7 +107,7 @@ export async function read(seed: number, o: { chapterLog?: (id: string, start: T
         if (!present || !through.every(p => grid.open(p))) wrong('impossible walk');
       },
       cue: async sound => {
-        const places = { 'glass-taps': ['market'], 'all-clear': ['runout', 'zero'], 'two-rings': ['lock', 'window', 'yard', 'carriage'], ringback: ['window', 'first', 'distance', 'market', 'exchange'], service: ['window'], bell: ['tavern', 'ruin', 'mall', 'school', 'runout', 'zero', 'saucer', 'green', 'lock', 'kiln'], knock: ['tavern', 'ruin', 'georgetown', 'tidecourt', 'plover', 'depot'], watch: ['georgetown'], doors: ['crypt', 'siding', 'georgetown', 'metro', 'runout', 'zero'], answer: ['carriage'] };
+        const places = { 'glass-taps': ['market'], 'all-clear': ['runout', 'zero'], 'two-rings': ['lock', 'window', 'yard', 'carriage'], ringback: ['window', 'first', 'distance', 'market', 'exchange'], service: ['window'], bell: ['tavern', 'tidecourt', 'ruin', 'mall', 'school', 'runout', 'zero', 'saucer', 'green', 'lock', 'kiln'], knock: ['tavern', 'ruin', 'georgetown', 'tidecourt', 'plover', 'depot'], watch: ['georgetown'], doors: ['crypt', 'siding', 'georgetown', 'metro', 'runout', 'zero'], answer: ['carriage'] };
         if (!places[sound].includes(scene) || (sound === 'answer' && !world.along('fizzwick'))) wrong('the wrong sound');
       },
       showObject: async item => {

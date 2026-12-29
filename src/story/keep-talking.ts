@@ -91,7 +91,7 @@ async function connect(d: Director, w: World) {
   if (pick.id === 'call-ray' && friend) {
     await d.cue('bell');
     await d.crowd([atDesk, pup(9, 5, 10, 6)]);
-    await d.look({ x: 8.7, y: 4.8 }, 0.7);
+    await d.look({ x: 8.7, y: 4.8 }, 0.7, { acting: 'ray-flick' });
     await d.say(null, 'Two little eyes break the surface. ' + friend + ' waits until the nearest eel turns her way, then flicks it on the nose with the tip of a wing.');
     await d.walk('extra-pup', [{ x: 9, y: 3 }, { x: 10, y: 1 }]);
     await d.meet([]);

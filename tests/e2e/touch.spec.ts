@@ -17530,13 +17530,30 @@ test('ten minutes of air for each ward switches one of the gauges to reserve', a
   await expect(page.locator('.souvenir').filter({ hasText: 'Air rota' })).toContainText('ten minutes');
 });
 
+const rayTouch = (page: Page, wing = false) => page.evaluate(flick => {
+  const { stage } = window.redline;
+  const ray = stage.units.get('extra-pup')?.actor.root;
+  const part = ray?.getObjectByName(flick ? 'tip-1' : 'mantle');
+  const friend = stage.units.get(flick ? 'foe-0' : 'extra-fin')?.actor.root;
+  const mark = friend?.getObjectByName(flick ? 'hook-teeth' : 'handslotl');
+  if (!part || !mark) return NaN;
+  const point = part.localToWorld(part.position.clone().set(flick ? 0.58 : 0, 0, flick ? -0.24 : 0.76));
+  const p = stage.project(point.clone());
+  if (document.elementFromPoint(p.x, p.y) !== stage.renderer.domElement) return NaN;
+  const other = flick ? mark.localToWorld(mark.position.clone().set(0, 0.14, 0.54)) : mark.getWorldPosition(mark.position.clone());
+  return point.distanceTo(other);
+}, wing);
+
 for (const cue of ['sprat', 'sing', 'rude', 'hold-air']) {
   test('at the Nine Locks the choir answers ' + cue, async ({ page }) => {
     test.setTimeout(90_000);
     await page.setViewportSize({ width: 395, height: 730 });
     await openStory(page, 'spillway-1', tale(['maren', 'pip'], w => {
       w.end('open'); w.tale.level = 10; w.flag('esther-called');
-      if (cue === 'sprat') w.flag('blue-rehearsal');
+      if (cue === 'sprat') {
+        w.flag('blue-rehearsal');
+        w.tale.you = { ...PREMADES[1]!, id: 'you', name: 'Tam Ashby' };
+      }
       if (cue === 'rude') w.flag('delivered-fizzwick');
       if (cue === 'sing') w.flag('blue-ration');
     }), 103, { reduceMotion: cue !== 'rude' });
@@ -17568,8 +17585,24 @@ for (const cue of ['sprat', 'sing', 'rude', 'hold-air']) {
         return;
       }
     }
+    if (cue === 'sprat') await page.setViewportSize({ width: 667, height: 331 });
+    await advanceTo(page, '.dialogue:has-text("small blue nose") .next');
+    await expect.poll(() => rayTouch(page)).toBeLessThan(0.18);
+    await advanceTo(page, '[data-choice=name-button]');
+    await expect.poll(() => rayTouch(page)).toBeLessThan(0.18);
     await reach(page, '[data-choice=name-button]');
+    await advanceTo(page, '.dialogue:has-text("silver bell in your hand") .next');
+    await expect.poll(() => page.evaluate(() => {
+      const { stage } = window.redline;
+      const bell = stage.world.getObjectByName('fin-bell');
+      if (!bell) return false;
+      const hand = stage.units.get('you')!.actor.grip('main')!;
+      if (bell.getWorldPosition(bell.position.clone()).distanceTo(hand.getWorldPosition(hand.position.clone())) > 0.14) return false;
+      const p = stage.project(bell.getWorldPosition(bell.position.clone()));
+      return document.elementFromPoint(p.x, p.y) === stage.renderer.domElement;
+    })).toBe(true);
     await reach(page, '.dialogue:has-text("One ring to ask") .next');
+    expect(await page.evaluate(() => !!window.redline.stage.world.getObjectByName('fin-bell'))).toBe(false);
     await expect(page.locator('.dialogue')).toContainText('wheel goes round');
     expect((await nineLocks(page)).wheel).toBeGreaterThan(1);
     expect((await nineLocks(page)).valves).toEqual(['full', 'full']);
@@ -19311,6 +19344,21 @@ test('Nine Today · make up a game with the Tin Snail and promise a rematch at E
   await expect(page.locator('.souvenir').filter({ hasText: 'Em’s guest list' })).toContainText('Last One Home');
 });
 
+test('Velvet taps the eel once and lets it give chase', async ({ page }) => {
+  await page.setViewportSize({ width: 353, height: 599 });
+  await openStory(page, 'keep-talking', tale(['pip'], w => {
+    w.end('open'); w.tale.level = 10;
+    for (const flag of ['all-rays', 'name-velvet', 'cross-silver', 'em-called', 'lock-open']) w.flag(flag);
+  }), 124, { largeText: true });
+  await reach(page, '[data-choice=em-ask]');
+  await reach(page, '[data-choice=call-ray]');
+  await expect.poll(() => rayTouch(page, true), { intervals: [40] }).toBeLessThan(0.14);
+  await expect.poll(() => rayTouch(page, true)).toBeGreaterThan(0.45);
+  await expect(page.locator('.dialogue')).toContainText('tip of a wing');
+  await reach(page, '.dialogue:has-text("plug home") .next');
+  expect(await page.evaluate(() => window.redline.stage.units.has('extra-pup'))).toBe(false);
+});
+
 test('a named bell ray follows you to the signal box and gives Em a quiet minute', async ({ page }) => {
   test.setTimeout(100_000);
   await page.setViewportSize({ width: 406, height: 714 });
@@ -19328,11 +19376,13 @@ test('a named bell ray follows you to the signal box and gives Em a quiet minute
       eels: [...stage.units.keys()].filter(k => k.startsWith('foe-')).length };
   });
   expect(await ray()).toMatchObject({ pup: true, desk: true, eels: 4 });
+  await expect.poll(() => rayTouch(page, true)).toBeLessThan(0.14);
   await page.setViewportSize({ width: 710, height: 362 });
   await page.reload();
   await page.getByRole('button', { name: /^Continue/ }).tap();
   await expect(page.locator('.dialogue')).toContainText('Two little eyes break the surface. Velvet', { timeout: 15_000 });
   expect(await ray()).toMatchObject({ pup: true, desk: true, eels: 4 });
+  await expect.poll(() => rayTouch(page, true)).toBeLessThan(0.14);
   await reach(page, '.dialogue:has-text("plug home") .next');
   expect(await ray()).toEqual({ pup: false, desk: true, eels: 0 });
   await reach(page, '.dialogue:has-text("Market to First Station") .next');

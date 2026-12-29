@@ -102,14 +102,17 @@ export const NINE_LOCKS: Chapter['play'] = async (d, w) => {
   }
   if (w.has('all-rays')) {
     await d.crowd([...court, pup(9, 5, 9, 4)]);
-    await d.look({ x: 9, y: 5 }, 0.58);
+    const pet = { ...FIN, acting: 'ray-pet' as const };
+    await d.look({ x: 9, y: 5 }, 0.58, { acting: 'ray-arrives' });
     await d.say(null, 'The last ray swims back through the gate. Fin groans. A small blue nose pushes its way into her palm.');
-    const pick = await d.choose(FIN, 'I’ve been calling this one Number Four. She’s off the books now. Any ideas?', nicknames.map(({ id, text }) => ({ id, text })));
+    const pick = await d.choose(pet, 'I’ve been calling this one Number Four. She’s off the books now. Any ideas?', nicknames.map(({ id, text }) => ({ id, text })));
     w.flag(pick.id);
     const { name, reply } = nicknames.find(n => n.id === pick.id)!;
-    await d.say(FIN, reply);
+    await d.say(pet, reply);
+    await d.look({ x: 9, y: 5 }, 0.58, { acting: 'ray-bell' });
+    await d.cue('bell');
     await d.say(null, 'Fin puts a silver bell in your hand. You shake it once. Under the water, an answer.');
-    await d.say(FIN, 'One ring to ask if she wants to play. Two means it’s time to go home. She can hear you all the way down to the signal box.');
+    await d.say(pet, 'One ring to ask if she wants to play. Two means it’s time to go home. She can hear you all the way down to the signal box.');
     w.did('You named a bell ray ' + name + '. Ring her bell in the signal box if you need a friend.');
     await d.crowd(court);
   }
