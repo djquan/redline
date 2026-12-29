@@ -33,6 +33,15 @@ export function supperPair(t: Tale) {
   return t.aid && t.flags.includes('knot-supper') ? [firstName(t.aid.healer), firstName(t.aid.patient)] as const : undefined;
 }
 
+export function supperList(t: Tale) {
+  const has = (id: string) => t.flags.includes(id);
+  const guests = MATES.filter(m => has('supper-' + m)).map(m => firstName(m));
+  if (has('bess-invited')) guests.push('Bess');
+  const offer = has('bring-game') ? partyGame(t)?.title : has('bring-recipe') ? recipeFor(t)?.name : has('bring-flame') ? 'One candle' : undefined;
+  return { guests, offer };
+}
+export type SupperList = ReturnType<typeof supperList>;
+
 export function invitation(t: Tale) {
   const has = (id: string) => t.flags.includes(id);
   const address = houseAddress(t) ?? 'the Siding';
@@ -41,7 +50,7 @@ export function invitation(t: Tale) {
   const absent = MATES.filter(m => t.bonds[m].standing === 'dead');
   const picture = windowSign(t);
   const pair = supperPair(t);
-  const mine = has('bring-game') ? partyGame(t)?.title : has('bring-recipe') ? recipeFor(t)?.name : has('bring-flame') ? 'One candle' : undefined;
+  const { offer: mine } = supperList(t);
   return [
     'Em’s first birthday. A year from yesterday, by the fire at ' + address + '.',
     ...(has('bess-invited') ? ['Bess brings thirteen rolls on each side of the glass.'] : []),

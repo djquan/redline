@@ -17955,8 +17955,13 @@ test('A Year from Yesterday · all six friends sign, a lost love starts again an
   await reach(page, '.marker:has-text("Sign and leave")');
   await reach(page, '[data-choice=bring-flame]');
   await expect(line).toContainText('wanted to be one');
-  await reach(page, '.dialogue:has-text("ANYBODY WHO CAN GET HERE") .next');
+  await expectCastInView(page, ['you', 'extra-em']);
+  await expect.poll(() => hillGuide(page, 'em-notepaper')).toBe(true);
+  await advanceTo(page, '.dialogue:has-text("ANYBODY WHO CAN GET HERE") .next');
+  await expect.poll(() => readableInsert(page, 'em-invitation')).toBe(true);
+  await line.locator('.next').tap();
   await expect(line).toContainText('round window');
+  await expectCastInView(page, ['you', 'extra-em']);
   const flags = (await saved(page)).tale.flags;
   expect(flags).toEqual(expect.arrayContaining(['early-pip', 'settled-ilyrene', 'em-signed', 'bring-flame', ...friends.map(m => 'supper-' + m)]));
   expect(flags).not.toContain('settled-maren');

@@ -17,6 +17,7 @@ import { lastMinute, twentyMiles, windHour } from './club-clock';
 import { firstBite } from './club';
 import { showOfHands, testimony } from './town-hall';
 import { anOnBoard } from './barley';
+import { atTheList } from './supper-list';
 import { nineToday } from './nine-today';
 import { families } from './families';
 import { dismissal } from './dismissal';
@@ -429,6 +430,7 @@ export function performanceFor(shot: ActingShot, at: THREE.Vector3, cast: Readon
     case 'ray-bell': return askToPlay(at, cast, hero, set);
     case 'ray-flick': return noseFlick(at, cast);
     case 'hound-ticket': return punchTicket(at, cast, set);
+    case 'supper-list': case 'round-window': return atTheList(at, cast, hero, set, shot === 'supper-list');
     case 'wait-for-bells': return waitForBells(at, cast, set);
     case 'two-coats': return twoCoats(at, cast);
     case 'pear-bite': return dashboardPear(at, cast, set);

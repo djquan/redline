@@ -2,7 +2,7 @@ import { ourSign, windowSign } from './window-sign';
 import { charcoal } from './charcoal';
 import { twoKnots } from './knots';
 import { invitationForBess } from './bakery';
-import { breadOrder, supperPair } from './guest-list';
+import { breadOrder, supperList, supperPair } from './guest-list';
 import { TRUNK } from './bell-street';
 import { houseAddress, houseDrawing } from './blue-house';
 import { MATES, firstName, isMate, namesOf, type Mate } from './companions';
@@ -130,14 +130,15 @@ async function fire(d: Director, w: World, em: Speaker) {
 
 async function sign(d: Director, w: World, em: Speaker) {
   const recipe = recipeFor(w.tale), game = partyGame(w.tale);
-  const answer = await d.choose(em, 'I’m making my own cake. Can I put you down for anything?', [
+  const atList = { ...em, acting: 'supper-list' } as const;
+  const answer = await d.choose(atList, 'I’m making my own cake. Can I put you down for anything?', [
     ...only(!!game, { id: 'bring-game', text: 'I’ll teach everyone ' + game?.title + '.', why: 'Ada’s game' }),
     ...only(!!recipe, { id: 'bring-recipe', text: recipe?.name + '. I learned here, by this fire.' }),
     { id: 'bring-flame', text: 'One candle. I’ll find a way to get it here.' },
     { id: 'send-word', text: 'I don’t know if I can get back. I’ll try to send word.' },
   ]);
   w.flag(answer.id);
-  await d.say(em, answer.id === 'bring-flame' ? 'One. I’ve always wanted to be one. I don’t think you usually know at the time.'
+  await d.say(atList, answer.id === 'bring-flame' ? 'One. I’ve always wanted to be one. I don’t think you usually know at the time.'
     : answer.id === 'bring-game' ? 'I saw you playing. I thought you had to be nine. Put me down for the first go.'
     : answer.id === 'bring-recipe' ? 'You can use the good pan. If my cake comes out of the other one in two pieces I’ll stick them together with jam.'
     : 'All right. I’ll tell you how to get a message to me. I think I’ve found a place.');
@@ -148,7 +149,7 @@ async function sign(d: Director, w: World, em: Speaker) {
     await d.say(em, 'It’s right from where I used to stand.');
   } else if (picture) await d.say(null, 'Before you fold the list, Em rubs a copy of your drawing onto the back. A smudge of charcoal comes away on both your thumbs.');
   const chairs = supperPair(w.tale);
-  if (chairs) await d.look({ x: 18, y: 10 }, 0.8, { acting: { chairs } });
+  await d.look({ x: 17, y: 11 }, 0.55, { acting: chairs ? { chairs } : { invitation: supperList(w.tale) } });
   await d.say(null, 'Your copy of the list goes in your pocket. Under the date, where it says who’s invited, Em has written ANYBODY WHO CAN GET HERE.');
   w.flag('birthday-list');
   w.did('Em invited you to a birthday supper at the Siding, a year from yesterday.');
@@ -205,10 +206,10 @@ export const SATURDAY: Chapter = {
       await d.say(null, 'You fall asleep to the scratch of Em’s pencil. In the morning there’s a blanket over you. On the list, right beside your name, a long wobbly line where Em fell asleep too.');
       await twoKnots(d, w);
     }
-    await d.walk('extra-em', [{ x: 18, y: 10 }]);
-    await d.look({ x: 18, y: 10 }, 0.8);
+    await d.walk('extra-em', [{ x: 17, y: 11 }]);
+    await d.look({ x: 17, y: 11 }, 0.55);
     await sign(d, w, em);
     await d.cue('doors');
-    await d.say(em, 'There’s a room over the market with a little round window. Come and see.');
+    await d.say({ ...em, acting: 'round-window' }, 'There’s a room over the market with a little round window. Come and see.');
   },
 };

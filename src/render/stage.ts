@@ -145,6 +145,7 @@ import { setBreakfast, cupInHand } from './bell-cup';
 import { answerMila } from './car-thirty';
 import { lunchTray, plateAddress, pressLocks, typeCase } from './type-case';
 import { printersMouse } from './pica';
+import { guestList } from './supper-list';
 import { charcoalDrawing, drawingTogether, supperChairs } from './charcoal';
 import { bellRecording } from './bell-recording';
 import { callerSlip, twoLines } from './two-lines';
@@ -1163,6 +1164,7 @@ export class Stage {
       const name = (shot.permission.answered ? 'answered-' : 'slip-') + shot.permission.kind;
       return this.insert(showPrint(permissionSlip(shot.permission), name, 3.81).view);
     }
+    if (typeof shot === 'object' && 'invitation' in shot) return this.insert(showPrint(guestList(shot.invitation), 'em-invitation', 3.86).view);
     if (typeof shot === 'object' && 'chairs' in shot) return this.insert(showPrint(supperChairs(shot.chairs), 'supper-chairs', 3.86).view);
     if (typeof shot === 'object' && 'windowSign' in shot) return this.insert(drawingTogether(shot.windowSign, shot.complete));
     if (typeof shot === 'object' && 'charcoal' in shot) return this.insert(charcoalDrawing(shot));
@@ -1248,6 +1250,7 @@ export class Stage {
     const act = performanceFor(shot, this.goal, this.units, hero, this.set);
     if (!act) return;
     this.cutCamera = true;
+    if (shot === 'supper-list' || shot === 'round-window') return this.bounceLight(act, new THREE.Vector3(1.8, 1.9, 2.14));
     if (typeof shot === 'object' && ('concourse' in shot || 'dismissal' in shot)) return this.bounceLight(act, new THREE.Vector3(1.73, 1.82, 2.31));
     if (typeof shot === 'object' && 'stepDown' in shot) return this.bounceLight(act, new THREE.Vector3(1.71, 1.84, 2.08));
     if (typeof shot === 'object' && 'salt' in shot) return this.bounceLight(act, new THREE.Vector3(2.94, 2.61, 3.17));

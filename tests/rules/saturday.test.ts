@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
 import { MATES, firstName } from '../../src/story/companions';
+import { supperList } from '../../src/story/guest-list';
 import { storyItems } from '../../src/story/pack';
 import { World } from '../../src/story/world';
 import { read } from './reader';
@@ -25,6 +26,9 @@ test.each([1, 2, 3, 8, 21, 52, 66, 111, 212, 281])('the friends and their dishes
   expect(a.tale).toEqual(b.tale);
   const w = new World(a.tale);
   expect(w.has('birthday-list')).toBe(true);
+  const list = supperList(w.tale);
+  expect(list.guests).toEqual([...MATES.filter(m => w.ours(m)).map(m => firstName(m)), ...(w.has('bess-invited') ? ['Bess'] : [])]);
+  expect(list.offer).toBeTruthy();
   expect(w.has('bring-flame') || w.has('bring-recipe')).toBe(true);
   const note = storyItems(w.tale).find(x => x.name === 'Em’s guest list')!;
   expect(note.text).toContain('Em brings cake.');
