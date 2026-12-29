@@ -53,3 +53,5 @@ For a repeatable check, [Bess Merrow’s save](../audit/last-seat-before.json) c
 4. Reload, continue and go across to ask Ada what was taken from the kitchen. Check for 136 silver, Brannoch and Grukka.
 
 The [touch suite](../../tests/e2e/touch.spec.ts) repeats these steps and compares the party’s equipment and learned abilities with the imported file.
+
+We took each of the nine imported parties through both [final choices](../story.md#postcards-from-em). The reader put the story down at random and resumed it. After each trip, we added the postcard to the same collection, saved and reimported it. All 18 cards kept the right addressee and news. The [postcard regression test](../../tests/rules/return-post.test.ts) runs both of Bess’s routes from the same file and checks that Maren stays dead.

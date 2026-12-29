@@ -29,12 +29,13 @@ const NAMES = new Map(PREMADES.map((b) => [b.name, b.id as Mate]));
 class Left extends Error {}
 
 /** Reads the whole story one random way, noting everything that isn't right. With `quit`, it puts the book down that often and picks it up again. */
-export async function read(seed: number, o: { chapterLog?: (id: string, start: Tale, luck: string[], log: Entry[]) => void; play?: Play; fullCampaign?: boolean; through?: string; lootSeed?: number; letter?: Parameters<typeof newTale>[1]; cls?: string; ancestry?: string; bring?: Mate; lean?: Lean; visit?: (ids: string[]) => string | undefined; luck?: number; quit?: number } = {}) {
+export async function read(seed: number, o: { afterActOne?: Tale; chapterLog?: (id: string, start: Tale, luck: string[], log: Entry[]) => void; play?: Play; fullCampaign?: boolean; through?: string; lootSeed?: number; letter?: Parameters<typeof newTale>[1]; cls?: string; ancestry?: string; bring?: Mate; lean?: Lean; visit?: (ids: string[]) => string | undefined; luck?: number; quit?: number } = {}) {
   const rng: Rng = new SeededRng(seed), quits: Rng = new SeededRng(seed + 1), luck = o.luck ?? 0.6;
   const problems: string[] = [], fights: Fight[] = [], lines: string[] = [], roll = () => rng.next();
   let carried: string[] = [];
-  let tale = newTale(randomBuild('you', roll, { cls: o.cls, ancestry: o.ancestry }), o.letter);
-  for (const chapter of o.fullCampaign ? STORY : ACT_ONE) {
+  let tale = o.afterActOne ? structuredClone(o.afterActOne) : newTale(randomBuild('you', roll, { cls: o.cls, ancestry: o.ancestry }), o.letter);
+  const chapters = o.afterActOne ? STORY.slice(ACT_ONE.length) : o.fullCampaign ? STORY : ACT_ONE;
+  for (const chapter of chapters) {
     let world = new World(tale), met: Cast[] = [], scene = '', time: TimeOfDay = 'night';
     let bystanders: Bystander[] = [], markers: Hotspot[] = [];
     let gatherAt: Pt[] = [];

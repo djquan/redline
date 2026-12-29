@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { LAST_STOPS } from '../../src/story/last-word';
+import { read } from './reader';
 import { expect, test } from 'vitest';
 import { fresh, importSave, parse } from '../../src/game/saved';
 import { markEnding } from '../../src/story/letters';
@@ -171,4 +174,22 @@ test('Em sends the birthday news when another promise takes the last window', ()
     }
     expect(() => importSave(JSON.stringify({ ...book, returns: [{ ...told, supper: 'constructor' }] }))).toThrow();
   }
+});
+
+test('both ways home honor the last seat in a pre-expansion save', async () => {
+  const book = importSave(readFileSync('docs/audit/last-seat-before.json', 'utf8'));
+  const ways = LAST_STOPS.exchange.ways;
+  for (const way of ways) {
+    const result = await read(802, {
+      afterActOne: book.tale!, quit: 0.17,
+      lean: choices => ways.every(w => choices.some(c => c.id === w.id)) ? way.id : undefined,
+    });
+    expect(result.problems).toEqual([]);
+    expect(result.lines).toContain(way.answer);
+    expect(result.tale).toMatchObject({ ending: 'exchange', level: 10, bonds: { maren: { standing: 'dead' } } });
+    expect(fileCard(book, result.tale)).toMatchObject({ word: way.id, to: 'Bess Merrow' });
+  }
+  const restored = importSave(JSON.stringify(book));
+  expect(restored.returns.map(card => cardWord(card).title)).toEqual(['Yours to say', 'The brass plate']);
+  expect(restored.tale?.level).toBe(4);
 });
