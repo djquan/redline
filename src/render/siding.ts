@@ -374,10 +374,15 @@ export function fillCookware(set: THREE.Object3D, vessel: 'bread-pan' | 'supper-
   pot.add(food);
 }
 
+export function campKitchen(fire: THREE.Object3D) {
+  const pot = supperPot();
+  fire.add(pot, breadPan());
+  return steamRibbon(pot, 'supper-steam', 0.24, 2.28, 0);
+}
+
 export function brazier() {
   const g = new THREE.Group();
   g.name = 'camp-brazier';
-  g.add(supperPot(), breadPan());
   const iron = mat('#302931'), rim = mat('#995636'), bark = mat('#48221b');
   for (const x of [-0.38, 0.38]) for (const z of [-0.38, 0.38]) {
     const leg = box(g, 0.12, 0.44, 0.12, x, 0, z, iron);

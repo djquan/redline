@@ -149,7 +149,7 @@ import { clockwork } from './glass';
 import { orchardDoor } from './orchard';
 import { daybreak } from './dawn';
 import type { CampDetail } from '../world/camp';
-import { cabDetails, sockBoard, fillCookware, markTrunk, siding } from './siding';
+import { cabDetails, campKitchen, sockBoard, fillCookware, markTrunk, siding } from './siding';
 import { curbSeat, droppedPermit, policeCar, roofRack } from './georgetown';
 import { longbow } from './gear';
 import { Actor, wardrobeOf } from './actor';
@@ -501,10 +501,7 @@ export class Stage {
         b.o.add(boat);
       }
       if (b.p.prop === 'letterpress') this.printing = drivePress(b.o);
-      if (b.p.prop === 'brazier') {
-        const pot = b.o.getObjectByName('supper-pot');
-        if (pot) this.steam = steamRibbon(pot, 'supper-steam', 0.24, 2.28, 0);
-      }
+      if (this.camp && b.p.prop === 'brazier') this.steam = campKitchen(b.o);
       if (scene.id === 'georgetown' && b.p.prop === 'bollard' && b.p.x === 14) b.o.name = 'm-street-post';
       if (scene.id === 'georgetown' && b.p.prop === 'wagon') {
         const bags = roofRack();

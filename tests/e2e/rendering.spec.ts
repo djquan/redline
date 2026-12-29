@@ -1809,6 +1809,20 @@ test('ranged creatures stay on their squares while a hook, coal or spark crosses
     ({ model: true, flight: ['flying-' + name], stayed: true })));
 });
 
+test('only the camp fire builds the cookware and animates supper steam', async ({ page }) => {
+  const { SCENES } = await import('../../src/world/scenes');
+  await open(page, 7, { quality: 'high' });
+  for (const [id, fires, meals] of [['siding', 1, 1], ['kiln', 3, 0], ['zero', 2, 0]] as const) {
+    const kitchen = await page.evaluate(async scene => {
+      const { stage } = window.redline;
+      await stage.load(scene, scene.times[0]!);
+      const count = (name: string) => stage.world.getObjectsByProperty('name', name).length;
+      return { fires: count('camp-brazier'), pots: count('supper-pot'), pans: count('bread-pan'), steam: count('supper-steam') };
+    }, SCENES[id]!);
+    expect.soft(kitchen, id).toEqual({ fires, pots: meals, pans: meals, steam: meals });
+  }
+});
+
 test('the exchange, orchard, birthday, club and court keep their moving parts within the scene budget', async ({ page }) => {
   const { SCENES } = await import('../../src/world/scenes');
   await open(page, 7, { quality: 'high' });
