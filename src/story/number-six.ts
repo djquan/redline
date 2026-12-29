@@ -1,3 +1,4 @@
+import { MONSTER_LOOKS } from '../rules/data/monster-looks';
 import { drawWelcome, welcome } from './welcome';
 import { atBreakfast } from './paper-birds';
 import type { Cast } from '../rules/monster';
@@ -30,7 +31,8 @@ export const BLUE_DOOR: Chapter = {
     const neighbors = [here({ name: 'A night nurse', look: { ...TRAVELLER, cloth: '#638fac', features: ['glasses'] } }, 'nurse', 5, 1, 9, 1),
       here({ name: 'A neighbor', look: { ...WORKER, cloth: '#df692c', features: ['beard'] } }, 'mir', 7, 2, 11, 2)];
     const crowd = [ada, boss, ...neighbors];
-    await d.crowd(crowd);
+    const rig = { id: 'extra-jaw', look: MONSTER_LOOKS.excavator!, at: { x: 13, y: 5 }, facing: { x: 12, y: 9 } };
+    await d.crowd([...crowd, rig]);
     await d.look({ x: 10.6, y: 0.3 }, 0.79);
     await d.say(null, 'Six houses left on Plover Street. The seventh is a hole in the road.');
     await d.say(ADA, 'Anchovy! You rotten old thing. Here, look. I brought somebody.');
@@ -60,7 +62,9 @@ export const BLUE_DOOR: Chapter = {
       await d.say(ADA, 'Excuse me.');
       await d.say(null, 'Alba looks at Ada. Then at the photograph clipped to the top of her list.');
       await d.say(ALBA, 'Oh, thank God. I’ve had four crews out looking for you.');
-      const job = await d.choose(ALBA, 'The machine’s already got the foundations in its teeth. Help me stop it before you go in.', [
+      await d.look(rig.at, 0.63, { acting: { rig: 'bite' } });
+      await d.say(null, 'The shovel catches a kitchen beam. Six houses jump. Red clay squeezes out of the hinge.');
+      const job = await d.choose({ ...ALBA, acting: { rig: 'blocked' } }, 'The machine’s already got the foundations in its teeth. Help me stop it before you go in.', [
         ...only(w.has('hem-water'), { id: 'wash-jaw', text: 'Aim the hydrant hose at the hinge. Knock twice on the pipe.', why: 'Sylvie’s signal · save the truck' }),
         ...only(w.has('neighbors-called'), { id: 'line', text: 'Pass the emergency cable up through the windows. Pull together.' }),
         ...only(w.has('half-plan'), { id: 'brace', text: 'Brace the kitchen wall where the red pencil marks it.', why: 'Plan from the Siding' }),
@@ -71,7 +75,7 @@ export const BLUE_DOOR: Chapter = {
       ]);
       if (job.id === 'jaw' || job.passed === false) {
         if (job.passed === false) await d.say(null, 'The clutch eats the bottom inch of the paper. Teeth break the surface of the road.');
-        await d.say(ALBA, 'See that shovel? It’ll knock you back a good five feet. Hit the hinge with a spark if you’ve got one. Once the jaw goes, the whole rig stops.');
+        await d.say({ ...ALBA, acting: { rig: 'blocked' } }, 'See that shovel? It’ll knock you back a good five feet. Hit the hinge with a spark if you’ve got one. Once the jaw goes, the whole rig stops.');
         await d.crowd([]);
         const crew: Cast[] = [
           { id: 'iron-jaw', hpByParty: [17, 31, 40, 51] },
@@ -87,19 +91,23 @@ export const BLUE_DOOR: Chapter = {
         w.flag('washed-jaw');
         w.flag('crew-help');
         await d.cue('knock');
-        await d.say(null, 'At two knocks the hose bucks. A plug of hard red clay shoots out of the hinge. The jaw falls open.');
-        await d.say(ALBA, 'Somebody tell the driver he can keep his truck. And ask him for a towel.');
+        await d.look(rig.at, 0.65, { acting: { rig: 'wash-jaw' } });
+        await d.say(null, 'At two knocks the hose bucks. A plug of hard red clay shoots out of the hinge. The shovel springs open.');
+        await d.say({ ...ALBA, acting: { rig: 'clear' } }, 'Somebody tell the driver he can keep his truck. And ask him for a towel.');
       } else if (job.id === 'crane') {
         w.flag('lost-truck');
+        await d.look(rig.at, 0.65, { acting: { rig: 'crane' } });
         await d.say(null, 'The rig lets go. Somewhere down the street a rear axle snaps. The night nurse sits on her suitcase and takes off her good shoes.');
       } else {
         w.flag('crew-help');
+        const method = job.id === 'break' || job.id === 'brace' || job.id === 'line' ? job.id : 'key';
+        await d.look(rig.at, 0.65, { acting: { rig: method } });
         await d.say(null, job.id === 'line' ? 'The houses lean in toward each other. The cable comes taut. With a sound like a giant cork coming out, the foundations let go.'
           : job.id === 'break' ? 'Vera talks Alba through it over the radio. There’s a great clank. A small, tinny cheer.'
           : job.id === 'brace' ? 'The whole block shifts half an inch. The kitchen stays put. The teeth spring open.'
           : 'The seal catches between two gears. A yellow light blinks on the dashboard. OWNERSHIP DISPUTED.');
       }
-      await d.say(ALBA, 'Go on. I’ll get the rest of the street packed. Come see me at the market after you’ve eaten.');
+      await d.say(w.has('jaw-broken') ? ALBA : { ...ALBA, acting: { rig: 'clear' } }, 'Go on. I’ll get the rest of the street packed. Come see me at the market after you’ve eaten.');
     }
     await d.scene('kitchen', 'night');
     const family = [here(ADA, 'ada', 6, 3, 7, 3), here(SYLVIE, 'sylvie', 7, 3, 6, 3)];

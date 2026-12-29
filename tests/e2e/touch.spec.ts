@@ -17354,6 +17354,59 @@ const nineLocks = (page: Page) => page.evaluate(() => {
   };
 });
 
+const streetRig = (page: Page) => page.evaluate(() => {
+  const { stage } = window.redline, { world } = stage;
+  const hinge = world.getObjectByName('jaw-hinge');
+  const clear = (name: string) => {
+    const part = world.getObjectByName(name);
+    if (!part?.visible) return false;
+    const p = stage.project(part.getWorldPosition(part.position.clone()));
+    return document.elementFromPoint(p.x, p.y) === stage.renderer.domElement;
+  };
+  return {
+    rigs: world.getObjectsByProperty('name', 'iron-jaw').length, here: clear('jaw-hinge'),
+    raised: (hinge?.rotation.x ?? 0) < -0.7,
+    beam: clear('foundation-beam'), clay: clear('clay-plug'), spray: clear('wash-the-hinge'), hose: clear('hydrant-nozzle'),
+    cable: clear('tow-cable'), prop: clear('plover-brace'), lamp: clear('rig-warning'),
+    bystander: stage.units.has('extra-jaw'), fighting: !!window.redline.battle,
+  };
+});
+
+for (const [job, width] of [['line', 346], ['brace', 737], ['crane', 735], ['break', 380], ['key', 370], ['key-fail', 344], ['jaw', 735]] as const) {
+  test('Plover Street · release the iron jaw by ' + job, async ({ page }) => {
+    await page.setViewportSize({ width, height: width > 600 ? 382 : 650 });
+    await openStory(page, 'plover-street', tale(['maren', 'pip'], w => {
+      w.end('open'); w.tale.level = 6;
+      for (const id of ['ada-ticket', 'plover-knock', 'orange-union', 'half-plan']) w.flag(id);
+    }), job === 'key' ? 287 : 6, { largeText: true, reduceMotion: job === 'line', pace: 1.5 });
+    await reach(page, '[data-choice=tenants]');
+    await reach(page, '.dialogue:has-text("looking for you") .next');
+    await expect(page.locator('.dialogue')).toContainText('kitchen beam');
+    await expect.poll(() => streetRig(page)).toMatchObject({ here: true, beam: true, clay: true });
+    await page.locator('.dialogue .next').tap();
+    const choice = page.locator('[data-choice=' + (job === 'key-fail' ? 'key' : job) + ']');
+    await expect(choice).toBeVisible();
+    await expect.poll(() => streetRig(page)).toMatchObject({ rigs: 1, here: true, raised: false, clay: true, bystander: true, fighting: false });
+    await choice.tap();
+    if (job === 'key-fail') await reach(page, '.dialogue:has-text("clutch eats") .next');
+    if (job === 'jaw' || job === 'key-fail') {
+      await expect(page.locator('.dialogue')).toContainText('Hit the hinge');
+      await page.locator('.dialogue .next').tap();
+      await expect.poll(() => streetRig(page), { timeout: 16_000 }).toMatchObject({ bystander: false, fighting: true, rigs: 1 });
+      return;
+    }
+    const opened = { rigs: 1, here: true, raised: true, cable: job === 'line' || job === 'crane', prop: job === 'brace', lamp: job === 'break' || job === 'key' };
+    await expect.poll(() => streetRig(page)).toMatchObject(opened);
+    if (job === 'line') {
+      await page.reload();
+      await page.getByRole('button', { name: /^Continue/ }).tap();
+      await expect.poll(() => streetRig(page)).toMatchObject(opened);
+    }
+    await reach(page, '.dialogue:has-text("at the market after") .next');
+    await expect.poll(() => streetRig(page)).toMatchObject({ rigs: 0, cable: false, prop: false, lamp: false, bystander: false });
+  });
+}
+
 for (const [width, height, back] of [[348, 625, 'hem-safe'], [735, 390, 'hem-water']] as const) {
   test('a strip of the Queen’s hem travels to Number Six · ' + back, async ({ page }) => {
     test.setTimeout(100_000);
@@ -17385,10 +17438,18 @@ for (const [width, height, back] of [[348, 625, 'hem-safe'], [735, 390, 'hem-wat
     await openStory(page, 'plover-street', trip, 43, options);
     await reach(page, '[data-choice=where]');
     await reach(page, '.dialogue:has-text("looking for you") .next');
+    await line.locator('.next').tap();
     const job = page.locator('[data-choice=wash-jaw]');
     await expect(job).toHaveCount(back === 'hem-water' ? 1 : 0);
     await reach(page, back === 'hem-water' ? '[data-choice=wash-jaw]' : '[data-choice=crane]');
-    if (back === 'hem-water') await expect(line).toContainText('two knocks');
+    if (back === 'hem-water') {
+      await expect(line).toContainText('two knocks');
+      const washed = { rigs: 1, raised: true, here: true, hose: true, spray: true, clay: false };
+      await expect.poll(() => streetRig(page)).toMatchObject(washed);
+      await page.reload();
+      await page.getByRole('button', { name: /^Continue/ }).tap();
+      await expect.poll(() => streetRig(page)).toMatchObject(washed);
+    }
     await reach(page, '.dialogue:has-text("kitchen clock hasn’t moved") .next');
     await expect(line).toContainText('gold braid');
     await expect.poll(() => readableInsert(page, back)).toBe(true);

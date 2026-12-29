@@ -1,3 +1,4 @@
+import { releaseJaw } from './release-jaw';
 import { twoSilver } from './two-silver';
 import { receiveBag } from './school-bag';
 import { halfHouse } from './half-house';
@@ -357,6 +358,7 @@ function onTheTrain(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, her
 export function performanceFor(shot: ActingShot, at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, hero: string, set: THREE.Object3D): Performance | undefined {
   const player = cast.get(hero), elf = cast.get('ilyrene')?.actor, dean = cast.get('foe-0')?.actor;
   if (typeof shot === 'object') {
+    if ('rig' in shot) return releaseJaw(shot.rig, at, cast, set);
     if ('bells' in shot) return twoSilver(shot.bells, at, cast, set);
     if ('homecoming' in shot) return homecoming(shot.homecoming, at, cast, set);
     if ('kitchen' in shot) return closeUp(cast, [], halfHouse(shot.kitchen, shot.raised, at, set));
