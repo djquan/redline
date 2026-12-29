@@ -173,17 +173,17 @@ export function brakeStand() {
   return batchSolids(g, [iron, red, rim, ivory]);
 }
 
-/** The west brake has a manual drive. The two grips turn half a cycle apart. */
-export function westBrake(set: THREE.Group, at: THREE.Vector3) {
+/** Each manual drive has two grips half a cycle apart. */
+export function brakeDrive(set: THREE.Group, at: THREE.Vector3, name: 'west-crank' | 'fourth-crank') {
   const mount = new THREE.Group(), wheel = new THREE.Group();
   const steel = mat('#37444e'), brass = mat('#e9ad53'), green = mat('#45dda1');
   mount.position.copy(at);
   mount.visible = false;
   set.add(mount);
-  wheel.name = 'west-crank';
+  wheel.name = name;
   wheel.position.set(0.44, 0.93, 0);
   mount.add(wheel);
-  box(mount, 0.94, 0.14, 0.19, 0.93, 0.65, 0, steel);
+  const bar = box(mount, 0.94, 0.14, 0.19, 0.93, 0.65, 0, steel);
   box(mount, 0.12, 0.37, 0.13, 0.44, 0.6, 0, brass);
   const rim = new THREE.Mesh(new THREE.TorusGeometry(0.21, 0.035, 6, 18), brass);
   wheel.add(rim);
@@ -199,14 +199,31 @@ export function westBrake(set: THREE.Group, at: THREE.Vector3) {
     return pin;
   });
   let operator: Actor | undefined, grip: (() => void) | undefined;
+  const hidden = new Set<THREE.Object3D>();
+  function releaseGear() {
+    for (const item of hidden) item.visible = true;
+    hidden.clear();
+  }
   const point = new THREE.Vector3();
   return {
     take(actor: Actor) {
       if (!actor.grip('main') || !actor.grip('off')) return;
       operator = actor;
+      const scale = actor.look.scale;
+      mount.scale.setScalar(scale);
+      // Telescope the shaft from the hub to the full-size brake housing.
+      const end = 1.65 / scale;
+      bar.scale.x = (end - 0.44) / 0.94;
+      bar.position.x = (end + 0.44) / 2;
       const right = reachWith(actor, 'r', new THREE.Vector3(0, -1, 1));
       const left = reachWith(actor, 'l', new THREE.Vector3(0, -1, -1));
       grip = () => {
+        for (const hand of [actor.grip('main'), actor.grip('off')]) {
+          for (const item of hand?.children ?? []) if (item.userData.gear && item.visible) {
+            item.visible = false;
+            hidden.add(item);
+          }
+        }
         actor.face(at.x + 2, at.z, true);
         right(pins[0]!.getWorldPosition(point));
         left(pins[1]!.getWorldPosition(point));
@@ -214,6 +231,7 @@ export function westBrake(set: THREE.Group, at: THREE.Vector3) {
     },
     leave(actor: Actor) {
       if (actor !== operator) return;
+      releaseGear();
       operator = undefined;
       grip = undefined;
       mount.visible = false;
@@ -224,6 +242,7 @@ export function westBrake(set: THREE.Group, at: THREE.Vector3) {
       if (!operator) return;
       mount.visible = operator.root.visible && operator.root.position.distanceToSquared(at) < 0.1;
       if (mount.visible && operator.standing && this.turns < 4) grip?.();
+      else releaseGear();
     },
   };
 }

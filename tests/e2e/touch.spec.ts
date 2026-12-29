@@ -23220,3 +23220,40 @@ for (const [width, height] of [[347, 658], [738, 378]] as const) {
     await expect.poll(() => westBrake(page)).toMatchObject({ operators: ['extra-kavi'], set: 4, turns: 4, holding: false });
   });
 }
+
+for (const [width, height, ancestry] of [[345, 670, 'halfling'], [730, 390, 'orc']] as const) {
+  test('work the fourth brake with both hands · ' + ancestry, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await openStory(page, 'rescue', tale(['pip'], w => {
+      const rng = new SeededRng(45);
+      w.tale.you = randomBuild('you', () => rng.next(), { cls: 'fighter', ancestry });
+      w.end('open'); w.tale.level = 7;
+      for (const flag of ['city-roof', 'brake-crew', 'high-rail']) w.flag(flag);
+    }), 23, { pace: 2, reduceMotion: ancestry === 'orc' });
+    await reach(page, '[data-choice=paint]');
+    const hands = () => page.evaluate(() => {
+      const { stage, heroes } = window.redline;
+      if (!heroes[0]) return;
+      const wheel = stage.world.getObjectByName('fourth-crank');
+      const actor = stage.units.get(heroes[0].id)?.actor;
+      if (!actor || !wheel) return;
+      const point = () => actor.root.position.clone();
+      const both = (['main', 'off'] as const).map(hand => actor.grip(hand)!);
+      const { x, y } = stage.project(wheel.getWorldPosition(point()));
+      return {
+        onScreen: wheel.parent!.visible && document.elementFromPoint(x, y)?.tagName === 'CANVAS',
+        gear: both.some(hand => hand.children.some(item => item.userData.gear && item.visible)),
+        holding: both.every((hand, i) => hand.getWorldPosition(point()).distanceTo(
+          wheel.getObjectByName(i ? 'crank-off' : 'crank-main')!.getWorldPosition(point())) < 0.1),
+      };
+    });
+    await expect(page.locator('.dialogue')).toContainText('weight through the handle');
+    await expect.poll(hands).toEqual({ onScreen: true, gear: false, holding: true });
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+    await expect.poll(hands).toEqual({ onScreen: true, gear: false, holding: true });
+    await page.locator('.dialogue .next').tap();
+    await expect(page.locator('.dialogue')).toContainText('second green stripe');
+    await expect.poll(hands).toMatchObject({ gear: true, holding: false });
+  });
+}

@@ -43,7 +43,7 @@ import { longDistance } from './long-distance';
 import { lockPath, signalBox } from './signal-box';
 import { firstStation } from './first-station';
 import { viaduct } from './mile-zero';
-import { highRoad, highCoach, trolleyTrack, westBrake } from './high-road';
+import { highRoad, highCoach, trolleyTrack, brakeDrive } from './high-road';
 import { welcomeBoard } from './welcome';
 import { clockRoom } from './clock-room';
 import { serviceBridge, leaveTrain } from './service-bridge';
@@ -277,7 +277,8 @@ export class Stage {
   private performance?: Performance;
   private cutCamera = false;
   private rooftop?: ReturnType<typeof lunchLine>;
-  private crank?: ReturnType<typeof westBrake>;
+  private crank?: ReturnType<typeof brakeDrive>;
+  private fourth?: ReturnType<typeof brakeDrive>;
   private bridge?: ReturnType<typeof serviceBridge>;
   private hatch?: ReturnType<typeof streetBrake>;
   private satchel?: ReturnType<typeof schoolBag>;
@@ -540,7 +541,7 @@ export class Stage {
     if (scene.id === 'lowfell') this.flood = millRace(this.set, scene.map);
     if (scene.id === 'roofs') {
       this.rooftop = lunchLine(this.set);
-      this.crank = westBrake(this.set, cellCenter({ x: 7, y: 7 }));
+      this.crank = brakeDrive(this.set, cellCenter({ x: 7, y: 7 }), 'west-crank');
     }
     if (scene.id === 'exchange') this.calls = exchange(this.set);
     if (scene.id === 'laundry') this.washers = suds(this.set, time === 'night');
@@ -830,6 +831,7 @@ export class Stage {
     this.calls = undefined;
     this.rooftop = undefined;
     this.crank = undefined;
+    this.fourth = undefined;
     this.washers = undefined;
     this.locks = undefined;
     this.orchard = undefined;
@@ -1474,6 +1476,14 @@ export class Stage {
     if (name === 'depot-case' && this.bridge) { this.bridge.bag.visible = visible; return; }
     if (name === 'exit-lights' && this.bridge) { this.bridge.lights.visible = visible; return; }
     if (name === 'tram-stopped') { this.rollers?.brake(visible ? 1 : 0); return; }
+    if (name === 'fourth-brake' && lead && this.crank) {
+      const actor = this.units.get(lead)?.actor;
+      if (!actor) return;
+      this.fourth ??= brakeDrive(this.set, cellCenter({ x: 12, y: 9 }), 'fourth-crank');
+      if (visible) this.fourth.take(actor);
+      else this.fourth.leave(actor);
+      return;
+    }
     if (name === 'roof-clear') {
       for (const id of this.units.keys()) if (id.startsWith('foe-') && id !== 'foe-0') this.removeUnit(id);
       return;
@@ -2045,12 +2055,14 @@ export class Stage {
     if (animate && !this.reduced) {
       for (const arm of close) this.effects.sparks(arm.getWorldPosition(new THREE.Vector3()), '#ff9832', 21, 3.7);
     }
-    const crank = this.crank;
+    const { crank, fourth } = this;
     // When the crew sets several brakes together the operator only
     // turns his own once. The ratchet rests in the same position.
     const from = Math.max(count - 1, crank?.turns ?? 0);
     await this.transition(animate && close.length > 0, 0.67, t => {
-      crank?.wind(from + (count - from) * t);
+      const turns = from + (count - from) * t;
+      crank?.wind(turns);
+      fourth?.wind(turns);
       for (const [i, arm] of brakes.entries()) {
         arm.rotation.z = start[i]! + ((i < count ? 0.61 : -0.61) - start[i]!) * t;
         arm.parent!.getObjectByName('brake-open')!.visible = arm.rotation.z < 0;
@@ -2222,6 +2234,7 @@ export class Stage {
     if (u === this.leader) this.leader = undefined;
     if (u === this.returnTo) this.returnTo = undefined;
     this.crank?.leave(u.actor);
+    this.fourth?.leave(u.actor);
     u.actor.dispose(); u.plate.remove(); u.pointer.remove(); this.units.delete(id);
   }
   setHealth(id: string, share: number) { const u = this.units.get(id); if (u) { u.fill.style.width = `${share * 100}%`; u.plate.classList.toggle('low', share < 0.35); u.plate.classList.toggle('gone', share <= 0 && u.side === 'foe'); } }
@@ -2962,6 +2975,7 @@ export class Stage {
     this.track.material.opacity = instant ? 0.92 : 0.85 + Math.sin(t * 5) * 0.14;
     this.dawn?.tick(dt, instant);
     this.crank?.tick();
+    this.fourth?.tick();
     this.rooftop?.tick(t, !instant && this.units.has('extra-sanjay'));
     this.satchel?.tick();
     this.calls?.tick();

@@ -154,6 +154,9 @@ async function above(d: Director, w: World) {
     w.flag('guarded-kavi');
   } else if (hold.id === 'paint') {
     await d.regroup([{ x: 12, y: 9 }, { x: 11, y: 9 }, { x: 10, y: 9 }, { x: 12, y: 8 }]);
+    await d.showObject('fourth-brake', true);
+    const drive = { x: 12.63, y: 9.35 };
+    await d.look(drive, 0.32, { line: 1, at: drive, wide: 0.32 });
     await d.say(KAVI, 'Wait till you feel the weight through the handle. Now!');
     await d.look({ x: 13.01, y: 9.08 }, 0.54);
     await d.showObject('roof-brakes', true);
