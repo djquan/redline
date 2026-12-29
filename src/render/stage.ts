@@ -119,6 +119,7 @@ import { morningGifts } from './gifts';
 import { carryMotion, townHall } from './town-hall';
 import { fourFares, streetMap } from './fares';
 import { nightRegister } from './night-register';
+import { flagmanPrint } from './flagman';
 import { hillMap } from './hill-map';
 import { stationPrint } from './station-print';
 import { clockwork } from './glass';
@@ -1064,6 +1065,7 @@ export class Stage {
     if (typeof shot === 'object' && 'whale' in shot) return this.insert(whalePage(shot.whale));
     if (shot === 'shift-insoles') return this.insert(insoles());
     if (typeof shot === 'object' && 'nightRegister' in shot) return this.insert(nightRegister(shot.nightRegister, shot.borrowed));
+    if (typeof shot === 'object' && 'flagman' in shot) return this.insert(showPrint(flagmanPrint(shot.flagman === 'empty-print'), shot.flagman, 3.85).view);
     if (typeof shot === 'object' && 'hillMap' in shot) return this.insert(hillMap(shot.hillMap));
     if (typeof shot === 'object' && 'stationPrint' in shot) return this.insert(stationPrint(shot.stationPrint));
     if (shot === 'four-fares') return this.insert(fourFares());

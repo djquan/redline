@@ -1,3 +1,4 @@
+import { flagmanPrint } from '../render/flagman';
 import { ballPhotoBack, ballPlayers } from '../story/birthday-photo';
 import { inPhoto, photoBack } from '../story/photograph';
 import { instantPhoto, reversePhoto } from '../render/instant';
@@ -69,6 +70,11 @@ export function pack(w: World, close: () => void, save: (() => void) | null, not
         papers.set('game', card);
       }
       entry.append(card);
+    } else if (item.picture === 'flagman') {
+      const print = papers.get('flagman') ?? flagmanPrint(w.has('empty-print'));
+      papers.set('flagman', print);
+      print.setAttribute('aria-hidden', 'true');
+      entry.append(print);
     } else if (item.picture === 'pool' || item.picture === 'birthday') {
       const birthday = item.picture === 'birthday';
       const photo = photos.get(item.picture) ?? instantPhoto((birthday ? ballPlayers(w) : inPhoto(tale)).map(b => b.look), item.picture);

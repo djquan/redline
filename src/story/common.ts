@@ -115,6 +115,10 @@ async function inspect(d: Director, w: World, load: Load) {
   } else {
     await d.say(LINN, 'Forty years of weddings. A few funerals. Nine crooked pictures of the same dog. I’ve never been able to get him to sit.');
     await d.say(LINN, 'Here’s the last train that stopped at Low Fell. See that man in front with his hand up? I thought he was waving to me.');
+    if (w.tale.pack?.some(f => f.id === 'boxcamera') && w.once('flagman-print')) {
+      await d.look(f.at, 0.66, { acting: { flagman: 'flagman-print' } });
+      await d.say(null, 'Linn holds the glass up against a white cloud. You make a copy with the Box Camera. In the print you can see the two empty fingers of his glove.');
+    }
     if (w.has('last-driver')) await d.say(null, 'Mila saw an old man on the track the day she learned to drive.');
     w.flag('saw-flagman');
   }

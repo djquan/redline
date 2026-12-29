@@ -66,7 +66,7 @@ interface RecipeCard {
 /** These descriptions only reveal what the party has learned so far. */
 export function storyItems(tale: Tale) {
   const has = (key: string) => tale.flags.includes(key);
-  const items: { icon: string; picture?: 'pool' | 'birthday' | 'street'; dish?: RecipeCard; game?: ReturnType<typeof partyGame>; name: string; text: string }[] = [];
+  const items: { icon: string; picture?: 'pool' | 'birthday' | 'street' | 'flagman'; dish?: RecipeCard; game?: ReturnType<typeof partyGame>; name: string; text: string }[] = [];
   items.push(...cityPapers(tale));
   if (has('blue-whistle')) items.push({ icon: 'blue-record', name: 'Blue record · Come Home, Clancy',
     text: has('clancy-home') ? 'Clancy knew the call. Two square paw prints on the sleeve.' : 'Two short whistles and a long one. You can hear metal paws on the stairs.' });
@@ -127,6 +127,11 @@ export function storyItems(tale: Tale) {
   });
   if (has('chocolate-coin')) items.push({
     icon: 'token', name: 'Chocolate coin', text: 'A little tooth mark in the gold foil. On a scrap of school paper, “' + CHANGE + '”',
+  });
+  if (has('flagman-print')) items.push({
+    icon: 'photo', picture: 'flagman', name: 'Last train at Low Fell',
+    text: has('empty-print') ? 'The track clearer took the man out of your print. He lived to sign the order.'
+      : 'A copy of Linn’s glass negative. A man with his hand up, just ahead of the train.',
   });
   if (tale.aid && has('two-knots')) {
     const { healer, patient } = tale.aid;

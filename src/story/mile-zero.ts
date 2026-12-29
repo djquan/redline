@@ -132,6 +132,7 @@ async function clearers(d: Director, w: World) {
   await d.say(SALT, 'The track clearers. They’re meant to pull people out of the path of a train. Mind the gaps.');
   const response = await d.choose(null, 'Salt needs both hands to sign. The hook swings towards him.', [
     ...only(w.has('saw-flagman') && w.has('rescued-plates'), { id: 'decoy-plate', text: 'Hold up Linn’s picture of the old man on the track.', why: 'Draw the hook with his other image' }),
+    ...only(w.has('flagman-print') && !w.has('rescued-plates'), { id: 'decoy-copy', text: 'Hold up the copy you took with the Box Camera.', why: 'Let the hook take the man in the print' }),
     ...only(w.has('hound-friend'), { id: 'punch-order', text: 'Give a ticket hound the order. Let it punch the holes.', why: w.has('yellow-dot') ? 'Show the yellow dot from the depot' : 'A friend from the depot' }),
     { id: 'trick-hook', text: 'Snag the hook with a loop of signal wire.', check: { skill: 'thievery', dc: 24 }, why: 'Fight on a miss' },
     { id: 'stand-guard', text: 'Get between Salt and the hook.', why: 'Fight · Protect him for four rounds or defeat the clearers' },
@@ -146,6 +147,10 @@ async function clearers(d: Director, w: World) {
     if (response.id === 'decoy-plate') {
       await d.say(null, 'The hook catches his raised hand and pulls him right out of the picture. Through the clear glass you see the same man, still writing.');
       w.flag('clear-glass');
+    } else if (response.id === 'decoy-copy') {
+      w.flag('empty-print');
+      await d.look({ x: 10.6, y: 7 }, 0.98, { acting: { flagman: 'empty-print' } });
+      await d.say(null, 'The hook lifts him clean off the paper. The train in your hand has a clear run. The man at your elbow keeps writing.');
     } else if (response.id === 'punch-order') {
       await d.crowd([here({ name: 'The depot hound', look: MONSTER_LOOKS['punch-dog']! }, 'messenger', 11, 9, 6, 7)]);
       await d.look({ x: 8.3, y: 7.7 }, 0.87);

@@ -21129,3 +21129,49 @@ for (const [load, place, handover, width, height] of [
   await expect(line).toContainText('Thirty cars');
   expect((await saved(page)).tale.flags).toContain('map-aboard');
 });
+
+test('copy Linn’s glass negative with the Box Camera and feed the paper copy to the hook', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 615 });
+  await openStory(page, 'common', tale(['maren'], w => {
+    w.end('dean'); w.tale.level = 9;
+    w.tale.pack = [{ id: 'boxcamera', source: 'Battle', scene: 'composing' }];
+    for (const f of ['crew-riggers', 'pupil-student', 'tail-wire']) w.flag(f);
+  }), 53, { reduceMotion: true, largeText: true });
+  await reach(page, '[data-choice=birth-ask]');
+  await reach(page, '.marker:has-text("Glass negatives")');
+  await expect(page.locator('.dialogue')).toContainText('weddings', { timeout: 15_000 });
+  await reach(page, '.dialogue:has-text("waving to me") .next');
+  const line = page.locator('.dialogue:visible');
+  await expect(line).toContainText('Box Camera');
+  await expect.poll(() => readableInsert(page, 'flagman-print')).toBe(true);
+  const print = async (text: string) => {
+    await page.locator('.open-pack').tap();
+    const card = page.locator('.souvenir[data-icon=photo]').filter({ hasText: 'Last train at Low Fell' });
+    await expect(card).toContainText(text);
+    const image = await card.locator('canvas').evaluate((c: HTMLCanvasElement) => c.toDataURL());
+    await page.locator('.pack [data-back]').tap();
+    return image;
+  };
+  const before = await print('A man with his hand up');
+  await reach(page, '.marker:has-text("Choose one load")');
+  await reach(page, '[data-choice=cart-seed]');
+  await reach(page, '[data-choice=leave-high]');
+  await reach(page, '.dialogue:has-text("black sleeve") .next');
+  await expect.poll(async () => (await saved(page)).chapter).toBe('mile-zero');
+  await page.setViewportSize({ width: 744, height: 381 });
+  await reach(page, '[data-choice=acknowledge]');
+  await reach(page, '.dialogue:has-text("Show me your feet") .next');
+  await reach(page, '[data-choice=why-track]');
+  await reach(page, '[data-choice=decoy-copy]');
+  await expect(line).toContainText('paper');
+  await expect.poll(() => readableInsert(page, 'empty-print')).toBe(true);
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect.poll(() => readableInsert(page, 'empty-print')).toBe(true);
+  expect(await print('took the man out')).not.toBe(before);
+  await reach(page, '[data-choice=salt-cabin]');
+  await expect.poll(async () => (await saved(page)).tale.flags).toContain('empty-print');
+  const flags = (await saved(page)).tale.flags;
+  expect(flags).toEqual(expect.arrayContaining(['flagman-print', 'high-plates', 'empty-print']));
+  expect(flags).not.toContain('rescued-plates');
+});

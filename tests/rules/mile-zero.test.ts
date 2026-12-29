@@ -37,3 +37,17 @@ test.each([['stand-guard', 1], ['trick-hook', 0], ['trick-hook', 1], ['punch-ord
     expect(fight.foes[0]).toMatchObject({ name: 'Enoch Salt', guest: true });
   }
 });
+
+test('a developed copy in the pack can draw the hook when the glass stayed on the hill', async () => {
+  const journey = (quit: number, inspect: boolean) => read(8, { fullCampaign: true, through: 'mile-zero', quit, lootSeed: 17,
+    visit: ids => (inspect ? ['plates', 'cart'] : ['cart']).find(id => ids.includes(id)),
+    lean: (cs, w) => w.has('found-clause') ? ['riggers', 'cart-seed', 'leave-high', 'decoy-copy'].find(id => cs.some(c => c.id === id)) : undefined });
+  const original = await journey(0, true), resumed = await journey(0.16, true);
+  expect([original.problems, resumed.problems]).toEqual([[], []]);
+  expect(resumed.tale).toEqual(original.tale);
+  expect(original.tale.pack?.some(f => f.id === 'boxcamera')).toBe(true);
+  expect(original.tale.flags).toEqual(expect.arrayContaining(['high-plates', 'flagman-print', 'empty-print', 'mile-clear']));
+  expect(original.tale.flags).not.toContain('rescued-plates');
+  expect(original.fights.some(f => f.chapter === 'mile-zero')).toBe(false);
+  expect((await journey(0, false)).tale.flags).not.toContain('flagman-print');
+});
