@@ -72,7 +72,7 @@ function laundryWall(night: boolean) {
     for (const dx of [-1.88, 1.88]) panel(ink, 0.25, 2.62, 0.1, x + dx, 4.35, -0.03);
     if (!night || i >= 4) panel(night ? '#234569' : '#83c9e1', 3.5, 2.41, 0.11, x, 4.35, 0.04);
     if (!night || i >= 4) panel(ink, 0.12, 2.36, 0.18, x, 4.35, 0.098);
-    panel(ink, 3.56, 0.1, 0.18, x, 4.86, 0.1);
+    panel(ink, 3.56, 0.1, 0.18, x, night && i < 4 ? 5.24 : 4.86, 0.1);
     for (const y of [2.94, 5.76]) panel(china, 3.89, 0.11, 0.53, x, y, 0.09);
   }
   panel(ink, 40.1, 0.21, 0.68, 20, 6.21, -0.1);

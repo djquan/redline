@@ -11,38 +11,51 @@ import type { World } from './world';
 export const FLOWERS = { ...MAY, name: 'May Flowers' };
 
 async function onEighth(d: Director, w: World) {
-  await d.scene('plover', 'night');
-  const family = [here(SYLVIE, 'sylvie', 10, 1, 11, 1), here(ADA, 'ada', 11, 1, 10, 1), here(ALBA, 'alba', 9, 3, 10, 1)];
+  await d.scene('plover', 'night', { marks: [{ x: 10, y: 3 }, { x: 11, y: 3 }, { x: 9, y: 4 }, { x: 8, y: 3 }] });
+  const family = [
+    here(SYLVIE, 'sylvie', 10, 1, 11, 1),
+    { ...here(ADA, 'ada', 11, 1, 10, 1), offset: { x: -0.22, y: -0.12 } },
+    here(ALBA, 'alba', 9, 3, 10, 1),
+  ];
   await d.crowd(family);
-  await d.look({ x: 10.5, y: 1.1 }, 0.87);
+  await d.look({ x: 10.35, y: 0.94 }, 0.66);
   await d.say(null, 'The families on Plover Street leave in order of house number. When the fifth door closes, Ada still hasn’t got her second shoe on.');
-  await d.say(ADA, 'If we leave the flap open he’ll come in by himself.');
-  await d.say(SYLVIE, 'He’s right there on the step, sweetheart. Look.');
+  const step = { x: 10.54, y: 0.55 };
+  await d.look(step, 0.48, { line: 1, at: step, wide: 0.48 });
+  await d.say({ ...ADA, to: SYLVIE }, 'What if Anchovy comes back and we’re not here to let him in?');
+  await d.look(step, 0.48, { line: 1, at: step, wide: 0.48 });
+  await d.say({ ...SYLVIE, to: ADA }, 'He’s right there on the step, sweetheart. Look. He’s waiting for you.');
+  await d.look({ x: 10, y: 1 }, 0.77);
   const take = await d.choose(SYLVIE, 'There’s room on the bus for one more thing.', [
     { id: 'plank', text: 'Save the green floorboards.', why: w.has('green-floor') ? 'Sylvie laid them before Ada was born' : 'A piece of their kitchen' },
     { id: 'door', text: 'Take the blue door off its hinges.' },
-    ...only(w.has('measured'), { id: 'strip', text: 'Take the strip of wood where she marked Ada’s height.' }),
+    ...only(w.has('measured'), { id: 'strip', text: 'Keep the strip with Ada’s height marks.' }),
   ]);
   w.flag('salvage-' + take.id);
+  await d.look({ x: 8.34, y: 1.73 }, 0.46);
   await d.say(null, take.id === 'plank' ? 'You pry up the first board. The rest follow it out into the street, one after another.'
     : take.id === 'door' ? 'Three neighbors lift the door onto the bus. Ada opens it and goes through to her seat.'
     : 'Each pencil mark makes the journey. Even the one for Anchovy.');
-  await d.say(ALBA, 'That’s thirty. Bring them up.');
-  await d.scene('laundry', 'night', { marks: [{ x: 10, y: 4 }, { x: 10, y: 3 }, { x: 9, y: 4 }, { x: 9, y: 3 }] });
-  await d.crowd([here(ALBA, 'alba', 10, 2, 7, 0), here(SYLVIE, 'sylvie', 13, 2, 12, 2), here(ADA, 'ada', 13, 3, 12, 1)]);
+  await d.say(ALBA, 'Thirty signatures. Street’s clear. Bring them up.');
+  await d.scene('laundry', 'night', { marks: [{ x: 11, y: 4 }, { x: 9, y: 3 }, { x: 9, y: 2 }, { x: 10, y: 3 }] });
+  await d.crowd([
+    here(ALBA, 'alba', 10, 2, 7, 0), here(SYLVIE, 'sylvie', 13, 2, 12, 3),
+    { ...here(ADA, 'ada', 12, 2, 12, 1), offset: { x: -0.36, y: 0.22 } },
+  ]);
   await d.showObject(take.id === 'plank' ? 'salvage-plank' : take.id === 'strip' ? 'salvage-strip' : 'salvage-door', true);
   if (w.has('suds-spared') || w.has('suds-open') || w.has('matched-pair') || w.has('dry-flats')) {
     await d.showObject(w.has('suds-spared') && !w.has('red-returned') ? 'white-return' : 'red-return', true);
     if (w.has('matched-pair')) await d.showObject('found-socks', true, false);
   }
   await d.showObject('washer-quiet', true, false);
-  await d.look({ x: 3.1, y: -0.89 }, 0.73);
+  await d.look({ x: 2.07, y: -1.89 }, 0.45);
   await d.showObject('eighth-train', true);
-  await d.say(null, 'The windows of the laundry go white. A train stands where the houses stood. The noise takes a long time to arrive.');
+  await d.say(null, 'The windows of the laundry fill with faces. A train stands where the houses stood. Someone waves through two panes of glass.');
+  await d.look({ x: 10, y: 2 }, 0.49);
   await d.say(ALBA, 'All twelve cars. They’re getting out at both ends.');
-  await d.look({ x: 11.9, y: 1.54 }, 0.4);
-  await d.say(null, take.id === 'plank' ? 'The boards have lined up outside the lift. Anchovy walks up and down until he finds the one that squeaks. He sits on it.'
-    : take.id === 'door' ? 'Ada props the door up in the middle of the laundry. Anchovy walks right round it to get to the flap.'
+  await d.look({ x: 11.87, y: 1.49 }, 0.34);
+  await d.say(null, take.id === 'plank' ? 'Of all the green boards they brought from the kitchen, Anchovy picks the one that squeaks. He always did.'
+    : take.id === 'door' ? 'Ada props the door against the luggage. Anchovy goes all the way round to come in through the flap.'
     : 'Ada leans the strip against a suitcase. With the stub of a pencil she writes a date next to the lowest mark. Anchovy’s first night on Eighth.');
   if (w.has('matched-pair') || w.has('suds-spared')) {
     await d.look({ x: 14.37, y: 0.04 }, 0.46);
@@ -50,21 +63,24 @@ async function onEighth(d: Director, w: World) {
       : 'The machine you spared has come back with another extension cord. A woman on the fourth floor has plugged her reading lamp into it.');
   }
   if (w.has('dry-flats')) {
-    const water = await d.choose(ALBA, 'The clinic’s got enough water for one more night. After that we’re carrying it up from the canal.', [
-      ...only(w.has('blue-air'), { id: 'fin', text: 'Ask Fin to lend a team of divers.', why: 'Both wards can breathe' }),
-      ...only(w.tale.silver >= 16, { id: 'pipes', text: 'Buy new piping for the clinic.', why: '16 silver' }),
-      { id: 'canal', text: 'Put my name down for the morning shift.' },
+    await d.look({ x: 10, y: 2 }, 0.53);
+    const water = await d.choose(ALBA, 'The main’s off. The clinic has one tank left.', [
+      ...only(w.has('blue-air'), { id: 'fin', text: 'Ask Fin to patch the main.' }),
+      ...only(w.tale.silver >= 16, { id: 'pipes', text: 'Buy a new pipe for 16 silver.' }),
+      { id: 'canal', text: 'Pump water at four o’clock.' },
     ]);
     if (water.id === 'canal') {
       w.flag('water-shift');
-      await d.say(ALBA, 'Four in the morning. I’ll knock. You can swear at me through the door. Most people do.');
+      await d.say(ALBA, 'The pump’s by the canal. I’ll knock at a quarter to four. You can swear at me through the door. Most people do.');
     } else {
       if (water.id === 'pipes') w.earn(-16);
       w.flag('water-fixed');
-      await d.say(null, 'The pipes cough up a button. Then a steady stream of water. Somebody on the third floor starts to applaud.');
+      await d.say(null, (water.id === 'pipes' ? 'Alba tightens the last joint.' : 'A diver taps twice on the pipe.') +
+        ' The clinic tap coughs up a button, then a steady stream of water. Somebody on the third floor starts to applaud.');
     }
   } else {
-    await d.say(ADA, 'It’s very noisy here. I like it. You can hear everybody having a bath.');
+    await d.look({ x: 12, y: 2 }, 0.4);
+    await d.say({ ...ADA, to: SYLVIE }, 'It’s very noisy here. I like it. You can hear everybody having a bath.');
   }
   w.flag('moved-street');
   w.did('The Bells live on Eighth now. All twelve cars made it to the surface.');
@@ -304,9 +320,9 @@ export const RESCUE: Chapter = {
     else if (w.has('city-roof')) await above(d, w);
     else if (w.has('city-divide')) await lostProperty(d, w);
     else await stopped(d, w);
-    await d.say(SYLVIE, 'That call from the lift. The one we heard at the market. That’s our school bell. Someone’s calling the roll.');
-    await d.say(SYLVIE, 'I was nine the first time I went down there. My dad signed the permission slip. When I came back I knew how to drive a train.');
-    await d.say(SYLVIE, 'All of us did. There were thirty of us in my class.');
+    await d.say(SYLVIE, 'That bell under the market. Two rings, with a little gap for the stragglers. That’s my school bell. They’re calling the roll.');
+    await d.say(SYLVIE, 'I was nine when Dad signed the slip for our trip to First Station. I came home knowing how to drive a train.');
+    await d.say(SYLVIE, 'We all did. There were thirty of us in my class. Come on. I’ll take you down to the school.');
     w.flag('drivers-class');
     w.did('Sylvie’s school took thirty children to First Station. Every one of them came back a driver.');
   },

@@ -15473,6 +15473,19 @@ test('four tickets can be punched peacefully and both new talents chosen on a fo
   expect(t.ending).toBe('forward');
 });
 
+function adaAndAnchovy(page: Page) {
+  return page.evaluate(() => {
+    const { stage } = window.redline;
+    const cat = stage.world.getObjectByName('anchovy');
+    const ada = stage.units.get('extra-ada')?.actor.root.getObjectByName('head');
+    return [cat, ada].every(object => {
+      if (!object?.visible) return false;
+      const { x, y } = stage.project(object.getWorldPosition(object.position.clone()));
+      return x > 16 && x < innerWidth - 16 && document.elementFromPoint(x, y) === stage.renderer.domElement;
+    });
+  });
+}
+
 test('bring Ada home, open the trunk and give a companion the doorstop on a narrow phone', async ({ page }) => {
   await page.setViewportSize({ width: 344, height: 585 });
   await openStory(page, 'plover-street', tale(['brannoch', 'pip'], w => {
@@ -15483,16 +15496,7 @@ test('bring Ada home, open the trunk and give a companion the doorstop on a narr
   const pick = (id: string) => reach(page, '[data-choice=' + id + ']');
   await expect(page.locator('.dialogue')).toContainText('Six houses');
   await advanceTo(page, '.dialogue:has-text("Anchovy!") .next');
-  await expect.poll(() => page.evaluate(() => {
-    const { stage } = window.redline;
-    const cat = stage.world.getObjectByName('anchovy');
-    const ada = stage.units.get('extra-ada')?.actor.root.getObjectByName('head');
-    return [cat, ada].every(object => {
-      if (!object?.visible) return false;
-      const { x, y } = stage.project(object.getWorldPosition(object.position.clone()));
-      return x > 16 && x < innerWidth - 16 && document.elementFromPoint(x, y) === stage.renderer.domElement;
-    });
-  })).toBe(true);
+  await expect.poll(() => adaAndAnchovy(page)).toBe(true);
   await pick('tenants');
   await pick('line');
   await reach(page, '.dialogue:has-text("just got that floor back") .next');
@@ -19985,9 +19989,16 @@ for (const [take, machine, text] of [
       for (const id of ['city-flats', 'shift-laundry', 'measured', 'market-hearing', machine]) w.flag(id);
       if (take === 'plank') w.flag('suds-spared');
     }), 7, { reduceMotion: take === 'door' });
+    await advanceTo(page, '[data-choice=' + take + ']');
+    await expect.poll(() => adaAndAnchovy(page)).toBe(true);
     await reach(page, '[data-choice=' + take + ']');
     await reach(page, '.dialogue:has-text("Bring them up") .next');
     await expect(page.locator('.dialogue')).toContainText('The windows');
+    const family = async () => {
+      await expect.poll(() => adaAndAnchovy(page)).toBe(true);
+      const height = await page.evaluate(() => window.redline.stage.world.getObjectByName('anchovy')!.position.y);
+      expect(height).toBeCloseTo(take === 'plank' ? 0.11 : 0, 1);
+    };
     const room = () => page.evaluate(() => {
       const visible: string[] = [];
       window.redline.stage.world.traverseVisible(o => {
@@ -20002,12 +20013,45 @@ for (const [take, machine, text] of [
     await expect(page.locator('.dialogue')).toContainText('All twelve');
     await page.locator('.dialogue .next').tap();
     await expect(page.locator('.dialogue')).toContainText(text);
+    await family();
     await page.reload();
     await page.getByRole('button', { name: /^Continue/ }).tap();
     await expect(page.locator('.dialogue')).toContainText(text);
+    await family();
     expect(await room()).toEqual(expected.sort());
     await reach(page, '.dialogue:has-text("thirty of us") .next');
     await expect.poll(async () => (await saved(page)).tale.flags).toContain('moved-street');
+  });
+}
+
+for (const water of ['fin', 'pipes', 'canal']) {
+  test('the clinic on Eighth · ' + water + ' after shutting off the main', async ({ page }) => {
+    await page.setViewportSize(water === 'pipes' ? { width: 734, height: 378 } : { width: 344, height: 585 });
+    const start = tale(['pip'], w => {
+      w.end('forward'); w.tale.level = 7;
+      for (const id of ['city-flats', 'shift-laundry', 'market-hearing', 'dry-flats']) w.flag(id);
+      if (water !== 'canal') w.flag('blue-air');
+      w.tale.silver = water === 'canal' ? 15 : 16;
+    });
+    await openStory(page, 'rescue', start, 7, { reduceMotion: true, largeText: true });
+    await reach(page, '[data-choice=door]');
+    await advanceTo(page, '[data-choice=canal]');
+    await expect(page.locator('[data-choice=canal]')).toContainText('four o’clock');
+    await expect(page.locator('[data-choice=canal]')).toBeInViewport({ ratio: 0.99 });
+    await expect(page.locator('[data-choice=fin]')).toHaveCount(water === 'canal' ? 0 : 1);
+    await expect(page.locator('[data-choice=pipes]')).toHaveCount(water === 'canal' ? 0 : 1);
+    await page.locator('[data-choice=' + water + ']').tap();
+    const answer = water === 'fin' ? 'diver taps' : water === 'pipes' ? 'last joint' : 'quarter to four';
+    await expect(page.locator('.dialogue')).toContainText(answer);
+    if (water === 'pipes') {
+      await page.reload();
+      await page.getByRole('button', { name: /^Continue/ }).tap();
+      await expect(page.locator('.dialogue')).toContainText(answer);
+    }
+    await advanceTo(page, '.dialogue:has-text("thirty of us") .next');
+    const { flags, silver } = (await saved(page)).tale;
+    expect(flags).toContain(water === 'canal' ? 'water-shift' : 'water-fixed');
+    expect(silver).toBe(water === 'pipes' ? 0 : start.silver);
   });
 }
 

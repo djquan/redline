@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { marks } from './height-marks';
 import { anchovy } from './plover';
-import { box, glow, mat, sign } from './solids';
+import { batchSolids, box, glow, mat, sign } from './solids';
 import { swatch } from './wardrobe';
 
 const chalk = '#fff2bb', wood = '#bf7243', ink = '#282c3b', blue = '#226ac9', brass = '#ffbc4d';
@@ -58,9 +58,9 @@ function possessions() {
   }
   const g = finish(), cat = anchovy(), floor = boards('salvage-plank', 7), frame = marks('salvage-strip'), front = door();
   g.rotation.y = 0.69;
-  g.position.set(23.74, 0, 3.18);
-  cat.position.set(0.33, 0.125, 0.54);
-  cat.rotation.y = -0.37;
+  g.position.set(23.94, 0, 3.54);
+  cat.position.set(0.39, 0, 0.61);
+  cat.rotation.y = 0.26;
   floor.position.z = 0.06;
   frame.position.set(-0.44, 0, 0.06);
   frame.rotation.z = 0.21;
@@ -68,7 +68,14 @@ function possessions() {
   front.rotation.x = -0.099;
   front.visible = floor.visible = frame.visible = false;
   g.add(cat, front, floor, frame);
-  return g;
+  g.visible = false;
+  return {
+    group: g,
+    reveal() {
+      cat.position.y = floor.visible ? 0.115 : 0;
+      g.visible = true;
+    },
+  };
 }
 
 /** Through the four west windows. The first coach brakes in front of the laundry. */
@@ -81,17 +88,19 @@ export function streetLift(set: THREE.Group) {
   panel(chalk, 19.56, 0.095, 0.086, 9.7, 3.302, -0.086);
   panel('#5c4850', 19.48, 0.19, 0.1, 9.7, 5.26, -0.49);
   for (const x of [1.12, 1.94]) oval(chalk, 0.28, 0.28, 0.15, x, 3.16, -0.41);
+  const skin = ['#a26140', '#d88c56', '#713f33', '#edb185'];
   for (let i = 0; i < 8; i++) {
     const x = i * 2.1 + 2.81;
     for (let j = 0; j < (i % 3 === 2 ? 1 : 2); j++) {
-      const u = x + (j - 0.5) * 0.78, y = 3.92 + Math.sin(i * 3 + j) * 0.27;
+      const u = x + (j - 0.5) * 0.78, y = 3.95 + Math.sin(i * 3 + j) * 0.21;
+      const face = skin[(i + 3 * j) % 4]!;
       const coat = ['#28506b', '#8c3350', '#25706d', '#b4562c'][(i + j) % 4]!;
-      oval(coat, 0.44, 0.54, 0.084, u, y - 0.58, -0.25);
-      oval('#8d563f', 0.279, 0.31, 0.075, u, y, -0.23);
-      oval(ink, 0.313, 0.19, 0.082, u, y + 0.184, -0.22);
+      oval(coat, 0.44, 0.54, 0.084, u, y - 0.58, -0.25, 8);
+      oval(face, 0.279, 0.31, 0.075, u, y, -0.23, 8);
+      oval(i % 3 === 1 && !j ? '#cbb49f' : ink, 0.313, 0.19, 0.082, u, y + 0.184, -0.22, 8);
       if (!j) {
         panel(coat, 0.15, 0.58, 0.13, u + 0.399, y - 0.15, -0.246, -0.33);
-        oval('#995539', 0.112, 0.145, 0.072, u + 0.482, y + 0.178, -0.19);
+        oval(face, 0.112, 0.145, 0.072, u + 0.482, y + 0.178, -0.19, 6);
       }
     }
   }
@@ -103,11 +112,13 @@ export function streetLift(set: THREE.Group) {
   box(back, 16.3, 4.43, 0.16, 8, 1.87, -1.08, mat('#172a46'));
   const beam = new THREE.PointLight('#fff8d1', 0, 11.8);
   beam.position.set(15, 4.27, 0.47);
-  train.visible = belongings.visible = false;
-  set.add(train, belongings, beam, back);
+  batchSolids(train);
+  train.visible = false;
+  set.add(train, belongings.group, beam, back);
   return (t: number) => {
-    train.visible = belongings.visible = true;
-    train.position.x = 0.34 + (1 - t) ** 2 * 16;
+    train.visible = true;
+    belongings.reveal();
+    train.position.x = -0.12 + (1 - t) ** 2 * 16;
     beam.position.x = train.position.x + 0.94;
     beam.intensity = 118 * Math.sin(t * Math.PI) ** 2;
   };
