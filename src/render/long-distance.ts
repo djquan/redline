@@ -45,7 +45,17 @@ export function listeningWindow() {
     for (let i = 0; i < 2; i++) box(g, 0.81, 0.81, 0.08, 3.03 * side, 1.63 + i * 0.21, 0.1, i ? jade : brass).rotation.z = Math.PI / 4;
     for (let i = 0; i < 2; i++) box(g, 0.024, 2.89, 0.015, side * (1.77 + i * 0.21), 0.72, 0.07, pearl).rotation.z = -0.33;
   }
-  g.add(microphone());
+  const cups = new THREE.Group();
+  cups.name = 'distance-cups';
+  cups.visible = false;
+  const paper = mat('#fff2cd'), tea = mat('#a44115'), cocoa = mat('#502323');
+  for (const side of [-1, 1]) {
+    const x = -1.47 + side * 0.36;
+    cyl(cups, 0.24, 0.17, 0.51, x, 0.51, 0.36, paper);
+    cyl(cups, 0.23, 0.21, 0.15, x, 0.72, 0.36, side === 1 ? jade : walnut);
+    cyl(cups, 0.22, 0.22, 0.02, x, 1.02, 0.36, side === 1 ? tea : cocoa);
+  }
+  g.add(microphone(), batchSolids(cups, [paper, tea, cocoa, jade, walnut]));
   const blind = new THREE.Group();
   blind.name = 'telephone-blind';
   for (let i = 0; i < 14; i++) {

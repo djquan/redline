@@ -118,6 +118,7 @@ export async function read(seed: number, o: { play?: Play; fullCampaign?: boolea
         if (item === 'schoolbag-sylvie' && scene !== 'market' && scene !== 'birthday') wrong('no school bag here');
         if ((item === 'flowers-case' || item === 'flowers-open') && scene !== 'runout') wrong('not at the school train');
         if ((item === 'call-lamps' || item === 'call-receiver') && scene !== 'exchange') wrong('not at the exchange');
+        if (item === 'porter-cart' && scene !== 'glass') wrong('no porter here');
         if (item.startsWith('distance-') && scene !== 'distance') wrong('no dial here');
         if (item.startsWith('lock-') && scene !== 'lock') wrong('no lock chamber here');
         if ((item.startsWith('first-') || item.startsWith('spillway-')) && scene !== 'first') wrong('no front doors or call point here');

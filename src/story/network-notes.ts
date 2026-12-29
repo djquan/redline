@@ -1,3 +1,4 @@
+import { wageSlip } from './first-penny';
 import { birdNote } from './paper-birds';
 import { lostMorning } from './mornings';
 import { rayName } from './bell-pup';
@@ -95,6 +96,8 @@ export function cityPapers(t: Tale) {
   const has = (key: string) => t.flags.includes(key);
   const items = companionFavors(t).map(({ icon, name, who, text }) => ({ icon, name: name + ' · ' + who, text }));
   const link = service(t.flags);
+  const wages = wageSlip(t);
+  if (wages) items.push({ icon: 'receipt', ...wages });
   const bread = breadNote(t);
   if (bread) items.push(bread);
   const bird = birdNote(t);

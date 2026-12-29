@@ -20305,3 +20305,50 @@ for (const stove of [true, false]) test('a lost fight teaches ' + (stove ? 'how 
   await expect(loss).toContainText(stove ? 'Gear → Clock Rosa out' : 'jam the chain');
   expect(await lost(page, '.modal .panel')).toEqual([]);
 });
+
+for (const sent of [true, false]) test('First wages · ' + (sent ? 'share tea behind the glass' : 'button the scarf'), async ({ page }) => {
+  await page.setViewportSize(sent ? { width: 360, height: 650 } : { width: 740, height: 570 });
+  await openStory(page, 'line-2', tale(['maren', 'pip'], w => {
+    w.end('open'); w.tale.level = 5; w.flag('punch-green');
+  }), 84, { reduceMotion: sent });
+  await reach(page, '[data-choice=first-penny]');
+  await reach(page, '.dialogue:has-text("bottom of my cart") .next');
+  await expect(page.locator('.speaker-name')).toHaveText('Beryl Day');
+  const cart = () => page.evaluate(() => {
+    const { units, world } = window.redline.stage;
+    return units.has('extra-beryl') && world.getObjectByName('porter-cart')?.visible;
+  });
+  const armed = () => page.evaluate(() => window.redline.heroes.some(c => {
+    const actor = window.redline.stage.units.get(c.id)!.actor;
+    return [actor.grip('main'), actor.grip('off')].some(grip => grip?.children.some(p => p.userData.gear && p.visible));
+  }));
+  expect(await armed()).toBe(false);
+  expect(await cart()).toBe(true);
+  await reach(page, sent ? '[data-choice=job-a]' : '[data-choice=job-b]');
+  await reach(page, sent ? '[data-choice=penny-sent]' : '[data-choice=penny-kept]');
+  await expect(page.locator('.dialogue')).toContainText(sent ? 'wave' : 'knot');
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.dialogue')).toContainText(sent ? 'wave' : 'knot');
+  await page.locator('.open-pack').tap();
+  await page.locator('.pack-views').getByText('Story').tap();
+  expect(await cart()).toBe(true);
+  await expect(page.locator('.story-items')).toContainText(sent ? 'windowsill' : 'washerwoman');
+  await page.locator('.pack [data-back]').tap();
+  await reach(page, '.dialogue .next');
+  await expect(page.locator('[data-choice=blue]')).toBeVisible();
+  await expect(page.locator('[data-choice=first-penny]')).toHaveCount(0);
+  const t = (await saved(page)).tale;
+  await page.locator('[data-choice=blue]').tap();
+  await expect.poll(() => page.evaluate(() => window.redline.stage.units.has('extra-beryl'))).toBe(false);
+  t.level = 10;
+  await openStory(page, 'long-distance', t, 193, { reduceMotion: sent });
+  await reach(page, '[data-choice=em-glass]');
+  await reach(page, sent ? '.dialogue:has-text("I pressed both") .next' : '.dialogue:has-text("buttoned together") .next');
+  await expect(page.locator('.dialogue')).toContainText('filling it in');
+  expect(await armed()).toBe(false);
+  expect(await page.evaluate(() => window.redline.stage.world.getObjectByName('distance-cups')?.visible)).toBe(sent);
+  await page.locator('.open-pack').tap();
+  await page.locator('.pack-views').getByText('Story').tap();
+  await expect(page.locator('.story-items')).toContainText(sent ? 'hot chocolate' : 'buttonhole');
+});

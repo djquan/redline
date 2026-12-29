@@ -1,3 +1,4 @@
+import { otherHand } from './first-penny';
 import type { Chapter, Director, Speaker } from './director';
 import { EM } from './keep-talking';
 import { NILES } from './long-table';
@@ -43,7 +44,9 @@ async function inside(d: Director, w: World) {
 }
 
 async function arrive(d: Director, w: World, em: Required<Speaker>) {
-  await d.scene('distance', 'night');
+  await d.scene('distance', 'night', { marks: [
+    { x: 10, y: 5 }, { x: 8, y: 6 }, { x: 8, y: 7 }, { x: 9, y: 7 },
+  ] });
   await d.crowd([here(em, 'em', 10, 3, 11, 6)]);
   await d.look({ x: 10.6, y: 2.8 }, 1.41);
   await d.say(null, 'Behind the glass at Farragut North. A dial as tall as a house turns one hole at a time, looking for a number.');
@@ -60,6 +63,7 @@ async function arrive(d: Director, w: World, em: Required<Speaker>) {
   w.flag(greet.id);
   if (greet.id === 'em-scarf') await d.say(em, 'Thanks. I was going to ask if you wanted one, but I like knowing which of us is me.');
   if (greet.id === 'em-glass') await d.say(null, 'Em puts a hand up beside yours. Two left hands, little finger to thumb.');
+  await otherHand(d, w, em);
   await d.say(em, 'Look. I’ve tried filling it in three times. It keeps coming back.');
   await d.say(null, 'A slip of yellow paper comes through the hatch. Under CALLER it says ' + w.you.name + '. Under MESSAGE someone has written Em. The handwriting is yours.');
   await d.say(em, 'The machine thinks I’m something you said. When that dial gets to zero it’s going to wind me onto a reel.');

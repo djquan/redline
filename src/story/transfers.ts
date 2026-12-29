@@ -1,12 +1,16 @@
-import type { Chapter, Director } from './director';
+import type { Chapter, Director, Speaker } from './director';
+import { firstPenny } from './first-penny';
+import { here } from './number-six';
 import { ORANGE } from './furnace';
 import { SILVER } from './long-table';
 import { ADA } from './other-side';
 import { type Line, TRANSFERS, unpunched } from './plover';
-import { as, only, setOut } from './people';
+import { TRAVELLER, as, only, setOut } from './people';
 import { campers } from './siding';
 import { BLUE, GREEN } from './water-and-wood';
 import type { World } from './world';
+
+const BERYL: Required<Speaker> = { name: 'Beryl Day', look: { ...TRAVELLER, cloth: '#385c72', hair: '#eadfcf', features: ['glasses', 'station-coat'] } };
 
 const journeys: Record<Line, Chapter['play']> = { blue: BLUE, green: GREEN, orange: ORANGE, silver: SILVER };
 const sceneFor: Record<Line, string> = { blue: 'tidecourt', green: 'orchard', orange: 'kiln', silver: 'annuity' };
@@ -35,8 +39,11 @@ export const TRANSFER_CHAPTERS: Chapter[] = routeNames.map((title, index) => ({
     return unpunched(w.tale).length ? 'Ride each of the four lines to restore Plover Street.' : 'Take the punched tickets back to Ada.';
   },
   async play(d, w) {
-    await d.scene('glass');
-    await d.crowd([{ ...ADA, id: 'extra-ada', at: { x: 7, y: 6 }, facing: { x: 5, y: 6 } }]);
+    await d.scene('glass', 'night', index === 1 ? { marks: [
+      { x: 9, y: 7 }, { x: 7, y: 8 }, { x: 6, y: 7 }, { x: 5, y: 6 },
+    ] } : 'party');
+    if (index === 1) await d.showObject('porter-cart', true, false);
+    await d.crowd([here(ADA, 'ada', 7, 6, 5, 6), ...(index === 1 ? [here(BERYL, 'beryl', 9, 6, 7, 7)] : [])]);
     await d.look({ x: 7.5, y: 5.7 }, 0.93);
     const left = unpunched(w.tale);
     if (index === 0) {
@@ -49,9 +56,17 @@ export const TRANSFER_CHAPTERS: Chapter[] = routeNames.map((title, index) => ({
     } else {
       await d.say(null, 'Ada has drawn a plan of her kitchen in the dust. She adds a chair for you.');
     }
-    const pick = await d.choose(ADA, left.length === 1 ? 'Just this one left. Then we can go home.' : 'Which ticket do you want?', left.map(route => ({
+    const tickets = left.map(route => ({
       id: route.id, text: route.line + ' Line · ' + route.stop, why: advice(w, route.id) ?? route.purpose,
-    })));
+    }));
+    const question = left.length === 1 ? 'Just this one left. Then we can go home.' : 'Which ticket do you want?';
+    let pick = await d.choose(ADA, question, index === 1 ? [...tickets,
+      { id: 'first-penny', text: 'Ask the porter what she found.', why: 'Beryl Day · before you leave' },
+    ] : tickets);
+    if (pick.id === 'first-penny') {
+      await firstPenny(d, w, BERYL);
+      pick = await d.choose(ADA, question, tickets);
+    }
     const route = left.find(r => r.id === pick.id)!;
     if (!index) w.flag('first-' + route.id);
     await journeys[route.id](d, w);
