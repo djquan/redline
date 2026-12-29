@@ -129,6 +129,8 @@ export class Actor {
     this.labelHeight = this.height + (tall ? 1.39 : 0.5);
   }
 
+  get standing() { return !this.fallen && !this.low; }
+
   wind(active: boolean, wide = false) { this.beast?.wind?.(active, wide); }
 
   static async create(look: Look, gear: Wardrobe = {}, large = false): Promise<Actor> {

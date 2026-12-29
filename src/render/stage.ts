@@ -43,7 +43,7 @@ import { longDistance } from './long-distance';
 import { lockPath, signalBox } from './signal-box';
 import { firstStation } from './first-station';
 import { viaduct } from './mile-zero';
-import { highRoad, highCoach, trolleyTrack } from './high-road';
+import { highRoad, highCoach, trolleyTrack, westBrake } from './high-road';
 import { welcomeBoard } from './welcome';
 import { clockRoom } from './clock-room';
 import { serviceBridge, leaveTrain } from './service-bridge';
@@ -277,6 +277,7 @@ export class Stage {
   private performance?: Performance;
   private cutCamera = false;
   private rooftop?: ReturnType<typeof lunchLine>;
+  private crank?: ReturnType<typeof westBrake>;
   private bridge?: ReturnType<typeof serviceBridge>;
   private hatch?: ReturnType<typeof streetBrake>;
   private satchel?: ReturnType<typeof schoolBag>;
@@ -537,7 +538,10 @@ export class Stage {
     if (scene.id === 'birthday') this.breeze = partyBreeze(this.set);
     if (scene.id === 'saucer') this.terrapin = saucer(this.set);
     if (scene.id === 'lowfell') this.flood = millRace(this.set, scene.map);
-    if (scene.id === 'roofs') this.rooftop = lunchLine(this.set);
+    if (scene.id === 'roofs') {
+      this.rooftop = lunchLine(this.set);
+      this.crank = westBrake(this.set, cellCenter({ x: 7, y: 7 }));
+    }
     if (scene.id === 'exchange') this.calls = exchange(this.set);
     if (scene.id === 'laundry') this.washers = suds(this.set, time === 'night');
     if (scene.id === 'tidecourt') this.locks = tideCourt(this.set);
@@ -825,6 +829,7 @@ export class Stage {
     this.satchel = undefined;
     this.calls = undefined;
     this.rooftop = undefined;
+    this.crank = undefined;
     this.washers = undefined;
     this.locks = undefined;
     this.orchard = undefined;
@@ -894,6 +899,7 @@ export class Stage {
     this.overlay.append(plate, pointer);
     this.units.set(c.id, { name: c.name, actor, ring, proxy, plate, fill, pointer, range, space, side: c.side });
     this.world.add(actor.root);
+    if (this.crank && (c.duty || c.id === 'extra-kavi') && c.pos.x === 7 && c.pos.y === 7) this.crank.take(actor);
     this.setHealth(c.id, c.hp / c.maxHp);
     return this.units.get(c.id);
   }
@@ -2039,7 +2045,12 @@ export class Stage {
     if (animate && !this.reduced) {
       for (const arm of close) this.effects.sparks(arm.getWorldPosition(new THREE.Vector3()), '#ff9832', 21, 3.7);
     }
-    await this.transition(animate && close.length > 0, 0.46, t => {
+    const crank = this.crank;
+    // When the crew sets several brakes together the operator only
+    // turns his own once. The ratchet rests in the same position.
+    const from = Math.max(count - 1, crank?.turns ?? 0);
+    await this.transition(animate && close.length > 0, 0.67, t => {
+      crank?.wind(from + (count - from) * t);
       for (const [i, arm] of brakes.entries()) {
         arm.rotation.z = start[i]! + ((i < count ? 0.61 : -0.61) - start[i]!) * t;
         arm.parent!.getObjectByName('brake-open')!.visible = arm.rotation.z < 0;
@@ -2210,6 +2221,7 @@ export class Stage {
     if (!u) return;
     if (u === this.leader) this.leader = undefined;
     if (u === this.returnTo) this.returnTo = undefined;
+    this.crank?.leave(u.actor);
     u.actor.dispose(); u.plate.remove(); u.pointer.remove(); this.units.delete(id);
   }
   setHealth(id: string, share: number) { const u = this.units.get(id); if (u) { u.fill.style.width = `${share * 100}%`; u.plate.classList.toggle('low', share < 0.35); u.plate.classList.toggle('gone', share <= 0 && u.side === 'foe'); } }
@@ -2949,6 +2961,7 @@ export class Stage {
     this.recorded.tick(t, instant);
     this.track.material.opacity = instant ? 0.92 : 0.85 + Math.sin(t * 5) * 0.14;
     this.dawn?.tick(dt, instant);
+    this.crank?.tick();
     this.rooftop?.tick(t, !instant && this.units.has('extra-sanjay'));
     this.satchel?.tick();
     this.calls?.tick();

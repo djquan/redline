@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import type { Actor } from './actor';
+import { reachWith } from './performance';
 import { batchSolids, box, cyl, glow, mat, sign } from './solids';
 
 export function highRoad() {
@@ -169,6 +171,61 @@ export function brakeStand() {
     lamp.visible = !i;
   }
   return batchSolids(g, [iron, red, rim, ivory]);
+}
+
+/** The west brake has a manual drive. The two grips turn half a cycle apart. */
+export function westBrake(set: THREE.Group, at: THREE.Vector3) {
+  const mount = new THREE.Group(), wheel = new THREE.Group();
+  const steel = mat('#37444e'), brass = mat('#e9ad53'), green = mat('#45dda1');
+  mount.position.copy(at);
+  mount.visible = false;
+  set.add(mount);
+  wheel.name = 'west-crank';
+  wheel.position.set(0.44, 0.93, 0);
+  mount.add(wheel);
+  box(mount, 0.94, 0.14, 0.19, 0.93, 0.65, 0, steel);
+  box(mount, 0.12, 0.37, 0.13, 0.44, 0.6, 0, brass);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.21, 0.035, 6, 18), brass);
+  wheel.add(rim);
+  box(wheel, 0.076, 0.43, 0.076, 0, -0.215, 0, steel);
+  box(wheel, 0.43, 0.047, 0.06, 0, -0.023, 0, steel);
+  const pins = [1, -1].map(side => {
+    const pin = new THREE.Group();
+    pin.name = side > 0 ? 'crank-main' : 'crank-off';
+    pin.position.set(0, 0.15 * side, 0.33 * side);
+    wheel.add(pin);
+    cyl(pin, 0.035, 0.035, 0.44, 0, -0.22, -0.14 * side, steel, 8).rotation.x = Math.PI / 2;
+    cyl(pin, 0.066, 0.066, 0.25, 0, -0.125, 0, green, 8).rotation.x = Math.PI / 2;
+    return pin;
+  });
+  let operator: Actor | undefined, grip: (() => void) | undefined;
+  const point = new THREE.Vector3();
+  return {
+    take(actor: Actor) {
+      if (!actor.grip('main') || !actor.grip('off')) return;
+      operator = actor;
+      const right = reachWith(actor, 'r', new THREE.Vector3(0, -1, 1));
+      const left = reachWith(actor, 'l', new THREE.Vector3(0, -1, -1));
+      grip = () => {
+        actor.face(at.x + 2, at.z, true);
+        right(pins[0]!.getWorldPosition(point));
+        left(pins[1]!.getWorldPosition(point));
+      };
+    },
+    leave(actor: Actor) {
+      if (actor !== operator) return;
+      operator = undefined;
+      grip = undefined;
+      mount.visible = false;
+    },
+    get turns() { return wheel.rotation.z / (2 * Math.PI); },
+    wind(turns: number) { wheel.rotation.z = turns * 2 * Math.PI; },
+    tick() {
+      if (!operator) return;
+      mount.visible = operator.root.visible && operator.root.position.distanceToSquared(at) < 0.1;
+      if (mount.visible && operator.standing && this.turns < 4) grip?.();
+    },
+  };
 }
 
 /** A passing coach, seen through the front windows from the brake crew's roof. */

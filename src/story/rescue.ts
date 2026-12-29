@@ -137,9 +137,10 @@ async function above(d: Director, w: World) {
   await d.meet([]);
   if (hold.id === 'shield' || hold.passed === false) {
     if (hold.passed === false) await d.say(SYLVIE, 'We’re the Free Platforms. They’ve just worked out what that means.');
+    await d.look({ x: 7.5, y: 7.5 }, 0.38);
     await d.say(KAVI, 'That archer’s aiming at my hands. If I catch an arrow, stand next to me and tip a healing potion down my throat.');
     await d.say(KAVI, (w.party().length === 1 ? 'There goes the one with the wrench. ' : '') +
-      'I can set all four from here. One turn of the crank for each. Keep low behind the green handles.');
+      'There’s a slow way to set all four from here. One turn of the crank for each. Keep low behind the green handles.');
     await d.crowd([]);
     const cast: Cast[] = [
       { id: 'ruffian-foe', ...KAVI, guest: true, hpByParty: [40, 36, 34, 30], duty: 'Holding the west brake. Keep Kavi alive through round four.', at: { x: 7, y: 7 } },

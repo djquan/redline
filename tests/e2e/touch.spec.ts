@@ -23173,3 +23173,50 @@ for (const [width, height] of [[344, 662], [742, 381]] as const) {
     await expect(wire).toHaveCount(0);
   });
 }
+
+const westBrake = (page: Page) => page.evaluate(() => {
+  const { stage } = window.redline;
+  const crank = stage.world.getObjectByName('west-crank');
+  const operators = [...stage.units].filter(([id, unit]) => id === 'extra-kavi' || unit.name === 'Kavi Dayal').map(([id]) => id);
+  const actor = stage.units.get(operators[0]!)?.actor;
+  if (!crank || !actor) return null;
+  const dist = (hand: 'main' | 'off') => {
+    const pin = crank.getObjectByName('crank-' + hand)!;
+    const point = () => actor.root.position.clone();
+    return actor.grip(hand)!.getWorldPosition(point()).distanceTo(pin.getWorldPosition(point()));
+  };
+  const pin = crank.getWorldPosition(actor.root.position.clone());
+  const { x, y } = stage.project(pin.clone()), rim = stage.project(pin.setY(pin.y + 0.5));
+  return { operators, turns: Math.round(crank.rotation.z / (2 * Math.PI)),
+    set: stage.world.getObjectsByProperty('name', 'brake-set').filter(o => o.visible).length,
+    holding: crank.parent!.visible && dist('main') < 0.1 && dist('off') < 0.1,
+    visible: document.elementFromPoint(x, y)?.tagName === 'CANVAS', size: Math.hypot(x - rim.x, y - rim.y) };
+});
+
+for (const [width, height] of [[347, 658], [738, 378]] as const) {
+  test('one turn of Kavi’s crank for every brake · ' + width, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await openStory(page, 'rescue', tale([], w => {
+      w.end('forward'); w.tale.level = 7;
+      w.flag('city-roof'); w.flag('high-rail');
+    }), 32, { reduceMotion: width === 738, pace: 3, lessons: false, challenge: 'easy' });
+    await reach(page, '[data-choice=shield]');
+    await expect.poll(() => westBrake(page)).toMatchObject({ operators: ['extra-kavi'], set: 0, turns: 0, holding: true });
+    await expect.poll(async () => (await westBrake(page))?.size).toBeGreaterThan(14);
+    expect((await westBrake(page))?.visible).toBe(true);
+    await reach(page, '.dialogue:has-text("One turn of the crank for each") .next');
+    const end = page.locator('.end:visible');
+    for (const n of [0, 1, 2, 3]) {
+      if (n === 2) {
+        await page.reload();
+        await page.getByRole('button', { name: /^Continue/ }).tap();
+      }
+      await expect(end).toBeVisible();
+      await expect.poll(() => westBrake(page)).toMatchObject({ operators: ['foe-0'], set: n, turns: n, holding: true });
+      await end.tap();
+      await expect.poll(async () => (await westBrake(page))?.set, { timeout: 25_000 }).toBe(n + 1);
+    }
+    await expect(page.locator('.dialogue')).toContainText('first car', { timeout: 20_000 });
+    await expect.poll(() => westBrake(page)).toMatchObject({ operators: ['extra-kavi'], set: 4, turns: 4, holding: false });
+  });
+}

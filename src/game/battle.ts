@@ -720,6 +720,10 @@ export class Battle {
         return stage.wait(0.45);
       }
       case 'over':
+        if (e.goal.kind === 'hold' && e.goal.guard && ev.winner === 'party' && this.line.plan.scene === 'roofs') {
+          // If the last collector fell early, finish winding the other brakes.
+          for (let n = Math.min(e.round, e.goal.rounds); n <= e.goal.rounds; n++) await this.guardProgress(n, true);
+        }
         if (e.goal.kind === 'hold' && e.goal.stairs && ev.winner === 'party') {
           await stage.climbStairs(platformRiders.map(r => r.id), e.round, 'escape');
         }
