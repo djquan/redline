@@ -71,3 +71,15 @@ test.each([true, false])('a save, undo and replay keep the original cover rule Â
   back.answer({ action: 'take-cover' });
   expect(back.save()).toEqual(save);
 });
+
+test('moving for cover forecasts the new angle without moving the hero or leaking foes behind walls', () => {
+  const m = hero('maren'), east = foe('archer-sentry'), south = foe('archer-sentry', 1);
+  const e = arena([[m, 6, 5], [east, 11, 8], [south, 6, 13]]);
+  const bench = { x: 6, y: 8 };
+  e.grid.at({ x: 7, y: 8 })!.cover = true;
+  expect(e.acrossCover(m)).toEqual([]);
+  expect(e.acrossCover(m, bench)).toEqual([east]);
+  expect(m.pos).toEqual({ x: 6, y: 5 });
+  e.grid.at({ x: 9, y: 8 })!.sight = true;
+  expect(e.acrossCover(m, bench)).toEqual([]);
+});

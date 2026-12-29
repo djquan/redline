@@ -23357,3 +23357,31 @@ for (const [width, height, hero] of [[344, 671, 'maren'], [752, 392, 'pip']] as 
     await check();
   });
 }
+
+for (const [width, height] of [[344, 677], [743, 375]] as const) {
+  test('check the angle before running for the bench · ' + width, async ({ page }) => {
+    await trainingFight(page, {
+      greaterCover: true, scene: 'metro', time: 'night', seed: 1, challenge: 'easy',
+      party: [{ build: PREMADES[0]!, at: { x: 6, y: 6 } }],
+      foes: [{ id: 'archer-sentry', name: 'Maynard', at: { x: 11, y: 8 } }],
+    });
+    await page.setViewportSize({ width, height });
+    await page.getByRole('tab', { name: 'Move' }).tap();
+    await page.locator('[data-action=stride]').tap();
+    await settled(page);
+    const spot = await page.evaluate(() => window.redline.stage.screenOf({ x: 6, y: 8 }));
+    await page.touchscreen.tap(spot.x, spot.y);
+    const tip = page.locator('.tip:visible');
+    await expect(tip).toContainText('+2 cover vs Maynard');
+    await expect(tip).toContainText('Take Cover for +4');
+    expect(await lost(page, '.commit')).toEqual([]);
+    await tip.locator('.go').tap();
+    await expect.poll(() => page.evaluate(() => {
+      const e = window.redline.battle!.e;
+      return e.cover(e.get('foe-0'), e.active!);
+    })).toBe(2);
+    await page.getByRole('tab', { name: 'Gear' }).tap();
+    await page.locator('[data-action=take-cover]').tap();
+    await expect(tip).toContainText('+4 now against Maynard');
+  });
+}

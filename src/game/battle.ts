@@ -935,6 +935,8 @@ export class Battle {
                 else lines.push('Clear of Reactive Strike');
               }
               if (e.belt?.records.some(s => e.belt!.inReach(e, at!, s.at))) lines.push('Catch a record when the belt moves');
+              const cover = hud.coverOnArrival(c, at!, c.turn.actions - (legs.length > 1 ? legs.length : action.cost));
+              if (cover) lines.push(cover);
               const feet = legs.reduce((t, l) => t + l.cost, 0);
               hud.tip({ x: hover.x, y: hover.y, title: (action !== move ? 'Step · ' : '') + feet + ' feet', lines, warn: risks, movement: true });
             }

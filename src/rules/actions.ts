@@ -358,7 +358,7 @@ export function actionsFor(e: Encounter, c: Creature): Action[] {
   const shelter = cover + ' Lasts until you move or take a non-defensive action.';
   add({
     id: 'take-cover', name: 'Take Cover', cost: 1, group: 'defend', desc: shelter,
-    blocked: c.effects.some(x => x.id === 'cover') ? 'Already in cover' : !nearCover(e, c) && 'Nothing to crouch behind',
+    blocked: c.effects.some(x => x.id === 'cover') ? 'Already in cover' : !nearCover(e, c.pos) && 'Nothing to crouch behind',
     aim: { kind: 'none' },
     run: function* () {
       e.apply(c, { id: 'cover', name: 'Taking cover', about: shelter, source: c.id, good: true,
@@ -810,7 +810,7 @@ function* tumble(e: Encounter, c: Creature, target: Creature): Flow {
 }
 
 const neighbors = (p: Pt) => [-1, 0, 1].flatMap((y) => [-1, 0, 1].map((x) => ({ x: p.x + x, y: p.y + y }))).filter((q) => q.x !== p.x || q.y !== p.y);
-const nearCover = (e: Encounter, c: Creature) => neighbors(c.pos).some((p) => { const cell = e.grid.at(p); return !!cell && (cell.cover || cell.sight); });
+export const nearCover = (e: Encounter, at: Pt) => neighbors(at).some((p) => { const cell = e.grid.at(p); return !!cell && (cell.cover || cell.sight); });
 function canHide(e: Encounter, c: Creature): boolean {
   return e.enemies(c).every((x) => !e.sees(x, c) || e.cover(x, c) >= 2 || (x.vision === 'normal' && !e.isLit(c.pos))) || c.effects.some((x) => x.id === 'cover');
 }

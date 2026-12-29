@@ -5,7 +5,7 @@ import { usesTimeCard } from '../rules/time-cards';
 import { trackMoves, type GuidedMove, type LampRescue } from '../rules/rescue';
 import { guardName } from '../game/lessons';
 import type { Pt } from '../rules/grid';
-import type { Action, Preview } from '../rules/actions';
+import { nearCover, type Action, type Preview } from '../rules/actions';
 import { CONDITIONS, type Condition, type Creature, alive, deathAt, has, isHero } from '../rules/creature';
 import type { Encounter, Tone } from '../rules/encounter';
 import { FOE_TRAITS, ON_HIT } from '../rules/data/monsters';
@@ -459,13 +459,23 @@ export class Hud {
     });
   }
 
-  /** Only calculate the lines of fire while inspecting the action. */
+  private coverNames(e: Encounter, c: Creature, at: Pt) {
+    const across = e.acrossCover(c, at);
+    return across.slice(0, 2).map(x => x.name).join(', ') + (across.length > 2 ? ' and ' + (across.length - 2) + ' more' : '');
+  }
+
+  coverOnArrival(c: Creature, at: Pt, left: number) {
+    const e = this.e;
+    if (!e?.greaterCover) return;
+    const names = this.coverNames(e, c, at);
+    if (names) return '+2 cover vs ' + names + (left > 0 && nearCover(e, at) ? ' · Gear → Take Cover for +4' : '');
+  }
+
   coverLines(a: Action, c: Creature) {
     const e = this.e;
     if (!e?.greaterCover || a.id !== 'take-cover' || a.blocked) return [a.desc];
-    const across = e.enemies(c).filter(x => e.sees(c, x) && e.sees(x, c) && e.cover(x, c) === 2);
-    const names = across.slice(0, 2).map(x => x.name).join(', ');
-    return [a.desc, names ? '+4 now against ' + names + (across.length > 2 ? ' and ' + (across.length - 2) + ' more' : '')
+    const names = this.coverNames(e, c, c.pos);
+    return [a.desc, names ? '+4 now against ' + names
       : 'No foe across an obstacle right now.'];
   }
 

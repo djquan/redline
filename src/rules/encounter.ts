@@ -366,6 +366,11 @@ export class Encounter {
     return { total: target.ac + m.total, notes: m.used.map((x) => `${signed(x.value)} ${x.label}`) };
   }
 
+  /** Forecast cover on one destination square, without relocating anyone. */
+  acrossCover(c: Creature, at = c.pos) {
+    return this.enemies(c).filter(x => this.gap(c, x, at) > 5 && this.grid.coverBetween(x.pos, at) && this.sees(c, x, at));
+  }
+
   /** Recheck the angle for each attack. A body gives lesser cover and
    * only an intervening obstacle can turn a crouch into greater cover. */
   cover(from: Creature, to: Creature): 0 | 1 | 2 | 4 {
