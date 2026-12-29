@@ -144,6 +144,11 @@ export function cityPapers(t: Tale) {
       : has('first-twenty') ? 'May is by the mail cart at Union Market. Show her the packet before choosing a crew.'
       : has('heard-flowers') ? 'You spoke with April’s daughter May on the phone. Bring the packet when you meet her at Union Market.'
       : 'Two seeds from the Walking Orchard. Find the daughters of April Flowers. They used to read to the dogs.' });
+  if (has('glass-key')) items.push({ icon: 'front-key', name: 'Joe’s winding key',
+    text: has('ride-silver') ? 'The last turn took you twenty miles along a telephone wire. The little key still hums.'
+      : has('spent-key') ? 'You spent the last minute on the floodgate. The key turns freely now.'
+      : has('lock-open') ? 'One minute left. The little key fits the slot under the phone in the signal box.'
+      : 'One minute left. Wind back the floodgate in the signal box or save the turn for the ride beyond it.' });
   if (has('hours-returned')) items.push({ icon: 'note', name: 'Bent oyster fork', text: 'A little gold dust between the tines. Joe used it to pry a week’s worth of lunch breaks out of Grandfather.' });
   if (has('joe-dinner')) items.push({ icon: 'note', name: 'Dinner for twelve', text: has('joe-home')
     ? 'Joe Thursday has his kitchen back. Mrs. Glass kept the good pan.'

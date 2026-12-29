@@ -22,6 +22,11 @@ for (const first of TRANSFERS) for (const second of TRANSFERS) {
       expect(tale.flags.filter(f => f.startsWith('ride-'))).toEqual(['ride-' + second.id]);
       expect(tale.flags).toEqual(expect.arrayContaining(['cross-' + first.id, 'saw-em', 'heard-blue', 'heard-red', 'twin-line', 'called-zero']));
       expect(tale.flags.includes('spent-key')).toBe(first.id === 'silver' || second.id === 'silver');
+      const key = cityPapers(tale).find(n => n.name === 'Joe’s winding key');
+      if (first.id === 'silver') expect(key?.text).toContain('gate');
+      else if (second.id === 'silver') expect(key?.text).toContain('twenty miles');
+      else expect(key).toBeUndefined();
+      if (key) expect(key.text).not.toContain('One minute left');
       expect(cityPapers(tale).find(n => n.name.startsWith('Em ·'))?.text).toContain('zero');
     }
   });

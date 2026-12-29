@@ -194,7 +194,7 @@ export const LONG_HOUR: Chapter['play'] = async (d, w) => {
   if (w.has('silver-tab')) w.flag('club-paid');
   await d.look({ x: 10, y: 0.7 }, 0.68, { acting: 'thirteen' });
   await d.say(null, 'Joe fits the little key into the face of the clock and turns it. The hands go very slowly past twelve. Beyond the wall, a waterfall dwindles to a trickle.');
-  await d.say(JOE, 'Keep the key. One turn left on it. If something’s coming after you, that’ll buy you a minute.');
   w.flag('glass-key');
+  await d.say({ ...JOE, acting: 'last-minute' }, 'Keep it. One turn left. Spend it at the gate or save it for the ride.');
   w.did('The Annuity Club put half the river between courses. Joe gave you one last turn of the key.');
 };

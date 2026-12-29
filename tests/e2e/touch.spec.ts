@@ -20570,6 +20570,37 @@ async function expectMachine(page: Page, body: string, label: string) {
   }, body)).toEqual({ visible: true, facing: true, label });
 }
 
+for (const slow of [false, true]) test('Joe’s minute at the floodgate · ' + (slow ? 'the extra bolt' : 'ten seconds left'), async ({ page }) => {
+  await page.setViewportSize(slow ? { width: 344, height: 667 } : { width: 748, height: 415 });
+  await openStory(page, 'signal-box', tale(['pip'], w => {
+    w.tale.level = 10; w.end('forward');
+    for (const flag of ['drained', 'esther-called', 'spillway-green', 'spillway-silver', 'glass-key']) w.flag(flag);
+  }), 17, { reduceMotion: slow, largeText: true, pace: 2 });
+  await reach(page, '[data-choice=cross-silver]');
+  await advanceTo(page, '[data-choice=bolts]');
+  const watch = () => page.evaluate(() => {
+    const { stage } = window.redline;
+    const dial = stage.world.getObjectByName('lock-silver');
+    const needle = dial?.getObjectByName('last-second');
+    const p = dial && stage.project(dial.getWorldPosition(dial.position.clone()));
+    return { gate: stage.world.getObjectByName('lock-gate')?.position.y, seconds: needle && Math.round(Math.abs(needle.rotation.y) * 30 / Math.PI),
+      visible: p && dial?.visible && document.elementFromPoint(p.x, p.y)?.tagName === 'CANVAS' };
+  });
+  await expect.poll(watch).toEqual({ gate: -4.5, seconds: 0, visible: true });
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect.poll(watch).toEqual({ gate: -4.5, seconds: 0, visible: true });
+  await reach(page, slow ? '[data-choice=both]' : '[data-choice=bolts]');
+  await expect(page.locator('.dialogue')).toContainText(slow ? 'fifteen seconds' : 'Ten seconds to spare');
+  await expect.poll(watch).toEqual({ gate: -4.5, seconds: slow ? 75 : 50, visible: true });
+  await page.locator('.open-pack').tap();
+  await page.locator('.pack-views').getByText('Story').tap();
+  await expect(page.locator('.souvenir', { hasText: 'Joe’s winding key' })).toContainText('spent the last minute');
+  await page.locator('.pack [data-back]').tap();
+  await reach(page, '.dialogue:has-text("gate settles") .next');
+  await expect.poll(async () => (await saved(page)).tale.flags).toEqual(expect.arrayContaining(['spent-key', 'cross-silver', slow ? 'hand-help' : 'free-hand']));
+});
+
 for (const still of [false, true]) test('the thirteenth hour · Joe turns the key ' + (still ? 'with reduced motion' : 'in the dial'), async ({ page }) => {
   await page.setViewportSize(still ? { width: 348, height: 637 } : { width: 717, height: 408 });
   await openStory(page, 'spillway-1', tale(['pip', 'grukka'], w => {
@@ -20600,7 +20631,30 @@ for (const still of [false, true]) test('the thirteenth hour · Joe turns the ke
   await page.getByRole('button', { name: /^Continue/ }).tap();
   await expect(page.locator('.dialogue')).toContainText('Joe fits');
   await expect.poll(dial).toEqual({ exposed: true, turned: true, hour: -Math.PI / 12 });
+  await advanceTo(page, '.dialogue:has-text("One turn left") .next');
+  const inHand = () => page.evaluate(() => {
+    const { stage } = window.redline;
+    const key = stage.world.getObjectByName('last-minute');
+    if (!key) return false;
+    const hand = stage.units.get('you')!.actor.grip('main')!;
+    const point = key.getWorldPosition(key.position.clone());
+    const tooth = key.getObjectByName('key-tooth')!;
+    const p = stage.project(tooth.getWorldPosition(tooth.position.clone()));
+    return point.distanceTo(hand.getWorldPosition(hand.position.clone())) < 0.03 &&
+      document.elementFromPoint(p.x, p.y + 8)?.tagName === 'CANVAS';
+  });
+  await expect.poll(inHand).toBe(true);
+  await page.locator('.open-pack').tap();
+  await page.locator('.pack-views').getByText('Story').tap();
+  const minute = page.locator('.souvenir', { hasText: 'Joe’s winding key' });
+  await expect(minute).toContainText('One minute left');
+  await expect(minute).toContainText('gate');
+  await page.locator('.pack [data-back]').tap();
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect.poll(inHand).toBe(true);
   await reach(page, '.dialogue:has-text("One turn left") .next');
+  await expect.poll(inHand).toBe(false);
   await expect.poll(async () => (await saved(page)).tale.flags).toContain('glass-key');
 });
 

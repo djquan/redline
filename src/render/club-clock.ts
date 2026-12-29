@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { frame, type Performance } from './performance';
+import { frame, handOver, type Performance, type Performer } from './performance';
 import { batchSolids, box, cyl, glow, mat } from './solids';
 
 /** The hour between courses occupies the gap between twelve and one. */
@@ -41,11 +41,7 @@ export function clubClock() {
   disc(0.063, 0.33, ink).position.set(0.6, 0.49, 0.33);
   box(dial, 0.076, 0.092, 0.05, 0.6, 0.37, 0.347, ink);
   box(key, 0.068, 0.068, 0.43, 0, -0.034, 0.21, gold);
-  for (const side of [-1, 1]) {
-    const loop = new THREE.Mesh(new THREE.TorusGeometry(0.116, 0.034, 7, 16), gold);
-    loop.position.set(side * 0.114, 0, 0.43);
-    key.add(loop);
-  }
+  addBow(key, gold, 0.43);
   return batchSolids(post, [gold, wine, ink]);
 }
 
@@ -66,6 +62,33 @@ export function windHour(at: THREE.Vector3, set: THREE.Object3D, turn: boolean):
       hour.rotation.z = progress ? -Math.PI * progress / 12 : 0;
       minute.rotation.z = -2 * Math.PI * progress;
     },
-    dispose() { key.visible = false; },
+    dispose() {
+      key.visible = false;
+      if (turn) { hour.rotation.z = -Math.PI / 12; minute.rotation.z = 0; }
+    },
   };
+}
+
+function addBow(key: THREE.Group, gold: THREE.Material, z: number) {
+  for (const side of [-1, 1]) {
+    const loop = new THREE.Mesh(new THREE.TorusGeometry(0.116, 0.034, 7, 16), gold);
+    loop.position.set(side * 0.114, 0, z);
+    key.add(loop);
+  }
+}
+
+export function lastMinute(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, hero: string, set: THREE.Object3D) {
+  const joe = cast.get('extra-joe')?.actor, you = cast.get(hero)?.actor;
+  if (!joe || !you) return;
+  const gift = new THREE.Group(), key = new THREE.Group();
+  gift.name = 'last-minute';
+  gift.add(key);
+  key.rotation.z = 0.46;
+  key.position.set(0.044, -0.092, 0.044);
+  const gold = glow('#feb736', 0.47);
+  addBow(key, gold, 0);
+  cyl(key, 0.045, 0.039, 0.46, 0, -0.46, 0, gold);
+  cyl(key, 0.07, 0.07, 0.05, 0, -0.15, 0, gold);
+  for (const y of [-0.44, -0.35]) box(key, 0.11, 0.047, 0.06, 0.073, y, 0, gold).name = 'key-tooth';
+  return handOver(at, cast, set, joe, you, gift, 20, 14);
 }

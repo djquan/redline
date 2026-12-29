@@ -1,6 +1,5 @@
 import * as THREE from 'three';
-import { release } from './assets';
-import { closeUp, e, frame, reachWith, type Performer } from './performance';
+import { closeUp, e, frame, handOver, reachWith, type Performer } from './performance';
 import { swatch } from './wardrobe';
 
 const { smoothstep } = THREE.MathUtils;
@@ -46,32 +45,7 @@ function silverBell() {
 export function askToPlay(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, hero: string, set: THREE.Object3D) {
   const fin = cast.get('extra-fin')?.actor, you = cast.get(hero)?.actor;
   if (!fin || !you) return;
-  const short = Math.max(0, 1 - you.look.scale);
-  const left = you.takeMark(17.53 + short * 0.53, 10.78 - short * 0.53, 1.81, {});
-  const right = fin.takeMark(18.91, 9.4, -0.26, {});
-  at.set(18.22, 1.2, 10.09);
-  const give = reachWith(fin, 'l', front), take = reachWith(you, 'r', front);
-  const withdraw = new THREE.Vector3(1, -0.57, -1), approach = new THREE.Vector3(-1, -0.67, 1);
-  const bell = silverBell(), handle = new THREE.Vector3();
-  const giver = fin.grip('off')!, receiver = you.grip('main')!;
-  set.add(bell);
-  let t = 0;
-  return closeUp(cast, [you, fin], {
-    framing: frame(4.14, 3.76),
-    tick(dt, still) {
-      t = still ? 2 : t + dt;
-      const pass = smoothstep(t, 0, 0.66);
-      const wave = Math.sin(14 * (t - 0.67)) * smoothstep(t, 0.67, 0.85) * (1 - smoothstep(t, 0.85, 1.39));
-      const x = 0.35 - 0.67 * pass + 0.088 * wave;
-      bell.position.set(18.55 + x, 1.32 - short * pass + wave * 0.09, 10.42 - x);
-      bell.rotation.set(0, Math.PI / 4, 0.52 * wave);
-      give(handle.copy(bell.position).addScaledVector(withdraw, 0.62 * smoothstep(pass, 0.5, 1)));
-      take(handle.copy(bell.position).addScaledVector(approach, 0.63 * (1 - smoothstep(pass, 0, 0.5))));
-      giver.getWorldPosition(bell.position);
-      bell.position.lerp(receiver.getWorldPosition(handle), smoothstep(pass, 0.4, 0.6));
-    },
-    dispose() { left(); right(); bell.removeFromParent(); release(bell); },
-  });
+  return handOver(at, cast, set, fin, you, silverBell(), 18.22, 10.09, true);
 }
 
 /** One flick, then the eel recoils. The mark on its upper lip moves with its jaw. */

@@ -95,19 +95,25 @@ async function lift(d: Director, w: World) {
 
 async function borrow(d: Director, w: World) {
   await d.look({ x: 9.7, y: 6.6 }, 0.71);
-  await d.say(null, 'You put the key in the end of the axle and turn it. The gate goes back down into the floor. The second hand on your watch begins a slow, deliberate lap.');
+  w.flag('spent-key');
+  await d.showObject('lock-closed', false);
+  await d.showObject('lock-silver', true);
+  await d.look({ x: 10.5, y: 7 }, 0.56);
+  await d.say(null, 'The key turns in the axle. The gate sinks into the floor. A silver dial shines through the water at your feet.');
   await d.say(headset, 'You’ve got a minute to jam the gate. There’s a toolbox on the bank.');
-  const pick = await d.choose(null, 'Ten seconds there, ten seconds back. The gate needs a forty-second weld or two fifteen-second bolts.', [
+  await d.look({ x: 10.5, y: 7 }, 0.57);
+  const pick = await d.choose(null, 'You have 60 seconds. Fetching tools takes ten seconds each way.', [
     ...only(w.has('delivered-ilyrene'), { id: 'glass-wedge', text: 'Read the hands in reverse. Turn the key back as the minute runs out.', why: 'Ilyrene’s lesson at the clock' }),
     { id: 'weld', text: 'Fetch the torch. Weld the axle in place.', why: '40 seconds of work' },
     { id: 'bolts', text: 'Bring both bolts in one trip. Lock the wheels.', why: '30 seconds of work' },
     { id: 'both', text: 'Put in one bolt and weld it shut.', why: '55 seconds of work' },
   ]);
   const slow = pick.id === 'both';
-  if (slow) await d.say(null, 'The hand catches up with you five seconds too early. In the polished brass a second pair of hands is finishing the job.');
+  const seconds = slow ? 75 : pick.id === 'weld' ? 60 : pick.id === 'bolts' ? 50 : 59;
+  await d.look({ x: 10.5, y: 7 }, 0.55, { acting: { gateSeconds: seconds } });
+  if (slow) await d.say(null, 'The minute runs out with fifteen seconds of welding left. In the polished brass, a second pair of hands takes the torch.');
   else await d.say(null, pick.id === 'glass-wedge' ? 'For fifty-nine seconds the axle is trying to turn both ways at once. It seizes with a satisfying clunk.'
     : pick.id === 'weld' ? 'The last spark goes out exactly on the minute.' : 'Ten seconds to spare. You use two of them to swear at the hot metal.');
-  w.flag('spent-key');
   return !slow;
 }
 
@@ -136,8 +142,10 @@ async function through(d: Director, w: World) {
     }
     w.flag(choice.id);
   }
-  await d.showObject('lock-closed', false);
-  if (route) await d.showObject(`lock-${route.id}`, true);
+  if (route?.id !== 'silver') {
+    await d.showObject('lock-closed', false);
+    if (route) await d.showObject(`lock-${route.id}`, true);
+  }
   await d.say(null, 'The gate settles into its slot. Across the water the woman in the red sweater waves with both hands.');
   w.flag('lock-open');
   w.did('You opened the footway' + (route ? ' with help from the ' + route.line + ' Line.' : '.'));

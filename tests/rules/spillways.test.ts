@@ -22,6 +22,8 @@ for (const first of TRANSFERS) for (const second of TRANSFERS) {
     expect(tale.ending).toBeTruthy();
     expect(tale.flags).toContain('drained');
     expect(fights.filter(f => f.chapter.startsWith('spillway-'))).toEqual([]);
+    const key = cityPapers(tale).find(i => i.name === 'Joe’s winding key');
+    expect(key?.text.includes('One minute left') ?? false).toBe(first.id === 'silver' || second.id === 'silver');
     const note = cityPapers(tale).find(i => i.name.startsWith('Esther Lane'));
     expect(note?.name).toContain('2 of 2');
     for (const route of TRANSFERS) {

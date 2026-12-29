@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { frame, type Performance } from './performance';
 import { batchSolids, box, cyl, glow, mat, sign } from './solids';
 
 /** The rods on either side of the gate carry the high water mark. */
@@ -212,13 +213,48 @@ export function lockPath(name: string) {
     const dial = new THREE.Mesh(new THREE.TorusGeometry(1.54, 0.058, 6, 40), silver);
     dial.rotation.x = Math.PI / 2;
     g.add(dial);
-    for (let i = 0; i < 12; i++) {
+    const face = new THREE.Group();
+    face.rotation.y = Math.PI / 4;
+    g.add(face);
+    for (let i = 1; i < 12; i++) {
       const a = i * Math.PI / 6;
-      box(g, 0.08, 0.046, 0.32, Math.sin(a) * 1.28, 0, Math.cos(a) * 1.28, silver).rotation.y = a;
+      box(face, 0.08, 0.046, 0.32, -Math.sin(a) * 1.28, 0, -Math.cos(a) * 1.28, silver).rotation.y = a;
     }
-    box(g, 0.09, 0.05, 1.11, 0, 0.06, -0.5, silver);
-    box(g, 0.79, 0.05, 0.09, 0.35, 0.06, 0, silver);
+    const needle = new THREE.Group();
+    needle.name = 'last-second';
+    const tip = glow('#ff943b', 1.05);
+    box(needle, 0.09, 0.06, 1.45, 0, 0.073, -0.5, tip);
+    cyl(needle, 0.14, 0.14, 0.081, 0, 0.071, 0, brass);
+    const other = new THREE.Group();
+    box(other, 0.09, 0.05, 1.18, 0, 0.06, -0.59, silver);
+    needle.add(other);
+    other.name = 'other-hand';
+    other.visible = false;
+    face.add(needle);
+    box(face, 0.16, 0.066, 0.31, 0, 0.033, -1.28, brass);
     for (const side of [-1, 1]) for (let i = 2; i <= 5; i++) box(g, 0.72, 0.04, 0.09, i * side, 0, 0, silver);
   }
   return batchSolids(g, [iron, brass]);
+}
+
+/** Resolve the choice on the brass footway. Reading the options never runs down the clock. */
+export function countSeconds(at: THREE.Vector3, set: THREE.Object3D, seconds: number): Performance | undefined {
+  const needle = set.getObjectByName('last-second');
+  if (!needle) return;
+  const other = needle.getObjectByName('other-hand')!;
+  needle.getWorldPosition(at);
+  let elapsed = 0;
+  const setTime = (n: number) => {
+    needle.rotation.y = -n * Math.PI / 30;
+    other.visible = n > 60;
+    if (other.visible) other.rotation.y = -needle.rotation.y;
+  };
+  return {
+    framing: frame(5.4, 3.26),
+    tick(dt, still) {
+      elapsed += dt;
+      setTime(still ? seconds : seconds * THREE.MathUtils.smoothstep(elapsed, 0.12, 1.88));
+    },
+    dispose() { setTime(seconds); },
+  };
 }

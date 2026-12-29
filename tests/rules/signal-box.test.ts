@@ -39,3 +39,14 @@ test.each([
     expect(finds![0]).toMatchObject({ stamp: expect.anything(), scene: 'lock' });
   }
 });
+
+test('the twenty seconds fetching tools count toward Joe’s minute on every route', async () => {
+  for (const [tool, outcome] of [
+    ['weld', 'exactly on the minute'], ['bolts', 'Ten seconds to spare'], ['both', 'fifteen seconds'],
+  ] as const) {
+    const { tale, lines } = await trip('silver', tool);
+    expect(lines.some(line => line.includes(outcome))).toBe(true);
+    expect(tale.flags.includes('hand-help')).toBe(tool === 'both');
+    expect(cityPapers(tale).find(n => n.name === 'Joe’s winding key')?.text).toContain('spent the last minute');
+  }
+});

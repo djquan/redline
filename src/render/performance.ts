@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { Actor } from './actor';
+import { release } from './assets';
 
 /** A shot borrows the actual cast for one speech, including its return from a save. */
 export interface Performance {
@@ -78,4 +79,37 @@ export function reachWith(actor: Actor, side: 'l' | 'r', pole: THREE.Vector3) {
     aim(shoulder, elbow, joint);
     aim(elbow, grip, target);
   };
+}
+
+/** Both hands follow the grip through the exchange. The recipient can be much shorter. */
+export function handOver(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, set: THREE.Object3D, from: Actor, you: Actor,
+  item: THREE.Group, x: number, z: number, shake = false) {
+  const { smoothstep } = THREE.MathUtils;
+  const short = Math.max(0, 1 - you.look.scale);
+  const left = you.takeMark(x - 0.69 + short * 0.53, z + 0.69 - short * 0.53, 1.81, {});
+  const right = from.takeMark(x + 0.69, z - 0.69, -0.26, {});
+  at.set(x, 1.2, z);
+  const front = new THREE.Vector3(0.8, -1, 0.8);
+  const give = reachWith(from, 'l', front), take = reachWith(you, 'r', front);
+  const withdraw = new THREE.Vector3(1, -0.57, -1), approach = new THREE.Vector3(-1, -0.67, 1);
+  const handle = new THREE.Vector3();
+  const giver = from.grip('off')!, receiver = you.grip('main')!;
+  set.add(item);
+  let t = 0;
+  return closeUp(cast, [you, from], {
+    framing: frame(4.14, 3.76), nameSide: 'above',
+    tick(dt, still) {
+      t = still ? 2 : t + dt;
+      const pass = smoothstep(t, 0, 0.66);
+      const wave = !shake ? 0 : Math.sin(14 * (t - 0.67)) * smoothstep(t, 0.67, 0.85) * (1 - smoothstep(t, 0.85, 1.39));
+      const slide = 0.35 - 0.67 * pass + 0.088 * wave;
+      item.position.set(x + 0.33 + slide, 1.32 - short * pass + wave * 0.09, z + 0.33 - slide);
+      item.rotation.set(0, Math.PI / 4, 0.52 * wave);
+      give(handle.copy(item.position).addScaledVector(withdraw, 0.62 * smoothstep(pass, 0.5, 1)));
+      take(handle.copy(item.position).addScaledVector(approach, 0.63 * (1 - smoothstep(pass, 0, 0.5))));
+      giver.getWorldPosition(item.position);
+      item.position.lerp(receiver.getWorldPosition(handle), smoothstep(pass, 0.4, 0.6));
+    },
+    dispose() { left(); right(); item.removeFromParent(); release(item); },
+  });
 }

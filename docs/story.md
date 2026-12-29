@@ -202,6 +202,8 @@ If you showed Salt the receipt and brought him to class, stay after he speaks to
 | Orange | Bring the turbine online. Look for a way to clock the night shift out. | Power the lift. Look under Rosa’s boot for the vent. |
 | Silver | Borrow an hour. Ask about missed lunch breaks to challenge Grandfather. He gets the striped part of his health back at round end. Use **Gear → Jam clock** within 30 feet to stop him for one round. | Hold the gate in place. |
 
+Joe’s winding key has one minute left. You can spend it at the gate or save it for the trip to Farragut North. If you use it at the gate, take your time choosing a tool. The dial moves after you decide. Remember to count the walk to the toolbox and back.
+
 Get every bell ray home alive and Fin will ask you to name the smallest one. Keep her silver bell. When the line breaks in **Keep Talking**, ring once to call her. She’ll lead the eels away.
 
 When Esther offers tea, listen to where her voice comes from. She’s the one who asked you to fill the train. Ask her to speak into the microphone and Luz will have a recording for the market. One caller is still on hold. Your reflection has taken the name Em.
