@@ -4086,10 +4086,15 @@ test('large story type and reduced camera motion survive reload and rotation', a
 });
 
 async function reach(page: Page, selector: string) {
+  const target = await advanceTo(page, selector);
+  await target.tap();
+}
+
+async function advanceTo(page: Page, selector: string) {
   const next = page.locator('.dialogue:visible .next'), target = page.locator(selector);
   for (let i = 0; i < 16; i++) {
     await next.or(target).first().waitFor({ timeout: 12_000 });
-    if (await target.isVisible()) { await target.tap(); return; }
+    if (await target.isVisible()) return target;
     await next.tap();
   }
   throw new Error('Never reached ' + selector);
@@ -23489,6 +23494,23 @@ for (const [width, height, patient, price, deed, reply] of [
   });
 }
 
+const hourDetails = {
+  maren: 'heartsease', brannoch: 'smiths-cup', grukka: 'otter-1',
+  pip: 'clockwork-train', fizzwick: 'shared-cushion', ilyrene: 'raincloud',
+};
+
+function keptAppointment(page: Page, detail: string) {
+  return page.evaluate(name => {
+    const stage = window.redline.stage;
+    const faces = ['extra-you', 'extra-early'].map(id => stage.units.get(id)?.actor.root.getObjectByName('head'));
+    const prop = stage.world.getObjectByName(name);
+    if (!prop || !faces[0] || !faces[1]) return false;
+    const points = [faces[0], faces[1], prop].map(o => stage.project(o.getWorldPosition(o.position.clone())));
+    return points.every(({ x, y }) => document.elementFromPoint(x, y)?.tagName === 'CANVAS')
+      && points[1]!.x - points[0]!.x > 23;
+  }, detail);
+}
+
 for (const [m, key, reply, width, height] of [
   ['maren', 'press', 'blank page', 344, 567], ['maren', 'sow', 'left boot', 752, 390],
   ['brannoch', 'cold', 'leaf', 347, 610], ['brannoch', 'refill', 'second cup', 704, 800],
@@ -23505,12 +23527,21 @@ for (const [m, key, reply, width, height] of [
       w.bond(m).heart = 'together';
       w.flag('early-' + m);
       w.flag('birthday-list');
-    }), 7, { largeText: true, reduceMotion: true });
+    }), 7, { largeText: true, reduceMotion: key !== 'wind', pace: key === 'wind' ? 1.25 : 12 });
     await reach(page, width < 400 ? '[data-choice=stay-minute]' : '[data-choice=send-sign]');
     await reach(page, '[data-choice=car-dance]');
     await reach(page, key === 'weather' ? '[data-choice=hello]' : '[data-choice=gangway]');
     const choice = '[data-choice=hour-' + key + ']';
-    await reach(page, '.dialogue:has-text("hour in the glass") .next');
+    const intro = await advanceTo(page, '.dialogue:has-text("hour in the glass") .next');
+    await expect.poll(() => keptAppointment(page, key === 'weather' ? 'just-you' : 'window-latch')).toBe(true);
+    if (key !== 'weather') await expect.poll(() => page.evaluate(() => {
+      const here = (id: string, side: string) => {
+        const root = window.redline.stage.units.get(id)!.actor.root;
+        return root.getObjectByName('handslot' + side)!.getWorldPosition(root.position.clone());
+      };
+      return here('extra-you', 'r').distanceTo(here('extra-early', 'l'));
+    })).toBeLessThan(0.16);
+    await intro.tap();
     await expect(page.locator(choice)).toBeVisible();
     if (m === 'ilyrene') {
       await page.reload();
@@ -23518,8 +23549,38 @@ for (const [m, key, reply, width, height] of [
       await expect(page.locator(choice)).toBeVisible();
     }
     expect(await lost(page, '.dialogue')).toEqual([]);
+    await expect.poll(() => keptAppointment(page, hourDetails[m])).toBe(true);
+    if (m === 'fizzwick') {
+      expect(await page.evaluate(() => {
+        let count = 0;
+        window.redline.stage.world.traverseVisible(o => { if (o.name === 'travelling-lute') count++; });
+        return count;
+      })).toBe(1);
+    }
+    const train = () => page.evaluate(() => window.redline.stage.world.getObjectByName('clockwork-train')?.position.x);
+    if (key === 'wind') expect(await train()).toBeGreaterThan(0.3);
     await page.locator(choice).tap();
     await expect(page.locator('.dialogue')).toContainText(reply);
+    await expect.poll(() => keptAppointment(page, hourDetails[m])).toBe(true);
+    if (key === 'wind') await expect.poll(train).toBeLessThan(-0.4);
+    if (key === 'refill') {
+      await expect.poll(() => page.evaluate(() =>
+        window.redline.stage.world.getObjectByName('second-pouring')?.scale.y)).toBeGreaterThan(0.25);
+      const grip = await page.evaluate(() => {
+        const s = window.redline.stage, kettle = s.world.getObjectByName('little-kettle')!;
+        const hand = s.units.get('extra-you')!.actor.root.getObjectByName('handslotl')!;
+        return kettle.worldToLocal(hand.getWorldPosition(kettle.position.clone())).toArray();
+      });
+      expect(Math.hypot(grip[0] + 0.354, grip[1] + 0.084, grip[2]), JSON.stringify(grip)).toBeLessThan(0.12);
+    }
+    if (m === 'grukka') expect(await page.evaluate(() =>
+      window.redline.stage.world.getObjectByName('pool')?.parent?.children.filter(o => o.name.startsWith('otter-')).length)).toBe(5);
+    if (key === 'press') expect(await page.evaluate(() => {
+      const s = window.redline.stage, book = s.world.getObjectByName('regulations')!;
+      const hand = s.units.get('extra-early')!.actor.root.getObjectByName('handslotl')!;
+      const grip = book.worldToLocal(hand.getWorldPosition(book.position.clone()));
+      return grip.x > 0.27 && grip.x < 0.72 && Math.abs(grip.y) < 0.23 && Math.abs(grip.z) < 0.44;
+    })).toBe(true);
     await page.locator('.dialogue .next').tap();
     await expect(page.getByRole('dialog', { name: 'Journey complete' })).toBeVisible();
     expect((await saved(page)).tale.flags).toContain('hour-' + key);

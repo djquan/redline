@@ -84,14 +84,17 @@ export async function anHour(d: Director, w: World) {
     here(friend, 'early', x, y, x - 1, y + 1),
     here({ name: w.you.name, look: w.you.look }, 'you', x - 1, y + 1, x, y),
   ]);
-  await d.look({ x: x - 0.5, y: y + 0.5 }, 0.58);
+  const centre = { x: x - 0.5, y: y + 0.5 };
+  const acting = { appointment: mate };
+  await d.look(centre, 0.58, { acting: { ...acting, greeting: w.tale.ending === 'forward' ? 'sign' : 'hand' } });
   const when = w.has('send-sign') ? 'A year later, on Em’s birthday, ' : 'At the edge of the light, ';
   const greeting = w.tale.ending === 'forward' ? 'holds up a sign. HELP WANTED. Just below it, in smaller letters, JUST YOU.'
     : 'reaches through the window and takes your hand.';
   await d.say(null, when + firstName(mate) + ' ' + greeting + ' You have an hour in the glass. Outside, the second hand hardly moves.');
-  const chosen = await d.choose(friend, ask, ways.map(({ id, text }) => ({ id: 'hour-' + id, text })));
+  const chosen = await d.choose({ ...friend, acting }, ask, ways.map(({ id, text }) => ({ id: 'hour-' + id, text })));
   const answer = ways.find(a => 'hour-' + a.id === chosen.id)!;
   w.flag(chosen.id);
   w.did('You met ' + firstName(mate) + ' an hour early. ' + answer.after);
+  await d.look(centre, 0.58, { acting: { ...acting, answer: answer.id } });
   await d.say(null, answer.after);
 }
