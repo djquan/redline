@@ -56,7 +56,7 @@ After an ending, find the transcript below the envelopes in **Dead Letters**. Ch
 | III · The Unfinished City | Help Ada make a sign in the kitchen. Then visit the day shelter. You have time for two of the three jobs before the hearing. | 8 |
 | IV · The First Station | Try a lesson in the file room, take the school train out of the city and decide what comes back. You reach level 10 before the final journey through First Station. | 10 |
 
-**Pack → Story** keeps the little things you can’t equip. Check back after you’ve helped someone. The slip for your first wages changes when you meet the person at the other end of the thread.
+**Pack → Story** keeps the little things you can’t equip. Check back after you’ve helped someone. The slip for your first wages changes when you meet the person at the other end of the thread. At the end of Act I, Hob may ask which stories to read aloud. **The Kettle ledger** keeps every page, even if you save the reading for later.
 
 After chapter 52, choose **Read the back** for news from Union Market. You can reopen it in **Dead Letters → Postcards from Em**. Each Act I ending gives you two ways to finish the journey. The game keeps your newest postcard for each of those 18 choices. Repeating one updates its news and addressee. The first letter stays addressed to the original hero.
 
@@ -205,7 +205,7 @@ Only the story supports multiplayer. The host chooses **Play together → Open a
 The host makes lasting choices. Guests can suggest dialogue answers and control their assigned heroes. If a guest drops out, the host covers their turns. If the host leaves, guests wait for them to return. A guest keeps their own story and can earn the shared ending in Dead Letters.
 
 **Keep the invitation private.** Anyone with the code can join and read the history. The relay shares display names, the host’s chapter snapshot including the hero’s name and biography, party data, choices, combat setups, seeds and decisions. Use a nickname.
-- **Public game.** A twelve-letter invitation seats up to three guests. Only the host can close the table. Keep the original tab open to retain your host seat. Refreshing is fine. A table lasts up to twelve hours from opening. If new tables are unavailable, you can still play alone or run a local game.
+- **Public game.** A twelve-letter invitation seats up to three guests. Only the host can close the table. Keep the original tab open to retain your host seat. Refreshing is fine. A table lasts up to twelve hours from opening. If it expires or its history fills up, the host can open a new table from the last saved move and share the new code. If new tables are unavailable, you can still play alone or run a local game.
 - **Local game.** A six-letter invitation works on the private server. Anyone at the table can close it. Empty tables expire after twelve hours of inactivity or sooner if the server fills up or restarts.
 
 [Security details](../SECURITY.md)

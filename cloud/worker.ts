@@ -10,7 +10,7 @@ interface Env {
 }
 
 const DAY = 86_400_000;
-const MAX_NOTES = 1024, MAX_BYTES = 4 * 1024 * 1024, MAX_PLAYERS = 4;
+const MAX_NOTES = 2048, MAX_BYTES = 4 * 1024 * 1024, MAX_PLAYERS = 4;
 const json = (data: object, status: number) => Response.json(data, { status, headers: { 'cache-control': 'no-store' } });
 const unavailable = (status: number) => json({ error: 'unavailable' }, status);
 

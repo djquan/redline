@@ -1102,9 +1102,17 @@ test('the guest can read the pay slip, vote for Room 7 and see Isaac take off hi
 
 test('a shared table keeps its seats into Act II and posts both letters at intermission', async ({ page: host, browser }) => {
   test.setTimeout(tableTimeout);
-  const { friend, errors } = await sitDown(host, browser, 'doors', [], w => { w.tale.level = 4; });
+  const { friend, errors } = await sitDown(host, browser, 'doors', ['pip'], w => {
+    w.tale.level = 4;
+    for (const key of ['sent-knight', 'biscuit-print', 'jules-stairs', 'may-free']) w.flag(key);
+  });
   await Promise.all([pages(host, asked(host)), pages(friend, asked(friend))]);
   await host.locator('[data-choice=break]').click();
+  const defer = '[data-choice=ledger-later]';
+  await Promise.all([host, friend].map(p => pages(p, () => p.locator(defer).isVisible())));
+  await friend.locator(defer).click();
+  await expect(host.locator(defer)).toContainText('Bob would do this', slow);
+  await host.locator(defer).click();
   await Promise.all([
     pages(host, () => host.locator('[data-answer=continue]').isVisible()),
     pages(friend, async () => (await saved(friend)).endings.includes('dark')),
@@ -1116,6 +1124,10 @@ test('a shared table keeps its seats into Act II and posts both letters at inter
     await expect(page.locator('.dialogue')).toContainText('floorboards', slow);
     await pages(page, asked(page));
     await expect(page.locator('.dialogue')).toContainText('Tuesday');
+    await page.locator('.open-pack').click();
+    await page.locator('.kettle-ledger [data-section=post] summary').click();
+    await expect(page.locator('.kettle-ledger p:visible').last()).toContainText('a brass horse stands on a folded board');
+    await page.locator('.pack').getByRole('button', { name: 'Close', exact: true }).click();
   }));
   await host.locator('[data-choice=platform]').click();
   await expect(friend.locator('.dialogue')).toContainText('supervisor', slow);

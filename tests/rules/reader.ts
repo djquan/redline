@@ -14,7 +14,7 @@ import type { Arrival, Bystander, Choice, DefeatChoice, Director, Fought } from 
 import { type Entry, journaled, luckOf } from '../../src/story/journal';
 import { spoils } from '../../src/story/pack';
 import { ACT_ONE, STORY } from '../../src/story/story';
-import { MATES, type Mate, World, buildOf, newTale } from '../../src/story/world';
+import { MATES, type Mate, type Tale, World, buildOf, newTale } from '../../src/story/world';
 import { SCENES, type TimeOfDay, buildGrid } from '../../src/world/scenes';
 
 export interface Fight { chapter: string; scene: string; time: TimeOfDay; gatherAt?: Pt[]; foes: Cast[]; goal: Goal | undefined; twist: Twist | undefined; level: number }
@@ -29,7 +29,7 @@ const NAMES = new Map(PREMADES.map((b) => [b.name, b.id as Mate]));
 class Left extends Error {}
 
 /** Reads the whole story one random way, noting everything that isn't right. With `quit`, it puts the book down that often and picks it up again. */
-export async function read(seed: number, o: { play?: Play; fullCampaign?: boolean; through?: string; lootSeed?: number; letter?: Parameters<typeof newTale>[1]; cls?: string; ancestry?: string; bring?: Mate; lean?: Lean; visit?: (ids: string[]) => string | undefined; luck?: number; quit?: number } = {}) {
+export async function read(seed: number, o: { chapterLog?: (id: string, start: Tale, luck: string[], log: Entry[]) => void; play?: Play; fullCampaign?: boolean; through?: string; lootSeed?: number; letter?: Parameters<typeof newTale>[1]; cls?: string; ancestry?: string; bring?: Mate; lean?: Lean; visit?: (ids: string[]) => string | undefined; luck?: number; quit?: number } = {}) {
   const rng: Rng = new SeededRng(seed), quits: Rng = new SeededRng(seed + 1), luck = o.luck ?? 0.6;
   const problems: string[] = [], fights: Fight[] = [], lines: string[] = [], roll = () => rng.next();
   let carried: string[] = [];
@@ -196,6 +196,7 @@ export async function read(seed: number, o: { play?: Play; fullCampaign?: boolea
         world = new World(structuredClone(start));
       }
     }
+    o.chapterLog?.(chapter.id, start, carried, log);
     if (o.play) carried = luckOf(log, carried);
     ({ tale } = world);
     if (world.beside.length > 3) wrong('too many along');
