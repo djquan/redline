@@ -91,13 +91,13 @@ export async function playAction(page: Page) {
       await spell.click();
       const at = await reveal(page, board.foe);
       await page.mouse.move(at.x, at.y);
-      if (await page.locator('.tip .odds').count()) { await page.mouse.click(at.x, at.y); const confirm = page.getByRole('button', { name: /^Cast at/ }); if (await confirm.count()) await page.keyboard.press('Enter'); return; }
+      if (await page.locator('.tip:visible .odds').count()) { await page.mouse.click(at.x, at.y); const confirm = page.getByRole('button', { name: /^Cast at/ }); if (await confirm.count()) await page.keyboard.press('Enter'); return; }
       await page.keyboard.press('Escape');
     }
   }
   const at = await reveal(page, board.foe);
   await page.mouse.move(at.x, at.y);
-  if (await page.locator('.tip .odds').count()) { await page.mouse.click(at.x, at.y); return; }
+  if (await page.locator('.tip:visible .odds').count()) { await page.mouse.click(at.x, at.y); return; }
   const steps = [];
   for (let dx = -5; dx <= 5; dx++) for (let dy = -5; dy <= 5; dy++) { const p = { x: board.me.x + dx, y: board.me.y + dy }; if (dx || dy) steps.push({ p, d: Math.max(Math.abs(p.x - board.foe.x), Math.abs(p.y - board.foe.y)) + Math.min(Math.abs(p.x - board.foe.x), Math.abs(p.y - board.foe.y)) / 2 }); }
   const here = Math.max(Math.abs(board.me.x - board.foe.x), Math.abs(board.me.y - board.foe.y));
@@ -105,7 +105,7 @@ export async function playAction(page: Page) {
     if (d > here + 2) break;
     const s = await reveal(page, p);
     await page.mouse.move(s.x, s.y);
-    if (await page.locator('.tip b', { hasText: /^\d+ feet$/ }).count()) { await page.mouse.click(s.x, s.y); return; }
+    if (await page.locator('.tip:visible b', { hasText: /^\d+ feet$/ }).count()) { await page.mouse.click(s.x, s.y); return; }
   }
   await page.keyboard.press('e');
 }

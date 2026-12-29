@@ -2846,7 +2846,11 @@ export class Stage {
     // The extra clearance for the arrow itself isn't a panel. A rider standing
     // just below the party strip is still visible in that space.
     const visibleY = Math.max(i.top + 26, Math.min(bottom, p.y));
-    const x = Math.max(left, Math.min(right, p.x)), away = Math.hypot(p.x - x, p.y - visibleY) > 20;
+    // A tall foe can still be targeted above a lesson that covers its feet.
+    // Don't put an arrow over its body and intercept the player's strike.
+    const head = p.y - Math.max(0, u.actor.height - 0.8) * Math.cos(PITCH) * bounds.height / (2 * this.zoom);
+    const x = Math.max(left, Math.min(right, p.x));
+    const away = Math.hypot(p.x - x, Math.max(0, head - visibleY, visibleY - p.y)) > 20;
     if (!away || !u.ring.visible || u.plate.classList.contains('gone')) {
       if (!u.pointer.hidden) u.pointer.hidden = true;
       return;

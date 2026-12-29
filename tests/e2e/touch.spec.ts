@@ -20116,6 +20116,18 @@ test('the Long Table · challenge Grandfather and jam his pendulum across a relo
   await reach(page, '.dialogue:has-text("between the teeth") .next');
   await expect(page.locator('.end:visible')).toBeVisible({ timeout: 30_000 });
   await expect(page.locator('.lesson')).toContainText('Jam clock');
+  // The clock's feet are under the lesson, but the dial is in full view.
+  await page.setViewportSize({ width: 840, height: 730 });
+  const corner = await page.evaluate(() => window.redline.battle!.e.get('foe-0').pos);
+  await settled(page, corner);
+  await expect(page.locator('.pointer.leader')).toBeHidden();
+  const at = await page.evaluate(p => window.redline.stage.screenOf(p), corner);
+  await page.touchscreen.tap(at.x, at.y);
+  await expect(page.locator('.tip:visible')).toContainText('Grandfather');
+  await settled(page);
+  await expect(page.locator('.pointer.leader')).toBeHidden();
+  await page.locator('.tip .cancel-preview').tap();
+  await page.setViewportSize({ width: 360, height: 716 });
   await page.getByRole('button', { name: 'Got it' }).tap();
   const gear = page.getByRole('tab', { name: 'Gear' });
   await expect(gear).toHaveAttribute('title', 'Jam clock');
