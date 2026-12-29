@@ -16600,7 +16600,7 @@ for (const [pupil, width, height, line, reply] of [
   await advanceTo(page, '.dialogue:has-text("painted it over") .next');
   await expect.poll(() => schoolCast(page, ['mila', 'nico'])).toBe(true);
   await reach(page, '[data-choice=' + reply + ']');
-  await expect(page.locator('.dialogue')).toContainText(reply === 'hand' ? 'hand up' : reply === 'answer-rope' ? 'Mila tugs' : 'fast mirror');
+  await expect(page.locator('.dialogue')).toContainText(reply === 'hand' ? 'hand up' : reply === 'answer-rope' ? 'Mila tugs' : 'Mila turns it in her hands');
   await expect.poll(() => milaShoes(page)).toEqual(['footl', 'footr']);
   await expect.poll(() => page.evaluate(mode => {
     const { world, units } = window.redline.stage;
