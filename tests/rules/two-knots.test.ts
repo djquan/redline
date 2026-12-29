@@ -203,3 +203,22 @@ test.each(['gone', 'dead'] as const)('the pack keeps an honest count of knots wh
   expect(thread()?.text).not.toContain('still wears');
   expect(thread()?.text).not.toContain('prevents');
 });
+
+test('a Rescue Lamp revival remembers the light even after a transfer and reload', () => {
+  const c = hero('pip'), m = hero('maren'), wolf = foe('wolf');
+  const e = arena([[c, 1, 4], [m, 6, 4], [wolf, 7, 4]]);
+  c.feats.add('rescue-lamp');
+  drive(e.harm(m, [{ type: 'piercing', amount: m.hp }], wolf));
+  const report = new FightReport();
+  for (const ev of act(e, c, 'stride', { point: { x: 4, y: 4 } }).events) report.record(e, ev);
+  const record = { ...aid, method: 'rescue-lamp' } as const;
+  expect(report.aid).toEqual(record);
+  const w = start();
+  w.tale.level = 10;
+  w.end('forward');
+  w.afterFight({ ...victory, aid: report.aid });
+  w.muster(['maren']);
+  const save = parse(JSON.stringify({ ...fresh(), chapter: 'saturday', tale: w.tale, trail: { tale: w.tale, entries: [], luck: [] } }));
+  expect(save.tale?.aid).toEqual(record);
+  expect(validEntry({ ...victory, aid: record })).toBe(true);
+});

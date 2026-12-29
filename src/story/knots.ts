@@ -8,6 +8,7 @@ function thread({ healer, patient, method, raised }: Aid) {
   const when = raised ? `When ${b} fell` : `When ${b} was hurt`;
   switch (method) {
     case 'mail-tube': return `${when}, ${a} sent medicine down the blue tube. ${b} kept the red string from the parcel.`;
+    case 'rescue-lamp': return `${when}, ${a} came running with the Rescue Lamp. Tonight ${b} unpicks the red cord from its handle. There’s just enough for two wrists.`;
     case 'tiffin': return `${when}, ${a} opened Tomas’s lunch tin. ${b} has been picking a red thread out of the napkin ever since.`;
     case 'quilt': return `${when}, ${a} tucked the patchwork quilt around the wound. Now ${b} has found a loose end of red wool.`;
     case 'house-call': return `${when}, ${a} got to work. With House Call the bleeding stopped so quickly there was red thread to spare.`;

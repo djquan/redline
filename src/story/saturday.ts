@@ -1,3 +1,4 @@
+import { twoKnots } from './knots';
 import { invitationForBess } from './bakery';
 import { breadOrder } from './guest-list';
 import { TRUNK } from './bell-street';
@@ -160,6 +161,7 @@ export const SATURDAY: Chapter = {
     await d.say(null, 'On your way out of the ball field, Em holds a gate open for you. A spark blows out of it and lands on your sleeve.');
     await d.say(em, address ? 'So this is ' + address + '. I’ve seen the name on the stone by the fire. Where’s the rest of the house?'
       : 'The Siding. I could see it from the other side of the glass. I never knew it smelled of woodsmoke.');
+    if (!w.has('two-knots')) await twoKnots(d, w, []);
     await d.say(em, 'Could I have my party here next year? I’ve got a sheet of paper. I thought I’d go round and ask people what they’d bring.');
     const visited = new Set<string>();
     for (;;) {

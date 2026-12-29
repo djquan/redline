@@ -1,7 +1,7 @@
 import { MATES, type Mate } from './companions';
 
 /** Facts from the winning timeline, even after the party changes equipment. */
-const METHODS = ['healing', 'mail-tube', 'tiffin', 'quilt', 'house-call'] as const;
+const METHODS = ['healing', 'mail-tube', 'tiffin', 'rescue-lamp', 'quilt', 'house-call'] as const;
 export interface Aid {
   healer: Mate;
   patient: Mate;

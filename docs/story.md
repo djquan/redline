@@ -194,7 +194,7 @@ When Esther offers tea, listen to where her voice comes from. She’s the one wh
 
 **48. The Evening Hour.** Find out what became of the people at the hearing. Decide how Union Market will use the surviving wire. The Night Window can carry twenty private calls, the Letter Train can carry a hundred handwritten letters and Radio Plover gives a different host an hour each night.
 
-**49–50. Nine Today and A Year from Yesterday.** At the ball field, take time to play with Ada and Birdie. Check for the empty sleeve and the library card before blowing out the candles. At the Siding, talk to the companions about Em’s own birthday supper. If you placed an order at Bess’s bakery, check the bread bag at the trunk.
+**49–50. Nine Today and A Year from Yesterday.** At the ball field, take time to play with Ada and Birdie. Check for the empty sleeve and the library card before blowing out the candles. At the Siding, talk to the companions about Em’s own birthday supper. If you placed an order at Bess’s bakery, check the bread bag at the trunk. If one companion healed another and nobody tied the red thread before, there’s still time for Two Knots. A rescue with the lamp can supply the red cord from its handle.
 
 **51. The Night Porter.** Help Em settle in above the market. A lantern will guide arrivals, a quilt gives a late traveler a bed, and a directory can match people with rooms or work. Decide who Em can put down as an emergency contact.
 

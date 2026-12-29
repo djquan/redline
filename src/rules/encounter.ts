@@ -63,7 +63,7 @@ export type GameEvent =
   | { t: 'knots'; id: string; target: string; saved: boolean }
   | { t: 'block'; id: string; target: string; amount: number; source?: string; magic?: true }
   | { t: 'hurt'; source?: string; cause?: Cause; id: string; amount: number; /** Without the part that landed on somebody with nothing left to lose. */ dealt: number; type: DamageType; crit: boolean }
-  | { t: 'healed'; remedy?: 'tiffin' | 'mail-tube'; source?: string; id: string; amount: number }
+  | { t: 'healed'; remedy?: 'tiffin' | 'mail-tube' | 'rescue-lamp'; source?: string; id: string; amount: number }
   | { t: 'cast'; id: string; spell: string; targets: string[]; cells: Pt[]; point?: Pt }
   | { t: 'float'; id: string; text: string; tone: Tone }
   | { t: 'down'; source?: string; id: string }
@@ -692,7 +692,7 @@ export class Encounter {
     return { amount, call, extra };
   }
 
-  *heal(target: Creature, amount: number, label = '', source?: Creature, remedy?: 'tiffin' | 'mail-tube'): Flow {
+  *heal(target: Creature, amount: number, label = '', source?: Creature, remedy?: 'tiffin' | 'mail-tube' | 'rescue-lamp'): Flow {
     if (target.dead) return;
     const before = target.hp;
     const result = this.healing(target, amount);

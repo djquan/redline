@@ -20955,3 +20955,30 @@ test('Maren’s portrait can guide the Rescue Lamp to her, with a chance to canc
   await patient.tap();
   await expect(page.locator('.dossier .triage')).toHaveCount(0);
 });
+
+test('Em sees two friends tie the cord from a late Rescue Lamp save at the Siding', async ({ page }) => {
+  await page.setViewportSize({ width: 344, height: 600 });
+  await openStory(page, 'saturday', tale(['maren', 'grukka'], w => {
+    w.end('forward');
+    w.tale.level = 10;
+    w.tale.aid = { healer: 'grukka', patient: 'maren', method: 'rescue-lamp', raised: true };
+  }), 5, { largeText: true, reduceMotion: true });
+  const talk = page.locator('.dialogue:visible');
+  await talk.locator('.next').tap();
+  await talk.locator('.next').tap();
+  await expect(talk).toContainText('Grukka came running with the Rescue Lamp');
+  await expect(talk).toContainText('Maren unpicks the red cord');
+  await expect.poll(() => page.evaluate(() => !!window.redline.stage.world.getObjectByName('between-wrists'))).toBe(true);
+  await talk.locator('.next').tap();
+  await expect(talk).toContainText('At the bridge');
+  await talk.locator('.next').tap();
+  await expect(talk).toContainText('my teeth');
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(talk).toContainText('my teeth');
+  await talk.locator('.next').tap();
+  await expect(talk).toContainText('Two Knots');
+  await talk.locator('.next').tap();
+  await expect(talk).toContainText('Could I have my party here');
+  await expect(page.locator('.speaker-name')).toHaveText('Em');
+});

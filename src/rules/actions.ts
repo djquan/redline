@@ -256,7 +256,7 @@ export function actionsFor(e: Encounter, c: Creature): Action[] {
       const patient = lampPatient(e, c, start, c.pos);
       if (patient) {
         c.used.add('rescue-lamp');
-        yield* e.heal(patient, LAMP_HEAL, 'Rescue Lamp', c);
+        yield* e.heal(patient, LAMP_HEAL, 'Rescue Lamp', c, 'rescue-lamp');
       }
     },
   });
