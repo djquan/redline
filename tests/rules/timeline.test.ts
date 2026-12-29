@@ -70,10 +70,19 @@ describe('a chapter can be put down and picked up', () => {
     const seen: string[] = [], views: unknown[] = [], world = new World(newTale(PREMADES[0]!)), local = id === 'local';
     if (local) for (const m of MATES) world.join(m);
     let visits = 0, restored = 0;
-    const live = (what: string) => { if (seen.length >= stopAt) throw new Error('left'); seen.push(what); };
+    const live = (what: string) => {
+      if (seen.length >= stopAt) throw new Error('left');
+      if (seen.length >= 1000) throw new Error(`Stalled in ${id} after ${seen.slice(-6).join(' / ')}`);
+      seen.push(what);
+    };
     const d: Director = {
       scene: async (s) => live(`scene ${s}`), say: async (_, ...lines) => live(lines[0]!), fight: async (f) => { live(`fight ${f.length}`); return { falls: 0, fallen: [], living: 0 }; }, meet: async () => {}, gather: async () => {}, walk: async () => live('walk'), regroup: async () => live('regroup'), circleFire: async () => live('circle'), cue: async sound => live(sound), showObject: async item => live(item), lid: async () => live('lid'), openExit: async () => live('exit'), signals: async () => live('signals'), ferry: async n => live('ferry ' + n), departures: async () => live('departures'), crowd: async () => {}, grow: async () => ({}), muster: async () => { live('muster'); return { who: [] }; },
-      look: async (at, wide) => { views.push([at, wide]); }, choose: async (_, line, choices) => { live(line); return { id: choices.at(local || id === 'window' ? 0 : -1)!.id }; }, roam: async (spots) => { live(`roam ${spots.length}`); return spots[visits++ % spots.length]!.id; },
+      look: async (at, wide) => { views.push([at, wide]); }, choose: async (_, line, choices) => { live(line); return { id: choices.at(local || id === 'window' ? 0 : -1)!.id }; },
+      roam: async (spots) => {
+        live(`roam ${spots.length}`);
+        const open = spots.filter(s => !s.done);
+        return open[visits++ % open.length]!.id;
+      },
     };
     try { await STORY.find((c) => c.id === id)!.play(journaled(d, log, { hero: () => toCreature(PREMADES[0]!), spots: () => [{ x: 1, y: 1 }], restore: async () => { restored++; }, wrote: () => {} }), world); } catch (e) { if ((e as Error).message !== 'left') throw e; }
     return { seen, restored, views };
