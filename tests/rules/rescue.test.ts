@@ -157,3 +157,53 @@ test('the route never promises the lamp to someone who would lose out to another
   pip.dying = 3;
   expect(lampRescues(e, c, actionsFor(e, c)).map(move => move.patient.id)).toEqual(['maren']);
 });
+
+test('put a friend clear of the recording without moving the recording or spending their turn', () => {
+  const a = hero('maren'), b = hero('pip'), r = foe('receiver');
+  const e = arena([[a, 6, 4], [b, 6, 6], [r, 11, 5]]);
+  drive(e.playback.record(e));
+  const plans = () => trackMoves(e, a, actionsFor(e, a));
+  expect(plans().map(p => p.action.id)).toEqual(['step', 'stride']);
+  expect(actionsFor(e, a).find(x => x.id === 'pull-clear')?.blocked).toBe('Get clear first');
+  act(e, a, 'return-call');
+  const [pull] = plans();
+  expect(pull?.action.id).toBe('pull-clear');
+  expect(pull?.who).toBe(b);
+  expect(e.playback.danger(b, pull!.to)).toBe(false);
+  const recorded = b.pos;
+  act(e, a, 'pull-clear', { creatures: [b.id] });
+  expect(e.playback.marks).toEqual([recorded]);
+  expect(b.pos).toEqual(pull!.to);
+  expect([a.turn.actions, b.turn.actions]).toEqual([1, 3]);
+  expect(plans()).toEqual([]);
+  expect(drive(e.playback.discharge(e)).events.some(x => x.t === 'hurt')).toBe(false);
+});
+
+test('widened marks offer a diagonal exit, a safe Stride if boxed in, and no false promise under a grab', () => {
+  const a = hero('maren'), r = foe('receiver');
+  const e = arena([[a, 6, 6], [r, 12, 6]]);
+  r.hp = Math.floor(r.maxHp / 2);
+  drive(e.playback.record(e));
+  const plan = () => trackMoves(e, a, actionsFor(e, a))[0];
+  const step = plan();
+  expect(step?.action.id).toBe('step');
+  expect(e.playback.danger(a, step!.to)).toBe(false);
+  for (const x of [5, 7]) for (const y of [5, 7]) e.grid.at({ x, y })!.blocked = true;
+  const stride = plan();
+  expect(stride?.action.id).toBe('stride');
+  expect(e.playback.danger(a, stride!.to)).toBe(false);
+  drive(e.afflict(a, 'grabbed', 1, r));
+  expect(plan()).toBeUndefined();
+});
+
+test('a train rescue cannot put someone onto a live recording', () => {
+  const a = hero('maren'), b = hero('pip'), r = foe('receiver');
+  const e = arena([[a, 4, 4], [b, 4, 6], [r, 11, 5]]);
+  e.express = 5;
+  drive(e.playback.record(e));
+  expect(trackMoves(e, a, actionsFor(e, a)).some(p => p.who === b)).toBe(false);
+  act(e, a, 'return-call');
+  const exit = trackMoves(e, a, actionsFor(e, a))[0];
+  expect(exit?.who).toBe(b);
+  expect(e.playback.danger(b, exit!.to) || e.inLane(b, exit!.to)).toBe(false);
+});

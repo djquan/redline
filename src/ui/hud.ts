@@ -136,7 +136,7 @@ export class Hud {
   private readonly roundLabel = h('span', { class: 'round' });
   private readonly goal = h('p', { class: 'goal', hidden: true });
   private readonly incoming = h('button', { class: 'incoming', hidden: true, onclick: () => this.showArrivals() });
-  private readonly train = h('button', { class: 'train-due', hidden: true, onclick: () => this.showTrack() });
+  private readonly hazard = h('button', { hidden: true, onclick: () => this.showHazard() });
   private lampFor?: (patient: Creature) => HTMLButtonElement | undefined;
   private waysOut?: () => HTMLElement[];
   private readonly party = h('div', { class: 'party-rail' });
@@ -173,7 +173,7 @@ export class Hud {
   get touch() { return this.root.classList.contains('touch'); }
 
   constructor(onMenu: () => void, note: HTMLElement) {
-    this.top.append(h('div', { class: 'state' }, this.roundLabel, this.goal, this.train), this.line, this.incoming, h('div', { class: 'aside' }, note, h('button', { class: 'quiet', 'data-back': true, 'aria-label': 'Leave fight', onclick: onMenu }, 'Leave', h('span', { class: 'wide' }, ' fight'))));
+    this.top.append(h('div', { class: 'state' }, this.roundLabel, this.goal, this.hazard), this.line, this.incoming, h('div', { class: 'aside' }, note, h('button', { class: 'quiet', 'data-back': true, 'aria-label': 'Leave fight', onclick: onMenu }, 'Leave', h('span', { class: 'wide' }, ' fight'))));
     this.root.append(this.top, this.party, this.logBox, this.bar, this.card, this.prompt, this.tipBox, this.lessonBox);
     addEventListener('pointerdown', (ev) => this.root.classList.toggle('touch', ev.pointerType === 'touch'), true);
     this.root.classList.toggle('touch', matchMedia('(pointer: coarse)').matches);
@@ -209,7 +209,7 @@ export class Hud {
   }
   round(n: number) { if (this.card.dataset.id === 'arrivals') this.shut(); this.roundLabel.textContent = `Round ${n}`; this.refresh(); }
   /** `hurry` is there while the player can still speed this foe up. */
-  turn(c: Creature, hurry: (() => void) | null = null) { this.settling = Infinity; this.bar.style.minHeight = isHero(c) ? this.tall : ''; this.tab = c.caster?.cantrips.length ? 'magic' : 'attack'; this.bar.replaceChildren(hurry ? h('button', { class: 'waiting', onclick: hurry }, `${c.name} is acting`, h('small', {}, `${this.touch ? 'Tap' : 'Click'} to hurry them along`)) : h('p', { class: 'waiting' }, isHero(c) ? c.name : `${c.name} is acting`)); this.refresh(); this.showTurn(); }
+  turn(c: Creature, hurry: (() => void) | null = null) { delete this.waysOut; this.settling = Infinity; this.bar.style.minHeight = isHero(c) ? this.tall : ''; this.tab = c.caster?.cantrips.length ? 'magic' : 'attack'; this.bar.replaceChildren(hurry ? h('button', { class: 'waiting', onclick: hurry }, `${c.name} is acting`, h('small', {}, `${this.touch ? 'Tap' : 'Click'} to hurry them along`)) : h('p', { class: 'waiting' }, isHero(c) ? c.name : `${c.name} is acting`)); this.refresh(); this.showTurn(); }
 
   refresh() {
     const e = this.e;
@@ -271,13 +271,19 @@ export class Hud {
       }, `${2 - unlit.length}/2 lit · Find`, waiting ? h('span', { class: 'find-detail' }, 'Next round') : ''));
     }
     const driver = e.express !== null && e.creatures.find((c) => has(c, 'conducts'));
-    this.train.hidden = !driver;
+    const playback = e.playback.recorder;
+    this.hazard.hidden = !driver && !playback;
+    this.hazard.className = driver ? 'hazard-due train-due' : playback ? 'hazard-due shock-due' : '';
     if (driver) {
       const count = e.creatures.filter(x => x.side === 'party' && alive(x) && e.inLane(x)).length;
       const when = 'on ' + driver.name.replace(/^The /, 'the ') + '’s turn';
-      this.train.replaceChildren('Train due' + (count ? ' · ' + count : ''), h('span', { class: 'wide' }, ' ' + when));
-      this.train.setAttribute('aria-label', `Train due ${when}. ${count} in danger. Show tracks`);
-    } else if (this.card.dataset.id === 'train') this.shut();
+      this.hazard.replaceChildren('Train due' + (count ? ' · ' + count : ''), h('span', { class: 'wide' }, ' ' + when));
+      this.hazard.setAttribute('aria-label', `Train due ${when}. ${count} in danger. Show tracks`);
+    } else if (playback) {
+      const count = e.creatures.filter(x => x.side === 'party' && alive(x) && e.playback.danger(x)).length;
+      this.hazard.replaceChildren('Shock · ' + count, h('span', { class: 'wide' }, ' at round end'));
+      this.hazard.setAttribute('aria-label', `Shock at round end. ${count} in danger. Show recording`);
+    } else if (this.card.dataset.id === 'hazard') this.shut();
     this.incoming.hidden = !e.late.length;
     if (e.late.length) {
       const next = Math.min(...e.late.map(x => x.round));
@@ -320,22 +326,24 @@ export class Hud {
     else if (x + here.offsetWidth > this.line.clientWidth) this.line.scrollLeft += x + here.offsetWidth - this.line.clientWidth;
   }
 
-  private showTrack() {
+  private showHazard() {
     const e = this.e;
-    if (!e || e.express === null || (!this.card.hidden && this.card.dataset.id === 'train')) { this.shut(); return; }
-    const { caught } = e.trackAt(e.express);
+    if (!e || this.hazard.hidden || (!this.card.hidden && this.card.dataset.id === 'hazard')) { this.shut(); return; }
+    const driver = e.express !== null && e.creatures.find(x => has(x, 'conducts'));
+    const caught = driver ? e.trackAt(e.express!).caught : e.creatures.filter(x => alive(x) && e.playback.danger(x));
     const friends = caught.filter(x => x.side === 'party'), foes = caught.filter(x => x.side === 'foe');
-    const driver = e.creatures.find(x => has(x, 'conducts'))!;
-    this.card.dataset.id = 'train';
+    const warning = driver ? `Get off the lit tracks before ${driver.name.replace(/^The /, 'the ')}’s next turn. Pillars won’t stop the train.`
+      : (e.playback.expanded ? 'The marks have spread. ' : '') + 'Red circles shock anyone on them when the round ends. Even the Receiver.';
+    this.card.dataset.id = 'hazard';
     this.tip(null);
     this.card.replaceChildren(
-      h('h2', {}, 'On the tracks'),
-      h('p', {}, `Get off the lit tracks before ${driver.name.replace(/^The /, 'the ')}’s next turn. Pillars won’t stop the train.`),
+      h('h2', {}, driver ? 'On the tracks' : 'Playback'),
+      h('p', {}, warning),
       friends.length ? h('div', { class: 'wave' }, h('b', {}, 'In danger'),
         friends.map(x => h('div', {}, this.faceOf('train', x), x.name))) : h('p', { class: 'traits' }, 'Your party is clear.'),
       ...(this.waysOut?.() ?? []),
       ...(foes.length ? [h('p', {}, 'Also in its path · ' + foes.map(x => x.name).join(', '))] : []),
-      h('button', { onclick: () => { this.shut(); this.train.focus(); } }, 'Back to the fight'),
+      h('button', { onclick: () => { this.shut(); this.hazard.focus(); } }, 'Back to the fight'),
     );
     this.card.hidden = false;
     this.card.scrollTop = 0;
@@ -527,7 +535,7 @@ export class Hud {
     this.hotkeys.clear();
     delete this.waysOut;
     delete this.lampFor;
-    if (this.card.dataset.id === 'train' || this.card.querySelector('.lamp-plan')) this.shut();
+    if (this.card.dataset.id === 'hazard' || this.card.querySelector('.lamp-plan')) this.shut();
     if (selected) { this.card.hidden = true; this.expandLog(false); }
     this.bar.style.minHeight = '';
     if (!controls) { this.bar.style.minHeight = this.tall = `${this.bar.offsetHeight}px`; this.bar.replaceChildren(h('p', { class: 'waiting performing' }, c.name)); return; }
@@ -537,9 +545,19 @@ export class Hud {
       return plan && h('button', { class: 'lamp-plan', onclick: () => controls.previewMove(plan) },
         `Preview Rescue Lamp · +${plan.heal} HP`);
     };
-    this.waysOut = () => trackMoves(this.e!, c, list).map(move => h('button', {
-      class: 'track-plan', onclick: () => controls.previewMove(move),
-    }, `Preview ${move.action.name} · ${move.who.name}`));
+    this.waysOut = () => {
+      const moves = trackMoves(this.e!, c, list).map(move => h('button', {
+        class: 'track-plan', onclick: () => controls.previewMove(move),
+      }, `Preview ${move.action.name} · ${move.who.name}`));
+      const call = list.find(a => a.id === 'return-call' && !a.blocked);
+      if (!call || this.e!.express !== null) return moves;
+      return [
+        h('p', {}, 'Clear your square and shock the Receiver. One call per party each round.'),
+        h('button', { class: 'primary', onclick: () => { this.shut(); pick(call); } },
+          'Return call · ' + (call.cost ? '1 action' : 'Free')),
+        ...moves,
+      ];
+    };
     list = list.filter(a => !a.id.startsWith('strike:') || !a.attack || !pairedCopy(a.attack, c.attacks));
     const aid = list.find(a => a.id === 'first-aid' && !a.blocked && !controls.idle(a));
     const room = list.find(a => a.id === 'make-room' && !a.blocked && !controls.idle(a) && safeSwap(this.e!, c));

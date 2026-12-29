@@ -6,8 +6,8 @@ import type { Pt } from './grid';
 
 /** A forced move to the nearest safe square beside the rescuer. Don't drag anyone through fire or across a slick edge. */
 export function pullClear(e: Encounter, c: Creature): Action | undefined {
-  if (!isHero(c) || (e.express === null && !e.spills.some(s => s.until))) return;
-  const danger = (x: Creature, at = x.pos) => e.inLane(x, at) || e.burning(x, at);
+  if (!isHero(c) || (e.express === null && !e.playback.recorder && !e.spills.some(s => s.until))) return;
+  const danger = (x: Creature, at = x.pos) => e.inLane(x, at) || e.playback.danger(x, at) || e.burning(x, at);
   if (!e.allies(c).some(x => alive(x) && danger(x))) return;
   const routes = new Map<Creature, Pt[] | null>();
   const route = (x: Creature) => {
@@ -25,7 +25,7 @@ export function pullClear(e: Encounter, c: Creature): Action | undefined {
   const held = (x: Creature) => condition(x, 'grabbed') || condition(x, 'restrained');
   return {
     id: 'pull-clear', name: 'Pull Clear', group: 'move', cost: 1,
-    desc: 'Pull a friend within 10 feet out of fire or the train’s path to safety beside you. Neither of you provokes a strike.',
+    desc: 'Pull a friend within 10 feet out of fire, a red recording or the train’s path to safety beside you. Neither of you provokes a strike.',
     blocked: danger(c) ? 'Get clear first' : held(c) ? 'You’re held in place' : condition(c, 'prone') ? 'Stand up first' : null,
     aim: { kind: 'creature', count: 1, why: x =>
       x === c || x.side !== c.side || !alive(x) ? 'Choose a conscious friend' :
@@ -46,32 +46,42 @@ export function pullClear(e: Encounter, c: Creature): Action | undefined {
 
 export interface TrackMove { action: Action; who: Creature; to: Pt }
 
-/** Offer a way off the tracks using the same routes as the Move tab. */
+/** Preview an escape or rescue with exactly the routes available under Move. */
 export function trackMoves(e: Encounter, c: Creature, actions: Action[]): TrackMove[] {
-  if (e.express === null) return [];
+  const recorder = e.playback.recorder;
+  if (e.express === null && !recorder) return [];
+  const threatened = (x: Creature, at = x.pos) => e.inLane(x, at) || e.playback.danger(x, at);
   const ready = (id: string) => actions.find(a => a.id === id && !a.blocked);
-  if (!e.inLane(c)) {
+  if (!threatened(c)) {
     const action = ready('pull-clear');
     if (!action) return [];
     const out: TrackMove[] = [];
     for (const who of e.allies(c)) {
-      if (!e.inLane(who) || action.aim.kind !== 'creature' || action.aim.why(who)) continue;
+      if (!threatened(who) || action.aim.kind !== 'creature' || action.aim.why(who)) continue;
       const to = action.destination?.(who);
       if (to) out.push({ action, who, to });
     }
     return out;
   }
+  const exits: TrackMove[] = [];
+  let closest = Infinity;
   for (const id of ['step', 'stride']) {
     const action = ready(id);
     if (!action || action.aim.kind !== 'move') continue;
+    let best: Pt | undefined;
     for (const { path } of action.aim.walks().values()) {
       const to = path.at(-1)!;
-      if (e.inLane(c, to) || path.slice(1).some(p => e.burning(c, p))) continue;
+      if (threatened(c, to) || path.slice(1).some(p => e.burning(c, p))) continue;
       if (!action.aim.safe && (e.slippery(path) || e.threats(c, path).length)) continue;
-      return [{ action, who: c, to }];
+      if (!recorder) return [{ action, who: c, to }];
+      // A hero can dodge and close the distance in one move. Only offer a
+      // second route if it can get closer than a Step without risking a hit.
+      const gap = e.gap(c, recorder, to);
+      if (gap < closest) { best = to; closest = gap; }
     }
+    if (best) exits.push({ action, who: c, to: best });
   }
-  return [];
+  return exits;
 }
 
 export interface LampRescue extends TrackMove { patient: Creature; heal: number }

@@ -21910,3 +21910,59 @@ for (const tip of ['lunch', 'game', 'sign']) test('Room Nine leaves a place for 
   await expect(print.locator('canvas')).toHaveAttribute('data-side', 'front');
   expect((await saved(page)).tale.flags).toContain('monday-' + tip);
 });
+
+for (const [width, height, free] of [[360, 622, true], [740, 378, false], [568, 320, false]] as const) {
+  test('Playback · return the call, then pull someone off red at ' + width, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await open(page, 9, { lessons: false, reduceMotion: true, largeText: true });
+    const fight = new Timeline({
+      scene: 'distance', time: 'night', seed: 6, goal: { kind: 'leader', id: 'foe-0' },
+      party: PREMADES.slice(0, 2).map((b, i) => ({ build: { ...b, level: 10 }, at: { x: 2 + i, y: 8 } })),
+      foes: [{ id: 'receiver', against: 10, hp: 110, feats: free ? ['slow-reel'] : [], at: { x: 17, y: 8 } }],
+    });
+    await page.evaluate(f => {
+      const k = 'redline.save.v1';
+      localStorage.setItem(k, JSON.stringify({ ...JSON.parse(localStorage.getItem(k)!), fights: { sandbox: f } }));
+    }, fight.save());
+    const shock = page.locator('.shock-due'), panel = page.locator('.dossier');
+    const resume = async () => {
+      await page.reload();
+      await page.getByRole('button', { name: /Back to the fight/ }).tap();
+      await expect(page.locator('.end:visible')).toBeVisible();
+    };
+    await resume();
+    const status = () => page.evaluate(() => {
+      const { e, line } = window.redline.battle!;
+      return { danger: e.creatures.filter(c => c.side === 'party' && e.playback.danger(c)).length,
+        actions: e.active!.turn.actions, answers: line.answers.length, marks: e.playback.marks.length };
+    });
+    await expect(shock).toHaveAccessibleName(/2 in danger/);
+    await shock.tap();
+    await expect(panel).toContainText('round ends');
+    await panel.getByRole('button', { name: /Preview Step/ }).tap();
+    await expect(page.locator('.bar .hint')).toContainText('off red');
+    await page.locator('.bar .row [data-back]').tap();
+    expect(await status()).toMatchObject({ answers: 0, actions: 3, danger: 2 });
+    await shock.tap();
+    const call = panel.getByRole('button', { name: /Return call/ });
+    await expect(call).toContainText(free ? 'Free' : '1 action');
+    await expect(call).toBeInViewport({ ratio: 1 });
+    await call.tap();
+    await expect(shock).toHaveAccessibleName(/1 in danger/);
+    await expect(page.locator('.end:visible')).toBeVisible();
+    await shock.tap();
+    await expect(call).toHaveCount(0);
+    await panel.getByRole('button', { name: /Preview Pull Clear/ }).tap();
+    await page.locator('.track-confirm').tap();
+    await expect(shock).toHaveAccessibleName(/0 in danger/);
+    const clear = { danger: 0, actions: free ? 2 : 1, answers: 2, marks: 1 };
+    expect(await status()).toEqual(clear);
+    await resume();
+    expect(await status()).toEqual(clear);
+    await shock.tap();
+    await expect(panel).toContainText('party is clear');
+    await expect(panel.locator('.track-plan')).toHaveCount(0);
+    await panel.getByRole('button', { name: 'Back to the fight' }).tap();
+    await expect(panel).toBeHidden();
+  });
+}

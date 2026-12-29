@@ -148,7 +148,7 @@ async function record(d: Director, w: World, em: Required<Speaker>, cast: Cast[]
 
 async function fight(d: Director, w: World, em: Required<Speaker>, cast: Cast[]) {
   await d.say(null, 'The tape parts. The two ends whip into the air, spraying sparks. The Receiver wheels round.');
-  await d.say(em, 'Use the white wire! You can send one shock back up it every round. Keep clear of the other red circles. I’m pulling down the blind.');
+  await d.say(em, 'Use the white wire! One of you can send the shock back each round. Get everyone else off those red circles. I’m pulling down the blind.');
   if (w.has('heard-red')) await d.say(headset, 'There’s a gap on the reel where the little girl’s message was. Your first Return call is free if you use it this round.');
   await d.crowd([]);
   const result = await d.fight(cast, { kind: 'leader', id: 'foe-0' }, undefined, 'microphone');

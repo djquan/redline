@@ -200,7 +200,9 @@ When Esther offers tea, listen to where her voice comes from. She’s the one wh
 
 - **The blue phone** gives you the rule for twins. Request two lines on the same account and speak at the same time. If you sold your first morning, take out the sleeve and try to tell Em about Washington.
 - **The red phone** lets you deliver a message Sylvie left as a child. It also slows the reel if you fight.
-- **Without either call**, let Em dial you. Pick up before the machine does. To fight instead, cut the tape. One hero on a red square can use **Gear → Return call** each round. Move everyone else off red.
+- **Without either call**, let Em dial you. Pick up before the machine does.
+
+To fight instead, cut the tape. Open **Shock** under the round number to see who’s on red. Once each round, one hero on red can **Return call** to clear their square and shock the Receiver. The red phone makes the first round’s call free. Preview a **Step** or **Stride** to get clear before the round ends. From a safe square, use **Pull Clear** to help a friend within ten feet. When the marks spread into crosses, try stepping diagonally.
 
 ### Saturday and the trip home
 

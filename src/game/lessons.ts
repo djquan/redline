@@ -41,7 +41,7 @@ export const LESSONS: Record<string, Lesson> = {
   },
   playback: {
     title: 'Turn the shock against it',
-    text: () => 'Once per round, one hero on red can use Gear → Return call to shock the Receiver and clear their square. Move everyone else off red before the round ends.',
+    text: () => 'Open Shock under the round number. One hero can use Return call to clear their square and hurt the Receiver. Move everyone else off red before the round ends.',
     when: e => !!e.playback.marks.length,
   },
   relay: {
