@@ -32,7 +32,7 @@ import { atSupper, cooking, missedDinner, supperForTwo } from './helping';
 import { coldPocket } from './one-way';
 import { lastEvening } from './last-evening';
 import { atTheFire, shieldWork, tieKnots } from './camp-acting';
-import { closingTime, kettleShot, lastOrder, longTable } from './kettle-acting';
+import { closingTime, kettleShot, lastOrder, longTable, oneDrink } from './kettle-acting';
 import { lastCar } from './last-car';
 import { fareGate } from './fare-gate';
 import { bellAnswer, thornwoodShot } from './thornwood-acting';
@@ -471,6 +471,7 @@ export function performanceFor(shot: ActingShot, at: THREE.Vector3, cast: Readon
       const captain = cast.get('maren');
       return player && captain && shieldWork(shot, at, captain.actor, player, set);
     }
+    case 'one-drink': return player && oneDrink(at, cast, player.actor, set);
     case 'watch-floor': case 'tracker': case 'clean-boots': case 'dent': case 'salute': case 'chair':
       return player && kettleShot(shot, at, cast, player, set);
     case 'verses': case 'bells': case 'promise': case 'sole': return thornwoodShot(shot, at, cast);

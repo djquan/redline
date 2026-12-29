@@ -47,7 +47,7 @@ export type Farewell = Exclude<Mate, 'brannoch'> | 'ray' | 'vell';
 export type FetchShot = 'fetch-boy' | 'fetch-roll' | 'fetch-bluff' | 'fetch-pear';
 export type ActingShot = FetchShot | 'still-hot' | 'twelve-lines' | 'read-back' | 'an-lunch' | 'an-address' | 'an-bard' | 'first-class' | 'map-lesson' | 'sum-lesson' | 'fox-glove' | 'tap-reply' | 'star-reply'
   | 'violet-reads' | 'len-reads' | 'violet-replies' | 'late-edition' | 'whistle-home'
-  | 'pike' | 'pike-lit' | 'pike-oil' | { eleven: string[] } | { pulling: string[] } | { secondPrint: Mate } | 'on-three' | 'first-bed' | 'bed-asleep' | 'first-archer' | 'chalk-road' | 'blue-slate' | { artists: readonly [Mate, Mate] } | 'local-board' | { wave: string } | ClosingTime | { longTable: Mate[] } | { ale: LastOrder } | { atKettle: Recipe['id'] } | KnotsShot | CampShot | CookingShot | SupperShot | 'watch-floor' | 'clean-boots' | 'tracker' | 'dent' | 'salute' | 'chair'
+  | 'pike' | 'pike-lit' | 'pike-oil' | { eleven: string[] } | { pulling: string[] } | { secondPrint: Mate } | 'on-three' | 'first-bed' | 'bed-asleep' | 'first-archer' | 'chalk-road' | 'blue-slate' | { artists: readonly [Mate, Mate] } | 'local-board' | { wave: string } | ClosingTime | { longTable: Mate[] } | 'one-drink' | { ale: LastOrder } | { atKettle: Recipe['id'] } | KnotsShot | CampShot | CookingShot | SupperShot | 'watch-floor' | 'clean-boots' | 'tracker' | 'dent' | 'salute' | 'chair'
   | 'dry-bank' | 'spotted-fish' | 'room-for-two' | 'bank-supper' | 'bench-supper'
   | 'aldis' | 'under-gate' | 'find-wren' | 'hess' | 'bran' | 'take-stock' | 'last-touch'
   | 'still-up' | 'shout' | 'the-order' | 'shout-lass' | 'drop-it'

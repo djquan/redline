@@ -811,8 +811,10 @@ async function epilogue(d: Director, w: World, end: End) {
     }
   } else if (gone) await d.say({ ...HOB, acting: { ale: 'untouched' } }, alone ? 'That one? Sat just there. Never touched the ale.' : 'I still pour one out for them. Every night. In the morning, I’ll swear to you, it’s down by about an inch.');
   else if (end === 'relieved') await d.say({ ...HOB, acting: { ale: 'untouched' } }, 'If you’re ever on a late train, and it’s raining, and there’s a voice that sounds as if it’d really like you to get home, well. Say good evening. It’s only polite.');
-  else if (end === 'exchange') await d.say(null, 'You sit by the door. You drink the ale. It’s terrible, and you can taste all of it. Nobody has ever been so alive.');
-  else {
+  else if (end === 'exchange') {
+    await d.look({ x: 16.5, y: 1 }, 0.36, { acting: 'one-drink' });
+    await d.say(null, 'You sit by the door. You drink the ale. It’s terrible, and you can taste all of it. Nobody has ever been so alive.');
+  } else {
     await d.look({ x: 5, y: 7 }, 0.55, { acting: love ? { closing: evil ? 'hands' : 'shoulder', friend: love }
       : evil ? { closing: 'shunned' } : alone ? { closing: 'hearth' }
       : { longTable: [...w.beside, ...w.mates.filter(m => !w.along(m))] } });

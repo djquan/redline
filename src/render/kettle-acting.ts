@@ -3,7 +3,7 @@ import type { ClosingTime, LastOrder } from '../story/director';
 import { type Actor, shutEyes } from './actor';
 import { release } from './assets';
 import { stool } from './patrons';
-import { closeUp, e, frame, turn, type Performance, type Performer } from './performance';
+import { closeUp, e, frame, reachWith, turn, type Performance, type Performer } from './performance';
 
 const { smoothstep } = THREE.MathUtils;
 type Tracking = 'watch-floor' | 'tracker' | 'clean-boots';
@@ -186,19 +186,30 @@ export function closingTime(shot: ClosingTime, at: THREE.Vector3, cast: Readonly
   set.add(props);
   const sit = (actor: Actor, x: number, z: number, heading: number, chair = false) => {
     const leave = actor.takeMark(x, z, heading, {}, 'Sit_Chair_Idle');
-    actor.root.position.y = 0.5 * (1 - actor.look.scale);
+    const lift = hands ? Math.max(0, 1 - actor.look.scale) * 0.54 : 0;
+    actor.root.position.y = 0.5 * (1 - actor.look.scale) + lift;
     if (!chair) {
       const seat = stool();
       seat.position.set(x, 0, z);
       seat.rotation.y = heading;
+      seat.scale.y = 1 + lift / 0.49;
       props.add(seat);
     }
     return leave;
   };
-  const gap = (friend.look.scale + hero.look.scale) * (resting ? 0.67 : 0.77);
-  const stand = hearth ? sit(hero, 5.76, 11.96, 0.18) : sit(hero, 9 + 0.59 * hero.look.scale, 13, 1.31, true);
+  // Keep both faces visible under the lamp. Ilyrene’s brim is wider than two seats.
+  const hats = [hero, friend].flatMap(actor => ['scholar_Hat', 'Mage_Hat'].flatMap(name => {
+    const hat = actor.root.getObjectByName(name);
+    return hat?.visible ? [hat] : [];
+  }));
+  for (const hat of hats) hat.visible = false;
+  const gap = (friend.look.scale + hero.look.scale) * (hands ? 0.56 : resting ? 0.67 : 0.77);
+  const stand = hearth ? sit(hero, 5.76, 11.96, 0.18)
+    : hands ? sit(hero, 18.07, 11.06, 1.17, true)
+    : sit(hero, 9 + 0.59 * hero.look.scale, 13, 1.31, true);
   const leave = hearth ? sit(friend, 5.04, 13.91, 1.65)
-    : cold ? friend.takeMark(11.19, 11.41, -0.48, {})
+    : cold ? friend.takeMark(10.59, 11.5, -0.22, {})
+    : hands ? sit(friend, 18.08, 11.06 + gap, 1.85)
     : sit(friend, 9.48, 13 + gap, 1.71);
   const cup = set.getObjectByName('first-ale')?.clone();
   if (cup) {
@@ -208,35 +219,95 @@ export function closingTime(shot: ClosingTime, at: THREE.Vector3, cast: Readonly
       tray.position.set(6.24, 0, 13.89);
       props.add(tray);
       cup.position.set(6.24, 0.49, 13.22);
-    } else cup.position.set(10.26, 1.01, 13.32);
+    } else if (cold) {
+      cup.position.set(10.27, 1.01, 12.48);
+      cup.rotation.y = Math.PI / 2;
+    } else if (hands) cup.position.set(18.23, 1.01, 10.34);
+    else cup.position.set(10.26, 1.01, 13.32);
     props.add(cup);
   }
   const reopen = resting ? shutEyes(friend) : undefined;
   const lean = turn(friend, 'spine', e(0.04), resting ? e(0.09, 0, -0.43) : e(0.23));
-  const head = turn(friend, 'head', e(0.14, 0.23), resting ? e(0.27, -0.06, -0.38) : e(0.12, 0.54));
-  const look = turn(hero, 'head', e(0.21, -0.19), e(0.08, cold ? 0.29 : -0.56, 0.1));
-  const left = turn(hero, 'upperarmr', e(2.53, 0, 0.35), e(1.61, 0, 0.71));
-  const right = turn(friend, 'upperarml', e(2.53, 0, -0.35), e(1.61, 0, -0.71));
+  const head = turn(friend, 'head', e(0.14, 0.23), resting ? e(0.27, -0.06, -0.38) : hands ? e(-0.16, -0.17) : e(0.12, 0.54));
+  const look = turn(hero, 'head', e(0.21, -0.19), e(hands ? -0.21 : 0.08, cold ? 0.29 : -0.56, 0.1));
+  const forward = hands ? turn(hero, 'spine', e(0.09), e(0.26)) : undefined;
+  const touch = hands ? reachWith(hero, 'r', new THREE.Vector3(0, -0.2, -1)) : undefined;
+  const cover = hands ? reachWith(friend, 'l', new THREE.Vector3(0, -0.2, 1)) : undefined;
+  const serve = cold ? reachWith(friend, 'r', new THREE.Vector3(-1, -0.2, 0)) : undefined;
+  const point = new THREE.Vector3();
   if (hearth) at.set(5.32, 1.04, 12.69);
   else if (cold) at.set(10.45, 1.15, 12.55);
+  else if (hands) at.set(17.98, 1.26, 11.76);
   else at.set(9.22, 1.12, 13.45);
   let t = 0;
   return closeUp(cast, [friend, hero], {
-    framing: hearth ? frame(5.66, 4.6) : cold ? frame(5.71, 4.38) : frame(4.42, 3.42),
+    framing: hearth ? frame(5.66, 4.6) : cold ? frame(5.71, 4.38) : hands ? frame(3.92, 2.93) : frame(4.42, 3.42),
     tick(dt, still) {
       t = still ? 3 : t + dt;
       const settle = smoothstep(t, 0.12, 1.11);
       lean(settle);
       head(settle);
       look(smoothstep(t, 0.55, 1.56));
-      if (hands) { left(settle); right(settle); }
+      forward?.(settle);
+      if (touch && cover) {
+        // Let the taller friend reach farther across the gap.
+        const z = 11.06 + 0.56 * hero.look.scale;
+        touch(point.set(18.09, 1.1, z - 0.03));
+        cover(point.set(18.08, 1.19 + 0.12 * (1 - settle), z + 0.04 + 0.25 * (1 - settle)));
+      }
+      if (serve && cup) {
+        cup.position.y = 1.01 + 0.15 * (1 - smoothstep(t, 0.05, 0.53));
+        serve(cup.localToWorld(point.set(0.32, 0.21, 0)));
+      }
     },
     dispose() {
       reopen?.();
+      for (const hat of hats) hat.visible = true;
       cup?.removeFromParent();
       props.removeFromParent();
       release(props);
       leave(); stand();
+    },
+  });
+}
+
+/** The notice is still on the door. The person who took your seat on
+ * the train has left a seat empty here. */
+export function oneDrink(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, hero: Actor, set: THREE.Object3D) {
+  const cup = set.getObjectByName('first-ale')?.clone();
+  if (!cup) return;
+  cup.name = 'last-ale';
+  const foam = cup.getObjectByName('froth')!;
+  const seat = stool(), spare = stool();
+  spare.name = 'empty-stool';
+  seat.position.set(33, 0, 2.53);
+  seat.rotation.y = 0.72;
+  spare.position.set(34.99, 0, 2.54);
+  spare.rotation.y = 0.79;
+  set.add(seat, spare, cup);
+  const size = hero.look.scale;
+  const stand = hero.takeMark(seat.position.x, seat.position.z, seat.rotation.y, {}, 'Sit_Chair_Idle');
+  hero.root.position.y = (1 - size) * 0.51;
+  const hand = reachWith(hero, 'r', new THREE.Vector3(-1, -0.4, 0));
+  const grip = new THREE.Vector3();
+  const look = turn(hero, 'head', e(-0.06), e(0.23, 0.62));
+  at.set(33.63, 1.55, 1.58);
+  let t = 0;
+  return closeUp(cast, [hero], {
+    framing: frame(5.18, 4.43),
+    tick(dt, still) {
+      t = still ? 4 : t + dt;
+      const sip = smoothstep(t, 0.06, 0.61) - smoothstep(t, 0.97, 1.74);
+      cup.position.set(33.05, 0.49 + (0.36 + sip * 0.28) * size, 2.68 - 0.08 * sip);
+      cup.rotation.set(-0.44 * sip, -2.36, 0.35 * sip, 'XYZ');
+      foam.visible = t < 0.78;
+      hand(cup.localToWorld(grip.set(0.32, 0.21, 0)));
+      look(smoothstep(t, 1.27, 2.28));
+    },
+    dispose() {
+      stand();
+      set.remove(seat, spare, cup);
+      release(seat); release(spare);
     },
   });
 }

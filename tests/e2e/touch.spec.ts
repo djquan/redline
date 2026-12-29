@@ -22277,15 +22277,24 @@ for (const [ending, phrase, width, height] of [
   ['gone', 'I still pour one out', 360, 606],
   ['shunned', 'It’s empty on both sides', 704, 822],
   ['hands', 'holds your hand on top', 405, 648],
+  ['hands with Pip', 'holds your hand on top', 719, 384],
+  ['hands with Ilyrene', 'holds your hand on top', 350, 548],
   ['forgotten', 'I’m sorry, I’ve been staring', 390, 671],
 ] as const) test('Closing time · ' + ending, async ({ page }) => {
   await page.setViewportSize({ width, height });
-  await openStory(page, 'doors', tale(ending === 'alone' ? [] : ['maren'], w => {
+  const hands = ending.startsWith('hands');
+  const mate = ending === 'hands with Pip' ? 'pip' : ending === 'hands with Ilyrene' ? 'ilyrene' : 'maren';
+  const partner = ending === 'dear' || hands || ending === 'forgotten';
+  await openStory(page, 'doors', tale(ending === 'alone' ? [] : [mate], w => {
     w.tale.level = 4;
-    if (ending === 'dear' || ending === 'hands' || ending === 'forgotten') w.bond('maren').heart = 'together';
-    if (ending === 'shunned' || ending === 'hands') w.flag('street-blood');
+    if (mate !== 'maren') {
+      const rng = new SeededRng(17);
+      w.tale.you = randomBuild('you', () => rng.next(), { cls: 'fighter', ancestry: mate === 'pip' ? 'orc' : 'halfling' });
+    }
+    if (partner) w.bond(mate).heart = 'together';
+    if (ending === 'shunned' || hands) w.flag('street-blood');
     if (ending === 'forgotten') for (const key of ['denise-trusts', 'riders-saved', 'night-mail', 'minute-returned']) w.flag(key);
-  }), 7, { largeText: true, reduceMotion: true });
+  }), 7, { largeText: true, reduceMotion: ending !== 'hands' });
   if (ending === 'forgotten') {
     await reach(page, '[data-choice=forward]');
     await reach(page, '[data-choice=post]');
@@ -22297,8 +22306,7 @@ for (const [ending, phrase, width, height] of [
     await talk.locator('.next').tap();
   }
   await expect(talk).toContainText(phrase);
-  const partner = ending === 'dear' || ending === 'hands' || ending === 'forgotten';
-  const cast = ending === 'gone' ? ['extra-hob'] : ['you', partner ? 'maren' : 'extra-hob'];
+  const cast = ending === 'gone' ? ['extra-hob'] : ['you', partner ? mate : 'extra-hob'];
   await expect.poll(() => page.evaluate(ids => {
     const { stage } = window.redline;
     return ids.every(id => {
@@ -22308,6 +22316,19 @@ for (const [ending, phrase, width, height] of [
       return document.elementFromPoint(p.x, p.y) === stage.renderer.domElement;
     });
   }, cast)).toBe(true);
+  if (hands || ending === 'shunned') await expect.poll(() => page.evaluate(({ mate, hands }) => {
+    const { stage } = window.redline;
+    const hand = (id: string, side: string) => {
+      const root = stage.units.get(id)!.actor.root;
+      return root.getObjectByName('handslot' + side)!.getWorldPosition(root.position.clone());
+    };
+    const palm = hand(hands ? 'you' : 'extra-hob', 'r');
+    const mug = stage.world.getObjectByName('table-ale')!;
+    const target = hands ? hand(mate, 'l') : mug.localToWorld(mug.position.clone().set(0.32, 0.21, 0));
+    return { touching: palm.distanceTo(target) < 0.19, overTable: palm.x >= (hands ? 17.97 : 9.97) && palm.y >= 1.04 };
+  }, { mate, hands })).toEqual({ touching: true, overTable: true });
+  if (ending === 'hands with Ilyrene') expect(await page.evaluate(() =>
+    window.redline.stage.units.get('ilyrene')!.actor.root.getObjectByName('scholar_Hat')!.visible)).toBe(false);
   if (ending === 'dear') expect(await page.evaluate(() => {
     const { units } = window.redline.stage;
     return units.get('you')!.actor.root.position.distanceTo(units.get('maren')!.actor.root.position);
@@ -22316,4 +22337,39 @@ for (const [ending, phrase, width, height] of [
     const { stage } = window.redline;
     return !stage.units.get('you')?.actor.root.visible && !!stage.world.getObjectByName('first-ale')?.getObjectByName('froth')?.visible;
   })).toBe(true);
+});
+
+test('A seat by the door · the old notice, one empty stool and an ale for the survivor', async ({ page }) => {
+  await page.setViewportSize({ width: 350, height: 598 });
+  await openStory(page, 'doors', tale(['maren'], w => {
+    w.flag('cause'); w.board(18); w.heart('maren', 'together');
+  }), 7, { largeText: true, reduceMotion: false });
+  await reach(page, '[data-choice=love]');
+  const talk = page.locator('.dialogue:visible');
+  for (let i = 0; i < 32; i++) {
+    await talk.waitFor();
+    if ((await talk.innerText()).includes('You sit by the door')) break;
+    await talk.locator('.next').tap();
+  }
+  await expect(talk).toContainText('Nobody has ever been so alive');
+  const atDoor = () => page.evaluate(() => {
+    const { stage } = window.redline;
+    const seat = stage.world.getObjectByName('empty-stool'), cup = stage.world.getObjectByName('last-ale');
+    const door = stage.world.getObjectByName('kettle-door'), hero = stage.units.get('you')!.actor.root;
+    if (!seat || !cup || !door) return false;
+    const notice = door.localToWorld(door.position.clone().set(0, 2.35, 0.31));
+    const hand = hero.getObjectByName('handslotr')!.getWorldPosition(hero.position.clone());
+    if (hand.distanceTo(cup.localToWorld(cup.position.clone().set(0.32, 0.21, 0))) > 0.19) return false;
+    if (stage.units.get('maren')?.actor.root.visible || cup.getObjectByName('froth')?.visible) return false;
+    return [notice, hand, seat.localToWorld(seat.position.clone().set(0, 0.49, -0.67)),
+      hero.getObjectByName('head')!.getWorldPosition(hero.position.clone())].every(at => {
+      const p = stage.project(at);
+      return document.elementFromPoint(p.x, p.y) === stage.renderer.domElement;
+    });
+  });
+  await expect.poll(atDoor).toBe(true);
+  await page.setViewportSize({ width: 766, height: 390 });
+  await expect.poll(atDoor).toBe(true);
+  await talk.locator('.next').tap();
+  await expect.poll(() => page.evaluate(() => !!window.redline.stage.world.getObjectByName('last-ale'))).toBe(false);
 });
