@@ -8,7 +8,7 @@ import { receiveBag } from './school-bag';
 import { halfHouse } from './half-house';
 import { playFetch } from './fetch';
 import { countSeconds } from './signal-box';
-import { lastMinute, windHour } from './club-clock';
+import { lastMinute, twentyMiles, windHour } from './club-clock';
 import { firstBite } from './club';
 import { testimony } from './town-hall';
 import { anOnBoard } from './barley';
@@ -505,6 +505,7 @@ export function performanceFor(shot: ActingShot, at: THREE.Vector3, cast: Readon
     case 'watch-floor': case 'tracker': case 'clean-boots': case 'dent': case 'salute': case 'chair':
       return player && kettleShot(shot, at, cast, player, set);
     case 'verses': case 'bells': case 'promise': case 'sole': return thornwoodShot(shot, at, cast);
+    case 'twenty-miles': return twentyMiles(at, set);
     case 'last-minute': return lastMinute(at, cast, hero, set);
     case 'keyhole': case 'thirteen': return windHour(at, set, shot === 'thirteen');
     case 'still-hot': return firstBite(at, cast, set);

@@ -38,7 +38,10 @@ async function inside(d: Director, w: World) {
   await d.say(headset, 'I’ve got your position from the spare cable. Stay by the phone. I’m sending you in on the other line you opened.');
   if (route) {
     w.flag('ride-' + route);
-    if (route === 'silver') w.flag('spent-key');
+    if (route === 'silver') {
+      w.flag('spent-key');
+      await d.look({ x: 6.5, y: 3.5 }, 0.6, { acting: 'twenty-miles' });
+    }
   }
   await d.say(null, route ? backWay[route] : 'The wall folds into two neat halves and you pass through.');
 }

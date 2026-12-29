@@ -20570,6 +20570,61 @@ async function expectMachine(page: Page, body: string, label: string) {
   }, body)).toEqual({ visible: true, facing: true, label });
 }
 
+test('the last spark carries the camera across the flooded channel before the phone goes dark', async ({ page }) => {
+  await page.setViewportSize({ width: 744, height: 412 });
+  await openStory(page, 'long-distance', tale(['pip'], w => {
+    w.tale.level = 10; w.end('forward');
+    for (const f of ['esther-called', 'drained', 'spillway-green', 'spillway-silver', 'glass-key', 'cross-green', 'lock-open', 'em-called', 'esther-out']) w.flag(f);
+  }), 193, { reduceMotion: false, pace: 1.2 });
+  await advanceTo(page, '.dialogue:has-text("twenty miles") .next');
+  const where = () => page.evaluate(() => {
+    const { stage } = window.redline;
+    const light = stage.world.getObjectByName('last-spark');
+    if (!light?.visible) return null;
+    const p = stage.project(light.getWorldPosition(light.position.clone()));
+    return document.elementFromPoint(p.x, p.y)?.tagName === 'CANVAS' ? light.position.x : null;
+  });
+  await expect.poll(async () => (await where() ?? 50), { intervals: [50] }).toBeLessThan(14);
+  await expect.poll(async () => (await where() ?? 0), { timeout: 9_000, intervals: [60] }).toBeGreaterThan(30);
+  await reach(page, '.dialogue:has-text("twenty miles") .next');
+  await expect.poll(() => page.evaluate(() => !!window.redline.stage.world.getObjectByName('last-spark'))).toBe(false);
+});
+
+test('saving Joe’s minute for the ride spends it once under the platform phone', async ({ page }) => {
+  await page.setViewportSize({ width: 367, height: 670 });
+  await openStory(page, 'long-distance', tale(['pip'], w => {
+    w.tale.level = 10; w.end('forward');
+    for (const f of ['esther-called', 'drained', 'spillway-green', 'spillway-silver', 'glass-key', 'cross-green', 'lock-open', 'em-called', 'esther-out']) w.flag(f);
+  }), 193, { reduceMotion: true });
+  const keyNote = page.locator('.souvenir', { hasText: 'Joe’s winding key' });
+  await advanceTo(page, '.dialogue:has-text("the other line you opened") .next');
+  await page.locator('.open-pack').tap();
+  await page.locator('.pack-views').getByText('Story').tap();
+  await expect(keyNote).toContainText('slot under the phone');
+  await page.locator('.pack [data-back]').tap();
+  await advanceTo(page, '.dialogue:has-text("twenty miles") .next');
+  const key = () => page.evaluate(() => {
+    const { stage } = window.redline;
+    const handle = stage.world.getObjectByName('telephone-key');
+    if (!handle?.visible) return false;
+    const p = stage.project(handle.getWorldPosition(handle.position.clone()));
+    return document.elementFromPoint(p.x, p.y)?.tagName === 'CANVAS';
+  });
+  await expect.poll(key).toBe(true);
+  await page.setViewportSize({ width: 729, height: 385 });
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect.poll(key).toBe(true);
+  await page.locator('.open-pack').tap();
+  await page.locator('.pack-views').getByText('Story').tap();
+  await expect(keyNote).toContainText('twenty miles');
+  await expect(keyNote).not.toContainText('One minute left');
+  await page.locator('.pack [data-back]').tap();
+  await reach(page, '.dialogue:has-text("twenty miles") .next');
+  await expect.poll(key).toBe(false);
+  await expect.poll(async () => (await saved(page)).tale.flags).toEqual(expect.arrayContaining(['spent-key', 'ride-silver']));
+});
+
 for (const slow of [false, true]) test('Joe’s minute at the floodgate · ' + (slow ? 'the extra bolt' : 'ten seconds left'), async ({ page }) => {
   await page.setViewportSize(slow ? { width: 344, height: 667 } : { width: 748, height: 415 });
   await openStory(page, 'signal-box', tale(['pip'], w => {

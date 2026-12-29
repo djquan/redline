@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { release } from './assets';
 import { frame, handOver, type Performance, type Performer } from './performance';
 import { batchSolids, box, cyl, glow, mat } from './solids';
 
@@ -91,4 +92,48 @@ export function lastMinute(at: THREE.Vector3, cast: ReadonlyMap<string, Performe
   cyl(key, 0.07, 0.07, 0.05, 0, -0.15, 0, gold);
   for (const y of [-0.44, -0.35]) box(key, 0.11, 0.047, 0.06, 0.073, y, 0, gold).name = 'key-tooth';
   return handOver(at, cast, set, joe, you, gift, 20, 14);
+}
+
+/** The last turn sends a spark down the live cable. */
+export function twentyMiles(at: THREE.Vector3, set: THREE.Object3D): Performance | undefined {
+  const cord = set.getObjectByName('live-cord');
+  if (!(cord instanceof THREE.Mesh) || !(cord.geometry instanceof THREE.TubeGeometry)) return;
+  const path = cord.geometry.parameters.path;
+  const fitting = new THREE.Group(), key = new THREE.Group();
+  const gold = glow('#ffc149', 0.56), enamel = mat('#23172b');
+  const plate = cyl(fitting, 0.22, 0.22, 0.19, 0, -0.095, 0, enamel, 12);
+  plate.rotation.x = Math.PI / 2;
+  box(key, 0.068, 0.068, 0.49, 0, -0.034, 0.25, gold);
+  addBow(key, gold, 0.49);
+  key.name = 'telephone-key';
+  fitting.add(key);
+  fitting.position.set(13, 0.9, 7.21);
+  fitting.rotation.y = Math.PI / 4;
+  const spark = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 8), glow('#f7f1c8', 1.5));
+  spark.name = 'last-spark';
+  spark.add(new THREE.PointLight('#ffdb80', 3, 2));
+  set.add(fitting, spark);
+  const phone = at.set(13, 1.55, 7.4).clone();
+  const { smoothstep } = THREE.MathUtils;
+  let time = 0;
+  return {
+    framing: frame(5.6, 5.2),
+    tick(dt, still) {
+      time = still ? 1.47 : time + dt;
+      key.rotation.z = -Math.PI * smoothstep(time, 0.15, 1);
+      spark.visible = time >= 1 && time < 5.8;
+      if (!spark.visible) return;
+      path.getPointAt(smoothstep(time, 1, 5.1), spark.position);
+      if (still) at.copy(phone);
+      else {
+        // Lead the moving light by the camera's easing time.
+        path.getPointAt(smoothstep(time + 0.14, 1, 5.1), at);
+        at.lerp(phone, 1 - smoothstep(time, 1, 1.6));
+      }
+    },
+    dispose() {
+      fitting.removeFromParent(); spark.removeFromParent();
+      release(fitting); release(spark);
+    },
+  };
 }

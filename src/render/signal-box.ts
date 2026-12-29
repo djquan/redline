@@ -161,7 +161,9 @@ export function lockPath(name: string) {
       : [[13, 1.23, 7.1], [13.48, 0.34, 7.27], [14.4, 0.22, 7.64], [17.4, -0.42, 8.04],
         [22.28, -0.24, 8.48], [26.61, 0.12, 8.39], [29.21, 0.14, 7.06], [32.8, 0.11, 6.5], [33, 0.61, 5.91]];
     const cord = new THREE.CatmullRomCurve3(points.map(([x, y, z]) => new THREE.Vector3(x, y, z)));
-    g.add(new THREE.Mesh(new THREE.TubeGeometry(cord, 72, 0.099, 7), wire));
+    const cable = new THREE.Mesh(new THREE.TubeGeometry(cord, 72, 0.099, 7), wire);
+    if (live) cable.name = 'live-cord';
+    g.add(cable);
     for (const [i, z] of [5.71, 5.85, 5.98].entries()) {
       const r = 0.33 - 0.05 * i;
       cyl(g, r, r, 0.16, 33, 0.53, z, i === 0 ? iron : i === 1 ? glow(live ? '#3fe3b8' : '#59baff', 0.72) : brass).rotation.x = Math.PI / 2;
