@@ -1,5 +1,5 @@
 import { SUTTER } from './composing';
-import type { Bystander, Chapter, Director, Speaker } from './director';
+import type { Bystander, Chapter, Director, DrivingShot, Speaker } from './director';
 import { SYLVIE, here } from './number-six';
 import { TRAVELLER, as, only } from './people';
 import { MILA, NICO } from './recess';
@@ -53,47 +53,59 @@ function pupils(w: World): Bystander[] {
 }
 
 async function hands(d: Director, w: World) {
-  const teacher = { ...GIRL, to: student(w) };
-  await d.look({ x: 14.1, y: 3.55 }, 0.8);
-  await d.say(teacher, 'Here’s your brake. Feel how it pushes back? Now see if you can stop pushing and still keep your hand on it.');
+  const step = { x: 14.1, y: 3.55 };
+  const beat = (driving: DrivingShot['driving']) => ({ driving });
+  const teacher = { ...GIRL, to: student(w), acting: beat('hold') };
+  await d.look(step, 0.8);
+  await d.say({ ...teacher, acting: beat('press') }, 'Here’s your brake. Push down. Feel it pushing back? Now ease up, but keep your hand on it.');
   if (w.has('pupil-mother')) {
-    await d.say({ ...SYLVIE, to: GIRL }, 'You keep your thumb out of the way in case it kicks. There’s a little scar on my hand where I learned that.');
+    await d.say({ ...SYLVIE, to: GIRL, acting: beat('hold') }, 'You keep your thumb out of the way in case it kicks. There’s a little scar on my hand where I learned that.');
+    await d.look(step, 0.8, { acting: beat('hands') });
     await d.say(null, 'Birdie puts her hand against Sylvie’s. The two white lines meet.');
     await d.say(teacher, 'I’d forgotten I did it to both of us.');
   } else if (w.has('pupil-print')) {
+    await d.look(step, 0.8, { acting: beat('raise') });
     await d.say(null, 'Amos Sutter puts up his free hand.');
-    await d.say(teacher, 'Yes, Amos?');
-    await d.say({ ...SUTTER, to: GIRL }, 'I’d like to say something before we start. About the children I was going to put on this train.');
+    await d.say({ ...teacher, acting: beat('raised') }, 'Yes, Amos?');
+    await d.say({ ...SUTTER, to: GIRL, acting: beat('hold') }, 'I’d like to say something before we start. About the children I was going to put on this train.');
     await d.say(teacher, 'I know. I told the others. If you still want to say it, come back when they can get up and walk out.');
     w.flag('sutter-invited');
   } else if (w.has('pupil-her-choice')) {
-    await d.say({ ...ARTHUR, to: GIRL }, 'It’s the same spring as the one in my stamp. You can tell when the ink’s going to take.');
+    await d.say({ ...ARTHUR, to: GIRL, acting: beat('hold') }, 'It’s the same spring as the one in my stamp. You can tell when the ink’s going to take.');
     await d.say(teacher, 'What if it doesn’t?');
-    await d.say({ ...ARTHUR, to: GIRL }, 'I do it again. I can do it as many times as I like.');
+    await d.say({ ...ARTHUR, to: GIRL, acting: beat('hold') }, 'I do it again. I can do it as many times as I like.');
     await d.say(teacher, 'Good. You’re the first one to get that right.');
   } else {
+    await d.look(step, 0.8, { acting: beat('lift') });
     await d.say(null, 'You let up. The handle lifts your hand for you.');
-    if (w.tale.ending === 'relieved') await d.say(null, 'You know this spring. There’s a pencil under your thumb that ought to be in another cab.');
-    await d.say(teacher, 'There. When you’re tired you rest your hand. The brake holds itself. I didn’t know that for the first year.');
+    if (w.tale.ending === 'relieved') {
+      await d.look(step, 0.8, { acting: beat('ready') });
+      await d.say(null, 'You know this spring. For a second you can feel the pencil under your thumb in that other cab.');
+    }
+    await d.say({ ...teacher, acting: beat('ready') }, 'There. When you’re tired you rest your hand. The brake holds itself. I didn’t know that for the first year.');
   }
-  await d.say(GIRL, 'One bell means stop. Two means go, if it’s clear. Anybody can ring once. Only the driver in the last car can ring twice.');
-  await d.look({ x: 18.7, y: 4.5 }, 0.65);
-  await d.say(null, 'Three rows of ten lights. Each driver tests the brake and turns a light green. The very last one stays dark.');
+  const ready = { ...teacher, acting: beat('ready') };
+  await d.say(ready, 'One bell means stop. Anyone can ring it. Two bells mean the line’s clear. Only the driver in Car Thirty can give us those.');
+  const board = { x: 18.7, y: 4.5 };
+  await d.look(board, 0.65, { acting: 'brake-trial' });
+  await d.showObject('brake-bank', true, false);
+  await d.say(null, 'Three rows of ten lights. As each driver tests the brake, a light turns green. Only Car Thirty stays dark.');
   await d.cue('bell');
-  const test = await d.choose(GIRL, 'One bell. What do you do?', [
+  const test = await d.choose(ready, 'One bell from Car Thirty. What do you do?', [
     { id: 'brake-hold', text: 'Keep the brake on. Wait for the last driver.' },
     { id: 'check-light', text: 'Check for a burnt-out bulb.' },
     { id: 'bell-again', text: 'Give them the other bell.' },
   ]);
   if (test.id === 'brake-hold') {
     w.flag('right-of-stop');
-    await d.say(GIRL, 'You’d be surprised how many people think the driver at the front is the one in charge.');
+    await d.say(ready, 'You’d be surprised how many people think the driver at the front is the one in charge.');
   } else if (test.id === 'check-light') {
+    await d.look(board, 0.65, { acting: 'brake-lamps' });
     await d.say(null, 'You swap the last two bulbs. The dark spot stays where it was.');
-    await d.say(GIRL, 'You’ll get a lot of that. Trying to fix the light when a person’s telling you to stop.');
+    await d.say(ready, 'Good bulb. Now listen to the girl at the other end of it. She’s telling us to stop.');
   } else {
     await d.say(null, 'Birdie catches your wrist before you reach the cord.');
-    await d.say(GIRL, 'Two from the same hand. If two different people try to stop the train, you don’t add them up.');
+    await d.say(ready, 'Both bells have to come from the same hand. If two people tell you to stop, you don’t add them up.');
   }
   w.flag('brake-tested');
 }
@@ -131,6 +143,7 @@ async function lastCar(d: Director, w: World) {
   await d.say(null, 'Mila runs back down the platform. You wait. The wind tips a paper cup onto the track.');
   await d.showObject('last-brake', true);
   await d.cue('all-clear');
+  await d.look({ x: 18.7, y: 4.5 }, 0.58, { acting: 'brake-lamps' });
   await d.say(null, 'Two bells, close together. All thirty lights are green.');
   w.flag('last-driver');
 }
@@ -140,17 +153,21 @@ export const DRIVING: Chapter = {
   lead: w => w.has('brake-tested') ? 'Listen to the driver in Car Thirty.' : 'Meet Birdie by the red motor car and test the brakes.',
   async play(d, w) {
     await d.scene('runout', 'dusk', byCarOne(w));
+    await d.showObject('brake-bank', false, false);
     if (w.has('thirty-pears')) await d.showObject('dashboard-pears', true, false);
     await d.crowd(pupils(w));
     await d.look({ x: 10, y: 3.4 }, 1.37);
     await d.say(null, 'The yard at First Station. Thirty motor cars coupled nose to tail. Every one of them has a child waiting on the step.');
-    await d.say(NICO, 'I’ve got a lady with two coats. She says I can have the spare one.');
-    await d.say({ ...FLOWERS, to: NICO }, 'It’s a bit big. Roll the sleeves up a couple of turns.');
-    if (w.has('thirty-pears')) await d.say(null, 'Someone has set a pear on every dashboard. The one in front of Nico has a bite out of it.');
-    if (w.has('delivered-brannoch')) await d.say(GIRL, 'I brought my blocks. Look, I can sit all the way back now.');
+    await d.say({ ...NICO, acting: 'two-coats' }, 'I’ve got a lady with two coats. She says I can have the spare one.');
+    await d.say({ ...FLOWERS, to: NICO, acting: 'two-coats' }, 'It’s a bit big. Roll the sleeves up a couple of turns.');
+    if (w.has('thirty-pears')) {
+      await d.look({ x: 10, y: 2 }, 0.68, { acting: 'pear-bite' });
+      await d.say(null, 'A pear on every windowsill. The one by Nico has a bite out of it.');
+    }
+    if (w.has('delivered-brannoch')) await d.say({ ...GIRL, acting: { driving: 'hold' } }, 'I brought my blocks. Look, I can sit all the way back now.');
     await hands(d, w);
     await lastCar(d, w);
-    await d.say(GIRL, 'Let it up easy. There’s a lot of us to get moving.');
+    await d.say({ ...GIRL, acting: { driving: 'ready' } }, 'Let it up easy. There’s a lot of us to get moving.');
     await d.scene('runout', 'dusk', 'none');
     if (w.has('thirty-pears')) await d.showObject('dashboard-pears', true, false);
     await d.showObject('last-brake', true, false);

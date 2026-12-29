@@ -300,7 +300,9 @@ export function punchDog(tint: string): Beast {
 /** One return wire from each car. The thirtieth can be switched in after a failed brake test. */
 export function checkBoard() {
   const g = new THREE.Group(), frame = mat('#25303a'), enamel = mat('#185249'), trim = mat('#c28839');
-  const lamp = glow('#8bffc6', 1.36);
+  const lamp = glow('#34f585', 0.83);
+  const bank = new THREE.Group();
+  bank.name = 'brake-bank';
   for (const x of [-2.98, 2.98]) {
     box(g, 0.46, 1.92, 0.54, x, 0, 0, frame);
     box(g, 1.05, 0.18, 1.03, x, 0, 0, trim);
@@ -317,9 +319,10 @@ export function checkBoard() {
   for (let i = 0; i < 30; i++) {
     const x = (i % 10 - 4.5) * 0.692, y = 3.22 - Math.floor(i / 10) * 0.59;
     cyl(g, 0.26, 0.26, 0.12, x, y, 0.62, frame, 10).rotation.x = Math.PI / 2;
-    const bulb = cyl(g, 0.17, 0.19, 0.09, x, y, 0.74, lamp, 10);
+    const bulb = cyl(i === 29 ? g : bank, 0.17, 0.19, 0.09, x, y, 0.74, lamp, 10);
     bulb.rotation.x = Math.PI / 2;
     if (i === 29) { bulb.name = 'last-brake'; bulb.visible = false; }
   }
+  g.add(batchSolids(bank));
   return batchSolids(g, [frame, enamel, trim]);
 }

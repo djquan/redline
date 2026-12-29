@@ -17,6 +17,7 @@ import { lastMinute, twentyMiles, windHour } from './club-clock';
 import { firstBite } from './club';
 import { showOfHands, testimony } from './town-hall';
 import { anOnBoard } from './barley';
+import { checkLights, dashboardPear, drivingLesson, twoCoats } from './driving';
 import { drill, nightCounter } from './file-room';
 import { lastTurn, returnProof } from './composing';
 import { schoolyard } from './chalk-railway';
@@ -373,6 +374,7 @@ function onTheTrain(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, her
 export function performanceFor(shot: ActingShot, at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, hero: string, set: THREE.Object3D): Performance | undefined {
   const player = cast.get(hero), elf = cast.get('ilyrene')?.actor, dean = cast.get('foe-0')?.actor;
   if (typeof shot === 'object') {
+    if ('driving' in shot) return drivingLesson(at, cast, set, hero, shot.driving);
     if ('tooth' in shot) return atTheCounter(shot.tooth, at, cast, set);
     if ('ride' in shot) return rideOtherLine(at, cast, hero, set, shot.ride);
     if ('gateSeconds' in shot) return countSeconds(at, set, shot.gateSeconds);
@@ -406,6 +408,9 @@ export function performanceFor(shot: ActingShot, at: THREE.Vector3, cast: Readon
     case 'ray-bell': return askToPlay(at, cast, hero, set);
     case 'ray-flick': return noseFlick(at, cast);
     case 'hound-ticket': return punchTicket(at, cast, set);
+    case 'two-coats': return twoCoats(at, cast);
+    case 'pear-bite': return dashboardPear(at, cast, set);
+    case 'brake-trial': case 'brake-lamps': return checkLights(at, cast, set, shot === 'brake-trial');
     case 'caught-ink': case 'nico-drill': return player && drill(at, cast, player, set, shot === 'caught-ink');
     case 'file-counter': case 'file-nico': case 'file-teacher': return nightCounter(at, cast, shot);
     case 'last-turn': return lastTurn(at, cast, set);

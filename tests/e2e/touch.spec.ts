@@ -15905,7 +15905,7 @@ function schoolCast(page: Page, names: string[]) {
     for (const id of cast) {
       const actor = stage.units.get('extra-' + id)?.actor;
       if (!actor?.root.visible) return false;
-      const p = stage.project(actor.root.position.clone().setY(actor.height * 0.74));
+      const p = stage.project(actor.root.position.clone().setY(actor.root.position.y + actor.height * 0.74));
       if (p.x <= prev || document.elementFromPoint(p.x, p.y) !== stage.renderer.domElement) return false;
       prev = p.x;
     }
@@ -16558,6 +16558,32 @@ test('at Union Market the volunteers bring pears, a coil of rope and a crew from
   await expect.poll(async () => (await saved(page)).tale.flags).toEqual(expect.arrayContaining(['terms-public-roll', 'crew-divers', 'thirty-pears', 'kavi-rope', 'borrowed-air', 'thirty-names']));
 });
 
+for (const [pupil, width, height, line] of [
+  ['mother', 735, 385, 'two white lines'], ['student', 350, 610, 'lifts your hand'], ['her-choice', 1410, 885, 'ink’s going to take'],
+] as const) test('Birdie at the brake · ' + pupil, async ({ page }) => {
+  await page.setViewportSize({ width, height });
+  await openStory(page, 'driving', tale(['pip', 'ilyrene', 'grukka'], w => {
+    w.end('relieved'); w.tale.level = 9; w.flag('pupil-' + pupil);
+    if (pupil === 'student') w.tale.you = { ...PREMADES[3]!, id: 'you' };
+  }), 31, { reduceMotion: true, largeText: true });
+  const distance = (hands = false) => page.evaluate(together => {
+    const { world, units } = window.redline.stage;
+    const hand = (id: string) => {
+      const root = units.get(id)!.actor.root;
+      return root.getObjectByName('handslotr')!.getWorldPosition(root.position.clone());
+    };
+    const lever = world.getObjectByName('practice-brake')!;
+    const target = together ? hand('extra-driver') : lever.localToWorld(lever.position.clone().set(0, 0.69, 0));
+    return hand(units.has('extra-pupil') ? 'extra-pupil' : 'you').distanceTo(target);
+  }, hands);
+  await advanceTo(page, '.dialogue:has-text("your brake") .next');
+  await expect.poll(() => distance()).toBeLessThan(0.2);
+  await advanceTo(page, '.dialogue:has-text("' + line + '") .next');
+  await expect.poll(() => distance(pupil === 'mother')).toBeLessThan(0.24);
+  await reach(page, '[data-choice=brake-hold]');
+  await expect(page.locator('.dialogue')).toContainText('in charge');
+});
+
 test('Mila stops the school train until the last brake lights up, even across reloads', async ({ page }) => {
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 704, height: 850 });
@@ -16576,7 +16602,30 @@ test('Mila stops the school train until the last brake lights up, even across re
   await expect(page.locator('.dialogue')).toContainText('Thirty motor cars');
   await expect.poll(() => platformTeachers(page)).toEqual([1.46, 1.46, 1.46]);
   expect(await carLoad(page)).toEqual({ pears: 6, bitten: true, adults: 0, children: 0, signs: 0 });
-  await reach(page, '.dialogue:has-text("Yes, Amos") .next');
+  expect(await page.evaluate(() => window.redline.stage.world.getObjectByName('brake-bank')?.visible)).toBe(false);
+  await advanceTo(page, '.dialogue:has-text("two coats") .next');
+  await expect.poll(() => schoolCast(page, ['flowers', 'nico'])).toBe(true);
+  await advanceTo(page, '.dialogue:has-text("has a bite") .next');
+  await expect.poll(() => page.evaluate(() => {
+    const { stage } = window.redline;
+    const pear = stage.world.getObjectByName('motor-2')!.getObjectByName('bite')!;
+    const p = stage.project(pear.getWorldPosition(pear.position.clone()));
+    return document.elementFromPoint(p.x, p.y) === stage.renderer.domElement;
+  })).toBe(true);
+  await advanceTo(page, '.dialogue:has-text("Yes, Amos") .next');
+  await expect.poll(() => page.evaluate(() => {
+    const root = window.redline.stage.units.get('extra-pupil')!.actor.root;
+    const y = (id: string) => root.getObjectByName(id)!.getWorldPosition(root.position.clone()).y;
+    return y('handslotr') > y('head');
+  })).toBe(true);
+  await advanceTo(page, '.dialogue:has-text("rows of ten") .next');
+  await expect.poll(() => page.evaluate(() => {
+    const { world } = window.redline.stage;
+    const bank = world.getObjectByName('brake-bank')!;
+    const { geometry } = bank.children[0] as Mesh;
+    return bank.visible && geometry.drawRange.count === geometry.index!.count && !world.getObjectByName('practice-brake');
+  })).toBe(true);
+  expect((await board()).lit).toBe(false);
   await reach(page, '[data-choice=check-light]');
   await expect.poll(board).toEqual({ lit: false, red: 30, green: 18 });
   await reach(page, '[data-choice=wire]');
