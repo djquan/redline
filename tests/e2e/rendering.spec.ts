@@ -1874,3 +1874,23 @@ test('the exchange, orchard, birthday, club and court keep their moving parts wi
     expect.soft(result.calls, id).toBeLessThan(limit);
   }
 });
+
+test('leaving Room Nine for the school train releases the classroom textures', async ({ page }) => {
+  const { SCENES } = await import('../../src/world/scenes');
+  await open(page, 7, { quality: 'high' });
+  const counts = await page.evaluate(async scenes => {
+    const { stage } = window.redline;
+    const { render, memory } = stage.renderer.info;
+    const trips = [];
+    for (let trip = 0; trip < 3; trip++) {
+      for (const scene of scenes) {
+        await stage.load(scene, scene.times[0]!);
+        const start = render.frame;
+        while (render.frame < start + 3) await new Promise(requestAnimationFrame);
+      }
+      trips.push(memory.textures);
+    }
+    return trips;
+  }, [SCENES.school!, SCENES.runout!]);
+  expect(counts).toEqual([counts[0], counts[0], counts[0]]);
+});

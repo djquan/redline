@@ -80,7 +80,9 @@ export function timetable() {
   box(g, 0.83, 0.09, 0.12, 2.1, 0.78, 0.6, chalk).rotation.y = 0.21;
   box(g, 0.79, 0.27, 0.39, 3.3, 0.78, 0.54, wood);
   const title = sign([{ text: 'THURSDAY', size: 67 }, { text: 'Practice  10:10', size: 57 }, { text: 'Home     10:15', size: 57 }], 4.4, 3.3, '#17392d');
-  box(g, 4.4, 3.3, 0.08, -3.25, 1.47, 0.37, title);
+  // The slate already casts the whole board's shadow. Keep the lettering out
+  // of the shared shadow pass so it can't re-upload the map after scene disposal.
+  box(g, 4.4, 3.3, 0.08, -3.25, 1.47, 0.37, title).castShadow = false;
   for (const [i, color] of [blue, yellow, chalk, vermilion].entries()) {
     const y = 4.35 - 0.92 * i;
     box(g, 4.85, 0.105, 0.06, 1.77, y, 0.4, color);
