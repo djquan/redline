@@ -3,6 +3,17 @@ import { batchSolids, box, cyl, glow, mat, sign } from './solids';
 import type { Actor } from './actor';
 import { e, turn } from './performance';
 import { PhoneCord } from './whitlocks';
+import { closeup, printedFace } from './closeup';
+import { payphone } from './window';
+import type { Placed } from '../world/props';
+
+const RECEIVER = { x: 1, y: 7 };
+
+/** Eleven phones share one model and rate card. The twelfth needs a working cord. */
+export function exchangeProps() {
+  const fixed = payphone('fixed');
+  return (p: Placed) => p.prop === 'payphone' && (p.x !== RECEIVER.x || p.y !== RECEIVER.y) ? fixed.clone() : undefined;
+}
 
 function callBook() {
   const g = new THREE.Group();
@@ -70,7 +81,7 @@ export function exchange(set: THREE.Object3D) {
   book.position.set(20, 1, 13);
   book.rotation.y = 0.26;
   set.add(book);
-  const phone = set.getObjectsByProperty('name', 'payphone').find(p => p.position.x === 3 && p.position.z === 15);
+  const phone = set.getObjectsByProperty('name', 'payphone').find(p => p.position.x === 2 * RECEIVER.x + 1 && p.position.z === 2 * RECEIVER.y + 1);
   const receiver = phone?.getObjectByName('blue-receiver'), cord = phone?.getObjectByName('phone-cord');
   if (receiver) receiver.name = 'exchange-receiver';
   let follow: (() => void) | undefined;
@@ -101,4 +112,46 @@ export function exchange(set: THREE.Object3D) {
     },
     tick() { follow?.(); },
   };
+}
+
+/** The red umbrella identifies the check again when the luggage comes through. */
+export function flowersEntry(shot: 'flowers-ledger' | 'flowers-ticket') {
+  const ticket = shot === 'flowers-ticket';
+  const set = new THREE.Group();
+  const paper = printedFace(shot, new THREE.PlaneGeometry(3.84, 2.36), 960, 590, g => {
+    const red = '#a21c2c', ink = '#182d3e';
+    g.fillStyle = ticket ? red : '#522c2c'; g.fillRect(0, 0, 960, 590);
+    const stock = g.createLinearGradient(40, 10, 810, 640);
+    stock.addColorStop(0, '#ebc98b'); stock.addColorStop(0.56, '#fff1cf'); stock.addColorStop(1, '#edce9e');
+    g.fillStyle = stock; g.fillRect(15, 15, 930, 560);
+    g.fillStyle = ticket ? red : ink; g.fillRect(42, 42, 876, 100);
+    g.textAlign = 'center'; g.font = 'bold 57px sans-serif'; g.fillStyle = '#fff4d5';
+    g.fillText(ticket ? 'BAGGAGE  ·  DUPLICATE' : 'TELEPHONE EXCHANGE', 480, 113);
+    g.fillStyle = ink; g.font = 'italic bold 79px Georgia, serif';
+    g.fillText('Flowers, May', 480, 241);
+    g.fillStyle = red; g.fillRect(43, 270, 874, 5);
+    if (ticket) {
+      g.lineWidth = 16; g.strokeStyle = red; g.lineCap = 'round';
+      g.beginPath(); g.moveTo(202, 310); g.lineTo(202, 473); g.arc(172, 473, 30, 0, Math.PI); g.stroke();
+      g.fill(new Path2D('M80 412 Q86 320 202 320 Q318 320 324 412 Q283 385 243 412 Q202 385 161 412 Q121 385 80 412'));
+      g.fillStyle = ink; g.font = 'bold 65px Georgia, serif';
+      g.fillText('One small case', 634, 375, 548);
+      g.fillStyle = red; g.font = 'bold 61px sans-serif';
+      g.fillText('↑  KEEP UPRIGHT  ↑', 634, 479, 556);
+      for (let y = 22; y < 580; y += 26) g.fillRect(3, y, 21, 12);
+    } else {
+      for (const [i, label] of ['CAR', 'ROW', 'SEAT'].entries()) {
+        const x = 188 + 292 * i;
+        g.font = 'bold 52px sans-serif'; g.fillStyle = red; g.fillText(label, x, 351);
+        g.fillStyle = ink; g.font = 'bold 153px Georgia, serif'; g.fillText('314'[i]!, x, 511);
+        if (i < 2) g.fillRect(x + 144, 300, 3, 235);
+      }
+      for (let y = 68; y < 573; y += 89) g.fillRect(0, y, 32, 14);
+    }
+  });
+  set.add(paper);
+  return closeup(set, true, (_, lift) => {
+    paper.position.x = (1 - lift) * (ticket ? -0.8 : 0);
+    paper.rotation.set(0.38 * (1 - lift), 0, ticket ? -0.034 : 0.019);
+  });
 }

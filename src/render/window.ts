@@ -121,7 +121,8 @@ export function parcel() {
   return batchSolids(g, [red, metal, boxPaint, wood, handle]);
 }
 
-export function payphone(line?: 'platform' | 'message') {
+export function payphone(service?: 'platform' | 'message' | 'fixed') {
+  const line = service === 'fixed' ? undefined : service;
   const red = line === 'message';
   const g = new THREE.Group(), enamel = mat(red ? '#c51d32' : '#21568c'), handset = mat(red ? '#ff3744' : '#3198dd'), black = mat('#11151b');
   g.name = line ? line + '-phone' : 'payphone';
@@ -147,12 +148,25 @@ export function payphone(line?: 'platform' | 'message') {
   }
   receiver.position.set(-0.36, 1.84, 0.37);
   cord.connect(receiver);
-  g.add(batchSolids(receiver, [handset, black]), cord);
+  if (service === 'fixed') {
+    // Keep the resting curve of the working phone, baked into the casing.
+    receiver.name = '';
+    g.add(receiver);
+    // The ends meet the hook or another segment, so omit the hidden caps.
+    const wire = new THREE.CylinderGeometry(0.023, 0.023, 1, 5, 1, true);
+    for (let i = 0; i < cord.count; i++) {
+      const segment = new THREE.Mesh(wire, black);
+      cord.getMatrixAt(i, segment.matrix);
+      segment.matrixAutoUpdate = false;
+      segment.castShadow = segment.receiveShadow = true;
+      g.add(segment);
+    }
+  } else g.add(batchSolids(receiver, [handset, black]), cord);
   box(g, 1.71, 0.43, 0.86, 0, 2.63, -0.17, enamel);
   const text = line ? red ? ' MESSAGES' : ' PLATFORM' : 'LOCAL   10¢';
   const rate = new THREE.Mesh(new THREE.PlaneGeometry(1.59, 0.36), sign([{ text, size: 108 }], 1.59, 0.36, red ? '#83182c' : '#143360'));
   rate.position.set(0, 2.845, 0.265); g.add(rate);
-  if (line) return batchSolids(g, [chrome, black, enamel, panel]);
+  if (service) return batchSolids(g, [chrome, black, enamel, panel, handset]);
   // An old coat hook on the casing, just wide enough for Arthur’s watch.
   cyl(g, 0.044, 0.044, 0.21, 0.9, 2.02, -0.29, chrome, 8).rotation.z = Math.PI / 2;
   const watch = dial(true);

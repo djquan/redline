@@ -20194,10 +20194,22 @@ for (const book of [true, false]) test('at the exchange, trace a call from the '
   });
   await expect(page.locator('.dialogue')).toContainText('The Telephone Exchange');
   await expect.poll(props).toMatchObject({ pattern: [3, 1, 4], board: true });
+  expect(await page.evaluate(() => {
+    const { stage, heroes } = window.redline;
+    const phones = stage.world.getObjectsByProperty('name', 'payphone');
+    const fixed = phones.filter(p => !p.getObjectByName('exchange-receiver'));
+    const bodies = fixed.map(p => p.children.find((o): o is Mesh => 'isMesh' in o && 'geometry' in o && (o as Mesh).geometry.type !== 'PlaneGeometry'));
+    const armed = heroes.some(h => {
+      const actor = stage.units.get(h.id)!.actor;
+      return (['main', 'off'] as const).some(side => actor.grip(side)?.children.some(o => o.visible && o.userData.gear));
+    });
+    return { phones: phones.length, fixed: bodies.filter(Boolean).length, shapes: new Set(bodies.map(b => b?.geometry)).size, armed };
+  })).toEqual({ phones: 12, fixed: 11, shapes: 1, armed: false });
   const ledger = async () => {
     await reach(page, '.marker:has-text("Read the call book")');
     await expect(page.locator('.dialogue')).toContainText('Flowers, May');
     await expect.poll(props).toMatchObject({ book: true });
+    await expect.poll(() => readableInsert(page, 'flowers-ledger')).toBe(true);
   };
   const cord = async () => {
     await reach(page, '.marker:has-text("Trace the patch cord")');
@@ -20207,6 +20219,8 @@ for (const book of [true, false]) test('at the exchange, trace a call from the '
   await (book ? ledger() : cord());
   await reach(page, '[data-choice=more-exchange]');
   await (book ? cord() : ledger());
+  await advanceTo(page, '.dialogue:has-text("duplicate ticket") .next');
+  await expect.poll(() => readableInsert(page, 'flowers-ticket')).toBe(true);
   await reach(page, '[data-choice="413"]');
   await expect(page.locator('.dialogue')).toContainText('Car Four');
   await expect.poll(props).toMatchObject({ phone: true, held: true });
@@ -20217,6 +20231,8 @@ for (const book of [true, false]) test('at the exchange, trace a call from the '
     await expect.poll(props).toMatchObject({ phone: true, held: true, pattern: [3, 1, 4] });
   }
   await reach(page, book ? '[data-choice=call-direct]' : '[data-choice=pass-phone]');
+  await advanceTo(page, '[data-choice=wait]');
+  await expect(page.locator('[data-choice=live]')).toHaveCount(book ? 1 : 0);
   await reach(page, '[data-choice=wait]');
   await expect(page.locator('.dialogue')).toContainText('Five jars of soil');
   await reach(page, '[data-choice=laundry]');

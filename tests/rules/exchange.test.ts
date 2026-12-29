@@ -37,6 +37,16 @@ test('a broadcast leaves a crowded line, still good enough to take a vote', asyn
   expect(trip.lines.join(' ')).toContain('My husband');
 });
 
+test('Luz can borrow the clock line for the hearing even after ringing the whole car', async () => {
+  const trip = await read(81, { fullCampaign: true, through: 'shift-1', quit: 0.18,
+    lean: (cs, w) => w.has('market-hearing') ? ['exchange', 'all', 'live'].find(id => cs.some(c => c.id === id)) : undefined,
+    visit: ids => ids.find(id => id === 'clock'),
+  });
+  expect(trip.problems).toEqual([]);
+  expect(trip.tale.flags).toEqual(expect.arrayContaining(['clock-read', 'party-line', 'live-witness']));
+  expect(trip.lines.join(' ')).toContain('borrow the line');
+});
+
 for (const route of ['divide', 'brake', 'roof', 'flats']) for (const receipt of [true, false]) {
   test('the sixth jar reaches May via ' + route + (receipt ? ' with the duplicate' : ' without a ticket'), async () => {
     const shifts = [route === 'roof' ? 'roofs' : 'laundry', 'exchange'];

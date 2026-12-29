@@ -68,7 +68,7 @@ import { type Pt, same } from '../rules/grid';
 import type { Look } from '../rules/look';
 import { greenMove, stormDrains } from './six-fifteen';
 import { lunchLine } from './lunch-line';
-import { exchange } from './call-book';
+import { exchange, exchangeProps, flowersEntry } from './call-book';
 import { suds } from './suds';
 import { tideCourt } from './tidecourt';
 import type { PloverMove, BagLocation, RoofMove, SudsMove, BlueMove, GreenMove, SupperShot, Bystander, StoryShot } from '../story/director';
@@ -437,7 +437,8 @@ export class Stage {
     this.drawGrid(scene);
     const bank = (p: Placed) => scene.id === 'laundry' && p.prop === 'washer' && !p.tint && !p.scale;
     const placed = [...scene.props.filter(p => !bank(p)).map((p) => ({ p, back: false })), ...(scene.backdrop ?? []).map((p) => ({ p, back: true }))];
-    const built = await Promise.all([...placed.map(async ({ p, back }) => ({ p, back, o: await this.build(p) })), ...(scene.walls ? [this.walls(scene)] : [])]);
+    const booth = scene.id === 'exchange' ? exchangeProps() : undefined;
+    const built = await Promise.all([...placed.map(async ({ p, back }) => ({ p, back, o: await this.build(p, booth?.(p)) })), ...(scene.walls ? [this.walls(scene)] : [])]);
     if (mine !== this.generation) return false;
     const motors = scene.id === 'runout' ? new THREE.Group() : undefined;
     if (motors) { motors.name = 'school-train'; this.set.add(motors); }
@@ -537,7 +538,9 @@ export class Stage {
       }
       const view = b.o.getObjectByName('city-lights');
       if (view instanceof THREE.Mesh && view.material instanceof THREE.MeshBasicMaterial) this.windows = view.material.map;
-      if (propDef(b.p.prop).tall && !b.back) this.makeTall(b.o);
+      // The exchange board backs onto the wall. Fading the wide cabinet leaves its jacks floating.
+      const wallBoard = scene.id === 'exchange' && b.p.prop === 'switchboard';
+      if (propDef(b.p.prop).tall && !b.back && !wallBoard) this.makeTall(b.o);
     }
     if (scene.id === 'birthday') this.breeze = partyBreeze(this.set);
     if (scene.id === 'saucer') this.terrapin = saucer(this.set);
@@ -565,9 +568,9 @@ export class Stage {
   private pull?: ReturnType<typeof braceDoors>;
   private windows: THREE.Texture | null = null;
 
-  private async build(p: Placed): Promise<THREE.Object3D> {
+  private async build(p: Placed, prefab?: THREE.Object3D): Promise<THREE.Object3D> {
     const def = propDef(p.prop), [w, h] = footprintOf(p);
-    const o = def.model ? await loadModel(def.model) : buildLandmark(def.build!, p.variant ?? (p.prop === 'pylon' ? 0 : p.x));
+    const o = prefab ?? (def.model ? await loadModel(def.model) : buildLandmark(def.build!, p.variant ?? (p.prop === 'pylon' ? 0 : p.x)));
     o.scale.setScalar((def.scale ?? 1) * (p.scale ?? 1));
     o.rotation.y = -(p.turn ?? 0) * (Math.PI / 2);
     o.position.set((p.x + w / 2) * UNIT, def.lift ?? 0, (p.y + h / 2) * UNIT);
@@ -1116,6 +1119,7 @@ export class Stage {
     if (shot === 'eleven-sneezes') return this.insert(elevenSneezes());
     if (shot === 'shift-insoles') return this.insert(insoles());
     if (typeof shot === 'object' && 'nightRegister' in shot) return this.insert(nightRegister(shot.nightRegister, shot.borrowed));
+    if (shot === 'flowers-ledger' || shot === 'flowers-ticket') return this.insert(flowersEntry(shot));
     if (typeof shot === 'object' && 'shiftBoard' in shot) return this.insert(marketBoard(shot.shiftBoard));
     if (typeof shot === 'object' && 'flagman' in shot) return this.insert(showPrint(flagmanPrint(shot.flagman === 'empty-print'), shot.flagman, 3.85).view);
     if (typeof shot === 'object' && 'mail' in shot) return this.insert(inHand(shot.mail));
