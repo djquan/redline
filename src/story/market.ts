@@ -1,3 +1,4 @@
+import { nightRegister, registrar } from './night-register';
 import { welcome } from './welcome';
 import type { Chapter, Director, Speaker } from './director';
 import { JOE } from './long-table';
@@ -79,7 +80,7 @@ export const UNION_MARKET: Chapter = {
   async play(d, w) {
     await d.scene('market', 'day');
     const [alba, kavi, luz, joe] = atMarket();
-    await d.crowd([alba, kavi, luz, joe]);
+    await d.crowd([alba, kavi, luz, joe, registrar]);
     await d.look({ x: 10.5, y: 4 }, 1.54);
     await d.say(null, 'Union Market. Fourteen stalls selling apples. One selling your own furniture back to you.');
     await d.say(null, 'A cook is reading out addresses. At each one somebody gets up, collects a key, and goes to lie down on a camp bed.');
@@ -102,6 +103,8 @@ export const UNION_MARKET: Chapter = {
         { id: 'dayal', at: kavi.at, actor: kavi.id, label: 'Kavi · Free Platforms', height: 3, done: w.has('heard-kavi') },
         { id: 'unclaimed', at: luz.at, actor: luz.id, label: 'Luz · The Unclaimed', height: 3, done: w.has('heard-luz') },
         { id: 'cases', at: joe.at, actor: joe.id, label: 'Joe needs a hand', height: 3, done: w.has('clinic-load') },
+        { id: 'night-register', at: registrar.at, actor: registrar.id, label: 'Linnet · One bed short', height: 3.8,
+          done: w.has('bunks-ready'), gatherAt: [{ x: 15, y: 9 }, { x: 14, y: 8 }, { x: 16, y: 8 }, { x: 13, y: 8 }] },
         { id: 'shift', at: { x: 9, y: 9 }, label: 'Read the jobs board', height: 4.5, purpose: 'lead' },
       ]);
       if (where === 'shift') break;
@@ -120,7 +123,8 @@ export const UNION_MARKET: Chapter = {
         await d.say(LUZ, 'I take messages for the Unclaimed. We’re the ones people forget when they do a head count. Plenty of us on that train.');
         await d.say(LUZ, 'A woman’s been calling from the third car every day for a year. Every time I pick up all I get is the last word. “Please.”');
         if (w.has('clock-read')) await d.say(LUZ, 'A clock that prints names? There should be a hole for a telephone jack. Little round one in the back.');
-      } else await luggage(d, w);
+      } else if (where === 'night-register') await nightRegister(d, w);
+      else await luggage(d, w);
     }
     await d.say(null, 'The board lists three jobs. A laundry full of runaway machines. A railway on the roofs. A telephone call to a moving train.');
     await d.say(null, 'You have time for two jobs before the hearing. The people you help will speak there tonight.');

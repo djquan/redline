@@ -8,7 +8,7 @@ test('help at the mill comes from the hearing and the four lines, with one crew 
   for (let seed = 1; seed <= 30; seed++) {
     const trip = await read(seed, { through: 'volunteers', fullCampaign: true, quit: seed % 3 === 0 ? 0.18 : 0,
       visit: ids => ['river-phone', 'coil', 'stall'].find(id => ids.includes(id)),
-      lean: (cs, w) => w.has('driver-lesson') ? ['public-roll', 'divers', 'grow-pear'].find(id => cs.some(c => c.id === id)) : undefined });
+      lean: (cs, w) => w.has('driver-lesson') ? ['public-roll', 'divers', 'grow-pear', teams.has('crew-operators') ? 'riggers' : 'operators'].find(id => cs.some(c => c.id === id)) : undefined });
     const { tale: t } = trip, has = (id: string) => t.flags.includes(id);
     expect(trip.problems).toEqual([]);
     expect(t.flags).toEqual(expect.arrayContaining(['kavi-rope', 'ripe-pear', 'first-twenty', 'thirty-names']));

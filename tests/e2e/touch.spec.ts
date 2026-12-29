@@ -20653,3 +20653,60 @@ for (const bike of [false, true]) test('Sid’s last round · ' + (bike ? 'four 
   await page.locator('.dialogue .next').tap();
   await expect(page.locator('.speaker-name')).toContainText('Flowers');
 });
+
+for (const lesson of ['alighted', 'linnet', 'absent']) test('Linnet’s night register · ' + lesson, async ({ page }) => {
+  const first = lesson === 'alighted';
+  await page.setViewportSize(first ? { width: 360, height: 640 } : { width: 740, height: 385 });
+  await openStory(page, 'union-market', tale(lesson === 'absent' ? ['pip'] : ['brannoch', 'pip', 'ilyrene'], w => {
+    w.end('open'); w.tale.level = 6; w.flag('market-hearing');
+    if (lesson !== 'absent') w.flag(lesson);
+  }), 123, { reduceMotion: first });
+  await reach(page, '.marker:has-text("One bed short")');
+  const line = page.locator('.dialogue');
+  await expect(line).toContainText('Linnet', { timeout: 12_000 });
+  expect(await page.evaluate(() => window.redline.stage.units.has('extra-linnet'))).toBe(true);
+  if (lesson !== 'absent') await reach(page, '.dialogue:has-text("' + (first ? 'wet hat' : 'nineteen') + '") .next');
+  await reach(page, '.dialogue:has-text("three beds") .next');
+  await expect(line).toContainText('10 pm');
+  if (!first) {
+    await page.locator('[data-choice=bed-dot]').tap();
+    await expect(line).toContainText('sheets');
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+    await expect(line).toContainText('sheets');
+    await page.locator('.dialogue .next').tap();
+    await expect(page.locator('[data-choice=bed-dot]')).toHaveCount(0);
+    await page.locator('[data-choice=bed-jan]').tap();
+    await expect(line).toContainText('midnight');
+  }
+  await reach(page, '[data-choice=bed-kit]');
+  await reach(page, '.dialogue:has-text("four pillowcases") .next');
+  await expect(page.locator('.marker:has-text("Read the jobs board")')).toBeVisible();
+  await page.locator('.open-pack').tap();
+  await page.locator('.pack-views').getByText('Story').tap();
+  await expect(page.locator('.souvenir:has-text("Linnet’s ruler")')).toContainText('gaps');
+});
+
+test('Linnet’s ruler finds a way to reach all twelve cars without the professor', async ({ page }) => {
+  await page.setViewportSize({ width: 374, height: 686 });
+  const city = tale(['pip'], w => {
+    w.end('open'); w.tale.level = 7;
+    w.flag('city-brake'); w.flag('bunks-ready');
+  });
+  await openStory(page, 'rescue', city, 7);
+  await reach(page, '[data-choice=measure-taps]');
+  await expect(page.locator('.dialogue')).toContainText('Twelve times');
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.dialogue')).toContainText('silence');
+  await reach(page, '.dialogue:has-text("thirty of us in my class") .next');
+  await expect.poll(async () => (await saved(page)).tale.flags).toContain('measured-taps');
+  await page.setViewportSize({ width: 740, height: 390 });
+  await openStory(page, 'depot', (await saved(page)).tale, 7, { reduceMotion: true });
+  await reach(page, '[data-choice=dog-test]');
+  await reach(page, '[data-choice=blank]');
+  await reach(page, '[data-choice=pa]');
+  await expect(page.locator('.dialogue')).toContainText('Two empty seats');
+  await page.locator('.dialogue .next').tap();
+  await expect(page.locator('.dialogue')).toContainText('twelve cars at once');
+});

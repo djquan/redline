@@ -126,7 +126,7 @@ After two punches, **Half a House** brings you back to the Siding for level 5. A
 
 The people under the kitchen were riding home when their stations disappeared. They’re on a different train from the dead aboard the 8:47. The Authority can bring up all twelve cars by demolishing Plover Street. Remember whom you promise to speak for before you leave the kitchen.
 
-**23. The Day Shelter.** Help Joe with the medicine cases and hear the three proposals at [Union Market](../src/story/market.ts). The jobs board by the red pylon ends the visit.
+**23. The Day Shelter.** Help Joe with the medicine cases and hear the three proposals at [Union Market](../src/story/market.ts). At **One bed short**, give Kit the baker’s bed between shifts. Linnet pays four silver for a first try and lends you her ruler even if you need another go. The jobs board by the red pylon ends the visit.
 
 **24–26. One Hour on the Clock, The Second Shift and A Show of Hands.** Work two jobs, in either order, for ten silver each. The second shift takes you to level 7. Each job puts a proposal on the ballot. You can always call for an emergency stop. [The hearing](../src/story/hearing.ts) also checks your breakfast promise. To give the riders a voice, work the exchange. To save the houses, avoid demolition. To get the passengers out now, avoid the emergency stop.
 
@@ -135,7 +135,7 @@ The people under the kitchen were riding home when their stations disappeared. T
 | [Alba · Laundry](../src/story/suds.ts) | Check both the coin return and the water pipe. Match the sock in the filter. Shutting off the main leaves the flats dry. | Move thirty households to Eighth. The whole train comes up through Plover Street. |
 | [Kavi · Roofs](../src/story/high-road.ts) | Test the track at full weight if you want everyone to ride. In a fight, take turns pushing to train a brake crew. | Save the street and send the train overhead. On a light track, half the passengers must walk. |
 | [Luz · Exchange](../src/story/exchange.ts) | Dial **3 · 1 · 4** to reach May and keep a line free for the hearing. Checking the kitchen clock also lets you broadcast after ringing the whole car. | Raise the eight passenger cars at Union Market. Four luggage cars stay below. |
-| Emergency stop | Choose this at the hearing regardless of which shifts you worked. | The train stops just under the street. Go down to the passengers and find a way out on foot. |
+| Emergency stop | Choose this at the hearing regardless of which shifts you worked. | The train stops just under the street. Use Linnet’s ruler to work out which seats are empty, then use the loudspeaker in the depot. |
 
 **27. The Weight of a Train.** The [rescue](../src/story/rescue.ts) follows your vote. Help the Bells pack, cover the brake crew, track down a school bag or listen to Car Three through the pavement. Sylvie’s school once sent thirty children to First Station. They all came back as drivers.
 

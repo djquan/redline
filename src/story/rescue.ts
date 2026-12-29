@@ -251,10 +251,16 @@ async function stopped(d: Director, w: World) {
   await d.say(SYLVIE, 'They’re tapping out the seats. Listen. One side of the aisle, then the other. My dad taught me that.');
   const listen = await d.choose(null, 'Four taps. Four more. Every so often, a gap long enough for two.', [
     { id: 'answer', text: 'Tap once for each person here. Let them know we’re coming.' },
+    ...only(w.has('bunks-ready'), { id: 'measure-taps', text: 'Mark the gaps on Linnet’s ruler.', why: 'Find out which seats are empty' }),
     ...only(w.along('ilyrene'), { id: 'count', text: 'Ilyrene, can you work out who’s missing?' }),
     { id: 'cut', text: 'Pry up the hatch. Let some air down there.' },
   ]);
-  if (listen.id === 'count') {
+  if (listen.id === 'measure-taps') {
+    await d.say(null, 'One finger along the ruler for each tap. Two fingers for the silence. Twelve times, at exactly the same interval.');
+    await d.say(SYLVIE, 'A seat at each end of every car. Those are the driving cabs. Who’s driving the train?');
+    w.flag('measured-taps');
+    w.flag('empty-cabs');
+  } else if (listen.id === 'count') {
     await d.look({ x: 8.8, y: 2.6 }, 0.74);
     await d.say(as('ilyrene'), 'Two seats missing per car. A driver’s seat at each end. Twelve cars and every cab is empty. Who’s driving this thing?');
     w.regard('ilyrene', 1);
@@ -272,6 +278,7 @@ async function stopped(d: Director, w: World) {
   }
   await d.look({ x: 9.35, y: 2.38 }, 0.74);
   w.did('Car Three is four feet under Plover Street. ' + (listen.id === 'count' ? 'Ilyrene counted twenty-four empty cabs.'
+    : listen.id === 'measure-taps' ? 'You counted twenty-four empty cabs with Linnet’s ruler.'
     : listen.id === 'cut' ? 'A passenger passed you the train keys.' : 'The riders know your knock.'));
   await d.say(ALBA, 'Take the little lift down to the school depot. There’s a service tunnel from there to the train. I’ll wait at the top of the stairs.');
 }

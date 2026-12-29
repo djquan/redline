@@ -112,6 +112,7 @@ async function walkway(d: Director, w: World) {
       await d.say(null, 'You tap out your count from Plover Street. A wedding ring strikes the rail in answer. By the time you light the stairs the whole handrail is humming.');
     } else if (help.id === 'pa') {
       await d.say(null, w.has('cold-air') ? 'The brass key from the hatch fits. You turn it and the headlamp lights the stairs.'
+        : w.has('measured-taps') ? 'Two empty seats in every car. The key is still in the switch. You turn the headlamp on.'
         : 'Ilyrene was right. The cab is empty. The key is still in the switch. You turn it and the headlamp lights the stairs.');
       await d.say(null, 'Your voice comes out of the ceiling in twelve cars at once. “You can get off now.”');
     } else await d.say(null, 'By the last car you’ve answered the same question a hundred times. Yes, you say again. I’ll stay till you’re out.');
