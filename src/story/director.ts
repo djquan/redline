@@ -121,6 +121,10 @@ export const DEFEAT_CHOICES = {
     text: 'Time slips back to the first blow. You can let your companions walk away alive and continue without them.',
     button: 'Let them go alive',
   },
+  'pay-hour': {
+    text: 'Mrs. Glass offers you the original bargain. Give up an hour on your next day off and the river will fit.',
+    button: 'Pay the hour',
+  },
   'stand-down': {
     text: 'Time slips back to the first blow. You can back down. Denise and the passengers will live, but she won’t help you hold the doors.',
     button: 'Leave the passengers alone',

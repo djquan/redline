@@ -17,6 +17,7 @@ export const MONSTER_LOOKS: Record<string, Look> = {
   ink: look('ooze', { tint: '#4d37a3', scale: 1.12 }),
   receiver: look('receiver', { tint: '#9d2833', scale: 1.17 }),
   'wire-eel': look('wire-eel', { tint: '#396463', scale: 1.14 }),
+  grandfather: look('grandfather', { tint: '#953322', scale: 1.18 }),
   'night-shift': look('night-shift', { tint: '#bd4031', scale: 1.24 }),
   'bell-ray': look('bell-ray', { tint: '#185eaa', scale: 1.08 }),
   'red-kite': look('red-kite', { tint: '#d33b22' }),

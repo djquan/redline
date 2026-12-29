@@ -16,6 +16,7 @@ import { delivery, momentum, parcel, runUp } from './courier';
 import { type Signal, signalSites, winchSites } from './signals';
 import { cableSites, type CableSites, Relay } from './relay';
 import { Playback } from './playback';
+import { Winding } from './winding';
 import { TimeCards } from './time-cards';
 import { decide } from './ai';
 
@@ -109,6 +110,7 @@ export const LANE = 3;
 export class Encounter {
   round = 0;
   readonly playback = new Playback();
+  readonly winding = new Winding();
   readonly timeCards = new TimeCards();
   signaledMila = false;
   order: Creature[] = [];
@@ -1219,6 +1221,7 @@ export class Encounter {
       if (this.goal.kind === 'hold' && this.round > this.goal.rounds) { this.winner = 'party'; break; }
       yield { event: { t: 'round', round: this.round } };
       yield* this.arrivals();
+      this.winding.start(this);
       yield* this.playback.record(this);
       for (;;) {
         const next = this.order.find((c) => !this.taken.has(c.id) && !c.dead);
@@ -1227,6 +1230,7 @@ export class Encounter {
         if (yield* this.turn(next)) this.taken.add(next.id);
       }
       if (!this.winner) yield* this.playback.discharge(this);
+      if (!this.winner) yield* this.winding.rewind(this);
       if (!this.winner && this.belt) yield* this.belt.advance(this);
       if (!this.winner && this.shoal && this.signaled) {
         const ray = this.creatures.find(x => x.side === 'foe' && alive(x));

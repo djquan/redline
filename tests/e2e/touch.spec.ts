@@ -20056,3 +20056,62 @@ test('the sugar tin can feed fifteen instead of returning the loan', async ({ pa
   await page.locator('.pack-views').getByText('Story').tap();
   await expect(page.locator('.story-items')).toContainText('fifteen hungry people');
 });
+
+test('the Long Table · challenge Grandfather and jam his pendulum across a reload', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 716 });
+  await openStory(page, 'spillway-1', tale(['pip', 'grukka', 'maren', 'brannoch'], w => {
+    w.end('open'); w.tale.level = 10; w.flag('esther-called');
+  }), 283, { reduceMotion: true, challenge: 'easy' });
+  await reach(page, '.marker:has-text("Silver ·")');
+  await reach(page, '[data-choice=pipe-silver]');
+  await reach(page, '[data-choice=wind-back]');
+  await reach(page, '.dialogue:has-text("between the teeth") .next');
+  await expect(page.locator('.end:visible')).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('.lesson')).toContainText('Jam clock');
+  await page.getByRole('button', { name: 'Got it' }).tap();
+  const gear = page.getByRole('tab', { name: 'Gear' });
+  await expect(gear).toHaveAttribute('title', 'Jam clock');
+  await gear.tap();
+  const fork = page.locator('[data-action=jam-clock]');
+  await fork.tap();
+  const state = () => page.evaluate(() => {
+    const { battle, stage } = window.redline;
+    const clock = stage.units.get('foe-0')?.actor.root.getObjectByName('grandfather');
+    return [!!clock?.getObjectByName('pendulum'), battle!.e.active?.turn.actions, battle!.e.goal.kind];
+  });
+  await expect.poll(state).toEqual([true, 2, 'leader']);
+  await expect(fork).toHaveCount(0);
+  await page.setViewportSize({ width: 718, height: 368 });
+  await page.reload();
+  await page.getByRole('button', { name: /^(Continue|Back to the fight)/ }).first().tap();
+  await expect(page.locator('.end:visible')).toBeVisible({ timeout: 30_000 });
+  await expect.poll(state).toEqual([true, 2, 'leader']);
+  await gear.tap();
+  await expect(fork).toHaveCount(0);
+});
+
+test('Mrs. Glass still takes an hour after losing to Grandfather', async ({ page }) => {
+  await page.setViewportSize({ width: 690, height: 636 });
+  await openStory(page, 'spillway-1', tale(['ilyrene'], w => {
+    w.end('open'); w.tale.level = 10; w.flag('esther-called');
+  }), 87, { challenge: 'hard' });
+  await reach(page, '.marker:has-text("Silver ·")');
+  await reach(page, '[data-choice=pipe-silver]');
+  await reach(page, '[data-choice=wind-back]');
+  await reach(page, '.dialogue:has-text("between the teeth") .next');
+  const end = page.locator('.end:visible'), loss = page.locator('.modal:visible');
+  for (let i = 0; i < 20; i++) {
+    await end.or(loss).first().waitFor();
+    if (await loss.count()) break;
+    await end.tap();
+    await page.waitForTimeout(300);
+  }
+  await expect(loss).toContainText('Mrs. Glass');
+  await page.getByRole('button', { name: 'Pay the hour' }).tap();
+  await expect(page.locator('.dialogue')).toContainText('as agreed');
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.dialogue')).toContainText('as agreed');
+  await reach(page, '.dialogue:has-text("One turn left") .next');
+  await expect.poll(async () => (await saved(page)).tale.flags).toEqual(expect.arrayContaining(['day-off', 'glass-key']));
+});

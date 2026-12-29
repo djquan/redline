@@ -93,6 +93,7 @@ async function soup(d: Director, w: World) {
   }
   await d.look(stall.at, 0.67);
   await d.say(JOE, w.has('joe-home') ? 'I tried the old stove when I got home. There was a pot of water on it, just coming to the boil.'
+    : w.has('hours-returned') ? 'First day off. I had breakfast in a café. Waited twenty minutes for the toast and enjoyed every one of them.'
     : w.has('day-off') ? 'I heard what you gave up to keep the water back. Here. Strongest coffee I can make without a permit.'
     : w.has('club-paid') ? 'At last. A customer with an account in good standing.' : 'The one in the red scarf? Got a job for them if they’d like one.');
   await d.say(JOE, 'I’m looking for somebody who knows what things look like from the other side of the counter.');

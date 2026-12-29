@@ -118,6 +118,7 @@ export function cityPapers(t: Tale) {
       : has('first-twenty') ? 'May is by the mail cart at Union Market. Show her the packet before choosing a crew.'
       : has('heard-flowers') ? 'You spoke with April’s daughter May on the phone. Bring the packet when you meet her at Union Market.'
       : 'Two seeds from the Walking Orchard. Find the daughters of April Flowers. They used to read to the dogs.' });
+  if (has('hours-returned')) items.push({ icon: 'note', name: 'Bent oyster fork', text: 'A little gold dust between the tines. Joe used it to pry a week’s worth of lunch breaks out of Grandfather.' });
   if (has('joe-dinner')) items.push({ icon: 'note', name: 'Dinner for twelve', text: has('joe-home')
     ? 'Joe Thursday has his kitchen back. Mrs. Glass kept the good pan.'
     : has('soup-witness') ? 'Joe Thursday, the twelfth guest, offered to be a witness against the club.'

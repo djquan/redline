@@ -372,6 +372,8 @@ export function actionsFor(e: Encounter, c: Creature): Action[] {
       },
     });
   }
+  const fork = e.winding.action(e, c);
+  if (fork) add(fork);
   if (e.timeCards.waiting) for (const action of e.timeCards.actions(e, c)) add(action);
   const sendBack = e.playback.action(e, c);
   if (sendBack) add(sendBack);

@@ -67,3 +67,15 @@ for (const blue of ['flap', 'rota']) {
       ? 'Sprat conducted the school choir. Every bell ray made it home.' : undefined);
   });
 }
+
+for (const yieldHour of [false, true]) test('Grandfather · ' + (yieldHour ? 'concede an hour' : 'win back stolen breaks'), async () => {
+  const { tale, problems, fights } = await read(83, { fullCampaign: true, through: 'spillway-1', quit: 0.1,
+    visit: ids => ids.find(id => id === 'inspect-silver'),
+    lean: cs => cs.find(c => c.id === 'pipe-silver' || c.id === 'wind-back')?.id,
+    play: (_, __, ___, defeat) => defeat === 'pay-hour' && yieldHour ? { falls: 1, fallen: [], living: 0, yielded: true } : undefined });
+  expect(problems).toEqual([]);
+  expect(fights.at(-1)?.foes[0]?.id).toBe('grandfather');
+  expect(tale.flags.includes('day-off')).toBe(yieldHour);
+  expect(tale.flags).toContain('glass-key');
+  expect(cityPapers(tale).some(p => p.name === 'Bent oyster fork')).toBe(!yieldHour);
+});

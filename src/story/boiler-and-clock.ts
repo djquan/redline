@@ -100,6 +100,12 @@ export const TURBINE: Chapter['play'] = async (d, w) => {
 const host: Required<Speaker> = {
   name: 'Mrs. Glass', look: { ...TRAVELLER, hair: '#e2ceaf', cloth: '#521635', accent: '#efbb48', features: ['glasses', 'mantle'] },
 };
+const collectors: Cast[] = [
+  { id: 'grandfather', at: { x: 9, y: 6 }, hpByParty: [24, 39, 55, 72], easeBy: [2, 1] },
+  { id: 'red-kite', at: { x: 13, y: 5 } },
+  { id: 'red-kite', at: { x: 13, y: 8 } },
+  { id: 'red-kite', at: { x: 16, y: 6 }, round: 2 },
+];
 const waiters = [here(JOE, 'joe', 9, 6, 10, 5), here(host, 'host', 10, 5, 9, 6)];
 
 export const LONG_HOUR: Chapter['play'] = async (d, w) => {
@@ -127,8 +133,31 @@ export const LONG_HOUR: Chapter['play'] = async (d, w) => {
     ...only(w.has('silver-twelve'), { id: 'all-hour', text: 'Ask each of the twelve who walked out for five minutes.' }),
     { id: 'day-off', text: 'Give up an hour. Use it to hold the river.', why: 'Lose an hour on your next day off' },
     { id: 'clock-deal', text: '“What would you do with your own hour, Mrs. Glass?”' },
+    { id: 'wind-back', text: '“Where do all the missed lunch breaks go?”', why: 'Optional boss · Win back the staff’s time' },
   ]);
-  if (hour.id === 'clock-deal') {
+  if (hour.id === 'wind-back') {
+    await d.say(JOE, 'Back of the clock. They dock you a minute for every plate you chip. Ten if it’s got a little gold rim. Ever served soup on a moving train?');
+    await d.say(host, 'Grandfather keeps the minutes. If you can get them out of him, I’ll put in an hour of my own.');
+    await d.crowd([]);
+    await d.meet(collectors);
+    await d.look({ x: 9.5, y: 6.5 }, 0.69);
+    await d.say(null, 'A door opens under the dial. Out steps a second clock in white spats. The sound of ticking fills your mouth.');
+    await d.say(null, 'Joe slides a fistful of oyster forks down the table. “He winds himself back every round. Get a fork between the teeth. And mind that pendulum!”');
+    const result = await d.fight(collectors, { kind: 'leader', id: 'foe-0' }, undefined, 'pay-hour');
+    w.afterFight(result);
+    await d.crowd(waiters);
+    await d.look({ x: 9.3, y: 5.5 }, 0.82);
+    if (result.yielded) {
+      w.flag('day-off');
+      await d.say(host, 'The first hour of your next day off, as agreed. Joe, will you put those forks back?');
+    } else {
+      w.flag('hours-returned');
+      await d.say(null, 'A fine rain of brass discs. Each has a name on one side and a number of minutes on the other. Joe holds out his apron to catch them.');
+      await d.say(JOE, 'Forty minutes for Annie. Two hours for Len. Good lord. I can take a whole week.');
+      await d.say(host, 'The river can have my hour. I’ll wash up. Where do the aprons live?');
+      w.did('You won back the lunch breaks at the Annuity Club. Joe has a week off.');
+    }
+  } else if (hour.id === 'clock-deal') {
     await d.say(host, 'I’d have liked to finish my dinner. My husband always ordered for us. Then he died and I carried on having what he liked.');
     const meal = await d.choose(JOE, 'What shall I put on the stove?', [
       { id: 'glass-ask', text: '“Why don’t you ask her?”' },

@@ -3,6 +3,7 @@ import { mudhook } from './mudhook';
 import { receiver } from './receiver';
 import { wireEel } from './wire-eel';
 import { nightShift } from './night-shift';
+import { grandfather } from './grandfather';
 import { bellRay } from './bell-ray';
 import { redKite } from './red-kite';
 import { hearthCrab } from './hearth-crab';
@@ -337,6 +338,7 @@ export function buildBeast(look: Look): Beast {
     case 'receiver': return receiver(tint);
     case 'wire-eel': return wireEel(tint);
     case 'night-shift': return nightShift(tint);
+    case 'grandfather': return grandfather(tint);
     case 'bell-ray': return bellRay(tint);
     case 'red-kite': return redKite(tint);
     case 'hearth-crab': return hearthCrab(tint);

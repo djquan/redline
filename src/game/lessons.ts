@@ -24,6 +24,11 @@ export const LESSONS: Record<string, Lesson> = {
     text: () => 'Damage a washer or trip it to open its coin slot. Stand beside it and use Return quarter under Skills to stop it intact. The party has one quarter.',
     when: e => e.sockQuarter,
   },
+  winding: {
+    title: 'Stop the clock',
+    text: () => 'Grandfather heals up to a fifth of his health each round. One hero within 30 feet can use Gear → Jam clock to stop it for that round.',
+    when: e => e.creatures.some(c => c.look.body === 'grandfather' && alive(c)),
+  },
   'time-cards': {
     title: 'A time card came loose',
     text: (_, __, e) => `Open Gear. Clock ${e.timeCards.waiting} out to hurt the stove and slow it down. Or borrow an hour for one extra action. The party shares this card.`,
