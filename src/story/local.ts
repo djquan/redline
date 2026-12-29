@@ -22,7 +22,7 @@ const BARD: Required<Speaker> = { name: 'The goblin on the table', look: { ...as
 const ELF: Required<Speaker> = { name: 'The young elf', look: as('ilyrene').look };
 const WIFE: Required<Speaker> = { name: HESSA.name, look: { ...HESSA.look, skin: '#e0a878', features: ['red-scarf'] } };
 const VREKA: Required<Speaker> = { name: 'Vreka', look: PACK[0]!.look! };
-const LINNET: Required<Speaker> = { name: 'Linnet', look: { ...TRAVELLER, skin: '#f6c9a4', hair: '#c98a3e', cloth: '#35568a', scale: 0.92 } };
+const LINNET: Required<Speaker> = { name: 'Linnet', look: { ...TRAVELLER, skin: '#f6c9a4', hair: '#c98a3e', cloth: '#35568a', features: ['braids'], scale: 0.92 } };
 
 const stand = (who: Required<Speaker>, x: number, y: number, facing: Bystander['facing']): Bystander => ({ ...who, at: { x, y }, facing });
 
@@ -366,36 +366,39 @@ const LECTURE: Stop = {
     const seats = [[4, 6], [6, 6], [12, 6], [14, 6], [16, 6], [5, 8], [13, 8], [15, 8], [17, 8]] as const;
     const readers = crowd(10, [4, 5, 14, 1], board);
     const audience: Bystander[] = [
-      { ...stand(ELF, 11, 2, { x: 13, y: 8 }), holding: { main: 'chalk' } },
-      { ...stand(VELL, 8, 6, board), seated: 'scribe' },
-      { ...stand(LINNET, 18, 11, board), lift: 0.75, holding: { off: 'toll-book' } },
+      { id: 'extra-lecturer', ...stand(ELF, 11, 2, { x: 13, y: 8 }), holding: { main: 'chalk' } },
+      { id: 'extra-scribe', ...stand(VELL, 8, 6, board), seated: 'scribe', look: { ...VELL.look, features: ['academy-stole', 'glasses'] } },
+      { id: 'extra-student', ...stand(LINNET, 18, 11, board), lift: 0.75, holding: { off: 'toll-book' } },
       ...seats.map(([x, y], i): Bystander => ({ ...readers[i]!, at: { x, y }, seated: i % 4 ? 'reader' : 'bench' })),
       { ...readers[9]!, at: { x: 2, y: 7 }, holding: { off: 'toll-book' } },
     ];
     const passenger = { id: 'abernathy', ...stand(ABERNATHY, 10, 0, { x: 10, y: 2 }) };
     await d.crowd(audience);
     await d.look({ x: 10.4, y: 4.08 }, 1.02, { line: 2, at: { x: 11.5, y: 2.35 }, wide: 0.62 });
-    await d.say(null, 'Rain on tall windows. There’s a committee, on benches, and most of them have brought something else to read.', 'At the front, a young elf in a hat that’s slightly too good for her is holding a piece of chalk as if somebody might take it away.');
-    await d.say(who, 'Oh, look at her. She’s got notes. She’s going to be so good.');
-    await d.say(who, 'The red hood is Osric Vell. He’s the only one writing anything down. And that’s Linnet, by the stairs. She’s nineteen, and she believes everything I say.');
+    await d.say(null, 'Rain on tall windows. There’s a committee, on benches, and most of them have brought something else to read.', 'At the board, Ilyrene Vash, eleven years younger. She holds a piece of chalk as if somebody might take it away.');
+    await d.say({ ...who, acting: 'vell-writing' }, 'Osric Vell. The red hood. I was so pleased to see him taking notes. He’s even put down where I coughed.');
+    await d.look({ x: 18.5, y: 11.5 }, 0.55, { acting: 'on-the-stairs' });
+    await d.say(null, '“There’s my student. Linnet.” Ilyrene lowers her voice. “I saved her a seat in front. She said she could see more from the stairs.”');
     await d.look({ x: 11, y: 2.5 }, 0.66);
     await d.say(ELF, '“Shady Grove. Rockville. Twinbrook.”');
     await d.look({ x: 10.5, y: 1.5 }, 0.76);
     await d.openExit();
     await d.crowd([passenger, ...audience]);
-    await d.say(null, 'The blackboard opens down the middle. Three inches of daylight. You can see a woman in a wet coat, both shoulders, and the people standing beside her.');
-    await d.say(ABERNATHY, 'Excuse me, dear. Is this my stop?');
-    const c = await d.choose(null, 'The young elf has gone white. She’s reaching for the edge of the door, to shut it.', [
-      { id: 'hold', text: 'Get there first. Hold it open.' }, { id: 'answer', text: 'Let her shut it. But go and answer the question, Ilyrene.' }, { id: 'linnet', text: 'Never mind the door. Go and talk to the girl by the stairs.' },
+    await d.say(null, 'The blackboard opens down the middle. A gap three inches wide. Somehow you can see a woman in a wet coat from shoulder to shoulder, and the people on either side of her.');
+    await d.say({ ...ABERNATHY, to: ELF }, 'Excuse me, dear. Is this my stop?');
+    const c = await d.choose(null, 'Young Ilyrene turns to the board. She’s about to shut the door.', [
+      { id: 'hold', text: 'Get there first. Hold it open.' }, { id: 'answer', text: 'Ilyrene, answer her before it shuts.' }, { id: 'linnet', text: 'Take Ilyrene to Linnet on the stairs.' },
     ]);
     if (c.id === 'linnet') {
       await d.walk('ilyrene', [{ x: 16, y: 11 }]);
-      await d.look({ x: 17, y: 11 }, 0.75);
-      await d.say(null, 'Linnet has seen it. She’s holding on to the banister with both hands. An elf she knows very well comes up the stairs toward her, eleven years older, in the same hat.');
-      await d.say(who, 'In about a month they’re going to ask you what you saw. I’ll have told them that it was a trick of the light. You’re going to tell them the truth, because I taught you to, and I’m going to be horrible about it.');
-      await d.say(LINNET, 'For how long?');
-      await d.say(who, 'Eleven years. Tell them anyway. It’s the best work that either of us ever does.');
-      await d.say(LINNET, 'I’d rather like to do my best work a little later than nineteen. May I borrow your ruler?');
+      const professor = { ...who, to: LINNET, acting: 'by-the-rail' as const };
+      const pupil = { ...LINNET, to: who, acting: 'by-the-rail' as const };
+      await d.look({ x: 17, y: 11 }, 0.75, { acting: 'by-the-rail' });
+      await d.say(null, 'Linnet looks over the banister at her professor, then back at the board. Two identical hats. She checks again.');
+      await d.say(professor, 'In a month the committee will ask what you saw. I’ll say it was a trick of the light. You’ll tell them the truth, just as I taught you. And I’ll let you stand there alone.');
+      await d.say(pupil, 'For how long?');
+      await d.say(professor, 'Eleven years. I’m sorry, Linnet. Tell them anyway. It’s the best work either of us ever does.');
+      await d.say(pupil, 'I’d rather like to do my best work a little later than nineteen. May I borrow your ruler?');
       await d.look({ x: 17, y: 11 }, 0.75, { acting: { nightRegister: 'lecture', borrowed: true } });
       await d.say(null, 'On the inside cover of her notebook Linnet draws the gap to scale. Between the two lines she writes down what the woman said.');
       w.flag('linnet'); w.regard('ilyrene', 3); w.did('Ilyrene told her student to tell on her.');
@@ -412,13 +415,15 @@ const LECTURE: Stop = {
       w.flag('hands'); w.flag('alighted'); w.did('You held a door, and somebody got off.');
       await chorus(d, w, { maren: 'It stopped dead. You can hold it. All this time, and you can just hold it.', pip: 'It was only a door. All that, and it’s only a door.', brannoch: 'He got off. Did you see? He just stepped off.', fizzwick: 'That’s the verse! That’s the verse where it turns round!', grukka: 'So it can be held. Good. I like knowing that about a thing.' }, 1);
     }
-    await d.walk('ilyrene', [{ x: 10, y: 2 }]);
-    await d.look({ x: 10.5, y: 1.5 }, 0.76);
-    await d.say(null, c.id === 'hold' ? 'The woman in the wet coat hasn’t moved. She’s still waiting to be told. Ilyrene goes up to the gap.' : 'Ilyrene goes up to the gap, past herself, and puts her face close to it.');
-    await d.say(who, 'No. It isn’t, I’m sorry. What’s your name? Where do you get off?');
-    await d.say({ ...ABERNATHY, name: 'Mrs. Abernathy' }, 'Abernathy. Van Ness. It’s only that I’ve left the dog.');
-    await d.say(who, 'Mrs. Abernathy, somebody’s about to shut this door on you. It’s me. I’m going to be eleven years. I’ll know you when I see you.');
-    await d.say({ ...ABERNATHY, name: 'Mrs. Abernathy' }, 'Oh, that’s all right. You’ve got a very honest hat.');
+    await d.walk('ilyrene', [{ x: 9, y: 1 }]);
+    const professor = { ...who, to: ABERNATHY, acting: 'through-the-slate' as const };
+    const neighbor = { ...ABERNATHY, name: 'Mrs. Abernathy', to: who, acting: 'through-the-slate' as const };
+    await d.look({ x: 10.5, y: 1.5 }, 0.76, { acting: 'through-the-slate' });
+    await d.say(null, c.id === 'hold' ? 'The woman in the wet coat hasn’t moved. She’s still waiting to be told. Ilyrene goes up to the gap.' : 'Ilyrene slips past her younger self. The woman in the wet coat is still waiting for an answer.');
+    await d.say(professor, 'No, I’m sorry. What’s your name? Where do you get off?');
+    await d.say(neighbor, 'Abernathy. Van Ness. I left the hall light on for the dog. He’s afraid of thunder.');
+    await d.say(professor, 'I shut this door on you, Mrs. Abernathy. It’s taken me eleven years to come back and answer you. I’ll know you on the train.');
+    await d.say(neighbor, 'And I’ll know you, dear. You’ve got a very honest hat.');
     w.flag('abernathy'); w.regard('ilyrene', 3); if (c.id === 'answer') w.did('Ilyrene answered the question.');
   },
   async missed(d, w) {

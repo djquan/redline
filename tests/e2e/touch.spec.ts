@@ -9277,6 +9277,20 @@ for (const route of ['linnet', 'answer', 'hold'] as const) {
     });
     const talk = page.locator('.dialogue:visible'), speaker = page.locator('.speaker-name');
     await expect(talk).toContainText('Rain on tall windows');
+    const framed = (...ids: string[]) => page.evaluate(ids => {
+      const { stage } = window.redline;
+      const label = document.querySelector('.speaker-name')?.getBoundingClientRect();
+      const faces: number[] = [];
+      return ids.every(id => {
+        const root = stage.units.get(id)?.actor.root, head = root?.getObjectByName('head');
+        if (!root?.visible || !head) return false;
+        const p = stage.project(head.getWorldPosition(head.position.clone()));
+        if (faces.some(x => Math.abs(p.x - x) < 65)) return false;
+        faces.push(p.x);
+        return document.elementFromPoint(p.x, p.y) === stage.renderer.domElement
+          && (!label || p.x < label.left || p.x > label.right || p.y < label.top || p.y > label.bottom);
+      });
+    }, ids);
     expect(await state()).toEqual({ open: false, passenger: false });
     const lecture = () => page.evaluate(() => {
       const { world } = window.redline.stage;
@@ -9295,6 +9309,12 @@ for (const route of ['linnet', 'answer', 'hold'] as const) {
       const p = stage.project(chalk.getWorldPosition(chalk.position.clone()));
       return Math.abs(p.x - innerWidth / 2) < 140 && p.y > 75 && p.y < document.querySelector('.dialogue')!.getBoundingClientRect().top - 40;
     })).toBe(true);
+    await talk.locator('.next').tap();
+    await expect(talk).toContainText('Osric Vell');
+    await expect.poll(() => framed('ilyrene', 'extra-scribe')).toBe(true);
+    await talk.locator('.next').tap();
+    await expect(talk).toContainText('Linnet');
+    await expect.poll(() => framed('extra-student')).toBe(true);
     await reach(page, '.dialogue:has-text("blackboard opens") .next');
     await expect(speaker).toHaveText('A woman in a drenched coat');
     expect(await state()).toEqual({ open: true, passenger: true });
@@ -9316,6 +9336,11 @@ for (const route of ['linnet', 'answer', 'hold'] as const) {
       await talk.locator('.next').tap();
       await expect(speaker).toHaveText('Ilyrene Vash');
       expect(await page.evaluate(() => window.redline.stage.units.get('ilyrene')?.actor.root.position.x)).toBe(33);
+      await expect.poll(() => framed('ilyrene', 'extra-student')).toBe(true);
+      await page.setViewportSize({ width: 344, height: 585 });
+      await talk.locator('.next').tap();
+      await expect(speaker).toHaveText('Linnet');
+      await expect.poll(() => framed('ilyrene', 'extra-student')).toBe(true);
       await advanceTo(page, '.dialogue:has-text("inside cover") .next');
       for (const [width, height] of [[704, 850], [344, 585], [751, 390]] as const) {
         await page.setViewportSize({ width, height });
@@ -9341,6 +9366,10 @@ for (const route of ['linnet', 'answer', 'hold'] as const) {
     await reach(page, '.dialogue:has-text("Where do you get off") .next');
     await expect(speaker).toHaveText('Mrs. Abernathy');
     await expect(talk).toContainText('Van Ness');
+    await expect.poll(() => framed('ilyrene', 'abernathy')).toBe(true);
+    await page.setViewportSize({ width: 751, height: 390 });
+    await talk.locator('.next').tap();
+    await expect.poll(() => framed('ilyrene', 'abernathy')).toBe(true);
     expect(await state()).toEqual({ open: true, passenger: true });
   });
 }

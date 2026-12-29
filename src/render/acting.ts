@@ -66,6 +66,7 @@ import { coldPocket } from './one-way';
 import { lastEvening } from './last-evening';
 import { atTheFire, shieldWork, tieKnots } from './camp-acting';
 import { closingTime, kettleShot, lastOrder, longTable, oneDrink } from './kettle-acting';
+import { atTheLecture } from './lecture';
 import { lastCar } from './last-car';
 import { fareGate } from './fare-gate';
 import { bellAnswer, thornwoodShot } from './thornwood-acting';
@@ -586,6 +587,7 @@ export function performanceFor(shot: ActingShot, at: THREE.Vector3, cast: Readon
       const captain = cast.get('extra-0')?.actor;
       return captain && stillUp(at, cast, captain);
     }
+    case 'vell-writing': case 'on-the-stairs': case 'by-the-rail': case 'through-the-slate': return atTheLecture(shot, at, cast);
     case 'aldis': case 'under-gate': {
       const boy = cast.get('extra-1')?.actor;
       return player && boy && underGate(shot === 'under-gate', at, cast, player.actor, boy, set);

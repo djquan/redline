@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import type { LectureShot } from '../story/director';
+import { e, frame, turn, type Performance, type Performer } from './performance';
 import { batchSolids, box, cyl, glow, mat } from './solids';
 
 function chalkLettering() {
@@ -208,4 +210,45 @@ export function lectureDesk() {
   cyl(desk, 0.14, 0.21, 0.25, 0.12, 0, 0.47, green, 8);
   cyl(desk, 0.16, 0.16, 0.06, 0.12, 0.25, 0.47, gold, 8);
   return batchSolids(desk, [leather, green, paper, gold]);
+}
+
+/** Leave the other readers in their seats while we follow Ilyrene's gaze. */
+export function atTheLecture(shot: LectureShot, at: THREE.Vector3, cast: ReadonlyMap<string, Performer>): Performance | undefined {
+  const notes = shot === 'vell-writing', alone = shot === 'on-the-stairs', door = shot === 'through-the-slate';
+  const elf = cast.get('ilyrene');
+  const listener = cast.get(notes ? 'extra-scribe' : door ? 'abernathy' : 'extra-student')?.actor;
+  if (!elf || !listener) return;
+  const hidden: THREE.Object3D[] = [];
+  elf.actor.root.traverseVisible(o => { if (o.userData.gear) hidden.push(o); });
+  if (elf.ring.visible) hidden.push(elf.ring);
+  const foreground = door && cast.get('extra-lecturer')?.actor.root;
+  if (foreground && foreground.visible) hidden.push(foreground);
+  for (const o of hidden) o.visible = false;
+  const here = listener.root.position;
+  const restore = notes ? elf.actor.takeMark(here.x + 2.23, here.z - 1.37, 0.09, {})
+    : door ? elf.actor.takeMark(here.x - 1.7, here.z + 1.69, 1.43, {})
+    : alone ? undefined : elf.actor.takeMark(33, 24.6, 1.49, {});
+  const turnBack = notes ? undefined : listener.takeMark(here.x, here.z, alone ? 0.35 : 0.09, {});
+  if (!notes && !door) here.y = 0.75;
+  const glance = turn(elf.actor, 'head', notes ? e(0.36, -0.61) : e(-0.06, 0.35),
+    notes ? e(0.01, -0.36, -0.09) : e(door ? -0.09 : -0.15, 0.44, -0.06));
+  const answer = turn(listener, 'head', e(0.06, -0.29), notes ? e(0.4, 0.07) : e(alone ? -0.08 : 0.02, -0.39, 0.04));
+  if (alone) at.copy(here);
+  else at.lerpVectors(elf.actor.root.position, here, 0.5);
+  at.y = door ? 1.35 : notes ? 1.18 : alone ? 1.77 : 1.56;
+  let t = 0;
+  return {
+    nameSide: 'above',
+    framing: alone ? frame(4.4, 4.35) : notes ? frame(5.62, 4.59) : door ? frame(6.09, 4.29) : frame(6.84, 4.13),
+    tick(dt, still) {
+      t = still ? 2 : t + dt;
+      const beat = THREE.MathUtils.smoothstep(t, 0.11, 0.92);
+      if (!alone) glance(beat);
+      answer(beat);
+    },
+    dispose() {
+      restore?.(); turnBack?.();
+      for (const o of hidden) o.visible = true;
+    },
+  };
 }
