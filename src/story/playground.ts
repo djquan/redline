@@ -127,3 +127,16 @@ export function partyGame(t: Tale) {
   const id = t.flags.find(f => f.startsWith('ball-game-'))?.slice('ball-game-'.length);
   if (id && Object.hasOwn(games, id) && Object.hasOwn(MASTERWORKS, id)) return { toy: id, ...games[id]!, tool: MASTERWORKS[id]!.name };
 }
+
+/** Em writes on the cake paper or, if a different promise took that moment, on the postcard. */
+export function supperGift(t: Tale) {
+  if (t.flags.includes('bring-game')) return partyGame(t)?.toy;
+  if (t.flags.includes('bring-flame')) return 'candle';
+  if (t.flags.includes('bring-recipe')) return 'recipe';
+}
+
+export function supperNews(id: string) {
+  if (id === 'candle') return 'The candle came. It took two goes. Wish you’d seen it.';
+  if (id === 'recipe') return 'I fed twenty on your recipe. I had to do the washing up in the bath.';
+  if (Object.hasOwn(games, id)) return games[id]!.rematch;
+}

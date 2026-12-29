@@ -1,3 +1,4 @@
+import { supperGift, supperNews } from './playground';
 import { hourNote, keptHour } from './hour-post';
 import { carNews, workCars, type WorkCar } from './work-car';
 import { hillNews, loads, markedLoad, type Load } from './hill-map';
@@ -19,6 +20,7 @@ export interface ReturnCard {
   sign: keyof typeof signatures;
   guest?: Mate;
   hour?: string;
+  supper?: string;
   drove: boolean;
   hill?: Load;
   car?: WorkCar;
@@ -66,6 +68,8 @@ export function newsFromEm(card: ReturnCard) {
   const { desk, room, city, guest, sign, drove } = card;
   const back = [streets[city]];
   if (guest) back.push(guests[guest]);
+  const supper = card.supper && supperNews(card.supper);
+  if (supper) back.push(supper);
   if (drove) back.push('Your pupil’s teaching two more. They stop the train exactly an inch short. Is that the way you do it?');
   if (card.height === 'door') back.push('Birdie’s grown two inches. There’s a new line on the door every Sunday. The ones with ears are the cat.');
   else if (card.height === 'ribbon') back.push('Birdie’s outgrown the ribbon by two inches. She cut it in half this morning. She’s wearing a bow in each plait.');
@@ -90,6 +94,7 @@ export function validReturnCard(c: ReturnCard): boolean {
     && typeof c.room === 'string' && Object.hasOwn(GIFTS, c.room)
     && typeof c.city === 'string' && Object.hasOwn(streets, c.city)
     && typeof c.sign === 'string' && Object.hasOwn(signatures, c.sign)
+    && (c.supper === undefined || (typeof c.supper === 'string' && !!supperNews(c.supper)))
     && (c.car === undefined || workCars.includes(c.car))
     && (c.dog === undefined || (c.dog === true && c.car !== undefined))
     && (c.hill === undefined || loads.includes(c.hill))
@@ -108,12 +113,13 @@ export function fileCard(book: { returns: ReturnCard[] }, t: Tale) {
   const sign = (Object.keys(signatures) as ReturnCard['sign'][]).find(key => has('em-' + key));
   if (!desk || !room || !city || !sign) return;
   const guest = MATES.find(m => has('early-' + m) && t.bonds[m].standing !== 'dead');
+  const supper = guest || has('send-sign') ? supperGift(t) : undefined;
   const hour = guest && keptHour(guest, t.flags);
   const height = has('height-door') ? 'door' : has('height-ribbon') ? 'ribbon' : undefined;
   const car = has('relief-shift') && workCars.find(key => has('car-' + key));
   const hill = has('map-aboard') && markedLoad(t);
   const card: ReturnCard = { end, word: word.id, to: t.you.name, desk, room, city, sign,
-    ...(guest && { guest }), ...(hour && { hour }), drove: has('drove-one'), ...(height && { height }), ...(hill && { hill }),
+    ...(guest && { guest }), ...(hour && { hour }), ...(supper && { supper }), drove: has('drove-one'), ...(height && { height }), ...(hill && { hill }),
     ...(car && { car }), ...(car && has('yellow-dog') && { dog: true }) };
   book.returns = [card, ...book.returns.filter(c => c.word !== card.word)];
   return card;

@@ -23528,6 +23528,8 @@ for (const [m, key, reply, width, height] of [
       w.flag('early-' + m);
       w.flag('birthday-list');
       if (key === 'press' || key === 'weather') {
+        w.flag('bring-game');
+        w.flag('ball-game-glasshouse');
         for (const flag of ['wire-post', 'loft-quilt', 'em-family', 'city-flats']) w.flag(flag);
       }
     }), 7, { largeText: true, reduceMotion: key !== 'wind', pace: key === 'wind' ? 1.25 : 12 });
@@ -23596,6 +23598,7 @@ for (const [m, key, reply, width, height] of [
       await page.getByRole('button', { name: 'Dead Letters' }).tap();
       await page.locator('.night-mail summary').tap();
       await expect(note).toHaveAttribute('data-from', m);
+      await expect(page.locator('.night-mail[open]')).toContainText('My bean got out');
     }
   });
 }

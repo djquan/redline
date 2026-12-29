@@ -153,3 +153,22 @@ test('an enclosure cannot belong to a different guest, or to nobody', () => {
     expect(() => importSave(raw)).toThrow();
   }
 });
+
+test('Em sends the birthday news when another promise takes the last window', () => {
+  for (const [promise, words] of [
+    ['bring-game', 'My bean got out'], ['bring-recipe', 'twenty'], ['bring-flame', 'two goes'],
+  ] as const) {
+    const { book, t } = post();
+    t.flags.push('last-word-rope', 'ball-game-glasshouse', promise);
+    const told = fileCard(book, t)!;
+    expect(newsFromEm(told).back.join(' ')).not.toContain(words);
+    for (const flag of ['early-maren', 'send-sign']) {
+      t.flags.push(flag);
+      fileCard(book, t);
+      const card = importSave(JSON.stringify(book)).returns[0]!;
+      expect(newsFromEm(card).back.join(' ')).toContain(words);
+      t.flags.pop();
+    }
+    expect(() => importSave(JSON.stringify({ ...book, returns: [{ ...told, supper: 'constructor' }] }))).toThrow();
+  }
+});
