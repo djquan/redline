@@ -14,7 +14,7 @@ import { type Cab, dressCars, lendCarriage, seatDrivers, takingTheStrain } from 
 import { rollingRoad, transferSlip } from './depot';
 import { RAIL_START, RAIL_END } from '../rules/trolley';
 import { separateCopies } from './carbon';
-import { compareForms, schoolThings, underFlap } from './school-bag';
+import { compareForms, schoolThings, toothReceipt, underFlap } from './school-bag';
 import { marketLift, matchingFives, schoolBag } from './market-lift';
 import { flowersCase } from './flowers-case';
 import { insoles, recordSleeve, timeCard } from './mornings';
@@ -1139,6 +1139,7 @@ export class Stage {
     if (typeof shot === 'object' && 'survey' in shot) return this.insert(purchaseOrder(shot.survey, shot.reading));
     if (shot === 'four-fares') return this.insert(fourFares());
     if (typeof shot === 'object' && 'hem' in shot) return this.insert(queensHem(shot.hem, shot.sewn));
+    if (shot === 'tooth-receipt') return this.insert(toothReceipt());
     if (shot === 'bag-contents') return this.insert(schoolThings());
     if (shot === 'bag-corner' || shot === 'bag-signed') return this.insert(underFlap(shot === 'bag-signed'));
     if (shot === 'separate-copies') return this.insert(separateCopies());

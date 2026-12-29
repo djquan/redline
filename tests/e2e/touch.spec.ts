@@ -16965,6 +16965,14 @@ test('Nine Today · read the flags with Grukka and share the prize in a tie', as
   await reach(page, '.dialogue:has-text("Where do I sign") .next');
   await expect(line).toContainText('The S still tilts');
   await expect.poll(() => readableInsert(page, 'sylvie-receipt')).toBe(true);
+  await advanceTo(page, '.dialogue:has-text("one tooth") .next');
+  await expect.poll(() => readableInsert(page, 'tooth-receipt')).toBe(true);
+  await expect.poll(() => page.evaluate(() => window.redline.stage.world.getObjectByName('tin-lid')?.rotation.x)).toBeLessThan(-1.5);
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect.poll(() => readableInsert(page, 'tooth-receipt')).toBe(true);
+  await reach(page, '.dialogue:has-text("still in business") .next');
+  expect(await readableInsert(page, 'tooth-receipt')).toBe(false);
   await reach(page, '[data-choice=cake-stay]');
   await reach(page, '.dialogue:has-text("One flame") .next');
   const t = (await saved(page)).tale;

@@ -155,16 +155,25 @@ async function bag(d: Director, w: World) {
     await d.look({ x: 12, y: 4 }, 0.54, { acting: 'bag-signed' });
     await d.say(null, 'She signs beside the little purple letters under the flap. The S still tilts to the left.');
     w.flag('bag-home');
+    await d.say(null, 'Sylvie takes a little green tin out of the bottom. Birdie spins the lock to their father’s birthday. It clicks open.');
   } else if (w.has('tell-bag')) {
     await d.say(SYLVIE, 'I had a note from Luz about my bag. I told her she could keep the bag. I’d just like the little tin from the bottom.');
   } else if (w.has('bag-home')) {
     await d.say(SYLVIE, 'We opened my old bag last night. Birdie knew the combination on the tin. I’d been trying my birthday. It was Dad’s.');
   } else await d.say(SYLVIE, 'We sat up till midnight going through my old sewing things. One of us knew what everything was for and it took years off the other one.');
-  if (w.has('call-niles')) await d.say(SYLVIE, 'Dad rang in the middle of it. Asked me if I was warm enough.');
+  if (w.has('call-niles')) await d.say(SYLVIE, 'Dad rang last night just to ask me if I was warm enough.');
   if (w.has('call-sylvie')) await d.say(SYLVIE, 'I played the message for Birdie. She’d like it known she’s never lost a coat in her life.');
-  if (w.has('bag-home') || w.has('tell-bag')) await d.say(SYLVIE, 'I used to put teeth in that tin. I’ve got a use for it again.');
-  await d.say(SYLVIE, w.has('city-flats') ? 'She likes having the buses right outside. Got up at six to wave at the drivers.'
-    : 'She tried the little room. Came and got in with me about three. I was very glad she did.');
+  if (w.has('bag-home')) {
+    await d.look({ x: 12, y: 4 }, 0.6, { acting: 'tooth-receipt' });
+    await d.say(null, 'Birdie has a slip of paper for the tin. “Received from Birdie Bell, one tooth. Bottom left. Two silver.”');
+    await d.say(SYLVIE, 'Dad. You paid me two silver for that very tooth.');
+    await d.say(NILES, 'Two different girls came to my counter. I paid them both.');
+    await d.say(null, 'Birdie tests the next one with her tongue.');
+    await d.say(BIRD, 'Are you still in business?');
+    await d.say(NILES, 'I open at nine on Monday. Gives me Sunday to find the money.');
+  } else if (w.has('tell-bag')) await d.say(SYLVIE, 'I used to keep my teeth in that tin. Birdie wants it for the money Dad gave her.');
+  await d.say(SYLVIE, w.has('city-flats') ? 'Birdie likes having the buses right outside. Got up at six to wave at the drivers.'
+    : 'Birdie tried the little room. Came and got in with me about three. I was very glad she did.');
   if ((w.has('cup-loop') || w.has('cup-ear')) && !w.has('cup-picnic')) {
     const ear = w.has('cup-ear');
     const news = w.has('told-sylvie') ? 'Dad read the lease. Pointed out guests could only stay three nights. I had to show him the next two words. “In succession.”'

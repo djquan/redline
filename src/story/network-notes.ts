@@ -186,7 +186,8 @@ export function cityPapers(t: Tale) {
       : has('deliver-bag') ? (has('bag-home') ? 'Sylvie gave you her signature at the ball field. The S still leans to the left.' : 'Bring it to the birthday party. Luz needs a signature.')
       : has('party-sylvie') ? 'Birdie knew the combination on the tin. It was Niles’s birthday.'
       : has('bag-returned') ? 'Luz found the name under the flap and took the bag to Sylvie.' : 'A permission slip from forty years ago. A school trip to First Station, dated tomorrow.';
-    items.push({ icon: 'note', name: 'Sylvie’s school bag', text: note });
+    const receipt = has('party-sylvie') && has('bag-home') ? ' Niles paid for the same tooth twice. Two silver for each girl.' : '';
+    items.push({ icon: 'note', name: 'Sylvie’s school bag', text: note + receipt });
   }
   if (has('lock-open')) {
     const present = gift(t.flags);

@@ -32,11 +32,16 @@ export function receiveBag(id: 'luz' | 'sylvie', at: THREE.Vector3, cast: Readon
 function tin() {
   const { panel, round, finish } = swatch('tooth-tin');
   const green = '#268574', gold = '#ffc05c';
-  panel(ink, 1.25, 0.62, 0.7, 0, 0, 0);
+  const top = swatch('tin-lid');
+  panel(ink, 1.25, 0.44, 0.74, 0, -0.09, 0);
   panel(green, 1.24, 0.44, 0.74, 0, -0.12, 0);
-  panel('#43b09b', 1.29, 0.21, 0.76, 0, 0.235, 0);
+  panel(gold, 1.26, 0.04, 0.75, 0, 0.109, 0);
+  panel(ink, 1.16, 0.025, 0.65, 0, 0.13, 0);
+  top.panel('#43b09b', 1.29, 0.21, 0.76, 0, 0.105, 0.38);
+  top.panel('#14525b', 1.18, 0.02, 0.66, 0, 0, 0.38);
   for (const s of [-1, 1]) {
-    panel(gold, 0.093, 0.64, 0.78, s * 0.49, 0, 0);
+    panel(gold, 0.093, 0.44, 0.78, s * 0.49, -0.1, 0);
+    top.panel(gold, 0.093, 0.22, 0.78, s * 0.49, 0.105, 0.38);
     panel(gold, 0.17, 0.11, 0.06, s * 0.49, -0.26, 0.39);
   }
   panel(gold, 0.66, 0.34, 0.13, 0, 0, 0.395);
@@ -45,8 +50,48 @@ function tin() {
     panel(cream, 0.055, 0.027, 0.02, i * 0.18, i * 0.031, 0.56);
   }
   const g = finish();
+  const lid = top.finish();
+  lid.position.set(0, 0.145, -0.38);
+  g.add(lid);
   g.rotation.set(0.37, -0.28, -0.07);
   return g;
+}
+
+/** The same little combination lock was in the luggage cars at Union Market. */
+export function toothReceipt() {
+  const subject = new THREE.Group(), box = tin(), lid = box.getObjectByName('tin-lid')!;
+  const ticket = printedFace('tooth-receipt', new THREE.PlaneGeometry(3.28, 1.85), 984, 555, g => {
+    g.fillStyle = cream; g.fillRect(0, 0, 984, 555);
+    g.lineWidth = 5; g.strokeStyle = ink; g.strokeRect(19, 19, 946, 517);
+    g.fillStyle = ink; g.fillRect(20, 19, 945, 104);
+    g.fillStyle = cream; g.font = 'bold 60px Overpass, sans-serif';
+    g.fillText('RECEIVED FROM', 54, 96);
+    g.font = 'italic bold 80px Alegreya, serif';
+    g.fillText('Birdie Bell', 586, 97, 334);
+    g.fillStyle = ink; g.fillText('One tooth, bottom left', 58, 243, 861);
+    g.setLineDash([13, 9]); g.lineWidth = 3;
+    g.beginPath(); g.moveTo(50, 282); g.lineTo(921, 282); g.stroke();
+    g.font = 'bold 70px Overpass, sans-serif'; g.fillText('Two silver', 57, 393);
+    g.save(); g.setLineDash([]);
+    pupil(g, 'Niles', 399, 308, 0.89);
+    g.restore();
+    g.translate(726, 354); g.rotate(-0.16); g.setLineDash([]);
+    g.lineWidth = 8; g.strokeStyle = g.fillStyle = red;
+    g.strokeRect(-139, -61, 278, 106);
+    g.textAlign = 'center'; g.font = 'bold 86px monospace'; g.fillText('PAID', 0, 21);
+  });
+  box.rotation.set(0.43, -0.12, 0);
+  box.scale.setScalar(1.64);
+  subject.add(box, ticket);
+  return closeup(subject, true, (t, lift) => {
+    const open = THREE.MathUtils.smoothstep(t, 0.12, 0.53);
+    const unfold = THREE.MathUtils.smoothstep(t, 0.36, 0.92);
+    box.position.y = -0.68 - 0.17 * unfold - (1 - lift);
+    lid.rotation.x = -1.86 * open;
+    ticket.scale.setScalar(0.32 + 0.68 * unfold);
+    ticket.position.set(0.51 * (1 - unfold), 1.51 - 0.98 * unfold, 1.17);
+    ticket.rotation.set(0.39 * (1 - unfold), -0.35 * (1 - unfold), 0.19 - 0.22 * unfold);
+  });
 }
 
 function lunch() {

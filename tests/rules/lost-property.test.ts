@@ -44,3 +44,19 @@ test.each(['deliver-bag', 'tell-bag'])('the purple letters follow the bag from C
   expect(papers[0]?.text).toContain(answer === 'deliver-bag' ? 'signature' : 'tin');
   expect((await market('list', answer, 'birthday', 0)).tale).toEqual(trip.tale);
 });
+
+test.each(['roll', 'deliver-bag', 'tell-bag'])('the Bell family only open the tin when it comes home · %s', async answer => {
+  const trip = await market(answer === 'roll' ? 'roll' : 'list', answer, 'birthday', 0.13);
+  expect(trip.problems).toEqual([]);
+  expect(trip.tale.flags).toContain('party-sylvie');
+  const script = trip.lines.join(' ');
+  if (answer === 'tell-bag') {
+    expect(script).toContain('little tin from the bottom');
+    expect(script).not.toContain('one tooth. Bottom left. Two silver');
+  } else {
+    expect(script).toContain('one tooth. Bottom left. Two silver');
+    expect(script).toContain('still in business');
+    expect(script).toContain('birthday');
+    expect(cityPapers(trip.tale).find(p => p.name === 'Sylvie’s school bag')?.text).toContain('tooth');
+  }
+});
