@@ -16115,17 +16115,24 @@ test('sneak past the ink, stop the wheel and resume beside Sutter on a folding p
   expect(await shown('ink-gate')).toBe(false);
   await reach(page, '.marker:has-text("Read the type")');
   await expect(page.locator('.dialogue')).toContainText('brass strips');
+  await expect.poll(() => readableInsert(page, 'ada-type')).toBe(true);
   await reach(page, '.marker:has-text("Lift the blue")');
   await expect(page.locator('.dialogue')).toContainText('allergies');
+  await expect.poll(() => readableInsert(page, 'allergy-list')).toBe(true);
   await page.setViewportSize({ width: 734, height: 631 });
   await reach(page, '.marker:has-text("Inspect the press")');
   await expect(page.locator('.dialogue')).toContainText('keyholes');
+  await expect.poll(() => readableInsert(page, 'brake-warning')).toBe(true);
   await reach(page, '.marker:has-text("Confront Sutter")');
   await expect(page.locator('.speaker-name')).toHaveText('Amos Sutter');
   expect(await page.evaluate(() => ['sutter', 'sylvie', 'nico', 'driver'].every(who => window.redline.stage.units.has('extra-' + who)))).toBe(true);
   await reach(page, '[data-choice=proof]');
   await expect.poll(() => readableInsert(page, 'proof-back')).toBe(true);
   await reach(page, '[data-choice=brake-press]');
+  await expect.poll(() => readableInsert(page, 'lid-label')).toBe(true);
+  await reach(page, '.dialogue:has-text("lid lifts") .next');
+  await expect(page.locator('.dialogue')).toContainText('belt slips');
+  await expect.poll(() => readableInsert(page, 'wheel-label')).toBe(true);
   await reach(page, '.dialogue:has-text("loose tooth") .next');
   await expect(page.locator('.dialogue')).toContainText('Keep the key');
   expect(await shown('press-stopped')).toBe(true);
@@ -16181,6 +16188,7 @@ test('Birdie passes down the spare key and the party keeps the proof', async ({ 
     w.tale.level = 8;
     w.flag('window-key');
     w.flag('paper-hurts');
+    w.flag('nico-heel');
   }), 117, { reduceMotion: true, largeText: true });
   await advanceTo(page, '.dialogue:has-text("no handprint") .next');
   await expect.poll(() => readableInsert(page, 'proof-front')).toBe(true);
@@ -16201,10 +16209,36 @@ test('Birdie passes down the spare key and the party keeps the proof', async ({ 
   await page.getByRole('button', { name: /^Continue/ }).tap();
   await expect.poll(inHand).toBe(true);
   await reach(page, '.dialogue:has-text("dead bee") .next');
+  await reach(page, '.marker:has-text("Read the type")');
+  await advanceTo(page, '.dialogue:has-text("NILES BELL") .next');
+  await expect.poll(() => readableInsert(page, 'plate-address')).toBe(true);
+  await expect(page.locator('.dialogue')).toContainText('drawer 147');
   await reach(page, '.marker:has-text("Confront Sutter")');
   expect(await inHand()).toBe(false);
   await advanceTo(page, '[data-choice=proof]');
   await expect(page.locator('[data-choice=proof]')).toContainText('Nico’s proof');
+});
+
+test('Nico’s heel clue lets Birdie prove the forgery even after the blue copy is gone', async ({ page }) => {
+  await page.setViewportSize({ width: 723, height: 375 });
+  await openStory(page, 'composing', tale(['maren'], w => {
+    w.end('dark'); w.tale.level = 8; w.flag('nico-heel'); w.flag('beyond-fence');
+  }), 87, { reduceMotion: true });
+  await reach(page, '[data-choice=pay-paper]');
+  await reach(page, '.marker:has-text("Read the type")');
+  await expect.poll(() => readableInsert(page, 'ada-type')).toBe(true);
+  await advanceTo(page, '.dialogue:has-text("NILES BELL") .next');
+  await expect.poll(() => readableInsert(page, 'plate-address')).toBe(true);
+  await reach(page, '.marker:has-text("Confront Sutter")');
+  await advanceTo(page, '[data-choice=proof]');
+  await expect(page.locator('[data-choice=proof]')).toContainText('Ada’s plate');
+  await page.locator('[data-choice=proof]').tap();
+  await expect.poll(() => readableInsert(page, 'plate-address')).toBe(true);
+  await expect(page.locator('.dialogue')).toContainText('forged');
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect.poll(() => readableInsert(page, 'plate-address')).toBe(true);
+  expect(await readableInsert(page, 'proof-back')).toBe(false);
 });
 
 test('open a case from the first ending, compare real parcels, resume on the torn rule and reach level nine', async ({ page }) => {
@@ -22906,6 +22940,9 @@ for (const [answer, width, height] of [
     await expect(line).toContainText('crumb into the wall');
     await expect.poll(() => readableInsert(page, 'pica-floor')).toBe(true);
     await reach(page, '[data-choice=lift-type]');
+    await reach(page, '.dialogue:has-text("lid lifts") .next');
+    await expect(line).toContainText('rack of names');
+    await expect.poll(() => page.evaluate(() => !!window.redline.stage.world.getObjectByName('class-rack')?.visible)).toBe(true);
     await reach(page, '.dialogue:has-text("loose tooth") .next');
     const trip = (await saved(page)).tale;
     expect(trip.flags).toContain('pica-proof');

@@ -57,6 +57,17 @@ test.each([
   expect(papers.includes('Thirty nameplates')).toBe(stop === 'lift-type');
 });
 
+test('a clay impression carries Ada’s address from the press to the right file even after surrendering the proof', async () => {
+  const trip = await read(114, { fullCampaign: true, through: 'file-room', quit: 0.2,
+    bring: 'grukka',
+    visit: ids => ['grukka', 'feet', 'gap', 'letters', 'sutter', 'claim-order'].find(id => ids.includes(id)),
+    lean: cs => ['carry-grukka', 'heel', 'pay-paper', 'proof', 'help-stop'].find(id => cs.some(c => c.id === id)) });
+  expect(trip.problems).toEqual([]);
+  expect(trip.tale.flags).toEqual(expect.arrayContaining(['nico-heel', 'proof-returned', 'plate-address', 'admission', 'found-clause']));
+  for (const flag of ['kept-proof', 'rubbing', 'index-read', 'paid-omission']) expect(trip.tale.flags).not.toContain(flag);
+  expect(trip.lines.join(' ')).toMatch(/NILES BELL.*drawer 147.*Ada’s nameplate.*147/);
+});
+
 test('a test print can be returned without hurting Ada or breaking Nico’s confidence', async () => {
   const trip = await read(114, { fullCampaign: true, through: 'composing', quit: 0.2,
     visit: ids => ['gap', 'sutter'].find(id => ids.includes(id)),

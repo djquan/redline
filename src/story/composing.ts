@@ -130,24 +130,27 @@ async function cases(d: Director, w: World) {
     if (at === 'crumbs') await matchbox(d, w);
     else if (at === 'letters') {
       w.flag('read-type');
-      await d.look({ x: 6.5, y: 5 }, 0.54);
-      await d.say(null, 'Thirty brass strips, one for each new pupil. The letters stand up in reverse. You pick out ADA even before you turn it around.');
+      await d.look({ x: 6.5, y: 5 }, 0.54, { acting: 'type-case' });
+      await d.say(null, 'Thirty brass strips, one for each new pupil. The names are backwards. One is easy to read either way. ADA.');
       if (w.has('nico-heel')) {
         await d.say(NICO, 'Now read the back. Go on. Press it into the clay like I did.');
-        await d.say(null, 'A second name on the other side. NILES BELL. An address underneath it for returning the plate.');
+        await d.look({ x: 6.5, y: 5 }, 0.54, { acting: 'plate-address' });
+        await d.say(null, 'The clay takes the shape of a signature. NILES BELL. Beneath it, a return address. File room, drawer 147.');
         w.flag('plate-address');
+      } else if (w.has('kept-proof') || w.has('rubbing')) {
+        await d.look({ x: 6.5, y: 5 }, 0.54, { acting: { proof: w.has('rubbing') ? 'rubbing' : 'back' } });
       }
-      await d.say(SYLVIE, 'My dad couldn’t have written that. He broke his hand the year I turned ten. He’s used his left ever since.');
+      await d.say(SYLVIE, 'That signature on Ada’s form… Dad hasn’t signed like that since I was ten. He broke his right hand. He’s used his left ever since.');
     } else if (at === 'tray') {
       w.flag('under-copy');
-      await d.look({ x: 11.6, y: 5 }, 0.55);
-      await d.say(null, 'The top sheet is a lunch menu. The blue one is a list of allergies. Each child’s name has a second line under it.');
-      await d.say(GIRL, 'That’s what we want when we get home. I put pears. I don’t like the ones in syrup.');
+      await d.look({ x: 11.6, y: 5 }, 0.55, { acting: 'lunch-tray' });
+      await d.say(null, 'Under the lunch menu, a blue list of allergies. The children have filled in an extra line under each name.');
+      await d.say(GIRL, 'That’s for our first supper back home. I put fresh pears. I don’t like the ones in syrup.');
       await d.say(NICO, 'I put a dog. Nobody told me it was meant to be food.');
     } else {
       w.flag('press-lock');
-      await d.look({ x: 10.5, y: 1.7 }, 0.73);
-      await d.say(null, 'Two keyholes. One opens the lid. The other disengages the wheel. In tiny lettering by the second one, KEEP BOTH HANDS ON THE BRAKE.');
+      await d.look({ x: 10.5, y: 1.7 }, 0.73, { acting: 'press-locks' });
+      await d.say(null, 'Two keyholes. One opens the lid. The other frees the wheel. A brass strip above the handle reads KEEP BOTH HANDS ON THE BRAKE.');
       await d.say(GIRL, 'It’s like a tram. Take one hand off and it starts up again.');
     }
   }
@@ -173,7 +176,7 @@ async function stop(d: Director, w: World) {
   } else if (answer.id === 'proof' || answer.id === 'rubbing') {
     if (answer.id === 'rubbing' || w.has('kept-proof')) {
       await d.look({ x: 10, y: 3.2 }, 0.83, { acting: { proof: answer.id === 'rubbing' ? 'rubbing' : 'back' } });
-    }
+    } else await d.look({ x: 10, y: 3.2 }, 0.83, { acting: 'plate-address' });
     await d.say(SUTTER, 'Niles Bell. I cut it myself. Took three tries to get the glasses right. I can show you every signature I’ve forged in this building.');
     w.flag('admission');
   } else if (answer.id === 'tell-birdie') {
@@ -211,7 +214,9 @@ async function stop(d: Director, w: World) {
       }
       await d.say(SUTTER, 'She’s invited me every Christmas. I’ve always thought I’d come with good news.');
     }
+    await d.look({ x: 10.5, y: 1.7 }, 0.73, { acting: 'unlock-lid' });
     await d.say(null, 'Sutter slips the key from around his neck. You turn it in the first lock. The lid lifts. Under it, thirty names waiting to go through.');
+    await d.look({ x: 10.5, y: 1.7 }, 0.73, { acting: action.id === 'lift-type' ? 'lift-rack' : 'press-brake' });
     await d.say(null, action.id === 'lift-type' ? 'You lift the rack of names clear. Sutter puts his shoulder under the other end.' : 'You pull down the brake. Sutter turns the key in the second lock. The belt slips off the wheel.');
   }
   await d.showObject('press-stopped', true);

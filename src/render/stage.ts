@@ -138,6 +138,7 @@ import { flagmanPrint } from './flagman';
 import { lastDrop, elevenSneezes } from './late-plates';
 import { setBreakfast, cupInHand } from './bell-cup';
 import { answerMila } from './car-thirty';
+import { lunchTray, plateAddress, pressLocks, typeCase } from './type-case';
 import { printersMouse } from './pica';
 import { charcoalDrawing, drawingTogether, supperChairs } from './charcoal';
 import { bellRecording } from './bell-recording';
@@ -1132,6 +1133,10 @@ export class Stage {
     if (typeof shot === 'object' && 'shiftBoard' in shot) return this.insert(marketBoard(shot.shiftBoard));
     if (typeof shot === 'object' && 'flagman' in shot) return this.insert(showPrint(flagmanPrint(shot.flagman === 'empty-print'), shot.flagman, 3.85).view);
     if (typeof shot === 'object' && 'mail' in shot) return this.insert(inHand(shot.mail));
+    if (shot === 'press-locks' || shot === 'unlock-lid' || shot === 'press-brake') return this.insert(pressLocks(shot));
+    if (shot === 'type-case' || shot === 'lift-rack') return this.insert(typeCase(shot === 'lift-rack'));
+    if (shot === 'plate-address') return this.insert(plateAddress());
+    if (shot === 'lunch-tray') return this.insert(lunchTray());
     if (typeof shot === 'object' && 'pica' in shot) return this.insert(printersMouse(shot.pica, this.set.getObjectByName('press-wheel')));
     if (typeof shot === 'object' && 'proof' in shot) return this.insert(showProof(shot.proof));
     if (typeof shot === 'object' && 'permission' in shot) {
