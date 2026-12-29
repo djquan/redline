@@ -16621,7 +16621,15 @@ test('Long Distance · Em and both calls stay visible across a fold and a reload
   await reach(page, '.dialogue:has-text("Look at the wire going") .next');
   await expect(page.locator('.marker:visible')).toHaveCount(3);
   await reach(page, '.marker:has-text("A child’s voice")');
+  await advanceTo(page, '.dialogue:has-text("SYLVIE BELL, AGE NINE") .next');
+  await expect.poll(() => readableInsert(page, 'sylvie-label')).toBe(true);
+  const reel = () => page.evaluate(() => window.redline.stage.world.getObjectByName('bell-feed')!.rotation.z);
+  const before = await reel();
+  await expect.poll(reel).toBeLessThan(before - 0.15);
   await reach(page, '[data-choice=call-luz]');
+  await advanceTo(page, '.dialogue:has-text("CALL RECEIVED") .next');
+  await expect.poll(() => page.evaluate(() => window.redline.stage.world.getObjectByName('call-received')?.parent?.rotation.x)).toBe(0);
+  await expect.poll(() => readableInsert(page, 'call-received')).toBe(true);
   await reach(page, '.marker:has-text("Platform on hold")');
   await expect(page.locator('.dialogue')).toContainText('on hold', { timeout: 15_000 });
   await reach(page, '.dialogue:has-text("Joan Bird") .next');
@@ -16631,6 +16639,26 @@ test('Long Distance · Em and both calls stay visible across a fold and a reload
   await page.getByRole('button', { name: /^Continue/ }).tap();
   await expect(page.locator('.dialogue')).toContainText('pockets', { timeout: 15_000 });
   expect(await view()).toEqual({ scarf: true, dial: true, home: true, platform: false });
+  await advanceTo(page, '.dialogue:has-text("marker pen") .next');
+  const written = () => page.evaluate(() => {
+    const { stage } = window.redline;
+    const word = stage.world.getObjectByName('em-backwards');
+    return word?.visible && word.children.length > 0 && word.children.every(child => {
+      const geo = (child as Mesh).geometry;
+      if (geo.drawRange.count < geo.index!.count) return false;
+      const points = geo.getAttribute('position');
+      for (let i = 0; i < points.count; i += 7) {
+        const p = stage.project(child.localToWorld(child.position.clone().set(points.getX(i), points.getY(i), points.getZ(i))));
+        if (document.elementFromPoint(p.x, p.y) !== stage.renderer.domElement) return false;
+      }
+      return true;
+    });
+  });
+  await expect.poll(written).toBe(true);
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.dialogue')).toContainText('marker pen');
+  await expect.poll(written).toBe(true);
   await reach(page, '.marker:has-text("Em")');
   await expect(page.locator('.dialogue')).toContainText('Twins', { timeout: 15_000 });
   expect(await view()).toEqual({ scarf: true, dial: true, home: true, platform: true });
@@ -16741,6 +16769,7 @@ for (const twins of [true, false]) test('Please Hold · ' + (twins ? 'two voices
   }), 84, { reduceMotion: true });
   await reach(page, '[data-choice=ask-message]');
   await reach(page, '[data-choice=say-sorry]');
+  expect(await page.evaluate(() => window.redline.stage.world.getObjectByName('em-backwards')?.visible)).toBe(twins);
   await reach(page, twins ? '[data-choice=twin-rule]' : '[data-choice=call-back]');
   await reach(page, twins ? '[data-choice=lost-wood]' : '[data-choice=answer-own]');
   await reach(page, '.dialogue:has-text("It ends in three") .next');

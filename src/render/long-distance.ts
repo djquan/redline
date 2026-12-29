@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { emInInk } from './window-ink';
 import { batchSolids, box, cyl, glow, mat, sign } from './solids';
 
 function palette() {
@@ -42,8 +43,8 @@ export function listeningWindow() {
     box(g, 0.11, 4.17, 0.11, 3.67 * side, 0.41, 0.39, brass);
     for (const y of [0.54, 3.92, 4.33]) box(g, 0.58, 0.16, 0.92, 3.65 * side, y, 0, brass);
     box(g, 0.1, 3.45, 0.11, 2.52 * side, 0.5, 0.09, brass);
-    for (let i = 0; i < 2; i++) box(g, 0.81, 0.81, 0.08, 3.03 * side, 1.63 + i * 0.21, 0.1, i ? jade : brass).rotation.z = Math.PI / 4;
-    for (let i = 0; i < 2; i++) box(g, 0.024, 2.89, 0.015, side * (1.77 + i * 0.21), 0.72, 0.07, pearl).rotation.z = -0.33;
+    for (let i = 0; i < 2; i++) box(g, 0.81, 0.81, 0.08, 3.03 * side, 1.63 + i * 0.21, 0.1 + i * 0.084, i ? jade : brass).rotation.z = Math.PI / 4;
+    for (let i = 0; i < 2; i++) box(g, 0.024, 1.84, 0.015, side * (2.03 + i * 0.17), 0.67, 0.07, pearl).rotation.z = -0.23;
   }
   const cups = new THREE.Group();
   cups.name = 'distance-cups';
@@ -55,7 +56,7 @@ export function listeningWindow() {
     cyl(cups, 0.23, 0.21, 0.15, x, 0.72, 0.36, side === 1 ? jade : walnut);
     cyl(cups, 0.22, 0.22, 0.02, x, 1.02, 0.36, side === 1 ? tea : cocoa);
   }
-  g.add(microphone(), batchSolids(cups, [paper, tea, cocoa, jade, walnut]));
+  g.add(emInInk(), microphone(), batchSolids(cups, [paper, tea, cocoa, jade, walnut]));
   const blind = new THREE.Group();
   blind.name = 'telephone-blind';
   for (let i = 0; i < 14; i++) {

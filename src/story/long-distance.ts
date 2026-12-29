@@ -85,9 +85,12 @@ async function arrive(d: Director, w: World, em: Required<Speaker>) {
 
 async function schoolBag(d: Director, w: World) {
   const niles = { ...NILES, name: NILES.name + ' · on the phone' };
-  await d.look({ x: 6, y: 4 }, 0.69);
+  const tape = { x: 6, y: 4 };
+  await d.look(tape, 0.69, { acting: 'sylvie-label' });
   await d.say(null, 'A voice on a bad recording. The label says SYLVIE BELL, AGE NINE.');
+  await d.look(tape, 0.69, { acting: 'sylvie-tape' });
   await d.say({ name: 'Sylvie · recording' }, 'Daddy, I put my school bag down to do my shoe and the train took it. Don’t be cross. I’ve got my coat.');
+  await d.look(tape, 0.69, { acting: 'sylvie-tape' });
   await d.say(null, 'A long pause. Then, very quietly, “I haven’t got my coat.”');
   const answer = await d.choose(null, 'The cord still reaches the Bell house.', [
     { id: 'call-niles', text: 'Put the call through to her father.' },
@@ -106,6 +109,7 @@ async function schoolBag(d: Director, w: World) {
     await d.say(null, 'You hear the whole message play again in a room full of voices. Then a grown woman saying, “I’ll have you know I found that coat.”');
   }
   await d.showObject('distance-home', true);
+  await d.look(tape, 0.69, { acting: 'call-received' });
   await d.say(null, 'A brass counter rolls over. CALL RECEIVED. One hole on the big dial fills with light.');
   w.flag(answer.id);
   w.flag('heard-red');
@@ -130,6 +134,8 @@ async function desk(d: Director, w: World) {
   else await d.say(clerk, 'I’ll write that down. You’d be surprised how often I’ve wished I’d done that.');
   await d.say(clerk, 'There’s a rule for twins on a shared account. One has to call the other. If they can both talk at once the company has to put in a second line.');
   await d.showObject('distance-platform', true);
+  await d.showObject('em-backwards', true, false);
+  await d.look({ x: 11, y: 4 }, 0.57, { acting: 'write-em' });
   await d.say(null, 'You hear the squeal of a marker pen. On the far side of the glass someone writes EM, backwards, in very large letters.');
   w.flag(pick.id);
   w.flag('heard-blue');

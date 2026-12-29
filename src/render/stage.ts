@@ -135,6 +135,7 @@ import { setBreakfast, cupInHand } from './bell-cup';
 import { answerMila } from './car-thirty';
 import { printersMouse } from './pica';
 import { charcoalDrawing, drawingTogether, supperChairs } from './charcoal';
+import { bellRecording } from './bell-recording';
 import { twoLines } from './two-lines';
 import { cleaningBill, gloveExchange } from './six-fingers';
 import { copyingPen, pinnedFish } from './first-catch';
@@ -1109,6 +1110,7 @@ export class Stage {
     }
     if (typeof shot === 'object' && 'bird' in shot) return this.insert(paperBird(shot.bird));
     if (typeof shot === 'object' && 'whale' in shot) return this.insert(whalePage(shot.whale));
+    if (shot === 'sylvie-label' || shot === 'sylvie-tape' || shot === 'call-received') return this.insert(bellRecording(shot));
     if (shot === 'last-drop' || shot === 'blue-sailboat') return this.insert(lastDrop(shot === 'last-drop'));
     if (shot === 'eleven-sneezes') return this.insert(elevenSneezes());
     if (shot === 'shift-insoles') return this.insert(insoles());

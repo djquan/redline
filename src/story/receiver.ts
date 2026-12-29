@@ -24,7 +24,10 @@ function arrivals(w: World): Cast[] {
 
 async function collect(d: Director, w: World, em: Required<Speaker>, cast: Cast[]) {
   await d.scene('distance', 'night');
-  if (w.has('heard-blue')) await d.showObject('distance-platform', true);
+  if (w.has('heard-blue')) {
+    await d.showObject('distance-platform', true);
+    await d.showObject('em-backwards', true, false);
+  }
   if (w.has('heard-red')) await d.showObject('distance-home', true);
   await d.crowd(windowSeat(em));
   await d.look({ x: 6.3, y: 4.2 }, 0.79);
