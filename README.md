@@ -43,6 +43,15 @@ Each Act I ending leaves a letter addressed to the first hero who reached it. Br
 | [![Pip and Ilyrene show each other where to meet if they get separated](docs/images/blue-house.jpg)](docs/images/blue-house.jpg) | [![June’s photograph of the field party by the Reflecting Pool at sunset](docs/images/photograph.jpg)](docs/images/photograph.jpg) |
 | On the second night, look for a blue house drawn in chalk. The initials depend on who stayed at camp. | Ask June for a photograph before you pay the toll. She keeps the second print. |
 
+## Beyond the Red Line
+
+Ada Bell has four tickets and no way home. Each line leads to a piece of her kitchen. Ride them in any order. Water from the Drowned Court can wake the roots in the Walking Orchard. Go to the orchard first and you’ll have something to offer the court.
+
+| Platform Zero | The night ferry |
+| --- | --- |
+| [![A red train climbs into the stars behind the double clock at Platform Zero](docs/images/platform-zero.jpg)](docs/images/platform-zero.jpg) | [![Saucer, a giant river turtle with a ferry landing on her back, looks up at the party](docs/images/saucer.jpg)](docs/images/saucer.jpg) |
+| On your first trip back, ask the porter what she found in her cart. | Free Saucer from her anchor and decide who needs her more, the families on the hill or the boats in the dark. |
+
 ## Three actions, one reaction
 
 Each turn gives you three actions. Spend them moving, striking, casting or setting up a teammate. The combat system adapts the remastered Pathfinder Second Edition rules. See [rules and differences](docs/rules.md) for the details.
