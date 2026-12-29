@@ -165,12 +165,18 @@ export const LONG_HOUR: Chapter['play'] = async (d, w) => {
     const meal = await d.choose(JOE, 'What shall I put on the stove?', [
       { id: 'glass-ask', text: '“Why don’t you ask her?”' },
       { id: 'glass-soup', text: '“Have we got any of that soup left?”' },
+      ...only(w.has('sunday-eye') && !w.has('class-sunday'), { id: 'glass-sunday', text: '“Have you got a sunny window, Mrs. Glass?”', why: 'Give her the shoot of Early Sunday' }),
       ...only(w.has('rescued-seed'), { id: 'glass-seed', text: '“How do you feel about growing your own, Mrs. Glass?”', why: 'Six kinds of potatoes' }),
     ]);
     w.flag(meal.id);
     if (meal.id === 'glass-ask') await d.say(host, 'A fried egg. On bread. And leave the butter here.');
     else if (meal.id === 'glass-soup') await d.say(JOE, 'There’s no end to it. I’ve tried.');
-    else await d.say(host, 'Oh, I’d need an allotment. And some boots. What a very good idea.');
+    else if (meal.id === 'glass-sunday') {
+      await d.say(host, 'Joe, fetch me the best silver. The one with the swan’s neck. It was a wedding present.');
+      await d.look({ x: 9.3, y: 5.5 }, 0.75, { acting: { earlySunday: 'boat' } });
+      await d.say(null, 'Mrs. Glass sets the shoot in a silver gravy boat. With the point of her little fork she punches three holes in the bottom.');
+      await d.say(host, 'I’ve wanted to do that for thirty years. Now, Joe. What have you got in the way of pickles?');
+    } else await d.say(host, 'Oh, I’d need an allotment. And some boots. What a very good idea.');
     await d.say(null, 'Mrs. Glass draws a line under the last course and signs for the hour herself.');
   } else if (hour.id === 'deed-hour') {
     await d.say(JOE, 'An hour for lunch every day. You sold my kitchen but it says here I kept the hour. I’ll let you have today’s if you give me the kitchen back.');

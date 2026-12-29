@@ -49,6 +49,12 @@ export async function sprouts(d: Director, w: World) {
 }
 
 export async function lastDelivery(d: Director, w: World) {
+  if (w.has('sunday-eye') && !w.has('class-sunday') && !w.has('glass-sunday')) {
+    w.flag('sunday-home');
+    await d.look({ x: 10, y: 3 }, 0.65, { acting: { earlySunday: 'home' } });
+    await d.say(null, 'A fifth leaf has opened on the way to the station. May taps a green line on the glass with her nail.');
+    await d.say(FLOWERS, 'Water up to there. The top line’s for August. Get it into a bucket when you get home. I’ll want to know how you get on.');
+  }
   if (!w.has('porchlight')) return;
   if (w.has('one-each')) {
     await d.look({ x: 9.45, y: 4.1 }, 0.64);

@@ -21175,3 +21175,89 @@ test('copy Linn’s glass negative with the Box Camera and feed the paper copy t
   expect(flags).toEqual(expect.arrayContaining(['flagman-print', 'high-plates', 'empty-print']));
   expect(flags).not.toContain('rescued-plates');
 });
+
+for (const school of [false, true]) test('plant Early Sunday in a ' + (school ? 'milk carton' : 'gravy boat'), async ({ page }) => {
+  await page.setViewportSize({ width: 350, height: 630 });
+  const settings = { largeText: true, reduceMotion: school, pace: 6 };
+  await openStory(page, 'common', tale(['pip'], w => {
+    w.end('open'); w.tale.level = 9; w.flag('crew-operators');
+    w.tale.pack = [{ id: 'glasshouse', source: 'May Flowers', scene: 'market', stamp: 'aid' }];
+  }), 53, settings);
+  await reach(page, '[data-choice=birth-ask]');
+  await reach(page, '.marker:has-text("Seed potatoes")');
+  const line = page.locator('.dialogue:visible');
+  await expect(line).toContainText('Six kinds', { timeout: 15_000 });
+  await line.locator('.next').tap();
+  await expect(line).toContainText('Pocket Greenhouse');
+  await expect.poll(() => readableInsert(page, 'sunday-case')).toBe(true);
+  await reach(page, '.marker:has-text("Choose one load")');
+  await reach(page, '[data-choice=cart-flock]');
+  await reach(page, '[data-choice=leave-high]');
+  await line.locator('.next').tap();
+  await expect(line).toContainText('clean plate');
+  const trip = (await saved(page)).tale;
+  expect(trip.flags).toEqual(expect.arrayContaining(['sunday-eye', 'high-seed']));
+  trip.level = 10;
+  await page.setViewportSize(school ? { width: 704, height: 795 } : { width: 741, height: 401 });
+  await openStory(page, 'first-station', trip, 7, settings);
+  await reach(page, '[data-choice=first-tooth]');
+  await reach(page, '.dialogue:has-text("Of course.") .next');
+  await reach(page, '.marker:has-text("Miss Keene")');
+  await reach(page, school ? '[data-choice=class-sunday]' : '[data-choice=keep-sunday]');
+  if (!school) {
+    await reach(page, '.dialogue:has-text("plenty of light") .next');
+    await page.locator('.marker:has-text("Read downstairs")').waitFor();
+    await openStory(page, 'spillway-1', (await saved(page)).tale, 283, settings);
+    await reach(page, '.marker:has-text("Silver ·")');
+    await reach(page, '[data-choice=pipe-silver]');
+    await reach(page, '[data-choice=clock-deal]');
+    await reach(page, '[data-choice=glass-sunday]');
+    await reach(page, '.dialogue:has-text("wedding present") .next');
+  }
+  const vessel = school ? 'milk carton' : 'gravy boat';
+  await expect(line).toContainText(vessel);
+  const label = school ? 'sunday-carton' : 'sunday-boat';
+  await expect.poll(() => readableInsert(page, label)).toBe(true);
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect.poll(() => readableInsert(page, label)).toBe(true);
+  await page.locator('.open-pack').tap();
+  await expect(page.locator('.souvenir').filter({ hasText: 'Early Sunday' })).toContainText(vessel);
+  await page.locator('.pack [data-back]').tap();
+  await line.locator('.next').tap();
+  await expect.poll(() => readableInsert(page, label)).toBe(false);
+  if (school) {
+    await reach(page, '.marker:has-text("Read downstairs")');
+    await reach(page, '[data-choice=whale-gull]');
+    await reach(page, '.dialogue:has-text("Friday") .next');
+    await page.locator('.marker:has-text("Open Number Six")').waitFor();
+    await page.setViewportSize({ width: 370, height: 622 });
+    await openStory(page, 'birthday', (await saved(page)).tale, 7, settings);
+    await reach(page, '[data-choice=sit-ten]');
+    await reach(page, '.marker:has-text("Winnie")');
+    await reach(page, '.dialogue:has-text("Monday") .next');
+    await expect(line).toContainText('five leaves');
+    await expect.poll(() => readableInsert(page, 'sunday-saturday')).toBe(true);
+    await line.locator('.next').tap();
+    await expect(line).toContainText('Pearl');
+    await page.locator('.open-pack').tap();
+    await expect(page.locator('.souvenir').filter({ hasText: 'Early Sunday' })).toContainText('Pearl');
+    await page.locator('.pack [data-back]').tap();
+  }
+});
+
+test('bring Early Sunday home on the 8:47', async ({ page }) => {
+  await page.setViewportSize({ width: 717, height: 370 });
+  await openStory(page, 'home-service', tale(['pip'], w => {
+    w.end('open'); w.tale.level = 10; w.flag('sunday-eye'); w.flag('keep-sunday');
+    w.tale.pack = [{ id: 'glasshouse', source: 'Battle', scene: 'kiln' }];
+  }), 3, { reduceMotion: true, largeText: true });
+  await reach(page, '[data-choice=send-sign]');
+  await reach(page, '.dialogue:has-text("ADULTS ONLY") .next');
+  await reach(page, '.dialogue:has-text("first page of the book") .next');
+  await expect(page.locator('.dialogue')).toContainText('fifth leaf');
+  await expect.poll(() => readableInsert(page, 'sunday-home')).toBe(true);
+  await page.locator('.dialogue .next').tap();
+  await expect(page.locator('.dialogue')).toContainText('August');
+  await expect.poll(async () => (await saved(page)).tale.flags).toContain('sunday-home');
+});

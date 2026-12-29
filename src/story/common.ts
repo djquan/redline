@@ -111,6 +111,10 @@ async function inspect(d: Director, w: World, load: Load) {
     if (w.along('grukka')) await d.say(as('grukka'), 'That one knows what a cart is. Look. She’s making up her mind whether to get on it.');
   } else if (load === 'seed') {
     await d.say(null, 'Six kinds of potato, each in its own row. A green shoot on every one. The first row is marked EARLY SUNDAY.');
+    if (w.tale.pack?.some(f => f.id === 'glasshouse') && w.once('sunday-eye')) {
+      await d.look(f.at, 0.66, { acting: { earlySunday: 'case' } });
+      await d.say(null, 'The farmer cuts out one eye with her thumbnail and beds it in your Pocket Greenhouse. “Take that one with you. It’ll grow on a windowsill.”');
+    }
     if (w.has('green-library')) await d.say(null, 'Several of the names are familiar from the Walking Orchard. One of them is yours.');
   } else {
     await d.say(LINN, 'Forty years of weddings. A few funerals. Nine crooked pictures of the same dog. I’ve never been able to get him to sit.');

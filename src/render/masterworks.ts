@@ -6,7 +6,7 @@ import { swatch } from './wardrobe';
 const brass = '#efad45', cream = '#ffedbf', navy = '#193447', strap = '#773338';
 
 /** A propagation case in a stout brass frame. The white marks are reflections on the panes. */
-function glasshouse() {
+export function glasshouse(seedling = false) {
   const { panel, round, oval, finish } = swatch('potting-case');
   const rim = '#147165';
   panel(rim, 0.43, 0.084, 0.24, 0, -0.162, 0);
@@ -20,10 +20,11 @@ function glasshouse() {
     panel(rim, 0.231, 0.021, 0.169, 0.1 * s, 0.231, 0, -0.58 * s);
     panel(cream, 0.012, 0.084, 0.012, 0.14 * s, 0.093, 0.102, -0.46);
     panel(strap, 0.049, 0.4, 0.055, 0.099 * s, 0, -0.12);
-    for (let i = 0; i < 2; i++) {
+    if (!seedling) for (let i = 0; i < 2; i++) {
       oval(i ? '#c1f269' : '#519f39', 0.074, 0.034, 0.032, 0.06 * s, -0.017 + i * 0.098, 0.033).rotation.z = 0.55 * s;
     }
   }
+  if (seedling) return finish();
   panel('#3b943c', 0.018, 0.25, 0.028, 0, 0.042, 0.024);
   for (let i = 0; i < 6; i++) {
     const a = Math.PI * i / 3;

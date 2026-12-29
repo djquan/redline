@@ -44,3 +44,36 @@ test('a missed visit leaves a packet for the sisters without awarding the greenh
   expect(trip.tale.pack?.map(f => f.source) ?? []).not.toContain('May Flowers');
   expect(cityPapers(trip.tale).find(f => f.name === 'Porchlight tomatoes')?.text).toContain('post');
 });
+
+for (const give of ['class-sunday', 'keep-sunday', 'home', 'skip']) {
+  test('one eye of Early Sunday travels independently of the hill cart · ' + give, async () => {
+    const home = give === 'home';
+    const plan = ['green', 'drawer-card', 'read-peaches', 'exchange', 'laundry', '314', 'wait', 'divide', 'roof', 'pairs',
+      'one-each', 'operators', 'cart-flock', 'leave-high', home ? 'keep-sunday' : give, 'whale-gull',
+      'pipe-silver', 'clock-deal', home ? 'glass-ask' : 'glass-sunday', 'glass-ask'];
+    const stops = ['tomato', 'last-nine', ...(give === 'skip' ? [] : ['seed']), 'cart', 'pick-up', 'library', 'six', 'inspect-silver', 'soup-news', 'party-whale'];
+    const journey = (quit: number) => read(83, { fullCampaign: true, through: 'home-service', quit,
+      lean: (cs, w) => w.has('ada-ticket') ? plan.find(id => cs.some(c => c.id === id)) : undefined,
+      visit: ids => stops.find(id => ids.includes(id)) });
+    const trip = await journey(0.14), f = trip.tale.flags;
+    expect(trip.problems).toEqual([]);
+    expect((await journey(0)).tale).toEqual(trip.tale);
+    expect(f).toEqual(expect.arrayContaining(['high-seed', 'clock-deal', 'staying-late', 'joe-offer']));
+    expect(f).not.toContain('rescued-seed');
+    expect(f.includes('sunday-eye')).toBe(give !== 'skip');
+    expect(f.includes('class-sunday')).toBe(give === 'class-sunday');
+    expect(f.includes('glass-sunday')).toBe(give === 'keep-sunday');
+    expect(f.includes('glass-ask')).toBe(give !== 'keep-sunday');
+    const note = cityPapers(trip.tale).find(p => p.name === 'Early Sunday');
+    expect(f.includes('sunday-home')).toBe(home);
+    if (give === 'skip') expect(note).toBeUndefined();
+    else if (home) expect(note?.text).toContain('August');
+    else expect(note?.text).toContain(give === 'class-sunday' ? 'milk carton' : 'gravy boat');
+    expect(f).toContain('whale-reply');
+    expect(trip.lines.some(s => s.includes('five leaves'))).toBe(give === 'class-sunday');
+    expect(trip.lines.some(s => s.includes('sitting at the window with her fork'))).toBe(give === 'keep-sunday');
+    if (give === 'class-sunday') expect(note?.text).toContain('Pearl');
+    expect(trip.tale.pack?.filter(p => p.id === 'glasshouse')).toHaveLength(1);
+    expect(validPack(trip.tale)).toBe(true);
+  });
+}

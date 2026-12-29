@@ -189,6 +189,12 @@ export function cityPapers(t: Tale) {
     items.push({ icon: 'note', name: 'Sela of Low Fell', text });
   } else if (has('coat-aboard')) items.push({ icon: 'note', name: 'Sela’s coat', text: 'Pella stitched her niece’s name in the collar in green thread. Still dry on the inside.' });
   else if (has('coat-mark')) items.push({ icon: 'route', name: 'A message for Sela', text: 'You hung the coat on the clock at Low Fell. Pinned to the left pocket, directions to the school train.' });
+  if (has('sunday-eye')) items.push({ icon: 'note', name: 'Early Sunday',
+    text: has('sunday-home') ? 'Five leaves on the way home. Water to the top line in August. Write to May.'
+      : has('class-sunday') && has('whale-reply') ? 'Five leaves in a milk carton. ' + (has('whale-gull') ? 'Winnie promised the first potato to Pearl.' : 'The fifth leaf opened while Winnie was in the bathroom.')
+      : has('class-sunday') ? 'The children are growing a potato in a milk carton. Miss Keene has put herself down for Sundays.'
+      : has('glass-sunday') ? 'On the sunny side of the Annuity Club, a potato in a silver gravy boat. Mrs. Glass chose it herself.'
+      : 'One potato shoot in your Pocket Greenhouse. The farmer at Low Fell says it’ll grow on a windowsill.' });
   if (has('hill-loaded')) {
     const load = markedLoad(t);
     const left = load === 'flock' ? 'The ewes are on the high pasture.' : load === 'seed' ? 'The seed boxes are buried in the bank.'

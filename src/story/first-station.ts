@@ -166,6 +166,18 @@ async function concourse(d: Director, w: World) {
       if (w.has('home-visit')) await d.say(MISS_KEENE, 'Remember the man who was sick in the garden? Brought the boy a tent. They’re going to try a night in the garden first.');
       await d.say(MISS_KEENE, 'I’m going to have to learn to cook something besides lunch.');
       if (w.has('rescued-seed')) await d.say(null, 'You put her in touch with the woman from Low Fell who knows six ways of growing a potato.');
+      if (w.has('sunday-eye')) {
+        const garden = await d.choose(MISS_KEENE, 'Have you got a little garden in there?', [
+          { id: 'class-sunday', text: '“Would the class like to grow an Early Sunday?”', why: 'Give them the shoot from Low Fell' },
+          { id: 'keep-sunday', text: '“Just one potato. I’m looking for a window for it.”', why: 'Keep the shoot' },
+        ]);
+        w.flag(garden.id);
+        if (garden.id === 'class-sunday') {
+          await d.look(keene.at, 0.72, { acting: { earlySunday: 'carton' } });
+          await d.say(null, 'Miss Keene cuts the top off a milk carton. By the time you get the shoot out of the case she’s written up a watering rota.');
+          await d.say(MISS_KEENE, 'That’s today taken care of. Who wants to do Friday?');
+        } else await d.say(MISS_KEENE, 'Try the dining room at the Annuity Club. There’s plenty of light in there.');
+      }
       w.flag('staying-late');
     } else if (spot === 'library') {
       await library(d, w);

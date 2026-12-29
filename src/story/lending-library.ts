@@ -96,4 +96,10 @@ export async function reply(d: Director, w: World) {
   w.flag('whale-reply');
   w.did('Winnie wrote back in her other hand. She let you keep the old library card.');
   await d.say(WINNIE, 'I did her writing with my other hand. Here, you can have the old card. Miss let me keep the book till Monday.');
+  if (w.has('class-sunday')) {
+    await d.look(bench, 0.57, { acting: { earlySunday: 'saturday' } });
+    await d.say(null, 'Winnie takes a milk carton out of her lunch bag. Early Sunday has five leaves. You count again. There were four.');
+    await d.say(WINNIE, route === 'gull' ? 'I’ve promised Pearl the first potato. I’m going to have to get a much bigger bird.'
+      : 'It came out last night. I stayed up till six watching and then I went to the bathroom and I missed it.');
+  }
 }
