@@ -30,7 +30,7 @@ async function collect(d: Director, w: World, em: Required<Speaker>, cast: Cast[
   }
   if (w.has('heard-red')) await d.showObject('distance-home', true);
   await d.crowd(windowSeat(em));
-  await d.look({ x: 6.3, y: 4.2 }, 0.79);
+  await d.look({ x: 6.3, y: 4.2 }, 0.79, { acting: w.has('em-cut') ? 'cut-ready' : 'call-twins' });
   await d.say(null, w.has('em-cut') ? 'You carry the shears back to the red phone. The blades are vibrating in your hand.'
     : 'You pick up the red phone. On the other side of the glass Em lifts a matching one. Something heavy bumps against the counter.');
   await d.meet(cast);

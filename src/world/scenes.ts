@@ -521,7 +521,7 @@ export const SCENES: Record<string, Scene> = {
     ],
     props: [
       at('listening-window', 9, 4), at('call-bank', 1, 0), at('call-bank', 4, 0),
-      at('call-bank', 15, 0), at('call-bank', 18, 0), at('call-point', 6, 4), at('call-point', 15, 4),
+      at('call-bank', 15, 0), at('call-bank', 18, 0), at('message-phone', 6, 4), at('platform-phone', 15, 4),
       at('pylon', 2, 7), at('pylon', 19, 7), at('call-bank', 5, 11), at('call-bank', 14, 11),
       at('granite-bench', 8, 9), at('granite-bench', 12, 9), at('suitcase', 17, 3), at('chair', 3, 2),
       at('lamp', 2, 11), at('lamp', 19, 11), at('cardboard-box', 16, 12),

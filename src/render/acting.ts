@@ -7,6 +7,7 @@ import { atTheCounter, twoSilver } from './two-silver';
 import { receiveBag } from './school-bag';
 import { halfHouse } from './half-house';
 import { playFetch } from './fetch';
+import { connectCall } from './connect-call';
 import { writeEm } from './window-ink';
 import { rideOtherLine } from './other-line';
 import { countSeconds } from './signal-box';
@@ -434,6 +435,7 @@ export function performanceFor(shot: ActingShot, at: THREE.Vector3, cast: Readon
     case 'riders-out': case 'once-more': return player && lastPassengers(shot, at, cast, player.actor);
     case 'loose-wire': return looseWire(at, cast, hero);
     case 'scratch-ears': return scratchEars(at, cast, hero);
+    case 'call-platform': case 'call-twins': case 'cut-ready': return connectCall(shot, at, cast, hero, set);
     case 'write-em': return writeEm(at, cast, set);
     case 'read-hand': case 'off-the-glass': case 'one-more': case 'woolly-hat': return firstArrival(at, cast, set, shot);
     case 'mirror-hands': case 'em-changes': case 'you-change': return handshake(shot, at, cast, hero);

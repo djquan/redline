@@ -16602,6 +16602,17 @@ test('Keep Talking · use the crank on a phone, resume and see Esther walk out',
   expect((await saved(page)).tale.flags).toEqual(expect.arrayContaining(['em-ask', 'ring-crank', 'led-eels', 'connected-em']));
 });
 
+const holdsAtExchange = (page: Page, actor: string, prop: string, hand: 'main' | 'off' = 'main') => page.evaluate(([actor, prop, hand]) => {
+  const { stage } = window.redline;
+  const grip = stage.units.get(actor)?.actor.grip(hand);
+  const thing = stage.world.getObjectByName(prop);
+  if (!grip || !thing?.visible) return false;
+  const pos = thing.getWorldPosition(thing.position.clone());
+  if (pos.distanceTo(grip.getWorldPosition(grip.position.clone())) > 0.09) return false;
+  const p = stage.project(pos);
+  return document.elementFromPoint(p.x, p.y) === stage.renderer.domElement;
+}, [actor, prop, hand] as const);
+
 test('Long Distance · Em and both calls stay visible across a fold and a reload', async ({ page }) => {
   test.setTimeout(140_000);
   await page.setViewportSize({ width: 390, height: 688 });
@@ -16620,6 +16631,12 @@ test('Long Distance · Em and both calls stay visible across a fold and a reload
   await reach(page, '[data-choice=em-glass]');
   await reach(page, '.dialogue:has-text("Look at the wire going") .next');
   await expect(page.locator('.marker:visible')).toHaveCount(3);
+  expect(await page.evaluate(() => ['message-phone', 'platform-phone'].map(id => {
+    const body = window.redline.stage.world.getObjectByName(id)?.getObjectByName('enamel') as Mesh | undefined;
+    if (!body) return null;
+    const paint = body.material as MeshStandardMaterial;
+    return [body.parent?.position.x, paint.color.b > paint.color.r ? 'blue' : 'red'];
+  }))).toEqual([[13, 'red'], [31, 'blue']]);
   await reach(page, '.marker:has-text("A child’s voice")');
   await advanceTo(page, '.dialogue:has-text("SYLVIE BELL, AGE NINE") .next');
   await expect.poll(() => readableInsert(page, 'sylvie-label')).toBe(true);
@@ -16632,6 +16649,8 @@ test('Long Distance · Em and both calls stay visible across a fold and a reload
   await expect.poll(() => readableInsert(page, 'call-received')).toBe(true);
   await reach(page, '.marker:has-text("Platform on hold")');
   await expect(page.locator('.dialogue')).toContainText('on hold', { timeout: 15_000 });
+  await advanceTo(page, '.dialogue:has-text("Joan Bird") .next');
+  await expect.poll(() => holdsAtExchange(page, 'you', 'platform-handset')).toBe(true);
   await reach(page, '.dialogue:has-text("Joan Bird") .next');
   await reach(page, '[data-choice=line-proof]');
   await page.setViewportSize({ width: 760, height: 390 });
@@ -16709,6 +16728,18 @@ test('Please Hold · return a shock, reload, then move out of the next recording
     w.end('open'); w.tale.level = 10;
     for (const f of ['saw-em', 'heard-red', 'em-cut', 'called-zero']) w.flag(f);
   }), 84, { reduceMotion: true, challenge: 'easy' });
+  await advanceTo(page, '.dialogue:has-text("blades are vibrating") .next');
+  await expect.poll(() => holdsAtExchange(page, 'you', 'line-shears')).toBe(true);
+  await expect.poll(() => page.evaluate(() => {
+    const { stage } = window.redline;
+    const you = stage.units.get('you')!.actor;
+    const shears = stage.world.getObjectByName('line-shears')!;
+    const eye = stage.project(you.root.position.clone().setY(1.62 * you.look.scale));
+    return shears.children.slice(0, 2).every(blade => {
+      const tip = stage.project(blade.localToWorld(blade.position.clone().set(0, 0.82, 0)));
+      return tip.y > eye.y + 22;
+    });
+  })).toBe(true);
   await reach(page, '.dialogue:has-text("blades are vibrating") .next');
   await expectMachine(page, 'receiver', 'Phone');
   await reach(page, '.dialogue:has-text("Your call is important") .next');
@@ -16767,6 +16798,14 @@ for (const twins of [true, false]) test('Please Hold · ' + (twins ? 'two voices
     w.flag('saw-em'); w.flag('called-zero');
     if (twins) w.flag('heard-blue');
   }), 84, { reduceMotion: true });
+  await advanceTo(page, '.dialogue:has-text("a matching one") .next');
+  await expect.poll(() => holdsAtExchange(page, 'you', 'message-handset')).toBe(true);
+  await expect.poll(() => holdsAtExchange(page, 'extra-em', 'twin-handset', 'off')).toBe(true);
+  await expectCastInView(page, ['you', 'extra-em']);
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect.poll(() => holdsAtExchange(page, 'you', 'message-handset')).toBe(true);
+  await expect.poll(() => holdsAtExchange(page, 'extra-em', 'twin-handset', 'off')).toBe(true);
   await reach(page, '[data-choice=ask-message]');
   await reach(page, '[data-choice=say-sorry]');
   expect(await page.evaluate(() => window.redline.stage.world.getObjectByName('em-backwards')?.visible)).toBe(twins);

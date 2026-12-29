@@ -121,6 +121,7 @@ async function desk(d: Director, w: World) {
   const clerk = { ...who, name: who.name + ' · on the phone' };
   await d.look({ x: 15, y: 4 }, 0.69);
   await d.say(null, 'It’s the platform phone. Someone is still on hold.');
+  await d.look({ x: 15, y: 4 }, 0.7, { acting: 'call-platform' });
   await d.say(clerk, who === JOAN ? 'Joan Bird, Farragut North. I’m trying to reach the person Denise left me a number for.'
     : w.tale.ending === 'forward' ? 'Denise Okafor again. The number on the tape’s gone blank. Have we spoken today?'
     : 'Farragut North. It’s Denise. I’ve just watched you walk past me in two directions at once.');

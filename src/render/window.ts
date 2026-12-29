@@ -119,12 +119,13 @@ export function parcel() {
   return g;
 }
 
-export function payphone() {
-  const g = new THREE.Group(), navy = mat('#21568c'), handset = mat('#3198dd'), black = mat('#11151b');
-  g.name = 'payphone';
-  box(g, 1.55, 0.21, 1.4, 0, 0, 0, navy);
-  box(g, 0.38, 1.62, 0.38, 0, 0.2, -0.43, navy);
-  box(g, 1.66, 2, 0.5, 0, 1.04, -0.38, navy);
+export function payphone(line?: 'platform' | 'message') {
+  const red = line === 'message';
+  const g = new THREE.Group(), enamel = mat(red ? '#c51d32' : '#21568c'), handset = mat(red ? '#ff3744' : '#3198dd'), black = mat('#11151b');
+  g.name = line ? line + '-phone' : 'payphone';
+  box(g, 1.55, 0.21, 1.4, 0, 0, 0, enamel);
+  box(g, 0.38, 1.62, 0.38, 0, 0.2, -0.43, enamel);
+  box(g, 1.66, 2, 0.5, 0, 1.04, -0.38, enamel).name = 'enamel';
   box(g, 1.38, 1.32, 0.24, 0, 1.16, -0.05, mat('#acb6ac'));
   const chrome = mat('#d9d3be');
   box(g, 0.55, 0.78, 0.05, 0.28, 1.41, 0.1, black);
@@ -134,7 +135,7 @@ export function payphone() {
   box(g, 0.45, 0.06, 0.05, 0.28, 2.27, 0.1, black);
   box(g, 0.44, 0.07, 0.32, -0.36, 2.03, 0.18, black);
   const receiver = new THREE.Group(), cord = new PhoneCord();
-  receiver.name = 'blue-receiver';
+  receiver.name = line ? line + '-handset' : 'blue-receiver';
   box(receiver, 0.17, 0.81, 0.17, 0, -0.405, 0, handset);
   for (const y of [-0.35, 0.35]) {
     cyl(receiver, 0.16, 0.13, 0.27, 0, y - 0.135, -0.075, handset).rotation.x = -Math.PI / 2;
@@ -143,9 +144,11 @@ export function payphone() {
   receiver.position.set(-0.36, 1.84, 0.37);
   cord.connect(receiver);
   g.add(batchSolids(receiver, [handset, black]), cord);
-  box(g, 1.71, 0.43, 0.86, 0, 2.63, -0.17, navy);
-  const rate = new THREE.Mesh(new THREE.PlaneGeometry(1.59, 0.36), sign([{ text: 'LOCAL   10¢', size: 108 }], 1.59, 0.36, '#143360'));
+  box(g, 1.71, 0.43, 0.86, 0, 2.63, -0.17, enamel);
+  const text = line ? red ? ' MESSAGES' : ' PLATFORM' : 'LOCAL   10¢';
+  const rate = new THREE.Mesh(new THREE.PlaneGeometry(1.59, 0.36), sign([{ text, size: 108 }], 1.59, 0.36, red ? '#83182c' : '#143360'));
   rate.position.set(0, 2.845, 0.265); g.add(rate);
+  if (line) return batchSolids(g, [chrome, black]);
   // An old coat hook on the casing, just wide enough for Arthur’s watch.
   cyl(g, 0.044, 0.044, 0.21, 0.9, 2.02, -0.29, chrome, 8).rotation.z = Math.PI / 2;
   const watch = dial(true);
