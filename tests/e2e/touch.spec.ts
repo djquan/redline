@@ -15588,6 +15588,7 @@ test('find Kavi on the roof from the goal after a solo save and reload', async (
   }), 32, { reduceMotion: true, challenge: 'easy' });
   await reach(page, '[data-choice=shield]');
   await expect(page.locator('.dialogue')).toContainText('healing potion');
+  await expect(page.locator('.dialogue')).toContainText('aiming at my hands');
   await reach(page, '.dialogue:has-text("One turn of the crank for each") .next');
   const goal = page.locator('.goal button');
   for (let i = 0; i < 2; i++) {

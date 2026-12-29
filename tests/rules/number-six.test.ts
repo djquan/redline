@@ -1,4 +1,7 @@
 import { expect, test } from 'vitest';
+import { Timeline } from '../../src/game/timeline';
+import { decide } from '../../src/rules/ai';
+import { freshTurn } from '../../src/rules/creature';
 import { FINDS } from '../../src/rules/boons';
 import { World } from '../../src/story/world';
 import { gear } from '../../src/story/pack';
@@ -102,4 +105,24 @@ test.each([
   expect(trip.tale.flags).toContain('cup-' + repair);
   expect(trip.lines.some(line => line.includes(echo))).toBe(true);
   expect(trip.lines.some(line => line.includes(repair === 'loop' ? 'whole hand' : 'one handle each'))).toBe(true);
+});
+
+test('the first volley on the High Road is aimed at the hand on the brake', async () => {
+  const trip = await read(52, { fullCampaign: true, through: 'rescue',
+    lean: (cs, w) => w.has('ada-ticket') ? ['jaw', 'laundry', 'roofs', 'vote', 'roof', 'shield'].find(id => cs.some(c => c.id === id)) : undefined });
+  const rescue = trip.fights.find(f => f.chapter === 'rescue')!;
+  const team = [PREMADES.find(c => c.cls === 'wizard')!];
+  const plan = trialPlan(rescue, team, 17, 'normal');
+  const target = (round: number) => {
+    const { e } = new Timeline(plan);
+    const archer = e.get('foe-1');
+    archer.turn = freshTurn(3);
+    e.round = round;
+    return decide(e, archer).target?.creatures;
+  };
+  expect(target(1)).toEqual(['foe-0']);
+  expect(target(2)).toEqual([team[0]!.id]);
+  // Older saved fights keep their original first volley.
+  delete plan.foes[1]!.feats;
+  expect(target(1)).toEqual([team[0]!.id]);
 });

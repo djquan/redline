@@ -27,6 +27,8 @@ function value(e: Encounter, c: Creature, target: Creature, expected: number): n
   // A flat bonus per attack made the party swing a staff at the leader
   // three times rather than spend two actions on a much stronger spell.
   if (isHero(c)) return (Math.min(expected, target.hp) + share * 5) * (1 + (focus + head) / 8);
+  // The collector opens on the brake operator while the party gets into position.
+  if (e.round === 1 && has(c, 'brake-shot') && e.goal.kind === 'hold' && e.goal.guard === target.id) return 3 * expected;
   return (Math.min(expected, target.hp) + share * 5 + focus + head) * (spared(e, c, target) ? MERCY : 1);
 }
 

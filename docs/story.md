@@ -143,7 +143,7 @@ The people under the kitchen were riding home when their stations disappeared. T
 | [Luz · Exchange](../src/story/exchange.ts) | Dial **3 · 1 · 4** to reach May and keep a line free for the hearing. Checking the kitchen clock also lets you broadcast after ringing the whole car. | Raise the eight passenger cars at Union Market. Four luggage cars stay below. |
 | Emergency stop | Choose this at the hearing regardless of which shifts you worked. | The train stops just under the street. Use Linnet’s ruler to work out which seats are empty, then use the loudspeaker in the depot. |
 
-**27. The Weight of a Train.** The [rescue](../src/story/rescue.ts) follows your vote. Help the Bells pack, cover the brake crew, track down a school bag or listen to Car Three through the pavement. Sylvie’s school once sent thirty children to First Station. They all came back as drivers.
+**27. The Weight of a Train.** The [rescue](../src/story/rescue.ts) follows your vote. Help the Bells pack, cover the brake crew, track down a school bag or listen to Car Three through the pavement. On the roof the collector aims at Kavi’s hands in the first round. Stay beside him to give him a potion or use **Guard Ally** if you have Shield Block and a shield. Sylvie’s school once sent thirty children to First Station. They all came back as drivers.
 
 **The blue school bag.** May brings it up with the passengers. If you find the owner on the spot, compare both permission slips at the depot. Look closely at the B. If Luz takes the first watch, call her during **Long Distance** or visit **Lost Property** during **The Evening Hour**. Take the bag to the birthday party yourself to see the owner sign for it.
 

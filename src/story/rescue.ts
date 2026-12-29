@@ -71,7 +71,7 @@ async function onEighth(d: Director, w: World) {
 }
 
 const crossingGuards: Cast[] = [
-  { id: 'archer-sentry', name: 'Roof Tax Collector', easeBy: [1, 0], at: { x: 16, y: 6 } },
+  { id: 'archer-sentry', name: 'Roof Tax Collector', feats: ['brake-shot'], easeBy: [1, 0], at: { x: 16, y: 6 } },
   { id: 'orc-scrapper', name: 'Railbreaker', holding: { main: 'pipe-wrench' }, at: { x: 15, y: 8 } },
 ];
 
@@ -137,8 +137,9 @@ async function above(d: Director, w: World) {
   await d.meet([]);
   if (hold.id === 'shield' || hold.passed === false) {
     if (hold.passed === false) await d.say(SYLVIE, 'We’re the Free Platforms. They’ve just worked out what that means.');
-    await d.say(KAVI, 'If I catch an arrow, come stand next to me and tip a healing potion down my throat. I can’t take my hands off this.');
-    await d.say(KAVI, 'I can set all four from here. One turn of the crank for each. Keep low behind the green handles. Those archers are good.');
+    await d.say(KAVI, 'That archer’s aiming at my hands. If I catch an arrow, stand next to me and tip a healing potion down my throat.');
+    await d.say(KAVI, (w.party().length === 1 ? 'There goes the one with the wrench. ' : '') +
+      'I can set all four from here. One turn of the crank for each. Keep low behind the green handles.');
     await d.crowd([]);
     const cast: Cast[] = [
       { id: 'ruffian-foe', ...KAVI, guest: true, hpByParty: [40, 36, 34, 30], duty: 'Holding the west brake. Keep Kavi alive through round four.', at: { x: 7, y: 7 } },
