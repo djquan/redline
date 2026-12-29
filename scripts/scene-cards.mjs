@@ -52,7 +52,7 @@ for (const id of selected.length ? selected : ids) {
       plover: [10.1, 0.3, 1.16],
       loft: [5.25, 1.25, 0.97],
       kitchen: [7.5, 2.4, 0.95],
-      tidecourt: [9.6, 4, 1.15],
+      tidecourt: [9.63, 2.45, 0.88],
       orchard: [10.05, 3.78, 1.24],
       kiln: [9.4, 2.9, 1.12],
       annuity: [9.4, 4.2, 1.28],

@@ -22,7 +22,7 @@ function tank(name: string) {
     round(brass, 0, 0.25, 0.54, x, 5.81, 0.22);
     for (const y of [0.47, 0.86, 4.96, 5.42]) round(copper, 0.32, 0.32, 0.21, x, y, 0.22);
     for (let i = 0; i < 14; i++) panel(cream, i % 4 ? 0.12 : 0.3, 0.046, 0.047, x, 1.22 + i * 0.253, 0.46);
-    for (let i = 0; i < 8; i++) oval(brass, 0.062, 0.062, 0.045, s * (i * 0.45 + 0.27), 0.25, 0.92);
+    for (let i = 0; i < 8; i++) oval(brass, 0.062, 0.062, 0.045, s * (i * 0.45 + 0.27), 0.25, 0.92, 8);
   }
   return finish();
 }
@@ -31,12 +31,12 @@ function bubble(name: string, radius: number) {
   const g = new THREE.Group();
   g.name = name;
   const shell = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10),
-    mat('#9fefff', { emissive: '#55cbff', emissiveIntensity: 0.56, transparent: true, opacity: 0.4, depthWrite: false }));
+    mat('#9fefff', { emissive: '#55cbff', emissiveIntensity: 0.56, transparent: true, opacity: 0.52, depthWrite: false }));
   const { oval, cord, finish } = swatch('glint');
-  oval('#ffffff', 0.23, 0.15, 0.08, -0.35, 0.6, 0.74);
-  oval('#f3ffff', 0.089, 0.087, 0.068, 0.005, 0.71, 0.705);
+  oval('#ffffff', 0.23, 0.15, 0.08, -0.35, 0.6, 0.74, 8);
+  oval('#f3ffff', 0.089, 0.087, 0.068, 0.005, 0.71, 0.705, 8);
   cord('#b7fff4', 0.045, [[0.84, -0.27, 0.43], [0.63, -0.64, 0.43], [0.25, -0.86, 0.43]]);
-  const edge = new THREE.Mesh(new THREE.TorusGeometry(0.979, 0.04, 5, 24), glow('#97f7fb', 0.83));
+  const edge = new THREE.Mesh(new THREE.TorusGeometry(0.957, 0.069, 5, 24), glow('#97f7fb', 0.83));
   g.add(shell, finish(), edge);
   g.rotation.set(-0.66, Math.PI / 4, 0, 'YXZ');
   g.scale.setScalar(radius);
@@ -53,20 +53,20 @@ function singer(i: number) {
   oval(iron, 0.32, 0.47, 0.28, 0, -0.69, -0.032);
   round(cream, 0.35, 0.3, 0.106, 0, -0.466, -0.046);
   for (const s of [-1, 1]) {
-    const arm = oval(skin, 0.112, 0.246, 0.124, s * 0.33, -0.654, 0.055);
+    const arm = oval(skin, 0.112, 0.246, 0.124, s * 0.33, -0.654, 0.055, 8);
     arm.rotation.z = 0.4 * s;
     if (i === 2 && s > 0) arm.name = 'sprat-arm';
-    oval(cap, 0.138, 0.24, 0.075, s * 0.18, -1.08, -0.15).rotation.z = 0.65 * s;
+    oval(cap, 0.138, 0.24, 0.075, s * 0.18, -1.08, -0.15, 8).rotation.z = 0.65 * s;
     for (let k = 0; k < 3; k++) {
-      oval(coral, 0.174, 0.046, 0.067, s * 0.486, 0.09 - k * 0.116, 0).rotation.z = (0.5 - k * 0.42) * s;
+      oval(coral, 0.174, 0.046, 0.067, s * 0.486, 0.09 - k * 0.116, 0, 8).rotation.z = (0.5 - k * 0.42) * s;
     }
-    oval(eye, 0.047, 0.075, 0.036, s * 0.158, 0.04, 0.422);
-    oval(skin, 0.132, 0.12, 0.093, s * 0.217, -0.114, 0.36);
-    oval('#ffad96', 0.068, 0.026, 0.023, s * 0.202, -0.1, 0.445);
+    oval(eye, 0.047, 0.075, 0.036, s * 0.158, 0.04, 0.422, 8);
+    oval(skin, 0.132, 0.12, 0.093, s * 0.217, -0.114, 0.36, 8);
+    oval('#ffad96', 0.068, 0.026, 0.023, s * 0.202, -0.1, 0.445, 8);
   }
   oval(cap, 0.486, 0.298, 0.471, 0, 0.247, -0.028);
   round(cream, 0.486, 0.48, 0.062, 0, 0.208, -0.028);
-  oval(cream, 0.085, 0.09, 0.075, -0.166, 0.375, 0.331);
+  oval(cream, 0.085, 0.09, 0.075, -0.166, 0.375, 0.331, 8);
   panel(eye, 0.13, 0.036, 0.04, 0, -0.135, 0.43);
   const g = finish();
   const mouth = new THREE.Mesh(new THREE.SphereGeometry(0.084, 8, 6), mat(eye));
@@ -98,7 +98,7 @@ export function choirWindow() {
     const x = i * 0.396 - 3.35;
     const h = 1 + (Math.cos(i * 1.72) + 1) * 0.66;
     kelp.cord(i % 2 ? '#197581' : '#1c918a', 0.056, [[x, 0.48, -0.43], [x - 0.21, h, -0.36], [x + 0.05, h + 0.6, -0.43]]);
-    kelp.oval('#99f6e0', 0.043, 0.05, 0.03, x + 0.1, h + 1.23, -0.49);
+    kelp.oval('#99f6e0', 0.043, 0.05, 0.03, x + 0.1, h + 1.23, -0.49, 8);
   }
   const lid = swatch('brass-flap');
   lid.panel(copper, 2.24, 0.53, 0.092, 0, -0.265, 0);
@@ -118,15 +118,15 @@ export function airPump() {
     const x = side * 2.75;
     frame.cord(copper, 0.277, [[x, 0.36, 0], [x, 2.44, 0], [x, 4.01, 0], [x - side * 0.7, 4.36, 0], [0, 4.36, 0]]);
     for (const y of [0.92, 1.32, 3.58]) frame.round(brass, 0.36, 0.36, 0.14, x, y, 0);
-    for (const [r, z, color] of [[0.68, 0.21, iron], [0.57, 0.46, brass], [0.47, 0.51, cream]] as const) {
+    for (const [r, z, color] of [[0.77, 0.21, iron], [0.71, 0.46, brass], [0.6, 0.51, cream]] as const) {
       frame.round(color, r, r, 0.21, x, 2.52, z).rotation.x = Math.PI / 2;
     }
     for (let i = -4; i <= 4; i++) {
       const a = i * 0.38;
-      frame.panel(i > 1 ? '#c2332f' : '#156451', 0.086, 0.131, 0.04, x - Math.sin(a) * 0.375, 2.52 + Math.cos(a) * 0.375, 0.63, a);
+      frame.panel(i > 1 ? '#ce281e' : '#075949', 0.108, 0.155, 0.04, x - Math.sin(a) * 0.48, 2.52 + Math.cos(a) * 0.48, 0.63, a);
     }
     const arrow = swatch('air-gauge');
-    arrow.panel(iron, 0.078, 0.42, 0.075, 0, 0.144, 0);
+    arrow.panel('#17172d', 0.098, 0.56, 0.075, 0, 0.186, 0);
     arrow.oval(copper, 0.1, 0.1, 0.095, 0, 0, 0);
     const needle = arrow.finish();
     needle.position.set(x, 2.52, 0.69);
@@ -143,7 +143,7 @@ export function airPump() {
     rotor.panel(brass, 1.55, 0.062, 0.055, 0.91 * x, 0.91 * y, 0.19, a);
     rotor.panel(iron, 0.24, 0.96, 0.73, 1.6 * x, 1.6 * y, 0, a);
     rotor.panel(green, 0.17, 0.77, 0.74, 1.58 * x, 1.58 * y, 0, a);
-    rotor.oval(cream, 0.077, 0.077, 0.054, 1.6 * x, 1.6 * y, 0.39);
+    rotor.oval(cream, 0.077, 0.077, 0.054, 1.6 * x, 1.6 * y, 0.39, 8);
     rotor.panel(i ? copper : cream, 0.56, 0.29, 0.53, 1.78 * x, 1.78 * y, -0.063, a + 0.42);
   }
   for (const [r, z, color] of [[0.63, 0.12, iron], [0.56, 0.23, brass], [0.43, 0.29, copper], [0.22, 0.41, brass]] as const) {
@@ -257,7 +257,7 @@ export function tideCourt(set: THREE.Group) {
         const u = rising ? Math.min(1, t * 1.2) : 0;
         mouth.visible = !fading && !rising;
         note.visible = (!rising && !fading) || t < 1;
-        note.scale.setScalar(fading ? 0.22 * (1 - t) : rising ? 0.216 * (1 - u) : t * (cue === 'choir-miss' ? 0.56 : 0.216));
+        note.scale.setScalar(fading ? 0.265 * (1 - t) : rising ? 0.265 * (1 - u) : t * (cue === 'choir-miss' ? 0.56 : 0.265));
         note.position.set((child.position.x + 0.2 - 0.23 * puff) * (1 - u), child.position.y + puff * 0.87, child.position.z + 0.41 + 0.37 * puff);
         note.position.y += (5.24 - note.position.y) * u;
       }

@@ -19,8 +19,8 @@ export function swatch(name: string) {
     },
     round: (color: string, top: number, base: number, h: number, x: number, y: number, z: number) =>
       cyl(g, top, base, h, x, y - h / 2, z, paint(color), 12),
-    oval: (color: string, w: number, h: number, d: number, x: number, y: number, z: number) => {
-      const part = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), paint(color));
+    oval: (color: string, w: number, h: number, d: number, x: number, y: number, z: number, segments = 12) => {
+      const part = new THREE.Mesh(new THREE.SphereGeometry(1, segments, Math.round(segments * 2 / 3)), paint(color));
       part.position.set(x, y, z);
       part.scale.set(w, h, d);
       part.castShadow = part.receiveShadow = true;

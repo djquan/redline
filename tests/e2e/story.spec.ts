@@ -207,7 +207,7 @@ test('finish another adventure with the same ending and return to the signed rep
 });
 
 for (const [line, plan, after] of [
-  ['Blue', [/Blue Line/, /Help the Queen/, /Take my watch/], 'divers break'],
+  ['Blue', [/Blue Line/, /Help the Queen/, /Send divers for a new pipe/], 'divers break'],
   ['Orange', [/Orange Line/, /Play a sleeve/, /Turn the belt/], 'A whole shift'],
   ['Green', [/Green Line/, /Follow Leon/, /Face the pack/], 'handful of pips'],
   ['Silver', [/Silver Line/, /I know a girl/, /Break the clock/], 'The minute hand'],
@@ -220,6 +220,10 @@ for (const [line, plan, after] of [
       w.tale.level = 4;
     }), 7, { reduceMotion: true, challenge: 'easy' });
     await tell(page, [...plan], async () => !!(await page.locator('.end:visible').count()));
+    if (line === 'Blue') {
+      expect(await page.evaluate(() => window.redline.stage.units.get('maren')!.actor.grip('main')!.children
+        .some(item => item.userData.gear && item.visible))).toBe(true);
+    }
     if (line === 'Orange') {
       expect(await page.evaluate(() => [...window.redline.stage.units.keys()].some(id => id.startsWith('extra-shift-')))).toBe(false);
       await lightSignals(page);

@@ -17659,6 +17659,10 @@ test('the ten singers at the window show where the brass flap sticks and who can
   await reach(page, '.marker:has-text("Listen at the window")');
   await expect(page.locator('.dialogue')).toContainText('silver bubbles', { timeout: 9000 });
   await expect.poll(() => nineLocks(page)).toMatchObject({ clear: 10, notes: 10, hem: false });
+  expect(await page.evaluate(() => {
+    const hero = window.redline.stage.units.get('you')!.actor;
+    return hero.grip('main')!.children.some(item => item.userData.gear && item.visible);
+  })).toBe(false);
   await page.locator('.dialogue .next').tap();
   await expect(page.locator('.dialogue')).toContainText('flap sticks');
   expect(await nineLocks(page)).toMatchObject({ free: false, notes: 0 });
@@ -17681,13 +17685,17 @@ test('ten minutes of air for each ward switches one of the gauges to reserve', a
   await reach(page, '.marker:has-text("Help the Queen")');
   await expect(page.locator('.dialogue')).toContainText('Plover Street');
   expect((await nineLocks(page)).valves).toEqual(['full', 'full']);
-  await reach(page, '[data-choice=rota]');
-  await expect(page.locator('.dialogue')).toContainText('reserve');
-  expect((await nineLocks(page)).valves).toEqual(['low', 'full']);
+  await advanceTo(page, '[data-choice=rota]');
+  await expect(page.locator('.dialogue')).toContainText('both wards breathing');
+  await expect(page.locator('[data-choice=divers]')).toContainText('Survive three rounds');
+  await expect(page.locator('[data-choice=valve]')).toContainText('wakes the guards');
+  await page.locator('[data-choice=rota]').tap();
+  await expect(page.locator('.dialogue')).toContainText('west needle drops to reserve');
+  await expect.poll(async () => (await nineLocks(page)).valves).toEqual(['low', 'full']);
   await page.reload();
   await page.getByRole('button', { name: /^Continue/ }).tap();
-  await expect(page.locator('.dialogue')).toContainText('reserve', { timeout: 12_000 });
-  expect((await nineLocks(page)).valves).toEqual(['low', 'full']);
+  await expect(page.locator('.dialogue')).toContainText('west needle drops to reserve', { timeout: 12_000 });
+  await expect.poll(async () => (await nineLocks(page)).valves).toEqual(['low', 'full']);
   await page.locator('.open-pack').tap();
   await expect(page.locator('.souvenir').filter({ hasText: 'Air rota' })).toContainText('ten minutes');
 });
