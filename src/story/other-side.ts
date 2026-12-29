@@ -48,12 +48,12 @@ export const OTHER_SIDE: Chapter = {
     const end = w.tale.ending, lost = end === 'forward';
     if (end === 'terminus') w.flag('last-note-' + (sleeve(w) ?? 'alone'));
     const attendant = w.dead('denise') ? JOAN : DENISE;
-    const phone = { ...attendant, name: attendant.name + ' · on the phone' };
+    const phone = { ...attendant, name: attendant.name + ' · on the phone', acting: 'night-clerk' as const };
     await d.scene('metro', 'night', 'none');
     await platform(d, w);
     const booth = { ...attendant, id: 'extra-night-clerk', at: { x: 8, y: 7 }, facing: { x: 9, y: 9 } };
     await d.crowd([booth]);
-    await d.look({ x: 8.5, y: 7.5 }, 0.43);
+    await d.look({ x: 8.5, y: 7.5 }, 0.43, { acting: 'night-clerk' });
     await d.say(null, `Three weeks later. ${openingCall(w)}`);
     if (attendant === JOAN) await d.say(phone, 'Joan Bird. I took over Denise Okafor’s shift. Your number’s on a piece of tape under her desk. It says “In case it happens again.”');
     else if (lost) await d.say(phone, 'Denise Okafor, Farragut North. Sorry, I don’t know who I’m calling. I found your number in my own handwriting. Three times.');
@@ -86,33 +86,37 @@ export const OTHER_SIDE: Chapter = {
     const byBench = [besideAda, { x: 8, y: 9 }, { x: 7, y: 9 }, { x: 6, y: 8 }];
     await d.regroup(byBench);
     await d.look({ x: 9, y: 8.5 }, 0.39);
-    await d.say(ADA, 'Before you ask, I know where I live. It’s the station that’s lost.');
+    const byTin = { ...ADA, acting: 'adas-bench' as const };
+    await d.say(byTin, 'Before you ask, I know where I live. It’s the station that’s lost.');
+    await d.look({ x: 9, y: 8.5 }, 0.39, { acting: 'adas-lunch' });
     await d.say(null, 'The girl on the bench opens her lunch tin. Half a pear and four ticket stubs. The same address on each one, in four different hands.');
-    const choice = await d.choose(ADA, 'My mum built our kitchen. I watched her. How can four different people come and collect rent on it?', [
+    const choice = await d.choose(byTin, 'Mum built our kitchen. I held the nails. How come four different people get to charge us rent for it?', [
       { id: 'rent', text: 'Show me what they took.' },
       { id: 'mum', text: 'Where’s your mum now?' },
       { id: 'pear', text: 'That pear won’t keep. I’ll wait.' },
     ]);
     if (choice.id === 'pear') {
       w.flag('ada-pear');
+      await d.look({ x: 9, y: 8.5 }, 0.39, { acting: 'pear-key' });
       await d.say(null, 'You wait beside her. She eats right down to the seeds, taking her time. Eventually she offers you the stem.');
-      await d.say(ADA, 'That’s the key. Hold it by the thick end or it grows.');
+      await d.say({ ...ADA, acting: 'pear-key' }, 'That’s the key. Hold it by the thick end or it grows.');
     } else if (choice.id === 'rent') {
       w.flag('ada-receipt');
-      await d.say(ADA, 'Blue took the taps. Green took the floor. Orange took the smell of toast. I can’t remember what Silver took. That might’ve been Orange too.');
+      await d.say(byTin, 'Blue took the taps. Green took the floor. Orange took the smell of toast. Silver took the whole house. Here, you keep the receipt. There’s a funny bit about dessert.');
     } else {
       w.flag('ada-mother');
-      await d.say(ADA, 'On the other side of our kitchen door. She keeps pushing little notes under it. Yesterday one came through wet.');
+      await d.say(byTin, 'On the other side of our kitchen door. She keeps pushing little notes under it. Yesterday one came through wet.');
     }
-    await d.say(ADA, 'Mum says if we get all four tickets punched they have to put our street back. She wrote that bit twice.');
+    await d.say(byTin, 'Mum says we need a punch from each line. All four, and they have to put Plover Street back. She underlined “have to” twice.');
     w.flag('ada-ticket');
     w.did('Ada gave you four tickets for the same kitchen. Get one punched on each line to bring back Plover Street.');
     await d.look({ x: 7, y: 8 }, 1.03);
     if (w.mates.length) {
-      await d.say(null, lost ? 'Across the glass you see familiar faces. Nobody waves until Ada holds up a sign. HELP WANTED. BRING TOOLS.'
-        : 'Behind you, the windows fill with faces you know. Somebody on the other side has been making calls.');
+      await d.say(null, lost ? 'Footsteps on the stairs. You know every one of them. Nobody calls your name. Ada cups her hands around her mouth and shouts, “Help wanted! Bring tools!”'
+        : 'Someone’s coming down the stairs two at a time. You know those footsteps. Somebody on the other side has been making calls.');
       await d.gather();
       await d.regroup(byBench);
+      await d.look({ x: 8, y: 8.5 }, 0.57);
       await chorus(d, w, {
         maren: 'You there with the lunch tin. You’re in charge. Tell me what to carry.',
         pip: 'Four landlords. I know a lock that’ll give them all a very bad afternoon.',
@@ -124,6 +128,6 @@ export const OTHER_SIDE: Chapter = {
         fizzwick: 'I once rented a room with three walls. Every morning they took a different one.',
       }, 1);
     }
-    await d.say(ADA, 'I’m Ada. We live at Number Six, Plover Street. If you see a blue door with a cat flap, knock low. Mum’s lying down so she can hear me.');
+    await d.say(byTin, 'I’m Ada. We live at Number Six, Plover Street. If you see a blue door with a cat flap, knock low. Mum’s lying down so she can hear me.');
   },
 };

@@ -4,6 +4,69 @@ import { closeup, printedFace } from './closeup';
 
 const inks = ['#214f87', '#296e56', '#a94825', '#545564'];
 
+/** The backs of the four fares before any of the holes have been punched. */
+export function adasLunch() {
+  const tin = new THREE.Group();
+  const face = printedFace('adas-lunch', new THREE.PlaneGeometry(3.95, 2.91), 990, 730, g => {
+    const rounded = (x: number, y: number, w: number, h: number, r: number, color: string) => {
+      g.fillStyle = color;
+      g.beginPath(); g.roundRect(x, y, w, h, r); g.fill();
+    };
+    rounded(10, 35, 970, 670, 83, '#183951');
+    rounded(10, 20, 970, 666, 83, '#ffcb4c');
+    rounded(26, 36, 938, 633, 68, '#34717b');
+    rounded(42, 53, 906, 603, 56, '#18425b');
+    rounded(51, 67, 889, 575, 51, '#ecd4a3');
+    for (const x of [181, 702]) {
+      rounded(x, 10, 107, 42, 9, '#755044');
+      rounded(x, 15, 107, 21, 6, '#ffe598');
+    }
+    rounded(432, 661, 126, 54, 11, '#583c3a');
+    rounded(444, 667, 102, 36, 8, '#e6b96e');
+    // A checked napkin under the cut fruit.
+    g.save(); g.beginPath(); g.roundRect(51, 67, 889, 575, 51); g.clip();
+    g.fillStyle = '#ac433536';
+    for (let n = 0; n < 15; n++) {
+      g.fillRect(n * 70, 0, 32, 660); g.fillRect(0, n * 70, 985, 32);
+    }
+    g.restore();
+    const fill = (color: string, d: string) => { g.fillStyle = color; g.fill(new Path2D(d)); };
+    fill('#71462f', 'M218 247Q240 174 202 117L236 108Q257 175 237 245Z');
+    fill('#406137', 'M237 185Q273 102 384 145Q324 234 237 185Z');
+    fill('#8fa63d', 'M238 184Q282 106 384 145Q292 143 238 184Z');
+    const pear = 'M244 204C343 204 302 282 367 358C483 494 374 596 250 596C116 596 48 469 139 358C201 287 152 201 244 204Z';
+    g.save(); g.translate(-8, 19); fill('#855326', pear); g.restore();
+    fill('#cf9b20', pear);
+    g.save(); g.translate(244, 400); g.scale(0.9, 0.93); g.translate(-244, -400);
+    fill('#fff3be', pear); g.restore();
+    fill('#edcc81', 'M244 237Q275 351 297 421Q304 484 249 501Q181 477 195 420Q233 330 244 237Z');
+    for (const x of [224, 262]) {
+      g.beginPath(); g.ellipse(x, 435, 11, 25, x < 244 ? 0.34 : -0.34, 0, 2 * Math.PI);
+      g.fillStyle = '#622e27'; g.fill();
+    }
+    const hands = ['bold italic 52px Georgia', 'bold 51px Overpass', 'bold 54px Georgia', 'bold 52px monospace'];
+    TRANSFERS.forEach(({ line }, i) => {
+      g.save(); g.translate(666, 161 + 133 * i); g.rotate([0.042, -0.045, 0.027, -0.034][i]!);
+      rounded(-233, -56, 476, 130, 8, '#773b2777');
+      rounded(-237, -64, 476, 128, 8, '#fff6d7');
+      g.fillStyle = inks[i]!; g.fillRect(-237, -64, 476, 42);
+      g.font = 'bold 34px Overpass, sans-serif'; g.fillStyle = 'white';
+      g.fillText(line.toUpperCase(), -214, -32);
+      g.fillStyle = inks[i]!; g.font = hands[i]!;
+      g.fillText(['6 Plover Street', '6 PLOVER ST.', '6 Plover St.', '6 PLOVER ST'][i]!, -216, 37, 384);
+      g.strokeStyle = inks[i]!; g.lineWidth = 3; g.setLineDash([8, 7]);
+      g.beginPath(); g.moveTo(196, -20); g.lineTo(196, 62); g.stroke();
+      g.restore();
+    });
+  });
+  face.material.alphaTest = 0.5;
+  tin.add(face);
+  return closeup(tin, true, (_, lift) => {
+    tin.rotation.set(0.45 * (1 - lift), -0.08, -0.04);
+    tin.position.y = (lift - 1) * 0.72;
+  });
+}
+
 /** Each window is cut through its own ticket. Only the stack reveals the door. */
 export function fourFares() {
   const stack = new THREE.Group();

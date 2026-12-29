@@ -137,6 +137,39 @@ export function phoneInHand(look: Look, shot: PhoneShot) {
   return { view, page(line: number) { message.visible = shot !== 'glass' || line > 1; } };
 }
 
+/** The clerk calls from the near side. The blue payphone belongs to the reflection. */
+export function nightClerk(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>) {
+  const clerk = cast.get('extra-night-clerk')?.actor;
+  const hand = clerk?.grip('main');
+  if (!clerk || !hand) return;
+  at.copy(clerk.root.position).setY(1.28);
+  const leave = clerk.takeMark(at.x, at.z, 0.94, {
+    'upperarmr.quaternion': e(1.96, 0, 0.72), 'lowerarmr.quaternion': e(-0.82, 0, 0.42),
+  });
+  const cell = swatch('station-mobile');
+  cell.panel('#1d3046', 0.26, 0.52, 0.078, 0, 0.26, 0);
+  cell.panel('#d44b38', 0.24, 0.49, 0.025, 0, 0.245, -0.05);
+  cell.panel('#192535', 0.1, 0.064, 0.026, 0.04, 0.22, -0.071);
+  const phone = cell.finish();
+  const lift = reachWith(clerk, 'r', new THREE.Vector3(-1, -1, 0.1));
+  const cheek = new THREE.Vector3(at.x - 0.08, 1.36, at.z + 0.55);
+  phone.rotation.set(0.32, -0.92, 0.18, 'YXZ');
+  clerk.root.add(phone);
+  const look = turn(clerk, 'head', e(-0.08, -0.19, -0.14), e(-0.26, 0.23, -0.08));
+  let t = 0;
+  return closeUp(cast, [clerk], {
+    nameSide: 'above', framing: frame(3.42, 3.27),
+    tick(dt, still) {
+      t = still ? 2 : t + dt;
+      look(THREE.MathUtils.smoothstep(t, 0.1, 0.94));
+      lift(cheek);
+      clerk.root.worldToLocal(hand.getWorldPosition(phone.position));
+      phone.position.y += 0.16;
+    },
+    dispose() { phone.removeFromParent(); release(phone); leave(); },
+  });
+}
+
 /** Frame the pair the same way at the gate and when Denise finally places you. */
 export function rememberYou(shot: 'at-the-gate' | 'plate-message' | 'lend-phone' | 'empty-cup' | 'listen-again' | 'gray-coat',
   at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, player: Actor, set: THREE.Object3D) {

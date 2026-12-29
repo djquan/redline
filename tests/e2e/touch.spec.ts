@@ -18471,6 +18471,27 @@ for (const [present, contact, link] of [
   expect((await saved(page)).tale.flags).toEqual(expect.arrayContaining(['em-home', 'loft-' + present, contact]));
 });
 
+test('Ada shows four fares on a short foldable and hands over the Silver receipt', async ({ page }) => {
+  await page.setViewportSize({ width: 751, height: 390 });
+  await openStory(page, 'other-side', tale(['grukka'], w => {
+    w.tale.level = 4; w.end('forward');
+  }), 7, { reduceMotion: true });
+  await reach(page, '[data-choice=cross]');
+  await advanceTo(page, '.dialogue:has-text("four ticket stubs") .next');
+  await expect.poll(() => readableInsert(page, 'adas-lunch')).toBe(true);
+  await page.setViewportSize({ width: 344, height: 545 });
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect.poll(() => readableInsert(page, 'adas-lunch')).toBe(true);
+  await reach(page, '[data-choice=rent]');
+  await expect(page.locator('.dialogue')).toContainText('receipt');
+  await expect(page.locator('.dialogue')).toContainText('dessert');
+  await expectCastInView(page, ['you', 'extra-ada']);
+  expect(await readableInsert(page, 'adas-lunch')).toBe(false);
+  await advanceTo(page, '.dialogue:has-text("Bring tools") .next');
+  expect((await saved(page)).tale.flags).toContain('ada-receipt');
+});
+
 for (const ending of ['dark', 'terminus', 'relieved'] as const) test('crossing the glass after ' + ending + ' leaves a reflection by the phone', async ({ page }) => {
   await page.setViewportSize(ending === 'dark' ? { width: 405, height: 705 } : { width: 890, height: 610 });
   await openStory(page, 'other-side', tale(['fizzwick'], w => {
@@ -18483,6 +18504,18 @@ for (const ending of ['dark', 'terminus', 'relieved'] as const) test('crossing t
       units.get('extra-reflection')?.actor.root.visible ?? false];
   });
   await expect(page.locator('.dialogue')).toContainText('Three weeks later');
+  await expectCastInView(page, ['extra-night-clerk']);
+  const propInHand = (actor: string, prop: string, side: 'main' | 'off') => page.evaluate(([actor, prop, side]) => {
+    const { stage } = window.redline;
+    const person = stage.units.get(actor)!.actor;
+    const item = person.root.getObjectByName(prop);
+    if (!item) return false;
+    const at = item.getWorldPosition(person.root.position.clone());
+    const point = stage.project(at.clone());
+    return at.distanceTo(person.grip(side)!.getWorldPosition(at.clone())) < 0.2 &&
+      document.elementFromPoint(point.x, point.y) === stage.renderer.domElement;
+  }, [actor, prop, side] as const);
+  await expect.poll(() => propInHand('extra-night-clerk', 'station-mobile', 'main')).toBe(true);
   expect(await crossing()).toEqual([ending === 'relieved', true, false]);
   if (ending === 'relieved') {
     await reach(page, '[data-choice=cross]');
@@ -18508,8 +18541,12 @@ for (const ending of ['dark', 'terminus', 'relieved'] as const) test('crossing t
     return held.distanceTo(hand.getWorldPosition(hand.position.clone())) < 0.23 &&
       document.elementFromPoint(point.x, point.y)?.tagName === 'CANVAS';
   })).toBe(true);
+  await advanceTo(page, '.dialogue:has-text("four ticket stubs") .next');
+  await expect.poll(() => readableInsert(page, 'adas-lunch')).toBe(true);
+  expect(await page.evaluate(() => !!window.redline.stage.world.getObjectByName('station-mobile'))).toBe(false);
   await reach(page, '[data-choice=pear]');
   await expect(page.locator('.dialogue')).toContainText('she offers you the stem');
+  await expect.poll(() => propInHand('extra-ada', 'pear-stem', 'off')).toBe(true);
   const together = () => page.evaluate(() => {
     const { stage } = window.redline;
     const player = stage.units.get('you')!.actor, ada = stage.units.get('extra-ada')!.actor;
@@ -18532,6 +18569,8 @@ for (const ending of ['dark', 'terminus', 'relieved'] as const) test('crossing t
   expect(await crossing()).toEqual([ending === 'relieved', true, true]);
   if (ending === 'terminus') expect((await saved(page)).tale.flags).toContain('last-note-alone');
   await advanceTo(page, '.dialogue:has-text("Number Six, Plover Street") .next');
+  await expectCastInView(page, ['you', 'extra-ada']);
+  expect(await page.evaluate(() => !!window.redline.stage.world.getObjectByName('pear-stem'))).toBe(false);
   await expect.poll(() => page.evaluate(() => {
     const { units } = window.redline.stage;
     return units.get('fizzwick')!.actor.root.position.distanceTo(units.get('extra-ada')!.actor.root.position);
