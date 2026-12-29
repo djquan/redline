@@ -160,3 +160,35 @@ function twoGirls(beat: 'both' | 'aunt' | 'duties' | 'saturday' | 'room' | 'see'
     dispose() { stand(); face(); },
   });
 }
+
+/** Both daughters have a claim on the same tooth. */
+export function atTheCounter(beat: 'paid' | 'both' | 'test' | 'ask' | 'hours', at: THREE.Vector3, cast: Cast, set: THREE.Object3D) {
+  const dad = cast.get('extra-niles')?.actor, child = cast.get('extra-bird')?.actor, sylvie = cast.get('extra-sylvie')?.actor;
+  if (!dad || !child || !sylvie) return;
+  const left = sylvie.takeMark(23.82, 12.05, 1.42, {});
+  const middle = child.takeMark(25.37, 11.51, 1.38, {});
+  const right = dad.takeMark(25.92, 10.05, 0.08, {});
+  at.set(25, 1.1, 11.2);
+  const fill = new THREE.PointLight('#ffebcf', 7.2, 5.2, 1.68);
+  fill.position.set(26.3, 2.25, 12.47);
+  set.add(fill);
+  const wobble = beat === 'test' || beat === 'ask';
+  const question = turn(child, 'head', e(-0.13, 0.18), e(-0.52, 0.5, -0.16));
+  const answer = turn(dad, 'head', e(-0.1, -0.3), e(0.28, 0.11, 0.11));
+  const look = turn(sylvie, 'head', e(-0.04, 0.24), e(0.19, -0.22, 0.1));
+  const hand = reachWith(child, 'r', new THREE.Vector3(0.19, -1, 1));
+  const head = child.root.getObjectByName('head')!, lip = new THREE.Vector3();
+  let t = 0;
+  return closeUp(cast, [dad, child, sylvie], {
+    nameSide: 'above', framing: frame(5.77, 3.76),
+    tick(dt, still) {
+      t = still ? 2 : t + dt;
+      const turnToChild = beat === 'paid' ? 0 : beat === 'both' ? smoothstep(t, 0.27, 0.92) : 1;
+      answer(turnToChild - (beat === 'hours' ? 0.21 * Math.sin(9 * Math.min(0.7, t)) : 0));
+      look(turnToChild);
+      question(beat === 'hours' ? 1 : beat === 'ask' ? smoothstep(t, 0, 0.41) : 0);
+      if (wobble) hand(head.localToWorld(lip.set(-0.045, -0.049 + 0.022 * Math.sin(t * 16), 0.42)));
+    },
+    dispose() { fill.removeFromParent(); middle(); right(); left(); },
+  });
+}

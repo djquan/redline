@@ -16971,7 +16971,20 @@ test('Nine Today · read the flags with Grukka and share the prize in a tie', as
   await page.reload();
   await page.getByRole('button', { name: /^Continue/ }).tap();
   await expect.poll(() => readableInsert(page, 'tooth-receipt')).toBe(true);
+  const family = ['extra-niles', 'extra-sylvie', 'extra-bird'];
+  const together = () => page.evaluate(ids => {
+    const units = window.redline.stage.units;
+    const girl = units.get('extra-bird')!.actor.root.position;
+    return ids.every(id => units.get(id)!.actor.root.position.distanceTo(girl) < 2.4);
+  }, family);
+  await advanceTo(page, '.dialogue:has-text("that very tooth") .next');
+  await expect.poll(together).toBe(true);
+  await expectCastInView(page, family);
+  await advanceTo(page, '.dialogue:has-text("a careful wiggle") .next');
+  await expectCastInView(page, family);
   await reach(page, '.dialogue:has-text("still in business") .next');
+  await expect.poll(together).toBe(true);
+  await expectCastInView(page, family);
   expect(await readableInsert(page, 'tooth-receipt')).toBe(false);
   await reach(page, '[data-choice=cake-stay]');
   await reach(page, '.dialogue:has-text("One flame") .next');

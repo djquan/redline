@@ -166,11 +166,12 @@ async function bag(d: Director, w: World) {
   if (w.has('bag-home')) {
     await d.look({ x: 12, y: 4 }, 0.6, { acting: 'tooth-receipt' });
     await d.say(null, 'Birdie has a slip of paper for the tin. “Received from Birdie Bell, one tooth. Bottom left. Two silver.”');
-    await d.say(SYLVIE, 'Dad. You paid me two silver for that very tooth.');
-    await d.say(NILES, 'Two different girls came to my counter. I paid them both.');
-    await d.say(null, 'Birdie tests the next one with her tongue.');
-    await d.say(BIRD, 'Are you still in business?');
-    await d.say(NILES, 'I open at nine on Monday. Gives me Sunday to find the money.');
+    await d.say({ ...SYLVIE, acting: { tooth: 'paid' } }, 'Dad. You paid me two silver for that very tooth.');
+    await d.say({ ...NILES, acting: { tooth: 'both' } }, 'Two different girls came to my counter. I paid them both.');
+    await d.look({ x: 12, y: 4 }, 0.62, { acting: { tooth: 'test' } });
+    await d.say(null, 'Birdie gives the next one a careful wiggle.');
+    await d.say({ ...BIRD, acting: { tooth: 'ask' } }, 'Are you still in business?');
+    await d.say({ ...NILES, acting: { tooth: 'hours' } }, 'I open at nine on Monday. Gives me Sunday to find the money.');
   } else if (w.has('tell-bag')) await d.say(SYLVIE, 'I used to keep my teeth in that tin. Birdie wants it for the money Dad gave her.');
   await d.say(SYLVIE, w.has('city-flats') ? 'Birdie likes having the buses right outside. Got up at six to wave at the drivers.'
     : 'Birdie tried the little room. Came and got in with me about three. I was very glad she did.');

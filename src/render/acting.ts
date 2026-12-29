@@ -3,7 +3,7 @@ import { hourTogether } from './an-hour';
 import { firstArrival, handshake, scratchEars, windowAnswer } from './night-porter';
 import { looseWire } from './glass-cord';
 import { releaseJaw } from './release-jaw';
-import { twoSilver } from './two-silver';
+import { atTheCounter, twoSilver } from './two-silver';
 import { receiveBag } from './school-bag';
 import { halfHouse } from './half-house';
 import { playFetch } from './fetch';
@@ -366,6 +366,7 @@ function onTheTrain(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, her
 export function performanceFor(shot: ActingShot, at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, hero: string, set: THREE.Object3D): Performance | undefined {
   const player = cast.get(hero), elf = cast.get('ilyrene')?.actor, dean = cast.get('foe-0')?.actor;
   if (typeof shot === 'object') {
+    if ('tooth' in shot) return atTheCounter(shot.tooth, at, cast, set);
     if ('ride' in shot) return rideOtherLine(at, cast, hero, set, shot.ride);
     if ('gateSeconds' in shot) return countSeconds(at, set, shot.gateSeconds);
     if ('appointment' in shot) return hourTogether(shot, at, cast, set);
