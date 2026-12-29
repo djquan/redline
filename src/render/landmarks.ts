@@ -1,3 +1,4 @@
+import { bakeBench, bakeWindow, breadOven } from './bakery';
 import { airPump, choirWindow, lockTower, summerChair } from './tidecourt';
 import { bookCase, bookCart, readingRug } from './lending-library';
 import { seedLibrary } from './seed-library';
@@ -112,6 +113,7 @@ const BUILDERS: Record<string, (variant: number) => THREE.Group> = {
   'seed-library': seedLibrary, 'walking-pear': walkingPear, 'green-stop': () => greenStop(), 'bean-patch': beanPatch,
   sycamore: () => outfielder(), 'ring-toss': ringToss,
   letterpress, 'type-case': typeCase,
+  'bread-oven': breadOven, 'bake-window': bakeWindow, 'bake-bench': bakeBench,
   'book-case': bookCase, 'book-cart': bookCart, 'reading-rug': readingRug,
   'desk-pair': desk, 'school-board': timetable, 'classroom-door': classroomDoor, 'alarm-bell': alarmBell, 'lesson-clock': lessonClock,
   'dispatch-desk': dispatchDesk, 'iron-post': ironPost,

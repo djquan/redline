@@ -1,7 +1,7 @@
 import { birdNote } from './paper-birds';
 import { lostMorning } from './mornings';
 import { rayName } from './bell-pup';
-import { invitation } from './guest-list';
+import { breadNote, invitation } from './guest-list';
 import { service, SERVICES, gift, GIFTS } from './services';
 import type { End } from './letters';
 import { MATES, firstName, type Mate } from './companions';
@@ -95,6 +95,8 @@ export function cityPapers(t: Tale) {
   const has = (key: string) => t.flags.includes(key);
   const items = companionFavors(t).map(({ icon, name, who, text }) => ({ icon, name: name + ' · ' + who, text }));
   const link = service(t.flags);
+  const bread = breadNote(t);
+  if (bread) items.push(bread);
   const bird = birdNote(t);
   if (bird) items.push({ icon: 'note', ...bird });
   if (has('whale-read')) items.push({ icon: 'note', name: has('whale-reply') ? 'Winnie’s library card' : 'An overnight loan', text: has('whale-reply')

@@ -1,3 +1,5 @@
+import { bake } from './bakery';
+import { TRUNK } from './bell-street';
 import { houseAddress } from './blue-house';
 import type { Chapter, Director } from './director';
 import { CITY_ACT } from './number-six';
@@ -103,12 +105,18 @@ export const LAYOVER: Chapter = {
     for (;;) {
       const spot = await d.roam([
         ...company.map(p => ({ id: p.id, look: p.look, facing: p.facing, label: firstName(p.id), at: p.at, height: 3, done: talked.has(p.id) })),
+        { id: 'bell-street', at: TRUNK, label: 'Bell Street', height: 2.1, done: talked.has('bell-street') },
         { id: 'coals', at: { x: 9, y: 7 }, label: 'Tend the fire', done: talked.has('coals') },
         { id: 'school-lift', at: { x: 20, y: 11 }, label: 'Back to the lift', purpose: 'lead' },
       ]);
       if (spot === 'school-lift') break;
       talked.add(spot);
-      if (spot === 'coals') {
+      if (spot === 'bell-street') {
+        await bake(d, w);
+        await d.scene('siding', 'night', 'solo');
+        await d.crowd(company);
+        await d.departures('FIRST STATION', ['SCHOOL SERVICE']);
+      } else if (spot === 'coals') {
         const fuel = await d.choose(null, 'Under the ashes you find the end of a pencil. The wood is burnt away. What did you draw in the margins of your schoolbooks?', [
           { id: 'beasts', text: 'Great ugly beasts that ate the sums.' },
           { id: 'boats', text: 'Boats. I could draw a whole harbor in an inch.' },

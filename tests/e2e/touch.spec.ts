@@ -19952,3 +19952,107 @@ for (const note of ['washer', 'riddle', 'blank']) test('a paper bird for Sylvie 
   await reach(page, '.dialogue:has-text("fifteenth bird") .next');
   await expect.poll(async () => (await saved(page)).tale.flags).toContain('bird-return');
 });
+
+for (const bun of ['both', 'salt', 'jam', 'butter']) test('bread in the glass · ' + bun, async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize(bun === 'both' || bun === 'jam' ? { width: 360, height: 668 } : { width: 724, height: 410 });
+  const flags: Record<string, string[]> = {
+    both: ['bell-partner', 'bell-paid', 'bell-back-stair'], salt: ['bell-lodger', 'bell-table', 'bell-front'],
+    jam: ['bell-thief', 'bell-favor'], butter: [],
+  };
+  await openStory(page, 'layover', tale(['pip', 'grukka'], w => {
+    w.end(bun === 'both' ? 'forward' : 'open');
+    w.tale.level = 7;
+    for (const flag of flags[bun]!) w.flag(flag);
+  }), 5, { largeText: true, reduceMotion: bun === 'salt' });
+  const marker = (label: string) => reach(page, '.marker:has-text("' + label + '")');
+  const pick = (id: string) => reach(page, '[data-choice=' + id + ']');
+  const line = page.locator('.dialogue');
+  await marker('Bell Street');
+  await reach(page, '.dialogue:has-text("through the trunk") .next');
+  await expect(line).toContainText('Bell Street');
+  const shop = () => page.evaluate(() => {
+    const stage = window.redline.stage;
+    const shown = (id: string) => stage.world.getObjectByName(id)?.visible;
+    const actor = stage.units.get('extra-bess')?.actor;
+    return { baker: !!actor?.root.visible && actor.height > 1, oven: shown('bread-oven'), bun: shown('mirror-roll'), real: shown('extra-roll') };
+  });
+  expect(await shop()).toEqual({ baker: true, oven: true, bun: true, real: true });
+  expect(await page.evaluate(() => window.redline.stage.world.getObjectByName('bakery-door')?.visible)).toBe(bun === 'salt');
+  const balance = (await saved(page)).tale.silver;
+  if (bun === 'both') {
+    await reach(page, '.dialogue:has-text("other name") .next');
+    await pick('collect-rent');
+  }
+  if (bun === 'both' || bun === 'salt') {
+    await marker('Work bench');
+    await expect(line).toContainText('salt');
+  }
+  if (bun === 'both' || bun === 'jam') {
+    await marker('Shop window');
+    await expect(line).toContainText('cherries');
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+    await expect(line).toContainText('cherries');
+    expect((await shop()).baker).toBe(true);
+  }
+  await marker('Help Bess');
+  await pick(bun === 'butter' ? 'watch-bess' : 'trade');
+  await reach(page, '.dialogue:has-text("nose pressed") .next');
+  await expect(line).toContainText('twelve in the glass');
+  if (bun === 'salt') {
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+    await expect(line).toContainText('twelve in the glass');
+    expect(await page.evaluate(() => window.redline.stage.world.getObjectByName('bakery-door')?.visible)).toBe(true);
+  }
+  expect(await shop()).toMatchObject({ bun: false, real: true });
+  await expect.poll(() => page.evaluate(() => {
+    const stage = window.redline.stage;
+    return ['mirror-roll', 'extra-roll'].every(name => {
+      const roll = stage.world.getObjectByName(name)!;
+      const p = stage.project(roll.localToWorld(roll.position.clone().set(0, 0.2, 0)));
+      return document.elementFromPoint(p.x, p.y) === stage.renderer.domElement;
+    });
+  })).toBe(true);
+  await pick('bun-' + bun);
+  await reach(page, '.dialogue:has-text("bag is still warm") .next');
+  await page.locator('.marker:has-text("Back to the lift")').waitFor();
+  const after = (await saved(page)).tale;
+  expect(after.flags).toContain('bun-' + bun);
+  expect(after.flags.includes('bakery-shift')).toBe(bun !== 'butter');
+  expect(after.flags.includes('rent-returned')).toBe(bun === 'both');
+  expect(after.silver).toBe(balance + (bun === 'both' ? 15 : 0) + (bun === 'butter' ? 0 : 6));
+  expect(await page.evaluate(() => window.redline.stage.units.has('pip') && !window.redline.stage.units.has('extra-bess'))).toBe(true);
+  after.level = 10;
+  await openStory(page, 'saturday', after);
+  await marker('Bread bag');
+  await expect(line).toContainText('paper bag');
+  await reach(page, '.dialogue:has-text("Bess Sedge") .next');
+  await expect.poll(async () => (await saved(page)).tale.flags).toContain('bess-invited');
+  await marker('Sign and leave');
+  await pick('bring-flame');
+});
+
+test('the sugar tin can feed fifteen instead of returning the loan', async ({ page }) => {
+  await page.setViewportSize({ width: 686, height: 375 });
+  const start = tale([], w => {
+    w.end('relieved'); w.tale.level = 7;
+    w.flag('bell-thief'); w.flag('bell-paid');
+  });
+  await openStory(page, 'layover', start);
+  await reach(page, '.marker:has-text("Bell Street")');
+  await reach(page, '[data-choice=buy-breakfast]');
+  await expect(page.locator('.dialogue')).toContainText('hot breakfast');
+  await reach(page, '.marker:has-text("Help Bess")');
+  await reach(page, '[data-choice=watch-bess]');
+  await reach(page, '[data-choice=bun-butter]');
+  await reach(page, '.dialogue:has-text("bag is still warm") .next');
+  await page.locator('.marker:has-text("Back to the lift")').waitFor();
+  const after = (await saved(page)).tale;
+  expect(after.flags).toContain('breakfast-paid');
+  expect(after.silver).toBe(start.silver);
+  await page.locator('.open-pack').tap();
+  await page.locator('.pack-views').getByText('Story').tap();
+  await expect(page.locator('.story-items')).toContainText('fifteen hungry people');
+});

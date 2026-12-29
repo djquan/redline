@@ -1,3 +1,6 @@
+import { invitationForBess } from './bakery';
+import { breadOrder } from './guest-list';
+import { TRUNK } from './bell-street';
 import { houseAddress, houseDrawing } from './blue-house';
 import { MATES, firstName, isMate, namesOf, type Mate } from './companions';
 import type { Chapter, Director, Speaker } from './director';
@@ -162,12 +165,14 @@ export const SATURDAY: Chapter = {
     for (;;) {
       const spot = await d.roam([
         ...friends.map(p => ({ id: p.id, look: p.look, facing: p.facing, label: firstName(p.id), at: p.at, height: 3, done: visited.has(p.id) })),
+        ...breadOrder(w.tale) ? [{ id: 'bread-bag', at: TRUNK, label: 'Bread bag', height: 2.1, done: visited.has('bread-bag') }] : [],
         { id: 'embers', at: FIRE, label: 'Sit with Em', done: visited.has('embers') },
         { id: 'guest-list', at: { x: 20, y: 11 }, label: 'Sign and leave', purpose: 'lead' },
       ]);
       if (spot === 'guest-list') break;
       visited.add(spot);
-      if (isMate(spot)) {
+      if (spot === 'bread-bag') await invitationForBess(d, w, em);
+      else if (isMate(spot)) {
         await d.look(friends.find(p => p.id === spot)!.at, 0.64);
         await company(d, w, spot);
       } else {

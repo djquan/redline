@@ -825,6 +825,23 @@ export const SCENES: Record<string, Scene> = {
     backdrop: [at('rowhouse', 4, -4), at('rowhouse', 8, -4, 0, { variant: 3 }), at('rowhouse', 12, -4),
       at('pine-gold', -2, 4), at('pine-gold', 18, -3), at('pine-gold', -3, 9), at('pine-gold-small', 2, -2)],
   },
+  bakery: {
+    id: 'bakery', name: 'The Thirteenth Roll', place: 'Bell Street · The old world', world: 'old',
+    ground: 'planks', walls: 'plaster', indoor: true, times: ['night'], sideTrip: true, solo: { x: 5, y: 7 },
+    blurb: 'A bakery before dawn. The window reflects everything except the last roll on the tray.',
+    starts: { party: [[2, 6, 4, 4]], foes: [[10, 4, 4, 4]] },
+    map: Array<string>(12).fill('................'),
+    props: [
+      at('bread-oven', 3, 0), at('bake-window', 8, 1), at('bake-bench', 5, 5),
+      at('shelves', 1, 0), at('shelves', 2, 0), at('barrel', 1, 2), at('barrel', 2, 2), at('keg', 1, 3),
+      at('lamp', 6, 0), at('shelves', 7, 0), at('shelves', 12, 0), at('classroom-door', 13, 0),
+      at('lamp', 14, 3), at('crates', 13, 5), at('parcel', 14, 6), at('parcel', 13, 6),
+      at('bell-trunk', 3, 8), at('rug', 4, 8), at('lamp', 1, 8), at('box', 1, 9),
+      at('table', 11, 8), at('stool', 10, 8), at('stool', 12, 8), at('rug-oval', 11, 9),
+    ],
+    lamps: [lamp(4.5, 2, '#ff8632', 2.1, 2.35), lamp(9.9, 1.7, '#a5e1ff', 3.8, 1.68),
+      lamp(6.2, 5.1, '#ffbc66', 3.3, 1.6), lamp(1.6, 8), lamp(14, 3)],
+  },
   library: {
     id: 'library', name: 'The Lending Library', place: 'First Station · Downstairs', world: 'rift',
     ground: 'planks', walls: 'plaster', indoor: true, times: ['night'], sideTrip: true,

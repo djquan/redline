@@ -28,6 +28,7 @@ export const PROPS = {
   letterpress: b('letterpress', 6, 3, 'solid'), 'type-case': b('type-case', 2, 1, 'low'),
   swings: b('swings', 4, 2, 'low', { tall: true }), slide: b('slide', 4, 2, 'low', { tall: true }),
   'desk-pair': b('desk-pair', 2, 1, 'low'), 'school-board': b('school-board', 6, 1, 'solid'),
+  'bread-oven': b('bread-oven', 3, 2, 'solid'), 'bake-window': b('bake-window', 4, 3, 'solid'), 'bake-bench': b('bake-bench', 3, 1, 'low'),
   'reading-rug': b('reading-rug', 5, 6, 'deco'),
   'book-case': b('book-case', 2, 1, 'solid'), 'book-cart': b('book-cart', 2, 1, 'low'),
   'classroom-door': b('classroom-door', 2, 1, 'solid'), 'lesson-clock': b('lesson-clock', 1, 1, 'solid'),

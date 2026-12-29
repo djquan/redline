@@ -217,10 +217,12 @@ export function storyItems(tale: Tale) {
       : has('bell-partner') ? 'You paid for the oven. Half the bakery was yours.'
       : has('bell-thief') ? 'Bess gave you a key after the second broken window.' : '';
     if (memory) {
-      const news = has('bell-paid') ? 'Bess owes you 15 silver for the rent.'
+      const news = has('rent-returned') ? 'Bess repaid your fifteen silver out of the sugar tin.'
+        : has('breakfast-paid') ? 'Your loan bought breakfast for fifteen hungry people.'
+        : has('bell-paid') ? 'Bess owes you 15 silver for the rent.'
         : has('bell-table') ? 'You sold the table. Bess rolls dough on the front door now.'
         : has('bell-favor') ? 'A friend helped Bess keep the table.'
-        : 'Check the trunk at your next camp for her reply.';
+        : tale.ending ? 'Bess had the trunk fitted with hinges that open both ways.' : 'Check the trunk at your next camp for her reply.';
       items.push({ icon: 'bakery', name: 'Bell Street key', text: `${memory} ${news}` });
     }
   }

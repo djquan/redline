@@ -99,7 +99,7 @@ export type StoryObject = 'stalled-train' | 'pit-bridge' | 'exit-lights' | 'cros
   | 'big-red' | 'suds-filter' | 'red-return' | 'white-return' | 'washer-keys' | 'blue-sock'
   | 'salvage-door' | 'salvage-plank' | 'salvage-strip' | 'six-strip' | 'six-plank' | 'six-door' | 'six-cat' | 'bells-through' | 'six-bus' | 'six-kitchen'
   | 'town-hall' | 'guest-book' | 'motion-carried'
-  | `stamp-press:${string}` | 'last-plate' | 'club-potato' | 'joe-place' | 'joe-supper' | 'wet-trail' | 'window-one' | 'watch-train'
+  | `stamp-press:${string}` | 'bakery-door' | 'mirror-roll' | 'last-plate' | 'club-potato' | 'joe-place' | 'joe-supper' | 'wet-trail' | 'window-one' | 'watch-train'
   | 'loose-stone' | 'watch-whistle' | 'coyle-whistle' | 'by-crate' | 'fizzwick-surrenders' | 'fallen-fizzwick'
   | 'thornwood-spoils' | 'fare-spoils' | 'volunteer-list' | 'tag-jingle' | 'give-paw' | 'milo-kit' | 'bench-paw' | 'milo-paw' | 'milo-portrait' | 'milo-signed'
   | 'barley-bag' | 'barley-field'
