@@ -50,6 +50,22 @@ export function smithsBeard() {
   return finish();
 }
 
+export function sidePlaits({ hair, accent }: Look) {
+  const { oval, round, finish } = swatch('side-plaits');
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 6; i++) {
+      const lean = (i % 2 ? -1 : 1) * side;
+      const x = side * (0.46 + 0.016 * i) + lean * 0.016;
+      oval(hair, 0.112 - i * 0.005, 0.136, 0.114, x, 0.39 - i * 0.134, 0.045 + 0.034 * i).rotation.z = lean * 0.44;
+    }
+    const x = side * 0.546;
+    round(accent, 0.102, 0.091, 0.068, x, -0.368, 0.231);
+    oval(hair, 0.084, 0.108, 0.086, x, -0.457, 0.24);
+    for (const d of [-1, 1]) oval(accent, 0.08, 0.052, 0.044, x + 0.062 * d, -0.36, 0.308).rotation.z = d * 0.34;
+  }
+  return finish();
+}
+
 export function scholarsHat(look: Look) {
   const { round, panel, finish } = swatch('scholar_Hat');
   const braid = '#edb65b', shade = '#38255b';

@@ -16,7 +16,7 @@ import type { Bystander } from '../story/director';
 import { sneaker } from './last-car';
 import { loadBody, loadClips, release } from './assets';
 import { type Beast, type DogCue, type Mood, POUNCE, buildBeast } from './beasts';
-import { captainsHarness, pipPockets, scholarsHat, smithsBeard, trackersMantle, travellingLute } from './companions';
+import { captainsHarness, pipPockets, scholarsHat, sidePlaits, smithsBeard, trackersMantle, travellingLute } from './companions';
 import { redScarf } from './bridge';
 import { borrowedCoat, heraldTrumpet } from './coronation';
 import { winterWraps } from './creek';
@@ -153,7 +153,7 @@ export class Actor {
       else if (f === 'war-crown') head?.add(warCrown());
       else if (f === 'shackles') shackles(bones);
       else if (f === 'pockets') chest?.add(pipPockets());
-      else if (f === 'braids') head?.add(smithsBeard());
+      else if (f === 'braids') head?.add(look.features.includes('beard') ? smithsBeard() : sidePlaits(look));
       else if (f === 'scholar-hat') { if (look.headgear) head?.add(scholarsHat(look)); }
       else if (f === 'mantle') chest?.add(trackersMantle());
       else if (f === 'lute') chest?.add(travellingLute());

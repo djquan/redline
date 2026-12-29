@@ -632,9 +632,10 @@ test('the party and recurring speakers wear distinct single-draw costume pieces 
   const { PREMADES } = await import('../../src/rules/premades');
   const { HOB, VELL, WET_HAT } = await import('../../src/story/people');
   const { SCENES } = await import('../../src/world/scenes');
-  const cast = [...PREMADES, HOB, VELL, WET_HAT].map(p => p.look);
+  const { BIRDIE } = await import('../../src/story/depot');
+  const cast = [...PREMADES, HOB, VELL, WET_HAT, BIRDIE].map(p => p.look);
   const pieces = ['eleven-buckles', 'labelled-pockets', 'forge-braids', 'scholar_Hat',
-    'trackers-mantle', 'travelling-lute', 'kettle-apron', 'academy-stole', 'wet-hat'];
+    'trackers-mantle', 'travelling-lute', 'kettle-apron', 'academy-stole', 'wet-hat', 'side-plaits'];
   await open(page);
   const outfits = await page.evaluate(async ({ scene, cast, pieces }) => {
     const { stage } = window.redline;
@@ -646,7 +647,7 @@ test('the party and recurring speakers wear distinct single-draw costume pieces 
       return [piece.parent?.name, piece.children.length];
     }));
   }, { scene: SCENES.metro!, cast, pieces });
-  expect(outfits).toEqual(['chest', 'chest', 'head', 'head', 'chest', 'chest', 'chest', 'chest', 'head'].map(name => [name, 1]));
+  expect(outfits).toEqual(['chest', 'chest', 'head', 'head', 'chest', 'chest', 'chest', 'chest', 'head', 'head'].map(name => [name, 1]));
 });
 
 test('changing worn finds keeps the rig and weapons, releases geometry and clears on scene change', async ({ page }) => {
