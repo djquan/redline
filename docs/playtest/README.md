@@ -9,6 +9,7 @@ The measurements, screenshots and test counts below describe the builds used in 
 | [Second playtest](second.md) | Bell Street, Below the Dial, passengers, Crossfire, the express switch and practice rematches |
 | [Continuity and replayability](continuity.md) | Visible speakers, campaign choices, returning passengers, equipment and the last stop |
 | [Seven journeys and the night shift](roadmap.md) | Story and ending spoilers, companion meals, lost property, the ferry, encounter cues, night jobs and returning to a save |
+| [Four acts on Normal](four-acts.md) | 288 campaign simulations, the platform, Grandfather, the Receiver and follow-through on the phone |
 
 ## After the second playtest
 

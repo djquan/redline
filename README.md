@@ -96,7 +96,7 @@ Saves live in this browser at this address. Use **Settings → Download a copy**
 | `npm run assets` | Rebuild models from six pinned KayKit packs |
 | `npm run cards` | Photograph the scenes for the Sandbox menu in Chrome |
 
-See the [contributor guide](CONTRIBUTING.md) for setup, architecture and browser checks. The [playtest archive](docs/playtest/README.md) covers balance and performance. The [latest playtest notes](docs/playtest/roadmap.md) follow seven heroes to their endings and include spoilers. The [story guide](docs/story.md) contains **major spoilers**. Report sensitive issues through the [security policy](SECURITY.md).
+See the [contributor guide](CONTRIBUTING.md) for setup, architecture and browser checks. The [playtest archive](docs/playtest/README.md) covers balance and performance. The [four-act playtest](docs/playtest/four-acts.md) compares 288 simulated campaigns and follows choices across chapters in Chrome. The [story guide](docs/story.md) contains **major spoilers**. Report sensitive issues through the [security policy](SECURITY.md).
 
 ## Rights and credits
 
