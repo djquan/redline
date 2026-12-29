@@ -1,15 +1,17 @@
 # The story
 
-**Major spoilers, including all nine endings.** For a first playthrough, see [Playing Red Line](playing.md). The [chapter list](../src/story/story.ts) sets the order below. The Last Train chapter belongs to the campaign. The six-stop run on the title screen is a separate game mode.
+**Major spoilers for all 52 chapters, the nine Act I endings and all 18 postcards.** For a first playthrough, see [Playing Red Line](playing.md). The [chapter list](../src/story/story.ts) sets the order below. The Last Train chapter belongs to the campaign. The six-stop run on the title screen is a separate game mode.
+
+[Act I](#act-i) · [Nine endings](#the-nine-endings-of-act-i) · [Act II](#act-ii--the-other-lines) · [Act III](#act-iii--the-unfinished-city) · [Act IV](#act-iv--the-first-station) · [Postcards](#postcards-from-em)
 
 ## What is really going on
 
 Everyone who dies crosses over, and the crossing has a toll. The old world built a road for it, with a Tollkeeper. Washington dug a subway through the same place. Since then the dead of both worlds have been riding the Red Line in circles, because nobody could let them off. The 8:47 is nineteen seats short of running through.
 
-You were on it. Warden Vane sent six people under Thornwood and two came up. The town counted wrong: a third came up, with a whole life in their head and a one-way ticket in their pocket, and answered a notice on a tavern door. You are that third person.
+You were on it. Warden Vane sent six people under Thornwood and two came up. The town counted wrong. A third came up, with a whole life in their head and a one-way ticket in their pocket, and answered a notice on a tavern door. You are that third person.
 
 - Losing a fight and trying again really happens. The line puts you back at the last stop, and people start to notice.
-- The voice overhead is the line itself. Only you hear it. It never lies.
+- Only you hear the voice counting seats. In the signal box at First Station you’ll meet the woman behind the microphone. Her name is Esther Lane.
 - The way back is to have somebody hold the doors. Denise has spent nineteen years telling people not to.
 
 ## Nineteen seats
@@ -57,7 +59,7 @@ You build one hero. The six premade heroes are companions, each with a secret, a
 - **Pack.** Story items follow the choices that earned them. The party shares battle finds and can move them between heroes. If a companion leaves, shared gear goes back into the pack.
 - **Chapter history.** In **The story so far**, filter the current chapter by speaker or review your choices and who made each check. Earlier chapters leave deeds and clues.
 
-## Stops
+## Act I
 
 1. **The Copper Kettle.** Meet the town and pick who comes. After taking Vane’s job, look for Warden Tern by the fire. Listen to the pattern he taps with his spoon.
 2. **Thornwood.** Dreg, Nettle and Fizzwick. Talking to the goblins changes the fight when the bell rings. Check the loose stone for Coyle’s whistle if you heard Tern. It can stop a fight on M Street. Before descending, open the chest for Express Boots and a stamped find. Apart from fights with former companions, victories pay three silver per defeated enemy and can award up to two useful finds.
@@ -77,13 +79,13 @@ You build one hero. The six premade heroes are companions, each with a secret, a
 
 **Bell Street.** Open Your trunk at the first Siding to decide why Bess gave you a key. Your background changes what you remember about her bakery. On the second night, help her settle a rent problem. You can catch up on this decision on the last night if you started the story at the first camp. Choose who gets a key to the building. Your hero receives either the Front Door Key or the Back Stair Key, and the shop sign changes in the epilogue. See [Bell Street](../src/story/bell-street.ts) and [the keys’ combat effects](rules.md#last-train-and-story-equipment).
 
-**Below the Dial.** In Dead Letters, select a delivered envelope and choose **Bring this letter into a new story**. Each ending has its own caller. Lou Finch invites you to Studio B on the first night. On the second night you can take the private line for Lou’s Earpiece, match the blue telephone message to the dispatch case to go on air, or hold the studio for three rounds to broadcast. A broadcast earns Lou’s help at the doors. Finishing the campaign files one reply for the carried letter. File both replies across separate campaigns to unlock Lou’s After hours note. See [the calls](../src/story/radio.ts) and [the collection](../src/ui/letters.ts).
+**Below the Dial.** In Dead Letters, select a delivered envelope and choose **Bring this letter into a new story**. Each ending has its own caller. Lou Finch invites you to Studio B on the first night. On the second night you can take the private line for Lou’s Earpiece, match the blue telephone message to the dispatch case to go on air, or hold the studio for three rounds to broadcast. A broadcast earns Lou’s help at the doors. Finishing Act I files one reply for the carried letter. File both replies across separate campaigns to unlock Lou’s After hours note. See [the calls](../src/story/radio.ts) and [the collection](../src/ui/letters.ts).
 
-## Endings
+## The nine endings of Act I
 
 The [door check](../src/story/doors.ts) counts willing helpers, including people outside the active party. A promise counts once. Trust, relationships and unresolved conflicts affect the total. Denise, Ray, Hob, the man in the wet hat, Lou and Rita can also help. When both red sneakers make it back to Farragut North, Jules Porter can hold the doors or guide passengers up the stairs. A full train leaves her only the stairs.
 
-| Ending | Final choice and conditions |
+| Ending | Choice at the doors |
 | --- | --- |
 | Non-stop | When only your seat remains, sit down. |
 | One in, one out | When only your seat remains, let your sweetheart take it. They must be with you. The scene returns to the platform for a different farewell for each companion. |
@@ -95,4 +97,119 @@ The [door check](../src/story/doors.ts) counts willing helpers, including people
 | Please Remain Seated | Sit down while more than one seat remains. |
 | Lights Out | With space aboard, tear out the lever. |
 
-The [finale](../src/story/finale.ts) resolves the choice and individual epilogues. Reaching an ending again preserves its original addressee.
+The [Act I finale](../src/story/finale.ts) gives the party their individual epilogues. Each envelope in Dead Letters keeps its original addressee. Pick **Continue to Act II** to follow this party. You can also return to the title screen and choose **Continue** later. Starting a different hero replaces the current campaign.
+
+## Act II · The Other Lines
+
+**14. The Other Platform.** Three weeks later, the phone rings. [Who answers and where you are](../src/story/other-side.ts) depend on what happened at the doors. Joan Bird has Denise’s shift if Denise died. Look back at the phone when you step through the glass. Your reflection never puts it down.
+
+Ada Bell has four rent claims on one kitchen. Your first conversation with her supplies a way through one of the four disputes. Ask about her mother for Blue, wait for her to eat the pear for Green, or ask what the landlords took for Silver.
+
+**15–19. Four Fares, A Hole in the Ticket, Half a House, The Return Half and The Last Punch.** The [four tickets](../src/story/transfers.ts) work in any order. Each pays six silver. You can resolve every dispute without a fight.
+
+| Line | What to try | What to look for later |
+| --- | --- | --- |
+| [Blue · The Drowned Court](../src/story/water-and-wood.ts) | Fin’s people breathe through Plover Street’s pipes. Follow the bubbles to the brass flap. If you rode Green first, plant a breathing root. | Ration the air and you’ll hear the wards take turns through the laundry pipes. Restore the air and you can get help from the choir. |
+| [Green · The Walking Orchard](../src/story/orchard.ts) | Plant Ada’s stem, or read the bench before using the Blue ticket. Read the drawer card and then read to Peaches for two tomato seeds. | Bring the seeds to May Flowers at Union Market. Leon’s cuttings can also supply the furnace or help Fin. |
+| [Orange · The Memory Works](../src/story/furnace.ts) | Read the time cards to call a strike. Play Ada’s breakfast to learn the tune. If you turn the belt around, stand by the blue records at round end to save Clancy’s whistle or Vera’s first dance. | If you sell your first morning instead, choose what you’ll lose. Try to tell the Receiver about it, then take the empty sleeve to Em before the birthday candles. |
+| [Silver · The Long Table](../src/story/long-table.ts) | Turn over the menu for a way out before dessert. Or ask who keeps ordering. Give the twelfth dinner to Joe Thursday, the waiter. | Joe can testify at the hearing. If you took the debt yourself, check in at his soup kettle. Bring Silver’s account number to Orange to send the club the heating bill. |
+
+On the first trip back to Platform Zero, **ask the porter what she found** before taking the next train. Tell Beryl Day how you earned your first penny. Your class changes the stories. Keep the penny or send it down the thread. Check the other side of the glass in *Long Distance*.
+
+After two punches, **Half a House** brings you back to the Siding for level 5. Ask Pip to reach under the paper for a brass key. After four punches, **20. The Missing Street** reveals the map. Use the brass key for the back stairs or knock by the cat flap to hear Sylvie’s instructions. The party reaches level 6.
+
+## Act III · The Unfinished City
+
+**21. Notice to Quit.** [The survey crew](../src/story/number-six.ts) is digging under Number Six. Get Ada home by the back stairs or stop the machine. If you knocked low, call the tenants together and run the emergency cable through the windows. Vera’s crew can help if you backed the strike. Pulling the machine away with the truck costs the neighborhood a moving van.
+
+**22. The Cup with Two Handles.** Have breakfast with Sylvie and her father, Niles. Check the clock and open the trunk for a doorstop that prevents forced movement. Make a welcome sign with Ada. The designs come from your hero and the friends you brought. Keep an eye out for that sign at the clinic and above Union Market.
+
+The people under the kitchen were riding home when their stations disappeared. They’re on a different train from the dead aboard the 8:47. The Authority can bring up all twelve cars by demolishing Plover Street. Remember whom you promise to speak for before you leave the kitchen.
+
+**23. The Day Shelter.** Help Joe with the medicine cases and hear the three proposals at [Union Market](../src/story/market.ts). The jobs board by the red pylon ends the visit.
+
+**24–26. One Hour on the Clock, The Second Shift and A Show of Hands.** Work two jobs, in either order, for ten silver each. The second shift takes you to level 7. Each job puts a proposal on the ballot. You can always call for an emergency stop. [The hearing](../src/story/hearing.ts) also checks your breakfast promise. To give the riders a voice, work the exchange. To save the houses, avoid demolition. To get the passengers out now, avoid the emergency stop.
+
+| Shift | How to help | What your vote commits you to |
+| --- | --- | --- |
+| [Alba · Laundry](../src/story/suds.ts) | Check both the coin return and the water pipe. Match the sock in the filter. Shutting off the main leaves the flats dry. | Move thirty households to Eighth. The whole train comes up through Plover Street. |
+| [Kavi · Roofs](../src/story/high-road.ts) | Test the track at full weight if you want everyone to ride. In a fight, take turns pushing to train a brake crew. | Save the street and send the train overhead. On a light track, half the passengers must walk. |
+| [Luz · Exchange](../src/story/exchange.ts) | Dial **3 · 1 · 4** to reach May and keep a line free for the hearing. Checking the kitchen clock also lets you broadcast after ringing the whole car. | Raise the eight passenger cars at Union Market. Four luggage cars stay below. |
+| Emergency stop | Choose this at the hearing regardless of which shifts you worked. | The train stops just under the street. Go down to the passengers and find a way out on foot. |
+
+**27. The Weight of a Train.** The [rescue](../src/story/rescue.ts) follows your vote. Help the Bells pack, cover the brake crew, track down a school bag or listen to Car Three through the pavement. Sylvie’s school once sent thirty children to First Station. They all came back as drivers.
+
+**28. Between Floors.** When the lift stops at the Siding, [talk to the crew](../src/story/layover.ts) before getting back in. Maren wants the alarm lowered. Pip wants an inside handle. Brannoch has blocks for little feet. Grukka needs a trail, Fizzwick a song and Ilyrene a clock to check her mirror against. Visit **Bell Street** at the trunk for breakfast with Bess.
+
+**29. The Rolling Road.** Finish the rescue at the [depot](../src/story/depot.ts). The ticket hounds want an unpunched ticket. If you saved Clancy’s record, try the whistle. In combat, throw a ticket to get a hound to light a lamp. The driver you meet at the end is nine years old. She says she’s Sylvie Bell. The party reaches level 8.
+
+## Act IV · The First Station
+
+### The school train
+
+**30. One for the Book.** Ask [Miss Keene](../src/story/school.ts) what happens if you tear up the blue sheet. Forty years ago, the carbon copy of each permission slip made a second child. One class went home and grew up. The other has been driving ever since. The girl at the depot goes by Birdie now. Check the classroom door, the alarm and the clock before asking about Ada.
+
+**31–32. Five Minutes to Play and The Back of the Form.** Play hopscotch and follow the footprints before you look over the fence. Nico has a proof from the [printing works](../src/story/composing.ts). Amos Sutter plans to reuse the signatures to print a replacement class, including Ada. A driver’s pin gets you past the ink with the evidence. You can also surrender the proof. In that case, inspect the back of Ada’s plate before confronting Sutter.
+
+**33. Words Omitted in Print.** Check the case with your initials in [Arthur’s file room](../src/story/file-room.ts). Keep the object to show Esther or send a note back to the last car. The W index and Ada’s nameplate point straight to Drawer 147. Before opening it, check Drawer 148 for the printer’s receipt. It tells you who paid to leave out the rule. A driver can step down after teaching one journey to a pupil **of any age**. Volunteer to learn from Birdie if you want to drive Car One yourself on the return trip. The party reaches level 9.
+
+**34–35. Nine More Names and Two from the Same Hand.** At the market, check on May, get Kavi’s rope and ask Luz to call the Nine Locks before picking the last nine adults. Choose bridge builders, switchboard operators or divers if Fin can spare them. At the [brake test](../src/story/driving.ts), hold the brake after one bell. Anybody can stop the train. Only Mila in Car Thirty can give the two bells to release it. Decide how to let her know you heard.
+
+### Low Fell
+
+**36. A Saucer in the River.** Take the plank onto the [night ferry](../src/story/night-ferry.ts). You can free Saucer by working the lamps or breaking the Mudhook. Send her uphill to save a load at Low Fell or downstream to guide six boats to First Station. If you’re in a hurry, send a launch to help instead.
+
+**37–38. The Roof of the Washhouse and Forty-Seven on the Hill.** Open the mill chest and investigate the broken chimney pots before going to the gate. Give the little hearth crabs a path to their mother and you can keep Kavi’s rope. If you fight, hold a blue square at two round ends. Winning at the winch without killing a crab also earns their help.
+
+Once the people are safe, [check all three loads](../src/story/common.ts) before choosing one. Your crew can take one and the cart another. Saucer, an unused rope or the crabs can save the last load without a roll. Otherwise you can risk a skill check or leave a cache on high ground. Look through Linn’s glass negatives even if someone else is carrying them.
+
+**39. One Bell.** Answer Mila first. The man she stopped for is Enoch Salt, the superintendent who silenced her bell. Show him the receipt from Drawer 148 to learn who lent him the last silver. Keep the track clearers away so he can cancel his order. Use Linn’s picture if you studied and saved it, send a ticket hound with the order or guard Salt for four rounds. Decide whether he should explain himself to the class.
+
+**40. A Minute of Her Own.** Let the children hand over the train. When the clock moves from 10:10 to 10:11 the school trip is finally over. You reach **level 10** with twelve chapters left.
+
+### First Station
+
+**41. The Last One Waiting.** Niles Bell recognizes Birdie as his daughter. Birdie is Ada’s nine-year-old aunt. Before opening Number Six, visit Mila and her mother, find Nico and talk to Miss Keene twice to get downstairs to the [lending library](../src/story/lending-library.ts). Read to the children and check in with Winnie at the birthday party.
+
+**42–44. Where the Water Goes, The Other Half and The Other Cup.** Esther is trapped in the signal box. Inspect as many handles as you like. Commit [two lines](../src/story/spillways.ts) to take the flood and choose one of their routes to reach her.
+
+| Line | Diversion | Way in |
+| --- | --- | --- |
+| Blue | Return to Fin. If you fight, light both lamps to lead the rays out. | Swim under the gate. |
+| Green | Help Leon steer the walking orchard. | Cross on the roots. |
+| Orange | Bring the turbine online. Look for a way to clock the night shift out. | Power the lift. Look under Rosa’s boot for the vent. |
+| Silver | Borrow an hour. Ask about missed lunch breaks to challenge Grandfather. Use **Gear → Jam clock** to stop him healing. | Hold the gate in place. |
+
+When Esther offers tea, listen to where her voice comes from. She’s the one who asked you to fill the train. Ask her to speak into the microphone and Luz will have a recording for the market. One caller is still on hold. Your reflection has taken the name Em.
+
+**45–47. Keep Talking, Long Distance and Please Hold.** Ask Em what they hear to lure the eels away, or run the cable across the water. At Farragut North the [Receiver](../src/story/receiver.ts) has classified Em as a message. Before the dial reaches zero, listen to the old calls.
+
+- **The blue phone** gives you the rule for twins. Request two lines on the same account and speak at the same time. If you sold your first morning, take out the sleeve and try to tell Em about Washington.
+- **The red phone** lets you deliver a message Sylvie left as a child. It also slows the reel if you fight.
+- **Without either call**, let Em dial you. Pick up before the machine does. To fight instead, cut the tape. One hero on a red square can use **Gear → Return call** each round. Move everyone else off red.
+
+### Saturday and the trip home
+
+**48. The Evening Hour.** Find out what became of the people at the hearing. Decide how Union Market will use the surviving wire. The Night Window can carry twenty private calls, the Letter Train can carry a hundred handwritten letters and Radio Plover gives a different host an hour each night.
+
+**49–50. Nine Today and A Year from Yesterday.** At the ball field, take time to play with Ada and Birdie. Check for the empty sleeve and the library card before blowing out the candles. At the Siding, talk to the companions about Em’s own birthday supper. If you placed an order at Bess’s bakery, check the bread bag at the trunk.
+
+**51. The Night Porter.** Help Em settle in above the market. A lantern will guide arrivals, a quilt gives a late traveler a bed, and a directory can match people with rooms or work. Decide who Em can put down as an emergency contact.
+
+**52. The Way Back.** Say goodbye to Em. Look for the man with the suitcase, then see the school train leave for Low Fell with adults at the controls. Return to the 8:47. You still have to live with what you did in chapter 13. This time you choose what to do the next morning.
+
+## Postcards from Em
+
+Choose **Read the back** at the end of the campaign or open **Dead Letters → Postcards from Em**. Each [final choice](../src/story/last-word.ts) has a card. The [postmark and news](../src/story/return-post.ts) follow this journey, including the hearing, the new service, Em’s room and who came early to supper. Repeat a choice and the newest card takes its place.
+
+| Act I ending | First card | Second card |
+| --- | --- | --- |
+| Hold the Door | The gangway | All together |
+| No Return Address | Pleased to meet you | Dear Nell |
+| Please Remain Seated | The evening forecast | Births and announcements |
+| Relieved of Duty | The second driver | Eighty-six seconds |
+| Non-stop | Left in the pockets | The greenhouse car |
+| One in, one out | The brass plate | Yours to say |
+| The Dean’s Lecture | Two vowels | Read the small print |
+| End of the Line | Near the barley field | The other column |
+| Lights Out | Six across | Seven down |

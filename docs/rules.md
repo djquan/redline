@@ -15,7 +15,16 @@ The objective is next to the round counter. A named target can be selected to ce
 | Defeat the opposition | Defeat the enemies or break their morale. Check for later waves. |
 | Defeat a leader | Reduce the named target to zero HP. Remaining guards need no further attacks. |
 | Hold out | Keep a hero in the fight through the required rounds or defeat the opposition earlier. If a protected character is named, they must survive. |
-| Signals | Stand beside each lamp and use **Gear → Light signal**. Lighting both ends the encounter, even with foes still standing. |
+| Light the way | Use **Gear → Light signal** beside each gold lamp. Two green lights usually win. See the exceptions below. |
+| Run the cable | Take the gold plug under **Gear** and connect it beside the blue socket. You can pass it between heroes. |
+| Raise the gate | End two rounds with a conscious hero on any blue winch square. The rounds needn’t be consecutive. |
+| Trolley | Spend two actions beside the trolley on **Gear → Push trolley**. One push per round, three pushes to cross. Rotate the crew to learn the brakes. |
+
+You can also win these last four objectives by clearing the opposition. Select the objective or its **Find** button to locate the equipment.
+
+- **Memory Works.** The first light reverses the belt. You need two green lights and two turns of the belt. End a round beside a blue record to save it.
+- **Rolling Road.** Once per round, use **Skills → Throw ticket** on a ticket hound within 25 feet. The hound lights a lamp for you.
+- **Nine Locks.** Both lights open the channel. Fin leads one ray out per round. Use **Skills → Free ray** beside another to speed things along.
 
 Story victories award **three silver per defeated enemy**. The game counts opposing creatures at zero HP, excluding allies, survivors and enemies who retreat. Yielding a fight pays nothing. Replaying a chapter from a save restores the recorded result. For older journals that recorded a victory without a count, the game awards five silver. See [story rewards](../src/story/world.ts) and [fight results](../src/game/app.ts).
 
@@ -81,7 +90,7 @@ See the [ride rules](../src/game/run.ts), [passenger conversations](../src/game/
 
 ## Not in this build
 
-- Levels above 4, and rank 2 spells
+- Levels above 10 and spell ranks above 5
 - The bard's Counter Performance, critical specialization effects, and the goblin's Goblin Scuttle
 - Ancestries, classes, and feats beyond those in the builder
 

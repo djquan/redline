@@ -30,7 +30,7 @@ On **Training**, when your class or general feat slots are full, the heading tel
 
 Open **Pack** between fights and select a portrait. On a small screen, switch between **Inventory** and **Character sheet**. The sheet includes the effects of the hero’s equipped finds. **The story so far** keeps track of your companions, choices and leads. When you meet someone again, tap **Earlier lines** by their name to read what they told you, even if you first heard them on the phone. Open **Read back this chapter** to catch a missed line. Once you leave the tavern, **Read back this journey** includes earlier chapters too. Search for a word, filter by speaker or choose **Your choices** to see your answers and the results of skill checks. The newest lines come first.
 
-After an ending, find the transcript below the envelopes in **Dead Letters**. Choosing a hero for a new story starts a new transcript. Your letters and endings stay on file. Older saves start recording in the chapter you resume.
+After an ending, find the transcript below the envelopes in **Dead Letters**. Choosing a hero for a new story starts a new transcript. Your letters, endings and postcards stay on file. Older saves start recording in the chapter you resume.
 
 - **Battle loot** goes straight into the pack. Each enemy reduced to zero HP earns three silver on victory. Defeat at least one foe and you can also find up to two random items, while there are still new ones your party can use. Completing an objective leaves surviving foes free to go. Fights against former companions give no loot.
 - **Inspect** a shared find by tapping its picture. **Turn over** shows what the last owner left behind. You can inspect a friend’s gear without taking it off them, even as a guest. If an item would complete someone’s set in an open slot, choose **View** to see their gear. It stays put until you choose **Equip** or **Transfer**.
@@ -54,6 +54,10 @@ After an ending, find the transcript below the envelopes in **Dead Letters**. Ch
 | IV · The First Station | Try a lesson in the file room, take the school train out of the city and decide what comes back. You reach level 10 before the final journey through First Station. | 10 |
 
 **Pack → Story** keeps the little things you can’t equip. Check back after you’ve helped someone. The slip for your first wages changes when you meet the person at the other end of the thread.
+
+After chapter 52, choose **Read the back** for news from Union Market. You can reopen it in **Dead Letters → Postcards from Em**. Each Act I ending gives you two ways to finish the journey. The game keeps your newest postcard for each of those 18 choices. Repeating one updates its news and addressee. The first letter stays addressed to the original hero.
+
+For the full route guide, including the consequences of each choice at the hearing, see [The story](story.md). It spoils all four acts.
 
 ## Friends at the Siding
 
@@ -91,11 +95,11 @@ Read the notice on the taxi at the first camp before spending your silver. You c
 
 ## A letter for your next hero
 
-Your final ticket shows the ending and the hero who got there. Choose **Read your letter** or open **Dead Letters** later from the main menu. Each envelope stays addressed to the first hero who reached that ending. On a return trip, the ticket names the original recipient. A sealed letter offers a clue. Choose **Bring this letter into a new story** to have a different hero answer it.
+Your Act I ticket shows the ending and the hero who got there. Choose **Read your letter** or open **Dead Letters** later from the main menu. Each envelope stays addressed to the first hero who reached that ending. On a return trip, the ticket names the original recipient. A sealed letter offers a clue. Choose **Bring this letter into a new story** to have a different hero answer it.
 
 Listen to the radio on the taxi at the Siding. On your second night, visit Studio B. The blue telephone and dispatch case each hold part of the answer. If you lose track of a clue, check **The story so far**. Take the call in private to keep Lou’s earpiece (+2 initiative and +1 Will). To get Lou’s help at the doors, solve the problem on air or defend the studio while Lou reads.
 
-Finish the story to file your reply. **Read your reply** takes you straight to the new signature, even if you reached a different ending. Answer the same letter both privately and on air across two journeys to read Lou’s last note.
+Finish Act I to file your reply. **Read your reply** takes you straight to the new signature, even if you reached a different ending. Answer the same letter both privately and on air across two journeys to read Lou’s last note.
 
 <details>
 <summary>Where to look on a return trip (minor spoilers for all nine letters)</summary>
