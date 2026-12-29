@@ -20507,3 +20507,27 @@ test('The Receiver hears what the furnace left behind', async ({ page }) => {
   await reach(page, '.dialogue:has-text("Separate callers confirmed") .next');
   await expect(page.locator('.dialogue')).toContainText('great horns');
 });
+
+for (const plate of [false, true]) test('Drawer 148 · follow the ' + (plate ? 'nameplate' : 'W index'), async ({ page }) => {
+  await page.setViewportSize(plate ? { width: 360, height: 640 } : { width: 740, height: 384 });
+  await openStory(page, 'file-room', tale(['pip', 'maren'], w => {
+    w.end('open'); w.tale.level = 8; w.flag('press-stopped');
+    if (plate) w.flag('plate-address');
+  }), 45, { reduceMotion: !plate });
+  if (!plate) await reach(page, '.marker:has-text("W index")');
+  await reach(page, '.marker:has-text("Drawer 148")');
+  await expect(page.locator('.dialogue')).toContainText('six silver');
+  const opened = () => page.evaluate(() => ['drawer-147', 'drawer-148'].map(id => window.redline.stage.world.getObjectByName(id)?.visible));
+  await expect.poll(opened).toEqual([false, true]);
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.dialogue')).toContainText('six silver');
+  expect(await opened()).toEqual([false, true]);
+  await reach(page, '.marker:has-text("Find the missing words")');
+  await reach(page, '.dialogue:has-text("147") .next');
+  await expect(page.locator('.dialogue')).toContainText('plum jam');
+  expect(await opened()).toEqual([true, false]);
+  await page.locator('.open-pack').tap();
+  await page.locator('.pack-views').getByText('Story').tap();
+  await expect(page.locator('.souvenir:has-text("Drawer 148")')).toContainText('superintendent');
+});

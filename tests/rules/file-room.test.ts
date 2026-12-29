@@ -77,3 +77,12 @@ test.each([
   expect(trip.tale.level).toBe(9);
   expect(trip.lines.some(line => line.includes(clue)), clue).toBe(true);
 });
+
+test('following the W index still lets you find the printer’s fee and question Salt on replay', async () => {
+  const trip = await read(427, { fullCampaign: true, through: 'mile-zero', quit: 0.16,
+    visit: ids => ['index', 'printer-fee'].find(id => ids.includes(id)),
+    lean: (choices, w) => w.has('paid-omission') ? choices.find(c => c.id === 'receipt')?.id : undefined });
+  expect(trip.problems).toEqual([]);
+  expect(trip.tale.flags).toEqual(expect.arrayContaining(['index-read', 'found-clause', 'paid-omission', 'salt-debt']));
+  expect(storyItems(trip.tale).find(i => i.name === 'Drawer 148')?.text).toContain('borrowed');
+});

@@ -212,6 +212,9 @@ export function cityPapers(t: Tale) {
     const item = trace(t.ending);
     items.push({ icon: 'note', name: item.name, text: item.note });
   }
+  if (has('paid-omission')) items.push({ icon: 'receipt', name: 'Drawer 148', text: has('salt-debt')
+    ? 'Salt paid five silver out of his pocket. He borrowed the sixth from a man in the print shop. He still owes it.'
+    : 'Six silver to leave out the rule about changing drivers. Signed by the first superintendent.' });
   if (has('found-clause')) items.push({ icon: 'receipt', name: 'Drawer 147', text: has('driver-lesson')
     ? 'A driver may give up the wheel to a pupil of that driver, after one journey made together.' : 'Half a sentence. Seven teeth and a jam stain.' });
   if (has('press-stopped') && !has('found-clause')) items.push({ icon: 'front-key', name: 'Sutter’s key', text: 'The press is stopped. This brass key opens the file room downstairs.' });

@@ -12,6 +12,14 @@ const clerk = here(ARTHUR, 'arthur', 9, 4, 9, 6);
 const guests = [clerk, here(GIRL, 'driver', 9, 6, 9, 4), here(NICO, 'nico', 10, 6, 9, 4), here(SYLVIE, 'sylvie', 10, 7, 9, 4)];
 const counter = { x: 9.4, y: 5.4 };
 
+async function receipt(d: Director, w: World) {
+  await d.look({ x: 14.75, y: 1.3 }, 0.36);
+  await d.showObject('drawer-148', true);
+  await d.say(null, 'A fee of six silver for omitting a line from a school rule. The receipt is signed by the first superintendent. The words themselves are in 147.');
+  w.flag('paid-omission');
+  await d.showObject('drawer-148', false);
+}
+
 async function ticket(d: Director, w: World) {
   await d.look({ x: 4, y: 3.1 }, 0.61);
   const end = w.tale.ending;
@@ -45,9 +53,13 @@ async function hunt(d: Director, w: World) {
       { id: 'past', at: { x: 4, y: 3 }, label: 'A case with your initials', height: 2, done: w.has('opened-case') },
       { id: 'fund', at: { x: 5, y: 6 }, label: 'Drivers’ relief fund', height: 2.3, done: w.has('fund-opened') },
       { id: 'index', at: { x: 10, y: 0 }, model: 'drawer-w', label: 'Check the W index', height: 4.9, done: w.has('index-read') },
+      ...(w.has('plate-address') || w.has('index-read') ? [
+        { id: 'printer-fee', at: { x: 15, y: 0 }, label: 'Drawer 148 · Printer’s fees', height: 0.95, done: w.has('paid-omission') },
+      ] : []),
       { id: 'claim-order', at: { x: 14, y: 0 }, label: 'Find the missing words', height: 4.4, purpose: 'lead' },
     ]);
     if (at === 'past') await ticket(d, w);
+    else if (at === 'printer-fee') await receipt(d, w);
     else if (at === 'fund') {
       await d.look({ x: 6.4, y: 5.8 }, 0.68);
       await d.say(NICO, 'We had a bring and buy. We bought each other’s stuff back. This is for anybody who comes to get us.');
@@ -72,8 +84,8 @@ async function hunt(d: Director, w: World) {
     ]);
     if (search.id === 'mistakes') await d.say(null, 'Only one entry. A map with two towns in the same place. A slip redirects you to 147.');
     if (search.id === 'lies') {
-      await d.say(null, 'A fee of six silver for omitting a line from a school rule. The receipt is signed by the first superintendent. The words themselves are in 147.');
-      w.flag('paid-omission');
+      await receipt(d, w);
+      await d.look({ x: 14, y: 0.6 }, 0.56);
     }
     if (search.id === 'omissions') await d.say(null, 'The drawer is heavier than it looks. A lot of people seem to have made the same mistake.');
   }
