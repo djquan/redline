@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { Look } from '../rules/look';
 import type { Actor } from './actor';
 import { release } from './assets';
-import { closeUp, e, frame, turn, type Performer } from './performance';
+import { closeUp, e, frame, handOver, reachWith, turn, type Performer } from './performance';
 import { closeup } from './closeup';
 import { swatch } from './wardrobe';
 
@@ -137,27 +137,38 @@ export function phoneInHand(look: Look, shot: PhoneShot) {
   return { view, page(line: number) { message.visible = shot !== 'glass' || line > 1; } };
 }
 
-/** From the message in her hand to the passenger she put on that train. */
-export function rememberYou(listen: boolean, at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, player: Actor) {
-  const denise = cast.get('extra-denise')?.actor;
+/** Frame the pair the same way at the gate and when Denise finally places you. */
+export function rememberYou(shot: 'at-the-gate' | 'plate-message' | 'lend-phone' | 'empty-cup' | 'listen-again' | 'gray-coat',
+  at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, player: Actor, set: THREE.Object3D) {
+  const gate = shot !== 'listen-again' && shot !== 'gray-coat';
+  const denise = cast.get(gate ? 'foe-1' : 'extra-denise')?.actor;
   const hand = denise?.grip('main');
   if (!denise || !hand) return;
-  const left = player.takeMark(15.36, 21.65, 1.63, { 'head.quaternion': e(0.11, 0.38) });
-  const right = denise.takeMark(16.64, 20.66, 0.14, listen ? {
+  const x = gate ? 10.56 : 16.02, z = gate ? 23.04 : 21.18;
+  if (shot === 'lend-phone') {
+    const { phone } = handset('chip');
+    phone.scale.setScalar(0.15);
+    return handOver(at, cast, set, denise, player, phone, x, z);
+  }
+  const listen = shot === 'listen-again' || shot === 'plate-message';
+  const left = player.takeMark(x - 0.66, z + 0.47, 1.63, { 'head.quaternion': e(0.11, 0.38) });
+  const right = denise.takeMark(x + 0.62, z - 0.52, 0.14, listen ? {
     'upperarmr.quaternion': e(1.67, 0, 0.55), 'lowerarmr.quaternion': e(-0.17, 0, -0.64),
   } : {});
-  const phone = listen ? handset('voice-note').phone : undefined;
+  const phone = listen ? handset(gate ? 'chip' : 'voice-note').phone : undefined;
   if (phone) {
-    phone.name = 'denise-listening';
+    phone.name = gate ? 'denise-reading' : 'denise-listening';
     phone.position.copy(hand.getWorldPosition(new THREE.Vector3()));
     phone.rotation.set(-0.38, 0.26, -0.12, 'YXZ');
     phone.scale.setScalar(0.15);
     phone.translateY(0.13);
     hand.attach(phone);
   }
-  const glance = turn(denise, 'head', e(0.55, -0.19), e(-0.11, -0.56, 0.09));
+  const glance = turn(denise, 'head', shot === 'at-the-gate' ? e(0.06, -0.28) : e(0.55, -0.19), e(-0.11, -0.56, 0.09));
   const nod = turn(player, 'head', e(0.11, 0.38), e(0.46, 0.13));
-  at.set(16.02, 1.15, 21.18);
+  const lift = shot === 'empty-cup' && reachWith(player, 'r', new THREE.Vector3(0.4, -1, 1));
+  const cup = new THREE.Vector3();
+  at.set(x, 1.15, z);
   let t = 0, coffee = false;
   return closeUp(cast, [player, denise], {
     nameSide: 'above', framing: frame(4.23, 3.62),
@@ -165,8 +176,16 @@ export function rememberYou(listen: boolean, at: THREE.Vector3, cast: ReadonlyMa
     tick(dt, still) {
       t += dt;
       const shift = still ? 1 : THREE.MathUtils.smoothstep(t, 0.42, 1.31);
-      glance(coffee ? 1 - shift : shift);
-      nod(coffee ? shift : 0);
+      if (lift) {
+        const sip = still ? 1 : THREE.MathUtils.smoothstep(t, 0, 0.79);
+        cup.set(0.62, 0.86 + 0.37 * sip, 0.06).multiplyScalar(player.look.scale).add(player.root.position);
+        lift(cup);
+        nod(sip * 0.61);
+        glance(shift);
+      } else {
+        glance(coffee ? 1 - shift : shift);
+        nod(coffee ? shift : 0);
+      }
     },
     dispose() {
       if (phone) { phone.removeFromParent(); release(phone); }

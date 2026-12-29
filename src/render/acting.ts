@@ -545,7 +545,8 @@ export function performanceFor(shot: ActingShot, at: THREE.Vector3, cast: Readon
     case 'hand-crank': case 'gate-up': return fareGate(at, cast, set, shot === 'gate-up');
     case 'broken-wave': case 'listening': return brokenWave(at, cast, shot === 'listening');
     case 'finished-wave': case 'reply-jo': return onTheTrain(at, cast, hero, shot === 'reply-jo');
-    case 'listen-again': case 'gray-coat': return player && rememberYou(shot === 'listen-again', at, cast, player.actor);
+    case 'at-the-gate': case 'plate-message': case 'lend-phone': case 'empty-cup': case 'listen-again': case 'gray-coat':
+      return player && rememberYou(shot, at, cast, player.actor, set);
     case 'another-denise': case 'missed-dinner':
       return player && missedDinner(shot === 'missed-dinner', at, cast, player.actor, set);
     case 'cousins': case 'two-notes': return bellAnswer(shot === 'two-notes', at, cast);

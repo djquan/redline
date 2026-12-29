@@ -8427,6 +8427,41 @@ test('Thornwood glass is in the pack and Denise identifies the message without s
   await page.getByRole('button', { name: /^Continue/ }).tap();
   await pack.tap();
   await expect(items).toContainText('Marcus');
+  await close.tap();
+  const next = page.locator('.dialogue .next');
+  const inFrame = (beat: 'read' | 'pass' | 'cup') => expect.poll(() => page.evaluate(beat => {
+    const { stage } = window.redline;
+    const player = stage.units.get('you')!.actor, denise = stage.units.get('foe-1')!.actor;
+    const glass = stage.world.getObjectByName('save-me-a-plate');
+    const palm = player.grip('main')!;
+    if (!player.root.visible || !denise.root.visible) return false;
+    const faces = [player, denise].map(actor => actor.root.getObjectByName('head')!);
+    if (![...faces, glass ?? palm].every(part => {
+      const p = stage.project(part.getWorldPosition(part.position.clone()));
+      return document.elementFromPoint(p.x, p.y) === stage.renderer.domElement;
+    })) return false;
+    if (beat === 'read') return !!glass && denise.grip('main')?.getObjectByName('save-me-a-plate') === glass;
+    const point = palm.getWorldPosition(palm.position.clone());
+    if (beat === 'pass') return !!glass && point.distanceTo(glass.getWorldPosition(point.clone())) < 0.1;
+    return !glass && point.y > 1.13 * player.look.scale;
+  }, beat)).toBe(true);
+  await inFrame('read');
+  await next.tap();
+  await expect(page.locator('.dialogue')).toContainText('too much salt');
+  await page.setViewportSize({ width: 751, height: 390 });
+  await next.tap();
+  await inFrame('pass');
+  await next.tap();
+  await expect(page.locator('.dialogue')).toContainText('Same little wave');
+  await next.tap();
+  await page.setViewportSize({ width: 344, height: 585 });
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.dialogue')).toContainText('empty hand');
+  await inFrame('cup');
+  await next.tap();
+  await expect(page.locator('.dialogue')).toContainText('October');
+  await expect.poll(() => page.evaluate(() => window.redline.stage.units.get('foe-0')!.actor.root.visible)).toBe(true);
 });
 
 for (const returned of [false, true]) test(`Pip turns the ticket over and only gives you the badge once · returned ${returned}`, async ({ page }) => {
@@ -12364,7 +12399,11 @@ test('the route map leaves no imaginary reinforcements at a two-person toll', as
 
 test('a lone rider walks past the Tollkeeper on their original ticket', async ({ page }) => {
   await page.setViewportSize({ width: 412, height: 570 });
-  await openStory(page, 'mall', tale([]));
+  await openStory(page, 'mall', tale([], w => {
+    w.tale.letter = { id: 'relieved', to: 'Molly', enclosure: 'Robin' };
+    w.flag('delay-used');
+    w.flag('denise-trusts');
+  }));
   await reach(page, '.marker:has-text("Denise")');
   await reach(page, '[data-choice=so]');
   await reach(page, '[data-choice=pay]');
@@ -12374,6 +12413,9 @@ test('a lone rider walks past the Tollkeeper on their original ticket', async ({
   expect(t.flags).toContain('toll-paid');
   expect(t.flags).not.toContain('toll-receipt');
   expect(t.silver).toBe(0);
+  await page.locator('.dialogue .next').tap();
+  await expect(page.locator('.dialogue')).toContainText('channel Robin used');
+  await expect(page.locator('.dialogue')).toContainText('M Street');
 });
 
 for (const [width, height] of [[360, 640], [568, 320], [751, 390]] as const) {

@@ -73,7 +73,7 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
       await d.showObject('paper-boat', true);
       await d.meet(COMMUTERS);
       await d.look({ x: 6.15, y: -0.12 }, 1.08);
-      await d.say(null, 'A river with a roof on it. The ceiling is one long stone vault, coffered like a temple’s, and the lights in the floor don’t gutter.', 'You know where to stand. Weekdays, far end of the platform. Your fingers curl around a cup that isn’t there.');
+      await d.say(null, 'A river with a roof on it. Under the stone vault, a silver train. Along the platform edge, a hundred little flames without wicks.', 'You know where to stand. Weekdays, far end of the platform. Your fingers curl around a cup that isn’t there.');
       const woman = { id: 'denise', label: 'A woman with a radio', at: crank, actor: 'foe-1', height: 3, purpose: 'lead' as const };
       const collar = { id: 'collar', label: 'Red collar', model: 'lost-collar', at: { x: 8, y: 8 }, height: 2.1 };
       for (;;) {
@@ -93,7 +93,8 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
       await d.look({ x: 15, y: 4 }, 0.6, { acting: 'broken-wave' });
       await d.say(null, 'By the train, a passenger in red headphones starts to wave. The hand drops halfway up. Starts again.');
       await d.look(crank, 0.58);
-      const c = await d.choose(DENISE, 'You see them too? The one who keeps waving?', [
+      const atGate = { ...DENISE, acting: 'at-the-gate' as const };
+      const c = await d.choose(atGate, 'You see them too? The one who keeps waving?', [
         ...only(w.has('phone'), { id: 'phone', text: 'Is this yours?', why: 'Show her the black glass from Thornwood' }),
         { id: 'yes', text: 'I see them. Where are we?' }, { id: 'calm', text: 'You’ve been alone down here a while. Tell us what happened.', check: { skill: 'diplomacy', dc: 14 } }, { id: 'heal', text: 'You’re bleeding. Sit down.', check: { skill: 'medicine', dc: 14 } },
       ]);
@@ -101,12 +102,18 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
         await d.look(crank, 0.58, { acting: 'chip' });
         await d.say(null, 'She reads the glass. Her thumb finds a chip in the edge without looking.');
         w.flag('marcus'); w.flag('denise-trusts');
-        await d.say(DENISE, 'That’s my phone. “Save me a plate.” That’s Marcus, my brother. Eight forty-seven. I was so mad at him. He’s always late.', 'I did save him a plate. It’s in the microwave. Where did you get this?');
+        await d.say({ ...DENISE, acting: 'plate-message' }, 'That’s my phone. “Save me a plate.” My brother Marcus sent that at eight forty-seven. I was so mad at him. He’s always late.', 'I did save him a plate. It’s in the microwave. He’ll say I put too much salt in it. Where did you get this?');
+        await d.look(crank, 0.58, { acting: 'lend-phone' });
         await d.say(null, 'You tell her about the stairs under Thornwood. She gives you back the phone. “Hang on to it. I need both hands for this gate.”');
-      } else if (c.passed) { w.flag('denise-trusts'); await d.say(DENISE, c.id === 'heal' ? 'That’s better. I can bend my fingers now. Might even get a grip on that crank.' : 'My relief was due at nine. You’re the first person who’s answered me since.'); }
-      else await d.say(DENISE, 'Farragut North. Washington, D.C. It’s Tuesday. Any of that helping?');
-      await d.say(DENISE, 'I let those people through the gate myself. Five minutes later the 8:47 came around again and there they were, getting off. Third time through I noticed nobody was breathing.');
-      await d.say(null, 'Her eyes go to the way you’re holding your hand. “Didn’t you used to—” A shoe scrapes on the platform.');
+      } else if (c.passed) {
+        w.flag('denise-trusts');
+        await d.say(atGate, c.id === 'heal' ? 'That’s better. I can bend my fingers now. Might even get a grip on that crank.' : 'My relief was due at nine. You’re the first person who’s answered me since.');
+      } else if (c.id === 'heal') await d.say(atGate, 'Ow. I need to feel those fingers. Here, let me loosen that.');
+      else if (c.id === 'calm') await d.say(atGate, 'Alone? Take a look down this platform. I’d give a week’s pay for five minutes alone.');
+      else await d.say(atGate, 'Farragut North. Washington, D.C. It’s Tuesday. Any of that helping?');
+      await d.say(atGate, 'I let that whole crowd through this gate. Five minutes later the 8:47 pulls in again. Same people getting off. Same little wave. Third time I noticed nobody was breathing.');
+      await d.look(crank, 0.58, { acting: 'empty-cup' });
+      await d.say(null, 'You almost take a sip from an empty hand. Denise squints at you. “Didn’t you used to wear a—” A shoe scrapes on the platform.');
       if (!await delayAtGate(d, w)) {
         await d.look(crank, 0.58, { line: 1, at: { x: 4.84, y: 8.29 }, wide: 0.78 });
         await d.say(DENISE, 'They heard us. Watch the puddles. I put in a ticket about that pipe in October.');
@@ -317,7 +324,9 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
       await d.crowd([{ ...DENISE, at: { x: 10, y: 10 }, facing: { x: 4, y: 14 } }]);
       if (c.id !== 'one' && w.along('ilyrene')) { await d.say(DENISE, 'That uniform’s ninety years old. This line opened in seventy-six.'); await d.say(as('ilyrene'), 'Yes. Time leaks. I have a chapter on it.'); }
       if (c.id !== 'one') await d.say(DENISE, w.has('denise-trusts') ? 'You can be dead. That’s fine. I’ve had worse on the Orange Line.' : 'I asked if you could see those people on the platform. I should’ve asked if you knew them.');
-      await d.say(null, 'The radio on her shoulder, silent since 8:47, clears its throat. “Anybody. This is Georgetown. There’s a door open on M Street, and there’s a whole TOWN coming out of it.”');
+      const operator = w.has('delay-used') && w.tale.letter?.enclosure;
+      const signal = operator ? `Another voice cuts in on the channel ${operator} used.` : 'The radio on her vest clears its throat.';
+      await d.say(null, `${signal} “Anybody. This is Georgetown. There’s a door open on M Street, and there’s a whole TOWN coming out of it.”`);
       await d.say(DENISE, 'I’ll get my people under cover. You look like you need to sit down. Do you people have somewhere you sit down?');
     },
   },

@@ -41,6 +41,7 @@ test('only the signed slip can buy two minutes at Farragut, and keeping it still
   expect(waited.problems).toEqual([]);
   expect(waited.tale.flags).toContain('delay-used');
   expect(waited.lines).toContain('Then I’ve got five minutes to learn their names.');
+  expect(waited.lines.find(line => line.includes('This is Georgetown'))).toContain('channel Robin used');
   expect(waited.lines).not.toContain('Ray, there isn’t a train.');
   expect(waited.tale.deeds.filter(line => line.includes('Robin') && line.includes('two minutes'))).toHaveLength(1);
   expect(waited.fights.filter(f => f.chapter === 'farragut')).toHaveLength(0);
@@ -48,6 +49,7 @@ test('only the signed slip can buy two minutes at Farragut, and keeping it still
   for (const standard of [await trip('Robin', false), await trip(undefined, true)]) {
     expect(standard.problems).toEqual([]);
     expect(standard.tale.flags).not.toContain('delay-used');
+    expect(standard.lines.find(line => line.includes('This is Georgetown'))).not.toContain('Robin');
     expect(standard.fights.find(f => f.chapter === 'farragut')?.goal).toMatchObject({ kind: 'hold', rounds: 6 });
   }
 });

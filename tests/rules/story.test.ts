@@ -236,6 +236,21 @@ test.each(['read', 'not'])('Vell remembers how the volunteers left the crypt thr
   expect(continued.lines).toEqual(whole.lines);
 });
 
+test.each([
+  ['heal', 'let me loosen that'],
+  ['calm', 'five minutes alone'],
+  ['yes', 'Washington, D.C. It’s Tuesday'],
+])('Denise answers what you actually said at the gate · %s', async (reply, answer) => {
+  const trip = await read(74, {
+    luck: 0,
+    lean: (cs, w) => cs.some(c => c.id === 'heal') && cs.some(c => c.id === 'calm') ? reply : kind(cs, w),
+  });
+  expect(trip.problems).toEqual([]);
+  const explanation = trip.lines.findIndex(line => line.includes('Same little wave'));
+  expect(trip.lines[explanation - 1]).toContain(answer);
+  expect(trip.lines[explanation + 1]).toContain('empty hand');
+});
+
 test.each([0, 1])('trust at the gate opens another way back for Ray, luck %i', async luck => {
   const route = (quit: number) => read(74, {
     luck, quit,
