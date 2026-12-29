@@ -270,7 +270,7 @@ async function camp(d: Director, w: World, night: 0 | 1 | 2, title: string, late
   await partings(d, w, leaving);
   if (leaving.length && !paid) await d.look({ x: 9.5, y: 7.5 }, 0.83);
   await shadow(d, w, night, paid);
-  await twoKnots(d, w, leaving);
+  await twoKnots(d, w, { leaving });
   if (night === 1 && w.sparks.includes('pip') && w.sparks.includes('ilyrene')) { await d.say(as('pip'), 'Can I ask you something? Did you get told you were funny, too?'); await d.say(as('ilyrene'), 'I was told I was right. At some length. I see. This is a survey.'); }
   const artists = night === 1 ? houseArtists(w) : undefined;
   const kept = night === 2 ? houseDrawing(w.tale) : undefined;

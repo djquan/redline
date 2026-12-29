@@ -21370,6 +21370,8 @@ test('Em sees two friends tie the cord from a late Rescue Lamp save at the Sidin
   await expect(talk).toContainText('my teeth');
   await talk.locator('.next').tap();
   await expect(talk).toContainText('Two Knots');
+  await expect(talk).toContainText('chairs');
+  await expect(talk).not.toContainText('damage');
   await talk.locator('.next').tap();
   await expect(talk).toContainText('Could I have my party here');
   await expect(page.locator('.speaker-name')).toHaveText('Em');
@@ -23392,5 +23394,55 @@ for (const [width, height] of [[344, 677], [601, 327], [743, 375]] as const) {
     await page.getByRole('tab', { name: 'Gear' }).tap();
     await page.locator('[data-action=take-cover]').tap();
     await expect(tip).toContainText('+4 now against Maynard');
+  });
+}
+
+for (const [width, height, patient, price, deed, reply] of [
+  [348, 621, 'fizzwick', 'When I get to the good bit', 'already laughing', 'little whistle'],
+  [744, 356, 'maren', 'wake up in daylight', 'first hour of Maren', 'freckles'],
+] as const) {
+  test('a late catch gets its own dawn before signing the list · ' + patient, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await openStory(page, 'saturday', tale(['ilyrene', patient], w => {
+      w.end('forward');
+      w.tale.level = 10;
+      w.tale.aid = { healer: 'ilyrene', patient, method: 'healing', raised: true };
+      w.flag('two-knots'); w.flag('knot-held');
+      w.muster(['ilyrene']);
+    }), 6, { largeText: true, reduceMotion: patient === 'maren' });
+    const talk = page.locator('.dialogue:visible');
+    await reach(page, '.dialogue:has-text("table in the back") .next');
+    await expect(talk).toContainText(price);
+    const sky = () => page.evaluate(() => {
+      const bg = window.redline.stage.world.background;
+      return bg && 'getHexString' in bg ? bg.getHexString() : null;
+    });
+    expect(await sky()).not.toBe('dc9690');
+    await reach(page, '.marker:has-text("Sign and leave")');
+    await expect(talk).toContainText('pencil');
+    await talk.locator('.next').tap();
+    await expect(talk).toContainText(deed);
+    await expect.poll(sky).toBe('dc9690');
+    await talk.locator('.next').tap();
+    await expect(talk).toContainText(reply);
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+    await expect(talk).toContainText(reply);
+    expect(await sky()).toBe('dc9690');
+    await reach(page, '[data-choice=bring-flame]');
+    await expect(talk).toContainText('always wanted to be one');
+    await talk.locator('.next').tap();
+    await page.locator('.open-pack').tap();
+    const pack = page.locator('.pack');
+    await pack.getByRole('button', { name: 'Story', exact: true }).tap();
+    const thread = pack.locator('.souvenir', { hasText: 'Two Knots' });
+    await expect(thread).toContainText(deed);
+    await expect(thread).toContainText('10 feet');
+    await thread.locator('canvas').scrollIntoViewIfNeeded();
+    await expect(thread.locator('canvas')).toBeInViewport();
+    await pack.getByRole('button', { name: 'Close', exact: true }).tap();
+    const after = (await saved(page)).tale;
+    expect(after.deeds.filter(s => s.includes(deed))).toHaveLength(1);
+    expect(after.flags).toEqual(expect.arrayContaining(['knot-price', 'knot-paid', 'bring-flame']));
   });
 }

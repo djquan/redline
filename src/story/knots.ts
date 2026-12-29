@@ -1,3 +1,4 @@
+import { paid, price, watchEntry } from './knot-book';
 import type { Director, KnotsShot } from './director';
 import { as } from './people';
 import { firstName, type Mate, type World } from './world';
@@ -43,42 +44,6 @@ const debt: Record<Mate, string> = {
   ilyrene: 'There’s a table in the back of my book for settling debts. I can’t find an entry for what you did for me.',
 };
 
-const price: Record<Mate, string> = {
-  maren: 'Take my watch tomorrow. Just the first hour. I want to know what it’s like to wake up in daylight.',
-  brannoch: 'Sit with me while I mend my shirt. I’ve been putting it off. Gets quiet once the rest of you go to sleep.',
-  grukka: 'Tell me if I snore. Everybody says I don’t. Everybody moves their bed.',
-  pip: 'Next time somebody asks where I was, you were with me. Don’t ask when. I’ll give you a nudge.',
-  fizzwick: 'When I get to the good bit, laugh. You’ll know it. I look at you every time.',
-  ilyrene: 'Read to me. Anything. I’d like to get to the bottom of a page without knowing what’s coming.',
-};
-
-const paid: Record<Mate, { deed: (friend: string) => string; reply: string }> = {
-  maren: {
-    deed: friend => `${friend} took the first hour of Maren’s watch. When she woke, the sun was on her arm.`,
-    reply: 'I counted the freckles from here to here. Lost count twice. Nobody came to get me.',
-  },
-  brannoch: {
-    deed: friend => `${friend} sat up with Brannoch while he mended his shirt. They got all the way down one sleeve.`,
-    reply: 'I did the other sleeve last week. Took me ten minutes. I reckon I can find us a pair of trousers for tomorrow.',
-  },
-  grukka: {
-    deed: friend => `${friend} gave Grukka an honest account of the snoring. With a demonstration.`,
-    reply: 'Both noises? At once? And you moved your bed closer?',
-  },
-  pip: {
-    deed: friend => `Somebody asked where Pip had been. One little nudge and ${friend} could account for every minute.`,
-    reply: 'Lovely work. One detail for next time. If we’d spent all morning fishing, at least one of us would smell of bait.',
-  },
-  fizzwick: {
-    deed: friend => `Fizzwick looked up halfway through the joke. ${friend} was already laughing.`,
-    reply: 'I had to stop. You do a little whistle when you laugh for real. I’ve been trying to get that whistle for weeks.',
-  },
-  ilyrene: {
-    deed: friend => `${friend} read Ilyrene a page from a book someone left on the train. It began halfway through a wedding.`,
-    reply: 'Slow down. She’s still got the ring on her tongue. How’s she going to say “I do”?',
-  },
-};
-
 async function settle(d: Director, w: World, { patient, healer }: Aid, named?: Mate) {
   // The pool watch also counts as thanks. Only a separate conversation sets a price.
   const watch = w.has('pool-watch') && !w.has('knot-price');
@@ -87,7 +52,7 @@ async function settle(d: Director, w: World, { patient, healer }: Aid, named?: M
   const speaker = watch && named ? named : patient, friend = speaker === patient ? healer : patient;
   const acting: KnotsShot = { knots: [speaker, friend], moment: 'bound' };
   const memory = watch
-    ? `${firstName(speaker)} writes both names in the watch book. The last stroke of ${firstName(friend)}’s name loops back round the pair of them.`
+    ? watchEntry(speaker, friend)
     : paid[patient].deed(firstName(healer));
   const reply = watch ? 'There. Let him try and rub one of us out of that. Go on, it’s your turn to sleep.' : paid[patient].reply;
   await d.look({ x: 9, y: 9 }, 0.7, { acting });
@@ -98,7 +63,7 @@ async function settle(d: Director, w: World, { patient, healer }: Aid, named?: M
 }
 
 /** Only the first three camps have a reckoning with departures and the pool. */
-export async function twoKnots(d: Director, w: World, leaving?: readonly Mate[]) {
+export async function twoKnots(d: Director, w: World, { leaving, supper }: { leaving?: readonly Mate[]; supper?: true } = {}) {
   const aid = w.tale.aid;
   if (!aid) return;
   const { patient, healer } = aid;
@@ -131,7 +96,10 @@ export async function twoKnots(d: Director, w: World, leaving?: readonly Mate[])
   w.did(`${friend} healed ${who}. They tied red thread around each other’s wrists.`);
   await d.say({ ...as(healer), to: as(patient), acting: { ...acting, moment: 'reply' } }, answer[healer]);
   await d.look({ x: 9, y: 9 }, 0.7, { acting: { ...acting, moment: 'bound' } });
-  await d.say(null, `Two Knots · Once a fight, ${who} can stop up to 4 damage when a hit would leave ${friend} at half health or less. Keep them within 10 feet and in sight.`);
+  if (supper) {
+    w.flag('knot-supper');
+    await d.say(null, `Two Knots · Em takes the snipping that’s left. Beside the names of ${friend} and ${who}, they draw two chairs and sew them together.`);
+  } else await d.say(null, `Two Knots · Once a fight, ${who} can stop up to 4 damage when a hit would leave ${friend} at half health or less. Keep them within 10 feet and in sight.`);
   await d.look({ x: 9.5, y: 7.5 }, 0.83);
 }
 

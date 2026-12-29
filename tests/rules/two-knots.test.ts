@@ -246,4 +246,22 @@ test.each([
   expect(original.tale.flags).toEqual(expect.arrayContaining(['two-knots', 'knot-held', 'knot-thanks', 'knot-paid']));
   expect(original.tale.deeds.filter(line => line.includes(deed))).toHaveLength(1);
   expect(original.lines.filter(line => line.includes(answer))).toHaveLength(1);
+  const thread = storyItems(resumed.tale).find(i => i.name === 'Two Knots')!;
+  expect(thread.text).toContain(deed);
+  expect(thread.text).toContain('10 feet');
+});
+
+test('friends who tie the thread after the last fight get a place together on the guest list', async () => {
+  const last = await read(65, { fullCampaign: true, through: 'saturday', quit: 0.15, play: (fight, w) => {
+    if (fight.chapter === 'depot' && w.beside.includes('fizzwick') && w.beside.includes('ilyrene')) {
+      return { ...victory, aid: { healer: 'ilyrene', patient: 'fizzwick', method: 'healing', raised: true } };
+    }
+  } });
+  expect(last.problems).toEqual([]);
+  expect(last.tale.flags).toContain('two-knots');
+  const items = storyItems(last.tale);
+  expect(items.find(i => i.name === 'Em’s guest list')?.text).toContain('Ilyrene and Fizzwick');
+  const thread = items.find(i => i.name === 'Two Knots')!;
+  expect(thread.text).toContain('chairs');
+  expect(thread.text).not.toContain('Once a fight');
 });

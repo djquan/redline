@@ -1,3 +1,4 @@
+import { knotEntry } from './knot-book';
 import { type Ledger, SECTIONS } from './kettle-book';
 import { partyGame } from './playground';
 import { cityPapers, type CityPicture } from './network-notes';
@@ -67,7 +68,7 @@ interface RecipeCard {
 /** These descriptions only reveal what the party has learned so far. */
 export function storyItems(tale: Tale) {
   const has = (key: string) => tale.flags.includes(key);
-  const items: { icon: string; ledger?: Ledger; picture?: 'pool' | 'birthday' | 'school' | 'street' | 'flagman' | 'snails' | CityPicture; dish?: RecipeCard; game?: ReturnType<typeof partyGame>; name: string; text: string }[] = [];
+  const items: { icon: string; ledger?: Ledger; picture?: 'thread' | 'pool' | 'birthday' | 'school' | 'street' | 'flagman' | 'snails' | CityPicture; dish?: RecipeCard; game?: ReturnType<typeof partyGame>; name: string; text: string }[] = [];
   if (tale.ledger) items.push({ icon: 'ledger', ledger: tale.ledger, name: 'The Kettle ledger', text: 'After closing · The night of the 8:47' });
   if (has('snail-solved')) items.push({ icon: 'route', picture: 'snails', name: 'Snail transfer',
     text: (has('snail-express') ? 'Three moves. Express service.' : 'Local service. Stops on request.') +
@@ -148,11 +149,14 @@ export function storyItems(tale: Tale) {
     const here = [healer, patient].filter(m => ['camp', 'along'].includes(tale.bonds[m].standing));
     const kept = has('knot-held') ? `${firstName(patient)} kept ${firstName(healer)} standing. ` : '';
     const survivor = here[0], missing = survivor === healer ? patient : healer;
-    const message = here.length === 2
+    const message = has('knot-supper') ? `Em used the end of the thread to stitch two chairs together on the guest list. One for ${firstName(healer)}, one for ${firstName(patient)}.`
+      : here.length === 2
       ? `Once a fight, if a hit would leave ${firstName(healer)} at half HP or less, ${firstName(patient)} prevents up to 4 damage. Stay within 10 feet and in sight. No reaction needed.`
       : survivor ? `${firstName(missing)} ${tale.bonds[missing].standing === 'dead' ? 'died' : 'left'}. ${firstName(survivor)} still wears the red thread.`
       : `Two lengths of red thread. ${namesOf([healer, patient])} tied each other’s knots.`;
-    items.push({ icon: 'knots', name: here.length === 1 ? 'One Knot' : 'Two Knots', text: kept + message });
+    const memory = knotEntry(tale.aid, has);
+    items.push({ icon: 'knots', ...(here.length === 2 && { picture: 'thread' as const }),
+      name: here.length === 1 ? 'One Knot' : 'Two Knots', text: [kept + message, memory].filter(Boolean).join(' ') });
   }
   const recipe = recipeFor(tale);
   if (recipe) {

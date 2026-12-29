@@ -170,7 +170,8 @@ export const SATURDAY: Chapter = {
     await d.say(null, 'On your way out of the ball field, Em holds a gate open for you. A spark blows out of it and lands on your sleeve.');
     await d.say(em, address ? 'So this is ' + address + '. I’ve seen the name on the stone by the fire. Where’s the rest of the house?'
       : 'The Siding. I could see it from the other side of the glass. I never knew it smelled of woodsmoke.');
-    await twoKnots(d, w);
+    const promised = w.has('knot-price');
+    await twoKnots(d, w, { supper: true });
     await d.say(em, 'Could I have my party here next year? I’ve got a sheet of paper. I thought I’d go round and ask people what they’d bring.');
     const visited = new Set<string>();
     for (;;) {
@@ -193,6 +194,14 @@ export const SATURDAY: Chapter = {
         else await fire(d, w, em);
       }
       await d.look({ x: 9.5, y: 7.5 }, 0.94);
+    }
+    // Someone who first caught a blow after the school lift has only
+    // this one visit left to ask a favor and see it kept.
+    if (!promised && w.has('knot-price')) {
+      await d.look(FIRE, 0.95);
+      await d.showObject('siding-dawn', true);
+      await d.say(null, 'You fall asleep to the scratch of Em’s pencil. In the morning there’s a blanket over you. On the list, right beside your name, a long wobbly line where Em fell asleep too.');
+      await twoKnots(d, w);
     }
     await d.walk('extra-em', [{ x: 18, y: 10 }]);
     await d.look({ x: 18, y: 10 }, 0.8);

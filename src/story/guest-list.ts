@@ -43,6 +43,7 @@ export function invitation(t: Tale) {
     ...menu, mine ? mine + ' from you.' : 'Send a word if you can.',
     ...(dear ? ['Come early. ' + firstName(dear) + ' will be waiting.'] : []),
     ...(has('supper-toast') && absent.length ? ['The first toast is to ' + namesOf(absent) + '.'] : []),
+    ...(has('knot-supper') && t.aid ? ['Two chairs stitched together in red for ' + namesOf([t.aid.healer, t.aid.patient]) + '.'] : []),
     'Em brings cake.',
     ...(picture ? ['Your private sign with Em is ' + picture.name + '.'] : []),
     ...(has('em-signed') ? ['A charcoal print on the back. Em’s name reads backwards again.'] : []),

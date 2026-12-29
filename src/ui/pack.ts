@@ -1,3 +1,4 @@
+import { twoCuffs } from '../render/two-cuffs';
 import { HEADINGS, SECTIONS } from '../story/kettle-book';
 import { phoneNumbers } from '../render/two-lines';
 import { cleaningBill, glovesLetter } from '../render/six-fingers';
@@ -110,6 +111,10 @@ export function pack(w: World, close: () => void, save: (() => void) | null, not
         papers.set('game', card);
       }
       entry.append(card);
+    } else if (item.picture === 'thread' && tale.aid) {
+      const print = papers.get(item.picture) ?? twoCuffs(buildOf(tale.aid.healer), buildOf(tale.aid.patient), w.has('knot-paid'));
+      papers.set(item.picture, print);
+      entry.append(print);
     } else if (item.picture === 'numbers') {
       const print = papers.get(item.picture) ?? phoneNumbers(w.you.name);
       papers.set(item.picture, print);
