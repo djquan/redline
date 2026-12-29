@@ -2738,8 +2738,7 @@ test.describe('Dead Letters', () => {
     await expect(post).toBeVisible();
     await expect(page.locator('.speaker-name')).toHaveText('Rita Bell');
     await page.locator(send ? '[data-choice=post]' : '[data-choice=stay-here]').tap();
-    await page.locator('.dialogue .next').tap();
-    await page.locator('.dialogue .next').tap();
+    await reach(page, '.dialogue:has-text("more hands on that door") .next');
     await expect(page.locator('.speaker-name')).toHaveText('Denise Okafor');
     const doorway = () => page.evaluate(() => {
       const { world } = window.redline.stage;
@@ -2859,6 +2858,7 @@ test.describe('Dead Letters', () => {
     }
     await reach(page, '.dialogue:has-text("Copper Kettle") .next');
     expect(await page.evaluate(() => window.redline.stage.world.getObjectByName('little-crown')!.visible)).toBe(!send);
+    await reach(page, '[data-choice=ledger-all]');
     await advance(page, 'Read your letter');
     const mail = page.locator('.depot article');
     await expect(mail).toContainText('To Tam Ashby');
