@@ -24,7 +24,7 @@ const canPay = (w: World) => w.has('salt-witness') && w.has('salt-debt') && !pai
 const parents = crowd(10, [15, 1, 3, 6], { x: 10, y: 4 }).map((p, i) => ({ ...p, id: 'extra-family-' + i }));
 const keene = here(MISS_KEENE, 'keene', 4, 5, 7, 4);
 const bells = [
-  here(NILES, 'niles', 6, 1, 6, 2), here(ADA, 'ada', 5, 3, 6, 2), here(SYLVIE, 'sylvie', 8, 2, 6, 2),
+  here({ ...NILES, look: { ...NILES.look, features: [...NILES.look.features, 'wet-hat'] } }, 'niles', 6, 1, 6, 2), here(ADA, 'ada', 5, 3, 6, 2), here(SYLVIE, 'sylvie', 8, 2, 6, 2),
 ];
 type NoticeStage = 'waiting' | 'handoff' | 'delivery';
 const neighbors = (w: World, round: NoticeStage = 'waiting') => [
@@ -58,8 +58,9 @@ async function arrivals(d: Director, w: World) {
     await d.say(null, 'At the top of the stairs Birdie borrows your pencil. On your wrist, just ahead of the little boat, she draws a quay, a crane and a man holding his hat.');
   }
   await d.look({ x: 7.4, y: 3.4 }, 0.98);
-  await d.say(GIRL, w.has('margin-boats') ? 'See? Just like the picture. He’s got his hat in his hands.' : 'I told you he’d be early.');
-  await d.say(NILES, 'Sylvie?');
+  await d.say(GIRL, w.has('margin-boats') ? 'Watch. When he sees me he’ll take his hat off. Just like the picture.' : 'I told you he’d be early.');
+  await d.say({ ...NILES, acting: { bells: 'hat' } }, 'Sylvie?');
+  await d.look({ x: 7.4, y: 3.4 }, 0.98, { acting: { bells: 'both' } });
   await d.say(null, 'Both of them look up.');
   const hand = await d.choose(null, 'Niles starts to put his hat on again. It takes him two goes.', [
     { id: 'own-intro', text: 'Give her room to introduce herself.' },
@@ -71,28 +72,31 @@ async function arrivals(d: Director, w: World) {
   await d.walk('extra-driver', [{ x: 6, y: 3 }, { x: 6, y: 2 }]);
   await d.look({ x: 6.3, y: 1.9 }, 0.5);
   if (hand.id === 'two-notes') {
+    await d.look({ x: 6.3, y: 1.9 }, 0.5, { acting: { bells: 'whistle' } });
     await d.say(null, 'He brings two fingers to his mouth. Every head on the concourse turns.');
-    await d.say(NILES, 'A hundred and fourteen Christmases. I had to do something between courses.');
+    await d.say({ ...NILES, acting: { bells: 'joke' } }, 'A hundred and fourteen Christmases. I had to do something between courses.');
   } else if (hand.id === 'quay') {
     await d.look({ x: 6.3, y: 1.9 }, 0.5, { acting: charcoal(w, 'quay', NILES.look.skin) });
     await d.say(null, 'He puts his little finger on the drawing. The end of it fits in the boat.');
     await d.say(NILES, 'That’s my hat.');
-  } else if (hand.id === 'first-tooth') await d.say(NILES, 'Good heavens. Have you been playing cards with me?');
-  await d.say(GIRL, 'It’s Birdie now, Dad. This came out.');
-  await d.say(null, 'She holds it up. He gets his glasses out to have a proper look.');
-  await d.say(NILES, 'Bottom left. You’ve done very well with that one. I make it two silver.');
-  await d.say(GIRL, 'Can you afford it?');
-  await d.say(NILES, 'I’ve got two silver.');
+  } else if (hand.id === 'first-tooth') await d.say({ ...NILES, acting: { bells: 'birdie' } }, 'Good heavens. Have you been playing cards with me?');
+  await d.say({ ...GIRL, acting: { bells: 'birdie' } }, 'It’s Birdie now, Dad. This came out.');
+  await d.look({ x: 6.3, y: 1.9 }, 0.5, { acting: { bells: 'inspect' } });
+  await d.say(null, 'She holds it up. He pushes his glasses up his nose for a proper look.');
+  await d.say({ ...NILES, acting: { bells: 'left' } }, 'Bottom left. You’ve done very well with that one. I make it two silver.');
+  await d.say({ ...GIRL, acting: { bells: 'afford' } }, 'Can you afford it?');
+  await d.say({ ...NILES, acting: { bells: 'pocket' } }, 'I’ve got two silver.');
+  await d.look({ x: 6.3, y: 1.9 }, 0.5, { acting: { bells: 'count' } });
   await d.say(null, 'He counts them out onto her palm. He closes her fingers round the coins.');
-  if (w.has('bell-cards')) await d.say(GIRL, 'I know what you’re doing. I’m counting them again later.');
-  await d.say(ADA, 'If you’re Mum’s sister, you’re my aunt.');
-  await d.say(GIRL, 'What do I have to do?');
-  await d.say(ADA, 'You come on Saturday. You let me win things.');
+  if (w.has('bell-cards')) await d.say({ ...GIRL, acting: { bells: 'careful' } }, 'I know what you’re doing. I’m counting them again later.');
+  await d.say({ ...ADA, acting: { bells: 'aunt' } }, 'If you’re Mum’s sister, you’re my aunt.');
+  await d.say({ ...GIRL, acting: { bells: 'duties' } }, 'What do I have to do?');
+  await d.say({ ...ADA, acting: { bells: 'saturday' } }, 'You come on Saturday. You let me win things.');
   await d.look({ x: 6.6, y: 2.1 }, 0.62);
-  await d.say(SYLVIE, w.has('city-flats') ? 'We’re on Eighth now. You can have the room at the back. There’s a bus stop right under the window.'
+  await d.say({ ...SYLVIE, acting: { bells: 'room' } }, w.has('city-flats') ? 'We’re on Eighth now. You can have the room at the back. There’s a bus stop right under the window.'
     : 'Your room’s got all my sewing things in it. We can clear it tonight.');
-  await d.say(GIRL, 'Could I see it first?');
-  await d.say(SYLVIE, 'Of course.');
+  await d.say({ ...GIRL, acting: { bells: 'see' } }, 'Could I see it first?');
+  await d.say({ ...SYLVIE, acting: { bells: 'yes' } }, 'Of course.');
   w.flag('met-niles');
   w.did('Niles paid Birdie two silver for her first tooth. Ada has an aunt to invite to her birthday.');
 }

@@ -16257,6 +16257,60 @@ test('at eleven past ten the classroom clock finally moves and the party reaches
   expect(t.ending).toBe('relieved');
 });
 
+for (const width of [344, 740]) test('Birdie collects two silver from Dad at ' + width, async ({ page }) => {
+  await page.setViewportSize({ width, height: width === 344 ? 605 : 380 });
+  await openStory(page, 'first-station', tale(['pip', 'maren'], w => {
+    w.end('forward'); w.tale.level = 10;
+    w.flag('bell-cards');
+  }), 22, { reduceMotion: width === 344, largeText: true, pace: 1.5 });
+  const line = page.locator('.dialogue');
+  const onScreen = (name: string) => page.evaluate(id => {
+    const { stage } = window.redline;
+    return stage.world.getObjectsByProperty('name', id).filter(o => {
+      if (!o.visible) return false;
+      const p = stage.project(o.getWorldPosition(o.position.clone()));
+      return document.elementFromPoint(p.x, p.y) === stage.renderer.domElement;
+    }).length;
+  }, name);
+  await reach(page, '.dialogue:has-text("early.") .next');
+  await expect(line).toContainText('Sylvie?');
+  await expect.poll(() => onScreen('niles-hat')).toBe(1);
+  await line.locator('.next').tap();
+  await expect(line).toContainText('Both of them look up');
+  const faces = () => page.evaluate(() => [...window.redline.stage.units.entries()].filter(([, u]) => u.actor.root.visible).map(([id]) => id).sort());
+  await expect.poll(faces).toEqual(['extra-driver', 'extra-sylvie']);
+  await reach(page, '[data-choice=first-tooth]');
+  await reach(page, '.dialogue:has-text("This came out") .next');
+  await expect(line).toContainText('She holds it up');
+  await expect.poll(() => onScreen('birdie-tooth')).toBe(1);
+  await reach(page, '.dialogue:has-text("I’ve got two silver") .next');
+  await expect(line).toContainText('closes her fingers');
+  await expect.poll(() => page.evaluate(() => {
+    const hand = (id: string) => {
+      const grip = window.redline.stage.units.get('extra-' + id)!.actor.grip('main')!;
+      return grip.getWorldPosition(grip.position.clone());
+    };
+    return hand('niles').distanceTo(hand('driver'));
+  })).toBeLessThan(0.145);
+  await expect.poll(() => onScreen('birdie-silver')).toBe(2);
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(line).toContainText('counts them out');
+  await expect.poll(() => onScreen('birdie-silver')).toBe(2);
+  await line.locator('.next').tap();
+  await expect(line).toContainText('counting them again');
+  await line.locator('.next').tap();
+  await expect(line).toContainText('you’re my aunt');
+  await expect.poll(faces).toEqual(['extra-ada', 'extra-driver']);
+  await reach(page, '.dialogue:has-text("let me win things") .next');
+  expect(await onScreen('birdie-silver')).toBe(0);
+  await expect.poll(faces).toEqual(['extra-driver', 'extra-sylvie']);
+  await reach(page, '.dialogue:has-text("Of course.") .next');
+  await page.locator('.marker:has-text("Open Number Six")').waitFor();
+  expect((await faces()).length).toBeGreaterThan(4);
+  expect(await onScreen('niles-hat')).toBe(0);
+});
+
 test('Birdie can walk up to her dad and go through Number Six before the call for help', async ({ page }) => {
   test.setTimeout(170_000);
   await page.setViewportSize({ width: 390, height: 664 });
