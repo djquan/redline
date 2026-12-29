@@ -6429,7 +6429,9 @@ test('Brannoch’s last line about Hessa fits above the fold on a short phone', 
   await page.setViewportSize({ width: 568, height: 320 });
   await openStory(page, 'kettle', tale([]), 7, { largeText: true, reduceMotion: true });
   await reach(page, '.marker:has-text("dwarf by the fire")');
+  await advanceTo(page, '.dialogue:has-text("Doors closing") .next');
   await reach(page, '[data-choice=pray]');
+  await expect(page.locator('.dialogue')).toContainText('keep the spoon moving');
   await page.locator('.dialogue .next').tap();
   const panel = page.locator('.dialogue');
   await expect(panel).toContainText('I still save up things to tell her.');
@@ -7404,6 +7406,21 @@ test('the survivor by the Kettle fire teaches the watch knock once and stays in 
   await expect(spoon).toHaveCount(0);
   expect(await page.evaluate(() => window.redline.stage.units.has('tern'))).toBe(true);
   expect((await saved(page)).tale.flags).toContain('tern-knock');
+  await reach(page, '.marker:has-text("dwarf by the fire")');
+  const talk = page.locator('.dialogue');
+  await expect(talk).toContainText('Tern holds out his hand');
+  await talk.locator('.next').tap();
+  await expect(talk).toContainText('You can have the peas');
+  await expect.poll(() => page.evaluate(() => {
+    const { stage } = window.redline;
+    const bowl = stage.world.getObjectByName('tern-bowl')!;
+    const p = stage.project(bowl.getWorldPosition(bowl.position.clone()));
+    return document.elementFromPoint(p.x, p.y)?.tagName;
+  })).toBe('CANVAS');
+  await talk.locator('.next').tap();
+  await expect(talk).toContainText('a map of the tunnels');
+  await talk.locator('[data-choice=pray]').tap();
+  await expect(talk).toContainText('complain about his supper again');
 });
 
 test('Tern’s knock can relieve the watch without a fight, including after a fold and reload', async ({ page }) => {

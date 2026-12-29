@@ -31,7 +31,16 @@ function supper(actor: Actor) {
   cyl(bowl, 0.455, 0.455, 0.053, 0, 0.205, 0, gold);
   cyl(bowl, 0.404, 0.404, 0.015, 0, 0.252, 0, soup);
   for (const [x, z] of [[0.17, 0.08], [-0.05, -0.19], [0.02, 0.11]] as const) box(bowl, 0.086, 0.045, 0.097, x, 0.244, z, gold);
-  seat.add(batchSolids(bowl, [glaze, gold, soup]));
+  const peas = mat('#93cf36');
+  const pea = new THREE.SphereGeometry(0.063, 8, 5);
+  for (let i = 0; i < 5; i++) {
+    const angle = i * 0.42 - 0.39;
+    const bead = new THREE.Mesh(pea, peas);
+    bead.position.set(0.33 * Math.sin(angle), 0.291, 0.33 * Math.cos(angle));
+    bead.castShadow = bead.receiveShadow = true;
+    bowl.add(bead);
+  }
+  seat.add(batchSolids(bowl, [glaze, gold, soup, peas]));
   const spoon = new THREE.Group(), tin = mat('#d2c3a4');
   spoon.name = 'tapping-spoon';
   box(spoon, 0.64, 0.044, 0.063, 0.133, 0, 0, tin);

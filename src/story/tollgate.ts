@@ -119,17 +119,26 @@ const ASIDES: Record<Patron, (d: Director, w: World) => Promise<void>> = {
   },
   async brannoch(d, w) {
     const who = as('brannoch');
+    const heardTern = w.has('tern-knock');
     await d.look({ x: 2.35, y: 5.39 }, 0.4);
     await d.showObject('feed-tern', true);
-    await d.say(null, 'A dwarf with a smith’s forearms is feeding broth to a man in a Warden’s coat. The man isn’t looking at the spoon, or the dwarf, or the room.');
+    await d.say(null, heardTern
+      ? 'The dwarf by the fire offers Tern another spoonful of broth. This time Tern holds out his hand for the spoon.'
+      : 'A dwarf with a smith’s forearms is feeding broth to a man in a Warden’s coat. The man isn’t looking at the spoon, or the dwarf, or the room.');
     await d.showObject('feed-tern', false);
-    await d.say({ ...TERN, to: who }, 'Doors closing. Doors closing. Doors closing.');
-    const c = await d.choose(who, 'Six went down, and he came up with one other. They were gone an afternoon, by our reckoning, and he’s got a month of beard.', [
+    if (heardTern) await d.look({ x: 2.34, y: 6.03 }, 0.24);
+    await d.say({ ...TERN, to: who }, heardTern ? 'I can manage now, thank you. You can have the peas.' : 'Doors closing. Doors closing. Doors closing.');
+    if (heardTern) await d.look({ x: 2.35, y: 5.39 }, 0.4);
+    const c = await d.choose(who, heardTern
+      ? 'Half an hour he’s been lining those peas up round the rim. I thought he was drawing me a map of the tunnels.'
+      : 'Six went down, and he came up with one other. They were gone an afternoon, by our reckoning, and he’s got a month of beard.', [
       { id: 'treat', text: 'Let me look at him.', check: { skill: 'medicine', dc: 14 } }, { id: 'pray', text: 'Has praying helped?' }, ...only(w.is('cleric'), { id: 'share', text: 'Kneel and take the other hand.', why: 'You serve too' }),
     ]);
     if (c.passed) { w.regard('brannoch', 1); await d.say(null, `${c.by!.name} looks him over. No wound, no fever. His pupils are wide open, like a man who has been a long time in the dark. There’s a groove worn in his palm, the kind you get from holding on to a rail.`); }
     else if (c.passed === false) await d.say(null, 'He’s in one piece. That’s as much as you can swear to.');
-    if (c.id === 'pray') await d.say(who, 'Korrin? He says keep the spoon moving. He’s a practical god.');
+    if (c.id === 'pray') await d.say(who, heardTern
+      ? 'I asked Korrin to let me hear that man complain about his supper again. So, aye.'
+      : 'Korrin? He says keep the spoon moving. He’s a practical god.');
     if (c.id === 'share') await d.say(who, 'Ah. You’ve done this before. Good. It’s mostly being here, isn’t it.');
     await d.say(who, 'I had a wife who’d have been better at this. Hessa. She was on the wrong side of the bridge the night it shut. Five years, and I still save up things to tell her.');
     const ask = await d.choose(who, 'I’d like to see what did this to him. I’ve a hammer, and I’m told I’m a comfort.', [invitation('brannoch', 'come', 'Come with us.'), invitation('brannoch', 'sorry', 'I’m sorry about Hessa. Come with us, if you can leave him.'), { id: 'no', text: 'He needs you more than we do.' }]);
