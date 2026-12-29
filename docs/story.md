@@ -124,7 +124,7 @@ After two punches, **Half a House** brings you back to the Siding for level 5. A
 
 **21. Notice to Quit.** [The survey crew](../src/story/number-six.ts) is digging under Number Six. Get Ada home by the back stairs or stop the machine. If you knocked low, call the tenants together and run the emergency cable through the windows. Vera’s crew can help if you backed the strike. Pulling the machine away with the truck costs the neighborhood a moving van.
 
-**22. The Cup with Two Handles.** Have breakfast with Sylvie and her father, Niles. Check the clock and open the trunk for a doorstop that prevents forced movement. Make a welcome sign with Ada. The designs come from your hero and the friends you brought. Keep an eye out for that sign at the clinic and above Union Market.
+**22. The Cup with Two Handles.** Have breakfast with Sylvie and her father, Niles. Look for **Loose handle** on the table. Help Ada repair the cup, then ask Sylvie how it held up at the birthday picnic. Check the clock and open the trunk for a doorstop that prevents forced movement. Make a welcome sign with Ada. The designs come from your hero and the friends you brought. Keep an eye out for that sign at the clinic and above Union Market.
 
 The people under the kitchen were riding home when their stations disappeared. They’re on a different train from the dead aboard the 8:47. The Authority can bring up all twelve cars by demolishing Plover Street. Remember whom you promise to speak for before you leave the kitchen.
 

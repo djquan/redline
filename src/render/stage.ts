@@ -122,6 +122,7 @@ import { carryMotion, townHall } from './town-hall';
 import { fourFares, streetMap } from './fares';
 import { nightRegister } from './night-register';
 import { flagmanPrint } from './flagman';
+import { setBreakfast, cupInHand } from './bell-cup';
 import { answerMila } from './car-thirty';
 import { printersMouse } from './pica';
 import { charcoalDrawing } from './charcoal';
@@ -1077,6 +1078,7 @@ export class Stage {
   }
 
   perform(shot: StoryShot | { print: HTMLCanvasElement }, hero: string) {
+    if (typeof shot === 'object' && 'bellCup' in shot) return this.insert(cupInHand(shot.bellCup, !!shot.picnic));
     if (typeof shot === 'object' && 'mileSignal' in shot) {
       const mila = this.units.get('extra-mila'), rider = this.units.get(hero);
       if (mila && rider) return this.insert(answerMila(shot.mileSignal, mila.actor.look, rider.actor.look));
@@ -1454,6 +1456,21 @@ export class Stage {
     }
     if (visible && (name === 'house-note' || name.startsWith('house-address:'))) {
       postAtSlate(this.set, name === 'house-note' ? undefined : name.slice('house-address:'.length));
+      return;
+    }
+    if (name === 'fourth-chair' && visible && lead) {
+      const hero = this.units.get(lead);
+      if (!hero) return;
+      const { actor, ring } = hero;
+      const scale = actor.look.scale;
+      ring.visible = false;
+      actor.root.position.set(19, Math.max(0, 0.54 - 0.5 * scale), 13 - 0.59 * scale);
+      actor.face(19, 11, true);
+      actor.sit(lapBook('bench', actor.look.cloth));
+      return;
+    }
+    if (name === 'breakfast-cup' && visible && !this.set.getObjectByName(name)) {
+      this.set.add(setBreakfast());
       return;
     }
     if (name === 'chalk-road' && visible && !this.set.getObjectByName(name)) {

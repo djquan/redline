@@ -110,13 +110,13 @@ export const BLUE_DOOR: Chapter = {
   },
 };
 
-export const familyAtTable = () => [
+const arrival = [
   here(SYLVIE, 'sylvie', 8, 3, 7, 6), here(ADA, 'ada', 10, 4, 8, 3), here(NILES, 'niles', 6, 4, 8, 3),
 ];
 
 async function breakfast(d: Director, w: World) {
   await d.say(null, 'Somebody knocks. Sylvie dries her hands and goes to answer it.');
-  await d.crowd(familyAtTable());
+  await d.crowd(arrival);
   await d.say(SYLVIE, 'Dad?');
   await d.say(NILES, 'I went the long way round.');
   await d.say(null, 'He has his hat in both hands. There is a paper napkin tucked in his collar.');
@@ -143,7 +143,41 @@ async function breakfast(d: Director, w: World) {
   }
   await atBreakfast(d, w, NILES, SYLVIE);
   await d.say(SYLVIE, 'Ada, get your granddad a cup. The heavy one, with the handles.');
-  await d.say(null, 'She pulls his chair out for him. She sits at the other end of the table.');
+  await d.crowd([
+    { ...here(NILES, 'niles', 6, 5, 11, 5), seated: 'bench' },
+    { ...here(SYLVIE, 'sylvie', 11, 5, 6, 5), seated: 'bench' },
+    { ...here(ADA, 'ada', 8, 4, 8, 6), seated: 'bench', lift: 0.18 },
+  ]);
+  await d.showObject('breakfast-cup', true);
+  await d.look({ x: 9, y: 5.5 }, 0.64);
+  await d.say(null, 'Sylvie pulls his chair out for him. She sits at the other end of the table.');
+}
+
+async function mendCup(d: Director, w: World) {
+  const at = { x: 7.1, y: 5 };
+  await d.showObject('handle-broken', false);
+  await d.look(at, 0.59, { acting: { bellCup: 'broken' } });
+  await d.say(null, 'The little handle comes off in Ada’s fingers. She closes her fist round it and looks at her mother.');
+  await d.say(NILES, 'Third time that ear’s come off. See the holes I drilled?');
+  await d.say(ADA, 'How did you break your cup?');
+  await d.say(NILES, 'Your mother threw it out of her high chair.');
+  const smith = w.along('brannoch');
+  if (smith) await d.say(as('brannoch'), 'I’ve got the wire. Here, little miss. Hold the ends apart for me.');
+  else await d.say(null, 'Ada fishes a coil of copper wire out of the drawer under the breadboard.');
+  const pick = await d.choose(ADA, 'His fingers won’t fit through the little one.', [
+    { id: 'cup-ear', text: '“Will yours?” Put the old ear back for Ada.' },
+    { id: 'cup-loop', text: 'Bend a bigger loop around the rolling pin for Niles.' },
+  ]);
+  const ear = pick.id === 'cup-ear';
+  w.flag(pick.id);
+  if (smith) w.regard('brannoch', 1);
+  await d.showObject(ear ? 'handle-ear' : 'handle-loop', true);
+  await d.look(at, 0.59, { acting: { bellCup: ear ? 'ear' : 'loop' } });
+  await d.say(null, ear ? 'Two turns through each hole. Ada slips a finger through her handle. Niles takes the other.'
+    : 'Ada winds red wool around the new handle. Niles tries it with his knuckles through. She takes it back and winds it twice as thick.');
+  await d.say(NILES, ear ? 'On three, mind. I’ve got a good shirt on.' : 'That’s just right, love. I can feel the cup getting warm.');
+  await d.say(SYLVIE, 'I wanted to see the little train go. If you rolled the cup along the floor you could make it come round the bend.');
+  w.did(ear ? 'Ada and Niles share the little blue cup. She has the small handle.' : 'Ada made a big red handle for her granddad’s cup.');
 }
 
 export const HEAVY_CUP: Chapter = {
@@ -151,7 +185,7 @@ export const HEAVY_CUP: Chapter = {
   lead: () => 'Have breakfast with the Bells. Find out what’s coming up through the floor.',
   async play(d, w) {
     await d.scene('kitchen', 'day');
-    await d.crowd(familyAtTable().slice(0, 2));
+    await d.crowd(arrival.slice(0, 2));
     await d.look({ x: 8, y: 3.7 }, 0.91);
     await d.say(null, 'The kitchen clock hasn’t moved all night. You know it’s morning because the light has changed.');
     await breakfast(d, w);
@@ -160,16 +194,20 @@ export const HEAVY_CUP: Chapter = {
       grukka: 'Let them argue. This is the first time in years they’ve had the chance.',
       ilyrene: 'When I was away at school I used to write my father the same letter every week. I still have all of them.',
     }, 1);
+    const places = [{ x: 9, y: 6 }, { x: 8, y: 7 }, { x: 11, y: 7 }, { x: 7, y: 7 }];
     for (;;) {
       const place = await d.roam([
         { id: 'clock', label: 'Check the clock', at: { x: 13, y: 0 }, height: 3.9, done: w.has('clock-read') },
         { id: 'trunk', label: 'Open the green trunk', at: { x: 10, y: 10 }, done: w.has('plover-trunk') },
         { id: 'slate', label: 'Make a welcome sign', at: { x: 0, y: 6 }, height: 3, done: !!welcome(w.tale) || w.has('slate-blank') },
         { id: 'heights', label: 'Read the height marks', at: { x: 0, y: 9 }, height: 2.4, done: w.has('measured') },
-        { id: 'table', label: 'Sit with Sylvie', at: { x: 8, y: 3 }, actor: 'extra-sylvie', purpose: 'lead', height: 3.2 },
+        { id: 'loose-handle', label: 'Loose handle', at: { x: 7, y: 5 }, height: 1.7, done: w.has('cup-ear') || w.has('cup-loop') },
+        { id: 'table', label: 'Sit with Sylvie', at: { x: 11, y: 5 }, actor: 'extra-sylvie', purpose: 'lead', height: 3.2, gatherAt: places },
       ]);
       if (place === 'table') break;
-      if (place === 'slate') {
+      if (place === 'loose-handle') {
+        await mendCup(d, w);
+      } else if (place === 'slate') {
         await drawWelcome(d, w, SYLVIE, ADA);
       } else if (place === 'trunk') {
         w.flag('plover-trunk');
@@ -192,6 +230,9 @@ export const HEAVY_CUP: Chapter = {
         if (w.has('orange-ledger')) await d.say(null, 'You’ve seen this make of clock at the Memory Works. It’s keeping track of a shift.');
       }
     }
+    await d.regroup(places);
+    await d.showObject('fourth-chair', true);
+    await d.look({ x: 9, y: 5.5 }, 0.84);
     await d.say(SYLVIE, 'When I was a driver the worst thing that could happen was somebody losing their stop. Imagine riding home one night and your station just isn’t there.');
     await d.say(SYLVIE, 'The train can’t put you down. There’s nowhere for you to go. So you stay on. We’ve got people who’ve been riding since before I was born.');
     if (w.tale.ending === 'dark') await d.say(SYLVIE, 'I know about the forty-one thousand. This is a different train. We’ve been trying to reach this one for sixty years.');

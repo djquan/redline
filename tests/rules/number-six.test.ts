@@ -88,3 +88,18 @@ test('a lone hero can face the Jaw and defend Kavi, with the same opponents they
     expect(wins.filter(Boolean).length, chapter).toBeGreaterThanOrEqual(8);
   }
 });
+
+test.each([
+  ['deed', 'loop', 'read the lease'],
+  ['explain', 'ear', 'practice lock'],
+  ['space', 'loop', 'cut it on the slant'],
+] as const)('the repaired cup reaches the ball field after %s', async (breakfast, repair, echo) => {
+  const trip = await read(37, { fullCampaign: true, through: 'birthday', quit: 0.13,
+    visit: ids => ['loose-handle', 'party-bag', 'party-cake'].find(id => ids.includes(id)),
+    lean: cs => [breakfast, 'cup-' + repair].find(id => cs.some(c => c.id === id) && (id !== breakfast || cs.some(c => c.id === 'deed'))),
+  });
+  expect(trip.problems).toEqual([]);
+  expect(trip.tale.flags).toContain('cup-' + repair);
+  expect(trip.lines.some(line => line.includes(echo))).toBe(true);
+  expect(trip.lines.some(line => line.includes(repair === 'loop' ? 'whole hand' : 'one handle each'))).toBe(true);
+});

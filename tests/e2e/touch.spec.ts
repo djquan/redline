@@ -21680,3 +21680,63 @@ for (const [agreement, signal, words, width, height] of [
   await reach(page, '.dialogue:has-text("Show me your feet") .next');
   expect(await step()).toBe(0);
 });
+
+for (const [breakfast, repair, echo, width, height] of [
+  ['deed', 'loop', 'read the lease', 360, 680],
+  ['explain', 'ear', 'practice lock', 742, 391],
+  ['space', 'loop', 'cut it on the slant', 712, 610],
+] as const) test('two handles for the Bells · ' + breakfast, async ({ page }) => {
+  await page.setViewportSize({ width, height });
+  const smith = breakfast !== 'deed';
+  const start = tale(smith ? ['brannoch', 'grukka', 'maren'] : [], w => {
+    w.end('open'); w.tale.level = 6; w.flag('ada-home');
+  });
+  await openStory(page, 'heavy-cup', start, 53, { reduceMotion: !smith, largeText: true });
+  await reach(page, '[data-choice=' + breakfast + ']');
+  await reach(page, '.dialogue:has-text("heavy one") .next');
+  const breakfastTable = () => page.evaluate(() => {
+    const { units, world } = window.redline.stage;
+    const chairs = ['niles', 'sylvie', 'ada'].map(id => {
+      const root = units.get('extra-' + id)?.actor.root;
+      const p = root?.position;
+      return p && root?.getObjectByName('bench-seat') && [Math.floor(p.x / 2), Math.floor(p.z / 2)];
+    });
+    const cup = world.getObjectByName('breakfast-cup');
+    return { chairs, mug: cup?.visible, handle: cup?.children.find(o => o.visible && o.name.startsWith('handle-'))?.name };
+  });
+  const chairs = [[6, 5], [11, 5], [8, 4]];
+  await expect.poll(breakfastTable).toEqual({ chairs, mug: true, handle: 'handle-broken' });
+  await reach(page, '.marker:has-text("Loose handle")');
+  const line = page.locator('.dialogue:visible');
+  await expect(line).toContainText('comes off');
+  await expect.poll(() => readableInsert(page, 'cup-broken')).toBe(true);
+  await reach(page, '[data-choice=cup-' + repair + ']');
+  await expect.poll(() => readableInsert(page, 'cup-' + repair)).toBe(true);
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect.poll(() => readableInsert(page, 'cup-' + repair)).toBe(true);
+  await expect.poll(breakfastTable).toEqual({ chairs, mug: true, handle: 'handle-' + repair });
+  await reach(page, '.marker:has-text("Sit with Sylvie")');
+  const sitting = () => page.evaluate(() => {
+    const actor = window.redline.stage.units.get('you')?.actor;
+    const p = actor?.root.position;
+    return p && actor.root.getObjectByName('bench-seat') && [Math.floor(p.x / 2), Math.floor(p.z / 2)];
+  });
+  await expect.poll(sitting).toEqual([9, 6]);
+  if (repair === 'ear') {
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+    await expect.poll(sitting).toEqual([9, 6]);
+  }
+  await reach(page, '[data-choice=count]');
+  const birthday = (await saved(page)).tale;
+  expect(birthday.flags).toContain('cup-' + repair);
+  expect(birthday.bonds.brannoch.regard).toBe(start.bonds.brannoch.regard + Number(smith));
+  birthday.level = 10;
+  await openStory(page, 'birthday', birthday);
+  await reach(page, '[data-choice=sit-ten]');
+  await reach(page, '.marker:has-text("Sylvie")');
+  await reach(page, '.dialogue:has-text("' + echo + '") .next');
+  await expect.poll(() => readableInsert(page, 'cup-' + repair)).toBe(true);
+  await expect(line).toContainText(repair === 'loop' ? 'whole hand' : 'one handle each');
+});

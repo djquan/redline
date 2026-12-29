@@ -158,6 +158,17 @@ async function bag(d: Director, w: World) {
   if (w.has('bag-home') || w.has('tell-bag')) await d.say(SYLVIE, 'I used to put teeth in that tin. I’ve got a use for it again.');
   await d.say(SYLVIE, w.has('city-flats') ? 'She likes having the buses right outside. Got up at six to wave at the drivers.'
     : 'She tried the little room. Came and got in with me about three. I was very glad she did.');
+  if ((w.has('cup-loop') || w.has('cup-ear')) && !w.has('cup-picnic')) {
+    const ear = w.has('cup-ear');
+    const news = w.has('told-sylvie') ? 'Dad read the lease. Pointed out guests could only stay three nights. I had to show him the next two words. “In succession.”'
+      : w.has('niles-apology') ? 'I got Dad a practice lock. He’s teaching Ada. He knocks and she makes him say who it is.'
+      : 'Dad brings me the heel every morning. I never told him to cut it on the slant. Who do you think he asked?';
+    await d.say(SYLVIE, news);
+    await d.look({ x: 12, y: 4 }, 0.69, { acting: { bellCup: ear ? 'ear' : 'loop', picnic: true } });
+    await d.say(null, ear ? 'Ada and her granddad carry the lemonade, one handle each. They’ve worked out how to walk in step.'
+      : 'Niles has his whole hand through the red loop. He comes across the grass with a cup of lemonade for his daughter.');
+    w.flag('cup-picnic');
+  }
   await byReturn(d, w, SYLVIE);
   w.flag('party-sylvie');
 }
