@@ -16613,11 +16613,28 @@ const holdsAtExchange = (page: Page, actor: string, prop: string, hand: 'main' |
   return document.elementFromPoint(p.x, p.y) === stage.renderer.domElement;
 }, [actor, prop, hand] as const);
 
+async function leftHands(page: Page) {
+  await advanceTo(page, '.dialogue:has-text("Two left hands") .next');
+  await expect.poll(() => page.evaluate(() => {
+    const { stage } = window.redline;
+    return ['you', 'extra-em'].map(id => {
+      const hand = stage.units.get(id)?.actor.grip('off');
+      if (!hand) return;
+      const pos = hand.getWorldPosition(hand.position.clone());
+      const p = stage.project(pos.clone());
+      if (document.elementFromPoint(p.x, p.y) !== stage.renderer.domElement) return 'covered';
+      if (Math.abs(pos.x - 22) > 0.16 || Math.abs(pos.z - 9) > 0.095) return [pos.x, pos.y, pos.z];
+      return pos.z > 9 ? 'near' : 'far';
+    });
+  })).toEqual(['near', 'far']);
+}
+
 test('Long Distance · Em and both calls stay visible across a fold and a reload', async ({ page }) => {
   test.setTimeout(140_000);
   await page.setViewportSize({ width: 390, height: 688 });
   await openStory(page, 'long-distance', tale(['grukka', 'maren', 'pip'], w => {
     w.end('dark'); w.tale.level = 10; w.bury('denise');
+    w.tale.you = { ...PREMADES[1]!, id: 'you', name: 'Dorothea Merryweather' };
     for (const f of ['em-called', 'esther-out', 'lock-open', 'spillway-blue', 'spillway-orange', 'cross-blue', 'bag-waiting', 'kept-trace', 'em-ask']) w.flag(f);
   }), 193);
   await reach(page, '.dialogue:has-text("I got the whistle") .next');
@@ -16629,6 +16646,9 @@ test('Long Distance · Em and both calls stay visible across a fold and a reload
   });
   expect(await view()).toEqual({ scarf: true, dial: true, home: false, platform: false });
   await reach(page, '[data-choice=em-glass]');
+  await leftHands(page);
+  await advanceTo(page, '.dialogue:has-text("Under CALLER") .next');
+  await expect.poll(() => readableInsert(page, 'misfiled-call')).toBe(true);
   await reach(page, '.dialogue:has-text("Look at the wire going") .next');
   await expect(page.locator('.marker:visible')).toHaveCount(3);
   expect(await page.evaluate(() => ['message-phone', 'platform-phone'].map(id => {
@@ -21132,6 +21152,7 @@ for (const sent of [true, false]) test('First wages · ' + (sent ? 'share tea be
   t.level = 10;
   await openStory(page, 'long-distance', t, 193, { reduceMotion: sent });
   await reach(page, '[data-choice=em-glass]');
+  await leftHands(page);
   await reach(page, sent ? '.dialogue:has-text("I pressed both") .next' : '.dialogue:has-text("buttoned together") .next');
   await expect(page.locator('.dialogue')).toContainText('filling it in');
   expect(await armed()).toBe(false);

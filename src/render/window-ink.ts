@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { closeUp, frame, type Performer } from './performance';
+import { closeUp, frame, reachWith, type Performer } from './performance';
 
 /** Read from the near side. The platform attendant writes from right to left. */
 export function emInInk() {
@@ -47,5 +47,30 @@ export function writeEm(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>,
       reveal(elapsed);
     },
     dispose() { reveal(2); leave(); },
+  });
+}
+
+/** Em copies the gesture a beat late. The pane runs through z = 9. */
+export function leftHands(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, hero: string) {
+  const you = cast.get(hero)?.actor, em = cast.get('extra-em')?.actor;
+  if (!you || !em) return;
+  const scale = you.look.scale;
+  const stand = you.takeMark(22 - 0.37 * scale, 9 + 0.62 * scale, 2.11, {});
+  const reflect = em.takeMark(22 + 0.32 * scale, 9 - 0.59 * scale, -0.55, {});
+  const press = reachWith(you, 'l', new THREE.Vector3(-1, -1, 1));
+  const answer = reachWith(em, 'l', new THREE.Vector3(1, -1, -1));
+  const target = new THREE.Vector3();
+  let elapsed = 0;
+  at.set(22, 1.26 * scale, 9);
+  return closeUp(cast, [you, em], {
+    framing: frame(4.65 * scale, 3.69 * scale),
+    tick(dt, still) {
+      elapsed = still ? 1 : elapsed + dt;
+      const lift = THREE.MathUtils.smoothstep(elapsed, 0, 0.43);
+      const echo = THREE.MathUtils.smoothstep(elapsed, 0.31, 0.8);
+      press(target.set(22 - 0.09 * scale, (0.77 + 0.40 * lift) * scale, 9.47 - 0.42 * lift));
+      answer(target.set(22 + 0.09 * scale, (0.77 + 0.40 * echo) * scale, 8.53 + 0.42 * echo));
+    },
+    dispose() { stand(); reflect(); },
   });
 }

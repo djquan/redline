@@ -84,3 +84,47 @@ export function twoLines(beat: 'two-lines' | 'picked-line' | 'first-caller') {
     if (single) em.position.y = -0.86 * (1 - lift);
   });
 }
+
+/** The same ink binds the rider and Em to two different fields on the form. */
+export function callerSlip(hero: string) {
+  const slip = new THREE.Group();
+  const paper = printedFace('misfiled-call', new THREE.PlaneGeometry(3.72, 2.18), 1116, 654, g => {
+    const ink = '#2a3041', paper = '#ffdf84';
+    g.fillStyle = paper;
+    g.fillRect(0, 0, 1116, 654);
+    g.fillStyle = g.strokeStyle = ink;
+    g.lineWidth = 5;
+    g.strokeRect(26, 26, 1064, 602);
+    g.fillRect(26, 26, 1064, 104);
+    g.fillStyle = paper;
+    g.font = 'bold 66px monospace';
+    g.fillText('FARRAGUT NORTH', 56, 101);
+    g.fillText('8:47', 879, 101);
+    for (const [field, value, top] of [['CALLER', hero, 195], ['MESSAGE', 'Em', 426]] as const) {
+      g.fillStyle = ink;
+      g.font = 'bold 55px monospace';
+      g.fillText(field, 60, top);
+      g.save();
+      g.setLineDash([8, 9]);
+      g.lineWidth = 3;
+      g.beginPath(); g.moveTo(62, top + 133); g.lineTo(1056, top + 133); g.stroke();
+      g.translate(95, top + 126);
+      g.rotate(-0.025);
+      g.fillStyle = '#244e91';
+      g.font = 'italic bold 114px Alegreya, serif';
+      g.fillText(value, 0, 0, 927);
+      g.restore();
+    }
+    g.translate(827, 473);
+    g.rotate(-0.153);
+    g.fillStyle = g.strokeStyle = '#a53328';
+    g.strokeRect(-206, -69, 412, 138);
+    g.font = 'bold 80px monospace';
+    g.fillText('ON HOLD', -168, 27);
+  });
+  slip.add(paper);
+  return closeup(slip, true, (_, lift) => {
+    slip.position.y = -1.84 * (1 - lift);
+    slip.rotation.set(0.79 * (1 - lift), 0, 0.046);
+  });
+}

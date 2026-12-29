@@ -36,9 +36,12 @@ function microphone() {
 export function listeningWindow() {
   const g = new THREE.Group(), { brass, walnut, ink, jade, paint } = palette();
   const pearl = glow('#ffefb6', 0.73);
-  box(g, 7.88, 0.42, 1.08, 0, 0, 0, jade);
-  box(g, 7.96, 0.09, 1.41, 0, 0.42, 0, brass);
+  // Leave room at the pane for two people to stand toe to toe.
+  box(g, 1.8, 0.42, 0.24, 0, 0, 0, jade);
+  box(g, 1.8, 0.09, 0.34, 0, 0.42, 0, brass);
   for (const side of [-1, 1]) {
+    box(g, 3.04, 0.42, 1.08, 2.42 * side, 0, 0, jade);
+    box(g, 3.08, 0.09, 1.41, 2.44 * side, 0.42, 0, brass);
     box(g, 0.34, 4.68, 0.73, 3.66 * side, 0, 0, walnut);
     box(g, 0.11, 4.17, 0.11, 3.67 * side, 0.41, 0.39, brass);
     for (const y of [0.54, 3.92, 4.33]) box(g, 0.58, 0.16, 0.92, 3.65 * side, y, 0, brass);

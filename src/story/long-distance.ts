@@ -65,9 +65,14 @@ async function arrive(d: Director, w: World, em: Required<Speaker>) {
   ]);
   w.flag(greet.id);
   if (greet.id === 'em-scarf') await d.say(em, 'Thanks. I was going to ask if you wanted one, but I like knowing which of us is me.');
-  if (greet.id === 'em-glass') await d.say(null, 'Em puts a hand up beside yours. Two left hands, little finger to thumb.');
+  if (greet.id === 'em-glass') {
+    await d.look({ x: 10, y: 4 }, 0.6, { acting: 'two-left-hands' });
+    await d.say(null, 'Em puts a hand up beside yours. Two left hands, little finger to thumb.');
+    await d.look({ x: 10, y: 3 }, 0.57);
+  }
   await otherHand(d, w, em);
   await d.say(em, 'Look. I’ve tried filling it in three times. It keeps coming back.');
+  await d.look({ x: 10, y: 3 }, 0.57, { acting: { callerSlip: w.you.name } });
   await d.say(null, 'A slip of yellow paper comes through the hatch. Under CALLER it says ' + w.you.name + '. Under MESSAGE someone has written Em. The handwriting is yours.');
   await d.say(em, 'The machine thinks I’m something you said. When that dial gets to zero it’s going to wind me onto a reel.');
   await d.say(headset, 'The dial keeps catching on two old calls. It’ll take a while to go round. See if there’s a way to get Em a separate number.');

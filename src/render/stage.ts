@@ -136,7 +136,7 @@ import { answerMila } from './car-thirty';
 import { printersMouse } from './pica';
 import { charcoalDrawing, drawingTogether, supperChairs } from './charcoal';
 import { bellRecording } from './bell-recording';
-import { twoLines } from './two-lines';
+import { callerSlip, twoLines } from './two-lines';
 import { cleaningBill, gloveExchange } from './six-fingers';
 import { copyingPen, pinnedFish } from './first-catch';
 import { twoLeft } from './two-left';
@@ -1126,6 +1126,7 @@ export class Stage {
     if (typeof shot === 'object' && 'chairs' in shot) return this.insert(showPrint(supperChairs(shot.chairs), 'supper-chairs', 3.86).view);
     if (typeof shot === 'object' && 'windowSign' in shot) return this.insert(drawingTogether(shot.windowSign, shot.complete));
     if (typeof shot === 'object' && 'charcoal' in shot) return this.insert(charcoalDrawing(shot));
+    if (typeof shot === 'object' && 'callerSlip' in shot) return this.insert(callerSlip(shot.callerSlip));
     if (shot === 'two-lines' || shot === 'picked-line' || shot === 'first-caller') return this.insert(twoLines(shot));
     if (shot === 'six-fingers' || shot === 'five-back') return this.insert(gloveExchange(shot === 'five-back'));
     if (shot === 'cleaning-bill') return this.insert(showPrint(cleaningBill(true), shot, 3.9).view);
