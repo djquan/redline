@@ -42,6 +42,10 @@ test('the chalk railway can be interrupted after each stop without awarding a se
   expect(trip.problems).toEqual([]);
   expect(trip.tale.flags).toEqual(expect.arrayContaining(['found-sole', 'playground-song', 'won-recess', 'nico-star', 'beyond-fence']));
   expect(trip.tale.flags.some(f => f.startsWith('want-'))).toBe(false);
+  expect(storyItems(trip.tale).find(i => i.name === 'Nico’s proof')).toMatchObject({
+    picture: 'proof', text: expect.stringContaining('Niles Bell'),
+  });
+  expect(trip.lines.join(' ')).toMatch(/new driver. Ada Bell.*Turn it over.*Niles Bell.*Dad’s knee/);
   expect(Object.values(trip.tale.finds).flat().filter(id => id === 'skipper')).toHaveLength(1);
 });
 

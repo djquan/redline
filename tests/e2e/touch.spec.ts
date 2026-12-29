@@ -15761,6 +15761,11 @@ test('play the chalk railway, miss, recover and finish both schoolyard favors on
   expect(await lit('key')).toBe(true);
   await reach(page, '.marker:has-text("Look over the fence")');
   await reach(page, '[data-choice=heel]');
+  await page.setViewportSize({ width: 352, height: 674 });
+  await reach(page, '.dialogue:has-text("own writing") .next');
+  await expect.poll(() => readableInsert(page, 'proof-front')).toBe(true);
+  await reach(page, '.dialogue:has-text("Turn it over") .next');
+  await expect.poll(() => readableInsert(page, 'proof-back')).toBe(true);
   await reach(page, '.dialogue:has-text("in a sack") .next');
   await expect.poll(async () => (await saved(page)).tale.flags).toContain('beyond-fence');
   const t = (await saved(page)).tale;
@@ -15796,6 +15801,7 @@ test('sneak past the ink, stop the wheel and resume beside Sutter on a folding p
   await expect(page.locator('.speaker-name')).toHaveText('Amos Sutter');
   expect(await page.evaluate(() => ['sutter', 'sylvie', 'nico', 'driver'].every(who => window.redline.stage.units.has('extra-' + who)))).toBe(true);
   await reach(page, '[data-choice=proof]');
+  await expect.poll(() => readableInsert(page, 'proof-back')).toBe(true);
   await reach(page, '[data-choice=brake-press]');
   await reach(page, '.dialogue:has-text("loose tooth") .next');
   await expect(page.locator('.dialogue')).toContainText('Keep the key');
@@ -19460,7 +19466,11 @@ test('Nico can invite Sutter and the dog even after giving up his proof', async 
   await openStory(page, 'composing', tale(['pip'], w => {
     w.end('open');
     w.tale.level = 8;
+    w.flag('paper-hurts');
   }), 47);
+  await reach(page, '.dialogue:has-text("without a pass") .next');
+  await expect(page.locator('.dialogue')).toContainText('no handprint');
+  await expect.poll(() => readableInsert(page, 'proof-front')).toBe(true);
   await reach(page, '[data-choice=pay-paper]');
   await reach(page, '.marker:has-text("Lift the blue")');
   await expect(page.locator('.dialogue')).toContainText('allergies');
@@ -19468,7 +19478,7 @@ test('Nico can invite Sutter and the dog even after giving up his proof', async 
   await reach(page, '[data-choice=pears]');
   await reach(page, '[data-choice=help-stop]:has-text("dog")');
   await expect(page.locator('.dialogue')).toContainText('leash');
-  await reach(page, '.dialogue:has-text("loose tooth") .next');
+  await reach(page, '.dialogue:has-text("My elbow") .next');
   await expect(page.locator('.dialogue')).toContainText('Keep the key');
 });
 
@@ -22066,18 +22076,48 @@ test('Nico copies the signature before returning the proof and keeps the drawing
   await openStory(page, 'recess', tale([], w => {
     w.end('open'); w.tale.level = 8;
     w.flag('ada-enrolled'); w.flag('find-nico');
-  }), 9, { reduceMotion: true });
+  }), 9, { reduceMotion: false, pace: 2 });
   const talk = page.locator('.dialogue');
   await reach(page, '.marker:has-text("Look over the fence")');
   await reach(page, '[data-choice=teacher]');
   await expect(talk).toContainText('I’ll copy the bit she needs');
+  await talk.locator('.next').tap();
+  await expect.poll(() => readableInsert(page, 'proof-front')).toBe(true);
+  await reach(page, '.dialogue:has-text("Turn it over") .next');
+  await expect.poll(() => readableInsert(page, 'proof-back')).toBe(true);
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect.poll(() => readableInsert(page, 'proof-back')).toBe(true);
   await reach(page, '.dialogue:has-text("in a sack") .next');
+  await expect(talk).toContainText('loading bay');
+  await page.locator('.open-pack').tap();
+  const proof = page.locator('.souvenir').filter({ hasText: 'Nico’s proof' });
+  await expect(proof).toContainText('he copied her grandfather’s signature');
+  await expect(proof.locator('canvas')).toHaveAttribute('data-side', 'front');
+  await proof.getByRole('button', { name: 'Read the back' }).tap();
+  await expect(proof.locator('canvas')).toHaveAttribute('data-side', 'back');
+  const unobscured = () => proof.locator('canvas').evaluate(c => {
+    const { top, bottom, x, width } = c.getBoundingClientRect();
+    return [top + 2, bottom - 2].every(y => document.elementFromPoint(x + width / 2, y) === c);
+  });
+  expect(await unobscured()).toBe(true);
+  await proof.getByRole('button', { name: 'See the front' }).tap();
+  expect(await unobscured()).toBe(true);
+  await expect(proof.locator('canvas')).toHaveAttribute('data-side', 'front');
+  await page.getByRole('button', { name: 'Close', exact: true }).tap();
   await reach(page, '[data-choice=pay-paper]');
   await reach(page, '.dialogue:has-text("neat, wet ball") .next');
   await expect(talk).toContainText('Just the signature and the glasses');
+  await expect.poll(() => readableInsert(page, 'proof-rubbing')).toBe(true);
   await reach(page, '.marker:has-text("Confront Sutter")');
-  await reach(page, '[data-choice=rubbing]');
+  await reach(page, '[data-choice=rubbing]:has-text("Who signed for Ada")');
   await expect(talk).toContainText('Niles Bell');
+  await expect.poll(() => readableInsert(page, 'proof-rubbing')).toBe(true);
+  await page.locator('.open-pack').tap();
+  await expect(proof).toHaveCount(0);
+  const copy = page.locator('.souvenir').filter({ hasText: 'Nico’s rubbing' });
+  await expect(copy.locator('canvas')).toHaveAttribute('data-side', 'rubbing');
+  await expect(copy.getByRole('button')).toHaveCount(0);
   const state = (await saved(page)).tale.flags;
   expect(state).toEqual(expect.arrayContaining(['proof-returned', 'rubbing']));
   expect(state).not.toContain('kept-proof');

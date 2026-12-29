@@ -99,9 +99,11 @@ async function over(d: Director, w: World) {
     w.flag('nico-heel');
     await d.say(NICO, 'It came out the wrong way round. I had to walk up and down in the mud to read my own writing.');
   } else w.flag('nico-private');
+  await d.look({ x: 13.5, y: 1.5 }, 0.76, { acting: { proof: 'front' } });
   await d.say(null, 'He pulls a roll of blue paper out of his sleeve. It smells of vinegar. At the top, the name of a new driver. Ada Bell.');
   await d.say(SYLVIE, 'She’s never been down here. She hasn’t signed anything.');
   await d.say(NICO, 'Turn it over. They’re using the old signatures again.');
+  await d.look({ x: 13.5, y: 1.5 }, 0.76, { acting: { proof: 'turn' } });
   await d.say(null, 'There it is. Niles Bell. The B almost a figure eight. A child has drawn a pair of enormous spectacles on either side of it.');
   await d.say(GIRL, 'That was me. I was sitting on Dad’s knee.');
   await d.say(SYLVIE, 'Can you get us into the printing works?');

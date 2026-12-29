@@ -96,9 +96,11 @@ const crossing: Record<Line, string> = {
   silver: 'Use Joe’s key to stop the gate for one minute.',
 };
 
+export type CityPicture = 'charcoal' | 'pica' | 'postage' | 'permission' | 'proof' | 'rubbing';
+
 export function cityPapers(t: Tale) {
   const has = (key: string) => t.flags.includes(key);
-  const items: { icon: string; name: string; text: string; picture?: 'charcoal' | 'pica' | 'postage' | 'permission' }[] = companionFavors(t).map(({ icon, name, who, text }) => ({ icon, name: name + ' · ' + who, text }));
+  const items: { icon: string; name: string; text: string; picture?: CityPicture }[] = companionFavors(t).map(({ icon, name, who, text }) => ({ icon, name: name + ' · ' + who, text }));
   const link = service(t.flags);
   if (has('found-mail')) items.push({ icon: 'note', name: 'A letter for Mum', picture: 'postage',
     text: has('letter-mum') ? 'Mila asked for a jar of her mother’s laughter. She got to hear it in person.'
@@ -224,9 +226,10 @@ export function cityPapers(t: Tale) {
       : has('carbon-class') ? 'Thirty pupils drive the rescue trains. Mr. Sutter must print a replacement before a child can leave. Ada is next.'
       : has('met-driver') ? 'The school driver is nine years old. Her name is Sylvie Bell, just like Ada’s mother.'
       : 'Thirty names in ink. The last name is in pencil. Ada Bell, starting on her ninth birthday.' });
-  if (has('beyond-fence') && !has('proof-returned')) items.push({ icon: 'note', name: 'Nico’s proof',
-    text: 'The form for Ada bears her grandfather’s old signature. Even the drawing of the glasses is there.' });
-  if (has('rubbing')) items.push({ icon: 'note', name: 'Nico’s rubbing', text: 'Miss Keene kept a copy of the signature on Ada’s form.' });
+  if (has('beyond-fence') && !has('proof-returned')) items.push({ icon: 'note', name: 'Nico’s proof', picture: 'proof',
+    text: 'Sutter put Ada Bell down as a driver. Her handprint is missing. On the back he copied her grandfather’s signature, Niles Bell, right down to the glasses Birdie drew.' });
+  if (has('rubbing')) items.push({ icon: 'note', name: 'Nico’s rubbing', picture: 'rubbing',
+    text: 'Niles Bell in soft pencil. Even the spectacles came through. Nico made a second copy for Miss Keene.' });
   if (has('kept-trace')) {
     const item = trace(t.ending);
     items.push({ icon: 'note', name: item.name, text: item.note });

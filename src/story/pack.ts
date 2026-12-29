@@ -1,5 +1,5 @@
 import { partyGame } from './playground';
-import { cityPapers } from './network-notes';
+import { cityPapers, type CityPicture } from './network-notes';
 import { ticketText } from './plover';
 import { paySlipWaiting, PAY_SLIP_CLUE } from './room-seven';
 import { PIGEON_CLUE, pigeonWaiting } from './pigeon';
@@ -66,7 +66,7 @@ interface RecipeCard {
 /** These descriptions only reveal what the party has learned so far. */
 export function storyItems(tale: Tale) {
   const has = (key: string) => tale.flags.includes(key);
-  const items: { icon: string; picture?: 'pool' | 'birthday' | 'school' | 'street' | 'flagman' | 'snails' | 'charcoal' | 'pica' | 'postage' | 'permission'; dish?: RecipeCard; game?: ReturnType<typeof partyGame>; name: string; text: string }[] = [];
+  const items: { icon: string; picture?: 'pool' | 'birthday' | 'school' | 'street' | 'flagman' | 'snails' | CityPicture; dish?: RecipeCard; game?: ReturnType<typeof partyGame>; name: string; text: string }[] = [];
   if (has('snail-solved')) items.push({ icon: 'route', picture: 'snails', name: 'Snail transfer',
     text: (has('snail-express') ? 'Three moves. Express service.' : 'Local service. Stops on request.') +
       (has('snail-conductor') ? ' Conductor, one Tin Snail.' : '') +

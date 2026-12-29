@@ -1,3 +1,4 @@
+import { showProof } from './proof';
 import { permissionSlip } from './permission';
 import { inHand, postalScale } from './postage';
 import { cushion } from './lending-library';
@@ -1092,6 +1093,7 @@ export class Stage {
     if (typeof shot === 'object' && 'flagman' in shot) return this.insert(showPrint(flagmanPrint(shot.flagman === 'empty-print'), shot.flagman, 3.85).view);
     if (typeof shot === 'object' && 'mail' in shot) return this.insert(inHand(shot.mail));
     if (typeof shot === 'object' && 'pica' in shot) return this.insert(printersMouse(shot.pica, this.set.getObjectByName('press-wheel')));
+    if (typeof shot === 'object' && 'proof' in shot) return this.insert(showProof(shot.proof));
     if (typeof shot === 'object' && 'permission' in shot) {
       const name = (shot.permission.answered ? 'answered-' : 'slip-') + shot.permission.kind;
       return this.insert(showPrint(permissionSlip(shot.permission), name, 3.81).view);

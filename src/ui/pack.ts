@@ -1,3 +1,4 @@
+import { blueProof } from '../render/proof';
 import { permissionSlip } from '../render/permission';
 import { permission } from '../story/permission';
 import { windowSign } from '../story/window-sign';
@@ -63,6 +64,17 @@ export function pack(w: World, close: () => void, save: (() => void) | null, not
     }
     const entry = info(item.name, item.text);
     if (item.stamp) entry.append(stampLine(item.stamp));
+    function twoSides(front: HTMLCanvasElement, back: HTMLCanvasElement, label: string) {
+      back.setAttribute('aria-hidden', 'true');
+      const turn = h('button', { class: 'turn-photo', onclick: () => {
+        const faceUp = entry.contains(front);
+        const shown = faceUp ? back : front;
+        (faceUp ? front : back).replaceWith(shown);
+        turn.textContent = faceUp ? label : 'Read the back';
+        shown.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      } }, 'Read the back');
+      entry.append(turn);
+    }
     const picture = item.icon === 'chalk' && bedStory(tale);
     if (item.game) {
       const { toy, title, rule } = item.game;
@@ -78,11 +90,17 @@ export function pack(w: World, close: () => void, save: (() => void) | null, not
         papers.set('game', card);
       }
       entry.append(card);
-    } else if (item.picture === 'permission') {
-      const slip = papers.get('permission') ?? permissionSlip(permission(tale)!);
-      papers.set('permission', slip);
+    } else if (item.picture === 'permission' || item.picture === 'proof' || item.picture === 'rubbing') {
+      const slip = papers.get(item.picture) ?? (item.picture === 'permission'
+        ? permissionSlip(permission(tale)!) : blueProof(item.picture === 'proof' ? 'front' : 'rubbing'));
+      papers.set(item.picture, slip);
       slip.setAttribute('aria-hidden', 'true');
       entry.append(slip);
+      if (item.picture === 'proof') {
+        const back = papers.get('signature') ?? blueProof('back');
+        papers.set('signature', back);
+        twoSides(slip, back, 'See the front');
+      }
     } else if (item.picture === 'postage' || item.picture === 'charcoal' || item.picture === 'pica') {
       const print = papers.get(item.picture) ?? (item.picture === 'postage'
         ? envelope(w.has('letter-mum') ? 'open' : w.has('post-tear') ? 'torn' : 'free')
@@ -106,15 +124,7 @@ export function pack(w: World, close: () => void, save: (() => void) | null, not
         entry.append(print);
         const writing = school ? schoolBack(tale) : birthday ? ballPhotoBack(w) : photoBack(tale);
         if (!writing) return;
-        const reverse = reversePhoto(writing);
-        reverse.setAttribute('aria-hidden', 'true');
-        const turn = h('button', { class: 'turn-photo', onclick: () => {
-          const front = entry.contains(print);
-          if (front) print.replaceWith(reverse);
-          else reverse.replaceWith(print);
-          turn.textContent = front ? 'See the photograph' : 'Read the back';
-        } }, 'Read the back');
-        entry.append(turn);
+        twoSides(print, reversePhoto(writing), 'See the photograph');
       });
     } else if (picture || item.picture === 'street') {
       const key = picture || item.icon;

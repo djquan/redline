@@ -19,6 +19,10 @@ async function bay(d: Director, w: World) {
   await d.look({ x: 6.7, y: 5 }, 0.98);
   await d.say(null, 'The loading bay smells like Nico’s sleeve. A chain stretches across the floor at knee height. In the spill beyond it a dozen blue eyes blink.');
   await d.say(NICO, 'Don’t let the ink see you without a pass. It gets in your eyes and then the little devils go through your pockets.');
+  if (w.has('paper-hurts')) {
+    await d.look({ x: 6.7, y: 5 }, 0.98, { acting: { proof: 'front' } });
+    await d.say(GIRL, 'See, there’s no handprint. This one’s just to check the spelling. You could tear it up and Ada wouldn’t feel a thing.');
+  }
   const way = await d.choose(SYLVIE, 'There’s a slot for returning stolen work. We could feed it the proof.', [
     ...only(w.has('nico-star'), { id: 'pass', text: 'Show the driver’s pin to the ink.', why: 'Nico’s shortcut' }),
     ...only(w.has('window-key'), { id: 'ledge', text: 'Get the spare key from the ledge. Use the side door.' }),
@@ -32,7 +36,8 @@ async function bay(d: Director, w: World) {
     w.flag('proof-returned');
     await d.say(null, 'The paper disappears into the slot. A moment later it comes back out as a neat, wet ball. The ink rolls aside.');
     if (w.has('nico-teacher')) {
-      await d.say(NICO, 'That’s all right. I did a rubbing for Miss Keene. Just the signature and the glasses. I left her nose out of it.');
+      await d.look({ x: 6.7, y: 5 }, 0.98, { acting: { proof: 'rubbing' } });
+      await d.say(NICO, 'I made two rubbings. One for Miss Keene and one for you. Just the signature and the glasses. I left her nose out of it.');
       w.flag('rubbing');
     } else await d.say(NICO, 'I’ll draw it again. I’m very good at his B now.');
   } else if (way.id === 'spill' || way.passed === false) {
@@ -153,7 +158,7 @@ async function stop(d: Director, w: World) {
   const evidence = w.has('kept-proof') || w.has('plate-address');
   const answer = await d.choose(SUTTER, 'The class goes home tonight. I’ve been waiting a long time to tell them that.', [
     ...only(evidence, { id: 'proof', text: w.has('kept-proof') ? 'Lay out Nico’s proof. “Whose signature is this?”' : 'Show him the back of Ada’s plate.' }),
-    ...only(w.has('rubbing'), { id: 'rubbing', text: '“Miss Keene has a copy of what you’re printing.”' }),
+    ...only(w.has('rubbing'), { id: 'rubbing', text: 'Lay out the rubbing. “Who signed for Ada, Mr. Sutter?”' }),
     ...only(w.has('under-copy'), { id: 'pears', text: 'Ask him what Birdie wants for supper.' }),
     { id: 'listen', text: '“What if the next thirty families say no?”' },
     { id: 'tell-birdie', text: 'Let Birdie tell him who’s taking her place.' },
@@ -163,6 +168,9 @@ async function stop(d: Director, w: World) {
     await d.say(NICO, 'My other shoe?');
     w.flag('parks-dog');
   } else if (answer.id === 'proof' || answer.id === 'rubbing') {
+    if (answer.id === 'rubbing' || w.has('kept-proof')) {
+      await d.look({ x: 10, y: 3.2 }, 0.83, { acting: { proof: answer.id === 'rubbing' ? 'rubbing' : 'back' } });
+    }
     await d.say(SUTTER, 'Niles Bell. I cut it myself. Took three tries to get the glasses right. I can show you every signature I’ve forged in this building.');
     w.flag('admission');
   } else if (answer.id === 'tell-birdie') {

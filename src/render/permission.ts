@@ -51,12 +51,16 @@ function lunch(g: Pen, answer: boolean) {
   g.stroke(new Path2D('M710 440 q12 -29 27 -6 q15 -33 30 -6 q15 -30 27 -6 q16 -29 27 -7 q18 -30 29 -5 q18 -26 33 0'));
 }
 
-function original(g: Pen, answer: boolean) {
+export function bellSignature(g: Pen) {
   g.fillStyle = black; g.font = 'italic 75px Alegreya, serif';
   g.fillText('Niles', 270, 204, 168); g.fillText('ell', 568, 204);
   g.lineWidth = 8; g.strokeStyle = black;
   g.stroke(new Path2D('M472 214 Q479 148 492 133 C560 107 579 151 480 168 C411 182 516 250 546 203 Q562 160 478 167'));
   spectacles(g, 161, 168, 0.67); spectacles(g, 786, 168, 0.85);
+}
+
+function original(g: Pen, answer: boolean) {
+  bellSignature(g);
   g.fillStyle = blue; g.font = 'italic bold 57px Alegreya, serif';
   g.fillText('Dad signed for my trip.', 81, 296);
   g.fillText('He never signed for yours.', 81, 361);

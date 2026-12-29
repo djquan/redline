@@ -51,7 +51,20 @@ test.each([
   expect(papers.includes('Nico’s proof')).toBe(fought);
   expect(papers.includes('Nico’s rubbing')).toBe(!fought);
   expect(trip.lines.some(l => l.includes('Just the signature and the glasses'))).toBe(!fought);
+  const evidence = cityPapers(trip.tale).find(i => i.name === (fought ? 'Nico’s proof' : 'Nico’s rubbing'));
+  expect(evidence?.picture).toBe(fought ? 'proof' : 'rubbing');
+  expect(evidence?.text).toContain('Niles Bell');
   expect(papers.includes('Thirty nameplates')).toBe(stop === 'lift-type');
+});
+
+test('a test print can be returned without hurting Ada or breaking Nico’s confidence', async () => {
+  const trip = await read(114, { fullCampaign: true, through: 'composing', quit: 0.2,
+    visit: ids => ['gap', 'sutter'].find(id => ids.includes(id)),
+    lean: cs => ['paper', 'promise-nico', 'pay-paper', 'listen'].find(id => cs.some(c => c.id === id)) });
+  expect(trip.problems).toEqual([]);
+  expect(trip.tale.flags).toEqual(expect.arrayContaining(['paper-hurts', 'nico-private', 'proof-returned']));
+  expect(trip.lines.join(' ')).toMatch(/no handprint.*neat, wet ball/);
+  expect(cityPapers(trip.tale).some(i => i.name.startsWith('Nico’s'))).toBe(false);
 });
 
 for (const proof of ['pica-148', 'pica-841', 'pica-184', 'pica-leave']) {
