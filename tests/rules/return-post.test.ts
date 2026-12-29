@@ -23,6 +23,7 @@ test('the newest card for each last choice survives a new party without changing
   t.flags.push('last-word-gangway', 'early-brannoch');
   const other = fileCard(book, t)!;
   expect(newsFromEm(other).back.join(' ')).toContain('Brannoch');
+  expect(newsFromEm(other).back.join(' ')).toContain('Your pupil');
   t.flags = ['wire-radio', 'loft-quilt', 'em-family', 'city-roof', 'last-word-rope'];
   t.you.name = 'Irene';
   const latest = fileCard(book, t)!;

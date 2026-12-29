@@ -1167,3 +1167,37 @@ test('a guest at the last stop gets Em’s postcard while keeping their own stor
   await expect(friend.locator('.post-back')).toContainText('first trunk');
   expect(errors).toEqual([]);
 });
+
+test('a guest who rejoins for the last hour sees Pip’s train and takes the same note home', async ({ page: host, browser }) => {
+  test.setTimeout(tableTimeout);
+  const { friend, errors } = await sitDown(host, browser, 'home-service', ['pip'], w => {
+    w.tale.level = 10;
+    w.end('dark');
+    w.bond('pip').heart = 'together';
+    for (const f of ['wire-post', 'em-friends', 'loft-directory', 'city-divide', 'em-home', 'pupil-student',
+      'early-pip', 'birthday-list']) w.flag(f);
+  }, 'crypt');
+  const both = [host, friend];
+  for (const id of ['send-sign', 'car-dance', 'company', 'hour-wind']) {
+    const selector = '[data-choice=' + id + ']';
+    await Promise.all(both.map(page => pages(page, () => page.locator(selector).isVisible())));
+    if (id === 'hour-wind') {
+      await friend.reload();
+      await pages(friend, () => friend.locator(selector).isVisible());
+      await expect.poll(() => friend.evaluate(() => !!window.redline.stage.world.getObjectByName('clockwork-train')?.visible)).toBe(true);
+    }
+    await host.locator(selector).click();
+  }
+  await Promise.all(both.map(async page => {
+    await pages(page, () => page.locator('.modal .return-post').isVisible());
+    await page.locator('[data-answer=post]').click();
+    const slip = page.locator('.night-mail[open] .hour-note');
+    await expect(slip).toHaveAttribute('data-from', 'pip');
+    await expect(slip).toContainText('three inches a day');
+    await expect(page.locator('.night-mail[open] .post-back')).toContainText('Your pupil');
+  }));
+  expect((await saved(friend)).chapter).toBe('crypt');
+  expect((await saved(friend)).tale.flags).not.toContain('early-pip');
+  expect((await saved(host)).tale.flags).toContain('hour-wind');
+  expect(errors).toEqual([]);
+});

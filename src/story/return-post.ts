@@ -66,7 +66,7 @@ export function newsFromEm(card: ReturnCard) {
   const { desk, room, city, guest, sign, drove } = card;
   const back = [streets[city]];
   if (guest) back.push(guests[guest]);
-  else if (drove) back.push('Your pupil’s teaching two more. They stop the train exactly an inch short. Is that the way you do it?');
+  if (drove) back.push('Your pupil’s teaching two more. They stop the train exactly an inch short. Is that the way you do it?');
   if (card.height === 'door') back.push('Birdie’s grown two inches. There’s a new line on the door every Sunday. The ones with ears are the cat.');
   else if (card.height === 'ribbon') back.push('Birdie’s outgrown the ribbon by two inches. She cut it in half this morning. She’s wearing a bow in each plait.');
   else if (!guest && !drove) back.push('Birdie’s learnt to ride a bicycle. The first morning she rode all the way to school and back. It was Sunday.');
