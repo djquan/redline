@@ -505,13 +505,24 @@ test('two ticket deliveries open the cab, leave a keepsake and bring a real houn
   await page.locator('.dialogue').first().waitFor();
   const rollers = () => page.evaluate(() => {
     const { world } = window.redline.stage;
-    return [world.getObjectByName('tram-roller')!.rotation.z, world.getObjectByName('tram-wheel')!.rotation.z];
+    return ['tram-roller', 'tram-wheel'].map(name => {
+      const row = world.getObjectByName(name) as import('three').InstancedMesh;
+      const m = row.instanceMatrix.array;
+      return { x: Array.from({ length: row.count }, (_, i) => m[16 * i + 12]), angle: Math.atan2(m[1]!, m[0]!) };
+    });
   });
-  const before = await rollers();
-  await expect.poll(rollers).not.toEqual(before);
-  const after = await rollers();
-  expect(after[0]!).toBeGreaterThan(before[0]!);
-  expect(after[1]!).toBeLessThan(before[1]!);
+  let before = await rollers();
+  expect(before.map(r => new Set(r.x).size)).toEqual([4, 4]);
+  await expect.poll(async () => {
+    const after = await rollers();
+    const delta = (i: number) => {
+      const angle = after[i]!.angle - before[i]!.angle;
+      return Math.atan2(Math.sin(angle), Math.cos(angle));
+    };
+    const turning = delta(0) > 0 && delta(1) < 0 && Math.abs(delta(0) * 0.48 + delta(1) * 0.73) < 0.00001;
+    before = after;
+    return turning;
+  }, { intervals: [16, 32, 50] }).toBe(true);
   await tell(page, [/Race them to the lamps/], async () => !!(await page.locator('.end:visible').count()));
   const lesson = page.getByRole('button', { name: 'Got it' });
   if (await lesson.isVisible()) await lesson.click();

@@ -22,28 +22,32 @@ async function hounds(d: Director, w: World) {
     { id: 'ticket-hound', name: 'Clancy', hp: 32 }, { id: 'ticket-hound', name: 'Chad', essential: true },
     { id: 'ticket-hound', name: 'Seventeen' }, { id: 'ticket-hound', round: 2 },
   ];
+  const sites = [{ x: 7, y: 3 }, { x: 15, y: 10 }] as const;
+  await d.signals(sites.map(at => ({ at, lit: false })));
   await d.meet(cast);
-  await d.look({ x: 13.7, y: 6.4 }, 1.1);
-  await d.say(null, 'A steel dog trots out from under the tram. A scrap of yellow paper flutters down. The dog snaps a neat round hole in it and sits.');
-  await d.say(SYLVIE, 'Ticket hounds. Keep your fingers out of those jaws. We need both green lights before the tram will stop.');
-  const choice = await d.choose(SYLVIE, 'I used to keep a pocketful of old tickets just to get to the staff room.', [
-    ...only(w.has('blue-whistle'), { id: 'call-clancy', text: 'Whistle twice, then hold the last note. “Come home, Clancy.”', why: 'The blue record from the Works' }),
-    { id: 'dog-test', text: 'Show me what’s in your pockets. I’ll draw them off.', why: 'Work out what the hounds want' },
-    ...only(w.has('suds-scrapped'), { id: 'motor', text: 'Look for the same weak spot as the washers. Bridge the contacts.', why: 'You know how to stop a runaway machine' }),
-    { id: 'dog-race', text: 'Race them to the lamps. Have you got any tickets left?', why: 'Fight · Turn both signals green or defeat the hounds' },
+  await d.look({ x: 14, y: 5 }, 0.7, { acting: 'hound-ticket' });
+  await d.say(null, 'A steel dog has a yellow ticket between its teeth. Click. A perfect little circle of paper falls out.');
+  await d.look({ x: 14, y: 5 }, 0.68);
+  await d.say({ ...SYLVIE, addressParty: true }, 'Ticket hounds. I used to carry a pocketful of tickets just to get to the staff room. Mind your fingers.');
+  await d.look({ x: 16.7, y: 4.61 }, 0.61);
+  const choice = await d.choose(null, 'Turn both lamps green to stop the tram.', [
+    ...only(w.has('blue-whistle'), { id: 'call-clancy', text: 'Whistle Clancy home.' }),
+    { id: 'dog-test', text: 'Ask Sylvie for a ticket.' },
+    ...only(w.has('suds-scrapped'), { id: 'motor', text: 'Short them like the washers.' }),
+    { id: 'dog-race', text: 'Fight · Race them to the lamps.' },
   ]);
   let fight = choice.id === 'dog-race';
   if (choice.id === 'dog-test') {
-    await d.say(null, 'An old ticket with three holes. A clean yellow ticket. A biscuit wrapped in greaseproof paper. The dog noses at your hand.');
-    const bait = await d.choose(null, 'What do you throw down the inspection pit?', [
-      { id: 'holes', text: 'The ticket with three holes.' },
+    await d.say(null, 'Sylvie turns out her pockets. An old ticket with three holes, a clean yellow one and a biscuit in greaseproof paper. The nearest dog sniffs.');
+    const bait = await d.choose(null, 'What do you toss across the pit?', [
+      { id: 'holes', text: 'The punched ticket.' },
       { id: 'biscuit', text: 'The biscuit.' },
       { id: 'blank', text: 'The unpunched ticket.' },
     ]);
     if (bait.id === 'blank') {
       w.flag('hound-friend');
-      await d.say(null, 'The dog catches the ticket in midair. A click. It comes trotting back to drop the ticket at your feet. There’s room for at least six more holes.');
-      await d.say(SYLVIE, 'I’ll take the far light. Keep throwing.');
+      await d.say(null, 'The dog catches it in midair. Click. It trots back and drops the ticket at your feet. There’s room for six more holes.');
+      await d.say(SYLVIE, 'I’ll get the far lamp. Keep throwing till they’re both green.');
     } else {
       await d.say(null, bait.id === 'holes' ? 'The dog sniffs each hole carefully and hands the ticket back.' : 'The dog punches a tidy little circle out of the wrapper. It leaves the biscuit.');
       const again = await d.choose(SYLVIE, 'Try the clean one. They like to feel useful.', [
@@ -55,10 +59,10 @@ async function hounds(d: Director, w: World) {
   }
   let fetcher: string | undefined;
   if (fight) {
-    await d.say(SYLVIE, 'Take my ticket roll. Give it a tug. There! You get another one every time the bell goes.');
-    await d.say(SYLVIE, 'Feed a ticket to each gold lamp. Or throw it to a hound. They know where it goes. I’ll get under the tram.');
+    await d.say(SYLVIE, 'Take my roll. One ticket a round. Get both lamps green or put the hounds out of action.');
+    await d.say(SYLVIE, 'Feed a ticket to a gold lamp or throw it to a hound. They’ll deliver it for you. I’m going under the tram.');
     await d.crowd([]);
-    const ride = await d.fight(cast, { kind: 'signal', fetch: true, sites: [{ x: 7, y: 3 }, { x: 15, y: 10 }] });
+    const ride = await d.fight(cast, { kind: 'signal', fetch: true, sites });
     w.afterFight(ride);
     fetcher = ride.fetcher;
     w.flag('hound-race');
@@ -76,6 +80,7 @@ async function hounds(d: Director, w: World) {
     await d.meet([]);
   }
   await d.look({ x: 9.5, y: 3.5 }, 0.87);
+  await d.signals(sites.map(at => ({ at, lit: true })));
   await d.showObject('tram-stopped', true);
   w.flag('tram-stopped');
   if (fetcher) {
@@ -96,13 +101,13 @@ async function walkway(d: Director, w: World) {
     await d.regroup([{ x: 11, y: 6 }, { x: 11, y: 7 }, { x: 10, y: 8 }, { x: 11, y: 8 }]);
     await d.look({ x: 5.05, y: 6 }, 0.85);
     await d.showObject('pit-bridge', true);
-    await d.say(null, 'The rollers stop. A steel walkway slides across the inspection pit. You can see all the way down Car Three.');
+    await d.say(null, 'The rollers stop. A steel walkway slides across the pit towards the open doors of Car Three.');
     await d.look({ x: 9.5, y: 5.1 }, 0.66);
-    await d.say(SYLVIE, 'We can walk them up through the service tunnel. There’s no handrail past the first bend.');
-    const help = await d.choose(SYLVIE, 'I need a light on the stairs. And somebody to tell the back of the train that the front is moving.', [
-      ...only(w.has('tapping-back'), { id: 'pass-taps', text: 'Tap out the message on the rail. They know us.' }),
-      ...only(w.has('empty-cabs') || w.has('cold-air'), { id: 'pa', text: 'Get into the empty cab. Use the loudspeaker.' }),
-      { id: 'lantern', text: 'Light the stairs with the tram lamps. I’ll walk to the last car.' },
+    await d.say(SYLVIE, 'The service tunnel goes up to the street. No handrail past the bend. I’ll see them round it.');
+    const help = await d.choose(SYLVIE, 'How will the last car know it’s safe?', [
+      ...only(w.has('tapping-back'), { id: 'pass-taps', text: 'Tap our signal on the rail.' }),
+      ...only(w.has('empty-cabs') || w.has('cold-air'), { id: 'pa', text: 'Use the cab loudspeaker.' }),
+      { id: 'lantern', text: 'Light the steps. I’ll walk back.' },
     ]);
     w.flag('walk-' + help.id);
     await d.showObject('exit-lights', true);
@@ -121,13 +126,13 @@ async function walkway(d: Director, w: World) {
     await d.crowd([here(SYLVIE, 'sylvie', 10, 5, 9, 6), ...queue, here(FLOWERS, 'may', 9, 6, 10, 5)]);
     await d.showObject('cross-pit', true);
     await d.look({ x: 9.25, y: 5.95 }, 0.6);
-    await d.say(FLOWERS, 'I sent my bag on ahead in sixty-four. Has anybody seen a little red case?');
+    await d.say(FLOWERS, 'Has anybody seen a little red case? I sent it on ahead in sixty-four.');
     if (w.has('flowers-claim')) {
       w.flag('flowers-sent');
       await d.showObject('depot-case', true);
       await d.say(null, 'Your ticket fits the brass slot on the baggage rack. May sets her case on the landing and counts the jars by touch. All six.');
     }
-    await d.say(null, 'May Flowers is the last one up the steps. The train sits empty under Plover Street. The lift won’t run again with twelve cars wedged in it.');
+    await d.say(null, 'May Flowers is the last one up the steps. Twelve empty cars still jam the lift under Plover Street.');
     await d.showObject('depot-case', false);
     await d.look({ x: 9.5, y: 3.5 }, 0.87);
     w.flag('riders-walked');
@@ -139,9 +144,9 @@ async function walkway(d: Director, w: World) {
       w.flag('flowers-sent');
       await d.say(null, 'The umbrella on your ticket matches a little red case by the door. One person on each step, hand to hand, all the way up to May.');
     }
-    const send = await d.choose(SYLVIE, 'We can send a sack up to Luz on the dumbwaiter. Just the one. What do we put in it?', [
-      { id: 'labels', text: 'Every luggage tag, in order. People can claim their things.' },
-      { id: 'letters', text: 'The post. Sixty years is long enough.' },
+    const send = await d.choose(SYLVIE, 'The dumbwaiter takes one sack. What goes up to Luz?', [
+      { id: 'labels', text: 'The luggage tags, in order.' },
+      { id: 'letters', text: 'Sixty years of mail.' },
     ]);
     w.flag('sack-' + send.id);
     await d.say(null, send.id === 'labels' ? 'You number each case in chalk. On the way back down the sack contains thirty-seven claim slips.'
@@ -166,13 +171,15 @@ export const DEPOT: Chapter = {
   async play(d, w) {
     await d.scene('depot', 'night');
     await d.crowd([here(SYLVIE, 'sylvie', 6, 3, 10, 2)]);
-    await d.look({ x: 8.5, y: 3 }, 1.07);
-    await d.say(null, 'The wheels of a green tram are doing forty miles an hour. Underneath them, four red rollers spin in the opposite direction. The tram hasn’t moved an inch.');
-    await d.say(SYLVIE, 'Ada turns nine on Saturday. I didn’t sign this. I wouldn’t let them take her.');
+    await d.look({ x: 8.95, y: 0.88 }, 0.97);
+    await d.say(null, 'A green tram is doing forty miles an hour on four red rollers. It hasn’t moved an inch.');
+    await d.look({ x: 6, y: 3 }, 0.58);
+    await d.say({ ...SYLVIE, addressParty: true }, 'Ada turns nine on Saturday. They’ve put her down for driving school. I didn’t sign this form.');
     if (w.has('city-brake')) {
       await d.showObject('stalled-train', true);
-      await d.look({ x: 2.6, y: 5.7 }, 0.93);
-      await d.say(SYLVIE, 'There’s the passenger train, across the pit. When those wheels stop a walkway slides out. We can get them out.');
+      const train = { x: 3.63, y: 5.3 };
+      await d.look(train, 1.05, { line: 1, at: train, wide: 1.05 });
+      await d.say(SYLVIE, 'There’s the passenger train, across the pit. Stop the green tram and a walkway slides out. Then we can get everyone off.');
     }
     if (w.has('bag-home')) {
       await d.look({ x: 8.5, y: 3 }, 1.07, { acting: 'both-forms' });
@@ -181,20 +188,28 @@ export const DEPOT: Chapter = {
     await hounds(d, w);
     await d.look({ x: 9.5, y: 3.5 }, 0.87);
     await walkway(d, w);
-    await d.crowd([here(SYLVIE, 'sylvie', 10, 4, 9, 3), here(BIRDIE, 'driver', 9, 3, 10, 4)]);
-    await d.look({ x: 9.5, y: 3.5 }, 0.66);
-    await d.say(null, 'The cab opens. A girl in a blue coat climbs down backwards. She puts a wrench through her belt and turns around.');
+    await d.crowd([here(SYLVIE, 'sylvie', 9, 4, 10, 3),
+      { ...here(BIRDIE, 'driver', 10, 3, 9, 4), holding: { main: 'pipe-wrench' } }]);
+    await d.look({ x: 9.5, y: 3.29 }, 0.45);
+    await d.say(null, 'A girl in a blue coat steps down from the cab. The wrench she’s carrying is nearly as long as her arm.');
     await d.say(BIRDIE, 'You made me miss my stop.');
     if (w.has('carry-brannoch')) {
       await d.say(null, 'She’s been driving on tiptoe. You buckle Brannoch’s blocks over her shoes. She stamps each foot. Once, then very fast, like a dancer.');
       await deliver(d, w, 'brannoch', 'Brannoch’s pedal blocks fit the school driver.', 'A little room to grow into. Best leave it.');
       await d.say(BIRDIE, 'Can I keep these? There’s a window in the classroom I’d like to see out of.');
     }
-    await d.say(SYLVIE, 'What’s your name?');
-    await d.say(BIRDIE, 'Sylvie Bell. Nine last Saturday. My dad’s waiting upstairs.');
-    await d.say(null, 'Sylvie takes a long, careful look at the child. They’re both rubbing the same spot on the back of their left hand.');
-    await d.say(SYLVIE, 'I remember putting my hand through that window. I remember my dad taking the glass out.');
-    await d.say(BIRDIE, 'He hasn’t yet.');
+    const pair = { x: 9.46, y: 3.33 };
+    const together = () => d.look(pair, 0.34, { line: 1, at: pair, wide: 0.34 });
+    await together();
+    await d.say({ ...SYLVIE, to: BIRDIE }, 'What’s your name?');
+    await together();
+    await d.say({ ...BIRDIE, to: SYLVIE }, 'Sylvie Bell. Nine last Saturday. My dad’s waiting upstairs.');
+    await d.look(pair, 0.34, { acting: 'matching-hands' });
+    await d.say(null, 'The girl rubs the back of her left hand. Without looking down, Sylvie starts rubbing the same spot.');
+    await together();
+    await d.say({ ...SYLVIE, to: BIRDIE }, 'I put my hand through a window at nine. Dad sat up half the night picking out the glass.');
+    await together();
+    await d.say({ ...BIRDIE, to: SYLVIE }, 'He hasn’t yet.');
     w.flag('met-driver');
     w.did('A nine-year-old driver in the depot gave her name as Sylvie Bell. Her school trip is still going.');
     w.grow(await d.grow());

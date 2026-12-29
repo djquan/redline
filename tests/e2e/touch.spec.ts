@@ -20550,9 +20550,9 @@ for (const choice of ['pa', 'lantern']) test('the service bridge brings May to t
   await page.setViewportSize(claim ? { width: 391, height: 710 } : { width: 746, height: 380 });
   await openStory(page, 'depot', tale(['pip', 'ilyrene', 'grukka'], w => {
     w.end('forward'); w.tale.level = 7;
-    for (const f of ['city-brake', 'cold-air']) w.flag(f);
+    for (const f of ['city-brake', 'cold-air', 'blue-whistle', 'suds-scrapped']) w.flag(f);
     if (claim) w.flag('flowers-claim');
-  }), 7, { reduceMotion: !claim });
+  }), 7, { largeText: true, reduceMotion: !claim });
   const bridge = () => page.evaluate(() => {
     const { stage } = window.redline, { world, units } = stage;
     const onScreen = (o?: import('three').Object3D) => {
@@ -20566,11 +20566,38 @@ for (const choice of ['pa', 'lantern']) test('the service bridge brings May to t
       riders: ['rider-1', 'rider-2', 'rider-3', 'rider-4'].filter(id => units.get('extra-' + id)?.actor.root.visible).length,
       may: onScreen(may), bank: may?.position.x, claim: onScreen(world.getObjectByName('depot-case')) };
   });
-  await reach(page, '[data-choice=dog-test]');
+  await advanceTo(page, '.dialogue:has-text("passenger train") .next');
+  await expect.poll(() => page.evaluate(() => {
+    const { stage } = window.redline;
+    return [stage.world.getObjectByName('stalled-train')!, stage.units.get('extra-sylvie')!.actor.root].every(o => {
+      const p = stage.project(o.position.clone().setY(1));
+      return p.x > 0 && p.x < innerWidth && p.y > 0 && p.y < document.querySelector('.dialogue')!.getBoundingClientRect().top;
+    });
+  })).toBe(true);
+  await advanceTo(page, '.dialogue:has-text("A steel dog") .next');
+  const punch = () => page.evaluate(() => {
+    const { stage } = window.redline;
+    const ticket = stage.units.get('foe-0')?.actor.root.getObjectByName('fetch-ticket');
+    const dot = stage.world.getObjectByName('ticket-punch');
+    return [ticket, dot].filter(o => {
+      if (!o?.visible) return false;
+      const p = stage.project(o.getWorldPosition(o.position.clone()));
+      return document.elementFromPoint(p.x, p.y) === stage.renderer.domElement;
+    }).length;
+  });
+  await expect.poll(punch).toBe(2);
+  await advanceTo(page, '[data-choice=dog-test]');
+  expect(await punch()).toBe(0);
+  expect(await page.evaluate(() => window.redline.stage.world.getObjectsByProperty('name', 'signal-gold').length)).toBe(2);
+  await expect(page.locator('.dialogue [data-choice]')).toHaveCount(4);
+  await expect(page.locator('[data-choice=dog-race]')).toBeInViewport({ ratio: 0.99 });
+  await page.locator('[data-choice=dog-test]').tap();
   await reach(page, '[data-choice=blank]');
   await reach(page, '.dialogue:has-text("Car Three") .next');
   await expect.poll(bridge).toMatchObject({ car: true, span: 1, stairs: false, riders: 0 });
-  await reach(page, '[data-choice=' + choice + ']');
+  await advanceTo(page, '[data-choice=' + choice + ']');
+  await expect(page.locator('[data-choice=lantern]')).toBeInViewport({ ratio: 0.99 });
+  await page.locator('[data-choice=' + choice + ']').tap();
   await reach(page, '.dialogue:has-text("little red case") .next');
   for (const resume of [false, true]) {
     if (resume) {
@@ -20579,9 +20606,30 @@ for (const choice of ['pa', 'lantern']) test('the service bridge brings May to t
     }
     await expect(page.locator('.dialogue')).toContainText(claim ? 'brass slot' : 'last one up');
     await expect.poll(bridge).toMatchObject({ span: 1, stairs: true, riders: 4, may: true, bank: 19, claim });
+    expect(await page.evaluate(() => window.redline.stage.world.getObjectsByProperty('name', 'signal-green').length)).toBe(2);
   }
-  await reach(page, '.dialogue:has-text("wrench") .next');
+  await advanceTo(page, '.dialogue:has-text("wrench") .next');
   await expect.poll(bridge).toMatchObject({ riders: 0, may: false, claim: false });
+  expect(await page.evaluate(() => window.redline.stage.units.get('extra-driver')!.actor.root.getObjectByName('pipe-wrench')?.visible)).toBe(true);
+  await advanceTo(page, '.dialogue:has-text("rubbing the same spot") .next');
+  for (const resume of [false, true]) {
+    if (resume) {
+      await page.reload();
+      await page.getByRole('button', { name: /^Continue/ }).tap();
+    }
+    await expect.poll(() => page.evaluate(() => {
+      const { stage } = window.redline;
+      return ['extra-driver', 'extra-sylvie'].every(id => {
+        const actor = stage.units.get(id)?.actor;
+        if (!actor?.root.visible) return false;
+        const left = actor.grip('off')!.getWorldPosition(actor.root.position.clone());
+        const right = actor.grip('main')!.getWorldPosition(actor.root.position.clone());
+        const p = stage.project(left.clone());
+        return left.distanceTo(right) < 0.23 && left.y > actor.look.scale && document.elementFromPoint(p.x, p.y) === stage.renderer.domElement;
+      });
+    })).toBe(true);
+  }
+  await advanceTo(page, '.dialogue:has-text("He hasn’t yet") .next');
 });
 
 for (const quick of [false, true]) test('Mile Zero · signal Mila after ' + (quick ? 'answering her first' : 'checking the track'), async ({ page }) => {

@@ -1,6 +1,17 @@
 import * as THREE from 'three';
+import { release } from './assets';
+import { closeUp, e, frame, reachWith, type Performer } from './performance';
 import type { Beast } from './beasts';
 import { batchSolids, box, cyl, glow, mat, sign } from './solids';
+
+const bogies = [-3.58, 3.58];
+const wheelCenters = bogies.flatMap(x => [x - 0.53, x + 0.53]);
+const rollerCenters = bogies.flatMap(x => [x - 1, x + 1]);
+
+function spin(row: THREE.InstancedMesh, centers: number[], pose: THREE.Matrix4) {
+  for (let i = 0; i < centers.length; i++) row.setMatrixAt(i, pose.setPosition(centers[i]!, 0, 0));
+  row.instanceMatrix.needsUpdate = true;
+}
 
 /** A cutaway driving school car on a rolling road. The pupils can work the
  * pedals, but there is no track at either end of the machine. */
@@ -9,31 +20,34 @@ export function schoolCar(car = 0, returning = false) {
   const enamel = mat(car === 1 ? '#9a3328' : '#17665b'), glass = mat('#173142'), red = mat('#b34123'), paper = mat('#f8d995');
   const iron = mat('#272532'), gold = mat('#e5a82e'), rubber = mat('#1a1720'), alloy = mat('#9a9688');
   const lamp = glow('#ffcb64', 1.35), sky = glow('#ffedbd', 0.83);
+  if (!car) {
+    const roller = new THREE.Group(), wheel = new THREE.Group();
+    cyl(roller, 0.48, 0.48, 1.38, 0, -0.69, 0, red, 12).rotation.x = Math.PI / 2;
+    cyl(roller, 0.14, 0.14, 0.14, 0, -0.07, 0.7, iron, 10).rotation.x = Math.PI / 2;
+    box(roller, 0.21, 0.12, 0.03, 0.29, -0.06, 0.7, paper);
+    cyl(wheel, 0.73, 0.73, 0.83, 0, -0.415, 0, iron, 14).rotation.x = Math.PI / 2;
+    cyl(wheel, 0.38, 0.38, 0.94, 0, -0.47, 0, alloy, 12).rotation.x = Math.PI / 2;
+    box(wheel, 1.27, 0.1, 0.08, 0, -0.05, 0.45, gold);
+    for (const [part, name, centers, y] of [
+      [roller, 'tram-roller', rollerCenters, 0.48], [wheel, 'tram-wheel', wheelCenters, 1.59],
+    ] as const) {
+      const mesh = batchSolids(part, [red, paper, iron, alloy, gold]).children.find(o => o instanceof THREE.Mesh)!;
+      const row = new THREE.InstancedMesh(mesh.geometry, mesh.material, centers.length);
+      row.name = name;
+      row.position.set(0, y, 1.54);
+      row.castShadow = row.receiveShadow = true;
+      row.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      spin(row, centers, new THREE.Matrix4());
+      g.add(row);
+    }
+  }
   for (const z of [-1.54, 1.54]) {
     box(g, 11.9, 0.13, 0.23, 0, 0.02, z, iron);
-    for (const x of [-3.58, 3.58]) {
-      for (const dx of [-1, 1]) {
-        if (!car && z > 0) {
-          const roller = new THREE.Group(), wheel = new THREE.Group();
-          roller.name = 'tram-roller';
-          wheel.name = 'tram-wheel';
-          roller.position.set(x + dx, 0.48, z);
-          wheel.position.set(x + dx * 0.53, 1.59, z);
-          g.add(roller, wheel);
-          cyl(roller, 0.48, 0.48, 1.38, 0, -0.69, 0, red, 12).rotation.x = Math.PI / 2;
-          cyl(roller, 0.14, 0.14, 0.14, 0, -0.07, 0.7, iron, 10).rotation.x = Math.PI / 2;
-          box(roller, 0.21, 0.12, 0.03, 0.29, -0.06, 0.7, paper);
-          cyl(wheel, 0.73, 0.73, 0.83, 0, -0.415, 0, iron, 14).rotation.x = Math.PI / 2;
-          cyl(wheel, 0.38, 0.38, 0.94, 0, -0.47, 0, alloy, 12).rotation.x = Math.PI / 2;
-          box(wheel, 1.27, 0.1, 0.08, 0, -0.05, 0.45, gold);
-          for (const part of [roller, wheel]) batchSolids(part, [red, paper, iron, alloy, gold]);
-        } else {
-          cyl(g, 0.73, 0.73, 0.51, x + dx * 0.53, 0.92, z, iron, 12).rotation.x = Math.PI / 2;
-          cyl(g, 0.38, 0.38, 0.61, x + dx * 0.53, 0.87, z, alloy, 12).rotation.x = Math.PI / 2;
-        }
-      }
-      if (!car) box(g, 2.84, 0.28, 0.36, x, 0.14, z * 1.33, gold);
+    if (car || z < 0) for (const x of wheelCenters) {
+      cyl(g, 0.73, 0.73, 0.51, x, 0.92, z, iron, 12).rotation.x = Math.PI / 2;
+      cyl(g, 0.38, 0.38, 0.61, x, 0.87, z, alloy, 12).rotation.x = Math.PI / 2;
     }
+    if (!car) for (const x of bogies) box(g, 2.84, 0.28, 0.36, x, 0.14, z * 1.33, gold);
   }
   box(g, 10.96, 0.48, 4.32, 0, 1.57, 0, iron);
   box(g, 10.87, 1.88, 4.31, 0, 2, 0, enamel);
@@ -101,10 +115,11 @@ export function schoolCar(car = 0, returning = false) {
 /** The four red test rollers drive the wheel rims at the same surface
  * speed. The doors can only part once the wheels have come to rest. */
 export function rollingRoad(car: THREE.Object3D) {
-  const wheels = car.getObjectsByProperty('name', 'tram-wheel');
-  const rollers = car.getObjectsByProperty('name', 'tram-roller');
+  const wheels = car.getObjectByName('tram-wheel') as THREE.InstancedMesh;
+  const rollers = car.getObjectByName('tram-roller') as THREE.InstancedMesh;
+  const pose = new THREE.Matrix4();
   const left = car.getObjectByName('tram-left')!, right = car.getObjectByName('tram-right')!;
-  let speed = 1;
+  let speed = 1, travel = 0;
   return {
     brake(progress: number) {
       speed = Math.max(0, 1 - progress * 2);
@@ -113,10 +128,87 @@ export function rollingRoad(car: THREE.Object3D) {
     },
     tick(dt: number) {
       if (!speed) return;
-      for (const wheel of wheels) wheel.rotation.z -= dt * speed * 5.4 / 0.73;
-      for (const roller of rollers) roller.rotation.z += dt * speed * 5.4 / 0.48;
+      travel += dt * speed * 5.4;
+      spin(wheels, wheelCenters, pose.makeRotationZ(-travel / 0.73));
+      spin(rollers, rollerCenters, pose.makeRotationZ(travel / 0.48));
     },
   };
+}
+
+export function punchTicket(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, set: THREE.Object3D) {
+  const dog = cast.get('foe-0')?.actor;
+  const ticket = dog?.root.getObjectByName('fetch-ticket');
+  if (!dog || !ticket) return;
+  const reset = dog.takeMark(23, 8.23, 0.14, {});
+  const rest = ticket.position.clone(), visible = ticket.visible;
+  const hole = cyl(ticket, 0.078, 0.078, 0.01, 0.42, 0.05, 0, mat('#381e25'));
+  const dot = cyl(set, 0.078, 0.078, 0.012, 0, 0, 0, glow('#ffce35', 0.77));
+  dot.name = 'ticket-punch';
+  dot.visible = hole.visible = false;
+  const drop = new THREE.Vector3();
+  ticket.visible = true;
+  at.set(23, 0.85, 8.76);
+  let elapsed = 0;
+  return closeUp(cast, [dog], {
+    framing: frame(4.6, 3.65),
+    tick(dt, still) {
+      elapsed = still ? 1 : elapsed + dt;
+      const catchTicket = THREE.MathUtils.smoothstep(elapsed, 0, 0.55);
+      ticket.position.z = rest.z + 1.25 * (1 - catchTicket);
+      ticket.position.y = rest.y + 0.55 * (1 - catchTicket);
+      if (catchTicket === 1 && !dot.visible) {
+        dot.visible = hole.visible = true;
+        set.worldToLocal(hole.getWorldPosition(drop));
+      }
+      if (dot.visible) {
+        const fall = Math.min(1, (elapsed - 0.55) / 0.4);
+        dot.position.set(drop.x + 0.17 * fall, THREE.MathUtils.lerp(drop.y, 0.027, fall * fall), drop.z + 0.38 * fall);
+        dot.rotation.x = Math.PI * 2 * fall;
+      }
+    },
+    dispose() {
+      for (const scrap of [hole, dot]) { scrap.removeFromParent(); release(scrap); }
+      ticket.position.copy(rest);
+      ticket.visible = visible;
+      reset();
+    },
+  });
+}
+
+export function matchingHands(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>) {
+  const older = cast.get('extra-sylvie')?.actor, younger = cast.get('extra-driver')?.actor;
+  if (!older || !younger) return;
+  const pair = [older, younger].map((actor, i) => {
+    const { x, z } = actor.root.position, scale = actor.look.scale;
+    const yaw = i ? 0.06 : 1.45;
+    const reset = actor.takeMark(x, z, yaw, { 'head.quaternion': e(i ? -0.27 : -0.12, i ? -0.2 : 0.26) });
+    const left = reachWith(actor, 'l', new THREE.Vector3(1, -1, -1));
+    const right = reachWith(actor, 'r', new THREE.Vector3(-1, -1, 1));
+    const hand = actor.grip('off')!, target = new THREE.Vector3();
+    return {
+      reset,
+      rub(time: number, still: boolean) {
+        const lift = THREE.MathUtils.smoothstep(time, 0, 0.55);
+        const forward = (0.35 + 0.34 * lift) * scale;
+        left(target.set(x + Math.sin(yaw) * forward, (0.64 + 0.52 * lift) * scale, z + Math.cos(yaw) * forward));
+        hand.getWorldPosition(target);
+        target.y += 0.09 * scale;
+        target.x += (still ? 0 : Math.sin(time * 9) * 0.085) * scale;
+        right(target);
+      },
+    };
+  });
+  at.set(20.24, 1.05, 8.32);
+  let elapsed = 0;
+  return closeUp(cast, [older, younger], {
+    framing: frame(5.04, 3.53),
+    tick(dt, still) {
+      elapsed = still ? 2 : elapsed + dt;
+      pair[1]!.rub(elapsed, still);
+      pair[0]!.rub(Math.max(0, elapsed - 0.51), still);
+    },
+    dispose() { for (const player of pair) player.reset(); },
+  });
 }
 
 export function transferSlip() {

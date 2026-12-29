@@ -4,6 +4,7 @@ import { firstArrival, handshake, scratchEars, windowAnswer } from './night-port
 import { looseWire } from './glass-cord';
 import { releaseJaw } from './release-jaw';
 import { atTheCounter, twoSilver } from './two-silver';
+import { punchTicket, matchingHands } from './depot';
 import { receiveBag } from './school-bag';
 import { halfHouse } from './half-house';
 import { playFetch } from './fetch';
@@ -397,6 +398,8 @@ export function performanceFor(shot: ActingShot, at: THREE.Vector3, cast: Readon
     case 'ray-arrives': case 'ray-pet': return numberFour(at, cast, shot === 'ray-arrives');
     case 'ray-bell': return askToPlay(at, cast, hero, set);
     case 'ray-flick': return noseFlick(at, cast);
+    case 'hound-ticket': return punchTicket(at, cast, set);
+    case 'matching-hands': return matchingHands(at, cast);
     case 'bag-luz': case 'bag-sylvie':
       return receiveBag(shot === 'bag-luz' ? 'luz' : 'sylvie', at, cast);
     case 'height-rubbing': case 'cat-shoes': case 'clock-roll': case 'reversed-roll':
