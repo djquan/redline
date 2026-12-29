@@ -76,7 +76,7 @@ export async function clickSquare(page: Page, cell: Spot) { const at = await rev
 const ATTACK_SPELLS = ['electric-arc', 'divine-lance', 'telekinetic-projectile', 'ignition', 'void-warp', 'needle-darts'];
 
 /** Takes one decision with the mouse and keyboard, like a player who mostly walks up to things and hits them. */
-async function act(page: Page) {
+export async function playAction(page: Page) {
   const board = await page.evaluate(() => {
     const e = window.redline.battle!.e, me = e.active!, near = e.enemies(me).map((c) => ({ ...c.pos, gap: e.gap(me, c) })).sort((a, b) => a.gap - b.gap);
     return { me: me.pos, acts: me.turn.actions, foe: near[0] };
@@ -117,7 +117,7 @@ export async function playFight(page: Page, most = 400, turnTimeout = 60_000) {
   for (let i = 0; i < most; i++) {
     await turnReady(page).waitFor({ timeout: turnTimeout });
     if (!(await page.locator('.end:visible').count())) return;
-    await act(page);
+    await playAction(page);
   }
   throw new Error('The fight never ended');
 }

@@ -34,6 +34,7 @@ export type GameEvent =
   | { t: 'rope'; id: string; target: string }
   | { t: 'lift'; id: string; target: string; silver: number }
   | { t: 'ticket'; id: string; dog: string }
+  | { t: 'fork'; id: string; clock: string }
   | { t: 'trolley'; id: string }
   | { t: 'belt' }
   | { t: 'winch'; id: string }

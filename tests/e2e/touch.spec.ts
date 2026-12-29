@@ -18,7 +18,7 @@ import { type FightPlan, Timeline } from '../../src/game/timeline';
 import { SeededRng } from '../../src/rules/core';
 import { PREMADES, randomBuild, outfit, restyle, settle } from '../../src/rules/premades';
 import type { Page } from '@playwright/test';
-import { begin, enter, expect, lightSignals, open, openStory, playFight, prepareStory, saved, tale, test, worn } from './play';
+import { begin, enter, expect, lightSignals, open, openStory, playAction, playFight, prepareStory, saved, tale, test, worn } from './play';
 
 /** Viewports in CSS pixels, browser bars already taken off. A Fold's width changes with its display size setting, so both ends are here. */
 const SCREENS = { 'cover, small text': [475, 660], 'cover, large text': [412, 570], 'cover on its side': [751, 390], 'unfolded upright': [704, 850], 'unfolded on its side': [933, 610], phone: [390, 660] } as const;
@@ -20095,6 +20095,7 @@ async function expectMachine(page: Page, body: string, label: string) {
 }
 
 test('the Long Table · challenge Grandfather and jam his pendulum across a reload', async ({ page }) => {
+  test.setTimeout(240_000);
   await page.setViewportSize({ width: 360, height: 716 });
   await openStory(page, 'spillway-1', tale(['pip', 'grukka', 'maren', 'brannoch'], w => {
     w.end('open'); w.tale.level = 10; w.flag('esther-called');
@@ -20119,17 +20120,52 @@ test('the Long Table · challenge Grandfather and jam his pendulum across a relo
   const state = () => page.evaluate(() => {
     const { battle, stage } = window.redline;
     const clock = stage.units.get('foe-0')?.actor.root.getObjectByName('grandfather');
-    return [!!clock?.getObjectByName('pendulum'), battle!.e.active?.turn.actions, battle!.e.goal.kind];
+    return [clock?.getObjectByName('oyster-fork')?.visible, clock?.getObjectByName('hands')?.rotation.z,
+      clock?.getObjectByName('pendulum')?.rotation.z, battle!.e.active?.turn.actions, battle!.e.goal.kind];
   });
-  await expect.poll(state).toEqual([true, 2, 'leader']);
+  await expect.poll(state).toEqual([true, 0, 0, 2, 'leader']);
   await expect(fork).toHaveCount(0);
   await page.setViewportSize({ width: 718, height: 368 });
   await page.reload();
   await page.getByRole('button', { name: /^(Continue|Back to the fight)/ }).first().tap();
   await expect(page.locator('.end:visible')).toBeVisible({ timeout: 30_000 });
-  await expect.poll(state).toEqual([true, 2, 'leader']);
+  await expect.poll(state).toEqual([true, 0, 0, 2, 'leader']);
   await gear.tap();
   await expect(fork).toHaveCount(0);
+  await page.setViewportSize({ width: 1240, height: 910 });
+  const end = page.locator('.end:visible'), talk = page.locator('.dialogue:visible');
+  let jams = 1;
+  for (let i = 0; i < 105; i++) {
+    await end.or(talk).or(page.locator('.modal:visible')).first().waitFor({ timeout: 15_000 });
+    if (!await end.count()) break;
+    const lesson = page.getByRole('button', { name: 'Got it' });
+    if (await lesson.count()) await lesson.tap();
+    if ((await gear.getAttribute('title')) === 'Jam clock') {
+      await gear.tap();
+      await fork.tap();
+      jams++;
+    } else await playAction(page);
+  }
+  expect(jams).toBeGreaterThan(1);
+  await expect(page.locator('.dialogue')).toContainText('brass discs');
+  await reach(page, '.dialogue:has-text("brass discs") .next');
+  await expect(page.locator('.speaker-name')).toHaveText('Joe Thursday');
+  const breaks = () => page.evaluate(() => {
+    const { stage } = window.redline;
+    const minutes = stage.world.getObjectByName('lost-minutes');
+    return [!!minutes?.visible, stage.units.has('foe-0'), stage.units.has('extra-joe')];
+  });
+  expect(await breaks()).toEqual([true, false, true]);
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.speaker-name')).toHaveText('Joe Thursday');
+  expect(await breaks()).toEqual([true, false, true]);
+  await page.locator('.open-pack').tap();
+  await page.locator('.pack-views').getByText('Story').tap();
+  await expect(page.locator('.story-items')).toContainText('Bent oyster fork');
+  await page.locator('.pack [data-back]').tap();
+  await reach(page, '.dialogue:has-text("one turn left") .next');
+  await expect.poll(async () => (await saved(page)).tale.flags).toContain('hours-returned');
 });
 
 test('Mrs. Glass still takes an hour after losing to Grandfather', async ({ page }) => {
@@ -20156,4 +20192,47 @@ test('Mrs. Glass still takes an hour after losing to Grandfather', async ({ page
   await expect(page.locator('.dialogue')).toContainText('as agreed');
   await reach(page, '.dialogue:has-text("One turn left") .next');
   await expect.poll(async () => (await saved(page)).tale.flags).toEqual(expect.arrayContaining(['day-off', 'glass-key']));
+});
+
+test('a thrown fork stops the hands until the next round', async ({ page }) => {
+  await trainingFight(page, {
+    scene: 'annuity', time: 'night', seed: 1, challenge: 'easy',
+    party: [{ build: { ...PREMADES.find(p => p.id === 'maren')!, level: 10 }, at: { x: 7, y: 6 } }],
+    foes: [{ id: 'grandfather', at: { x: 10, y: 6 } }],
+  }, false);
+  await page.setViewportSize({ width: 724, height: 536 });
+  const mechanism = () => page.evaluate(() => {
+    const { stage, battle } = window.redline;
+    const model = stage.units.get('foe-0')!.actor.root.getObjectByName('grandfather')!;
+    return { fork: model.getObjectByName('oyster-fork')!.visible, key: model.getObjectByName('winding-key')!.rotation.z,
+      hands: model.getObjectByName('hands')!.rotation.z,
+      round: battle!.e.round, flying: stage.world.children.some(o => o.name === 'oyster-fork') };
+  });
+  const initial = await mechanism();
+  expect(initial.fork).toBe(false);
+  await page.getByRole('tab', { name: 'Gear' }).tap();
+  await page.locator('[data-action=jam-clock]').tap();
+  await expect.poll(async () => (await mechanism()).flying, { intervals: [35] }).toBe(true);
+  await expect.poll(mechanism).toEqual({ fork: true, key: 0, hands: 0, round: initial.round, flying: false });
+  await page.locator('.end:visible').tap();
+  await expect.poll(mechanism, { timeout: 20_000 }).toMatchObject({ fork: false, round: initial.round + 1, flying: false });
+  await expect.poll(async () => (await mechanism()).key).not.toBe(0);
+});
+
+test('the defeat report counts damage Grandfather rewound and tells you how to stop him', async ({ page }) => {
+  await trainingFight(page, {
+    scene: 'annuity', time: 'night', seed: 1, challenge: 'normal', goal: { kind: 'leader', id: 'foe-0' },
+    party: [{ build: PREMADES.find(p => p.id === 'maren')!, at: { x: 9, y: 6 } }],
+    foes: [{ id: 'grandfather', at: { x: 10, y: 6 } }],
+  });
+  await page.setViewportSize({ width: 760, height: 710 });
+  await playAction(page);
+  const end = page.locator('.end:visible');
+  await expect.poll(() => page.evaluate(() => window.redline.battle!.e.get('foe-0').hp)).toBe(38);
+  await end.tap();
+  await expect.poll(() => page.evaluate(() => window.redline.battle!.e.round)).toBe(2);
+  await end.tap();
+  const report = page.locator('.modal:visible');
+  await expect(report).toContainText('wound back 10 HP', { timeout: 15_000 });
+  await expect(report).toContainText('Gear → Jam clock');
 });

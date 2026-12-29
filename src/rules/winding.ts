@@ -5,8 +5,13 @@ import type { Encounter, Flow } from './encounter';
 /** The escapement stores this round's opening health. A fork stops it until next round. */
 export class Winding {
   private readonly clocks = new Map<Creature, number>();
+  private readonly stopped = new Set<Creature>();
+  recovered = 0;
+
+  jammed(clock: Creature) { return this.stopped.has(clock); }
 
   start(e: Encounter) {
+    this.stopped.clear();
     this.clocks.clear();
     for (const c of e.creatures) {
       if (c.side === 'foe' && c.look.body === 'grandfather' && alive(c)) this.clocks.set(c, c.hp);
@@ -23,7 +28,9 @@ export class Winding {
       const amount = this.pending(clock);
       if (alive(clock) && amount) {
         yield e.float(clock, 'Rewind', 'bad');
+        const before = clock.hp;
         yield* e.heal(clock, amount, 'Rewind');
+        this.recovered += clock.hp - before;
       }
     }
     this.clocks.clear();
@@ -51,7 +58,8 @@ export class Winding {
       badge: amount ? 'Stop +' + amount + ' HP' : 'Stop rewind',
       run: function* () {
         if (!clock || !e.winding.clocks.delete(clock)) return;
-        yield { event: { t: 'pose', id: hero.id, pose: 'interact' } };
+        e.winding.stopped.add(clock);
+        yield { event: { t: 'fork', id: hero.id, clock: clock.id } };
         yield e.log(`${hero.name} jams ${clock.name} with a fork. No rewind this round.`, 'good');
         yield e.float(clock, 'Jammed', 'good');
       },

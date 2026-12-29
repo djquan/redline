@@ -69,7 +69,11 @@ function turningPoint(e: Encounter) {
 export function lost(e: Encounter) {
   const bottles = e.creatures.filter(isHero).reduce((n, c) => n + (c.items['healing-potion'] ?? 0), 0);
   const fall = e.lastFall;
-  const hint = bottles && e.goal.kind !== 'relay' && e.goal.kind !== 'signal' && e.goal.kind !== 'winch' && (!fall || (!fall.cause && fall.damage < e.get(fall.id).maxHp))
+  const { goal } = e;
+  const clock = goal.kind === 'leader' && e.creatures.find(c => c.id === goal.id)?.look.body === 'grandfather';
+  const hint = clock && e.winding.recovered
+    ? `Grandfather wound back ${e.winding.recovered} HP. Each round, have one hero within 30 feet use Gear → Jam clock to stop him healing.`
+    : bottles && goal.kind !== 'relay' && goal.kind !== 'signal' && goal.kind !== 'winch' && (!fall || (!fall.cause && fall.damage < e.get(fall.id).maxHp))
     ? `You had ${bottles} healing potion${bottles === 1 ? '' : 's'} left. Under Gear, spend one action to heal yourself or an adjacent friend.`
     : '';
   return [defeat(e), turningPoint(e), hint].filter(Boolean).join(' ');

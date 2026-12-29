@@ -137,3 +137,19 @@ test('a holdout names the person to protect even when the party falls first', ()
   guide.hp = 0;
   expect(lost(e)).toContain(`${guide.name} fell before help arrived.`);
 });
+
+test('a rewind loss explains the health the clock actually got back across rounds', () => {
+  const maren = hero('maren'), clock = foe('grandfather');
+  const e = new Encounter(new Grid(8, 8), [maren, clock], new SeededRng(5), undefined,
+    { goal: { kind: 'leader', id: clock.id } });
+  for (const damage of [20, 3]) {
+    e.winding.start(e);
+    clock.hp -= damage;
+    drive(e.winding.rewind(e));
+  }
+  maren.hp = 0;
+  e.checkOver();
+  expect(lost(e)).toContain('wound back 13 HP');
+  expect(lost(e)).toContain('Gear → Jam clock');
+  expect(lost(e)).not.toContain('potion');
+});

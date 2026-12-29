@@ -154,7 +154,8 @@ export const LONG_HOUR: Chapter['play'] = async (d, w) => {
       await d.say(host, 'The first hour of your next day off, as agreed. Joe, will you put those forks back?');
     } else {
       w.flag('hours-returned');
-      await d.say(null, 'A fine rain of brass discs. Each has a name on one side and a number of minutes on the other. Joe holds out his apron to catch them.');
+      await d.showObject('lost-minutes', true);
+      await d.say(null, 'The case comes apart in a fine rain of brass discs. Each has a name on one side and a number of minutes on the other. Joe holds out his apron to catch them.');
       await d.say(JOE, 'Forty minutes for Annie. Two hours for Len. Good lord. I can take a whole week.');
       await d.say(host, 'The river can have my hour. I’ll wash up. Where do the aprons live?');
       w.did('You won back the lunch breaks at the Annuity Club. Joe has a week off.');

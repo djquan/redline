@@ -18,6 +18,7 @@ import { eveningService, porchlight } from './market';
 import { littleField, lunchBag, seedPrint } from './barley';
 import { rollBook } from './night-class';
 import { followBell, hillLanding, lifeline, saucer } from './saucer';
+import { lostMinutes } from './grandfather';
 import { shedPlates } from './mudhook';
 import { millRace } from './low-fell';
 import { drivePress, inkGate } from './composing';
@@ -1334,6 +1335,15 @@ export class Stage {
     if (visible && name.startsWith('service-') && !this.set.getObjectByName(name)) this.set.add(eveningService(name));
     if (name === 'first-controls' && visible && !this.set.getObjectByName(name)) this.set.add(spillways());
     if (name === 'lock-closed') { void this.sealGate(visible, false); return; }
+    if (visible && name === 'lost-minutes' && !this.set.getObjectByName(name)) {
+      const joe = this.units.get('extra-joe')?.actor;
+      if (!joe) return;
+      this.removeUnit('foe-0');
+      const { coins, fall } = lostMinutes(joe.root.position);
+      this.set.add(coins);
+      void this.transition(animate, 1.82, fall);
+      return;
+    }
     if (visible && name === 'fell-landing' && !this.set.getObjectByName(name)) this.terrapin = hillLanding(this.set);
     if (visible && name === 'lock-buoy' && !this.set.getObjectByName(name)) this.set.add(lifeline());
     if (visible && name === 'lock-floating') this.brightTails ??= followBell(this.set);
@@ -1800,6 +1810,37 @@ export class Stage {
     } finally {
       this.world.remove(arc);
       release(arc);
+    }
+  }
+
+  jamClock(id: string, jammed: boolean) {
+    const fork = this.units.get(id)?.actor.root.getObjectByName('oyster-fork');
+    if (fork) fork.visible = jammed;
+  }
+
+  async throwFork(hero: string, clock: string) {
+    const target = this.units.get(clock)?.actor;
+    const fork = target?.root.getObjectByName('oyster-fork');
+    if (!fork || !target) return;
+    const start = this.middle(hero), end = fork.getWorldPosition(new THREE.Vector3());
+    this.units.get(hero)?.actor.face(end.x, end.z, this.reduced);
+    if (this.reduced) { fork.visible = true; return; }
+    // Share the prop's geometry with its in-flight double.
+    const shot = fork.clone();
+    shot.visible = true;
+    fork.getWorldScale(shot.scale);
+    this.world.add(shot);
+    try {
+      await this.transition(true, 0.5, t => {
+        shot.position.lerpVectors(start, end, t);
+        shot.position.y += 7 * t * (1 - t);
+        fork.getWorldQuaternion(shot.quaternion);
+        shot.rotateZ(Math.PI * 2 * t);
+      });
+      fork.visible = true;
+      this.effects.flash(end, '#ffd778', 2, 0.24);
+    } finally {
+      shot.removeFromParent();
     }
   }
 

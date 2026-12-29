@@ -204,6 +204,7 @@ export class Battle {
     for (const c of present) {
       const actor = stage.units.get(c.id)?.actor;
       stage.place(c.id, c.pos); stage.setHealth(c.id, c.hp / c.maxHp);
+      if (c.look.body === 'grandfather') stage.jamClock(c.id, this.e.winding.jammed(c));
       if (!alive(c)) actor?.fall(true); else actor?.rest();
       if (c.dead) stage.hideRing(c.id); else stage.showRing(c.id);
       await actor?.equip(wardrobeOf(c));
@@ -298,6 +299,7 @@ export class Battle {
       case 'log': return;
       case 'round': {
         hud.round(ev.round);
+        for (const c of e.creatures) if (c.look.body === 'grandfather') stage.jamClock(c.id, false);
         if (e.trolley) stage.showSignals([], e);
         if (ev.round > 1) await this.guardProgress(ev.round - 1, true);
         this.shift();
@@ -491,6 +493,14 @@ export class Battle {
         stage.float(ev.id, ev.silver + ' silver', 'good');
         this.refresh(ev.target);
         return stage.wait(0.18);
+      }
+      case 'fork': {
+        stage.showBoth(ev.id, ev.clock);
+        actor(ev.id)?.once('Throw');
+        sound.play('swing');
+        await stage.throwFork(ev.id, ev.clock);
+        sound.play('block');
+        return stage.wait(0.17);
       }
       case 'ticket': {
         stage.showBoth(ev.id, ev.dog);

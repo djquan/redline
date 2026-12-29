@@ -34,7 +34,10 @@ test('Grandfather winds back only damage taken this round, up to a fifth of his 
 test('one fork jams the nearest clock in sight for the whole round, even before the first hit', () => {
   const { e, pip, clock, spare, fork } = diningRoom();
   expect(fork()?.blocked).toBeNull();
-  act(e, pip, 'jam-clock');
+  const shot = act(e, pip, 'jam-clock');
+  expect(shot.events).toContainEqual({ t: 'fork', id: pip.id, clock: clock.id });
+  expect(e.winding.jammed(clock)).toBe(true);
+  expect(e.winding.jammed(spare)).toBe(false);
   expect(pip.turn.actions).toBe(2);
   expect(fork()?.blocked).toContain('30 feet');
   clock.hp -= 6;
@@ -43,6 +46,7 @@ test('one fork jams the nearest clock in sight for the whole round, even before 
   expect(clock.hp).toBe(clock.maxHp - 6);
   expect(spare.hp).toBe(spare.maxHp);
   e.winding.start(e);
+  expect(e.winding.jammed(clock)).toBe(false);
   expect(fork()?.blocked).toBeNull();
   act(e, pip, 'jam-clock');
   pip.pos = { x: 2, y: 1 };
