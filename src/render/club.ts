@@ -6,7 +6,7 @@ import { batchSolids, box, cyl, glow, mat } from './solids';
 
 /** On the two sideboards sit the ledger and the hot dish. Each dining
  * table has two covers facing each other on opposite corners. */
-export function dinner(table: THREE.Group, service: number) {
+export function dinner(table: THREE.Group, service: number, tablePaints: readonly THREE.MeshStandardMaterial[]) {
   const white = mat('#fff6da'), gold = mat('#ebac48'), silver = mat('#c5e2ee'), dark = mat('#392c46');
   const wine = mat('#5e1335'), crust = mat('#a65327'), green = mat('#649562'), butter = mat('#ffd955');
   const flesh = mat('#ffcf7b');
@@ -89,7 +89,7 @@ export function dinner(table: THREE.Group, service: number) {
       }
     }
   }
-  batchSolids(top, paints);
+  return batchSolids(table, [...tablePaints, ...paints]);
 }
 
 /** Joe has spent a century leaning over other people's suppers. */

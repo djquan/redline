@@ -22,11 +22,12 @@ export function pedestal() {
   box(g, 1.5, 0.3, 1.5, 0, 0, 0, stone);
   box(g, 1.1, 1.3, 1.1, 0, 0.3, 0, stone);
   box(g, 1.46, 0.1, 1.46, 0, 1.6, 0, trim);
-  box(g, 1.4, 0.22, 1.4, 0, 1.7, 0, mat('#9e113d'));
+  const velvet = mat('#9e113d');
+  box(g, 1.4, 0.22, 1.4, 0, 1.7, 0, velvet);
   const crown = littleCrown();
   crown.position.y = 1.92;
   g.add(crown);
-  return batchSolids(g);
+  return batchSolids(g, [stone, trim, velvet]);
 }
 
 export function gallery() {
@@ -56,11 +57,7 @@ export function banquet(service = 0) {
     box(g, 0.09, 0.069, 3.96, x, 0.71, 0, gold);
     for (let i = -2; i <= 2; i++) box(g, 0.095, 0.16, 0.16, x, 0.91, i * 0.75, gold).rotation.x = Math.PI / 4;
   }
-  if (service) {
-    batchSolids(g, [oak, cloth, gold]);
-    dinner(g, service);
-    return g;
-  }
+  if (service) return dinner(g, service, [oak, cloth, gold]);
   for (const z of [-1.55, 1.55]) {
     const bird = new THREE.Group();
     bird.position.z = z * 0.91;

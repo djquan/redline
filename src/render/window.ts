@@ -65,8 +65,9 @@ export function suitcase(variant: number, face = '') {
   box(g, 1.01, 0.76, 0.12, 0, 0.36, 0.4, fabric);
   box(g, 1.04, 0.05, 0.14, 0, 1.04, 0.4, trim);
   box(g, 0.66, 0.11, 0.12, 0, 2.11, -0.22, trim);
-  box(g, 0.27, 0.43, 0.04, 0.29, 1.34, 0.39, mat('#f9dfab')).rotation.z = -0.22;
-  return g;
+  const tag = mat('#f9dfab');
+  box(g, 0.27, 0.43, 0.04, 0.29, 1.34, 0.39, tag).rotation.z = -0.22;
+  return batchSolids(g, [trim, fabric, tag]);
 }
 
 export function nightWindow() {
@@ -110,13 +111,14 @@ export function nightWindow() {
 export function parcel() {
   const g = new THREE.Group(), red = mat('#bc3029'), metal = mat('#c9ac7b');
   g.name = 'lunch-tin';
-  box(g, 1.64, 0.92, 1.4, 0, 0, 0, mat('#314945'));
-  box(g, 1.79, 0.12, 1.55, 0, 0.92, 0, mat('#865031'));
+  const boxPaint = mat('#314945'), wood = mat('#865031'), handle = mat('#25201c');
+  box(g, 1.64, 0.92, 1.4, 0, 0, 0, boxPaint);
+  box(g, 1.79, 0.12, 1.55, 0, 0.92, 0, wood);
   box(g, 1.04, 0.5, 0.66, 0, 1.04, 0, red);
   box(g, 1.07, 0.05, 0.69, 0, 1.45, 0, metal);
   for (const x of [-0.2, 0.2]) box(g, 0.05, 0.14, 0.08, x, 1.54, 0, metal);
-  box(g, 0.46, 0.08, 0.08, 0, 1.66, 0, mat('#25201c'));
-  return g;
+  box(g, 0.46, 0.08, 0.08, 0, 1.66, 0, handle);
+  return batchSolids(g, [red, metal, boxPaint, wood, handle]);
 }
 
 export function payphone(line?: 'platform' | 'message') {
@@ -125,8 +127,10 @@ export function payphone(line?: 'platform' | 'message') {
   g.name = line ? line + '-phone' : 'payphone';
   box(g, 1.55, 0.21, 1.4, 0, 0, 0, enamel);
   box(g, 0.38, 1.62, 0.38, 0, 0.2, -0.43, enamel);
-  box(g, 1.66, 2, 0.5, 0, 1.04, -0.38, enamel).name = 'enamel';
-  box(g, 1.38, 1.32, 0.24, 0, 1.16, -0.05, mat('#acb6ac'));
+  const casing = box(g, 1.66, 2, 0.5, 0, 1.04, -0.38, enamel);
+  if (line) casing.name = 'enamel';
+  const panel = mat('#acb6ac');
+  box(g, 1.38, 1.32, 0.24, 0, 1.16, -0.05, panel);
   const chrome = mat('#d9d3be');
   box(g, 0.55, 0.78, 0.05, 0.28, 1.41, 0.1, black);
   for (let row = 0; row < 4; row++) for (let col = 0; col < 3; col++) {
@@ -148,7 +152,7 @@ export function payphone(line?: 'platform' | 'message') {
   const text = line ? red ? ' MESSAGES' : ' PLATFORM' : 'LOCAL   10¢';
   const rate = new THREE.Mesh(new THREE.PlaneGeometry(1.59, 0.36), sign([{ text, size: 108 }], 1.59, 0.36, red ? '#83182c' : '#143360'));
   rate.position.set(0, 2.845, 0.265); g.add(rate);
-  if (line) return batchSolids(g, [chrome, black]);
+  if (line) return batchSolids(g, [chrome, black, enamel, panel]);
   // An old coat hook on the casing, just wide enough for Arthur’s watch.
   cyl(g, 0.044, 0.044, 0.21, 0.9, 2.02, -0.29, chrome, 8).rotation.z = Math.PI / 2;
   const watch = dial(true);
@@ -157,5 +161,5 @@ export function payphone(line?: 'platform' | 'message') {
   watch.scale.setScalar(1.34);
   watch.visible = false;
   g.add(watch);
-  return g;
+  return batchSolids(g, [chrome, black, enamel, panel]);
 }

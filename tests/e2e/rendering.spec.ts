@@ -1808,3 +1808,26 @@ test('ranged creatures stay on their squares while a hook, coal or spark crosses
   expect(shots).toEqual(['anchor', 'hook', 'towline', 'coal', 'spark'].map(name =>
     ({ model: true, flight: ['flying-' + name], stayed: true })));
 });
+
+test('the exchange, orchard, birthday and club keep their moving parts within the scene budget', async ({ page }) => {
+  const { SCENES } = await import('../../src/world/scenes');
+  await open(page, 7, { quality: 'high' });
+  for (const [id, limit] of [['exchange', 175], ['orchard', 140], ['birthday', 185], ['annuity', 190]] as const) {
+    const result = await page.evaluate(async scene => {
+      const { stage } = window.redline;
+      await stage.load(scene, scene.times[0]!);
+      const render = stage.renderer.info.render, start = render.frame;
+      while (render.frame < start + 5) await new Promise(requestAnimationFrame);
+      const count = (name: string) => stage.world.getObjectsByProperty('name', name).length;
+      return { calls: render.calls, triangles: render.triangles, handsets: count('blue-receiver') + count('exchange-receiver'),
+        cords: count('phone-cord'), trunk: count('straight-trunk'), candles: count('cake-flame-0'),
+        dinner: count('joe-supper'), orders: count('club-orders'), lid: count('last-plate') };
+    }, SCENES[id]!);
+    if (id === 'exchange') expect(result).toMatchObject({ handsets: 12, cords: 12 });
+    if (id === 'orchard') expect(result.trunk).toBe(1);
+    if (id === 'birthday') expect(result.candles).toBe(1);
+    if (id === 'annuity') expect(result).toMatchObject({ dinner: 1, orders: 1, lid: 1 });
+    expect(result.triangles).toBeGreaterThan(30_000);
+    expect.soft(result.calls, id).toBeLessThan(limit);
+  }
+});

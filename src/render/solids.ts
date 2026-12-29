@@ -43,8 +43,10 @@ export function batchSolids(root: THREE.Group, palette: readonly THREE.MeshStand
     if (o instanceof THREE.Mesh && !Array.isArray(o.material) && !o.material.transparent &&
         (o.geometry instanceof THREE.BoxGeometry || o.geometry instanceof THREE.CylinderGeometry ||
           (paint.has(o.material) && (o.geometry instanceof THREE.TubeGeometry || o.geometry instanceof THREE.TorusGeometry ||
-            o.geometry instanceof THREE.CapsuleGeometry || o.geometry instanceof THREE.SphereGeometry)))) {
-      const id = `${paint.has(o.material) ? 'paint' : o.material.id}:${o.castShadow}:${o.receiveShadow}`;
+            o.geometry instanceof THREE.CapsuleGeometry || o.geometry instanceof THREE.SphereGeometry ||
+            o.geometry instanceof THREE.DodecahedronGeometry)))) {
+      // Flat tree crowns have no index. Keep them separate from indexed branches.
+      const id = `${paint.has(o.material) ? 'paint' : o.material.id}:${!!o.geometry.index}:${o.castShadow}:${o.receiveShadow}`;
       const group = parts.get(id);
       if (group) group.push(o);
       else parts.set(id, [o]);
