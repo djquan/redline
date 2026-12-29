@@ -7285,6 +7285,30 @@ for (const visit of ['first night', 'Hessa’s cup', 'both cups', 'red wool']) t
   expect(await page.evaluate(() => ['hessa-cup', 'red-wool'].some(name => window.redline.stage.world.getObjectByName(name)))).toBe(false);
 });
 
+test('Brannoch counts the seats still empty after the driver and his passengers board', async ({ page }) => {
+  await page.setViewportSize({ width: 344, height: 585 });
+  await openStory(page, 'siding-2', tale(['brannoch'], w => {
+    w.flag('seats'); w.flag('riders-lost'); w.board(4);
+  }), 7, { reduceMotion: true, largeText: true });
+  await reach(page, '.marker:has-text("Brannoch")');
+  const talk = page.locator('.dialogue:visible');
+  await expect(talk).toContainText('one look under E');
+  await expect.poll(() => page.evaluate(() => {
+    const { stage } = window.redline;
+    return !!stage.world.getObjectByName('stone-for-two') && ['you', 'brannoch'].every(id => {
+      const head = stage.units.get(id)!.actor.root.getObjectByName('head')!;
+      const p = stage.project(head.getWorldPosition(head.position.clone()));
+      return document.elementFromPoint(p.x, p.y)?.tagName === 'CANVAS';
+    });
+  })).toBe(true);
+  await advanceTo(page, '[data-choice=no]');
+  await expect(talk).toContainText('Fifteen more deaths');
+  await talk.locator('[data-choice=no]').tap();
+  await expect(talk).toContainText('let somebody else sit');
+  await reach(page, '.marker:has-text("Lie down")');
+  expect(await page.evaluate(() => !!window.redline.stage.world.getObjectByName('stone-for-two'))).toBe(false);
+});
+
 test('a place for three on the second morning survives Continue', async ({ page }) => {
   await page.setViewportSize({ width: 344, height: 570 });
   await openStory(page, 'siding-2', tale(['maren', 'brannoch', 'pip'], w => {
@@ -12222,6 +12246,49 @@ async function nameAtPool(page: Page, name: 'pip' | 'maren', settings: { left?: 
   await expect(page.locator(`[data-choice=${name}]`)).toContainText(settings.left ? 'dies' : 'will object');
   await page.locator(`[data-choice=${name}]`).tap();
 }
+
+test('Maren remembers who pointed at Brannoch when she names the woman on the bridge', async ({ page }) => {
+  await page.setViewportSize({ width: 344, height: 585 });
+  const settings = { reduceMotion: true, largeText: true, lessons: false };
+  await openStory(page, 'mall', tale(['maren', 'brannoch'], w => {
+    w.flag('seats'); w.regard('maren', 8);
+  }), 7, settings);
+  await reach(page, '.marker:has-text("Denise")');
+  await reach(page, '[data-choice=so]');
+  await reach(page, '[data-choice=one]');
+  await reach(page, '[data-choice=brannoch]');
+  await advanceTo(page, '.dialogue:has-text("exact change") .next');
+  const after = (await saved(page)).tale;
+  expect(after.flags).toContain('paid-brannoch');
+  await openStory(page, 'siding-2', after, 7, settings);
+  await advanceTo(page, '.dialogue:has-text("first watch") .next');
+  await expect.poll(() => page.evaluate(() => {
+    const { stage } = window.redline;
+    if (stage.units.has('brannoch')) return false;
+    const faces = ['you', 'maren'].map(id => {
+      const head = stage.units.get(id)!.actor.root.getObjectByName('head')!;
+      return stage.project(head.getWorldPosition(head.position.clone()));
+    });
+    return Math.abs(faces[0]!.x - faces[1]!.x) > 70
+      && faces.every(p => document.elementFromPoint(p.x, p.y)?.tagName === 'CANVAS');
+  })).toBe(true);
+  await reach(page, '.marker:has-text("Maren")');
+  await advanceTo(page, '[data-choice=tell]');
+  const talk = page.locator('.dialogue:visible');
+  await expect(talk).toContainText('Then you pointed at him');
+  await expect(talk.locator('[data-choice=sum]')).toContainText('eighteen more lives');
+  await page.setViewportSize({ width: 751, height: 390 });
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(talk.locator('[data-choice=tell]')).toContainText('both owed him');
+  await talk.locator('[data-choice=tell]').tap();
+  await expect(talk).toContainText('Seven mornings');
+  await talk.locator('.next').tap();
+  await expect(talk).toContainText('Milk. No sugar.');
+  await talk.locator('.next').tap();
+  await expect(page.locator('.marker:has-text("Lie down")')).toBeVisible();
+  expect((await saved(page)).tale.flags).not.toContain('bridge-told');
+});
 
 test('Maren stops you pointing at Pip and you can put down silver instead, even after Continue', async ({ page }) => {
   await page.setViewportSize({ width: 344, height: 545 });

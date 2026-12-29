@@ -61,8 +61,8 @@ export async function battle(d: Director, w: World, foes: Cast[], goal?: Goal, t
 }
 
 /** Whoever is beside you has something to say, up to `most` of them, in the order given. */
-export async function chorus(d: Director, w: World, lines: Partial<Record<Mate, string>>, most = 2) {
-  for (const m of (Object.keys(lines) as Mate[]).filter((x) => w.along(x)).slice(0, most)) await d.say(as(m), lines[m]!);
+export async function chorus(d: Director, w: World, lines: Partial<Record<Mate, string>>, most = 2, speaker: (m: Mate) => Speaker = as) {
+  for (const m of (Object.keys(lines) as Mate[]).filter((x) => w.along(x)).slice(0, most)) await d.say(speaker(m), lines[m]!);
 }
 
 const LESSONS: Record<Mate, string> = {
