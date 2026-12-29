@@ -1846,19 +1846,23 @@ test('only the camp fire builds the cookware and animates supper steam', async (
 test('the exchange, orchard, birthday, club and court keep their moving parts within the scene budget', async ({ page }) => {
   const { SCENES } = await import('../../src/world/scenes');
   await open(page, 7, { quality: 'high' });
-  for (const [id, limit] of [['exchange', 175], ['orchard', 140], ['birthday', 185], ['annuity', 165], ['tidecourt', 120]] as const) {
+  for (const [id, limit] of [['exchange', 135], ['orchard', 140], ['birthday', 185], ['annuity', 165], ['tidecourt', 120]] as const) {
     const result = await page.evaluate(async scene => {
       const { stage } = window.redline;
       await stage.load(scene, scene.times[0]!);
       const render = stage.renderer.info.render, start = render.frame;
       while (render.frame < start + 5) await new Promise(requestAnimationFrame);
       const count = (name: string) => stage.world.getObjectsByProperty('name', name).length;
-      return { calls: render.calls, triangles: render.triangles, handsets: count('blue-receiver') + count('exchange-receiver'),
+      // Eleven resting receivers and wires are baked into the fixed casings.
+      const phones = stage.world.getObjectsByProperty('name', 'payphone');
+      const active = phones.filter(p => p.getObjectByName('exchange-receiver') && p.getObjectByName('phone-cord'));
+      return { calls: render.calls, triangles: render.triangles, phones: phones.length,
+        working: active.map(p => [p.position.x, p.position.z]), handsets: count('blue-receiver') + count('exchange-receiver'),
         cords: count('phone-cord'), trunk: count('straight-trunk'), candles: count('cake-flame-0'),
         dinner: count('joe-supper'), orders: count('club-orders'), lid: count('last-plate'), crowns: count('little-crown'),
         singers: count('chorister'), bubbles: count('singing-bubble'), needles: count('air-gauge') };
     }, SCENES[id]!);
-    if (id === 'exchange') expect(result).toMatchObject({ handsets: 12, cords: 12 });
+    if (id === 'exchange') expect(result).toMatchObject({ phones: 12, working: [[3, 15]], handsets: 1, cords: 1 });
     if (id === 'orchard') expect(result.trunk).toBe(1);
     if (id === 'birthday') expect(result.candles).toBe(1);
     if (id === 'annuity') expect(result).toMatchObject({ dinner: 1, orders: 1, lid: 1, crowns: 0 });
