@@ -1,3 +1,4 @@
+import { hillNews, loads, markedLoad, type Load } from './hill-map';
 import { isMate, MATES, type Mate } from './companions';
 import { lastWord, LAST_STOPS } from './last-word';
 import { isEnding, type End } from './letters';
@@ -16,6 +17,7 @@ export interface ReturnCard {
   sign: keyof typeof signatures;
   guest?: Mate;
   drove: boolean;
+  hill?: Load;
   height?: 'door' | 'ribbon';
 }
 
@@ -57,6 +59,7 @@ export function newsFromEm(card: ReturnCard) {
   if (card.height === 'door') back.push('Birdie’s grown two inches. There’s a new line on the door every Sunday. The ones with ears are the cat.');
   else if (card.height === 'ribbon') back.push('Birdie’s outgrown the ribbon by two inches. She cut it in half this morning. She’s wearing a bow in each plait.');
   else if (!guest && !drove) back.push('Birdie’s learnt to ride a bicycle. The first morning she rode all the way to school and back. It was Sunday.');
+  if (card.hill) back.push(hillNews[card.hill]);
   return {
     front: [news[desk], upstairs[room]],
     back,
@@ -74,6 +77,7 @@ export function validReturnCard(c: ReturnCard): boolean {
     && typeof c.room === 'string' && Object.hasOwn(GIFTS, c.room)
     && typeof c.city === 'string' && Object.hasOwn(streets, c.city)
     && typeof c.sign === 'string' && Object.hasOwn(signatures, c.sign)
+    && (c.hill === undefined || loads.includes(c.hill))
     && (c.height === undefined || c.height === 'door' || c.height === 'ribbon')
     && (c.guest === undefined || isMate(c.guest)) && typeof c.drove === 'boolean';
 }
@@ -89,8 +93,9 @@ export function fileCard(book: { returns: ReturnCard[] }, t: Tale) {
   if (!desk || !room || !city || !sign) return;
   const guest = MATES.find(m => has('early-' + m) && t.bonds[m].standing !== 'dead');
   const height = has('height-door') ? 'door' : has('height-ribbon') ? 'ribbon' : undefined;
+  const hill = has('map-aboard') && markedLoad(t);
   const card: ReturnCard = { end, word: word.id, to: t.you.name, desk, room, city, sign,
-    ...(guest && { guest }), drove: has('drove-one'), ...(height && { height }) };
+    ...(guest && { guest }), drove: has('drove-one'), ...(height && { height }), ...(hill && { hill }) };
   book.returns = [card, ...book.returns.filter(c => c.word !== card.word)];
   return card;
 }

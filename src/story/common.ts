@@ -1,4 +1,5 @@
 import type { Chapter, Choice, Director, Speaker } from './director';
+import { loads, type Load } from './hill-map';
 import { MILLER, HOME_SELA } from './low-fell';
 import { KAVI, LUZ } from './market';
 import { here } from './number-six';
@@ -65,7 +66,6 @@ async function firstCry(d: Director, w: World) {
   }
 }
 
-type Load = 'flock' | 'seed' | 'plates';
 const freight = {
   flock: { label: 'Three ewes', at: { x: 2, y: 5 }, saved: 'the ewes', check: { skill: 'nature', dc: 23 },
     try: 'Teach them to follow a trail of oats.', safe: 'All three make it down at a trot. The last one tries to get into the cab.',
@@ -78,9 +78,8 @@ const freight = {
   plates: { label: 'Glass negatives', at: { x: 13, y: 10 }, saved: 'the photographs', check: { skill: 'crafting', dc: 23 },
     try: 'Pad the case with strips of sheepskin.', safe: 'The plates make it down without a chip. Linn wraps her own wedding in a stocking.',
     deck: 'Linn puts the plates on the deck. From below, you can see the whole village going by against the sky.',
-    missed: 'Linn locks the plates in the loft and leaves the key in the door. She takes one glass picture with her.' },
+    missed: 'Linn locks the plates in the loft and leaves the key in the door. She takes her wedding picture with her.' },
 } as const;
-const loads: Load[] = ['flock', 'seed', 'plates'];
 
 async function muster(d: Director, w: World): Promise<Load> {
   await d.look({ x: 9.4, y: 5.4 }, 0.89);
@@ -155,8 +154,9 @@ async function loadCart(d: Director, w: World, crew: Load) {
     roll, { id: 'leave-high', text: 'Leave them somewhere dry. Mark it on the map.', why: 'Come back for them later' },
   ]);
   if (result.id === 'leave-high' || result.passed === false) {
-    await d.say(null, f.missed);
     w.flag('high-' + extra);
+    await d.look(f.at, 0.86, { acting: { hillMap: extra } });
+    await d.say(null, f.missed);
   } else {
     if (result.id === 'deck-load') {
       w.flag('deck-load');

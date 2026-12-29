@@ -17031,7 +17031,7 @@ test('postcards from Em stay in Dead Letters across a new story on the small cov
   const book = fresh();
   book.returns = [
     { end: 'seated', word: 'births', to: 'Cassandra Longfellow', desk: 'post', room: 'lantern', city: 'divide', sign: 'friends', drove: true },
-    { end: 'dean', word: 'vowels', to: 'Robin', desk: 'calls', room: 'directory', city: 'flats', sign: 'local', drove: false, height: 'ribbon' },
+    { end: 'dean', word: 'vowels', to: 'Robin', desk: 'calls', room: 'directory', city: 'flats', sign: 'local', drove: false, height: 'ribbon', hill: 'plates' },
   ];
   book.endings = ['dean'];
   book.post.dean = 'Robin';
@@ -17051,6 +17051,7 @@ test('postcards from Em stay in Dead Letters across a new story on the small cov
     await expect(page.locator('.post-stack')).toContainText('Dear Robin');
     await expect(page.locator('.post-stack')).toContainText('Luz and me');
     await expect(page.locator('.post-stack')).toContainText('ribbon by two inches');
+    await expect(page.locator('.post-stack')).toContainText('nine pictures of the dog');
     expect(await page.locator('.depot').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
     await page.locator('.post-nav button').first().tap();
     await expect(page.locator('.post-stack')).toContainText('Your pupil');
@@ -21086,4 +21087,45 @@ test('follow the light from Grukka’s Rescue Lamp to Maren as she gets back up'
   }, null, { timeout: 4000 });
   await expect.poll(() => page.evaluate(() => !window.redline.stage.effects.root.getObjectByName('rescue-light'))).toBe(true);
   expect(await page.evaluate(() => window.redline.battle!.e.get('maren').hp)).toBe(15);
+});
+
+for (const [load, place, handover, width, height] of [
+  ['flock', 'high pasture', 'my best whistle', 344, 575],
+  ['plates', 'the loft', 'box of stockings', 740, 385],
+  ['seed', 'the bank', 'six labels', 704, 820],
+] as const) test('the map back to Low Fell · ' + load, async ({ page }) => {
+  await page.setViewportSize({ width, height });
+  const settings = { reduceMotion: load !== 'seed', largeText: true, pace: 6 };
+  await openStory(page, 'common', tale(['pip'], w => {
+    w.tale.level = 9; w.end('open');
+    w.flag(load === 'plates' ? 'crew-riggers' : 'crew-operators');
+  }), 53, settings);
+  await reach(page, '[data-choice=birth-ask]');
+  await reach(page, '.marker:has-text("Choose one load")');
+  await reach(page, load === 'seed' ? '[data-choice=cart-flock]' : '[data-choice=cart-seed]');
+  await reach(page, '[data-choice=leave-high]');
+  const line = page.locator('.dialogue:visible'), map = 'hill-map-' + load;
+  await expect(line).toContainText(place);
+  await expect.poll(() => readableInsert(page, map)).toBe(true);
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect.poll(() => readableInsert(page, map)).toBe(true);
+  await line.locator('.next').tap();
+  await expect(line).toContainText('clean plate');
+  await expect.poll(() => readableInsert(page, map)).toBe(false);
+  const trip = (await saved(page)).tale;
+  expect(trip.flags).toContain('high-' + load);
+  expect(trip.flags).not.toContain('rescued-' + load);
+  trip.level = 10;
+  await openStory(page, 'home-service', trip, 53, settings);
+  await reach(page, '[data-choice=send-sign]');
+  await reach(page, '.dialogue:has-text("ADULTS ONLY") .next');
+  await reach(page, '.dialogue:has-text("first page of the book") .next');
+  await expect(line).toContainText('Pella unfolds your map');
+  await expect.poll(() => readableInsert(page, map)).toBe(true);
+  await line.locator('.next').tap();
+  await expect(line).toContainText(handover);
+  await line.locator('.next').tap();
+  await expect(line).toContainText('Thirty cars');
+  expect((await saved(page)).tale.flags).toContain('map-aboard');
 });

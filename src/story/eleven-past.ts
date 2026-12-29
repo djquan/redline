@@ -32,7 +32,7 @@ async function train(d: Director, w: World) {
   await d.say(MILLER, w.has('birth-first') ? 'Twenty-six minutes old, by your reckoning. I’ll tell her you kept count.'
     : w.has('birth-ask') ? 'Her brother wants it put on record that he found both boots.' : 'We liked your drawing. The house was that color when I was a girl.');
   if (w.has('rescued-flock')) await d.say(FLOWERS, 'I’ve put the sheep in the waiting room. Give it ten minutes before you open the door.');
-  else if (w.has('high-flock')) await d.say(MILLER, 'I’ve got a man going back over the ridge tomorrow. He’ll find the ewes first thing.');
+  else if (w.has('high-flock')) await d.say(MILLER, 'Keep that map dry. I’m going back on the first train. I’ll have those ewes down before the kettle boils.');
   await d.say(NICO, 'May drove us in. Missed the line by about a foot. Pass.');
   await d.say(FLOWERS, 'Does that mean I’m the driver?');
   await d.say(NICO, 'If you want. If you don’t I’ll move it up the foot and we can have the whole conversation again.');

@@ -1,3 +1,4 @@
+import { markedLoad } from './hill-map';
 import { welcomeNote } from './welcome';
 import { wageSlip } from './first-penny';
 import { birdNote } from './paper-birds';
@@ -189,8 +190,11 @@ export function cityPapers(t: Tale) {
   } else if (has('coat-aboard')) items.push({ icon: 'note', name: 'Sela’s coat', text: 'Pella stitched her niece’s name in the collar in green thread. Still dry on the inside.' });
   else if (has('coat-mark')) items.push({ icon: 'route', name: 'A message for Sela', text: 'You hung the coat on the clock at Low Fell. Pinned to the left pocket, directions to the school train.' });
   if (has('hill-loaded')) {
-    const left = has('high-flock') ? 'The ewes are on the high pasture.' : has('high-seed') ? 'The seed boxes are buried in the bank.' : has('high-plates') ? 'The glass negatives are in the loft.' : 'You brought the ewes, the seed potatoes and the photographs.';
-    items.push({ icon: 'register', name: 'The list from Low Fell', text: 'Forty-seven names. One written in a different hand. ' + left });
+    const load = markedLoad(t);
+    const left = load === 'flock' ? 'The ewes are on the high pasture.' : load === 'seed' ? 'The seed boxes are buried in the bank.'
+      : load === 'plates' ? 'The glass negatives are in the loft.' : 'You brought the ewes, the seed potatoes and the photographs.';
+    const map = !load ? '' : has('map-aboard') ? ' Pella has your map.' : ' Pella will need your map on the way back.';
+    items.push({ icon: 'register', name: 'The list from Low Fell', text: 'Forty-seven names. One written in a different hand. ' + left + map });
   }
   if (has('thirty-names')) {
     const crew = has('class-off') ? 'All thirty adults signed for a shift. The children are free to go.' : has('crew-divers') ? 'Nine divers can get under the mill.' : has('crew-operators') ? 'Luz can call houses cut off by the flood.' : 'Kavi has a bridge in pieces.';

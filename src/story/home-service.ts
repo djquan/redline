@@ -3,6 +3,7 @@ import { firstName, MATES } from './companions';
 import type { Bystander, Chapter, Director, Speaker } from './director';
 import { student } from './driving';
 import { partyGame } from './playground';
+import { directions, markedLoad } from './hill-map';
 import { LAST_STOPS } from './last-word';
 import { isEnding, type End } from './letters';
 import { reflection } from './long-distance';
@@ -100,6 +101,14 @@ async function oneShift(d: Director, w: World) {
   if (w.has('sela-home')) await d.say(MILLER, 'Sela’s drawn us a lovely plan for the new mill. I’ll show you. There’s a boat tied to the chimney.');
   else if (w.has('coat-mark')) await d.say(MILLER, 'We’ll go up to the clock first. If she’s picked her coat up I’ll know to come back here and look for her.');
   else if (w.has('coat-aboard')) await d.say(MILLER, 'If my niece doesn’t turn up, you can leave the coat with the porter. Tell them to feel inside the collar for her name.');
+  const load = markedLoad(w.tale);
+  if (load) {
+    await d.look({ x: 7, y: 5 }, 0.76, { acting: { hillMap: load } });
+    await d.say(null, 'Pella unfolds your map on the platform. She knows the way as far as the clock. You take her the rest of the way with one finger.');
+    await d.say(MILLER, directions[load]);
+    w.flag('map-aboard');
+    w.did('Pella took your map of Low Fell on the first train back.');
+  }
   if (pupil) {
     await d.look({ x: 11.6, y: 3.55 }, 0.76);
     await d.say(pupil, w.has('pupil-mother') ? 'I’ve been practising what to say when we get there. I’m going to try “Everybody out.”'

@@ -47,3 +47,17 @@ test.each([['chimney', 0], ['sledge', 0], ['roll', 0], ['roll', 1]] as const)('o
   expect(has('rope-used')).toBe(method === 'sledge');
   expect(cityPapers(t).some(p => p.name === 'Kavi’s coil of rope')).toBe(method !== 'sledge');
 });
+
+test.each(['leave-high', 'try-flock', 'chimney'])('the work party takes the right map after %s', async method => {
+  const journey = (quit: number) => read(102, { fullCampaign: true, quit, luck: 0,
+    visit: ids => stops.find(id => ids.includes(id)),
+    lean: (cs, w) => w.has('driver-lesson') ? ['operators', 'nest', 'coat-aboard', 'cart-seed', method].find(id => cs.some(c => c.id === id)) : undefined });
+  const trip = await journey(0), resumed = await journey(0.16);
+  expect([trip.problems, resumed.problems]).toEqual([[], []]);
+  expect(resumed.tale).toEqual(trip.tale);
+  const cache = method !== 'chimney';
+  expect(trip.tale.flags.includes('high-flock')).toBe(cache);
+  expect(trip.tale.flags.includes('map-aboard')).toBe(cache);
+  expect(trip.lines.some(l => l.includes('my best whistle'))).toBe(cache);
+  expect(cityPapers(trip.tale).some(p => p.text.includes('Pella has your map'))).toBe(cache);
+});

@@ -22,6 +22,7 @@ import type { Pt } from '../rules/grid';
 import type { Signal } from '../rules/signals';
 import type { Goal } from '../rules/encounter';
 import type { Cast } from '../rules/monster';
+import type { Load } from './hill-map';
 import type { Look } from '../rules/look';
 import type { Hotspot } from '../game/explore';
 import type { TimeOfDay } from '../world/scenes';
@@ -64,7 +65,7 @@ export type RollBook = 'faces' | 'maps' | 'sums' | 'pupil' | 'tutor';
 export type SeedPrint = 'coffee' | 'bag' | 'seed' | 'bread' | 'flower';
 export type PaySlip = { paySlip: string; copy: 'pencil' | 'book' | 'door' };
 export type StationPrint = 'fee' | 'bike' | 'bell' | 'reply-bike' | 'reply-bell';
-export type StoryShot = ActingShot | { nightRegister: 'beds' | 'taps'; borrowed: boolean } | { stationPrint: StationPrint } | { bird: PaperBird } | { whale: WhalePage } | 'shift-insoles' | 'noon-card' | 'four-fares' | 'street-map' | { sleeve: SleeveArt } | 'truck-book' | { homeGlass: 'ink' | 'clock' } | { cakeNote: string; signed: string } | PaySlip | { barley: SeedPrint } | { rollBook: RollBook } | { stone: string } | { nameTape: 'inside' | 'outside' } | { airMail: string; from?: Mate } | { palm: string } | NewspaperShot | { crossword: 'blank' | 'light' | 'steps' } | 'first-snow' | { delaySlip: string } | { photoBack: PhotoBack } | { register: StreetName[] } | GameShot | ReceiptShot | { rescueTicket: [string, string] } | LampShot | { request: string };
+export type StoryShot = ActingShot | { nightRegister: 'beds' | 'taps'; borrowed: boolean } | { hillMap: Load } | { stationPrint: StationPrint } | { bird: PaperBird } | { whale: WhalePage } | 'shift-insoles' | 'noon-card' | 'four-fares' | 'street-map' | { sleeve: SleeveArt } | 'truck-book' | { homeGlass: 'ink' | 'clock' } | { cakeNote: string; signed: string } | PaySlip | { barley: SeedPrint } | { rollBook: RollBook } | { stone: string } | { nameTape: 'inside' | 'outside' } | { airMail: string; from?: Mate } | { palm: string } | NewspaperShot | { crossword: 'blank' | 'light' | 'steps' } | 'first-snow' | { delaySlip: string } | { photoBack: PhotoBack } | { register: StreetName[] } | GameShot | ReceiptShot | { rescueTicket: [string, string] } | LampShot | { request: string };
 export type StreetShot = 'glove' | 'star-glove' | 'first-rain' | 'last-car' | 'clearing' | 'pulse';
 /** Change the framing between pages while keeping the whole speech one save point. */
 export type Cut = { line: number; at: Pt; wide: number; reveal?: StoryObject }

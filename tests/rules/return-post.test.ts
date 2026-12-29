@@ -66,3 +66,19 @@ test.each(['door', 'ribbon'])('Birdie’s %s makes the return post alongside the
   expect(newsFromEm(card).back.join(' ')).toContain(mark);
   expect(() => importSave(JSON.stringify({ ...book, returns: [{ ...card, height: 'constructor' }] }))).toThrow();
 });
+
+test.each([
+  ['flock', 'lambs'], ['seed', 'Early Sunday'], ['plates', 'nine pictures of the dog'],
+])('Em reports on the %s the work party went back for only after the map changes hands', (load, line) => {
+  const { book, t } = post();
+  t.flags.push('last-word-rope', 'high-' + load);
+  expect(fileCard(book, t)?.hill).toBeUndefined();
+  t.flags.push('map-aboard');
+  fileCard(book, t);
+  const card = importSave(JSON.stringify(book)).returns[0]!;
+  expect(card.hill).toBe(load);
+  expect(newsFromEm(card).back.join(' ')).toContain(line);
+  for (const hill of ['constructor', ['seed'], 1]) {
+    expect(() => importSave(JSON.stringify({ ...book, returns: [{ ...card, hill }] }))).toThrow();
+  }
+});
