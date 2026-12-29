@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { SeededRng } from '../rules/core';
-import { RETURN_LIGHTS } from '../world/ferry';
+import { MOORING, RETURN_LIGHTS } from '../world/ferry';
 import { returnLamp } from './ferry';
 import { mayBell } from './mementos';
 import { batchSolids, box, cyl, mat, sign } from './solids';
@@ -219,6 +219,42 @@ function landing(rail: boolean) {
   return batchSolids(g, [boards, iron, post, trim, paper, vermilion]);
 }
 
+function mooringChain() {
+  const { at, facing } = MOORING;
+  const start = new THREE.Vector3((at.x + 1) * 2, 1.32, (at.y + 1) * 2);
+  const out = new THREE.Vector3(facing.x - at.x - 0.5, 0, facing.y - at.y - 0.5).normalize();
+  const edge = (20.35 - start.z) / out.z;
+  const pitch = 0.385, count = Math.ceil((edge + 4) / pitch);
+  const links = new THREE.InstancedMesh(new THREE.TorusGeometry(0.166, 0.054, 5, 12), mat('#ffffff'), count);
+  links.name = 'mooring-chain';
+  links.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  links.castShadow = links.receiveShadow = true;
+  const stamp = new THREE.Object3D(), along = new THREE.Vector3(1, 0, 0), tangent = new THREE.Vector3();
+  const down = new THREE.Vector3(0, -1, 0), hidden = new THREE.Matrix4().makeScale(0, 0, 0);
+  for (let i = 0; i < count; i++) links.setColorAt(i, new THREE.Color(i % 6 === 0 ? '#d98339' : i % 2 ? '#686375' : '#302c37'));
+  // Feed pairs of interlocking links into the drum. At the bell they pay out
+  // over the edge instead, with the last few links hanging below the deck.
+  function wind(shift: number) {
+    for (let i = 0; i < count; i++) {
+      const d = (i + 3) * pitch + shift;
+      if (d < 0.86) { links.setMatrixAt(i, hidden); continue; }
+      const span = Math.min(d, edge), drop = d - span, u = span / edge;
+      stamp.position.copy(start).addScaledVector(out, span);
+      stamp.position.y -= 0.93 * u + 0.37 * Math.sin(u * Math.PI) + drop;
+      tangent.copy(out).lerp(down, Math.min(1, drop * 2));
+      stamp.quaternion.setFromUnitVectors(along, tangent.normalize());
+      stamp.rotateX((i % 2) * Math.PI / 2 + 0.24);
+      stamp.scale.x = 1.66;
+      stamp.updateMatrix();
+      links.setMatrixAt(i, stamp.matrix);
+    }
+    links.instanceMatrix.needsUpdate = true;
+  }
+  wind(0);
+  links.visible = false;
+  return { links, wind, start, out, edge, repeat: 6 * pitch };
+}
+
 export function saucer(stage: THREE.Group) {
   const turtle = terrapin();
   const water = new THREE.Group(), foam = mat('#abe2cc'), glint = mat('#77c4ca');
@@ -235,11 +271,23 @@ export function saucer(stage: THREE.Group) {
     curl.rotation.y = side * (1.48 - 1.04 * u);
     curl.castShadow = false;
   }
-  stage.add(turtle.shell, landing(true), batchSolids(water, [foam, glint]));
+  const chain = mooringChain();
+  stage.add(turtle.shell, landing(true), batchSolids(water, [foam, glint]), chain.links);
   turtle.swim(0);
   let lit = 0;
   return {
-    swim: turtle.swim,
+    swim(t: number) {
+      turtle.swim(t);
+      if (chain.links.visible && lit < 3) chain.wind(-((t * 0.38) % chain.repeat));
+    },
+    castOff(actor: THREE.Group, fraction: number) {
+      const run = fraction * (0.52 + 0.48 * fraction);
+      const leap = Math.max(0, (run - 0.78) / 0.22);
+      chain.wind(fraction * (chain.edge + 4));
+      actor.position.copy(chain.start).addScaledVector(chain.out, run * (chain.edge + 3.3));
+      actor.position.y = 1.7 * Math.sin(leap * Math.PI) - 7 * leap ** 3;
+      actor.visible = fraction < 1;
+    },
     get lit() { return lit; },
     light(count: number) {
       lit = count;

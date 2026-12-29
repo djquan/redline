@@ -5,6 +5,8 @@ export const FERRY_LIGHTS = [
   { id: 'star', label: 'Star lamp', at: { x: 16, y: 8 } },
 ] as const;
 export type Beacon = typeof FERRY_LIGHTS[number]['id'];
+// The two-square capstan looks out between the star lamp and the luggage.
+export const MOORING = { at: { x: 12, y: 4 }, facing: { x: 15, y: 9.5 } } as const;
 // Inbound ferries read the landing lights in reverse.
 export const RETURN_LIGHTS = [
   { ...FERRY_LIGHTS[2], at: { x: 13, y: 7 } },

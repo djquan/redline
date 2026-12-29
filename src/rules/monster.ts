@@ -64,6 +64,8 @@ export interface Cast {
   against?: number;
   /** Where they are standing, if it matters. */
   at?: Pt;
+  /** Look toward this square for the introduction, until conversation or combat takes over. */
+  facing?: Pt;
   /** What they carry before drawing weapons. */
   holding?: { main?: string; off?: string };
 }

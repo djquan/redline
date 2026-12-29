@@ -16511,6 +16511,8 @@ test('Please Hold · return a shock, reload, then move out of the next recording
     w.end('open'); w.tale.level = 10;
     for (const f of ['saw-em', 'heard-red', 'em-cut', 'called-zero']) w.flag(f);
   }), 84, { reduceMotion: true, challenge: 'easy' });
+  await reach(page, '.dialogue:has-text("blades are vibrating") .next');
+  await expectMachine(page, 'receiver', 'Phone');
   await reach(page, '.dialogue:has-text("Your call is important") .next');
   await expect(page.locator('.dialogue')).toContainText('each word');
   await reach(page, '[data-choice=cut-first]');
@@ -18557,13 +18559,26 @@ test('leave the night ferry to the boatmen and stay on the school train', async 
   await expect.poll(async () => (await saved(page)).tale.flags).toContain('sent-launch');
 });
 
+const moored = (page: Page) => page.evaluate(() =>
+  window.redline.stage.world.getObjectByName('mooring-chain')?.visible ?? false);
+
 test('a solo passenger can light the return lamps and send Saucer downriver', async ({ page }) => {
   await page.setViewportSize({ width: 347, height: 573 });
-  await openStory(page, 'night-ferry', tale([], w => { w.end('open'); w.tale.level = 9; }), 77);
+  await openStory(page, 'night-ferry', tale([], w => { w.end('open'); w.tale.level = 9; }), 77, { pace: 2, reduceMotion: false });
   await reach(page, '[data-choice=step-aboard]');
   for (const [name, clue] of [['Star', 'point of light'], ['Gull', 'brass gull'], ['Bell', 'tremendous clang']] as const) {
     await reach(page, '.marker:has-text("' + name + ' lamp")');
+    if (name === 'Bell') {
+      await page.waitForFunction(() => {
+        const stage = window.redline.stage, hook = stage.units.get('foe-0')?.actor.root;
+        if (!hook || hook.position.z < 14) return false;
+        const p = stage.project(hook.position.clone().setY(1.3));
+        return document.elementFromPoint(p.x, p.y)?.tagName === 'CANVAS';
+      }, undefined, { timeout: 15_000 });
+    }
     await expect(page.locator('.dialogue')).toContainText(clue, { timeout: 15_000 });
+    expect(await moored(page)).toBe(name !== 'Bell');
+    if (name === 'Bell') expect(await page.evaluate(() => window.redline.stage.units.has('foe-0'))).toBe(false);
   }
   await reach(page, '[data-choice=last-pay]');
   await expect(page.locator('.dialogue')).toContainText('eight silver');
@@ -18587,6 +18602,11 @@ test('two lamps strip the Mudhook’s armour and the weaker fight survives a fol
   await reach(page, '.marker:has-text("Star lamp")');
   await expect(page.locator('.dialogue')).toContainText('point of light');
   expect(await plates()).toEqual([false, true]);
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.dialogue')).toContainText('point of light');
+  expect(await moored(page)).toBe(true);
+  expect(await plates()).toEqual([false, true]);
   await reach(page, '.marker:has-text("Gull lamp")');
   await expect(page.locator('.dialogue')).toContainText('brass gull');
   expect(await plates()).toEqual([false, false]);
@@ -18596,6 +18616,7 @@ test('two lamps strip the Mudhook’s armour and the weaker fight survives a fol
   const inspect = async () => {
     await expect(page.locator('.end:visible')).toBeVisible({ timeout: 20_000 });
     expect(await plates()).toEqual([false, false]);
+    expect(await moored(page)).toBe(false);
     expect(await page.evaluate(() => window.redline.battle!.e.get('foe-0').maxHp)).toBe(114);
     expect(await page.evaluate(() => window.redline.battle!.e.late.map(w => w.round))).toEqual([3, 4]);
   };
@@ -18612,6 +18633,9 @@ test('fight the Mudhook on a foldable, resume the battle and give the ferry a de
   await openStory(page, 'night-ferry', tale(['pip', 'ilyrene', 'grukka'], w => {
     w.end('open'); w.tale.level = 9;
   }), 31, { reduceMotion: true, challenge: 'easy' });
+  await reach(page, '.dialogue:has-text("our night ferry") .next');
+  await expectMachine(page, 'mudhook', 'Hook');
+  expect(await moored(page)).toBe(true);
   await reach(page, '[data-choice=step-aboard]');
   await reach(page, '.marker:has-text("Fight the Mudhook")');
   await reach(page, '[data-choice=fight-iron]');
@@ -19736,6 +19760,7 @@ test('Vera can tell you where your morning went before the night shift goes to t
   await reach(page, '.marker:has-text("Orange ·")');
   await reach(page, '[data-choice=pipe-orange]');
   await reach(page, '.dialogue:has-text("six minutes of hot water") .next');
+  await expectMachine(page, 'night-shift', 'Stove');
   await reach(page, '[data-choice=punch-out]');
   await reach(page, '[data-choice=ward-heat]');
   await expect(page.locator('.dialogue')).toContainText('hot towels');
@@ -20057,6 +20082,18 @@ test('the sugar tin can feed fifteen instead of returning the loan', async ({ pa
   await expect(page.locator('.story-items')).toContainText('fifteen hungry people');
 });
 
+async function expectMachine(page: Page, body: string, label: string) {
+  await expect.poll(() => page.evaluate(id => {
+    const stage = window.redline.stage, unit = stage.units.get('foe-0');
+    const model = unit?.actor.root.getObjectByName(id);
+    if (!model) return null;
+    const front = model.getWorldDirection(model.position.clone());
+    const p = stage.project(model.localToWorld(model.position.clone().set(0, 1.4, 0.4)));
+    return { visible: document.elementFromPoint(p.x, p.y)?.tagName === 'CANVAS',
+      facing: front.x + front.z > 0.55, label: unit!.pointer.querySelector('b')!.textContent };
+  }, body)).toEqual({ visible: true, facing: true, label });
+}
+
 test('the Long Table · challenge Grandfather and jam his pendulum across a reload', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 716 });
   await openStory(page, 'spillway-1', tale(['pip', 'grukka', 'maren', 'brannoch'], w => {
@@ -20065,6 +20102,11 @@ test('the Long Table · challenge Grandfather and jam his pendulum across a relo
   await reach(page, '.marker:has-text("Silver ·")');
   await reach(page, '[data-choice=pipe-silver]');
   await reach(page, '[data-choice=wind-back]');
+  await reach(page, '.dialogue:has-text("an hour of my own") .next');
+  await expectMachine(page, 'grandfather', 'Clock');
+  await reach(page, '.dialogue:has-text("second clock") .next');
+  await expect(page.locator('.speaker-name')).toHaveText('Joe Thursday');
+  await expectMachine(page, 'grandfather', 'Clock');
   await reach(page, '.dialogue:has-text("between the teeth") .next');
   await expect(page.locator('.end:visible')).toBeVisible({ timeout: 30_000 });
   await expect(page.locator('.lesson')).toContainText('Jam clock');

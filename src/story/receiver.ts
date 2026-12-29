@@ -13,7 +13,7 @@ const windowSeat = (em: Required<Speaker>) => [here(em, 'em', 10, 3, 10, 6)];
 
 function arrivals(w: World): Cast[] {
   return [
-    { id: 'receiver', ...operator, at: { x: 8, y: 1 }, hpByParty: [25, 48, 65, 79], feats: w.has('heard-red') ? ['slow-reel'] : [] },
+    { id: 'receiver', ...operator, at: { x: 8, y: 1 }, facing: { x: 10, y: 3 }, hpByParty: [25, 48, 65, 79], feats: w.has('heard-red') ? ['slow-reel'] : [] },
     { id: 'wire-eel', at: { x: 11, y: 10 }, round: 2 },
     { id: 'wire-eel', at: { x: 15, y: 5 } },
     { id: 'wire-eel', at: { x: 12, y: 8 }, round: 3 },
@@ -30,7 +30,7 @@ async function collect(d: Director, w: World, em: Required<Speaker>, cast: Cast[
     : 'You pick up the red phone. On the other side of the glass Em lifts a matching one. Something heavy bumps against the counter.');
   await d.meet(cast);
   await d.look({ x: 8.5, y: 1.5 }, 0.68);
-  await d.say(null, 'First the bells. Then the great horned head, dragging yards of brown tape behind it. There are voices on the tape. Thousands of them.');
+  await d.say(null, 'First the bells. Then the great horned head. Two reels of brown tape spin behind its ears. In the hiss you can hear thousands of people saying hello.');
   await d.say({ ...operator, to: em }, 'Your call is important to us. Please remain where you are.');
   await d.say(null, 'It says each word in a different voice. “Important” is Esther’s.');
   await d.say(operator, 'One message to collect. To hear it again, press one.');

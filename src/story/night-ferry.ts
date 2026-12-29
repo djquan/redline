@@ -1,6 +1,6 @@
 import { FIELD_LESSONS } from '../rules/field-lessons';
 import type { Cast } from '../rules/monster';
-import { RETURN_LIGHTS } from '../world/ferry';
+import { MOORING, RETURN_LIGHTS } from '../world/ferry';
 import type { Chapter, Director } from './director';
 import { here } from './number-six';
 import { as, only } from './people';
@@ -14,11 +14,11 @@ const crew = [here(FLOWERS, 'flowers', 4, 1, 6, 3), here(NICO, 'nico', 4, 2, 7, 
 const chest = { x: 15, y: 2 };
 const behindCargo = [{ x: 9, y: 4 }, { x: 9, y: 5 }, { x: 8, y: 3 }, { x: 8, y: 6 }];
 const eel: Cast = { id: 'wire-eel', hpByParty: [20, 24, 24, 26], easeBy: [0, 1] };
-const anchor = { x: 12, y: 4 };
+const anchor = MOORING.at;
 function mooring(lamps: number): Cast[] {
   const hp = (size: number) => 16 + 9 * size - (3 + size) * lamps;
   return [
-    { id: 'mudhook', at: anchor, hpByParty: [hp(1), hp(2), hp(3), hp(4)], easeBy: [2, 1] },
+    { id: 'mudhook', ...MOORING, hpByParty: [hp(1), hp(2), hp(3), hp(4)], easeBy: [2, 1] },
     { ...eel, at: { x: 14, y: 6 } },
     { ...eel, at: { x: 11, y: 2 }, round: 3 },
     { ...eel, at: { x: 15, y: 7 }, round: 4 },
@@ -39,6 +39,7 @@ async function boarding(d: Director, w: World) {
   else if (w.has('ferry-crossed')) await d.say(null, 'A notch in the edge of her shell. Exactly the shape of the bite out of your ferry pass.');
   else if (w.has('ferry-pass')) await d.say(null, 'Your paper boat paddles round and round in your pocket.');
   await d.meet(mooring(0));
+  await d.showObject('mooring-chain', true);
   await d.look({ x: 12.7, y: 4 }, 0.91);
   await d.say(null, 'A great iron anchor walks across her back, winding in a chain. Every turn of the drum pulls her a little closer to the bridge.');
   await d.say(FLOWERS, 'That thing’s putting her to bed. She’s trying to get up to the village.');
@@ -68,6 +69,7 @@ async function free(d: Director, w: World) {
   await d.scene('saucer', 'dusk');
   await d.crowd(crew);
   await d.meet(mooring(0));
+  await d.showObject('mooring-chain', true);
   await d.look({ x: 8.5, y: 3.2 }, 1.32);
   if (w.beside.length) await d.say(FLOWERS, 'That spark on the deck is a wire eel. Get the chain loose and it’ll follow it back into the river.');
   await d.say(NICO, 'See those two brass plates? The first two lamps knock them off. Makes it easier to break the Mudhook. Light all three in order and it’ll let go on its own.');
@@ -97,6 +99,7 @@ async function free(d: Director, w: World) {
       ]);
       if (pick.id === 'use-lamps') { guide = true; continue; }
       await d.crowd([]);
+      await d.showObject('mooring-chain', false);
       const cast = mooring(count);
       if (count) await d.meet(cast);
       w.afterFight(await d.fight(cast, { kind: 'leader', id: 'foe-0' }));
@@ -115,15 +118,18 @@ async function free(d: Director, w: World) {
       continue;
     }
     guide = false;
-    if (next.id === 'bell') await d.cue('bell');
-    else await d.look({ x: 12.5, y: 4.5 }, 0.7);
+    if (next.id === 'bell') {
+      await d.cue('bell');
+      await d.look({ x: 13.9, y: 7.5 }, 0.95);
+    } else await d.look({ x: 12.5, y: 4.5 }, 0.7);
     await d.ferry(++count);
     if (next.id === 'star') await d.say(null, 'A little point of light. A bolt springs loose and one of the Mudhook’s brass plates goes spinning over the rail.');
     if (next.id === 'gull') await d.say(null, 'The brass gull yawns. Off comes the second plate. The chain slips back a link.');
   }
-  await d.look({ x: 12.3, y: 4.7 }, 0.9);
-  await d.say(null, 'One tremendous clang. The Mudhook lets out the whole chain, walks to the edge and steps off.');
+  await d.showObject('mooring-chain', false);
   await d.meet([]);
+  await d.look({ x: 14.7, y: 8.9 }, 0.87);
+  await d.say(null, 'One tremendous clang. The Mudhook lets out the whole chain, walks to the edge and steps off.');
   w.flag('cast-off');
 }
 

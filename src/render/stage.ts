@@ -281,7 +281,7 @@ export class Stage {
   private gate?: ReturnType<typeof inkGate>;
   private reflections?: THREE.Texture;
   private breeze?: ReturnType<typeof partyBreeze>;
-  private terrapin?: { swim(t: number): void; light?(count: number): void; readonly lit?: number };
+  private terrapin?: { swim(t: number): void; light?(count: number): void; castOff?(actor: THREE.Group, fraction: number): void; readonly lit?: number };
   private brightTails?: (t: number) => void;
   private flood?: ReturnType<typeof millRace>;
   private printing?: ReturnType<typeof drivePress>;
@@ -918,6 +918,11 @@ export class Stage {
       this.terrapin.light(count ?? 0);
       const anchor = this.units.get('foe-0');
       if (anchor && count && count <= 2) await this.transition(animate, 0.87, shedPlates(anchor.actor.root, count));
+      const castOff = this.terrapin.castOff;
+      if (anchor && count === 3 && castOff) {
+        anchor.actor.walk();
+        await this.transition(animate, 2.4, t => castOff(anchor.actor.root, t));
+      }
       return;
     }
     if (count === null) {

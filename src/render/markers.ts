@@ -103,6 +103,13 @@ export function arrangeMarkers(labels: Label[], width: number, height: number, f
 
 /** Pick the distinguishing word for an enemy on a narrow screen. */
 function shortName(name: string) {
+  if (name === 'Grandfather') return 'Clock';
+  if (name === 'The Receiver') return 'Phone';
+  if (name === 'Mudhook') return 'Hook';
+  if (name === 'Night Shift') return 'Stove';
+  if (name === 'Red Kite') return 'Kite';
+  if (name === 'Wire Eel') return 'Eel';
+  if (name === 'Bell Ray') return 'Ray';
   if (name === 'The Conductor') return 'Vell';
   if (name === 'The Motorman') return 'Driver';
   if (name === 'The Tollkeeper') return 'Toll';

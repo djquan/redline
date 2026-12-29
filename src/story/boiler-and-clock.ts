@@ -7,7 +7,7 @@ import { TRAVELLER, as, only } from './people';
 import { relief } from './relief-shift';
 
 const firebox: Cast[] = [
-  { id: 'night-shift', hpByParty: [21, 35, 43, 58], feats: ['time-cards'], at: { x: 12, y: 6 } },
+  { id: 'night-shift', facing: { x: 13, y: 9 }, hpByParty: [21, 35, 43, 58], feats: ['time-cards'], at: { x: 12, y: 6 } },
   { id: 'ticket-hound', at: { x: 14, y: 5 } },
   { id: 'ticket-hound', at: { x: 15, y: 7 }, round: 2 },
   { id: 'red-kite', at: { x: 14, y: 2 }, round: 2 },
@@ -24,7 +24,7 @@ export const TURBINE: Chapter['play'] = async (d, w) => {
   else if (w.has('orange-reversed')) await d.say(VERA, 'When we turned the belt round, the day shift got their hours back. We came in at midnight to do the same for the rest.');
   else if (w.has('orange-forgot')) await d.say(VERA, 'I traced your morning down the pipes. Bought the ward six minutes of hot water while we got the spare boiler lit. Enough for four baths.');
   await d.meet(firebox);
-  await d.look({ x: 12, y: 5.6 }, 0.95);
+  await d.look({ x: 12.5, y: 6.4 }, 0.64);
   await d.say(null, 'A stove walks out of the dark. There are twenty-three time cards caught between the bars of the grate. Inside, twenty-three pairs of hands are still shoveling.');
   await d.say(VERA, 'All the hours the night crew fed the fire. We went home. They kept going.');
   await d.look({ x: 9.4, y: 5.4 }, 1.07);
@@ -101,7 +101,7 @@ const host: Required<Speaker> = {
   name: 'Mrs. Glass', look: { ...TRAVELLER, hair: '#e2ceaf', cloth: '#521635', accent: '#efbb48', features: ['glasses', 'mantle'] },
 };
 const collectors: Cast[] = [
-  { id: 'grandfather', at: { x: 9, y: 6 }, hpByParty: [24, 39, 55, 72], easeBy: [2, 1] },
+  { id: 'grandfather', at: { x: 9, y: 6 }, facing: { x: 10, y: 8 }, hpByParty: [24, 39, 55, 72], easeBy: [2, 1] },
   { id: 'red-kite', at: { x: 13, y: 5 } },
   { id: 'red-kite', at: { x: 13, y: 8 } },
   { id: 'red-kite', at: { x: 16, y: 6 }, round: 2 },
@@ -138,11 +138,13 @@ export const LONG_HOUR: Chapter['play'] = async (d, w) => {
   if (hour.id === 'wind-back') {
     await d.say(JOE, 'Back of the clock. They dock you a minute for every plate you chip. Ten if it’s got a little gold rim. Ever served soup on a moving train?');
     await d.say(host, 'Grandfather keeps the minutes. If you can get them out of him, I’ll put in an hour of my own.');
-    await d.crowd([]);
+    await d.crowd([here(JOE, 'joe', 10, 8, 9, 6)]);
     await d.meet(collectors);
-    await d.look({ x: 9.5, y: 6.5 }, 0.69);
-    await d.say(null, 'A door opens under the dial. Out steps a second clock in white spats. The sound of ticking fills your mouth.');
-    await d.say(null, 'Joe slides a fistful of oyster forks down the table. “He winds himself back every round. Get a fork between the teeth. And mind that pendulum!”');
+    await d.look({ x: 9.7, y: 6.8 }, 0.55);
+    const wings = w.beside.length ? ' Red wings unfold behind him.' : '';
+    await d.say(null, 'A door opens under the dial. Out steps a second clock in white spats.' + wings + ' Joe scoops up a fistful of oyster forks.');
+    await d.say(JOE, 'Catch! He winds himself back every round. Get a fork between the teeth. And mind that pendulum!');
+    await d.crowd([]);
     const result = await d.fight(collectors, { kind: 'leader', id: 'foe-0' }, undefined, 'pay-hour');
     w.afterFight(result);
     await d.crowd(waiters);
