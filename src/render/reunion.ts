@@ -1,4 +1,4 @@
-import type { Farewell, Homecoming } from '../story/director';
+import type { Farewell, Homecoming, Parting } from '../story/director';
 import * as THREE from 'three';
 import { shutEyes, type Actor } from './actor';
 import { release } from './assets';
@@ -176,6 +176,36 @@ export function emberhands(beat: Family, at: THREE.Vector3, cast: Cast, set: THR
       scarf.tick();
     },
     dispose() { scarf.dispose(); for (const leave of reset) leave(); },
+  });
+}
+
+/** At the reserved seat, a hand is offered freely. It slips away on the answer. */
+export function parting(shot: Parting, at: THREE.Vector3, cast: Cast, hero: Actor) {
+  const partner = cast.get(shot.parting)?.actor;
+  if (!partner) return;
+  const asking = shot.beat === 'plead', leaving = shot.beat === 'answer';
+  const span = 0.21 * (hero.look.scale + partner.look.scale);
+  const left = hero.takeMark(14 - span, 9.64 + span, 2.52, {});
+  const right = partner.takeMark(14 + span, 9.64 - span, -0.95, {});
+  const look = turn(partner, 'head', e(0.19, 0.07), e((partner.height - hero.height) * 0.46 - 0.12, 0.58, 0.08));
+  const eyes = turn(hero, 'head', e((hero.height - partner.height) * 0.46, -0.62), e(0.19, -0.36));
+  const offer = reachWith(hero, 'r', new THREE.Vector3(0, -1, 1));
+  const accept = reachWith(partner, 'l', new THREE.Vector3(1, -1, 0));
+  const hand = new THREE.Vector3();
+  const height = 0.475 * (hero.look.scale + partner.look.scale);
+  at.set(14, 1.21, 9.64);
+  let t = 0;
+  return closeUp(cast, [hero, partner], {
+    nameSide: 'above', framing: frame(4.58, 3.93),
+    tick(dt, still) {
+      t = still ? 2 : t + dt;
+      look(asking ? 1 : leaving ? 0.84 : smoothstep(t, 0.36, 1.24));
+      eyes(asking ? 0 : leaving ? 1 : smoothstep(t, 0.2, 0.91));
+      const away = leaving ? smoothstep(t, 0.29, 1.24) : 0;
+      offer(hand.set(14.16 - away * 0.64, height - away * 0.28, 9.87 + away * 0.56));
+      accept(hand.set(14.23 + away * 0.62, height - away * 0.34, 9.81 - away * 0.6));
+    },
+    dispose() { left(); right(); },
   });
 }
 

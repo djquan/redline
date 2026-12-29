@@ -11104,7 +11104,18 @@ for (const [mate, line] of [
   await openStory(page, 'doors', story, 7, { reduceMotion: true });
   await reach(page, '[data-choice=love]');
   const next = page.locator('.dialogue .next');
+  const apart = () => page.evaluate(m => {
+    const hand = (id: string, side: string) => {
+      const root = window.redline.stage.units.get(id)!.actor.root;
+      return root.getObjectByName('handslot' + side)!.getWorldPosition(root.position.clone());
+    };
+    return hand('you', 'r').distanceTo(hand(m, 'l'));
+  }, mate);
+  await expectCastInView(page, ['you', mate]);
+  await expect.poll(apart).toBeLessThan(0.18);
   await next.tap();
+  await expectCastInView(page, ['you', mate]);
+  await expect.poll(apart).toBeGreaterThan(0.85);
   await next.tap();
   const check = async () => {
     await expect(page.locator('.dialogue')).toContainText(line);
@@ -11200,6 +11211,7 @@ test('the exchanged seat leaves the hero on the platform after the train departs
     w.flag('cause'); w.board(18); w.heart('maren', 'together');
   }), 7, { pace: 3 });
   await reach(page, '.dialogue:has-text("Doors closing.") .next');
+  await expectCastInView(page, ['you', 'maren']);
   await page.locator('.dialogue .next').tap();
   await expect(page.locator('[data-choice=love]')).toContainText('They die in your place');
   await reach(page, '[data-choice=love]');

@@ -497,7 +497,7 @@ export const DOORS: Chapter = {
     await passItOn(d, w);
     await d.say(VOICE, 'Doors closing.');
     const love = w.sweetheart, held = hands(w), door = held >= HEAVY;
-    if (love && w.along(love)) await d.say(as(love), partingWords(love, w));
+    if (love && w.along(love)) await d.say({ ...as(love), acting: { parting: love, beat: 'plead' } }, partingWords(love, w));
     await d.look({ x: 6.45, y: 4.17 }, 0.82);
     const last = await d.choose(null, w.full ? 'Your ticket says one way. The seat’s just there.' : door ? 'Hands reach for the doors all down the platform. The last car is still in the tunnel, out of reach.' : 'The floor starts to hum. You have about as long as it takes for a pair of doors to close.', w.full ? [
       { id: 'sit', text: 'Sit down. Ride to the end of the line with them.' }, ...only(!!love && w.along(love), { id: 'love', text: `Stay standing. Give ${love ? firstName(love) : ''} your seat.`, why: 'They die in your place. You go home alive', tone: 'blood' as const }),
@@ -547,12 +547,12 @@ const STAY: Record<Mate, string> = {
 };
 function partingWords(love: Mate, w: World) {
   switch (love) {
-    case 'maren': return w.has('maren-promise') ? 'I said I wouldn’t drop it with you on the wrong side. I meant it. Whatever you’re about to do, I’m standing here.' : 'Look to your left. There. Whatever you do, that’s where I’ll be.';
-    case 'brannoch': return 'I’ve said goodbye once today already, and I found out that it can be done. Don’t you dare make me good at it.';
-    case 'grukka': return 'Give me your wrist. There. The pulse is mine. Follow it back.';
-    case 'pip': return w.has('pip-sleeve') ? 'I’ve got your sleeve. I did say. You didn’t feel it, did you?' : 'You’re going to have to take me with you. I’ve sewn our sleeves together. You didn’t feel it, did you?';
+    case 'maren': return w.has('maren-promise') ? 'I said I wouldn’t drop it with you on the wrong side. I meant it. Whatever you’re about to do, I’m standing here.' : 'I’m on your left. When you go through those doors, I’ll still be on your left.';
+    case 'brannoch': return 'I said goodbye to my wife today. Turns out I can do it. Don’t you dare make me good at it.';
+    case 'grukka': return 'Two fingers, here. Feel that? That’s my pulse. If you get lost, follow it back.';
+    case 'pip': return w.has('pip-sleeve') ? 'I’ve got your sleeve. I did say. You didn’t feel it, did you?' : 'I’ve had hold of your sleeve since we got on. You didn’t feel it, did you? I’m very good.';
     case 'fizzwick': return w.has('three-endings') ? 'It’s the third ending. I want the third ending. Please could we have the boring one?' : 'I want to be old with you. I thought I’d have time to make it rhyme.';
-    case 'ilyrene': return 'I’ve one result. I need more. I need about sixty years of them.';
+    case 'ilyrene': return 'I have one result. That’s a terrible sample. I’d like another sixty years with you, please.';
   }
 }
 
@@ -601,8 +601,9 @@ const ENDS: Record<End, Chapter['play']> = {
   },
   async exchange(d, w) {
     const love = w.sweetheart!, who = firstName(love);
-    await d.say(null, `You don’t say anything. You don’t have to. ${who} looks at the seat, and at you, and waits for you to say you didn’t mean it.`);
-    await d.say(as(love), { maren: 'It’s a post. I’ve held worse. Go on, get off. Get OFF, before I think about it.', brannoch: 'Hessa’s here. I’ll have company. Oh, love. You might have asked.', grukka: 'So that’s the end of the trail. Huh. It was me.', pip: 'The one time. The one time I’d have given it to you.', fizzwick: 'I didn’t write this one.', ilyrene: 'I did say that you’d changed the answer.' }[love]);
+    await d.look({ x: 6.45, y: 4.17 }, 0.82, { acting: { parting: love, beat: 'offer' } });
+    await d.say(null, `You squeeze ${who}’s hand and nod at the empty seat. ${who} waits for you to say you didn’t mean it.`);
+    await d.say({ ...as(love), acting: { parting: love, beat: 'answer' } }, { maren: 'It’s a post. I’ve held worse. Go on, get off. Get OFF, before I think about it.', brannoch: 'Hessa’s here. I’ll have company. Oh, love. You might have asked.', grukka: 'So that’s the end of the trail. Huh. It was me.', pip: 'You stole my whole life. You idiot. I’d have given it to you.', fizzwick: 'I didn’t write this one.', ilyrene: 'I did say that you’d changed the answer.' }[love]);
     w.flag('exchanged-' + love);
     w.bury(love); w.part(love, 'dead');
     await d.scene('metro', 'night', 'none');

@@ -61,7 +61,7 @@ import { goodbye, stillUp, underGate } from './bridge-acting';
 import { credit, fiveFingers } from './notebook';
 import { atThePool, checkRoute, offDuty, onTheStep, readFare, takePulse } from './relief';
 import { kitchenClue } from './kitchen-clue';
-import { abernathy, atWindow, emberhands, farewell, homecoming, okafors, reeds } from './reunion';
+import { abernathy, atWindow, emberhands, farewell, homecoming, okafors, parting, reeds } from './reunion';
 import { atSupper, cooking, missedDinner, supperForTwo } from './helping';
 import { coldPocket } from './one-way';
 import { lastEvening } from './last-evening';
@@ -441,6 +441,7 @@ export function performanceFor(shot: ActingShot, at: THREE.Vector3, cast: Readon
     if ('kitchen' in shot) return closeUp(cast, [], halfHouse(shot.kitchen, shot.raised, at, set));
     if ('pulling' in shot) return takeHold(at, cast, shot.pulling);
     if ('eleven' in shot) return elevenOff(at, cast, [hero, ...shot.eleven], set);
+    if ('parting' in shot) return player && parting(shot, at, cast, player.actor);
     if ('farewell' in shot) return farewell(shot.farewell, at, cast);
     if ('watch' in shot) return watchReunited(shot.watch === 'lit', at, cast);
     if ('secondPrint' in shot) return receivePhoto(shot.secondPrint, at, cast);

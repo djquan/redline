@@ -48,6 +48,7 @@ export type LastOrder = 'untouched' | 'empty' | 'another' | 'reluctant';
 export interface LampShot { lamp: true; stamp?: Stamp }
 export interface GameShot { toy: string; title: string; rule: string; stamp?: Stamp }
 export interface ReceiptShot { receipt: string; silver: number; note: string; stamp?: Stamp }
+export interface Parting { parting: Mate; beat: 'plead' | 'offer' | 'answer' }
 export type Farewell = Exclude<Mate, 'brannoch'> | 'ray' | 'vell';
 export type FetchShot = 'fetch-boy' | 'fetch-roll' | 'fetch-bluff' | 'fetch-pear';
 export type Survey = 'write' | 'pip' | 'lift';
@@ -82,7 +83,7 @@ export type ActingShot = LectureShot | { porter: PorterBeat } | 'supper-list' | 
   | 'names-at-the-wall' | 'notebook' | 'in-ink' | 'signature' | 'apology' | 'thesis' | 'five-fingers' | 'hat-off'
   | { neighbor: Neighbor } | 'len' | 'violet' | 'between-seats' | 'by-window' | 'a-story' | 'sisters' | 'neecy' | 'off-the-clock'
   | 'for-marcus' | 'for-denise' | 'another-denise' | 'missed-dinner'
-  | 'cousins' | 'two-notes' | { farewell: Farewell } | { watch: 'lit' | 'dark' }
+  | 'cousins' | 'two-notes' | Parting | { farewell: Farewell } | { watch: 'lit' | 'dark' }
   | 'six-wardens' | 'third-track' | 'other-half' | 'roll-it-out' | 'permit-for-that' | 'honest-hat' | 'know-you' | 'flash-of-red' | 'there-you-are' | 'the-other-cup' | 'at-the-bridge' | 'come-here' | 'on-her-palm'
   | 'cold-pocket' | 'pips-badge' | 'one-way' | 'chocolate-coin'
   | 'left-at-the-phone' | 'dial-home' | 'pick-up' | 'yes-love' | 'the-kitchen' | 'nine-seconds' | 'hang-up' | 'yard-line'
