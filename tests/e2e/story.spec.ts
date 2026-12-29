@@ -220,10 +220,8 @@ for (const [line, plan, after] of [
       w.tale.level = 4;
     }), 7, { reduceMotion: true, challenge: 'easy' });
     await tell(page, [...plan], async () => !!(await page.locator('.end:visible').count()));
-    if (line !== 'Silver') {
-      expect(await page.evaluate(() => window.redline.stage.units.get('maren')!.actor.grip('main')!.children
-        .some(item => item.userData.gear && item.visible))).toBe(true);
-    }
+    expect(await page.evaluate(() => window.redline.stage.units.get('maren')!.actor.grip('main')!.children
+      .some(item => item.userData.gear && item.visible))).toBe(true);
     if (line === 'Orange') {
       expect(await page.evaluate(() => [...window.redline.stage.units.keys()].some(id => id.startsWith('extra-shift-')))).toBe(false);
       await lightSignals(page);

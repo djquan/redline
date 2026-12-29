@@ -4,7 +4,7 @@ export const TRANSFERS = [
   { id: 'blue', line: 'Blue', stop: 'The Drowned Court', purpose: 'Bring back the water.' },
   { id: 'green', line: 'Green', stop: 'The Walking Orchard', purpose: 'Find the missing floor.' },
   { id: 'orange', line: 'Orange', stop: 'The Memory Works', purpose: 'Recover a stolen morning.' },
-  { id: 'silver', line: 'Silver', stop: 'The Long Table', purpose: 'Read the fine print.' },
+  { id: 'silver', line: 'Silver', stop: 'The Long Table', purpose: 'Get the deed to Number Six.' },
 ] as const;
 export type Line = typeof TRANSFERS[number]['id'];
 

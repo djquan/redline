@@ -21,7 +21,7 @@ const favors: Record<Line, string> = {
   blue: 'The cuttings will reach the surface.',
   green: 'Blue water might wake the roots.',
   orange: 'The club can pay the heat bill.',
-  silver: 'Niles might know the tune.',
+  silver: 'Try humming Ada’s tune.',
 };
 
 function advice(w: World, id: Line) {

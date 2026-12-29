@@ -15348,6 +15348,8 @@ test('Joe’s dinner · eleven seated guests, one empty place and a warm plate a
   }), 7, { reduceMotion: true, largeText: true });
   const pick = (id: string) => reach(page, '[data-choice=' + id + ']');
   const marker = (label: string) => reach(page, '.marker:has-text("' + label + '")');
+  const holdingWeapon = () => page.evaluate(() => window.redline.stage.units.get('maren')!.actor.grip('main')!.children
+    .some(item => item.userData.gear && item.visible));
   const guests = () => page.evaluate(() => {
     const { stage } = window.redline;
     return {
@@ -15358,8 +15360,18 @@ test('Joe’s dinner · eleven seated guests, one empty place and a warm plate a
     };
   });
   await pick('silver');
+  await advanceTo(page, '.dialogue:has-text("clock to strike") .next');
+  await expect.poll(() => page.evaluate(() => {
+    const { stage } = window.redline;
+    const dial = stage.world.getObjectByName('club-minute')!;
+    return [-1.47, 1.47].every(y => {
+      const p = stage.project(dial.localToWorld(dial.position.clone().set(0, y, 0)));
+      return document.elementFromPoint(p.x, p.y) === stage.renderer.domElement;
+    });
+  })).toBe(true);
   await reach(page, '.dialogue:has-text("new cook") .next');
   expect(await guests()).toEqual({ seated: 11, joe: false, apron: true, book: true, cover: true });
+  expect(await holdingWeapon()).toBe(false);
   await pick('menu');
   await pick('last-order');
   await marker('Order book');
@@ -15375,6 +15387,7 @@ test('Joe’s dinner · eleven seated guests, one empty place and a warm plate a
   await marker('The waiter');
   await expect(page.locator('.dialogue')).toContainText('Sorry about the wait');
   await expect(page.locator('.speaker-name')).toHaveText('Joe Thursday');
+  expect(await holdingWeapon()).toBe(false);
   await marker('Serve supper');
   const meal = () => page.evaluate(() => ['last-plate', 'club-potato', 'joe-place', 'joe-supper'].map(name =>
     window.redline.stage.world.getObjectByName(name)?.visible));
@@ -15396,6 +15409,26 @@ test('Joe’s dinner · eleven seated guests, one empty place and a warm plate a
   expect((await guests()).seated).toBe(12);
   await reach(page, '.dialogue:has-text("six silver") .next');
   await expect.poll(async () => (await saved(page)).tale.flags).toEqual(expect.arrayContaining(['silver-twelve', 'joe-dinner', 'punch-silver']));
+});
+
+test('the song from the furnace gets Niles home for Ada’s birthday after Continue', async ({ page }) => {
+  await page.setViewportSize({ width: 740, height: 365 });
+  await openStory(page, 'line-2', tale(['pip', 'maren'], w => {
+    w.tale.level = 4; w.end('open');
+    for (const flag of ['ada-ticket', 'punch-orange', 'orange-song', 'first-orange']) w.flag(flag);
+  }), 95, { largeText: true });
+  await reach(page, '[data-choice=silver]');
+  await reach(page, '[data-choice=hum]');
+  await expect(page.locator('.dialogue')).toContainText('Half a beat late');
+  await advanceTo(page, '[data-choice=birthday]');
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('[data-choice=transfer]')).toContainText('18 silver');
+  await reach(page, '[data-choice=birthday]');
+  await reach(page, '.dialogue:has-text("first pair of shoes") .next');
+  await expect(page.locator('.dialogue')).toContainText('name on the deed');
+  await reach(page, '.dialogue:has-text("six silver") .next');
+  await expect.poll(async () => (await saved(page)).tale.flags).toEqual(expect.arrayContaining(['silver-hum', 'silver-left', 'punch-silver']));
 });
 
 test('four tickets can be punched peacefully and both new talents chosen on a folded phone', async ({ page }) => {
