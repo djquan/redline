@@ -30,7 +30,9 @@ function check(e: Encounter) {
   const seen = new Set<string>();
   for (const c of e.creatures) {
     expect(c.hp).toBeGreaterThanOrEqual(0); expect(c.hp).toBeLessThanOrEqual(c.maxHp); expect(Number.isInteger(c.hp)).toBe(true);
-    expect(c.turn.actions).toBeGreaterThanOrEqual(0); expect(c.turn.actions).toBeLessThanOrEqual(3);
+    const borrowed = c.used.has('fastclock') && c.effects.some(effect => effect.id === 'on-loan');
+    expect(c.turn.actions).toBeGreaterThanOrEqual(0);
+    expect(c.turn.actions).toBeLessThanOrEqual(borrowed ? 4 : 3);
     if (c.caster) { expect(c.caster.focus).toBeGreaterThanOrEqual(0); expect(c.caster.slots).toBeGreaterThanOrEqual(0); }
     if (!alive(c)) continue;
     for (const p of e.cells(c)) { expect(e.grid.open(p)).toBe(true); expect(seen.has(`${p.x},${p.y}`)).toBe(false); seen.add(`${p.x},${p.y}`); }
