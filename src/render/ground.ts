@@ -682,7 +682,7 @@ function markings(s: Scene, g: Ctx, w: number) {
     contactShadows(s, g);
   }
   if (s.id === 'tidecourt') tideTiles(g, PX, s.map);
-  if (s.id === 'school' || s.id === 'depot' || s.id === 'exchange' || s.id === 'laundry' || s.id === 'market' || s.id === 'loft' || s.id === 'kitchen' || s.id === 'plover' || s.id === 'tidecourt' || s.id === 'annuity' || s.id === 'kiln' || s.id === 'tavern' || s.id === 'siding' || s.id === 'metro' || s.id === 'mall' || s.id === 'georgetown') contactShadows(s, g);
+  if (s.id === 'library' || s.id === 'school' || s.id === 'depot' || s.id === 'exchange' || s.id === 'laundry' || s.id === 'market' || s.id === 'loft' || s.id === 'kitchen' || s.id === 'plover' || s.id === 'tidecourt' || s.id === 'annuity' || s.id === 'kiln' || s.id === 'tavern' || s.id === 'siding' || s.id === 'metro' || s.id === 'mall' || s.id === 'georgetown') contactShadows(s, g);
   if (s.id === 'tavern') innFloor(g);
   if (s.id === 'lecture') { academyFloor(g); contactShadows(s, g); }
   if (s.id === 'crypt') funeralWalk(g);

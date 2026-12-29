@@ -1,3 +1,4 @@
+import type { WhalePage } from './lending-library';
 import type { SleeveArt } from './mornings';
 import type { Sleeve } from '../rules/memory-belt';
 import type { Gift, Service } from './services';
@@ -60,7 +61,7 @@ export type NewspaperShot = { thursday: string; publicCall: boolean } | 'window-
 export type RollBook = 'faces' | 'maps' | 'sums' | 'pupil' | 'tutor';
 export type SeedPrint = 'coffee' | 'bag' | 'seed' | 'bread' | 'flower';
 export type PaySlip = { paySlip: string; copy: 'pencil' | 'book' | 'door' };
-export type StoryShot = ActingShot | 'shift-insoles' | 'noon-card' | { sleeve: SleeveArt } | 'truck-book' | { homeGlass: 'ink' | 'clock' } | { cakeNote: string; signed: string } | PaySlip | { barley: SeedPrint } | { rollBook: RollBook } | { stone: string } | { nameTape: 'inside' | 'outside' } | { airMail: string; from?: Mate } | { palm: string } | NewspaperShot | { crossword: 'blank' | 'light' | 'steps' } | 'first-snow' | { delaySlip: string } | { photoBack: PhotoBack } | { register: StreetName[] } | GameShot | ReceiptShot | { rescueTicket: [string, string] } | LampShot | { request: string };
+export type StoryShot = ActingShot | { whale: WhalePage } | 'shift-insoles' | 'noon-card' | { sleeve: SleeveArt } | 'truck-book' | { homeGlass: 'ink' | 'clock' } | { cakeNote: string; signed: string } | PaySlip | { barley: SeedPrint } | { rollBook: RollBook } | { stone: string } | { nameTape: 'inside' | 'outside' } | { airMail: string; from?: Mate } | { palm: string } | NewspaperShot | { crossword: 'blank' | 'light' | 'steps' } | 'first-snow' | { delaySlip: string } | { photoBack: PhotoBack } | { register: StreetName[] } | GameShot | ReceiptShot | { rescueTicket: [string, string] } | LampShot | { request: string };
 export type StreetShot = 'glove' | 'star-glove' | 'first-rain' | 'last-car' | 'clearing' | 'pulse';
 /** Change the framing between pages while keeping the whole speech one save point. */
 export type Cut = { line: number; at: Pt; wide: number; reveal?: StoryObject }
@@ -153,7 +154,7 @@ export interface Bystander {
   /** Height above the floor for a figure on a raised prop. */
   lift?: number;
   holding?: Cast['holding'];
-  seated?: 'curb' | 'bench' | 'reader' | 'scribe' | 'timetable';
+  seated?: 'cushion' | 'reading-cushion' | 'curb' | 'bench' | 'reader' | 'scribe' | 'timetable';
   gesture?: 'cap-off' | 'salute' | 'fallen' | 'halt' | 'vote' | 'sing' | 'listen' | 'trumpet' | 'pocket' | 'buckle' | 'inhale' | 'wait' | 'track';
   /** Shift within the square to line up with the scenery, in tile units. */
   offset?: Pt;

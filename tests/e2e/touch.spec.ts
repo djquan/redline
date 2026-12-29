@@ -19865,3 +19865,49 @@ test('Milo remembers the empty hands when Denise calls about the other platform'
   await reach(page, '[data-choice=platform]');
   await expect(page.locator('.dialogue')).toContainText('my supervisor');
 });
+
+for (const [lesson, delivery] of [['all-aboard', 'song'], ['through-service', 'tram'], ['iron-rail', 'sub'], ['night-school', 'boat'], ['night-school', 'gull']] as const) {
+  test('Winnie’s library card · deliver a letter by ' + delivery, async ({ page }) => {
+    await page.setViewportSize(delivery === 'song' || delivery === 'boat' ? { width: 375, height: 636 } : { width: 751, height: 432 });
+    await openStory(page, 'first-station', tale(['pip'], w => {
+      w.end('open'); w.tale.level = 9;
+      w.grow({ you: 'night-school', pip: lesson });
+    }), 7, { reduceMotion: delivery === 'sub' });
+    const line = page.locator('.dialogue');
+    await reach(page, '[data-choice=first-tooth]');
+    await reach(page, '.dialogue:has-text("Of course.") .next');
+    await reach(page, '.marker:has-text("Miss Keene")');
+    await expect(line).toContainText('library', { timeout: 12_000 });
+    await reach(page, '.marker:has-text("Read downstairs")');
+    await expect(line).toContainText('bedtime', { timeout: 14_000 });
+    expect(await page.evaluate(() => {
+      const cast = window.redline.stage.units;
+      const cushions = [...cast.values()].filter(u => u.actor.root.getObjectByName('library-cushion'));
+      return [cushions.length, !!cast.get('extra-reader-winnie')?.actor.root.getObjectByName('library-book')];
+    })).toEqual([6, true]);
+    await reach(page, '.dialogue:has-text("Chapter One") .next');
+    await expect.poll(() => readableInsert(page, 'pearl-post')).toBe(true);
+    await line.locator('.next').tap();
+    if (lesson === 'night-school') await expect(line.locator('[data-choice^=whale-]')).toHaveCount(2);
+    else await expect(line.locator('[data-choice=whale-' + delivery + ']')).toContainText('Pip');
+    await reach(page, '[data-choice=whale-' + delivery + ']');
+    await expect.poll(() => readableInsert(page, 'pearl-' + delivery)).toBe(true);
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+    await expect.poll(() => readableInsert(page, 'pearl-' + delivery)).toBe(true);
+    await reach(page, '.dialogue:has-text("Friday") .next');
+    await page.locator('.marker:has-text("Open Number Six")').waitFor();
+    const after = (await saved(page)).tale;
+    expect(after.flags).toContain('whale-' + delivery);
+    expect(await page.evaluate(() => window.redline.stage.units.has('extra-driver'))).toBe(true);
+    await openStory(page, 'birthday', after, 7, { reduceMotion: true });
+    await reach(page, '[data-choice=sit-ten]');
+    await reach(page, '.marker:has-text("Winnie")');
+    await expect(line).toContainText('Friday', { timeout: 12_000 });
+    await line.locator('.next').tap();
+    await expect.poll(() => readableInsert(page, 'pearl-reply-' + delivery)).toBe(true);
+    await expect(line).toContainText('Dear Pearl');
+    await reach(page, '.dialogue:has-text("Monday") .next');
+    await expect.poll(async () => (await saved(page)).tale.flags).toContain('whale-reply');
+  });
+}

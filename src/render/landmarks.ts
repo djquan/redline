@@ -1,4 +1,5 @@
 import { airPump, choirWindow, lockTower, summerChair } from './tidecourt';
+import { bookCase, bookCart, readingRug } from './lending-library';
 import { seedLibrary } from './seed-library';
 import { beanPatch } from './lunch-line';
 import { greenStop, walkingPear } from './six-fifteen';
@@ -111,6 +112,7 @@ const BUILDERS: Record<string, (variant: number) => THREE.Group> = {
   'seed-library': seedLibrary, 'walking-pear': walkingPear, 'green-stop': () => greenStop(), 'bean-patch': beanPatch,
   sycamore: () => outfielder(), 'ring-toss': ringToss,
   letterpress, 'type-case': typeCase,
+  'book-case': bookCase, 'book-cart': bookCart, 'reading-rug': readingRug,
   'desk-pair': desk, 'school-board': timetable, 'classroom-door': classroomDoor, 'alarm-bell': alarmBell, 'lesson-clock': lessonClock,
   'dispatch-desk': dispatchDesk, 'iron-post': ironPost,
   'call-point': callPoint, 'listening-window': listeningWindow, 'call-bank': callBank,

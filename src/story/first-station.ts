@@ -1,4 +1,5 @@
 import type { Chapter, Director, Speaker } from './director';
+import { library } from './lending-library';
 import { SHOE } from './eleven-past';
 import { NILES } from './long-table';
 import { type End, isEnding } from './letters';
@@ -24,9 +25,14 @@ const neighbors = (w: World) => [
   ...(w.has('salt-witness') ? [here(SALT, 'salt', 13, 3, 12, 2)] : []),
 ];
 
-async function arrivals(d: Director, w: World) {
+async function upstairs(d: Director, w: World) {
   await d.scene('first', 'day');
-  await d.crowd([...bells, here(GIRL, 'driver', 8, 5, 6, 1), keene, ...neighbors(w), ...parents]);
+  const girl = w.has('met-niles') ? here(GIRL, 'driver', 6, 2, 6, 1) : here(GIRL, 'driver', 8, 5, 6, 1);
+  await d.crowd([...bells, girl, keene, ...neighbors(w), ...parents]);
+}
+
+async function arrivals(d: Director, w: World) {
+  await upstairs(d, w);
   await d.look({ x: 9, y: 1 }, 1.72);
   await d.say(null, 'First Station, upstairs. A whole street of front doors. The families are waiting in little knots, keys out, like people about to be let into a new house.');
   await d.look({ x: 7.4, y: 3.4 }, 0.98);
@@ -73,7 +79,9 @@ async function concourse(d: Director, w: World) {
     await d.look({ x: 8, y: 3.6 }, 1.4);
     const spot = await d.roam([
       { id: 'tell-mum', label: 'Mila and her mum', at: { x: 12, y: 3 }, actor: 'extra-mila', done: w.has('told-mum') },
-      { id: 'pick-up', label: 'Miss Keene · Staying late', at: keene.at, actor: keene.id, done: w.has('staying-late') },
+      w.has('staying-late')
+        ? { id: 'library', label: 'Read downstairs with Miss Keene', at: keene.at, actor: keene.id, done: w.has('whale-read') }
+        : { id: 'pick-up', label: 'Miss Keene · Staying late', at: keene.at, actor: keene.id },
       { id: 'pick-nico', label: w.has('shoe-home') ? 'Nico and Shoe' : 'Nico’s key', at: { x: 7, y: 7 }, actor: 'extra-nico', done: w.has('spare-room') },
       { id: 'six', label: 'Open Number Six', at: { x: 6, y: 0 }, height: 3.5, purpose: 'lead', gatherAt: [{ x: 8, y: 0 }, { x: 8, y: 1 }, { x: 9, y: 0 }, { x: 9, y: 1 }] },
     ]);
@@ -99,6 +107,9 @@ async function concourse(d: Director, w: World) {
       await d.say(MISS_KEENE, 'I’m going to have to learn to cook something besides lunch.');
       if (w.has('rescued-seed')) await d.say(null, 'You put her in touch with the woman from Low Fell who knows six ways of growing a potato.');
       w.flag('staying-late');
+    } else if (spot === 'library') {
+      await library(d, w);
+      await upstairs(d, w);
     } else {
       await d.look({ x: 7.4, y: 6.7 }, 0.67);
       await d.say(NICO, w.has('shoe-home') ? 'Mum said I could have a dog when I was thirty. I’ve shown her the date on the blackboard.'

@@ -94,6 +94,9 @@ export function cityPapers(t: Tale) {
   const has = (key: string) => t.flags.includes(key);
   const items = companionFavors(t).map(({ icon, name, who, text }) => ({ icon, name: name + ' · ' + who, text }));
   const link = service(t.flags);
+  if (has('whale-read')) items.push({ icon: 'note', name: has('whale-reply') ? 'Winnie’s library card' : 'An overnight loan', text: has('whale-reply')
+    ? 'Due back Friday. Underneath, in the same purple ink, RENEWED TILL MONDAY. A tiny whale sits in the loop of the D.'
+    : 'The library’s first overnight loan in forty years. Find Winnie at Ada’s party to see what happened to Pearl.' });
   if (has('rosa-map')) items.push({ icon: 'boots', name: 'Rosa’s insoles', text: has('boot-vent')
     ? 'The drawing on the right heel showed you how to vent the steam lift. Your boot has a perfect brass circle on the sole.'
     : 'Left boot to the coal room. Right boot home. A pedal in the floor of the steam lift lets the pressure out.' });

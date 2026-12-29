@@ -1,5 +1,6 @@
 import { ballPlayers, BIRD } from './birthday-photo';
 import type { Chapter, Choice, Director, Speaker } from './director';
+import { WINNIE, letter, reply } from './lending-library';
 import { SHOE } from './eleven-past';
 import { lostMorning, otherSide } from './mornings';
 import { NILES } from './long-table';
@@ -17,6 +18,7 @@ function guests(w: World, em: Required<Speaker>, game?: 'rings' | 'toys') {
     here(SYLVIE, 'sylvie', 12, 4, 10, 5), here(NILES, 'niles', 17, 4, 15, 5),
     here(NICO, 'nico', 4, 4, 3, 3), ...(w.has('shoe-home') ? [here(SHOE, 'shoe', 3, 4, 4, 4)] : []),
     here(em, 'em', 9, 6, 10, 5),
+    ...letter(w) ? [here(WINNIE, 'winnie', 8, 10, 8, 9)] : [],
     ...(game === 'toys' ? [here(ADA, 'ada', 5, 6, 5, 8), here(BIRD, 'bird', 4, 6, 5, 8)]
       : game === 'rings' ? [here(ADA, 'ada', 14, 12, 15, 9), here(BIRD, 'bird', 13, 12, 15, 9)]
       : [here(ADA, 'ada', 10, 5, 11, 5), here(BIRD, 'bird', 11, 5, 10, 5)]),
@@ -235,6 +237,7 @@ async function visit(d: Director, w: World, em: Required<Speaker>) {
         gatherAt: [{ x: 5, y: 8 }, { x: 6, y: 8 }, { x: 5, y: 9 }, { x: 6, y: 9 }],
       }] : [],
       ...lostMorning(w.tale) ? [{ id: 'party-sleeve', label: 'Em · Empty sleeve', at: { x: 9, y: 6 }, actor: 'extra-em', done: w.has('side-b') }] : [],
+      ...letter(w) ? [{ id: 'party-whale', label: 'Winnie · Chapter Two', at: { x: 8, y: 10 }, actor: 'extra-winnie', done: w.has('whale-reply') }] : [],
       { id: 'party-rings', label: 'Play ring toss', at: { x: 15, y: 9 }, height: 2.39, done: w.has('played-rings'),
         gatherAt: [{ x: 16, y: 12 }, { x: 16, y: 13 }, { x: 17, y: 12 }, { x: 17, y: 13 }] },
       { id: 'party-photo', label: 'Niles · Photograph', at: { x: 17, y: 4 }, actor: 'extra-niles', done: w.has('ball-photo') },
@@ -244,6 +247,7 @@ async function visit(d: Director, w: World, em: Required<Speaker>) {
         gatherAt: [{ x: 10, y: 6 }, { x: 11, y: 6 }, { x: 11, y: 7 }, { x: 10, y: 7 }] },
     ]);
     if (spot === 'party-cake') break;
+    if (spot === 'party-whale') await reply(d, w);
     if (spot === 'party-sleeve') await otherSide(d, w, em);
     if (spot === 'party-show') await thirdBase(d, w, em);
     if (spot === 'party-rings') await game(d, w, em);

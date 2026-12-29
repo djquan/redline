@@ -43,6 +43,7 @@ for (const id of selected.length ? selected : ids) {
       runout: [13.65, 2, 1.43],
       composing: [9.45, 2.25, 1.14],
       recess: [10.3, 5.4, 1.64],
+      library: [7.5, 4.4, 1.46],
       school: [8.35, 1.8, 1.08],
       depot: [9.6, 2.55, 1.17],
       laundry: [8.4, 1.5, 1.1],

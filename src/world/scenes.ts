@@ -825,6 +825,28 @@ export const SCENES: Record<string, Scene> = {
     backdrop: [at('rowhouse', 4, -4), at('rowhouse', 8, -4, 0, { variant: 3 }), at('rowhouse', 12, -4),
       at('pine-gold', -2, 4), at('pine-gold', 18, -3), at('pine-gold', -3, 9), at('pine-gold-small', 2, -2)],
   },
+  library: {
+    id: 'library', name: 'The Lending Library', place: 'First Station · Downstairs', world: 'rift',
+    ground: 'planks', walls: 'plaster', indoor: true, times: ['night'], sideTrip: true,
+    blurb: 'Six beds in the children’s section. Mind the book cart halfway down the aisle.',
+    starts: { party: [[3, 5, 3, 4]], foes: [[10, 3, 4, 4]] },
+    map: Array<string>(12).fill('................'),
+    props: [
+      at('classroom-door', 1, 0), at('lamp', 3, 0),
+      ...[4, 6, 8, 10].map((x, variant) => at('book-case', x, 0, 0, { variant })),
+      at('book-cart', 11, 6, 3),
+      at('lamp', 12, 0), at('armchair', 13, 1, 0, { scale: 1.3 }), at('suitcase', 14, 1),
+      ...[3, 6, 9].flatMap(y => [
+        at('bed', 0, y, 1), at('bed', 14, y, 3),
+        at('rug-oval', 0, y + 1), at('rug-oval', 14, y + 1),
+      ]),
+      at('table-bare', 7, 2, 1), at('stool', 6, 2), at('stool', 9, 2),
+      at('reading-rug', 5, 3),
+      at('armchair', 7, 10, 2), at('armchair', 8, 10, 2), at('lamp', 9, 10),
+      at('lamp', 0, 8), at('lamp', 15, 8), at('suitcase', 2, 10), at('parcel', 13, 10),
+    ],
+    lamps: [lamp(3, 0), lamp(12, 0), lamp(0, 8), lamp(15, 8), lamp(9, 10), lamp(7.5, 2, '#ffcf81', 3.5, 1.3)],
+  },
   school: {
     id: 'school', name: 'Room Nine', place: 'First Station · The practice class', world: 'rift',
     ground: 'planks', walls: 'plaster', indoor: true, times: ['day'], sideTrip: true,

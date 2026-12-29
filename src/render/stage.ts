@@ -1,3 +1,5 @@
+import { cushion } from './lending-library';
+import { whalePage } from './pearl';
 import { CastSign, signCenters } from './class-magic';
 import { post } from './sixpence';
 import { cyl, glow } from './solids';
@@ -138,6 +140,7 @@ const INDOOR: Record<string, Mood> = {
   distance: { sky: '#121328', fog: '#271831', hemi: ['#f9f1ff', '#695693', 1.49], sun: ['#ffd9ab', 1.78, [-16, 21, 13]], lamps: 37, exposure: 1.08 },
   lock: { sky: '#081929', fog: '#0b3440', hemi: ['#d6fffa', '#8d779e', 1.33], sun: ['#a7e2ff', 1.74, [14, 22, 8]], lamps: 39, exposure: 1.09 },
   first: { sky: '#19172c', fog: '#532c42', hemi: ['#fff5e5', '#8976a9', 1.58], sun: ['#ffe1ab', 2.12, [7, 15, 9]], lamps: 24, exposure: 1.04 },
+  library: { sky: '#181333', fog: '#28213f', hemi: ['#c7d7ff', '#966c83', 1.21], sun: ['#c0daff', 1.28, [-6, 15, -10]], lamps: 38, exposure: 1.08 },
   school: { sky: '#191122', fog: '#37243a', hemi: ['#fff9ec', '#b07365', 1.69], sun: ['#ffebbb', 2.42, [-11, 18, -12]], lamps: 25, exposure: 1.07 },
   depot: { sky: '#141420', fog: '#10202c', hemi: ['#c2eafa', '#77464a', 1.52], sun: ['#d0efff', 1.84, [8, 13, 16]], lamps: 34, exposure: 1.09 },
   laundry: { sky: '#051423', fog: '#12383e', hemi: ['#bbe7ef', '#68958c', 1.9], sun: ['#d9f8fc', 2.14, [10, 17, 12]], lamps: 28, exposure: 1.06 },
@@ -890,7 +893,9 @@ export class Stage {
       // The chair animation puts the hips behind the actor's origin.
       const feet = u.actor.root.position;
       feet.addScaledVector(to.sub(feet).normalize(), 0.59 * look.scale);
-      u.actor.sit(lapBook(seated, look.cloth));
+      const seat = lapBook(seated === 'reading-cushion' ? 'reader' : seated === 'cushion' ? 'bench' : seated, look.cloth);
+      if (seated === 'reading-cushion' || seated === 'cushion') seat.add(cushion(look.accent));
+      u.actor.sit(seat);
     }
   }
 
@@ -1038,6 +1043,7 @@ export class Stage {
   }
 
   perform(shot: StoryShot | { print: HTMLCanvasElement }, hero: string) {
+    if (typeof shot === 'object' && 'whale' in shot) return this.insert(whalePage(shot.whale));
     if (shot === 'shift-insoles') return this.insert(insoles());
     if (shot === 'noon-card') return this.insert(timeCard());
     if (typeof shot === 'object' && 'sleeve' in shot) return this.insert(recordSleeve(shot.sleeve));
