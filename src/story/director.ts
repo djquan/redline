@@ -46,7 +46,8 @@ export interface ReceiptShot { receipt: string; silver: number; note: string; st
 export type Farewell = Exclude<Mate, 'brannoch'> | 'ray' | 'vell';
 export type FetchShot = 'fetch-boy' | 'fetch-roll' | 'fetch-bluff' | 'fetch-pear';
 export type Survey = 'write' | 'pip' | 'lift';
-export type ActingShot = { kitchen: Line[]; raised: boolean } | FetchShot | 'still-hot' | 'twelve-lines' | 'read-back' | 'an-lunch' | 'an-address' | 'an-bard' | 'first-class' | 'map-lesson' | 'sum-lesson' | 'fox-glove' | 'tap-reply' | 'star-reply'
+export type Homecoming = 'shoes' | 'catch' | 'hold' | 'tip' | 'reply' | 'minute';
+export type ActingShot = { homecoming: Homecoming } | { kitchen: Line[]; raised: boolean } | FetchShot | 'still-hot' | 'twelve-lines' | 'read-back' | 'an-lunch' | 'an-address' | 'an-bard' | 'first-class' | 'map-lesson' | 'sum-lesson' | 'fox-glove' | 'tap-reply' | 'star-reply'
   | 'violet-reads' | 'len-reads' | 'violet-replies' | 'late-edition' | 'whistle-home'
   | 'pike' | 'pike-lit' | 'pike-oil' | { eleven: string[] } | { pulling: string[] } | { secondPrint: Mate } | 'on-three' | 'first-bed' | 'bed-asleep' | 'first-archer' | 'chalk-road' | 'blue-slate' | { artists: readonly [Mate, Mate] } | 'local-board' | { wave: string } | ClosingTime | { longTable: Mate[] } | 'one-drink' | { ale: LastOrder } | { atKettle: Recipe['id'] } | KnotsShot | CampShot | CookingShot | SupperShot | 'watch-floor' | 'clean-boots' | 'tracker' | 'dent' | 'salute' | 'chair'
   | 'dry-bank' | 'spotted-fish' | 'room-for-two' | 'bank-supper' | 'bench-supper'

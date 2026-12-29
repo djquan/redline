@@ -22421,3 +22421,40 @@ for (const [width, height, lines, pick, result] of [
   await talk.locator('.next').tap();
   await expect.poll(() => visible('survey-' + pick)).toBe(false);
 });
+
+test('One shoe off · Ada makes it up the back stairs into Sylvie’s arms', async ({ page }) => {
+  await page.setViewportSize({ width: 744, height: 380 });
+  await openStory(page, 'plover-street', tale(['pip'], w => {
+    w.end('exchange');
+    w.tale.level = 6;
+    for (const id of ['ada-ticket', 'half-key', 'plover-under']) w.flag(id);
+  }), 43, { pace: 1.25 });
+  await reach(page, '[data-choice=under]');
+  const talk = page.locator('.dialogue:visible');
+  await reach(page, '.dialogue:has-text("just got that floor back") .next');
+  await expect(talk).toContainText('Ada gets one shoe off');
+  const held = () => page.evaluate(() => {
+    const stage = window.redline.stage;
+    const mum = stage.units.get('extra-sylvie')!.actor.root, ada = stage.units.get('extra-ada')!.actor.root;
+    const back = ada.getObjectByName('chest')!.getWorldPosition(ada.position.clone());
+    const hand = (side: string) => mum.getObjectByName('hand' + side)!.getWorldPosition(mum.position.clone());
+    return !!stage.world.getObjectByName('adas-shoe') &&
+      hand('l').distanceTo(back) < 0.46 && hand('r').distanceTo(back) < 0.46;
+  });
+  await expect.poll(held).toBe(true);
+  await talk.locator('.next').tap();
+  await expect(talk).toContainText('house pitches forward');
+  await expect.poll(held).toBe(true);
+  await reach(page, '.dialogue:has-text("very cross") .next');
+  await expect(talk).toContainText('You still can');
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(talk).toContainText('You still can');
+  await expect.poll(held).toBe(true);
+  await talk.locator('.next').tap();
+  await expect(talk).toContainText('Give me a minute');
+  await expect.poll(held).toBe(true);
+  await talk.locator('.next').tap();
+  await expect(talk).toContainText('kitchen clock hasn’t moved');
+  expect(await page.evaluate(() => !!window.redline.stage.world.getObjectByName('adas-shoe'))).toBe(false);
+});

@@ -3,9 +3,9 @@ import { release } from './assets';
 import { closeUp, e, frame, turn, type Performer } from './performance';
 import { swatch } from './wardrobe';
 
-export function sneaker(name: string) {
+export function sneaker(name: string, cloth = name === 'green-boot' ? '#52bc69' : '#da332d') {
   const { oval, round, panel, cord, finish } = swatch(name);
-  const cloth = name === 'green-boot' ? '#52bc69' : '#da332d', white = '#fff7dc';
+  const white = '#fff7dc';
   oval(white, 0.207, 0.081, 0.352, 0, -0.086, 0.105);
   oval(cloth, 0.202, 0.148, 0.329, 0, -0.004, 0.098);
   round(cloth, 0.196, 0.193, 0.178, 0, 0.073, -0.016);

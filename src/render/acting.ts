@@ -28,7 +28,7 @@ import { teaWithBrannoch, teaOnTheLog } from './tea';
 import { goodbye, stillUp, underGate } from './bridge-acting';
 import { credit, fiveFingers } from './notebook';
 import { atThePool, checkRoute, offDuty, onTheStep } from './relief';
-import { atWindow, emberhands, farewell, okafors, reeds } from './reunion';
+import { atWindow, emberhands, farewell, homecoming, okafors, reeds } from './reunion';
 import { atSupper, cooking, missedDinner, supperForTwo } from './helping';
 import { coldPocket } from './one-way';
 import { lastEvening } from './last-evening';
@@ -354,6 +354,7 @@ function onTheTrain(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, her
 export function performanceFor(shot: ActingShot, at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, hero: string, set: THREE.Object3D): Performance | undefined {
   const player = cast.get(hero), elf = cast.get('ilyrene')?.actor, dean = cast.get('foe-0')?.actor;
   if (typeof shot === 'object') {
+    if ('homecoming' in shot) return homecoming(shot.homecoming, at, cast, set);
     if ('kitchen' in shot) return closeUp(cast, [], halfHouse(shot.kitchen, shot.raised, at, set));
     if ('pulling' in shot) return takeHold(at, cast, shot.pulling);
     if ('eleven' in shot) return elevenOff(at, cast, [hero, ...shot.eleven], set);

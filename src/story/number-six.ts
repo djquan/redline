@@ -98,13 +98,17 @@ export const BLUE_DOOR: Chapter = {
     const family = [here(ADA, 'ada', 6, 3, 7, 3), here(SYLVIE, 'sylvie', 7, 3, 6, 3)];
     await d.crowd(family);
     await d.look({ x: 6.6, y: 2.8 }, 0.61);
-    await d.say(SYLVIE, 'Take your shoes off. I just got that floor back.');
+    await d.say({ ...SYLVIE, to: ADA, acting: { homecoming: 'shoes' } }, 'Take your shoes off. I just got that floor back.');
+    await d.look({ x: 6.6, y: 3 }, 0.5, { acting: { homecoming: 'catch' } });
     await d.say(null, 'Ada gets one shoe off. Her mother has her by then.');
-    if (w.has('half-note')) await d.say(SYLVIE, 'I got your note. I read it till the paper gave out. I’m sorry about the coffee.');
-    if (w.has('back-stair')) await d.say(null, 'The whole house pitches forward. A cable groans outside. The neighbors have got a line around the machine. The floor settles level again.');
-    await d.say(SYLVIE, 'I was going to be very cross with you.');
-    await d.say(ADA, 'You still can.');
-    await d.say(SYLVIE, 'Give me a minute.');
+    if (w.has('half-note')) await d.say({ ...SYLVIE, acting: { homecoming: 'hold' } }, 'I got your note. I read it till the paper gave out. I’m sorry about the coffee.');
+    if (w.has('back-stair')) {
+      await d.look({ x: 6.6, y: 3 }, 0.5, { acting: { homecoming: 'tip' } });
+      await d.say(null, 'The whole house pitches forward. A cable groans outside. The neighbors have got a line around the machine. The floor settles level again.');
+    }
+    await d.say({ ...SYLVIE, to: ADA, acting: { homecoming: 'hold' } }, 'I was going to be very cross with you.');
+    await d.say({ ...ADA, to: SYLVIE, acting: { homecoming: 'reply' } }, 'You still can.');
+    await d.say({ ...SYLVIE, to: ADA, acting: { homecoming: 'minute' } }, 'Give me a minute.');
     w.flag('ada-home');
     w.did('Ada came home to her mother. The next train is coming up through their floor.');
   },

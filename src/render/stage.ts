@@ -1164,6 +1164,7 @@ export class Stage {
     if (!act) return;
     this.cutCamera = true;
     if (typeof shot === 'object' && 'pulling' in shot) return this.bounceLight(act, new THREE.Vector3(0.45, 3.15, 0.4));
+    if (typeof shot === 'object' && 'homecoming' in shot) return this.bounceLight(act, new THREE.Vector3(1.37, 1.99, 2.48));
     if (shot === 'still-hot') return this.bounceLight(act, new THREE.Vector3(1.7, 1.4, 2.25));
     if (shot === 'twelve-lines' || shot === 'read-back') return this.bounceLight(act, new THREE.Vector3(0.5, 1.3, 2.4));
     if (shot === 'violet-reads') return this.bounceLight(act, new THREE.Vector3(1.35, 1.6, 3.3));

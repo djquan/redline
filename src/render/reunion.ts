@@ -1,8 +1,10 @@
-import type { Farewell } from '../story/director';
+import type { Farewell, Homecoming } from '../story/director';
 import * as THREE from 'three';
-import type { Actor } from './actor';
+import { shutEyes, type Actor } from './actor';
+import { release } from './assets';
+import { sneaker } from './last-car';
 import { holdScarf } from './bridge-acting';
-import { closeUp, e, frame, turn, type Performance, type Performer } from './performance';
+import { closeUp, e, frame, reachWith, turn, type Performance, type Performer } from './performance';
 
 type Cast = ReadonlyMap<string, Performer>;
 const { smoothstep } = THREE.MathUtils;
@@ -181,5 +183,68 @@ export function farewell(who: Farewell, at: THREE.Vector3, cast: Cast) {
       lift(smoothstep(time, 0.32, 1.1));
     },
     dispose: reset,
+  });
+}
+
+/** Sylvie lets go of the lecture before Ada gets the other shoe off. */
+export function homecoming(beat: Homecoming, at: THREE.Vector3, cast: Cast, set: THREE.Object3D) {
+  const mother = cast.get('extra-sylvie')?.actor, child = cast.get('extra-ada')?.actor;
+  if (!mother || !child) return;
+  const apart = beat === 'shoes', last = beat === 'minute';
+  const stand = mother.takeMark(14.26, 6.84, -0.05, {});
+  const step = child.takeMark(13.99, 7.51, 2.11, {});
+  const shoe = sneaker('adas-shoe', child.look.accent), pair = sneaker('other-shoe', child.look.accent);
+  child.root.getObjectByName('footl')!.add(pair);
+  pair.rotation.x = -2.374;
+  if (apart) {
+    child.root.getObjectByName('footr')!.add(shoe);
+    shoe.rotation.x = -2.374;
+  } else {
+    shoe.scale.setScalar(child.look.scale);
+    set.add(shoe);
+  }
+  const plaits = mother.root.getObjectByName('side-plaits')!;
+  const pitch = plaits.rotation.x;
+  const look = turn(mother, 'head', e(-0.12, -0.16), e(-0.44, 0.64, 0.07));
+  const lean = turn(mother, 'spine', e(0.04), e(0.19, -0.28, -0.135));
+  const up = turn(child, 'head', e(-0.36, -0.56), beat === 'reply' ? e(-0.42, -0.96, 0.18) : e(-0.2, -1.26, 0.36));
+  const tuck = turn(child, 'spine', e(0.06), e(0.07, 0, -0.28));
+  const left = reachWith(mother, 'l', new THREE.Vector3(1, -0.66, 0.76));
+  const right = reachWith(mother, 'r', new THREE.Vector3(-1, -0.32, 0.42));
+  const cling = reachWith(child, 'l', new THREE.Vector3(-0.8, -0.52, -1));
+  const hold = reachWith(child, 'r', new THREE.Vector3(0.8, -0.5, 1));
+  const point = new THREE.Vector3();
+  let t = 0, openEyes: (() => void) | undefined, wake: (() => void) | undefined;
+  at.set(14.09, last ? 1.14 : 0.86, 7.08);
+  return closeUp(cast, [mother, child], {
+    nameSide: 'above', framing: apart ? frame(4.4, 3.47) : last ? frame(2.92, 2.39) : frame(3.53, 2.94),
+    tick(dt, still) {
+      t = still ? 2 : t + dt;
+      const run = apart ? 0 : beat === 'catch' ? smoothstep(t, 0, 0.51) : 1;
+      const settle = apart ? 0 : beat === 'catch' ? smoothstep(t, 0.27, 0.75) : 1;
+      const tip = beat === 'tip' ? smoothstep(t, 0, 0.27) - smoothstep(t, 0.43, 1.17) : 0;
+      mother.root.position.x = 14.26 + 0.37 * (1 - run);
+      child.root.position.set(13.99 - 0.59 * (1 - run), 0.079 * Math.sin(run * Math.PI), 7.51 + 0.18 * (1 - run));
+      plaits.rotation.x = pitch + 0.77 * settle;
+      look(settle); lean(settle + tip * 0.57);
+      up(settle); tuck(settle);
+      if (apart) return;
+      if (!openEyes && settle > 0.55) openEyes = shutEyes(mother);
+      if (!wake && beat !== 'reply' && settle > 0.78) wake = shutEyes(child);
+      const out = 1 - settle;
+      left(point.set(14.04 + out * 0.43, 0.65, 7.66));
+      right(point.set(13.74 - out * 0.16, 0.68, 7.56));
+      cling(point.set(14.06, 0.67 - out * 0.19, 6.83));
+      hold(point.set(14.52, 0.63 - out * 0.19, 7.03));
+      const kick = beat === 'catch' ? smoothstep(t, 0, 0.62) : 1;
+      shoe.position.set(13.7 + 0.6 * kick + tip * 0.19, 0.148 + Math.sin(kick * Math.PI) * 0.23, 7.74 + 0.19 * kick);
+      shoe.rotation.set(0, 1.16 * kick, -1.41 * kick);
+    },
+    dispose() {
+      plaits.rotation.x = pitch;
+      openEyes?.(); wake?.();
+      for (const item of [pair, shoe]) { item.removeFromParent(); release(item); }
+      stand(); step();
+    },
   });
 }
