@@ -122,6 +122,7 @@ import { carryMotion, townHall } from './town-hall';
 import { fourFares, streetMap } from './fares';
 import { nightRegister } from './night-register';
 import { flagmanPrint } from './flagman';
+import { answerMila } from './car-thirty';
 import { printersMouse } from './pica';
 import { charcoalDrawing } from './charcoal';
 import { snailBoard } from './snail-siding';
@@ -1076,6 +1077,11 @@ export class Stage {
   }
 
   perform(shot: StoryShot | { print: HTMLCanvasElement }, hero: string) {
+    if (typeof shot === 'object' && 'mileSignal' in shot) {
+      const mila = this.units.get('extra-mila'), rider = this.units.get(hero);
+      if (mila && rider) return this.insert(answerMila(shot.mileSignal, mila.actor.look, rider.actor.look));
+      return;
+    }
     if (typeof shot === 'object' && 'bird' in shot) return this.insert(paperBird(shot.bird));
     if (typeof shot === 'object' && 'whale' in shot) return this.insert(whalePage(shot.whale));
     if (shot === 'shift-insoles') return this.insert(insoles());

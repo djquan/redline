@@ -21639,3 +21639,44 @@ for (const [talent, words] of [
   await expect(page.locator('.dialogue')).toContainText(words!);
   await expect.poll(() => readableInsert(page, 'bike-envelope')).toBe(true);
 });
+
+for (const [agreement, signal, words, width, height] of [
+  ['hand', 'hand', 'red mitten', 350, 690],
+  ['wire', 'wire', 'turn away from the phone', 735, 366],
+  ['answer-rope', 'rope', 'cord goes taut', 684, 590],
+  ['watch-ahead', 'mirror', 'both feet on the ground', 388, 706],
+] as const) test('the answer from Car Thirty · ' + signal, async ({ page }) => {
+  await page.setViewportSize({ width, height });
+  await openStory(page, 'mile-zero', tale(['ilyrene'], w => {
+    w.end('open'); w.tale.level = 9; w.flag('tail-' + agreement);
+  }), 62, { reduceMotion: signal === 'wire', pace: 1.5 });
+  const step = () => page.evaluate(() => {
+    const mila = window.redline.stage.units.get('extra-mila')?.actor.root;
+    return mila?.visible && mila.position.y;
+  });
+  await expect(page.locator('.dialogue')).toContainText('last car', { timeout: 20_000 });
+  expect(await step()).toBe(1.49);
+  await reach(page, '[data-choice=acknowledge]');
+  await reach(page, '.dialogue:has-text("Brake’s holding") .next');
+  const windowOpen = async () => {
+    await expect(page.locator('.dialogue')).toContainText(words);
+    await expect.poll(() => readableInsert(page, 'car-thirty-window')).toBe(true);
+    await expect.poll(() => page.evaluate(mode => {
+      const s = window.redline.stage.world.getObjectByName('signal-' + mode);
+      return s?.visible && !!s.getObjectByName('torn-thumb');
+    }, signal)).toBe(true);
+  };
+  await windowOpen();
+  if (signal === 'mirror') {
+    await page.setViewportSize({ width: 714, height: 371 });
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+    await windowOpen();
+  }
+  await page.locator('.dialogue .next').tap();
+  await expect(page.locator('.dialogue')).toContainText('headlamps');
+  expect(await readableInsert(page, 'car-thirty-window')).toBe(false);
+  expect(await step()).toBe(1.49);
+  await reach(page, '.dialogue:has-text("Show me your feet") .next');
+  expect(await step()).toBe(0);
+});

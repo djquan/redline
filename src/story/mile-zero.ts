@@ -1,6 +1,6 @@
 import { MONSTER_LOOKS } from '../rules/data/monster-looks';
 import type { Cast } from '../rules/monster';
-import type { Chapter, Director, Speaker } from './director';
+import type { Chapter, Director, MileSignal, Speaker } from './director';
 import { student } from './driving';
 import { here } from './number-six';
 import { WORKER, as, chorus, only } from './people';
@@ -20,20 +20,26 @@ function cab(w: World) {
   return [here(GIRL, 'driver', 6, 3, 9, 1), ...(pupil ? [here(pupil, 'pupil', 5, 3, 9, 1)] : [])];
 }
 
-function promise(w: World) {
+const waiting = { ...footboard, gesture: undefined };
+
+function promise(w: World): { signal: MileSignal; text: string; reply: string } {
   if (w.has('tail-watch-ahead')) return {
+    signal: 'mirror',
     text: 'Stand very still where Mila can see you in the mirror.',
     reply: 'In the little square of silver across the gap, your reflection has both feet on the ground. You put your feet where they belong.',
   };
   if (w.has('tail-wire')) return {
+    signal: 'wire',
     text: 'Pick up Luz’s earpiece. “Car Thirty, we heard you.”',
     reply: 'There’s a sharp breath at the other end. Then you hear Mila turn away from the phone to tell somebody beside her.',
   };
   if (w.has('tail-answer-rope')) return {
+    signal: 'rope',
     text: 'Take the slack out of the cord. Tug back.',
     reply: 'The cord goes taut. A little squeeze, a little give. You keep hold until she lets go.',
   };
   return {
+    signal: 'hand',
     text: 'Put your palm against the glass. Pass it back.',
     reply: 'A hand in every window. The last hand goes up just across the gap from yours. A red mitten with a hole in the thumb.',
   };
@@ -59,9 +65,10 @@ async function brake(d: Director, w: World) {
     await d.say(GIRL, stop.id === 'reset' ? 'Take your hand off that. Only Mila can give us two.' : 'You can look as long as you want once she knows we’ve stopped.');
     await d.choose(null, 'Half a mile of train is waiting.', [{ id: 'acknowledge', text: reply.text }]);
   }
+  await d.look({ x: 5, y: -3.2 }, 0.72, { acting: { mileSignal: reply.signal } });
   await d.say(null, reply.reply);
   w.flag('heard-mila');
-  await d.crowd([...cab(w), stopping]);
+  await d.crowd([...cab(w), waiting, stopping]);
   await d.look({ x: 9, y: 1 }, 0.66);
   await d.say(null, 'The headlamps find an old man between the rails. His hand is up. The front of the car is a yard from his coat.');
   if (w.has('saw-flagman')) await d.say(null, 'Linn’s photograph. Same coat. Same hand. Even the two fingers missing from the glove.');
@@ -182,7 +189,7 @@ export const MILE_ZERO: Chapter = {
   async play(d, w) {
     await d.scene('zero', 'night');
     await d.showObject('zero-clear', true, false);
-    await d.crowd(cab(w));
+    await d.crowd([...cab(w), waiting]);
     await brake(d, w);
     await duplicate(d, w);
     await clearers(d, w);
