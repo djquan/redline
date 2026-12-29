@@ -4,6 +4,7 @@ import { whalePage } from './pearl';
 import { CastSign, signCenters } from './class-magic';
 import { post } from './sixpence';
 import { cyl, glow } from './solids';
+import { type Cab, dressCars, seatDrivers, takingTheStrain } from './school-train';
 import { rollingRoad, transferSlip } from './depot';
 import { RAIL_START, RAIL_END } from '../rules/trolley';
 import { marketLift, schoolBag } from './market-lift';
@@ -616,12 +617,21 @@ export class Stage {
     cars.visible = arriving;
   }
 
+  boardTrain(crew: Cab[]) {
+    const train = this.set.getObjectByName('school-train');
+    if (train) seatDrivers(train, crew);
+  }
+
   /** One car length past the board, then cut to the valley. */
   async schoolRun(moving: boolean, animate: boolean) {
     const cars = this.set.getObjectByName('school-train');
     if (!cars) return;
     const length = propDef('motor-car').foot[0] * UNIT;
-    await this.transition(animate, 2.1, t => { cars.position.x = moving ? length * t * t : 0; });
+    const lean = takingTheStrain(cars);
+    await this.transition(animate, 2.1, t => {
+      cars.position.x = moving ? length * t * t : 0;
+      lean(moving ? t : 0);
+    });
   }
 
   async sealGate(closed: boolean, animate: boolean) {
@@ -1364,6 +1374,11 @@ export class Stage {
       return;
     }
     if (name === 'flowers-open') { void this.openFlowers(false); return; }
+    if (visible && (name === 'adult-board' || name === 'dashboard-pears')) {
+      const train = this.set.getObjectByName('school-train');
+      if (train) dressCars(train, name);
+      return;
+    }
     if (name === 'home-board') {
       this.set.traverse(o => { if (o.name === 'home-board') o.visible = visible; });
       return;

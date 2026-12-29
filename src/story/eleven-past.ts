@@ -1,6 +1,6 @@
 import { SUTTER } from './composing';
 import type { Chapter, Director, Speaker } from './director';
-import { student } from './driving';
+import { THIRD, byCarOne, student, teachers } from './driving';
 import { MILLER } from './low-fell';
 import { SALT } from './mile-zero';
 import { SYLVIE, here } from './number-six';
@@ -16,15 +16,14 @@ export const SHOE: Required<Speaker> = {
 };
 
 async function train(d: Director, w: World) {
-  await d.scene('runout', 'day');
+  await d.scene('runout', 'day', byCarOne(w));
   await d.showObject('home-board', true);
   await d.showObject('last-brake', true, false);
-  const pupil = student(w);
-  const step = { ...here(GIRL, 'driver', 14, 3, 13, 4), lift: 1.46, offset: { x: -0.12, y: -0.67 } };
-  const crew = [step, here(FLOWERS, 'flowers', 9, 4, 10, 4),
-    here(NICO, 'nico', 10, 4, 9, 4), here(MILLER, 'pella', 11, 5, 9, 4),
+  const pupil = student(w), teacher = { ...GIRL, to: pupil };
+  const crew = [here(FLOWERS, 'flowers', 10, 4, 8, 3), here(MILLER, 'pella', 11, 5, 9, 4),
     ...(pupil ? [here(pupil, 'pupil', 13, 4, 14, 3)] : [])];
-  await d.crowd(crew);
+  const steps = teachers();
+  await d.crowd([...steps, ...crew]);
   await d.look({ x: 12, y: 3 }, 1.31);
   await d.cue('doors');
   await d.say(null, 'First Station. Forty-seven names on the list. The last passenger off the train is asleep on her mother’s shoulder.');
@@ -34,24 +33,24 @@ async function train(d: Director, w: World) {
   if (w.has('rescued-flock')) await d.say(FLOWERS, 'I’ve put the sheep in the waiting room. Give it ten minutes before you open the door.');
   else if (w.has('high-flock')) await d.say(MILLER, 'Keep that map dry. I’m going back on the first train. I’ll have those ewes down before the kettle boils.');
   await d.say(NICO, 'May drove us in. Missed the line by about a foot. Pass.');
-  await d.say(FLOWERS, 'Does that mean I’m the driver?');
-  await d.say(NICO, 'If you want. If you don’t I’ll move it up the foot and we can have the whole conversation again.');
-  await d.say(FLOWERS, 'Give us the hat.');
+  await d.say({ ...FLOWERS, to: NICO }, 'Does that mean I’m the driver?');
+  await d.say({ ...NICO, to: FLOWERS }, 'If you want. If you don’t I’ll move it up the foot and we can have the whole conversation again.');
+  await d.say({ ...FLOWERS, to: NICO }, 'Give us the hat.');
   await d.look({ x: 14, y: 3.6 }, 0.8);
-  await d.say(GIRL, 'You’ve all made a whole journey with your teachers. You can sign us off now.');
+  await d.say(teacher, 'You’ve all made a whole journey with your teachers. You can sign us off now.');
   if (w.has('pupil-mother')) {
-    await d.say(SYLVIE, 'Birdie, I’ll take the next turn. Take your time getting down. I get a fright if the step’s too far away.');
-    await d.say(GIRL, 'So do I. You go down backwards. Then you can’t see how far it is.');
+    await d.say({ ...SYLVIE, to: GIRL }, 'Birdie, I’ll take the next turn. Take your time getting down. I get a fright if the step’s too far away.');
+    await d.say(teacher, 'So do I. You go down backwards. Then you can’t see how far it is.');
   } else if (w.has('pupil-print')) {
-    await d.say(SUTTER, 'Do I put my name here?');
-    await d.say(GIRL, 'Your own. Write it out longhand.');
+    await d.say({ ...SUTTER, to: GIRL }, 'Do I put my name here?');
+    await d.say(teacher, 'Your own. Write it out longhand.');
     await d.say(null, 'He puts the stamp back in his pocket.');
   } else if (w.has('pupil-her-choice')) {
-    await d.say(ARTHUR, 'You never said what you charge for a lesson.');
-    await d.say(GIRL, 'A pencil. And I want the stamp with the little dog on it.');
-    await d.say(ARTHUR, 'Costly business. I’ll have to learn very fast.');
+    await d.say({ ...ARTHUR, to: GIRL }, 'You never said what you charge for a lesson.');
+    await d.say(teacher, 'A pencil. And I want the stamp with the little dog on it.');
+    await d.say({ ...ARTHUR, to: GIRL }, 'Costly business. I’ll have to learn very fast.');
   } else {
-    await d.say(GIRL, w.tale.ending === 'relieved' ? 'You hold a brake like you’ve done it before. I hope somebody comes to take your place too.'
+    await d.say(teacher, w.tale.ending === 'relieved' ? 'You hold a brake like you’ve done it before. I hope somebody comes to take your place too.'
       : 'Keep your fingers loose over the spring. You can let go when the wheels stop.');
     await d.say(null, 'You sign your name under hers. For the next shift, Car One is yours.');
   }
@@ -63,12 +62,15 @@ async function train(d: Director, w: World) {
     ...only(w.has('ripe-pear'), { id: 'out-pear', text: '“There’s a sink in the market. Let’s go and make a mess of it.”', why: 'A pear for the road' }),
   ]);
   w.flag(answer.id);
-  await d.crowd(crew.map(person => person.id === 'extra-driver' ? here(GIRL, 'driver', 13, 5, 14, 3) : person));
+  const down = here(GIRL, 'driver', 13, 5, 14, 3);
+  await d.crowd([...crew, down, ...steps.slice(1)]);
   await d.say(null, answer.id === 'out-hand' ? 'She misses the bottom step. You catch her. Her hand closes over two of your fingers.'
     : answer.id === 'out-wait' ? 'By the time you’ve counted every rivet on the step, she’s down. She hasn’t let go of your sleeve.'
     : answer.id === 'out-blocks' ? 'One block for each foot. The last few inches she jumps.'
     : 'She’s down before you’ve finished the sentence. She checks both elbows.');
   await d.say(GIRL, 'Look at that. Train’s still here.');
+  await d.crowd([...crew, down, here(NICO, 'nico', 9, 3, 10, 4), here(THIRD, 'third-driver', 3, 4, 5, 4)]);
+  await d.look({ x: 9, y: 4 }, 1.35);
   await d.say(null, 'The other drivers follow. Some of them have to be carried. One boy gets off, gets back on and gets off again.');
   await d.say(FLOWERS, w.has('terms-pairs') ? 'We’ll each bring somebody else along to learn the return journey. Even if it means I have to call my sister.'
     : w.has('terms-public-roll') ? 'We’ve got a meeting before the next trip. Anyone who wants their name off the roll, I’ll do that first.'

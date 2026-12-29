@@ -90,7 +90,7 @@ export function schoolCar(car = 0, returning = false) {
   }
   box(g, 4.2, 0.81, 0.07, -1.22, 4.91, 2.37, sign([{ text: 'DRIVING SCHOOL', size: 63 }], 4.2, 0.81, '#952812'));
   box(g, 2.97, 0.91, 0.07, 3.41, 2.6, 2.2, sign([{ text: car && !returning ? 'LOW FELL' : 'FIRST STATION', size: car && !returning ? 98 : 84 }], 2.97, 0.91, '#164337'));
-  if (car > 0 && car <= 3 && !returning) {
+  if (car > 0 && !returning) {
     const reverse = box(g, 2.98, 0.92, 0.07, 3.41, 2.6, 2.25, sign([{ text: 'FIRST STATION', size: 84 }], 2.98, 0.92, '#164337'));
     reverse.name = 'home-board';
     reverse.visible = false;

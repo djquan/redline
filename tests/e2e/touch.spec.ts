@@ -15990,6 +15990,9 @@ test('Mila stops the school train until the last brake lights up, even across re
     };
     return { lit: set.getObjectByName('last-brake')?.visible, red: x(1), green: x(2) };
   });
+  await expect(page.locator('.dialogue')).toContainText('Thirty motor cars');
+  await expect.poll(() => platformTeachers(page)).toEqual([1.46, 1.46, 1.46]);
+  expect(await carLoad(page)).toEqual({ pears: 6, bitten: true, adults: 0, children: 0, signs: 0 });
   await reach(page, '.dialogue:has-text("Yes, Amos") .next');
   await reach(page, '[data-choice=check-light]');
   await expect.poll(board).toEqual({ lit: false, red: 30, green: 18 });
@@ -16004,10 +16007,12 @@ test('Mila stops the school train until the last brake lights up, even across re
   await reach(page, '.dialogue:has-text("Let it up easy") .next');
   await expect(page.locator('.dialogue')).toContainText('springs sing');
   await expect.poll(board).toEqual({ lit: true, red: 42, green: 30 });
+  expect(await carLoad(page)).toEqual({ pears: 6, bitten: true, adults: 6, children: 6, signs: 0 });
   await page.reload();
   await page.getByRole('button', { name: /^Continue/ }).tap();
   await expect(page.locator('.dialogue')).toContainText('springs sing');
   await expect.poll(board).toEqual({ lit: true, red: 42, green: 30 });
+  expect(await carLoad(page)).toEqual({ pears: 6, bitten: true, adults: 6, children: 6, signs: 0 });
 });
 
 test('Low Fell on foot · recover a stamped find and lead the little chimneys home', async ({ page }) => {
@@ -16139,8 +16144,13 @@ test('at eleven past ten the classroom clock finally moves and the party reaches
     window.redline.stage.world.traverse(o => { if (o.name === 'home-board') signs.push(o.visible); });
     return signs;
   });
-  expect(boards).toEqual([true, true, true, true]);
+  expect(boards).toEqual(Array(7).fill(true));
+  expect(await platformTeachers(page)).toEqual([1.46, 1.46, 1.46]);
+  expect(await carLoad(page)).toEqual({ pears: 0, bitten: false, adults: 0, children: 0, signs: 0 });
   await reach(page, '[data-choice=out-blocks]');
+  await expect.poll(() => platformTeachers(page)).toEqual([0, 1.46, 1.46]);
+  await reach(page, '.dialogue:has-text("Train’s still here") .next');
+  await expect.poll(() => platformTeachers(page)).toEqual([0, 0, 0]);
   await reach(page, '.dialogue:has-text("You can speak now") .next');
   await reach(page, '.dialogue:has-text("got a name") .next');
   const clock = () => page.evaluate(() => {
@@ -21473,5 +21483,45 @@ for (const [answer, width, height] of [
     await expect(print).toContainText('148');
     await print.locator('canvas').scrollIntoViewIfNeeded();
     await expect(print.locator('canvas')).toBeInViewport();
+  });
+}
+
+const platformTeachers = (page: Page) => page.evaluate(() => {
+  const stage = window.redline.stage;
+  return ['driver', 'nico', 'third-driver'].map(id => stage.units.get('extra-' + id)?.actor.root.position.y);
+});
+
+const carLoad = (page: Page) => page.evaluate(() => {
+  const train = window.redline.stage.world.getObjectByName('school-train')!;
+  const count = (name: string) => train.getObjectsByProperty('name', name).filter(o => o.visible).length;
+  return { pears: count('dashboard-pear'), bitten: !!train.getObjectByName('motor-2')?.getObjectByName('bite'),
+    adults: count('volunteer-driver'), children: count('child-driver'), signs: count('adults-only') };
+});
+
+for (const [pupil, width, height] of [['student', 360, 678], ['mother', 770, 412]] as const) {
+  test('the first all-adult service · ' + pupil, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await openStory(page, 'home-service', tale(['pip'], w => {
+      w.end('forward'); w.tale.level = 10;
+      for (const f of ['pupil-' + pupil, 'em-home', 'thirty-pears', 'loft-quilt']) w.flag(f);
+    }), 75, { reduceMotion: pupil === 'mother', largeText: true });
+    await reach(page, '[data-choice=send-sign]');
+    await reach(page, '.dialogue:has-text("ADULTS ONLY") .next');
+    expect(await carLoad(page)).toEqual({ pears: 0, bitten: false, adults: 0, children: 0, signs: 6 });
+    const off = pupil === 'mother' ? 'Grown-ups' : 'You take the work party';
+    await reach(page, pupil === 'mother' ? '.dialogue:has-text("Everybody out") .next' : '.dialogue:has-text("Car One’s yours") .next');
+    const check = async () => {
+      await expect(page.locator('.dialogue')).toContainText(off);
+      expect(await carLoad(page)).toEqual({ pears: 0, bitten: false, adults: 6, children: 0, signs: 6 });
+      expect(await page.evaluate(() => {
+        const set = window.redline.stage.world;
+        return [set.getObjectByName('last-brake')?.visible, set.getObjectByName('home-board')?.visible,
+          set.getObjectByName('motor-1')?.getObjectByName('volunteer-driver')?.userData.driver];
+      })).toEqual([true, false, pupil === 'mother' ? 'Sylvie Bell' : 'Tam Ashby']);
+    };
+    await check();
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+    await check();
   });
 }

@@ -60,7 +60,8 @@ async function lastCall(d: Director, w: World) {
 
 async function oneShift(d: Director, w: World) {
   await d.scene('runout', 'night', 'solo');
-  await d.showObject('home-board', true);
+  await d.showObject('adult-board', true, false);
+  await d.showObject('last-brake', true, false);
   const pupil = student(w);
   const crew: Bystander[] = [here(FLOWERS, 'flowers', 10, 3, w.has('one-each') ? 10 : 7, w.has('one-each') ? 4 : 6), here(MILLER, 'pella', 7, 5, 9, 4)];
   if (w.has('one-each')) crew.push({ ...here(BARBARA, 'barbara', 10, 4, 10, 3), holding: { off: 'truck-book' } });
@@ -118,7 +119,10 @@ async function oneShift(d: Director, w: World) {
     await d.say(FLOWERS, 'Car One’s yours. I’ve got a pupil for you. She’ll take us back if you take us out.');
   }
   await d.scene('runout', 'night', 'none');
-  await d.look({ x: 13.5, y: 2.7 }, 1.23);
+  await d.showObject('adult-board', true, false);
+  await d.showObject('last-brake', true, false);
+  await d.showObject('board-relief', true);
+  await d.look({ x: 19, y: 2.2 }, 1.09);
   await d.cue('all-clear');
   await d.showObject('school-run', true);
   if (w.has('pupil-student')) {

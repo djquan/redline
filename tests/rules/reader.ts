@@ -128,7 +128,7 @@ export async function read(seed: number, o: { play?: Play; fullCampaign?: boolea
         if (item === 'zero-clear' && scene !== 'zero') wrong('no signal arm here');
         if (item.startsWith('fell-') && scene !== 'green') wrong('no rescue on the green here');
         if (item === 'mill-open' && scene !== 'lowfell') wrong('no floodgate here');
-        if ((item === 'last-brake' || item === 'school-run') && scene !== 'runout') wrong('not at the school train');
+        if (['last-brake', 'school-run', 'dashboard-pears', 'adult-board', 'board-lesson', 'board-relief'].includes(item) && scene !== 'runout') wrong('not at the school train');
         if ((item === 'ink-gate' || item === 'press-stopped') && scene !== 'composing') wrong('not at the print shop');
         if (['inside-handle', 'bell-extension', 'fast-mirror'].includes(item) && scene !== 'school') wrong('not in Room Nine');
         if ((item === 'supper-pot' || item === 'bread-pan') && scene !== 'siding') wrong('no cooking pot here');

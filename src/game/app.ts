@@ -1,4 +1,5 @@
 import { RAIL_START, RAIL_END } from '../rules/trolley';
+import { trainCrew } from '../story/driving';
 import { instantPhoto } from '../render/instant';
 import { isCampDetail } from '../world/camp';
 import { cloud, unavailable } from './cloud';
@@ -896,6 +897,7 @@ export class App {
   private storyObject(item: StoryObject, visible: boolean, animate = true) {
     const w = this.world!;
     if (isCampDetail(item)) this.stage.campDetail(item, visible, w.you.name);
+    else if (visible && (item === 'board-lesson' || item === 'board-relief')) this.stage.boardTrain(trainCrew(w, item === 'board-lesson'));
     else if (item === 'bread-pan' || item === 'supper-pot') this.stage.cook(item, visible, recipeFor(w.tale)?.id);
     else if (item.startsWith('stamp-press:')) {
       const id = item.slice('stamp-press:'.length);

@@ -752,7 +752,7 @@ export const SCENES: Record<string, Scene> = {
     ],
     props: [
       at('motor-car', 0, 0, 0, { variant: 3 }), at('motor-car', 6, 0, 0, { variant: 2 }), at('motor-car', 12, 0, 0, { variant: 1 }),
-      at('check-board', 14, 4), at('streetlight', 19, 4), at('mail-clock', 5, 4),
+      at('check-board', 17, 4), at('streetlight', 21, 4), at('mail-clock', 5, 4),
       at('tool-trolley', 2, 4), at('mail-cart', 7, 4), at('suitcase', 3, 5), at('parcel', 9, 4),
       at('park-bench', 9, 8), at('box', 11, 9), at('barrier', 18, 9), at('crates', 20, 8),
       at('streetlight', 2, 9), at('cardboard-box', 3, 12), at('crates', 4, 12), at('tool-trolley', 14, 12),
@@ -764,7 +764,7 @@ export const SCENES: Record<string, Scene> = {
       at('pine', 16, -3), at('pine-small', 18, -1), at('pine', 20, -2), at('pine-small', 21, -1),
     ],
     lamps: [lamp(5.6, 4.3), lamp(10.7, 3.7, '#ffdf97', 3.2, 0.56), lamp(13.3, 4.1, '#ffd469', 3.2, 0.76),
-      lamp(18.5, 2.5, '#ffe3b3', 3.2, 1.7), lamp(19, 4), lamp(3, 9), lamp(16.5, 6.8, '#a5ebfc', 2.6, 0.68)],
+      lamp(21.4, 2.5, '#ffe3b3', 3.2, 1.7), lamp(21, 4), lamp(3, 9), lamp(16.5, 6.8, '#a5ebfc', 2.6, 0.68)],
   },
   composing: {
     id: 'composing', name: 'The Composing Room', place: 'First Station · Printing works', world: 'rift',
