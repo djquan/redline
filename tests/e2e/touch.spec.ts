@@ -21261,3 +21261,83 @@ test('bring Early Sunday home on the 8:47', async ({ page }) => {
   await expect(page.locator('.dialogue')).toContainText('August');
   await expect.poll(async () => (await saved(page)).tale.flags).toContain('sunday-home');
 });
+
+for (const route of ['red', 'blue', 'retry'] as const) test('the snail siding · ' + route, async ({ page }) => {
+  const tin = route === 'blue';
+  await page.setViewportSize(tin ? { width: 710, height: 852 } : route === 'red' ? { width: 375, height: 640 } : { width: 748, height: 380 });
+  const settings = { reduceMotion: route !== 'red', largeText: route === 'retry', pace: 5 };
+  await openStory(page, 'recess', tale(['pip'], w => {
+    w.end('forward'); w.tale.level = 8;
+    if (tin) w.tale.pack = [{ id: 'snail', stamp: 'sprint', source: 'Suds on Eighth', scene: 'laundry' }];
+  }), 39, settings);
+  await reach(page, '.marker:has-text("Snail fight")');
+  const line = page.locator('.dialogue:visible');
+  await expect(line).toContainText('antennae', { timeout: 15_000 });
+  const move = async (id: string) => reach(page, '[data-choice=snail-' + id + ']');
+  const board = async (red: string, blue: string) => {
+    await expect.poll(() => page.evaluate(({ red, blue }) => {
+      const stage = window.redline.stage, group = stage.world.getObjectByName('snail-board');
+      if (!group) return null;
+      const onScreen = (name: string) => {
+        const node = group.getObjectByName(name);
+        if (!node) return false;
+        const p = stage.project(node.getWorldPosition(node.position.clone()));
+        return document.elementFromPoint(p.x, p.y) === stage.renderer.domElement;
+      };
+      return { red: onScreen('red-' + red), blue: onScreen('blue-' + blue), tin: !!group.getObjectByName('tin-snail') };
+    }, { red, blue })).toEqual({ red: true, blue: true, tin });
+  };
+  await board('leaf', 'daisy');
+  await reach(page, '.dialogue:has-text("antennae") .next');
+  await expect(line.locator('[data-choice=snail-red-ticket]')).toContainText('leaf to ticket');
+  await expect(line.locator('[data-choice=snail-blue-ticket]')).toContainText('daisy to ticket');
+  if (tin) await expect(line).toContainText('Tin Snail points to Red');
+  await board('leaf', 'daisy');
+  if (route === 'retry') {
+    await expect.poll(() => page.evaluate(() => {
+      const stage = window.redline.stage;
+      const x = (stop: string) => {
+        const node = stage.world.getObjectByName('stop-' + stop)!;
+        return stage.project(node.getWorldPosition(node.position.clone())).x;
+      };
+      return x('daisy') - x('leaf');
+    })).toBeGreaterThan(140);
+    await move('stop');
+    await reach(page, '.marker:has-text("Try the snails")');
+    await move('red-ticket');
+    await move('red-leaf');
+    await board('leaf', 'daisy');
+  }
+  await move(tin ? 'blue-ticket' : 'red-ticket');
+  await board(tin ? 'leaf' : 'ticket', tin ? 'ticket' : 'daisy');
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await board(tin ? 'leaf' : 'ticket', tin ? 'ticket' : 'daisy');
+  await move(tin ? 'red-daisy' : 'blue-leaf');
+  await move(tin ? 'blue-leaf' : 'red-daisy');
+  await expect(line).toContainText('Both across');
+  await board('daisy', 'leaf');
+  await page.locator('.open-pack').tap();
+  const transfer = page.locator('.souvenir').filter({ hasText: 'Snail transfer' });
+  await expect(transfer).toContainText(route === 'retry' ? 'Local service' : 'Three moves');
+  const ink = () => transfer.locator('canvas').evaluate((c: HTMLCanvasElement) => c.toDataURL());
+  const outbound = await ink();
+  await page.locator('.pack [data-back]').tap();
+  await reach(page, '.dialogue:has-text("ticket office") .next');
+  await expect(page.locator('.marker:has-text("Look over the fence")')).toBeVisible();
+  await expect(page.locator('.marker:has-text("snail")')).toHaveCount(0);
+  const after = (await saved(page)).tale;
+  after.level = 10;
+  await openStory(page, 'birthday', after, 19, settings);
+  await reach(page, '[data-choice=sit-ten]');
+  await reach(page, '.marker:has-text("Nico")');
+  await reach(page, '.dialogue:has-text("ticket office") .next');
+  await expect(line).toContainText('return');
+  await board('daisy', 'leaf');
+  await line.locator('.next').tap();
+  await expect(page.locator('.marker:has-text("Blow out the candles")')).toBeVisible();
+  await page.locator('.open-pack').tap();
+  await expect(transfer).toContainText('one return trip');
+  expect(await ink()).not.toBe(outbound);
+  await page.locator('.pack [data-back]').tap();
+});

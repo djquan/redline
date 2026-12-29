@@ -1,3 +1,4 @@
+import type { SnailShot } from './snail-siding';
 import type { Welcome } from './welcome';
 import type { PaperBird } from './paper-birds';
 import type { WhalePage } from './lending-library';
@@ -66,7 +67,7 @@ export type SeedPrint = 'coffee' | 'bag' | 'seed' | 'bread' | 'flower';
 export type PaySlip = { paySlip: string; copy: 'pencil' | 'book' | 'door' };
 export type StationPrint = 'fee' | 'bike' | 'bell' | 'reply-bike' | 'reply-bell';
 export type SundayShot = 'case' | 'carton' | 'boat' | 'saturday' | 'home';
-export type StoryShot = ActingShot | { earlySunday: SundayShot } | { nightRegister: 'beds' | 'taps'; borrowed: boolean } | { flagman: 'flagman-print' | 'empty-print' } | { hillMap: Load } | { stationPrint: StationPrint } | { bird: PaperBird } | { whale: WhalePage } | 'shift-insoles' | 'noon-card' | 'four-fares' | 'street-map' | { sleeve: SleeveArt } | 'truck-book' | { homeGlass: 'ink' | 'clock' } | { cakeNote: string; signed: string } | PaySlip | { barley: SeedPrint } | { rollBook: RollBook } | { stone: string } | { nameTape: 'inside' | 'outside' } | { airMail: string; from?: Mate } | { palm: string } | NewspaperShot | { crossword: 'blank' | 'light' | 'steps' } | 'first-snow' | { delaySlip: string } | { photoBack: PhotoBack } | { register: StreetName[] } | GameShot | ReceiptShot | { rescueTicket: [string, string] } | LampShot | { request: string };
+export type StoryShot = ActingShot | SnailShot | { earlySunday: SundayShot } | { nightRegister: 'beds' | 'taps'; borrowed: boolean } | { flagman: 'flagman-print' | 'empty-print' } | { hillMap: Load } | { stationPrint: StationPrint } | { bird: PaperBird } | { whale: WhalePage } | 'shift-insoles' | 'noon-card' | 'four-fares' | 'street-map' | { sleeve: SleeveArt } | 'truck-book' | { homeGlass: 'ink' | 'clock' } | { cakeNote: string; signed: string } | PaySlip | { barley: SeedPrint } | { rollBook: RollBook } | { stone: string } | { nameTape: 'inside' | 'outside' } | { airMail: string; from?: Mate } | { palm: string } | NewspaperShot | { crossword: 'blank' | 'light' | 'steps' } | 'first-snow' | { delaySlip: string } | { photoBack: PhotoBack } | { register: StreetName[] } | GameShot | ReceiptShot | { rescueTicket: [string, string] } | LampShot | { request: string };
 export type StreetShot = 'glove' | 'star-glove' | 'first-rain' | 'last-car' | 'clearing' | 'pulse';
 /** Change the framing between pages while keeping the whole speech one save point. */
 export type Cut = { line: number; at: Pt; wide: number; reveal?: StoryObject }
@@ -112,7 +113,7 @@ export type StoryObject = 'stalled-train' | 'pit-bridge' | 'exit-lights' | 'cros
   | 'sisters-aboard' | 'play-lute' | 'pocket-watch' | 'hold-doors' | 'car-power' | 'take-seat' | 'all-seated' | 'ten-minutes' | 'operator' | 'dean-cap' | 'fanfare' | 'guarded-bow' | 'curtain-call' | 'creek-crossing' | 'wolves-fed' | 'vreka-tree' | 'river-stone' | 'portcullis' | 'caught-scarf' | 'bridge-torches' | 'lowered-bows' | 'dropped-permit' | 'dreg-phone' | 'camp-cups' | 'shared-log' | 'siding-dawn' | 'siding-platform' | 'bess-note' | 'spare-key' | 'supper-pot' | 'bread-pan' | 'maren-shield' | 'paper-boat' | 'pool-boat' | 'ghost-tower' | 'toll-door' | 'lost-collar' | 'taxi-radio' | 'on-air' | 'little-crown' | 'unclaimed-minute' | 'orchard-seam' | 'orchard-door' | 'orchard-post' | 'orchard-line' | 'unclaimed-sneaker' | 'train-cars' | 'other-platform' | 'tea-cart' | 'trapped-riders' | 'rescue-door' | 'platform-alert' | 'crowded-windows' | 'train-doors';
 export interface Muster { who: Mate[]; teacher?: Mate }
 export interface Speaker { name: string; look?: Look }
-export interface Prompt extends Speaker { meter?: Fare; acting?: ActingShot; addressParty?: boolean }
+export interface Prompt extends Speaker { meter?: Fare; acting?: ActingShot | SnailShot; addressParty?: boolean }
 /** `flirt` and `blood` are marked on screen, so nobody starts a romance or a killing by accident. */
 export type Tone = 'flirt' | 'blood';
 export interface Choice { id: string; text: string; gearHint?: () => string; dish?: Recipe['id']; stamp?: Stamp; coin?: number; check?: { skill: Skill; dc: number; by?: string }; tone?: Tone; /** Why this one is on offer at all, such as your background or a friend. */ why?: string }

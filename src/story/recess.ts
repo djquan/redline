@@ -6,6 +6,7 @@ import type { Chapter, Director, Speaker } from './director';
 import { unfinishedFavors } from './network-notes';
 import { SYLVIE, here } from './number-six';
 import { TRAVELLER, WORKER, as, only } from './people';
+import { puddle, snailFight } from './snail-siding';
 import { FOURTH_ACT, GIRL } from './school';
 import type { World } from './world';
 
@@ -126,9 +127,13 @@ export const RECESS: Chapter = {
         { id: 'feet', at: { x: 8, y: 3 }, label: 'Follow the white prints', done: w.has('found-sole') },
         { id: 'rhyme', at: yard[0]!.at, actor: 'extra-driver', label: 'Learn the rhyme', height: 3.2, done: w.has('playground-song') },
         { id: 'play-train', at: yard[1]!.at, actor: 'extra-mila', label: 'Play for a pin', height: 3.2, done: w.has('played-train') },
+        w.has('snail-stop')
+          ? { id: 'snail-again', label: 'Try the snails', at: puddle, done: w.has('snail-solved') }
+          : { id: 'snail-fight', label: 'Snail fight', at: puddle, done: w.has('snail-solved') },
         { id: 'gap', at: { x: 14, y: 0 }, label: 'Look over the fence', purpose: 'lead' },
       ]);
-      if (where === 'feet') await prints(d, w);
+      if (where === 'snail-fight' || where === 'snail-again') await snailFight(d, w, MILA);
+      else if (where === 'feet') await prints(d, w);
       else if (where === 'rhyme') await rhyme(d, w);
       else if (where === 'play-train') {
         w.flag('played-train');

@@ -11,6 +11,7 @@ import { ADA } from './other-side';
 import { as, only } from './people';
 import { toys, partyGame } from './playground';
 import { NICO } from './recess';
+import { across } from './snail-siding';
 import { FOURTH_ACT } from './school';
 import type { World } from './world';
 
@@ -195,6 +196,11 @@ async function outfield(d: Director, w: World) {
     await d.say(NICO, 'I don’t like playing against her. She can get to first and keep one foot on third.');
   }
   if (w.has('spare-room')) await d.say(NICO, 'We still have that spare bed. I’ve put my name on the bottom bunk, though.');
+  if (w.has('snail-solved')) {
+    await d.say(NICO, (w.has('snail-red') ? 'Red was in the ticket office' : 'Blue was in the ticket office') + ' when I got there. By the time I got the key in the door they’d sold four tickets.');
+    await d.look({ x: 3.3, y: 3.2 }, 0.68, { acting: { snails: across, tin: w.has('snail-conductor'), party: true } });
+    await d.say(null, 'Nico unfolds a matchbox on the grass. Both passengers are waiting for the return trip.');
+  }
   w.flag('party-nico');
 }
 

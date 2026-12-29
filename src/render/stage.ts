@@ -120,6 +120,7 @@ import { carryMotion, townHall } from './town-hall';
 import { fourFares, streetMap } from './fares';
 import { nightRegister } from './night-register';
 import { flagmanPrint } from './flagman';
+import { snailBoard } from './snail-siding';
 import { earlySunday } from './early-sunday';
 import { hillMap } from './hill-map';
 import { stationPrint } from './station-print';
@@ -1067,6 +1068,7 @@ export class Stage {
     if (shot === 'shift-insoles') return this.insert(insoles());
     if (typeof shot === 'object' && 'nightRegister' in shot) return this.insert(nightRegister(shot.nightRegister, shot.borrowed));
     if (typeof shot === 'object' && 'flagman' in shot) return this.insert(showPrint(flagmanPrint(shot.flagman === 'empty-print'), shot.flagman, 3.85).view);
+    if (typeof shot === 'object' && 'snails' in shot) return this.insert(snailBoard(shot));
     if (typeof shot === 'object' && 'earlySunday' in shot) return this.insert(earlySunday(shot.earlySunday));
     if (typeof shot === 'object' && 'hillMap' in shot) return this.insert(hillMap(shot.hillMap));
     if (typeof shot === 'object' && 'stationPrint' in shot) return this.insert(stationPrint(shot.stationPrint));

@@ -1,3 +1,5 @@
+import { storyItems } from '../../src/story/pack';
+import { across, nextPassenger, vacancy, type Crossing } from '../../src/story/snail-siding';
 import { expect, test } from 'vitest';
 import { actionsFor } from '../../src/rules/actions';
 import { BOONS, FINDS } from '../../src/rules/boons';
@@ -50,4 +52,41 @@ test('leaving the chalk game early clears the clue and lets you continue the sto
   expect(trip.tale.flags).toContain('beyond-fence');
   expect(trip.tale.flags.some(f => f.startsWith('want-'))).toBe(false);
   expect(Object.values(trip.tale.finds).flat()).not.toContain('skipper');
+});
+
+for (const rider of ['red', 'blue', 'stop']) test('the snail siding · ' + rider, async () => {
+  const plan = rider === 'stop' ? ['snail-stop'] : rider === 'red'
+    ? ['snail-red-daisy', 'snail-blue-leaf', 'snail-red-ticket']
+    : ['snail-blue-leaf', 'snail-red-daisy', 'snail-blue-ticket'];
+  const travel = (quit: number) => read(327, { fullCampaign: true, through: 'birthday', quit,
+    visit: ids => ['snail-fight', 'gap', 'party-field', 'party-cake'].find(id => ids.includes(id)),
+    lean: cs => plan.find(id => cs.some(c => c.id === id)) });
+  const trip = await travel(0);
+  expect(trip.problems).toEqual([]);
+  expect((await travel(0.16)).tale).toEqual(trip.tale);
+  expect(trip.tale.flags).toEqual(expect.arrayContaining(['beyond-fence', 'party-nico', 'snail-' + rider]));
+  const ticket = storyItems(trip.tale).filter(p => p.picture === 'snails');
+  if (rider === 'stop') {
+    expect(ticket).toHaveLength(0);
+    expect(trip.tale.flags).not.toContain('snail-solved');
+  } else {
+    expect(ticket).toHaveLength(1);
+    expect(ticket[0]?.text).toContain('Three moves');
+    expect(trip.tale.flags).toContain('snail-solved');
+    expect(trip.lines.join(' ')).toContain(rider === 'red' ? 'Red was in the ticket office' : 'Blue was in the ticket office');
+  }
+});
+
+test('the Tin Snail can finish from every pair of distinct stops within three moves', () => {
+  const stops = ['leaf', 'ticket', 'daisy'] as const;
+  for (const red of stops) for (const blue of stops) {
+    if (red === blue) continue;
+    let pair: Crossing = { red, blue };
+    for (let i = 0; i < 3 && (pair.red !== across.red || pair.blue !== across.blue); i++) {
+      const stop = vacancy(pair);
+      expect([pair.red, pair.blue]).not.toContain(stop);
+      pair = { ...pair, [nextPassenger(pair)]: stop };
+    }
+    expect(pair).toEqual(across);
+  }
 });
