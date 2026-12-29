@@ -2,10 +2,9 @@ import * as THREE from 'three';
 import type { StationPrint } from '../story/director';
 import { closeup, printedFace } from './closeup';
 
-export function stationPrint(kind: StationPrint) {
-  const stack = new THREE.Group();
+function sheet(kind: StationPrint) {
   const fee = kind === 'fee', bike = kind === 'bike' || kind === 'reply-bike';
-  const sheet = printedFace(fee ? 'fee-stub' : 'notice-' + kind, new THREE.PlaneGeometry(3.9, 2.6), 975, 650, g => {
+  return printedFace(fee ? 'fee-stub' : 'notice-' + kind, new THREE.PlaneGeometry(3.9, 2.6), 975, 650, g => {
     const paper = g.createLinearGradient(0, 0, 975, 0);
     paper.addColorStop(0, '#f3d799');
     paper.addColorStop(0.495, '#fff2cb');
@@ -39,8 +38,24 @@ export function stationPrint(kind: StationPrint) {
       }
     }
   });
-  stack.add(sheet);
+}
+
+export function kioskNotice(kind: 'bike' | 'bell') {
+  const poster = sheet(kind);
+  poster.name = 'posted-' + kind;
+  poster.scale.setScalar(0.405);
+  poster.position.set(-0.52, 0.6, 0.86);
+  poster.rotation.z = -0.023;
+  poster.visible = false;
+  return poster;
+}
+
+export function stationPrint(kind: StationPrint) {
+  const stack = new THREE.Group();
+  const fee = kind === 'fee';
+  stack.add(sheet(kind));
   if (kind === 'reply-bike' || kind === 'reply-bell') {
+    const bike = kind === 'reply-bike';
     const note = printedFace(kind, new THREE.PlaneGeometry(3.54, 1.42), 885, 355, g => {
       g.fillStyle = bike ? '#cce7f3' : '#e9edce'; g.fillRect(0, 0, 885, 355);
       g.textAlign = 'center'; g.fillStyle = bike ? '#1d467c' : '#265641';

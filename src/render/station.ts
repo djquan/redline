@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { MONSTER_LOOKS } from '../rules/data/monster-looks';
+import { kioskNotice } from './station-print';
 import { operatorCap } from './uniform';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { batchSolids, box, cyl, glow, mat, sign } from './solids';
@@ -160,7 +161,7 @@ export function graniteBench() {
   return batchSolids(g, [seat, lip, foot]);
 }
 
-export function kiosk() {
+export function kiosk(variant = 0) {
   const g = new THREE.Group(), frame = mat('#4a3325'), grille = mat('#211f29'), rail = mat('#ae9f89');
   const paper = mat('#d8cfb0'), red = mat('#aa3142'), glass = mat('#3f4a51');
   box(g, 3.4, 1.2, 1.7, 0, 0, 0, frame);
@@ -178,5 +179,6 @@ export function kiosk() {
   for (const yaw of [-0.17, 0.31]) box(g, 0.42, 0.019, 0.54, yaw, 1.34, 0.53, paper).rotation.y = yaw;
   const name = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 0.45), sign([{ text: 'STATION MANAGER', size: 46 }], 3.2, 0.45, '#3a281e'));
   name.position.set(0, 2.66, 0.86); g.add(name);
+  if (variant === 1) g.add(kioskNotice('bike'), kioskNotice('bell'));
   return batchSolids(g, [frame, grille, rail, paper, red, glass]);
 }

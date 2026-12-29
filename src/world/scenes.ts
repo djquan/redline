@@ -586,7 +586,7 @@ export const SCENES: Record<string, Scene> = {
       at('call-point', 10, 2), at('granite-bench', 3, 2, 1), at('granite-bench', 18, 2, 1), at('holly', 3, 4), at('holly', 18, 4),
       at('suitcase', 2, 3), at('suitcase', 17, 3), at('tool-trolley', 19, 6),
       at('holly', 3, 10), at('holly', 18, 9), at('granite-bench', 3, 11, 1), at('granite-bench', 18, 10, 1),
-      at('suitcase', 4, 11), at('suitcase', 19, 11), at('kiosk', 10, 12), at('suitcase', 9, 12),
+      at('suitcase', 4, 11), at('suitcase', 19, 11), at('kiosk', 10, 12, 0, { variant: 1 }), at('suitcase', 9, 12),
     ],
     lamps: [lamp(7, 0.6, '#ffaa61', 2.8), lamp(13, 0.6, '#fcb152', 2.8), lamp(0.6, 7, '#ff9951', 2.8),
       lamp(11, 6, '#ffd99d', 4, 1.6), lamp(11, 12, '#c3defe', 3.9)],

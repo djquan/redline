@@ -142,6 +142,7 @@ export async function read(seed: number, o: { play?: Play; fullCampaign?: boolea
         if ((item === 'barley-bag' || item === 'barley-field') && scene !== 'siding') wrong('no furrow here');
         if (item === 'taxi-radio' && scene !== 'siding') wrong('no taxi here');
         if ((isCampDetail(item) || item === 'check-pockets' || item === 'siding-dawn' || item === 'siding-platform' || item === 'camp-cups' || item === 'bess-note' || item === 'spare-key') && scene !== 'siding') wrong('no camp here');
+        if ((item === 'posted-bike' || item === 'posted-bell') && scene !== 'first') wrong('missing station office');
         if (item === 'on-air' && scene !== 'studio') wrong('no studio here');
         if (item === 'little-crown' && scene !== 'tavern' && scene !== 'hall') wrong('no crown here');
         if ((item === 'fanfare' || item === 'guarded-bow' || item === 'curtain-call') && scene !== 'hall') wrong('no coronation here');

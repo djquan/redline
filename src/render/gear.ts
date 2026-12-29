@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { batchSolids, box, cyl, mat } from './solids';
 import { truckBook } from './truck-book';
 import { gardenRake, raisedPermit } from './georgetown';
 import { loadModel } from './assets';
@@ -17,6 +18,7 @@ type Part = [geometry: THREE.BufferGeometry, material: THREE.Material, y: number
 const rod = (r: number, h: number) => new THREE.CylinderGeometry(r, r, h, 8);
 /** Weapons without a CC0 model. Grips sit at the origin and blades point up, like the kit's. */
 const SHAPES: Record<string, () => Part[]> = {
+  notices: () => [[rod(0.134, 1.04), bone, 0.14], [rod(0.14, 0.055), wood, 0.39], [rod(0.14, 0.055), wood, -0.12]],
   chalk: () => [[rod(0.055, 0.51), new THREE.MeshBasicMaterial({ color: '#fffdeb' }), 0.11]],
   club: () => [[new THREE.CylinderGeometry(0.15, 0.07, 1.3, 8), wood, 0.4]],
   mace: () => [[rod(0.05, 1.1), wood, 0.3], [new THREE.IcosahedronGeometry(0.2, 0), steel, 0.95]],
@@ -137,9 +139,31 @@ export function longbow(strung = true) {
   return g;
 }
 
+function pastePail() {
+  const g = new THREE.Group(), enamel = mat('#c4472e'), rim = mat('#263048'), paste = mat('#fff4cf'), bristle = mat('#efbc76');
+  g.name = 'paste-pail';
+  cyl(g, 0.279, 0.221, 0.36, 0, -0.61, 0, enamel);
+  cyl(g, 0.29, 0.29, 0.048, 0, -0.285, 0, rim);
+  cyl(g, 0.26, 0.26, 0.022, 0, -0.247, 0, paste);
+  cyl(g, 0.23, 0.23, 0.033, 0, -0.616, 0, rim);
+  const bail = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.023, 6, 12, Math.PI), rim);
+  bail.position.y = -0.28;
+  bail.castShadow = bail.receiveShadow = true;
+  g.add(bail);
+  const brush = new THREE.Group();
+  brush.position.set(0, -0.26, 0.14); brush.rotation.x = 0.81;
+  box(brush, 0.07, 0.39, 0.07, 0, 0, 0, bristle);
+  box(brush, 0.18, 0.096, 0.082, 0, 0.38, 0, rim);
+  box(brush, 0.18, 0.13, 0.081, 0, 0.476, 0, bristle);
+  box(brush, 0.19, 0.054, 0.089, 0, 0.579, 0, paste);
+  g.add(brush);
+  return batchSolids(g, [enamel, rim, paste, bristle]);
+}
+
 export async function buildGear(model: string): Promise<THREE.Object3D | null> {
   if (model === 'bow') return longbow();
   if (model === 'glaive') return glaive();
+  if (model === 'paste-pail') return pastePail();
   if (model === 'truck-book') return truckBook();
   if (model === 'permit-sign') return raisedPermit();
   if (model === 'garden-rake') return gardenRake();

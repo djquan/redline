@@ -19,26 +19,32 @@ const printer: Required<Speaker> = {
 };
 const paid = (w: World) => w.has('print-bike') || w.has('print-bell');
 const canPay = (w: World) => w.has('salt-witness') && w.has('salt-debt') && !paid(w);
-const parents = crowd(10, [14, 1, 4, 5], { x: 10, y: 4 }).map((p, i) => ({ ...p, id: 'extra-family-' + i }));
+const parents = crowd(10, [15, 1, 3, 6], { x: 10, y: 4 }).map((p, i) => ({ ...p, id: 'extra-family-' + i }));
 const keene = here(MISS_KEENE, 'keene', 4, 5, 7, 4);
 const bells = [
   here(NILES, 'niles', 6, 1, 6, 2), here(ADA, 'ada', 5, 3, 6, 2), here(SYLVIE, 'sylvie', 8, 2, 6, 2),
 ];
-const neighbors = (w: World) => [
+type NoticeStage = 'waiting' | 'handoff' | 'delivery';
+const neighbors = (w: World, round: NoticeStage = 'waiting') => [
   here(NICO, 'nico', 7, 7, 8, 6), ...(w.has('shoe-home') ? [here(SHOE, 'shoe', 8, 6, 7, 7)] : []),
   here(MILA, 'mila', 12, 3, 12, 2), here(mother, 'mother', 12, 2, 12, 3),
-  ...(canPay(w) ? [here(printer, 'doolan', 13, 2, 13, 3)] : []),
-  ...(w.has('salt-witness') && !paid(w) ? [here(SALT, 'salt', 13, 3, 12, 2)] : []),
+  ...(canPay(w) ? [{ ...here(printer, 'doolan', 13, 2, 13, 3),
+    ...(round === 'waiting' && { holding: { off: 'paste-pail' } }),
+  }] : []),
+  ...(w.has('salt-witness') && !paid(w) ? [{ ...here(SALT, 'salt', 13, 3, 12, 2),
+    ...(round !== 'waiting' && { holding: { off: 'paste-pail', ...(round === 'delivery' && { main: 'notices' }) } }),
+  }] : []),
 ];
 
 async function upstairs(d: Director, w: World) {
   await d.scene('first', 'day');
+  if (paid(w)) await d.showObject(w.has('print-bike') ? 'posted-bike' : 'posted-bell', true);
   await families(d, w);
 }
 
-async function families(d: Director, w: World) {
+async function families(d: Director, w: World, round: NoticeStage = 'waiting') {
   const girl = w.has('met-niles') ? here(GIRL, 'driver', 6, 2, 6, 1) : here(GIRL, 'driver', 8, 5, 6, 1);
-  await d.crowd([...bells, girl, keene, ...neighbors(w), ...parents]);
+  await d.crowd([...bells, girl, keene, ...neighbors(w, round), ...parents]);
 }
 
 async function arrivals(d: Director, w: World) {
@@ -90,10 +96,12 @@ async function sixthSilver(d: Director, w: World) {
   await d.say(SALT, 'That fellow from the print shop. The one who lent me the silver. He’s standing right there with a bucket of paste.');
   await d.look(desk, 0.64, { acting: { stationPrint: 'fee' } });
   await d.say(null, 'At the foot of your receipt, in pencil. “One short. S. Doolan to make it up.”');
-  await d.look({ x: 13, y: 2.2 }, 0.5);
-  await d.say(printer, 'I lent you my dinner money. You were going to put the notices up for me so I could get home for tea.');
-  await d.say(SALT, 'Give me the bucket, Sid.');
-  await d.say(null, 'Sid hangs the brush on one of Salt’s buttons. He keeps a little press in the lid of his case.');
+  await d.look({ x: 13, y: 2.2 }, 0.4);
+  await d.say({ ...printer, to: SALT }, 'I lent you my dinner money. You were going to put the notices up for me so I could get home for tea.');
+  await d.say({ ...SALT, to: printer }, 'Give me the bucket, Sid.');
+  await families(d, w, 'handoff');
+  await d.look({ x: 13, y: 2.7 }, 0.32);
+  await d.say(null, 'Sid hands over the bucket, brush and all. He unbuttons a pocket of his yellow coat. Inside, a tiny printing press.');
   await d.look(desk, 0.64);
   await d.say(printer, 'I can fit one more in tonight. Goes up at every stop. Anything you’d like to say?');
   await d.say(MILA, 'He could tell them I did ring. Or could I put in for lessons?');
@@ -108,8 +116,13 @@ async function sixthSilver(d: Director, w: World) {
   await d.look(desk, 0.64, { acting: { stationPrint: bike ? 'bike' : 'bell' } });
   await d.say(null, bike ? 'Wanted. Someone to teach me to ride a bicycle. Must be able to run the length of our street. Mila, Room Nine.'
     : 'Correction. The driver of Car Thirty rang for help. I had her bell disconnected. Enoch Salt, Superintendent.');
-  await d.look(desk, 0.64);
-  await d.say(null, 'Salt goes down the steps with thirty copies under his arm. The brush leaves a dab of paste on each step.');
+  await families(d, w, 'delivery');
+  await d.look({ x: 12.5, y: 8.3 }, 1.36);
+  await d.walk('extra-salt', [{ x: 13, y: 10 }, { x: 13, y: 13 }, { x: 12, y: 13 }]);
+  await d.look({ x: 11.5, y: 12.8 }, 0.37);
+  await d.showObject(bike ? 'posted-bike' : 'posted-bell', true);
+  await d.say(null, bike ? 'Salt puts the first copy up at the station office. A dab of paste on each corner. He stands back to see how it looks from the height of a bicycle.'
+    : 'Salt puts the first copy up at the station office. He brushes a little extra paste under his name.');
   w.flag(pick.id);
   w.did(bike ? 'Salt put up Mila’s ad for a bicycle teacher at every stop.' : 'Salt signed a public correction. Mila did ring for help.');
 }

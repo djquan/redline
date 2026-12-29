@@ -20555,6 +20555,18 @@ for (const ink of ['bike', 'bell']) test('The sixth silver · post the ' + ink +
   await reach(page, '.dialogue:has-text("counts them") .next');
   await reach(page, '.marker:has-text("Mila and her mum")');
   await expect(page.locator('.dialogue')).toContainText('bell disconnected');
+  const pail = () => page.evaluate(() => {
+    const { stage } = window.redline;
+    return ['extra-doolan', 'extra-salt'].flatMap(id => {
+      const actor = stage.units.get(id)?.actor;
+      const pot = actor?.root.getObjectByName('paste-pail');
+      if (!actor || !pot) return [];
+      const grip = actor.grip('off')!.getWorldPosition(pot.position.clone());
+      const bail = pot.getWorldPosition(pot.position.clone());
+      const base = pot.localToWorld(pot.position.clone().set(0, -0.55, 0));
+      return [{ id, hung: bail.distanceTo(grip) < 0.01 && bail.y > base.y + 0.48 && base.y > 0 }];
+    });
+  });
   await reach(page, '.marker:has-text("The sixth silver")');
   await expect(page.locator('.dialogue')).toContainText('print shop');
   await page.locator('.dialogue .next').tap();
@@ -20566,6 +20578,9 @@ for (const ink of ['bike', 'bell']) test('The sixth silver · post the ' + ink +
     const printer = stage.project(stage.middle('extra-doolan'));
     return heroes.every(c => stage.project(stage.middle(c.id)).x < printer.x - 35);
   })).toBe(true);
+  await expect.poll(pail).toEqual([{ id: 'extra-doolan', hung: true }]);
+  await reach(page, '.dialogue:has-text("Give me the bucket") .next');
+  await expect.poll(pail).toEqual([{ id: 'extra-salt', hung: true }]);
   await reach(page, '[data-choice=print-' + ink + ']');
   await reach(page, '.dialogue:has-text("pin it up") .next');
   const copy = bike ? 'bicycle' : 'disconnected';
@@ -20575,8 +20590,33 @@ for (const ink of ['bike', 'bell']) test('The sixth silver · post the ' + ink +
   await page.getByRole('button', { name: /^Continue/ }).tap();
   await expect(page.locator('.dialogue')).toContainText(copy);
   await expect.poll(() => readableInsert(page, 'notice-' + ink)).toBe(true);
-  await reach(page, '.dialogue:has-text("paste") .next');
+  await expect.poll(pail).toEqual([{ id: 'extra-salt', hung: true }]);
+  const posted = () => page.evaluate(() => {
+    const { stage } = window.redline;
+    const salt = stage.units.get('extra-salt')?.actor.root;
+    const notices = ['bike', 'bell'].filter(id => stage.world.getObjectByName('posted-' + id)?.visible);
+    return { at: salt && [salt.position.x, salt.position.z], notices };
+  });
+  expect((await posted()).notices).toEqual([]);
+  await page.locator('.dialogue .next').tap();
+  await expect(page.locator('.dialogue')).toContainText('paste', { timeout: 12_000 });
+  await expect.poll(posted).toEqual({ at: [25, 27], notices: [ink] });
+  await expect.poll(() => page.evaluate(kind => {
+    const stage = window.redline.stage;
+    const paper = stage.world.getObjectByName('posted-' + kind)!;
+    const pt = stage.project(paper.getWorldPosition(paper.position.clone()));
+    const roll = stage.units.get('extra-salt')!.actor.grip('main')?.getObjectByName('notices');
+    return !!roll && document.elementFromPoint(pt.x, pt.y) === stage.renderer.domElement;
+  }, ink)).toBe(true);
+  await expect.poll(pail).toEqual([{ id: 'extra-salt', hung: true }]);
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.dialogue')).toContainText('paste');
+  expect(await posted()).toEqual({ at: [25, 27], notices: [ink] });
+  await page.locator('.dialogue .next').tap();
   await expect(page.locator('.marker:has-text("Open Number Six")')).toBeVisible();
+  expect(await pail()).toEqual([]);
+  expect((await posted()).notices).toEqual([ink]);
   await expect(page.locator('.marker:has-text("The sixth silver")')).toHaveCount(0);
   await page.locator('.open-pack').tap();
   await page.locator('.pack-views').getByText('Story').tap();

@@ -109,6 +109,7 @@ export class Actor {
   private ward?: THREE.Group;
   private seated?: THREE.Group;
   private watch?: THREE.Group;
+  private pail?: THREE.Object3D;
   private strumming?: THREE.Object3D;
   private strumTime = 0;
   private trick?: DogCue;
@@ -225,6 +226,7 @@ export class Actor {
     this.held = gear;
     const bow = gear.main === 'bow';
     const [r, l] = await Promise.all([gear.main && !bow ? buildGear(gear.main) : null, bow ? buildGear('bow') : gear.off ? buildGear(gear.off) : gear.shield ? buildGear(gear.shield) : null]);
+    this.pail = l?.name === 'paste-pail' ? l : undefined;
     if (r && gear.main === 'crossbow' && !gear.unloaded) loadBolt(r);
     if (l && gear.shield && !gear.off && !bow) {
       if (gear.wear) scar(l, gear.wear, gear.shield === 'steel-shield');
@@ -302,6 +304,8 @@ export class Actor {
     let turn = this.heading - this.spin.rotation.y;
     turn = Math.atan2(Math.sin(turn), Math.cos(turn));
     this.spin.rotation.y += turn * Math.min(1, dt * 12);
+    // The bail pivots in the fist. Keep the paste level as the wrist turns.
+    if (this.pail && this.hands.l) this.hands.l.getWorldQuaternion(this.pail.quaternion).invert().multiply(this.spin.quaternion);
   }
 
   face(x: number, z: number, now = false) {
