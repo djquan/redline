@@ -23488,3 +23488,40 @@ for (const [width, height, patient, price, deed, reply] of [
     expect(after.flags).toEqual(expect.arrayContaining(['knot-price', 'knot-paid', 'bring-flame']));
   });
 }
+
+for (const [m, key, reply, width, height] of [
+  ['maren', 'press', 'blank page', 344, 567], ['maren', 'sow', 'left boot', 752, 390],
+  ['brannoch', 'cold', 'leaf', 347, 610], ['brannoch', 'refill', 'second cup', 704, 800],
+  ['grukka', 'count', 'five', 355, 610], ['grukka', 'sneeze', 'thunder', 740, 390],
+  ['pip', 'keep', 'paid in full', 361, 600], ['pip', 'wind', 'three inches', 714, 681],
+  ['fizzwick', 'rest', 'applause', 364, 580], ['fizzwick', 'play', 'elbow', 741, 390],
+  ['ilyrene', 'kiss', 'second kiss', 370, 600], ['ilyrene', 'weather', 'cloud', 750, 390],
+] as const) {
+  test('An hour early · ' + m + ' · ' + key, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await openStory(page, 'home-service', tale([m], w => {
+      w.end(key === 'weather' ? 'forward' : 'open');
+      w.tale.level = 10;
+      w.bond(m).heart = 'together';
+      w.flag('early-' + m);
+      w.flag('birthday-list');
+    }), 7, { largeText: true, reduceMotion: true });
+    await reach(page, width < 400 ? '[data-choice=stay-minute]' : '[data-choice=send-sign]');
+    await reach(page, '[data-choice=car-dance]');
+    await reach(page, key === 'weather' ? '[data-choice=hello]' : '[data-choice=gangway]');
+    const choice = '[data-choice=hour-' + key + ']';
+    await reach(page, '.dialogue:has-text("hour in the glass") .next');
+    await expect(page.locator(choice)).toBeVisible();
+    if (m === 'ilyrene') {
+      await page.reload();
+      await page.getByRole('button', { name: /^Continue/ }).tap();
+      await expect(page.locator(choice)).toBeVisible();
+    }
+    expect(await lost(page, '.dialogue')).toEqual([]);
+    await page.locator(choice).tap();
+    await expect(page.locator('.dialogue')).toContainText(reply);
+    await page.locator('.dialogue .next').tap();
+    await expect(page.getByRole('dialog', { name: 'Journey complete' })).toBeVisible();
+    expect((await saved(page)).tale.flags).toContain('hour-' + key);
+  });
+}

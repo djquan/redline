@@ -1,3 +1,4 @@
+import { anHour } from './an-hour';
 import { workCar, yellowDog, type WorkCar } from './work-car';
 import { windowSign } from './window-sign';
 import { welcome } from './welcome';
@@ -334,5 +335,6 @@ export const HOME_SERVICE: Chapter = {
     await d.say(null, word.answer);
     w.did(word.title + '. ' + word.answer);
     await window(d, w);
+    await anHour(d, w);
   },
 };
