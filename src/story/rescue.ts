@@ -256,6 +256,7 @@ async function stopped(d: Director, w: World) {
     { id: 'cut', text: 'Pry up the hatch. Let some air down there.' },
   ]);
   if (listen.id === 'measure-taps') {
+    await d.look({ x: 9, y: 2.31 }, 0.54, { acting: { nightRegister: 'taps', borrowed: w.has('linnet') } });
     await d.say(null, 'One finger along the ruler for each tap. Two fingers for the silence. Twelve times, at exactly the same interval.');
     await d.say(SYLVIE, 'A seat at each end of every car. Those are the driving cabs. Who’s driving the train?');
     w.flag('measured-taps');

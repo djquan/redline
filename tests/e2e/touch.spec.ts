@@ -20668,6 +20668,16 @@ for (const lesson of ['alighted', 'linnet', 'absent']) test('Linnet’s night re
   if (lesson !== 'absent') await reach(page, '.dialogue:has-text("' + (first ? 'wet hat' : 'nineteen') + '") .next');
   await reach(page, '.dialogue:has-text("three beds") .next');
   await expect(line).toContainText('10 pm');
+  await expect.poll(() => page.evaluate(() => {
+    const { stage } = window.redline;
+    const actor = stage.units.get('extra-linnet')!.actor;
+    const angle = actor.root.getObjectByName('actor-body')!.rotation.y;
+    const face = stage.project(actor.root.position.clone().setY(actor.height * 0.74));
+    const name = document.querySelector('.speaker-name')!.getBoundingClientRect();
+    return Math.cos(angle - Math.PI / 4) > 0.45 &&
+      (face.x < name.left - 9 || face.x > name.right + 9 || face.y > name.bottom + 9) &&
+      document.elementFromPoint(face.x, face.y) === stage.renderer.domElement;
+  })).toBe(true);
   if (!first) {
     await page.locator('[data-choice=bed-dot]').tap();
     await expect(line).toContainText('sheets');
@@ -20680,6 +20690,11 @@ for (const lesson of ['alighted', 'linnet', 'absent']) test('Linnet’s night re
     await expect(line).toContainText('midnight');
   }
   await reach(page, '[data-choice=bed-kit]');
+  if (first) await reach(page, '.dialogue:has-text("four silver") .next');
+  await expect(line).toContainText('two names');
+  if (lesson === 'linnet') await expect(line).toContainText('I.V.');
+  await expect.poll(() => readableInsert(page, 'bunk-roll')).toBe(true);
+  await expect.poll(() => readableInsert(page, 'wooden-rule')).toBe(true);
   await reach(page, '.dialogue:has-text("four pillowcases") .next');
   await expect(page.locator('.marker:has-text("Read the jobs board")')).toBeVisible();
   await page.locator('.open-pack').tap();
@@ -20696,10 +20711,14 @@ test('Linnet’s ruler finds a way to reach all twelve cars without the professo
   await openStory(page, 'rescue', city, 7);
   await reach(page, '[data-choice=measure-taps]');
   await expect(page.locator('.dialogue')).toContainText('Twelve times');
+  await expect.poll(() => readableInsert(page, 'tap-chart')).toBe(true);
   await page.reload();
   await page.getByRole('button', { name: /^Continue/ }).tap();
   await expect(page.locator('.dialogue')).toContainText('silence');
+  await expect.poll(() => readableInsert(page, 'tap-chart')).toBe(true);
+  await expect.poll(() => readableInsert(page, 'wooden-rule')).toBe(true);
   await reach(page, '.dialogue:has-text("thirty of us in my class") .next');
+  expect(await readableInsert(page, 'wooden-rule')).toBe(false);
   await expect.poll(async () => (await saved(page)).tale.flags).toContain('measured-taps');
   await page.setViewportSize({ width: 740, height: 390 });
   await openStory(page, 'depot', (await saved(page)).tale, 7, { reduceMotion: true });

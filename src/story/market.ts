@@ -104,7 +104,7 @@ export const UNION_MARKET: Chapter = {
         { id: 'unclaimed', at: luz.at, actor: luz.id, label: 'Luz · The Unclaimed', height: 3, done: w.has('heard-luz') },
         { id: 'cases', at: joe.at, actor: joe.id, label: 'Joe needs a hand', height: 3, done: w.has('clinic-load') },
         { id: 'night-register', at: registrar.at, actor: registrar.id, label: 'Linnet · One bed short', height: 3.8,
-          done: w.has('bunks-ready'), gatherAt: [{ x: 15, y: 9 }, { x: 14, y: 8 }, { x: 16, y: 8 }, { x: 13, y: 8 }] },
+          done: w.has('bunks-ready'), gatherAt: [{ x: 15, y: 10 }, { x: 13, y: 9 }, { x: 16, y: 8 }, { x: 17, y: 8 }] },
         { id: 'shift', at: { x: 9, y: 9 }, label: 'Read the jobs board', height: 4.5, purpose: 'lead' },
       ]);
       if (where === 'shift') break;

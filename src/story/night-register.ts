@@ -6,10 +6,10 @@ import type { World } from './world';
 const linnet: Required<Speaker> = {
   name: 'Linnet', look: { ...TRAVELLER, skin: '#f6c9a4', hair: '#c98a3e', cloth: '#35568a', features: ['braids', 'glasses'] },
 };
-export const registrar = { ...here(linnet, 'linnet', 15, 10, 14, 9), holding: { main: 'chalk', off: 'toll-book' } };
+export const registrar = { ...here(linnet, 'linnet', 15, 9, 15, 10), holding: { main: 'chalk', off: 'toll-book' } };
 
 export async function nightRegister(d: Director, w: World) {
-  await d.look({ x: 16, y: 10.4 }, 0.73);
+  await d.look(registrar.at, 0.56);
   await d.say(null, 'Linnet, night clerk. The badge is chalked on the front of her coat. On the back, upside down, it says Professor.');
   if (w.has('alighted')) {
     await d.say(linnet, 'I know you. You held the blackboard open for the man in the wet hat.');
@@ -42,7 +42,15 @@ export async function nightRegister(d: Director, w: World) {
     w.earn(4);
     await d.say(linnet, 'First go. I owe you four silver. I had a bet with the laundry.');
   }
-  await d.say(null, 'Linnet writes two names on the first bed. She puts a short wooden ruler in your hand.');
+  await d.look(registrar.at, 0.56, { acting: { nightRegister: 'beds', borrowed: w.has('linnet') } });
+  await d.say(null, w.has('linnet')
+    ? 'Linnet writes two names on the first bed. On the ruler, in a very small hand, the initials I.V.'
+    : 'Linnet writes two names on the first bed. She puts a short wooden ruler in your hand.');
+  if (w.has('linnet')) {
+    await d.say(linnet, 'The professor lent me this for a minute. I was halfway down the stairs before I remembered. By then you’d gone.');
+    if (w.along('ilyrene')) await d.say(as('ilyrene'), 'I used to lose a dozen a term. This is the first one I’ve ever had back.');
+    else await d.say(null, 'She turns it over. On the back, a pencil line the exact width of the gap in the blackboard. She closes your hand over it.');
+  }
   await d.say(linnet, 'Mark the gaps. Everybody counts the people. Hardly anybody counts the spaces in between.');
   await d.say(null, 'At the linen counter she asks for three sheets. She catches herself. Four sheets, she says. And four pillowcases.');
   w.flag('bunks-ready');
