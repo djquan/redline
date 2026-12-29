@@ -702,6 +702,13 @@ export class Encounter {
       label = [label, 'Second Helping +4'].filter(Boolean).join(' · ');
     }
     target.hp += result.amount;
+    // The party rail refreshes on the healing event, before the get-up animation.
+    const revived = before === 0 && target.hp > 0;
+    if (revived) {
+      if (target.dying > 0) target.wounded++;
+      target.dying = 0;
+      this.drop(target, 'down');
+    }
     yield { event: { t: 'healed', ...(remedy && { remedy }), source: source?.id, id: target.id, amount: target.hp - before } };
     if (target.hp > before) yield this.log(`${target.name} regains ${target.hp - before} HP`, 'good', label);
     if (target.hp > before && source && source.side === target.side && has(source, 'patchwork')) {
@@ -710,10 +717,7 @@ export class Encounter {
         expires: { when: 'start', who: source.id, turns: 1 } });
       yield this.float(target, 'Quilt · +2 AC', 'good');
     }
-    if (before === 0 && target.hp > 0) {
-      if (target.dying > 0) target.wounded++;
-      target.dying = 0;
-      this.drop(target, 'down');
+    if (revived) {
       if (condition(target, 'prone') && !condition(target, 'grabbed') && !condition(target, 'restrained')) {
         // Use the patient's loop first so a healer can still catch someone else.
         const stitch = [target, source].find(c => c && c.side === target.side && has(c, 'fox-stitch') && !c.used.has('fox-stitch'));

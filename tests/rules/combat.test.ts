@@ -190,7 +190,11 @@ describe('falling and getting up', () => {
     const e = arena([[o, 6, 5], [m, 5, 5]]);
     drive(e.harm(m, [{ amount: 99, type: 'slashing' }], o));
     expect(m).toMatchObject({ hp: 0, dying: 1, dead: false }); expect(condition(m, 'unconscious')).toBe(1);
-    drive(e.heal(m, 5));
+    const healing = e.heal(m, 5);
+    expect(healing.next().value).toMatchObject({ event: { t: 'healed', amount: 5 } });
+    expect(m).toMatchObject({ hp: 5, dying: 0, wounded: 1 });
+    expect(condition(m, 'unconscious')).toBe(0);
+    expect(drive(healing).events).toContainEqual({ t: 'revived', id: m.id });
     expect(m).toMatchObject({ hp: 5, dying: 0, wounded: 1 }); expect(condition(m, 'prone')).toBe(1); expect(condition(m, 'unconscious')).toBe(0);
     drive(e.harm(m, [{ amount: 99, type: 'slashing' }], o, { crit: true })); expect(m.dying).toBe(3);
   });

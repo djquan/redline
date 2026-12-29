@@ -21081,7 +21081,8 @@ test('follow the light from Grukka’s Rescue Lamp to Maren as she gets back up'
     const thread = stage.effects.root.getObjectByName('healing-thread');
     const lamp = stage.units.get('grukka')!.actor.root.getObjectByName('worn-rescue-lamp')!;
     const light = stage.effects.root.getObjectByName('rescue-light');
-    return thread?.visible && light?.visible && lamp.getWorldPosition(light.position.clone()).distanceTo(light.position) < 0.6;
+    const rail = document.querySelector('.party-rail')?.textContent;
+    return rail?.includes('15 / 21') && !rail.includes('dying') && thread?.visible && light?.visible && lamp.getWorldPosition(light.position.clone()).distanceTo(light.position) < 0.6;
   }, null, { timeout: 4000 });
   await expect.poll(() => page.evaluate(() => !window.redline.stage.effects.root.getObjectByName('rescue-light'))).toBe(true);
   expect(await page.evaluate(() => window.redline.battle!.e.get('maren').hp)).toBe(15);
