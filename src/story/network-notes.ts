@@ -96,8 +96,12 @@ const crossing: Record<Line, string> = {
 
 export function cityPapers(t: Tale) {
   const has = (key: string) => t.flags.includes(key);
-  const items: { icon: string; name: string; text: string; picture?: 'charcoal' | 'pica' }[] = companionFavors(t).map(({ icon, name, who, text }) => ({ icon, name: name + ' · ' + who, text }));
+  const items: { icon: string; name: string; text: string; picture?: 'charcoal' | 'pica' | 'postage' }[] = companionFavors(t).map(({ icon, name, who, text }) => ({ icon, name: name + ' · ' + who, text }));
   const link = service(t.flags);
+  if (has('found-mail')) items.push({ icon: 'note', name: 'A letter for Mum', picture: 'postage',
+    text: has('letter-mum') ? 'Mila asked for a jar of her mother’s laughter. She got to hear it in person.'
+      : has('letter-mila') ? 'Mila has her letter. Find her and her mum upstairs at First Station.'
+      : 'A sealed letter from Mila in Room Nine. Look for her in the schoolyard.' });
   const slate = welcomeNote(t);
   if (slate) items.push({ icon: 'note', ...slate });
   const wages = wageSlip(t);

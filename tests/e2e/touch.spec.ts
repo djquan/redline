@@ -21525,3 +21525,92 @@ for (const [pupil, width, height] of [['student', 360, 678], ['mother', 770, 412
     await check();
   });
 }
+
+for (const [method, width, height] of [
+  ['stolen-second', 352, 646], ['pile-driver', 742, 392], ['pay', 392, 740], ['tear', 710, 801],
+] as const) test('the letter under the postal scale · ' + method, async ({ page }) => {
+  await page.setViewportSize({ width, height });
+  await openStory(page, 'layover', tale(['pip'], w => {
+    w.end('forward'); w.tale.level = 6;
+    w.grow({ you: 'pile-driver', pip: 'stolen-second' });
+    w.tale.silver = 2;
+  }), 18, { largeText: true, reduceMotion: method === 'pile-driver' });
+  const scale = '.marker:has-text("Jammed scales")';
+  const mail = () => page.evaluate(() => window.redline.stage.world.getObjectByName('pinned-mail')?.visible);
+  await reach(page, scale);
+  await expect.poll(mail).toBe(true);
+  await expect.poll(() => readableInsert(page, 'postage-due')).toBe(true);
+  await reach(page, '[data-choice=post-wait]');
+  await reach(page, scale);
+  await reach(page, '.dialogue:has-text("brass foot") .next');
+  await expect(page.locator('[data-choice=post-stolen-second]')).toContainText('Pip');
+  await page.locator('[data-choice=post-' + method + ']').tap();
+  const face = method === 'tear' ? 'torn-envelope' : 'bike-envelope';
+  await expect.poll(() => readableInsert(page, face)).toBe(true);
+  await expect.poll(mail).toBe(false);
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect.poll(() => readableInsert(page, face)).toBe(true);
+  expect(await mail()).toBe(false);
+  expect(await page.evaluate(() => window.redline.stage.world.getObjectByName('stamp-corner')?.visible)).toBe(method === 'tear');
+  await reach(page, '.dialogue:has-text("Mila") .next');
+  await expect(page.locator('.marker:has-text("Back to the lift")')).toBeVisible();
+  await expect(page.locator(scale)).toHaveCount(0);
+  expect((await saved(page)).tale.silver).toBe(method === 'pay' ? 0 : 2);
+  await page.locator('.open-pack').tap();
+  const item = page.locator('.souvenir:has-text("A letter for Mum")');
+  await expect(item).toContainText('schoolyard');
+  await item.locator('canvas').scrollIntoViewIfNeeded();
+  await expect(item.locator('canvas')).toBeInViewport();
+});
+
+test('Mila takes her envelope and chooses to read it with her mother', async ({ page }) => {
+  await page.setViewportSize({ width: 371, height: 635 });
+  await openStory(page, 'recess', tale([], w => {
+    w.end('open'); w.tale.level = 8; w.flag('post-tear'); w.flag('found-mail');
+  }));
+  await reach(page, '.dialogue:has-text("good at guessing") .next');
+  await expect(page.locator('.marker:has-text("Play for a pin")')).toBeVisible();
+  await reach(page, '.marker:has-text("Show Mila the letter")');
+  await expect.poll(() => readableInsert(page, 'torn-envelope')).toBe(true);
+  await reach(page, '.dialogue:has-text("in person") .next');
+  await expect(page.locator('.marker:has-text("Show Mila the letter")')).toHaveCount(0);
+  await expect(page.locator('.marker:has-text("Play for a pin")')).toBeVisible();
+  const carry = (await saved(page)).tale;
+  expect(carry.flags).toContain('letter-mila');
+  carry.level = 10;
+  await openStory(page, 'first-station', carry);
+  await reach(page, '[data-choice=own-intro]');
+  await reach(page, '.dialogue:has-text("counts them") .next');
+  await reach(page, '.marker:has-text("Mila and her mum")');
+  await reach(page, '.dialogue:has-text("big pen") .next');
+  await expect(page.locator('.dialogue')).toContainText('laugh into a jar');
+  await expect.poll(() => readableInsert(page, 'letter-to-mum')).toBe(true);
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect.poll(() => readableInsert(page, 'letter-to-mum')).toBe(true);
+  await reach(page, '.dialogue:has-text("There it is") .next');
+  await expect.poll(async () => (await saved(page)).tale.flags).toContain('letter-mum');
+});
+
+for (const [talent, words] of [
+  ['priority-mail', 'flat stone'], ['morning-call', 'Empty, sir'], ['trip-line', 'loop tightens'],
+  ['counterpoint', 'row of springs'], ['still-point', 'owe you money'],
+]) test('a full camp has room for ' + talent + ' at the jammed scales', async ({ page }) => {
+  await page.setViewportSize({ width: 731, height: 359 });
+  await openStory(page, 'layover', tale(['maren', 'grukka', 'pip', 'brannoch', 'ilyrene', 'fizzwick'], w => {
+    const rng = new SeededRng(7);
+    w.tale.you = randomBuild('you', () => rng.next(), { cls: 'courier' });
+    w.end('open'); w.tale.level = 6;
+    w.grow({ you: 'priority-mail', pip: 'stolen-second', grukka: 'trip-line', brannoch: 'morning-call',
+      maren: 'pile-driver', ilyrene: 'still-point', fizzwick: 'counterpoint' });
+    w.tale.silver = 0;
+  }), 4, { largeText: true, reduceMotion: true });
+  await reach(page, '.marker:has-text("Jammed scales")');
+  await reach(page, '.dialogue:has-text("brass foot") .next');
+  await expect(page.locator('[data-choice^=post-]')).toHaveCount(9);
+  await expect(page.locator('[data-choice=post-pay]')).toHaveCount(0);
+  await page.locator('[data-choice=post-' + talent + ']').tap();
+  await expect(page.locator('.dialogue')).toContainText(words!);
+  await expect.poll(() => readableInsert(page, 'bike-envelope')).toBe(true);
+});

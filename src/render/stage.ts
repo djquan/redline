@@ -1,3 +1,4 @@
+import { inHand, postalScale } from './postage';
 import { cushion } from './lending-library';
 import { paperBird } from './paper-birds';
 import { whalePage } from './pearl';
@@ -1080,6 +1081,7 @@ export class Stage {
     if (shot === 'shift-insoles') return this.insert(insoles());
     if (typeof shot === 'object' && 'nightRegister' in shot) return this.insert(nightRegister(shot.nightRegister, shot.borrowed));
     if (typeof shot === 'object' && 'flagman' in shot) return this.insert(showPrint(flagmanPrint(shot.flagman === 'empty-print'), shot.flagman, 3.85).view);
+    if (typeof shot === 'object' && 'mail' in shot) return this.insert(inHand(shot.mail));
     if (typeof shot === 'object' && 'pica' in shot) return this.insert(printersMouse(shot.pica, this.set.getObjectByName('press-wheel')));
     if (typeof shot === 'object' && 'charcoal' in shot) return this.insert(charcoalDrawing(shot));
     if (typeof shot === 'object' && 'snails' in shot) return this.insert(snailBoard(shot));
@@ -1349,6 +1351,7 @@ export class Stage {
   }
 
   showObject(name: string, visible: boolean, lead?: string, animate = true) {
+    if (visible && name === 'postal-scale' && !this.set.getObjectByName(name)) this.set.add(postalScale());
     if (name.startsWith('welcome-')) {
       const board = this.set.getObjectByName('shopping-list');
       if (board) board.visible = !visible;

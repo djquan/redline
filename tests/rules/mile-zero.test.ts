@@ -39,8 +39,9 @@ test.each([['stand-guard', 1], ['trick-hook', 0], ['trick-hook', 1], ['punch-ord
 });
 
 test('a developed copy in the pack can draw the hook when the glass stayed on the hill', async () => {
-  const journey = (quit: number, inspect: boolean) => read(8, { fullCampaign: true, through: 'mile-zero', quit, lootSeed: 17,
-    visit: ids => (inspect ? ['plates', 'cart'] : ['cart']).find(id => ids.includes(id)),
+  const journey = (quit: number, inspect: boolean) => read(8, { fullCampaign: true, through: 'mile-zero', quit, lootSeed: 0,
+    // Go straight to the lift so optional camp errands can't change which fight drops the camera.
+    visit: ids => (inspect ? ['school-lift', 'plates', 'cart'] : ['school-lift', 'cart']).find(id => ids.includes(id)),
     lean: (cs, w) => w.has('found-clause') ? ['riggers', 'cart-seed', 'leave-high', 'decoy-copy'].find(id => cs.some(c => c.id === id)) : undefined });
   const original = await journey(0, true), resumed = await journey(0.16, true);
   expect([original.problems, resumed.problems]).toEqual([[], []]);

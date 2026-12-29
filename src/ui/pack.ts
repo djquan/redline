@@ -1,3 +1,4 @@
+import { envelope } from '../render/postage';
 import { drawerLabel } from '../render/pica';
 import { hearthPrint } from '../render/charcoal';
 import { charcoal } from '../story/charcoal';
@@ -74,9 +75,10 @@ export function pack(w: World, close: () => void, save: (() => void) | null, not
         papers.set('game', card);
       }
       entry.append(card);
-    } else if (item.picture === 'charcoal' || item.picture === 'pica') {
-      const print = papers.get(item.picture) ?? (item.picture === 'pica'
-        ? drawerLabel(w.has('pica-apprentice')) : hearthPrint(charcoal(w, 'hearth')));
+    } else if (item.picture === 'postage' || item.picture === 'charcoal' || item.picture === 'pica') {
+      const print = papers.get(item.picture) ?? (item.picture === 'postage'
+        ? envelope(w.has('letter-mum') ? 'open' : w.has('post-tear') ? 'torn' : 'free')
+        : item.picture === 'pica' ? drawerLabel(w.has('pica-apprentice')) : hearthPrint(charcoal(w, 'hearth')));
       papers.set(item.picture, print);
       print.setAttribute('aria-hidden', 'true');
       entry.append(print);

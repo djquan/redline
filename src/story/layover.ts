@@ -5,6 +5,7 @@ import { houseAddress } from './blue-house';
 import type { Chapter, Director } from './director';
 import { CITY_ACT } from './number-six';
 import { as, setOut } from './people';
+import { SCALES, scales, unstick } from './postage';
 import { twoKnots } from './knots';
 import { campers } from './siding';
 import { firstName, type Mate, type World } from './world';
@@ -93,6 +94,7 @@ export const LAYOVER: Chapter = {
   lead: w => w.mates.length ? 'Talk by the fire, then take the lift down to school.' : 'Take the lift down to school.',
   async play(d, w) {
     await d.scene('siding', 'night', 'solo');
+    await scales(d, w);
     const company = campers(w);
     await d.crowd(company);
     await d.departures('FIRST STATION', ['SCHOOL SERVICE']);
@@ -110,6 +112,7 @@ export const LAYOVER: Chapter = {
         ...company.map(p => ({ id: p.id, look: p.look, facing: p.facing, label: firstName(p.id), at: p.at, height: 3, done: talked.has(p.id) })),
         { id: 'bell-street', at: TRUNK, label: 'Bell Street', height: 2.1, done: talked.has('bell-street') },
         { id: 'coals', at: { x: 9, y: 7 }, label: 'Tend the fire', done: talked.has('coals') },
+        ...(w.has('found-mail') ? [] : [{ id: 'stuck-post', at: SCALES, label: 'Jammed scales', height: 2.7 }]),
         { id: 'school-lift', at: { x: 20, y: 11 }, label: 'Back to the lift', purpose: 'lead' },
       ]);
       if (spot === 'school-lift') break;
@@ -117,8 +120,11 @@ export const LAYOVER: Chapter = {
       if (spot === 'bell-street') {
         await bake(d, w);
         await d.scene('siding', 'night', 'solo');
+        await scales(d, w);
         await d.crowd(company);
         await d.departures('FIRST STATION', ['SCHOOL SERVICE']);
+      } else if (spot === 'stuck-post') {
+        await unstick(d, w);
       } else if (spot === 'coals') {
         const fuel = await d.choose(null, 'Under the ashes you find the end of a pencil. The wood is burnt away. What did you draw in the margins of your schoolbooks?', [
           { id: 'beasts', text: 'Great ugly beasts that ate the sums.' },

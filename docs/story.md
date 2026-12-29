@@ -143,6 +143,8 @@ The people under the kitchen were riding home when their stations disappeared. T
 
 **28. Between Floors.** When the lift stops at the Siding, [talk to the crew](../src/story/layover.ts) before getting back in. Maren wants the alarm lowered. Pip wants an inside handle. Brannoch has blocks for little feet. Grukka needs a trail, Fizzwick a song and Ilyrene a clock to check her mirror against. Visit **Bell Street** at the trunk for breakfast with Bess.
 
+**A letter for Mum.** Try the [jammed scales](../src/story/postage.ts) on the bench near the lift. Two silver will save the bicycle stamp. Anyone at camp who learned a level 7 class specialty can free it for nothing. If you tear the corner off instead, the letter still gets through. Show it to Mila on the chalk railway or bring it straight to her reunion at First Station. Check the Story tab in your pack after she opens it.
+
 **The burnt pencil.** Tend the fire to draw on your wrist. At school, open Birdie’s exercise book to see what she makes of your drawing. A monster eats her fractions. Your name earns two gold stars. If you drew a boat, Birdie adds a harbor and a man with his hat in his hand. You can show him the picture at First Station even if you missed the book. Birdie finishes it on the stairs.
 
 **29. The Rolling Road.** Finish the rescue at the [depot](../src/story/depot.ts). The ticket hounds want an unpunched ticket. If you saved Clancy’s record, try the whistle. In combat, throw a ticket to get a hound to light a lamp. The driver you meet at the end is nine years old. She says she’s Sylvie Bell. The party reaches level 8.

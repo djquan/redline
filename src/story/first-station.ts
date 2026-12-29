@@ -8,6 +8,7 @@ import { SALT } from './mile-zero';
 import { SYLVIE, here } from './number-six';
 import { ADA } from './other-side';
 import { TRAVELLER, VOICE, crowd, only } from './people';
+import { readTogether } from './postage';
 import { MILA, NICO } from './recess';
 import { FOURTH_ACT, GIRL, MISS_KEENE } from './school';
 import { MATES, firstName, type World } from './world';
@@ -169,6 +170,7 @@ async function concourse(d: Director, w: World) {
       }
       await d.say(mother, 'I’ve still got every one of them. Will you come and help me write back?');
       await d.say(MILA, 'We’ll need the big pen.');
+      await readTogether(d, w, MILA, mother);
       w.flag('told-mum');
     } else if (spot === 'sixth-silver') {
       await sixthSilver(d, w);
