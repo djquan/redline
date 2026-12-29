@@ -97,7 +97,7 @@ export interface StrikeResult { degree: Degree; parts: DamagePart[]; dealt: numb
 export interface Lighting { dim: boolean; lamps: Pt[] }
 
 /** How the party wins. Dropping everyone always works. */
-export type Goal = { kind: 'trolley'; start: Pt } | { kind: 'relay'; sites?: CableSites } | { kind: 'winch'; sites?: readonly Pt[] } | { kind: 'signal'; sites?: readonly [Pt, Pt]; shoal?: true; belt?: Belts; fetch?: true } | { kind: 'slay'; quarter?: true } | { kind: 'leader'; id: string } | { kind: 'hold'; rounds: number; /** Somebody who has to live through it too. */ guard?: string; /** Actions lost by machines on the track when Mila rings. */ stopBell?: 2 | 3 };
+export type Goal = { kind: 'trolley'; start: Pt } | { kind: 'relay'; sites?: CableSites } | { kind: 'winch'; sites?: readonly Pt[] } | { kind: 'signal'; sites?: readonly [Pt, Pt]; shoal?: true; belt?: Belts; fetch?: true } | { kind: 'slay'; quarter?: true } | { kind: 'leader'; id: string } | { kind: 'hold'; rounds: number; /** Somebody who has to live through it too. */ guard?: string; /** Wave Ray’s passengers through during a gap between waves. */ stairs?: true; /** Actions lost by machines on the track when Mila rings. */ stopBell?: 2 | 3 };
 interface Terms { goal?: Goal; late?: { c: Creature; round: number }[] }
 
 /** Something spilled. Water carries lightning, and oil burns. */

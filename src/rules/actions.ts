@@ -356,6 +356,17 @@ export function actionsFor(e: Encounter, c: Creature): Action[] {
   }
   add({ id: 'take-cover', name: 'Take Cover', cost: 1, group: 'defend', desc: '+2 AC and Reflex until you move or attack. You need something to crouch behind.', blocked: c.effects.some((x) => x.id === 'cover') ? 'Already in cover' : !nearCover(e, c) && 'Nothing to crouch behind', aim: { kind: 'none' }, run: function* () { e.apply(c, { id: 'cover', name: 'Taking cover', source: c.id, good: true, mods: [{ stat: ['ac', 'ref'], type: 'circumstance', value: 2, label: 'taking cover' }] }); yield e.log(`${c.name} takes cover`, 'info'); } });
   if (condition(c, 'sickened')) add({ id: 'retch', name: 'Retch', cost: 1, group: 'defend', desc: 'Fortitude save to reduce sickened by 1, or 2 on a critical success.', aim: { kind: 'none' }, run: function* () { const d = yield* e.save(c, 'fort', 15, ['sickened']); if (d >= 2) c.effects = c.effects.flatMap((x) => (x.condition?.id !== 'sickened' ? [x] : x.condition.value > d - 1 ? [{ ...x, condition: { ...x.condition, value: x.condition.value - (d - 1) } }] : [])); } });
+  if (isHero(c) && e.goal.kind === 'hold' && e.goal.stairs && e.late.length && !e.enemies(c).length) {
+    add({
+      id: 'all-clear', name: 'All clear', group: 'item', cost: 2, aim: { kind: 'none' },
+      desc: 'Wave Ray and the three passengers up the stairs. End the fight before the next wave arrives.',
+      run: function* () {
+        e.winner = 'party';
+        yield { event: { t: 'pose', id: c.id, pose: 'interact' } };
+        yield e.log(c.name + ' gives the all clear. Ray takes the stairs two at a time.', 'good');
+      },
+    });
+  }
   if (isHero(c) && e.goal.kind === 'hold' && e.goal.stopBell) {
     const lost = e.goal.stopBell;
     add({

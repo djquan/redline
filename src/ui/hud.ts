@@ -548,6 +548,7 @@ export class Hud {
     const timeCard = list.find(a => usesTimeCard(a) && !a.blocked);
     const push = list.find(a => a.id === 'push-trolley' && !a.blocked);
     const fork = list.find(a => a.id === 'jam-clock' && !a.blocked);
+    const clear = list.find(a => a.id === 'all-clear' && !a.blocked);
     const bell = list.find(a => a.id === 'signal-mila' && !a.blocked);
     const phone = list.find(a => a.id === 'return-call' && !a.blocked);
     const signature = !c.turn.actions ? list.find(a => a.id === 'signature' && !a.blocked && !controls.idle(a)) : undefined;
@@ -561,6 +562,7 @@ export class Hud {
       : callRay ? 'Skills → Ring ahead or wait. Keep one action to free the ray.'
       : this.e?.shoal && this.e.signaled ? 'Fin guides one ray each round. Free another beside you under Skills.'
       : fork ? 'Gear → Jam clock to stop healing this round.'
+      : clear ? 'Gear → All clear. Wave Ray through to win now.'
       : bell ? 'Gear → Signal Mila once to stop the machines on the track.'
       : phone ? 'Gear → Return call shocks the Receiver and clears your square.'
       : this.e?.playback.danger(c) ? 'Move off red. Playback strikes at round end.' : null;
@@ -583,9 +585,9 @@ export class Hud {
     const trip = list.find(a => a.id === 'round-trip' && !a.blocked);
     const runHint = letter ? `+${bonus} on hit · Attack → Chain Letter` : bonus ? `+${bonus} on hit${pass ? ' · Attack → Relay' : ''}${parcel ? ' · Parcel heals' : ''}`
       : trip ? 'Move → Round Trip to regain Momentum' : has(c, 'running-start') && c.turn.actions && !c.turn.free.has('running-start') ? `Move ${runUp(c)} squares at once for Momentum` : null;
-    const suggested = new Set([fork, bell, phone, signature, push, release, greeting, aid, rescue, lamp?.action, room, points, remedy, wind,
+    const suggested = new Set([fork, clear, bell, phone, signature, push, release, greeting, aid, rescue, lamp?.action, room, points, remedy, wind,
       signal, card, cable, parcel, pass, signalShot, trip, letter]);
-    const cue = (tab: Tab) => tab === 'attack' ? signature ?? letter ?? parcel ?? pass ?? signalShot : tab === 'skill' ? release ?? greeting ?? aid : tab === 'move' ? rescue ?? lamp?.action ?? room ?? trip : tab === 'gear' ? push ?? fork ?? bell ?? phone ?? timeCard ?? cable ?? signal ?? card ?? points ?? remedy ?? wind : undefined;
+    const cue = (tab: Tab) => tab === 'attack' ? signature ?? letter ?? parcel ?? pass ?? signalShot : tab === 'skill' ? release ?? greeting ?? aid : tab === 'move' ? rescue ?? lamp?.action ?? room ?? trip : tab === 'gear' ? push ?? fork ?? clear ?? bell ?? phone ?? timeCard ?? cable ?? signal ?? card ?? points ?? remedy ?? wind : undefined;
     const inTab = (t: Tab) => list.filter((a) => (TABS.find((x) => x[0] === t)![2] as readonly string[]).includes(a.group));
     if (selected) this.tab = TABS.find(([, , groups]) => (groups as readonly string[]).includes(selected.group))![0];
     if (!inTab(this.tab).length) this.tab = 'attack';
@@ -648,8 +650,8 @@ export class Hud {
       // Opening a marked tab should reveal the action behind its cue, even
       // when only one row fits. Don't move the list while the player aims.
       // Ring ahead and Free ray alternate in the same slot after each animation.
-      const nextRay = was === undefined && !selected && this.tab === 'skill' && this.e?.shoal;
-      const tip = (browsing || nextRay) && cue(this.tab);
+      const followUp = was === undefined && !selected && (this.tab === 'skill' && this.e?.shoal || this.tab === 'gear' && clear);
+      const tip = (browsing || followUp) && cue(this.tab);
       const target = tip && acts.querySelector<HTMLElement>(`[data-action="${tip.id}"]`);
       if (target) acts.scrollTop = target.getBoundingClientRect().bottom - acts.getBoundingClientRect().bottom;
       else if (!browsing && was !== undefined) acts.scrollTop = was;

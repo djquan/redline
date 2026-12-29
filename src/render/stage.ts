@@ -112,7 +112,7 @@ import { river } from './rivers';
 import { nationalMall } from './mall';
 import { fadingSteps, mistedGlass, wetTrail } from './exchange';
 import { platformLeak } from './leak';
-import { platformLights } from './station';
+import { platformLights, stairPosition } from './station';
 import { stationSteps } from './station-steps';
 import { byTheFire } from './camp-acting';
 import { performanceFor } from './acting';
@@ -1753,6 +1753,30 @@ export class Stage {
       chest.lid.rotation.x = from + t * (to - from);
       if (slip) slip.visible = chest.lid.rotation.x < -0.85;
     });
+  }
+
+  async climbStairs(ids: readonly string[], round: number, phase: 'restore' | 'round' | 'escape') {
+    const actors = ids.map(id => this.units.get(id)?.actor);
+    const current = Math.min(6, Math.max(0, round - 1) * 2);
+    const start = phase === 'round' ? Math.max(0, current - 2) : current;
+    const end = phase === 'escape' ? 16 : current;
+    if (phase === 'escape' || (phase === 'round' && round === 1)) {
+      // Frame the upper landing too, clear of the combat log on short screens.
+      this.look({ x: -3.5, y: 8.2 });
+      await this.wait(0.75);
+    }
+    const moving = start !== end;
+    if (moving && !this.reduced) for (const actor of actors) actor?.walk();
+    await this.transition(moving, phase === 'escape' ? 1.7 : 0.48, t => {
+      const advance = start + (end - start) * t;
+      actors.forEach((actor, i) => {
+        if (!actor) return;
+        const p = stairPosition(i, advance);
+        actor.root.position.copy(p);
+        actor.root.visible = p.x > -9.25;
+      });
+    });
+    for (const actor of actors) actor?.rest();
   }
 
   async crankGate(id: string, progress: number, animate: boolean) {

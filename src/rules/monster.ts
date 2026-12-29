@@ -130,6 +130,12 @@ export function spawnGroup(cast: (string | Cast)[]): Creature[] {
     if (role.against && !role.build) grown(c, role.against - 1);
     if (role.guest) {
       c.side = 'party'; c.guest = true;
+      if (role.holding?.main === 'axe' && c.attacks[0]?.model === 'club') {
+        // Use the haft so a saved rescue still deals the same bludgeoning damage.
+        c.attacks[0].name = 'Axe haft';
+        c.attacks[0].model = 'axe';
+        c.about = 'The driver keeps the dead away from his passengers with the handle of a fire axe.';
+      }
       if (role.duty) {
         c.about = c.duty = role.duty;
         c.attacks = []; c.feats.clear(); c.speed = 0;

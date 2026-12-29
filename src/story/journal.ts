@@ -25,7 +25,7 @@ export function encounterKey(...[foes, goal, twist]: Parameters<Director['fight'
   // A completed crossing still counts after adding the trolley, as does a
   // cleared laundry before the quarter or a signed order before Mila’s bell.
   const objective = goal?.kind === 'signal' || goal?.kind === 'trolley' ? { kind: 'signal' }
-    : goal?.kind === 'hold' && goal.stopBell ? { kind: 'hold', rounds: goal.rounds, guard: goal.guard }
+    : goal?.kind === 'hold' && (goal.stopBell || goal.stairs) ? { kind: 'hold', rounds: goal.rounds, guard: goal.guard }
     : goal?.kind === 'slay' ? { kind: 'slay' } : goal;
   return JSON.stringify([foes.map(f => [f.id, f.build?.id, f.name, f.guest, f.round]), objective, twist]);
 }

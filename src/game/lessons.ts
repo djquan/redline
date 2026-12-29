@@ -14,6 +14,11 @@ const inReach = (e: Encounter, c: Creature) => { const strikes = armed(e, c); re
 
 /** Most urgent first. Only one is shown at a time. */
 export const LESSONS: Record<string, Lesson> = {
+  stairs: {
+    title: 'Get Ray to the stairs',
+    text: () => 'Protect Ray for four rounds or defeat every wave. If the platform clears between waves, use All clear under Gear to get everyone out for two actions.',
+    when: e => e.goal.kind === 'hold' && !!e.goal.stairs && e.late.length > 0,
+  },
   'stop-bell': {
     title: 'One bell means stop',
     text: (_, __, e) => e.goal.kind === 'hold' ? `Protect Salt for four rounds or defeat every wave. Use Signal Mila under Gear once. Each enemy already here loses ${e.goal.stopBell} actions next turn.` : '',

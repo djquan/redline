@@ -13,11 +13,11 @@ const crank = { x: 5, y: 11 };
 const station = { ...DENISE, at: crank, facing: { x: 5, y: 10 } };
 const driver = { ...RAY, id: 'extra-ray', at: { x: 9, y: 3 }, facing: { x: 9, y: 2 } };
 // Match the three silhouettes behind the glass, including the hands on the window in green.
-const passengers: Bystander[] = [
+export const platformRiders = [
   { id: 'extra-rider-coat', look: { ...TRAVELLER, cloth: '#964230', features: ['glasses'] }, at: { x: 6, y: 4 }, facing: crank },
   { id: 'extra-rider-boy', look: { ...TRAVELLER, cloth: '#292039', scale: 0.71 }, at: { x: 7, y: 4 }, facing: crank },
   { id: 'extra-rider-green', look: JULES.look, at: { x: 7, y: 3 }, facing: driver.at },
-];
+] satisfies Bystander[];
 const COMMUTERS: Cast[] = [
   { id: 'plague-zombie', hpByParty: [23], easeBy: [1, 0] },
   { id: 'ruffian-foe', ...DENISE, guest: true, at: station.facing, duty: 'Turning the hand crank at the fare gate. She needs both hands.' },
@@ -162,7 +162,7 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
         await d.look({ x: 7.65, y: 2.65 }, 0.46, { acting: call ? 'return-shoe' : 'lost-shoe' });
         await d.showObject('rescue-door', true);
         await d.showObject('trapped-riders', false);
-        await d.crowd([station, driver, ...passengers, ...line]);
+        await d.crowd([station, driver, ...platformRiders, ...line]);
         await d.say(null, 'Denise tosses him the key. It takes a crowbar too. A woman in a green coat hops out on one foot.' + (call ? ' The driver goes back for her shoe.' : ' She leaves a red sneaker behind. The driver grabs a fire axe.'));
         await d.crowd([station, call ? driver : { ...driver, holding: { main: 'axe' } }, ...line]);
         if (call) {
@@ -177,9 +177,11 @@ export const CITY: Record<'farragut' | 'mall' | 'street', Chapter> = {
           await d.look(queue, wide, { line: 1, at: queue, wide });
           await d.say({ ...RAY, to: first }, tea ? 'Sir? One to take home? Sure. I’ll double up the cups. Long way to go.' : w.has('delay-used') ? 'Then I’ve got five minutes to learn their names.' : 'Then somebody ought to be here to explain the delay.');
         } else {
-          await d.say(RAY, 'Ray Castellano. Normally I’d offer you a lift. Cover me till those three are clear of the stairs.');
+          const waves = fit(LAST_CAR, w.party().length).some(c => c.round);
+          await d.say(RAY, 'Ray Castellano. Normally I’d offer you a lift. Cover me till those three get up the stairs.' +
+            (waves ? ' If you get a break in the crowd, wave us through. We’ll run.' : ' The kid keeps stopping to count us.'));
           await d.meet(LAST_CAR);
-          await battle(d, w, LAST_CAR, { kind: 'hold', rounds: 4, guard: 'foe-0' });
+          await battle(d, w, LAST_CAR, { kind: 'hold', rounds: 4, guard: 'foe-0', stairs: true });
           await d.crowd([station]);
         }
         if (!w.dead('ray')) {

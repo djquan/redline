@@ -129,6 +129,9 @@ function validGoal({ goal, scene, party, foes }: SavedFight['plan'], inside: (p:
       foes.every(p => p.id === 'spin-cycle' && !p.build && !p.guest));
     case 'leader': return knownFoe(goal.id);
     case 'hold': return count(goal.rounds) && goal.rounds > 0 && (goal.guard === undefined || knownFoe(goal.guard))
+      && (goal.stairs === undefined || (goal.stairs === true && scene === 'metro' && goal.rounds === 4 && goal.guard === 'foe-0'
+        && foes[0]?.id === 'ruffian-foe' && foes[0].guest === true && foes.length > 1
+        && foes.slice(1).every(p => !p.guest && !p.build && (p.id === 'zombie-shambler' || p.id === 'giant-rat'))))
       && (goal.stopBell === undefined || (scene === 'zero' && (goal.stopBell === 2 || goal.stopBell === 3)
         && goal.guard === 'foe-0' && foes[0]?.guest === true && foes.length > 1
         && foes.slice(1).every(p => !p.guest && !p.build && (p.id === 'ticket-hound' || p.id === 'red-kite'))));

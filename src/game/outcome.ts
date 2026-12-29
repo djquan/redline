@@ -2,6 +2,7 @@ import { alive, isHero } from '../rules/creature';
 import type { Encounter } from '../rules/encounter';
 
 export function won({ goal, paidWasher, tickets, trolley, belt, relay, creatures, retired, signaled, reunited, pulls }: Encounter) {
+  if (goal.kind === 'hold' && goal.stairs) return 'The boy counts three passengers. Ray makes four.';
   if (goal.kind === 'hold' && goal.stopBell) return 'Salt crosses the t in his name. The brass hooks fold away.';
   if (paidWasher) return paidWasher + ' gives a satisfied click. The water settles.';
   if (tickets) return (signaled ? 'Two green lights. The tram rolls to a stop.' : 'The depot is clear. You stop the tram.') +

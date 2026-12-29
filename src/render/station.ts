@@ -75,10 +75,17 @@ export function vault(variant = 0) {
   return batchSolids(root, [iron, rail, bed, stone, red, cable]);
 }
 
+const step = 0.54, rise = 0.28, count = 13;
+
+/** On the last tread the incline levels out into the mezzanine. */
+export function stairPosition(index: number, advance: number) {
+  const tread = (2 - index) * 3 + advance;
+  return new THREE.Vector3(-0.5 - (tread + 0.5) * step, Math.min(count, tread + 1) * rise, index === 1 ? 19.55 : 18.55);
+}
+
 /** A broken escalator beyond the playable tiles, aligned with the exit stripe.
  * The rails climb away from Denise so they never cover her or the hand crank. */
 function escalator(g: THREE.Group, steel: THREE.Material, dark: THREE.Material, casing: THREE.Material) {
-  const step = 0.54, rise = 0.28, count = 13;
   const tread = mat('#a89869');
   for (let i = 0; i < count; i++) {
     const x = -(i + 0.5) * step - 0.5;

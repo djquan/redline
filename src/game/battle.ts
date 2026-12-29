@@ -4,6 +4,7 @@ import { stargazers, LAMP_HEAL, gustForecast, gustTargets, lampPatient, marchers
 import { starShow } from '../render/star-show';
 import { swoop } from '../render/masterworks';
 import { crossedFoes } from '../rules/field-lessons';
+import { platformRiders } from '../story/city';
 import { PILOT } from '../story/river-and-orchard';
 import { tallyLights } from '../render/pilot-boat';
 import { KAVI } from '../story/market';
@@ -116,6 +117,7 @@ export class Battle {
       this.changed();
     }
     this.settle();
+    if (this.e.goal.kind === 'hold' && this.e.goal.stairs) for (const rider of platformRiders) stage.removeUnit(rider.id);
     if (this.e.goal.kind === 'hold' && this.e.goal.stopBell) stage.removeUnit(footboard.id);
     stage.paint({}); stage.tactical(false); stage.showSignals([]); stage.recorded.show([]); stage.setActive(null); hud.end(); stage.setInsets({ top: 0, right: 0, bottom: 0, left: 0 });
     stage.onClick = () => {}; stage.onHover = () => {}; stage.haste = 1;
@@ -173,6 +175,10 @@ export class Battle {
     for (const id of [...stage.units.keys()]) if (!here.has(id) && id !== BUSKER.id) stage.removeUnit(id);
     if (this.e.goal.kind === 'hold' && this.e.goal.stopBell) {
       await stage.addFigure(footboard.id, footboard.look, footboard.at, footboard.facing, footboard);
+    }
+    if (this.e.goal.kind === 'hold' && this.e.goal.stairs) {
+      for (const rider of platformRiders) await stage.addFigure(rider.id, rider.look, { x: -1, y: 9 }, { x: -5, y: 9 });
+      await stage.climbStairs(platformRiders.map(r => r.id), this.e.round, 'restore');
     }
     if (this.e.shoal) {
       await stage.addFigure(PILOT.id, PILOT.look, PILOT.at, PILOT.facing, PILOT);
@@ -301,6 +307,7 @@ export class Battle {
         hud.round(ev.round);
         for (const c of e.creatures) if (c.look.body === 'grandfather') stage.jamClock(c.id, false);
         if (e.trolley) stage.showSignals([], e);
+        if (e.goal.kind === 'hold' && e.goal.stairs) await stage.climbStairs(platformRiders.map(r => r.id), ev.round, 'round');
         if (ev.round > 1) await this.guardProgress(ev.round - 1, true);
         this.shift();
         if (e.goal.kind === 'hold' && ev.round === e.goal.rounds) { hud.log('Last round. Stay up and it’s over', 'good'); sound.play('arrive'); return stage.wait(0.9); }
@@ -706,7 +713,11 @@ export class Battle {
         void a?.equip(wardrobeOf(c));
         return stage.wait(0.45);
       }
-      case 'over': this.score(); sound.play(ev.winner === 'party' ? 'won' : 'lost'); buzz(...(ev.winner === 'party' ? [20, 60, 20, 60, 90] : [220])); for (const c of e.creatures) if (c.side === ev.winner && canAct(c)) actor(c.id)?.once('Cheer'); return stage.wait(1.2);
+      case 'over':
+        if (e.goal.kind === 'hold' && e.goal.stairs && ev.winner === 'party') {
+          await stage.climbStairs(platformRiders.map(r => r.id), e.round, 'escape');
+        }
+        this.score(); sound.play(ev.winner === 'party' ? 'won' : 'lost'); buzz(...(ev.winner === 'party' ? [20, 60, 20, 60, 90] : [220])); for (const c of e.creatures) if (c.side === ev.winner && canAct(c)) actor(c.id)?.once('Cheer'); return stage.wait(1.2);
     }
   }
 
@@ -1122,7 +1133,7 @@ export class Battle {
         if (a && (a.blocked || idle(a))) return;
         if (a?.aim.kind === 'none') {
           const risks = a.provokes && hud.touch && armed !== a.id ? warn() : [];
-          if (!risks.length && !((usesTimeCard(a) || a.id === 'call-ray') && hud.touch && armed !== a.id)) { commit(a); return; }
+          if (!risks.length && !((usesTimeCard(a) || a.id === 'call-ray' || a.id === 'all-clear') && hud.touch && armed !== a.id)) { commit(a); return; }
           armed = a.id;
           hud.tip({ x: 0, y: 0, title: a.name, lines: [a.desc], warn: risks });
           hud.offer(a.name, a.id === 'borrow-hour' ? -1 : a.cost, c.turn.actions, () => commit(a), () => select(null));

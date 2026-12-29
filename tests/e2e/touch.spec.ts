@@ -1,3 +1,4 @@
+import { stairPlan } from '../rules/last-car';
 import { LAST_STOPS } from '../../src/story/last-word';
 import type { Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry } from 'three';
 import { toCreature } from '../../src/rules/character';
@@ -8276,8 +8277,58 @@ test('Denise stays at the gate through the briefing, a saved fight and the rescu
   await expect(page.locator('.dialogue')).toContainText('Cover me');
   await page.locator('.dialogue .next').tap();
   await expect(page.locator('.goal button')).toContainText('Ray');
-  expect(await rescuedPassengers(page)).toEqual({ passengers: 0, inHand: false });
+  await expect.poll(() => page.evaluate(() => {
+    const { stage, battle } = window.redline;
+    const riders = [...stage.units].filter(([id, u]) => id.startsWith('extra-rider-') && u.figure && u.actor.root.position.x < 0);
+    return [riders.length, battle!.e.get('foe-0').attacks[0]?.model];
+  })).toEqual([3, 'axe']);
   expect(await page.evaluate(() => window.redline.stage.world.getObjectByName('missing-shoe') === undefined)).toBe(true);
+});
+
+test('the three riders climb the escalator and Ray takes the all clear before the next wave', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 622 });
+  await open(page, 7, { lessons: false, pace: 2 });
+  const ride = new Timeline(stairPlan, [
+    { action: 'strike:main:shortsword', target: { creatures: ['foe-1'] } },
+    { action: 'end' }, { action: 'end' }, { action: 'end' },
+  ]);
+  await page.evaluate(f => {
+    const k = 'redline.save.v1', s = JSON.parse(localStorage.getItem(k)!);
+    localStorage.setItem(k, JSON.stringify({ ...s, fights: { sandbox: f } }));
+  }, ride.save());
+  const gear = page.getByRole('tab', { name: 'Gear' });
+  const resume = async () => {
+    await page.reload();
+    await page.getByRole('button', { name: /Back to the fight/ }).tap();
+    await expect(page.locator('.whose')).toContainText('Pip');
+    await expect(gear.locator('.cue')).toHaveText('!');
+    await gear.tap();
+  };
+  const riders = () => page.evaluate(() => {
+    const { stage } = window.redline;
+    return [...stage.units].filter(([id]) => id.startsWith('extra-rider-')).map(([, u]) => {
+      const p = u.actor.root.position;
+      return [p.x, p.y, p.z, u.figure];
+    });
+  });
+  await resume();
+  const waiting = await riders();
+  expect(waiting).toHaveLength(3);
+  expect(waiting.every(([x, y, z, figure]) => Number(x) < 0 && Number(y) > 0 && Number(z) > 17 && Number(z) < 21 && figure)).toBe(true);
+  const wave = page.locator('[data-action=all-clear]'), tip = page.locator('.tip');
+  await expect(wave).toBeInViewport({ ratio: 0.95 });
+  await wave.tap();
+  await expect(tip).toContainText('End the fight');
+  await expect(tip.locator('.budget')).toHaveText('2 actions · 1 left');
+  expect(await lost(page, '.tip')).toEqual([]);
+  await tip.locator('.cancel-preview').tap();
+  await page.setViewportSize({ width: 751, height: 390 });
+  await resume();
+  expect(await riders()).toEqual(waiting);
+  await wave.tap();
+  await tip.locator('.go').tap();
+  await expect(page.getByText('The boy counts three passengers. Ray makes four.').first()).toBeVisible();
+  expect(await riders()).toEqual([]);
 });
 
 test('Thornwood glass is in the pack and Denise identifies the message without spoiling it first', async ({ page }) => {
