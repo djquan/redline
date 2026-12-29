@@ -85,7 +85,7 @@ export const NINE_LOCKS: Chapter['play'] = async (d, w) => {
     await d.look(PILOT.at, 0.52);
     await d.say(FIN, 'Keep apart on the wet stones. One shock can catch you both. I’ll take the boat. See the lamps on the rail? I’ll light one for every ray that gets home.');
     await d.look({ x: 14.9, y: 6 }, 1.19);
-    await d.say(FIN, 'Get both shore signals green. Then I can lead one out at the end of each round. You can unfasten the buckle on any others beside you. Look under the chin.');
+    await d.say(FIN, 'Get both shore signals green. I’ll lead one out each round. For the rest, undo the buckle under the chin. If the water goes quiet, ring twice. The next one’ll come right to you.');
     await d.crowd([]);
     const result = await d.fight(rays, { kind: 'signal', shoal: true, sites: [{ x: 15, y: 2 }, { x: 15, y: 11 }] });
     w.afterFight(result);

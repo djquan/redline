@@ -551,12 +551,14 @@ export class Hud {
     const bell = list.find(a => a.id === 'signal-mila' && !a.blocked);
     const phone = list.find(a => a.id === 'return-call' && !a.blocked);
     const signature = !c.turn.actions ? list.find(a => a.id === 'signature' && !a.blocked && !controls.idle(a)) : undefined;
+    const callRay = list.find(a => a.id === 'call-ray' && !a.blocked);
     const quarter = list.find(a => a.id === 'return-quarter' && !a.blocked && !controls.idle(a));
     const warning = this.e?.tickets ? this.e.tickets.ready(this.e) ? 'Skills → Throw ticket. A hound can light a lamp for you.' : 'Fresh ticket next round. One lamp left.'
       : this.e?.trolley ? !this.e.trolley.ready(this.e) ? 'Kavi resets the brake next round.' : push ? 'Gear → Push trolley. Three pushes win.' : 'Get beside the trolley. Save two actions to push.'
       : quarter ? 'Skills → Return quarter. Stop one washer intact.'
       : timeCard ? `Gear → ${timeCard.name} ${timeCard.cost ? "or borrow an hour." : "for one more action."}`
       : this.e?.belt && this.e.signaled ? (this.e.belt.records.length ? 'End the round beside a blue record to save it.' : 'Stay alive until the belt stops.')
+      : callRay ? 'Skills → Ring ahead or wait. Keep one action to free the ray.'
       : this.e?.shoal && this.e.signaled ? 'Fin guides one ray each round. Free another beside you under Skills.'
       : fork ? 'Gear → Jam clock to stop healing this round.'
       : bell ? 'Gear → Signal Mila once to stop the machines on the track.'
@@ -564,7 +566,7 @@ export class Hud {
       : this.e?.playback.danger(c) ? 'Move off red. Playback strikes at round end.' : null;
     const cable = list.find(a => (a.id === 'take-cable' || a.id === 'plug-in') && !a.blocked);
     const signal = list.find(a => a.id === 'light-signal' && !a.blocked);
-    const release = quarter ?? list.find(a => (a.id === 'free-ray' || a.id === 'throw-ticket') && !a.blocked && !controls.idle(a));
+    const release = callRay ?? quarter ?? list.find(a => (a.id === 'free-ray' || a.id === 'throw-ticket') && !a.blocked && !controls.idle(a));
     const greeting = list.find(a => a.id === 'speak-name' && !a.blocked && !controls.idle(a));
     const card = list.find(a => a.id === 'give-card' && !a.blocked && !controls.idle(a));
     const remedy = list.find(a => {
@@ -588,7 +590,7 @@ export class Hud {
     if (selected) this.tab = TABS.find(([, , groups]) => (groups as readonly string[]).includes(selected.group))![0];
     if (!inTab(this.tab).length) this.tab = 'attack';
     const draw = (browsing = false) => {
-      const shown = inTab(this.tab), was = this.bar.querySelector('.acts')?.scrollTop ?? 0;
+      const shown = inTab(this.tab), was = this.bar.querySelector('.acts')?.scrollTop;
       if (timeCard && this.tab === 'gear') shown.sort((a, b) => Number(usesTimeCard(b)) - Number(usesTimeCard(a)));
       for (let n = 1; n <= 9; n++) this.hotkeys.delete(String(n));
       const explain = (a: Action, x: number, y: number) => {
@@ -645,10 +647,12 @@ export class Hud {
       const acts = this.bar.querySelector<HTMLElement>('.acts')!;
       // Opening a marked tab should reveal the action behind its cue, even
       // when only one row fits. Don't move the list while the player aims.
-      const tip = browsing && cue(this.tab);
+      // Ring ahead and Free ray alternate in the same slot after each animation.
+      const nextRay = was === undefined && !selected && this.tab === 'skill' && this.e?.shoal;
+      const tip = (browsing || nextRay) && cue(this.tab);
       const target = tip && acts.querySelector<HTMLElement>(`[data-action="${tip.id}"]`);
       if (target) acts.scrollTop = target.getBoundingClientRect().bottom - acts.getBoundingClientRect().bottom;
-      else if (!browsing) acts.scrollTop = was;
+      else if (!browsing && was !== undefined) acts.scrollTop = was;
       this.scrollCue();
     };
     if (this.settling === Infinity) { this.settling = performance.now() + 450; setTimeout(() => { const end = this.bar.querySelector<HTMLButtonElement>('.end'); if (end) end.disabled = performance.now() < this.settling; }, 460); }

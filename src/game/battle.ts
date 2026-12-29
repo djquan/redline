@@ -422,7 +422,14 @@ export class Battle {
         this.tallies.set(c.id, blank());
         await stage.addUnit(c);
         if (near) { const at = cellCenter(near.pos); actor(c.id)?.face(at.x, at.z, true); }
-        hud.refresh(); sound.play('arrive'); stage.lookAtUnit(c.id); stage.effects.flash(stage.middle(c.id), '#ff5b55', 3, 0.4);
+        hud.refresh(); stage.lookAtUnit(c.id);
+        if (e.shoal) {
+          sound.play('bell');
+          stage.effects.ring(stage.middle(c.id), '#64e6ce', 1.15, 0.6);
+        } else {
+          sound.play('arrive');
+          stage.effects.flash(stage.middle(c.id), '#ff5b55', 3, 0.4);
+        }
         return stage.wait(0.7);
       }
       case 'routed': {
@@ -1115,7 +1122,7 @@ export class Battle {
         if (a && (a.blocked || idle(a))) return;
         if (a?.aim.kind === 'none') {
           const risks = a.provokes && hud.touch && armed !== a.id ? warn() : [];
-          if (!risks.length && !(usesTimeCard(a) && hud.touch && armed !== a.id)) { commit(a); return; }
+          if (!risks.length && !((usesTimeCard(a) || a.id === 'call-ray') && hud.touch && armed !== a.id)) { commit(a); return; }
           armed = a.id;
           hud.tip({ x: 0, y: 0, title: a.name, lines: [a.desc], warn: risks });
           hud.offer(a.name, a.id === 'borrow-hour' ? -1 : a.cost, c.turn.actions, () => commit(a), () => select(null));

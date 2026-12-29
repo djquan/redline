@@ -157,6 +157,26 @@ export class Encounter {
   get shoalLeft() {
     return this.creatures.filter(x => x.side === 'foe' && alive(x)).length + this.late.filter(x => x.c.side === 'foe').length;
   }
+  /** Only one bell at a time. A ray called early must land close enough to unbuckle. */
+  waitingRay(caller: Creature) {
+    if (!this.shoal || !this.signaled || !isHero(caller) || this.enemies(caller).length) return;
+    const next = this.late.filter(x => x.c.side === 'foe').sort((a, b) => a.round - b.round)[0];
+    if (!next) return;
+    const { c } = next;
+    const spot = this.arrivalSpot(c, p => this.inReach(c, caller, 5, p));
+    return { next, spot };
+  }
+
+  *callRay(caller: Creature): Flow {
+    const waiting = this.waitingRay(caller);
+    if (!waiting?.spot) return;
+    const { next, spot } = waiting;
+    yield { event: { t: 'pose', id: caller.id, pose: 'interact' } };
+    yield this.log(caller.name + ' rings twice. A bell answers under the water.', 'good');
+    this.late.splice(this.late.indexOf(next), 1);
+    yield* this.arrive(next.c, spot);
+  }
+
   /** Like foes fleeing at victory, a ray leaves the board at positive HP.
    * Neither the purse nor the story should count it among the fallen. */
   *freeRay(ray: Creature, helper?: Creature): Flow {
@@ -747,14 +767,23 @@ export class Encounter {
     const due = this.late.filter((x) => x.round <= this.round);
     this.late = this.late.filter((x) => x.round > this.round);
     for (const { c } of due) {
-      const spots = this.grid.cells.map((_, i) => ({ x: i % this.grid.w, y: Math.floor(i / this.grid.w) })).sort((p, q) => distance(p, c.pos) - distance(q, c.pos));
-      const spot = spots.find((p) => this.cells(c, p).every((q) => this.grid.open(q) && !this.occupant(q)));
-      if (!spot) continue;
-      c.pos = spot;
-      this.creatures.push(c); this.order.push(c);
-      yield { event: { t: 'arrive', id: c.id } };
-      yield this.log(`${c.name} arrives`, 'bad');
+      const spot = this.arrivalSpot(c);
+      if (spot) yield* this.arrive(c, spot);
     }
+  }
+
+  private arrivalSpot(c: Creature, allowed?: (p: Pt) => boolean) {
+    const spots = this.grid.cells.map((_, i) => ({ x: i % this.grid.w, y: Math.floor(i / this.grid.w) }));
+    return (allowed ? spots.filter(allowed) : spots)
+      .sort((p, q) => distance(p, c.pos) - distance(q, c.pos))
+      .find(p => this.cells(c, p).every(q => this.grid.open(q) && !this.occupant(q)));
+  }
+
+  private *arrive(c: Creature, spot: Pt): Flow {
+    c.pos = spot;
+    this.creatures.push(c); this.order.push(c);
+    yield { event: { t: 'arrive', id: c.id } };
+    yield this.log(`${c.name} arrives`, 'bad');
   }
 
   /** A foe that takes the last hero down with it has still lost. */

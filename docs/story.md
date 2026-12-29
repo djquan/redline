@@ -189,7 +189,7 @@ If you showed Salt the receipt and brought him to class, stay after he speaks to
 
 | Line | Diversion | Way in |
 | --- | --- | --- |
-| Blue | Return to Fin. If you fight, light both lamps to lead the rays out. | Swim under the gate. |
+| Blue | Return to Fin. Light both lamps for Fin. Free rays by hand or let her guide one out each round. When the channel clears, use Ring ahead under Skills to call the next one early. | Swim under the gate. |
 | Green | Help Leon steer the walking orchard. | Cross on the roots. |
 | Orange | Bring the turbine online. Look for a way to clock the night shift out. | Power the lift. Look under Rosa’s boot for the vent. |
 | Silver | Borrow an hour. Ask about missed lunch breaks to challenge Grandfather. Use **Gear → Jam clock** to stop him healing. | Hold the gate in place. |

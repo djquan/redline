@@ -399,7 +399,14 @@ export function actionsFor(e: Encounter, c: Creature): Action[] {
     });
   }
   if (isHero(c) && e.shoal && e.signaled) {
-    add({
+    const waiting = e.waitingRay(c);
+    if (waiting) add({
+      id: 'call-ray', name: 'Ring ahead', group: 'skill', cost: 1, aim: { kind: 'none' },
+      desc: 'Call the next ray to your side now. Save one more action for Free ray or it can shock you this round.',
+      blocked: !waiting.spot && 'Make room beside you for a ray',
+      run: () => e.callRay(c),
+    });
+    else add({
       id: 'free-ray', name: 'Free ray', group: 'skill', cost: 1, blocked: null,
       aim: { kind: 'creature', count: 1, why: foeInReach(5) },
       desc: 'Unbuckle a ray beside you and guide it out alive. Fin leads one more out at the end of each round.',

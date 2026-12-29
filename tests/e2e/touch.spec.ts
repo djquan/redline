@@ -17397,6 +17397,56 @@ test('open the channel, free two Bell Rays by hand and keep them off the board o
   expect(await pilotBoat(page)).toMatchObject({ lamps: 2 });
 });
 
+test('ring ahead to bring the last ray alongside and free it this round, even after a reload', async ({ page }) => {
+  await page.setViewportSize({ width: 344, height: 570 });
+  await open(page, 104, { pace: 5, lessons: false });
+  const plan = channelFight(104);
+  plan.foes[2]!.round = 3;
+  const fight = new Timeline(plan, [
+    { action: 'light-signal' }, { action: 'light-signal' },
+    { action: 'free-ray', target: { creatures: ['foe-0'] } }, { action: 'end' },
+    { action: 'free-ray', target: { creatures: ['foe-1'] } },
+  ]);
+  await page.evaluate(f => {
+    const k = 'redline.save.v1', s = JSON.parse(localStorage.getItem(k)!);
+    localStorage.setItem(k, JSON.stringify({ ...s, fights: { sandbox: f } }));
+  }, fight.save());
+  const skills = page.getByRole('tab', { name: 'Skills' });
+  const resume = async () => {
+    await page.reload();
+    await page.getByRole('button', { name: /Back to the fight/ }).tap();
+    await expect(page.locator('.whose')).toContainText('Grukka');
+    await expect(skills.locator('.cue')).toHaveText('!');
+    await skills.tap();
+  };
+  await resume();
+  const ring = page.locator('[data-action=call-ray]'), tip = page.locator('.tip');
+  await expect(ring).toBeInViewport({ ratio: 0.95 });
+  await ring.tap();
+  await expect(tip).toContainText('can shock you');
+  await expect(tip.locator('.budget')).toHaveText('1 action · 1 left');
+  expect(await lost(page, '.tip')).toEqual([]);
+  await tip.locator('.cancel-preview').tap();
+  await expect(page.locator('.line .foe')).toHaveCount(0);
+  await ring.tap();
+  await tip.locator('.go').tap();
+  const alongside = () => page.evaluate(() => {
+    const { stage, battle } = window.redline, e = battle!.e;
+    return stage.units.has('foe-2') && e.inReach(e.get('grukka'), e.get('foe-2'), 5) && e.round === 1 && !e.late.length;
+  });
+  await expect.poll(alongside).toBe(true);
+  await expect(page.locator('[data-action=free-ray]')).toBeInViewport({ ratio: 0.95 });
+  await expect(page.locator('[data-action=free-ray]')).toHaveClass(/suggested/);
+  await page.setViewportSize({ width: 751, height: 390 });
+  await resume();
+  expect(await alongside()).toBe(true);
+  await expect(ring).toHaveCount(0);
+  await page.locator('[data-action=free-ray]').tap();
+  await page.locator('.line button', { hasText: 'Bell Ray 3' }).tap();
+  await tip.locator('.go').tap();
+  await expect(page.getByText('Every bell is ringing on the far side of the gate.').first()).toBeVisible();
+});
+
 test('a ray that shocked a hero before swimming away stays in the log after reloading', async ({ page }) => {
   await page.setViewportSize({ width: 412, height: 570 });
   await open(page, 1, { lessons: false, reduceMotion: true });
