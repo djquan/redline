@@ -4,7 +4,7 @@ import type { Tale, World } from './world';
 
 const mornings = [
   {
-    id: 'morning-cup', picture: 'cup',
+    id: 'morning-cup', picture: 'cup', why: 'Give up the coffee cart',
     text: 'The woman at the coffee cart. She drew my face on my cup so I’d know which one was mine.',
     trace: 'A ring of coffee on the sleeve. You fit a thumb into the gap. “I think somebody made me laugh. See where I spilled it?”',
     echo: 'A dozen cups of lemonade on the end of the table. Em sets one down to wave at somebody and loses it. You borrow a pencil and draw a face on the next one.',
@@ -12,7 +12,7 @@ const mornings = [
     note: 'A paper cup with Em’s face on it. Two little pencil strokes for the ends of the scarf.',
   },
   {
-    id: 'morning-map', picture: 'map',
+    id: 'morning-map', picture: 'map', why: 'Give up the folded map',
     text: 'The man who folded my street map till it only showed the three blocks I had to walk.',
     trace: 'You follow a fold in the paper with your finger. “There’s a little pencil line here. It goes three blocks. I wonder if I got there.”',
     echo: 'Em has a map of the whole city out on the grass. You fold it once, twice, three times. Now there’s just the ball field and the short walk home.',
@@ -20,7 +20,7 @@ const mornings = [
     note: 'The smallest map in the city. Em can fit the whole walk home in one pocket.',
   },
   {
-    id: 'morning-seat', picture: 'seat',
+    id: 'morning-seat', picture: 'seat', why: 'Give up the sports page',
     text: 'The boy with the newspaper. He gave me the sports page to sit on. All the benches were wet.',
     trace: 'A spot of newsprint comes off the sleeve on your thumb. “Four to three. I wish I knew which side I was on.”',
     echo: 'The paint on the new bench comes off on your hand. You take the sports page out of somebody’s paper and spread it for Em.',
@@ -36,8 +36,8 @@ export function lostMorning(t: Tale) {
 }
 
 export async function giveMorning(d: Director, w: World, vera: Required<Speaker>) {
-  const choice = await d.choose(vera, 'The whole morning goes in. Even the little things. What’s the first thing that comes to mind?', [
-    ...mornings.map(({ id, text }) => ({ id, text, why: 'Lose this morning for good' })),
+  const choice = await d.choose(vera, 'You can still say no. Tell me one thing you remember and the whole morning goes in the fire. For good.', [
+    ...mornings.map(({ id, text, why }) => ({ id, text, why })),
     { id: 'keep-morning', text: '“Wait. I want to keep that.”', why: 'Find another way to heat the ward' },
   ]);
   const lost = mornings.find(m => m.id === choice.id);

@@ -18,7 +18,7 @@ async function examine(d: Director, w: World, pick: string) {
   } else {
     w.flag('orange-song');
     await d.look({ x: 9, y: 11 }, 0.65, { acting: { sleeve: 'breakfast' } });
-    await d.say(null, 'You drop the needle. A knife scrapes burnt toast over a sink. Through it a woman is singing a wordless little tune. Someone much smaller sings it back, half a beat behind.');
+    await d.say(null, 'You drop the needle. A knife scrapes burnt toast over a sink. A woman hums a tune. A much smaller voice comes in half a beat behind.');
     if (w.along('fizzwick')) await d.say(as('fizzwick'), 'Don’t tell her she’s late. She’s learning the part where her mother comes in.');
   }
   await d.look({ x: 9, y: 6 }, 0.78);
@@ -27,13 +27,13 @@ async function examine(d: Director, w: World, pick: string) {
 async function bargain(d: Director, w: World): Promise<Chosen> {
   let keep = false;
   for (;;) {
-    const trade = await d.choose(VERA, 'What do I put on the belt?', [
-      ...only(w.has('punch-green'), { id: 'prunings', text: 'Burn the cuttings. Leon’s trees grow back every six minutes.', why: 'Walking Orchard' }),
+    const trade = await d.choose(VERA, keep ? 'All right. You keep your morning. What else have we got?' : 'What do I put on the belt instead?', [
+      ...only(w.has('punch-green'), { id: 'prunings', text: 'Try Leon’s pear cutting. It’ll grow faster than you can burn it.', why: 'Walking Orchard' }),
       ...only(w.has('orange-ledger'), { id: 'strike', text: 'Show the crew their cards. Shut this line down together.', why: 'The hospital has an emergency boiler' }),
       ...only(w.has('punch-silver'), { id: 'wine', text: 'Send the heat bill to the Long Table.', why: 'You have the club’s account number' }),
-      { id: 'furnace', text: 'Turn the belt around. I’ll hold off the stokers.', why: 'Light both signals and survive two turns of the belt' },
+      { id: 'furnace', text: 'Turn the belt around. I’ll hold off the stokers.', why: 'Fight until both signals are lit and the belt stops' },
       { id: 'tune', text: 'Give them a new morning. Sing one into the microphone.', check: { skill: 'performance', dc: w.has('orange-song') ? 15 : 20 } },
-      ...only(!keep, { id: 'memory', text: 'Take my first morning in Washington.', why: 'Choose the memory before you commit' }),
+      ...only(!keep, { id: 'memory', text: 'What would I lose if I gave you my morning?', why: 'Decide after you remember' }),
       ...only(!w.has('orange-song'), { id: 'hear-breakfast', text: '“Let me hear Ada’s breakfast first.”', why: 'Play the sleeve' }),
       ...only(!w.has('orange-ledger'), { id: 'check-hours', text: '“What do you get paid for this?”', why: 'Read the time cards' }),
     ]);
@@ -48,23 +48,25 @@ async function bargain(d: Director, w: World): Promise<Chosen> {
 
 export const ORANGE: Chapter['play'] = async (d, w) => {
   await d.scene('kiln');
-  const foreman = { ...VERA, id: 'extra-vera', at: { x: 9, y: 6 }, facing: { x: 6, y: 8 } };
-  await d.crowd([foreman, ...workers('on-duty')]);
-  await d.look({ x: 9.6, y: 3.8 }, 1.12);
-  await d.say(null, 'Orange Line. The Memory Works.', 'A woman in a hard hat is feeding little cardboard sleeves into a furnace. Each time she opens it you remember a different dog.');
-  await d.say(VERA, 'Don’t say their names. Half these go back out as lost pets and there’s a deposit on the sleeves.');
+  const foreman = { ...VERA, id: 'extra-vera' as const, at: { x: 9, y: 6 }, facing: { x: 6, y: 8 } };
+  await d.crowd([{ ...foreman, at: { x: 16, y: 2 } }, ...workers('on-duty')]);
+  await d.look({ x: 10.6, y: 3.8 }, 1.12, { line: 2, at: { x: 15.6, y: 0.65 }, wide: 0.58 });
+  await d.say(null, 'Orange Line. The Memory Works.', 'A record curls in the heat of Furnace No. 3. For a second you remember the weight of a dog’s head on your knee. You’ve never met that dog.');
+  await d.say(VERA, 'Don’t call him. That’s somebody else’s dog. We press memories onto records here. Once they burn, the owner forgets.');
+  await d.look({ x: 12, y: 4 }, 1.06);
+  await d.walk(foreman.id, [foreman.at]);
   const pick = await d.roam([
     { id: 'ledger', label: 'Read the time cards', at: { x: 18, y: 5 }, height: 2.8 },
     { id: 'dial', label: 'Play a sleeve', at: { x: 9, y: 11 }, footprint: [8, 9, 10, 11].map(x => ({ x, y: 11 })), purpose: 'lead' },
   ]);
   await examine(d, w, pick);
-  await d.say(VERA, 'Plover Street heats the children’s ward. Pull that breakfast out and I’ve got six minutes to start the spare boiler.',
-    'I could trade you for your first morning in this city. Only takes a second. You won’t miss it. I’m told.');
+  await d.say(VERA, 'Next on the belt is Ada’s breakfast. Her mum singing over the toast. That record buys the children’s ward six minutes of heat.',
+    'I need those six minutes to get the spare boiler lit. I could take your first morning in Washington instead. You won’t miss it. I’m told.');
   const trade = await bargain(d, w);
   if (trade.id === 'furnace' || trade.passed === false) {
     if (trade.passed === false) await d.say(VERA, 'That got us a minute. Do you know a longer one? Oh hell, here come the stokers.');
-    await d.say(VERA, 'Light both lamps. First one starts the belt going backwards. Takes two turns to get that breakfast out. I’ll go start the spare boiler.');
-    await d.say(VERA, 'Two blue records got in with the coal. Finish the round beside one and you’ll catch it as it goes by. No need to put your weapon down.');
+    await d.say(VERA, 'Light both signals. First one runs the belt backwards for two rounds. Second one opens the chute. I’ll get the boiler lit.');
+    await d.say(VERA, 'There are two blue records in with the coal. If you can spare someone, have them stand beside one when the round ends. They can catch it on the way past.');
     await d.crowd([]);
     const stokers: Cast[] = [
       { id: 'zombie-brute', name: 'Clinker' }, { id: 'goblin-pyro', name: 'A spark off the forge' },
@@ -82,7 +84,7 @@ export const ORANGE: Chapter['play'] = async (d, w) => {
     await d.crowd([foreman, ...workers('break')]);
     await d.look({ x: 11.2, y: 5.4 }, 1.03);
     w.flag('orange-reversed');
-    await d.say(null, 'A whole shift pours back into the workers at once. One man puts down his shovel and runs for a bus that left in February.');
+    await d.say(null, 'A whole shift pours back into the day crew at once. One man runs for a bus that left in February.');
     if (result.records?.includes('whistle')) {
       w.flag('blue-whistle');
       await d.look(foreman.at, 0.75, { acting: { sleeve: 'whistle' } });
@@ -110,7 +112,7 @@ export const ORANGE: Chapter['play'] = async (d, w) => {
     await d.say(null, trade.id === 'prunings' ? 'One twig takes root in the ash drawer. By the time Vera closes it, the other end is flowering over the chimney.'
       : 'On the third verse the windows of the hospital across the tracks begin to steam. Vera writes down the words.');
   }
-  await d.say(VERA, 'You can take the whole breakfast. Wait. There’s a bit stuck to the inside. Here you go.');
+  await d.say(VERA, 'Feel that pipe. Warm all the way to the ward. Here’s Ada’s breakfast. Wait, there’s a bit stuck inside the sleeve.');
   await d.say(null, 'She taps a crumb into your hand. You remember how it feels to be carried up a flight of stairs pretending to be asleep.');
   w.did(w.has('orange-forgot') ? 'You paid for Ada’s breakfast with your first morning in Washington.' : 'You brought the sound of a kitchen back from Furnace No. 3.');
 };

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { SHIFT_CREW } from '../rules/time-cards';
 import type { SleeveArt } from '../story/mornings';
 import { closeup, printedFace } from './closeup';
 
@@ -11,6 +12,28 @@ function text(g: Ink, words: string, x: number, y: number, size: number, color =
 
 function circle(g: Ink, x: number, y: number, r: number, color: string) {
   g.fillStyle = color; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+}
+
+/** The back of the file cabinet faces the time clock at Furnace No. 3. */
+export function shiftRack() {
+  const rack = printedFace('shift-rack', new THREE.PlaneGeometry(5.78, 3.48), 600, 360, g => {
+    g.fillStyle = '#452d28'; g.fillRect(0, 0, 600, 360);
+    g.fillStyle = '#ac7942'; g.fillRect(8, 8, 584, 344);
+    g.fillStyle = '#2c2925'; g.fillRect(13, 13, 574, 334);
+    text(g, 'NIGHT SHIFT', 300, 65, 51, '#ecb36a');
+    ['Vera', ...SHIFT_CREW].forEach((name, i) => {
+      const x = 24 + (i % 8) * 70, y = 84 + Math.floor(i / 8) * 86;
+      g.fillStyle = '#1c1719'; g.fillRect(x, y + 10, 63, 70);
+      g.fillStyle = i ? '#d4a568' : '#e8be88'; g.fillRect(x + 5, y, 53, 65);
+      g.fillStyle = i ? '#65412f' : red; g.fillRect(x + 5, y, 53, 12);
+      text(g, name, x + 31, y + 31, 13);
+      g.fillStyle = '#664134'; g.fillRect(x, y + 45, 63, 28);
+      g.fillStyle = '#b37948'; g.fillRect(x, y + 45, 63, 5);
+    });
+  });
+  rack.rotation.y = Math.PI;
+  rack.position.set(0, 1.85, -0.74);
+  return rack;
 }
 
 export function timeCard() {

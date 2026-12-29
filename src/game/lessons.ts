@@ -70,7 +70,12 @@ export const LESSONS: Record<string, Lesson> = {
   },
   belt: {
     title: 'Turn the belt around',
-    text: () => 'Use Find to light both signals. The first starts the belt. Survive two turns of it to win. For a bonus, stand beside a blue record at round end.',
+    text: (_, __, e) => {
+      const goal = e.signaled ? 'Both signals are lit. Hold out until the belt stops.'
+        : e.signals.some(s => s.lit) ? 'The belt is moving. Light the last signal and hold out until it stops.'
+          : 'Light both signals. The first starts the belt. Survive two moves of the belt, one at the end of each round.';
+      return goal + ' To save an extra record, stand beside a blue disc at round end.';
+    },
     when: e => !!e.belt && !e.belt.ready,
   },
   tickets: {

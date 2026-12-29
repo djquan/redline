@@ -18063,6 +18063,8 @@ test('two turns of the belt · find a record, save one, reload, save the other',
   };
   await resume();
   await expect(page.locator('.lesson')).toContainText('Turn the belt around');
+  await expect(page.locator('.lesson')).toContainText('Both signals are lit');
+  await expect(page.locator('.lesson')).not.toContainText('Use Find');
   await page.getByRole('button', { name: 'Got it' }).tap();
   const find = page.getByRole('button', { name: /Find a blue record/ });
   const markers = () => page.evaluate(() => {
@@ -20387,6 +20389,8 @@ for (const [memory, width, height] of [['cup', 344, 680], ['map', 740, 374], ['s
     await expect.poll(() => readableInsert(page, 'works-sleeve')).toBe(true);
     await expect.poll(() => readableInsert(page, 'works-record')).toBe(true);
     await reach(page, '[data-choice=memory]');
+    await expect(page.locator('.dialogue')).toContainText('the whole morning goes in the fire');
+    await expect(page.locator('[data-choice=keep-morning]')).toHaveCount(1);
     await reach(page, '[data-choice=morning-' + memory + ']');
     await expect(page.locator('.dialogue')).toContainText('You smell coffee');
     await expect.poll(() => readableInsert(page, 'works-sleeve')).toBe(true);
@@ -20463,6 +20467,20 @@ const clockRoom = (page: Page) => page.evaluate(() => {
     stove: !!s.units.get('foe-0')?.actor.root.getObjectByName('night-shift') };
 });
 
+async function atThirdFurnace(page: Page) {
+  await page.locator('.dialogue .next').tap();
+  await expect.poll(() => page.evaluate(() => {
+    const stage = window.redline.stage;
+    const plate = stage.world.getObjectByName('furnace-3')!;
+    const label = plate.getWorldPosition(plate.position.clone());
+    const vera = stage.middle('extra-vera');
+    return vera.distanceTo(label) < 6 && [vera, label].every(point => {
+      const p = stage.project(point);
+      return document.elementFromPoint(p.x, p.y)?.tagName === 'CANVAS';
+    });
+  })).toBe(true);
+}
+
 test('the spare boiler · twenty-three hands and a map in each boot', async ({ page }) => {
   await page.setViewportSize({ width: 374, height: 717 });
   await openStory(page, 'line-1', tale(['maren', 'grukka', 'pip'], w => {
@@ -20471,7 +20489,10 @@ test('the spare boiler · twenty-three hands and a map in each boot', async ({ p
   await reach(page, '[data-choice=orange]');
   await expect(page.locator('.dialogue')).toContainText('Memory Works');
   await expect.poll(() => clockRoom(page)).toMatchObject({ count: 5, rosa: true });
+  await atThirdFurnace(page);
   await reach(page, '.marker:has-text("Read the time cards")');
+  await advanceTo(page, '.dialogue:has-text("Ada’s breakfast") .next');
+  await expect(page.locator('.dialogue')).toContainText('children’s ward');
   await reach(page, '[data-choice=strike]');
   await reach(page, '.dialogue:has-text("two decent backs") .next');
   await expect(page.locator('.dialogue')).toContainText('Twenty-three hands');

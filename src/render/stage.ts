@@ -17,7 +17,7 @@ import { separateCopies } from './carbon';
 import { compareForms, schoolThings, toothReceipt, underFlap } from './school-bag';
 import { marketLift, matchingFives, schoolBag } from './market-lift';
 import { flowersCase } from './flowers-case';
-import { insoles, recordSleeve, timeCard } from './mornings';
+import { insoles, recordSleeve, shiftRack, timeCard } from './mornings';
 import { lastPages } from './truck-book';
 import { homeGlass, cakeNote } from './home-service';
 import { otherPlatform } from './other-platform';
@@ -444,6 +444,7 @@ export class Stage {
       else if (this.camp && b.back) this.camp.pines.add(b.o);
       else this.set.add(b.o);
       if (b.p.prop === 'glass-clock') this.glass = clockwork(b.o);
+      if (scene.id === 'kiln' && b.p.prop === 'drawers' && b.p.x === 19) b.o.add(shiftRack());
       if (b.p.prop === 'school-car') this.rollers = rollingRoad(b.o);
       if (scene.id === 'depot' && b.p.prop === 'switchboard') b.o.name = 'depot-exchange';
       if (scene.id === 'studio' && b.p.prop === 'parcel') b.o.name = 'dispatch-case';

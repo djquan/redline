@@ -458,7 +458,9 @@ export function actionsFor(e: Encounter, c: Creature): Action[] {
     add({
       id: 'light-signal', name: 'Light signal', group: 'item', cost: 1, aim: { kind: 'none' },
       desc: e.tickets ? 'Feed your ticket to a gold lamp. You get one per round. Light both to stop the tram.'
-        : e.belt ? 'Light both lamps and survive two turns of the belt. The first lamp starts it.'
+        : e.belt?.ready ? 'Open the chute to win now.'
+        : e.belt && e.signals.some(s => s.lit) ? 'Open the chute and hold out until the belt stops.'
+        : e.belt ? 'Start the belt. It moves this round and next. Light both signals to win.'
         : e.shoal ? 'Turn both signals green. Fin guides one ray out each round. Free others beside you under Skills.'
         : 'Turn a gold signal green. It lights 20 feet around it. Light both to win, even with enemies standing.',
       blocked: e.tickets && !e.tickets.ready(e) ? 'Fresh ticket next round' : !lamp && 'Stand on or beside a gold signal',

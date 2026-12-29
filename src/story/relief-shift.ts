@@ -51,7 +51,7 @@ export async function handsUp(d: Director, w: World, vera: Bystander) {
   await d.walk('extra-vera', [rostrum]);
   await d.crowd([{ ...vera, at: rostrum, facing: near }, ...workers('hands')]);
   await d.look(middle, 1.24);
-  await d.say(null, 'Twenty-three hands go up, each with a time card. The women on the night shift have been hiding the maps in their shoes.');
+  await d.say(null, 'Twenty-three hands go up, each with a time card. A woman in a red scarf slips off her boot and pulls out a map.');
   await d.crowd([{ ...vera, at: rostrum, facing: near }, ...workers('break')]);
   await d.look(near, 0.72);
   await d.say(rosa, 'I used to write the way down on my hand. First time I washed up I had to wait for somebody to come and get me.');

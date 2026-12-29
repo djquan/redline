@@ -1819,10 +1819,12 @@ test('the Memory Works has three numbered fires without duplicating the inn’s 
       const render = stage.renderer.info.render, start = render.frame;
       while (render.frame < start + 5) await new Promise(requestAnimationFrame);
       const furnaces = [1, 2, 3].filter(n => stage.world.getObjectByName('furnace-' + n));
-      return { calls: render.calls, furnaces, steam: !!stage.world.getObjectByName('kettle-steam') };
+      return { calls: render.calls, furnaces, steam: !!stage.world.getObjectByName('kettle-steam'),
+        racks: stage.world.getObjectsByProperty('name', 'shift-rack').length };
     }, SCENES[id]!);
     expect.soft(view.furnaces).toEqual(id === 'kiln' ? [1, 2, 3] : []);
     expect.soft(view.steam).toBe(id === 'tavern');
+    expect.soft(view.racks).toBe(id === 'kiln' ? 1 : 0);
     if (id === 'kiln') expect.soft(view.calls).toBeLessThan(180);
   }
 });

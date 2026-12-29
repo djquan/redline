@@ -402,7 +402,7 @@ export class App {
   }
   private async add(who: Creature[], toward: 'party' | 'foes') {
     const [look] = seat(this.scene, toward, [1], () => 0.5);
-    const resting = this.world && (save.chapter === 'other-side' || ['tavern', 'siding', 'studio', 'window', 'carriage', 'birthday', 'market', 'loft', 'kitchen', 'first', 'glass', 'distance', 'tidecourt', 'orchard'].includes(this.scene.id));
+    const resting = this.world && (save.chapter === 'other-side' || ['tavern', 'siding', 'studio', 'window', 'carriage', 'birthday', 'market', 'loft', 'kitchen', 'first', 'glass', 'distance', 'tidecourt', 'orchard', 'kiln'].includes(this.scene.id));
     await Promise.all(who.map(async c => {
       const role = this.facing[this.met.indexOf(c)];
       const holding = role?.holding, target = role?.facing ?? look!;

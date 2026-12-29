@@ -52,7 +52,7 @@ export function objectiveRoute(e: Encounter, c: Creature, at: Pt): ObjectiveRout
   const brief = (last ? 'Last signal' : 'First signal') + (feet ? ' · ' + feet + ' ft' : '');
   if (!r.light) return { ...r, label: 'Move toward signal', brief, keepDetailOnTouch: true,
     detail: e.nearbySignal(r.to) === r.signal ? 'Reach it now. Light it next turn.' : 'Keep going next turn.' };
-  const detail = e.belt && !e.belt.ready ? last ? 'Hold out until the belt stops.' : 'Start the belt. Two turns to save the records.'
+  const detail = e.belt && !e.belt.ready ? last ? 'Hold out until the belt stops.' : 'Start the belt. It moves at round end.'
     : last ? e.shoal ? 'Open the channel for Fin.' : 'Light the last signal to win.'
     : e.tickets ? 'Fresh ticket next round.' : 'One more signal after this.';
   return { ...r, label: r.legs.length ? 'Move and light' : 'Light signal', arrival: { action: 'light-signal', at: r.signal.at },

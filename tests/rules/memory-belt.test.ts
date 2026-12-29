@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
 import { validEntry } from '../../src/game/saved';
+import { LESSONS } from '../../src/game/lessons';
 import { storyVictory } from '../../src/game/story-fight';
 import { storyItems } from '../../src/story/pack';
 import { playTrial, trialPlan } from './balance';
@@ -7,6 +8,7 @@ import { read } from './reader';
 import { freshTurn } from '../../src/rules/creature';
 import { SeededRng } from '../../src/rules/core';
 import { Encounter } from '../../src/rules/encounter';
+import { actionsFor } from '../../src/rules/actions';
 import { Grid } from '../../src/rules/grid';
 import { act, drive, foe, hero } from './harness';
 
@@ -35,15 +37,22 @@ test('two green lights still need two turns of the belt and a hero on their feet
 
 test('one switch starts the belt, a late second switch ends it without another wait', () => {
   const { e, a, b } = works();
+  const hint = () => actionsFor(e, b).find(action => action.id === 'light-signal')?.desc;
+  const lesson = () => LESSONS.belt!.text(true, actionsFor(e, b), e, []);
+  expect(lesson()).toContain('one at the end of each round');
+  expect(hint()).toContain('Start the belt');
   drive(e.belt!.advance(e));
   expect(e.belt!.turns).toBe(0);
   act(e, a, 'light-signal');
+  expect(hint()).toContain('hold out');
+  expect(lesson()).toContain('Light the last signal');
   drive(e.belt!.advance(e));
   expect(e.belt!.turns).toBe(1);
   expect(e.belt!.records.map(s => s.at.x)).toEqual([8, 5]);
   drive(e.belt!.advance(e));
   expect(e.belt!.records).toEqual([]);
   expect(e.winner).toBeUndefined();
+  expect(hint()).toContain('win now');
   act(e, b, 'light-signal');
   expect(e.winner).toBe('party');
 });
