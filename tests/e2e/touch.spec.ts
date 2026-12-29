@@ -5646,6 +5646,7 @@ test.describe('Bell Street', () => {
     await page.getByRole('button', { name: /^Continue/ }).tap();
     await page.locator('.dialogue:has-text("The sign on Bell Street") .next').tap();
     await expect(page.locator('.dialogue')).toContainText('I gave them the bigger half');
+    await reach(page, '[data-choice=ledger-post]');
     await reach(page, '.dialogue:has-text("Across the board her father") .next');
   });
 
