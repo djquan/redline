@@ -106,6 +106,8 @@ export async function read(seed: number, o: { afterActOne?: Tale; chapterLog?: (
         const grid = buildGrid(SCENES[scene]!);
         const present = bystanders.some(p => p.id === who) || (isMate(who) && (scene === 'siding' ? world.ours(who) : world.along(who)));
         if (!present || !through.every(p => grid.open(p))) wrong('impossible walk');
+        const at = through.at(-1);
+        if (at) bystanders = bystanders.map(p => p.id === who ? { ...p, at } : p);
       },
       cue: async sound => {
         const places = { 'glass-taps': ['market'], 'all-clear': ['runout', 'zero'], 'two-rings': ['lock', 'window', 'yard', 'carriage'], ringback: ['window', 'first', 'distance', 'market', 'exchange'], service: ['window'], bell: ['tavern', 'tidecourt', 'ruin', 'mall', 'school', 'runout', 'zero', 'saucer', 'green', 'lock', 'kiln'], knock: ['tavern', 'ruin', 'georgetown', 'tidecourt', 'plover', 'depot'], watch: ['georgetown'], doors: ['crypt', 'siding', 'georgetown', 'metro', 'runout', 'zero'], answer: ['carriage'] };

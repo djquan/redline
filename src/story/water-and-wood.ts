@@ -107,7 +107,7 @@ export const BLUE: Chapter['play'] = async (d, w) => {
 export const GREEN: Chapter['play'] = async (d, w) => {
   await d.scene('orchard', 'dusk');
   await d.showObject('six-fifteen', false);
-  const gardener = { ...LEON, id: 'extra-leon', at: { x: 8, y: 5 }, facing: { x: 5, y: 8 } };
+  const gardener = { ...LEON, id: 'extra-leon' as const, at: { x: 8, y: 5 }, facing: { x: 5, y: 8 } };
   await d.crowd([gardener]);
   await d.look({ x: 7.8, y: 4.3 }, 1.08);
   await d.say(null, 'Green Line. The Walking Orchard.', 'A bus stop leans out of the weeds. Someone has taped a new timetable over the old one. It gives the arrival times of individual trees.');
@@ -115,7 +115,7 @@ export const GREEN: Chapter['play'] = async (d, w) => {
   await d.look({ x: 16.7, y: 1.1 }, 0.84);
   await d.showObject('pear-arrives', true);
   await d.look({ x: 15.5, y: 0.15 }, 0.71);
-  await d.say(null, 'The pear tests the curb with one long toe. A green sign swings round on her trunk. “6:15.” Right on time.');
+  await d.say(null, 'The pear feels for a parking spot with one long toe. The green sign on her trunk says “6:15.” Right on time.');
   const found = await d.roam([
     { id: 'bench', label: 'Read the bench', at: { x: 13, y: 9 } },
     { id: 'car', label: 'Try the car radio', at: { x: 4, y: 4 }, footprint: [{ x: 4, y: 4 }, { x: 5, y: 4 }] },
@@ -131,10 +131,12 @@ export const GREEN: Chapter['play'] = async (d, w) => {
     if (w.has('radio-air') || w.has('radio-line')) await d.say(null, 'You know Lou’s laugh. He’s left the microphone on again.');
     await d.say(null, 'A woman cuts in. “Send the trucks down to Plover. And could you please stop laughing? My house is on that block.”');
   }
-  await d.look({ x: 10, y: 1 }, 0.75);
-  await d.say(null, 'The seed library has four legs. Each foot wears a shoe made of green floorboards.');
-  await d.say(LEON, 'We were going to move it on a flatbed. Got as far as taking the wheels off the truck. Then it grew legs.',
-    'Those boards came out of a kitchen on Plover Street. I could get them off if it would stand still for five minutes.');
+  const byDrawer = { x: 11, y: 4 };
+  await d.look({ x: 10, y: 2 }, 0.75);
+  await d.walk(gardener.id, [byDrawer]);
+  await d.say(null, 'Leon stops at the foot of the seed library. It has four of them, each wearing a shoe made of green floorboards.');
+  await d.say(LEON, 'We hired a flatbed to move the library. By the time I’d signed for the truck, the library had walked half a mile.',
+    'Those shoes are the kitchen floor from Six Plover Street. Give me five minutes and I can get the nails out.');
   const pack: Cast[] = [
     { id: 'wolf', name: 'The Orchard Hound', at: { x: 12, y: 3 }, hp: 34, look: { ...WORKER, body: 'wolf', tint: '#8f4929', features: ['collar'], scale: 1.18 } },
     { id: 'wolf', name: 'Windfall', at: { x: 13, y: 4 } }, { id: 'wolf', name: 'Bramble', round: 2 },
@@ -142,28 +144,31 @@ export const GREEN: Chapter['play'] = async (d, w) => {
   await d.meet(pack);
   await d.look({ x: 12.1, y: 2.9 }, 0.74);
   await d.showObject('drawer-out', true);
-  await d.say(null, 'A hound in a brass collar barks at the loose board. A drawer shoots open.');
-  const respond = (read: boolean) => d.choose(LEON, read ? 'She’s waiting. You going to read her something?' : 'She thinks it’s a stick. In a minute the whole pack will be on it.', [
+  await d.say(null, 'Leon lifts one end of a board. A hound in a brass collar barks, and a drawer full of seed packets shoots open.');
+  const respond = (read: boolean) => d.choose(LEON, read ? 'She’s waiting. You going to read her something?' : 'She wants to play fetch. How do I get a whole floor past those teeth?', [
     read ? { id: 'read-peaches', text: 'Read Peaches the packet with the big red tomato.', why: 'Keep the pack busy while Leon works' }
       : { id: 'drawer-card', text: 'Look at the card on the drawer.', why: 'Take a closer look first' },
     ...only(w.has('ada-pear'), { id: 'stem', text: 'Plant the stem outside the library.', why: 'Ada gave you the key' }),
     ...only(w.has('punch-blue') && w.has('green-bench'), { id: 'water', text: 'Water it with the Blue ticket. Point toward home.', why: 'The inscription on the bench' }),
     ...only(w.along('grukka'), { id: 'track', text: 'Grukka, lead the pack away.', why: 'A ranger at your side' }),
     { id: 'graft', text: 'Graft a new set of feet from the roots.', check: { skill: 'nature', dc: 18 } },
-    { id: 'stand', text: 'Face the pack while Leon frees the boards.', why: 'Drive off the lead hound' },
-    { id: 'lumber', text: 'Give it the bench to walk on.', why: 'Leave the bus stop without a seat' },
+    { id: 'stand', text: 'Face the pack while Leon frees the boards.', why: 'Fight the lead hound' },
+    { id: 'lumber', text: 'Offer the library the bench for new shoes.', why: 'Leave the stop without a seat' },
   ]);
   let move = await respond(false);
   if (move.id === 'drawer-card') {
-    await d.look({ x: 11.3, y: 2.84 }, 0.42);
+    await d.look({ x: 11.55, y: 2.63 }, 0.37);
     await d.say(null, 'THURSDAYS AT 6:15. READ TO A DOG. Beginners welcome. Your dog today is Peaches.',
       'The last line is in pencil. “She knows if you turn two pages at once.”');
+    await d.look(byDrawer, 0.74);
     move = await respond(true);
   }
   if (move.id === 'read-peaches') {
+    await d.walk(gardener.id, [{ x: 10, y: 4 }]);
+    await d.regroup([byDrawer, { x: 10, y: 5 }, { x: 9, y: 4 }, { x: 9, y: 5 }]);
     await d.showObject('april-packet', false);
     await d.showObject('story-time', true);
-    await d.look({ x: 12.3, y: 3.05 }, 0.49);
+    await d.look({ x: 11.65, y: 3.6 }, 0.55);
     await d.say(null, '“Porchlight tomatoes. Start indoors six weeks before the last frost.” Both dogs sit down.',
       'You get all the way through the planting instructions. Peaches nudges your hand. There’s a story on the back.');
     await d.say(null, '“My girls used to sit on the steps with the salt shaker and eat them like apples. I kept waiting for enough to put up. Never did get a jarful.”',
@@ -174,30 +179,35 @@ export const GREEN: Chapter['play'] = async (d, w) => {
   }
   await d.showObject('drawer-in', true);
   const fight = move.id === 'stand' || move.passed === false;
+  if (move.id === 'track') {
+    await d.walk('grukka', [{ x: 11, y: 5 }]);
+    await d.say({ ...as('grukka'), to: LEON }, 'Leon, give me a stick. A good straight one. I can keep them running till dark.');
+    w.regard('grukka', 1);
+  }
   if (!fight) await d.meet([]);
   if (fight) {
-    await d.say(LEON, 'That big one with the collar is calling the shots. Once she’s out of it the others will scatter.');
+    await d.say(LEON, move.passed === false
+      ? 'There goes your graft. Get the Orchard Hound off those roots! The others will follow her.'
+      : 'Just drive off the Orchard Hound, the one in the collar. The rest will follow her.');
     await d.crowd([]);
     w.afterFight(await d.fight(pack, { kind: 'leader', id: 'foe-0' }));
-    await d.crowd([gardener]);
-    await d.say(LEON, 'Here. A handful of pips for your pocket. If one comes up a dogwood, you let me know.');
+    await d.crowd([{ ...gardener, at: byDrawer }]);
+    await d.say(LEON, 'That’s the last nail. You know, I planted a handful of pips here last year. Fellow swore they’d come up dogwood.');
     w.flag('green-hounds');
   } else if (move.id === 'read-peaches') {
     w.flag('green-library');
     await d.say(null, 'By the time you finish the second reading, Leon has the last nail out.');
-  } else if (move.id === 'track') {
-    await d.say(as('grukka'), 'They’re following the grease on the axles. Take that rag. Run. Yes, Leon, I mean you.');
-    w.regard('grukka', 1);
   } else if (move.id === 'lumber') {
     w.flag('green-bench-gone');
     await d.showObject('green-bench', false);
     await d.say(LEON, 'I hope you’re good at writing letters. I’m going to need one for every old lady on this route.');
-  } else {
-    await d.say(null, move.id === 'stem' ? 'The stem turns a quarter turn in the soil. You hear a bolt slide back. A little green door opens in the library wall.'
-      : 'The house settles with a long wooden sigh. Upstairs, a bottle rolls the full length of a shelf and stops.');
+  } else if (move.id !== 'track') {
+    await d.say(null, move.id === 'stem' ? 'You hold the thick end, just as Ada showed you. One quarter turn in the soil and every nail in the floor clicks loose.'
+      : move.id === 'water' ? 'One drop from the Blue ticket on each shoe. You point toward Plover Street. All twelve boards strain at their nails.'
+        : 'The graft takes. Tiny roots curl around Leon’s fingers as he eases the boards free.');
     w.flag('green-library');
   }
-  await d.say(LEON, 'Look at this. Someone’s been measuring a kid against the skirting. See that last pencil mark? She’s just passed the windowsill.');
+  await d.say(LEON, 'Hang on. Somebody’s been measuring a kid on this strip of wood. See that last pencil mark? “Ada. Tall enough to see out.”');
   await d.look({ x: 11.4, y: 2.87 }, 0.9);
   await d.showObject('floor-home', true);
   await d.say(null, 'You take a rubbing of the marks. Leon bites a hole in the ticket and threads a pear cutting through it. The boards start home in single file.');

@@ -15198,6 +15198,18 @@ test('a completed old save can follow the call with a replacement for Denise', a
   expect(after.tale.ending).toBe('forward');
 });
 
+async function seeOrchardPair(page: Page, beside: 'extra-leon' | 'you' | 'grukka') {
+  await expect.poll(() => page.evaluate(beside => {
+    const stage = window.redline.stage;
+    const bottom = document.querySelector('.dialogue')!.getBoundingClientRect().top;
+    return [beside, 'foe-0'].map(id => {
+      const p = stage.project(stage.middle(id));
+      return stage.units.has(id) && p.x > 28 && p.x < innerWidth - 28 && p.y < bottom - 14 &&
+        document.elementFromPoint(p.x, p.y)?.tagName === 'CANVAS';
+    });
+  }, beside)).toEqual([true, true]);
+}
+
 test('Peaches listens at the open drawer and lends the party April’s last tomato seeds', async ({ page }) => {
   test.setTimeout(100_000);
   await page.setViewportSize({ width: 360, height: 651 });
@@ -15220,12 +15232,16 @@ test('Peaches listens at the open drawer and lends the party April’s last toma
     };
   });
   expect(await drawer()).toEqual({ hound: true, packet: true, open: true });
+  await advanceTo(page, '[data-choice=drawer-card]');
+  await seeOrchardPair(page, 'extra-leon');
   await reach(page, '[data-choice=drawer-card]');
   await expect(page.locator('.dialogue')).toContainText('READ TO A DOG');
   await page.reload();
   await page.getByRole('button', { name: /^Continue/ }).tap();
   await expect(page.locator('.dialogue')).toContainText('READ TO A DOG');
   expect(await drawer()).toEqual({ hound: true, packet: true, open: true });
+  await advanceTo(page, '[data-choice=read-peaches]');
+  await seeOrchardPair(page, 'extra-leon');
   await reach(page, '[data-choice=read-peaches]');
   await expect(page.locator('.dialogue')).toContainText('Porchlight');
   const sitting = () => page.evaluate(() => ['foe-0', 'foe-1'].map(id => {
@@ -15233,10 +15249,14 @@ test('Peaches listens at the open drawer and lends the party April’s last toma
     return (head?.parent?.rotation.x ?? 0) < -0.4;
   }));
   await expect.poll(sitting, { timeout: 2500 }).toEqual([true, true]);
+  await seeOrchardPair(page, 'you');
+  expect(await page.evaluate(() => window.redline.stage.units.get('you')!.actor.grip('main')!.children
+    .some(item => item.userData.gear && item.visible))).toBe(false);
   await page.reload();
   await page.getByRole('button', { name: /^Continue/ }).tap();
   await expect(page.locator('.dialogue')).toContainText('Porchlight');
   expect(await sitting()).toEqual([true, true]);
+  await seeOrchardPair(page, 'you');
   await reach(page, '.dialogue:has-text("pencil mark") .next');
   await expect(page.locator('.dialogue')).toContainText('boards start home');
   expect(await drawer()).toEqual({ hound: false, packet: false, open: false });
@@ -15283,6 +15303,8 @@ test('the six-fifteen pear walks in and the seed library steps off the borrowed 
   });
   await reach(page, '.dialogue:has-text("five minutes") .next');
   await expect.poll(hounds, { timeout: 3500 }).toEqual(['CANVAS', 'CANVAS', 'absent']);
+  await advanceTo(page, '[data-choice=lumber]');
+  await seeOrchardPair(page, 'extra-leon');
   await reach(page, '[data-choice=lumber]');
   await reach(page, '.dialogue:has-text("every old lady") .next');
   expect(await hounds()).toEqual(['absent', 'absent', 'absent']);
@@ -15298,6 +15320,24 @@ test('the six-fifteen pear walks in and the seed library steps off the borrowed 
   expect(await grove()).toEqual({ pear: true, moving: false, bench: false, boards: false, house: 0 });
   await reach(page, '.dialogue:has-text("six silver") .next');
   await expect.poll(async () => (await saved(page)).tale.flags).toContain('green-bench-gone');
+});
+
+test('Grukka steps up to the pack before leading the dogs away from Leon', async ({ page }) => {
+  await page.setViewportSize({ width: 728, height: 368 });
+  await openStory(page, 'line-2', tale(['grukka', 'pip', 'maren'], w => {
+    w.tale.level = 4; w.end('open'); w.flag('ada-ticket'); w.flag('ada-pear'); w.flag('punch-blue');
+  }), 21, { reduceMotion: true });
+  await reach(page, '[data-choice=green]');
+  await reach(page, '.marker:has-text("Read the bench")');
+  await advanceTo(page, '[data-choice=track]');
+  await expect(page.locator('.dialogue [data-choice]')).toHaveCount(7);
+  await seeOrchardPair(page, 'extra-leon');
+  await reach(page, '[data-choice=track]');
+  await expect(page.locator('.dialogue')).toContainText('give me a stick');
+  await seeOrchardPair(page, 'grukka');
+  await reach(page, '.dialogue:has-text("give me a stick") .next');
+  await expect(page.locator('.dialogue')).toContainText('pencil mark');
+  expect(await page.evaluate(() => window.redline.stage.units.has('foe-0'))).toBe(false);
 });
 
 test('Joe’s dinner · eleven seated guests, one empty place and a warm plate after a reload', async ({ page }) => {
