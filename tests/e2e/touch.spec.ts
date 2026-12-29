@@ -20570,6 +20570,40 @@ async function expectMachine(page: Page, body: string, label: string) {
   }, body)).toEqual({ visible: true, facing: true, label });
 }
 
+for (const still of [false, true]) test('the thirteenth hour · Joe turns the key ' + (still ? 'with reduced motion' : 'in the dial'), async ({ page }) => {
+  await page.setViewportSize(still ? { width: 348, height: 637 } : { width: 717, height: 408 });
+  await openStory(page, 'spillway-1', tale(['pip', 'grukka'], w => {
+    w.end('open'); w.tale.level = 10; w.flag('esther-called');
+  }), 283, { largeText: true, reduceMotion: still, pace: 1.5 });
+  await reach(page, '.marker:has-text("Silver ·")');
+  await reach(page, '[data-choice=pipe-silver]');
+  await advanceTo(page, '.dialogue:has-text("thirteenth hour") .next');
+  const dial = () => page.evaluate(() => {
+    const { stage } = window.redline;
+    const hand = stage.world.getObjectByName('thirteenth-hour'), key = stage.world.getObjectByName('annuity-key');
+    if (!hand || !key) return null;
+    const exposed = [hand, key].every(o => {
+      const p = stage.project(o.getWorldPosition(o.position.clone()));
+      return document.elementFromPoint(p.x, p.y)?.tagName === 'CANVAS';
+    });
+    return { exposed, turned: key.visible, hour: hand.rotation.z };
+  });
+  await expect.poll(dial).toEqual({ exposed: true, turned: false, hour: 0 });
+  await reach(page, '[data-choice=day-off]');
+  await advanceTo(page, '.dialogue:has-text("Joe fits") .next');
+  if (!still) await expect.poll(async () => {
+    const angle = (await dial())?.hour ?? 0;
+    return angle < 0 && angle > -Math.PI / 12;
+  }, { intervals: [35] }).toBe(true);
+  await expect.poll(dial).toEqual({ exposed: true, turned: true, hour: -Math.PI / 12 });
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.dialogue')).toContainText('Joe fits');
+  await expect.poll(dial).toEqual({ exposed: true, turned: true, hour: -Math.PI / 12 });
+  await reach(page, '.dialogue:has-text("One turn left") .next');
+  await expect.poll(async () => (await saved(page)).tale.flags).toContain('glass-key');
+});
+
 test('the Long Table · challenge Grandfather and jam his pendulum across a reload', async ({ page }) => {
   test.setTimeout(240_000);
   await page.setViewportSize({ width: 360, height: 716 });

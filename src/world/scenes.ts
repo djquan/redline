@@ -1180,7 +1180,7 @@ export const SCENES: Record<string, Scene> = {
     ],
     props: [
       ...[2, 6, 13, 17].flatMap(x => [at('pillar-carved', x, 1), at('pedestal', x, 2), at('candles', x + 1, 1)]),
-      at('bar', 7, 1), at('mail-clock', 10, 0), at('armchair', 9, 2), at('rug', 9, 3),
+      at('bar', 7, 1), at('club-clock', 10, 0), at('armchair', 9, 2), at('rug', 9, 3),
       at('banquet', 5, 4, 1, { variant: 1 }), at('banquet', 5, 9, 1, { variant: 2 }),
       ...[8, 11, 14].flatMap(x => [at('banquet', x, 4, 1, { variant: 3 }), at('banquet', x, 9, 1, { variant: x === 11 ? 4 : 3 }),
         at('chair', x, 5), at('chair', x + 1, 8, 2), at('chair', x + 1, 3, 2), at('chair', x, 10)]),

@@ -7,6 +7,7 @@ import { twoSilver } from './two-silver';
 import { receiveBag } from './school-bag';
 import { halfHouse } from './half-house';
 import { playFetch } from './fetch';
+import { windHour } from './club-clock';
 import { firstBite } from './club';
 import { testimony } from './town-hall';
 import { anOnBoard } from './barley';
@@ -502,6 +503,7 @@ export function performanceFor(shot: ActingShot, at: THREE.Vector3, cast: Readon
     case 'watch-floor': case 'tracker': case 'clean-boots': case 'dent': case 'salute': case 'chair':
       return player && kettleShot(shot, at, cast, player, set);
     case 'verses': case 'bells': case 'promise': case 'sole': return thornwoodShot(shot, at, cast);
+    case 'keyhole': case 'thirteen': return windHour(at, set, shot === 'thirteen');
     case 'still-hot': return firstBite(at, cast, set);
     case 'twelve-lines': case 'read-back': return testimony(shot, at, cast, set);
     case 'an-lunch': case 'an-address': case 'an-bard': return anOnBoard(shot, at, cast, hero, set);

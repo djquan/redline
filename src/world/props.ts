@@ -69,6 +69,7 @@ export const PROPS = {
   'brake-stand': b('brake-stand', 1, 1, 'low'),
   'ballast-wagon': b('ballast-wagon', 2, 1, 'low'),
   'mail-car': b('mail-car', 10, 2, 'solid', { tall: true }), 'mail-cart': b('mail-cart', 2, 1, 'low'), 'mail-clock': b('mail-clock', 1, 1, 'post', { tall: true }),
+  'club-clock': b('club-clock', 1, 1, 'post', { tall: true }),
   drawers: b('drawers', 3, 1, 'solid', { tall: true }), 'night-window': b('night-window', 4, 1, 'low'),
   parcel: b('parcel', 1, 1, 'low'), payphone: b('payphone', 1, 1, 'post', { tall: true }),
   blackboard: b('blackboard', 1, 1, 'deco'), stairRail: b('stairRail', 1, 1, 'low'),

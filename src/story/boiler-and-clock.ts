@@ -121,7 +121,7 @@ export const LONG_HOUR: Chapter['play'] = async (d, w) => {
     : 'The Long Table. A woman in red stands between the tables, eating a potato with a little silver fork.');
   await d.say(JOE, 'Mrs. Glass. She owns the minutes between the courses. Tell her about the water.');
   await d.say(host, 'A river? How unusually straightforward. Give it an hour between the fish and the meat. It can take a hundred years to run through that hour. We’ll serve the trout tomorrow.');
-  await d.look({ x: 10, y: 0.7 }, 0.62);
+  await d.look({ x: 10, y: 0.7 }, 0.62, { acting: 'keyhole' });
   await d.say(null, 'There is room on the clock for a thirteenth hour. There’s a small keyhole beside it.');
   await d.look({ x: 9.3, y: 5.5 }, 0.82);
   if (w.has('joe-dinner')) await d.say(JOE, 'I brought the deed. Turn it over. That’s a receipt for a potato. First meal break I’ve had in eight years.');
@@ -192,7 +192,7 @@ export const LONG_HOUR: Chapter['play'] = async (d, w) => {
   }
   w.flag(hour.id);
   if (w.has('silver-tab')) w.flag('club-paid');
-  await d.look({ x: 10, y: 0.7 }, 0.68);
+  await d.look({ x: 10, y: 0.7 }, 0.68, { acting: 'thirteen' });
   await d.say(null, 'Joe fits the little key into the face of the clock and turns it. The hands go very slowly past twelve. Beyond the wall, a waterfall dwindles to a trickle.');
   await d.say(JOE, 'Keep the key. One turn left on it. If something’s coming after you, that’ll buy you a minute.');
   w.flag('glass-key');
