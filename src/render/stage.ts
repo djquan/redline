@@ -138,6 +138,7 @@ import { purchaseOrder } from './half-house';
 import { fourFares, streetMap } from './fares';
 import { nightRegister } from './night-register';
 import { marketBoard } from './market-board';
+import { notifyCars } from './stop-order';
 import { flagmanPrint } from './flagman';
 import { lastDrop, elevenSneezes } from './late-plates';
 import { setBreakfast, cupInHand } from './bell-cup';
@@ -1135,6 +1136,7 @@ export class Stage {
     if (shot === 'school-roll' || shot === 'school-names') return this.insert(schoolRoll(shot === 'school-roll'));
     if (shot === 'flowers-ledger' || shot === 'flowers-ticket') return this.insert(flowersEntry(shot));
     if (typeof shot === 'object' && 'shiftBoard' in shot) return this.insert(marketBoard(shot.shiftBoard));
+    if (shot === 'notify-cars') return this.insert(notifyCars());
     if (typeof shot === 'object' && 'flagman' in shot) return this.insert(showPrint(flagmanPrint(shot.flagman === 'empty-print'), shot.flagman, 3.85).view);
     if (typeof shot === 'object' && 'mail' in shot) return this.insert(inHand(shot.mail));
     if (typeof shot === 'object' && 'reliefRule' in shot) return this.insert(driversRule(shot.reliefRule));
@@ -1240,6 +1242,7 @@ export class Stage {
     const act = performanceFor(shot, this.goal, this.units, hero, this.set);
     if (!act) return;
     this.cutCamera = true;
+    if (typeof shot === 'object' && 'salt' in shot) return this.bounceLight(act, new THREE.Vector3(2.94, 2.61, 3.17));
     if (typeof shot === 'object' && ('common' in shot || 'hill' in shot)) return this.bounceLight(act, new THREE.Vector3(1.63, 1.38, 2.14));
     if (typeof shot === 'object' && 'millYard' in shot && shot.millYard !== 'rope' && shot.millYard !== 'hook') return this.bounceLight(act, new THREE.Vector3(1.9, 2.15, 2.1));
     if (typeof shot === 'object' && 'bank' in shot && shot.bank !== 'water') return this.bounceLight(act, new THREE.Vector3(1.82, 1.35, 2.42));

@@ -32,19 +32,26 @@ export function flagmanPrint(empty: boolean) {
     halo.addColorStop(0, '#fffbdede'); halo.addColorStop(1, '#fffbdc00');
     g.fillStyle = halo; g.fillRect(x - 170,137,340,340); disc(x,307,18,light);
   }
-  if (!empty) {
-    // Salt faces the headlamps. Two empty fingers of his glove fold down.
-    disc(261, 247, 76, ink);
-    fill('M67 598L93 415Q97 368 210 334L201 289H308L309 329L366 350L432 250L502 279L441 448Q430 479 381 470L372 598Z');
-    fill('M181 351L191 311L330 301L335 348Z M417 269L432 235L513 265L496 298Z','#395777');
-    fill('M443 249L448 194L415 144Q416 122 434 134L463 165L482 72Q495 56 505 76L495 151L529 62Q541 47 552 69L528 164Q576 174 553 212L493 269Z');
-    fill('M512 169Q541 171 558 192L551 201L513 182Z M501 194L543 213L532 223L499 205Z','#456786');
-    fill('M442 264L361 384L433 253Z M181 235Q182 155 269 169L293 182Q213 164 181 235Z', '#83a9ba');
-  }
+  if (!empty) inkFlagman(g);
   g.fillStyle = '#fffad61c';
   for (let i = 0; i < 2000; i++) g.fillRect((i * 293) % 949, (i * i * 37) % 571, 2, 3);
   g.restore();
   g.textAlign = 'center'; g.fillStyle = ink; g.font = 'italic bold 55px Georgia, serif';
   g.fillText('Low Fell   ·   Last train', 480, 638);
   return paper;
+}
+
+export function inkFlagman(g: CanvasRenderingContext2D) {
+  const ink = '#172d46';
+  const fill = (d: string, color = ink) => { g.fillStyle = color; g.fill(new Path2D(d)); };
+  const disc = (x: number, y: number, radius: number, color: string) => {
+    g.beginPath(); g.arc(x, y, radius, 0, Math.PI * 2); g.fillStyle = color; g.fill();
+  };
+  // Salt faces the headlamps. Two empty fingers of his glove fold down.
+  disc(261, 247, 76, ink);
+  fill('M67 598L93 415Q97 368 210 334L201 289H308L309 329L366 350L432 250L502 279L441 448Q430 479 381 470L372 598Z');
+  fill('M181 351L191 311L330 301L335 348Z M417 269L432 235L513 265L496 298Z','#395777');
+  fill('M443 249L448 194L415 144Q416 122 434 134L463 165L482 72Q495 56 505 76L495 151L529 62Q541 47 552 69L528 164Q576 174 553 212L493 269Z');
+  fill('M512 169Q541 171 558 192L551 201L513 182Z M501 194L543 213L532 223L499 205Z','#456786');
+  fill('M442 264L361 384L433 253Z M181 235Q182 155 269 169L293 182Q213 164 181 235Z', '#83a9ba');
 }
