@@ -4,7 +4,7 @@ import { ticketText } from './plover';
 import { paySlipWaiting, PAY_SLIP_CLUE } from './room-seven';
 import { PIGEON_CLUE, pigeonWaiting } from './pigeon';
 import { ENCLOSURES, LAST_WORD, UNDER_SEAT } from './enclosures';
-import { inPhoto, photoBack } from './photograph';
+import { inPhoto, photoBack, schoolBack } from './photograph';
 import { streetNames } from './street-names';
 import { chalkNote } from './blue-house';
 import { requestedStop } from './request-stop';
@@ -66,7 +66,7 @@ interface RecipeCard {
 /** These descriptions only reveal what the party has learned so far. */
 export function storyItems(tale: Tale) {
   const has = (key: string) => tale.flags.includes(key);
-  const items: { icon: string; picture?: 'pool' | 'birthday' | 'street' | 'flagman' | 'snails' | 'charcoal' | 'pica' | 'postage'; dish?: RecipeCard; game?: ReturnType<typeof partyGame>; name: string; text: string }[] = [];
+  const items: { icon: string; picture?: 'pool' | 'birthday' | 'school' | 'street' | 'flagman' | 'snails' | 'charcoal' | 'pica' | 'postage'; dish?: RecipeCard; game?: ReturnType<typeof partyGame>; name: string; text: string }[] = [];
   if (has('snail-solved')) items.push({ icon: 'route', picture: 'snails', name: 'Snail transfer',
     text: (has('snail-express') ? 'Three moves. Express service.' : 'Local service. Stops on request.') +
       (has('snail-conductor') ? ' Conductor, one Tin Snail.' : '') +
@@ -103,6 +103,10 @@ export function storyItems(tale: Tale) {
   const game = partyGame(tale);
   if (game) items.push({ icon: 'note', game, name: 'Game rules · ' + game.title,
     text: 'Ada Bell, in pencil on a scorecard. “' + game.rule + '” You played with the ' + game.tool + '.' });
+  if (has('class-photo')) items.push({
+    icon: 'photo', picture: 'school', name: 'Room Nine',
+    text: 'Nico saved a space in the front row. “' + schoolBack(tale).lines.join(' ') + '”',
+  });
   if (has('ball-photo')) items.push({
     icon: 'photo', picture: 'birthday', name: 'Ada’s birthday',
     text: has('em-left') ? 'Em, Birdie, Ada and you. Niles took the picture.' : 'You, Ada, Birdie and Em. Niles took the picture.',

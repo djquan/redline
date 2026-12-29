@@ -1,3 +1,4 @@
+import { welcome, type Welcome } from './welcome';
 import { MATES, buildOf } from './companions';
 import type { Tale, World } from './world';
 
@@ -33,4 +34,16 @@ export function photoBack(t: Tale): PhotoBack | undefined {
     pip: 'Given to me. Honestly.', fizzwick: 'Count me in on one.', ilyrene: 'I was making plans.',
   }[m];
   return { names, ink: { from: buildOf(m).name, message } };
+}
+
+export interface SchoolBack {
+  lines: [string, string];
+  symbol?: Welcome;
+}
+
+export function schoolBack(t: Tale): SchoolBack {
+  if (t.flags.includes('monday-sign')) return { lines: ['Look for this on the door.', 'It means come in.'], symbol: welcome(t)?.symbol };
+  if (t.flags.includes('monday-game')) return { lines: ['Come to the chalk squares.', 'We let you have another go.'] };
+  if (t.flags.includes('monday-lunch')) return { lines: ['I sit by the fish tank.', 'Come eat with me.'] };
+  return { lines: ['Front row. Orange. Glasses.', 'You can stand next to me.'] };
 }

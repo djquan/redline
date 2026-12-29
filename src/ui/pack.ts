@@ -4,8 +4,8 @@ import { hearthPrint } from '../render/charcoal';
 import { charcoal } from '../story/charcoal';
 import { snailTransfer } from '../render/snail-transfer';
 import { flagmanPrint } from '../render/flagman';
-import { ballPhotoBack, ballPlayers } from '../story/birthday-photo';
-import { inPhoto, photoBack } from '../story/photograph';
+import { ballPhotoBack, ballPlayers, classPhoto } from '../story/birthday-photo';
+import { inPhoto, photoBack, schoolBack } from '../story/photograph';
 import { instantPhoto, reversePhoto } from '../render/instant';
 import type { Stamp } from '../rules/stamps';
 import { setOf } from '../rules/sets';
@@ -89,14 +89,14 @@ export function pack(w: World, close: () => void, save: (() => void) | null, not
       papers.set(item.picture, print);
       print.setAttribute('aria-hidden', 'true');
       entry.append(print);
-    } else if (item.picture === 'pool' || item.picture === 'birthday') {
-      const birthday = item.picture === 'birthday';
-      const photo = photos.get(item.picture) ?? instantPhoto((birthday ? ballPlayers(w) : inPhoto(tale)).map(b => b.look), item.picture);
+    } else if (item.picture === 'pool' || item.picture === 'birthday' || item.picture === 'school') {
+      const birthday = item.picture === 'birthday', school = item.picture === 'school';
+      const photo = photos.get(item.picture) ?? instantPhoto(school ? classPhoto() : (birthday ? ballPlayers(w) : inPhoto(tale)).map(b => b.look), item.picture);
       photos.set(item.picture, photo);
       void photo.then(print => {
         print.setAttribute('aria-hidden', 'true');
         entry.append(print);
-        const writing = birthday ? ballPhotoBack(w) : photoBack(tale);
+        const writing = school ? schoolBack(tale) : birthday ? ballPhotoBack(w) : photoBack(tale);
         if (!writing) return;
         const reverse = reversePhoto(writing);
         reverse.setAttribute('aria-hidden', 'true');

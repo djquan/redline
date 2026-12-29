@@ -134,19 +134,31 @@ function frameOutfit(actor: Actor, aspect: number) {
 
 /** June's camera. Load everyone before touching the shared studio. A
  * character-sheet portrait can be taken while the others are loading. */
-export async function groupPortrait(looks: readonly Look[], print: CanvasRenderingContext2D) {
+export async function groupPortrait(looks: readonly Look[], print: CanvasRenderingContext2D, rows = false) {
   const cast: Actor[] = [];
   try {
     for (const look of looks) cast.push(await Actor.create(look));
     const { renderer, scene } = open();
     const tallest = Math.max(...looks.map(l => (l.headgear && l.body === 'Mage' ? 3.04 : 2.42) * l.scale));
-    const span = Math.max(2.45, tallest + 0.62, cast.length * 1.07 + 0.39);
+    const span = rows ? 9.24 : Math.max(2.45, tallest + 0.62, cast.length * 1.07 + 0.39);
     const lens = new THREE.OrthographicCamera(-span / 2, span / 2, 0.78 * span, 0, 0.1, 20);
     lens.position.set(0, Math.max(0.13, tallest + 0.25 - span * 0.78), 8);
     cast.forEach((actor, i) => {
-      const step = i - (cast.length - 1) / 2;
-      actor.root.position.set(step * 1.04 + (cast.length === 1 ? -0.4 : 0), 0, -Math.abs(step) * 0.28);
-      actor.face(i === 0 ? 0.47 : -0.16, 6, true);
+      if (rows) {
+        // Eleven at the back, ten on the step, then five on either side of a space.
+        const tier = i < 11 ? 2 : i < 21 ? 1 : 0;
+        const place = i < 11 ? i - 5 : i < 21 ? i - 15.5 : i < 26 ? i - 26 : i - 25;
+        actor.root.position.set(place * 0.82, 0.42 + tier * 1.53, -tier * 1.21);
+        actor.face(place === -1 && !tier ? 1.72 : 0, 12, true);
+        print.fillStyle = '#49282659';
+        print.beginPath();
+        print.ellipse(500 + place * 88.75, 747 - tier * 165.6, 42, 11, 0, 0, 2 * Math.PI);
+        print.fill();
+      } else {
+        const step = i - (cast.length - 1) / 2;
+        actor.root.position.set(step * 1.04 + (cast.length === 1 ? -0.4 : 0), 0, -Math.abs(step) * 0.28);
+        actor.face(i === 0 ? 0.47 : -0.16, 6, true);
+      }
       if (actor.look.features.includes('pockets')) actor.gesture('wait');
       if (actor.look.features.includes('lute')) actor.playLute(true);
       actor.tick(0.22 + i * 0.29);

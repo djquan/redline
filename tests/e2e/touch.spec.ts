@@ -21877,3 +21877,36 @@ for (const pitch of ['roll', 'bluff', 'pear']) test('a second throw for Shoe · 
   if (pitch === 'pear') expect(await prop('mitt-ball')).toBeDefined();
   expect((await saved(page)).tale.flags).toContain('fetch-' + pitch);
 });
+
+for (const tip of ['lunch', 'game', 'sign']) test('Room Nine leaves a place for Monday · ' + tip, async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 622 });
+  await openStory(page, 'birthday', tale(['maren', 'pip'], w => {
+    w.end('open'); w.tale.level = 10;
+    if (tip === 'sign') w.flag('welcome-chair');
+  }), 7, { reduceMotion: true });
+  const line = page.locator('.dialogue:visible');
+  await reach(page, '[data-choice=sit-ten]');
+  await reach(page, '.marker:has-text("Nico")');
+  await expect(line).toContainText('picture from yesterday');
+  await line.locator('.next').tap();
+  await expect.poll(() => readableInsert(page, 'class-photograph')).toBe(true);
+  await expect(line).toContainText('two boys');
+  await reach(page, '.marker:has-text("First day")');
+  await expect(page.locator('[data-choice=monday-sign]')).toHaveCount(Number(tip === 'sign'));
+  await page.locator('[data-choice=monday-' + tip + ']').tap();
+  await expect.poll(() => readableInsert(page, 'photo-message')).toBe(true);
+  await page.setViewportSize({ width: 748, height: 384 });
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect.poll(() => readableInsert(page, 'photo-message')).toBe(true);
+  await reach(page, '.marker:has-text("candles")');
+  await expect(line).toContainText('Nine candles');
+  await page.locator('.open-pack').tap();
+  const print = page.locator('.souvenir[data-icon=photo]').filter({ hasText: 'Room Nine' });
+  await expect(print.locator('canvas')).toHaveAttribute('data-location', 'school');
+  await print.locator('.turn-photo').tap();
+  await expect(print.locator('canvas')).toHaveAttribute('data-side', 'back');
+  await print.locator('.turn-photo').tap();
+  await expect(print.locator('canvas')).toHaveAttribute('data-side', 'front');
+  expect((await saved(page)).tale.flags).toContain('monday-' + tip);
+});

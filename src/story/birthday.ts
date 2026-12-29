@@ -1,5 +1,7 @@
 import { byReturn } from './paper-birds';
-import { ballPlayers, BIRD } from './birthday-photo';
+import { schoolBack } from './photograph';
+import { welcome } from './welcome';
+import { ballPlayers, BIRD, classPhoto } from './birthday-photo';
 import type { Chapter, Choice, Director, Speaker } from './director';
 import { WINNIE, letter, reply } from './lending-library';
 import { SHOE } from './eleven-past';
@@ -203,8 +205,10 @@ async function outfield(d: Director, w: World) {
     await d.say(NICO, 'I think I might have done the lesson backwards.');
   } else {
     await d.say(NICO, 'Want to see my picture from yesterday?');
-    await d.say(null, 'The whole of Room Nine, standing in rows. In the front, a little space between two boys.');
-    await d.say(NICO, 'That’s for anybody who comes to school on Monday.');
+    await d.look({ x: 4, y: 4 }, 0.69, { photograph: classPhoto(), location: 'school' });
+    await d.say(null, 'Room Nine. All thirty children and Miss Keene. In the front, a little space between two boys.');
+    w.flag('class-photo');
+    await d.say(NICO, 'That’s for anybody who comes to school on Monday. Here, keep this one. We got a whole sheet of them.');
   }
   if (w.has('tree-ball')) {
     await d.say(null, w.has('shoe-home') ? 'The six-fifteen pear has her mitt up. Nico pretends he hasn’t seen it.'
@@ -218,6 +222,24 @@ async function outfield(d: Director, w: World) {
     await d.say(null, 'Nico unfolds a matchbox on the grass. Both passengers are waiting for the return trip.');
   }
   w.flag('party-nico');
+}
+
+async function firstDay(d: Director, w: World) {
+  await d.look({ x: 4, y: 4 }, 0.7);
+  const sign = welcome(w.tale);
+  const answer = await d.choose(NICO, 'We’re pinning one to the gate. What would you want to know on your first day?', [
+    { id: 'monday-lunch', text: 'Who can I sit with at lunch?' },
+    { id: 'monday-game', text: 'How do I get into a game at recess?' },
+    ...only(!!sign, { id: 'monday-sign', text: 'How do I know I’ve got the right door?', why: 'Draw Ada’s welcome sign' }),
+  ]);
+  w.flag(answer.id);
+  w.flag('monday-note');
+  const note = schoolBack(w.tale);
+  await d.look({ x: 4, y: 4 }, 0.69, { acting: { photoBack: note } });
+  await d.say(null, 'Nico borrows your knee for a desk. He writes on both copies. “' + note.lines.join(' ') + '”');
+  await d.say(NICO, answer.id === 'monday-lunch' ? 'I’ll sit in the middle. Then there’s a side each if we get two.'
+    : answer.id === 'monday-game' ? 'That was my trouble. I thought you had to know how to play.'
+    : 'I saw that on Ada’s door. Hold still, I’m getting bits of your trousers.');
 }
 
 async function fetchAgain(d: Director, w: World) {
@@ -292,6 +314,8 @@ async function visit(d: Director, w: World, em: Required<Speaker>) {
       { id: 'party-bag', label: w.has('deliver-bag') && !w.has('bag-home') ? 'Give Sylvie her bag' : 'Sylvie', at: { x: 12, y: 4 }, actor: 'extra-sylvie', done: w.has('party-sylvie') },
       w.has('party-nico') && w.has('shoe-home')
         ? { id: 'party-fetch', label: 'Play fetch', at: { x: 3, y: 4 }, actor: 'extra-shoe', done: w.has('played-fetch') }
+        : w.has('class-photo')
+        ? { id: 'party-monday', label: 'First day', at: { x: 4, y: 4 }, actor: 'extra-nico', done: w.has('monday-note') }
         : { id: 'party-field', label: w.has('shoe-home') ? 'Nico and Shoe' : 'Nico', at: { x: 4, y: 4 }, actor: 'extra-nico', done: w.has('party-nico') },
       { id: 'party-cake', label: 'Blow out the candles', at: { x: 10, y: 4 }, height: 4.18, purpose: 'lead',
         gatherAt: [{ x: 10, y: 6 }, { x: 11, y: 6 }, { x: 11, y: 7 }, { x: 10, y: 7 }] },
@@ -304,6 +328,7 @@ async function visit(d: Director, w: World, em: Required<Speaker>) {
     if (spot === 'party-bag') await bag(d, w);
     if (spot === 'party-photo') await picture(d, w, em);
     if (spot === 'party-field') await outfield(d, w);
+    if (spot === 'party-monday') await firstDay(d, w);
     if (spot === 'party-fetch') await fetchAgain(d, w);
   }
   if (w.has('deliver-bag') && !w.has('bag-home')) await bag(d, w);

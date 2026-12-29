@@ -30,7 +30,7 @@ const pictures: Record<Welcome, [string, string]> = {
   ],
 };
 
-function drawing(symbol: Welcome) {
+export function welcomeChalk(symbol: Welcome) {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 256;
   const ctx = canvas.getContext('2d')!;
@@ -43,7 +43,11 @@ function drawing(symbol: Welcome) {
     ctx.lineWidth = 4.5;
     ctx.stroke(new Path2D(path));
   }
-  const texture = new THREE.CanvasTexture(canvas);
+  return canvas;
+}
+
+function drawing(symbol: Welcome) {
+  const texture = new THREE.CanvasTexture(welcomeChalk(symbol));
   texture.colorSpace = THREE.SRGBColorSpace;
   return new THREE.MeshBasicMaterial({ map: texture });
 }

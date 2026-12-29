@@ -1131,7 +1131,8 @@ export class Stage {
       const owner = this.units.get(shot === 'chip' ? 'foe-1' : returning ? 'extra-denise' : hero);
       if (!owner) return;
       const { view, page } = reverse ? showPrint(reversePhoto(shot.photoBack), 'photo-message', 3.65)
-        : photo ? showPrint(shot.print, shot.print.dataset.location === 'birthday' ? 'ball-photograph' : 'mall-photograph', 3.65)
+        : photo ? showPrint(shot.print, shot.print.dataset.location === 'school' ? 'class-photograph'
+          : shot.print.dataset.location === 'birthday' ? 'ball-photograph' : 'mall-photograph', 3.65)
         : street ? showPrint(registerPaper(shot.register), 'street-register', 3.9)
         : ticket ? issueTicket(shot.request)
         : lamp ? signalLamp(shot.stamp)

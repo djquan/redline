@@ -1,5 +1,8 @@
 import { expect, test } from 'vitest';
-import { ballPhotoBack, ballPlayers } from '../../src/story/birthday-photo';
+import { NICO, MILA } from '../../src/story/recess';
+import { MISS_KEENE } from '../../src/story/school';
+import { schoolBack } from '../../src/story/photograph';
+import { ballPhotoBack, ballPlayers, BIRD, classPhoto } from '../../src/story/birthday-photo';
 import { storyItems } from '../../src/story/pack';
 import { World } from '../../src/story/world';
 import { read } from './reader';
@@ -56,5 +59,34 @@ test.each(['fetch-roll', 'fetch-bluff', 'fetch-pear'])('a second throw for Shoe 
   expect(a.problems).toEqual([]);
   expect(a.tale.flags).toEqual(expect.arrayContaining(['shoe-home', 'tree-ball', 'party-nico', pick, 'nine-today']));
   expect(a.tale.flags.filter(id => id.startsWith('fetch-'))).toEqual([pick]);
+  expect(a.tale.flags).not.toContain('class-photo');
   expect((await visit(0.13)).tale).toEqual(a.tale);
+});
+
+test('all thirty drivers fit in the print, even if nobody writes to the next pupil', async () => {
+  const { tale } = await party(52, ['sit-ten', 'em-right', 'peg-1', 'peg-3', 'cake-sound'], 1);
+  const roll = classPhoto();
+  expect(roll).toHaveLength(31);
+  expect(roll.filter(look => look.scale >= 1)).toEqual([MISS_KEENE.look]);
+  expect(roll.slice(-10)).toEqual(expect.arrayContaining([MILA.look, BIRD.look, NICO.look]));
+  expect(roll[25]).toEqual(NICO.look);
+  expect(storyItems(tale).filter(item => item.picture === 'school')[0]?.text).toContain('stand next to me');
+  expect(tale.flags).not.toContain('monday-note');
+});
+
+test.each(['lunch', 'game', 'sign'])('Room Nine leaves a place for Monday · %s', async tip => {
+  const visit = (quit: number) => read(1, { fullCampaign: true, through: 'birthday', quit,
+    visit: ids => ['party-field', 'party-monday', 'party-cake'].find(id => ids.includes(id)),
+    lean: cs => ['sit-ten', 'monday-' + tip].find(id => cs.some(c => c.id === id)) });
+  const a = await visit(0);
+  expect(a.problems).toEqual([]);
+  expect(a.tale.flags).toEqual(expect.arrayContaining(['party-nico', 'class-photo', 'monday-' + tip, 'nine-today']));
+  expect(a.tale.flags).not.toContain('shoe-home');
+  const note = schoolBack(a.tale);
+  expect(note.symbol).toBe(tip === 'sign' ? 'nest' : undefined);
+  expect(note.lines[0]).toContain(tip === 'lunch' ? 'fish tank' : tip === 'game' ? 'chalk squares' : 'door');
+  const prints = storyItems(a.tale).filter(item => item.picture === 'school');
+  expect(prints).toHaveLength(1);
+  expect(prints[0]!.text).toContain(note.lines.join(' '));
+  expect((await visit(0.18)).tale).toEqual(a.tale);
 });

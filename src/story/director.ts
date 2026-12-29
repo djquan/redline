@@ -6,7 +6,7 @@ import type { WhalePage } from './lending-library';
 import type { SleeveArt } from './mornings';
 import type { Sleeve } from '../rules/memory-belt';
 import type { Gift, Service } from './services';
-import type { PhotoBack } from './photograph';
+import type { PhotoBack, SchoolBack } from './photograph';
 import type { Neighbor, StreetName } from './street-names';
 import type { BedStory } from './blue-house';
 import type { Aid } from './aid';
@@ -73,13 +73,13 @@ export type PrinterShot = { pica: 'heel' | 'land' | 'crumb' | 'type' | 'proof' |
 export type MailShot = { mail: 'pinned' | 'free' | 'torn' | 'open' };
 export type MileSignal = 'mirror' | 'hand' | 'wire' | 'rope';
 export type CupHandle = 'broken' | 'loop' | 'ear';
-export type StoryShot = { bellCup: CupHandle; picnic?: boolean } | { mileSignal: MileSignal } | MailShot | ActingShot | PrinterShot | Charcoal | SnailShot | { earlySunday: SundayShot } | { nightRegister: 'beds' | 'taps'; borrowed: boolean } | { flagman: 'flagman-print' | 'empty-print' } | { hillMap: Load } | { stationPrint: StationPrint } | { bird: PaperBird } | { whale: WhalePage } | 'shift-insoles' | 'noon-card' | 'four-fares' | 'street-map' | { sleeve: SleeveArt } | 'truck-book' | { homeGlass: 'ink' | 'clock' } | { cakeNote: string; signed: string } | PaySlip | { barley: SeedPrint } | { rollBook: RollBook } | { stone: string } | { nameTape: 'inside' | 'outside' } | { airMail: string; from?: Mate } | { palm: string } | NewspaperShot | { crossword: 'blank' | 'light' | 'steps' } | 'first-snow' | { delaySlip: string } | { photoBack: PhotoBack } | { register: StreetName[] } | GameShot | ReceiptShot | { rescueTicket: [string, string] } | LampShot | { request: string };
+export type StoryShot = { bellCup: CupHandle; picnic?: boolean } | { mileSignal: MileSignal } | MailShot | ActingShot | PrinterShot | Charcoal | SnailShot | { earlySunday: SundayShot } | { nightRegister: 'beds' | 'taps'; borrowed: boolean } | { flagman: 'flagman-print' | 'empty-print' } | { hillMap: Load } | { stationPrint: StationPrint } | { bird: PaperBird } | { whale: WhalePage } | 'shift-insoles' | 'noon-card' | 'four-fares' | 'street-map' | { sleeve: SleeveArt } | 'truck-book' | { homeGlass: 'ink' | 'clock' } | { cakeNote: string; signed: string } | PaySlip | { barley: SeedPrint } | { rollBook: RollBook } | { stone: string } | { nameTape: 'inside' | 'outside' } | { airMail: string; from?: Mate } | { palm: string } | NewspaperShot | { crossword: 'blank' | 'light' | 'steps' } | 'first-snow' | { delaySlip: string } | { photoBack: PhotoBack | SchoolBack } | { register: StreetName[] } | GameShot | ReceiptShot | { rescueTicket: [string, string] } | LampShot | { request: string };
 export type StreetShot = 'glove' | 'star-glove' | 'first-rain' | 'last-car' | 'clearing' | 'pulse';
 /** Change the framing between pages while keeping the whole speech one save point. */
 export type Cut = { line: number; at: Pt; wide: number; reveal?: StoryObject }
   | { acting: StoryShot }
   | { shots: readonly (StreetShot | null)[] }
-  | { photograph: Look[]; location?: 'birthday' }
+  | { photograph: Look[]; location?: 'birthday' | 'school' }
   | { keepsakes: readonly Mate[]; pending: readonly Mate[] };
 const greenMoves = ['pear-arrives', 'pear-turns', 'pear-straight', 'pear-dives', 'pear-sips', 'drawer-out', 'drawer-in', 'floor-home'] as const;
 export type GreenMove = typeof greenMoves[number];

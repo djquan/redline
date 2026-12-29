@@ -7,7 +7,7 @@ import type { World } from './world';
 export const WINNIE: Required<Speaker> = {
   name: 'Winnie Lau', look: { ...TRAVELLER, hair: '#301d28', cloth: '#e45436', accent: '#ffcc66', scale: 0.73, features: ['braids', 'glasses'] },
 };
-const readers = [
+export const readers = [
   { ...here(WINNIE, 'reader-winnie', 7, 4, 7, 6), seated: 'reading-cushion' as const },
   ...([
     [6, 4, '#4b68cd', '#a4603e', '#231820'], [8, 4, '#00866c', '#f8b484', '#9f3c2d'],
