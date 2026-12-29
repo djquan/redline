@@ -17,13 +17,21 @@ export function littleCrown() {
   return batchSolids(g);
 }
 
-export function pedestal() {
+export function pedestal(hourglass = 0) {
   const g = new THREE.Group(), stone = mat('#c9c5ba'), trim = mat('#ba8537');
   box(g, 1.5, 0.3, 1.5, 0, 0, 0, stone);
   box(g, 1.1, 1.3, 1.1, 0, 0.3, 0, stone);
   box(g, 1.46, 0.1, 1.46, 0, 1.6, 0, trim);
   const velvet = mat('#9e113d');
   box(g, 1.4, 0.22, 1.4, 0, 1.7, 0, velvet);
+  if (hourglass) {
+    const brass = mat('#e7ad48'), sand = mat('#ffdc81'), glass = mat('#8ebbd6');
+    for (const y of [1.92, 3.36]) cyl(g, 0.55, 0.55, 0.11, 0, y, 0, brass, 12);
+    for (const side of [-1, 1]) cyl(g, 0.05, 0.05, 1.33, 0.34 * side, 2.03, -0.34 * side, trim, 6);
+    cyl(g, 0.055, 0.39, 0.67, 0, 2.03, 0, sand, 10);
+    cyl(g, 0.39, 0.055, 0.66, 0, 2.70, 0, glass, 10);
+    return batchSolids(g, [stone, trim, velvet, brass, sand, glass]);
+  }
   const crown = littleCrown();
   crown.position.y = 1.92;
   g.add(crown);

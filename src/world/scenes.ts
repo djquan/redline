@@ -57,7 +57,7 @@ export const SCENES: Record<string, Scene> = {
       '....................',
     ],
     props: [
-      at('bar', 5, 2), at('kegs', 5, 0), at('barrel-stack', 8, 0), at('keg', 10, 0), at('shelves', 12, 0), at('hearth', 0, 5, 1), at('table-long', 5, 6), at('table-bare', 9, 5), at('table-bare', 9, 9), at('table', 13, 9), at('table', 5, 11), at('table-bare', 16, 9, 1),
+      at('bar', 5, 2, 0, { variant: 0 }), at('kegs', 5, 0), at('barrel-stack', 8, 0), at('keg', 10, 0), at('shelves', 12, 0), at('hearth', 0, 5, 1), at('table-long', 5, 6), at('table-bare', 9, 5), at('table-bare', 9, 9), at('table', 13, 9), at('table', 5, 11), at('table-bare', 16, 9, 1),
       at('stool', 6, 3), at('stool', 8, 3), at('stool', 10, 3), at('chair', 4, 6, 1), at('chair', 6, 7, 3), at('chair', 8, 5, 1), at('chair', 10, 10, 3), at('chair', 12, 9, 1), at('barrel', 19, 0), at('barrel', 18, 0), at('crates', 19, 12), at('barrel', 0, 13), at('rug', 2, 7), at('box', 19, 13), at('stool', 7, 11),
     ],
     lamps: [lamp(1, 5.5, '#ff8a3c', 1.4, 1.6), lamp(8, 2, '#ffc27a', 3.4), lamp(9.5, 7.5, '#ffb866', 3.6), lamp(15, 6, '#ffb866', 3.6), lamp(4, 11, '#ffb866', 3.4)],
@@ -354,7 +354,7 @@ export const SCENES: Record<string, Scene> = {
       '......................', '......................', '......................', '......................', '......................', '......................', '......................',
     ],
     props: [
-      at('throne', 10, 1), at('pedestal', 12, 1), at('gallery', 8, 1), at('candles', 9, 2), at('candles', 12, 2), at('pillar-carved', 5, 3), at('pillar-carved', 16, 3), at('pillar-carved', 5, 7), at('pillar-carved', 16, 9), at('table-long', 7, 5), at('table-long', 7, 8), at('banquet', 12, 5, 0, { variant: 0 }), at('table-long', 12, 9), at('chair', 6, 5, 1), at('chair', 8, 9, 3), at('chair', 13, 6, 3),
+      at('throne', 10, 1), at('pedestal', 12, 1, 0, { variant: 0 }), at('gallery', 8, 1), at('candles', 9, 2), at('candles', 12, 2), at('pillar-carved', 5, 3), at('pillar-carved', 16, 3), at('pillar-carved', 5, 7), at('pillar-carved', 16, 9), at('table-long', 7, 5), at('table-long', 7, 8), at('banquet', 12, 5, 0, { variant: 0 }), at('table-long', 12, 9), at('chair', 6, 5, 1), at('chair', 8, 9, 3), at('chair', 13, 6, 3),
       at('stool', 11, 9), at('kegs', 1, 1), at('barrel-stack', 3, 1), at('shelves', 19, 0), at('table', 19, 6), at('chair', 18, 6, 1), at('table', 2, 6), at('box', 20, 13), at('crates', 0, 13),
     ],
     lamps: [lamp(10.9, 2.5, '#ffd27a', 4.7, 1.18), lamp(7.5, 6.5, '#ffb866', 3.2), lamp(12.5, 7, '#ffb866', 3.2), lamp(3, 10, '#ffb866', 3.2), lamp(18, 11, '#ffb866', 3.2)],
@@ -1179,8 +1179,8 @@ export const SCENES: Record<string, Scene> = {
       '.------------------.', '....................',
     ],
     props: [
-      ...[2, 6, 13, 17].flatMap(x => [at('pillar-carved', x, 1), at('pedestal', x, 2), at('candles', x + 1, 1)]),
-      at('bar', 7, 1), at('club-clock', 10, 0), at('armchair', 9, 2), at('rug', 9, 3),
+      ...[2, 6, 13, 17].flatMap(x => [at('pillar-carved', x, 1), at('pedestal', x, 2, 0, { variant: 1 }), at('candles', x + 1, 1)]),
+      at('bar', 7, 1, 0, { variant: 1 }), at('club-clock', 10, 0), at('armchair', 9, 2), at('rug', 9, 3),
       at('banquet', 5, 4, 1, { variant: 1 }), at('banquet', 5, 9, 1, { variant: 2 }),
       ...[8, 11, 14].flatMap(x => [at('banquet', x, 4, 1, { variant: 3 }), at('banquet', x, 9, 1, { variant: x === 11 ? 4 : 3 }),
         at('chair', x, 5), at('chair', x + 1, 8, 2), at('chair', x + 1, 3, 2), at('chair', x, 10)]),

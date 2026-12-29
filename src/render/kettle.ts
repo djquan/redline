@@ -252,12 +252,27 @@ function copperKettle() {
   return g;
 }
 
-export function counter() {
+export function counter(service = 0) {
   const bar = new THREE.Group(), wood = mat('#4a2c1a'), top = mat('#7b4c2a', { roughness: 0.5 });
-  bar.name = 'kettle-counter';
+  bar.name = service ? 'club-sideboard' : 'kettle-counter';
   box(bar, 11.6, 1.05, 1.2, 0, 0, 0, wood);
   box(bar, 12, 0.16, 1.6, 0, 1.05, 0, top);
   for (let i = -5; i <= 5; i++) box(bar, 0.12, 0.8, 0.08, i * 1.05, 0.12, 0.62, top);
+  if (service) {
+    const cloth = mat('#942341'), china = mat('#fff2d9'), glass = mat('#206454'), brass = mat('#d7aa59');
+    box(bar, 11.6, 0.02, 1.06, 0, 1.21, 0, cloth);
+    for (const side of [-1, 1]) {
+      for (const x of [2.4, 3.4]) {
+        for (let i = 0; i < (x < 3 ? 3 : 5); i++) cyl(bar, 0.41, 0.28, 0.16, side * x, 1.23 + i * 0.13, 0, china, 8);
+      }
+      for (const x of [4.45, 5]) {
+        cyl(bar, 0.16, 0.18, 0.58, side * x, 1.23, 0, glass, 8);
+        cyl(bar, 0.075, 0.16, 0.16, side * x, 1.81, 0, glass, 8);
+        cyl(bar, 0.075, 0.075, 0.26, side * x, 1.97, 0, brass, 8);
+      }
+    }
+    return batchSolids(bar, [wood, cloth, china, glass, brass]);
+  }
   const crown = littleCrown();
   crown.position.set(0.6, 1.21, 0);
   crown.visible = false;
