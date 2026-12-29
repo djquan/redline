@@ -16837,6 +16837,9 @@ for (const [present, contact, link] of [
     w.end('open'); w.tale.level = 10;
     for (const f of ['wire-' + link, 'em-out', 'lock-open', 'joe-offer', 'birthday-list', 'new-boots']) w.flag(f);
     if (link === 'radio') w.bury('denise');
+    if (link !== 'calls') {
+      w.flag('job-a'); w.flag('penny-found'); w.flag(link === 'post' ? 'penny-kept' : 'penny-sent');
+    }
   }), 13, { reduceMotion: true });
   const line = page.locator('.dialogue'), shown = () => page.evaluate(() => {
     const { stage } = window.redline;
@@ -16844,6 +16847,8 @@ for (const [present, contact, link] of [
   });
   await expect(line).toContainText('NIGHT PORTER');
   await expect.poll(shown).toEqual([]);
+  if (link === 'post') await reach(page, '.dialogue:has-text("two buttonholes") .next');
+  if (link === 'radio') await reach(page, '.dialogue:has-text("buying your tea") .next');
   await reach(page, '[data-choice=' + present + ']');
   await expect.poll(shown).toEqual(['loft-' + present]);
   expect(await page.evaluate(() => ['you', 'extra-em'].map(id => {

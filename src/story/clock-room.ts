@@ -17,6 +17,9 @@ async function upstairs(d: Director, w: World, em: Required<Speaker>) {
   await d.look({ x: 6.06, y: 0.1 }, 0.74);
   await d.say(em, 'A pillowcase on a rope. If anybody comes in late they give it a tug. The bell’s under my bed.');
   if (w.has('joe-offer')) await d.say(em, 'Joe wanted me for mornings. I told him about the bell. He says he’ll take me for the lunch rush if I’m up.');
+  if (w.has('penny-found')) await d.say(em, w.has('penny-sent')
+    ? 'When I get paid I’m buying your tea. I want to see if I like the chocolate better. I watched you drink every drop.'
+    : 'I’m buying red wool with my first pay. I’ve worked out a scarf with two buttonholes. One at each end.');
   await d.say(null, 'You help unpack. Three boxes, mostly newspaper. At the very bottom of the last one, a brass plaque. PLEASE LEAVE THE ROOM AS YOU FOUND IT.');
   const choose = await d.choose(em, 'Well, that would be a shame. What shall we put up here?', (Object.keys(GIFTS) as Gift[]).map(key => ({
     id: key, text: GIFTS[key].offer, why: GIFTS[key].use,
