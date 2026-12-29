@@ -184,7 +184,7 @@ async function above(d: Director, w: World) {
   w.did('The train crossed above the street. Every brake held.');
 }
 
-function passengers(): Bystander[] {
+export function passengers(): Bystander[] {
   return [
     here({ name: 'A passenger in two coats', look: { ...WORKER, cloth: '#435c76', hair: '#d6c3a1', features: ['beard', 'glasses'] } }, 'rider-1', 7, 8, 6, 8),
     here({ name: 'A girl from the train', look: { ...TRAVELLER, scale: 0.69, cloth: '#ffcb55', features: ['braids', 'red-sneakers'] } }, 'rider-2', 13, 8, 14, 8),

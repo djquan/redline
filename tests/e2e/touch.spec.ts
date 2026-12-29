@@ -19591,3 +19591,42 @@ for (const response of ['answer', 'count', 'cut']) test('under Plover Street · 
     await expect.poll(under).toMatchObject({ dark: true, close: true, lid: response === 'cut' ? -1.96 : 0, ring: response === 'cut', handle: -0.95 });
   }
 });
+
+for (const choice of ['pa', 'lantern']) test('the service bridge brings May to the tram by ' + choice, async ({ page }) => {
+  const claim = choice === 'pa';
+  await page.setViewportSize(claim ? { width: 391, height: 710 } : { width: 746, height: 380 });
+  await openStory(page, 'depot', tale(['pip', 'ilyrene', 'grukka'], w => {
+    w.end('forward'); w.tale.level = 7;
+    for (const f of ['city-brake', 'cold-air']) w.flag(f);
+    if (claim) w.flag('flowers-claim');
+  }), 7, { reduceMotion: !claim });
+  const bridge = () => page.evaluate(() => {
+    const { stage } = window.redline, { world, units } = stage;
+    const onScreen = (o?: import('three').Object3D) => {
+      if (!o?.visible) return false;
+      const p = stage.project(o.getWorldPosition(o.position.clone()).addScalar(0.3));
+      return p.x > 0 && p.x < innerWidth && p.y > 0 && p.y < document.querySelector('.dialogue')!.getBoundingClientRect().top;
+    };
+    const may = units.get('extra-may')?.actor.root;
+    return { car: !!world.getObjectByName('stalled-train')?.visible && world.getObjectByName('depot-exchange')?.visible === false,
+      span: world.getObjectByName('pit-bridge')?.scale.x, stairs: !!world.getObjectByName('exit-lights')?.visible,
+      riders: ['rider-1', 'rider-2', 'rider-3', 'rider-4'].filter(id => units.get('extra-' + id)?.actor.root.visible).length,
+      may: onScreen(may), bank: may?.position.x, claim: onScreen(world.getObjectByName('depot-case')) };
+  });
+  await reach(page, '[data-choice=dog-test]');
+  await reach(page, '[data-choice=blank]');
+  await reach(page, '.dialogue:has-text("Car Three") .next');
+  await expect.poll(bridge).toMatchObject({ car: true, span: 1, stairs: false, riders: 0 });
+  await reach(page, '[data-choice=' + choice + ']');
+  await reach(page, '.dialogue:has-text("little red case") .next');
+  for (const resume of [false, true]) {
+    if (resume) {
+      await page.reload();
+      await page.getByRole('button', { name: /^Continue/ }).tap();
+    }
+    await expect(page.locator('.dialogue')).toContainText(claim ? 'brass slot' : 'last one up');
+    await expect.poll(bridge).toMatchObject({ span: 1, stairs: true, riders: 4, may: true, bank: 19, claim });
+  }
+  await reach(page, '.dialogue:has-text("wrench") .next');
+  await expect.poll(bridge).toMatchObject({ riders: 0, may: false, claim: false });
+});

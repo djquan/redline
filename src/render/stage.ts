@@ -31,6 +31,7 @@ import { firstStation } from './first-station';
 import { viaduct } from './mile-zero';
 import { highRoad, highCoach, trolleyTrack } from './high-road';
 import { clockRoom } from './clock-room';
+import { serviceBridge, leaveTrain } from './service-bridge';
 import { streetBrake } from './street-brake';
 import { bellRooms, roadCut } from './plover';
 import { blueHouse, chalkRoad, postAtSlate, turnSlate } from './blue-house';
@@ -241,6 +242,7 @@ export class Stage {
   private performance?: Performance;
   private cutCamera = false;
   private rooftop?: ReturnType<typeof lunchLine>;
+  private bridge?: ReturnType<typeof serviceBridge>;
   private hatch?: ReturnType<typeof streetBrake>;
   private satchel?: ReturnType<typeof schoolBag>;
   private calls?: ReturnType<typeof exchange>;
@@ -402,6 +404,7 @@ export class Stage {
       else if (this.camp && b.back) this.camp.pines.add(b.o);
       else this.set.add(b.o);
       if (b.p.prop === 'school-car') this.rollers = rollingRoad(b.o);
+      if (scene.id === 'depot' && b.p.prop === 'switchboard') b.o.name = 'depot-exchange';
       if (scene.id === 'studio' && b.p.prop === 'parcel') b.o.name = 'dispatch-case';
       if (scene.id === 'market' && (b.p.prop === 'pylon' || b.p.prop === 'keg')) b.o.name = 'clear-for-lift';
       if (scene.id === 'creek' && b.p.y < 7 && b.p.prop.startsWith('pine')) frostPine(b.o);
@@ -770,6 +773,7 @@ export class Stage {
     this.leaveLog?.();
     this.leaveLog = undefined;
     this.camp = undefined;
+    this.bridge = undefined;
     this.hatch = undefined;
     this.satchel = undefined;
     this.calls = undefined;
@@ -1220,6 +1224,14 @@ export class Stage {
     if (roof) await this.transition(animate, name === 'roof-hot' || name === 'roof-bandstand' || name === 'roof-change' ? 1.65 : 0.75, t => roof.move(name, t));
   }
 
+  async crossPit(name: 'pit-bridge' | 'cross-pit', animate: boolean) {
+    const { span } = this.bridge ??= serviceBridge(this.set);
+    if (name === 'pit-bridge') return this.transition(animate, 1.18, t => { span.scale.x = t; });
+    const walk = leaveTrain(this.units);
+    walk(0);
+    await this.transition(animate, 4.8, walk);
+  }
+
   async ploverMove(name: PloverMove, animate: boolean) {
     this.hatch ??= streetBrake(this.set, this.flicker);
     if (name === 'street-ready') return;
@@ -1311,6 +1323,10 @@ export class Stage {
     if (name === 'first-open') { void this.openSix(visible, false); return; }
     if (name === 'school-minute') { void this.firstMinute(visible, false); return; }
     if (name === 'zero-clear') { void this.lineClear(visible, false); return; }
+    if (name === 'stalled-train') { this.bridge ??= serviceBridge(this.set); return; }
+    if (name === 'pit-bridge' || name === 'cross-pit') { void this.crossPit(name, false); return; }
+    if (name === 'depot-case' && this.bridge) { this.bridge.bag.visible = visible; return; }
+    if (name === 'exit-lights' && this.bridge) { this.bridge.lights.visible = visible; return; }
     if (name === 'tram-stopped') { this.rollers?.brake(visible ? 1 : 0); return; }
     if (name === 'roof-clear') {
       for (const id of this.units.keys()) if (id.startsWith('foe-') && id !== 'foe-0') this.removeUnit(id);

@@ -109,6 +109,7 @@ export async function read(seed: number, o: { play?: Play; fullCampaign?: boolea
       },
       showObject: async item => {
         if (['town-hall', 'guest-book', 'motion-carried'].includes(item) && scene !== 'market') wrong('no hearing here');
+        if (['stalled-train', 'pit-bridge', 'exit-lights', 'cross-pit', 'depot-case'].includes(item) && scene !== 'depot') wrong('no service walkway');
         if (item.startsWith('street-') && scene !== 'plover') wrong('not at the street brake');
         if (item.startsWith('loft-') && scene !== 'loft') wrong('no clock window here');
         if ((item.startsWith('birthday-') || item.startsWith('quoit-')) && scene !== 'birthday') wrong('no birthday here');

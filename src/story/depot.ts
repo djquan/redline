@@ -3,7 +3,7 @@ import type { Cast } from '../rules/monster';
 import type { Chapter, Director, Speaker } from './director';
 import { CITY_ACT, SYLVIE, here } from './number-six';
 import { TRAVELLER, as, only } from './people';
-import { FLOWERS } from './rescue';
+import { FLOWERS, passengers } from './rescue';
 import type { Mate, World } from './world';
 
 export const BIRDIE: Required<Speaker> = {
@@ -92,7 +92,11 @@ async function walkway(d: Director, w: World) {
   const sylvie = here(SYLVIE, 'sylvie', 10, 4, 9, 4);
   await d.crowd([sylvie]);
   if (w.has('city-brake')) {
-    await d.say(null, 'The rollers stop. The platform between the tram and the stalled train slides into place. You can see all the way down Car Three.');
+    await d.regroup([{ x: 11, y: 6 }, { x: 11, y: 7 }, { x: 10, y: 8 }, { x: 11, y: 8 }]);
+    await d.look({ x: 5.05, y: 6 }, 0.85);
+    await d.showObject('pit-bridge', true);
+    await d.say(null, 'The rollers stop. A steel walkway slides across the inspection pit. You can see all the way down Car Three.');
+    await d.look({ x: 9.5, y: 5.1 }, 0.66);
     await d.say(SYLVIE, 'We can walk them up through the service tunnel. There’s no handrail past the first bend.');
     const help = await d.choose(SYLVIE, 'I need a light on the stairs. And somebody to tell the back of the train that the front is moving.', [
       ...only(w.has('tapping-back'), { id: 'pass-taps', text: 'Tap out the message on the rail. They know us.' }),
@@ -100,6 +104,8 @@ async function walkway(d: Director, w: World) {
       { id: 'lantern', text: 'Light the stairs with the tram lamps. I’ll walk to the last car.' },
     ]);
     w.flag('walk-' + help.id);
+    await d.showObject('exit-lights', true);
+    await d.look({ x: 4.45, y: 6 }, 0.86);
     if (help.id === 'pass-taps') {
       await d.cue('knock');
       await d.say(null, 'You tap out your count from Plover Street. A wedding ring strikes the rail in answer. By the time you light the stairs the whole handrail is humming.');
@@ -108,13 +114,20 @@ async function walkway(d: Director, w: World) {
         : 'Ilyrene was right. The cab is empty. The key is still in the switch. You turn it and the headlamp lights the stairs.');
       await d.say(null, 'Your voice comes out of the ceiling in twelve cars at once. “You can get off now.”');
     } else await d.say(null, 'By the last car you’ve answered the same question a hundred times. Yes, you say again. I’ll stay till you’re out.');
-    await d.crowd([sylvie, here(FLOWERS, 'may', 9, 4, 10, 4)]);
+    const landing = [{ x: 10, y: 4 }, { x: 9, y: 5 }, { x: 9, y: 4 }, { x: 10, y: 6 }];
+    const queue = passengers().slice(0, 4).map((rider, i) => ({ ...rider, at: landing[i]!, facing: { x: 9, y: 6 } }));
+    await d.crowd([here(SYLVIE, 'sylvie', 10, 5, 9, 6), ...queue, here(FLOWERS, 'may', 9, 6, 10, 5)]);
+    await d.showObject('cross-pit', true);
+    await d.look({ x: 9.25, y: 5.95 }, 0.6);
     await d.say(FLOWERS, 'I sent my bag on ahead in sixty-four. Has anybody seen a little red case?');
     if (w.has('flowers-claim')) {
       w.flag('flowers-sent');
-      await d.say(null, 'There’s a red umbrella painted on the baggage rack. Your ticket fits the brass slot. May lifts the case out with both hands.');
+      await d.showObject('depot-case', true);
+      await d.say(null, 'Your ticket fits the brass slot on the baggage rack. May sets her case on the landing and counts the jars by touch. All six.');
     }
     await d.say(null, 'May Flowers is the last one up the steps. The train sits empty under Plover Street. The lift won’t run again with twelve cars wedged in it.');
+    await d.showObject('depot-case', false);
+    await d.look({ x: 9.5, y: 3.5 }, 0.87);
     w.flag('riders-walked');
     w.flag('lift-jammed');
     w.did('You walked everyone out through the service tunnel. The empty train blocks the street lift.');
@@ -154,7 +167,11 @@ export const DEPOT: Chapter = {
     await d.look({ x: 8.5, y: 3 }, 1.07);
     await d.say(null, 'The wheels of a green tram are doing forty miles an hour. Underneath them, four red rollers spin in the opposite direction. The tram hasn’t moved an inch.');
     await d.say(SYLVIE, 'Ada turns nine on Saturday. I didn’t sign this. I wouldn’t let them take her.');
-    if (w.has('city-brake')) await d.say(SYLVIE, 'There’s the passenger train, across the pit. When those wheels stop a walkway drops. We can get them out.');
+    if (w.has('city-brake')) {
+      await d.showObject('stalled-train', true);
+      await d.look({ x: 2.6, y: 5.7 }, 0.93);
+      await d.say(SYLVIE, 'There’s the passenger train, across the pit. When those wheels stop a walkway slides out. We can get them out.');
+    }
     if (w.has('bag-home')) await d.say(null, 'The handwriting on Ada’s form matches the slip in Sylvie’s school bag. Even the little blot where the pen caught on the B.');
     await hounds(d, w);
     await d.look({ x: 9.5, y: 3.5 }, 0.87);

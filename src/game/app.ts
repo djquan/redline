@@ -1216,6 +1216,9 @@ export class App {
           await orLeave(this.stage.firstMinute(visible, true));
         } else if (animate && item === 'zero-clear') {
           await orLeave(this.stage.lineClear(visible, true));
+        } else if (animate && visible && (item === 'pit-bridge' || item === 'cross-pit')) {
+          if (item === 'pit-bridge') this.sound.play('doors');
+          await orLeave(this.stage.crossPit(item, true));
         } else if (animate && item === 'tram-stopped') {
           this.sound.play('doors');
           await orLeave(this.stage.stopTram(visible));
