@@ -22855,3 +22855,62 @@ for (const [width, height] of [[353, 702], [762, 426]] as const) {
     await pack.getByRole('button', { name: 'Close', exact: true }).tap();
   });
 }
+
+for (const [width, height, still] of [[344, 659, false], [731, 400, true]] as const) {
+  test(`A wire in your pocket rings at Union Market · ${width}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await openStory(page, 'evening-hour', tale(['maren', 'pip'], w => {
+      w.end('open'); w.flag('em-out'); w.flag('answer-listen'); w.tale.level = 10;
+      if (still) w.bury('denise');
+    }), 29, { largeText: true, reduceMotion: still, pace: 2 });
+    await reach(page, '[data-choice=find-boot]');
+    await reach(page, '.dialogue:has-text("stand still long enough") .next');
+    const talk = page.locator('.dialogue');
+    await expect(talk).toContainText('white wire');
+    const plug = () => page.evaluate(() => {
+      const { stage } = window.redline;
+      const tip = stage.world.getObjectByName('ringing-plug');
+      if (!tip) return;
+      const p = stage.project(tip.getWorldPosition(tip.position.clone()));
+      return document.elementFromPoint(p.x, p.y) === stage.renderer.domElement;
+    });
+    await expect.poll(plug).toBe(true);
+    await reach(page, '.marker:has-text("blue phone")');
+    expect(await plug()).toBeUndefined();
+    await reach(page, '.dialogue:has-text("bigger table") .next');
+    const held = (actor: string) => page.evaluate(id => {
+      const stage = window.redline.stage, person = stage.units.get(id)!.actor;
+      const receiver = stage.world.getObjectByName('blue-receiver')!;
+      const wire = stage.world.getObjectByName('glass-cord');
+      const location = (o: typeof receiver) => o.getWorldPosition(o.position.clone());
+      const ear = location(person.root.getObjectByName('head')!), mouthpiece = location(receiver);
+      return !!wire?.visible && person.root.visible && !stage.world.getObjectByName('whitlocks-minute')?.visible &&
+        mouthpiece.distanceTo(ear) < 1.07 && mouthpiece.distanceTo(location(person.grip('main')!)) < 0.2 &&
+        [mouthpiece, ear].every(v => {
+          const p = stage.project(v);
+          return document.elementFromPoint(p.x, p.y) === stage.renderer.domElement;
+        });
+    }, actor);
+    await expect(talk).toContainText('somebody eating crisps');
+    await expect.poll(() => held('you')).toBe(true);
+    await talk.locator('.next').tap();
+    await expect(talk).toContainText(still ? 'Joan Bird' : 'Denise Okafor');
+    await expect.poll(() => held('you')).toBe(true);
+    await reach(page, '.dialogue:has-text("man here with a fish") .next');
+    await expect(talk).toContainText('What sort of fish');
+    await expectCastInView(page, ['you', 'extra-em']);
+    await expect.poll(() => held('you')).toBe(true);
+    await reach(page, '[data-choice=calls]');
+    await reach(page, '.dialogue:has-text("hang up round") .next');
+    await expect(talk).toContainText('white apron');
+    await expect.poll(() => held('extra-apples')).toBe(true);
+    expect(await page.evaluate(() => !!window.redline.stage.units.get('extra-apples')?.actor.root.getObjectByName('market-apron'))).toBe(true);
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+    await expect(talk).toContainText('white apron');
+    await expect.poll(() => held('extra-apples')).toBe(true);
+    await talk.locator('.next').tap();
+    await expect(talk).toContainText('tomorrow evening');
+    await expect.poll(() => page.evaluate(() => window.redline.stage.world.getObjectByName('blue-receiver')!.position.toArray())).toEqual([-0.36, 1.84, 0.37]);
+  });
+}

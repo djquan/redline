@@ -3,7 +3,7 @@ import { closeUp, e, frame, turn, type Performer, type Performance } from './per
 import { mat } from './solids';
 
 const { smoothstep } = THREE.MathUtils;
-type Call = 'left-at-the-phone' | 'dial-home' | 'pick-up' | 'yes-love' | 'the-kitchen' | 'nine-seconds' | 'hang-up';
+type Call = 'market-plug' | 'market-call' | 'market-father' | 'left-at-the-phone' | 'dial-home' | 'pick-up' | 'yes-love' | 'the-kitchen' | 'nine-seconds' | 'hang-up';
 
 /** One flexible lead, including the loop of slack when the receiver is back on the hook. */
 export class PhoneCord extends THREE.InstancedMesh {
@@ -70,18 +70,31 @@ export function yardLine(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>
   });
 }
 
-export function whitlocks(shot: Call, at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, set: THREE.Object3D): Performance | undefined {
+export function atPhone(shot: Call, at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, set: THREE.Object3D, hero: string): Performance | undefined {
   const echo = shot === 'left-at-the-phone';
-  const clerk = cast.get(echo ? 'extra-reflection' : 'extra-arthur')?.actor;
+  const father = shot === 'market-father', market = shot === 'market-call' || shot === 'market-plug';
+  const clerk = cast.get(market ? hero : father ? 'extra-apples' : echo ? 'extra-reflection' : 'extra-arthur')?.actor;
+  const em = market ? cast.get('extra-em')?.actor : undefined;
   const phone = set.getObjectByName('payphone');
   const receiver = phone?.getObjectByName('blue-receiver'), cord = phone?.getObjectByName('phone-cord');
   const watch = phone?.getObjectByName('whitlocks-minute');
   const hand = clerk?.grip('main');
   if (!clerk || !phone || !receiver || !(cord instanceof PhoneCord) || !hand || !watch) return;
-  watch.visible = !echo;
+  watch.visible = !echo && !market && !father;
   const home = receiver.position.clone(), rest = receiver.quaternion.clone();
   const booth = phone.getWorldPosition(new THREE.Vector3());
-  const reset = clerk.takeMark(booth.x - 1.23, booth.z + 0.8, 1.35, {
+  const returnEm = em?.takeMark(booth.x - 2.63, booth.z + 1.26, 1.66, {
+    'head.quaternion': e(-0.14, 0.32, -0.2),
+  });
+  const jack = shot === 'market-plug' ? set.getObjectByName('market-jack') : undefined;
+  const lead = jack?.parent?.getObjectByName('jack-lead');
+  function insert(distance: number) {
+    if (!jack || !lead) return;
+    jack.position.z = 0.31 + distance;
+    lead.position.z = 0.62 + distance / 2;
+    lead.scale.y = 0.04 + distance;
+  }
+  const reset = clerk.takeMark(booth.x - (father ? 0 : 1.23), booth.z + (father ? 2 : 0.8), father ? 1.97 : 1.35, {
     'lowerarml.quaternion': e(-0.18, 0, 0.62),
   });
   const arm = turn(clerk, 'upperarmr', e(2.88, 0, 0.37), e(1.96, 0, 0.72));
@@ -92,15 +105,19 @@ export function whitlocks(shot: Call, at: THREE.Vector3, cast: ReadonlyMap<strin
     .multiply(new THREE.Quaternion().setFromEuler(e(0, -Math.PI / 2)));
   let time = 0, second = false;
   at.copy(booth).add(new THREE.Vector3(echo ? -1.38 : -0.64, 1.42, 0.54));
-  return closeUp(cast, [clerk], {
-    featured: phone, nameSide: 'above', framing: echo ? frame(5.68, 4.48) : frame(4.36, 3.96),
+  if (market) at.copy(booth).add(new THREE.Vector3(-1.16, 1.36, 0.77));
+  if (father) at.copy(booth).add(new THREE.Vector3(0, 1.54, 1.21));
+  return closeUp(cast, em ? [clerk, em] : [clerk], {
+    featured: phone, nameSide: 'above', framing: echo ? frame(5.68, 4.48) : market || father ? frame(5.32, 4.61) : frame(4.36, 3.96),
     page(n) { second = n === 2; time = 0; },
     tick(dt, still) {
       time += dt;
+      if (jack) insert(still ? 0 : 0.27 * (1 - smoothstep(time, 0, 0.33)));
       const replace = shot === 'hang-up' || (shot === 'dial-home' && second);
       const lift = replace ? (still ? 0 : 1 - smoothstep(time, 0, 0.52))
+        : shot === 'market-plug' && !still ? smoothstep(time, 0.26, 0.78)
         : (shot === 'pick-up' || echo) && !still ? smoothstep(time, 0.06, 0.55) : 1;
-      const laugh = !still && shot === 'nine-seconds' && second ? Math.sin(time * 16) * Math.exp(-time) : 0;
+      const laugh = !still && (father || (shot === 'nine-seconds' && second)) ? Math.sin(time * 16) * Math.exp(-time) : 0;
       const nod = !still && shot === 'yes-love' ? Math.sin(Math.min(Math.PI, time * 4)) : 0;
       arm(lift); elbow(lift); listen(lift + laugh * 0.42 - nod * 0.71);
       phone.worldToLocal(hand.getWorldPosition(grip));
@@ -110,6 +127,8 @@ export function whitlocks(shot: Call, at: THREE.Vector3, cast: ReadonlyMap<strin
       cord.connect(receiver);
     },
     dispose() {
+      insert(0);
+      returnEm?.();
       watch.visible = false;
       receiver.position.copy(home);
       receiver.quaternion.copy(rest);

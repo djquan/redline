@@ -108,14 +108,15 @@ export function cookHat() {
   return cap;
 }
 
-export function apron() {
-  const { panel, round, finish } = swatch('kettle-apron');
-  const canvas = '#d9b781', tie = '#805035';
+export function apron(kind: 'kettle-apron' | 'market-apron') {
+  const { panel, round, finish } = swatch(kind);
+  const market = kind === 'market-apron';
+  const canvas = market ? '#fffef3' : '#d9b781', tie = market ? '#167358' : '#805035';
   for (const d of [-1, 1]) panel(tie, 0.074, 0.33, 0.08, d * 0.201, 0.091, 0.386, -d * 0.26);
   panel(canvas, 0.487, 0.465, 0.105, 0, -0.077, 0.41);
   round(canvas, 0.42, 0.474, 0.421, 0, -0.462, 0);
   round(tie, 0.446, 0.45, 0.093, 0, -0.228, 0);
-  panel('#ab835c', 0.329, 0.165, 0.052, -0.049, -0.382, 0.442);
+  panel(market ? '#abc8b9' : '#ab835c', 0.329, 0.165, 0.052, -0.049, -0.382, 0.442);
   panel('#efac3f', 0.033, 0.194, 0.033, -0.12, -0.276, 0.442, -0.19);
   panel('#f4ead4', 0.195, 0.42, 0.077, 0.262, -0.424, 0.359, 0.13);
   for (const y of [-0.532, -0.58]) panel('#953942', 0.19, 0.023, 0.08, 0.28, y, 0.362, 0.13);

@@ -1,3 +1,4 @@
+import { looseWire } from './glass-cord';
 import { releaseJaw } from './release-jaw';
 import { twoSilver } from './two-silver';
 import { receiveBag } from './school-bag';
@@ -23,7 +24,7 @@ import { release } from './assets';
 import { CALLED_STOPS, SHADY_GROVE, markRegister } from './crypt';
 import { cyl, mat } from './solids';
 import { closeUp, e, frame, turn, type Performance, type Performer } from './performance';
-import { whitlocks, yardLine } from './whitlocks';
+import { atPhone, yardLine } from './whitlocks';
 import { twoRivers } from './riverbank';
 import { brassCatch, lastPassengers, ritaAndYou } from './last-delivery';
 import { lesson } from './dance';
@@ -417,9 +418,12 @@ export function performanceFor(shot: ActingShot, at: THREE.Vector3, cast: Readon
     case 'brass-catch': return player && brassCatch(at, cast, player.actor, set);
     case 'tie-tag': case 'goodbye-rita': case 'stranger': return player && ritaAndYou(shot, at, cast, player.actor);
     case 'riders-out': case 'once-more': return player && lastPassengers(shot, at, cast, player.actor);
+    case 'loose-wire': return looseWire(at, cast, hero);
+    case 'market-plug': case 'market-call': case 'market-father':
+      return atPhone(shot, at, cast, set, hero);
     case 'yard-line': return yardLine(at, cast, hero, set);
     case 'left-at-the-phone': case 'dial-home': case 'pick-up': case 'yes-love': case 'the-kitchen': case 'nine-seconds': case 'hang-up':
-      return whitlocks(shot, at, cast, set);
+      return atPhone(shot, at, cast, set, hero);
     case 'dance-hob': case 'dance-you': return lesson(at, cast, shot === 'dance-hob' ? 'extra-hob' : hero);
     case 'return-shoe': case 'lost-shoe': return lastCar(at, cast, shot === 'return-shoe');
     case 'violet-reads': case 'len-reads': case 'violet-replies': case 'late-edition': case 'whistle-home': return weatherDesk(shot, at, cast, set);

@@ -17,7 +17,7 @@ const stall = here(JOE, 'joe', 10, 3, 10, 5);
 const alba = here(ALBA, 'alba', 17, 4, 16, 5);
 const kavi = here(KAVI, 'kavi', 16, 5, 17, 4);
 const luz = here(LUZ, 'luz', 11, 4, 11, 5);
-const seller = here({ name: 'Mr. Brown', look: { ...WORKER, hair: '#bfbcb3', cloth: '#35654d', features: ['kettle-apron', 'glasses'] } }, 'apples', 7, 3, 3, 5);
+const seller = here({ name: 'Mr. Brown', look: { ...WORKER, hair: '#bfbcb3', cloth: '#35654d', features: ['market-apron', 'glasses'] } }, 'apples', 7, 3, 3, 5);
 const market = (em: Required<Speaker>) => [emSpot(em), esther, stall, luz, alba, kavi, seller];
 const esther = here(ESTHER, 'esther', 3, 5, 4, 5);
 
@@ -71,7 +71,7 @@ async function shelter(d: Director, w: World) {
     : 'There are two beds free at the end. Put your things on them. You’ll want somewhere to sleep tonight.');
   await d.say(em, 'I’ll take the one by the lamp. Is there a place I could get breakfast?');
   await d.say(ESTHER, 'Next stall over. He’ll give you a job if you stand still long enough.');
-  await d.look({ x: 5, y: 5 }, 1.35);
+  await d.look({ x: 5, y: 5 }, 1.35, { acting: 'loose-wire' });
   await d.say(null, 'There’s a white wire trailing out of your pocket. The far end is still caught in the glass at Farragut North. This end is starting to ring.');
   w.flag('market-back');
 }
@@ -182,12 +182,14 @@ async function wire(d: Director, w: World, em: Required<Speaker>) {
   const agent = w.dead('denise') ? JOAN : DENISE;
   const phone = { ...agent, name: agent.name + ' · on the phone' };
   await d.cue('ringback');
-  await d.look({ x: 2.5, y: 5 }, 0.65);
+  await d.showObject('glass-cord', true);
+  await d.look({ x: 2.5, y: 5 }, 0.65, { acting: 'market-plug' });
+  const caller = { ...phone, acting: 'market-call' as const };
   await d.say(null, 'You plug the loose end of the wire into the blue phone. It stops ringing. In your ear, the sound of somebody eating crisps.');
-  await d.say(phone, agent === JOAN ? 'Joan Bird. I’ve been feeding dimes into this thing for twenty minutes.' : 'Denise Okafor. Just so we’re clear, I’m on my break.');
-  await d.say(phone, 'I’ve got people on the platform trying to get a message through the glass. There’s a man here with a fish. He’s holding it up to the window.');
-  await d.say(em, 'What sort of fish?');
-  await d.say(phone, 'Hang on. He says it’s the first one he’s ever caught. He wants to show his dad.');
+  await d.say(caller, agent === JOAN ? 'Joan Bird. I’ve been feeding dimes into this thing for twenty minutes.' : 'Denise Okafor. Just so we’re clear, I’m on my break.');
+  await d.say(caller, 'I’ve got people on the platform trying to get a message through the glass. There’s a man here with a fish. He’s holding it up to the window.');
+  await d.say({ ...em, acting: 'market-call' }, 'What sort of fish?');
+  await d.say(caller, 'Hang on. He says it’s the first one he’s ever caught. He wants to show his dad.');
   await d.say(LUZ, 'We can run the wire between the two stations for an hour every evening. That’s how long the glass stays warm. What shall we put on it?');
   const plan = await d.choose(null, 'They’ve left you a pair of pliers and a spool of solder.', [
     { id: 'calls', text: 'Wire up the two phones. A private line.', why: '20 calls a night · Three minutes each' },
@@ -201,6 +203,7 @@ async function wire(d: Director, w: World, em: Required<Speaker>) {
   await d.look({ x: 1.76, y: 4.42 }, 0.61);
   if (key === 'calls') {
     await d.walk('extra-apples', [{ x: 6, y: 3 }, { x: 5, y: 4 }, { x: 2, y: 4 }, { x: 1, y: 5 }, { x: 2, y: 6 }]);
+    await d.look({ x: 1.76, y: 4.42 }, 0.61, { acting: 'market-father' });
     await d.say(null, 'Mr. Brown, the apple seller, wipes his hands on his white apron. You turn your back. For three whole minutes you listen to him laughing.');
   } else if (key === 'post') {
     await d.look({ x: 1.76, y: 4.42 }, 0.61, { acting: 'first-catch' });

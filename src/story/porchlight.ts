@@ -43,6 +43,7 @@ export async function tomatoSeeds(d: Director, w: World) {
 }
 
 export async function dressMarket(d: Director, w: World) {
+  if (w.has('market-back')) await d.showObject('glass-cord', true, false);
   if (w.has('first-catch')) await d.showObject('stall-fish', true, false);
   if (!w.has('one-each') && !w.has('market-box')) return;
   await d.showObject(w.has('one-each') ? 'porchlight-shoot' : 'porchlight-pair', true);
