@@ -29,6 +29,10 @@ const dishes: Record<Mate, string> = {
   pip: 'a jar of stolen pickles', fizzwick: 'the orchestra (one)', ilyrene: 'ice for the lemonade',
 };
 
+export function supperPair(t: Tale) {
+  return t.aid && t.flags.includes('knot-supper') ? [firstName(t.aid.healer), firstName(t.aid.patient)] as const : undefined;
+}
+
 export function invitation(t: Tale) {
   const has = (id: string) => t.flags.includes(id);
   const address = houseAddress(t) ?? 'the Siding';
@@ -36,6 +40,7 @@ export function invitation(t: Tale) {
   const dear = MATES.find(m => has('early-' + m));
   const absent = MATES.filter(m => t.bonds[m].standing === 'dead');
   const picture = windowSign(t);
+  const pair = supperPair(t);
   const mine = has('bring-game') ? partyGame(t)?.title : has('bring-recipe') ? recipeFor(t)?.name : has('bring-flame') ? 'One candle' : undefined;
   return [
     'Em’s first birthday. A year from yesterday, by the fire at ' + address + '.',
@@ -43,7 +48,7 @@ export function invitation(t: Tale) {
     ...menu, mine ? mine + ' from you.' : 'Send a word if you can.',
     ...(dear ? ['Come early. ' + firstName(dear) + ' will be waiting.'] : []),
     ...(has('supper-toast') && absent.length ? ['The first toast is to ' + namesOf(absent) + '.'] : []),
-    ...(has('knot-supper') && t.aid ? ['Two chairs stitched together in red for ' + namesOf([t.aid.healer, t.aid.patient]) + '.'] : []),
+    ...(pair ? ['Two chairs stitched together in red for ' + pair.join(' and ') + '.'] : []),
     'Em brings cake.',
     ...(picture ? ['Your private sign with Em is ' + picture.name + '.'] : []),
     ...(has('em-signed') ? ['A charcoal print on the back. Em’s name reads backwards again.'] : []),

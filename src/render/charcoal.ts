@@ -214,3 +214,49 @@ export function charcoalDrawing(shot: Charcoal) {
     group.rotation.set((1 - lift) * 0.6, 0, arm ? 0.17 : -0.063);
   });
 }
+
+/** The red offcut joins the two inside stiles. Unlike the charcoal rubbings
+ * on the back, Em writes the guests' names straight onto the page. */
+export function supperChairs(pair: readonly [string, string]) {
+  const paper = document.createElement('canvas');
+  paper.width = 960; paper.height = 598;
+  paper.dataset.chairs = pair.join(' and ');
+  paper.setAttribute('aria-hidden', 'true');
+  const g = paper.getContext('2d')!;
+  const sheet = g.createLinearGradient(0, 0, 960, 510);
+  sheet.addColorStop(0, '#ffd896'); sheet.addColorStop(0.47, '#fff1ce'); sheet.addColorStop(1, '#fbd69c');
+  g.fillStyle = sheet; g.fillRect(0, 0, 960, 598);
+  g.strokeStyle = '#99594447';
+  for (let y = 106; y < 598; y += 58) stroke(g, 'M0 ' + y + ' h960', 2);
+  g.fillStyle = g.strokeStyle = '#382632';
+  g.textAlign = 'center'; g.font = 'bold 49px serif';
+  g.fillText('ANYBODY WHO CAN GET HERE', 480, 79, 880);
+  function chair(x: number, name: string, tilt: number, tall: boolean) {
+    g.save();
+    g.translate(x, 285); g.rotate(tilt);
+    const back = tall ? -131 : -110;
+    g.fillStyle = '#bb695025';
+    g.fill(new Path2D('M-105 22 L94 20 L125 78 L-121 84 Z'));
+    stroke(g, 'M-108 145 L-100 ' + back + ' Q-32 ' + (back - 13) + ' 98 ' + back + ' L105 146', 13);
+    stroke(g, 'M-99 -75 Q16 -85 97 -73 M-59 -77 L-53 14 M4 -78 L-1 14 M53 -73 L59 19', 8);
+    stroke(g, 'M-102 20 L97 16 L127 75 L-128 83 Z M-128 84 L-134 177 M125 79 L134 175', 14);
+    stroke(g, 'M-133 137 L-106 110 M130 134 L106 111 M-119 99 L124 93', 6);
+    g.fillStyle = '#382632';
+    g.font = 'italic bold 62px serif';
+    g.fillText(name, 0, 254, 342);
+    g.restore();
+  }
+  chair(292, pair[0], -0.042, true);
+  chair(673, pair[1], 0.037, false);
+  g.fillStyle = '#361324';
+  for (const [x, y] of [[366, 206], [420, 234], [365, 259], [597, 212], [541, 238], [592, 268]] as const) {
+    g.beginPath(); g.arc(x, y, 11, 0, Math.PI * 2); g.fill();
+  }
+  const thread = new Path2D('M366 206 L420 234 M365 259 Q459 245 597 212 M592 268 Q461 246 366 206 M597 212 L541 238 L592 268 M450 297 Q481 271 482 236 C403 183 479 161 482 236 C515 164 560 211 482 236 Q497 284 526 292');
+  g.lineCap = g.lineJoin = 'round';
+  g.strokeStyle = '#7d1321'; g.lineWidth = 14; g.stroke(thread);
+  g.translate(0, -2);
+  g.strokeStyle = '#e9233e'; g.lineWidth = 10; g.stroke(thread);
+  g.strokeStyle = '#ffada1'; g.setLineDash([6, 8]); g.lineWidth = 3; g.stroke(thread);
+  return paper;
+}

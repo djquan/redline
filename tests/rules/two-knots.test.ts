@@ -260,7 +260,9 @@ test('friends who tie the thread after the last fight get a place together on th
   expect(last.problems).toEqual([]);
   expect(last.tale.flags).toContain('two-knots');
   const items = storyItems(last.tale);
-  expect(items.find(i => i.name === 'Em’s guest list')?.text).toContain('Ilyrene and Fizzwick');
+  const invitation = items.find(i => i.name === 'Em’s guest list')!;
+  expect(invitation.text).toContain('Ilyrene and Fizzwick');
+  expect(invitation.picture).toBe('chairs');
   const thread = items.find(i => i.name === 'Two Knots')!;
   expect(thread.text).toContain('chairs');
   expect(thread.text).not.toContain('Once a fight');

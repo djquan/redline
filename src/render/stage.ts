@@ -133,7 +133,7 @@ import { flagmanPrint } from './flagman';
 import { setBreakfast, cupInHand } from './bell-cup';
 import { answerMila } from './car-thirty';
 import { printersMouse } from './pica';
-import { charcoalDrawing, drawingTogether } from './charcoal';
+import { charcoalDrawing, drawingTogether, supperChairs } from './charcoal';
 import { twoLines } from './two-lines';
 import { cleaningBill, gloveExchange } from './six-fingers';
 import { copyingPen, pinnedFish } from './first-catch';
@@ -1118,6 +1118,7 @@ export class Stage {
       const name = (shot.permission.answered ? 'answered-' : 'slip-') + shot.permission.kind;
       return this.insert(showPrint(permissionSlip(shot.permission), name, 3.81).view);
     }
+    if (typeof shot === 'object' && 'chairs' in shot) return this.insert(showPrint(supperChairs(shot.chairs), 'supper-chairs', 3.86).view);
     if (typeof shot === 'object' && 'windowSign' in shot) return this.insert(drawingTogether(shot.windowSign, shot.complete));
     if (typeof shot === 'object' && 'charcoal' in shot) return this.insert(charcoalDrawing(shot));
     if (shot === 'two-lines' || shot === 'picked-line' || shot === 'first-caller') return this.insert(twoLines(shot));

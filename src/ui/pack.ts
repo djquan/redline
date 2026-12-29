@@ -11,7 +11,8 @@ import { permission } from '../story/permission';
 import { windowSign } from '../story/window-sign';
 import { envelope } from '../render/postage';
 import { drawerLabel } from '../render/pica';
-import { hearthPrint } from '../render/charcoal';
+import { supperPair } from '../story/guest-list';
+import { hearthPrint, supperChairs } from '../render/charcoal';
 import { charcoal } from '../story/charcoal';
 import { snailTransfer } from '../render/snail-transfer';
 import { flagmanPrint } from '../render/flagman';
@@ -147,10 +148,24 @@ export function pack(w: World, close: () => void, save: (() => void) | null, not
         papers.set('signature', back);
         twoSides(slip, back, 'See the front');
       }
-    } else if (item.picture === 'first-catch' || item.picture === 'postage' || item.picture === 'charcoal' || item.picture === 'pica') {
+    } else if (item.picture === 'chairs' || item.picture === 'charcoal') {
+      const front = item.picture === 'chairs' ? papers.get('chairs') ?? supperChairs(supperPair(tale)!) : undefined;
+      if (front) {
+        papers.set('chairs', front);
+        entry.append(front);
+      }
+      const sign = windowSign(tale)?.mark;
+      if (sign || w.has('em-signed')) {
+        const print = papers.get('charcoal') ?? hearthPrint(w.has('em-signed') ? charcoal(w, 'hearth') : null, sign);
+        papers.set('charcoal', print);
+        print.setAttribute('aria-hidden', 'true');
+        if (front) twoSides(front, print, 'See the chairs');
+        else entry.append(print);
+      }
+    } else if (item.picture === 'first-catch' || item.picture === 'postage' || item.picture === 'pica') {
       const print = papers.get(item.picture) ?? (item.picture === 'first-catch' ? firstCatch() : item.picture === 'postage'
         ? envelope(w.has('letter-mum') ? 'open' : w.has('post-tear') ? 'torn' : 'free')
-        : item.picture === 'pica' ? drawerLabel(w.has('pica-apprentice')) : hearthPrint(w.has('em-signed') ? charcoal(w, 'hearth') : null, windowSign(w.tale)?.mark));
+        : drawerLabel(w.has('pica-apprentice')));
       papers.set(item.picture, print);
       print.setAttribute('aria-hidden', 'true');
       entry.append(print);

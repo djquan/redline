@@ -2,7 +2,7 @@ import { ourSign, windowSign } from './window-sign';
 import { charcoal } from './charcoal';
 import { twoKnots } from './knots';
 import { invitationForBess } from './bakery';
-import { breadOrder } from './guest-list';
+import { breadOrder, supperPair } from './guest-list';
 import { TRUNK } from './bell-street';
 import { houseAddress, houseDrawing } from './blue-house';
 import { MATES, firstName, isMate, namesOf, type Mate } from './companions';
@@ -147,6 +147,8 @@ async function sign(d: Director, w: World, em: Speaker) {
       : 'Em presses your copy of the list to the hearth. The drawing comes away on the back. The E faces the wrong way again.');
     await d.say(em, 'It’s right from where I used to stand.');
   } else if (picture) await d.say(null, 'Before you fold the list, Em rubs a copy of your drawing onto the back. A smudge of charcoal comes away on both your thumbs.');
+  const chairs = supperPair(w.tale);
+  if (chairs) await d.look({ x: 18, y: 10 }, 0.8, { acting: { chairs } });
   await d.say(null, 'Your copy of the list goes in your pocket. Under the date, where it says who’s invited, Em has written ANYBODY WHO CAN GET HERE.');
   w.flag('birthday-list');
   w.did('Em invited you to a birthday supper at the Siding, a year from yesterday.');

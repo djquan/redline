@@ -21348,34 +21348,76 @@ test('Maren’s portrait can guide the Rescue Lamp to her, with a chance to canc
   await expect(page.locator('.dossier .triage')).toHaveCount(0);
 });
 
-test('Em sees two friends tie the cord from a late Rescue Lamp save at the Siding', async ({ page }) => {
-  await page.setViewportSize({ width: 344, height: 600 });
-  await openStory(page, 'saturday', tale(['maren', 'grukka'], w => {
-    w.end('forward');
-    w.tale.level = 10;
-    w.tale.aid = { healer: 'grukka', patient: 'maren', method: 'rescue-lamp', raised: true };
-  }), 5, { largeText: true, reduceMotion: true });
-  const talk = page.locator('.dialogue:visible');
-  await talk.locator('.next').tap();
-  await talk.locator('.next').tap();
-  await expect(talk).toContainText('Grukka came running with the Rescue Lamp');
-  await expect(talk).toContainText('Maren unpicks the red cord');
-  await expect.poll(() => page.evaluate(() => !!window.redline.stage.world.getObjectByName('between-wrists'))).toBe(true);
-  await talk.locator('.next').tap();
-  await expect(talk).toContainText('At the bridge');
-  await talk.locator('.next').tap();
-  await expect(talk).toContainText('my teeth');
-  await page.reload();
-  await page.getByRole('button', { name: /^Continue/ }).tap();
-  await expect(talk).toContainText('my teeth');
-  await talk.locator('.next').tap();
-  await expect(talk).toContainText('Two Knots');
-  await expect(talk).toContainText('chairs');
-  await expect(talk).not.toContainText('damage');
-  await talk.locator('.next').tap();
-  await expect(talk).toContainText('Could I have my party here');
-  await expect(page.locator('.speaker-name')).toHaveText('Em');
-});
+for (const [width, height] of [[344, 600], [752, 390]] as const) {
+  test('Em sees two friends tie the cord from a late Rescue Lamp save at the Siding · ' + width, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await openStory(page, 'saturday', tale(['maren', 'grukka'], w => {
+      w.end('forward');
+      w.tale.level = 10;
+      w.tale.aid = { healer: 'grukka', patient: 'maren', method: 'rescue-lamp', raised: true };
+    }), 5, { largeText: true, reduceMotion: width === 344 });
+    const talk = page.locator('.dialogue:visible');
+    await talk.locator('.next').tap();
+    await talk.locator('.next').tap();
+    await expect(talk).toContainText('Grukka came running with the Rescue Lamp');
+    await expect(talk).toContainText('Maren unpicks the red cord');
+    await expect.poll(() => page.evaluate(() => !!window.redline.stage.world.getObjectByName('between-wrists'))).toBe(true);
+    await talk.locator('.next').tap();
+    await expect(talk).toContainText('At the bridge');
+    await talk.locator('.next').tap();
+    await expect(talk).toContainText('my teeth');
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+    await expect(talk).toContainText('my teeth');
+    await talk.locator('.next').tap();
+    await expect(talk).toContainText('Two Knots');
+    await expect(talk).toContainText('chairs');
+    await expect(talk).not.toContainText('damage');
+    await talk.locator('.next').tap();
+    await expect(talk).toContainText('Could I have my party here');
+    await expect(page.locator('.speaker-name')).toHaveText('Em');
+    if (width === 752) {
+      await reach(page, '.marker:has-text("Sit with Em")');
+      await reach(page, '.marker:has-text("Our sign")');
+      await reach(page, '[data-choice=draw-moon]');
+    }
+    await reach(page, '.marker:has-text("Sign and leave")');
+    await reach(page, '[data-choice=bring-flame]');
+    await reach(page, '.dialogue:has-text("always wanted to be one") .next');
+    if (width === 752) await reach(page, '.dialogue:has-text("where I used to stand") .next');
+    await expect(talk).toContainText('ANYBODY WHO CAN GET HERE');
+    await expect.poll(() => readableInsert(page, 'supper-chairs')).toBe(true);
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+    await expect.poll(() => readableInsert(page, 'supper-chairs')).toBe(true);
+    await talk.locator('.next').tap();
+    await expect(talk).toContainText('little round window');
+    await page.locator('.open-pack').tap();
+    const pack = page.locator('.pack');
+    await pack.getByRole('button', { name: 'Story', exact: true }).tap();
+    const invitation = pack.locator('.souvenir', { hasText: 'Em’s guest list' });
+    await expect(invitation).toContainText('Grukka and Maren');
+    await expect(invitation.locator('canvas')).toBeVisible();
+    await invitation.locator('canvas').scrollIntoViewIfNeeded();
+    await expect(invitation.locator('canvas')).toBeInViewport();
+    const thread = invitation.locator('canvas[data-chairs]');
+    await expect(thread).toHaveAttribute('data-chairs', 'Grukka and Maren');
+    const names = await thread.evaluate((c: HTMLCanvasElement) => [95, 510].map(x => {
+      const pixels = c.getContext('2d')!.getImageData(x, 480, 350, 90).data;
+      return pixels.some((v, i) => i % 4 === 0 && v < 100);
+    }));
+    expect(names).toEqual([true, true]);
+    if (width === 752) {
+      await expect(invitation).toContainText('ladder');
+      await invitation.getByRole('button', { name: 'Read the back' }).tap();
+      await expect(thread).toHaveCount(0);
+      await expect(invitation.locator('canvas')).toHaveAttribute('height', '900');
+      await invitation.getByRole('button', { name: 'See the chairs' }).tap();
+      await expect(thread).toBeInViewport();
+    } else await expect(invitation.locator('.turn-photo')).toHaveCount(0);
+    await pack.getByRole('button', { name: 'Close', exact: true }).tap();
+  });
+}
 
 test('the red thread from the first transfers is ready before the party picks level five talents', async ({ page }) => {
   await page.setViewportSize({ width: 740, height: 360 });

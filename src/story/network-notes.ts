@@ -7,7 +7,7 @@ import { wageSlip } from './first-penny';
 import { birdNote } from './paper-birds';
 import { lostMorning } from './mornings';
 import { rayName } from './bell-pup';
-import { breadNote, invitation } from './guest-list';
+import { breadNote, invitation, supperPair } from './guest-list';
 import { RIDER_NUMBER, PORTER_NUMBER, service, SERVICES, gift, GIFTS } from './services';
 import type { End } from './letters';
 import { MATES, firstName, type Mate } from './companions';
@@ -97,7 +97,7 @@ const crossing: Record<Line, string> = {
   silver: 'Use Joe’s key to stop the gate for one minute.',
 };
 
-export type CityPicture = 'numbers' | 'six-fingers' | 'first-catch' | 'hem' | 'survey' | 'charcoal' | 'pica' | 'postage' | 'permission' | 'proof' | 'rubbing';
+export type CityPicture = 'chairs' | 'numbers' | 'six-fingers' | 'first-catch' | 'hem' | 'survey' | 'charcoal' | 'pica' | 'postage' | 'permission' | 'proof' | 'rubbing';
 
 export function cityPapers(t: Tale) {
   const has = (key: string) => t.flags.includes(key);
@@ -165,7 +165,7 @@ export function cityPapers(t: Tale) {
     ? ray + ' led the wire eels away from the phone. Two rings to go home. Two rings back.'
     : has('connected-em') ? 'A friend at the Nine Locks. You sometimes hear her bell when you turn on a tap.'
     : 'One ring to ask ' + ray + ' to play. Two to go home. She can hear you from the signal box.' });
-  if (has('birthday-list')) items.unshift({ icon: 'note', name: 'Em’s guest list', text: invitation(t), picture: has('em-signed') || windowSign(t) ? 'charcoal' : undefined });
+  if (has('birthday-list')) items.unshift({ icon: 'note', name: 'Em’s guest list', text: invitation(t), picture: supperPair(t) ? 'chairs' : has('em-signed') || windowSign(t) ? 'charcoal' : undefined });
   if (has('first-catch')) items.push({ icon: 'note', name: 'Harry’s first catch', picture: 'first-catch',
     text: 'The carbon copy of the very first Letter Train delivery. Harry drew his father a fish. Two pounds. Three pounds. Five pounds.' });
   if (link === 'post' && has('yellow-gloves')) items.push({ icon: 'note', name: 'Six Fingers', picture: 'six-fingers',
