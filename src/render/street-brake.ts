@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { SEAT_COUNT_SECONDS, SEAT_TAPS } from '../audio/knocks';
 import type { PloverMove } from '../story/director';
 import { batchSolids, box, cyl, glow, mat } from './solids';
 
@@ -66,14 +67,16 @@ export function streetBrake(set: THREE.Group, lamps: { base: number }[]) {
   below.rotation.y = 0.38;
   below.visible = false;
 
-  const taps = [0, 0.23, 0.46].map(delay => {
+  const ring = new THREE.RingGeometry(0.93, 1, 36);
+  const taps = SEAT_TAPS.map((delay, i) => {
     const ink = new THREE.MeshBasicMaterial({ color: '#ffde88', depthWrite: false, transparent: true });
-    const wave = new THREE.Mesh(new THREE.RingGeometry(0.93, 1, 36), ink);
+    const wave = new THREE.Mesh(ring, ink);
+    wave.name = 'seat-tap';
     wave.rotation.x = -Math.PI / 2;
     wave.position.y = 0.42;
     wave.visible = false;
     street.add(wave);
-    return { delay, ink, wave };
+    return { delay, i, ink, wave };
   });
   const bulbs = new Set<THREE.MeshStandardMaterial>();
   set.traverse(o => {
@@ -103,10 +106,13 @@ export function streetBrake(set: THREE.Group, lamps: { base: number }[]) {
       below.scale.y = smoothstep(t, 0.41, 1);
       below.visible = below.scale.y > 0;
     } else if (name === 'street-tap' || name === 'street-answer') {
-      for (const { wave, delay, ink } of taps) {
-        const u = smoothstep(t - delay, 0, 0.54);
-        wave.visible = u > 0 && u < 1;
-        ink.color.set(name === 'street-answer' ? '#9efaff' : '#ffde88');
+      const answering = name === 'street-answer';
+      for (const { wave, delay, i, ink } of taps) {
+        const u = answering ? smoothstep(t - i * 0.23, 0, 0.54) : smoothstep(t * SEAT_COUNT_SECONDS - delay, 0, 0.39);
+        wave.visible = u > 0 && u < 1 && (!answering || i < 3);
+        if (!wave.visible) continue;
+        wave.position.x = answering ? 0 : i < 4 ? -0.38 : 0.38;
+        ink.color.set(answering ? '#9efaff' : '#ffde88');
         ink.opacity = 1 - u;
         wave.scale.setScalar(0.25 + 2.27 * u);
       }

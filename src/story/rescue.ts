@@ -239,46 +239,48 @@ export function passengers(): Bystander[] {
 }
 
 async function lostProperty(d: Director, w: World) {
-  await d.scene('market', 'night', { marks: [{ x: 6, y: 8 }, { x: 5, y: 8 }, { x: 6, y: 9 }, { x: 5, y: 9 }] });
-  await d.crowd([{ ...here(LUZ, 'luz', 9, 8, 10, 8), offset: { x: -0.03, y: 0.42 },
+  await d.scene('market', 'night', { marks: [{ x: 11, y: 10 }, { x: 10, y: 10 }, { x: 12, y: 10 }, { x: 9, y: 10 }] });
+  await d.crowd([{ ...here(LUZ, 'luz', 9, 8, 10, 8), offset: { x: 0.06, y: 0.76 },
     ...(w.has('live-witness') && { holding: { main: 'lit-phone' } }) },
-    { ...here(SYLVIE, 'sylvie', 11, 8, 10, 8), offset: { x: 0.26, y: 0.52 } }, ...passengers(),
-    here(FLOWERS, 'may', 10, 8, 9, 8)]);
+    { ...here(SYLVIE, 'sylvie', 11, 8, 11, 10), offset: { x: 0.41, y: 0.26 } }, ...passengers(),
+    here(FLOWERS, 'may', 10, 8, 11, 10)]);
   await d.look({ x: 10.1, y: 6.55 }, 0.99);
   await d.showObject('market-lift', true);
   await d.showObject('schoolbag-may', true);
   await d.say(null, 'The pavement lifts. Eight cars empty onto the cobbles. The first people off the train are already buying apples.');
-  await d.look({ x: 10.1, y: 7.72 }, 0.55);
-  await d.say(FLOWERS, 'I thought you’d be taller. Over the phone you sounded tall.');
-  await d.say(LUZ, 'Four cars still below. Nobody’s hurt. May, you’re squeezing my arm.');
-  await d.say(FLOWERS, 'I reached for my red case as the doors shut. Look what came out instead.');
-  const bag = await d.choose(FLOWERS, 'A little blue school bag. What do I do with it?', [
-    ...only(w.has('live-witness'), { id: 'roll', text: 'Ask over the open line. The whole train can hear us.' }),
-    ...only(w.has('measured'), { id: 'chalk', text: 'Compare the pencil marks on the handle to Ada’s.', why: 'A familiar hand' }),
-    { id: 'search', text: 'Read the initials. Find the owner in the crowd.', check: { skill: 'society', dc: 21 } },
-    { id: 'list', text: 'Leave it with Luz. There’s time to get this right.' },
+  await d.look({ x: 10.1, y: 8.18 }, 0.45);
+  await d.say({ ...FLOWERS, to: LUZ }, 'I thought you’d be taller. Over the phone you sounded tall.');
+  await d.say({ ...LUZ, to: FLOWERS }, 'Must be the phone. I thought you were taller too. Everybody’s out, May. Just the four luggage cars left below.');
+  await d.say({ ...FLOWERS, addressParty: true }, 'I went to grab my red case as the doors shut. Look what I caught instead.');
+  const bag = await d.choose(null, 'A blue school bag. Whose is it?', [
+    ...only(w.has('live-witness'), { id: 'roll', text: 'Ask on the open line.' }),
+    ...only(w.has('measured'), { id: 'chalk', text: 'Check Ada’s height marks.' }),
+    { id: 'search', text: 'Trace the initials.', check: { skill: 'society', dc: 21 } },
+    { id: 'list', text: 'Leave it with Luz.' },
   ]);
   if (bag.id === 'list' || bag.passed === false) {
     if (bag.passed === false) await d.say(null, 'You get three people with the right initials, all of whom insist they’ve never been to school.');
     await d.showObject('schoolbag-luz', true);
     w.flag('bag-waiting');
-    await d.say({ ...LUZ, acting: 'bag-luz' }, 'I’ll take the first watch. That way if somebody comes back for it I can tell them what happened to the rest.');
+    await d.say({ ...LUZ, acting: 'bag-luz' }, 'I’ll take the first watch. If they come back for the bag, I can tell them where the rest of their things went.');
   } else {
     if (bag.id === 'chalk') {
       await d.showObject('schoolbag-sylvie', true);
       await d.look({ x: 10.1, y: 7.72 }, 0.55, { acting: 'matching-fives' });
     }
-    await d.say(null, bag.id === 'roll' ? '“S. B.,” Luz calls into the phone. The initials come back from eight cars. A hand goes up right beside you.'
+    await d.say(null, bag.id === 'roll' ? '“S. B.?” Luz calls down the line. The initials travel the length of the market. The answer comes from right beside you. “That’s me.”'
       : bag.id === 'chalk' ? 'The same backward five as the one beside Ada’s height mark. Sylvie runs a finger over the pencil grooves.'
       : 'You get as far as “S. B.” and someone in the front row says, “Can I see that?”');
     if (bag.id !== 'chalk') await d.showObject('schoolbag-sylvie', true);
     w.flag('bag-home');
     await d.say({ ...SYLVIE, acting: 'bag-sylvie' }, bag.id === 'chalk' ? 'I gave Ada such a hard time about her fives. Look at mine. This is my school bag.'
-      : 'It’s got my name on it. In my handwriting. This is my school bag.');
+      : 'That’s my S. I always leaned it the wrong way. This is my school bag.');
     await d.look({ x: 10.1, y: 7.72 }, 0.55, { acting: 'bag-contents' });
-    await d.say(null, 'Inside, a pot of glue, a biscuit wrapped in wax paper, a little locked tin and a permission slip for a school trip to First Station. The date is tomorrow.');
+    await d.say(null, 'A pot of glue, a biscuit in wax paper and a little locked tin. Underneath, a permission slip for a school trip to First Station. The date is tomorrow.');
   }
-  await d.say(FLOWERS, 'Promise me the ones on your list won’t have to wait another sixty years.');
+  await d.say({ ...FLOWERS, to: LUZ }, w.has('cut-cars') || w.has('flowers-witness')
+    ? 'Put my husband on your list, Luz. Under passengers, if you would. I can’t leave him down there another sixty years.'
+    : 'Put my red case on your list, Luz. Write “keep upright.” I can’t leave it down there another sixty years.');
   w.did('Eight passenger cars reached the market. Four carriages of lost property remain below.');
 }
 
@@ -286,30 +288,33 @@ async function stopped(d: Director, w: World) {
   await d.scene('plover', 'night', { marks: [{ x: 9, y: 3 }, { x: 8, y: 3 }, { x: 10, y: 3 }, { x: 7, y: 3 }] });
   await d.crowd([here(ALBA, 'alba', 8, 2, 9, 2), here(SYLVIE, 'sylvie', 10, 2, 9, 2)]);
   await d.showObject('street-ready', true);
-  await d.look({ x: 9.5, y: 1.05 }, 0.85);
-  await d.say(ALBA, 'Mind your feet. This whole stretch of pavement is the top of a lift.');
+  await d.look({ x: 9.5, y: 1.05 }, 0.72);
+  await d.say({ ...ALBA, addressParty: true }, 'Mind your feet. This whole stretch of pavement is the top of a lift.');
   await d.showObject('street-stop', true);
   await d.say(null, 'Every light on Plover Street goes out. Under your feet, something skids for nearly a minute.');
-  await d.say(ALBA, 'It’s stopped. The roof of Car Three is four feet below that hatch.');
-  await d.look({ x: 9, y: 2.31 }, 0.54);
-  await d.cue('knock');
+  await d.say(ALBA, 'We’ve stopped it. Car Three’s right under that hatch. Four feet down.');
+  const hatch = { x: 9, y: 1.96 };
+  await d.look(hatch, 0.49);
+  await d.cue('seat-taps');
   await d.showObject('street-tap', true);
-  await d.say(SYLVIE, 'They’re tapping out the seats. Listen. One side of the aisle, then the other. My dad taught me that.');
-  const listen = await d.choose(null, 'Four taps. Four more. Every so often, a gap long enough for two.', [
-    { id: 'answer', text: 'Tap once for each person here. Let them know we’re coming.' },
-    ...only(w.has('bunks-ready'), { id: 'measure-taps', text: 'Mark the gaps on Linnet’s ruler.', why: 'Find out which seats are empty' }),
-    ...only(w.along('ilyrene'), { id: 'count', text: 'Ilyrene, can you work out who’s missing?' }),
-    { id: 'cut', text: 'Pry up the hatch. Let some air down there.' },
+  await d.look(hatch, 0.49, { line: 1, at: hatch, wide: 0.49 });
+  await d.say(SYLVIE, 'They’re tapping out the seats. One side of the aisle, then the other. Dad taught me to do that in the dark.');
+  const listen = await d.choose(null, 'Four taps. Four more. A gap of two.', [
+    { id: 'answer', text: 'Tap back for each of us.' },
+    ...only(w.has('bunks-ready'), { id: 'measure-taps', text: 'Mark gaps on Linnet’s ruler.' }),
+    ...only(w.along('ilyrene'), { id: 'count', text: 'Ilyrene, who’s missing?' }),
+    { id: 'cut', text: 'Lift the hatch for air.' },
   ]);
   if (listen.id === 'measure-taps') {
     await d.look({ x: 9, y: 2.31 }, 0.54, { acting: { nightRegister: 'taps', borrowed: w.has('linnet') } });
-    await d.say(null, 'One finger along the ruler for each tap. Two fingers for the silence. Twelve times, at exactly the same interval.');
-    await d.say(SYLVIE, 'A seat at each end of every car. Those are the driving cabs. Who’s driving the train?');
+    await d.say(null, 'A finger’s width for each tap. Two for the silence. Twelve times down the ruler, the same two gaps.');
+    await d.say(SYLVIE, 'One empty seat at each end of every car. Those are the cabs. Who’s driving the train?');
     w.flag('measured-taps');
     w.flag('empty-cabs');
   } else if (listen.id === 'count') {
-    await d.look({ x: 8.8, y: 2.6 }, 0.74);
-    await d.say(as('ilyrene'), 'Two seats missing per car. A driver’s seat at each end. Twelve cars and every cab is empty. Who’s driving this thing?');
+    const count = { x: 8.69, y: 2.78 };
+    await d.look(count, 0.69, { line: 1, at: count, wide: 0.69 });
+    await d.say(as('ilyrene'), 'The gaps are at the ends. That’s where the cabs are. Twelve cars, twenty-four empty driver’s seats. Who’s driving?');
     w.regard('ilyrene', 1);
     w.flag('empty-cabs');
   } else if (listen.id === 'cut') {
@@ -320,14 +325,14 @@ async function stopped(d: Director, w: World) {
   } else {
     await d.cue('knock');
     await d.showObject('street-answer', true);
-    await d.say(null, 'When you run out of people you keep tapping. When your knuckles hurt Sylvie takes over.');
+    await d.say(null, 'One tap for each of you. Then you start again, in case they missed it. When your knuckles ache, Sylvie takes over.');
     w.flag('tapping-back');
   }
   await d.look({ x: 9.35, y: 2.38 }, 0.74);
   w.did('Car Three is four feet under Plover Street. ' + (listen.id === 'count' ? 'Ilyrene counted twenty-four empty cabs.'
     : listen.id === 'measure-taps' ? 'You counted twenty-four empty cabs with Linnet’s ruler.'
     : listen.id === 'cut' ? 'A passenger passed you the train keys.' : 'The riders know your knock.'));
-  await d.say(ALBA, 'Take the little lift down to the school depot. There’s a service tunnel from there to the train. I’ll wait at the top of the stairs.');
+  await d.say(ALBA, 'Take the little lift to the school depot. Follow the service tunnel to the train. I’ll stay up here and listen.');
 }
 
 export const RESCUE: Chapter = {
@@ -339,7 +344,7 @@ export const RESCUE: Chapter = {
     else if (w.has('city-roof')) await above(d, w);
     else if (w.has('city-divide')) await lostProperty(d, w);
     else await stopped(d, w);
-    await d.say(SYLVIE, 'That bell under the market. Two rings, with a little gap for the stragglers. That’s my school bell. They’re calling the roll.');
+    await d.say({ ...SYLVIE, addressParty: true }, 'That bell under the market. Two rings, with a little gap for the stragglers. That’s my school bell. They’re calling the roll.');
     await d.say(SYLVIE, 'I was nine when Dad signed the slip for our trip to First Station. I came home knowing how to drive a train.');
     await d.say(SYLVIE, 'We all did. There were thirty of us in my class. Come on. I’ll take you down to the school.');
     w.flag('drivers-class');

@@ -20411,9 +20411,12 @@ for (const width of [344, 740]) test('the backward five on the school bag matche
   await page.setViewportSize({ width, height: width === 344 ? 585 : 360 });
   await openStory(page, 'rescue', tale(['pip', 'maren', 'grukka'], w => {
     w.end('forward'); w.tale.level = 7;
-    for (const id of ['city-divide', 'measured', 'shift-exchange']) w.flag(id);
+    for (const id of ['city-divide', 'measured', 'live-witness', 'shift-exchange']) w.flag(id);
   }), 7, { reduceMotion: width === 344, largeText: true, pace: 3 });
-  await reach(page, '[data-choice=chalk]');
+  await advanceTo(page, '[data-choice=chalk]');
+  await expect(page.locator('.dialogue [data-choice]')).toHaveCount(4);
+  await expect(page.locator('[data-choice=list]')).toBeInViewport({ ratio: 0.99 });
+  await page.locator('[data-choice=chalk]').tap();
   await expect(page.locator('.dialogue')).toContainText('same backward five');
   const match = () => page.evaluate(() => {
     const { stage } = window.redline;
@@ -20473,6 +20476,14 @@ for (const radio of [true, false]) test('the market lift brings May, a crowd and
   const line = page.locator('.dialogue:visible');
   await expect(line).toContainText('Eight cars', { timeout: 12_000 });
   await expect.poll(stage).toMatchObject({ car: true, party: 9, may: true, owner: 'may', door: expect.closeTo(1.72) });
+  await advanceTo(page, '.dialogue:has-text("Over the phone") .next');
+  await expect.poll(() => page.evaluate(() => {
+    const { units } = window.redline.stage;
+    const may = units.get('extra-may')!.actor.root, luz = units.get('extra-luz')!.actor.root;
+    const toward = luz.position.clone().sub(may.position).setY(0).normalize();
+    const front = (root: typeof may) => root.getObjectByName('actor-body')!.getWorldDirection(root.position.clone());
+    return front(may).dot(toward) > 0.98 && front(luz).dot(toward) < -0.98;
+  })).toBe(true);
   await reach(page, radio ? '[data-choice=roll]' : '[data-choice=list]');
   await expect(line).toContainText(radio ? 'S. B.' : 'first watch');
   if (radio) await line.locator('.next').tap();
@@ -20488,8 +20499,8 @@ for (const response of ['answer', 'count', 'cut']) test('under Plover Street · 
   await page.setViewportSize(response === 'count' ? { width: 700, height: 350 } : { width: 360, height: 640 });
   await openStory(page, 'rescue', tale(['ilyrene', 'pip', 'grukka'], w => {
     w.end('forward'); w.tale.level = 7;
-    w.flag('city-brake');
-  }), 7, { reduceMotion: response === 'count' });
+    w.flag('city-brake'); w.flag('bunks-ready');
+  }), 7, { largeText: true, reduceMotion: response === 'count' });
   const under = () => page.evaluate(() => {
     const { world, units } = window.redline.stage;
     const lights = world.getObjectsByProperty('type', 'PointLight') as import('three').PointLight[];
@@ -20504,7 +20515,26 @@ for (const response of ['answer', 'count', 'cut']) test('under Plover Street · 
     return { dark: lights.length >= 5 && lights.every(l => l.intensity === 0), close: inView(hero) && inView(plate),
       lid: plate?.rotation.x, ring: inView(below), handle: world.getObjectByName('street-brake')?.rotation.z };
   });
-  await reach(page, '[data-choice=' + response + ']');
+  if (response === 'answer') {
+    await advanceTo(page, '.dialogue:has-text("Four feet down") .next');
+    const count = page.evaluate(async () => {
+      const street = window.redline.stage.world.getObjectByName('street-works')!;
+      const waves = street.getObjectsByProperty('name', 'seat-tap');
+      const seen = new Set<typeof street>();
+      const end = performance.now() + 6000;
+      while (performance.now() < end && seen.size < 8) {
+        await new Promise(requestAnimationFrame);
+        for (const wave of waves) if (wave.visible) seen.add(wave);
+      }
+      return [...seen].map(wave => Math.sign(wave.position.x));
+    });
+    await page.locator('.dialogue .next').tap();
+    expect(await count).toEqual([-1, -1, -1, -1, 1, 1, 1, 1]);
+  }
+  await advanceTo(page, '[data-choice=' + response + ']');
+  await expect(page.locator('.dialogue [data-choice]')).toHaveCount(4);
+  await expect(page.locator('[data-choice=cut]')).toBeInViewport({ ratio: 0.99 });
+  await page.locator('[data-choice=' + response + ']').tap();
   for (const reset of [false, true]) {
     if (reset) {
       await page.reload();

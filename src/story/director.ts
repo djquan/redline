@@ -35,7 +35,7 @@ import type { Hotspot } from '../game/explore';
 import type { TimeOfDay } from '../world/scenes';
 import type { Mate, World } from './world';
 
-export type StoryCue = 'glass-taps' | 'all-clear' | 'two-rings' | 'ringback' | 'service' | 'bell' | 'knock' | 'watch' | 'doors' | 'answer';
+export type StoryCue = 'glass-taps' | 'seat-taps' | 'all-clear' | 'two-rings' | 'ringback' | 'service' | 'bell' | 'knock' | 'watch' | 'doors' | 'answer';
 export interface CampShot { companion: Mate; moment: 'ask' | 'stay' | 'friends' | 'part' }
 export interface KnotsShot { knots: [Mate, Mate]; moment: 'thread' | 'offer' | 'reply' | 'bound' | 'vouch' | 'confirm' | 'hold' | 'alone' }
 export interface CookingShot { cooks: Recipe['cooks']; speaking: Mate }

@@ -67,7 +67,7 @@ export function marketLift(set: THREE.Group, cast: Company) {
       if (u === 1) {
         actor.root.position.copy(dest);
         if (walking) { actor.rest(); walking = false; }
-        actor.face(id === 'may' ? 19 : 21, id === 'may' ? 17 : 16, true);
+        actor.face(id === 'may' ? 23 : 21, id === 'may' ? 21 : 16, true);
       }
     };
   });

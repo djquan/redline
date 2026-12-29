@@ -1,4 +1,5 @@
 import { type DamageType, SeededRng } from '../rules/core';
+import { SEAT_TAPS } from './knocks';
 import { type Mood, Music } from './music';
 import type { TimeOfDay } from '../world/scenes';
 
@@ -125,6 +126,12 @@ const SOUNDS = {
     }
     k.sweep(740, 1920, 0.18, 0.16, { delay: 0.59, q: 7 });
     k.sweep(1920, 620, 0.29, 0.14, { delay: 0.735, q: 7 });
+  },
+  'seat-taps': (k: Kit) => {
+    for (const delay of SEAT_TAPS) {
+      k.sweep(1350, 230, 0.074, 0.21, { delay });
+      k.tone(615, 529, 0.11, 0.13, { delay });
+    }
   },
   knock: (k: Kit) => {
     for (const delay of [0, 0.19]) {

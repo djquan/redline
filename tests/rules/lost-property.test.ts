@@ -17,6 +17,17 @@ test('Car Three passes the initials along and Sylvie answers from in front of th
   expect(cityPapers(trip.tale).find(p => p.name === 'Sylvie’s school bag')?.text).toContain('First Station');
 });
 
+test.each(['break', 'wait', 'live'])('May only asks Luz to list her husband after telling you about the jars · %s', async answer => {
+  const plan = ['exchange', '314', answer, 'laundry', 'refund', 'vote', 'divide', 'list'];
+  const trip = await read(52, { fullCampaign: true, through: 'rescue', quit: 0.17,
+    lean: (cs, w) => w.has('market-hearing') ? plan.find(id => cs.some(c => c.id === id)) : undefined });
+  expect(trip.problems).toEqual([]);
+  expect(trip.tale.flags).toContain('bag-waiting');
+  const lines = trip.lines.join(' ');
+  expect(lines.includes('Put my husband on your list')).toBe(answer !== 'live');
+  expect(lines.includes('Put my red case on your list')).toBe(answer === 'live');
+});
+
 test('the kitchen rubbing identifies the school bag even across interrupted journeys', async () => {
   const trip = await market('chalk', 'deliver-bag', 'rescue', 0.17);
   expect(trip.problems).toEqual([]);

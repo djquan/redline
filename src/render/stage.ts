@@ -47,6 +47,7 @@ import { highRoad, highCoach, rollCoachWheels, trolleyTrack, brakeDrive } from '
 import { welcomeBoard } from './welcome';
 import { clockRoom } from './clock-room';
 import { serviceBridge, leaveTrain } from './service-bridge';
+import { SEAT_COUNT_SECONDS } from '../audio/knocks';
 import { streetBrake } from './street-brake';
 import { bellRooms, roadCut } from './plover';
 import { blueHouse, chalkRoad, postAtSlate, turnSlate } from './blue-house';
@@ -1363,9 +1364,17 @@ export class Stage {
   }
 
   async ploverMove(name: PloverMove, animate: boolean) {
-    this.hatch ??= streetBrake(this.set, this.flicker);
+    const hatch = this.hatch ??= streetBrake(this.set, this.flicker);
     if (name === 'street-ready') return;
-    await this.transition(animate, name === 'street-stop' ? 1.5 : 1.04, t => this.hatch?.move(name, t));
+    if (name === 'street-tap' && animate && !this.reduced) {
+      // Count with the sound even if the player has sped up the dialogue.
+      for (let seconds = 0; seconds < SEAT_COUNT_SECONDS;) {
+        seconds += await this.nextFrame();
+        hatch.move(name, Math.min(1, seconds / SEAT_COUNT_SECONDS));
+      }
+      return;
+    }
+    await this.transition(animate, name === 'street-stop' ? 1.5 : 1.04, t => hatch.move(name, t));
   }
 
   async liftMarketTrain(animate: boolean) {
