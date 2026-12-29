@@ -377,9 +377,9 @@ async function faces(d: Director, w: World) {
   if (w.along('ilyrene')) {
     await d.walk('ilyrene', [{ x: 8, y: 7 }]);
     const mage = as('ilyrene'), met = w.has('abernathy');
-    await d.say({ ...ABERNATHY, name: met ? 'Mrs. Abernathy' : ABERNATHY.name, to: mage }, met ? 'There’s that hat! Is this it, dear?' : 'Excuse me. Is this my stop?');
-    await d.say({ ...mage, to: ABERNATHY }, met
-      ? w.full ? 'This is it. All the way through. You can see to the dog.' : 'Nearly. I said I’d know you.'
+    await d.say({ ...ABERNATHY, name: met ? 'Mrs. Abernathy' : ABERNATHY.name, to: mage, acting: 'honest-hat' }, met ? 'There’s that hat! Is this it, dear?' : 'Excuse me. Is this my stop?');
+    await d.say({ ...mage, to: ABERNATHY, acting: 'know-you' }, met
+      ? w.full ? 'This is it, Mrs. Abernathy. All the way through. You can sit with your dog till the thunder stops.' : 'Nearly. Van Ness. You left the hall light on for the dog. I said I’d know you.'
       : w.full ? 'Yes. I’m eleven years late. Yes, it is.' : 'Not yet. I shut the door on you, once. I’m not going to do it again.');
   }
   const seesFizz = w.along('fizzwick') || willing(w).some(x => x.mate === 'fizzwick');

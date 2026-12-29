@@ -13,6 +13,30 @@ function bone(actor: Actor, name: string) {
   return actor.root.getObjectByName(name)!.getWorldPosition(new THREE.Vector3());
 }
 
+/** She recognizes the hat first, then the face underneath. */
+export function abernathy(reply: boolean, at: THREE.Vector3, cast: Cast): Performance | undefined {
+  const elf = cast.get('ilyrene')?.actor, passenger = cast.get('abernathy')?.actor;
+  if (!elf || !passenger) return;
+  at.lerpVectors(elf.root.position, passenger.root.position, 0.5);
+  at.y = 1.23;
+  const left = elf.takeMark(at.x - 0.68, at.z + 0.68, 1.38, {});
+  const right = passenger.takeMark(at.x + 0.68, at.z - 0.68, -1.31, {});
+  // Leave room for the point of her hat beside the aisle.
+  at.x -= 0.19; at.z += 0.19;
+  const nod = turn(elf, 'head', e(-0.09, 0.42), e(0.3, 0.44, 0.05));
+  const eyes = turn(passenger, 'head', e(-0.45, 0.92), e(-0.05, 0.93, 0.07));
+  let time = 0;
+  return closeUp(cast, [elf, passenger], {
+    nameSide: 'above', framing: frame(4.77, 3.67),
+    tick(dt, still) {
+      time = still ? 2 : time + dt;
+      eyes(reply ? 1 : smoothstep(time, 0.33, 1.04));
+      nod(reply ? smoothstep(time, 0.12, 0.53) - smoothstep(time, 0.58, 1.12) : 0);
+    },
+    dispose() { left(); right(); },
+  });
+}
+
 /** Len keeps looking for her reaction. Violet waits until her reply to
  * meet his eyes. The final reverse angle is low enough to see their grip. */
 export function reeds(beat: 'len' | 'violet' | 'between-seats', at: THREE.Vector3, cast: Cast): Performance | undefined {

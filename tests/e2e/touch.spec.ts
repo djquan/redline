@@ -9405,12 +9405,39 @@ test('the last car remembers Ilyrene’s passenger and who came back to help', a
   await page.locator('.dialogue .next').tap();
   await expect(speaker).toHaveText('Ilyrene Vash');
   await expect(page.locator('.dialogue')).toContainText('I said I’d know you');
+  await expect(page.locator('.dialogue')).toContainText('hall light');
 
   await openStory(page, 'doors', tale(['ilyrene']));
   await reach(page, '.dialogue:has-text("paper cup") .next');
   await expect(speaker).toHaveText('A woman in a drenched coat');
   await expect(page.locator('.dialogue')).toContainText('Is this my stop?');
   expect(await riders()).not.toContain('wet-hat');
+});
+
+test('the last car keeps the hat and both faces clear when Mrs. Abernathy can go home', async ({ page }) => {
+  await page.setViewportSize({ width: 344, height: 585 });
+  await openStory(page, 'doors', tale(['ilyrene'], w => {
+    w.flag('abernathy'); w.board(18);
+  }), 7, { reduceMotion: true, largeText: true });
+  await reach(page, '.dialogue:has-text("paper cup") .next');
+  await expect(page.locator('.speaker-name')).toHaveText('Mrs. Abernathy');
+  const together = () => page.evaluate(() => {
+    const { stage } = window.redline;
+    const elf = stage.units.get('ilyrene')!.actor.root;
+    const guest = stage.units.get('abernathy')!.actor.root;
+    const hat = elf.getObjectByName('Mage_Hat')!;
+    const label = document.querySelector('.speaker-name')!.getBoundingClientRect();
+    const point = (o: typeof hat) => stage.project(o.getWorldPosition(o.position.clone()));
+    const left = point(elf.getObjectByName('head')!), right = point(guest.getObjectByName('head')!);
+    return right.x - left.x > 90 && [left, right, point(hat)].every(p =>
+      document.elementFromPoint(p.x, p.y) === stage.renderer.domElement
+      && (p.x < label.left || p.x > label.right || p.y > label.bottom));
+  });
+  await expect.poll(together).toBe(true);
+  await page.setViewportSize({ width: 751, height: 390 });
+  await page.locator('.dialogue .next').tap();
+  await expect(page.locator('.dialogue')).toContainText('your dog till the thunder stops');
+  await expect.poll(together).toBe(true);
 });
 
 test('the Kettle keeps an empty place for the new operator, even after Continue', async ({ page }) => {

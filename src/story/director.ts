@@ -83,7 +83,7 @@ export type ActingShot = LectureShot | { porter: PorterBeat } | 'supper-list' | 
   | { neighbor: Neighbor } | 'len' | 'violet' | 'between-seats' | 'by-window' | 'a-story' | 'sisters' | 'neecy' | 'off-the-clock'
   | 'for-marcus' | 'for-denise' | 'another-denise' | 'missed-dinner'
   | 'cousins' | 'two-notes' | { farewell: Farewell } | { watch: 'lit' | 'dark' }
-  | 'flash-of-red' | 'there-you-are' | 'the-other-cup' | 'come-here' | 'on-her-palm'
+  | 'honest-hat' | 'know-you' | 'flash-of-red' | 'there-you-are' | 'the-other-cup' | 'come-here' | 'on-her-palm'
   | 'cold-pocket' | 'pips-badge' | 'one-way' | 'chocolate-coin'
   | 'left-at-the-phone' | 'dial-home' | 'pick-up' | 'yes-love' | 'the-kitchen' | 'nine-seconds' | 'hang-up' | 'yard-line'
   | 'lunch-note' | 'phone-plate' | 'claim-form' | 'matched-claim' | 'dance-card' | 'orchard-envelope' | 'orchard-note' | 'dance-hob' | 'dance-you'
