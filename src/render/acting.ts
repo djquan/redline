@@ -17,6 +17,7 @@ import { lastMinute, twentyMiles, windHour } from './club-clock';
 import { firstBite } from './club';
 import { showOfHands, testimony } from './town-hall';
 import { anOnBoard } from './barley';
+import { schoolyard } from './chalk-railway';
 import { atTheBoard, keyInGlass } from './room-nine';
 import { schoolDesk } from './night-class';
 import { foundFriend } from './fox-drawer';
@@ -403,6 +404,7 @@ export function performanceFor(shot: ActingShot, at: THREE.Vector3, cast: Readon
     case 'ray-bell': return askToPlay(at, cast, hero, set);
     case 'ray-flick': return noseFlick(at, cast);
     case 'hound-ticket': return punchTicket(at, cast, set);
+    case 'chalk-pair': case 'chalk-song': case 'chalk-gap': return schoolyard(at, cast, shot);
     case 'key-in-glass': return player && keyInGlass(at, cast, set, player);
     case 'class-pair': case 'class-three': case 'recognition': return atTheBoard(at, cast, shot);
     case 'matching-hands': return matchingHands(at, cast);

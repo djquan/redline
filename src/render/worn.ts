@@ -182,7 +182,14 @@ function hopscotchPin() {
   const { panel, round, finish } = swatch('hopscotch-pin');
   panel('#218e89', 0.26, 0.19, 0.05, 0, 0, 0);
   panel(brass, 0.28, 0.034, 0.065, 0, 0.1, 0);
+  panel(brass, 0.162, 0.012, 0.019, 0, 0.168, 0);
+  panel(navy, 0.265, 0.016, 0.064, 0, -0.086, 0);
+  panel(brass, 0.257, 0.009, 0.008, 0, -0.014, 0.027);
+  panel(red, 0.049, 0.031, 0.012, 0, -0.045, 0.029);
   for (const x of [-0.061, 0.061]) {
+    panel(brass, 0.012, 0.063, 0.018, x * 0.54, 0.14, 0, -Math.sign(x) * 0.66);
+    round(brass, 0.015, 0.015, 0.01, x, -0.099, 0.034).rotation.x = Math.PI / 2;
+    panel('#164950', 0.104, 0.088, 0.019, x, 0.032, 0.024);
     panel('#fff4bd', 0.093, 0.076, 0.025, x, 0.032, 0.029);
     round(navy, 0.042, 0.042, 0.064, x, -0.092, 0).rotation.x = Math.PI / 2;
     round(brass, 0.021, 0.021, 0.028, x, -0.04, 0.034).rotation.x = Math.PI / 2;

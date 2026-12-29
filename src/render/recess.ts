@@ -61,10 +61,18 @@ export function playground(g: CanvasRenderingContext2D, px: number) {
     g.save();
     g.translate(5.42 + 0.95 * n, 4.28 - Math.sin(n * 0.31) * 1.49);
     g.rotate(1.52 - 0.56 * Math.cos(n * 0.31));
-    g.fillStyle = '#fff2de9e';
-    for (const [x, y, radius] of [[0, 0.14, 0.105], [-0.04, -0.076, 0.14], [0.05, -0.24, 0.071], [-0.09, -0.238, 0.045], [-0.18, -0.2, 0.033]] as const) {
+    // The left foot is bare. The right leaves a row of tiny printing blocks.
+    g.translate(-0.18, 0);
+    g.fillStyle = '#fff2debb';
+    for (const [x, y, radius] of [[0, 0.14, 0.105], [-0.04, -0.076, 0.14], [0.05, -0.26, 0.065], [-0.061, -0.274, 0.041], [-0.143, -0.243, 0.034], [-0.2, -0.194, 0.029], [-0.232, -0.133, 0.026]] as const) {
       g.beginPath(); g.arc(x, y, radius, 0, 7); g.fill();
     }
+    g.translate(0.4, -0.44);
+    g.fillStyle = '#c78557bb';
+    g.beginPath(); g.roundRect(-0.15, -0.27, 0.3, 0.52, 0.115); g.fill();
+    g.fillStyle = '#542f25dd';
+    for (const y of [-0.16, -0.07, 0.02]) g.fillRect(-0.103, y, 0.206, 0.049);
+    path([[-0.057, 0.114], [0, 0.17], [0.057, 0.114]], '#542f25dd', 0.043);
     g.restore();
   }
   g.restore();

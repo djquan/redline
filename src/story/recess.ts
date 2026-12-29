@@ -19,21 +19,25 @@ export const MILA: Required<Speaker> = {
 };
 const yard = [here(GIRL, 'driver', 9, 7, 11, 9), here(MILA, 'mila', 11, 9, 9, 7), here(SYLVIE, 'sylvie', 6, 4, 9, 7)];
 
+const mila = { ...MILA, acting: 'chalk-pair' } as const;
+const birdie = { ...GIRL, acting: 'chalk-pair' } as const;
+const nico = { ...NICO, acting: 'chalk-gap' } as const;
+
 async function rhyme(d: Director, w: World) {
-  await d.look({ x: 10, y: 8 }, 0.77);
-  await d.say(MILA, 'Mr. Sutter, bread and butter, sat upon a tack.');
-  await d.say(GIRL, 'Broke his bum in twenty bits and had to print it back.');
-  await d.say(SYLVIE, 'Thirty bits. You need a bit for everybody.');
-  await d.say(null, 'The girls look at her. She starts again from the top.');
+  await d.say(mila, 'Mr. Sutter, bread and butter, sat upon a tack.');
+  await d.say(birdie, 'Broke his bum in twenty bits and had to print it back.');
+  await d.say({ ...SYLVIE, acting: 'chalk-song' }, 'Thirty bits. One for each of us.');
+  await d.look({ x: 10, y: 8 }, 0.77, { acting: 'chalk-song' });
+  await d.say(null, 'Both girls stare at Sylvie. She takes a breath and sings it from the top.');
   w.flag('playground-song');
   if (w.has('carry-fizzwick')) await deliver(d, w, 'fizzwick', 'You learned the missing rhyme. Sylvie remembered the rude bit.', 'Thirty. Good. Twenty gave me trouble fitting in the second cheek.');
 }
 
 async function play(d: Director, w: World) {
-  await d.say(MILA, 'I’m the passenger. You’re driving. I’ll tell you what I can remember about my stop. You get me there.');
-  await d.say(GIRL, 'Touch the picture on the ground. If you pick the wrong one you get another go. We made that rule for Nico.');
+  await d.say(mila, 'I’m the passenger. You drive. I’ve forgotten the names of my stops, but I can give you clues.');
+  await d.say(birdie, 'Touch the picture on the ground. Pick wrong and you get another go. We made that rule for Nico.');
   for (const hop of HOPS) {
-    await d.say(MILA, hop.clue);
+    await d.say(mila, hop.clue);
     w.flag('want-' + hop.answer);
     for (;;) {
       await d.look({ x: 10, y: 8 }, 0.97);
@@ -43,36 +47,39 @@ async function play(d: Director, w: World) {
       ]);
       if (pick === 'skip-game') {
         w.unflag('want-' + hop.answer);
-        await d.say(MILA, 'You have to get off somewhere. I’ll walk the rest.');
+        await d.say(mila, 'You have to get off somewhere. I’ll walk the rest.');
         return;
       }
       if (pick === 'hop-' + hop.answer) break;
       w.flag('second-go');
-      await d.say(MILA, hop.tip);
+      await d.say(mila, hop.tip);
     }
     w.unflag('want-' + hop.answer);
     w.flag('hop-' + hop.answer);
     await d.showObject(`hop-${hop.answer}`, true);
   }
-  await d.say(MILA, w.has('second-go') ? 'There. Even Nico’s never done it first go. You get the pin.' : 'Three right. You’re only the second driver to do that. You get the pin.');
-  const owner = await d.choose(null, 'A little enamel tram on a safety pin. Once a turn, the wearer can stand for free without drawing a strike.', [
+  await d.say({ ...MILA, acting: 'tram-pass' }, w.has('second-go') ? 'See? Good thing we made that rule. You get the pin.' : 'Three right. You’re only the second driver to do that. You get the pin.');
+  const owner = await d.choose(null, 'Hopscotch Pin. While you have an action left, your first Stand each turn is free and draws no strikes.', [
     { id: w.you.id, text: 'Pin it on my coat.' },
     ...w.beside.map(m => ({ id: m, text: 'Give it to ' + as(m).name + '.' })),
   ]);
   w.find(owner.id, 'skipper', BOONS.skipper!.name);
   w.flag('won-recess');
-  await d.say(GIRL, 'Look where you didn’t go. The star. That’s the printing works. Nico always makes us leave that stop empty.');
+  await d.look({ x: 10, y: 8 }, 0.97);
+  await d.say(GIRL, 'See the star? The only stop we didn’t light up. That’s the printing works. Nico always makes us leave it empty.');
 }
 
 async function prints(d: Director, w: World) {
   await d.look({ x: 8, y: 3 }, 0.71);
-  await d.say(null, 'Bare footprints cross the tarmac from the swings. A left foot, then a left foot, then another. A little pattern pressed into the clay where the right one ought to go.');
-  await d.say(MILA, 'I told him you can’t go out in your bare feet. He said he wasn’t.');
-  await d.say(null, 'You find a shoe hanging from the fence by one lace. Someone has printed the sole with very small letters.');
+  await d.say(null, 'Bare footprints lead away from the swings. Left, left, left. Beside each one, a little block of marks in the clay.');
+  await d.say(mila, 'I told him you can’t go out in your bare feet. He said he wasn’t.');
+  await d.look({ x: 13, y: 1 }, 0.77, { acting: 'shoe-type' });
+  await d.say(null, 'A shoe hangs from the fence by one lace. Tiny letters stick out of the sole, all backwards.');
   w.flag('found-sole');
   if (w.has('carry-grukka')) {
-    await deliver(d, w, 'grukka', 'You traced the barefoot pupil to the fence.', 'One wet shoe, one dry. He held the wet one in his hand to keep the print clean.');
-    await d.say(null, 'You hold the lettering up to the light. READ THE BACK. An arrow points to the heel.');
+    await deliver(d, w, 'grukka', 'You traced the barefoot pupil to the fence.', 'There’s your right foot. See the little ridges? That boy’s been walking around with a printing press on his shoe.');
+    await d.look({ x: 12, y: 3 }, 0.65, { acting: 'shoe-clay' });
+    await d.say(null, 'In the clay the letters run the right way round. READ THE BACK. An arrow points to the heel.');
     w.flag('read-heel');
   }
 }
@@ -80,34 +87,34 @@ async function prints(d: Director, w: World) {
 async function over(d: Director, w: World) {
   const fence = here(NICO, 'nico', 14, 1, 13, 2);
   await d.crowd([fence, here(GIRL, 'driver', 13, 2, 14, 1), here(SYLVIE, 'sylvie', 12, 3, 14, 1)]);
-  await d.look({ x: 13.5, y: 1.5 }, 0.76);
-  await d.say(null, 'A boy swings a leg back over the broken fence. He has a shoe on one foot and a thick black stain on his sleeve.');
-  await d.say(NICO, 'Is she still there? The lady who grew up? I’ve got something of hers.');
-  const talk = await d.choose(NICO, 'Promise you won’t give it to my teacher.', [
-    ...only(w.has('read-heel'), { id: 'heel', text: 'Let’s read the back together. That’s what you wrote on the shoe.' }),
-    ...only(w.has('won-recess'), { id: 'show-pin', text: 'Show him the tram pin. “I skipped your stop.”' }),
-    { id: 'promise-nico', text: 'I promise. You can give it straight to Sylvie.' },
-    { id: 'teacher', text: 'I’d like her help. You choose what she sees.' },
+  await d.look({ x: 13.5, y: 1.5 }, 0.76, { acting: 'chalk-gap' });
+  await d.say(null, 'A boy swings a leg back over the broken fence. He’s wearing one shoe. There’s ink up to his elbow.');
+  await d.say(nico, 'Birdie, is she still here? The one who grew up? I’ve got something of hers.');
+  const talk = await d.choose(nico, 'Promise you won’t give it to my teacher.', [
+    ...only(w.has('read-heel'), { id: 'heel', text: 'Your shoe says to read the back. Show me?' }),
+    ...only(w.has('won-recess'), { id: 'show-pin', text: 'Show the pin. “I skipped your stop.”' }),
+    { id: 'promise-nico', text: 'I promise. Give it to Sylvie.' },
+    { id: 'teacher', text: 'Let her help. You choose what she sees.' },
   ]);
   if (talk.id === 'teacher') {
     w.flag('nico-teacher');
-    await d.say(NICO, 'I’ll copy the bit she needs. I made a picture of her on the back and I’ve got the nose wrong.');
+    await d.say(nico, 'I’ll copy the bit she needs. I made a picture of her on the back and I’ve got the nose wrong.');
   } else if (talk.id === 'show-pin') {
     w.flag('nico-star');
-    await d.say(NICO, 'Keep that on. If you go in through the loading bay they’ll think you’re a driver.');
+    await d.say(nico, 'Keep that on. If you go in through the loading bay they’ll think you’re a driver.');
   } else if (talk.id === 'heel') {
     w.flag('nico-heel');
-    await d.say(NICO, 'It came out the wrong way round. I had to walk up and down in the mud to read my own writing.');
+    await d.say(nico, 'I set those letters myself. Had to walk up and down in the mud to read my own writing.');
   } else w.flag('nico-private');
   await d.look({ x: 13.5, y: 1.5 }, 0.76, { acting: { proof: 'front' } });
   await d.say(null, 'He pulls a roll of blue paper out of his sleeve. It smells of vinegar. At the top, the name of a new driver. Ada Bell.');
-  await d.say(SYLVIE, 'She’s never been down here. She hasn’t signed anything.');
-  await d.say(NICO, 'Turn it over. They’re using the old signatures again.');
+  await d.say({ ...SYLVIE, acting: 'chalk-gap' }, 'That’s my daughter. I never signed a form for her.');
+  await d.say(nico, 'Turn it over. They’re using the old signatures again.');
   await d.look({ x: 13.5, y: 1.5 }, 0.76, { acting: { proof: 'turn' } });
-  await d.say(null, 'There it is. Niles Bell. The B almost a figure eight. A child has drawn a pair of enormous spectacles on either side of it.');
-  await d.say(GIRL, 'That was me. I was sitting on Dad’s knee.');
-  await d.say(SYLVIE, 'Can you get us into the printing works?');
-  await d.say(NICO, 'Into it, yes. I got out in a sack. I don’t think I can get you out that way.');
+  await d.say(null, 'Niles Bell. The B is almost a figure eight. Someone has drawn a huge pair of spectacles around it.');
+  await d.say({ ...GIRL, acting: 'chalk-gap' }, 'That was me. I was sitting on Dad’s knee.');
+  await d.say({ ...SYLVIE, acting: 'chalk-gap' }, 'Can you get us into the printing works?');
+  await d.say(nico, 'Into it, yes. I got out in a sack. I don’t think I can get you out that way.');
   w.flag('beyond-fence');
   w.did('Nico stole a proof from the printing works. Sutter is reusing the signatures of the first thirty families.');
 }
@@ -122,8 +129,8 @@ export const RECESS: Chapter = {
     await d.scene('recess', 'day');
     await d.crowd(yard);
     await d.look({ x: 10, y: 6 }, 1.47);
-    await d.say(null, 'It’s October in the schoolyard. There are leaves in the gutter and a chalk railway running to four stops. Most of the class has gone round the back to watch a fight between two snails.');
-    await d.say(MILA, 'Nico went over by the slide. I’ve got his place till he gets back. Are you good at guessing?');
+    await d.say(null, 'October leaves lie across a chalk railway. Four stops, two girls. The rest of the class has gone to watch a fight between two snails.');
+    await d.say(mila, 'Nico climbed the fence by the slide. I’m the passenger till he gets back. Are you good at guessing?');
     for (;;) {
       await d.look({ x: 10, y: 6 }, 1.22);
       const where = await d.roam([

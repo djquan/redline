@@ -71,6 +71,7 @@ async function bay(d: Director, w: World) {
       await d.look({ x: 2.6, y: 0.8 }, 0.56);
       await d.say(null, 'Birdie stands on your shoulders and fishes a small steel key off the ledge. The door opens behind the chain.');
     } else if (way.id === 'pass') {
+      await d.look({ x: 7, y: 6 }, 0.67, { acting: 'tram-pass' });
       await d.say(null, 'Nico angles the little tram toward the light. The eyes close one by one. The chain sinks into the floor.');
     } else await d.say(null, 'A blue tongue tastes the date on your ticket. It hands it back with a hole punched in Thursday.');
     w.flag('bay-' + way.id);

@@ -32,6 +32,7 @@ import { lostMinutes } from './grandfather';
 import { shedPlates } from './mudhook';
 import { millRace } from './low-fell';
 import { drivePress, inkGate } from './composing';
+import { driversPin, shoePrint } from './chalk-railway';
 import { winners } from './recess';
 import { laundry, nameTape, signedStone } from './wash';
 import { returnAddress } from './air-mail';
@@ -170,6 +171,8 @@ const OUTDOOR: Record<TimeOfDay, Mood> = {
   dusk: { sky: '#3d3347', fog: '#4a3a4a', hemi: ['#c4aed8', '#7a5a4c', 2], sun: ['#ffab6c', 3.4, [-24, 13, 12]], lamps: 22, exposure: 1.05 },
   night: { sky: '#0d131f', fog: '#0d131f', hemi: ['#8ba6d8', '#3a4358', 1.7], sun: ['#a8c2f2', 1.7, [12, 24, -4]], lamps: 46, exposure: 1.15 },
 };
+// Low October sun from the open side of the playground, under the cap brims.
+const SCHOOLYARD: Mood = { ...OUTDOOR.day, hemi: ['#fff4ed', '#bea3a2', 1.85], sun: ['#ffedd2', 2.87, [15, 14, 19]] };
 const INDOOR: Record<string, Mood> = {
   exchange: { sky: '#1a1528', fog: '#100b2e', hemi: ['#e1d0ff', '#693345', 1.64], sun: ['#ceb3fc', 1.61, [9, 18, 12]], lamps: 28, exposure: 1.08 },
   composing: { sky: '#191a25', fog: '#242845', hemi: ['#dcdffd', '#805545', 1.49], sun: ['#ffeabb', 2.12, [11, 17, 12]], lamps: 33, exposure: 1.08 },
@@ -368,7 +371,7 @@ export class Stage {
     this.clear();
     this.bounds = { w: scene.map[0]!.length, h: scene.map.length };
     const base = scene.world === 'rift' && scene.id !== 'creek' ? RIFT : OUTDOOR[scene.indoor ? 'night' : time];
-    const mood = scene.indoor ? INDOOR[scene.id] ?? base : base;
+    const mood = scene.id === 'recess' && time === 'day' ? SCHOOLYARD : scene.indoor ? INDOOR[scene.id] ?? base : base;
     this.world.background = new THREE.Color(mood.sky);
     this.renderer.toneMappingExposure = mood.exposure;
     const sky = new THREE.HemisphereLight(...mood.hemi); this.set.add(sky);
@@ -1143,6 +1146,8 @@ export class Stage {
     if (shot === 'six-fingers' || shot === 'five-back') return this.insert(gloveExchange(shot === 'five-back'));
     if (shot === 'cleaning-bill') return this.insert(showPrint(cleaningBill(true), shot, 3.9).view);
     if (shot === 'first-catch' || shot === 'weighed-fish') return this.insert(copyingPen(shot === 'weighed-fish'));
+    if (shot === 'tram-pass') return this.insert(driversPin());
+    if (shot === 'shoe-type' || shot === 'shoe-clay') return this.insert(shoePrint(shot === 'shoe-clay'));
     if (typeof shot === 'object' && 'shoes' in shot) return this.insert(twoLeft(shot.shoes));
     if (typeof shot === 'object' && 'luggage' in shot) return this.insert(clinicCases(shot));
     if (typeof shot === 'object' && 'snails' in shot) return this.insert(snailBoard(shot));
