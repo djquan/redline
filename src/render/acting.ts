@@ -13,7 +13,7 @@ import { rideOtherLine } from './other-line';
 import { countSeconds } from './signal-box';
 import { lastMinute, twentyMiles, windHour } from './club-clock';
 import { firstBite } from './club';
-import { testimony } from './town-hall';
+import { showOfHands, testimony } from './town-hall';
 import { anOnBoard } from './barley';
 import { schoolDesk } from './night-class';
 import { foundFriend } from './fox-drawer';
@@ -517,6 +517,7 @@ export function performanceFor(shot: ActingShot, at: THREE.Vector3, cast: Readon
     case 'last-minute': return lastMinute(at, cast, hero, set);
     case 'keyhole': case 'thirteen': return windHour(at, set, shot === 'thirteen');
     case 'still-hot': return firstBite(at, cast, set);
+    case 'show-of-hands': return showOfHands(at, cast);
     case 'twelve-lines': case 'read-back': return testimony(shot, at, cast, set);
     case 'an-lunch': case 'an-address': case 'an-bard': return anOnBoard(shot, at, cast, hero, set);
     case 'first-class': case 'map-lesson': case 'sum-lesson': return schoolDesk(shot, at, cast, set);

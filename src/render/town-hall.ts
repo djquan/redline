@@ -60,7 +60,7 @@ export function townHall() {
 
   const orders = openBook('#982332', true);
   orders.name = 'guest-book';
-  orders.position.set(-2.12, 0.017, -0.57);
+  orders.position.set(-2.29, 0.017, -0.31);
   orders.rotation.y = -0.44;
   orders.scale.setScalar(1.28);
   orders.visible = false;
@@ -103,7 +103,7 @@ export function testimony(shot: 'twelve-lines' | 'read-back', at: THREE.Vector3,
   const book = set.getObjectByName('guest-book');
   if (!joe || !sylvie || !book) return;
   const offer = shot === 'twelve-lines';
-  const reset = joe.takeMark(27.26, 13.55, 0.62, {
+  const reset = joe.takeMark(26.96, 13.02, 0.62, {
     'upperarml.quaternion': e(1.7, 0, -0.36), 'lowerarml.quaternion': e(0.16, 0.08, 0.39),
   });
   const follow = turn(sylvie, 'head', e(0.33, 0, 0.04), e(-0.21, -0.67, 0.08));
@@ -113,7 +113,7 @@ export function testimony(shot: 'twelve-lines' | 'read-back', at: THREE.Vector3,
   const target = book.position.clone();
   const slide = new THREE.Vector3(-0.42, 0.055, -0.25);
   let elapsed = 0, second = false;
-  at.set(28.07, 1.39, 13.64);
+  at.set(28.03, 1.45, 13.67);
   return {
     framing: frame(5.16, 3.86), nameSide: 'above',
     page(n) { second = n === 2; },
@@ -127,5 +127,32 @@ export function testimony(shot: 'twelve-lines' | 'read-back', at: THREE.Vector3,
       point(lead); hand(lead);
     },
     dispose() { book.position.copy(target); reset(); },
+  };
+}
+
+/** Raise the hand on the open side of each face. The clerk keeps writing. */
+export function showOfHands(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>): Performance {
+  const votes = [
+    ['extra-balance', 'l', 0.75, 0.72],
+    ['extra-nurse', 'r', -0.24, 0.98],
+    ['extra-mir', 'l', 0.8, 0.67],
+  ] as const;
+  const hands = votes.map(([id, side, pitch, angle]) => {
+    const actor = cast.get(id)?.actor;
+    if (!actor) return;
+    const sign = side === 'r' ? 1 : -1;
+    const lift = turn(actor, 'upperarm' + side, e(2.85, 0, 0.52 * sign), e(pitch, 0, angle * sign));
+    const extend = turn(actor, 'lowerarm' + side, e(-0.25, 0, -0.57 * sign), e(0.1));
+    return (t: number) => { lift(t); extend(t); };
+  });
+  at.set(29.44, 1.32, 14.26);
+  let elapsed = 0;
+  return {
+    framing: frame(12.6, 7.1),
+    tick(dt, still) {
+      elapsed += dt;
+      hands.forEach((raise, i) => raise?.(still ? 1 : THREE.MathUtils.smoothstep(elapsed - i * 0.19, 0, 0.42)));
+    },
+    dispose() { hands.forEach(raise => raise?.(0)); },
   };
 }

@@ -15641,6 +15641,25 @@ test('the far receiver points to a safe rooftop test on a landscape phone', asyn
   await expect(page.locator('[data-choice=roofs]')).toHaveCount(0);
 });
 
+async function raisedVotes(page: Page) {
+  return page.evaluate(() => {
+    const { stage } = window.redline;
+    const top = document.querySelector('.dialogue')!.getBoundingClientRect().top;
+    return ['extra-balance', 'extra-nurse', 'extra-mir'].filter(id => {
+      const root = stage.units.get(id)!.actor.root;
+      const joint = (name: string) => root.getObjectByName(name)!.getWorldPosition(root.position.clone());
+      const head = joint('head'), center = stage.project(head.clone());
+      return ['handslotl', 'handslotr'].some(name => {
+        const hand = joint(name);
+        if (hand.y < head.y + 0.1) return false;
+        const p = stage.project(hand);
+        return Math.abs(p.x - center.x) > 6 && p.y < center.y && p.y < top &&
+          document.elementFromPoint(p.x, p.y) === stage.renderer.domElement;
+      });
+    }).length;
+  });
+}
+
 test('the cook gives evidence and the short end of the table tips after the vote', async ({ page }) => {
   await page.setViewportSize({ width: 368, height: 680 });
   await openStory(page, 'hearing', tale(['maren', 'pip', 'grukka'], w => {
@@ -15671,12 +15690,14 @@ test('the cook gives evidence and the short end of the table tips after the vote
   await reach(page, '[data-choice=vote]');
   await page.locator('[data-choice=flats]').tap();
   await expect(page.locator('.dialogue')).toContainText('motion carries');
+  await expect.poll(() => raisedVotes(page)).toBe(3);
   expect(await meeting()).toMatchObject({ cook: true, perched: false, tipped: true });
   expect((await meeting()).keys).toBeGreaterThan(2.5);
   await page.setViewportSize({ width: 756, height: 390 });
   await page.reload();
   await page.getByRole('button', { name: /^Continue/ }).tap();
   await expect(page.locator('.dialogue')).toContainText('motion carries');
+  await expect.poll(() => raisedVotes(page)).toBe(3);
   expect(await meeting()).toMatchObject({ cook: true, perched: false, tipped: true, atTable: [[16, 8], [17, 8], [17, 9], [18, 8]] });
   await reach(page, '.dialogue:has-text("Get me to the door") .next');
   await expect.poll(async () => (await saved(page)).tale.flags).toContain('guest-roll');
@@ -15701,6 +15722,7 @@ test('question the witnesses and vote on the plans the party actually made possi
   await expect(page.locator('[data-choice=roof]')).toContainText('Half the passengers');
   await expect(page.locator('[data-choice=divide]')).toContainText('Four luggage cars');
   await ask('divide');
+  await expect.poll(() => raisedVotes(page)).toBe(3);
   await reach(page, '.dialogue:has-text("Get me to the door") .next');
   await expect.poll(async () => (await saved(page)).tale.flags).toContain('city-divide');
   expect((await saved(page)).tale.flags).toContain('pledge-kept');

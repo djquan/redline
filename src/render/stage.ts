@@ -452,6 +452,7 @@ export class Stage {
       if (b.p.prop === 'school-car') this.rollers = rollingRoad(b.o);
       if (scene.id === 'depot' && b.p.prop === 'switchboard') b.o.name = 'depot-exchange';
       if (scene.id === 'studio' && b.p.prop === 'parcel') b.o.name = 'dispatch-case';
+      if (scene.id === 'market' && b.p.prop === 'streetlight' && b.p.x === 17) b.o.name = 'market-foreground-lamp';
       if (scene.id === 'market' && b.p.prop === 'suitcase' && b.p.y === 4) b.o.name = 'arrival-case';
       if (scene.id === 'market' && (b.p.prop === 'pylon' || b.p.prop === 'keg')) b.o.name = 'clear-for-lift';
       if (scene.id === 'creek' && b.p.y < 7 && b.p.prop.startsWith('pine')) frostPine(b.o);
@@ -1217,6 +1218,7 @@ export class Stage {
     if (typeof shot === 'object' && ('homecoming' in shot || 'bells' in shot)) return this.bounceLight(act, new THREE.Vector3(1.37, 1.99, 2.48));
     if (shot === 'bag-luz' || shot === 'bag-sylvie' || shot === 'cat-shoes' || shot === 'still-hot') return this.bounceLight(act, new THREE.Vector3(1.7, 1.4, 2.25));
     if (shot === 'loose-wire' || shot === 'market-call' || shot === 'market-plug' || shot === 'market-father') return this.bounceLight(act, new THREE.Vector3(1.74, 1.81, 2.1));
+    if (shot === 'show-of-hands') return this.bounceLight(act, new THREE.Vector3(-1.4, 2.3, 1.94));
     if (shot === 'twelve-lines' || shot === 'read-back') return this.bounceLight(act, new THREE.Vector3(0.5, 1.3, 2.4));
     if (shot === 'violet-reads') return this.bounceLight(act, new THREE.Vector3(1.35, 1.6, 3.3));
     if (shot === 'fox-glove' || shot === 'tap-reply' || shot === 'star-reply') return this.bounceLight(act, new THREE.Vector3(1.2, 1.56, 2.36));
@@ -1432,7 +1434,11 @@ export class Stage {
       if (visible && !this.set.getObjectByName(name)) this.set.add(welcomeBoard(!board, name));
     }
     if (visible && name === 'bike-path' && !this.set.getObjectByName(name)) this.set.add(stormDrains());
-    if (visible && name === 'town-hall' && !this.set.getObjectByName(name)) this.set.add(townHall());
+    if (visible && name === 'town-hall' && !this.set.getObjectByName(name)) {
+      const pole = this.set.getObjectByName('market-foreground-lamp');
+      if (pole) pole.visible = false;
+      this.set.add(townHall());
+    }
     if (visible && name === 'motion-carried') { void this.carryVote(animate); return; }
     if (name.startsWith('quoit-') && visible) { void this.pitchRing(name, false); return; }
     if (name === 'birthday-pear' && visible && !this.set.getObjectByName(name)) {
