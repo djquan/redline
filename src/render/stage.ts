@@ -31,6 +31,7 @@ import { followBell, hillLanding, lifeline, saucer } from './saucer';
 import { lostMinutes } from './grandfather';
 import { shedPlates } from './mudhook';
 import { millRace } from './low-fell';
+import { luggageLock, trainKeepsake } from './luggage';
 import { driversRule, fileCard, parcelTag, wetSign } from './file-room';
 import { crackWheel, drivePress, inkGate } from './composing';
 import { driversPin, shoePrint } from './chalk-railway';
@@ -1136,6 +1137,8 @@ export class Stage {
     if (typeof shot === 'object' && 'mail' in shot) return this.insert(inHand(shot.mail));
     if (typeof shot === 'object' && 'reliefRule' in shot) return this.insert(driversRule(shot.reliefRule));
     if (shot === 'w-index' || shot === 'fee-note') return this.insert(fileCard(shot === 'fee-note'));
+    if (typeof shot === 'object' && 'luggageLock' in shot) return this.insert(luggageLock(shot.luggageLock));
+    if (typeof shot === 'object' && 'trainKeepsake' in shot) return this.insert(trainKeepsake(shot.trainKeepsake));
     if (shot === 'parcel-tag') return this.insert(parcelTag());
     if (shot === 'low-fell-board') return this.insert(wetSign());
     if (shot === 'press-locks' || shot === 'unlock-lid' || shot === 'press-brake') return this.insert(pressLocks(shot));

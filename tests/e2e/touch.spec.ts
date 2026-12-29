@@ -16295,6 +16295,55 @@ test('Nico’s heel clue lets Birdie prove the forgery even after the blue copy 
   expect(await readableInsert(page, 'proof-back')).toBe(false);
 });
 
+function trainKeepsake(page: Page, ending: End) {
+  return page.evaluate(end => {
+    const { stage } = window.redline;
+    const item = stage.world.getObjectByName('train-' + end);
+    if (!item?.visible || item.parent?.name !== 'story-closeup') return false;
+    const point = item.position.clone(), bounds = stage.renderer.domElement.getBoundingClientRect();
+    item.updateWorldMatrix(true, true);
+    let left = Infinity, right = -Infinity, top = Infinity, bottom = -Infinity;
+    item.traverseVisible(part => {
+      const vertices = (part as Mesh).geometry?.getAttribute('position');
+      if (!vertices) return;
+      for (let i = 0; i < vertices.count; i++) {
+        const p = stage.project(point.fromBufferAttribute(vertices, i).applyMatrix4(part.matrixWorld), bounds);
+        left = Math.min(left, p.x); right = Math.max(right, p.x);
+        top = Math.min(top, p.y); bottom = Math.max(bottom, p.y);
+      }
+    });
+    return right - left > 70 && [left, right].every(x => [top, bottom].every(y =>
+      document.elementFromPoint(x, y) === stage.renderer.domElement));
+  }, ending);
+}
+
+test('the luggage lock takes a short name and the peg can go back to the last car', async ({ page }) => {
+  await page.setViewportSize({ width: 738, height: 382 });
+  await openStory(page, 'file-room', tale(['maren'], w => {
+    w.end('terminus'); w.tale.level = 8; w.flag('press-stopped');
+    w.you.name = 'Ai';
+  }), 21);
+  await reach(page, '.marker:has-text("your initials")');
+  await expect.poll(() => readableInsert(page, 'lock-letter-2')).toBe(true);
+  expect(await page.evaluate(() => [0, 1, 2].map(i =>
+    window.redline.stage.world.getObjectByName('lock-letter-' + i)?.userData.letter))).toEqual(['A', 'I', '']);
+  await page.locator('.dialogue .next').tap();
+  await expect.poll(() => trainKeepsake(page, 'terminus')).toBe(true);
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.dialogue')).toContainText('tuning peg');
+  await expect.poll(() => trainKeepsake(page, 'terminus')).toBe(true);
+  await reach(page, '[data-choice=return-claim]');
+  await reach(page, '[data-choice=here]');
+  await expect(page.locator('.dialogue')).toContainText('Two bare rails');
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.dialogue')).toContainText('Two bare rails');
+  await page.locator('.dialogue .next').tap();
+  await expect(page.locator('.marker:has-text("W index")')).toBeVisible();
+  await expect(page.locator('.marker:has-text("your initials")')).toHaveCount(0);
+});
+
 test('open a case from the first ending, compare real parcels, resume on the torn rule and reach level nine', async ({ page }) => {
   test.setTimeout(140_000);
   await page.setViewportSize({ width: 360, height: 640 });
@@ -16311,7 +16360,15 @@ test('open a case from the first ending, compare real parcels, resume on the tor
   await advanceTo(page, '.dialogue:has-text("wrong letters") .next');
   await expect.poll(() => schoolCast(page, ['nico', 'driver', 'arthur'])).toBe(true);
   await reach(page, '.marker:has-text("your initials")');
-  await reach(page, '[data-choice=claim]');
+  await expect(page.locator('.dialogue')).toContainText('green suitcase');
+  await expect.poll(() => readableInsert(page, 'lock-letter-0')).toBe(true);
+  expect(await page.evaluate(() => [0, 1, 2].map(i =>
+    window.redline.stage.world.getObjectByName('lock-letter-' + i)?.userData.letter).join(''))).toBe('TAM');
+  await page.locator('.dialogue .next').tap();
+  await expect.poll(() => trainKeepsake(page, 'seated')).toBe(true);
+  await advanceTo(page, '[data-choice=claim]');
+  await expect(page.locator('[data-choice=claim]')).toContainText('A flask lid');
+  await page.locator('[data-choice=claim]').tap();
   await reach(page, '.marker:has-text("Drivers’ relief fund")');
   await reach(page, '.dialogue:has-text("bring and buy") .next');
   const stock = page.locator('[data-choice^=parcel-]');
@@ -16913,6 +16970,7 @@ for (const [line, method, kept] of [
     await page.setViewportSize({ width: 390, height: 688 });
     await openStory(page, 'signal-box', tale(['grukka', 'pip', 'brannoch'], w => {
       w.end(line === 'silver' ? 'relieved' : 'forward'); w.tale.level = 10;
+      if (line === 'silver') w.flag('kept-trace');
       for (const f of ['esther-called', 'drained', 'voice-home', 'spillway-' + line, line === 'green' ? 'spillway-silver' : 'spillway-green']) w.flag(f);
     }), 187);
     const view = () => page.evaluate(line => {
@@ -16937,7 +16995,10 @@ for (const [line, method, kept] of [
     await page.setViewportSize({ width: 741, height: 390 });
     await reach(page, '.marker:has-text("Esther Lane")');
     await expect(page.locator('.dialogue')).toContainText('Tea?', { timeout: 15_000 });
-    await reach(page, '[data-choice=' + (kept ? 'seats' : 'practice') + ']');
+    if (line === 'silver') {
+      await reach(page, '[data-choice=show-trace]');
+      await expect.poll(() => trainKeepsake(page, 'relieved')).toBe(true);
+    } else await reach(page, '[data-choice=' + (kept ? 'seats' : 'practice') + ']');
     await reach(page, '[data-choice=listen]');
     await page.reload();
     await page.getByRole('button', { name: /^Continue/ }).tap();
@@ -17111,11 +17172,15 @@ test('Long Distance · Em and both calls stay visible across a fold and a reload
   await advanceTo(page, '.dialogue:has-text("Joan Bird") .next');
   await expect.poll(() => holdsAtExchange(page, 'you', 'platform-handset')).toBe(true);
   await reach(page, '.dialogue:has-text("Joan Bird") .next');
-  await reach(page, '[data-choice=line-proof]');
+  await advanceTo(page, '[data-choice=line-proof]');
+  await expect(page.locator('[data-choice=line-proof]')).toContainText('A warm battery');
+  await page.locator('[data-choice=line-proof]').tap();
+  await expect.poll(() => trainKeepsake(page, 'dark')).toBe(true);
   await page.setViewportSize({ width: 760, height: 390 });
   await page.reload();
   await page.getByRole('button', { name: /^Continue/ }).tap();
   await expect(page.locator('.dialogue')).toContainText('pockets', { timeout: 15_000 });
+  await expect.poll(() => trainKeepsake(page, 'dark')).toBe(true);
   expect(await view()).toEqual({ scarf: true, dial: true, home: true, platform: false });
   await advanceTo(page, '.dialogue:has-text("marker pen") .next');
   const written = () => page.evaluate(() => {
@@ -17719,13 +17784,11 @@ for (const end of Object.keys(LAST_STOPS) as End[]) for (const [i, way] of LAST_
     const car = end === 'forward' ? 'dance' : note ? 'repairs' : 'kitchen';
     await reach(page, '[data-choice=car-' + car + ']');
     await reach(page, '.dialogue:has-text("same pane of glass") .next');
+    await advanceTo(page, '.dialogue:has-text("You turn out your pocket") .next');
+    await expect.poll(() => trainKeepsake(page, end)).toBe(true);
+    if (end === 'seated') await expect(line).toContainText('spout fits the flask');
+    await line.locator('.next').tap();
     const choice = page.locator('[data-choice=' + way.id + ']');
-    for (let n = 0; n < 6 && !await choice.isVisible(); n++) {
-      const next = line.locator('.next');
-      await next.or(choice).first().waitFor();
-      if (await choice.isVisible()) break;
-      await next.tap();
-    }
     await expect(choice).toBeVisible();
     if (end === 'seated') await expect.poll(() => part('ten-minutes')).toBe(true);
     if (end === 'exchange' || end === 'dark' || end === 'terminus') await expect.poll(() => part('train-cars')).toBe(false);

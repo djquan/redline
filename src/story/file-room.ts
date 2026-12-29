@@ -33,20 +33,23 @@ async function receipt(d: Director, w: World) {
 }
 
 async function ticket(d: Director, w: World) {
-  await d.look({ x: 4, y: 3.1 }, 0.61);
-  const end = w.tale.ending;
+  const at = { x: 4, y: 3.1 }, end = w.tale.ending;
   const item = trace(end);
-  await d.say(null, 'A green suitcase. It opens to the first three letters of your name.');
+  const letters = [...w.you.name.normalize().replace(/\s/g, '')];
+  await d.look(at, 0.61, { acting: { luggageLock: letters.slice(0, 3) } });
+  const code = letters.length > 3 ? 'The first three letters of your name.' : 'Your name.';
+  await d.say(null, 'A green suitcase. The little brass wheels turn under your thumb. ' + code + ' The catch springs open.');
+  await d.look(at, 0.61, { acting: { trainKeepsake: item.trainKeepsake } });
   await d.say(null, item.name + '. ' + item.note);
-  const reply = await d.choose(null, 'Under the lining you find a stamped envelope. IF YOU HAVE LEFT SOMETHING ON THE TRAIN.', [
-    { id: 'claim', text: 'Put it in your pocket.', why: 'Carry the reminder with you' },
-    { id: 'return-claim', text: 'Send it back to the last car.', why: 'Write a note for whoever finds it' },
+  const reply = await d.choose(null, 'Tucked under the lining, a stamped envelope addressed to the last car. What will you do with your find?', [
+    { id: 'claim', text: 'Keep it.', why: item.name },
+    { id: 'return-claim', text: 'Send it back with a note.' },
   ]);
   if (reply.id === 'claim') {
     w.flag('kept-trace');
-    await d.say(null, 'For the first time in three weeks you remember the smell of the last car. Wet wool and coffee.');
+    await d.say(null, 'You slip it into your pocket. For the first time in three weeks you remember the smell of the last car. Wet wool and coffee.');
   } else {
-    const send = await d.choose(null, 'You write on the back of the envelope.', [
+    const send = await d.choose(null, 'You tuck it inside and write on the back.', [
       { id: 'sorry', text: '“I’m sorry. I wish I’d asked.”' },
       { id: 'here', text: '“I got here. Did you?”' },
       { id: 'help', text: '“We’ve got another train to bring in. Can you help?”' },

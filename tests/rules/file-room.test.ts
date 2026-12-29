@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { fresh, importSave } from '../../src/game/saved';
 import { BOONS, FINDS } from '../../src/rules/boons';
 import { PREMADES } from '../../src/rules/premades';
-import { CLAIMS } from '../../src/story/network-notes';
+import { CLAIMS, trace } from '../../src/story/network-notes';
 import { unclaimed } from '../../src/story/relief-fund';
 import { ENDINGS } from '../../src/story/finale';
 import { equip, gear, storyItems, validPack } from '../../src/story/pack';
@@ -18,9 +18,11 @@ test('each original ending has a different object and leaves its own outcome int
     w.end(key);
     w.flag('kept-trace');
     expect(storyItems(w.tale)).toContainEqual({ icon: 'note', name: item.name, text: item.note });
+    expect(trace(key)).toEqual({ ...item, trainKeepsake: key });
     traces.add(item.name);
     expect(w.tale.ending).toBe(key);
   }
+  for (const missing of [null, 'earlier-save', 'constructor']) expect(trace(missing)).toEqual({ ...CLAIMS.open, trainKeepsake: 'open' });
   expect(traces.size).toBe(Object.keys(ENDINGS).length);
 });
 

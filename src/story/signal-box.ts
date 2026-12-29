@@ -210,7 +210,9 @@ async function tea(d: Director, w: World) {
     await d.say(ESTHER, 'Very good. Could you do it once more? I’d like to get it on tape.');
     await d.say(null, 'She presses a key. When you play it back, there’s a second voice saying it along with you.');
   } else {
-    await d.say(null, trace(w.tale.ending).name + '. You put it on the dry end of the desk. Esther reaches into a drawer and takes out an index card.');
+    const item = trace(w.tale.ending);
+    await d.look({ x: 15.6, y: 3.45 }, 0.74, { acting: { trainKeepsake: item.trainKeepsake } });
+    await d.say(null, item.name + '. You put it on the dry end of the desk. Esther reaches into a drawer and takes out an index card.');
     await d.say(ESTHER, 'I had somebody looking for this. Funny. The claim’s in your handwriting.');
   }
   if (respond.id !== 'seats') {

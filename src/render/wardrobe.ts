@@ -32,6 +32,7 @@ export function swatch(name: string) {
       const strand = new THREE.Mesh(new THREE.TubeGeometry(path, knots.length * 2, radius, 5), paint(color));
       strand.castShadow = strand.receiveShadow = true;
       g.add(strand);
+      return strand;
     },
     finish: () => batchSolids(g, [...paints.values()]),
   };

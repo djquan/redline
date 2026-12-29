@@ -56,7 +56,8 @@ export const CLAIMS: Record<End, { name: string; note: string }> = {
 };
 
 export function trace(ending: string | null) {
-  return ending && Object.hasOwn(CLAIMS, ending) ? CLAIMS[ending as End] : CLAIMS.open;
+  const key = ending && Object.hasOwn(CLAIMS, ending) ? ending as End : 'open';
+  return { ...CLAIMS[key], trainKeepsake: key };
 }
 
 interface Favor {

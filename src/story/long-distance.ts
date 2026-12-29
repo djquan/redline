@@ -1,3 +1,4 @@
+import { trace } from './network-notes';
 import { otherHand } from './first-penny';
 import type { Chapter, Director, Speaker } from './director';
 import { EM } from './keep-talking';
@@ -130,13 +131,16 @@ async function desk(d: Director, w: World) {
   await d.say(clerk, who === JOAN ? 'Joan Bird, Farragut North. I’m trying to reach the person Denise left me a number for.'
     : w.tale.ending === 'forward' ? 'Denise Okafor again. The number on the tape’s gone blank. Have we spoken today?'
     : 'Farragut North. It’s Denise. I’ve just watched you walk past me in two directions at once.');
+  const item = trace(w.tale.ending);
   const pick = await d.choose(clerk, 'Which one of you am I speaking to?', [
     { id: 'line-name', text: '“I’m ' + w.you.name + '. The other one’s called Em.”' },
     { id: 'line-company', text: '“Could you stay with us a while? We need a witness.”' },
-    ...only(w.has('kept-trace'), { id: 'line-proof', text: '“I brought something with me from the train.”', why: 'The green suitcase' }),
+    ...only(w.has('kept-trace'), { id: 'line-proof', text: '“I brought something with me from the train.”', why: item.name }),
   ]);
-  if (pick.id === 'line-proof') await d.say(clerk, 'Hold it where I can see it. Now would your friend mind turning out their pockets? Well. That settles it.');
-  else if (pick.id === 'line-company') await d.say(clerk, 'I was meant to knock off at seven. It’s been six fifty-nine a long time now. I can stay.');
+  if (pick.id === 'line-proof') {
+    await d.look({ x: 15, y: 4 }, 0.7, { acting: { trainKeepsake: item.trainKeepsake } });
+    await d.say(clerk, 'Hold it up to the glass. A little higher. Now would your friend mind turning out their pockets? Well. That settles it.');
+  } else if (pick.id === 'line-company') await d.say(clerk, 'I was meant to knock off at seven. It’s been six fifty-nine a long time now. I can stay.');
   else await d.say(clerk, 'I’ll write that down. You’d be surprised how often I’ve wished I’d done that.');
   await d.say(clerk, 'There’s a rule for twins on a shared account. One has to call the other. If they can both talk at once the company has to put in a second line.');
   await d.showObject('distance-platform', true);

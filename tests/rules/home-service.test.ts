@@ -66,6 +66,23 @@ for (const end of Object.keys(trips) as End[]) {
   });
 }
 
+for (const keep of [true, false]) test('the flask has one lid after you ' + (keep ? 'keep it' : 'post it back'), async () => {
+  const { seed, luck, lean } = trips.seated;
+  const trip = await read(seed, {
+    fullCampaign: true, luck, quit: 0.18,
+    visit: ids => ids.find(id => id === 'past'),
+    lean: (cs, w) => !w.tale.ending ? lean?.(cs, w) :
+      cs.find(c => c.id === (keep ? 'claim' : 'return-claim'))?.id,
+  });
+  expect(trip.problems).toEqual([]);
+  expect(trip.tale.ending).toBe('seated');
+  expect(trip.tale.flags).toContain('opened-case');
+  expect(trip.tale.flags.includes('kept-trace')).toBe(keep);
+  const words = trip.lines.join(' ');
+  expect(words.includes('spout fits the flask')).toBe(keep);
+  expect(words.includes('He passes you the lid')).toBe(!keep);
+});
+
 test('a last word belongs only to the journey it finishes', () => {
   expect(lastWord({ ending: null, flags: [] })).toBeUndefined();
   expect(lastWord({ ending: 'open', flags: ['last-word-weather'] })).toBeUndefined();

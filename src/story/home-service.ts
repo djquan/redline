@@ -241,8 +241,15 @@ async function coat(d: Director, w: World, end: End) {
 }
 
 async function luggage(d: Director, w: World, end: End) {
-  if (w.has('kept-trace')) await d.say(null, 'You turn out your pocket. ' + trace(end).name + '. Three weeks ago you could have told the whole story with that.');
-  else if (w.has('post-help')) await d.say(null, 'A reply to your call for help has caught in the door. Thirty signatures. ' + (w.has('drove-one') ? 'One of them is yours.' : 'May Flowers has drawn a little hat by hers.'));
+  if (w.has('kept-trace')) {
+    const cut = { acting: { trainKeepsake: end } };
+    if (end === 'seated') await d.look({ x: 4.8, y: 3.65 }, 0.64, cut);
+    else if (end === 'nonstop') await d.look({ x: 5.4, y: 3.7 }, 0.88, cut);
+    else await d.look({ x: 9.2, y: 4.1 }, 0.96, cut);
+    await d.say(null, end === 'seated'
+      ? 'You turn out your pocket. The little spout fits the flask perfectly. This time the train takes the bend and you don’t spill a drop.'
+      : 'You turn out your pocket. ' + trace(end).name + '. Three weeks ago you could have told the whole story with that.');
+  } else if (w.has('post-help')) await d.say(null, 'A reply to your call for help has caught in the door. Thirty signatures. ' + (w.has('drove-one') ? 'One of them is yours.' : 'May Flowers has drawn a little hat by hers.'));
   else if (w.has('post-here')) await d.say(null, end === 'exchange'
     ? 'The envelope comes back. Someone at Claims has written “I delivered it myself.” There’s no reply inside.'
     : 'Someone has sent your envelope back. Under “I got here. Did you?” there’s a small square of paper. A rubbing of a doormat. WELCOME.');
@@ -272,7 +279,9 @@ async function train(d: Director, w: World, end: End) {
   await d.showObject('ten-minutes', true);
   await d.look({ x: 4.8, y: 3.65 }, 0.64);
   await d.say(man, 'There you are. You’ve been gone nearly a minute. How’s the world?');
-  await d.say(null, 'He passes you the lid of his flask. You pour the tea you were pouring when the telephone rang. You don’t spill a drop.');
+  await d.say(null, w.has('kept-trace')
+    ? 'He passes you the flask. The tea’s still hot. “You haven’t seen the lid, have you?”'
+    : 'He passes you the lid of his flask. You pour the tea you were pouring when the telephone rang. You don’t spill a drop.');
 }
 
 async function station(d: Director, w: World, end: End) {
