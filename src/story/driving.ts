@@ -1,5 +1,5 @@
 import { SUTTER } from './composing';
-import type { Bystander, Chapter, Director, DrivingShot, Speaker } from './director';
+import type { Bystander, Chapter, Director, DrivingShot, Speaker, YardShot } from './director';
 import { SYLVIE, here } from './number-six';
 import { TRAVELLER, as, only } from './people';
 import { MILA, NICO } from './recess';
@@ -111,35 +111,43 @@ async function hands(d: Director, w: World) {
 }
 
 async function lastCar(d: Director, w: World) {
-  await d.look({ x: 9, y: 3.6 }, 0.82);
-  await d.say(FLOWERS, 'Here comes a girl with a red shoe in each hand. Made good time, too.');
+  const mark = { x: 12.6, y: 3.8 };
+  const beat = (yard: YardShot['yard']) => ({ yard });
+  const mila = { ...MILA, acting: beat('birdie') };
   await d.crowd([...pupils(w), here(MILA, 'mila', 11, 4, 14, 3)]);
-  await d.look({ x: 12.6, y: 3.8 }, 0.82);
-  await d.say(MILA, 'I rang once when I saw the old man on the track. Did you stop?');
-  await d.say(GIRL, 'We did. Where is he?');
-  await d.say(MILA, 'Last Thursday. The first Thursday. I was trying to see if it works now.');
-  await d.say(null, 'She looks behind her at the empty track.');
-  await d.say(MILA, 'I rang and I rang. We went right on through him.');
-  await d.say(NICO, 'She used to have a little window to see if the others stopped. They painted it over.');
-  if (w.has('paid-omission')) await d.say(null, 'The receipt in Drawer 148 comes back to you. Six silver to leave a line out. How much to paint a window?');
-  const answer = await d.choose(MILA, 'How will I know you’ve heard me next time?', [
+  await d.look(mark, 0.82);
+  await d.say({ ...FLOWERS, acting: beat('arrive') }, 'Here comes Mila, all the way from Car Thirty. A red shoe in each hand. Made good time, too.');
+  await d.say(mila, 'Did you stop? I used the same bell as when I saw the old man on the track.');
+  await d.say({ ...GIRL, acting: beat('birdie') }, 'We stopped. Is he out there now?');
+  await d.say(mila, 'No. That was the first Thursday. Today I only rang once. I wanted to see if you could hear me.');
+  await d.look(mark, 0.82, { acting: beat('track') });
+  await d.say(null, 'She looks back at the empty track.');
+  await d.say(mila, 'That day I rang and I rang. We went right on through him.');
+  await d.say({ ...NICO, acting: beat('nico') }, 'There was a little window in her cab. You could see the brakes go on up front. They painted it over.');
+  if (w.has('paid-omission')) {
+    await d.look(mark, 0.82, { acting: beat('nico') });
+    await d.say(null, 'The receipt in Drawer 148 comes back to you. Six silver to leave a line out. How much to paint a window?');
+  }
+  const answer = await d.choose({ ...MILA, acting: beat('ask') }, 'How will I know you’ve heard me next time?', [
     { id: 'hand', text: '“Watch us. We’ll pass a hand signal all the way back.”', why: 'One person at each window' },
     { id: 'answer-rope', text: '“We’ll pull back on your cord. Try it.”', why: 'A tug you can feel through your glove' },
     ...only(w.has('crew-operators'), { id: 'wire', text: '“Let’s give you your own line to the front.”', why: 'Luz has a spare lead' }),
     ...only(w.has('delivered-ilyrene'), { id: 'watch-ahead', text: '“Look through this. You’ll see us stop before you ring.”', why: 'Ilyrene’s fast mirror' }),
   ]);
   w.flag('tail-' + answer.id);
-  if (answer.id === 'hand') await d.say(null, 'You put your palm against the glass. May puts hers up. A forest of hands goes up behind her, all the way round the bend.');
-  else if (answer.id === 'answer-rope') await d.say(null, 'Mila tugs. You tug back. For a moment the two of you are holding hands through half a mile of red cord.');
-  else if (answer.id === 'wire') await d.say(null, 'Luz clips two leads together and passes you the earpiece. You can hear Mila putting her shoes back on.');
+  const signal = answer.id === 'answer-rope' ? 'rope' : answer.id === 'watch-ahead' ? 'mirror' : answer.id === 'wire' ? 'wire' : 'hand';
+  await d.look(mark, 0.82, { acting: beat(signal) });
+  if (signal === 'hand') await d.say(null, 'You put your hand up. Mila copies you. May catches on, and a hand goes up in every window, all the way round the bend.');
+  else if (signal === 'rope') await d.say(null, 'Mila tugs. You tug back. For a moment the two of you are holding hands through half a mile of red cord.');
+  else if (signal === 'wire') await d.say(null, 'Luz clips two leads together. Mila taps the mouthpiece with a fingernail. In your earpiece it sounds like someone knocking at the door.');
   else {
     await d.say(null, 'You fetch the fast mirror from beside the school clock. Mila turns it in her hands.');
-    await d.say(MILA, 'There we are. I’m still on the platform, but I’m waving at me out of the window.');
+    await d.say({ ...MILA, acting: beat('mirror') }, 'There we are. I’m still on the platform, but I’m waving at me out of the window.');
   }
-  await d.say(MILA, 'Good. Just do it every time. Even if you think I’ve sat on it.');
-  if (w.along('pip')) await d.say(as('pip'), 'Especially then. How else are we going to know to come and get you off it?');
+  await d.say({ ...MILA, acting: beat('promise') }, 'Good. Just do it every time. Even if you think I’ve sat on the cord.');
+  if (w.along('pip')) await d.say({ ...as('pip'), acting: beat('pip') }, 'Especially then. How else are we going to know to come and get you off it?');
   await d.crowd(pupils(w));
-  await d.look({ x: 18.7, y: 4.5 }, 0.58);
+  await d.look({ x: 18.7, y: 4.5 }, 0.58, { acting: 'wait-for-bells' });
   await d.say(null, 'Mila runs back down the platform. You wait. The wind tips a paper cup onto the track.');
   await d.showObject('last-brake', true);
   await d.cue('all-clear');

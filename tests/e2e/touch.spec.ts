@@ -16558,12 +16558,24 @@ test('at Union Market the volunteers bring pears, a coil of rope and a crew from
   await expect.poll(async () => (await saved(page)).tale.flags).toEqual(expect.arrayContaining(['terms-public-roll', 'crew-divers', 'thirty-pears', 'kavi-rope', 'borrowed-air', 'thirty-names']));
 });
 
-for (const [pupil, width, height, line] of [
-  ['mother', 735, 385, 'two white lines'], ['student', 350, 610, 'lifts your hand'], ['her-choice', 1410, 885, 'ink’s going to take'],
+function milaShoes(page: Page) {
+  return page.evaluate(() => {
+    const shoes: string[] = [];
+    window.redline.stage.units.get('extra-mila')?.actor.root.traverseVisible(o => {
+      if (o.name === 'red-sneaker') shoes.push(o.parent!.name);
+    });
+    return shoes.sort();
+  });
+}
+
+for (const [pupil, width, height, line, reply] of [
+  ['mother', 735, 385, 'two white lines', 'hand'],
+  ['student', 350, 610, 'lifts your hand', 'answer-rope'],
+  ['her-choice', 1410, 885, 'ink’s going to take', 'watch-ahead'],
 ] as const) test('Birdie at the brake · ' + pupil, async ({ page }) => {
   await page.setViewportSize({ width, height });
   await openStory(page, 'driving', tale(['pip', 'ilyrene', 'grukka'], w => {
-    w.end('relieved'); w.tale.level = 9; w.flag('pupil-' + pupil);
+    w.end('relieved'); w.tale.level = 9; w.flag('pupil-' + pupil); w.flag('delivered-ilyrene');
     if (pupil === 'student') w.tale.you = { ...PREMADES[3]!, id: 'you' };
   }), 31, { reduceMotion: true, largeText: true });
   const distance = (hands = false) => page.evaluate(together => {
@@ -16582,6 +16594,29 @@ for (const [pupil, width, height, line] of [
   await expect.poll(() => distance(pupil === 'mother')).toBeLessThan(0.24);
   await reach(page, '[data-choice=brake-hold]');
   await expect(page.locator('.dialogue')).toContainText('in charge');
+  await advanceTo(page, '.dialogue:has-text("old man on the track") .next');
+  await expect.poll(() => schoolCast(page, ['mila', 'driver'])).toBe(true);
+  expect(await milaShoes(page)).toEqual(['handl', 'handr']);
+  await advanceTo(page, '.dialogue:has-text("painted it over") .next');
+  await expect.poll(() => schoolCast(page, ['mila', 'nico'])).toBe(true);
+  await reach(page, '[data-choice=' + reply + ']');
+  await expect(page.locator('.dialogue')).toContainText(reply === 'hand' ? 'hand up' : reply === 'answer-rope' ? 'Mila tugs' : 'fast mirror');
+  await expect.poll(() => milaShoes(page)).toEqual(['footl', 'footr']);
+  await expect.poll(() => page.evaluate(mode => {
+    const { world, units } = window.redline.stage;
+    const joint = (id: string, name: string) => {
+      const root = units.get(id)!.actor.root;
+      return root.getObjectByName(name)!.getWorldPosition(root.position.clone());
+    };
+    if (mode === 'hand') return joint('extra-mila', 'handslotl').y > joint('extra-mila', 'head').y
+      && joint('you', 'handslotr').y > joint('you', 'head').y;
+    if (mode === 'watch-ahead') return world.getObjectByName('practice-mirror')!.position.distanceTo(joint('extra-mila', 'handslotl')) < 0.05;
+    const cord = world.getObjectByName('practice-rope')!;
+    const grip = (x: number) => cord.localToWorld(cord.position.clone().set(x, 0, 0));
+    return grip(-0.81).distanceTo(joint('extra-mila', 'handslotr')) < 0.13 && grip(0.66).distanceTo(joint('you', 'handslotr')) < 0.13;
+  }, reply)).toBe(true);
+  await advanceTo(page, '.dialogue:has-text("every time") .next');
+  expect(await page.evaluate(() => ['practice-mirror', 'practice-rope'].some(id => window.redline.stage.world.getObjectByName(id)))).toBe(false);
 });
 
 test('Mila stops the school train until the last brake lights up, even across reloads', async ({ page }) => {
@@ -16628,10 +16663,26 @@ test('Mila stops the school train until the last brake lights up, even across re
   expect((await board()).lit).toBe(false);
   await reach(page, '[data-choice=check-light]');
   await expect.poll(board).toEqual({ lit: false, red: 30, green: 18 });
+  await advanceTo(page, '.dialogue:has-text("first Thursday") .next');
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.dialogue')).toContainText('first Thursday');
+  await expect.poll(() => milaShoes(page)).toEqual(['handl', 'handr']);
   await reach(page, '[data-choice=wire]');
-  await reach(page, '.dialogue:has-text("paper cup") .next');
+  await expect(page.locator('.dialogue')).toContainText('earpiece');
+  await expect.poll(() => milaShoes(page)).toEqual(['footl', 'footr']);
+  expect(await page.evaluate(() => window.redline.stage.world.getObjectByName('practice-wire')?.visible)).toBe(true);
+  await advanceTo(page, '.dialogue:has-text("paper cup") .next');
+  await expect.poll(() => page.evaluate(() => {
+    const { stage } = window.redline;
+    const cup = stage.world.getObjectByName('windblown-cup')!;
+    const p = stage.project(cup.position);
+    return cup.position.z < 4.4 && document.elementFromPoint(p.x, p.y) === stage.renderer.domElement;
+  })).toBe(true);
+  await page.locator('.dialogue .next').tap();
   await expect(page.locator('.dialogue')).toContainText('thirty lights');
   expect((await board()).lit).toBe(true);
+  expect(await page.evaluate(() => !!window.redline.stage.world.getObjectByName('windblown-cup'))).toBe(false);
   await page.reload();
   await page.getByRole('button', { name: /^Continue/ }).tap();
   await expect(page.locator('.dialogue')).toContainText('thirty lights');
