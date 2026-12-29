@@ -185,7 +185,10 @@ test('a keyboard runner can collect the plug and connect from beside the socket'
   await expect(page.getByRole('application')).toContainText('Take cable · 1 action');
   await page.keyboard.press('Enter');
   await expect(find).toHaveText('Find socket');
+  // The objective updates during pickup, before the next action bar accepts input.
+  await expect(page.locator('.whose [aria-label="2 actions"]')).toBeVisible();
   await page.keyboard.press('g');
+  await expect(page.getByRole('application')).toBeFocused();
   for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowRight');
   await expect(page.getByRole('application')).toContainText('Move and plug in · 2 actions');
   await page.keyboard.press('Enter');
