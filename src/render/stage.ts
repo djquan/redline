@@ -1,4 +1,5 @@
 import { cushion } from './lending-library';
+import { paperBird } from './paper-birds';
 import { whalePage } from './pearl';
 import { CastSign, signCenters } from './class-magic';
 import { post } from './sixpence';
@@ -1043,6 +1044,7 @@ export class Stage {
   }
 
   perform(shot: StoryShot | { print: HTMLCanvasElement }, hero: string) {
+    if (typeof shot === 'object' && 'bird' in shot) return this.insert(paperBird(shot.bird));
     if (typeof shot === 'object' && 'whale' in shot) return this.insert(whalePage(shot.whale));
     if (shot === 'shift-insoles') return this.insert(insoles());
     if (shot === 'noon-card') return this.insert(timeCard());

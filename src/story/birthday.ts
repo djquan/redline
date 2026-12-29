@@ -1,3 +1,4 @@
+import { byReturn } from './paper-birds';
 import { ballPlayers, BIRD } from './birthday-photo';
 import type { Chapter, Choice, Director, Speaker } from './director';
 import { WINNIE, letter, reply } from './lending-library';
@@ -156,6 +157,7 @@ async function bag(d: Director, w: World) {
   if (w.has('bag-home') || w.has('tell-bag')) await d.say(SYLVIE, 'I used to put teeth in that tin. I’ve got a use for it again.');
   await d.say(SYLVIE, w.has('city-flats') ? 'She likes having the buses right outside. Got up at six to wave at the drivers.'
     : 'She tried the little room. Came and got in with me about three. I was very glad she did.');
+  await byReturn(d, w, SYLVIE);
   w.flag('party-sylvie');
 }
 

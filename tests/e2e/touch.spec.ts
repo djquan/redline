@@ -19911,3 +19911,44 @@ for (const [lesson, delivery] of [['all-aboard', 'song'], ['through-service', 't
     await expect.poll(async () => (await saved(page)).tale.flags).toContain('whale-reply');
   });
 }
+
+for (const note of ['washer', 'riddle', 'blank']) test('a paper bird for Sylvie · ' + note, async ({ page }) => {
+  test.setTimeout(95_000);
+  await page.setViewportSize(note === 'riddle' ? { width: 756, height: 412 } : { width: 358, height: 657 });
+  await openStory(page, 'line-1', tale(['pip', 'maren', 'grukka'], w => {
+    w.end('open'); w.tale.level = 4; w.flag('ada-ticket');
+  }), 7, { reduceMotion: note === 'blank', largeText: true });
+  const pick = (id: string) => reach(page, '[data-choice=' + id + ']');
+  for (const id of ['silver', 'family', 'last-order']) await pick(id);
+  await reach(page, '.marker:has-text("Niles’s case")');
+  await reach(page, '.dialogue:has-text("they get out") .next');
+  const line = page.locator('.dialogue');
+  await expect(line).toContainText('hundred and fourteen birds');
+  await expect.poll(() => readableInsert(page, 'bird-flock')).toBe(true);
+  await pick('bird-' + note);
+  await expect.poll(() => readableInsert(page, 'bird-' + note)).toBe(true);
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect.poll(() => readableInsert(page, 'bird-' + note)).toBe(true);
+  await reach(page, '.marker:has-text("Serve supper")');
+  await pick('serve-joe');
+  await reach(page, '.dialogue:has-text("six silver") .next');
+  await expect.poll(async () => (await saved(page)).tale.flags).toContain('bird-' + note);
+  const start = (await saved(page)).tale;
+  start.level = 6;
+  await openStory(page, 'heavy-cup', start);
+  await pick('explain');
+  await reach(page, '.dialogue:has-text("from his collar") .next');
+  await expect.poll(() => readableInsert(page, 'bird-' + note)).toBe(true);
+  await reach(page, '.marker:has-text("Open the green trunk")');
+  const birthday = (await saved(page)).tale;
+  expect(birthday.flags).toContain('bird-open');
+  birthday.level = 10;
+  await openStory(page, 'birthday', birthday);
+  await pick('sit-ten');
+  await reach(page, '.marker:has-text("Sylvie")');
+  await reach(page, '.dialogue:has-text("one for you") .next');
+  await expect.poll(() => readableInsert(page, 'bird-answer')).toBe(true);
+  await reach(page, '.dialogue:has-text("fifteenth bird") .next');
+  await expect.poll(async () => (await saved(page)).tale.flags).toContain('bird-return');
+});

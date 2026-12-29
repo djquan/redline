@@ -1,3 +1,4 @@
+import { bellCase, theCase } from './paper-birds';
 import type { Cast } from '../rules/monster';
 import type { Bystander, Chapter, Director, Speaker } from './director';
 import { TRAVELLER, chorus, only } from './people';
@@ -49,11 +50,15 @@ async function supper(d: Director, w: World) {
       { id: 'empty-cover', label: 'Empty chair', at: place, height: 2.2, done: checked.has('empty-cover'),
         gatherAt: [{ x: 11, y: 7 }, { x: 10, y: 7 }, { x: 10, y: 8 }, { x: 11, y: 6 }] },
       { id: 'waiter', label: 'The waiter', actor: waiter.id, at: waiter.at, done: checked.has('waiter') },
+      { id: 'bell-case', label: 'Niles’s case', at: bellCase, height: 2.3, done: checked.has('bell-case'),
+        gatherAt: [{ x: 11, y: 11 }, { x: 12, y: 11 }, { x: 10, y: 11 }, { x: 12, y: 12 }] },
       { id: 'serve-last', label: 'Serve supper', at: dish, height: 3.3, purpose: 'lead',
         gatherAt: [{ x: 5, y: 8 }, { x: 6, y: 8 }, { x: 4, y: 9 }, { x: 4, y: 8 }] },
     ]);
     checked.add(stop);
-    if (stop === 'clerk-book') {
+    if (stop === 'bell-case') {
+      await theCase(d, w, NILES);
+    } else if (stop === 'clerk-book') {
       await d.look(book, 0.57);
       await d.say(null, 'Christmas dinner. Twelve paid. Eleven served. A line from the kitchen runs down the margin of every page.',
         'If any guest is still waiting at midnight, serve dinner again. With the compliments of the house.');

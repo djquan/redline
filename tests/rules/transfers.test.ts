@@ -116,3 +116,18 @@ test('all four battles work before and after a level-up, with seeded rewards and
     expect(trip.tale.level).toBe(6);
   }
 }, 60_000);
+
+for (const [note, breakfast, reply] of [
+  ['washer', 'shut the water off', 'a new washer'],
+  ['riddle', 'under a door', 'has four wings'],
+  ['blank', 'when you’re free', 'Tuesdays'],
+]) test('the paper bird brings Sylvie the ' + note + ' letter and carries her answer home', async () => {
+  const trip = await read(33, { fullCampaign: true, through: 'birthday', quit: 0.11,
+    lean: choose(['silver', 'last-order', 'bird-' + note, 'serve-joe', 'sit-ten', ...peaceful]),
+    visit: ids => ['bell-case', 'serve-last', 'party-bag', 'party-cake'].find(id => ids.includes(id)) ?? visit(ids) });
+  expect(trip.problems).toEqual([]);
+  expect(trip.tale.flags).toEqual(expect.arrayContaining(['bird-' + note, 'bird-open', 'bird-return', 'joe-dinner']));
+  expect(trip.lines.join(' ')).toContain(breakfast);
+  expect(trip.lines.join(' ')).toContain(reply);
+  expect(cityPapers(trip.tale).find(p => p.name === 'The hundred and fifteenth bird')?.text).toContain(reply);
+});

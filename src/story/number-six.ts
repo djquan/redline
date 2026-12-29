@@ -1,3 +1,4 @@
+import { atBreakfast } from './paper-birds';
 import type { Cast } from '../rules/monster';
 import { BOONS } from '../rules/boons';
 import type { Bystander, Chapter, Director, Speaker } from './director';
@@ -139,6 +140,7 @@ async function breakfast(d: Director, w: World) {
     if (w.has('orange-forgot')) await d.say(null, 'You can remember three different dogs. You can’t remember your first breakfast in Washington.');
     if (w.has('orange-song')) await d.say(null, 'Ada sings the low part while she waits for the toast to pop. Her mother comes in half a beat late.');
   }
+  await atBreakfast(d, w, NILES, SYLVIE);
   await d.say(SYLVIE, 'Ada, get your granddad a cup. The heavy one, with the handles.');
   await d.say(null, 'She pulls his chair out for him. She sits at the other end of the table.');
 }

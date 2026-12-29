@@ -1,3 +1,4 @@
+import { birdNote } from './paper-birds';
 import { lostMorning } from './mornings';
 import { rayName } from './bell-pup';
 import { invitation } from './guest-list';
@@ -94,6 +95,8 @@ export function cityPapers(t: Tale) {
   const has = (key: string) => t.flags.includes(key);
   const items = companionFavors(t).map(({ icon, name, who, text }) => ({ icon, name: name + ' · ' + who, text }));
   const link = service(t.flags);
+  const bird = birdNote(t);
+  if (bird) items.push({ icon: 'note', ...bird });
   if (has('whale-read')) items.push({ icon: 'note', name: has('whale-reply') ? 'Winnie’s library card' : 'An overnight loan', text: has('whale-reply')
     ? 'Due back Friday. Underneath, in the same purple ink, RENEWED TILL MONDAY. A tiny whale sits in the loop of the D.'
     : 'The library’s first overnight loan in forty years. Find Winnie at Ada’s party to see what happened to Pearl.' });
