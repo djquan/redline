@@ -17195,7 +17195,7 @@ for (const ending of ['dark', 'terminus', 'relieved'] as const) test('crossing t
   await openStory(page, 'other-side', tale(['fizzwick'], w => {
     w.end(ending); w.tale.level = 4;
     if (ending === 'dark') w.bury('denise');
-  }), 6, { reduceMotion: true });
+  }), 6, { reduceMotion: ending !== 'relieved' });
   const crossing = () => page.evaluate(() => {
     const { world, units } = window.redline.stage;
     return [world.getObjectByName('train-cars')?.visible, world.getObjectByName('other-platform')?.visible,
@@ -17203,7 +17203,10 @@ for (const ending of ['dark', 'terminus', 'relieved'] as const) test('crossing t
   });
   await expect(page.locator('.dialogue')).toContainText('Three weeks later');
   expect(await crossing()).toEqual([ending === 'relieved', true, false]);
-  await reach(page, '[data-choice=platform]');
+  if (ending === 'relieved') {
+    await reach(page, '[data-choice=cross]');
+    await expect(page.locator('.dialogue')).toContainText('same stairs');
+  } else await reach(page, '[data-choice=platform]');
   await page.locator('.dialogue .next').tap();
   await expect(page.locator('.dialogue')).toContainText(ending === 'relieved' ? 'in front of the train' : 'tracks are empty');
   expect(await crossing()).toEqual([ending === 'relieved', true, true]);
@@ -17226,8 +17229,32 @@ for (const ending of ['dark', 'terminus', 'relieved'] as const) test('crossing t
   })).toBe(true);
   await reach(page, '[data-choice=pear]');
   await expect(page.locator('.dialogue')).toContainText('she offers you the stem');
+  const together = () => page.evaluate(() => {
+    const { stage } = window.redline;
+    const player = stage.units.get('you')!.actor, ada = stage.units.get('extra-ada')!.actor;
+    const visible = [player, ada].every(actor => {
+      const { x, y } = stage.project(actor.root.position.clone().setY(actor.height * 0.6));
+      return actor.root.visible && document.elementFromPoint(x, y)?.tagName === 'CANVAS';
+    });
+    const hips = ada.root.getObjectByName('hips')!.getWorldPosition(ada.root.position.clone());
+    return visible && !!ada.root.getObjectByName('bench-seat') && Math.abs(hips.y - 0.92) < 0.1 &&
+      player.root.position.distanceTo(ada.root.position) < 3 &&
+      !player.grip('main')?.children.some(item => item.userData.gear && item.visible) && !stage.units.has('fizzwick');
+  });
+  await expect.poll(together).toBe(true);
+  if (ending === 'dark') {
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+    await expect(page.locator('.dialogue')).toContainText('she offers you the stem');
+    await expect.poll(together).toBe(true);
+  }
   expect(await crossing()).toEqual([ending === 'relieved', true, true]);
   if (ending === 'terminus') expect((await saved(page)).tale.flags).toContain('last-note-alone');
+  await advanceTo(page, '.dialogue:has-text("Number Six, Plover Street") .next');
+  await expect.poll(() => page.evaluate(() => {
+    const { units } = window.redline.stage;
+    return units.get('fizzwick')!.actor.root.position.distanceTo(units.get('extra-ada')!.actor.root.position);
+  })).toBeLessThan(4);
 });
 
 for (const end of Object.keys(LAST_STOPS) as End[]) for (const [i, way] of LAST_STOPS[end].ways.entries()) {
@@ -23103,7 +23130,7 @@ for (const [width, height, lines, pick, result] of [
   }), 72, { reduceMotion: pick !== 'lift' });
   const talk = page.locator('.dialogue:visible');
   const visible = (name: string) => page.evaluate(id => !!window.redline.stage.world.getObjectByName(id)?.visible, name);
-  await expect(talk).toContainText('a bit of a kitchen');
+  await expect(talk).toContainText('Half of Ada’s kitchen');
   await expect.poll(() => visible('kitchen-scrap')).toBe(true);
   for (const line of ['blue', 'green', 'orange', 'silver']) {
     expect(await visible('kitchen-' + line)).toBe(lines.some(l => l === line));

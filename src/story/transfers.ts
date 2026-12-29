@@ -76,9 +76,22 @@ export const TRANSFER_CHAPTERS: Chapter[] = routeNames.map((title, index) => ({
     if (!index) w.flag('first-' + route.id);
     await journeys[route.id](d, w);
     w.flag('punch-' + route.id);
-    w.tell(`${route.line} ticket punched · ${5 - left.length} of 4`);
+    const remaining = unpunched(w.tale);
+    w.tell(`${route.line} ticket punched · ${4 - remaining.length} of 4`);
     w.earn(6);
-    await d.say(null, 'The punch spits six silver into the change tray. Stamped along the rim of each coin is the same address. 6 Plover Street.');
+    switch (remaining.length) {
+      case 3:
+        await d.say(null, 'The punch drops six silver into the tray. Each coin has an address stamped round the rim. 6 Plover Street.');
+        break;
+      case 2:
+        await d.say(null, 'You pocket another six silver. Half the tickets punched. Time to see what’s come back to the Siding.');
+        break;
+      case 1:
+        await d.say(null, `You collect six silver. One ticket left to punch. The ${remaining[0]!.line} Line to ${remaining[0]!.stop}.`);
+        break;
+      default:
+        await d.say(null, 'The last six silver drop into your palm. Four tickets, four holes. Ada’s waiting by the clock.');
+    }
   },
 }));
 
@@ -95,7 +108,7 @@ export const MIDWAY: Chapter = {
     const ground = { x: 8, y: 11 };
     const kitchen = TRANSFERS.filter(r => w.has('punch-' + r.id)).map(r => r.id);
     await d.look(ground, 0.6, { acting: { kitchen, raised: false } });
-    await d.say(null, 'There’s a bit of a kitchen at the Siding. Just two pieces of it.',
+    await d.say(null, 'Half of Ada’s kitchen has turned up at the Siding.',
       [w.has('punch-green') && 'A patch of floor with a clean rectangle where the stove stood.',
         w.has('punch-blue') && 'A running tap, at just the right height for a child.',
         w.has('punch-orange') && 'The smell of toast, getting steadily darker.',
@@ -120,7 +133,7 @@ export const MIDWAY: Chapter = {
       w.flag('half-plan');
     }
     await d.look(ground, 0.6, { acting: { survey, reading: true } });
-    await d.say(null, 'Printed on the bottom edge in tiny letters. “Compulsory purchase. Property required for construction of First Station.”');
+    await d.say(null, 'Across the bottom, in white on red. “Compulsory purchase. Property required for construction of First Station.”');
     w.did('The railway wants the Bells’ house for something called First Station.');
     await d.look({ x: 9.5, y: 7.5 }, 0.91);
     await twoKnots(d, w);
@@ -141,7 +154,7 @@ export const CROSSING: Chapter = {
     await d.look({ x: 7.4, y: 5.8 }, 0.84, { acting: 'four-fares' });
     await d.say(null, 'Ada lays the four tickets on the glass. The holes line up. Through them you can see a blue door.');
     await d.say(guide, 'Mum? We did it. You can let go now.');
-    await d.say(null, 'A hand reaches under the door and makes the smallest possible beckoning movement. The door gets smaller. The street beneath it is moving away.');
+    await d.say(null, 'A hand slips under the door. One finger curls. Come here. But the whole street is sliding away.');
     const call = await d.choose(guide, 'She’s trying to tell us something.', [
       { id: 'low', text: 'Knock low, down by the cat flap.' },
       ...only(w.has('half-key'), { id: 'brass', text: 'Put the brass key through the holes.', why: 'Pip took it from her hand' }),

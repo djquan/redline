@@ -120,6 +120,8 @@ test('each of the 24 orders reaches level six without fighting or repeating a li
     expect(tale.flags.filter(f => f.startsWith('punch-'))).toEqual(order.map(id => 'punch-' + id));
     expect(tale.flags).toEqual(expect.arrayContaining(['first-' + order[0], 'half-note', 'blue-air', 'orange-union', 'silver-left', 'plover-knock',
       order.indexOf('blue') < order.indexOf('green') ? 'green-library' : 'green-bench-gone']));
+    const last = TRANSFERS.find(route => route.id === order[3])!;
+    expect(trip.lines).toContain(`You collect six silver. One ticket left to punch. The ${last.line} Line to ${last.stop}.`);
     expect(unpunched(tale)).toEqual([]);
     expect(ticketText(tale)).toContain('All four punched');
     expect(tale.level).toBe(6);
