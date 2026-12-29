@@ -224,7 +224,9 @@ export class Encounter {
   }
   sees(a: Creature, b: Creature, from = a.pos) { return this.cells(a, from).some((p) => this.cells(b).some((q) => this.grid.sees(p, q))); }
 
-  occupant(p: Pt, except?: Creature) { return this.creatures.find((c) => c !== except && !c.dead && this.cells(c).some((q) => q.x === p.x && q.y === p.y)); }
+  occupant(p: Pt, except?: Creature, moved?: ReadonlyMap<Creature, Pt>) {
+    return this.creatures.find((c) => c !== except && !c.dead && this.cells(c, moved?.get(c)).some((q) => q.x === p.x && q.y === p.y));
+  }
 
   walks(c: Creature, budget: number, from = c.pos, parity = c.turn.diagonal, passFoes = false): Map<string, Walk> {
     const ignore = new Set<Terrain>();
@@ -1166,7 +1168,7 @@ export class Encounter {
   }
 
   /** Preview forced movement and the hazard at its end without rolling the save. */
-  shoved(source: Creature, c: Creature, feet: number, direction: Direction = 'away'): Shove {
+  shoved(source: Creature, c: Creature, feet: number, direction: Direction = 'away', moved?: ReadonlyMap<Creature, Pt>): Shove {
     if (has(c, 'doorstop')) return { path: [c.pos] };
     const path = [c.pos];
     for (let i = 0; i < feet / 5; i++) {
@@ -1176,7 +1178,7 @@ export class Encounter {
       const next = this.cells(c, { x: last.x + dx, y: last.y + dy });
       const hazard = next.map((p) => this.grid.at(p)?.hazard).find((x) => x);
       if (hazard) return { path, hazard };
-      if (!next.every((p) => this.grid.open(p) && !this.occupant(p, c))) break;
+      if (!next.every((p) => this.grid.open(p) && !this.occupant(p, c, moved))) break;
       path.push(next[0]!);
     }
     return { path };

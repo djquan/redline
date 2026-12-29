@@ -1,3 +1,4 @@
+import { gustForecast } from '../../src/rules/masterworks';
 import { decide } from '../../src/rules/ai';
 import { ferryChest, millChest, signalChest } from '../../src/story/relief-fund';
 import { expect, test } from 'vitest';
@@ -417,6 +418,37 @@ test('the bellows reach the far foe first, so the near one can follow, but spare
   expect([ally.pos.x, out.pos.y, hidden.pos.y]).toEqual([3, 7, 2]);
   wind();
   expect(c.turn.actions).toBe(2);
+});
+
+test('North Wind previews the squares freed by the first push and stops at the new blocker without consuming a die', () => {
+  const c = hero('grukka'), near = foe('wolf'), far = foe('wolf', 1), edge = foe('wolf', 2);
+  const e = arena([[c, 4, 4], [near, 5, 4], [far, 6, 4], [edge, 4, 2]], new LoadedDice([]));
+  e.grid.at({ x: 8, y: 4 })!.blocked = true;
+  const pit = { name: 'the well', falls: 'falls', type: 'bludgeoning' as const, dice: '1d6', dc: 15 };
+  e.grid.at({ x: 4, y: 0 })!.hazard = pit;
+  BOONS.bellows!.grant(c);
+  const forecast = gustForecast(e, c);
+  expect(forecast.map(m => [m.foe.id, m.path.at(-1)])).toEqual([
+    [far.id, { x: 7, y: 4 }], [edge.id, { x: 4, y: 1 }], [near.id, { x: 6, y: 4 }],
+  ]);
+  expect(forecast[1]!.hazard).toBe(pit);
+  expect([far.pos.x, near.pos.x, edge.pos.y]).toEqual([6, 5, 2]);
+  expect(c.used.has('bellows')).toBe(false);
+  expect(c.turn.actions).toBe(3);
+  delete e.grid.at({ x: 4, y: 0 })!.hazard;
+  const ends = gustForecast(e, c).map(m => m.path.at(-1));
+  act(e, c, 'north-wind');
+  expect([far.pos, edge.pos, near.pos]).toEqual(ends);
+});
+
+test('the bellows AI saves the charge when both foes are pinned to a wall', () => {
+  const c = hero('ilyrene'), a = foe('wolf'), b = foe('wolf', 1);
+  const e = arena([[c, 1, 1], [a, 0, 1], [b, 1, 0]]);
+  BOONS.bellows!.grant(c);
+  c.hp = 1;
+  expect(decide(e, c).action).not.toBe('north-wind');
+  c.pos = { x: 5, y: 5 }; a.pos = { x: 4, y: 5 }; b.pos = { x: 5, y: 4 };
+  expect(decide(e, c).action).toBe('north-wind');
 });
 
 test('the Rescue Lamp waits for a full run, then saves a fallen friend once before helping the walking wounded', () => {

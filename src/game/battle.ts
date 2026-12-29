@@ -1,6 +1,6 @@
 import { momentum, recipients } from '../rules/courier';
 import { freeMove } from './auto-end';
-import { stargazers, LAMP_HEAL, gustTargets, lampPatient, marchers, stormPath } from '../rules/masterworks';
+import { stargazers, LAMP_HEAL, gustForecast, gustTargets, lampPatient, marchers, stormPath } from '../rules/masterworks';
 import { starShow } from '../render/star-show';
 import { swoop } from '../render/masterworks';
 import { crossedFoes } from '../rules/field-lessons';
@@ -951,7 +951,7 @@ export class Battle {
             } else hud.creatureTip(over, hover, { preview: !why && rolled ? rolled(over) : null, effect: !why && !rolled ? a.effect?.(over) : undefined, why, warn: risks });
           } else hud.tip(null);
         } else if (a.aim.kind !== 'none') {
-          const point = a.aim.kind === 'emanation' ? c.pos : at, why = point && misaimed(e, c, a.aim, point), here = { x: hover.x, y: hover.y };
+          const point = a.aim.kind === 'emanation' ? c.pos : at, why = point && misaimed(e, c, a.aim, point), here = { x: hover.x, y: hover.y, area: a.aim.kind === 'emanation' };
           groups.reach = a.aim.kind === 'oil' || a.aim.kind === 'track' ? a.aim.targets : areaReach(e, c, a.aim);
           if (!point) hud.tip(null);
           else if (why) hud.tip({ ...here, title: why, lines: [] });
@@ -994,16 +994,22 @@ export class Battle {
             }
             else if (kind) hud.tip({ ...here, title: a.name, lines: [a.effect ? `${a.effect(c)} each` : a.desc, eased.length ? names(eased) : 'Nobody here is hurt', ...(a.effect && foes.length ? [`Burns ${names(foes)}`] : [])] });
             else {
+              let title = a.aim.kind === 'oil' ? a.name : foes.length ? `${foes.length} foe${foes.length > 1 ? 's' : ''} caught` : 'No foes caught';
               const lines = foes.map(said), risks = friends.map(x => `Hits ${said(x)}`);
               if (a.id === 'star-show') lines.unshift('Dazzled and off-guard until your next turn');
               if (a.id === 'north-wind') {
-                if (foes.length === 1) {
-                  const foe = foes[0]!;
-                  const { path, hazard } = e.shoved(c, foe, 15);
-                  groups.path = path.slice(1);
+                const moves = gustForecast(e, c, foes);
+                const steps = moves.flatMap(m => m.path.slice(1));
+                groups.path = [...new Map(steps.map(p => [key(p), p])).values()];
+                lines.length = 0;
+                if (moves.length > 1) title += ' · farthest first';
+                for (const { foe, path, hazard } of moves) {
                   const feet = (path.length - 1) * 5;
-                  lines[0] = foe.name + ' · ' + (hazard ? hazard.name : feet ? feet + ' feet' : 'Blocked');
-                } else lines.unshift('Push up to 15 feet · farthest first');
+                  const effect = hazard
+                    ? hazard.name + ' · ' + hazard.dice + ' ' + hazard.type + (hazard.flat ? '' : ' · DC ' + hazard.dc + ' Reflex')
+                    : feet ? feet + ' feet' : 'Blocked';
+                  lines.push(foe.name + ' · ' + effect);
+                }
               }
               if (a.spell === 'whistle-stop') lines.unshift('Foes only · lose reaction unless critical save · push 10 feet on failure');
               if (a.spell === 'gravity-well') lines.unshift(c.feats.has('still-point') ? 'Foes only · pull 10 feet and trip on a failed save' : 'Pull 10 feet on a failed save');
@@ -1016,7 +1022,7 @@ export class Battle {
                 }
               }
               if (a.provokes) risks.push(...warn());
-              hud.tip({ ...here, title: a.aim.kind === 'oil' ? a.name : foes.length ? `${foes.length} foe${foes.length > 1 ? 's' : ''} caught` : 'No foes caught', lines, warn: risks });
+              hud.tip({ ...here, title, lines, warn: risks });
             }
           }
         }
@@ -1102,6 +1108,10 @@ export class Battle {
         controls();
         repaint();
         if (selected && hud.touch && selected.aim.kind !== 'emanation') hud.tip({ x: 0, y: 0, title: selected.name, lines: [selected.desc], warn: selected.provokes ? warn() : [] });
+        if (hud.touch && selected?.aim.kind === 'emanation') {
+          const { foes, friends } = splash(selected, c.pos);
+          clearOf([...foes, ...friends]);
+        }
         if (selected?.aim.kind === 'cone' || selected?.aim.kind === 'burst') { const near = new Set(areaReach(e, c, selected.aim).map(key)); clearOf(e.enemies(c).filter((x) => near.has(key(x.pos)))); }
       };
       /** The docked panel sits over the map, and whoever is being aimed at has to stay where a finger can get to them. */

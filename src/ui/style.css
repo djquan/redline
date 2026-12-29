@@ -699,6 +699,7 @@ button.waiting { border-color: transparent; } .waiting small { display: block; m
 /* Fingers: bigger targets, no keyboard hints, and the preview docks above the bar with a button on it */
 .touch kbd { display: none; }
 .touch .tip, .lesson { left: 50%; top: auto; bottom: calc(var(--lift, 200px) + 10px); transform: translateX(-50%); width: min(440px, calc(100vw - 20px)); max-width: none; }
+.touch .tip:has(> .area-note) { padding: 7px 10px; gap: 2px; line-height: 1.25; max-height: 36dvh; overflow-y: auto; }
 .touch .tip:has(.go) { padding-right: 150px; min-height: 96px; align-content: center; }
 .touch .tip:has(.cancel-preview) { min-height: 140px; }
 .touch .tip:has(> .hp) { grid-template-columns: minmax(0, auto) minmax(56px, 1fr); column-gap: 8px; overflow-wrap: anywhere; } .touch .tip:has(> .hp) > :not(b, .hp, .commit) { grid-column: 1 / -1; } .touch .tip .odds strong { font-size: 22px; } .touch .tip .tags:empty { display: none; }

@@ -7,7 +7,7 @@ import { type Pt, burst, distance, key } from './grid';
 import { signalRoute } from './signals';
 import { runCable } from './relay';
 import { vaultRoute } from './field-lessons';
-import { stargazers, gustTargets, marchers, stormPath } from './masterworks';
+import { stargazers, gustForecast, marchers, stormPath } from './masterworks';
 import { impact } from './training';
 import { areaCells, caughtIn, morningCall, shardDie } from './spellcasting';
 import { SIGNATURES } from './signatures';
@@ -145,8 +145,8 @@ function choose(e: Encounter, c: Creature): Command {
     return { action: 'star-show' };
   }
   if (find('north-wind')) {
-    const nearby = gustTargets(e, c);
-    if (nearby.some(x => e.shoved(c, x, 15).hazard) ||
+    const nearby = gustForecast(e, c).filter(x => x.hazard || x.path.length > 1);
+    if (nearby.some(x => x.hazard) ||
       (nearby.length >= 2 && (c.role === 'caster' || c.hp * 2 <= c.maxHp))) return { action: 'north-wind' };
   }
   const camera = find('take-picture')?.aim;

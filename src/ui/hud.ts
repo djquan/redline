@@ -1,5 +1,6 @@
 import { expectedDamage, impactOf } from './impact';
 import { SAVE_NAMES } from '../rules/core';
+import { gustForecast } from '../rules/masterworks';
 import { usesTimeCard } from '../rules/time-cards';
 import { trackMoves, type TrackMove } from '../rules/rescue';
 import { guardName } from '../game/lessons';
@@ -39,7 +40,7 @@ function actionArt(a: Action, c: Creature) {
 }
 
 const budget = (cost: number, now: number) => cost < 0 ? `+1 action · ${now + 1} left` : `${cost} action${cost === 1 ? '' : 's'} · ${now - cost} left`;
-interface Tip { x: number; y: number; title: string; lines: string[]; warn?: string[]; movement?: boolean }
+interface Tip { x: number; y: number; title: string; lines: string[]; warn?: string[]; movement?: boolean; area?: boolean }
 interface TurnControls { guided: boolean; previewTrack: (route: TrackMove) => void; hint: string | null; end: () => void; undo: (() => void) | null; delay: (() => void) | null; confirm: [label: string, go: (() => void) | null] | null; idle: (a: Action) => string | null }
 /** Kept clear under the action on small screens, because a preview will land there after the first tap. */
 const NOTE_ROOM = 84;
@@ -459,7 +460,7 @@ export class Hud {
   tip(t: Tip | null) {
     this.tipBox.hidden = !t;
     if (!t) return;
-    this.tipBox.replaceChildren(h('b', { class: t.movement ? 'move-note' : '' }, t.title), ...t.lines.map((l) => h('span', {}, l)), ...(t.warn ?? []).map((l) => h('em', {}, l)));
+    this.tipBox.replaceChildren(h('b', { class: t.movement ? 'move-note' : t.area ? 'area-note' : '' }, t.title), ...t.lines.map((l) => h('span', {}, l)), ...(t.warn ?? []).map((l) => h('em', {}, l)));
     this.placeTip(t.x, t.y);
   }
   private placeTip(x: number, y: number) {
@@ -560,6 +561,7 @@ export class Hud {
       const { aim } = a;
       return aim.kind === 'creature' && this.e!.creatures.some(x => x.hp * 2 <= x.maxHp && !aim.why(x));
     });
+    const wind = list.find(a => a.id === 'north-wind' && !a.blocked && gustForecast(this.e!, c).some(x => x.hazard));
     const signalShot = c.turn.attacks >= 2 ? list.find(a => a.id === 'crossfire' && !a.blocked && !controls.idle(a)) : undefined;
     const bonus = momentum(c)?.momentum;
     const letter = list.find(a => a.id === 'chain-letter' && !a.blocked);
@@ -568,9 +570,9 @@ export class Hud {
     const trip = list.find(a => a.id === 'round-trip' && !a.blocked);
     const runHint = letter ? `+${bonus} on hit · Attack → Chain Letter` : bonus ? `+${bonus} on hit${pass ? ' · Attack → Relay' : ''}${parcel ? ' · Parcel heals' : ''}`
       : trip ? 'Move → Round Trip to regain Momentum' : has(c, 'running-start') && c.turn.actions && !c.turn.free.has('running-start') ? `Move ${runUp(c)} squares at once for Momentum` : null;
-    const suggested = new Set([fork, bell, phone, signature, push, release, greeting, aid, rescue, room, points, remedy,
+    const suggested = new Set([fork, bell, phone, signature, push, release, greeting, aid, rescue, room, points, remedy, wind,
       signal, card, cable, parcel, pass, signalShot, trip, letter]);
-    const cue = (tab: Tab) => tab === 'attack' ? signature ?? letter ?? parcel ?? pass ?? signalShot : tab === 'skill' ? release ?? greeting ?? aid : tab === 'move' ? rescue ?? room ?? trip : tab === 'gear' ? push ?? fork ?? bell ?? phone ?? timeCard ?? cable ?? signal ?? card ?? points ?? remedy : undefined;
+    const cue = (tab: Tab) => tab === 'attack' ? signature ?? letter ?? parcel ?? pass ?? signalShot : tab === 'skill' ? release ?? greeting ?? aid : tab === 'move' ? rescue ?? room ?? trip : tab === 'gear' ? push ?? fork ?? bell ?? phone ?? timeCard ?? cable ?? signal ?? card ?? points ?? remedy ?? wind : undefined;
     const inTab = (t: Tab) => list.filter((a) => (TABS.find((x) => x[0] === t)![2] as readonly string[]).includes(a.group));
     if (selected) this.tab = TABS.find(([, , groups]) => (groups as readonly string[]).includes(selected.group))![0];
     if (!inTab(this.tab).length) this.tab = 'attack';

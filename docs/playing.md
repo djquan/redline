@@ -41,6 +41,7 @@ After an ending, find the transcript below the envelopes in **Dead Letters**. Ch
 - **Stamps** add a bonus to a find. Random chest finds always have one. Battle finds have a 35% chance of a stamp. A stamped find keeps its bonus when it changes hands. Stamps that give supplies replenish them each fight.
 - **Match two different pieces** from the same set on one hero. Keepsakes count without taking up slots. In both Story and Last Train, each set grants its bonus once per hero. For example, Express Boots and a Turnstile Coat give an extra five feet of Speed and +1 to Reflex saves on top of their usual effects.
 - **Personal keepsakes** stay with their owner and use no slots. If a new keepsake or talent gives you a benefit you already get from shared gear, the gear returns to the pack and frees up its slot.
+- **North Wind** appears under Gear when you wear the bellows. Stand behind a pair of foes with a drop on the other side. The farther one moves first and the other can slide into the space it leaves. Check the forecast before spending your charge. It assumes everyone stays up. An exclamation mark on Gear can flag a chance to push someone over an edge.
 - **Story items** update as you discover what they mean. You can show them to people in conversation without equipping them.
 
 ## Beyond the first act

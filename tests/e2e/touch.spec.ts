@@ -20838,3 +20838,45 @@ test('set matches put the safe swap first and warn when another bonus must go', 
   await expect(pack.locator('.pack-items > .set-effect')).toHaveCount(2);
   expect((await saved(page)).tale.equipped).toEqual({ token: 'you', vest: 'you' });
 });
+
+test('North Wind shows how a pair slides together and who risks the third rail before spending a charge', async ({ page }) => {
+  const resume = await trainingFight(page, {
+    scene: 'metro', time: 'night', seed: 1,
+    party: [{ build: { ...PREMADES[4]!, level: 9 }, boons: ['bellows'], at: { x: 16, y: 11 } }],
+    foes: [{ id: 'zombie-shambler', name: 'Gus', at: { x: 15, y: 11 }, hp: 90 },
+      { id: 'zombie-shambler', name: 'Tess', at: { x: 14, y: 11 }, hp: 90 },
+      { id: 'zombie-shambler', name: 'Jo', at: { x: 16, y: 13 }, hp: 90 }],
+  });
+  const use = page.getByRole('button', { name: 'Use North Wind' });
+  const tip = page.locator('.tip');
+  const state = () => page.evaluate(() => {
+    const e = window.redline.battle!.e;
+    return [e.get('foe-0').pos.x, e.get('foe-1').pos.x, e.get('foe-2').pos.y, e.get('grukka').turn.actions];
+  });
+  for (const [width, height] of [[360, 640], [744, 362]] as const) {
+    await page.setViewportSize({ width, height });
+    await expect(page.getByRole('tab', { name: 'Gear' })).toHaveAttribute('title', 'North Wind');
+    await page.getByRole('tab', { name: 'Gear' }).tap();
+    await page.locator('[data-action=north-wind]').tap();
+    await expect(tip).toContainText('Tess · 5 feet');
+    await expect(tip).toContainText('Gus · 5 feet');
+    await expect(tip).toContainText('Jo · the third rail');
+    await expect(tip).toContainText('3d6 electricity');
+    expect(await lost(page, '.tip')).toEqual([]);
+    await expect(tip).toContainText('DC 17 Reflex');
+    await settled(page);
+    const covered = await page.evaluate(() => {
+      const { stage, battle } = window.redline;
+      const rect = document.querySelector('.tip')!.getBoundingClientRect();
+      return battle!.e.creatures.filter(x => stage.project(stage.middle(x.id)).y >= rect.top).map(x => x.name);
+    });
+    expect(covered).toEqual([]);
+    expect(await state()).toEqual([15, 14, 13, 3]);
+    await expect(use).toBeInViewport();
+    if (width === 360) await resume();
+  }
+  await use.tap();
+  await expect.poll(state).toEqual([14, 13, 14, 2]);
+  await resume();
+  expect(await state()).toEqual([14, 13, 14, 2]);
+});

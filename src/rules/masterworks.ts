@@ -109,6 +109,16 @@ export function gustTargets(e: Encounter, c: Creature) {
     .sort((a, b) => e.gap(c, b) - e.gap(c, a));
 }
 
+// Project in push order. Assume everyone survives, including anyone hauled back to the edge.
+export function gustForecast(e: Encounter, c: Creature, foes = gustTargets(e, c)) {
+  const moved = new Map<Creature, Pt>();
+  return foes.map(foe => {
+    const result = e.shoved(c, foe, 15, 'away', moved);
+    moved.set(foe, result.path.at(-1)!);
+    return { foe, ...result };
+  });
+}
+
 export function northWind(e: Encounter, c: Creature): Action {
   return {
     id: 'north-wind', name: 'North Wind', cost: 1, group: 'item', desc: MASTERWORKS.bellows!.text,
