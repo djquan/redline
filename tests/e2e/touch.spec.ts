@@ -17353,6 +17353,60 @@ const nineLocks = (page: Page) => page.evaluate(() => {
   };
 });
 
+for (const [width, height, back] of [[348, 625, 'hem-safe'], [735, 390, 'hem-water']] as const) {
+  test('a strip of the Queen’s hem travels to Number Six · ' + back, async ({ page }) => {
+    test.setTimeout(100_000);
+    await page.setViewportSize({ width, height });
+    const options = { largeText: true, pace: 1.5, reduceMotion: back === 'hem-safe' };
+    await openStory(page, 'line-1', tale(['pip', 'maren'], w => {
+      w.end('forward'); w.tale.level = 4; w.flag('ada-ticket'); w.flag('ada-mother');
+    }), 27, options);
+    await reach(page, '[data-choice=blue]');
+    await reach(page, '.marker:has-text("Help the Queen")');
+    await reach(page, '[data-choice=note]');
+    const line = page.locator('.dialogue');
+    await expect(line).toContainText('LEFT');
+    await expect.poll(() => readableInsert(page, 'hem-left')).toBe(true);
+    await reach(page, '[data-choice=' + back + ']');
+    await expect.poll(() => readableInsert(page, back)).toBe(true);
+    await line.locator('.next').tap();
+    await expect(line).toContainText('quarter turn');
+    const tap = () => page.evaluate(() => window.redline.stage.world.getObjectByName('plover-tap')?.rotation.z);
+    await expect.poll(tap).toBeCloseTo(Math.PI / 2);
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+    await expect(line).toContainText('quarter turn', { timeout: 12_000 });
+    await expect.poll(tap).toBeCloseTo(Math.PI / 2);
+    await reach(page, '.dialogue:has-text("whistling") .next');
+    const trip = (await saved(page)).tale;
+    expect(trip.flags).toContain(back);
+    trip.level = 6;
+    await openStory(page, 'plover-street', trip, 43, options);
+    await reach(page, '[data-choice=where]');
+    await reach(page, '.dialogue:has-text("looking for you") .next');
+    const job = page.locator('[data-choice=wash-jaw]');
+    await expect(job).toHaveCount(back === 'hem-water' ? 1 : 0);
+    await reach(page, back === 'hem-water' ? '[data-choice=wash-jaw]' : '[data-choice=crane]');
+    if (back === 'hem-water') await expect(line).toContainText('two knocks');
+    await reach(page, '.dialogue:has-text("kitchen clock hasn’t moved") .next');
+    await expect(line).toContainText('gold braid');
+    await expect.poll(() => readableInsert(page, back)).toBe(true);
+    await line.locator('.next').tap();
+    await expect(line).toContainText(back === 'hem-water' ? 'mud on the ceiling' : 'my best apron');
+    await page.locator('.open-pack').tap();
+    const paper = page.locator('.souvenir').filter({ hasText: 'The Queen’s hem' });
+    await expect(paper).toContainText(back === 'hem-water' ? 'truck' : 'apron');
+    const ink = () => paper.locator('canvas').evaluate(c => (c as HTMLCanvasElement).toDataURL().slice(-800));
+    await expect(paper.locator('canvas')).toBeVisible();
+    const arrow = await ink();
+    await paper.getByText('Read the back').tap();
+    await expect(paper.locator('canvas')).toBeInViewport();
+    expect(await ink()).not.toBe(arrow);
+    await paper.getByText('See the front').tap();
+    expect(await ink()).toBe(arrow);
+  });
+}
+
 test('the ten singers at the window show where the brass flap sticks and who can conduct', async ({ page }) => {
   await page.setViewportSize({ width: 735, height: 403 });
   await openStory(page, 'line-1', tale(['pip', 'maren'], w => {

@@ -15,6 +15,31 @@ const choose = (plan: string[]): Lean => (choices, w) => {
 };
 const peaceful = ['flap', 'water', 'lumber', 'strike', 'menu', 'walk', 'write', 'low'];
 
+for (const back of ['hem-safe', 'hem-water', 'flap']) {
+  test('the tap at Number Six answers ' + back + ' even after a break', async () => {
+    const choices = ['mum', 'blue', back === 'flap' ? 'flap' : 'note', back, 'where', 'wash-jaw', 'crane', ...peaceful];
+    const lean: Lean = cs => choices.find(id => cs.some(c => c.id === id));
+    const plan = { fullCampaign: true, through: 'heavy-cup', visit, lean };
+    const trip = await read(62, plan);
+    expect(trip.problems).toEqual([]);
+    const flags = trip.tale.flags;
+    expect(flags).toEqual(expect.arrayContaining(['ada-mother', 'blue-air', 'ada-home']));
+    const paper = cityPapers(trip.tale).find(p => p.name === 'The Queen’s hem');
+    expect(flags.includes('hem-water')).toBe(back === 'hem-water');
+    expect(flags.includes('hem-safe')).toBe(back === 'hem-safe');
+    expect(flags.includes('washed-jaw')).toBe(back === 'hem-water');
+    expect(flags.includes('lost-truck')).toBe(back !== 'hem-water');
+    if (back === 'flap') expect(paper).toBeUndefined();
+    else {
+      expect(paper?.text).toContain(back === 'hem-safe' ? 'apron' : 'truck');
+      expect(trip.lines.join(' ')).toContain(back === 'hem-safe' ? 'my best apron' : 'mud on the ceiling');
+    }
+    const resumed = await read(62, { ...plan, quit: 0.22 });
+    expect(resumed.problems).toEqual([]);
+    expect(resumed.tale).toEqual(trip.tale);
+  });
+}
+
 test('the orchard radio lets first-time passengers recognize Alba before she introduces herself', async () => {
   for (const stop of ['car', 'bench']) {
     const trip = await read(28, { fullCampaign: true, through: 'plover-street', lean: choose(['green', ...peaceful]),

@@ -1,4 +1,5 @@
 import { HEADINGS, SECTIONS } from '../story/kettle-book';
+import { silk } from '../render/queens-hem';
 import { floorPlan } from '../render/survey';
 import { blueProof } from '../render/proof';
 import { permissionSlip } from '../render/permission';
@@ -106,6 +107,14 @@ export function pack(w: World, close: () => void, save: (() => void) | null, not
         papers.set('game', card);
       }
       entry.append(card);
+    } else if (item.picture === 'hem') {
+      const front = papers.get('hem') ?? silk('hem-left', w.has('ada-home'));
+      const back = papers.get('hem-message') ?? silk(w.has('hem-safe') ? 'hem-safe' : 'hem-water', w.has('ada-home'));
+      papers.set('hem', front);
+      papers.set('hem-message', back);
+      front.setAttribute('aria-hidden', 'true');
+      entry.append(front);
+      twoSides(front, back, 'See the front');
     } else if (item.picture === 'permission' || item.picture === 'proof' || item.picture === 'rubbing') {
       const slip = papers.get(item.picture) ?? (item.picture === 'permission'
         ? permissionSlip(permission(tale)!) : blueProof(item.picture === 'proof' ? 'front' : 'rubbing'));

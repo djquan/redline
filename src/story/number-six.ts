@@ -61,6 +61,7 @@ export const BLUE_DOOR: Chapter = {
       await d.say(null, 'Alba looks at Ada. Then at the photograph clipped to the top of her list.');
       await d.say(ALBA, 'Oh, thank God. I’ve had four crews out looking for you.');
       const job = await d.choose(ALBA, 'The machine’s already got the foundations in its teeth. Help me stop it before you go in.', [
+        ...only(w.has('hem-water'), { id: 'wash-jaw', text: 'Aim the hydrant hose at the hinge. Knock twice on the pipe.', why: 'Sylvie’s signal · save the truck' }),
         ...only(w.has('neighbors-called'), { id: 'line', text: 'Pass the emergency cable up through the windows. Pull together.' }),
         ...only(w.has('half-plan'), { id: 'brace', text: 'Brace the kitchen wall where the red pencil marks it.', why: 'Plan from the Siding' }),
         ...only(w.has('orange-union'), { id: 'break', text: 'Call Vera’s crew. They know how to stop a belt.' }),
@@ -82,6 +83,12 @@ export const BLUE_DOOR: Chapter = {
         await d.crowd(crowd);
         w.flag('jaw-broken');
         await d.say(ALBA, 'Well. If the insurance man asks, that was here when we got here.');
+      } else if (job.id === 'wash-jaw') {
+        w.flag('washed-jaw');
+        w.flag('crew-help');
+        await d.cue('knock');
+        await d.say(null, 'At two knocks the hose bucks. A plug of hard red clay shoots out of the hinge. The jaw falls open.');
+        await d.say(ALBA, 'Somebody tell the driver he can keep his truck. And ask him for a towel.');
       } else if (job.id === 'crane') {
         w.flag('lost-truck');
         await d.say(null, 'The rig lets go. Somewhere down the street a rear axle snaps. The night nurse sits on her suitcase and takes off her good shoes.');
@@ -192,6 +199,15 @@ export const HEAVY_CUP: Chapter = {
     await d.crowd(arrival.slice(0, 2));
     await d.look({ x: 8, y: 3.7 }, 0.91);
     await d.say(null, 'The kitchen clock hasn’t moved all night. You know it’s morning because the light has changed.');
+    if (w.has('hem-safe') || w.has('hem-water')) {
+      const hem = w.has('hem-safe') ? 'hem-safe' : 'hem-water';
+      await d.look({ x: 8, y: 3.7 }, 0.91, { acting: { hem, sewn: true } });
+      await d.say(null, 'There’s a strip of green silk with gold braid sewn inside Sylvie’s apron. You recognize your handwriting.');
+      await d.say(SYLVIE, hem === 'hem-safe'
+        ? 'This is my best apron. I put it on every time I wanted to read it.'
+        : w.has('washed-jaw') ? 'I’ve got mud on the ceiling. How did you get mud on my ceiling from all the way out there?'
+        : 'Every time that cat went through the flap I had my hand on the tap.');
+    }
     await breakfast(d, w);
     await chorus(d, w, {
       brannoch: 'I can mend a handle. I’ve got wire for that.',

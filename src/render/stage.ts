@@ -1,3 +1,4 @@
+import { queensHem } from './queens-hem';
 import { workCar } from '../story/work-car';
 import { showProof } from './proof';
 import { permissionSlip } from './permission';
@@ -1110,6 +1111,7 @@ export class Stage {
     if (typeof shot === 'object' && 'stationPrint' in shot) return this.insert(stationPrint(shot.stationPrint));
     if (typeof shot === 'object' && 'survey' in shot) return this.insert(purchaseOrder(shot.survey, shot.reading));
     if (shot === 'four-fares') return this.insert(fourFares());
+    if (typeof shot === 'object' && 'hem' in shot) return this.insert(queensHem(shot.hem, shot.sewn));
     if (shot === 'bag-contents') return this.insert(schoolThings());
     if (shot === 'bag-corner' || shot === 'bag-signed') return this.insert(underFlap(shot === 'bag-signed'));
     if (shot === 'separate-copies') return this.insert(separateCopies());

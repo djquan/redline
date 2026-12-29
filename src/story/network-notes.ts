@@ -96,7 +96,7 @@ const crossing: Record<Line, string> = {
   silver: 'Use Joe’s key to stop the gate for one minute.',
 };
 
-export type CityPicture = 'survey' | 'charcoal' | 'pica' | 'postage' | 'permission' | 'proof' | 'rubbing';
+export type CityPicture = 'hem' | 'survey' | 'charcoal' | 'pica' | 'postage' | 'permission' | 'proof' | 'rubbing';
 
 export function cityPapers(t: Tale) {
   const has = (key: string) => t.flags.includes(key);
@@ -140,6 +140,11 @@ export function cityPapers(t: Tale) {
     ? 'Joe Thursday has his kitchen back. Mrs. Glass kept the good pan.'
     : has('soup-witness') ? 'Joe Thursday, the twelfth guest, offered to be a witness against the club.'
     : 'The order book is closed. Joe Thursday kept the last slip for you. Twelve paid, twelve served.' });
+  if (has('hem-safe') || has('hem-water')) items.push({ icon: 'note', picture: 'hem', name: 'The Queen’s hem', text: has('washed-jaw')
+    ? 'Two knocks. Sylvie opened the main and you freed the jaw without risking the truck.'
+    : has('ada-home') ? 'Sylvie sewed your message inside her apron.'
+    : has('hem-safe') ? 'You sent word down the pipe to Number Six that Ada was safe.'
+    : 'Knock twice on a pipe on Plover Street. Sylvie will open the main for you.' });
   if (has('blue-ration')) items.push({ icon: 'note', name: 'Air rota', text: has('pumps-running')
     ? 'Fin crossed out the schedule. The river pumps enough air for both wards, all day.'
     : has('borrowed-air') ? 'The laundry on Eighth lent the wards enough air for the morning. Its dryers are out of service.'

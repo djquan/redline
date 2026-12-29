@@ -63,7 +63,20 @@ export const BLUE: Chapter['play'] = async (d, w) => {
     await d.crowd([queen]);
     await d.say(null, 'On the third bell, divers break the surface with a coil of green copper. One salutes with his feet.');
   } else if (tide.id === 'note') {
-    await d.say(null, 'You write LEFT on a strip of cloth. A long wait. Then, from the far end of the pipe, a careful quarter turn to the left.');
+    await d.look({ x: 9.65, y: 4.1 }, 0.49, { acting: { hem: 'hem-left' } });
+    await d.say(null, 'Fin tears a strip off her hem. You write LEFT on the silk and draw an arrow.');
+    const message = await d.choose(FIN, 'Anything for her on the other side? Mind you press hard. It’s a long way to that sink.', [
+      { id: 'hem-safe', text: '“Ada is safe.” Let her mum breathe too.' },
+      { id: 'hem-water', text: '“Two knocks for water.” Arrange a signal in case you need the pressure on the street.' },
+    ]);
+    const hem = message.id === 'hem-water' ? 'hem-water' : 'hem-safe';
+    w.flag(hem);
+    await d.look({ x: 9.65, y: 4.1 }, 0.49, { acting: { hem } });
+    await d.say(null, 'Fin feeds one end into the pipe. The current takes the rest.');
+    await d.look({ x: 9.65, y: 4.1 }, 0.49, { acting: { hem: 'tap' } });
+    await d.say(null, 'A long wait. Then, from the far end of the pipe, a careful quarter turn to the left.');
+    if (hem === 'hem-safe') await d.say(FIN, 'Listen. She’s still there. I think she’s crying.');
+    else await d.say(FIN, 'Feel that? She’s left the main full for you. Knock twice on any pipe on Plover Street. She’ll open it all the way.');
   } else if (tide.id === 'flap') {
     await d.look({ x: 6.35, y: 1 }, 0.54);
     await d.showObject('flap-free', true);
