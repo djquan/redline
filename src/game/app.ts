@@ -1237,6 +1237,8 @@ export class App {
           await orLeave(this.stage.millGate(visible, true));
         } else if (animate && item === 'school-run') {
           await orLeave(this.stage.schoolRun(visible, true));
+        } else if (animate && item === 'distance-mic' && visible) {
+          await orLeave(this.stage.raiseMicrophone());
         } else if (animate && item === 'train-cars') {
           await orLeave(this.stage.moveTrain(visible));
         } else if (item === 'train-doors' || item === 'rescue-door') {

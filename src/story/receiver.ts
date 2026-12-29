@@ -119,19 +119,25 @@ async function record(d: Director, w: World, em: Required<Speaker>, cast: Cast[]
   await d.meet(cast.slice(0, 1));
   await d.look({ x: 9, y: 2.3 }, 0.74);
   await d.say(null, 'The two ends of the tape knit themselves together. Through the glass you see Em waving both arms.');
+  await d.regroup([{ x: 12, y: 7 }, { x: 11, y: 7 }, { x: 10, y: 7 }, { x: 11, y: 8 }]);
   await d.say(em, 'Wait! You want a voice for the trains? You can have mine. One announcement. In return we both walk out of here.');
-  await d.say(operator, 'Selected recordings may be played at all stations. Indefinitely.');
+  await d.say({ ...operator, to: em }, 'Selected recordings may be played at all stations. Indefinitely.');
   await d.say(em, 'Indefinitely. Right. Better give me something we can stand to hear every morning.');
+  await d.look({ x: 10.2, y: 3.6 }, 0.51);
+  await d.showObject('distance-mic', true);
   const line = await d.choose(null, 'A small silver microphone comes out of the counter.', [
     { id: 'pa-doors', text: '“Tell them to look back.”' },
     { id: 'pa-seat', text: '“People are always losing things.”' },
   ]);
   w.flag(line.id);
+  await d.showObject('distance-live', true);
   await d.cue('ringback');
   await d.say(em, line.id === 'pa-doors' ? announcements['pa-doors'] : announcements['pa-seat']);
+  await d.showObject('distance-live', false);
   await d.say(null, 'Em lets out a little snort of laughter. The red light goes out.');
   await d.say(em, 'Did it get that last bit?');
-  await d.say(operator, 'Your message has been saved.');
+  await d.look({ x: 9, y: 2.3 }, 0.74);
+  await d.say({ ...operator, to: em }, 'Your message has been saved.');
   await d.meet([]);
 }
 

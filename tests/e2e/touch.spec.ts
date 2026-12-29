@@ -20238,10 +20238,10 @@ test('the defeat report counts damage Grandfather rewound and tells you how to s
 
 for (const doors of [true, false]) test('Please Hold · Em saves the party with a recording about ' + (doors ? 'doors' : 'seats'), async ({ page }) => {
   await page.setViewportSize(doors ? { width: 360, height: 620 } : { width: 740, height: 570 });
-  await openStory(page, 'receiver', tale([], w => {
+  await openStory(page, 'receiver', tale(doors ? [] : ['grukka', 'maren', 'pip'], w => {
     w.end('open'); w.tale.level = 10;
     for (const flag of ['saw-em', 'em-cut', 'called-zero']) w.flag(flag);
-  }), 84, { challenge: 'hard', reduceMotion: true });
+  }), 84, { challenge: 'hard', reduceMotion: doors });
   await reach(page, '[data-choice=cut-first]');
   await reach(page, '.dialogue:has-text("Use the white wire") .next');
   const loss = await passUntilDefeat(page);
@@ -20249,16 +20249,29 @@ for (const doors of [true, false]) test('Please Hold · Em saves the party with 
   expect(await lost(page, '.modal .panel')).toEqual([]);
   await page.getByRole('button', { name: 'Give Em the microphone' }).tap();
   await expect(page.locator('.dialogue')).toContainText('knit themselves together');
+  const mic = () => page.evaluate(() => {
+    const stand = window.redline.stage.world.getObjectByName('distance-mic');
+    return [stand?.visible, stand?.getObjectByName('distance-live')?.visible];
+  });
+  expect(await mic()).toEqual([false, false]);
+  await reach(page, '.dialogue:has-text("every morning") .next');
+  await expect(page.locator('[data-choice=pa-seat]')).toBeVisible();
+  expect(await mic()).toEqual([true, false]);
   const id = doors ? 'pa-doors' : 'pa-seat', words = doors ? 'look back before the doors close' : 'Things roll.';
   await reach(page, '[data-choice=' + id + ']');
   await expect(page.locator('.dialogue')).toContainText(words);
+  expect(await mic()).toEqual([true, true]);
   await page.reload();
   await page.getByRole('button', { name: /^Continue/ }).tap();
   await expect(page.locator('.dialogue')).toContainText(words);
+  expect(await mic()).toEqual([true, true]);
   expect(await page.evaluate(() => {
     const { stage } = window.redline;
     return [stage.units.has('extra-em'), stage.units.has('foe-0'), stage.world.getObjectByName('telephone-blind')?.visible];
   })).toEqual([true, true, false]);
+  await page.locator('.dialogue .next').tap();
+  await expect(page.locator('.dialogue')).toContainText('red light goes out');
+  expect(await mic()).toEqual([true, false]);
   await reach(page, '.dialogue:has-text("It ends in three") .next');
   expect(await page.evaluate(() => window.redline.stage.units.has('foe-0'))).toBe(false);
   await reach(page, '.dialogue:has-text("how to get home") .next');

@@ -7,6 +7,30 @@ function palette() {
   return { ink, red, jade, cream, walnut, brass, gold, paint: [ink, red, jade, cream, walnut, brass, gold] };
 }
 
+/** A ribbon microphone comes up through the counter for Em’s announcement. */
+function microphone() {
+  const stand = new THREE.Group(), ink = mat('#192439'), brass = mat('#cf8c43');
+  const silver = mat('#dce3e6', { metalness: 0.28, roughness: 0.36 });
+  cyl(stand, 0.28, 0.35, 0.14, 0, 0, 0, ink);
+  cyl(stand, 0.08, 0.13, 0.95, 0, 0.14, 0, silver);
+  for (const side of [-1, 1]) {
+    box(stand, 0.08, 0.55, 0.09, 0.4 * side, 0.98, 0, brass);
+    box(stand, 0.15, 0.1, 0.14, 0.36 * side, 1.49, 0, ink);
+  }
+  box(stand, 0.84, 0.08, 0.09, 0, 0.96, 0, brass);
+  box(stand, 0.56, 0.85, 0.38, 0, 1.15, 0, silver);
+  box(stand, 0.49, 0.61, 0.39, 0, 1.29, 0, ink);
+  for (let i = 0; i < 5; i++) box(stand, 0.52, 0.05, 0.41, 0, 1.34 + 0.12 * i, 0, silver);
+  box(stand, 0.09, 0.69, 0.42, 0, 1.24, 0, silver);
+  const light = cyl(stand, 0.12, 0.16, 0.18, 0, 2, 0, glow('#ed000c', 0.68));
+  light.name = 'distance-live';
+  light.visible = false;
+  stand.name = 'distance-mic';
+  stand.visible = false;
+  stand.position.set(1.2, 0.51, -0.39);
+  return batchSolids(stand, [ink, brass]);
+}
+
 /** The glass catches the light at the ends, leaving a clear space for the caller's face. */
 export function listeningWindow() {
   const g = new THREE.Group(), { brass, walnut, ink, jade, paint } = palette();
@@ -21,6 +45,7 @@ export function listeningWindow() {
     for (let i = 0; i < 2; i++) box(g, 0.81, 0.81, 0.08, 3.03 * side, 1.63 + i * 0.21, 0.1, i ? jade : brass).rotation.z = Math.PI / 4;
     for (let i = 0; i < 2; i++) box(g, 0.024, 2.89, 0.015, side * (1.77 + i * 0.21), 0.72, 0.07, pearl).rotation.z = -0.33;
   }
+  g.add(microphone());
   const blind = new THREE.Group();
   blind.name = 'telephone-blind';
   for (let i = 0; i < 14; i++) {

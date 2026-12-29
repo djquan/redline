@@ -1275,6 +1275,15 @@ export class Stage {
     if (lid) await this.transition(animate, 0.76, t => { lid.rotation.x = -1.95 * t; });
   }
 
+  async raiseMicrophone() {
+    const stand = this.set.getObjectByName('distance-mic');
+    if (!stand) return;
+    stand.visible = true;
+    const top = stand.position.y;
+    stand.position.y -= 2.18;
+    await this.transition(true, 0.55, t => { stand.position.y = top - 2.18 * (1 - t); });
+  }
+
   async switchboard(name: 'call-lamps' | 'call-receiver', animate: boolean) {
     if (!this.calls) return;
     if (name === 'call-lamps') return this.transition(animate, 1.47, this.calls.lights);
