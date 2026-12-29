@@ -122,6 +122,7 @@ import { performanceFor } from './acting';
 import type { Performance } from './performance';
 import { morningGifts } from './gifts';
 import { carryMotion, townHall } from './town-hall';
+import { purchaseOrder } from './half-house';
 import { fourFares, streetMap } from './fares';
 import { nightRegister } from './night-register';
 import { flagmanPrint } from './flagman';
@@ -1105,6 +1106,7 @@ export class Stage {
     if (typeof shot === 'object' && 'earlySunday' in shot) return this.insert(earlySunday(shot.earlySunday));
     if (typeof shot === 'object' && 'hillMap' in shot) return this.insert(hillMap(shot.hillMap));
     if (typeof shot === 'object' && 'stationPrint' in shot) return this.insert(stationPrint(shot.stationPrint));
+    if (typeof shot === 'object' && 'survey' in shot) return this.insert(purchaseOrder(shot.survey, shot.reading));
     if (shot === 'four-fares') return this.insert(fourFares());
     if (shot === 'street-map') return this.insert(streetMap());
     if (shot === 'noon-card') return this.insert(timeCard());

@@ -22373,3 +22373,51 @@ test('A seat by the door · the old notice, one empty stool and an ale for the s
   await talk.locator('.next').tap();
   await expect.poll(() => page.evaluate(() => !!window.redline.stage.world.getObjectByName('last-ale'))).toBe(false);
 });
+
+for (const [width, height, lines, pick, result] of [
+  [350, 602, ['blue', 'green'], 'write', 'heart in the coffee'],
+  [740, 360, ['silver', 'orange'], 'pip', 'brass key into my hand'],
+  [390, 720, ['orange', 'green'], 'lift', 'under the stairs'],
+] as const) test('Half a House · ' + pick, async ({ page }) => {
+  await page.setViewportSize({ width, height });
+  await openStory(page, 'halfway', tale(['pip', 'maren'], w => {
+    w.end('open');
+    w.tale.level = 4;
+    for (const line of lines) w.flag('punch-' + line);
+  }), 72, { reduceMotion: pick !== 'lift' });
+  const talk = page.locator('.dialogue:visible');
+  const visible = (name: string) => page.evaluate(id => !!window.redline.stage.world.getObjectByName(id)?.visible, name);
+  await expect(talk).toContainText('a bit of a kitchen');
+  await expect.poll(() => visible('kitchen-scrap')).toBe(true);
+  for (const line of ['blue', 'green', 'orange', 'silver']) {
+    expect(await visible('kitchen-' + line)).toBe(lines.some(l => l === line));
+  }
+  await reach(page, '.dialogue:has-text("'+(pick === 'pip' ? 'thin air' : 'stove stood')+'") .next');
+  await expect(talk).toContainText('working its way out');
+  expect(await visible('kitchen-scrap')).toBe(true);
+  await page.locator('[data-choice=' + pick + ']').tap();
+  await expect(talk).toContainText(result);
+  expect(await visible('kitchen-scrap')).toBe(false);
+  expect(await visible('survey-' + pick)).toBe(true);
+  if (pick === 'write') {
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+    await expect(talk).toContainText(result);
+    expect(await visible('survey-write')).toBe(true);
+  }
+  await talk.locator('.next').tap();
+  await expect(talk).toContainText('Compulsory purchase.');
+  expect(await visible('survey-' + pick)).toBe(true);
+  if (pick === 'lift') {
+    await page.getByRole('button', { name: 'Pack', exact: true }).tap();
+    const pack = page.locator('.pack');
+    await pack.getByRole('button', { name: 'Story', exact: true }).tap();
+    const plan = pack.locator('.souvenir', { hasText: 'Floor plan of Number Six' });
+    await expect(plan).toContainText('kitchen wall');
+    await plan.locator('.pack-info canvas').scrollIntoViewIfNeeded();
+    await expect(plan.locator('.pack-info canvas')).toBeInViewport();
+    await pack.getByRole('button', { name: 'Close', exact: true }).tap();
+  }
+  await talk.locator('.next').tap();
+  await expect.poll(() => visible('survey-' + pick)).toBe(false);
+});

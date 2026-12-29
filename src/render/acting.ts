@@ -1,3 +1,4 @@
+import { halfHouse } from './half-house';
 import { playFetch } from './fetch';
 import { firstBite } from './club';
 import { testimony } from './town-hall';
@@ -353,6 +354,7 @@ function onTheTrain(at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, her
 export function performanceFor(shot: ActingShot, at: THREE.Vector3, cast: ReadonlyMap<string, Performer>, hero: string, set: THREE.Object3D): Performance | undefined {
   const player = cast.get(hero), elf = cast.get('ilyrene')?.actor, dean = cast.get('foe-0')?.actor;
   if (typeof shot === 'object') {
+    if ('kitchen' in shot) return closeUp(cast, [], halfHouse(shot.kitchen, shot.raised, at, set));
     if ('pulling' in shot) return takeHold(at, cast, shot.pulling);
     if ('eleven' in shot) return elevenOff(at, cast, [hero, ...shot.eleven], set);
     if ('farewell' in shot) return farewell(shot.farewell, at, cast);

@@ -96,11 +96,13 @@ const crossing: Record<Line, string> = {
   silver: 'Use Joe’s key to stop the gate for one minute.',
 };
 
-export type CityPicture = 'charcoal' | 'pica' | 'postage' | 'permission' | 'proof' | 'rubbing';
+export type CityPicture = 'survey' | 'charcoal' | 'pica' | 'postage' | 'permission' | 'proof' | 'rubbing';
 
 export function cityPapers(t: Tale) {
   const has = (key: string) => t.flags.includes(key);
   const items: { icon: string; name: string; text: string; picture?: CityPicture }[] = companionFavors(t).map(({ icon, name, who, text }) => ({ icon, name: name + ' · ' + who, text }));
+  if (has('half-plan')) items.push({ icon: 'note', picture: 'survey', name: 'Floor plan of Number Six',
+    text: 'Red pencil marks the kitchen wall that holds up the house. Someone circled a door under the stairs.' });
   const link = service(t.flags);
   if (has('found-mail')) items.push({ icon: 'note', name: 'A letter for Mum', picture: 'postage',
     text: has('letter-mum') ? 'Mila asked for a jar of her mother’s laughter. She got to hear it in person.'

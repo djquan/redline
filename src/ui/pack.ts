@@ -1,4 +1,5 @@
 import { HEADINGS, SECTIONS } from '../story/kettle-book';
+import { floorPlan } from '../render/survey';
 import { blueProof } from '../render/proof';
 import { permissionSlip } from '../render/permission';
 import { permission } from '../story/permission';
@@ -123,8 +124,8 @@ export function pack(w: World, close: () => void, save: (() => void) | null, not
       papers.set(item.picture, print);
       print.setAttribute('aria-hidden', 'true');
       entry.append(print);
-    } else if (item.picture === 'flagman' || item.picture === 'snails') {
-      const print = papers.get(item.picture) ?? (item.picture === 'flagman'
+    } else if (item.picture === 'flagman' || item.picture === 'snails' || item.picture === 'survey') {
+      const print = papers.get(item.picture) ?? (item.picture === 'survey' ? floorPlan() : item.picture === 'flagman'
         ? flagmanPrint(w.has('empty-print'))
         : snailTransfer(w.has('snail-red'), w.has('snail-express'), w.has('party-nico')));
       papers.set(item.picture, print);

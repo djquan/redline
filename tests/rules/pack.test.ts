@@ -295,3 +295,14 @@ test('the Station Master’s Whistle or its receipt lets Biscuit sign Milo’s d
   expect(storyItems(w.tale).filter(i => i.icon === 'portrait').map(i => i.name)).toEqual(['Milo and Biscuit’s drawing']);
   expect(storyItems(w.tale).some(i => i.icon === 'paw')).toBe(false);
 });
+
+test('the floor plan stays with the party who pulled it out of the ground', () => {
+  const plan = (action: string) => {
+    const w = start();
+    w.flag(action);
+    return storyItems(w.tale).find(item => item.name === 'Floor plan of Number Six');
+  };
+  expect(plan('half-note')).toBeUndefined();
+  expect(plan('half-key')).toBeUndefined();
+  expect(plan('half-plan')).toMatchObject({ picture: 'survey', text: expect.stringContaining('kitchen wall') });
+});
