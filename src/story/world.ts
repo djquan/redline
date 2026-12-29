@@ -1,3 +1,4 @@
+import type { Ledger } from './kettle-book';
 import { STAMPS, stampText } from '../rules/stamps';
 import { recipeFor } from './recipes';
 import { gear, type Find } from './pack';
@@ -17,7 +18,7 @@ export type Heart = 'none' | 'spark' | 'together' | 'over';
 export interface Bond { standing: Standing; regard: number; heart: Heart }
 
 /** Everything the story remembers. Plain data, so a save is a copy of it. */
-export interface Tale { aid?: Aid; pack?: Find[]; equipped?: Record<string, string>; letter?: CarriedLetter; teacher?: Mate; you: Build; bonds: Record<Mate, Bond>; flags: string[]; slain: string[]; /** Living people who died near the line since you got off it. */ aboard: number; silver: number; falls: number; /** The level of everyone with you, and what each of them learned on the way there. */ level: number; learned: Record<string, string[]>; finds: Record<string, string[]>; /** What you did that people will remember, oldest first. */ deeds: string[]; ending: string | null }
+export interface Tale { ledger?: Ledger; aid?: Aid; pack?: Find[]; equipped?: Record<string, string>; letter?: CarriedLetter; teacher?: Mate; you: Build; bonds: Record<Mate, Bond>; flags: string[]; slain: string[]; /** Living people who died near the line since you got off it. */ aboard: number; silver: number; falls: number; /** The level of everyone with you, and what each of them learned on the way there. */ level: number; learned: Record<string, string[]>; finds: Record<string, string[]>; /** What you did that people will remember, oldest first. */ deeds: string[]; ending: string | null }
 
 /** Companions who go with you at once. */
 export const ALONG = 3;

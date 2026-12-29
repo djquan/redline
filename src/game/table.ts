@@ -1,6 +1,6 @@
 import { cloud, CloudLink, codeLength } from './cloud';
 import type { Answer } from '../rules/encounter';
-import { validPack } from '../story/pack';
+import { validLedger, validPack } from '../story/pack';
 import type { Entry } from '../story/journal';
 import { type Trail, playable, validEntry } from './saved';
 import type { SavedFight } from './timeline';
@@ -28,7 +28,7 @@ export function readNote(text: string): Note | null {
     switch (x?.t) {
       case 'hello': return typeof x.who === 'string' && typeof x.name === 'string' && typeof x.build === 'string' ? x : null;
       case 'here': case 'gone': return typeof x.who === 'string' ? x : null;
-      case 'tale': return (x.chapter === null || typeof x.chapter === 'string') && entries(x.trail?.entries) && Array.isArray(x.trail.luck) && x.trail.tale?.you ? x : null;
+      case 'tale': return (x.chapter === null || typeof x.chapter === 'string') && entries(x.trail?.entries) && Array.isArray(x.trail.luck) && x.trail.tale?.you && validLedger(x.trail.tale.ledger) ? x : null;
       case 'gear': return typeof x.chapter === 'string' && x.equipped && typeof x.equipped === 'object'
         && !Array.isArray(x.equipped) && Object.values(x.equipped).every(v => typeof v === 'string') ? x : null;
       case 'beat': return ordinal(x.n) && entries(x.before) && validEntry(x.e) ? x : null;

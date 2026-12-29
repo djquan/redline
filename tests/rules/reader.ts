@@ -76,7 +76,9 @@ export async function read(seed: number, o: { play?: Play; fullCampaign?: boolea
       choose: async (who, line, choices) => {
         beat(); speaks(who); clean(line); for (const c of choices) { clean(c.text); if (c.why) clean(c.why); }
         if (!choices.length || new Set(choices.map((c) => c.id)).size !== choices.length) wrong(`bad choices for ${line}`);
-        const want = o.lean?.(choices, world), c = choices.find((x) => x.id === want) ?? choices[Math.floor(roll() * choices.length)]!;
+        // A full read includes every optional epilogue page. Listening
+        // preferences shouldn't consume a roll from the next act.
+        const want = o.lean?.(choices, world) ?? 'ledger-all', c = choices.find((x) => x.id === want) ?? choices[Math.floor(roll() * choices.length)]!;
         return c.check ? { id: c.id, passed: roll() < luck, by: toCreature(world.you) } : { id: c.id };
       },
       roam: async (spots) => {

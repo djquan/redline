@@ -1,3 +1,4 @@
+import { HEADINGS, SECTIONS } from '../story/kettle-book';
 import { blueProof } from '../render/proof';
 import { permissionSlip } from '../render/permission';
 import { permission } from '../story/permission';
@@ -52,6 +53,20 @@ export function pack(w: World, close: () => void, save: (() => void) | null, not
   const papers = new Map<string, HTMLCanvasElement>();
   const photos = new Map<string, Promise<HTMLCanvasElement>>();
   function souvenir(item: ReturnType<typeof storyItems>[number] & { stamp?: Stamp }) {
+    const book = item.ledger;
+    if (book) {
+      return h('article', { class: 'souvenir kettle-ledger', 'data-icon': item.icon },
+        h('header', {}, h('b', {}, item.name), h('span', {}, item.text)),
+        SECTIONS.filter(key => book[key].length).map(key => {
+          const section = h('details', { 'data-section': key },
+            h('summary', {}, HEADINGS[key], h('span', {}, book[key].length)),
+            book[key].map(line => h('p', {}, line)));
+          section.addEventListener('toggle', () => {
+            if (section.open) section.scrollIntoView({ block: 'start' });
+          });
+          return section;
+        }));
+    }
     if (item.dish) {
       const { id, by, method, improvement, dedication } = item.dish;
       return h('div', { class: 'souvenir recipe', 'data-icon': item.icon },

@@ -22196,3 +22196,49 @@ for (const [width, height] of [[350, 598], [730, 380], [704, 850]] as const) tes
   await reach(page, '.dialogue:has-text("Doors opening") .next');
   await expect(talk).toContainText('Your left glove is caught in the door');
 });
+
+for (const [part, width, height] of [
+  ['company', 350, 594], ['towns', 730, 380], ['post', 704, 850], ['later', 344, 545], ['all', 933, 610],
+] as const) test('The Kettle ledger · ' + part, async ({ page }) => {
+  await page.setViewportSize({ width, height });
+  await openStory(page, 'doors', tale(['maren', 'pip', 'brannoch'], w => {
+    w.tale.level = 4;
+    for (const key of ['biscuit-print', 'sent-knight', 'orchard-order', 'jules-stairs', 'may-free']) w.flag(key);
+  }), 7, { largeText: true, reduceMotion: true });
+  await reach(page, '[data-choice=break]');
+  await reach(page, '[data-choice=ledger-' + part + ']');
+  const first = { all: 'Maren had thirty-one names', company: 'Maren had thirty-one names',
+    towns: 'Denise Okafor still opens', post: 'purple paw', later: 'long table' }[part];
+  const talk = page.locator('.dialogue:visible');
+  await expect(talk).toContainText(first);
+  if (part === 'company') {
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+    await expect(talk).toContainText(first);
+  }
+  const next = page.locator('.dialogue:visible .next');
+  const onward = page.getByRole('button', { name: /Continue to Act II/ });
+  for (let i = 0; i < 24; i++) {
+    await next.or(onward).first().waitFor();
+    if (await onward.isVisible()) break;
+    await next.tap();
+  }
+  await onward.tap();
+  await expect(talk).toContainText('Three weeks later');
+  const data = await saved(page);
+  expect(data.tale.ending).toBe('dark');
+  const history = data.chapters.at(-1)!.history.flatMap(e => e.lines).join(' ');
+  await page.locator('.open-pack').tap();
+  await page.locator('.pack-views').getByRole('button', { name: 'Story', exact: true }).tap();
+  const book = page.locator('.kettle-ledger');
+  await expect(book).toBeVisible();
+  for (const [key, phrase] of [['company', 'Maren had thirty-one names'], ['towns', 'Denise Okafor still opens'], ['post', 'purple paw']] as const) {
+    expect(history.includes(phrase)).toBe(part === key || part === 'all');
+    const pageOfBook = book.locator('[data-section=' + key + ']');
+    await pageOfBook.locator('summary').tap();
+    await expect(pageOfBook.locator('p').first()).toContainText(phrase);
+    await expect(pageOfBook.locator('p').first()).toBeInViewport();
+    await pageOfBook.locator('summary').tap();
+    await expect(pageOfBook.locator('p').first()).toBeHidden();
+  }
+});

@@ -1579,6 +1579,22 @@ canvas[data-stamp] { width: 21px; height: 21px; margin-right: 5px; vertical-alig
 .souvenir { display: flex; align-items: start; gap: 12px; border-top: 1px solid var(--edge); padding: 10px 0; }
 .souvenir .pack-info { margin: 0; padding: 0; border: 0; min-width: 0; }
 .souvenir canvas:not([data-stamp], [data-dish]) { display: block; margin: 12px auto 5px; width: min(100%, 300px); height: auto; box-shadow: 0 3px 7px #09091180; }
+.souvenir.kettle-ledger {
+  display: block; margin: 10px 0; padding: 7px 8px 8px 13px;
+  background: linear-gradient(90deg, #492223, #893c31 7px, #351819 9px, #6d302b 12px, #50211f);
+  border: 1px solid #bf8051; border-radius: 4px 9px 9px 4px;
+  box-shadow: inset 0 -3px 0 #331919;
+}
+.kettle-ledger header { padding: 11px 5px; margin-bottom: 7px; color: #ffdfa3; text-align: center; border: 1px solid #c79756; }
+.kettle-ledger header b { display: block; font: 700 23px/1.1 var(--caps); }
+.kettle-ledger header span { font: italic 16px/1.25 var(--tale); }
+.kettle-ledger details { color: #382015; background: linear-gradient(92deg, #d3b993, #fff1ce 6%, #f6e4be); }
+.kettle-ledger summary { cursor: pointer; min-height: 48px; padding: 13px 12px; border-bottom: 1px solid #86583566; font: 700 16px/1.3 var(--sign); }
+.kettle-ledger summary span { float: right; color: #80422b; margin-left: 4px; }
+.kettle-ledger summary:focus-visible { outline: 3px solid #ac4924; outline-offset: -4px; }
+.kettle-ledger p { margin: 0 14px; padding: 12px 0; border-bottom: 1px solid #86583542; font: 400 18px/1.42 var(--tale); }
+.large-text .kettle-ledger p { font-size: 21px; }
+.large-text .kettle-ledger summary { font-size: 18px; }
 .souvenir.recipe { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .recipe-bark {
   padding: 14px 19px 17px; color: #422517; font: 400 17px/1.32 var(--tale);

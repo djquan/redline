@@ -1,3 +1,4 @@
+import { type Ledger, SECTIONS } from './kettle-book';
 import { partyGame } from './playground';
 import { cityPapers, type CityPicture } from './network-notes';
 import { ticketText } from './plover';
@@ -66,7 +67,8 @@ interface RecipeCard {
 /** These descriptions only reveal what the party has learned so far. */
 export function storyItems(tale: Tale) {
   const has = (key: string) => tale.flags.includes(key);
-  const items: { icon: string; picture?: 'pool' | 'birthday' | 'school' | 'street' | 'flagman' | 'snails' | CityPicture; dish?: RecipeCard; game?: ReturnType<typeof partyGame>; name: string; text: string }[] = [];
+  const items: { icon: string; ledger?: Ledger; picture?: 'pool' | 'birthday' | 'school' | 'street' | 'flagman' | 'snails' | CityPicture; dish?: RecipeCard; game?: ReturnType<typeof partyGame>; name: string; text: string }[] = [];
+  if (tale.ledger) items.push({ icon: 'ledger', ledger: tale.ledger, name: 'The Kettle ledger', text: 'After closing · The night of the 8:47' });
   if (has('snail-solved')) items.push({ icon: 'route', picture: 'snails', name: 'Snail transfer',
     text: (has('snail-express') ? 'Three moves. Express service.' : 'Local service. Stops on request.') +
       (has('snail-conductor') ? ' Conductor, one Tin Snail.' : '') +
@@ -290,7 +292,13 @@ export const validSpoils = (s: Spoils) => Array.isArray(s?.drops) && validScene(
   && (s.chest === undefined || (known(s.chest) && !s.drops.includes(s.chest))) && new Set(s.drops).size === s.drops.length
   && validStamps(s.stamps, s.chest ? [...s.drops, s.chest] : s.drops);
 
+export function validLedger(book: Ledger | undefined) {
+  return book === undefined || (!!book && SECTIONS.every(k => Array.isArray(book[k]) && book[k].length <= 24 &&
+    book[k].every(line => typeof line === 'string' && line.length > 0 && line.length <= 512)));
+}
+
 export function validPack(t: Tale) {
+  if (!validLedger(t.ledger)) return false;
   const { pack = [], equipped = {} } = t;
   return Array.isArray(pack) && pack.length <= SHARED_FINDS.length && pack.every(f => known(f?.id) && (f.stamp === undefined || isStamp(f.stamp)) && validScene(f.scene) && SOURCES.includes(f.source))
     && new Set(pack.map(f => f.id)).size === pack.length && !!equipped && typeof equipped === 'object' && !Array.isArray(equipped)
