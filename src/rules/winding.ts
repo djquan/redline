@@ -9,6 +9,7 @@ export class Winding {
   recovered = 0;
 
   jammed(clock: Creature) { return this.stopped.has(clock); }
+  limit(clock: Creature) { return Math.ceil(clock.maxHp / 5); }
 
   start(e: Encounter) {
     this.stopped.clear();
@@ -18,22 +19,23 @@ export class Winding {
     }
   }
 
-  private pending(clock: Creature) {
+  pending(clock: Creature) {
+    if (!alive(clock)) return 0;
     const lost = (this.clocks.get(clock) ?? clock.hp) - clock.hp;
-    return Math.max(0, Math.min(lost, Math.ceil(clock.maxHp / 5)));
+    return Math.max(0, Math.min(lost, this.limit(clock)));
   }
 
   *rewind(e: Encounter): Flow {
     for (const clock of this.clocks.keys()) {
       const amount = this.pending(clock);
-      if (alive(clock) && amount) {
+      this.clocks.delete(clock);
+      if (amount) {
         yield e.float(clock, 'Rewind', 'bad');
         const before = clock.hp;
         yield* e.heal(clock, amount, 'Rewind');
         this.recovered += clock.hp - before;
       }
     }
-    this.clocks.clear();
   }
 
   private nearest(e: Encounter, hero: Creature) {

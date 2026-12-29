@@ -31,6 +31,26 @@ test('Grandfather winds back only damage taken this round, up to a fifth of his 
   expect(clock.hp).toBe(0);
 });
 
+test('the striped part of the clock shows only health still due back this round', () => {
+  const { e, clock, spare, pip } = diningRoom();
+  clock.hp -= 7;
+  e.winding.start(e);
+  expect(e.winding.pending(clock)).toBe(0);
+  clock.hp -= 5;
+  expect(e.winding.pending(clock)).toBe(5);
+  clock.hp -= 12;
+  expect(e.winding.pending(clock)).toBe(Math.ceil(clock.maxHp / 5));
+  spare.hp = 0;
+  expect(e.winding.pending(spare)).toBe(0);
+  act(e, pip, 'jam-clock');
+  expect(e.winding.pending(clock)).toBe(0);
+  e.winding.start(e);
+  clock.hp -= 14;
+  for (const step of e.winding.rewind(e)) {
+    if ('event' in step && step.event.t === 'healed') expect(e.winding.pending(clock)).toBe(0);
+  }
+});
+
 test('one fork jams the nearest clock in sight for the whole round, even before the first hit', () => {
   const { e, pip, clock, spare, fork } = diningRoom();
   expect(fork()?.blocked).toBeNull();

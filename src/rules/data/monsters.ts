@@ -82,7 +82,7 @@ const otherLines: MonsterDef[] = [
       atk('Watch chain', 9, '1d6+2', 'slashing', 'unarmed', { range: 30, reload: 0, onHit: 'reel' })],
     feats: [], immune: ['disease', 'poison', 'bleed', 'mental'], weak: { electricity: 6 },
     vision: 'darkvision', role: 'brute', world: 'old', body: 'grandfather',
-    desc: 'A clock that takes back damage each round, up to a fifth of its health. Jam it under Gear within 30 feet. Weak to electricity.' },
+    desc: 'The clock takes back the striped part of its health each round. Use Gear → Jam clock within 30 feet to stop it. Weak to electricity.' },
   { id: 'night-shift', name: 'Night Shift', level: 3, size: 'large', traits: ['construct', 'mindless'],
     hp: 55, ac: 18, fort: 11, ref: 6, will: 7, perception: 8, speed: 20, abil: [5, 1, 4, -5, 1, 0], skills: { athletics: 10 },
     attacks: [atk('Clinker', 10, '1d8+4', 'bludgeoning', 'reach unarmed', { extra: [{ dice: '1d4', type: 'fire' }] }),

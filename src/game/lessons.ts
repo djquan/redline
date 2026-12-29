@@ -36,7 +36,7 @@ export const LESSONS: Record<string, Lesson> = {
   },
   winding: {
     title: 'Stop the clock',
-    text: () => 'Grandfather heals up to a fifth of his health each round. One hero within 30 feet can use Gear → Jam clock to stop it for that round.',
+    text: () => 'Grandfather gets the striped part of his health back at round end. Use Gear → Jam clock within 30 feet to stop him for one round.',
     when: e => e.creatures.some(c => c.look.body === 'grandfather' && alive(c)),
   },
   'time-cards': {

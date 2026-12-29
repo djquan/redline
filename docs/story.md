@@ -200,7 +200,7 @@ If you showed Salt the receipt and brought him to class, stay after he speaks to
 | Blue | Conduct the choir, send the divers or try the schoolyard rhyme. If you light both lamps, free rays by hand or let Fin guide one out each round. When the channel clears, use Ring ahead under Skills to call the next one early. | Swim under the gate. |
 | Green | Help Leon steer the walking orchard. | Cross on the roots. |
 | Orange | Bring the turbine online. Look for a way to clock the night shift out. | Power the lift. Look under Rosa’s boot for the vent. |
-| Silver | Borrow an hour. Ask about missed lunch breaks to challenge Grandfather. Use **Gear → Jam clock** to stop him healing. | Hold the gate in place. |
+| Silver | Borrow an hour. Ask about missed lunch breaks to challenge Grandfather. He gets the striped part of his health back at round end. Use **Gear → Jam clock** within 30 feet to stop him for one round. | Hold the gate in place. |
 
 Get every bell ray home alive and Fin will ask you to name the smallest one. Keep her silver bell. When the line breaks in **Keep Talking**, ring once to call her. She’ll lead the eels away.
 

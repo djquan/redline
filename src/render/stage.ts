@@ -2244,7 +2244,18 @@ export class Stage {
     this.fourth?.leave(u.actor);
     u.actor.dispose(); u.plate.remove(); u.pointer.remove(); this.units.delete(id);
   }
-  setHealth(id: string, share: number) { const u = this.units.get(id); if (u) { u.fill.style.width = `${share * 100}%`; u.plate.classList.toggle('low', share < 0.35); u.plate.classList.toggle('gone', share <= 0 && u.side === 'foe'); } }
+  setHealth(id: string, share: number, rewind = 0) {
+    const u = this.units.get(id);
+    if (!u) return;
+    u.fill.style.width = `${share * 100}%`;
+    u.plate.classList.toggle('low', share < 0.35);
+    u.plate.classList.toggle('gone', share <= 0 && u.side === 'foe');
+    u.plate.classList.toggle('rewinding', rewind > 0);
+    if (rewind > 0) {
+      u.plate.style.setProperty('--hp', String(share));
+      u.plate.style.setProperty('--rewind', String(rewind));
+    }
+  }
   private returnTo?: Unit;
   private leader?: Unit;
   setActive(id: string | null) {

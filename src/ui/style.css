@@ -46,6 +46,14 @@ kbd { font: 700 11px/1 var(--sign); color: var(--muted); margin-left: 8px; }
 .plate i { display: block; height: 100%; background: var(--good); }
 .plate.foe i { background: var(--red-lit); }
 .plate.low i { background: #ffb03c; }
+.rewinding::after {
+  content: ''; position: absolute; inset-block: 0; left: calc(var(--hp) * 100%); width: calc(var(--rewind) * 100%);
+  background: repeating-linear-gradient(120deg, #ffd676 0 2px, #624015 2px 4px);
+}
+.dossier .hp { display: block; }
+.hp.rewinding { isolation: isolate; }
+.hp.rewinding::after { z-index: -1; opacity: .55; }
+.clock-due { color: var(--gold); font-weight: 700; }
 .plate.gone, .calm .plate, .calm .pointer { display: none; }
 .pointer { --rim: #ff776a; position: absolute; left: 0; top: 0; width: 44px; height: 44px; min-height: 0; padding: 0; border: 0; background: transparent; pointer-events: auto; color: #fff; text-shadow: 0 1px 2px #000; }
 .pointer.leader { --rim: var(--gold); }
@@ -944,7 +952,8 @@ button.waiting { border-color: transparent; } .waiting small { display: block; m
 }
 
 /* Direct strike previews take the place of the action list, leaving the target on the map. */
-@media (max-width: 540px), (min-width: 700px) and (max-width: 1100px) and (max-height: 720px) and (orientation: landscape) {
+@media (max-width: 540px), (min-width: 700px) and (max-width: 1100px) and (max-height: 720px) and (orientation: landscape),
+  (max-width: 1100px) and (min-height: 721px) and (max-height: 900px), (orientation: portrait) and (max-height: 720px) {
   .hud.touch:has(.tip:not([hidden]) > .hp ~ .commit .cancel-preview) .bar :is(.acts, .more-actions, .tabs, .luck, .row, .hint) { visibility: hidden; }
   .touch .tip:has(> .hp):has(.cancel-preview) {
     left: auto; right: 0; bottom: 0; transform: none; width: var(--side, 100%);
@@ -952,6 +961,9 @@ button.waiting { border-color: transparent; } .waiting small { display: block; m
     padding-bottom: calc(10px + var(--sab)); background: var(--panel); border-width: 1px 0 0; border-radius: 0;
   }
   .touch .tip:has(> .hp):has(.cancel-preview) .commit { bottom: calc(8px + var(--sab)); }
+  @media (min-width: 541px) and (min-height: 721px), (min-width: 541px) and (orientation: portrait) {
+    .touch .tip:has(> .hp):has(.cancel-preview) { min-height: var(--lift); }
+  }
 }
 
 /* Controls in a column of their own, whichever way the screen got one */

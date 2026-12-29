@@ -28,6 +28,19 @@ function labelFor(player: Controller) {
   return player.away ? `${name} · ${player.away} away` : name;
 }
 
+function healthBar(e: Encounter, c: Creature) {
+  const rewind = e.winding.pending(c);
+  return h('span', { class: rewind ? 'hp rewinding' : 'hp',
+    style: `--hp:${c.hp / c.maxHp};--rewind:${rewind / c.maxHp}` }, `${c.hp} / ${c.maxHp}`);
+}
+
+function rewindNotice(e: Encounter, c: Creature) {
+  if (c.look.body !== 'grandfather' || c.side !== 'foe' || !alive(c)) return '';
+  if (e.winding.jammed(c)) return h('span', { class: 'good' }, 'Jammed · No rewind this round');
+  const due = e.winding.pending(c);
+  return h('span', { class: 'clock-due' }, `Rewind ${due ? '+' + due : 'up to ' + e.winding.limit(c)} HP at round end`);
+}
+
 function actionArt(a: Action, c: Creature) {
   if (a.spell) return spellArt(SPELLS[a.spell]!);
   if (a.id === 'signature') return moveArt(c.teacher ?? c.id);
@@ -391,7 +404,8 @@ export class Hud {
     if (lamp) this.tip(null);
     this.card.dataset.id = c.id;
     this.card.replaceChildren(
-      h('header', {}, this.faceOf('card', c), h('div', {}, h('h2', {}, c.name), h('p', {}, c.about ?? `Level ${c.level}`), h('span', { class: 'hp', style: `--hp:${c.hp / c.maxHp}` }, `${c.hp} / ${c.maxHp}`)), h('button', { class: 'quiet', 'data-back': true, 'aria-label': 'Close' }, '✕')),
+      h('header', {}, this.faceOf('card', c), h('div', {}, h('h2', {}, c.name), h('p', {}, c.about ?? `Level ${c.level}`), healthBar(this.e!, c)), h('button', { class: 'quiet', 'data-back': true, 'aria-label': 'Close' }, '✕')),
+      rewindNotice(this.e!, c),
       triage(this.e!, c, lamp) ?? '',
       player ? h('p', { class: 'pilot' }, player.mine ? 'You play this hero.' : `${player.by} plays this hero.`, player.away && ` Covering for ${player.away} until they return.`) : '',
       c.guest ? h('p', { class: 'pilot' }, this.e!.goal.kind === 'hold' && this.e!.goal.guard === c.id
@@ -507,7 +521,7 @@ export class Hud {
     this.tipBox.hidden = false;
     const odds = p && h('div', { class: 'odds' }, p.kind === 'attack' ? [h('strong', {}, percent(p.odds[0] + p.odds[1])), h('span', {}, `${p.title === 'medicine' ? 'to succeed' : 'to hit'}, ${percent(p.odds[0])} critical`)] : [h('strong', {}, percent(p.odds[0] + p.odds[1])), h('span', {}, `they fail, ${percent(p.odds[0])} critically`)]);
     const changes = p?.damage ? impactOf(c, p) : '';
-    this.tipBox.replaceChildren(h('b', {}, c.name), h('span', { class: 'hp', style: `--hp:${c.hp / c.maxHp}` }, `${c.hp} / ${c.maxHp}`), odds ?? '', effect ? h('span', { class: 'effect' }, effect) : '',
+    this.tipBox.replaceChildren(h('b', {}, c.name), healthBar(this.e!, c), rewindNotice(this.e!, c), odds ?? '', effect ? h('span', { class: 'effect' }, effect) : '',
       p?.damage ? h('span', { class: 'effect' }, expectedDamage(c, p)) : '',
       changes ? h('span', { class: 'impact' }, changes) : '', p?.also ? h('span', { class: 'effect' }, p.also) : '',
       p ? h('small', {}, [p.kind === 'attack' ? `${p.title} ${signed(p.bonus)} vs ${p.dc}` : `Their ${p.save ? SAVE_NAMES[p.save] : 'save'} ${signed(p.bonus)} vs DC ${p.dc}`, ...(p.notes ?? [])].join(', ')) : '', !p && why ? h('em', {}, why) : '', ...warn.map((l) => h('em', {}, l)), c.side === 'foe' ? h('small', { class: 'traits' }, targetTraits(c, p).join('. ')) : '', h('span', { class: 'tags' }, conditionsOf(c).map((x) => h('i', { class: x.good ? 'good' : 'bad' }, x.label))));

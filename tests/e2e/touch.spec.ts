@@ -20594,8 +20594,16 @@ test('the Long Table · challenge Grandfather and jam his pendulum across a relo
   await expect(page.locator('.pointer.leader')).toBeHidden();
   const at = await page.evaluate(p => window.redline.stage.screenOf(p), corner);
   await page.touchscreen.tap(at.x, at.y);
+  await expect(page.locator('.tip:visible')).toContainText('Rewind up to');
+  await expect.poll(() => page.locator('.tip').evaluate(tip =>
+    tip.getBoundingClientRect().top - document.querySelector('.bar')!.getBoundingClientRect().top)).toBeLessThanOrEqual(1);
   await expect(page.locator('.tip:visible')).toContainText('Grandfather');
   await settled(page);
+  expect(await page.evaluate(() => {
+    const { stage } = window.redline;
+    const p = stage.project(stage.middle('foe-0'));
+    return document.elementFromPoint(p.x, p.y)?.tagName;
+  })).toBe('CANVAS');
   await expect(page.locator('.pointer.leader')).toBeHidden();
   await page.locator('.tip .cancel-preview').tap();
   await page.setViewportSize({ width: 360, height: 716 });
@@ -20701,18 +20709,51 @@ test('a thrown fork stops the hands until the next round', async ({ page }) => {
   await expect.poll(async () => (await mechanism()).key).not.toBe(0);
 });
 
-test('the defeat report counts damage Grandfather rewound and tells you how to stop him', async ({ page }) => {
-  await trainingFight(page, {
+async function hitGrandfather(page: Page) {
+  const resume = await trainingFight(page, {
     scene: 'annuity', time: 'night', seed: 1, challenge: 'normal', goal: { kind: 'leader', id: 'foe-0' },
     party: [{ build: PREMADES.find(p => p.id === 'maren')!, at: { x: 9, y: 6 } }],
     foes: [{ id: 'grandfather', at: { x: 10, y: 6 } }],
   });
   await page.setViewportSize({ width: 760, height: 710 });
   await playAction(page);
-  const end = page.locator('.end:visible');
   await expect.poll(() => page.evaluate(() => window.redline.battle!.e.get('foe-0').hp)).toBe(38);
+  const plate = page.locator('.plate.foe:has(.target-name)');
+  const stripe = () => plate.evaluate(el => {
+    const style = getComputedStyle(el, '::after');
+    return style.backgroundImage.includes('repeating-linear-gradient') ? parseFloat(style.width) / el.clientWidth : 0;
+  });
+  await expect.poll(stripe).toBeCloseTo(0.2, 1);
+  return { resume, stripe };
+}
+
+test('Grandfather shows the health due back after a hit and a reload until you jam the clock', async ({ page }) => {
+  const { resume, stripe } = await hitGrandfather(page);
+  await page.setViewportSize({ width: 348, height: 702 });
+  await resume();
+  await expect.poll(stripe).toBeCloseTo(0.2, 1);
+  const portrait = page.locator('.line .foe button').first();
+  await portrait.tap();
+  const card = page.locator('.dossier');
+  await expect(card).toContainText('Rewind +10 HP at round end');
+  await expect(card).toContainText('Gear → Jam clock');
+  await card.locator('[data-back]').tap();
+  await page.getByRole('tab', { name: 'Gear' }).tap();
+  await expect(page.locator('[data-action=jam-clock]')).toContainText('Stop +10 HP');
+  await page.locator('[data-action=jam-clock]').tap();
+  await expect.poll(stripe).toBe(0);
+  await portrait.tap();
+  await expect(card).toContainText('Jammed');
+  await expect(card).not.toContainText('Rewind +10');
+});
+
+test('the defeat report counts damage Grandfather rewound and tells you how to stop him', async ({ page }) => {
+  const { stripe } = await hitGrandfather(page);
+  const end = page.locator('.end:visible');
   await end.tap();
   await expect.poll(() => page.evaluate(() => window.redline.battle!.e.round)).toBe(2);
+  await expect.poll(stripe).toBe(0);
+  expect(await page.evaluate(() => window.redline.battle!.e.get('foe-0').hp)).toBe(48);
   await end.tap();
   const report = page.locator('.modal:visible');
   await expect(report).toContainText('wound back 10 HP', { timeout: 15_000 });

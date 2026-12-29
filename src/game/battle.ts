@@ -209,7 +209,7 @@ export class Battle {
     for (const ev of events) this.note(ev);
     for (const c of present) {
       const actor = stage.units.get(c.id)?.actor;
-      stage.place(c.id, c.pos); stage.setHealth(c.id, c.hp / c.maxHp);
+      stage.place(c.id, c.pos); this.health(c);
       if (c.look.body === 'excavator') stage.shortHinge(c.id, c.used.has('short-hinge'));
       if (c.look.body === 'grandfather') stage.jamClock(c.id, this.e.winding.jammed(c));
       if (!alive(c)) actor?.fall(true); else actor?.rest();
@@ -532,6 +532,7 @@ export class Battle {
         actor(ev.id)?.once('Throw');
         sound.play('swing');
         await stage.throwFork(ev.id, ev.clock);
+        this.health(e.get(ev.clock));
         sound.play('block');
         return stage.wait(0.17);
       }
@@ -758,7 +759,10 @@ export class Battle {
     }
     if (photographs.length || stage.photographs.root.visible) stage.photographs.show(photographs);
   }
-  private refresh(id: string) { const c = this.e.get(id); this.stage.setHealth(id, c.hp / c.maxHp); this.hud.refresh(); }
+  private health(c: Creature) {
+    this.stage.setHealth(c.id, c.hp / c.maxHp, this.e.winding.pending(c) / c.maxHp);
+  }
+  private refresh(id: string) { this.health(this.e.get(id)); this.hud.refresh(); }
 
   // ---- the player's turn ----
 
