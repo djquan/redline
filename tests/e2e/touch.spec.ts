@@ -22033,7 +22033,7 @@ for (const [talent, words] of [
   if (talent === 'priority-mail') {
     const panel = page.locator('.dialogue');
     const jump = panel.getByRole('button', { name: 'Show 9 choices' });
-    const columns = () => panel.evaluate(root => {
+    const columns = () => panel.filter({ has: page.locator('[data-choice=post-wait]') }).evaluate(root => {
       const [a, b] = [...root.querySelectorAll('[data-choice]')].map(el => el.getBoundingClientRect());
       const frame = root.getBoundingClientRect();
       return { firstRow: a!.top === b!.top && a!.right < b!.left, unfaded: a!.bottom < frame.bottom - 18,
@@ -23688,6 +23688,10 @@ test('Joe still asks Em if you leave him to the night shift', async ({ page }) =
   await reach(page, '[data-choice=swap-boot]');
   await reach(page, '.marker:has-text("Joe’s offer")');
   await reach(page, '[data-choice=joe-counter]');
+  await advanceTo(page, '[data-choice=counter-pass]');
+  await expect(page.locator('[data-choice=counter-soup]')).toContainText('36 silver · 65 left');
+  await expect(page.locator('[data-choice=counter-road]')).toContainText('90 silver · 11 left');
+  await expect(page.locator('[data-choice=counter-tea]')).toContainText('Free');
   await reach(page, '[data-choice=counter-pass]');
   await reach(page, '.marker:has-text("blue phone")');
   await expect(page.locator('.dialogue')).toContainText('I know that ring');
@@ -23756,4 +23760,46 @@ for (const [width, height, silver, stamp] of [
     expect((await saved(page)).tale.silver).toBe(5);
   }
   await expect(page.locator('.marker:has-text("Matching pairs")')).toHaveCount(0);
+});
+
+test('Matching pairs · browse all five sets, come back and wear the purchase', async ({ page }) => {
+  await page.setViewportSize({ width: 347, height: 605 });
+  await openStory(page, 'layover', tale(['pip', 'maren', 'grukka', 'brannoch', 'ilyrene', 'fizzwick'], w => {
+    w.end('open'); w.tale.level = 7; w.tale.silver = 168;
+    w.tale.pack = ['vest', 'maul', 'whistle', 'token', 'dash'].map(id => ({ id, source: 'Battle' }));
+    w.tale.equipped = { vest: 'you' };
+    for (const id of ['umbrella', 'kit', 'gloves']) w.flag('returned-' + id);
+  }), 222, { reduceMotion: true, largeText: true });
+  const cab = '.marker:has-text("Matching pairs")';
+  await reach(page, cab);
+  const stock = page.locator('[data-choice^="pair-"]');
+  await expect(stock).toHaveCount(5);
+  await expect.poll(() => readableInsert(page, 'odd-socks')).toBe(true);
+  const offers = await stock.allTextContents();
+  await reach(page, '[data-choice=pairs-leave]');
+  await advanceTo(page, '.marker:has-text("Back to the lift")');
+  await expect(page.locator(cab)).toHaveCount(1);
+  expect((await saved(page)).tale.silver).toBe(168);
+  await page.setViewportSize({ width: 731, height: 356 });
+  await reach(page, cab);
+  await expect(stock).toHaveText(offers);
+  await reach(page, '[data-choice=pair-glasshouse]');
+  await expect(page.locator('.dialogue')).toContainText('108 left');
+  await reach(page, '[data-choice=pair-sprint]');
+  const reward = page.getByRole('button', { name: 'View Pocket Greenhouse' });
+  await reward.tap();
+  const pack = page.locator('.pack');
+  await pack.getByRole('button', { name: 'Equip Pocket Greenhouse' }).tap();
+  await expect(pack.locator('.pack-items > .set-effect')).toContainText('House Call active');
+  await pack.getByRole('button', { name: 'Close', exact: true }).tap();
+  await expect(reward).toBeFocused();
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(reward).toBeVisible();
+  await advanceTo(page, '.marker:has-text("Back to the lift")');
+  await expect(page.locator(cab)).toHaveCount(0);
+  const t = (await saved(page)).tale;
+  expect(t.silver).toBe(108);
+  expect(t.equipped).toEqual({ vest: 'you', glasshouse: 'you' });
+  expect(t.pack?.filter(f => f.source === 'Matching pairs')).toHaveLength(1);
 });

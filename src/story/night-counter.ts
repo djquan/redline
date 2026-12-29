@@ -36,7 +36,7 @@ export function nightCounter(t: Tale) {
 export async function setCounter(d: Director, w: World, joe: Speaker) {
   const choices = menu.filter(item => item.price <= w.tale.silver);
   const pick = await d.choose(joe, 'I’ll ask Em. You know what we could use? Something for people who get here after the kitchen shuts.', [
-    ...choices.map(({ id, text, price }) => ({ id, text, why: price ? price + ' silver' : 'Lend a hand' })),
+    ...choices.map(({ id, text, price }) => ({ id, text, why: price ? `${price} silver · ${w.tale.silver - price} left` : 'Lend a hand · Free' })),
     { id: 'counter-pass', text: '“I’ll leave you to it, Joe.”' },
   ]);
   const item = choices.find(option => option.id === pick.id);

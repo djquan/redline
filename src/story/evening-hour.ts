@@ -115,9 +115,9 @@ async function soup(d: Director, w: World) {
   await d.say(JOE, w.has('joe-home') ? 'I tried the old stove when I got home. There was a pot of water on it, just coming to the boil.'
     : w.has('hours-returned') ? 'First day off. I had breakfast in a café. Waited twenty minutes for the toast and enjoyed every one of them.'
     : w.has('day-off') ? 'I heard what you gave up to keep the water back. Here. Strongest coffee I can make without a permit.'
-    : w.has('club-paid') ? 'At last. A customer with an account in good standing.' : 'The one in the red scarf? Got a job for them if they’d like one.');
+    : w.has('club-paid') ? 'At last. A customer with an account in good standing.' : 'Bowl of soup? On the house. I want to ask you something.');
   if (w.has('glass-sunday')) await d.say(JOE, 'Mrs. Glass wanted me to ask you how long before she can dig it up. She’s been sitting at the window with her fork.');
-  await d.say(JOE, 'I’m looking for somebody who knows what things look like from the other side of the counter.');
+  await d.say(JOE, 'I could use a hand here at night. Your friend in the red scarf knows what it’s like on the other side of the counter.');
   const reply = await d.choose(JOE, 'Is it all right to ask?', [
     { id: 'joe-ask', text: '“Go on over. Their name’s Em.”' },
     { id: 'joe-wages', text: '“How much?”' },

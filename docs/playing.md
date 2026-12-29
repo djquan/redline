@@ -88,7 +88,7 @@ At the taxi, **Return a find** shows the reward and warns you if someone would l
 
 The taxi’s brass press can stamp one plain find per night for eight silver. Choose from two bonuses, which change each night. Finish trading before you buy a keepsake or leave the taxi.
 
-When the lift stops **Between Floors**, the taxi offers **Matching pairs**. Inspect a find to see who can wear it with something you already own and what the set does. Pick **Late transfer** for more Speed or **Quiet car** for Will and Stealth. Either stamp buys the piece for 60 silver. Equip both pieces on the same hero in **Pack** to get the bonus.
+When the lift stops **Between Floors**, the taxi offers **Matching pairs**. Inspect a find to see who can wear it with something you already own and what the set does. Pick **Late transfer** for more Speed or **Quiet car** for Will and Stealth. You can close the glove box and come back until you buy. Either stamp buys the piece for 60 silver. Equip both pieces on the same hero in **Pack** to get the bonus.
 
 ### The last car
 

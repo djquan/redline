@@ -36,14 +36,15 @@ export function matchingPairs(w: World) {
 }
 
 export async function gloveBox(d: Director, w: World, pairs: ReturnType<typeof matchingPairs>) {
-  await d.showObject('sock-board', true);
-  await d.look({ x: 18.05, y: 5.18 }, 0.47);
+  await d.look({ x: 17.47, y: 4.6 }, 0.47);
   const purse = w.tale.silver;
   for (;;) {
+    await d.showObject('sock-board', true);
     const pick = await d.choose(null, `The taxi has a new sign. “Odd socks our specialty.” It’s found matches for your gear. Pick one to inspect. One sale, ${PRICE} silver. You have ${purse}.`, [
       ...pairs.map(({ id, match, set }) => ({ id: 'pair-' + id, text: BOONS[id]!.name, why: set.name + ' · Pairs with ' + BOONS[match]!.name })),
       { id: 'pairs-leave', text: 'Close the glove box.' },
     ]);
+    await d.showObject('sock-board', false);
     const offer = pairs.find(p => pick.id === 'pair-' + p.id);
     if (!offer) break;
     const { id, match, set, hero } = offer;
@@ -51,7 +52,7 @@ export async function gloveBox(d: Director, w: World, pairs: ReturnType<typeof m
     const { name, text } = BOONS[id]!;
     await d.showObject(press, true);
     const wearer = hero.id === w.you.id ? 'You' : hero.name;
-    const note = purse < PRICE ? `You’re ${PRICE - purse} silver short. Come back if you earn more.` : 'Choose a stamp to buy it.';
+    const note = purse < PRICE ? `You’re ${PRICE - purse} silver short. Come back if you earn more.` : `Choose a stamp to buy it. You’ll have ${purse - PRICE} left.`;
     const reply = await d.choose(null, `${name} · ${quality(id)}. ${text} ${wearer} can wear it with ${BOONS[match]!.name} for ${set.name}. ${set.text} ${note}`, [
       { id: 'pairs-back', text: 'Keep looking.' },
       ...(purse < PRICE ? [] : dies.map(stamp => ({
@@ -69,5 +70,4 @@ export async function gloveBox(d: Director, w: World, pairs: ReturnType<typeof m
     await d.showObject(press, false);
     if (stamp) break;
   }
-  await d.showObject('sock-board', false);
 }

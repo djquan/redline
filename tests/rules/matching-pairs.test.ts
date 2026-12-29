@@ -49,3 +49,26 @@ test('each quoted pair fits the suggested rider and excludes later, reserved and
   }
   expect(offered.size).toBeGreaterThan(5);
 });
+
+test('closing the taxi leaves its stock and the purse intact until a stamp is chosen', async () => {
+  const windows: { stock: string[], silver: number }[] = [];
+  let visits = 0;
+  const trip = await read(427, { fullCampaign: true, lootSeed: 911, through: 'layover', quit: .2,
+    visit: ids => {
+      if (ids.includes('matching-pairs') && ++visits < 4) return 'matching-pairs';
+      return ids.find(id => id === 'school-lift');
+    },
+    lean: (choices, w) => {
+      if (choices.some(c => c.id === 'pairs-leave')) {
+        windows.push({ stock: choices.map(c => c.id), silver: w.tale.silver });
+        return windows.length < 3 ? 'pairs-leave' : choices[0]!.id;
+      }
+      return choices.find(c => c.id === 'pair-sprint')?.id;
+    },
+  });
+  expect(trip.problems).toEqual([]);
+  expect(visits).toBe(3);
+  expect(windows).toEqual(Array(3).fill(windows[0]));
+  expect(trip.tale.silver).toBe(windows[0]!.silver - 60);
+  expect(trip.tale.pack?.filter(f => f.source === 'Matching pairs')).toMatchObject([{ stamp: 'sprint' }]);
+});
