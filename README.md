@@ -4,7 +4,7 @@ A bell with no rope rings in the last arch of Thornwood’s ruined toll-house. T
 
 ![Red Line’s title screen, with a medieval party facing a glowing rift in a city street](docs/images/red-line.jpg)
 
-Red Line is a turn-based party RPG for the browser. Build one hero, recruit companions and decide who gets off the train. Play solo or share the story with friends. The game supports mouse, keyboard and touch, including foldable screens.
+Red Line is a turn-based party RPG for the browser. Its four acts take a party from level 1 to level 10 over 52 chapters. Build one hero, recruit companions and decide who gets off the train. Play solo or share the story with friends. The game supports mouse, keyboard and touch, including foldable screens.
 
 [How to play](docs/playing.md) · [Combat rules](docs/rules.md) · [Host a private game](docs/deploy.md) · [Contribute](CONTRIBUTING.md)
 
@@ -34,7 +34,9 @@ You can bring three of six companions into the field. Talk to someone at camp, t
 | --- | --- |
 | [![At Thornwood, choose whether to attack, negotiate or scare off the goblins](docs/images/thornwood.jpg)](docs/images/thornwood.jpg) | [![Denise asks about a sword at Farragut North, with Diplomacy and Medicine checks available](docs/images/farragut.jpg)](docs/images/farragut.jpg) |
 
-Open **The story so far** to check your next lead, find something a companion said or review your choices in the current chapter. The story spans 13 chapters and nine endings. Each ending leaves a letter addressed to the first hero who reached it. Bring a letter into a new story and listen for a caller on the taxi radio. A piece of mail can get you past a fight, send you looking for a missing glove or put you in charge of a night class. [How to follow a letter](docs/playing.md#a-letter-for-your-next-hero).
+Open **The story so far** to check your next lead, find something a companion said or review your choices in the current chapter. At the end of chapter 13, choose **Continue to Act II** to keep going with your party. All nine outcomes of the first act lead into [the rest of the campaign](docs/playing.md#beyond-the-first-act).
+
+Each Act I ending leaves a letter addressed to the first hero who reached it. Bring a letter into a new story and listen for a caller on the taxi radio. A piece of mail can get you past a fight, send you looking for a missing glove or put you in charge of a night class. [How to follow a letter](docs/playing.md#a-letter-for-your-next-hero).
 
 | The friends who stayed behind | The friends you took with you |
 | --- | --- |

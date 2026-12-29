@@ -68,11 +68,12 @@ See the [ride rules](../src/game/run.ts), [passenger conversations](../src/game/
 | Twists on the line | Dead lamps, a wet floor (DC 15 Reflex or fall), spilled oil (the same, until it burns), loose wires (2d6 electricity to anyone shoved onto one, no save), or a busker (+1 to hit and damage for everyone) | Makes each stop play differently |
 | What’s on the floor | Fire damage to somebody standing in oil, or a fire spell across it, lights it and any oil touching it. It burns for two rounds: 1d6 fire when it catches, when you step in, and when you end your turn there. Grease is oil. Electricity that hits somebody standing in water does half as much to everybody else in water within 15 feet | Gives the ground a part to play |
 | Difficulty | Gentle and Merciless move every foe’s AC, saves, DCs, Perception, and accuracy by 1 and its Hit Points by a quarter. By the book changes nothing | The published weak and elite adjustments swing a level 1 fight too far |
-| Levels | The story reaches level 4, one level at each camp. Sandbox and Last Train use level 1 heroes | Three camps, three levels |
-| Getting better | A new level adds Hit Points and proficiency, and one talent: a class talent at 2 and 4, a general feat at 3. Skill feats and later class features aren't there. From level 3 each hero's best skill is up by 2 more | One choice each, on a phone |
-| Higher spells | A caster gets one more spell to cast each level, and from level 3 every spell rolls one more die. There are no rank 2 spells | Same list, less to read |
-| Foes in the story | A foe gains 1 to its numbers, 2 damage, and a quarter of its Hit Points for each level the heroes have past the first | The fights are written once |
-| House talents | Shared Light, Overflow, and Showstopper are original. Rallying Anthem is folded into Courageous Anthem | Casters had little to pick from |
+| Levels | Story milestones bring the party to levels 4, 6, 8 and 10 by the ends of the four acts. Sandbox and the separate Last Train run use level 1 heroes | Negotiation and combat earn the same progress |
+| Talents | Everyone gains a talent at each new level, including friends at camp. The best trained skill gets another +2 at level 3. Level 5 also gives each class a new action. From level 7 you can specialize in that action | One choice per hero at a time |
+| Weapon dice | Two dice from level 5, three from level 9 | A favorite weapon stays useful |
+| Higher spells | Casters gain a spell use each level. Spell rank rises at levels 3, 5, 7 and 9. Rolls that heighten add a die per rank above the spell’s starting rank. Casters get a rank 3 class spell and can learn a rank 5 spell | A small spell list with new tactical options |
+| Foes in the story | Each level of enemy growth adds 1 to defenses and accuracy, 2 to Strike damage and a quarter of base HP. Some encounters adjust reinforcements, HP or growth for smaller parties | A lone hero still meets the people named in the story |
+| House talents | Red Line adds [class actions and specialties](../src/rules/data/training.ts) and [talents](../src/rules/talents.ts). For example, Through Service gives an extra action in rounds two and three | Later choices can change how you plan a turn |
 | Signatures | Each companion has one original move, once a fight. It unlocks when they trust you, and is free once they're devoted (`src/rules/signatures.ts`) | Trust should matter before the last chapter |
 | Ammunition | Not counted | Bookkeeping |
 | Battle Medicine | Once per target per fight, not per day | Follows the daily limit rule |

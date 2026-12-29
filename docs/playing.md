@@ -1,6 +1,6 @@
 # Playing Red Line
 
-[Run the game](../README.md#play-locally) · [Camp](#friends-at-the-siding) · [Dead Letters](#a-letter-for-your-next-hero) · [Controls](#controls) · [Last Train](#last-train) · [Playing together](#playing-together) · [Saves and notes](#saves-and-notes)
+[Run the game](../README.md#play-locally) · [Four acts](#beyond-the-first-act) · [Camp](#friends-at-the-siding) · [Dead Letters](#a-letter-for-your-next-hero) · [Controls](#controls) · [Last Train](#last-train) · [Playing together](#playing-together) · [Saves and notes](#saves-and-notes)
 
 ## Your first trip
 
@@ -42,7 +42,20 @@ After an ending, find the transcript below the envelopes in **Dead Letters**. Ch
 - **Personal keepsakes** stay with their owner and use no slots. If a new keepsake or talent gives you a benefit you already get from shared gear, the gear returns to the pack and frees up its slot.
 - **Story items** update as you discover what they mean. You can show them to people in conversation without equipping them.
 
-### Friends at the Siding
+## Beyond the first act
+
+**End of the line** closes Act I. Pick **Continue to Act II** to follow the same hero, or read your letter and return later. If you finished the original campaign and still have that party saved, look for **Continue** with *Act II · The Other Lines* on the title screen. A letter alone records an ending. To move the whole party between devices, [take a copy of the save](#saves-and-notes).
+
+| Act | What to try | Level by the end |
+| --- | --- | --- |
+| I · Thornwood to the 8:47 | Talk to the people you leave at camp. What happens at the doors stays with you for the rest of the trip. | 4 |
+| II · The Other Lines | Take the four lines in any order. A favor on one line can change the next. Look for the porter when you return with your first punched ticket. | 6 |
+| III · The Unfinished City | Help Ada make a sign in the kitchen. Then visit the day shelter. You have time for two of the three jobs before the hearing. | 8 |
+| IV · The First Station | Try a lesson in the file room, take the school train out of the city and decide what comes back. You reach level 10 before the final journey through First Station. | 10 |
+
+**Pack → Story** keeps the little things you can’t equip. Check back after you’ve helped someone. The slip for your first wages changes when you meet the person at the other end of the thread.
+
+## Friends at the Siding
 
 Choose up to three friends to travel with you. If the party is full, tap a checked name to make room for someone else. You can borrow a move from one trusted friend who stays behind. Check the names and borrowed move beside **Go with…** before you leave.
 
